@@ -124,6 +124,12 @@ public final class ChatInputBar {
     /** 上一帧的时刻:栏的长出、输入框的长高都按它算这一帧走多少。 */
     /** 命令补全弹层每行的选中进度。 */
     private final java.util.Map<String, Tween> popupMarks = new java.util.HashMap<>();
+    /** 命令弹层进退场(原型的 #quick):不透明度走 T2,下面 6px、缩到 .94 的位移与缩放走 T3 的弹簧,缩放原点在底边正中。 */
+    private final Tween popupA = new Tween(0f);
+    private final Tween popupK = new Tween(0f);
+    /** 退场时接着画的那一屏:收起后候选已清空,淡出这几帧还得有东西可画。 */
+    private List<Completion> popupRows = List.of();
+    private int popupSelected;
     /** 上一刻这条输入行对着的那位挂着的征询:收起时告诉宿主。 */
     private ConsentCards.Card asked;
     /** 右边那一格:这一帧是什么、上一样是什么、什么时候换的(换的那 150ms 两样都画)。 */
@@ -328,9 +334,35 @@ public final class ChatInputBar {
         // 面板与弹层都最后画:它俩要压在对话流上面。同时只会有一个。
         if (panel != null) {
             panel.render(s, c, mouseX, mouseY, nowMs);
-        } else if (popupOpen()) {
-            CommandPopup.render(s, candidates, selected, fieldX, fieldY - 2 - Math.round(barShown()), fieldW, popupMarks, System.currentTimeMillis());
+        } else {
+            renderPopup(g, s);
         }
+    }
+
+    private void renderPopup(GuiGraphics g, com.dwinovo.numen.api.client.ui.IDrawSurface s) {
+        long t = System.currentTimeMillis();
+        boolean open = popupOpen();
+        popupA.to(open ? 1f : 0f, ClientPrefs.motion(Ease.T2), t);
+        popupK.to(open ? 1f : 0f, ClientPrefs.motion(Ease.T3), t, Tween.Curve.SPRING);
+        if (open) {
+            popupRows = candidates;
+            popupSelected = selected;
+        }
+        float a = popupA.at(t);
+        // 淡到 0.1 以下不画:四边形此前已被着色器丢掉,字不能多留几帧(alpha 0..3 的字色原版当不透明画)
+        if (a < 0.1f || popupRows.isEmpty()) return;
+        float k = popupK.at(t);
+        int bottom = fieldY - 2 - Math.round(barShown());
+        float cx = fieldX + fieldW / 2f, scale = 0.94f + 0.06f * k;
+        g.pose().pushPose();
+        g.pose().translate(0, 6 * (1f - k), 0);
+        g.pose().translate(cx, bottom, 0);
+        g.pose().scale(scale, scale, 1f);
+        g.pose().translate(-cx, -bottom, 0);
+        float before = com.dwinovo.numen.api.client.ui.mc.UiAlpha.push(a);
+        CommandPopup.render(s, popupRows, popupSelected, fieldX, bottom, fieldW, popupMarks, t);
+        com.dwinovo.numen.api.client.ui.mc.UiAlpha.pop(before);
+        g.pose().popPose();
     }
 
     /** 悬停的那一格的提示文案(宿主自行绘制 tooltip:定位与样式是宿主的事)。 */

@@ -316,6 +316,8 @@ public final class ChatView {
     private final Tween welcomeT = new Tween(0f);
     /** 这一帧招呼页是不是该在场(单人会话、没有可见消息);点击只认在场的。 */
     private boolean welcomeOn;
+    /** 招呼页正在退场时,新内容的飞入从它退完的那一刻起算:退场时每帧顶到当前时刻。 */
+    private long holdUntil;
     private final Tween[] chipHover = newTweens(SUGGESTIONS.length);
     private final int[][] chipRect = new int[SUGGESTIONS.length][];
 
@@ -353,6 +355,7 @@ public final class ChatView {
         splits.clear();
         laid.clear();
         born.clear();
+        holdUntil = 0;
         welcomeT.snap(0f);
         for (Tween t : chipHover) t.snap(0f);
         barT.snap(0f);
@@ -427,10 +430,12 @@ public final class ChatView {
         advanceFolds(now);
         List<Block> blocks = build(w);
         keepViewOnPrepend(blocks);
-        renderBlocks(g, x, y, w, h, blocks, dt);
         welcomeOn = !group && blocks.isEmpty();
-        welcomeT.to(welcomeOn ? 1f : 0f, ClientPrefs.motion(Ease.T3), now);
+        // 招呼页来时走 T3、走时走 T1;它还在时新内容等着(见 holdUntil),两者不叠在一起
+        welcomeT.to(welcomeOn ? 1f : 0f, ClientPrefs.motion(welcomeOn ? Ease.T3 : Ease.T1), now);
         float welcomeShown = welcomeT.at(now);
+        if (welcomeShown > 0f && !welcomeOn) holdUntil = now;
+        renderBlocks(g, x, y, w, h, blocks, dt);
         if (welcomeShown > 0f) drawWelcome(g, x, y, w, h, welcomeShown);
         // 看过 = 视图停在底部时的最后一条;翻上去后来的话还没看过,"回到最新"钮据此浮出,左栏状态点也据此消
         Conversation c = conv.get();
@@ -975,7 +980,8 @@ public final class ChatView {
         int innerW = bubbleMaxW - PAD_H * 2;
         // 新来的记录记下第一次被看见的时刻,画的时候按它飞入;打开面板时就在的历史不飞
         if (born.size() > source.size()) born.clear();   // 记录被清了(/clear):从头记
-        boolean opening = born.isEmpty();
+        // 招呼页已经完整摆在那里时来的第一句是新话,要飞入;否则是刚打开面板就在的历史
+        boolean opening = born.isEmpty() && welcomeT.at(frameNow) < 1f;
         while (born.size() < source.size()) born.add(opening ? 0L : frameNow);
         // 连发合并(聊天软件的惯例):同一个人接连的话和活只在第一块画头像和名字。多人会话里
         // "同一个人"按那只算,不按左右哪一侧——换了一只就得重新亮名字。工具行是她的活,
@@ -1528,7 +1534,8 @@ public final class ChatView {
                 : entry >= 0 && entry < born.size() ? born.get(entry) : 0L;
         float e = 1f;
         if (bornAt > 0) {
-            long age = frameNow - bornAt;
+            long age = frameNow - Math.max(bornAt, holdUntil);
+            if (age <= 0) return;
             int enter = ClientPrefs.motion(Ease.T3);
             if (age < enter) e = Ease.sheet(age / (float) enter);
         }
@@ -1603,6 +1610,8 @@ public final class ChatView {
      * 整页随 {@link #welcomeT} 淡入并从下面 {@link #ENTER_DY}px 升上来(消失时反过来),建议悬停时底与字向强调色走一程。
      */
     private void drawWelcome(GuiGraphics g, int x, int y, int w, int h, float e) {
+        // 淡到这么淡就不画:四边形在这之前已被着色器丢掉,字不能比它们多留几帧,而且原版把 alpha 0..3 的字色当不透明画
+        if (e < 0.1f) return;
         Conversation c = conv.get();
         UUID her = solo();
         String name = c.displayName(NumenRoster.instance()::name);

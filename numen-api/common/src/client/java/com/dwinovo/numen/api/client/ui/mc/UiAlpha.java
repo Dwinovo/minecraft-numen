@@ -26,6 +26,13 @@ public final class UiAlpha {
         return current;
     }
 
+    /**
+     * 这个颜色的字画不画:原版把 alpha 0 到 3 的字色当不透明画,淡出到最后那几帧字会突然变实;所以淡到这么淡就不画。
+     */
+    public static boolean textVisible(int argb) {
+        return (argb >>> 24) >= 4;
+    }
+
     /** 把当前系数乘进一个 ARGB 颜色的 alpha。 */
     public static int apply(int argb) {
         if (current >= 0.999f) return argb;
