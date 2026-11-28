@@ -61,7 +61,8 @@ public final class PublicChat {
 		String shown = text.length() > max ? text.substring(0, max) + "…" : text;
 		Component echo = Component.literal("[面板] <" + name + "> @" + botName + " " + shown).withStyle(ChatFormatting.GRAY);
 		for (ServerPlayer p : server.getPlayerList().getPlayers()) {
-			if (!(p instanceof NumenPlayer)) {
+			// 发送者的 numen 客户端已经在本地显示了这句话，不再重复
+			if (!(p instanceof NumenPlayer) && p != sender) {
 				p.sendSystemMessage(echo);
 			}
 		}
