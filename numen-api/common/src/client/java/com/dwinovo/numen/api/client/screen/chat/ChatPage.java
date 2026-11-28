@@ -180,20 +180,10 @@ public final class ChatPage {
         boolean live = !host.covered();
         IDrawSurface s = new McDrawSurface(g, font);
 
-        panel(s, !hidden);
-        if (hidden) return;   // 整页盖着(设置):只剩阴影,面板底由那一页自己铺
+        if (hidden) return;   // 整页盖着(设置、召唤):面板底由那一页自己铺
+        com.dwinovo.numen.api.client.screen.PageKit.panelBody(s, pal, px, py, pw, ph);
         renderSide(g, s, live ? mouseX : -1, live ? mouseY : -1, now);
         if (paneW > 0.5f) renderPane(g, s, live ? mouseX : -1, live ? mouseY : -1, now);
-    }
-
-    private void panel(IDrawSurface s, boolean fill) {
-        // 软阴影:几层渐大的半透明圆角,近似 0 10 30 的模糊
-        for (int i = 8; i >= 1; i--) {
-            float grow = i * 2.5f;
-            s.roundRect(px - grow, py - grow + 8, pw + 2 * grow, ph + 2 * grow, PANEL_R + grow,
-                    (UiTheme.current().isDark() ? 0x14000000 : 0x0A000000), 0, 0f);
-        }
-        if (fill) com.dwinovo.numen.api.client.screen.PageKit.panelBody(s, pal, px, py, pw, ph);
     }
 
     private float hairline() {

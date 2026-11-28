@@ -55,7 +55,7 @@
 - 新增三个方法:`roundRect(x, y, w, h, 左上, 右上, 右下, 左下, fill, stroke, strokeWidth)`(四个角各有半径,另有同一半径的重载;填充加内侧描边,位置与大小可以是小数;半径为零是直角,四角全零就是矩形,发丝线也画成它)、
   `drawIcon(name, x, y, size, argb, degrees)`(绕图标中心转,箭头、转圈、收起开关用;另有不转的重载)、`drawHead(skin, x, y, size, pose, argb)`。
 - 圆角:`ui` 里 `RoundRectRaster` 按物理像素烘白色九宫格(实心与描边各一张,外面包一圈复制边,线性采样不读到隔壁),MC 层 `VectorTextures` 按 (半径, 描边宽) 缓存、
-  四个角各取自己半径那张图里的那一角,角之间的直边与里面用同一张图里一个实心像素拼,同半径的角共用一批、画完把混合关回去(与原版 blit 同一条路);`Quads` 每个画布只有一份。面板阴影没有烘模糊,用几层渐大的半透明圆角叠出来。
+  四个角各取自己半径那张图里的那一角,角之间的直边与里面用同一张图里一个实心像素拼,同半径的角共用一批、画完把混合关回去(与原版 blit 同一条路);`Quads` 每个画布只有一份。面板后面不画阴影(用户:在 Minecraft 里没必要),原型的 `#panel` 也去掉了 `box-shadow`。
 - 图标:`assets/numen/icons/<名>.svg` 是唯一出处(原型的 `IC` 逐枚照搬,其余旧页要用的几枚用同一种 12×12 描边写法补画;`gear` 是 Lucide 的,见 `licenses/ASSETS.txt`)。
   `SvgPath`/`SvgIcon`/`SvgRaster`(`ui`,java.awt 离屏画板,圆头圆角)读文件、按实际物理像素栅格化成白色贴图,`VectorTextures` 按 (图标, 物理边长) 缓存,
   界面缩放一变整批释放重烘,资源重载收走贴图时取用处发现不在册就重烘。`Sprites` 现在只是给用处起名字的一张表,pixelarticons 的 PNG、`tools/pixelarticons.py` 已删。
