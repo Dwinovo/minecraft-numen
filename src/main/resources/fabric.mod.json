@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "id": "numen_public",
+  "version": "${version}",
+  "name": "Numen Public",
+  "description": "Turns Numen into a single shared AI player that everyone can talk to in public chat and whose inventory anyone can open.",
+  "authors": ["laopi"],
+  "license": "LGPL-3.0-only",
+  "environment": "server",
+  "entrypoints": {
+    "main": ["com.laopi.numenpublic.NumenPublic"]
+  },
+  "mixins": ["numen_public.mixins.json"],
+  "depends": {
+    "fabricloader": ">=0.20.1",
+    "minecraft": "~26.3",
+    "java": ">=25",
+    "fabric-api": "*",
+    "numen": "0.1.5"
+  }
+}
