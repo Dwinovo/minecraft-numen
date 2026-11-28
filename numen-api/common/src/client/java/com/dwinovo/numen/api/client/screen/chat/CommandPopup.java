@@ -3,7 +3,7 @@ package com.dwinovo.numen.api.client.screen.chat;
 import com.dwinovo.numen.api.client.command.Completion;
 import com.dwinovo.numen.api.client.ui.IDrawSurface;
 import com.dwinovo.numen.api.client.ui.NumenStyle;
-import com.dwinovo.numen.api.client.ui.NumenTheme;
+import com.dwinovo.numen.api.client.ui.PanelPalette;
 
 import java.util.List;
 
@@ -15,9 +15,10 @@ import java.util.List;
  */
 final class CommandPopup {
 
-    /** 一行的高度。比正文行距略宽一点,免得两行字挤在一起。 */
-    private static final int ROW_H = 12;
+    /** 行高 18、行内缩 4、圆角 3,外面一圈 3 的内边距;和资料面板里的模型列表同一套(原型的 .pmi)。 */
+    private static final int ROW_H = 18;
     private static final int PAD = 3;
+    private static final int ROW_PAD = 4;
     /** 会动她的命令,行首这个记号。纯提示,见 {@code ChatCommand#touchesContext}。 */
     private static final String MARK = "›";
 
@@ -35,25 +36,27 @@ final class CommandPopup {
     }
 
     /**
-     * 画在输入框上方。
+     * 画在输入框上方:面上是不透明的面板色、半径 5、一圈 s2 的发丝线与一层淡影(原型里名字胶囊的那块面),选中行是一层 s1(原型列表行的悬停)。
      *
      * @param bottom 输入框的顶边——弹层的底边贴着它
      */
-    static void render(IDrawSurface s, NumenTheme.Colors c, List<Completion> rows,
-                       int selected, int x, int bottom, int w) {
+    static void render(IDrawSurface s, List<Completion> rows, int selected, int x, int bottom, int w) {
         int total = rows.size();
         int shown = visibleRows(total);
         if (shown == 0) {
             return;
         }
+        PanelPalette pal = PanelPalette.of(com.dwinovo.numen.api.client.screen.UiTheme.current().isDark(),
+                PanelPalette.DEFAULT_ACCENT);
+        float hp = 1f / com.dwinovo.numen.api.client.ui.mc.VectorTextures.unit();
         int h = height(total);
         int y = bottom - h;
-        NumenStyle.box(s, x, y, w, h, c.panelBg(), c.inputBorder());
+        s.roundRect(x - 1, y + 0.5f, w + 2, h + 2, 5.5f, 0x14000000, 0, 0f);
+        s.roundRect(x, y, w, h, 5f, pal.solid(), pal.s2(), hp);
 
         int first = windowStart(selected, total, shown);
         for (int i = 0; i < shown; i++) {
-            drawRow(s, c, rows.get(first + i), first + i == selected,
-                    x + PAD, y + PAD + i * ROW_H, w - PAD * 2);
+            drawRow(s, pal, rows.get(first + i), first + i == selected, x + PAD, y + PAD + i * ROW_H, w - PAD * 2);
         }
     }
 
@@ -66,20 +69,18 @@ final class CommandPopup {
         return Math.max(0, Math.min(start, total - shown));
     }
 
-    private static void drawRow(IDrawSurface s, NumenTheme.Colors c, Completion row,
-                                boolean picked, int x, int y, int w) {
+    private static void drawRow(IDrawSurface s, PanelPalette pal, Completion row, boolean picked, int x, int y, int w) {
         if (picked) {
-            s.fillRect(x - 1, y - 1, w + 2, ROW_H, c.selected());
+            s.roundRect(x, y, w, ROW_H, 3f, pal.s1(), 0, 0f);
         }
-        int textY = y + (ROW_H - s.lineHeight()) / 2;
-        int left = x;
+        int textY = y + (ROW_H - 8) / 2 + 1;
+        int left = x + ROW_PAD;
         if (row.touchesContext()) {
-            s.drawText(MARK, left, textY, row.enabled() ? c.accent() : c.textMuted(), false);
+            s.drawText(MARK, left, textY, row.enabled() ? pal.accent() : pal.text3(), false);
         }
         left += s.textWidth(MARK) + 2;
 
-        int labelColor = !row.enabled() ? c.textMuted()
-                : picked ? c.textPrimary() : c.textSecondary();
+        int labelColor = !row.enabled() ? pal.text3() : picked ? pal.text() : pal.text2();
         s.drawText(row.label(), left, textY, labelColor, false);
 
         // 说明靠右,剩多少画多少;不可用时这里是理由,所以宁可挤掉 label 也要留给它。
@@ -88,12 +89,11 @@ final class CommandPopup {
             return;
         }
         int labelEnd = left + s.textWidth(row.label()) + 6;
-        int room = x + w - labelEnd;
+        int room = x + w - ROW_PAD - labelEnd;
         if (room <= 0) {
             return;
         }
         String clipped = com.dwinovo.numen.api.client.ui.TextClip.fit(s, note, room);
-        s.drawText(clipped, x + w - s.textWidth(clipped), textY,
-                row.enabled() ? c.textSecondary() : c.danger(), false);
+        s.drawText(clipped, x + w - ROW_PAD - s.textWidth(clipped), textY, row.enabled() ? pal.text3() : pal.err(), false);
     }
 }

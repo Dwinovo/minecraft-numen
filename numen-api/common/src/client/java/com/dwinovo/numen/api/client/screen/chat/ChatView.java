@@ -21,7 +21,6 @@ import com.dwinovo.numen.api.client.agent.KnownSkins;
 import com.dwinovo.numen.api.client.agent.NumenRoster;
 import com.dwinovo.numen.api.client.chat.ChatDisplayModes;
 import com.dwinovo.numen.api.client.consent.ConsentCards;
-import com.dwinovo.numen.api.client.consent.ConsentMessage;
 import com.dwinovo.numen.api.client.screen.Nb;
 import com.dwinovo.numen.api.client.screen.UiTheme;
 import com.dwinovo.numen.api.client.ui.Anim;
@@ -91,16 +90,15 @@ public final class ChatView {
     private static final int SB_W = 3;          // scrollbar width
     private static final int EDGE = 2;          // left inset so the avatar FRAME (-2px) clears the scissor
     private static final int ICON_W = 11;       // 过程里一步前面的状态图标列
-    /** 过程块:收起那一行与调用那一行的高、步骤线离块左缘与步骤正文的距离、步骤之间的缝、点开的代码与回执的内缩。 */
+    /** 过程块:收起那一行与调用那一行的高、步骤线离块左缘与步骤正文的距离、步骤之间的缝、点开的回执的内缩。 */
     private static final int HEAD_H = LINE_H + 4;
     private static final int STEP_GAP = 4;
-    private static final int RAIL_X = 5;
-    private static final int RAIL_W = 2;
-    private static final int STEP_X = RAIL_X + RAIL_W + 7;
+    private static final int RAIL_X = 7;
+    private static final int STEP_X = RAIL_X + 9;
     private static final int BODY_PAD = 2;
-    private static final int DETAIL_IN = ICON_W;
-    /** 代码与回执的淡底里字离底边的距离。 */
-    private static final int BOX_IN = 3;
+    /** 回执:离步骤文字左缘的内缩,上下的外距,淡底里字离四边的距离。 */
+    private static final int DETAIL_IN = 15;
+    private static final int RECEIPT_TOP = 1, RECEIPT_BOTTOM = 4, RECEIPT_PAD_V = 4, RECEIPT_PAD_H = 6;
     /** 展开、收起的趋近:量程 {@link #FOLD_FULL}(趋近到半个单位内就落定,所以量程取大),每秒的速率。 */
     private static final float FOLD_FULL = 10f;
     private static final float FOLD_RATE = 16f;
@@ -287,10 +285,11 @@ public final class ChatView {
     /** 招呼页上的建议:点一条 = 主人把这句话发出去,和在输入行里打字发送走同一个入口。 */
     private final java.util.function.Consumer<String> say;
 
-    public ChatView(Font font, Supplier<Conversation> conv, java.util.function.Consumer<String> say) {
+    public ChatView(Font font, Supplier<Conversation> conv, java.util.function.Consumer<String> say, Runnable openSettings) {
         this.font = font;
         this.conv = conv;
         this.say = say;
+        this.openSettings = openSettings;
     }
 
     // ---- 招呼页:和她还没说过话的单人会话,聊天区正中是她的大头像、名字、一句招呼和几条建议 ----
@@ -396,6 +395,9 @@ public final class ChatView {
      */
     public void render(GuiGraphics g, int x, int y, int w, int h, int mouseX, int mouseY, int topInset) {
         this.topInset = topInset;
+        surface = new com.dwinovo.numen.api.client.ui.mc.McDrawSurface(g, font);
+        cards.beginFrame(Conversations.asking(conv.get()));
+        errButtons.clear();
         loadPalette();
         group = solo() == null || NumenRoster.instance().severalKeepers(solo());
         hoverX = mouseX;
@@ -539,6 +541,13 @@ public final class ChatView {
 
     /** Toggle the fold of a completed tool chip under the mouse. */
     public boolean mouseClicked(double mx, double my) {
+        if (cards.click(mx, my, 0)) return true;
+        for (int[] b : errButtons) {
+            if (mx >= b[0] && mx < b[0] + b[2] && my >= b[1] && my < b[1] + b[3] && my >= gy && my < gy + gh) {
+                openSettings.run();
+                return true;
+            }
+        }
         if (jumpShown > 0.5f && mx >= jumpX && mx < jumpX + JUMP
                 && my >= jumpY && my < jumpY + JUMP && my < gy + gh) {
             pinToBottom();
@@ -589,9 +598,6 @@ public final class ChatView {
         for (int i = 0; i < blocks.size(); i++) {
             Block b = blocks.get(i);
             int bh = heightOf(b);
-            if (b instanceof Consent c && my >= cy && my < cy + bh) {
-                return ConsentMessage.click(font, c.card(), gx + EDGE + faceCol(), consentKeysTop(c, cy), c.w(), mx, my);
-            }
             if (b instanceof Process p && my >= cy && my < cy + bh) {
                 String key = processClickKey(p, cy, my);
                 if (key != null) {
@@ -606,7 +612,7 @@ public final class ChatView {
 
     // ---- blocks ----
 
-    private sealed interface Block permits Bubble, Checklist, Process, Notice, Consent {}
+    private sealed interface Block permits Bubble, Checklist, Process, Notice, Card, Failure {}
 
     /** One spoken message. {@code label} non-null = companion side (name above the bubble);
      *  {@code runEnd} = 这一块是这个人连发的最后一块(群里脸贴它旁边,气泡带尾巴);
@@ -750,23 +756,56 @@ public final class ChatView {
 
     /**
      * 步骤线上的一步,{@code y} 离步骤区顶多远。思考:{@code lines} 是保留换行折好的淡字。调用:{@code lines} 是那一句
-     * (一行),{@code callKey} 是它的开合键,点开是折好的代码与回执。{@code secs} 在这一步右边。{@code h} 含展开的那一截
-     * 此刻露出的高度。
+     * (一行),{@code callKey} 是它的开合键(回执回来了才有),点开是折好的回执。{@code secs} 在这一步右边。{@code h} 含展开的
+     * 那一截此刻露出的高度。
      */
     private record StepRow(ProcessLine.Step step, int y, int h, List<FormattedCharSequence> lines, String secs,
-                           String callKey, List<FormattedCharSequence> code, List<FormattedCharSequence> receipt) {}
+                           String callKey, List<FormattedCharSequence> receipt) {}
 
     /** "未读消息"那一条服务消息:打开时还没看过的第一句上面。 */
 
     /**
-     * 她的征询(Telegram 带内联按钮的消息):她那一侧的气泡里是清单,下面挂按钮,答完再挂一条结果。它不是对话记录
-     * 里的一条,按到的时刻排进时间线,算在她的连发里;清单、按钮与结果条的画法和点法归 {@link ConsentMessage}。
-     * {@code w} 是气泡与键盘共用的宽(Telegram 的键盘与气泡同宽,气泡被键盘撑宽);{@code label}、{@code runEnd}
-     * 与话的气泡同义;{@code timeInline} = 挂着时右下角的倒计时放得进正文最后一行右侧,放不进单独占一小行。
+     * 对话流里的一张卡(许可卡、提问卡,见 {@link ChatCards}):不是对话记录里的一条,许可卡按到的时刻、提问卡按它挂出的时刻排进时间线,
+     * 算在她的连发里。{@code label} 与话的气泡同义(群里连发的第一块带名字)。
      */
-    private record Consent(ConsentCards.Card card, String label, int w, boolean runEnd, boolean timeInline)
-            implements Block {
-        Consent withRunEnd(boolean on) { return new Consent(card, label, w, on, timeInline); }
+    private record Card(ChatCards.Source src, UUID who, String label, boolean runEnd, long bornAt) implements Block {
+        Card withRunEnd(boolean on) { return new Card(src, who, label, on, bornAt); }
+    }
+
+    /** 这一帧排版与画卡用的画布(量字宽、画圆角与图标);每次 {@link #render} 换新的。 */
+    private com.dwinovo.numen.api.client.ui.mc.McDrawSurface surface;
+    private final ChatCards cards = new ChatCards();
+
+    /** 卡片输入框在接字:宿主把键盘交给 {@link #cardKey}、{@link #cardChar}。 */
+    public boolean cardTyping() {
+        return cards.typing();
+    }
+
+    public boolean cardKey(int keyCode, int modifiers, boolean composerEmpty) {
+        return cards.keyPressed(keyCode, modifiers, composerEmpty);
+    }
+
+    public boolean cardChar(char ch) {
+        return cards.charTyped(ch);
+    }
+
+    /** 一条出了错的消息(照原型的错误卡):淡红底、叉、一段话与"设置"小按钮;{@code lines} 是折好的字。 */
+    private record Failure(List<FormattedCharSequence> lines) implements Block {}
+
+    /** 错误卡:上下内距 6、左右 7,叉与字之间 6;小按钮高 16、左右各 7。 */
+    private static final int ERR_PAD_V = 6, ERR_PAD_H = 7, ERR_GAP = 6, ERR_BTN_H = 16, ERR_BTN_PAD = 7, ERR_ICON = 10;
+    /** 这一帧画出的错误卡"设置"键的位置(x, y, w, h),点击只认画出来的。 */
+    private final List<int[]> errButtons = new ArrayList<>();
+    private final float[] errHover = new float[16];
+    /** 点"设置"小按钮:打开设置页。 */
+    private final Runnable openSettings;
+
+    private int errButtonW() {
+        return font.width(I18n.get(ModLanguageData.Keys.SIDE_SETTINGS)) + ERR_BTN_PAD * 2;
+    }
+
+    private List<FormattedCharSequence> errLines(String text, int cardW) {
+        return wrap(text, TXT, cardW - ERR_PAD_H * 2 - ERR_ICON - ERR_GAP * 2 - errButtonW());
     }
 
     /** 居中的提示(整理过记忆、换了人设、清空、中断之类)画成服务消息;长的按气泡宽折行,{@code lines} 是折好的。 */
@@ -792,8 +831,8 @@ public final class ChatView {
             case Checklist c -> (c.label() != null ? LABEL_H : 0) + checklistH(c);
             case Process p -> (p.label() != null ? LABEL_H : 0) + p.height();
             case Notice n -> n.lines().size() * LINE_H + SERVICE_PAD_V * 2;
-            case Consent c -> (c.label() != null ? LABEL_H : 0) + consentBubbleH(c) + ConsentMessage.GAP
-                    + ConsentMessage.keyboardHeight(font, c.card(), c.w()) + consentResultH(c.card());
+            case Failure e -> ERR_PAD_V * 2 + Math.max(e.lines().size() * LINE_H, ERR_BTN_H);
+            case Card c -> (c.label() != null ? LABEL_H : 0) + cards.height(surface, c.src(), cardWidth(gw), frameNow);
         };
     }
 
@@ -804,32 +843,15 @@ public final class ChatView {
         return lines * LINE_H + PAD_V * 2;
     }
 
-    /** 征询那条的气泡本身多高(不含上面的名字):清单;挂着时放不进最后一行右侧的倒计时另占一小行。 */
-    private static int consentBubbleH(Consent c) {
-        return PAD_V * 2 + ConsentMessage.listHeight(c.card())
-                + (c.card().waiting() && !c.timeInline() ? COUNTDOWN_H : 0);
+    /** 一张卡占的宽:从脸那一列右边铺到滚动条前。 */
+    private int cardWidth(int w) {
+        return w - EDGE - faceCol() - SB_W - 3;
     }
 
-    /** 征询收起后键盘下面那条服务消息(连同上面的缝)此刻多高:收起的那一刻从零长出来。 */
-    private static int consentResultH(ConsentCards.Card card) {
-        return Math.round((ConsentMessage.GAP + LINE_H + SERVICE_PAD_V * 2) * ConsentMessage.reveal(card));
-    }
-
-
-    /** 她的一条征询接进她的连发:连发的第一块才带名字。 */
-    private void consent(Feed f, ConsentCards.Card card, int bubbleMaxW) {
-        UUID who = card.companion();
-        f.out.add(consent(card, who.equals(f.last) ? null : label(who), bubbleMaxW));
+    /** 她的一张许可卡接进她的连发:连发的第一块才带名字。 */
+    private void card(Feed f, ChatCards.Source src, UUID who, long bornAt) {
+        f.out.add(new Card(src, who, who.equals(f.last) ? null : label(who), false, bornAt));
         f.last = who;
-    }
-
-    private Consent consent(ConsentCards.Card card, String label, int bubbleMaxW) {
-        // 挂着时右下角的倒计时挤在正文最后一行右侧(Telegram):放得下就同一行,放不下自己占一小行;收起后没有它
-        int tw = card.waiting() ? font.width(ConsentMessage.countdown(card)) + 6 : 0;
-        int last = ConsentMessage.lastRowWidth(font, card);
-        int text = Math.max(ConsentMessage.listWidth(font, card), last + tw);
-        int w = Math.min(bubbleMaxW, Math.max(text + PAD_H * 2, ConsentMessage.keyboardWidth(font, card)));
-        return new Consent(card, label, w, false, last + tw <= w - PAD_H * 2);
     }
 
     private int totalHeight(List<Block> blocks) {
@@ -952,7 +974,8 @@ public final class ChatView {
             if (entry.ts() > 0) lastTs = entry.ts();
             while (asked < asks.size() && entry.ts() > 0 && asks.get(asked).arrivedAt() <= entry.ts()) {
                 flushProcess(f, bubbleMaxW);
-                consent(f, asks.get(asked++), bubbleMaxW);
+                ConsentCards.Card ask = asks.get(asked++);
+                card(f, new ChatCards.Perm(ask), ask.companion(), ask.arrivedAt());
             }
             switch (msg) {
                 case ConvoState.Msg.User u -> {
@@ -1019,9 +1042,8 @@ public final class ChatView {
                         List<com.dwinovo.numen.api.agent.tool.Questions.Answer> answered = com.dwinovo.numen.api.agent.tool.Questions.answersIn(results.get(tc.id()));
                         if (!answered.isEmpty()) {
                             flushProcess(f, bubbleMaxW);
-                            String said = answered.stream().map(x -> "「" + x.answer() + "」").collect(java.util.stream.Collectors.joining());
-                            notice(out, I18n.get(com.dwinovo.numen.api.data.ModLanguageData.Keys.QUESTION_ANSWERED, said), bubbleMaxW);
-                            f.last = null;
+                            String said = answered.stream().map(x -> x.answer()).collect(java.util.stream.Collectors.joining(", "));
+                            card(f, new ChatCards.Done(tc.id(), said), who, 0L);
                         }
                     }
                 }
@@ -1031,7 +1053,7 @@ public final class ChatView {
                     // 有结构化原因就按当前语言说;老日志只有当时存下的那句
                     String why = h.code() == null ? h.reason()
                             : CauseWords.text(new com.dwinovo.numen.api.agent.loop.Cause(h.code(), h.args()));
-                    notice(out, I18n.get("numen.chat.halted", why), bubbleMaxW);
+                    out.add(new Failure(errLines(I18n.get("numen.chat.halted", why), cardWidth(w))));
                     f.last = null;
                 }
             }
@@ -1075,7 +1097,13 @@ public final class ChatView {
         flushProcess(f, bubbleMaxW);
         // 挂着的那条(和记录里最后一条之后才到的)排在她这段过程后面
         while (asked < asks.size()) {
-            consent(f, asks.get(asked++), bubbleMaxW);
+            ConsentCards.Card ask = asks.get(asked++);
+            card(f, new ChatCards.Perm(ask), ask.companion(), ask.arrivedAt());
+        }
+        // 她此刻挂着的提问:排在她这段过程后面
+        com.dwinovo.numen.api.agent.tool.Asking asking = Conversations.asking(conv.get());
+        if (asking != null && solo() != null) {
+            card(f, new ChatCards.Ask(asking), solo(), 0L);
         }
         // Prompts still waiting for a protocol-valid splice point — visible immediately
         // so a queued message never feels swallowed.
@@ -1132,7 +1160,7 @@ public final class ChatView {
             if (b instanceof Bubble bb && bb.runEnd() != end) out.set(i, bb.withRunEnd(end));
             else if (b instanceof Checklist c && c.runEnd() != end) out.set(i, c.withRunEnd(end));
             else if (b instanceof Process p && p.runEnd() != end) out.set(i, p.withRunEnd(end));
-            else if (b instanceof Consent c && c.runEnd() != end) out.set(i, c.withRunEnd(end));
+            else if (b instanceof Card c && c.runEnd() != end) out.set(i, c.withRunEnd(end));
         }
     }
 
@@ -1142,7 +1170,7 @@ public final class ChatView {
             case Bubble bb -> bb.own() ? OWNER : bb.who();
             case Checklist c -> c.who();
             case Process p -> p.who();
-            case Consent c -> c.card().companion();
+            case Card c -> c.who();
             default -> null;
         };
     }
@@ -1361,7 +1389,7 @@ public final class ChatView {
     }
 
     /**
-     * 排出步骤线上的每一步:思考是保留换行折好的淡字,调用是状态加那一句;点开的调用再带上折好的代码与回执,
+     * 排出步骤线上的每一步:思考是保留换行折好的淡字,调用是状态加那一句;点开的调用再带上折好的回执,
      * 高度按它展开了几成算。{@code y} 是从步骤区顶往下数的。
      */
     private List<StepRow> stepRows(List<ProcessLine.Step> steps, boolean single, int width, long now) {
@@ -1376,22 +1404,20 @@ public final class ChatView {
             StepRow row;
             if (!s.isCall()) {
                 List<FormattedCharSequence> lines = wrap(s.thought().stripTrailing(), MUTED, w - secsW);
-                row = new StepRow(s, y, lines.size() * LINE_H, lines, secs, null, List.of(), List.of());
+                row = new StepRow(s, y, lines.size() * LINE_H, lines, secs, null, List.of());
             } else {
-                String key = callKey(s.call());
-                float detail = fold(key);
-                List<FormattedCharSequence> code = List.of();
+                boolean back = s.receipt() != null;
+                String key = back ? callKey(s.call()) : null;
+                float detail = key == null ? 0f : fold(key);
                 List<FormattedCharSequence> receipt = List.of();
                 int h = HEAD_H;
                 if (detail > 0f) {
-                    int inner = w - DETAIL_IN - BOX_IN * 2;
-                    code = wrap(ProcessLine.code(s.call()), TXT, inner);
-                    receipt = s.receipt() == null ? List.of() : wrap(s.receipt(), s.failed() ? FAIL : TXT, inner);
-                    h += Math.round(detailH(code, receipt) * detail);
+                    receipt = wrap(s.receipt(), MUTED, w - DETAIL_IN - RECEIPT_PAD_H * 2);
+                    h += Math.round(receiptH(receipt) * detail);
                 }
                 List<FormattedCharSequence> line = List.of(Nb.colored(
                         Nb.clip(font, toolLine(s.call()), w - ICON_W - secsW), s.failed() ? FAIL : TXT).getVisualOrderText());
-                row = new StepRow(s, y, h, line, secs, key, code, receipt);
+                row = new StepRow(s, y, h, line, secs, key, receipt);
             }
             rows.add(row);
             y += row.h() + STEP_GAP;
@@ -1410,15 +1436,13 @@ public final class ChatView {
         return out;
     }
 
-    /** 点开的调用完全展开有多高:"代码"小标题与它的块,有回执再加"回执"小标题与它的块。 */
-    private static int detailH(List<FormattedCharSequence> code, List<FormattedCharSequence> receipt) {
-        int h = 2 + LINE_H + code.size() * LINE_H + 4;
-        if (!receipt.isEmpty()) h += 2 + LINE_H + receipt.size() * LINE_H + 4;
-        return h + 2;
+    /** 点开的调用完全展开有多高:回执一块淡底(上下外距加里面的字)。 */
+    private static int receiptH(List<FormattedCharSequence> receipt) {
+        return RECEIPT_TOP + receipt.size() * LINE_H + RECEIPT_PAD_V * 2 + RECEIPT_BOTTOM;
     }
 
     /**
-     * 点在这一块的 {@code my} 高度上,翻动哪个开合:收起那一行翻整段过程;步骤线上的一次调用翻它的代码与回执
+     * 点在这一块的 {@code my} 高度上,翻动哪个开合:收起那一行翻整段过程;步骤线上的一次调用翻它的回执
      * (只在步骤区露出的时候);都不是返回 null。
      */
     private String processClickKey(Process p, int cy, double my) {
@@ -1446,7 +1470,7 @@ public final class ChatView {
             default -> -1;
         };
         // 征询不是记录里的一条:按它到的时刻飞入
-        long bornAt = b instanceof Consent c ? c.card().arrivedAt()
+        long bornAt = b instanceof Card c ? c.bornAt()
                 : entry >= 0 && entry < born.size() ? born.get(entry) : 0L;
         float e = 1f;
         if (bornAt > 0) {
@@ -1468,50 +1492,50 @@ public final class ChatView {
     private void drawBlockBody(GuiGraphics g, Block b, int x, int y, int w) {
         switch (b) {
             case Notice n -> drawService(g, n.lines(), x, y, w);
+            case Failure e -> drawFailure(g, e, x, y, w);
             case Bubble bb -> drawBubble(g, bb, x, y, w);
             case Checklist c -> drawChecklist(g, c, x, y);
             case Process p -> drawProcess(g, p, x, y);
-            case Consent c -> drawConsent(g, c, x, y, w);
+            case Card c -> drawCard(g, c, x, y, w);
         }
     }
 
-    /**
-     * 征询那条:和话、清单同一份气泡外形(名字、脸、底色、尾巴),里面是问话与右下角的秒数,挂着时底边一道缩短的线;
-     * 气泡下面贴着内联按钮(Telegram 的键盘挂在气泡外面、与气泡同宽),收起后再下面一条服务消息写结果。
-     */
-    private void drawConsent(GuiGraphics g, Consent c, int x, int y, int w) {
-        ConsentCards.Card card = c.card();
-        int bx = x + EDGE + faceCol();
-        int bh = consentBubbleH(c);
-        int bubTop = y + (c.label() != null ? LABEL_H : 0);
-        bubbleFrame(g, false, c.label(), card.companion(), false, c.runEnd(), x, y, bx, c.w(), bh, AI_FILL);
-        ConsentMessage.drawList(g, font, card, bx + PAD_H, bubTop + PAD_V, c.w() - PAD_H * 2);
-        if (card.waiting()) {
-            String countdown = ConsentMessage.countdown(card);
-            int countdownY = c.timeInline() ? ConsentMessage.lastRowTextY(font, card, bubTop + PAD_V)
-                    : bubTop + PAD_V + ConsentMessage.listHeight(card);
-            draw(g, Nb.colored(countdown, IN_META).getVisualOrderText(),
-                    bx + c.w() - PAD_H - font.width(countdown), countdownY);
-            g.fill(bx, bubTop + bh - 1, bx + Math.round(c.w() * ConsentMessage.timeLeft(card)), bubTop + bh,
-                    ConsentMessage.tone());
+    /** 错误卡:淡红底、红叉、一段话,右边一枚"设置"小按钮(照原型 .errc)。 */
+    private void drawFailure(GuiGraphics g, Failure e, int x, int y, int w) {
+        PanelPalette pal = PanelPalette.of(UiTheme.current().isDark(), PanelPalette.DEFAULT_ACCENT);
+        int left = x + EDGE + faceCol();
+        int cw = cardWidth(w);
+        int h = ERR_PAD_V * 2 + Math.max(e.lines().size() * LINE_H, ERR_BTN_H);
+        surface.roundRect(left, y, cw, h, 5f, PanelPalette.fade(pal.err(), 0.12f), 0, 0f);
+        int mid = y + h / 2;
+        surface.drawIcon("x", left + ERR_PAD_H, mid - ERR_ICON / 2f, ERR_ICON, pal.err());
+        int ty = mid - e.lines().size() * LINE_H / 2;
+        for (int i = 0; i < e.lines().size(); i++) {
+            draw(g, e.lines().get(i), left + ERR_PAD_H + ERR_ICON + ERR_GAP, ty + 1 + i * LINE_H);
         }
-        int ky = consentKeysTop(c, y);
-        ConsentMessage.drawKeyboard(g, font, card, bx, ky, c.w(), hoverX, hoverY);
-        float shown = ConsentMessage.reveal(card);
-        if (shown > 0f) {
-            // 收起后键盘下面一条服务消息写结果,随收起淡入;透明度乘在飞入的透明度上
-            float base = com.mojang.blaze3d.systems.RenderSystem.getShaderColor()[3];
-            String text = Nb.clip(font, ConsentMessage.result(card), w - SB_W - SERVICE_PAD_H * 2);
-            g.setColor(1f, 1f, 1f, base * shown);
-            drawService(g, List.of(Nb.colored(text, SERVICE_FG).getVisualOrderText()), x,
-                    ky + ConsentMessage.keyboardHeight(font, c.card(), c.w()) + ConsentMessage.GAP, w);
-            g.setColor(1f, 1f, 1f, base);
-        }
+        int bw = errButtonW();
+        int bx = left + cw - ERR_PAD_H - bw;
+        int by = mid - ERR_BTN_H / 2;
+        boolean hot = hoverX >= bx && hoverX < bx + bw && hoverY >= by && hoverY < by + ERR_BTN_H;
+        int slot = errButtons.size() % errHover.length;
+        errHover[slot] = hot ? Math.min(1f, errHover[slot] + 0.25f) : Math.max(0f, errHover[slot] - 0.25f);
+        surface.roundRect(bx, by, bw, ERR_BTN_H, 3f, PanelPalette.fade(pal.s2(), 1f - errHover[slot]), 0, 0f);
+        if (errHover[slot] > 0f) surface.roundRect(bx, by, bw, ERR_BTN_H, 3f, PanelPalette.fade(pal.s3(), errHover[slot]), 0, 0f);
+        String label = I18n.get(ModLanguageData.Keys.SIDE_SETTINGS);
+        Nb.text(g, font, label, bx + ERR_BTN_PAD, by + (ERR_BTN_H - 8) / 2 + 1, pal.text());
+        errButtons.add(new int[] {bx, by, bw, ERR_BTN_H});
     }
 
-    /** 征询那条的按钮从哪一行起:名字、气泡下面隔一道缝。画和点都照它。 */
-    private static int consentKeysTop(Consent c, int y) {
-        return y + (c.label() != null ? LABEL_H : 0) + consentBubbleH(c) + ConsentMessage.GAP;
+    /** 一张卡:名字与脸(群里)在上,卡本身照原型画(见 {@link ChatCards})。 */
+    private void drawCard(GuiGraphics g, Card c, int x, int y, int w) {
+        int top = y;
+        if (c.label() != null) {
+            CompanionFace.draw(g, c.who(), KnownSkins.of(c.who()), x + EDGE, y, AV);
+            draw(g, Nb.colored(c.label(), TXT).getVisualOrderText(), x + EDGE + faceCol(), y + 2);
+            top += LABEL_H;
+        }
+        PanelPalette pal = PanelPalette.of(UiTheme.current().isDark(), PanelPalette.DEFAULT_ACCENT);
+        cards.draw(surface, c.src(), x + EDGE + faceCol(), top, cardWidth(w), hoverX, hoverY, frameNow, pal);
     }
 
     /**
@@ -1719,7 +1743,7 @@ public final class ChatView {
         if (p.bodyH() > 0) {
             int top = y + HEAD_H;
             g.enableScissor(cx, top, cx + p.width(), top + p.bodyH());
-            g.fill(cx + RAIL_X, top, cx + RAIL_X + RAIL_W, top + p.bodyH(), TRACE_BAR);
+            surface.roundRect(cx + RAIL_X, top + 2, 1f / com.dwinovo.numen.api.client.ui.mc.VectorTextures.unit(), Math.max(0, p.bodyH() - 4), 0f, TRACE_BAR, 0, 0f);
             drawSteps(g, p, cx, top + BODY_PAD);
             g.disableScissor();
         }
@@ -1817,23 +1841,16 @@ public final class ChatView {
         if (!r.secs().isEmpty()) Nb.text(g, font, r.secs(), right - font.width(r.secs()), y, FAINT);
     }
 
-    /** 一次调用点开的内容:"代码"、程序;"回执"、结果原文(还没回来就没有这一段)。每段淡底一块,长行已折。 */
+    /** 一次调用点开的内容:回执原文,淡底一块(圆角 4),长行已折。 */
     private void drawDetail(GuiGraphics g, StepRow r, int x, int y, int w) {
-        int dy = y + 2;
-        dy = drawBox(g, I18n.get(ModLanguageData.Keys.CHAT_PROCESS_CODE), r.code(), x, dy, w);
-        if (!r.receipt().isEmpty()) {
-            drawBox(g, I18n.get(ModLanguageData.Keys.CHAT_PROCESS_RECEIPT), r.receipt(), x, dy + 2, w);
+        if (r.receipt().isEmpty()) return;
+        int top = y + RECEIPT_TOP;
+        int h = r.receipt().size() * LINE_H + RECEIPT_PAD_V * 2;
+        PanelPalette pal = PanelPalette.of(UiTheme.current().isDark(), PanelPalette.DEFAULT_ACCENT);
+        surface.roundRect(x, top, w, h, 4f, pal.s1(), 0, 0f);
+        for (int i = 0; i < r.receipt().size(); i++) {
+            draw(g, r.receipt().get(i), x + RECEIPT_PAD_H, top + RECEIPT_PAD_V + 1 + i * LINE_H);
         }
-    }
-
-    /** 一行小标题加一块淡底的字;返回这一段下面的纵坐标。 */
-    private int drawBox(GuiGraphics g, String caption, List<FormattedCharSequence> lines, int x, int y, int w) {
-        Nb.text(g, font, caption, x, y, FAINT);
-        y += LINE_H;
-        int h = lines.size() * LINE_H + 4;
-        g.fill(x, y, x + w, y + h, (TXT & 0xFFFFFF) | 0x14000000);
-        for (int i = 0; i < lines.size(); i++) draw(g, lines.get(i), x + BOX_IN, y + 2 + i * LINE_H);
-        return y + h;
     }
 
     /** Shadowless draw — the colour is baked into the sequence's Style (see {@link Nb}). */

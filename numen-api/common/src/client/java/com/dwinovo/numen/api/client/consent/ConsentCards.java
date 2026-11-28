@@ -33,21 +33,13 @@ import java.util.UUID;
  */
 public final class ConsentCards {
 
-    /** 内联按钮,按键号排:前三个直接答,后两个是"说一句再答"——点了输入框上方出提示栏,主人写的那句随答复送出。 */
+    /** 三个答复,按键号排:允许一次、以后都允许、拒绝(拒绝可以带一句理由)。 */
     private static final ConsentAnswer.Decision[] DECISIONS = {
-            ConsentAnswer.Decision.ALLOW_ONCE, ConsentAnswer.Decision.ALLOW_REMEMBER, ConsentAnswer.Decision.DENY,
-            ConsentAnswer.Decision.ALLOW_ONCE, ConsentAnswer.Decision.DENY};
+            ConsentAnswer.Decision.ALLOW_ONCE, ConsentAnswer.Decision.ALLOW_REMEMBER, ConsentAnswer.Decision.DENY};
+    public static final int ALLOW_ONCE = 0;
     public static final int ALLOW_REMEMBER = 1;
-    /** 允许并说一句。 */
-    public static final int ALLOW_NOTE = 3;
-    /** 拒绝并说一句。 */
-    public static final int DENY_NOTE = 4;
+    public static final int DENY = 2;
     public static final int BUTTONS = DECISIONS.length;
-
-    /** 这个键是"说一句再答"。 */
-    public static boolean isNote(int key) {
-        return key == ALLOW_NOTE || key == DENY_NOTE;
-    }
 
     private static final Map<UUID, Card> PENDING = new LinkedHashMap<>();
     private static final Map<UUID, List<Card>> HISTORY = new HashMap<>();
@@ -55,13 +47,11 @@ public final class ConsentCards {
     private ConsentCards() {}
 
     /**
-     * 一条征询,从她问出口到收起。"正在写那一句"也记在这里——对话流里的消息画它,输入行改它,两边看的是同一份。
+     * 一条征询,从她问出口到收起。
      */
     public static final class Card {
         private final ConsentRequestPayload request;
         private final long arrivedAt;
-        /** 点了"说一句再答"的哪一个键,输入框上方挂着提示栏;没点是 -1。 */
-        private int writingKey = -1;
         /** 主人点的哪个键;{@code -1} = 还在等,或没等到主人答复就收了。 */
         private int chosen = -1;
         private String note = "";
@@ -106,15 +96,6 @@ public final class ConsentCards {
             return settledAt;
         }
 
-        public boolean writing() {
-            return writingKey >= 0;
-        }
-
-        /** 正在写的那一句随哪个键送出({@link #ALLOW_NOTE} 或 {@link #DENY_NOTE});没在写是 -1。 */
-        public int writingKey() {
-            return writingKey;
-        }
-
         public int chosen() {
             return chosen;
         }
@@ -137,9 +118,7 @@ public final class ConsentCards {
             return I18n.get(switch (key) {
                 case 0 -> ModLanguageData.Keys.CONSENT_ALLOW;
                 case ALLOW_REMEMBER -> ModLanguageData.Keys.CONSENT_ALLOW_REMEMBER;
-                case 2 -> ModLanguageData.Keys.CONSENT_DENY;
-                case ALLOW_NOTE -> ModLanguageData.Keys.CONSENT_ALLOW_NOTE;
-                default -> ModLanguageData.Keys.CONSENT_DENY_NOTE;
+                default -> ModLanguageData.Keys.CONSENT_DENY;
             });
         }
 
@@ -155,29 +134,13 @@ public final class ConsentCards {
             return I18n.get(ModLanguageData.Keys.CONSENT_ALLOW_REMEMBER_WHAT, what);
         }
 
-        /** 点了一个键:前三个直接答;后两个去写那一句。 */
-        public void press(int key) {
+        /** 答一个键;拒绝可以带一句理由,别的键不带。已经收起的不再答。 */
+        public void answer(int key, String note) {
             if (!waiting() || key < 0 || key >= BUTTONS) return;
-            if (isNote(key)) {
-                writingKey = key;
-            } else {
-                reply(this, key, "");
-            }
-        }
-
-        /** 收起提示栏,不答。 */
-        public void stopWriting() {
-            writingKey = -1;
-        }
-
-        /** 提示栏挂着时主人发出去的那句:连同正在写的那个答复送出。空的不算。 */
-        public void say(String said) {
-            if (!waiting() || writingKey < 0 || said == null || said.isBlank()) return;
-            reply(this, writingKey, said);
+            reply(this, key, key == DENY && note != null ? note : "");
         }
 
         private void settle() {
-            writingKey = -1;
             settledAt = System.currentTimeMillis();
         }
     }

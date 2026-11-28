@@ -1,8 +1,6 @@
 package com.dwinovo.numen.api.client.screen.chat;
 
 import com.dwinovo.numen.api.agent.provider.LlmToolCall;
-import com.dwinovo.numen.api.agent.tool.ScriptTool;
-import com.dwinovo.numen.script.ScriptEngine;
 
 import java.util.List;
 
@@ -97,21 +95,6 @@ public final class ProcessLine {
     /** 毫秒读作整秒(向下取整,走动的秒数与定格的秒数同一个读法)。 */
     public static long seconds(long millis) {
         return millis / 1000;
-    }
-
-    /**
-     * 点开一次调用看的"代码":脚本工具是调用参数里的程序(读法归 {@link ScriptTool#parse});别的工具、或参数写坏了的
-     * 脚本调用,是参数原文——那份原文正是她发出的东西。
-     */
-    public static String code(LlmToolCall call) {
-        if (call.name().equals(ScriptEngine.IN_USE.toolName())) {
-            try {
-                return ScriptTool.parse(call.arguments()).code();
-            } catch (IllegalArgumentException malformed) {
-                return call.arguments();
-            }
-        }
-        return call.arguments();
     }
 
     /** 这段思考的第一句(收起那一行上露出的):跳过开头的空行,没有内容是空串。 */

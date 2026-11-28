@@ -133,11 +133,9 @@ public final class ModLanguageData {
         public static final String CONSENT_ALLOW          = "numen.consent.allow";
         public static final String CONSENT_ALLOW_REMEMBER = "numen.consent.allow_remember";
         public static final String CONSENT_DENY           = "numen.consent.deny";
-        public static final String CONSENT_NOTE_ROW       = "numen.consent.note_row";
         public static final String CONSENT_ASKING         = "numen.consent.asking";
         public static final String CONSENT_WITHDRAWN      = "numen.consent.withdrawn";
         /** 第五个按钮"拒绝并说一句"与点了它之后输入框上方那条提示栏的抬头。 */
-        public static final String CONSENT_DENY_NOTE      = "numen.consent.deny_note";
         /** 问话下面那行淡字:选"以后都允许"会记下哪几项({@code %s} 是动作加东西,多项用分号连)。 */
         public static final String CONSENT_REMEMBER_SCOPE = "numen.consent.remember_scope";
         /** 答完以后消息下面那条结果:点了哪个键、拒绝时说的那句、在别处(命令)答的。 */
@@ -150,11 +148,8 @@ public final class ModLanguageData {
         public static final String CONSENT_ASK            = "numen.consent.ask";
         public static final String CONSENT_ASK_MANY       = "numen.consent.ask_many";
         /** 第四个按钮"允许并说一句"与点了它之后输入框上方那条提示栏的抬头。 */
-        public static final String CONSENT_ALLOW_NOTE     = "numen.consent.allow_note";
-        public static final String CONSENT_ALLOW_NOTE_ROW = "numen.consent.allow_note_row";
         /** "以后都允许"那个按钮上写明记的是什么({@code %s} 是动作加东西,几项时再加一个数)。 */
         public static final String CONSENT_ALLOW_REMEMBER_WHAT = "numen.consent.allow_remember_what";
-        public static final String CONSENT_ALLOWED_SAYING = "numen.consent.allowed_saying";
         /** 两个内置的回答理由给主人看的那一版,和档位定下"问"、"不许"时的理由。 */
         public static final String PERMISSION_OWNERS      = "numen.permission.owners";
         public static final String PERMISSION_TIER_ASK    = "numen.permission.tier_ask";
@@ -278,6 +273,14 @@ public final class ModLanguageData {
         public static final String RAIL_WHEN_MIN          = "numen.rail.when_min";
         public static final String RAIL_WHEN_HOUR         = "numen.rail.when_hour";
         public static final String RAIL_WHEN_DAY          = "numen.rail.when_day";
+        // 对话流里的许可卡与提问卡
+        public static final String CARD_QUESTION          = "numen.card.question";
+        public static final String CARD_WHY_NOT           = "numen.card.why_not";
+        public static final String CARD_TELL_HER          = "numen.card.tell_her";
+        public static final String CARD_OTHER             = "numen.card.other";
+        public static final String CARD_DENIED            = "numen.card.denied";
+        public static final String CARD_ALLOWED_ONCE      = "numen.card.allowed_once";
+        public static final String CARD_ALLOWED_ALWAYS    = "numen.card.allowed_always";
         // 聊天页的左栏与她的资料面板
         public static final String SIDE_NEW_COMPANION     = "numen.side.new_companion";
         public static final String SIDE_SETTINGS          = "numen.side.settings";
@@ -350,8 +353,6 @@ public final class ModLanguageData {
         public static final String CHAT_PROCESS_WORKED = "numen.chat.process_worked";
         public static final String CHAT_PROCESS_THOUGHT = "numen.chat.process_thought";
         public static final String CHAT_PROCESS_SECS = "numen.chat.process_secs";
-        public static final String CHAT_PROCESS_CODE = "numen.chat.process_code";
-        public static final String CHAT_PROCESS_RECEIPT = "numen.chat.process_receipt";
         /** 整理过记忆重试之后服务商仍说上下文超长:回合失败的话。 */
         public static final String CAUSE_CONTEXT_OVERFLOW = "numen.cause.context_overflow";
 
@@ -913,6 +914,13 @@ public final class ModLanguageData {
         adder.add(Keys.RAIL_WHEN_MIN,          "%sm");
         adder.add(Keys.RAIL_WHEN_HOUR,         "%sh");
         adder.add(Keys.RAIL_WHEN_DAY,          "%sd");
+        adder.add(Keys.CARD_QUESTION,          "Question");
+        adder.add(Keys.CARD_WHY_NOT,           "Why not?");
+        adder.add(Keys.CARD_TELL_HER,          "Tell her");
+        adder.add(Keys.CARD_OTHER,             "Something else...");
+        adder.add(Keys.CARD_DENIED,            "Denied");
+        adder.add(Keys.CARD_ALLOWED_ONCE,      "Allowed once");
+        adder.add(Keys.CARD_ALLOWED_ALWAYS,    "Always allowed");
         adder.add(Keys.SKIN_VARIANT_CLASSIC, "Classic (wide arms)");
         adder.add(Keys.SKIN_VARIANT_SLIM,    "Slim (thin arms)");
         adder.add(Keys.SKIN_PICKER_TITLE,    "%s's skin");
@@ -1127,7 +1135,6 @@ public final class ModLanguageData {
         adder.add(Keys.CONSENT_ALLOW,          "Allow");
         adder.add(Keys.CONSENT_ALLOW_REMEMBER, "Always allow");
         adder.add(Keys.CONSENT_DENY,           "Deny");
-        adder.add(Keys.CONSENT_NOTE_ROW,       "No, tell %s what to do instead…");
         adder.add(Keys.CONSENT_ASKING,         "%s asks for your consent — press [%s] to answer");
         adder.add(Keys.CONSENT_WITHDRAWN,      "%s's request went away: %s");
         // 撤回的原因:服务端只说是哪一种(ConsentDesk.Withdrawal),主人的客户端按这里的文案显示
@@ -1139,12 +1146,8 @@ public final class ModLanguageData {
         adder.add(com.dwinovo.numen.api.permission.ConsentDesk.Withdrawal.BODY_LEFT.key(), "she left the world");
         adder.add(com.dwinovo.numen.api.permission.ConsentDesk.Withdrawal.DIED.key(), "she died");
         adder.add(com.dwinovo.numen.api.permission.ConsentDesk.Withdrawal.ANSWERED.key(), "%s answered it");
-        adder.add(Keys.CONSENT_DENY_NOTE,      "Deny with a note");
         adder.add(Keys.CONSENT_REMEMBER_SCOPE, "“Always allow” remembers: %s");
-        adder.add(Keys.CONSENT_ALLOW_NOTE,     "Allow with a note");
-        adder.add(Keys.CONSENT_ALLOW_NOTE_ROW, "Yes, and tell %s…");
         adder.add(Keys.CONSENT_ALLOW_REMEMBER_WHAT, "Always allow: %s");
-        adder.add(Keys.CONSENT_ALLOWED_SAYING, "You said yes: %s");
         adder.add(Keys.CONSENT_VERB_PREFIX + "use_item",   "use");
         adder.add(Keys.PERMISSION_OWNERS,      "yours");
         adder.add(Keys.PERMISSION_TIER_ASK,    "you set it to ask");
@@ -1374,8 +1377,6 @@ public final class ModLanguageData {
         adder.add(Keys.CHAT_PROCESS_WORKED, "Worked for %ss");
         adder.add(Keys.CHAT_PROCESS_THOUGHT, "Thought for %ss");
         adder.add(Keys.CHAT_PROCESS_SECS, "%ss");
-        adder.add(Keys.CHAT_PROCESS_CODE, "Code");
-        adder.add(Keys.CHAT_PROCESS_RECEIPT, "Receipt");
         adder.add(Keys.CMD_COMPACT_STARTED, "Compacting memory…");
         adder.add(Keys.CMD_COMPACT_QUEUED, "Compacting is queued; it starts when she finishes this turn");
         adder.add(Keys.CMD_GOAL, "Long-term goal: she keeps at it turn after turn");
@@ -1695,6 +1696,13 @@ public final class ModLanguageData {
         adder.add(Keys.RAIL_WHEN_MIN,          "%s 分");
         adder.add(Keys.RAIL_WHEN_HOUR,         "%s 时");
         adder.add(Keys.RAIL_WHEN_DAY,          "%s 天");
+        adder.add(Keys.CARD_QUESTION,          "问题");
+        adder.add(Keys.CARD_WHY_NOT,           "为什么不行?");
+        adder.add(Keys.CARD_TELL_HER,          "告诉她");
+        adder.add(Keys.CARD_OTHER,             "其他…");
+        adder.add(Keys.CARD_DENIED,            "已拒绝");
+        adder.add(Keys.CARD_ALLOWED_ONCE,      "已允许一次");
+        adder.add(Keys.CARD_ALLOWED_ALWAYS,    "已允许,以后都行");
         adder.add(Keys.SKIN_VARIANT_CLASSIC, "经典(粗手臂)");
         adder.add(Keys.SKIN_VARIANT_SLIM,    "纤细(瘦手臂)");
         adder.add(Keys.SKIN_PICKER_TITLE,    "%s 的皮肤");
@@ -1910,7 +1918,6 @@ public final class ModLanguageData {
         adder.add(Keys.CONSENT_ALLOW,          "允许");
         adder.add(Keys.CONSENT_ALLOW_REMEMBER, "以后都允许");
         adder.add(Keys.CONSENT_DENY,           "拒绝");
-        adder.add(Keys.CONSENT_NOTE_ROW,       "不行,告诉 %s 该怎么做…");
         adder.add(Keys.CONSENT_ASKING,         "%s 请求你的同意,按 [%s] 答复");
         adder.add(Keys.CONSENT_WITHDRAWN,      "%s 的请求撤回了:%s");
         // 撤回的原因:服务端只说是哪一种(ConsentDesk.Withdrawal),主人的客户端按这里的文案显示
@@ -1922,12 +1929,8 @@ public final class ModLanguageData {
         adder.add(com.dwinovo.numen.api.permission.ConsentDesk.Withdrawal.BODY_LEFT.key(), "她离开了世界");
         adder.add(com.dwinovo.numen.api.permission.ConsentDesk.Withdrawal.DIED.key(), "她死了");
         adder.add(com.dwinovo.numen.api.permission.ConsentDesk.Withdrawal.ANSWERED.key(), "%s 已经答复了");
-        adder.add(Keys.CONSENT_DENY_NOTE,      "拒绝并说一句");
         adder.add(Keys.CONSENT_REMEMBER_SCOPE, "「以后都允许」会记下:%s");
-        adder.add(Keys.CONSENT_ALLOW_NOTE,     "允许并说一句");
-        adder.add(Keys.CONSENT_ALLOW_NOTE_ROW, "可以,顺便告诉 %s…");
         adder.add(Keys.CONSENT_ALLOW_REMEMBER_WHAT, "以后都允许:%s");
-        adder.add(Keys.CONSENT_ALLOWED_SAYING, "你答应了:%s");
         adder.add(Keys.CONSENT_VERB_PREFIX + "use_item",   "用手里的");
         adder.add(Keys.PERMISSION_OWNERS,      "你的");
         adder.add(Keys.PERMISSION_TIER_ASK,    "你定的是「询问」");
@@ -2155,8 +2158,6 @@ public final class ModLanguageData {
         adder.add(Keys.CHAT_PROCESS_WORKED, "已处理 %s 秒");
         adder.add(Keys.CHAT_PROCESS_THOUGHT, "已思考 %s 秒");
         adder.add(Keys.CHAT_PROCESS_SECS, "%s 秒");
-        adder.add(Keys.CHAT_PROCESS_CODE, "代码");
-        adder.add(Keys.CHAT_PROCESS_RECEIPT, "回执");
         adder.add(Keys.CMD_COMPACT_STARTED, "开始整理记忆…");
         adder.add(Keys.CMD_COMPACT_QUEUED, "整理记忆已排上,她手上这轮完就走");
         adder.add(Keys.CMD_GOAL, "长期目标:她会一轮接一轮做下去");

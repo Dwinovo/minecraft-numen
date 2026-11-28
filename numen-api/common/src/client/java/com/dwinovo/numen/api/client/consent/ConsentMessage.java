@@ -256,11 +256,10 @@ public final class ConsentMessage {
     // ---- 内联键盘 ----
 
     /**
-     * 三行:允许、允许并说一句;以后都允许(单独一行,按钮上写着记的是什么);拒绝、拒绝并说一句。格子里是键号,
+     * 三行:允许;以后都允许(按钮上写着记的是什么);拒绝。格子里是键号,
      * 也就是 {@link ConsentCards.Card#label} 的次序;键盘把它们按这个行序排成矩形,{@link #keys} 的次序是行内、行间依次。
      */
-    private static final int[][] ROWS = {{0, ConsentCards.ALLOW_NOTE}, {ConsentCards.ALLOW_REMEMBER},
-            {2, ConsentCards.DENY_NOTE}};
+    private static final int[][] ROWS = {{ConsentCards.ALLOW_ONCE}, {ConsentCards.ALLOW_REMEMBER}, {ConsentCards.DENY}};
 
     private static int[][] labelWidths(Font font, ConsentCards.Card card) {
         int[][] widths = new int[ROWS.length][];
@@ -302,7 +301,7 @@ public final class ConsentMessage {
             int kx = x + k.x(), ky = y + k.y();
             boolean hot = card.waiting() && k.contains(mouseX - x, mouseY - y);
             // 点过的那个停在按下的样子:答完是选中的那个,写着那一句时是"说一句再拒绝"
-            boolean held = key == card.chosen() || key == card.writingKey();
+            boolean held = key == card.chosen();
             card.over[key] = fade(card.over[key], hot || held, dt);
             // 答完:没选的键淡下去,选中的那个留着
             float alpha = key == card.chosen() ? 1f : 1f - 0.55f * settled;
@@ -345,7 +344,7 @@ public final class ConsentMessage {
                 card.pressedAt = System.currentTimeMillis();
                 card.pressX = (int) (mx - x) - k.x();
                 card.pressY = (int) (my - y) - k.y();
-                card.press(keyOf(i));
+                card.answer(keyOf(i), "");
             }
             return true;
         }
@@ -362,11 +361,8 @@ public final class ConsentMessage {
 
     /** 收起以后写什么:点了哪个键、拒绝时说的那句、在别处答的、没等到答复为什么撤了。 */
     public static String result(ConsentCards.Card card) {
-        if (card.chosen() == ConsentCards.DENY_NOTE) {
+        if (card.chosen() == ConsentCards.DENY && !card.note().isEmpty()) {
             return I18n.get(ModLanguageData.Keys.CONSENT_DENIED_SAYING, card.note());
-        }
-        if (card.chosen() == ConsentCards.ALLOW_NOTE) {
-            return I18n.get(ModLanguageData.Keys.CONSENT_ALLOWED_SAYING, card.note());
         }
         if (card.chosen() >= 0) {
             return I18n.get(ModLanguageData.Keys.CONSENT_CHOSE, ConsentCards.Card.shortLabel(card.chosen()));

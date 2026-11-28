@@ -104,19 +104,6 @@ class ProcessLineTest {
     }
 
     @Test
-    void aLuaCallShowsItsProgramAndOtherToolsTheirRawArguments() {
-        assertEquals("return plugin.status.self()", ProcessLine.code(lua("c1", "return plugin.status.self()")));
-        LlmToolCall other = new LlmToolCall("c2", "TodoWrite", "{\"items\":[\"a\"]}");
-        assertEquals("{\"items\":[\"a\"]}", ProcessLine.code(other));
-    }
-
-    @Test
-    void aBrokenLuaCallShowsWhatWasSent() {
-        LlmToolCall broken = new LlmToolCall("c1", ScriptEngine.IN_USE.toolName(), "{\"code\":\"return 1\"}");
-        assertEquals("{\"code\":\"return 1\"}", ProcessLine.code(broken));
-    }
-
-    @Test
     void firstLineSkipsBlankLeadersAndKeepsTheRestOut() {
         assertEquals("first", ProcessLine.firstLine("\n  \n first \nsecond"));
         assertEquals("", ProcessLine.firstLine("  \n"));

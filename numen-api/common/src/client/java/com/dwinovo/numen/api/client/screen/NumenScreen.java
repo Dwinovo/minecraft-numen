@@ -307,7 +307,7 @@ public final class NumenScreen extends Screen {
     /** Chat transcript view (bubbles + tool chips + eased scroll); reset on companion/tab switch. */
     private final com.dwinovo.numen.api.client.screen.chat.ChatView chatView =
             new com.dwinovo.numen.api.client.screen.chat.ChatView(
-                    Minecraft.getInstance().font, () -> conv, this::submitChat);
+                    Minecraft.getInstance().font, () -> conv, this::submitChat, () -> selectTab(Tab.SETTINGS));
     /** Re-request the backpack every ~1 s while the Items tab is open. */
     private static final int INV_REFRESH_TICKS = 20;
     private int tickCounter;
@@ -1198,10 +1198,6 @@ public final class NumenScreen extends Screen {
             return NumenScreen.this.loop();
         }
 
-        @Override public com.dwinovo.numen.api.agent.tool.Asking asking() {
-            return conv == null ? null : Conversations.asking(conv);
-        }
-
         @Override public Conversation conversation() {
             return conv;
         }
@@ -1419,31 +1415,6 @@ public final class NumenScreen extends Screen {
         openContextMenu(items, mx, my);
     }
 
-    private void openMessageMenu(com.dwinovo.numen.api.client.screen.chat.ChatView.Picked p, double mx, double my) {
-        String who = p.name();
-        java.util.List<PopupMenu.Item> items = new java.util.ArrayList<>();
-        items.add(new PopupMenu.Item(com.dwinovo.numen.api.client.ui.mc.Sprites.COPY, I18n.get("numen.menu.copy"), false,
-                () -> Minecraft.getInstance().keyboardHandler.setClipboard(p.text())));
-        if (inputBar != null) {
-            items.add(new PopupMenu.Item(com.dwinovo.numen.api.client.ui.mc.Sprites.REPLY, I18n.get("numen.menu.reply"),
-                    false, () -> replyTo(p, who)));
-        }
-        openContextMenu(items, mx, my);
-    }
-
-    /**
-     * 引用回复:输入行上面出引用栏。群里回的是她的话,就在开头替你写上 @ 她——看得见、删得掉,
-     * 谁回照旧只看 @,引用本身不叫醒谁。
-     */
-    private void replyTo(com.dwinovo.numen.api.client.screen.chat.ChatView.Picked p, String who) {
-        if (inputBar == null) return;
-        if (p.who() != null && solo() == null) {
-            String at = "@" + who;
-            if (!inputBar.text().contains(at)) inputBar.setText(at + " " + inputBar.text());
-        }
-        inputBar.quote(who, p.text());
-    }
-
     /** 按左栏的顺序切到上一个或下一个会话,到头绕回去。 */
     private void stepConversation(int dir) {
         List<Conversation> items = rail();
@@ -1556,6 +1527,9 @@ public final class NumenScreen extends Screen {
             stepConversation(back ? -1 : 1);
             return true;
         }
+        if (tab == Tab.CHAT && conv != null && chatView.cardKey(keyCode, modifiers, inputBar == null || inputBar.text().isEmpty())) {
+            return true;   // 对话里的卡:写理由/"其他"的输入、提问的数字键与 Esc
+        }
         if (tab == Tab.CHAT && inputBar != null && inputBar.keyPressed(keyCode, modifiers)) {
             return true;
         }
@@ -1572,6 +1546,9 @@ public final class NumenScreen extends Screen {
             return searchUi.charTyped(ch) || super.charTyped(ch, modifiers);
         }
         if (tab == Tab.SETTINGS && !modalOpen() && settings.charTyped(ch)) {
+            return true;
+        }
+        if (tab == Tab.CHAT && !modalOpen() && chatView.cardChar(ch)) {
             return true;
         }
         if (tab == Tab.CHAT && !modalOpen() && inputBar != null && inputBar.charTyped(ch)) {
@@ -1612,13 +1589,6 @@ public final class NumenScreen extends Screen {
         }
         if (button == 1 && !modalOpen() && tab == Tab.SETTINGS && settings.mouseClicked(mouseX, mouseY, button)) {
             return true;   // 右键设置里条目库的一行:编辑、删除
-        }
-        if (button == 1 && !modalOpen() && tab == Tab.CHAT && conv != null) {   // 右键一条话:复制、引用回复
-            var picked = chatView.bubbleAt(mouseX, mouseY);
-            if (picked != null) {
-                openMessageMenu(picked, mouseX, mouseY);
-                return true;
-            }
         }
         if (button == 0) {
             // Summon dropdowns get first pick (their open lists overlay the panel).
