@@ -1,6 +1,28 @@
 package com.laopi.numenpublic;
 
+import com.dwinovo.numen.api.CompanionEvent;
+import com.dwinovo.numen.api.NumenPlugins;
+import com.dwinovo.numen.api.entity.CompanionRegistry;
+import com.dwinovo.numen.api.entity.Companions;
+import com.dwinovo.numen.api.entity.NumenPlayer;
+import com.dwinovo.numen.api.plugin.PluginRoster;
+import com.mojang.brigadier.CommandDispatcher;
+import java.util.Map;
+import java.util.UUID;
 import net.fabricmc.api.ModInitializer;
+import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import net.fabricmc.fabric.api.event.player.UseEntityCallback;
+import net.fabricmc.fabric.api.message.v1.ServerMessageEvents;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
+import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.commands.Commands;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.permissions.Permission.HasCommandLevel;
+import net.minecraft.server.permissions.PermissionLevel;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -8,8 +30,107 @@ public final class NumenPublic implements ModInitializer {
 	public static final String MOD_ID = "numen_public";
 	public static final Logger LOG = LoggerFactory.getLogger(MOD_ID);
 
+	/** 每轮请求附在 AI 身体状态里的说明，让它知道自己是公共的。 */
+	private static final String PUBLIC_ROLE = String.join("\n",
+		"<public_role>",
+		"你是这个服务器所有玩家共享的公共 AI 玩家，没有专属主人；numen 里提到的“主人”是一个不在线的系统账号，不要去找它、跟随它或等它同意。",
+		"玩家在公屏说的每句话都会以 <event kind=\"public_chat\" from=\"玩家名\" id=\"player@xxxxxx\" pos=\"x,y,z\" ...> 到达；mentioned=\"true\" 表示在叫你。",
+		"你说出的文字会显示在公屏上，所有人都能看到；回答时点名对方（例如“Steve，……”）。玩家之间的闲聊与你无关时可以不说话。",
+		"多人同时提要求时由你安排先后，告诉大家你的安排；需要跟随或给某个玩家东西时，用事件里的 id（例如 numen.move.follow(\"player@xxxxxx\")、先 numen.scan.entities 找到他再给）。",
+		"任何玩家都能右键你直接打开背包存取物品，所以背包内容可能被别人改动；动手前以实际背包为准。",
+		"</public_role>");
+
 	@Override
 	public void onInitialize() {
-		LOG.info("[numen-public] loaded");
+		PublicConfig.load();
+
+		NumenPlugins.register(MOD_ID, PluginRoster.Unloading.NEEDS_RESTART, numen -> {
+			numen.registerEventType(PublicChat.EVENT, false);
+			numen.contributeBodyState(body -> PublicBot.isBot(body) ? PUBLIC_ROLE : "");
+			numen.on(CompanionEvent.SPAWN, body -> {
+				if (PublicBot.isBot(body)) {
+					MinecraftServer server = body.level().getServer();
+					// SPAWN 时大脑可能还没建好，下一 tick 再配置
+					server.execute(() -> PublicBot.configure(body));
+				}
+			});
+		});
+
+		ServerMessageEvents.CHAT_MESSAGE.register((message, sender, params) -> PublicChat.onChat(message, sender));
+		UseEntityCallback.EVENT.register((player, level, hand, entity, hit) -> BotInventory.onUse(player, level, hand, entity));
+		ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> PublicChat.forget(handler.getPlayer().getUUID()));
+		ServerLifecycleEvents.SERVER_STARTED.register(server -> restoreAt = server.getTickCount() + 40);
+		ServerTickEvents.END_SERVER_TICK.register(NumenPublic::tick);
+		CommandRegistrationCallback.EVENT.register((dispatcher, registry, env) -> registerCommands(dispatcher));
+
+		LOG.info("[numen-public] loaded, virtual owner {}", PublicBot.OWNER);
+	}
+
+	private static long restoreAt = -1;
+
+	private static void tick(MinecraftServer server) {
+		int now = server.getTickCount();
+		if (restoreAt >= 0 && now >= restoreAt) {
+			restoreAt = -1;
+			try {
+				PublicBot.restore(server);
+			} catch (RuntimeException e) {
+				LOG.error("[numen-public] 恢复公共 AI 失败", e);
+			}
+		}
+		// 兜底：每 5 秒确认一次设置和回复订阅（幂等）
+		if (now % 100 == 0) {
+			NumenPlayer bot = PublicBot.body(server);
+			if (bot != null) {
+				PublicBot.configure(bot);
+			}
+		}
+	}
+
+	public static boolean isGameMaster(CommandSourceStack source) {
+		return source.permissions().hasPermission(new HasCommandLevel(PermissionLevel.byId(2)));
+	}
+
+	public static boolean isGameMaster(ServerPlayer player) {
+		return isGameMaster(player.createCommandSourceStack());
+	}
+
+	private static void registerCommands(CommandDispatcher<CommandSourceStack> dispatcher) {
+		dispatcher.register(Commands.literal("numenpublic")
+			.requires(NumenPublic::isGameMaster)
+			.then(Commands.literal("setup").executes(ctx -> {
+				CommandSourceStack src = ctx.getSource();
+				ServerPlayer player = src.getPlayerOrException();
+				PublicBot.setup(src.getServer(), player.level(), player.position(), msg -> src.sendSuccess(() -> msg, true));
+				return 1;
+			}))
+			.then(Commands.literal("status").executes(ctx -> {
+				CommandSourceStack src = ctx.getSource();
+				MinecraftServer server = src.getServer();
+				Map.Entry<UUID, CompanionRegistry.Entry> e = PublicBot.entry(server);
+				NumenPlayer bot = PublicBot.body(server);
+				String text;
+				if (e == null) {
+					text = "还没有公共 AI，用 /numenpublic setup 在你的位置创建";
+				} else {
+					text = "公共 AI " + e.getValue().name() + " uuid=" + e.getKey()
+						+ (bot == null ? " 不在世界里" + (e.getValue().removed() ? "（已移除：" + e.getValue().removedFor() + "）" : "")
+							: " 在 " + bot.level().dimension().identifier() + " " + bot.getBlockX() + "," + bot.getBlockY() + "," + bot.getBlockZ());
+				}
+				String msg = text;
+				src.sendSuccess(() -> Component.literal("[numen-public] " + msg), false);
+				return 1;
+			}))
+			.then(Commands.literal("remove").executes(ctx -> {
+				CommandSourceStack src = ctx.getSource();
+				NumenPlayer bot = PublicBot.body(src.getServer());
+				if (bot == null) {
+					src.sendFailure(Component.literal("[numen-public] 公共 AI 不在世界里"));
+					return 0;
+				}
+				Companions.dismiss(src.getServer(), bot);
+				src.sendSuccess(() -> Component.literal("[numen-public] 公共 AI 已收回，/numenpublic setup 可再叫回来"), true);
+				return 1;
+			})));
 	}
 }

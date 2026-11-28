@@ -3,7 +3,10 @@
   "minVersion": "0.8",
   "package": "com.laopi.numenpublic.mixin",
   "compatibilityLevel": "JAVA_21",
-  "mixins": [],
+  "mixins": [
+    "OwnerPresenceMixin",
+    "CompanionsSummonForMixin"
+  ],
   "injectors": {
     "defaultRequire": 1
   }
