@@ -104,7 +104,6 @@ public final class NumenScreen extends Screen {
     /** 图标格边长:与名字那一行的字齐高。 */
     private static final int ICON_N = com.dwinovo.numen.api.client.ui.mc.Sprites.SIZE;
 
-    private PopupMenu headerMenu;
     /** 输入框上方那一行的高度:只在有一时的提示(整理记忆、没绑模型、命令回话、麦克风)时滑出来。 */
     private static final int STATUS_H = 14;
     /** 那一行露出多高(像素,按趋近走):平时 0,不占地方。 */
@@ -377,9 +376,15 @@ public final class NumenScreen extends Screen {
 
         @Override public void openSettings() { selectTab(Tab.SETTINGS); }
 
-        @Override public void rowMenu(Conversation c, double mx, double my) { openRailMenu(c, mx, my); }
+        @Override public void openVoiceSettings() {
+            selectTab(Tab.SETTINGS);
+            settings.openVoice();
+        }
 
-        @Override public void pillMenu(double mx, double my) { openHeaderMenu((int) mx, (int) my); }
+        @Override public void openPermissionSettings() {
+            selectTab(Tab.SETTINGS);
+            settings.openPermission();
+        }
 
         @Override public String statusLine(Conversation c, long nowMs) {
             UUID her = Conversations.instance().soloOf(c);
@@ -929,15 +934,6 @@ public final class NumenScreen extends Screen {
         }
     }
 
-    /** 菜单里管她在不在线的那一项:在线的是"下线",留在外面的是"上线"。 */
-    private PopupMenu.Item attendanceItem(UUID her) {
-        return NumenRoster.instance().outside(her).isOutside()
-                ? new PopupMenu.Item(com.dwinovo.numen.api.client.ui.mc.Sprites.USER_PLUS,
-                        I18n.get(ModLanguageData.Keys.EDIT_ONLINE), false, () -> sendOnline(her))
-                : new PopupMenu.Item(com.dwinovo.numen.api.client.ui.mc.Sprites.USER_X,
-                        I18n.get(ModLanguageData.Keys.EDIT_OFFLINE), false, () -> sendOffline(her));
-    }
-
     /** 删除确认:危险操作的最后一道闸——卡外点击吞掉、Esc 取消、删除钮红色。 */
     private void openDismissConfirm(UUID target) {
         dismissDialog.open(overlayUi, railX, top, panelW, panelH,
@@ -1327,40 +1323,6 @@ public final class NumenScreen extends Screen {
         selectTab(Tab.CHAT);
     }
 
-    /**
-     * 抬头 ⋮ 的菜单,作用在左栏选中的那一格:就他俩时是查看她的资料、编辑她、邀请、下线;
-     * 群是查看群资料、改名、邀请、解散。邀请有人可请才有;下线点了就生效(东西随她留着,召唤她就回来),
-     * 解散在最下面标红,点了还要过确认卡;删除她放在资料页页底,也要过确认卡。
-     */
-    private void openHeaderMenu(int x, int y) {
-        if (headerMenu == null) headerMenu = new PopupMenu(font);
-        UUID her = solo();
-        java.util.List<PopupMenu.Item> items = new java.util.ArrayList<>();
-        items.add(new PopupMenu.Item(her != null ? com.dwinovo.numen.api.client.ui.mc.Sprites.USER
-                : com.dwinovo.numen.api.client.ui.mc.Sprites.USERS,
-                I18n.get(her != null ? ModLanguageData.Keys.MENU_PROFILE : ModLanguageData.Keys.MENU_GROUP_INFO),
-                false, this::openInfo));
-        items.add(new PopupMenu.Item(com.dwinovo.numen.api.client.ui.mc.Sprites.EDIT,
-                I18n.get(her != null ? ModLanguageData.Keys.EDIT_TITLE : ModLanguageData.Keys.CONVO_RENAME),
-                false, this::openEditCard));
-        if (!Conversations.instance().pullable(conv).isEmpty()) {
-            items.add(new PopupMenu.Item(com.dwinovo.numen.api.client.ui.mc.Sprites.USER_PLUS,
-                    I18n.get(ModLanguageData.Keys.CONVO_INVITE), false, this::openInvite));
-        }
-        items.add(PopupMenu.SEPARATOR);
-        Conversation c = conv;
-        items.add(her != null
-                ? attendanceItem(her)
-                : new PopupMenu.Item(com.dwinovo.numen.api.client.ui.mc.Sprites.DELETE,
-                        I18n.get(ModLanguageData.Keys.CONVO_DISSOLVE), true, () -> openDissolveConfirm(c)));
-        headerMenu.open(overlayUi, items, x, y, x + 120 < this.width);
-    }
-
-    /** 抬头名字:就他俩开她的资料页,群开群资料页。 */
-    private void openInfo() {
-        if (solo() != null) toggleInfo(solo()); else selectTab(Tab.MEMBERS);
-    }
-
     /** 资料页(Telegram 资料页那样一整页可滚)。 */
     private ProfilePage profilePage;
 
@@ -1454,25 +1416,6 @@ public final class NumenScreen extends Screen {
                     I18n.get(ModLanguageData.Keys.CONVO_DROP, nameFor(who)), true,
                     () -> conv = Conversations.instance().drop(c, who)));
         }
-        openContextMenu(items, mx, my);
-    }
-
-    private void openRailMenu(Conversation c, double mx, double my) {
-        Conversations convos = Conversations.instance();
-        UUID her = convos.soloOf(c);
-        java.util.List<PopupMenu.Item> items = new java.util.ArrayList<>();
-        items.add(new PopupMenu.Item(com.dwinovo.numen.api.client.ui.mc.Sprites.PIN,
-                I18n.get(convos.pinned(c) ? "numen.menu.unpin" : "numen.menu.pin"), false, () -> convos.togglePin(c)));
-        var last = com.dwinovo.numen.api.client.screen.chat.ConversationPreview.last(c);
-        if (last != null && com.dwinovo.numen.api.client.screen.chat.ConversationPreview.unseen(c, convos.lastSeen(c))) {
-            items.add(new PopupMenu.Item(com.dwinovo.numen.api.client.ui.mc.Sprites.READ, I18n.get("numen.menu.read"),
-                    false, () -> convos.markSeen(c, last.ts())));
-        }
-        items.add(PopupMenu.SEPARATOR);
-        items.add(her != null
-                ? attendanceItem(her)
-                : new PopupMenu.Item(com.dwinovo.numen.api.client.ui.mc.Sprites.DELETE,
-                        I18n.get(ModLanguageData.Keys.CONVO_DISSOLVE), true, () -> openDissolveConfirm(c)));
         openContextMenu(items, mx, my);
     }
 
@@ -1667,9 +1610,6 @@ public final class NumenScreen extends Screen {
                 return true;
             }
         }
-        if (button == 1 && !modalOpen() && !overlayOpen() && pageLive() && page.mouseClicked(mouseX, mouseY, button)) {
-            return true;   // 右键左栏一行、名字胶囊:弹对应的菜单
-        }
         if (button == 1 && !modalOpen() && tab == Tab.SETTINGS && settings.mouseClicked(mouseX, mouseY, button)) {
             return true;   // 右键设置里条目库的一行:编辑、删除
         }
@@ -1720,13 +1660,6 @@ public final class NumenScreen extends Screen {
             if (tab == Tab.CHAT && inputBar != null
                     && inputBar.mouseClicked(mouseX, mouseY, button)) {
                 return true;
-            }
-            if (tab == Tab.CHAT) {
-                UUID who = chatView.faceAt(mouseX, mouseY);   // 消息旁的脸 → 她的资料页
-                if (who != null) {
-                    toggleInfo(who);
-                    return true;
-                }
             }
             if (tab == Tab.CHAT && chatView.mouseClicked(mouseX, mouseY)) return true;
         }
@@ -1882,10 +1815,6 @@ public final class NumenScreen extends Screen {
         // 抬头以下所有页共用一段:页面本身,再往上是模态卡、浮层、提示——盖着的页上开的卡也得画得出来
         renderOverlayPage(g, mouseX, mouseY);
         g.pose().translate(0, 0, Z_LAYER);   // 之后画的一切(模态卡、菜单、确认卡)都在盖着的页之上
-        // 对话里悬停的那张脸:提示能点开资料
-        if (tab == Tab.CHAT && !modalOpen() && !overlayOpen() && chatView.faceAt(mouseX, mouseY) != null) {
-            tip(java.util.List.of(Component.translatable(ModLanguageData.Keys.HEADER_PROFILE)), mouseX, mouseY);
-        }
         if (modalCard != null) {
             // 模态卡:暗幕 + 居中卡(与确认卡同一个 DialogBox),卡里的东西(含脸)由卡自己画,
             // 跟着卡的不透明度一起淡。

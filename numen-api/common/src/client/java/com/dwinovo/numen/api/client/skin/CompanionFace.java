@@ -19,6 +19,9 @@ import java.util.concurrent.CopyOnWriteArrayList;
  */
 public final class CompanionFace {
 
+    /** 每颗头的动作状态只由这一个控制器持有:界面重建、换页,同一颗头接着走。 */
+    private static final com.dwinovo.numen.api.client.ui.HeadMotions HEADS = new com.dwinovo.numen.api.client.ui.HeadMotions();
+
     private static final List<CompanionPortrait> PROVIDERS = new CopyOnWriteArrayList<>();
 
     private CompanionFace() {}
@@ -40,6 +43,14 @@ public final class CompanionFace {
                             int x, int y, int size) {
         if (drawnByPlugin(g, companion, x, y, size)) return;
         PlayerFaceRenderer.draw(g, skin, x, y, size);
+    }
+
+    /**
+     * 这一处的这颗头此刻的动作(按距上次取的时间推进一帧);{@code key} 是"哪一处的哪一位",同一处同一位用同一个键。
+     */
+    public static com.dwinovo.numen.api.client.ui.HeadMotion motion(Object key, boolean busy,
+            com.dwinovo.numen.api.client.ui.HeadMotion.Look look, long nowMs) {
+        return HEADS.step(key, busy, look, nowMs, com.dwinovo.numen.api.client.data.ClientPrefs.reducedMotion());
     }
 
     /**

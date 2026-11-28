@@ -27,7 +27,7 @@ public final class ConversationPreview {
     public record Line(String text, long ts) {}
 
     /** {@code lastSaid} = 别人(她们、她的另一位主人)最后一句可见的话的时间戳,没有是 0;和看过的时刻比大小,不每帧重新解析。 */
-    private record Cached(int lines, Line line, long lastSaid) {}
+    private record Cached(int lines, Line line, long lastSaid, long[] said, long wokeAt) {}
 
     private static final Map<String, Cached> CACHE = new HashMap<>();
 
@@ -36,6 +36,20 @@ public final class ConversationPreview {
     /** 这个会话最后一句;还没说过话是 null。 */
     public static Line last(Conversation c) {
         return cached(c).line();
+    }
+
+    /** {@code since} 之后别人说了几句话(左栏行右端的未读数);没有是 0。 */
+    public static int unseenCount(Conversation c, long since) {
+        int n = 0;
+        for (long t : cached(c).said()) {
+            if (t > since) n++;
+        }
+        return n;
+    }
+
+    /** 会话里最近一次有话递给她(主人的话、事件)的时刻,没有是 0:她这一轮活从那儿算起,左栏行右端的"干了多久"取它。 */
+    public static long wokeAt(Conversation c) {
+        return cached(c).wokeAt();
     }
 
     /** {@code since} 之后别人说过话没有——她们,和她的另一位主人(本机玩家自己的话不算)。 */
@@ -58,17 +72,24 @@ public final class ConversationPreview {
         boolean group = her == null || NumenRoster.instance().severalKeepers(her);
         Line out = null;
         long lastSaid = 0;
+        long wokeAt = 0;
+        List<Long> said = new java.util.ArrayList<>();
         for (Transcript.Entry e : merged) {
             if (e.ts() <= 0) {
                 continue;
             }
+            if (e.msg() instanceof ConvoState.Msg.User) {
+                wokeAt = Math.max(wokeAt, e.ts());
+            }
             if (e.msg() instanceof ConvoState.Msg.Assistant a
                     && !ChatDisplayModes.current().assistantText(a.turn().content()).isBlank()) {
                 lastSaid = Math.max(lastSaid, e.ts());
+                said.add(e.ts());
             } else if (e.msg() instanceof ConvoState.Msg.User u
                     && NumenRoster.instance().otherSpeaker(e.companion(), u.from(), me) != null
                     && !ChatDisplayModes.current().userText(u.content()).isBlank()) {
                 lastSaid = Math.max(lastSaid, e.ts());
+                said.add(e.ts());
             }
         }
         for (int i = merged.size() - 1; i >= 0 && out == null; i--) {
@@ -90,7 +111,7 @@ public final class ConversationPreview {
                 }
             }
         }
-        Cached fresh = new Cached(total, out, lastSaid);
+        Cached fresh = new Cached(total, out, lastSaid, said.stream().mapToLong(Long::longValue).toArray(), wokeAt);
         CACHE.put(c.id(), fresh);
         return fresh;
     }

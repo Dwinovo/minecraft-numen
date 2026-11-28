@@ -274,9 +274,6 @@ public final class ChatView {
     }
     // geometry of the last render, for click / wheel hit-testing
     private int gx, gy, gw, gh;
-    /** 这一帧画出来的脸(气泡旁、工具行旁):点哪张开哪只的资料页(Telegram 点消息头像看资料)。 */
-    private record Face(UUID who, int x, int y) {}
-    private final List<Face> faces = new ArrayList<>();
     /**
      * 这一帧画的是不是群:只有群里画别人的脸和名字(Telegram 私聊两边都不画)。就他俩的会话里她不止一位主人也算——
      * 说话的不止本机这一位,每句得认得出是谁的。
@@ -297,15 +294,14 @@ public final class ChatView {
     }
 
     // ---- 招呼页:和她还没说过话的单人会话,聊天区正中是她的大头像、名字、一句招呼和几条建议 ----
-    private static final int WELCOME_FACE = 32;     // 皮肤一个像素正好 4 格,边缘不糊
-    private static final int WELCOME_GAP = 6, WELCOME_LINE_GAP = 2, WELCOME_CHIPS_GAP = 8;
-    private static final int CHIP_H = 14, CHIP_PAD_H = 6, CHIP_GAP = 3, CHIP_ROW_GAP = 3, CHIP_SHADOW = 2;
+    private static final int WELCOME_FACE = 40;
+    private static final int WELCOME_GAP = 6, WELCOME_LINE_GAP = 2, WELCOME_CHIPS_GAP = 9;
+    private static final int CHIP_H = 18, CHIP_PAD_H = 9, CHIP_ROW_GAP = 3;
     private static final int WELCOME_MAX_W = 300;
     /** 出现、消失与悬停的趋近量程与速率(趋近到半个单位内就落定,所以量程取大)。 */
     private static final float WELCOME_FULL = 10f, WELCOME_RATE = 12f, CHIP_RATE = 18f;
     private static final String[] SUGGESTIONS = {
-            "numen.chat.welcome.follow", "numen.chat.welcome.nearby",
-            "numen.chat.welcome.wood", "numen.chat.welcome.inventory"};
+            "numen.chat.welcome.follow", "numen.chat.welcome.can_do", "numen.chat.welcome.wood"};
     /** 招呼页此刻露出几成(0..{@link #WELCOME_FULL}),随"是不是一条消息也没有"趋近,第一句话发出去时淡出、不硬切。 */
     private float welcomeShown;
     /** 这一帧招呼页是不是该在场(单人会话、没有可见消息);点击只认在场的。 */
@@ -326,7 +322,6 @@ public final class ChatView {
     public void reset() {
         gx = gy = gw = gh = 0;
         hits.clear();
-        faces.clear();
         lastMaxScroll = 0;
         jumpShown = 0f;
         barDragging = false;
@@ -405,7 +400,6 @@ public final class ChatView {
         group = solo() == null || NumenRoster.instance().severalKeepers(solo());
         hoverX = mouseX;
         hoverY = mouseY;
-        faces.clear();
         long now = System.currentTimeMillis();
         float dt = lastFrameMs == 0 ? 0.016f : Math.min(0.1f, (now - lastFrameMs) / 1000f);
         lastFrameMs = now;
@@ -1526,52 +1520,60 @@ public final class ChatView {
      */
     private void drawWelcome(GuiGraphics g, int x, int y, int w, int h, float dt) {
         float e = Anim.easeOutCubic(welcomeShown / WELCOME_FULL);
-        String name = conv.get().displayName(NumenRoster.instance()::name);
-        String greeting = I18n.get("numen.chat.welcome.greeting");
-        int[] widths = new int[SUGGESTIONS.length];
+        Conversation c = conv.get();
+        UUID her = solo();
+        String name = c.displayName(NumenRoster.instance()::name);
+        String about = aboutLine(her);
         String[] labels = new String[SUGGESTIONS.length];
-        for (int i = 0; i < SUGGESTIONS.length; i++) {
-            labels[i] = I18n.get(SUGGESTIONS[i]);
-            widths[i] = font.width(labels[i]) + CHIP_PAD_H * 2;
-        }
-        List<List<Integer>> rows = com.dwinovo.numen.api.client.ui.ChipFlow.rows(
-                widths, CHIP_GAP, Math.min(WELCOME_MAX_W, w - SB_W - 16));
-        int rowsH = rows.size() * CHIP_H + (rows.size() - 1) * CHIP_ROW_GAP;
-        int total = WELCOME_FACE + WELCOME_GAP + LINE_H + WELCOME_LINE_GAP + LINE_H + WELCOME_CHIPS_GAP + rowsH;
+        for (int i = 0; i < SUGGESTIONS.length; i++) labels[i] = I18n.get(SUGGESTIONS[i]);
+        // 原型的空状态:40 的头、粗体名字、"人设 · 型号",下面一列按钮(高 18、横向各 9 的内边距、间隔 3)
+        int total = WELCOME_FACE + WELCOME_GAP + LINE_H + WELCOME_LINE_GAP + LINE_H + WELCOME_CHIPS_GAP
+                + SUGGESTIONS.length * CHIP_H + (SUGGESTIONS.length - 1) * CHIP_ROW_GAP;
         int mid = x + (w - SB_W) / 2;
-        int top = y + Math.max(4, (h - total) / 2);
-        UiTheme t = UiTheme.current();
+        int top = y + Math.max(4, (h - total) / 2) + Math.round(ENTER_DY * (1f - e));
+        PanelPalette pal = PanelPalette.of(UiTheme.current().isDark(), PanelPalette.DEFAULT_ACCENT);
+        var s = new com.dwinovo.numen.api.client.ui.mc.McDrawSurface(g, font);
+        float hp = 1f / com.dwinovo.numen.api.client.ui.mc.VectorTextures.unit();
         g.enableScissor(x, y, x + w, y + h);
-        g.pose().pushPose();
-        g.pose().translate(0, Math.round(ENTER_DY * (1f - e)), 0);
-        g.setColor(1f, 1f, 1f, Math.max(0.02f, e));
-        com.dwinovo.numen.api.client.skin.ConversationFaces.draw(g, conv.get(), mid - WELCOME_FACE / 2, top, WELCOME_FACE);
+        if (her != null) {
+            long now = System.currentTimeMillis();
+            boolean busy = com.dwinovo.numen.api.client.agent.ConversationStatuses.of(c, true)
+                    == com.dwinovo.numen.api.client.agent.ConversationStatus.WORKING;
+            CompanionFace.drawHead(g, s, her, KnownSkins.of(her),
+                    CompanionFace.motion("welcome:" + c.id(), busy, null, now),
+                    mid - WELCOME_FACE / 2f, top, WELCOME_FACE, PanelPalette.fade(0xFFFFFFFF, e));
+        }
         int ty = top + WELCOME_FACE + WELCOME_GAP;
-        Component bold = Component.literal(name).withStyle(net.minecraft.ChatFormatting.BOLD);
-        Nb.text(g, font, bold, mid - font.width(bold) / 2, ty, TXT);
+        String bold = "§l" + name;
+        s.drawText(bold, mid - font.width(bold) / 2, ty, PanelPalette.fade(pal.text(), e), false);
         ty += LINE_H + WELCOME_LINE_GAP;
-        Nb.text(g, font, greeting, mid - font.width(greeting) / 2, ty, MUTED);
+        s.drawText(about, mid - font.width(about) / 2, ty, PanelPalette.fade(pal.text2(), e), false);
         int cy = ty + LINE_H + WELCOME_CHIPS_GAP;
-        for (List<Integer> row : rows) {
-            int rowW = (row.size() - 1) * CHIP_GAP;
-            for (int i : row) rowW += widths[i];
-            int cx = mid - rowW / 2;
-            for (int i : row) {
-                boolean hot = welcomeOn && hoverX >= cx && hoverX < cx + widths[i] && hoverY >= cy && hoverY < cy + CHIP_H;
-                chipHover[i] = Anim.approach(chipHover[i], hot ? WELCOME_FULL : 0f, CHIP_RATE, dt);
-                float k = chipHover[i] / WELCOME_FULL;
-                g.fill(cx, cy + CHIP_SHADOW, cx + widths[i], cy + CHIP_H + CHIP_SHADOW, 0x14000000);
-                g.fill(cx, cy, cx + widths[i], cy + CHIP_H, NumenStyle.mixColor(t.band(), t.accent(), 0.14f * k));
-                Nb.text(g, font, labels[i], cx + CHIP_PAD_H, cy + (CHIP_H - 8) / 2,
-                        NumenStyle.mixColor(t.onBand(), t.accent(), k));
-                chipRect[i] = new int[]{cx, cy, widths[i], CHIP_H};
-                cx += widths[i] + CHIP_GAP;
-            }
+        for (int i = 0; i < SUGGESTIONS.length; i++) {
+            int cw = font.width(labels[i]) + CHIP_PAD_H * 2;
+            int cx = mid - cw / 2;
+            boolean hot = welcomeOn && hoverX >= cx && hoverX < cx + cw && hoverY >= cy && hoverY < cy + CHIP_H;
+            chipHover[i] = Anim.approach(chipHover[i], hot ? WELCOME_FULL : 0f, CHIP_RATE, dt);
+            float k = chipHover[i] / WELCOME_FULL;
+            s.roundRect(cx, cy, cw, CHIP_H, 3f, PanelPalette.fade(pal.s1(), k * e), PanelPalette.fade(pal.s3(), e), hp * 1.5f);
+            s.drawText(labels[i], cx + CHIP_PAD_H, cy + (CHIP_H - 8) / 2 + 1, PanelPalette.fade(pal.text(), e), false);
+            chipRect[i] = new int[]{cx, cy, cw, CHIP_H};
             cy += CHIP_H + CHIP_ROW_GAP;
         }
-        g.setColor(1f, 1f, 1f, 1f);
-        g.pose().popPose();
         g.disableScissor();
+    }
+
+    /** 空状态名字下面那一行:"人设 · 型号"(绑了哪样写哪样)。 */
+    private String aboutLine(UUID her) {
+        if (her == null) return "";
+        var view = ClientCompanions.get(her).orElse(null);
+        if (view == null) return "";
+        String persona = view.personaName();
+        var bound = view.binding(com.dwinovo.numen.api.mind.Slot.PROVIDER);
+        var provider = bound == null ? null : com.dwinovo.numen.api.client.agent.ClientLibraries.provider(bound.bound(), ClientCompanions.viewer());
+        String model = provider == null ? null : provider.model();
+        if (persona != null && model != null) return persona + " · " + model;
+        return persona != null ? persona : model != null ? model : "";
     }
 
     /**
@@ -1642,7 +1644,6 @@ public final class ChatView {
             PlayerFaceRenderer.draw(g, KnownSkins.of(who), avX, y, AV);
         } else {
             CompanionFace.draw(g, who, KnownSkins.of(who), avX, y, AV);
-            face(g, who, avX, y);
         }
         draw(g, Nb.colored(label, TXT).getVisualOrderText(), bx, y + 2);
     }
@@ -1705,15 +1706,10 @@ public final class ChatView {
     private void drawProcess(GuiGraphics g, Process p, int x, int y) {
         int cx = x + EDGE + faceCol();
         if (p.label() != null) {
-            // 她这一组的第一块:名字在上——和气泡同一套,谁在干活一眼认得出
-            draw(g, Nb.colored(p.label(), nameColor(p.who())).getVisualOrderText(), cx + 2, y);
+            // 她这一组的第一块:12 的脸与名字在上,和气泡的头同一套
+            CompanionFace.draw(g, p.who(), KnownSkins.of(p.who()), x + EDGE, y, AV);
+            draw(g, Nb.colored(p.label(), TXT).getVisualOrderText(), cx, y + 2);
             y += LABEL_H;
-        }
-        if (group && p.runEnd()) {
-            // 这一组的最后一块:脸贴在它的底部
-            int avX = x + EDGE, avY = y + p.height() - AV;
-            CompanionFace.draw(g, p.who(), KnownSkins.of(p.who()), avX, avY, AV);
-            face(g, p.who(), avX, avY);
         }
         if (p.single()) {
             drawSteps(g, p, cx, y);
@@ -1838,27 +1834,6 @@ public final class ChatView {
         g.fill(x, y, x + w, y + h, (TXT & 0xFFFFFF) | 0x14000000);
         for (int i = 0; i < lines.size(); i++) draw(g, lines.get(i), x + BOX_IN, y + 2 + i * LINE_H);
         return y + h;
-    }
-
-    /**
-     * 气泡的小尾巴(Telegram 连发只有最后一条有):贴在靠脸那一侧的底角往外伸,自底向上一级比一级短,
-     * 方角像素台阶,不画弧。{@code right} = 主人的,伸向右下;{@code edgeX} 是气泡那一侧的边。
-     */
-    /** 记下这张脸能点;指针在它上面时贴着脸描一圈强调色边,像个能点的东西。 */
-    private void face(GuiGraphics g, UUID who, int x, int y) {
-        faces.add(new Face(who, x, y));
-        if (hoverX >= x - 2 && hoverX < x + AV + 2 && hoverY >= y - 2 && hoverY < y + AV + 2) {
-            Nb.border(g, x - 1, y - 1, AV + 2, AV + 2, 1, MENTION);   // 只描边,脸照样看得见
-        }
-    }
-
-    /** 指针下那张脸是谁的;不在脸上是 null。只认对话流可见区里的。 */
-    public UUID faceAt(double mx, double my) {
-        if (mx < gx || mx >= gx + gw || my < gy || my >= gy + gh) return null;
-        for (Face f : faces) {
-            if (mx >= f.x() - 2 && mx < f.x() + AV + 2 && my >= f.y() - 2 && my < f.y() + AV + 2) return f.who();
-        }
-        return null;
     }
 
     /** Shadowless draw — the colour is baked into the sequence's Style (see {@link Nb}). */

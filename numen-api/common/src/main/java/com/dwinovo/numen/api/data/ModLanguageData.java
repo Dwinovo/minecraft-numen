@@ -274,6 +274,10 @@ public final class ModLanguageData {
         public static final String RAIL_SEARCH            = "numen.rail.search";
         public static final String RAIL_DRAFT             = "numen.rail.draft";
         public static final String RAIL_NO_MATCH          = "numen.rail.no_match";
+        public static final String RAIL_WHEN_NOW          = "numen.rail.when_now";
+        public static final String RAIL_WHEN_MIN          = "numen.rail.when_min";
+        public static final String RAIL_WHEN_HOUR         = "numen.rail.when_hour";
+        public static final String RAIL_WHEN_DAY          = "numen.rail.when_day";
         // 聊天页的左栏与她的资料面板
         public static final String SIDE_NEW_COMPANION     = "numen.side.new_companion";
         public static final String SIDE_SETTINGS          = "numen.side.settings";
@@ -728,11 +732,9 @@ public final class ModLanguageData {
         adder.add("numen.chat.tip.mic", "Voice input");
         adder.add("numen.chat.tip.stop", "Stop the turn");
         adder.add("numen.chat.hint", "Talk to %s…");
-        adder.add("numen.chat.welcome.greeting", "What shall we do today?");
         adder.add("numen.chat.welcome.follow", "Follow me");
-        adder.add("numen.chat.welcome.nearby", "What's around?");
-        adder.add("numen.chat.welcome.wood", "Chop some wood for me");
-        adder.add("numen.chat.welcome.inventory", "Show me your inventory");
+        adder.add("numen.chat.welcome.can_do", "What can you do?");
+        adder.add("numen.chat.welcome.wood", "Gather some wood");
         adder.add("numen.chat.compacting", "Compacting history…");
         adder.add("numen.chat.compacted", "Earlier conversation compacted to a summary (originals kept on disk)");
         adder.add("numen.chat.persona_changed", "Persona switched");
@@ -907,6 +909,10 @@ public final class ModLanguageData {
         adder.add(Keys.PANE_PERMISSION_COUNTS, "%s allow · %s ask · %s deny");
         adder.add(Keys.RAIL_DRAFT,             "Draft");
         adder.add(Keys.RAIL_NO_MATCH,          "No matches");
+        adder.add(Keys.RAIL_WHEN_NOW,          "now");
+        adder.add(Keys.RAIL_WHEN_MIN,          "%sm");
+        adder.add(Keys.RAIL_WHEN_HOUR,         "%sh");
+        adder.add(Keys.RAIL_WHEN_DAY,          "%sd");
         adder.add(Keys.SKIN_VARIANT_CLASSIC, "Classic (wide arms)");
         adder.add(Keys.SKIN_VARIANT_SLIM,    "Slim (thin arms)");
         adder.add(Keys.SKIN_PICKER_TITLE,    "%s's skin");
@@ -1508,11 +1514,9 @@ public final class ModLanguageData {
         adder.add("numen.chat.tip.mic", "语音输入");
         adder.add("numen.chat.tip.stop", "停止当前回合");
         adder.add("numen.chat.hint", "对 %s 说…");
-        adder.add("numen.chat.welcome.greeting", "今天想一起做点什么？");
         adder.add("numen.chat.welcome.follow", "跟着我");
-        adder.add("numen.chat.welcome.nearby", "附近有什么");
+        adder.add("numen.chat.welcome.can_do", "你能做什么?");
         adder.add("numen.chat.welcome.wood", "帮我砍点木头");
-        adder.add("numen.chat.welcome.inventory", "看看你的背包");
         adder.add("numen.chat.compacting", "正在压缩历史…");
         adder.add("numen.chat.compacted", "更早的对话已压缩为摘要（原文保留在磁盘）");
         adder.add("numen.chat.persona_changed", "人设已切换");
@@ -1687,6 +1691,10 @@ public final class ModLanguageData {
         adder.add(Keys.PANE_PERMISSION_COUNTS, "%s 允许 · %s 询问 · %s 禁止");
         adder.add(Keys.RAIL_DRAFT,             "草稿");
         adder.add(Keys.RAIL_NO_MATCH,          "没有对得上的会话");
+        adder.add(Keys.RAIL_WHEN_NOW,          "刚刚");
+        adder.add(Keys.RAIL_WHEN_MIN,          "%s 分");
+        adder.add(Keys.RAIL_WHEN_HOUR,         "%s 时");
+        adder.add(Keys.RAIL_WHEN_DAY,          "%s 天");
         adder.add(Keys.SKIN_VARIANT_CLASSIC, "经典(粗手臂)");
         adder.add(Keys.SKIN_VARIANT_SLIM,    "纤细(瘦手臂)");
         adder.add(Keys.SKIN_PICKER_TITLE,    "%s 的皮肤");

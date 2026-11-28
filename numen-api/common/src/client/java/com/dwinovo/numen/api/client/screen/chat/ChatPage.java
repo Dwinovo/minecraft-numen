@@ -18,7 +18,6 @@ import com.dwinovo.numen.api.client.screen.UiTheme;
 import com.dwinovo.numen.api.client.skin.CompanionFace;
 import com.dwinovo.numen.api.client.ui.Ease;
 import com.dwinovo.numen.api.client.ui.HeadMotion;
-import com.dwinovo.numen.api.client.ui.HeadMotions;
 import com.dwinovo.numen.api.client.ui.IDrawSurface;
 import com.dwinovo.numen.api.client.ui.PanelPalette;
 import com.dwinovo.numen.api.client.ui.Tween;
@@ -61,13 +60,14 @@ public final class ChatPage {
         /** 底部"新同伴"。 */
         void summon();
 
-        /** 底部"设置",或资料面板里的某一行点开设置里对应的一节。 */
+        /** 底部"设置":设置的首页。 */
         void openSettings();
 
-        /** 右键一行 / 右键名字胶囊:弹对应的菜单。 */
-        void rowMenu(Conversation c, double mx, double my);
+        /** 资料面板的"声线"一行:设置里的声线一节。 */
+        void openVoiceSettings();
 
-        void pillMenu(double mx, double my);
+        /** 资料面板的"权限"一行:设置里的权限一节。 */
+        void openPermissionSettings();
 
         /** 她此刻的一行状态("在线"、"正在输入…"),群是成员数;和左栏第二行的"在干什么"同一个出处。 */
         String statusLine(Conversation c, long nowMs);
@@ -100,7 +100,6 @@ public final class ChatPage {
 
     private final Host host;
     private final Font font;
-    private final HeadMotions heads = new HeadMotions();
     private final Map<String, Tween> hovers = new HashMap<>();
 
     private boolean mini;
@@ -122,10 +121,7 @@ public final class ChatPage {
     private boolean modelsDrawn;
 
     /** 这一帧画出来的可点的东西。 */
-    private record Hit(int x, int y, int w, int h, Runnable run, String tip, Conversation row) {
-        Hit(int x, int y, int w, int h, Runnable run, String tip) {
-            this(x, y, w, h, run, tip, null);
-        }
+    private record Hit(int x, int y, int w, int h, Runnable run, String tip) {
 
         boolean has(double mx, double my) {
             return mx >= x && mx < x + w && my >= y && my < y + h;
@@ -133,9 +129,6 @@ public final class ChatPage {
     }
 
     private final java.util.ArrayList<Hit> hits = new java.util.ArrayList<>();
-    private final java.util.ArrayList<Hit> menus = new java.util.ArrayList<>();
-    /** 这一帧画出来的名字胶囊;右键它弹菜单。 */
-    private Hit pill;
 
     public ChatPage(Host host, Font font) {
         this.host = host;
@@ -184,8 +177,6 @@ public final class ChatPage {
         sideW = SIDE_FULL + (SIDE_MINI - SIDE_FULL) * miniT.at(now);
         paneW = PANE_W * paneT.at(now);
         hits.clear();
-        menus.clear();
-        pill = null;
         boolean live = !host.covered();
         IDrawSurface s = new McDrawSurface(g, font);
 
@@ -292,18 +283,77 @@ public final class ChatPage {
         int ax = x + 5, ay = y + (ROW_H - 18) / 2;
         avatar(g, s, c, "row:" + c.id(), ax, ay, 18, hot ? lookAt(mx, my, ax, ay, 18) : null, now);
         if (labelA > 0.02f) {
-            int tx = ax + 18 + 6, room = x + w - 5 - tx;
             ConversationStatus st = ConversationStatuses.of(c, sel);
+            Meta meta = metaOf(c, st, now);
+            int metaW = meta.width(font);
+            int tx = ax + 18 + 6, room = x + w - 5 - tx - (metaW > 0 ? metaW + 6 : 0);
             String act = host.activity(c, now);
             String line = act != null ? act : previewLine(c);
             int sub = st == ConversationStatus.WAITING ? pal.waiting() : st == ConversationStatus.ERROR ? pal.err() : pal.text2();
             text(s, "§l" + Nb.clip(font, name(c), room), tx, y + 4, PanelPalette.fade(pal.text(), labelA));
             text(s, Nb.clip(font, line, room), tx, y + 15, PanelPalette.fade(sub, labelA));
+            meta.draw(s, font, x + w - 5 - metaW, y + 5, labelA, pal);
         }
         final Conversation conv = c;
         hits.add(new Hit(x, Math.max(y, rosterTop), w, Math.min(ROW_H, rosterBottom - Math.max(y, rosterTop)),
                 () -> host.open(conv), mini ? name(c) : null));
-        menus.add(new Hit(x, y, w, ROW_H, null, null, conv));
+    }
+
+    /**
+     * 行右端那一小块(原型的 metaHTML):有新话是未读数的徽标、等你是"?"、出错是"!"、在干活是干了多久、群与闲着的是离最后一句话多久。
+     * 都从已有的数据来:会话记录的时间戳、她的状态。不在线的"离开多久"没有来源,留空。
+     */
+    private record Meta(String text, int badge) {
+
+        static final Meta NONE = new Meta("", 0);
+
+        int width(Font font) {
+            if (text.isEmpty()) return 0;
+            return badge != 0 ? Math.max(12, font.width(text) + 6) : font.width(text);
+        }
+
+        void draw(IDrawSurface s, Font font, int x, int y, float alpha, PanelPalette pal) {
+            if (text.isEmpty() || alpha <= 0.02f) return;
+            if (badge != 0) {
+                int w = width(font);
+                s.roundRect(x, y, w, 12, 6f, PanelPalette.fade(badge, alpha), 0, 0f);
+                s.drawText(text, x + (w - font.width(text)) / 2, y + 2, PanelPalette.fade(PanelPalette.ON_ACCENT, alpha), false);
+            } else {
+                s.drawText(text, x, y, PanelPalette.fade(pal.text3(), alpha), false);
+            }
+        }
+    }
+
+    private Meta metaOf(Conversation c, ConversationStatus st, long now) {
+        Conversations convos = Conversations.instance();
+        UUID her = convos.soloOf(c);
+        var last = ConversationPreview.last(c);
+        Meta ago = last == null ? Meta.NONE : new Meta(ago(now - last.ts()), 0);
+        if (her == null) return ago;
+        return switch (st) {
+            case NEW -> new Meta(String.valueOf(Math.max(1, ConversationPreview.unseenCount(c, convos.lastSeen(c)))), pal.accent());
+            case WAITING -> new Meta("?", pal.waiting());
+            case ERROR -> new Meta("!", pal.err());
+            case WORKING -> {
+                long woke = ConversationPreview.wokeAt(c);
+                yield woke <= 0 ? Meta.NONE : new Meta(clock(now - woke), 0);
+            }
+            case NONE -> ConversationStatuses.online(her) ? ago : Meta.NONE;
+        };
+    }
+
+    /** 离现在多久:一分钟内"现在",再按分、时、天。 */
+    private static String ago(long ms) {
+        if (ms < 60_000L) return I18n.get(ModLanguageData.Keys.RAIL_WHEN_NOW);
+        if (ms < 3_600_000L) return I18n.get(ModLanguageData.Keys.RAIL_WHEN_MIN, ms / 60_000L);
+        if (ms < 86_400_000L) return I18n.get(ModLanguageData.Keys.RAIL_WHEN_HOUR, ms / 3_600_000L);
+        return I18n.get(ModLanguageData.Keys.RAIL_WHEN_DAY, ms / 86_400_000L);
+    }
+
+    /** 干活干了多久:分:秒。 */
+    private static String clock(long ms) {
+        long secs = Math.max(0L, ms / 1000L);
+        return secs / 60 + ":" + (secs % 60 < 10 ? "0" : "") + secs % 60;
     }
 
     private String previewLine(Conversation c) {
@@ -336,7 +386,7 @@ public final class ChatPage {
         ConversationStatus st = ConversationStatuses.of(c, host.current() != null && host.current().id().equals(c.id()));
         boolean online = ConversationStatuses.online(her);
         boolean busy = st == ConversationStatus.WORKING;
-        HeadMotion m = heads.step(key, busy, online ? look : null, now, ClientPrefs.reducedMotion());
+        HeadMotion m = CompanionFace.motion(key, busy, online ? look : null, now);
         int tint = online ? 0xFFFFFFFF : 0x6BC0C0C0;
         if (st == ConversationStatus.WAITING) {
             float breathe = 0.675f + 0.325f * (float) Math.cos(now / 1800.0 * Math.PI * 2);
@@ -394,7 +444,7 @@ public final class ChatPage {
         UUID her = Conversations.instance().soloOf(c);
         if (her != null) {
             ConversationStatus st = ConversationStatuses.of(c, true);
-            HeadMotion m = heads.step("pill:" + c.id(), st == ConversationStatus.WORKING, null, now, ClientPrefs.reducedMotion());
+            HeadMotion m = CompanionFace.motion("pill:" + c.id(), st == ConversationStatus.WORKING, null, now);
             CompanionFace.drawHead(g, s, her, KnownSkins.of(her), m, Math.round(x + 3), Math.round(y + 3), 14,
                     ConversationStatuses.online(her) ? 0xFFFFFFFF : 0x6BC0C0C0);
         } else {
@@ -405,8 +455,7 @@ public final class ChatPage {
             icon(g, s, "right", Math.round(x + w - 8 - 7 - 1), Math.round(y + (PILL_H - 8) / 2f), 8,
                     PanelPalette.fade(pal.text3(), chev), 0f);
         }
-        pill = new Hit(Math.round(x), Math.round(y), Math.round(w), PILL_H, this::togglePane, null);
-        hits.add(pill);
+        hits.add(new Hit(Math.round(x), Math.round(y), Math.round(w), PILL_H, this::togglePane, null));
     }
 
     private void fadeTop(IDrawSurface s) {
@@ -507,12 +556,12 @@ public final class ChatPage {
         s.roundRect(x + 26, y, w - 26, hp, 0f, pal.hair(), 0, 0f);
         paneRow(g, s, "voice", "wave", I18n.get(ModLanguageData.Keys.PANE_VOICE),
                 voice == null ? I18n.get(ModLanguageData.Keys.PANE_NONE) : voice.id(), x, y, w, rowH, mx, my, now, false, 0f,
-                host::openSettings);
+                host::openVoiceSettings);
         y += rowH;
         // 权限
         s.roundRect(x + 26, y, w - 26, hp, 0f, pal.hair(), 0, 0f);
         paneRow(g, s, "perm", "shield", I18n.get(ModLanguageData.Keys.PANE_PERMISSIONS), permissionCounts(her), x, y, w, rowH,
-                mx, my, now, false, 0f, host::openSettings);
+                mx, my, now, false, 0f, host::openPermissionSettings);
         y += rowH;
         s.popScissor();
         return y + 8;
@@ -562,10 +611,8 @@ public final class ChatPage {
         boolean hot = run != null && inside(mx, my, x, y, w, h) && my >= py && my < py + ph;
         float hv = hover("li:" + key, hot, now);
         if (run != null) s.roundRect(x, y, w, h, 0f, PanelPalette.fade(pal.s1(), hv), 0, 0f);
-        float hp = hairline();
         int sq = 13, sx = x + 7, sy = y + (h - sq) / 2;
-        s.roundRect(sx, sy, sq, sq, 4f, 0, pal.s3(), hp);
-        icon(g, s, icon, sx + 2, sy + 2, 9, pal.text2(), 0f);
+        icon(g, s, icon, sx + 2, sy + 2, 9, pal.text(), 0f);
         int tx = x + 7 + sq + 6, right = x + w - 7 - (run != null ? 10 + 6 : 0);
         text(s, Nb.clip(font, title, right - tx), tx, y + 2 + 1, pal.text());
         text(s, Nb.clip(font, value, right - tx), tx, y + 2 + 11 + 1, pal.text3());
@@ -679,21 +726,6 @@ public final class ChatPage {
     /** 点击:落在本页画出来的东西上返回 true。后画的先接(胶囊压在对话上面)。 */
     public boolean mouseClicked(double mx, double my, int button) {
         if (host.covered()) return false;
-        if (button == 1) {
-            if (pill != null && pill.has(mx, my)) {
-                host.pillMenu(mx, my);
-                return true;
-            }
-            if (mx < px + sideW && my >= rosterTop && my < rosterBottom) {
-                for (Hit h : menus) {
-                    if (h.has(mx, my)) {
-                        host.rowMenu(h.row(), mx, my);
-                        return true;
-                    }
-                }
-            }
-            return false;
-        }
         if (button != 0) return false;
         for (int i = hits.size() - 1; i >= 0; i--) {
             Hit h = hits.get(i);

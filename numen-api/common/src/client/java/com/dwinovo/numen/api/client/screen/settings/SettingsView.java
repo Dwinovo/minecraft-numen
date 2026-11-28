@@ -575,6 +575,16 @@ public final class SettingsView {
         host.rebuild();
     }
 
+    /** 直接进声线一节(聊天页资料面板的"声线"一行)。 */
+    public void openVoice() {
+        selectSection(Section.VOICE);
+    }
+
+    /** 直接进权限一节(聊天页资料面板的"权限"一行)。 */
+    public void openPermission() {
+        selectSection(Section.PERMISSION);
+    }
+
     /** 面板抬头写什么:在分区里是分区名(Telegram 子页),在首页是"设置"。 */
     public String title() {
         return inSection() ? navLabels().get(section.ordinal()) : I18n.get("numen.tab.settings");
