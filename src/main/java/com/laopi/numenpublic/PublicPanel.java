@@ -211,9 +211,7 @@ public final class PublicPanel {
 		}
 		if (input instanceof OwnerInput.Stop stop && botConversation.equals(stop.conversation())) {
 			if (NumenPublic.isGameMaster(player)) {
-				Conversations rooms = Conversations.of(server, PublicBot.OWNER);
-				rooms.abort(rooms.of(e.getKey()));
-				NumenPublic.LOG.info("[numen-public] {} 在面板里叫停了公共 AI", player.getGameProfile().name());
+				PublicControl.stop(server, player.getGameProfile().name(), "面板停止按钮");
 			} else {
 				player.sendSystemMessage(Component.literal("[numen-public] 只有 OP 能叫停公共 AI"));
 			}

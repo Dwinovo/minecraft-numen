@@ -57,6 +57,7 @@ public final class NumenPublic implements DedicatedServerModInitializer {
 
 		NumenPlugins.register(MOD_ID, PluginRoster.Unloading.NEEDS_RESTART, numen -> {
 			numen.registerEventType(PublicChat.EVENT, false);
+			numen.registerEventType(PublicControl.EVENT, false);
 			numen.contributeBodyState(body -> PublicBot.isBot(body) ? PUBLIC_ROLE : "");
 			numen.on(CompanionEvent.SPAWN, body -> {
 				if (PublicBot.isBot(body)) {
@@ -109,6 +110,14 @@ public final class NumenPublic implements DedicatedServerModInitializer {
 		return isGameMaster(player.createCommandSourceStack());
 	}
 
+	private static int stopCommand(CommandSourceStack src, String reason) {
+		if (!PublicControl.stop(src.getServer(), src.getTextName(), reason)) {
+			src.sendFailure(Component.literal("[numen-public] 公共 AI 不在世界里"));
+			return 0;
+		}
+		return 1;
+	}
+
 	private static void registerCommands(CommandDispatcher<CommandSourceStack> dispatcher) {
 		dispatcher.register(Commands.literal("numenpublic")
 			.requires(NumenPublic::isGameMaster)
@@ -132,6 +141,23 @@ public final class NumenPublic implements DedicatedServerModInitializer {
 				}
 				return ok ? 1 : 0;
 			})))
+			.then(Commands.literal("stop")
+				.executes(ctx -> stopCommand(ctx.getSource(), ""))
+				.then(Commands.argument("reason", StringArgumentType.greedyString())
+					.executes(ctx -> stopCommand(ctx.getSource(), StringArgumentType.getString(ctx, "reason")))))
+			.then(Commands.literal("resume").executes(ctx -> {
+				CommandSourceStack src = ctx.getSource();
+				if (PublicBot.body(src.getServer()) == null) {
+					src.sendFailure(Component.literal("[numen-public] 公共 AI 不在世界里"));
+					return 0;
+				}
+				if (!PublicControl.resume(src.getServer(), src.getTextName())) {
+					src.sendFailure(Component.literal("[numen-public] 公共 AI 没有处于叫停状态"));
+					return 0;
+				}
+				src.sendSuccess(() -> Component.literal("[numen-public] 公共 AI 已恢复，会处理叫停期间攒下的消息"), true);
+				return 1;
+			}))
 			.then(Commands.literal("status").executes(ctx -> {
 				CommandSourceStack src = ctx.getSource();
 				MinecraftServer server = src.getServer();
@@ -143,7 +169,8 @@ public final class NumenPublic implements DedicatedServerModInitializer {
 				} else {
 					text = "公共 AI " + e.getValue().name() + " uuid=" + e.getKey()
 						+ (bot == null ? " 不在世界里" + (e.getValue().removed() ? "（已移除：" + e.getValue().removedFor() + "）" : "")
-							: " 在 " + bot.level().dimension().identifier() + " " + bot.getBlockX() + "," + bot.getBlockY() + "," + bot.getBlockZ());
+							: " 在 " + bot.level().dimension().identifier() + " " + bot.getBlockX() + "," + bot.getBlockY() + "," + bot.getBlockZ()
+								+ (PublicControl.stopped(server) ? "，已被叫停（/numenpublic resume 恢复）" : ""));
 				}
 				String msg = text;
 				src.sendSuccess(() -> Component.literal("[numen-public] " + msg), false);

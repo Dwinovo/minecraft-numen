@@ -9,7 +9,9 @@
     "CompanionsRosterMixin",
     "RepliesMixin",
     "OwnerInputsMixin",
-    "RequestStatePayloadMixin"
+    "RequestStatePayloadMixin",
+    "CompanionLoopAccessor",
+    "AgentLoopInvoker"
   ],
   "client": [
     "client.MenuScreensMixin"

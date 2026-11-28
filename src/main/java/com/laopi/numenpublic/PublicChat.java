@@ -103,6 +103,11 @@ public final class PublicChat {
 		}
 		attrs.put("mentioned", String.valueOf(mentioned));
 
+		// 被手动叫停后，只有点名才让它恢复；闲聊继续排队，恢复后一并处理
+		if (mentioned) {
+			PublicControl.resume(server, fromName);
+		}
+
 		try {
 			// 点名的消息打断正在跑的脚本（身体上的任务继续），闲聊只排队等下一轮
 			NumenEvents.emit(bot, EVENT, attrs, text, mentioned);
