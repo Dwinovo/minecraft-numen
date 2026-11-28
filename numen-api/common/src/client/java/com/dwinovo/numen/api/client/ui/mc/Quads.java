@@ -11,16 +11,19 @@ import net.minecraft.resources.ResourceLocation;
 import org.joml.Matrix4f;
 
 /**
- * 一批带贴图、着色的四边形,一次提交:九宫格的九块、立方体头的几个面都是一批。与原版 {@code GuiGraphics.blit}
- * 同一条路(位置 + 贴图坐标 + 顶点色的着色器,直接上传),所以与原版的绘制顺序自然一致。
+ * 一批带贴图、着色的四边形,一次提交:圆角矩形的几块、立方体头的几个面都是一批。与原版 {@code GuiGraphics.blit}
+ * 同一条路(位置 + 贴图坐标 + 顶点色的着色器,直接上传,画完把混合关回去),所以与原版的绘制顺序与状态自然一致。
  * 顶点坐标是位姿矩阵之前的绘制单位,z 一律为 0:压在谁上面由位姿的 z 决定。
+ *
+ * <p>一个画布只有一份,批与批依次来({@link #begin} 到 {@link #end} 之间不嵌套),不为每次绘制新建对象。
  */
 final class Quads {
 
-    private final Matrix4f pose;
-    private final BufferBuilder buffer;
+    private Matrix4f pose;
+    private BufferBuilder buffer;
 
-    Quads(Matrix4f pose, ResourceLocation texture) {
+    /** 开一批:矩阵取调用时的位姿,{@code texture} 是这一批共用的贴图。 */
+    void begin(Matrix4f pose, ResourceLocation texture) {
         this.pose = pose;
         RenderSystem.setShaderTexture(0, texture);
         RenderSystem.setShader(GameRenderer::getPositionTexColorShader);
@@ -44,7 +47,9 @@ final class Quads {
         }
     }
 
-    void draw() {
+    void end() {
         BufferUploader.drawWithShader(buffer.buildOrThrow());
+        RenderSystem.disableBlend();
+        buffer = null;
     }
 }

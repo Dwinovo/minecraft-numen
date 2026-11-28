@@ -21,16 +21,29 @@ public interface IDrawSurface {
     /**
      * 圆角矩形:先填 {@code fillArgb},再沿边内侧描一圈 {@code strokeArgb}(宽 {@code strokeWidth} 个单位,
      * 小于一个物理像素的按一个物理像素画)。透明度为 0 的那一样不画。圆角在物理像素上画得平滑,
-     * 位置与大小可以是小数(动画中的宽度不按单位跳)。半径超过短边一半时按短边一半算;半径为零就是矩形,
-     * 发丝线(一个物理像素宽的矩形)也画成它。
+     * 位置与大小可以是小数(动画中的宽度不按单位跳)。四个角各有自己的半径(左上、右上、右下、左下;气泡靠发话那侧的尾角比别的角小);
+     * 半径过大时四个一起按比例收到放得下为止;半径为零的角就是直角,四角全零就是矩形,发丝线(一个物理像素宽的矩形)也画成它。
      */
-    void roundRect(float x, float y, float w, float h, float radius, int fillArgb, int strokeArgb, float strokeWidth);
+    void roundRect(float x, float y, float w, float h, float topLeft, float topRight, float bottomRight, float bottomLeft,
+                   int fillArgb, int strokeArgb, float strokeWidth);
+
+    /** 四个角同一半径的圆角矩形。 */
+    default void roundRect(float x, float y, float w, float h, float radius, int fillArgb, int strokeArgb,
+                           float strokeWidth) {
+        roundRect(x, y, w, h, radius, radius, radius, radius, fillArgb, strokeArgb, strokeWidth);
+    }
 
     /**
      * 矢量图标:{@code icon} 是图标文件的名字(资源目录里的 SVG,不带扩展名),在边长 {@code size} 的方格里画,
-     * 按 {@code argb} 着色。实现按实际物理像素栅格化并缓存,界面缩放变了再烘。
+     * 按 {@code argb} 着色,绕图标中心转 {@code degrees} 度(箭头点开、转圈、收起开关翻面)。
+     * 实现按实际物理像素栅格化并缓存,界面缩放变了再烘。
      */
-    void drawIcon(String icon, float x, float y, int size, int argb);
+    void drawIcon(String icon, float x, float y, int size, int argb, float degrees);
+
+    /** 不转的图标。 */
+    default void drawIcon(String icon, float x, float y, int size, int argb) {
+        drawIcon(icon, x, y, size, argb, 0f);
+    }
 
     /**
      * 立方体头:用 {@code skin} 的头与帽子层摆成六个面的立方体,边长 {@code size},左上角 {@code (x, y)},

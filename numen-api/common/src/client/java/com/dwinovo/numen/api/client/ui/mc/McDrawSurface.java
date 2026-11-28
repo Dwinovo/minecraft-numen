@@ -19,6 +19,9 @@ public final class McDrawSurface implements IDrawSurface {
     /** 一个绘制单位占多少物理像素:矢量图标与圆角按它烘,才在物理像素上是平滑的。 */
     private final float unit;
     private final float[] faces = new float[CubeHead.MAX_FACES * CubeHead.FLOATS_PER_FACE];
+    private final Quads quads = new Quads();
+    /** 四个角此刻的半径(物理像素,按 左上、右上、右下、左下)。 */
+    private final int[] radii = new int[4];
 
     /** 逃生口:屏幕层的行渲染回调偶需原生画布(皮肤脸预览等 MC 专属绘制)。 */
     public GuiGraphics graphics() { return g; }
@@ -36,83 +39,117 @@ public final class McDrawSurface implements IDrawSurface {
     }
 
     @Override
-    public void roundRect(float x, float y, float w, float h, float radius, int fillArgb, int strokeArgb, float strokeWidth) {
+    public void roundRect(float x, float y, float w, float h, float topLeft, float topRight, float bottomRight,
+                          float bottomLeft, int fillArgb, int strokeArgb, float strokeWidth) {
         if (w <= 0 || h <= 0) return;
-        float r = Math.min(radius, Math.min(w, h) / 2f);
-        int radiusPx = (int) Math.ceil(r * unit - 1e-4);
-        if (radiusPx == 0) {
-            flat(x, y, w, h, fillArgb, strokeArgb, strokeWidth);
-            return;
-        }
+        // 同一边上两个角的半径加起来放不下时,四个一起按比例收
+        float fit = Math.min(1f, Math.min(
+                Math.min(h / Math.max(1e-6f, topLeft + bottomLeft), h / Math.max(1e-6f, topRight + bottomRight)),
+                Math.min(w / Math.max(1e-6f, topLeft + topRight), w / Math.max(1e-6f, bottomLeft + bottomRight))));
+        radii[0] = (int) Math.ceil(topLeft * fit * unit - 1e-4);
+        radii[1] = (int) Math.ceil(topRight * fit * unit - 1e-4);
+        radii[2] = (int) Math.ceil(bottomRight * fit * unit - 1e-4);
+        radii[3] = (int) Math.ceil(bottomLeft * fit * unit - 1e-4);
         if ((fillArgb >>> 24) != 0) {
-            slices(VectorTextures.slice(radiusPx, 0), radiusPx, x, y, w, h, fillArgb, true);
+            shape(false, x, y, w, h, 0, fillArgb);
         }
         if ((strokeArgb >>> 24) != 0 && strokeWidth > 0) {
-            int strokePx = Math.max(1, Math.round(strokeWidth * unit));
-            slices(VectorTextures.slice(radiusPx, strokePx), radiusPx, x, y, w, h, strokeArgb, false);
+            shape(true, x, y, w, h, Math.max(1, Math.round(strokeWidth * unit)), strokeArgb);
         }
     }
 
-    /** 半径为零的圆角矩形就是矩形:位置与大小可以是小数,描边是内侧一圈,发丝线(一个物理像素)也是它。 */
-    private void flat(float x, float y, float w, float h, int fillArgb, int strokeArgb, float strokeWidth) {
-        VectorTextures.Baked solid = VectorTextures.slice(1, 0);
-        // 取 1 像素半径那张图中心的一个实心像素,四个角取同一点
-        float u = (RoundRectRaster.PAD + 1 + 0.5f) / solid.side();
-        Quads q = new Quads(g.pose().last().pose(), solid.texture());
-        if ((fillArgb >>> 24) != 0) q.rect(x, y, x + w, y + h, u, u, u, u, fillArgb);
-        if ((strokeArgb >>> 24) != 0 && strokeWidth > 0) {
-            float t = Math.min(Math.max(strokeWidth, 1f / unit), Math.min(w, h) / 2f);
-            q.rect(x, y, x + w, y + t, u, u, u, u, strokeArgb);
-            q.rect(x, y + h - t, x + w, y + h, u, u, u, u, strokeArgb);
-            q.rect(x, y + t, x + t, y + h - t, u, u, u, u, strokeArgb);
-            q.rect(x + w - t, y + t, x + w, y + h - t, u, u, u, u, strokeArgb);
+    /**
+     * 一个圆角矩形的一层(填充或描边环):四个角各从自己半径那张烘好的贴图里取那一角(一个物理像素对一个贴图像素),
+     * 角与角之间的直边和里面是实心的小矩形,取同一张图里一个实心的像素。同半径的角共用一批。
+     */
+    private void shape(boolean ring, float x, float y, float w, float h, int strokePx, int argb) {
+        boolean first = true;
+        for (int i = 0; i < 4; i++) {
+            int r = radii[i];
+            if (r == 0 || seenBefore(i)) continue;
+            VectorTextures.Baked baked = VectorTextures.slice(r, ring ? strokePx : 0);
+            quads.begin(g.pose().last().pose(), baked.texture());
+            for (int j = i; j < 4; j++) {
+                if (radii[j] == r) corner(baked, j, r, x, y, w, h, argb);
+            }
+            if (first) solid(baked, r, ring, x, y, w, h, strokePx, argb);
+            quads.end();
+            first = false;
         }
-        q.draw();
+        if (first) {
+            // 四个角都是直角
+            VectorTextures.Baked baked = VectorTextures.slice(1, ring ? strokePx : 0);
+            quads.begin(g.pose().last().pose(), baked.texture());
+            solid(baked, 1, ring, x, y, w, h, strokePx, argb);
+            quads.end();
+        }
     }
 
-    /** 九宫格:四个角原样贴(一个物理像素对一个贴图像素),四条边与中间拉伸那一行一列。 */
-    private void slices(VectorTextures.Baked baked, int radiusPx, float x, float y, float w, float h, int argb,
-                        boolean center) {
+    private boolean seenBefore(int i) {
+        for (int k = 0; k < i; k++) {
+            if (radii[k] == radii[i]) return true;
+        }
+        return false;
+    }
+
+    /** 第 {@code corner} 个角(0 左上、1 右上、2 右下、3 左下)。 */
+    private void corner(VectorTextures.Baked baked, int corner, int r, float x, float y, float w, float h, int argb) {
         float side = baked.side();
         float pad = RoundRectRaster.PAD;
-        float u0 = pad / side, u1 = (pad + radiusPx) / side, u2 = (pad + radiusPx + 1) / side,
-                u3 = (pad + 2 * radiusPx + 1) / side;
-        float cw = Math.min(radiusPx / unit, w / 2f), ch = Math.min(radiusPx / unit, h / 2f);
-        float x1 = x + cw, x2 = x + w - cw, x3 = x + w;
-        float y1 = y + ch, y2 = y + h - ch, y3 = y + h;
-        Quads q = new Quads(g.pose().last().pose(), baked.texture());
-        q.rect(x, y, x1, y1, u0, u0, u1, u1, argb);
-        q.rect(x1, y, x2, y1, u1, u0, u2, u1, argb);
-        q.rect(x2, y, x3, y1, u2, u0, u3, u1, argb);
-        q.rect(x, y1, x1, y2, u0, u1, u1, u2, argb);
-        if (center) q.rect(x1, y1, x2, y2, u1, u1, u2, u2, argb);
-        q.rect(x2, y1, x3, y2, u2, u1, u3, u2, argb);
-        q.rect(x, y2, x1, y3, u0, u2, u1, u3, argb);
-        q.rect(x1, y2, x2, y3, u1, u2, u2, u3, argb);
-        q.rect(x2, y2, x3, y3, u2, u2, u3, u3, argb);
-        q.draw();
+        float lo0 = pad / side, lo1 = (pad + r) / side, hi0 = (pad + r + 1) / side, hi1 = (pad + 2 * r + 1) / side;
+        float c = r / unit;
+        switch (corner) {
+            case 0 -> quads.rect(x, y, x + c, y + c, lo0, lo0, lo1, lo1, argb);
+            case 1 -> quads.rect(x + w - c, y, x + w, y + c, hi0, lo0, hi1, lo1, argb);
+            case 2 -> quads.rect(x + w - c, y + h - c, x + w, y + h, hi0, hi0, hi1, hi1, argb);
+            default -> quads.rect(x, y + h - c, x + c, y + h, lo0, hi0, lo1, hi1, argb);
+        }
+    }
+
+    /** 角之间的实心部分:填充是横条切成的几段(每段左右让开该段高度上的角),描边是四条边上的细条。 */
+    private void solid(VectorTextures.Baked baked, int r, boolean ring, float x, float y, float w, float h, int strokePx,
+                       int argb) {
+        float side = baked.side();
+        float cTl = radii[0] / unit, cTr = radii[1] / unit, cBr = radii[2] / unit, cBl = radii[3] / unit;
+        if (!ring) {
+            // 取中心那个实心像素
+            float u = (RoundRectRaster.PAD + r + 0.5f) / side;
+            float[] ys = {y, y + cTl, y + cTr, y + h - cBl, y + h - cBr, y + h};
+            java.util.Arrays.sort(ys);
+            for (int k = 0; k < ys.length - 1; k++) {
+                float ya = ys[k], yb = ys[k + 1];
+                if (yb - ya < 1e-4f) continue;
+                float mid = (ya + yb) / 2f;
+                float left = mid < y + cTl ? cTl : mid >= y + h - cBl ? cBl : 0f;
+                float right = mid < y + cTr ? cTr : mid >= y + h - cBr ? cBr : 0f;
+                if (x + w - right - (x + left) > 1e-4f) quads.rect(x + left, ya, x + w - right, yb, u, u, u, u, argb);
+            }
+            return;
+        }
+        // 取最上面一行描边里中间那个像素:它是实心的
+        float u = (RoundRectRaster.PAD + r + 0.5f) / side, v = (RoundRectRaster.PAD + 0.5f) / side;
+        float t = Math.min(strokePx / unit, Math.min(w, h) / 2f);
+        if (x + w - cTr - (x + cTl) > 1e-4f) quads.rect(x + cTl, y, x + w - cTr, y + t, u, v, u, v, argb);
+        if (x + w - cBr - (x + cBl) > 1e-4f) quads.rect(x + cBl, y + h - t, x + w - cBr, y + h, u, v, u, v, argb);
+        if (y + h - cBl - (y + cTl) > 1e-4f) quads.rect(x, y + cTl, x + t, y + h - cBl, u, v, u, v, argb);
+        if (y + h - cBr - (y + cTr) > 1e-4f) quads.rect(x + w - t, y + cTr, x + w, y + h - cBr, u, v, u, v, argb);
     }
 
     @Override
-    public void drawIcon(String icon, float x, float y, int size, int argb) {
+    public void drawIcon(String icon, float x, float y, int size, int argb, float degrees) {
+        if (degrees != 0f) {
+            g.pose().pushPose();
+            g.pose().translate(x + size / 2f, y + size / 2f, 0);
+            g.pose().mulPose(com.mojang.math.Axis.ZP.rotationDegrees(degrees));
+            x = -size / 2f;
+            y = -size / 2f;
+        }
         int px = Math.max(1, Math.round(size * unit));
         VectorTextures.Baked baked = VectorTextures.icon(icon, px);
-        Quads q = new Quads(g.pose().last().pose(), baked.texture());
-        q.rect(x, y, x + size, y + size, 0f, 0f, 1f, 1f, argb);
-        q.draw();
-    }
-
-    /** 转着贴图标:绕图标中心转 {@code degrees} 度(箭头点开时转 90°、转圈、收起开关翻面),0 度与 {@link #drawIcon} 一样。 */
-    public void drawIcon(String icon, float x, float y, int size, int argb, float degrees) {
-        if (degrees == 0f) {
-            drawIcon(icon, x, y, size, argb);
-            return;
-        }
-        g.pose().pushPose();
-        g.pose().translate(x + size / 2f, y + size / 2f, 0);
-        g.pose().mulPose(com.mojang.math.Axis.ZP.rotationDegrees(degrees));
-        drawIcon(icon, -size / 2f, -size / 2f, size, argb);
-        g.pose().popPose();
+        quads.begin(g.pose().last().pose(), baked.texture());
+        quads.rect(x, y, x + size, y + size, 0f, 0f, 1f, 1f, argb);
+        quads.end();
+        if (degrees != 0f) g.pose().popPose();
     }
 
     @Override
@@ -127,12 +164,12 @@ public final class McDrawSurface implements IDrawSurface {
                        boolean hat, int argb) {
         int n = CubeHead.faces(pose, x, y, size, hat, faces);
         if (n == 0) return;
-        Quads q = new Quads(g.pose().last().pose(), texture);
+        quads.begin(g.pose().last().pose(), texture);
         for (int i = 0; i < n; i++) {
             int at = i * CubeHead.FLOATS_PER_FACE;
-            q.quad(faces, at, faces, at + 8, argb);
+            quads.quad(faces, at, faces, at + 8, argb);
         }
-        q.draw();
+        quads.end();
     }
 
     @Override

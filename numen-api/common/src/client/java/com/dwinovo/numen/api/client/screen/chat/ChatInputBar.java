@@ -368,7 +368,7 @@ public final class ChatInputBar {
         long now = System.currentTimeMillis();
         float dt = frameMs == 0 ? 0.016f : Math.min(0.1f, (now - frameMs) / 1000f);
         frameMs = now;
-        McDrawSurface s = new McDrawSurface(g, Minecraft.getInstance().font);
+        IDrawSurface s = new McDrawSurface(g, Minecraft.getInstance().font);
         renderBar(g, mouseX, mouseY, c, dt);
         renderQuestion(g, mouseX, mouseY, c, dt);
         // 输入框和右边那一格同一个圆角框;聚焦时描边换成强调色(70%),粗一倍
@@ -831,7 +831,7 @@ public final class ChatInputBar {
     }
 
     /** 那一格:换状态时旧的缩小淡出、新的放大淡入(发送键与麦克风互换)。 */
-    private void renderAct(GuiGraphics g, McDrawSurface s, int mouseX, int mouseY, PanelPalette pal) {
+    private void renderAct(GuiGraphics g, IDrawSurface s, int mouseX, int mouseY, PanelPalette pal) {
         long now = System.currentTimeMillis();
         Act a = currentAct();
         if (a != act) {
@@ -845,7 +845,7 @@ public final class ChatInputBar {
     }
 
     /** 16 的按钮:有字时是强调色圆角底、白色向上的箭头;空着是淡色的麦克风,录音中麦克风变红,叫停是停止方块。 */
-    private void drawAct(McDrawSurface s, Act a, float k, boolean hover, PanelPalette pal) {
+    private void drawAct(IDrawSurface s, Act a, float k, boolean hover, PanelPalette pal) {
         if (k <= 0.02f) return;
         boolean on = actEnabled(a);
         boolean send = a == Act.SEND && on;

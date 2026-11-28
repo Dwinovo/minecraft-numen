@@ -1627,23 +1627,10 @@ public final class ChatView {
         var s = new com.dwinovo.numen.api.client.ui.mc.McDrawSurface(g, font);
         float hp = 1f / com.dwinovo.numen.api.client.ui.mc.VectorTextures.unit();
         int stroke = fill == 0 ? AI_BORDER : 0;
-        if (!runEnd) {
-            s.roundRect(bx, bubTop, bw, bh, BUBBLE_R, fill, stroke, hp * 1.5f);
-            return;
-        }
-        // 连发最后一块带尾角(靠发话那侧的下角半径 2、其余 5):同一个圆角矩形按两种半径各画一遍,
-        // 用裁剪框把它们拼成一块,半透明的底也不会叠出深浅
-        int corner = Math.round(BUBBLE_R);
-        int tx = own ? bx + bw - corner : bx;
-        s.pushScissor(bx, bubTop, bw, bh - corner);
-        s.roundRect(bx, bubTop, bw, bh, BUBBLE_R, fill, stroke, hp * 1.5f);
-        s.popScissor();
-        s.pushScissor(own ? bx : bx + corner, bubTop + bh - corner, bw - corner, corner);
-        s.roundRect(bx, bubTop, bw, bh, BUBBLE_R, fill, stroke, hp * 1.5f);
-        s.popScissor();
-        s.pushScissor(tx, bubTop + bh - corner, corner, corner);
-        s.roundRect(bx, bubTop, bw, bh, TAIL_R, fill, stroke, hp * 1.5f);
-        s.popScissor();
+        // 连发最后一块带尾角:靠发话那侧的下角半径 2,其余 5;一次画完
+        float tail = runEnd ? TAIL_R : BUBBLE_R;
+        s.roundRect(bx, bubTop, bw, bh, BUBBLE_R, BUBBLE_R, own ? tail : BUBBLE_R, own ? BUBBLE_R : tail, fill, stroke,
+                hp * 1.5f);
     }
 
     private void speakerHead(GuiGraphics g, String label, UUID who, boolean person, boolean runEnd,
