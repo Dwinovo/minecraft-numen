@@ -210,13 +210,8 @@ public final class PublicPanel {
 			return true;
 		}
 		if (input instanceof OwnerInput.Stop stop && botConversation.equals(stop.conversation())) {
-			if (NumenPublic.isGameMaster(player)) {
-				Conversations rooms = Conversations.of(server, PublicBot.OWNER);
-				rooms.abort(rooms.of(e.getKey()));
-				NumenPublic.LOG.info("[numen-public] {} 在面板里叫停了公共 AI", player.getGameProfile().name());
-			} else {
-				player.sendSystemMessage(Component.literal("[numen-public] 只有 OP 能叫停公共 AI"));
-			}
+			// 面板停止按钮不再叫停，统一用命令
+			player.sendSystemMessage(Component.literal("[zbot] 面板按钮不能打断公共 AI，OP 请用 /zbot stop [原因]"));
 			return true;
 		}
 		return false;

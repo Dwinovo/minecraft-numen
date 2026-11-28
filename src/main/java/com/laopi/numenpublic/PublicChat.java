@@ -72,7 +72,7 @@ public final class PublicChat {
 	/**
 	 * 把一句话作为 public_chat 交给公共 AI。
 	 * @param sender 说话的玩家，控制台为 null
-	 * @param forceMention 强制按“点名”处理（/numenpublic ask 用）
+	 * @param forceMention 强制按“点名”处理（/zbot ask 用）
 	 * @return 是否送达
 	 */
 	public static boolean deliver(MinecraftServer server, ServerPlayer sender, String fromName, String raw, boolean forceMention) {

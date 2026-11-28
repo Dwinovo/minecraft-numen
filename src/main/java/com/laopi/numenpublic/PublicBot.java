@@ -59,7 +59,7 @@ public final class PublicBot {
 		OwnerPrefs.of(server, OWNER).setInitiative(PublicConfig.get().initiative);
 		Map.Entry<UUID, CompanionRegistry.Entry> e = entry(server);
 		if (e == null) {
-			NumenPublic.LOG.info("[numen-public] 还没有公共 AI，OP 可用 /numenpublic setup 创建");
+			NumenPublic.LOG.info("[numen-public] 还没有公共 AI，OP 可用 /zbot setup 创建");
 			return;
 		}
 		if (e.getValue().removed()) {
@@ -111,6 +111,10 @@ public final class PublicBot {
 			}
 		}
 		loop.subscribe(event -> {
+			if (event instanceof LoopEvent.ToolStarted started) {
+				PublicStatus.onToolStarted(started.call());
+				return;
+			}
 			if (event instanceof LoopEvent.AssistantMessage message && PublicConfig.get().broadcastReplies) {
 				String said = message.turn().content() == null ? "" : message.turn().content().strip();
 				if (!said.isEmpty()) {

@@ -3,13 +3,18 @@
   "minVersion": "0.8",
   "package": "com.laopi.numenpublic.mixin",
   "compatibilityLevel": "JAVA_21",
-  "mixins": [
+  "server": [
     "OwnerPresenceMixin",
     "CompanionsSummonForMixin",
     "CompanionsRosterMixin",
     "RepliesMixin",
     "OwnerInputsMixin",
-    "RequestStatePayloadMixin"
+    "RequestStatePayloadMixin",
+    "CompanionLoopAccessor",
+    "AgentLoopInvoker"
+  ],
+  "client": [
+    "client.MenuScreensMixin"
   ],
   "injectors": {
     "defaultRequire": 1
