@@ -103,9 +103,10 @@ public final class PublicChat {
 		}
 		attrs.put("mentioned", String.valueOf(mentioned));
 
-		// 被手动叫停后，只有点名才让它恢复；闲聊继续排队，恢复后一并处理
-		if (mentioned) {
-			PublicControl.resume(server, fromName);
+		// 被叫停后只有 /numenpublic resume 能恢复；消息照常排队，恢复后一并处理。点名的人给个提示，免得以为它坏了
+		if (mentioned && sender != null && PublicControl.stopped(server)) {
+			sender.sendSystemMessage(Component.literal("[numen-public] " + bot.getName().getString()
+				+ " 已被叫停，你的话已记下，OP 执行 /numenpublic resume 后它会处理").withStyle(ChatFormatting.GRAY));
 		}
 
 		try {

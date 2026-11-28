@@ -70,7 +70,7 @@ public final class PublicControl {
 		String name = bot.getName().getString();
 		NumenPublic.LOG.info("[numen-public] {} 叫停了 {}{}", who, name, why);
 		Component line = Component.literal("[numen-public] " + who + " 叫停了 " + name + why
-			+ "。在公屏叫它的名字，或 OP 执行 /numenpublic resume，它会继续接活。").withStyle(ChatFormatting.YELLOW);
+			+ "。OP 执行 /numenpublic resume 后它会继续接活，期间的消息会先记下。").withStyle(ChatFormatting.YELLOW);
 		for (ServerPlayer p : server.getPlayerList().getPlayers()) {
 			if (!(p instanceof NumenPlayer)) {
 				p.sendSystemMessage(line);
