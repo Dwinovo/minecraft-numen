@@ -106,7 +106,7 @@ public final class PopupMenu implements UiRoot.Overlay {
         int x = growRight ? anchor : anchor - cw;
         g.setColor(1f, 1f, 1f, Math.max(0.05f, alpha));
         NumenStyle.box(new McDrawSurface(g, font), x, top, cw, ch, t.band(), t.aiBorder());   // Telegram 菜单是窗口底色
-        g.enableScissor(x + 1, top + 1, x + cw - 1, top + ch - 1);
+        com.dwinovo.numen.api.client.ui.mc.Scissors.enable(g, x + 1, top + 1, x + cw - 1, top + ch - 1);
         int left = left();
         int right = left + w;
         int y = top + PAD_V;

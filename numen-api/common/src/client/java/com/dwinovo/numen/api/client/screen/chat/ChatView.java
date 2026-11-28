@@ -13,7 +13,6 @@ import com.dwinovo.numen.api.client.agent.ToolWords;
 import com.dwinovo.numen.api.agent.provider.AssistantTurn;
 import com.dwinovo.numen.api.agent.provider.LlmToolCall;
 import com.dwinovo.numen.api.agent.tool.NumenTool;
-import com.dwinovo.numen.api.agent.tool.ToolLine;
 import com.dwinovo.numen.api.agent.tool.ToolRegistry;
 import com.dwinovo.numen.api.client.agent.Conversations;
 import com.dwinovo.numen.api.client.agent.CompanionView;
@@ -70,7 +69,7 @@ import java.util.function.Supplier;
 public final class ChatView {
 
     // ---- metrics ----
-    private static final int LINE_H = 10;
+    private static final int LINE_H = 11;
     private static final int LABEL_H = 14;      // 群里一段话的头:12 的脸 + 名字,下面留 2
     private static final int COUNTDOWN_H = 8;
     /** 新消息飞入:从下面 8px 淡入,220ms easeOut——Telegram 那种"升上来"。 */
@@ -79,11 +78,12 @@ public final class ChatView {
     private static final int WHO_IN = 16;       // 群里别人的话整体缩进:脸宽 12 加 4 的缝,名字与气泡左缘对齐
     /** 气泡最宽(原型 214),圆角 5,尾角 2。 */
     private static final int BUBBLE_MAX = 214;
+    private static final int PROCESS_MAX_W = 259;
     private static final float BUBBLE_R = 5f;
     private static final float TAIL_R = 2f;
     private static final int PAD_H = 7;         // 气泡里字离边(左右)
-    private static final int PAD_V = 5;         // 气泡里字离边(上下);一行的气泡高 20
-    private static final int BLOCK_GAP = 5;
+    private static final int PAD_TOP = 4, PAD_BOTTOM = 5;   // 气泡里字离上、下边(原型 .bub 的 4 与 5);一行的气泡高 20
+    private static final int BLOCK_GAP = 8;     // 换了说话人:消息间隔 3 加 .m.run 的上外距 5
     private static final int RUN_GAP = 3;
     private static final int TOP_PAD = 2;
     /** 这一帧对话顶上留的空,见 {@link #render}。 */
@@ -93,11 +93,12 @@ public final class ChatView {
     private static final int EDGE = 2;          // left inset so the avatar FRAME (-2px) clears the scissor
     private static final int ICON_W = 11;       // 过程里一步前面的状态图标列
     /** 过程块:收起那一行与调用那一行的高、步骤线离块左缘与步骤正文的距离、步骤之间的缝、点开的回执的内缩。 */
-    private static final int HEAD_H = LINE_H + 4;
-    private static final int STEP_GAP = 4;
+    private static final int HEAD_H = 16;       // 过程收起那一行(.tr-head)
+    private static final int STEP_H = 15;       // 步骤线上一步的头(.st-head 的最小高)
+    private static final int STEP_GAP = 1;
     private static final int RAIL_X = 7;
     private static final int STEP_X = RAIL_X + 9;
-    private static final int BODY_PAD = 2;
+    private static final int BODY_PAD = 2, BODY_BOTTOM = 3;   // 步骤区(.tr-body)的上、下外距
     /** 回执:离步骤文字左缘的内缩,上下的外距,淡底里字离四边的距离。 */
     private static final int DETAIL_IN = 15;
     private static final int RECEIPT_TOP = 1, RECEIPT_BOTTOM = 4, RECEIPT_PAD_V = 4, RECEIPT_PAD_H = 6;
@@ -451,7 +452,7 @@ public final class ChatView {
         int right = barX() + SB_W;
         jumpX = right - JUMP_INSET - JUMP;
         jumpY = y + h - Math.round(jumpShown * (JUMP + JUMP_INSET));
-        g.enableScissor(x, y, right, y + h);
+        com.dwinovo.numen.api.client.ui.mc.Scissors.enable(g, x, y, right, y + h);
         NumenStyle.box(new com.dwinovo.numen.api.client.ui.mc.McDrawSurface(g, font), jumpX, jumpY, JUMP, JUMP,
                 AI_FILL, AI_BORDER);
         Sprites.drawCentered(g, Sprites.CHEVRON_DOWN, jumpX + (JUMP - Sprites.CHEVRON_W) / 2, jumpY + (JUMP - Sprites.CHEVRON_H) / 2,
@@ -492,7 +493,7 @@ public final class ChatView {
             }
         }
         int current = matchAt >= 0 ? matchBlocks.get(matchBlocks.size() - 1 - matchAt) : -1;
-        g.enableScissor(x, y, x + w, y + h);
+        com.dwinovo.numen.api.client.ui.mc.Scissors.enable(g, x, y, x + w, y + h);
         int cy = y + topInset - Math.round(scrollPos);
         for (int i = 0; i < blocks.size(); i++) {
             Block b = blocks.get(i);
@@ -580,7 +581,7 @@ public final class ChatView {
         for (Hit h : hits) {
             // 点在气泡顶上的引用条上:跳回被引的那句
             Quote q = h.b().quote();
-            if (q != null && mx >= h.x() && mx < h.x() + h.w() && my >= h.y() && my < h.y() + padV(h.b()) + QUOTE_H) {
+            if (q != null && mx >= h.x() && mx < h.x() + h.w() && my >= h.y() && my < h.y() + PAD_TOP + QUOTE_H) {
                 jumpToQuoted(h.index(), q);
                 return true;
             }
@@ -712,7 +713,7 @@ public final class ChatView {
         if (mx < gx || mx >= gx + gw || my < gy || my >= gy + gh) return null;
         for (Hit h : hits) {
             Bubble b = h.b();
-            int textTop = h.y() + padV(b) + 1 + (b.quote() != null ? QUOTE_H : 0);
+            int textTop = h.y() + PAD_TOP + 1 + (b.quote() != null ? QUOTE_H : 0);
             if (mx < h.x() + padH(b) || mx >= h.x() + h.w() || my < textTop) continue;
             String url = b.text().linkAt((int) ((my - textTop) / LINE_H), (int) (mx - h.x() - padH(b)));
             if (url != null) return url;
@@ -754,7 +755,7 @@ public final class ChatView {
      * (定格后已并进 {@code lab},为空),{@code sum} 是在想时这段思考的第一句。{@code shimmer} = 在想,字上有高光扫过;
      * {@code fail} = 这一行是失败色。
      */
-    private record Head(String lab, boolean shimmer, String secs, String sum, boolean fail) {}
+    private record Head(String lab, boolean shimmer, String secs, boolean fail) {}
 
     /**
      * 步骤线上的一步,{@code y} 离步骤区顶多远。思考:{@code lines} 是保留换行折好的淡字。调用:{@code lines} 是那一句
@@ -822,14 +823,10 @@ public final class ChatView {
         return PAD_H;
     }
 
-    private static int padV(Bubble b) {
-        return PAD_V;
-    }
-
     private int heightOf(Block b) {
         return switch (b) {
             case Bubble bb -> (bb.label() != null ? LABEL_H : 0) + (bb.quote() != null ? QUOTE_H : 0)
-                    + bb.rows() * LINE_H + padV(bb) * 2;
+                    + bb.rows() * LINE_H + (PAD_TOP + PAD_BOTTOM);
             case Checklist c -> (c.label() != null ? LABEL_H : 0) + checklistH(c);
             case Process p -> (p.label() != null ? LABEL_H : 0) + p.height();
             case Notice n -> n.lines().size() * LINE_H + SERVICE_PAD_V * 2;
@@ -842,7 +839,7 @@ public final class ChatView {
     private static int checklistH(Checklist c) {
         int lines = 1;
         for (CheckRow r : c.rows()) lines += r.lines().size();
-        return lines * LINE_H + PAD_V * 2;
+        return lines * LINE_H + (PAD_TOP + PAD_BOTTOM);
     }
 
     /** 一张卡占的宽:从脸那一列右边铺到滚动条前。 */
@@ -1320,7 +1317,7 @@ public final class ChatView {
     private void flushProcess(Feed f, int maxW) {
         if (f.process.isEmpty()) return;
         boolean first = !f.processWho.equals(f.last);
-        f.out.add(process(List.copyOf(f.process), f.processWho, f.processEntry, first ? label(f.processWho) : null, maxW));
+        f.out.add(process(List.copyOf(f.process), f.processWho, f.processEntry, first ? label(f.processWho) : null, processW()));
         f.last = f.processWho;
         f.process.clear();
         f.processWho = null;
@@ -1351,6 +1348,11 @@ public final class ChatView {
         return out;
     }
 
+    /** 过程块的宽:原型里步骤线那一块最宽 259(左缘 7 加线 9 加正文 243),窄了就收到这一列那么宽。 */
+    private int processW() {
+        return Math.min(PROCESS_MAX_W, cardWidth(gw));
+    }
+
     private Process process(List<ProcessLine.Step> steps, UUID who, int entry, String label, int maxW) {
         long now = System.currentTimeMillis();
         boolean single = ProcessLine.single(steps);
@@ -1359,27 +1361,33 @@ public final class ChatView {
         List<StepRow> rows = open > 0f ? stepRows(steps, single, maxW, now) : List.of();
         int rowsH = 0;
         for (StepRow r : rows) rowsH += r.h() + (r == rows.get(rows.size() - 1) ? 0 : STEP_GAP);
-        int bodyH = single ? rowsH : Math.round((rowsH + BODY_PAD * 2) * open);
+        int bodyH = single ? rowsH : Math.round((rowsH + BODY_PAD + BODY_BOTTOM) * open);
         return new Process(single ? null : head(steps, now), key, single, open, rows, bodyH, maxW, label, who, entry, false);
     }
 
     /**
-     * 收起那一行写什么。在想:"思考中"、已用的秒数、这段思考的第一句;在跑一次调用:这次调用读作的那一句(工具名加它自己说的
-     * 那句话)、已用的秒数;收了:有调用是"已处理 N 秒",只有思考是"已思考 N 秒",最后一步失败是失败色。秒数是整段从第一步
-     * 开始算起的。
+     * 收起那一行写什么。在想:"思考中"、已用的时间;在跑一次调用:这次调用读作的那一句、已用的时间;收了:有调用是"N 步"
+     * (没有调用是"思考过")加整段用的时间,最后一步失败是失败色。时间是整段从第一步开始算起的,写成 分:秒。
      */
     private Head head(List<ProcessLine.Step> steps, long now) {
         ProcessLine.Step current = ProcessLine.current(steps);
-        long total = ProcessLine.seconds(ProcessLine.totalMillis(steps, now));
+        String clock = steps.get(0).start() > 0 ? clock(ProcessLine.totalMillis(steps, now)) : "";
         if (current == null) {
-            String key = ProcessLine.hasCalls(steps) ? ModLanguageData.Keys.CHAT_PROCESS_WORKED
-                    : ModLanguageData.Keys.CHAT_PROCESS_THOUGHT;
-            return new Head(I18n.get(key, total), false, "", "", ProcessLine.lastFailed(steps));
+            long calls = steps.stream().filter(ProcessLine.Step::isCall).count();
+            String lab = calls == 0 ? I18n.get(ModLanguageData.Keys.CHAT_PROCESS_THOUGHT)
+                    : calls == 1 ? I18n.get(ModLanguageData.Keys.CHAT_PROCESS_STEP)
+                    : I18n.get(ModLanguageData.Keys.CHAT_PROCESS_STEPS, calls);
+            return new Head(lab, false, clock, ProcessLine.lastFailed(steps));
         }
-        String secs = steps.get(0).start() > 0 ? I18n.get(ModLanguageData.Keys.CHAT_PROCESS_SECS, total) : "";
         return current.isCall()
-                ? new Head(toolLine(current.call()), true, secs, "", false)
-                : new Head(I18n.get("numen.chat.reasoning_now"), true, secs, ProcessLine.firstLine(current.thought()), false);
+                ? new Head(toolLine(current.call()), true, clock, false)
+                : new Head(I18n.get("numen.chat.reasoning_now"), true, clock, false);
+    }
+
+    /** 分:秒。 */
+    private static String clock(long ms) {
+        long secs = Math.max(0L, ms / 1000L);
+        return secs / 60 + ":" + (secs % 60 < 10 ? "0" : "") + secs % 60;
     }
 
     /** 一步右边写的秒数;记录里没有时刻的不写。 */
@@ -1412,14 +1420,14 @@ public final class ChatView {
             String secs = secsOf(s, now);
             StepRow row;
             if (!s.isCall()) {
-                List<FormattedCharSequence> lines = wrap(s.thought().stripTrailing(), MUTED, w - secsW);
-                row = new StepRow(s, y, lines.size() * LINE_H, lines, secs, null, List.of());
+                List<FormattedCharSequence> lines = wrap(s.thought().stripTrailing(), MUTED, w);
+                row = new StepRow(s, y, lines.size() * LINE_H + 5, lines, secs, null, List.of());
             } else {
                 boolean back = s.receipt() != null;
                 String key = back ? callKey(s.call()) : null;
                 float detail = key == null ? 0f : fold(key);
                 List<FormattedCharSequence> receipt = List.of();
-                int h = HEAD_H;
+                int h = STEP_H;
                 if (detail > 0f) {
                     receipt = wrap(s.receipt(), MUTED, w - DETAIL_IN - RECEIPT_PAD_H * 2);
                     h += Math.round(receiptH(receipt) * detail);
@@ -1463,7 +1471,7 @@ public final class ChatView {
             top += HEAD_H + BODY_PAD;
         }
         for (StepRow r : p.rows()) {
-            if (r.callKey() != null && my >= top + r.y() && my < top + r.y() + HEAD_H) return r.callKey();
+            if (r.callKey() != null && my >= top + r.y() && my < top + r.y() + STEP_H) return r.callKey();
         }
         return null;
     }
@@ -1566,7 +1574,7 @@ public final class ChatView {
         PanelPalette pal = PanelPalette.of(UiTheme.current().isDark(), PanelPalette.DEFAULT_ACCENT);
         var s = new com.dwinovo.numen.api.client.ui.mc.McDrawSurface(g, font);
         float hp = 1f / com.dwinovo.numen.api.client.ui.mc.VectorTextures.unit();
-        g.enableScissor(x, y, x + w, y + h);
+        com.dwinovo.numen.api.client.ui.mc.Scissors.enable(g, x, y, x + w, y + h);
         if (her != null) {
             long now = System.currentTimeMillis();
             boolean busy = com.dwinovo.numen.api.client.agent.ConversationStatuses.of(c, true)
@@ -1629,7 +1637,7 @@ public final class ChatView {
     private void drawBubble(GuiGraphics g, Bubble b, int x, int y, int w) {
         int bw = b.maxLineW() + padH(b) * 2;
         int qh = b.quote() != null ? QUOTE_H : 0;
-        int bh = qh + b.rows() * LINE_H + padV(b) * 2;
+        int bh = qh + b.rows() * LINE_H + (PAD_TOP + PAD_BOTTOM);
         int bubTop = y + (b.label() != null ? LABEL_H : 0);
         // 自己的贴右缘;别人的在脸那一列右边(群里缩进,私聊顶左)
         int bx = b.own() ? x + w - bw : x + EDGE + faceCol();
@@ -1643,7 +1651,7 @@ public final class ChatView {
         hits.add(new Hit(bx, bubTop, bw, bh, b, drawingIndex));
         if (b.quote() != null) {
             // 引用条(回复的样子):一道强调色竖线、谁(强调色)、那句(淡字)
-            int qx = bx + padH(b), qy = bubTop + padV(b);
+            int qx = bx + padH(b), qy = bubTop + PAD_TOP;
             int ink = b.own() ? OWN_INK : MENTION;
             int dim = b.own() ? OUT_META : IN_META;
             g.fill(qx, qy, qx + 2, qy + QUOTE_H - 3, ink);
@@ -1651,7 +1659,7 @@ public final class ChatView {
             draw(g, Nb.colored(Nb.clip(font, b.quote().who(), room), ink).getVisualOrderText(), qx + QUOTE_IN, qy);
             draw(g, Nb.colored(Nb.clip(font, b.quote().snippet(), room), dim).getVisualOrderText(), qx + QUOTE_IN, qy + 9);
         }
-        int ty = bubTop + padV(b) + qh;
+        int ty = bubTop + PAD_TOP + qh;
         drawRich(g, b.text(), bx + padH(b), ty, b.ink());
     }
 
@@ -1689,7 +1697,7 @@ public final class ChatView {
         int bx = x + EDGE + faceCol();
         bubbleFrame(g, false, c.label(), c.who(), false, c.runEnd(), x, y, bx, bw, bh, AI_FILL);
         int tx = bx + PAD_H;
-        int ty = bubTop + PAD_V + 1;
+        int ty = bubTop + PAD_TOP + 1;
         draw(g, Nb.colored(c.header(), MENTION).getVisualOrderText(), tx, ty);
         ty += LINE_H;
         for (int i = 0; i < c.rows().size(); i++) {
@@ -1751,7 +1759,7 @@ public final class ChatView {
         drawHead(g, p, cx, y);
         if (p.bodyH() > 0) {
             int top = y + HEAD_H;
-            g.enableScissor(cx, top, cx + p.width(), top + p.bodyH());
+            com.dwinovo.numen.api.client.ui.mc.Scissors.enable(g, cx, top, cx + p.width(), top + p.bodyH());
             surface.roundRect(cx + RAIL_X, top + 2, 1f / com.dwinovo.numen.api.client.ui.mc.VectorTextures.unit(), Math.max(0, p.bodyH() - 4), 0f, TRACE_BAR, 0, 0f);
             drawSteps(g, p, cx, top + BODY_PAD);
             g.disableScissor();
@@ -1765,32 +1773,27 @@ public final class ChatView {
     private void drawHead(GuiGraphics g, Process p, int cx, int y) {
         Head h = p.head();
         var s = new com.dwinovo.numen.api.client.ui.mc.McDrawSurface(g, font);
-        boolean hot = hoverX >= cx && hoverX < cx + p.width() && hoverY >= y && hoverY < y + HEAD_H;
-        if (hot) s.roundRect(cx, y, p.width(), HEAD_H, 3f, PanelPalette.fade(TXT, 0.06f), 0, 0f);
+        // 原型的 .tr-head:图标、说明、时间、箭头一串排,间隔 4,左 3 右 5;悬停的淡底只包着这一串
+        int tx = cx + 3 + 10 + 4;
+        int secsW = h.secs().isEmpty() ? 0 : font.width(h.secs()) + 4;
+        int room = p.width() - 3 - 10 - 4 - secsW - 4 - 10 - 5;
+        String lab = Nb.clip(font, h.lab(), room);
+        int chevX = tx + font.width(lab) + secsW + 4;
+        int contentW = chevX + 10 + 5 - cx;
+        boolean hot = hoverX >= cx && hoverX < cx + contentW && hoverY >= y && hoverY < y + HEAD_H;
+        if (hot) s.roundRect(cx, y, contentW, HEAD_H, 3f, PanelPalette.fade(TXT, 0.06f), 0, 0f);
         int iconY = y + (HEAD_H - 10) / 2;
         if (h.shimmer()) {
             s.drawIcon("spinner", cx + 3, iconY, 10, MUTED, frameNow * 360f / 800f);
         } else {
             s.drawIcon(h.fail() ? "x" : "spark", cx + 3, iconY, 10, h.fail() ? FAIL : MUTED);
         }
-        int tx = cx + 3 + 10 + 4;
         int ty = y + 3;
-        int arrow = 10 + 4;
-        int room = cx + p.width() - 5 - arrow - tx;
-        int secsW = h.secs().isEmpty() ? 0 : font.width(h.secs()) + 6;
-        String lab = Nb.clip(font, h.lab(), room - secsW);
         int color = h.fail() ? FAIL : MUTED;
         if (h.shimmer()) shimmer(g, lab, tx, ty, MUTED, TXT);
         else Nb.text(g, font, lab, tx, ty, color);
-        int sx = tx + font.width(lab) + 6;
-        if (!h.secs().isEmpty()) {
-            Nb.text(g, font, h.secs(), sx, ty, FAINT);
-            sx += font.width(h.secs()) + 6;
-        }
-        if (!h.sum().isEmpty() && cx + p.width() - 5 - arrow - sx > 0) {
-            Nb.text(g, font, Nb.clip(font, h.sum(), cx + p.width() - 5 - arrow - sx), sx, ty, FAINT);
-        }
-        s.drawIcon("right", cx + p.width() - 5 - 10, iconY, 10, FAINT, 90f * p.open());
+        if (!h.secs().isEmpty()) Nb.text(g, font, h.secs(), tx + font.width(lab) + 4, ty, FAINT);
+        s.drawIcon("right", chevX, iconY, 10, FAINT, 90f * p.open());
     }
 
     /** 一段字,一道高光从左扫到右:每个字在 {@code base} 与 {@code hi} 之间按离高光多远取色。 */
@@ -1829,7 +1832,6 @@ public final class ChatView {
     private void drawStep(GuiGraphics g, StepRow r, int x, int y, int w) {
         if (!r.step().isCall()) {
             for (int i = 0; i < r.lines().size(); i++) draw(g, r.lines().get(i), x, y + 1 + i * LINE_H);
-            drawSecs(g, r, x + w, y + 1);
             return;
         }
         ProcessLine.Step s = r.step();
@@ -1839,9 +1841,9 @@ public final class ChatView {
         else surface.drawIcon(fail ? "x" : "check", x, y + 2, 10, fail ? FAIL : OK);
         draw(g, r.lines().get(0), x + ICON_W, y + 3);
         drawSecs(g, r, x + w, y + 3);
-        if (r.h() > HEAD_H) {
-            g.enableScissor(x, y + HEAD_H, x + w, y + r.h());
-            drawDetail(g, r, x + DETAIL_IN, y + HEAD_H, w - DETAIL_IN);
+        if (r.h() > STEP_H) {
+            com.dwinovo.numen.api.client.ui.mc.Scissors.enable(g, x, y + STEP_H, x + w, y + r.h());
+            drawDetail(g, r, x + DETAIL_IN, y + STEP_H, w - DETAIL_IN);
             g.disableScissor();
         }
     }
@@ -1920,7 +1922,8 @@ public final class ChatView {
     private static String toolLine(LlmToolCall tc) {
         NumenTool tool = ToolRegistry.resolve(Minecraft.getInstance().getUser().getProfileId(), tc.name());
         String summary = NumenTool.summaryOf(tool, tc.arguments());
-        return ToolLine.of(ToolWords.label(tc.name()), summary);
+        // 聊天里一步只写这次调用读作的那一句(原型),没有可说的才写工具名
+        return summary.isEmpty() ? ToolWords.label(tc.name()) : summary;
     }
 
 }

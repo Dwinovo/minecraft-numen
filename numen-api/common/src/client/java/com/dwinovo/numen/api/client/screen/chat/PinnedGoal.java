@@ -64,7 +64,7 @@ public final class PinnedGoal {
             return fullH;
         }
         // 过渡时只露上面这一截:框从置顶条往下长,里面的行跟着框的底边一起露出来
-        g.enableScissor(x, top, x + w, top + h);
+        com.dwinovo.numen.api.client.ui.mc.Scissors.enable(g, x, top, x + w, top + h);
         NumenStyle.box(new McDrawSurface(g, font), x, top, w, fullH, th.band(), th.aiBorder());
         int ly = top + PAD;
         int end = top + fullH - PAD + 2;

@@ -626,7 +626,7 @@ public final class ChatInputBar {
         var font = Minecraft.getInstance().font;
         int right = actX + ACT_W;
         int y0 = fieldY - BAR_H;
-        g.enableScissor(fieldX, fieldY - Math.round(barShown()), right, fieldY);
+        com.dwinovo.numen.api.client.ui.mc.Scissors.enable(g, fieldX, fieldY - Math.round(barShown()), right, fieldY);
         g.fill(fieldX, y0, right, fieldY, c.inputBg());
         int size = com.dwinovo.numen.api.client.ui.mc.Sprites.SIZE;
         com.dwinovo.numen.api.client.ui.mc.Sprites.draw(g, shownIcon, fieldX + 5, y0 + (BAR_H - size) / 2, size, c.accent());

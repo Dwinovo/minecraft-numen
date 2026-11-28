@@ -25,7 +25,7 @@ import java.util.List;
 import java.util.function.IntConsumer;
 
 /**
- * 面板里的居中卡:召唤({@link SummonPanel})、改她({@link CompanionEditPanel})、选皮肤({@link SkinPickerPanel})、改会话名
+ * 面板里的居中卡:召唤页({@link SummonPage})不是卡;改她({@link CompanionEditPanel})、选皮肤({@link SkinPickerPanel})、改会话名
  * ({@link ConversationEditPanel})、邀请({@link InvitePanel})、分组({@link FolderEditPanel})。屏幕只认这一个面,暗幕、居中、
  * 出没动效({@link DialogBox})、事件转发都只写一份。
  *

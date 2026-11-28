@@ -75,6 +75,11 @@ final class SetupRows {
         return draft;
     }
 
+    /** 排版之外要读选项时(召唤页自己摆):先取这台客户端的玩家,选项里的条目记成他绑的。 */
+    void bindViewer() {
+        viewer = ClientCompanions.viewer();
+    }
+
     /** 推进开合的过渡;返回还在走。 */
     boolean advance(long nowMs) {
         return more.step(nowMs);
@@ -123,7 +128,7 @@ final class SetupRows {
     }
 
     /** 这一项能选的值与它们的名字,按显示的次序。基线与此刻的值即使不在列表里(条目刚被删、被关)也照实摆着。 */
-    private Map<Object, String> choices(Item item) {
+    Map<Object, String> choices(Item item) {
         Map<Object, String> out = new LinkedHashMap<>();
         switch (item) {
             case PERSONA -> {
@@ -185,7 +190,7 @@ final class SetupRows {
         };
     }
 
-    private static String label(Item item) {
+    static String label(Item item) {
         return item.slot() != null ? t(item.slot().label()) : t("numen.summon.mode");
     }
 

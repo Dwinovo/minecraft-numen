@@ -225,7 +225,7 @@ final class ProfilePage {
         int cx = x + w / 2;
         int iw = w - PAD * 2;
 
-        g.enableScissor(x, y, x + w, y + h);
+        com.dwinovo.numen.api.client.ui.mc.Scissors.enable(g, x, y, x + w, y + h);
         int cy = y + 10 - Math.round(scroll);
 
         // ---- 顶部:大头像、名字、此刻在干什么、体征、操作块 ----
@@ -384,7 +384,7 @@ final class ProfilePage {
         itemsShown = Anim.approach(itemsShown, itemsOpen ? gridH : 0f, 16f, dt);
         if (itemsShown > 0.5f) {
             int shown = Math.round(itemsShown);
-            g.enableScissor(x, Math.max(y, cy), x + w, Math.min(y + h, cy + shown));
+            com.dwinovo.numen.api.client.ui.mc.Scissors.enable(g, x, Math.max(y, cy), x + w, Math.min(y + h, cy + shown));
             drawItems(g, t, snap, e, cx, cy, mouseX, mouseY, hover);
             g.disableScissor();
             cy += shown;
@@ -602,7 +602,7 @@ final class ProfilePage {
             keeperShown.put(keeper.uuid(), shown);
             int rowH = Math.round(shown);
             if (rowH > 0) {
-                g.enableScissor(x, cy, x + w, cy + rowH);
+                com.dwinovo.numen.api.client.ui.mc.Scissors.enable(g, x, cy, x + w, cy + rowH);
                 // 字体把几乎全透明的颜色当不透明画,所以淡到底也留一点
                 keeperRow(g, t, keeper, entry.createdBy(keeper.uuid()), keeper.uuid().equals(me),
                         mine && on && shown >= KEEPER_ROW_H, x, cy, w, Math.max(0.05f, shown / KEEPER_ROW_H),

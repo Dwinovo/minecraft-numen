@@ -189,6 +189,8 @@ public final class ModLanguageData {
         // Summon page: field labels, placeholder, actions, click-time warnings.
         public static final String SUMMON_NAME             = "numen.summon.name";
         public static final String SUMMON_NAME_PLACEHOLDER = "numen.summon.name_placeholder";
+        public static final String SUMMON_PERSONALITY      = "numen.summon.personality";
+        public static final String SUMMON_BRAIN            = "numen.summon.brain";
         public static final String SUMMON_PERSONA_LABEL    = "numen.summon.persona_label";
         public static final String SUMMON_WARN_NAME_FORMAT = "numen.summon.warn_name_format";
         public static final String SUMMON_SKIN_DEFAULT     = "numen.summon.skin_default";
@@ -274,6 +276,7 @@ public final class ModLanguageData {
         public static final String RAIL_WHEN_HOUR         = "numen.rail.when_hour";
         public static final String RAIL_WHEN_DAY          = "numen.rail.when_day";
         // 对话流里的许可卡与提问卡
+        public static final String CARD_KIND_PREFIX = "numen.card.kind.";
         public static final String CARD_QUESTION          = "numen.card.question";
         public static final String CARD_WHY_NOT           = "numen.card.why_not";
         public static final String CARD_TELL_HER          = "numen.card.tell_her";
@@ -350,7 +353,8 @@ public final class ModLanguageData {
         public static final String SCHEDULE_DELETE_WARNING = "numen.schedule.delete_warning";
         public static final String CHAT_SCHEDULED = "numen.chat.scheduled";
         /** 她干活的过程那一行:干完了(有调用 / 只有思考)、一步用了几秒,点开一次调用看的两小段。 */
-        public static final String CHAT_PROCESS_WORKED = "numen.chat.process_worked";
+        public static final String CHAT_PROCESS_STEP = "numen.chat.process_step";
+        public static final String CHAT_PROCESS_STEPS = "numen.chat.process_steps";
         public static final String CHAT_PROCESS_THOUGHT = "numen.chat.process_thought";
         public static final String CHAT_PROCESS_SECS = "numen.chat.process_secs";
         /** 整理过记忆重试之后服务商仍说上下文超长:回合失败的话。 */
@@ -670,6 +674,7 @@ public final class ModLanguageData {
 
         // --- consolidated into the datagen source (persona / mcp / reasoning / tabs / status ...) ---
         adder.add("numen.tab.settings", "Settings");
+        adder.add("numen.tab.chat", "Chat");
         adder.add("numen.settings.nav.mcp", "MCP Tools");
         adder.add("numen.settings.nav.brain", "MCP Brain");
         adder.add("numen.settings.nav.skills", "Skills");
@@ -829,6 +834,8 @@ public final class ModLanguageData {
         // Summon page
         adder.add(Keys.SUMMON_NAME,             "Name");
         adder.add(Keys.SUMMON_NAME_PLACEHOLDER, "3-16 letters, digits or _");
+        adder.add(Keys.SUMMON_PERSONALITY, "Personality");
+        adder.add(Keys.SUMMON_BRAIN, "Brain");
         adder.add(Keys.SUMMON_PERSONA_LABEL,    "Persona");
         adder.add(Keys.SUMMON_WARN_NAME_FORMAT, "Needs 3-16 letters, digits or _");
         adder.add(Keys.SUMMON_SKIN_DEFAULT,     "Default");
@@ -884,7 +891,7 @@ public final class ModLanguageData {
         adder.add(Keys.CONVO_DISSOLVE_TITLE,   "Dissolve \"%s\"?");
         adder.add(Keys.CONVO_DISSOLVE_WARNING, "What was said stays in each companion's own log");
         adder.add(Keys.CONVO_DROP,             "Remove %s from this conversation");
-        adder.add(Keys.HEADER_ONLINE,          "online");
+        adder.add(Keys.HEADER_ONLINE,          "Online");
         adder.add(Keys.HEADER_TYPING,          "typing");
         adder.add(Keys.HEADER_BUSY,            "busy");
         adder.add(Keys.HEADER_COMPACTING,      "tidying memory");
@@ -1189,6 +1196,14 @@ public final class ModLanguageData {
         adder.add(Keys.CONSENT_VERB_PREFIX + "use_entity", "use");
         adder.add(Keys.CONSENT_VERB_PREFIX + "drop",       "drop");
         adder.add(Keys.CONSENT_VERB_PREFIX + "command",    "run");
+        adder.add(Keys.CARD_KIND_PREFIX + "break", "Break blocks");
+        adder.add(Keys.CARD_KIND_PREFIX + "place", "Place blocks");
+        adder.add(Keys.CARD_KIND_PREFIX + "use_block", "Use blocks");
+        adder.add(Keys.CARD_KIND_PREFIX + "attack", "Attack");
+        adder.add(Keys.CARD_KIND_PREFIX + "use_entity", "Use");
+        adder.add(Keys.CARD_KIND_PREFIX + "drop", "Drop items");
+        adder.add(Keys.CARD_KIND_PREFIX + "use_item", "Use item");
+        adder.add(Keys.CARD_KIND_PREFIX + "command", "Run command");
         adder.add(Keys.PERMISSION_TIGHTENED,   "%1$s tightened your permission settings (%2$s): %3$s");
         adder.add(Keys.CONSENT_SECONDS,        "%ss");
         adder.add(Keys.LIST_SEPARATOR,         ", ");
@@ -1374,8 +1389,9 @@ public final class ModLanguageData {
         adder.add(Keys.SCHEDULE_DELETE_TITLE, "Delete this schedule?");
         adder.add(Keys.SCHEDULE_DELETE_WARNING, "She stops hearing it; what she already heard stays in the chat.");
         adder.add(Keys.CHAT_SCHEDULED, "Scheduled");
-        adder.add(Keys.CHAT_PROCESS_WORKED, "Worked for %ss");
-        adder.add(Keys.CHAT_PROCESS_THOUGHT, "Thought for %ss");
+        adder.add(Keys.CHAT_PROCESS_STEP, "1 step");
+        adder.add(Keys.CHAT_PROCESS_STEPS, "%s steps");
+        adder.add(Keys.CHAT_PROCESS_THOUGHT, "Thought");
         adder.add(Keys.CHAT_PROCESS_SECS, "%ss");
         adder.add(Keys.CMD_COMPACT_STARTED, "Compacting memory…");
         adder.add(Keys.CMD_COMPACT_QUEUED, "Compacting is queued; it starts when she finishes this turn");
@@ -1453,6 +1469,7 @@ public final class ModLanguageData {
 
         // --- consolidated into the datagen source (persona / mcp / reasoning / tabs / status ...) ---
         adder.add("numen.tab.settings", "设置");
+        adder.add("numen.tab.chat", "聊天");
         adder.add("numen.settings.nav.mcp", "工具扩展");
         adder.add("numen.settings.nav.brain", "外接大脑");
         adder.add("numen.settings.nav.skills", "技能");
@@ -1611,6 +1628,8 @@ public final class ModLanguageData {
         // Summon page
         adder.add(Keys.SUMMON_NAME,             "名字");
         adder.add(Keys.SUMMON_NAME_PLACEHOLDER, "3~16 位英文/数字/下划线");
+        adder.add(Keys.SUMMON_PERSONALITY, "性格");
+        adder.add(Keys.SUMMON_BRAIN, "大脑");
         adder.add(Keys.SUMMON_PERSONA_LABEL,    "人设");
         adder.add(Keys.SUMMON_WARN_NAME_FORMAT, "需 3~16 位英文/数字/下划线");
         adder.add(Keys.SUMMON_SKIN_DEFAULT,     "默认");
@@ -1972,6 +1991,14 @@ public final class ModLanguageData {
         adder.add(Keys.CONSENT_VERB_PREFIX + "use_entity", "用");
         adder.add(Keys.CONSENT_VERB_PREFIX + "drop",       "丢");
         adder.add(Keys.CONSENT_VERB_PREFIX + "command",    "执行");
+        adder.add(Keys.CARD_KIND_PREFIX + "break", "挖方块");
+        adder.add(Keys.CARD_KIND_PREFIX + "place", "放方块");
+        adder.add(Keys.CARD_KIND_PREFIX + "use_block", "使用方块");
+        adder.add(Keys.CARD_KIND_PREFIX + "attack", "攻击");
+        adder.add(Keys.CARD_KIND_PREFIX + "use_entity", "互动");
+        adder.add(Keys.CARD_KIND_PREFIX + "drop", "丢东西");
+        adder.add(Keys.CARD_KIND_PREFIX + "use_item", "用物品");
+        adder.add(Keys.CARD_KIND_PREFIX + "command", "执行命令");
         adder.add(Keys.PERMISSION_TIGHTENED,   "%1$s 收紧了你的权限设置(%2$s):%3$s");
         adder.add(Keys.CONSENT_SECONDS,        "%s 秒");
         adder.add(Keys.LIST_SEPARATOR,         "、");
@@ -2155,8 +2182,9 @@ public final class ModLanguageData {
         adder.add(Keys.SCHEDULE_DELETE_TITLE, "删掉这条定时?");
         adder.add(Keys.SCHEDULE_DELETE_WARNING, "她不会再听到它;已经听到的还留在聊天里。");
         adder.add(Keys.CHAT_SCHEDULED, "定时");
-        adder.add(Keys.CHAT_PROCESS_WORKED, "已处理 %s 秒");
-        adder.add(Keys.CHAT_PROCESS_THOUGHT, "已思考 %s 秒");
+        adder.add(Keys.CHAT_PROCESS_STEP, "1 步");
+        adder.add(Keys.CHAT_PROCESS_STEPS, "%s 步");
+        adder.add(Keys.CHAT_PROCESS_THOUGHT, "思考过");
         adder.add(Keys.CHAT_PROCESS_SECS, "%s 秒");
         adder.add(Keys.CMD_COMPACT_STARTED, "开始整理记忆…");
         adder.add(Keys.CMD_COMPACT_QUEUED, "整理记忆已排上,她手上这轮完就走");

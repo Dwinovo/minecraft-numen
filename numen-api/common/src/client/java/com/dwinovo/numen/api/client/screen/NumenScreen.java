@@ -70,7 +70,7 @@ public final class NumenScreen extends Screen {
     // ---- layout ----
     // 面板的大小与位置由 PanelFrame 按 Numen 自己的缩放算(见 init);下面只是各页内部的版面常量。
     /** 抬头两行:名字一行、状态一行(Telegram 的"在线 / 正在输入…"),页签在右侧居中。 */
-    private static final int HEADER_H = 30;
+    private static final int HEADER_H = com.dwinovo.numen.api.client.screen.PageKit.HEAD_H;
     private static final int INPUT_H = 18;
     private static final int PAD = 8;
     /**
@@ -179,7 +179,7 @@ public final class NumenScreen extends Screen {
         // 换行式过渡:旧字往上滑出一整行、新字从下面滑入一整行,裁剪框只露这一行——任一时刻只看得见一行,
         // 不会两行字叠在一起(交叉淡出会叠)。滑的同时也淡,边缘不生硬。
         int lh = font.lineHeight;
-        g.enableScissor(x, y - 1, limit, y + lh + 1);
+        com.dwinovo.numen.api.client.ui.mc.Scissors.enable(g, x, y - 1, limit, y + lh + 1);
         if (statusPrevText != null && p < 1f) {
             txt(g, Component.literal(Nb.clip(font, statusPrevText, room)), x, y - Math.round(lh * e), fade(ON_BAND_FAINT, 1f - e));
         }
@@ -214,7 +214,7 @@ public final class NumenScreen extends Screen {
      */
     private Tab baseTab = Tab.CHAT;
     private MembersPage membersPage;
-    private long lastOverlayFrameMs;
+    private final com.dwinovo.numen.api.client.ui.Tween overlayTw = new com.dwinovo.numen.api.client.ui.Tween(0f);
 
 
     /** 聊天输入行(NumenUI):四颗图标钮 + 输入框,见 ChatInputBar。 */
@@ -223,9 +223,11 @@ public final class NumenScreen extends Screen {
     /** 重建输入行时带过去的引用(和 savedInput 一样只活过这一次重建)。 */
     private com.dwinovo.numen.api.client.screen.chat.ChatInputBar.QuoteState savedQuote;
 
-    /** 召唤卡(NumenUI):名字 + 配置行,见 SummonPanel。 */
-    private SummonPanel summonPanel;
-    /** 召唤卡上点头像开的选皮肤卡:选定进召唤卡的草稿,收卡回到召唤卡。 */
+    /** 召唤页:从右边推进来的一整页,见 SummonPage。 */
+    private final SummonPage summon = new SummonPage(new SummonHost());
+    private boolean summonOpen;
+    private final com.dwinovo.numen.api.client.ui.Tween summonT = new com.dwinovo.numen.api.client.ui.Tween(0f);
+    /** 召唤页上点"+"开的选皮肤卡:选定进召唤页的草稿,收卡回到召唤页。 */
     private SkinPickerPanel summonSkinPanel;
     /**
      * 模态卡的槽:召唤、编辑同伴、改会话名、邀请、分组同一时刻只开一张,当前 tab 内容照常渲染作背景。
@@ -260,6 +262,7 @@ public final class NumenScreen extends Screen {
                         @Override public int panelH() { return panelH; }
                         @Override public int railX() { return railX; }
                         @Override public UUID uuid() { return solo(); }
+                        @Override public void back() { NumenScreen.this.back(); }
                         @Override public void tip(List<Component> lines, int x, int y) {
                             pendingTip = lines;
                             pendingTipX = x;
@@ -412,7 +415,7 @@ public final class NumenScreen extends Screen {
 
     /** 聊天页的外壳此刻接指针:在对话页上,盖着的页(设置/资料)已经滑走。 */
     private boolean pageLive() {
-        return tab == Tab.CHAT && overlayT < 1f;
+        return tab == Tab.CHAT && overlayT < 1f && !summonOpen;
     }
 
     /** Switch the panel to another conversation in place (left-rail click) — no reopen. */
@@ -546,6 +549,7 @@ public final class NumenScreen extends Screen {
         this.panelW = frame.w();
         this.panelH = frame.h();
         overlayT = tab == baseTab ? 0f : panelW;   // 开屏就在哪页就摆在哪,不从外面滑
+        overlayTw.snap(overlayT);
         rebuild();
     }
 
@@ -582,15 +586,8 @@ public final class NumenScreen extends Screen {
         if (searchActive && inputBar != null) inputBar.setFocused(false);   // 搜索框在接字,输入框别抢
     }
 
-    private SummonPanel summonPanel() {
-        if (summonPanel == null) {
-            summonPanel = new SummonPanel(new SummonHost());
-        }
-        return summonPanel;
-    }
-
-    /** 召唤卡的宿主面:发包与开选皮肤卡留在屏幕这边。 */
-    private final class SummonHost implements SummonPanel.Host {
+    /** 召唤页的宿主面:发包与开选皮肤卡留在屏幕这边。 */
+    private final class SummonHost implements SummonPage.Host {
         @Override public void onCreate(String name, com.dwinovo.numen.api.entity.SummonSetup setup,
                                        java.util.Map<com.dwinovo.numen.api.mind.Slot, String> bindings,
                                        com.dwinovo.numen.api.client.skin.SkinChoices.Pick skin) {
@@ -598,11 +595,11 @@ public final class NumenScreen extends Screen {
             // 新同伴经 CompanionListPayload 到达——点它的头像即可开工
             com.dwinovo.numen.api.client.seat.ClientSeats.expect(name, bindings, skin);
             NumenNetwork.sendToServer(new com.dwinovo.numen.api.network.payload.SummonRequestPayload(name, setup));
-            closeCard();
+            summonOpen = false;
         }
 
         @Override public void onCancel() {
-            closeCard();
+            summonOpen = false;
         }
 
         @Override public boolean canChooseMode() {
@@ -614,17 +611,17 @@ public final class NumenScreen extends Screen {
         }
     }
 
-    /** 召唤卡上的选皮肤卡:她还不存在,选定写进召唤卡的草稿;收卡回到召唤卡,草稿原样。 */
+    /** 召唤页上的选皮肤卡:她还不存在,选定写进召唤页的草稿;收卡回到召唤页,草稿原样。 */
     private final class SummonSkinHost implements SkinPickerPanel.Host {
         @Override public UUID uuid() { return null; }
 
-        @Override public String name() { return summonPanel().draftName(); }
+        @Override public String name() { return summon.draftName(); }
 
         @Override public void onClose() {
-            backTo(summonPanel());
+            closeCard();
         }
 
-        @Override public SetupDraft draft() { return summonPanel().draft(); }
+        @Override public SetupDraft draft() { return summon.draft(); }
     }
 
     /**
@@ -1075,24 +1072,36 @@ public final class NumenScreen extends Screen {
      */
     private void renderOverlayPage(GuiGraphics g, int mouseX, int mouseY) {
         long now = System.currentTimeMillis();
-        float dt = lastOverlayFrameMs == 0 ? 0.016f : Math.min(0.1f, (now - lastOverlayFrameMs) / 1000f);
-        lastOverlayFrameMs = now;
-        overlayT = com.dwinovo.numen.api.client.ui.Anim.approach(overlayT, tab == baseTab ? 0f : panelW, 16f, dt);
-        if (tab == baseTab || overlayT < panelW - 0.5f) {
+        overlayTw.to(tab == baseTab ? 0f : panelW, com.dwinovo.numen.api.client.data.ClientPrefs.motion(com.dwinovo.numen.api.client.ui.Ease.T3), now);
+        overlayT = overlayTw.at(now);
+        if ((tab == baseTab || overlayT < panelW - 0.5f) && summonT.at(now) < 0.99f) {   // 召唤页整页盖住时,下面的对话不再画
             if (baseTab == Tab.MEMBERS) renderMembers(g, mouseX, mouseY);
             else if (conv != null) renderChat(g, mouseX, mouseY); else emptyHint(g, mouseX, mouseY);
         }
         if (overlayT <= 0.5f) return;
         // 设置从左边滑进来(☰ 在左),资料页和群资料从右边(点的名字、脸在正文里)
-        int dx = overlayKind == Tab.SETTINGS ? -Math.round(panelW - overlayT) : Math.round(panelW - overlayT);
-        int bodyTop = top + HEADER_H, bodyBottom = top + panelH - 3;
-        g.enableScissor(left + 3, bodyTop, left + panelW - 3, bodyBottom);
+        // 设置页与资料页都从右边推进来(原型的页栈);设置页整页(含页头)自己画,资料页在抬头下面
+        int dx = Math.round(panelW - overlayT);
+        boolean whole = overlayKind == Tab.SETTINGS;
+        int bodyTop = whole ? top : top + HEADER_H, bodyBottom = whole ? top + panelH : top + panelH - 3;
+        int inset = whole ? 0 : 3;
+        com.dwinovo.numen.api.client.ui.mc.Scissors.enable(g, left + inset, bodyTop, left + panelW - inset, bodyBottom);
         g.pose().pushPose();
         g.pose().translate(dx, 0, Z_LAYER);   // 盖着的页在对话之上,见 Z_LAYER
         UiTheme t = UiTheme.current();
-        g.fill(left + 3, bodyTop, left + panelW - 3, bodyBottom, palette().solid());   // 盖着的页是面板的不透明底色,盖住下面的对话
+        if (!whole) {
+            g.fill(left + 3, bodyTop, left + panelW - 3, bodyBottom, palette().solid());   // 盖着的页是面板的不透明底色,盖住下面的对话
+        }
         if (overlayKind == Tab.SETTINGS) {
             settings.render(g, mouseX - dx, mouseY);   // global — works with no companion
+            var action = settings.headerAction();
+            if (action != null) {
+                // 库页的图标钮在页头右端,悬停亮一档、停一会儿出提示
+                boolean hot = overHeaderAction(mouseX, mouseY) && !modalOpen() && !overlayOpen();
+                com.dwinovo.numen.api.client.ui.mc.Sprites.draw(g, action.icon(), headerActionX(),
+                        top + (HEADER_H - ICON_N) / 2, ICON_N, hot ? CTA : ON_BAND);
+                if (hot) tip(java.util.List.of(Component.literal(action.tooltip())), mouseX, mouseY);
+            }
         } else if (overlayKind == Tab.MEMBERS) {
             renderMembers(g, mouseX - dx, mouseY);
         } else if (profileOf != null) {
@@ -1297,6 +1306,7 @@ public final class NumenScreen extends Screen {
         overlayKind = Tab.ITEMS;
         tab = Tab.ITEMS;
         overlayT = 0f;
+        overlayTw.snap(0f);
         requestInventory();
     }
 
@@ -1315,6 +1325,7 @@ public final class NumenScreen extends Screen {
             overlayKind = Tab.MEMBERS;
             baseTab = Tab.CHAT;
             overlayT = panelW;
+            overlayTw.snap(panelW);
         }
         selectTab(Tab.CHAT);
     }
@@ -1424,9 +1435,10 @@ public final class NumenScreen extends Screen {
         switchTo(items.get(Math.floorMod(at + dir, items.size())));
     }
 
-    /** 召唤卡:每次开都是新的一张(名字空着,配置都是默认,"更多选项"收着)。 */
+    /** 召唤页:每次开都是新的一页(名字空着,配置都是默认)。 */
     private void openSummon() {
-        openCard(summonPanel());
+        summon.reset();
+        summonOpen = true;
     }
 
     /** 设置页抬头右端的图标钮(当前库页要有),与 ⋮ 同一条右缘。 */
@@ -1442,7 +1454,7 @@ public final class NumenScreen extends Screen {
 
     /** 设置页抬头的 ←。 */
     private boolean backAt(double mx, double my) {
-        return tab != Tab.CHAT && mx >= left + PAD - 3 && mx < left + PAD + ICON_N + 3
+        return tab != Tab.CHAT && tab != Tab.SETTINGS && mx >= left + PAD - 3 && mx < left + PAD + ICON_N + 3
                 && my >= top + 3 && my < top + HEADER_H;
     }
 
@@ -1517,6 +1529,10 @@ public final class NumenScreen extends Screen {
             if (modalCard.keyPressed(keyCode, modifiers)) return true;   // Tab/回车/Esc 归卡(Esc 收卡,不关面板)
             return super.keyPressed(keyCode, scanCode, modifiers);
         }
+        if (summonOpen) {   // 召唤页开着:键整个归它(Esc 收菜单、再退这一页)
+            summon.keyPressed(keyCode, modifiers);
+            return true;
+        }
         // Alt+↑/↓、Ctrl+Tab / Ctrl+Shift+Tab:切到上一个、下一个会话(Telegram 桌面版的键)
         boolean altArrow = com.dwinovo.numen.api.client.ui.KeyCodes.alt(modifiers)
                 && (k == com.dwinovo.numen.api.client.ui.KeyCodes.UP || k == com.dwinovo.numen.api.client.ui.KeyCodes.DOWN);
@@ -1544,6 +1560,10 @@ public final class NumenScreen extends Screen {
     public boolean charTyped(char ch, int modifiers) {
         if (searchActive && searchField != null && !modalOpen()) {
             return searchUi.charTyped(ch) || super.charTyped(ch, modifiers);
+        }
+        if (summonOpen && !modalOpen()) {
+            summon.charTyped(ch);
+            return true;
         }
         if (tab == Tab.SETTINGS && !modalOpen() && settings.charTyped(ch)) {
             return true;
@@ -1573,6 +1593,10 @@ public final class NumenScreen extends Screen {
             boolean handled = overlayUi.mouseClicked(mouseX, mouseY, button);
             if (!overlayOpen()) rebuild();   // 卡关了(取消/确认):背景 widget 复位
             return handled;
+        }
+        if (summonOpen && !modalOpen()) {   // 召唤页开着:整页接点击,滑进来的路上点击不算
+            if (button == 0 && summonT.at(System.currentTimeMillis()) > 0.99f) summon.mouseClicked(mouseX, mouseY, button);
+            return true;
         }
         if (!modalOpen() && tab == Tab.SETTINGS && settings.formActive()) {
             // 设置页的表单模态:先给表单自己的下拉路由,其余只放行 widget 通道
@@ -1672,7 +1696,8 @@ public final class NumenScreen extends Screen {
         if (sy != 0) {
             if (cardLive() && modalCard.mouseScrolled(mx, my, sy)) return true;
         }
-        if (modalOpen()) return false;   // 召唤/编辑模态:背景(侧栏/聊天/设置)不响应滚轮
+        if (modalOpen()) return false;   // 编辑模态:背景(侧栏/聊天/设置)不响应滚轮
+        if (summonOpen) return summon.mouseScrolled(sy);
         if (tab == Tab.SETTINGS && settings.formActive()) {
             // 表单模态:只放行表单自己的滚动(下拉列表 + 声线表单视口),背景列表/侧栏屏蔽。
             return sy != 0 && settings.mouseScrolledEarly(mx, my, sy);
@@ -1740,7 +1765,8 @@ public final class NumenScreen extends Screen {
 
         long frameNow = System.currentTimeMillis();
         // 面板底、会话列、资料面板:聊天页的外壳(对话与输入行随后画在它留出来的那一块里)
-        page.renderBase(g, railX, top, panelW, panelH, mouseX, mouseY, frameNow);
+        page.renderBase(g, railX, top, panelW, panelH, mouseX, mouseY, frameNow,
+                (tab == Tab.SETTINGS && overlayT >= panelW - 0.5f) || summonT.at(frameNow) >= 0.99f);
 
         UUID her = solo();
         int headerLimit = left + panelW - PAD;
@@ -1749,8 +1775,8 @@ public final class NumenScreen extends Screen {
                     com.dwinovo.numen.api.client.screen.settings.HostThemeColors.current(),
                     mouseX, mouseY, net.minecraft.Util.getMillis());
         }
-        if (tab != Tab.CHAT) {
-            // 盖着的页(设置/资料/群资料)是整块面板的一页:抬头铺窗口底色、盖住聊天页的外壳
+        if (tab != Tab.CHAT && tab != Tab.SETTINGS) {
+            // 盖着的页(资料/群资料)是整块面板的一页:抬头铺窗口底色、盖住聊天页的外壳
             var band = new com.dwinovo.numen.api.client.ui.mc.McDrawSurface(g, font);
             band.pushScissor(left, top, panelW, HEADER_H);
             band.roundRect(left, top, panelW, panelH, PANEL_RADIUS, palette().solid(), 0, 0f);
@@ -1761,18 +1787,7 @@ public final class NumenScreen extends Screen {
             com.dwinovo.numen.api.client.ui.mc.Sprites.draw(g, com.dwinovo.numen.api.client.ui.mc.Sprites.BACK,
                     left + PAD, top + (HEADER_H - ICON_N) / 2, ICON_N, hotBack ? CTA : ON_BAND);
             int tx = left + PAD + ICON_N + 6;
-            if (tab == Tab.SETTINGS) {
-                txt(g, Component.literal(settings.title()), tx,
-                        top + (HEADER_H - font.lineHeight) / 2 + 1, ON_BAND);
-                var action = settings.headerAction();
-                if (action != null) {
-                    // 库页的图标钮在抬头右端(Telegram 子页抬头右端的图标),悬停亮一档、停一会儿出提示
-                    boolean hot = overHeaderAction(mouseX, mouseY) && !modalOpen() && !overlayOpen();
-                    com.dwinovo.numen.api.client.ui.mc.Sprites.draw(g, action.icon(), headerActionX(),
-                            top + (HEADER_H - ICON_N) / 2, ICON_N, hot ? CTA : ON_BAND);
-                    if (hot) tip(java.util.List.of(Component.literal(action.tooltip())), mouseX, mouseY);
-                }
-            } else if (tab == Tab.MEMBERS) {
+            if (tab == Tab.MEMBERS) {
                 String title = name();
                 txt(g, Component.literal(Nb.clip(font, title == null ? "?" : title, headerLimit - tx)), tx, top + NAME_Y, ON_BAND);
                 renderStatusText(g, null, tx, headerLimit);
@@ -1784,6 +1799,18 @@ public final class NumenScreen extends Screen {
         }
         // 抬头以下所有页共用一段:页面本身,再往上是模态卡、浮层、提示——盖着的页上开的卡也得画得出来
         renderOverlayPage(g, mouseX, mouseY);
+        summonT.to(summonOpen ? 1f : 0f, com.dwinovo.numen.api.client.data.ClientPrefs.motion(com.dwinovo.numen.api.client.ui.Ease.T3), frameNow);
+        float summonShown = summonT.at(frameNow);
+        if (summonShown > 0.001f) {
+            // 召唤页整页从右边推进来,裁在面板里
+            int dx = Math.round((1f - summonShown) * panelW);
+            com.dwinovo.numen.api.client.ui.mc.Scissors.enable(g, left, top, left + panelW, top + panelH);
+            g.pose().pushPose();
+            g.pose().translate(dx, 0, Z_LAYER);
+            summon.render(g, left, top, panelW, panelH, mouseX - dx, mouseY, frameNow);
+            g.pose().popPose();
+            g.disableScissor();
+        }
         g.pose().translate(0, 0, Z_LAYER);   // 之后画的一切(模态卡、菜单、确认卡)都在盖着的页之上
         if (modalCard != null) {
             // 模态卡:暗幕 + 居中卡(与确认卡同一个 DialogBox),卡里的东西(含脸)由卡自己画,
@@ -1815,7 +1842,7 @@ public final class NumenScreen extends Screen {
 
         boolean sliding = tab == Tab.SETTINGS && overlayDx != 0;
         if (sliding) {
-            g.enableScissor(left + 3, top + HEADER_H, left + panelW - 3, top + panelH - 3);
+            com.dwinovo.numen.api.client.ui.mc.Scissors.enable(g, left + 3, top + HEADER_H, left + panelW - 3, top + panelH - 3);
             g.pose().pushPose();
             g.pose().translate(overlayDx, 0, 0);
         }

@@ -255,7 +255,7 @@ public class CompanionWheelScreen extends Screen {
             int ny = cy - r - 46;
             int bx = cx - tw / 2 - 10;
             NumenStyle.box(new McDrawSurface(g, this.font), bx, ny - 6, tw + 20, 20, th.band(), th.aiBorder());
-            g.enableScissor(bx + 1, ny - 5, bx + tw + 19, ny + 13);
+            com.dwinovo.numen.api.client.ui.mc.Scissors.enable(g, bx + 1, ny - 5, bx + tw + 19, ny + 13);
             if (prev != null) {
                 g.setColor(1f, 1f, 1f, Math.max(0.05f, 1f - k));
                 Nb.text(g, this.font, prev, cx - this.font.width(prev) / 2, ny - Math.round(6 * k), th.onBand());

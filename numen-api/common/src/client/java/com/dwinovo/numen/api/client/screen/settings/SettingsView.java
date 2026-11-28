@@ -14,6 +14,9 @@ import com.dwinovo.numen.api.client.agent.ClientLibraries;
 import com.dwinovo.numen.api.client.screen.Nb;
 import com.dwinovo.numen.api.client.screen.PopupMenu;
 import com.dwinovo.numen.api.client.ui.mc.Sprites;
+import com.dwinovo.numen.api.client.ui.PanelPalette;
+import com.dwinovo.numen.api.client.ui.mc.McDrawSurface;
+import com.dwinovo.numen.api.client.screen.PageKit;
 import com.dwinovo.numen.api.client.screen.UiTheme;
 import com.dwinovo.numen.api.client.ui.widget.UiRoot;
 import com.dwinovo.numen.api.data.ModLanguageData;
@@ -58,6 +61,8 @@ public final class SettingsView {
         /** Left edge of the companion rail — the delete-confirm scrim covers rail + panel. */
         int railX();
         UUID uuid();
+        /** ← 与页头的上一页:退一层(分区退回首页,首页退回对话)。 */
+        void back();
         /** Collect a hovered-row tooltip; the screen draws it last, above everything. */
         void tip(List<Component> lines, int x, int y);
         /** Re-read the screen's palette statics after a theme switch. */
@@ -73,10 +78,11 @@ public final class SettingsView {
 
     // ---- layout constants (mirror the screen's) ----
     private static final int PAD = 8;
-    private static final int HEADER_H = 22;
+    private static final int HEADER_H = PageKit.HEAD_H;
     /** 试听用的固定测试句(按当前表单参数就地合成)。 */
 
     private final Host host;
+    private final PageKit kit = new PageKit();
 
     // ---- palette: re-read from the CURRENT theme on every public entry (theme switch = live) ----
     private int BORDER, ACCENT, TXT, TXT_MUTED, TXT_FAINT, CTA, FIELD, OK, RUN, FAIL;
@@ -87,18 +93,15 @@ public final class SettingsView {
     private boolean leaving;
     /** 分区页推进来多少像素(0 = 在首页,panelW = 整页进来);按趋近走。 */
     private float pushPx;
-    private long lastPushMs;
+    private final com.dwinovo.numen.api.client.ui.Tween pushTw = new com.dwinovo.numen.api.client.ui.Tween(0f);
 
     /**
-     * 设置首页的分组(Telegram 设置那一列一组一组的):她本身(模型、人设、声线、语音输入)、
-     * 她能用的(技能、工具扩展、外接大脑)、界面(主题)。
+     * 设置首页的两组:原型里的五行(模型与密钥、声线、权限、插件、外观)是第一组,原型里没有位置的几项(人设、语音输入、技能、工具扩展、
+     * 外接大脑)排在第二组,功能都还在。
      */
     private static final Section[][] GROUPS = {
-            {Section.PROVIDER, Section.PERSONA, Section.VOICE, Section.STT},
-            {Section.SKILLS, Section.MCP, Section.BRAIN, Section.PERMISSION, Section.PLUGINS},
-            {Section.THEME}};
-    private static final int ITEM_H = 20;
-    private static final int GROUP_GAP = 7;
+            {Section.PROVIDER, Section.VOICE, Section.PERMISSION, Section.PLUGINS, Section.THEME},
+            {Section.PERSONA, Section.STT, Section.SKILLS, Section.MCP, Section.BRAIN}};
 
     // ---- 内容库(模型档案、人设、技能、MCP 工具)共有的几样:说明里的标记、自带内容的新版处理 ----
 
@@ -550,6 +553,7 @@ public final class SettingsView {
         section = s;
         leaving = false;
         pushPx = 0f;
+        pushTw.snap(0f);
         if (sttPanel != null) sttPanel.reseed();   // 进分区从已存配置重播种
         // 列表面板每次进页重搭;表要最新的
         profileList = null;
@@ -606,6 +610,7 @@ public final class SettingsView {
         section = null;
         leaving = false;
         pushPx = 0f;
+        pushTw.snap(0f);
         resetSectionState();
     }
 
@@ -1164,92 +1169,78 @@ public final class SettingsView {
     public void render(GuiGraphics g, int mouseX, int mouseY) {
         loadPalette();
         long now = System.currentTimeMillis();
-        float dt = lastPushMs == 0 ? 0.016f : Math.min(0.1f, (now - lastPushMs) / 1000f);
-        lastPushMs = now;
         int w = panelW();
         boolean up = formActive();
         if (up != cardUp) {
             cardUp = up;
             if (up) cardShownAt = now; else cardHiddenAt = now;
         }
-        pushPx = com.dwinovo.numen.api.client.ui.Anim.approach(pushPx, inSection() ? w : 0f, 16f, dt);
+        pushTw.to(inSection() ? w : 0f, com.dwinovo.numen.api.client.data.ClientPrefs.motion(com.dwinovo.numen.api.client.ui.Ease.T3), now);
+        pushPx = pushTw.at(now);
         if (leaving && pushPx <= 0f) {
             section = null;
             leaving = false;
             resetSectionState();
             host.rebuild();
         }
-        int bodyTop = surfaceY(), bodyBottom = top() + panelH() - 3;
+        PanelPalette pal = PanelPalette.of(UiTheme.current().isDark(), PanelPalette.DEFAULT_ACCENT);
+        var surface = new McDrawSurface(g, font());
         if (pushPx < w) {
-            // 首页:分区页推进来时它往左让出四分之一、压暗(Telegram 一层盖一层的样子)
+            // 首页:分区页推进来时它往左让出四分之一、压暗(iOS 一层盖一层的样子)
             int dx = -Math.round(pushPx * 0.25f);
             g.pose().pushPose();
             g.pose().translate(dx, 0, 0);
-            renderList(g, section == null ? mouseX - dx : -10000, mouseY);
+            renderList(g, section == null ? mouseX - dx : -10000, mouseY, pal, now);
             g.pose().popPose();
             int a = Math.round(0x70 * pushPx / w);
-            if (a > 0) g.fill(left() + 3, bodyTop, left() + w - 3, bodyBottom, a << 24);
+            if (a > 0) surface.roundRect(left(), top(), w, panelH(), PageKit.PANEL_R, a << 24, 0, 0f);
         }
         if (section != null) {
             int dx = Math.round(w - pushPx);
             g.pose().pushPose();
             g.pose().translate(dx, 0, 0);
-            g.fill(left() + 3, bodyTop, left() + w - 3, bodyBottom, UiTheme.current().band());
+            PageKit.panelBody(surface, pal, left(), top(), w, panelH());
+            kit.begin(surface, pal, leaving ? -10000 : mouseX - dx, mouseY, now);
+            kit.phead(left(), top(), w, I18n.get("numen.tab.settings"), navLabels().get(section.ordinal()), host::back);
             renderSection(g, leaving ? -10000 : mouseX - dx, mouseY);
             g.pose().popPose();
         }
     }
 
-    /** 设置首页:一行一个分区,图标 + 名字,组与组之间一道线。 */
-    private void renderList(GuiGraphics g, int mouseX, int mouseY) {
-        UiTheme t = UiTheme.current();
-        int x = innerLeft(), right = innerRight();
-        int y = secY0();
+    /** 设置首页:页头,下面一组组带发丝描边的行(图标格、名字、右边的箭头)。 */
+    private void renderList(GuiGraphics g, int mouseX, int mouseY, PanelPalette pal, long now) {
+        var s = new McDrawSurface(g, font());
+        PageKit.panelBody(s, pal, left(), top(), panelW(), panelH());
+        kit.begin(s, pal, mouseX, mouseY, now);
+        int x = left() + 8, w = panelW() - 16;
+        kit.phead(left(), top(), panelW(), I18n.get("numen.tab.chat"), I18n.get("numen.tab.settings"), host::back);
+        int y = top() + PageKit.HEAD_H + 4;
         List<String> labels = navLabels();
         for (int gi = 0; gi < GROUPS.length; gi++) {
-            if (gi > 0) {
-                g.fill(x, y + GROUP_GAP / 2, right, y + GROUP_GAP / 2 + 1, t.surfaceBorder());
-                y += GROUP_GAP;
+            if (gi > 0) y += 6;
+            int groupTop = y;
+            boolean first = true;
+            for (Section sec : GROUPS[gi]) {
+                y += kit.navRow("set:" + sec, x, y, w, iconOf(sec), labels.get(sec.ordinal()), null, null, true, first,
+                        () -> selectSection(sec));
+                first = false;
             }
-            for (Section s : GROUPS[gi]) {
-                boolean hot = mouseX >= x && mouseX < right && mouseY >= y && mouseY < y + ITEM_H;
-                if (hot) g.fill(x, y, right, y + ITEM_H, t.over());
-                int size = com.dwinovo.numen.api.client.ui.mc.Sprites.SIZE;
-                com.dwinovo.numen.api.client.ui.mc.Sprites.draw(g, iconOf(s), x + INNER, y + (ITEM_H - size) / 2, size,
-                        hot ? TXT : TXT_MUTED);
-                txt(g, Component.literal(labels.get(s.ordinal())), x + INNER + size + 10,
-                        y + (ITEM_H - font().lineHeight) / 2 + 1, TXT);
-                y += ITEM_H;
-            }
+            kit.groupFrame(x, groupTop, w, y - groupTop);
         }
-    }
-
-    /** 首页指针下那一行是哪个分区;不在行上是 null。 */
-    private Section listAt(double mx, double my) {
-        int x = innerLeft(), right = innerRight();
-        int y = secY0();
-        for (int gi = 0; gi < GROUPS.length; gi++) {
-            if (gi > 0) y += GROUP_GAP;
-            for (Section s : GROUPS[gi]) {
-                if (mx >= x && mx < right && my >= y && my < y + ITEM_H) return s;
-                y += ITEM_H;
-            }
-        }
-        return null;
     }
 
     private static String iconOf(Section s) {
         return switch (s) {
-            case PROVIDER -> com.dwinovo.numen.api.client.ui.mc.Sprites.CPU;
-            case MCP -> com.dwinovo.numen.api.client.ui.mc.Sprites.PLUG;
-            case BRAIN -> com.dwinovo.numen.api.client.ui.mc.Sprites.ROBOT;
-            case SKILLS -> com.dwinovo.numen.api.client.ui.mc.Sprites.BOOK;
-            case PERSONA -> com.dwinovo.numen.api.client.ui.mc.Sprites.PERSONA;
-            case VOICE -> com.dwinovo.numen.api.client.ui.mc.Sprites.VOLUME;
-            case STT -> com.dwinovo.numen.api.client.ui.mc.Sprites.MIC;
-            case THEME -> com.dwinovo.numen.api.client.ui.mc.Sprites.BRUSH;
-            case PERMISSION -> com.dwinovo.numen.api.client.ui.mc.Sprites.FLAG;
-            case PLUGINS -> com.dwinovo.numen.api.client.ui.mc.Sprites.PLUG;
+            case PROVIDER -> "spark";
+            case MCP -> "plug";
+            case BRAIN -> "robot";
+            case SKILLS -> "book";
+            case PERSONA -> "person";
+            case VOICE -> "wave";
+            case STT -> "mic";
+            case THEME -> "half";
+            case PERMISSION -> "shield";
+            case PLUGINS -> "puzzle";
         };
     }
 
@@ -1404,12 +1395,9 @@ public final class SettingsView {
             LibraryListPanel<?> lib = section == null || leaving || formActive() ? null : libraryOf(section);
             return lib != null && lib.mouseClicked(mouseX, mouseY, button);
         }
-        if (section == null) {   // 首页:点一行进那个分区
-            Section s = listAt(mouseX, mouseY);
-            if (s != null) selectSection(s);
-            return s != null;
-        }
+        if (section == null) return kit.click(mouseX, mouseY);   // 首页:页头的返回、一行进一个分区
         if (leaving) return true;   // 正在退出去的那页不接点击
+        if (kit.click(mouseX - Math.round(panelW() - pushPx), mouseY)) return true;
         // 模型配置表单(NumenUI):事件整体交给表单面板(浮层打开时它优先吃掉一切)。
         if (section == Section.PROVIDER && addingProvider
                 && providerForm().mouseClicked(mouseX, mouseY, 0)) {

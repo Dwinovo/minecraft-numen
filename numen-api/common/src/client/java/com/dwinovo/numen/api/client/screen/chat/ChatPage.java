@@ -96,7 +96,7 @@ public final class ChatPage {
     private static final int PILL_H = 20;
     private static final int PILL_TOP = 6;
     private static final int PILL_NAME_MAX = 90;
-    private static final float PANEL_R = 6f;
+    private static final float PANEL_R = com.dwinovo.numen.api.client.screen.PageKit.PANEL_R;
 
     private final Host host;
     private final Font font;
@@ -162,9 +162,9 @@ public final class ChatPage {
     // ---- 画 ----
 
     /**
-     * 画面板底、侧栏、资料面板。对话与输入行在这之后由屏幕画在 {@link #mainX} 起的矩形里,名字胶囊再用 {@link #renderPill} 压在它们上面。
+     * 画面板底、侧栏、资料面板({@code hidden}:被整页盖住时只画面板底)。对话与输入行在这之后由屏幕画在 {@link #mainX} 起的矩形里,名字胶囊再用 {@link #renderPill} 压在它们上面。
      */
-    public void renderBase(GuiGraphics g, int px, int py, int pw, int ph, int mouseX, int mouseY, long now) {
+    public void renderBase(GuiGraphics g, int px, int py, int pw, int ph, int mouseX, int mouseY, long now, boolean hidden) {
         this.px = px;
         this.py = py;
         this.pw = pw;
@@ -180,20 +180,20 @@ public final class ChatPage {
         boolean live = !host.covered();
         IDrawSurface s = new McDrawSurface(g, font);
 
-        panel(s);
+        panel(s, !hidden);
+        if (hidden) return;   // 整页盖着(设置):只剩阴影,面板底由那一页自己铺
         renderSide(g, s, live ? mouseX : -1, live ? mouseY : -1, now);
         if (paneW > 0.5f) renderPane(g, s, live ? mouseX : -1, live ? mouseY : -1, now);
     }
 
-    private void panel(IDrawSurface s) {
-        float hp = hairline();
+    private void panel(IDrawSurface s, boolean fill) {
         // 软阴影:几层渐大的半透明圆角,近似 0 10 30 的模糊
-        for (int i = 6; i >= 1; i--) {
-            float grow = i * 3f;
+        for (int i = 8; i >= 1; i--) {
+            float grow = i * 2.5f;
             s.roundRect(px - grow, py - grow + 8, pw + 2 * grow, ph + 2 * grow, PANEL_R + grow,
-                    (UiTheme.current().isDark() ? 0x0A000000 : 0x06000000), 0, 0f);
+                    (UiTheme.current().isDark() ? 0x14000000 : 0x0A000000), 0, 0f);
         }
-        s.roundRect(px, py, pw, ph, PANEL_R, pal.panel(), PanelPalette.fade(UiTheme.current().isDark() ? 0xFFFFFFFF : 0xFF000000, 0.08f), hp);
+        if (fill) com.dwinovo.numen.api.client.screen.PageKit.panelBody(s, pal, px, py, pw, ph);
     }
 
     private float hairline() {

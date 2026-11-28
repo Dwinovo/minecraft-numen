@@ -137,14 +137,10 @@ final class ChatCards {
         return out.isEmpty() ? List.of("") : out;
     }
 
-    private static String verbWord(ConsentRequestPayload.Line line) {
-        return I18n.get(ModLanguageData.Keys.CONSENT_VERB_PREFIX + line.kind().word());
-    }
-
     /** 许可卡抬头的种类名:第一件事的动词。 */
     private static String kind(ConsentCards.Card card) {
         var lines = card.request().lines();
-        return lines.isEmpty() ? "" : verbWord(lines.get(0));
+        return lines.isEmpty() ? "" : I18n.get(ModLanguageData.Keys.CARD_KIND_PREFIX + lines.get(0).kind().word());
     }
 
     private static String icon(ConsentCards.Card card) {
