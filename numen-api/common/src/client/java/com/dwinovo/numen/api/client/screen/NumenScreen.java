@@ -290,6 +290,10 @@ public final class NumenScreen extends Screen {
     /** 窗口(物理像素)与游戏界面尺寸算出的 Numen 缩放:每个虚拟单位占多少物理像素,以及屏幕上再乘的系数。 */
     private com.dwinovo.numen.api.client.ui.PanelFrame frame;
     private float uiK = 1f;
+    /** 面板进退场(原型的 #panel / #panel.closed):不透明度与"下 8、缩到 .97"都走 T3 的 sheet。 */
+    private final com.dwinovo.numen.api.client.ui.Tween panelT = new com.dwinovo.numen.api.client.ui.Tween(0f);
+    /** 关面板的请求已发出,等淡出走完再真的关。 */
+    private boolean closing;
 
     private static final float PANEL_RADIUS = 6f;
 
@@ -1727,6 +1731,21 @@ public final class NumenScreen extends Screen {
     public void render(GuiGraphics g, int mouseX, int mouseY, float partial) {
         // 崩溃护栏:面板渲染的任何异常都不许带走游戏——降级成一行红字
         int vx = (int) Math.floor(virtual(mouseX)), vy = (int) Math.floor(virtual(mouseY));
+        long clock = System.currentTimeMillis();
+        panelT.to(closing ? 0f : 1f, com.dwinovo.numen.api.client.data.ClientPrefs.motion(com.dwinovo.numen.api.client.ui.Ease.T3), clock);
+        float shown = panelT.at(clock);
+        // 淡到 0.1 以下面板已经看不见(四边形被着色器丢掉),字不能比它多留几帧:原版把 alpha 0..3 的字色当不透明画
+        if (shown < 0.1f) {
+            if (closing) minecraft.execute(this::closeNow);
+            return;
+        }
+        float alphaBefore = com.dwinovo.numen.api.client.ui.mc.UiAlpha.push(shown);
+        g.pose().pushPose();
+        float pcx = width / 2f, pcy = height / 2f, pk = 0.97f + 0.03f * shown;
+        g.pose().translate(0, 8 * uiK * (1f - shown), 0);
+        g.pose().translate(pcx, pcy, 0);
+        g.pose().scale(pk, pk, 1f);
+        g.pose().translate(-pcx, -pcy, 0);
         g.pose().pushPose();   // renderInner 为分层把深度一路往前推,画完把干净的位姿还给后画的(通知卡、别的模组)
         g.pose().scale(uiK, uiK, 1f);   // 面板自己的缩放:之后画的一切都是虚拟单位
         com.dwinovo.numen.api.client.ui.mc.VectorTextures.scope(frame.scale());
@@ -1737,6 +1756,8 @@ public final class NumenScreen extends Screen {
         } finally {
             com.dwinovo.numen.api.client.ui.mc.VectorTextures.unscope();
             g.pose().popPose();
+            g.pose().popPose();
+            com.dwinovo.numen.api.client.ui.mc.UiAlpha.pop(alphaBefore);
         }
         if (!drawn) {
             g.drawString(font, I18n.get(ModLanguageData.Keys.SCREEN_RENDER_FAILED),
@@ -1744,6 +1765,20 @@ public final class NumenScreen extends Screen {
             return;
         }
         drawTip(g);
+    }
+
+    /** Esc 与别处的关闭:先淡出再关;减少动效或已经在关就立刻关。 */
+    @Override
+    public void onClose() {
+        if (closing || com.dwinovo.numen.api.client.data.ClientPrefs.motion(com.dwinovo.numen.api.client.ui.Ease.T3) == 0) {
+            closeNow();
+            return;
+        }
+        closing = true;
+    }
+
+    private void closeNow() {
+        super.onClose();
     }
 
     /** 悬停提示按原版的样子画在缩放之外(位置换回游戏的界面像素):停了一会儿才出,扫过去不闪。 */

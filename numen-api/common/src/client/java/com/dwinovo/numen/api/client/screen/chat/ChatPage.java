@@ -22,6 +22,7 @@ import com.dwinovo.numen.api.client.ui.IDrawSurface;
 import com.dwinovo.numen.api.client.ui.PanelPalette;
 import com.dwinovo.numen.api.client.ui.TextSwap;
 import com.dwinovo.numen.api.client.ui.NumenStyle;
+import com.dwinovo.numen.api.client.ui.TextWrap;
 import com.dwinovo.numen.api.client.ui.Tween;
 import com.dwinovo.numen.api.client.ui.mc.McDrawSurface;
 import com.dwinovo.numen.api.client.ui.mc.VectorTextures;
@@ -540,7 +541,10 @@ public final class ChatPage {
         ThinkingPlan plan = planOf(cur);
         ThinkingLevel level = plan.effective(view.thinking());
         boolean thinks = plan.steps().size() > 1;
-        int listH = providers.size() * 18 + 5 + (thinks ? 22 : 0);
+        // 模型名在放得下的宽度里折行(原型的 .pmi .nm),行高跟着字走;思考行的标签放不下也折
+        int itemW = w - 6;
+        int listH = 5 + (thinks ? thinkHeight(plan, level, w) : 0);
+        for (ClientLibraries.Provider p : providers) listH += modelRowHeight(modelLines(p, itemW));
         int unfolded = Math.round(listH * Ease.sheet(1f) * models);
         int rowH = 26;
         int total = rowH * 4 + unfolded;
@@ -565,8 +569,10 @@ public final class ChatPage {
             s.pushScissor(x, y, w, unfolded);
             int ly = y + 2;
             for (ClientLibraries.Provider p : providers) {
-                modelItem(g, s, view, p, cur, x + 3, ly, w - 6, mx, my, now, modelsFade);
-                ly += 18;
+                List<String> lines = modelLines(p, itemW);
+                int rh = modelRowHeight(lines);
+                modelItem(g, s, view, p, cur, lines, x + 3, ly, itemW, rh, mx, my, now, modelsFade);
+                ly += rh;
             }
             if (thinks) thinking(g, s, view, plan, level, x, ly + 3, w, mx, my, now, modelsFade);
             s.popScissor();
@@ -643,12 +649,24 @@ public final class ChatPage {
         }
     }
 
+    /** 模型名折成几行:图标、勾和内边距之外的宽度。 */
+    private List<String> modelLines(ClientLibraries.Provider p, int rowW) {
+        List<String> lines = TextWrap.wrap(p.name(), Math.max(8, rowW - 4 - 8 - 4 - 4 - 8 - 4), font::width, 0);
+        return lines.isEmpty() ? List.of("") : lines;
+    }
+
+    /** 原型的 .pmi:最矮 18;折行时是上下内边距 2、字的上下内边距 1、每行 10。 */
+    private static int modelRowHeight(List<String> lines) {
+        return Math.max(18, 6 + lines.size() * 10);
+    }
+
     private void modelItem(GuiGraphics g, IDrawSurface s, CompanionView view, ClientLibraries.Provider p,
-                           ClientLibraries.Provider cur, int x, int y, int w, int mx, int my, long now, float fa) {
+                           ClientLibraries.Provider cur, List<String> lines, int x, int y, int w, int h, int mx, int my, long now,
+                           float fa) {
         boolean on = cur != null && cur.id().equals(p.id());
-        boolean hot = inside(mx, my, x, y, w, 18);
+        boolean hot = inside(mx, my, x, y, w, h);
         float hv = hover("pmi:" + p.id(), hot, now);
-        s.roundRect(x, y, w, 18, 3f, PanelPalette.fade(pal.s1(), hv * fa), 0, 0f);
+        s.roundRect(x, y, w, h, 3f, PanelPalette.fade(pal.s1(), hv * fa), 0, 0f);
         String logo = "provider/" + p.provider();
         int tx = x + 4;
         if (p.provider() != null && VectorTextures.has(logo)) {
@@ -656,10 +674,10 @@ public final class ChatPage {
         }
         tx += 8 + 4;
         float onT = anim("pmi:on:" + p.id(), on ? 1f : 0f, Ease.T1, Tween.Curve.SHEET, now);
-        text(s, Nb.clip(font, p.name(), x + w - 4 - 8 - 4 - tx), tx, y + 5,
-                PanelPalette.fade(mix(mix(pal.text2(), pal.text(), hv), pal.text(), onT), fa));
+        int nameColor = PanelPalette.fade(mix(mix(pal.text2(), pal.text(), hv), pal.text(), onT), fa);
+        for (int i = 0; i < lines.size(); i++) text(s, lines.get(i), tx, y + 5 + i * 10, nameColor);
         if (onT > 0.02f) icon(g, s, "check", x + w - 4 - 8, y + 5, 8, PanelPalette.fade(pal.accent(), onT * fa), 0f);
-        hits.add(new Hit(x, y, w, 18, () -> view.bind(Slot.PROVIDER, p.id()), p.name()));
+        hits.add(new Hit(x, y, w, h, () -> view.bind(Slot.PROVIDER, p.id()), p.name()));
     }
 
     /**
@@ -670,11 +688,22 @@ public final class ChatPage {
                           int y, int w, int mx, int my, long now, float fa) {
         float hp = hairline();
         s.roundRect(x, y - 3, w, hp, 0f, PanelPalette.fade(pal.hair(), fa), 0, 0f);
-        text(s, I18n.get(ModLanguageData.Keys.GUI_PROVIDERS_THINKING), x + 7, y + 4 + 1, PanelPalette.fade(pal.text(), fa));
         List<ThinkingPlan.Step> all = plan.steps();
         int dot = 7, gap = 2, padX = 3;
         int boxW = all.size() * dot + (all.size() - 1) * gap + 2 * padX, boxH = 11;
-        int bx = x + w - 7 - boxW, by = y + 4 + (11 - boxH) / 2 + 1;
+        // 原型的 .pthink:左边"思考 + 档名"、右边点,中间至少 4;放不下档名就折到第二行,两边竖向居中
+        String word = I18n.get(ModLanguageData.Keys.GUI_PROVIDERS_THINKING), cur = levelLabel(plan, level);
+        ThinkLayout mode = thinkLayout(word, cur, w, boxW);
+        int labelH = mode == ThinkLayout.WRAPPED ? 22 : 11, contentH = thinkContentH(mode);
+        int ly = y + 4 + (mode == ThinkLayout.STACKED ? 0 : (contentH - labelH) / 2);
+        text(s, word, x + 7, ly + 1, PanelPalette.fade(pal.text(), fa));
+        int curColor = PanelPalette.fade(pal.text3(), fa);
+        switch (mode) {
+            case BESIDE -> text(s, cur, x + 7 + font.width(word + " "), ly + 1, curColor);
+            case WRAPPED -> text(s, Nb.clip(font, cur, w - 14 - boxW - 4), x + 7, ly + 1 + 11, curColor);
+            case STACKED -> text(s, Nb.clip(font, cur, w - 14 - font.width(word + " ")), x + 7 + font.width(word + " "), ly + 1, curColor);
+        }
+        int bx = x + w - 7 - boxW, by = y + 4 + (mode == ThinkLayout.STACKED ? 11 + 3 : (contentH - boxH) / 2) + 1;
         s.roundRect(bx, by, boxW, boxH, 6f, PanelPalette.fade(pal.s1(), fa), 0, 0f);
         for (int i = 0; i < all.size(); i++) {
             ThinkingPlan.Step step = all.get(i);
@@ -695,6 +724,33 @@ public final class ChatPage {
             }
             hits.add(new Hit(dx - 1, dy - 1, dot + 2, dot + 2, () -> view.setThinking(l), levelLabel(step)));
         }
+    }
+
+    /**
+     * 思考行怎么排:标签与点并排、档名折到第二行、点掉到标签下面。原型的点最多五颗;加上"自动"那一圈之后"思考"这个词
+     * 自己就放不下与点并排,这时点排到下一行,不叠在字上。
+     */
+    private enum ThinkLayout { BESIDE, WRAPPED, STACKED }
+
+    private ThinkLayout thinkLayout(String word, String cur, int w, int boxW) {
+        int room = w - 14 - boxW - 4;
+        if (font.width(word) > room) return ThinkLayout.STACKED;
+        return font.width(word + " " + cur) <= room ? ThinkLayout.BESIDE : ThinkLayout.WRAPPED;
+    }
+
+    private static int thinkContentH(ThinkLayout mode) {
+        return switch (mode) {
+            case BESIDE -> 11;
+            case WRAPPED -> 22;
+            case STACKED -> 11 + 3 + 11;
+        };
+    }
+
+    /** 思考行占的高度(含上面的发丝线):原型的 .pthink 上 4、下 5,内容取标签与点里高的那个。 */
+    private int thinkHeight(ThinkingPlan plan, ThinkingLevel level, int w) {
+        int n = plan.steps().size();
+        int boxW = n * 7 + (n - 1) * 2 + 6;
+        return 11 + thinkContentH(thinkLayout(I18n.get(ModLanguageData.Keys.GUI_PROVIDERS_THINKING), levelLabel(plan, level), w, boxW));
     }
 
     /**
