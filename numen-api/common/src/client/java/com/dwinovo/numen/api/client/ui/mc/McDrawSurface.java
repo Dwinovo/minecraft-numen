@@ -50,6 +50,7 @@ public final class McDrawSurface implements IDrawSurface {
         radii[1] = (int) Math.ceil(topRight * fit * unit - 1e-4);
         radii[2] = (int) Math.ceil(bottomRight * fit * unit - 1e-4);
         radii[3] = (int) Math.ceil(bottomLeft * fit * unit - 1e-4);
+        g.flush();   // 先画的文字还攒在 GuiGraphics 的批里;我们的四边形直接上传,不先冲掉它们顺序就反了
         if ((fillArgb >>> 24) != 0) {
             shape(false, x, y, w, h, 0, fillArgb);
         }
@@ -68,7 +69,7 @@ public final class McDrawSurface implements IDrawSurface {
             int r = radii[i];
             if (r == 0 || seenBefore(i)) continue;
             VectorTextures.Baked baked = VectorTextures.slice(r, ring ? strokePx : 0);
-            quads.begin(g.pose().last().pose(), baked.texture());
+            quads.begin(g.pose().last().pose(), baked.texture(), argb);
             for (int j = i; j < 4; j++) {
                 if (radii[j] == r) corner(baked, j, r, x, y, w, h, argb);
             }
@@ -79,7 +80,7 @@ public final class McDrawSurface implements IDrawSurface {
         if (first) {
             // 四个角都是直角
             VectorTextures.Baked baked = VectorTextures.slice(1, ring ? strokePx : 0);
-            quads.begin(g.pose().last().pose(), baked.texture());
+            quads.begin(g.pose().last().pose(), baked.texture(), argb);
             solid(baked, 1, ring, x, y, w, h, strokePx, argb);
             quads.end();
         }
@@ -99,10 +100,10 @@ public final class McDrawSurface implements IDrawSurface {
         float lo0 = pad / side, lo1 = (pad + r) / side, hi0 = (pad + r + 1) / side, hi1 = (pad + 2 * r + 1) / side;
         float c = r / unit;
         switch (corner) {
-            case 0 -> quads.rect(x, y, x + c, y + c, lo0, lo0, lo1, lo1, argb);
-            case 1 -> quads.rect(x + w - c, y, x + w, y + c, hi0, lo0, hi1, lo1, argb);
-            case 2 -> quads.rect(x + w - c, y + h - c, x + w, y + h, hi0, hi0, hi1, hi1, argb);
-            default -> quads.rect(x, y + h - c, x + c, y + h, lo0, hi0, lo1, hi1, argb);
+            case 0 -> quads.rect(x, y, x + c, y + c, lo0, lo0, lo1, lo1);
+            case 1 -> quads.rect(x + w - c, y, x + w, y + c, hi0, lo0, hi1, lo1);
+            case 2 -> quads.rect(x + w - c, y + h - c, x + w, y + h, hi0, hi0, hi1, hi1);
+            default -> quads.rect(x, y + h - c, x + c, y + h, lo0, hi0, lo1, hi1);
         }
     }
 
@@ -122,17 +123,17 @@ public final class McDrawSurface implements IDrawSurface {
                 float mid = (ya + yb) / 2f;
                 float left = mid < y + cTl ? cTl : mid >= y + h - cBl ? cBl : 0f;
                 float right = mid < y + cTr ? cTr : mid >= y + h - cBr ? cBr : 0f;
-                if (x + w - right - (x + left) > 1e-4f) quads.rect(x + left, ya, x + w - right, yb, u, u, u, u, argb);
+                if (x + w - right - (x + left) > 1e-4f) quads.rect(x + left, ya, x + w - right, yb, u, u, u, u);
             }
             return;
         }
         // 取最上面一行描边里中间那个像素:它是实心的
         float u = (RoundRectRaster.PAD + r + 0.5f) / side, v = (RoundRectRaster.PAD + 0.5f) / side;
         float t = Math.min(strokePx / unit, Math.min(w, h) / 2f);
-        if (x + w - cTr - (x + cTl) > 1e-4f) quads.rect(x + cTl, y, x + w - cTr, y + t, u, v, u, v, argb);
-        if (x + w - cBr - (x + cBl) > 1e-4f) quads.rect(x + cBl, y + h - t, x + w - cBr, y + h, u, v, u, v, argb);
-        if (y + h - cBl - (y + cTl) > 1e-4f) quads.rect(x, y + cTl, x + t, y + h - cBl, u, v, u, v, argb);
-        if (y + h - cBr - (y + cTr) > 1e-4f) quads.rect(x + w - t, y + cTr, x + w, y + h - cBr, u, v, u, v, argb);
+        if (x + w - cTr - (x + cTl) > 1e-4f) quads.rect(x + cTl, y, x + w - cTr, y + t, u, v, u, v);
+        if (x + w - cBr - (x + cBl) > 1e-4f) quads.rect(x + cBl, y + h - t, x + w - cBr, y + h, u, v, u, v);
+        if (y + h - cBl - (y + cTl) > 1e-4f) quads.rect(x, y + cTl, x + t, y + h - cBl, u, v, u, v);
+        if (y + h - cBr - (y + cTr) > 1e-4f) quads.rect(x + w - t, y + cTr, x + w, y + h - cBr, u, v, u, v);
     }
 
     @Override
@@ -144,16 +145,18 @@ public final class McDrawSurface implements IDrawSurface {
             x = -size / 2f;
             y = -size / 2f;
         }
+        g.flush();
         int px = Math.max(1, Math.round(size * unit));
         VectorTextures.Baked baked = VectorTextures.icon(icon, px);
-        quads.begin(g.pose().last().pose(), baked.texture());
-        quads.rect(x, y, x + size, y + size, 0f, 0f, 1f, 1f, argb);
+        quads.begin(g.pose().last().pose(), baked.texture(), argb);
+        quads.rect(x, y, x + size, y + size, 0f, 0f, 1f, 1f);
         quads.end();
         if (degrees != 0f) g.pose().popPose();
     }
 
     @Override
     public void drawHead(HeadSkin skin, float x, float y, float size, HeadPose pose, int argb) {
+        g.flush();
         var texture = ((McHeadSkin) skin).texture();
         // 先头、后帽子层:帽子层外扩一圈,同一个面上盖在头上
         layer(texture, pose, x, y, size, false, argb);
@@ -164,10 +167,10 @@ public final class McDrawSurface implements IDrawSurface {
                        boolean hat, int argb) {
         int n = CubeHead.faces(pose, x, y, size, hat, faces);
         if (n == 0) return;
-        quads.begin(g.pose().last().pose(), texture);
+        quads.begin(g.pose().last().pose(), texture, argb);
         for (int i = 0; i < n; i++) {
             int at = i * CubeHead.FLOATS_PER_FACE;
-            quads.quad(faces, at, faces, at + 8, argb);
+            quads.quad(faces, at, faces, at + 8);
         }
         quads.end();
     }
@@ -189,7 +192,7 @@ public final class McDrawSurface implements IDrawSurface {
 
     @Override
     public void pushScissor(int x, int y, int w, int h) {
-        g.enableScissor(x, y, x + w, y + h);
+        Scissors.enable(g, x, y, x + w, y + h);
     }
 
     @Override
