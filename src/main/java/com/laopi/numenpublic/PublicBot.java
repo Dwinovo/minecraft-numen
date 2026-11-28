@@ -125,8 +125,9 @@ public final class PublicBot {
 		String name = body != null ? body.getName().getString() : PublicConfig.get().botName;
 		Component line = Component.literal("<" + name + "> " + said);
 		for (ServerPlayer p : server.getPlayerList().getPlayers()) {
-			// 不发给假玩家：否则 bot 会把自己的话当成系统消息再“听”一遍
-			if (!(p instanceof NumenPlayer)) {
+			// 不发给假玩家：否则 bot 会把自己的话当成系统消息再“听”一遍；
+			// 装了 numen 客户端的玩家已经通过思考流在聊天栏看到 mod 消息，不再重复发公屏
+			if (!(p instanceof NumenPlayer) && !PublicPanel.canView(p)) {
 				p.sendSystemMessage(line);
 			}
 		}
