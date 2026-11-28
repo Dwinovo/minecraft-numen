@@ -6,6 +6,9 @@ import com.dwinovo.numen.api.client.ui.IDrawSurface;
 import com.dwinovo.numen.api.client.ui.KeyCodes;
 import com.dwinovo.numen.api.client.ui.NumenStyle;
 import com.dwinovo.numen.api.client.ui.NumenTheme;
+import com.dwinovo.numen.api.client.ui.Ease;
+import com.dwinovo.numen.api.client.ui.Tween;
+import com.dwinovo.numen.api.client.data.ClientPrefs;
 import com.dwinovo.numen.api.client.ui.PanelPalette;
 import com.dwinovo.numen.api.client.ui.mc.McDrawSurface;
 import com.dwinovo.numen.api.client.ui.widget.TextField;
@@ -88,7 +91,6 @@ public final class ChatInputBar {
     /** 右边那一格的宽(框内:按钮 16 加右边 2 的空)。 */
     private static final int ACT_W = 18;
     /** 那一格换状态的过渡时长。 */
-    private static final int ACT_SWAP_MS = 150;
     /** 输入框圆角、文字左缩进,照原型。 */
     private static final float FIELD_R = 4f;
     private static final int FIELD_PAD_L = 9;
@@ -112,15 +114,22 @@ public final class ChatInputBar {
     private String quoteWho, quoteText;
     private String shownTitle = "", shownText = "";
     private String shownIcon = com.dwinovo.numen.api.client.ui.mc.Sprites.REPLY;
-    private float barShown;
+    private final Tween barT = new Tween(0f);
+    /** 引用栏此刻露出多高。 */
+    private float barShown() {
+        return BAR_H * barT.at(System.currentTimeMillis());
+    }
     private static final int BAR_H = 22;
     /** 上一帧的时刻:栏的长出、输入框的长高都按它算这一帧走多少。 */
-    private long frameMs;
+    /** 命令补全弹层每行的选中进度。 */
+    private final java.util.Map<String, Tween> popupMarks = new java.util.HashMap<>();
     /** 上一刻这条输入行对着的那位挂着的征询:收起时告诉宿主。 */
     private ConsentCards.Card asked;
     /** 右边那一格:这一帧是什么、上一样是什么、什么时候换的(换的那 150ms 两样都画)。 */
     private Act act, prevAct;
-    private long actSince;
+    /** 换状态时新旧两枚的交替(0..1)与指针悬停在那一格上的进度。 */
+    private final Tween actSwap = new Tween(1f);
+    private final Tween actHover = new Tween(0f);
     private int actX, actY, actH;
 
     /** 输入框自己的几何(弹层贴它上边长,面板占它的位):整条圆角框的左缘、顶边、宽、高。 */
@@ -161,7 +170,7 @@ public final class ChatInputBar {
      * 宿主按它排上面的东西。
      */
     public int height() {
-        return fieldH + Math.round(barShown);
+        return fieldH + Math.round(barShown());
     }
 
     /** 这条输入行对着的那位挂着的征询;没有是 null。 */
@@ -190,7 +199,7 @@ public final class ChatInputBar {
     public void restoreQuote(QuoteState q) {
         if (q == null) return;
         quote(q.who(), q.text());
-        barShown = BAR_H;
+        barT.snap(1f);
     }
 
     private void cancelQuote() {
@@ -300,10 +309,8 @@ public final class ChatInputBar {
     public void render(GuiGraphics g, int mouseX, int mouseY, long nowMs, NumenTheme.Colors c) {
         refreshEnablement();
         long now = System.currentTimeMillis();
-        float dt = frameMs == 0 ? 0.016f : Math.min(0.1f, (now - frameMs) / 1000f);
-        frameMs = now;
         IDrawSurface s = new McDrawSurface(g, Minecraft.getInstance().font);
-        renderBar(g, mouseX, mouseY, c, dt);
+        renderBar(g, mouseX, mouseY, c, now);
         // 输入框和右边那一格同一个圆角框;聚焦时描边换成强调色(70%),粗一倍
         PanelPalette pal = PanelPalette.of(com.dwinovo.numen.api.client.screen.UiTheme.current().isDark(),
                 PanelPalette.DEFAULT_ACCENT);
@@ -317,7 +324,7 @@ public final class ChatInputBar {
         if (panel != null) {
             panel.render(s, c, mouseX, mouseY, nowMs);
         } else if (popupOpen()) {
-            CommandPopup.render(s, candidates, selected, fieldX, fieldY - 2 - Math.round(barShown), fieldW);
+            CommandPopup.render(s, candidates, selected, fieldX, fieldY - 2 - Math.round(barShown()), fieldW, popupMarks, System.currentTimeMillis());
         }
     }
 
@@ -611,14 +618,15 @@ public final class ChatInputBar {
      * 输入行上面那条栏:从输入行上面长出来(和回到最新钮一样被裁着滑),一枚图标、一道竖线、抬头、那句,右端 × 收起。
      * 引用时是回复图标、"回复 谁"、被引的那句;"说一句再拒绝"时是拒绝图标、这个键的名字、她问的是什么。
      */
-    private void renderBar(GuiGraphics g, int mouseX, int mouseY, NumenTheme.Colors c, float dt) {
+    private void renderBar(GuiGraphics g, int mouseX, int mouseY, NumenTheme.Colors c, long now) {
         boolean open = barOpen();
-        barShown = com.dwinovo.numen.api.client.ui.Anim.approach(barShown, open ? BAR_H : 0f, 18f, dt);
+        barT.to(open ? 1f : 0f, ClientPrefs.motion(Ease.T3), now);
+        float barShown = barShown();
         if (barShown < 0.5f) return;
         var font = Minecraft.getInstance().font;
         int right = actX + ACT_W;
         int y0 = fieldY - BAR_H;
-        g.enableScissor(fieldX, fieldY - Math.round(barShown), right, fieldY);
+        g.enableScissor(fieldX, fieldY - Math.round(barShown()), right, fieldY);
         g.fill(fieldX, y0, right, fieldY, c.inputBg());
         int size = com.dwinovo.numen.api.client.ui.mc.Sprites.SIZE;
         com.dwinovo.numen.api.client.ui.mc.Sprites.draw(g, shownIcon, fieldX + 5, y0 + (BAR_H - size) / 2, size, c.accent());
@@ -670,15 +678,17 @@ public final class ChatInputBar {
         if (a != act) {
             prevAct = act;
             act = a;
-            actSince = now;
+            actSwap.snap(0f);
         }
-        float p = prevAct == null ? 1f : Math.min(1f, (now - actSince) / (float) ACT_SWAP_MS);
-        if (p < 1f) drawAct(s, prevAct, 1f - p, false, pal);
-        drawAct(s, act, p, overAct(mouseX, mouseY), pal);
+        actSwap.to(1f, ClientPrefs.motion(Ease.T2), now);
+        actHover.to(overAct(mouseX, mouseY) ? 1f : 0f, ClientPrefs.motion(Ease.T1), now);
+        float p = prevAct == null ? 1f : actSwap.at(now);
+        if (p < 1f) drawAct(s, prevAct, 1f - p, 0f, pal);
+        drawAct(s, act, p, actHover.at(now), pal);
     }
 
     /** 16 的按钮:有字时是强调色圆角底、白色向上的箭头;空着是淡色的麦克风,录音中麦克风变红,叫停是停止方块。 */
-    private void drawAct(IDrawSurface s, Act a, float k, boolean hover, PanelPalette pal) {
+    private void drawAct(IDrawSurface s, Act a, float k, float hover, PanelPalette pal) {
         if (k <= 0.02f) return;
         boolean on = actEnabled(a);
         boolean send = a == Act.SEND && on;
@@ -689,12 +699,12 @@ public final class ChatInputBar {
         };
         int ink = send ? PanelPalette.ON_ACCENT
                 : a == Act.RECORDING ? pal.err()
-                : hover && on ? pal.text() : pal.text2();
+                : NumenStyle.mixColor(pal.text2(), pal.text(), on ? hover : 0f);
         float scale = 0.4f + 0.6f * k;
         float side = 16f * scale;
         float bx = actX + (ACT_W - side) / 2f, by = actY + (actH - side) / 2f;
         if (send) s.roundRect(bx, by, side, side, 3f, PanelPalette.fade(pal.accent(), k), 0, 0f);
-        else if (hover && on) s.roundRect(bx, by, side, side, 3f, PanelPalette.fade(pal.s2(), k), 0, 0f);
+        else if (hover > 0f && on) s.roundRect(bx, by, side, side, 3f, PanelPalette.fade(pal.s2(), k * hover), 0, 0f);
         float icon10 = 10f * scale;
         s.drawIcon(icon, bx + (side - icon10) / 2f, by + (side - icon10) / 2f, Math.max(1, Math.round(icon10)),
                 PanelPalette.fade(ink, k * (on ? 1f : 0.5f)));

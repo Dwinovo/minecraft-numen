@@ -1,11 +1,15 @@
 package com.dwinovo.numen.api.client.screen.chat;
 
 import com.dwinovo.numen.api.client.command.Completion;
+import com.dwinovo.numen.api.client.data.ClientPrefs;
+import com.dwinovo.numen.api.client.ui.Ease;
 import com.dwinovo.numen.api.client.ui.IDrawSurface;
 import com.dwinovo.numen.api.client.ui.NumenStyle;
 import com.dwinovo.numen.api.client.ui.PanelPalette;
+import com.dwinovo.numen.api.client.ui.Tween;
 
 import java.util.List;
+import java.util.Map;
 
 /**
  * 输入框<b>上方</b>的斜杠命令补全弹层。
@@ -39,8 +43,10 @@ final class CommandPopup {
      * 画在输入框上方:面上是不透明的面板色、半径 5、一圈 s2 的发丝线与一层淡影(原型里名字胶囊的那块面),选中行是一层 s1(原型列表行的悬停)。
      *
      * @param bottom 输入框的顶边——弹层的底边贴着它
+     * @param marks  每行的选中进度(按标签记),选中与否走 {@link Ease#T1};这一帧不在窗内的行从里面去掉
      */
-    static void render(IDrawSurface s, List<Completion> rows, int selected, int x, int bottom, int w) {
+    static void render(IDrawSurface s, List<Completion> rows, int selected, int x, int bottom, int w,
+                       Map<String, Tween> marks, long now) {
         int total = rows.size();
         int shown = visibleRows(total);
         if (shown == 0) {
@@ -55,8 +61,12 @@ final class CommandPopup {
         s.roundRect(x, y, w, h, 5f, pal.solid(), pal.s2(), hp);
 
         int first = windowStart(selected, total, shown);
+        marks.keySet().retainAll(rows.subList(first, first + shown).stream().map(Completion::label).toList());
         for (int i = 0; i < shown; i++) {
-            drawRow(s, pal, rows.get(first + i), first + i == selected, x + PAD, y + PAD + i * ROW_H, w - PAD * 2);
+            Completion row = rows.get(first + i);
+            Tween mark = marks.computeIfAbsent(row.label(), k -> new Tween(0f));
+            mark.to(first + i == selected ? 1f : 0f, ClientPrefs.motion(Ease.T1), now);
+            drawRow(s, pal, row, mark.at(now), x + PAD, y + PAD + i * ROW_H, w - PAD * 2);
         }
     }
 
@@ -69,9 +79,9 @@ final class CommandPopup {
         return Math.max(0, Math.min(start, total - shown));
     }
 
-    private static void drawRow(IDrawSurface s, PanelPalette pal, Completion row, boolean picked, int x, int y, int w) {
-        if (picked) {
-            s.roundRect(x, y, w, ROW_H, 3f, pal.s1(), 0, 0f);
+    private static void drawRow(IDrawSurface s, PanelPalette pal, Completion row, float picked, int x, int y, int w) {
+        if (picked > 0f) {
+            s.roundRect(x, y, w, ROW_H, 3f, PanelPalette.fade(pal.s1(), picked), 0, 0f);
         }
         int textY = y + (ROW_H - 8) / 2 + 1;
         int left = x + ROW_PAD;
@@ -80,7 +90,7 @@ final class CommandPopup {
         }
         left += s.textWidth(MARK) + 2;
 
-        int labelColor = !row.enabled() ? pal.text3() : picked ? pal.text() : pal.text2();
+        int labelColor = !row.enabled() ? pal.text3() : NumenStyle.mixColor(pal.text2(), pal.text(), picked);
         s.drawText(row.label(), left, textY, labelColor, false);
 
         // 说明靠右,剩多少画多少;不可用时这里是理由,所以宁可挤掉 label 也要留给它。

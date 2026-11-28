@@ -170,7 +170,7 @@ public final class ChatPage {
         this.pw = pw;
         this.ph = ph;
         pal = PanelPalette.of(UiTheme.current().isDark(), PanelPalette.DEFAULT_ACCENT);
-        int dur = motion(Ease.T3);
+        int dur = ClientPrefs.motion(Ease.T3);
         miniT.to(mini ? 1f : 0f, dur, now);
         paneT.to(paneOpen ? 1f : 0f, dur, now);
         modelsT.to(modelsOpen ? 1f : 0f, dur, now);
@@ -198,10 +198,6 @@ public final class ChatPage {
 
     private float hairline() {
         return 1f / VectorTextures.unit();
-    }
-
-    private int motion(int ms) {
-        return ClientPrefs.reducedMotion() ? 0 : ms;
     }
 
     // ---- 侧栏 ----
@@ -773,7 +769,7 @@ public final class ChatPage {
 
     private float hover(String key, boolean on, long now) {
         Tween t = hovers.computeIfAbsent(key, k -> new Tween(0f));
-        t.to(on ? 1f : 0f, motion(Ease.T1), now);
+        t.to(on ? 1f : 0f, ClientPrefs.motion(Ease.T1), now);
         return t.at(now);
     }
 

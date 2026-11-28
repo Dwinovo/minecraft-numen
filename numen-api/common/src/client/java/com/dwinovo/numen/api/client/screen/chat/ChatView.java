@@ -25,6 +25,9 @@ import com.dwinovo.numen.api.client.screen.Nb;
 import com.dwinovo.numen.api.client.screen.UiTheme;
 import com.dwinovo.numen.api.client.ui.Anim;
 import com.dwinovo.numen.api.client.ui.NumenStyle;
+import com.dwinovo.numen.api.client.ui.Ease;
+import com.dwinovo.numen.api.client.ui.Tween;
+import com.dwinovo.numen.api.client.data.ClientPrefs;
 import com.dwinovo.numen.api.client.ui.PanelPalette;
 import com.dwinovo.numen.api.client.ui.markdown.Markdown;
 import com.dwinovo.numen.api.data.ModLanguageData;
@@ -71,7 +74,6 @@ public final class ChatView {
     private static final int LABEL_H = 14;      // 群里一段话的头:12 的脸 + 名字,下面留 2
     private static final int COUNTDOWN_H = 8;
     /** 新消息飞入:从下面 8px 淡入,220ms easeOut——Telegram 那种"升上来"。 */
-    private static final int ENTER_MS = 220;
     private static final int ENTER_DY = 8;
     private static final int AV = 12;           // 群里名字前面那张脸
     private static final int WHO_IN = 16;       // 群里别人的话整体缩进:脸宽 12 加 4 的缝,名字与气泡左缘对齐
@@ -99,9 +101,6 @@ public final class ChatView {
     /** 回执:离步骤文字左缘的内缩,上下的外距,淡底里字离四边的距离。 */
     private static final int DETAIL_IN = 15;
     private static final int RECEIPT_TOP = 1, RECEIPT_BOTTOM = 4, RECEIPT_PAD_V = 4, RECEIPT_PAD_H = 6;
-    /** 展开、收起的趋近:量程 {@link #FOLD_FULL}(趋近到半个单位内就落定,所以量程取大),每秒的速率。 */
-    private static final float FOLD_FULL = 10f;
-    private static final float FOLD_RATE = 16f;
     /** "思考中"的高光扫过一遍用多久。 */
     private static final int SHIMMER_MS = 1400;
     private static final float SCROLL_RATE = 14f;
@@ -155,10 +154,10 @@ public final class ChatView {
      * 以及露出的进度 0..1(趋近)——它从底边下面滑上来,被对话流裁掉,不是原地淡入。
      */
     private static final int JUMP = 18, JUMP_INSET = 6;
-    private float jumpShown;
+    private final Tween jumpT = new Tween(0f);
     private int jumpX, jumpY;
-    /** 滚动条只在滚动时和指针在对话流上时出现(Telegram),淡入淡出按趋近走。 */
-    private float barShown;
+    /** 滚动条只在滚动时和指针在对话流上时出现(Telegram),淡入淡出走 {@link Ease#T2}。 */
+    private final Tween barT = new Tween(0f);
     private long lastScrollMs;
     /** 滑块贴哪条右缘(宿主给正文区的右缘,不是气泡区的);-1 = 气泡区自己的右缘。 */
     private int barRight = -1;
@@ -231,8 +230,8 @@ public final class ChatView {
      * 开合只随点击变,过程在跑、收了都不自己动。
      */
     private final Set<String> expandedGroups = new HashSet<>();
-    /** 每个开合此刻展开了几成(0..{@link #FOLD_FULL}),按 {@link #expandedGroups} 趋近;收完的从表里去掉。 */
-    private final Map<String, Float> folds = new HashMap<>();
+    /** 每个开合此刻展开了几成(0..1),按 {@link #expandedGroups} 走 {@link Ease#T3};收完的从表里去掉。 */
+    private final Map<String, Tween> folds = new HashMap<>();
     /**
      * 排版缓存:同一段字、同一宽度只 split 一次。块每帧重建是为了活着的东西(转圈、在飞的字)不用另设
      * 失效,但 font.split 是这一路里最贵的一步——历史消息每帧重排一遍,思考一长整个界面就卡。
@@ -297,15 +296,14 @@ public final class ChatView {
     private static final int WELCOME_GAP = 6, WELCOME_LINE_GAP = 2, WELCOME_CHIPS_GAP = 9;
     private static final int CHIP_H = 18, CHIP_PAD_H = 9, CHIP_ROW_GAP = 3;
     private static final int WELCOME_MAX_W = 300;
-    /** 出现、消失与悬停的趋近量程与速率(趋近到半个单位内就落定,所以量程取大)。 */
-    private static final float WELCOME_FULL = 10f, WELCOME_RATE = 12f, CHIP_RATE = 18f;
+    /** 出现、消失走 T3、悬停走 T1。 */
     private static final String[] SUGGESTIONS = {
             "numen.chat.welcome.follow", "numen.chat.welcome.can_do", "numen.chat.welcome.wood"};
     /** 招呼页此刻露出几成(0..{@link #WELCOME_FULL}),随"是不是一条消息也没有"趋近,第一句话发出去时淡出、不硬切。 */
-    private float welcomeShown;
+    private final Tween welcomeT = new Tween(0f);
     /** 这一帧招呼页是不是该在场(单人会话、没有可见消息);点击只认在场的。 */
     private boolean welcomeOn;
-    private final float[] chipHover = new float[SUGGESTIONS.length];
+    private final Tween[] chipHover = newTweens(SUGGESTIONS.length);
     private final int[][] chipRect = new int[SUGGESTIONS.length][];
 
     /** 就他俩时是她;否则 null。 */
@@ -322,7 +320,7 @@ public final class ChatView {
         gx = gy = gw = gh = 0;
         hits.clear();
         lastMaxScroll = 0;
-        jumpShown = 0f;
+        jumpT.snap(0f);
         barDragging = false;
         scrollPos = 0;
         scrollTarget = 0;
@@ -337,8 +335,9 @@ public final class ChatView {
         splits.clear();
         laid.clear();
         born.clear();
-        welcomeShown = 0f;
-        java.util.Arrays.fill(chipHover, 0f);
+        welcomeT.snap(0f);
+        for (Tween t : chipHover) t.snap(0f);
+        barT.snap(0f);
     }
 
     /** 对话里搜(Ctrl+F):小写的查询词,null = 没在搜。 */
@@ -407,18 +406,19 @@ public final class ChatView {
         lastFrameMs = now;
         frameNow = now;
         updateLive(dt, now);
-        advanceFolds(dt);
+        advanceFolds(now);
         List<Block> blocks = build(w);
         keepViewOnPrepend(blocks);
         renderBlocks(g, x, y, w, h, blocks, dt);
         welcomeOn = !group && blocks.isEmpty();
-        welcomeShown = Anim.approach(welcomeShown, welcomeOn ? WELCOME_FULL : 0f, WELCOME_RATE, dt);
-        if (welcomeShown > 0f) drawWelcome(g, x, y, w, h, dt);
+        welcomeT.to(welcomeOn ? 1f : 0f, ClientPrefs.motion(Ease.T3), now);
+        float welcomeShown = welcomeT.at(now);
+        if (welcomeShown > 0f) drawWelcome(g, x, y, w, h, welcomeShown);
         // 看过 = 视图停在底部时的最后一条;翻上去后来的话还没看过,"回到最新"钮据此浮出,左栏状态点也据此消
         Conversation c = conv.get();
         var latest = ConversationPreview.last(c);
         if (pinBottom && latest != null) Conversations.instance().markSeen(c, latest.ts());
-        renderJump(g, x, y, h, dt, ConversationPreview.unseen(c, Conversations.instance().lastSeen(c)));
+        renderJump(g, x, y, h, now, ConversationPreview.unseen(c, Conversations.instance().lastSeen(c)));
     }
 
     /** 上一帧记录最老那条的编号和内容总高:往上翻出更早的一页接在最前面时,据此把视图挪开新长出来的高度。 */
@@ -443,9 +443,10 @@ public final class ChatView {
     }
 
     /** "回到最新"钮:翻上去超过半屏、或底下有没看过的话就浮出;从底边滑上来。 */
-    private void renderJump(GuiGraphics g, int x, int y, int h, float dt, boolean unseen) {
+    private void renderJump(GuiGraphics g, int x, int y, int h, long now, boolean unseen) {
         boolean want = lastMaxScroll - scrollTarget > h / 2 || unseen;
-        jumpShown = Anim.approach(jumpShown, want ? 1f : 0f, 16f, dt);
+        jumpT.to(want ? 1f : 0f, ClientPrefs.motion(Ease.T3), now);
+        float jumpShown = jumpT.at(now);
         if (jumpShown <= 0.02f) return;
         int right = barX() + SB_W;
         jumpX = right - JUMP_INSET - JUMP;
@@ -520,10 +521,11 @@ public final class ChatView {
         boolean overBody = hoverX >= x && hoverX < barX() + SB_W && hoverY >= y && hoverY < y + h;
         boolean wantBar = lastMaxScroll > 0
                 && (overBody || barDragging || frameNow - lastScrollMs < 800 || Math.abs(scrollPos - scrollTarget) > 0.5f);
-        barShown = Anim.approach(barShown, wantBar ? 8f : 0f, 14f, dt);
-        if (barShown > 0.5f && lastMaxScroll > 0) {
+        barT.to(wantBar ? 1f : 0f, ClientPrefs.motion(Ease.T2), frameNow);
+        float barShown = barT.at(frameNow);
+        if (barShown > 0.05f && lastMaxScroll > 0) {
             // 只有滑块,没有槽,贴正文区右缘;半透明的灰(Telegram 的滚动条),随出没淡入淡出
-            int a = Math.round(0x80 * Math.min(1f, barShown / 8f));
+            int a = Math.round(0x80 * barShown);
             g.fill(barX(), thumbY(), barX() + SB_W, thumbY() + thumbH(), (a << 24) | (MUTED & 0xFFFFFF));
         }
     }
@@ -548,7 +550,7 @@ public final class ChatView {
                 return true;
             }
         }
-        if (jumpShown > 0.5f && mx >= jumpX && mx < jumpX + JUMP
+        if (jumpT.at(frameNow) > 0.5f && mx >= jumpX && mx < jumpX + JUMP
                 && my >= jumpY && my < jumpY + JUMP && my < gy + gh) {
             pinToBottom();
             return true;
@@ -796,7 +798,7 @@ public final class ChatView {
     private static final int ERR_PAD_V = 6, ERR_PAD_H = 7, ERR_GAP = 6, ERR_BTN_H = 16, ERR_BTN_PAD = 7, ERR_ICON = 10;
     /** 这一帧画出的错误卡"设置"键的位置(x, y, w, h),点击只认画出来的。 */
     private final List<int[]> errButtons = new ArrayList<>();
-    private final float[] errHover = new float[16];
+    private final Tween[] errHover = newTweens(16);
     /** 点"设置"小按钮:打开设置页。 */
     private final Runnable openSettings;
 
@@ -1332,14 +1334,21 @@ public final class ChatView {
 
     /** 这个开合此刻展开了几成(0..1)。 */
     private float fold(String key) {
-        return folds.getOrDefault(key, 0f) / FOLD_FULL;
+        Tween t = folds.get(key);
+        return t == null ? 0f : t.at(frameNow);
     }
 
-    /** 开合各按主人点开的状态朝展开或收起趋近一步;收完的从表里去掉。 */
-    private void advanceFolds(float dt) {
-        for (String key : expandedGroups) folds.putIfAbsent(key, 0f);
-        folds.replaceAll((key, v) -> Anim.approach(v, expandedGroups.contains(key) ? FOLD_FULL : 0f, FOLD_RATE, dt));
-        folds.entrySet().removeIf(e -> e.getValue() <= 0f && !expandedGroups.contains(e.getKey()));
+    /** 开合各按主人点开的状态往展开或收起走;收完的从表里去掉。 */
+    private void advanceFolds(long now) {
+        for (String key : expandedGroups) folds.computeIfAbsent(key, k -> new Tween(0f));
+        folds.forEach((key, t) -> t.to(expandedGroups.contains(key) ? 1f : 0f, ClientPrefs.motion(Ease.T3), now));
+        folds.entrySet().removeIf(e -> !expandedGroups.contains(e.getKey()) && e.getValue().at(now) <= 0f);
+    }
+
+    private static Tween[] newTweens(int n) {
+        Tween[] out = new Tween[n];
+        for (int i = 0; i < n; i++) out[i] = new Tween(0f);
+        return out;
     }
 
     private Process process(List<ProcessLine.Step> steps, UUID who, int entry, String label, int maxW) {
@@ -1475,7 +1484,8 @@ public final class ChatView {
         float e = 1f;
         if (bornAt > 0) {
             long age = frameNow - bornAt;
-            if (age < ENTER_MS) e = Anim.easeOutCubic(age / (float) ENTER_MS);
+            int enter = ClientPrefs.motion(Ease.T3);
+            if (age < enter) e = Ease.sheet(age / (float) enter);
         }
         if (e < 1f) {
             g.pose().pushPose();
@@ -1518,9 +1528,8 @@ public final class ChatView {
         int by = mid - ERR_BTN_H / 2;
         boolean hot = hoverX >= bx && hoverX < bx + bw && hoverY >= by && hoverY < by + ERR_BTN_H;
         int slot = errButtons.size() % errHover.length;
-        errHover[slot] = hot ? Math.min(1f, errHover[slot] + 0.25f) : Math.max(0f, errHover[slot] - 0.25f);
-        surface.roundRect(bx, by, bw, ERR_BTN_H, 3f, PanelPalette.fade(pal.s2(), 1f - errHover[slot]), 0, 0f);
-        if (errHover[slot] > 0f) surface.roundRect(bx, by, bw, ERR_BTN_H, 3f, PanelPalette.fade(pal.s3(), errHover[slot]), 0, 0f);
+        errHover[slot].to(hot ? 1f : 0f, ClientPrefs.motion(Ease.T1), frameNow);
+        surface.roundRect(bx, by, bw, ERR_BTN_H, 3f, NumenStyle.mixColor(pal.s2(), pal.s3(), errHover[slot].at(frameNow)), 0, 0f);
         String label = I18n.get(ModLanguageData.Keys.SIDE_SETTINGS);
         Nb.text(g, font, label, bx + ERR_BTN_PAD, by + (ERR_BTN_H - 8) / 2 + 1, pal.text());
         errButtons.add(new int[] {bx, by, bw, ERR_BTN_H});
@@ -1540,10 +1549,9 @@ public final class ChatView {
 
     /**
      * 招呼页:聊天区正中竖排她的大头像(和左栏同一张脸)、名字、一句招呼、一排折行的建议。方角、现在的主题色;
-     * 整页随 {@link #welcomeShown} 淡入并从下面 {@link #ENTER_DY}px 升上来(消失时反过来),建议悬停时底与字向强调色走一程。
+     * 整页随 {@link #welcomeT} 淡入并从下面 {@link #ENTER_DY}px 升上来(消失时反过来),建议悬停时底与字向强调色走一程。
      */
-    private void drawWelcome(GuiGraphics g, int x, int y, int w, int h, float dt) {
-        float e = Anim.easeOutCubic(welcomeShown / WELCOME_FULL);
+    private void drawWelcome(GuiGraphics g, int x, int y, int w, int h, float e) {
         Conversation c = conv.get();
         UUID her = solo();
         String name = c.displayName(NumenRoster.instance()::name);
@@ -1577,8 +1585,9 @@ public final class ChatView {
             int cw = font.width(labels[i]) + CHIP_PAD_H * 2;
             int cx = mid - cw / 2;
             boolean hot = welcomeOn && hoverX >= cx && hoverX < cx + cw && hoverY >= cy && hoverY < cy + CHIP_H;
-            chipHover[i] = Anim.approach(chipHover[i], hot ? WELCOME_FULL : 0f, CHIP_RATE, dt);
-            float k = chipHover[i] / WELCOME_FULL;
+            long tnow = System.currentTimeMillis();
+            chipHover[i].to(hot ? 1f : 0f, ClientPrefs.motion(Ease.T1), tnow);
+            float k = chipHover[i].at(tnow);
             s.roundRect(cx, cy, cw, CHIP_H, 3f, PanelPalette.fade(pal.s1(), k * e), PanelPalette.fade(pal.s3(), e), hp * 1.5f);
             s.drawText(labels[i], cx + CHIP_PAD_H, cy + (CHIP_H - 8) / 2 + 1, PanelPalette.fade(pal.text(), e), false);
             chipRect[i] = new int[]{cx, cy, cw, CHIP_H};
@@ -1701,7 +1710,7 @@ public final class ChatView {
     private void checkBox(GuiGraphics g, com.dwinovo.numen.api.agent.tool.TodoTool.Status state, long tickedAt, int x, int y) {
         switch (state) {
             case COMPLETED -> {
-                float e = tickedAt == 0L ? 1f : Anim.easeOutCubic((frameNow - tickedAt) / (float) TICK_MS);
+                float e = tickedAt == 0L ? 1f : Ease.sheet(Math.min(1f, (frameNow - tickedAt) / (float) TICK_MS));
                 if (e < 1f) {
                     int size = 1 + 2 * Math.round((BOX - 1) / 2f * e);   // 奇数边长,始终居中
                     int in = (BOX - size) / 2;

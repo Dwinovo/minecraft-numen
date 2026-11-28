@@ -82,6 +82,11 @@ public final class ClientPrefs {
         return reducedMotion;
     }
 
+    /** 一段过渡该走多久:减少动效时是 0(直接到位),否则原样。所有 {@code Tween} 的时长都从这里过。 */
+    public static int motion(int ms) {
+        return reducedMotion ? 0 : ms;
+    }
+
     public static void setReducedMotion(boolean reduced) {
         reducedMotion = reduced;
         persist();

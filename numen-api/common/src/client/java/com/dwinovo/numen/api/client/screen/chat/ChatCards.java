@@ -9,6 +9,7 @@ import com.dwinovo.numen.api.client.screen.settings.HostThemeColors;
 import com.dwinovo.numen.api.client.ui.Ease;
 import com.dwinovo.numen.api.client.ui.IDrawSurface;
 import com.dwinovo.numen.api.client.ui.KeyCodes;
+import com.dwinovo.numen.api.client.ui.NumenStyle;
 import com.dwinovo.numen.api.client.ui.PanelPalette;
 import com.dwinovo.numen.api.client.ui.TextWrap;
 import com.dwinovo.numen.api.client.ui.Tween;
@@ -129,10 +130,6 @@ final class ChatCards {
         return states.computeIfAbsent(key(src), k -> new State(pending(src)));
     }
 
-    private static int dur(int ms) {
-        return ClientPrefs.reducedMotion() ? 0 : ms;
-    }
-
     // ---- 文字 ----
 
     private static List<String> wrap(IDrawSurface s, String text, int w) {
@@ -182,7 +179,7 @@ final class ChatCards {
     /** 这张卡此刻占多高(含上下各 2 的外距);折叠的过程中是正文与一行结果之间的插值。 */
     int height(IDrawSurface s, Source src, int w, long now) {
         State st = state(src);
-        st.fold.to(pending(src) ? 1f : 0f, dur(Ease.T3), now);
+        st.fold.to(pending(src) ? 1f : 0f, ClientPrefs.motion(Ease.T3), now);
         float f = st.fold.at(now);
         int body = f <= 0.001f ? 0 : bodyHeight(s, src, st, w - PAD_X * 2);
         return MARGIN * 2 + Math.round(body * f + SUM_H * (1f - f));
@@ -249,16 +246,8 @@ final class ChatCards {
 
     private float hov(State st, String key, boolean on, long now) {
         Tween t = st.hover.computeIfAbsent(key, k -> new Tween(0f));
-        t.to(on ? 1f : 0f, dur(Ease.T1), now);
+        t.to(on ? 1f : 0f, ClientPrefs.motion(Ease.T1), now);
         return t.at(now);
-    }
-
-    private static int blend(int a, int b, float t) {
-        int aa = (int) (((a >>> 24) & 0xFF) + (((b >>> 24) & 0xFF) - ((a >>> 24) & 0xFF)) * t);
-        int ar = (int) (((a >> 16) & 0xFF) + (((b >> 16) & 0xFF) - ((a >> 16) & 0xFF)) * t);
-        int ag = (int) (((a >> 8) & 0xFF) + (((b >> 8) & 0xFF) - ((a >> 8) & 0xFF)) * t);
-        int ab = (int) ((a & 0xFF) + ((b & 0xFF) - (a & 0xFF)) * t);
-        return aa << 24 | ar << 16 | ag << 8 | ab;
     }
 
     private void text(IDrawSurface s, String t, int x, int y, int argb) {
@@ -270,7 +259,7 @@ final class ChatCards {
                         int ink, boolean on, int mx, int my, long now, float alpha, Runnable run) {
         boolean hot = on && mx >= x && mx < x + w && my >= y && my < y + BTN_H;
         float hv = hov(st, id, hot, now);
-        s.roundRect(x, y, w, BTN_H, 3f, PanelPalette.fade(blend(base, hover, hv), alpha), 0, 0f);
+        s.roundRect(x, y, w, BTN_H, 3f, PanelPalette.fade(NumenStyle.mixColor(base, hover, hv), alpha), 0, 0f);
         String clipped = com.dwinovo.numen.api.client.ui.TextClip.fit(s, label, w - 8);
         text(s, clipped, x + (w - s.textWidth(clipped)) / 2, y + (BTN_H - 8) / 2 + 1, PanelPalette.fade(ink, alpha));
         if (on && alpha > 0.9f) hits.add(new Hit(x, y, w, BTN_H, run));
@@ -299,7 +288,7 @@ final class ChatCards {
         }
         y += 7;
         // 两排按钮叠在同一处:主排往左滑出去、淡掉,理由排从右边滑进来
-        st.reason.to(st.reasoning ? 1f : 0f, dur(Ease.T3), now);
+        st.reason.to(st.reasoning ? 1f : 0f, ClientPrefs.motion(Ease.T3), now);
         float r = st.reason.at(now);
         float mainA = a * (1f - r), reasonA = a * r;
         int bw = (iw - BTN_GAP * 2) / 3;
@@ -310,7 +299,7 @@ final class ChatCards {
         button(s, st, "always", I18n.get(ModLanguageData.Keys.CONSENT_ALLOW_REMEMBER), bx + mainDx + bw + BTN_GAP, y, bw, pal.s2(),
                 pal.s3(), pal.text(), mainOn, mx, my, now, mainA, () -> card.answer(ConsentCards.ALLOW_REMEMBER, ""));
         button(s, st, "allow", I18n.get(ModLanguageData.Keys.CONSENT_ALLOW), bx + mainDx + (bw + BTN_GAP) * 2, y, iw - (bw + BTN_GAP) * 2,
-                pal.accent(), blend(pal.accent(), 0xFFFFFFFF, 0.15f), PanelPalette.ON_ACCENT, mainOn, mx, my, now, mainA,
+                pal.accent(), NumenStyle.mixColor(pal.accent(), 0xFFFFFFFF, 0.15f), PanelPalette.ON_ACCENT, mainOn, mx, my, now, mainA,
                 () -> card.answer(ConsentCards.ALLOW_ONCE, ""));
         if (reasonA > 0.02f) {
             int rdx = Math.round(14 * (1f - r));
@@ -325,7 +314,7 @@ final class ChatCards {
             int dw = s.textWidth(denyLabel) + 18;
             int fx = bx + rdx + BTN_H + BTN_GAP, fw = iw - BTN_H - BTN_GAP - dw - BTN_GAP;
             inputBox(s, st, fx, y, fw, pal, reasonA, now, I18n.get(ModLanguageData.Keys.CARD_WHY_NOT));
-            button(s, st, "deny2", denyLabel, bx + rdx + iw - dw, y, dw, pal.err(), blend(pal.err(), 0xFFFFFFFF, 0.15f), 0xFFFFFFFF, on,
+            button(s, st, "deny2", denyLabel, bx + rdx + iw - dw, y, dw, pal.err(), NumenStyle.mixColor(pal.err(), 0xFFFFFFFF, 0.15f), 0xFFFFFFFF, on,
                     mx, my, now, reasonA, () -> card.answer(ConsentCards.DENY, typed()));
         }
     }
@@ -364,7 +353,7 @@ final class ChatCards {
             }
             y += 4;
             button(s, st, "submit", I18n.get(ModLanguageData.Keys.QUESTION_SUBMIT), bx, y, iw, pal.accent(),
-                    blend(pal.accent(), 0xFFFFFFFF, 0.15f), PanelPalette.ON_ACCENT, live, mx, my, now, a, asking::submit);
+                    NumenStyle.mixColor(pal.accent(), 0xFFFFFFFF, 0.15f), PanelPalette.ON_ACCENT, live, mx, my, now, a, asking::submit);
             return;
         }
         Questions.Question q = asking.current();
@@ -383,7 +372,7 @@ final class ChatCards {
             boolean picked = asking.picked(asking.step(), index);
             boolean hot = live && mx >= bx && mx < bx + iw && my >= y && my < y + oh;
             float hv = hov(st, "opt" + index, hot, now);
-            int base = picked ? PanelPalette.fade(pal.accent(), 0.16f) : blend(pal.s2(), pal.s3(), hv);
+            int base = picked ? PanelPalette.fade(pal.accent(), 0.16f) : NumenStyle.mixColor(pal.s2(), pal.s3(), hv);
             s.roundRect(bx, y, iw, oh, 4f, PanelPalette.fade(base, a), picked ? PanelPalette.fade(pal.accent(), a) : 0, hp * 2);
             keyBox(s, bx + OPT_PAD_X, y + OPT_PAD_Y, index + 1, picked, pal, a);
             int tx = bx + OPT_PAD_X + KEY + 6;
@@ -401,11 +390,11 @@ final class ChatCards {
         // "其他…":点开是输入框与发送
         int oh = OPT_PAD_Y * 2 + KEY;
         boolean typing = st.other;
-        st.reason.to(typing ? 1f : 0f, dur(Ease.T3), now);
+        st.reason.to(typing ? 1f : 0f, ClientPrefs.motion(Ease.T3), now);
         float tr = st.reason.at(now);
         boolean hot = live && !typing && mx >= bx && mx < bx + iw && my >= y && my < y + oh;
         float hv = hov(st, "other", hot, now);
-        s.roundRect(bx, y, iw, oh, 4f, PanelPalette.fade(blend(pal.s2(), pal.s3(), hv), a), 0, 0f);
+        s.roundRect(bx, y, iw, oh, 4f, PanelPalette.fade(NumenStyle.mixColor(pal.s2(), pal.s3(), hv), a), 0, 0f);
         keyBox(s, bx + OPT_PAD_X, y + OPT_PAD_Y, index + 1, false, pal, a);
         int tx = bx + OPT_PAD_X + KEY + 6;
         if (tr < 0.98f) {
@@ -421,7 +410,7 @@ final class ChatCards {
             boolean sh = on && mx >= bx + iw - OPT_PAD_X - sendW && mx < bx + iw - OPT_PAD_X && my >= fy && my < fy + BTN_H;
             float shv = hov(st, "send", sh, now);
             int sx = bx + iw - OPT_PAD_X - sendW;
-            s.roundRect(sx, fy, sendW, BTN_H, 3f, PanelPalette.fade(blend(pal.accent(), 0xFFFFFFFF, 0.15f * shv), a * tr), 0, 0f);
+            s.roundRect(sx, fy, sendW, BTN_H, 3f, PanelPalette.fade(NumenStyle.mixColor(pal.accent(), 0xFFFFFFFF, 0.15f * shv), a * tr), 0, 0f);
             s.drawIcon("up", sx + (sendW - 10) / 2f, fy + 4, 10, PanelPalette.fade(PanelPalette.ON_ACCENT, a * tr));
             if (on) hits.add(new Hit(sx, fy, sendW, BTN_H, () -> submitOther(asking)));
         } else if (live) {
@@ -431,7 +420,7 @@ final class ChatCards {
         if (q.multiSelect()) {
             y += 4;
             button(s, st, "next", I18n.get(ModLanguageData.Keys.QUESTION_NEXT), bx, y, iw, pal.accent(),
-                    blend(pal.accent(), 0xFFFFFFFF, 0.15f), PanelPalette.ON_ACCENT, live, mx, my, now, a, asking::next);
+                    NumenStyle.mixColor(pal.accent(), 0xFFFFFFFF, 0.15f), PanelPalette.ON_ACCENT, live, mx, my, now, a, asking::next);
         }
     }
 
