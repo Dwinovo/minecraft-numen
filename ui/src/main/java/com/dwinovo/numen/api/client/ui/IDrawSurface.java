@@ -21,7 +21,8 @@ public interface IDrawSurface {
     /**
      * 圆角矩形:先填 {@code fillArgb},再沿边内侧描一圈 {@code strokeArgb}(宽 {@code strokeWidth} 个单位,
      * 小于一个物理像素的按一个物理像素画)。透明度为 0 的那一样不画。圆角在物理像素上画得平滑,
-     * 位置与大小可以是小数(动画中的宽度不按单位跳)。半径超过短边一半时按短边一半算。
+     * 位置与大小可以是小数(动画中的宽度不按单位跳)。半径超过短边一半时按短边一半算;半径为零就是矩形,
+     * 发丝线(一个物理像素宽的矩形)也画成它。
      */
     void roundRect(float x, float y, float w, float h, float radius, int fillArgb, int strokeArgb, float strokeWidth);
 

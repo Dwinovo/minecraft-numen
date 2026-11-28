@@ -8,6 +8,7 @@ import com.dwinovo.numen.api.client.ui.IDrawSurface;
 import com.dwinovo.numen.api.client.ui.KeyCodes;
 import com.dwinovo.numen.api.client.ui.NumenStyle;
 import com.dwinovo.numen.api.client.ui.NumenTheme;
+import com.dwinovo.numen.api.client.ui.PanelPalette;
 import com.dwinovo.numen.api.client.ui.mc.McDrawSurface;
 import com.dwinovo.numen.api.client.ui.widget.TextField;
 import com.dwinovo.numen.api.client.ui.widget.UiRoot;
@@ -23,11 +24,10 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * 聊天输入行——NumenUI 版的瓤:一整条底色,左边输入框,右边一格图标(Telegram 的输入区)。
+ * 聊天输入行——NumenUI 版的瓤,照原型:一条单行的圆角输入框,左边输入框,右边一格图标。
  * 那一格按状态换:有字是发送,空着是麦克风,她在忙时空着是叫停,录音中是停止录音——
- * 同一个位置只放一件事,换的时候旧的缩小淡出、新的放大淡入。输入框走 TextField(回车发送,Shift+回车换行),
- * 不画框线,底色是这一整条的;字多了随内容往上长(Telegram 的输入框),最多 {@link #MAX_LINES} 行,再多在框里滚,
- * 底边与右边那一格不动。
+ * 同一个位置只放一件事,换的时候旧的缩小淡出、新的放大淡入。输入框走 TextField(回车发送),
+ * 不画框线,底色与描边是这一整条圆角框的;聚焦时描边换成强调色。
  *
  * <p>斜杠命令整个归这条输入行:补全弹层、面板类命令(/skills)在原位开面板、发送时
  * 的拦截("是 / 开头?在本地跑完,不往下走",见 {@code ChatCommands})。宿主只收到
@@ -98,12 +98,13 @@ public final class ChatInputBar {
 
     }
 
-    /** 右边那一格的宽。 */
-    private static final int ACT_W = 22;
+    /** 右边那一格的宽(框内:按钮 16 加右边 2 的空)。 */
+    private static final int ACT_W = 18;
     /** 那一格换状态的过渡时长。 */
     private static final int ACT_SWAP_MS = 150;
-    /** 输入框最多长到几行。 */
-    private static final int MAX_LINES = 5;
+    /** 输入框圆角、文字左缩进,照原型。 */
+    private static final float FIELD_R = 4f;
+    private static final int FIELD_PAD_L = 9;
     /** 输入框里 {@code /命令} 那一截的颜色。定死不跟主题走——它标的是"这是命令不是话"
      *  这件事,换主题不该让它变得像普通文字。 */
     private static final int CMD_COLOR = 0xFFA6AEE9;
@@ -146,11 +147,8 @@ public final class ChatInputBar {
     private long actSince;
     private int actX, actY, actH;
 
-    /** 输入框自己的几何(弹层贴它上边长,面板占它的位);随内容往上长,{@code fieldY}、{@code fieldH} 每帧跟着变。 */
+    /** 输入框自己的几何(弹层贴它上边长,面板占它的位):整条圆角框的左缘、顶边、宽、高。 */
     private int fieldX, fieldY, fieldW, fieldH;
-    /** 一行时的高与底边(往上长时底边不动),此刻露出多高(按趋近走)。 */
-    private int rowH, fieldBottom;
-    private float fieldShown;
     /** 开着的选择面板;非 null 时它<b>取代</b>输入框,键盘整个归它。 */
     /** 贴着输入框弹出来的那一层。装什么由命令决定(名单、读数卡…),见 Popup。 */
     private com.dwinovo.numen.api.client.ui.widget.Popup panel;
@@ -250,7 +248,6 @@ public final class ChatInputBar {
         x += lead;
         w -= lead;
 
-        int inW = w - ACT_W;
         // 编辑交给一个真 EditBox(只收事件、不自绘),画面仍归 NumenUI。
         // 这是输入法辅助模组能认出这个框的前提——见 McTextInput。
         field = ui.add(new TextField(draft, v -> {
@@ -258,23 +255,27 @@ public final class ChatInputBar {
             refreshCandidates();
         }).placeholder(host.hint())
                 .bare(true)
-                .maxLines(MAX_LINES)
                 .highlight(this::highlights));
-        field.setBounds(x, y, inW, h);
-        fieldX = x;
-        fieldY = y;
-        fieldW = inW;
-        fieldH = h;
-        rowH = h;
-        fieldBottom = y + h;
-        fieldShown = h;
-        actX = x + inW;
-        actY = y;
-        actH = h;
+        place(x, y, w, h);
 
         ui.requestFocus(field);   // 开屏即可打字
         refreshCandidates();
         refreshEnablement();
+    }
+
+    /**
+     * 把输入框摆在 {@code (x, y)}、宽 {@code w}、高 {@code h}:对话那一块随侧栏、资料面板伸缩时每帧调,不重建。
+     * 文字区在框里左缩进 {@link #FIELD_PAD_L}、右边让出那一格。
+     */
+    public void place(int x, int y, int w, int h) {
+        fieldX = x;
+        fieldY = y;
+        fieldW = w;
+        fieldH = h;
+        actX = x + w - ACT_W;
+        actY = y;
+        actH = h;
+        field.setBounds(x + FIELD_PAD_L, y, w - FIELD_PAD_L - ACT_W, h);
     }
 
     /** 宿主每刻调:她等的那条征询收起了就告诉宿主。 */
@@ -367,13 +368,18 @@ public final class ChatInputBar {
         long now = System.currentTimeMillis();
         float dt = frameMs == 0 ? 0.016f : Math.min(0.1f, (now - frameMs) / 1000f);
         frameMs = now;
-        grow(dt);
-        IDrawSurface s = new McDrawSurface(g, Minecraft.getInstance().font);
+        McDrawSurface s = new McDrawSurface(g, Minecraft.getInstance().font);
         renderBar(g, mouseX, mouseY, c, dt);
         renderQuestion(g, mouseX, mouseY, c, dt);
-        g.fill(fieldX, fieldY, actX + ACT_W, fieldY + fieldH, c.inputBg());   // 输入框和右边那一格同一条底
+        // 输入框和右边那一格同一个圆角框;聚焦时描边换成强调色(70%),粗一倍
+        PanelPalette pal = PanelPalette.of(com.dwinovo.numen.api.client.screen.UiTheme.current().isDark(),
+                PanelPalette.DEFAULT_ACCENT);
+        float hp = 1f / com.dwinovo.numen.api.client.ui.mc.VectorTextures.unit();
+        boolean focus = field.isFocused();
+        s.roundRect(fieldX, fieldY, fieldW, fieldH, FIELD_R, pal.s1(),
+                focus ? PanelPalette.fade(pal.accent(), 0.7f) : pal.hair(), focus ? hp * 2 : hp);
         ui.render(s, c, mouseX, mouseY, nowMs);
-        renderAct(g, mouseX, mouseY, c);
+        renderAct(g, s, mouseX, mouseY, pal);
         // 面板与弹层都最后画:它俩要压在对话流上面。同时只会有一个。
         if (panel != null) {
             panel.render(s, c, mouseX, mouseY, nowMs);
@@ -688,11 +694,6 @@ public final class ChatInputBar {
         return ui.charTyped(ch);
     }
 
-    /** 输入框写满 {@link #MAX_LINES} 行以后,指针在它上面时滚轮在框里翻。 */
-    public boolean mouseScrolled(double mx, double my, double delta) {
-        return panel == null && ui.mouseScrolled(mx, my, delta);
-    }
-
     /** 焦点给不给这条输入行:左栏搜索框在接字的时候,它得交出来。 */
     public void setFocused(boolean on) {
         if (field != null) ui.requestFocus(on ? field : null);
@@ -799,15 +800,6 @@ public final class ChatInputBar {
         }
     }
 
-    /** 输入框随内容往上长:一行一行长到 {@link #MAX_LINES} 行,底边不动,高度按趋近走(上面的东西跟着让)。 */
-    private void grow(float dt) {
-        float target = rowH + (field.visibleLines() - 1) * field.linePitch();
-        fieldShown = com.dwinovo.numen.api.client.ui.Anim.approach(fieldShown, target, 18f, dt);
-        fieldH = Math.round(fieldShown);
-        fieldY = fieldBottom - fieldH;
-        field.setBounds(fieldX, fieldY, fieldW, fieldH);
-    }
-
     private boolean overBarClose(double mx, double my) {
         return mx >= actX && mx < actX + ACT_W && my >= fieldY - BAR_H && my < fieldY;
     }
@@ -838,8 +830,8 @@ public final class ChatInputBar {
         return mx >= actX && mx < actX + ACT_W && my >= actY && my < actY + actH;
     }
 
-    /** 那一格:换状态时旧的缩小淡出、新的放大淡入(Telegram 发送键和麦克风互换的样子)。 */
-    private void renderAct(GuiGraphics g, int mouseX, int mouseY, NumenTheme.Colors c) {
+    /** 那一格:换状态时旧的缩小淡出、新的放大淡入(发送键与麦克风互换)。 */
+    private void renderAct(GuiGraphics g, McDrawSurface s, int mouseX, int mouseY, PanelPalette pal) {
         long now = System.currentTimeMillis();
         Act a = currentAct();
         if (a != act) {
@@ -848,31 +840,31 @@ public final class ChatInputBar {
             actSince = now;
         }
         float p = prevAct == null ? 1f : Math.min(1f, (now - actSince) / (float) ACT_SWAP_MS);
-        if (p < 1f) drawAct(g, prevAct, 1f - p, false, c);
-        drawAct(g, act, p, overAct(mouseX, mouseY), c);
+        if (p < 1f) drawAct(s, prevAct, 1f - p, false, pal);
+        drawAct(s, act, p, overAct(mouseX, mouseY), pal);
     }
 
-    private void drawAct(GuiGraphics g, Act a, float k, boolean hover, NumenTheme.Colors c) {
+    /** 16 的按钮:有字时是强调色圆角底、白色向上的箭头;空着是淡色的麦克风,录音中麦克风变红,叫停是停止方块。 */
+    private void drawAct(McDrawSurface s, Act a, float k, boolean hover, PanelPalette pal) {
         if (k <= 0.02f) return;
         boolean on = actEnabled(a);
+        boolean send = a == Act.SEND && on;
         String icon = switch (a) {
-            case SEND -> com.dwinovo.numen.api.client.ui.mc.Sprites.SEND;
-            case MIC -> com.dwinovo.numen.api.client.ui.mc.Sprites.MIC;
-            case RECORDING, STOP -> com.dwinovo.numen.api.client.ui.mc.Sprites.STOP;
+            case SEND -> "up";
+            case MIC, RECORDING -> "mic";
+            case STOP -> "stop";
         };
-        // 发送是强调色(Telegram 蓝色纸飞机);录音中是危险色,一眼知道在录;其余是淡字色,悬停提亮
-        int rgb = !on ? c.textMuted()
-                : a == Act.SEND ? c.accent()
-                : a == Act.RECORDING ? c.danger()
-                : hover ? c.textPrimary() : c.textMuted();
-        int argb = (rgb & 0xFFFFFF) | (Math.round(255 * k * (on ? 1f : 0.5f)) << 24);
-        int size = com.dwinovo.numen.api.client.ui.mc.Sprites.SIZE;
-        float scale = 0.6f + 0.4f * k;
-        g.pose().pushPose();
-        g.pose().translate(actX + ACT_W / 2f, actY + actH / 2f, 0);
-        g.pose().scale(scale, scale, 1f);
-        com.dwinovo.numen.api.client.ui.mc.Sprites.draw(g, icon, -size / 2, -size / 2, size, argb);
-        g.pose().popPose();
+        int ink = send ? PanelPalette.ON_ACCENT
+                : a == Act.RECORDING ? pal.err()
+                : hover && on ? pal.text() : pal.text2();
+        float scale = 0.4f + 0.6f * k;
+        float side = 16f * scale;
+        float bx = actX + (ACT_W - side) / 2f, by = actY + (actH - side) / 2f;
+        if (send) s.roundRect(bx, by, side, side, 3f, PanelPalette.fade(pal.accent(), k), 0, 0f);
+        else if (hover && on) s.roundRect(bx, by, side, side, 3f, PanelPalette.fade(pal.s2(), k), 0, 0f);
+        float icon10 = 10f * scale;
+        s.drawIcon(icon, bx + (side - icon10) / 2f, by + (side - icon10) / 2f, Math.max(1, Math.round(icon10)),
+                PanelPalette.fade(ink, k * (on ? 1f : 0.5f)));
     }
 
     private static String t(String key) {

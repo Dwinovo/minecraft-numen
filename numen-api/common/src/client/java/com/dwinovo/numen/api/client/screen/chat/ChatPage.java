@@ -1,0 +1,730 @@
+package com.dwinovo.numen.api.client.screen.chat;
+
+import com.dwinovo.numen.api.agent.catalog.ThinkingLevel;
+import com.dwinovo.numen.api.agent.conversation.Conversation;
+import com.dwinovo.numen.api.agent.llm.ProviderLibrary;
+import com.dwinovo.numen.api.client.agent.ClientCompanions;
+import com.dwinovo.numen.api.client.agent.ClientLibraries;
+import com.dwinovo.numen.api.client.agent.CompanionView;
+import com.dwinovo.numen.api.client.agent.ConversationStatus;
+import com.dwinovo.numen.api.client.agent.ConversationStatuses;
+import com.dwinovo.numen.api.client.agent.Conversations;
+import com.dwinovo.numen.api.client.agent.KnownSkins;
+import com.dwinovo.numen.api.client.agent.NumenRoster;
+import com.dwinovo.numen.api.client.data.ClientPrefs;
+import com.dwinovo.numen.api.client.screen.Nb;
+import com.dwinovo.numen.api.client.screen.UiTheme;
+import com.dwinovo.numen.api.client.skin.CompanionFace;
+import com.dwinovo.numen.api.client.ui.Ease;
+import com.dwinovo.numen.api.client.ui.HeadMotion;
+import com.dwinovo.numen.api.client.ui.HeadMotions;
+import com.dwinovo.numen.api.client.ui.PanelPalette;
+import com.dwinovo.numen.api.client.ui.Tween;
+import com.dwinovo.numen.api.client.ui.mc.McDrawSurface;
+import com.dwinovo.numen.api.client.ui.mc.VectorTextures;
+import com.dwinovo.numen.api.data.ModLanguageData;
+import com.dwinovo.numen.api.mind.LibraryDesk;
+import com.dwinovo.numen.api.owner.Libraries;
+import com.dwinovo.numen.api.mind.Slot;
+import com.google.gson.JsonObject;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.resources.language.I18n;
+
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+/**
+ * 聊天页的外壳,照原型:左边一条可以收起的会话列,中间是对话(名字胶囊浮在它上面),右边点胶囊滑出她的资料面板。
+ * 本类管这三块的画法、动画与点击;对话与输入行(中间那块里的东西)仍归屏幕摆,它只告诉屏幕中间留给它的矩形。
+ *
+ * <p>所有尺寸是 Numen 虚拟单位(见 {@code UiScale}),照原型里的 px。面板左缘到右缘依次是 侧栏、对话、资料面板;
+ * 侧栏收起时只剩一条 {@link #SIDE_MINI} 宽的头像道,头像、开关与底部图标留在同一个横坐标上,宽度动画里它们不动。
+ */
+public final class ChatPage {
+
+    /** 屏幕要告诉本页的事,与它此刻能做的事。 */
+    public interface Host {
+        /** 左栏列出的会话(已按搜索词筛过)。 */
+        List<Conversation> rows();
+
+        /** 面板对着的会话;没有 = null。 */
+        Conversation current();
+
+        void open(Conversation c);
+
+        /** 底部"新同伴"。 */
+        void summon();
+
+        /** 底部"设置",或资料面板里的某一行点开设置里对应的一节。 */
+        void openSettings();
+
+        /** 右键一行 / 右键名字胶囊:弹对应的菜单。 */
+        void rowMenu(Conversation c, double mx, double my);
+
+        void pillMenu(double mx, double my);
+
+        /** 她此刻的一行状态("在线"、"正在输入…"),群是成员数;和左栏第二行的"在干什么"同一个出处。 */
+        String statusLine(Conversation c, long nowMs);
+
+        /** 她此刻在干什么(第二行),没有 = null。 */
+        String activity(Conversation c, long nowMs);
+
+        void tip(String text, int x, int y);
+
+        /** 有模态卡或浮层在场:本页不接指针。 */
+        boolean covered();
+
+        /** 搜索框:左栏顶上的输入框住在这个矩形里,由屏幕摆它的真控件。 */
+        void placeSearch(int x, int y, int w, int h, boolean visible);
+    }
+
+    // ---- 尺寸,照原型 ----
+    public static final int SIDE_FULL = 120;
+    public static final int SIDE_MINI = 36;
+    public static final int PANE_W = 118;
+    private static final int SHEAD_H = 30;
+    private static final int ROW_H = 28;
+    private static final int FOOT_ROW_H = 22;
+    private static final int FOOT_H = 4 + FOOT_ROW_H + 2 + FOOT_ROW_H + 4;
+    private static final int ICON = 10;
+    private static final int PILL_H = 20;
+    private static final int PILL_TOP = 6;
+    private static final int PILL_NAME_MAX = 90;
+    private static final float PANEL_R = 6f;
+
+    private final Host host;
+    private final Font font;
+    private final HeadMotions heads = new HeadMotions();
+    private final Map<String, Tween> hovers = new HashMap<>();
+
+    private boolean mini;
+    private boolean paneOpen;
+    private boolean modelsOpen;
+    private final Tween miniT = new Tween(0f);
+    private final Tween paneT = new Tween(0f);
+    private final Tween modelsT = new Tween(0f);
+    private final Tween thinkT = new Tween(0f);
+    private PanelPalette pal = PanelPalette.of(true, PanelPalette.DEFAULT_ACCENT);
+
+    // 这一帧的几何
+    private int px, py, pw, ph;
+    private float sideW;
+    private float paneW;
+    private int rosterTop, rosterBottom;
+    private float rosterScroll;
+    private float paneScroll;
+    private boolean modelsDrawn;
+
+    /** 这一帧画出来的可点的东西。 */
+    private record Hit(int x, int y, int w, int h, Runnable run, String tip, Conversation row) {
+        Hit(int x, int y, int w, int h, Runnable run, String tip) {
+            this(x, y, w, h, run, tip, null);
+        }
+
+        boolean has(double mx, double my) {
+            return mx >= x && mx < x + w && my >= y && my < y + h;
+        }
+    }
+
+    private final java.util.ArrayList<Hit> hits = new java.util.ArrayList<>();
+    private final java.util.ArrayList<Hit> menus = new java.util.ArrayList<>();
+    /** 这一帧画出来的名字胶囊;右键它弹菜单。 */
+    private Hit pill;
+
+    public ChatPage(Host host, Font font) {
+        this.host = host;
+        this.font = font;
+    }
+
+    // ---- 几何,屏幕摆中间那块要用 ----
+
+    /** 对话那块的左缘、宽(侧栏与资料面板让出来之后)。 */
+    public int mainX() {
+        return px + Math.round(sideW);
+    }
+
+    public int mainW() {
+        return pw - Math.round(sideW) - Math.round(paneW);
+    }
+
+    public boolean paneOpen() {
+        return paneOpen;
+    }
+
+    public void togglePane() {
+        paneOpen = !paneOpen;
+        if (paneOpen) {
+            // 资料面板要读她的模型档案与权限档位:开的时候要一次最新的
+            ClientCompanions.library().ask(LibraryDesk.PROVIDER);
+            ClientCompanions.library().ask(Libraries.PERMISSION);
+        }
+    }
+
+    // ---- 画 ----
+
+    /**
+     * 画面板底、侧栏、资料面板。对话与输入行在这之后由屏幕画在 {@link #mainX} 起的矩形里,名字胶囊再用 {@link #renderPill} 压在它们上面。
+     */
+    public void renderBase(GuiGraphics g, int px, int py, int pw, int ph, int mouseX, int mouseY, long now) {
+        this.px = px;
+        this.py = py;
+        this.pw = pw;
+        this.ph = ph;
+        pal = PanelPalette.of(UiTheme.current().isDark(), PanelPalette.DEFAULT_ACCENT);
+        int dur = motion(Ease.T3);
+        miniT.to(mini ? 1f : 0f, dur, now);
+        paneT.to(paneOpen ? 1f : 0f, dur, now);
+        modelsT.to(modelsOpen ? 1f : 0f, dur, now);
+        sideW = SIDE_FULL + (SIDE_MINI - SIDE_FULL) * miniT.at(now);
+        paneW = PANE_W * paneT.at(now);
+        hits.clear();
+        menus.clear();
+        pill = null;
+        boolean live = !host.covered();
+        McDrawSurface s = new McDrawSurface(g, font);
+
+        panel(s);
+        renderSide(g, s, live ? mouseX : -1, live ? mouseY : -1, now);
+        if (paneW > 0.5f) renderPane(g, s, live ? mouseX : -1, live ? mouseY : -1, now);
+    }
+
+    private void panel(McDrawSurface s) {
+        float hp = hairline();
+        // 软阴影:几层渐大的半透明圆角,近似 0 10 30 的模糊
+        for (int i = 6; i >= 1; i--) {
+            float grow = i * 3f;
+            s.roundRect(px - grow, py - grow + 8, pw + 2 * grow, ph + 2 * grow, PANEL_R + grow,
+                    (UiTheme.current().isDark() ? 0x0A000000 : 0x06000000), 0, 0f);
+        }
+        s.roundRect(px, py, pw, ph, PANEL_R, pal.panel(), PanelPalette.fade(UiTheme.current().isDark() ? 0xFFFFFFFF : 0xFF000000, 0.08f), hp);
+    }
+
+    private float hairline() {
+        return 1f / VectorTextures.unit();
+    }
+
+    private int motion(int ms) {
+        return ClientPrefs.reducedMotion() ? 0 : ms;
+    }
+
+    // ---- 侧栏 ----
+
+    private void renderSide(GuiGraphics g, McDrawSurface s, int mx, int my, long now) {
+        float hp = hairline();
+        int w = Math.round(sideW);
+        float labelA = 1f - miniT.at(now);
+        // 底色:整块面板的圆角形状裁到侧栏的宽,左边两角跟着面板
+        s.pushScissor(px, py, w, ph);
+        s.roundRect(px, py, pw, ph, PANEL_R, pal.s1(), 0, 0f);
+        s.popScissor();
+        s.roundRect(px + w - hp, py, hp, ph, 0f, pal.hair(), 0, 0f);
+
+        // 抬头:收起的开关、搜索框
+        int tx = px + 9, ty = py + (SHEAD_H - 18) / 2;
+        boolean tHot = inside(mx, my, tx, ty, 18, 18);
+        float tH = hover("tog", tHot, now);
+        s.roundRect(tx, ty, 18, 18, 3f, PanelPalette.fade(pal.s2(), tH), 0, 0f);
+        icon(g, s, "left", tx + 4, ty + 4, ICON, mix(pal.text2(), pal.text(), tH), 180f * miniT.at(now));
+        hits.add(new Hit(tx, ty, 18, 18, () -> mini = !mini,
+                I18n.get(mini ? ModLanguageData.Keys.SIDE_EXPAND : ModLanguageData.Keys.SIDE_COLLAPSE)));
+        int sx = tx + 18 + 5, sw = px + w - 5 - sx, sh = 17, sy = py + (SHEAD_H - sh) / 2;
+        boolean searching = sw > 24 && labelA > 0.5f;
+        if (sw > 12 && labelA > 0.02f) {
+            s.roundRect(sx, sy, sw, sh, 4f, 0, PanelPalette.fade(pal.s3(), labelA), hp);
+            icon(g, s, "search", sx + 5, sy + (sh - 8) / 2, 8, PanelPalette.fade(pal.text3(), labelA), 0f);
+        }
+        host.placeSearch(sx + 5 + 8 + 4, sy, Math.max(0, sw - 5 - 8 - 4 - 4), sh, searching);
+        s.roundRect(px, py + SHEAD_H - hp, w, hp, 0f, pal.hair(), 0, 0f);
+
+        // 会话行
+        rosterTop = py + SHEAD_H;
+        int footTop = py + ph - FOOT_H;
+        rosterBottom = footTop;
+        List<Conversation> rows = host.rows();
+        int content = rows.size() * ROW_H + 8;
+        rosterScroll = Math.max(0f, Math.min(rosterScroll, Math.max(0, content - (rosterBottom - rosterTop))));
+        s.pushScissor(px, rosterTop, w, rosterBottom - rosterTop);
+        int y = rosterTop + 4 - Math.round(rosterScroll);
+        for (Conversation c : rows) {
+            if (y + ROW_H > rosterTop && y < rosterBottom) row(g, s, c, px + 4, y, w - 8, mx, my, now, labelA);
+            y += ROW_H;
+        }
+        s.popScissor();
+
+        // 底部:新同伴、设置
+        s.roundRect(px, footTop, w, hp, 0f, pal.hair(), 0, 0f);
+        footRow(g, s, "new", "plus", I18n.get(ModLanguageData.Keys.SIDE_NEW_COMPANION), px + 4, footTop + 4, w - 8, mx, my, now,
+                labelA, host::summon);
+        footRow(g, s, "set", "gear", I18n.get(ModLanguageData.Keys.SIDE_SETTINGS), px + 4, footTop + 4 + FOOT_ROW_H + 2, w - 8,
+                mx, my, now, labelA, host::openSettings);
+    }
+
+    private void footRow(GuiGraphics g, McDrawSurface s, String key, String icon, String label, int x, int y, int w, int mx,
+                         int my, long now, float labelA, Runnable run) {
+        boolean hot = inside(mx, my, x, y, w, FOOT_ROW_H);
+        float h = hover("foot:" + key, hot, now);
+        float expanded = labelA;
+        int ix = x + 5, iy = y + (FOOT_ROW_H - 18) / 2;
+        // 展开时整行亮;收起时只亮那个 18 的图标格
+        s.roundRect(x, y, w, FOOT_ROW_H, 3f, PanelPalette.fade(pal.s2(), h * expanded), 0, 0f);
+        s.roundRect(ix, iy, 18, 18, 3f, PanelPalette.fade(pal.s2(), h * (1f - expanded)), 0, 0f);
+        icon(g, s, icon, ix + 4, iy + 4, ICON, mix(pal.text2(), pal.text(), h), 0f);
+        if (labelA > 0.02f) {
+            text(s, Nb.clip(font, label, x + w - 5 - (ix + 18 + 6)), ix + 18 + 6, y + (FOOT_ROW_H - 8) / 2 + 1,
+                    PanelPalette.fade(mix(pal.text2(), pal.text(), h), labelA));
+        }
+        hits.add(new Hit(x, y, w, FOOT_ROW_H, run, mini ? label : null));
+    }
+
+    private void row(GuiGraphics g, McDrawSurface s, Conversation c, int x, int y, int w, int mx, int my, long now,
+                     float labelA) {
+        boolean sel = host.current() != null && host.current().id().equals(c.id());
+        boolean hot = inside(mx, my, x, y, w, ROW_H) && my >= rosterTop && my < rosterBottom;
+        float h = hover("row:" + c.id(), hot, now);
+        int bg = sel ? pal.s2() : PanelPalette.fade(pal.s1(), h);
+        s.roundRect(x, y, w, ROW_H, 3f, bg, 0, 0f);
+        int ax = x + 5, ay = y + (ROW_H - 18) / 2;
+        avatar(g, s, c, "row:" + c.id(), ax, ay, 18, hot ? lookAt(mx, my, ax, ay, 18) : null, now);
+        if (labelA > 0.02f) {
+            int tx = ax + 18 + 6, room = x + w - 5 - tx;
+            ConversationStatus st = ConversationStatuses.of(c, sel);
+            String act = host.activity(c, now);
+            String line = act != null ? act : previewLine(c);
+            int sub = st == ConversationStatus.WAITING ? pal.waiting() : st == ConversationStatus.ERROR ? pal.err() : pal.text2();
+            text(s, "§l" + Nb.clip(font, name(c), room), tx, y + 4, PanelPalette.fade(pal.text(), labelA));
+            text(s, Nb.clip(font, line, room), tx, y + 15, PanelPalette.fade(sub, labelA));
+        }
+        final Conversation conv = c;
+        hits.add(new Hit(x, Math.max(y, rosterTop), w, Math.min(ROW_H, rosterBottom - Math.max(y, rosterTop)),
+                () -> host.open(conv), mini ? name(c) : null));
+        menus.add(new Hit(x, y, w, ROW_H, null, null, conv));
+    }
+
+    private String previewLine(Conversation c) {
+        String draft = Conversations.instance().draft(c);
+        if (!draft.isEmpty() && !(host.current() != null && host.current().id().equals(c.id()))) {
+            return I18n.get(ModLanguageData.Keys.RAIL_DRAFT) + ": " + draft;
+        }
+        var last = ConversationPreview.last(c);
+        return last == null ? I18n.get(ModLanguageData.Keys.RAIL_EMPTY) : last.text().replace('\n', ' ');
+    }
+
+    private String name(Conversation c) {
+        return c.displayName(NumenRoster.instance()::name);
+    }
+
+    // ---- 头像 ----
+
+    private HeadMotion.Look lookAt(int mx, int my, int ax, int ay, int size) {
+        return HeadMotion.lookAt(mx - (ax + size / 2f), my - (ay + size / 2f), size);
+    }
+
+    /** 画一个会话的头像:她是立方体头(按状态转、缩、浮),群是两张叠着的脸;带状态的圈与点。 */
+    private void avatar(GuiGraphics g, McDrawSurface s, Conversation c, String key, int x, int y, int size,
+                        HeadMotion.Look look, long now) {
+        UUID her = Conversations.instance().soloOf(c);
+        if (her == null) {
+            group(g, s, c, x, y, size);
+            return;
+        }
+        ConversationStatus st = ConversationStatuses.of(c, host.current() != null && host.current().id().equals(c.id()));
+        boolean online = ConversationStatuses.online(her);
+        boolean busy = st == ConversationStatus.WORKING;
+        HeadMotion m = heads.step(key, busy, online ? look : null, now, ClientPrefs.reducedMotion());
+        int tint = online ? 0xFFFFFFFF : 0x6BC0C0C0;
+        if (st == ConversationStatus.WAITING) {
+            float breathe = 0.675f + 0.325f * (float) Math.cos(now / 1800.0 * Math.PI * 2);
+            float ring = size * 1.4f;
+            s.roundRect(x + size / 2f - ring / 2f, y + size / 2f - ring / 2f, ring, ring, ring * 0.2f, 0,
+                    PanelPalette.fade(pal.waiting(), breathe), Math.max(1f, ring * 0.06f));
+        }
+        CompanionFace.drawHead(g, s, her, KnownSkins.of(her), m, x, y, size, tint);
+        if (st == ConversationStatus.NEW || st == ConversationStatus.ERROR) {
+            float d = 6f;
+            float dx = x + size - size * 0.14f - d / 2f - 2, dy = y - size * 0.14f + 1;
+            s.roundRect(dx - 1.3f, dy - 1.3f, d + 2.6f, d + 2.6f, (d + 2.6f) / 2f, pal.solid(), 0, 0f);
+            s.roundRect(dx, dy, d, d, d / 2f, st == ConversationStatus.ERROR ? pal.err() : pal.accent(), 0, 0f);
+        }
+    }
+
+    private void group(GuiGraphics g, McDrawSurface s, Conversation c, int x, int y, int size) {
+        List<UUID> members = Conversations.instance().membersAlive(c);
+        int small = Math.round(size * 0.72f);
+        if (members.isEmpty()) return;
+        com.dwinovo.numen.api.client.skin.CompanionFace.draw(g, members.get(0), KnownSkins.of(members.get(0)), x, y, small);
+        if (members.size() > 1) {
+            int bx = x + size - small, by = y + size - small;
+            s.roundRect(bx - 1.2f, by - 1.2f, small + 2.4f, small + 2.4f, 2f, pal.solid(), 0, 0f);
+            com.dwinovo.numen.api.client.skin.CompanionFace.draw(g, members.get(1), KnownSkins.of(members.get(1)), bx, by, small);
+        }
+    }
+
+    // ---- 名字胶囊 ----
+
+    /** 浮在对话上面的名字胶囊:悬停时露出箭头(资料面板已开时只加深),点它开关资料面板,右键弹菜单。 */
+    public void renderPill(GuiGraphics g, int mouseX, int mouseY, long now) {
+        Conversation c = host.current();
+        if (c == null) return;
+        McDrawSurface s = new McDrawSurface(g, font);
+        boolean live = !host.covered();
+        String name = Nb.clip(font, name(c), PILL_NAME_MAX);
+        int nameW = font.width("§l" + name);
+        float cx = mainX() + mainW() / 2f;
+        // 对话顶上一道渐隐,字不会在胶囊后面硬切
+        fadeTop(s);
+        int baseW = 3 + 14 + 5 + nameW + 5 - 5 + 8;
+        // 胶囊的箭头:悬停且资料面板没开才长出来
+        boolean over = live && mouseX >= cx - baseW / 2f - 8 && mouseX < cx + baseW / 2f + 8
+                && mouseY >= py + PILL_TOP && mouseY < py + PILL_TOP + PILL_H;
+        float chev = hover("chev", over && !paneOpen, now);
+        float w = baseW + 6 * chev;
+        float x = cx - w / 2f, y = py + PILL_TOP;
+        boolean hot = live && mouseX >= x && mouseX < x + w && mouseY >= y && mouseY < y + PILL_H;
+        float h = hover("pill", hot, now);
+        // 阴影与描边
+        s.roundRect(x - 1, y + 0.5f, w + 2, PILL_H + 2, 5.5f, 0x14000000, 0, 0f);
+        s.roundRect(x, y, w, PILL_H, 5f, pal.solid(), pal.s2(), hairline());
+        s.roundRect(x, y, w, PILL_H, 5f, PanelPalette.fade(pal.s1(), h), 0, 0f);
+        UUID her = Conversations.instance().soloOf(c);
+        if (her != null) {
+            ConversationStatus st = ConversationStatuses.of(c, true);
+            HeadMotion m = heads.step("pill:" + c.id(), st == ConversationStatus.WORKING, null, now, ClientPrefs.reducedMotion());
+            CompanionFace.drawHead(g, s, her, KnownSkins.of(her), m, Math.round(x + 3), Math.round(y + 3), 14,
+                    ConversationStatuses.online(her) ? 0xFFFFFFFF : 0x6BC0C0C0);
+        } else {
+            group(g, s, c, Math.round(x + 3), Math.round(y + 3), 14);
+        }
+        text(s, "§l" + name, Math.round(x + 3 + 14 + 5), Math.round(y + (PILL_H - 8) / 2f) + 1, pal.text());
+        if (chev > 0.02f) {
+            icon(g, s, "right", Math.round(x + w - 8 - 7 - 1), Math.round(y + (PILL_H - 8) / 2f), 8,
+                    PanelPalette.fade(pal.text3(), chev), 0f);
+        }
+        pill = new Hit(Math.round(x), Math.round(y), Math.round(w), PILL_H, this::togglePane, null);
+        hits.add(pill);
+    }
+
+    private void fadeTop(McDrawSurface s) {
+        int x = mainX(), w = mainW();
+        for (int i = 0; i < 8; i++) {
+            float a = 1f - (i + 0.5f) / 8f;
+            s.roundRect(x, py + 2 * i + (i == 0 ? 0 : 0), w, 2, 0f, PanelPalette.fade(pal.solid(), a * 0.94f), 0, 0f);
+        }
+    }
+
+    // ---- 她的资料面板 ----
+
+    private void renderPane(GuiGraphics g, McDrawSurface s, int mx, int my, long now) {
+        Conversation c = host.current();
+        if (c == null) return;
+        float hp = hairline();
+        int left = px + pw - Math.round(paneW);
+        s.roundRect(left, py, hp, ph, 0f, pal.hair(), 0, 0f);
+        s.pushScissor(left, py, Math.round(paneW), ph);
+        int x = left + 7, w = PANE_W - 14;
+        int y = py + 6 - Math.round(paneScroll);
+        UUID her = Conversations.instance().soloOf(c);
+
+        // 头像、名字、状态
+        int headTop = y + 14;
+        boolean overHead = inside(mx, my, left, headTop - 6, PANE_W, 40 + 6 + 3 + 22 + 8);
+        avatar(g, s, c, "pane:" + c.id(), left + PANE_W / 2 - 20, headTop, 40,
+                overHead ? lookAt(mx, my, left + PANE_W / 2 - 20, headTop, 40) : null, now);
+        String nm = "§l" + Nb.clip(font, name(c), w);
+        text(s, nm, left + (PANE_W - font.width(nm)) / 2, headTop + 40 + 3 + 1, pal.text());
+        String status = Nb.clip(font, host.statusLine(c, now), w);
+        text(s, status, left + (PANE_W - font.width(status)) / 2, headTop + 40 + 3 + 11 + 3 + 1, pal.text2());
+        y = headTop + 40 + 3 + 11 + 3 + 11 + 8 + 6;
+        // 关闭
+        int cx = left + PANE_W - 5 - 18, cy = py + 5;
+        boolean cHot = inside(mx, my, cx, cy, 18, 18);
+        float cH = hover("close", cHot, now);
+        s.roundRect(cx, cy, 18, 18, 3f, PanelPalette.fade(pal.s1(), cH), 0, 0f);
+        icon(g, s, "x", cx + 4, cy + 4, ICON, mix(pal.text2(), pal.text(), cH), 0f);
+        hits.add(new Hit(cx, cy, 18, 18, () -> paneOpen = false, I18n.get(ModLanguageData.Keys.PANE_CLOSE)));
+
+        if (her != null) {
+            y = paneRows(g, s, her, x, y, w, mx, my, now);
+        }
+        paneContent = (y + Math.round(paneScroll)) - py;
+        s.popScissor();
+    }
+
+    private int paneContent;
+
+    /** 资料面板里的一组行:人设、模型(点开是模型列表与思考档位)、声线、权限。 */
+    private int paneRows(GuiGraphics g, McDrawSurface s, UUID her, int x, int y, int w, int mx, int my, long now) {
+        CompanionView view = ClientCompanions.getOrCreate(her);
+        float hp = hairline();
+        int top = y;
+        int rowsTop = y;
+        // 先算高度:组的底色要先画
+        float models = modelsT.at(now);
+        List<ClientLibraries.Provider> providers = providers();
+        int listH = providers.size() * 18 + 5 + 22;
+        int unfolded = Math.round(listH * Ease.sheet(1f) * models);
+        int rowH = 26;
+        int total = rowH * 4 + unfolded;
+        s.roundRect(x, y, w, total, 4f, pal.s1(), 0, 0f);
+        s.pushScissor(x, y, w, total);
+
+        // 人设
+        String persona = view.personaName();
+        paneRow(g, s, "set", "person", I18n.get(ModLanguageData.Keys.PANE_PERSONA),
+                persona == null ? I18n.get(ModLanguageData.Keys.PANE_NONE) : persona, x, y, w, rowH, mx, my, now, false, 0f, null);
+        y += rowH;
+        // 模型
+        var bound = view.binding(Slot.PROVIDER);
+        ClientLibraries.Provider cur = bound == null ? null
+                : ClientLibraries.provider(bound.bound(), ClientCompanions.viewer());
+        ThinkingLevel level = cur == null || cur.full() == null ? ThinkingLevel.AUTO
+                : ThinkingLevel.byId(cur.full().profile().reasoningEffort());
+        String modelLine = cur == null ? I18n.get(ModLanguageData.Keys.PANE_NONE) : cur.name() + " · " + levelLabel(level);
+        s.roundRect(x + 26, y, w - 26, hp, 0f, pal.hair(), 0, 0f);
+        paneRow(g, s, "model", "spark", I18n.get(ModLanguageData.Keys.PANE_MODEL), modelLine, x, y, w, rowH, mx, my, now, true,
+                models, () -> modelsOpen = !modelsOpen);
+        y += rowH;
+        if (unfolded > 0) {
+            s.pushScissor(x, y, w, unfolded);
+            int ly = y + 2;
+            for (ClientLibraries.Provider p : providers) {
+                modelItem(g, s, view, p, cur, x + 3, ly, w - 6, mx, my, now);
+                ly += 18;
+            }
+            thinking(g, s, cur, level, x, ly + 3, w, mx, my, now);
+            s.popScissor();
+            y += unfolded;
+        }
+        // 声线
+        var voice = view.binding(Slot.VOICE);
+        s.roundRect(x + 26, y, w - 26, hp, 0f, pal.hair(), 0, 0f);
+        paneRow(g, s, "voice", "wave", I18n.get(ModLanguageData.Keys.PANE_VOICE),
+                voice == null ? I18n.get(ModLanguageData.Keys.PANE_NONE) : voice.id(), x, y, w, rowH, mx, my, now, false, 0f,
+                host::openSettings);
+        y += rowH;
+        // 权限
+        s.roundRect(x + 26, y, w - 26, hp, 0f, pal.hair(), 0, 0f);
+        paneRow(g, s, "perm", "shield", I18n.get(ModLanguageData.Keys.PANE_PERMISSIONS), permissionCounts(her), x, y, w, rowH,
+                mx, my, now, false, 0f, host::openSettings);
+        y += rowH;
+        s.popScissor();
+        return y + 8;
+    }
+
+    /** 库里的表按版本缓存:表没变就不重新解析(面板开着时每帧都要用)。 */
+    private List<ClientLibraries.Provider> providers = List.of();
+    private long providersVersion = -1;
+    private ClientLibraries.Permission permission = ClientLibraries.Permission.EMPTY;
+    private long permissionVersion = -1;
+
+    private List<ClientLibraries.Provider> providers() {
+        long version = ClientCompanions.library().version(LibraryDesk.PROVIDER);
+        if (version != providersVersion) {
+            providersVersion = version;
+            providers = ClientLibraries.providersInUse();
+        }
+        return providers;
+    }
+
+    private ClientLibraries.Permission permission() {
+        long version = ClientCompanions.library().version(Libraries.PERMISSION);
+        if (version != permissionVersion) {
+            permissionVersion = version;
+            permission = ClientLibraries.permission();
+        }
+        return permission;
+    }
+
+    private String permissionCounts(UUID her) {
+        int allow = 0, ask = 0, deny = 0;
+        for (ClientLibraries.PermissionTier t : permission().tiers()) {
+            if (!her.equals(t.companion())) continue;
+            switch (t.tier()) {
+                case "allow" -> allow++;
+                case "ask" -> ask++;
+                case "deny" -> deny++;
+                default -> { }
+            }
+        }
+        return I18n.get(ModLanguageData.Keys.PANE_PERMISSION_COUNTS, allow, ask, deny);
+    }
+
+    /** 一行:左边 13 的小图标格、两行字(标题、单行省略的值)、右边的箭头(模型行点开时转 90°)。 */
+    private void paneRow(GuiGraphics g, McDrawSurface s, String key, String icon, String title, String value, int x, int y,
+                         int w, int h, int mx, int my, long now, boolean expandable, float openT, Runnable run) {
+        boolean hot = run != null && inside(mx, my, x, y, w, h) && my >= py && my < py + ph;
+        float hv = hover("li:" + key, hot, now);
+        if (run != null) s.roundRect(x, y, w, h, 0f, PanelPalette.fade(pal.s1(), hv), 0, 0f);
+        float hp = hairline();
+        int sq = 13, sx = x + 7, sy = y + (h - sq) / 2;
+        s.roundRect(sx, sy, sq, sq, 4f, 0, pal.s3(), hp);
+        icon(g, s, icon, sx + 2, sy + 2, 9, pal.text2(), 0f);
+        int tx = x + 7 + sq + 6, right = x + w - 7 - (run != null ? 10 + 6 : 0);
+        text(s, Nb.clip(font, title, right - tx), tx, y + 2 + 1, pal.text());
+        text(s, Nb.clip(font, value, right - tx), tx, y + 2 + 11 + 1, pal.text3());
+        if (run != null) {
+            icon(g, s, "right", x + w - 7 - 10, y + (h - 10) / 2, 10, pal.text3(), 90f * openT);
+            hits.add(new Hit(x, Math.max(y, py), w, h, run, null));
+        }
+    }
+
+    private void modelItem(GuiGraphics g, McDrawSurface s, CompanionView view, ClientLibraries.Provider p,
+                           ClientLibraries.Provider cur, int x, int y, int w, int mx, int my, long now) {
+        boolean on = cur != null && cur.id().equals(p.id());
+        boolean hot = inside(mx, my, x, y, w, 18);
+        float hv = hover("pmi:" + p.id(), hot, now);
+        s.roundRect(x, y, w, 18, 3f, PanelPalette.fade(pal.s1(), hv), 0, 0f);
+        String logo = "provider/" + p.provider();
+        int tx = x + 4;
+        if (p.provider() != null && VectorTextures.has(logo)) {
+            icon(g, s, logo, tx, y + 5, 8, on ? pal.text() : pal.text2(), 0f);
+        }
+        tx += 8 + 4;
+        text(s, Nb.clip(font, p.name(), x + w - 4 - 8 - 4 - tx), tx, y + 5, on ? pal.text() : mix(pal.text2(), pal.text(), hv));
+        if (on) icon(g, s, "check", x + w - 4 - 8, y + 5, 8, pal.accent(), 0f);
+        hits.add(new Hit(x, y, w, 18, () -> view.bind(Slot.PROVIDER, p.id()), p.name()));
+    }
+
+    /** 思考档位:"思考"与一排点;当前档是一颗放大的实心点,"自动"是一颗空心的圈(不发任何思考参数,所以不是实心)。 */
+    private void thinking(GuiGraphics g, McDrawSurface s, ClientLibraries.Provider cur, ThinkingLevel level, int x, int y,
+                          int w, int mx, int my, long now) {
+        float hp = hairline();
+        s.roundRect(x, y - 3, w, hp, 0f, pal.hair(), 0, 0f);
+        text(s, I18n.get(ModLanguageData.Keys.PANE_THINKING), x + 7, y + 4 + 1, pal.text());
+        ThinkingLevel[] all = ThinkingLevel.values();
+        int dot = 7, gap = 2, padX = 3;
+        int boxW = all.length * dot + (all.length - 1) * gap + 2 * padX, boxH = 11;
+        int bx = x + w - 7 - boxW, by = y + 4 + (11 - boxH) / 2 + 1;
+        s.roundRect(bx, by, boxW, boxH, 6f, pal.s1(), 0, 0f);
+        for (int i = 0; i < all.length; i++) {
+            ThinkingLevel l = all[i];
+            int dx = bx + padX + i * (dot + gap), dy = by + (boxH - dot) / 2;
+            boolean on = l == level;
+            boolean hot = inside(mx, my, dx - 1, dy - 1, dot + 2, dot + 2);
+            float t = hover("dot:" + l.id(), on, now);
+            float size = 3f + 4f * t;
+            int color = on ? pal.text() : mix(pal.text3(), pal.text2(), hover("dh:" + l.id(), hot, now));
+            float ox = dx + (dot - size) / 2f, oy = dy + (dot - size) / 2f;
+            if (l == ThinkingLevel.AUTO) {
+                s.roundRect(ox, oy, size, size, size / 2f, 0, color, Math.max(hp, 1f));
+            } else {
+                s.roundRect(ox, oy, size, size, size / 2f, color, 0, 0f);
+            }
+            hits.add(new Hit(dx - 1, dy - 1, dot + 2, dot + 2, () -> setThinking(cur, l), levelLabel(l)));
+        }
+    }
+
+    /** 换她这份模型档案的思考档位(档位住在档案里,绑着同一份档案的同伴一起用它)。 */
+    private static void setThinking(ClientLibraries.Provider cur, ThinkingLevel level) {
+        if (cur == null || cur.full() == null) return;
+        JsonObject body = ProviderLibrary.profileToJson(cur.full().profile().withReasoningEffort(level.id()));
+        body.addProperty("name", cur.name());
+        body.addProperty("id", cur.id());
+        ClientCompanions.library().put(LibraryDesk.PROVIDER, body);
+    }
+
+    private static String levelLabel(ThinkingLevel l) {
+        return I18n.get(switch (l) {
+            case AUTO -> ModLanguageData.Keys.GUI_PROVIDERS_THINKING_AUTO;
+            case OFF -> ModLanguageData.Keys.GUI_PROVIDERS_THINKING_OFF;
+            case LOW -> ModLanguageData.Keys.GUI_PROVIDERS_EFFORT_LOW;
+            case MEDIUM -> ModLanguageData.Keys.GUI_PROVIDERS_EFFORT_MEDIUM;
+            case HIGH -> ModLanguageData.Keys.GUI_PROVIDERS_EFFORT_HIGH;
+            case MAX -> ModLanguageData.Keys.GUI_PROVIDERS_EFFORT_MAX;
+        });
+    }
+
+    // ---- 输入 ----
+
+    /** 点击:落在本页画出来的东西上返回 true。后画的先接(胶囊压在对话上面)。 */
+    public boolean mouseClicked(double mx, double my, int button) {
+        if (host.covered()) return false;
+        if (button == 1) {
+            if (pill != null && pill.has(mx, my)) {
+                host.pillMenu(mx, my);
+                return true;
+            }
+            if (mx < px + sideW && my >= rosterTop && my < rosterBottom) {
+                for (Hit h : menus) {
+                    if (h.has(mx, my)) {
+                        host.rowMenu(h.row(), mx, my);
+                        return true;
+                    }
+                }
+            }
+            return false;
+        }
+        if (button != 0) return false;
+        for (int i = hits.size() - 1; i >= 0; i--) {
+            Hit h = hits.get(i);
+            if (h.has(mx, my)) {
+                h.run().run();
+                return true;
+            }
+        }
+        // 侧栏、资料面板空白处也吞掉点击,不落到后面
+        return mx < px + sideW || mx >= px + pw - paneW && paneW > 0.5f;
+    }
+
+    /** 滚轮:落在会话列或资料面板上滚它;返回是否吃了。 */
+    public boolean mouseScrolled(double mx, double my, double sy) {
+        if (host.covered()) return false;
+        if (mx < px + sideW && my >= rosterTop && my < rosterBottom) {
+            rosterScroll -= (float) sy * ROW_H;
+            return true;
+        }
+        if (paneW > 0.5f && mx >= px + pw - paneW) {
+            int max = Math.max(0, paneContent - ph);
+            paneScroll = Math.max(0f, Math.min(max, paneScroll - (float) sy * 20f));
+            return true;
+        }
+        return false;
+    }
+
+    /** 悬停提示:停在带提示的东西上时给一句。 */
+    public void hover(double mx, double my) {
+        if (host.covered()) return;
+        for (int i = hits.size() - 1; i >= 0; i--) {
+            Hit h = hits.get(i);
+            if (h.tip() != null && h.has(mx, my)) {
+                host.tip(h.tip(), (int) mx, (int) my);
+                return;
+            }
+        }
+    }
+
+    // ---- 小工具 ----
+
+    private static boolean inside(int mx, int my, int x, int y, int w, int h) {
+        return mx >= x && mx < x + w && my >= y && my < y + h;
+    }
+
+    private float hover(String key, boolean on, long now) {
+        Tween t = hovers.computeIfAbsent(key, k -> new Tween(0f));
+        t.to(on ? 1f : 0f, motion(Ease.T1), now);
+        return t.at(now);
+    }
+
+    private static int mix(int a, int b, float t) {
+        int aa = (int) (((a >>> 24) & 0xFF) + (((b >>> 24) & 0xFF) - ((a >>> 24) & 0xFF)) * t);
+        int ar = (int) (((a >> 16) & 0xFF) + (((b >> 16) & 0xFF) - ((a >> 16) & 0xFF)) * t);
+        int ag = (int) (((a >> 8) & 0xFF) + (((b >> 8) & 0xFF) - ((a >> 8) & 0xFF)) * t);
+        int ab = (int) ((a & 0xFF) + ((b & 0xFF) - (a & 0xFF)) * t);
+        return aa << 24 | ar << 16 | ag << 8 | ab;
+    }
+
+    /** 文字(不带阴影);透明度太低的不画——原版字体把接近 0 的透明度当不透明。 */
+    private void text(McDrawSurface s, String text, int x, int y, int argb) {
+        if ((argb >>> 24) < 8) return;
+        s.drawText(text, x, y, argb, false);
+    }
+
+    /** 贴图标;{@code degrees} 不为 0 时绕图标中心转。透明度太低的不画。 */
+    private void icon(GuiGraphics g, McDrawSurface s, String name, int x, int y, int size, int argb, float degrees) {
+        if ((argb >>> 24) < 4) return;
+        s.drawIcon(name, x, y, size, argb, degrees);
+    }
+}

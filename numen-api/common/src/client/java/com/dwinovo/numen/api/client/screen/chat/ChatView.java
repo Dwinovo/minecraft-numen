@@ -26,6 +26,7 @@ import com.dwinovo.numen.api.client.screen.Nb;
 import com.dwinovo.numen.api.client.screen.UiTheme;
 import com.dwinovo.numen.api.client.ui.Anim;
 import com.dwinovo.numen.api.client.ui.NumenStyle;
+import com.dwinovo.numen.api.client.ui.PanelPalette;
 import com.dwinovo.numen.api.client.ui.markdown.Markdown;
 import com.dwinovo.numen.api.data.ModLanguageData;
 import com.dwinovo.numen.api.client.ui.richtext.Doc;
@@ -68,30 +69,27 @@ public final class ChatView {
 
     // ---- metrics ----
     private static final int LINE_H = 10;
-    private static final int LABEL_H = 9;       // companion name line above its bubble
-    /** 征询挂着时的倒计时放不进正文最后一行右侧,单独占的一行(小字)。 */
+    private static final int LABEL_H = 14;      // 群里一段话的头:12 的脸 + 名字,下面留 2
     private static final int COUNTDOWN_H = 8;
     /** 新消息飞入:从下面 8px 淡入,220ms easeOut——Telegram 那种"升上来"。 */
     private static final int ENTER_MS = 220;
     private static final int ENTER_DY = 8;
-    private static final int AV = 18;           // avatar face size
-    private static final int AV_GAP = 5;        // avatar ↔ bubble
-    /** 气泡尾巴自底向上每一行伸出多长;最长那行就是尾巴的宽 {@code TAIL},比脸和气泡之间的缝窄。 */
-    private static final int[] TAIL_STEPS = {4, 2, 1};
-    private static final int TAIL = 4;
-    private static final int PAD_H = 5;         // bubble text inset
-    private static final int PAD_V = 4;         // 1 line → 18px bubble = exactly the avatar height
-    /** 她的话是不带底色的正文:左边与名字对齐的缩进、上下各留的空,代替气泡的 {@code PAD_H}、{@code PAD_V}。 */
-    private static final int LABEL_IN = 2;
-    private static final int PLAIN_PAD_V = 2;
-    /** 块与块之间:换了人、提示行前后拉开 {@code BLOCK_GAP};同一个人接连的块只隔 {@code RUN_GAP}。 */
-    private static final int BLOCK_GAP = 6;
-    private static final int RUN_GAP = 2;
+    private static final int AV = 12;           // 群里名字前面那张脸
+    private static final int WHO_IN = 16;       // 群里别人的话整体缩进:脸宽 12 加 4 的缝,名字与气泡左缘对齐
+    /** 气泡最宽(原型 214),圆角 5,尾角 2。 */
+    private static final int BUBBLE_MAX = 214;
+    private static final float BUBBLE_R = 5f;
+    private static final float TAIL_R = 2f;
+    private static final int PAD_H = 7;         // 气泡里字离边(左右)
+    private static final int PAD_V = 5;         // 气泡里字离边(上下);一行的气泡高 20
+    private static final int BLOCK_GAP = 5;
+    private static final int RUN_GAP = 3;
     private static final int TOP_PAD = 2;
+    /** 这一帧对话顶上留的空,见 {@link #render}。 */
+    private int topInset = TOP_PAD;
     private static final int BOT_PAD = 2;
-    private static final int SB_W = 4;          // scrollbar width
+    private static final int SB_W = 3;          // scrollbar width
     private static final int EDGE = 2;          // left inset so the avatar FRAME (-2px) clears the scissor
-    private static final int OPP_MARGIN = 24;   // kept clear on the far side of a bubble
     private static final int ICON_W = 11;       // 过程里一步前面的状态图标列
     /** 过程块:收起那一行与调用那一行的高、步骤线离块左缘与步骤正文的距离、步骤之间的缝、点开的代码与回执的内缩。 */
     private static final int HEAD_H = LINE_H + 4;
@@ -112,7 +110,6 @@ public final class ChatView {
     /** Typewriter reveal speed (chars/s) and the max lag before it jumps to catch up. */
     private static final float REVEAL_CPS = 80f;
     private static final int REVEAL_MAX_LAG = 120;
-    private static final String[] SPIN = {"|", "/", "-", "\\"};
     /** 连发合并里代表主人的那一格——主人不是同伴,没有 UUID。 */
     private static final UUID OWNER = net.minecraft.Util.NIL_UUID;
 
@@ -120,7 +117,7 @@ public final class ChatView {
     // Settings picker recolours the transcript live. Field names keep the constant
     // convention — they behave as constants within a frame. ----
     private int MUTED, FAINT, OK, RUN, FAIL, TXT;
-    private int AI_FILL, AI_BORDER, OWN_FILL, QUEUED_FILL;
+    private int AI_FILL, AI_BORDER, OWN_FILL, QUEUED_FILL, OWN_INK;
     /** 过程步骤线的竖线色。 */
     private int TRACE_BAR;
     /** 主人话里 @ 到的名字。 */
@@ -134,23 +131,25 @@ public final class ChatView {
 
     private void loadPalette() {
         UiTheme t = UiTheme.current();
-        MUTED = t.textDim();
-        FAINT = t.faint();
-        OK = t.ok();
-        RUN = t.run();
-        FAIL = t.fail();
-        TXT = t.text();
-        AI_FILL = t.aiFill();
-        AI_BORDER = t.aiBorder();
-        OWN_FILL = t.ownFill();
-        QUEUED_FILL = t.queuedFill();
-        TRACE_BAR = t.surfaceBorder();
-        MENTION = t.accent();
-        IN_META = t.inMeta();
-        OUT_META = t.outMeta();
-        ON_CTA = t.onCta();
-        SERVICE_BG = t.serviceBg();
-        SERVICE_FG = t.serviceFg();
+        PanelPalette pal = PanelPalette.of(t.isDark(), PanelPalette.DEFAULT_ACCENT);
+        MUTED = pal.text2();
+        FAINT = pal.text3();
+        OK = pal.ok();
+        RUN = pal.waiting();
+        FAIL = pal.err();
+        TXT = pal.text();
+        AI_FILL = pal.s2();
+        AI_BORDER = pal.s3();
+        OWN_FILL = pal.accent();
+        OWN_INK = PanelPalette.ON_ACCENT;
+        QUEUED_FILL = PanelPalette.fade(pal.accent(), 0.5f);
+        TRACE_BAR = pal.s3();
+        MENTION = pal.accent();
+        IN_META = pal.text3();
+        OUT_META = PanelPalette.fade(PanelPalette.ON_ACCENT, 0.7f);
+        ON_CTA = PanelPalette.ON_ACCENT;
+        SERVICE_BG = 0;
+        SERVICE_FG = pal.text3();
     }
 
     /**
@@ -397,7 +396,11 @@ public final class ChatView {
 
     // ---- render ----
 
-    public void render(GuiGraphics g, int x, int y, int w, int h, int mouseX, int mouseY) {
+    /**
+     * @param topInset 对话顶上留的空:名字胶囊浮在对话上面,最早的话从它下面开始排,往上滚时才进到渐隐里
+     */
+    public void render(GuiGraphics g, int x, int y, int w, int h, int mouseX, int mouseY, int topInset) {
+        this.topInset = topInset;
         loadPalette();
         group = solo() == null || NumenRoster.instance().severalKeepers(solo());
         hoverX = mouseX;
@@ -477,7 +480,7 @@ public final class ChatView {
         matchBlocks.clear();
         matchOffsets.clear();
         if (query != null) {
-            int off = TOP_PAD;
+            int off = topInset;
             for (int i = 0; i < blocks.size(); i++) {
                 if (matches(blocks.get(i))) {
                     matchBlocks.add(i);
@@ -493,7 +496,7 @@ public final class ChatView {
         }
         int current = matchAt >= 0 ? matchBlocks.get(matchBlocks.size() - 1 - matchAt) : -1;
         g.enableScissor(x, y, x + w, y + h);
-        int cy = y + TOP_PAD - Math.round(scrollPos);
+        int cy = y + topInset - Math.round(scrollPos);
         for (int i = 0; i < blocks.size(); i++) {
             Block b = blocks.get(i);
             int bh = heightOf(b);
@@ -587,7 +590,7 @@ public final class ChatView {
             }
         }
         loadPalette();
-        int cy = gy + TOP_PAD - Math.round(scrollPos);
+        int cy = gy + topInset - Math.round(scrollPos);
         List<Block> blocks = build(gw);
         for (int i = 0; i < blocks.size(); i++) {
             Block b = blocks.get(i);
@@ -776,21 +779,16 @@ public final class ChatView {
     private record Notice(List<FormattedCharSequence> lines) implements Block {}
 
     private int bubbleMaxW(int w) {
-        return w - EDGE - faceCol() - OPP_MARGIN - SB_W - 3;
+        return Math.min(BUBBLE_MAX, w - EDGE - faceCol() - SB_W - 3);
     }
 
-    /** 她的正文占的宽:从脸那一列右边铺到滚动条前,不留 {@code OPP_MARGIN}。 */
-    private int plainWidth(int w) {
-        return w - EDGE - faceCol() - SB_W - 3;
-    }
-
-    /** 这一块话离字的内缩:主人的气泡是 {@code PAD_H}/{@code PAD_V},她的正文只留对齐名字的缩进与一点上下空。 */
+    /** 气泡里字离边的内缩:她的、主人的一样。 */
     private static int padH(Bubble b) {
-        return b.own() ? PAD_H : LABEL_IN;
+        return PAD_H;
     }
 
     private static int padV(Bubble b) {
-        return b.own() ? PAD_V : PLAIN_PAD_V;
+        return PAD_V;
     }
 
     private int heightOf(Block b) {
@@ -841,7 +839,7 @@ public final class ChatView {
     }
 
     private int totalHeight(List<Block> blocks) {
-        int sum = TOP_PAD + BOT_PAD;
+        int sum = topInset + BOT_PAD;
         for (int i = 0; i < blocks.size(); i++) {
             sum += heightOf(blocks.get(i)) + (i > 0 ? gapAfter(blocks, i - 1) : 0);
         }
@@ -859,7 +857,7 @@ public final class ChatView {
             if (!(blocks.get(j) instanceof Bubble bb) || bb.raw() == null) continue;
             String flat = bb.raw().replace('\r', ' ').replace('\n', ' ').strip();
             if (!q.who().equals(saidBy(bb)) || !flat.startsWith(head)) continue;
-            int y = TOP_PAD;
+            int y = topInset;
             for (int k = 0; k < j; k++) y += heightOf(blocks.get(k)) + gapAfter(blocks, k);
             scrollTarget = Math.clamp(y - gh / 3, 0, lastMaxScroll);
             pinBottom = scrollTarget >= lastMaxScroll;
@@ -940,7 +938,6 @@ public final class ChatView {
             }
         }
         int innerW = bubbleMaxW - PAD_H * 2;
-        int plainW = plainWidth(w) - LABEL_IN * 2;
         // 新来的记录记下第一次被看见的时刻,画的时候按它飞入;打开面板时就在的历史不飞
         if (born.size() > source.size()) born.clear();   // 记录被清了(/clear):从头记
         boolean opening = born.isEmpty();
@@ -985,14 +982,14 @@ public final class ChatView {
                     Quote q = Quote.parse(shown);   // 引用回复:第一行画成气泡顶上的引用条
                     Keeper other = otherOwner(entry.companion(), u.from());
                     if (other == null) {
-                        out.add(bubble(true, null, rich(q.body(), true), TXT,
+                        out.add(bubble(true, null, rich(q.body(), true), OWN_INK,
                                 OWN_FILL, innerW, null,
                                 msgIndex, q.body(), q.quoted() ? q : null, null));
                         f.last = OWNER;
                     } else {
                         // 她的另一位主人说的:和群里别人的话一样在左边,连发的第一块上标他的名字
                         out.add(bubble(false, other.uuid().equals(f.last) ? null : other.shown(), rich(q.body(), true), TXT,
-                                0, plainW, other.uuid(),
+                                0, innerW, other.uuid(),
                                 msgIndex, q.body(), q.quoted() ? q : null, other.shown()));
                         f.last = other.uuid();
                     }
@@ -1012,7 +1009,7 @@ public final class ChatView {
                         flushProcess(f, bubbleMaxW);   // 开口说话把过程收口
                         boolean first = !who.equals(f.last);
                         out.add(bubble(false, first ? label(who) : null,
-                                rich(spoken, false), TXT, 0, plainW, who,
+                                rich(spoken, false), TXT, 0, innerW, who,
                                 msgIndex, spoken, null, null));
                         f.last = who;
                     }
@@ -1067,7 +1064,7 @@ public final class ChatView {
                 // 光标是接在解析完的正文后面的一小段字:没写完的 Markdown 记号照字面显示,写完才变样式
                 Doc typing = l.caret ? rich(l.shown, false).withTail("_") : rich(l.shown, false);
                 out.add(bubble(false, first ? label(her) : null, typing, TXT,
-                        0, plainW, her, -1, l.shown, null, null));
+                        0, innerW, her, -1, l.shown, null, null));
                 f.last = her;
             }
             // 排着的话:主人一句话复制进每个醒着的成员的队列,按原文去重,画一次
@@ -1097,7 +1094,7 @@ public final class ChatView {
                 f.last = OWNER;
             } else {
                 out.add(bubble(false, other.uuid().equals(f.last) ? null : other.shown(), Doc.plain("⌛ " + body), FAINT,
-                        0, plainW, other.uuid(), -1, body, null, other.shown()));
+                        0, innerW, other.uuid(), -1, body, null, other.shown()));
                 f.last = other.uuid();
             }
         }
@@ -1599,61 +1596,68 @@ public final class ChatView {
         int qh = b.quote() != null ? QUOTE_H : 0;
         int bh = qh + b.rows() * LINE_H + padV(b) * 2;
         int bubTop = y + (b.label() != null ? LABEL_H : 0);
-        // 自己的贴右缘(留出尾巴的宽);别人的正文在脸那一列右边(私聊那一列只有尾巴宽)
-        int bx = b.own() ? x + w - TAIL - bw : x + EDGE + faceCol();
+        // 自己的贴右缘;别人的在脸那一列右边(群里缩进,私聊顶左)
+        int bx = b.own() ? x + w - bw : x + EDGE + faceCol();
         if (b.own()) {
             bubbleFrame(g, true, b.label(), b.who(), false, b.runEnd(), x, y, bx, bw, bh, b.fill());
         } else {
-            speakerHead(g, b.label(), b.who(), b.by() != null, b.runEnd(), x, y, bx, bh);
+            // 她的话是 s2 的底;她的另一位主人(玩家)说的话只描边、没有底
+            bubbleFrame(g, false, b.label(), b.who(), b.by() != null, b.runEnd(), x, y, bx, bw, bh,
+                    b.by() != null ? 0 : AI_FILL);
         }
         hits.add(new Hit(bx, bubTop, bw, bh, b, drawingIndex));
         if (b.quote() != null) {
-            // 引用条(Telegram 回复的样子):一道强调色竖线、谁(强调色)、那句(和时间同一档淡字)
+            // 引用条(回复的样子):一道强调色竖线、谁(强调色)、那句(淡字)
             int qx = bx + padH(b), qy = bubTop + padV(b);
-            int ink = MENTION;
+            int ink = b.own() ? OWN_INK : MENTION;
             int dim = b.own() ? OUT_META : IN_META;
             g.fill(qx, qy, qx + 2, qy + QUOTE_H - 3, ink);
             int room = bw - padH(b) * 2 - QUOTE_IN;
             draw(g, Nb.colored(Nb.clip(font, b.quote().who(), room), ink).getVisualOrderText(), qx + QUOTE_IN, qy);
             draw(g, Nb.colored(Nb.clip(font, b.quote().snippet(), room), dim).getVisualOrderText(), qx + QUOTE_IN, qy + 9);
         }
-        int ty = bubTop + padV(b) + 1 + qh;
+        int ty = bubTop + padV(b) + qh;
         drawRich(g, b.text(), bx + padH(b), ty, b.ink());
     }
 
-    /**
-     * 一块气泡的外形,话和清单共用:群里的名字在上(从 {@code y} 起占一行)、群里别人连发最后一块旁边贴脸
-     * (和气泡齐底)、底色、连发最后一块靠脸那侧的尾巴。气泡只有底色、没有描边(Telegram):和地面分开靠色块,
-     * 不靠框线。{@code bh} 是气泡本身的高,不含名字那一行。{@code person} = {@code who} 是一位玩家(她的另一位主人):
-     * 脸是他的皮肤,不是同伴的头像,也点不开资料页。
-     */
     private void bubbleFrame(GuiGraphics g, boolean own, String label, UUID who, boolean person, boolean runEnd,
                              int x, int y, int bx, int bw, int bh, int fill) {
         int bubTop = y + (label != null ? LABEL_H : 0);
         if (!own) speakerHead(g, label, who, person, runEnd, x, y, bx, bh);
-        g.fill(bx, bubTop, bx + bw, bubTop + bh, fill);
-        if (runEnd) tail(g, own, own ? bx + bw : bx, bubTop + bh, fill);
+        var s = new com.dwinovo.numen.api.client.ui.mc.McDrawSurface(g, font);
+        float hp = 1f / com.dwinovo.numen.api.client.ui.mc.VectorTextures.unit();
+        int stroke = fill == 0 ? AI_BORDER : 0;
+        if (!runEnd) {
+            s.roundRect(bx, bubTop, bw, bh, BUBBLE_R, fill, stroke, hp * 1.5f);
+            return;
+        }
+        // 连发最后一块带尾角(靠发话那侧的下角半径 2、其余 5):同一个圆角矩形按两种半径各画一遍,
+        // 用裁剪框把它们拼成一块,半透明的底也不会叠出深浅
+        int corner = Math.round(BUBBLE_R);
+        int tx = own ? bx + bw - corner : bx;
+        s.pushScissor(bx, bubTop, bw, bh - corner);
+        s.roundRect(bx, bubTop, bw, bh, BUBBLE_R, fill, stroke, hp * 1.5f);
+        s.popScissor();
+        s.pushScissor(own ? bx : bx + corner, bubTop + bh - corner, bw - corner, corner);
+        s.roundRect(bx, bubTop, bw, bh, BUBBLE_R, fill, stroke, hp * 1.5f);
+        s.popScissor();
+        s.pushScissor(tx, bubTop + bh - corner, corner, corner);
+        s.roundRect(bx, bubTop, bw, bh, TAIL_R, fill, stroke, hp * 1.5f);
+        s.popScissor();
     }
 
-    /**
-     * 她那一侧一块话的头:群里的名字在上(从 {@code y} 起占一行,与正文左缘对齐)、连发最后一块旁边贴脸(和这一块齐底)。
-     * {@code bh} 是这一块本身的高,不含名字那一行;{@code person} 见 {@link #bubbleFrame}。
-     */
     private void speakerHead(GuiGraphics g, String label, UUID who, boolean person, boolean runEnd,
                              int x, int y, int bx, int bh) {
-        int bubTop = y + (label != null ? LABEL_H : 0);
-        if (label != null) {
-            draw(g, Nb.colored(label, nameColor(who)).getVisualOrderText(), bx + LABEL_IN, y);
+        if (label == null) return;
+        // 群里一段话的头:12 的脸、名字(同一个人连发时只第一块有)
+        int avX = x + EDGE;
+        if (person) {
+            PlayerFaceRenderer.draw(g, KnownSkins.of(who), avX, y, AV);
+        } else {
+            CompanionFace.draw(g, who, KnownSkins.of(who), avX, y, AV);
+            face(g, who, avX, y);
         }
-        if (group && runEnd) {
-            int avX = x + EDGE, avY = bubTop + bh - AV;
-            if (person) {
-                PlayerFaceRenderer.draw(g, KnownSkins.of(who), avX, avY, AV);
-            } else {
-                CompanionFace.draw(g, who, KnownSkins.of(who), avX, avY, AV);
-                face(g, who, avX, avY);
-            }
-        }
+        draw(g, Nb.colored(label, TXT).getVisualOrderText(), bx, y + 2);
     }
 
     /** 清单消息:她的气泡,抬头强调色"计划 2/5",下面一项一行,方格在每项第一行前面。 */
@@ -1738,23 +1742,25 @@ public final class ChatView {
         }
     }
 
-    /** 收起的那一行:转动的小箭头、字(在跑的有高光扫过)、走动的秒数、在想时这段思考的第一句。 */
+    /**
+     * 收起的那一行(原型的 tr-head):左边一枚状态图标(在跑是转圈、做完是火花),字(在跑的有高光扫过)、
+     * 走动的秒数、在想时这段思考的第一句,右边一个箭头(收起朝右,点开朝下,中间转过去)。悬停时整行一层淡底。
+     */
     private void drawHead(GuiGraphics g, Process p, int cx, int y) {
         Head h = p.head();
-        if (hoverX >= cx && hoverX < cx + p.width() && hoverY >= y && hoverY < y + HEAD_H) {
-            g.fill(cx, y, cx + p.width(), y + HEAD_H, (TXT & 0xFFFFFF) | 0x0A000000);
+        var s = new com.dwinovo.numen.api.client.ui.mc.McDrawSurface(g, font);
+        boolean hot = hoverX >= cx && hoverX < cx + p.width() && hoverY >= y && hoverY < y + HEAD_H;
+        if (hot) s.roundRect(cx, y, p.width(), HEAD_H, 3f, PanelPalette.fade(TXT, 0.06f), 0, 0f);
+        int iconY = y + (HEAD_H - 10) / 2;
+        if (h.shimmer()) {
+            s.drawIcon("spinner", cx + 3, iconY, 10, MUTED, frameNow * 360f / 800f);
+        } else {
+            s.drawIcon(h.fail() ? "x" : "spark", cx + 3, iconY, 10, h.fail() ? FAIL : MUTED);
         }
-        // 小箭头:收起朝右,点开朝下,中间转过去
-        var pose = g.pose();
-        pose.pushPose();
-        pose.translate(cx + 8, y + HEAD_H / 2f, 0);
-        pose.mulPose(com.mojang.math.Axis.ZP.rotationDegrees(-90f * (1f - p.open())));
-        Sprites.drawCentered(g, Sprites.CHEVRON_DOWN, -Sprites.CHEVRON_W / 2, -Sprites.CHEVRON_H / 2,
-                Sprites.CHEVRON_W, Sprites.CHEVRON_H, MUTED);
-        pose.popPose();
-        int tx = cx + 16;
+        int tx = cx + 3 + 10 + 4;
         int ty = y + 3;
-        int room = cx + p.width() - 4 - tx;
+        int arrow = 10 + 4;
+        int room = cx + p.width() - 5 - arrow - tx;
         int secsW = h.secs().isEmpty() ? 0 : font.width(h.secs()) + 6;
         String lab = Nb.clip(font, h.lab(), room - secsW);
         int color = h.fail() ? FAIL : MUTED;
@@ -1765,9 +1771,10 @@ public final class ChatView {
             Nb.text(g, font, h.secs(), sx, ty, FAINT);
             sx += font.width(h.secs()) + 6;
         }
-        if (!h.sum().isEmpty() && cx + p.width() - 4 - sx > 0) {
-            Nb.text(g, font, Nb.clip(font, h.sum(), cx + p.width() - 4 - sx), sx, ty, FAINT);
+        if (!h.sum().isEmpty() && cx + p.width() - 5 - arrow - sx > 0) {
+            Nb.text(g, font, Nb.clip(font, h.sum(), cx + p.width() - 5 - arrow - sx), sx, ty, FAINT);
         }
+        s.drawIcon("right", cx + p.width() - 5 - 10, iconY, 10, FAINT, 90f * p.open());
     }
 
     /** 一段字,一道高光从左扫到右:每个字在 {@code base} 与 {@code hi} 之间按离高光多远取色。 */
@@ -1811,8 +1818,9 @@ public final class ChatView {
         }
         ProcessLine.Step s = r.step();
         boolean fail = s.failed();
-        String icon = s.running() ? SPIN[(int) ((frameNow / 120) % 4)] : (fail ? "✗" : "✔");
-        Nb.text(g, font, icon, x, y + 3, s.running() ? RUN : (fail ? FAIL : OK));
+        var surface = new com.dwinovo.numen.api.client.ui.mc.McDrawSurface(g, font);
+        if (s.running()) surface.drawIcon("spinner", x, y + 2, 10, MENTION, frameNow * 360f / 800f);
+        else surface.drawIcon(fail ? "x" : "check", x, y + 2, 10, fail ? FAIL : OK);
         draw(g, r.lines().get(0), x + ICON_W, y + 3);
         drawSecs(g, r, x + w, y + 3);
         if (r.h() > HEAD_H) {
@@ -1849,15 +1857,6 @@ public final class ChatView {
      * 气泡的小尾巴(Telegram 连发只有最后一条有):贴在靠脸那一侧的底角往外伸,自底向上一级比一级短,
      * 方角像素台阶,不画弧。{@code right} = 主人的,伸向右下;{@code edgeX} 是气泡那一侧的边。
      */
-    private static void tail(GuiGraphics g, boolean right, int edgeX, int bottom, int fill) {
-        for (int k = 0; k < TAIL_STEPS.length; k++) {
-            int y = bottom - 1 - k;
-            int len = TAIL_STEPS[k];
-            if (right) g.fill(edgeX, y, edgeX + len, y + 1, fill);
-            else g.fill(edgeX - len, y, edgeX, y + 1, fill);
-        }
-    }
-
     /** 记下这张脸能点;指针在它上面时贴着脸描一圈强调色边,像个能点的东西。 */
     private void face(GuiGraphics g, UUID who, int x, int y) {
         faces.add(new Face(who, x, y));
@@ -1926,7 +1925,7 @@ public final class ChatView {
 
     /** 气泡左边留的那一列:群里放脸(尾巴伸在脸和气泡之间的缝里);私聊和外脑现场不画脸,只留尾巴那几像素。 */
     private int faceCol() {
-        return group ? AV + AV_GAP : TAIL;
+        return group ? WHO_IN : 0;
     }
 
     /** 一次调用的一行:工具的名字,加上这个工具说这次调用读作什么(工具没登记,旧日志里的调用,只有名字)。 */

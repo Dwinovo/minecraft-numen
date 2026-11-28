@@ -11,7 +11,7 @@ import java.nio.file.Path;
  * 主人的客户端偏好——{@code config/numen/client/ui.json}。
  *
  * <pre>
- * { "theme": "light", "talkHint": true, "voiceEnabled": true }
+ * { "theme": "light", "talkHint": true, "voiceEnabled": true, "reducedMotion": false }
  * </pre>
  *
  * <p>跟 {@code UiTheme} 分开:那个类只管颜色,这里只管主人选了什么。混在一起的话,
@@ -27,6 +27,7 @@ public final class ClientPrefs {
     private static String theme = "light";
     private static boolean talkHint = true;
     private static boolean voiceEnabled = true;
+    private static boolean reducedMotion;
     /** 最近用过的斜杠命令名,最新在前。排序归命令层,这里只负责存。 */
     private static final java.util.List<String> recentCommands = new java.util.ArrayList<>();
 
@@ -43,6 +44,7 @@ public final class ClientPrefs {
             if (o.has("theme")) theme = o.get("theme").getAsString();
             if (o.has("talkHint")) talkHint = o.get("talkHint").getAsBoolean();
             if (o.has("voiceEnabled")) voiceEnabled = o.get("voiceEnabled").getAsBoolean();
+            if (o.has("reducedMotion")) reducedMotion = o.get("reducedMotion").getAsBoolean();
             if (o.has("recentCommands") && o.get("recentCommands").isJsonArray()) {
                 for (var el : o.getAsJsonArray("recentCommands")) recentCommands.add(el.getAsString());
             }
@@ -75,6 +77,16 @@ public final class ClientPrefs {
         return voiceEnabled;
     }
 
+    /** 减少动效:界面的过渡与头像的动作直接到位,不走曲线、不弹。 */
+    public static boolean reducedMotion() {
+        return reducedMotion;
+    }
+
+    public static void setReducedMotion(boolean reduced) {
+        reducedMotion = reduced;
+        persist();
+    }
+
     public static void setVoiceEnabled(boolean enabled) {
         voiceEnabled = enabled;
         persist();
@@ -99,6 +111,7 @@ public final class ClientPrefs {
         o.addProperty("theme", theme);
         o.addProperty("talkHint", talkHint);
         o.addProperty("voiceEnabled", voiceEnabled);
+        o.addProperty("reducedMotion", reducedMotion);
         com.google.gson.JsonArray recent = new com.google.gson.JsonArray();
         for (String name : recentCommands) recent.add(name);
         o.add("recentCommands", recent);

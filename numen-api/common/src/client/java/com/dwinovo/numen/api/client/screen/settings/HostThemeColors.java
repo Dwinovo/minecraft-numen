@@ -2,6 +2,7 @@ package com.dwinovo.numen.api.client.screen.settings;
 
 import com.dwinovo.numen.api.client.screen.UiTheme;
 import com.dwinovo.numen.api.client.ui.NumenTheme;
+import com.dwinovo.numen.api.client.ui.PanelPalette;
 
 /**
  * 宿主主题 → NumenUI 令牌的桥。内嵌进 G 面板的 NumenUI 组件必须穿宿主的
@@ -27,25 +28,23 @@ public final class HostThemeColors {
 
     private static NumenTheme.Colors bridge(UiTheme th) {
         boolean dark = th.isDark();
+        PanelPalette p = PanelPalette.of(dark, PanelPalette.DEFAULT_ACCENT);
         return new NumenTheme.Colors(
-                th.surface(),                          // panelBg(下拉弹层底=宿主纸面)
-                th.cardFill(), th.surfaceBorder(),     // sectionBg / divider
-                th.text(), th.textDim(), th.faint(),   // 文字三级:正文;次级(标签、副标题、说明);最淡的只给占位字、时间戳、置灰
-                th.cta(), th.fail(), th.ok(), th.run(),   // accent/danger/success/warning(主题琥珀)
-                th.aiFill(), th.aiBorder(),            // 输入底/描边(STT 字段=全线基准:奶油底浅灰边)
-                // hover:指针反馈的叠加色(不是实底),取主题文字色作叠加基色——
-                // 亮主题文字深/暗主题文字浅,亮度感知自动成立。不透明度取 11%:
-                // 再深整行就压成一块灰,行里的淡字(副标题、人设摘要)落在上面看不清。
-                (th.text() & 0xFFFFFF) | 0x1C000000,
-                (th.cta() & 0xFFFFFF) | 0x30000000,    // selected:金色淡染,与宿主选中语言一致
-                th.field(), th.text(),                 // badge 底/字
-                dark ? mix(th.ok(), 0xFF000000, 0.62f)    // toast info:绿系(正常=成功语义)
-                     : mix(th.ok(), 0xFFFFFFFF, 0.78f),
-                dark ? mix(th.run(), 0xFF000000, 0.55f)   // toast warn:暗主题深调/亮主题浅调
-                     : mix(th.run(), 0xFFFFFFFF, 0.72f),
-                dark ? mix(th.fail(), 0xFF000000, 0.55f)  // toast error 同理
-                     : mix(th.fail(), 0xFFFFFFFF, 0.72f),
-                th.text());                            // toast 文字跟主题
+                p.solid(),                             // panelBg(下拉弹层底=面板的不透明底)
+                p.s1(), p.s3(),                        // sectionBg / divider
+                p.text(), p.text2(), p.text3(),        // 文字三级:正文;次级(标签、副标题、说明);最淡的只给占位字、时间戳、置灰
+                p.accent(), p.err(), p.ok(), p.waiting(),   // accent/danger/success/warning
+                p.s1(), p.s3(),                        // 输入底/描边:新界面的输入框是 s1 底、发丝描边
+                p.s2(),                                // hover:指针反馈的叠加色(不是实底)
+                PanelPalette.fade(p.accent(), 0.16f),  // selected:强调色淡染
+                p.s2(), p.text2(),                     // badge 底/字
+                dark ? mix(p.ok(), 0xFF000000, 0.62f)  // toast info:绿系(正常=成功语义)
+                     : mix(p.ok(), 0xFFFFFFFF, 0.78f),
+                dark ? mix(p.waiting(), 0xFF000000, 0.55f)   // toast warn:暗主题深调/亮主题浅调
+                     : mix(p.waiting(), 0xFFFFFFFF, 0.72f),
+                dark ? mix(p.err(), 0xFF000000, 0.55f)  // toast error 同理
+                     : mix(p.err(), 0xFFFFFFFF, 0.72f),
+                p.text());                             // toast 文字跟主题
     }
 
     private static int mix(int a, int b, float t) {

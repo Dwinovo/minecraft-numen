@@ -39,7 +39,11 @@ public final class McDrawSurface implements IDrawSurface {
     public void roundRect(float x, float y, float w, float h, float radius, int fillArgb, int strokeArgb, float strokeWidth) {
         if (w <= 0 || h <= 0) return;
         float r = Math.min(radius, Math.min(w, h) / 2f);
-        int radiusPx = Math.max(1, (int) Math.ceil(r * unit));
+        int radiusPx = (int) Math.ceil(r * unit - 1e-4);
+        if (radiusPx == 0) {
+            flat(x, y, w, h, fillArgb, strokeArgb, strokeWidth);
+            return;
+        }
         if ((fillArgb >>> 24) != 0) {
             slices(VectorTextures.slice(radiusPx, 0), radiusPx, x, y, w, h, fillArgb, true);
         }
@@ -47,6 +51,23 @@ public final class McDrawSurface implements IDrawSurface {
             int strokePx = Math.max(1, Math.round(strokeWidth * unit));
             slices(VectorTextures.slice(radiusPx, strokePx), radiusPx, x, y, w, h, strokeArgb, false);
         }
+    }
+
+    /** 半径为零的圆角矩形就是矩形:位置与大小可以是小数,描边是内侧一圈,发丝线(一个物理像素)也是它。 */
+    private void flat(float x, float y, float w, float h, int fillArgb, int strokeArgb, float strokeWidth) {
+        VectorTextures.Baked solid = VectorTextures.slice(1, 0);
+        // 取 1 像素半径那张图中心的一个实心像素,四个角取同一点
+        float u = (RoundRectRaster.PAD + 1 + 0.5f) / solid.side();
+        Quads q = new Quads(g.pose().last().pose(), solid.texture());
+        if ((fillArgb >>> 24) != 0) q.rect(x, y, x + w, y + h, u, u, u, u, fillArgb);
+        if ((strokeArgb >>> 24) != 0 && strokeWidth > 0) {
+            float t = Math.min(Math.max(strokeWidth, 1f / unit), Math.min(w, h) / 2f);
+            q.rect(x, y, x + w, y + t, u, u, u, u, strokeArgb);
+            q.rect(x, y + h - t, x + w, y + h, u, u, u, u, strokeArgb);
+            q.rect(x, y + t, x + t, y + h - t, u, u, u, u, strokeArgb);
+            q.rect(x + w - t, y + t, x + w, y + h - t, u, u, u, u, strokeArgb);
+        }
+        q.draw();
     }
 
     /** 九宫格:四个角原样贴(一个物理像素对一个贴图像素),四条边与中间拉伸那一行一列。 */
@@ -79,6 +100,19 @@ public final class McDrawSurface implements IDrawSurface {
         Quads q = new Quads(g.pose().last().pose(), baked.texture());
         q.rect(x, y, x + size, y + size, 0f, 0f, 1f, 1f, argb);
         q.draw();
+    }
+
+    /** 转着贴图标:绕图标中心转 {@code degrees} 度(箭头点开时转 90°、转圈、收起开关翻面),0 度与 {@link #drawIcon} 一样。 */
+    public void drawIcon(String icon, float x, float y, int size, int argb, float degrees) {
+        if (degrees == 0f) {
+            drawIcon(icon, x, y, size, argb);
+            return;
+        }
+        g.pose().pushPose();
+        g.pose().translate(x + size / 2f, y + size / 2f, 0);
+        g.pose().mulPose(com.mojang.math.Axis.ZP.rotationDegrees(degrees));
+        drawIcon(icon, -size / 2f, -size / 2f, size, argb);
+        g.pose().popPose();
     }
 
     @Override

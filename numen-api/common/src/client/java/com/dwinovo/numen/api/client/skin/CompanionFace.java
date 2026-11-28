@@ -42,6 +42,20 @@ public final class CompanionFace {
         PlayerFaceRenderer.draw(g, skin, x, y, size);
     }
 
+    /**
+     * 画一个同伴的立方体头:有插件认领就画它的方形纹理(不转),没有就用皮肤的头与帽子层摆成六个面,按 {@code motion} 此刻的姿态转、缩、浮;
+     * 忙碌时脚下带影子。判断"插件还是皮肤"仍只在本类做。
+     *
+     * @param tint 整颗头的着色与透明度(不在线的发灰)
+     */
+    public static void drawHead(GuiGraphics g, com.dwinovo.numen.api.client.ui.mc.McDrawSurface s, UUID companion,
+                                PlayerSkin skin, com.dwinovo.numen.api.client.ui.HeadMotion motion,
+                                float x, float y, float size, int tint) {
+        if (drawnByPlugin(g, companion, Math.round(x), Math.round(y), Math.round(size))) return;
+        com.dwinovo.numen.api.client.ui.HeadPainter.draw(s, new com.dwinovo.numen.api.client.ui.mc.McHeadSkin(skin.texture()),
+                motion, x, y, size, tint);
+    }
+
     /** 按注册顺序问,第一个认领的胜出。 */
     private static boolean drawnByPlugin(GuiGraphics g, UUID companion, int x, int y, int size) {
         for (CompanionPortrait p : PROVIDERS) {

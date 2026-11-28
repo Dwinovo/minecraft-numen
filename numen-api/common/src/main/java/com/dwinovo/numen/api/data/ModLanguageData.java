@@ -279,6 +279,19 @@ public final class ModLanguageData {
         public static final String RAIL_SEARCH            = "numen.rail.search";
         public static final String RAIL_DRAFT             = "numen.rail.draft";
         public static final String RAIL_NO_MATCH          = "numen.rail.no_match";
+        // 聊天页的左栏与她的资料面板
+        public static final String SIDE_NEW_COMPANION     = "numen.side.new_companion";
+        public static final String SIDE_SETTINGS          = "numen.side.settings";
+        public static final String SIDE_COLLAPSE          = "numen.side.collapse";
+        public static final String SIDE_EXPAND            = "numen.side.expand";
+        public static final String PANE_CLOSE             = "numen.pane.close";
+        public static final String PANE_PERSONA           = "numen.pane.persona";
+        public static final String PANE_MODEL             = "numen.pane.model";
+        public static final String PANE_VOICE             = "numen.pane.voice";
+        public static final String PANE_PERMISSIONS       = "numen.pane.permissions";
+        public static final String PANE_THINKING          = "numen.pane.thinking";
+        public static final String PANE_NONE              = "numen.pane.none";
+        public static final String PANE_PERMISSION_COUNTS = "numen.pane.permission_counts";
 
         // Skin library tab (upload png → MineSkin-signed textures).
         public static final String SKIN_VARIANT_CLASSIC = "numen.skin.variant_classic";
@@ -887,6 +900,18 @@ public final class ModLanguageData {
         adder.add(Keys.RAIL_YOU,               "You");
         adder.add(Keys.RAIL_EMPTY,             "No messages yet");
         adder.add(Keys.RAIL_SEARCH,            "Search");
+        adder.add(Keys.SIDE_NEW_COMPANION,     "New companion");
+        adder.add(Keys.SIDE_SETTINGS,          "Settings");
+        adder.add(Keys.SIDE_COLLAPSE,          "Collapse");
+        adder.add(Keys.SIDE_EXPAND,            "Expand");
+        adder.add(Keys.PANE_CLOSE,             "Close");
+        adder.add(Keys.PANE_PERSONA,           "Persona");
+        adder.add(Keys.PANE_MODEL,             "Model");
+        adder.add(Keys.PANE_VOICE,             "Voice");
+        adder.add(Keys.PANE_PERMISSIONS,       "Permissions");
+        adder.add(Keys.PANE_THINKING,          "Thinking");
+        adder.add(Keys.PANE_NONE,              "None");
+        adder.add(Keys.PANE_PERMISSION_COUNTS, "%s allow · %s ask · %s deny");
         adder.add(Keys.RAIL_DRAFT,             "Draft");
         adder.add(Keys.RAIL_NO_MATCH,          "No matches");
         adder.add(Keys.SKIN_VARIANT_CLASSIC, "Classic (wide arms)");
@@ -1661,6 +1686,18 @@ public final class ModLanguageData {
         adder.add(Keys.RAIL_YOU,               "你");
         adder.add(Keys.RAIL_EMPTY,             "还没说过话");
         adder.add(Keys.RAIL_SEARCH,            "搜索");
+        adder.add(Keys.SIDE_NEW_COMPANION,     "新同伴");
+        adder.add(Keys.SIDE_SETTINGS,          "设置");
+        adder.add(Keys.SIDE_COLLAPSE,          "收起");
+        adder.add(Keys.SIDE_EXPAND,            "展开");
+        adder.add(Keys.PANE_CLOSE,             "关闭");
+        adder.add(Keys.PANE_PERSONA,           "人设");
+        adder.add(Keys.PANE_MODEL,             "模型");
+        adder.add(Keys.PANE_VOICE,             "声线");
+        adder.add(Keys.PANE_PERMISSIONS,       "权限");
+        adder.add(Keys.PANE_THINKING,          "思考");
+        adder.add(Keys.PANE_NONE,              "无");
+        adder.add(Keys.PANE_PERMISSION_COUNTS, "%s 允许 · %s 询问 · %s 禁止");
         adder.add(Keys.RAIL_DRAFT,             "草稿");
         adder.add(Keys.RAIL_NO_MATCH,          "没有对得上的会话");
         adder.add(Keys.SKIN_VARIANT_CLASSIC, "经典(粗手臂)");
