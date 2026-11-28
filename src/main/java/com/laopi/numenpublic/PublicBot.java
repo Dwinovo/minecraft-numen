@@ -82,6 +82,7 @@ public final class PublicBot {
 				return;
 			}
 			configure(body);
+			PublicPanel.refreshAll(server);
 			reply.accept(Component.literal("[numen-public] 公共 AI " + body.getName().getString() + " 已就位"));
 		});
 	}

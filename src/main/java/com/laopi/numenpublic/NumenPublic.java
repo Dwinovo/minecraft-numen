@@ -53,8 +53,11 @@ public final class NumenPublic implements ModInitializer {
 			numen.on(CompanionEvent.SPAWN, body -> {
 				if (PublicBot.isBot(body)) {
 					MinecraftServer server = body.level().getServer();
-					// SPAWN 时大脑可能还没建好，下一 tick 再配置
-					server.execute(() -> PublicBot.configure(body));
+					// SPAWN 时大脑可能还没建好，下一 tick 再配置，并让所有人的面板名册出现它
+					server.execute(() -> {
+						PublicBot.configure(body);
+						PublicPanel.refreshAll(server);
+					});
 				}
 			});
 		});
@@ -146,6 +149,7 @@ public final class NumenPublic implements ModInitializer {
 					return 0;
 				}
 				Companions.dismiss(src.getServer(), bot);
+				PublicPanel.refreshAll(src.getServer());
 				src.sendSuccess(() -> Component.literal("[numen-public] 公共 AI 已收回，/numenpublic setup 可再叫回来"), true);
 				return 1;
 			})));

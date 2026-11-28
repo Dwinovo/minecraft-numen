@@ -8,6 +8,8 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import net.minecraft.ChatFormatting;
+import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.PlayerChatMessage;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
@@ -32,6 +34,38 @@ public final class PublicChat {
 		}
 		LAST.put(sender.getUUID(), now);
 		deliver(sender.level().getServer(), sender, sender.getGameProfile().name(), message.signedContent(), false);
+	}
+
+	/** numen 面板（N/Y）里对公共 AI 打的字：按点名处理，并在公屏回显，让其他人知道它在回答谁。 */
+	public static void fromPanel(ServerPlayer sender, String raw) {
+		String text = raw == null ? "" : raw.strip();
+		if (text.isEmpty()) {
+			return;
+		}
+		long now = System.currentTimeMillis();
+		Long last = LAST.get(sender.getUUID());
+		if (last != null && now - last < PublicConfig.get().chatCooldownMs) {
+			sender.sendSystemMessage(Component.literal("[numen-public] 说得太快了，稍等一下再发"));
+			return;
+		}
+		LAST.put(sender.getUUID(), now);
+		MinecraftServer server = sender.level().getServer();
+		String name = sender.getGameProfile().name();
+		if (!deliver(server, sender, name, text, true)) {
+			sender.sendSystemMessage(Component.literal("[numen-public] 公共 AI 现在不在世界里"));
+			return;
+		}
+		NumenPlayer bot = PublicBot.body(server);
+		String botName = bot != null ? bot.getName().getString() : PublicConfig.get().botName;
+		int max = PublicConfig.get().maxMessageChars;
+		String shown = text.length() > max ? text.substring(0, max) + "…" : text;
+		Component echo = Component.literal("[面板] <" + name + "> @" + botName + " " + shown).withStyle(ChatFormatting.GRAY);
+		for (ServerPlayer p : server.getPlayerList().getPlayers()) {
+			if (!(p instanceof NumenPlayer)) {
+				p.sendSystemMessage(echo);
+			}
+		}
+		server.sendSystemMessage(echo);
 	}
 
 	/**

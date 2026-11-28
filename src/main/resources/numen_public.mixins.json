@@ -5,7 +5,11 @@
   "compatibilityLevel": "JAVA_21",
   "mixins": [
     "OwnerPresenceMixin",
-    "CompanionsSummonForMixin"
+    "CompanionsSummonForMixin",
+    "CompanionsRosterMixin",
+    "RepliesMixin",
+    "OwnerInputsMixin",
+    "RequestStatePayloadMixin"
   ],
   "injectors": {
     "defaultRequire": 1

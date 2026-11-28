@@ -29,6 +29,10 @@ public final class PublicConfig {
 	public boolean broadcastReplies = true;
 	/** 非 OP 是否允许召唤个人伙伴。 */
 	public boolean allowPersonalCompanions = false;
+	/** 谁能在 numen 面板（N 工作台 / Y 对话框）里看公共 AI 的思考过程：all / ops / none。需要客户端装 numen。 */
+	public String shareThinking = "all";
+	/** 在面板里对公共 AI 打字时，是否当作公屏点名交给它（并在公屏回显）。 */
+	public boolean panelChat = true;
 
 	private static PublicConfig current = new PublicConfig();
 
@@ -47,6 +51,11 @@ public final class PublicConfig {
 		}
 		current = loaded == null ? new PublicConfig() : loaded;
 		current.initiative = Math.max(1, Math.min(10, current.initiative));
+		String share = current.shareThinking == null ? "" : current.shareThinking.strip().toLowerCase(java.util.Locale.ROOT);
+		current.shareThinking = switch (share) {
+			case "all", "ops", "none" -> share;
+			default -> "all";
+		};
 		try {
 			Files.writeString(FILE, GSON.toJson(current), StandardCharsets.UTF_8);
 		} catch (IOException e) {
