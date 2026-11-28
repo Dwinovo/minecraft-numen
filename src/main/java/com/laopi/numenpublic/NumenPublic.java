@@ -7,6 +7,7 @@ import com.dwinovo.numen.api.entity.Companions;
 import com.dwinovo.numen.api.entity.NumenPlayer;
 import com.dwinovo.numen.api.plugin.PluginRoster;
 import com.mojang.brigadier.CommandDispatcher;
+import com.mojang.brigadier.arguments.StringArgumentType;
 import java.util.Map;
 import java.util.UUID;
 import net.fabricmc.api.ModInitializer;
@@ -20,7 +21,9 @@ import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.phys.Vec3;
 import net.minecraft.server.permissions.Permission.HasCommandLevel;
 import net.minecraft.server.permissions.PermissionLevel;
 import org.slf4j.Logger;
@@ -100,10 +103,24 @@ public final class NumenPublic implements ModInitializer {
 			.requires(NumenPublic::isGameMaster)
 			.then(Commands.literal("setup").executes(ctx -> {
 				CommandSourceStack src = ctx.getSource();
-				ServerPlayer player = src.getPlayerOrException();
-				PublicBot.setup(src.getServer(), player.level(), player.position(), msg -> src.sendSuccess(() -> msg, true));
+				// 玩家执行：在玩家位置；控制台执行：在主世界出生点
+				ServerPlayer player = src.getPlayer();
+				ServerLevel level = player != null ? player.level() : src.getServer().overworld();
+				Vec3 at = player != null ? player.position() : Vec3.atBottomCenterOf(level.getRespawnData().pos());
+				PublicBot.setup(src.getServer(), level, at, msg -> src.sendSuccess(() -> msg, true));
 				return 1;
 			}))
+			.then(Commands.literal("ask").then(Commands.argument("text", StringArgumentType.greedyString()).executes(ctx -> {
+				CommandSourceStack src = ctx.getSource();
+				String text = StringArgumentType.getString(ctx, "text");
+				boolean ok = PublicChat.deliver(src.getServer(), src.getPlayer(), src.getTextName(), text, true);
+				if (ok) {
+					src.sendSuccess(() -> Component.literal("[numen-public] 已交给公共 AI"), false);
+				} else {
+					src.sendFailure(Component.literal("[numen-public] 公共 AI 不在世界里"));
+				}
+				return ok ? 1 : 0;
+			})))
 			.then(Commands.literal("status").executes(ctx -> {
 				CommandSourceStack src = ctx.getSource();
 				MinecraftServer server = src.getServer();

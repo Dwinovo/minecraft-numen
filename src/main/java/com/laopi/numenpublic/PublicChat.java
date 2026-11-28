@@ -25,46 +25,56 @@ public final class PublicChat {
 		if (sender == null || sender instanceof NumenPlayer) {
 			return;
 		}
-		MinecraftServer server = sender.level().getServer();
-		NumenPlayer bot = PublicBot.body(server);
-		if (bot == null || bot.isRemoved() || bot.isDeadOrDying()) {
-			return;
-		}
-		String text = message.signedContent().strip();
-		if (text.isEmpty()) {
-			return;
-		}
-
-		PublicConfig cfg = PublicConfig.get();
 		long now = System.currentTimeMillis();
 		Long last = LAST.get(sender.getUUID());
-		if (last != null && now - last < cfg.chatCooldownMs) {
+		if (last != null && now - last < PublicConfig.get().chatCooldownMs) {
 			return;
 		}
 		LAST.put(sender.getUUID(), now);
+		deliver(sender.level().getServer(), sender, sender.getGameProfile().name(), message.signedContent(), false);
+	}
 
+	/**
+	 * 把一句话作为 public_chat 交给公共 AI。
+	 * @param sender 说话的玩家，控制台为 null
+	 * @param forceMention 强制按“点名”处理（/numenpublic ask 用）
+	 * @return 是否送达
+	 */
+	public static boolean deliver(MinecraftServer server, ServerPlayer sender, String fromName, String raw, boolean forceMention) {
+		NumenPlayer bot = PublicBot.body(server);
+		if (bot == null || bot.isRemoved() || bot.isDeadOrDying() || raw == null) {
+			return false;
+		}
+		String text = raw.strip();
+		if (text.isEmpty()) {
+			return false;
+		}
+		PublicConfig cfg = PublicConfig.get();
 		if (text.length() > cfg.maxMessageChars) {
 			text = text.substring(0, cfg.maxMessageChars) + "…";
 		}
 
-		String botName = bot.getName().getString();
-		boolean mentioned = mentions(text, botName);
+		boolean mentioned = forceMention || mentions(text, bot.getName().getString());
 
 		Map<String, String> attrs = new LinkedHashMap<>();
-		attrs.put("from", sender.getGameProfile().name());
-		attrs.put("id", "player@" + EntityLabel.code(sender.getUUID()));
-		attrs.put("dimension", sender.level().dimension().identifier().toString());
-		attrs.put("pos", sender.getBlockX() + "," + sender.getBlockY() + "," + sender.getBlockZ());
-		if (sender.level() == bot.level()) {
-			attrs.put("distance", String.valueOf(Math.round(sender.distanceTo(bot))));
+		attrs.put("from", fromName);
+		if (sender != null) {
+			attrs.put("id", "player@" + EntityLabel.code(sender.getUUID()));
+			attrs.put("dimension", sender.level().dimension().identifier().toString());
+			attrs.put("pos", sender.getBlockX() + "," + sender.getBlockY() + "," + sender.getBlockZ());
+			if (sender.level() == bot.level()) {
+				attrs.put("distance", String.valueOf(Math.round(sender.distanceTo(bot))));
+			}
 		}
 		attrs.put("mentioned", String.valueOf(mentioned));
 
 		try {
 			// 点名的消息打断正在跑的脚本（身体上的任务继续），闲聊只排队等下一轮
 			NumenEvents.emit(bot, EVENT, attrs, text, mentioned);
+			return true;
 		} catch (RuntimeException e) {
 			NumenPublic.LOG.warn("[numen-public] 转交公屏消息失败", e);
+			return false;
 		}
 	}
 

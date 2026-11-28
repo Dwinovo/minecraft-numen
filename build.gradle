@@ -13,6 +13,16 @@ dependencies {
 
 	// numen 由服务器提供，这里只用于编译
 	compileOnly files('libs/numen-fabric-26.3-0.1.5.jar', 'libs/numen_api-fabric-26.3-0.1.5.jar')
+	// 仅本地 runServer 测试用，不会打进产物
+	localRuntime files('libs/numen-fabric-26.3-0.1.5.jar')
+}
+
+loom {
+	runs {
+		server {
+			runDir = 'run'
+		}
+	}
 }
 
 processResources {
