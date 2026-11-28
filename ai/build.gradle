@@ -60,14 +60,15 @@ test {
     useJUnitPlatform()
 }
 
-// 手动更新随包的 models.dev 快照:联网拉 api.json、裁剪、写回资源文件,更新后自己提交。
-// 普通构建不联网。需要代理时 -PmodelsProxy=127.0.0.1:7890。
+// 手动更新随包的 models.dev 快照与各家标志:联网拉 api.json、裁剪、写回资源文件,再把每家的标志拉进
+// numen_provider_logos/,更新后自己提交。普通构建不联网。需要代理时 -PmodelsProxy=127.0.0.1:7890。
 tasks.register('updateModelsSnapshot', JavaExec) {
     group = 'numen'
-    description = 'Fetch models.dev and rewrite src/main/resources/numen_models_snapshot.json'
+    description = 'Fetch models.dev and rewrite src/main/resources/numen_models_snapshot.json and numen_provider_logos/'
     classpath = sourceSets.main.runtimeClasspath
     mainClass = 'com.dwinovo.numen.api.agent.catalog.SnapshotUpdate'
     args = [file('src/main/resources/numen_models_snapshot.json').absolutePath,
+            file('src/main/resources/numen_provider_logos').absolutePath,
             providers.gradleProperty('modelsProxy').getOrElse('')]
 }
 
