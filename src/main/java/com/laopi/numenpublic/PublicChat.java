@@ -72,7 +72,7 @@ public final class PublicChat {
 	/**
 	 * 把一句话作为 public_chat 交给公共 AI。
 	 * @param sender 说话的玩家，控制台为 null
-	 * @param forceMention 强制按“点名”处理（/numenpublic ask 用）
+	 * @param forceMention 强制按“点名”处理（/zbot ask 用）
 	 * @return 是否送达
 	 */
 	public static boolean deliver(MinecraftServer server, ServerPlayer sender, String fromName, String raw, boolean forceMention) {
@@ -102,12 +102,6 @@ public final class PublicChat {
 			}
 		}
 		attrs.put("mentioned", String.valueOf(mentioned));
-
-		// 被叫停后只有 /numenpublic resume 能恢复；消息照常排队，恢复后一并处理。点名的人给个提示，免得以为它坏了
-		if (mentioned && sender != null && PublicControl.stopped(server)) {
-			sender.sendSystemMessage(Component.literal("[numen-public] " + bot.getName().getString()
-				+ " 已被叫停，你的话已记下，OP 执行 /numenpublic resume 后它会处理").withStyle(ChatFormatting.GRAY));
-		}
 
 		try {
 			// 点名的消息打断正在跑的脚本（身体上的任务继续），闲聊只排队等下一轮

@@ -1,13 +1,15 @@
 package com.laopi.numenpublic.mixin;
 
+import com.dwinovo.numen.api.agent.inbox.EventQueue;
 import com.dwinovo.numen.api.agent.loop.AgentLoop;
 import com.dwinovo.numen.api.agent.loop.Hold;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.gen.Accessor;
 import org.spongepowered.asm.mixin.gen.Invoker;
 
 /**
- * numen 的“主人叫停”只能被主人开口解除，公共 AI 的主人是虚拟账号、永远不会开口，
- * 所以这里直接调用内部的 release，让玩家点名或 /numenpublic resume 时能恢复。
+ * /zbot stop 用：numen 的“主人叫停”会停在 OWNER_STOP，只能由主人开口解除；
+ * 公共 AI 的主人是虚拟账号，所以叫停后这里直接解除，并清掉排队消息，让它回到空闲、等下一句话。
  */
 @Mixin(value = AgentLoop.class, remap = false)
 public interface AgentLoopInvoker {
@@ -16,4 +18,7 @@ public interface AgentLoopInvoker {
 
 	@Invoker("announceHold")
 	void numenPublic$announceHold();
+
+	@Accessor("inbox")
+	EventQueue numenPublic$inbox();
 }

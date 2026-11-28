@@ -211,7 +211,7 @@ public final class PublicPanel {
 		}
 		if (input instanceof OwnerInput.Stop stop && botConversation.equals(stop.conversation())) {
 			// 面板停止按钮不再叫停，统一用命令
-			player.sendSystemMessage(Component.literal("[numen-public] 面板按钮不能叫停公共 AI，OP 请用 /numenpublic stop [原因]"));
+			player.sendSystemMessage(Component.literal("[zbot] 面板按钮不能打断公共 AI，OP 请用 /zbot stop [原因]"));
 			return true;
 		}
 		return false;
