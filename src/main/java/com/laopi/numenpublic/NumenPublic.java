@@ -10,7 +10,8 @@ import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import java.util.Map;
 import java.util.UUID;
-import net.fabricmc.api.ModInitializer;
+import net.fabricmc.api.DedicatedServerModInitializer;
+import net.fabricmc.loader.api.FabricLoader;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
@@ -29,9 +30,11 @@ import net.minecraft.server.permissions.PermissionLevel;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-public final class NumenPublic implements ModInitializer {
-	public static final String MOD_ID = "numen_public";
+/** 公共 AI 的服务端逻辑，只在专用服务器上运行（客户端装同一个 jar 时不会执行，也不需要 numen）。 */
+public final class NumenPublic implements DedicatedServerModInitializer {
+	public static final String MOD_ID = NumenPublicCommon.MOD_ID;
 	public static final Logger LOG = LoggerFactory.getLogger(MOD_ID);
+	private static final String NUMEN_VERSION = "0.1.5";
 
 	/** 每轮请求附在 AI 身体状态里的说明，让它知道自己是公共的。 */
 	private static final String PUBLIC_ROLE = String.join("\n",
@@ -40,11 +43,16 @@ public final class NumenPublic implements ModInitializer {
 		"玩家在公屏说的每句话都会以 <event kind=\"public_chat\" from=\"玩家名\" id=\"player@xxxxxx\" pos=\"x,y,z\" ...> 到达；mentioned=\"true\" 表示在叫你。",
 		"你说出的文字会显示在公屏上，所有人都能看到；回答时点名对方（例如“Steve，……”）。玩家之间的闲聊与你无关时可以不说话。",
 		"多人同时提要求时由你安排先后，告诉大家你的安排；需要跟随或给某个玩家东西时，用事件里的 id（例如 numen.move.follow(\"player@xxxxxx\")、先 numen.scan.entities 找到他再给）。",
-		"任何玩家都能右键你直接打开背包存取物品，所以背包内容可能被别人改动；动手前以实际背包为准。",
+		"任何玩家都能右键你直接打开背包存取物品、给你穿脱盔甲、换副手、切换你主手拿的快捷栏格子，所以背包和装备可能被别人改动；动手前以实际背包和装备为准，玩家给你穿上的装备不要随意脱掉。",
 		"</public_role>");
 
 	@Override
-	public void onInitialize() {
+	public void onInitializeServer() {
+		String numenVersion = FabricLoader.getInstance().getModContainer("numen")
+			.map(m -> m.getMetadata().getVersion().getFriendlyString()).orElse(null);
+		if (!NUMEN_VERSION.equals(numenVersion)) {
+			throw new IllegalStateException("numen_public 服务端需要 numen " + NUMEN_VERSION + "，当前为 " + numenVersion);
+		}
 		PublicConfig.load();
 
 		NumenPlugins.register(MOD_ID, PluginRoster.Unloading.NEEDS_RESTART, numen -> {
