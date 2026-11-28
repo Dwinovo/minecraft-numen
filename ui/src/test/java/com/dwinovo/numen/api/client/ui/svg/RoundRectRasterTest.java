@@ -53,4 +53,34 @@ class RoundRectRasterTest {
             if ((p >>> 24) != 0) assertEquals(0xFFFFFF, p & 0xFFFFFF);
         }
     }
+
+    /** 界面里用到的半径(1 到 16 个单位)在界面缩放 2、2.25、2.5 下换成的物理半径,每一张都要对。 */
+    @Test
+    void everyRadiusTheUiUsesBakesCleanly() {
+        for (float scale : new float[] {2f, 2.25f, 2.5f}) {
+            for (int units = 1; units <= 16; units++) {
+                int r = (int) Math.ceil(units * scale - 1e-4);
+                for (int stroke : new int[] {0, 1, 2}) {
+                    int side = RoundRectRaster.side(r);
+                    int[] px = RoundRectRaster.bake(r, stroke);
+                    String at = "radius " + units + " units at " + scale + " (" + r + " px), stroke " + stroke;
+                    assertEquals(side * side, px.length, at);
+                    for (int y = 0; y < side; y++) {
+                        for (int x = 0; x < side; x++) {
+                            int p = px[y * side + x];
+                            assertEquals(0xFFFFFF, p & 0xFFFFFF, at + ": every texel is white, so filtering never darkens the edge");
+                            assertEquals(alpha(px, side, x, y), alpha(px, side, side - 1 - x, y), at + ": symmetric left to right");
+                            assertEquals(alpha(px, side, x, y), alpha(px, side, x, side - 1 - y), at + ": symmetric top to bottom");
+                        }
+                    }
+                    if (r >= 3) {
+                        assertTrue(alpha(px, side, RoundRectRaster.PAD, RoundRectRaster.PAD) < 40, at + ": corner cut away");
+                    }
+                    int mid = side / 2;
+                    assertEquals(255, alpha(px, side, mid, RoundRectRaster.PAD), at + ": top edge reaches the rim");
+                    assertEquals(stroke == 0 ? 255 : 0, alpha(px, side, mid, mid), at + ": middle");
+                }
+            }
+        }
+    }
 }

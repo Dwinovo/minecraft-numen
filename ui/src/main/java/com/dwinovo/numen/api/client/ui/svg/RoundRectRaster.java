@@ -29,7 +29,7 @@ public final class RoundRectRaster {
     /**
      * @param radius 圆角半径(物理像素,至少 1)
      * @param stroke 0 = 实心;大于 0 = 只有这么宽的环(物理像素)
-     * @return {@code side(radius)²} 个非预乘 ARGB 像素,行优先,RGB 全白
+     * @return {@code side(radius)²} 个非预乘 ARGB 像素,行优先,RGB 全白(含全透明的像素)
      */
     public static int[] bake(int radius, int stroke) {
         if (radius < 1) throw new IllegalArgumentException("radius must be at least 1: " + radius);
@@ -61,7 +61,8 @@ public final class RoundRectRaster {
             int sy = Math.min(inner - 1, Math.max(0, y - PAD));
             for (int x = 0; x < side; x++) {
                 int sx = Math.min(inner - 1, Math.max(0, x - PAD));
-                out[y * side + x] = core[sy * inner + sx];
+                // 透明的像素颜色也是白:线性采样在透明与不透明之间取中间值,颜色不是白就会在边上混进一圈黑
+                out[y * side + x] = core[sy * inner + sx] | 0x00FFFFFF;
             }
         }
         return out;
