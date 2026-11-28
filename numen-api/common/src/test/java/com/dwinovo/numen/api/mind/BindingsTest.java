@@ -41,6 +41,20 @@ class BindingsTest {
     }
 
     @Test
+    void herThinkingLevelIsHerOwnAndSurvivesTheFile() {
+        Bindings written = Bindings.NONE.thinkingAt(com.dwinovo.numen.api.agent.catalog.ThinkingLevel.HIGH);
+
+        JsonObject file = json(written.toJson().toString());
+
+        assertEquals("high", file.get("thinking").getAsString());
+        assertEquals(written, Bindings.read(file, CREATOR));
+        assertTrue(Bindings.NONE.isEmpty());
+        assertTrue(!written.isEmpty(), "只有档位也要落盘");
+        assertEquals(com.dwinovo.numen.api.agent.catalog.ThinkingLevel.AUTO, Bindings.read(json("{}"), CREATOR).thinking(),
+                "旧文件没有这一项:自动");
+    }
+
+    @Test
     void aValueThatIsOnlyAnIdWasBoundByHerCreatorAndIsWrittenBackWithHim() {
         Bindings read = Bindings.read(json("{\"provider\":\"my:档案\",\"voice\":\"my:派蒙\",\"skin\":\"abc-slim\"}"), CREATOR);
 

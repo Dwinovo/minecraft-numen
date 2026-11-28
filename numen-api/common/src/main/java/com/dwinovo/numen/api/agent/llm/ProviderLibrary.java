@@ -1,5 +1,6 @@
 package com.dwinovo.numen.api.agent.llm;
 
+import com.dwinovo.numen.api.agent.catalog.ThinkingLevel;
 import com.dwinovo.numen.api.keys.Keys;
 import com.dwinovo.numen.api.library.EntryId;
 import com.dwinovo.numen.api.library.Library;
@@ -68,14 +69,14 @@ public final class ProviderLibrary {
 
     /**
      * 把档案解析成发请求要的全部,原样,不兜底:没有这个 id → 缺地址缺 key 的端点,和没填完的档案一样给出诚实的错误。
-     * 代理是逐档案的(国内外站点常需不同的走线);留空跟随全局设置。
+     * 代理是逐档案的(国内外站点常需不同的走线);留空跟随全局设置。思考档位是她自己的,由调用方给。
      */
-    public LlmEndpoint resolve(String id) {
+    public LlmEndpoint resolve(String id, ThinkingLevel level) {
         Entry entry = get(id);
         if (entry == null) {
             return catalog.unresolved();
         }
-        return catalog.resolve(entry.profile().withApiKey(keys.find(entry.profile().provider())));
+        return catalog.resolve(entry.profile().withApiKey(keys.find(entry.profile().provider())), level);
     }
 
     /** 新建档案:只有名字必填,其余可以空。重名自动加 _2 后缀。 */
@@ -132,7 +133,6 @@ public final class ProviderLibrary {
         return new ConnectionProfile(
                 strOrNull(o, "provider"), strOrNull(o, "protocol"), strOrNull(o, "model"),
                 null, strOrNull(o, "base_url"), strOrNull(o, "proxy"),
-                strOrNull(o, "reasoning_effort"),
                 o.has("ctx") && o.get("ctx").isJsonPrimitive() ? o.get("ctx").getAsInt() : 0,
                 o.has("temperature") && o.get("temperature").isJsonPrimitive()
                         ? o.get("temperature").getAsDouble() : null,
@@ -151,7 +151,6 @@ public final class ProviderLibrary {
         if (nb(p.protocol())) o.addProperty("protocol", p.protocol());
         if (nb(p.model())) o.addProperty("model", p.model());
         if (nb(p.baseUrl())) o.addProperty("base_url", p.baseUrl());
-        if (nb(p.reasoningEffort())) o.addProperty("reasoning_effort", p.reasoningEffort());
         if (nb(p.proxy())) o.addProperty("proxy", p.proxy());
         if (p.ctx() > 0) o.addProperty("ctx", p.ctx());
         if (p.temperature() != null) o.addProperty("temperature", p.temperature());

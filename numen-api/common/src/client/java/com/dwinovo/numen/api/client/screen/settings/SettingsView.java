@@ -561,8 +561,6 @@ public final class SettingsView {
         switch (s) {
             case PROVIDER -> {
                 ClientCompanions.library().ask(LibraryDesk.PROVIDER);
-                // 档案表单要的厂家名单
-                ClientCompanions.library().ask(LibraryDesk.CATALOG);
             }
             // 人设是库目录里的 .md 文件:进页先重扫,外部编辑器的修改即时可见。
             case PERSONA -> ClientCompanions.library().request(LibraryDesk.PERSONA, LibraryDesk.RELOAD, new JsonObject());

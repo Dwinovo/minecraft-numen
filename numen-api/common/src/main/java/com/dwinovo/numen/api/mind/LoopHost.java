@@ -1,5 +1,6 @@
 package com.dwinovo.numen.api.mind;
 
+import com.dwinovo.numen.api.agent.catalog.ThinkingLevel;
 import com.dwinovo.numen.api.Constants;
 import com.dwinovo.numen.api.agent.goal.GoalPrompts;
 import com.dwinovo.numen.api.agent.goal.GoalState;
@@ -244,7 +245,7 @@ public final class LoopHost implements ClientContext {
         };
         this.tools = new CompanionToolPort(companion, () -> anchor, programs, parts.tools(), this::receiptAfterCut);
         this.tokens = new TokenLedger(companion, new JsonDoc(home.file(STATS), JsonDoc.Format.of(1), home.io()));
-        this.compactor = new Compactor(companion.toString(), convo, () -> parts.mind().endpoint(bound(Slot.PROVIDER)));
+        this.compactor = new Compactor(companion.toString(), convo, () -> parts.mind().endpoint(bound(Slot.PROVIDER), bindings.thinking()));
         this.loop = new AgentLoop(companion.toString(), new Model(), tools, convo, queue, compactor, new Host());
         this.goals = new GoalSteward(companion.toString(), loop, convo, queue, body::xml, body::bodyOnFiniteTask);
         this.spoken = Spoken.panel(parts.creator());
@@ -435,7 +436,7 @@ public final class LoopHost implements ClientContext {
                 status.activity(), status.compactProgress(), status.queuedPreview(), compactProblem(), clearProblem(),
                 goal == null ? null : goal.toJson(), tokens.total(), tokens.sum(), tokens.latest(),
                 tokens.waste().missedTokens(), tokens.waste().missCount(), contextPercent(), modelWindow(),
-                shownBindings(), null, null, tools.outstanding(), convo.snapshot().size());
+                shownBindings(), bindings.thinking(), null, null, tools.outstanding(), convo.snapshot().size());
     }
 
     /** 状态里的绑定:每一项连同绑的人此刻的名字。 */
@@ -517,7 +518,7 @@ public final class LoopHost implements ClientContext {
 
     /** 与自动整理同一口径的上下文窗口,取自她绑定的档案解析出的端点;没绑是 0。 */
     public int modelWindow() {
-        return parts.mind().endpoint(bound(Slot.PROVIDER)).contextWindow();
+        return parts.mind().endpoint(bound(Slot.PROVIDER), bindings.thinking()).contextWindow();
     }
 
     /** 最近一轮的用量,给面板的命中率;累计在 {@link #tokens}。 */
@@ -846,6 +847,13 @@ public final class LoopHost implements ClientContext {
         }
     }
 
+    /** 换她的思考档位,落盘在她的家里;下一次请求生效。档位是她自己的,绑同一份档案的同伴各用各的。 */
+    public void setThinking(ThinkingLevel level) {
+        bindings = bindings.thinkingAt(level);
+        persistBinding();
+        Constants.LOG.info("[numen-mind#{}] thinking level set to {}", companion, level.id());
+    }
+
     /**
      * 库条目改了名(id 就是名字):她这一项绑的正是 {@code was} 就改指 {@code to}。
      *
@@ -951,7 +959,7 @@ public final class LoopHost implements ClientContext {
 
         @Override
         public ModelRequest turnRequest(long runId, int n) {
-            LlmEndpoint endpoint = parts.mind().endpoint(bound(Slot.PROVIDER));
+            LlmEndpoint endpoint = parts.mind().endpoint(bound(Slot.PROVIDER), bindings.thinking());
             // xml 只算一次:记下来的必须就是发出去的那一份
             String xml = body.xml();
             ModelRequest request = AgentRequestContext.turn(convo.snapshot(), xml, personaText(), catalog,
@@ -965,7 +973,7 @@ public final class LoopHost implements ClientContext {
         @Override
         public void call(ModelRequest request, CancelToken cancel, Consumer<Delta> onDelta,
                          Consumer<ModelOutcome> onDone) {
-            parts.mind().ask(bound(Slot.PROVIDER), companion, request, cancel,
+            parts.mind().ask(bound(Slot.PROVIDER), bindings.thinking(), companion, request, cancel,
                     delta -> parts.main().execute(() -> {
                         if (!cancel.isCancelled()) {
                             onDelta.accept(delta);

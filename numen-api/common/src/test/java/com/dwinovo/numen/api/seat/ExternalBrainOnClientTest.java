@@ -1,5 +1,6 @@
 package com.dwinovo.numen.api.seat;
 
+import com.dwinovo.numen.api.agent.catalog.ThinkingLevel;
 import com.dwinovo.numen.api.NumenIo;
 import com.dwinovo.numen.api.agent.http.CancelToken;
 import com.dwinovo.numen.api.agent.inbox.EventQueue;
@@ -99,12 +100,12 @@ class ExternalBrainOnClientTest {
         }
 
         @Override
-        public LlmEndpoint endpoint(Bound provider) {
+        public LlmEndpoint endpoint(Bound provider, ThinkingLevel level) {
             return LlmEndpoint.unresolved("");
         }
 
         @Override
-        public void ask(Bound provider, UUID companion, ModelRequest request, CancelToken cancel,
+        public void ask(Bound provider, ThinkingLevel level, UUID companion, ModelRequest request, CancelToken cancel,
                         Consumer<ModelPort.Delta> onDelta, Consumer<ModelOutcome> onDone) {
             asked.add(request);
             ModelOutcome reply = replies.poll();

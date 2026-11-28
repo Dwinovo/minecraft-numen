@@ -2,11 +2,9 @@ package com.dwinovo.numen.api.client.screen.settings;
 
 import com.dwinovo.numen.api.mind.LibraryDesk;
 import com.dwinovo.numen.api.agent.catalog.Api;
-import com.dwinovo.numen.api.agent.catalog.ThinkingLevel;
 import com.dwinovo.numen.api.agent.llm.ConnectionProfile;
 import com.dwinovo.numen.api.agent.llm.EndpointResolver;
 import com.dwinovo.numen.api.agent.llm.ProviderLibrary;
-import com.dwinovo.numen.api.agent.provider.ThinkingPlan;
 import com.dwinovo.numen.api.owner.Libraries;
 import com.dwinovo.numen.api.client.agent.CauseWords;
 import com.dwinovo.numen.api.client.agent.LatestReply;
@@ -63,7 +61,6 @@ public final class ProfileFormPanel {
         public String model = "";
         public String apiKey = "";
         public String baseUrl = "";
-        public String reasoningEffort = "";
         /** 上下文长度(tokens);空 = 按型号目录自动。 */
         public String ctx = "";
         public String proxy = "";
@@ -85,7 +82,6 @@ public final class ProfileFormPanel {
             d.model = nz(p.model());
             d.apiKey = nz(p.apiKey());
             d.baseUrl = nz(p.baseUrl());
-            d.reasoningEffort = nz(p.reasoningEffort());
             d.ctx = p.ctx() > 0 ? String.valueOf(p.ctx()) : "";
             d.proxy = nz(p.proxy());
             d.protocol = nz(p.protocol());
@@ -98,7 +94,7 @@ public final class ProfileFormPanel {
         }
 
         public ConnectionProfile toProfile() {
-            return new ConnectionProfile(provider, protocol, model, apiKey, baseUrl, proxy, reasoningEffort,
+            return new ConnectionProfile(provider, protocol, model, apiKey, baseUrl, proxy,
                     parseCount(ctx), parseTemperature(temperature), parseCount(maxTokens), compat,
                     parseCount(reserveTokens), parseCount(keepRecentTokens));
         }
@@ -152,14 +148,13 @@ public final class ProfileFormPanel {
     private boolean checking;
     /** 检测的答复按请求号交回,只认最近一次发的那个(表单重开后,旧的答复也不认)。 */
     private final LatestReply checkReply = new LatestReply();
-    private List<ThinkingLevel> thinkingLevels = List.of(ThinkingLevel.AUTO);
 
-    /** 服务端对目录问题的最近一次答案(厂家、草稿解析出的端点)。 */
+    /** 本表单自己问的目录问题的答案(厂家、草稿解析出的端点)。 */
     private ClientLibraries.CatalogAnswer answer = ClientLibraries.CatalogAnswer.EMPTY;
     /** 目录问题的答复按请求号交回,只认最近一次问的那个,更早的答复让位给它。 */
     private final LatestReply askReply = new LatestReply();
-    /** 最近一次问的答复到了,还没换上。 */
-    private boolean answerArrived = true;
+    /** 最近一次问的答复到了,还没换上;没有是 {@code null}。 */
+    private ClientLibraries.CatalogAnswer arrived;
     /** 当前厂家的全部型号:问时要了才有;{@link #modelsFor} 是它们属于哪个厂家,{@link #modelsAsked} 是已经在要的那个厂家。 */
     private List<ClientLibraries.CatalogModel> models = List.of();
     private String modelsFor = "";
@@ -267,25 +262,6 @@ public final class ProfileFormPanel {
         keyField.setBounds(x, ry, w, NumenStyle.CONTROL_H);
         ry += NumenStyle.ROW_PITCH;
 
-        // 单一自适应思考控件:列哪几档、每档右边的说明都来自解析出的端点的思考计划——请求体写的也是它,
-        // 所以选得到的每一档都真会改变请求。计划里只剩自动(型号不支持、手填的型号、这个端点发不出)时整栏不出。
-        ClientLibraries.Preview preview = answer.preview();
-        thinkingLevels = preview == null ? List.of(ThinkingLevel.AUTO)
-                : preview.steps().stream().map(ThinkingPlan.Step::level).toList();
-        if (preview != null && !preview.autoOnly()) {
-            ry = label(x, ry, ModLanguageData.Keys.GUI_PROVIDERS_THINKING);
-            List<String> levelNames = new ArrayList<>();
-            List<String> levelNotes = new ArrayList<>();
-            for (ThinkingPlan.Step step : preview.steps()) {
-                levelNames.add(levelLabel(step));
-                levelNotes.add(levelNote(step.wire()));
-            }
-            Dropdown thinking = ui.add(new Dropdown(levelNames, thinkingLevels.indexOf(preview.effective()),
-                    this::onThinkingPicked).details(levelNotes));
-            thinking.setBounds(x, ry, Math.min(w, 260), NumenStyle.CONTROL_H);
-            ry += NumenStyle.ROW_PITCH;
-        }
-
         Disclosure adv = ui.add(new Disclosure(t("numen.brain.advanced"), advanced));
         adv.setBounds(x, ry, w, NumenStyle.CONTROL_H);
         baseH = ry + NumenStyle.CONTROL_H - y;
@@ -357,12 +333,12 @@ public final class ProfileFormPanel {
 
     /** 服务端答了最近一次目录问题:换上它,型号随之更新。答案和原来不同才返回 {@code true}(要重排)。 */
     private boolean pollAnswer() {
-        if (!answerArrived) {
+        if (arrived == null) {
             return false;
         }
-        answerArrived = false;
         ClientLibraries.CatalogAnswer before = answer;
-        answer = ClientLibraries.catalog();
+        answer = arrived;
+        arrived = null;
         if (answer.models() != null) {
             models = answer.models();
             modelsFor = answer.modelsFor();
@@ -389,11 +365,7 @@ public final class ProfileFormPanel {
         JsonObject body = new JsonObject();
         body.add("draft", ProviderLibrary.profileToJson(profile));
         body.addProperty("models", wantModels);
-        ClientCompanions.library().request(LibraryDesk.CATALOG, Libraries.LIST, body, askReply.take(reply -> {
-            if (reply.ok()) {
-                answerArrived = true;
-            }
-        }));
+        ClientCompanions.library().request(LibraryDesk.CATALOG, Libraries.LIST, body, askReply.take(ClientLibraries.catalogReply(a -> arrived = a)));
     }
 
     // ---- 宿主转发面 ----
@@ -507,7 +479,6 @@ public final class ProfileFormPanel {
         draft.compat = null;
         ClientLibraries.Vendor vendor = vendor(vendorId);
         draft.model = vendor == null ? "" : vendor.defaultModel();
-        draft.reasoningEffort = "";
         draft.baseUrl = "";
     }
 
@@ -623,7 +594,6 @@ public final class ProfileFormPanel {
         }, free, item -> {
             if (item.id().equals(draft.model)) return;
             draft.model = item.id();
-            draft.reasoningEffort = "";
             relayout();
         });
     }
@@ -651,37 +621,6 @@ public final class ProfileFormPanel {
             if (f != null && f.toLowerCase(Locale.ROOT).contains(lowerQuery)) return true;
         }
         return false;
-    }
-
-    // ---- 思考 ----
-
-    private static String levelLabel(ThinkingPlan.Step step) {
-        if (step.wire().kind() == ThinkingPlan.Wire.Kind.ON) return t(ModLanguageData.Keys.GUI_PROVIDERS_THINKING_ON);
-        return t(switch (step.level()) {
-            case AUTO -> ModLanguageData.Keys.GUI_PROVIDERS_THINKING_AUTO;
-            case OFF -> ModLanguageData.Keys.GUI_PROVIDERS_THINKING_OFF;
-            case LOW -> ModLanguageData.Keys.GUI_PROVIDERS_EFFORT_LOW;
-            case MEDIUM -> ModLanguageData.Keys.GUI_PROVIDERS_EFFORT_MEDIUM;
-            case HIGH -> ModLanguageData.Keys.GUI_PROVIDERS_EFFORT_HIGH;
-            case MAX -> ModLanguageData.Keys.GUI_PROVIDERS_EFFORT_MAX;
-        });
-    }
-
-    /** 一档右边的灰色说明,取自思考计划给出的“实际会发什么”。 */
-    private static String levelNote(ThinkingPlan.Wire wire) {
-        return switch (wire.kind()) {
-            case AUTO -> t(ModLanguageData.Keys.GUI_PROVIDERS_NOTE_AUTO);
-            case OFF -> t(ModLanguageData.Keys.GUI_PROVIDERS_NOTE_OFF);
-            case ON -> t(ModLanguageData.Keys.GUI_PROVIDERS_NOTE_ON);
-            case EFFORT -> t(ModLanguageData.Keys.GUI_PROVIDERS_NOTE_EFFORT, wire.effort());
-            case BUDGET -> t(ModLanguageData.Keys.GUI_PROVIDERS_NOTE_BUDGET, wire.tokens());
-        };
-    }
-
-    private void onThinkingPicked(int index) {
-        if (index >= 0 && index < thinkingLevels.size()) {
-            draft.reasoningEffort = thinkingLevels.get(index).id();
-        }
     }
 
     private static String nz(String s) { return s == null ? "" : s; }

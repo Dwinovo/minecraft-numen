@@ -1,5 +1,6 @@
 package com.dwinovo.numen.api.mind;
 
+import com.dwinovo.numen.api.agent.catalog.ThinkingLevel;
 import com.dwinovo.numen.api.Constants;
 import com.dwinovo.numen.api.agent.http.CancelToken;
 import com.dwinovo.numen.api.agent.llm.LlmEndpoint;
@@ -47,15 +48,15 @@ public final class LlmMind implements Mind {
         if (library.key(id) == null) {
             return Cause.of(Cause.NO_KEY, library.get(id).name());
         }
-        if (!library.resolve(id).hasUrl()) {
+        if (!library.resolve(id, ThinkingLevel.AUTO).hasUrl()) {
             return Cause.of(Cause.NO_URL, library.get(id).name());
         }
         return null;
     }
 
     @Override
-    public LlmEndpoint endpoint(Bound provider) {
-        return provider == null ? catalog.unresolved() : providers.get().resolve(provider.id().toString());
+    public LlmEndpoint endpoint(Bound provider, ThinkingLevel level) {
+        return provider == null ? catalog.unresolved() : providers.get().resolve(provider.id().toString(), level);
     }
 
     /**
@@ -63,11 +64,11 @@ public final class LlmMind implements Mind {
      * 同步抛出去的话,内核会永远等在 MODEL。
      */
     @Override
-    public void ask(Bound provider, UUID companion, ModelRequest request, CancelToken cancel,
+    public void ask(Bound provider, ThinkingLevel level, UUID companion, ModelRequest request, CancelToken cancel,
                     Consumer<ModelPort.Delta> onDelta, Consumer<ModelOutcome> onDone) {
         CompletableFuture<NumenLlmClient.ChatResult> result;
         try {
-            result = NumenLlmClient.forEndpoint(endpoint(provider)).chatStreaming(request.messages(),
+            result = NumenLlmClient.forEndpoint(endpoint(provider, level)).chatStreaming(request.messages(),
                     request.tools(), request.systemPrompt(), companion.toString(), cancel, delta -> {
                         if (!cancel.isCancelled()) {
                             onDelta.accept(new ModelPort.Delta(delta.content(), delta.reasoning()));

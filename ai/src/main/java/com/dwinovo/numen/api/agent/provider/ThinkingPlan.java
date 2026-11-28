@@ -45,6 +45,18 @@ public final class ThinkingPlan {
         this.steps = List.copyOf(steps);
     }
 
+    /**
+     * 按已经算好的各档重建计划(客户端拿到的是服务端算好的档位表):第一档永远是自动,传进来的里没有它就补上。
+     */
+    public static ThinkingPlan ofSteps(List<Step> given) {
+        List<Step> steps = new ArrayList<>();
+        if (given.isEmpty() || given.get(0).level() != ThinkingLevel.AUTO) {
+            steps.add(new Step(ThinkingLevel.AUTO, Wire.AUTO));
+        }
+        steps.addAll(given);
+        return new ThinkingPlan(steps);
+    }
+
     /** 这个型号在这套兼容项下的思考计划。 */
     public static ThinkingPlan of(ThinkingTable table, Compat compat) {
         List<Step> steps = new ArrayList<>();

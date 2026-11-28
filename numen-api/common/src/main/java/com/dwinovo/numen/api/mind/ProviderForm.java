@@ -90,7 +90,7 @@ public final class ProviderForm {
         if (key.isBlank()) {
             return CompletableFuture.completedFuture(state(STATE_NEED_KEY));
         }
-        LlmEndpoint endpoint = catalog.resolve(profile.withApiKey(key).withReasoningEffort("auto"));
+        LlmEndpoint endpoint = catalog.resolve(profile.withApiKey(key), ThinkingLevel.AUTO);
         if (!endpoint.hasUrl()) {
             return CompletableFuture.completedFuture(state(STATE_NEED_URL));
         }
@@ -154,7 +154,7 @@ public final class ProviderForm {
 
     /** 草稿现在对应的端点,不含地址覆盖:目录给的缺省地址、型号能力、思考计划(每档实际会发什么)。 */
     private static JsonObject preview(ModelCatalog catalog, ConnectionProfile profile) {
-        LlmEndpoint endpoint = catalog.resolve(profile.withBaseUrl(""));
+        LlmEndpoint endpoint = catalog.resolve(profile.withBaseUrl(""), ThinkingLevel.AUTO);
         ThinkingPlan plan = endpoint.thinkingPlan();
         JsonObject o = new JsonObject();
         o.addProperty("baseUrl", endpoint.baseUrl());
@@ -171,7 +171,6 @@ public final class ProviderForm {
             steps.add(s);
         }
         o.add("steps", steps);
-        o.addProperty("effective", plan.effective(ThinkingLevel.byId(profile.reasoningEffort())).id());
         return o;
     }
 }

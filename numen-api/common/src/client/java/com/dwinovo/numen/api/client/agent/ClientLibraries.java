@@ -202,10 +202,9 @@ public final class ClientLibraries {
     /**
      * 一份草稿在服务端解析出的端点(不含地址覆盖)。
      *
-     * @param steps     可选的思考档位与每档实际会发什么,第一个永远是自动
-     * @param effective 草稿选的档位在这个计划里生效的那一档
+     * @param steps 这个型号可选的思考档位与每档实际会发什么,第一个永远是自动
      */
-    public record Preview(String baseUrl, int contextWindow, List<ThinkingPlan.Step> steps, ThinkingLevel effective) {
+    public record Preview(String baseUrl, int contextWindow, List<ThinkingPlan.Step> steps) {
 
         /** 只有自动:这个型号在这个端点上没有可控的思考。 */
         public boolean autoOnly() {
@@ -222,10 +221,18 @@ public final class ClientLibraries {
         public static final CatalogAnswer EMPTY = new CatalogAnswer(List.of(), null, "", null);
     }
 
-    /** 服务端对目录问题的最近一次答案;还没答过是 {@link CatalogAnswer#EMPTY}。 */
-    public static CatalogAnswer catalog() {
-        JsonArray answers = entries(LibraryDesk.CATALOG);
-        return answers.isEmpty() ? CatalogAnswer.EMPTY : catalogOf(answers.get(0).getAsJsonObject());
+    /**
+     * 给一次目录问题({@code LibraryDesk.CATALOG} 的专有请求)配的答复处理:答复回来、办成了,就把<b>这一次请求</b>的答案交给
+     * {@code onAnswer}。库表一次只放一份答案,但答复是按请求号回的,服务端写完表才答复——所以在答复里读到的就是问的那一处自己的答案,
+     * 各处各取各的,不去读"最近一次"。
+     */
+    public static java.util.function.Consumer<LibraryTables.Reply> catalogReply(java.util.function.Consumer<CatalogAnswer> onAnswer) {
+        return reply -> {
+            if (reply.ok()) {
+                JsonArray answers = entries(LibraryDesk.CATALOG);
+                onAnswer.accept(answers.isEmpty() ? CatalogAnswer.EMPTY : catalogOf(answers.get(0).getAsJsonObject()));
+            }
+        };
     }
 
     /** 服务端写的一份目录答案读成记录(编解码只这一对:{@code ProviderForm#answer} 与这里)。 */
@@ -257,8 +264,7 @@ public final class ClientLibraries {
                 steps.add(new ThinkingPlan.Step(ThinkingLevel.byId(text(s, "level")), new ThinkingPlan.Wire(
                         ThinkingPlan.Wire.Kind.valueOf(text(s, "wire")), text(s, "effort"), s.get("tokens").getAsInt())));
             }
-            preview = new Preview(text(p, "baseUrl"), p.get("contextWindow").getAsInt(), List.copyOf(steps),
-                    ThinkingLevel.byId(text(p, "effective")));
+            preview = new Preview(text(p, "baseUrl"), p.get("contextWindow").getAsInt(), List.copyOf(steps));
         }
         return new CatalogAnswer(List.copyOf(vendors), models == null ? null : List.copyOf(models),
                 text(o, "modelsFor") == null ? "" : text(o, "modelsFor"), preview);

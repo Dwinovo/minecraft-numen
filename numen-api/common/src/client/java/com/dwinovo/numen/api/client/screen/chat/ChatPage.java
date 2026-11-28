@@ -3,6 +3,7 @@ package com.dwinovo.numen.api.client.screen.chat;
 import com.dwinovo.numen.api.agent.catalog.ThinkingLevel;
 import com.dwinovo.numen.api.agent.conversation.Conversation;
 import com.dwinovo.numen.api.agent.llm.ProviderLibrary;
+import com.dwinovo.numen.api.agent.provider.ThinkingPlan;
 import com.dwinovo.numen.api.client.agent.ClientCompanions;
 import com.dwinovo.numen.api.client.agent.ClientLibraries;
 import com.dwinovo.numen.api.client.agent.CompanionView;
@@ -18,6 +19,7 @@ import com.dwinovo.numen.api.client.skin.CompanionFace;
 import com.dwinovo.numen.api.client.ui.Ease;
 import com.dwinovo.numen.api.client.ui.HeadMotion;
 import com.dwinovo.numen.api.client.ui.HeadMotions;
+import com.dwinovo.numen.api.client.ui.IDrawSurface;
 import com.dwinovo.numen.api.client.ui.PanelPalette;
 import com.dwinovo.numen.api.client.ui.Tween;
 import com.dwinovo.numen.api.client.ui.mc.McDrawSurface;
@@ -185,14 +187,14 @@ public final class ChatPage {
         menus.clear();
         pill = null;
         boolean live = !host.covered();
-        McDrawSurface s = new McDrawSurface(g, font);
+        IDrawSurface s = new McDrawSurface(g, font);
 
         panel(s);
         renderSide(g, s, live ? mouseX : -1, live ? mouseY : -1, now);
         if (paneW > 0.5f) renderPane(g, s, live ? mouseX : -1, live ? mouseY : -1, now);
     }
 
-    private void panel(McDrawSurface s) {
+    private void panel(IDrawSurface s) {
         float hp = hairline();
         // 软阴影:几层渐大的半透明圆角,近似 0 10 30 的模糊
         for (int i = 6; i >= 1; i--) {
@@ -213,7 +215,7 @@ public final class ChatPage {
 
     // ---- 侧栏 ----
 
-    private void renderSide(GuiGraphics g, McDrawSurface s, int mx, int my, long now) {
+    private void renderSide(GuiGraphics g, IDrawSurface s, int mx, int my, long now) {
         float hp = hairline();
         int w = Math.round(sideW);
         float labelA = 1f - miniT.at(now);
@@ -263,7 +265,7 @@ public final class ChatPage {
                 mx, my, now, labelA, host::openSettings);
     }
 
-    private void footRow(GuiGraphics g, McDrawSurface s, String key, String icon, String label, int x, int y, int w, int mx,
+    private void footRow(GuiGraphics g, IDrawSurface s, String key, String icon, String label, int x, int y, int w, int mx,
                          int my, long now, float labelA, Runnable run) {
         boolean hot = inside(mx, my, x, y, w, FOOT_ROW_H);
         float h = hover("foot:" + key, hot, now);
@@ -280,7 +282,7 @@ public final class ChatPage {
         hits.add(new Hit(x, y, w, FOOT_ROW_H, run, mini ? label : null));
     }
 
-    private void row(GuiGraphics g, McDrawSurface s, Conversation c, int x, int y, int w, int mx, int my, long now,
+    private void row(GuiGraphics g, IDrawSurface s, Conversation c, int x, int y, int w, int mx, int my, long now,
                      float labelA) {
         boolean sel = host.current() != null && host.current().id().equals(c.id());
         boolean hot = inside(mx, my, x, y, w, ROW_H) && my >= rosterTop && my < rosterBottom;
@@ -324,7 +326,7 @@ public final class ChatPage {
     }
 
     /** 画一个会话的头像:她是立方体头(按状态转、缩、浮),群是两张叠着的脸;带状态的圈与点。 */
-    private void avatar(GuiGraphics g, McDrawSurface s, Conversation c, String key, int x, int y, int size,
+    private void avatar(GuiGraphics g, IDrawSurface s, Conversation c, String key, int x, int y, int size,
                         HeadMotion.Look look, long now) {
         UUID her = Conversations.instance().soloOf(c);
         if (her == null) {
@@ -351,7 +353,7 @@ public final class ChatPage {
         }
     }
 
-    private void group(GuiGraphics g, McDrawSurface s, Conversation c, int x, int y, int size) {
+    private void group(GuiGraphics g, IDrawSurface s, Conversation c, int x, int y, int size) {
         List<UUID> members = Conversations.instance().membersAlive(c);
         int small = Math.round(size * 0.72f);
         if (members.isEmpty()) return;
@@ -369,7 +371,7 @@ public final class ChatPage {
     public void renderPill(GuiGraphics g, int mouseX, int mouseY, long now) {
         Conversation c = host.current();
         if (c == null) return;
-        McDrawSurface s = new McDrawSurface(g, font);
+        IDrawSurface s = new McDrawSurface(g, font);
         boolean live = !host.covered();
         String name = Nb.clip(font, name(c), PILL_NAME_MAX);
         int nameW = font.width("§l" + name);
@@ -407,7 +409,7 @@ public final class ChatPage {
         hits.add(pill);
     }
 
-    private void fadeTop(McDrawSurface s) {
+    private void fadeTop(IDrawSurface s) {
         int x = mainX(), w = mainW();
         for (int i = 0; i < 8; i++) {
             float a = 1f - (i + 0.5f) / 8f;
@@ -417,7 +419,7 @@ public final class ChatPage {
 
     // ---- 她的资料面板 ----
 
-    private void renderPane(GuiGraphics g, McDrawSurface s, int mx, int my, long now) {
+    private void renderPane(GuiGraphics g, IDrawSurface s, int mx, int my, long now) {
         Conversation c = host.current();
         if (c == null) return;
         float hp = hairline();
@@ -456,7 +458,7 @@ public final class ChatPage {
     private int paneContent;
 
     /** 资料面板里的一组行:人设、模型(点开是模型列表与思考档位)、声线、权限。 */
-    private int paneRows(GuiGraphics g, McDrawSurface s, UUID her, int x, int y, int w, int mx, int my, long now) {
+    private int paneRows(GuiGraphics g, IDrawSurface s, UUID her, int x, int y, int w, int mx, int my, long now) {
         CompanionView view = ClientCompanions.getOrCreate(her);
         float hp = hairline();
         int top = y;
@@ -464,7 +466,14 @@ public final class ChatPage {
         // 先算高度:组的底色要先画
         float models = modelsT.at(now);
         List<ClientLibraries.Provider> providers = providers();
-        int listH = providers.size() * 18 + 5 + 22;
+        var bound = view.binding(Slot.PROVIDER);
+        ClientLibraries.Provider cur = bound == null ? null
+                : ClientLibraries.provider(bound.bound(), ClientCompanions.viewer());
+        // 她的档位按她绑的这个型号的思考计划解析:型号不提供的档位照 ThinkingPlan 的规矩落回自动
+        ThinkingPlan plan = planOf(cur);
+        ThinkingLevel level = plan.effective(view.thinking());
+        boolean thinks = plan.steps().size() > 1;
+        int listH = providers.size() * 18 + 5 + (thinks ? 22 : 0);
         int unfolded = Math.round(listH * Ease.sheet(1f) * models);
         int rowH = 26;
         int total = rowH * 4 + unfolded;
@@ -477,12 +486,7 @@ public final class ChatPage {
                 persona == null ? I18n.get(ModLanguageData.Keys.PANE_NONE) : persona, x, y, w, rowH, mx, my, now, false, 0f, null);
         y += rowH;
         // 模型
-        var bound = view.binding(Slot.PROVIDER);
-        ClientLibraries.Provider cur = bound == null ? null
-                : ClientLibraries.provider(bound.bound(), ClientCompanions.viewer());
-        ThinkingLevel level = cur == null || cur.full() == null ? ThinkingLevel.AUTO
-                : ThinkingLevel.byId(cur.full().profile().reasoningEffort());
-        String modelLine = cur == null ? I18n.get(ModLanguageData.Keys.PANE_NONE) : cur.name() + " · " + levelLabel(level);
+        String modelLine = cur == null ? I18n.get(ModLanguageData.Keys.PANE_NONE) : cur.name() + " · " + levelLabel(plan, level);
         s.roundRect(x + 26, y, w - 26, hp, 0f, pal.hair(), 0, 0f);
         paneRow(g, s, "model", "spark", I18n.get(ModLanguageData.Keys.PANE_MODEL), modelLine, x, y, w, rowH, mx, my, now, true,
                 models, () -> modelsOpen = !modelsOpen);
@@ -494,7 +498,7 @@ public final class ChatPage {
                 modelItem(g, s, view, p, cur, x + 3, ly, w - 6, mx, my, now);
                 ly += 18;
             }
-            thinking(g, s, cur, level, x, ly + 3, w, mx, my, now);
+            if (thinks) thinking(g, s, view, plan, level, x, ly + 3, w, mx, my, now);
             s.popScissor();
             y += unfolded;
         }
@@ -553,7 +557,7 @@ public final class ChatPage {
     }
 
     /** 一行:左边 13 的小图标格、两行字(标题、单行省略的值)、右边的箭头(模型行点开时转 90°)。 */
-    private void paneRow(GuiGraphics g, McDrawSurface s, String key, String icon, String title, String value, int x, int y,
+    private void paneRow(GuiGraphics g, IDrawSurface s, String key, String icon, String title, String value, int x, int y,
                          int w, int h, int mx, int my, long now, boolean expandable, float openT, Runnable run) {
         boolean hot = run != null && inside(mx, my, x, y, w, h) && my >= py && my < py + ph;
         float hv = hover("li:" + key, hot, now);
@@ -571,7 +575,7 @@ public final class ChatPage {
         }
     }
 
-    private void modelItem(GuiGraphics g, McDrawSurface s, CompanionView view, ClientLibraries.Provider p,
+    private void modelItem(GuiGraphics g, IDrawSurface s, CompanionView view, ClientLibraries.Provider p,
                            ClientLibraries.Provider cur, int x, int y, int w, int mx, int my, long now) {
         boolean on = cur != null && cur.id().equals(p.id());
         boolean hot = inside(mx, my, x, y, w, 18);
@@ -588,19 +592,23 @@ public final class ChatPage {
         hits.add(new Hit(x, y, w, 18, () -> view.bind(Slot.PROVIDER, p.id()), p.name()));
     }
 
-    /** 思考档位:"思考"与一排点;当前档是一颗放大的实心点,"自动"是一颗空心的圈(不发任何思考参数,所以不是实心)。 */
-    private void thinking(GuiGraphics g, McDrawSurface s, ClientLibraries.Provider cur, ThinkingLevel level, int x, int y,
-                          int w, int mx, int my, long now) {
+    /**
+     * 思考档位:"思考"与一排点,只有她绑的这个型号提供的那几档;当前档是一颗放大的实心点,"自动"是一颗空心的圈
+     * (不发任何思考参数,所以不是实心)。档位是她自己的,换它不动档案。
+     */
+    private void thinking(GuiGraphics g, IDrawSurface s, CompanionView view, ThinkingPlan plan, ThinkingLevel level, int x,
+                          int y, int w, int mx, int my, long now) {
         float hp = hairline();
         s.roundRect(x, y - 3, w, hp, 0f, pal.hair(), 0, 0f);
-        text(s, I18n.get(ModLanguageData.Keys.PANE_THINKING), x + 7, y + 4 + 1, pal.text());
-        ThinkingLevel[] all = ThinkingLevel.values();
+        text(s, I18n.get(ModLanguageData.Keys.GUI_PROVIDERS_THINKING), x + 7, y + 4 + 1, pal.text());
+        List<ThinkingPlan.Step> all = plan.steps();
         int dot = 7, gap = 2, padX = 3;
-        int boxW = all.length * dot + (all.length - 1) * gap + 2 * padX, boxH = 11;
+        int boxW = all.size() * dot + (all.size() - 1) * gap + 2 * padX, boxH = 11;
         int bx = x + w - 7 - boxW, by = y + 4 + (11 - boxH) / 2 + 1;
         s.roundRect(bx, by, boxW, boxH, 6f, pal.s1(), 0, 0f);
-        for (int i = 0; i < all.length; i++) {
-            ThinkingLevel l = all[i];
+        for (int i = 0; i < all.size(); i++) {
+            ThinkingPlan.Step step = all.get(i);
+            ThinkingLevel l = step.level();
             int dx = bx + padX + i * (dot + gap), dy = by + (boxH - dot) / 2;
             boolean on = l == level;
             boolean hot = inside(mx, my, dx - 1, dy - 1, dot + 2, dot + 2);
@@ -613,17 +621,46 @@ public final class ChatPage {
             } else {
                 s.roundRect(ox, oy, size, size, size / 2f, color, 0, 0f);
             }
-            hits.add(new Hit(dx - 1, dy - 1, dot + 2, dot + 2, () -> setThinking(cur, l), levelLabel(l)));
+            hits.add(new Hit(dx - 1, dy - 1, dot + 2, dot + 2, () -> view.setThinking(l), levelLabel(step)));
         }
     }
 
-    /** 换她这份模型档案的思考档位(档位住在档案里,绑着同一份档案的同伴一起用它)。 */
-    private static void setThinking(ClientLibraries.Provider cur, ThinkingLevel level) {
-        if (cur == null || cur.full() == null) return;
-        JsonObject body = ProviderLibrary.profileToJson(cur.full().profile().withReasoningEffort(level.id()));
-        body.addProperty("name", cur.name());
-        body.addProperty("id", cur.id());
-        ClientCompanions.library().put(LibraryDesk.PROVIDER, body);
+    /**
+     * 她绑的这个型号的思考计划;答案还没回来(或没绑)时只有"自动"。问一次、档案换了再问;答案是这一问自己的答复,
+     * 不读库表里"最近一次"。
+     */
+    private ThinkingPlan planOf(ClientLibraries.Provider cur) {
+        if (cur == null || cur.full() == null) return ThinkingPlan.ofSteps(List.of());
+        if (!cur.id().equals(previewFor)) {
+            previewFor = cur.id();
+            preview = null;
+            JsonObject body = new JsonObject();
+            body.add("draft", ProviderLibrary.profileToJson(cur.full().profile().withApiKey("").withBaseUrl("")));
+            body.addProperty("models", false);
+            String asked = cur.id();
+            ClientCompanions.library().request(LibraryDesk.CATALOG, Libraries.LIST, body,
+                    ClientLibraries.catalogReply(answer -> {
+                        // 问完之前她换了档案:这份答案不是现在要的
+                        if (asked.equals(previewFor)) preview = answer.preview();
+                    }));
+        }
+        return preview == null ? ThinkingPlan.ofSteps(List.of()) : ThinkingPlan.ofSteps(preview.steps());
+    }
+
+    private String previewFor;
+    private ClientLibraries.Preview preview;
+
+    private static String levelLabel(ThinkingPlan plan, ThinkingLevel level) {
+        for (ThinkingPlan.Step step : plan.steps()) {
+            if (step.level() == level) return levelLabel(step);
+        }
+        return levelLabel(ThinkingLevel.AUTO);
+    }
+
+    /** 一档的名字:只能开关的型号那一档叫"开"。 */
+    private static String levelLabel(ThinkingPlan.Step step) {
+        if (step.wire().kind() == ThinkingPlan.Wire.Kind.ON) return I18n.get(ModLanguageData.Keys.GUI_PROVIDERS_THINKING_ON);
+        return levelLabel(step.level());
     }
 
     private static String levelLabel(ThinkingLevel l) {
@@ -717,13 +754,13 @@ public final class ChatPage {
     }
 
     /** 文字(不带阴影);透明度太低的不画——原版字体把接近 0 的透明度当不透明。 */
-    private void text(McDrawSurface s, String text, int x, int y, int argb) {
+    private void text(IDrawSurface s, String text, int x, int y, int argb) {
         if ((argb >>> 24) < 8) return;
         s.drawText(text, x, y, argb, false);
     }
 
     /** 贴图标;{@code degrees} 不为 0 时绕图标中心转。透明度太低的不画。 */
-    private void icon(GuiGraphics g, McDrawSurface s, String name, int x, int y, int size, int argb, float degrees) {
+    private void icon(GuiGraphics g, IDrawSurface s, String name, int x, int y, int size, int argb, float degrees) {
         if ((argb >>> 24) < 4) return;
         s.drawIcon(name, x, y, size, argb, degrees);
     }

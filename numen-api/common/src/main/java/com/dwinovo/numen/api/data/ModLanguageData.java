@@ -73,11 +73,6 @@ public final class ModLanguageData {
         public static final String GUI_PROVIDERS_THINKING_OFF       = "numen.gui.providers.thinking.off";
         public static final String GUI_PROVIDERS_THINKING_ON        = "numen.gui.providers.thinking.on";
         public static final String GUI_PROVIDERS_VENDOR = "numen.gui.providers.vendor";
-        public static final String GUI_PROVIDERS_NOTE_AUTO = "numen.gui.providers.note.auto";
-        public static final String GUI_PROVIDERS_NOTE_OFF = "numen.gui.providers.note.off";
-        public static final String GUI_PROVIDERS_NOTE_ON = "numen.gui.providers.note.on";
-        public static final String GUI_PROVIDERS_NOTE_EFFORT = "numen.gui.providers.note.effort";
-        public static final String GUI_PROVIDERS_NOTE_BUDGET = "numen.gui.providers.note.budget";
         public static final String GUI_PROVIDERS_MODEL = "numen.gui.providers.model";
         public static final String GUI_PROVIDERS_BASE_OVERRIDE = "numen.gui.providers.base_override";
         public static final String GUI_PROVIDERS_URL = "numen.gui.providers.url";
@@ -289,7 +284,6 @@ public final class ModLanguageData {
         public static final String PANE_MODEL             = "numen.pane.model";
         public static final String PANE_VOICE             = "numen.pane.voice";
         public static final String PANE_PERMISSIONS       = "numen.pane.permissions";
-        public static final String PANE_THINKING          = "numen.pane.thinking";
         public static final String PANE_NONE              = "numen.pane.none";
         public static final String PANE_PERMISSION_COUNTS = "numen.pane.permission_counts";
 
@@ -909,7 +903,6 @@ public final class ModLanguageData {
         adder.add(Keys.PANE_MODEL,             "Model");
         adder.add(Keys.PANE_VOICE,             "Voice");
         adder.add(Keys.PANE_PERMISSIONS,       "Permissions");
-        adder.add(Keys.PANE_THINKING,          "Thinking");
         adder.add(Keys.PANE_NONE,              "None");
         adder.add(Keys.PANE_PERMISSION_COUNTS, "%s allow · %s ask · %s deny");
         adder.add(Keys.RAIL_DRAFT,             "Draft");
@@ -1079,11 +1072,6 @@ public final class ModLanguageData {
         adder.add(Keys.GUI_PROVIDERS_THINKING_OFF,      "Off");
         adder.add(Keys.GUI_PROVIDERS_THINKING_ON,       "On");
         adder.add(Keys.GUI_PROVIDERS_VENDOR, "Provider");
-        adder.add(Keys.GUI_PROVIDERS_NOTE_AUTO, "Sends nothing; provider default");
-        adder.add(Keys.GUI_PROVIDERS_NOTE_OFF, "No thinking");
-        adder.add(Keys.GUI_PROVIDERS_NOTE_ON, "Provider decides the amount");
-        adder.add(Keys.GUI_PROVIDERS_NOTE_EFFORT, "Level %s");
-        adder.add(Keys.GUI_PROVIDERS_NOTE_BUDGET, "Budget %s tokens");
         adder.add(Keys.GUI_PROVIDERS_MODEL, "Model");
         adder.add(Keys.GUI_PROVIDERS_BASE_OVERRIDE, "Base URL override (optional)");
         adder.add(Keys.GUI_PROVIDERS_URL, "Base URL");
@@ -1695,7 +1683,6 @@ public final class ModLanguageData {
         adder.add(Keys.PANE_MODEL,             "模型");
         adder.add(Keys.PANE_VOICE,             "声线");
         adder.add(Keys.PANE_PERMISSIONS,       "权限");
-        adder.add(Keys.PANE_THINKING,          "思考");
         adder.add(Keys.PANE_NONE,              "无");
         adder.add(Keys.PANE_PERMISSION_COUNTS, "%s 允许 · %s 询问 · %s 禁止");
         adder.add(Keys.RAIL_DRAFT,             "草稿");
@@ -1866,11 +1853,6 @@ public final class ModLanguageData {
         adder.add(Keys.GUI_PROVIDERS_THINKING_OFF,      "关");
         adder.add(Keys.GUI_PROVIDERS_THINKING_ON,       "开");
         adder.add(Keys.GUI_PROVIDERS_VENDOR, "厂家");
-        adder.add(Keys.GUI_PROVIDERS_NOTE_AUTO, "不发参数,按厂家默认");
-        adder.add(Keys.GUI_PROVIDERS_NOTE_OFF, "不思考");
-        adder.add(Keys.GUI_PROVIDERS_NOTE_ON, "用量由厂家决定");
-        adder.add(Keys.GUI_PROVIDERS_NOTE_EFFORT, "档位 %s");
-        adder.add(Keys.GUI_PROVIDERS_NOTE_BUDGET, "预算 %s token");
         adder.add(Keys.GUI_PROVIDERS_MODEL, "型号");
         adder.add(Keys.GUI_PROVIDERS_BASE_OVERRIDE, "地址覆盖（可选）");
         adder.add(Keys.GUI_PROVIDERS_URL, "地址");

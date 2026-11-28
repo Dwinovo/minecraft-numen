@@ -1,5 +1,6 @@
 package com.dwinovo.numen.api.mind;
 
+import com.dwinovo.numen.api.agent.catalog.ThinkingLevel;
 import com.dwinovo.numen.api.agent.inbox.EventQueue;
 import com.dwinovo.numen.api.agent.loop.Cause;
 import com.dwinovo.numen.api.agent.loop.Hold;
@@ -32,6 +33,7 @@ import java.util.UUID;
  * @param clearProblem    现在不能清空的理由;{@code null} = 能
  * @param messages        她此刻的上下文里有几条消息
  * @param bindings        她绑着的那几项(档案、人设、声线),每一项带着是谁绑的;没绑的不在表里。声线由客户端据此朗读
+ * @param thinking        她的思考档位(她自己的,界面据此点亮档位点)
  * @param skinId          她穿着的皮肤(签名缓存里的引用);默认皮肤是 {@code null}
  */
 public record CompanionState(Phase phase, Hold hold, Cause holdReason, boolean bodyTaskRunning,
@@ -39,7 +41,7 @@ public record CompanionState(Phase phase, Hold hold, Cause holdReason, boolean b
                              String compactProblem, String clearProblem, JsonObject goal,
                              long totalTokens, Usage usageSum, Usage usageLast, long wastedTokens, int wasteCount,
                              int contextPercent, int window, Map<Slot, Binding> bindings,
-                             String skinId, String conversation, List<String> outstanding, int messages) {
+                             ThinkingLevel thinking, String skinId, String conversation, List<String> outstanding, int messages) {
 
     /**
      * 状态里的一项绑定:绑定本身({@link Bound}:谁绑的、哪一条),加绑的人给人看的名字——界面把别人绑的标成"某某的"用;
@@ -88,7 +90,7 @@ public record CompanionState(Phase phase, Hold hold, Cause holdReason, boolean b
     /** 还没听说过她的任何事时的样子:闲着,什么都没排,没有目标。 */
     public static CompanionState idle() {
         return new CompanionState(null, null, null, false, null, 0.0, List.of(), null, null, null, 0, Usage.ZERO,
-                Usage.ZERO, 0, 0, 0, 0, Map.of(), null, null, List.of(), 0);
+                Usage.ZERO, 0, 0, 0, 0, Map.of(), ThinkingLevel.AUTO, null, null, List.of(), 0);
     }
 
     /** 停止键此刻有东西可停:在干活,或者排着主人的指令。 */
@@ -142,6 +144,7 @@ public record CompanionState(Phase phase, Hold hold, Cause holdReason, boolean b
             bound.add(slot.wire(), b);
         });
         o.add("bindings", bound);
+        o.addProperty("thinking", thinking.id());
         put(o, "skinId", skinId);
         put(o, "conversation", conversation);
         o.add("outstanding", strings(outstanding));
@@ -172,7 +175,7 @@ public record CompanionState(Phase phase, Hold hold, Cause holdReason, boolean b
                 longOf(o, "totalTokens"), usage(o.getAsJsonObject("usageSum")), usage(o.getAsJsonObject("usageLast")),
                 longOf(o, "wastedTokens"), (int) longOf(o, "wasteCount"), (int) longOf(o, "contextPercent"),
                 (int) longOf(o, "window"), bindings(o.get("bindings")),
-                string(o, "skinId"), string(o, "conversation"),
+                ThinkingLevel.byId(string(o, "thinking")), string(o, "skinId"), string(o, "conversation"),
                 list(o.get("outstanding")), (int) longOf(o, "messages"));
     }
 
