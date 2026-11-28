@@ -38,10 +38,10 @@ public interface IDrawSurface {
      * 按 {@code argb} 着色,绕图标中心转 {@code degrees} 度(箭头点开、转圈、收起开关翻面)。
      * 实现按实际物理像素栅格化并缓存,界面缩放变了再烘。
      */
-    void drawIcon(String icon, float x, float y, int size, int argb, float degrees);
+    void drawIcon(String icon, float x, float y, float size, int argb, float degrees);
 
     /** 不转的图标。 */
-    default void drawIcon(String icon, float x, float y, int size, int argb) {
+    default void drawIcon(String icon, float x, float y, float size, int argb) {
         drawIcon(icon, x, y, size, argb, 0f);
     }
 

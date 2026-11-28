@@ -20,6 +20,8 @@ import com.dwinovo.numen.api.client.ui.Ease;
 import com.dwinovo.numen.api.client.ui.HeadMotion;
 import com.dwinovo.numen.api.client.ui.IDrawSurface;
 import com.dwinovo.numen.api.client.ui.PanelPalette;
+import com.dwinovo.numen.api.client.ui.TextSwap;
+import com.dwinovo.numen.api.client.ui.NumenStyle;
 import com.dwinovo.numen.api.client.ui.Tween;
 import com.dwinovo.numen.api.client.ui.mc.McDrawSurface;
 import com.dwinovo.numen.api.client.ui.mc.VectorTextures;
@@ -101,11 +103,15 @@ public final class ChatPage {
     private final Host host;
     private final Font font;
     private final Map<String, Tween> hovers = new HashMap<>();
+    /** 她的资料面板里"模型"那行的值换了:换字过渡(原型的 swapText)。 */
+    private final Map<UUID, TextSwap> modelLineSwap = new HashMap<>();
 
     private boolean mini;
     private boolean paneOpen;
     private boolean modelsOpen;
     private final Tween miniT = new Tween(0f);
+    /** 侧栏里的字、搜索框淡出淡入:原型里它们的不透明度走 320 毫秒,宽度与箭头翻面走 480。 */
+    private final Tween labelT = new Tween(1f);
     private final Tween paneT = new Tween(0f);
     private final Tween modelsT = new Tween(0f);
     private final Tween thinkT = new Tween(0f);
@@ -162,9 +168,9 @@ public final class ChatPage {
     // ---- 画 ----
 
     /**
-     * 画面板底、侧栏、资料面板({@code hidden}:被整页盖住时只画面板底)。对话与输入行在这之后由屏幕画在 {@link #mainX} 起的矩形里,名字胶囊再用 {@link #renderPill} 压在它们上面。
+     * 画面板底、侧栏、资料面板({@code away}:被别的页推走了多少 0..1,满了什么也不画)。对话与输入行在这之后由屏幕画在 {@link #mainX} 起的矩形里,名字胶囊再用 {@link #renderPill} 压在它们上面。
      */
-    public void renderBase(GuiGraphics g, int px, int py, int pw, int ph, int mouseX, int mouseY, long now, boolean hidden) {
+    public void renderBase(GuiGraphics g, int px, int py, int pw, int ph, int mouseX, int mouseY, long now, float away) {
         this.px = px;
         this.py = py;
         this.pw = pw;
@@ -172,6 +178,7 @@ public final class ChatPage {
         pal = PanelPalette.of(UiTheme.current().isDark(), PanelPalette.DEFAULT_ACCENT);
         int dur = ClientPrefs.motion(Ease.T3);
         miniT.to(mini ? 1f : 0f, dur, now);
+        labelT.to(mini ? 0f : 1f, ClientPrefs.motion(Ease.T2), now);
         paneT.to(paneOpen ? 1f : 0f, dur, now);
         modelsT.to(modelsOpen ? 1f : 0f, dur, now);
         sideW = SIDE_FULL + (SIDE_MINI - SIDE_FULL) * miniT.at(now);
@@ -180,10 +187,16 @@ public final class ChatPage {
         boolean live = !host.covered();
         IDrawSurface s = new McDrawSurface(g, font);
 
-        if (hidden) return;   // 整页盖着(设置、召唤):面板底由那一页自己铺
+        if (away >= 0.99f) return;   // 整页盖着(设置、召唤):面板底由那一页自己铺
         com.dwinovo.numen.api.client.screen.PageKit.panelBody(s, pal, px, py, pw, ph);
+        // 别的页推进来时,这一页往左退 30% 并淡出(原型的 .page.out-l);面板底不动
+        g.pose().pushPose();
+        g.pose().translate(-0.3f * pw * away, 0, 0);
+        float before = com.dwinovo.numen.api.client.ui.mc.UiAlpha.push(1f - away);
         renderSide(g, s, live ? mouseX : -1, live ? mouseY : -1, now);
         if (paneW > 0.5f) renderPane(g, s, live ? mouseX : -1, live ? mouseY : -1, now);
+        com.dwinovo.numen.api.client.ui.mc.UiAlpha.pop(before);
+        g.pose().popPose();
     }
 
     private float hairline() {
@@ -195,7 +208,7 @@ public final class ChatPage {
     private void renderSide(GuiGraphics g, IDrawSurface s, int mx, int my, long now) {
         float hp = hairline();
         int w = Math.round(sideW);
-        float labelA = 1f - miniT.at(now);
+        float labelA = labelT.at(now);
         // 底色:整块面板的圆角形状裁到侧栏的宽,左边两角跟着面板
         s.pushScissor(px, py, w, ph);
         s.roundRect(px, py, pw, ph, PANEL_R, pal.s1(), 0, 0f);
@@ -264,7 +277,8 @@ public final class ChatPage {
         boolean sel = host.current() != null && host.current().id().equals(c.id());
         boolean hot = inside(mx, my, x, y, w, ROW_H) && my >= rosterTop && my < rosterBottom;
         float h = hover("row:" + c.id(), hot, now);
-        int bg = sel ? pal.s2() : PanelPalette.fade(pal.s1(), h);
+        float selT = anim("rowsel:" + c.id(), sel ? 1f : 0f, Ease.T1, Tween.Curve.SHEET, now);
+        int bg = NumenStyle.mixColor(PanelPalette.fade(pal.s1(), h), pal.s2(), selT);
         s.roundRect(x, y, w, ROW_H, 3f, bg, 0, 0f);
         int ax = x + 5, ay = y + (ROW_H - 18) / 2;
         avatar(g, s, c, "row:" + c.id(), ax, ay, 18, hot ? lookAt(mx, my, ax, ay, 18) : null, now);
@@ -373,19 +387,24 @@ public final class ChatPage {
         boolean online = ConversationStatuses.online(her);
         boolean busy = st == ConversationStatus.WORKING;
         HeadMotion m = CompanionFace.motion(key, busy, online ? look : null, now);
-        int tint = online ? 0xFFFFFFFF : 0x6BC0C0C0;
-        if (st == ConversationStatus.WAITING) {
-            float breathe = 0.675f + 0.325f * (float) Math.cos(now / 1800.0 * Math.PI * 2);
+        // 离线的头发灰变淡走 480(.av>img 的 filter 与 opacity),等你的圈走 320,小点弹簧放大走 480
+        float off = anim(key + ":off", online ? 0f : 1f, Ease.T3, Tween.Curve.SHEET, now);
+        int tint = NumenStyle.mixColor(0xFFFFFFFF, 0x6BC0C0C0, off);
+        float ringA = anim(key + ":ring", st == ConversationStatus.WAITING ? 1f : 0f, Ease.T2, Tween.Curve.SHEET, now);
+        if (ringA > 0.01f) {
             float ring = size * 1.4f;
             s.roundRect(x + size / 2f - ring / 2f, y + size / 2f - ring / 2f, ring, ring, ring * 0.2f, 0,
-                    PanelPalette.fade(pal.waiting(), breathe), Math.max(1f, ring * 0.06f));
+                    PanelPalette.fade(pal.waiting(), breathe(now) * ringA), Math.max(1f, ring * 0.06f));
         }
         CompanionFace.drawHead(g, s, her, KnownSkins.of(her), m, x, y, size, tint);
-        if (st == ConversationStatus.NEW || st == ConversationStatus.ERROR) {
-            float d = 6f;
-            float dx = x + size - size * 0.14f - d / 2f - 2, dy = y - size * 0.14f + 1;
-            s.roundRect(dx - 1.3f, dy - 1.3f, d + 2.6f, d + 2.6f, (d + 2.6f) / 2f, pal.solid(), 0, 0f);
-            s.roundRect(dx, dy, d, d, d / 2f, st == ConversationStatus.ERROR ? pal.err() : pal.accent(), 0, 0f);
+        boolean dotOn = st == ConversationStatus.NEW || st == ConversationStatus.ERROR;
+        float dotS = anim(key + ":dot", dotOn ? 1f : 0f, Ease.T3, Tween.Curve.SPRING, now);
+        if (dotS > 0.01f) {
+            float d = 6f * dotS;
+            float cx = x + size - size * 0.14f - 3f - 2 + 3f, cy = y - size * 0.14f + 1 + 3f;
+            int dotColor = st == ConversationStatus.ERROR ? pal.err() : pal.accent();
+            s.roundRect(cx - d / 2f - 1.3f * dotS, cy - d / 2f - 1.3f * dotS, d + 2.6f * dotS, d + 2.6f * dotS, (d + 2.6f * dotS) / 2f, pal.solid(), 0, 0f);
+            s.roundRect(cx - d / 2f, cy - d / 2f, d, d, d / 2f, dotColor, 0, 0f);
         }
     }
 
@@ -399,6 +418,15 @@ public final class ChatPage {
             s.roundRect(bx - 1.2f, by - 1.2f, small + 2.4f, small + 2.4f, 2f, pal.solid(), 0, 0f);
             com.dwinovo.numen.api.client.skin.CompanionFace.draw(g, members.get(1), KnownSkins.of(members.get(1)), bx, by, small);
         }
+    }
+
+    /**
+     * 原型的 {@code @keyframes breathe}:一圈 1.8 秒,前半程从 1 缓入缓出到 0.35,后半程回到 1(每一半是 ease-in-out)。
+     */
+    private static float breathe(long now) {
+        float p = (now % 1800L) / 1800f;
+        float seg = Ease.inOut(p < 0.5f ? p * 2f : (p - 0.5f) * 2f);
+        return p < 0.5f ? 1f - 0.65f * seg : 0.35f + 0.65f * seg;
     }
 
     // ---- 名字胶囊 ----
@@ -418,8 +446,10 @@ public final class ChatPage {
         // 胶囊的箭头:悬停且资料面板没开才长出来
         boolean over = live && mouseX >= cx - baseW / 2f - 8 && mouseX < cx + baseW / 2f + 8
                 && mouseY >= py + PILL_TOP && mouseY < py + PILL_TOP + PILL_H;
-        float chev = hover("chev", over && !paneOpen, now);
-        float w = baseW + 6 * chev;
+        // 原型的 .chev:宽度与外距走 320 毫秒(一共撑开 11),它自己的不透明度走 160
+        float chevW = anim("chev:w", over && !paneOpen ? 1f : 0f, Ease.T2, Tween.Curve.SHEET, now);
+        float chev = anim("chev:a", over && !paneOpen ? 1f : 0f, Ease.T1, Tween.Curve.SHEET, now);
+        float w = baseW + 11 * chevW;
         float x = cx - w / 2f, y = py + PILL_TOP;
         boolean hot = live && mouseX >= x && mouseX < x + w && mouseY >= y && mouseY < y + PILL_H;
         float h = hover("pill", hot, now);
@@ -500,6 +530,8 @@ public final class ChatPage {
         int rowsTop = y;
         // 先算高度:组的底色要先画
         float models = modelsT.at(now);
+        // 展开的那一截里面的东西:不透明度走 320,高度走 480(原型的 .coll)
+        float modelsFade = anim("models:fade", modelsOpen ? 1f : 0f, Ease.T2, Tween.Curve.SHEET, now);
         List<ClientLibraries.Provider> providers = providers();
         var bound = view.binding(Slot.PROVIDER);
         ClientLibraries.Provider cur = bound == null ? null
@@ -518,22 +550,25 @@ public final class ChatPage {
         // 人设
         String persona = view.personaName();
         paneRow(g, s, "set", "person", I18n.get(ModLanguageData.Keys.PANE_PERSONA),
-                persona == null ? I18n.get(ModLanguageData.Keys.PANE_NONE) : persona, x, y, w, rowH, mx, my, now, false, 0f, null);
+                persona == null ? I18n.get(ModLanguageData.Keys.PANE_NONE) : persona, 1f, x, y, w, rowH, mx, my, now, false, 0f, null);
         y += rowH;
         // 模型
-        String modelLine = cur == null ? I18n.get(ModLanguageData.Keys.PANE_NONE) : cur.name() + " · " + levelLabel(plan, level);
+        String modelNow = cur == null ? I18n.get(ModLanguageData.Keys.PANE_NONE) : cur.name() + " · " + levelLabel(plan, level);
+        TextSwap swap = modelLineSwap.computeIfAbsent(her, k -> new TextSwap(modelNow));
+        String modelLine = swap.text(modelNow, now, ClientPrefs.reducedMotion());
+        float modelLineA = swap.alpha(now);
         s.roundRect(x + 26, y, w - 26, hp, 0f, pal.hair(), 0, 0f);
-        paneRow(g, s, "model", "spark", I18n.get(ModLanguageData.Keys.PANE_MODEL), modelLine, x, y, w, rowH, mx, my, now, true,
-                models, () -> modelsOpen = !modelsOpen);
+        paneRow(g, s, "model", "spark", I18n.get(ModLanguageData.Keys.PANE_MODEL), modelLine, modelLineA, x, y, w, rowH, mx, my, now,
+                true, models, () -> modelsOpen = !modelsOpen);
         y += rowH;
         if (unfolded > 0) {
             s.pushScissor(x, y, w, unfolded);
             int ly = y + 2;
             for (ClientLibraries.Provider p : providers) {
-                modelItem(g, s, view, p, cur, x + 3, ly, w - 6, mx, my, now);
+                modelItem(g, s, view, p, cur, x + 3, ly, w - 6, mx, my, now, modelsFade);
                 ly += 18;
             }
-            if (thinks) thinking(g, s, view, plan, level, x, ly + 3, w, mx, my, now);
+            if (thinks) thinking(g, s, view, plan, level, x, ly + 3, w, mx, my, now, modelsFade);
             s.popScissor();
             y += unfolded;
         }
@@ -541,12 +576,12 @@ public final class ChatPage {
         var voice = view.binding(Slot.VOICE);
         s.roundRect(x + 26, y, w - 26, hp, 0f, pal.hair(), 0, 0f);
         paneRow(g, s, "voice", "wave", I18n.get(ModLanguageData.Keys.PANE_VOICE),
-                voice == null ? I18n.get(ModLanguageData.Keys.PANE_NONE) : voice.id(), x, y, w, rowH, mx, my, now, false, 0f,
+                voice == null ? I18n.get(ModLanguageData.Keys.PANE_NONE) : voice.id(), 1f, x, y, w, rowH, mx, my, now, false, 0f,
                 host::openVoiceSettings);
         y += rowH;
         // 权限
         s.roundRect(x + 26, y, w - 26, hp, 0f, pal.hair(), 0, 0f);
-        paneRow(g, s, "perm", "shield", I18n.get(ModLanguageData.Keys.PANE_PERMISSIONS), permissionCounts(her), x, y, w, rowH,
+        paneRow(g, s, "perm", "shield", I18n.get(ModLanguageData.Keys.PANE_PERMISSIONS), permissionCounts(her), 1f, x, y, w, rowH,
                 mx, my, now, false, 0f, host::openPermissionSettings);
         y += rowH;
         s.popScissor();
@@ -592,8 +627,8 @@ public final class ChatPage {
     }
 
     /** 一行:左边 13 的小图标格、两行字(标题、单行省略的值)、右边的箭头(模型行点开时转 90°)。 */
-    private void paneRow(GuiGraphics g, IDrawSurface s, String key, String icon, String title, String value, int x, int y,
-                         int w, int h, int mx, int my, long now, boolean expandable, float openT, Runnable run) {
+    private void paneRow(GuiGraphics g, IDrawSurface s, String key, String icon, String title, String value, float valueA, int x,
+                         int y, int w, int h, int mx, int my, long now, boolean expandable, float openT, Runnable run) {
         boolean hot = run != null && inside(mx, my, x, y, w, h) && my >= py && my < py + ph;
         float hv = hover("li:" + key, hot, now);
         if (run != null) s.roundRect(x, y, w, h, 0f, PanelPalette.fade(pal.s1(), hv), 0, 0f);
@@ -601,7 +636,7 @@ public final class ChatPage {
         icon(g, s, icon, sx + 2, sy + 2, 9, pal.text(), 0f);
         int tx = x + 7 + sq + 6, right = x + w - 7 - (run != null ? 10 + 6 : 0);
         text(s, Nb.clip(font, title, right - tx), tx, y + 2 + 1, pal.text());
-        text(s, Nb.clip(font, value, right - tx), tx, y + 2 + 11 + 1, pal.text3());
+        text(s, Nb.clip(font, value, right - tx), tx, y + 2 + 11 + 1, PanelPalette.fade(pal.text3(), valueA));
         if (run != null) {
             icon(g, s, "right", x + w - 7 - 10, y + (h - 10) / 2, 10, pal.text3(), 90f * openT);
             hits.add(new Hit(x, Math.max(y, py), w, h, run, null));
@@ -609,19 +644,21 @@ public final class ChatPage {
     }
 
     private void modelItem(GuiGraphics g, IDrawSurface s, CompanionView view, ClientLibraries.Provider p,
-                           ClientLibraries.Provider cur, int x, int y, int w, int mx, int my, long now) {
+                           ClientLibraries.Provider cur, int x, int y, int w, int mx, int my, long now, float fa) {
         boolean on = cur != null && cur.id().equals(p.id());
         boolean hot = inside(mx, my, x, y, w, 18);
         float hv = hover("pmi:" + p.id(), hot, now);
-        s.roundRect(x, y, w, 18, 3f, PanelPalette.fade(pal.s1(), hv), 0, 0f);
+        s.roundRect(x, y, w, 18, 3f, PanelPalette.fade(pal.s1(), hv * fa), 0, 0f);
         String logo = "provider/" + p.provider();
         int tx = x + 4;
         if (p.provider() != null && VectorTextures.has(logo)) {
-            icon(g, s, logo, tx, y + 5, 8, on ? pal.text() : pal.text2(), 0f);
+            icon(g, s, logo, tx, y + 5, 8, PanelPalette.fade(on ? pal.text() : pal.text2(), fa), 0f);
         }
         tx += 8 + 4;
-        text(s, Nb.clip(font, p.name(), x + w - 4 - 8 - 4 - tx), tx, y + 5, on ? pal.text() : mix(pal.text2(), pal.text(), hv));
-        if (on) icon(g, s, "check", x + w - 4 - 8, y + 5, 8, pal.accent(), 0f);
+        float onT = anim("pmi:on:" + p.id(), on ? 1f : 0f, Ease.T1, Tween.Curve.SHEET, now);
+        text(s, Nb.clip(font, p.name(), x + w - 4 - 8 - 4 - tx), tx, y + 5,
+                PanelPalette.fade(mix(mix(pal.text2(), pal.text(), hv), pal.text(), onT), fa));
+        if (onT > 0.02f) icon(g, s, "check", x + w - 4 - 8, y + 5, 8, PanelPalette.fade(pal.accent(), onT * fa), 0f);
         hits.add(new Hit(x, y, w, 18, () -> view.bind(Slot.PROVIDER, p.id()), p.name()));
     }
 
@@ -630,24 +667,26 @@ public final class ChatPage {
      * (不发任何思考参数,所以不是实心)。档位是她自己的,换它不动档案。
      */
     private void thinking(GuiGraphics g, IDrawSurface s, CompanionView view, ThinkingPlan plan, ThinkingLevel level, int x,
-                          int y, int w, int mx, int my, long now) {
+                          int y, int w, int mx, int my, long now, float fa) {
         float hp = hairline();
-        s.roundRect(x, y - 3, w, hp, 0f, pal.hair(), 0, 0f);
-        text(s, I18n.get(ModLanguageData.Keys.GUI_PROVIDERS_THINKING), x + 7, y + 4 + 1, pal.text());
+        s.roundRect(x, y - 3, w, hp, 0f, PanelPalette.fade(pal.hair(), fa), 0, 0f);
+        text(s, I18n.get(ModLanguageData.Keys.GUI_PROVIDERS_THINKING), x + 7, y + 4 + 1, PanelPalette.fade(pal.text(), fa));
         List<ThinkingPlan.Step> all = plan.steps();
         int dot = 7, gap = 2, padX = 3;
         int boxW = all.size() * dot + (all.size() - 1) * gap + 2 * padX, boxH = 11;
         int bx = x + w - 7 - boxW, by = y + 4 + (11 - boxH) / 2 + 1;
-        s.roundRect(bx, by, boxW, boxH, 6f, pal.s1(), 0, 0f);
+        s.roundRect(bx, by, boxW, boxH, 6f, PanelPalette.fade(pal.s1(), fa), 0, 0f);
         for (int i = 0; i < all.size(); i++) {
             ThinkingPlan.Step step = all.get(i);
             ThinkingLevel l = step.level();
             int dx = bx + padX + i * (dot + gap), dy = by + (boxH - dot) / 2;
             boolean on = l == level;
             boolean hot = inside(mx, my, dx - 1, dy - 1, dot + 2, dot + 2);
-            float t = hover("dot:" + l.id(), on, now);
+            // 原型的 .dt::after:宽高 3→7 走 320 毫秒的弹簧曲线(冲过 7 再回来),颜色走 160
+            float t = anim("dot:" + l.id(), on ? 1f : 0f, Ease.T2, Tween.Curve.SPRING, now);
             float size = 3f + 4f * t;
-            int color = on ? pal.text() : mix(pal.text3(), pal.text2(), hover("dh:" + l.id(), hot, now));
+            float onC = anim("dotc:" + l.id(), on ? 1f : 0f, Ease.T1, Tween.Curve.SHEET, now);
+            int color = PanelPalette.fade(mix(mix(pal.text3(), pal.text2(), hover("dh:" + l.id(), hot, now)), pal.text(), onC), fa);
             float ox = dx + (dot - size) / 2f, oy = dy + (dot - size) / 2f;
             if (l == ThinkingLevel.AUTO) {
                 s.roundRect(ox, oy, size, size, size / 2f, 0, color, Math.max(hp, 1f));
@@ -755,6 +794,13 @@ public final class ChatPage {
 
     private static boolean inside(int mx, int my, int x, int y, int w, int h) {
         return mx >= x && mx < x + w && my >= y && my < y + h;
+    }
+
+    /** 按键记着的一个过渡值:第一次见到就在目标上(不从零动起);走 {@code ms} 毫秒、{@code curve};减少动效直接到位。 */
+    private float anim(String key, float target, int ms, Tween.Curve curve, long now) {
+        Tween t = hovers.computeIfAbsent(key, k -> new Tween(target));
+        t.to(target, ClientPrefs.motion(ms), now, curve);
+        return t.at(now);
     }
 
     private float hover(String key, boolean on, long now) {

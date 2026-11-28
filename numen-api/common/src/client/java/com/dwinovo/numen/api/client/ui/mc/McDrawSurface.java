@@ -137,7 +137,7 @@ public final class McDrawSurface implements IDrawSurface {
     }
 
     @Override
-    public void drawIcon(String icon, float x, float y, int size, int argb, float degrees) {
+    public void drawIcon(String icon, float x, float y, float size, int argb, float degrees) {
         if (degrees != 0f) {
             g.pose().pushPose();
             g.pose().translate(x + size / 2f, y + size / 2f, 0);
@@ -177,7 +177,7 @@ public final class McDrawSurface implements IDrawSurface {
 
     @Override
     public void drawText(String text, int x, int y, int argb, boolean shadow) {
-        g.drawString(font, text, x, y, argb, shadow);
+        g.drawString(font, text, x, y, UiAlpha.apply(argb), shadow);
     }
 
     @Override

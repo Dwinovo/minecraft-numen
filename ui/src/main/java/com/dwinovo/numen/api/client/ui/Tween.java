@@ -6,6 +6,11 @@ package com.dwinovo.numen.api.client.ui;
  */
 public final class Tween {
 
+    /** 走的曲线:原型里最多的是 sheet,"啵"一下的用 spring,换字的淡入淡出是 CSS 默认的 ease。 */
+    public enum Curve { SHEET, SPRING, CSS }
+
+    private Curve curve = Curve.SHEET;
+
     private float from;
     private float to;
     private long startMs;
@@ -21,18 +26,36 @@ public final class Tween {
         if (durationMs <= 0 || nowMs >= startMs + durationMs) return to;
         if (nowMs <= startMs) return from;
         float t = (nowMs - startMs) / (float) durationMs;
-        return from + (to - from) * Ease.sheet(t);
+        float e = switch (curve) {
+            case SHEET -> Ease.sheet(t);
+            case SPRING -> Ease.spring(t);
+            case CSS -> Ease.css(t);
+        };
+        return from + (to - from) * e;
     }
 
     /**
      * 往 {@code target} 走;已经朝它走着就不动(不每帧重启)。{@code durationMs} 为 0 = 直接到位(减少动效)。
      */
     public void to(float target, int durationMs, long nowMs) {
+        to(target, durationMs, nowMs, Curve.SHEET);
+    }
+
+    /** 同 {@link #to(float, int, long)},指定这一程走的曲线。 */
+    public void to(float target, int durationMs, long nowMs, Curve curve) {
         if (target == this.to) return;
-        this.from = at(nowMs);
+        float current = at(nowMs);   // 先按旧曲线取此刻的值,再换曲线:半路换目标不跳
+        // CSS 的"反向缩短":走到一半又折回起点,回程只花走过的那一份时间(悬停进出得快时不拖泥带水)
+        int dur = durationMs;
+        if (running(nowMs) && target == this.from && this.to != this.from) {
+            float frac = (current - this.from) / (this.to - this.from);
+            dur = Math.max(1, Math.round(durationMs * Math.max(0f, Math.min(1f, frac))));
+        }
+        this.curve = curve;
+        this.from = current;
         this.to = target;
         this.startMs = nowMs;
-        this.durationMs = durationMs;
+        this.durationMs = durationMs == 0 ? 0 : dur;
     }
 
     /** 直接放在 {@code value}。 */

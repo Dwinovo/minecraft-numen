@@ -29,6 +29,7 @@ public final class HeadMotion {
     private static final float LOOK_LIFT = 0.04f;
     /** 转回正面后这么久之内,缩放弹簧用更软的参数让"啵"那一下多弹一会儿。 */
     private static final long POP_MS = 900;
+    private static final float STEPS_PER_SEC = 60f;
 
     private final Spring pitch;
     private final Spring yaw = new Spring(0f, 180f, 20f);
@@ -58,7 +59,7 @@ public final class HeadMotion {
      * @param busy    她此刻在想或在干活
      * @param look    鼠标在她那一行上时朝哪看;没有为 null(忙碌时不看)
      * @param nowMs   单调时钟毫秒
-     * @param dt      距上一帧的秒数,调用方夹在 1/30 之内
+     * @param dt      距上一帧的秒数,调用方夹在 1/4 之内(再长就是卡住了,不补)
      * @param reduced 减少动效:直接到位
      */
     public void update(boolean busy, Look look, long nowMs, float dt, boolean reduced) {
@@ -88,6 +89,21 @@ public final class HeadMotion {
         }
         Look gaze = busy ? null : look;
         looking = gaze != null;
+        // 弹簧按不大于 1/60 秒的小步推进(原型的积分步长):帧率高低、卡一下都不改动画快慢
+        int steps = Math.max(1, (int) Math.ceil(dt * STEPS_PER_SEC));
+        float h = dt / steps;
+        for (int i = 0; i < steps; i++) {
+            advance(busy, gaze, h, reduced);
+        }
+        if (reduced && busy) {
+            // 减少动效时不自转不浮动:定格在忙碌的小方块上
+            yaw.snap(0f);
+            bob.snap(1f);
+        }
+    }
+
+    /** 推进一小步。 */
+    private void advance(boolean busy, Look gaze, float dt, boolean reduced) {
         phase += dt;
         size.target = busy ? BUSY_SCALE : (looking ? LOOK_SCALE : 1f);
         bob.target = busy ? 1f : 0f;
@@ -110,11 +126,6 @@ public final class HeadMotion {
         yaw.step(dt, reduced);
         size.step(dt, reduced);
         bob.step(dt, reduced);
-        if (reduced && busy) {
-            // 减少动效时不自转不浮动:定格在忙碌的小方块上
-            yaw.snap(0f);
-            bob.snap(1f);
-        }
     }
 
     /** 此刻的姿态:位移是头边长的倍数,向下为正。 */

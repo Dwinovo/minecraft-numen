@@ -62,4 +62,45 @@ class TweenTest {
         t.to(3f, 0, 5);
         assertEquals(3f, t.at(5));
     }
+
+    @Test
+    void springCurveOvershootsAndCssCurveDoesNot() {
+        float max = 0f;
+        for (int i = 0; i <= 100; i++) max = Math.max(max, Ease.spring(i / 100f));
+        assertTrue(max > 1.05f, "the spring goes past the end, got " + max);
+        assertEquals(1f, Ease.spring(1f));
+        for (int i = 0; i <= 100; i++) assertTrue(Ease.css(i / 100f) <= 1.0001f);
+        assertEquals(0.5f, Ease.inOut(0.5f), 1e-3f, "ease-in-out is symmetric");
+    }
+
+    @Test
+    void changingTheCurveMidFlightDoesNotJump() {
+        Tween t = new Tween(0f);
+        t.to(1f, 480, 0, Tween.Curve.SPRING);
+        float mid = t.at(150);
+        t.to(0f, 480, 150, Tween.Curve.SHEET);
+        assertEquals(mid, t.at(150), 1e-4f, "the value at the moment of the change is kept");
+    }
+
+    @Test
+    void runsAtTheSameTimeWhateverTheFrameRate() {
+        Tween a = new Tween(0f), b = new Tween(0f);
+        a.to(1f, 320, 0);
+        b.to(1f, 320, 0);
+        // 采样的帧率不同,同一时刻的值一样:值只取决于时刻
+        for (long t = 0; t <= 320; t += 7) a.at(t);
+        assertEquals(a.at(200), b.at(200), 1e-6f);
+    }
+
+    @Test
+    void turningBackHalfwayTakesOnlyAsLongAsItWentOut() {
+        Tween t = new Tween(0f);
+        t.to(1f, 320, 0);
+        float out = t.at(40);
+        t.to(0f, 320, 40);
+        assertTrue(out > 0.1f && out < 0.9f);
+        long back = 40 + Math.round(320 * out);
+        assertEquals(0f, t.at(back + 2), 1e-3f, "back at the start after the shortened time");
+        assertTrue(t.at(40 + 5) < out, "and on its way meanwhile");
+    }
 }

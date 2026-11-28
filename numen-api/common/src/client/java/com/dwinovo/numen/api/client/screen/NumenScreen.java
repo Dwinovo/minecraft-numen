@@ -1074,9 +1074,16 @@ public final class NumenScreen extends Screen {
         long now = System.currentTimeMillis();
         overlayTw.to(tab == baseTab ? 0f : panelW, com.dwinovo.numen.api.client.data.ClientPrefs.motion(com.dwinovo.numen.api.client.ui.Ease.T3), now);
         overlayT = overlayTw.at(now);
-        if ((tab == baseTab || overlayT < panelW - 0.5f) && summonT.at(now) < 0.99f) {   // 召唤页整页盖住时,下面的对话不再画
+        float away = Math.max(overlayKind == Tab.SETTINGS ? overlayT / panelW : 0f, summonT.at(now));
+        if ((tab == baseTab || overlayT < panelW - 0.5f) && away < 0.99f) {   // 整页盖住时,下面的对话不再画
+            // 被推走的对话往左退 30% 并淡出,与侧栏一起(原型的 .page.out-l)
+            g.pose().pushPose();
+            g.pose().translate(-0.3f * panelW * away, 0, 0);
+            float before = com.dwinovo.numen.api.client.ui.mc.UiAlpha.push(1f - away);
             if (baseTab == Tab.MEMBERS) renderMembers(g, mouseX, mouseY);
             else if (conv != null) renderChat(g, mouseX, mouseY); else emptyHint(g, mouseX, mouseY);
+            com.dwinovo.numen.api.client.ui.mc.UiAlpha.pop(before);
+            g.pose().popPose();
         }
         if (overlayT <= 0.5f) return;
         // 设置从左边滑进来(☰ 在左),资料页和群资料从右边(点的名字、脸在正文里)
@@ -1765,8 +1772,9 @@ public final class NumenScreen extends Screen {
 
         long frameNow = System.currentTimeMillis();
         // 面板底、会话列、资料面板:聊天页的外壳(对话与输入行随后画在它留出来的那一块里)
-        page.renderBase(g, railX, top, panelW, panelH, mouseX, mouseY, frameNow,
-                (tab == Tab.SETTINGS && overlayT >= panelW - 0.5f) || summonT.at(frameNow) >= 0.99f);
+        summonT.to(summonOpen ? 1f : 0f, com.dwinovo.numen.api.client.data.ClientPrefs.motion(com.dwinovo.numen.api.client.ui.Ease.T3), frameNow);
+        float away = Math.max(overlayKind == Tab.SETTINGS ? overlayT / panelW : 0f, summonT.at(frameNow));
+        page.renderBase(g, railX, top, panelW, panelH, mouseX, mouseY, frameNow, away);
 
         UUID her = solo();
         int headerLimit = left + panelW - PAD;
@@ -1799,7 +1807,6 @@ public final class NumenScreen extends Screen {
         }
         // 抬头以下所有页共用一段:页面本身,再往上是模态卡、浮层、提示——盖着的页上开的卡也得画得出来
         renderOverlayPage(g, mouseX, mouseY);
-        summonT.to(summonOpen ? 1f : 0f, com.dwinovo.numen.api.client.data.ClientPrefs.motion(com.dwinovo.numen.api.client.ui.Ease.T3), frameNow);
         float summonShown = summonT.at(frameNow);
         if (summonShown > 0.001f) {
             // 召唤页整页从右边推进来,裁在面板里

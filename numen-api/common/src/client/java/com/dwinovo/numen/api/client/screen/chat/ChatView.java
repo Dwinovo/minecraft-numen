@@ -25,6 +25,8 @@ import com.dwinovo.numen.api.client.screen.UiTheme;
 import com.dwinovo.numen.api.client.ui.Anim;
 import com.dwinovo.numen.api.client.ui.NumenStyle;
 import com.dwinovo.numen.api.client.ui.Ease;
+import com.dwinovo.numen.api.client.ui.FadeLayers;
+import com.dwinovo.numen.api.client.ui.TextSwap;
 import com.dwinovo.numen.api.client.ui.Tween;
 import com.dwinovo.numen.api.client.data.ClientPrefs;
 import com.dwinovo.numen.api.client.ui.PanelPalette;
@@ -73,7 +75,8 @@ public final class ChatView {
     private static final int LABEL_H = 14;      // 群里一段话的头:12 的脸 + 名字,下面留 2
     private static final int COUNTDOWN_H = 8;
     /** 新消息飞入:从下面 8px 淡入,220ms easeOut——Telegram 那种"升上来"。 */
-    private static final int ENTER_DY = 8;
+    private static final int ENTER_DY = 6;
+    private static final float ENTER_SCALE = 0.98f;
     private static final int AV = 12;           // 群里名字前面那张脸
     private static final int WHO_IN = 16;       // 群里别人的话整体缩进:脸宽 12 加 4 的缝,名字与气泡左缘对齐
     /** 气泡最宽(原型 214),圆角 5,尾角 2。 */
@@ -233,6 +236,15 @@ public final class ChatView {
     private final Set<String> expandedGroups = new HashSet<>();
     /** 每个开合此刻展开了几成(0..1),按 {@link #expandedGroups} 走 {@link Ease#T3};收完的从表里去掉。 */
     private final Map<String, Tween> folds = new HashMap<>();
+    /** 开合里面东西的淡入淡出(原型的 .coll>div:不透明度走 320,高度走 480)。 */
+    private final Map<String, Tween> foldFades = new HashMap<>();
+    /** 各处按键记着的过渡值(悬停、状态变化),第一次见到就在目标上。 */
+    private final Map<String, Tween> anims = new HashMap<>();
+    /** 过程收起行与每一步前面的图标、收起行说明的层(原型的 .tr-ic>*、.tr-sum>span)。 */
+    private final Map<String, FadeLayers> layers = new HashMap<>();
+    private final Map<String, String> layerText = new HashMap<>();
+    /** 收起行在跑时那句话换了:换字过渡(原型的 swapText)。 */
+    private final Map<String, TextSwap> liveSwaps = new HashMap<>();
     /**
      * 排版缓存:同一段字、同一宽度只 split 一次。块每帧重建是为了活着的东西(转圈、在飞的字)不用另设
      * 失效,但 font.split 是这一路里最贵的一步——历史消息每帧重排一遍,思考一长整个界面就卡。
@@ -332,6 +344,11 @@ public final class ChatView {
         live.clear();
         expandedGroups.clear();
         folds.clear();
+        foldFades.clear();
+        anims.clear();
+        layers.clear();
+        layerText.clear();
+        liveSwaps.clear();
         ticked.clear();
         splits.clear();
         laid.clear();
@@ -605,6 +622,9 @@ public final class ChatView {
                 String key = processClickKey(p, cy, my);
                 if (key != null) {
                     if (!expandedGroups.add(key)) expandedGroups.remove(key);
+                    // 开合时视图留在原处,长出来的高度往下推(原型里 scrollTop 不动),不再跟着底走
+                    pinBottom = false;
+                    scrollTarget = Math.round(scrollPos);
                     return true;
                 }
             }
@@ -1330,6 +1350,18 @@ public final class ChatView {
     }
 
     /** 这个开合此刻展开了几成(0..1)。 */
+    private float foldFade(String key) {
+        Tween t = foldFades.get(key);
+        return t == null ? 0f : t.at(frameNow);
+    }
+
+    /** 按键记着的过渡值:第一次见到就在 {@code target} 上;走 {@code ms}、{@code curve};减少动效直接到位。 */
+    private float anim(String key, float target, int ms, Tween.Curve curve) {
+        Tween t = anims.computeIfAbsent(key, k -> new Tween(target));
+        t.to(target, ClientPrefs.motion(ms), frameNow, curve);
+        return t.at(frameNow);
+    }
+
     private float fold(String key) {
         Tween t = folds.get(key);
         return t == null ? 0f : t.at(frameNow);
@@ -1337,9 +1369,14 @@ public final class ChatView {
 
     /** 开合各按主人点开的状态往展开或收起走;收完的从表里去掉。 */
     private void advanceFolds(long now) {
-        for (String key : expandedGroups) folds.computeIfAbsent(key, k -> new Tween(0f));
+        for (String key : expandedGroups) {
+            folds.computeIfAbsent(key, k -> new Tween(0f));
+            foldFades.computeIfAbsent(key, k -> new Tween(0f));
+        }
         folds.forEach((key, t) -> t.to(expandedGroups.contains(key) ? 1f : 0f, ClientPrefs.motion(Ease.T3), now));
+        foldFades.forEach((key, t) -> t.to(expandedGroups.contains(key) ? 1f : 0f, ClientPrefs.motion(Ease.T2), now));
         folds.entrySet().removeIf(e -> !expandedGroups.contains(e.getKey()) && e.getValue().at(now) <= 0f);
+        foldFades.entrySet().removeIf(e -> !expandedGroups.contains(e.getKey()) && e.getValue().at(now) <= 0f);
     }
 
     private static Tween[] newTweens(int n) {
@@ -1495,14 +1532,20 @@ public final class ChatView {
             int enter = ClientPrefs.motion(Ease.T3);
             if (age < enter) e = Ease.sheet(age / (float) enter);
         }
+        float fadeBefore = 1f;
         if (e < 1f) {
+            // 原型的 .enter:下面 6、缩到 .98、透明,走 480 毫秒的 sheet;缩放以这一行的中心为原点
+            float cx = x + (w - SB_W) / 2f, cy = y + heightOf(b) / 2f, k = ENTER_SCALE + (1f - ENTER_SCALE) * e;
             g.pose().pushPose();
-            g.pose().translate(0, Math.round(ENTER_DY * (1f - e)), 0);
-            g.setColor(1f, 1f, 1f, Math.max(0.05f, e));
+            g.pose().translate(0, ENTER_DY * (1f - e), 0);
+            g.pose().translate(cx, cy, 0);
+            g.pose().scale(k, k, 1f);
+            g.pose().translate(-cx, -cy, 0);
+            fadeBefore = com.dwinovo.numen.api.client.ui.mc.UiAlpha.push(Math.max(0.05f, e));
         }
         drawBlockBody(g, b, x, y, w);
         if (e < 1f) {
-            g.setColor(1f, 1f, 1f, 1f);
+            com.dwinovo.numen.api.client.ui.mc.UiAlpha.pop(fadeBefore);
             g.pose().popPose();
         }
     }
@@ -1760,8 +1803,10 @@ public final class ChatView {
         if (p.bodyH() > 0) {
             int top = y + HEAD_H;
             com.dwinovo.numen.api.client.ui.mc.Scissors.enable(g, cx, top, cx + p.width(), top + p.bodyH());
+            float before = com.dwinovo.numen.api.client.ui.mc.UiAlpha.push(foldFade(p.key()));
             surface.roundRect(cx + RAIL_X, top + 2, 1f / com.dwinovo.numen.api.client.ui.mc.VectorTextures.unit(), Math.max(0, p.bodyH() - 4), 0f, TRACE_BAR, 0, 0f);
             drawSteps(g, p, cx, top + BODY_PAD);
+            com.dwinovo.numen.api.client.ui.mc.UiAlpha.pop(before);
             g.disableScissor();
         }
     }
@@ -1773,25 +1818,50 @@ public final class ChatView {
     private void drawHead(GuiGraphics g, Process p, int cx, int y) {
         Head h = p.head();
         var s = new com.dwinovo.numen.api.client.ui.mc.McDrawSurface(g, font);
+        boolean reduced = ClientPrefs.reducedMotion();
         // 原型的 .tr-head:图标、说明、时间、箭头一串排,间隔 4,左 3 右 5;悬停的淡底只包着这一串
+        String liveText = h.lab();
+        if (h.shimmer()) {
+            TextSwap swap = liveSwaps.computeIfAbsent(p.key(), k -> new TextSwap(h.lab()));
+            liveText = swap.text(h.lab(), frameNow, reduced);
+        }
         int tx = cx + 3 + 10 + 4;
         int secsW = h.secs().isEmpty() ? 0 : font.width(h.secs()) + 4;
         int room = p.width() - 3 - 10 - 4 - secsW - 4 - 10 - 5;
-        String lab = Nb.clip(font, h.lab(), room);
+        String lab = Nb.clip(font, h.shimmer() ? liveText : h.lab(), room);
         int chevX = tx + font.width(lab) + secsW + 4;
         int contentW = chevX + 10 + 5 - cx;
-        boolean hot = hoverX >= cx && hoverX < cx + contentW && hoverY >= y && hoverY < y + HEAD_H;
-        if (hot) s.roundRect(cx, y, contentW, HEAD_H, 3f, PanelPalette.fade(TXT, 0.06f), 0, 0f);
+        boolean over = hoverX >= cx && hoverX < cx + contentW && hoverY >= y && hoverY < y + HEAD_H;
+        float hv = anim("head:" + p.key(), over ? 1f : 0f, Ease.T1, Tween.Curve.SHEET);
+        if (hv > 0.01f) s.roundRect(cx, y, contentW, HEAD_H, 3f, PanelPalette.fade(TXT, 0.06f * hv), 0, 0f);
         int iconY = y + (HEAD_H - 10) / 2;
-        if (h.shimmer()) {
-            s.drawIcon("spinner", cx + 3, iconY, 10, MUTED, frameNow * 360f / 800f);
-        } else {
-            s.drawIcon(h.fail() ? "x" : "spark", cx + 3, iconY, 10, h.fail() ? FAIL : MUTED);
+        // 图标一枚枚轮流:进场淡入、弹簧放大,退场反着走(.tr-ic>*)
+        String icon = h.shimmer() ? "spinner" : h.fail() ? "x" : "spark";
+        for (FadeLayers.View v : layers.computeIfAbsent("head:" + p.key(), k -> new FadeLayers()).update(icon, frameNow, reduced)) {
+            float d = 10 * v.scale();
+            int color = v.name().equals("x") ? FAIL : MUTED;
+            s.drawIcon(v.name(), cx + 3 + (10 - d) / 2f, iconY + (10 - d) / 2f, d, PanelPalette.fade(color, v.opacity()),
+                    v.name().equals("spinner") ? frameNow * 360f / 800f : 0f);
         }
+        // 说明:在跑的那句与收起后的那句各是一层,淡入淡出、往下偏 4 再回来(.tr-sum>span)
         int ty = y + 3;
-        int color = h.fail() ? FAIL : MUTED;
-        if (h.shimmer()) shimmer(g, lab, tx, ty, MUTED, TXT);
-        else Nb.text(g, font, lab, tx, ty, color);
+        String layerName = h.shimmer() ? "live" : "done";
+        layerText.put(p.key() + ":" + layerName, lab);
+        layerText.putIfAbsent(p.key() + ":" + (h.shimmer() ? "done" : "live"), "");
+        for (FadeLayers.View v : layers.computeIfAbsent("sum:" + p.key(), k -> new FadeLayers()).update(layerName, frameNow, reduced)) {
+            String text = layerText.getOrDefault(p.key() + ":" + v.name(), "");
+            if (text.isEmpty()) continue;
+            float before = com.dwinovo.numen.api.client.ui.mc.UiAlpha.push(v.opacity());
+            int color = h.fail() ? FAIL : MUTED;
+            if (v.name().equals("live")) {
+                float swapA = liveSwaps.containsKey(p.key()) ? liveSwaps.get(p.key()).alpha(frameNow) : 1f;
+                com.dwinovo.numen.api.client.ui.mc.UiAlpha.push(swapA);
+                shimmer(g, text, tx, Math.round(ty + v.dy()), MUTED, TXT);
+            } else {
+                Nb.text(g, font, text, tx, Math.round(ty + v.dy()), color);
+            }
+            com.dwinovo.numen.api.client.ui.mc.UiAlpha.pop(before);
+        }
         if (!h.secs().isEmpty()) Nb.text(g, font, h.secs(), tx + font.width(lab) + 4, ty, FAINT);
         s.drawIcon("right", chevX, iconY, 10, FAINT, 90f * p.open());
     }
@@ -1837,8 +1907,14 @@ public final class ChatView {
         ProcessLine.Step s = r.step();
         boolean fail = s.failed();
         var surface = new com.dwinovo.numen.api.client.ui.mc.McDrawSurface(g, font);
-        if (s.running()) surface.drawIcon("spinner", x, y + 2, 10, MENTION, frameNow * 360f / 800f);
-        else surface.drawIcon(fail ? "x" : "check", x, y + 2, 10, fail ? FAIL : OK);
+        String icon = s.running() ? "spinner" : fail ? "x" : "check";
+        for (FadeLayers.View v : layers.computeIfAbsent("step:" + s.call().id(), k -> new FadeLayers())
+                .update(icon, frameNow, ClientPrefs.reducedMotion())) {
+            float d = 10 * v.scale();
+            int color = v.name().equals("spinner") ? MENTION : v.name().equals("x") ? FAIL : OK;
+            surface.drawIcon(v.name(), x + (10 - d) / 2f, y + 2 + (10 - d) / 2f, d, PanelPalette.fade(color, v.opacity()),
+                    v.name().equals("spinner") ? frameNow * 360f / 800f : 0f);
+        }
         draw(g, r.lines().get(0), x + ICON_W, y + 3);
         drawSecs(g, r, x + w, y + 3);
         if (r.h() > STEP_H) {

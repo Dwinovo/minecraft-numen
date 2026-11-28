@@ -36,7 +36,7 @@ final class Quads {
         RenderSystem.setShaderTexture(0, texture);
         RenderSystem.setShader(GameRenderer::getPositionTexShader);
         RenderSystem.setShaderColor(outer[0] * (argb >> 16 & 0xFF) / 255f, outer[1] * (argb >> 8 & 0xFF) / 255f,
-                outer[2] * (argb & 0xFF) / 255f, outer[3] * (argb >>> 24) / 255f);
+                outer[2] * (argb & 0xFF) / 255f, outer[3] * (argb >>> 24) / 255f * UiAlpha.get());
         RenderSystem.enableBlend();
         this.buffer = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX);
     }

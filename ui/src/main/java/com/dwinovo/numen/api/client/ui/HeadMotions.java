@@ -10,7 +10,8 @@ import java.util.Map;
  */
 public final class HeadMotions {
 
-    private static final float MAX_DT = 1f / 30f;
+    /** 一次推进最多补这么久:再长是卡住了或隔了很久才又画到这颗头,不补。 */
+    private static final float MAX_DT = 0.25f;
     /** 这么久没人取就当它不在屏幕上了,丢掉。 */
     private static final long STALE_MS = 5000;
 

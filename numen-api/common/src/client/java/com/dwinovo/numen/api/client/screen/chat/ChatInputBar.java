@@ -7,6 +7,7 @@ import com.dwinovo.numen.api.client.ui.KeyCodes;
 import com.dwinovo.numen.api.client.ui.NumenStyle;
 import com.dwinovo.numen.api.client.ui.NumenTheme;
 import com.dwinovo.numen.api.client.ui.Ease;
+import com.dwinovo.numen.api.client.ui.FadeLayers;
 import com.dwinovo.numen.api.client.ui.Tween;
 import com.dwinovo.numen.api.client.data.ClientPrefs;
 import com.dwinovo.numen.api.client.ui.PanelPalette;
@@ -126,9 +127,10 @@ public final class ChatInputBar {
     /** 上一刻这条输入行对着的那位挂着的征询:收起时告诉宿主。 */
     private ConsentCards.Card asked;
     /** 右边那一格:这一帧是什么、上一样是什么、什么时候换的(换的那 150ms 两样都画)。 */
-    private Act act, prevAct;
+    private Act act;
+    private final FadeLayers actLayers = new FadeLayers(0.4f, 0f);
+    private final Tween focusT = new Tween(0f);
     /** 换状态时新旧两枚的交替(0..1)与指针悬停在那一格上的进度。 */
-    private final Tween actSwap = new Tween(1f);
     private final Tween actHover = new Tween(0f);
     private int actX, actY, actH;
 
@@ -316,8 +318,11 @@ public final class ChatInputBar {
                 PanelPalette.DEFAULT_ACCENT);
         float hp = 1f / com.dwinovo.numen.api.client.ui.mc.VectorTextures.unit();
         boolean focus = field.isFocused();
+        // 原型的 .cfield:聚焦的描边(强调色 70%、两倍粗)与平时的发丝线之间走 320 毫秒
+        focusT.to(focus ? 1f : 0f, ClientPrefs.motion(Ease.T2), System.currentTimeMillis());
+        float fo = focusT.at(System.currentTimeMillis());
         s.roundRect(fieldX, fieldY, fieldW, fieldH, FIELD_R, pal.s1(),
-                focus ? PanelPalette.fade(pal.accent(), 0.7f) : pal.hair(), focus ? hp * 2 : hp);
+                NumenStyle.mixColor(pal.hair(), PanelPalette.fade(pal.accent(), 0.7f), fo), hp * (1f + fo));
         ui.render(s, c, mouseX, mouseY, nowMs);
         renderAct(g, s, mouseX, mouseY, pal);
         // 面板与弹层都最后画:它俩要压在对话流上面。同时只会有一个。
@@ -674,22 +679,17 @@ public final class ChatInputBar {
     /** 那一格:换状态时旧的缩小淡出、新的放大淡入(发送键与麦克风互换)。 */
     private void renderAct(GuiGraphics g, IDrawSurface s, int mouseX, int mouseY, PanelPalette pal) {
         long now = System.currentTimeMillis();
-        Act a = currentAct();
-        if (a != act) {
-            prevAct = act;
-            act = a;
-            actSwap.snap(0f);
-        }
-        actSwap.to(1f, ClientPrefs.motion(Ease.T2), now);
+        act = currentAct();
         actHover.to(overAct(mouseX, mouseY) ? 1f : 0f, ClientPrefs.motion(Ease.T1), now);
-        float p = prevAct == null ? 1f : actSwap.at(now);
-        if (p < 1f) drawAct(s, prevAct, 1f - p, 0f, pal);
-        drawAct(s, act, p, actHover.at(now), pal);
+        // 原型的 .cbtn>*:发送、麦克风、停止轮流在场,进场淡入并带弹簧放大(缩小到 0.4 起),退场反着走
+        for (FadeLayers.View v : actLayers.update(act.name(), now, ClientPrefs.reducedMotion())) {
+            Act a = Act.valueOf(v.name());
+            drawAct(s, a, v.opacity(), v.scale(), a == act ? actHover.at(now) : 0f, pal);
+        }
     }
 
     /** 16 的按钮:有字时是强调色圆角底、白色向上的箭头;空着是淡色的麦克风,录音中麦克风变红,叫停是停止方块。 */
-    private void drawAct(IDrawSurface s, Act a, float k, float hover, PanelPalette pal) {
-        if (k <= 0.02f) return;
+    private void drawAct(IDrawSurface s, Act a, float opacity, float scale, float hover, PanelPalette pal) {
         boolean on = actEnabled(a);
         boolean send = a == Act.SEND && on;
         String icon = switch (a) {
@@ -700,14 +700,13 @@ public final class ChatInputBar {
         int ink = send ? PanelPalette.ON_ACCENT
                 : a == Act.RECORDING ? pal.err()
                 : NumenStyle.mixColor(pal.text2(), pal.text(), on ? hover : 0f);
-        float scale = 0.4f + 0.6f * k;
         float side = 16f * scale;
         float bx = actX + (ACT_W - side) / 2f, by = actY + (actH - side) / 2f;
-        if (send) s.roundRect(bx, by, side, side, 3f, PanelPalette.fade(pal.accent(), k), 0, 0f);
-        else if (hover > 0f && on) s.roundRect(bx, by, side, side, 3f, PanelPalette.fade(pal.s2(), k * hover), 0, 0f);
+        if (send) s.roundRect(bx, by, side, side, 3f, PanelPalette.fade(pal.accent(), opacity), 0, 0f);
+        else if (hover > 0f && on) s.roundRect(bx, by, side, side, 3f, PanelPalette.fade(pal.s2(), opacity * hover), 0, 0f);
         float icon10 = 10f * scale;
-        s.drawIcon(icon, bx + (side - icon10) / 2f, by + (side - icon10) / 2f, Math.max(1, Math.round(icon10)),
-                PanelPalette.fade(ink, k * (on ? 1f : 0.5f)));
+        s.drawIcon(icon, bx + (side - icon10) / 2f, by + (side - icon10) / 2f, icon10,
+                PanelPalette.fade(ink, opacity * (on ? 1f : 0.5f)));
     }
 
     private static String t(String key) {

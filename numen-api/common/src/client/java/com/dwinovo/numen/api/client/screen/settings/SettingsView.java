@@ -1191,13 +1191,14 @@ public final class SettingsView {
         var surface = new McDrawSurface(g, font());
         if (pushPx < w) {
             // 首页:分区页推进来时它往左让出四分之一、压暗(iOS 一层盖一层的样子)
-            int dx = -Math.round(pushPx * 0.25f);
+            // 分区页推进来时首页往左退 30% 并淡出(原型的 .page.out-l)
+            int dx = -Math.round(pushPx * 0.3f);
             g.pose().pushPose();
             g.pose().translate(dx, 0, 0);
+            float before = com.dwinovo.numen.api.client.ui.mc.UiAlpha.push(1f - pushPx / w);
             renderList(g, section == null ? mouseX - dx : -10000, mouseY, pal, now);
+            com.dwinovo.numen.api.client.ui.mc.UiAlpha.pop(before);
             g.pose().popPose();
-            int a = Math.round(0x70 * pushPx / w);
-            if (a > 0) surface.roundRect(left(), top(), w, panelH(), PageKit.PANEL_R, a << 24, 0, 0f);
         }
         if (section != null) {
             int dx = Math.round(w - pushPx);

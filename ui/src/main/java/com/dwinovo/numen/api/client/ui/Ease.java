@@ -20,6 +20,21 @@ public final class Ease {
         return bezier(0.32f, 0.72f, 0f, 1f, t);
     }
 
+    /** 原型的 --spring:cubic-bezier(0.34, 1.42, 0.64, 1),冲过终点一点再回来。 */
+    public static float spring(float t) {
+        return bezier(0.34f, 1.42f, 0.64f, 1f, t);
+    }
+
+    /** CSS 默认的 ease:cubic-bezier(0.25, 0.1, 0.25, 1)。 */
+    public static float css(float t) {
+        return bezier(0.25f, 0.1f, 0.25f, 1f, t);
+    }
+
+    /** CSS 的 ease-in-out:cubic-bezier(0.42, 0, 0.58, 1)。 */
+    public static float inOut(float t) {
+        return bezier(0.42f, 0f, 0.58f, 1f, t);
+    }
+
     /**
      * CSS 的 cubic-bezier(x1, y1, x2, y2):端点 (0,0)、(1,1)。已知横轴进度 {@code x} 求纵轴,
      * 先用牛顿法反解参数、不收敛再二分。
