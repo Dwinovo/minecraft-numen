@@ -67,6 +67,18 @@ public final class ClientLibraries {
         public String name() {
             return base.name();
         }
+
+        /** 正文压成单行(MD 的标题行与换行在一行里没有意义):设置里的列表与召唤页都拿它当这条人设的一句话说明。 */
+        public String oneLine() {
+            StringBuilder out = new StringBuilder();
+            for (String line : text.split("\\R")) {
+                String t = line.strip();
+                if (t.isEmpty() || t.startsWith("#")) continue;   // 标题行不是说明
+                if (out.length() > 0) out.append(' ');
+                out.append(t);
+            }
+            return out.toString();
+        }
     }
 
     public static List<Persona> personas() {

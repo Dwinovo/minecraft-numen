@@ -604,8 +604,12 @@ public final class SettingsView {
         if (inSection()) leaving = true;
     }
 
-    /** 开设置页时从首页开始,不带动画。 */
+    /** 开设置页时从首页开始,不带动画;首页小字用的几张表向服务端要一次最新的。 */
     public void showList() {
+        ClientCompanions.library().ask(LibraryDesk.PROVIDER);
+        ClientCompanions.library().ask(LibraryDesk.VOICE);
+        ClientCompanions.library().ask(Libraries.PERMISSION);
+        ClientCompanions.library().ask(Libraries.PLUGIN);
         if (section == null) return;
         section = null;
         leaving = false;
@@ -796,7 +800,7 @@ public final class SettingsView {
                     ClientLibraries::personas,
                     p -> {
                         // 正文预览压成单行(MD 里的换行在 24px 行里没有意义)。
-                        String detail = p.text().replace('\n', ' ');
+                        String detail = p.oneLine();
                         // 行尾勾 = 本同伴的人设
                         Boolean marked = bound(Slot.PERSONA, p.id());
                         return new LibraryListPanel.Row(p.name(), meta(p.base(), detail), false, marked);
@@ -1221,11 +1225,50 @@ public final class SettingsView {
             int groupTop = y;
             boolean first = true;
             for (Section sec : GROUPS[gi]) {
-                y += kit.navRow("set:" + sec, x, y, w, iconOf(sec), labels.get(sec.ordinal()), null, null, true, first,
+                y += kit.navRow("set:" + sec, x, y, w, iconOf(sec), labels.get(sec.ordinal()), subtitle(sec), null, true, first,
                         () -> selectSection(sec));
                 first = false;
             }
             kit.groupFrame(x, groupTop, w, y - groupTop);
+        }
+    }
+
+    /**
+     * 首页一行名字下面的小字(原型的 .ds):当前模型、声线、"N 项要问"、"N 个已启用"、主题;都是库里已有的数。
+     * 原型里没有位置的第二组不带小字。
+     */
+    private String subtitle(Section sec) {
+        var viewer = ClientCompanions.viewer();
+        var view = host.uuid() == null ? null : ClientCompanions.get(host.uuid()).orElse(null);
+        switch (sec) {
+            case PROVIDER -> {
+                var bound = view == null ? null : view.binding(Slot.PROVIDER);
+                var provider = bound == null ? null : ClientLibraries.provider(bound.bound(), viewer);
+                if (provider == null && !ClientLibraries.providersInUse().isEmpty()) provider = ClientLibraries.providersInUse().get(0);
+                return provider == null ? I18n.get(ModLanguageData.Keys.SETUP_PROVIDER_DEFAULT) : provider.model();
+            }
+            case VOICE -> {
+                var bound = view == null ? null : view.binding(Slot.VOICE);
+                var voice = bound == null ? null : ClientLibraries.voice(bound.bound(), viewer);
+                if (voice == null && !ClientLibraries.voicesInUse().isEmpty()) voice = ClientLibraries.voicesInUse().get(0);
+                return voice == null ? I18n.get(ModLanguageData.Keys.SETUP_VOICE_DEFAULT) : voice.name();
+            }
+            case PERMISSION -> {
+                long ask = ClientLibraries.permission().tiers().stream()
+                        .filter(t -> t.companion().equals(host.uuid()) && t.tier().equals("ask")).count();
+                return I18n.get(ModLanguageData.Keys.SETTINGS_ASK_COUNT, ask);
+            }
+            case PLUGINS -> {
+                return I18n.get(ModLanguageData.Keys.SETTINGS_PLUGINS_ON,
+                        ClientLibraries.plugins().stream().filter(p -> !p.disabled()).count());
+            }
+            case THEME -> {
+                return I18n.get(UiTheme.current().isDark() ? ModLanguageData.Keys.SETTINGS_THEME_DARK
+                        : ModLanguageData.Keys.SETTINGS_THEME_LIGHT);
+            }
+            default -> {
+                return null;
+            }
         }
     }
 

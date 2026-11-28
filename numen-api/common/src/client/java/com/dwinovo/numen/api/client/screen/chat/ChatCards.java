@@ -188,7 +188,7 @@ final class ChatCards {
                 h += wrap(s, ConsentMessage.summary(p.card()), iw).size() * LH;
                 String sub = sub(p.card());
                 if (!sub.isEmpty()) h += 1 + wrap(s, sub, iw).size() * LH;
-                h += 7 + BTN_H;
+                h += 7 + permButtonsH(s, iw);
             }
             case Ask a -> h += askHeight(s, a.asking(), iw);
             case Done d -> { }
@@ -287,16 +287,27 @@ final class ChatCards {
         st.reason.to(st.reasoning ? 1f : 0f, ClientPrefs.motion(Ease.T3), now);
         float r = st.reason.at(now);
         float mainA = a * (1f - r), reasonA = a * r;
-        int bw = (iw - BTN_GAP * 2) / 3;
         int mainDx = Math.round(-14 * r);
         boolean mainOn = live && !st.reasoning;
-        button(s, st, "deny", I18n.get(ModLanguageData.Keys.CONSENT_DENY), bx + mainDx, y, bw, pal.s2(), pal.s3(), pal.text(),
-                mainOn, mx, my, now, mainA, () -> beginReason(st, card));
-        button(s, st, "always", I18n.get(ModLanguageData.Keys.CONSENT_ALLOW_REMEMBER), bx + mainDx + bw + BTN_GAP, y, bw, pal.s2(),
-                pal.s3(), pal.text(), mainOn, mx, my, now, mainA, () -> card.answer(ConsentCards.ALLOW_REMEMBER, ""));
-        button(s, st, "allow", I18n.get(ModLanguageData.Keys.CONSENT_ALLOW), bx + mainDx + (bw + BTN_GAP) * 2, y, iw - (bw + BTN_GAP) * 2,
-                pal.accent(), NumenStyle.mixColor(pal.accent(), 0xFFFFFFFF, 0.15f), PanelPalette.ON_ACCENT, mainOn, mx, my, now, mainA,
-                () -> card.answer(ConsentCards.ALLOW_ONCE, ""));
+        String[] labels = {I18n.get(ModLanguageData.Keys.CONSENT_DENY), I18n.get(ModLanguageData.Keys.CONSENT_ALLOW_REMEMBER),
+                I18n.get(ModLanguageData.Keys.CONSENT_ALLOW)};
+        int[][] rowsOfWidths = permButtonRows(s, iw);
+        int which = 0, rowY = y;
+        for (int[] row : rowsOfWidths) {
+            int bx2 = bx + mainDx;
+            for (int bw : row) {
+                final int k = which++;
+                boolean primary = k == 2;
+                String id = k == 0 ? "deny" : k == 1 ? "always" : "allow";
+                Runnable run = k == 0 ? () -> beginReason(st, card)
+                        : k == 1 ? () -> card.answer(ConsentCards.ALLOW_REMEMBER, "") : () -> card.answer(ConsentCards.ALLOW_ONCE, "");
+                button(s, st, id, labels[k], bx2, rowY, bw, primary ? pal.accent() : pal.s2(),
+                        primary ? NumenStyle.mixColor(pal.accent(), 0xFFFFFFFF, 0.15f) : pal.s3(),
+                        primary ? PanelPalette.ON_ACCENT : pal.text(), mainOn, mx, my, now, mainA, run);
+                bx2 += bw + BTN_GAP;
+            }
+            rowY += BTN_H + BTN_GAP;
+        }
         if (reasonA > 0.02f) {
             int rdx = Math.round(14 * (1f - r));
             boolean on = live && st.reasoning;
@@ -313,6 +324,74 @@ final class ChatCards {
             button(s, st, "deny2", denyLabel, bx + rdx + iw - dw, y, dw, pal.err(), NumenStyle.mixColor(pal.err(), 0xFFFFFFFF, 0.15f), 0xFFFFFFFF, on,
                     mx, my, now, reasonA, () -> card.answer(ConsentCards.DENY, typed()));
         }
+    }
+
+    /**
+     * 三颗按钮怎么排(原型的 {@code .btn{flex:1}} 加不换行字):每颗不会窄过自己的字加两边 9 的内边距,有富余就均分、
+     * 字长的先按字长定下、余下的再均分;一行放不下就换到下一行,不截字。
+     */
+    private int[][] permButtonRows(IDrawSurface s, int iw) {
+        String[] labels = {I18n.get(ModLanguageData.Keys.CONSENT_DENY), I18n.get(ModLanguageData.Keys.CONSENT_ALLOW_REMEMBER),
+                I18n.get(ModLanguageData.Keys.CONSENT_ALLOW)};
+        int[] min = new int[3];
+        for (int i = 0; i < 3; i++) min[i] = s.textWidth(labels[i]) + 18;
+        List<int[]> rows = new java.util.ArrayList<>();
+        int from = 0;
+        while (from < 3) {
+            int to = from, used = 0;
+            while (to < 3 && (to == from || used + BTN_GAP + min[to] <= iw)) {
+                used += (to == from ? 0 : BTN_GAP) + min[to];
+                to++;
+            }
+            rows.add(flexRow(min, from, to, iw));
+            from = to;
+        }
+        return rows.toArray(new int[0][]);
+    }
+
+    /** 一行里 {@code from..to} 几颗平分 {@code iw}(扣掉间隙),放不下均分份额的按它的最小宽定下,余下的再分。 */
+    static int[] flexRow(int[] min, int from, int to, int iw) {
+        int n = to - from;
+        int[] w = new int[n];
+        boolean[] frozen = new boolean[n];
+        int free = iw - BTN_GAP * (n - 1);
+        boolean again = true;
+        while (again) {
+            again = false;
+            int open = 0, avail = free;
+            for (int i = 0; i < n; i++) {
+                if (frozen[i]) avail -= min[from + i]; else open++;
+            }
+            if (open == 0) break;
+            int share = avail / open;
+            for (int i = 0; i < n; i++) {
+                if (!frozen[i] && min[from + i] > share) {
+                    frozen[i] = true;
+                    again = true;
+                }
+            }
+        }
+        int open = 0, avail = free;
+        for (int i = 0; i < n; i++) {
+            if (frozen[i]) avail -= min[from + i]; else open++;
+        }
+        int used = 0, seen = 0;
+        for (int i = 0; i < n; i++) {
+            if (frozen[i]) {
+                w[i] = min[from + i];
+            } else {
+                seen++;
+                w[i] = seen == open ? avail - (avail / open) * (open - 1) : avail / open;
+            }
+            used += w[i];
+        }
+        w[n - 1] += iw - BTN_GAP * (n - 1) - used;   // 余下的零头给最后一颗,整行正好铺满
+        return w;
+    }
+
+    private int permButtonsH(IDrawSurface s, int iw) {
+        int rows = permButtonRows(s, iw).length;
+        return rows * BTN_H + (rows - 1) * BTN_GAP;
     }
 
     /** 输入框:s2 底、半径 4、聚焦时描一圈强调色;真输入框摆在里面。 */

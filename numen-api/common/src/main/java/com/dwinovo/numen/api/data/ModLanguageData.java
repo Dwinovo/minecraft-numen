@@ -191,6 +191,10 @@ public final class ModLanguageData {
         public static final String SUMMON_NAME_PLACEHOLDER = "numen.summon.name_placeholder";
         public static final String SUMMON_PERSONALITY      = "numen.summon.personality";
         public static final String SUMMON_BRAIN            = "numen.summon.brain";
+        public static final String SETTINGS_ASK_COUNT      = "numen.settings.ask_count";
+        public static final String SETTINGS_PLUGINS_ON     = "numen.settings.plugins_on";
+        public static final String SETTINGS_THEME_LIGHT    = "numen.settings.theme_light";
+        public static final String SETTINGS_THEME_DARK     = "numen.settings.theme_dark";
         public static final String SUMMON_PERSONA_LABEL    = "numen.summon.persona_label";
         public static final String SUMMON_WARN_NAME_FORMAT = "numen.summon.warn_name_format";
         public static final String SUMMON_SKIN_DEFAULT     = "numen.summon.skin_default";
@@ -836,6 +840,10 @@ public final class ModLanguageData {
         adder.add(Keys.SUMMON_NAME_PLACEHOLDER, "3-16 letters, digits or _");
         adder.add(Keys.SUMMON_PERSONALITY, "Personality");
         adder.add(Keys.SUMMON_BRAIN, "Brain");
+        adder.add(Keys.SETTINGS_ASK_COUNT, "%s ask");
+        adder.add(Keys.SETTINGS_PLUGINS_ON, "%s on");
+        adder.add(Keys.SETTINGS_THEME_LIGHT, "Light");
+        adder.add(Keys.SETTINGS_THEME_DARK, "Dark");
         adder.add(Keys.SUMMON_PERSONA_LABEL,    "Persona");
         adder.add(Keys.SUMMON_WARN_NAME_FORMAT, "Needs 3-16 letters, digits or _");
         adder.add(Keys.SUMMON_SKIN_DEFAULT,     "Default");
@@ -1630,6 +1638,10 @@ public final class ModLanguageData {
         adder.add(Keys.SUMMON_NAME_PLACEHOLDER, "3~16 位英文/数字/下划线");
         adder.add(Keys.SUMMON_PERSONALITY, "性格");
         adder.add(Keys.SUMMON_BRAIN, "大脑");
+        adder.add(Keys.SETTINGS_ASK_COUNT, "%s 项要问");
+        adder.add(Keys.SETTINGS_PLUGINS_ON, "%s 个已启用");
+        adder.add(Keys.SETTINGS_THEME_LIGHT, "日间");
+        adder.add(Keys.SETTINGS_THEME_DARK, "夜间");
         adder.add(Keys.SUMMON_PERSONA_LABEL,    "人设");
         adder.add(Keys.SUMMON_WARN_NAME_FORMAT, "需 3~16 位英文/数字/下划线");
         adder.add(Keys.SUMMON_SKIN_DEFAULT,     "默认");

@@ -23,7 +23,7 @@ public final class PageKit {
 
     public static final int HEAD_H = 28;
     /** 面板与整页的圆角半径。 */
-    public static final float PANEL_R = 6f;
+    public static final float PANEL_R = 11f;
 
     /** 面板(整页)的底:94% 不透明的面板色,外面一圈淡的发丝描边。聊天页的面板与设置、召唤整页共用这一处。 */
     public static void panelBody(IDrawSurface s, PanelPalette pal, int x, int y, int w, int h) {
@@ -232,7 +232,7 @@ public final class PageKit {
         if (enabled) hit(x, y, w, h, run);
     }
 
-    /** 输入框的底(原型 .summon .field):s2 底、半径 4;聚焦时发丝描边变深、外面一圈淡的。 */
+    /** 输入框的框(原型 .summon .field):没有底、一圈 s3 发丝线、半径 4;聚焦时发丝线变深、外面一圈淡的。 */
     public void fieldBox(String key, int x, int y, int w, int h, boolean focused) {
         float f = hover(key + ":focus", focused);
         float hp = hairline();
@@ -240,6 +240,6 @@ public final class PageKit {
             s.roundRect(x - 2 * hp, y - 2 * hp, w + 4 * hp, h + 4 * hp, 4f + 2 * hp, 0,
                     PanelPalette.fade(pal.text(), 0.14f * f), 2 * hp);
         }
-        s.roundRect(x, y, w, h, 4f, pal.s2(), PanelPalette.fade(pal.text3(), f), hp);
+        s.roundRect(x, y, w, h, 4f, 0, NumenStyle.mixColor(pal.s3(), pal.text3(), f), hp);
     }
 }

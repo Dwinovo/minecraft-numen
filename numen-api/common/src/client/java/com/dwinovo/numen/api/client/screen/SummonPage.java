@@ -1,5 +1,7 @@
 package com.dwinovo.numen.api.client.screen;
 
+import com.dwinovo.numen.api.client.agent.ClientCompanions;
+import com.dwinovo.numen.api.client.agent.ClientLibraries;
 import com.dwinovo.numen.api.client.data.ClientPrefs;
 import com.dwinovo.numen.api.client.screen.SetupDraft.Item;
 import com.dwinovo.numen.api.client.screen.settings.HostThemeColors;
@@ -185,10 +187,35 @@ public final class SummonPage {
         s.roundRect(x, y, w, STAGE_H, 4f, 0, pal.s3(), hp);
         s.roundRect(x + w / 2f - 22, y + STAGE_H - 14, 44, 8, 4f, pal.s3(), 0, 0f);
         SkinChoices.Pick pick = rows.draft().skin();
-        ResourceLocation face = pick == null ? DefaultPlayerSkin.getDefaultTexture()
+        ResourceLocation skin = pick == null ? DefaultPlayerSkin.getDefaultTexture()
                 : SkinTextures.faceOf(pick.choice().where() + ":" + pick.choice().name(), pick.choice().png());
-        int size = 64;
-        if (face != null) PlayerFaceRenderer.draw(g, face, x + (w - size) / 2, y + 14, size);
+        if (skin != null) {
+            drawBody(g, skin, pick != null && "slim".equals(pick.variant()), x + (w - 16 * BODY_PX) / 2, y + 10);
+        }
+    }
+
+    private static final int BODY_PX = 3;
+
+    /**
+     * 整个人的正面(原型的预览):头、身体、两臂、两腿各从 64×64 的皮肤上取,外层(帽子、衣服、袖子、裤腿)盖在里层上;
+     * 一个皮肤像素画 {@link #BODY_PX} 个单位。纤细的手臂 3 宽,经典的 4 宽。
+     */
+    private void drawBody(GuiGraphics g, ResourceLocation tex, boolean slim, int x, int y) {
+        g.flush();
+        com.mojang.blaze3d.systems.RenderSystem.enableBlend();
+        int p = BODY_PX, arm = slim ? 3 : 4;
+        // {屏幕上的位置与大小(皮肤像素), 贴图里的位置}:先里层、后外层
+        int[][] parts = {
+                {4, 0, 8, 8, 8, 8}, {4, 8, 8, 12, 20, 20},
+                {4 - arm, 8, arm, 12, 44, 20}, {12, 8, arm, 12, 36, 52},
+                {4, 20, 4, 12, 4, 20}, {8, 20, 4, 12, 20, 52},
+                {4, 0, 8, 8, 40, 8}, {4, 8, 8, 12, 20, 36},
+                {4 - arm, 8, arm, 12, 44, 36}, {12, 8, arm, 12, 52, 52},
+                {4, 20, 4, 12, 4, 36}, {8, 20, 4, 12, 4, 52}};
+        for (int[] q : parts) {
+            g.blit(tex, x + q[0] * p, y + q[1] * p, q[2] * p, q[3] * p, q[4], q[5], q[2], q[3], 64, 64);
+        }
+        com.mojang.blaze3d.systems.RenderSystem.disableBlend();
     }
 
     /** 皮肤格:默认、文件夹里的几张、最后一格"+"(去选皮肤卡);选中的外面一圈面板色一圈正文色。 */
@@ -241,7 +268,9 @@ public final class SummonPage {
         List<String> names = new ArrayList<>(rows.choices(Item.PERSONA).values());
         for (int i = 0; i < values.size(); i++) {
             Object v = values.get(i);
-            y += kit.radioRow("persona:" + i, x, y, w, names.get(i), null, java.util.Objects.equals(rows.draft().value(Item.PERSONA), v),
+            var persona = v instanceof com.dwinovo.numen.api.mind.Bound b ? ClientLibraries.persona(b, ClientCompanions.viewer()) : null;
+            String line = persona == null || persona.oneLine().isEmpty() ? null : persona.oneLine();
+            y += kit.radioRow("persona:" + i, x, y, w, names.get(i), line, java.util.Objects.equals(rows.draft().value(Item.PERSONA), v),
                     i == 0, () -> rows.draft().set(Item.PERSONA, v));
         }
         kit.groupFrame(x, top, w, y - top);
