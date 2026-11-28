@@ -1,0 +1,50 @@
+package com.dwinovo.numen.api.client.ui.mc;
+
+import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.vertex.BufferBuilder;
+import com.mojang.blaze3d.vertex.BufferUploader;
+import com.mojang.blaze3d.vertex.DefaultVertexFormat;
+import com.mojang.blaze3d.vertex.Tesselator;
+import com.mojang.blaze3d.vertex.VertexFormat;
+import net.minecraft.client.renderer.GameRenderer;
+import net.minecraft.resources.ResourceLocation;
+import org.joml.Matrix4f;
+
+/**
+ * 一批带贴图、着色的四边形,一次提交:九宫格的九块、立方体头的几个面都是一批。与原版 {@code GuiGraphics.blit}
+ * 同一条路(位置 + 贴图坐标 + 顶点色的着色器,直接上传),所以与原版的绘制顺序自然一致。
+ * 顶点坐标是位姿矩阵之前的绘制单位,z 一律为 0:压在谁上面由位姿的 z 决定。
+ */
+final class Quads {
+
+    private final Matrix4f pose;
+    private final BufferBuilder buffer;
+
+    Quads(Matrix4f pose, ResourceLocation texture) {
+        this.pose = pose;
+        RenderSystem.setShaderTexture(0, texture);
+        RenderSystem.setShader(GameRenderer::getPositionTexColorShader);
+        RenderSystem.enableBlend();
+        this.buffer = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
+    }
+
+    /** 水平竖直的矩形:{@code (x0, y0)} 到 {@code (x1, y1)},贴图坐标 {@code (u0, v0)} 到 {@code (u1, v1)}。 */
+    void rect(float x0, float y0, float x1, float y1, float u0, float v0, float u1, float v1, int argb) {
+        buffer.addVertex(pose, x0, y1, 0f).setUv(u0, v1).setColor(argb);
+        buffer.addVertex(pose, x1, y1, 0f).setUv(u1, v1).setColor(argb);
+        buffer.addVertex(pose, x1, y0, 0f).setUv(u1, v0).setColor(argb);
+        buffer.addVertex(pose, x0, y0, 0f).setUv(u0, v0).setColor(argb);
+    }
+
+    /** 任意四边形:四个角依次是左下、右下、右上、左上,贴图坐标同序。 */
+    void quad(float[] xy, int xyAt, float[] uv, int uvAt, int argb) {
+        for (int c = 0; c < 4; c++) {
+            buffer.addVertex(pose, xy[xyAt + c * 2], xy[xyAt + c * 2 + 1], 0f)
+                    .setUv(uv[uvAt + c * 2], uv[uvAt + c * 2 + 1]).setColor(argb);
+        }
+    }
+
+    void draw() {
+        BufferUploader.drawWithShader(buffer.buildOrThrow());
+    }
+}

@@ -1,0 +1,56 @@
+package com.dwinovo.numen.api.client.ui.svg;
+
+import org.junit.jupiter.api.Test;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+class RoundRectRasterTest {
+
+    private static int alpha(int[] px, int side, int x, int y) {
+        return px[y * side + x] >>> 24;
+    }
+
+    @Test
+    void fillIsSolidInTheMiddleAndRoundedAtTheCorners() {
+        int r = 6;
+        int side = RoundRectRaster.side(r);
+        int[] px = RoundRectRaster.bake(r, 0);
+        assertEquals(side * side, px.length);
+        int mid = side / 2;
+        assertEquals(255, alpha(px, side, mid, mid));
+        assertEquals(255, alpha(px, side, mid, RoundRectRaster.PAD), "the straight edge reaches the rim");
+        assertEquals(0, alpha(px, side, RoundRectRaster.PAD, RoundRectRaster.PAD), "the corner pixel is cut away");
+        int soft = alpha(px, side, RoundRectRaster.PAD + 1, RoundRectRaster.PAD + 1);
+        assertTrue(soft > 0 && soft < 255, "the curve is anti-aliased, got " + soft);
+    }
+
+    @Test
+    void padCopiesTheEdgeSoLinearSamplingNeverReadsTheNeighbour() {
+        int r = 4;
+        int side = RoundRectRaster.side(r);
+        int[] px = RoundRectRaster.bake(r, 0);
+        int mid = side / 2;
+        assertEquals(alpha(px, side, mid, RoundRectRaster.PAD), alpha(px, side, mid, 0));
+        assertEquals(alpha(px, side, RoundRectRaster.PAD, mid), alpha(px, side, 0, mid));
+        assertEquals(alpha(px, side, side - 1 - RoundRectRaster.PAD, mid), alpha(px, side, side - 1, mid));
+    }
+
+    @Test
+    void ringHasAnEdgeAndAnEmptyInside() {
+        int r = 6;
+        int side = RoundRectRaster.side(r);
+        int[] px = RoundRectRaster.bake(r, 1);
+        int mid = side / 2;
+        assertEquals(255, alpha(px, side, mid, RoundRectRaster.PAD), "the top edge is the stroke");
+        assertEquals(0, alpha(px, side, mid, mid), "the inside is empty");
+        assertEquals(0, alpha(px, side, mid, RoundRectRaster.PAD + 1), "a one pixel stroke is one pixel");
+    }
+
+    @Test
+    void everyPixelIsWhite() {
+        for (int p : RoundRectRaster.bake(5, 0)) {
+            if ((p >>> 24) != 0) assertEquals(0xFFFFFF, p & 0xFFFFFF);
+        }
+    }
+}

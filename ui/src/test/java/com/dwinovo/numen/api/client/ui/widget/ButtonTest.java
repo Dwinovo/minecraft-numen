@@ -21,21 +21,16 @@ class ButtonTest {
     @Test
     void aGhostButtonWithAnIconDrawsTheIconNotItsLabel() {
         UiRoot root = new UiRoot();
-        int[] drawn = new int[4];
-        Button b = root.add(new Button("复制", Button.Style.GHOST, () -> { })
-                .icon(12, (surface, x, y, size, argb) -> {
-                    drawn[0] = x;
-                    drawn[1] = y;
-                    drawn[2] = size;
-                    drawn[3]++;
-                }));
+        Button b = root.add(new Button("复制", Button.Style.GHOST, () -> { }).icon(12, "copy"));
         b.setBounds(10, 20, 14, 14);
         WidgetTestSupport.FakeSurface s = new WidgetTestSupport.FakeSurface();
         b.render(s, WidgetTestSupport.C, -100, -100, 0);
-        assertEquals(1, drawn[3], "设了图标的幽灵钮要画图标");
-        assertEquals(11, drawn[0], "图标在钮里水平居中");
-        assertEquals(21, drawn[1], "图标在钮里垂直居中");
-        assertEquals(12, drawn[2]);
+        assertEquals(1, s.icons.size(), "设了图标的幽灵钮要画图标");
+        Object[] drawn = s.icons.get(0);
+        assertEquals("copy", drawn[0]);
+        assertEquals(11f, drawn[1], "图标在钮里水平居中");
+        assertEquals(21f, drawn[2], "图标在钮里垂直居中");
+        assertEquals(12, drawn[3]);
         assertTrue(s.texts.isEmpty(), "图标钮不画 label,label 只留给悬停提示");
     }
 }

@@ -2968,7 +2968,7 @@ public final class NumenScreen extends Screen {
     /** Scroll-affordance chevron sprite (amber pixel-art triangle, up = more above / down = more below).
      *  Blitted at its native 11×6 so the pixels stay crisp (no scaling, no AA). */
     private void chevron(GuiGraphics g, int cx, int y, boolean up, int color) {
-        com.dwinovo.numen.api.client.ui.mc.Sprites.draw(g,
+        com.dwinovo.numen.api.client.ui.mc.Sprites.drawCentered(g,
                 up ? com.dwinovo.numen.api.client.ui.mc.Sprites.CHEVRON_UP : com.dwinovo.numen.api.client.ui.mc.Sprites.CHEVRON_DOWN,
                 cx - 5, y, com.dwinovo.numen.api.client.ui.mc.Sprites.CHEVRON_W,
                 com.dwinovo.numen.api.client.ui.mc.Sprites.CHEVRON_H, color);

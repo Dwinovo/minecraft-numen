@@ -16,6 +16,8 @@ final class WidgetTestSupport {
     static final class FakeSurface implements IDrawSurface {
         final List<String> texts = new ArrayList<>();
         final List<int[]> rects = new ArrayList<>();
+        /** 每次 drawIcon:{图标名, x, y, size}。 */
+        final List<Object[]> icons = new ArrayList<>();
         int scissorDepth;
         int maxScissorDepth;
 
@@ -32,7 +34,12 @@ final class WidgetTestSupport {
             maxScissorDepth = Math.max(maxScissorDepth, scissorDepth);
         }
         @Override public void popScissor() { scissorDepth--; }
+        @Override public void roundRect(float x, float y, float w, float h, float radius, int fillArgb, int strokeArgb, float strokeWidth) { }
+        @Override public void drawIcon(String icon, float x, float y, int size, int argb) {
+            icons.add(new Object[]{icon, x, y, size});
+        }
+        @Override public void drawHead(com.dwinovo.numen.api.client.ui.HeadSkin skin, float x, float y, float size, com.dwinovo.numen.api.client.ui.HeadPose pose, int argb) { }
 
-        void reset() { texts.clear(); rects.clear(); }
+        void reset() { texts.clear(); rects.clear(); icons.clear(); }
     }
 }

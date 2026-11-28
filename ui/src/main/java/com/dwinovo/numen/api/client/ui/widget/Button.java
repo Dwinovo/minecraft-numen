@@ -14,18 +14,10 @@ public final class Button extends Widget {
      */
     public enum Style { NORMAL, ACCENT, DANGER, GHOST, LINK, LINK_DANGER }
 
-    /**
-     * 图标绘制回调:组件库不认识贴图(那是每版本适配层的事),宿主注入一段
-     * "在这个方框里画图标"的闭包即可。{@code argb} 是按状态算好的图标色调。
-     */
-    public interface IconDrawer {
-        void draw(IDrawSurface s, int x, int y, int size, int argb);
-    }
-
     private String label;
     private final Style style;
     private final Runnable onClick;
-    private IconDrawer icon;
+    private String icon;
     private int iconSize = 10;
     private String tooltip;
 
@@ -39,10 +31,10 @@ public final class Button extends Widget {
 
     public String label() { return label; }
 
-    /** 图标钮:图标居中替代文字(label 退为无障碍/tooltip 文案)。 */
-    public Button icon(int size, IconDrawer drawer) {
+    /** 图标钮:矢量图标 {@code name}(见 {@link IDrawSurface#drawIcon})居中替代文字(label 退为无障碍/tooltip 文案)。 */
+    public Button icon(int size, String name) {
         this.iconSize = size;
-        this.icon = drawer;
+        this.icon = name;
         return this;
     }
 
@@ -76,7 +68,7 @@ public final class Button extends Widget {
                     : style == Style.LINK_DANGER ? c.danger()
                     : NumenStyle.mixColor(c.textSecondary(), c.textPrimary(), t);
             if (icon != null) {   // 图标钮(复制、重新生成这类):图标居中替代文字
-                icon.draw(s, x + (w - iconSize) / 2, y + (h - iconSize) / 2, iconSize, ghostColor);
+                s.drawIcon(icon, x + (w - iconSize) / 2, y + (h - iconSize) / 2, iconSize, ghostColor);
                 return;
             }
             String ghostShown = com.dwinovo.numen.api.client.ui.TextClip.fit(s, label, w - 6);
@@ -99,7 +91,7 @@ public final class Button extends Widget {
         int textColor = !enabled ? c.textMuted()
                 : style == Style.NORMAL ? c.textPrimary() : 0xFFFFFFFF;
         if (icon != null) {
-            icon.draw(s, x + (w - iconSize) / 2, y + (h - iconSize) / 2, iconSize, textColor);
+            s.drawIcon(icon, x + (w - iconSize) / 2, y + (h - iconSize) / 2, iconSize, textColor);
             return;
         }
         // 左右各留 3px 内边距再收口:文字贴边比截断更难看

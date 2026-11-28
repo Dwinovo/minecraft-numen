@@ -26,7 +26,6 @@ import com.google.gson.JsonObject;
 import net.minecraft.client.Minecraft;
 import com.dwinovo.numen.api.client.ui.mc.Sprites;
 import net.minecraft.client.gui.Font;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.client.resources.language.I18n;
 
 import java.util.ArrayList;
@@ -427,9 +426,9 @@ public final class BrainPanel {
      *
      * <p>动作写成 lambda 而不是 build 时就把值取出来:配置随时可变,捕获到的会是过期值。
      */
-    private Button iconButton(ResourceLocation sprite, String tip, int bx, int by, Runnable action) {
+    private Button iconButton(String sprite, String tip, int bx, int by, Runnable action) {
         Button b = ui.add(new Button(tip, Button.Style.GHOST, action)
-                .icon(Sprites.SIZE, Sprites.painter(sprite))
+                .icon(Sprites.SIZE, sprite)
                 .tooltip(tip));
         b.setBounds(bx, SettingsRows.controlY(by, ICON_BTN), ICON_BTN, ICON_BTN);
         iconButtons.add(b);

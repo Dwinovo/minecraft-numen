@@ -9,7 +9,6 @@ import com.dwinovo.numen.api.client.ui.mc.Sprites;
 import com.dwinovo.numen.api.client.ui.widget.UiRoot;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.resources.ResourceLocation;
 
 import java.util.List;
 
@@ -23,7 +22,7 @@ import java.util.List;
 public final class PopupMenu implements UiRoot.Overlay {
 
     /** 一项;{@link #SEPARATOR} 是分隔线。{@code danger} = 红字红图标(删、遣散这类回不去的)。 */
-    public record Item(ResourceLocation icon, String label, boolean danger, Runnable action) {}
+    public record Item(String icon, String label, boolean danger, Runnable action) {}
 
     public static final Item SEPARATOR = new Item(null, null, false, null);
 

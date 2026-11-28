@@ -681,7 +681,7 @@ final class ProfilePage {
     }
 
     /** 页里一行可点的操作:图标加字,悬停浅底;返回下一行的顶边。 */
-    private int actionRow(GuiGraphics g, UiTheme t, Hit hit, ResourceLocation icon, String label, int color,
+    private int actionRow(GuiGraphics g, UiTheme t, Hit hit, String icon, String label, int color,
                           int x, int y, int w, int mouseX, int mouseY) {
         boolean hot = mouseX >= x && mouseX < x + w && mouseY >= y - 2 && mouseY < y + LINE_ROW_H + 2;
         if (hot) g.fill(x, y - 2, x + w, y + LINE_ROW_H + 2, t.over());
@@ -692,7 +692,7 @@ final class ProfilePage {
     }
 
     /** 操作块(Telegram 名字下面那排):上图标、下字,浅底,悬停深一档。 */
-    private void tile(GuiGraphics g, UiTheme t, Hit hit, ResourceLocation icon, String label,
+    private void tile(GuiGraphics g, UiTheme t, Hit hit, String icon, String label,
                       int x, int y, int w, int mouseX, int mouseY) {
         boolean hot = mouseX >= x && mouseX < x + w && mouseY >= y && mouseY < y + TILE_H;
         g.fill(x, y, x + w, y + TILE_H, hot ? UiTheme.mix(t.over(), t.text(), 0.06f) : t.over());
@@ -708,7 +708,7 @@ final class ProfilePage {
     }
 
     /** 一行资料:左一枚图标,值在上、它是什么在下;放不下就截短。 */
-    private void infoRow(GuiGraphics g, UiTheme t, ResourceLocation icon, String value, String caption,
+    private void infoRow(GuiGraphics g, UiTheme t, String icon, String value, String caption,
                          int x, int y, int w) {
         Sprites.draw(g, icon, x, y + (ROW_H - Sprites.SIZE) / 2 - 1, Sprites.SIZE, t.textDim());
         int tx = x + TEXT_DX, room = w - TEXT_DX;

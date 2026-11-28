@@ -1,0 +1,69 @@
+package com.dwinovo.numen.api.client.ui.svg;
+
+import java.awt.Color;
+import java.awt.Graphics2D;
+import java.awt.RenderingHints;
+import java.awt.geom.Area;
+import java.awt.geom.RoundRectangle2D;
+import java.awt.image.BufferedImage;
+
+/**
+ * 圆角矩形的九宫格贴图:按物理像素烘好的白色透明度图,画的时候着色、拉伸中间那一行一列。
+ *
+ * <p>布局:四个角各 {@code radius × radius} 像素,中间各一行一列(1 像素,拉伸用),外面再包一圈 1 像素的复制边——
+ * 线性采样在贴图边缘会读到隔壁,复制边让它读到的还是自己。所以边长是 {@code 2 * radius + 1 + 2 * PAD}。
+ * 描边那张只有环:外沿是圆角矩形,内沿往里缩 {@code stroke} 像素,半径跟着缩。
+ */
+public final class RoundRectRaster {
+
+    /** 复制边的宽度(像素)。 */
+    public static final int PAD = 1;
+
+    private RoundRectRaster() {}
+
+    /** 贴图边长。 */
+    public static int side(int radius) {
+        return 2 * radius + 1 + 2 * PAD;
+    }
+
+    /**
+     * @param radius 圆角半径(物理像素,至少 1)
+     * @param stroke 0 = 实心;大于 0 = 只有这么宽的环(物理像素)
+     * @return {@code side(radius)²} 个非预乘 ARGB 像素,行优先,RGB 全白
+     */
+    public static int[] bake(int radius, int stroke) {
+        if (radius < 1) throw new IllegalArgumentException("radius must be at least 1: " + radius);
+        if (stroke < 0) throw new IllegalArgumentException("stroke must not be negative: " + stroke);
+        int inner = 2 * radius + 1;
+        int side = side(radius);
+        BufferedImage img = new BufferedImage(inner, inner, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g = img.createGraphics();
+        try {
+            g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            g.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
+            g.setColor(Color.WHITE);
+            Area shape = new Area(new RoundRectangle2D.Double(0, 0, inner, inner, 2.0 * radius, 2.0 * radius));
+            if (stroke > 0) {
+                double in = Math.min(stroke, radius + 0.5);
+                double w = inner - 2 * in;
+                if (w > 0) {
+                    double r = Math.max(0, radius - in);
+                    shape.subtract(new Area(new RoundRectangle2D.Double(in, in, w, w, 2 * r, 2 * r)));
+                }
+            }
+            g.fill(shape);
+        } finally {
+            g.dispose();
+        }
+        int[] core = img.getRGB(0, 0, inner, inner, null, 0, inner);
+        int[] out = new int[side * side];
+        for (int y = 0; y < side; y++) {
+            int sy = Math.min(inner - 1, Math.max(0, y - PAD));
+            for (int x = 0; x < side; x++) {
+                int sx = Math.min(inner - 1, Math.max(0, x - PAD));
+                out[y * side + x] = core[sy * inner + sx];
+            }
+        }
+        return out;
+    }
+}

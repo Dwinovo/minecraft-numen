@@ -15,8 +15,27 @@ package com.dwinovo.numen.api.client.ui;
  */
 public interface IDrawSurface {
 
-    /** 方角填充。NumenUI 不画圆角(见 {@code docs/ui-design-rules.md}):形状只有矩形,层级靠颜色、描边与间距。 */
+    /** 方角填充:选中底、分隔线、滚动条这些直上直下的东西。要圆角用 {@link #roundRect}。 */
     void fillRect(int x, int y, int w, int h, int argb);
+
+    /**
+     * 圆角矩形:先填 {@code fillArgb},再沿边内侧描一圈 {@code strokeArgb}(宽 {@code strokeWidth} 个单位,
+     * 小于一个物理像素的按一个物理像素画)。透明度为 0 的那一样不画。圆角在物理像素上画得平滑,
+     * 位置与大小可以是小数(动画中的宽度不按单位跳)。半径超过短边一半时按短边一半算。
+     */
+    void roundRect(float x, float y, float w, float h, float radius, int fillArgb, int strokeArgb, float strokeWidth);
+
+    /**
+     * 矢量图标:{@code icon} 是图标文件的名字(资源目录里的 SVG,不带扩展名),在边长 {@code size} 的方格里画,
+     * 按 {@code argb} 着色。实现按实际物理像素栅格化并缓存,界面缩放变了再烘。
+     */
+    void drawIcon(String icon, float x, float y, int size, int argb);
+
+    /**
+     * 立方体头:用 {@code skin} 的头与帽子层摆成六个面的立方体,边长 {@code size},左上角 {@code (x, y)},
+     * 按 {@code pose} 转向、缩放、位移,{@code argb} 的透明度与着色乘在整颗头上。看不见的面不画。
+     */
+    void drawHead(HeadSkin skin, float x, float y, float size, HeadPose pose, int argb);
 
     void drawText(String text, int x, int y, int argb, boolean shadow);
 

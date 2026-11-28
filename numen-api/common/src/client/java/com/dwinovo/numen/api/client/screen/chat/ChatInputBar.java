@@ -17,7 +17,6 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.resources.language.I18n;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -133,7 +132,7 @@ public final class ChatInputBar {
      */
     private String quoteWho, quoteText;
     private String shownTitle = "", shownText = "";
-    private ResourceLocation shownIcon = com.dwinovo.numen.api.client.ui.mc.Sprites.REPLY;
+    private String shownIcon = com.dwinovo.numen.api.client.ui.mc.Sprites.REPLY;
     private float barShown;
     private static final int BAR_H = 22;
     /** 上一帧的时刻:栏的长出、输入框的长高都按它算这一帧走多少。 */
@@ -856,7 +855,7 @@ public final class ChatInputBar {
     private void drawAct(GuiGraphics g, Act a, float k, boolean hover, NumenTheme.Colors c) {
         if (k <= 0.02f) return;
         boolean on = actEnabled(a);
-        ResourceLocation icon = switch (a) {
+        String icon = switch (a) {
             case SEND -> com.dwinovo.numen.api.client.ui.mc.Sprites.SEND;
             case MIC -> com.dwinovo.numen.api.client.ui.mc.Sprites.MIC;
             case RECORDING, STOP -> com.dwinovo.numen.api.client.ui.mc.Sprites.STOP;

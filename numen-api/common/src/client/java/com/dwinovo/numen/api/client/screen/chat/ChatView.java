@@ -454,7 +454,7 @@ public final class ChatView {
         g.enableScissor(x, y, right, y + h);
         NumenStyle.box(new com.dwinovo.numen.api.client.ui.mc.McDrawSurface(g, font), jumpX, jumpY, JUMP, JUMP,
                 AI_FILL, AI_BORDER);
-        Sprites.draw(g, Sprites.CHEVRON_DOWN, jumpX + (JUMP - Sprites.CHEVRON_W) / 2, jumpY + (JUMP - Sprites.CHEVRON_H) / 2,
+        Sprites.drawCentered(g, Sprites.CHEVRON_DOWN, jumpX + (JUMP - Sprites.CHEVRON_W) / 2, jumpY + (JUMP - Sprites.CHEVRON_H) / 2,
                 Sprites.CHEVRON_W, Sprites.CHEVRON_H, MUTED);
         g.disableScissor();
     }
@@ -1749,7 +1749,7 @@ public final class ChatView {
         pose.pushPose();
         pose.translate(cx + 8, y + HEAD_H / 2f, 0);
         pose.mulPose(com.mojang.math.Axis.ZP.rotationDegrees(-90f * (1f - p.open())));
-        Sprites.draw(g, Sprites.CHEVRON_DOWN, -Sprites.CHEVRON_W / 2, -Sprites.CHEVRON_H / 2,
+        Sprites.drawCentered(g, Sprites.CHEVRON_DOWN, -Sprites.CHEVRON_W / 2, -Sprites.CHEVRON_H / 2,
                 Sprites.CHEVRON_W, Sprites.CHEVRON_H, MUTED);
         pose.popPose();
         int tx = cx + 16;

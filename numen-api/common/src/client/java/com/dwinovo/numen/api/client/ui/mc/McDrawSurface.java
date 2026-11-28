@@ -1,6 +1,10 @@
 package com.dwinovo.numen.api.client.ui.mc;
 
+import com.dwinovo.numen.api.client.ui.CubeHead;
+import com.dwinovo.numen.api.client.ui.HeadPose;
+import com.dwinovo.numen.api.client.ui.HeadSkin;
 import com.dwinovo.numen.api.client.ui.IDrawSurface;
+import com.dwinovo.numen.api.client.ui.svg.RoundRectRaster;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 
@@ -12,18 +16,89 @@ public final class McDrawSurface implements IDrawSurface {
 
     private final GuiGraphics g;
     private final Font font;
+    /** 一个绘制单位占多少物理像素:矢量图标与圆角按它烘,才在物理像素上是平滑的。 */
+    private final float unit;
+    private final float[] faces = new float[CubeHead.MAX_FACES * CubeHead.FLOATS_PER_FACE];
 
     /** 逃生口:屏幕层的行渲染回调偶需原生画布(皮肤脸预览等 MC 专属绘制)。 */
     public GuiGraphics graphics() { return g; }
 
+    /** 一个单位占多少物理像素取 {@link VectorTextures#unit()}:Numen 自己的屏幕里是它的缩放,别处是游戏的界面尺寸。 */
     public McDrawSurface(GuiGraphics g, Font font) {
         this.g = g;
         this.font = font;
+        this.unit = VectorTextures.unit();
     }
 
     @Override
     public void fillRect(int x, int y, int w, int h, int argb) {
         g.fill(x, y, x + w, y + h, argb);
+    }
+
+    @Override
+    public void roundRect(float x, float y, float w, float h, float radius, int fillArgb, int strokeArgb, float strokeWidth) {
+        if (w <= 0 || h <= 0) return;
+        float r = Math.min(radius, Math.min(w, h) / 2f);
+        int radiusPx = Math.max(1, (int) Math.ceil(r * unit));
+        if ((fillArgb >>> 24) != 0) {
+            slices(VectorTextures.slice(radiusPx, 0), radiusPx, x, y, w, h, fillArgb, true);
+        }
+        if ((strokeArgb >>> 24) != 0 && strokeWidth > 0) {
+            int strokePx = Math.max(1, Math.round(strokeWidth * unit));
+            slices(VectorTextures.slice(radiusPx, strokePx), radiusPx, x, y, w, h, strokeArgb, false);
+        }
+    }
+
+    /** 九宫格:四个角原样贴(一个物理像素对一个贴图像素),四条边与中间拉伸那一行一列。 */
+    private void slices(VectorTextures.Baked baked, int radiusPx, float x, float y, float w, float h, int argb,
+                        boolean center) {
+        float side = baked.side();
+        float pad = RoundRectRaster.PAD;
+        float u0 = pad / side, u1 = (pad + radiusPx) / side, u2 = (pad + radiusPx + 1) / side,
+                u3 = (pad + 2 * radiusPx + 1) / side;
+        float cw = Math.min(radiusPx / unit, w / 2f), ch = Math.min(radiusPx / unit, h / 2f);
+        float x1 = x + cw, x2 = x + w - cw, x3 = x + w;
+        float y1 = y + ch, y2 = y + h - ch, y3 = y + h;
+        Quads q = new Quads(g.pose().last().pose(), baked.texture());
+        q.rect(x, y, x1, y1, u0, u0, u1, u1, argb);
+        q.rect(x1, y, x2, y1, u1, u0, u2, u1, argb);
+        q.rect(x2, y, x3, y1, u2, u0, u3, u1, argb);
+        q.rect(x, y1, x1, y2, u0, u1, u1, u2, argb);
+        if (center) q.rect(x1, y1, x2, y2, u1, u1, u2, u2, argb);
+        q.rect(x2, y1, x3, y2, u2, u1, u3, u2, argb);
+        q.rect(x, y2, x1, y3, u0, u2, u1, u3, argb);
+        q.rect(x1, y2, x2, y3, u1, u2, u2, u3, argb);
+        q.rect(x2, y2, x3, y3, u2, u2, u3, u3, argb);
+        q.draw();
+    }
+
+    @Override
+    public void drawIcon(String icon, float x, float y, int size, int argb) {
+        int px = Math.max(1, Math.round(size * unit));
+        VectorTextures.Baked baked = VectorTextures.icon(icon, px);
+        Quads q = new Quads(g.pose().last().pose(), baked.texture());
+        q.rect(x, y, x + size, y + size, 0f, 0f, 1f, 1f, argb);
+        q.draw();
+    }
+
+    @Override
+    public void drawHead(HeadSkin skin, float x, float y, float size, HeadPose pose, int argb) {
+        var texture = ((McHeadSkin) skin).texture();
+        // 先头、后帽子层:帽子层外扩一圈,同一个面上盖在头上
+        layer(texture, pose, x, y, size, false, argb);
+        layer(texture, pose, x, y, size, true, argb);
+    }
+
+    private void layer(net.minecraft.resources.ResourceLocation texture, HeadPose pose, float x, float y, float size,
+                       boolean hat, int argb) {
+        int n = CubeHead.faces(pose, x, y, size, hat, faces);
+        if (n == 0) return;
+        Quads q = new Quads(g.pose().last().pose(), texture);
+        for (int i = 0; i < n; i++) {
+            int at = i * CubeHead.FLOATS_PER_FACE;
+            q.quad(faces, at, faces, at + 8, argb);
+        }
+        q.draw();
     }
 
     @Override

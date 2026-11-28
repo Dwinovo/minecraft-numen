@@ -1230,7 +1230,7 @@ public final class SettingsView {
         return null;
     }
 
-    private static net.minecraft.resources.ResourceLocation iconOf(Section s) {
+    private static String iconOf(Section s) {
         return switch (s) {
             case PROVIDER -> com.dwinovo.numen.api.client.ui.mc.Sprites.CPU;
             case MCP -> com.dwinovo.numen.api.client.ui.mc.Sprites.PLUG;

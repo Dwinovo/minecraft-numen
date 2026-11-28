@@ -35,9 +35,10 @@
 - 能用界面元素说的不写字:剩余时间画成缩短的条,撤不回用警示色,别的条目数用"+N",方块和物品画图标。
 - 实体、没有图标的东西照写名字;理由缩成短词。
 - **行内动作用图标 + 悬停一句话**（GHOST `Button` + `icon()` + `tooltip()`，如复制、重新生成）；**页面级的落地动作写字**（保存、保存并重启、复制接入提示词）。有后果的动作不靠“写成字”挡，靠确认卡挡。
-- **图标是 12×12 的纯白贴图**（`assets/.../sprites/icon_*.png`），白色乘任何颜色就是那个颜色，所以常态/悬停/置灰/危险各是一次着色，不为每种状态存一张。
-  形状不自己发明：从 pixelarticons（MIT，本就按 12×12 像素格画）用 `tools/pixelarticons.py` 转过来，不重采样；出处与授权写在 `licenses/ASSETS.txt`。
-- **贴图在 MC 层，几何与状态色在 ui 层**：控件只拿到一个 `IconDrawer`（见 `Button.icon`），怎么把那块颜色画出来是 `client.ui.mc.Sprites` 的事。
+- **图标是 SVG 文件**(`assets/numen/icons/<名>.svg`,12×12 的 viewBox,描边 `currentColor`),文件是形状的唯一出处,新增图标只放一个文件。
+  客户端按实际物理像素栅格化成白色贴图、按 (图标, 物理边长) 缓存,画的时候着色——所以常态/悬停/置灰/危险各是一次着色,缩放一变按新尺寸重烘。
+  厂家标志是 models.dev 的 SVG(`ai/src/main/resources/numen_provider_logos/`,随 `:ai:updateModelsSnapshot` 一起更新);没有标志的厂家不画标志。
+- **栅格化在 MC 层，几何与状态色在 ui 层**：控件只说"在这个方框里画图标 X、什么色"（`IDrawSurface.drawIcon`，`Button.icon`），烘贴图与缓存是 `client.ui.mc.VectorTextures` 的事。
 
 ## 入口
 

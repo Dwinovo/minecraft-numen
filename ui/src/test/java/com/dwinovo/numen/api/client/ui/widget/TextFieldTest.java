@@ -274,6 +274,9 @@ class TextFieldTest {
         @Override public int lineHeight() { return 9; }
         @Override public void pushScissor(int x, int y, int w, int h) {}
         @Override public void popScissor() {}
+        @Override public void roundRect(float x, float y, float w, float h, float radius, int fillArgb, int strokeArgb, float strokeWidth) {}
+        @Override public void drawIcon(String icon, float x, float y, int size, int argb) {}
+        @Override public void drawHead(com.dwinovo.numen.api.client.ui.HeadSkin skin, float x, float y, float size, com.dwinovo.numen.api.client.ui.HeadPose pose, int argb) {}
     }
 
     // ---- 多行(聊天输入框):假画布每字符 6px、行高 9 → 行距 10;宽 65 → 一行 9 字 ----

@@ -16,7 +16,6 @@ import com.dwinovo.numen.api.client.ui.widget.UiRoot;
 import com.dwinovo.numen.api.data.ModLanguageData;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.resources.language.I18n;
-import net.minecraft.resources.ResourceLocation;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -86,7 +85,6 @@ public final class LibraryListPanel<T> {
     private static final int TAIL_GAP = 6;
     /** 右键菜单往右长开要留出的宽;右边放不下就往左长(与 NumenScreen 的右键菜单同一个判据值)。 */
     private static final int MENU_ROOM = 120;
-    private static final Button.IconDrawer CHECK = Sprites.painter(Sprites.CHECK);
 
     private final UiRoot ui = new UiRoot();
     private final ConfirmDialog confirm = new ConfirmDialog();
@@ -131,7 +129,7 @@ public final class LibraryListPanel<T> {
     private Consumer<T> onBind;
     private Consumer<T> onUnbind;
     /** 页面抬头(← 与标题那一行)右端的图标钮:画与点击都在宿主的抬头上(Telegram 子页抬头右端的图标)。 */
-    public record HeaderAction(ResourceLocation icon, String tooltip, Runnable run) {}
+    public record HeaderAction(String icon, String tooltip, Runnable run) {}
 
     private HeaderAction headerAction;
     // 可选的标题行附加文字钮(MCP 的"粘贴授权地址")。
@@ -243,7 +241,7 @@ public final class LibraryListPanel<T> {
     }
 
     /** 抬头右端的图标钮(如人格、技能库的 ↻ 重扫)。 */
-    public LibraryListPanel<T> withHeaderAction(ResourceLocation icon, String tooltip, Runnable run) {
+    public LibraryListPanel<T> withHeaderAction(String icon, String tooltip, Runnable run) {
         this.headerAction = new HeaderAction(icon, tooltip, run);
         return this;
     }
@@ -502,7 +500,7 @@ public final class LibraryListPanel<T> {
             textRight = tx0 - TAIL_GAP;
         } else if (Boolean.TRUE.equals(row.marked())) {
             // 当前同伴在用:行右端一枚强调色的勾(Telegram 列表里选中项的样子)
-            CHECK.draw(s, tail - Sprites.SIZE, ry + (rh - Sprites.SIZE) / 2,
+            s.drawIcon(Sprites.CHECK, tail - Sprites.SIZE, ry + (rh - Sprites.SIZE) / 2,
                     Sprites.SIZE, fade(c.accent(), alpha));
             textRight = tail - Sprites.SIZE - TAIL_GAP;
         }

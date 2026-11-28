@@ -26,6 +26,9 @@ class ReadoutTest {
         @Override public int lineHeight() { return 9; }
         @Override public void pushScissor(int x, int y, int w, int h) { }
         @Override public void popScissor() { }
+        @Override public void roundRect(float x, float y, float w, float h, float radius, int fillArgb, int strokeArgb, float strokeWidth) { }
+        @Override public void drawIcon(String icon, float x, float y, int size, int argb) { }
+        @Override public void drawHead(com.dwinovo.numen.api.client.ui.HeadSkin skin, float x, float y, float size, com.dwinovo.numen.api.client.ui.HeadPose pose, int argb) { }
     }
 
     /** 可调的内容,好单独验每一块。 */
