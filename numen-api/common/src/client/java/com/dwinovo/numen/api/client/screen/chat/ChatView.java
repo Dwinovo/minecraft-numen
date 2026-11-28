@@ -43,7 +43,6 @@ import com.dwinovo.numen.api.client.skin.CompanionFace;
 import net.minecraft.client.resources.language.I18n;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
-import com.dwinovo.numen.api.client.ui.mc.Sprites;
 import net.minecraft.util.FormattedCharSequence;
 
 import java.util.ArrayList;
@@ -157,7 +156,7 @@ public final class ChatView {
      * 回到最新的浮钮(Telegram 翻上去时右下角那枚):边长、离右缘和底边的距离,
      * 以及露出的进度 0..1(趋近)——它从底边下面滑上来,被对话流裁掉,不是原地淡入。
      */
-    private static final int JUMP = 18, JUMP_INSET = 6;
+    private static final int JUMP = 20, JUMP_INSET = 6;
     private final Tween jumpT = new Tween(0f);
     private int jumpX, jumpY;
     /** 滚动条只在滚动时和指针在对话流上时出现(Telegram),淡入淡出走 {@link Ease#T2}。 */
@@ -465,21 +464,24 @@ public final class ChatView {
         topContent = content;
     }
 
-    /** "回到最新"钮:翻上去超过半屏、或底下有没看过的话就浮出;从底边滑上来。 */
+    /**
+     * "回到最新"钮:翻上去超过半屏、或底下有没看过的话就浮出。圆钮,面和发丝线与名字胶囊同一套(实色面、s2 发丝线、一层淡影),
+     * 里面一枚向下的箭头,在聊天区底边正中、贴着输入框上面;出现与退场是淡入淡出加往上浮一小段。
+     */
     private void renderJump(GuiGraphics g, int x, int y, int h, long now, boolean unseen) {
         boolean want = lastMaxScroll - scrollTarget > h / 2 || unseen;
         jumpT.to(want ? 1f : 0f, ClientPrefs.motion(Ease.T3), now);
         float jumpShown = jumpT.at(now);
-        if (jumpShown <= 0.02f) return;
-        int right = barX() + SB_W;
-        jumpX = right - JUMP_INSET - JUMP;
-        jumpY = y + h - Math.round(jumpShown * (JUMP + JUMP_INSET));
-        com.dwinovo.numen.api.client.ui.mc.Scissors.enable(g, x, y, right, y + h);
-        NumenStyle.box(new com.dwinovo.numen.api.client.ui.mc.McDrawSurface(g, font), jumpX, jumpY, JUMP, JUMP,
-                AI_FILL, AI_BORDER);
-        Sprites.drawCentered(g, Sprites.CHEVRON_DOWN, jumpX + (JUMP - Sprites.CHEVRON_W) / 2, jumpY + (JUMP - Sprites.CHEVRON_H) / 2,
-                Sprites.CHEVRON_W, Sprites.CHEVRON_H, MUTED);
-        g.disableScissor();
+        if (jumpShown <= 0.1f) return;   // 淡到这么淡四边形已被着色器丢掉,别留着画
+        jumpX = x + (gw - SB_W) / 2 - JUMP / 2;
+        jumpY = y + h - JUMP - JUMP_INSET + Math.round(ENTER_DY * (1f - jumpShown));
+        PanelPalette pal = PanelPalette.of(UiTheme.current().isDark(), PanelPalette.DEFAULT_ACCENT);
+        var s = new com.dwinovo.numen.api.client.ui.mc.McDrawSurface(g, font);
+        float before = com.dwinovo.numen.api.client.ui.mc.UiAlpha.push(jumpShown);
+        s.roundRect(jumpX - 1, jumpY + 0.5f, JUMP + 2, JUMP + 2, JUMP / 2f + 1, 0x14000000, 0, 0f);
+        s.roundRect(jumpX, jumpY, JUMP, JUMP, JUMP / 2f, pal.solid(), pal.s2(), 1f / com.dwinovo.numen.api.client.ui.mc.VectorTextures.unit());
+        s.drawIcon("right", jumpX + (JUMP - 10) / 2, jumpY + (JUMP - 10) / 2, 10, pal.text3(), 90f);
+        com.dwinovo.numen.api.client.ui.mc.UiAlpha.pop(before);
     }
 
     /** 滚动 + 裁剪 + 逐块绘制——对话视图与外脑现场视图共用的那台机器。 */
