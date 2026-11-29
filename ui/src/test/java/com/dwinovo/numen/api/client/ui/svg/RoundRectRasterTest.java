@@ -67,10 +67,10 @@ class RoundRectRasterTest {
         }
     }
 
-    /** 界面里用到的半径(1 到 16 个单位)在界面缩放 2、2.25、2.5 下换成的物理半径,每一张都要对。 */
+    /** 界面里用到的半径(1 到 16 个单位)在界面缩放 2.25、2.5、2.75 下换成的物理半径,每一张都要对。 */
     @Test
     void everyRadiusTheUiUsesBakesCleanly() {
-        for (float scale : new float[] {2f, 2.25f, 2.5f}) {
+        for (float scale : new float[] {2.25f, 2.5f, 2.75f}) {
             for (int units = 1; units <= 16; units++) {
                 int r = (int) Math.ceil(units * scale - 1e-4);
                 for (int stroke : new int[] {0, 1, 2}) {
