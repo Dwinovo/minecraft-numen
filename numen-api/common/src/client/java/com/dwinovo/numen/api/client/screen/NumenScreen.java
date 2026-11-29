@@ -1281,7 +1281,6 @@ public final class NumenScreen extends Screen {
         baseTab = Tab.CHAT;   // 直接开关的页都垫在对话上;一层层推进去的见 pushProfile
         if (t != Tab.CHAT) overlayKind = t;   // 收回去时 tab 已是 CHAT,靠它记住往哪边收
         if (t == Tab.SETTINGS) settings.showList();   // 设置页每次从首页开始
-        chatView.reset();
         if (t == Tab.ITEMS) requestInventory();
         rebuild();
     }

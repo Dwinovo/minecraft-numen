@@ -325,7 +325,6 @@ public final class ChatView {
         return Conversations.instance().soloOf(conv.get());
     }
 
-    /** Forget scroll + fold state (companion or tab switch). */
     /**
      * 换了会话(或面板不再对着任何会话):上一个会话的一切连同它这一帧画出来的样子都忘掉——点击、滚轮、拖滑块按的是画出来的
      * 几何,下一帧画了新会话才有新的;空面板不画对话,这里就什么也点不中。
@@ -485,10 +484,13 @@ public final class ChatView {
 
     /** 滚动 + 裁剪 + 逐块绘制——对话视图与外脑现场视图共用的那台机器。 */
     private void renderBlocks(GuiGraphics g, int x, int y, int w, int h, List<Block> blocks, float dt) {
+        boolean reflow = gw != 0 && w != gw;
         gx = x; gy = y; gw = w; gh = h;
         hits.clear();
         int content = totalHeight(blocks);
-        lastMaxScroll = Math.max(0, content - h);
+        int max = Math.max(0, content - h);
+        if (reflow) keepViewOnReflow(blocks, max);
+        lastMaxScroll = max;
         if (pinBottom) scrollTarget = lastMaxScroll;
         scrollTarget = Math.clamp(scrollTarget, 0, lastMaxScroll);
         if (snapNext) {
@@ -518,9 +520,15 @@ public final class ChatView {
         int current = matchAt >= 0 ? matchBlocks.get(matchBlocks.size() - 1 - matchAt) : -1;
         com.dwinovo.numen.api.client.ui.mc.Scissors.enable(g, x, y, x + w, y + h);
         int cy = y + topInset - Math.round(scrollPos);
+        anchorIndex = -1;
+        anchorCount = blocks.size();
         for (int i = 0; i < blocks.size(); i++) {
             Block b = blocks.get(i);
             int bh = heightOf(b);
+            if (anchorIndex < 0 && cy + bh > y + topInset) {
+                anchorIndex = i;
+                anchorOffset = cy - y + Math.round(scrollPos);
+            }
             if (cy + bh > y && cy < y + h) {
                 int drawn = hits.size();
                 drawingIndex = i;
@@ -552,6 +560,30 @@ public final class ChatView {
             int a = Math.round(0x80 * barShown);
             g.fill(barX(), thumbY(), barX() + SB_W, thumbY() + thumbH(), (a << 24) | (MUTED & 0xFFFFFF));
         }
+    }
+
+    /** 这一帧顶上(名字胶囊下面)第一块看得见的是第几块、它在内容里的位置,以及这一帧一共几块:宽度变了重排时拿它定住视图。 */
+    private int anchorIndex = -1;
+    private int anchorOffset;
+    private int anchorCount;
+
+    /**
+     * 对话区的宽度变了(侧栏收放、资料面板开合,一帧一帧地变):字重新折行,内容的高度跟着变。视图不跟着滑过去——
+     * 停在最底的还贴着底;翻上去看的,顶上正看着的那一块留在原处。
+     */
+    private void keepViewOnReflow(List<Block> blocks, int max) {
+        int shift;
+        if (pinBottom) {
+            shift = max - lastMaxScroll;
+        } else if (anchorIndex >= 0 && blocks.size() == anchorCount) {
+            int off = topInset;
+            for (int i = 0; i < anchorIndex; i++) off += heightOf(blocks.get(i)) + gapAfter(blocks, i);
+            shift = off - anchorOffset;
+        } else {
+            return;
+        }
+        scrollPos += shift;
+        scrollTarget += shift;
     }
 
     /** Wheel anywhere on the chat tab scrolls the transcript (parity with the old list). */
