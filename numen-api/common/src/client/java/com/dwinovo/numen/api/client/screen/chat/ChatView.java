@@ -215,8 +215,8 @@ public final class ChatView {
     private int scrollTarget;
     private boolean pinBottom = true;
     private int lastMaxScroll;
-    /** 刚切进来的第一帧直接落到最底(Telegram 打开会话就停在最新一条),不从顶上滚下来;之后再平滑。 */
-    private boolean snapNext;
+    /** 刚打开、刚切进来的第一帧直接落到最底(Telegram 打开会话就停在最新一条),不从顶上滚下来;之后再平滑。 */
+    private boolean snapNext = true;
     private long lastFrameMs;
     /** 打字机:每个成员在飞的回复各自露出多少、这一帧显示成什么(正文 + 闪烁光标)。
      *  build() 读的是缓存,点击时的重建和渲染看到同一份几何。 */
@@ -313,6 +313,8 @@ public final class ChatView {
             "numen.chat.welcome.follow", "numen.chat.welcome.can_do", "numen.chat.welcome.wood"};
     /** 招呼页此刻露出几成(0..{@link #WELCOME_FULL}),随"是不是一条消息也没有"趋近,第一句话发出去时淡出、不硬切。 */
     private final Tween welcomeT = new Tween(0f);
+    /** 新建的视图还没画过:打开面板的第一帧招呼页该在就已经在,不淡进来。换会话({@link #reset})之后来的招呼页照常淡入。 */
+    private boolean firstFrame = true;
     /** 这一帧招呼页是不是该在场(单人会话、没有可见消息);点击只认在场的。 */
     private boolean welcomeOn;
     /** 招呼页正在退场时,新内容的飞入从它退完的那一刻起算:退场时每帧顶到当前时刻。 */
@@ -429,6 +431,10 @@ public final class ChatView {
         List<Block> blocks = build(w);
         keepViewOnPrepend(blocks);
         welcomeOn = !group && blocks.isEmpty();
+        if (firstFrame) {
+            welcomeT.snap(welcomeOn ? 1f : 0f);
+            firstFrame = false;
+        }
         // 招呼页来时走 T3、走时走 T1;它还在时新内容等着(见 holdUntil),两者不叠在一起
         welcomeT.to(welcomeOn ? 1f : 0f, ClientPrefs.motion(welcomeOn ? Ease.T3 : Ease.T1), now);
         float welcomeShown = welcomeT.at(now);

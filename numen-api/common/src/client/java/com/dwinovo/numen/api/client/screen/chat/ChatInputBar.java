@@ -138,7 +138,8 @@ public final class ChatInputBar {
     /** 右边那一格:这一帧是什么、上一样是什么、什么时候换的(换的那 150ms 两样都画)。 */
     private Act act;
     private final FadeLayers actLayers = new FadeLayers(0.4f, 0f);
-    private final Tween focusT = new Tween(0f);
+    /** 聚焦描边的进度。输入框一建好就拿着焦点(见 {@link #build}),所以从聚焦的样子起,不在开屏时淡进来。 */
+    private final Tween focusT = new Tween(1f);
     /** 换状态时新旧两枚的交替(0..1)与指针悬停在那一格上的进度。 */
     private final Tween actHover = new Tween(0f);
     private int actX, actY, actH;
