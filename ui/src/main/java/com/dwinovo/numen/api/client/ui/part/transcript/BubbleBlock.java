@@ -17,6 +17,11 @@ final class BubbleBlock {
 
     private static final float RADIUS = 5f, TAIL = 2f;
     static final int PAD_TOP = 4, PAD_BOTTOM = 5;
+    /**
+     * 字在自己那一行里往下让多少:一行 11 高、字 8 高,上下各该空 1.5,落到整数格上取 2。这样一行的气泡(高 20)里
+     * 字的上下各空 6,竖直方向正好居中;清单消息的字同一个数。
+     */
+    static final int TEXT_DY = 2;
     /** 气泡顶上的引用条:两行(谁、那句),左缘一道竖线;{@code QUOTE_IN} 是字离竖线多远。 */
     static final int QUOTE_H = 20;
     private static final int QUOTE_IN = 6;
@@ -49,7 +54,7 @@ final class BubbleBlock {
 
         /** 正文第一行的顶边(点链接按它换算是第几行)。 */
         int textTop() {
-            return y + PAD_TOP + 1 + quoteH();
+            return y + PAD_TOP + TEXT_DY + quoteH();
         }
     }
 
@@ -103,7 +108,7 @@ final class BubbleBlock {
             case FAINT -> pal.text3();
             case ON_ACCENT -> PanelPalette.ON_ACCENT;
         };
-        RichText.paint(s, p.text, p.x + Lane.PAD_H, p.y + PAD_TOP + p.quoteH(), Lane.LINE_H, ink, pal.accent());
+        RichText.paint(s, p.text, p.x + Lane.PAD_H, p.textTop(), Lane.LINE_H, ink, pal.accent());
     }
 
     /** 气泡的面:没有底的描一圈;连发最后一块带尾角——靠发话那侧的下角半径 2,其余 5。清单消息用的是同一块面。 */

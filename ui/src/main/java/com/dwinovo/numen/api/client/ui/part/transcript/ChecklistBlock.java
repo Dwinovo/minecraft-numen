@@ -98,7 +98,7 @@ final class ChecklistBlock {
         lane.head(f, p, y);
         BubbleBlock.face(f, false, p.runEnd, bx, top, p.maxLineW + Lane.PAD_H * 2, p.bodyH, pal.s2());
         int tx = bx + Lane.PAD_H;
-        int ty = top + BubbleBlock.PAD_TOP + 1;
+        int ty = top + BubbleBlock.PAD_TOP + BubbleBlock.TEXT_DY;
         s.drawText(p.c.header(), tx, ty, pal.accent(), false);
         ty += Lane.LINE_H;
         for (int i = 0; i < p.rows.size(); i++) {
