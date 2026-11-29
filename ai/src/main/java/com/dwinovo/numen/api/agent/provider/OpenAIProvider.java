@@ -397,6 +397,7 @@ public final class OpenAIProvider implements LlmProvider {
                 b.arguments.append(fn.get("arguments").getAsString());
             }
         }
+        LlmToolCall.copyExtras(tc, b.extras);
     }
 
     @Override
@@ -408,7 +409,7 @@ public final class OpenAIProvider implements LlmProvider {
             if (b.id == null && b.name == null && b.arguments.length() == 0) continue;
             String id = b.id == null ? "" : b.id;
             String name = b.name == null ? "" : b.name;
-            calls.add(new LlmToolCall(id, name, b.arguments.toString()));
+            calls.add(new LlmToolCall(id, name, b.arguments.toString(), b.extras));
         }
 
         JsonObject extras = new JsonObject();

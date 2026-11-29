@@ -61,11 +61,12 @@ public record AssistantTurn(String content,
     }
 
     /**
-     * 脱掉私货:内容与工具调用照旧,{@link #extras} 与 {@link #reasoning} 留空。
+     * 脱掉私货:内容与工具调用照旧,{@link #extras}、{@link #reasoning} 与各个调用的 {@link LlmToolCall#extras} 留空。
      * 换了模型之后,上一家的思考与签名对这一家既没用也可能致命。
      */
     public AssistantTurn withoutProviderPrivateFields() {
-        return new AssistantTurn(content, toolCalls, new JsonObject(), "", origin);
+        return new AssistantTurn(content, toolCalls.stream().map(LlmToolCall::withoutExtras).toList(), new JsonObject(), "",
+                origin);
     }
 
     public AssistantTurn {

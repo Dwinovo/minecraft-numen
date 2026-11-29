@@ -261,6 +261,9 @@ public final class Rows {
                 use.addProperty("id", call.id());
                 use.addProperty("name", call.name());
                 use.add("input", JsonParser.parseString(call.arguments()));
+                if (!call.extras().entrySet().isEmpty()) {
+                    use.add("extras", call.extras().deepCopy());
+                }
                 blocks.add(use);
             }
             if (blocks.isEmpty()) {
@@ -602,7 +605,8 @@ public final class Rows {
                         }
                     }
                     case "tool_use" -> calls.add(new LlmToolCall(string(block, "id"), string(block, "name"),
-                            block.get("input") == null ? "{}" : block.get("input").toString()));
+                            block.get("input") == null ? "{}" : block.get("input").toString(),
+                            block.get("extras") instanceof JsonObject e ? e : null));
                     default -> { }
                 }
             }
