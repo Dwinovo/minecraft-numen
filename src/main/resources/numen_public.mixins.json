@@ -11,7 +11,8 @@
     "OwnerInputsMixin",
     "RequestStatePayloadMixin",
     "CompanionLoopAccessor",
-    "AgentLoopInvoker"
+    "AgentLoopInvoker",
+    "SemanticsMixin"
   ],
   "client": [
     "client.MenuScreensMixin"

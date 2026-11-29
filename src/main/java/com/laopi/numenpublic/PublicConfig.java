@@ -33,6 +33,8 @@ public final class PublicConfig {
 	public String shareThinking = "all";
 	/** 在面板里对公共 AI 打字时，是否当作公屏点名交给它（并在公屏回显）。 */
 	public boolean panelChat = true;
+	/** numen 默认不肯从高处落到耕地上（怕踩坏）。设成 false 就让它可以踩，但会真的踩坏农田和作物。 */
+	public boolean botAvoidsFarmland = false;
 
 	private static PublicConfig current = new PublicConfig();
 
