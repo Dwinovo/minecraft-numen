@@ -4,21 +4,20 @@ import com.dwinovo.numen.api.client.command.Completion;
 import com.dwinovo.numen.api.client.consent.ConsentCards;
 import com.dwinovo.numen.api.client.ui.IDrawSurface;
 import com.dwinovo.numen.api.client.ui.KeyCodes;
-import com.dwinovo.numen.api.client.ui.NumenStyle;
 import com.dwinovo.numen.api.client.ui.NumenTheme;
 import com.dwinovo.numen.api.client.ui.Ease;
-import com.dwinovo.numen.api.client.ui.FadeLayers;
 import com.dwinovo.numen.api.client.ui.Tween;
 import com.dwinovo.numen.api.client.data.ClientPrefs;
 import com.dwinovo.numen.api.client.ui.PanelPalette;
+import com.dwinovo.numen.api.client.ui.frame.Frame;
+import com.dwinovo.numen.api.client.ui.part.CommandMenu;
+import com.dwinovo.numen.api.client.ui.part.Composer;
 import com.dwinovo.numen.api.client.ui.mc.McDrawSurface;
 import com.dwinovo.numen.api.client.ui.widget.TextField;
 import com.dwinovo.numen.api.client.ui.widget.UiRoot;
 import com.dwinovo.numen.api.client.screen.Nb;
-import com.dwinovo.numen.api.data.ModLanguageData;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.resources.language.I18n;
 import net.minecraft.network.chat.Component;
 
 import java.util.ArrayList;
@@ -44,7 +43,6 @@ public final class ChatInputBar {
     public enum Key { MIC, SEND, STOP }
 
     /** 右边那一格此刻是什么。 */
-    private enum Act { SEND, MIC, RECORDING, STOP }
 
 
     /** 宿主回调面:说话/麦克风/叫停,以及"这几颗键此刻可不可按"。 */
@@ -89,15 +87,6 @@ public final class ChatInputBar {
 
     }
 
-    /** 右边那一格里的按钮边长,与它右边到框边的空,照原型。 */
-    private static final int ACT_SIDE = 16;
-    private static final int ACT_PAD_R = 2;
-    /** 右边那一格的宽:按钮贴着格子左边,右边留 {@link #ACT_PAD_R}。 */
-    private static final int ACT_W = ACT_SIDE + ACT_PAD_R;
-    /** 那一格换状态的过渡时长。 */
-    /** 输入框圆角、文字左缩进,照原型。 */
-    private static final float FIELD_R = 4f;
-    private static final int FIELD_PAD_L = 9;
     /** 输入框里 {@code /命令} 那一截的颜色。定死不跟主题走——它标的是"这是命令不是话"
      *  这件事,换主题不该让它变得像普通文字。 */
     private static final int CMD_COLOR = 0xFFA6AEE9;
@@ -124,25 +113,16 @@ public final class ChatInputBar {
         return BAR_H * barT.at(System.currentTimeMillis());
     }
     private static final int BAR_H = 22;
-    /** 上一帧的时刻:栏的长出、输入框的长高都按它算这一帧走多少。 */
-    /** 命令补全弹层每行的选中进度。 */
-    private final java.util.Map<String, Tween> popupMarks = new java.util.HashMap<>();
-    /** 命令弹层进退场(原型的 #quick):不透明度走 T2,下面 6px、缩到 .94 的位移与缩放走 T3 的弹簧,缩放原点在底边正中。 */
-    private final Tween popupA = new Tween(0f);
-    private final Tween popupK = new Tween(0f);
-    /** 退场时接着画的那一屏:收起后候选已清空,淡出这几帧还得有东西可画。 */
-    private List<Completion> popupRows = List.of();
-    private int popupSelected;
+    /** 这条输入行的交互上下文:右边那一格登记的可点处与提示,框与那一格的过渡。 */
+    private final Frame frame = new Frame(ClientPrefs::motion);
+    /** 框与右边那一格。 */
+    private final Composer composer = new Composer();
+    /** 输入框上方的命令补全菜单。 */
+    private final CommandMenu menu = new CommandMenu();
     /** 上一刻这条输入行对着的那位挂着的征询:收起时告诉宿主。 */
     private ConsentCards.Card asked;
-    /** 右边那一格:这一帧是什么、上一样是什么、什么时候换的(换的那 150ms 两样都画)。 */
-    private Act act;
-    private final FadeLayers actLayers = new FadeLayers(0.4f, 0f);
-    /** 聚焦描边的进度。输入框一建好就拿着焦点(见 {@link #build}),所以从聚焦的样子起,不在开屏时淡进来。 */
-    private final Tween focusT = new Tween(1f);
-    /** 换状态时新旧两枚的交替(0..1)与指针悬停在那一格上的进度。 */
-    private final Tween actHover = new Tween(0f);
-    private int actX, actY, actH;
+    /** 右边那一格的左缘:引用栏的 × 与它对齐。 */
+    private int actX;
 
     /** 输入框自己的几何(弹层贴它上边长,面板占它的位):整条圆角框的左缘、顶边、宽、高。 */
     private int fieldX, fieldY, fieldW, fieldH;
@@ -250,17 +230,15 @@ public final class ChatInputBar {
 
     /**
      * 把输入框摆在 {@code (x, y)}、宽 {@code w}、高 {@code h}:对话那一块随侧栏、资料面板伸缩时每帧调,不重建。
-     * 文字区在框里左缩进 {@link #FIELD_PAD_L}、右边让出那一格。
+     * 文字区在框里的位置由 {@link Composer} 说:左边缩进、右边让出那一格。
      */
     public void place(int x, int y, int w, int h) {
         fieldX = x;
         fieldY = y;
         fieldW = w;
         fieldH = h;
-        actX = x + w - ACT_W;
-        actY = y;
-        actH = h;
-        field.setBounds(x + FIELD_PAD_L, y, w - FIELD_PAD_L - ACT_W, h);
+        actX = Composer.actX(x, w);
+        field.setBounds(Composer.textX(x), y, Composer.textW(w), h);
     }
 
     /** 宿主每刻调:她等的那条征询收起了就告诉宿主。 */
@@ -323,60 +301,29 @@ public final class ChatInputBar {
         long now = System.currentTimeMillis();
         IDrawSurface s = new McDrawSurface(g, Minecraft.getInstance().font);
         renderBar(g, mouseX, mouseY, c, now);
-        // 输入框和右边那一格同一个圆角框;聚焦时描边换成强调色(70%),粗一倍
-        PanelPalette pal = PanelPalette.of(com.dwinovo.numen.api.client.screen.UiTheme.current().isDark(),
-                PanelPalette.DEFAULT_ACCENT);
-        float hp = 1f / com.dwinovo.numen.api.client.ui.mc.VectorTextures.unit();
-        boolean focus = field.isFocused();
-        // 原型的 .cfield:聚焦的描边(强调色 70%、两倍粗)与平时的发丝线之间走 320 毫秒
-        focusT.to(focus ? 1f : 0f, ClientPrefs.motion(Ease.T2), System.currentTimeMillis());
-        float fo = focusT.at(System.currentTimeMillis());
-        s.roundRect(fieldX, fieldY, fieldW, fieldH, FIELD_R, pal.s1(),
-                NumenStyle.mixColor(pal.hair(), PanelPalette.fade(pal.accent(), 0.7f), fo), hp * (1f + fo));
-        ui.render(s, c, mouseX, mouseY, nowMs);
-        renderAct(g, s, mouseX, mouseY, pal);
+        frame.begin(s, PanelPalette.of(com.dwinovo.numen.api.client.screen.UiTheme.current().isDark(), PanelPalette.DEFAULT_ACCENT),
+                mouseX, mouseY, now);
+        Composer.Act act = currentAct();
+        composer.render(frame, new Composer.Model(field.isFocused(), act, enabledActs(), tipOf(act)), fieldX, fieldY, fieldW, fieldH,
+                () -> ui.render(s, c, mouseX, mouseY, nowMs), () -> run(act));
         // 面板与弹层都最后画:它俩要压在对话流上面。同时只会有一个。
         if (panel != null) {
             panel.render(s, c, mouseX, mouseY, nowMs);
         } else {
-            renderPopup(g, s);
+            menu.render(frame, menuRows(), selected, popupOpen(), fieldX, fieldY - 2 - Math.round(barShown()), fieldW);
         }
     }
 
-    private void renderPopup(GuiGraphics g, com.dwinovo.numen.api.client.ui.IDrawSurface s) {
-        long t = System.currentTimeMillis();
-        boolean open = popupOpen();
-        popupA.to(open ? 1f : 0f, ClientPrefs.motion(Ease.T2), t);
-        popupK.to(open ? 1f : 0f, ClientPrefs.motion(Ease.T3), t, Tween.Curve.SPRING);
-        if (open) {
-            popupRows = candidates;
-            popupSelected = selected;
-        }
-        float a = popupA.at(t);
-        // 淡到 0.1 以下不画:四边形此前已被着色器丢掉,字不能多留几帧(alpha 0..3 的字色原版当不透明画)
-        if (a < 0.1f || popupRows.isEmpty()) return;
-        float k = popupK.at(t);
-        int bottom = fieldY - 2 - Math.round(barShown());
-        float cx = fieldX + fieldW / 2f, scale = 0.94f + 0.06f * k;
-        g.pose().pushPose();
-        g.pose().translate(0, 6 * (1f - k), 0);
-        g.pose().translate(cx, bottom, 0);
-        g.pose().scale(scale, scale, 1f);
-        g.pose().translate(-cx, -bottom, 0);
-        float before = com.dwinovo.numen.api.client.ui.mc.UiAlpha.push(a);
-        CommandPopup.render(s, popupRows, popupSelected, fieldX, bottom, fieldW, popupMarks, t);
-        com.dwinovo.numen.api.client.ui.mc.UiAlpha.pop(before);
-        g.pose().popPose();
+    /** 候选翻译成菜单的行:标签、说明、按不按得动、会不会动她。 */
+    private List<CommandMenu.Row> menuRows() {
+        List<CommandMenu.Row> rows = new java.util.ArrayList<>(candidates.size());
+        for (Completion c : candidates) rows.add(new CommandMenu.Row(c.label(), c.note(), c.enabled(), c.touchesContext()));
+        return rows;
     }
 
     /** 悬停的那一格的提示文案(宿主自行绘制 tooltip:定位与样式是宿主的事)。 */
     public String tooltipAt(double mx, double my) {
-        if (act == null || !overAct(mx, my) || !actEnabled(act)) return null;
-        return t(switch (act) {
-            case SEND -> "numen.chat.send";
-            case MIC, RECORDING -> "numen.chat.tip.mic";
-            case STOP -> "numen.chat.tip.stop";
-        });
+        return frame.tipAt(mx, my);
     }
 
     public boolean mouseClicked(double mx, double my, int button) {
@@ -384,16 +331,7 @@ public final class ChatInputBar {
             closeBar();
             return true;
         }
-        if (act != null && overAct(mx, my)) {
-            if (actEnabled(act)) {
-                switch (act) {
-                    case SEND -> send();
-                    case MIC, RECORDING -> host.onMicToggle();
-                    case STOP -> host.onAbort();
-                }
-            }
-            return true;
-        }
+        if (button == 0 && frame.click(mx, my)) return true;   // 右边那一格
         return ui.mouseClicked(mx, my, button);
     }
 
@@ -665,7 +603,7 @@ public final class ChatInputBar {
         float barShown = barShown();
         if (barShown < 0.5f) return;
         var font = Minecraft.getInstance().font;
-        int right = actX + ACT_W;
+        int right = actX + Composer.ACT_W;
         int y0 = fieldY - BAR_H;
         com.dwinovo.numen.api.client.ui.mc.Scissors.enable(g, fieldX, fieldY - Math.round(barShown()), right, fieldY);
         g.fill(fieldX, y0, right, fieldY, c.inputBg());
@@ -677,29 +615,29 @@ public final class ChatInputBar {
         Nb.text(g, font, Nb.clip(font, shownTitle, room), lx + 6, y0 + 3, c.accent());
         Nb.text(g, font, Nb.clip(font, shownText, room), lx + 6, y0 + 12, c.textSecondary());
         boolean hot = open && overBarClose(mouseX, mouseY);
-        Nb.text(g, font, "×", actX + (ACT_W - font.width("×")) / 2, y0 + (BAR_H - 8) / 2,
+        Nb.text(g, font, "×", actX + (Composer.ACT_W - font.width("×")) / 2, y0 + (BAR_H - 8) / 2,
                 hot ? c.textPrimary() : c.textMuted());
         g.disableScissor();
     }
 
     private boolean overBarClose(double mx, double my) {
-        return mx >= actX && mx < actX + ACT_W && my >= fieldY - BAR_H && my < fieldY;
+        return mx >= actX && mx < actX + Composer.ACT_W && my >= fieldY - BAR_H && my < fieldY;
     }
 
     /**
      * 右边那一格此刻是什么:录音中是停止录音;有字是发送;空着时她在忙是叫停,不忙是麦克风。
      * 面板开着时输入框让位,只剩叫停(主人的急刹车任何时候都得能按);什么都做不了时是灰着的发送。
      */
-    private Act currentAct() {
+    private Composer.Act currentAct() {
         boolean paged = panel != null;
-        if (wanted.contains(Key.MIC) && recording) return Act.RECORDING;
-        if (!paged && !field.value().isBlank()) return Act.SEND;
-        if (wanted.contains(Key.STOP) && host.canAbort()) return Act.STOP;
-        if (!paged && wanted.contains(Key.MIC)) return Act.MIC;
-        return Act.SEND;
+        if (wanted.contains(Key.MIC) && recording) return Composer.Act.RECORDING;
+        if (!paged && !field.value().isBlank()) return Composer.Act.SEND;
+        if (wanted.contains(Key.STOP) && host.canAbort()) return Composer.Act.STOP;
+        if (!paged && wanted.contains(Key.MIC)) return Composer.Act.MIC;
+        return Composer.Act.SEND;
     }
 
-    private boolean actEnabled(Act a) {
+    private boolean actEnabled(Composer.Act a) {
         return switch (a) {
             case SEND -> panel == null && !field.value().isBlank();
             case MIC -> panel == null;
@@ -708,41 +646,28 @@ public final class ChatInputBar {
         };
     }
 
-    private boolean overAct(double mx, double my) {
-        return mx >= actX && mx < actX + ACT_W && my >= actY && my < actY + actH;
-    }
-
-    /** 那一格:换状态时旧的缩小淡出、新的放大淡入(发送键与麦克风互换)。 */
-    private void renderAct(GuiGraphics g, IDrawSurface s, int mouseX, int mouseY, PanelPalette pal) {
-        long now = System.currentTimeMillis();
-        act = currentAct();
-        actHover.to(overAct(mouseX, mouseY) ? 1f : 0f, ClientPrefs.motion(Ease.T1), now);
-        // 原型的 .cbtn>*:发送、麦克风、停止轮流在场,进场淡入并带弹簧放大(缩小到 0.4 起),退场反着走
-        for (FadeLayers.View v : actLayers.update(act.name(), now, ClientPrefs.reducedMotion())) {
-            Act a = Act.valueOf(v.name());
-            drawAct(s, a, v.opacity(), v.scale(), a == act ? actHover.at(now) : 0f, pal);
+    private Set<Composer.Act> enabledActs() {
+        Set<Composer.Act> on = java.util.EnumSet.noneOf(Composer.Act.class);
+        for (Composer.Act a : Composer.Act.values()) {
+            if (actEnabled(a)) on.add(a);
         }
+        return on;
     }
 
-    /** 16 的按钮:有字时是强调色圆角底、白色向上的箭头;空着是淡色的麦克风,录音中麦克风变红,叫停是停止方块。 */
-    private void drawAct(IDrawSurface s, Act a, float opacity, float scale, float hover, PanelPalette pal) {
-        boolean on = actEnabled(a);
-        boolean send = a == Act.SEND && on;
-        String icon = switch (a) {
-            case SEND -> "up";
-            case MIC, RECORDING -> "mic";
-            case STOP -> "stop";
-        };
-        int ink = send ? PanelPalette.ON_ACCENT
-                : a == Act.RECORDING ? pal.err()
-                : NumenStyle.mixColor(pal.text2(), pal.text(), on ? hover : 0f);
-        float side = ACT_SIDE * scale;
-        float bx = actX + (ACT_SIDE - side) / 2f, by = actY + (actH - side) / 2f;
-        if (send) s.roundRect(bx, by, side, side, 3f, PanelPalette.fade(pal.accent(), opacity), 0, 0f);
-        else if (hover > 0f && on) s.roundRect(bx, by, side, side, 3f, PanelPalette.fade(pal.s2(), opacity * hover), 0, 0f);
-        float icon10 = 10f * scale;
-        s.drawIcon(icon, bx + (side - icon10) / 2f, by + (side - icon10) / 2f, icon10,
-                PanelPalette.fade(ink, opacity * (on ? 1f : 0.5f)));
+    private static String tipOf(Composer.Act act) {
+        return t(switch (act) {
+            case SEND -> "numen.chat.send";
+            case MIC, RECORDING -> "numen.chat.tip.mic";
+            case STOP -> "numen.chat.tip.stop";
+        });
+    }
+
+    private void run(Composer.Act act) {
+        switch (act) {
+            case SEND -> send();
+            case MIC, RECORDING -> host.onMicToggle();
+            case STOP -> host.onAbort();
+        }
     }
 
     private static String t(String key) {
