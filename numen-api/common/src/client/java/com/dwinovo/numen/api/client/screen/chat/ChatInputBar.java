@@ -89,8 +89,11 @@ public final class ChatInputBar {
 
     }
 
-    /** 右边那一格的宽(框内:按钮 16 加右边 2 的空)。 */
-    private static final int ACT_W = 18;
+    /** 右边那一格里的按钮边长,与它右边到框边的空,照原型。 */
+    private static final int ACT_SIDE = 16;
+    private static final int ACT_PAD_R = 2;
+    /** 右边那一格的宽:按钮贴着格子左边,右边留 {@link #ACT_PAD_R}。 */
+    private static final int ACT_W = ACT_SIDE + ACT_PAD_R;
     /** 那一格换状态的过渡时长。 */
     /** 输入框圆角、文字左缩进,照原型。 */
     private static final float FIELD_R = 4f;
@@ -732,8 +735,8 @@ public final class ChatInputBar {
         int ink = send ? PanelPalette.ON_ACCENT
                 : a == Act.RECORDING ? pal.err()
                 : NumenStyle.mixColor(pal.text2(), pal.text(), on ? hover : 0f);
-        float side = 16f * scale;
-        float bx = actX + (ACT_W - side) / 2f, by = actY + (actH - side) / 2f;
+        float side = ACT_SIDE * scale;
+        float bx = actX + (ACT_SIDE - side) / 2f, by = actY + (actH - side) / 2f;
         if (send) s.roundRect(bx, by, side, side, 3f, PanelPalette.fade(pal.accent(), opacity), 0, 0f);
         else if (hover > 0f && on) s.roundRect(bx, by, side, side, 3f, PanelPalette.fade(pal.s2(), opacity * hover), 0, 0f);
         float icon10 = 10f * scale;

@@ -83,11 +83,16 @@ public final class TextField extends Widget {
 
     /**
      * 嵌在宿主画好的一整条底色里的输入框(Telegram 的输入区:输入框和旁边的键同一条底,没有框线):
-     * 不画框也不画底,聚焦不换色——聚焦由光标表明。
+     * 不画框也不画底,聚焦不换色——聚焦由光标表明。框与留白都归宿主:字从给的矩形左缘起、排到右缘止。
      */
     public TextField bare(boolean bare) {
         this.bare = bare;
         return this;
+    }
+
+    /** 字离框左右两边多远:自己画框时是框的内边距;{@link #bare} 时留白是宿主的事。 */
+    private int pad() {
+        return bare ? 0 : NumenStyle.FIELD_PAD;
     }
 
     /**
@@ -208,7 +213,7 @@ public final class TextField extends Widget {
             s.drawText(msg, x + w - s.textWidth(msg), y - 10, c.danger(), false);
         }
 
-        int pad = NumenStyle.FIELD_PAD;
+        int pad = pad();
         int innerW = w - pad * 2;
 
         if (host != null) {
@@ -299,7 +304,7 @@ public final class TextField extends Widget {
 
     /** 多行:一行最多多宽(右缘给滑块留一条,满不满都留,免得多出一行时整段重折)。 */
     private int wrapWidth() {
-        return w - NumenStyle.FIELD_PAD * 2 - NumenStyle.SCROLLBAR_W - 1;
+        return w - pad() * 2 - NumenStyle.SCROLLBAR_W - 1;
     }
 
     /** 多行:此刻的字按此刻的宽折好的几何;字、宽、量没量过都没变就用上次的。 */
@@ -354,7 +359,7 @@ public final class TextField extends Widget {
         int shown = Math.min(maxLines, lay.lineCount());
         int fromBottom = (int) Math.floor((y + h - ROW_INSET - my) / linePitch());
         int row = Math.max(0, Math.min(lay.lineCount() - 1, scrollLine + shown - 1 - fromBottom));
-        setCursor(lay.indexAtX(row, (int) (mx - x - NumenStyle.FIELD_PAD)));
+        setCursor(lay.indexAtX(row, (int) (mx - x - pad())));
         goalX = -1;
         return true;
     }

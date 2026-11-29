@@ -158,7 +158,7 @@ public final class SummonPage {
         cy += kit.groupTitle(listLeft, cy, I18n.get(ModLanguageData.Keys.SUMMON_NAME));
         kit.fieldBox("name", listLeft, cy, rw, NAME_H, nameField.isFocused());
         nameField.placeholder(I18n.get(ModLanguageData.Keys.SUMMON_NAME_PLACEHOLDER));
-        nameField.setBounds(listLeft + 7, cy, Math.max(8, rw - 14), NAME_H);
+        nameField.setBounds(listLeft + 8, cy, Math.max(8, rw - 16), NAME_H);
         ui.render(s, HostThemeColors.current(), -1, -1, now);
         kit.clip(x + LEFT_W, bodyTop, w - LEFT_W, bodyBottom - bodyTop);
         cy += NAME_H;
