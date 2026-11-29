@@ -1,0 +1,136 @@
+package com.dwinovo.numen.api.client.ui.part;
+
+import com.dwinovo.numen.api.client.ui.Ease;
+import com.dwinovo.numen.api.client.ui.KeyCodes;
+import com.dwinovo.numen.api.client.ui.NumenTheme;
+import com.dwinovo.numen.api.client.ui.PanelPalette;
+import com.dwinovo.numen.api.client.ui.RecordingSurface;
+import com.dwinovo.numen.api.client.ui.frame.Frame;
+import org.junit.jupiter.api.Test;
+
+import java.util.ArrayList;
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+/** 许可卡与提问卡:点了什么、按了什么键,报出去的是对的那件事;答完收成一行。 */
+class AskCardsTest {
+
+    private static final PanelPalette PAL = PanelPalette.of(true, PanelPalette.DEFAULT_ACCENT);
+    private static final NumenTheme.Colors COLORS = NumenTheme.DARK.colors();
+    private static final AskCards.Summary NONE = new AskCards.Summary("right", AskCards.Tone.MUTED, "", "");
+
+    private final RecordingSurface surface = new RecordingSurface();
+    private final Frame frame = new Frame(ms -> ms);
+    private final List<String> events = new ArrayList<>();
+
+    private final AskCards cards = new AskCards(new AskCards.Listener() {
+        @Override public void deny(Object key, String reason) { events.add("deny " + key + " " + reason); }
+        @Override public void allowAlways(Object key) { events.add("always " + key); }
+        @Override public void allowOnce(Object key) { events.add("once " + key); }
+        @Override public void pick(Object key, int option) { events.add("pick " + key + " " + option); }
+        @Override public void other(Object key, String text) { events.add("other " + key + " " + text); }
+        @Override public void submit(Object key) { events.add("submit " + key); }
+        @Override public void next(Object key) { events.add("next " + key); }
+        @Override public void decline(Object key) { events.add("decline " + key); }
+        @Override public void back(Object key) { events.add("back " + key); }
+    }, () -> COLORS);
+
+    private static AskCards.Permission permission(boolean pending) {
+        return new AskCards.Permission("p", pending, "brk", "Break blocks", "May I break Oak Log?", "", "No", "Always", "Yes",
+                "Why not", new AskCards.Summary("check", AskCards.Tone.OK, "Allowed", "Break blocks"));
+    }
+
+    private static AskCards.Question question() {
+        return new AskCards.Question("q", true, "Question", false, "Review", List.of(), "Submit", "Which wood?",
+                List.of(new AskCards.Option("Oak", null, false), new AskCards.Option("Birch", "the white one", false)),
+                "Other", "Tell her", false, "Next", NONE);
+    }
+
+    private void draw(AskCards.Model m, long now) {
+        frame.begin(surface, PAL, 0, 0, now);
+        cards.beginFrame(m instanceof AskCards.Question q ? q : null);
+        cards.draw(frame, m, 0, 0, 200);
+    }
+
+    private void type(String text) {
+        for (char c : text.toCharArray()) assertTrue(cards.charTyped(c));
+    }
+
+    @Test
+    void thePermissionButtonsAnswerTheCard() {
+        draw(permission(true), 0);
+        assertTrue(frame.click(150, 50));
+        assertTrue(frame.click(100, 50));
+        assertEquals(List.of("once p", "always p"), events);
+        assertTrue(surface.texts.contains("§lMay I break Oak Log?"));
+    }
+
+    @Test
+    void denyAsksForAReasonAndEnterSendsIt() {
+        draw(permission(true), 0);
+        assertTrue(frame.click(20, 50));
+        assertTrue(cards.typing());
+        assertTrue(events.isEmpty(), "nothing is answered until the reason is sent");
+        type("too close");
+        assertTrue(cards.keyPressed(KeyCodes.ENTER, 0, true));
+        assertEquals(List.of("deny p too close"), events);
+        assertFalse(cards.typing());
+    }
+
+    @Test
+    void escapeLeavesTheReasonWithoutAnswering() {
+        draw(permission(true), 0);
+        frame.click(20, 50);
+        assertTrue(cards.keyPressed(KeyCodes.ESCAPE, 0, true));
+        assertFalse(cards.typing());
+        assertTrue(events.isEmpty());
+    }
+
+    @Test
+    void anAnsweredCardFoldsToOneLine() {
+        draw(permission(true), 0);
+        int open = cards.height(frame, permission(true), 200);
+        draw(permission(false), 16);
+        draw(permission(false), 16 + Ease.T3);
+        assertEquals(2 + 14 + 2, cards.height(frame, permission(false), 200));
+        assertTrue(open > 18);
+        assertTrue(surface.texts.contains("Allowed"));
+        assertFalse(frame.click(150, 50), "a folded card has no buttons");
+    }
+
+    @Test
+    void digitsPickOptionsAndTheOneAfterTheLastOpensOther() {
+        draw(question(), 0);
+        assertTrue(cards.keyPressed(50, 0, true));   // "2"
+        assertTrue(cards.keyPressed(51, 0, true));   // "3":其他
+        assertTrue(cards.typing());
+        type("spruce");
+        assertTrue(cards.keyPressed(KeyCodes.ENTER, 0, true));
+        assertEquals(List.of("pick q 1", "other q spruce"), events);
+    }
+
+    @Test
+    void digitsAreLeftAloneWhileTheComposerHasText() {
+        draw(question(), 0);
+        assertFalse(cards.keyPressed(50, 0, false));
+        assertTrue(cards.keyPressed(KeyCodes.ESCAPE, 0, false));
+        assertEquals(List.of("decline q"), events);
+    }
+
+    @Test
+    void clickingAnOptionPicksIt() {
+        draw(question(), 0);
+        assertTrue(frame.click(100, 45));    // 第一个选项
+        assertEquals(List.of("pick q 0"), events);
+    }
+
+    @Test
+    void threeButtonsShareTheRowAndFillIt() {
+        int[] row = AskCards.flexRow(new int[] {30, 54, 36}, 0, 3, 184);
+        assertEquals(184 - 8, row[0] + row[1] + row[2]);
+        assertTrue(row[0] >= 30 && row[1] >= 54 && row[2] >= 36);
+    }
+}

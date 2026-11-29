@@ -183,6 +183,11 @@ public final class Frame {
         return t.at(now);
     }
 
+    /** 记着的过渡值都忘掉(换了内容:新内容的每样东西从它自己的目标上起)。 */
+    public void forget() {
+        tweens.clear();
+    }
+
     // ---- 画的两个小规矩 ----
 
     /** 文字(不带阴影);淡到快看不见的不画——原版字体把接近 0 的不透明度当不透明。 */

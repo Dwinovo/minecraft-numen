@@ -237,8 +237,9 @@ public final class ChatView {
     private final Map<String, Tween> folds = new HashMap<>();
     /** 开合里面东西的淡入淡出(原型的 .coll>div:不透明度走 320,高度走 480)。 */
     private final Map<String, Tween> foldFades = new HashMap<>();
-    /** 各处按键记着的过渡值(悬停、状态变化),第一次见到就在目标上。 */
-    private final Map<String, Tween> anims = new HashMap<>();
+    /** 对话流这一帧的交互上下文:卡片登记的可点处,与各处按键记着的过渡值(悬停、状态变化)。 */
+    private final com.dwinovo.numen.api.client.ui.frame.Frame frame =
+            new com.dwinovo.numen.api.client.ui.frame.Frame(ClientPrefs::motion);
     /** 过程收起行与每一步前面的图标、收起行说明的层(原型的 .tr-ic>*、.tr-sum>span)。 */
     private final Map<String, FadeLayers> layers = new HashMap<>();
     private final Map<String, String> layerText = new HashMap<>();
@@ -347,7 +348,7 @@ public final class ChatView {
         expandedGroups.clear();
         folds.clear();
         foldFades.clear();
-        anims.clear();
+        frame.forget();
         layers.clear();
         layerText.clear();
         liveSwaps.clear();
@@ -426,6 +427,7 @@ public final class ChatView {
         float dt = lastFrameMs == 0 ? 0.016f : Math.min(0.1f, (now - lastFrameMs) / 1000f);
         lastFrameMs = now;
         frameNow = now;
+        frame.begin(surface, PanelPalette.of(UiTheme.current().isDark(), PanelPalette.DEFAULT_ACCENT), mouseX, mouseY, now);
         updateLive(dt, now);
         advanceFolds(now);
         List<Block> blocks = build(w);
@@ -524,7 +526,7 @@ public final class ChatView {
             }
         }
         int current = matchAt >= 0 ? matchBlocks.get(matchBlocks.size() - 1 - matchAt) : -1;
-        com.dwinovo.numen.api.client.ui.mc.Scissors.enable(g, x, y, x + w, y + h);
+        frame.pushClip(x, y, w, h);   // 卡片露在对话区外面的那一截不接指针
         int cy = y + topInset - Math.round(scrollPos);
         anchorIndex = -1;
         anchorCount = blocks.size();
@@ -554,7 +556,7 @@ public final class ChatView {
             }
             cy += bh + gapAfter(blocks, i);
         }
-        g.disableScissor();
+        frame.popClip();
 
         boolean overBody = hoverX >= x && hoverX < barX() + SB_W && hoverY >= y && hoverY < y + h;
         boolean wantBar = lastMaxScroll > 0
@@ -605,7 +607,7 @@ public final class ChatView {
 
     /** Toggle the fold of a completed tool chip under the mouse. */
     public boolean mouseClicked(double mx, double my) {
-        if (cards.click(mx, my, 0)) return true;
+        if (cards.clickField(mx, my) || frame.click(mx, my)) return true;
         for (int[] b : errButtons) {
             if (mx >= b[0] && mx < b[0] + b[2] && my >= b[1] && my < b[1] + b[3] && my >= gy && my < gy + gh) {
                 openSettings.run();
@@ -895,7 +897,7 @@ public final class ChatView {
             case Process p -> (p.label() != null ? LABEL_H : 0) + p.height();
             case Notice n -> n.lines().size() * LINE_H + SERVICE_PAD_V * 2;
             case Failure e -> ERR_PAD_V * 2 + Math.max(e.lines().size() * LINE_H, ERR_BTN_H);
-            case Card c -> (c.label() != null ? LABEL_H : 0) + cards.height(surface, c.src(), cardWidth(gw), frameNow);
+            case Card c -> (c.label() != null ? LABEL_H : 0) + cards.height(frame, c.src(), cardWidth(gw));
         };
     }
 
@@ -1402,9 +1404,7 @@ public final class ChatView {
 
     /** 按键记着的过渡值:第一次见到就在 {@code target} 上;走 {@code ms}、{@code curve};减少动效直接到位。 */
     private float anim(String key, float target, int ms, Tween.Curve curve) {
-        Tween t = anims.computeIfAbsent(key, k -> new Tween(target));
-        t.to(target, ClientPrefs.motion(ms), frameNow, curve);
-        return t.at(frameNow);
+        return frame.anim(key, target, ms, curve);
     }
 
     private float fold(String key) {
@@ -1640,8 +1640,7 @@ public final class ChatView {
             draw(g, Nb.colored(c.label(), TXT).getVisualOrderText(), x + EDGE + faceCol(), y + 2);
             top += LABEL_H;
         }
-        PanelPalette pal = PanelPalette.of(UiTheme.current().isDark(), PanelPalette.DEFAULT_ACCENT);
-        cards.draw(surface, c.src(), x + EDGE + faceCol(), top, cardWidth(w), hoverX, hoverY, frameNow, pal);
+        cards.draw(frame, c.src(), x + EDGE + faceCol(), top, cardWidth(w));
     }
 
     /**
