@@ -454,8 +454,7 @@ public final class ChatPage {
         float x = cx - w / 2f, y = py + PILL_TOP;
         boolean hot = live && mouseX >= x && mouseX < x + w && mouseY >= y && mouseY < y + PILL_H;
         float h = hover("pill", hot, now);
-        // 阴影与描边
-        s.roundRect(x - 1, y + 0.5f, w + 2, PILL_H + 2, 5.5f, 0x14000000, 0, 0f);
+        // 实色的面、一圈发丝线,不带阴影
         s.roundRect(x, y, w, PILL_H, 5f, pal.solid(), pal.s2(), hairline());
         s.roundRect(x, y, w, PILL_H, 5f, PanelPalette.fade(pal.s1(), h), 0, 0f);
         UUID her = Conversations.instance().soloOf(c);

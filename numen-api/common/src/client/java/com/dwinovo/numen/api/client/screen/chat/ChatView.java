@@ -465,7 +465,7 @@ public final class ChatView {
     }
 
     /**
-     * "回到最新"钮:翻上去超过半屏、或底下有没看过的话就浮出。圆钮,面和发丝线与名字胶囊同一套(实色面、s2 发丝线、一层淡影),
+     * "回到最新"钮:翻上去超过半屏、或底下有没看过的话就浮出。圆钮,面和发丝线与名字胶囊同一套(实色面、s2 发丝线,不带阴影),
      * 里面一枚向下的箭头,在聊天区底边正中、贴着输入框上面;出现与退场是淡入淡出加往上浮一小段。
      */
     private void renderJump(GuiGraphics g, int x, int y, int h, long now, boolean unseen) {
@@ -478,7 +478,6 @@ public final class ChatView {
         PanelPalette pal = PanelPalette.of(UiTheme.current().isDark(), PanelPalette.DEFAULT_ACCENT);
         var s = new com.dwinovo.numen.api.client.ui.mc.McDrawSurface(g, font);
         float before = com.dwinovo.numen.api.client.ui.mc.UiAlpha.push(jumpShown);
-        s.roundRect(jumpX - 1, jumpY + 0.5f, JUMP + 2, JUMP + 2, JUMP / 2f + 1, 0x14000000, 0, 0f);
         s.roundRect(jumpX, jumpY, JUMP, JUMP, JUMP / 2f, pal.solid(), pal.s2(), 1f / com.dwinovo.numen.api.client.ui.mc.VectorTextures.unit());
         s.drawIcon("right", jumpX + (JUMP - 10) / 2, jumpY + (JUMP - 10) / 2, 10, pal.text3(), 90f);
         com.dwinovo.numen.api.client.ui.mc.UiAlpha.pop(before);
