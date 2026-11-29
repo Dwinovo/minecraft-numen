@@ -19,17 +19,51 @@ import net.minecraft.world.phys.Vec3;
  */
 public final class Physics {
 
+    /**
+     * 与原版发往客户端的实体速度包 ({@code ClientboundSetEntityMotionPacket}) 一致的单轴速度上限(格/刻)。
+     * 真玩家经由客户端与移动包受此约束;假人仅在服务端步进,若模组击退或传送写入异常 {@code Motion},
+     * 下一次 {@code BlockCollisions} 会遍历海量方块卡死主线程。
+     */
+    static final double MAX_AXIS_SPEED = 3.9;
+
     private Physics() {}
 
     /** 让 {@code entity} 走这一刻,按 {@code controls} 此刻按着的键。 */
     public static void step(ServerPlayer entity, Controls controls) {
         controls.apply(entity);
+        clampMotion(entity);
         Vec3 before = entity.position();
         entity.doTick();
+        clampMotion(entity);
         controls.afterTick(entity);
         Vec3 moved = entity.position().subtract(before);
         entity.doCheckFallDamage(moved.x, moved.y, moved.z, entity.onGround());
         entity.checkMovementStatistics(moved.x, moved.y, moved.z);
         entity.serverLevel().getChunkSource().move(entity);
+    }
+
+    private static void clampMotion(ServerPlayer entity) {
+        Vec3 current = entity.getDeltaMovement();
+        Vec3 clamped = clampVelocity(current);
+        if (clamped != current) {
+            entity.setDeltaMovement(clamped);
+        }
+    }
+
+    static Vec3 clampVelocity(Vec3 velocity) {
+        double x = clampAxis(velocity.x);
+        double y = clampAxis(velocity.y);
+        double z = clampAxis(velocity.z);
+        if (x == velocity.x && y == velocity.y && z == velocity.z) {
+            return velocity;
+        }
+        return new Vec3(x, y, z);
+    }
+
+    private static double clampAxis(double value) {
+        if (!Double.isFinite(value)) {
+            return 0.0;
+        }
+        return Math.max(-MAX_AXIS_SPEED, Math.min(MAX_AXIS_SPEED, value));
     }
 }
