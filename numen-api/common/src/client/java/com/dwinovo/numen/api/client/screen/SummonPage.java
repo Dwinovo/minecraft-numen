@@ -16,12 +16,12 @@ import com.dwinovo.numen.api.client.ui.TextClip;
 import com.dwinovo.numen.api.client.ui.Tween;
 import com.dwinovo.numen.api.client.ui.mc.McDrawSurface;
 import com.dwinovo.numen.api.client.ui.mc.McTextInput;
-import com.dwinovo.numen.api.client.ui.mc.Scissors;
 import com.dwinovo.numen.api.client.ui.mc.VectorTextures;
 import com.dwinovo.numen.api.client.ui.widget.TextField;
 import com.dwinovo.numen.api.client.ui.widget.UiRoot;
 import com.dwinovo.numen.api.data.ModLanguageData;
 import com.dwinovo.numen.api.entity.SummonSetup;
+import com.dwinovo.numen.api.client.ui.part.PageKit;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.PlayerFaceRenderer;
@@ -65,7 +65,8 @@ public final class SummonPage {
 
     private final Host host;
     private final SetupRows rows;
-    private final PageKit kit = new PageKit();
+    /** 这一页的交互上下文:页头、行、主按钮登记的可点处与它们的悬停过渡。 */
+    private final com.dwinovo.numen.api.client.ui.frame.Frame frame = new com.dwinovo.numen.api.client.ui.frame.Frame(com.dwinovo.numen.api.client.data.ClientPrefs::motion);
     private final UiRoot ui = new UiRoot();
     private TextField nameField;
     private String name = "";
@@ -135,9 +136,11 @@ public final class SummonPage {
         float hp = 1f / VectorTextures.unit();
         boolean menuOpen = menuItem != null;
         menuT.to(menuOpen ? 1f : 0f, ClientPrefs.motion(Ease.T2), now);
-        kit.begin(s, pal, menuOpen ? -10000 : mouseX, mouseY, now);
+        // 菜单开着时页上的东西不接指针
+        if (menuOpen) frame.begin(s, pal, now);
+        else frame.begin(s, pal, mouseX, mouseY, now);
         PageKit.pageBody(s, pal, x, y, w, h);
-        kit.phead(x, y, w, I18n.get("numen.tab.chat"), I18n.get(ModLanguageData.Keys.SIDE_NEW_COMPANION), host::onCancel);
+        PageKit.phead(frame, x, y, w, I18n.get("numen.tab.chat"), I18n.get(ModLanguageData.Keys.SIDE_NEW_COMPANION), host::onCancel);
 
         bodyTop = y + PageKit.HEAD_H;
         bodyBottom = y + h - FOOT_H;
@@ -152,34 +155,31 @@ public final class SummonPage {
         // 右列:名字、人设、大脑,可滚
         listLeft = x + LEFT_W + 8;
         int rw = w - LEFT_W - 16;
-        Scissors.enable(g, x + LEFT_W, bodyTop, x + w, bodyBottom);
-        kit.clip(x + LEFT_W, bodyTop, w - LEFT_W, bodyBottom - bodyTop);
+        frame.pushClip(x + LEFT_W, bodyTop, w - LEFT_W, bodyBottom - bodyTop);
         int cy = bodyTop - Math.round(scroll);
-        cy += kit.groupTitle(listLeft, cy, I18n.get(ModLanguageData.Keys.SUMMON_NAME));
-        kit.fieldBox("name", listLeft, cy, rw, NAME_H, nameField.isFocused());
+        cy += PageKit.groupTitle(frame, listLeft, cy, I18n.get(ModLanguageData.Keys.SUMMON_NAME));
+        PageKit.fieldBox(frame, "name", listLeft, cy, rw, NAME_H, nameField.isFocused());
         nameField.placeholder(I18n.get(ModLanguageData.Keys.SUMMON_NAME_PLACEHOLDER));
         nameField.setBounds(listLeft + 8, cy, Math.max(8, rw - 16), NAME_H);
         ui.render(s, HostThemeColors.current(), -1, -1, now);
-        kit.clip(x + LEFT_W, bodyTop, w - LEFT_W, bodyBottom - bodyTop);
         cy += NAME_H;
         if (!error.isEmpty()) {
-            kit.text(TextClip.fit(s, error, rw), listLeft + 1, cy + 3, pal.err());
+            frame.text(TextClip.fit(s, error, rw), listLeft + 1, cy + 3, pal.err());
             cy += 14;
         }
-        cy += kit.groupTitle(listLeft, cy, I18n.get(ModLanguageData.Keys.SUMMON_PERSONALITY));
+        cy += PageKit.groupTitle(frame, listLeft, cy, I18n.get(ModLanguageData.Keys.SUMMON_PERSONALITY));
         cy = personaGroup(listLeft, cy, rw);
-        cy += kit.groupTitle(listLeft, cy, I18n.get(ModLanguageData.Keys.SUMMON_BRAIN));
+        cy += PageKit.groupTitle(frame, listLeft, cy, I18n.get(ModLanguageData.Keys.SUMMON_BRAIN));
         cy = brainGroup(listLeft, cy, rw, x + w);
         int contentH = cy + Math.round(scroll) - bodyTop + 10;
         scrollMax = Math.max(0, contentH - (bodyBottom - bodyTop));
         scroll = Math.max(0f, Math.min(scroll, scrollMax));
-        g.disableScissor();
-        kit.unclip();
+        frame.popClip();
 
         // 底:发丝线与"召唤"
         s.roundRect(x + LEFT_W, bodyBottom, w - LEFT_W, hp, 0f, pal.hair(), 0, 0f);
         s.roundRect(x, bodyBottom, LEFT_W, hp, 0f, pal.hair(), 0, 0f);
-        kit.primary("summon", x + 8, bodyBottom + 7, w - 16, 22, I18n.get(ModLanguageData.Keys.SUMMON_CREATE), true, this::submit);
+        PageKit.primary(frame, "summon", x + 8, bodyBottom + 7, w - 16, 22, I18n.get(ModLanguageData.Keys.SUMMON_CREATE), true, this::submit);
         if (menuT.at(now) > 0.01f && menuItem != null) drawMenu(s, pal, x, y, w, h, hp, now);
     }
 
@@ -229,7 +229,7 @@ public final class SummonPage {
             boolean plus = i == total - 1, def = i == 0;
             SkinChoices.Choice choice = def || plus ? null : skins.get(i - 1);
             boolean on = !plus && (def ? pick == null : pick != null && pick.choice().name().equals(choice.name()));
-            float sel = kit.hover("chip:" + i + ":on", on);
+            float sel = frame.hover("chip:" + i + ":on", on);
             if (sel > 0.01f) {
                 s.roundRect(cx - 3f * sel, cy - 3f * sel, CHIP + 6f * sel, CHIP + 6f * sel, 4f + 3f * sel, 0,
                         PanelPalette.fade(pal.text(), sel), 1.5f * hp * 2);
@@ -238,7 +238,7 @@ public final class SummonPage {
             }
             if (plus) {
                 s.roundRect(cx, cy, CHIP, CHIP, 4f, pal.s1(), 0, 0f);
-                kit.icon("plus", cx + 3, cy + 3, 10, pal.text2());
+                frame.icon("plus", cx + 3, cy + 3, 10, pal.text2(), 0f);
             } else {
                 ResourceLocation face = def ? DefaultPlayerSkin.getDefaultTexture()
                         : SkinTextures.faceOf(choice.where() + ":" + choice.name(), choice.png());
@@ -270,10 +270,10 @@ public final class SummonPage {
             Object v = values.get(i);
             var persona = v instanceof com.dwinovo.numen.api.mind.Bound b ? ClientLibraries.persona(b, ClientCompanions.viewer()) : null;
             String line = persona == null || persona.oneLine().isEmpty() ? null : persona.oneLine();
-            y += kit.radioRow("persona:" + i, x, y, w, names.get(i), line, java.util.Objects.equals(rows.draft().value(Item.PERSONA), v),
+            y += PageKit.radioRow(frame, "persona:" + i, x, y, w, names.get(i), line, java.util.Objects.equals(rows.draft().value(Item.PERSONA), v),
                     i == 0, () -> rows.draft().set(Item.PERSONA, v));
         }
-        kit.groupFrame(x, top, w, y - top);
+        PageKit.groupFrame(frame, x, top, w, y - top);
         return y;
     }
 
@@ -286,10 +286,10 @@ public final class SummonPage {
             Map<Object, String> named = rows.choices(item);
             String current = named.getOrDefault(rows.draft().value(item), String.valueOf(rows.draft().value(item)));
             int rowY = y;
-            y += kit.navRow("brain:" + item, x, y, w, null, SetupRows.label(item), current, null, true, i == 0,
+            y += PageKit.navRow(frame, "brain:" + item, x, y, w, null, SetupRows.label(item), current, null, true, i == 0,
                     locked ? null : () -> openMenu(item, x, rowY, w));
         }
-        kit.groupFrame(x, top, w, y - top);
+        PageKit.groupFrame(frame, x, top, w, y - top);
         return y;
     }
 
@@ -319,9 +319,9 @@ public final class SummonPage {
             int ry = y + 3 + i * MENU_ROW;
             boolean hot = mouseXY[0] >= x + 3 && mouseXY[0] < x + w - 3 && mouseXY[1] >= ry && mouseXY[1] < ry + MENU_ROW;
             boolean on = java.util.Objects.equals(cur, menuValues.get(i));
-            float hv = kit.hover("menu:" + i, hot || on);
+            float hv = frame.hover("menu:" + i, hot || on);
             s.roundRect(x + 3, ry, w - 6, MENU_ROW, 3f, PanelPalette.fade(pal.s1(), hv * a), 0, 0f);
-            kit.text(TextClip.fit(s, menuNames.get(i), w - 6 - 8), x + 3 + 4, ry + (MENU_ROW - 8) / 2 + 1,
+            frame.text(TextClip.fit(s, menuNames.get(i), w - 6 - 8), x + 3 + 4, ry + (MENU_ROW - 8) / 2 + 1,
                     PanelPalette.fade(NumenStyle.mixColor(pal.text2(), pal.text(), hv), a));
             menuRects.add(new int[] {x + 3, ry, w - 6, MENU_ROW});
         }
@@ -354,7 +354,7 @@ public final class SummonPage {
                 return true;
             }
         }
-        if (kit.click(mx, my)) return true;
+        if (frame.click(mx, my)) return true;
         if (nameField.contains(mx, my)) return ui.mouseClicked(mx, my, button);
         ui.requestFocus(null);
         return true;

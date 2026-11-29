@@ -66,4 +66,29 @@ public interface IDrawSurface {
     void pushScissor(int x, int y, int w, int h);
 
     void popScissor();
+
+    /**
+     * 位姿进栈:之后的 {@link #translate}、{@link #scale} 作用到对应的 {@link #popPose} 为止。页的推入退出、弹层的缩放都走它,
+     * 画的人照原来的坐标画。
+     */
+    void pushPose();
+
+    /** 之后画的东西整体挪 {@code (dx, dy)}。 */
+    void translate(float dx, float dy);
+
+    /** 之后画的东西以当前原点为中心放大 {@code k} 倍。 */
+    void scale(float k);
+
+    void popPose();
+
+    /**
+     * 成组的不透明度(一整块东西一起淡):之后画的字、形状、图标、头都乘上 {@code factor},到对应的 {@link #popAlpha} 为止;
+     * 嵌套时相乘。
+     */
+    void pushAlpha(float factor);
+
+    void popAlpha();
+
+    /** 发丝线的宽:一个物理像素合多少绘制单位。 */
+    float hairline();
 }

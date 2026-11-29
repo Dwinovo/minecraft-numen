@@ -1,0 +1,177 @@
+package com.dwinovo.numen.api.client.ui.part;
+
+import com.dwinovo.numen.api.client.ui.IDrawSurface;
+import com.dwinovo.numen.api.client.ui.NumenStyle;
+import com.dwinovo.numen.api.client.ui.PanelPalette;
+import com.dwinovo.numen.api.client.ui.TextClip;
+import com.dwinovo.numen.api.client.ui.frame.Frame;
+
+/**
+ * 整页(设置、召唤)共用的零件,照原型的 {@code .phead}、{@code .grp}、{@code .li}:页头是一个 18 的返回钮加"上一页 › 这一页"的面包屑,
+ * 正文是一块块发丝描边的组,组里一行行(图标格、标题加小字说明、右边的值或箭头,或者一个单选点),行之间一道发丝线。
+ * 每样都画在给它的位置上,能点的地方登记在 {@link Frame} 里,悬停的底色走它的过渡(T1)。
+ */
+public final class PageKit {
+
+    private PageKit() {}
+
+    public static final int HEAD_H = 28;
+    /** 面板与整页的圆角半径,照原型(它的 {@code #panel} 最后生效的是 6)。 */
+    public static final float PANEL_R = 6f;
+    /** 一行不带说明的高,与带说明的高(原型 .li 的 min-height 24;带 .ds 的上下各 4、两行字)。 */
+    public static final int ROW_H = 24;
+    public static final int ROW_DS_H = 30;
+    private static final int ROW_PAD_X = 7;
+    private static final int LINE_H = 11;
+    private static final int SQ = 13;
+
+    /**
+     * 一页的底:整块矩形铺满面板的实色。屏幕先给面板铺一层,盖上来的整页(设置、召唤)再各铺一层盖住下面那页。
+     * 面板的圆角与整体的不透明度不在这里:屏幕把整块面板画在一个面板层上,贴回去时裁圆角、乘不透明度。
+     */
+    public static void pageBody(IDrawSurface s, PanelPalette pal, int x, int y, int w, int h) {
+        s.roundRect(x, y, w, h, 0f, pal.solid(), 0, 0f);
+    }
+
+    /** 面板最外面一圈淡的发丝线,压在所有页上面:与叠加层同一种墨色(夜间白、日间黑)的 8%。 */
+    public static void panelOutline(IDrawSurface s, PanelPalette pal, int x, int y, int w, int h) {
+        int line = PanelPalette.fade(pal.hair() | 0xFF000000, 0.08f);
+        s.roundRect(x, y, w, h, PANEL_R, 0, line, s.hairline());
+    }
+
+    /** 整块面板的不透明度:调色板里面板底那一档的不透明度。 */
+    public static float panelOpacity(PanelPalette pal) {
+        return (pal.panel() >>> 24) / 255f;
+    }
+
+    // ---- 页头 ----
+
+    /**
+     * 页头:返回钮(18 的格,发丝描边)、上一页(淡)、箭头、这一页(粗)。底下一道发丝线。点返回钮或上一页都是 {@code back}。
+     * 返回页头占的高。
+     */
+    public static int phead(Frame f, int x, int y, int w, String parent, String title, Runnable back) {
+        IDrawSurface s = f.surface();
+        PanelPalette pal = f.pal();
+        float hp = f.hairline();
+        int bx = x + 6, by = y + (HEAD_H - 18) / 2;
+        float h = f.hover("back", f.over(bx, by, 18, 18));
+        s.roundRect(bx, by, 18, 18, 3f, PanelPalette.fade(pal.s1(), h), PanelPalette.fade(pal.s3(), 1f), hp);
+        f.icon("left", bx + 4, by + 4, 10, NumenStyle.mixColor(pal.text2(), pal.text(), h), 0f);
+        f.hit(bx, by, 18, 18, back);
+        int tx = bx + 18 + 6, ty = y + (HEAD_H - 8) / 2 + 1;
+        int pw = s.textWidth(parent);
+        float ph = f.hover("crumb", f.over(tx, y, pw + 4, HEAD_H));
+        f.text(parent, tx, ty, NumenStyle.mixColor(pal.text3(), pal.text(), ph));
+        f.hit(tx, y, pw + 4, HEAD_H, back);
+        tx += pw + 3;
+        f.icon("right", tx, y + (HEAD_H - 8) / 2, 8, pal.text3(), 0f);
+        tx += 8 + 3;
+        f.text("§l" + TextClip.fit(s, title, x + w - 8 - tx), tx, ty, pal.text());
+        s.roundRect(x, y + HEAD_H - hp, w, hp, 0f, pal.hair(), 0, 0f);
+        return HEAD_H;
+    }
+
+    // ---- 组 ----
+
+    /** 小标题(原型 .gt):粗体、正文色。返回它占的高(含上边的 10 与下边的 3)。 */
+    public static int groupTitle(Frame f, int x, int y, String t) {
+        f.text("§l" + t, x + 1, y + 10, f.pal().text());
+        return 10 + 8 + 3;
+    }
+
+    /** 一组的外框:发丝描边、半径 4。画在行之后,盖在行的边上。 */
+    public static void groupFrame(Frame f, int x, int y, int w, int h) {
+        f.surface().roundRect(x, y, w, h, 4f, 0, f.pal().s3(), f.hairline());
+    }
+
+    /**
+     * 一行导航:可选的图标格(13、半径 4、发丝描边、次级色的图标)、标题、可选的小字说明(淡)、右边的值(次级)或箭头。
+     * {@code first} 为假时顶上一道发丝线。返回这一行的高。
+     */
+    public static int navRow(Frame f, String key, int x, int y, int w, String icon, String label, String ds, String value,
+                             boolean chevron, boolean first, Runnable run) {
+        IDrawSurface s = f.surface();
+        PanelPalette pal = f.pal();
+        int h = ds == null ? ROW_H : ROW_DS_H;
+        float hv = f.hover(key, f.over(x, y, w, h) && run != null);
+        s.roundRect(x, y, w, h, 0f, PanelPalette.fade(pal.s1(), hv), 0, 0f);
+        if (!first) s.roundRect(x, y, w, f.hairline(), 0f, pal.s3(), 0, 0f);
+        int ix = x + ROW_PAD_X;
+        if (icon != null) {
+            int sy = y + (h - SQ) / 2;
+            s.roundRect(ix, sy, SQ, SQ, 4f, 0, pal.s3(), f.hairline());
+            f.icon(icon, ix + 2, sy + 2, 9, pal.text2(), 0f);
+            ix += SQ + 6;
+        }
+        int right = x + w - ROW_PAD_X;
+        if (chevron) {
+            right -= 10;
+            f.icon("right", right, y + (h - 10) / 2, 10, pal.text3(), 0f);
+            right -= 6;
+        }
+        if (value != null && !value.isEmpty()) {
+            String v = TextClip.fit(s, value, Math.max(20, (right - ix) / 2));
+            right -= s.textWidth(v);
+            f.text(v, right, y + (h - 8) / 2 + 1, pal.text2());
+            right -= 6;
+        }
+        int room = Math.max(8, right - ix);
+        int ly = ds == null ? y + (h - 8) / 2 + 1 : y + 4 + 1;
+        f.text(TextClip.fit(s, label, room), ix, ly, pal.text());
+        if (ds != null) f.text(TextClip.fit(s, ds, room), ix, ly + LINE_H, pal.text3());
+        f.hit(x, y, w, h, run);
+        return h;
+    }
+
+    /** 一行单选:前面一个 9 的圈,选中时圈与里面的点都是正文色、整行淡底。返回高。 */
+    public static int radioRow(Frame f, String key, int x, int y, int w, String label, String ds, boolean on, boolean first,
+                               Runnable run) {
+        IDrawSurface s = f.surface();
+        PanelPalette pal = f.pal();
+        int h = ds == null ? ROW_H : ROW_DS_H;
+        float hv = f.hover(key, f.over(x, y, w, h));
+        float sel = f.hover(key + ":on", on);
+        s.roundRect(x, y, w, h, 0f, PanelPalette.fade(pal.s1(), Math.max(hv, sel)), 0, 0f);
+        if (!first) s.roundRect(x, y, w, f.hairline(), 0f, pal.s3(), 0, 0f);
+        int rx = x + ROW_PAD_X, ry = ds == null ? y + (h - 9) / 2 : y + 5;
+        s.roundRect(rx, ry, 9, 9, 4.5f, 0, NumenStyle.mixColor(pal.text3(), pal.text(), sel), f.hairline());
+        if (sel > 0.02f) {
+            float d = 4f * sel;
+            s.roundRect(rx + 4.5f - d / 2f, ry + 4.5f - d / 2f, d, d, d / 2f, PanelPalette.fade(pal.text(), sel), 0, 0f);
+        }
+        int tx = rx + 9 + 6, room = Math.max(8, x + w - ROW_PAD_X - tx);
+        int ly = ds == null ? y + (h - 8) / 2 + 1 : y + 4 + 1;
+        f.text(TextClip.fit(s, label, room), tx, ly, pal.text());
+        if (ds != null) f.text(TextClip.fit(s, ds, room), tx, ly + LINE_H, pal.text3());
+        f.hit(x, y, w, h, run);
+        return h;
+    }
+
+    // ---- 钮 ----
+
+    /** 主按钮(强调色底、白字、半径 4);悬停向白色走 15%。 */
+    public static void primary(Frame f, String key, int x, int y, int w, int h, String label, boolean enabled, Runnable run) {
+        IDrawSurface s = f.surface();
+        PanelPalette pal = f.pal();
+        float hv = f.hover(key, enabled && f.over(x, y, w, h));
+        int base = enabled ? pal.accent() : PanelPalette.fade(pal.accent(), 0.4f);
+        s.roundRect(x, y, w, h, 4f, NumenStyle.mixColor(base, 0xFFFFFFFF, 0.15f * hv), 0, 0f);
+        int tw = s.textWidth(label);
+        f.text(label, x + (w - tw) / 2, y + (h - 8) / 2 + 1, PanelPalette.ON_ACCENT);
+        if (enabled) f.hit(x, y, w, h, run);
+    }
+
+    /** 输入框的框(原型 .summon .field):没有底、一圈 s3 发丝线、半径 4;聚焦时发丝线变深、外面一圈淡的。 */
+    public static void fieldBox(Frame f, String key, int x, int y, int w, int h, boolean focused) {
+        IDrawSurface s = f.surface();
+        PanelPalette pal = f.pal();
+        float k = f.hover(key + ":focus", focused);
+        float hp = f.hairline();
+        if (k > 0.01f) {
+            s.roundRect(x - 2 * hp, y - 2 * hp, w + 4 * hp, h + 4 * hp, 4f + 2 * hp, 0,
+                    PanelPalette.fade(pal.text(), 0.14f * k), 2 * hp);
+        }
+        s.roundRect(x, y, w, h, 4f, 0, NumenStyle.mixColor(pal.s3(), pal.text3(), k), hp);
+    }
+}

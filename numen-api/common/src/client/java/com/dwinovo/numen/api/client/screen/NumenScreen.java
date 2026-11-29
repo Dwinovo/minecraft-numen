@@ -30,6 +30,7 @@ import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.screens.Screen;
 import com.dwinovo.numen.api.client.skin.CompanionFace;
 import com.dwinovo.numen.api.network.NumenNetwork;
+import com.dwinovo.numen.api.client.ui.part.PageKit;
 import net.minecraft.client.gui.components.PlayerFaceRenderer;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.resources.DefaultPlayerSkin;
@@ -70,7 +71,7 @@ public final class NumenScreen extends Screen {
     // ---- layout ----
     // 面板的大小与位置由 PanelFrame 按 Numen 自己的缩放算(见 init);下面只是各页内部的版面常量。
     /** 抬头两行:名字一行、状态一行(Telegram 的"在线 / 正在输入…"),页签在右侧居中。 */
-    private static final int HEADER_H = com.dwinovo.numen.api.client.screen.PageKit.HEAD_H;
+    private static final int HEADER_H = com.dwinovo.numen.api.client.ui.part.PageKit.HEAD_H;
     private static final int INPUT_H = 18;
     private static final int PAD = 8;
     /**
@@ -1888,7 +1889,7 @@ public final class NumenScreen extends Screen {
         var top0 = new com.dwinovo.numen.api.client.ui.mc.McDrawSurface(g, font);
         overlayUi.render(top0, com.dwinovo.numen.api.client.screen.settings.HostThemeColors.current(),
                 mouseX, mouseY, net.minecraft.Util.getMillis());
-        PageKit.panelOutline(top0, railX, top, panelW, panelH);
+        PageKit.panelOutline(top0, palette(), railX, top, panelW, panelH);
     }
 
     /**

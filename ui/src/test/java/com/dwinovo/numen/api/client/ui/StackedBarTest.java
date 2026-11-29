@@ -17,6 +17,13 @@ class StackedBarTest {
     private static final class Recorder implements IDrawSurface {
         final List<Fill> fills = new ArrayList<>();
         @Override public void fillGradient(int x, int y, int w, int h, int topArgb, int bottomArgb) {}
+        @Override public void pushPose() {}
+        @Override public void translate(float dx, float dy) {}
+        @Override public void scale(float k) {}
+        @Override public void popPose() {}
+        @Override public void pushAlpha(float factor) {}
+        @Override public void popAlpha() {}
+        @Override public float hairline() { return 1f; }
         @Override public void fillRect(int x, int y, int w, int h, int argb) {
             fills.add(new Fill(x, y, w, h, argb));
         }

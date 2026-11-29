@@ -22,6 +22,9 @@ public final class McDrawSurface implements IDrawSurface {
     private final Quads quads = new Quads();
     /** 四个角此刻的半径(物理像素,按 左上、右上、右下、左下)。 */
     private final int[] radii = new int[4];
+    /** {@link #pushAlpha} 进栈前的系数,给 {@link #popAlpha} 还回去。 */
+    private float[] alphaStack = new float[4];
+    private int alphaDepth;
 
     /** 逃生口:屏幕层的行渲染回调偶需原生画布(皮肤脸预览等 MC 专属绘制)。 */
     public GuiGraphics graphics() { return g; }
@@ -193,6 +196,42 @@ public final class McDrawSurface implements IDrawSurface {
     @Override
     public int lineHeight() {
         return font.lineHeight + 2;
+    }
+
+    @Override
+    public void pushPose() {
+        g.pose().pushPose();
+    }
+
+    @Override
+    public void translate(float dx, float dy) {
+        g.pose().translate(dx, dy, 0);
+    }
+
+    @Override
+    public void scale(float k) {
+        g.pose().scale(k, k, 1f);
+    }
+
+    @Override
+    public void popPose() {
+        g.pose().popPose();
+    }
+
+    @Override
+    public void pushAlpha(float factor) {
+        if (alphaDepth == alphaStack.length) alphaStack = java.util.Arrays.copyOf(alphaStack, alphaDepth * 2);
+        alphaStack[alphaDepth++] = UiAlpha.push(factor);
+    }
+
+    @Override
+    public void popAlpha() {
+        UiAlpha.pop(alphaStack[--alphaDepth]);
+    }
+
+    @Override
+    public float hairline() {
+        return 1f / unit;
     }
 
     @Override

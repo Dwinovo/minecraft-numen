@@ -67,6 +67,30 @@ public final class CompanionFace {
                 motion, x, y, size, tint);
     }
 
+    /**
+     * 给界面零件的一张脸:零件只说画在哪、多大、忙不忙、朝哪看,"插件还是皮肤"仍在本类判断。
+     * 零件拿到的画布在这台客户端上就是 {@link com.dwinovo.numen.api.client.ui.mc.McDrawSurface},插件画头像要的原生画布从它取。
+     */
+    public static com.dwinovo.numen.api.client.ui.part.Avatar.Face face(UUID companion, PlayerSkin skin) {
+        return new com.dwinovo.numen.api.client.ui.part.Avatar.Face() {
+            @Override
+            public void head(com.dwinovo.numen.api.client.ui.IDrawSurface s, String place, boolean busy,
+                             com.dwinovo.numen.api.client.ui.HeadMotion.Look look, long nowMs, float x, float y, float size,
+                             int tint) {
+                drawHead(graphics(s), s, companion, skin, motion(place, busy, look, nowMs), x, y, size, tint);
+            }
+
+            @Override
+            public void flat(com.dwinovo.numen.api.client.ui.IDrawSurface s, int x, int y, int size) {
+                draw(graphics(s), companion, skin, x, y, size);
+            }
+        };
+    }
+
+    private static GuiGraphics graphics(com.dwinovo.numen.api.client.ui.IDrawSurface s) {
+        return ((com.dwinovo.numen.api.client.ui.mc.McDrawSurface) s).graphics();
+    }
+
     /** 按注册顺序问,第一个认领的胜出。 */
     private static boolean drawnByPlugin(GuiGraphics g, UUID companion, int x, int y, int size) {
         for (CompanionPortrait p : PROVIDERS) {

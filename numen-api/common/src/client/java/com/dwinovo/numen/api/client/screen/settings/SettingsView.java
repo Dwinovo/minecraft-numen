@@ -16,7 +16,7 @@ import com.dwinovo.numen.api.client.screen.PopupMenu;
 import com.dwinovo.numen.api.client.ui.mc.Sprites;
 import com.dwinovo.numen.api.client.ui.PanelPalette;
 import com.dwinovo.numen.api.client.ui.mc.McDrawSurface;
-import com.dwinovo.numen.api.client.screen.PageKit;
+import com.dwinovo.numen.api.client.ui.part.PageKit;
 import com.dwinovo.numen.api.client.screen.UiTheme;
 import com.dwinovo.numen.api.client.ui.widget.UiRoot;
 import com.dwinovo.numen.api.data.ModLanguageData;
@@ -82,7 +82,8 @@ public final class SettingsView {
     /** 试听用的固定测试句(按当前表单参数就地合成)。 */
 
     private final Host host;
-    private final PageKit kit = new PageKit();
+    /** 首页与分区页头的交互上下文:页头、一行行分区登记的可点处与它们的悬停过渡。 */
+    private final com.dwinovo.numen.api.client.ui.frame.Frame frame = new com.dwinovo.numen.api.client.ui.frame.Frame(com.dwinovo.numen.api.client.data.ClientPrefs::motion);
 
     // ---- palette: re-read from the CURRENT theme on every public entry (theme switch = live) ----
     private int BORDER, ACCENT, TXT, TXT_MUTED, TXT_FAINT, CTA, FIELD, OK, RUN, FAIL;
@@ -1205,8 +1206,10 @@ public final class SettingsView {
             g.pose().pushPose();
             g.pose().translate(dx, 0, 0);
             PageKit.pageBody(surface, pal, left(), top(), w, panelH());
-            kit.begin(surface, pal, leaving ? -10000 : mouseX - dx, mouseY, now);
-            kit.phead(left(), top(), w, I18n.get("numen.tab.settings"), navLabels().get(section.ordinal()), host::back);
+            // 正在退出的那一页不接指针
+            if (leaving) frame.begin(surface, pal, now);
+            else frame.begin(surface, pal, mouseX - dx, mouseY, now);
+            PageKit.phead(frame, left(), top(), w, I18n.get("numen.tab.settings"), navLabels().get(section.ordinal()), host::back);
             renderSection(g, leaving ? -10000 : mouseX - dx, mouseY);
             g.pose().popPose();
         }
@@ -1216,9 +1219,9 @@ public final class SettingsView {
     private void renderList(GuiGraphics g, int mouseX, int mouseY, PanelPalette pal, long now) {
         var s = new McDrawSurface(g, font());
         PageKit.pageBody(s, pal, left(), top(), panelW(), panelH());
-        kit.begin(s, pal, mouseX, mouseY, now);
+        frame.begin(s, pal, mouseX, mouseY, now);
         int x = left() + 8, w = panelW() - 16;
-        kit.phead(left(), top(), panelW(), I18n.get("numen.tab.chat"), I18n.get("numen.tab.settings"), host::back);
+        PageKit.phead(frame, left(), top(), panelW(), I18n.get("numen.tab.chat"), I18n.get("numen.tab.settings"), host::back);
         int y = top() + PageKit.HEAD_H + 4;
         List<String> labels = navLabels();
         for (int gi = 0; gi < GROUPS.length; gi++) {
@@ -1226,11 +1229,11 @@ public final class SettingsView {
             int groupTop = y;
             boolean first = true;
             for (Section sec : GROUPS[gi]) {
-                y += kit.navRow("set:" + sec, x, y, w, iconOf(sec), labels.get(sec.ordinal()), subtitle(sec), null, true, first,
+                y += PageKit.navRow(frame, "set:" + sec, x, y, w, iconOf(sec), labels.get(sec.ordinal()), subtitle(sec), null, true, first,
                         () -> selectSection(sec));
                 first = false;
             }
-            kit.groupFrame(x, groupTop, w, y - groupTop);
+            PageKit.groupFrame(frame, x, groupTop, w, y - groupTop);
         }
     }
 
@@ -1439,9 +1442,9 @@ public final class SettingsView {
             LibraryListPanel<?> lib = section == null || leaving || formActive() ? null : libraryOf(section);
             return lib != null && lib.mouseClicked(mouseX, mouseY, button);
         }
-        if (section == null) return kit.click(mouseX, mouseY);   // 首页:页头的返回、一行进一个分区
+        if (section == null) return frame.click(mouseX, mouseY);   // 首页:页头的返回、一行进一个分区
         if (leaving) return true;   // 正在退出去的那页不接点击
-        if (kit.click(mouseX - Math.round(panelW() - pushPx), mouseY)) return true;
+        if (frame.click(mouseX - Math.round(panelW() - pushPx), mouseY)) return true;
         // 模型配置表单(NumenUI):事件整体交给表单面板(浮层打开时它优先吃掉一切)。
         if (section == Section.PROVIDER && addingProvider
                 && providerForm().mouseClicked(mouseX, mouseY, 0)) {
