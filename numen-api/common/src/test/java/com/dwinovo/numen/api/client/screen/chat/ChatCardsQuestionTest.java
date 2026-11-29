@@ -22,8 +22,9 @@ class ChatCardsQuestionTest {
     private static final int KEY_2 = 50;
 
     private final List<Reply> replies = new ArrayList<>();
-    private final ChatCards cards = new ChatCards();
     private Asking asking;
+    private final com.dwinovo.numen.api.client.ui.part.AskCards cards = new com.dwinovo.numen.api.client.ui.part.AskCards(
+            ChatCards.EVENTS, () -> asking == null ? null : ChatCards.question(asking), () -> null);
 
     private static Question single(String text) {
         return new Question(text, "h", List.of(new Option("a", "first"), new Option("b", "second")), false);
@@ -35,7 +36,7 @@ class ChatCardsQuestionTest {
 
     private void ask(Question... questions) {
         asking = new Asking(List.of(questions), replies::add);
-        cards.beginFrame(asking);
+        cards.beginFrame();
     }
 
     @Test

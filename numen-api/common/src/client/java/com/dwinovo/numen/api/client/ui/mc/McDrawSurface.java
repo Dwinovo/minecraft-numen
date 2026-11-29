@@ -29,6 +29,11 @@ public final class McDrawSurface implements IDrawSurface {
     /** 逃生口:屏幕层的行渲染回调偶需原生画布(皮肤脸预览等 MC 专属绘制)。 */
     public GuiGraphics graphics() { return g; }
 
+    /** 一张画布背后的原生画布:这台客户端上零件拿到的画布就是本类。画布画不了的东西(皮肤脸、别的模组的头像)从这里取。 */
+    public static GuiGraphics unwrap(IDrawSurface s) {
+        return ((McDrawSurface) s).g;
+    }
+
     /** 一个单位占多少物理像素取 {@link VectorTextures#unit()}:Numen 自己的屏幕里是它的缩放,别处是游戏的界面尺寸。 */
     public McDrawSurface(GuiGraphics g, Font font) {
         this.g = g;
@@ -185,7 +190,10 @@ public final class McDrawSurface implements IDrawSurface {
 
     @Override
     public void drawText(String text, int x, int y, int argb, boolean shadow) {
-        g.drawString(font, text, x, y, UiAlpha.apply(argb), shadow);
+        int color = UiAlpha.apply(argb);
+        // 淡到这么淡的字不落笔:原版字体把接近 0 的不透明度当不透明画,成组淡入的头几帧字会突然变实
+        if (!UiAlpha.textVisible(color)) return;
+        g.drawString(font, text, x, y, color, shadow);
     }
 
     @Override

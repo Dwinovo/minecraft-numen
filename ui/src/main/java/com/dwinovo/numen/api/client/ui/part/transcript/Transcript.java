@@ -1,0 +1,731 @@
+package com.dwinovo.numen.api.client.ui.part.transcript;
+
+import com.dwinovo.numen.api.client.ui.Anim;
+import com.dwinovo.numen.api.client.ui.Ease;
+import com.dwinovo.numen.api.client.ui.IDrawSurface;
+import com.dwinovo.numen.api.client.ui.NumenTheme;
+import com.dwinovo.numen.api.client.ui.PanelPalette;
+import com.dwinovo.numen.api.client.ui.Tween;
+import com.dwinovo.numen.api.client.ui.frame.Frame;
+import com.dwinovo.numen.api.client.ui.part.AskCards;
+import com.dwinovo.numen.api.client.ui.part.Avatar;
+import com.dwinovo.numen.api.client.ui.richtext.Doc;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.function.Supplier;
+
+/**
+ * 对话流:一块块从上往下排的话与活,照原型。块有六种——气泡({@link BubbleBlock})、清单({@link ChecklistBlock})、
+ * 过程({@link ProcessBlock})、提示行与错误卡({@link NoteBlock})、许可卡与提问卡({@link AskCards});
+ * 没说过话时正中是招呼页({@link WelcomePage}),翻上去之后底下浮出"回到最新"钮。
+ *
+ * <p>它只吃"要画哪几块"({@link Model}),不知道会话记录长什么样。这个类管的是把块排成一列的事:滚到哪、贴不贴底、
+ * 宽度变了时锚在哪一块、同一个人接连的几块怎么合并(只在第一块标名字与脸、最后一块的气泡带尾角)、
+ * 每条话第一次被看见的时刻(新来的飞入)、对话内搜索停在哪、这一点上是哪句话。每种块怎么折、怎么画在它自己的类里。
+ */
+public final class Transcript {
+
+    // ---- 记录 ----
+
+    /**
+     * 一块是谁的。
+     *
+     * @param key  这个人的标识:连发合并按它认
+     * @param name 标在连发第一块上面的名字;不标(就他俩的会话、主人自己的话)是 null
+     * @param face 名字前面那张脸;不标名字时用不到
+     */
+    public record Speaker(String key, String name, Avatar.Face face) {}
+
+    /** 气泡里字的颜色:平常的字、淡的(排着还没送到的)、强调色底上的。 */
+    public enum Ink { TEXT, FAINT, ON_ACCENT }
+
+    /** 气泡的底:她的(一层淡底)、主人的(强调色)、排着的(半透的强调色)、只描边没有底(她另一位主人的话)。 */
+    public enum Fill { HERS, OWN, QUEUED, OUTLINE }
+
+    /** 气泡顶上的引用条:引的是谁的哪一句。 */
+    public record Quote(String who, String snippet) {}
+
+    public sealed interface Block permits Bubble, Checklist, Process, Notice, Failure, Card {}
+
+    /**
+     * 一句话。
+     *
+     * @param own    主人自己的:贴右缘
+     * @param entry  它是会话记录里的第几条:新来的按它飞入;不飞(在飞的回复、排着的话)是 -1
+     * @param raw    原文(搜索、引用、右键用);没有是 null
+     * @param saidBy 说这句话的人给人读的名字
+     */
+    public record Bubble(boolean own, Speaker speaker, Doc body, Ink ink, Fill fill, int entry, String raw, Quote quote,
+                         String saidBy) implements Block {}
+
+    /** 清单里一项到了哪一步。 */
+    public enum Check { PENDING, IN_PROGRESS, DONE, CANCELLED }
+
+    public record CheckItem(String text, Check state) {}
+
+    /**
+     * 她的一份计划,画成她说的一条清单消息。
+     *
+     * @param key 这是哪一份清单:每项打勾的过渡按它记
+     */
+    public record Checklist(Speaker speaker, String key, String header, List<CheckItem> items, int entry) implements Block {}
+
+    /**
+     * 过程收起的那一行。
+     *
+     * @param live   还在想、还在跑:前面是转圈,字上有高光扫过
+     * @param clock  后面走动的时间;没有是空串
+     * @param failed 最后一步败了:叉与失败色
+     */
+    public record Head(String label, boolean live, String clock, boolean failed) {}
+
+    /**
+     * 步骤线上的一步:一次思考({@code call} 为假,{@code text} 是保留换行的正文),或一次调用({@code text} 是它读作的那一句)。
+     *
+     * @param id      这次调用的标识(图标的过渡、回执的开合按它记);思考没有
+     * @param secs    这一步右边写的用时;没有是空串
+     * @param receipt 这次调用的回执原文;还没回来是 null
+     */
+    public record Step(String id, boolean call, String text, String secs, boolean running, boolean failed, String receipt) {}
+
+    /**
+     * 她连着的思考与调用。只有一次调用、没有思考({@code single})时没有收起的那一行,画出来就是那一步。
+     *
+     * @param key  这段过程的标识:开合与各层过渡按它记
+     * @param head 收起的那一行;{@code single} 时是 null
+     */
+    public record Process(Speaker speaker, String key, boolean single, Head head, List<Step> steps, int entry) implements Block {}
+
+    /** 居中的一句提示(换了人设、整理过记忆、定时到点)。 */
+    public record Notice(String text) implements Block {}
+
+    /** 一条出了错的消息。 */
+    public record Failure(String text) implements Block {}
+
+    /**
+     * 一张许可卡或提问卡,算在她的连发里。
+     *
+     * @param bornAt 它到的时刻:按它飞入;0 = 不飞
+     */
+    public record Card(Speaker speaker, AskCards.Model card, long bornAt) implements Block {}
+
+    /**
+     * 招呼页。
+     *
+     * @param key 这是谁的招呼页:头的动作按它记
+     */
+    public record Welcome(String key, Avatar.Face face, boolean busy, String name, String about, List<String> suggestions) {}
+
+    /**
+     * 这一帧的对话流。
+     *
+     * @param group    多人会话:她们的块左边留一列放脸,连发的第一块上面标名字
+     * @param entries  会话记录此刻一共几条(块的 {@code entry} 是它们里的下标)
+     * @param topKey   记录最老那条的标识:更早的一页接到最前面时它会变,视图据此挪开新长出来的高度
+     * @param welcome  招呼页;多人会话没有,是 null
+     * @param unseen   底下有主人还没看过的话
+     * @param settings 错误卡上那枚小按钮的字
+     */
+    public record Model(List<Block> blocks, boolean group, int entries, String topKey, Welcome welcome, boolean unseen,
+                        String settings) {}
+
+    public interface Listener {
+        /** 点了招呼页上的一条建议。 */
+        void say(String suggestion);
+
+        /** 点了错误卡上的"设置"。 */
+        void openSettings();
+
+        void openLink(String url);
+
+        /** 翻到了最顶上:要更早的一页。 */
+        void reachedTop();
+    }
+
+    // ---- 尺寸 ----
+    /** 新来的块飞入:从下面 6 升上来、从 .98 放大、淡入(原型的 .enter)。 */
+    private static final int ENTER_DY = 6;
+    private static final float ENTER_SCALE = 0.98f;
+    /** 换了说话人、同一个人接着说,两块之间各留多宽。 */
+    private static final int BLOCK_GAP = 8, RUN_GAP = 3;
+    private static final int BOT_PAD = 2;
+    private static final float SCROLL_RATE = 14f;
+    private static final int JUMP = 20, JUMP_INSET = 6;
+    private static final int FLASH_MS = 1200;
+
+    /** 一张卡排好的样子:它的高度问 {@link AskCards}。 */
+    private static final class CardBox extends Placed {
+        Card c;
+
+        @Override
+        Block block() {
+            return c;
+        }
+
+        @Override
+        Speaker speaker() {
+            return c.speaker();
+        }
+    }
+
+    // ---- 状态 ----
+
+    private final Listener on;
+    private final AskCards cards;
+    private final TextCache text = new TextCache();
+    private final ChecklistBlock checklists = new ChecklistBlock();
+    private final ProcessBlock processes = new ProcessBlock(this::stayPut);
+    private final WelcomePage welcome = new WelcomePage();
+
+    private float scrollPos;
+    private int scrollTarget;
+    private boolean pinBottom = true;
+    private int lastMaxScroll;
+    /** 刚打开、刚切进来的第一帧直接落到最底,不从顶上滚下来;之后再平滑。 */
+    private boolean snapNext = true;
+    private long lastFrameMs;
+    private long now;
+    /** 上一帧的几何:点击、滚轮、拖滑块按画出来的认。 */
+    private int gx, gy, gw, gh;
+    private int topInset;
+    private List<Placed> placed = List.of();
+    /** 这一帧画出来的气泡,连同它是第几块:点中、引用、搜索按画出来的认。 */
+    private final List<BubbleBlock.Box> drawn = new ArrayList<>();
+    private final List<Integer> drawnIndex = new ArrayList<>();
+
+    /** 滚动条只在滚动时和指针在对话流上时出现,淡入淡出走 {@link Ease#T2}。 */
+    private final Tween barT = new Tween(0f);
+    private long lastScrollMs;
+    /** 滑块贴哪条右缘(宿主给的正文区右缘);-1 = 对话流自己的右缘。 */
+    private int barRight = -1;
+    /** 正拖着滑块;{@code barGrab} 是按下时指针离滑块顶边多远。 */
+    private boolean barDragging;
+    private int barGrab;
+
+    private final Tween jumpT = new Tween(0f);
+
+    /** 每条记录第一次被看见的时刻(与记录同序);0 = 打开时就有的历史,不飞入。 */
+    private final List<Long> born = new ArrayList<>();
+    /** 招呼页正在退场时,新内容的飞入从它退完的那一刻起算。 */
+    private long holdUntil;
+
+    /** 更早的一页接到最前面时,上一帧最老那条的标识与内容总高。 */
+    private String topKey;
+    private int topContent;
+    /** 这一帧顶上第一块看得见的是第几块、它在内容里的位置,以及这一帧一共几块:宽度变了重排时拿它定住视图。 */
+    private int anchorIndex = -1;
+    private int anchorOffset;
+    private int anchorCount;
+
+    /** 对话内搜索:小写的查询词,null = 没在搜。 */
+    private String query;
+    private final List<Integer> matchBlocks = new ArrayList<>();
+    private final List<Integer> matchOffsets = new ArrayList<>();
+    /** 停在第几个命中上,从最新那个数起;-1 = 还没跳。 */
+    private int matchAt = -1;
+    private boolean jumpPending;
+    /** 刚跳到的那一块闪一下:哪一块、什么时候开始闪。 */
+    private int flashIndex = -1;
+    private long flashAt;
+
+    /**
+     * @param cardEvents   主人在许可卡、提问卡上做的事
+     * @param liveQuestion 此刻挂着的提问,没有给 null
+     * @param fieldColors  卡里那个真输入框用的控件配色
+     */
+    public Transcript(Listener on, AskCards.Listener cardEvents, Supplier<AskCards.Question> liveQuestion,
+                      Supplier<NumenTheme.Colors> fieldColors) {
+        this.on = on;
+        this.cards = new AskCards(cardEvents, liveQuestion, fieldColors);
+    }
+
+    /** 对话流里的卡:宿主把键盘交给它,往它的输入框里装剪贴板与真输入框的工厂。 */
+    public AskCards cards() {
+        return cards;
+    }
+
+    /** 换了会话:上一个会话的一切都忘掉,连同它上一帧画出来的样子。 */
+    public void reset() {
+        gx = gy = gw = gh = 0;
+        placed = List.of();
+        drawn.clear();
+        drawnIndex.clear();
+        lastMaxScroll = 0;
+        jumpT.snap(0f);
+        barT.snap(0f);
+        barDragging = false;
+        scrollPos = 0;
+        scrollTarget = 0;
+        pinBottom = true;
+        snapNext = true;
+        topKey = null;
+        lastFrameMs = 0;
+        born.clear();
+        holdUntil = 0;
+        text.clear();
+        checklists.reset();
+        processes.reset();
+        welcome.reset();
+        cards.reset();
+    }
+
+    /** 贴回最底(主人刚发了一句、点了"回到最新")。 */
+    public void pinToBottom() {
+        pinBottom = true;
+    }
+
+    /** 视图此刻是不是停在最底。 */
+    public boolean pinned() {
+        return pinBottom;
+    }
+
+    /** 滑块贴正文区的哪条右缘。 */
+    public void scrollbarRight(int x) {
+        barRight = x;
+    }
+
+    /** 主人翻了一个开合:视图留在原处,长出来的高度往下推,不再跟着底走。 */
+    private void stayPut() {
+        pinBottom = false;
+        scrollTarget = Math.round(scrollPos);
+    }
+
+    // ---- 对话内搜索 ----
+
+    /** 换查询词;空 = 不搜了。 */
+    public void search(String q) {
+        query = q == null || q.isBlank() ? null : q.strip().toLowerCase(Locale.ROOT);
+        matchAt = -1;
+        jumpPending = query != null;
+    }
+
+    public int matchCount() {
+        return matchOffsets.size();
+    }
+
+    /** 停在第几个命中上(从最新数起,0 起);-1 = 还没跳。 */
+    public int matchAt() {
+        return matchAt;
+    }
+
+    /** 跳到下一个命中:{@code +1} 往旧的,{@code -1} 往新的;命中的那条停在对话流上三分之一处。 */
+    public void jumpMatch(int dir) {
+        int n = matchOffsets.size();
+        if (n == 0) return;
+        matchAt = clamp(matchAt + dir, 0, n - 1);
+        scrollToOffset(matchOffsets.get(n - 1 - matchAt));
+    }
+
+    private boolean matches(Placed p) {
+        return query != null && p instanceof BubbleBlock.Box b && b.b.raw() != null
+                && b.b.raw().toLowerCase(Locale.ROOT).contains(query);
+    }
+
+    /** 内容里离顶 {@code off} 的那一处停到对话流上三分之一处。 */
+    private void scrollToOffset(int off) {
+        scrollTarget = clamp(off - gh / 3, 0, lastMaxScroll);
+        pinBottom = scrollTarget >= lastMaxScroll;
+        lastScrollMs = now;
+    }
+
+    // ---- 画 ----
+
+    /**
+     * 画在 {@code (x, y)} 起、{@code w × h} 里。
+     *
+     * @param topInset 对话顶上留的空:名字胶囊浮在对话上面,最早的话从它下面开始排
+     */
+    public void render(Frame f, Model m, int x, int y, int w, int h, int topInset) {
+        now = f.now();
+        float dt = lastFrameMs == 0 ? 0.016f : Math.min(0.1f, (now - lastFrameMs) / 1000f);
+        lastFrameMs = now;
+        this.topInset = topInset;
+        Lane lane = new Lane(x, w, m.group());
+        cards.beginFrame();
+        processes.advance(f);
+        // 新来的记录记下第一次被看见的时刻,画的时候按它飞入;打开时就在的历史不飞
+        if (born.size() > m.entries()) born.clear();   // 记录被清了:从头记
+        // 招呼页已经完整摆在那里时来的第一句是新话,要飞入;否则是刚打开就在的历史
+        boolean opening = born.isEmpty() && welcome.shown(now) < 1f;
+        while (born.size() < m.entries()) born.add(opening ? 0L : now);
+
+        boolean reflow = gw != 0 && w != gw;
+        gx = x;
+        gy = y;
+        gw = w;
+        gh = h;
+        placed = place(f, m, lane, opening);
+        keepViewOnPrepend(m.topKey());
+
+        boolean greeting = m.welcome() != null && placed.isEmpty();
+        float welcomeShown = welcome.update(f, greeting);
+        // 招呼页还在退场时新内容等着,两者不叠在一起
+        if (welcomeShown > 0f && !greeting) holdUntil = now;
+
+        renderBlocks(f, m, lane, y, h, dt, reflow);
+        if (welcomeShown > 0f && m.welcome() != null) welcome.draw(f, m.welcome(), lane, y, h, on::say);
+        renderJump(f, lane, y, h, m.unseen());
+    }
+
+    // ---- 排成一列 ----
+
+    private List<Placed> place(Frame f, Model m, Lane lane, boolean opening) {
+        IDrawSurface s = f.surface();
+        List<Placed> out = new ArrayList<>(m.blocks().size());
+        for (Block block : m.blocks()) {
+            if (block instanceof Bubble b) {
+                out.add(BubbleBlock.place(text, s, b, lane));
+            } else if (block instanceof Checklist c) {
+                checklists.settle(c, opening, now);
+                out.add(checklists.place(text, s, c, lane));
+            } else if (block instanceof Process p) {
+                out.add(processes.place(text, f, p, lane));
+            } else if (block instanceof Notice n) {
+                out.add(NoteBlock.place(text, s, n, lane));
+            } else if (block instanceof Failure e) {
+                out.add(NoteBlock.place(text, s, e, lane, m.settings()));
+            } else {
+                CardBox box = new CardBox();
+                box.c = (Card) block;
+                out.add(box);
+            }
+        }
+        // 连发合并:同一个人接连的块只在第一块标名字与脸,最后一块的气泡带尾角;提示行、错误卡把连发断开
+        for (int i = 0; i < out.size(); i++) {
+            Placed p = out.get(i);
+            Speaker who = p.speaker();
+            if (who == null) continue;
+            Speaker before = i > 0 ? out.get(i - 1).speaker() : null;
+            Speaker after = i + 1 < out.size() ? out.get(i + 1).speaker() : null;
+            p.labelled = who.name() != null && (before == null || !before.key().equals(who.key()));
+            p.runEnd = after == null || !after.key().equals(who.key());
+        }
+        for (Placed p : out) {
+            if (p instanceof BubbleBlock.Box b) p.height = p.labelH() + BubbleBlock.bodyH(b);
+            else if (p instanceof ChecklistBlock.Box c) p.height = p.labelH() + c.bodyH;
+            else if (p instanceof ProcessBlock.Box pr) p.height = p.labelH() + ProcessBlock.bodyH(pr);
+            else if (p instanceof CardBox c) p.height = p.labelH() + cards.height(f, c.c.card(), lane.cardW());
+        }
+        return out;
+    }
+
+    /** 第 {@code i} 块下面留多宽:同一个人接着说是窄缝,否则拉开。 */
+    private int gapAfter(int i) {
+        if (i + 1 >= placed.size()) return BLOCK_GAP;
+        Speaker a = placed.get(i).speaker(), b = placed.get(i + 1).speaker();
+        return a != null && b != null && a.key().equals(b.key()) ? RUN_GAP : BLOCK_GAP;
+    }
+
+    /** 第 {@code index} 块的顶边离内容顶多远。 */
+    private int offsetOf(int index) {
+        int off = topInset;
+        for (int i = 0; i < index; i++) off += placed.get(i).height + gapAfter(i);
+        return off;
+    }
+
+    private int totalHeight() {
+        int sum = topInset + BOT_PAD;
+        for (int i = 0; i < placed.size(); i++) sum += placed.get(i).height + (i > 0 ? gapAfter(i - 1) : 0);
+        return sum;
+    }
+
+    /**
+     * 更早的一页接到了记录最前面:内容从上面长高了,视图按长出的高度往下挪,主人正读的那条留在原处。
+     * 停在最底的(新话从下面来)不挪,那边本来就跟着底走。
+     */
+    private void keepViewOnPrepend(String key) {
+        int content = totalHeight();
+        if (!pinBottom && topKey != null && key != null && !key.equals(topKey) && content > topContent) {
+            int grew = content - topContent;
+            scrollTarget += grew;
+            scrollPos += grew;
+        }
+        topKey = key;
+        topContent = content;
+    }
+
+    /**
+     * 对话区的宽度变了(侧栏收放、资料面板开合,一帧一帧地变):字重新折行,内容的高度跟着变。视图不跟着滑过去——
+     * 停在最底的还贴着底;翻上去看的,顶上正看着的那一块留在原处。
+     */
+    private void keepViewOnReflow(int max) {
+        int shift;
+        if (pinBottom) {
+            shift = max - lastMaxScroll;
+        } else if (anchorIndex >= 0 && placed.size() == anchorCount) {
+            shift = offsetOf(anchorIndex) - anchorOffset;
+        } else {
+            return;
+        }
+        scrollPos += shift;
+        scrollTarget += shift;
+    }
+
+    private void renderBlocks(Frame f, Model m, Lane lane, int y, int h, float dt, boolean reflow) {
+        IDrawSurface s = f.surface();
+        PanelPalette pal = f.pal();
+        int x = lane.x(), w = lane.w();
+        drawn.clear();
+        drawnIndex.clear();
+        int max = Math.max(0, totalHeight() - h);
+        if (reflow) keepViewOnReflow(max);
+        lastMaxScroll = max;
+        if (pinBottom) scrollTarget = lastMaxScroll;
+        scrollTarget = clamp(scrollTarget, 0, lastMaxScroll);
+        if (snapNext) {
+            scrollPos = scrollTarget;
+            snapNext = false;
+        }
+        scrollPos = Anim.approach(scrollPos, scrollTarget, SCROLL_RATE, dt);
+
+        // 搜索命中:先过一遍记下是哪几块、在哪;刚换了词就跳到最新那个
+        matchBlocks.clear();
+        matchOffsets.clear();
+        if (query != null) {
+            int off = topInset;
+            for (int i = 0; i < placed.size(); i++) {
+                if (matches(placed.get(i))) {
+                    matchBlocks.add(i);
+                    matchOffsets.add(off);
+                }
+                off += placed.get(i).height + gapAfter(i);
+            }
+            if (matchAt >= matchBlocks.size()) matchAt = matchBlocks.size() - 1;
+            if (jumpPending && !matchBlocks.isEmpty()) {
+                jumpPending = false;
+                jumpMatch(1);
+            }
+        }
+        int current = matchAt >= 0 ? matchBlocks.get(matchBlocks.size() - 1 - matchAt) : -1;
+        f.pushClip(x, y, w, h);   // 露在对话区外面的那一截不接指针
+        int cy = y + topInset - Math.round(scrollPos);
+        anchorIndex = -1;
+        anchorCount = placed.size();
+        for (int i = 0; i < placed.size(); i++) {
+            Placed b = placed.get(i);
+            if (anchorIndex < 0 && cy + b.height > y + topInset) {
+                anchorIndex = i;
+                anchorOffset = cy - y + Math.round(scrollPos);
+            }
+            if (cy + b.height > y && cy < y + h && drawBlock(f, m, lane, b, i, cy) && b instanceof BubbleBlock.Box bubble) {
+                drawn.add(bubble);
+                drawnIndex.add(i);
+                if (i == current) {
+                    // 停在的那个命中:气泡外描一圈强调色
+                    outline(s, bubble.x - 1, bubble.y - 1, bubble.w + 2, bubble.h + 2, pal.accent());
+                }
+                long since = now - flashAt;
+                if (i == flashIndex && since < FLASH_MS) {
+                    // 刚跳到的那句:盖一层强调色,先亮后退
+                    int a = Math.round(0x60 * (1f - since / (float) FLASH_MS));
+                    s.fillRect(bubble.x, bubble.y, bubble.w, bubble.h, (pal.accent() & 0xFFFFFF) | (a << 24));
+                }
+            }
+            cy += b.height + gapAfter(i);
+        }
+        f.popClip();
+
+        boolean overBody = f.mouseX() >= x && f.mouseX() < barX() + Lane.SB_W && f.mouseY() >= y && f.mouseY() < y + h;
+        boolean wantBar = lastMaxScroll > 0
+                && (overBody || barDragging || now - lastScrollMs < 800 || Math.abs(scrollPos - scrollTarget) > 0.5f);
+        barT.to(wantBar ? 1f : 0f, f.ms(Ease.T2), now);
+        float barShown = barT.at(now);
+        if (barShown > 0.05f && lastMaxScroll > 0) {
+            // 只有滑块,没有槽,贴正文区右缘;半透明的灰,随出没淡入淡出
+            int a = Math.round(0x80 * barShown);
+            s.fillRect(barX(), thumbY(), Lane.SB_W, thumbH(), (a << 24) | (pal.text2() & 0xFFFFFF));
+        }
+    }
+
+    private static void outline(IDrawSurface s, int x, int y, int w, int h, int argb) {
+        s.fillRect(x, y, w, 1, argb);
+        s.fillRect(x, y + h - 1, w, 1, argb);
+        s.fillRect(x, y, 1, h, argb);
+        s.fillRect(x + w - 1, y, 1, h, argb);
+    }
+
+    /**
+     * 画一块;新来的飞入:从下面升上来、同时淡入,整块一起动——框、脸、字用同一个不透明度。
+     * 还没轮到它出场(招呼页还在退)时不画,返回 false。
+     */
+    private boolean drawBlock(Frame f, Model m, Lane lane, Placed b, int index, int y) {
+        IDrawSurface s = f.surface();
+        int entry = b.entry();
+        // 卡不是记录里的一条:按它到的时刻飞入
+        long bornAt = b instanceof CardBox c ? c.c.bornAt() : entry >= 0 && entry < born.size() ? born.get(entry) : 0L;
+        float e = 1f;
+        if (bornAt > 0) {
+            long age = now - Math.max(bornAt, holdUntil);
+            if (age <= 0) return false;
+            int enter = f.ms(Ease.T3);
+            if (age < enter) e = Ease.sheet(age / (float) enter);
+        }
+        if (e < 1f) {
+            // 缩放以这一行的中心为原点
+            float cx = lane.x() + (lane.w() - Lane.SB_W) / 2f, cy = y + b.height / 2f, k = ENTER_SCALE + (1f - ENTER_SCALE) * e;
+            s.pushPose();
+            s.translate(0, ENTER_DY * (1f - e));
+            s.translate(cx, cy);
+            s.scale(k);
+            s.translate(-cx, -cy);
+            s.pushAlpha(Math.max(0.05f, e));
+        }
+        if (b instanceof BubbleBlock.Box bubble) {
+            BubbleBlock.draw(f, bubble, lane, y);
+        } else if (b instanceof ChecklistBlock.Box c) {
+            checklists.draw(f, c, lane, y);
+        } else if (b instanceof ProcessBlock.Box p) {
+            processes.draw(f, p, lane, y);
+        } else if (b instanceof CardBox c) {
+            lane.head(f, c, y);
+            cards.draw(f, c.c.card(), lane.left(), y + c.labelH(), lane.cardW());
+        } else if (b.block() instanceof Notice) {
+            NoteBlock.notice(f, (NoteBlock.Box) b, lane, y);
+        } else {
+            NoteBlock.failure(f, (NoteBlock.Box) b, lane, y, m.settings(), String.valueOf(index), on::openSettings);
+        }
+        if (e < 1f) {
+            s.popAlpha();
+            s.popPose();
+        }
+        return true;
+    }
+
+    private int barX() {
+        return (barRight > 0 ? barRight : gx + gw) - Lane.SB_W;
+    }
+
+    private int thumbH() {
+        return Math.max(12, gh * gh / (gh + lastMaxScroll));
+    }
+
+    private int thumbY() {
+        return gy + Math.round((gh - thumbH()) * (scrollPos / Math.max(1, lastMaxScroll)));
+    }
+
+    /**
+     * "回到最新"钮:翻上去超过半屏、或底下有没看过的话就浮出。圆钮,面和发丝线与名字胶囊同一套(实色面、s2 发丝线,不带阴影),
+     * 里面一枚向下的箭头,在对话流底边正中、贴着输入框上面;出现与退场是淡入淡出加往上浮一小段。
+     */
+    private void renderJump(Frame f, Lane lane, int y, int h, boolean unseen) {
+        boolean want = lastMaxScroll - scrollTarget > h / 2 || unseen;
+        jumpT.to(want ? 1f : 0f, f.ms(Ease.T3), now);
+        float shown = jumpT.at(now);
+        if (shown <= 0.1f) return;   // 淡到这么淡四边形已被着色器丢掉,别留着画
+        IDrawSurface s = f.surface();
+        PanelPalette pal = f.pal();
+        int jx = lane.mid() - JUMP / 2;
+        int jy = y + h - JUMP - JUMP_INSET + Math.round(ENTER_DY * (1f - shown));
+        s.pushAlpha(shown);
+        s.roundRect(jx, jy, JUMP, JUMP, JUMP / 2f, pal.solid(), pal.s2(), f.hairline());
+        s.drawIcon("right", jx + (JUMP - 10) / 2, jy + (JUMP - 10) / 2, 10, pal.text3(), 90f);
+        s.popAlpha();
+        if (shown > 0.5f) f.hit(jx, jy, JUMP, JUMP, this::pinToBottom);
+    }
+
+    // ---- 输入 ----
+
+    /** 滚轮转了 {@code turns} 格(往上为正)。 */
+    public void scroll(double turns) {
+        lastScrollMs = now;
+        scrollTarget = clamp((int) (scrollTarget - turns * Lane.LINE_H * 3), 0, lastMaxScroll);
+        pinBottom = scrollTarget >= lastMaxScroll;
+        if (scrollTarget == 0) on.reachedTop();
+    }
+
+    /**
+     * 点击:卡里的输入框、滚动条、这一帧登记的可点处(卡上的按钮、过程的开合、错误卡的"设置"、建议、"回到最新")、
+     * 链接、引用条。落在其中一样上返回 true。
+     */
+    public boolean click(Frame f, double mx, double my) {
+        if (cards.clickField(mx, my)) return true;
+        // 滚动条那一列:按在滑块上开始拖;按在空处滑块先跳到指针下再开始拖
+        if (lastMaxScroll > 0 && mx >= barX() - 2 && mx < barX() + Lane.SB_W + 2 && my >= gy && my < gy + gh) {
+            int th = thumbH();
+            int ty = thumbY();
+            if (my < ty || my >= ty + th) {
+                scrollTo((float) (my - gy - th / 2.0) / Math.max(1, gh - th) * lastMaxScroll);
+                ty = thumbY();
+            }
+            barGrab = (int) my - ty;
+            barDragging = true;
+            lastScrollMs = now;
+            return true;
+        }
+        if (f.click(mx, my)) return true;
+        if (gw == 0 || mx < gx || mx >= gx + gw || my < gy || my >= gy + gh) return false;
+        for (int i = 0; i < drawn.size(); i++) {
+            BubbleBlock.Box b = drawn.get(i);
+            if (mx < b.x || mx >= b.x + b.w) continue;
+            // 正文里的链接
+            if (mx >= b.x + Lane.PAD_H && my >= b.textTop()) {
+                String url = b.text.linkAt((int) ((my - b.textTop()) / Lane.LINE_H), (int) (mx - b.x - Lane.PAD_H));
+                if (url != null) {
+                    on.openLink(url);
+                    return true;
+                }
+            }
+            // 气泡顶上的引用条:跳回被引的那句
+            Quote q = b.b.quote();
+            if (q != null && my >= b.y && my < b.y + BubbleBlock.PAD_TOP + BubbleBlock.QUOTE_H) {
+                jumpToQuoted(drawnIndex.get(i), q);
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** 直接跳到某个滚动位置(拖滑块、点槽):不走趋近,手在哪滑块就在哪。 */
+    private void scrollTo(float target) {
+        scrollTarget = clamp(Math.round(target), 0, lastMaxScroll);
+        scrollPos = scrollTarget;
+        pinBottom = scrollTarget >= lastMaxScroll;
+        lastScrollMs = now;
+    }
+
+    /** 拖滑块:按下时按住的那一点相对滑块的位置不变。 */
+    public boolean dragged(double mx, double my) {
+        if (!barDragging) return false;
+        float span = Math.max(1, gh - thumbH());
+        scrollTo((float) (my - barGrab - gy) / span * lastMaxScroll);
+        return true;
+    }
+
+    public boolean released() {
+        if (!barDragging) return false;
+        barDragging = false;
+        return true;
+    }
+
+    /** 指针下那句话;不在哪句话上(或那句没有原文)是 null。只认对话流可见区里的。 */
+    public Bubble bubbleAt(double mx, double my) {
+        if (mx < gx || mx >= gx + gw || my < gy || my >= gy + gh) return null;
+        for (BubbleBlock.Box b : drawn) {
+            if (b.b.raw() != null && mx >= b.x && mx < b.x + b.w && my >= b.y && my < b.y + b.h) return b.b;
+        }
+        return null;
+    }
+
+    /**
+     * 从第 {@code from} 块往回找被引的那句(说话的人对得上、原文以引的那截开头),找到就把它滚到对话流上三分之一处、
+     * 闪一下。引的那截是压成一行、截短过的,所以比的是开头。找不到就不动。
+     */
+    private void jumpToQuoted(int from, Quote q) {
+        String head = q.snippet().endsWith("…") ? q.snippet().substring(0, q.snippet().length() - 1) : q.snippet();
+        for (int j = Math.min(from, placed.size()) - 1; j >= 0; j--) {
+            if (!(placed.get(j) instanceof BubbleBlock.Box b) || b.b.raw() == null) continue;
+            String flat = b.b.raw().replace('\r', ' ').replace('\n', ' ').strip();
+            if (!q.who().equals(b.b.saidBy()) || !flat.startsWith(head)) continue;
+            scrollToOffset(offsetOf(j));
+            flashIndex = j;
+            flashAt = now;
+            return;
+        }
+    }
+
+    private static int clamp(int v, int lo, int hi) {
+        return Math.max(lo, Math.min(hi, v));
+    }
+}

@@ -4,20 +4,16 @@ import com.dwinovo.numen.api.agent.tool.Asking;
 import com.dwinovo.numen.api.agent.tool.Questions;
 import com.dwinovo.numen.api.client.consent.ConsentCards;
 import com.dwinovo.numen.api.client.consent.ConsentMessage;
-import com.dwinovo.numen.api.client.screen.settings.HostThemeColors;
-import com.dwinovo.numen.api.client.ui.frame.Frame;
-import com.dwinovo.numen.api.client.ui.mc.McTextInput;
 import com.dwinovo.numen.api.client.ui.part.AskCards;
 import com.dwinovo.numen.api.data.ModLanguageData;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.resources.language.I18n;
 
 import java.util.ArrayList;
 import java.util.List;
 
 /**
- * 对话流里她等你答复的卡:许可与提问。怎么画、哪里能点、输入框与键号是零件 {@link AskCards} 的事;本类把一张许可、一次提问翻译成
- * 零件要的记录,把主人在卡上做的事接回许可与提问本身。
+ * 对话流里她等你答复的卡:许可与提问。怎么画、哪里能点、输入框与键号是零件 {@link AskCards} 的事(它住在对话流零件里);
+ * 这里只有翻译:把一张许可、一次提问读成零件要的记录,把主人在卡上做的事接回许可与提问本身。
  */
 final class ChatCards {
 
@@ -34,7 +30,7 @@ final class ChatCards {
     record Done(String key, String text) implements Source {}
 
     /** 卡上的事接回它的来源:零件报出来的标识就是那张许可、那次提问本身。 */
-    private static final AskCards.Listener EVENTS = new AskCards.Listener() {
+    static final AskCards.Listener EVENTS = new AskCards.Listener() {
         @Override
         public void deny(Object key, String reason) {
             ((ConsentCards.Card) key).answer(ConsentCards.DENY, reason);
@@ -81,56 +77,11 @@ final class ChatCards {
         }
     };
 
-    /** 她此刻挂着的提问(键号选项走它);没有 = null。 */
-    private Asking live;
-    private final AskCards part = new AskCards(EVENTS, () -> live == null ? null : question(live), HostThemeColors::current);
-
-    ChatCards() {
-        var mc = Minecraft.getInstance();
-        part.inputRoot().setClipboard(() -> mc.keyboardHandler.getClipboard(), s -> mc.keyboardHandler.setClipboard(s));
-        part.inputRoot().setInputFactory(McTextInput.factory());
-    }
-
-    /** 换会话或重置:状态都不要了。 */
-    void reset() {
-        part.reset();
-    }
-
-    void beginFrame(Asking liveAsking) {
-        live = liveAsking;
-        part.beginFrame();
-    }
-
-    /** 这张卡此刻占多高(含上下各 2 的外距)。 */
-    int height(Frame f, Source src, int w) {
-        return part.height(f, model(src), w);
-    }
-
-    void draw(Frame f, Source src, int x, int y, int w) {
-        part.draw(f, model(src), x, y, w);
-    }
-
-    /** 有个卡片输入框在接字。 */
-    boolean typing() {
-        return part.typing();
-    }
-
-    boolean charTyped(char ch) {
-        return part.charTyped(ch);
-    }
-
-    boolean keyPressed(int keyCode, int modifiers, boolean composerEmpty) {
-        return part.keyPressed(keyCode, modifiers, composerEmpty);
-    }
-
-    /** 点在卡里的真输入框上返回 true;卡上别的可点处登记在画它的那个 {@link Frame} 里。 */
-    boolean clickField(double mx, double my) {
-        return part.clickField(mx, my);
-    }
+    private ChatCards() {}
 
     // ---- 翻译 ----
 
-    private static AskCards.Model model(Source src) {
+    static AskCards.Model model(Source src) {
         return switch (src) {
             case Perm p -> permission(p.card());
             case Ask a -> question(a.asking());
@@ -159,7 +110,7 @@ final class ChatCards {
         return new AskCards.Summary("right", AskCards.Tone.MUTED, ConsentMessage.result(c), "");
     }
 
-    private static AskCards.Question question(Asking asking) {
+    static AskCards.Question question(Asking asking) {
         int total = asking.questions().size();
         String top = I18n.get(ModLanguageData.Keys.CARD_QUESTION)
                 + (total > 1 ? " " + Math.min(asking.step() + 1, total) + "/" + total : "");
