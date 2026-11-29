@@ -14,6 +14,7 @@
   ],
   "client": [
     "ChatComponentAccessor",
+    "EditBoxAccessor",
     "ToastComponentAccessor",
     "MixinKeyboardInput",
     "MixinPlayerRenderer"

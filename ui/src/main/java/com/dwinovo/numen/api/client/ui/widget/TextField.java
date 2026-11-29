@@ -90,6 +90,24 @@ public final class TextField extends Widget {
         return this;
     }
 
+    /** 选中的那一截底下铺的那层强调色有多淡。 */
+    private static final int SELECTION_ALPHA = 0x59000000;
+
+    /**
+     * 选中的那一截底下铺一层强调色的淡底。选区在宿主的真控件里(见 {@link TextInput#selectionAnchor});这里只画落在
+     * {@code [from, to)} 里的那一部分——{@code shown} 里这一行露出来的字,行首在 {@code left}。聚焦着才画。
+     */
+    private void selection(IDrawSurface s, NumenTheme.Colors c, String shown, int from, int to, int left, int top, int height) {
+        if (host == null || !isFocused()) return;
+        int cursor = host.cursor(), anchor = host.selectionAnchor();
+        int a = Math.max(Math.min(cursor, anchor), from);
+        int b = Math.min(Math.min(Math.max(cursor, anchor), to), shown.length());
+        if (a >= b) return;
+        int x0 = left + s.textWidth(shown.substring(from, a));
+        int x1 = left + s.textWidth(shown.substring(from, b));
+        s.fillRect(x0, top, x1 - x0, height, (c.accent() & 0xFFFFFF) | SELECTION_ALPHA);
+    }
+
     /** 字离框左右两边多远:自己画框时是框的内边距;{@link #bare} 时留白是宿主的事。 */
     private int pad() {
         return bare ? 0 : NumenStyle.FIELD_PAD;
@@ -244,6 +262,7 @@ public final class TextField extends Widget {
         String visible = clipToWidth(s, display.substring(viewStart), innerW);
         // 读 value() 而不是内部的 value:绑了宿主之后文本住在那边,读内部的会得到空串,高亮会整个失效。
         List<Span> spans = highlighter == null || masked ? List.of() : highlighter.apply(raw);
+        selection(s, c, display, viewStart, viewStart + visible.length(), x + pad, y + 3, h - 6);
         drawVisible(s, spans, visible, viewStart, x + pad, textY(s), c.textPrimary());
 
         if (isFocused() && (nowMs / 500) % 2 == 0) {   // 光标 1Hz 闪烁
@@ -284,6 +303,7 @@ public final class TextField extends Widget {
         s.pushScissor(x, y, w, h);
         List<Span> spans = highlighter == null ? List.of() : highlighter.apply(raw);
         for (int r = scrollLine; r < scrollLine + shown; r++) {
+            selection(s, c, raw, lay.start(r), lay.start(r) + lay.line(r).length(), x + pad, rowTop(r, shown, pitch) - 1, pitch + 1);
             drawVisible(s, spans, lay.line(r), lay.start(r), x + pad, rowTop(r, shown, pitch) + 1, c.textPrimary());
         }
         if (isFocused() && (nowMs / 500) % 2 == 0) {   // 光标 1Hz 闪烁

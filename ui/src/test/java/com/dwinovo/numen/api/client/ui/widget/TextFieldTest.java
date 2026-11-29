@@ -192,6 +192,8 @@ class TextFieldTest {
         private boolean focused;
         /** -1 = 没人定位过,光标在末尾(香草 setValue 的行为)。 */
         private int cursor = -1;
+        /** 选区的另一头;-1 = 没有选中。 */
+        private int anchor = -1;
 
         FakeInput(String initial, Consumer<String> onChange) {
             this.text = initial;
@@ -208,6 +210,7 @@ class TextFieldTest {
         @Override public void setText(String s) { text = s; }
         @Override public int cursor() { return cursor < 0 ? text.length() : Math.min(cursor, text.length()); }
         @Override public void setCursor(int pos) { cursor = Math.max(0, Math.min(pos, text.length())); }
+        @Override public int selectionAnchor() { return anchor < 0 ? cursor() : anchor; }
         @Override public boolean focused() { return focused; }
         @Override public void setFocused(boolean f) { focused = f; }
         @Override public void moveTo(int x, int y, int w, int h) {}
@@ -222,6 +225,33 @@ class TextFieldTest {
         TextField f = root.add(new TextField(initial, s -> {}).numeric());
         assertNotNull(host.get(), "add 之后应当已经绑上宿主");
         return f;
+    }
+
+    @Test
+    void theHostsSelectionIsPaintedBehindTheText() {
+        UiRoot root = new UiRoot();
+        AtomicReference<FakeInput> host = new AtomicReference<>();
+        root.setInputFactory((initial0, onChange) -> {
+            FakeInput in = new FakeInput(initial0, onChange);
+            host.set(in);
+            return in;
+        });
+        TextField f = root.add(new TextField("hello world", s -> {}).bare(true));
+        f.setBounds(10, 20, 200, 14);
+        root.requestFocus(f);
+        WidgetTestSupport.FakeSurface s = new WidgetTestSupport.FakeSurface();
+        f.render(s, WidgetTestSupport.C, 0, 0, 500);   // 光标这一刻灭着
+        assertEquals(0, s.rects.size(), "nothing selected, nothing painted");
+
+        host.get().anchor = 0;   // 全选:另一头在开头,光标在末尾
+        f.render(s, WidgetTestSupport.C, 0, 0, 500);
+        assertEquals(1, s.rects.size());
+        assertArrayEquals(new int[]{10, 23, 11 * 6, 8}, s.rects.get(0), "from the first letter to the last");
+
+        s.rects.clear();
+        host.get().anchor = 6;   // 只选了 "world"
+        f.render(s, WidgetTestSupport.C, 0, 0, 500);
+        assertArrayEquals(new int[]{10 + 6 * 6, 23, 5 * 6, 8}, s.rects.get(0));
     }
 
     @Test
