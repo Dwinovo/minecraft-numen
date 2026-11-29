@@ -107,13 +107,14 @@ public final class ChatPage {
     /** 她的资料面板里"模型"那行的值换了:换字过渡(原型的 swapText)。 */
     private final Map<UUID, TextSwap> modelLineSwap = new HashMap<>();
 
-    private boolean mini;
-    private boolean paneOpen;
+    /** 侧栏收没收、资料面板开没开:记在这台电脑的界面偏好里,面板关了再开还是原样(一打开就在位,不重放过渡)。 */
+    private boolean mini = ClientPrefs.railCollapsed();
+    private boolean paneOpen = ClientPrefs.paneOpen();
     private boolean modelsOpen;
-    private final Tween miniT = new Tween(0f);
+    private final Tween miniT = new Tween(mini ? 1f : 0f);
     /** 侧栏里的字、搜索框淡出淡入:原型里它们的不透明度走 320 毫秒,宽度与箭头翻面走 480。 */
-    private final Tween labelT = new Tween(1f);
-    private final Tween paneT = new Tween(0f);
+    private final Tween labelT = new Tween(mini ? 0f : 1f);
+    private final Tween paneT = new Tween(paneOpen ? 1f : 0f);
     private final Tween modelsT = new Tween(0f);
     private final Tween thinkT = new Tween(0f);
     private PanelPalette pal = PanelPalette.of(true, PanelPalette.DEFAULT_ACCENT);
@@ -140,6 +141,7 @@ public final class ChatPage {
     public ChatPage(Host host, Font font) {
         this.host = host;
         this.font = font;
+        if (paneOpen) askPaneData();
     }
 
     // ---- 几何,屏幕摆中间那块要用 ----
@@ -158,12 +160,24 @@ public final class ChatPage {
     }
 
     public void togglePane() {
-        paneOpen = !paneOpen;
-        if (paneOpen) {
-            // 资料面板要读她的模型档案与权限档位:开的时候要一次最新的
-            ClientCompanions.library().ask(LibraryDesk.PROVIDER);
-            ClientCompanions.library().ask(Libraries.PERMISSION);
-        }
+        setPane(!paneOpen);
+    }
+
+    private void setPane(boolean open) {
+        paneOpen = open;
+        ClientPrefs.setPaneOpen(open);
+        if (open) askPaneData();
+    }
+
+    /** 资料面板要读她的模型档案与权限档位:开的时候要一次最新的。 */
+    private void askPaneData() {
+        ClientCompanions.library().ask(LibraryDesk.PROVIDER);
+        ClientCompanions.library().ask(Libraries.PERMISSION);
+    }
+
+    private void setMini(boolean collapsed) {
+        mini = collapsed;
+        ClientPrefs.setRailCollapsed(collapsed);
     }
 
     // ---- 画 ----
@@ -222,7 +236,7 @@ public final class ChatPage {
         float tH = hover("tog", tHot, now);
         s.roundRect(tx, ty, 18, 18, 3f, PanelPalette.fade(pal.s2(), tH), 0, 0f);
         icon(g, s, "left", tx + 4, ty + 4, ICON, mix(pal.text2(), pal.text(), tH), 180f * miniT.at(now));
-        hits.add(new Hit(tx, ty, 18, 18, () -> mini = !mini,
+        hits.add(new Hit(tx, ty, 18, 18, () -> setMini(!mini),
                 I18n.get(mini ? ModLanguageData.Keys.SIDE_EXPAND : ModLanguageData.Keys.SIDE_COLLAPSE)));
         int sx = tx + 18 + 5, sw = px + w - 5 - sx, sh = 17, sy = py + (SHEAD_H - sh) / 2;
         boolean searching = sw > 24 && labelA > 0.5f;
@@ -511,7 +525,7 @@ public final class ChatPage {
         float cH = hover("close", cHot, now);
         s.roundRect(cx, cy, 18, 18, 3f, PanelPalette.fade(pal.s1(), cH), 0, 0f);
         icon(g, s, "x", cx + 4, cy + 4, ICON, mix(pal.text2(), pal.text(), cH), 0f);
-        hits.add(new Hit(cx, cy, 18, 18, () -> paneOpen = false, I18n.get(ModLanguageData.Keys.PANE_CLOSE)));
+        hits.add(new Hit(cx, cy, 18, 18, () -> setPane(false), I18n.get(ModLanguageData.Keys.PANE_CLOSE)));
 
         if (her != null) {
             y = paneRows(g, s, her, x, y, w, mx, my, now);
