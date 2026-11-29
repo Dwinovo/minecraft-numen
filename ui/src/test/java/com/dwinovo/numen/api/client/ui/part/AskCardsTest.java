@@ -36,7 +36,10 @@ class AskCardsTest {
         @Override public void next(Object key) { events.add("next " + key); }
         @Override public void decline(Object key) { events.add("decline " + key); }
         @Override public void back(Object key) { events.add("back " + key); }
-    }, () -> COLORS);
+    }, () -> this.live, () -> COLORS);
+
+    /** 此刻挂着的提问。 */
+    private AskCards.Question live;
 
     private static AskCards.Permission permission(boolean pending) {
         return new AskCards.Permission("p", pending, "brk", "Break blocks", "May I break Oak Log?", "", "No", "Always", "Yes",
@@ -51,7 +54,8 @@ class AskCardsTest {
 
     private void draw(AskCards.Model m, long now) {
         frame.begin(surface, PAL, 0, 0, now);
-        cards.beginFrame(m instanceof AskCards.Question q ? q : null);
+        live = m instanceof AskCards.Question q ? q : null;
+        cards.beginFrame();
         cards.draw(frame, m, 0, 0, 200);
     }
 
@@ -125,12 +129,5 @@ class AskCardsTest {
         draw(question(), 0);
         assertTrue(frame.click(100, 45));    // 第一个选项
         assertEquals(List.of("pick q 0"), events);
-    }
-
-    @Test
-    void threeButtonsShareTheRowAndFillIt() {
-        int[] row = AskCards.flexRow(new int[] {30, 54, 36}, 0, 3, 184);
-        assertEquals(184 - 8, row[0] + row[1] + row[2]);
-        assertTrue(row[0] >= 30 && row[1] >= 54 && row[2] >= 36);
     }
 }

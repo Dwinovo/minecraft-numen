@@ -134,6 +134,7 @@ public final class AskCards {
     }
 
     private final Listener on;
+    private final Supplier<Question> live;
     private final Supplier<NumenTheme.Colors> fieldColors;
     private final Map<Object, State> states = new HashMap<>();
     private final UiRoot ui = new UiRoot();
@@ -142,14 +143,14 @@ public final class AskCards {
     private State typingOwner;
     private Consumer<String> typingSubmit;
     private boolean fieldDrawn;
-    /** 这一帧挂着的提问(键号选项走它);没有 = null。 */
-    private Question live;
 
     /**
+     * @param live        此刻挂着的提问,没有给 null。键到的时候才问:两帧之间连着按的键,每一下看到的都是上一下之后的那一题
      * @param fieldColors 卡里那个真输入框用的控件配色
      */
-    public AskCards(Listener on, Supplier<NumenTheme.Colors> fieldColors) {
+    public AskCards(Listener on, Supplier<Question> live, Supplier<NumenTheme.Colors> fieldColors) {
         this.on = on;
+        this.live = live;
         this.fieldColors = fieldColors;
     }
 
@@ -164,10 +165,9 @@ public final class AskCards {
         stopTyping();
     }
 
-    /** 开一帧。{@code liveQuestion}:这一帧挂着的提问,没有给 null。 */
-    public void beginFrame(Question liveQuestion) {
+    /** 开一帧。 */
+    public void beginFrame() {
         fieldDrawn = false;
-        live = liveQuestion;
     }
 
     private State state(Model m) {
@@ -604,7 +604,7 @@ public final class AskCards {
             }
             return ui.keyPressed(keyCode, modifiers);
         }
-        Question q = live;
+        Question q = live.get();
         if (q == null || !q.pending()) return false;
         if (keyCode == KeyCodes.ESCAPE) {
             on.decline(q.key());

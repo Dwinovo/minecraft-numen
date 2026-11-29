@@ -81,7 +81,9 @@ final class ChatCards {
         }
     };
 
-    private final AskCards part = new AskCards(EVENTS, HostThemeColors::current);
+    /** 她此刻挂着的提问(键号选项走它);没有 = null。 */
+    private Asking live;
+    private final AskCards part = new AskCards(EVENTS, () -> live == null ? null : question(live), HostThemeColors::current);
 
     ChatCards() {
         var mc = Minecraft.getInstance();
@@ -95,7 +97,8 @@ final class ChatCards {
     }
 
     void beginFrame(Asking liveAsking) {
-        part.beginFrame(liveAsking == null ? null : question(liveAsking));
+        live = liveAsking;
+        part.beginFrame();
     }
 
     /** 这张卡此刻占多高(含上下各 2 的外距)。 */
