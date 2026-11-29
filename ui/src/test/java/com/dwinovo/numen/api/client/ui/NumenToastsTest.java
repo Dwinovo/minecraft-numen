@@ -20,6 +20,7 @@ class NumenToastsTest {
         final List<int[]> rects = new ArrayList<>();
         final List<String> texts = new ArrayList<>();
 
+        @Override public void fillGradient(int x, int y, int w, int h, int topArgb, int bottomArgb) {}
         @Override public void fillRect(int x, int y, int w, int h, int argb) {
             rects.add(new int[]{x, y, w, h});
         }

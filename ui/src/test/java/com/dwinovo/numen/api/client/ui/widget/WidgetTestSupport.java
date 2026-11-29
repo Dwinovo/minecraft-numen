@@ -21,6 +21,7 @@ final class WidgetTestSupport {
         int scissorDepth;
         int maxScissorDepth;
 
+        @Override public void fillGradient(int x, int y, int w, int h, int topArgb, int bottomArgb) {}
         @Override public void fillRect(int x, int y, int w, int h, int argb) {
             rects.add(new int[]{x, y, w, h});
         }

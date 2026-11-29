@@ -30,10 +30,20 @@ final class Quads {
      * 叠加层(4%~9% 的底、发丝线)就整个看不见;"位置、贴图"那个只丢弃全透明的。
      */
     void begin(Matrix4f pose, ResourceLocation texture, int argb) {
+        RenderSystem.setShaderTexture(0, texture);
+        begin(pose, argb);
+    }
+
+    /** 同上,贴图是一个现成的 GL 贴图(离屏画布的颜色面)。 */
+    void begin(Matrix4f pose, int glTexture, int argb) {
+        RenderSystem.setShaderTexture(0, glTexture);
+        begin(pose, argb);
+    }
+
+    private void begin(Matrix4f pose, int argb) {
         this.pose = pose;
         float[] current = RenderSystem.getShaderColor();
         System.arraycopy(current, 0, outer, 0, 4);
-        RenderSystem.setShaderTexture(0, texture);
         RenderSystem.setShader(GameRenderer::getPositionTexShader);
         RenderSystem.setShaderColor(outer[0] * (argb >> 16 & 0xFF) / 255f, outer[1] * (argb >> 8 & 0xFF) / 255f,
                 outer[2] * (argb & 0xFF) / 255f, outer[3] * (argb >>> 24) / 255f * UiAlpha.get());

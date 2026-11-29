@@ -18,6 +18,9 @@ public interface IDrawSurface {
     /** 方角填充:选中底、分隔线、滚动条这些直上直下的东西。要圆角用 {@link #roundRect}。 */
     void fillRect(int x, int y, int w, int h, int argb);
 
+    /** 竖直渐变的方角填充:顶边是 {@code topArgb}、底边是 {@code bottomArgb},中间线性过渡(滚动区边上的渐隐)。 */
+    void fillGradient(int x, int y, int w, int h, int topArgb, int bottomArgb);
+
     /**
      * 圆角矩形:先填 {@code fillArgb},再沿边内侧描一圈 {@code strokeArgb}(宽 {@code strokeWidth} 个单位,
      * 小于一个物理像素的按一个物理像素画)。透明度为 0 的那一样不画。圆角在物理像素上画得平滑,

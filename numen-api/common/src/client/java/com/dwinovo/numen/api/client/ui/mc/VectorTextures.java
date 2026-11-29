@@ -95,6 +95,14 @@ public final class VectorTextures {
         });
     }
 
+    /** 半径 {@code radius}(物理像素)的圆角九宫格的反面:圆角以外是实的。布局同 {@link #slice}。 */
+    public static Baked cutout(int radius) {
+        return bake("c:" + radius, () -> {
+            int side = RoundRectRaster.side(radius);
+            return new Raster(RoundRectRaster.bakeCutout(radius), side, side);
+        });
+    }
+
     private record Raster(int[] argb, int w, int h) {}
 
     private interface Baker {

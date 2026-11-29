@@ -11,6 +11,7 @@ class TextClipTest {
 
     /** 假度量:每 char 6px(刻意按 char 而非码点——正好暴露"劈开代理对"类错误)。 */
     private static final IDrawSurface S = new IDrawSurface() {
+        @Override public void fillGradient(int x, int y, int w, int h, int topArgb, int bottomArgb) {}
         @Override public void fillRect(int x, int y, int w, int h, int argb) { }
         @Override public void drawText(String t, int x, int y, int argb, boolean shadow) { }
         @Override public int textWidth(String t) { return t.length() * 6; }

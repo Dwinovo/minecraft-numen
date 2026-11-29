@@ -67,4 +67,18 @@ public final class RoundRectRaster {
         }
         return out;
     }
+
+    /**
+     * 实心圆角九宫格的反面:圆角以外是实的、以内是空的,布局与 {@link #bake} 相同。一整块东西按圆角矩形裁边时,
+     * 拿它把四个角外面那一点擦掉。
+     *
+     * @return {@code side(radius)²} 个非预乘 ARGB 像素,行优先,RGB 全白
+     */
+    public static int[] bakeCutout(int radius) {
+        int[] out = bake(radius, 0);
+        for (int i = 0; i < out.length; i++) {
+            out[i] = (255 - (out[i] >>> 24)) << 24 | 0x00FFFFFF;
+        }
+        return out;
+    }
 }

@@ -1204,7 +1204,7 @@ public final class SettingsView {
             int dx = Math.round(w - pushPx);
             g.pose().pushPose();
             g.pose().translate(dx, 0, 0);
-            PageKit.panelBody(surface, pal, left(), top(), w, panelH());
+            PageKit.pageBody(surface, pal, left(), top(), w, panelH());
             kit.begin(surface, pal, leaving ? -10000 : mouseX - dx, mouseY, now);
             kit.phead(left(), top(), w, I18n.get("numen.tab.settings"), navLabels().get(section.ordinal()), host::back);
             renderSection(g, leaving ? -10000 : mouseX - dx, mouseY);
@@ -1215,7 +1215,7 @@ public final class SettingsView {
     /** 设置首页:页头,下面一组组带发丝描边的行(图标格、名字、右边的箭头)。 */
     private void renderList(GuiGraphics g, int mouseX, int mouseY, PanelPalette pal, long now) {
         var s = new McDrawSurface(g, font());
-        PageKit.panelBody(s, pal, left(), top(), panelW(), panelH());
+        PageKit.pageBody(s, pal, left(), top(), panelW(), panelH());
         kit.begin(s, pal, mouseX, mouseY, now);
         int x = left() + 8, w = panelW() - 16;
         kit.phead(left(), top(), panelW(), I18n.get("numen.tab.chat"), I18n.get("numen.tab.settings"), host::back);

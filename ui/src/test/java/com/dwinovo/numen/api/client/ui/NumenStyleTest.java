@@ -14,6 +14,7 @@ class NumenStyleTest {
     private static final class Recorder implements IDrawSurface {
         final List<int[]> rects = new ArrayList<>();
 
+        @Override public void fillGradient(int x, int y, int w, int h, int topArgb, int bottomArgb) {}
         @Override public void fillRect(int x, int y, int w, int h, int argb) {
             rects.add(new int[]{x, y, w, h, argb});
         }

@@ -25,10 +25,23 @@ public final class PageKit {
     /** 面板与整页的圆角半径。 */
     public static final float PANEL_R = 11f;
 
-    /** 面板(整页)的底:94% 不透明的面板色,外面一圈淡的发丝描边。聊天页的面板与设置、召唤整页共用这一处。 */
-    public static void panelBody(IDrawSurface s, PanelPalette pal, int x, int y, int w, int h) {
+    /**
+     * 一页的底:整块矩形铺满面板的实色。屏幕先给面板铺一层,盖上来的整页(设置、召唤)再各铺一层盖住下面那页。
+     * 面板的圆角与整体的不透明度不在这里:屏幕把整块面板画在一个面板层上,贴回去时裁圆角、乘不透明度(见 {@code Layer})。
+     */
+    public static void pageBody(IDrawSurface s, PanelPalette pal, int x, int y, int w, int h) {
+        s.roundRect(x, y, w, h, 0f, pal.solid(), 0, 0f);
+    }
+
+    /** 面板最外面一圈淡的发丝线,压在所有页上面。 */
+    public static void panelOutline(IDrawSurface s, int x, int y, int w, int h) {
         int line = PanelPalette.fade(UiTheme.current().isDark() ? 0xFFFFFFFF : 0xFF000000, 0.08f);
-        s.roundRect(x, y, w, h, PANEL_R, pal.panel(), line, 1f / VectorTextures.unit());
+        s.roundRect(x, y, w, h, PANEL_R, 0, line, 1f / VectorTextures.unit());
+    }
+
+    /** 整块面板的不透明度:调色板里面板底那一档的不透明度。 */
+    public static float panelOpacity(PanelPalette pal) {
+        return (pal.panel() >>> 24) / 255f;
     }
     /** 一行不带说明的高,与带说明的高(原型 .li 的 min-height 24;带 .ds 的上下各 4、两行字)。 */
     public static final int ROW_H = 24;

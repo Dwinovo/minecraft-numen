@@ -183,7 +183,7 @@ public final class ChatPage {
     // ---- 画 ----
 
     /**
-     * 画面板底、侧栏、资料面板({@code away}:被别的页推走了多少 0..1,满了什么也不画)。对话与输入行在这之后由屏幕画在 {@link #mainX} 起的矩形里,名字胶囊再用 {@link #renderPill} 压在它们上面。
+     * 画侧栏、资料面板({@code away}:被别的页推走了多少 0..1,满了什么也不画);面板的底由屏幕铺。对话与输入行在这之后由屏幕画在 {@link #mainX} 起的矩形里,名字胶囊再用 {@link #renderPill} 压在它们上面。
      */
     public void renderBase(GuiGraphics g, int px, int py, int pw, int ph, int mouseX, int mouseY, long now, float away) {
         this.px = px;
@@ -202,9 +202,8 @@ public final class ChatPage {
         boolean live = !host.covered();
         IDrawSurface s = new McDrawSurface(g, font);
 
-        if (away >= 0.99f) return;   // 整页盖着(设置、召唤):面板底由那一页自己铺
-        com.dwinovo.numen.api.client.screen.PageKit.panelBody(s, pal, px, py, pw, ph);
-        // 别的页推进来时,这一页往左退 30% 并淡出(原型的 .page.out-l);面板底不动
+        if (away >= 0.99f) return;   // 整页盖着(设置、召唤)
+        // 别的页推进来时,这一页往左退 30% 并淡出(原型的 .page.out-l);退出面板的那一截由屏幕的面板层裁掉
         g.pose().pushPose();
         g.pose().translate(-0.3f * pw * away, 0, 0);
         float before = com.dwinovo.numen.api.client.ui.mc.UiAlpha.push(1f - away);
@@ -488,12 +487,9 @@ public final class ChatPage {
         hits.add(new Hit(Math.round(x), Math.round(y), Math.round(w), PILL_H, this::togglePane, null));
     }
 
+    /** 原型的 {@code .msgwrap::before}:顶上 16 高,从面板的实色渐变到全透。 */
     private void fadeTop(IDrawSurface s) {
-        int x = mainX(), w = mainW();
-        for (int i = 0; i < 8; i++) {
-            float a = 1f - (i + 0.5f) / 8f;
-            s.roundRect(x, py + 2 * i + (i == 0 ? 0 : 0), w, 2, 0f, PanelPalette.fade(pal.solid(), a * 0.94f), 0, 0f);
-        }
+        s.fillGradient(mainX(), py, mainW(), 16, pal.solid(), PanelPalette.fade(pal.solid(), 0f));
     }
 
     // ---- 她的资料面板 ----

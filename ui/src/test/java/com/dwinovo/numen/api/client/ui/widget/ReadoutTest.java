@@ -18,6 +18,7 @@ class ReadoutTest {
     private static final class Recorder implements IDrawSurface {
         final List<Draw> texts = new ArrayList<>();
         int fills;
+        @Override public void fillGradient(int x, int y, int w, int h, int topArgb, int bottomArgb) {}
         @Override public void fillRect(int x, int y, int w, int h, int argb) { fills++; }
         @Override public void drawText(String t, int x, int y, int argb, boolean shadow) {
             texts.add(new Draw(t, x, y));

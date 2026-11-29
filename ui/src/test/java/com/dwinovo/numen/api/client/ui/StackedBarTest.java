@@ -16,6 +16,7 @@ class StackedBarTest {
     /** 记下每一次填充,好断言几何。 */
     private static final class Recorder implements IDrawSurface {
         final List<Fill> fills = new ArrayList<>();
+        @Override public void fillGradient(int x, int y, int w, int h, int topArgb, int bottomArgb) {}
         @Override public void fillRect(int x, int y, int w, int h, int argb) {
             fills.add(new Fill(x, y, w, h, argb));
         }

@@ -301,6 +301,12 @@ public final class NumenScreen extends Screen {
         return com.dwinovo.numen.api.client.ui.PanelPalette.of(UiTheme.current().isDark(),
                 com.dwinovo.numen.api.client.ui.PanelPalette.DEFAULT_ACCENT);
     }
+    /**
+     * 面板层:整块面板(底、每一页、卡片、浮层)都画在它上面,贴回屏幕时按面板的圆角裁边、整块乘不透明度。
+     * 所以页与页怎么滑、里面的东西怎么叠,都出不了面板的形状(原型 {@code #panel} 的 overflow:hidden)。
+     */
+    private final com.dwinovo.numen.api.client.ui.mc.Layer panelLayer = new com.dwinovo.numen.api.client.ui.mc.Layer();
+
     /** 聊天页的外壳:会话列、名字胶囊、资料面板;对话与输入行画在它留出来的那一块里。 */
     private final com.dwinovo.numen.api.client.screen.chat.ChatPage page =
             new com.dwinovo.numen.api.client.screen.chat.ChatPage(new PageHost(), Minecraft.getInstance().font);
@@ -1419,7 +1425,7 @@ public final class NumenScreen extends Screen {
 
     private void openContextMenu(java.util.List<PopupMenu.Item> items, double mx, double my) {
         if (contextMenu == null) contextMenu = new PopupMenu(font);
-        contextMenu.open(overlayUi, items, (int) mx, (int) my, mx + 120 < this.width);
+        contextMenu.open(overlayUi, items, (int) mx, (int) my, mx + 120 < railX + panelW);
     }
 
     private void openMemberMenu(UUID who, double mx, double my) {
@@ -1733,30 +1739,34 @@ public final class NumenScreen extends Screen {
         long clock = System.currentTimeMillis();
         panelT.to(closing ? 0f : 1f, com.dwinovo.numen.api.client.data.ClientPrefs.motion(com.dwinovo.numen.api.client.ui.Ease.T3), clock);
         float shown = panelT.at(clock);
-        // 淡到 0.1 以下面板已经看不见(四边形被着色器丢掉),字不能比它多留几帧:原版把 alpha 0..3 的字色当不透明画
-        if (shown < 0.1f) {
-            if (closing) minecraft.execute(this::closeNow);
+        if (closing && shown <= 0f) {
+            minecraft.execute(this::closeNow);
             return;
         }
-        float alphaBefore = com.dwinovo.numen.api.client.ui.mc.UiAlpha.push(shown);
         g.pose().pushPose();
         float pcx = width / 2f, pcy = height / 2f, pk = 0.97f + 0.03f * shown;
         g.pose().translate(0, 8 * uiK * (1f - shown), 0);
         g.pose().translate(pcx, pcy, 0);
         g.pose().scale(pk, pk, 1f);
         g.pose().translate(-pcx, -pcy, 0);
-        g.pose().pushPose();   // renderInner 为分层把深度一路往前推,画完把干净的位姿还给后画的(通知卡、别的模组)
         g.pose().scale(uiK, uiK, 1f);   // 面板自己的缩放:之后画的一切都是虚拟单位
         com.dwinovo.numen.api.client.ui.mc.VectorTextures.scope(frame.scale());
-        boolean drawn;
+        panelLayer.begin(g);
+        g.pose().pushPose();   // renderInner 为分层把深度一路往前推,画完把干净的位姿还给后画的(通知卡、别的模组)
+        boolean drawn = false;
         try {
             drawn = com.dwinovo.numen.api.client.ui.SafeUi.run("panel-render",
                     () -> renderInner(g, vx, vy, partial));
         } finally {
+            g.pose().popPose();
+            // 开合的淡入淡出是整块面板的不透明度,和面板自己那一档不透明度乘在一起
+            if (drawn) {
+                panelLayer.end(g, railX, top, panelW, panelH, PageKit.PANEL_R, shown * PageKit.panelOpacity(palette()));
+            } else {
+                panelLayer.cancel(g);
+            }
             com.dwinovo.numen.api.client.ui.mc.VectorTextures.unscope();
             g.pose().popPose();
-            g.pose().popPose();
-            com.dwinovo.numen.api.client.ui.mc.UiAlpha.pop(alphaBefore);
         }
         if (!drawn) {
             g.drawString(font, I18n.get(ModLanguageData.Keys.SCREEN_RENDER_FAILED),
@@ -1805,7 +1815,9 @@ public final class NumenScreen extends Screen {
         followRoster();      // 这一帧画的得是名册上还有的
 
         long frameNow = System.currentTimeMillis();
-        // 面板底、会话列、资料面板:聊天页的外壳(对话与输入行随后画在它留出来的那一块里)
+        // 面板的底:一整块实色,所有页都画在它上面
+        PageKit.pageBody(new com.dwinovo.numen.api.client.ui.mc.McDrawSurface(g, font), palette(), railX, top, panelW, panelH);
+        // 会话列、资料面板:聊天页的外壳(对话与输入行随后画在它留出来的那一块里)
         summonT.to(summonOpen ? 1f : 0f, com.dwinovo.numen.api.client.data.ClientPrefs.motion(com.dwinovo.numen.api.client.ui.Ease.T3), frameNow);
         float away = Math.max(overlayKind == Tab.SETTINGS ? overlayT / panelW : 0f, summonT.at(frameNow));
         page.renderBase(g, railX, top, panelW, panelH, mouseX, mouseY, frameNow, away);
@@ -1904,10 +1916,10 @@ public final class NumenScreen extends Screen {
         // (error at the action, never ambient text). Takes the hint line's spot.
 
         // 屏幕级浮层(菜单、确认卡,连同刚收起还在淡出的):压在一切之上,tooltip 之前。
-        overlayUi.render(new com.dwinovo.numen.api.client.ui.mc.McDrawSurface(g, font),
-                com.dwinovo.numen.api.client.screen.settings.HostThemeColors.current(),
+        var top0 = new com.dwinovo.numen.api.client.ui.mc.McDrawSurface(g, font);
+        overlayUi.render(top0, com.dwinovo.numen.api.client.screen.settings.HostThemeColors.current(),
                 mouseX, mouseY, net.minecraft.Util.getMillis());
-
+        PageKit.panelOutline(top0, railX, top, panelW, panelH);
     }
 
     /**
@@ -2073,6 +2085,7 @@ public final class NumenScreen extends Screen {
     public void removed() {
         if (conv != null && inputBar != null) Conversations.instance().setDraft(conv, inputBar.text());
         com.dwinovo.numen.api.client.ui.mc.McTextInput.mountVia(null, null);
+        panelLayer.release();
         super.removed();
     }
 }

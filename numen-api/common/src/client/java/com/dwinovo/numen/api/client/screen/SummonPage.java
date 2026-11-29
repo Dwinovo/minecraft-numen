@@ -136,7 +136,7 @@ public final class SummonPage {
         boolean menuOpen = menuItem != null;
         menuT.to(menuOpen ? 1f : 0f, ClientPrefs.motion(Ease.T2), now);
         kit.begin(s, pal, menuOpen ? -10000 : mouseX, mouseY, now);
-        PageKit.panelBody(s, pal, x, y, w, h);
+        PageKit.pageBody(s, pal, x, y, w, h);
         kit.phead(x, y, w, I18n.get("numen.tab.chat"), I18n.get(ModLanguageData.Keys.SIDE_NEW_COMPANION), host::onCancel);
 
         bodyTop = y + PageKit.HEAD_H;

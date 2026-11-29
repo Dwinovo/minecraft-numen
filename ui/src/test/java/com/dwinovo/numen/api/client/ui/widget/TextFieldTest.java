@@ -265,6 +265,7 @@ class TextFieldTest {
         final java.util.List<String> runs = new java.util.ArrayList<>();
         final java.util.List<Integer> colours = new java.util.ArrayList<>();
 
+        @Override public void fillGradient(int x, int y, int w, int h, int topArgb, int bottomArgb) {}
         @Override public void fillRect(int x, int y, int w, int h, int argb) {}
         @Override public void drawText(String t, int x, int y, int argb, boolean shadow) {
             runs.add(t);

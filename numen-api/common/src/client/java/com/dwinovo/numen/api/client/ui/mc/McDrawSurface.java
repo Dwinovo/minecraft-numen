@@ -39,6 +39,11 @@ public final class McDrawSurface implements IDrawSurface {
     }
 
     @Override
+    public void fillGradient(int x, int y, int w, int h, int topArgb, int bottomArgb) {
+        g.fillGradient(x, y, x + w, y + h, UiAlpha.apply(topArgb), UiAlpha.apply(bottomArgb));
+    }
+
+    @Override
     public void roundRect(float x, float y, float w, float h, float topLeft, float topRight, float bottomRight,
                           float bottomLeft, int fillArgb, int strokeArgb, float strokeWidth) {
         if (w <= 0 || h <= 0) return;

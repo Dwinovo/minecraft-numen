@@ -48,6 +48,19 @@ class RoundRectRasterTest {
     }
 
     @Test
+    void cutoutIsTheFillTurnedInsideOut() {
+        int r = 6;
+        int side = RoundRectRaster.side(r);
+        int[] fill = RoundRectRaster.bake(r, 0), cut = RoundRectRaster.bakeCutout(r);
+        for (int i = 0; i < fill.length; i++) {
+            assertEquals(255, (fill[i] >>> 24) + (cut[i] >>> 24), "coverage and its complement add up");
+            assertEquals(0xFFFFFF, cut[i] & 0xFFFFFF);
+        }
+        assertEquals(255, alpha(cut, side, RoundRectRaster.PAD, RoundRectRaster.PAD), "outside the corner is solid");
+        assertEquals(0, alpha(cut, side, side / 2, side / 2), "inside is empty");
+    }
+
+    @Test
     void everyPixelIsWhite() {
         for (int p : RoundRectRaster.bake(5, 0)) {
             if ((p >>> 24) != 0) assertEquals(0xFFFFFF, p & 0xFFFFFF);
