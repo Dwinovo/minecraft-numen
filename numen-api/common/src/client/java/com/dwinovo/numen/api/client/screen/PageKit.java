@@ -22,8 +22,8 @@ import java.util.Map;
 public final class PageKit {
 
     public static final int HEAD_H = 28;
-    /** 面板与整页的圆角半径。 */
-    public static final float PANEL_R = 11f;
+    /** 面板与整页的圆角半径,照原型(它的 {@code #panel} 最后生效的是 6)。 */
+    public static final float PANEL_R = 6f;
 
     /**
      * 一页的底:整块矩形铺满面板的实色。屏幕先给面板铺一层,盖上来的整页(设置、召唤)再各铺一层盖住下面那页。
@@ -146,7 +146,7 @@ public final class PageKit {
         float hp = hairline();
         int bx = x + 6, by = y + (HEAD_H - 18) / 2;
         float h = hover("back", over(bx, by, 18, 18));
-        s.roundRect(bx, by, 18, 18, 5f, PanelPalette.fade(pal.s1(), h), PanelPalette.fade(pal.s3(), 1f), hp);
+        s.roundRect(bx, by, 18, 18, 3f, PanelPalette.fade(pal.s1(), h), PanelPalette.fade(pal.s3(), 1f), hp);
         icon("left", bx + 4, by + 4, 10, NumenStyle.mixColor(pal.text2(), pal.text(), h));
         hit(bx, by, 18, 18, back);
         int tx = bx + 18 + 6, ty = y + (HEAD_H - 8) / 2 + 1;
