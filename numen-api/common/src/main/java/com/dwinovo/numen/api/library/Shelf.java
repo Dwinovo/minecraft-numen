@@ -18,7 +18,9 @@ import java.util.stream.Stream;
  * 一个根下一种库的内容:{@code <根>/<库>/<命名空间>/<名字>} 扫出来的那一张表。表在内存里,读不碰盘、可以在任何线程上读;
  * 写先改内存里的表(接着读马上看得到),再把落盘交给根的写车道({@link Home#io()})。手改磁盘上的文件要 {@link #reload} 才读到。
  *
- * <p>只认布局,不认条目里装的是什么;文件型的库({@link LibraryKind#files})把正文读成文字带在 {@link Item} 上。
+ * <p>只认布局,不认条目里装的是什么;每一条把带名字的那个文件读成文字带在 {@link Item} 上——文件型的库({@link LibraryKind#files})是条目本身,
+ * 目录型的({@link LibraryKind#directories})是目录里的 {@link LibraryKind#marker}。重扫时读一次,之后读名字、读正文都只读内存;
+ * 目录里的其余文件用到时才读。
  */
 public final class Shelf {
 
@@ -26,7 +28,7 @@ public final class Shelf {
      * 一条。
      *
      * @param path 文件型是那个文件,目录型是那个目录
-     * @param text 文件型的正文;目录型是 {@code null}(里面的文件按需读)
+     * @param text 文件型是它的正文;目录型是 {@link LibraryKind#marker} 那个文件的正文(目录里的其余文件按需读)
      */
     public record Item(EntryId id, Path path, String text) {}
 
@@ -90,24 +92,24 @@ public final class Shelf {
                 String file = child.getFileName().toString();
                 if (kind.isDirectory()) {
                     if (Files.isDirectory(child) && EntryId.segment(file) && Files.isRegularFile(child.resolve(kind.marker()))) {
-                        EntryId id = new EntryId(namespace, file);
-                        into.put(id, new Item(id, child, null));
+                        read(child, child.resolve(kind.marker()), new EntryId(namespace, file), into);
                     }
                 } else if (Files.isRegularFile(child) && file.endsWith(kind.suffix())) {
                     String name = file.substring(0, file.length() - kind.suffix().length());
                     if (EntryId.segment(name)) {
-                        read(child, new EntryId(namespace, name), into);
+                        read(child, child, new EntryId(namespace, name), into);
                     }
                 }
             }
         }
     }
 
-    private static void read(Path file, EntryId id, Map<EntryId, Item> into) {
+    /** 读一条:{@code path} 是条目(文件或目录),{@code text} 是带名字的那个文件;读不了跳过并记一笔。 */
+    private static void read(Path path, Path text, EntryId id, Map<EntryId, Item> into) {
         try {
-            into.put(id, new Item(id, file, Files.readString(file, StandardCharsets.UTF_8)));
+            into.put(id, new Item(id, path, Files.readString(text, StandardCharsets.UTF_8)));
         } catch (IOException e) {
-            Constants.LOG.warn("[numen-library] cannot read {}: {}", file, e.toString());
+            Constants.LOG.warn("[numen-library] cannot read {}: {}", text, e.toString());
         }
     }
 
@@ -139,13 +141,23 @@ public final class Shelf {
         return item;
     }
 
-    /** 把一个目录整个放成一条目录型的条目(新建或换掉)。 */
+    /**
+     * 把一个目录整个放成一条目录型的条目(新建或换掉)。{@link LibraryKind#marker} 当场读进内存,复制交给车道。
+     *
+     * @throws java.io.UncheckedIOException {@code source} 里的 {@link LibraryKind#marker} 读不了
+     */
     public synchronized Item copyIn(EntryId id, Path source) {
         if (!kind.isDirectory()) {
             throw new IllegalStateException(kind.dir() + " entries are files; use write");
         }
         Path target = pathOf(id);
-        Item item = new Item(id, target, null);
+        String marker;
+        try {
+            marker = Files.readString(source.resolve(kind.marker()), StandardCharsets.UTF_8);
+        } catch (IOException e) {
+            throw new java.io.UncheckedIOException("cannot read " + source.resolve(kind.marker()), e);
+        }
+        Item item = new Item(id, target, marker);
         put(item);
         root.io().write(() -> {
             Trees.delete(target);

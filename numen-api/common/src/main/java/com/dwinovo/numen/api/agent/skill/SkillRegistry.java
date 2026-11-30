@@ -7,9 +7,6 @@ import com.dwinovo.numen.api.library.FrontMatter;
 import com.dwinovo.numen.api.library.Library;
 import com.dwinovo.numen.api.library.LibraryKind;
 
-import java.io.IOException;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -39,7 +36,8 @@ import java.util.function.Supplier;
  * <h2>送进系统提示的清单</h2>
  * {@link #formatList()} 每轮生成一块 Markdown:一句引导语,接着一个技能一行 {@code - 名字: 说明}。
  *
- * <p>线程:读任何线程。技能从库的内存表里解析出来,库变了(复制、重扫)或她的名单变了,下一次读自动重新解析;手改磁盘上的文件要重扫。
+ * <p>线程:读任何线程。技能从库的内存表里解析出来({@code SKILL.md} 的正文货架扫的时候已经读进内存),不碰盘;库变了(复制、重扫)或她的名单变了,
+ * 下一次读自动重新解析;手改磁盘上的文件要重扫。附属文件用到时才读。
  */
 public final class SkillRegistry {
 
@@ -82,7 +80,7 @@ public final class SkillRegistry {
                 if (!hers.contains(entry.id())) {
                     continue;
                 }
-                SkillInfo info = read(entry.path());
+                SkillInfo info = read(entry);
                 if (info != null && (!next.containsKey(info.name()) || EntryId.MINE.equals(entry.id().namespace())
                         && !EntryId.MINE.equals(from.get(info.name()).namespace()))) {
                     next.put(info.name(), info);
@@ -140,19 +138,16 @@ public final class SkillRegistry {
         return SkillFiles.read(skill.location().getParent(), skillName, relPath);
     }
 
-    /** 读一个技能目录的 {@code SKILL.md};读不了或没有 {@code name:} 记一笔并返回 {@code null}。 */
-    public static SkillInfo read(Path skillDir) {
-        Path file = skillDir.resolve(SKILL_FILENAME);
-        try {
-            SkillInfo info = parse(Files.readString(file, StandardCharsets.UTF_8), file.toAbsolutePath());
-            if (info == null) {
-                Constants.LOG.warn("[numen-skill] {} missing required 'name:' frontmatter; skipping", file);
-            }
-            return info;
-        } catch (IOException | RuntimeException ex) {
-            Constants.LOG.warn("[numen-skill] failed to parse {}: {}", file, ex.toString());
-            return null;
+    /**
+     * 技能库里一条的 {@code SKILL.md}:正文是货架扫的时候读进内存的那一份,这里不碰盘。没有 {@code name:} 记一笔并返回 {@code null}。
+     */
+    public static SkillInfo read(Library.Entry entry) {
+        Path file = entry.path().resolve(SKILL_FILENAME).toAbsolutePath();
+        SkillInfo info = parse(entry.text(), file);
+        if (info == null) {
+            Constants.LOG.warn("[numen-skill] {} missing required 'name:' frontmatter; skipping", file);
         }
+        return info;
     }
 
     /**

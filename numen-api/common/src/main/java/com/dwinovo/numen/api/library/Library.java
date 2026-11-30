@@ -21,7 +21,7 @@ public final class Library {
      */
     public record Entry(EntryId id, String name, Shelf.Item item, boolean enabled, Provenance provenance) {
 
-        /** 文件型的正文。 */
+        /** 文件型是它的正文,目录型是 {@link LibraryKind#marker} 的正文;都在内存里。 */
         public String text() {
             return item.text();
         }

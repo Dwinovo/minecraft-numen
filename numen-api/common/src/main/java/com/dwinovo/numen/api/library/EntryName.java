@@ -1,14 +1,9 @@
 package com.dwinovo.numen.api.library;
 
-import com.dwinovo.numen.api.Constants;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.google.gson.JsonPrimitive;
-
-import java.io.IOException;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 
 /**
  * 库里一条给人看的名字。条目的身份是 {@link EntryId}(命名空间加文件名),建出来就不变;名字是内容里的一项,改名只改这一项,
@@ -28,19 +23,9 @@ public final class EntryName {
 
     private EntryName() {}
 
-    /** 这一条给人看的名字。 */
+    /** 这一条给人看的名字,从货架内存里的那份正文读({@link Shelf.Item#text})。 */
     public static String of(LibraryKind kind, Shelf.Item item) {
-        String head = head(kind);
-        String text = item.text();
-        if (text == null && kind.isDirectory()) {
-            try {
-                text = Files.readString(item.path().resolve(kind.marker()), StandardCharsets.UTF_8);
-            } catch (IOException e) {
-                Constants.LOG.warn("[numen-library] cannot read {}: {}", item.path().resolve(kind.marker()), e.toString());
-                text = null;
-            }
-        }
-        String named = text == null ? null : named(head, text);
+        String named = named(head(kind), item.text());
         return named == null || named.isBlank() ? item.id().name() : named.strip();
     }
 

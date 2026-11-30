@@ -176,4 +176,26 @@ class LibraryTest {
         assertEquals("我的", library.find(EntryId.mine("甲")).text());
         assertEquals(library.shelf().version(), library.version());
     }
+
+    @Test
+    void aDirectoryEntrysNameAndItsSkillTextAreReadOnceAtTheScanAndThenFromMemory() throws IOException {
+        put("shelf/skills/numen/mining/SKILL.md", """
+                ---
+                name: 挖矿
+                description: 找矿与下矿
+                ---
+
+                # 挖矿
+                从 Y=-58 往下
+                """);
+        Library library = library(SKILLS, Switches.inMemory());
+        EntryId mining = new EntryId("numen", "mining");
+
+        Files.delete(dir.resolve("shelf/skills/numen/mining/SKILL.md"));   // 扫过之后盘上的文件没了:之后的读只能来自内存
+
+        assertEquals("挖矿", library.findAny(mining).name(), "名字是扫的时候读进内存的那一份");
+        com.dwinovo.numen.api.agent.skill.SkillRegistry skills =
+                com.dwinovo.numen.api.agent.skill.SkillRegistry.of(library, () -> List.of(mining));
+        assertTrue(skills.get("挖矿").orElseThrow().content().contains("从 Y=-58 往下"), "技能的正文也是");
+    }
 }
