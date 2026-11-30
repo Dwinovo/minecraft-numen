@@ -41,6 +41,18 @@ public enum Mount {
     }
 
     /**
+     * 这种库是不是按同伴挂的:是的话,用不用一条只看挂没挂在她身上,没有玩家层的开关(库协议不收开关、行上不带 {@code enabled})。
+     */
+    public static boolean chosenPerCompanion(LibraryKind kind) {
+        for (Mount mount : values()) {
+            if (mount.kind.equals(kind)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
      * 挂上、卸下之后告诉她的那句话(给模型读,英文):多了哪几个、少了哪几个,接下来怎么用。
      *
      * @param added   多了的,给她看的名字

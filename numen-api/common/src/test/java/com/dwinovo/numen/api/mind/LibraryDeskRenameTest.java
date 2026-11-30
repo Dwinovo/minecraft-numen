@@ -177,4 +177,25 @@ class LibraryDeskRenameTest {
                 "名字和文件名一样就不写进文件");
         assertEquals("小焰", row(LibraryDesk.PERSONA, id).get("name").getAsString());
     }
+
+    @Test
+    void aLibraryChosenPerCompanionHasNoPlayerSwitch() throws java.io.IOException {
+        Path skill = java.nio.file.Files.createDirectories(dir.resolve("library/skills/gt/masonry"));
+        java.nio.file.Files.writeString(skill.resolve("SKILL.md"), """
+                ---
+                name: masonry
+                description: 砌墙
+                ---
+
+                # 砌墙
+                """);
+        assertNull(desk.handle(OWNER, LibraryDesk.SKILL, LibraryDesk.RELOAD, new JsonObject()).problem());
+        JsonObject target = new JsonObject();
+        target.addProperty("id", "gt:masonry");
+
+        assertEquals("unknown operation", desk.handle(OWNER, LibraryDesk.SKILL, LibraryDesk.DISABLE, target).problem(),
+                "技能按同伴挂:用不用只看挂没挂在她身上,没有玩家层的开关");
+        assertEquals("unknown operation", desk.handle(OWNER, LibraryDesk.SKILL, LibraryDesk.ENABLE, target).problem());
+        assertFalse(row(LibraryDesk.SKILL, "gt:masonry").has("enabled"), "行上不带开关");
+    }
 }

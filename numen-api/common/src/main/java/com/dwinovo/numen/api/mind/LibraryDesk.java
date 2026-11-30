@@ -218,7 +218,6 @@ public final class LibraryDesk {
                     row.addProperty("text", FrontMatter.parse(entry.text()).content().strip()));
             case PROVIDER -> providerRows(out);
             case SKILL -> rows(sources.library(SkillRegistry.KIND), out, (entry, row) -> {
-                row.remove("enabled");   // 技能没有玩家层的开关:她用不用只看挂没挂在她身上
                 SkillInfo info = SkillRegistry.read(entry);
                 row.addProperty("skill", info == null ? entry.id().name() : info.name());
                 row.addProperty("description", info == null || info.description() == null ? "" : info.description());
@@ -360,7 +359,7 @@ public final class LibraryDesk {
 
     // ---- 内容库:同一套操作、同一种行 ----
 
-    /** 一条的内容库行共有的几项;{@code extra} 补各库自己的。 */
+    /** 一条的内容库行共有的几项;{@code extra} 补各库自己的。按同伴挂的那几种库没有开关,行上不带 {@code enabled}({@link Mount#chosenPerCompanion})。 */
     private static void rows(Library library, JsonArray out,
                              java.util.function.BiConsumer<Library.Entry, JsonObject> extra) {
         for (Library.Entry entry : library.entries()) {
@@ -369,7 +368,9 @@ public final class LibraryDesk {
             row.addProperty("name", entry.name());
             row.addProperty("namespace", entry.id().namespace());
             row.addProperty("shipped", entry.provenance().shipped());
-            row.addProperty("enabled", entry.enabled());
+            if (!Mount.chosenPerCompanion(library.kind())) {
+                row.addProperty("enabled", entry.enabled());
+            }
             row.addProperty("modified", entry.provenance().modified());
             row.addProperty("update", entry.provenance().updateAvailable());
             row.addProperty("gone", entry.provenance().sourceGone());
@@ -392,7 +393,7 @@ public final class LibraryDesk {
     }
 
     /**
-     * 内容库的操作。开关记在他自己的偏好里。存一条:带 {@code id} 的是改那一条(id 不变,名字是内容里的一项,见 {@link EntryName}),
+     * 内容库的操作。开关记在他自己的偏好里(按同伴挂的那几种库没有开关)。存一条:带 {@code id} 的是改那一条(id 不变,名字是内容里的一项,见 {@link EntryName}),
      * 不带的是新建,id 由名字清洗而来、在"我的"下面取一个还没有的。
      *
      * @param content 请求的正文变成文件的正文;这种库不能经协议存就是 {@code null}
@@ -408,6 +409,9 @@ public final class LibraryDesk {
                 return Done.ok();
             case ENABLE:
             case DISABLE:
+                if (Mount.chosenPerCompanion(kind)) {
+                    return Done.problem("unknown operation");   // 按同伴挂的库没有玩家层的开关:用不用看挂没挂在她身上
+                }
                 if (id == null || library.findAny(id) == null) {
                     return Done.problem("no such entry");
                 }
