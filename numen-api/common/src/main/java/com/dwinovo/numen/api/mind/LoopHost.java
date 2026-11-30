@@ -267,8 +267,8 @@ public final class LoopHost implements ClientContext {
     }
 
     /**
-     * 把落盘的东西读回内存:绑定、台账。对话记录在服务端,坐上座位之后才读({@link #attach})。多选的那几种没定过的(新召唤的她、这一项
-     * 有之前就有的她),定为此刻库里的全部并落盘——两种都走这一句,不另写迁移。
+     * 把落盘的东西读回内存:绑定、台账。对话记录在服务端,坐上座位之后才读({@link #attach})。多选的那几种没定过的(新召唤的她,和有这一项
+     * 之前就在的她),定为此刻库里的全部并落盘——两种都走这一句,不另写迁移。
      */
     private void restore() {
         JsonObject binding = readDoc(bindingDoc);
