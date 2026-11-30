@@ -6,12 +6,12 @@ import com.dwinovo.numen.api.agent.llm.ProviderLibrary;
 import com.dwinovo.numen.api.agent.memory.NoteBook;
 import com.dwinovo.numen.api.agent.skill.SkillInfo;
 import com.dwinovo.numen.api.agent.skill.SkillRegistry;
-import com.dwinovo.numen.api.mind.Bound;
 import com.dwinovo.numen.api.mind.OwnerSchedules;
-import com.dwinovo.numen.api.mind.Slot;
 import com.dwinovo.numen.api.keys.Keychain;
 import com.dwinovo.numen.api.keys.Keys;
 import com.dwinovo.numen.api.library.EntryId;
+import com.dwinovo.numen.api.library.EntryName;
+import com.dwinovo.numen.api.library.FrontMatter;
 import com.dwinovo.numen.api.library.Library;
 import com.dwinovo.numen.api.library.LibraryKind;
 import com.dwinovo.numen.api.library.Shelf;
@@ -148,15 +148,12 @@ public final class LibraryDesk {
         }
         Done done = switch (kind) {
             case PERSONA -> contentLibrary(PersonaLibrary.KIND, op, body,
-                    b -> required(b, "text", "a persona needs a text"),
-                    (from, to) -> rebind(Slot.PERSONA, from, to));
+                    b -> required(b, "text", "a persona needs a text"));
             case PROVIDER -> contentLibrary(ProviderLibrary.KIND, op, body,
-                    b -> ProviderLibrary.write(ProviderLibrary.profileFromJson(b)),
-                    (from, to) -> rebind(Slot.PROVIDER, from, to));
-            case SKILL -> contentLibrary(SkillRegistry.KIND, op, body, null, (from, to) -> { });
+                    b -> ProviderLibrary.write(ProviderLibrary.profileFromJson(b)));
+            case SKILL -> contentLibrary(SkillRegistry.KIND, op, body, null);
             case VOICE -> contentLibrary(VoiceProfile.KIND, op, body,
-                    b -> VoiceProfile.fromJson(b).write(),
-                    (from, to) -> rebind(Slot.VOICE, from, to));
+                    b -> VoiceProfile.fromJson(b).write());
             case KEY -> key(op, body);
             case MCP_CLIENT -> mcpClient(op, body);
             case MCP_SERVER -> Done.of(mcpServer(op, body));
@@ -218,7 +215,7 @@ public final class LibraryDesk {
         JsonArray out = new JsonArray();
         switch (kind) {
             case PERSONA -> rows(sources.library(PersonaLibrary.KIND), out, (entry, row) ->
-                    row.addProperty("text", entry.text().strip()));
+                    row.addProperty("text", FrontMatter.parse(entry.text()).content().strip()));
             case PROVIDER -> providerRows(out);
             case SKILL -> rows(sources.library(SkillRegistry.KIND), out, (entry, row) -> {
                 SkillInfo info = SkillRegistry.read(entry.path());
@@ -368,7 +365,7 @@ public final class LibraryDesk {
         for (Library.Entry entry : library.entries()) {
             JsonObject row = new JsonObject();
             row.addProperty("id", entry.id().toString());
-            row.addProperty("name", entry.id().name());
+            row.addProperty("name", entry.name());
             row.addProperty("namespace", entry.id().namespace());
             row.addProperty("shipped", entry.provenance().shipped());
             row.addProperty("enabled", entry.enabled());
@@ -380,7 +377,7 @@ public final class LibraryDesk {
         }
     }
 
-    /** 一条内容库的正文从请求里取出来(文件的正文);写法不对抛 {@link IllegalArgumentException},原因给界面。 */
+    /** 一条内容库的正文从请求里取出来(文件的正文,不含名字);写法不对抛 {@link IllegalArgumentException},原因给界面。 */
     private interface Content {
         String text(JsonObject body);
     }
@@ -394,13 +391,12 @@ public final class LibraryDesk {
     }
 
     /**
-     * 内容库的操作。开关记在他自己的偏好里。
+     * 内容库的操作。开关记在他自己的偏好里。存一条:带 {@code id} 的是改那一条(id 不变,名字是内容里的一项,见 {@link EntryName}),
+     * 不带的是新建,id 由名字清洗而来、在"我的"下面取一个还没有的。
      *
      * @param content 请求的正文变成文件的正文;这种库不能经协议存就是 {@code null}
-     * @param renamed 某一条改了名(id 随之更换)时,他绑的旧 id 改指新的
      */
-    private Done contentLibrary(LibraryKind kind, String op, JsonObject body, Content content,
-                                java.util.function.BiConsumer<EntryId, EntryId> renamed) {
+    private Done contentLibrary(LibraryKind kind, String op, JsonObject body, Content content) {
         Library library = sources.library(kind);
         EntryId id = EntryId.parse(string(body, "id"));
         switch (op) {
@@ -464,18 +460,15 @@ public final class LibraryDesk {
         } catch (IllegalArgumentException unreadable) {
             return Done.problem(unreadable.getMessage());
         }
-        String clean = EntryId.clean(name, kind.dir());
-        EntryId old = id != null && shelf.get(id) != null ? id : null;
-        EntryId target = old != null && old.name().equals(clean) ? old
-                : shelf.unique(old != null ? old.namespace() : EntryId.MINE, clean);
-        shelf.write(target, text);
-        if (old != null && !old.equals(target)) {
-            shelf.delete(old);
-            renamed.accept(old, target);   // 某条改了名:id 就是名字,他绑着它的那些绑定得重新指过去
-        }
-        if (old != null) {
+        if (id != null) {
+            if (shelf.get(id) == null) {
+                return Done.problem("no such entry");
+            }
+            shelf.write(id, EntryName.with(kind, id, text, name));
             return Done.ok();
         }
+        EntryId target = shelf.unique(EntryId.MINE, EntryId.clean(name, kind.dir()));
+        shelf.write(target, EntryName.with(kind, target, text, name));
         // 新建的:id 由服务端按名字起,客户端要凭它把新条目绑给当前同伴,所以随答复明说
         JsonObject created = new JsonObject();
         created.addProperty(CREATED, target.toString());
@@ -622,7 +615,7 @@ public final class LibraryDesk {
                 } catch (RuntimeException unreadable) {
                     throw new IllegalArgumentException("unreadable MCP server");
                 }
-            }, (from, to) -> { });
+            });
         }
         if (!LIST.equals(op) && sources.mcp() != null) {
             sources.mcp().reconcile();
@@ -631,19 +624,19 @@ public final class LibraryDesk {
     }
 
     private Done connect(boolean on, JsonObject body) {
-        Shelf shelf = sources.library(McpClientConfig.KIND).shelf();
+        Library library = sources.library(McpClientConfig.KIND);
         EntryId id = EntryId.parse(string(body, "id"));
-        Shelf.Item item = id == null ? null : shelf.get(id);
-        if (item == null) {
+        Library.Entry entry = id == null ? null : library.findAny(id);
+        if (entry == null) {
             return Done.problem("no such entry");
         }
         McpServerSpec spec;
         try {
-            spec = McpServerSpec.read(id.name(), item.text());
+            spec = McpServerSpec.read(id.name(), entry.text());
         } catch (RuntimeException unreadable) {
             return Done.problem("unreadable MCP server");
         }
-        shelf.write(id, spec.withEnabled(on).write());
+        library.shelf().write(id, EntryName.with(McpClientConfig.KIND, id, spec.withEnabled(on).write(), entry.name()));
         return Done.ok();
     }
 
@@ -707,16 +700,6 @@ public final class LibraryDesk {
         }
         sources.keys().put(service, DELETE.equals(op) || string(body, "key") == null ? "" : string(body, "key"));
         return Done.ok();
-    }
-
-    /** 她们的大脑里改了绑定的:这一项绑的正是 {@code from} 的,改指 {@code to}。 */
-    private void rebind(Slot slot, EntryId from, EntryId to) {
-        for (LoopHost brain : sources.brains()) {
-            Bound bound = brain.bound(slot);
-            if (bound != null && bound.id().equals(from)) {
-                brain.repoint(slot, bound, to);
-            }
-        }
     }
 
     /** 这只同伴的大脑;不是她的(没有)是 {@code null}。 */

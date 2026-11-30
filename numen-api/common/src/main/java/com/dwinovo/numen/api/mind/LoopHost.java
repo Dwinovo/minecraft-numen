@@ -854,19 +854,6 @@ public final class LoopHost implements ClientContext {
         Constants.LOG.info("[numen-mind#{}] thinking level set to {}", companion, level.id());
     }
 
-    /**
-     * 库条目改了名(id 就是名字):她这一项绑的正是 {@code was} 就改指 {@code to}。
-     *
-     * @return 改了
-     */
-    public boolean repoint(Slot slot, Bound was, EntryId to) {
-        if (!was.equals(bound(slot))) {
-            return false;
-        }
-        bind(slot, was.to(to));
-        return true;
-    }
-
     private String personaText() {
         Bound persona = bound(Slot.PERSONA);
         return persona == null ? null : parts.persona().apply(persona);

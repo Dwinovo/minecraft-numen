@@ -839,7 +839,7 @@ public final class SettingsView {
         host.rebuild();
     }
 
-    /** 存一条人设:{@code id} 为 null 是新建。服务端存,改名时它把在用的同伴一起改指。 */
+    /** 存一条人设:{@code id} 为 null 是新建;带 {@code id} 的改那一条,改名只改它的名字,id 不变。 */
     private static void savePersona(String id, String name, String text) {
         JsonObject body = new JsonObject();
         if (id != null) {
@@ -1011,7 +1011,7 @@ public final class SettingsView {
                     "", List.of(), java.util.Map.of(), service, clientId, connect, 20, 120);
         }
         JsonObject body = spec.toJson();
-        // 改了名:服务端存新名字的同时把旧的摘掉
+        // 改的是已有的那一条:id 不变,名字随正文存进去
         if (mcpEditId != null) {
             body.addProperty("id", mcpEditId);
         }

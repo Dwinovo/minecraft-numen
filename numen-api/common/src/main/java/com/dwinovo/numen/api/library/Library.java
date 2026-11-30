@@ -15,10 +15,11 @@ public final class Library {
     /**
      * 一条。
      *
+     * @param name       给人看的名字({@link EntryName}):内容里的一项,改名不动 {@code id}
      * @param enabled    主人没把它关掉
      * @param provenance 它与 jar 的关系(是不是自带的、改过没有、有没有新版)
      */
-    public record Entry(EntryId id, Shelf.Item item, boolean enabled, Provenance provenance) {
+    public record Entry(EntryId id, String name, Shelf.Item item, boolean enabled, Provenance provenance) {
 
         /** 文件型的正文。 */
         public String text() {
@@ -97,6 +98,6 @@ public final class Library {
     }
 
     private Entry entry(Shelf.Item item) {
-        return new Entry(item.id(), item, enabled(item.id()), provenance.of(kind, item));
+        return new Entry(item.id(), EntryName.of(kind, item), item, enabled(item.id()), provenance.of(kind, item));
     }
 }

@@ -5,7 +5,7 @@ import com.dwinovo.numen.api.keys.Keys;
 import com.dwinovo.numen.api.library.EntryId;
 import com.dwinovo.numen.api.library.Library;
 import com.dwinovo.numen.api.library.LibraryKind;
-import com.dwinovo.numen.api.library.Shelf;
+import com.dwinovo.numen.api.library.EntryName;
 import com.google.gson.JsonObject;
 
 import java.util.List;
@@ -28,7 +28,7 @@ public final class ProviderLibrary {
     /** 模型档案这种库:一条一个 {@code .json}。 */
     public static final LibraryKind KIND = LibraryKind.files("provider", ".json");
 
-    /** 一份档案;{@code id} 是 {@code 命名空间:名字},{@code name} 是名字。可以不完整:没填 key 的档案在第一次请求时给出诚实的错误。 */
+    /** 一份档案;{@code id} 是 {@code 命名空间:文件名},{@code name} 是给人看的名字(文件里的 {@code "name"})。可以不完整:没填 key 的档案在第一次请求时给出诚实的错误。 */
     public record Entry(String id, String name, ConnectionProfile profile) {}
 
     private final Library library;
@@ -79,19 +79,22 @@ public final class ProviderLibrary {
         return catalog.resolve(entry.profile().withApiKey(keys.find(entry.profile().provider())), level);
     }
 
-    /** 新建档案:只有名字必填,其余可以空。重名自动加 _2 后缀。 */
+    /** 新建档案:只有名字必填,其余可以空。id 由名字清洗而来,重名自动加 _2 后缀;名字写进文件。 */
     public Entry create(String name, ConnectionProfile profile) {
         EntryId id = library.shelf().unique(EntryId.MINE, EntryId.clean(name, "profile"));
-        return entry(library.shelf().write(id, write(profile)));
+        library.shelf().write(id, EntryName.with(KIND, id, write(profile), name));
+        return entry(library.findAny(id));
     }
 
-    /** 改档案(同一个 id);没有这一条是 {@code null}。改名走另一条:删旧建新,id 随之更换。 */
+    /** 改档案的内容(同一个 id,名字不变);没有这一条是 {@code null}。 */
     public Entry update(String id, ConnectionProfile profile) {
         EntryId entry = EntryId.parse(id);
-        if (entry == null || library.shelf().get(entry) == null) {
+        Library.Entry now = entry == null ? null : library.findAny(entry);
+        if (now == null) {
             return null;
         }
-        return entry(library.shelf().write(entry, write(profile)));
+        library.shelf().write(entry, EntryName.with(KIND, entry, write(profile), now.name()));
+        return entry(library.findAny(entry));
     }
 
     /** 删档案。绑定跟着同伴走,这里不管。 */
@@ -102,16 +105,12 @@ public final class ProviderLibrary {
         }
     }
 
-    private static Entry entry(Library.Entry entry) {
-        return entry(entry.item());
-    }
-
     /** 一个文件读成档案;手写坏了的文件记一笔并当作没有,不连累别的档案。 */
-    private static Entry entry(Shelf.Item item) {
+    private static Entry entry(Library.Entry entry) {
         try {
-            return new Entry(item.id().toString(), item.id().name(), read(item.text()));
+            return new Entry(entry.id().toString(), entry.name(), read(entry.text()));
         } catch (RuntimeException unreadable) {
-            com.dwinovo.numen.api.Constants.LOG.warn("[numen-providers] {} cannot be parsed, skipped: {}", item.path(),
+            com.dwinovo.numen.api.Constants.LOG.warn("[numen-providers] {} cannot be parsed, skipped: {}", entry.path(),
                     unreadable.toString());
             return null;
         }
