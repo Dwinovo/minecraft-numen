@@ -37,7 +37,7 @@ final class SkillsCommand implements PopupCommand {
     public com.dwinovo.numen.api.client.ui.widget.Popup popup(CompanionView loop) {
         NumenRoster.Entry her = loop == null ? null : NumenRoster.instance().entry(loop.entityUuid());
         return new SelectPanel(her != null && her.sharedWith(ClientCompanions.viewer())
-                ? new CreatorsSkillsPage(her) : new SkillsPage(loop));
+                ? new CreatorsSkillsPage(her) : new SkillsPage(loop != null && loop.hasBrain() ? loop : null));
     }
 
     /** 分享来的她:技能在创建者的电脑上,这里列不出来,只说明这一点(不能写成"没有技能")。 */

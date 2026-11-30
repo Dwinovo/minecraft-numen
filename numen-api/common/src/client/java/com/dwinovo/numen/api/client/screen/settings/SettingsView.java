@@ -1049,7 +1049,7 @@ public final class SettingsView {
 
     /**
      * 技能:Numen 与各插件随包带来的和自己放进去的在同一张表里,能重扫;技能是目录,改它拿编辑器改文件。面板对着一只同伴时,行尾的开关是
-     * "挂没挂在她身上",她挂着、库里却没有的排在后面标缺失;没对着哪一只时只列不拨。
+     * "挂没挂在她身上",她挂着、库里却没有的排在后面标缺失;没对着哪一只、或对着的是分享来的(她的大脑不在这台电脑上)时只列不拨。
      */
     private LibraryListPanel<ClientLibraries.Skill> skillsListPanel() {
         if (skillsListPanel == null) {
@@ -1070,7 +1070,7 @@ public final class SettingsView {
                     .withHeaderAction(Sprites.REFRESH, I18n.get(ModLanguageData.Keys.LIBRARY_RELOAD),
                             () -> ClientCompanions.library().request(LibraryDesk.SKILL, LibraryDesk.RELOAD, new JsonObject()))
                     .following(LibraryDesk.SKILL);
-            if (her != null) {
+            if (her != null && ClientCompanions.getOrCreate(her).hasBrain()) {
                 skillsListPanel.withRowToggle(
                         sk -> ClientCompanions.getOrCreate(her).mounted(Mount.SKILLS).contains(sk.id()),
                         sk -> ClientCompanions.getOrCreate(her).mount(Mount.SKILLS, sk.id(),

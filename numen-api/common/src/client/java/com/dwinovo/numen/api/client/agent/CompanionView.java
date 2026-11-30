@@ -272,6 +272,11 @@ public final class CompanionView {
         host.setThinking(level);
     }
 
+    /** 她的大脑在这台电脑上:她是这台电脑上的玩家创建的。分享来的她只能看,挂技能这类改她的事办不了。 */
+    public boolean hasBrain() {
+        return host != null;
+    }
+
     /** 这一种她挂着哪几条(库里找不到的也在名单上)。 */
     public List<EntryId> mounted(Mount mount) {
         return state.mounted(mount);
