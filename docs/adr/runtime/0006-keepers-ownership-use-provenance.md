@@ -103,3 +103,8 @@
   别人的话经服务端 `Hearing` 送到创建者的座位(第 9–11 条的路由从 `Conversations`/`Whispers`/`KeeperLinks` 变成这一处),`CompanionLoops.Link` 与 `KeeperLinks` 不再有。
 - 第 8 条的"在场"按 body 0008 的修订读:创建者的座位有人坐;第 3 条里外部大脑只驾驶创建者名下的,同样因为座位只认创建者的客户端。
 - 被分享的人的技能名单:他的客户端没有创建者的技能表,面板只写一句"技能在创建者那里"(`CMD_SKILLS_ELSEWHERE`),不去取。
+
+## 修订(2026-11-30)
+
+[0011](0011-entry-ids-fixed-skills-mounted-per-companion.md) 之后:**绑定只记条目的 id,不记谁绑的**,第 14–17 条不再成立。她用的档案、人设、声线都在创建者的库里,用创建者的钥匙;
+`binding.json` 第 1 版的 `{"by", "id"}` 升到第 2 版时只留 id。界面上"某某绑的"的标记与它的语言键一并删掉。

@@ -83,3 +83,23 @@
   技能随来源同步进库、目标模组没装时不进来。
 - GameTest 默认整套,NeoForge 与 Fabric;端到端一遍。
 - 界面(技能面板、档案页的绑定行、设置里的技能页)在真客户端里截图看过。
+
+## 实现说明
+
+和上面不一样、或上面没说到的地方:
+
+- **挂上、卸下怎么告诉她。** 换人设写的那一行(`attachment` 的 `persona_changed`)不进模型的上下文(0010 的实现说明),她读不到。所以挂载变了走主人改她札记的同一条路:
+  往收件箱放一条不叫醒她的知会(`server_message`),她下一次开口前读到,读到时作为一行写进对话记录;话由 `Mount#told` 写成(多了哪几个、少了哪几个、接下来怎么用)。
+  知会只在她坐着座位时发;系统提示里的技能表下一轮就是新的。
+- **多选的那一类叫 `Mount`**,和单选的 `Slot` 并列;`binding.json` 里是 `"skills": [id…]`。名单原样记着(含库里找不到的),她的技能表(`SkillRegistry`)是名单与库的交集。
+- **名字和文件名一样就不写进文件。** 随模组带来的条目只改了正文、没改名时,文件里不多出一项,同步清单照旧按"改没改过"算。名字住在哪看带名字的文件是什么写法
+  (`.md` 是元信息的 `name:`,`.json` 是 `"name"`,别的写法没有名字这一项),只在 `EntryName` 一处。
+- **接进来的 MCP 服务器**:给人看的名字进了条目文件;她看到的工具名前缀仍取文件名(id 的名字),改名不改她手里的工具名。连上、断开改写条目时名字留着。
+- **技能的行不带开关。** 库协议的技能表不再有 `enabled`;更新前偏好里关掉的技能,开关记录留在偏好里,没有谁再读它。
+- **随来源同步的那几种由 `ClientMachine.libraries` 一处定**(哪几种库、哪些来源、`ClientMods.present` 筛掉这台没装目标模组的来源);GameTest、端到端与评测的主人客户端
+  用的是同一个方法。
+- **技能读起来不再等答复**:正文与附属文件都在本机,`SkillRegistry` 与 `Skill` 工具当场答。
+- **删掉的**:`Bound`、`CompanionState.Binding`、`LibraryDesk` 的 `renamed` 回调与 `rebind`、`LoopHost#repoint`、`PersonaLibrary` 的 `create`/`update`(没有调用方,库协议是唯一的写口)、
+  `BundledSkills`、`SkillRegistry.Bundled` 与 `bundled` 名字空间、`SeatSources`、座位上的 `skill/read`(`SeatClient#skill`/`#skillFile`)、目录里的 `skills`、
+  `ClientLibraries#skillsOf`;语言键 `numen.setup.bound_by`、`numen.setup.bound_by_tip`、`numen.setup.bound_by_unheard`、`numen.profile.voice_unheard`。协议版本 13 → 14。
+- 没对着哪一只同伴时(设置不是从某只同伴打开的、会话没有单一的主),技能面板与设置里的技能页只列不拨。
