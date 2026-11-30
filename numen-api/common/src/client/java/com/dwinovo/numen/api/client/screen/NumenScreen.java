@@ -249,21 +249,18 @@ public final class NumenScreen extends Screen {
     private final com.dwinovo.numen.api.client.ui.widget.ConfirmDialog dismissDialog =
             new com.dwinovo.numen.api.client.ui.widget.ConfirmDialog();
 
-    /** The Settings tab, extracted whole (state + build + render + input) — see SettingsView. */
+    /** 设置窗口:盖在当前页上的一层,见 SettingsWindow。 */
     private final com.dwinovo.numen.api.client.screen.settings.SettingsWindow settings =
             new com.dwinovo.numen.api.client.screen.settings.SettingsWindow(
-                    new com.dwinovo.numen.api.client.screen.settings.SettingsView.Host() {
-                        @Override public <T extends AbstractWidget> T add(T w) { return NumenScreen.this.add(w); }
-                        @Override public void rebuild() { NumenScreen.this.rebuild(); }
-                        @Override public void focus(AbstractWidget w) { setInitialFocus(w); }
-                                        @Override public Font font() { return NumenScreen.this.font; }
+                    new com.dwinovo.numen.api.client.screen.settings.SettingsWindow.Screen() {
+                        @Override public Font font() { return NumenScreen.this.font; }
                         @Override public int left() { return left; }
                         @Override public int top() { return top; }
                         @Override public int panelW() { return panelW; }
                         @Override public int panelH() { return panelH; }
-                        @Override public int railX() { return railX; }
                         @Override public UUID uuid() { return solo(); }
-                        @Override public void back() { NumenScreen.this.back(); }
+                        @Override public void rebuild() { NumenScreen.this.rebuild(); }
+                        @Override public void close() { NumenScreen.this.back(); }
                         @Override public void tip(List<Component> lines, int x, int y) {
                             pendingTip = lines;
                             pendingTipX = x;
@@ -387,12 +384,12 @@ public final class NumenScreen extends Screen {
 
         @Override public void openVoiceSettings() {
             selectTab(Tab.SETTINGS);
-            settings.openVoice();
+            settings.select(com.dwinovo.numen.api.client.screen.settings.SettingsWindow.VOICE);
         }
 
         @Override public void openPermissionSettings() {
             selectTab(Tab.SETTINGS);
-            settings.openPermission();
+            settings.select(com.dwinovo.numen.api.client.screen.settings.SettingsWindow.PERMISSION);
         }
 
         @Override public String statusLine(Conversation c, long nowMs) {
@@ -578,7 +575,6 @@ public final class NumenScreen extends Screen {
         clearWidgets();
         overlay.clear();
         inputBar = null;
-        settings.clearWidgets();
         buildSearch();
         if (modalCard != null) {   // 淡出中的卡不重建:它只剩画面,控件已交还
             if (cardBox.shown()) buildCard();
@@ -586,7 +582,7 @@ public final class NumenScreen extends Screen {
         }
         switch (tab) {
             case CHAT -> { if (conv != null) buildChatWidgets(); }
-            case SETTINGS -> settings.buildWidgets();
+            case SETTINGS -> settings.rebuilt();
             case ITEMS -> { /* no widgets */ }
         }
         if (searchActive && inputBar != null) inputBar.setFocused(false);   // 搜索框在接字,输入框别抢
@@ -1502,7 +1498,7 @@ public final class NumenScreen extends Screen {
         }
         // 设置页的模态(删除确认卡 / 新建编辑表单卡):Esc 收起卡片而不是关掉整个面板。
         if (k == 256 && tab == Tab.SETTINGS && !modalOpen()
-                && settings.cancelForm()) {
+                && settings.back()) {
             return true;
         }
         // "连接"分区的内嵌 NumenUI 面板(输入框光标键/粘贴、下拉 Esc 收浮层)。
@@ -1583,7 +1579,7 @@ public final class NumenScreen extends Screen {
             if (button == 0 && summonT.at(System.currentTimeMillis()) > 0.99f) summon.mouseClicked(mouseX, mouseY, button);
             return true;
         }
-        if (!modalOpen() && tab == Tab.SETTINGS && settings.formActive()) {
+        if (!modalOpen() && tab == Tab.SETTINGS && settings.pushed()) {
             // 设置页的表单模态:先给表单自己的下拉路由,其余只放行 widget 通道
             // (卡上字段/按钮),侧栏/页签/背景列表全部屏蔽。
             if (button == 0 && settings.mouseClicked(mouseX, mouseY, button)) return true;
@@ -1679,12 +1675,12 @@ public final class NumenScreen extends Screen {
         }
         if (modalOpen()) return false;   // 编辑模态:背景(侧栏/聊天/设置)不响应滚轮
         if (summonOpen) return summon.mouseScrolled(sy);
-        if (tab == Tab.SETTINGS && settings.formActive()) {
+        if (tab == Tab.SETTINGS && settings.pushed()) {
             // 表单模态:只放行表单自己的滚动(下拉列表 + 声线表单视口),背景列表/侧栏屏蔽。
-            return sy != 0 && settings.mouseScrolledEarly(mx, my, sy);
+            return sy != 0 && settings.mouseScrolled(mx, my, sy);
         }
         // 设置页第一段:表单下拉 + 声线表单整体滚动(顺位与拆分前一致)。
-        if (sy != 0 && tab == Tab.SETTINGS && settings.mouseScrolledEarly(mx, my, sy)) return true;
+        if (sy != 0 && tab == Tab.SETTINGS && settings.mouseScrolled(mx, my, sy)) return true;
         if (sy != 0 && !modalOpen() && pageLive() && page.mouseScrolled(mx, my, sy)) return true;
         if (tab == Tab.CHAT && sy != 0) {
             return chatView.mouseScrolled(sy);
@@ -1834,12 +1830,6 @@ public final class NumenScreen extends Screen {
 
         for (AbstractWidget w : overlay) {
             w.render(g, mouseX, mouseY, partial);
-        }
-        // Settings-tab overlay pass: field placeholders, voice-form row labels, and the form
-        // dropdowns' open lists (drawn last so they sit above the fields) — see SettingsView.
-        // 同伴删除模态在场时跳过——占位符/行标题不能画到暗幕上面。
-        if (tab == Tab.SETTINGS && !overlayOpen() && !modalOpen()) {
-            settings.renderOverlays(g, mouseX, mouseY);
         }
         // Summon warn — shown only when 创建 was clicked and something is missing
         // (error at the action, never ambient text). Takes the hint line's spot.

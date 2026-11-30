@@ -723,7 +723,6 @@ public final class ModLanguageData {
         adder.add(Keys.STT_SILENT, "The microphone picked up nothing — check that it isn't muted and that the system allows it");
         adder.add(Keys.STT_FAILED, "Voice input failed: %s");
         adder.add("numen.settings.nav.persona", "Persona");
-        adder.add("numen.persona.title", "Personas");
         adder.add("numen.persona.empty", "No personas yet. Create one.");
         adder.add("numen.persona.add", "New persona");
         adder.add("numen.persona.form_name", "Name");
@@ -789,7 +788,6 @@ public final class ModLanguageData {
         adder.add(Keys.QUESTION_ANSWERED, "You answered %s");
         // 没有自己说法的任务:头顶只说工具名(Activity.DEFAULT_KEY)
         adder.add("numen.activity.default", "%s");
-        adder.add("numen.mcp.title", "Tool Extensions (MCP)");
         adder.add("numen.mcp.empty", "No tool extensions yet. Add one.");
         adder.add("numen.mcp.add", "Add a tool extension");
         adder.add("numen.mcp.form_service", "Key service (optional)");
@@ -1514,7 +1512,6 @@ public final class ModLanguageData {
         adder.add(Keys.STT_SILENT, "麦克风没采到声音 —— 看看是不是静音了，或者系统没放行");
         adder.add(Keys.STT_FAILED, "语音输入失败：%s");
         adder.add("numen.settings.nav.persona", "人设");
-        adder.add("numen.persona.title", "人设库");
         adder.add("numen.persona.empty", "还没有人设。新建一条。");
         adder.add("numen.persona.add", "新建人设");
         adder.add("numen.persona.form_name", "名称");
@@ -1580,7 +1577,6 @@ public final class ModLanguageData {
         adder.add(Keys.QUESTION_ANSWERED, "你答%s");
         // 没有自己说法的任务:头顶只说工具名(Activity.DEFAULT_KEY)
         adder.add("numen.activity.default", "%s");
-        adder.add("numen.mcp.title", "工具扩展 (MCP)");
         adder.add("numen.mcp.empty", "还没有工具扩展。添加一个。");
         adder.add("numen.mcp.add", "添加工具扩展");
         adder.add("numen.mcp.form_service", "密钥用的服务名(可选)");
