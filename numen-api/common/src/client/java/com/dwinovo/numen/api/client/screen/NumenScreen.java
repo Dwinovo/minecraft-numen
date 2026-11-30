@@ -250,8 +250,8 @@ public final class NumenScreen extends Screen {
             new com.dwinovo.numen.api.client.ui.widget.ConfirmDialog();
 
     /** The Settings tab, extracted whole (state + build + render + input) — see SettingsView. */
-    private final com.dwinovo.numen.api.client.screen.settings.SettingsView settings =
-            new com.dwinovo.numen.api.client.screen.settings.SettingsView(
+    private final com.dwinovo.numen.api.client.screen.settings.SettingsWindow settings =
+            new com.dwinovo.numen.api.client.screen.settings.SettingsWindow(
                     new com.dwinovo.numen.api.client.screen.settings.SettingsView.Host() {
                         @Override public <T extends AbstractWidget> T add(T w) { return NumenScreen.this.add(w); }
                         @Override public void rebuild() { NumenScreen.this.rebuild(); }
@@ -344,7 +344,7 @@ public final class NumenScreen extends Screen {
         NumenScreen screen = new NumenScreen(
                 entries.isEmpty() ? null : Conversations.instance().of(entries.get(0).uuid()));
         screen.tab = Tab.SETTINGS;
-        screen.overlayKind = Tab.SETTINGS;   // 从命令开的:直接开在设置页,init 里把它摆到位
+        screen.settings.show();   // 从命令开的:直接开着设置窗口
         Minecraft.getInstance().setScreen(screen);
     }
 
@@ -554,7 +554,7 @@ public final class NumenScreen extends Screen {
         this.top = frame.y();
         this.panelW = frame.w();
         this.panelH = frame.h();
-        overlayT = tab == baseTab ? 0f : panelW;   // 开屏就在哪页就摆在哪,不从外面滑
+        overlayT = tab == baseTab || tab == Tab.SETTINGS ? 0f : panelW;   // 开屏就在哪页就摆在哪,不从外面滑;设置是窗口,不占这条滑道
         overlayTw.snap(overlayT);
         rebuild();
     }
@@ -1078,9 +1078,9 @@ public final class NumenScreen extends Screen {
      */
     private void renderOverlayPage(GuiGraphics g, int mouseX, int mouseY) {
         long now = System.currentTimeMillis();
-        overlayTw.to(tab == baseTab ? 0f : panelW, com.dwinovo.numen.api.client.data.ClientPrefs.motion(com.dwinovo.numen.api.client.ui.Ease.T3), now);
+        overlayTw.to(tab == baseTab || tab == Tab.SETTINGS ? 0f : panelW, com.dwinovo.numen.api.client.data.ClientPrefs.motion(com.dwinovo.numen.api.client.ui.Ease.T3), now);
         overlayT = overlayTw.at(now);
-        float away = Math.max(overlayKind == Tab.SETTINGS ? overlayT / panelW : 0f, summonT.at(now));
+        float away = summonT.at(now);
         if ((tab == baseTab || overlayT < panelW - 0.5f) && away < 0.99f) {   // 整页盖住时,下面的对话不再画
             // 被推走的对话往左退 30% 并淡出,与侧栏一起(原型的 .page.out-l)
             g.pose().pushPose();
@@ -1091,49 +1091,37 @@ public final class NumenScreen extends Screen {
             com.dwinovo.numen.api.client.ui.mc.UiAlpha.pop(before);
             g.pose().popPose();
         }
-        if (overlayT <= 0.5f) return;
-        // 设置从左边滑进来(☰ 在左),资料页和群资料从右边(点的名字、脸在正文里)
-        // 设置页与资料页都从右边推进来(原型的页栈);设置页整页(含页头)自己画,资料页在抬头下面
+        if (overlayT <= 0.5f) {
+            renderSettingsWindow(g, mouseX, mouseY, now);
+            return;
+        }
+        // 资料页和群资料从右边推进来,在抬头下面
         int dx = Math.round(panelW - overlayT);
-        boolean whole = overlayKind == Tab.SETTINGS;
-        int bodyTop = whole ? top : top + HEADER_H, bodyBottom = whole ? top + panelH : top + panelH - 3;
-        int inset = whole ? 0 : 3;
+        int bodyTop = top + HEADER_H, bodyBottom = top + panelH - 3;
+        int inset = 3;
         com.dwinovo.numen.api.client.ui.mc.Scissors.enable(g, left + inset, bodyTop, left + panelW - inset, bodyBottom);
         g.pose().pushPose();
         g.pose().translate(dx, 0, Z_LAYER);   // 盖着的页在对话之上,见 Z_LAYER
         UiTheme t = UiTheme.current();
-        if (!whole) {
-            g.fill(left + 3, bodyTop, left + panelW - 3, bodyBottom, palette().solid());   // 盖着的页是面板的不透明底色,盖住下面的对话
-        }
-        if (overlayKind == Tab.SETTINGS) {
-            settings.render(g, mouseX - dx, mouseY);   // global — works with no companion
-            var action = settings.headerAction();
-            if (action != null) {
-                // 库页的图标钮在页头右端,悬停亮一档、停一会儿出提示
-                boolean hot = overHeaderAction(mouseX, mouseY) && !modalOpen() && !overlayOpen();
-                com.dwinovo.numen.api.client.ui.mc.Sprites.draw(g, action.icon(), headerActionX(),
-                        top + (HEADER_H - ICON_N) / 2, ICON_N, hot ? CTA : ON_BAND);
-                if (hot) tip(java.util.List.of(Component.literal(action.tooltip())), mouseX, mouseY);
-            }
-        } else if (overlayKind == Tab.MEMBERS) {
+        g.fill(left + 3, bodyTop, left + panelW - 3, bodyBottom, palette().solid());   // 盖着的页是面板的不透明底色,盖住下面的对话
+        if (overlayKind == Tab.MEMBERS) {
             renderMembers(g, mouseX - dx, mouseY);
         } else if (profileOf != null) {
             renderProfile(g, mouseX - dx, mouseY);
         }
         g.pose().popPose();
         g.disableScissor();
-        overlayDx = dx;
-        if (overlayKind == Tab.SETTINGS) {
-            // 设置里的表单卡盖住整个面板:在页的裁剪框与滑动之外画,且在页之上
-            g.pose().pushPose();
-            g.pose().translate(0, 0, Z_LAYER);
-            settings.renderCard(g, mouseX, mouseY);
-            g.pose().popPose();
-        }
+        renderSettingsWindow(g, mouseX, mouseY, now);
     }
 
-    /** 盖着的那页这一帧偏了多少(滑动中);设置页的真控件跟着它画。 */
-    private int overlayDx;
+    /** 设置窗口:盖在此刻这一页上(对话或资料页),不推走它。 */
+    private void renderSettingsWindow(GuiGraphics g, int mouseX, int mouseY, long now) {
+        if (!settings.advance(now)) return;
+        g.pose().pushPose();
+        g.pose().translate(0, 0, Z_LAYER);
+        settings.render(g, mouseX, mouseY, tab == Tab.SETTINGS && !modalOpen() && !overlayOpen());
+        g.pose().popPose();
+    }
 
     /** 屏幕级浮层(确认卡)在场——屏幕据此屏蔽背景交互。 */
     private boolean overlayOpen() {
@@ -1281,8 +1269,8 @@ public final class NumenScreen extends Screen {
         if (t == tab) return;
         tab = t;
         baseTab = Tab.CHAT;   // 直接开关的页都垫在对话上;一层层推进去的见 pushProfile
-        if (t != Tab.CHAT) overlayKind = t;   // 收回去时 tab 已是 CHAT,靠它记住往哪边收
-        if (t == Tab.SETTINGS) settings.showList();   // 设置页每次从首页开始
+        if (t != Tab.CHAT && t != Tab.SETTINGS) overlayKind = t;   // 收回去时 tab 已是 CHAT,靠它记住往哪边收;设置是窗口,不滑
+        if (t == Tab.SETTINGS) settings.show(); else settings.hide();
         if (t == Tab.ITEMS) requestInventory();
         rebuild();
     }
@@ -1322,12 +1310,8 @@ public final class NumenScreen extends Screen {
         requestInventory();
     }
 
-    /** ← 与 Esc:退一层。设置的分区退回设置首页;资料页底下垫着群资料页就退回群资料页;否则回对话。 */
+    /** ← 与 Esc:退一层。设置窗口关掉;资料页底下垫着群资料页就退回群资料页;否则回对话。 */
     private void back() {
-        if (tab == Tab.SETTINGS && settings.inSection()) {
-            settings.leaveSection();
-            return;
-        }
         if (tab == Tab.ITEMS && baseTab == Tab.MEMBERS) {
             tab = Tab.MEMBERS;   // 资料页滑出去,露出底下的群资料页
             return;
@@ -1451,17 +1435,6 @@ public final class NumenScreen extends Screen {
     private void openSummon() {
         summon.reset();
         summonOpen = true;
-    }
-
-    /** 设置页抬头右端的图标钮(当前库页要有),与 ⋮ 同一条右缘。 */
-    private int headerActionX() {
-        return left + panelW - PAD - ICON_N;
-    }
-
-    private boolean overHeaderAction(double mx, double my) {
-        return tab == Tab.SETTINGS && settings.headerAction() != null
-                && mx >= headerActionX() - 3 && mx < headerActionX() + ICON_N + 3
-                && my >= top + 3 && my < top + HEADER_H;
     }
 
     /** 设置页抬头的 ←。 */
@@ -1653,10 +1626,6 @@ public final class NumenScreen extends Screen {
                 return super.mouseClicked(mouseX, mouseY, button);
             }
             if (tab == Tab.SETTINGS && settings.mouseClicked(mouseX, mouseY, button)) return true;
-            if (button == 0 && !overlayOpen() && overHeaderAction(mouseX, mouseY)) {
-                settings.headerAction().run().run();
-                return true;
-            }
             if (backAt(mouseX, mouseY)) {   // 盖着的页的 ← 退一层
                 back();
                 return true;
@@ -1789,7 +1758,7 @@ public final class NumenScreen extends Screen {
         PageKit.pageBody(new com.dwinovo.numen.api.client.ui.mc.McDrawSurface(g, font), palette(), railX, top, panelW, panelH);
         // 会话列、资料面板:聊天页的外壳(对话与输入行随后画在它留出来的那一块里)
         summonT.to(summonOpen ? 1f : 0f, com.dwinovo.numen.api.client.data.ClientPrefs.motion(com.dwinovo.numen.api.client.ui.Ease.T3), frameNow);
-        float away = Math.max(overlayKind == Tab.SETTINGS ? overlayT / panelW : 0f, summonT.at(frameNow));
+        float away = summonT.at(frameNow);
         page.renderBase(g, railX, top, panelW, panelH, mouseX, mouseY, frameNow, away);
 
         UUID her = solo();
@@ -1863,18 +1832,8 @@ public final class NumenScreen extends Screen {
         }
 
 
-        boolean sliding = tab == Tab.SETTINGS && overlayDx != 0;
-        if (sliding) {
-            com.dwinovo.numen.api.client.ui.mc.Scissors.enable(g, left + 3, top + HEADER_H, left + panelW - 3, top + panelH - 3);
-            g.pose().pushPose();
-            g.pose().translate(overlayDx, 0, 0);
-        }
         for (AbstractWidget w : overlay) {
             w.render(g, mouseX, mouseY, partial);
-        }
-        if (sliding) {
-            g.pose().popPose();
-            g.disableScissor();
         }
         // Settings-tab overlay pass: field placeholders, voice-form row labels, and the form
         // dropdowns' open lists (drawn last so they sit above the fields) — see SettingsView.

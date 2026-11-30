@@ -75,7 +75,7 @@ public final class SettingsView {
      * {@link #MCP} 是"给同伴的大脑加外部工具"(我们当 client),{@link #BRAIN} 是"把同伴
      * 交给外面的大脑"(我们当 server),故在 UI 上按用户视角分成工具扩展/外接大脑两节。
      */
-    private enum Section { PROVIDER, MCP, BRAIN, SKILLS, PERSONA, VOICE, STT, THEME, PERMISSION, PLUGINS }
+    enum Section { PROVIDER, MCP, BRAIN, SKILLS, PERSONA, VOICE, STT, THEME, PERMISSION, PLUGINS }
 
     // ---- layout constants (mirror the screen's) ----
     private static final int PAD = 8;
@@ -89,21 +89,8 @@ public final class SettingsView {
     // ---- palette: re-read from the CURRENT theme on every public entry (theme switch = live) ----
     private int BORDER, ACCENT, TXT, TXT_MUTED, TXT_FAINT, CTA, FIELD, OK, RUN, FAIL;
 
-    /** 在哪个分区;null = 设置首页(分区列表)。 */
-    private Section section;
-    /** 退回首页的途中:分区页正往右滑出去,滑完才把 {@link #section} 置空。 */
-    private boolean leaving;
-    /** 分区页推进来多少像素(0 = 在首页,panelW = 整页进来);按趋近走。 */
-    private float pushPx;
-    private final com.dwinovo.numen.api.client.ui.Tween pushTw = new com.dwinovo.numen.api.client.ui.Tween(0f);
-
-    /**
-     * 设置首页的两组:原型里的五行(模型与密钥、声线、权限、插件、外观)是第一组,原型里没有位置的几项(人设、语音输入、技能、工具扩展、
-     * 外接大脑)排在第二组,功能都还在。
-     */
-    private static final Section[][] GROUPS = {
-            {Section.PROVIDER, Section.VOICE, Section.PERMISSION, Section.PLUGINS, Section.THEME},
-            {Section.PERSONA, Section.STT, Section.SKILLS, Section.MCP, Section.BRAIN}};
+    /** 在哪个分区。窗口左边那一列换它(见 {@link SettingsWindow});这次开着游戏期间记着上次停在哪。 */
+    private Section section = Section.PROVIDER;
 
     // ---- 内容库(模型档案、人设、技能、MCP 工具)共有的几样:说明里的标记、自带内容的新版处理 ----
 
@@ -315,7 +302,7 @@ public final class SettingsView {
     private McpFormPanel.Draft mcpDraft = new McpFormPanel.Draft();
 
     /** 分区名:与 Section 声明顺序严格对应。 */
-    private static List<String> navLabels() {
+    static List<String> navLabels() {
         return List.of(
                 I18n.get(ModLanguageData.Keys.PROVIDER_TITLE),
                 I18n.get("numen.settings.nav.mcp"),
@@ -546,12 +533,9 @@ public final class SettingsView {
     public void clearWidgets() {
     }
 
-    /** 首页点了一个分区:它从右边推进来。 */
-    private void selectSection(Section s) {
+    /** 换到一个分区(再选一次当前的 = 向库要一遍最新的表)。 */
+    void select(Section s) {
         section = s;
-        leaving = false;
-        pushPx = 0f;
-        pushTw.snap(0f);
         if (sttPanel != null) sttPanel.reseed();   // 进分区从已存配置重播种
         // 列表面板每次进页重搭;表要最新的
         profileList = null;
@@ -579,44 +563,19 @@ public final class SettingsView {
 
     /** 直接进声线一节(聊天页资料面板的"声线"一行)。 */
     public void openVoice() {
-        selectSection(Section.VOICE);
+        select(Section.VOICE);
     }
 
     /** 直接进权限一节(聊天页资料面板的"权限"一行)。 */
     public void openPermission() {
-        selectSection(Section.PERMISSION);
+        select(Section.PERMISSION);
     }
 
-    /** 面板抬头写什么:在分区里是分区名(Telegram 子页),在首页是"设置"。 */
-    public String title() {
-        return inSection() ? navLabels().get(section.ordinal()) : I18n.get("numen.tab.settings");
+    Section section() {
+        return section;
     }
 
-    /** 在某个分区里(不算正在退出去的)——← 和 Esc 先退回首页。 */
-    public boolean inSection() {
-        return section != null && !leaving;
-    }
-
-    /** 退回首页:分区页往右滑出去,滑完才换。表单开着时先由 {@link #cancelForm} 收。 */
-    public void leaveSection() {
-        if (inSection()) leaving = true;
-    }
-
-    /** 开设置页时从首页开始,不带动画;首页小字用的几张表向服务端要一次最新的。 */
-    public void showList() {
-        ClientCompanions.library().ask(LibraryDesk.PROVIDER);
-        ClientCompanions.library().ask(LibraryDesk.VOICE);
-        ClientCompanions.library().ask(Libraries.PERMISSION);
-        ClientCompanions.library().ask(Libraries.PLUGIN);
-        if (section == null) return;
-        section = null;
-        leaving = false;
-        pushPx = 0f;
-        pushTw.snap(0f);
-        resetSectionState();
-    }
-
-    /** 各分区的表单与在途回调:换分区、退回首页都清掉。 */
+    /** 各分区的表单与在途回调:换分区时清掉。 */
     private void resetSectionState() {
         cardBody = null;   // 表单卡随分区一起离开,不在别的分区上淡出
         addingMcp = false;
@@ -1180,108 +1139,20 @@ public final class SettingsView {
     public void render(GuiGraphics g, int mouseX, int mouseY) {
         loadPalette();
         long now = System.currentTimeMillis();
-        int w = panelW();
         boolean up = formActive();
         if (up != cardUp) {
             cardUp = up;
             if (up) cardShownAt = now; else cardHiddenAt = now;
         }
-        pushTw.to(inSection() ? w : 0f, com.dwinovo.numen.api.client.data.ClientPrefs.motion(com.dwinovo.numen.api.client.ui.Ease.T3), now);
-        pushPx = pushTw.at(now);
-        if (leaving && pushPx <= 0f) {
-            section = null;
-            leaving = false;
-            resetSectionState();
-            host.rebuild();
-        }
         PanelPalette pal = PanelPalette.of(UiTheme.current().isDark(), PanelPalette.DEFAULT_ACCENT);
         var surface = new McDrawSurface(g, font());
-        if (pushPx < w) {
-            // 首页:分区页推进来时它往左让出四分之一、压暗(iOS 一层盖一层的样子)
-            // 分区页推进来时首页往左退 30% 并淡出(原型的 .page.out-l)
-            int dx = -Math.round(pushPx * 0.3f);
-            g.pose().pushPose();
-            g.pose().translate(dx, 0, 0);
-            float before = com.dwinovo.numen.api.client.ui.mc.UiAlpha.push(1f - pushPx / w);
-            renderList(g, section == null ? mouseX - dx : -10000, mouseY, pal, now);
-            com.dwinovo.numen.api.client.ui.mc.UiAlpha.pop(before);
-            g.pose().popPose();
-        }
-        if (section != null) {
-            int dx = Math.round(w - pushPx);
-            g.pose().pushPose();
-            g.pose().translate(dx, 0, 0);
-            PageKit.pageBody(surface, pal, left(), top(), w, panelH());
-            // 正在退出的那一页不接指针
-            if (leaving) frame.begin(surface, pal, now);
-            else frame.begin(surface, pal, mouseX - dx, mouseY, now);
-            PageKit.phead(frame, left(), top(), w, I18n.get("numen.tab.settings"), navLabels().get(section.ordinal()), host::back);
-            renderSection(g, leaving ? -10000 : mouseX - dx, mouseY);
-            g.pose().popPose();
-        }
+        PageKit.pageBody(surface, pal, left(), top(), panelW(), panelH());
+        frame.begin(surface, pal, mouseX, mouseY, now);
+        PageKit.title(frame, left(), top(), panelW(), navLabels().get(section.ordinal()));
+        renderSection(g, mouseX, mouseY);
     }
 
-    /** 设置首页:页头,下面一组组带发丝描边的行(图标格、名字、右边的箭头)。 */
-    private void renderList(GuiGraphics g, int mouseX, int mouseY, PanelPalette pal, long now) {
-        var s = new McDrawSurface(g, font());
-        PageKit.pageBody(s, pal, left(), top(), panelW(), panelH());
-        frame.begin(s, pal, mouseX, mouseY, now);
-        int x = left() + 8, w = panelW() - 16;
-        PageKit.phead(frame, left(), top(), panelW(), I18n.get("numen.tab.chat"), I18n.get("numen.tab.settings"), host::back);
-        int y = top() + PageKit.HEAD_H + 4;
-        List<String> labels = navLabels();
-        for (int gi = 0; gi < GROUPS.length; gi++) {
-            if (gi > 0) y += 6;
-            int groupTop = y;
-            boolean first = true;
-            for (Section sec : GROUPS[gi]) {
-                y += PageKit.navRow(frame, "set:" + sec, x, y, w, iconOf(sec), labels.get(sec.ordinal()), subtitle(sec), null, true, first,
-                        () -> selectSection(sec));
-                first = false;
-            }
-            PageKit.groupFrame(frame, x, groupTop, w, y - groupTop);
-        }
-    }
-
-    /**
-     * 首页一行名字下面的小字(原型的 .ds):当前模型、声线、"N 项要问"、"N 个已启用"、主题;都是库里已有的数。
-     * 原型里没有位置的第二组不带小字。
-     */
-    private String subtitle(Section sec) {
-        var view = host.uuid() == null ? null : ClientCompanions.get(host.uuid()).orElse(null);
-        switch (sec) {
-            case PROVIDER -> {
-                var bound = view == null ? null : view.binding(Slot.PROVIDER);
-                var provider = bound == null ? null : ClientLibraries.provider(bound);
-                if (provider == null && !ClientLibraries.providersInUse().isEmpty()) provider = ClientLibraries.providersInUse().get(0);
-                return provider == null ? I18n.get(ModLanguageData.Keys.SETUP_PROVIDER_DEFAULT) : provider.model();
-            }
-            case VOICE -> {
-                var bound = view == null ? null : view.binding(Slot.VOICE);
-                var voice = bound == null ? null : ClientLibraries.voice(bound);
-                if (voice == null && !ClientLibraries.voicesInUse().isEmpty()) voice = ClientLibraries.voicesInUse().get(0);
-                return voice == null ? I18n.get(ModLanguageData.Keys.SETUP_VOICE_DEFAULT) : voice.name();
-            }
-            case PERMISSION -> {
-                long ask = ClientLibraries.permission().tiers().stream()
-                        .filter(t -> t.companion().equals(host.uuid()) && t.tier().equals("ask")).count();
-                return I18n.get(ModLanguageData.Keys.SETTINGS_ASK_COUNT, ask);
-            }
-            case PLUGINS -> {
-                return I18n.get(ModLanguageData.Keys.SETTINGS_PLUGINS_ON,
-                        ClientLibraries.plugins().stream().filter(p -> !p.disabled()).count());
-            }
-            case THEME -> {
-                return I18n.get(UiTheme.current().isDark() ? ModLanguageData.Keys.SETTINGS_THEME_DARK
-                        : ModLanguageData.Keys.SETTINGS_THEME_LIGHT);
-            }
-            default -> {
-                return null;
-            }
-        }
-    }
-
-    private static String iconOf(Section s) {
+    static String iconOf(Section s) {
         return switch (s) {
             case PROVIDER -> "spark";
             case MCP -> "plug";
@@ -1444,12 +1315,11 @@ public final class SettingsView {
         loadPalette();
         if (button != 0) {
             // 右键只有条目库的行认(弹出编辑/删除菜单);首页、退出途中、表单开着时都不接
-            LibraryListPanel<?> lib = section == null || leaving || formActive() ? null : libraryOf(section);
+            LibraryListPanel<?> lib = formActive() ? null : libraryOf(section);
             return lib != null && lib.mouseClicked(mouseX, mouseY, button);
         }
         if (section == null) return frame.click(mouseX, mouseY);   // 首页:页头的返回、一行进一个分区
-        if (leaving) return true;   // 正在退出去的那页不接点击
-        if (frame.click(mouseX - Math.round(panelW() - pushPx), mouseY)) return true;
+        if (frame.click(mouseX, mouseY)) return true;
         // 模型配置表单(NumenUI):事件整体交给表单面板(浮层打开时它优先吃掉一切)。
         if (section == Section.PROVIDER && addingProvider
                 && providerForm().mouseClicked(mouseX, mouseY, 0)) {
@@ -1520,7 +1390,7 @@ public final class SettingsView {
     /** 这个分区是不是条目库(列表页);不是的给 null。 */
     /** 当前库页要放在页面抬头右端的图标钮;不在库页、在退出途中或表单开着都是 null。 */
     public LibraryListPanel.HeaderAction headerAction() {
-        LibraryListPanel<?> lib = section == null || leaving || formActive() ? null : libraryOf(section);
+        LibraryListPanel<?> lib = formActive() ? null : libraryOf(section);
         return lib == null ? null : lib.headerAction();
     }
 

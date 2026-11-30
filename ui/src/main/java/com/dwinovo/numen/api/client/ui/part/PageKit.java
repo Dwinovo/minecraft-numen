@@ -72,6 +72,17 @@ public final class PageKit {
         return HEAD_H;
     }
 
+    /**
+     * 只有标题的页头(窗口里的分区页:左边那一列已经说了这是哪儿,不要返回钮与上一页):一行粗体的标题,底下一道发丝线。
+     * 右边留给窗口自己的图标钮。返回页头占的高。
+     */
+    public static int title(Frame f, int x, int y, int w, String title) {
+        IDrawSurface s = f.surface();
+        f.text("§l" + TextClip.fit(s, title, w - 10 - 48), x + 10, y + (HEAD_H - 8) / 2 + 1, f.pal().text());
+        s.roundRect(x, y + HEAD_H - f.hairline(), w, f.hairline(), 0f, f.pal().hair(), 0, 0f);
+        return HEAD_H;
+    }
+
     // ---- 组 ----
 
     /** 小标题(原型 .gt):粗体、正文色。返回它占的高(含上边的 10 与下边的 3)。 */
