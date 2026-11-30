@@ -1,6 +1,6 @@
 package com.dwinovo.numen.api.library;
 
-import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
@@ -20,6 +20,7 @@ import java.util.Map;
  *   <li>开了 {@code ---} 没关上:当作没有元信息;</li>
  *   <li>元信息里没有 {@code :} 的行跳过;同一个键写了两次,后一个算数(同 YAML)。</li>
  * </ul>
+ * 读出来的键按文件里的次序排,{@link #write} 照这个次序写回去。
  */
 public final class FrontMatter {
 
@@ -27,6 +28,7 @@ public final class FrontMatter {
 
     private FrontMatter() {}
 
+    /** @param frontmatter 元信息,按文件里的次序 */
     public record Parsed(Map<String, String> frontmatter, String content) {}
 
     public static Parsed parse(String raw) {
@@ -37,7 +39,7 @@ public final class FrontMatter {
         if (lines.length == 0 || !DELIMITER.equals(lines[0].trim())) {
             return new Parsed(Map.of(), raw);
         }
-        Map<String, String> fm = new HashMap<>();
+        Map<String, String> fm = new LinkedHashMap<>();
         int i = 1;
         boolean closed = false;
         while (i < lines.length) {
@@ -67,6 +69,16 @@ public final class FrontMatter {
             body.append(lines[j]);
         }
         return new Parsed(fm, body.toString());
+    }
+
+    /** 写成文件:有元信息就是 {@code ---} 包起来的几行 {@code 键: 值}、一个空行,再接正文;没有元信息就只有正文。 */
+    public static String write(Map<String, String> frontmatter, String content) {
+        if (frontmatter.isEmpty()) {
+            return content;
+        }
+        StringBuilder out = new StringBuilder(DELIMITER).append('\n');
+        frontmatter.forEach((key, value) -> out.append(key).append(": ").append(value).append('\n'));
+        return out.append(DELIMITER).append("\n\n").append(content).toString();
     }
 
     private static String stripQuotes(String v) {

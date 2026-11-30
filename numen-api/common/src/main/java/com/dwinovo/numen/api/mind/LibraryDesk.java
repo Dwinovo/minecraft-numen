@@ -469,11 +469,11 @@ public final class LibraryDesk {
             if (shelf.get(id) == null) {
                 return Done.problem("no such entry");
             }
-            shelf.write(id, EntryName.with(kind, id, text, name));
+            shelf.write(id, EntryName.with(kind, id, shelf.get(id).text(), text, name));
             return Done.ok();
         }
         EntryId target = shelf.unique(EntryId.MINE, EntryId.clean(name, kind.dir()));
-        shelf.write(target, EntryName.with(kind, target, text, name));
+        shelf.write(target, EntryName.with(kind, target, null, text, name));
         // 新建的:id 由服务端按名字起,客户端要凭它把新条目绑给当前同伴,所以随答复明说
         JsonObject created = new JsonObject();
         created.addProperty(CREATED, target.toString());
@@ -641,7 +641,7 @@ public final class LibraryDesk {
         } catch (RuntimeException unreadable) {
             return Done.problem("unreadable MCP server");
         }
-        library.shelf().write(id, EntryName.with(McpClientConfig.KIND, id, spec.withEnabled(on).write(), entry.name()));
+        library.shelf().write(id, EntryName.with(McpClientConfig.KIND, id, entry.text(), spec.withEnabled(on).write(), entry.name()));
         return Done.ok();
     }
 

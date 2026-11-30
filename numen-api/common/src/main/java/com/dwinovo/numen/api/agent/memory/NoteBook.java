@@ -13,8 +13,10 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.UUID;
 import java.util.function.IntSupplier;
 import java.util.stream.Stream;
@@ -224,13 +226,12 @@ public final class NoteBook {
     // ---- 文件 ----
 
     private static String render(Note n) {
-        return "---\n"
-                + "name: " + n.name() + "\n"
-                + "description: " + n.description() + "\n"
-                + "type: " + n.type() + "\n"
-                + "day: " + n.day() + "\n"
-                + "---\n\n"
-                + n.content() + "\n";
+        Map<String, String> head = new LinkedHashMap<>();
+        head.put("name", n.name());
+        head.put("description", n.description());
+        head.put("type", n.type());
+        head.put("day", String.valueOf(n.day()));
+        return FrontMatter.write(head, n.content() + "\n");
     }
 
     /** 读一个文件;缺 description 的读不出索引行,跳过并说清楚是哪个文件。 */

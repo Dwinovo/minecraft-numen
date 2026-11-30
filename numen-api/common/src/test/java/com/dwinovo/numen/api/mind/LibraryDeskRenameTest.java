@@ -198,4 +198,47 @@ class LibraryDeskRenameTest {
         assertEquals("unknown operation", desk.handle(OWNER, LibraryDesk.SKILL, LibraryDesk.ENABLE, target).problem());
         assertFalse(row(LibraryDesk.SKILL, "gt:masonry").has("enabled"), "行上不带开关");
     }
+
+    @Test
+    void aMarkdownEntryKeepsTheFrontMatterItDidNotSetAcrossARenameAndABodyEdit() throws java.io.IOException {
+        Path file = dir.resolve("library/persona/my/小焰.md");
+        java.nio.file.Files.createDirectories(file.getParent());
+        java.nio.file.Files.writeString(file, """
+                ---
+                description: 傲娇的小恶魔
+                name: 小焰
+                author: 某位玩家
+                ---
+
+                旧正文
+                """);
+        assertNull(desk.handle(OWNER, LibraryDesk.PERSONA, LibraryDesk.RELOAD, new JsonObject()).problem());
+
+        JsonObject renamed = json("{\"id\":\"my:小焰\",\"name\":\"焰焰\",\"text\":\"新正文\"}");
+        assertNull(desk.handle(OWNER, LibraryDesk.PERSONA, LibraryDesk.PUT, renamed).problem());
+        assertEquals("""
+                ---
+                description: 傲娇的小恶魔
+                name: 焰焰
+                author: 某位玩家
+                ---
+
+                新正文
+                """,
+                hub.library(PersonaLibrary.KIND).findAny(EntryId.mine("小焰")).text(),
+                "只换名字那一项,在原处;别的键原样、次序不变");
+
+        JsonObject back = json("{\"id\":\"my:小焰\",\"name\":\"小焰\",\"text\":\"新正文\"}");
+        assertNull(desk.handle(OWNER, LibraryDesk.PERSONA, LibraryDesk.PUT, back).problem());
+        assertEquals("""
+                ---
+                description: 傲娇的小恶魔
+                author: 某位玩家
+                ---
+
+                新正文
+                """,
+                hub.library(PersonaLibrary.KIND).findAny(EntryId.mine("小焰")).text(),
+                "名字改回文件名:名字那一项拿掉,别的留着");
+    }
 }
