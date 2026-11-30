@@ -24,7 +24,7 @@ class PageKitSegmentRowTest {
 
     private void draw(boolean live) {
         frame.begin(new RecordingSurface(), PAL, 0, 0, 0);
-        PageKit.segmentRow(frame, "mode", 0, 0, W, "Game mode", MODES, 0, true, "Needs cheats", live ? picked::add : null);
+        PageKit.segmentRow(frame, "mode", 0, 0, W, "Game mode", MODES, null, 0, true, "Needs cheats", live ? picked::add : null);
     }
 
     @Test

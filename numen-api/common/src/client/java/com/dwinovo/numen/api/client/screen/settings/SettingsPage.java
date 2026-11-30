@@ -47,7 +47,7 @@ abstract class SettingsPage implements Page {
 
     /** 页里的东西离页左右、离页头下沿、离页底各多远。 */
     private static final int PAD_X = 12;
-    private static final int PAD_TOP = 9;
+    protected static final int PAD_TOP = 9;
     private static final int PAD_BOTTOM = 12;
 
     protected final Host host;

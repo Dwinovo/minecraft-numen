@@ -646,6 +646,7 @@ public final class ModLanguageData {
         public static final String SCREEN_RENDER_FAILED = "numen.screen.render_failed";
         public static final String PERSONA_NAME_PLACEHOLDER = "numen.persona.name_placeholder";
         public static final String STT_DOUBAO_KEY_PLACEHOLDER = "numen.stt.doubao_key_placeholder";
+        public static final String THEME_MODE = "numen.theme.mode";
         public static final String THEME_TALK_HINT = "numen.theme.talk_hint";
         public static final String THEME_INITIATIVE = "numen.theme.initiative";
         public static final String THEME_INITIATIVE_HINT = "numen.theme.initiative_hint";
@@ -682,17 +683,19 @@ public final class ModLanguageData {
         adder.add("numen.tab.settings", "Settings");
         adder.add("numen.tab.chat", "Chat");
         adder.add("numen.settings.nav.mcp", "MCP Tools");
-        adder.add("numen.settings.nav.brain", "MCP Brain");
+        adder.add("numen.settings.nav.brain", "External brain");
         adder.add("numen.settings.nav.skills", "Skills");
-        adder.add("numen.settings.nav.theme", "Theme");
+        adder.add("numen.settings.nav.theme", "Appearance");
         adder.add("numen.settings.nav.permission", "Permissions");
         // 外接大脑(我们当 MCP 服务器)——与"工具扩展"方向相反的那一半
         adder.add("numen.brain.title", "External Brain (MCP)");
-        adder.add("numen.brain.enable", "Enable external brain");
+        adder.add("numen.brain.enable", "Let another agent drive her");
+        adder.add("numen.brain.enable_about", "Claude Code, Codex and others connect over MCP");
+        adder.add("numen.brain.connection", "Connection");
         adder.add("numen.brain.start_failed", "Could not start the server: %s");
         adder.add("numen.brain.endpoint", "Endpoint");
         adder.add("numen.brain.token", "Access tokens");
-        adder.add("numen.brain.token_how", "issue with /numen token create");
+        adder.add("numen.brain.token_how", "Run /numen token create in game");
         adder.add("numen.brain.copy", "Copy");
         adder.add("numen.brain.copy_prompt", "Copy setup prompt");
         adder.add("numen.brain.copied", "✔ Copied");
@@ -1440,6 +1443,7 @@ public final class ModLanguageData {
         adder.add(Keys.SCREEN_RENDER_FAILED, "The Numen panel failed to render and fell back — see latest.log for details");
         adder.add(Keys.PERSONA_NAME_PLACEHOLDER, "Name (also the file name), e.g. Ember");
         adder.add(Keys.STT_DOUBAO_KEY_PLACEHOLDER, "API Key (old console: appid:access_token)");
+        adder.add(Keys.THEME_MODE, "Theme");
         adder.add(Keys.THEME_TALK_HINT, "Quick-talk hint (shows the key when your crosshair is on a companion)");
         adder.add(Keys.THEME_INITIATIVE, "Initiative");
         adder.add(Keys.THEME_INITIATIVE_HINT, "Low = hears of world changes sooner, spends more tokens; high = later, spends less");
@@ -1483,15 +1487,17 @@ public final class ModLanguageData {
         adder.add("numen.settings.nav.mcp", "工具扩展");
         adder.add("numen.settings.nav.brain", "外接大脑");
         adder.add("numen.settings.nav.skills", "技能");
-        adder.add("numen.settings.nav.theme", "主题");
+        adder.add("numen.settings.nav.theme", "外观");
         adder.add("numen.settings.nav.permission", "权限");
         // 外接大脑(我们当 MCP 服务器)——与"工具扩展"方向相反的那一半
         adder.add("numen.brain.title", "外接大脑 (MCP)");
-        adder.add("numen.brain.enable", "开启外接大脑");
+        adder.add("numen.brain.enable", "让别的 Agent 来驾驶她");
+        adder.add("numen.brain.enable_about", "Claude Code、Codex 等经 MCP 接入");
+        adder.add("numen.brain.connection", "连接");
         adder.add("numen.brain.start_failed", "服务器启动失败:%s");
         adder.add("numen.brain.endpoint", "接入端点");
         adder.add("numen.brain.token", "访问令牌");
-        adder.add("numen.brain.token_how", "游戏里用 /numen token create 发");
+        adder.add("numen.brain.token_how", "在游戏里用 /numen token create 发");
         adder.add("numen.brain.copy", "复制");
         adder.add("numen.brain.copy_prompt", "复制接入提示词");
         adder.add("numen.brain.copied", "✔ 已复制");
@@ -2237,6 +2243,7 @@ public final class ModLanguageData {
         adder.add(Keys.SCREEN_RENDER_FAILED, "Numen 面板渲染出错,已兜底——详情见 latest.log");
         adder.add(Keys.PERSONA_NAME_PLACEHOLDER, "名称(即文件名),如 小焰");
         adder.add(Keys.STT_DOUBAO_KEY_PLACEHOLDER, "API Key(旧版控制台填 appid:access_token)");
+        adder.add(Keys.THEME_MODE, "主题");
         adder.add(Keys.THEME_TALK_HINT, "快捷对话提醒(准星指着同伴时提示按键)");
         adder.add(Keys.THEME_INITIATIVE, "主动性");
         adder.add(Keys.THEME_INITIATIVE_HINT, "小 = 世界变化知道得及时,更费 token;大 = 知道得晚,更省");

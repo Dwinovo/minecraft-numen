@@ -23,7 +23,14 @@ public final class PageKit {
     /** 一行不带说明的高,与带说明的高(原型 .li 的 min-height 24;带 .ds 的上下各 4、两行字)。 */
     public static final int ROW_H = 24;
     public static final int ROW_DS_H = 30;
-    private static final int ROW_PAD_X = 7;
+    /** 组里的行左右各缩进多少。 */
+    public static final int ROW_PAD_X = 7;
+    /** 小标题占的高:上边 10、字 8、下边 3。 */
+    public static final int GROUP_TITLE_H = 10 + 8 + 3;
+    /** 没有小标题的两组之间(原型 .grp 的 margin-top)。 */
+    public static final int GROUP_GAP = 6;
+    /** 图标钮(原型的 .sbtn)的边长。 */
+    public static final int ICON_BUTTON = 18;
     private static final int LINE_H = 11;
     private static final int SQ = 13;
 
@@ -87,15 +94,15 @@ public final class PageKit {
 
     // ---- 组 ----
 
-    /** 小标题(原型 .gt):粗体、正文色。返回它占的高(含上边的 10 与下边的 3)。 */
+    /** 小标题(原型 .gt):粗体、正文色。返回它占的高({@link #GROUP_TITLE_H})。 */
     public static int groupTitle(Frame f, int x, int y, String t) {
         f.text("§l" + t, x + 1, y + 10, f.pal().text());
-        return 10 + 8 + 3;
+        return GROUP_TITLE_H;
     }
 
-    /** 一组的外框:发丝描边、半径 4。画在行之后,盖在行的边上。 */
+    /** 一组的外框(样子见 {@link NumenStyle#group})。画在行之后,盖在行的边上。 */
     public static void groupFrame(Frame f, int x, int y, int w, int h) {
-        f.surface().roundRect(x, y, w, h, 4f, 0, f.pal().s3(), f.hairline());
+        NumenStyle.group(f.surface(), x, y, w, h, f.pal().s3());
     }
 
     /**
@@ -135,6 +142,50 @@ public final class PageKit {
         if (ds != null) f.text(TextClip.fit(s, ds, room), ix, ly + LINE_H, pal.text3());
         f.hit(x, y, w, h, run);
         return h;
+    }
+
+    /**
+     * 一行的左半:名字与可选的小字说明;右边留出 {@code tailW} 给调用方放东西(值、输入框、滑条、图标钮)。
+     * 这一行自己不接点击、没有悬停。{@code label} 是 {@code null} 时只画行顶那道线(整行交给一个控件画,例如下拉那一行)。
+     * {@code first} 为假时顶上一道发丝线。返回这一行的高。
+     */
+    public static int row(Frame f, int x, int y, int w, String label, String ds, int tailW, boolean first) {
+        IDrawSurface s = f.surface();
+        PanelPalette pal = f.pal();
+        int h = ds == null ? ROW_H : ROW_DS_H;
+        if (!first) s.roundRect(x, y, w, f.hairline(), 0f, pal.s3(), 0, 0f);
+        if (label == null) return h;
+        int lx = x + ROW_PAD_X, room = Math.max(8, x + w - ROW_PAD_X - tailW - (tailW > 0 ? 6 : 0) - lx);
+        int ly = ds == null ? y + (h - 8) / 2 + 1 : y + 4 + 1;
+        f.text(TextClip.fit(s, label, room), lx, ly, pal.text());
+        if (ds != null) f.text(TextClip.fit(s, ds, room), lx, ly + LINE_H, pal.text3());
+        return h;
+    }
+
+    /** 图标钮(原型的 .sbtn):{@link #ICON_BUTTON} 见方的格,指着时一层 s1、图标亮一档;{@code tip} 是指着它时说的话(没有是 {@code null})。 */
+    public static void iconButton(Frame f, String key, int x, int y, String icon, String tip, Runnable run) {
+        PanelPalette pal = f.pal();
+        float hv = f.hover(key, f.over(x, y, ICON_BUTTON, ICON_BUTTON));
+        f.surface().roundRect(x, y, ICON_BUTTON, ICON_BUTTON, NumenStyle.R_BUTTON, PanelPalette.fade(pal.s1(), hv), 0, 0f);
+        f.icon(icon, x + 4, y + 4, 10, NumenStyle.mixColor(pal.text2(), pal.text(), hv), 0f);
+        f.hit(x, y, ICON_BUTTON, ICON_BUTTON, run, tip);
+    }
+
+    /**
+     * 一行开合(原型 .li 带 .coll 的那一行):名字在左,行尾的箭头随 {@code open}(0 收着到 1 开着)转 90°;整行可点。
+     * {@code first} 为假时顶上一道发丝线。返回这一行的高。
+     */
+    public static int foldRow(Frame f, String key, int x, int y, int w, String label, float open, boolean first, Runnable run) {
+        IDrawSurface s = f.surface();
+        PanelPalette pal = f.pal();
+        float hv = f.hover(key, f.over(x, y, w, ROW_H));
+        s.roundRect(x, y, w, ROW_H, 0f, PanelPalette.fade(pal.s1(), hv), 0, 0f);
+        if (!first) s.roundRect(x, y, w, f.hairline(), 0f, pal.s3(), 0, 0f);
+        int right = x + w - ROW_PAD_X - 10;
+        f.icon("right", right, y + (ROW_H - 10) / 2, 10, pal.text3(), 90f * open);
+        f.text(TextClip.fit(s, label, Math.max(8, right - 6 - (x + ROW_PAD_X))), x + ROW_PAD_X, y + (ROW_H - 8) / 2 + 1, pal.text());
+        f.hit(x, y, w, ROW_H, run);
+        return ROW_H;
     }
 
     /** 一行单选:前面一个 9 的圈,选中时圈与里面的点都是正文色、整行淡底。返回高。 */
@@ -185,11 +236,12 @@ public final class PageKit {
     }
 
     /**
-     * 一行几选一:名字在左,行尾一个分段钮(样子见 {@link Segmented#paint})。{@code pick} 是 {@code null} 时这一行置灰、点不动,
-     * 指着它说 {@code lockedTip}(没有是 {@code null})。{@code first} 为假时顶上一道发丝线。返回这一行的高。
+     * 一行几选一:名字在左,行尾一个分段钮(样子见 {@link Segmented#paint})。{@code tones} 是每格选中时的状态色(中性的给 {@code null})。
+     * {@code pick} 是 {@code null} 时这一行置灰、点不动,指着它说 {@code lockedTip}(没有是 {@code null})。
+     * {@code first} 为假时顶上一道发丝线。返回这一行的高。
      */
     public static int segmentRow(Frame f, String key, int x, int y, int w, String label, java.util.List<String> options,
-                                 int current, boolean first, String lockedTip, java.util.function.IntConsumer pick) {
+                                 int[] tones, int current, boolean first, String lockedTip, java.util.function.IntConsumer pick) {
         IDrawSurface s = f.surface();
         PanelPalette pal = f.pal();
         int h = ROW_H;
@@ -201,7 +253,7 @@ public final class PageKit {
         int hovered = live && f.over(sx, sy, sw, Segmented.H) ? Segmented.cellAt(sx, sw, options.size(), f.mouseX()) : -1;
         // 置灰:选中那格的字退到次级色,其余不变
         Segmented.Inks inks = new Segmented.Inks(pal.s3(), pal.s2(), pal.text3(), live ? pal.text() : pal.text2(), pal.text2(), pal.text3());
-        Segmented.paint(s, inks, null, options, sx, sy, sw, Segmented.H, knob, hovered);
+        Segmented.paint(s, inks, tones, options, sx, sy, sw, Segmented.H, knob, hovered);
         f.text(TextClip.fit(s, label, Math.max(8, sx - 6 - (x + ROW_PAD_X))), x + ROW_PAD_X, y + (h - 8) / 2 + 1,
                 live ? pal.text() : pal.text2());
         if (live) {
@@ -251,15 +303,28 @@ public final class PageKit {
         if (enabled) f.hit(x, y, w, h, run);
     }
 
-    /** 普通按钮(原型的 .btn:一层 s2,指着时深到 s3,正文色的字,半径 4);与主按钮成对用。 */
-    public static void button(Frame f, String key, int x, int y, int w, int h, String label, Runnable run) {
+    /**
+     * 普通按钮(原型的 .btn:一层 s2,指着时深到 s3,正文色的字,半径 4);与主按钮成对用。
+     * {@code icon} 不是 {@code null} 时字前面一枚图标,图标与字一起居中。
+     */
+    public static void button(Frame f, String key, int x, int y, int w, int h, String icon, String label, Runnable run) {
         IDrawSurface s = f.surface();
         PanelPalette pal = f.pal();
         float hv = f.hover(key, f.over(x, y, w, h));
         s.roundRect(x, y, w, h, 4f, NumenStyle.mixColor(pal.s2(), pal.s3(), hv), 0, 0f);
-        f.text(label, x + (w - s.textWidth(label)) / 2, y + (h - 8) / 2 + 1, pal.text());
+        int lead = icon == null ? 0 : BUTTON_ICON + 4;
+        int tx = x + (w - lead - s.textWidth(label)) / 2;
+        if (icon != null) f.icon(icon, tx, y + (h - BUTTON_ICON) / 2f, BUTTON_ICON, pal.text2(), 0f);
+        f.text(label, tx + lead, y + (h - 8) / 2 + 1, pal.text());
         f.hit(x, y, w, h, run);
     }
+
+    /** 这样一枚普通按钮要多宽:字、可选的图标,两边各 7。 */
+    public static int buttonWidth(Frame f, String icon, String label) {
+        return f.surface().textWidth(label) + 14 + (icon == null ? 0 : BUTTON_ICON + 4);
+    }
+
+    private static final int BUTTON_ICON = 9;
 
     /** 输入框的框(原型 .summon .field),样子见 {@link NumenStyle#fieldFrame};聚焦与否走过渡。 */
     public static void fieldBox(Frame f, String key, int x, int y, int w, int h, boolean focused) {

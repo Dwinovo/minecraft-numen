@@ -111,6 +111,11 @@ public final class NumenStyle {
         s.roundRect(x, y, w, h, R_CONTROL, 0, mixColor(rest, focus, k), hp);
     }
 
+    /** 一组行的框(原型的 .grp):没有底、一圈发丝线,控件那一档的圆角。 */
+    public static void group(IDrawSurface s, int x, int y, int w, int h, int line) {
+        s.roundRect(x, y, w, h, R_CONTROL, 0, line, s.hairline());
+    }
+
     /** 浮起来的面(对话框的卡、右键菜单、下拉的弹层、选择面板):不透明的底、一圈发丝线,面那一档的圆角。 */
     public static void surface(IDrawSurface s, int x, int y, int w, int h, int fill, int border) {
         s.roundRect(x, y, w, h, R_SURFACE, fill, border, s.hairline());

@@ -236,7 +236,7 @@ public final class SetupPage {
             int right = x + w - 8;
             PageKit.primary(frame, "save", right - FOOT_BTN_W, bodyBottom + 7, FOOT_BTN_W, 22,
                     I18n.get(ModLanguageData.Keys.GUI_SETTINGS_SAVE), true, this::submit);
-            PageKit.button(frame, "cancel", right - FOOT_BTN_W * 2 - 5, bodyBottom + 7, FOOT_BTN_W, 22,
+            PageKit.button(frame, "cancel", right - FOOT_BTN_W * 2 - 5, bodyBottom + 7, FOOT_BTN_W, 22, null,
                     I18n.get(ModLanguageData.Keys.GUI_SETTINGS_CANCEL), host::onCancel);
         }
         if (menuT.at(now) > 0.01f && menuItem != null) drawMenu(s, pal, x, y, w, h, hp, now);
@@ -394,7 +394,7 @@ public final class SetupPage {
         Map<Object, String> modes = rows.choices(Item.MODE);
         List<Object> values = new ArrayList<>(modes.keySet());
         y += PageKit.segmentRow(frame, "body:mode", x, y, w, SetupRows.label(Item.MODE), new ArrayList<>(modes.values()),
-                values.indexOf(rows.draft().value(Item.MODE)), true, I18n.get(ModLanguageData.Keys.SETUP_MODE_LOCKED),
+                null, values.indexOf(rows.draft().value(Item.MODE)), true, I18n.get(ModLanguageData.Keys.SETUP_MODE_LOCKED),
                 host.canChooseMode() ? i -> rows.draft().set(Item.MODE, values.get(i)) : null);
         PageKit.groupFrame(frame, x, top, w, y - top);
         return y;

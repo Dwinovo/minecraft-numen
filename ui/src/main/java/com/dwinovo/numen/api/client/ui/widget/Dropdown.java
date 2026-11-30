@@ -144,20 +144,20 @@ public final class Dropdown extends Widget implements UiRoot.Overlay {
         s.drawIcon(open ? "chevron-up" : "down", x + w - CHEVRON - 4, y + (h - CHEVRON) / 2f, CHEVRON, c.textMuted());
     }
 
-    /** 选择行:整行浅底随悬停收放,左标签、右当前值。 */
+    /** 选择行(原型组里的下拉那一行):整行一层淡底随悬停收放,左标签,右边是当前值(次级色)与箭头。 */
     private void renderRow(IDrawSurface s, NumenTheme.Colors c, int mouseX, int mouseY) {
         if (enabled && hoverT > 0.01f) {
-            int overlay = ((int) (((c.hover() >>> 24) & 0xFF) * hoverT) << 24) | (c.hover() & 0xFFFFFF);
-            s.fillRect(x, y, w, h, overlay);
+            s.fillRect(x, y, w, h, com.dwinovo.numen.api.client.ui.PanelPalette.fade(c.sectionBg(), hoverT));
         }
         int ty = y + (h - s.lineHeight()) / 2 + 1;
         s.drawText(rowLabel, x + rowInset, ty, c.textPrimary(), false);
-        int valueRight = x + w - rowInset;
+        int chevronX = x + w - rowInset - CHEVRON;
+        s.drawIcon(open ? "chevron-up" : "down", chevronX, y + (h - CHEVRON) / 2f, CHEVRON, c.textMuted());
+        int valueRight = chevronX - 4;
         int room = valueRight - (x + rowInset) - s.textWidth(rowLabel) - 8;
         boolean none = items.isEmpty() && emptyText != null;
-        String value = com.dwinovo.numen.api.client.ui.TextClip.fit(s, none ? emptyText : selectedItem(), Math.max(0, room));
-        int color = none ? c.warning()
-                : !enabled ? c.textMuted() : c.accent();
+        String value = TextClip.fit(s, none ? emptyText : selectedItem(), Math.max(0, room));
+        int color = none ? c.warning() : enabled ? c.textSecondary() : c.textMuted();
         s.drawText(value, valueRight - s.textWidth(value), ty, color, false);
     }
 

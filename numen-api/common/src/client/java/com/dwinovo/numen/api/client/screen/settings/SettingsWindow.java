@@ -3,12 +3,12 @@ package com.dwinovo.numen.api.client.screen.settings;
 import com.dwinovo.numen.api.client.data.ClientPrefs;
 import com.dwinovo.numen.api.client.screen.UiTheme;
 import com.dwinovo.numen.api.client.ui.IDrawSurface;
-import com.dwinovo.numen.api.client.ui.NumenStyle;
 import com.dwinovo.numen.api.client.ui.PanelPalette;
 import com.dwinovo.numen.api.client.ui.frame.Frame;
 import com.dwinovo.numen.api.client.ui.mc.McDrawSurface;
 import com.dwinovo.numen.api.client.ui.mc.Scissors;
 import com.dwinovo.numen.api.client.ui.page.PageStack;
+import com.dwinovo.numen.api.client.ui.part.PageKit;
 import com.dwinovo.numen.api.client.ui.part.SideNav;
 import com.dwinovo.numen.api.client.ui.widget.DialogBox;
 import net.minecraft.client.gui.Font;
@@ -72,18 +72,18 @@ public final class SettingsWindow {
                     new Section("persona", "person", PersonaSection::new),
                     new Section(SKILLS, "book", SkillsSection::new),
                     new Section(VOICE, "wave", VoiceSection::new)),
-            List.of(new Section(PERMISSION, "shield", PanelSections.Permission::new),
+            List.of(new Section(PERMISSION, "shield", PermissionSection::new),
                     new Section("mcp", "plug", McpSection::new),
                     new Section("plugins", "puzzle", PluginsSection::new),
-                    new Section("brain", "robot", PanelSections.Brain::new)),
-            List.of(new Section("stt", "mic", PanelSections.Stt::new),
-                    new Section("theme", "half", PanelSections.Theme::new)));
+                    new Section("brain", "robot", BrainSection::new)),
+            List.of(new Section("stt", "mic", SttSection::new),
+                    new Section("theme", "half", ThemeSection::new)));
 
     /** 窗口离面板的边:左右、上下。 */
     private static final int INSET_X = 12;
     private static final int INSET_Y = 9;
     /** 右上角图标钮的边长,与它离窗口右上角的距离。 */
-    private static final int BUTTON = 18;
+    private static final int BUTTON = PageKit.ICON_BUTTON;
     private static final int BUTTON_INSET = 5;
 
     private final Screen screen;
@@ -222,24 +222,15 @@ public final class SettingsWindow {
         nav.render(frame, net.minecraft.client.resources.language.I18n.get("numen.tab.settings"), groups(), current,
                 x(), y(), SideNav.WIDTH, h(), this::select);
         int bx = x() + w() - BUTTON_INSET - BUTTON, by = y() + BUTTON_INSET;
-        iconButton("win:close", "x", bx, by, screen::close, null);
+        PageKit.iconButton(frame, "win:close", bx, by, "x", null, screen::close);
         var action = stack.top() instanceof SettingsPage top ? top.headerAction() : null;
         if (action != null) {
-            iconButton("win:action", action.icon(), bx - BUTTON - 3, by, action.run(), action.tooltip());
+            PageKit.iconButton(frame, "win:action", bx - BUTTON - 3, by, action.icon(), action.tooltip(), action.run());
         }
         g.disableScissor();
         s.popAlpha();
         String tip = frame.tipAt(mx, my);
         if (tip != null) screen.tip(List.of(Component.literal(tip)), mouseX, mouseY);
-    }
-
-    /** 页头里的图标钮(原型的 .sbtn):18 的格,指着时一层 s1、图标亮一档。 */
-    private void iconButton(String key, String icon, int bx, int by, Runnable run, String tip) {
-        PanelPalette pal = frame.pal();
-        float hv = frame.hover(key, frame.over(bx, by, BUTTON, BUTTON));
-        frame.surface().roundRect(bx, by, BUTTON, BUTTON, NumenStyle.R_BUTTON, PanelPalette.fade(pal.s1(), hv), 0, 0f);
-        frame.icon(icon, bx + 4, by + 4, 10, NumenStyle.mixColor(pal.text2(), pal.text(), hv), 0f);
-        frame.hit(bx, by, BUTTON, BUTTON, run, tip);
     }
 
     // ---- 事件:先是窗口自己登记的(分区列、图标钮、页头的返回),再是栈顶那一页 ----
