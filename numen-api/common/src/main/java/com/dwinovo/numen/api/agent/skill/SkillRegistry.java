@@ -3,6 +3,7 @@ package com.dwinovo.numen.api.agent.skill;
 import com.dwinovo.numen.api.Constants;
 import com.dwinovo.numen.api.agent.prompt.NumenPrompts;
 import com.dwinovo.numen.api.library.EntryId;
+import com.dwinovo.numen.api.library.FrontMatter;
 import com.dwinovo.numen.api.library.Library;
 import com.dwinovo.numen.api.library.LibraryKind;
 
@@ -252,7 +253,7 @@ public final class SkillRegistry {
      * 把 {@code SKILL.md} 的文字解析成 {@link SkillInfo};没有 {@code name:} 就是 {@code null}。
      */
     private static SkillInfo parse(String raw, Path location) {
-        SkillMarkdown.Parsed parsed = SkillMarkdown.parse(raw);
+        FrontMatter.Parsed parsed = FrontMatter.parse(raw);
         String name = parsed.frontmatter().get("name");
         if (name == null || name.isBlank()) return null;
         String description = parsed.frontmatter().get("description");

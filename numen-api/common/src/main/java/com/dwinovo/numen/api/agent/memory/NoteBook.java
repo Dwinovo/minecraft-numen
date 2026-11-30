@@ -5,7 +5,7 @@ import com.dwinovo.numen.api.home.Home;
 import com.dwinovo.numen.api.store.Io;
 import com.dwinovo.numen.api.store.Atomic;
 import com.dwinovo.numen.api.store.StoreException;
-import com.dwinovo.numen.api.agent.skill.SkillMarkdown;
+import com.dwinovo.numen.api.library.FrontMatter;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -238,7 +238,7 @@ public final class NoteBook {
         String stem = p.getFileName().toString();
         stem = stem.substring(0, stem.length() - ".md".length());
         try {
-            SkillMarkdown.Parsed parsed = SkillMarkdown.parse(
+            FrontMatter.Parsed parsed = FrontMatter.parse(
                     Files.readString(p, StandardCharsets.UTF_8));
             String description = parsed.frontmatter().get("description");
             if (description == null || description.isBlank()) {
