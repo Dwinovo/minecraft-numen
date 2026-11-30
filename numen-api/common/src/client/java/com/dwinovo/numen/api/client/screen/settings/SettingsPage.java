@@ -41,7 +41,7 @@ abstract class SettingsPage implements Page {
         /** 右边推进一页(表单、详情)。 */
         void push(SettingsPage page);
 
-        /** 右边退一页。 */
+        /** 右边退一页;已经在最底下那一页就关掉窗口。 */
         void pop();
     }
 

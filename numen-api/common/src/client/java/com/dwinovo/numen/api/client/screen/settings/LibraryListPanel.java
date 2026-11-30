@@ -128,6 +128,15 @@ public final class LibraryListPanel<T> {
 
     private RowIcon<T> rowIcon;
     private int rowIconSize;
+
+    /** 可选的行尾自绘(技能库里带着它的同伴的脸):从右缘 {@code right} 往左画,行的竖直中线在 {@code cy};返回画了多宽。 */
+    public interface RowTail<T> {
+        int draw(IDrawSurface s, T item, int right, int cy);
+    }
+
+    private RowTail<T> rowTail;
+    /** 点一行进它的下一页(技能的详情);有它时点行不是"编辑",右键菜单里也没有"编辑"。 */
+    private Consumer<T> onOpen;
     /** 行内开关的滑动动画:一次只翻一行,记住它并逐帧趋近(其余行取静态位置)。
      *  行控件实例进不了 ListView 的渲染回调,动画状态只能由面板自己拿着。 */
     private int animRow = -1;
@@ -219,6 +228,18 @@ public final class LibraryListPanel<T> {
         if (row < 0 || row >= lines.size() || !list.contains(mx, my) || !lines.get(row).live()) return null;
         if (toggleOn != null && mx - list.x() >= listW - TOGGLE_ZONE) return null;
         return lines.get(row).item();
+    }
+
+    /** 点一行进它的下一页(行尾一枚 ›)。 */
+    public LibraryListPanel<T> withOpen(Consumer<T> open) {
+        this.onOpen = open;
+        return this;
+    }
+
+    /** 行尾自绘的一截(在开关、勾的左边)。 */
+    public LibraryListPanel<T> withRowTail(RowTail<T> tail) {
+        this.rowTail = tail;
+        return this;
     }
 
     /** 行首图标列(条目自绘,如皮肤脸);行内容右移让位。 */
@@ -462,7 +483,7 @@ public final class LibraryListPanel<T> {
         return switch (line.kind()) {
             case SWITCH -> SWITCH_H + SWITCH_GAP;
             case HEADING -> HEADING_H;
-            case ITEM -> ITEM_H;
+            case ITEM -> rowOf.apply(line.item()).meta() == null ? ADD_H : ITEM_H;   // 没有说明的条目是一行字
             case ADD -> ADD_H;
             case ABOUT -> ABOUT_TOP + aboutLines(line.key()).size() * ABOUT_LINE_H + ABOUT_BOTTOM;
         };
@@ -564,8 +585,22 @@ public final class LibraryListPanel<T> {
             s.drawIcon(Sprites.CHECK, tail - ICON, ry + (rh - ICON) / 2f, ICON, c.accent());
             tail -= ICON + TAIL_GAP;
         }
+        if (onOpen != null) {
+            // 点了会进下一页的行:行尾一枚淡的 ›
+            s.drawIcon("right", tail - ICON, ry + (rh - ICON) / 2f, ICON, c.textMuted());
+            tail -= ICON + TAIL_GAP;
+        }
+        if (rowTail != null) {
+            int used = rowTail.draw(s, e, tail, ry + rh / 2);
+            if (used > 0) tail -= used + TAIL_GAP;
+        }
         int textW = tail - tx;
-        s.drawText(TextClip.fit(s, row.name() == null ? "" : row.name(), textW), tx, ry + 5, c.textPrimary(), false);
+        String name = TextClip.fit(s, row.name() == null ? "" : row.name(), textW);
+        if (row.meta() == null) {
+            s.drawText(name, tx, ry + (rh - 8) / 2 + 1, c.textPrimary(), false);
+            return;
+        }
+        s.drawText(name, tx, ry + 5, c.textPrimary(), false);
         s.drawText(TextClip.fit(s, row.meta(), textW), tx, ry + 16, row.metaDanger() ? c.danger() : c.textMuted(), false);
     }
 
@@ -601,7 +636,8 @@ public final class LibraryListPanel<T> {
             toggleFlip.accept(e);
             return true;
         }
-        if (onEdit != null) onEdit.accept(e);
+        if (onOpen != null) onOpen.accept(e);
+        else if (onEdit != null) onEdit.accept(e);
         return true;
     }
 

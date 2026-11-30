@@ -62,6 +62,7 @@ public final class SettingsWindow {
     /** 一个分区:标识、左边那一列里的图标、怎么建它的页(名字由页自己说)。 */
     private record Section(String id, String icon, Function<SettingsPage.Host, SectionPage> make) {}
 
+    public static final String SKILLS = "skills";
     public static final String VOICE = "voice";
     public static final String PERMISSION = "permission";
 
@@ -69,7 +70,7 @@ public final class SettingsWindow {
     private static final List<List<Section>> GROUPS = List.of(
             List.of(new Section("provider", "spark", ProviderSection::new),
                     new Section("persona", "person", PersonaSection::new),
-                    new Section("skills", "book", SkillsSection::new),
+                    new Section(SKILLS, "book", SkillsSection::new),
                     new Section(VOICE, "wave", VoiceSection::new)),
             List.of(new Section(PERMISSION, "shield", PanelSections.Permission::new),
                     new Section("mcp", "plug", McpSection::new),
@@ -116,6 +117,7 @@ public final class SettingsWindow {
 
         @Override public void pop() {
             if (stack.pop()) screen.rebuild();
+            else screen.close();
         }
     };
 
@@ -181,6 +183,14 @@ public final class SettingsWindow {
 
     public void hide() {
         box.hide();
+    }
+
+    /** 开在她的技能页上(从编辑同伴页的"技能"进来):关掉窗口就回到来的那一页。 */
+    public void showSkillsOf(UUID her) {
+        box.show();
+        current = SKILLS;
+        stack.reset(new HerSkillsPage(host, her));
+        screen.rebuild();
     }
 
     /** 推进出没的过渡;返回 {@code false} = 已经关完,这一帧不用画。 */

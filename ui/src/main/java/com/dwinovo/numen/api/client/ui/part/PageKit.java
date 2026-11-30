@@ -5,6 +5,7 @@ import com.dwinovo.numen.api.client.ui.NumenStyle;
 import com.dwinovo.numen.api.client.ui.PanelPalette;
 import com.dwinovo.numen.api.client.ui.TextClip;
 import com.dwinovo.numen.api.client.ui.frame.Frame;
+import com.dwinovo.numen.api.client.ui.widget.Toggle;
 
 /**
  * 整页(设置、召唤)共用的零件,照原型的 {@code .phead}、{@code .grp}、{@code .li}:页头是一个 18 的返回钮加"上一页 › 这一页"的面包屑,
@@ -157,6 +158,50 @@ public final class PageKit {
         if (ds != null) f.text(TextClip.fit(s, ds, room), tx, ly + LINE_H, pal.text3());
         f.hit(x, y, w, h, run);
         return h;
+    }
+
+    /**
+     * 一行开关:名字(可选的小字说明)在左,行尾一个开关(原型的 .tog);{@code lead} 是名字左边留给调用方画东西的宽(一张脸),
+     * 不留是 0。整行可点;{@code tip} 是指着这一行时说的话(没有是 {@code null})。{@code first} 为假时顶上一道发丝线。返回这一行的高。
+     */
+    public static int toggleRow(Frame f, String key, int x, int y, int w, int lead, String label, String ds, boolean on,
+                                boolean first, String tip, Runnable run) {
+        IDrawSurface s = f.surface();
+        PanelPalette pal = f.pal();
+        int h = ds == null ? ROW_H : ROW_DS_H;
+        float hv = f.hover(key, f.over(x, y, w, h));
+        s.roundRect(x, y, w, h, 0f, PanelPalette.fade(pal.s1(), hv), 0, 0f);
+        if (!first) s.roundRect(x, y, w, f.hairline(), 0f, pal.s3(), 0, 0f);
+        float knob = f.anim(key + ":knob", on ? 1f : 0f, com.dwinovo.numen.api.client.ui.Ease.T1, com.dwinovo.numen.api.client.ui.Tween.Curve.SHEET);
+        int tx = x + w - ROW_PAD_X - Toggle.W;
+        Toggle.paint(s, pal.s3(), pal.text(), pal.solid(), tx, y + (h - Toggle.H) / 2, knob, true);
+        int lx = x + ROW_PAD_X + (lead > 0 ? lead + 6 : 0), room = Math.max(8, tx - 6 - lx);
+        int ly = ds == null ? y + (h - 8) / 2 + 1 : y + 4 + 1;
+        f.text(TextClip.fit(s, label, room), lx, ly, pal.text());
+        if (ds != null) f.text(TextClip.fit(s, ds, room), lx, ly + LINE_H, pal.text3());
+        f.hit(x, y, w, h, run, tip);
+        return h;
+    }
+
+    /** 一段折行的字(说明、组下面的灰字):每行 11 高。返回它占的高。 */
+    public static int paragraph(Frame f, int x, int y, int w, String text, int argb) {
+        java.util.List<String> lines = com.dwinovo.numen.api.client.ui.TextWrap.wrap(text, w, f.surface()::textWidth, 0);
+        for (int i = 0; i < lines.size(); i++) {
+            f.text(lines.get(i), x, y + 1 + i * LINE_H, argb);
+        }
+        return lines.size() * LINE_H;
+    }
+
+    /** 行里的小钮(原型的 .btn.sm.gh):没有底,指着时一层 s1。{@code right} 是它的右缘;返回它的宽。 */
+    public static int smallButton(Frame f, String key, int right, int y, int rowH, String label, Runnable run) {
+        IDrawSurface s = f.surface();
+        PanelPalette pal = f.pal();
+        int bw = s.textWidth(label) + 14, bh = 16, bx = right - bw, by = y + (rowH - bh) / 2;
+        float hv = f.hover(key, f.over(bx, by, bw, bh));
+        s.roundRect(bx, by, bw, bh, NumenStyle.R_BUTTON, PanelPalette.fade(pal.s1(), hv), 0, 0f);
+        f.text(label, bx + 7, by + (bh - 8) / 2 + 1, NumenStyle.mixColor(pal.text2(), pal.text(), hv));
+        f.hit(bx, by, bw, bh, run);
+        return bw;
     }
 
     // ---- 钮 ----

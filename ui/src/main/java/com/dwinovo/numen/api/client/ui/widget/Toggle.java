@@ -45,11 +45,19 @@ public final class Toggle extends Widget {
 
     /** 画一个开关:左上角在 {@code (tx, ty)},{@code knob} 0(关)~1(开)是钮的位置,轨与钮的颜色跟着它走。 */
     public static void paint(IDrawSurface s, NumenTheme.Colors c, int tx, int ty, float knob, boolean enabled) {
+        paint(s, c.divider(), c.textPrimary(), c.panelBg(), tx, ty, knob, enabled);
+    }
+
+    /**
+     * 同一个开关,颜色直接给:{@code off} 是关着的轨(也是关着时钮外那一圈),{@code on} 是开着的轨,{@code face} 是钮。
+     * 控件给的是它那套颜色,零件给的是调色表里的 s3、正文色、面板色。
+     */
+    public static void paint(IDrawSurface s, int off, int on, int face, int tx, int ty, float knob, boolean enabled) {
         if (!enabled) s.pushAlpha(0.4f);
-        s.roundRect(tx, ty, W, H, H / 2f, NumenStyle.mixColor(c.divider(), c.textPrimary(), knob), 0, 0f);
+        s.roundRect(tx, ty, W, H, H / 2f, NumenStyle.mixColor(off, on, knob), 0, 0f);
         float pad = (H - KNOB) / 2f;
-        int ring = PanelPalette.fade(c.divider(), 1f - knob);
-        s.roundRect(tx + pad + (W - KNOB - 2 * pad) * knob, ty + pad, KNOB, KNOB, KNOB / 2f, c.panelBg(), ring, s.hairline());
+        int ring = PanelPalette.fade(off, 1f - knob);
+        s.roundRect(tx + pad + (W - KNOB - 2 * pad) * knob, ty + pad, KNOB, KNOB, KNOB / 2f, face, ring, s.hairline());
         if (!enabled) s.popAlpha();
     }
 
