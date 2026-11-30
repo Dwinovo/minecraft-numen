@@ -5,8 +5,6 @@ import com.dwinovo.numen.api.library.FrontMatter;
 import com.dwinovo.numen.api.library.Library;
 import com.dwinovo.numen.api.library.LibraryKind;
 
-import java.util.List;
-
 /**
  * 主人的人设库:库的一种({@link #KIND}),<b>一个 .md 文件就是一个人设</b>——{@code persona/<命名空间>/<名字>.md}。
  * 开头可以有一段和 {@code SKILL.md} 同一种写法的元信息,{@code name:} 是给人看的名字({@link com.dwinovo.numen.api.library.EntryName});
@@ -30,28 +28,10 @@ public final class PersonaLibrary {
         this.library = library;
     }
 
-    /** 重扫目录——外部编辑器的修改在这里读到。 */
-    public void reload() {
-        library.reload();
-    }
-
-    /** 此刻在用的人设(没关掉的、有正文的)。 */
-    public List<Persona> list() {
-        return library.active().stream().map(PersonaLibrary::persona).filter(p -> !p.text().isEmpty()).toList();
-    }
-
     /** 叫这个 id、此刻在用的人设;没有、被关掉或没有正文是 {@code null}。 */
     public Persona get(String id) {
         Library.Entry entry = library.find(EntryId.parse(id));
         return entry == null || persona(entry).text().isEmpty() ? null : persona(entry);
-    }
-
-    /** 删人设文件。绑定跟着同伴走,这里不管;在用的同伴回落兜底快照,不会失忆。 */
-    public void remove(String id) {
-        EntryId entry = EntryId.parse(id);
-        if (entry != null) {
-            library.shelf().delete(entry);
-        }
     }
 
     private static Persona persona(Library.Entry entry) {
