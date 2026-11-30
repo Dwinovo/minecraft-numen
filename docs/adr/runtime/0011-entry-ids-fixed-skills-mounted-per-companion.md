@@ -95,11 +95,14 @@
 - **名字和文件名一样就不写进文件。** 随模组带来的条目只改了正文、没改名时,文件里不多出一项,同步清单照旧按"改没改过"算。名字住在哪看带名字的文件是什么写法
   (`.md` 是元信息的 `name:`,`.json` 是 `"name"`,别的写法没有名字这一项),只在 `EntryName` 一处。
 - **接进来的 MCP 服务器**:给人看的名字进了条目文件;她看到的工具名前缀仍取文件名(id 的名字),改名不改她手里的工具名。连上、断开改写条目时名字留着。
-- **技能的行不带开关。** 库协议的技能表不再有 `enabled`;更新前偏好里关掉的技能,开关记录留在偏好里,没有谁再读它。
+- **按同伴挂的库没有开关。** 一种库有 `Mount` 用它(`Mount.chosenPerCompanion`),库协议就不收它的开关、行上不带 `enabled`;更新前偏好里关掉的技能,
+  开关记录留在偏好里,没有谁再读它。
+- **存 `.md` 条目只动名字那一项**:元信息里别的键(玩家手写或下载来的 `description:`、`author:`)原样、按次序留下。
+- **读名字与技能正文不碰盘**:目录型条目的货架扫的时候把 `SKILL.md` 读进内存(和文件型条目带着正文一样),名字与技能都从这一份解析;目录里的其余文件用到时才读。
 - **随来源同步的那几种由 `ClientMachine.libraries` 一处定**(哪几种库、哪些来源、`ClientMods.present` 筛掉这台没装目标模组的来源);GameTest、端到端与评测的主人客户端
   用的是同一个方法。
 - **技能读起来不再等答复**:正文与附属文件都在本机,`SkillRegistry` 与 `Skill` 工具当场答。
-- **删掉的**:`Bound`、`CompanionState.Binding`、`LibraryDesk` 的 `renamed` 回调与 `rebind`、`LoopHost#repoint`、`PersonaLibrary` 的 `create`/`update`(没有调用方,库协议是唯一的写口)、
+- **删掉的**:`Bound`、`CompanionState.Binding`、`LibraryDesk` 的 `renamed` 回调与 `rebind`、`LoopHost#repoint`、`PersonaLibrary` 的 `create`/`update`/`list`/`reload`/`remove`(没有调用方,库协议是唯一的写口)、
   `BundledSkills`、`SkillRegistry.Bundled` 与 `bundled` 名字空间、`SeatSources`、座位上的 `skill/read`(`SeatClient#skill`/`#skillFile`)、目录里的 `skills`、
   `ClientLibraries#skillsOf`;语言键 `numen.setup.bound_by`、`numen.setup.bound_by_tip`、`numen.setup.bound_by_unheard`、`numen.profile.voice_unheard`。协议版本 13 → 14。
 - 没对着哪一只同伴时(设置不是从某只同伴打开的、会话没有单一的主),技能面板与设置里的技能页只列不拨。
