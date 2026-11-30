@@ -1,6 +1,5 @@
 package com.dwinovo.numen.api.mind;
 
-import com.dwinovo.numen.api.agent.catalog.ThinkingLevel;
 import com.dwinovo.numen.api.agent.inbox.EventQueue;
 import com.dwinovo.numen.api.agent.loop.Cause;
 import com.dwinovo.numen.api.agent.loop.Hold;
@@ -33,7 +32,6 @@ import java.util.Map;
  * @param messages        她此刻的上下文里有几条消息
  * @param bindings        她绑着的那几项(档案、人设、声线)各是哪一条;没绑的不在表里。声线由客户端据此朗读
  * @param mounted         她挂着的那几种各是哪几条(技能);界面据此画开关,库里找不到的标缺失
- * @param thinking        她的思考档位(她自己的,界面据此点亮档位点)
  * @param skinId          她穿着的皮肤(签名缓存里的引用);默认皮肤是 {@code null}
  */
 public record CompanionState(Phase phase, Hold hold, Cause holdReason, boolean bodyTaskRunning,
@@ -41,7 +39,7 @@ public record CompanionState(Phase phase, Hold hold, Cause holdReason, boolean b
                              String compactProblem, String clearProblem, JsonObject goal,
                              long totalTokens, Usage usageSum, Usage usageLast, long wastedTokens, int wasteCount,
                              int contextPercent, int window, Map<Slot, EntryId> bindings, Map<Mount, List<EntryId>> mounted,
-                             ThinkingLevel thinking, String skinId, String conversation, List<String> outstanding, int messages) {
+                             String skinId, String conversation, List<String> outstanding, int messages) {
 
     public CompanionState {
         queued = List.copyOf(queued);
@@ -67,7 +65,7 @@ public record CompanionState(Phase phase, Hold hold, Cause holdReason, boolean b
     /** 还没听说过她的任何事时的样子:闲着,什么都没排,没有目标。 */
     public static CompanionState idle() {
         return new CompanionState(null, null, null, false, null, 0.0, List.of(), null, null, null, 0, Usage.ZERO,
-                Usage.ZERO, 0, 0, 0, 0, Map.of(), Map.of(), ThinkingLevel.AUTO, null, null, List.of(), 0);
+                Usage.ZERO, 0, 0, 0, 0, Map.of(), Map.of(), null, null, List.of(), 0);
     }
 
     /** 停止键此刻有东西可停:在干活,或者排着主人的指令。 */
@@ -120,7 +118,6 @@ public record CompanionState(Phase phase, Hold hold, Cause holdReason, boolean b
         JsonObject mounts = new JsonObject();
         mounted.forEach((mount, ids) -> mounts.add(mount.wire(), strings(ids.stream().map(EntryId::toString).toList())));
         o.add("mounted", mounts);
-        o.addProperty("thinking", thinking.id());
         put(o, "skinId", skinId);
         put(o, "conversation", conversation);
         o.add("outstanding", strings(outstanding));
@@ -151,7 +148,7 @@ public record CompanionState(Phase phase, Hold hold, Cause holdReason, boolean b
                 longOf(o, "totalTokens"), usage(o.getAsJsonObject("usageSum")), usage(o.getAsJsonObject("usageLast")),
                 longOf(o, "wastedTokens"), (int) longOf(o, "wasteCount"), (int) longOf(o, "contextPercent"),
                 (int) longOf(o, "window"), bindings(o.get("bindings")), mounted(o.get("mounted")),
-                ThinkingLevel.byId(string(o, "thinking")), string(o, "skinId"), string(o, "conversation"),
+                string(o, "skinId"), string(o, "conversation"),
                 list(o.get("outstanding")), (int) longOf(o, "messages"));
     }
 

@@ -14,7 +14,7 @@ import java.util.List;
 
 /**
  * 聊天页右边滑出来的资料面板,照原型的 {@code .pane}:大头像、名字、一行状态,下面一组行——人设、模型、声线、权限,各是标题加一行省略的值。
- * 点"模型"在原地展开她能用的模型与思考档位(换模型、换档位只在这里)。
+ * 点"模型"在原地展开她能用的模型档案(换模型只在这里;思考档位是档案的一项,在档案里选)。
  *
  * <p>开没开、宽度走到哪由拼页的那一边管({@link #width});模型列表展没展开是这块面板自己的事。
  */
@@ -27,28 +27,18 @@ public final class ProfilePane {
     /**
      * 她能用的一个模型。
      *
-     * @param logo 厂家标志的图标名;没有 = null
+     * @param detail 名字下面淡一些的一行(这份档案的思考档位);没有 = 空串
+     * @param logo   厂家标志的图标名;没有 = null
      */
-    public record Choice(String id, String name, String logo, boolean current) {}
-
-    /**
-     * 思考的一档。
-     *
-     * @param hollow 画成空心的圈("自动":不发任何思考参数,所以不是实心)
-     */
-    public record Step(String id, String label, boolean current, boolean hollow) {}
+    public record Choice(String id, String name, String detail, String logo, boolean current) {}
 
     /**
      * 她自己的那几行;群没有这一组。
      *
-     * @param model        "模型"那行的值(型号加当前档位)
-     * @param thinkWord    思考那一行左边的词
-     * @param thinkCurrent 当前档位的名字
-     * @param steps        她绑的这个型号提供的档位;不多于一档就不画思考那一行
+     * @param model "模型"那行的值(她用的档案,带着它的思考档位)
      */
     public record Details(String personaLabel, String persona, String modelLabel, String model, String voiceLabel, String voice,
-                          String permissionsLabel, String permissions, List<Choice> choices, String thinkWord,
-                          String thinkCurrent, List<Step> steps) {}
+                          String permissionsLabel, String permissions, List<Choice> choices) {}
 
     /**
      * @param key     这是谁的面板:头的动作、"模型"那行的换字过渡按它记
@@ -60,8 +50,6 @@ public final class ProfilePane {
         void close();
 
         void pickModel(String choiceId);
-
-        void pickThinking(String stepId);
 
         void voice();
 
@@ -115,7 +103,7 @@ public final class ProfilePane {
         f.popClip();
     }
 
-    /** 一组行:人设、模型(点开是模型列表与思考档位)、声线、权限。返回这一组下面的纵坐标。 */
+    /** 一组行:人设、模型(点开是模型列表)、声线、权限。返回这一组下面的纵坐标。 */
     private int rows(Frame f, Model m, int x, int y, int w, Listener on) {
         IDrawSurface s = f.surface();
         PanelPalette pal = f.pal();
@@ -124,11 +112,10 @@ public final class ProfilePane {
         // 展开的那一截:高度走 480,里面的东西的不透明度走 320(原型的 .coll)
         float models = f.anim("pane:models", modelsOpen ? 1f : 0f, Ease.T3, Tween.Curve.SHEET);
         float modelsFade = f.anim("pane:models:fade", modelsOpen ? 1f : 0f, Ease.T2, Tween.Curve.SHEET);
-        boolean thinks = d.steps().size() > 1;
-        // 模型名在放得下的宽度里折行(原型的 .pmi .nm),行高跟着字走;思考行的标签放不下也折
+        // 模型名在放得下的宽度里折行(原型的 .pmi .nm),行高跟着字走
         int itemW = w - 6;
-        int listH = 5 + (thinks ? thinkHeight(s, d, w) : 0);
-        for (Choice c : d.choices()) listH += choiceHeight(choiceLines(s, c, itemW));
+        int listH = 5;
+        for (Choice c : d.choices()) listH += choiceHeight(c, choiceLines(s, c, itemW));
         int unfolded = Math.round(listH * Ease.sheet(1f) * models);
         int total = ROW_H * 4 + unfolded;
         s.roundRect(x, y, w, total, 4f, pal.s1(), 0, 0f);
@@ -147,11 +134,10 @@ public final class ProfilePane {
             int ly = y + 2;
             for (Choice c : d.choices()) {
                 List<String> lines = choiceLines(s, c, itemW);
-                int rh = choiceHeight(lines);
+                int rh = choiceHeight(c, lines);
                 choice(f, c, lines, x + 3, ly, itemW, rh, modelsFade, on);
                 ly += rh;
             }
-            if (thinks) thinking(f, d, x, ly + 3, w, modelsFade, on);
             f.popClip();
             y += unfolded;
         }
@@ -186,15 +172,25 @@ public final class ProfilePane {
         }
     }
 
-    /** 模型名折成几行:图标、勾和内边距之外的宽度。 */
+    /** 一个模型的字放得下的宽度:图标、勾和内边距之外。 */
+    private static int choiceTextW(int rowW) {
+        return Math.max(8, rowW - 4 - 8 - 4 - 4 - 8 - 4);
+    }
+
+    /** 模型名折成几行。 */
     private static List<String> choiceLines(IDrawSurface s, Choice c, int rowW) {
-        List<String> lines = TextWrap.wrap(c.name(), Math.max(8, rowW - 4 - 8 - 4 - 4 - 8 - 4), s::textWidth, 0);
+        List<String> lines = TextWrap.wrap(c.name(), choiceTextW(rowW), s::textWidth, 0);
         return lines.isEmpty() ? List.of("") : lines;
     }
 
+    /** 这个模型一共几行字:名字的几行,加上有的话下面那一行。 */
+    private static int choiceRows(Choice c, List<String> lines) {
+        return lines.size() + (c.detail().isEmpty() ? 0 : 1);
+    }
+
     /** 原型的 .pmi:最矮 18;折行时是上下内边距 2、字的上下内边距 1、每行 10。 */
-    private static int choiceHeight(List<String> lines) {
-        return Math.max(18, 6 + lines.size() * 10);
+    private static int choiceHeight(Choice c, List<String> lines) {
+        return Math.max(18, 6 + choiceRows(c, lines) * 10);
     }
 
     private static void choice(Frame f, Choice c, List<String> lines, int x, int y, int w, int h, float fa, Listener on) {
@@ -203,90 +199,17 @@ public final class ProfilePane {
         float hv = f.hover("pane:pmi:" + c.id(), f.over(x, y, w, h));
         s.roundRect(x, y, w, h, 3f, PanelPalette.fade(pal.s1(), hv * fa), 0, 0f);
         int tx = x + 4;
-        int ty = NumenStyle.textTop(y, h, lines.size(), 10);   // 图标与对勾 8 见方,与第一行字的墨迹同高同位
+        int ty = NumenStyle.textTop(y, h, choiceRows(c, lines), 10);   // 图标与对勾 8 见方,与第一行字的墨迹同高同位
         if (c.logo() != null) f.icon(c.logo(), tx, ty, 8, PanelPalette.fade(c.current() ? pal.text() : pal.text2(), fa), 0f);
         tx += 8 + 4;
         float onT = f.anim("pane:pmi:on:" + c.id(), c.current() ? 1f : 0f, Ease.T1, Tween.Curve.SHEET);
         int nameColor = PanelPalette.fade(
                 NumenStyle.mixColor(NumenStyle.mixColor(pal.text2(), pal.text(), hv), pal.text(), onT), fa);
         for (int i = 0; i < lines.size(); i++) f.text(lines.get(i), tx, ty + i * 10, nameColor);
+        if (!c.detail().isEmpty()) {
+            f.text(TextClip.fit(s, c.detail(), choiceTextW(w)), tx, ty + lines.size() * 10, PanelPalette.fade(pal.text3(), fa));
+        }
         if (onT > 0.02f) f.icon("check", x + w - 4 - 8, ty, 8, PanelPalette.fade(pal.accent(), onT * fa), 0f);
-        f.hit(x, y, w, h, () -> on.pickModel(c.id()), c.name());
-    }
-
-    /**
-     * 思考行怎么排:标签与点并排、档名折到第二行、点掉到标签下面。原型的点最多五颗;加上"自动"那一圈之后"思考"这个词
-     * 自己就放不下与点并排,这时点排到下一行,不叠在字上。
-     */
-    private enum ThinkLayout { BESIDE, WRAPPED, STACKED }
-
-    private static ThinkLayout thinkLayout(IDrawSurface s, String word, String cur, int w, int boxW) {
-        int room = w - 14 - boxW - 4;
-        if (s.textWidth(word) > room) return ThinkLayout.STACKED;
-        return s.textWidth(word + " " + cur) <= room ? ThinkLayout.BESIDE : ThinkLayout.WRAPPED;
-    }
-
-    private static int thinkContentH(ThinkLayout mode) {
-        return switch (mode) {
-            case BESIDE -> 11;
-            case WRAPPED -> 22;
-            case STACKED -> 11 + 3 + 11;
-        };
-    }
-
-    private static int dotsWidth(int n) {
-        return n * 7 + (n - 1) * 2 + 6;
-    }
-
-    /** 思考行占的高度(含上面的发丝线):原型的 .pthink 上 4、下 5,内容取标签与点里高的那个。 */
-    private static int thinkHeight(IDrawSurface s, Details d, int w) {
-        return 11 + thinkContentH(thinkLayout(s, d.thinkWord(), d.thinkCurrent(), w, dotsWidth(d.steps().size())));
-    }
-
-    /**
-     * 思考档位:"思考"与一排点;当前档是一颗放大的实心点,空心的那一档画成一个圈。
-     */
-    private static void thinking(Frame f, Details d, int x, int y, int w, float fa, Listener on) {
-        IDrawSurface s = f.surface();
-        PanelPalette pal = f.pal();
-        float hp = f.hairline();
-        s.roundRect(x, y - 3, w, hp, 0f, PanelPalette.fade(pal.hair(), fa), 0, 0f);
-        List<Step> all = d.steps();
-        int dot = 7, gap = 2, padX = 3;
-        int boxW = dotsWidth(all.size()), boxH = 11;
-        // 原型的 .pthink:左边"思考 + 档名"、右边点,中间至少 4;放不下档名就折到第二行,两边竖向居中
-        String word = d.thinkWord(), cur = d.thinkCurrent();
-        ThinkLayout mode = thinkLayout(s, word, cur, w, boxW);
-        int labelH = mode == ThinkLayout.WRAPPED ? 22 : 11, contentH = thinkContentH(mode);
-        int ly = y + 4 + (mode == ThinkLayout.STACKED ? 0 : (contentH - labelH) / 2);
-        int lt = NumenStyle.textTop(ly, 11);   // 一行占 11 高
-        f.text(word, x + 7, lt, PanelPalette.fade(pal.text(), fa));
-        int curColor = PanelPalette.fade(pal.text3(), fa);
-        int afterWord = x + 7 + s.textWidth(word + " ");
-        switch (mode) {
-            case BESIDE -> f.text(cur, afterWord, lt, curColor);
-            case WRAPPED -> f.text(TextClip.fit(s, cur, w - 14 - boxW - 4), x + 7, lt + 11, curColor);
-            case STACKED -> f.text(TextClip.fit(s, cur, w - 14 - s.textWidth(word + " ")), afterWord, lt, curColor);
-        }
-        int bx = x + w - 7 - boxW, by = y + 4 + (mode == ThinkLayout.STACKED ? 11 + 3 : (contentH - boxH) / 2) + 1;
-        s.roundRect(bx, by, boxW, boxH, 6f, PanelPalette.fade(pal.s1(), fa), 0, 0f);
-        for (int i = 0; i < all.size(); i++) {
-            Step step = all.get(i);
-            int dx = bx + padX + i * (dot + gap), dy = by + (boxH - dot) / 2;
-            boolean hot = f.over(dx - 1, dy - 1, dot + 2, dot + 2);
-            // 原型的 .dt::after:宽高 3→7 走 320 毫秒的弹簧曲线(冲过 7 再回来),颜色走 160
-            float t = f.anim("pane:dot:" + step.id(), step.current() ? 1f : 0f, Ease.T2, Tween.Curve.SPRING);
-            float size = 3f + 4f * t;
-            float onC = f.anim("pane:dotc:" + step.id(), step.current() ? 1f : 0f, Ease.T1, Tween.Curve.SHEET);
-            int color = PanelPalette.fade(NumenStyle.mixColor(
-                    NumenStyle.mixColor(pal.text3(), pal.text2(), f.hover("pane:dh:" + step.id(), hot)), pal.text(), onC), fa);
-            float ox = dx + (dot - size) / 2f, oy = dy + (dot - size) / 2f;
-            if (step.hollow()) {
-                s.roundRect(ox, oy, size, size, size / 2f, 0, color, Math.max(hp, 1f));
-            } else {
-                s.roundRect(ox, oy, size, size, size / 2f, color, 0, 0f);
-            }
-            f.hit(dx - 1, dy - 1, dot + 2, dot + 2, () -> on.pickThinking(step.id()), step.label());
-        }
+        f.hit(x, y, w, h, () -> on.pickModel(c.id()), c.detail().isEmpty() ? c.name() : c.name() + " · " + c.detail());
     }
 }

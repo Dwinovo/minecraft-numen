@@ -1,6 +1,5 @@
 package com.dwinovo.numen.plugins.minecraft.gametest;
 
-import com.dwinovo.numen.api.agent.catalog.ThinkingLevel;
 import com.dwinovo.numen.api.agent.http.CancelToken;
 import com.dwinovo.numen.api.agent.llm.ConvoState;
 import com.dwinovo.numen.api.agent.llm.LlmEndpoint;
@@ -69,12 +68,12 @@ public class BrainGameTests {
         }
 
         @Override
-        public LlmEndpoint endpoint(com.dwinovo.numen.api.library.EntryId provider, ThinkingLevel level) {
+        public LlmEndpoint endpoint(com.dwinovo.numen.api.library.EntryId provider) {
             return LlmEndpoint.unresolved("");
         }
 
         @Override
-        public void ask(com.dwinovo.numen.api.library.EntryId provider, ThinkingLevel level, UUID companion, ModelRequest request, CancelToken cancel,
+        public void ask(com.dwinovo.numen.api.library.EntryId provider, UUID companion, ModelRequest request, CancelToken cancel,
                         Consumer<ModelPort.Delta> onDelta, Consumer<ModelOutcome> onDone) {
             asked.add(request);
             onDone.accept(replies.poll());

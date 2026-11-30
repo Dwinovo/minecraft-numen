@@ -1,6 +1,5 @@
 package com.dwinovo.numen.api.client.agent;
 
-import com.dwinovo.numen.api.agent.catalog.ThinkingLevel;
 import com.dwinovo.numen.api.agent.goal.GoalState;
 import com.dwinovo.numen.api.agent.loop.LoopStatus;
 import com.dwinovo.numen.api.agent.provider.Usage;
@@ -260,16 +259,6 @@ public final class CompanionView {
     /** 不再把她分享给这一位;被分享的人退出时 {@code person} 是他自己。 */
     public void unshare(UUID person) {
         NumenNetwork.sendToServer(OwnerInputPayload.of(new OwnerInput.Unshare(uuid, person)));
-    }
-
-    /** 她的思考档位。 */
-    public ThinkingLevel thinking() {
-        return state.thinking();
-    }
-
-    /** 换她的思考档位:和换绑定走同一条路,所有看着她的界面都跟着变。 */
-    public void setThinking(ThinkingLevel level) {
-        host.setThinking(level);
     }
 
     /** 她的大脑在这台电脑上:她是这台电脑上的玩家创建的。分享来的她只能看,挂技能这类改她的事办不了。 */

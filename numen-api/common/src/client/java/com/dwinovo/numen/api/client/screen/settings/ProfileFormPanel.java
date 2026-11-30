@@ -2,15 +2,18 @@ package com.dwinovo.numen.api.client.screen.settings;
 
 import com.dwinovo.numen.api.mind.LibraryDesk;
 import com.dwinovo.numen.api.agent.catalog.Api;
+import com.dwinovo.numen.api.agent.catalog.ThinkingLevel;
 import com.dwinovo.numen.api.agent.llm.ConnectionProfile;
 import com.dwinovo.numen.api.agent.llm.EndpointResolver;
 import com.dwinovo.numen.api.agent.llm.ProviderLibrary;
+import com.dwinovo.numen.api.agent.provider.ThinkingPlan;
 import com.dwinovo.numen.api.owner.Libraries;
 import com.dwinovo.numen.api.client.agent.CauseWords;
 import com.dwinovo.numen.api.client.agent.LatestReply;
 import com.dwinovo.numen.api.client.agent.ClientCompanions;
 import com.dwinovo.numen.api.client.agent.LibraryTables;
 import com.dwinovo.numen.api.client.agent.ClientLibraries;
+import com.dwinovo.numen.api.client.agent.ThinkingWords;
 import com.dwinovo.numen.api.client.ui.IDrawSurface;
 import com.dwinovo.numen.api.client.ui.NumenStyle;
 import com.dwinovo.numen.api.client.ui.NumenTheme;
@@ -61,6 +64,8 @@ public final class ProfileFormPanel {
         public String model = "";
         public String apiKey = "";
         public String baseUrl = "";
+        /** 思考档位;自动 = 没选。 */
+        public ThinkingLevel thinking = ThinkingLevel.AUTO;
         /** 上下文长度(tokens);空 = 按型号目录自动。 */
         public String ctx = "";
         public String proxy = "";
@@ -82,6 +87,7 @@ public final class ProfileFormPanel {
             d.model = nz(p.model());
             d.apiKey = nz(p.apiKey());
             d.baseUrl = nz(p.baseUrl());
+            d.thinking = p.thinking();
             d.ctx = p.ctx() > 0 ? String.valueOf(p.ctx()) : "";
             d.proxy = nz(p.proxy());
             d.protocol = nz(p.protocol());
@@ -94,7 +100,7 @@ public final class ProfileFormPanel {
         }
 
         public ConnectionProfile toProfile() {
-            return new ConnectionProfile(provider, protocol, model, apiKey, baseUrl, proxy,
+            return new ConnectionProfile(provider, protocol, model, apiKey, baseUrl, proxy, thinking,
                     parseCount(ctx), parseTemperature(temperature), parseCount(maxTokens), compat,
                     parseCount(reserveTokens), parseCount(keepRecentTokens));
         }
@@ -255,6 +261,20 @@ public final class ProfileFormPanel {
             ry += NumenStyle.ROW_PITCH;
         }
 
+        // 思考:型号加档位合起来才是"一个模型",所以紧跟在型号下面。列哪几档、每档右边的说明都来自草稿解析出的思考计划——
+        // 请求体写的也是它,选得到的每一档都真会改变请求;计划里只有自动(型号不支持、手填的型号、这个端点发不出)时整栏不出。
+        ClientLibraries.Preview preview = answer.preview();
+        if (preview != null && preview.steps().size() > 1) {
+            ThinkingPlan plan = preview.plan();
+            ry = label(x, ry, ModLanguageData.Keys.GUI_PROVIDERS_THINKING);
+            Dropdown thinking = ui.add(new Dropdown(plan.steps().stream().map(ThinkingWords::label).toList(),
+                    plan.steps().indexOf(plan.stepFor(draft.thinking)),
+                    i -> draft.thinking = plan.steps().get(i).level())
+                    .details(plan.steps().stream().map(s -> ThinkingWords.note(s.wire())).toList()));
+            thinking.setBounds(x, ry, w, NumenStyle.CONTROL_H);
+            ry += NumenStyle.ROW_PITCH;
+        }
+
         Label keyLabel = labelWidget(x, ry, ModLanguageData.Keys.GUI_SETTINGS_API_KEY);
         ry += NumenStyle.LABEL_PITCH;
         keyField = ui.add(new TextField(draft.apiKey, v -> draft.apiKey = v).masked(true)
@@ -348,7 +368,8 @@ public final class ProfileFormPanel {
 
     /**
      * 问服务端这份草稿解析成什么(和当前厂家有哪些型号)。只有会改变答案的几项变了才问:厂家、型号、协议、兼容项。
-     * key 与地址覆盖不带——答案与它们无关;上下文长度和思考档位是玩家在这一页上输入的,不用答案回头改写它们。
+     * key 与地址覆盖不带——答案与它们无关;上下文长度和选的思考档位是玩家在这一页上输入的,不用答案回头改写它们
+     * (选的那一档在计划里是哪一档,由这一页拿答案里的计划现问)。
      */
     private void ask() {
         String provider = nz(draft.provider);
@@ -479,6 +500,7 @@ public final class ProfileFormPanel {
         draft.compat = null;
         ClientLibraries.Vendor vendor = vendor(vendorId);
         draft.model = vendor == null ? "" : vendor.defaultModel();
+        draft.thinking = ThinkingLevel.AUTO;
         draft.baseUrl = "";
     }
 
@@ -594,6 +616,7 @@ public final class ProfileFormPanel {
         }, free, item -> {
             if (item.id().equals(draft.model)) return;
             draft.model = item.id();
+            draft.thinking = ThinkingLevel.AUTO;   // 各型号的档位不一样
             relayout();
         });
     }

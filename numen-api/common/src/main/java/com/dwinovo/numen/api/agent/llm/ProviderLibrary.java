@@ -18,7 +18,7 @@ import java.util.List;
  * 所以一条内置档案填上对应服务商的 key 就能用,jar 里永远没有 key。没填 key 的档案在第一次请求时给出一条诚实的错误
  * ({@code Mind.unavailable}),不退到别的档案。
  *
- * <p>档案只存玩家填的东西({@link ConnectionProfile});能力(上下文、思考档位、协议、缺省地址)一律经 {@link ModelCatalog}
+ * <p>档案只存玩家填的东西({@link ConnectionProfile},选的思考档位也在里面);能力(上下文、能选哪几档思考、协议、缺省地址)一律经 {@link ModelCatalog}
  * 解析到型号目录里查,档案、界面、压缩阈值、请求都从那一个解析结果取。
  *
  * <p>线程:大脑的线程。
@@ -69,14 +69,14 @@ public final class ProviderLibrary {
 
     /**
      * 把档案解析成发请求要的全部,原样,不兜底:没有这个 id → 缺地址缺 key 的端点,和没填完的档案一样给出诚实的错误。
-     * 代理是逐档案的(国内外站点常需不同的走线);留空跟随全局设置。思考档位是她自己的,由调用方给。
+     * 代理是逐档案的(国内外站点常需不同的走线);留空跟随全局设置。
      */
-    public LlmEndpoint resolve(String id, ThinkingLevel level) {
+    public LlmEndpoint resolve(String id) {
         Entry entry = get(id);
         if (entry == null) {
             return catalog.unresolved();
         }
-        return catalog.resolve(entry.profile().withApiKey(keys.find(entry.profile().provider())), level);
+        return catalog.resolve(entry.profile().withApiKey(keys.find(entry.profile().provider())));
     }
 
     /** 新建档案:只有名字必填,其余可以空。id 由名字清洗而来,重名自动加 _2 后缀;名字写进文件。 */
@@ -132,6 +132,7 @@ public final class ProviderLibrary {
         return new ConnectionProfile(
                 strOrNull(o, "provider"), strOrNull(o, "protocol"), strOrNull(o, "model"),
                 null, strOrNull(o, "base_url"), strOrNull(o, "proxy"),
+                ThinkingLevel.byId(strOrNull(o, "thinking")),
                 o.has("ctx") && o.get("ctx").isJsonPrimitive() ? o.get("ctx").getAsInt() : 0,
                 o.has("temperature") && o.get("temperature").isJsonPrimitive()
                         ? o.get("temperature").getAsDouble() : null,
@@ -151,6 +152,7 @@ public final class ProviderLibrary {
         if (nb(p.model())) o.addProperty("model", p.model());
         if (nb(p.baseUrl())) o.addProperty("base_url", p.baseUrl());
         if (nb(p.proxy())) o.addProperty("proxy", p.proxy());
+        if (p.thinking() != ThinkingLevel.AUTO) o.addProperty("thinking", p.thinking().id());
         if (p.ctx() > 0) o.addProperty("ctx", p.ctx());
         if (p.temperature() != null) o.addProperty("temperature", p.temperature());
         if (p.maxTokens() > 0) o.addProperty("max_tokens", p.maxTokens());

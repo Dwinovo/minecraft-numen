@@ -11,7 +11,6 @@ import com.dwinovo.numen.api.agent.llm.NumenLlmClient;
 import com.dwinovo.numen.api.agent.llm.ModelCatalog;
 import com.dwinovo.numen.api.agent.llm.ProviderLibrary;
 import com.dwinovo.numen.api.agent.loop.Cause;
-import com.dwinovo.numen.api.agent.provider.ThinkingPlan;
 import com.dwinovo.numen.api.mind.CompanionState;
 import com.dwinovo.numen.api.keys.Keys;
 import com.google.gson.JsonArray;
@@ -90,7 +89,7 @@ public final class ProviderForm {
         if (key.isBlank()) {
             return CompletableFuture.completedFuture(state(STATE_NEED_KEY));
         }
-        LlmEndpoint endpoint = catalog.resolve(profile.withApiKey(key), ThinkingLevel.AUTO);
+        LlmEndpoint endpoint = catalog.resolve(profile.withApiKey(key).withThinking(ThinkingLevel.AUTO));
         if (!endpoint.hasUrl()) {
             return CompletableFuture.completedFuture(state(STATE_NEED_URL));
         }
@@ -154,22 +153,12 @@ public final class ProviderForm {
 
     /** 草稿现在对应的端点,不含地址覆盖:目录给的缺省地址、型号能力、思考计划(每档实际会发什么)。 */
     private static JsonObject preview(ModelCatalog catalog, ConnectionProfile profile) {
-        LlmEndpoint endpoint = catalog.resolve(profile.withBaseUrl(""), ThinkingLevel.AUTO);
-        ThinkingPlan plan = endpoint.thinkingPlan();
+        LlmEndpoint endpoint = catalog.resolve(profile.withBaseUrl(""));
         JsonObject o = new JsonObject();
         o.addProperty("baseUrl", endpoint.baseUrl());
         o.addProperty("contextWindow", endpoint.contextWindow());
         JsonArray steps = new JsonArray();
-        for (ThinkingPlan.Step step : plan.steps()) {
-            JsonObject s = new JsonObject();
-            s.addProperty("level", step.level().id());
-            s.addProperty("wire", step.wire().kind().name());
-            if (step.wire().effort() != null) {
-                s.addProperty("effort", step.wire().effort());
-            }
-            s.addProperty("tokens", step.wire().tokens());
-            steps.add(s);
-        }
+        endpoint.thinkingPlan().steps().forEach(step -> steps.add(step.toJson()));
         o.add("steps", steps);
         return o;
     }

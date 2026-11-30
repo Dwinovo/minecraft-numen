@@ -118,7 +118,7 @@
   - `PageKit`:页头、组标题、组框、导航行、单选行、主按钮、输入框的框;面板的底、最外一圈发丝线、不透明度。
   - `Avatar`:带状态的头像(发灰、等你的圈、右上角的点)与不带状态的(胶囊里那颗);脸是屏幕层给的句柄 `Avatar.Face`,
     "用别的模组的样子还是皮肤脸"仍只在 `CompanionFace` 判断。
-  - `Rail`(会话列)、`NamePill`(名字胶囊与对话顶上的渐隐)、`ProfilePane`(资料面板,含模型列表与思考档位)。
+  - `Rail`(会话列)、`NamePill`(名字胶囊与对话顶上的渐隐)、`ProfilePane`(资料面板,含模型列表)。
   - `AskCards`(许可卡、提问卡,含卡里的输入框与键号)、`Composer`(输入行的框与右边那一格)、`CommandMenu`(命令补全菜单与它的进退场)。
 - 屏幕层:`ChatPage` 把会话、同伴、库里的数据翻译成 `Rail`/`NamePill`/`ProfilePane` 的记录,事件接回屏幕;`ChatCards` 把一张许可、一次提问
   翻译成 `AskCards` 的记录;`ChatInputBar` 管文字、命令补全、发送,框与菜单交给零件。`screen/PageKit`、`CommandPopup` 删了。

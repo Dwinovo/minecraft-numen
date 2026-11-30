@@ -139,17 +139,15 @@ class ChatPartsTest {
     private final ProfilePane.Listener paneEvents = new ProfilePane.Listener() {
         @Override public void close() { events.add("close"); }
         @Override public void pickModel(String choiceId) { events.add("model " + choiceId); }
-        @Override public void pickThinking(String stepId) { events.add("think " + stepId); }
         @Override public void voice() { events.add("voice"); }
         @Override public void permissions() { events.add("permissions"); }
     };
 
     private ProfilePane.Model pane() {
         return new ProfilePane.Model("a", her(), "Ember", "Online", new ProfilePane.Details(
-                "Persona", "None", "Model", "haiku · auto", "Voice", "None", "Permissions", "6 allow",
-                List.of(new ProfilePane.Choice("p1", "haiku", null, true), new ProfilePane.Choice("p2", "sonnet", null, false)),
-                "Thinking", "auto",
-                List.of(new ProfilePane.Step("auto", "Auto", true, true), new ProfilePane.Step("high", "High", false, false))),
+                "Persona", "None", "Model", "haiku", "Voice", "None", "Permissions", "6 allow",
+                List.of(new ProfilePane.Choice("p1", "haiku", "", null, true),
+                        new ProfilePane.Choice("p2", "sonnet", "High", null, false))),
                 "Close");
     }
 
@@ -167,7 +165,8 @@ class ChatPartsTest {
         assertTrue(frame.click(350, 180));   // 第二个模型
         assertTrue(frame.click(410, 10));    // 关闭
         assertEquals(List.of("voice", "model p2", "close"), events);
-        assertEquals("sonnet", frame.tipAt(350, 180));
+        assertEquals("sonnet · High", frame.tipAt(350, 180));
+        assertTrue(surface.texts.contains("High"), "a profile's thinking level sits under its name");
         assertEquals(0, surface.scissorDepth);
     }
 

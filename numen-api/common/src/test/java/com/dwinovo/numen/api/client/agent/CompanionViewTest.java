@@ -1,6 +1,5 @@
 package com.dwinovo.numen.api.client.agent;
 
-import com.dwinovo.numen.api.agent.catalog.ThinkingLevel;
 import com.dwinovo.numen.api.agent.goal.GoalState;
 import com.dwinovo.numen.api.agent.inbox.EventQueue;
 import com.dwinovo.numen.api.agent.llm.ConvoState;
@@ -35,7 +34,7 @@ class CompanionViewTest {
                 1500, new Usage(1, 2, 3, 4), new Usage(5, 6, 7, 8), 900, 2, 33, 64000,
                 Map.of(Slot.PERSONA, EntryId.mine("小焰"), Slot.PROVIDER, EntryId.mine("prov1")),
                 Map.of(com.dwinovo.numen.api.mind.Mount.SKILLS, List.of(EntryId.mine("钓鱼"))),
-                ThinkingLevel.AUTO, null, "G", outstanding, 12);
+                null, "G", outstanding, 12);
     }
 
     @Test

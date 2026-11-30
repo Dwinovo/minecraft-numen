@@ -1,6 +1,5 @@
 package com.dwinovo.numen.api.agent.llm;
 
-import com.dwinovo.numen.api.agent.catalog.ThinkingLevel;
 import com.dwinovo.numen.api.agent.catalog.BundledSnapshot;
 import com.dwinovo.numen.api.agent.catalog.Catalog;
 import com.dwinovo.numen.api.agent.catalog.DownloadCache;
@@ -43,9 +42,9 @@ public final class ModelCatalog {
         return proxy.get();
     }
 
-    /** 一份档案(连同它这次用的 key)与她的思考档位解析成端点;草稿(还没保存的表单)同样走这一条。 */
-    public LlmEndpoint resolve(ConnectionProfile profile, ThinkingLevel level) {
-        return EndpointResolver.resolve(profile, level, catalog, proxy.get());
+    /** 一份档案(连同它这次用的 key)解析成端点;草稿(还没保存的表单)同样走这一条。 */
+    public LlmEndpoint resolve(ConnectionProfile profile) {
+        return EndpointResolver.resolve(profile, catalog, proxy.get());
     }
 
     /** 没有这份档案时的端点:缺地址缺 key,发请求时给出和没填完的档案一样诚实的错误。 */

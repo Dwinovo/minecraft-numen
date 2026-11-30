@@ -1,9 +1,6 @@
 package com.dwinovo.numen.api.client.screen.chat;
 
-import com.dwinovo.numen.api.agent.catalog.ThinkingLevel;
 import com.dwinovo.numen.api.agent.conversation.Conversation;
-import com.dwinovo.numen.api.agent.llm.ProviderLibrary;
-import com.dwinovo.numen.api.agent.provider.ThinkingPlan;
 import com.dwinovo.numen.api.client.agent.ClientCompanions;
 import com.dwinovo.numen.api.client.agent.ClientLibraries;
 import com.dwinovo.numen.api.client.agent.CompanionView;
@@ -11,6 +8,7 @@ import com.dwinovo.numen.api.client.agent.ConversationStatus;
 import com.dwinovo.numen.api.client.agent.ConversationStatuses;
 import com.dwinovo.numen.api.client.agent.Conversations;
 import com.dwinovo.numen.api.client.agent.KnownSkins;
+import com.dwinovo.numen.api.client.agent.ThinkingWords;
 import com.dwinovo.numen.api.client.agent.NumenRoster;
 import com.dwinovo.numen.api.client.data.ClientPrefs;
 import com.dwinovo.numen.api.client.screen.UiTheme;
@@ -28,7 +26,6 @@ import com.dwinovo.numen.api.data.ModLanguageData;
 import com.dwinovo.numen.api.mind.LibraryDesk;
 import com.dwinovo.numen.api.owner.Libraries;
 import com.dwinovo.numen.api.mind.Slot;
-import com.google.gson.JsonObject;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.resources.language.I18n;
@@ -311,35 +308,27 @@ public final class ChatPage {
                 her == null ? null : details(her), I18n.get(ModLanguageData.Keys.PANE_CLOSE));
     }
 
-    /** 她自己的那几行:人设、模型(连同她能用的模型与这个型号的思考档位)、声线、权限。 */
+    /** 她自己的那几行:人设、模型(连同她能用的模型档案,各带着自己的思考档位)、声线、权限。 */
     private ProfilePane.Details details(UUID her) {
         CompanionView view = ClientCompanions.getOrCreate(her);
         String none = I18n.get(ModLanguageData.Keys.PANE_NONE);
         var bound = view.binding(Slot.PROVIDER);
         ClientLibraries.Provider cur = bound == null ? null : ClientLibraries.provider(bound);
-        // 她的档位按她绑的这个型号的思考计划解析:型号不提供的档位照 ThinkingPlan 的规矩落回自动
-        ThinkingPlan plan = planOf(cur);
-        ThinkingLevel level = plan.effective(view.thinking());
         List<ProfilePane.Choice> choices = new ArrayList<>();
         for (ClientLibraries.Provider p : providers()) {
             String logo = "provider/" + p.provider();
-            choices.add(new ProfilePane.Choice(p.id(), p.name(), p.provider() != null && VectorTextures.has(logo) ? logo : null,
-                    cur != null && cur.id().equals(p.id())));
-        }
-        List<ProfilePane.Step> steps = new ArrayList<>();
-        for (ThinkingPlan.Step step : plan.steps()) {
-            steps.add(new ProfilePane.Step(step.level().id(), levelLabel(step), step.level() == level,
-                    step.level() == ThinkingLevel.AUTO));
+            choices.add(new ProfilePane.Choice(p.id(), p.name(), ThinkingWords.tag(p.thinking()),
+                    p.provider() != null && VectorTextures.has(logo) ? logo : null, cur != null && cur.id().equals(p.id())));
         }
         String persona = view.personaName();
         var voiceBound = view.binding(Slot.VOICE);
         var voice = voiceBound == null ? null : ClientLibraries.voice(voiceBound);
         return new ProfilePane.Details(
                 I18n.get(ModLanguageData.Keys.PANE_PERSONA), persona == null ? none : persona,
-                I18n.get(ModLanguageData.Keys.PANE_MODEL), cur == null ? none : cur.name() + " · " + levelLabel(plan, level),
+                I18n.get(ModLanguageData.Keys.PANE_MODEL), cur == null ? none : ThinkingWords.named(cur.name(), cur.thinking()),
                 I18n.get(ModLanguageData.Keys.PANE_VOICE), voiceBound == null ? none : voice == null ? voiceBound.toString() : voice.name(),
                 I18n.get(ModLanguageData.Keys.PANE_PERMISSIONS), permissionCounts(her),
-                choices, I18n.get(ModLanguageData.Keys.GUI_PROVIDERS_THINKING), levelLabel(plan, level), steps);
+                choices);
     }
 
     private ProfilePane.Listener paneEvents(Conversation c) {
@@ -353,12 +342,6 @@ public final class ChatPage {
             @Override
             public void pickModel(String choiceId) {
                 ClientCompanions.getOrCreate(her).bind(Slot.PROVIDER, choiceId);
-            }
-
-            /** 档位是她自己的,换它不动档案。 */
-            @Override
-            public void pickThinking(String stepId) {
-                ClientCompanions.getOrCreate(her).setThinking(ThinkingLevel.byId(stepId));
             }
 
             @Override
@@ -409,55 +392,6 @@ public final class ChatPage {
             }
         }
         return I18n.get(ModLanguageData.Keys.PANE_PERMISSION_COUNTS, allow, ask, deny);
-    }
-
-    /**
-     * 她绑的这个型号的思考计划;答案还没回来(或没绑)时只有"自动"。问一次、档案换了再问;答案是这一问自己的答复,
-     * 不读库表里"最近一次"。
-     */
-    private ThinkingPlan planOf(ClientLibraries.Provider cur) {
-        if (cur == null || cur.full() == null) return ThinkingPlan.ofSteps(List.of());
-        if (!cur.id().equals(previewFor)) {
-            previewFor = cur.id();
-            preview = null;
-            JsonObject body = new JsonObject();
-            body.add("draft", ProviderLibrary.profileToJson(cur.full().profile().withApiKey("").withBaseUrl("")));
-            body.addProperty("models", false);
-            String asked = cur.id();
-            ClientCompanions.library().request(LibraryDesk.CATALOG, Libraries.LIST, body,
-                    ClientLibraries.catalogReply(answer -> {
-                        // 问完之前她换了档案:这份答案不是现在要的
-                        if (asked.equals(previewFor)) preview = answer.preview();
-                    }));
-        }
-        return preview == null ? ThinkingPlan.ofSteps(List.of()) : ThinkingPlan.ofSteps(preview.steps());
-    }
-
-    private String previewFor;
-    private ClientLibraries.Preview preview;
-
-    private static String levelLabel(ThinkingPlan plan, ThinkingLevel level) {
-        for (ThinkingPlan.Step step : plan.steps()) {
-            if (step.level() == level) return levelLabel(step);
-        }
-        return levelLabel(ThinkingLevel.AUTO);
-    }
-
-    /** 一档的名字:只能开关的型号那一档叫"开"。 */
-    private static String levelLabel(ThinkingPlan.Step step) {
-        if (step.wire().kind() == ThinkingPlan.Wire.Kind.ON) return I18n.get(ModLanguageData.Keys.GUI_PROVIDERS_THINKING_ON);
-        return levelLabel(step.level());
-    }
-
-    private static String levelLabel(ThinkingLevel l) {
-        return I18n.get(switch (l) {
-            case AUTO -> ModLanguageData.Keys.GUI_PROVIDERS_THINKING_AUTO;
-            case OFF -> ModLanguageData.Keys.GUI_PROVIDERS_THINKING_OFF;
-            case LOW -> ModLanguageData.Keys.GUI_PROVIDERS_EFFORT_LOW;
-            case MEDIUM -> ModLanguageData.Keys.GUI_PROVIDERS_EFFORT_MEDIUM;
-            case HIGH -> ModLanguageData.Keys.GUI_PROVIDERS_EFFORT_HIGH;
-            case MAX -> ModLanguageData.Keys.GUI_PROVIDERS_EFFORT_MAX;
-        });
     }
 
     // ---- 输入 ----

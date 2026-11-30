@@ -3,6 +3,7 @@ package com.dwinovo.numen.api.client.screen.settings;
 import com.dwinovo.numen.api.agent.llm.ProviderLibrary;
 import com.dwinovo.numen.api.client.agent.ClientCompanions;
 import com.dwinovo.numen.api.client.agent.ClientLibraries;
+import com.dwinovo.numen.api.client.agent.ThinkingWords;
 import com.dwinovo.numen.api.client.ui.IDrawSurface;
 import com.dwinovo.numen.api.client.ui.NumenTheme;
 import com.dwinovo.numen.api.client.ui.widget.UiRoot;
@@ -39,7 +40,7 @@ final class ProviderSection extends LibrarySection<ClientLibraries.Provider> {
                 ClientLibraries::providers,
                 e -> {
                     String detail = (nb(e.provider()) ? e.provider() : "?") + " · "
-                            + (nb(e.model()) ? e.model() : "?")
+                            + ThinkingWords.named(nb(e.model()) ? e.model() : "?", e.thinking())
                             + (e.hasKey() ? "" : " · " + I18n.get(ModLanguageData.Keys.PROVIDER_NO_KEY));
                     return new LibraryListPanel.Row(nv(e.name()), meta(e.base(), detail), !e.hasKey(), bound(Slot.PROVIDER, e.id()));
                 },

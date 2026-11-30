@@ -4,7 +4,6 @@ import com.dwinovo.numen.api.agent.catalog.Api;
 import com.dwinovo.numen.api.agent.catalog.Catalog;
 import com.dwinovo.numen.api.agent.catalog.ModelInfo;
 import com.dwinovo.numen.api.agent.catalog.ProviderInfo;
-import com.dwinovo.numen.api.agent.catalog.ThinkingLevel;
 import com.dwinovo.numen.api.agent.catalog.ThinkingTable;
 import com.dwinovo.numen.api.agent.provider.Compats;
 import com.dwinovo.numen.api.agent.provider.ModelSpec;
@@ -29,10 +28,9 @@ public final class EndpointResolver {
     private EndpointResolver() {}
 
     /**
-     * @param level       她此刻的思考档位(住在同伴自己的状态里,不在档案里);这个型号不提供的档位由 {@link ThinkingTable} 照常解析
      * @param globalProxy 档案没填代理时跟随的全局代理
      */
-    public static LlmEndpoint resolve(ConnectionProfile p, ThinkingLevel level, Catalog catalog, String globalProxy) {
+    public static LlmEndpoint resolve(ConnectionProfile p, Catalog catalog, String globalProxy) {
         String providerId = nz(p.provider());
         String modelId = nz(p.model());
         ProviderInfo vendor = catalog.provider(providerId);
@@ -55,7 +53,7 @@ public final class EndpointResolver {
                 new ModelSpec(modelId, thinking, info == null || info.temperature()),
                 ctx,
                 Compats.resolve(api, providerId, modelId, baseUrl, thinking, p.compat()),
-                new RequestOptions(p.temperature(), p.maxTokens(), level),
+                new RequestOptions(p.temperature(), p.maxTokens(), p.thinking()),
                 p.reserveTokens() > 0 ? p.reserveTokens() : DEFAULT_RESERVE_TOKENS,
                 p.keepRecentTokens() > 0 ? p.keepRecentTokens() : DEFAULT_KEEP_RECENT_TOKENS);
     }

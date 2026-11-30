@@ -2,7 +2,6 @@ package com.dwinovo.numen.api.client.agent;
 
 import com.dwinovo.numen.api.mind.LibraryDesk;
 import com.dwinovo.numen.mcp.client.McpServerSpec;
-import com.dwinovo.numen.api.agent.catalog.ThinkingLevel;
 import com.dwinovo.numen.api.agent.llm.ProviderLibrary;
 import com.dwinovo.numen.api.agent.loop.Cause;
 import com.dwinovo.numen.api.agent.provider.ThinkingPlan;
@@ -110,8 +109,10 @@ public final class ClientLibraries {
 
     /**
      * {@code full} 是档案的全部内容(含地址、代理);读不通的条目是 {@code null}。{@code keySet}:这台电脑的钥匙串里有没有它的服务商的 key。
+     * {@code thinking}:它选的思考档位此刻生效的那一档(服务端按型号算好的;型号不提供存着的那一档、或条目读不通,是自动)。
      */
-    public record Provider(Base base, String provider, String model, ProviderLibrary.Entry full, boolean keySet) {
+    public record Provider(Base base, String provider, String model, ProviderLibrary.Entry full, boolean keySet,
+                           ThinkingPlan.Step thinking) {
 
         public String id() {
             return base.id();
@@ -134,7 +135,8 @@ public final class ClientLibraries {
             out.add(new Provider(base, text(o, "provider"), text(o, "model"),
                     !flag(o, "unreadable") ? new ProviderLibrary.Entry(base.id(), base.name(),
                             ProviderLibrary.profileFromJson(o)) : null,
-                    flag(o, "keySet")));
+                    flag(o, "keySet"),
+                    o.get("thinkingStep") instanceof JsonObject step ? ThinkingPlan.Step.fromJson(step) : ThinkingPlan.Step.AUTO));
         }
         return out;
     }
@@ -207,9 +209,9 @@ public final class ClientLibraries {
      */
     public record Preview(String baseUrl, int contextWindow, List<ThinkingPlan.Step> steps) {
 
-        /** 只有自动:这个型号在这个端点上没有可控的思考。 */
-        public boolean autoOnly() {
-            return steps.size() == 1;
+        /** 这些档位拼回的思考计划:"选的这一档是哪一档"问它,和服务端发请求时问的是同一条规矩。 */
+        public ThinkingPlan plan() {
+            return ThinkingPlan.ofSteps(steps);
         }
     }
 
@@ -261,9 +263,7 @@ public final class ClientLibraries {
             JsonObject p = o.getAsJsonObject("preview");
             List<ThinkingPlan.Step> steps = new ArrayList<>();
             for (JsonElement e : p.getAsJsonArray("steps")) {
-                JsonObject s = e.getAsJsonObject();
-                steps.add(new ThinkingPlan.Step(ThinkingLevel.byId(text(s, "level")), new ThinkingPlan.Wire(
-                        ThinkingPlan.Wire.Kind.valueOf(text(s, "wire")), text(s, "effort"), s.get("tokens").getAsInt())));
+                steps.add(ThinkingPlan.Step.fromJson(e.getAsJsonObject()));
             }
             preview = new Preview(text(p, "baseUrl"), p.get("contextWindow").getAsInt(), List.copyOf(steps));
         }

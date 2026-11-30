@@ -45,20 +45,6 @@ class BindingsTest {
     }
 
     @Test
-    void herThinkingLevelIsHerOwnAndSurvivesTheFile() {
-        Bindings written = Bindings.NONE.thinkingAt(com.dwinovo.numen.api.agent.catalog.ThinkingLevel.HIGH);
-
-        JsonObject file = json(written.toJson().toString());
-
-        assertEquals("high", file.get("thinking").getAsString());
-        assertEquals(written, Bindings.read(file));
-        assertTrue(Bindings.NONE.isEmpty());
-        assertTrue(!written.isEmpty(), "只有档位也要落盘");
-        assertEquals(com.dwinovo.numen.api.agent.catalog.ThinkingLevel.AUTO, Bindings.read(json("{}")).thinking(),
-                "没有这一项:自动");
-    }
-
-    @Test
     void aFirstVersionFileKeepsOnlyTheIdsOfWhatWasBound() throws IOException {
         Path file = dir.resolve(Bindings.FILE);
         Files.writeString(file, "{\"provider\":{\"by\":\"" + java.util.UUID.randomUUID() + "\",\"id\":\"my:档案\"},"

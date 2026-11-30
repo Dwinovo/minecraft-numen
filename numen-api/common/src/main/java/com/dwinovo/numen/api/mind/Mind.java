@@ -1,6 +1,5 @@
 package com.dwinovo.numen.api.mind;
 
-import com.dwinovo.numen.api.agent.catalog.ThinkingLevel;
 import com.dwinovo.numen.api.agent.http.CancelToken;
 import com.dwinovo.numen.api.agent.llm.LlmEndpoint;
 import com.dwinovo.numen.api.agent.loop.Cause;
@@ -27,12 +26,8 @@ public interface Mind {
      */
     Cause unavailable(EntryId provider);
 
-    /**
-     * 这份档案此刻解析出的端点:窗口、模型、思考档位都从它取。
-     *
-     * @param level 她自己的思考档位(住在她的绑定文件里,不在档案里)
-     */
-    LlmEndpoint endpoint(EntryId provider, ThinkingLevel level);
+    /** 这份档案此刻解析出的端点:窗口、模型、思考档位都从它取。 */
+    LlmEndpoint endpoint(EntryId provider);
 
     /**
      * 发一次请求。结果没被取消就恰好交回一次,失败也是一个值({@link ModelOutcome.Failed}),不抛;
@@ -40,6 +35,6 @@ public interface Mind {
      *
      * @param companion 日志里认这次调用是谁的
      */
-    void ask(EntryId provider, ThinkingLevel level, UUID companion, ModelRequest request, CancelToken cancel,
+    void ask(EntryId provider, UUID companion, ModelRequest request, CancelToken cancel,
              Consumer<ModelPort.Delta> onDelta, Consumer<ModelOutcome> onDone);
 }

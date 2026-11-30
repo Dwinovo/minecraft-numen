@@ -1,6 +1,5 @@
 package com.dwinovo.numen.bench;
 
-import com.dwinovo.numen.api.agent.catalog.ThinkingLevel;
 import com.dwinovo.numen.api.agent.http.CancelToken;
 import com.dwinovo.numen.api.agent.http.LlmHttpException;
 import com.dwinovo.numen.api.agent.llm.LlmEndpoint;
@@ -71,13 +70,13 @@ interface Mind extends com.dwinovo.numen.api.mind.Mind {
         }
 
         @Override
-        public LlmEndpoint endpoint(com.dwinovo.numen.api.library.EntryId provider, ThinkingLevel level) {
+        public LlmEndpoint endpoint(com.dwinovo.numen.api.library.EntryId provider) {
             return endpoint;
         }
 
         /** 不要流式增量:评测不落思考,正文等整条回复。 */
         @Override
-        public void ask(com.dwinovo.numen.api.library.EntryId provider, ThinkingLevel level, UUID companion, ModelRequest request, CancelToken cancel,
+        public void ask(com.dwinovo.numen.api.library.EntryId provider, UUID companion, ModelRequest request, CancelToken cancel,
                         Consumer<ModelPort.Delta> onDelta, Consumer<ModelOutcome> done) {
             if (!mayCall.getAsBoolean()) {
                 return;
@@ -145,12 +144,12 @@ interface Mind extends com.dwinovo.numen.api.mind.Mind {
         }
 
         @Override
-        public LlmEndpoint endpoint(com.dwinovo.numen.api.library.EntryId provider, ThinkingLevel level) {
+        public LlmEndpoint endpoint(com.dwinovo.numen.api.library.EntryId provider) {
             return endpoint;
         }
 
         @Override
-        public void ask(com.dwinovo.numen.api.library.EntryId provider, ThinkingLevel level, UUID companion, ModelRequest request, CancelToken cancel,
+        public void ask(com.dwinovo.numen.api.library.EntryId provider, UUID companion, ModelRequest request, CancelToken cancel,
                         Consumer<ModelPort.Delta> onDelta, Consumer<ModelOutcome> done) {
             if (!mayCall.getAsBoolean()) {
                 return;

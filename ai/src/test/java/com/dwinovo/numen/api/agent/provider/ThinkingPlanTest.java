@@ -136,6 +136,17 @@ class ThinkingPlanTest {
         assertEquals(AUTO, p.effective(null));
     }
 
+    /** 服务端算好的一档交给界面再读回来,还是那一档。 */
+    @Test
+    void aStepSurvivesTheTripToTheScreen() {
+        ThinkingPlan p = ThinkingPlan.of(table(64_000, EFFORT, BUDGET), new AnthropicCompat(false, true));
+        for (ThinkingPlan.Step step : p.steps()) {
+            assertEquals(step, ThinkingPlan.Step.fromJson(step.toJson()));
+        }
+        ThinkingPlan.Step effort = ThinkingPlan.of(table(0, EFFORT), chat(ThinkingFormat.OPENAI)).stepFor(HIGH);
+        assertEquals(effort, ThinkingPlan.Step.fromJson(effort.toJson()));
+    }
+
     @Test
     void requestBodiesCarryExactlyWhatThePlanSays() {
         // 只写开关的端点:开着时请求里只有一个开关,没有 effort

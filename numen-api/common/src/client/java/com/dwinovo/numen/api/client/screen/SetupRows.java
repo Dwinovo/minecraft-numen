@@ -2,6 +2,7 @@ package com.dwinovo.numen.api.client.screen;
 
 import com.dwinovo.numen.api.client.agent.ClientCompanions;
 import com.dwinovo.numen.api.client.agent.ClientLibraries;
+import com.dwinovo.numen.api.client.agent.ThinkingWords;
 import com.dwinovo.numen.api.client.screen.SetupDraft.Item;
 import com.dwinovo.numen.api.data.ModLanguageData.Keys;
 import com.dwinovo.numen.api.library.EntryId;
@@ -49,7 +50,7 @@ final class SetupRows {
                 if (draft.base(item) == null) {
                     out.put(null, defaultName(item));
                 }
-                ClientLibraries.providersInUse().forEach(p -> out.put(EntryId.parse(p.id()), p.name()));
+                ClientLibraries.providersInUse().forEach(p -> out.put(EntryId.parse(p.id()), ThinkingWords.named(p.name(), p.thinking())));
             }
             case VOICE -> {
                 out.put(null, defaultName(item));

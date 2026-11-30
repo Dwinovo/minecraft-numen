@@ -645,7 +645,10 @@ public final class LibraryDesk {
         return Done.ok();
     }
 
-    /** 模型档案的行:内容库共有的几项加档案的字段,和这个服务有没有 key。 */
+    /**
+     * 模型档案的行:内容库共有的几项加档案的字段、这个服务有没有 key,和它选的思考档位此刻生效的那一档({@code thinkingStep}:
+     * 型号不提供存着的那一档时是自动)——界面在档案名后面标档位读的就是它,不各自去问目录。
+     */
     private void providerRows(JsonArray out) {
         Keys keys = sources.providers().keys();
         rows(sources.library(ProviderLibrary.KIND), out, (entry, row) -> {
@@ -658,6 +661,7 @@ public final class LibraryDesk {
             }
             ProviderLibrary.profileToJson(profile).entrySet().forEach(e -> row.add(e.getKey(), e.getValue()));
             row.addProperty("keySet", keys.find(profile.provider()) != null);
+            row.add("thinkingStep", sources.providers().catalog().resolve(profile).thinkingStep().toJson());
         });
     }
 

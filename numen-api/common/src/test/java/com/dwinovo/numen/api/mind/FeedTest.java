@@ -1,6 +1,5 @@
 package com.dwinovo.numen.api.mind;
 
-import com.dwinovo.numen.api.agent.catalog.ThinkingLevel;
 import com.dwinovo.numen.api.agent.inbox.EventQueue;
 import com.dwinovo.numen.api.agent.llm.ConvoState;
 import com.dwinovo.numen.api.agent.loop.Cause;
@@ -30,7 +29,7 @@ class FeedTest {
             Map.of(Slot.PERSONA, EntryId.mine("p1"), Slot.PROVIDER, EntryId.mine("prov1"),
                     Slot.VOICE, new EntryId("numen", "v1")),
             Map.of(Mount.SKILLS, List.of(new EntryId("minecraft", "the-end"), EntryId.mine("钓鱼"))),
-            ThinkingLevel.HIGH, "s1", "G", List.of("call_1", "call_2"), 17);
+            "s1", "G", List.of("call_1", "call_2"), 17);
 
     private static JsonObject goal() {
         JsonObject o = new JsonObject();
@@ -46,7 +45,7 @@ class FeedTest {
     @Test
     void anIdleCompanionWithNothingBoundSurvivesToo() {
         CompanionState idle = new CompanionState(null, null, null, false, null, 0.0, List.of(), null, null, null, 0,
-                Usage.ZERO, Usage.ZERO, 0, 0, 0, 0, Map.of(), Map.of(), ThinkingLevel.AUTO, null, null, List.of(), 0);
+                Usage.ZERO, Usage.ZERO, 0, 0, 0, 0, Map.of(), Map.of(), null, null, List.of(), 0);
 
         assertEquals(idle, CompanionState.fromJson(JsonParser.parseString(idle.toJson().toString()).getAsJsonObject()));
     }

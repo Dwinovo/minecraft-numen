@@ -68,6 +68,11 @@ public record LlmEndpoint(String providerId, String baseUrl, Map<String, String>
         return ThinkingPlan.of(model.thinking(), compat);
     }
 
+    /** 档案选的档位在这个端点上生效的那一档,连同它实际会发什么;这个型号不提供的档位是自动。 */
+    public ThinkingPlan.Step thinkingStep() {
+        return thinkingPlan().stepFor(options.thinking());
+    }
+
     /**
      * 回合的出处戳:{@code 协议/厂家/型号}。回合带着它落盘,换绑之后认得出哪些私货不是自家的
      * (同一个厂家的另一个型号、同一个型号的另一个厂家,私货都不通用)。
