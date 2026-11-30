@@ -47,4 +47,35 @@ class NumenStyleTest {
         assertArrayEquals(new float[]{10, 20, 100, 18, r, r, r, r, 0.25f}, s.rounds.get(0), "控件那一档的圆角,描边是画布的发丝线宽");
         assertArrayEquals(new int[]{0xFF111111, 0xFFEEEEEE}, s.inks.get(0));
     }
+
+    @Test
+    void aMiddleRowDrawsItsLineAndGroundBetweenTheFramesSides() {
+        Recorder s = new Recorder();
+        NumenStyle.groupRow(s, 10, 20, 100, 24, RowPlace.MIDDLE, 0x0FFFFFFF, 0x2BFFFFFF);
+
+        assertEquals(2, s.rounds.size());
+        // 线:左右各让开框的一道发丝线
+        assertArrayEquals(new float[]{10.25f, 20, 99.5f, 0.25f, 0, 0, 0, 0, 0}, s.rounds.get(0));
+        // 底:从线下面起,到下一行的线为止,四个角都是直的
+        assertArrayEquals(new float[]{10.25f, 20.25f, 99.5f, 23.75f, 0, 0, 0, 0, 0}, s.rounds.get(1));
+    }
+
+    @Test
+    void theOnlyRowOfAGroupHasNoLineAndFollowsTheFramesCorners() {
+        Recorder s = new Recorder();
+        NumenStyle.groupRow(s, 10, 20, 100, 24, RowPlace.ONLY, 0x0FFFFFFF, 0x2BFFFFFF);
+
+        assertEquals(1, s.rounds.size(), "the frame's own lines are its top and bottom");
+        float r = NumenStyle.R_CONTROL - 0.25f;
+        assertArrayEquals(new float[]{10.25f, 20.25f, 99.5f, 23.5f, r, r, r, r, 0}, s.rounds.get(0), "inside the frame on all four sides");
+    }
+
+    @Test
+    void aRowWithNoGroundDrawsOnlyItsLine() {
+        Recorder s = new Recorder();
+        NumenStyle.groupRow(s, 10, 20, 100, 24, RowPlace.LAST, 0, 0x2BFFFFFF);
+        assertEquals(1, s.rounds.size());
+        NumenStyle.groupRow(s, 10, 20, 100, 24, RowPlace.FIRST, 0, 0x2BFFFFFF);
+        assertEquals(1, s.rounds.size(), "the first row has neither");
+    }
 }

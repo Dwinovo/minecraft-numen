@@ -7,6 +7,7 @@ import com.dwinovo.numen.api.client.stt.SttProviders;
 import com.dwinovo.numen.api.client.ui.KeyCodes;
 import com.dwinovo.numen.api.client.ui.NumenStyle;
 import com.dwinovo.numen.api.client.ui.NumenTheme;
+import com.dwinovo.numen.api.client.ui.RowPlace;
 import com.dwinovo.numen.api.client.ui.frame.Frame;
 import com.dwinovo.numen.api.client.ui.mc.McTextInput;
 import com.dwinovo.numen.api.client.ui.part.PageKit;
@@ -91,7 +92,7 @@ final class SttSection extends SectionPage {
             providerNames.add(o.label());
         }
         providerPick = ui.add(new Dropdown(providerNames, Math.max(0, providerIds.indexOf(provider)), this::onProviderPicked)
-                .row(t(ModLanguageData.Keys.GUI_SETTINGS_PROVIDER), PageKit.ROW_PAD_X));
+                .row(t(ModLanguageData.Keys.GUI_SETTINGS_PROVIDER), PageKit.ROW_PAD_X, RowPlace.FIRST));
 
         keyField = ui.add(new TextField(key, v -> key = v).masked(true)
                 .placeholder(SttProviders.BACKEND_DOUBAO.equals(opt.backend()) ? t(ModLanguageData.Keys.STT_DOUBAO_KEY_PLACEHOLDER) : ""));
@@ -106,7 +107,7 @@ final class SttSection extends SectionPage {
             items.add(t("numen.settings.custom_model"));
             int sel = Math.max(0, modelIds.indexOf(model));
             model = modelIds.get(sel);
-            modelPick = ui.add(new Dropdown(items, sel, this::onModelPicked).row(modelLabel, PageKit.ROW_PAD_X));
+            modelPick = ui.add(new Dropdown(items, sel, this::onModelPicked).row(modelLabel, PageKit.ROW_PAD_X, RowPlace.MIDDLE));
         } else {
             modelField = ui.add(new TextField(model, v -> model = v));
         }
@@ -122,7 +123,7 @@ final class SttSection extends SectionPage {
             micNames.add(name);
         }
         micPick = ui.add(new Dropdown(micNames, Math.max(0, micIds.indexOf(mic)),
-                i -> mic = micIds.get(Math.clamp(i, 0, micIds.size() - 1))).row(t(ModLanguageData.Keys.STT_MICROPHONE), PageKit.ROW_PAD_X));
+                i -> mic = micIds.get(Math.clamp(i, 0, micIds.size() - 1))).row(t(ModLanguageData.Keys.STT_MICROPHONE), PageKit.ROW_PAD_X, RowPlace.ONLY));
     }
 
     @Override protected void drawContent(Frame f, NumenTheme.Colors c, int mouseX, int mouseY) {
@@ -136,7 +137,7 @@ final class SttSection extends SectionPage {
         int serviceTop = cy;
         int providerY = cy;
         cy += PageKit.ROW_H;
-        cy += fieldRow(f, gx, cy, gw, t(ModLanguageData.Keys.GUI_SETTINGS_API_KEY), keyField, right - fw, fw);
+        cy += fieldRow(f, gx, cy, gw, t(ModLanguageData.Keys.GUI_SETTINGS_API_KEY), keyField, right - fw, fw, RowPlace.MIDDLE);
         int modelY = cy;
         if (modelPick != null) {
             cy += PageKit.ROW_H;
@@ -144,13 +145,13 @@ final class SttSection extends SectionPage {
             // 有预设的服务商:输入框右边一枚回预设的钮
             int back = modelIds.isEmpty() ? 0 : PageKit.ICON_BUTTON + 2;
             cy += fieldRow(f, gx, cy, gw, opt.hasModelLabel() ? opt.modelFieldLabel() : t(ModLanguageData.Keys.GUI_SETTINGS_MODEL),
-                    modelField, right - fw, fw - back);
+                    modelField, right - fw, fw - back, RowPlace.MIDDLE);
             if (back > 0) {
                 PageKit.iconButton(f, "stt:presets", right - PageKit.ICON_BUTTON + 4, modelY + (PageKit.ROW_H - PageKit.ICON_BUTTON) / 2,
                         "down", null, this::onModelBackToPresets);
             }
         }
-        cy += fieldRow(f, gx, cy, gw, t(ModLanguageData.Keys.GUI_SETTINGS_BASE_URL), baseUrlField, right - fw, fw);
+        cy += fieldRow(f, gx, cy, gw, t(ModLanguageData.Keys.GUI_SETTINGS_BASE_URL), baseUrlField, right - fw, fw, RowPlace.LAST);
         int serviceBottom = cy;
 
         // 这台电脑的麦克风:另一组
@@ -163,8 +164,6 @@ final class SttSection extends SectionPage {
         micPick.setBounds(gx, micY, gw, PageKit.ROW_H);
         boolean modal = ui.hasOverlay();
         ui.renderContent(f.surface(), c, modal ? -10000 : mouseX, modal ? -10000 : mouseY, clock());
-        // 下拉那几行是控件整行画的:它们顶上的线与组的框画在它们之后
-        if (modelPick != null) PageKit.row(f, gx, modelY, gw, null, null, 0, false);
         PageKit.groupFrame(f, gx, serviceTop, gw, serviceBottom - serviceTop);
         PageKit.groupFrame(f, gx, micY, gw, cy - micY);
         scroller.end(f, cy + 10);
@@ -176,9 +175,9 @@ final class SttSection extends SectionPage {
         ui.renderOverlayLayer(f.surface(), c, mouseX, mouseY, clock());
     }
 
-    /** 一行名字加一个输入框:框的左缘在 {@code fx}、宽 {@code fw}。返回行高。 */
-    private int fieldRow(Frame f, int gx, int cy, int gw, String label, TextField field, int fx, int fw) {
-        int h = PageKit.row(f, gx, cy, gw, label, null, gx + gw - PageKit.ROW_PAD_X - fx, false);
+    /** 一行名字加一个输入框:框的左缘在 {@code fx}、宽 {@code fw},{@code place} 是这一行在组里的位置。返回行高。 */
+    private int fieldRow(Frame f, int gx, int cy, int gw, String label, TextField field, int fx, int fw, RowPlace place) {
+        int h = PageKit.row(f, gx, cy, gw, label, null, gx + gw - PageKit.ROW_PAD_X - fx, place);
         field.setBounds(fx, NumenStyle.centerIn(cy, h, NumenStyle.CONTROL_H), fw, NumenStyle.CONTROL_H);
         return h;
     }

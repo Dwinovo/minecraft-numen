@@ -9,6 +9,7 @@ import com.dwinovo.numen.api.client.ui.NumenStyle;
 import com.dwinovo.numen.api.client.ui.NumenTheme;
 import com.dwinovo.numen.api.client.ui.TextClip;
 import com.dwinovo.numen.api.client.ui.Tween;
+import com.dwinovo.numen.api.client.ui.RowPlace;
 import com.dwinovo.numen.api.client.ui.frame.Frame;
 import com.dwinovo.numen.api.client.ui.mc.McTextInput;
 import com.dwinovo.numen.api.client.ui.part.PageKit;
@@ -130,7 +131,7 @@ final class BrainSection extends SectionPage {
         int top = cy;
         int switchY = cy;
         cy += PageKit.toggleRow(f, "brain:on", gx, cy, gw, 0, t("numen.brain.enable"), t("numen.brain.enable_about"), st.enabled(),
-                true, null, () -> put("enabled", !st.enabled()));
+                RowPlace.ONLY, null, () -> put("enabled", !st.enabled()));
         if (st.enabled()) {
             String badge = statusLine(st);
             int bw = s.textWidth(badge) + 8;
@@ -152,19 +153,20 @@ final class BrainSection extends SectionPage {
         String endpoint = TextClip.fit(s, st.endpoint(),
                 Math.max(0, copyX - 4 - (gx + PageKit.ROW_PAD_X + s.textWidth(endpointName) + 8)));
         int endpointY = cy;
-        cy += PageKit.row(f, gx, cy, gw, endpointName, null, right - (copyX - 4 - s.textWidth(endpoint)), true);
+        cy += PageKit.row(f, gx, cy, gw, endpointName, null, right - (copyX - 4 - s.textWidth(endpoint)), RowPlace.FIRST);
         f.text(endpoint, copyX - 4 - s.textWidth(endpoint), endpointY + (PageKit.ROW_H - 8) / 2 + 1, f.pal().text2());
         PageKit.iconButton(f, "brain:copy", copyX, endpointY + (PageKit.ROW_H - PageKit.ICON_BUTTON) / 2, "copy", t("numen.brain.copy"),
                 () -> copy(state().endpoint()));
-        cy += PageKit.row(f, gx, cy, gw, t("numen.brain.token"), t("numen.brain.token_how"), 0, false);
+        cy += PageKit.row(f, gx, cy, gw, t("numen.brain.token"), t("numen.brain.token_how"), 0, RowPlace.LAST);
         PageKit.groupFrame(f, gx, top, gw, cy - top);
 
         // 高级设置:在原地展开
         cy += PageKit.GROUP_GAP;
         top = cy;
         advancedShown = f.anim("brain:advanced", advancedOpen ? 1f : 0f, Ease.T2, Tween.Curve.SHEET);
-        cy += PageKit.foldRow(f, "brain:fold", gx, cy, gw, t("numen.brain.advanced"), advancedShown, true,
-                () -> advancedOpen = !advancedOpen);
+        // 收着时这一组只有这一行;开着时它下面还有行
+        cy += PageKit.foldRow(f, "brain:fold", gx, cy, gw, t("numen.brain.advanced"), advancedShown,
+                advancedShown > 0.01f ? RowPlace.FIRST : RowPlace.ONLY, () -> advancedOpen = !advancedOpen);
         boolean lan = lanNow();
         boolean portOk = portValue() >= 1 && portValue() <= 65535;
         // 框上的错话人一改就撤(控件自己管);这里只在端口不成数、越界时挂上
@@ -177,7 +179,7 @@ final class BrainSection extends SectionPage {
             int ay = cy;
             // 端口与"允许局域网"是上面那条地址的两截:后者关是只听本机,开是听所有网卡
             ay += fieldRow(f, gx, ay, gw, t("numen.brain.port"), portField, right, NUM_FIELD_W);
-            ay += PageKit.toggleRow(f, "brain:lan", gx, ay, gw, 0, t("numen.brain.lan"), null, lan, false, null, () -> lanOn = !lanNow());
+            ay += PageKit.toggleRow(f, "brain:lan", gx, ay, gw, 0, t("numen.brain.lan"), null, lan, RowPlace.MIDDLE, null, () -> lanOn = !lanNow());
             if (lan) {
                 // 绑到所有网卡这件事本身会成功,只是端点成了明文 HTTP:按自家判据是 warning 不是 danger
                 ay += PageKit.paragraph(f, gx + PageKit.ROW_PAD_X, ay, gw - 2 * PageKit.ROW_PAD_X, t("numen.brain.lan_warn"), c.warning()) + 4;
@@ -186,7 +188,7 @@ final class BrainSection extends SectionPage {
             ay += fieldRow(f, gx, ay, gw, t("numen.brain.hidden_tools"), hiddenField, right,
                     Math.max(40, Math.min(TEXT_FIELD_W, gw - 2 * PageKit.ROW_PAD_X - s.textWidth(t("numen.brain.hidden_tools")) - 8)));
             int saveY = ay;
-            ay += PageKit.row(f, gx, ay, gw, null, null, 0, false);
+            ay += PageKit.row(f, gx, ay, gw, null, null, 0, RowPlace.LAST);
             String saveLabel = saveLabel(st);
             int sw = s.textWidth(saveLabel) + 14;
             PageKit.primary(f, "brain:save", right - sw, saveY + (PageKit.ROW_H - SAVE_H) / 2, sw, SAVE_H, saveLabel, portOk, this::save);
@@ -214,7 +216,7 @@ final class BrainSection extends SectionPage {
 
     /** 一行名字加一个输入框:框的右缘在 {@code right}、宽 {@code fw}。返回行高。 */
     private static int fieldRow(Frame f, int gx, int cy, int gw, String label, TextField field, int right, int fw) {
-        int h = PageKit.row(f, gx, cy, gw, label, null, fw, false);
+        int h = PageKit.row(f, gx, cy, gw, label, null, fw, RowPlace.MIDDLE);
         field.setBounds(right - fw, NumenStyle.centerIn(cy, h, NumenStyle.CONTROL_H), fw, NumenStyle.CONTROL_H);
         return h;
     }

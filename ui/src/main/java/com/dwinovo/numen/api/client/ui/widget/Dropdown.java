@@ -4,6 +4,8 @@ import com.dwinovo.numen.api.client.ui.Animation;
 import com.dwinovo.numen.api.client.ui.IDrawSurface;
 import com.dwinovo.numen.api.client.ui.NumenStyle;
 import com.dwinovo.numen.api.client.ui.NumenTheme;
+import com.dwinovo.numen.api.client.ui.PanelPalette;
+import com.dwinovo.numen.api.client.ui.RowPlace;
 import com.dwinovo.numen.api.client.ui.TextClip;
 
 import java.util.List;
@@ -57,6 +59,8 @@ public final class Dropdown extends Widget implements UiRoot.Overlay {
     private String rowLabel;
     /** 选择行两端文字到行边的距离。 */
     private int rowInset;
+    /** 选择行在它那一组里的位置;null = 不在组里(对话框里的那种,整行铺底)。 */
+    private RowPlace rowPlace;
     /** 选择行的弹层宽:按最长的一项量,画弹层时定。 */
     private int rowPopupW;
 
@@ -68,6 +72,12 @@ public final class Dropdown extends Widget implements UiRoot.Overlay {
         this.rowLabel = label;
         this.rowInset = inset;
         return this;
+    }
+
+    /** 组里的选择行:{@code place} 是它在组里的位置,底与顶上那道线照它画在组框里面(见 {@link NumenStyle#groupRow})。 */
+    public Dropdown row(String label, int inset, RowPlace place) {
+        this.rowPlace = place;
+        return row(label, inset);
     }
 
     /** 没有可选的项时行上写这句警告色的话,点它做 {@link #onEmpty};null = 空着就是空着。 */
@@ -144,10 +154,13 @@ public final class Dropdown extends Widget implements UiRoot.Overlay {
         s.drawIcon(open ? "chevron-up" : "down", x + w - CHEVRON - 4, y + (h - CHEVRON) / 2f, CHEVRON, c.textMuted());
     }
 
-    /** 选择行(原型组里的下拉那一行):整行一层淡底随悬停收放,左标签,右边是当前值(次级色)与箭头。 */
+    /** 选择行:一层淡底随悬停收放,左标签,右边是当前值(次级色)与箭头。 */
     private void renderRow(IDrawSurface s, NumenTheme.Colors c, int mouseX, int mouseY) {
-        if (enabled && hoverT > 0.01f) {
-            s.fillRect(x, y, w, h, com.dwinovo.numen.api.client.ui.PanelPalette.fade(c.sectionBg(), hoverT));
+        int ground = PanelPalette.fade(c.sectionBg(), enabled ? hoverT : 0f);
+        if (rowPlace != null) {
+            NumenStyle.groupRow(s, x, y, w, h, rowPlace, ground, c.divider());
+        } else if ((ground >>> 24) != 0) {
+            s.fillRect(x, y, w, h, ground);
         }
         int ty = y + (h - s.lineHeight()) / 2 + 1;
         s.drawText(rowLabel, x + rowInset, ty, c.textPrimary(), false);

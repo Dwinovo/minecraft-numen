@@ -116,6 +116,19 @@ public final class NumenStyle {
         s.roundRect(x, y, w, h, R_CONTROL, 0, line, s.hairline());
     }
 
+    /**
+     * 组里一行的底与它顶上那道线(原型的 .li 在 .grp 里),都画在组框那一圈线的里面:左右让开框线;挨着框顶边的行让开顶线、
+     * 挨着底边的让开底线,那一侧的两个角跟着框圆;不挨顶边的行顶上一道发丝线,底从线下面起。{@code fill} 透明就只有线。
+     * 框、线、底互不相叠:它们都是半透明的墨,叠着的地方会深一块。
+     */
+    public static void groupRow(IDrawSurface s, int x, int y, int w, int h, RowPlace place, int fill, int line) {
+        float hp = s.hairline();
+        if (!place.top()) s.roundRect(x + hp, y, w - 2 * hp, hp, 0f, line, 0, 0f);
+        if ((fill >>> 24) == 0) return;
+        float rt = place.top() ? R_CONTROL - hp : 0f, rb = place.bottom() ? R_CONTROL - hp : 0f;
+        s.roundRect(x + hp, y + hp, w - 2 * hp, h - hp - (place.bottom() ? hp : 0f), rt, rt, rb, rb, fill, 0, 0f);
+    }
+
     /** 浮起来的面(对话框的卡、右键菜单、下拉的弹层、选择面板):不透明的底、一圈发丝线,面那一档的圆角。 */
     public static void surface(IDrawSurface s, int x, int y, int w, int h, int fill, int border) {
         s.roundRect(x, y, w, h, R_SURFACE, fill, border, s.hairline());

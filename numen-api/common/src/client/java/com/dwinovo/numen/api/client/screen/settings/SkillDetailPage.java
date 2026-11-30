@@ -2,6 +2,7 @@ package com.dwinovo.numen.api.client.screen.settings;
 
 import com.dwinovo.numen.api.client.agent.ClientLibraries;
 import com.dwinovo.numen.api.client.agent.NumenRoster;
+import com.dwinovo.numen.api.client.ui.RowPlace;
 import com.dwinovo.numen.api.client.ui.frame.Frame;
 import com.dwinovo.numen.api.client.ui.part.PageKit;
 import com.dwinovo.numen.api.client.ui.part.Scroller;
@@ -43,19 +44,20 @@ final class SkillDetailPage extends SettingsPage {
 
         int top = cy;
         cy += PageKit.navRow(f, "skill:command", gx, cy, gw, null, I18n.get(ModLanguageData.Keys.SKILL_COMMAND), null,
-                "/" + skill.name(), false, true, null);
+                "/" + skill.name(), false, RowPlace.FIRST, null);
         cy += PageKit.navRow(f, "skill:source", gx, cy, gw, null, I18n.get(ModLanguageData.Keys.SKILL_SOURCE), null,
-                SkillSources.title(skill), false, false, null);
+                SkillSources.title(skill), false, RowPlace.LAST, null);
         PageKit.groupFrame(f, gx, top, gw, cy - top);
 
         List<NumenRoster.Entry> companions = SkillSources.companions();
         if (!companions.isEmpty()) {
             cy += PageKit.groupTitle(f, gx, cy, I18n.get(ModLanguageData.Keys.SKILL_CARRIED_BY));
             top = cy;
-            for (NumenRoster.Entry e : companions) {
+            for (int i = 0; i < companions.size(); i++) {
+                NumenRoster.Entry e = companions.get(i);
                 boolean on = SkillSources.carries(e.uuid(), skill.id());
                 int rowY = cy;
-                cy += PageKit.toggleRow(f, "skill:by:" + e.uuid(), gx, cy, gw, FACE, e.name(), null, on, cy == top, null,
+                cy += PageKit.toggleRow(f, "skill:by:" + e.uuid(), gx, cy, gw, FACE, e.name(), null, on, RowPlace.of(i, companions.size()), null,
                         () -> SkillSources.carry(e.uuid(), skill.id(), !on));
                 SkillSources.face(f.surface(), e.uuid(), gx + 7, rowY + (PageKit.ROW_H - FACE) / 2, FACE);
             }

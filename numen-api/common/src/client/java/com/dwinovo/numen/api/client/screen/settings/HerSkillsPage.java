@@ -4,6 +4,7 @@ import com.dwinovo.numen.api.client.agent.ClientCompanions;
 import com.dwinovo.numen.api.client.agent.ClientLibraries;
 import com.dwinovo.numen.api.client.agent.CompanionView;
 import com.dwinovo.numen.api.client.agent.NumenRoster;
+import com.dwinovo.numen.api.client.ui.RowPlace;
 import com.dwinovo.numen.api.client.ui.frame.Frame;
 import com.dwinovo.numen.api.client.ui.part.PageKit;
 import com.dwinovo.numen.api.client.ui.part.Scroller;
@@ -58,9 +59,10 @@ final class HerSkillsPage extends SettingsPage {
             f.text(count, gx + gw - 1 - f.surface().textWidth(count), cy + 10, f.pal().text3());
             cy += PageKit.groupTitle(f, gx, cy, src.title());
             int top = cy;
-            for (ClientLibraries.Skill sk : mine) {
+            for (int i = 0; i < mine.size(); i++) {
+                ClientLibraries.Skill sk = mine.get(i);
                 boolean carried = SkillSources.carries(her, sk.id());
-                cy += PageKit.toggleRow(f, "her:" + sk.base().id(), gx, cy, gw, 0, sk.name(), null, carried, cy == top,
+                cy += PageKit.toggleRow(f, "her:" + sk.base().id(), gx, cy, gw, 0, sk.name(), null, carried, RowPlace.of(i, mine.size()),
                         LibrarySection.nb(sk.description()) ? sk.description() : null,
                         () -> SkillSources.carry(her, sk.id(), !carried));
             }
@@ -70,10 +72,11 @@ final class HerSkillsPage extends SettingsPage {
         if (!missing.isEmpty()) {
             cy += PageKit.groupTitle(f, gx, cy, I18n.get(ModLanguageData.Keys.SKILL_MISSING_GROUP));
             int top = cy;
-            for (ClientLibraries.Skill sk : missing) {
+            for (int i = 0; i < missing.size(); i++) {
+                ClientLibraries.Skill sk = missing.get(i);
                 int rowY = cy;
                 cy += PageKit.navRow(f, "her:gone:" + sk.base().id(), gx, cy, gw, null, sk.name(),
-                        I18n.get(ModLanguageData.Keys.LIBRARY_MISSING), null, false, cy == top, null);
+                        I18n.get(ModLanguageData.Keys.LIBRARY_MISSING), null, false, RowPlace.of(i, missing.size()), null);
                 PageKit.smallButton(f, "her:drop:" + sk.base().id(), gx + gw - 7, rowY, cy - rowY,
                         I18n.get(ModLanguageData.Keys.SKILL_REMOVE), () -> SkillSources.carry(her, sk.id(), false));
             }

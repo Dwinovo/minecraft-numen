@@ -5,6 +5,7 @@ import com.dwinovo.numen.api.client.agent.ClientLibraries;
 import com.dwinovo.numen.api.client.ui.NumenStyle;
 import com.dwinovo.numen.api.client.ui.NumenTheme;
 import com.dwinovo.numen.api.client.ui.PanelPalette;
+import com.dwinovo.numen.api.client.ui.RowPlace;
 import com.dwinovo.numen.api.client.ui.frame.Frame;
 import com.dwinovo.numen.api.client.ui.part.PageKit;
 import com.dwinovo.numen.api.client.ui.part.Scroller;
@@ -142,7 +143,7 @@ final class PermissionSection extends SectionPage {
         for (Verb verb : Verb.values()) {
             cy += PageKit.segmentRow(f, "perm:" + her + ":" + verb.word(), gx, cy, gw,
                     I18n.get(ModLanguageData.Keys.PERMISSION_VERB_PREFIX + verb.word()), tierNames, tones, tierIndex(now, her, verb),
-                    cy == top, null, pick -> ClientLibraries.setTier(her, verb.word(), TIERS.get(pick).word()));
+                    RowPlace.of(verb.ordinal(), Verb.values().length), null, pick -> ClientLibraries.setTier(her, verb.word(), TIERS.get(pick).word()));
         }
         PageKit.groupFrame(f, gx, top, gw, cy - top);
         scroller.end(f, cy + (hasList ? 0 : 10));

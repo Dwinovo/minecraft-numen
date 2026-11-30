@@ -6,6 +6,7 @@ import com.dwinovo.numen.api.client.data.ClientPrefs;
 import com.dwinovo.numen.api.client.screen.UiTheme;
 import com.dwinovo.numen.api.client.ui.NumenStyle;
 import com.dwinovo.numen.api.client.ui.NumenTheme;
+import com.dwinovo.numen.api.client.ui.RowPlace;
 import com.dwinovo.numen.api.client.ui.frame.Frame;
 import com.dwinovo.numen.api.client.ui.part.PageKit;
 import com.dwinovo.numen.api.client.ui.widget.Slider;
@@ -50,7 +51,7 @@ final class ThemeSection extends SectionPage {
         List<String> names = UiTheme.ALL.stream().map(t -> I18n.get(t.isDark() ? "numen.menu.night" : "numen.menu.day")).toList();
         int top = cy;
         cy += PageKit.segmentRow(f, "theme:mode", gx, cy, gw, I18n.get(ModLanguageData.Keys.THEME_MODE), names, null,
-                UiTheme.ALL.indexOf(UiTheme.current()), true, null, pick -> {
+                UiTheme.ALL.indexOf(UiTheme.current()), RowPlace.ONLY, null, pick -> {
                     UiTheme.select(UiTheme.ALL.get(pick).id());
                     host.repaintPalette();   // 屏幕的调色板重读新主题
                 });
@@ -60,10 +61,10 @@ final class ThemeSection extends SectionPage {
         top = cy;
         // 快捷对话提醒(默认开:准星指着同伴时浮"按 [键] 对话")
         cy += PageKit.toggleRow(f, "theme:hint", gx, cy, gw, 0, I18n.get(ModLanguageData.Keys.THEME_TALK_HINT), null,
-                ClientPrefs.talkHint(), true, null, () -> ClientPrefs.setTalkHint(!ClientPrefs.talkHint()));
+                ClientPrefs.talkHint(), RowPlace.FIRST, null, () -> ClientPrefs.setTalkHint(!ClientPrefs.talkHint()));
         int sliderW = Math.min(SLIDER_W, gw / 2);
         int rowY = cy;
-        cy += PageKit.row(f, gx, cy, gw, I18n.get(ModLanguageData.Keys.THEME_INITIATIVE), null, sliderW + READOUT_W, false);
+        cy += PageKit.row(f, gx, cy, gw, I18n.get(ModLanguageData.Keys.THEME_INITIATIVE), null, sliderW + READOUT_W, RowPlace.LAST);
         initiative.setBounds(gx + gw - PageKit.ROW_PAD_X - READOUT_W - sliderW,
                 NumenStyle.centerIn(rowY, PageKit.ROW_H, NumenStyle.CONTROL_H), sliderW, NumenStyle.CONTROL_H);
         ui.render(f.surface(), c, mouseX, mouseY, clock());

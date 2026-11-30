@@ -3,6 +3,7 @@ package com.dwinovo.numen.api.client.ui.part;
 import com.dwinovo.numen.api.client.ui.IDrawSurface;
 import com.dwinovo.numen.api.client.ui.NumenStyle;
 import com.dwinovo.numen.api.client.ui.PanelPalette;
+import com.dwinovo.numen.api.client.ui.RowPlace;
 import com.dwinovo.numen.api.client.ui.TextClip;
 import com.dwinovo.numen.api.client.ui.frame.Frame;
 import com.dwinovo.numen.api.client.ui.widget.Segmented;
@@ -11,6 +12,7 @@ import com.dwinovo.numen.api.client.ui.widget.Toggle;
 /**
  * 整页(设置、召唤)共用的零件,照原型的 {@code .phead}、{@code .grp}、{@code .li}:页头是一个 18 的返回钮加"上一页 › 这一页"的面包屑,
  * 正文是一块块发丝描边的组,组里一行行(图标格、标题加小字说明、右边的值或箭头,或者一个单选点),行之间一道发丝线。
+ * 每一行都说自己在组里的位置({@link RowPlace}),底与线照它画在组框里面。
  * 每样都画在给它的位置上,能点的地方登记在 {@link Frame} 里,悬停的底色走它的过渡(T1)。
  */
 public final class PageKit {
@@ -100,23 +102,27 @@ public final class PageKit {
         return GROUP_TITLE_H;
     }
 
-    /** 一组的外框(样子见 {@link NumenStyle#group})。画在行之后,盖在行的边上。 */
+    /** 一组的外框(样子见 {@link NumenStyle#group})。行都画在它里面,不压着它。 */
     public static void groupFrame(Frame f, int x, int y, int w, int h) {
         NumenStyle.group(f.surface(), x, y, w, h, f.pal().s3());
     }
 
+    /** 组里一行的底与顶上那道线(见 {@link NumenStyle#groupRow});{@code hover} 是底色的进度,没有悬停的行给 0。 */
+    private static void ground(Frame f, int x, int y, int w, int h, RowPlace place, float hover) {
+        NumenStyle.groupRow(f.surface(), x, y, w, h, place, PanelPalette.fade(f.pal().s1(), hover), f.pal().s3());
+    }
+
     /**
      * 一行导航:可选的图标格(13、半径 4、发丝描边、次级色的图标)、标题、可选的小字说明(淡)、右边的值(次级)或箭头。
-     * {@code first} 为假时顶上一道发丝线。返回这一行的高。
+     * {@code place} 是它在组里的位置。返回这一行的高。
      */
     public static int navRow(Frame f, String key, int x, int y, int w, String icon, String label, String ds, String value,
-                             boolean chevron, boolean first, Runnable run) {
+                             boolean chevron, RowPlace place, Runnable run) {
         IDrawSurface s = f.surface();
         PanelPalette pal = f.pal();
         int h = ds == null ? ROW_H : ROW_DS_H;
         float hv = f.hover(key, f.over(x, y, w, h) && run != null);
-        s.roundRect(x, y, w, h, 0f, PanelPalette.fade(pal.s1(), hv), 0, 0f);
-        if (!first) s.roundRect(x, y, w, f.hairline(), 0f, pal.s3(), 0, 0f);
+        ground(f, x, y, w, h, place, hv);
         int ix = x + ROW_PAD_X;
         if (icon != null) {
             int sy = y + (h - SQ) / 2;
@@ -146,14 +152,14 @@ public final class PageKit {
 
     /**
      * 一行的左半:名字与可选的小字说明;右边留出 {@code tailW} 给调用方放东西(值、输入框、滑条、图标钮)。
-     * 这一行自己不接点击、没有悬停。{@code label} 是 {@code null} 时只画行顶那道线(整行交给一个控件画,例如下拉那一行)。
-     * {@code first} 为假时顶上一道发丝线。返回这一行的高。
+     * 这一行自己不接点击、没有悬停。{@code label} 是 {@code null} 时只画行顶那道线(这一行里只放调用方自己的东西,例如一枚钮)。
+     * {@code place} 是它在组里的位置。返回这一行的高。
      */
-    public static int row(Frame f, int x, int y, int w, String label, String ds, int tailW, boolean first) {
+    public static int row(Frame f, int x, int y, int w, String label, String ds, int tailW, RowPlace place) {
         IDrawSurface s = f.surface();
         PanelPalette pal = f.pal();
         int h = ds == null ? ROW_H : ROW_DS_H;
-        if (!first) s.roundRect(x, y, w, f.hairline(), 0f, pal.s3(), 0, 0f);
+        ground(f, x, y, w, h, place, 0f);
         if (label == null) return h;
         int lx = x + ROW_PAD_X, room = Math.max(8, x + w - ROW_PAD_X - tailW - (tailW > 0 ? 6 : 0) - lx);
         int ly = ds == null ? y + (h - 8) / 2 + 1 : y + 4 + 1;
@@ -173,14 +179,13 @@ public final class PageKit {
 
     /**
      * 一行开合(原型 .li 带 .coll 的那一行):名字在左,行尾的箭头随 {@code open}(0 收着到 1 开着)转 90°;整行可点。
-     * {@code first} 为假时顶上一道发丝线。返回这一行的高。
+     * {@code place} 是它在组里的位置。返回这一行的高。
      */
-    public static int foldRow(Frame f, String key, int x, int y, int w, String label, float open, boolean first, Runnable run) {
+    public static int foldRow(Frame f, String key, int x, int y, int w, String label, float open, RowPlace place, Runnable run) {
         IDrawSurface s = f.surface();
         PanelPalette pal = f.pal();
         float hv = f.hover(key, f.over(x, y, w, ROW_H));
-        s.roundRect(x, y, w, ROW_H, 0f, PanelPalette.fade(pal.s1(), hv), 0, 0f);
-        if (!first) s.roundRect(x, y, w, f.hairline(), 0f, pal.s3(), 0, 0f);
+        ground(f, x, y, w, ROW_H, place, hv);
         int right = x + w - ROW_PAD_X - 10;
         f.icon("right", right, y + (ROW_H - 10) / 2, 10, pal.text3(), 90f * open);
         f.text(TextClip.fit(s, label, Math.max(8, right - 6 - (x + ROW_PAD_X))), x + ROW_PAD_X, y + (ROW_H - 8) / 2 + 1, pal.text());
@@ -189,15 +194,14 @@ public final class PageKit {
     }
 
     /** 一行单选:前面一个 9 的圈,选中时圈与里面的点都是正文色、整行淡底。返回高。 */
-    public static int radioRow(Frame f, String key, int x, int y, int w, String label, String ds, boolean on, boolean first,
+    public static int radioRow(Frame f, String key, int x, int y, int w, String label, String ds, boolean on, RowPlace place,
                                Runnable run) {
         IDrawSurface s = f.surface();
         PanelPalette pal = f.pal();
         int h = ds == null ? ROW_H : ROW_DS_H;
         float hv = f.hover(key, f.over(x, y, w, h));
         float sel = f.hover(key + ":on", on);
-        s.roundRect(x, y, w, h, 0f, PanelPalette.fade(pal.s1(), Math.max(hv, sel)), 0, 0f);
-        if (!first) s.roundRect(x, y, w, f.hairline(), 0f, pal.s3(), 0, 0f);
+        ground(f, x, y, w, h, place, Math.max(hv, sel));
         int rx = x + ROW_PAD_X, ry = ds == null ? y + (h - 9) / 2 : y + 5;
         s.roundRect(rx, ry, 9, 9, 4.5f, 0, NumenStyle.mixColor(pal.text3(), pal.text(), sel), f.hairline());
         if (sel > 0.02f) {
@@ -214,16 +218,15 @@ public final class PageKit {
 
     /**
      * 一行开关:名字(可选的小字说明)在左,行尾一个开关(原型的 .tog);{@code lead} 是名字左边留给调用方画东西的宽(一张脸),
-     * 不留是 0。整行可点;{@code tip} 是指着这一行时说的话(没有是 {@code null})。{@code first} 为假时顶上一道发丝线。返回这一行的高。
+     * 不留是 0。整行可点;{@code tip} 是指着这一行时说的话(没有是 {@code null})。{@code place} 是它在组里的位置。返回这一行的高。
      */
     public static int toggleRow(Frame f, String key, int x, int y, int w, int lead, String label, String ds, boolean on,
-                                boolean first, String tip, Runnable run) {
+                                RowPlace place, String tip, Runnable run) {
         IDrawSurface s = f.surface();
         PanelPalette pal = f.pal();
         int h = ds == null ? ROW_H : ROW_DS_H;
         float hv = f.hover(key, f.over(x, y, w, h));
-        s.roundRect(x, y, w, h, 0f, PanelPalette.fade(pal.s1(), hv), 0, 0f);
-        if (!first) s.roundRect(x, y, w, f.hairline(), 0f, pal.s3(), 0, 0f);
+        ground(f, x, y, w, h, place, hv);
         float knob = f.anim(key + ":knob", on ? 1f : 0f, com.dwinovo.numen.api.client.ui.Ease.T1, com.dwinovo.numen.api.client.ui.Tween.Curve.SHEET);
         int tx = x + w - ROW_PAD_X - Toggle.W;
         Toggle.paint(s, pal.s3(), pal.text(), pal.solid(), tx, y + (h - Toggle.H) / 2, knob, true);
@@ -238,14 +241,14 @@ public final class PageKit {
     /**
      * 一行几选一:名字在左,行尾一个分段钮(样子见 {@link Segmented#paint})。{@code tones} 是每格选中时的状态色(中性的给 {@code null})。
      * {@code pick} 是 {@code null} 时这一行置灰、点不动,指着它说 {@code lockedTip}(没有是 {@code null})。
-     * {@code first} 为假时顶上一道发丝线。返回这一行的高。
+     * {@code place} 是它在组里的位置。返回这一行的高。
      */
     public static int segmentRow(Frame f, String key, int x, int y, int w, String label, java.util.List<String> options,
-                                 int[] tones, int current, boolean first, String lockedTip, java.util.function.IntConsumer pick) {
+                                 int[] tones, int current, RowPlace place, String lockedTip, java.util.function.IntConsumer pick) {
         IDrawSurface s = f.surface();
         PanelPalette pal = f.pal();
         int h = ROW_H;
-        if (!first) s.roundRect(x, y, w, f.hairline(), 0f, pal.s3(), 0, 0f);
+        ground(f, x, y, w, h, place, 0f);
         int sw = Segmented.widthFor(options, s::textWidth);
         int sx = x + w - ROW_PAD_X - sw, sy = y + (h - Segmented.H) / 2;
         float knob = f.anim(key + ":knob", current, com.dwinovo.numen.api.client.ui.Ease.T2, com.dwinovo.numen.api.client.ui.Tween.Curve.SHEET);
@@ -259,8 +262,8 @@ public final class PageKit {
         if (live) {
             for (int i = 0; i < options.size(); i++) {
                 int cell = i;
-                f.hit(Segmented.cellLeft(sx, sw, options.size(), i), sy, Segmented.cellWidth(sw, options.size()), Segmented.H,
-                        () -> pick.accept(cell));
+                int left = Segmented.cellLeft(sx, sw, options.size(), i);
+                f.hit(left, sy, Segmented.cellLeft(sx, sw, options.size(), i + 1) - left, Segmented.H, () -> pick.accept(cell));
             }
         } else if (lockedTip != null) {
             f.tip(x, y, w, h, lockedTip);

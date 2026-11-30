@@ -14,6 +14,7 @@ import com.dwinovo.numen.api.client.ui.IDrawSurface;
 import com.dwinovo.numen.api.client.ui.KeyCodes;
 import com.dwinovo.numen.api.client.ui.NumenStyle;
 import com.dwinovo.numen.api.client.ui.PanelPalette;
+import com.dwinovo.numen.api.client.ui.RowPlace;
 import com.dwinovo.numen.api.client.ui.TextClip;
 import com.dwinovo.numen.api.client.ui.Tween;
 import com.dwinovo.numen.api.client.ui.mc.McDrawSurface;
@@ -358,7 +359,7 @@ public final class SetupPage {
             var persona = v instanceof EntryId id ? ClientLibraries.persona(id) : null;
             String line = persona == null || persona.oneLine().isEmpty() ? null : persona.oneLine();
             y += PageKit.radioRow(frame, "persona:" + i, x, y, w, names.get(i), line, java.util.Objects.equals(rows.draft().value(Item.PERSONA), v),
-                    i == 0, () -> rows.draft().set(Item.PERSONA, v));
+                    RowPlace.of(i, values.size()), () -> rows.draft().set(Item.PERSONA, v));
         }
         PageKit.groupFrame(frame, x, top, w, y - top);
         return y;
@@ -367,12 +368,13 @@ public final class SetupPage {
     private int brainGroup(int x, int y, int w) {
         int top = y;
         Item[] items = {Item.PROVIDER, Item.VOICE};
+        int count = items.length + (editing != null ? 1 : 0);   // 编辑时下面多一行技能
         for (int i = 0; i < items.length; i++) {
             Item item = items[i];
             Map<Object, String> named = rows.choices(item);
             String current = named.getOrDefault(rows.draft().value(item), String.valueOf(rows.draft().value(item)));
             int rowY = y;
-            y += PageKit.navRow(frame, "brain:" + item, x, y, w, null, SetupRows.label(item), current, null, true, i == 0,
+            y += PageKit.navRow(frame, "brain:" + item, x, y, w, null, SetupRows.label(item), current, null, true, RowPlace.of(i, count),
                     () -> openMenu(item, x, rowY, w));
         }
         if (editing != null) {
@@ -381,7 +383,7 @@ public final class SetupPage {
             List<EntryId> mounted = ClientCompanions.getOrCreate(editing).mounted(Mount.SKILLS);
             long carried = library.stream().filter(sk -> mounted.contains(sk.id())).count();
             y += PageKit.navRow(frame, "brain:skills", x, y, w, null, I18n.get("numen.settings.nav.skills"),
-                    I18n.get(ModLanguageData.Keys.SKILL_COUNT, carried, library.size()), null, true, false,
+                    I18n.get(ModLanguageData.Keys.SKILL_COUNT, carried, library.size()), null, true, RowPlace.LAST,
                     () -> host.openSkills(editing));
         }
         PageKit.groupFrame(frame, x, top, w, y - top);
@@ -394,7 +396,7 @@ public final class SetupPage {
         Map<Object, String> modes = rows.choices(Item.MODE);
         List<Object> values = new ArrayList<>(modes.keySet());
         y += PageKit.segmentRow(frame, "body:mode", x, y, w, SetupRows.label(Item.MODE), new ArrayList<>(modes.values()),
-                null, values.indexOf(rows.draft().value(Item.MODE)), true, I18n.get(ModLanguageData.Keys.SETUP_MODE_LOCKED),
+                null, values.indexOf(rows.draft().value(Item.MODE)), RowPlace.ONLY, I18n.get(ModLanguageData.Keys.SETUP_MODE_LOCKED),
                 host.canChooseMode() ? i -> rows.draft().set(Item.MODE, values.get(i)) : null);
         PageKit.groupFrame(frame, x, top, w, y - top);
         return y;
