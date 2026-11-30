@@ -171,7 +171,7 @@ plugins/ftbquests/
   QuestBookTool       一个工具,action 分三种:查看(可做任务/任务详情)、提交(某任务)、接受邀请
   ClientBook          唯一碰 ClientQuestFile 的类
   FtbqEvents          服务端:完成事件、自动奖励事件、邀请事件
-  skills/ftb_quests/SKILL.md
+  skills/ftb-quests/SKILL.md
 ```
 
 - **isFake 翻转的 mixin 不放在插件里**，放在 Numen API，见第三节。

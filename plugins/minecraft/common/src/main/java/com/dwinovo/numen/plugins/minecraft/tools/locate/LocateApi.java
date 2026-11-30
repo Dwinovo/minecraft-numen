@@ -35,7 +35,7 @@ public final class LocateApi {
     public record Structure(@Doc("Structure id or #tag: minecraft:stronghold, minecraft:fortress, "
             + "minecraft:bastion_remnant, minecraft:ancient_city, minecraft:end_city, minecraft:monument, "
             + "minecraft:mansion, minecraft:pillager_outpost, or a family tag such as #minecraft:village or "
-            + "#minecraft:ruined_portal; the world_atlas skill lists every one.") String structure) {}
+            + "#minecraft:ruined_portal; the world-atlas skill lists every one.") String structure) {}
 
     @Fn("Find the nearest structure of a type: its column, compass direction and distance.")
     @Example("minecraft.locate.structure(\"minecraft:stronghold\")")
@@ -52,7 +52,7 @@ public final class LocateApi {
     /** 找哪种群系。 */
     public record Biome(@Doc("Biome id or #tag: minecraft:warped_forest (endermen for pearls), "
             + "minecraft:soul_sand_valley, minecraft:desert, minecraft:plains, minecraft:dark_forest, or a family tag "
-            + "such as #minecraft:is_forest or #minecraft:is_ocean; the world_atlas skill lists every one.")
+            + "such as #minecraft:is_forest or #minecraft:is_ocean; the world-atlas skill lists every one.")
                         String biome) {}
 
     @Fn("Find the nearest biome of a type: its column, compass direction and distance.")

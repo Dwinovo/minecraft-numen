@@ -17,7 +17,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * {@code building_design} 技能里"方块朝哪"的每一句,对着原版方块自己的形状核一遍(1.21.1 的方块类,不凭记忆)。技能里曾写
+ * {@code building-design} 技能里"方块朝哪"的每一句,对着原版方块自己的形状核一遍(1.21.1 的方块类,不凭记忆)。技能里曾写
  * "南坡的楼梯朝南",和前半句"朝屋顶升高的方向"自相矛盾,她为此在思考里兜了几页——朝向的说法从此有测试守着。
  * 要世界才判得了的(梯子与灯笼挂不挂得住、床头落在哪)在 GameTest 里验。坐标:北是 -z,南是 +z,东是 +x。
  */

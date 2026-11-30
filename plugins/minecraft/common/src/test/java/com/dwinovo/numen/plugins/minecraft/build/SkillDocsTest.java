@@ -33,7 +33,7 @@ class SkillDocsTest {
 
     @Test
     void skillDocsNameRealBlocks() throws IOException, URISyntaxException {
-        List<ApiTester.Text> docs = ApiLintReport.documents("numen/skills/minecraft/building_design");
+        List<ApiTester.Text> docs = ApiLintReport.documents("numen/skills/minecraft/building-design");
         assertTrue(docs.size() >= 40, "expected the style reference set, found only " + docs.size() + " doc(s)");
         // 风格文件名也在反引号里(正文那份索引),它们是文档名不是方块名。用实际存在的文件当判据,
         // 顺带把索引里指向不存在文件的错字也一起抓了。

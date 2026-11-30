@@ -5,7 +5,7 @@ import net.minecraft.resources.ResourceLocation;
 import java.util.stream.Stream;
 
 /**
- * "Did you mean…" for registry ids — the reactive half of the world_atlas
+ * "Did you mean…" for registry ids — the reactive half of the world-atlas
  * skill. The classic traps (woodland_mansion → mansion, ocean_monument →
  * monument, jungle_temple → jungle_pyramid) are one edit-distance lookup away
  * from self-healing instead of a dead "unknown structure".

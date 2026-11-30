@@ -81,7 +81,7 @@ class BindingsTest {
         assertEquals(java.util.List.of(), Bindings.read(json(none.toJson().toString())).mounted(Mount.SKILLS), "定成空的");
         assertTrue(!none.isEmpty(), "定成空的也是定过了,要落盘");
 
-        Bindings two = Bindings.NONE.mounting(Mount.SKILLS, java.util.List.of(new EntryId("minecraft", "the_end"),
+        Bindings two = Bindings.NONE.mounting(Mount.SKILLS, java.util.List.of(new EntryId("minecraft", "the-end"),
                 EntryId.mine("钓鱼")));
         assertEquals(two, Bindings.read(json(two.toJson().toString())));
     }

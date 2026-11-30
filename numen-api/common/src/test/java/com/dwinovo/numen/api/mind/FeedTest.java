@@ -29,7 +29,7 @@ class FeedTest {
             goal(), 1200, new Usage(1, 2, 3, 4), new Usage(5, 6, 7, 8), 9000, 2, 41, 128000,
             Map.of(Slot.PERSONA, EntryId.mine("p1"), Slot.PROVIDER, EntryId.mine("prov1"),
                     Slot.VOICE, new EntryId("numen", "v1")),
-            Map.of(Mount.SKILLS, List.of(new EntryId("minecraft", "the_end"), EntryId.mine("钓鱼"))),
+            Map.of(Mount.SKILLS, List.of(new EntryId("minecraft", "the-end"), EntryId.mine("钓鱼"))),
             ThinkingLevel.HIGH, "s1", "G", List.of("call_1", "call_2"), 17);
 
     private static JsonObject goal() {
