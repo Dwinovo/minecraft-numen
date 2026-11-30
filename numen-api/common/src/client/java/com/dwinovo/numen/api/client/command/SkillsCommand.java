@@ -54,12 +54,12 @@ final class SkillsCommand implements PopupCommand {
         }
 
         @Override
-        public boolean activate(int index) {
-            return false;   // 她的技能由创建者管理,这里拨不动
+        public void activate(int index) {
+            // 她的技能由创建者管理,这里拨不动
         }
     }
 
-    /** 面板内容。每次 {@link #rows} 都现问库与她的名单——设置页那边改了,这边下一帧就对。 */
+    /** 面板内容。每次 {@link #rows} 都现问库与她的名单——回车拨了、设置页那边改了,这边下一帧就对。 */
     private record SkillsPage(CompanionView her) implements SelectPanel.Page {
 
         private List<ClientLibraries.Skill> skills() {
@@ -87,14 +87,13 @@ final class SkillsCommand implements PopupCommand {
         }
 
         @Override
-        public boolean activate(int index) {
+        public void activate(int index) {
             List<ClientLibraries.Skill> all = skills();
             if (her == null || index < 0 || index >= all.size()) {
-                return false;   // 没对着哪一只,或空库时那条占位行:按了也没有东西可拨
+                return;   // 没对着哪一只,或空库时那条占位行:按了也没有东西可拨
             }
             EntryId id = all.get(index).id();
             her.mount(Mount.SKILLS, id, !her.mounted(Mount.SKILLS).contains(id));
-            return true;
         }
     }
 }

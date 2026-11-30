@@ -38,10 +38,11 @@ public final class SelectPanel extends Popup {
         /** 标题行;{@code null} = 不画。 */
         String title();
 
+        /** 此刻的行。面板每帧来取一次:行背后的东西什么时候变、是谁改的,面板都不用知道。 */
         List<Row> rows();
 
-        /** 回车落在第 {@code index} 行。返回 {@code true} = 内容变了,下一帧重取行。 */
-        boolean activate(int index);
+        /** 回车落在第 {@code index} 行。 */
+        void activate(int index);
 
     }
 
@@ -77,7 +78,7 @@ public final class SelectPanel extends Popup {
         return selected;
     }
 
-    /** 重新向 page 取行(内容变了之后)。选中项尽量留在原位。 */
+    /** 重新向 page 取行。选中项尽量留在原位。 */
     public void refresh() {
         rows = page.rows();
         selected = Math.max(0, Math.min(selected, rows.size() - 1));
@@ -100,8 +101,8 @@ public final class SelectPanel extends Popup {
                 return true;
             }
             case com.dwinovo.numen.api.client.ui.KeyCodes.ENTER -> {
-                if (!rows.isEmpty() && page.activate(selected)) {
-                    refresh();
+                if (!rows.isEmpty()) {
+                    page.activate(selected);
                 }
                 return true;
             }
@@ -131,6 +132,7 @@ public final class SelectPanel extends Popup {
 
     @Override
     public void render(IDrawSurface s, NumenTheme.Colors c, int mouseX, int mouseY, long nowMs) {
+        refresh();
         NumenStyle.box(s, x, y, w, h, c.panelBg(), c.accent());
 
         int iy = y + PAD;
