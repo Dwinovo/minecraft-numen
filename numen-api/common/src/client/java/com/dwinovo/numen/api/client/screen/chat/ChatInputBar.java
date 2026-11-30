@@ -613,8 +613,9 @@ public final class ChatInputBar {
         int lx = fieldX + 24;
         g.fill(lx, y0 + 3, lx + 2, y0 + BAR_H - 3, c.accent());
         int room = actX - lx - 12;
-        Nb.text(g, font, Nb.clip(font, shownTitle, room), lx + 6, y0 + 3, c.accent());
-        Nb.text(g, font, Nb.clip(font, shownText, room), lx + 6, y0 + 12, c.textSecondary());
+        int ty = NumenStyle.textTop(y0, BAR_H, 2, 9);
+        Nb.text(g, font, Nb.clip(font, shownTitle, room), lx + 6, ty, c.accent());
+        Nb.text(g, font, Nb.clip(font, shownText, room), lx + 6, ty + 9, c.textSecondary());
         boolean hot = open && overBarClose(mouseX, mouseY);
         Nb.text(g, font, "×", actX + (Composer.ACT_W - font.width("×")) / 2, NumenStyle.textTop(y0, BAR_H),
                 hot ? c.textPrimary() : c.textMuted());

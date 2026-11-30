@@ -266,7 +266,7 @@ public final class AskCards {
     private static void drawTop(Frame f, String icon, String label, int bx, int by, float a) {
         int amber = PanelPalette.fade(f.pal().waiting(), a);
         f.surface().drawIcon(icon, bx, by + 0.5f, 10, amber);
-        f.text(label, bx + 14, by + 1, amber);
+        f.text(label, bx + 14, NumenStyle.textTop(by, TOP_ROW), amber);
     }
 
     private void drawPermission(Frame f, Permission p, State st, int bx, int by, int iw, float a, boolean live) {
@@ -445,8 +445,9 @@ public final class AskCards {
             s.roundRect(bx, y, iw, oh, 4f, PanelPalette.fade(base, a), o.picked() ? PanelPalette.fade(pal.accent(), a) : 0, hp * 2);
             keyBox(f, bx + OPT_PAD_X, y + OPT_PAD_Y, index + 1, o.picked(), a);
             int tx = bx + OPT_PAD_X + KEY + 6;
-            f.text("§l" + TextClip.fit(s, o.label(), textW), tx, y + OPT_PAD_Y + 1, PanelPalette.fade(pal.text(), a));
-            int ly = y + OPT_PAD_Y + LH + 1;
+            int ty = NumenStyle.textTop(y, oh, 1 + dlines.size(), LH);
+            f.text("§l" + TextClip.fit(s, o.label(), textW), tx, ty, PanelPalette.fade(pal.text(), a));
+            int ly = ty + LH;
             for (String dl : dlines) {
                 f.text(dl, tx, ly, PanelPalette.fade(pal.text2(), a));
                 ly += LH;
@@ -465,7 +466,7 @@ public final class AskCards {
         keyBox(f, bx + OPT_PAD_X, y + OPT_PAD_Y, index + 1, false, a);
         int tx = bx + OPT_PAD_X + KEY + 6;
         if (tr < 0.98f) {
-            f.text("§l" + q.otherLabel(), tx + Math.round(-10 * tr), y + OPT_PAD_Y + 1, PanelPalette.fade(pal.text(), a * (1f - tr)));
+            f.text("§l" + q.otherLabel(), tx + Math.round(-10 * tr), NumenStyle.textTop(y, oh), PanelPalette.fade(pal.text(), a * (1f - tr)));
         }
         if (typing && tr > 0.02f) {
             int sendW = BTN_H + 6;
@@ -494,7 +495,7 @@ public final class AskCards {
         PanelPalette pal = f.pal();
         s.roundRect(x, y, KEY, KEY, 3f, PanelPalette.fade(picked ? pal.accent() : pal.s1(), a), 0, 0f);
         String t = String.valueOf(n);
-        f.text(t, x + (KEY - s.textWidth(t)) / 2 + 1, y + 2, PanelPalette.fade(picked ? PanelPalette.ON_ACCENT : pal.text2(), a));
+        f.text(t, x + (KEY - s.textWidth(t)) / 2 + 1, NumenStyle.textTop(y, KEY), PanelPalette.fade(picked ? PanelPalette.ON_ACCENT : pal.text2(), a));
     }
 
     /** 收成一行:图标、结果、淡色的补充(原型的 .cd)。 */
@@ -509,10 +510,11 @@ public final class AskCards {
         s.drawIcon(sum.icon(), x, y + 2, 10, PanelPalette.fade(tone, a));
         int tx = x + 15;
         String shown = TextClip.fit(s, sum.main(), w - 15);
-        f.text(shown, tx, y + 3, PanelPalette.fade(pal.text2(), a));
+        int ty = NumenStyle.textTop(y, SUM_H);
+        f.text(shown, tx, ty, PanelPalette.fade(pal.text2(), a));
         if (!sum.extra().isEmpty()) {
             int ex = tx + s.textWidth(shown) + 5;
-            if (x + w - ex > 12) f.text(TextClip.fit(s, sum.extra(), x + w - ex), ex, y + 3, PanelPalette.fade(pal.text3(), a));
+            if (x + w - ex > 12) f.text(TextClip.fit(s, sum.extra(), x + w - ex), ex, ty, PanelPalette.fade(pal.text3(), a));
         }
     }
 

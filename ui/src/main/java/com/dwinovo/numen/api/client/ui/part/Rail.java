@@ -163,8 +163,9 @@ public final class Rail {
                 case ERROR -> pal.err();
                 case NORMAL -> pal.text2();
             };
-            f.text("§l" + TextClip.fit(s, row.name(), room), tx, y + 4, PanelPalette.fade(pal.text(), labelA));
-            f.text(TextClip.fit(s, row.line(), room), tx, y + 15, PanelPalette.fade(sub, labelA));
+            int ty = NumenStyle.textTop(y, ROW_H, 2, 11);
+            f.text("§l" + TextClip.fit(s, row.name(), room), tx, ty, PanelPalette.fade(pal.text(), labelA));
+            f.text(TextClip.fit(s, row.line(), room), tx, ty + 11, PanelPalette.fade(sub, labelA));
             meta(s, pal, row, x + w - 5 - metaW, y + 5, metaW, labelA);
         }
         f.hit(x, y, w, ROW_H, () -> on.open(row.id()), collapsed ? row.name() : null);
@@ -188,7 +189,7 @@ public final class Rail {
             default -> pal.accent();
         };
         s.roundRect(x, y, w, 12, 6f, PanelPalette.fade(fill, alpha), 0, 0f);
-        s.drawText(row.meta(), x + (w - s.textWidth(row.meta())) / 2, y + 2, PanelPalette.fade(PanelPalette.ON_ACCENT, alpha),
+        s.drawText(row.meta(), x + (w - s.textWidth(row.meta())) / 2, NumenStyle.textTop(y, 12), PanelPalette.fade(PanelPalette.ON_ACCENT, alpha),
                 false);
     }
 }

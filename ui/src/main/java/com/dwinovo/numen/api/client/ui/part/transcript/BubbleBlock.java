@@ -1,5 +1,6 @@
 package com.dwinovo.numen.api.client.ui.part.transcript;
 
+import com.dwinovo.numen.api.client.ui.NumenStyle;
 import com.dwinovo.numen.api.client.ui.IDrawSurface;
 import com.dwinovo.numen.api.client.ui.PanelPalette;
 import com.dwinovo.numen.api.client.ui.TextClip;
@@ -100,8 +101,9 @@ final class BubbleBlock {
             int dim = b.own() ? PanelPalette.ON_ACCENT : pal.text3();
             s.fillRect(qx, qy, 2, QUOTE_H - 3, ink);
             int room = p.w - Lane.PAD_H * 2 - QUOTE_IN;
-            s.drawText(TextClip.fit(s, b.quote().who(), room), qx + QUOTE_IN, qy, ink, false);
-            s.drawText(TextClip.fit(s, b.quote().snippet(), room), qx + QUOTE_IN, qy + 9, dim, false);
+            int ty = NumenStyle.textTop(qy, QUOTE_H - 3, 2, 9);   // 两行字与左边那道竖线一样高
+            s.drawText(TextClip.fit(s, b.quote().who(), room), qx + QUOTE_IN, ty, ink, false);
+            s.drawText(TextClip.fit(s, b.quote().snippet(), room), qx + QUOTE_IN, ty + 9, dim, false);
         }
         int ink = switch (b.ink()) {
             case TEXT -> pal.text();

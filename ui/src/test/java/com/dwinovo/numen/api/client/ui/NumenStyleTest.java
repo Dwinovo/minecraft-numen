@@ -81,10 +81,18 @@ class NumenStyleTest {
 
     @Test
     void aLineOfTextSitsInTheMiddleOfItsBox() {
-        // 中文与带下行的字占 8 行:偶数高的框里上下一样多,奇数高的框里上面多一行
+        // 墨迹 8 行:偶数高的框里上下一样多,奇数高的框里下面多一行(与别的东西居中时同一种取整)
         for (int h : new int[]{15, 18, 20, 22, 24, 28}) {
-            int top = NumenStyle.textTop(100, h) - 100, bottom = h - top - 8;
-            assertEquals(h % 2, top - bottom, "h=" + h + " top=" + top + " bottom=" + bottom);
+            int top = NumenStyle.textTop(100, h) - 100, bottom = h - top - NumenStyle.TEXT_INK;
+            assertEquals(h % 2, bottom - top, "h=" + h + " top=" + top + " bottom=" + bottom);
+            assertEquals(NumenStyle.centerIn(100, h, 8), NumenStyle.textTop(100, h), "an 8-high icon in the same row sits level with the text");
         }
+    }
+
+    @Test
+    void aBlockOfLinesIsCentredAsOnePiece() {
+        // 两行、行距 11:墨迹从第一行的顶到第二行的底共 19
+        assertEquals(100 + 5, NumenStyle.textTop(100, 30, 2, 11), "30 - 19 = 11: five above, six below");
+        assertEquals(NumenStyle.textTop(100, 24), NumenStyle.textTop(100, 24, 1, 11), "one line is the single-line rule");
     }
 }

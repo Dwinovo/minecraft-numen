@@ -1,5 +1,6 @@
 package com.dwinovo.numen.api.client.screen.settings;
 
+import com.dwinovo.numen.api.client.ui.part.PageKit;
 import com.dwinovo.numen.api.client.agent.ClientCompanions;
 import com.dwinovo.numen.api.client.screen.PopupMenu;
 import com.dwinovo.numen.api.client.ui.Animation;
@@ -76,7 +77,7 @@ public final class LibraryListPanel<T> {
     private static final int ITEM_H = 30;
     private static final int ADD_H = 24;
     private static final int SWITCH_H = 24;
-    private static final int HEADING_H = 21;
+    private static final int HEADING_H = PageKit.GROUP_TITLE_H;
     /** 总开关那一组下面留的空。 */
     private static final int SWITCH_GAP = 6;
     /** 说明的行距,与它上面、下面留的空。 */
@@ -511,7 +512,7 @@ public final class LibraryListPanel<T> {
                 s.drawText(TextClip.fit(s, t(toggleLabelKey), tx0 - TAIL_GAP - rx - ROW_INSET), rx + ROW_INSET,
                         NumenStyle.textTop(ry, SWITCH_H), c.textPrimary(), false);
             }
-            case HEADING -> s.drawText("§l" + TextClip.fit(s, line.section().title(), rw - 2), rx + 1, ry + 10,
+            case HEADING -> s.drawText("§l" + TextClip.fit(s, line.section().title(), rw - 2), rx + 1, ry + PageKit.GROUP_TITLE_TOP,
                     c.textPrimary(), false);
             case ADD -> {
                 groupRow(s, c, index, groupStart(index), groupEnd(index), rx, ry, rw, rh);
@@ -600,8 +601,9 @@ public final class LibraryListPanel<T> {
             s.drawText(name, tx, NumenStyle.textTop(ry, rh), c.textPrimary(), false);
             return;
         }
-        s.drawText(name, tx, ry + 5, c.textPrimary(), false);
-        s.drawText(TextClip.fit(s, row.meta(), textW), tx, ry + 16, row.metaDanger() ? c.danger() : c.textMuted(), false);
+        int ty = NumenStyle.textTop(ry, rh, 2, 11);
+        s.drawText(name, tx, ty, c.textPrimary(), false);
+        s.drawText(TextClip.fit(s, row.meta(), textW), tx, ty + 11, row.metaDanger() ? c.danger() : c.textMuted(), false);
     }
 
     /** 新建行:发丝线描边的小方格里一个加号,右边一行字;指着时字与加号亮一档(原型的 .li.add)。 */

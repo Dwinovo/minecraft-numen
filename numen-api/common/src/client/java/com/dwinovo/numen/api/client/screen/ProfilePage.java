@@ -354,7 +354,7 @@ final class ProfilePage {
                 if (hot) g.fill(x, cy - 2, x + w, cy + 18, t.over());
                 com.dwinovo.numen.api.client.skin.ConversationFaces.draw(g, c, x + PAD - 3, cy - 1, 18);
                 Nb.text(g, font, Nb.clip(font, c.displayName(NumenRoster.instance()::name), iw - TEXT_DX),
-                        x + PAD + TEXT_DX, cy + 4, t.text());
+                        x + PAD + TEXT_DX, NumenStyle.textTop(cy - 2, 20), t.text());
                 rects.add(new Rect(new Hit.Open(c), x, cy - 2, w, 20));
                 cy += 20;
             }
@@ -377,9 +377,9 @@ final class ProfilePage {
         boolean hotItems = mouseX >= x && mouseX < x + w && overItemsRow(mouseY);
         if (hotItems) g.fill(x, cy - 2, x + w, cy + LINE_ROW_H + 2, t.over());
         Sprites.draw(g, Sprites.BACKPACK, x + PAD, cy + (LINE_ROW_H - Sprites.SIZE) / 2, Sprites.SIZE, t.textDim());
-        Nb.text(g, font, I18n.get("numen.profile.backpack", count), x + PAD + TEXT_DX, cy + 4, t.text());
+        Nb.text(g, font, I18n.get("numen.profile.backpack", count), x + PAD + TEXT_DX, NumenStyle.textTop(cy, LINE_ROW_H), t.text());
         String arrow = itemsOpen ? "▾" : "▸";
-        Nb.text(g, font, arrow, x + w - PAD - font.width(arrow), cy + 4, t.textDim());
+        Nb.text(g, font, arrow, x + w - PAD - font.width(arrow), NumenStyle.textTop(cy, LINE_ROW_H), t.textDim());
         cy += LINE_ROW_H + 4;
         int gridH = 2 * SLOT + 6 + 3 * SLOT + 4 + SLOT + 8;
         itemsShown = Anim.approach(itemsShown, itemsOpen ? gridH : 0f, 16f, dt);
@@ -483,7 +483,7 @@ final class ProfilePage {
             slot(g, t, sx, sy);
             collect(g, i < craft.size() ? craft.get(i) : ItemStack.EMPTY, sx + 1, sy + 1, mouseX, mouseY, hover);
         }
-        Nb.text(g, font, "→", crx + 2 * SLOT + 3, midY + 5, t.textDim());
+        Nb.text(g, font, "→", crx + 2 * SLOT + 3, NumenStyle.textTop(midY, SLOT), t.textDim());
         slot(g, t, resX, midY);
         collect(g, craft.size() > 4 ? craft.get(4) : ItemStack.EMPTY, resX + 1, midY + 1, mouseX, mouseY, hover);
         int sy0 = cy + 2 * SLOT + 6;
@@ -669,7 +669,7 @@ final class ProfilePage {
         boolean hot = mouseX >= x && mouseX < x + w && mouseY >= y - 2 && mouseY < y + LINE_ROW_H + 2;
         if (hot) g.fill(x, y - 2, x + w, y + LINE_ROW_H + 2, t.over());
         Sprites.draw(g, icon, x + PAD, y + (LINE_ROW_H - Sprites.SIZE) / 2, Sprites.SIZE, color);
-        Nb.text(g, font, label, x + PAD + TEXT_DX, y + 4, color);
+        Nb.text(g, font, label, x + PAD + TEXT_DX, NumenStyle.textTop(y, LINE_ROW_H), color);
         rects.add(new Rect(hit, x, y - 2, w, LINE_ROW_H + 4));
         return y + LINE_ROW_H + 4;
     }
@@ -695,8 +695,9 @@ final class ProfilePage {
                          int x, int y, int w) {
         Sprites.draw(g, icon, x, y + (ROW_H - Sprites.SIZE) / 2 - 1, Sprites.SIZE, t.textDim());
         int tx = x + TEXT_DX, room = w - TEXT_DX;
-        Nb.text(g, font, Nb.clip(font, value, room), tx, y + 1, t.text());
-        Nb.text(g, font, Nb.clip(font, caption, room), tx, y + 11, t.textDim());
+        int ty = NumenStyle.textTop(y, ROW_H, 2, 10);
+        Nb.text(g, font, Nb.clip(font, value, room), tx, ty, t.text());
+        Nb.text(g, font, Nb.clip(font, caption, room), tx, ty + 10, t.textDim());
     }
 
     /** 统一凹槽:从窗口底色向边框色压暗两档(边更深、内浅一档),跟着主题换。 */

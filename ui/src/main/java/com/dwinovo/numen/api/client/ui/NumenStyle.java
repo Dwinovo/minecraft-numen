@@ -58,12 +58,25 @@ public final class NumenStyle {
     public static final int HEADER_GAP = 4;
 
     /**
-     * 一行字放进从 {@code y} 起、高 {@code h} 的框里,垂直居中时画字的 y。原版的字从给它的 y 往下画:大写与数字占 7 行,
-     * 中文与带下行的小写占 8 行,所以按 7 行半算、摆不正时偏上半个单位。所有"一行字在一个框里"的地方都问这里,
-     * 不各自拿行高(那是多行叠起来的步长,多出来的两行空在字下面)去减。
+     * 一行字的墨迹有多高:原版的字从给它的 y 往下画,中文与带下行的小写占满 8 行(大写与数字是上面 7 行)。
+     * 行高(画布的 {@code lineHeight})不是它:那是多行叠起来的步长,多出来的几行空在字的下面。
+     */
+    public static final int TEXT_INK = 8;
+
+    /**
+     * 一行字放进从 {@code y} 起、高 {@code h} 的框里,垂直居中时画字的 y:墨迹那 8 行像别的东西一样居中({@link #centerIn})。
+     * 行、钮、输入框、徽标——凡是"字在一个定了高的框里",都问这里,不写死偏移,也不拿行高去减。
      */
     public static int textTop(int y, int h) {
-        return y + (h - 7) / 2;
+        return centerIn(y, h, TEXT_INK);
+    }
+
+    /**
+     * {@code lines} 行字叠成一块(相邻两行的 y 差 {@code pitch}),整块放进从 {@code y} 起、高 {@code h} 的框里垂直居中时,
+     * 第一行的 y;往下每行加 {@code pitch}。
+     */
+    public static int textTop(int y, int h, int lines, int pitch) {
+        return centerIn(y, h, (lines - 1) * pitch + TEXT_INK);
     }
 
     /** 高 {@code itemH} 的东西放进从 {@code rowY} 起、高 {@code rowH} 的一行,垂直居中时的顶边。 */

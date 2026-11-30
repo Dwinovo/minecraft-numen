@@ -1,5 +1,6 @@
 package com.dwinovo.numen.api.client.ui.part.transcript;
 
+import com.dwinovo.numen.api.client.ui.NumenStyle;
 import com.dwinovo.numen.api.client.ui.Ease;
 import com.dwinovo.numen.api.client.ui.FadeLayers;
 import com.dwinovo.numen.api.client.ui.IDrawSurface;
@@ -253,7 +254,7 @@ final class ProcessBlock {
                     v.name().equals("spinner") ? now * 360f / 800f : 0f);
         }
         // 说明:在跑的那句与收起后的那句各是一层,淡入淡出、往下偏一点再回来(.tr-sum>span)
-        int ty = y + 3;
+        int ty = NumenStyle.textTop(y, HEAD_H);
         String layerName = h.live() ? "live" : "done";
         layerText.put(key + ":" + layerName, lab);
         layerText.putIfAbsent(key + ":" + (h.live() ? "done" : "live"), "");
@@ -324,8 +325,9 @@ final class ProcessBlock {
             s.drawIcon(v.name(), x + (10 - d) / 2f, y + 2 + (10 - d) / 2f, d, PanelPalette.fade(color, v.opacity()),
                     v.name().equals("spinner") ? now * 360f / 800f : 0f);
         }
-        s.drawText(r.line, x + ICON_W, y + 3, st.failed() ? pal.err() : pal.text(), false);
-        if (!st.secs().isEmpty()) s.drawText(st.secs(), x + w - s.textWidth(st.secs()), y + 3, pal.text3(), false);
+        int ty = NumenStyle.textTop(y, STEP_H);
+        s.drawText(r.line, x + ICON_W, ty, st.failed() ? pal.err() : pal.text(), false);
+        if (!st.secs().isEmpty()) s.drawText(st.secs(), x + w - s.textWidth(st.secs()), ty, pal.text3(), false);
         if (r.h > STEP_H && r.receipt != null) {
             // 点开的内容:回执原文,淡底一块(圆角 4),长行已折
             f.pushClip(x, y + STEP_H, w, r.h - STEP_H);

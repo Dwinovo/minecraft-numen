@@ -60,6 +60,10 @@ public interface IDrawSurface {
      */
     void drawHead(HeadSkin skin, float x, float y, float size, HeadPose pose, int argb);
 
+    /**
+     * 画一行字:{@code y} 是墨迹的顶,字从这里往下占 {@link NumenStyle#TEXT_INK} 行。字要摆进一个定了高的框(行、钮、输入框、徽标)时,
+     * {@code y} 问 {@link NumenStyle#textTop},不写死偏移。
+     */
     void drawText(String text, int x, int y, int argb, boolean shadow);
 
     /** 文本像素宽(排版判据;实现应保证与 drawText 同一字体度量)。 */

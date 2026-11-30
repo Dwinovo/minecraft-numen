@@ -114,7 +114,7 @@ public final class Readout extends Popup {
 
         for (Line line : content.lines()) {
             int lx = x + PAD + (line.indent() ? 8 : 0);
-            int textY = iy + (LINE_H - s.lineHeight()) / 2;
+            int textY = NumenStyle.textTop(iy, LINE_H);
             s.drawText(line.label(), lx, textY,
                     line.indent() ? c.textMuted() : c.textSecondary(), false);
             String right = line.note() == null ? line.value() : line.value() + "  " + line.note();

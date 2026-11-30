@@ -1,5 +1,6 @@
 package com.dwinovo.numen.api.client.screen;
 
+import com.dwinovo.numen.api.client.ui.NumenStyle;
 import com.dwinovo.numen.api.agent.conversation.Conversation;
 import com.dwinovo.numen.api.client.agent.Conversations;
 import com.dwinovo.numen.api.client.agent.KnownSkins;
@@ -51,7 +52,7 @@ final class MembersPage {
         rows = Conversations.instance().membersAlive(conv);
         canInvite = !Conversations.instance().pullable(conv).isEmpty();
         // 标题行用强调色(Telegram 分区标题的写法),＋ 贴右端
-        Nb.text(g, font, I18n.get(ModLanguageData.Keys.HEADER_MEMBERS, rows.size()), x + FACE_X, y + 7, t.cta());
+        Nb.text(g, font, I18n.get(ModLanguageData.Keys.HEADER_MEMBERS, rows.size()), x + FACE_X, NumenStyle.textTop(y, HEAD_H), t.cta());
         if (canInvite) {
             boolean hot = live && overInvite(mouseX, mouseY);
             Sprites.draw(g, Sprites.USER_PLUS, plusX(), y + (HEAD_H - Sprites.SIZE) / 2, Sprites.SIZE,
@@ -65,8 +66,9 @@ final class MembersPage {
             CompanionFace.draw(g, m, KnownSkins.of(m), x + FACE_X, ry + (ROW_H - AV) / 2, AV);
             int tx = x + FACE_X + AV + 8;
             int room = x + w - 4 - tx;
-            Nb.text(g, font, Nb.clip(font, NumenRoster.instance().name(m), room), tx, ry + 5, t.text());
-            Nb.text(g, font, Nb.clip(font, status.apply(m), room), tx, ry + 16, t.textDim());
+            int ty = NumenStyle.textTop(ry, ROW_H, 2, 11);
+            Nb.text(g, font, Nb.clip(font, NumenRoster.instance().name(m), room), tx, ty, t.text());
+            Nb.text(g, font, Nb.clip(font, status.apply(m), room), tx, ty + 11, t.textDim());
         }
     }
 

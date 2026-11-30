@@ -56,7 +56,7 @@ final class HerSkillsPage extends SettingsPage {
             List<ClientLibraries.Skill> mine = library.stream().filter(sk -> sk.id().namespace().equals(src.namespace())).toList();
             long on = mine.stream().filter(sk -> SkillSources.carries(her, sk.id())).count();
             String count = I18n.get(ModLanguageData.Keys.SKILL_COUNT, on, mine.size());
-            f.text(count, gx + gw - 1 - f.surface().textWidth(count), cy + 10, f.pal().text3());
+            f.text(count, gx + gw - 1 - f.surface().textWidth(count), cy + PageKit.GROUP_TITLE_TOP, f.pal().text3());
             cy += PageKit.groupTitle(f, gx, cy, src.title());
             int top = cy;
             for (int i = 0; i < mine.size(); i++) {

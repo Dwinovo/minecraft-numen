@@ -1,5 +1,6 @@
 package com.dwinovo.numen.api.client.screen;
 
+import com.dwinovo.numen.api.client.ui.NumenStyle;
 import com.dwinovo.numen.api.owner.Libraries;
 import com.dwinovo.numen.api.client.agent.ClientCompanions;
 import com.dwinovo.numen.api.client.agent.ClientLibraries;
@@ -421,10 +422,10 @@ public final class SkinPickerPanel extends ModalCard {
                     Sprites.draw(s.graphics(), Sprites.USER, tx + (FACE - Sprites.SIZE) / 2, at + (h - Sprites.SIZE) / 2,
                             Sprites.SIZE, c.textSecondary());
                 }
-                s.drawText(t(ModLanguageData.Keys.SUMMON_SKIN_DEFAULT), tx + FACE + 6, at + 6,
+                s.drawText(t(ModLanguageData.Keys.SUMMON_SKIN_DEFAULT), tx + FACE + 6, NumenStyle.textTop(at, h),
                         c.textPrimary(), false);
                 if (worn == null) {
-                    s.drawText("✓", listX + listW - 14, at + 6, c.accent(), false);
+                    s.drawText("✓", listX + listW - 14, NumenStyle.textTop(at, h), c.accent(), false);
                 }
             }
             case Row.Item item -> {
@@ -442,12 +443,12 @@ public final class SkinPickerPanel extends ModalCard {
                 int tagW = Math.min(s.textWidth(tag), listW / 2);
                 boolean current = worn != null && choice.usable() && worn.hash().equals(choice.hash());
                 int checkW = current ? 12 : 0;
-                s.drawText(TextClip.fit(s, tag, tagW), right - tagW - checkW, at + 6,
+                s.drawText(TextClip.fit(s, tag, tagW), right - tagW - checkW, NumenStyle.textTop(at, h),
                         choice.usable() ? c.textMuted() : c.danger(), false);
                 s.drawText(TextClip.fit(s, choice.name(), right - tagW - checkW - (tx + FACE + 6) - 6),
-                        tx + FACE + 6, at + 6, choice.usable() ? c.textPrimary() : c.textMuted(), false);
+                        tx + FACE + 6, NumenStyle.textTop(at, h), choice.usable() ? c.textPrimary() : c.textMuted(), false);
                 if (current) {
-                    s.drawText("✓", right - 8, at + 6, c.accent(), false);
+                    s.drawText("✓", right - 8, NumenStyle.textTop(at, h), c.accent(), false);
                 }
             }
         }

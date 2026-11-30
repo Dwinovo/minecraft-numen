@@ -27,8 +27,10 @@ public final class PageKit {
     public static final int ROW_DS_H = 30;
     /** 组里的行左右各缩进多少。 */
     public static final int ROW_PAD_X = 7;
-    /** 小标题占的高:上边 10、字 8、下边 3。 */
-    public static final int GROUP_TITLE_H = 10 + 8 + 3;
+    /** 小标题的字离它那一条的顶多远:标题挨着下面那一组,上边留得多。右边要对着它摆东西(一个数)的也用这个。 */
+    public static final int GROUP_TITLE_TOP = 10;
+    /** 小标题占的高:上边 {@link #GROUP_TITLE_TOP}、字、下边 3。 */
+    public static final int GROUP_TITLE_H = GROUP_TITLE_TOP + NumenStyle.TEXT_INK + 3;
     /** 没有小标题的两组之间(原型 .grp 的 margin-top)。 */
     public static final int GROUP_GAP = 6;
     /** 图标钮(原型的 .sbtn)的边长。 */
@@ -98,7 +100,7 @@ public final class PageKit {
 
     /** 小标题(原型 .gt):粗体、正文色。返回它占的高({@link #GROUP_TITLE_H})。 */
     public static int groupTitle(Frame f, int x, int y, String t) {
-        f.text("§l" + t, x + 1, y + 10, f.pal().text());
+        f.text("§l" + t, x + 1, y + GROUP_TITLE_TOP, f.pal().text());
         return GROUP_TITLE_H;
     }
 
@@ -143,7 +145,7 @@ public final class PageKit {
             right -= 6;
         }
         int room = Math.max(8, right - ix);
-        int ly = ds == null ? NumenStyle.textTop(y, h) : y + 4 + 1;
+        int ly = NumenStyle.textTop(y, h, ds == null ? 1 : 2, LINE_H);
         f.text(TextClip.fit(s, label, room), ix, ly, pal.text());
         if (ds != null) f.text(TextClip.fit(s, ds, room), ix, ly + LINE_H, pal.text3());
         f.hit(x, y, w, h, run);
@@ -162,7 +164,7 @@ public final class PageKit {
         ground(f, x, y, w, h, place, 0f);
         if (label == null) return h;
         int lx = x + ROW_PAD_X, room = Math.max(8, x + w - ROW_PAD_X - tailW - (tailW > 0 ? 6 : 0) - lx);
-        int ly = ds == null ? NumenStyle.textTop(y, h) : y + 4 + 1;
+        int ly = NumenStyle.textTop(y, h, ds == null ? 1 : 2, LINE_H);
         f.text(TextClip.fit(s, label, room), lx, ly, pal.text());
         if (ds != null) f.text(TextClip.fit(s, ds, room), lx, ly + LINE_H, pal.text3());
         return h;
@@ -209,7 +211,7 @@ public final class PageKit {
             s.roundRect(rx + 4.5f - d / 2f, ry + 4.5f - d / 2f, d, d, d / 2f, PanelPalette.fade(pal.text(), sel), 0, 0f);
         }
         int tx = rx + 9 + 6, room = Math.max(8, x + w - ROW_PAD_X - tx);
-        int ly = ds == null ? NumenStyle.textTop(y, h) : y + 4 + 1;
+        int ly = NumenStyle.textTop(y, h, ds == null ? 1 : 2, LINE_H);
         f.text(TextClip.fit(s, label, room), tx, ly, pal.text());
         if (ds != null) f.text(TextClip.fit(s, ds, room), tx, ly + LINE_H, pal.text3());
         f.hit(x, y, w, h, run);
@@ -231,7 +233,7 @@ public final class PageKit {
         int tx = x + w - ROW_PAD_X - Toggle.W;
         Toggle.paint(s, pal.s3(), pal.text(), pal.solid(), tx, y + (h - Toggle.H) / 2, knob, true);
         int lx = x + ROW_PAD_X + (lead > 0 ? lead + 6 : 0), room = Math.max(8, tx - 6 - lx);
-        int ly = ds == null ? NumenStyle.textTop(y, h) : y + 4 + 1;
+        int ly = NumenStyle.textTop(y, h, ds == null ? 1 : 2, LINE_H);
         f.text(TextClip.fit(s, label, room), lx, ly, pal.text());
         if (ds != null) f.text(TextClip.fit(s, ds, room), lx, ly + LINE_H, pal.text3());
         f.hit(x, y, w, h, run, tip);
@@ -275,7 +277,7 @@ public final class PageKit {
     public static int paragraph(Frame f, int x, int y, int w, String text, int argb) {
         java.util.List<String> lines = com.dwinovo.numen.api.client.ui.TextWrap.wrap(text, w, f.surface()::textWidth, 0);
         for (int i = 0; i < lines.size(); i++) {
-            f.text(lines.get(i), x, y + 1 + i * LINE_H, argb);
+            f.text(lines.get(i), x, NumenStyle.textTop(y + i * LINE_H, LINE_H), argb);
         }
         return lines.size() * LINE_H;
     }

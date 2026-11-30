@@ -99,9 +99,9 @@ public final class ProfilePane {
         boolean overHead = f.over(left, headTop - 6, WIDTH, 40 + 6 + 3 + 22 + 8);
         Avatar.draw(f, m.avatar(), "pane:" + m.key(), headX, headTop, 40, overHead ? Avatar.lookAt(f, headX, headTop, 40) : null);
         String nm = "§l" + TextClip.fit(s, m.name(), w);
-        f.text(nm, left + (WIDTH - s.textWidth(nm)) / 2, headTop + 40 + 3 + 1, pal.text());
+        f.text(nm, left + (WIDTH - s.textWidth(nm)) / 2, NumenStyle.textTop(headTop + 40 + 3, 11), pal.text());
         String status = TextClip.fit(s, m.status(), w);
-        f.text(status, left + (WIDTH - s.textWidth(status)) / 2, headTop + 40 + 3 + 11 + 3 + 1, pal.text2());
+        f.text(status, left + (WIDTH - s.textWidth(status)) / 2, NumenStyle.textTop(headTop + 40 + 3 + 11 + 3, 11), pal.text2());
         y = headTop + 40 + 3 + 11 + 3 + 11 + 8 + 6;
         // 关闭
         int cx = left + WIDTH - 5 - 18, cy = py + 5;
@@ -177,8 +177,9 @@ public final class ProfilePane {
         int sq = 13, sx = x + 7, sy = y + (h - sq) / 2;
         f.icon(icon, sx + 2, sy + 2, 9, pal.text(), 0f);
         int tx = x + 7 + sq + 6, right = x + w - 7 - (run != null ? 10 + 6 : 0);
-        f.text(TextClip.fit(s, title, right - tx), tx, y + 2 + 1, pal.text());
-        f.text(TextClip.fit(s, value, right - tx), tx, y + 2 + 11 + 1, PanelPalette.fade(pal.text3(), valueA));
+        int ty = NumenStyle.textTop(y, h, 2, 11);
+        f.text(TextClip.fit(s, title, right - tx), tx, ty, pal.text());
+        f.text(TextClip.fit(s, value, right - tx), tx, ty + 11, PanelPalette.fade(pal.text3(), valueA));
         if (run != null) {
             f.icon("right", x + w - 7 - 10, y + (h - 10) / 2, 10, pal.text3(), 90f * openT);
             f.hit(x, y, w, h, run);
@@ -202,13 +203,14 @@ public final class ProfilePane {
         float hv = f.hover("pane:pmi:" + c.id(), f.over(x, y, w, h));
         s.roundRect(x, y, w, h, 3f, PanelPalette.fade(pal.s1(), hv * fa), 0, 0f);
         int tx = x + 4;
-        if (c.logo() != null) f.icon(c.logo(), tx, y + 5, 8, PanelPalette.fade(c.current() ? pal.text() : pal.text2(), fa), 0f);
+        int ty = NumenStyle.textTop(y, h, lines.size(), 10);   // 图标与对勾 8 见方,与第一行字的墨迹同高同位
+        if (c.logo() != null) f.icon(c.logo(), tx, ty, 8, PanelPalette.fade(c.current() ? pal.text() : pal.text2(), fa), 0f);
         tx += 8 + 4;
         float onT = f.anim("pane:pmi:on:" + c.id(), c.current() ? 1f : 0f, Ease.T1, Tween.Curve.SHEET);
         int nameColor = PanelPalette.fade(
                 NumenStyle.mixColor(NumenStyle.mixColor(pal.text2(), pal.text(), hv), pal.text(), onT), fa);
-        for (int i = 0; i < lines.size(); i++) f.text(lines.get(i), tx, y + 5 + i * 10, nameColor);
-        if (onT > 0.02f) f.icon("check", x + w - 4 - 8, y + 5, 8, PanelPalette.fade(pal.accent(), onT * fa), 0f);
+        for (int i = 0; i < lines.size(); i++) f.text(lines.get(i), tx, ty + i * 10, nameColor);
+        if (onT > 0.02f) f.icon("check", x + w - 4 - 8, ty, 8, PanelPalette.fade(pal.accent(), onT * fa), 0f);
         f.hit(x, y, w, h, () -> on.pickModel(c.id()), c.name());
     }
 
@@ -257,13 +259,14 @@ public final class ProfilePane {
         ThinkLayout mode = thinkLayout(s, word, cur, w, boxW);
         int labelH = mode == ThinkLayout.WRAPPED ? 22 : 11, contentH = thinkContentH(mode);
         int ly = y + 4 + (mode == ThinkLayout.STACKED ? 0 : (contentH - labelH) / 2);
-        f.text(word, x + 7, ly + 1, PanelPalette.fade(pal.text(), fa));
+        int lt = NumenStyle.textTop(ly, 11);   // 一行占 11 高
+        f.text(word, x + 7, lt, PanelPalette.fade(pal.text(), fa));
         int curColor = PanelPalette.fade(pal.text3(), fa);
         int afterWord = x + 7 + s.textWidth(word + " ");
         switch (mode) {
-            case BESIDE -> f.text(cur, afterWord, ly + 1, curColor);
-            case WRAPPED -> f.text(TextClip.fit(s, cur, w - 14 - boxW - 4), x + 7, ly + 1 + 11, curColor);
-            case STACKED -> f.text(TextClip.fit(s, cur, w - 14 - s.textWidth(word + " ")), afterWord, ly + 1, curColor);
+            case BESIDE -> f.text(cur, afterWord, lt, curColor);
+            case WRAPPED -> f.text(TextClip.fit(s, cur, w - 14 - boxW - 4), x + 7, lt + 11, curColor);
+            case STACKED -> f.text(TextClip.fit(s, cur, w - 14 - s.textWidth(word + " ")), afterWord, lt, curColor);
         }
         int bx = x + w - 7 - boxW, by = y + 4 + (mode == ThinkLayout.STACKED ? 11 + 3 : (contentH - boxH) / 2) + 1;
         s.roundRect(bx, by, boxW, boxH, 6f, PanelPalette.fade(pal.s1(), fa), 0, 0f);

@@ -1,5 +1,6 @@
 package com.dwinovo.numen.api.client.ui.part.transcript;
 
+import com.dwinovo.numen.api.client.ui.NumenStyle;
 import com.dwinovo.numen.api.client.ui.frame.Frame;
 
 /**
@@ -68,6 +69,6 @@ record Lane(int x, int w, boolean group) {
         if (!p.labelled) return;
         Transcript.Speaker who = p.speaker();
         who.face().flat(f.surface(), x + EDGE, y, AV);
-        f.surface().drawText(who.name(), left(), y + 2, f.pal().text(), false);
+        f.surface().drawText(who.name(), left(), NumenStyle.textTop(y, AV), f.pal().text(), false);
     }
 }

@@ -58,7 +58,7 @@ public final class SideNav {
             f.wheel(x, y, w, h, amount -> scroll = Math.max(0, Math.min(scroll - amount * ROW_H, max)));
         }
         int cy = y + PAD_Y - (int) scroll;
-        f.text("§l" + TextClip.fit(s, title, w - (PAD_X + 5) * 2), x + PAD_X + 5, cy + 3 + 1, pal.text());
+        f.text("§l" + TextClip.fit(s, title, w - (PAD_X + 5) * 2), x + PAD_X + 5, NumenStyle.textTop(cy + 3, 11), pal.text());
         cy += TITLE_H;
         for (int g = 0; g < groups.size(); g++) {
             if (g > 0) {

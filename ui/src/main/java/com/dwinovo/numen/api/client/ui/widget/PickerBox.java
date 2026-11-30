@@ -334,7 +334,7 @@ public final class PickerBox implements UiRoot.Overlay {
         s.fillRect(cardX + 1, footerTop, cardW - 2, 1, fc.divider());
         int kx = tx;
         for (String k : labels.keys()) {
-            s.drawText(k, kx, footerTop + 5, fc.textSecondary(), false);
+            s.drawText(k, kx, NumenStyle.textTop(footerTop, lh + 9), fc.textSecondary(), false);
             kx += s.textWidth(k) + 12;
         }
 
@@ -387,7 +387,7 @@ public final class PickerBox implements UiRoot.Overlay {
             s.fillRect(cardX + 1, ry, cardW - 2, itemH, overlay);
         }
         if (it.current()) {
-            s.drawText("✓", tx, ry + (itemH - lh) / 2 + 1, fc.accent(), false);
+            s.drawText("✓", tx, NumenStyle.textTop(ry, itemH), fc.accent(), false);
         }
         int textX = tx + CHECK_W;
         int room = columnsLeft(s) - textX;
@@ -396,12 +396,14 @@ public final class PickerBox implements UiRoot.Overlay {
             int cw = columnWidth(s, col);
             String cell = TextClip.fit(s, it.cells().get(i), cw);
             int cx = columnX(s, i) + (col.right() ? cw - s.textWidth(cell) : 0);
-            s.drawText(cell, cx, ry + (itemH - lh) / 2 + 1, fc.textSecondary(), false);
+            s.drawText(cell, cx, NumenStyle.textTop(ry, itemH), fc.textSecondary(), false);
         }
-        s.drawText(TextClip.fit(s, it.title(), room), textX, ry + 2, fc.textPrimary(), false);
+        // 有小字的是两行一块,没有的就一行,都在这一条里居中
+        int ty = NumenStyle.textTop(ry, itemH, it.detail().isEmpty() ? 1 : 2, lh);
+        s.drawText(TextClip.fit(s, it.title(), room), textX, ty, fc.textPrimary(), false);
         if (!it.detail().isEmpty()) {
             // 当前行铺着悬停底,次要小字提一档对比,免得糊在底色里
-            s.drawText(TextClip.fit(s, it.detail(), room), textX, ry + 2 + lh,
+            s.drawText(TextClip.fit(s, it.detail(), room), textX, ty + lh,
                     isActive ? fc.textSecondary() : fc.textMuted(), false);
         }
     }
