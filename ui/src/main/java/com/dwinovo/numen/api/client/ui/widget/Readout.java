@@ -127,7 +127,7 @@ public final class Readout extends Popup {
         if (alert != null) {
             iy += 2;
             s.fillRect(x + PAD, iy, inner, ALERT_H, c.toastWarnBg());
-            s.drawText(alert, x + PAD + 5, iy + (ALERT_H - s.lineHeight()) / 2, c.warning(), false);
+            s.drawText(alert, x + PAD + 5, NumenStyle.textTop(iy, ALERT_H), c.warning(), false);
         }
     }
 

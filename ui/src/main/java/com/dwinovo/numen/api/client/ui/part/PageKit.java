@@ -70,7 +70,7 @@ public final class PageKit {
         s.roundRect(bx, by, 18, 18, 3f, PanelPalette.fade(pal.s1(), h), PanelPalette.fade(pal.s3(), 1f), hp);
         f.icon("left", bx + 4, by + 4, 10, NumenStyle.mixColor(pal.text2(), pal.text(), h), 0f);
         f.hit(bx, by, 18, 18, back);
-        int tx = bx + 18 + 6, ty = y + (HEAD_H - 8) / 2 + 1;
+        int tx = bx + 18 + 6, ty = NumenStyle.textTop(y, HEAD_H);
         int pw = s.textWidth(parent);
         float ph = f.hover("crumb", f.over(tx, y, pw + 4, HEAD_H));
         f.text(parent, tx, ty, NumenStyle.mixColor(pal.text3(), pal.text(), ph));
@@ -89,7 +89,7 @@ public final class PageKit {
      */
     public static int title(Frame f, int x, int y, int w, String title) {
         IDrawSurface s = f.surface();
-        f.text("§l" + TextClip.fit(s, title, w - 10 - 48), x + 10, y + (HEAD_H - 8) / 2 + 1, f.pal().text());
+        f.text("§l" + TextClip.fit(s, title, w - 10 - 48), x + 10, NumenStyle.textTop(y, HEAD_H), f.pal().text());
         s.roundRect(x, y + HEAD_H - f.hairline(), w, f.hairline(), 0f, f.pal().hair(), 0, 0f);
         return HEAD_H;
     }
@@ -139,11 +139,11 @@ public final class PageKit {
         if (value != null && !value.isEmpty()) {
             String v = TextClip.fit(s, value, Math.max(20, (right - ix) / 2));
             right -= s.textWidth(v);
-            f.text(v, right, y + (h - 8) / 2 + 1, pal.text2());
+            f.text(v, right, NumenStyle.textTop(y, h), pal.text2());
             right -= 6;
         }
         int room = Math.max(8, right - ix);
-        int ly = ds == null ? y + (h - 8) / 2 + 1 : y + 4 + 1;
+        int ly = ds == null ? NumenStyle.textTop(y, h) : y + 4 + 1;
         f.text(TextClip.fit(s, label, room), ix, ly, pal.text());
         if (ds != null) f.text(TextClip.fit(s, ds, room), ix, ly + LINE_H, pal.text3());
         f.hit(x, y, w, h, run);
@@ -162,7 +162,7 @@ public final class PageKit {
         ground(f, x, y, w, h, place, 0f);
         if (label == null) return h;
         int lx = x + ROW_PAD_X, room = Math.max(8, x + w - ROW_PAD_X - tailW - (tailW > 0 ? 6 : 0) - lx);
-        int ly = ds == null ? y + (h - 8) / 2 + 1 : y + 4 + 1;
+        int ly = ds == null ? NumenStyle.textTop(y, h) : y + 4 + 1;
         f.text(TextClip.fit(s, label, room), lx, ly, pal.text());
         if (ds != null) f.text(TextClip.fit(s, ds, room), lx, ly + LINE_H, pal.text3());
         return h;
@@ -188,7 +188,7 @@ public final class PageKit {
         ground(f, x, y, w, ROW_H, place, hv);
         int right = x + w - ROW_PAD_X - 10;
         f.icon("right", right, y + (ROW_H - 10) / 2, 10, pal.text3(), 90f * open);
-        f.text(TextClip.fit(s, label, Math.max(8, right - 6 - (x + ROW_PAD_X))), x + ROW_PAD_X, y + (ROW_H - 8) / 2 + 1, pal.text());
+        f.text(TextClip.fit(s, label, Math.max(8, right - 6 - (x + ROW_PAD_X))), x + ROW_PAD_X, NumenStyle.textTop(y, ROW_H), pal.text());
         f.hit(x, y, w, ROW_H, run);
         return ROW_H;
     }
@@ -209,7 +209,7 @@ public final class PageKit {
             s.roundRect(rx + 4.5f - d / 2f, ry + 4.5f - d / 2f, d, d, d / 2f, PanelPalette.fade(pal.text(), sel), 0, 0f);
         }
         int tx = rx + 9 + 6, room = Math.max(8, x + w - ROW_PAD_X - tx);
-        int ly = ds == null ? y + (h - 8) / 2 + 1 : y + 4 + 1;
+        int ly = ds == null ? NumenStyle.textTop(y, h) : y + 4 + 1;
         f.text(TextClip.fit(s, label, room), tx, ly, pal.text());
         if (ds != null) f.text(TextClip.fit(s, ds, room), tx, ly + LINE_H, pal.text3());
         f.hit(x, y, w, h, run);
@@ -231,7 +231,7 @@ public final class PageKit {
         int tx = x + w - ROW_PAD_X - Toggle.W;
         Toggle.paint(s, pal.s3(), pal.text(), pal.solid(), tx, y + (h - Toggle.H) / 2, knob, true);
         int lx = x + ROW_PAD_X + (lead > 0 ? lead + 6 : 0), room = Math.max(8, tx - 6 - lx);
-        int ly = ds == null ? y + (h - 8) / 2 + 1 : y + 4 + 1;
+        int ly = ds == null ? NumenStyle.textTop(y, h) : y + 4 + 1;
         f.text(TextClip.fit(s, label, room), lx, ly, pal.text());
         if (ds != null) f.text(TextClip.fit(s, ds, room), lx, ly + LINE_H, pal.text3());
         f.hit(x, y, w, h, run, tip);
@@ -257,7 +257,7 @@ public final class PageKit {
         // 置灰:选中那格的字退到次级色,其余不变
         Segmented.Inks inks = new Segmented.Inks(pal.s3(), pal.s2(), pal.text3(), live ? pal.text() : pal.text2(), pal.text2(), pal.text3());
         Segmented.paint(s, inks, tones, options, sx, sy, sw, Segmented.H, knob, hovered);
-        f.text(TextClip.fit(s, label, Math.max(8, sx - 6 - (x + ROW_PAD_X))), x + ROW_PAD_X, y + (h - 8) / 2 + 1,
+        f.text(TextClip.fit(s, label, Math.max(8, sx - 6 - (x + ROW_PAD_X))), x + ROW_PAD_X, NumenStyle.textTop(y, h),
                 live ? pal.text() : pal.text2());
         if (live) {
             for (int i = 0; i < options.size(); i++) {
@@ -287,7 +287,7 @@ public final class PageKit {
         int bw = s.textWidth(label) + 14, bh = 16, bx = right - bw, by = y + (rowH - bh) / 2;
         float hv = f.hover(key, f.over(bx, by, bw, bh));
         s.roundRect(bx, by, bw, bh, NumenStyle.R_BUTTON, PanelPalette.fade(pal.s1(), hv), 0, 0f);
-        f.text(label, bx + 7, by + (bh - 8) / 2 + 1, NumenStyle.mixColor(pal.text2(), pal.text(), hv));
+        f.text(label, bx + 7, NumenStyle.textTop(by, bh), NumenStyle.mixColor(pal.text2(), pal.text(), hv));
         f.hit(bx, by, bw, bh, run);
         return bw;
     }
@@ -302,7 +302,7 @@ public final class PageKit {
         int base = enabled ? pal.accent() : PanelPalette.fade(pal.accent(), 0.4f);
         s.roundRect(x, y, w, h, 4f, NumenStyle.mixColor(base, 0xFFFFFFFF, 0.15f * hv), 0, 0f);
         int tw = s.textWidth(label);
-        f.text(label, x + (w - tw) / 2, y + (h - 8) / 2 + 1, PanelPalette.ON_ACCENT);
+        f.text(label, x + (w - tw) / 2, NumenStyle.textTop(y, h), PanelPalette.ON_ACCENT);
         if (enabled) f.hit(x, y, w, h, run);
     }
 
@@ -318,7 +318,7 @@ public final class PageKit {
         int lead = icon == null ? 0 : BUTTON_ICON + 4;
         int tx = x + (w - lead - s.textWidth(label)) / 2;
         if (icon != null) f.icon(icon, tx, y + (h - BUTTON_ICON) / 2f, BUTTON_ICON, pal.text2(), 0f);
-        f.text(label, tx + lead, y + (h - 8) / 2 + 1, pal.text());
+        f.text(label, tx + lead, NumenStyle.textTop(y, h), pal.text());
         f.hit(x, y, w, h, run);
     }
 

@@ -509,7 +509,7 @@ public final class LibraryListPanel<T> {
                 int tx0 = rx + rw - ROW_INSET - Toggle.W;
                 Toggle.paint(s, c, tx0, ry + (SWITCH_H - Toggle.H) / 2, knob, true);
                 s.drawText(TextClip.fit(s, t(toggleLabelKey), tx0 - TAIL_GAP - rx - ROW_INSET), rx + ROW_INSET,
-                        ry + (SWITCH_H - 8) / 2 + 1, c.textPrimary(), false);
+                        NumenStyle.textTop(ry, SWITCH_H), c.textPrimary(), false);
             }
             case HEADING -> s.drawText("§l" + TextClip.fit(s, line.section().title(), rw - 2), rx + 1, ry + 10,
                     c.textPrimary(), false);
@@ -597,7 +597,7 @@ public final class LibraryListPanel<T> {
         int textW = tail - tx;
         String name = TextClip.fit(s, row.name() == null ? "" : row.name(), textW);
         if (row.meta() == null) {
-            s.drawText(name, tx, ry + (rh - 8) / 2 + 1, c.textPrimary(), false);
+            s.drawText(name, tx, NumenStyle.textTop(ry, rh), c.textPrimary(), false);
             return;
         }
         s.drawText(name, tx, ry + 5, c.textPrimary(), false);
@@ -611,7 +611,7 @@ public final class LibraryListPanel<T> {
         s.roundRect(bx, by, ADD_BOX, ADD_BOX, NumenStyle.R_CONTROL, 0, c.divider(), s.hairline());
         s.drawIcon("plus", bx + (ADD_BOX - ICON) / 2f, by + (ADD_BOX - ICON) / 2f, ICON, ink);
         int tx = bx + ADD_BOX + 6;
-        s.drawText(TextClip.fit(s, label, rx + rw - ROW_INSET - tx), tx, ry + (rh - 8) / 2 + 1, ink, false);
+        s.drawText(TextClip.fit(s, label, rx + rw - ROW_INSET - tx), tx, NumenStyle.textTop(ry, rh), ink, false);
     }
 
     private boolean rowClicked(int index, double xInRow) {

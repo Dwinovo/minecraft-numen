@@ -1,6 +1,7 @@
 package com.dwinovo.numen.api.client.screen;
 
 
+import com.dwinovo.numen.api.client.ui.NumenStyle;
 import com.dwinovo.numen.api.agent.llm.ConvoState;
 import com.dwinovo.numen.api.agent.conversation.Conversation;
 import com.dwinovo.numen.api.agent.provider.AssistantTurn;
@@ -1769,7 +1770,7 @@ public final class NumenScreen extends Screen {
             } else {
                 // 资料页的名字和状态在页顶上(Telegram 资料页),抬头只说这是资料
                 txt(g, Component.translatable(ModLanguageData.Keys.HEADER_PROFILE), tx,
-                        top + (HEADER_H - font.lineHeight) / 2 + 1, ON_BAND);
+                        NumenStyle.textTop(top, HEADER_H), ON_BAND);
             }
         }
         // 抬头以下所有页共用一段:页面本身,再往上是模态卡、浮层、提示——盖着的页上开的卡也得画得出来
@@ -1855,7 +1856,7 @@ public final class NumenScreen extends Screen {
         int bx = emptyButtonX(), by = emptyButtonY(), bw = emptyButtonW();
         g.fill(bx, by, bx + bw, by + EMPTY_BTN_H, hot ? UiTheme.mix(CTA, 0xFFFFFFFF, 0.15f) : CTA);
         String label = I18n.get("numen.summon.title");
-        txt(g, Component.literal(label), bx + (bw - font.width(label)) / 2, by + (EMPTY_BTN_H - 8) / 2, ON_CTA);
+        txt(g, Component.literal(label), bx + (bw - font.width(label)) / 2, NumenStyle.textTop(by, EMPTY_BTN_H), ON_CTA);
     }
 
     private static final int EMPTY_BTN_H = 18;

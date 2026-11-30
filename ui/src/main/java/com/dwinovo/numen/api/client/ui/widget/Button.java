@@ -75,7 +75,7 @@ public final class Button extends Widget {
         } else {
             // 左右各留 3px 内边距再收口:文字贴边比截断更难看
             String shown = com.dwinovo.numen.api.client.ui.TextClip.fit(s, label, w - 6);
-            s.drawText(shown, x + (w - s.textWidth(shown)) / 2, y + (h - s.lineHeight()) / 2 + 1, ink, false);
+            s.drawText(shown, x + (w - s.textWidth(shown)) / 2, NumenStyle.textTop(y, h), ink, false);
         }
         if (!enabled) s.popAlpha();
     }

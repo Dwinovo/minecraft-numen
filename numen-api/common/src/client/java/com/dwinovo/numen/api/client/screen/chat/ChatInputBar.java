@@ -1,5 +1,6 @@
 package com.dwinovo.numen.api.client.screen.chat;
 
+import com.dwinovo.numen.api.client.ui.NumenStyle;
 import com.dwinovo.numen.api.client.command.Completion;
 import com.dwinovo.numen.api.client.consent.ConsentCards;
 import com.dwinovo.numen.api.client.ui.IDrawSurface;
@@ -615,7 +616,7 @@ public final class ChatInputBar {
         Nb.text(g, font, Nb.clip(font, shownTitle, room), lx + 6, y0 + 3, c.accent());
         Nb.text(g, font, Nb.clip(font, shownText, room), lx + 6, y0 + 12, c.textSecondary());
         boolean hot = open && overBarClose(mouseX, mouseY);
-        Nb.text(g, font, "×", actX + (Composer.ACT_W - font.width("×")) / 2, y0 + (BAR_H - 8) / 2,
+        Nb.text(g, font, "×", actX + (Composer.ACT_W - font.width("×")) / 2, NumenStyle.textTop(y0, BAR_H),
                 hot ? c.textPrimary() : c.textMuted());
         g.disableScissor();
     }

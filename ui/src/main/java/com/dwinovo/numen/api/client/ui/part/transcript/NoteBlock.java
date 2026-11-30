@@ -81,7 +81,7 @@ final class NoteBlock {
         int by = mid - ERR_BTN_H / 2;
         float hv = f.hover("failure:" + key, f.over(bx, by, bw, ERR_BTN_H));
         s.roundRect(bx, by, bw, ERR_BTN_H, 3f, NumenStyle.mixColor(pal.s2(), pal.s3(), hv), 0, 0f);
-        s.drawText(button, bx + ERR_BTN_PAD, by + (ERR_BTN_H - 8) / 2 + 1, pal.text(), false);
+        s.drawText(button, bx + ERR_BTN_PAD, NumenStyle.textTop(by, ERR_BTN_H), pal.text(), false);
         f.hit(bx, by, bw, ERR_BTN_H, settings);
     }
 }

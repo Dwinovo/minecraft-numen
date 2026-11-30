@@ -417,7 +417,7 @@ public final class TextField extends Widget {
     }
 
     private int textY(IDrawSurface s) {
-        return y + (h - s.lineHeight()) / 2 + 1;
+        return NumenStyle.textTop(y, h);
     }
 
     /**

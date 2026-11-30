@@ -430,7 +430,7 @@ public final class SetupPage {
             boolean on = java.util.Objects.equals(cur, menuValues.get(i));
             float hv = frame.hover("menu:" + i, hot || on);
             s.roundRect(x + 3, ry, w - 6, MENU_ROW, 3f, PanelPalette.fade(pal.s1(), hv * a), 0, 0f);
-            frame.text(TextClip.fit(s, menuNames.get(i), w - 6 - 8), x + 3 + 4, ry + (MENU_ROW - 8) / 2 + 1,
+            frame.text(TextClip.fit(s, menuNames.get(i), w - 6 - 8), x + 3 + 4, NumenStyle.textTop(ry, MENU_ROW),
                     PanelPalette.fade(NumenStyle.mixColor(pal.text2(), pal.text(), hv), a));
             menuRects.add(new int[] {x + 3, ry, w - 6, MENU_ROW});
         }

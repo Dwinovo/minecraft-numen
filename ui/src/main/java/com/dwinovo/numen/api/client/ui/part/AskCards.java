@@ -259,7 +259,7 @@ public final class AskCards {
         float hv = f.hover(st.id + id, on && f.over(x, y, w, BTN_H));
         s.roundRect(x, y, w, BTN_H, 3f, PanelPalette.fade(NumenStyle.mixColor(base, hover, hv), alpha), 0, 0f);
         String clipped = TextClip.fit(s, label, w - 8);
-        f.text(clipped, x + (w - s.textWidth(clipped)) / 2, y + (BTN_H - 8) / 2 + 1, PanelPalette.fade(ink, alpha));
+        f.text(clipped, x + (w - s.textWidth(clipped)) / 2, NumenStyle.textTop(y, BTN_H), PanelPalette.fade(ink, alpha));
         if (on && alpha > 0.9f) f.hit(x, y, w, BTN_H, run);
     }
 

@@ -120,7 +120,7 @@ public final class PopupMenu implements UiRoot.Overlay {
             if (hot) s.roundRect(left + PAD_V, y, w - PAD_V * 2, ROW_H, NumenStyle.R_BUTTON, c.sectionBg(), 0, 0f);
             int ink = it.danger() ? c.danger() : hot ? c.textPrimary() : c.textSecondary();
             Sprites.draw(g, it.icon(), left + PAD_L, y + (ROW_H - Sprites.SIZE) / 2, Sprites.SIZE, ink);
-            Nb.text(g, font, it.label(), left + PAD_L + Sprites.SIZE + ICON_GAP, y + (ROW_H - font.lineHeight) / 2 + 1, ink);
+            Nb.text(g, font, it.label(), left + PAD_L + Sprites.SIZE + ICON_GAP, NumenStyle.textTop(y, ROW_H), ink);
             y += ROW_H;
         }
         g.disableScissor();

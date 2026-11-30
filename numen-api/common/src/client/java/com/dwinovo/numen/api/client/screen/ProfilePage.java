@@ -1,5 +1,6 @@
 package com.dwinovo.numen.api.client.screen;
 
+import com.dwinovo.numen.api.client.ui.NumenStyle;
 import com.dwinovo.numen.api.mind.LibraryDesk;
 import com.dwinovo.numen.api.agent.conversation.Conversation;
 import com.dwinovo.numen.api.library.EntryId;
@@ -617,7 +618,7 @@ final class ProfilePage {
         g.setColor(1f, 1f, 1f, alpha);
         PlayerFaceRenderer.draw(g, KnownSkins.of(keeper.uuid()), x + PAD - 2, y + (KEEPER_ROW_H - KEEPER_AV) / 2, KEEPER_AV);
         g.setColor(1f, 1f, 1f, 1f);
-        int ty = y + (KEEPER_ROW_H - 8) / 2;
+        int ty = NumenStyle.textTop(y, KEEPER_ROW_H);
         int tx = x + PAD + TEXT_DX;
         int right = x + w - PAD - (removable && !creator ? Sprites.SIZE + 6 : 0);
         String role = creator ? I18n.get(ModLanguageData.Keys.SHARE_CREATOR) : "";
@@ -654,7 +655,7 @@ final class ProfilePage {
                            int mouseX, int mouseY) {
         boolean hot = mouseX >= x && mouseX < x + w && mouseY >= y && mouseY < y + LINE_ROW_H;
         if (hot) g.fill(x, y, x + w, y + LINE_ROW_H, t.over());
-        int ty = y + (LINE_ROW_H - 8) / 2;
+        int ty = NumenStyle.textTop(y, LINE_ROW_H);
         Nb.text(g, font, label, x + PAD, ty, t.text());
         String v = Nb.clip(font, value, w - PAD * 2 - font.width(label) - 12);
         Nb.text(g, font, v, x + w - PAD - font.width(v), ty, t.textDim());

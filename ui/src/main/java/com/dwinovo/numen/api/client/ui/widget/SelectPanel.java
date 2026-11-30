@@ -147,7 +147,7 @@ public final class SelectPanel extends Popup {
         int iy = y + PAD;
         String title = page.title();
         if (title != null) {
-            s.drawText(title, x + PAD + ROW_PAD, iy + (TITLE_H - 8) / 2 + 1, c.textMuted(), false);
+            s.drawText(title, x + PAD + ROW_PAD, NumenStyle.textTop(iy, TITLE_H), c.textMuted(), false);
             iy += TITLE_H;
         }
 
@@ -165,7 +165,7 @@ public final class SelectPanel extends Popup {
         if (picked) {
             s.roundRect(rx, ry, rw, ROW_H, NumenStyle.R_BUTTON, c.sectionBg(), 0, 0f);
         }
-        int textY = ry + (ROW_H - 8) / 2 + 1;
+        int textY = NumenStyle.textTop(ry, ROW_H);
         int left = rx + ROW_PAD;
         int right = rx + rw - ROW_PAD;
         if (row.on() != null) {

@@ -1,5 +1,6 @@
 package com.dwinovo.numen.api.client.ui.part.transcript;
 
+import com.dwinovo.numen.api.client.ui.NumenStyle;
 import com.dwinovo.numen.api.client.ui.Ease;
 import com.dwinovo.numen.api.client.ui.IDrawSurface;
 import com.dwinovo.numen.api.client.ui.PanelPalette;
@@ -78,7 +79,7 @@ final class WelcomePage {
             float k = f.hover("welcome:chip:" + i, on && f.over(cx, cy, cw, CHIP_H));
             s.roundRect(cx, cy, cw, CHIP_H, 3f, PanelPalette.fade(pal.s1(), k * e), PanelPalette.fade(pal.s3(), e),
                     f.hairline() * 1.5f);
-            s.drawText(label, cx + CHIP_PAD_H, cy + (CHIP_H - 8) / 2 + 1, PanelPalette.fade(pal.text(), e), false);
+            s.drawText(label, cx + CHIP_PAD_H, NumenStyle.textTop(cy, CHIP_H), PanelPalette.fade(pal.text(), e), false);
             if (on) f.hit(cx, cy, cw, CHIP_H, () -> say.accept(label));
             cy += CHIP_H + CHIP_ROW_GAP;
         }

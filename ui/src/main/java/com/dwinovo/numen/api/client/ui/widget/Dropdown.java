@@ -150,7 +150,7 @@ public final class Dropdown extends Widget implements UiRoot.Overlay {
         }
         line.draw(s, c, x, y, w, h, open, hovered, false, nowMs);
         s.drawText(TextClip.fit(s, selectedItem(), Math.max(0, w - NumenStyle.FIELD_PAD - 16)), x + NumenStyle.FIELD_PAD,
-                y + (h - s.lineHeight()) / 2 + 1, enabled ? c.textPrimary() : c.textMuted(), false);
+                NumenStyle.textTop(y, h), enabled ? c.textPrimary() : c.textMuted(), false);
         s.drawIcon(open ? "chevron-up" : "down", x + w - CHEVRON - 4, y + (h - CHEVRON) / 2f, CHEVRON, c.textMuted());
     }
 
@@ -162,7 +162,7 @@ public final class Dropdown extends Widget implements UiRoot.Overlay {
         } else if ((ground >>> 24) != 0) {
             s.fillRect(x, y, w, h, ground);
         }
-        int ty = y + (h - s.lineHeight()) / 2 + 1;
+        int ty = NumenStyle.textTop(y, h);
         s.drawText(rowLabel, x + rowInset, ty, c.textPrimary(), false);
         int chevronX = x + w - rowInset - CHEVRON;
         s.drawIcon(open ? "chevron-up" : "down", chevronX, y + (h - CHEVRON) / 2f, CHEVRON, c.textMuted());
@@ -255,11 +255,11 @@ public final class Dropdown extends Widget implements UiRoot.Overlay {
                 s.roundRect(px + 1, ry + 1, pw - 2, rowHCached - 2, NumenStyle.R_BUTTON,
                         idx == selected ? c.hover() : c.sectionBg(), 0, 0f);
             }
-            s.drawText(items.get(idx), px + 5, ry + 2, idx == selected || hov ? c.textPrimary() : c.textSecondary(), false);
+            s.drawText(items.get(idx), px + 5, NumenStyle.textTop(ry, rowHCached), idx == selected || hov ? c.textPrimary() : c.textSecondary(), false);
             if (idx < details.size()) {
                 int room = pw - NumenStyle.SCROLLBAR_W - 5 - (5 + s.textWidth(items.get(idx)) + 8);
                 String d = com.dwinovo.numen.api.client.ui.TextClip.fit(s, details.get(idx), Math.max(0, room));
-                s.drawText(d, px + pw - NumenStyle.SCROLLBAR_W - 5 - s.textWidth(d), ry + 2, c.textSecondary(), false);
+                s.drawText(d, px + pw - NumenStyle.SCROLLBAR_W - 5 - s.textWidth(d), NumenStyle.textTop(ry, rowHCached), c.textSecondary(), false);
             }
         }
         // 装不下全部条目时画滚动拇指——告诉玩家"下面还有,滚轮翻"。

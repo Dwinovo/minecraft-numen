@@ -82,7 +82,7 @@ public final class SideNav {
         int ink = NumenStyle.mixColor(pal.text2(), pal.text(), Math.max(sel, hv));
         f.icon(item.icon(), x + 5, y + (ROW_H - ICON) / 2f, ICON, ink, 0f);
         int tx = x + 5 + ICON + 5;
-        f.text(TextClip.fit(s, item.label(), x + w - 4 - tx), tx, y + (ROW_H - 8) / 2 + 1, ink);
+        f.text(TextClip.fit(s, item.label(), x + w - 4 - tx), tx, NumenStyle.textTop(y, ROW_H), ink);
         f.hit(x, y, w, ROW_H, () -> listener.picked(item.id()));
     }
 }

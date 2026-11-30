@@ -1,5 +1,6 @@
 package com.dwinovo.numen.api.client.ui.widget;
 
+import com.dwinovo.numen.api.client.ui.NumenStyle;
 import com.dwinovo.numen.api.client.ui.IDrawSurface;
 import com.dwinovo.numen.api.client.ui.NumenTheme;
 
@@ -45,7 +46,7 @@ public final class Slider extends Widget {
         s.roundRect(x + fillW - KNOB / 2f, y + h / 2f - KNOB / 2f, KNOB, KNOB, KNOB / 2f, c.panelBg(), c.textPrimary(), 1.3f);
         if (!enabled) s.popAlpha();
         String label = labelFn.apply(value);
-        s.drawText(label, x + w + 6, y + (h - s.lineHeight()) / 2 + 1, c.textSecondary(), false);
+        s.drawText(label, x + w + 6, NumenStyle.textTop(y, h), c.textSecondary(), false);
     }
 
     @Override

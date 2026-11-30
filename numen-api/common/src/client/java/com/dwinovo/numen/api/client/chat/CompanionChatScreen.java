@@ -1,5 +1,6 @@
 package com.dwinovo.numen.api.client.chat;
 
+import com.dwinovo.numen.api.client.ui.NumenStyle;
 import net.minecraft.client.resources.language.I18n;
 import com.dwinovo.numen.api.data.ModLanguageData.Keys;
 import com.dwinovo.numen.api.agent.conversation.Conversation;
@@ -192,7 +193,7 @@ public class CompanionChatScreen extends Screen {
         // 名字牌:与输入行同排、占卡片最左一截,标明这句话说给谁。不放输入框上方——
         // 斜杠补全弹层和 /skills 面板都贴着输入框往上长,上面那块地是它们的
         ConversationFaces.draw(g, conv, x, y + (INPUT_H - FACE) / 2, FACE);
-        Nb.text(g, this.font, companionName, x + FACE + 4, y + (INPUT_H - this.font.lineHeight) / 2 + 1,
+        Nb.text(g, this.font, companionName, x + FACE + 4, NumenStyle.textTop(y, INPUT_H),
                 th.onBand());
         int div = x + tagW() + 2;
         g.fill(div, y + 1, div + 1, y + INPUT_H - 1, th.surfaceBorder());

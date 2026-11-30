@@ -191,7 +191,7 @@ final class PermissionSection extends SectionPage {
             float hv = f.hover("perm:chip:" + companion, f.over(cx, rowY, cw, CHIP_H));
             s.roundRect(cx, rowY, cw, CHIP_H, NumenStyle.R_SURFACE, 0, PanelPalette.fade(pal.text3(), sel), f.hairline());
             SkillSources.face(s, companion, cx + 3, rowY + (CHIP_H - CHIP_FACE) / 2, CHIP_FACE);
-            f.text(name, cx + 3 + CHIP_FACE + 4, rowY + (CHIP_H - 8) / 2 + 1, NumenStyle.mixColor(pal.text2(), pal.text(), Math.max(sel, hv)));
+            f.text(name, cx + 3 + CHIP_FACE + 4, NumenStyle.textTop(rowY, CHIP_H), NumenStyle.mixColor(pal.text2(), pal.text(), Math.max(sel, hv)));
             f.hit(cx, rowY, cw, CHIP_H, () -> {
                 selected = companion;
                 listRect = new int[4];   // 名单换成她的

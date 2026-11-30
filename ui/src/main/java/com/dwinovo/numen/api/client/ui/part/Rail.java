@@ -140,7 +140,7 @@ public final class Rail {
         int ink = NumenStyle.mixColor(pal.text2(), pal.text(), h);
         f.icon(icon, ix + 4, iy + 4, ICON, ink, 0f);
         if (labelA > 0.02f) {
-            f.text(TextClip.fit(s, label, x + w - 5 - (ix + 18 + 6)), ix + 18 + 6, y + (FOOT_ROW_H - 8) / 2 + 1,
+            f.text(TextClip.fit(s, label, x + w - 5 - (ix + 18 + 6)), ix + 18 + 6, NumenStyle.textTop(y, FOOT_ROW_H),
                     PanelPalette.fade(ink, labelA));
         }
         f.hit(x, y, w, FOOT_ROW_H, run, collapsed ? label : null);

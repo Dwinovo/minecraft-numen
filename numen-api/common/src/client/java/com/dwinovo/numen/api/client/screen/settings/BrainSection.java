@@ -154,7 +154,7 @@ final class BrainSection extends SectionPage {
                 Math.max(0, copyX - 4 - (gx + PageKit.ROW_PAD_X + s.textWidth(endpointName) + 8)));
         int endpointY = cy;
         cy += PageKit.row(f, gx, cy, gw, endpointName, null, right - (copyX - 4 - s.textWidth(endpoint)), RowPlace.FIRST);
-        f.text(endpoint, copyX - 4 - s.textWidth(endpoint), endpointY + (PageKit.ROW_H - 8) / 2 + 1, f.pal().text2());
+        f.text(endpoint, copyX - 4 - s.textWidth(endpoint), NumenStyle.textTop(endpointY, PageKit.ROW_H), f.pal().text2());
         PageKit.iconButton(f, "brain:copy", copyX, endpointY + (PageKit.ROW_H - PageKit.ICON_BUTTON) / 2, "copy", t("numen.brain.copy"),
                 () -> copy(state().endpoint()));
         cy += PageKit.row(f, gx, cy, gw, t("numen.brain.token"), t("numen.brain.token_how"), 0, RowPlace.LAST);

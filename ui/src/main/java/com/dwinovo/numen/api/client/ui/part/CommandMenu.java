@@ -116,7 +116,7 @@ public final class CommandMenu {
 
     private static void row(IDrawSurface s, PanelPalette pal, Row row, float picked, int x, int y, int w) {
         if (picked > 0f) s.roundRect(x, y, w, ROW_H, 3f, PanelPalette.fade(pal.s1(), picked), 0, 0f);
-        int textY = y + (ROW_H - 8) / 2 + 1;
+        int textY = NumenStyle.textTop(y, ROW_H);
         int left = x + ROW_PAD;
         if (row.marked()) s.drawText(MARK, left, textY, row.enabled() ? pal.accent() : pal.text3(), false);
         left += s.textWidth(MARK) + 2;

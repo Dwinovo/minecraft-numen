@@ -49,7 +49,7 @@ public final class PickField extends Widget {
             s.roundRect(x, y, w, h, NumenStyle.R_CONTROL, overlay, 0, 0f);
         }
         line.draw(s, c, x, y, w, h, false, enabled && contains(mouseX, mouseY), false, nowMs);
-        int ty = y + (h - s.lineHeight()) / 2 + 1;
+        int ty = NumenStyle.textTop(y, h);
         int caretX = x + w - 4 - CHEVRON;
         s.drawIcon("right", caretX, y + (h - CHEVRON) / 2f, CHEVRON, c.textMuted());
         int right = caretX - 4;

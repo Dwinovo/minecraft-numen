@@ -78,4 +78,13 @@ class NumenStyleTest {
         NumenStyle.groupRow(s, 10, 20, 100, 24, RowPlace.FIRST, 0, 0x2BFFFFFF);
         assertEquals(1, s.rounds.size(), "the first row has neither");
     }
+
+    @Test
+    void aLineOfTextSitsInTheMiddleOfItsBox() {
+        // 中文与带下行的字占 8 行:偶数高的框里上下一样多,奇数高的框里上面多一行
+        for (int h : new int[]{15, 18, 20, 22, 24, 28}) {
+            int top = NumenStyle.textTop(100, h) - 100, bottom = h - top - 8;
+            assertEquals(h % 2, top - bottom, "h=" + h + " top=" + top + " bottom=" + bottom);
+        }
+    }
 }

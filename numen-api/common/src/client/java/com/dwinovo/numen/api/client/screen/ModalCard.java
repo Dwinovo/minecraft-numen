@@ -1,5 +1,6 @@
 package com.dwinovo.numen.api.client.screen;
 
+import com.dwinovo.numen.api.client.ui.NumenStyle;
 import com.dwinovo.numen.api.client.ui.KeyCodes;
 import com.dwinovo.numen.api.client.ui.NumenTheme;
 import com.dwinovo.numen.api.client.ui.mc.McDrawSurface;
@@ -219,7 +220,7 @@ abstract class ModalCard {
 
     /** 头部的名字:加粗,右半边竖直居中。 */
     protected void coverName(McDrawSurface s, NumenTheme.Colors c, int top, String name) {
-        bold(s.graphics(), name, coverRight(), top + (COVER_H - 8) / 2, coverRightW(), c.textPrimary());
+        bold(s.graphics(), name, coverRight(), NumenStyle.textTop(top, COVER_H), coverRightW(), c.textPrimary());
     }
 
     private static void bold(GuiGraphics g, String text, int tx, int ty, int maxW, int color) {

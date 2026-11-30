@@ -88,7 +88,7 @@ public final class Segmented {
             boolean on = Math.abs(i - knob) < 0.5f;
             int ink = on ? (tones == null ? k.on() : tones[i]) : i == hovered ? k.hover() : k.off();
             float mid = lineX(x, w, cells, i + 0.5f, hp) + hp / 2f;
-            s.drawText(text, Math.round(mid - s.textWidth(text) / 2f), y + (h - s.lineHeight()) / 2 + 1, ink, false);
+            s.drawText(text, Math.round(mid - s.textWidth(text) / 2f), NumenStyle.textTop(y, h), ink, false);
         }
     }
 }

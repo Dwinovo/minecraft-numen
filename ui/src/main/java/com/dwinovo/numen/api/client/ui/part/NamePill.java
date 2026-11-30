@@ -1,5 +1,6 @@
 package com.dwinovo.numen.api.client.ui.part;
 
+import com.dwinovo.numen.api.client.ui.NumenStyle;
 import com.dwinovo.numen.api.client.ui.Ease;
 import com.dwinovo.numen.api.client.ui.IDrawSurface;
 import com.dwinovo.numen.api.client.ui.PanelPalette;
@@ -50,7 +51,7 @@ public final class NamePill {
         s.roundRect(x, y, w, HEIGHT, 5f, pal.solid(), pal.s2(), f.hairline());
         s.roundRect(x, y, w, HEIGHT, 5f, PanelPalette.fade(pal.s1(), h), 0, 0f);
         Avatar.plain(f, m.avatar(), "pill:" + m.key(), Math.round(x + 3), Math.round(y + 3), 14);
-        f.text("§l" + name, Math.round(x + 3 + 14 + 5), Math.round(y + (HEIGHT - 8) / 2f) + 1, pal.text());
+        f.text("§l" + name, Math.round(x + 3 + 14 + 5), NumenStyle.textTop(Math.round(y), HEIGHT), pal.text());
         if (chev > 0.02f) {
             f.icon("right", Math.round(x + w - 8 - 7 - 1), Math.round(y + (HEIGHT - 8) / 2f), 8,
                     PanelPalette.fade(pal.text3(), chev), 0f);

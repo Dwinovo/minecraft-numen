@@ -41,7 +41,7 @@ public final class NumenStyle {
     public static final int PAD = 6;
     /** 输入框文字内缩。 */
     public static final int FIELD_PAD = 4;
-    /** 列表/下拉行的文字纵向内缩。 */
+    /** 下拉弹层的一行比一行字的行高多出多少(字在行里的位置问 {@link #textTop})。 */
     public static final int ROW_TEXT_PAD = 4;
     /** 滚动拇指宽。 */
     public static final int SCROLLBAR_W = 2;
@@ -56,6 +56,15 @@ public final class NumenStyle {
     public static final int HEADER_H = CONTROL_H;
     /** 抬头行到正文的间距。 */
     public static final int HEADER_GAP = 4;
+
+    /**
+     * 一行字放进从 {@code y} 起、高 {@code h} 的框里,垂直居中时画字的 y。原版的字从给它的 y 往下画:大写与数字占 7 行,
+     * 中文与带下行的小写占 8 行,所以按 7 行半算、摆不正时偏上半个单位。所有"一行字在一个框里"的地方都问这里,
+     * 不各自拿行高(那是多行叠起来的步长,多出来的两行空在字下面)去减。
+     */
+    public static int textTop(int y, int h) {
+        return y + (h - 7) / 2;
+    }
 
     /** 高 {@code itemH} 的东西放进从 {@code rowY} 起、高 {@code rowH} 的一行,垂直居中时的顶边。 */
     public static int centerIn(int rowY, int rowH, int itemH) {

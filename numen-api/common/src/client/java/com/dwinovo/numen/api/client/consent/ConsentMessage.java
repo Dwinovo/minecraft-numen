@@ -1,5 +1,6 @@
 package com.dwinovo.numen.api.client.consent;
 
+import com.dwinovo.numen.api.client.ui.NumenStyle;
 import com.dwinovo.numen.api.client.screen.Nb;
 import com.dwinovo.numen.api.client.screen.UiTheme;
 import com.dwinovo.numen.api.client.ui.Anim;
@@ -101,13 +102,13 @@ public final class ConsentMessage {
 
     /** 正文最后一行的字从哪一行起画({@code y} 是正文顶):时间挂在末行时和它对齐。 */
     public static int lastRowTextY(Font font, ConsentCards.Card card, int y) {
-        return y + (rows(card) - 1) * ROW_H + (ROW_H - font.lineHeight) / 2 + 1;
+        return NumenStyle.textTop(y + (rows(card) - 1) * ROW_H, ROW_H);
     }
 
     public static void drawList(GuiGraphics g, Font font, ConsentCards.Card card, int x, int y, int w) {
         UiTheme th = UiTheme.current();
         List<ConsentRequestPayload.Line> lines = card.request().lines();
-        int textDy = (ROW_H - font.lineHeight) / 2 + 1;
+        int textDy = NumenStyle.textTop(0, ROW_H);
         if (lines.size() <= 1) {
             ConsentRequestPayload.Line line = lines.get(0);
             int ty = y + textDy;
@@ -313,7 +314,7 @@ public final class ConsentMessage {
                 drawRipple(g, card, k, kx, ky, now, th);
             }
             String label = Nb.clip(font, card.label(key), k.w() - KEY_PAD * 2);
-            int ty = ky + (k.h() - font.lineHeight) / 2 + 1;
+            int ty = NumenStyle.textTop(ky, k.h());
             Nb.text(g, font, label, kx + (k.w() - font.width(label)) / 2, ty,
                     withAlpha(th.serviceFg(), base * alpha));
         }
