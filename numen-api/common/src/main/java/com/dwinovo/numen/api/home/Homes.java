@@ -18,8 +18,8 @@ import java.util.UUID;
  *   <li>{@link #companion}:她的东西(收件箱、札记、绑定、台账),在<b>世界存档</b>里
  *       {@code <存档>/numen/companions/<uuid>/}——备份世界就连她一起备份,删世界她也跟着走;</li>
  *   <li>{@link #worldOwner}:主人在这个世界里的东西(会话成员表),{@code <存档>/numen/players/<uuid>/};</li>
- *   <li>{@link #server}:服主管的东西(内置的各库、服主的钥匙串、服务器配置、型号目录缓存),{@code config/numen/server/};</li>
- *   <li>{@link #clientDir}:这台电脑的东西(她的大脑要的库、钥匙串、界面偏好),{@code config/numen/client/}。</li>
+ *   <li>{@link #server}:服主管的东西(服务器设置 {@code server.json}、停用的插件名单 {@code plugins.json}),{@code config/numen/server/};</li>
+ *   <li>{@link #clientDir}:这台电脑的东西(主人的各库与随模组同步进来的内容、钥匙串、型号目录缓存、界面偏好),{@code config/numen/client/}。</li>
  * </ul>
  * 单人游戏里服务端与客户端共用一个 {@code config/numen/},所以归属各占一个子目录,根下不放散文件。
  *
