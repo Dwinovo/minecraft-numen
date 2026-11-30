@@ -10,7 +10,6 @@ import com.dwinovo.numen.api.agent.loop.ModelPort;
 import com.dwinovo.numen.api.agent.loop.ModelRequest;
 import com.dwinovo.numen.api.agent.provider.AssistantTurn;
 import com.dwinovo.numen.api.agent.provider.Usage;
-import com.dwinovo.numen.api.mind.Bound;
 import com.dwinovo.numen.api.mind.Mind;
 import com.dwinovo.numen.api.owner.OwnerInput;
 import com.dwinovo.numen.api.owner.OwnerInputs;
@@ -65,17 +64,17 @@ public class BrainGameTests {
         }
 
         @Override
-        public Cause unavailable(Bound provider) {
+        public Cause unavailable(com.dwinovo.numen.api.library.EntryId provider) {
             return null;
         }
 
         @Override
-        public LlmEndpoint endpoint(Bound provider, ThinkingLevel level) {
+        public LlmEndpoint endpoint(com.dwinovo.numen.api.library.EntryId provider, ThinkingLevel level) {
             return LlmEndpoint.unresolved("");
         }
 
         @Override
-        public void ask(Bound provider, ThinkingLevel level, UUID companion, ModelRequest request, CancelToken cancel,
+        public void ask(com.dwinovo.numen.api.library.EntryId provider, ThinkingLevel level, UUID companion, ModelRequest request, CancelToken cancel,
                         Consumer<ModelPort.Delta> onDelta, Consumer<ModelOutcome> onDone) {
             asked.add(request);
             onDone.accept(replies.poll());

@@ -11,7 +11,6 @@ import com.dwinovo.numen.api.agent.loop.Hold;
 import com.dwinovo.numen.api.agent.loop.LoopEvent;
 import com.dwinovo.numen.api.agent.loop.LoopStatus;
 import com.dwinovo.numen.api.agent.loop.RunEnd;
-import com.dwinovo.numen.api.mind.Bound;
 import com.dwinovo.numen.api.owner.Presence;
 import com.dwinovo.numen.api.owner.Replies;
 import com.dwinovo.numen.api.entity.CompanionRegistry;
@@ -228,7 +227,7 @@ final class Attempt {
                     mail::add, seat, mind, tools, () -> false, () -> EventQueue.DEFAULT_LEVEL,
                     bound -> "You are a test companion.",
                     bundled -> SkillRegistry.of(hub.library(SkillRegistry.KIND), bundled), id -> "Owner", "bench"));
-            made.bind(com.dwinovo.numen.api.mind.Slot.PERSONA, new Bound(ownerId, BENCH_PERSONA));
+            made.bind(com.dwinovo.numen.api.mind.Slot.PERSONA, BENCH_PERSONA);
             return made;
         });
         brains.sit(java.util.Set.of(her.getUUID()));

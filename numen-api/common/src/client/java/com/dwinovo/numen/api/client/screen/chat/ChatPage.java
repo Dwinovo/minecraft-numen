@@ -316,8 +316,7 @@ public final class ChatPage {
         CompanionView view = ClientCompanions.getOrCreate(her);
         String none = I18n.get(ModLanguageData.Keys.PANE_NONE);
         var bound = view.binding(Slot.PROVIDER);
-        ClientLibraries.Provider cur = bound == null ? null
-                : ClientLibraries.provider(bound.bound(), ClientCompanions.viewer());
+        ClientLibraries.Provider cur = bound == null ? null : ClientLibraries.provider(bound);
         // 她的档位按她绑的这个型号的思考计划解析:型号不提供的档位照 ThinkingPlan 的规矩落回自动
         ThinkingPlan plan = planOf(cur);
         ThinkingLevel level = plan.effective(view.thinking());
@@ -333,11 +332,12 @@ public final class ChatPage {
                     step.level() == ThinkingLevel.AUTO));
         }
         String persona = view.personaName();
-        var voice = view.binding(Slot.VOICE);
+        var voiceBound = view.binding(Slot.VOICE);
+        var voice = voiceBound == null ? null : ClientLibraries.voice(voiceBound);
         return new ProfilePane.Details(
                 I18n.get(ModLanguageData.Keys.PANE_PERSONA), persona == null ? none : persona,
                 I18n.get(ModLanguageData.Keys.PANE_MODEL), cur == null ? none : cur.name() + " · " + levelLabel(plan, level),
-                I18n.get(ModLanguageData.Keys.PANE_VOICE), voice == null ? none : voice.id(),
+                I18n.get(ModLanguageData.Keys.PANE_VOICE), voiceBound == null ? none : voice == null ? voiceBound.toString() : voice.name(),
                 I18n.get(ModLanguageData.Keys.PANE_PERMISSIONS), permissionCounts(her),
                 choices, I18n.get(ModLanguageData.Keys.GUI_PROVIDERS_THINKING), levelLabel(plan, level), steps);
     }

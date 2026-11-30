@@ -6,7 +6,6 @@ import com.dwinovo.numen.api.agent.inbox.EventQueue;
 import com.dwinovo.numen.api.agent.llm.ConvoState;
 import com.dwinovo.numen.api.agent.loop.Phase;
 import com.dwinovo.numen.api.agent.provider.Usage;
-import com.dwinovo.numen.api.mind.Bound;
 import com.dwinovo.numen.api.mind.CompanionState;
 import com.dwinovo.numen.api.mind.Feed;
 import com.dwinovo.numen.api.mind.Slot;
@@ -26,8 +25,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class CompanionViewTest {
 
     private static final UUID HER = UUID.randomUUID();
-    private static final UUID ME = UUID.randomUUID();
-    private static final UUID FRIEND = UUID.randomUUID();
 
     private final List<Feed> heard = new ArrayList<>();
     private final CompanionView her = new CompanionView(HER, null, heard::add);
@@ -36,8 +33,7 @@ class CompanionViewTest {
         return new CompanionState(phase, null, null, false, null, 0.0,
                 List.of(new EventQueue.Preview("p1", "query", "<query>去挖矿</query>")), compactProblem, null, null,
                 1500, new Usage(1, 2, 3, 4), new Usage(5, 6, 7, 8), 900, 2, 33, 64000,
-                Map.of(Slot.PERSONA, new CompanionState.Binding(new Bound(ME, EntryId.mine("小焰")), "我"),
-                        Slot.PROVIDER, new CompanionState.Binding(new Bound(FRIEND, EntryId.mine("prov1")), "小柚")),
+                Map.of(Slot.PERSONA, EntryId.mine("小焰"), Slot.PROVIDER, EntryId.mine("prov1")),
                 ThinkingLevel.AUTO, null, "G", outstanding, 12);
     }
 
@@ -73,10 +69,7 @@ class CompanionViewTest {
         assertEquals(900, her.wastedTokens());
         assertEquals(33, her.contextPercent());
         assertEquals(64000, her.modelWindow());
-        assertEquals("my:小焰", her.personaName(), "人设的名字就是它的 id");
-        assertEquals("my:prov1", her.binding(Slot.PROVIDER).id());
-        assertEquals(FRIEND, her.binding(Slot.PROVIDER).bound().by(), "档案是另一位主人绑的");
-        assertEquals("小柚", her.binding(Slot.PROVIDER).byName());
+        assertEquals(EntryId.mine("prov1"), her.binding(Slot.PROVIDER));
         assertNull(her.binding(Slot.VOICE), "没绑声线");
         assertEquals("G", her.conversation());
         assertTrue(her.isToolCallOutstanding("call_1"));
@@ -84,15 +77,12 @@ class CompanionViewTest {
     }
 
     @Test
-    void theBoundRowIsTheOneThisOwnerBoundNotAnotherOwnersOfTheSameName() {
+    void theBoundRowIsTheOneWithTheSameId() {
         her.apply(List.of(new Feed.Status(state(Phase.MODEL, null, List.of()))));
 
-        assertTrue(her.binds(Slot.PERSONA, ME, "my:小焰"), "我绑的、id 对得上:就是我库里的这一条");
-        assertTrue(!her.binds(Slot.PERSONA, ME, "my:小冰"), "id 不同");
-        assertTrue(!her.binds(Slot.PROVIDER, ME, "my:prov1"), "朋友绑的同名条目在他的库里,不是我库里的这一条");
-        assertTrue(her.binds(Slot.PROVIDER, FRIEND, "my:prov1"), "在朋友的客户端上它才是他的那一条");
-        assertTrue(!her.binds(Slot.VOICE, ME, "my:派蒙"), "没绑");
-        assertEquals("小柚", her.binding(Slot.PROVIDER).by().shown());
+        assertTrue(her.binds(Slot.PERSONA, "my:小焰"));
+        assertTrue(!her.binds(Slot.PERSONA, "my:小冰"), "id 不同");
+        assertTrue(!her.binds(Slot.VOICE, "my:派蒙"), "没绑");
     }
 
     @Test

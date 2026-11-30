@@ -12,7 +12,6 @@ import com.dwinovo.numen.api.agent.loop.ModelRequest;
 import com.dwinovo.numen.api.agent.provider.AssistantTurn;
 import com.dwinovo.numen.api.agent.provider.LlmToolCall;
 import com.dwinovo.numen.api.agent.provider.Usage;
-import com.dwinovo.numen.api.mind.Bound;
 import com.dwinovo.numen.script.ScriptEngine;
 import com.dwinovo.numen.api.agent.tool.ScriptTool;
 
@@ -67,18 +66,18 @@ interface Mind extends com.dwinovo.numen.api.mind.Mind {
         }
 
         @Override
-        public Cause unavailable(Bound provider) {
+        public Cause unavailable(com.dwinovo.numen.api.library.EntryId provider) {
             return endpoint.hasApiKey() ? null : Cause.of(Cause.NO_KEY, "环境变量 " + Settings.KEY_ENV);
         }
 
         @Override
-        public LlmEndpoint endpoint(Bound provider, ThinkingLevel level) {
+        public LlmEndpoint endpoint(com.dwinovo.numen.api.library.EntryId provider, ThinkingLevel level) {
             return endpoint;
         }
 
         /** 不要流式增量:评测不落思考,正文等整条回复。 */
         @Override
-        public void ask(Bound provider, ThinkingLevel level, UUID companion, ModelRequest request, CancelToken cancel,
+        public void ask(com.dwinovo.numen.api.library.EntryId provider, ThinkingLevel level, UUID companion, ModelRequest request, CancelToken cancel,
                         Consumer<ModelPort.Delta> onDelta, Consumer<ModelOutcome> done) {
             if (!mayCall.getAsBoolean()) {
                 return;
@@ -141,17 +140,17 @@ interface Mind extends com.dwinovo.numen.api.mind.Mind {
         }
 
         @Override
-        public Cause unavailable(Bound provider) {
+        public Cause unavailable(com.dwinovo.numen.api.library.EntryId provider) {
             return null;
         }
 
         @Override
-        public LlmEndpoint endpoint(Bound provider, ThinkingLevel level) {
+        public LlmEndpoint endpoint(com.dwinovo.numen.api.library.EntryId provider, ThinkingLevel level) {
             return endpoint;
         }
 
         @Override
-        public void ask(Bound provider, ThinkingLevel level, UUID companion, ModelRequest request, CancelToken cancel,
+        public void ask(com.dwinovo.numen.api.library.EntryId provider, ThinkingLevel level, UUID companion, ModelRequest request, CancelToken cancel,
                         Consumer<ModelPort.Delta> onDelta, Consumer<ModelOutcome> done) {
             if (!mayCall.getAsBoolean()) {
                 return;

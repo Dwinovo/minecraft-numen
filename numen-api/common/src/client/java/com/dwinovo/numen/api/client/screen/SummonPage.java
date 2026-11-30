@@ -103,7 +103,6 @@ public final class SummonPage {
         menuT.snap(0f);
         nameField.setValue("");
         rows.reset(SetupDraft.summonDefaults());
-        rows.bindViewer();
         skins = SkinChoices.mine().stream().filter(SkinChoices.Choice::usable).limit(4).toList();
         ui.requestFocus(nameField);
     }
@@ -268,7 +267,7 @@ public final class SummonPage {
         List<String> names = new ArrayList<>(rows.choices(Item.PERSONA).values());
         for (int i = 0; i < values.size(); i++) {
             Object v = values.get(i);
-            var persona = v instanceof com.dwinovo.numen.api.mind.Bound b ? ClientLibraries.persona(b, ClientCompanions.viewer()) : null;
+            var persona = v instanceof com.dwinovo.numen.api.library.EntryId id ? ClientLibraries.persona(id) : null;
             String line = persona == null || persona.oneLine().isEmpty() ? null : persona.oneLine();
             y += PageKit.radioRow(frame, "persona:" + i, x, y, w, names.get(i), line, java.util.Objects.equals(rows.draft().value(Item.PERSONA), v),
                     i == 0, () -> rows.draft().set(Item.PERSONA, v));

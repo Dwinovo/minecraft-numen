@@ -1,7 +1,6 @@
 package com.dwinovo.numen.api.client.seat;
 
 import com.dwinovo.numen.api.Constants;
-import com.dwinovo.numen.api.mind.Bound;
 import com.dwinovo.numen.api.mind.Slot;
 import com.dwinovo.numen.api.client.agent.NumenRoster;
 import com.dwinovo.numen.api.client.skin.ClientSkins;
@@ -150,7 +149,7 @@ public final class ClientSeats {
             }
             LoopHost brain = services.brains().get(companion);
             if (brain != null) {
-                setup.bindings().forEach((slot, entry) -> brain.bind(slot, new Bound(me, EntryId.parse(entry))));
+                setup.bindings().forEach((slot, entry) -> brain.bind(slot, EntryId.parse(entry)));
             }
             if (setup.skin() != null) {
                 ClientSkins.wearOnArrival(companion, setup.skin());

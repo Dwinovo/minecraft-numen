@@ -7,7 +7,7 @@ import com.dwinovo.numen.api.agent.loop.Hold;
 import com.dwinovo.numen.api.agent.loop.LoopStatus;
 import com.dwinovo.numen.api.agent.loop.Phase;
 import com.dwinovo.numen.api.agent.provider.Usage;
-import com.dwinovo.numen.api.entity.Keeper;
+import com.dwinovo.numen.api.library.EntryId;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -17,12 +17,11 @@ import java.util.Collections;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
-import java.util.UUID;
 
 /**
- * 一只同伴此刻的样子,界面要读的全部状态:内核的快照({@link LoopStatus})加上只有服务端知道的几样——此刻能不能整理/清空
- * (和理由的语言键)、长期目标、token 台账、上下文水位、绑定(每一项连同是谁绑的)。服务端算一次、变了才推给主人的客户端,客户端只读不算。
- * 这里面没有一个翻译过的字:原因、理由、在做的事都是语言键加现场的词,界面按主人的语言翻。
+ * 一只同伴此刻的样子,界面要读的全部状态:内核的快照({@link LoopStatus})加上大脑这一头才知道的几样——此刻能不能整理/清空
+ * (和理由的语言键)、长期目标、token 台账、上下文水位、绑定。她的大脑({@link LoopHost})在主人的客户端上算一次、变了才交给界面
+ * ({@link FeedEncoder}),界面只读不算。这里面没有一个翻译过的字:原因、理由、在做的事都是语言键加现场的词,界面按主人的语言翻。
  *
  * @param phase           内核在做的那件事;{@code null} = 闲
  * @param hold            停牌;{@code null} = 没有
@@ -32,7 +31,7 @@ import java.util.UUID;
  * @param compactProblem  现在不能整理的理由(语言键);{@code null} = 能
  * @param clearProblem    现在不能清空的理由;{@code null} = 能
  * @param messages        她此刻的上下文里有几条消息
- * @param bindings        她绑着的那几项(档案、人设、声线),每一项带着是谁绑的;没绑的不在表里。声线由客户端据此朗读
+ * @param bindings        她绑着的那几项(档案、人设、声线)各是哪一条;没绑的不在表里。声线由客户端据此朗读
  * @param thinking        她的思考档位(她自己的,界面据此点亮档位点)
  * @param skinId          她穿着的皮肤(签名缓存里的引用);默认皮肤是 {@code null}
  */
@@ -40,50 +39,19 @@ public record CompanionState(Phase phase, Hold hold, Cause holdReason, boolean b
                              LoopStatus.Doing activity, double compactProgress, List<EventQueue.Preview> queued,
                              String compactProblem, String clearProblem, JsonObject goal,
                              long totalTokens, Usage usageSum, Usage usageLast, long wastedTokens, int wasteCount,
-                             int contextPercent, int window, Map<Slot, Binding> bindings,
+                             int contextPercent, int window, Map<Slot, EntryId> bindings,
                              ThinkingLevel thinking, String skinId, String conversation, List<String> outstanding, int messages) {
-
-    /**
-     * 状态里的一项绑定:绑定本身({@link Bound}:谁绑的、哪一条),加绑的人给人看的名字——界面把别人绑的标成"某某的"用;
-     * 名字不知道是空串。条目的内容不在这里:别人"我的"里的档案、人设、声线,看的人只看得到名字。
-     */
-    public record Binding(Bound bound, String byName) {
-
-        public Binding {
-            byName = byName == null ? "" : byName;
-        }
-
-        /** 绑的那一条的 id({@code 命名空间:名字})。 */
-        public String id() {
-            return bound.id().toString();
-        }
-
-        /** 绑的那个人:是谁、界面上怎么称呼他。 */
-        public Keeper by() {
-            return new Keeper(bound.by(), byName);
-        }
-
-        /**
-         * 这一项是不是 {@code person} 库里的那一条 {@code entryId}:得是他绑的,id 也对得上。别人绑的同名条目是另一条——它在绑的人看到的库里
-         * 解析、用绑的人的钥匙、账记在绑的人名下。界面上"当前绑的是哪一行"只按这一处认。
-         */
-        public boolean is(UUID person, String entryId) {
-            return bound.by().equals(person) && id().equals(entryId);
-        }
-    }
-
-    private static final String BY_NAME = "byName";
 
     public CompanionState {
         queued = List.copyOf(queued);
         outstanding = List.copyOf(outstanding);
-        EnumMap<Slot, Binding> copy = new EnumMap<>(Slot.class);
+        EnumMap<Slot, EntryId> copy = new EnumMap<>(Slot.class);
         copy.putAll(bindings);
         bindings = Collections.unmodifiableMap(copy);
     }
 
-    /** 这一项绑着什么;没绑是 {@code null}。 */
-    public Binding binding(Slot slot) {
+    /** 这一项绑着哪一条;没绑是 {@code null}。 */
+    public EntryId binding(Slot slot) {
         return bindings.get(slot);
     }
 
@@ -138,11 +106,7 @@ public record CompanionState(Phase phase, Hold hold, Cause holdReason, boolean b
         o.addProperty("contextPercent", contextPercent);
         o.addProperty("window", window);
         JsonObject bound = new JsonObject();
-        bindings.forEach((slot, binding) -> {
-            JsonObject b = binding.bound().toJson();
-            b.addProperty(BY_NAME, binding.byName());
-            bound.add(slot.wire(), b);
-        });
+        bindings.forEach((slot, id) -> bound.addProperty(slot.wire(), id.toString()));
         o.add("bindings", bound);
         o.addProperty("thinking", thinking.id());
         put(o, "skinId", skinId);
@@ -181,12 +145,13 @@ public record CompanionState(Phase phase, Hold hold, Cause holdReason, boolean b
 
     // ---- 小件:绑定、原因、预览、用量的 JSON ----
 
-    private static Map<Slot, Binding> bindings(JsonElement el) {
-        Map<Slot, Binding> out = new EnumMap<>(Slot.class);
+    private static Map<Slot, EntryId> bindings(JsonElement el) {
+        Map<Slot, EntryId> out = new EnumMap<>(Slot.class);
         if (el instanceof JsonObject all) {
             for (Slot slot : Slot.values()) {
-                if (all.get(slot.wire()) instanceof JsonObject b && Bound.fromJson(b) != null) {
-                    out.put(slot, new Binding(Bound.fromJson(b), string(b, BY_NAME)));
+                EntryId id = all.has(slot.wire()) ? EntryId.parse(string(all, slot.wire())) : null;
+                if (id != null) {
+                    out.put(slot, id);
                 }
             }
         }

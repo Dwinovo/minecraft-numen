@@ -1,6 +1,5 @@
 package com.dwinovo.numen.api.client.screen;
 
-import com.dwinovo.numen.api.mind.Bound;
 import com.dwinovo.numen.api.mind.Slot;
 import com.dwinovo.numen.api.client.agent.KnownSkins;
 import com.dwinovo.numen.api.client.agent.CompanionView;
@@ -87,7 +86,7 @@ public final class CompanionEditPanel extends ModalCard {
         CompanionView her = ClientCompanions.getOrCreate(host.uuid());
         for (Item item : draft.changes()) {
             if (item.slot() != null) {
-                her.bind(item.slot(), draft.value(item) instanceof Bound bound ? bound.id().toString() : null);
+                her.bind(item.slot(), draft.value(item) == null ? null : draft.value(item).toString());
             } else if (item == Item.MODE) {
                 host.setCreative((Boolean) draft.value(item));
             }

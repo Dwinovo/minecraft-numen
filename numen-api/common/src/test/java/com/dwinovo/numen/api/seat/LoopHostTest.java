@@ -20,7 +20,6 @@ import com.dwinovo.numen.api.agent.tool.AskUserQuestionTool;
 import com.dwinovo.numen.api.agent.tool.NumenTool;
 import com.dwinovo.numen.api.agent.tool.ScriptTool;
 import com.dwinovo.numen.api.agent.tool.ToolBook;
-import com.dwinovo.numen.api.mind.Bound;
 import com.dwinovo.numen.api.mind.Mind;
 import com.dwinovo.numen.api.home.Home;
 import com.dwinovo.numen.api.library.LibraryHub;
@@ -77,17 +76,17 @@ class LoopHostTest {
         }
 
         @Override
-        public Cause unavailable(Bound provider) {
+        public Cause unavailable(com.dwinovo.numen.api.library.EntryId provider) {
             return null;
         }
 
         @Override
-        public LlmEndpoint endpoint(Bound provider, ThinkingLevel level) {
+        public LlmEndpoint endpoint(com.dwinovo.numen.api.library.EntryId provider, ThinkingLevel level) {
             return LlmEndpoint.unresolved("");
         }
 
         @Override
-        public void ask(Bound provider, ThinkingLevel level, UUID companion, ModelRequest request, CancelToken cancel,
+        public void ask(com.dwinovo.numen.api.library.EntryId provider, ThinkingLevel level, UUID companion, ModelRequest request, CancelToken cancel,
                         Consumer<ModelPort.Delta> onDelta, Consumer<ModelOutcome> onDone) {
             asked.add(request);
             onDone.accept(replies.poll());
@@ -137,7 +136,7 @@ class LoopHostTest {
                 () -> false, () -> EventQueue.DEFAULT_LEVEL, bound -> "a test persona",
                 bundled -> SkillRegistry.of(hub.library(SkillRegistry.KIND), bundled), id -> "主人", "test"));
         host.bind(com.dwinovo.numen.api.mind.Slot.PERSONA,
-                new Bound(OWNER, new com.dwinovo.numen.api.library.EntryId("my", "test")));
+                new com.dwinovo.numen.api.library.EntryId("my", "test"));
         seats.bodyEntered(HER);
         Opened opened = pipe.client().open(HER, 0).get(5, TimeUnit.SECONDS);
         host.attach(opened, Catalog.fromJson(pipe.client().catalog(HER).get(5, TimeUnit.SECONDS)),

@@ -42,7 +42,6 @@ import com.dwinovo.numen.api.agent.tool.QuestionDesk;
 import com.dwinovo.numen.api.agent.tool.ToolAnchor;
 import com.dwinovo.numen.api.agent.tool.ToolBook;
 import com.dwinovo.numen.api.mind.Bindings;
-import com.dwinovo.numen.api.mind.Bound;
 import com.dwinovo.numen.api.mind.CompanionState;
 import com.dwinovo.numen.api.mind.MemoryExport;
 import com.dwinovo.numen.api.mind.Mind;
@@ -67,9 +66,7 @@ import com.dwinovo.numen.api.sdk.EntityLabel;
 import com.dwinovo.numen.api.store.JsonDoc;
 import com.google.gson.JsonObject;
 
-import java.util.EnumMap;
 import java.util.List;
-import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
@@ -102,7 +99,7 @@ public final class LoopHost implements ClientContext {
     /**
      * 宿主给的东西。取值的都是现问现答,循环不存副本。
      *
-     * @param creator    她的创建者(就是这台电脑上的玩家):绑定文件里只有 id 的值算他绑的
+     * @param creator    她的创建者(就是这台电脑上的玩家):主人在面板上说的话记在他名下
      * @param home       她的家:收件箱、台账、绑定、札记落在这里
      * @param main       大脑的线程的执行器:座位与模型的回调经它回来
      * @param seat       这条到服务器的座位连接
@@ -110,14 +107,14 @@ public final class LoopHost implements ClientContext {
      * @param tools      她看得到的工具
      * @param driving    驾驶席是不是在外接大脑手里
      * @param initiative 主动性档位 1~10
-     * @param persona    她绑的人设的正文;没有这个人设返回 {@code null}
+     * @param persona    她绑的人设的正文(按条目 id 取);没有这个人设返回 {@code null}
      * @param skills     她自己的技能(随发布的在座位那一头,见 {@link SeatSources})
      * @param playerName 一位玩家给人看的名字;不知道是空串
      * @param version    写进对话记录每一行的 Numen 的版本
      */
     public record Parts(UUID companion, UUID creator, Home home, Executor main, SeatClient seat, Mind mind,
                         ToolBook tools, BooleanSupplier driving, IntSupplier initiative,
-                        Function<Bound, String> persona,
+                        Function<EntryId, String> persona,
                         Function<SkillRegistry.Bundled, SkillRegistry> skills, Function<UUID, String> playerName,
                         String version) {}
 
@@ -152,7 +149,7 @@ public final class LoopHost implements ClientContext {
     private final OwnerSchedules schedules;
     private final Clock clock = new Clock();
 
-    /** 她的绑定,落盘在 {@code binding.json}:档案、人设、声线各是谁绑的哪一条。 */
+    /** 她的绑定,落盘在 {@code binding.json}:档案、人设、声线各是哪一条。 */
     private Bindings bindings = Bindings.NONE;
     /** 座位上的状况:坐上之前没有目录、没有代数。 */
     private volatile Catalog catalog = Catalog.EMPTY;
@@ -205,7 +202,7 @@ public final class LoopHost implements ClientContext {
         this.notes = new NoteBook(new Home(home.file(MEMORY), home.io()), () -> (int) (clock.dayTime / 24000L));
         this.memory = new MemoryPreamble(notes);
         this.queue = new EventQueue(JsonlJournal.atFile(home.file(INBOX), home.io()));
-        this.bindingDoc = new JsonDoc(home.file(Bindings.FILE), JsonDoc.Format.of(1), home.io());
+        this.bindingDoc = new JsonDoc(home.file(Bindings.FILE), Bindings.FORMAT, home.io());
         JsonDoc scheduleDoc = new JsonDoc(home.file(SCHEDULES), JsonDoc.Format.of(1), home.io());
         this.schedules = new OwnerSchedules(scheduleDoc, readDoc(scheduleDoc));
         this.sources = new SeatSources(parts.seat(), companion, () -> catalog);
@@ -273,7 +270,7 @@ public final class LoopHost implements ClientContext {
     private void restore() {
         JsonObject binding = readDoc(bindingDoc);
         if (binding != null) {
-            bindings = Bindings.read(binding, parts.creator());
+            bindings = Bindings.read(binding);
         }
         tokens.load();
     }
@@ -436,15 +433,7 @@ public final class LoopHost implements ClientContext {
                 status.activity(), status.compactProgress(), status.queuedPreview(), compactProblem(), clearProblem(),
                 goal == null ? null : goal.toJson(), tokens.total(), tokens.sum(), tokens.latest(),
                 tokens.waste().missedTokens(), tokens.waste().missCount(), contextPercent(), modelWindow(),
-                shownBindings(), bindings.thinking(), null, null, tools.outstanding(), convo.snapshot().size());
-    }
-
-    /** 状态里的绑定:每一项连同绑的人此刻的名字。 */
-    private Map<Slot, CompanionState.Binding> shownBindings() {
-        Map<Slot, CompanionState.Binding> shown = new EnumMap<>(Slot.class);
-        bindings.slots().forEach((slot, bound) ->
-                shown.put(slot, new CompanionState.Binding(bound, parts.playerName().apply(bound.by()))));
-        return shown;
+                bindings.slots(), bindings.thinking(), null, null, tools.outstanding(), convo.snapshot().size());
     }
 
     /** 她的收件箱(只读用:条目与编号)。 */
@@ -506,8 +495,8 @@ public final class LoopHost implements ClientContext {
         return tools.holds(callId);
     }
 
-    /** 她这一项绑着什么(谁绑的、哪一条);没绑是 {@code null}。 */
-    public Bound bound(Slot slot) {
+    /** 她这一项绑着哪一条;没绑是 {@code null}。 */
+    public EntryId bound(Slot slot) {
         return bindings.bound(slot);
     }
 
@@ -830,12 +819,11 @@ public final class LoopHost implements ClientContext {
      *   <li>声线:界面读状态,客户端据此朗读。</li>
      * </ul>
      */
-    public void bind(Slot slot, Bound bound) {
-        boolean changed = !Objects.equals(bound(slot), bound);
-        bindings = bindings.with(slot, bound);
+    public void bind(Slot slot, EntryId id) {
+        boolean changed = !Objects.equals(bound(slot), id);
+        bindings = bindings.with(slot, id);
         persistBinding();
-        Constants.LOG.info("[numen-mind#{}] {} entry set to {}", companion, slot.wire(),
-                bound == null ? "(none)" : bound.id());
+        Constants.LOG.info("[numen-mind#{}] {} entry set to {}", companion, slot.wire(), id == null ? "(none)" : id);
         switch (slot) {
             case PROVIDER -> loop.bindingChanged();   // 再绑同一份也要再试:可能是补上了 key
             case PERSONA -> {
@@ -855,7 +843,7 @@ public final class LoopHost implements ClientContext {
     }
 
     private String personaText() {
-        Bound persona = bound(Slot.PERSONA);
+        EntryId persona = bound(Slot.PERSONA);
         return persona == null ? null : parts.persona().apply(persona);
     }
 

@@ -7,7 +7,6 @@ import com.dwinovo.numen.api.agent.provider.Usage;
 import com.dwinovo.numen.api.mind.CompanionState;
 import com.dwinovo.numen.api.mind.Feed;
 import com.dwinovo.numen.api.agent.skill.SkillInjection;
-import com.dwinovo.numen.api.mind.Bound;
 import com.dwinovo.numen.api.owner.OwnerInput;
 import com.dwinovo.numen.api.library.EntryId;
 import com.dwinovo.numen.api.mind.LoopHost;
@@ -156,24 +155,25 @@ public final class CompanionView {
         return state.window();
     }
 
-    /** 她这一项绑着什么:哪一条、谁绑的(连同他的名字);没绑是 {@code null}。 */
-    public CompanionState.Binding binding(Slot slot) {
+    /** 她这一项绑着哪一条;没绑是 {@code null}。 */
+    public EntryId binding(Slot slot) {
         return state.binding(slot);
     }
 
-    /**
-     * 她这一项绑的是不是 {@code viewer} 库里的这一条(见 {@link CompanionState.Binding#is}):列表上"当前绑的是哪一行"按它认,
-     * 别人绑的同名条目不算。
-     */
-    public boolean binds(Slot slot, UUID viewer, String entryId) {
-        CompanionState.Binding binding = state.binding(slot);
-        return binding != null && binding.is(viewer, entryId);
+    /** 她这一项绑的是不是这一条:列表上"当前绑的是哪一行"按它认。 */
+    public boolean binds(Slot slot, String entryId) {
+        EntryId binding = state.binding(slot);
+        return binding != null && binding.toString().equals(entryId);
     }
 
-    /** 她绑的人设叫什么(人设的 id 就是它的名字);没绑是 {@code null}。 */
+    /** 她绑的人设给人看的名字;库里找不到这一条时是它的 id;没绑是 {@code null}。 */
     public String personaName() {
-        CompanionState.Binding binding = state.binding(Slot.PERSONA);
-        return binding == null ? null : binding.id();
+        EntryId binding = state.binding(Slot.PERSONA);
+        if (binding == null) {
+            return null;
+        }
+        ClientLibraries.Persona persona = ClientLibraries.persona(binding);
+        return persona == null ? binding.toString() : persona.name();
     }
 
     /** 她穿着的皮肤(签名缓存里的引用,{@code SkinRef} 的文字写法);默认皮肤是 {@code null}。 */
@@ -268,7 +268,7 @@ public final class CompanionView {
         if (id != null && ClientCompanions.library(slot.kind()).find(id) == null) {
             return;
         }
-        host.bind(slot, id == null ? null : new Bound(ClientCompanions.viewer(), id));
+        host.bind(slot, id);
     }
 
     private static void onClientThread(Runnable task) {

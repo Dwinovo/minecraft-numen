@@ -6,7 +6,6 @@ import com.dwinovo.numen.api.agent.skill.SkillRegistry;
 import com.dwinovo.numen.api.agent.tool.NumenTool;
 import com.dwinovo.numen.api.agent.tool.ScriptTool;
 import com.dwinovo.numen.api.agent.tool.ToolBook;
-import com.dwinovo.numen.api.mind.Bound;
 import com.dwinovo.numen.api.mind.Mind;
 import com.dwinovo.numen.api.owner.Presence;
 import com.dwinovo.numen.api.mind.Slot;
@@ -86,7 +85,7 @@ public final class GameBrain {
                         SCRIPT_ONLY, () -> false, () -> EventQueue.DEFAULT_LEVEL, bound -> "a GameTest persona",
                         bundled -> SkillRegistry.of(hub.library(SkillRegistry.KIND), bundled),
                         id -> "owner", "gametest"));
-                made.bind(Slot.PERSONA, new Bound(owner, new EntryId("my", "gametest")));
+                made.bind(Slot.PERSONA, new EntryId("my", "gametest"));
                 return made;
             });
         }

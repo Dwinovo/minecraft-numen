@@ -211,10 +211,6 @@ public final class ModLanguageData {
         public static final String SETUP_RESET            = "numen.setup.reset";
         public static final String SETUP_REVERT           = "numen.setup.revert";
         public static final String SETUP_MODE_LOCKED      = "numen.setup.mode_locked";
-        public static final String SETUP_BOUND_BY         = "numen.setup.bound_by";
-        public static final String SETUP_BOUND_BY_TIP     = "numen.setup.bound_by_tip";
-        public static final String SETUP_BOUND_BY_UNHEARD = "numen.setup.bound_by_unheard";
-        public static final String PROFILE_VOICE_UNHEARD  = "numen.profile.voice_unheard";
         public static final String SHARE_FROM             = "numen.share.from";
         public static final String SHARE_WITH             = "numen.share.with";
         public static final String SHARE_OWNERS           = "numen.share.owners";
@@ -858,10 +854,6 @@ public final class ModLanguageData {
         adder.add(Keys.SETUP_RESET,             "Reset to default");
         adder.add(Keys.SETUP_REVERT,            "Undo change");
         adder.add(Keys.SETUP_MODE_LOCKED,       "Creative requires cheats, or you in Creative mode");
-        adder.add(Keys.SETUP_BOUND_BY,          "%1$s (%2$s's)");
-        adder.add(Keys.SETUP_BOUND_BY_TIP,      "Bound by %s: it comes from their library, uses their key and counts on their account. Pick one of yours to make it yours");
-        adder.add(Keys.SETUP_BOUND_BY_UNHEARD,  "A voice from %s's own library: this computer cannot see it, so she is not spoken here — their client speaks her. Pick one of yours to hear her here");
-        adder.add(Keys.PROFILE_VOICE_UNHEARD,   "%s · not spoken here");
         adder.add(Keys.SHARE_FROM,              "From %s");
         adder.add(Keys.SHARE_WITH,              "Shared with %s");
         adder.add(Keys.SHARE_OWNERS,            "Owners");
@@ -1656,10 +1648,6 @@ public final class ModLanguageData {
         adder.add(Keys.SETUP_RESET,             "恢复默认");
         adder.add(Keys.SETUP_REVERT,            "撤销更改");
         adder.add(Keys.SETUP_MODE_LOCKED,       "创造模式需要作弊权限，或你本人处于创造模式");
-        adder.add(Keys.SETUP_BOUND_BY,          "%1$s(%2$s的)");
-        adder.add(Keys.SETUP_BOUND_BY_TIP,      "%s 绑的:用他的库、他的 key,账记在他名下。选一条你自己的,就换成你的");
-        adder.add(Keys.SETUP_BOUND_BY_UNHEARD,  "%s 自己库里的声线:这台电脑看不到它,所以这里不念,由他的客户端念。选一条你自己的,这里才出声");
-        adder.add(Keys.PROFILE_VOICE_UNHEARD,   "%s · 本机不念");
         adder.add(Keys.SHARE_FROM,              "来自 %s");
         adder.add(Keys.SHARE_WITH,              "分享给了 %s");
         adder.add(Keys.SHARE_OWNERS,            "主人");

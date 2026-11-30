@@ -1,6 +1,5 @@
 package com.dwinovo.numen.api.client.agent;
 
-import com.dwinovo.numen.api.mind.Bound;
 import com.dwinovo.numen.api.entity.Attendance;
 import com.dwinovo.numen.api.entity.Keeper;
 import com.dwinovo.numen.api.library.EntryId;
@@ -19,8 +18,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
 /**
- * 她绑的条目在这台客户端看不看得到,按"谁绑的 + 条目"认:我绑的是我库里的那一条;她的另一位主人绑的在他的电脑上,
- * 我库里同名的是另一条。她用得了的技能在创建者的电脑上:分享来的这里看不到。
+ * 她绑的条目按 id 在这台电脑的库里认,给人看的是库里那一条的名字。她用得了的技能在创建者的电脑上:分享来的这里看不到。
  */
 @Tag("mc")
 class ClientLibrariesBoundTest {
@@ -49,10 +47,6 @@ class ClientLibrariesBoundTest {
             table.add(row);
         }
         ClientCompanions.library().onPayload(new LibraryPayload(LibraryDesk.PERSONA, table.toString(), ""));
-    }
-
-    private static Bound bound(UUID by, String id) {
-        return new Bound(by, EntryId.parse(id));
     }
 
     @Test
@@ -84,20 +78,14 @@ class ClientLibrariesBoundTest {
     }
 
     @Test
-    void whatIBoundIsTheEntryISee() {
-        personas(row("numen:冷面", "自带的"), row("my:小焰", "我的"));
+    void whatSheIsBoundToIsTheEntryWithThatId() {
+        JsonObject renamed = row("my:小焰", "我的");
+        renamed.addProperty("name", "小焰改了名");
+        personas(row("numen:冷面", "自带的"), renamed);
 
-        assertEquals("我的", ClientLibraries.persona(bound(ME, "my:小焰"), ME).text());
-        assertEquals("自带的", ClientLibraries.persona(bound(ME, "numen:冷面"), ME).text());
-        assertNull(ClientLibraries.persona(bound(ME, "my:不存在"), ME), "删掉了");
-    }
-
-    @Test
-    void anotherOwnersEntryIsNotMineOfTheSameName() {
-        personas(row("my:小焰", "我写的小焰"), row("numen:冷面", "自带的"));
-
-        assertNull(ClientLibraries.persona(bound(FRIEND, "my:小焰"), ME),
-                "朋友绑的是他库里的那一条:我库里同名的不是它,不能拿来当她的人设");
-        assertNull(ClientLibraries.persona(bound(FRIEND, "numen:冷面"), ME), "自带的也一样:他那份在他的电脑上");
+        assertEquals("我的", ClientLibraries.persona(EntryId.parse("my:小焰")).text());
+        assertEquals("小焰改了名", ClientLibraries.persona(EntryId.parse("my:小焰")).name(), "id 不变,名字是改过的");
+        assertEquals("自带的", ClientLibraries.persona(EntryId.parse("numen:冷面")).text());
+        assertNull(ClientLibraries.persona(EntryId.parse("my:不存在")), "删掉了");
     }
 }

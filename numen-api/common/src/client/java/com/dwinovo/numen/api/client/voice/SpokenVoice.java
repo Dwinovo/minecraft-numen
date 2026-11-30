@@ -1,6 +1,6 @@
 package com.dwinovo.numen.api.client.voice;
 
-import com.dwinovo.numen.api.mind.CompanionState;
+import com.dwinovo.numen.api.library.EntryId;
 import com.dwinovo.numen.api.mind.Slot;
 import com.dwinovo.numen.api.client.ClientMachines;
 import com.dwinovo.numen.api.client.agent.ClientCompanions;
@@ -21,17 +21,15 @@ public record SpokenVoice(VoiceProfile profile, String apiKey) {
     }
 
     /**
-     * 语音管线的唯一入口:这个同伴此刻应该用哪条声线。读她的绑定(服务端推来的状态)、声线库(服务端推来的表)和本机钥匙串;
-     * 语音总开关关了、她没绑声线、绑的那条被删了或被玩家关掉了、绑的是别的主人"我的"里的一条(这台电脑看不到它,由他的客户端念),
-     * 都是 {@code null}(= 静音)。
+     * 语音管线的唯一入口:这个同伴此刻应该用哪条声线。读她的绑定(她的大脑交给界面的状态)、这台电脑的声线库和钥匙串;
+     * 语音总开关关了、她没绑声线、绑的那条被删了或被玩家关掉了,都是 {@code null}(= 静音)。
      */
     public static SpokenVoice of(UUID companion) {
-        UUID me = ClientCompanions.viewer();
-        if (!ClientPrefs.voiceEnabled() || companion == null || me == null) {
+        if (!ClientPrefs.voiceEnabled() || companion == null || ClientCompanions.viewer() == null) {
             return null;
         }
-        CompanionState.Binding bound = ClientCompanions.getOrCreate(companion).binding(Slot.VOICE);
-        ClientLibraries.Voice voice = bound == null ? null : ClientLibraries.voice(bound.bound(), me);
+        EntryId bound = ClientCompanions.getOrCreate(companion).binding(Slot.VOICE);
+        ClientLibraries.Voice voice = bound == null ? null : ClientLibraries.voice(bound);
         return voice == null ? null : new SpokenVoice(voice.profile(), ClientMachines.get().keychain().get(voice.profile().keyService()));
     }
 

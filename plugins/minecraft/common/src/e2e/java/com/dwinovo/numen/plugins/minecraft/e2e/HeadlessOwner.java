@@ -9,7 +9,6 @@ import com.dwinovo.numen.api.agent.skill.SkillRegistry;
 import com.dwinovo.numen.api.agent.tool.NumenTool;
 import com.dwinovo.numen.api.agent.tool.ScriptTool;
 import com.dwinovo.numen.api.agent.tool.ToolBook;
-import com.dwinovo.numen.api.mind.Bound;
 import com.dwinovo.numen.api.mind.LlmMind;
 import com.dwinovo.numen.api.owner.OwnerInput;
 import com.dwinovo.numen.api.owner.Presence;
@@ -128,8 +127,8 @@ final class HeadlessOwner implements AutoCloseable {
                     main, seat, new LlmMind(() -> providers, models), SCRIPT_ONLY, () -> false,
                     () -> EventQueue.DEFAULT_LEVEL, bound -> "You are a test companion.",
                     bundled -> SkillRegistry.of(hub.library(SkillRegistry.KIND), bundled), who -> "", "e2e"));
-            made.bind(Slot.PROVIDER, new Bound(me, profileId));
-            made.bind(Slot.PERSONA, new Bound(me, new EntryId("my", "e2e")));
+            made.bind(Slot.PROVIDER, profileId);
+            made.bind(Slot.PERSONA, new EntryId("my", "e2e"));
             return made;
         });
         main.scheduleWithFixedDelay(() -> {

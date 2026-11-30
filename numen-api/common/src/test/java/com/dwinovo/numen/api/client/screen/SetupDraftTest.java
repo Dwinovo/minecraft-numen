@@ -1,7 +1,5 @@
 package com.dwinovo.numen.api.client.screen;
 
-import com.dwinovo.numen.api.mind.Bound;
-import com.dwinovo.numen.api.mind.CompanionState;
 import com.dwinovo.numen.api.mind.Slot;
 import com.dwinovo.numen.api.client.screen.SetupDraft.Item;
 import com.dwinovo.numen.api.client.skin.SkinChoices;
@@ -11,7 +9,6 @@ import org.junit.jupiter.api.Test;
 
 import java.util.List;
 import java.util.Map;
-import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -23,16 +20,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class SetupDraftTest {
 
     private static final byte[] PNG = {9, 8, 7};
-    private static final UUID ME = UUID.randomUUID();
-    private static final UUID FRIEND = UUID.randomUUID();
 
-    /** 我库里的这一条,由我来绑。 */
-    private static Bound mine(String id) {
-        return new Bound(ME, EntryId.parse(id));
-    }
-
-    private static CompanionState.Binding boundBy(UUID who, String name, String id) {
-        return new CompanionState.Binding(new Bound(who, EntryId.parse(id)), name);
+    private static EntryId id(String id) {
+        return EntryId.parse(id);
     }
 
     private static SkinChoices.Pick pick(SkinChoices.Where where, String name) {
@@ -58,42 +48,34 @@ class SetupDraftTest {
         assertTrue(draft.changed(Item.MODE));
         draft.set(Item.MODE, false);
         assertFalse(draft.changed(Item.MODE), "选回默认那一项就是没改");
-        draft.set(Item.PERSONA, mine("my:小焰"));
+        draft.set(Item.PERSONA, id("my:小焰"));
         draft.set(Item.PERSONA, null);
         assertEquals(List.of(), draft.changes());
     }
 
     @Test
     void resetGoesBackToTheBaseline() {
-        SetupDraft draft = SetupDraft.current(boundBy(ME, "我", "my:小焰"), boundBy(ME, "我", "server:deepseek"), null, true);
-        draft.set(Item.PROVIDER, mine("my:local"));
-        draft.set(Item.VOICE, mine("my:alex"));
+        SetupDraft draft = SetupDraft.current(id("my:小焰"), id("server:deepseek"), null, true);
+        draft.set(Item.PROVIDER, id("my:local"));
+        draft.set(Item.VOICE, id("my:alex"));
         assertEquals(List.of(Item.PROVIDER, Item.VOICE), draft.changes());
         draft.reset(Item.PROVIDER);
-        assertEquals(mine("server:deepseek"), draft.value(Item.PROVIDER));
+        assertEquals(id("server:deepseek"), draft.value(Item.PROVIDER));
         assertEquals(List.of(Item.VOICE), draft.changes());
     }
 
     @Test
-    void anotherOwnersBindingIsNotMyEntryOfTheSameName() {
-        SetupDraft draft = SetupDraft.current(null, boundBy(FRIEND, "小柚", "server:deepseek"), boundBy(ME, "我", "my:alex"), false);
-        assertEquals("小柚", draft.baseBy(Item.PROVIDER), "基线记着是谁绑的");
-        assertNull(draft.baseBy(Item.PERSONA), "没绑的没有绑的人");
+    void pickingTheBoundEntryAgainIsNoChange() {
+        SetupDraft draft = SetupDraft.current(null, id("server:deepseek"), id("my:alex"), false);
 
-        assertFalse(mine("server:deepseek").equals(draft.base(Item.PROVIDER)), "同一个 id,朋友绑的和我绑的是两个值");
-        draft.set(Item.PROVIDER, mine("server:deepseek"));
-        assertEquals(List.of(Item.PROVIDER), draft.changes(), "换成我自己的那一条算改过:要发给服务端,由我来绑");
-        draft.reset(Item.PROVIDER);
-        assertEquals(List.of(), draft.changes(), "撤销回到朋友绑的那一条");
-
-        draft.set(Item.VOICE, mine("my:alex"));
-        assertEquals(List.of(), draft.changes(), "我绑的再选一次是没改");
+        draft.set(Item.VOICE, id("my:alex"));
+        assertEquals(List.of(), draft.changes(), "同一个 id 再选一次是没改");
     }
 
     @Test
     void theSummonRequestCarriesOnlyWhatTheServerDoes() {
         SetupDraft draft = SetupDraft.summonDefaults();
-        draft.set(Item.PROVIDER, mine("server:deepseek"));
+        draft.set(Item.PROVIDER, id("server:deepseek"));
         draft.set(Item.MODE, true);
         draft.set(Item.SKIN, pick(SkinChoices.Where.MINE, "blue"));
         SummonSetup setup = draft.summonSetup();

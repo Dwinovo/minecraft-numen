@@ -11,6 +11,7 @@ import com.dwinovo.numen.api.agent.loop.Cause;
 import com.dwinovo.numen.api.agent.loop.ModelOutcome;
 import com.dwinovo.numen.api.agent.loop.ModelPort;
 import com.dwinovo.numen.api.agent.loop.ModelRequest;
+import com.dwinovo.numen.api.library.EntryId;
 
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
@@ -36,12 +37,12 @@ public final class LlmMind implements Mind {
     }
 
     @Override
-    public Cause unavailable(Bound provider) {
+    public Cause unavailable(EntryId provider) {
         if (provider == null) {
             return Cause.of(Cause.UNBOUND);
         }
         ProviderLibrary library = providers.get();
-        String id = provider.id().toString();
+        String id = provider.toString();
         if (library.get(id) == null) {
             return Cause.of(Cause.UNBOUND);
         }
@@ -55,8 +56,8 @@ public final class LlmMind implements Mind {
     }
 
     @Override
-    public LlmEndpoint endpoint(Bound provider, ThinkingLevel level) {
-        return provider == null ? catalog.unresolved() : providers.get().resolve(provider.id().toString(), level);
+    public LlmEndpoint endpoint(EntryId provider, ThinkingLevel level) {
+        return provider == null ? catalog.unresolved() : providers.get().resolve(provider.toString(), level);
     }
 
     /**
@@ -64,7 +65,7 @@ public final class LlmMind implements Mind {
      * 同步抛出去的话,内核会永远等在 MODEL。
      */
     @Override
-    public void ask(Bound provider, ThinkingLevel level, UUID companion, ModelRequest request, CancelToken cancel,
+    public void ask(EntryId provider, ThinkingLevel level, UUID companion, ModelRequest request, CancelToken cancel,
                     Consumer<ModelPort.Delta> onDelta, Consumer<ModelOutcome> onDone) {
         CompletableFuture<NumenLlmClient.ChatResult> result;
         try {

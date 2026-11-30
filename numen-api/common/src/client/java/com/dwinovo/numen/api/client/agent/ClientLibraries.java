@@ -6,7 +6,7 @@ import com.dwinovo.numen.api.agent.catalog.ThinkingLevel;
 import com.dwinovo.numen.api.agent.llm.ProviderLibrary;
 import com.dwinovo.numen.api.agent.loop.Cause;
 import com.dwinovo.numen.api.agent.provider.ThinkingPlan;
-import com.dwinovo.numen.api.mind.Bound;
+import com.dwinovo.numen.api.library.EntryId;
 import com.dwinovo.numen.api.mind.CompanionState;
 import com.dwinovo.numen.api.owner.Libraries;
 import com.dwinovo.numen.api.mcp.client.McpClientConfig;
@@ -42,7 +42,8 @@ public final class ClientLibraries {
     /**
      * 一行内容库条目共有的几项:主人有没有把它关掉、是不是 jar 自带的、它和 jar 的关系(改过没有、有没有新版、来源卸载了没有)。
      *
-     * @param id 库里的名字({@code 命名空间:名字})
+     * @param id   条目的身份({@code 命名空间:文件名}),建出来就不变
+     * @param name 给人看的名字,改名改的是它
      */
     public record Base(String id, String name, boolean enabled, boolean shipped, boolean modified, boolean update,
                        boolean gone) {}
@@ -95,26 +96,14 @@ public final class ClientLibraries {
         return personas().stream().filter(p -> p.base().enabled()).toList();
     }
 
-    /** 她绑的这条人设在我的库里是哪一条;不是我绑的、或库里没有是 {@code null}(见 {@link #seen})。 */
-    public static Persona persona(Bound bound, java.util.UUID viewer) {
+    /** 她绑的这条人设(按 id 认,改名不动 id);库里没有是 {@code null}。 */
+    public static Persona persona(EntryId id) {
         for (Persona p : personas()) {
-            if (seen(p.base(), bound, viewer)) {
+            if (p.id().equals(id.toString())) {
                 return p;
             }
         }
         return null;
-    }
-
-    // ---- 她绑的条目在我这里看不看得到 ----
-
-    /**
-     * 库里的这一行是不是她绑的那一条。绑定的条目在<b>绑的那个人</b>的库里解析:我绑的,就是我这台电脑上库里的那一条;别人绑的在他的电脑上,
-     * 我库里同名的是另一条。
-     *
-     * @param viewer 这台客户端的玩家
-     */
-    private static boolean seen(Base row, Bound bound, java.util.UUID viewer) {
-        return row.id().equals(bound.id().toString()) && bound.by().equals(viewer);
     }
 
     // ---- 模型档案 ----
@@ -150,10 +139,10 @@ public final class ClientLibraries {
         return out;
     }
 
-    /** 她绑的这份档案在我的库里是哪一条;不是我绑的、被我关掉的是 {@code null}(见 {@link #seen})。 */
-    public static Provider provider(Bound bound, java.util.UUID viewer) {
+    /** 她绑的这份档案(按 id 认);库里没有、被关掉的是 {@code null}。 */
+    public static Provider provider(EntryId id) {
         for (Provider p : providers()) {
-            if (p.base().enabled() && seen(p.base(), bound, viewer)) {
+            if (p.base().enabled() && p.id().equals(id.toString())) {
                 return p;
             }
         }
@@ -516,13 +505,10 @@ public final class ClientLibraries {
         return voices().stream().filter(v -> v.base().enabled() && v.profile() != null).toList();
     }
 
-    /**
-     * 她绑的这条声线在我的库里是哪一条;不是我绑的、被我关掉的、读不通的是 {@code null}(见 {@link #seen})——别的主人库里的
-     * 声线这台客户端不念,由他的客户端念。
-     */
-    public static Voice voice(Bound bound, java.util.UUID viewer) {
+    /** 她绑的这条声线(按 id 认);库里没有、被关掉的、读不通的是 {@code null}。 */
+    public static Voice voice(EntryId id) {
         for (Voice v : voices()) {
-            if (v.base().enabled() && v.profile() != null && seen(v.base(), bound, viewer)) {
+            if (v.base().enabled() && v.profile() != null && v.id().equals(id.toString())) {
                 return v;
             }
         }

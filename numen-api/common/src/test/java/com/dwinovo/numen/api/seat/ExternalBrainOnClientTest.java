@@ -17,7 +17,6 @@ import com.dwinovo.numen.api.agent.skill.SkillRegistry;
 import com.dwinovo.numen.api.agent.tool.NumenTool;
 import com.dwinovo.numen.api.agent.tool.ScriptTool;
 import com.dwinovo.numen.api.agent.tool.ToolBook;
-import com.dwinovo.numen.api.mind.Bound;
 import com.dwinovo.numen.api.mind.Mind;
 import com.dwinovo.numen.api.home.Home;
 import com.dwinovo.numen.api.library.LibraryHub;
@@ -95,17 +94,17 @@ class ExternalBrainOnClientTest {
         }
 
         @Override
-        public Cause unavailable(Bound provider) {
+        public Cause unavailable(com.dwinovo.numen.api.library.EntryId provider) {
             return null;
         }
 
         @Override
-        public LlmEndpoint endpoint(Bound provider, ThinkingLevel level) {
+        public LlmEndpoint endpoint(com.dwinovo.numen.api.library.EntryId provider, ThinkingLevel level) {
             return LlmEndpoint.unresolved("");
         }
 
         @Override
-        public void ask(Bound provider, ThinkingLevel level, UUID companion, ModelRequest request, CancelToken cancel,
+        public void ask(com.dwinovo.numen.api.library.EntryId provider, ThinkingLevel level, UUID companion, ModelRequest request, CancelToken cancel,
                         Consumer<ModelPort.Delta> onDelta, Consumer<ModelOutcome> onDone) {
             asked.add(request);
             ModelOutcome reply = replies.poll();
@@ -174,7 +173,7 @@ class ExternalBrainOnClientTest {
                     () -> EventQueue.DEFAULT_LEVEL, bound -> "a test persona",
                     bundled -> SkillRegistry.of(hub.library(SkillRegistry.KIND), bundled), id -> "主人", "test"));
             made.bind(com.dwinovo.numen.api.mind.Slot.PERSONA,
-                    new Bound(OWNER, new com.dwinovo.numen.api.library.EntryId("my", "test")));
+                    new com.dwinovo.numen.api.library.EntryId("my", "test"));
             return made;
         });
         LoopHands hands = new LoopHands(brains, clientMain::add, () -> Thread.currentThread() == testThread, SCRIPT_ONLY,

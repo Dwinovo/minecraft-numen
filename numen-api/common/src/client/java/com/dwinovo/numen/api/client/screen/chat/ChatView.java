@@ -607,7 +607,7 @@ public final class ChatView {
         String persona = view.personaName();
         var bound = view.binding(com.dwinovo.numen.api.mind.Slot.PROVIDER);
         var provider = bound == null ? null
-                : com.dwinovo.numen.api.client.agent.ClientLibraries.provider(bound.bound(), ClientCompanions.viewer());
+                : com.dwinovo.numen.api.client.agent.ClientLibraries.provider(bound);
         String model = provider == null ? null : provider.model();
         if (persona != null && model != null) return persona + " · " + model;
         return persona != null ? persona : model != null ? model : "";

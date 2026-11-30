@@ -166,13 +166,9 @@ public final class SettingsView {
         return providerForm;
     }
 
-    /**
-     * 面板对着的那只同伴这一项绑的是不是我库里的这一条:库列表行尾的勾按它画。她的另一位主人绑的同名条目不是这一条
-     * (见 {@code CompanionState.Binding#is}),不打勾。面板没对着哪一只是 {@code null}(这一列不画)。
-     */
+    /** 面板对着的那只同伴这一项绑的是不是这一条:库列表行尾的勾按它画。面板没对着哪一只是 {@code null}(这一列不画)。 */
     private Boolean bound(Slot slot, String entryId) {
-        return host.uuid() == null ? null
-                : ClientCompanions.getOrCreate(host.uuid()).binds(slot, ClientCompanions.viewer(), entryId);
+        return host.uuid() == null ? null : ClientCompanions.getOrCreate(host.uuid()).binds(slot, entryId);
     }
 
     // ---- 模型配置列表:通用 LibraryListPanel(ListView 行 + ConfirmDialog 删除闸) ----
@@ -1242,18 +1238,17 @@ public final class SettingsView {
      * 原型里没有位置的第二组不带小字。
      */
     private String subtitle(Section sec) {
-        var viewer = ClientCompanions.viewer();
         var view = host.uuid() == null ? null : ClientCompanions.get(host.uuid()).orElse(null);
         switch (sec) {
             case PROVIDER -> {
                 var bound = view == null ? null : view.binding(Slot.PROVIDER);
-                var provider = bound == null ? null : ClientLibraries.provider(bound.bound(), viewer);
+                var provider = bound == null ? null : ClientLibraries.provider(bound);
                 if (provider == null && !ClientLibraries.providersInUse().isEmpty()) provider = ClientLibraries.providersInUse().get(0);
                 return provider == null ? I18n.get(ModLanguageData.Keys.SETUP_PROVIDER_DEFAULT) : provider.model();
             }
             case VOICE -> {
                 var bound = view == null ? null : view.binding(Slot.VOICE);
-                var voice = bound == null ? null : ClientLibraries.voice(bound.bound(), viewer);
+                var voice = bound == null ? null : ClientLibraries.voice(bound);
                 if (voice == null && !ClientLibraries.voicesInUse().isEmpty()) voice = ClientLibraries.voicesInUse().get(0);
                 return voice == null ? I18n.get(ModLanguageData.Keys.SETUP_VOICE_DEFAULT) : voice.name();
             }

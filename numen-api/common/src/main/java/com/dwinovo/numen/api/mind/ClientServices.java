@@ -2,7 +2,7 @@ package com.dwinovo.numen.api.mind;
 
 import com.dwinovo.numen.api.Constants;
 import com.dwinovo.numen.api.agent.skill.SkillRegistry;
-import com.dwinovo.numen.api.mind.Bound;
+import com.dwinovo.numen.api.library.EntryId;
 import com.dwinovo.numen.api.mind.LlmMind;
 import com.dwinovo.numen.api.home.Home;
 import com.dwinovo.numen.api.mcp.server.ExternalHands;
@@ -91,8 +91,8 @@ public final class ClientServices {
         return new LoopHost(new LoopHost.Parts(companion, player, hers, main, seat,
                 new LlmMind(machine::providers, machine.models()), mcp, () -> external.driving(companion),
                 machine.prefs()::initiative,
-                (Bound bound) -> {
-                    PersonaLibrary.Persona persona = personas.get(bound.id().toString());
+                (EntryId bound) -> {
+                    PersonaLibrary.Persona persona = personas.get(bound.toString());
                     return persona == null ? null : persona.text();
                 },
                 bundled -> SkillRegistry.of(machine.library(SkillRegistry.KIND), bundled),

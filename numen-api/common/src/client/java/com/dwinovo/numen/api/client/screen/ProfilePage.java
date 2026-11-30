@@ -2,7 +2,7 @@ package com.dwinovo.numen.api.client.screen;
 
 import com.dwinovo.numen.api.mind.LibraryDesk;
 import com.dwinovo.numen.api.agent.conversation.Conversation;
-import com.dwinovo.numen.api.mind.CompanionState;
+import com.dwinovo.numen.api.library.EntryId;
 import com.dwinovo.numen.api.owner.Libraries;
 import com.dwinovo.numen.api.mind.OwnerSchedules;
 import com.dwinovo.numen.api.mind.Slot;
@@ -393,33 +393,21 @@ final class ProfilePage {
         // ---- 设置:一行一项,左名右值,点了开编辑卡 ----
         cy = gap(g, t, x, w, cy);
         cy = sectionHead(g, t, I18n.get("numen.profile.settings"), "", x + PAD, cy, iw);
-        // 三项绑定各写它是哪一条;另一位主人绑的标"某某的"——那一条在他的库里,我这边看不到的只写得出名字
-        CompanionState.Binding personaBound = loop == null ? null : loop.binding(Slot.PERSONA);
-        String persona = personaBound == null ? I18n.get("numen.profile.persona_default")
-                : personaBound.bound().by().equals(me) ? personaBound.id()
-                : boundBy(personaBound, personaBound.bound().id().name(), me);
+        // 三项绑定各写它是哪一条:库里那一条给人看的名字
+        String persona = loop == null || loop.binding(Slot.PERSONA) == null ? I18n.get("numen.profile.persona_default")
+                : loop.personaName();
         cy = settingRow(g, t, I18n.get("numen.profile.persona"), persona, x, cy, w, mouseX, mouseY);
-        CompanionState.Binding modelBound = loop == null ? null : loop.binding(Slot.PROVIDER);
+        EntryId modelBound = loop == null ? null : loop.binding(Slot.PROVIDER);
         String model = I18n.get("numen.profile.model_none");
         if (modelBound != null) {
-            var seen = ClientLibraries.provider(modelBound.bound(), me);
-            model = boundBy(modelBound, seen != null ? seen.model() == null || seen.model().isBlank() ? seen.name() : seen.model()
-                    : modelBound.bound().by().equals(me) ? I18n.get("numen.profile.model_deleted")
-                    : modelBound.bound().id().name(), me);
+            var seen = ClientLibraries.provider(modelBound);
+            model = seen == null ? I18n.get("numen.profile.model_deleted")
+                    : seen.model() == null || seen.model().isBlank() ? seen.name() : seen.model();
         }
         cy = settingRow(g, t, I18n.get("numen.profile.model"), model, x, cy, w, mouseX, mouseY);
-        CompanionState.Binding voiceBound = loop == null ? null : loop.binding(Slot.VOICE);
-        String voice = I18n.get("numen.profile.voice_none");
-        if (voiceBound != null) {
-            var seen = ClientLibraries.voice(voiceBound.bound(), me);
-            if (seen != null) {
-                voice = boundBy(voiceBound, seen.name(), me);
-            } else if (!voiceBound.bound().by().equals(me)) {
-                // 他"我的"里的声线:这台电脑看不到,不念;写明白,免得当成坏了
-                voice = I18n.get(ModLanguageData.Keys.PROFILE_VOICE_UNHEARD,
-                        boundBy(voiceBound, voiceBound.bound().id().name(), me));
-            }
-        }
+        EntryId voiceBound = loop == null ? null : loop.binding(Slot.VOICE);
+        var seenVoice = voiceBound == null ? null : ClientLibraries.voice(voiceBound);
+        String voice = seenVoice == null ? I18n.get("numen.profile.voice_none") : seenVoice.name();
         cy = settingRow(g, t, I18n.get("numen.profile.voice"), voice, x, cy, w, mouseX, mouseY);
         var conn = mc.getConnection();
         var info = conn == null ? null : conn.getPlayerInfo(who);
@@ -535,9 +523,9 @@ final class ProfilePage {
 
     /** 简介:她人设的开头一段(跳过标题行),最多两行,再长截短。没有人设正文是空。 */
     private List<FormattedCharSequence> bio(CompanionView loop, int width) {
-        CompanionState.Binding bound = loop == null ? null : loop.binding(Slot.PERSONA);
+        EntryId bound = loop == null ? null : loop.binding(Slot.PERSONA);
         if (bound == null) return List.of();
-        var persona = ClientLibraries.persona(bound.bound(), ClientCompanions.viewer());
+        var persona = ClientLibraries.persona(bound);
         if (persona == null || persona.text() == null) return List.of();
         StringBuilder para = new StringBuilder();
         for (String line : persona.text().split("\n")) {
@@ -562,12 +550,6 @@ final class ProfilePage {
         });
         return List.of(lines.get(0),
                 Nb.colored(Nb.clip(font, second + "…", width), ink).getVisualOrderText());
-    }
-
-    /** 一项绑定在设置行上怎么写:条目的名字;另一位主人绑的再标上"某某的"。 */
-    private static String boundBy(CompanionState.Binding binding, String name, UUID me) {
-        return binding.bound().by().equals(me) ? name
-                : I18n.get(ModLanguageData.Keys.SETUP_BOUND_BY, name, binding.by().shown());
     }
 
     /**
