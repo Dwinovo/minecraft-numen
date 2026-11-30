@@ -45,9 +45,8 @@ public final class SetupDraft {
     }
 
     /**
-     * 召唤卡的基线 = 服务端在召唤请求里不写这一项时实际会做的:三项库条目都不绑({@code CompanionBinding} 不被调用;没绑档案的她
-     * 想不了事,没绑人设用服务器的设定,没绑声线不出声),第一次出生是生存({@code CompanionFactory} 加入时定的),皮肤是原版按她的
-     * UUID 挑的默认皮肤。
+     * 召唤卡的基线 = 召唤时不写这一项实际会做的:三项库条目都不绑(没绑档案的她想不了事,没绑人设用默认的,没绑声线不出声),
+     * 第一次出生是生存({@code CompanionFactory} 加入时定的),皮肤是原版按她的 UUID 挑的默认皮肤。
      */
     public static SetupDraft summonDefaults() {
         Map<Item, Object> base = new EnumMap<>(Item.class);

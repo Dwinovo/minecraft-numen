@@ -23,8 +23,7 @@ import com.dwinovo.numen.api.talk.Conversations;
  *
  * <p>表本身只存在名册里({@link CompanionRegistry#share}、{@link CompanionRegistry#unshare}),这里在改完之后把后果收齐:
  * 重算她的出勤(多了一位在场的主人她就该在线,少了最后一位在场的就收拾、登出)、把新名册推给表上的每一位与少了她的那一位(名册的行带着整张主人表)、
- * 给她一条事件(多了哪位主人、少了哪位)、被移出的人绑的那几项退回未绑定({@link CompanionBinding#releaseBoundBy})并告诉还在的主人、
- * 他的会话与聊天栏里相应收拾、她挂着的征询在他那边补上或收起,并告诉当事的人。
+ * 给她一条事件(多了哪位主人、少了哪位)、他的会话与聊天栏里相应收拾、她挂着的征询在他那边补上或收起,并告诉当事的人。
  *
  * <p>线程:服务端主线程。
  */
