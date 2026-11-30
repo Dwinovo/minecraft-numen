@@ -4,7 +4,7 @@ import com.dwinovo.numen.api.client.ui.IDrawSurface;
 
 /**
  * 开合的箭头:朝右的 › 绕自己的中心转 {@code turn}×90°(顺时针到朝下),照原型里展开行的那枚
- * ({@code .li.open .cv} 转 90°)。{@link Disclosure} 与 {@link ExpandRow} 画的都是它。
+ * ({@code .li.open .cv} 转 90°)。{@link Disclosure} 画的是它。
  */
 final class TurnArrow {
 

@@ -12,8 +12,8 @@ import java.util.Map;
 import java.util.Objects;
 
 /**
- * 一只同伴的配置草稿:人设、模型配置、声线、模式、皮肤五项,每项一个基线、一个此刻的值。召唤卡与编辑卡的配置行
- * ({@link SetupRows})改的都是它。改过 = 此刻的值与基线不同;恢复 = 回到基线;只有改过的项发给服务端。
+ * 一只同伴的配置草稿:人设、模型配置、声线、模式、皮肤五项,每项一个基线、一个此刻的值。召唤与编辑同伴那一页
+ * ({@link SetupPage})改的都是它。改过 = 此刻的值与基线不同;只有改过的项落下去。
  *
  * <p>值的样子:三项库绑定是条目的 {@link EntryId}({@code null} 是不绑),模式是 {@code Boolean}(创造为真),
  * 皮肤是 {@link SkinChoices.Pick}({@code null} 是默认皮肤)。
@@ -45,7 +45,7 @@ public final class SetupDraft {
     }
 
     /**
-     * 召唤卡的基线 = 召唤时不写这一项实际会做的:三项库条目都不绑(没绑档案的她想不了事,没绑人设用默认的,没绑声线不出声),
+     * 召唤的基线 = 召唤时不写这一项实际会做的:三项库条目都不绑(没绑档案的她想不了事,没绑人设用默认的,没绑声线不出声),
      * 第一次出生是生存({@code CompanionFactory} 加入时定的),皮肤是原版按她的 UUID 挑的默认皮肤。
      */
     public static SetupDraft summonDefaults() {
@@ -59,7 +59,7 @@ public final class SetupDraft {
     }
 
     /**
-     * 编辑卡的基线 = 她此刻的样子:三项绑定照她的状态({@code null} 是没绑)。皮肤不在草稿里:编辑时选皮肤卡里选定就是当场换。
+     * 编辑的基线 = 她此刻的样子:三项绑定照她的状态({@code null} 是没绑)。皮肤不在草稿里:编辑时选皮肤卡里选定就是当场换。
      */
     public static SetupDraft current(EntryId persona, EntryId provider, EntryId voice, boolean creative) {
         Map<Item, Object> base = new EnumMap<>(Item.class);
@@ -114,7 +114,7 @@ public final class SetupDraft {
         return new SummonSetup(changed(Item.MODE) ? (Boolean) now.get(Item.MODE) : null);
     }
 
-    /** 召唤卡上选的皮肤,她到达后由这台电脑穿上;没改(默认皮肤)是 {@code null}。 */
+    /** 召唤时选的皮肤,她到达后由这台电脑穿上;没改(默认皮肤)是 {@code null}。 */
     public SkinChoices.Pick summonSkin() {
         return changed(Item.SKIN) ? skin() : null;
     }

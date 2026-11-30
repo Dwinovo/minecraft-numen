@@ -152,6 +152,11 @@ public final class Frame {
         if (r != null) hits.add(new Hit(r[0], r[1], r[2], r[3], run, tip));
     }
 
+    /** 这个矩形点了不做事,指针停在上面时有一句提示(置灰的一行说它为什么不能动)。 */
+    public void tip(int x, int y, int w, int h, String tip) {
+        hit(x, y, w, h, () -> { }, tip);
+    }
+
     /** 这个矩形能滚:滚轮在它上面转时把转的格数交给 {@code scroll}(往上为正)。 */
     public void wheel(int x, int y, int w, int h, DoubleConsumer scroll) {
         int[] r = clipped(x, y, w, h);

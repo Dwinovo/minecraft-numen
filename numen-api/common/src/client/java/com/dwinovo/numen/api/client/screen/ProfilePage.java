@@ -52,7 +52,7 @@ import java.util.function.Function;
  *   <li>共同群聊:她在哪几个群里,点了进去;</li>
  *   <li>主人:她的主人表(创建者在前),一行一位;创建者在这里加人(最后一行)、移人(行尾的图标),别的主人只看;</li>
  *   <li>背包:收成一行"背包 · N 件",点开往下展开格子;</li>
- *   <li>设置:人设、模型、声线、游戏模式、上下文,一行一项、左名右值,点了开编辑卡;另一位主人绑的那几项标着"某某的";</li>
+ *   <li>设置:人设、模型、声线、游戏模式、上下文,一行一项、左名右值,点了开编辑页;另一位主人绑的那几项标着"某某的";</li>
  *   <li>页底红字:创建者是删除,被分享的人是退出。</li>
  * </ol>
  * 只有创建者办得成的事(删除、清空记忆、加人移人)别的主人这里不摆入口;能不能办仍由服务端判。
@@ -390,7 +390,7 @@ final class ProfilePage {
             cy += shown;
         }
 
-        // ---- 设置:一行一项,左名右值,点了开编辑卡 ----
+        // ---- 设置:一行一项,左名右值,点了开编辑页 ----
         cy = gap(g, t, x, w, cy);
         cy = sectionHead(g, t, I18n.get("numen.profile.settings"), "", x + PAD, cy, iw);
         // 三项绑定各写它是哪一条:库里那一条给人看的名字
@@ -649,7 +649,7 @@ final class ProfilePage {
         return y + 14;
     }
 
-    /** 一行设置:左边名字,右边值(淡字);整行点了开编辑卡。返回下一行的顶边。 */
+    /** 一行设置:左边名字,右边值(淡字);整行点了开编辑页。返回下一行的顶边。 */
     private int settingRow(GuiGraphics g, UiTheme t, String label, String value, int x, int y, int w,
                            int mouseX, int mouseY) {
         boolean hot = mouseX >= x && mouseX < x + w && mouseY >= y && mouseY < y + LINE_ROW_H;

@@ -9,6 +9,7 @@ import com.dwinovo.numen.api.client.ui.NumenTheme;
 import com.dwinovo.numen.api.client.ui.widget.Button;
 import com.dwinovo.numen.api.client.ui.widget.Label;
 import com.dwinovo.numen.api.client.ui.widget.ScrollBox;
+import com.dwinovo.numen.api.client.ui.widget.Segmented;
 import com.dwinovo.numen.api.client.ui.widget.UiRoot;
 import com.dwinovo.numen.api.data.ModLanguageData;
 import com.dwinovo.numen.permission.Preset;
@@ -116,7 +117,7 @@ public final class PermissionPanel {
                         w - segW - 14);
                 Segmented seg = top.add(new Segmented(tierNames, () -> tierIndex(companion, verb),
                         pick -> ClientLibraries.setTier(companion, verb.word(), TIERS.get(pick).word())).tones(tones));
-                seg.setBounds(x + w - segW - 2, SettingsRows.controlY(ry, NumenStyle.CONTROL_H), segW, NumenStyle.CONTROL_H);
+                seg.setBounds(x + w - segW - 2, SettingsRows.controlY(ry, Segmented.H), segW, Segmented.H);
                 ry += SettingsRows.ROW_H;
             }
         }

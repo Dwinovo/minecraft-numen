@@ -2,6 +2,8 @@ package com.dwinovo.numen.api.client.screen;
 
 import com.dwinovo.numen.api.client.agent.ClientCompanions;
 import com.dwinovo.numen.api.client.agent.ClientLibraries;
+import com.dwinovo.numen.api.client.agent.CompanionView;
+import com.dwinovo.numen.api.client.agent.KnownSkins;
 import com.dwinovo.numen.api.client.data.ClientPrefs;
 import com.dwinovo.numen.api.client.screen.SetupDraft.Item;
 import com.dwinovo.numen.api.client.screen.settings.HostThemeColors;
@@ -17,56 +19,83 @@ import com.dwinovo.numen.api.client.ui.Tween;
 import com.dwinovo.numen.api.client.ui.mc.McDrawSurface;
 import com.dwinovo.numen.api.client.ui.mc.McTextInput;
 import com.dwinovo.numen.api.client.ui.mc.VectorTextures;
+import com.dwinovo.numen.api.client.ui.part.PageKit;
 import com.dwinovo.numen.api.client.ui.widget.TextField;
 import com.dwinovo.numen.api.client.ui.widget.UiRoot;
 import com.dwinovo.numen.api.data.ModLanguageData;
 import com.dwinovo.numen.api.entity.SummonSetup;
-import com.dwinovo.numen.api.client.ui.part.PageKit;
+import com.dwinovo.numen.api.library.EntryId;
+import com.dwinovo.numen.api.mind.Mount;
+import com.dwinovo.numen.api.mind.Slot;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.PlayerFaceRenderer;
 import net.minecraft.client.resources.DefaultPlayerSkin;
+import net.minecraft.client.resources.PlayerSkin;
 import net.minecraft.client.resources.language.I18n;
 import net.minecraft.resources.ResourceLocation;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 
 /**
- * 召唤页,照原型的 Summon:页头"聊天 › 新同伴",左边一列(预览与皮肤格),右边一列(名字、人设、大脑),底下一枚"召唤"。
- * 它是整页(像设置页那样从右边推进来),不是居中的卡:没有暗幕。每一项有哪些选项、各叫什么、默认是什么、哪些改过,
- * 都在 {@link SetupRows} 里定,值记在 {@link SetupDraft}——这里只管摆。名字是唯一必填的,校验错误写在名字框下面。
- * 人设是一列单选;模型配置、声线、模式是"大脑"那一组的行,点一行在它下面弹出可选的几项。皮肤格点一下穿上那张(她到达后由这台电脑穿上),
- * 最后一格"+"去选皮肤卡。
+ * 配置一只同伴的整页,照原型的 Summon 与 Edit:页头,左边一列(整身预览与皮肤格),右边一列(人设、大脑、身体三组),底下的钮。
+ * 两种用法共用这一页({@link #reset} 是召唤一只新的,{@link #edit} 是改一只已有的),差别只有四处:
+ * 召唤多一个必填的名字、底下是一枚"召唤";编辑的页头写她的名字、大脑那一组多一行"技能"、底下是取消与保存,
+ * 皮肤格只有她现在这张与"+"(换皮肤要这台电脑现签,有等待与失败,走选皮肤卡,选定就是当场换,不进草稿)。
+ *
+ * <p>它是整页(从右边推进来),不是居中的卡:没有暗幕。每一项有哪些选项、各叫什么、默认是什么,都在 {@link SetupRows} 里定,
+ * 值记在 {@link SetupDraft}——这里只管摆。人设是一列单选;模型配置、声线是"大脑"那一组的行,点一行在它下面弹出可选的几项;
+ * 游戏模式是"身体"那一组里的分段钮,主人没有改模式的权限时置灰,指着说为什么。
  */
-public final class SummonPage {
+public final class SetupPage {
 
-    /** 提交面:选择由页收集,发包与开别的卡留在宿主。 */
+    /** 提交面:选择由页收集,发包、落绑定与开别的页留在宿主。 */
     public interface Host {
-        void onCreate(String name, SummonSetup setup, Map<com.dwinovo.numen.api.mind.Slot, String> bindings,
-                      SkinChoices.Pick skin);
+        /** 召唤:名字、模式、三项绑定与皮肤。 */
+        void onCreate(String name, SummonSetup setup, Map<Slot, String> bindings, SkinChoices.Pick skin);
+
+        /** 保存对 {@code her} 的修改:宿主只落草稿里变过的项。 */
+        void onSave(UUID her, SetupDraft draft);
 
         void onCancel();
 
         /** 与服务端模式门同一判据:有 gamemode 权限或主人本人在创造。 */
         boolean canChooseMode();
 
-        /** 开选皮肤卡;选定或取消后回到这一页,草稿还在。 */
-        void openSkins();
+        /** 开选皮肤卡。{@code her} 是正在编辑的那只(选定当场换);召唤时是 {@code null}(选定写进草稿),关卡后回到这一页。 */
+        void openSkins(UUID her);
+
+        /** 开她的技能页。 */
+        void openSkills(UUID her);
+
+        String nameOf(UUID her);
+
+        /** 名册上她此刻是不是创造。 */
+        boolean creative(UUID her);
     }
 
     private static final int LEFT_W = 126;
     private static final int STAGE_H = 116;
+    /** 预览最矮到多少(再矮就让皮肤格被压住,也比没有预览好)。 */
+    private static final int STAGE_MIN_H = 52;
     private static final int CHIP = 16;
+    private static final int CHIP_GAP = 7;
+    private static final int CHIP_COLS = 3;
     private static final int NAME_H = 20;
     private static final int FOOT_H = 37;
     private static final int MENU_ROW = 18;
+    /** 编辑时底下那两枚钮各多宽。 */
+    private static final int FOOT_BTN_W = 64;
 
     private final Host host;
-    private final SetupRows rows;
+    private final SetupRows rows = new SetupRows();
+    /** 正在改的那只;在召唤一只新的时是 {@code null}。 */
+    private UUID editing;
     /** 这一页的交互上下文:页头、行、主按钮登记的可点处与它们的悬停过渡。 */
-    private final com.dwinovo.numen.api.client.ui.frame.Frame frame = new com.dwinovo.numen.api.client.ui.frame.Frame(com.dwinovo.numen.api.client.data.ClientPrefs::motion);
+    private final com.dwinovo.numen.api.client.ui.frame.Frame frame = new com.dwinovo.numen.api.client.ui.frame.Frame(ClientPrefs::motion);
     private final UiRoot ui = new UiRoot();
     private TextField nameField;
     private String name = "";
@@ -82,9 +111,8 @@ public final class SummonPage {
     private List<SkinChoices.Choice> skins = List.of();
     private int bodyTop, bodyBottom, listLeft;
 
-    public SummonPage(Host host) {
+    public SetupPage(Host host) {
         this.host = host;
-        this.rows = new SetupRows(SetupRows.Context.SUMMON, host::canChooseMode);
         Minecraft mc = Minecraft.getInstance();
         ui.setClipboard(() -> mc.keyboardHandler.getClipboard(), s -> mc.keyboardHandler.setClipboard(s));
         ui.setInputFactory(McTextInput.factory());
@@ -96,6 +124,7 @@ public final class SummonPage {
 
     /** 每次打开召唤流程:名字空着,配置回到默认。 */
     public void reset() {
+        editing = null;
         name = "";
         error = "";
         scroll = 0f;
@@ -105,6 +134,20 @@ public final class SummonPage {
         rows.reset(SetupDraft.summonDefaults());
         skins = SkinChoices.mine().stream().filter(SkinChoices.Choice::usable).limit(4).toList();
         ui.requestFocus(nameField);
+    }
+
+    /** 打开来改一只已有的同伴:草稿的基线是她此刻的绑定与模式;保存才落地。 */
+    public void edit(UUID her) {
+        editing = her;
+        error = "";
+        scroll = 0f;
+        menuItem = null;
+        menuT.snap(0f);
+        CompanionView view = ClientCompanions.getOrCreate(her);
+        rows.reset(SetupDraft.current(view.binding(Slot.PERSONA), view.binding(Slot.PROVIDER),
+                view.binding(Slot.VOICE), host.creative(her)));
+        skins = List.of();
+        ui.requestFocus(null);
     }
 
     /** 草稿里的名字(选皮肤卡的标题用)。 */
@@ -119,7 +162,7 @@ public final class SummonPage {
 
     /** 名字框在接字。 */
     public boolean typing() {
-        return nameField.isFocused();
+        return editing == null && nameField.isFocused();
     }
 
     // ---- 画 ----
@@ -139,7 +182,9 @@ public final class SummonPage {
         if (menuOpen) frame.begin(s, pal, now);
         else frame.begin(s, pal, mouseX, mouseY, now);
         PageKit.pageBody(s, pal, x, y, w, h);
-        PageKit.phead(frame, x, y, w, I18n.get("numen.tab.chat"), I18n.get(ModLanguageData.Keys.SIDE_NEW_COMPANION), host::onCancel);
+        String title = editing == null ? I18n.get(ModLanguageData.Keys.SIDE_NEW_COMPANION)
+                : I18n.get(ModLanguageData.Keys.EDIT_COMPANION_NAMED, host.nameOf(editing));
+        PageKit.phead(frame, x, y, w, I18n.get("numen.tab.chat"), title, host::onCancel);
 
         bodyTop = y + PageKit.HEAD_H;
         bodyBottom = y + h - FOOT_H;
@@ -148,61 +193,93 @@ public final class SummonPage {
         s.roundRect(x, y, w, h, PageKit.PANEL_R, pal.s1(), 0, 0f);
         s.popScissor();
         s.roundRect(x + LEFT_W - hp, bodyTop, hp, bodyBottom - bodyTop, 0f, pal.hair(), 0, 0f);
-        drawStage(s, g, pal, x + 9, bodyTop + 10, LEFT_W - 18, hp);
-        drawChips(s, g, pal, x, bodyTop + 10 + STAGE_H + 9, hp);
+        // 面板矮的时候预览让出高度,皮肤格不被底下那一条压住
+        int stageH = Math.max(STAGE_MIN_H, Math.min(STAGE_H, bodyBottom - bodyTop - 10 - 9 - chipsHeight() - 8));
+        drawStage(s, g, pal, x + 9, bodyTop + 10, LEFT_W - 18, stageH, hp);
+        drawChips(s, g, pal, x, bodyTop + 10 + stageH + 9, hp);
 
-        // 右列:名字、人设、大脑,可滚
+        // 右列:名字、人设、大脑、身体,可滚
         listLeft = x + LEFT_W + 8;
         int rw = w - LEFT_W - 16;
         frame.pushClip(x + LEFT_W, bodyTop, w - LEFT_W, bodyBottom - bodyTop);
         int cy = bodyTop - Math.round(scroll);
-        cy += PageKit.groupTitle(frame, listLeft, cy, I18n.get(ModLanguageData.Keys.SUMMON_NAME));
-        PageKit.fieldBox(frame, "name", listLeft, cy, rw, NAME_H, nameField.isFocused());
-        nameField.placeholder(I18n.get(ModLanguageData.Keys.SUMMON_NAME_PLACEHOLDER));
-        nameField.setBounds(listLeft + 8, cy, Math.max(8, rw - 16), NAME_H);
-        ui.render(s, HostThemeColors.current(), -1, -1, now);
-        cy += NAME_H;
-        if (!error.isEmpty()) {
-            frame.text(TextClip.fit(s, error, rw), listLeft + 1, cy + 3, pal.err());
-            cy += 14;
+        if (editing == null) {
+            cy += PageKit.groupTitle(frame, listLeft, cy, I18n.get(ModLanguageData.Keys.SUMMON_NAME));
+            PageKit.fieldBox(frame, "name", listLeft, cy, rw, NAME_H, nameField.isFocused());
+            nameField.placeholder(I18n.get(ModLanguageData.Keys.SUMMON_NAME_PLACEHOLDER));
+            nameField.setBounds(listLeft + 8, cy, Math.max(8, rw - 16), NAME_H);
+            ui.render(s, HostThemeColors.current(), -1, -1, now);
+            cy += NAME_H;
+            if (!error.isEmpty()) {
+                frame.text(TextClip.fit(s, error, rw), listLeft + 1, cy + 3, pal.err());
+                cy += 14;
+            }
         }
         cy += PageKit.groupTitle(frame, listLeft, cy, I18n.get(ModLanguageData.Keys.SUMMON_PERSONALITY));
         cy = personaGroup(listLeft, cy, rw);
         cy += PageKit.groupTitle(frame, listLeft, cy, I18n.get(ModLanguageData.Keys.SUMMON_BRAIN));
-        cy = brainGroup(listLeft, cy, rw, x + w);
+        cy = brainGroup(listLeft, cy, rw);
+        cy += PageKit.groupTitle(frame, listLeft, cy, I18n.get(ModLanguageData.Keys.SUMMON_BODY));
+        cy = bodyGroup(listLeft, cy, rw);
         int contentH = cy + Math.round(scroll) - bodyTop + 10;
         scrollMax = Math.max(0, contentH - (bodyBottom - bodyTop));
         scroll = Math.max(0f, Math.min(scroll, scrollMax));
         frame.popClip();
 
-        // 底:发丝线与"召唤"
+        // 底:发丝线,召唤时一枚"召唤",编辑时取消与保存
         s.roundRect(x + LEFT_W, bodyBottom, w - LEFT_W, hp, 0f, pal.hair(), 0, 0f);
         s.roundRect(x, bodyBottom, LEFT_W, hp, 0f, pal.hair(), 0, 0f);
-        PageKit.primary(frame, "summon", x + 8, bodyBottom + 7, w - 16, 22, I18n.get(ModLanguageData.Keys.SUMMON_CREATE), true, this::submit);
+        if (editing == null) {
+            PageKit.primary(frame, "summon", x + 8, bodyBottom + 7, w - 16, 22, I18n.get(ModLanguageData.Keys.SUMMON_CREATE), true, this::submit);
+        } else {
+            // 取消与保存靠右:保存是主按钮
+            int right = x + w - 8;
+            PageKit.primary(frame, "save", right - FOOT_BTN_W, bodyBottom + 7, FOOT_BTN_W, 22,
+                    I18n.get(ModLanguageData.Keys.GUI_SETTINGS_SAVE), true, this::submit);
+            PageKit.button(frame, "cancel", right - FOOT_BTN_W * 2 - 5, bodyBottom + 7, FOOT_BTN_W, 22,
+                    I18n.get(ModLanguageData.Keys.GUI_SETTINGS_CANCEL), host::onCancel);
+        }
         if (menuT.at(now) > 0.01f && menuItem != null) drawMenu(s, pal, x, y, w, h, hp, now);
     }
 
-    private void drawStage(IDrawSurface s, GuiGraphics g, PanelPalette pal, int x, int y, int w, float hp) {
-        s.roundRect(x, y, w, STAGE_H, 4f, 0, pal.s3(), hp);
-        s.roundRect(x + w / 2f - 22, y + STAGE_H - 14, 44, 8, 4f, pal.s3(), 0, 0f);
-        SkinChoices.Pick pick = rows.draft().skin();
-        ResourceLocation skin = pick == null ? DefaultPlayerSkin.getDefaultTexture()
-                : SkinTextures.faceOf(pick.choice().where() + ":" + pick.choice().name(), pick.choice().png());
+    private void drawStage(IDrawSurface s, GuiGraphics g, PanelPalette pal, int x, int y, int w, int h, float hp) {
+        // 整个人 16×32 个皮肤像素:预览矮了就按高缩小
+        float px = Math.min(BODY_PX, (h - 20) / 32f);
+        s.roundRect(x, y, w, h, 4f, 0, pal.s3(), hp);
+        s.roundRect(x + w / 2f - 22, y + h - 14, 44, 8, 4f, pal.s3(), 0, 0f);
+        ResourceLocation skin;
+        boolean slim;
+        if (editing != null) {
+            // 改已有的她:她此刻穿着的那张
+            PlayerSkin worn = KnownSkins.of(editing);
+            skin = worn.texture();
+            slim = worn.model() == PlayerSkin.Model.SLIM;
+        } else {
+            SkinChoices.Pick pick = rows.draft().skin();
+            skin = pick == null ? DefaultPlayerSkin.getDefaultTexture()
+                    : SkinTextures.faceOf(pick.choice().where() + ":" + pick.choice().name(), pick.choice().png());
+            slim = pick != null && "slim".equals(pick.variant());
+        }
         if (skin != null) {
-            drawBody(g, skin, pick != null && "slim".equals(pick.variant()), x + (w - 16 * BODY_PX) / 2, y + 10);
+            g.pose().pushPose();
+            g.pose().translate(x + w / 2f - 8 * px, y + h - 10 - 32 * px, 0f);
+            g.pose().scale(px, px, 1f);
+            drawBody(g, skin, slim);
+            g.pose().popPose();
         }
     }
 
+    /** 预览够高时一个皮肤像素画几个单位。 */
     private static final int BODY_PX = 3;
 
     /**
-     * 整个人的正面(原型的预览):头、身体、两臂、两腿各从 64×64 的皮肤上取,外层(帽子、衣服、袖子、裤腿)盖在里层上;
-     * 一个皮肤像素画 {@link #BODY_PX} 个单位。纤细的手臂 3 宽,经典的 4 宽。
+     * 整个人的正面(原型的预览),从原点起一个皮肤像素画一个单位(16 宽、32 高),放大由调用方的变换定:
+     * 头、身体、两臂、两腿各从 64×64 的皮肤上取,外层(帽子、衣服、袖子、裤腿)盖在里层上。纤细的手臂 3 宽,经典的 4 宽。
      */
-    private void drawBody(GuiGraphics g, ResourceLocation tex, boolean slim, int x, int y) {
+    private void drawBody(GuiGraphics g, ResourceLocation tex, boolean slim) {
         g.flush();
         com.mojang.blaze3d.systems.RenderSystem.enableBlend();
-        int p = BODY_PX, arm = slim ? 3 : 4;
+        int arm = slim ? 3 : 4;
         // {屏幕上的位置与大小(皮肤像素), 贴图里的位置}:先里层、后外层
         int[][] parts = {
                 {4, 0, 8, 8, 8, 8}, {4, 8, 8, 12, 20, 20},
@@ -212,22 +289,25 @@ public final class SummonPage {
                 {4 - arm, 8, arm, 12, 44, 36}, {12, 8, arm, 12, 52, 52},
                 {4, 20, 4, 12, 4, 36}, {8, 20, 4, 12, 4, 52}};
         for (int[] q : parts) {
-            g.blit(tex, x + q[0] * p, y + q[1] * p, q[2] * p, q[3] * p, q[4], q[5], q[2], q[3], 64, 64);
+            g.blit(tex, q[0], q[1], q[2], q[3], q[4], q[5], q[2], q[3], 64, 64);
         }
         com.mojang.blaze3d.systems.RenderSystem.disableBlend();
     }
 
-    /** 皮肤格:默认、文件夹里的几张、最后一格"+"(去选皮肤卡);选中的外面一圈面板色一圈正文色。 */
+    /**
+     * 皮肤格:默认、文件夹里的几张、最后一格"+"(去选皮肤卡);选中的外面一圈面板色一圈正文色。
+     * 编辑时只有两格:她现在这张(选中着)与"+"。
+     */
     private void drawChips(IDrawSurface s, GuiGraphics g, PanelPalette pal, int x, int y, float hp) {
         int total = 1 + skins.size() + 1;
-        int gap = 7, cols = 3;
+        int gap = CHIP_GAP, cols = CHIP_COLS;
         int rowW = cols * CHIP + (cols - 1) * gap;
         SkinChoices.Pick pick = rows.draft().skin();
         for (int i = 0; i < total; i++) {
             int cx = x + (LEFT_W - rowW) / 2 + (i % cols) * (CHIP + gap), cy = y + (i / cols) * (CHIP + gap);
             boolean plus = i == total - 1, def = i == 0;
             SkinChoices.Choice choice = def || plus ? null : skins.get(i - 1);
-            boolean on = !plus && (def ? pick == null : pick != null && pick.choice().name().equals(choice.name()));
+            boolean on = !plus && (editing != null || (def ? pick == null : pick != null && pick.choice().name().equals(choice.name())));
             float sel = frame.hover("chip:" + i + ":on", on);
             if (sel > 0.01f) {
                 s.roundRect(cx - 3f * sel, cy - 3f * sel, CHIP + 6f * sel, CHIP + 6f * sel, 4f + 3f * sel, 0,
@@ -239,18 +319,26 @@ public final class SummonPage {
                 s.roundRect(cx, cy, CHIP, CHIP, 4f, pal.s1(), 0, 0f);
                 frame.icon("plus", cx + 3, cy + 3, 10, pal.text2(), 0f);
             } else {
-                ResourceLocation face = def ? DefaultPlayerSkin.getDefaultTexture()
+                ResourceLocation face = editing != null ? KnownSkins.of(editing).texture()
+                        : def ? DefaultPlayerSkin.getDefaultTexture()
                         : SkinTextures.faceOf(choice.where() + ":" + choice.name(), choice.png());
                 if (face != null) PlayerFaceRenderer.draw(g, face, cx, cy, CHIP);
             }
             final SkinChoices.Choice c = choice;
             final boolean isPlus = plus;
             chipHit(cx, cy, () -> {
-                if (isPlus) host.openSkins();
-                else rows.draft().set(Item.SKIN, c == null ? rows.draft().base(Item.SKIN)
-                        : new SkinChoices.Pick(c, c.variant() == null ? "classic" : c.variant()));
+                if (isPlus) host.openSkins(editing);
+                else if (editing != null) return;   // 她现在这张:已经穿着
+                else if (c == null) rows.draft().reset(Item.SKIN);
+                else rows.draft().set(Item.SKIN, new SkinChoices.Pick(c, c.variant() == null ? "classic" : c.variant()));
             });
         }
+    }
+
+    /** 皮肤格占的高:一格"现在这张或默认"、文件夹里的几张、一格"+",每行 {@link #CHIP_COLS} 格。 */
+    private int chipsHeight() {
+        int rowsN = (1 + skins.size() + 1 + CHIP_COLS - 1) / CHIP_COLS;
+        return rowsN * CHIP + (rowsN - 1) * CHIP_GAP;
     }
 
     private void chipHit(int cx, int cy, Runnable run) {
@@ -267,7 +355,7 @@ public final class SummonPage {
         List<String> names = new ArrayList<>(rows.choices(Item.PERSONA).values());
         for (int i = 0; i < values.size(); i++) {
             Object v = values.get(i);
-            var persona = v instanceof com.dwinovo.numen.api.library.EntryId id ? ClientLibraries.persona(id) : null;
+            var persona = v instanceof EntryId id ? ClientLibraries.persona(id) : null;
             String line = persona == null || persona.oneLine().isEmpty() ? null : persona.oneLine();
             y += PageKit.radioRow(frame, "persona:" + i, x, y, w, names.get(i), line, java.util.Objects.equals(rows.draft().value(Item.PERSONA), v),
                     i == 0, () -> rows.draft().set(Item.PERSONA, v));
@@ -276,18 +364,38 @@ public final class SummonPage {
         return y;
     }
 
-    private int brainGroup(int x, int y, int w, int right) {
+    private int brainGroup(int x, int y, int w) {
         int top = y;
-        Item[] items = {Item.PROVIDER, Item.VOICE, Item.MODE};
+        Item[] items = {Item.PROVIDER, Item.VOICE};
         for (int i = 0; i < items.length; i++) {
             Item item = items[i];
-            boolean locked = item == Item.MODE && !host.canChooseMode();
             Map<Object, String> named = rows.choices(item);
             String current = named.getOrDefault(rows.draft().value(item), String.valueOf(rows.draft().value(item)));
             int rowY = y;
             y += PageKit.navRow(frame, "brain:" + item, x, y, w, null, SetupRows.label(item), current, null, true, i == 0,
-                    locked ? null : () -> openMenu(item, x, rowY, w));
+                    () -> openMenu(item, x, rowY, w));
         }
+        if (editing != null) {
+            // 她带哪些技能:名单不在草稿里,点了去她的技能页当场改
+            List<ClientLibraries.Skill> library = ClientLibraries.skills();
+            List<EntryId> mounted = ClientCompanions.getOrCreate(editing).mounted(Mount.SKILLS);
+            long carried = library.stream().filter(sk -> mounted.contains(sk.id())).count();
+            y += PageKit.navRow(frame, "brain:skills", x, y, w, null, I18n.get("numen.settings.nav.skills"),
+                    I18n.get(ModLanguageData.Keys.SKILL_COUNT, carried, library.size()), null, true, false,
+                    () -> host.openSkills(editing));
+        }
+        PageKit.groupFrame(frame, x, top, w, y - top);
+        return y;
+    }
+
+    /** 身体那一组:游戏模式。主人没有改模式的权限时置灰,指着说为什么。 */
+    private int bodyGroup(int x, int y, int w) {
+        int top = y;
+        Map<Object, String> modes = rows.choices(Item.MODE);
+        List<Object> values = new ArrayList<>(modes.keySet());
+        y += PageKit.segmentRow(frame, "body:mode", x, y, w, SetupRows.label(Item.MODE), new ArrayList<>(modes.values()),
+                values.indexOf(rows.draft().value(Item.MODE)), true, I18n.get(ModLanguageData.Keys.SETUP_MODE_LOCKED),
+                host.canChooseMode() ? i -> rows.draft().set(Item.MODE, values.get(i)) : null);
         PageKit.groupFrame(frame, x, top, w, y - top);
         return y;
     }
@@ -333,6 +441,11 @@ public final class SummonPage {
 
     // ---- 输入 ----
 
+    /** 指针停在这一点上该说的那句话;没有是 {@code null}。 */
+    public String tipAt(double mx, double my) {
+        return menuItem != null ? null : frame.tipAt(mx, my);
+    }
+
     public boolean mouseClicked(double mx, double my, int button) {
         if (button != 0) return true;
         if (menuItem != null) {
@@ -354,7 +467,7 @@ public final class SummonPage {
             }
         }
         if (frame.click(mx, my)) return true;
-        if (nameField.contains(mx, my)) return ui.mouseClicked(mx, my, button);
+        if (editing == null && nameField.contains(mx, my)) return ui.mouseClicked(mx, my, button);
         ui.requestFocus(null);
         return true;
     }
@@ -365,14 +478,14 @@ public final class SummonPage {
         return true;
     }
 
-    /** 键:Esc 先收菜单,再退出这一页;回车在名字框里就是"召唤"。返回是否吃掉。 */
+    /** 键:Esc 先收菜单,再退出这一页;召唤时回车在名字框里就是"召唤"。返回是否吃掉。 */
     public boolean keyPressed(int keyCode, int modifiers) {
         if (keyCode == KeyCodes.ESCAPE) {
             if (menuItem != null) menuItem = null;
             else host.onCancel();
             return true;
         }
-        if (keyCode == KeyCodes.ENTER && nameField.isFocused()) {
+        if (keyCode == KeyCodes.ENTER && editing == null && nameField.isFocused()) {
             submit();
             return true;
         }
@@ -384,10 +497,14 @@ public final class SummonPage {
     }
 
     /**
-     * 召唤前的两道校验:名字非空、名字合规。名字限定 Minecraft 官方命名规则(3~16 位英文/数字/下划线)——
+     * 编辑时交草稿给宿主。召唤前的两道校验:名字非空、名字合规。名字限定 Minecraft 官方命名规则(3~16 位英文/数字/下划线)——
      * 中文名在玩家系统各处容易出错;与服务端权威校验同一真源。配置不在这里校验:能不能绑由服务端照编辑时的规矩判,不行如实拒绝。
      */
     private void submit() {
+        if (editing != null) {
+            host.onSave(editing, rows.draft());
+            return;
+        }
         String n = name == null ? "" : name.trim();
         if (n.isEmpty()) {
             error = I18n.get(ModLanguageData.Keys.SUMMON_WARN_NAME);

@@ -5,6 +5,7 @@ import com.dwinovo.numen.api.client.ui.NumenStyle;
 import com.dwinovo.numen.api.client.ui.PanelPalette;
 import com.dwinovo.numen.api.client.ui.TextClip;
 import com.dwinovo.numen.api.client.ui.frame.Frame;
+import com.dwinovo.numen.api.client.ui.widget.Segmented;
 import com.dwinovo.numen.api.client.ui.widget.Toggle;
 
 /**
@@ -183,6 +184,38 @@ public final class PageKit {
         return h;
     }
 
+    /**
+     * 一行几选一:名字在左,行尾一个分段钮(样子见 {@link Segmented#paint})。{@code pick} 是 {@code null} 时这一行置灰、点不动,
+     * 指着它说 {@code lockedTip}(没有是 {@code null})。{@code first} 为假时顶上一道发丝线。返回这一行的高。
+     */
+    public static int segmentRow(Frame f, String key, int x, int y, int w, String label, java.util.List<String> options,
+                                 int current, boolean first, String lockedTip, java.util.function.IntConsumer pick) {
+        IDrawSurface s = f.surface();
+        PanelPalette pal = f.pal();
+        int h = ROW_H;
+        if (!first) s.roundRect(x, y, w, f.hairline(), 0f, pal.s3(), 0, 0f);
+        int sw = Segmented.widthFor(options, s::textWidth);
+        int sx = x + w - ROW_PAD_X - sw, sy = y + (h - Segmented.H) / 2;
+        float knob = f.anim(key + ":knob", current, com.dwinovo.numen.api.client.ui.Ease.T2, com.dwinovo.numen.api.client.ui.Tween.Curve.SHEET);
+        boolean live = pick != null;
+        int hovered = live && f.over(sx, sy, sw, Segmented.H) ? Segmented.cellAt(sx, sw, options.size(), f.mouseX()) : -1;
+        // 置灰:选中那格的字退到次级色,其余不变
+        Segmented.Inks inks = new Segmented.Inks(pal.s3(), pal.s2(), pal.text3(), live ? pal.text() : pal.text2(), pal.text2(), pal.text3());
+        Segmented.paint(s, inks, null, options, sx, sy, sw, Segmented.H, knob, hovered);
+        f.text(TextClip.fit(s, label, Math.max(8, sx - 6 - (x + ROW_PAD_X))), x + ROW_PAD_X, y + (h - 8) / 2 + 1,
+                live ? pal.text() : pal.text2());
+        if (live) {
+            for (int i = 0; i < options.size(); i++) {
+                int cell = i;
+                f.hit(Segmented.cellLeft(sx, sw, options.size(), i), sy, Segmented.cellWidth(sw, options.size()), Segmented.H,
+                        () -> pick.accept(cell));
+            }
+        } else if (lockedTip != null) {
+            f.tip(x, y, w, h, lockedTip);
+        }
+        return h;
+    }
+
     /** 一段折行的字(说明、组下面的灰字):每行 11 高。返回它占的高。 */
     public static int paragraph(Frame f, int x, int y, int w, String text, int argb) {
         java.util.List<String> lines = com.dwinovo.numen.api.client.ui.TextWrap.wrap(text, w, f.surface()::textWidth, 0);
@@ -216,6 +249,16 @@ public final class PageKit {
         int tw = s.textWidth(label);
         f.text(label, x + (w - tw) / 2, y + (h - 8) / 2 + 1, PanelPalette.ON_ACCENT);
         if (enabled) f.hit(x, y, w, h, run);
+    }
+
+    /** 普通按钮(原型的 .btn:一层 s2,指着时深到 s3,正文色的字,半径 4);与主按钮成对用。 */
+    public static void button(Frame f, String key, int x, int y, int w, int h, String label, Runnable run) {
+        IDrawSurface s = f.surface();
+        PanelPalette pal = f.pal();
+        float hv = f.hover(key, f.over(x, y, w, h));
+        s.roundRect(x, y, w, h, 4f, NumenStyle.mixColor(pal.s2(), pal.s3(), hv), 0, 0f);
+        f.text(label, x + (w - s.textWidth(label)) / 2, y + (h - 8) / 2 + 1, pal.text());
+        f.hit(x, y, w, h, run);
     }
 
     /** 输入框的框(原型 .summon .field),样子见 {@link NumenStyle#fieldFrame};聚焦与否走过渡。 */

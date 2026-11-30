@@ -28,7 +28,7 @@ import java.util.UUID;
 public final class NumenRoster {
 
     /**
-     * 一只存在的同伴。{@code creative} 是服务端推来的此刻游戏模式,编辑卡的模式格显示当前值用。{@code outside} 是她被留在外面的
+     * 一只存在的同伴。{@code creative} 是服务端推来的此刻游戏模式,编辑页的模式格显示当前值用。{@code outside} 是她被留在外面的
      * 状态与原因(主人让她下线、服务器把她请出去):留在外面的不在世界里,等主人再召唤。{@code keepers} 是她的主人表:创建者在前,
      * 后面是分享给的人,按加进来的先后。
      */

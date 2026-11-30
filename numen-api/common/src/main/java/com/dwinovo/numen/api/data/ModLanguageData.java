@@ -191,6 +191,7 @@ public final class ModLanguageData {
         public static final String SUMMON_NAME_PLACEHOLDER = "numen.summon.name_placeholder";
         public static final String SUMMON_PERSONALITY      = "numen.summon.personality";
         public static final String SUMMON_BRAIN            = "numen.summon.brain";
+        public static final String SUMMON_BODY             = "numen.summon.body";
         public static final String SUMMON_PERSONA_LABEL    = "numen.summon.persona_label";
         public static final String SUMMON_WARN_NAME_FORMAT = "numen.summon.warn_name_format";
         public static final String SUMMON_SKIN_DEFAULT     = "numen.summon.skin_default";
@@ -203,9 +204,6 @@ public final class ModLanguageData {
         public static final String SETUP_PERSONA_DEFAULT  = "numen.setup.persona_default";
         public static final String SETUP_PROVIDER_DEFAULT = "numen.setup.provider_default";
         public static final String SETUP_VOICE_DEFAULT    = "numen.setup.voice_default";
-        public static final String SETUP_MORE             = "numen.setup.more";
-        public static final String SETUP_RESET            = "numen.setup.reset";
-        public static final String SETUP_REVERT           = "numen.setup.revert";
         public static final String SETUP_MODE_LOCKED      = "numen.setup.mode_locked";
         public static final String SHARE_FROM             = "numen.share.from";
         public static final String SHARE_WITH             = "numen.share.with";
@@ -454,7 +452,7 @@ public final class ModLanguageData {
         public static final String FOLDER_NAME           = "numen.folder.name";
         public static final String FOLDER_CHATS          = "numen.folder.chats";
         // 面板里的对话框卡的标题
-        public static final String EDIT_COMPANION_TITLE = "numen.edit.companion_title";
+        public static final String EDIT_COMPANION_NAMED = "numen.edit.companion_named";
         public static final String CONVO_EDIT_TITLE     = "numen.convo.edit_title";
 
         // 服务端发给主人的通知:发的是键与参数,主人客户端按他自己的语言显示
@@ -842,6 +840,7 @@ public final class ModLanguageData {
         adder.add(Keys.SUMMON_NAME_PLACEHOLDER, "3-16 letters, digits or _");
         adder.add(Keys.SUMMON_PERSONALITY, "Personality");
         adder.add(Keys.SUMMON_BRAIN, "Brain");
+        adder.add(Keys.SUMMON_BODY, "Body");
         adder.add(Keys.SUMMON_PERSONA_LABEL,    "Persona");
         adder.add(Keys.SUMMON_WARN_NAME_FORMAT, "Needs 3-16 letters, digits or _");
         adder.add(Keys.SUMMON_SKIN_DEFAULT,     "Default");
@@ -852,9 +851,6 @@ public final class ModLanguageData {
         adder.add(Keys.SETUP_PERSONA_DEFAULT,   "server setting");
         adder.add(Keys.SETUP_PROVIDER_DEFAULT,  "not set");
         adder.add(Keys.SETUP_VOICE_DEFAULT,     "none");
-        adder.add(Keys.SETUP_MORE,              "More options");
-        adder.add(Keys.SETUP_RESET,             "Reset to default");
-        adder.add(Keys.SETUP_REVERT,            "Undo change");
         adder.add(Keys.SETUP_MODE_LOCKED,       "Creative requires cheats, or you in Creative mode");
         adder.add(Keys.SHARE_FROM,              "From %s");
         adder.add(Keys.SHARE_WITH,              "Shared with %s");
@@ -949,7 +945,7 @@ public final class ModLanguageData {
         adder.add(Keys.SKIN_NOT_WORN,        "[Numen] Skin '%1$s' could not be worn: %2$s");
         adder.add(Keys.SKIN_MINESKIN_KEY,    "MineSkin API key (optional)");
         adder.add(Keys.SKIN_MINESKIN_KEY_HINT, "Empty = anonymous, lower rate limit");
-        adder.add("numen.summon.mode",       "Mode");
+        adder.add("numen.summon.mode",       "Game mode");
         adder.add("numen.bubble.thinking",   "✦ Thinking");
         adder.add("numen.bubble.asking",     "⌛ Waiting for your OK");
         adder.add("numen.chat.reasoning_now", "Thinking");
@@ -1234,7 +1230,7 @@ public final class ModLanguageData {
         adder.add(Keys.FOLDER_ADD_TO,         "Add to folder…");
         adder.add(Keys.FOLDER_NAME,           "Folder name");
         adder.add(Keys.FOLDER_CHATS,          "Chats in this folder");
-        adder.add(Keys.EDIT_COMPANION_TITLE,   "Edit companion");
+        adder.add(Keys.EDIT_COMPANION_NAMED,   "Edit %s");
         adder.add(Keys.CONVO_EDIT_TITLE,       "Edit conversation");
         adder.add(Keys.NOTICE_TIMER,           "⏱ %s: in %s s — %s");
         adder.add(Keys.NOTICE_CREATIVE_NEEDS_OP, "[Numen] Creative mode needs cheats or OP; set to Survival");
@@ -1642,6 +1638,7 @@ public final class ModLanguageData {
         adder.add(Keys.SUMMON_NAME_PLACEHOLDER, "3~16 位英文/数字/下划线");
         adder.add(Keys.SUMMON_PERSONALITY, "性格");
         adder.add(Keys.SUMMON_BRAIN, "大脑");
+        adder.add(Keys.SUMMON_BODY, "身体");
         adder.add(Keys.SUMMON_PERSONA_LABEL,    "人设");
         adder.add(Keys.SUMMON_WARN_NAME_FORMAT, "需 3~16 位英文/数字/下划线");
         adder.add(Keys.SUMMON_SKIN_DEFAULT,     "默认");
@@ -1652,9 +1649,6 @@ public final class ModLanguageData {
         adder.add(Keys.SETUP_PERSONA_DEFAULT,   "服务器设定");
         adder.add(Keys.SETUP_PROVIDER_DEFAULT,  "未配置");
         adder.add(Keys.SETUP_VOICE_DEFAULT,     "无");
-        adder.add(Keys.SETUP_MORE,              "更多选项");
-        adder.add(Keys.SETUP_RESET,             "恢复默认");
-        adder.add(Keys.SETUP_REVERT,            "撤销更改");
         adder.add(Keys.SETUP_MODE_LOCKED,       "创造模式需要作弊权限，或你本人处于创造模式");
         adder.add(Keys.SHARE_FROM,              "来自 %s");
         adder.add(Keys.SHARE_WITH,              "分享给了 %s");
@@ -1749,7 +1743,7 @@ public final class ModLanguageData {
         adder.add(Keys.SKIN_NOT_WORN,        "[Numen] 皮肤「%1$s」没能穿上:%2$s");
         adder.add(Keys.SKIN_MINESKIN_KEY,    "MineSkin API key(可不填)");
         adder.add(Keys.SKIN_MINESKIN_KEY_HINT, "留空 = 匿名档,限流更紧");
-        adder.add("numen.summon.mode",       "模式");
+        adder.add("numen.summon.mode",       "游戏模式");
         adder.add("numen.bubble.thinking",   "✦ 正在思考");
         adder.add("numen.bubble.asking",     "⌛ 等你点头");
         adder.add("numen.chat.reasoning_now", "思考中");
@@ -2035,7 +2029,7 @@ public final class ModLanguageData {
         adder.add(Keys.FOLDER_ADD_TO,         "加入分组…");
         adder.add(Keys.FOLDER_NAME,           "分组名");
         adder.add(Keys.FOLDER_CHATS,          "包含的会话");
-        adder.add(Keys.EDIT_COMPANION_TITLE,   "编辑同伴");
+        adder.add(Keys.EDIT_COMPANION_NAMED,   "编辑 %s");
         adder.add(Keys.CONVO_EDIT_TITLE,       "编辑会话");
         adder.add(Keys.NOTICE_TIMER,           "⏱ %s:%s 秒后 —— %s");
         adder.add(Keys.NOTICE_CREATIVE_NEEDS_OP, "[Numen] 创造档需要作弊/OP 权限,已按生存");

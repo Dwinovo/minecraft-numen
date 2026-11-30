@@ -9,6 +9,7 @@ import com.dwinovo.numen.api.client.ui.NumenStyle;
 import com.dwinovo.numen.api.client.ui.NumenTheme;
 import com.dwinovo.numen.api.client.ui.TextWrap;
 import com.dwinovo.numen.api.client.ui.widget.Label;
+import com.dwinovo.numen.api.client.ui.widget.Segmented;
 import com.dwinovo.numen.api.client.ui.widget.Slider;
 import com.dwinovo.numen.api.client.ui.widget.Toggle;
 import com.dwinovo.numen.api.client.ui.widget.UiRoot;
@@ -48,7 +49,7 @@ public final class ThemePanel {
             UiTheme.select(UiTheme.ALL.get(pick).id());
             onThemeChanged.run();   // 屏幕的调色板重读新主题
         }));
-        theme.setBounds(x + w - segW, SettingsRows.controlY(ry, NumenStyle.CONTROL_H), segW, NumenStyle.CONTROL_H);
+        theme.setBounds(x + w - segW, SettingsRows.controlY(ry, Segmented.H), segW, Segmented.H);
         ry += SettingsRows.ROW_H;
         SettingsRows.gap(ui, x, ry, w);
         ry += SettingsRows.GAP_H;

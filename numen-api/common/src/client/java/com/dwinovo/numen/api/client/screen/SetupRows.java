@@ -1,118 +1,40 @@
 package com.dwinovo.numen.api.client.screen;
 
-import com.dwinovo.numen.api.mind.LibraryDesk;
 import com.dwinovo.numen.api.client.agent.ClientCompanions;
 import com.dwinovo.numen.api.client.agent.ClientLibraries;
 import com.dwinovo.numen.api.client.screen.SetupDraft.Item;
-import com.dwinovo.numen.api.client.ui.widget.Dropdown;
-import com.dwinovo.numen.api.client.ui.widget.Reveal;
-import com.dwinovo.numen.api.client.ui.widget.SlideWrap;
 import com.dwinovo.numen.api.data.ModLanguageData.Keys;
 import com.dwinovo.numen.api.library.EntryId;
+import com.dwinovo.numen.api.mind.LibraryDesk;
 import com.google.gson.JsonObject;
 import net.minecraft.client.resources.language.I18n;
 
-import java.util.ArrayList;
-import java.util.EnumMap;
 import java.util.LinkedHashMap;
-import java.util.List;
 import java.util.Map;
-import java.util.function.BooleanSupplier;
 
 /**
- * 召唤卡与编辑卡共用的配置行:人设、模型配置两行摆出来,声线、模式收进"更多选项"(每次开卡收着)。每一项有哪些选项、各叫什么、
- * 默认是什么、改没改过、怎么恢复,都只在这里定;值记在 {@link SetupDraft} 里。照 Telegram 新建群的那张卡:不常用的项建的时候
- * 就能改,摆着当前值,默认取不指定时的那个。
+ * 召唤一只新同伴与编辑一只已有的同伴共用的配置项({@link SetupPage} 的两种用法):每一项有哪些选项、各叫什么、
+ * 默认是什么,都只在这里定;值记在 {@link SetupDraft} 里。
  *
  * <ul>
  *   <li>库绑定的"不绑"那一项叫"默认(X)",X 是不绑时她实际的样子(见 {@link SetupDraft#summonDefaults});</li>
- *   <li>没改过的行值是次要色;改过的行值是主色,行尾一个 ×,点它回到基线——召唤卡是"恢复默认",编辑卡是"撤销更改";</li>
- *   <li>模式那一行在主人不能让她进创造时置灰,判据与服务端同一道({@code Companions.mayChooseCreative});</li>
- *   <li>模型配置没有"不绑"可选:基线没绑(召唤卡、没绑过的老档)才摆着"默认(未配置)"这一项;</li>
- *   <li>能选的是这台电脑库里的条目,值是条目的 id,行上写它给人看的名字。</li>
+ *   <li>模型配置没有"不绑"可选:基线没绑(召唤时、没绑过的老档)才摆着"默认(未配置)"这一项;</li>
+ *   <li>能选的是这台电脑库里的条目,值是条目的 id,行上写它给人看的名字;</li>
+ *   <li>模式是生存与创造两格。</li>
  * </ul>
- *
- * <p>皮肤的入口是卡头部那张脸,在卡里(召唤卡选定的皮肤进草稿,编辑卡选定就是当场换)。
  */
 final class SetupRows {
 
-    /** 召唤卡还是编辑卡:基线不同,模式的"默认"与 × 的说法不同。 */
-    enum Context { SUMMON, EDIT }
-
-    /** 收在"更多选项"里的两行。 */
-    private static final int HIDDEN_ROWS = 2;
-
-    private final Context context;
-    private final BooleanSupplier canChooseMode;
-    private final Reveal more = Reveal.slide();
     private SetupDraft draft = SetupDraft.summonDefaults();
 
-    /** 这一版排出来的行与各行的选项(选项的值,按显示的次序)。 */
-    private final Map<Item, Dropdown> picks = new EnumMap<>(Item.class);
-    private final Map<Item, List<Object>> options = new EnumMap<>(Item.class);
-    private SlideWrap wrap;
-    private boolean modeLocked;
-
-    SetupRows(Context context, BooleanSupplier canChooseMode) {
-        this.context = context;
-        this.canChooseMode = canChooseMode;
-    }
-
-    /** 开卡:草稿换成这一份,"更多选项"收起;人设目录可能刚被增删过,让服务端重扫一次。 */
+    /** 开页:换成这一份草稿;人设目录可能刚被增删过,让库重扫一次。 */
     void reset(SetupDraft draft) {
         this.draft = draft;
-        more.snap(false);
         ClientCompanions.library().request(LibraryDesk.PERSONA, LibraryDesk.RELOAD, new JsonObject());
     }
 
     SetupDraft draft() {
         return draft;
-    }
-
-    /** 推进开合的过渡;返回还在走。 */
-    boolean advance(long nowMs) {
-        return more.step(nowMs);
-    }
-
-    /** 此刻占多高:摆出的两行、"更多选项"一行,加上收着的那两行此刻露出的一截(与 {@link SlideWrap#shownH} 同一算法)。 */
-    int height() {
-        return 3 * ModalCard.ROW_H + Math.round(HIDDEN_ROWS * ModalCard.ROW_H * more.value());
-    }
-
-    /** 从 {@code ry} 起往下排进 {@code card}。 */
-    void layout(ModalCard card, int ry) {
-        picks.clear();
-        options.clear();
-        row(card, null, Item.PERSONA, ry);
-        ry += ModalCard.ROW_H;
-        row(card, null, Item.PROVIDER, ry);
-        ry += ModalCard.ROW_H;
-        card.expandRow(ry, t(Keys.SETUP_MORE), more);
-        ry += ModalCard.ROW_H;
-        wrap = card.slideWrap(ry, HIDDEN_ROWS * ModalCard.ROW_H, more);
-        row(card, wrap, Item.VOICE, ry);
-        ry += ModalCard.ROW_H;
-        row(card, wrap, Item.MODE, ry);
-    }
-
-    private void row(ModalCard card, SlideWrap in, Item item, int ry) {
-        Map<Object, String> named = choices(item);
-        List<Object> values = new ArrayList<>(named.keySet());
-        List<String> names = new ArrayList<>(named.values());
-        options.put(item, values);
-        int selected = Math.max(0, values.indexOf(draft.value(item)));
-        java.util.function.IntConsumer onSelect = i -> draft.set(item, values.get(i));
-        Dropdown pick = in == null ? card.select(ry, label(item), names, selected, onSelect)
-                : card.select(in, ry, label(item), names, selected, onSelect);
-        pick.revertible(() -> draft.changed(item), () -> {
-            draft.reset(item);
-            pick.select(Math.max(0, values.indexOf(draft.value(item))));
-        });
-        if (item == Item.MODE) {
-            modeLocked = !canChooseMode.getAsBoolean();
-            pick.setEnabled(!modeLocked);
-        }
-        picks.put(item, pick);
     }
 
     /** 这一项能选的值与它们的名字,按显示的次序。基线与此刻的值即使不在列表里(条目刚被删、被关)也照实摆着。 */
@@ -134,10 +56,10 @@ final class SetupRows {
                 ClientLibraries.voicesInUse().forEach(v -> out.put(EntryId.parse(v.id()), v.name()));
             }
             case MODE -> {
-                out.put(Boolean.FALSE, context == Context.SUMMON ? defaultName(item) : t(Keys.SUMMON_MODE_SURVIVAL));
+                out.put(Boolean.FALSE, t(Keys.SUMMON_MODE_SURVIVAL));
                 out.put(Boolean.TRUE, t(Keys.SUMMON_MODE_CREATIVE));
             }
-            case SKIN -> throw new IllegalArgumentException("the skin is chosen from the header photo");
+            case SKIN -> throw new IllegalArgumentException("the skin is chosen from the skin tiles");
         }
         for (Object kept : new Object[]{draft.base(item), draft.value(item)}) {
             if (!out.containsKey(kept)) {
@@ -152,37 +74,18 @@ final class SetupRows {
         return I18n.get(Keys.SETUP_DEFAULT, defaultValue(item));
     }
 
-    /** 不指定这一项时她实际的样子(见 {@link SetupDraft#summonDefaults})。 */
+    /** 不绑这一项时她实际的样子(见 {@link SetupDraft#summonDefaults});只有三项库绑定有"不绑"。 */
     private static String defaultValue(Item item) {
         return switch (item) {
             case PERSONA -> t(Keys.SETUP_PERSONA_DEFAULT);
             case PROVIDER -> t(Keys.SETUP_PROVIDER_DEFAULT);
             case VOICE -> t(Keys.SETUP_VOICE_DEFAULT);
-            case MODE -> t(Keys.SUMMON_MODE_SURVIVAL);
-            case SKIN -> t(Keys.SUMMON_SKIN_DEFAULT);
+            case MODE, SKIN -> throw new IllegalArgumentException(item + " is never unbound");
         };
     }
 
     static String label(Item item) {
         return item.slot() != null ? t(item.slot().label()) : t("numen.summon.mode");
-    }
-
-    /** 悬停提示:行尾的 × 说它做什么;置灰的模式行说为什么。 */
-    String tooltipAt(double mx, double my) {
-        for (Map.Entry<Item, Dropdown> e : picks.entrySet()) {
-            Dropdown pick = e.getValue();
-            boolean here = wrap.children().contains(pick) ? wrap.childAt(mx, my) == pick : pick.contains(mx, my);
-            if (!here) {
-                continue;
-            }
-            if (pick.overRevert(mx, my)) {
-                return t(context == Context.SUMMON ? Keys.SETUP_RESET : Keys.SETUP_REVERT);
-            }
-            if (e.getKey() == Item.MODE && modeLocked) {
-                return t(Keys.SETUP_MODE_LOCKED);
-            }
-        }
-        return null;
     }
 
     private static String t(String key) {

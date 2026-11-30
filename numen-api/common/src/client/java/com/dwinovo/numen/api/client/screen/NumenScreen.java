@@ -224,8 +224,8 @@ public final class NumenScreen extends Screen {
     /** 重建输入行时带过去的引用(和 savedInput 一样只活过这一次重建)。 */
     private com.dwinovo.numen.api.client.screen.chat.ChatInputBar.QuoteState savedQuote;
 
-    /** 召唤页:从右边推进来的一整页,见 SummonPage。 */
-    private final SummonPage summon = new SummonPage(new SummonHost());
+    /** 配置页(召唤、编辑同伴):从右边推进来的一整页,见 SetupPage。 */
+    private final SetupPage summon = new SetupPage(new SetupHost());
     private boolean summonOpen;
     private final com.dwinovo.numen.api.client.ui.Tween summonT = new com.dwinovo.numen.api.client.ui.Tween(0f);
     /** 召唤页上点"+"开的选皮肤卡:选定进召唤页的草稿,收卡回到召唤页。 */
@@ -238,8 +238,7 @@ public final class NumenScreen extends Screen {
     /** 模态卡的暗幕、外框与出没(和确认卡同一个 DialogBox)。 */
     private final com.dwinovo.numen.api.client.ui.widget.DialogBox cardBox =
             new com.dwinovo.numen.api.client.ui.widget.DialogBox();
-    private CompanionEditPanel editPanel;
-    /** 选皮肤卡(NumenUI):从编辑卡的头像点开,见 SkinPickerPanel。 */
+    /** 选皮肤卡(NumenUI):从编辑页的皮肤格点开,见 SkinPickerPanel。 */
     private SkinPickerPanel skinPanel;
     private ConversationEditPanel convEditPanel;
     private InvitePanel invitePanel;
@@ -588,8 +587,8 @@ public final class NumenScreen extends Screen {
         if (searchActive && inputBar != null) inputBar.setFocused(false);   // 搜索框在接字,输入框别抢
     }
 
-    /** 召唤页的宿主面:发包与开选皮肤卡留在屏幕这边。 */
-    private final class SummonHost implements SummonPage.Host {
+    /** 配置页(召唤、编辑同伴)的宿主面:发包、落绑定、开选皮肤卡与她的技能页留在屏幕这边。 */
+    private final class SetupHost implements SetupPage.Host {
         @Override public void onCreate(String name, com.dwinovo.numen.api.entity.SummonSetup setup,
                                        java.util.Map<com.dwinovo.numen.api.mind.Slot, String> bindings,
                                        com.dwinovo.numen.api.client.skin.SkinChoices.Pick skin) {
@@ -608,8 +607,36 @@ public final class NumenScreen extends Screen {
             return mayChooseMode();
         }
 
-        @Override public void openSkins() {
-            openCard(summonSkinPanel());
+        @Override public void openSkins(UUID her) {
+            // 召唤时选定写进草稿;编辑时对着她,选定当场换
+            openCard(her == null ? summonSkinPanel() : skinPanel());
+        }
+
+        /** 保存:只落与开页时不同的项,然后收起这一页。 */
+        @Override public void onSave(UUID her, SetupDraft draft) {
+            CompanionView view = ClientCompanions.getOrCreate(her);
+            for (SetupDraft.Item item : draft.changes()) {
+                if (item.slot() != null) {
+                    view.bind(item.slot(), draft.value(item) == null ? null : draft.value(item).toString());
+                } else if (item == SetupDraft.Item.MODE) {
+                    NumenNetwork.sendToServer(new com.dwinovo.numen.api.network.payload.SetGameModePayload(her, (Boolean) draft.value(item)));
+                }
+            }
+            summonOpen = false;
+        }
+
+        @Override public void openSkills(UUID her) {
+            selectTab(Tab.SETTINGS);
+            settings.showSkillsOf(her);
+        }
+
+        @Override public String nameOf(UUID her) {
+            return nameFor(her);
+        }
+
+        @Override public boolean creative(UUID her) {
+            NumenRoster.Entry entry = NumenRoster.instance().entry(her);
+            return entry != null && entry.creative();
         }
     }
 
@@ -627,19 +654,12 @@ public final class NumenScreen extends Screen {
     }
 
     /**
-     * 让同伴进创造的门,召唤卡与编辑卡的模式行都看它;与服务端 {@code Companions.mayChooseCreative} 同一判据:有 gamemode 权限
+     * 让同伴进创造的门,召唤与编辑同伴那一页的模式行看它;与服务端 {@code Companions.mayChooseCreative} 同一判据:有 gamemode 权限
      * (等级 2,原版已同步到客户端),或主人本人在创造。
      */
     private boolean mayChooseMode() {
         return minecraft != null && minecraft.player != null
                 && (minecraft.player.hasPermissions(2) || minecraft.player.isCreative());
-    }
-
-    private CompanionEditPanel editPanel() {
-        if (editPanel == null) {
-            editPanel = new CompanionEditPanel(new EditHost());
-        }
-        return editPanel;
     }
 
     private SkinPickerPanel skinPanel() {
@@ -682,7 +702,8 @@ public final class NumenScreen extends Screen {
     /** 编辑这一只(抬头菜单、资料页的编辑块都走这里)。 */
     private void editCompanion(UUID who) {
         editTarget = who;
-        openCard(editPanel());
+        summon.edit(who);
+        summonOpen = true;
     }
 
     /** 「＋」:邀请卡。勾完就进去——请进来的那个会话成为面板对着的。 */
@@ -863,11 +884,10 @@ public final class NumenScreen extends Screen {
         }
     }
 
-    /** 编辑卡的宿主面:身份、网络动作(模式发包)与关卡留在屏幕这边。 */
-    /** 编辑卡对着哪只:抬头菜单开的是就他俩那只,资料页开的是页上那只(群成员也一样)。 */
+    /** 编辑页与它的选皮肤卡对着哪只:抬头菜单开的是就他俩那只,资料页开的是页上那只(群成员也一样)。 */
     private UUID editTarget;
 
-    /** 选皮肤卡的宿主面:对着编辑卡正在改的那只,关卡。 */
+    /** 选皮肤卡的宿主面:对着编辑页正在改的那只,关卡。 */
     private final class SkinHost implements SkinPickerPanel.Host {
         @Override public UUID uuid() { return editTarget; }
 
@@ -877,38 +897,6 @@ public final class NumenScreen extends Screen {
 
         @Override public void onClose() {
             closeCard();
-        }
-    }
-
-    private final class EditHost implements CompanionEditPanel.Host {
-        @Override public UUID uuid() { return editTarget; }
-
-        @Override public String name() {
-            return editTarget == null ? "?" : nameFor(editTarget);
-        }
-
-        @Override public void onClose() {
-            closeCard();
-        }
-
-        @Override public boolean canChooseMode() {
-            return mayChooseMode();
-        }
-
-        @Override public void openSkins() {
-            openCard(skinPanel());
-        }
-
-        @Override public boolean currentCreative() {
-            for (NumenRoster.Entry e : NumenRoster.instance().entries()) {
-                if (e.uuid().equals(editTarget)) return e.creative();
-            }
-            return false;
-        }
-
-        @Override public void setCreative(boolean creative) {
-            NumenNetwork.sendToServer(
-                    new com.dwinovo.numen.api.network.payload.SetGameModePayload(editTarget, creative));
         }
     }
 
@@ -1087,10 +1075,7 @@ public final class NumenScreen extends Screen {
             com.dwinovo.numen.api.client.ui.mc.UiAlpha.pop(before);
             g.pose().popPose();
         }
-        if (overlayT <= 0.5f) {
-            renderSettingsWindow(g, mouseX, mouseY, now);
-            return;
-        }
+        if (overlayT <= 0.5f) return;
         // 资料页和群资料从右边推进来,在抬头下面
         int dx = Math.round(panelW - overlayT);
         int bodyTop = top + HEADER_H, bodyBottom = top + panelH - 3;
@@ -1107,10 +1092,9 @@ public final class NumenScreen extends Screen {
         }
         g.pose().popPose();
         g.disableScissor();
-        renderSettingsWindow(g, mouseX, mouseY, now);
     }
 
-    /** 设置窗口:盖在此刻这一页上(对话或资料页),不推走它。 */
+    /** 设置窗口:盖在此刻这一页上(对话、资料页,或配置页),不推走它。 */
     private void renderSettingsWindow(GuiGraphics g, int mouseX, int mouseY, long now) {
         if (!settings.advance(now)) return;
         g.pose().pushPose();
@@ -1336,7 +1320,7 @@ public final class NumenScreen extends Screen {
                 });
     }
 
-    /** 资料页上的点击:发消息回到和她的对话,编辑开她的编辑卡,点群进那个群,加人开分享卡,删除、移人、退出先过确认卡;背包开合页内自己管。 */
+    /** 资料页上的点击:发消息回到和她的对话,编辑开她的编辑页,点群进那个群,加人开分享卡,删除、移人、退出先过确认卡;背包开合页内自己管。 */
     private boolean profileClicked(double mx, double my) {
         if (tab != Tab.ITEMS || profilePage == null || profileOf == null) return false;
         boolean eaten = profilePage.consumes(mx, my);
@@ -1433,6 +1417,11 @@ public final class NumenScreen extends Screen {
         summonOpen = true;
     }
 
+    /** 配置页(召唤、编辑)此刻接不接输入:开着,且上面没盖着设置窗口。 */
+    private boolean setupLive() {
+        return summonOpen && tab != Tab.SETTINGS;
+    }
+
     /** 设置页抬头的 ←。 */
     private boolean backAt(double mx, double my) {
         return tab != Tab.CHAT && tab != Tab.SETTINGS && mx >= left + PAD - 3 && mx < left + PAD + ICON_N + 3
@@ -1510,7 +1499,7 @@ public final class NumenScreen extends Screen {
             if (modalCard.keyPressed(keyCode, modifiers)) return true;   // Tab/回车/Esc 归卡(Esc 收卡,不关面板)
             return super.keyPressed(keyCode, scanCode, modifiers);
         }
-        if (summonOpen) {   // 召唤页开着:键整个归它(Esc 收菜单、再退这一页)
+        if (setupLive()) {   // 配置页开着:键整个归它(Esc 收菜单、再退这一页)
             summon.keyPressed(keyCode, modifiers);
             return true;
         }
@@ -1542,7 +1531,7 @@ public final class NumenScreen extends Screen {
         if (searchActive && searchField != null && !modalOpen()) {
             return searchUi.charTyped(ch) || super.charTyped(ch, modifiers);
         }
-        if (summonOpen && !modalOpen()) {
+        if (setupLive() && !modalOpen()) {
             summon.charTyped(ch);
             return true;
         }
@@ -1575,7 +1564,7 @@ public final class NumenScreen extends Screen {
             if (!overlayOpen()) rebuild();   // 卡关了(取消/确认):背景 widget 复位
             return handled;
         }
-        if (summonOpen && !modalOpen()) {   // 召唤页开着:整页接点击,滑进来的路上点击不算
+        if (setupLive() && !modalOpen()) {   // 配置页开着:整页接点击,滑进来的路上点击不算
             if (button == 0 && summonT.at(System.currentTimeMillis()) > 0.99f) summon.mouseClicked(mouseX, mouseY, button);
             return true;
         }
@@ -1674,7 +1663,7 @@ public final class NumenScreen extends Screen {
             if (cardLive() && modalCard.mouseScrolled(mx, my, sy)) return true;
         }
         if (modalOpen()) return false;   // 编辑模态:背景(侧栏/聊天/设置)不响应滚轮
-        if (summonOpen) return summon.mouseScrolled(sy);
+        if (setupLive()) return summon.mouseScrolled(sy);
         if (tab == Tab.SETTINGS && settings.pushed()) {
             // 表单模态:只放行表单自己的滚动(下拉列表 + 声线表单视口),背景列表/侧栏屏蔽。
             return sy != 0 && settings.mouseScrolled(mx, my, sy);
@@ -1803,10 +1792,14 @@ public final class NumenScreen extends Screen {
             com.dwinovo.numen.api.client.ui.mc.Scissors.enable(g, left, top, left + panelW, top + panelH);
             g.pose().pushPose();
             g.pose().translate(dx, 0, Z_LAYER);
-            summon.render(g, left, top, panelW, panelH, mouseX - dx, mouseY, frameNow);
+            boolean live = setupLive() && !modalOpen() && !overlayOpen();
+            summon.render(g, left, top, panelW, panelH, live ? mouseX - dx : -10000, mouseY, frameNow);
             g.pose().popPose();
             g.disableScissor();
+            String said = live ? summon.tipAt(mouseX - dx, mouseY) : null;
+            if (said != null) tip(java.util.List.of(Component.literal(said)), mouseX, mouseY);
         }
+        renderSettingsWindow(g, mouseX, mouseY, frameNow);
         g.pose().translate(0, 0, Z_LAYER);   // 之后画的一切(模态卡、菜单、确认卡)都在盖着的页之上
         if (modalCard != null) {
             // 模态卡:暗幕 + 居中卡(与确认卡同一个 DialogBox),卡里的东西(含脸)由卡自己画,
@@ -1818,20 +1811,13 @@ public final class NumenScreen extends Screen {
             } else {
                 var s = new com.dwinovo.numen.api.client.ui.mc.McDrawSurface(g, font);
                 var c = com.dwinovo.numen.api.client.screen.settings.HostThemeColors.current();
-                // 卡里的过渡(可展开的一截)先走一帧,卡按新高度重新居中,控件跟着挪
-                modalCard.advance(now);
+                // 卡按此刻的高度重新居中,控件跟着挪
                 modalCard.place(modalCardY(), modalCardBottom() - modalCardY());
                 cardBox.paint(s, c, railX, top, panelW, panelH,
                         modalCardX(), modalCardY(), modalCardW(), modalCardBottom() - modalCardY());
                 boolean live = cardBox.shown();
                 int mx = live ? mouseX : Integer.MIN_VALUE, my = live ? mouseY : Integer.MIN_VALUE;
                 modalCard.render(s, c, mx, my, now, cardBox.card());
-                String modeTip = live ? modalCard.tooltipAt(mouseX, mouseY) : null;
-                if (modeTip != null) {
-                    pendingTip = java.util.List.of(Component.literal(modeTip));
-                    pendingTipX = mouseX;
-                    pendingTipY = mouseY;
-                }
             }
         }
 
