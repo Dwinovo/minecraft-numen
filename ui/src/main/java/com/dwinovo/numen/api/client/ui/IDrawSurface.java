@@ -12,6 +12,12 @@ package com.dwinovo.numen.api.client.ui;
  * <h2>纪律</h2>
  * 方法保持最小集——每加一个方法,十一个分支各多一份移植成本。能用现有
  * 方法组合表达的,不进接口。
+ *
+ * <h2>形落在物理像素上</h2>
+ * 界面缩放是小数,整单位的坐标换成像素多半落在两个像素之间。实现在画填充、圆角矩形与图标之前,把它们的边归到物理像素的
+ * 边界上(归法见 {@code svg.PixelGrid}):同一个坐标归到同一条边界,宽高相等的形(圆、头像、图标)归整后仍然宽高相等。
+ * 所以调用方照单位算位置就行;两个形要共用一条边,就给它们同一个坐标,或者差着整数道发丝线({@link #hairline})。
+ * 字不归整。
  */
 public interface IDrawSurface {
 
@@ -24,7 +30,7 @@ public interface IDrawSurface {
     /**
      * 圆角矩形:先填 {@code fillArgb},再沿边内侧描一圈 {@code strokeArgb}(宽 {@code strokeWidth} 个单位,
      * 小于一个物理像素的按一个物理像素画)。透明度为 0 的那一样不画。圆角在物理像素上画得平滑,
-     * 位置与大小可以是小数(动画中的宽度不按单位跳)。四个角各有自己的半径(左上、右上、右下、左下;气泡靠发话那侧的尾角比别的角小);
+     * 位置与大小可以是小数(动画中的宽度不按单位跳,按物理像素走)。四个角各有自己的半径(左上、右上、右下、左下;气泡靠发话那侧的尾角比别的角小);
      * 半径过大时四个一起按比例收到放得下为止;半径为零的角就是直角,四角全零就是矩形,发丝线(一个物理像素宽的矩形)也画成它。
      */
     void roundRect(float x, float y, float w, float h, float topLeft, float topRight, float bottomRight, float bottomLeft,

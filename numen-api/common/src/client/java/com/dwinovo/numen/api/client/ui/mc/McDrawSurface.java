@@ -4,6 +4,7 @@ import com.dwinovo.numen.api.client.ui.CubeHead;
 import com.dwinovo.numen.api.client.ui.HeadPose;
 import com.dwinovo.numen.api.client.ui.HeadSkin;
 import com.dwinovo.numen.api.client.ui.IDrawSurface;
+import com.dwinovo.numen.api.client.ui.svg.PixelGrid;
 import com.dwinovo.numen.api.client.ui.svg.RoundRectRaster;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
@@ -18,6 +19,10 @@ public final class McDrawSurface implements IDrawSurface {
     private final Font font;
     /** 一个绘制单位占多少物理像素:矢量图标与圆角按它烘,才在物理像素上是平滑的。 */
     private final float unit;
+    /** 游戏的一个界面单位占多少物理像素:位姿算出来的是游戏的界面单位,再乘它才是物理像素。 */
+    private final float gamePx;
+    /** 形的边往物理像素上归(见 {@link PixelGrid}):圆角矩形、方角填充、图标画之前都先过它。 */
+    private final PixelGrid grid = new PixelGrid();
     private final float[] faces = new float[CubeHead.MAX_FACES * CubeHead.FLOATS_PER_FACE];
     private final Quads quads = new Quads();
     /** 四个角此刻的半径(物理像素,按 左上、右上、右下、左下)。 */
@@ -39,23 +44,65 @@ public final class McDrawSurface implements IDrawSurface {
         this.g = g;
         this.font = font;
         this.unit = VectorTextures.unit();
+        this.gamePx = (float) net.minecraft.client.Minecraft.getInstance().getWindow().getGuiScale();
+    }
+
+    /** 把此刻的位姿交给 {@link #grid};返回此刻归不归整。 */
+    private boolean onGrid() {
+        org.joml.Matrix4f m = g.pose().last().pose();
+        grid.pose((double) m.m00() * gamePx, (double) m.m11() * gamePx, (double) m.m30() * gamePx, (double) m.m31() * gamePx,
+                m.m01() == 0f && m.m10() == 0f, unit);
+        return grid.aligned();
+    }
+
+    /**
+     * 原版的方角填充只收整单位:换一个位姿,让 {@code (0, 0)} 到 {@code (w, h)} 正好落在这一块归好的像素上(不归整时就是原处),
+     * 调用方照这个位姿填、填完 {@code popPose}。返回假是没有可填的(归完不足一个像素),位姿没有动。
+     */
+    private boolean fillPose(int x, int y, int w, int h) {
+        if (w <= 0 || h <= 0) return false;
+        if (!onGrid()) {
+            g.pose().pushPose();
+            g.pose().translate(x, y, 0);
+            return true;
+        }
+        if (!grid.rect(x, y, w, h)) return false;
+        g.pose().pushPose();
+        g.pose().translate(grid.left(), grid.top(), 0);
+        g.pose().scale((grid.right() - grid.left()) / w, (grid.bottom() - grid.top()) / h, 1f);
+        return true;
     }
 
     @Override
     public void fillRect(int x, int y, int w, int h, int argb) {
-        g.fill(x, y, x + w, y + h, argb);
+        if (!fillPose(x, y, w, h)) return;
+        g.fill(0, 0, w, h, argb);
+        g.pose().popPose();
     }
 
     @Override
     public void fillGradient(int x, int y, int w, int h, int topArgb, int bottomArgb) {
-        g.fillGradient(x, y, x + w, y + h, UiAlpha.apply(topArgb), UiAlpha.apply(bottomArgb));
+        if (!fillPose(x, y, w, h)) return;
+        g.fillGradient(0, 0, w, h, UiAlpha.apply(topArgb), UiAlpha.apply(bottomArgb));
+        g.pose().popPose();
     }
 
     @Override
     public void roundRect(float x, float y, float w, float h, float topLeft, float topRight, float bottomRight,
                           float bottomLeft, int fillArgb, int strokeArgb, float strokeWidth) {
         if (w <= 0 || h <= 0) return;
-        RoundRectRaster.cornerPixels(w * unit, h * unit, topLeft * unit, topRight * unit, bottomRight * unit, bottomLeft * unit, radii);
+        if (onGrid()) {
+            // 边先归到像素上:角的贴图一个像素对一个物理像素,弧线与直边一样实
+            if (!grid.rect(x, y, w, h)) return;
+            x = grid.left();
+            y = grid.top();
+            w = grid.right() - x;
+            h = grid.bottom() - y;
+            RoundRectRaster.cornerPixels(grid.widthPx(), grid.heightPx(), topLeft * unit, topRight * unit, bottomRight * unit,
+                    bottomLeft * unit, radii);
+        } else {
+            RoundRectRaster.cornerPixels(w * unit, h * unit, topLeft * unit, topRight * unit, bottomRight * unit, bottomLeft * unit, radii);
+        }
         g.flush();   // 先画的文字还攒在 GuiGraphics 的批里;我们的四边形直接上传,不先冲掉它们顺序就反了
         if ((fillArgb >>> 24) != 0) {
             shape(false, x, y, w, h, 0, fillArgb);
@@ -159,18 +206,30 @@ public final class McDrawSurface implements IDrawSurface {
 
     @Override
     public void drawIcon(String icon, float x, float y, float size, int argb, float degrees) {
+        int px = Math.max(1, PixelGrid.span(size * unit));
+        float x0 = x, y0 = y, x1 = x + size, y1 = y + size;
+        if (onGrid()) {
+            // 图标按 px 个像素烘:画成正好 px 个像素见方、落在像素上,中心不动;要转的绕归好以后的中心转(转 90° 的仍然落在像素上)
+            grid.square(x, y, size, px);
+            x0 = grid.left();
+            y0 = grid.top();
+            x1 = grid.right();
+            y1 = grid.bottom();
+        }
         if (degrees != 0f) {
+            float hw = (x1 - x0) / 2f, hh = (y1 - y0) / 2f;
             g.pose().pushPose();
-            g.pose().translate(x + size / 2f, y + size / 2f, 0);
+            g.pose().translate(x0 + hw, y0 + hh, 0);
             g.pose().mulPose(com.mojang.math.Axis.ZP.rotationDegrees(degrees));
-            x = -size / 2f;
-            y = -size / 2f;
+            x0 = -hw;
+            y0 = -hh;
+            x1 = hw;
+            y1 = hh;
         }
         g.flush();
-        int px = Math.max(1, Math.round(size * unit));
         VectorTextures.Baked baked = VectorTextures.icon(icon, px);
         quads.begin(g.pose().last().pose(), baked.texture(), argb);
-        quads.rect(x, y, x + size, y + size, 0f, 0f, 1f, 1f);
+        quads.rect(x0, y0, x1, y1, 0f, 0f, 1f, 1f);
         quads.end();
         if (degrees != 0f) g.pose().popPose();
     }

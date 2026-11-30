@@ -1,5 +1,6 @@
 package com.dwinovo.numen.api.client.ui.mc;
 
+import com.dwinovo.numen.api.client.ui.svg.PixelGrid;
 import com.dwinovo.numen.api.client.ui.svg.RoundRectRaster;
 import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.pipeline.TextureTarget;
@@ -24,6 +25,8 @@ public final class Layer {
 
     private TextureTarget target;
     private final Quads quads = new Quads();
+    private final PixelGrid grid = new PixelGrid();
+    private final int[] radii = new int[4];
     private boolean open;
 
     /** 之后画的东西落到离屏画布上。 */
@@ -44,13 +47,26 @@ public final class Layer {
 
     /**
      * 把离屏画布上 {@code (x, y, w, h)} 这一块贴回屏幕(坐标是当前位姿下的绘制单位):四个角按 {@code radius} 裁圆,
-     * 整块的不透明度是 {@code alpha}。这一块以外画的东西不上屏。
+     * 整块的不透明度是 {@code alpha}。这一块以外画的东西不上屏。矩形的边与圆角照画布上的形同一种归法落在物理像素上
+     * (见 {@link PixelGrid}):画在它上面的那圈面板描边才与裁出来的角对得上。
      */
     public void end(GuiGraphics g, float x, float y, float w, float h, float radius, float alpha) {
         if (!open) return;
         g.flush();
         Matrix4f pose = g.pose().last().pose();
         float unit = VectorTextures.unit();
+        float k = (float) Minecraft.getInstance().getWindow().getGuiScale();
+        grid.pose((double) pose.m00() * k, (double) pose.m11() * k, (double) pose.m30() * k, (double) pose.m31() * k,
+                pose.m01() == 0f && pose.m10() == 0f, unit);
+        float wPx = w * unit, hPx = h * unit;
+        if (grid.aligned() && grid.rect(x, y, w, h)) {
+            x = grid.left();
+            y = grid.top();
+            w = grid.right() - x;
+            h = grid.bottom() - y;
+            wPx = grid.widthPx();
+            hPx = grid.heightPx();
+        }
         RenderSystem.disableDepthTest();
         // 矩形内的不透明度写成 1:里面叠加的半透明层按原版的混合方式会把画布的不透明度写乱,而这一块本来就铺满了不透明的底
         VectorTextures.Baked solid = VectorTextures.slice(1, 0);
@@ -63,7 +79,8 @@ public final class Layer {
         quads.end();
         RenderSystem.colorMask(true, true, true, true);
         // 四个角的外面擦掉:颜色与不透明度都乘上"不在圆角外"的那一份
-        int r = (int) Math.ceil(Math.min(radius, Math.min(w, h) / 2f) * unit - 1e-4);
+        RoundRectRaster.cornerPixels(wPx, hPx, radius * unit, radius * unit, radius * unit, radius * unit, radii);
+        int r = radii[0];
         if (r >= 1) {
             VectorTextures.Baked cut = VectorTextures.cutout(r);
             float side = cut.side(), pad = RoundRectRaster.PAD, c = r / unit;
@@ -81,7 +98,6 @@ public final class Layer {
         mc.getMainRenderTarget().bindWrite(false);
         open = false;
         // 贴回屏幕:画布上的颜色已经乘过不透明度,整块再乘 alpha
-        float k = (float) mc.getWindow().getGuiScale();
         float sx = pose.m00() * k / target.width, tx = pose.m30() * k / target.width;
         float sy = pose.m11() * k / target.height, ty = pose.m31() * k / target.height;
         float u0 = x * sx + tx, u1 = (x + w) * sx + tx;
