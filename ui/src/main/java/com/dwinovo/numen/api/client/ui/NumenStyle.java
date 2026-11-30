@@ -83,13 +83,37 @@ public final class NumenStyle {
     public static final int TRACE_INDENT = 7;
 
     /**
-     * 框:一圈 1 像素描边 + 内衬底,方角——照原版 MC 与模组圈的通行做法(原版悬停提示、Jade、JEI 都是方的)。
-     * 输入框、下拉、卡片、对话气泡、弹层都是它;聚焦/错误/悬停只换描边色。框样式的单一真源,屏幕层也经
-     * {@code McDrawSurface} 画它,不自己拼。
+     * 圆角三档,照原型最后生效的那组:面板 6(见 {@code PageKit.PANEL_R}),浮起来的面(卡、菜单、弹层)5,
+     * 控件与组(输入框、分组的框、分段钮)4,钮与行里的小块 3。
+     */
+    public static final float R_SURFACE = 5f;
+    public static final float R_CONTROL = 4f;
+    public static final float R_BUTTON = 3f;
+
+    /**
+     * 框:底色上一圈发丝线,控件那一档的圆角。输入框、下拉、小块的框都是它;聚焦、出错、悬停只换描边色。
+     * 框样式的单一真源,屏幕层也经 {@code McDrawSurface} 画它,不自己拼。
      */
     public static void box(IDrawSurface s, int x, int y, int w, int h, int fill, int border) {
-        s.fillRect(x, y, w, h, border);
-        s.fillRect(x + 1, y + 1, w - 2, h - 2, fill);
+        s.roundRect(x, y, w, h, R_CONTROL, fill, border, s.hairline());
+    }
+
+    /**
+     * 输入框的框(原型的 .field):没有底、一圈发丝线;聚焦进度 {@code k} 从 0 到 1 时描边从 {@code rest} 走到 {@code focus},
+     * 外面再淡出一圈两倍发丝线宽的 {@code glow}(14%)。新旧两套页面的输入框都画它。
+     */
+    public static void fieldFrame(IDrawSurface s, int x, int y, int w, int h, int rest, int focus, int glow, float k) {
+        float hp = s.hairline();
+        if (k > 0.01f) {
+            s.roundRect(x - 2 * hp, y - 2 * hp, w + 4 * hp, h + 4 * hp, R_CONTROL + 2 * hp, 0,
+                    PanelPalette.fade(glow, 0.14f * k), 2 * hp);
+        }
+        s.roundRect(x, y, w, h, R_CONTROL, 0, mixColor(rest, focus, k), hp);
+    }
+
+    /** 浮起来的面(对话框的卡、右键菜单、下拉的弹层、选择面板):不透明的底、一圈发丝线,面那一档的圆角。 */
+    public static void surface(IDrawSurface s, int x, int y, int w, int h, int fill, int border) {
+        s.roundRect(x, y, w, h, R_SURFACE, fill, border, s.hairline());
     }
 
     // ---- 动效 ----

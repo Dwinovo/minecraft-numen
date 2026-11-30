@@ -16,7 +16,9 @@ final class WidgetTestSupport {
     static final class FakeSurface implements IDrawSurface {
         final List<String> texts = new ArrayList<>();
         final List<int[]> rects = new ArrayList<>();
-        /** 每次 drawIcon:{图标名, x, y, size}。 */
+        /** 圆角矩形:取整后的 x、y、w、h,再是底色与描边色。 */
+        final List<int[]> rounds = new ArrayList<>();
+        /** 每次 drawIcon:{图标名, x, y, size, 转了多少度}。 */
         final List<Object[]> icons = new ArrayList<>();
         int scissorDepth;
         int maxScissorDepth;
@@ -42,12 +44,15 @@ final class WidgetTestSupport {
             maxScissorDepth = Math.max(maxScissorDepth, scissorDepth);
         }
         @Override public void popScissor() { scissorDepth--; }
-        @Override public void roundRect(float x, float y, float w, float h, float tl, float tr, float br, float bl, int fillArgb, int strokeArgb, float strokeWidth) { }
+        @Override public void roundRect(float x, float y, float w, float h, float tl, float tr, float br, float bl, int fillArgb, int strokeArgb, float strokeWidth) {
+            rounds.add(new int[]{Math.round(x), Math.round(y), Math.round(w), Math.round(h), fillArgb, strokeArgb});
+        }
         @Override public void drawIcon(String icon, float x, float y, float size, int argb, float degrees) {
-            icons.add(new Object[]{icon, x, y, (int) size});
+            icons.add(new Object[]{icon, x, y, (int) size, degrees});
         }
         @Override public void drawHead(com.dwinovo.numen.api.client.ui.HeadSkin skin, float x, float y, float size, com.dwinovo.numen.api.client.ui.HeadPose pose, int argb) { }
 
-        void reset() { texts.clear(); rects.clear(); icons.clear(); }
+        void reset() { texts.clear(); rects.clear();
+            rounds.clear(); icons.clear(); }
     }
 }

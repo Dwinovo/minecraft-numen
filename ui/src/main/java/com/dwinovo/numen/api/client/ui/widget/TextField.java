@@ -26,8 +26,8 @@ public final class TextField extends Widget {
     private final Consumer<String> onChange;
     private String placeholder = "";
     private boolean masked;
-    /** 底线(字段外观只有这一种,见 {@link FieldLine});聚焦的展开从点击处起。 */
-    private final FieldLine line = new FieldLine();
+    /** 框(字段外观只有这一种,见 {@link FieldFrame})。 */
+    private final FieldFrame line = new FieldFrame();
     /** 什么线都不画,底色由宿主给。见 {@link #bare}。 */
     private boolean bare;
     private boolean numericOnly;
@@ -367,13 +367,7 @@ public final class TextField extends Widget {
 
     /** 多行:点哪光标到哪。 */
     @Override
-    public void onFocusLost() {
-        line.release();
-    }
-
-    @Override
     public boolean mouseClicked(double mx, double my, int button) {
-        if (button == 0 && contains(mx, my)) line.press(mx);
         if (maxLines <= 1 || button != 0 || !contains(mx, my)) return false;
         WrappedText lay = wrap();
         int shown = Math.min(maxLines, lay.lineCount());

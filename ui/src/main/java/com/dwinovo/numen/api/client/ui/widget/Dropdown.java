@@ -35,8 +35,10 @@ public final class Dropdown extends Widget implements UiRoot.Overlay {
     private long openedAtMs = -1, closedAtMs = -1;
 
 
-    /** 底线(字段外观只有这一种,见 {@link FieldLine});下拉开着当聚焦,展开从点击处起。 */
-    private final FieldLine line = new FieldLine();
+    /** 框(字段外观只有这一种,见 {@link FieldFrame});下拉开着当聚焦。 */
+    private final FieldFrame line = new FieldFrame();
+    /** 字段右端那枚箭头的边长。 */
+    private static final int CHEVRON = 10;
 
     public Dropdown(List<String> items, int selected, IntConsumer onSelect) {
         this.items = items;
@@ -159,17 +161,17 @@ public final class Dropdown extends Widget implements UiRoot.Overlay {
             renderRow(s, c, mouseX, mouseY);
             return;
         }
-        // 一行字 + 右侧箭头 + 底线(和输入框同一种外观,不画框);下拉开着底线亮 accent(=聚焦态)。
+        // 一行字 + 右侧箭头 + 框(和输入框同一种外观);下拉开着算聚焦。
         // 悬停是"在底上叠一层"而非"换底色"——hover 是亮度感知的半透明叠加色(暗主题偏白/亮主题偏黑),
         // 拿它当实底填会整块发黑(真机教训),按进度收放透明度才对。
         if (hoverT > 0.01f) {
             int overlay = ((int) (((c.hover() >>> 24) & 0xFF) * hoverT) << 24) | (c.hover() & 0xFFFFFF);
-            s.fillRect(x, y, w, h - 1, overlay);
+            s.roundRect(x, y, w, h, NumenStyle.R_CONTROL, overlay, 0, 0f);
         }
         line.draw(s, c, x, y, w, h, open, hovered, false, nowMs);
         s.drawText(TextClip.fit(s, selectedItem(), Math.max(0, w - NumenStyle.FIELD_PAD - 16)), x + NumenStyle.FIELD_PAD,
                 y + (h - s.lineHeight()) / 2 + 1, enabled ? c.textPrimary() : c.textMuted(), false);
-        s.drawText(open ? "▲" : "▼", x + w - 11, y + (h - s.lineHeight()) / 2 + 1, c.textSecondary(), false);
+        s.drawIcon(open ? "chevron-up" : "down", x + w - CHEVRON - 4, y + (h - CHEVRON) / 2f, CHEVRON, c.textMuted());
     }
 
     /** 选择行:整行浅底随悬停收放,左标签、右当前值;分改没改过的行改过时值后面跟一个 ×。 */
@@ -204,7 +206,6 @@ public final class Dropdown extends Widget implements UiRoot.Overlay {
             revert.run();
             return true;
         }
-        line.press(mx);
         if (items.isEmpty()) {
             if (onEmpty == null) return false;
             onEmpty.run();
@@ -273,15 +274,17 @@ public final class Dropdown extends Widget implements UiRoot.Overlay {
         int pw = p.w();
         int shownH = Math.max(1, Math.round(p.h() * reveal));
         s.pushScissor(px, p.up() ? p.y() + p.h() - shownH : p.y(), pw, shownH);
-        s.fillRect(px, py, pw, rows * rowHCached, c.panelBg());
+        NumenStyle.surface(s, px, py, pw, rows * rowHCached, c.panelBg(), c.divider());
         for (int r = 0; r < rows; r++) {
             int idx = popupScroll + r;
             if (idx >= items.size()) break;
             int ry = py + r * rowHCached;
             boolean hov = mouseX >= px && mouseX < px + pw && mouseY >= ry && mouseY < ry + rowHCached;
-            if (idx == selected) s.fillRect(px, ry, pw, rowHCached, c.selected());
-            else if (hov) s.fillRect(px, ry, pw, rowHCached, c.hover());
-            s.drawText(items.get(idx), px + 5, ry + 2, c.textPrimary(), false);
+            if (idx == selected || hov) {   // 选中的那行一层 s2,指针停着的一层 s1(原型的 .pmi),缩在面里一圈
+                s.roundRect(px + 1, ry + 1, pw - 2, rowHCached - 2, NumenStyle.R_BUTTON,
+                        idx == selected ? c.hover() : c.sectionBg(), 0, 0f);
+            }
+            s.drawText(items.get(idx), px + 5, ry + 2, idx == selected || hov ? c.textPrimary() : c.textSecondary(), false);
             if (idx < details.size()) {
                 int room = pw - NumenStyle.SCROLLBAR_W - 5 - (5 + s.textWidth(items.get(idx)) + 8);
                 String d = com.dwinovo.numen.api.client.ui.TextClip.fit(s, details.get(idx), Math.max(0, room));

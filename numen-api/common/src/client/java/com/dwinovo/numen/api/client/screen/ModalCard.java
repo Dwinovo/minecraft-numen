@@ -36,7 +36,7 @@ import java.util.function.IntConsumer;
  *   <li>字段({@link #field}):淡色标签在上,下划线输入框在下;</li>
  *   <li>选择行({@link #select}):整行宽,左标签、右当前值,点开选;</li>
  *   <li>可展开的一截({@link #expandRow} 加 {@link #slideWrap}):一行开合钮,下面那几行跟着它露出或收起;</li>
- *   <li>右下一排纯字钮({@link #buttons}):取消在左,主按钮在右。</li>
+ *   <li>右下一排钮({@link #buttons}):取消在左,主按钮在右。</li>
  * </ul>
  * 卡宽、边距、按钮行与确认卡共用 {@link DialogBox} 的那几个数;这里的几个数按同样的比例从 Telegram 折过来。
  *
@@ -231,10 +231,10 @@ abstract class ModalCard {
         return wrap;
     }
 
-    /** 右下一排纯字钮(摆法见 {@link DialogBox#placeButtons}):取消在左、主按钮在右。返回主按钮。 */
+    /** 右下一排钮(摆法见 {@link DialogBox#placeButtons}):取消在左、主按钮在右。返回主按钮。 */
     protected Button buttons(String cancelLabel, Runnable onCancel, String okLabel, Runnable onOk) {
-        Button cancel = ui.add(new Button(cancelLabel, Button.Style.LINK, onCancel));
-        Button ok = ui.add(new Button(okLabel, Button.Style.LINK, onOk));
+        Button cancel = ui.add(new Button(cancelLabel, Button.Style.NORMAL, onCancel));
+        Button ok = ui.add(new Button(okLabel, Button.Style.ACCENT, onOk));
         DialogBox.placeButtons(Minecraft.getInstance().font::width, x + w - DialogBox.BUTTON_RIGHT,
                 DialogBox.buttonTop(y, h), ok, cancel);
         primary = ok;

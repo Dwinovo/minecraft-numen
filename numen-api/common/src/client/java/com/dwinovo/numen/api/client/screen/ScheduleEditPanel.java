@@ -99,7 +99,7 @@ public final class ScheduleEditPanel extends ModalCard {
                 I18n.get(ModLanguageData.Keys.GUI_SETTINGS_SAVE), this::save);
         refresh();
         if (host.schedule() != null) {
-            Button delete = ui.add(new Button(I18n.get(ModLanguageData.Keys.SCHEDULE_DELETE), Button.Style.LINK_DANGER,
+            Button delete = ui.add(new Button(I18n.get(ModLanguageData.Keys.SCHEDULE_DELETE), Button.Style.DANGER,
                     () -> host.onDelete(host.schedule().id())));
             delete.setBounds(x + DialogBox.BUTTON_RIGHT, DialogBox.buttonTop(y, h),
                     DialogBox.buttonW(Minecraft.getInstance().font.width(delete.label())), DialogBox.BUTTON_H);

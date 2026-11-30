@@ -79,14 +79,16 @@ class TextFieldTest {
     }
 
     @Test
-    void anUnderlinedFieldDrawsOnlyItsBottomLine() {
+    void aFieldDrawsOneHairlineFrameAndNoFill() {
         UiRoot root = new UiRoot();
         TextField f = root.add(new TextField("", s -> {}).placeholder("告诉她该怎么做"));
         f.setBounds(10, 20, 100, 14);
         WidgetTestSupport.FakeSurface s = new WidgetTestSupport.FakeSurface();
         f.render(s, WidgetTestSupport.C, 0, 0, 0);
-        assertEquals(1, s.rects.size(), "不画卡壳,只有一道线");
-        assertArrayEquals(new int[]{10, 33, 100, 1}, s.rects.get(0), "线贴着底边、横跨整宽");
+        assertEquals(0, s.rects.size(), "没有底线,也没有别的直角笔");
+        assertEquals(1, s.rounds.size(), "只有一个框");
+        assertArrayEquals(new int[]{10, 20, 100, 14, 0, WidgetTestSupport.C.inputBorder()}, s.rounds.get(0),
+                "框就是字段的矩形:没有底,描边是输入框的那一档");
         assertTrue(s.texts.contains("告诉她该怎么做"), "占位照常");
     }
 
@@ -120,45 +122,39 @@ class TextFieldTest {
         assertTrue(s.texts.get(0).endsWith("…"));
     }
 
-    private static int[] accentLine(WidgetTestSupport.FakeSurface s) {
-        return s.rects.stream().filter(r -> r[3] == 2).findFirst().orElse(null);
-    }
-
     @Test
-    void theFocusLineGrowsFromTheClickAndRetractsWhenFocusIsLost() {
+    void focusAddsAnOuterRingAndDarkensTheFrameAndBothGoWhenFocusIsLost() {
         UiRoot root = new UiRoot();
         TextField f = root.add(new TextField("", s -> {}));
         f.setBounds(0, 0, 100, 14);
         WidgetTestSupport.FakeSurface s = new WidgetTestSupport.FakeSurface();
         f.render(s, WidgetTestSupport.C, -1, -1, 0);
-        assertEquals(null, accentLine(s), "没聚焦:只有一道细线");
+        assertEquals(1, s.rounds.size(), "没聚焦:只有框");
 
         root.mouseClicked(20, 5, 0);
         s.reset();
         f.render(s, WidgetTestSupport.C, 20, 5, 50);
-        int[] part = accentLine(s);
-        assertTrue(part != null && part[2] > 0 && part[2] < 100, "刚聚焦:强调色的线只展开了一截");
-        assertTrue(part[0] <= 20 && part[0] + part[2] > 20, "展开的那一截含着点击的位置");
+        assertEquals(2, s.rounds.size(), "刚聚焦:外面多出一圈,正在淡入");
 
         s.reset();
         f.render(s, WidgetTestSupport.C, 20, 5, 1000);
-        assertArrayEquals(new int[]{0, 12, 100, 2}, accentLine(s), "走满:整条");
+        assertEquals(WidgetTestSupport.C.textMuted(), s.rounds.get(1)[5], "走满:框的描边到了最淡的字色");
 
         root.mouseClicked(500, 500, 0);   // 点空白,失焦
         s.reset();
         f.render(s, WidgetTestSupport.C, -1, -1, 2000);
-        assertEquals(null, accentLine(s), "收回去了");
+        assertEquals(1, s.rounds.size(), "外面那一圈收回去了");
     }
 
     @Test
-    void anErrorShowsADangerLineInstead() {
+    void anErrorTurnsTheFrameDanger() {
         UiRoot root = new UiRoot();
         TextField f = root.add(new TextField("", s -> {}));
         f.setBounds(0, 0, 100, 14);
         f.setError("必填");
         WidgetTestSupport.FakeSurface s = new WidgetTestSupport.FakeSurface();
         f.render(s, WidgetTestSupport.C, -1, -1, 0);
-        assertArrayEquals(new int[]{0, 12, 100, 2}, accentLine(s), "出错:整条粗线,不等聚焦");
+        assertEquals(WidgetTestSupport.C.danger(), s.rounds.get(0)[5], "出错:框是危险色,不等聚焦");
     }
 
     @Test

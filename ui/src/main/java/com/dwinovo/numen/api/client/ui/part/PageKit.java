@@ -162,16 +162,9 @@ public final class PageKit {
         if (enabled) f.hit(x, y, w, h, run);
     }
 
-    /** 输入框的框(原型 .summon .field):没有底、一圈 s3 发丝线、半径 4;聚焦时发丝线变深、外面一圈淡的。 */
+    /** 输入框的框(原型 .summon .field),样子见 {@link NumenStyle#fieldFrame};聚焦与否走过渡。 */
     public static void fieldBox(Frame f, String key, int x, int y, int w, int h, boolean focused) {
-        IDrawSurface s = f.surface();
         PanelPalette pal = f.pal();
-        float k = f.hover(key + ":focus", focused);
-        float hp = f.hairline();
-        if (k > 0.01f) {
-            s.roundRect(x - 2 * hp, y - 2 * hp, w + 4 * hp, h + 4 * hp, 4f + 2 * hp, 0,
-                    PanelPalette.fade(pal.text(), 0.14f * k), 2 * hp);
-        }
-        s.roundRect(x, y, w, h, 4f, 0, NumenStyle.mixColor(pal.s3(), pal.text3(), k), hp);
+        NumenStyle.fieldFrame(f.surface(), x, y, w, h, pal.s3(), pal.text3(), pal.text(), f.hover(key + ":focus", focused));
     }
 }

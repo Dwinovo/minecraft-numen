@@ -92,7 +92,7 @@ public final class Readout extends Popup {
 
     @Override
     public void render(IDrawSurface s, NumenTheme.Colors c, int mouseX, int mouseY, long nowMs) {
-        NumenStyle.box(s, x, y, w, h, c.panelBg(), c.accent());
+        NumenStyle.surface(s, x, y, w, h, c.panelBg(), c.hover());
         int iy = y + PAD;
         int inner = w - PAD * 2;
 

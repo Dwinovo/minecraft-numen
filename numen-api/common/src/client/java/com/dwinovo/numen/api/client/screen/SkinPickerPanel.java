@@ -213,10 +213,10 @@ public final class SkinPickerPanel extends ModalCard {
         String openLabel = t(ModLanguageData.Keys.SKIN_OPEN_FOLDER);
         String refreshLabel = t(ModLanguageData.Keys.SKIN_REFRESH);
         if (FolderOpener.available()) {
-            Button open = ui.add(new Button(openLabel, Button.Style.LINK, () -> FolderOpener.open(SkinFolder.here().dir())));
+            Button open = ui.add(new Button(openLabel, Button.Style.NORMAL, () -> FolderOpener.open(SkinFolder.here().dir())));
             open.setBounds(px - 4, ry, font.width(openLabel) + 8, 16);
         }
-        Button again = ui.add(new Button(refreshLabel, Button.Style.LINK, this::reload));
+        Button again = ui.add(new Button(refreshLabel, Button.Style.NORMAL, this::reload));
         int aw = font.width(refreshLabel) + 8;
         again.setBounds(px + pw - aw + 4, ry, aw, 16);
         ry += 18;

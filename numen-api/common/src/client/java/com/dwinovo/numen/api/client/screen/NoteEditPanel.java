@@ -98,7 +98,7 @@ public final class NoteEditPanel extends ModalCard {
         save.setEnabled(!description.isBlank());
         if (host.note() != null) {
             // 删除在左下,红字;右下是取消/保存
-            Button delete = ui.add(new Button(I18n.get(ModLanguageData.Keys.NOTE_DELETE), Button.Style.LINK_DANGER,
+            Button delete = ui.add(new Button(I18n.get(ModLanguageData.Keys.NOTE_DELETE), Button.Style.DANGER,
                     () -> host.onDelete(host.note())));
             delete.setBounds(x + DialogBox.BUTTON_RIGHT, DialogBox.buttonTop(y, h),
                     DialogBox.buttonW(Minecraft.getInstance().font.width(delete.label())), DialogBox.BUTTON_H);

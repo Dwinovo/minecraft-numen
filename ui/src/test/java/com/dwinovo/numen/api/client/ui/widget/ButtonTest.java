@@ -8,14 +8,24 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class ButtonTest {
 
     @Test
-    void aLinkButtonIsJustItsLabelUntilHovered() {
+    void aGhostButtonHasNoFillUntilHovered() {
         UiRoot root = new UiRoot();
-        Button b = root.add(new Button("保存", Button.Style.LINK, () -> { }));
+        Button b = root.add(new Button("检测", Button.Style.GHOST, () -> { }));
         b.setBounds(0, 0, 60, 16);
         WidgetTestSupport.FakeSurface s = new WidgetTestSupport.FakeSurface();
         b.render(s, WidgetTestSupport.C, -100, -100, 0);
-        assertEquals(0, s.rects.size(), "对话框的纯字钮:不悬停时不画底");
-        assertTrue(s.texts.contains("保存"));
+        assertEquals(0, s.rounds.get(0)[4] >>> 24, "幽灵钮:不悬停时底是全透明的");
+        assertTrue(s.texts.contains("检测"));
+    }
+
+    @Test
+    void aPrimaryButtonIsFilledWithTheAccent() {
+        UiRoot root = new UiRoot();
+        Button b = root.add(new Button("保存", Button.Style.ACCENT, () -> { }));
+        b.setBounds(0, 0, 60, 18);
+        WidgetTestSupport.FakeSurface s = new WidgetTestSupport.FakeSurface();
+        b.render(s, WidgetTestSupport.C, -100, -100, 0);
+        assertEquals(WidgetTestSupport.C.accent(), s.rounds.get(0)[4], "主按钮的底是强调色");
     }
 
     @Test

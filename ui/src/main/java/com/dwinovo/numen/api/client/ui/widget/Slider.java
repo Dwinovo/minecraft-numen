@@ -6,7 +6,10 @@ import com.dwinovo.numen.api.client.ui.NumenTheme;
 import java.util.function.DoubleConsumer;
 import java.util.function.DoubleFunction;
 
-/** 滑条。值域 [min,max],可选步进吸附;标签格式由调用方注入(温度/0.1 步进等)。 */
+/**
+ * 滑条,照原型的 {@code .set .rng}:3 高的轨(s3),走过的一段是正文色,钮是 11 的圆——面板色的底、一圈正文色。
+ * 值域 [min,max],可选步进吸附;标签格式由调用方注入(温度/0.1 步进等)。
+ */
 public final class Slider extends Widget {
 
     private final double min, max, step;
@@ -14,6 +17,8 @@ public final class Slider extends Widget {
     private final DoubleConsumer onChange;
     private final DoubleFunction<String> labelFn;
     private boolean dragging;
+    private static final float TRACK_H = 3f;
+    private static final float KNOB = 11f;
 
     /** @param step ≤0 = 连续无步进 */
     public Slider(double min, double max, double step, double initial,
@@ -32,13 +37,13 @@ public final class Slider extends Widget {
 
     @Override
     public void render(IDrawSurface s, NumenTheme.Colors c, int mouseX, int mouseY, long nowMs) {
-        int trackY = y + h / 2 - 1;
-        s.fillRect(x, trackY, w, 2, c.inputBorder());
-        int fillW = (int) Math.round((value - min) / (max - min) * w);
-        s.fillRect(x, trackY, fillW, 2, enabled ? c.accent() : c.textMuted());
-        int knob = 6;
-        s.fillRect(x + fillW - knob / 2, y + h / 2 - knob / 2, knob, knob,
-                enabled ? 0xFFFFFFFF : c.textMuted());
+        float trackY = y + h / 2f - TRACK_H / 2f;
+        float fillW = (float) ((value - min) / (max - min) * w);
+        if (!enabled) s.pushAlpha(0.4f);
+        s.roundRect(x, trackY, w, TRACK_H, TRACK_H / 2f, c.divider(), 0, 0f);
+        s.roundRect(x, trackY, fillW, TRACK_H, TRACK_H / 2f, c.textPrimary(), 0, 0f);
+        s.roundRect(x + fillW - KNOB / 2f, y + h / 2f - KNOB / 2f, KNOB, KNOB, KNOB / 2f, c.panelBg(), c.textPrimary(), 1.3f);
+        if (!enabled) s.popAlpha();
         String label = labelFn.apply(value);
         s.drawText(label, x + w + 6, y + (h - s.lineHeight()) / 2 + 1, c.textSecondary(), false);
     }

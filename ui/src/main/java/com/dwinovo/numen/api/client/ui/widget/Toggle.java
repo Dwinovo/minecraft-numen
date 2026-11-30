@@ -2,11 +2,16 @@ package com.dwinovo.numen.api.client.ui.widget;
 
 import com.dwinovo.numen.api.client.ui.Animation;
 import com.dwinovo.numen.api.client.ui.IDrawSurface;
+import com.dwinovo.numen.api.client.ui.NumenStyle;
 import com.dwinovo.numen.api.client.ui.NumenTheme;
+import com.dwinovo.numen.api.client.ui.PanelPalette;
 
 import java.util.function.Consumer;
 
-/** 开关。滑块位置做趋近动画(时间驱动,不积帧)。 */
+/**
+ * 开关,照原型的 {@code .set .tog}:22×12 的药丸,关着轨是描边那一档(s3)、钮是面板色带一圈发丝线,开着轨是正文色、钮没有圈;
+ * 置灰整个淡到四成。画在控件框的右端、竖直居中,框再大也是这一个大小;滑块位置做趋近动画(时间驱动,不积帧)。
+ */
 public final class Toggle extends Widget {
 
     private boolean on;
@@ -31,22 +36,21 @@ public final class Toggle extends Widget {
         lastFrameMs = nowMs;
         knobPos = Animation.lerpTo(knobPos, on ? 1f : 0f, speed, 0.01f);
 
-        // 关闭态在浅色面板上必须自证存在:次级色描边环 + 半透明灰轨道
-        // (纯 inputBg 轨道在奶油底上白上白,等于隐形——真机教训)。
-        if (on && enabled) {
-            s.fillRect(x, y, w, h, c.accent());
-        } else {
-            // 描边环 → 不透明浅底 → 半透明灰纹(直接叠环上会整块变深)。
-            s.fillRect(x, y, w, h, enabled ? c.textMuted() : c.divider());
-            s.fillRect(x + 1, y + 1, w - 2, h - 2, c.inputBg());
-            s.fillRect(x + 1, y + 1, w - 2, h - 2,
-                    (c.textMuted() & 0x00FFFFFF) | 0x40000000);
-        }
-        int knobSize = h - 4;
-        int travel = w - knobSize - 4;
-        int kx = x + 2 + Math.round(travel * knobPos);
-        s.fillRect(kx, y + 2, knobSize, knobSize,
-                enabled ? 0xFFFFFFFF : c.textMuted());
+        paint(s, c, x + w - W, y + (h - H) / 2, knobPos, enabled);
+    }
+
+    public static final int W = 22;
+    public static final int H = 12;
+    private static final float KNOB = 9f;
+
+    /** 画一个开关:左上角在 {@code (tx, ty)},{@code knob} 0(关)~1(开)是钮的位置,轨与钮的颜色跟着它走。 */
+    public static void paint(IDrawSurface s, NumenTheme.Colors c, int tx, int ty, float knob, boolean enabled) {
+        if (!enabled) s.pushAlpha(0.4f);
+        s.roundRect(tx, ty, W, H, H / 2f, NumenStyle.mixColor(c.divider(), c.textPrimary(), knob), 0, 0f);
+        float pad = (H - KNOB) / 2f;
+        int ring = PanelPalette.fade(c.divider(), 1f - knob);
+        s.roundRect(tx + pad + (W - KNOB - 2 * pad) * knob, ty + pad, KNOB, KNOB, KNOB / 2f, c.panelBg(), ring, s.hairline());
+        if (!enabled) s.popAlpha();
     }
 
     @Override
