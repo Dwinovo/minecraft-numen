@@ -1725,7 +1725,7 @@ public final class NumenScreen extends Screen {
         drawTip(g);
     }
 
-    /** 悬停提示按原版的样子画在缩放之外(位置换回游戏的界面像素):停了一会儿才出,扫过去不闪。 */
+    /** 悬停提示(样子见 {@link HoverTip})画在面板那一层之外、同一套缩放里,所以能伸出面板:停了一会儿才出,扫过去不闪。 */
     private void drawTip(GuiGraphics g) {
         if (pendingTip != null && !overlayOpen()) {
             String key = pendingTip.toString();
@@ -1736,7 +1736,15 @@ public final class NumenScreen extends Screen {
                 tipSince = now - tipLastShownMs <= TIP_SKIP_MS ? now - TIP_DELAY_MS : now;
             }
             if (now - tipSince >= TIP_DELAY_MS) {
-                g.renderComponentTooltip(font, pendingTip, Math.round(pendingTipX * uiK), Math.round(pendingTipY * uiK));
+                g.pose().pushPose();
+                g.pose().scale(uiK, uiK, 1f);
+                g.pose().translate(0, 0, Z_LAYER * 4);   // 压在面板与它上面的层之上
+                com.dwinovo.numen.api.client.ui.mc.VectorTextures.scope(frame.scale());
+                HoverTip.draw(g, new com.dwinovo.numen.api.client.ui.mc.McDrawSurface(g, font),
+                        com.dwinovo.numen.api.client.screen.settings.HostThemeColors.current(), font, pendingTip,
+                        pendingTipX, pendingTipY, this.width, this.height);
+                com.dwinovo.numen.api.client.ui.mc.VectorTextures.unscope();
+                g.pose().popPose();
                 tipLastShownMs = now;
             }
         } else {

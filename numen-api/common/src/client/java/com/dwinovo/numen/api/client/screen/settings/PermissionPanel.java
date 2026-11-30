@@ -98,6 +98,13 @@ public final class PermissionPanel {
         var font = Minecraft.getInstance().font;
         List<String> tierNames = TIERS.stream().map(t -> I18n.get(ModLanguageData.Keys.PERMISSION_TIER_PREFIX + t.word())).toList();
         int segW = Segmented.widthFor(tierNames, font::width);
+        // 三档各有各的状态色:允许是成功色、询问是等你的颜色、拒绝是出错色(原型的 .seg.pm)
+        NumenTheme.Colors colors = HostThemeColors.current();
+        int[] tones = TIERS.stream().mapToInt(t -> switch (t.word()) {
+            case "allow" -> colors.success();
+            case "deny" -> colors.danger();
+            default -> colors.warning();
+        }).toArray();
         tiersTop = y;
         int ry = tiersTop;
         for (UUID companion : builtFor) {
@@ -108,7 +115,7 @@ public final class PermissionPanel {
                 SettingsRows.label(top, I18n.get(ModLanguageData.Keys.PERMISSION_VERB_PREFIX + verb.word()), x + 6, ry,
                         w - segW - 14);
                 Segmented seg = top.add(new Segmented(tierNames, () -> tierIndex(companion, verb),
-                        pick -> ClientLibraries.setTier(companion, verb.word(), TIERS.get(pick).word())));
+                        pick -> ClientLibraries.setTier(companion, verb.word(), TIERS.get(pick).word())).tones(tones));
                 seg.setBounds(x + w - segW - 2, SettingsRows.controlY(ry, NumenStyle.CONTROL_H), segW, NumenStyle.CONTROL_H);
                 ry += SettingsRows.ROW_H;
             }

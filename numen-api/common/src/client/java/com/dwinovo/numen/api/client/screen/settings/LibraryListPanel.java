@@ -6,12 +6,14 @@ import com.dwinovo.numen.api.client.ui.Animation;
 import com.dwinovo.numen.api.client.ui.IDrawSurface;
 import com.dwinovo.numen.api.client.ui.NumenStyle;
 import com.dwinovo.numen.api.client.ui.NumenTheme;
+import com.dwinovo.numen.api.client.ui.PanelPalette;
 import com.dwinovo.numen.api.client.ui.TextClip;
 import com.dwinovo.numen.api.client.ui.TextWrap;
 import com.dwinovo.numen.api.client.ui.mc.Sprites;
 import com.dwinovo.numen.api.client.ui.widget.Button;
 import com.dwinovo.numen.api.client.ui.widget.ConfirmDialog;
 import com.dwinovo.numen.api.client.ui.widget.ListView;
+import com.dwinovo.numen.api.client.ui.widget.Toggle;
 import com.dwinovo.numen.api.client.ui.widget.UiRoot;
 import com.dwinovo.numen.api.data.ModLanguageData;
 import net.minecraft.client.Minecraft;
@@ -28,14 +30,12 @@ import java.util.function.Supplier;
  * 模型配置/声线/人设/皮肤/工具扩展/技能同构——差异全在构造参数(取数、行文案、删除动作)
  * 与各页声明的节({@link Section}),面板只管几何与交互。
  *
- * <p>每一节照 Telegram 设置里"聊天文件夹"那页:强调色小标题、本节的条目行、
- * 一行"图标 + 文字"的新建行(Telegram 的"创建新文件夹"),末尾一两行灰字说明这一节是什么;
- * 本节还没有条目时,灰字换成空状态的话。节与节之间一道细线。
+ * <p>样子照原型的设置页({@code .gt}、{@code .grp}、{@code .li}):每一节一行粗体的小标题,下面一个发丝线描边的组——
+ * 本节的条目一行一个(名字一行、说明淡字一行),行与行之间一道发丝线,最后一行是"方格里一个加号 + 文字"的新建行;
+ * 组下面一两行灰字说明这一节是什么,本节还没有条目时换成空状态的话。页顶的总开关自己一组。
  *
- * <p>行照 Telegram 设置里的列表行:名字一行、说明淡字一行,行与行之间一道从文字左缘起的细线,
- * 悬停浅底。点行就是编辑;右键一行弹菜单:编辑、给她用、删除
- * ——删除标红放最下面,点了仍先过确认卡。当前同伴在用的那条在行右端挂一枚强调色的勾,
- * 和 Telegram 列表里选中项一个样子;换绑、解绑在右键菜单里,即时生效,不用遣散重召。
+ * <p>点行就是编辑;右键一行弹菜单:编辑、给她用、删除——删除标红放最下面,点了仍先过确认卡。行尾是这一行的开关(库配了的话);
+ * 面板对着的那只同伴在用的那条,开关左边挂一枚强调色的勾。换绑、解绑在右键菜单里,即时生效。
  */
 public final class LibraryListPanel<T> {
 
@@ -72,17 +72,28 @@ public final class LibraryListPanel<T> {
         }
     }
 
-    private static final int ROW_H = 26;
+    /** 各种行的高,照原型:条目行(名字加说明两行字)30,新建行与总开关行 24,小标题 21(上面留 10)。 */
+    private static final int ITEM_H = 30;
+    private static final int ADD_H = 24;
+    private static final int SWITCH_H = 24;
+    private static final int HEADING_H = 21;
+    /** 总开关那一组下面留的空。 */
+    private static final int SWITCH_GAP = 6;
+    /** 说明的行距,与它上面、下面留的空。 */
+    private static final int ABOUT_LINE_H = 10;
+    private static final int ABOUT_TOP = 5;
+    private static final int ABOUT_BOTTOM = 4;
     /** 条目淡入淡出的时长。 */
     private static final long FADE_MS = 160;
-    /** 行内容离行左右两缘的距离。 */
-    private static final int ROW_INSET = 4;
-    /** 行尾开关的几何,点击热区是它左边再宽出一截到行右缘。 */
-    private static final int TOGGLE_W = 20;
-    private static final int TOGGLE_H = 10;
-    private static final int TOGGLE_ZONE = TOGGLE_W + ROW_INSET + 4;
-    /** 行尾那样东西(勾/开关)到文字的间距。 */
+    /** 行内容离行左右两缘的距离(原型 .li 的左右内边距)。 */
+    private static final int ROW_INSET = 7;
+    /** 行尾开关的点击热区:它左边再宽出一截,到行右缘。 */
+    private static final int TOGGLE_ZONE = Toggle.W + ROW_INSET + 4;
+    /** 行尾那样东西(勾、开关)到文字、彼此之间的间距。 */
     private static final int TAIL_GAP = 6;
+    /** 勾与新建行里加号的边长,新建行那个方格的边长。 */
+    private static final int ICON = 10;
+    private static final int ADD_BOX = 13;
     /** 右键菜单往右长开要留出的宽;右边放不下就往左长(与 NumenScreen 的右键菜单同一个判据值)。 */
     private static final int MENU_ROOM = 120;
 
@@ -128,7 +139,7 @@ public final class LibraryListPanel<T> {
     // 可选的绑定动作:给当前同伴用;onUnbind 为 null 的库不许解绑(必须有一个)。
     private Consumer<T> onBind;
     private Consumer<T> onUnbind;
-    /** 页面抬头(← 与标题那一行)右端的图标钮:画与点击都在宿主的抬头上(Telegram 子页抬头右端的图标)。 */
+    /** 页头右端的图标钮:画与点击都归宿主(设置窗口)。 */
     public record HeaderAction(String icon, String tooltip, Runnable run) {}
 
     private HeaderAction headerAction;
@@ -268,7 +279,7 @@ public final class LibraryListPanel<T> {
         ui.clear();
         menu.closeOverlay();   // 浮层通道随重建清空了,开着的菜单跟着收起(淡出)
 
-        // 这一页叫什么写在面板抬头上(Telegram 子页),全局开关是列表第一行,新建在各节里(见 Section.add);
+        // 这一页叫什么写在页头上,全局开关是列表第一行,新建在各节里(见 Section.add);
         // 只有文字附加钮才留一行抬头
         var font = Minecraft.getInstance().font;
         boolean headerRow = titleAction != null;
@@ -284,7 +295,9 @@ public final class LibraryListPanel<T> {
 
         int body = headerRow ? NumenStyle.bodyTop(y) : y;
 
-        list = ui.add(new ListView<Line<T>>(lines, ROW_H, this::renderRow, null)
+        list = ui.add(new ListView<Line<T>>(lines, ITEM_H, this::renderRow, null)
+                .rowHeights(this::heightOf)
+                .rowsPaintHover()
                 .hoverable(i -> i < lines.size() && (switch (lines.get(i).kind()) {
                     case SWITCH, ADD -> true;
                     case ITEM -> lines.get(i).live();
@@ -443,102 +456,127 @@ public final class LibraryListPanel<T> {
         return since == null ? 1f : Animation.progress(clock - since, FADE_MS);
     }
 
-    private static int fade(int argb, float alpha) {
-        return ((int) (((argb >>> 24) & 0xFF) * alpha) << 24) | (argb & 0xFFFFFF);
+    /** 第 {@code index} 行多高。 */
+    private int heightOf(int index) {
+        Line<T> line = lines.get(index);
+        return switch (line.kind()) {
+            case SWITCH -> SWITCH_H + SWITCH_GAP;
+            case HEADING -> HEADING_H;
+            case ITEM -> ITEM_H;
+            case ADD -> ADD_H;
+            case ABOUT -> ABOUT_TOP + aboutLines(line.key()).size() * ABOUT_LINE_H + ABOUT_BOTTOM;
+        };
+    }
+
+    /** 说明折成至多两行。 */
+    private List<String> aboutLines(String text) {
+        return TextWrap.wrap(text, listW - 2, Minecraft.getInstance().font::width, 2);
+    }
+
+    /** 这一行是不是组里的行(条目、新建行连成一组;总开关自己一组)。 */
+    private static boolean grouped(Kind kind) {
+        return kind == Kind.ITEM || kind == Kind.ADD;
     }
 
     private void renderRow(IDrawSurface s, NumenTheme.Colors c, Line<T> line, int index,
                            int rx, int ry, int rw, int rh, boolean selected, boolean hovered) {
         switch (line.kind()) {
             case SWITCH -> {
-                // 页顶的全局开关:一行文字 + 行尾开关,整行可点(Telegram 设置页的开关行)
+                // 页顶的总开关:自己一组,一行文字加行尾的开关,整行可点
+                groupRow(s, c, index, index, index, rx, ry, rw, SWITCH_H);
                 float knob = index == animRow ? animKnob : (toggleGet.get() ? 1f : 0f);
-                int tx0 = rx + rw - ROW_INSET - TOGGLE_W;
-                drawSwitch(s, c, tx0, ry + (rh - TOGGLE_H) / 2, knob, 1f);
+                int tx0 = rx + rw - ROW_INSET - Toggle.W;
+                Toggle.paint(s, c, tx0, ry + (SWITCH_H - Toggle.H) / 2, knob, true);
                 s.drawText(TextClip.fit(s, t(toggleLabelKey), tx0 - TAIL_GAP - rx - ROW_INSET), rx + ROW_INSET,
-                        ry + (rh - s.lineHeight()) / 2 + 1, c.textPrimary(), false);
-                return;
+                        ry + (SWITCH_H - 8) / 2 + 1, c.textPrimary(), false);
             }
-            case HEADING -> {
-                // 节标题:强调色小字压在行的下沿,和下面第一行贴着;上面一道细线把它与上一节隔开
-                if (index > 0) s.fillRect(rx, ry, rw, 1, c.divider());
-                s.drawText(TextClip.fit(s, line.section().title(), rw - 2 * ROW_INSET), rx + ROW_INSET, ry + rh - 12,
-                        c.accent(), false);
-                return;
-            }
+            case HEADING -> s.drawText("§l" + TextClip.fit(s, line.section().title(), rw - 2), rx + 1, ry + 10,
+                    c.textPrimary(), false);
             case ADD -> {
-                renderAdd(s, c, line.section().add().label(), rx, ry, rw, rh);
-                return;
+                groupRow(s, c, index, groupStart(index), groupEnd(index), rx, ry, rw, rh);
+                renderAdd(s, c, line.section().add().label(), list.hoverAt(index), rx, ry, rw, rh);
             }
             case ABOUT -> {
-                // 节末的灰字说明(Telegram 每节下面那几行),至多两行
-                List<String> wrapped = TextWrap.wrap(line.key(), rw - 2 * ROW_INSET, s::textWidth, 2);
+                List<String> wrapped = aboutLines(line.key());
                 for (int i = 0; i < wrapped.size(); i++) {
-                    s.drawText(wrapped.get(i), rx + ROW_INSET, ry + 3 + i * (s.lineHeight() + 1), c.textMuted(), false);
+                    s.drawText(wrapped.get(i), rx + 1, ry + ABOUT_TOP + i * ABOUT_LINE_H, c.textMuted(), false);
                 }
-                return;
             }
-            default -> { }
+            case ITEM -> {
+                groupRow(s, c, index, groupStart(index), groupEnd(index), rx, ry, rw, rh);
+                float alpha = alphaOf(line);
+                s.pushAlpha(alpha);
+                renderItem(s, c, line.item(), index, rx, ry, rw, rh);
+                s.popAlpha();
+            }
         }
-        float alpha = alphaOf(line);
-        T e = line.item();
-        Row row = rowOf.apply(e);   // 行悬停底由 ListView 统一画(带淡入),这里只画内容
+    }
+
+    private int groupStart(int index) {
+        int i = index;
+        while (i > 0 && grouped(lines.get(i - 1).kind())) i--;
+        return i;
+    }
+
+    private int groupEnd(int index) {
+        int i = index;
+        while (i + 1 < lines.size() && grouped(lines.get(i + 1).kind())) i++;
+        return i;
+    }
+
+    /**
+     * 组里的一行:指着时一层 s1(首尾两行跟着组的圆角),与上一行之间一道发丝线,再画这一组的发丝线框——整组的框裁到这一行里,
+     * 每行各画自己那一段,滚动、淡出时框跟着行走。
+     */
+    private void groupRow(IDrawSurface s, NumenTheme.Colors c, int index, int first, int last, int rx, int ry, int rw, int rh) {
+        float r = NumenStyle.R_CONTROL;
+        float top = index == first ? r : 0f, bottom = index == last ? r : 0f;
+        float hv = list.hoverAt(index);
+        if (hv > 0.01f) {
+            s.roundRect(rx, ry, rw, rh, top, top, bottom, bottom, PanelPalette.fade(c.sectionBg(), hv), 0, 0f);
+        }
+        if (index > first) {
+            s.roundRect(rx, ry, rw, s.hairline(), 0f, c.divider(), 0, 0f);
+        }
+        int groupTop = list.rowTop(first);
+        int groupBottom = index == last ? ry + rh : list.rowTop(last) + list.rowHeight(last);
+        s.pushScissor(rx, ry, rw, rh);
+        s.roundRect(rx, groupTop, rw, groupBottom - groupTop, r, 0, c.divider(), s.hairline());
+        s.popScissor();
+    }
+
+    /** 条目行:名字一行、说明淡字一行;行尾是开关,在用的那条开关左边一枚强调色的勾。 */
+    private void renderItem(IDrawSurface s, NumenTheme.Colors c, T e, int index, int rx, int ry, int rw, int rh) {
+        Row row = rowOf.apply(e);
         int tx = rx + ROW_INSET;
         if (rowIcon != null) {
-            rowIcon.draw(s, e, rx + 2, ry + (rh - rowIconSize) / 2, rowIconSize);
-            tx = rx + 2 + rowIconSize + 4;
+            rowIcon.draw(s, e, tx, ry + (rh - rowIconSize) / 2, rowIconSize);
+            tx += rowIconSize + 5;
         }
         int tail = rx + rw - ROW_INSET;   // 行尾那样东西的右缘
-        int textRight = tail;
         if (toggleOn != null && row.toggle()) {
-            // 行内启停:与 Toggle 组件同制——关闭态描边环+灰轨道(浅面板上不隐形),
-            // 翻转时滑块滑动、轨道色随之渐变(动画状态由面板持有,见 animRow)。
-            boolean on = toggleOn.test(e);
-            float knob = index == animRow ? animKnob : (on ? 1f : 0f);
-            int tx0 = tail - TOGGLE_W;
-            drawSwitch(s, c, tx0, ry + (rh - TOGGLE_H) / 2, knob, alpha);
-            textRight = tx0 - TAIL_GAP;
-        } else if (Boolean.TRUE.equals(row.marked())) {
-            // 当前同伴在用:行右端一枚强调色的勾(Telegram 列表里选中项的样子)
-            s.drawIcon(Sprites.CHECK, tail - Sprites.SIZE, ry + (rh - Sprites.SIZE) / 2,
-                    Sprites.SIZE, fade(c.accent(), alpha));
-            textRight = tail - Sprites.SIZE - TAIL_GAP;
+            float knob = index == animRow ? animKnob : (toggleOn.test(e) ? 1f : 0f);
+            Toggle.paint(s, c, tail - Toggle.W, ry + (rh - Toggle.H) / 2, knob, true);
+            tail -= Toggle.W + TAIL_GAP;
         }
-        int textW = textRight - tx;
-        s.drawText(TextClip.fit(s, row.name() == null ? "" : row.name(), textW), tx, ry + 4,
-                fade(c.textPrimary(), alpha), false);
-        s.drawText(TextClip.fit(s, row.meta(), textW), tx, ry + 15,
-                fade(row.metaDanger() ? c.danger() : c.textSecondary(), alpha), false);
-        if (index < lines.size() - 1 && lines.get(index + 1).kind() == Kind.ITEM) {   // 行间细线从文字左缘起,节里最后一条不画
-            s.fillRect(tx, ry + rh - 1, rx + rw - tx, 1, fade(c.divider(), alpha));
+        if (Boolean.TRUE.equals(row.marked())) {
+            // 面板对着的那只同伴在用这一条
+            s.drawIcon(Sprites.CHECK, tail - ICON, ry + (rh - ICON) / 2f, ICON, c.accent());
+            tail -= ICON + TAIL_GAP;
         }
+        int textW = tail - tx;
+        s.drawText(TextClip.fit(s, row.name() == null ? "" : row.name(), textW), tx, ry + 5, c.textPrimary(), false);
+        s.drawText(TextClip.fit(s, row.meta(), textW), tx, ry + 16, row.metaDanger() ? c.danger() : c.textMuted(), false);
     }
 
-    /** 开关:关闭态描边环+灰轨道(浅面板上不隐形),{@code knob} 0..1 是滑块位置,轨道色随之渐变。 */
-    private static void drawSwitch(IDrawSurface s, NumenTheme.Colors c, int tx0, int ty, float knob, float alpha) {
-        s.fillRect(tx0, ty, TOGGLE_W, TOGGLE_H,
-                fade(NumenStyle.mixColor(c.textMuted(), c.accent(), knob), alpha));
-        if (knob < 0.99f) {   // 关闭侧的浅底+灰纹随进度淡出
-            int off = (int) (255 * (1f - knob) * alpha);
-            s.fillRect(tx0 + 1, ty + 1, TOGGLE_W - 2, TOGGLE_H - 2,
-                    (off << 24) | (c.inputBg() & 0xFFFFFF));
-            s.fillRect(tx0 + 1, ty + 1, TOGGLE_W - 2, TOGGLE_H - 2,
-                    ((int) (0x40 * (1f - knob) * alpha) << 24) | (c.textMuted() & 0xFFFFFF));
-        }
-        s.fillRect(tx0 + 2 + Math.round(9 * knob), ty + 2, 7, 6, fade(0xFFFFFFFF, alpha));
-    }
-
-    /** 新建行:强调色方块里一个白加号,右边强调色文字(Telegram "创建新文件夹"那一行的样子,方角)。 */
-    private static void renderAdd(IDrawSurface s, NumenTheme.Colors c, String label, int rx, int ry, int rw, int rh) {
-        int box = 12;
-        int bx = rx + ROW_INSET;
-        int by = ry + (rh - box) / 2;
-        s.fillRect(bx, by, box, box, c.accent());
-        s.fillRect(bx + 3, by + box / 2 - 1, box - 6, 2, 0xFFFFFFFF);
-        s.fillRect(bx + box / 2 - 1, by + 3, 2, box - 6, 0xFFFFFFFF);
-        int tx = bx + box + 6;
-        s.drawText(TextClip.fit(s, label, rx + rw - ROW_INSET - tx), tx, ry + (rh - s.lineHeight()) / 2 + 1,
-                c.accent(), false);
+    /** 新建行:发丝线描边的小方格里一个加号,右边一行字;指着时字与加号亮一档(原型的 .li.add)。 */
+    private static void renderAdd(IDrawSurface s, NumenTheme.Colors c, String label, float hover, int rx, int ry, int rw, int rh) {
+        int ink = NumenStyle.mixColor(c.textSecondary(), c.textPrimary(), hover);
+        int bx = rx + ROW_INSET, by = ry + (rh - ADD_BOX) / 2;
+        s.roundRect(bx, by, ADD_BOX, ADD_BOX, NumenStyle.R_CONTROL, 0, c.divider(), s.hairline());
+        s.drawIcon("plus", bx + (ADD_BOX - ICON) / 2f, by + (ADD_BOX - ICON) / 2f, ICON, ink);
+        int tx = bx + ADD_BOX + 6;
+        s.drawText(TextClip.fit(s, label, rx + rw - ROW_INSET - tx), tx, ry + (rh - 8) / 2 + 1, ink, false);
     }
 
     private boolean rowClicked(int index, double xInRow) {
