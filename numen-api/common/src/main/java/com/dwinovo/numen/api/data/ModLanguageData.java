@@ -1414,7 +1414,7 @@ public final class ModLanguageData {
         adder.add(Keys.CMD_SKILLS_BY_CREATOR, "Her skills   managed by her creator %s · Esc back");
         adder.add(Keys.CMD_SKILLS_ELSEWHERE, "Her skills are on %s's computer; they cannot be listed here");
         adder.add(Keys.CMD_SKILLS_EMPTY, "(no skills yet)");
-        adder.add(Keys.CMD_SKILLS_EMPTY_HINT, "Put a folder with a SKILL.md into config/numen/server/skills/<namespace>/");
+        adder.add(Keys.CMD_SKILLS_EMPTY_HINT, "Put a folder with a SKILL.md into config/numen/client/library/skills/<namespace>/");
         adder.add(Keys.CMD_USAGE, "Token usage");
         adder.add(Keys.USAGE_TITLE, "Token usage   Esc back");
         adder.add(Keys.USAGE_NONE, "No usage yet");
@@ -2207,7 +2207,7 @@ public final class ModLanguageData {
         adder.add(Keys.CMD_SKILLS_BY_CREATOR, "她的技能   由创建者 %s 管理 · Esc 返回");
         adder.add(Keys.CMD_SKILLS_ELSEWHERE, "她的技能在 %s 的电脑上,这里列不出来");
         adder.add(Keys.CMD_SKILLS_EMPTY, "(还没有技能)");
-        adder.add(Keys.CMD_SKILLS_EMPTY_HINT, "往 config/numen/server/skills/<命名空间>/ 放一个带 SKILL.md 的目录");
+        adder.add(Keys.CMD_SKILLS_EMPTY_HINT, "往 config/numen/client/library/skills/<命名空间>/ 放一个带 SKILL.md 的目录");
         adder.add(Keys.CMD_USAGE, "看 token 账");
         adder.add(Keys.USAGE_TITLE, "Token 账   Esc 返回");
         adder.add(Keys.USAGE_NONE, "还没有用量记录");

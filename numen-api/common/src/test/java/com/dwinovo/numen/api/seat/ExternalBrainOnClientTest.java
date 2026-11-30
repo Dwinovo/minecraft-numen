@@ -171,7 +171,7 @@ class ExternalBrainOnClientTest {
             LoopHost made = new LoopHost(new LoopHost.Parts(companion, OWNER, new Home(dir.resolve("her"), io),
                     clientMain::add, pipe.client(), model, SCRIPT_ONLY, () -> mode.driving(companion),
                     () -> EventQueue.DEFAULT_LEVEL, bound -> "a test persona",
-                    bundled -> SkillRegistry.of(hub.library(SkillRegistry.KIND), bundled), id -> "主人", "test"));
+                    hub.library(SkillRegistry.KIND), id -> "主人", "test"));
             made.bind(com.dwinovo.numen.api.mind.Slot.PERSONA,
                     new com.dwinovo.numen.api.library.EntryId("my", "test"));
             return made;

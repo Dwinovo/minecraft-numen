@@ -139,9 +139,10 @@ public interface NumenApi {
      * ({@code skills/<命名空间>/<技能>/SKILL.md})、Lua 模块({@code modules/<命名空间>/<组名>.lua})、人设
      * ({@code persona/<命名空间>/<名字>.md})、模型档案({@code provider/…})、MCP 工具({@code mcp/…})。命名空间写你自己的 id。
      *
-     * <p>服务器起来时 Numen API 把它同步进 {@code config/numen/server/},此后读的只有那个目录:管理员改过的不会被你下一版覆盖
-     * (新版写在旁边的 {@code .new} 并提示),管理员删掉的不会被放回,你的模组卸载了没改过的跟着删。玩家看到的是"内置"与"我的"
-     * 两组,同名时我的优先;她改内置模块是复制到主人的"我的"再改,不碰服务器目录。
+     * <p>Lua 模块在服务端,从这个目录直接读。别的(技能、人设、模型档案、声线、MCP 工具)在主人的客户端起来时同步进他电脑上的库
+     * ({@code config/numen/client/library/}),此后读的只有那个目录:主人改过的不会被你下一版覆盖(新版写在旁边的 {@code .new} 并提示),
+     * 主人删掉的不会被放回,你的模组卸载了没改过的跟着删。目标模组只在客户端的联动({@code NumenPlugins.registerForClientMod}),
+     * 主人的客户端没装那个模组,你带的内容就不同步进他的库。技能同步进库之后,挂在哪只同伴身上由主人定(新同伴挂着库里的全部)。
      *
      * <p>模块的说明、写法与登记那一刻拦什么:模块返回一张函数表({@code local M = {} … function M.harvest(field) … end … return M}),
      * 她的程序以模块名直接用({@code mymod.farm.harvest("wheat")},第一次用到才装);和你的组同名的模块给那一组加函数。登记那一刻只拦
@@ -151,7 +152,7 @@ public interface NumenApi {
      * @param root 你 jar 里的 {@code numen/} 目录
      * @throws IllegalArgumentException 同一个文件另一个来源也带了、模块名不合规矩或撞名、模块正文读不通
      */
-    // TODO 技能改从 Numen 官网下载后,这里不再收 skills/,插件 jar 里带的技能一起删掉
+    // TODO 技能改从 Numen 官网下载时,再定插件 jar 里还带不带技能(skills/)
     void bundleContent(Path root);
 
     /**

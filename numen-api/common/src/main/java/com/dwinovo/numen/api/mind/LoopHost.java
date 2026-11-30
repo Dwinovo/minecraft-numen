@@ -55,6 +55,7 @@ import com.dwinovo.numen.api.data.ModLanguageData.Keys;
 import com.dwinovo.numen.api.event.NumenEvents;
 import com.dwinovo.numen.api.home.Home;
 import com.dwinovo.numen.api.library.EntryId;
+import com.dwinovo.numen.api.library.Library;
 import com.dwinovo.numen.api.seat.Catalog;
 import com.dwinovo.numen.api.seat.ConversationOpened;
 import com.dwinovo.numen.api.seat.Opened;
@@ -108,14 +109,14 @@ public final class LoopHost implements ClientContext {
      * @param driving    驾驶席是不是在外接大脑手里
      * @param initiative 主动性档位 1~10
      * @param persona    她绑的人设的正文(按条目 id 取);没有这个人设返回 {@code null}
-     * @param skills     她自己的技能(随发布的在座位那一头,见 {@link SeatSources})
+     * @param skills     主人的技能库(随模组带来的技能也同步在里面)
      * @param playerName 一位玩家给人看的名字;不知道是空串
      * @param version    写进对话记录每一行的 Numen 的版本
      */
     public record Parts(UUID companion, UUID creator, Home home, Executor main, SeatClient seat, Mind mind,
                         ToolBook tools, BooleanSupplier driving, IntSupplier initiative,
                         Function<EntryId, String> persona,
-                        Function<SkillRegistry.Bundled, SkillRegistry> skills, Function<UUID, String> playerName,
+                        Library skills, Function<UUID, String> playerName,
                         String version) {}
 
     private static final String INBOX = "inbox.jsonl";
@@ -131,7 +132,6 @@ public final class LoopHost implements ClientContext {
     private final MemoryPreamble memory;
     private final BodyMirror body = new BodyMirror();
     private final NoteBook notes;
-    private final SeatSources sources;
     private final SkillRegistry skills;
     private final SeatPrograms programs;
     private final CompanionToolPort tools;
@@ -205,8 +205,7 @@ public final class LoopHost implements ClientContext {
         this.bindingDoc = new JsonDoc(home.file(Bindings.FILE), Bindings.FORMAT, home.io());
         JsonDoc scheduleDoc = new JsonDoc(home.file(SCHEDULES), JsonDoc.Format.of(1), home.io());
         this.schedules = new OwnerSchedules(scheduleDoc, readDoc(scheduleDoc));
-        this.sources = new SeatSources(parts.seat(), companion, () -> catalog);
-        this.skills = parts.skills().apply(sources.skills);
+        this.skills = SkillRegistry.at(parts.skills());
         this.programs = new SeatPrograms(parts.seat(), companion, parts.main(), () -> generation,
                 this::stateArrived, () -> spoken.who());
         ToolAnchor anchor = new ToolAnchor() {
@@ -311,7 +310,6 @@ public final class LoopHost implements ClientContext {
     public void attach(Opened opened, Catalog fetched, ConversationOpened record) {
         generation = opened.generation();
         catalog = fetched;
-        sources.refresh();
         conversation = record.conversation();
         Rows.Replay replay = Rows.replay(record.opening().rows(), record.opening().last());
         writer.adopt(replay);
@@ -329,7 +327,6 @@ public final class LoopHost implements ClientContext {
     /** 目录变了,新的到手。 */
     public void catalogChanged(Catalog fetched) {
         catalog = fetched;
-        sources.refresh();
     }
 
     /** 客户端函数在这里取她的大脑里的东西:札记、技能、目录。 */
@@ -446,7 +443,7 @@ public final class LoopHost implements ClientContext {
         return notes;
     }
 
-    /** 她的技能:自己的加随发布的。 */
+    /** 她的技能。 */
     public SkillRegistry skills() {
         return skills;
     }

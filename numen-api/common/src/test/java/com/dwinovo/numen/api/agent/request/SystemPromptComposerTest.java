@@ -18,7 +18,7 @@ class SystemPromptComposerTest {
     private static final String BASE = NumenPrompts.FIXED + "\n\n" + NumenPrompts.MEMORY + "\n\n" + NumenPrompts.CONVERSATION;
 
     private static Catalog catalog(List<String> namespaces, List<String> instincts) {
-        return new Catalog("v", namespaces, List.of(), instincts);
+        return new Catalog("v", namespaces, instincts);
     }
 
     @Test

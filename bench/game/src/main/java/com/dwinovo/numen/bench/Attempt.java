@@ -209,7 +209,7 @@ final class Attempt {
                 ServerSeats.received(Fragments.crossed(Wire.TO_SERVER, SeatPayload.TO_SERVER_CODEC,
                         SeatPayload.frame(Wire.TO_SERVER, message)), owner));
         Home library = new Home(home.resolve("library"), io);
-        LibraryHub hub = LibraryHub.local(library, Switches.inMemory(), List.of(), java.util.Set.of());
+        LibraryHub hub = com.dwinovo.numen.api.mind.ClientMachine.libraries(library, Switches.inMemory());
         UUID ownerId = owner.getUUID();
         ToolBook tools = new ToolBook() {
             @Override
@@ -226,7 +226,7 @@ final class Attempt {
             LoopHost made = new LoopHost(new LoopHost.Parts(companion, ownerId, new Home(home.resolve("her"), io),
                     mail::add, seat, mind, tools, () -> false, () -> EventQueue.DEFAULT_LEVEL,
                     bound -> "You are a test companion.",
-                    bundled -> SkillRegistry.of(hub.library(SkillRegistry.KIND), bundled), id -> "Owner", "bench"));
+                    hub.library(SkillRegistry.KIND), id -> "Owner", "bench"));
             made.bind(com.dwinovo.numen.api.mind.Slot.PERSONA, BENCH_PERSONA);
             return made;
         });

@@ -22,12 +22,10 @@ import java.util.concurrent.CompletableFuture;
  * 一位玩家的技能。技能是 markdown 目录,她按需用 {@code skill} 工具装进来:把"怎么做某件事"的长篇说明从系统提示挪到工具调用的
  * 对话里,只在相关时才出现。
  *
- * <h2>两处来源</h2>
- * <b>她自己的</b>是主人客户端上的库({@link #KIND},每条一个目录:{@code skills/<命名空间>/<技能>/SKILL.md} 加它指着的其余文件);
- * <b>随模组与插件发布的</b>在服务端,她这里只有名字与说明({@link Bundled}),正文与附属文件用到时才向服务端取。同名时她自己的优先
- * (复制一份内置的到自己的再改,就是 Claude Code 里"任何一层都能盖过随包的技能")。玩家可以关掉某条,开关记在他自己的偏好里
- * ({@code Library#setEnabled};随发布的那些记在 {@value #BUNDLED_SPACE} 名字空间下)。系统提示的清单、{@code skill} 工具、斜杠命令读的
- * 都是这一份。
+ * <h2>一处来源</h2>
+ * 技能都在主人客户端上的库里({@link #KIND},每条一个目录:{@code skills/<命名空间>/<技能>/SKILL.md} 加它指着的其余文件);随模组与插件
+ * 发布的,客户端起来时同步进这个库({@code Shipped#sync})。玩家可以关掉某条,开关记在他自己的偏好里({@code Library#setEnabled})。
+ * 系统提示的清单、{@code skill} 工具、斜杠命令读的都是这一份。
  *
  * <h2>目录里的样子</h2>
  * {@code SKILL.md} 必须有,它的 {@code name:}/{@code description:} 开头是模型看到的东西;目录里可以带正文指着的其他材料。
@@ -51,123 +49,59 @@ public final class SkillRegistry {
     /** 技能这种库:一条一个目录,里面有 {@value #SKILL_FILENAME}。 */
     public static final LibraryKind KIND = LibraryKind.directories("skills", SKILL_FILENAME);
 
-    /** 随发布的技能在开关表里的名字空间。 */
-    public static final String BUNDLED_SPACE = "bundled";
-
-    /** 随模组与插件发布的技能,在服务端:名字与说明已知,正文与附属文件用到时才取。 */
-    public interface Bundled {
-
-        /** 有哪几份:名字与说明({@link SkillInfo#content} 是 null)。 */
-        List<SkillInfo> list();
-
-        /**
-         * 一份的正文;在服务端,所以是答复来了才有。没有这一份,答复是 {@link IllegalArgumentException}。
-         */
-        CompletableFuture<SkillInfo> get(String name);
-
-        /**
-         * 一份的一个附属文件。没有这份技能、路径越界、文件缺失或超限,答复是 {@link IllegalArgumentException}。
-         */
-        CompletableFuture<String> file(String name, String relPath);
-
-        /** 一份的附属文件清单。 */
-        CompletableFuture<List<String>> files(String name);
-
-        /** 一份都没有。 */
-        Bundled NONE = new Bundled() {
-            @Override
-            public List<SkillInfo> list() {
-                return List.of();
-            }
-
-            @Override
-            public CompletableFuture<SkillInfo> get(String name) {
-                return CompletableFuture.failedFuture(new IllegalArgumentException("unknown skill: " + name));
-            }
-
-            @Override
-            public CompletableFuture<String> file(String name, String relPath) {
-                return CompletableFuture.failedFuture(new IllegalArgumentException("unknown skill: " + name));
-            }
-
-            @Override
-            public CompletableFuture<List<String>> files(String name) {
-                return CompletableFuture.failedFuture(new IllegalArgumentException("unknown skill: " + name));
-            }
-        };
-    }
-
     private final Library library;
-    private final Bundled bundled;
 
     private long parsedAt = -1;
-    private int bundledStamp = -1;
     private Map<String, Parsed> skills = Map.of();
 
-    /** 一个技能连同它在开关表里的名字、是不是随发布的。 */
-    private record Parsed(SkillInfo info, EntryId id, boolean shipped) {}
+    /** 一个技能连同它在库里的 id。 */
+    private record Parsed(SkillInfo info, EntryId id) {}
 
-    private SkillRegistry(Library library, Bundled bundled) {
+    private SkillRegistry(Library library) {
         this.library = library;
-        this.bundled = bundled;
     }
 
-    /**
-     * 一位玩家的技能。
-     *
-     * @param library 她自己的技能库
-     * @param bundled 随模组与插件发布的技能
-     */
-    public static SkillRegistry of(Library library, Bundled bundled) {
-        return new SkillRegistry(library, bundled);
-    }
-
-    /** 只有她自己的技能(单测、评测)。 */
+    /** 主人技能库里的技能。 */
     public static SkillRegistry at(Library library) {
-        return new SkillRegistry(library, Bundled.NONE);
+        return new SkillRegistry(library);
     }
 
-    /** 库或随发布的清单变了就重新解析;解析不了的一条记一笔并跳过。 */
+    /** 库变了就重新解析;解析不了的一条记一笔并跳过。同名时主人自己的({@link EntryId#MINE})优先。 */
     private synchronized Map<String, Parsed> skills() {
         long now = library.version();
-        List<SkillInfo> shipped = bundled.list();
-        if (now != parsedAt || shipped.hashCode() != bundledStamp) {
+        if (now != parsedAt) {
             Map<String, Parsed> next = new LinkedHashMap<>();
-            for (SkillInfo info : shipped) {
-                next.put(info.name(), new Parsed(info, new EntryId(BUNDLED_SPACE, info.name()), true));
-            }
             for (Library.Entry entry : library.entries()) {
                 SkillInfo info = read(entry.path());
-                if (info != null) {
-                    next.put(info.name(), new Parsed(info, entry.id(), false));
+                if (info != null && (!next.containsKey(info.name()) || EntryId.MINE.equals(entry.id().namespace()))) {
+                    next.put(info.name(), new Parsed(info, entry.id()));
                 }
             }
             skills = next;
             parsedAt = now;
-            bundledStamp = shipped.hashCode();
         }
         return skills;
     }
 
-    /** 已知的技能,不论开关:"有没有这个技能"问这里。随发布的技能正文是 null,要读正文用 {@link #get}。 */
+    /** 已知的技能,不论开关:"有没有这个技能"问这里。 */
     public Optional<SkillInfo> find(String name) {
         Parsed parsed = skills().get(name);
         return Optional.ofNullable(parsed == null ? null : parsed.info());
     }
 
-    /** 开着的技能(随发布的正文是 null):对 skill 工具与技能命令,关掉的技能不可见。"能不能用"问这里。 */
+    /** 开着的技能:对 skill 工具与技能命令,关掉的技能不可见。"能不能用"问这里。 */
     public Optional<SkillInfo> get(String name) {
         Parsed parsed = skills().get(name);
         return parsed == null || !library.enabled(parsed.id()) ? Optional.empty() : Optional.of(parsed.info());
     }
 
-    /** 开着的技能,连正文:随发布的在服务端,答复来了才有。没有这一份或被关着,答复是 {@link IllegalArgumentException}。 */
+    /** 开着的技能,连正文。没有这一份或被关着,答复是 {@link IllegalArgumentException}。 */
     public CompletableFuture<SkillInfo> read(String name) {
         Parsed parsed = skills().get(name);
         if (parsed == null || !library.enabled(parsed.id())) {
             return CompletableFuture.failedFuture(new IllegalArgumentException("unknown skill: " + name));
         }
-        return parsed.shipped() ? bundled.get(name) : CompletableFuture.completedFuture(parsed.info());
+        return CompletableFuture.completedFuture(parsed.info());
     }
 
     /** 所有已知的技能,含关掉的。 */
@@ -222,9 +156,6 @@ public final class SkillRegistry {
         Parsed parsed = skills().get(skillName);
         if (parsed == null || !library.enabled(parsed.id())) {
             return CompletableFuture.failedFuture(new IllegalArgumentException("unknown skill: " + skillName));
-        }
-        if (parsed.shipped()) {
-            return bundled.file(skillName, relPath);
         }
         try {
             return CompletableFuture.completedFuture(

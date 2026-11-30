@@ -2,6 +2,7 @@ package com.dwinovo.numen.api.mind;
 
 import com.dwinovo.numen.api.agent.llm.ModelCatalog;
 import com.dwinovo.numen.api.agent.llm.ProviderLibrary;
+import com.dwinovo.numen.api.agent.skill.SkillRegistry;
 import com.dwinovo.numen.api.home.Home;
 import com.dwinovo.numen.api.keys.Keychain;
 import com.dwinovo.numen.api.keys.Keys;
@@ -9,10 +10,12 @@ import com.dwinovo.numen.api.library.Library;
 import com.dwinovo.numen.api.library.LibraryHub;
 import com.dwinovo.numen.api.library.LibraryKind;
 import com.dwinovo.numen.api.library.Shipped;
+import com.dwinovo.numen.api.library.Switches;
 import com.dwinovo.numen.api.mcp.client.McpClientConfig;
 import com.dwinovo.numen.api.mcp.server.McpMode;
 import com.dwinovo.numen.api.persona.PersonaLibrary;
 import com.dwinovo.numen.api.platform.Services;
+import com.dwinovo.numen.api.plugin.ClientMods;
 import com.dwinovo.numen.api.skin.MineSkinClient;
 import com.dwinovo.numen.api.skin.SkinCache;
 import com.dwinovo.numen.api.skin.SkinSigning;
@@ -27,7 +30,8 @@ import java.util.concurrent.Executor;
 import java.util.concurrent.atomic.AtomicReference;
 
 /**
- * 这台电脑自己的东西:钥匙串、主人的各库(人设、模型档案、声线、技能、接进来的 MCP 服务器的配置)、偏好、型号目录,以及界面读写它们的口
+ * 这台电脑自己的东西:钥匙串、主人的各库(人设、模型档案、声线、技能、接进来的 MCP 服务器的配置,随模组带来的那些开张时同步进来,
+ * 见 {@link #libraries})、偏好、型号目录,以及界面读写它们的口
  * ({@link LibraryDesk});还有换皮肤的流程({@link Wardrobe}:签名队与签名缓存,MineSkin 的 key 取自这个钥匙串)。它们属于这台机器,不属于哪一条连接:设置页与语音在主菜单里、没连服务器时也要用,所以一个客户端进程只建一份,
  * 连接({@link ClientServices})来了用它、走了不带走它。钥匙串只此一个,语音与模型档案读同一个。
  *
@@ -37,9 +41,9 @@ import java.util.concurrent.atomic.AtomicReference;
  */
 public final class ClientMachine {
 
-    /** 随模组带来的、要同步进主人的库的几种:人设、模型档案、声线、接进来的 MCP 服务器。技能与内置模块在服务端,不在这里。 */
+    /** 随模组带来的、要同步进主人的库的几种:人设、模型档案、声线、技能、接进来的 MCP 服务器。内置模块在服务端,不在这里。 */
     private static final Set<String> SHIPPED = Set.of(PersonaLibrary.KIND.dir(), ProviderLibrary.KIND.dir(),
-            VoiceProfile.KIND.dir(), McpClientConfig.KIND.dir());
+            VoiceProfile.KIND.dir(), SkillRegistry.KIND.dir(), McpClientConfig.KIND.dir());
 
     /** 跟着连接才有的东西。 */
     public interface Connection {
@@ -76,7 +80,7 @@ public final class ClientMachine {
         this.home = new Home(root, io);
         this.library = new Home(root.resolve("library"), io);
         this.prefs = new ClientPrefs(home);
-        this.hub = LibraryHub.local(library, prefs, Shipped.bundles(), SHIPPED);
+        this.hub = libraries(library, prefs);
         this.keychain = new Keychain(home);
         this.models = new ModelCatalog(root.resolve("cache").resolve("models-dev.json"),
                 () -> Services.config().getProxy());
@@ -129,6 +133,17 @@ public final class ClientMachine {
         SkinCache skins = new SkinCache(home);
         this.wardrobe = new Wardrobe(new SkinSigning(SkinSigning.Backend.NETWORK,
                 () -> keychain.get(MineSkinClient.KEY_SERVICE), main, skins, Thread::sleep), skins);
+    }
+
+    /**
+     * 主人在 {@code library} 下的各库:登记过的来源({@link Shipped#bundles})带来的那几种内容按清单同步进去。目标模组只在客户端的联动,
+     * 这台没装它的目标模组,它带来的内容不同步进来({@link ClientMods#present}),和"来源卸载了"是同一回事。
+     *
+     * @param switches 主人对各条的开关记在哪
+     */
+    public static LibraryHub libraries(Home library, Switches switches) {
+        List<Shipped.Bundle> offered = Shipped.bundles().stream().filter(b -> ClientMods.present(b.source())).toList();
+        return LibraryHub.local(library, switches, offered, SHIPPED);
     }
 
     /** 当前连接来了。 */

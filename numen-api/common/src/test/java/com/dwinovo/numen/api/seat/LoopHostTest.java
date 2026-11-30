@@ -134,7 +134,7 @@ class LoopHostTest {
         LibraryHub hub = LibraryHub.local(library, Switches.inMemory(), List.of(), Set.of());
         host = new LoopHost(new LoopHost.Parts(HER, OWNER, home, clientMain::add, pipe.client(), model, SCRIPT_ONLY,
                 () -> false, () -> EventQueue.DEFAULT_LEVEL, bound -> "a test persona",
-                bundled -> SkillRegistry.of(hub.library(SkillRegistry.KIND), bundled), id -> "主人", "test"));
+                hub.library(SkillRegistry.KIND), id -> "主人", "test"));
         host.bind(com.dwinovo.numen.api.mind.Slot.PERSONA,
                 new com.dwinovo.numen.api.library.EntryId("my", "test"));
         seats.bodyEntered(HER);
@@ -321,7 +321,7 @@ class LoopHostTest {
         LibraryHub hub = LibraryHub.local(new Home(dir.resolve("library2"), io), Switches.inMemory(), List.of(), Set.of());
         LoopHost fresh = new LoopHost(new LoopHost.Parts(HER, OWNER, new Home(dir.resolve("her2"), io), clientMain::add,
                 second.client(), model, SCRIPT_ONLY, () -> false, () -> EventQueue.DEFAULT_LEVEL, bound -> "a test persona",
-                bundled -> SkillRegistry.of(hub.library(SkillRegistry.KIND), bundled), id -> "主人", "test"));
+                hub.library(SkillRegistry.KIND), id -> "主人", "test"));
         Opened opened = second.client().open(HER, 0).get(5, TimeUnit.SECONDS);
         fresh.attach(opened, Catalog.fromJson(second.client().catalog(HER).get(5, TimeUnit.SECONDS)),
                 second.client().openConversation(HER).get(5, TimeUnit.SECONDS));

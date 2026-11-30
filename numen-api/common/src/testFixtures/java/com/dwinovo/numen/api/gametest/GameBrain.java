@@ -78,12 +78,12 @@ public final class GameBrain {
             this.pipe = ServerSeats.pipe(owner, main::add, THREADS);
             var io = NumenIo.inline("numen-gametest");
             Home library = new Home(dir.resolve("library"), io);
-            LibraryHub hub = LibraryHub.local(library, Switches.inMemory(), List.of(), Set.of());
+            LibraryHub hub = com.dwinovo.numen.api.mind.ClientMachine.libraries(library, Switches.inMemory());
             this.brains = new ClientBrains(pipe.client(), main::add, companion -> {
                 LoopHost made = new LoopHost(new LoopHost.Parts(companion, owner,
                         new Home(dirs.get(companion).resolve("her"), io), main::add, pipe.client(), minds.get(companion),
                         SCRIPT_ONLY, () -> false, () -> EventQueue.DEFAULT_LEVEL, bound -> "a GameTest persona",
-                        bundled -> SkillRegistry.of(hub.library(SkillRegistry.KIND), bundled),
+                        hub.library(SkillRegistry.KIND),
                         id -> "owner", "gametest"));
                 made.bind(Slot.PERSONA, new EntryId("my", "gametest"));
                 return made;

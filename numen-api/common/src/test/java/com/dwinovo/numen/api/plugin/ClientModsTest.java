@@ -1,8 +1,6 @@
 package com.dwinovo.numen.api.plugin;
 
-import com.dwinovo.numen.api.agent.skill.SkillRegistry;
 import com.dwinovo.numen.api.owner.Presence;
-import com.dwinovo.numen.api.library.LibraryHub;
 import com.dwinovo.numen.api.sdk.ApiDocs;
 import com.dwinovo.numen.api.sdk.ApiRegistry;
 import com.dwinovo.numen.api.sdk.ApiSearch;
@@ -13,11 +11,7 @@ import com.dwinovo.numen.api.sdk.SdkFixture;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.io.TempDir;
 
-import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.Set;
 import java.util.UUID;
 
@@ -25,8 +19,8 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * 目标模组只在客户端的联动:模型的 API 清单、帮助、技能表里有没有它,只看主人的客户端报到时报了什么({@code Presence}),
- * 一位主人报到齐之前、没报、下线之后都没有;别的名字空间不受影响。
+ * 目标模组只在客户端的联动:模型的 API 清单与帮助里有没有它,只看主人的客户端报到时报了什么({@code Presence}),
+ * 一位主人报到齐之前、没报、下线之后都没有;别的名字空间不受影响。它带的技能同步不同步进主人的库,见 {@code ClientMachineLibrariesTest}。
  */
 class ClientModsTest {
 
@@ -46,32 +40,12 @@ class ClientModsTest {
         }
     }
 
-    @TempDir
-    static Path home;
-
     @BeforeAll
-    static void install() throws IOException, ClassNotFoundException {
+    static void install() throws ClassNotFoundException {
         Class.forName(SdkFixture.class.getName());   // 夹具的初始化:引擎自己的几组登记好、模块库接好
         ApiRegistry.register(NAMESPACE, "pad", "The pad of a client-only mod.", Pad.class);
         ClientMods.declare(NAMESPACE, "gt_pad_mod");
         ClientMods.bindOwners(companion -> OWNER);
-        Path skill = Files.createDirectories(home.resolve("skills").resolve(NAMESPACE).resolve("padwork"));
-        Files.writeString(skill.resolve(SkillRegistry.SKILL_FILENAME), """
-                ---
-                name: padwork
-                description: What the pad of the client-only mod reads.
-                ---
-
-                # Pad
-                """);
-        bundle = com.dwinovo.numen.api.library.Shipped.bundle("gtcm", home);   // 随发布的技能在服务端:目录给她的主人的客户端提供的那些
-    }
-
-    private static java.util.Optional<com.dwinovo.numen.api.agent.scope.Handle> bundle = java.util.Optional.empty();
-
-    @org.junit.jupiter.api.AfterAll
-    static void unbundle() {
-        bundle.ifPresent(com.dwinovo.numen.api.agent.scope.Handle::close);
     }
 
     @AfterEach
@@ -79,20 +53,15 @@ class ClientModsTest {
         Presence.left(OWNER);
     }
 
-    private static boolean skillListed() {
-        return com.dwinovo.numen.api.agent.skill.BundledSkills.list(HER).stream().anyMatch(s -> s.name().equals("padwork"));
-    }
-
     private static boolean listed() {
         return ApiDocs.namespaces(HER).contains(NAMESPACE);
     }
 
     @Test
-    void anOwnerWhoHasNotReportedSeesNeitherTheGroupNorItsHelpNorItsSkill() {
+    void anOwnerWhoHasNotReportedSeesNeitherTheGroupNorItsHelp() {
         assertFalse(listed());
         assertTrue(ApiSearch.search("select:gtcm.pad,gtcm.pad.read," + NAMESPACE, 0, HER).startsWith("No match"),
                 "the group, its function and the namespace are not found for an owner who has not reported");
-        assertFalse(skillListed(), "the bundled skill of the client-only mod is not offered");
     }
 
     @Test
@@ -103,12 +72,11 @@ class ClientModsTest {
     }
 
     @Test
-    void anOwnerWhoseClientProvidesItSeesTheGroupItsHelpAndItsSkill() {
+    void anOwnerWhoseClientProvidesItSeesTheGroupAndItsHelp() {
         Presence.reported(OWNER, Presence.PROTOCOL);
         assertTrue(Presence.ready(OWNER, Set.of(NAMESPACE)));
         assertTrue(Presence.hasClient(OWNER) && listed());
         assertTrue(ApiSearch.search("select:gtcm.pad.read", 0, HER).contains("function gtcm.pad.read("));
-        assertTrue(skillListed());
     }
 
     @Test

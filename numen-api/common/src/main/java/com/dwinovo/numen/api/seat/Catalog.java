@@ -1,7 +1,5 @@
 package com.dwinovo.numen.api.seat;
 
-import com.dwinovo.numen.api.agent.skill.SkillInfo;
-import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 
 import java.util.ArrayList;
@@ -13,26 +11,19 @@ import java.util.List;
  *
  * @param version 内容的指纹;变了就是插件或 {@code /reload} 改了目录,要再取一次
  * @param namespaces Lua API 此刻的名字空间,按名字排({@code ApiDocs#namespaces})
- * @param skills  随模组与插件发布的技能:名字与说明
  * @param instincts 本能名册里每一条的自述
  */
-public record Catalog(String version, List<String> namespaces, List<SkillInfo> skills, List<String> instincts) {
+public record Catalog(String version, List<String> namespaces, List<String> instincts) {
 
     /** 一份都没有的目录:座位还没问过服务端。 */
-    public static final Catalog EMPTY = new Catalog("", List.of(), List.of(), List.of());
+    public static final Catalog EMPTY = new Catalog("", List.of(), List.of());
 
     public static Catalog fromJson(JsonObject o) {
-        List<SkillInfo> skills = new ArrayList<>();
-        for (JsonElement e : o.getAsJsonArray("skills")) {
-            JsonObject s = e.getAsJsonObject();
-            skills.add(new SkillInfo(s.get("name").getAsString(), s.get("description").getAsString(), null, null));
-        }
         List<String> instincts = new ArrayList<>();
         o.getAsJsonArray("instincts").forEach(i -> instincts.add(i.getAsString()));
         List<String> namespaces = new ArrayList<>();
         o.getAsJsonArray("namespaces").forEach(n -> namespaces.add(n.getAsString()));
-        return new Catalog(o.get("version").getAsString(), List.copyOf(namespaces), List.copyOf(skills),
-                List.copyOf(instincts));
+        return new Catalog(o.get("version").getAsString(), List.copyOf(namespaces), List.copyOf(instincts));
     }
 
 }

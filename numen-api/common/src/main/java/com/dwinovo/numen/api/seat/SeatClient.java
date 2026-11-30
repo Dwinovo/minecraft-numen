@@ -154,25 +154,6 @@ public final class SeatClient {
         return call(SeatMethods.API_SEARCH, companion, extra).thenApply(o -> o.get("text").getAsString());
     }
 
-    /** 一份随发布的技能:说明、正文与附属文件清单。 */
-    public CompletableFuture<SkillText> skill(UUID companion, String name) {
-        JsonObject extra = new JsonObject();
-        extra.addProperty("name", name);
-        return call(SeatMethods.SKILL_READ, companion, extra).thenApply(o -> {
-            java.util.List<String> files = new java.util.ArrayList<>();
-            o.getAsJsonArray("files").forEach(f -> files.add(f.getAsString()));
-            return new SkillText(o.get("description").getAsString(), o.get("content").getAsString(), files);
-        });
-    }
-
-    /** 一份随发布的技能的一个附属文件。 */
-    public CompletableFuture<String> skillFile(UUID companion, String name, String file) {
-        JsonObject extra = new JsonObject();
-        extra.addProperty("name", name);
-        extra.addProperty("file", file);
-        return call(SeatMethods.SKILL_READ, companion, extra).thenApply(o -> o.get("text").getAsString());
-    }
-
     /** 叫程序停在调用之间。 */
     public CompletableFuture<Void> interrupt(UUID companion, String program, String why) {
         JsonObject extra = new JsonObject();
@@ -296,9 +277,6 @@ public final class SeatClient {
         extra.addProperty("seq", seq);
         return call(SeatMethods.EVENTS_ACK, companion, extra).thenApply(o -> null);
     }
-
-    /** {@link #skill} 的答复。 */
-    public record SkillText(String description, String content, java.util.List<String> files) {}
 
     /** {@link #state} 的答复:她的身体此刻的代数,与她此刻的样子。 */
     public record Sitting(long generation, SeatState state) {}

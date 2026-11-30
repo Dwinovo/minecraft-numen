@@ -95,7 +95,7 @@ public final class ClientServices {
                     PersonaLibrary.Persona persona = personas.get(bound.toString());
                     return persona == null ? null : persona.text();
                 },
-                bundled -> SkillRegistry.of(machine.library(SkillRegistry.KIND), bundled),
+                machine.library(SkillRegistry.KIND),
                 who -> who.equals(player) ? "" : who.toString(),
                 Services.platform().modVersion(Constants.MOD_ID)));
     }

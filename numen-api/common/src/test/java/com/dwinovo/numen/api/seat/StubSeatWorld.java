@@ -149,7 +149,6 @@ final class StubSeatWorld implements SeatWorld {
         JsonObject catalog = new JsonObject();
         catalog.addProperty("version", catalogVersion.get());
         catalog.add("namespaces", new com.google.gson.JsonArray());
-        catalog.add("skills", new com.google.gson.JsonArray());
         catalog.add("instincts", new com.google.gson.JsonArray());
         return catalog;
     }

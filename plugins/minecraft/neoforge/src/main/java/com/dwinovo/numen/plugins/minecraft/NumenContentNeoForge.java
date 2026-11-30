@@ -34,7 +34,7 @@ public class NumenContentNeoForge {
             NeoForge.EVENT_BUS.addListener(NumenContentNeoForge::onServerTickPost);
         }
         // Numen 的自带内容(技能、Lua 模块、默认人设)和联动的一样经插件那扇门交出去:jar 里的 numen/ 目录,
-        // 服务器起来时同步进 config/numen/server/。Numen 是插件之一,没有特殊待遇。
+        // 模块服务端直接读,其余在主人的客户端起来时同步进他的库。Numen 是插件之一,没有特殊待遇。
         declareBundledContent();
 
         Constants.LOG.info("Numen content initialised on NeoForge.");

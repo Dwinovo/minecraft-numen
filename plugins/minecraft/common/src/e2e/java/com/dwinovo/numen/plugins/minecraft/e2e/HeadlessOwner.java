@@ -113,7 +113,7 @@ final class HeadlessOwner implements AutoCloseable {
         this.home = home;
         var io = NumenIo.inline("e2e-owner");
         Home library = new Home(home.resolve("library"), io);
-        LibraryHub hub = LibraryHub.local(library, Switches.inMemory(), List.of(), Set.of());
+        LibraryHub hub = com.dwinovo.numen.api.mind.ClientMachine.libraries(library, Switches.inMemory());
         Keychain keychain = new Keychain(new Home(home.resolve("keys"), io));
         keychain.put("custom", spec.modelKey());
         ModelCatalog models = new ModelCatalog(home.resolve("models.json"), () -> "");
@@ -126,7 +126,7 @@ final class HeadlessOwner implements AutoCloseable {
             LoopHost made = new LoopHost(new LoopHost.Parts(companion, me, new Home(home.resolve(companion.toString()), io),
                     main, seat, new LlmMind(() -> providers, models), SCRIPT_ONLY, () -> false,
                     () -> EventQueue.DEFAULT_LEVEL, bound -> "You are a test companion.",
-                    bundled -> SkillRegistry.of(hub.library(SkillRegistry.KIND), bundled), who -> "", "e2e"));
+                    hub.library(SkillRegistry.KIND), who -> "", "e2e"));
             made.bind(Slot.PROVIDER, profileId);
             made.bind(Slot.PERSONA, new EntryId("my", "e2e"));
             return made;

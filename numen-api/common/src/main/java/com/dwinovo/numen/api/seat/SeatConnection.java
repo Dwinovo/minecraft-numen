@@ -2,8 +2,6 @@ package com.dwinovo.numen.api.seat;
 
 import com.dwinovo.numen.api.talk.Spoken;
 import com.dwinovo.numen.api.Constants;
-import com.dwinovo.numen.api.agent.skill.BundledSkills;
-import com.dwinovo.numen.api.agent.skill.SkillInfo;
 import com.dwinovo.numen.api.sdk.ApiSearch;
 import com.dwinovo.numen.mcp.rpc.RpcError;
 import com.dwinovo.numen.api.program.ClientTransport;
@@ -63,7 +61,6 @@ final class SeatConnection {
         peer.onRequest(SeatMethods.BODY_STOP, in -> seat(in).stopBody().toJson());
         peer.onRequest(SeatMethods.STATE_GET, this::state);
         peer.onRequest(SeatMethods.SAY, this::say);
-        peer.onRequest(SeatMethods.SKILL_READ, this::readSkill);
         peer.onRequest(SeatMethods.API_SEARCH, this::searchApi);
         peer.onRequest(SeatMethods.CONVERSATION_OPEN, in -> seat(in).openConversation().get().toJson());
         peer.onNotification(SeatMethods.CONVERSATION_APPEND, this::append);
@@ -251,28 +248,6 @@ final class SeatConnection {
         JsonObject o = new JsonObject();
         try {
             o.addProperty("text", ApiSearch.search(query, max, seat.companion));
-        } catch (IllegalArgumentException refused) {
-            throw new RpcException(RpcError.INVALID_PARAMS, refused.getMessage());
-        }
-        return o;
-    }
-
-    private JsonElement readSkill(RpcPeer.Incoming in) throws Exception {
-        Seat seat = seat(in);
-        String name = Params.string(in.params(), "name");
-        String file = Params.optionalString(in.params(), "file");
-        JsonObject o = new JsonObject();
-        try {
-            if (file == null) {
-                SkillInfo skill = BundledSkills.get(seat.companion, name);
-                o.addProperty("description", skill.description() == null ? "" : skill.description());
-                o.addProperty("content", skill.content());
-                com.google.gson.JsonArray files = new com.google.gson.JsonArray();
-                BundledSkills.files(seat.companion, name).forEach(files::add);
-                o.add("files", files);
-            } else {
-                o.addProperty("text", BundledSkills.file(seat.companion, name, file));
-            }
         } catch (IllegalArgumentException refused) {
             throw new RpcException(RpcError.INVALID_PARAMS, refused.getMessage());
         }
