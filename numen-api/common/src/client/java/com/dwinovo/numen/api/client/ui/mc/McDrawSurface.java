@@ -55,14 +55,7 @@ public final class McDrawSurface implements IDrawSurface {
     public void roundRect(float x, float y, float w, float h, float topLeft, float topRight, float bottomRight,
                           float bottomLeft, int fillArgb, int strokeArgb, float strokeWidth) {
         if (w <= 0 || h <= 0) return;
-        // 同一边上两个角的半径加起来放不下时,四个一起按比例收
-        float fit = Math.min(1f, Math.min(
-                Math.min(h / Math.max(1e-6f, topLeft + bottomLeft), h / Math.max(1e-6f, topRight + bottomRight)),
-                Math.min(w / Math.max(1e-6f, topLeft + topRight), w / Math.max(1e-6f, bottomLeft + bottomRight))));
-        radii[0] = (int) Math.ceil(topLeft * fit * unit - 1e-4);
-        radii[1] = (int) Math.ceil(topRight * fit * unit - 1e-4);
-        radii[2] = (int) Math.ceil(bottomRight * fit * unit - 1e-4);
-        radii[3] = (int) Math.ceil(bottomLeft * fit * unit - 1e-4);
+        RoundRectRaster.cornerPixels(w * unit, h * unit, topLeft * unit, topRight * unit, bottomRight * unit, bottomLeft * unit, radii);
         g.flush();   // 先画的文字还攒在 GuiGraphics 的批里;我们的四边形直接上传,不先冲掉它们顺序就反了
         if ((fillArgb >>> 24) != 0) {
             shape(false, x, y, w, h, 0, fillArgb);
@@ -120,7 +113,10 @@ public final class McDrawSurface implements IDrawSurface {
         }
     }
 
-    /** 角之间的实心部分:填充是横条切成的几段(每段左右让开该段高度上的角),描边是四条边上的细条。 */
+    /**
+     * 角之间的实心部分:填充是横条切成的几段(每段左右让开该段高度上的角),描边是四条边上的细条。
+     * 一个形的各块互不相叠——叠着的地方画了两遍,半透明的颜色在那里深一块。
+     */
     private void solid(VectorTextures.Baked baked, int r, boolean ring, float x, float y, float w, float h, int strokePx,
                        int argb) {
         float side = baked.side();
@@ -145,8 +141,20 @@ public final class McDrawSurface implements IDrawSurface {
         float t = Math.min(strokePx / unit, Math.min(w, h) / 2f);
         if (x + w - cTr - (x + cTl) > 1e-4f) quads.rect(x + cTl, y, x + w - cTr, y + t, u, v, u, v);
         if (x + w - cBr - (x + cBl) > 1e-4f) quads.rect(x + cBl, y + h - t, x + w - cBr, y + h, u, v, u, v);
-        if (y + h - cBl - (y + cTl) > 1e-4f) quads.rect(x, y + cTl, x + t, y + h - cBl, u, v, u, v);
-        if (y + h - cBr - (y + cTr) > 1e-4f) quads.rect(x + w - t, y + cTr, x + w, y + h - cBr, u, v, u, v);
+        side(x, x + t, x, x + cTl, x, x + cBl, y, h, cTl, cBl, t, u, v);
+        side(x + w - t, x + w, x + w - cTr, x + w, x + w - cBr, x + w, y, h, cTr, cBr, t, u, v);
+    }
+
+    /**
+     * 描边竖着的一条:在 {@code [x0, x1]} 这一列里,从上角画到下角。上下两条横边各占 {@code t} 高、已经画到了角的外沿,
+     * 所以这一条在那两段高度里只补角自己那一截宽({@code [tx0, tx1]}、{@code [bx0, bx1]};角是直角时没有这一截),别处让开它们。
+     */
+    private void side(float x0, float x1, float tx0, float tx1, float bx0, float bx1, float y, float h, float cTop,
+                      float cBottom, float t, float u, float v) {
+        float ya = y + Math.max(cTop, t), yb = y + h - Math.max(cBottom, t);
+        if (yb - ya > 1e-4f) quads.rect(x0, ya, x1, yb, u, v, u, v);
+        if (cTop < t && tx1 - tx0 > 1e-4f) quads.rect(tx0, y + cTop, tx1, Math.min(y + t, y + h - cBottom), u, v, u, v);
+        if (cBottom < t && bx1 - bx0 > 1e-4f) quads.rect(bx0, Math.max(y + h - t, y + cTop), bx1, y + h - cBottom, u, v, u, v);
     }
 
     @Override

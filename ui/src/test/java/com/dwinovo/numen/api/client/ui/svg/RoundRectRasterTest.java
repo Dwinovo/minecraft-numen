@@ -2,6 +2,7 @@ package com.dwinovo.numen.api.client.ui.svg;
 
 import org.junit.jupiter.api.Test;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -95,5 +96,45 @@ class RoundRectRasterTest {
                 }
             }
         }
+    }
+
+    private static int[] corners(float w, float h, float r) {
+        int[] out = new int[4];
+        RoundRectRaster.cornerPixels(w, h, r, r, r, r, out);
+        return out;
+    }
+
+    @Test
+    void aRadiusThatFitsIsRoundedUpToWholePixels() {
+        assertArrayEquals(new int[]{9, 9, 9, 9}, corners(200f, 54f, 9f), "4 units at 2.25 pixels a unit");
+        assertArrayEquals(new int[]{11, 11, 11, 11}, corners(200f, 54f, 10.2f));
+    }
+
+    @Test
+    void twoCornersOfAPillNeverAddUpToMoreThanItsHeight() {
+        // 开关的轨:22×12 个单位、半径 6。按 2.25、2.5、2.75 倍,半径的像素数都不是整的
+        for (float unit : new float[]{2.25f, 2.5f, 2.75f}) {
+            int[] r = corners(22 * unit, 12 * unit, 6 * unit);
+            assertTrue(r[0] + r[3] <= 12 * unit, unit + ": left edge " + r[0] + "+" + r[3]);
+            assertTrue(r[1] + r[2] <= 12 * unit, unit + ": right edge");
+            assertEquals(r[0], r[3], unit + ": the two ends of one edge stay the same size");
+            assertEquals(r[0], r[1]);
+            assertTrue(12 * unit - 2 * r[0] < 2, unit + ": no more than the rounding is given up");
+        }
+    }
+
+    @Test
+    void aCircleFitsOnAllFourEdges() {
+        // 开关的钮:9 个单位见方、半径 4.5,2.25 倍下是 20.25 像素
+        int[] r = corners(20.25f, 20.25f, 10.125f);
+        assertArrayEquals(new int[]{10, 10, 10, 10}, r);
+    }
+
+    @Test
+    void unequalCornersGiveUpTheLargerOne() {
+        // 气泡:上面两个大角、下面两个小角,高刚好放下一大一小的小数半径;取整以后多出来的那个像素从大的角上收
+        int[] out = new int[4];
+        RoundRectRaster.cornerPixels(100f, 12.5f, 9.5f, 9.5f, 3f, 3f, out);
+        assertArrayEquals(new int[]{9, 9, 3, 3}, out);
     }
 }

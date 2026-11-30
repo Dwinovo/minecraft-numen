@@ -27,6 +27,42 @@ public final class RoundRectRaster {
     }
 
     /**
+     * 一个宽 {@code wPx}、高 {@code hPx} 的圆角矩形,四个角的半径(物理像素,可以是小数;左上、右上、右下、左下)各取多少个整像素,
+     * 写进 {@code out}:角的贴图按整像素烘,所以向上取整。同一条边上两个角加起来放不下时四个先一起按比例收;取整以后又多出来的
+     * 那一两个像素再从那条边上收回去——一样大的两个角一起收到边长的一半(形还是对称的),不一样大的收大的那个。
+     *
+     * <p>同一条边上两个角的像素数加起来不超过那条边,是画的人要靠的不变量:超了两张角图就叠在一起,叠着的那一道画了两遍,
+     * 半透明的颜色在那里深一条(药丸与圆正是两个角恰好占满一条边的形)。
+     */
+    public static void cornerPixels(float wPx, float hPx, float topLeft, float topRight, float bottomRight, float bottomLeft,
+                                    int[] out) {
+        float fit = Math.min(1f, Math.min(
+                Math.min(hPx / Math.max(1e-6f, topLeft + bottomLeft), hPx / Math.max(1e-6f, topRight + bottomRight)),
+                Math.min(wPx / Math.max(1e-6f, topLeft + topRight), wPx / Math.max(1e-6f, bottomLeft + bottomRight))));
+        out[0] = (int) Math.ceil(topLeft * fit - 1e-4);
+        out[1] = (int) Math.ceil(topRight * fit - 1e-4);
+        out[2] = (int) Math.ceil(bottomRight * fit - 1e-4);
+        out[3] = (int) Math.ceil(bottomLeft * fit - 1e-4);
+        fitEdge(out, 0, 1, wPx);
+        fitEdge(out, 3, 2, wPx);
+        fitEdge(out, 0, 3, hPx);
+        fitEdge(out, 1, 2, hPx);
+    }
+
+    /** 长 {@code edge} 像素的一条边上的两个角({@code a}、{@code b})加起来超了就收到放得下。 */
+    private static void fitEdge(int[] radii, int a, int b, float edge) {
+        int over = (int) Math.ceil(radii[a] + radii[b] - edge - 1e-4);
+        if (over <= 0) return;
+        if (radii[a] == radii[b]) {
+            radii[a] = radii[b] = (int) Math.floor(edge / 2f + 1e-4);
+        } else if (radii[a] > radii[b]) {
+            radii[a] = Math.max(0, radii[a] - over);
+        } else {
+            radii[b] = Math.max(0, radii[b] - over);
+        }
+    }
+
+    /**
      * @param radius 圆角半径(物理像素,至少 1)
      * @param stroke 0 = 实心;大于 0 = 只有这么宽的环(物理像素)
      * @return {@code side(radius)²} 个非预乘 ARGB 像素,行优先,RGB 全白(含全透明的像素)
