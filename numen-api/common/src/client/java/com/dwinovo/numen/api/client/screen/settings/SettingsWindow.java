@@ -89,6 +89,7 @@ public final class SettingsWindow {
     private final Screen screen;
     private final SideNav nav = new SideNav();
     private final Frame frame = new Frame(ClientPrefs::motion);
+    private boolean open;
     private final DialogBox box = new DialogBox();
     private final PageStack stack = new PageStack();
     /** 建过的分区页(面板自己的状态——外接大脑的展开、语音输入填到一半的——跟着页留着)。 */
@@ -177,16 +178,32 @@ public final class SettingsWindow {
 
     /** 打开:停在上次那个分区。 */
     public void show() {
-        box.show();
-        select(current);
+        show(current);
     }
 
+    /** 打开在这个分区上。 */
+    public void show(String id) {
+        open = true;
+        box.show();
+        select(id);
+    }
+
+    /** 关:窗口淡出,屏幕把它页里的真输入框收走。 */
     public void hide() {
+        if (!open) return;
+        open = false;
         box.hide();
+        screen.rebuild();
+    }
+
+    /** 开着(淡出中的不算):开着时它接输入,下面的页不接。 */
+    public boolean open() {
+        return open;
     }
 
     /** 开在她的技能页上(从编辑同伴页的"技能"进来):关掉窗口就回到来的那一页。 */
     public void showSkillsOf(UUID her) {
+        open = true;
         box.show();
         current = SKILLS;
         stack.reset(new HerSkillsPage(host, her));
@@ -262,11 +279,6 @@ public final class SettingsWindow {
 
     public boolean charTyped(char ch) {
         return stack.charTyped(ch);
-    }
-
-    /** 右边推进了页(表单):这时点击只归窗口与页上的真输入框。 */
-    public boolean pushed() {
-        return stack.depth() > 1;
     }
 
     /** Esc 退一步:页里有可退的先退,推进来的页弹出去;已经在分区页上返回 {@code false}(屏幕关窗口)。 */
