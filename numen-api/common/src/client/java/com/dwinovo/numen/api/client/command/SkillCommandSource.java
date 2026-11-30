@@ -3,8 +3,7 @@ package com.dwinovo.numen.api.client.command;
 import net.minecraft.client.resources.language.I18n;
 import com.dwinovo.numen.api.data.ModLanguageData.Keys;
 import com.dwinovo.numen.api.client.agent.CompanionView;
-import com.dwinovo.numen.api.client.agent.ClientCompanions;
-import com.dwinovo.numen.api.client.agent.ClientLibraries;
+import com.dwinovo.numen.api.agent.skill.SkillInfo;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -12,20 +11,20 @@ import java.util.List;
 /**
  * 每个技能一条命令:{@code /build 在河边盖个木屋}。
  *
- * <p>按这台电脑上当前的技能表现算——往技能库目录里丢个目录、或者在面板里
- * 把某个技能关掉,命令表跟着变,不用重启也不用去哪儿登记。列的是<b>这只同伴</b>用得了的({@link ClientLibraries#skillsOf}):
- * 分享来的她的技能在创建者的电脑上,这里一条也列不出,命令表里没有它们。
+ * <p>按她此刻挂着的技能现算——给她挂上、卸下一个,命令表跟着变,不用重启也不用去哪儿登记。列的是<b>这只同伴</b>用得了的
+ * ({@link CompanionView#skills}):分享来的她的技能在创建者的电脑上,这里一条也列不出,命令表里没有它们;会话没有单一的主时也没有。
  */
 final class SkillCommandSource implements CommandSource {
 
     @Override
     public List<ChatCommand> commands(CompanionView loop) {
         List<ChatCommand> out = new ArrayList<>();
-        // 关掉的技能不该还在补全里躺着:面板上把它关了,命令就得跟着消失,
+        // 卸下的技能不该还在补全里躺着:面板上把它卸了,命令就得跟着消失,
         // 否则打得出来、按下去却说"已经不在了"。
-        for (ClientLibraries.HerSkill skill : ClientLibraries.skillsOf(loop == null ? null : loop.entityUuid(),
-                ClientCompanions.viewer())) {
-            out.add(new SkillCommand(skill.name(), skill.description()));
+        if (loop != null) {
+            for (SkillInfo skill : loop.skills()) {
+                out.add(new SkillCommand(skill.name(), skill.description()));
+            }
         }
         return out;
     }
@@ -33,7 +32,7 @@ final class SkillCommandSource implements CommandSource {
     /**
      * 一条技能命令。
      *
-     * <p>只记名字:正文由服务端在<b>执行那一刻</b>从技能目录里现取并展开,否则
+     * <p>只记名字:正文在<b>执行那一刻</b>从她挂着的技能里现取并展开,否则
      * 主人刚改过的 SKILL.md 不会生效,而补全列表是很早以前建的。
      */
     private record SkillCommand(String skill, String about) implements ChatCommand {
@@ -67,13 +66,8 @@ final class SkillCommandSource implements CommandSource {
          */
         @Override
         public String run(CompanionView loop, String args) {
-            boolean there = ClientLibraries.skillsOf(loop.entityUuid(), ClientCompanions.viewer()).stream()
-                    .anyMatch(s -> s.name().equals(skill));
-            if (!there) {
-                return I18n.get(Keys.CMD_SKILL_GONE, skill);
-            }
-            loop.submitSkill(ChatCommands.PREFIX + skill + (args.isBlank() ? "" : " " + args), skill, args);
-            return null;
+            return loop.submitSkill(ChatCommands.PREFIX + skill + (args.isBlank() ? "" : " " + args), skill, args)
+                    ? null : I18n.get(Keys.CMD_SKILL_GONE, skill);
         }
     }
 }

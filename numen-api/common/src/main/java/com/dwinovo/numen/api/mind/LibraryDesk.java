@@ -218,6 +218,7 @@ public final class LibraryDesk {
                     row.addProperty("text", FrontMatter.parse(entry.text()).content().strip()));
             case PROVIDER -> providerRows(out);
             case SKILL -> rows(sources.library(SkillRegistry.KIND), out, (entry, row) -> {
+                row.remove("enabled");   // 技能没有玩家层的开关:她用不用只看挂没挂在她身上
                 SkillInfo info = SkillRegistry.read(entry.path());
                 row.addProperty("skill", info == null ? entry.id().name() : info.name());
                 row.addProperty("description", info == null || info.description() == null ? "" : info.description());

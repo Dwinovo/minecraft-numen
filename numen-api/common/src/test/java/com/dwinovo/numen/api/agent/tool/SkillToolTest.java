@@ -32,7 +32,7 @@ class SkillToolTest {
 
     @BeforeAll
     static void install() throws IOException {
-        // 技能是内置组里的目录:服务器目录 skills/<命名空间>/<技能>/SKILL.md
+        // 技能是主人库里的目录:skills/<命名空间>/<技能>/SKILL.md
         Path skill = Files.createDirectories(home.resolve("server").resolve("skills").resolve("gt").resolve("lumber"));
         Files.writeString(skill.resolve(SkillRegistry.SKILL_FILENAME), """
                 ---
@@ -57,8 +57,7 @@ class SkillToolTest {
                 com.dwinovo.numen.api.NumenIo.inline("test")), com.dwinovo.numen.api.library.Switches.inMemory(),
                 java.util.List.of(), java.util.Set.of());
         Library library = hub.library(SkillRegistry.KIND);
-        library.setEnabled(new EntryId("gt", "masonry"), false);   // 玩家在设置里把它关了
-        skills = SkillRegistry.at(library);
+        skills = SkillRegistry.of(library, () -> java.util.List.of(new EntryId("gt", "lumber")));   // 她身上只挂着 lumber
     }
 
     private static String call(String args) {
@@ -95,7 +94,7 @@ class SkillToolTest {
                         return false;
                     }
                 }, result::complete));
-        return result.join();   // 技能的正文可能在服务端,工具在自己的线程上读完才交结果
+        return result.join();
     }
 
     @Test

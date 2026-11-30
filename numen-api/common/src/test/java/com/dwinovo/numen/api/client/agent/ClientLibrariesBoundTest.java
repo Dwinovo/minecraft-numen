@@ -1,7 +1,5 @@
 package com.dwinovo.numen.api.client.agent;
 
-import com.dwinovo.numen.api.entity.Attendance;
-import com.dwinovo.numen.api.entity.Keeper;
 import com.dwinovo.numen.api.library.EntryId;
 import com.dwinovo.numen.api.mind.LibraryDesk;
 import com.dwinovo.numen.api.network.payload.LibraryPayload;
@@ -12,24 +10,19 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
-import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
 /**
- * 她绑的条目按 id 在这台电脑的库里认,给人看的是库里那一条的名字。她用得了的技能在创建者的电脑上:分享来的这里看不到。
+ * 她绑的条目按 id 在这台电脑的库里认,给人看的是库里那一条的名字;技能面板列库里的全部,她挂着、库里却没有的标缺失。
  */
 @Tag("mc")
 class ClientLibrariesBoundTest {
 
-    private static final UUID ME = UUID.randomUUID();
-    private static final UUID FRIEND = UUID.randomUUID();
-
     @AfterEach
     void forget() {
         ClientCompanions.library().clear();
-        NumenRoster.instance().clear();
     }
 
     private static JsonObject row(String id, String text) {
@@ -50,30 +43,22 @@ class ClientLibrariesBoundTest {
     }
 
     @Test
-    void aSharedCompanionsSkillsAreNotMineEither() {
-        UUID mine = UUID.randomUUID();
-        UUID shared = UUID.randomUUID();
-        NumenRoster.instance().replaceAll("w1", List.of(
-                new NumenRoster.Entry(mine, "小焰", false, Attendance.Outside.NONE, List.of(new Keeper(ME, "我"))),
-                new NumenRoster.Entry(shared, "阿岩", false, Attendance.Outside.NONE,
-                        List.of(new Keeper(FRIEND, "小柚"), new Keeper(ME, "我")))));
+    void theSkillsPanelListsTheLibraryAndMarksWhatSheMountsThatTheLibraryLacks() {
         JsonArray own = new JsonArray();
-        own.add(skill("my:fishing", "fishing", "我的钓鱼", true));
-        own.add(skill("my:mining", "mining", "我关掉的", false));
+        own.add(skill("my:fishing", "fishing", "我的钓鱼"));
         ClientCompanions.library().onPayload(new LibraryPayload(LibraryDesk.SKILL, own.toString(), ""));
-        assertEquals(List.of(new ClientLibraries.HerSkill("fishing", "我的钓鱼")), ClientLibraries.skillsOf(mine, ME),
-                "我创建的:我技能库里开着的");
-        assertEquals(List.of(), ClientLibraries.skillsOf(shared, ME),
-                "分享来的:技能在她创建者的电脑上,这里看不到,我自己的技能库管不着她");
-        assertEquals(List.of(new ClientLibraries.HerSkill("fishing", "我的钓鱼")), ClientLibraries.skillsOf(null, ME),
-                "没指明哪一只:我自己的");
+
+        List<ClientLibraries.Skill> rows = ClientLibraries.skills(List.of(EntryId.mine("fishing"), EntryId.mine("删掉了")));
+
+        assertEquals(List.of("fishing", "my:删掉了"), rows.stream().map(ClientLibraries.Skill::name).toList());
+        assertEquals(List.of(false, true), rows.stream().map(ClientLibraries.Skill::missing).toList(),
+                "挂着、库里却没有的那一条留在名单上,标缺失");
     }
 
-    private static JsonObject skill(String id, String name, String description, boolean enabled) {
+    private static JsonObject skill(String id, String name, String description) {
         JsonObject o = row(id, "");
         o.addProperty("skill", name);
         o.addProperty("description", description);
-        o.addProperty("enabled", enabled);
         return o;
     }
 

@@ -29,6 +29,7 @@ class FeedTest {
             goal(), 1200, new Usage(1, 2, 3, 4), new Usage(5, 6, 7, 8), 9000, 2, 41, 128000,
             Map.of(Slot.PERSONA, EntryId.mine("p1"), Slot.PROVIDER, EntryId.mine("prov1"),
                     Slot.VOICE, new EntryId("numen", "v1")),
+            Map.of(Mount.SKILLS, List.of(new EntryId("minecraft", "the_end"), EntryId.mine("钓鱼"))),
             ThinkingLevel.HIGH, "s1", "G", List.of("call_1", "call_2"), 17);
 
     private static JsonObject goal() {
@@ -45,7 +46,7 @@ class FeedTest {
     @Test
     void anIdleCompanionWithNothingBoundSurvivesToo() {
         CompanionState idle = new CompanionState(null, null, null, false, null, 0.0, List.of(), null, null, null, 0,
-                Usage.ZERO, Usage.ZERO, 0, 0, 0, 0, Map.of(), ThinkingLevel.AUTO, null, null, List.of(), 0);
+                Usage.ZERO, Usage.ZERO, 0, 0, 0, 0, Map.of(), Map.of(), ThinkingLevel.AUTO, null, null, List.of(), 0);
 
         assertEquals(idle, CompanionState.fromJson(JsonParser.parseString(idle.toJson().toString()).getAsJsonObject()));
     }

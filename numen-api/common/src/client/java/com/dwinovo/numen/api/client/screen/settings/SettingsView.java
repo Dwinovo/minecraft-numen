@@ -4,6 +4,7 @@ import com.dwinovo.numen.api.mind.LibraryDesk;
 
 import com.dwinovo.numen.api.agent.llm.ProviderLibrary;
 import com.dwinovo.numen.api.owner.Libraries;
+import com.dwinovo.numen.api.mind.Mount;
 import com.dwinovo.numen.api.mind.Slot;
 import com.dwinovo.numen.api.client.ClientMachines;
 import com.dwinovo.numen.api.client.data.ClientPrefs;
@@ -1047,25 +1048,34 @@ public final class SettingsView {
     private LibraryListPanel<ClientLibraries.Skill> skillsListPanel;
 
     /**
-     * 技能:Numen 与各插件随包带来的和自己放进去的在同一张表里。能开关(记在自己的偏好里)、能重扫;技能是目录,改它拿编辑器改文件。
+     * 技能:Numen 与各插件随包带来的和自己放进去的在同一张表里,能重扫;技能是目录,改它拿编辑器改文件。面板对着一只同伴时,行尾的开关是
+     * "挂没挂在她身上",她挂着、库里却没有的排在后面标缺失;没对着哪一只时只列不拨。
      */
     private LibraryListPanel<ClientLibraries.Skill> skillsListPanel() {
         if (skillsListPanel == null) {
+            UUID her = host.uuid();
             skillsListPanel = new LibraryListPanel<ClientLibraries.Skill>(
-                    ClientLibraries::skills,
+                    () -> her == null ? ClientLibraries.skills()
+                            : ClientLibraries.skills(ClientCompanions.getOrCreate(her).mounted(Mount.SKILLS)),
                     sk -> {
-                        String desc = sk.description() == null || sk.description().isBlank()
+                        String desc = sk.missing() ? I18n.get(ModLanguageData.Keys.LIBRARY_MISSING)
+                                : sk.description() == null || sk.description().isBlank()
                                 ? I18n.get("numen.skill.no_desc") : sk.description();
-                        return new LibraryListPanel.Row(sk.name(), meta(sk.base(), desc), false, null);
+                        return new LibraryListPanel.Row(sk.name(), sk.missing() ? desc : meta(sk.base(), desc), false, null);
                     },
                     null, null, null)
                     .withList(null, "numen.skill.empty", null)
-                    .withMenu(sk -> updateMenu(LibraryDesk.SKILL, sk.base()))
-                    .withRowToggle(ClientLibraries.Skill::enabled, sk -> flip(LibraryDesk.SKILL, sk.base()))
+                    .withMenu(sk -> sk.missing() ? List.of() : updateMenu(LibraryDesk.SKILL, sk.base()))
                     // 往技能目录里放了新的,↻ 重扫
                     .withHeaderAction(Sprites.REFRESH, I18n.get(ModLanguageData.Keys.LIBRARY_RELOAD),
                             () -> ClientCompanions.library().request(LibraryDesk.SKILL, LibraryDesk.RELOAD, new JsonObject()))
                     .following(LibraryDesk.SKILL);
+            if (her != null) {
+                skillsListPanel.withRowToggle(
+                        sk -> ClientCompanions.getOrCreate(her).mounted(Mount.SKILLS).contains(sk.id()),
+                        sk -> ClientCompanions.getOrCreate(her).mount(Mount.SKILLS, sk.id(),
+                                !ClientCompanions.getOrCreate(her).mounted(Mount.SKILLS).contains(sk.id())));
+            }
         }
         return skillsListPanel;
     }

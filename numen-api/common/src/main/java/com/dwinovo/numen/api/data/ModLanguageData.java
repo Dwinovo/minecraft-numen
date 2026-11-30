@@ -367,6 +367,7 @@ public final class ModLanguageData {
         public static final String LIBRARY_MODIFIED = "numen.library.modified";
         public static final String LIBRARY_UPDATE   = "numen.library.update";
         public static final String LIBRARY_GONE     = "numen.library.gone";
+        public static final String LIBRARY_MISSING  = "numen.library.missing";
         public static final String LIBRARY_OFF      = "numen.library.off";
         public static final String LIBRARY_ACCEPT   = "numen.library.accept";
         public static final String LIBRARY_DISMISS  = "numen.library.dismiss";
@@ -1006,6 +1007,7 @@ public final class ModLanguageData {
         adder.add(Keys.LIBRARY_MODIFIED, "modified");
         adder.add(Keys.LIBRARY_UPDATE,   "new default available");
         adder.add(Keys.LIBRARY_GONE,     "source uninstalled");
+        adder.add(Keys.LIBRARY_MISSING,  "missing: not in the library");
         adder.add(Keys.LIBRARY_OFF,      "off");
         adder.add(Keys.LIBRARY_ACCEPT,   "Take the new default");
         adder.add(Keys.LIBRARY_DISMISS,  "Keep my version");
@@ -1408,7 +1410,7 @@ public final class ModLanguageData {
         adder.add(Keys.CMD_POPUP_ONLY, "%s works in the chat panel.");
         adder.add(Keys.CMD_SKILL, "Skill");
         adder.add(Keys.CMD_SKILL_ARGS, "[request]");
-        adder.add(Keys.CMD_SKILL_GONE, "Skill %s is gone (turned off or deleted).");
+        adder.add(Keys.CMD_SKILL_GONE, "Skill %s is gone (taken off her or deleted).");
         adder.add(Keys.CMD_SKILLS, "Turn skills on and off");
         adder.add(Keys.CMD_SKILLS_TITLE, "Skills   ↑↓ select · Enter toggles · Esc back");
         adder.add(Keys.CMD_SKILLS_BY_CREATOR, "Her skills   managed by her creator %s · Esc back");
@@ -1800,6 +1802,7 @@ public final class ModLanguageData {
         adder.add(Keys.LIBRARY_MODIFIED, "已修改");
         adder.add(Keys.LIBRARY_UPDATE,   "默认内容有更新");
         adder.add(Keys.LIBRARY_GONE,     "来源已卸载");
+        adder.add(Keys.LIBRARY_MISSING,  "缺失:库里没有这一条");
         adder.add(Keys.LIBRARY_OFF,      "已关");
         adder.add(Keys.LIBRARY_ACCEPT,   "采用新的默认内容");
         adder.add(Keys.LIBRARY_DISMISS,  "保留我的版本");
@@ -2201,7 +2204,7 @@ public final class ModLanguageData {
         adder.add(Keys.CMD_POPUP_ONLY, "%s 要在聊天面板里用。");
         adder.add(Keys.CMD_SKILL, "技能");
         adder.add(Keys.CMD_SKILL_ARGS, "[要求]");
-        adder.add(Keys.CMD_SKILL_GONE, "技能 %s 已经不在了(被关掉或删掉了)。");
+        adder.add(Keys.CMD_SKILL_GONE, "技能 %s 已经不在了(从她身上卸下了,或被删掉了)。");
         adder.add(Keys.CMD_SKILLS, "技能开关");
         adder.add(Keys.CMD_SKILLS_TITLE, "技能   ↑↓ 选择 · 回车开关 · Esc 返回");
         adder.add(Keys.CMD_SKILLS_BY_CREATOR, "她的技能   由创建者 %s 管理 · Esc 返回");

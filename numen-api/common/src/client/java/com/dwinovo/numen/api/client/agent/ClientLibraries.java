@@ -402,45 +402,37 @@ public final class ClientLibraries {
 
     // ---- 技能 ----
 
-    public record Skill(Base base, String skill, String description) {
+    /**
+     * 技能表的一行。{@code missing}:她挂着它,库里却找不到(删了、换了电脑)——名单留着,行上标"缺失"。
+     */
+    public record Skill(Base base, String skill, String description, boolean missing) {
 
-        /** 模型看到的技能名({@code SKILL.md} 里的 {@code name:})。 */
+        /** 模型看到的技能名({@code SKILL.md} 里的 {@code name:});缺失的那一行是它的 id。 */
         public String name() {
             return skill;
         }
 
-        public boolean enabled() {
-            return base.enabled();
+        public EntryId id() {
+            return EntryId.parse(base.id());
         }
     }
 
+    /** 这台电脑技能库里的全部。 */
     public static List<Skill> skills() {
         List<Skill> out = new ArrayList<>();
         for (JsonElement e : entries(LibraryDesk.SKILL)) {
             JsonObject o = e.getAsJsonObject();
-            out.add(new Skill(base(o), text(o, "skill"), text(o, "description")));
+            out.add(new Skill(base(o), text(o, "skill"), text(o, "description"), false));
         }
         return out;
     }
 
-    /** 她用得了的一个技能,给命令补全与 {@code /skills} 看的:名字与描述。 */
-    public record HerSkill(String name, String description) {}
-
-    /**
-     * 这只同伴用得了的技能:她的大脑在我这台电脑上,就是我技能库里没关掉的;分享来的她,技能在她创建者的电脑上,
-     * 这里看不到,是空的(界面不能把它说成"她没有技能")。没指明哪一只({@code null}:会话没有单一的主)给的是我自己技能库里的。
-     *
-     * @param viewer 这台客户端的玩家
-     */
-    public static List<HerSkill> skillsOf(java.util.UUID companion, java.util.UUID viewer) {
-        NumenRoster.Entry her = companion == null ? null : NumenRoster.instance().entry(companion);
-        List<HerSkill> out = new ArrayList<>();
-        if (her != null && her.sharedWith(viewer)) {
-            return out;
-        }
-        for (Skill skill : skills()) {
-            if (skill.enabled()) {
-                out.add(new HerSkill(skill.name(), skill.description()));
+    /** 库里的全部,后面接上她挂着、库里却没有的那几条(标缺失):技能面板与设置里的技能页列的就是它。 */
+    public static List<Skill> skills(List<EntryId> mounted) {
+        List<Skill> out = new ArrayList<>(skills());
+        for (EntryId id : mounted) {
+            if (out.stream().noneMatch(s -> s.base().id().equals(id.toString()))) {
+                out.add(new Skill(new Base(id.toString(), id.name(), true, false, false, false, false), id.toString(), null, true));
             }
         }
         return out;

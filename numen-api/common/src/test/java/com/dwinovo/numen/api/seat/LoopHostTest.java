@@ -15,16 +15,18 @@ import com.dwinovo.numen.api.agent.loop.Program;
 import com.dwinovo.numen.api.agent.provider.AssistantTurn;
 import com.dwinovo.numen.api.agent.provider.LlmToolCall;
 import com.dwinovo.numen.api.agent.provider.Usage;
-import com.dwinovo.numen.api.agent.skill.SkillRegistry;
 import com.dwinovo.numen.api.agent.tool.AskUserQuestionTool;
 import com.dwinovo.numen.api.agent.tool.NumenTool;
 import com.dwinovo.numen.api.agent.tool.ScriptTool;
 import com.dwinovo.numen.api.agent.tool.ToolBook;
 import com.dwinovo.numen.api.mind.Mind;
 import com.dwinovo.numen.api.home.Home;
+import com.dwinovo.numen.api.library.EntryId;
 import com.dwinovo.numen.api.library.LibraryHub;
 import com.dwinovo.numen.api.library.Switches;
+import com.dwinovo.numen.api.mind.Bindings;
 import com.dwinovo.numen.api.mind.LoopHost;
+import com.dwinovo.numen.api.mind.Mount;
 import com.dwinovo.numen.api.store.Io;
 import com.dwinovo.numen.script.ScriptCall;
 import org.junit.jupiter.api.BeforeEach;
@@ -121,6 +123,7 @@ class LoopHostTest {
     private SeatPipe pipe;
     private Scripted model;
     private LoopHost host;
+    private LibraryHub hub;
 
     @BeforeEach
     void seat() throws Exception {
@@ -131,10 +134,10 @@ class LoopHostTest {
         Io io = NumenIo.inline("test");
         Home home = new Home(dir.resolve("her"), io);
         Home library = new Home(dir.resolve("library"), io);
-        LibraryHub hub = LibraryHub.local(library, Switches.inMemory(), List.of(), Set.of());
+        hub = LibraryHub.local(library, Switches.inMemory(), List.of(), Set.of());
         host = new LoopHost(new LoopHost.Parts(HER, OWNER, home, clientMain::add, pipe.client(), model, SCRIPT_ONLY,
                 () -> false, () -> EventQueue.DEFAULT_LEVEL, bound -> "a test persona",
-                hub.library(SkillRegistry.KIND), id -> "主人", "test"));
+                hub::library, id -> "主人", "test"));
         host.bind(com.dwinovo.numen.api.mind.Slot.PERSONA,
                 new com.dwinovo.numen.api.library.EntryId("my", "test"));
         seats.bodyEntered(HER);
@@ -321,7 +324,7 @@ class LoopHostTest {
         LibraryHub hub = LibraryHub.local(new Home(dir.resolve("library2"), io), Switches.inMemory(), List.of(), Set.of());
         LoopHost fresh = new LoopHost(new LoopHost.Parts(HER, OWNER, new Home(dir.resolve("her2"), io), clientMain::add,
                 second.client(), model, SCRIPT_ONLY, () -> false, () -> EventQueue.DEFAULT_LEVEL, bound -> "a test persona",
-                hub.library(SkillRegistry.KIND), id -> "主人", "test"));
+                hub::library, id -> "主人", "test"));
         Opened opened = second.client().open(HER, 0).get(5, TimeUnit.SECONDS);
         fresh.attach(opened, Catalog.fromJson(second.client().catalog(HER).get(5, TimeUnit.SECONDS)),
                 second.client().openConversation(HER).get(5, TimeUnit.SECONDS));
@@ -376,5 +379,72 @@ class LoopHostTest {
         assertEquals("player@000000", row.get("from").getAsString());
         assertTrue(model.asked.getFirst().messages().stream().anyMatch(m -> m.toString().contains("from=\"player@000000 (主人)\"")),
                 "the model is told who is speaking");
+    }
+
+    /** 主人的库里写一份技能(命名空间 gt)。 */
+    private static void skill(Path library, String name) throws java.io.IOException {
+        Path at = java.nio.file.Files.createDirectories(library.resolve("skills").resolve("gt").resolve(name));
+        java.nio.file.Files.writeString(at.resolve("SKILL.md"), "---\nname: " + name + "\ndescription: about " + name
+                + "\n---\n\n# " + name + "\n");
+    }
+
+    /** 另一只同伴的大脑,家在 {@code home},主人的库在 {@code library}(不坐座位)。 */
+    private LoopHost brainAt(Path home, Path library) {
+        Io io = NumenIo.inline("test");
+        LibraryHub libraries = LibraryHub.local(new Home(library, io), Switches.inMemory(), List.of(), Set.of());
+        return new LoopHost(new LoopHost.Parts(UUID.randomUUID(), OWNER, new Home(home, io), clientMain::add, pipe.client(),
+                model, SCRIPT_ONLY, () -> false, () -> EventQueue.DEFAULT_LEVEL, bound -> "a test persona",
+                libraries::library, id -> "主人", "test"));
+    }
+
+    @Test
+    void skillsNotChosenYetBecomeAllOfTheLibraryOnceAndANewSkillLaterDoesNotMountItself() throws Exception {
+        Path library = dir.resolve("library-a");
+        skill(library, "masonry");
+        skill(library, "lumber");
+
+        LoopHost first = brainAt(dir.resolve("her-a"), library);
+        assertEquals(List.of(new EntryId("gt", "lumber"), new EntryId("gt", "masonry")), first.mounted(Mount.SKILLS),
+                "never chosen: everything in the library at the moment her brain starts");
+        assertTrue(java.nio.file.Files.readString(dir.resolve("her-a").resolve(Bindings.FILE)).contains("\"skills\""),
+                "the choice is written down");
+
+        skill(library, "fishing");
+        LoopHost again = brainAt(dir.resolve("her-a"), library);
+        assertEquals(List.of(new EntryId("gt", "lumber"), new EntryId("gt", "masonry")), again.mounted(Mount.SKILLS),
+                "chosen once: a skill that came into the library afterwards is not mounted by itself");
+    }
+
+    @Test
+    void skillsChosenEmptyStayEmpty() throws Exception {
+        Path library = dir.resolve("library-b");
+        skill(library, "masonry");
+        java.nio.file.Files.createDirectories(dir.resolve("her-b"));
+        java.nio.file.Files.writeString(dir.resolve("her-b").resolve(Bindings.FILE), "{\"v\": 2, \"skills\": []}");
+
+        LoopHost her = brainAt(dir.resolve("her-b"), library);
+
+        assertEquals(List.of(), her.mounted(Mount.SKILLS));
+        assertEquals("", her.skills().formatList(), "she has no skill to list");
+    }
+
+    @Test
+    void mountingTellsHerWhatCameAndWentAndHerSkillsAreTheMountedOnesTheLibraryHas() throws Exception {
+        skill(dir.resolve("library"), "masonry");
+        hub.library(Mount.SKILLS.kind()).reload();
+        EntryId masonry = new EntryId("gt", "masonry");
+        EntryId gone = new EntryId("gt", "gone");
+
+        host.mount(Mount.SKILLS, List.of(masonry, gone));
+
+        assertEquals(List.of("masonry"), host.skills().available().stream().map(s -> s.name()).toList(),
+                "a mounted skill the library does not have is not on her list");
+        String told = host.inbox().entries().getLast().text();
+        assertTrue(told.contains("You now also have: masonry, gt:gone."), told);
+
+        host.mount(Mount.SKILLS, List.of(gone));
+        told = host.inbox().entries().getLast().text();
+        assertTrue(told.contains("You no longer have: masonry.") && !told.contains("You now also have"), told);
+        assertEquals(List.of(gone), host.mounted(Mount.SKILLS), "the missing one stays on her list");
     }
 }

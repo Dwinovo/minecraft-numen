@@ -56,6 +56,7 @@ import com.dwinovo.numen.api.event.NumenEvents;
 import com.dwinovo.numen.api.home.Home;
 import com.dwinovo.numen.api.library.EntryId;
 import com.dwinovo.numen.api.library.Library;
+import com.dwinovo.numen.api.library.LibraryKind;
 import com.dwinovo.numen.api.seat.Catalog;
 import com.dwinovo.numen.api.seat.ConversationOpened;
 import com.dwinovo.numen.api.seat.Opened;
@@ -109,14 +110,14 @@ public final class LoopHost implements ClientContext {
      * @param driving    驾驶席是不是在外接大脑手里
      * @param initiative 主动性档位 1~10
      * @param persona    她绑的人设的正文(按条目 id 取);没有这个人设返回 {@code null}
-     * @param skills     主人的技能库(随模组带来的技能也同步在里面)
+     * @param libraries  主人这台电脑上的各库:她挂着的技能从技能库里取
      * @param playerName 一位玩家给人看的名字;不知道是空串
      * @param version    写进对话记录每一行的 Numen 的版本
      */
     public record Parts(UUID companion, UUID creator, Home home, Executor main, SeatClient seat, Mind mind,
                         ToolBook tools, BooleanSupplier driving, IntSupplier initiative,
                         Function<EntryId, String> persona,
-                        Library skills, Function<UUID, String> playerName,
+                        Function<LibraryKind, Library> libraries, Function<UUID, String> playerName,
                         String version) {}
 
     private static final String INBOX = "inbox.jsonl";
@@ -149,7 +150,7 @@ public final class LoopHost implements ClientContext {
     private final OwnerSchedules schedules;
     private final Clock clock = new Clock();
 
-    /** 她的绑定,落盘在 {@code binding.json}:档案、人设、声线各是哪一条。 */
+    /** 她的绑定,落盘在 {@code binding.json}:档案、人设、声线各是哪一条,技能挂着哪几条。 */
     private Bindings bindings = Bindings.NONE;
     /** 座位上的状况:坐上之前没有目录、没有代数。 */
     private volatile Catalog catalog = Catalog.EMPTY;
@@ -205,7 +206,7 @@ public final class LoopHost implements ClientContext {
         this.bindingDoc = new JsonDoc(home.file(Bindings.FILE), Bindings.FORMAT, home.io());
         JsonDoc scheduleDoc = new JsonDoc(home.file(SCHEDULES), JsonDoc.Format.of(1), home.io());
         this.schedules = new OwnerSchedules(scheduleDoc, readDoc(scheduleDoc));
-        this.skills = SkillRegistry.at(parts.skills());
+        this.skills = SkillRegistry.of(parts.libraries().apply(Mount.SKILLS.kind()), () -> mounted(Mount.SKILLS));
         this.programs = new SeatPrograms(parts.seat(), companion, parts.main(), () -> generation,
                 this::stateArrived, () -> spoken.who());
         ToolAnchor anchor = new ToolAnchor() {
@@ -265,11 +266,23 @@ public final class LoopHost implements ClientContext {
         parts.seat().serveContext(companion, this);
     }
 
-    /** 把落盘的东西读回内存:绑定、台账。对话记录在服务端,坐上座位之后才读({@link #attach})。 */
+    /**
+     * 把落盘的东西读回内存:绑定、台账。对话记录在服务端,坐上座位之后才读({@link #attach})。多选的那几种没定过的(新召唤的她、这一项
+     * 有之前就有的她),定为此刻库里的全部并落盘——两种都走这一句,不另写迁移。
+     */
     private void restore() {
         JsonObject binding = readDoc(bindingDoc);
         if (binding != null) {
             bindings = Bindings.read(binding);
+        }
+        for (Mount mount : Mount.values()) {
+            if (bindings.mounted(mount) == null) {
+                List<EntryId> all = parts.libraries().apply(mount.kind()).entries().stream().map(Library.Entry::id).toList();
+                bindings = bindings.mounting(mount, all);
+                persistBinding();
+                Constants.LOG.info("[numen-mind#{}] {} not chosen yet: mounted all {} in the library", companion,
+                        mount.wire(), all.size());
+            }
         }
         tokens.load();
     }
@@ -430,7 +443,8 @@ public final class LoopHost implements ClientContext {
                 status.activity(), status.compactProgress(), status.queuedPreview(), compactProblem(), clearProblem(),
                 goal == null ? null : goal.toJson(), tokens.total(), tokens.sum(), tokens.latest(),
                 tokens.waste().missedTokens(), tokens.waste().missCount(), contextPercent(), modelWindow(),
-                bindings.slots(), bindings.thinking(), null, null, tools.outstanding(), convo.snapshot().size());
+                bindings.slots(), bindings.mounted(), bindings.thinking(), null, null, tools.outstanding(),
+                convo.snapshot().size());
     }
 
     /** 她的收件箱(只读用:条目与编号)。 */
@@ -830,6 +844,39 @@ public final class LoopHost implements ClientContext {
             }
             case VOICE -> { }
         }
+    }
+
+    /** 这一种她挂着哪几条(库里找不到的也在名单上)。 */
+    public List<EntryId> mounted(Mount mount) {
+        return bindings.mounted(mount);
+    }
+
+    /**
+     * 换她这一种挂着的名单({@code ids} 是换完的整张),落盘在她的家里;下一轮系统提示就是新的。她坐着座位时如实告诉她多了哪几个、
+     * 少了哪几个(一条不叫醒她的知会,和主人改她的札记同一条路),对话中途她也知道,记录里看得出是什么时候变的。
+     */
+    public void mount(Mount mount, List<EntryId> ids) {
+        List<EntryId> was = mounted(mount);
+        List<EntryId> added = ids.stream().filter(id -> !was.contains(id)).distinct().toList();
+        List<EntryId> removed = was.stream().filter(id -> !ids.contains(id)).toList();
+        if (added.isEmpty() && removed.isEmpty()) {
+            return;
+        }
+        bindings = bindings.mounting(mount, ids.stream().distinct().toList());
+        persistBinding();
+        Constants.LOG.info("[numen-mind#{}] {} mounted +{} -{}", companion, mount.wire(), added, removed);
+        if (seated) {
+            tell(mount.told(names(mount, added), names(mount, removed)));
+        }
+    }
+
+    /** 给她看的名字:库里那一条的名字(技能就是 {@code name:});库里找不到的写 id。 */
+    private List<String> names(Mount mount, List<EntryId> ids) {
+        Library library = parts.libraries().apply(mount.kind());
+        return ids.stream().map(id -> {
+            Library.Entry entry = library.findAny(id);
+            return entry == null ? id.toString() : entry.name();
+        }).toList();
     }
 
     /** 换她的思考档位,落盘在她的家里;下一次请求生效。档位是她自己的,绑同一份档案的同伴各用各的。 */

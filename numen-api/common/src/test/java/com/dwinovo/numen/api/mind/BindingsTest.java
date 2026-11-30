@@ -18,7 +18,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * 她的绑定文件读回来和写出去的一样,一项只记条目的 id;第 1 版里"谁绑的 + id"的值升到第 2 版时只留 id。
+ * 她的绑定文件读回来和写出去的一样,一项只记条目的 id;第 1 版里"谁绑的 + id"的值升到第 2 版时只留 id;多选的一项"没定过"与"定成空的"分得开。
  */
 class BindingsTest {
 
@@ -74,9 +74,24 @@ class BindingsTest {
     }
 
     @Test
+    void notChosenAndChosenEmptyAreTwoThingsAndBothSurviveTheFile() {
+        assertNull(Bindings.read(json("{}")).mounted(Mount.SKILLS), "文件里没有这一项:没定过");
+
+        Bindings none = Bindings.NONE.mounting(Mount.SKILLS, java.util.List.of());
+        assertEquals(java.util.List.of(), Bindings.read(json(none.toJson().toString())).mounted(Mount.SKILLS), "定成空的");
+        assertTrue(!none.isEmpty(), "定成空的也是定过了,要落盘");
+
+        Bindings two = Bindings.NONE.mounting(Mount.SKILLS, java.util.List.of(new EntryId("minecraft", "the_end"),
+                EntryId.mine("钓鱼")));
+        assertEquals(two, Bindings.read(json(two.toJson().toString())));
+    }
+
+    @Test
     void anUnreadableIdIsNotBound() {
         assertNull(Bindings.read(json("{\"persona\":\"没有命名空间\"}")).bound(Slot.PERSONA));
         assertTrue(Bindings.NONE.with(Slot.PROVIDER, EntryId.mine("档案")).with(Slot.PROVIDER, null).isEmpty(),
                 "什么都没绑、没穿皮肤的绑定不留文件");
+        assertEquals(java.util.List.of(EntryId.mine("钓鱼")), Bindings.read(json("{\"skills\": [\"坏了\", \"my:钓鱼\"]}"))
+                .mounted(Mount.SKILLS), "读不懂的 id 指不到东西,不在名单上");
     }
 }

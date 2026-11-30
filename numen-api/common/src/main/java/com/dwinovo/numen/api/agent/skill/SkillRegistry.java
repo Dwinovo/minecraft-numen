@@ -11,21 +11,21 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.concurrent.CompletableFuture;
+import java.util.function.Supplier;
 
 /**
- * 一位玩家的技能。技能是 markdown 目录,她按需用 {@code skill} 工具装进来:把"怎么做某件事"的长篇说明从系统提示挪到工具调用的
+ * 一只同伴的技能。技能是 markdown 目录,她按需用 {@code skill} 工具装进来:把"怎么做某件事"的长篇说明从系统提示挪到工具调用的
  * 对话里,只在相关时才出现。
  *
- * <h2>一处来源</h2>
+ * <h2>库里的条目中她挂着的那些</h2>
  * 技能都在主人客户端上的库里({@link #KIND},每条一个目录:{@code skills/<命名空间>/<技能>/SKILL.md} 加它指着的其余文件);随模组与插件
- * 发布的,客户端起来时同步进这个库({@code Shipped#sync})。玩家可以关掉某条,开关记在他自己的偏好里({@code Library#setEnabled})。
- * 系统提示的清单、{@code skill} 工具、斜杠命令读的都是这一份。
+ * 发布的,客户端起来时同步进这个库({@code Shipped#sync})。她身上只有一张名单(她的绑定里挂着的 id),这里是名单上、库里也有的那些——
+ * 挂着却在库里找不到的(删了、换了电脑)不列。同名({@code name:} 相同)时主人自己的({@link EntryId#MINE})优先。系统提示的清单、
+ * {@code skill} 工具、斜杠命令读的都是这一份。
  *
  * <h2>目录里的样子</h2>
  * {@code SKILL.md} 必须有,它的 {@code name:}/{@code description:} 开头是模型看到的东西;目录里可以带正文指着的其他材料。
@@ -39,7 +39,7 @@ import java.util.concurrent.CompletableFuture;
  * <h2>送进系统提示的清单</h2>
  * {@link #formatList()} 每轮生成一块 Markdown:一句引导语,接着一个技能一行 {@code - 名字: 说明}。
  *
- * <p>线程:读任何线程。她自己的技能从库的内存表里解析出来,库变了(复制、重扫)下一次读自动重新解析;手改磁盘上的文件要重扫。
+ * <p>线程:读任何线程。技能从库的内存表里解析出来,库变了(复制、重扫)或她的名单变了,下一次读自动重新解析;手改磁盘上的文件要重扫。
  */
 public final class SkillRegistry {
 
@@ -50,85 +50,65 @@ public final class SkillRegistry {
     public static final LibraryKind KIND = LibraryKind.directories("skills", SKILL_FILENAME);
 
     private final Library library;
+    private final Supplier<List<EntryId>> mounted;
 
     private long parsedAt = -1;
-    private Map<String, Parsed> skills = Map.of();
+    private List<EntryId> parsedFor = List.of();
+    private Map<String, SkillInfo> skills = Map.of();
 
-    /** 一个技能连同它在库里的 id。 */
-    private record Parsed(SkillInfo info, EntryId id) {}
-
-    private SkillRegistry(Library library) {
+    private SkillRegistry(Library library, Supplier<List<EntryId>> mounted) {
         this.library = library;
+        this.mounted = mounted;
     }
 
-    /** 主人技能库里的技能。 */
-    public static SkillRegistry at(Library library) {
-        return new SkillRegistry(library);
+    /**
+     * 一只同伴的技能。
+     *
+     * @param library 主人的技能库
+     * @param mounted 她挂着的那几条的 id,每次读现问
+     */
+    public static SkillRegistry of(Library library, Supplier<List<EntryId>> mounted) {
+        return new SkillRegistry(library, mounted);
     }
 
-    /** 库变了就重新解析;解析不了的一条记一笔并跳过。同名时主人自己的({@link EntryId#MINE})优先。 */
-    private synchronized Map<String, Parsed> skills() {
+    /** 库或她的名单变了就重新解析;解析不了的一条记一笔并跳过。 */
+    private synchronized Map<String, SkillInfo> skills() {
         long now = library.version();
-        if (now != parsedAt) {
-            Map<String, Parsed> next = new LinkedHashMap<>();
+        List<EntryId> hers = mounted.get();
+        if (now != parsedAt || !hers.equals(parsedFor)) {
+            Map<String, SkillInfo> next = new LinkedHashMap<>();
+            Map<String, EntryId> from = new LinkedHashMap<>();
             for (Library.Entry entry : library.entries()) {
+                if (!hers.contains(entry.id())) {
+                    continue;
+                }
                 SkillInfo info = read(entry.path());
-                if (info != null && (!next.containsKey(info.name()) || EntryId.MINE.equals(entry.id().namespace()))) {
-                    next.put(info.name(), new Parsed(info, entry.id()));
+                if (info != null && (!next.containsKey(info.name()) || EntryId.MINE.equals(entry.id().namespace())
+                        && !EntryId.MINE.equals(from.get(info.name()).namespace()))) {
+                    next.put(info.name(), info);
+                    from.put(info.name(), entry.id());
                 }
             }
             skills = next;
             parsedAt = now;
+            parsedFor = List.copyOf(hers);
         }
         return skills;
     }
 
-    /** 已知的技能,不论开关:"有没有这个技能"问这里。 */
-    public Optional<SkillInfo> find(String name) {
-        Parsed parsed = skills().get(name);
-        return Optional.ofNullable(parsed == null ? null : parsed.info());
-    }
-
-    /** 开着的技能:对 skill 工具与技能命令,关掉的技能不可见。"能不能用"问这里。 */
+    /** 她用得了的这一个技能,连正文;"能不能用"问这里。 */
     public Optional<SkillInfo> get(String name) {
-        Parsed parsed = skills().get(name);
-        return parsed == null || !library.enabled(parsed.id()) ? Optional.empty() : Optional.of(parsed.info());
-    }
-
-    /** 开着的技能,连正文。没有这一份或被关着,答复是 {@link IllegalArgumentException}。 */
-    public CompletableFuture<SkillInfo> read(String name) {
-        Parsed parsed = skills().get(name);
-        if (parsed == null || !library.enabled(parsed.id())) {
-            return CompletableFuture.failedFuture(new IllegalArgumentException("unknown skill: " + name));
-        }
-        return CompletableFuture.completedFuture(parsed.info());
-    }
-
-    /** 所有已知的技能,含关掉的。 */
-    public Collection<SkillInfo> all() {
-        return skills().values().stream().map(Parsed::info).toList();
+        return Optional.ofNullable(skills().get(name));
     }
 
     /**
-     * 她能用的技能:有描述的(模型对一份什么都不知道的技能挑不出来,同 opencode),玩家没关掉的。系统提示的
-     * 系统提示里的技能表与点错名字时列出的"有哪些"都是这一份。
+     * 她能列出来的技能:有描述的(模型对一份什么都不知道的技能挑不出来,同 opencode)。系统提示里的技能表、点错名字时列出的"有哪些"、
+     * 斜杠命令都是这一份。
      */
     public List<SkillInfo> available() {
         return skills().values().stream()
-                .filter(p -> p.info().description() != null && !p.info().description().isBlank())
-                .filter(p -> library.enabled(p.id()))
-                .map(Parsed::info)
+                .filter(info -> info.description() != null && !info.description().isBlank())
                 .toList();
-    }
-
-    public int size() {
-        return skills().size();
-    }
-
-    /** 这个技能是不是被玩家关着。 */
-    public boolean isDisabled(String name) {
-        Parsed parsed = skills().get(name);
-        return parsed != null && !library.enabled(parsed.id());
     }
 
     /**
@@ -150,19 +130,14 @@ public final class SkillRegistry {
     /**
      * 三级披露:读取技能目录内的一个附属文件(SKILL.md 正文以相对路径引用,模型按需拉取)。
      *
-     * @return 文件文本;技能不存在、路径越界、文件缺失或超限时答复是 IllegalArgumentException
+     * @throws IllegalArgumentException 技能不在她身上、路径越界、文件缺失或超限
      */
-    public CompletableFuture<String> readSupportFile(String skillName, String relPath) {
-        Parsed parsed = skills().get(skillName);
-        if (parsed == null || !library.enabled(parsed.id())) {
-            return CompletableFuture.failedFuture(new IllegalArgumentException("unknown skill: " + skillName));
+    public String readSupportFile(String skillName, String relPath) {
+        SkillInfo skill = skills().get(skillName);
+        if (skill == null) {
+            throw new IllegalArgumentException("unknown skill: " + skillName);
         }
-        try {
-            return CompletableFuture.completedFuture(
-                    SkillFiles.read(parsed.info().location().getParent(), skillName, relPath));
-        } catch (IllegalArgumentException refused) {
-            return CompletableFuture.failedFuture(refused);
-        }
+        return SkillFiles.read(skill.location().getParent(), skillName, relPath);
     }
 
     /** 读一个技能目录的 {@code SKILL.md};读不了或没有 {@code name:} 记一笔并返回 {@code null}。 */

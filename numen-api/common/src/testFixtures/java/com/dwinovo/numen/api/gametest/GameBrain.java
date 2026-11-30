@@ -2,7 +2,6 @@ package com.dwinovo.numen.api.gametest;
 
 import com.dwinovo.numen.api.NumenIo;
 import com.dwinovo.numen.api.agent.inbox.EventQueue;
-import com.dwinovo.numen.api.agent.skill.SkillRegistry;
 import com.dwinovo.numen.api.agent.tool.NumenTool;
 import com.dwinovo.numen.api.agent.tool.ScriptTool;
 import com.dwinovo.numen.api.agent.tool.ToolBook;
@@ -83,7 +82,7 @@ public final class GameBrain {
                 LoopHost made = new LoopHost(new LoopHost.Parts(companion, owner,
                         new Home(dirs.get(companion).resolve("her"), io), main::add, pipe.client(), minds.get(companion),
                         SCRIPT_ONLY, () -> false, () -> EventQueue.DEFAULT_LEVEL, bound -> "a GameTest persona",
-                        hub.library(SkillRegistry.KIND),
+                        hub::library,
                         id -> "owner", "gametest"));
                 made.bind(Slot.PERSONA, new EntryId("my", "gametest"));
                 return made;

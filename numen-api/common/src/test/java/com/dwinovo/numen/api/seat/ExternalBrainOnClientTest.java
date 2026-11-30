@@ -13,7 +13,6 @@ import com.dwinovo.numen.api.agent.loop.ModelRequest;
 import com.dwinovo.numen.api.agent.loop.Program;
 import com.dwinovo.numen.api.agent.provider.AssistantTurn;
 import com.dwinovo.numen.api.agent.provider.Usage;
-import com.dwinovo.numen.api.agent.skill.SkillRegistry;
 import com.dwinovo.numen.api.agent.tool.NumenTool;
 import com.dwinovo.numen.api.agent.tool.ScriptTool;
 import com.dwinovo.numen.api.agent.tool.ToolBook;
@@ -171,7 +170,7 @@ class ExternalBrainOnClientTest {
             LoopHost made = new LoopHost(new LoopHost.Parts(companion, OWNER, new Home(dir.resolve("her"), io),
                     clientMain::add, pipe.client(), model, SCRIPT_ONLY, () -> mode.driving(companion),
                     () -> EventQueue.DEFAULT_LEVEL, bound -> "a test persona",
-                    hub.library(SkillRegistry.KIND), id -> "主人", "test"));
+                    hub::library, id -> "主人", "test"));
             made.bind(com.dwinovo.numen.api.mind.Slot.PERSONA,
                     new com.dwinovo.numen.api.library.EntryId("my", "test"));
             return made;

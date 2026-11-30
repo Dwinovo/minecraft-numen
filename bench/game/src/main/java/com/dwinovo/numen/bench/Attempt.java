@@ -15,7 +15,6 @@ import com.dwinovo.numen.api.owner.Presence;
 import com.dwinovo.numen.api.owner.Replies;
 import com.dwinovo.numen.api.entity.CompanionRegistry;
 import com.dwinovo.numen.api.home.Home;
-import com.dwinovo.numen.api.agent.skill.SkillRegistry;
 import com.dwinovo.numen.api.agent.tool.NumenTool;
 import com.dwinovo.numen.api.agent.tool.ToolBook;
 import com.dwinovo.numen.api.agent.tool.ToolRegistry;
@@ -226,7 +225,7 @@ final class Attempt {
             LoopHost made = new LoopHost(new LoopHost.Parts(companion, ownerId, new Home(home.resolve("her"), io),
                     mail::add, seat, mind, tools, () -> false, () -> EventQueue.DEFAULT_LEVEL,
                     bound -> "You are a test companion.",
-                    hub.library(SkillRegistry.KIND), id -> "Owner", "bench"));
+                    hub::library, id -> "Owner", "bench"));
             made.bind(com.dwinovo.numen.api.mind.Slot.PERSONA, BENCH_PERSONA);
             return made;
         });

@@ -5,7 +5,6 @@ import com.dwinovo.numen.api.agent.inbox.EventQueue;
 import com.dwinovo.numen.api.agent.llm.ConnectionProfile;
 import com.dwinovo.numen.api.agent.llm.ModelCatalog;
 import com.dwinovo.numen.api.agent.llm.ProviderLibrary;
-import com.dwinovo.numen.api.agent.skill.SkillRegistry;
 import com.dwinovo.numen.api.agent.tool.NumenTool;
 import com.dwinovo.numen.api.agent.tool.ScriptTool;
 import com.dwinovo.numen.api.agent.tool.ToolBook;
@@ -126,7 +125,7 @@ final class HeadlessOwner implements AutoCloseable {
             LoopHost made = new LoopHost(new LoopHost.Parts(companion, me, new Home(home.resolve(companion.toString()), io),
                     main, seat, new LlmMind(() -> providers, models), SCRIPT_ONLY, () -> false,
                     () -> EventQueue.DEFAULT_LEVEL, bound -> "You are a test companion.",
-                    hub.library(SkillRegistry.KIND), who -> "", "e2e"));
+                    hub::library, who -> "", "e2e"));
             made.bind(Slot.PROVIDER, profileId);
             made.bind(Slot.PERSONA, new EntryId("my", "e2e"));
             return made;

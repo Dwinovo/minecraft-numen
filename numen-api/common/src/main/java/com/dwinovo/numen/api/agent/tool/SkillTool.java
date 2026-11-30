@@ -8,13 +8,12 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 
 import java.util.List;
-import java.util.concurrent.CompletableFuture;
 import java.util.Map;
 import java.util.stream.Collectors;
 
 /**
  * 装技能的工具,照 Claude Code 的 Skill 工具:她在系统提示里看到一份技能表合用,调它,技能正文就是这次
- * 调用的结果。技能表是这位主人看到的那一份({@link SkillRegistry#of}),工具当场答;外接大脑(MCP)调的是同一个工具。
+ * 调用的结果。技能表是她挂着的那一份({@link SkillRegistry#of}),工具当场答;外接大脑(MCP)调的是同一个工具。
  *
  * <p>正文成型交给 {@link SkillInjection},和主人打斜杠命令进上下文的是同一个样子。技能与附属文件是文件,按输出预算一页一页给
  * ({@link Listing}),和 pi、Claude Code 读文件一样。
@@ -67,9 +66,6 @@ public final class SkillTool implements NumenTool {
         return name == null ? "" : file == null ? name : name + " " + file;
     }
 
-    /**
-     * 随发布的技能的正文在服务端,读它要等座位上的答复,所以结果在答复到了的那一刻才交(工具可以在任何线程上交结果,内核等着)。
-     */
     @Override
     public void invoke(ToolCall call) {
         SkillRegistry registry = call.ctx().skills();
@@ -86,28 +82,25 @@ public final class SkillTool implements NumenTool {
             return;
         }
         String file = text(args, "file");
-        CompletableFuture<String> shown;
-        if (file != null) {
-            shown = registry.readSupportFile(name, file).thenApply(text -> SkillInjection.supportFile(name, file, text));
-        } else if (registry.get(name).isEmpty()) {
+        String shown;
+        if (registry.get(name).isEmpty()) {
             String known = registry.available().stream().map(SkillInfo::name).collect(Collectors.joining(", "));
             call.complete(ToolOutcome.failure("unknown skill: " + name + "; the skills are: "
                     + (known.isEmpty() ? "(none available)" : known)));
             return;
+        } else if (file != null) {
+            try {
+                shown = SkillInjection.supportFile(name, file, registry.readSupportFile(name, file));
+            } catch (IllegalArgumentException refused) {
+                call.complete(ToolOutcome.failure(refused.getMessage()));
+                return;
+            }
         } else {
-            shown = registry.read(name).thenApply(skill -> SkillInjection.body(skill, null));
+            shown = SkillInjection.body(registry.get(name).get(), null);
         }
         JsonElement page = args.get("page");
         int wanted = page == null || page.isJsonNull() ? 1 : page.getAsInt();
-        shown.whenComplete((text, failed) -> {
-            if (failed == null) {
-                call.complete(new Listing(List.of(text.split("\n", -1))).page(wanted));
-            } else {
-                Throwable cause = failed instanceof java.util.concurrent.CompletionException && failed.getCause() != null
-                        ? failed.getCause() : failed;
-                call.complete(ToolOutcome.failure(cause.getMessage()));
-            }
-        });
+        call.complete(new Listing(List.of(shown.split("\n", -1))).page(wanted));
     }
 
     private static String text(JsonObject args, String key) {

@@ -1,7 +1,6 @@
 package com.dwinovo.numen.api.mind;
 
 import com.dwinovo.numen.api.Constants;
-import com.dwinovo.numen.api.agent.skill.SkillRegistry;
 import com.dwinovo.numen.api.library.EntryId;
 import com.dwinovo.numen.api.mind.LlmMind;
 import com.dwinovo.numen.api.home.Home;
@@ -95,7 +94,7 @@ public final class ClientServices {
                     PersonaLibrary.Persona persona = personas.get(bound.toString());
                     return persona == null ? null : persona.text();
                 },
-                machine.library(SkillRegistry.KIND),
+                machine::library,
                 who -> who.equals(player) ? "" : who.toString(),
                 Services.platform().modVersion(Constants.MOD_ID)));
     }

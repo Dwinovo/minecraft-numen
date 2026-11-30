@@ -6,10 +6,12 @@ import com.dwinovo.numen.api.agent.loop.LoopStatus;
 import com.dwinovo.numen.api.agent.provider.Usage;
 import com.dwinovo.numen.api.mind.CompanionState;
 import com.dwinovo.numen.api.mind.Feed;
+import com.dwinovo.numen.api.agent.skill.SkillInfo;
 import com.dwinovo.numen.api.agent.skill.SkillInjection;
 import com.dwinovo.numen.api.owner.OwnerInput;
 import com.dwinovo.numen.api.library.EntryId;
 import com.dwinovo.numen.api.mind.LoopHost;
+import com.dwinovo.numen.api.mind.Mount;
 import com.dwinovo.numen.api.network.NumenNetwork;
 import com.dwinovo.numen.api.network.payload.OwnerInputPayload;
 import com.dwinovo.numen.api.mind.Slot;
@@ -20,7 +22,7 @@ import java.util.function.Consumer;
 
 /**
  * 一只同伴的大脑在界面这头的样子:一个只读视图加一副发话的手。读的东西全是她的大脑发来的({@link Feed}),
- * 照序放进来、不判断不推断;做的事——说话、停止、整理、设目标、换人设——直接交给她的大脑({@link LoopHost}),她的东西都在大脑那里;
+ * 照序放进来、不判断不推断;做的事——说话、停止、整理、设目标、换人设、挂技能——直接交给她的大脑({@link LoopHost}),她的东西都在大脑那里;
  * 只有分享是服务端管的,变成 {@link OwnerInput} 发给服务端,由它判"是不是你的、现在能不能"。
  *
  * <p>事件放进模型之后原样转给 {@code effects}(气泡、聊天栏、语音、提示条这些画的和听的),模型和它们之间没有别的口。
@@ -198,13 +200,21 @@ public final class CompanionView {
         return host.submitPrompt(text);
     }
 
-    /** 一条技能命令:{@code echo} 是主人打的原文;技能的正文向她的技能库(随发布的向服务端)取到了再交给大脑。 */
-    public void submitSkill(String echo, String skill, String args) {
-        host.skills().read(skill).whenComplete((info, failed) -> onClientThread(() -> {
-            if (failed == null) {
-                host.submitCommand(echo, SkillInjection.body(info, args));
-            }
-        }));
+    /**
+     * 一条技能命令:{@code echo} 是主人打的原文;技能的正文从她挂着的技能里取,交给大脑。
+     *
+     * @return 她身上有这个技能
+     */
+    public boolean submitSkill(String echo, String skill, String args) {
+        return host.skills().get(skill).map(info -> {
+            host.submitCommand(echo, SkillInjection.body(info, args));
+            return true;
+        }).orElse(false);
+    }
+
+    /** 她用得了的技能(挂着的、库里有的、有说明的),给命令补全与面板;大脑不在这台电脑上(分享来的)是空的。 */
+    public List<SkillInfo> skills() {
+        return host == null ? List.of() : host.skills().available();
     }
 
     /** 能不能整理的判据在大脑、随状态给;不能就当场回理由,能就排上。{@code focus} 是摘要要特别留意的,没有传空串。 */
@@ -262,6 +272,21 @@ public final class CompanionView {
         host.setThinking(level);
     }
 
+    /** 这一种她挂着哪几条(库里找不到的也在名单上)。 */
+    public List<EntryId> mounted(Mount mount) {
+        return state.mounted(mount);
+    }
+
+    /** 给她挂上或卸下一条:改她的名单,别的不动。 */
+    public void mount(Mount mount, EntryId id, boolean on) {
+        List<EntryId> next = new java.util.ArrayList<>(host.mounted(mount));
+        next.remove(id);
+        if (on) {
+            next.add(id);
+        }
+        host.mount(mount, next);
+    }
+
     /** 换她的一项绑定(档案、人设、声线);{@code null} = 不绑。条目要在主人的库里。 */
     public void bind(Slot slot, String entryId) {
         EntryId id = entryId == null ? null : EntryId.parse(entryId);
@@ -269,9 +294,5 @@ public final class CompanionView {
             return;
         }
         host.bind(slot, id);
-    }
-
-    private static void onClientThread(Runnable task) {
-        net.minecraft.client.Minecraft.getInstance().execute(task);
     }
 }

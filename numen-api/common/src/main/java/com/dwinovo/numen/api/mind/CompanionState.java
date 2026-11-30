@@ -32,6 +32,7 @@ import java.util.Map;
  * @param clearProblem    现在不能清空的理由;{@code null} = 能
  * @param messages        她此刻的上下文里有几条消息
  * @param bindings        她绑着的那几项(档案、人设、声线)各是哪一条;没绑的不在表里。声线由客户端据此朗读
+ * @param mounted         她挂着的那几种各是哪几条(技能);界面据此画开关,库里找不到的标缺失
  * @param thinking        她的思考档位(她自己的,界面据此点亮档位点)
  * @param skinId          她穿着的皮肤(签名缓存里的引用);默认皮肤是 {@code null}
  */
@@ -39,7 +40,7 @@ public record CompanionState(Phase phase, Hold hold, Cause holdReason, boolean b
                              LoopStatus.Doing activity, double compactProgress, List<EventQueue.Preview> queued,
                              String compactProblem, String clearProblem, JsonObject goal,
                              long totalTokens, Usage usageSum, Usage usageLast, long wastedTokens, int wasteCount,
-                             int contextPercent, int window, Map<Slot, EntryId> bindings,
+                             int contextPercent, int window, Map<Slot, EntryId> bindings, Map<Mount, List<EntryId>> mounted,
                              ThinkingLevel thinking, String skinId, String conversation, List<String> outstanding, int messages) {
 
     public CompanionState {
@@ -48,6 +49,9 @@ public record CompanionState(Phase phase, Hold hold, Cause holdReason, boolean b
         EnumMap<Slot, EntryId> copy = new EnumMap<>(Slot.class);
         copy.putAll(bindings);
         bindings = Collections.unmodifiableMap(copy);
+        EnumMap<Mount, List<EntryId>> lists = new EnumMap<>(Mount.class);
+        mounted.forEach((mount, ids) -> lists.put(mount, List.copyOf(ids)));
+        mounted = Collections.unmodifiableMap(lists);
     }
 
     /** 这一项绑着哪一条;没绑是 {@code null}。 */
@@ -55,10 +59,15 @@ public record CompanionState(Phase phase, Hold hold, Cause holdReason, boolean b
         return bindings.get(slot);
     }
 
+    /** 这一种挂着哪几条;还没听说过是空表。 */
+    public List<EntryId> mounted(Mount mount) {
+        return mounted.getOrDefault(mount, List.of());
+    }
+
     /** 还没听说过她的任何事时的样子:闲着,什么都没排,没有目标。 */
     public static CompanionState idle() {
         return new CompanionState(null, null, null, false, null, 0.0, List.of(), null, null, null, 0, Usage.ZERO,
-                Usage.ZERO, 0, 0, 0, 0, Map.of(), ThinkingLevel.AUTO, null, null, List.of(), 0);
+                Usage.ZERO, 0, 0, 0, 0, Map.of(), Map.of(), ThinkingLevel.AUTO, null, null, List.of(), 0);
     }
 
     /** 停止键此刻有东西可停:在干活,或者排着主人的指令。 */
@@ -108,6 +117,9 @@ public record CompanionState(Phase phase, Hold hold, Cause holdReason, boolean b
         JsonObject bound = new JsonObject();
         bindings.forEach((slot, id) -> bound.addProperty(slot.wire(), id.toString()));
         o.add("bindings", bound);
+        JsonObject mounts = new JsonObject();
+        mounted.forEach((mount, ids) -> mounts.add(mount.wire(), strings(ids.stream().map(EntryId::toString).toList())));
+        o.add("mounted", mounts);
         o.addProperty("thinking", thinking.id());
         put(o, "skinId", skinId);
         put(o, "conversation", conversation);
@@ -138,7 +150,7 @@ public record CompanionState(Phase phase, Hold hold, Cause holdReason, boolean b
                 o.get("goal") instanceof JsonObject g ? g : null,
                 longOf(o, "totalTokens"), usage(o.getAsJsonObject("usageSum")), usage(o.getAsJsonObject("usageLast")),
                 longOf(o, "wastedTokens"), (int) longOf(o, "wasteCount"), (int) longOf(o, "contextPercent"),
-                (int) longOf(o, "window"), bindings(o.get("bindings")),
+                (int) longOf(o, "window"), bindings(o.get("bindings")), mounted(o.get("mounted")),
                 ThinkingLevel.byId(string(o, "thinking")), string(o, "skinId"), string(o, "conversation"),
                 list(o.get("outstanding")), (int) longOf(o, "messages"));
     }
@@ -152,6 +164,19 @@ public record CompanionState(Phase phase, Hold hold, Cause holdReason, boolean b
                 EntryId id = all.has(slot.wire()) ? EntryId.parse(string(all, slot.wire())) : null;
                 if (id != null) {
                     out.put(slot, id);
+                }
+            }
+        }
+        return out;
+    }
+
+    private static Map<Mount, List<EntryId>> mounted(JsonElement el) {
+        Map<Mount, List<EntryId>> out = new EnumMap<>(Mount.class);
+        if (el instanceof JsonObject all) {
+            for (Mount mount : Mount.values()) {
+                if (all.has(mount.wire())) {
+                    out.put(mount, list(all.get(mount.wire())).stream().map(EntryId::parse)
+                            .filter(java.util.Objects::nonNull).toList());
                 }
             }
         }
