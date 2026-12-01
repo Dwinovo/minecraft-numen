@@ -148,6 +148,14 @@ class TranscriptTest {
         assertFalse(transcript.click(frame, 10, TOP + 5), "nothing to open");
     }
 
+    /** 转圈图标按墙上钟的时刻转:一帧过去就转过一截,一圈 800 毫秒。 */
+    @Test
+    void theSpinnerTurnsFromOneFrameToTheNextOnTheWallClock() {
+        long wall = 1_796_100_000_000L;
+        assertEquals(7.2f, ProcessBlock.spin(wall + 16) - ProcessBlock.spin(wall), 0.01f);
+        assertEquals(ProcessBlock.spin(wall), ProcessBlock.spin(wall + 800), 0.01f);
+    }
+
     /** 她开口了,等模型的那一行不在对话里了:它在原地淡出,淡完就没了。 */
     @Test
     void aProcessLineThatLeavesFadesOutWhereItWas() {

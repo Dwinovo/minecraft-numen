@@ -41,6 +41,8 @@ final class ProcessBlock {
     private static final int RECEIPT_TOP = 1, RECEIPT_BOTTOM = 4, RECEIPT_PAD_V = 4, RECEIPT_PAD_H = 6;
     /** "思考中"的高光扫过一遍用多久。 */
     private static final int SHIMMER_MS = 1400;
+    /** 转圈图标转一圈用多久。 */
+    private static final int SPIN_MS = 800;
 
     /** 步骤线上排好的一步:{@code y} 离步骤区顶多远;{@code h} 含点开的回执此刻露出的高度。 */
     private static final class Row {
@@ -279,7 +281,7 @@ final class ProcessBlock {
             float d = 10 * v.scale();
             int color = v.name().equals("x") ? pal.err() : pal.text2();
             s.drawIcon(v.name(), cx + 3 + (10 - d) / 2f, iconY + (10 - d) / 2f, d, PanelPalette.fade(color, v.opacity()),
-                    v.name().equals("spinner") ? now * 360f / 800f : 0f);
+                    v.name().equals("spinner") ? spin(now) : 0f);
         }
         // 说明:在跑的那句与收起后的那句各是一层,淡入淡出、往下偏一点再回来(.tr-sum>span)
         int ty = NumenStyle.textTop(y, HEAD_H);
@@ -301,6 +303,14 @@ final class ProcessBlock {
         }
         if (!h.clock().isEmpty()) s.drawText(h.clock(), tx + s.textWidth(lab) + 4, ty, pal.text3(), false);
         if (foldable) s.drawIcon("right", chevX, iconY, 10, pal.text3(), 90f * p.open);
+    }
+
+    /**
+     * 转圈图标此刻转到几度。先对一圈的时长取余再换成角度:时刻是墙上钟的毫秒数,整个换成浮点后一格就是两分多钟,
+     * 一帧一帧的那几度落不进去。
+     */
+    static float spin(long now) {
+        return (now % SPIN_MS) * 360f / SPIN_MS;
     }
 
     /** 一段字,一道高光从左扫到右:每个字在 {@code base} 与 {@code hi} 之间按离高光多远取色。 */
@@ -351,7 +361,7 @@ final class ProcessBlock {
             float d = 10 * v.scale();
             int color = v.name().equals("spinner") ? pal.accent() : v.name().equals("x") ? pal.err() : pal.ok();
             s.drawIcon(v.name(), x + (10 - d) / 2f, y + 2 + (10 - d) / 2f, d, PanelPalette.fade(color, v.opacity()),
-                    v.name().equals("spinner") ? now * 360f / 800f : 0f);
+                    v.name().equals("spinner") ? spin(now) : 0f);
         }
         int ty = NumenStyle.textTop(y, STEP_H);
         s.drawText(r.line, x + ICON_W, ty, st.failed() ? pal.err() : pal.text(), false);
