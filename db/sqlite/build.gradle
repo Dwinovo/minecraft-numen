@@ -65,13 +65,16 @@ dependencies {
 
 // 驱动 jar 整棵解开成资源(SqliteBackend 里的 ROOT 与这里的目录同名)。
 // 模块描述符、多版本目录、原生镜像的描述与 ServiceLoader 登记都不要:驱动由 SqliteBackend 直接实例化,jar 里没有别的东西读它们。
+// META-INF/maven 下只留 pom.properties:SQLiteJDBCLoader 的 VersionHolder 从 /META-INF/maven/org.xerial/sqlite-jdbc/pom.properties 读 version
+// (读不到才退到同目录的 VERSION,有 pom.properties 就不会读它),原生库的文件名 sqlite-<版本>-<随机>-<库名> 与启动时清掉上次留下的旧库
+// (只清名字以 sqlite-<版本> 开头的)都按这个版本走;缺了它版本是 unknown,文件名与清理就和原样的驱动不一样。其余(pom.xml、LICENSE*、VERSION)没有谁读。
 // 协议文本也不收在这棵树里:随发行 jar 走的是 licenses/ 下的那一份(META-INF/third-party,见 licenses/THIRD-PARTY.txt)。
 def driverTree = tasks.register('driverTree', Sync) {
     into layout.buildDirectory.dir('driver-tree')
     into('META-INF/numen-sqlite-jdbc') {
         from({ zipTree(configurations.sqliteJdbc.singleFile) }) {
             exclude 'META-INF/MANIFEST.MF', 'META-INF/versions/**', 'META-INF/native-image/**', 'META-INF/services/**',
-                    'META-INF/maven/**', 'module-info.class'
+                    'META-INF/maven/**/pom.xml', 'META-INF/maven/**/LICENSE*', 'META-INF/maven/**/VERSION', 'module-info.class'
             // 类文件改后缀:它们在资源树里,不能被模组加载器当成本模组的类
             rename(/(.+)\.class/, '$1.classdata')
         }
