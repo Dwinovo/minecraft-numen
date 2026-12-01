@@ -1,6 +1,7 @@
 package com.dwinovo.numen.api.records;
 
 import com.dwinovo.numen.api.db.Engine;
+import com.dwinovo.numen.api.db.TestDb;
 import com.dwinovo.numen.api.records.StreamBook.NewRow;
 import com.dwinovo.numen.api.records.StreamBook.Row;
 import com.dwinovo.numen.api.records.StreamBook.SessionInfo;
@@ -13,7 +14,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
-import static com.dwinovo.numen.api.records.TestDb.assertFailsWith;
+import static com.dwinovo.numen.api.db.TestDb.assertFailsWith;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 class StreamBookTest {
