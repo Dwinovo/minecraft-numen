@@ -85,13 +85,41 @@ class CompactorTest {
 
         /** 重进游戏读回的上下文。 */
         List<ConvoState.Msg> reopened() {
-            Rows.Opening opening = Rows.open(current());
+            Rows.Opening opening = open(current());
             return Rows.replay(opening.rows(), opening.last()).context();
         }
 
         List<ConvoState.Msg> shown() {
             return Rows.lines(current()).stream().map(Rows.Line::msg).toList();
         }
+    }
+
+    /** 和服务端打开会话时问的是同样几件事(最后一条边界、它指着的保留段、最后一次设定目标起的状态行),只是在一张表上问。 */
+    static Rows.Opening open(List<JsonObject> all) {
+        int boundary = -1;
+        int set = -1;
+        for (int i = 0; i < all.size(); i++) {
+            String mark = Rows.markOf(all.get(i));
+            if (Rows.MARK_BOUNDARY.equals(mark)) {
+                boundary = i;
+            } else if (Rows.MARK_GOAL_SET.equals(mark)) {
+                set = i;
+            }
+        }
+        List<JsonObject> preserved = List.of();
+        Rows.Segment segment = boundary < 0 ? null : Rows.segmentOf(all.get(boundary));
+        if (segment != null) {
+            List<JsonObject> found = Rows.preserved(all.subList(0, boundary), segment);
+            preserved = found == null ? List.of() : found;
+        }
+        List<JsonObject> later = new ArrayList<>();
+        for (int i = set + 1; set >= 0 && i < all.size(); i++) {
+            if (Rows.MARK_GOAL.equals(Rows.markOf(all.get(i)))) {
+                later.add(all.get(i));
+            }
+        }
+        List<JsonObject> tail = boundary < 0 ? all : all.subList(boundary, all.size());
+        return Rows.opening(tail, boundary >= 0, preserved, Rows.goalRows(set < 0 ? null : all.get(set), later));
     }
 
     /** 和游戏里一样接线:历史里的每条消息同时写进对话记录(整理的"保留"指向的就是记录里这些行)。 */
@@ -268,7 +296,7 @@ class CompactorTest {
         assertTrue(convo.snapshot().isEmpty());
         assertEquals(2, record.conversations.size(), "清空开了一个新的会话");
         assertEquals(List.of(new ConvoState.Msg.User("你好")),
-                Rows.replay(Rows.open(record.conversations.get(0)).rows(), null).context(), "旧的一份一个字不删");
+                Rows.replay(open(record.conversations.get(0)).rows(), null).context(), "旧的一份一个字不删");
         assertTrue(record.reopened().isEmpty(), "模型那一侧从白纸开始");
     }
 

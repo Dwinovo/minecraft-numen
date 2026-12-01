@@ -33,8 +33,36 @@ class RowsTest {
         return rows;
     }
 
+    /** 和服务端打开会话时问的是同样几件事(最后一条边界、它指着的保留段、最后一次设定目标起的状态行),只是在一张表上问。 */
+    static Rows.Opening open(List<JsonObject> all) {
+        int boundary = -1;
+        int set = -1;
+        for (int i = 0; i < all.size(); i++) {
+            String mark = Rows.markOf(all.get(i));
+            if (Rows.MARK_BOUNDARY.equals(mark)) {
+                boundary = i;
+            } else if (Rows.MARK_GOAL_SET.equals(mark)) {
+                set = i;
+            }
+        }
+        List<JsonObject> preserved = List.of();
+        Rows.Segment segment = boundary < 0 ? null : Rows.segmentOf(all.get(boundary));
+        if (segment != null) {
+            List<JsonObject> found = Rows.preserved(all.subList(0, boundary), segment);
+            preserved = found == null ? List.of() : found;
+        }
+        List<JsonObject> later = new ArrayList<>();
+        for (int i = set + 1; set >= 0 && i < all.size(); i++) {
+            if (Rows.MARK_GOAL.equals(Rows.markOf(all.get(i)))) {
+                later.add(all.get(i));
+            }
+        }
+        List<JsonObject> tail = boundary < 0 ? all : all.subList(boundary, all.size());
+        return Rows.opening(tail, boundary >= 0, preserved, Rows.goalRows(set < 0 ? null : all.get(set), later));
+    }
+
     private static List<ConvoState.Msg> context(List<JsonObject> rows) {
-        Rows.Opening opening = Rows.open(rows);
+        Rows.Opening opening = open(rows);
         return Rows.replay(opening.rows(), opening.last()).context();
     }
 
@@ -119,7 +147,7 @@ class RowsTest {
         ConvoState.Msg later = new ConvoState.Msg.User("<query>后来</query>");
         rows.addAll(writer.write(later, NONE));
 
-        Rows.Opening opening = Rows.open(rows);
+        Rows.Opening opening = open(rows);
 
         assertEquals(List.of(new ConvoState.Msg.User("[摘要]"), USER, REPLY, later),
                 Rows.replay(opening.rows(), opening.last()).context(), "summary, the kept tail, then the new rows");
@@ -135,7 +163,7 @@ class RowsTest {
     @Test
     void aWriterThatAdoptsAReplayContinuesTheChainAndKnowsWhatItCanKeep() {
         List<JsonObject> rows = write(new Rows.Writer("1.0"), USER, CALL, RESULT);
-        Rows.Opening opening = Rows.open(rows);
+        Rows.Opening opening = open(rows);
 
         Rows.Writer second = new Rows.Writer("1.0");
         second.adopt(Rows.replay(opening.rows(), opening.last()));
@@ -155,7 +183,7 @@ class RowsTest {
         rows.add(writer.attach(Rows.GOAL_STATUS, goal("挖铁", false, "还差 30 个", false), NONE));
         rows.add(writer.attach(Rows.PERSONA_CHANGED, new JsonObject(), NONE));
 
-        Rows.Opening opening = Rows.open(rows);
+        Rows.Opening opening = open(rows);
         Rows.Goal goal = Rows.goal(opening.goal());
 
         assertEquals(List.of(USER), Rows.replay(opening.rows(), opening.last()).context());
@@ -165,7 +193,7 @@ class RowsTest {
         assertEquals(new ConvoState.Msg.User(Rows.PERSONA_DIVIDER), Rows.lines(rows).getLast().msg());
 
         rows.add(writer.attach(Rows.GOAL_STATUS, goal("挖铁", true, null, true), NONE));
-        assertNull(Rows.goal(Rows.open(rows).goal()), "a cleared goal is no goal");
+        assertNull(Rows.goal(open(rows).goal()), "a cleared goal is no goal");
     }
 
     @Test
@@ -175,7 +203,7 @@ class RowsTest {
         rows.add(writer.attach(Rows.GOAL_STATUS, goal("挖铁", false, null, true), NONE));
         rows.addAll(writer.compact("[摘要]", 0, null, NONE));
 
-        assertEquals("挖铁", Rows.goal(Rows.open(rows).goal()).condition());
+        assertEquals("挖铁", Rows.goal(open(rows).goal()).condition());
     }
 
     @Test
@@ -190,7 +218,7 @@ class RowsTest {
 
         assertEquals(List.of(USER, REPLY), context(rows));
         assertEquals(List.of(USER, REPLY), shown(rows));
-        assertEquals(3, Rows.open(rows).rows().size(), "nothing is dropped from what is handed over");
+        assertEquals(3, open(rows).rows().size(), "nothing is dropped from what is handed over");
     }
 
     @Test

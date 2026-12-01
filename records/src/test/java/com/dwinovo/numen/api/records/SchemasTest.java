@@ -18,9 +18,9 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 class SchemasTest {
 
     private static final List<Schema> ALL = List.of(
-            StreamBook.SCHEMA, MemoryBook.SCHEMA, QueueBook.SCHEMA, TimerBook.SCHEMA);
+            StreamBook.schema(tx -> { }), MemoryBook.SCHEMA, QueueBook.SCHEMA, TimerBook.SCHEMA);
 
-    private static final Map<String, Integer> EXPECTED = Map.of("stream", 1, "memory", 1, "queue", 1, "timers", 1);
+    private static final Map<String, Integer> EXPECTED = Map.of("stream", 2, "memory", 1, "queue", 1, "timers", 1);
 
     @ParameterizedTest
     @EnumSource(Engine.class)

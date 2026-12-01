@@ -41,7 +41,7 @@ class StreamBookTest {
     @ParameterizedTest
     @EnumSource(Engine.class)
     void seqIsContiguousFromOneAndAppendsContinueTheCounting(Engine engine, @TempDir Path dir) throws Exception {
-        try (TestDb db = new TestDb(engine, dir, StreamBook.SCHEMA)) {
+        try (TestDb db = new TestDb(engine, dir, StreamBook.schema(tx -> { }))) {
             db.run(tx -> StreamBook.begin(tx, ALICE, "s1", 1));
             assertEquals(0L, (long) db.read(r -> StreamBook.lastSeq(r, "s1")));
             assertEquals(1L, (long) db.write(tx -> StreamBook.append(tx, "s1", rows(3))));
@@ -56,7 +56,7 @@ class StreamBookTest {
     @ParameterizedTest
     @EnumSource(Engine.class)
     void sessionsAreIndependentAndCurrentFollowsTheLatestBegin(Engine engine, @TempDir Path dir) throws Exception {
-        try (TestDb db = new TestDb(engine, dir, StreamBook.SCHEMA)) {
+        try (TestDb db = new TestDb(engine, dir, StreamBook.schema(tx -> { }))) {
             assertEquals(Optional.empty(), db.read(r -> StreamBook.current(r, ALICE)));
             db.run(tx -> StreamBook.begin(tx, ALICE, "s1", 10));
             db.write(tx -> StreamBook.append(tx, "s1", rows(2)));
@@ -72,7 +72,7 @@ class StreamBookTest {
     @ParameterizedTest
     @EnumSource(Engine.class)
     void misuseIsRejectedAndLeavesNothingBehind(Engine engine, @TempDir Path dir) throws Exception {
-        try (TestDb db = new TestDb(engine, dir, StreamBook.SCHEMA)) {
+        try (TestDb db = new TestDb(engine, dir, StreamBook.schema(tx -> { }))) {
             db.run(tx -> StreamBook.begin(tx, ALICE, "s1", 1));
             assertFailsWith(IllegalArgumentException.class, () -> db.run(tx -> StreamBook.begin(tx, BOB, "s1", 2)));
             assertFailsWith(IllegalArgumentException.class, () -> db.write(tx -> StreamBook.append(tx, "nope", rows(1))));
@@ -85,7 +85,7 @@ class StreamBookTest {
     @ParameterizedTest
     @EnumSource(Engine.class)
     void rangeAndPagingHonourLimitsAndEnds(Engine engine, @TempDir Path dir) throws Exception {
-        try (TestDb db = new TestDb(engine, dir, StreamBook.SCHEMA)) {
+        try (TestDb db = new TestDb(engine, dir, StreamBook.schema(tx -> { }))) {
             db.run(tx -> StreamBook.begin(tx, ALICE, "s1", 1));
             db.write(tx -> StreamBook.append(tx, "s1", rows(10)));
             assertEquals(List.of(4L, 5L, 6L), seqs(db.read(r -> StreamBook.from(r, "s1", 4, 3))));
@@ -104,7 +104,7 @@ class StreamBookTest {
     @ParameterizedTest
     @EnumSource(Engine.class)
     void marksFindTheRowsTheyWereGivenTo(Engine engine, @TempDir Path dir) throws Exception {
-        try (TestDb db = new TestDb(engine, dir, StreamBook.SCHEMA)) {
+        try (TestDb db = new TestDb(engine, dir, StreamBook.schema(tx -> { }))) {
             db.run(tx -> StreamBook.begin(tx, ALICE, "s1", 1));
             db.run(tx -> StreamBook.begin(tx, ALICE, "s2", 2));
             db.write(tx -> StreamBook.append(tx, "s1", List.of(
@@ -122,7 +122,7 @@ class StreamBookTest {
     @ParameterizedTest
     @EnumSource(Engine.class)
     void forgetRemovesOnlyThatCompanionAndDataSurvivesReopen(Engine engine, @TempDir Path dir) throws Exception {
-        try (TestDb db = new TestDb(engine, dir, StreamBook.SCHEMA)) {
+        try (TestDb db = new TestDb(engine, dir, StreamBook.schema(tx -> { }))) {
             db.run(tx -> StreamBook.begin(tx, ALICE, "a1", 1));
             db.run(tx -> StreamBook.begin(tx, BOB, "b1", 2));
             db.write(tx -> StreamBook.append(tx, "a1", rows(3)));

@@ -25,7 +25,8 @@ public final class StreamBook {
     /** 部件名,版本表按它记。 */
     public static final String COMPONENT = "stream";
 
-    public static final Schema SCHEMA = new Schema(COMPONENT, List.of(Step.sql(
+    /** 第一步:建表。 */
+    private static final Step TABLES = Step.sql(
             "CREATE TABLE IF NOT EXISTS stream_sessions ("
                     + "id VARCHAR(64) PRIMARY KEY, companion VARCHAR(64) NOT NULL, started_at BIGINT NOT NULL)",
             "CREATE INDEX IF NOT EXISTS stream_sessions_by_companion ON stream_sessions (companion)",
@@ -34,7 +35,15 @@ public final class StreamBook {
             "CREATE TABLE IF NOT EXISTS stream_rows ("
                     + "session VARCHAR(64) NOT NULL, seq BIGINT NOT NULL, ts BIGINT NOT NULL, type VARCHAR(64) NOT NULL, "
                     + "mark VARCHAR(64), body TEXT NOT NULL, PRIMARY KEY (session, seq))",
-            "CREATE INDEX IF NOT EXISTS stream_rows_by_mark ON stream_rows (session, mark, seq)")));
+            "CREATE INDEX IF NOT EXISTS stream_rows_by_mark ON stream_rows (session, mark, seq)");
+
+    /**
+     * 本账的部件:建表一步,接着是 {@code legacyImport}——表第一次建好之后只跑一次的那一步,把数据库之前的数据带进来。
+     * 步骤的顺序归本账,{@code legacyImport} 认识什么文件本账不知道。
+     */
+    public static Schema schema(Step legacyImport) {
+        return new Schema(COMPONENT, List.of(TABLES, legacyImport));
+    }
 
     /** 一个会话。 */
     public record SessionInfo(String id, long startedAt) {

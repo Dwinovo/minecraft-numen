@@ -370,22 +370,103 @@ public final class Rows {
                 last.has("reason") ? string(last, "reason") : null);
     }
 
-    /** 从整份记录(物理顺序)算出打开这个会话要给脑子的东西。 */
-    public static Opening open(List<JsonObject> all) {
-        int boundary = -1;
-        for (int i = 0; i < all.size(); i++) {
-            if (SYSTEM.equals(string(all.get(i), "type")) && COMPACT_BOUNDARY.equals(string(all.get(i), "subtype"))) {
-                boundary = i;
+    // ---- 打开会话:找这几处行的标签,与按它们找到的行怎么拼 ----
+
+    /** 整理的边界行的标签。 */
+    public static final String MARK_BOUNDARY = "compact_boundary";
+    /** 设定一个目标({@code sentinel} 且没达成)的那一行的标签。 */
+    public static final String MARK_GOAL_SET = "goal_set";
+    /** 目标的其余状态行(评估员的判定、达成、清除)的标签。 */
+    public static final String MARK_GOAL = "goal";
+
+    /**
+     * 这一行落进存储时贴什么标签:存储靠标签不读整个会话就能找到打开会话要的几行({@link #opening}),不赋予它含义。
+     * 不是那几种行是 {@code null}。
+     */
+    public static String markOf(JsonObject row) {
+        if (SYSTEM.equals(string(row, "type")) && COMPACT_BOUNDARY.equals(string(row, "subtype"))) {
+            return MARK_BOUNDARY;
+        }
+        if (ATTACHMENT.equals(string(row, "type")) && row.get("attachment") instanceof JsonObject a
+                && GOAL_STATUS.equals(string(a, "type"))) {
+            return bool(a, "sentinel") && !bool(a, "met") ? MARK_GOAL_SET : MARK_GOAL;
+        }
+        return null;
+    }
+
+    /** 这一行写下的时刻(毫秒);读不出是 0。 */
+    public static long timeOf(JsonObject row) {
+        return millis(row);
+    }
+
+    /** 这一行的 uuid;没有是空串。 */
+    public static String uuidOf(JsonObject row) {
+        return string(row, "uuid");
+    }
+
+    /** 整理边界指着的原文保留的那一段:第一行与最后一行的 uuid。 */
+    public record Segment(String head, String tail) {}
+
+    /** 边界行指着的原文保留的那一段;没有保留(整理时一条没留)是 {@code null}。 */
+    public static Segment segmentOf(JsonObject boundary) {
+        return boundary.get("compactMetadata") instanceof JsonObject m && m.get("preservedSegment") instanceof JsonObject p
+                ? new Segment(string(p, "headUuid"), string(p, "tailUuid")) : null;
+    }
+
+    /**
+     * {@code segment} 在 {@code rows}(物理顺序,只会更早的那些行里的一段)里的那几行,头尾都含;头或尾不在里面是 {@code null}
+     * (调用方可以再往更早的行里找)。
+     */
+    public static List<JsonObject> preserved(List<JsonObject> rows, Segment segment) {
+        int tail = -1;
+        for (int i = rows.size() - 1; i >= 0; i--) {
+            if (uuidOf(rows.get(i)).equals(segment.tail())) {
+                tail = i;
+                break;
             }
         }
+        for (int i = tail; i >= 0; i--) {
+            if (uuidOf(rows.get(i)).equals(segment.head())) {
+                return List.copyOf(rows.subList(i, tail + 1));
+            }
+        }
+        return null;
+    }
+
+    /**
+     * 当前目标从设定起的 {@code goal_status} 行,按先后。{@code set} 是最后一条 {@link #MARK_GOAL_SET} 行,{@code later} 是它之后
+     * 所有 {@link #MARK_GOAL} 行;没有设定过、或它之后有一条达成了(目标不受整理影响,文件从不删改),就没有目标。
+     */
+    public static List<JsonObject> goalRows(JsonObject set, List<JsonObject> later) {
+        if (set == null) {
+            return List.of();
+        }
+        for (JsonObject row : later) {
+            if (row.get("attachment") instanceof JsonObject a && bool(a, "met")) {
+                return List.of();
+            }
+        }
+        List<JsonObject> out = new ArrayList<>();
+        out.add(set);
+        out.addAll(later);
+        return List.copyOf(out);
+    }
+
+    /**
+     * 拼出打开一个会话要给脑子的东西。
+     *
+     * @param tail      边界行起到最后的全部行(物理顺序);没有边界就是整份记录
+     * @param boundary  {@code tail} 是不是从一条整理边界起的
+     * @param preserved 边界指着的原文保留的那几行(物理顺序,它们在记录里排在边界前面);没有是空表
+     * @param goal      {@link #goalRows} 的结果
+     */
+    public static Opening opening(List<JsonObject> tail, boolean boundary, List<JsonObject> preserved, List<JsonObject> goal) {
         List<JsonObject> rows = new ArrayList<>();
-        if (boundary < 0) {
-            rows.addAll(all);
+        if (!boundary) {
+            rows.addAll(tail);
         } else {
-            rows.add(all.get(boundary));
-            JsonObject segment = all.get(boundary).get("compactMetadata") instanceof JsonObject m
-                    && m.get("preservedSegment") instanceof JsonObject p ? p : null;
-            List<JsonObject> after = all.subList(boundary + 1, all.size());
+            rows.add(tail.getFirst());
+            List<JsonObject> after = tail.subList(1, tail.size());
             int summary = 0;
             while (summary < after.size() && !bool(after.get(summary), "isCompactSummary")) {
                 summary++;
@@ -393,40 +474,14 @@ public final class Rows {
             if (summary < after.size()) {
                 rows.add(after.get(summary));
             }
-            if (segment != null) {
-                boolean inside = false;
-                for (JsonObject row : all.subList(0, boundary)) {
-                    inside |= string(row, "uuid").equals(string(segment, "headUuid"));
-                    if (inside) {
-                        rows.add(row);
-                    }
-                    if (string(row, "uuid").equals(string(segment, "tailUuid"))) {
-                        break;
-                    }
-                }
-            }
+            rows.addAll(preserved);
             for (int i = 0; i < after.size(); i++) {
                 if (i != summary) {
                     rows.add(after.get(i));
                 }
             }
         }
-        List<JsonObject> goal = new ArrayList<>();
-        for (JsonObject row : all) {
-            if (!ATTACHMENT.equals(string(row, "type")) || !(row.get("attachment") instanceof JsonObject a)
-                    || !GOAL_STATUS.equals(string(a, "type"))) {
-                continue;
-            }
-            if (bool(a, "met")) {
-                goal.clear();
-            } else if (bool(a, "sentinel")) {
-                goal.clear();
-                goal.add(row);
-            } else if (!goal.isEmpty()) {
-                goal.add(row);
-            }
-        }
-        return new Opening(List.copyOf(rows), all.isEmpty() ? null : string(all.getLast(), "uuid"), List.copyOf(goal));
+        return new Opening(List.copyOf(rows), tail.isEmpty() ? null : string(tail.getLast(), "uuid"), List.copyOf(goal));
     }
 
     /** 读出来的一项:一条消息(或一个记号)和它占的行。 */
