@@ -5,6 +5,7 @@ import com.dwinovo.numen.api.db.Rows;
 import com.dwinovo.numen.api.db.Schema;
 import com.dwinovo.numen.api.db.Step;
 import com.dwinovo.numen.api.db.Tx;
+import com.dwinovo.numen.api.db.Upsert;
 
 import java.util.List;
 import java.util.OptionalLong;

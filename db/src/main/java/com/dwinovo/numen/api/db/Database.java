@@ -211,11 +211,8 @@ public final class Database {
                 row -> Map.entry(row.getString("component"), row.getInt("version"))));
     }
 
-    /** 更新版本;没有这一行(第一步)就插入。写只有车道这一条,所以"先改后插"之间没有别人。 */
     private static void recordVersion(Tx tx, String component, int version) {
-        if (tx.update("UPDATE " + VERSION_TABLE + " SET version = ? WHERE component = ?", version, component) == 0) {
-            tx.update("INSERT INTO " + VERSION_TABLE + " (component, version) VALUES (?, ?)", component, version);
-        }
+        Upsert.into(VERSION_TABLE).key("component", component).set("version", version).apply(tx);
     }
 
     /** 开库失败:把已经连上的连接关掉,关不掉的原因附在失败上。 */
