@@ -56,6 +56,9 @@ dependencies {
     // SQLite 是发出去的那个后端(自己带驱动);H2 只在测试里。
     testFixturesApi project(':db:sqlite')
     testFixturesApi "com.h2database:h2:${h2_version}"
+    // TestDb 的 assertFailsWith 在夹具里用 JUnit 断言,别的模块的测试也经它拿到。
+    testFixturesApi platform('org.junit:junit-bom:5.11.4')
+    testFixturesApi 'org.junit.jupiter:junit-jupiter-api'
 }
 
 test {
