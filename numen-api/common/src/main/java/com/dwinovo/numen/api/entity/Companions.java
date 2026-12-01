@@ -664,7 +664,7 @@ public final class Companions {
     }
 
     /**
-     * 永久除名:删注册表条目 = 这只同伴不再存在,她在数据库里的一切在一个事务里清掉,再把新名册推给她的主人(客户端据此放掉她的大脑;
+     * 永久除名:删注册表条目 = 这只同伴不再存在,她在数据库里的一切(名册上的那一行在内)在一个事务里清掉,再把新名册推给她的主人(客户端据此放掉她的大脑;
      * 主人电脑上她的家目录不动)。
      * 除名和通知是同一件事的两半,放在一处才不会出现"删了条目却忘了通知"或者"通知了却没删干净"的半截状态。
      * 主人不在线就只删条目——他下次登录收到的名册照样是对的,对账是<b>状态同步</b>不是事件通知,漏不掉。
@@ -677,7 +677,7 @@ public final class Companions {
         }
         for (UUID uuid : uuids) {
             CompanionRegistry.Entry gone = reg.find(uuid);
-            reg.remove(uuid);
+            reg.dismissed(uuid);   // 库里的那一行随下面遣散的那个事务一起删
             if (gone != null) {
                 // 和她同过会话的告诉一声她走了;名册上已经没有她,成员表按名册过滤
                 com.dwinovo.numen.api.talk.Conversations.of(server, gone.owner()).left(uuid, gone.name());

@@ -1,40 +1,47 @@
 package com.dwinovo.numen.api.entity;
 
-import com.mojang.serialization.Codec;
-import com.mojang.serialization.codecs.RecordCodecBuilder;
-import net.minecraft.core.BlockPos;
-import net.minecraft.core.HolderLookup;
-import net.minecraft.core.UUIDUtil;
-import net.minecraft.core.registries.Registries;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.NbtOps;
-import net.minecraft.resources.ResourceKey;
-import net.minecraft.server.MinecraftServer;
-import net.minecraft.world.level.Level;
-import net.minecraft.world.level.saveddata.SavedData;
-
+import com.dwinovo.numen.api.database.WorldDatabase;
+import com.dwinovo.numen.api.db.Database;
 import com.dwinovo.numen.api.entity.Attendance.Outside;
 import com.dwinovo.numen.api.entity.Attendance.Why;
+import com.dwinovo.numen.api.platform.ServerLifecycle;
+import com.dwinovo.numen.api.records.RosterBook;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.world.level.Level;
 
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
+import java.util.OptionalLong;
 import java.util.UUID;
+import java.util.concurrent.CompletionException;
 
 /**
- * Persistent index of every companion that exists, keyed by companion UUID.
+ * Index of every companion that exists, keyed by companion UUID.
  * The companion BODY (inventory, position, owner) persists for free as a vanilla
  * player {@code .dat}, but vanilla never enumerates the {@code playerdata/}
  * folder for players that aren't logging in — so without this index we couldn't
  * know which companions to recreate, or who owns them, while they sit dormant.
  *
- * <p>World-saved on the overworld data storage (one file, all owners' companions).
- * The {@code dimension}/{@code pos} are a respawn hint (which level to construct
+ * <p>The {@code dimension}/{@code pos} are a respawn hint (which level to construct
  * the body in); the {@code .dat} carries the authoritative restored state.
+ *
+ * <p>存放:世界数据库的 {@link RosterBook}。内存里这一份是工作副本:服务器开始启动时从库里一次读齐({@link #register} 接的那一步,
+ * 排在开库之后、世界与同伴起来之前,所以世界加载、主人登录、座位与任何读名册的地方都在它之后),之后读都走内存;每次改动换掉内存里的值,
+ * 同时把同样的改动排进数据库的写车道,服务器线程不等它。写失败记一条错误日志,这次改动到下次重启就没了。服务器停止时这份副本丢掉。
+ *
+ * <p>线程:内存里的条目是一张不可变的表,放在一个 volatile 引用里,每次改动整张换掉(名册很小);改动只在服务器主线程上做,
+ * 任何线程读到的都是某一刻完整一致的快照(座位线程上的 {@code mayOpen} 就在读),拿着旧快照的读者不受后来改动的影响。
  */
 @com.dwinovo.numen.api.Internal
-public final class CompanionRegistry extends SavedData {
+public final class CompanionRegistry {
 
     /** One companion's catalog entry.
      *  {@code skinRef} = 她穿的是签名缓存里的哪一张(界面据此标出穿着的那张),空串 = 没有;
@@ -42,145 +49,119 @@ public final class CompanionRegistry extends SavedData {
      *  空串 = 无皮肤,客户端回落原版默认皮肤(按 UUID 哈希抽取)。
      *  {@code outside} = 她被留在外面(主人下令下线的,或被外面的人或插件请出了服务器的,后者带当时说的理由),在主人再召唤她之前不重建。
      *  {@code leftAt} = 主人下令她下线那一刻的游戏时间(overworld 的 gameTime),再召唤回来时据此告诉她离开了多久;-1 = 没有这回事。
-     *  {@code conversation} = 旧存档里记的她当时的对话记录是哪一份会话(uuid),运行时没有任何地方读它、写它(她当前的会话在数据库里);
-     *  留在编码里只因为旧存档带着它,数据库开库时的导入据此认出旧会话文件是谁的。
-     *  死亡不进名册:她死了就由原版重生流程当场重生,没有"死着等复活"的状态;老存档里的 {@code diedAt}、{@code deathCause}、
-     *  {@code sharedWith} 读档时被忽略,下一次存盘就不再写。 */
+     *  死亡不进名册:她死了就由原版重生流程当场重生,没有"死着等复活"的状态。 */
     public record Entry(String name, UUID owner, ResourceKey<Level> dimension, BlockPos pos,
                         String skinValue, String skinSig, String skinRef,
-                        String taskName, String taskLua, String taskOld, Outside outside, long leftAt,
-                        UUID conversation) {
+                        String taskName, String taskLua, Outside outside, long leftAt) {
 
         /** A companion with no borrowed skin, idle. */
         public Entry(String name, UUID owner, ResourceKey<Level> dimension, BlockPos pos) {
-            this(name, owner, dimension, pos, "", "", "", "", "", "", Outside.NONE, -1L, null);
+            this(name, owner, dimension, pos, "", "", "", "", "", Outside.NONE, -1L);
         }
 
         /**
          * 她现在在做什么:这件活给模型看的名字(派它的函数的全名)与重启后再跑的那一行 Lua({@code taskLua});空串 = 闲着,只有名字 =
-         * 在做、但接不回来。见 {@code TaskPersistence}。{@code taskOld} 只是读进来的:旧版本按一行命令记下的活,这一版不再跑它。
+         * 在做、但接不回来。见 {@code TaskPersistence}。
          */
         public Entry doing(String task, String lua) {
             return new Entry(name, owner, dimension, pos, skinValue, skinSig, skinRef,
-                    task == null ? "" : task, lua == null ? "" : lua, "", outside, leftAt, conversation);
+                    task == null ? "" : task, lua == null ? "" : lua, outside, leftAt);
         }
 
         /** 刷新落点(休眠/移动时的 respawn 提示),皮肤原样保留。 */
         public Entry movedTo(ResourceKey<Level> dimension, BlockPos pos) {
             return new Entry(name, owner, dimension, pos, skinValue, skinSig, skinRef,
-                    taskName, taskLua, taskOld, outside, leftAt, conversation);
+                    taskName, taskLua, outside, leftAt);
         }
 
         /** 换上 Mojang 签名的皮肤数据(value+signature)。 */
         public Entry withSkin(String value, String sig, String ref) {
             return new Entry(name, owner, dimension, pos,
-                    value == null ? "" : value, sig == null ? "" : sig, ref == null ? "" : ref, taskName, taskLua, taskOld, outside, leftAt,
-                    conversation);
+                    value == null ? "" : value, sig == null ? "" : sig, ref == null ? "" : ref, taskName, taskLua, outside, leftAt);
         }
 
         /** 换一个"留在外面"的状态({@link Outside#NONE} = 不在外面)。 */
         Entry outside(Outside next) {
             return new Entry(name, owner, dimension, pos, skinValue, skinSig, skinRef,
-                    taskName, taskLua, taskOld, next, leftAt, conversation);
+                    taskName, taskLua, next, leftAt);
         }
 
         /** 记下她被登出世界的游戏时间;-1 = 清掉。 */
         Entry leftAt(long at) {
             return new Entry(name, owner, dimension, pos, skinValue, skinSig, skinRef,
-                    taskName, taskLua, taskOld, outside, at, conversation);
+                    taskName, taskLua, outside, at);
         }
 
         /** 被服务器请出去时说的理由;不是服务器请出去的是空串。 */
         public String removedFor() {
             return outside.server() ? outside.reason() : "";
         }
-
-        private static final Codec<Outside> OUTSIDE = RecordCodecBuilder.create(i -> i.group(
-                Codec.stringResolver(w -> w.name().toLowerCase(java.util.Locale.ROOT), Entry::whyOf)
-                        .fieldOf("why").forGetter(Outside::why),
-                Codec.STRING.optionalFieldOf("reason", "").forGetter(Outside::reason)
-        ).apply(i, Outside::new));
-
-        private static Why whyOf(String name) {
-            for (Why why : Why.values()) {
-                if (why.name().equalsIgnoreCase(name)) return why;
-            }
-            return null;
-        }
-
-        static final Codec<Entry> CODEC = RecordCodecBuilder.create(i -> i.group(
-                Codec.STRING.fieldOf("name").forGetter(Entry::name),
-                UUIDUtil.STRING_CODEC.fieldOf("owner").forGetter(Entry::owner),
-                ResourceKey.codec(Registries.DIMENSION).fieldOf("dimension").forGetter(Entry::dimension),
-                BlockPos.CODEC.fieldOf("pos").forGetter(Entry::pos),
-                Codec.STRING.optionalFieldOf("skinValue", "").forGetter(Entry::skinValue),
-                Codec.STRING.optionalFieldOf("skinSig", "").forGetter(Entry::skinSig),
-                Codec.STRING.optionalFieldOf("skinRef", "").forGetter(Entry::skinRef),
-                Codec.STRING.optionalFieldOf("taskName", "").forGetter(Entry::taskName),
-                Codec.STRING.optionalFieldOf("taskLua", "").forGetter(Entry::taskLua),
-                // 旧版本记的那一行命令:读进来只为如实说它接不回来,写回去它已经清掉了
-                Codec.STRING.optionalFieldOf("taskArgs", "").forGetter(Entry::taskOld),
-                // 旧版本记的"被服务器请出去"的理由:读进来当作服务器请出去的状态,写回去它已经并进了 outside
-                Codec.STRING.optionalFieldOf("removedFor", "").forGetter(e -> ""),
-                OUTSIDE.optionalFieldOf("outside", Outside.NONE).forGetter(Entry::outside),
-                Codec.LONG.optionalFieldOf("leftAt", -1L).forGetter(Entry::leftAt),
-                UUIDUtil.STRING_CODEC.optionalFieldOf("conversation").forGetter(e -> java.util.Optional.ofNullable(e.conversation()))
-        ).apply(i, (name, owner, dimension, pos, skinValue, skinSig, skinRef, taskName, taskLua, taskOld, legacyRemovedFor,
-                    outside, leftAt, conversation) -> new Entry(name, owner, dimension, pos, skinValue, skinSig,
-                skinRef, taskName, taskLua, taskOld, legacyRemovedFor.isEmpty() ? outside : Outside.byServer(legacyRemovedFor),
-                leftAt, conversation.orElse(null))));
     }
 
-    private static final Codec<CompanionRegistry> CODEC = RecordCodecBuilder.create(i -> i.group(
-            Codec.unboundedMap(UUIDUtil.STRING_CODEC, Entry.CODEC)
-                    .fieldOf("companions").forGetter(d -> d.entries),
-            Codec.STRING.optionalFieldOf("worldId", "").forGetter(d -> d.worldId)
-    ).apply(i, CompanionRegistry::new));
-
-    // 1.21.4 predates the codec-based SavedDataType; register with the old SavedData.Factory
-    // (Supplier + deserializer + DataFixType) and drive (de)serialization through CODEC ourselves.
-    private static final SavedData.Factory<CompanionRegistry> FACTORY = new SavedData.Factory<>(
-            CompanionRegistry::new, CompanionRegistry::load,
-            net.minecraft.util.datafix.DataFixTypes.SAVED_DATA_RANDOM_SEQUENCES);
-
-    @Override
-    public CompoundTag save(CompoundTag tag, HolderLookup.Provider registries) {
-        CODEC.encodeStart(NbtOps.INSTANCE, this).result()
-                .ifPresent(t -> { if (t instanceof CompoundTag c) tag.merge(c); });
-        return tag;
+    private record Loaded(MinecraftServer server, CompanionRegistry registry) {
     }
 
-    // 包内可见:持久化是这个类最要命的部分(解析失败 = 全世界同伴静默消失),
-    // 得让单测够得着。
-    static CompanionRegistry load(CompoundTag tag, HolderLookup.Provider registries) {
-        return CODEC.parse(NbtOps.INSTANCE, tag).result().orElseGet(CompanionRegistry::new);
+    /** 这台服务器的名册;服务器停止时丢掉。 */
+    private static volatile Loaded current;
+
+    private final Database database;
+    private volatile Map<UUID, Entry> entries = Map.of();
+    private final String worldId;
+
+    private CompanionRegistry(Database database, String worldId) {
+        this.database = database;
+        this.worldId = worldId;
     }
 
-    /** 存下来的名册(SavedData 里的那份 NBT)解码出的每一条;和 {@link #load} 不同,解不出来抛出,不当作空名册。数据库开库时读旧存档用。 */
-    public static Map<UUID, Entry> decode(CompoundTag saved) {
-        return CODEC.parse(NbtOps.INSTANCE, saved)
-                .getOrThrow(error -> new IllegalStateException("Cannot read the saved companion registry: " + error)).entries;
+    /** 模组初始化时调一次,必须排在 {@link WorldDatabase#register} 之后:读库那一步要在开库那一步之后跑。 */
+    public static void register() {
+        ServerLifecycle.onStarting(server -> current = new Loaded(server, load(WorldDatabase.of(server))));
+        ServerLifecycle.onStopped(() -> current = null);
     }
 
-    private final Map<UUID, Entry> entries;
-    private String worldId;
-
-    CompanionRegistry() {
-        this.entries = new HashMap<>();
-        this.worldId = "";
-    }
-
-    private CompanionRegistry(Map<UUID, Entry> entries, String worldId) {
-        this.entries = new HashMap<>(entries);
-        this.worldId = worldId == null ? "" : worldId;
-    }
-
-    public static CompanionRegistry get(MinecraftServer server) {
-        return server.overworld().getDataStorage().computeIfAbsent(FACTORY, "numen_companions");
+    private record Stored(List<RosterBook.Row> rows, Optional<String> worldId) {
     }
 
     /**
-     * 这个世界的身份证——首次访问时随机生成并持久化。
+     * 整张账读进内存并等它读完(这是启动,等得起)。库里还没有这个世界的身份(新世界)就当场生成一个存进去:身份在读名册的那一步里就定下,
+     * 之后不再变。读不通或存不进抛出,服务器起不来,原因保留。
+     */
+    static CompanionRegistry load(Database database) {
+        Stored stored;
+        String worldId;
+        try {
+            stored = database.read(reads -> new Stored(RosterBook.all(reads), RosterBook.worldId(reads))).join();
+            worldId = stored.worldId().orElse(null);
+            if (worldId == null) {
+                String minted = UUID.randomUUID().toString();
+                database.write(tx -> {
+                    RosterBook.setWorldId(tx, minted);
+                    return null;
+                }).join();
+                worldId = minted;
+            }
+        } catch (CompletionException e) {
+            throw new IllegalStateException("Cannot load the companion roster from the world database", e.getCause());
+        }
+        CompanionRegistry loaded = new CompanionRegistry(database, worldId);
+        Map<UUID, Entry> read = new HashMap<>();
+        for (RosterBook.Row row : stored.rows()) {
+            read.put(UUID.fromString(row.companion()), entry(row));
+        }
+        loaded.entries = Map.copyOf(read);
+        return loaded;
+    }
+
+    public static CompanionRegistry get(MinecraftServer server) {
+        Loaded loaded = current;
+        if (loaded == null || loaded.server() != server) {
+            throw new IllegalStateException("The companion roster is not loaded for this server");
+        }
+        return loaded.registry();
+    }
+
+    /**
+     * 这个世界的身份证——新世界第一次读名册时随机生成并存进库里。
      *
      * <p>客户端的同伴数据({@code config/numen/companions/}) 是一个跨存档共用的目录,
      * 所以"这只同伴不在名册上"必须先问清楚"名册是哪个世界的"。没有这个 id,换一个
@@ -189,17 +170,22 @@ public final class CompanionRegistry extends SavedData {
      * <p>随机 UUID 而不是存档名:存档名会重名、会改名,服务器地址会变。
      */
     public String worldId() {
-        if (worldId == null || worldId.isBlank()) {
-            worldId = UUID.randomUUID().toString();
-            setDirty();
-        }
         return worldId;
     }
 
-    /** Add or update a companion's catalog entry. */
+    /**
+     * Add or update a companion's catalog entry. 和已有的那条相等就什么也不改、什么也不写:一次什么都没改变的改动不算改动
+     * (换槽时重复记下同一件活、对账时落点没变的刷新,都不该排一次库写)。
+     */
     public void put(UUID companionUuid, Entry entry) {
-        entries.put(companionUuid, entry);
-        setDirty();
+        if (entry.equals(entries.get(companionUuid))) {
+            return;
+        }
+        Map<UUID, Entry> next = new HashMap<>(entries);
+        next.put(companionUuid, entry);
+        entries = Map.copyOf(next);
+        WorldDatabase.keep(database, "saving the roster entry of companion " + companionUuid,
+                tx -> RosterBook.put(tx, row(companionUuid, entry)));
     }
 
     public Entry find(UUID companionUuid) {
@@ -207,7 +193,24 @@ public final class CompanionRegistry extends SavedData {
     }
 
     public void remove(UUID companionUuid) {
-        if (entries.remove(companionUuid) != null) setDirty();
+        if (dismissed(companionUuid)) {
+            WorldDatabase.keep(database, "removing the roster entry of companion " + companionUuid,
+                    tx -> RosterBook.remove(tx, companionUuid.toString()));
+        }
+    }
+
+    /**
+     * 这只同伴被遣散了:她不再留在内存里的名册上(真有她才返回 true)。库里她的那一行由遣散的那个事务一起删
+     * ({@link com.dwinovo.numen.api.database.Forgetting}),这里不另写一次。
+     */
+    public boolean dismissed(UUID companionUuid) {
+        if (!entries.containsKey(companionUuid)) {
+            return false;
+        }
+        Map<UUID, Entry> next = new HashMap<>(entries);
+        next.remove(companionUuid);
+        entries = Map.copyOf(next);
+        return true;
     }
 
     /** Every companion that exists, whoever owns it. */
@@ -224,27 +227,49 @@ public final class CompanionRegistry extends SavedData {
         return out;
     }
 
-    /** 记下她被留在外面(服务器请出去的理由随名册落盘,主人下次上线还说得出)。 */
+    /** 记下她被留在外面(服务器请出去的理由随名册落库,主人下次上线还说得出)。 */
     public void markOutside(UUID uuid, Outside outside) {
         Entry e = entries.get(uuid);
         if (e == null) return;
-        entries.put(uuid, e.outside(outside));
-        setDirty();
+        put(uuid, e.outside(outside));
     }
 
     /** 主人再召唤了她:不再是留在外面的状态。 */
     public void markReturned(UUID uuid) {
         Entry e = entries.get(uuid);
         if (e == null || !e.outside().isOutside()) return;
-        entries.put(uuid, e.outside(Outside.NONE));
-        setDirty();
+        put(uuid, e.outside(Outside.NONE));
     }
 
     /** 记下主人下令她下线的游戏时间;{@code -1} 是她回到了世界。 */
     public void markLeftAt(UUID uuid, long gameTime) {
         Entry e = entries.get(uuid);
         if (e == null) return;
-        entries.put(uuid, e.leftAt(gameTime));
-        setDirty();
+        put(uuid, e.leftAt(gameTime));
+    }
+
+    /** 名册条目在账里的那一行;旧名册的导入({@link RosterLegacy})也用它。 */
+    static RosterBook.Row row(UUID companion, Entry e) {
+        return new RosterBook.Row(companion.toString(), e.owner().toString(), e.name(), e.dimension().location().toString(),
+                e.pos().getX(), e.pos().getY(), e.pos().getZ(), e.skinValue(), e.skinSig(), e.skinRef(), e.taskName(), e.taskLua(),
+                e.outside().isOutside() ? Optional.of(e.outside().why().name().toLowerCase(Locale.ROOT)) : Optional.empty(),
+                e.outside().reason(), e.leftAt() < 0 ? OptionalLong.empty() : OptionalLong.of(e.leftAt()));
+    }
+
+    private static Entry entry(RosterBook.Row row) {
+        Outside outside = row.outsideWhy().map(why -> new Outside(whyOf(why), row.outsideReason())).orElse(Outside.NONE);
+        return new Entry(row.name(), UUID.fromString(row.owner()),
+                ResourceKey.create(Registries.DIMENSION, ResourceLocation.parse(row.dimension())),
+                new BlockPos(row.x(), row.y(), row.z()), row.skinValue(), row.skinSig(), row.skinRef(),
+                row.taskName(), row.taskLua(), outside, row.leftAt().orElse(-1L));
+    }
+
+    private static Why whyOf(String name) {
+        for (Why why : Why.values()) {
+            if (why != Why.NONE && why.name().equalsIgnoreCase(name)) {
+                return why;
+            }
+        }
+        throw new IllegalStateException("The roster has an unknown reason for being left outside: " + name);
     }
 }

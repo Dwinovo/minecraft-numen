@@ -37,6 +37,11 @@ public final class TestDb implements AutoCloseable {
         open();
     }
 
+    /** 此刻开着的那个库;{@link #reopen} 之后是新开的那一个。 */
+    public Database database() {
+        return database;
+    }
+
     public <T> T write(Function<Tx, T> work) throws Exception {
         return database.write(work).get(10, TimeUnit.SECONDS);
     }

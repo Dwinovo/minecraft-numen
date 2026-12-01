@@ -36,8 +36,7 @@ import net.minecraft.server.MinecraftServer;
  * 重启前那件({@link #superseded})。
  *
  * <p>接不回来不静默:任务开工后才发现的由任务自己走 FAILED;再跑本身没接住的(函数没了、那一行读不通、调用被拒、受理之前的准备
- * 没过——鱼塘被填了、目标方块没了、路不通了)由 {@link #replay} 发 task_finished。旧版本按一行命令记下的活这一版不再跑:读到就
- * 丢掉,日志与 task_finished 如实说。
+ * 没过——鱼塘被填了、目标方块没了、路不通了)由 {@link #replay} 发 task_finished。
  *
  * <p>服务端专用。
  */
@@ -72,10 +71,8 @@ public final class TaskPersistence {
 
     /**
      * 重启前留下的一件活:它的名字,与再跑它的那一行 Lua。
-     *
-     * @param old 旧版本记下的那一行命令(这一版不再跑);是新的写法时为空串
      */
-    record LeftOver(String taskName, String lua, String old) {}
+    record LeftOver(String taskName, String lua) {}
 
     /** 身体进世界这一刻落盘记录里的那件活;没有就是 null。只在进世界那一刻读,见类注释。 */
     static LeftOver leftOver(NumenPlayer companion) {
@@ -84,26 +81,19 @@ public final class TaskPersistence {
             return null;
         }
         CompanionRegistry.Entry e = CompanionRegistry.get(server).find(companion.getUUID());
-        if (e == null || (e.taskLua().isBlank() && e.taskOld().isBlank())) {
+        if (e == null || e.taskLua().isBlank()) {
             return null;
         }
-        return new LeftOver(e.taskName().isBlank() ? "the task" : e.taskName(), e.taskLua(), e.taskOld());
+        return new LeftOver(e.taskName().isBlank() ? "the task" : e.taskName(), e.taskLua());
     }
 
     /**
      * 重启后把她手上的活接回来:把记下的那一行 Lua 在服务端再跑一遍。接不回来——函数在这一版里没了、那一行读不通、调用被拒、参数
      * 已经不成立或受理之前的准备没过——都不阻断:身体照样起来,她空着手,并收到一条 task_finished 说清为什么。她的历史里还留着那件活,
-     * 不给个了结她会一直干等。<b>不做兼容转接</b>:旧版本记下的一行命令不再跑,猜它的意思她可能去打错的东西。
+     * 不给个了结她会一直干等。
      */
     static void replay(NumenPlayer companion, LeftOver left) {
         String taskName = left.taskName();
-        if (left.lua().isBlank()) {
-            Constants.LOG.warn("[numen-task] the job {} had before the restart was recorded as a one-line command by an older version; this version no longer runs it, dropped",
-                    companion.getUUID());
-            abandon(companion, taskName, "it was saved by an older version of Numen as a command line ("
-                    + left.old() + "), which this version no longer runs. Start it again if it is still wanted.");
-            return;
-        }
         Constants.LOG.info("[numen-task] {} resumes its job from before the restart {} (a {}-char program)", companion.getUUID(), taskName, left.lua().length());
         // 再跑,和她写的程序走同一个入口。受理了,它干完时的 task_finished 照常送到她手里;没受理(读不通、调用被拒、准备没过)就是
         // 这件活没接回来,程序的回执说为什么
