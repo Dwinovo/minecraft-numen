@@ -49,7 +49,7 @@ public final class Libraries {
     /** 这台服务器上各样东西的出处;测试给假的。 */
     public interface Sources {
 
-        /** 这位主人用得了的同伴(他创建的、分享给他的)。 */
+        /** 这位主人的同伴。 */
         List<UUID> companions(UUID owner);
 
         /** 这位主人的权限:他的规则存档、服主的开关、他名下的同伴。 */
@@ -84,7 +84,7 @@ public final class Libraries {
         return new Libraries(new Sources() {
             @Override
             public List<UUID> companions(UUID owner) {
-                return CompanionRegistry.get(server).usableBy(owner).stream().map(Map.Entry::getKey).toList();
+                return CompanionRegistry.get(server).ownedBy(owner).stream().map(Map.Entry::getKey).toList();
             }
 
             @Override

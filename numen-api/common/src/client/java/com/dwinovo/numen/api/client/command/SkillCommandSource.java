@@ -11,8 +11,8 @@ import java.util.List;
 /**
  * 每个技能一条命令:{@code /build 在河边盖个木屋}。
  *
- * <p>按她此刻挂着的技能现算——给她挂上、卸下一个,命令表跟着变,不用重启也不用去哪儿登记。列的是<b>这只同伴</b>用得了的
- * ({@link CompanionView#skills}):分享来的她的技能在创建者的电脑上,这里一条也列不出,命令表里没有它们;会话没有单一的主时也没有。
+ * <p>按她此刻挂着的技能现算——给她挂上、卸下一个,命令表跟着变,不用重启也不用去哪儿登记。列的是<b>这只同伴</b>的
+ * ({@link CompanionView#skills});会话没有单一的主时没有。
  */
 final class SkillCommandSource implements CommandSource {
 

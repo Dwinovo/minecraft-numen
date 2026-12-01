@@ -51,12 +51,11 @@ public final class ClientPayloadHandlers {
         java.util.List<NumenRoster.Entry> snapshot = new java.util.ArrayList<>();
         java.util.Set<UUID> onRoster = new java.util.LinkedHashSet<>();
         for (CompanionListPayload.Entry e : p.companions()) {
-            snapshot.add(new NumenRoster.Entry(e.uuid(), e.name(), e.creative(), e.outside(), e.keepers()));
+            snapshot.add(new NumenRoster.Entry(e.uuid(), e.name(), e.creative(), e.outside()));
             onRoster.add(e.uuid());
         }
         NumenRoster.instance().replaceAll(p.worldId(), snapshot);
-        com.dwinovo.numen.api.client.seat.ClientSeats.sit(
-                com.dwinovo.numen.api.client.agent.ClientCompanions.viewer(), NumenRoster.instance());
+        com.dwinovo.numen.api.client.seat.ClientSeats.sit(NumenRoster.instance());
 
         // 遣散的那只在服务端的家、会话里的位置都由服务端收;这里只放掉我们这头她的视图
         for (UUID gone : before.keySet()) {

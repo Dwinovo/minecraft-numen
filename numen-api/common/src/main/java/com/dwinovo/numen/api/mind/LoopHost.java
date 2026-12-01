@@ -243,7 +243,7 @@ public final class LoopHost implements ClientContext {
         this.bindingDoc = new JsonDoc(home.file(Bindings.FILE), Bindings.FORMAT, home.io());
         this.skills = SkillRegistry.of(parts.libraries().apply(Mount.SKILLS.kind()), () -> mounted(Mount.SKILLS));
         this.programs = new SeatPrograms(parts.seat(), companion, parts.main(), () -> generation,
-                this::stateArrived, () -> spoken.who());
+                this::stateArrived);
         ToolAnchor anchor = new ToolAnchor() {
             @Override
             public UUID entityUuid() {
@@ -493,7 +493,7 @@ public final class LoopHost implements ClientContext {
         EventQueue.Entry entry = event.entry();
         rememberWaking(event);
         if (event.spoken() != null && EventTypes.QUERY.equals(event.type())) {
-            this.spoken = event.spoken();   // 她接下来答的是这句话:回话回给他、程序替他做事
+            this.spoken = event.spoken();   // 她接下来答的是这句话:回话回给他
         }
         switch (event.type()) {
             case EventTypes.DEATH -> {
@@ -1034,8 +1034,7 @@ public final class LoopHost implements ClientContext {
     // ---- 说出口与报告 ----
 
     /**
-     * 她说的一句话,交给服务端在他问的地方说出来({@code say}):面板里创建者亲口问的,面板自己看得到,不经服务端;别的(私聊、群里、
-     * 分享来的 keeper 的话)回给那一位。客户端从不碰聊天。
+     * 她说的一句话,交给服务端在他问的地方说出来({@code say}):面板里主人亲口问的,面板自己看得到,不经服务端;别的(私聊、群里)回给他。客户端从不碰聊天。
      */
     private void voice(LoopEvent event) {
         if (!(event instanceof LoopEvent.AssistantMessage message)) {
@@ -1043,7 +1042,7 @@ public final class LoopHost implements ClientContext {
         }
         String said = message.turn().content() == null ? "" : message.turn().content().strip();
         Spoken to = spoken;
-        if (said.isEmpty() || to.venue() == Venue.PANEL && to.who().equals(parts.creator())) {
+        if (said.isEmpty() || to.venue() == Venue.PANEL) {
             return;
         }
         parts.seat().say(companion, said, to).whenComplete((done, failed) -> {

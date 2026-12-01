@@ -39,8 +39,6 @@ final class StubSeatWorld implements SeatWorld {
     final List<String> said = new CopyOnWriteArrayList<>();
     /** 她说话时带的是谁、在哪儿说的。 */
     final List<com.dwinovo.numen.api.talk.Spoken> spokenTo = new CopyOnWriteArrayList<>();
-    /** 创建者之外、在她主人表上的人。 */
-    final Map<UUID, java.util.Set<UUID>> sharedWith = new ConcurrentHashMap<>();
     /** 名册里给人读的名字(玩家与同伴);不在表里的没有名字。 */
     final Map<UUID, String> names = new ConcurrentHashMap<>();
     final Programs programs = new Programs();
@@ -119,8 +117,6 @@ final class StubSeatWorld implements SeatWorld {
     static final class Programs implements ProgramRunner {
         final Map<String, Consumer<Program.Outcome>> running = new ConcurrentHashMap<>();
         final Map<String, Modules> modules = new ConcurrentHashMap<>();
-        /** 每段程序替哪一位 keeper 做事。 */
-        final Map<String, UUID> keepers = new ConcurrentHashMap<>();
         final List<String> runs = new CopyOnWriteArrayList<>();
         final List<String> interrupts = new CopyOnWriteArrayList<>();
         final List<String> cuts = new CopyOnWriteArrayList<>();
@@ -129,10 +125,9 @@ final class StubSeatWorld implements SeatWorld {
         volatile Program.Outcome onCut;
 
         @Override
-        public void run(UUID companion, String programId, String code, Modules with, UUID keeper,
+        public void run(UUID companion, String programId, String code, Modules with,
                         Consumer<Program.Outcome> done) {
             runs.add(programId + ": " + code);
-            keepers.put(programId, keeper);
             modules.put(programId, with);
             running.put(programId, done);
         }
@@ -205,8 +200,8 @@ final class StubSeatWorld implements SeatWorld {
     }
 
     @Override
-    public boolean keeps(UUID companion, UUID person) {
-        return person.equals(creators.get(companion)) || sharedWith.getOrDefault(companion, java.util.Set.of()).contains(person);
+    public boolean owns(UUID companion, UUID person) {
+        return person.equals(creators.get(companion));
     }
 
     @Override
@@ -242,6 +237,6 @@ final class StubSeatWorld implements SeatWorld {
 
     @Override
     public List<UUID> membersOf(UUID viewer, String tag) {
-        return groups.getOrDefault(tag, List.of()).stream().filter(member -> keeps(member, viewer)).toList();
+        return groups.getOrDefault(tag, List.of()).stream().filter(member -> owns(member, viewer)).toList();
     }
 }

@@ -26,7 +26,7 @@ public final class ConversationPreview {
     /** 一行:显示文本(多人会话里带说话人),和它的时间戳。 */
     public record Line(String text, long ts) {}
 
-    /** {@code lastSaid} = 别人(她们、她的另一位主人)最后一句可见的话的时间戳,没有是 0;和看过的时刻比大小,不每帧重新解析。 */
+    /** {@code lastSaid} = 她们最后一句可见的话的时间戳,没有是 0;和看过的时刻比大小,不每帧重新解析。 */
     private record Cached(int lines, Line line, long lastSaid, long[] said, long wokeAt) {}
 
     private static final Map<String, Cached> CACHE = new HashMap<>();
@@ -38,7 +38,7 @@ public final class ConversationPreview {
         return cached(c).line();
     }
 
-    /** {@code since} 之后别人说了几句话(左栏行右端的未读数);没有是 0。 */
+    /** {@code since} 之后她们说了几句话(左栏行右端的未读数);没有是 0。 */
     public static int unseenCount(Conversation c, long since) {
         int n = 0;
         for (long t : cached(c).said()) {
@@ -52,7 +52,7 @@ public final class ConversationPreview {
         return cached(c).wokeAt();
     }
 
-    /** {@code since} 之后别人说过话没有——她们,和她的另一位主人(本机玩家自己的话不算)。 */
+    /** {@code since} 之后她们说过话没有(本机玩家自己的话不算)。 */
     public static boolean unseen(Conversation c, long since) {
         return cached(c).lastSaid() > since;
     }
@@ -67,9 +67,8 @@ public final class ConversationPreview {
             return hit;
         }
         UUID her = convos.soloOf(c);
-        UUID me = ClientCompanions.viewer();
-        // 说话的不止她和我:群,或者她不止一位主人——最后一句得标是谁说的
-        boolean group = her == null || NumenRoster.instance().severalKeepers(her);
+        // 说话的不止她和我:群——最后一句得标是谁说的
+        boolean group = her == null;
         Line out = null;
         long lastSaid = 0;
         long wokeAt = 0;
@@ -85,11 +84,6 @@ public final class ConversationPreview {
                     && !ChatDisplayModes.current().assistantText(a.turn().content()).isBlank()) {
                 lastSaid = Math.max(lastSaid, e.ts());
                 said.add(e.ts());
-            } else if (e.msg() instanceof ConvoState.Msg.User u
-                    && NumenRoster.instance().otherSpeaker(e.companion(), u.from(), me) != null
-                    && !ChatDisplayModes.current().userText(u.content()).isBlank()) {
-                lastSaid = Math.max(lastSaid, e.ts());
-                said.add(e.ts());
             }
         }
         for (int i = merged.size() - 1; i >= 0 && out == null; i--) {
@@ -98,9 +92,7 @@ public final class ConversationPreview {
                 String t = flat(com.dwinovo.numen.api.agent.conversation.Quote.parse(
                         ChatDisplayModes.current().userText(u.content())).body());   // 引的那句不进预览
                 if (!t.isEmpty()) {
-                    var other = NumenRoster.instance().otherSpeaker(e.companion(), u.from(), me);
-                    out = new Line((other == null ? I18n.get(ModLanguageData.Keys.RAIL_YOU) : other.shown()) + ": " + t,
-                            e.ts());
+                    out = new Line(I18n.get(ModLanguageData.Keys.RAIL_YOU) + ": " + t, e.ts());
                 }
             } else if (e.msg() instanceof ConvoState.Msg.Assistant a) {
                 String t = flat(ChatDisplayModes.current().assistantText(a.turn().content()));

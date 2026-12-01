@@ -145,7 +145,8 @@ public final class CompanionTickDispatcher {
                     com.dwinovo.numen.api.event.NumenEvents.inventoryFull(ap, leftBehind);
                 }
                 // 主人挨打了说一声——通知不接管,去不去救是她的决定。
-                for (NumenPlayer.OwnerHurt hurt : ap.pollOwnersHurt(server.getTickCount())) {
+                NumenPlayer.OwnerHurt hurt = ap.pollOwnerHurt(server.getTickCount());
+                if (hurt != null) {
                     com.dwinovo.numen.api.event.NumenEvents.ownerHurt(ap, hurt.owner(), hurt.attacker(),
                             hurt.hp(), hurt.maxHp(), hurt.urgent());
                 }

@@ -73,8 +73,8 @@ final class BodyReports {
                 },
                 () -> {
                     NumenPlayer body = NumenPlayer.findByUuid(server, id);
-                    ServerPlayer keeper = body == null ? null : body.keeperAtHand();
-                    return keeper == null ? null : ServerLang.languageName(ServerLang.localeOf(keeper));
+                    ServerPlayer owner = body == null ? null : body.resolveOwnerPlayer();
+                    return owner == null ? null : ServerLang.languageName(ServerLang.localeOf(owner));
                 },
                 () -> server.overworld().getDayTime())));
     }

@@ -6,7 +6,6 @@ import com.dwinovo.numen.api.talk.ChatBar;
 import com.dwinovo.numen.api.talk.Conversations;
 import com.dwinovo.numen.api.owner.OwnerInput;
 import com.dwinovo.numen.api.owner.OwnerInputs;
-import com.dwinovo.numen.api.owner.Sharing;
 import com.dwinovo.numen.api.entity.Companions;
 import com.dwinovo.numen.api.entity.NumenPlayer;
 import com.dwinovo.numen.api.gametest.Bodies;
@@ -29,8 +28,8 @@ import java.util.UUID;
 import static com.dwinovo.numen.plugins.minecraft.gametest.GameTestKit.succeedWhen;
 
 /**
- * 别人的话怎么到她的座位、她的回话怎么回去:私聊她的 keeper、群里点名与旁听、聊天栏切进会话,都由服务端按会话成员表送到创建者的座位
- * (创建者的大脑是 {@link GameBrain});她按说话的地方回话,服务端在那里说出来;她的程序替说话的那位 keeper 做事。
+ * 别人的话怎么到她的座位、她的回话怎么回去:私聊她的主人、群里点名与旁听、聊天栏切进会话,都由服务端按会话成员表送到主人的座位
+ * (主人的大脑是 {@link GameBrain});她按说话的地方回话,服务端在那里说出来。
  */
 public class HearingGameTests {
 
@@ -65,49 +64,37 @@ public class HearingGameTests {
     }
 
     /**
-     * 她的 keeper(分享来的朋友)私聊她:话以他的身份({@code player@短码 (名字)})和私聊的地方到她的座位、叫醒她;她的回话以私信回给他
-     * (不是创建者);她接着跑的程序替他做事——权限与归属按他,服务端从不自己猜最后是谁说的。
+     * 她的主人私聊她:话以他的身份({@code player@短码 (名字)})和私聊的地方到她的座位、叫醒她;她的回话以私信回给他。
      */
     @GameTest(template = "floor16", timeoutTicks = 200, batch = "numen_hearing")
-    public static void a_keepers_whisper_wakes_her_and_the_answer_whispers_back_to_him(GameTestHelper helper) {
+    public static void an_owners_whisper_wakes_her_and_the_answer_whispers_back_to_him(GameTestHelper helper) {
         var server = helper.getLevel().getServer();
-        ServerPlayer creator = GameTestKit.presentPlayer(helper, null, "gt_hear_creator");
-        ServerPlayer friend = GameTestKit.presentVanillaPlayer(helper, null, "gt_hear_friend", "en_us");
-        NumenPlayer her = companion(helper, creator.getUUID(), "gt_hear_her", 8);
-        helper.assertTrue(Sharing.share(server, creator.getUUID(), her.getUUID(), friend.getUUID()) == Sharing.Outcome.DONE,
-                "she was not shared with the friend");
+        ServerPlayer owner = GameTestKit.presentVanillaPlayer(helper, null, "gt_hear_owner", "en_us");
+        NumenPlayer her = companion(helper, owner.getUUID(), "gt_hear_her", 8);
         BrainGameTests.Scripted mind = new BrainGameTests.Scripted().program("return 1 + 1").say("在的");
         GameBrain brain = GameBrain.sit(server, her, mind);
-        GameTestKit.said(friend);
-        List<String> toFriend = new java.util.ArrayList<>();
-        List<String> toCreator = new java.util.ArrayList<>();
+        GameTestKit.said(owner);
+        List<String> toOwner = new java.util.ArrayList<>();
         boolean[] spoken = {false};
 
         succeedWhen(helper, () -> {
             helper.assertTrue(brain.ready(), "her brain has not taken the seat");
             if (!spoken[0]) {
-                whisper(friend, her, "你好");
+                whisper(owner, her, "你好");
                 spoken[0] = true;
             }
-            helper.assertTrue(sawQuery(mind, "你好", "from=\"player@", "(gt_hear_friend)", "venue=\"whisper\""),
-                    "her request does not carry the friend's words with who and where: " + mind.asked);
-            helper.assertTrue(NumenPlayer.findByUuid(server, her.getUUID()).keeperUuid().equals(friend.getUUID()),
-                    "her program did not act for the friend: " + her.keeperUuid() + " (friend " + friend.getUUID()
-                            + ", creator " + creator.getUUID() + ", spoken " + brain.host().spoken() + ")");
-            GameTestKit.said(friend).forEach(s -> toFriend.add(s.text().getString()));
-            GameTestKit.said(creator).forEach(s -> toCreator.add(s.text().getString()));
-            helper.assertTrue(toFriend.stream().anyMatch(s -> s.contains("在的")),
-                    "the friend did not get her answer as a whisper: " + toFriend);
-            helper.assertTrue(toCreator.stream().noneMatch(s -> s.contains("在的")),
-                    "the creator was told what she said to the friend: " + toCreator);
+            helper.assertTrue(sawQuery(mind, "你好", "from=\"player@", "(gt_hear_owner)", "venue=\"whisper\""),
+                    "her request does not carry the owner's words with who and where: " + mind.asked);
+            GameTestKit.said(owner).forEach(s -> toOwner.add(s.text().getString()));
+            helper.assertTrue(toOwner.stream().anyMatch(s -> s.contains("在的")),
+                    "the owner did not get her answer as a whisper: " + toOwner);
             brain.close();
-            Companions.dismiss(server, creator.getUUID(), List.of(her.getUUID()));
-            GameTestKit.leave(friend);
-            GameTestKit.leave(creator);
+            Companions.dismiss(server, owner.getUUID(), List.of(her.getUUID()));
+            GameTestKit.leave(owner);
         });
     }
 
-    /** 不是她的 keeper 的玩家私聊她:是旁听,标着是谁说的,不叫醒她。 */
+    /** 不是她的主人的玩家私聊她:是旁听,标着是谁说的,不叫醒她。 */
     @GameTest(template = "floor16", timeoutTicks = 100, batch = "numen_hearing")
     public static void a_strangers_whisper_is_overheard_and_does_not_wake_her(GameTestHelper helper) {
         var server = helper.getLevel().getServer();

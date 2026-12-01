@@ -17,9 +17,9 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * 别人对她说的话怎么到她的座位:服务端收到(私聊、群里、聊天栏切进了会话、分享来的 keeper 在面板里说),<b>只在这一处</b>造成事件、
- * 送进创建者的座位({@link ServerSeats#hear}),她的大脑在创建者的客户端上。事件带着说话人的身份(玩家的唯一写法
- * {@code player@短码 (名字)})和说话的地方({@link Spoken});点了名的或私聊她的 keeper 是主人的话(会叫醒她),
+ * 别人对她说的话怎么到她的座位:服务端收到(私聊、群里、聊天栏切进了会话),<b>只在这一处</b>造成事件、
+ * 送进主人的座位({@link ServerSeats#hear}),她的大脑在主人的客户端上。事件带着说话人的身份(玩家的唯一写法
+ * {@code player@短码 (名字)})和说话的地方({@link Spoken});点了名的或私聊她的主人是主人的话(会叫醒她),
  * 别的人的话与群里没点到她的是旁听({@link EventTypes#TALK},捎带投递,不叫醒)。
  *
  * <p>会话成员表只有 {@link Conversations} 那一张,谁在群里、谁被点到都读它。
@@ -36,7 +36,7 @@ public final class Hearing {
 
     /**
      * 原版 {@code /msg}(与 {@code /tell}、{@code /w})发给她的话。她是真玩家,私聊的包到她的"客户端"({@code FakeClient})。
-     * 她的 keeper 的话是主人的话(她私信回);别的玩家的话是旁听。不读公屏:公屏上提到她不是跟她说话。
+     * 她主人的话是主人的话(她私信回);别的玩家的话是旁听。不读公屏:公屏上提到她不是跟她说话。
      *
      * @param sender     发话的玩家
      * @param senderName 发话的人此刻显示的名字
@@ -46,7 +46,7 @@ public final class Hearing {
             return;
         }
         String who = EntityLabel.shown(sender, senderName);
-        if (companion.usableBy(sender)) {
+        if (companion.isOwnedByPlayer(sender)) {
             ServerSeats.hear(companion.getUUID(), query(text, who, WHISPER, null),
                     new Spoken(sender, Venue.WHISPER, null));
         } else {

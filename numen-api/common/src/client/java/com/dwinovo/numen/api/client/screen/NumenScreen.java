@@ -16,7 +16,6 @@ import com.dwinovo.numen.api.client.chat.SelectedCompanion;
 import com.dwinovo.numen.api.client.data.ClientNumenState;
 import com.dwinovo.numen.api.client.agent.ClientLibraries;
 import com.dwinovo.numen.api.data.ModLanguageData;
-import com.dwinovo.numen.api.entity.Keeper;
 import com.dwinovo.numen.api.network.payload.RequestStatePayload;
 import com.dwinovo.numen.api.persona.PersonaLibrary;
 import com.dwinovo.numen.api.platform.Services;
@@ -958,66 +957,8 @@ public final class NumenScreen extends Screen {
         rebuild();
     }
 
-    /** 分享卡对着哪只。 */
-    private UUID shareOf;
-    private SharePanel sharePanel;
-
-    /** 创建者把她分享给一位玩家:开分享卡(填名字,后果写在卡上)。 */
-    private void openShare(UUID who) {
-        shareOf = who;
-        if (sharePanel == null) {
-            sharePanel = new SharePanel(new ShareHost());
-        }
-        openCard(sharePanel);
-    }
-
-    /** 分享卡的宿主面:发给服务端(办不办得成由它判,结局回在聊天里,办成了名册推回来、主人表多一行),关卡。 */
-    private final class ShareHost implements SharePanel.Host {
-        @Override public UUID uuid() { return shareOf; }
-
-        @Override public String name() { return nameFor(shareOf); }
-
-        @Override public void onShare(String player) {
-            ClientCompanions.getOrCreate(shareOf).share(player);
-            closeCard();
-        }
-
-        @Override public void onClose() {
-            closeCard();
-        }
-    }
-
-    /** 创建者不再把她分享给这一位:过确认卡,写明他绑的那几项会退回未绑定。 */
-    private void openUnshareConfirm(UUID target, Keeper keeper) {
-        dismissDialog.open(overlayUi, railX, top, panelW, panelH,
-                I18n.get(ModLanguageData.Keys.UNSHARE_TITLE, nameFor(target), keeper.shown()),
-                I18n.get(ModLanguageData.Keys.UNSHARE_WARNING),
-                I18n.get(ModLanguageData.Keys.GUI_SETTINGS_CANCEL), I18n.get(ModLanguageData.Keys.UNSHARE_CONFIRM),
-                () -> {
-                    ClientCompanions.getOrCreate(target).unshare(keeper.uuid());
-                    rebuild();
-                });
-        rebuild();
-    }
-
     /**
-     * 被分享的人退出:过确认卡。确认之后只发给服务端;她从名册上没了,面板自己跟上({@link #followRoster})。
-     */
-    private void openLeaveConfirm(UUID target) {
-        NumenRoster.Entry row = NumenRoster.instance().entry(target);
-        dismissDialog.open(overlayUi, railX, top, panelW, panelH,
-                I18n.get(ModLanguageData.Keys.LEAVE_TITLE, nameFor(target)),
-                I18n.get(ModLanguageData.Keys.LEAVE_WARNING, row.creator().shown()),
-                I18n.get(ModLanguageData.Keys.GUI_SETTINGS_CANCEL), I18n.get(ModLanguageData.Keys.SHARE_LEAVE),
-                () -> {
-                    ClientCompanions.getOrCreate(target).unshare(ClientCompanions.viewer());
-                    rebuild();
-                });
-        rebuild();
-    }
-
-    /**
-     * 面板对着的那只不在名册上了(创建者不再分享给我、我退出了、她在别处被删了):名册是服务端推来的,这里跟上——开着的卡收掉,
+     * 面板对着的那只不在名册上了(她在别处被删了):名册是服务端推来的,这里跟上——开着的卡收掉,
      * 换到另一个会话(没有就回空面板);资料页对着的那只没了,资料页退回去。
      */
     private void followRoster() {
@@ -1324,7 +1265,7 @@ public final class NumenScreen extends Screen {
                 });
     }
 
-    /** 资料页上的点击:发消息回到和她的对话,编辑开她的编辑页,点群进那个群,加人开分享卡,删除、移人、退出先过确认卡;背包开合页内自己管。 */
+    /** 资料页上的点击:发消息回到和她的对话,编辑开她的编辑页,点群进那个群,删除先过确认卡;背包开合页内自己管。 */
     private boolean profileClicked(double mx, double my) {
         if (tab != Tab.ITEMS || profilePage == null || profileOf == null) return false;
         boolean eaten = profilePage.consumes(mx, my);
@@ -1337,9 +1278,6 @@ public final class NumenScreen extends Screen {
             case ProfilePage.Hit.Dismiss ignored -> openDismissConfirm(who);
             case ProfilePage.Hit.Export ignored -> com.dwinovo.numen.api.client.agent.MemoryFiles.ask(who, nameFor(who));
             case ProfilePage.Hit.Wipe ignored -> openWipeConfirm(who);
-            case ProfilePage.Hit.Share ignored -> openShare(who);
-            case ProfilePage.Hit.Unshare unshare -> openUnshareConfirm(who, unshare.keeper());
-            case ProfilePage.Hit.Leave ignored -> openLeaveConfirm(who);
             case ProfilePage.Hit.Note note -> openNote(who, note.name());
             case ProfilePage.Hit.NewNote ignored -> openNote(who, null);
             case ProfilePage.Hit.Schedule schedule -> openSchedule(who, schedule.id());

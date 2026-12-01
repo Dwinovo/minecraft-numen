@@ -237,14 +237,12 @@ final class HeadlessOwner implements AutoCloseable {
         }
     }
 
-    /** 名册变了:创建者是我的同伴的大脑坐上座位。 */
+    /** 名册变了:名册上的同伴的大脑坐上座位。 */
     private void roster(CompanionListPayload list) {
         Set<UUID> mine = new java.util.HashSet<>();
         for (CompanionListPayload.Entry entry : list.companions()) {
-            if (!entry.keepers().isEmpty() && entry.keepers().get(0).uuid().equals(me)) {
-                mine.add(entry.uuid());
-                named.put(entry.name(), entry.uuid());
-            }
+            mine.add(entry.uuid());
+            named.put(entry.name(), entry.uuid());
         }
         main.execute(() -> brains.sit(mine));
     }

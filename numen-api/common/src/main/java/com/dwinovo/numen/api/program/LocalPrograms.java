@@ -29,7 +29,7 @@ public final class LocalPrograms implements ProgramRunner {
     }
 
     @Override
-    public void run(UUID companion, String programId, String code, Modules modules, UUID keeper,
+    public void run(UUID companion, String programId, String code, Modules modules,
                     Consumer<Program.Outcome> done) {
         CompanionRegistry.Entry entry = CompanionRegistry.get(server).find(companion);
         if (entry == null) {
@@ -42,7 +42,7 @@ public final class LocalPrograms implements ProgramRunner {
             return;
         }
         ServerPrograms.run(her, companion, entry.owner(),
-                new ServerPrograms.Request(programId, code, modules, true, keeper),
+                new ServerPrograms.Request(programId, code, modules, true),
                 transport, CallObserver.NONE, done);
     }
 

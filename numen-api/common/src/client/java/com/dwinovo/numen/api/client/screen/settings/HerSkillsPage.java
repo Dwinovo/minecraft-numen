@@ -18,9 +18,7 @@ import java.util.UUID;
 /**
  * 她带哪些技能(ADR ui 0009 第 3 点;从编辑同伴页的"技能"进来):库里的技能按来源分组,一行一个名字加开关,组头右边写"几个里带了几个";
  * 她名单上有、库里却没有的单独一组"缺失",可以移除。开关改的是她的名单({@link CompanionView#mount}),和技能详情页的"谁带着"、
- * 聊天页的 {@code /skills} 是同一份。
- *
- * <p>她是分享来的(大脑不在这台电脑上)时,这里只有一句话:她的技能由创建者管理。
+ * 聊天页的 {@code /skills} 是同一份。她的大脑此刻没有接入({@link CompanionView#hasBrain})时只有一句说明,不摆开关。
  */
 final class HerSkillsPage extends SettingsPage {
 
@@ -44,9 +42,8 @@ final class HerSkillsPage extends SettingsPage {
         int cy = scroller.begin(f, x, y + PageKit.HEAD_H, w, h - PageKit.HEAD_H);
         CompanionView view = ClientCompanions.getOrCreate(her);
         if (!view.hasBrain()) {
-            // 分享来的:她用的是创建者的那一份,这里改不了
-            String by = entry == null ? "" : entry.creator().shown();
-            cy += 10 + PageKit.paragraph(f, gx + 1, cy + 10, gw - 2, I18n.get(ModLanguageData.Keys.SHARE_SKILLS_BY, name, by), f.pal().text2());
+            // 她的大脑此刻没有接入:没有可挂的名单,也不摆任何开关
+            cy += 10 + PageKit.paragraph(f, gx + 1, cy + 10, gw - 2, I18n.get(ModLanguageData.Keys.SKILL_NO_BRAIN, name), f.pal().text2());
             scroller.end(f, cy + 10);
             return;
         }

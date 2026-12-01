@@ -248,38 +248,31 @@ public final class NumenPlayer extends ServerPlayer {
         return List.copyOf(brokenGear.subList(brokenGear.size() - fresh, brokenGear.size()));
     }
 
-    /** 各位主人血量的看护,一位一份(纯判定在 {@link OwnerHurtWatch},便于无头单测)。 */
-    private final java.util.Map<UUID, OwnerHurtWatch> keeperWatches = new java.util.HashMap<>();
+    /** 主人血量的看护(纯判定在 {@link OwnerHurtWatch},便于无头单测)。 */
+    private final OwnerHurtWatch ownerWatch = new OwnerHurtWatch();
 
-    /** 一次"主人挨打"报告:哪一位、攻击者、血量与档位(urgent = 跌进危险区)。 */
+    /** 一次"主人挨打"报告:攻击者、血量与档位(urgent = 跌进危险区)。 */
     public record OwnerHurt(ServerPlayer owner, String attacker, float hp, float maxHp, boolean urgent) {}
 
     /**
-     * 她的各位主人这一刻谁挨打值得说。每服务端 tick 问一次(见 {@code CompanionTickDispatcher});不在游戏里的那一位基线重置,
-     * 回来重新校准;不在表上了的那一位不再看。只报实体攻击,分档与去抖全在 {@link OwnerHurtWatch}。
+     * 主人这一刻挨打值不值得说,不值得返回 null。每服务端 tick 问一次(见 {@code CompanionTickDispatcher});主人不在游戏里基线重置,
+     * 回来重新校准。只报实体攻击,分档与去抖全在 {@link OwnerHurtWatch}。
      */
-    public List<OwnerHurt> pollOwnersHurt(long now) {
-        List<UUID> keepers = keepers();
-        keeperWatches.keySet().retainAll(keepers);
-        List<OwnerHurt> out = new ArrayList<>();
-        for (UUID keeper : keepers) {
-            OwnerHurtWatch watch = keeperWatches.computeIfAbsent(keeper, id -> new OwnerHurtWatch());
-            ServerPlayer owner = getServer().getPlayerList().getPlayer(keeper);
-            if (owner == null) {
-                watch.reset();
-                continue;
-            }
-            net.minecraft.world.damagesource.DamageSource src = owner.getLastDamageSource();
-            net.minecraft.world.entity.Entity attacker = src == null ? null : src.getEntity();
-            OwnerHurtWatch.Verdict verdict = watch.poll(keeper, owner.getHealth(), attacker != null, now);
-            if (verdict == OwnerHurtWatch.Verdict.NONE) {
-                continue;
-            }
-            vigil.follow(attacker);
-            out.add(new OwnerHurt(owner, EntityLabel.shown(attacker), owner.getHealth(), owner.getMaxHealth(),
-                    verdict == OwnerHurtWatch.Verdict.DANGER));
+    public OwnerHurt pollOwnerHurt(long now) {
+        ServerPlayer owner = resolveOwnerPlayer();
+        if (owner == null) {
+            ownerWatch.reset();
+            return null;
         }
-        return out;
+        net.minecraft.world.damagesource.DamageSource src = owner.getLastDamageSource();
+        net.minecraft.world.entity.Entity attacker = src == null ? null : src.getEntity();
+        OwnerHurtWatch.Verdict verdict = ownerWatch.poll(owner.getUUID(), owner.getHealth(), attacker != null, now);
+        if (verdict == OwnerHurtWatch.Verdict.NONE) {
+            return null;
+        }
+        vigil.follow(attacker);
+        return new OwnerHurt(owner, EntityLabel.shown(attacker), owner.getHealth(), owner.getMaxHealth(),
+                verdict == OwnerHurtWatch.Verdict.DANGER);
     }
 
     /** 她自己挨打的看护(纯判定在 {@link CompanionHurtWatch})。 */
@@ -391,62 +384,6 @@ public final class NumenPlayer extends ServerPlayer {
     }
 
     /**
-     * 她的主人表,创建者在前(见 {@code docs/adr/runtime/0006-keepers-ownership-use-provenance.md}):创建者记在身体上,
-     * 分享给了谁只在名册里({@link CompanionRegistry#sharedWith})。
-     */
-    public List<UUID> keepers() {
-        List<UUID> out = new ArrayList<>();
-        if (ownerUuid != null) {
-            out.add(ownerUuid);
-        }
-        out.addAll(CompanionRegistry.get(getServer()).sharedWith(getUUID()));
-        return out;
-    }
-
-    /** 这个人用不用得了她:他在她的主人表上。归属(是不是创建者)问 {@link #isOwnedByPlayer}。 */
-    public boolean usableBy(UUID person) {
-        return keepers().contains(person);
-    }
-
-    /** 表上此刻在游戏里的各位主人,创建者在前。 */
-    public List<ServerPlayer> keepersInGame() {
-        List<ServerPlayer> out = new ArrayList<>();
-        for (UUID keeper : keepers()) {
-            ServerPlayer player = getServer().getPlayerList().getPlayer(keeper);
-            if (player != null) {
-                out.add(player);
-            }
-        }
-        return out;
-    }
-
-    /** 这一刻她在替哪一位 keeper 做事;没有({@code null})是创建者。程序起跑时由它带来的 keeper 定({@link #actFor})。 */
-    private volatile UUID acting;
-
-    /**
-     * 她接下来替这位 keeper 做事:她的大脑在创建者的客户端上,每段程序带着它此刻在答的那句话是谁说的({@code program/run} 的 keeper),
-     * 座位验过他在她的主人表上。服务端从不自己猜最后是谁说的话。{@code null} 是创建者。
-     */
-    public void actFor(UUID keeper) {
-        this.acting = keeper;
-    }
-
-    /** 她此刻替哪一位 keeper 做事:权限与归属都按他。没有人带来的就是创建者。 */
-    public UUID keeperUuid() {
-        UUID keeper = acting;
-        return keeper != null ? keeper : ownerUuid;
-    }
-
-    /**
-     * 眼前的主人——<b>只在这一处算</b>:她此刻替他做事的那位 keeper({@link #keeperUuid};他不在游戏里是 {@code null})。
-     * 跟随的默认对象、说话时看向谁、插件报出来的"我的主人"是谁,都问这里。
-     */
-    public ServerPlayer keeperAtHand() {
-        UUID keeper = keeperUuid();
-        return keeper == null ? null : getServer().getPlayerList().getPlayer(keeper);
-    }
-
-    /**
      * The owner's name for people to read ({@link #playerName}); empty when there is no owner or the name is unknown.
      */
     public String ownerName() {
@@ -459,19 +396,6 @@ public final class NumenPlayer extends ServerPlayer {
      */
     public static String playerName(net.minecraft.server.MinecraftServer server, UUID player) {
         return profileOf(server, player).getName();
-    }
-
-    /**
-     * The profile of the player called {@code name}: the online player's (a companion is one too), else the server's
-     * profile cache (whoever joined before; an online-mode server also asks Mojang); {@code null} when nobody is known
-     * by that name.
-     */
-    public static com.mojang.authlib.GameProfile profileNamed(net.minecraft.server.MinecraftServer server, String name) {
-        ServerPlayer online = server.getPlayerList().getPlayerByName(name);
-        if (online != null) {
-            return online.getGameProfile();
-        }
-        return java.util.Optional.ofNullable(server.getProfileCache()).flatMap(cache -> cache.get(name)).orElse(null);
     }
 
     /**

@@ -28,7 +28,6 @@ import com.dwinovo.numen.api.client.data.ClientPrefs;
 import com.dwinovo.numen.api.client.screen.UiTheme;
 import com.dwinovo.numen.api.client.screen.settings.HostThemeColors;
 import com.dwinovo.numen.api.client.skin.CompanionFace;
-import com.dwinovo.numen.api.client.skin.PlayerFace;
 import com.dwinovo.numen.api.client.ui.PanelPalette;
 import com.dwinovo.numen.api.client.ui.frame.Frame;
 import com.dwinovo.numen.api.client.ui.markdown.Markdown;
@@ -37,7 +36,6 @@ import com.dwinovo.numen.api.client.ui.mc.McTextInput;
 import com.dwinovo.numen.api.client.ui.part.transcript.Transcript;
 import com.dwinovo.numen.api.client.ui.richtext.Doc;
 import com.dwinovo.numen.api.data.ModLanguageData;
-import com.dwinovo.numen.api.entity.Keeper;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
@@ -47,6 +45,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -68,7 +67,7 @@ public final class ChatView {
     /** 主人在连发合并里的那个标识。 */
     private static final String OWNER = "owner";
     /** 同伴与人(她的另一位主人)的说话人标识各带一个前缀,从标识上就分得出点中的是同伴的话还是人的话。 */
-    private static final String COMPANION = "c:", PERSON = "p:";
+    private static final String COMPANION = "c:";
     /** 打字机:每秒露出多少字,最多落后多少字就直接跟上。 */
     private static final float REVEAL_CPS = 80f;
     private static final int REVEAL_MAX_LAG = 120;
@@ -252,7 +251,7 @@ public final class ChatView {
         float dt = lastFrameMs == 0 ? 0.016f : Math.min(0.1f, (now - lastFrameMs) / 1000f);
         lastFrameMs = now;
         Conversation c = conv.get();
-        group = solo() == null || NumenRoster.instance().severalKeepers(solo());
+        group = solo() == null;
         asking = Conversations.asking(c);
         frame.begin(new McDrawSurface(g, font), PanelPalette.of(UiTheme.current().isDark(), PanelPalette.DEFAULT_ACCENT),
                 mouseX, mouseY, now);
@@ -359,12 +358,8 @@ public final class ChatView {
                         out.add(new Transcript.Notice(I18n.get(ModLanguageData.Keys.CHAT_SCHEDULED)));
                     }
                     Quote q = Quote.parse(shown);   // 引用回复:第一行画成气泡顶上的引用条
-                    Keeper other = otherOwner(entry.companion(), u.from());
                     Transcript.Quote quote = q.quoted() ? new Transcript.Quote(q.who(), q.snippet()) : null;
-                    out.add(other == null
-                            ? ownBubble(rich(q.body(), true), Transcript.Ink.ON_ACCENT, Transcript.Fill.OWN, msgIndex, q.body(), quote)
-                            // 她的另一位主人说的:和多人会话里别人的话一样在左边,连发的第一块上标他的名字
-                            : personBubble(other, rich(q.body(), true), Transcript.Ink.TEXT, msgIndex, q.body(), quote));
+                    out.add(ownBubble(rich(q.body(), true), Transcript.Ink.ON_ACCENT, Transcript.Fill.OWN, msgIndex, q.body(), quote));
                 }
                 case ConvoState.Msg.Assistant a -> {
                     UUID who = entry.companion();
@@ -414,8 +409,8 @@ public final class ChatView {
         // 最后一段过程先不收口:她正在想的那段接在它后面,并成同一行。
         // 在飞的状态按成员各自的循环取,只画她此刻所在的会话里的:她在群里想着,私聊页不该也看见。
         String tag = Conversations.instance().tagOf(c);
-        // 排着的话,连同是不是她的另一位主人说的(本机的玩家说的、整理与清空是 null)
-        Map<String, Keeper> queued = new LinkedHashMap<>();
+        // 排着的话
+        Set<String> queued = new LinkedHashSet<>();
         boolean compacting = false;
         for (UUID her : Conversations.instance().membersAlive(c)) {
             CompanionView lp = ClientCompanions.get(her).orElse(null);
@@ -445,7 +440,7 @@ public final class ChatView {
                 boolean control = com.dwinovo.numen.api.agent.inbox.EventTypes.COMPACT.equals(preview.type())
                         || com.dwinovo.numen.api.agent.inbox.EventTypes.CLEAR.equals(preview.type());
                 String shown = control ? controlShown(preview.text()) : ownerText(preview.text());
-                if (!shown.isEmpty()) queued.putIfAbsent(shown, control ? null : otherOwner(her, preview.speaker()));
+                if (!shown.isEmpty()) queued.add(shown);
             }
             compacting |= status.phase() == com.dwinovo.numen.api.agent.loop.Phase.COMPACT;
         }
@@ -458,12 +453,9 @@ public final class ChatView {
         // 她此刻挂着的提问:排在她这段过程后面
         if (asking != null && solo() != null) card(f, new ChatCards.Ask(asking), solo(), 0L);
         // 还在等一个合规的接入点的话:立刻看得见,排着的话不会像被吞了
-        for (Map.Entry<String, Keeper> waiting : queued.entrySet()) {
-            String body = Quote.parse(waiting.getKey()).body();
-            Doc text = Doc.plain("⌛ " + body);
-            out.add(waiting.getValue() == null
-                    ? ownBubble(text, Transcript.Ink.FAINT, Transcript.Fill.QUEUED, -1, body, null)
-                    : personBubble(waiting.getValue(), text, Transcript.Ink.FAINT, -1, body, null));
+        for (String waiting : queued) {
+            String body = Quote.parse(waiting).body();
+            out.add(ownBubble(Doc.plain("⌛ " + body), Transcript.Ink.FAINT, Transcript.Fill.QUEUED, -1, body, null));
         }
         if (compacting) out.add(new Transcript.Notice(I18n.get("numen.chat.compacting")));
 
@@ -480,11 +472,6 @@ public final class ChatView {
                 group ? NumenRoster.instance().name(her) : null, CompanionFace.face(her, KnownSkins.of(her))));
     }
 
-    /** 她的另一位主人:名字是他的,脸是他的皮肤(不是同伴,点不开资料)。 */
-    private static Transcript.Speaker speaker(Keeper person) {
-        return new Transcript.Speaker(PERSON + person.uuid(), person.shown(), PlayerFace.of(KnownSkins.of(person.uuid())));
-    }
-
     private static final Transcript.Speaker ME = new Transcript.Speaker(OWNER, null, null);
 
     private static Transcript.Bubble ownBubble(Doc body, Transcript.Ink ink, Transcript.Fill fill, int entry, String raw,
@@ -492,24 +479,9 @@ public final class ChatView {
         return new Transcript.Bubble(true, ME, body, ink, fill, entry, raw, quote, Minecraft.getInstance().getUser().getName());
     }
 
-    private static Transcript.Bubble personBubble(Keeper person, Doc body, Transcript.Ink ink, int entry, String raw,
-                                                 Transcript.Quote quote) {
-        return new Transcript.Bubble(false, speaker(person), body, ink, Transcript.Fill.OUTLINE, entry, raw, quote, person.shown());
-    }
-
     private Transcript.Bubble herBubble(Feed f, UUID her, Doc body, int entry, String raw) {
         return new Transcript.Bubble(false, speaker(f, her), body, Transcript.Ink.TEXT, Transcript.Fill.HERS, entry, raw, null,
                 NumenRoster.instance().name(her));
-    }
-
-    /**
-     * 这句主人的话若是她的另一位主人说的,是那一位;本机的玩家说的是 {@code null}(见 {@link NumenRoster#otherSpeaker})。
-     *
-     * @param companion 这句话出自哪只的记录:说话人在她的主人表里认
-     * @param from      记录里的说话人
-     */
-    private static Keeper otherOwner(UUID companion, String from) {
-        return NumenRoster.instance().otherSpeaker(companion, from, ClientCompanions.viewer());
     }
 
     // ---- 卡、清单、过程 ----

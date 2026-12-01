@@ -68,8 +68,6 @@ final class PermissionSection extends SectionPage {
 
     @Override String title() { return I18n.get("numen.settings.nav.permission"); }
 
-    @Override protected String sharedNoteKey() { return ModLanguageData.Keys.SHARE_RULES_BY; }
-
     @Override void entered() {
         selected = host.uuid();   // 面板对着谁,先看谁的
         chipScroll = 0;

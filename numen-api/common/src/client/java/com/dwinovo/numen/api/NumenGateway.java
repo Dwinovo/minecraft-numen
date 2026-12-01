@@ -52,8 +52,8 @@ public final class NumenGateway {
      *
      * <p>Any companion on the client's roster is addressable immediately after login.
      *
-     * <p>返回的是<b>实际发生了什么</b>:输入交给了她的大脑({@link Delivery#HANDED_OFF}),或者她的大脑不在这台电脑上
-     * ({@link Delivery#REJECTED},不认识的 UUID 与分享来的同伴都是)。她是排上了还是被压着,不回给这里。
+     * <p>返回的是<b>实际发生了什么</b>:输入交给了她的大脑({@link Delivery#HANDED_OFF}),或者她的大脑此刻没有挂着
+     * ({@link Delivery#REJECTED},不认识的 UUID 是)。她是排上了还是被压着,不回给这里。
      *
      * @param companion the companion entity's UUID
      * @param type      {@link EventTypes#QUERY}, or a type registered as a world event

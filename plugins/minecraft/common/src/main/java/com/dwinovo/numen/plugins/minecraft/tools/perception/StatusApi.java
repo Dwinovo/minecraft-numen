@@ -151,7 +151,7 @@ public final class StatusApi {
     public static Owner owner(ServerCall call) {
         NumenPlayer self = call.her();
         // 全服去找:原版 getOwner() 只在宠物所在的那一层世界里找,别的维度的主人会被当成不在线
-        Player player = self.keeperAtHand();
+        Player player = self.resolveOwnerPlayer();
         if (player == null) {
             return new Owner(false, Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(),
                     Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(),

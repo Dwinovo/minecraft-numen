@@ -8,7 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * 用原版私聊跟她说话:她是玩家列表里的一个真玩家;主人 {@code /msg} 她,服务端把话送到主人客户端上她的大脑(假模型被问到),
- * 她的回话由服务端以原版私信的样子回到主人手里。不是她的 keeper 的玩家私聊她,只是旁听,不叫醒她。
+ * 她的回话由服务端以原版私信的样子回到主人手里。不是她的主人的玩家私聊她,只是旁听,不叫醒她。
  */
 class WhisperTest extends Scenario {
 

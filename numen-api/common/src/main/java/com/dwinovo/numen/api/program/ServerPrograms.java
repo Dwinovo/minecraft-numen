@@ -72,17 +72,10 @@ public final class ServerPrograms {
      * 一次跑程序的请求。
      *
      * @param modules        这段程序能用的模块
-     * @param keeper         这段程序替哪一位 keeper 做事;没有({@code null})是创建者
      * @param reportsToModel 回执是给模型看的(她的大脑、GameTest 与单测里扮大脑的):程序等着的那件活的收尾就写进回执,
      *                       不再作为事件另送。管理员的 drive、重启后再跑的那一行没有模型读回执,它们派的活的收尾照常作为事件送到她手里
      */
-    public record Request(String programId, String code, Modules modules, boolean reportsToModel, UUID keeper) {
-
-        /** 替创建者做事。 */
-        public Request(String programId, String code, Modules modules, boolean reportsToModel) {
-            this(programId, code, modules, reportsToModel, null);
-        }
-    }
+    public record Request(String programId, String code, Modules modules, boolean reportsToModel) {}
 
     private static final MainQueue QUEUE = new MainQueue();
     /** 在跑的程序,按同伴:一只同伴同一时刻至多一段。 */
@@ -129,15 +122,12 @@ public final class ServerPrograms {
             done.accept(Program.Outcome.refused(refused));
             return;
         }
-        if (her != null) {
-            her.actFor(request.keeper());
-        }
         ProgramCalls calls = new ObservedCalls(new RoutedCalls(
                 new ServerCalls(her, companion, running.lane,
                         job -> running.claimed = request.reportsToModel() ? job : null),
                 client), observer);
         Constants.LOG.info("[numen-program] {} runs {} on the server for {} ({} chars)", companion, request.programId(),
-                request.keeper() == null ? "its creator" : request.keeper(), request.code().length());
+                owner, request.code().length());
         running.program = new Program(request.programId(), request.code(),
                 new ProgramPort(her, request.modules(), calls), new SerialExecutor(THREADS), outcome -> {
                     // 程序以任何方式结束(跑完、出错、打断、切断、主人断线)都经这里:它等着的反向请求在这一处撤掉
@@ -292,8 +282,8 @@ public final class ServerPrograms {
         }
     }
 
-    /** 她的主人表上已无人在场({@code OwnerPresence}):她在跑的那段程序收掉。 */
-    public static void keepersGone(UUID companion) {
+    /** 她的主人不在场了({@code OwnerPresence}):她在跑的那段程序收掉。 */
+    public static void ownerGone(UUID companion) {
         Running running = RUNNING.get(companion);
         if (running != null) {
             running.program.cancel(false);

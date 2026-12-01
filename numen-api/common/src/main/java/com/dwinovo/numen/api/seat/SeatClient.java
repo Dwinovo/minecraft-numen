@@ -154,12 +154,9 @@ public final class SeatClient {
      *
      * @param generation 脑子以为的她的身体的代数;对不上服务端拒
      * @param program    这段程序的编号,在这只同伴的座位上不重
-     * @param keeper     这段程序替哪一位 keeper 做事(她此刻在答的那句话是谁说的);服务端核他在不在她的主人表上
      */
-    public CompletableFuture<ProgramResult> run(UUID companion, long generation, String program, String code,
-                                                UUID keeper) {
+    public CompletableFuture<ProgramResult> run(UUID companion, long generation, String program, String code) {
         JsonObject extra = new JsonObject();
-        extra.addProperty("keeper", keeper.toString());
         extra.addProperty("generation", generation);
         extra.addProperty("program", program);
         extra.addProperty("code", code);
@@ -392,7 +389,7 @@ public final class SeatClient {
     }
 
     /**
-     * 翻一页她的对话记录(她的主人表上的人都能翻)。
+     * 翻一页她的对话记录(她的主人能翻)。
      *
      * @param companion 单聊翻的是谁;翻群({@code tag} 非空)时不看它,可以是 {@code null}
      * @param tag    群的会话印;{@code null} 是单聊
@@ -408,7 +405,7 @@ public final class SeatClient {
         return call(SeatMethods.CONVERSATION_PAGE, companion, extra).thenApply(History.Page::fromJson);
     }
 
-    /** 订阅她的对话记录:之后落盘的行经 {@link #onRows} 推来(她的主人表上的人都能订阅)。 */
+    /** 订阅她的对话记录:之后落盘的行经 {@link #onRows} 推来(她的主人能订阅)。 */
     public CompletableFuture<Void> watch(UUID companion) {
         return call(SeatMethods.CONVERSATION_WATCH, companion, new JsonObject()).thenApply(o -> null);
     }

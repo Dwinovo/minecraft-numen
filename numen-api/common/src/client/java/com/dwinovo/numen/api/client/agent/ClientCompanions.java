@@ -35,8 +35,8 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * 主人客户端上她们的大脑在界面这头的样子:每只同伴一个视图({@link CompanionView}),和它们共用的东西:往服务端发那几样服务端管的事(分享、
- * 会话的成员表)、配置库的表({@link LibraryTables})、会话记录({@link Transcripts})的翻页与订阅(都向服务端要)、服务器报到的结果。大脑本身在
+ * 主人客户端上她们的大脑在界面这头的样子:每只同伴一个视图({@link CompanionView}),和它们共用的东西:往服务端发那几样服务端管的事(会话的
+ * 成员表)、配置库的表({@link LibraryTables})、会话记录({@link Transcripts})的翻页与订阅(都向服务端要)、服务器报到的结果。大脑本身在
  * {@link ClientServices} 的 {@code ClientBrains} 里,一个连接一份;这里只是界面的把手,断线就丢。
  *
  * <p>线程:客户端主线程(包的处理在主线程上)。
@@ -70,8 +70,8 @@ public final class ClientCompanions {
     }
 
     /**
-     * 这只同伴的视图,没有就建一个:她的大脑在这台电脑上({@link ClientSeats#brain})就接上它,不在(分享来的,脑子在她的创建者那台)
-     * 就是一个没有大脑的视图,只能看。
+     * 这只同伴的视图,没有就建一个:她的大脑此刻挂着({@link ClientSeats#brain})就接上它,没有
+     * 就是一个没有大脑的视图,只能看(座位还没坐上、没坐成时是这样)。
      */
     public static CompanionView getOrCreate(UUID companion) {
         return COMPANIONS.computeIfAbsent(companion, ClientCompanions::open).view();
@@ -141,7 +141,7 @@ public final class ClientCompanions {
 
     // ---- 发 ----
 
-    /** 主人做的一件服务端管的事(分享、会话的成员表),发给服务端;能不能办、办不办由它判。 */
+    /** 主人做的一件服务端管的事(会话的成员表),发给服务端;能不能办、办不办由它判。 */
     public static void send(OwnerInput input) {
         NumenNetwork.sendToServer(OwnerInputPayload.of(input));
     }
