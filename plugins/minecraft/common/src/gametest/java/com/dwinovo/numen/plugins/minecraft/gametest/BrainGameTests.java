@@ -114,6 +114,33 @@ public class BrainGameTests {
         });
     }
 
+    /**
+     * 没有人坐着她的座位时来的事存在服务端她的队列里,下一个坐上去的大脑(换了一台电脑也一样)一开座位就拿到:断线重连不丢事。
+     */
+    @GameTest(template = "floor16", timeoutTicks = 200, batch = "numen_brain")
+    public static void what_was_queued_while_nobody_sat_is_there_when_a_brain_sits_again(GameTestHelper helper) {
+        var server = helper.getLevel().getServer();
+        NumenPlayer her = spawnAt(helper, "gametest_waiting", new BlockPos(3, 2, 3), false);
+        GameBrain[] brain = {GameBrain.sit(server, her, new Scripted())};
+        boolean[] away = {false};
+
+        succeedWhen(helper, () -> {
+            helper.assertTrue(brain[0].ready(), "her brain has not taken the seat");
+            if (!away[0]) {
+                brain[0].close();
+                com.dwinovo.numen.api.seat.ServerSeats.tell(her.getUUID(), com.dwinovo.numen.api.agent.inbox.EventTypes.TALK,
+                        "<event kind=\"talk\">[阿岚] 你好</event>");
+                brain[0] = GameBrain.sit(server, her, new Scripted());
+                away[0] = true;
+            }
+            helper.assertTrue(brain[0].ready(), "her second brain has not taken the seat");
+            helper.assertTrue(brain[0].host().inbox().entries().stream().anyMatch(e -> e.text().contains("你好")),
+                    "what came while nobody sat is not in her queue: " + brain[0].host().inbox().entries());
+            brain[0].close();
+            CompanionFactory.despawn(server, her);
+        });
+    }
+
     /** 轨迹文件里的一行。只给这些用例读,不做通用的读取器。 */
     record TraceRecord(com.google.gson.JsonObject json) {
         String type() {
