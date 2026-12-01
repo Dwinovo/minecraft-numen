@@ -8,6 +8,7 @@ import com.dwinovo.numen.api.records.QueueBook;
 import com.dwinovo.numen.api.records.RosterBook;
 import com.dwinovo.numen.api.records.StreamBook;
 import com.dwinovo.numen.api.records.TimerBook;
+import com.dwinovo.numen.api.social.Social;
 import com.dwinovo.numen.permission.PermissionBook;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.Level;
@@ -151,7 +152,7 @@ class CompanionRegistryTest {
     @EnumSource(Engine.class)
     void dismissedLeavesMemoryAndTheDismissalTransactionTakesTheRow(Engine engine, @TempDir Path dir) throws Exception {
         try (TestDb db = new TestDb(engine, dir, RosterBook.schema(tx -> { }), StreamBook.schema(tx -> { }),
-                MemoryBook.SCHEMA, QueueBook.SCHEMA, TimerBook.schema(tx -> { }), PermissionBook.schema(tx -> { }))) {
+                MemoryBook.SCHEMA, QueueBook.SCHEMA, TimerBook.schema(tx -> { }), PermissionBook.schema(tx -> { }), Social.SCHEMA)) {
             CompanionRegistry reg = CompanionRegistry.load(db.database());
             reg.put(A, entry("小焰", OWNER));
             reg.put(B, entry("阿岩", OWNER));
