@@ -16,10 +16,11 @@ import java.util.List;
  * @param queue        她队列里的全部事件,按编号;客户端的队列以它为准
  * @param memory       她记忆的索引,不带正文;客户端的索引以它为准
  * @param schedules    她的主人给她定的日程;客户端面板上的那份以它为准
+ * @param unreadContacts 她有几段聊天有没读的话,队列里已经等着一条指针的不算(那一段马上就读到)
  */
 public record Opened(long generation, String catalog, ConversationOpened conversation, List<SeatEvent> queue,
                      List<com.dwinovo.numen.api.agent.memory.NoteBook.Header> memory,
-                     List<Schedule> schedules) {
+                     List<Schedule> schedules, int unreadContacts) {
 
     public Opened {
         queue = List.copyOf(queue);
@@ -39,6 +40,7 @@ public record Opened(long generation, String catalog, ConversationOpened convers
         memory.forEach(header -> index.add(HerMemory.headerJson(header)));
         o.add("memory", index);
         o.add("schedules", HerSchedules.toJson(schedules));
+        o.addProperty("unread_contacts", unreadContacts);
         return o;
     }
 
@@ -49,6 +51,6 @@ public record Opened(long generation, String catalog, ConversationOpened convers
         o.getAsJsonArray("memory").forEach(h -> index.add(HerMemory.headerOf(h.getAsJsonObject())));
         return new Opened(o.get("generation").getAsLong(), o.get("catalog").getAsString(),
                 ConversationOpened.fromJson(o.getAsJsonObject("conversation")), events, index,
-                HerSchedules.listFrom(o.getAsJsonArray("schedules")));
+                HerSchedules.listFrom(o.getAsJsonArray("schedules")), o.get("unread_contacts").getAsInt());
     }
 }

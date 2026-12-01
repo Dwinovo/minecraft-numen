@@ -14,6 +14,7 @@ import com.dwinovo.numen.api.records.QueueBook;
 import com.dwinovo.numen.api.records.StreamBook;
 import com.dwinovo.numen.api.records.TimerBook;
 import com.dwinovo.numen.api.seat.LegacyConversations;
+import com.dwinovo.numen.api.social.Social;
 import com.dwinovo.numen.api.task.TimerLegacy;
 import com.dwinovo.numen.permission.PermissionBook;
 import net.minecraft.server.MinecraftServer;
@@ -47,7 +48,7 @@ public final class WorldDatabase {
     private static List<Schema> schemas(Homes homes, LegacySavedData legacy) {
         return List.of(StreamBook.schema(new LegacyConversations(legacy, homes.world())),
                 MemoryBook.SCHEMA, QueueBook.SCHEMA, TimerBook.schema(TimerLegacy.importFrom(legacy)),
-                PermissionBook.schema(PermissionLegacy.importFrom(legacy)));
+                PermissionBook.schema(PermissionLegacy.importFrom(legacy)), Social.SCHEMA);
     }
 
     private record Open(MinecraftServer server, Database database) {

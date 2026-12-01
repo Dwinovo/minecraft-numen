@@ -52,6 +52,9 @@ public interface SeatWorld {
     /** 这个世界的定时:她的提醒与主人给她定的日程。任何线程。 */
     com.dwinovo.numen.api.task.Timers timers();
 
+    /** 此刻的名册快照:每只同伴的主人、玩家与同伴的名字。联系人的事务在数据库的车道上跑,不碰名册,只用这一份。只在 {@link #main} 上调。 */
+    com.dwinovo.numen.api.contact.Roster roster();
+
     /** 这个世界的数据库(她的对话记录在里面)。任何线程。 */
     com.dwinovo.numen.api.db.Database database();
 

@@ -6,6 +6,7 @@ import com.dwinovo.numen.api.records.MemoryBook;
 import com.dwinovo.numen.api.records.QueueBook;
 import com.dwinovo.numen.api.records.StreamBook;
 import com.dwinovo.numen.api.records.TimerBook;
+import com.dwinovo.numen.api.social.Social;
 import com.dwinovo.numen.permission.PermissionBook;
 import net.minecraft.server.MinecraftServer;
 
@@ -20,7 +21,7 @@ public final class Forgetting {
 
     private Forgetting() {}
 
-    /** 她在库里的一切:她的记录、记忆、队列、定时与主人给她定的设置。在调用方开的事务里做,所以要么都没了要么都在。 */
+    /** 她在库里的一切:她的记录、记忆、队列、定时、主人给她定的设置,与她的联系人和群。在调用方开的事务里做,所以要么都没了要么都在。 */
     public static void companion(Tx tx, UUID companion) {
         String who = companion.toString();
         StreamBook.forget(tx, who);
@@ -28,6 +29,7 @@ public final class Forgetting {
         QueueBook.forget(tx, who);
         TimerBook.forget(tx, who);
         PermissionBook.forgetCompanion(tx, who);
+        Social.forgetCompanion(tx, who, System.currentTimeMillis());
     }
 
     /** 这几只同伴在库里的一切一起没了(一个事务)。失败记错误日志;没有谁在原地等着。 */

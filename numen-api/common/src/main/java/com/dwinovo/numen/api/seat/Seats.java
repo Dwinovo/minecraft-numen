@@ -2,6 +2,8 @@ package com.dwinovo.numen.api.seat;
 
 import com.dwinovo.numen.api.Constants;
 import com.dwinovo.numen.api.agent.inbox.EventQueue;
+import com.dwinovo.numen.api.contact.Roster;
+import com.dwinovo.numen.api.db.Tx;
 import com.dwinovo.numen.api.program.ClientTransport;
 import com.dwinovo.numen.mcp.rpc.RpcException;
 import com.dwinovo.numen.mcp.rpc.RpcPeer;
@@ -9,6 +11,7 @@ import com.dwinovo.numen.mcp.rpc.RpcPeer;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CompletableFuture;
@@ -61,6 +64,11 @@ public final class Seats {
      */
     SeatConnection connectionOf(UUID player, RpcPeer.Outbound wire) {
         return connections.computeIfAbsent(player, id -> new SeatConnection(this, id, wire));
+    }
+
+    /** 这位玩家此刻的连接;没有是 null。 */
+    SeatConnection connected(UUID player) {
+        return connections.get(player);
     }
 
     /** 这位玩家断线了:他的座位上没人,经座位起的程序切断,在等他答复的反向请求失败,订阅也都作废。 */
@@ -158,28 +166,42 @@ public final class Seats {
 
     /**
      * 把这几件事在一个事务里存进她的队列;提交之后坐着她座位的连接收到它们(与挤掉了谁)。存不下记错误日志、结果以失败收场:
-     * 没有谁在原地等着接异常。
+     * 没有谁在原地等着接异常。这里存的不指着消息(指针只由联系人那一头存,见 {@link #storeIn})。
      */
     CompletableFuture<List<HerQueue.Pushed>> store(UUID companion, List<SeatEvent> events) {
-        CompletableFuture<List<HerQueue.Pushed>> stored = world.database().write(tx -> {
-            List<HerQueue.Pushed> pushed = new ArrayList<>();
-            for (SeatEvent event : events) {
-                pushed.add(HerQueue.push(tx, companion, event));
-            }
-            tx.afterCommit(() -> {
-                Seat seat = seats.get(companion);
-                if (seat != null) {
-                    pushed.forEach(seat::sent);
-                }
-            });
-            return pushed;
-        });
+        CompletableFuture<List<HerQueue.Pushed>> stored = world.database().write(tx -> storeIn(tx, companion, events, null));
         stored.whenComplete((done, failed) -> {
             if (failed != null) {
                 Constants.LOG.error("[numen-seat] cannot store {} event(s) for {}", events.size(), companion, failed);
             }
         });
         return stored;
+    }
+
+    /**
+     * 在调用方已经开着的事务里把这几件事存进她的队列,提交之后发给坐着她座位的连接:{@link #store} 开自己的事务做的就是它。
+     * 指着消息的条目发出去的是展开之后的样子,同一个事务里读出来的;每一条都带上她此刻有几段聊天有没读的话。
+     *
+     * @param roster 要展开指针时用的名册快照;没有指针的事件不需要,是 null
+     */
+    List<HerQueue.Pushed> storeIn(Tx tx, UUID companion, List<SeatEvent> events, Roster roster) {
+        List<HerQueue.Pushed> pushed = new ArrayList<>();
+        for (SeatEvent event : events) {
+            pushed.add(HerQueue.push(tx, companion, event));
+        }
+        List<SeatEvent> queue = HerQueue.snapshot(tx, companion);
+        int unread = Expansion.unreadChats(tx, companion, queue);
+        List<HerQueue.Pushed> sent = pushed.stream().map(one -> new HerQueue.Pushed(one.stored().stream()
+                .map(event -> event.message() == null ? event : Expansion.unfold(tx,
+                        Objects.requireNonNull(roster, "an event that points at a message needs the roster"), companion, queue, event))
+                .toList(), one.evicted())).toList();
+        tx.afterCommit(() -> {
+            Seat seat = seats.get(companion);
+            if (seat != null) {
+                sent.forEach(one -> seat.sent(one, unread));
+            }
+        });
+        return sent;
     }
 
     /** 注册表变了(插件、{@code /reload}):各座位按需通知客户端再取目录。 */

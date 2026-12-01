@@ -44,6 +44,8 @@ public final class SeatClient {
     private final List<Consumer<SeatEvent>> onEvent = new CopyOnWriteArrayList<>();
     private final List<BiConsumer<UUID, String>> onCatalogChanged = new CopyOnWriteArrayList<>();
     private final List<BiConsumer<UUID, List<Long>>> onDropped = new CopyOnWriteArrayList<>();
+    private final List<BiConsumer<UUID, Integer>> onUnread = new CopyOnWriteArrayList<>();
+    private final List<WorkingListener> onWorking = new CopyOnWriteArrayList<>();
     private final List<BiConsumer<UUID, String>> onSeatLost = new CopyOnWriteArrayList<>();
     private final List<RowsListener> onRows = new CopyOnWriteArrayList<>();
     /** 她的大脑里客户端函数能碰到的东西,每只同伴一份。 */
@@ -63,6 +65,7 @@ public final class SeatClient {
         peer.onNotification(SeatMethods.CATALOG_CHANGED, this::catalogChanged);
         peer.onNotification(SeatMethods.SEAT_LOST, this::seatLost);
         peer.onNotification(SeatMethods.EVENTS_DROPPED, this::eventsDropped);
+        peer.onNotification(SeatMethods.CHAT_WORKING, this::chatWorking);
         peer.onNotification(SeatMethods.CONVERSATION_ROWS, this::rowsArrived);
     }
 
@@ -82,6 +85,25 @@ public final class SeatClient {
     public Runnable onEvent(Consumer<SeatEvent> listener) {
         onEvent.add(listener);
         return () -> onEvent.remove(listener);
+    }
+
+    /**
+     * 听她有几段聊天有没读的话:同伴、个数。随每条 {@code events/new} 来,在那条事件交给 {@link #onEvent} 的监听之前先到,
+     * 所以事件被取走注入时手里是它那一刻的数。
+     */
+    public Runnable onUnread(BiConsumer<UUID, Integer> listener) {
+        onUnread.add(listener);
+        return () -> onUnread.remove(listener);
+    }
+
+    /** 一只同伴这一轮为一段聊天里的消息在忙了({@code working})或不忙了。 */
+    public interface WorkingListener {
+        void working(UUID companion, String chat, boolean working);
+    }
+
+    /** 听她在为哪段聊天忙(服务端只告诉那段聊天里连着的成员)。 */
+    public void onWorking(WorkingListener listener) {
+        onWorking.add(listener);
     }
 
     /** 听队列里被挤掉的条目:同伴、被挤掉的编号;返回的是不再听的那一下。 */
@@ -185,6 +207,39 @@ public final class SeatClient {
         extra.addProperty("text", text);
         extra.add("spoken", spoken.toJson());
         return call(SeatMethods.SAY, companion, extra).thenApply(o -> null);
+    }
+
+    // ---- 联系人 ----
+
+    /** 一次联系人工具调用的答复:服务端写给她读的英文,是结果还是拒绝由 {@code refused} 说。 */
+    private static com.dwinovo.numen.api.contact.Reply replyOf(JsonObject o) {
+        return o.has("refused") ? new com.dwinovo.numen.api.contact.Reply(o.get("refused").getAsString(), true)
+                : new com.dwinovo.numen.api.contact.Reply(o.get("text").getAsString(), false);
+    }
+
+    /** 她的联系人(工具 {@code ListContacts})。 */
+    public CompletableFuture<com.dwinovo.numen.api.contact.Reply> listContacts(UUID companion) {
+        return call(SeatMethods.CONTACTS_LIST, companion, new JsonObject()).thenApply(SeatClient::replyOf);
+    }
+
+    /** 读一个联系人的消息(工具 {@code ReadMessages});{@code before} 不往回翻是 {@code null}。读到的算她读过了。 */
+    public CompletableFuture<com.dwinovo.numen.api.contact.Reply> readMessages(UUID companion, String contact, Long before, int limit) {
+        JsonObject extra = new JsonObject();
+        extra.addProperty("contact", contact);
+        if (before != null) {
+            extra.addProperty("before", before);
+        }
+        extra.addProperty("limit", limit);
+        return call(SeatMethods.CONTACTS_READ, companion, extra).thenApply(SeatClient::replyOf);
+    }
+
+    /** 发一条消息(工具 {@code SendMessage})。她这一轮是被哪条叫醒的服务端自己记着,不由这里说。 */
+    public CompletableFuture<com.dwinovo.numen.api.contact.Reply> sendMessage(UUID companion, String to, String message, boolean everyone) {
+        JsonObject extra = new JsonObject();
+        extra.addProperty("to", to);
+        extra.addProperty("message", message);
+        extra.addProperty("everyone", everyone);
+        return call(SeatMethods.CONTACTS_SEND, companion, extra).thenApply(SeatClient::replyOf);
     }
 
     // ---- 对话记录 ----
@@ -413,6 +468,7 @@ public final class SeatClient {
             Constants.LOG.warn("[numen-seat] dropped an unreadable event: {}", unreadable.toString());
             return;
         }
+        onUnread.forEach(listener -> listener.accept(event.companion(), params.get("unread_contacts").getAsInt()));
         onEvent.forEach(listener -> listener.accept(event));
     }
 
@@ -424,6 +480,17 @@ public final class SeatClient {
             onRows.forEach(listener -> listener.rows(companion, conversation, rows));
         } catch (RpcException | RuntimeException unreadable) {
             Constants.LOG.warn("[numen-seat] dropped unreadable conversation rows: {}", unreadable.toString());
+        }
+    }
+
+    private void chatWorking(JsonObject params) {
+        try {
+            UUID companion = Params.uuid(params, "companion");
+            String chat = Params.string(params, "chat");
+            boolean working = Params.bool(params, "working", false);
+            onWorking.forEach(listener -> listener.working(companion, chat, working));
+        } catch (RpcException | RuntimeException unreadable) {
+            Constants.LOG.warn("[numen-seat] dropped an unreadable working notice: {}", unreadable.toString());
         }
     }
 

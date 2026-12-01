@@ -9,6 +9,7 @@ import com.dwinovo.numen.api.records.MemoryBook;
 import com.dwinovo.numen.api.records.QueueBook;
 import com.dwinovo.numen.api.records.StreamBook;
 import com.dwinovo.numen.api.records.TimerBook;
+import com.dwinovo.numen.api.social.Social;
 import com.dwinovo.numen.api.task.Timers;
 import com.google.gson.JsonObject;
 
@@ -40,6 +41,8 @@ final class StubSeatWorld implements SeatWorld {
     final List<com.dwinovo.numen.api.talk.Spoken> spokenTo = new CopyOnWriteArrayList<>();
     /** 创建者之外、在她主人表上的人。 */
     final Map<UUID, java.util.Set<UUID>> sharedWith = new ConcurrentHashMap<>();
+    /** 名册里给人读的名字(玩家与同伴);不在表里的没有名字。 */
+    final Map<UUID, String> names = new ConcurrentHashMap<>();
     final Programs programs = new Programs();
     /** 群的会话印对应的成员。 */
     final Map<String, List<UUID>> groups = new ConcurrentHashMap<>();
@@ -65,7 +68,7 @@ final class StubSeatWorld implements SeatWorld {
 
     private void open() {
         try {
-            database = Database.open(engine.backend(dir), List.of(StreamBook.schema(tx -> { }), QueueBook.SCHEMA, MemoryBook.SCHEMA, TimerBook.schema(tx -> { })),
+            database = Database.open(engine.backend(dir), List.of(StreamBook.schema(tx -> { }), QueueBook.SCHEMA, MemoryBook.SCHEMA, TimerBook.schema(tx -> { }), Social.SCHEMA),
                     Executors.newVirtualThreadPerTaskExecutor()).get(10, TimeUnit.SECONDS);
             timers = Timers.load(database);
         } catch (Exception e) {
@@ -219,6 +222,12 @@ final class StubSeatWorld implements SeatWorld {
         catalog.add("namespaces", new com.google.gson.JsonArray());
         catalog.add("instincts", new com.google.gson.JsonArray());
         return catalog;
+    }
+
+    /** 名册:创建者就是主人,名字照 {@link #names}。 */
+    @Override
+    public com.dwinovo.numen.api.contact.Roster roster() {
+        return new com.dwinovo.numen.api.contact.Roster(creators, names);
     }
 
     @Override

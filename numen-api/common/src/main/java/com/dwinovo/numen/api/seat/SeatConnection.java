@@ -85,6 +85,12 @@ final class SeatConnection {
         peer.onRequest(SeatMethods.MEMORY_ALL, this::allMemories);
         peer.onRequest(SeatMethods.MEMORY_HANDOVER, this::handoverMemories);
         peer.onRequest(SeatMethods.QUEUE_PUSH, this::pushQueue);
+        peer.onRequest(SeatMethods.CONTACTS_LIST, in -> reply(seat(in).listContacts(this)));
+        peer.onRequest(SeatMethods.CONTACTS_READ, in -> reply(seat(in).readMessages(this, Params.string(in.params(), "contact"),
+                in.params().has("before") ? Params.requiredInteger(in.params(), "before") : null,
+                (int) Params.requiredInteger(in.params(), "limit"))));
+        peer.onRequest(SeatMethods.CONTACTS_SEND, in -> reply(seat(in).sendMessage(this, Params.string(in.params(), "to"),
+                Params.string(in.params(), "message"), Params.bool(in.params(), "everyone", false))));
         peer.onRequest(SeatMethods.SCHEDULE_PUT, this::putSchedule);
         peer.onRequest(SeatMethods.SCHEDULE_DELETE, this::deleteSchedule);
         peer.onRequest(SeatMethods.SCHEDULE_HANDOVER, this::handoverSchedules);
@@ -110,8 +116,19 @@ final class SeatConnection {
 
     // ---- 发给客户端 ----
 
-    void send(SeatEvent event) {
-        notify(SeatMethods.EVENTS_NEW, event.toJson());
+    void send(SeatEvent event, int unreadContacts) {
+        JsonObject params = event.toJson();
+        params.addProperty("unread_contacts", unreadContacts);
+        notify(SeatMethods.EVENTS_NEW, params);
+    }
+
+    /** 她这一轮为这段聊天里的消息在忙了(或不忙了)。 */
+    void working(UUID companion, String chat, boolean on) {
+        JsonObject params = new JsonObject();
+        params.addProperty("companion", companion.toString());
+        params.addProperty("chat", chat);
+        params.addProperty("working", on);
+        notify(SeatMethods.CHAT_WORKING, params);
     }
 
     /** 订阅了的对话记录里新落盘的行。 */
@@ -328,6 +345,14 @@ final class SeatConnection {
         return answer;
     }
 
+    /** 联系人工具的答复:服务端写好的英文,是结果还是拒绝由 {@code refused} 说。 */
+    private static JsonElement reply(java.util.concurrent.CompletableFuture<com.dwinovo.numen.api.contact.Reply> done) throws Exception {
+        com.dwinovo.numen.api.contact.Reply reply = done.get();
+        JsonObject answer = new JsonObject();
+        answer.addProperty(reply.refused() ? "refused" : "text", reply.text());
+        return answer;
+    }
+
     private JsonElement readConversation(RpcPeer.Incoming in) throws Exception {
         JsonObject o = new JsonObject();
         o.addProperty("text", seat(in).readConversation().get());
@@ -427,6 +452,7 @@ final class SeatConnection {
                 return;
             }
             String reason = params.has("reason") ? params.get("reason").getAsString() : "";
+            opened.get(companion).turnEnded();
             seats.world().main().execute(() -> com.dwinovo.numen.api.entity.CompanionEvents.fire(
                     com.dwinovo.numen.api.CompanionEvent.RUN_ENDED,
                     new com.dwinovo.numen.api.CompanionEvent.RunEnded(companion, run, outcome, reason)));
