@@ -153,6 +153,14 @@ public final class EventTypes {
     /** 队列满了丢掉了几条——丢弃可以,无声消失不行。 */
     public static final String DROPPED = "dropped";
     /**
+     * 联系人(一个人、别的同伴、群)发来的一条消息叫醒了她。队列里存的是一个指针(哪段聊天、到第几条),正文是空的;服务端把条目交给大脑的那一刻
+     * 才把它展开成一段聊天记录(她没读过的那几句),所以大脑见到的条目永远带着字。
+     *
+     * <p>走 {@link Delivery#STEER}:这是发生了、要她当场处理的事,和世界上的事同一行(原文拼给模型、不是主人说的、不进聊天流、打断不清:那是事实)。
+     * 不声明恒急:发送方在存条目时标。
+     */
+    public static final String MESSAGE = "message";
+    /**
      * 场面上别人说的话:群聊里主人对别人说的那句,以及别的同伴说出口的那句。
      *
      * <p>走 {@link Delivery#AMBIENT}——她听得见,但不会为此醒来。<b>唤醒只能由主人点名产生</b>,
@@ -389,6 +397,7 @@ public final class EventTypes {
         // 本能做了事:常态只让她知情(知会),险情由发送方标急件
         register(new Type(REFLEX, s -> s, s -> null, false, false, Delivery.NOTICE, false));
         register(event(DROPPED, false));
+        register(event(MESSAGE, false));
         // 旁听到的话:捎带投递、不进聊天流,其余与世界的事同一行(原文、打断不清、不是主人说的)。
         register(new Type(TALK, s -> s, s -> null, false, false, Delivery.AMBIENT, false));
         register(new Type(LEFT, s -> s, s -> null, false, false, Delivery.AMBIENT, false));
