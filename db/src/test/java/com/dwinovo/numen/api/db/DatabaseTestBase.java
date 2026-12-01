@@ -173,6 +173,53 @@ abstract class DatabaseTestBase {
     }
 
     @Test
+    void anAfterCommitCallbackThatThrowsDoesNotStopTheOthers() throws Exception {
+        Database database = open(notes());
+        List<String> calls = new ArrayList<>();
+        Throwable failed = failure(database.write(tx -> {
+            tx.update("INSERT INTO notes (id, body) VALUES (?, ?)", 1L, "x");
+            tx.afterCommit(() -> {
+                throw new IllegalStateException("on purpose");
+            });
+            tx.afterCommit(() -> calls.add("still runs"));
+            return null;
+        }));
+        assertInstanceOf(StoreException.class, failed);
+        assertEquals(List.of("still runs"), calls);
+        assertEquals(1, database.read(r -> r.query("SELECT id FROM notes", row -> row.getLong("id"))).get().size(),
+                "the change is in the database even though a callback failed");
+    }
+
+    @Test
+    void anErrorInsideTheWorkFailsTheFutureInsteadOfLeavingItPending() throws Exception {
+        Database database = open(notes());
+        Throwable failed = failure(database.write(tx -> {
+            throw new NoClassDefFoundError("on purpose");
+        }));
+        assertInstanceOf(NoClassDefFoundError.class, failed);
+        database.write(tx -> tx.update("INSERT INTO notes (id, body) VALUES (?, ?)", 1L, "x")).get(10, TimeUnit.SECONDS);
+    }
+
+    @Test
+    void aDriverThatCannotBeLoadedFailsTheOpen() {
+        Backend real = backend(dir);
+        Backend broken = new Backend() {
+            @Override
+            public java.sql.Connection open() {
+                throw new UnsatisfiedLinkError("on purpose");
+            }
+
+            @Override
+            public void settle(java.sql.Connection connection) throws java.sql.SQLException {
+                real.settle(connection);
+            }
+        };
+        Throwable failed = failure(Database.open(broken, List.of(notes()), executor));
+        assertInstanceOf(StoreException.class, failed);
+        assertInstanceOf(UnsatisfiedLinkError.class, failed.getCause());
+    }
+
+    @Test
     void aReadSubmittedAfterAWriteSeesIt() throws Exception {
         Database database = open(notes());
         for (long id = 1; id <= 50; id++) {

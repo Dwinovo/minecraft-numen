@@ -60,7 +60,8 @@ public final class Database {
                 database.connection.setAutoCommit(false);
                 database.migrate(schemas);
                 return database;
-            } catch (SQLException | RuntimeException e) {
+            } catch (SQLException | RuntimeException | LinkageError e) {
+                // LinkageError:驱动的类或原生库没装上。它和连不上是同一件事——库开不了——所以同样收成开库失败,不让它从车道上漏出去
                 database.discardConnection(e);
                 throw e instanceof StoreException stored ? stored : new StoreException("Cannot open database", e);
             }
@@ -117,13 +118,13 @@ public final class Database {
         });
     }
 
-    /** 把一份活交给车道;抛出的 {@link RuntimeException} 都变成 future 的失败,没有谁会一直等下去。 */
+    /** 把一份活交给车道;它抛出的任何东西都变成 future 的失败(连 {@link Error} 在内),没有谁会一直等下去。 */
     private <T> CompletableFuture<T> submit(Supplier<T> job) {
         CompletableFuture<T> result = new CompletableFuture<>();
         lane.execute(() -> {
             try {
                 result.complete(job.get());
-            } catch (RuntimeException e) {
+            } catch (Throwable e) {
                 result.completeExceptionally(e);
             }
         });
@@ -155,12 +156,21 @@ public final class Database {
             }
             throw new StoreException(what + " failed and was rolled back", e);
         }
+        // 回调一个不落地跑完:库里已经有了这次改动,哪个副本没换上就和库对不上,所以前一个抛了也不拦后面的
+        StoreException callbackFailed = null;
         for (Runnable callback : session.afterCommitCallbacks()) {
             try {
                 callback.run();
             } catch (RuntimeException e) {
-                throw new StoreException(what + " was committed, but an afterCommit callback failed", e);
+                if (callbackFailed == null) {
+                    callbackFailed = new StoreException(what + " was committed, but an afterCommit callback failed", e);
+                } else {
+                    callbackFailed.addSuppressed(e);
+                }
             }
+        }
+        if (callbackFailed != null) {
+            throw callbackFailed;
         }
         return result;
     }
@@ -209,7 +219,7 @@ public final class Database {
     }
 
     /** 开库失败:把已经连上的连接关掉,关不掉的原因附在失败上。 */
-    private void discardConnection(Exception cause) {
+    private void discardConnection(Throwable cause) {
         if (connection == null) {
             return;
         }

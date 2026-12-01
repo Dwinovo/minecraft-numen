@@ -11,7 +11,7 @@ public interface Tx extends Reads {
 
     /**
      * 登记一个回调:事务真的提交之后、在写车道上按登记顺序跑;回滚就不跑。内存里那份小表的副本靠它在库里确实有了这次改动之后才换掉。
-     * 回调抛异常时事务已经提交,{@link Database#write} 的结果以失败收场(消息里写明已提交),后面的回调不再跑。
+     * 回调抛异常时事务已经提交,{@link Database#write} 的结果以失败收场(消息里写明已提交);其余的回调照样跑完。
      */
     void afterCommit(Runnable callback);
 }
