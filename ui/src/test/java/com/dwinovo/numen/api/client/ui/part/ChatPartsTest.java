@@ -45,15 +45,15 @@ class ChatPartsTest {
 
     private final Rail.Listener railEvents = new Rail.Listener() {
         @Override public void open(String rowId) { events.add("open " + rowId); }
-        @Override public void summon() { events.add("summon"); }
+        @Override public void add(int x, int y) { events.add("add"); }
         @Override public void settings() { events.add("settings"); }
         @Override public void collapse(boolean collapsed) { events.add("collapse " + collapsed); }
     };
 
     private Rail.Model rail(boolean collapsed) {
         return new Rail.Model(List.of(
-                new Rail.Row("a", her(), "Ember", "Here you go", Rail.Tone.NORMAL, "8m", Rail.Badge.NONE, true),
-                new Rail.Row("b", her(), "Moss", "Harvesting", Rail.Tone.WAITING, "?", Rail.Badge.WAITING, false)),
+                new Rail.Row("a", her(), null, "Ember", "Here you go", Rail.Tone.NORMAL, "8m", Rail.Badge.NONE, true),
+                new Rail.Row("b", her(), null, "Moss", "Harvesting", Rail.Tone.WAITING, "?", Rail.Badge.WAITING, false)),
                 collapsed, "New companion", "Settings", "Collapse");
     }
 
@@ -64,10 +64,10 @@ class ChatPartsTest {
         rail.render(frame, rail(false), 0, 0, PW, PH, railEvents);
         assertTrue(frame.click(50, 40));     // 第一行
         assertTrue(frame.click(50, 70));     // 第二行
-        assertTrue(frame.click(50, 240));    // 新同伴
+        assertTrue(frame.click(50, 240));    // 新建
         assertTrue(frame.click(50, 265));    // 设置
         assertTrue(frame.click(15, 15));     // 收起的开关
-        assertEquals(List.of("open a", "open b", "summon", "settings", "collapse true"), events);
+        assertEquals(List.of("open a", "open b", "add", "settings", "collapse true"), events);
         assertTrue(surface.texts.contains("§lEmber"));
         assertEquals(List.of("row:a", "row:b"), heads);
         assertEquals(0, surface.scissorDepth);
@@ -111,9 +111,9 @@ class ChatPartsTest {
 
     @Test
     void theWheelScrollsALongRosterAndStopsAtItsEnd() {
-        List<Rail.Row> many = new ArrayList<>();
+        List<Rail.Entry> many = new ArrayList<>();
         for (int i = 0; i < 20; i++) {
-            many.add(new Rail.Row("r" + i, her(), "Row " + i, "", Rail.Tone.NORMAL, "", Rail.Badge.NONE, false));
+            many.add(new Rail.Row("r" + i, her(), null, "Row " + i, "", Rail.Tone.NORMAL, "", Rail.Badge.NONE, false));
         }
         Rail.Model model = new Rail.Model(many, false, "New", "Settings", "Collapse");
         Rail rail = new Rail();
@@ -129,14 +129,54 @@ class ChatPartsTest {
     @Test
     void thePillTogglesThePaneAndDrawsHerHead() {
         frame.begin(surface, PAL, 0, 0, 0);
-        NamePill.render(frame, new NamePill.Model("a", her(), "Ember", false), 120, 306, 0, () -> events.add("toggle"));
+        NamePill.render(frame, new NamePill.Model("a", her(), null, "Ember", null, null, false), 120, 306, 0, () -> events.add("toggle"));
         assertTrue(frame.click(273, 16));
         assertEquals(List.of("toggle"), events);
         assertEquals(List.of("pill:a"), heads);
         assertTrue(surface.texts.contains("§lEmber"));
     }
 
+    @Test
+    void sectionsLabelTheRailAndARowWithoutAFaceShowsItsIcon() {
+        Rail rail = new Rail();
+        Rail.Model model = new Rail.Model(List.of(
+                new Rail.Row("@requests", null, "inbox", "Requests", "2 waiting", Rail.Tone.WAITING, "2", Rail.Badge.WAITING, false),
+                new Rail.Section("Companions"),
+                new Rail.Row("a", her(), null, "Ember", "", Rail.Tone.NORMAL, "", Rail.Badge.NONE, false)),
+                false, "New", "Settings", "Collapse");
+        frame.begin(surface, PAL, 0, 0, 0);
+        rail.render(frame, model, 0, 0, PW, PH, railEvents);
+        assertTrue(surface.texts.contains("Companions"));
+        assertEquals(List.of("row:a"), heads, "the requests row has no head");
+        assertTrue(frame.click(50, 40));     // 申请那一行
+        assertTrue(frame.click(50, 85));     // 节名下面的第一行
+        assertFalse(events.contains("open Companions"));
+        assertEquals(List.of("open @requests", "open a"), events);
+    }
+
+    @Test
+    void aGroupOfRowsReportsTheRowAndItsMoreButtonSeparately() {
+        ProfilePane pane = new ProfilePane();
+        ProfilePane.Group members = new ProfilePane.Group("Members", List.of(
+                ProfilePane.Item.face("m:alex", face, "Alex", "Player").withMore(),
+                ProfilePane.Item.icon("invite", "plus", "Invite", null, ProfilePane.Tone.ADD)), "Only the owner can remove.");
+        ProfilePane.Model model = new ProfilePane.Model("g", her(), "Barn crew", "2 members", null, List.of(members), "Close",
+                "Rename");
+        frame.begin(surface, PAL, 0, 0, 0);
+        pane.render(frame, model, 0, 0, PW, PH, ProfilePane.WIDTH, paneEvents);
+        assertTrue(surface.texts.contains("Members"));
+        int left = PW - ProfilePane.WIDTH;
+        assertTrue(frame.click(left + 40, 133));                        // 第一行
+        assertTrue(frame.click(left + ProfilePane.WIDTH - 20, 133));    // 它的"更多"
+        assertTrue(frame.click(left + 40, 159));                        // 第二行
+        assertTrue(frame.click(left + 14, 14));                         // 左上角的"改"
+        assertEquals(List.of("item m:alex", "more m:alex", "item invite", "edit"), events);
+    }
+
     private final ProfilePane.Listener paneEvents = new ProfilePane.Listener() {
+        @Override public void item(String id, int x, int y) { events.add("item " + id); }
+        @Override public void more(String id, int x, int y) { events.add("more " + id); }
+        @Override public void edit() { events.add("edit"); }
         @Override public void close() { events.add("close"); }
         @Override public void pickModel(String choiceId) { events.add("model " + choiceId); }
         @Override public void voice() { events.add("voice"); }
@@ -148,7 +188,7 @@ class ChatPartsTest {
                 "Persona", "None", "Model", "haiku", "Voice", "None", "Permissions", "6 allow",
                 List.of(new ProfilePane.Choice("p1", "haiku", "", null, true),
                         new ProfilePane.Choice("p2", "sonnet", "High", null, false))),
-                "Close");
+                List.of(), "Close", null);
     }
 
     @Test
@@ -175,7 +215,7 @@ class ChatPartsTest {
         ProfilePane pane = new ProfilePane();
         Avatar.Model group = new Avatar.Model(List.of(face, face), true, true, false, false, Avatar.Dot.NONE);
         frame.begin(surface, PAL, 0, 0, 0);
-        pane.render(frame, new ProfilePane.Model("g", group, "Barn crew", "3 members", null, "Close"), 0, 0, PW, PH,
+        pane.render(frame, new ProfilePane.Model("g", group, "Barn crew", "3 members", null, List.of(), "Close", null), 0, 0, PW, PH,
                 ProfilePane.WIDTH, paneEvents);
         assertEquals(List.of("flat", "flat"), heads);
         assertFalse(surface.texts.contains("Model"));

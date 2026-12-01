@@ -62,8 +62,23 @@ public final class ChatInputBar {
         /** 输入框占位文案(随麦克风状态变)。 */
         String hint();
 
-        /** 这条输入行对着的那位的大脑:斜杠命令作用在她身上。 */
+        /** 这条输入行对着的那位的大脑:斜杠命令作用在她身上;对着的不是谁的大脑(一段聊天)是 null。 */
         com.dwinovo.numen.api.client.agent.CompanionView loop();
+
+        /** 发送键左边的一截提示(这句话发出去谁会回),随输入框里的字变;没有是 null。 */
+        default String note(String text) { return null; }
+
+        /** {@code /} 开头的输入在这里算不算命令(在本地跑完、不发出去)。 */
+        default boolean commands() { return true; }
+
+        /**
+         * 这串输入此刻的补全候选,贴着输入框上方列出来;选一个就是把输入框换成它的 {@link Completion#insert}。
+         * 默认是斜杠命令的补全。
+         */
+        default List<Completion> complete(String text) {
+            return com.dwinovo.numen.api.client.command.ChatCommands.isCommand(text)
+                    ? com.dwinovo.numen.api.client.command.ChatCommands.complete(loop(), text) : List.of();
+        }
 
         /** 斜杠命令跑完回给主人的话;null = 这条命令不吭声(或已在原位开了面板)。画在哪、留多久是宿主的事。 */
         void onCommandReply(String reply);
@@ -118,6 +133,8 @@ public final class ChatInputBar {
     private ConsentCards.Card asked;
     /** 右边那一格的左缘:引用栏的 × 与它对齐。 */
     private int actX;
+    /** 发送键左边那截提示这一帧的字;没有是 null。 */
+    private String note;
 
     /** 输入框自己的几何(弹层贴它上边长,面板占它的位):整条圆角框的左缘、顶边、宽、高。 */
     private int fieldX, fieldY, fieldW, fieldH;
@@ -233,7 +250,9 @@ public final class ChatInputBar {
         fieldW = w;
         fieldH = h;
         actX = Composer.actX(x, w);
-        field.setBounds(Composer.textX(x), y, Composer.textW(w), h);
+        note = host.note(field.value() == null ? "" : field.value());
+        int noteW = note == null ? 0 : Composer.noteW(Minecraft.getInstance().font.width(note), w);
+        field.setBounds(Composer.textX(x), y, Composer.textW(w) - noteW, h);
     }
 
     /** 宿主每刻调:她等的那条征询收起了就告诉宿主。 */
@@ -299,7 +318,7 @@ public final class ChatInputBar {
         frame.begin(s, PanelPalette.of(com.dwinovo.numen.api.client.screen.UiTheme.current().isDark(), PanelPalette.DEFAULT_ACCENT),
                 mouseX, mouseY, now);
         Composer.Act act = currentAct();
-        composer.render(frame, new Composer.Model(field.isFocused(), act, enabledActs(), tipOf(act)), fieldX, fieldY, fieldW, fieldH,
+        composer.render(frame, new Composer.Model(field.isFocused(), act, enabledActs(), tipOf(act), note), fieldX, fieldY, fieldW, fieldH,
                 () -> ui.render(s, c, mouseX, mouseY, nowMs), () -> run(act));
         // 面板与弹层都最后画:它俩要压在对话流上面。同时只会有一个。
         if (panel != null) {
@@ -399,22 +418,18 @@ public final class ChatInputBar {
         return !dismissed && !candidates.isEmpty() && field != null && field.isFocused();
     }
 
-    /**
-     * 文字变了就重算候选,并把 Esc 的收起复位。以 {@code /} 开头是命令(问她的大脑),否则没有候选。
-     */
+    /** 文字变了就重算候选(候选从哪来是宿主的事,见 {@link Host#complete}),并把 Esc 的收起复位。 */
     private void refreshCandidates() {
         dismissed = false;
         String text = field != null ? field.value() : draft;
         if (text == null) text = "";
-        candidates = commandMode(text)
-                ? com.dwinovo.numen.api.client.command.ChatCommands.complete(host.loop(), text)
-                : List.of();
+        candidates = host.complete(text);
         selected = firstEnabled();
     }
 
-    /** 这串输入是命令还是话——候选从哪来、框里哪段换色,都由它定。 */
-    private static boolean commandMode(String text) {
-        return com.dwinovo.numen.api.client.command.ChatCommands.isCommand(text);
+    /** 这串输入是命令还是话——发送时走哪条路、框里哪段换色,都由它定。 */
+    private boolean commandMode(String text) {
+        return host.commands() && com.dwinovo.numen.api.client.command.ChatCommands.isCommand(text);
     }
 
     /** 输入框里换色的段:命令的首词换命令色(定死的)。 */
@@ -480,7 +495,7 @@ public final class ChatInputBar {
         if (text.isEmpty()) return;
         // 斜杠命令是主人对客户端说的话:在本地跑完就结束,不往下走。所以它不过宿主的
         // 发言闸门——查技能、看清单这些事没有理由要求先配好 API key。
-        if (com.dwinovo.numen.api.client.command.ChatCommands.isCommand(text)) {
+        if (commandMode(text)) {
             var loop = host.loop();
             // 面板类命令:多余的参数不理会——它要的不是参数,是一个能上下选的界面。
             var page = com.dwinovo.numen.api.client.command.ChatCommands.popupFor(loop, text);

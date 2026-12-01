@@ -200,6 +200,11 @@ public final class NumenScreen extends Screen {
      * 它就是跟那只同伴的私聊,见 {@link #solo()}——面板没有第二个"当前是谁"。
      */
     private Conversation conv;
+    /**
+     * 面板中间对着的不是她的记录时,是什么:一段聊天的编号,或申请页({@code ChatPage.REQUESTS});对着她的记录是 null。
+     * 对着聊天或申请页时 {@link #conv} 不动,是之前对着的那一只——设置、资料页这些同伴专属的东西仍落在她身上。
+     */
+    private String room;
     private Tab tab = Tab.CHAT;
     /** 盖在对话上的那页(资料或设置)滑进来多少像素(0 = 全在外面,panelW = 全进来);按趋近走。 */
     private float overlayT;
@@ -285,9 +290,12 @@ public final class NumenScreen extends Screen {
      */
     private final com.dwinovo.numen.api.client.ui.mc.Layer panelLayer = new com.dwinovo.numen.api.client.ui.mc.Layer();
 
+    /** 联系人、群、申请上点了什么之后做什么(菜单、选择框、确认、发请求);浮层开在本屏的浮层根上。 */
+    private final com.dwinovo.numen.api.client.screen.chat.ContactActions contactActions =
+            new com.dwinovo.numen.api.client.screen.chat.ContactActions(new ContactHost());
     /** 聊天页的外壳:会话列、名字胶囊、资料面板;对话与输入行画在它留出来的那一块里。 */
     private final com.dwinovo.numen.api.client.screen.chat.ChatPage page =
-            new com.dwinovo.numen.api.client.screen.chat.ChatPage(new PageHost(), Minecraft.getInstance().font);
+            new com.dwinovo.numen.api.client.screen.chat.ChatPage(new PageHost(), Minecraft.getInstance().font, contactActions);
     /** 输入行:一行单行框,底边离面板底 6,左右各离 6(照原型的输入区)。 */
     private static final int COMPOSER_H = 20;
     private static final int COMPOSER_PAD_X = 6;
@@ -298,7 +306,14 @@ public final class NumenScreen extends Screen {
     /** Chat transcript view (bubbles + tool chips + eased scroll); reset on companion/tab switch. */
     private final com.dwinovo.numen.api.client.screen.chat.ChatView chatView =
             new com.dwinovo.numen.api.client.screen.chat.ChatView(
-                    Minecraft.getInstance().font, () -> conv, this::submitChat, this::openSettingsWindow);
+                    Minecraft.getInstance().font, () -> conv, this::submitChat, this::openSettingsWindow, this::openHeard);
+    /** 一段聊天、申请页在中间那一块里的样子;面板对着它们时由 {@link #center()} 交出去。 */
+    private final com.dwinovo.numen.api.client.screen.chat.RoomView roomView =
+            new com.dwinovo.numen.api.client.screen.chat.RoomView(Minecraft.getInstance().font, () -> room,
+                    (what, error) -> contactActions.refused(error));
+    private final com.dwinovo.numen.api.client.screen.chat.RequestsView requestsView =
+            new com.dwinovo.numen.api.client.screen.chat.RequestsView(Minecraft.getInstance().font,
+                    (what, error) -> contactActions.refused(error));
     /** Re-request the backpack every ~1 s while the Items tab is open. */
     private static final int INV_REFRESH_TICKS = 20;
     private int tickCounter;
@@ -357,12 +372,25 @@ public final class NumenScreen extends Screen {
 
         @Override public Conversation current() { return conv; }
 
+        @Override public String room() { return room; }
+
+        @Override public String query() { return railQuery.strip().toLowerCase(java.util.Locale.ROOT); }
+
         @Override public void open(Conversation c) {
             if (cardLive()) closeCard();
-            if (!sameAs(c, conv)) switchTo(c);
+            if (sameAs(c, conv)) faceRoom(null);   // 正对着聊天或申请页时点她:回到她的记录
+            else switchTo(c);
         }
 
-        @Override public void summon() { openSummon(); }
+        @Override public void openRoom(String chat) {
+            if (cardLive()) closeCard();
+            faceRoom(chat);
+        }
+
+        @Override public void openRequests() {
+            if (cardLive()) closeCard();
+            faceRoom(com.dwinovo.numen.api.client.screen.chat.ChatPage.REQUESTS);
+        }
 
         @Override public void openSettings() { openSettingsWindow(); }
 
@@ -398,6 +426,67 @@ public final class NumenScreen extends Screen {
         }
     }
 
+    /** 联系人那些操作要屏幕做的事。 */
+    private final class ContactHost implements com.dwinovo.numen.api.client.screen.chat.ContactActions.Host {
+        @Override public com.dwinovo.numen.api.client.ui.widget.UiRoot overlay() { return overlayUi; }
+
+        @Override public int left() { return railX; }
+
+        @Override public int top() { return top; }
+
+        @Override public int panelW() { return panelW; }
+
+        @Override public int panelH() { return panelH; }
+
+        @Override public Font font() { return font; }
+
+        @Override public void openRoom(String chat) { faceRoom(chat); }
+
+        @Override public void leaveRoom() { faceRoom(null); }
+
+        @Override public void summon() { openSummon(); }
+
+        @Override public void yieldKeyboard() {
+            if (inputBar != null) inputBar.setFocused(false);
+            if (searchActive) blurSearch();
+        }
+    }
+
+    /**
+     * 面板中间换成对着一段聊天、申请页({@code ChatPage.REQUESTS}),或回到她的记录(null)。输入行跟着换:
+     * 她的记录里没发完的话存成她的草稿,回来时拿回来;聊天里没发完的话不留。
+     */
+    private void faceRoom(String target) {
+        if (java.util.Objects.equals(target, room)) return;
+        if (room == null && conv != null && inputBar != null) Conversations.instance().setDraft(conv, inputBar.text());
+        room = target;
+        inputBar = null;
+        savedInput = room == null && conv != null ? Conversations.instance().draft(conv) : "";
+        savedQuote = null;
+        if (tab == Tab.ITEMS) selectTab(Tab.CHAT);
+        roomView.reset();
+        requestsView.reset();
+        rebuild();
+    }
+
+    /** 她的记录里点了一块"进来的话":去那段聊天({@code herView} 是它在她看来的身份);主人看不到的(已经没了)就不动。 */
+    private void openHeard(String herView) {
+        UUID her = solo();
+        if (her != null) com.dwinovo.numen.api.client.screen.chat.ContactLook.chatSeenAs(her, herView).ifPresent(this::faceRoom);
+    }
+
+    /** 中间那一块此刻是什么:她的记录、一段聊天、申请页。 */
+    private com.dwinovo.numen.api.client.screen.chat.CenterView center() {
+        if (room == null) return chatView;
+        return com.dwinovo.numen.api.client.screen.chat.ChatPage.REQUESTS.equals(room) ? requestsView : roomView;
+    }
+
+    /** 面板对着的那段聊天(镜像里的);对着的不是聊天、或它已经没了是 null。 */
+    private com.dwinovo.numen.api.client.agent.ContactData.Chat facedChat() {
+        var contacts = com.dwinovo.numen.api.client.seat.ClientSeats.contacts();
+        return room == null || contacts == null ? null : contacts.chat(room).orElse(null);
+    }
+
     /** 聊天页的外壳此刻接指针:在对话页上,盖着的页(设置/资料)已经滑走。 */
     private boolean pageLive() {
         return tab == Tab.CHAT && overlayT < 1f && !summonOpen && !settings.open();
@@ -411,7 +500,7 @@ public final class NumenScreen extends Screen {
             return;
         }
         // 没发出去的话留在原来那个会话里(Telegram 的草稿),切到的会话拿回它自己的
-        if (conv != null && inputBar != null) Conversations.instance().setDraft(conv, inputBar.text());
+        if (room == null && conv != null && inputBar != null) Conversations.instance().setDraft(conv, inputBar.text());
         show(c);
     }
 
@@ -428,6 +517,9 @@ public final class NumenScreen extends Screen {
      */
     private void show(Conversation c) {
         conv = c;
+        room = null;   // 面板对着她的记录
+        roomView.reset();
+        requestsView.reset();
         SelectedCompanion.set(c);
         inputBar = null;
         savedInput = c == null ? "" : Conversations.instance().draft(c);
@@ -519,6 +611,9 @@ public final class NumenScreen extends Screen {
         // 输入框的真控件挂到本屏上:只注册事件、不进 renderables,画面归 NumenUI。
         // 屏幕作用域——关屏时在 removed() 卸掉。
         com.dwinovo.numen.api.client.ui.mc.McTextInput.mountVia(this::addWidget, this::setFocused);
+        // 浮层里的选择框带一个搜索框:它要真输入框的工厂与剪贴板
+        overlayUi.setClipboard(() -> this.minecraft.keyboardHandler.getClipboard(), text -> this.minecraft.keyboardHandler.setClipboard(text));
+        overlayUi.setInputFactory(com.dwinovo.numen.api.client.ui.mc.McTextInput.factory());
         // 面板按 Numen 自己的缩放摆:屏幕的宽高换成它的虚拟尺寸,画的时候再整体缩 我们的/游戏的
         var window = this.minecraft.getWindow();
         float gameScale = (float) window.getGuiScale();
@@ -559,7 +654,7 @@ public final class NumenScreen extends Screen {
             if (cardBox.shown()) buildCard();
             return;
         }
-        if (tab == Tab.CHAT && conv != null) buildChatWidgets();   // 资料页没有控件
+        if (tab == Tab.CHAT) buildChatWidgets();   // 资料页没有控件
         if (settings.open()) settings.rebuilt();   // 窗口里的页跟着重搭自己的真输入框
         // 搜索框在接字,或者上面盖着设置窗口:输入框别抢键盘
         if ((searchActive || settings.open()) && inputBar != null) inputBar.setFocused(false);
@@ -914,7 +1009,7 @@ public final class NumenScreen extends Screen {
             g.pose().pushPose();
             g.pose().translate(-0.3f * panelW * away, 0, 0);
             float before = com.dwinovo.numen.api.client.ui.mc.UiAlpha.push(1f - away);
-            if (conv != null) renderChat(g, mouseX, mouseY); else emptyHint(g, mouseX, mouseY);
+            if (conv != null || room != null) renderChat(g, mouseX, mouseY); else emptyHint(g, mouseX, mouseY);
             com.dwinovo.numen.api.client.ui.mc.UiAlpha.pop(before);
             g.pose().popPose();
         }
@@ -990,9 +1085,19 @@ public final class NumenScreen extends Screen {
     }
 
 
+    /**
+     * 中间那一块的输入行:对着她的记录是跟她说话的那一条(麦克风、发送、叫停都有);对着一段自己在里面的聊天是往那段聊天里说的那一条(只有发送);
+     * 申请页、只是看着的聊天、空面板没有输入行。
+     */
     private void buildChatWidgets() {
-        inputBar = new com.dwinovo.numen.api.client.screen.chat.ChatInputBar(new ChatBarHost(),
-                java.util.EnumSet.allOf(com.dwinovo.numen.api.client.screen.chat.ChatInputBar.Key.class));
+        var chat = facedChat();
+        boolean toHer = room == null && conv != null, toRoom = chat != null && chat.member();
+        if (!toHer && !toRoom) return;
+        inputBar = toHer
+                ? new com.dwinovo.numen.api.client.screen.chat.ChatInputBar(new ChatBarHost(),
+                        java.util.EnumSet.allOf(com.dwinovo.numen.api.client.screen.chat.ChatInputBar.Key.class))
+                : new com.dwinovo.numen.api.client.screen.chat.ChatInputBar(roomView.bar(),
+                        java.util.EnumSet.of(com.dwinovo.numen.api.client.screen.chat.ChatInputBar.Key.SEND));
         inputBar.build(page.mainX() + COMPOSER_PAD_X, top + panelH - COMPOSER_PAD_BOTTOM - COMPOSER_H,
                 page.mainW() - COMPOSER_PAD_X * 2, COMPOSER_H, 0);
         if (!savedInput.isEmpty()) {
@@ -1245,8 +1350,10 @@ public final class NumenScreen extends Screen {
         keyCode = com.dwinovo.numen.api.client.ui.KeyCodes.canonical(keyCode);   // 小键盘回车并成回车
         int k = keyCode;
         if (overlayOpen()) {   // 确认卡在场:Esc = 取消(UiRoot 浮层通道保证),其余键不下传
-            if (overlayUi.keyPressed(keyCode, modifiers)) { rebuild(); return true; }
-            return super.keyPressed(keyCode, scanCode, modifiers);
+            // 浮层里的真输入框(选择框的搜索)挂在屏幕的控件表上:浮层还开着就不重建,不然它的输入框跟着没了
+            boolean handled = overlayUi.keyPressed(keyCode, modifiers);
+            if (!overlayOpen()) rebuild();
+            return handled || super.keyPressed(keyCode, scanCode, modifiers);
         }
         if (settingsLive()) {   // 设置窗口:Esc 先在窗口里退一步,没得退了关窗口;别的键给它,它不要的落到屏幕上的真输入框
             if (k == 256) {
@@ -1288,7 +1395,8 @@ public final class NumenScreen extends Screen {
             stepConversation(back ? -1 : 1);
             return true;
         }
-        if (tab == Tab.CHAT && conv != null && chatView.cardKey(keyCode, modifiers, inputBar == null || inputBar.text().isEmpty())) {
+        if (tab == Tab.CHAT && room == null && conv != null
+                && chatView.cardKey(keyCode, modifiers, inputBar == null || inputBar.text().isEmpty())) {
             return true;   // 对话里的卡:写理由/"其他"的输入、提问的数字键与 Esc
         }
         if (tab == Tab.CHAT && inputBar != null && inputBar.keyPressed(keyCode, modifiers)) {
@@ -1303,6 +1411,9 @@ public final class NumenScreen extends Screen {
 
     @Override
     public boolean charTyped(char ch, int modifiers) {
+        if (overlayOpen()) {   // 浮层在场:字只给它(选择框的搜索框),背景上的输入行不接
+            return overlayUi.charTyped(ch) || super.charTyped(ch, modifiers);
+        }
         if (settingsLive()) {
             return settings.charTyped(ch) || super.charTyped(ch, modifiers);
         }
@@ -1313,7 +1424,7 @@ public final class NumenScreen extends Screen {
             summon.charTyped(ch);
             return true;
         }
-        if (tab == Tab.CHAT && !modalOpen() && chatView.cardChar(ch)) {
+        if (tab == Tab.CHAT && room == null && !modalOpen() && chatView.cardChar(ch)) {
             return true;
         }
         if (tab == Tab.CHAT && !modalOpen() && inputBar != null && inputBar.charTyped(ch)) {
@@ -1382,7 +1493,7 @@ public final class NumenScreen extends Screen {
                     && inputBar.mouseClicked(mouseX, mouseY, button)) {
                 return true;
             }
-            if (tab == Tab.CHAT && chatView.mouseClicked(mouseX, mouseY)) return true;
+            if (tab == Tab.CHAT && center().mouseClicked(mouseX, mouseY)) return true;
         }
         return super.mouseClicked(mouseX, mouseY, button);
     }
@@ -1393,7 +1504,7 @@ public final class NumenScreen extends Screen {
         if (settingsLive()) {   // 设置窗口里的滑条、正文拖选
             return settings.mouseDragged(mx, my, dx, dy) || super.mouseDragged(mx, my, button, dx, dy);
         }
-        if (tab == Tab.CHAT && !modalOpen() && !overlayOpen() && chatView.mouseDragged(mx, my)) {
+        if (tab == Tab.CHAT && !modalOpen() && !overlayOpen() && center().mouseDragged(mx, my)) {
             return true;   // 拖对话流的滑块
         }
         return super.mouseDragged(mx, my, button, dx, dy);
@@ -1405,7 +1516,7 @@ public final class NumenScreen extends Screen {
         if (settingsLive()) {
             return settings.mouseReleased(mx, my, button) || super.mouseReleased(mx, my, button);
         }
-        if (tab == Tab.CHAT && chatView.mouseReleased()) {
+        if (tab == Tab.CHAT && center().mouseReleased()) {
             return true;
         }
         return super.mouseReleased(mx, my, button);
@@ -1427,7 +1538,7 @@ public final class NumenScreen extends Screen {
         if (setupLive()) return summon.mouseScrolled(sy);
         if (sy != 0 && !modalOpen() && pageLive() && page.mouseScrolled(mx, my, sy)) return true;
         if (tab == Tab.CHAT && sy != 0) {
-            return chatView.mouseScrolled(sy);
+            return center().mouseScrolled(sy);
         }
         if (tab == Tab.ITEMS && sy != 0 && profilePage != null) {
             return profilePage.scroll(sy);
@@ -1500,6 +1611,12 @@ public final class NumenScreen extends Screen {
         super.render(g, mouseX, mouseY, partial);
         pendingTip = null;   // recollected each frame by the section renderers
         followRoster();      // 这一帧画的得是名册上还有的
+        // 对着的那段聊天没了(被移出、群解散、联系人撤了):回到她的记录。列表还没取回来时不算没了
+        var contacts = com.dwinovo.numen.api.client.seat.ClientSeats.contacts();
+        if (room != null && !com.dwinovo.numen.api.client.screen.chat.ChatPage.REQUESTS.equals(room)
+                && (contacts == null || (contacts.chatsLoaded() && contacts.chat(room).isEmpty()))) {
+            faceRoom(null);
+        }
 
         long frameNow = System.currentTimeMillis();
         // 面板的底:一整块实色,所有页都画在它上面
@@ -1625,7 +1742,7 @@ public final class NumenScreen extends Screen {
     }
 
     private boolean overEmptyButton(double mx, double my) {
-        return conv == null && tab == Tab.CHAT && mx >= emptyButtonX() && mx < emptyButtonX() + emptyButtonW()
+        return conv == null && room == null && tab == Tab.CHAT && mx >= emptyButtonX() && mx < emptyButtonX() + emptyButtonW()
                 && my >= emptyButtonY() && my < emptyButtonY() + EMPTY_BTN_H;
     }
 
@@ -1650,7 +1767,8 @@ public final class NumenScreen extends Screen {
      * 输入框上方那一行只给一时的提示(整理记忆的进度、没绑模型的原因、命令的回话、麦克风提示),平时不占地方。
      */
     private void renderChat(GuiGraphics g, int mouseX, int mouseY) {
-        CompanionView lp = loop();
+        // 她的状态那一行(整理、没绑模型、外接大脑)只在对着她的记录时有
+        CompanionView lp = room == null ? loop() : null;
         long now = System.currentTimeMillis();
         float dt = lastPinFrameMs == 0 ? 0.016f : Math.min(0.1f, (now - lastPinFrameMs) / 1000f);
         lastPinFrameMs = now;
@@ -1671,12 +1789,14 @@ public final class NumenScreen extends Screen {
         boolean noticeLine = noticeLive && inputBar != null && !inputBar.text().isEmpty();
         boolean dock = compacting || blocked || external || cmdLive || noticeLine;
         dockShown = com.dwinovo.numen.api.client.ui.Anim.approach(dockShown, dock ? STATUS_H : 0f, 18f, dt);
-        int bodyBottom = inputTop - 5 - Math.round(dockShown);
+        // 申请页没有输入区,铺到面板底;别的都在输入区上面收住
+        boolean composerRow = !com.dwinovo.numen.api.client.screen.chat.ChatPage.REQUESTS.equals(room);
+        int bodyBottom = composerRow ? inputTop - 5 - Math.round(dockShown) : top + panelH - 4;
         int textX = mainX + COMPOSER_PAD_X + 3;
 
         // 对话铺满中间那一块,顶上 PILL_ROOM 是名字胶囊下面的留白(对话从那里往上滚进渐隐里)
-        chatView.scrollbarRight(mainX + mainW - 3);
-        chatView.render(g, mainX + 8, top, mainW - 16, bodyBottom - top, mouseX, mouseY, PILL_ROOM);
+        center().scrollbarRight(mainX + mainW - 3);
+        center().render(g, mainX + 8, top, mainW - 16, bodyBottom - top, mouseX, mouseY, PILL_ROOM);
 
         // 框里已有文字时占位不显示,这条兜底行接管(用醒目的 FAIL 色)
         if (noticeLine) {
@@ -1711,9 +1831,20 @@ public final class NumenScreen extends Screen {
         // 输入区顶上一道发丝线;输入行(NumenUI)贴在对话那一块里,宽随侧栏与资料面板伸缩
         var surface = new com.dwinovo.numen.api.client.ui.mc.McDrawSurface(g, font);
         float hp = 1f / com.dwinovo.numen.api.client.ui.mc.VectorTextures.unit();
-        surface.roundRect(mainX, top + panelH - COMPOSER_PAD_BOTTOM - COMPOSER_H - 5 - hp, mainW, hp, 0f,
-                com.dwinovo.numen.api.client.ui.PanelPalette.of(UiTheme.current().isDark(),
-                        com.dwinovo.numen.api.client.ui.PanelPalette.DEFAULT_ACCENT).hair(), 0, 0f);
+        if (composerRow) {
+            surface.roundRect(mainX, top + panelH - COMPOSER_PAD_BOTTOM - COMPOSER_H - 5 - hp, mainW, hp, 0f, palette().hair(), 0, 0f);
+        }
+        var watched = facedChat();
+        if (watched != null && !watched.member()) {
+            // 只是看着的聊天:输入行的位置上一句话说明为什么只能看
+            var two = watched.members();
+            String note = com.dwinovo.numen.api.client.ui.TextClip.fit(surface, I18n.get(ModLanguageData.Keys.CONTACTS_READ_ONLY,
+                    com.dwinovo.numen.api.client.screen.chat.ContactLook.name(two.get(0)),
+                    com.dwinovo.numen.api.client.screen.chat.ContactLook.name(two.get(two.size() - 1))), mainW - 40);
+            int nx = mainX + (mainW - 9 - 5 - surface.textWidth(note)) / 2;
+            surface.drawIcon("eye", nx, composerY + (COMPOSER_H - 9) / 2f, 9, palette().text3());
+            surface.drawText(note, nx + 9 + 5, NumenStyle.textTop(composerY, COMPOSER_H), palette().text3(), false);
+        }
         if (inputBar != null) {
             inputBar.place(mainX + COMPOSER_PAD_X, composerY, mainW - COMPOSER_PAD_X * 2, COMPOSER_H);
             inputBar.render(g, mouseX, mouseY, net.minecraft.Util.getMillis(),
@@ -1737,7 +1868,7 @@ public final class NumenScreen extends Screen {
 
     @Override
     public void removed() {
-        if (conv != null && inputBar != null) Conversations.instance().setDraft(conv, inputBar.text());
+        if (room == null && conv != null && inputBar != null) Conversations.instance().setDraft(conv, inputBar.text());
         com.dwinovo.numen.api.client.ui.mc.McTextInput.mountVia(null, null);
         panelLayer.release();
         super.removed();

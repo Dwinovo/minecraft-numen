@@ -35,6 +35,8 @@ import com.dwinovo.numen.api.client.ui.mc.McTextInput;
 import com.dwinovo.numen.api.client.ui.part.transcript.Transcript;
 import com.dwinovo.numen.api.client.ui.richtext.Doc;
 import com.dwinovo.numen.api.data.ModLanguageData;
+import com.dwinovo.numen.api.contact.ChatBlock;
+import com.dwinovo.numen.api.mind.TurnOrigin;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
@@ -61,7 +63,7 @@ import java.util.function.Supplier;
  * 不该连主人看得见的历史一起吃掉;请求里临时挂载、从未入过记录的东西也不会画出来。显示模式
  * ({@link com.dwinovo.numen.api.client.chat.ChatDisplayMode})只改每条怎么读,不换来源。
  */
-public final class ChatView {
+public final class ChatView implements CenterView {
 
     /** 主人在连发合并里的那个标识。 */
     private static final String OWNER = "owner";
@@ -108,7 +110,13 @@ public final class ChatView {
         }
     };
 
-    public ChatView(Font font, Supplier<Conversation> conv, Consumer<String> say, Runnable openSettings) {
+    /** 记录里"进来的话"那一块上,聊天名字那个链接的写法:这个前缀加那段聊天在她看来的身份。 */
+    private static final String ROOM_LINK = "numen-chat:";
+
+    /**
+     * @param openRoom 点了一块"进来的话"上的聊天名字:去那段聊天(给的是它在她看来的身份)
+     */
+    public ChatView(Font font, Supplier<Conversation> conv, Consumer<String> say, Runnable openSettings, Consumer<String> openRoom) {
         this.font = font;
         this.conv = conv;
         this.part = new Transcript(new Transcript.Listener() {
@@ -125,6 +133,10 @@ public final class ChatView {
             /** 点链接走原版聊天那一套:看"聊天链接"选项、按需先弹确认框,确认完回到这个面板。 */
             @Override
             public void openLink(String url) {
+                if (url.startsWith(ROOM_LINK)) {
+                    openRoom.accept(url.substring(ROOM_LINK.length()));
+                    return;
+                }
                 Minecraft.getInstance().screen.handleComponentClicked(net.minecraft.network.chat.Style.EMPTY
                         .withClickEvent(new net.minecraft.network.chat.ClickEvent(
                                 net.minecraft.network.chat.ClickEvent.Action.OPEN_URL, url)));
@@ -345,6 +357,8 @@ public final class ChatView {
                         out.add(new Transcript.Notice(I18n.get("numen.chat.compacted")));
                         continue;
                     }
+                    // 联系人的话随这一条进了她的记录(叫醒她的那几句):各画成一块"进来的话"
+                    for (ChatBlock.Heard heard : ChatBlock.heard(u.content())) out.add(heardBubble(heard, msgIndex));
                     String shown = ownerText(u.content());   // 只取主人的话,不带注入的内容
                     if (shown.isEmpty()) continue;
                     if (QueryMarkup.scheduled(u.content())) {
@@ -451,7 +465,7 @@ public final class ChatView {
         }
         if (compacting) out.add(new Transcript.Notice(I18n.get("numen.chat.compacting")));
 
-        return new Transcript.Model(out, false, source.size(), source.isEmpty() ? null : source.get(0).id(),
+        return new Transcript.Model(out, false, false, source.size(), source.isEmpty() ? null : source.get(0).id(),
                 welcome(c), ConversationPreview.unseen(c, Conversations.instance().lastSeen(c)),
                 I18n.get(ModLanguageData.Keys.SIDE_SETTINGS));
     }
@@ -466,14 +480,46 @@ public final class ChatView {
 
     private static final Transcript.Speaker ME = new Transcript.Speaker(OWNER, null, null);
 
+    /**
+     * 一块"进来的话":她这一轮不是主人起的头,是一段聊天里的这句话叫醒的。和主人的话同在进来的那一侧(右边),只描边:
+     * 第一行是哪段聊天(点它过去)、谁说的,它前面还有别人的话就多一行说有几句,然后是那句话。
+     */
+    private static Transcript.Bubble heardBubble(ChatBlock.Heard heard, int entry) {
+        List<Doc.Block> blocks = new ArrayList<>();
+        boolean direct = heard.name().isBlank() || heard.name().equals(heard.author());
+        List<Doc.Run> head = new ArrayList<>();
+        head.add(new Doc.Run(direct ? heard.author() : heard.name(), Doc.BOLD, ROOM_LINK + heard.id()));
+        if (!direct) head.add(Doc.Run.of("  " + heard.author()));
+        blocks.add(Doc.Para.of(head));
+        if (heard.earlier() > 0) {
+            blocks.add(Doc.Para.of(List.of(new Doc.Run(I18n.get(ModLanguageData.Keys.CONTACTS_EARLIER, heard.earlier()), Doc.ITALIC, null))));
+        }
+        blocks.addAll(Doc.plain(heard.text()).blocks());
+        return new Transcript.Bubble(true, new Transcript.Speaker("in:" + heard.id(), null, null), new Doc(blocks), Transcript.Ink.TEXT,
+                Transcript.Fill.OUTLINE, entry, heard.text(), null, heard.author(), List.of());
+    }
+
+    /** 她正在跑的这一轮是谁、哪里的话叫醒的,接在过程行后面;是主人自己起的头(或不知道)是空串。 */
+    private String turnSource() {
+        TurnOrigin origin = ClientCompanions.get(solo()).map(view -> view.state().origin()).orElse(null);
+        if (origin == null) return "";
+        return switch (origin.kind()) {
+            case OWNER -> "";
+            case WORLD -> " · " + I18n.get(ModLanguageData.Keys.CONTACTS_SOURCE_WORLD);
+            case MESSAGE -> " · " + (origin.author() == null || origin.author().isBlank() || origin.author().equals(origin.chat())
+                    ? origin.chat() : I18n.get(ModLanguageData.Keys.CONTACTS_SOURCE_MESSAGE, origin.author(), origin.chat()));
+        };
+    }
+
     private static Transcript.Bubble ownBubble(Doc body, Transcript.Ink ink, Transcript.Fill fill, int entry, String raw,
                                               Transcript.Quote quote) {
-        return new Transcript.Bubble(true, ME, body, ink, fill, entry, raw, quote, Minecraft.getInstance().getUser().getName());
+        return new Transcript.Bubble(true, ME, body, ink, fill, entry, raw, quote, Minecraft.getInstance().getUser().getName(),
+                List.of());
     }
 
     private Transcript.Bubble herBubble(Feed f, UUID her, Doc body, int entry, String raw) {
         return new Transcript.Bubble(false, speaker(f, her), body, Transcript.Ink.TEXT, Transcript.Fill.HERS, entry, raw, null,
-                NumenRoster.instance().name(her));
+                NumenRoster.instance().name(her), List.of());
     }
 
     // ---- 卡、清单、过程 ----
@@ -554,8 +600,8 @@ public final class ChatView {
                     : I18n.get(ModLanguageData.Keys.CHAT_PROCESS_STEPS, calls.size());
             return new Transcript.Head(lab, false, clock, ProcessLine.lastFailed(steps));
         }
-        return new Transcript.Head(current.isCall() ? toolLine(current.call()) : I18n.get("numen.chat.reasoning_now"), true, clock,
-                false);
+        return new Transcript.Head((current.isCall() ? toolLine(current.call()) : I18n.get("numen.chat.reasoning_now")) + turnSource(),
+                true, clock, false);
     }
 
     /** 分:秒。 */

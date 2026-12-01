@@ -25,7 +25,7 @@ class ComposerPartsTest {
 
     private void compose(Composer composer, Composer.Act act, EnumSet<Composer.Act> enabled, String tip) {
         frame.begin(surface, PAL, 0, 0, 0);
-        composer.render(frame, new Composer.Model(true, act, enabled, tip), 100, 200, 300, 20, () -> inputDrawn++, () -> acted++);
+        composer.render(frame, new Composer.Model(true, act, enabled, tip, null), 100, 200, 300, 20, () -> inputDrawn++, () -> acted++);
     }
 
     @Test

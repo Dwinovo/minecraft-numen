@@ -9,8 +9,9 @@ import com.dwinovo.numen.api.client.ui.frame.Frame;
  * @param x     对话流的左缘
  * @param w     对话流的宽
  * @param group 多人会话:她们的块左边留一列放脸,连发的第一块上面标名字
+ * @param marks 气泡旁边要标"谁读到这句":气泡给那几张小脸让出一条道,脸到位时什么都不用挪
  */
-record Lane(int x, int w, boolean group) {
+record Lane(int x, int w, boolean group, boolean marks) {
 
     static final int LINE_H = 11;
     /** 多人会话里一段话的头:12 的脸 + 名字,下面留 2。 */
@@ -25,6 +26,9 @@ record Lane(int x, int w, boolean group) {
     private static final int BUBBLE_MAX = 214;
     static final int PAD_H = 7;
     private static final int PROCESS_MAX_W = 259;
+    /** 已读的小脸:8 见方、之间 2,离气泡 3;最多三张,多的写成"+几"。让出的那条道放得下三张加一截数字。 */
+    static final int MARK = 8, MARK_GAP = 2, MARK_OFF = 3, MARK_MAX = 3;
+    private static final int MARK_LANE = 37;
 
     /** 她们的块左边留的那一列(放脸);就他俩时不留。 */
     private int faceCol() {
@@ -52,7 +56,7 @@ record Lane(int x, int w, boolean group) {
     }
 
     int bubbleMaxW() {
-        return Math.min(BUBBLE_MAX, cardW());
+        return Math.min(BUBBLE_MAX, cardW() - (marks ? MARK_LANE : 0));
     }
 
     /** 气泡里一行字最多多宽。 */

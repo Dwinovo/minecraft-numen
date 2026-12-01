@@ -12,7 +12,8 @@ import java.util.List;
 
 /**
  * 聊天页左边那一条会话列,照原型:顶上是收起的开关与搜索框的框,中间一行行会话(头像、名字、第二行字、右端的一小块),
- * 底下"新同伴"与"设置"。收起时只剩一条 {@link #MINI} 宽的头像道:头像、开关与底部图标留在同一个横坐标上,宽度动画里它们不动。
+ * 可以分成几节(每节上面一行淡字的节名),底下"新建"与"设置"。收起时只剩一条 {@link #MINI} 宽的头像道:头像、开关与底部图标
+ * 留在同一个横坐标上,宽度动画里它们不动;节名收成头像道上的一小段发丝线。
  *
  * <p>收没收由屏幕层给进来({@link Model#collapsed});点开关只经 {@link Listener#collapse} 报出去。搜索框本身是屏幕层的真输入框,
  * 这里只画它的框,画完用 {@link #searchSlot} 说它该摆在哪。
@@ -23,6 +24,7 @@ public final class Rail {
     public static final int MINI = 36;
     private static final int HEAD_H = 30;
     private static final int ROW_H = 28;
+    private static final int SECTION_H = 17;
     private static final int FOOT_ROW_H = 22;
     private static final int FOOT_H = 4 + FOOT_ROW_H + 2 + FOOT_ROW_H + 4;
     private static final int ICON = 10;
@@ -33,25 +35,34 @@ public final class Rail {
     /** 行右端那一小块的样子:只是一截淡字,或者一枚带底色的徽标(有新话是强调色、等你是橙、出错是红)。 */
     public enum Badge { NONE, NEW, WAITING, ERROR }
 
+    /** 列里从上往下的一样东西:一行节名,或一行会话。 */
+    public sealed interface Entry permits Section, Row {}
+
+    /** 一节的名字:它下面的行属于这一节。 */
+    public record Section(String label) implements Entry {}
+
     /**
      * 一行会话。
      *
-     * @param id   这一行的标识:点它时报出去的就是它,过渡也按它记
-     * @param line 第二行字(她在干什么,或者最后一句话)
-     * @param meta 右端那一小块的字;空串 = 没有
+     * @param id     这一行的标识:点它时报出去的就是它,过渡也按它记
+     * @param avatar 头像;这一行不是谁(一处入口)时是 null,画 {@code icon}
+     * @param icon   没有头像时头像格里的图标;有头像时不用
+     * @param line   第二行字(她在干什么,或者最后一句话)
+     * @param meta   右端那一小块的字;空串 = 没有
      */
-    public record Row(String id, Avatar.Model avatar, String name, String line, Tone tone, String meta, Badge badge,
-                      boolean selected) {}
+    public record Row(String id, Avatar.Model avatar, String icon, String name, String line, Tone tone, String meta,
+                      Badge badge, boolean selected) implements Entry {}
 
     /**
      * @param toggleTip 指着收起开关时的那句提示
      */
-    public record Model(List<Row> rows, boolean collapsed, String newLabel, String settingsLabel, String toggleTip) {}
+    public record Model(List<Entry> entries, boolean collapsed, String newLabel, String settingsLabel, String toggleTip) {}
 
     public interface Listener {
         void open(String rowId);
 
-        void summon();
+        /** 点了底部的"新建";{@code (x, y)} 是那一行的左上角,新建什么的菜单贴着它开。 */
+        void add(int x, int y);
 
         void settings();
 
@@ -110,20 +121,26 @@ public final class Rail {
 
         // 会话行
         int rosterTop = py + HEAD_H, footTop = py + ph - FOOT_H;
-        int content = m.rows().size() * ROW_H + 8;
+        int content = 8;
+        for (Entry e : m.entries()) content += e instanceof Row ? ROW_H : SECTION_H;
         scroll = Math.max(0f, Math.min(scroll, Math.max(0, content - (footTop - rosterTop))));
         f.pushClip(px, rosterTop, w, footTop - rosterTop);
         f.wheel(px, rosterTop, w, footTop - rosterTop, turns -> scroll -= (float) turns * ROW_H);
         int y = rosterTop + 4 - Math.round(scroll);
-        for (Row row : m.rows()) {
-            if (y + ROW_H > rosterTop && y < footTop) row(f, row, px + 4, y, w - 8, labelA, m.collapsed(), on);
-            y += ROW_H;
+        for (Entry e : m.entries()) {
+            int h = e instanceof Row ? ROW_H : SECTION_H;
+            if (y + h > rosterTop && y < footTop) {
+                if (e instanceof Row row) row(f, row, px + 4, y, w - 8, labelA, m.collapsed(), on);
+                else section(f, (Section) e, px + 4, y, w - 8, labelA);
+            }
+            y += h;
         }
         f.popClip();
 
         // 底部:新同伴、设置
         s.roundRect(px, footTop, w, hp, 0f, pal.hair(), 0, 0f);
-        footRow(f, "new", "plus", m.newLabel(), px + 4, footTop + 4, w - 8, labelA, m.collapsed(), on::summon);
+        int newX = px + 4, newY = footTop + 4;
+        footRow(f, "new", "plus", m.newLabel(), newX, newY, w - 8, labelA, m.collapsed(), () -> on.add(newX, newY));
         footRow(f, "set", "gear", m.settingsLabel(), px + 4, footTop + 4 + FOOT_ROW_H + 2, w - 8, labelA, m.collapsed(),
                 on::settings);
     }
@@ -146,6 +163,18 @@ public final class Rail {
         f.hit(x, y, w, FOOT_ROW_H, run, collapsed ? label : null);
     }
 
+    /** 节名:最淡的字,贴着这一格的底;收起时换成头像道上一小段发丝线。 */
+    private static void section(Frame f, Section section, int x, int y, int w, float labelA) {
+        IDrawSurface s = f.surface();
+        PanelPalette pal = f.pal();
+        if (labelA > 0.02f) {
+            f.text(TextClip.fit(s, section.label(), w - 10), x + 5, y + SECTION_H - 3 - 8, PanelPalette.fade(pal.text3(), labelA));
+        }
+        if (labelA < 0.98f) {
+            s.roundRect(x + 5, y + 9, 18, f.hairline(), 0f, PanelPalette.fade(pal.s3(), 1f - labelA), 0, 0f);
+        }
+    }
+
     private static void row(Frame f, Row row, int x, int y, int w, float labelA, boolean collapsed, Listener on) {
         IDrawSurface s = f.surface();
         PanelPalette pal = f.pal();
@@ -154,7 +183,14 @@ public final class Rail {
         float selT = f.anim("rail:rowsel:" + row.id(), row.selected() ? 1f : 0f, Ease.T1, Tween.Curve.SHEET);
         s.roundRect(x, y, w, ROW_H, 3f, NumenStyle.mixColor(PanelPalette.fade(pal.s1(), h), pal.s2(), selT), 0, 0f);
         int ax = x + 5, ay = y + (ROW_H - 18) / 2;
-        Avatar.draw(f, row.avatar(), "row:" + row.id(), ax, ay, 18, hot ? Avatar.lookAt(f, ax, ay, 18) : null);
+        if (row.avatar() != null) {
+            Avatar.draw(f, row.avatar(), "row:" + row.id(), ax, ay, 18, hot ? Avatar.lookAt(f, ax, ay, 18) : null);
+        } else {
+            // 一处入口:头像格里是一枚图标;有事等主人时这一格是橙的
+            boolean waiting = row.tone() == Tone.WAITING;
+            s.roundRect(ax, ay, 18, 18, 3f, waiting ? PanelPalette.fade(pal.waiting(), 0.15f) : pal.s2(), 0, 0f);
+            f.icon(row.icon(), ax + 4, ay + 4, ICON, waiting ? pal.waiting() : pal.text2(), 0f);
+        }
         if (labelA > 0.02f) {
             int metaW = metaWidth(s, row);
             int tx = ax + 18 + 6, room = x + w - 5 - tx - (metaW > 0 ? metaW + 6 : 0);
@@ -164,7 +200,8 @@ public final class Rail {
                 case NORMAL -> pal.text2();
             };
             int ty = NumenStyle.textTop(y, ROW_H, 2, 11);
-            f.text("§l" + TextClip.fit(s, row.name(), room), tx, ty, PanelPalette.fade(pal.text(), labelA));
+            // 名字是粗体画的:按粗体的宽来截,不然会压到右端那一小块上
+            f.text(TextClip.fit(s, "§l" + row.name(), room), tx, ty, PanelPalette.fade(pal.text(), labelA));
             f.text(TextClip.fit(s, row.line(), room), tx, ty + 11, PanelPalette.fade(sub, labelA));
             meta(s, pal, row, x + w - 5 - metaW, y + 5, metaW, labelA);
         }

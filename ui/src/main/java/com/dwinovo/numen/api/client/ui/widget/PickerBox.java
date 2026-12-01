@@ -206,6 +206,13 @@ public final class PickerBox implements UiRoot.Overlay {
         scrollY = 0;
     }
 
+    /** 来源里的东西变了(查的结果刚取回来):按此刻的搜索词重新列一遍;选中的那行还在就留着。 */
+    public void refresh() {
+        if (!isOpen()) return;
+        rebuild();
+        if (active < 0 || active >= rows.size() || rows.get(active).item() == null) active = firstItem();
+    }
+
     private void rebuild() {
         List<Row> out = new ArrayList<>();
         boolean exact = false;
@@ -218,7 +225,7 @@ public final class PickerBox implements UiRoot.Overlay {
             }
         }
         if (free != null && !query.isEmpty() && !exact) {
-            out.add(new Row(free.section(), null));
+            if (!free.section().isEmpty()) out.add(new Row(free.section(), null));   // 节标题为空 = 不标
             out.add(new Row(null, new Item(query, free.title().apply(query), free.detail(), List.of(), false)));
         }
         rows = out;

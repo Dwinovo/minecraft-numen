@@ -67,11 +67,11 @@ class TranscriptTest {
 
     private Transcript.Bubble hers(Transcript.Speaker who, String text, int entry) {
         return new Transcript.Bubble(false, who, Doc.plain(text), Transcript.Ink.TEXT, Transcript.Fill.HERS, entry, text, null,
-                who.key());
+                who.key(), List.of());
     }
 
     private static Transcript.Model model(List<Transcript.Block> blocks, boolean group, int entries, Transcript.Welcome welcome) {
-        return new Transcript.Model(blocks, group, entries, "top", welcome, false, "Settings");
+        return new Transcript.Model(blocks, group, false, entries, "top", welcome, false, "Settings");
     }
 
     private void draw(Transcript.Model m, long now) {
@@ -88,6 +88,18 @@ class TranscriptTest {
         assertEquals(1, surface.texts.stream().filter("Moss"::equals).count());
         assertEquals(2, faces);
         assertTrue(surface.texts.containsAll(List.of("one", "two", "three")));
+    }
+
+    @Test
+    void whoHasReadUpToASentenceIsDrawnBesideItAndTheRestIsACount() {
+        Transcript.Speaker ember = speaker("c:ember", null);
+        List<Transcript.Seen> four = List.of(new Transcript.Seen("a", face), new Transcript.Seen("b", face),
+                new Transcript.Seen("c", face), new Transcript.Seen("d", face));
+        Transcript.Bubble read = new Transcript.Bubble(false, ember, Doc.plain("one"), Transcript.Ink.TEXT, Transcript.Fill.HERS, 0,
+                "one", null, "Ember", four);
+        draw(new Transcript.Model(List.of(read, hers(ember, "two", 1)), false, true, 2, "top", null, false, "Settings"), 0);
+        assertEquals(3, faces, "three faces, the fourth reader is a count");
+        assertTrue(surface.texts.contains("+1"));
     }
 
     @Test
@@ -222,7 +234,7 @@ class TranscriptTest {
         Doc body = new Doc(List.of(Doc.Para.of(List.of(Doc.Run.of("see "), new Doc.Run("docs", 0, "https://example.org")))));
         Transcript.Speaker ember = speaker("c:ember", null);
         draw(model(List.of(new Transcript.Bubble(false, ember, body, Transcript.Ink.TEXT, Transcript.Fill.HERS, 0, "see docs", null,
-                "Ember")), false, 1, null), 0);
+                "Ember", List.of())), false, 1, null), 0);
         assertTrue(transcript.click(frame, 40, 10));
         assertFalse(transcript.click(frame, 15, 10), "the words before the link are not a link");
         assertEquals(List.of("link https://example.org"), events);

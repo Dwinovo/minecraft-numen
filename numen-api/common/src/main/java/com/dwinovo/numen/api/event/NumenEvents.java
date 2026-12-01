@@ -432,7 +432,7 @@ public final class NumenEvents {
     }
 
     /** {@link #escape} 的反方向。 */
-    private static String unescape(String s) {
+    public static String unescape(String s) {
         return s.replace("&quot;", "\"").replace("&gt;", ">").replace("&lt;", "<").replace("&amp;", "&");
     }
 

@@ -44,6 +44,13 @@ public final class Transcript {
     /** 气泡的底:她的(一层淡底)、主人的(强调色)、排着的(半透的强调色)、只描边没有底(她另一位主人的话)。 */
     public enum Fill { HERS, OWN, QUEUED, OUTLINE }
 
+    /**
+     * 读到这句为止的一位:他的小脸贴在这句气泡旁边。
+     *
+     * @param key 这一位的标识:小脸到位的过渡按它记
+     */
+    public record Seen(String key, Avatar.Face face) {}
+
     /** 气泡顶上的引用条:引的是谁的哪一句。 */
     public record Quote(String who, String snippet) {}
 
@@ -56,9 +63,15 @@ public final class Transcript {
      * @param entry  它是会话记录里的第几条:新来的按它飞入;不飞(在飞的回复、排着的话)是 -1
      * @param raw    原文(搜索、引用、右键用);没有是 null
      * @param saidBy 说这句话的人给人读的名字
+     * @param seen   读到这句为止的各位(只在标已读的对话流里有)
      */
     public record Bubble(boolean own, Speaker speaker, Doc body, Ink ink, Fill fill, int entry, String raw, Quote quote,
-                         String saidBy) implements Block {}
+                         String saidBy, List<Seen> seen) implements Block {
+
+        public Bubble {
+            seen = List.copyOf(seen);
+        }
+    }
 
     /** 清单里一项到了哪一步。 */
     public enum Check { PENDING, IN_PROGRESS, DONE, CANCELLED }
@@ -123,14 +136,15 @@ public final class Transcript {
      * 这一帧的对话流。
      *
      * @param group    多人会话:她们的块左边留一列放脸,连发的第一块上面标名字
+     * @param marks    气泡旁边标谁读到了哪句
      * @param entries  会话记录此刻一共几条(块的 {@code entry} 是它们里的下标)
      * @param topKey   记录最老那条的标识:更早的一页接到最前面时它会变,视图据此挪开新长出来的高度
      * @param welcome  招呼页;多人会话没有,是 null
      * @param unseen   底下有主人还没看过的话
      * @param settings 错误卡上那枚小按钮的字
      */
-    public record Model(List<Block> blocks, boolean group, int entries, String topKey, Welcome welcome, boolean unseen,
-                        String settings) {}
+    public record Model(List<Block> blocks, boolean group, boolean marks, int entries, String topKey, Welcome welcome,
+                        boolean unseen, String settings) {}
 
     public interface Listener {
         /** 点了招呼页上的一条建议。 */
@@ -179,6 +193,7 @@ public final class Transcript {
     private final ChecklistBlock checklists = new ChecklistBlock();
     private final ProcessBlock processes = new ProcessBlock(this::stayPut);
     private final WelcomePage welcome = new WelcomePage();
+    private final SeenMarks seen = new SeenMarks();
 
     private float scrollPos;
     private int scrollTarget;
@@ -269,6 +284,7 @@ public final class Transcript {
         checklists.reset();
         processes.reset();
         welcome.reset();
+        seen.reset();
         cards.reset();
     }
 
@@ -343,7 +359,7 @@ public final class Transcript {
         float dt = lastFrameMs == 0 ? 0.016f : Math.min(0.1f, (now - lastFrameMs) / 1000f);
         lastFrameMs = now;
         this.topInset = topInset;
-        Lane lane = new Lane(x, w, m.group());
+        Lane lane = new Lane(x, w, m.group(), m.marks());
         cards.beginFrame();
         processes.advance(f);
         // 新来的记录记下第一次被看见的时刻,画的时候按它飞入;打开时就在的历史不飞
@@ -357,6 +373,7 @@ public final class Transcript {
         gy = y;
         gw = w;
         gh = h;
+        seen.update(m.blocks(), now);
         placed = place(f, m, lane, opening);
         keepViewOnPrepend(m.topKey());
 
@@ -366,6 +383,7 @@ public final class Transcript {
         if (welcomeShown > 0f && !greeting) holdUntil = now;
 
         renderBlocks(f, m, lane, y, h, dt, reflow);
+        seen.drawLeaving(f);
         if (welcomeShown > 0f && m.welcome() != null) welcome.draw(f, m.welcome(), lane, y, h, on::say);
         renderJump(f, lane, y, h, m.unseen());
     }
@@ -583,6 +601,7 @@ public final class Transcript {
         }
         if (b instanceof BubbleBlock.Box bubble) {
             BubbleBlock.draw(f, bubble, lane, y);
+            seen.draw(f, bubble);
         } else if (b instanceof ChecklistBlock.Box c) {
             checklists.draw(f, c, lane, y);
         } else if (b instanceof ProcessBlock.Box p) {

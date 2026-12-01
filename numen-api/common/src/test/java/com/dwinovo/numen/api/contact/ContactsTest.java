@@ -128,6 +128,10 @@ class ContactsTest {
                 + "</chat>\n" + FOOTER, unfolded.text());
         assertEquals("Mining crew", unfolded.chatName());
         assertEquals("Momo", unfolded.author());
+        // 面板读回来的:哪段聊天、最后那句是谁说的什么(原样,不带转义)、它前面还有几句别人的话
+        assertEquals(List.of(new ChatBlock.Heard(id, "Mining crew", "Momo", "I join", 2)), ChatBlock.heard(unfolded.text()));
+        assertEquals("@Hana mine <b>coal</b> & iron", ChatBlock.heard(unfolded.text().replace(
+                "[player@c4c4c4 (Momo), a companion] I join\n", "")).getFirst().text());
     }
 
     private static long lastSeq(com.dwinovo.numen.api.db.Reads reads, String chat) {
@@ -148,6 +152,11 @@ class ContactsTest {
         assertEquals("<chat id=\"player@c4c4c4\" name=\"Momo\">\n"
                 + "[player@c4c4c4 (Momo), a companion] Found &lt;diamonds&gt;\n"
                 + "</chat>\n" + FOOTER, unfolded.text());
+        assertEquals(List.of(new ChatBlock.Heard("player@c4c4c4", "Momo", "Momo", "Found <diamonds>", 0)),
+                ChatBlock.heard(unfolded.text()));
+        assertEquals(List.of(), ChatBlock.heard("<query>hello</query>"));
+        // 给面板算"主人自己说了什么"时,这一块连同它后面那句固定的话整个不算
+        assertEquals("<query>hello</query>", ChatBlock.without("<query>hello</query>" + unfolded.text()));
     }
 
     @ParameterizedTest

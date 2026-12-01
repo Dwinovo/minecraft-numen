@@ -9,12 +9,15 @@ import com.dwinovo.numen.api.client.ui.TextSwap;
 import com.dwinovo.numen.api.client.ui.TextWrap;
 import com.dwinovo.numen.api.client.ui.Tween;
 import com.dwinovo.numen.api.client.ui.frame.Frame;
+import com.dwinovo.numen.api.client.ui.widget.Toggle;
 
 import java.util.List;
 
 /**
  * 聊天页右边滑出来的资料面板,照原型的 {@code .pane}:大头像、名字、一行状态,下面一组行——人设、模型、声线、权限,各是标题加一行省略的值。
  * 点"模型"在原地展开她能用的模型档案(换模型只在这里;思考档位是档案的一项,在档案里选)。
+ * 再往下是若干组一样的行({@link Group}):她的联系人、群的成员与设置,都是"前面一张脸或一枚图标、两行字、行尾一样东西"——
+ * 这块面板不知道一行是什么,点了哪一行只把它的标识报出去。
  *
  * <p>开没开、宽度走到哪由拼页的那一边管({@link #width});模型列表展没展开是这块面板自己的事。
  */
@@ -40,11 +43,77 @@ public final class ProfilePane {
     public record Details(String personaLabel, String persona, String modelLabel, String model, String voiceLabel, String voice,
                           String permissionsLabel, String permissions, List<Choice> choices) {}
 
+    /** 一行的样子:平常、淡的(还没成的)、新增的入口(次级色,指着变亮)、危险的(失败色)。 */
+    public enum Tone { NORMAL, FAINT, ADD, DANGER }
+
+    /**
+     * 一组里的一行。前面是一张脸、一枚图标或一个单选的圈(三选一,都没有就空着);行尾是一个开关、一个"更多"钮、一枚数字徽标或一截字。
+     *
+     * @param id     这一行的标识:点它、点它的"更多"时报出去的就是它;null = 点不了
+     * @param radio  单选的圈,选没选中;不是单选是 null
+     * @param value  标题下面淡一些的一行;没有是 null
+     * @param badge  行尾的一枚数字徽标;没有是 null
+     * @param toggle 行尾的开关,开没开;没有开关是 null
+     * @param more   行尾有一枚"更多"钮
+     * @param tail   行尾的一截淡字(一个读出来的值);没有是 null
+     */
+    public record Item(String id, Avatar.Face face, String icon, Boolean radio, String title, String value, String badge,
+                       Boolean toggle, boolean more, String tail, Tone tone) {
+
+        /** 前面一张脸的一行。 */
+        public static Item face(String id, Avatar.Face face, String title, String value) {
+            return new Item(id, face, null, null, title, value, null, null, false, null, Tone.NORMAL);
+        }
+
+        /** 前面一枚图标的一行。 */
+        public static Item icon(String id, String icon, String title, String value, Tone tone) {
+            return new Item(id, null, icon, null, title, value, null, null, false, null, tone);
+        }
+
+        /** 前面一个单选的圈的一行。 */
+        public static Item radio(String id, boolean on, String title, String value) {
+            return new Item(id, null, null, on, title, value, null, null, false, null, Tone.NORMAL);
+        }
+
+        /** 行尾一个开关的一行。 */
+        public static Item toggle(String id, boolean on, String title, String value) {
+            return new Item(id, null, null, null, title, value, null, on, false, null, Tone.NORMAL);
+        }
+
+        /** 只是读出一个值的一行:点不了,行尾一截字。 */
+        public static Item readout(String title, String value, String tail) {
+            return new Item(null, null, null, null, title, value, null, null, false, tail, Tone.NORMAL);
+        }
+
+        public Item withBadge(String count) {
+            return new Item(id, face, icon, radio, title, value, count, toggle, more, tail, tone);
+        }
+
+        public Item withMore() {
+            return new Item(id, face, icon, radio, title, value, badge, toggle, true, tail, tone);
+        }
+
+        public Item withTone(Tone as) {
+            return new Item(id, face, icon, radio, title, value, badge, toggle, more, tail, as);
+        }
+    }
+
+    /**
+     * 一组行。
+     *
+     * @param title 这一组上面的名字;没有是 null
+     * @param note  这一组下面一段淡字的说明;没有是 null
+     */
+    public record Group(String title, List<Item> items, String note) {}
+
     /**
      * @param key     这是谁的面板:头的动作、"模型"那行的换字过渡按它记
-     * @param details 她自己的那几行;群是 null
+     * @param details 她自己的那几行;不是她(群、别人的同伴)是 null
+     * @param groups  下面的各组行
+     * @param editTip 左上角那枚"改"的钮的提示;没有这枚钮是 null
      */
-    public record Model(String key, Avatar.Model avatar, String name, String status, Details details, String closeTip) {}
+    public record Model(String key, Avatar.Model avatar, String name, String status, Details details, List<Group> groups,
+                        String closeTip, String editTip) {}
 
     public interface Listener {
         void close();
@@ -54,6 +123,15 @@ public final class ProfilePane {
         void voice();
 
         void permissions();
+
+        /** 点了一组里的一行;{@code (x, y)} 是这一行的左下角,要开的菜单贴着它。 */
+        default void item(String id, int x, int y) {}
+
+        /** 点了一行的"更多";{@code (x, y)} 是那枚钮的右下角。 */
+        default void more(String id, int x, int y) {}
+
+        /** 点了左上角的"改"。 */
+        default void edit() {}
     }
 
     private boolean modelsOpen;
@@ -98,7 +176,15 @@ public final class ProfilePane {
         f.icon("x", cx + 4, cy + 4, ICON, NumenStyle.mixColor(pal.text2(), pal.text(), cH), 0f);
         f.hit(cx, cy, 18, 18, on::close, m.closeTip());
 
+        if (m.editTip() != null) {
+            int ex = left + 5, ey = py + 5;
+            float eH = f.hover("pane:edit", f.over(ex, ey, 18, 18));
+            s.roundRect(ex, ey, 18, 18, 3f, PanelPalette.fade(pal.s1(), eH), 0, 0f);
+            f.icon("edit", ex + 4, ey + 4, ICON, NumenStyle.mixColor(pal.text2(), pal.text(), eH), 0f);
+            f.hit(ex, ey, 18, 18, on::edit, m.editTip());
+        }
         if (m.details() != null) y = rows(f, m, x, y, w, on);
+        for (int i = 0; i < m.groups().size(); i++) y = group(f, m.key() + ":" + i, m.groups().get(i), x, y, w, on);
         content = (y + Math.round(scroll)) - py;
         f.popClip();
     }
@@ -150,6 +236,98 @@ public final class ProfilePane {
         y += ROW_H;
         f.popClip();
         return y + 8;
+    }
+
+    /** 一组行:上面的名字、一块淡底里的各行(行间一道发丝线)、下面的说明。返回这一组下面的纵坐标。 */
+    private static int group(Frame f, String key, Group g, int x, int y, int w, Listener on) {
+        IDrawSurface s = f.surface();
+        PanelPalette pal = f.pal();
+        if (g.title() != null) {
+            f.text(TextClip.fit(s, g.title(), w - 14), x + 7, NumenStyle.textTop(y, 11), pal.text2());
+            y += 11 + 3;
+        }
+        if (!g.items().isEmpty()) {
+            int total = ROW_H * g.items().size();
+            s.roundRect(x, y, w, total, 4f, pal.s1(), 0, 0f);
+            f.pushClip(x, y, w, total);
+            for (int i = 0; i < g.items().size(); i++) {
+                if (i > 0) s.roundRect(x + 26, y, w - 26, f.hairline(), 0f, pal.hair(), 0, 0f);
+                item(f, key + ":" + i, g.items().get(i), x, y, w, on);
+                y += ROW_H;
+            }
+            f.popClip();
+        }
+        if (g.note() != null) y += 5 + PageKit.paragraph(f, x + 3, y + 5, w - 6, g.note(), pal.text3());
+        return y + 8;
+    }
+
+    /** 一组里的一行,见 {@link Item}。 */
+    private static void item(Frame f, String key, Item it, int x, int y, int w, Listener on) {
+        IDrawSurface s = f.surface();
+        PanelPalette pal = f.pal();
+        int h = ROW_H;
+        boolean can = it.id() != null;
+        float hv = f.hover("pane:item:" + key, can && f.over(x, y, w, h));
+        if (can) s.roundRect(x, y, w, h, 0f, PanelPalette.fade(pal.s1(), hv), 0, 0f);
+        int ink = switch (it.tone()) {
+            case NORMAL -> pal.text();
+            case FAINT -> pal.text3();
+            case ADD -> NumenStyle.mixColor(pal.text2(), pal.text(), hv);
+            case DANGER -> pal.err();
+        };
+        int sq = 13, sx = x + 7, sy = y + (h - sq) / 2;
+        if (it.face() != null) {
+            if (it.tone() == Tone.FAINT) s.pushAlpha(0.5f);
+            it.face().flat(s, sx + 1, sy + 1, 10);
+            if (it.tone() == Tone.FAINT) s.popAlpha();
+        } else if (it.icon() != null) {
+            f.icon(it.icon(), sx + 2, sy + 2, 9, ink, 0f);
+        } else if (it.radio() != null) {
+            float sel = f.anim("pane:item:on:" + key, it.radio() ? 1f : 0f, Ease.T1, Tween.Curve.SHEET);
+            s.roundRect(sx + 2, sy + 2, 9, 9, 4.5f, 0, NumenStyle.mixColor(pal.text3(), pal.text(), sel), f.hairline());
+            if (sel > 0.02f) {
+                float d = 4f * sel;
+                s.roundRect(sx + 6.5f - d / 2f, sy + 6.5f - d / 2f, d, d, d / 2f, PanelPalette.fade(pal.text(), sel), 0, 0f);
+            }
+        }
+        // 行尾:开关、"更多"钮、徽标、一截字,各占各的宽
+        int right = x + w - 7;
+        if (it.toggle() != null) {
+            float knob = f.anim("pane:item:knob:" + key, it.toggle() ? 1f : 0f, Ease.T1, Tween.Curve.SHEET);
+            right -= Toggle.W;
+            Toggle.paint(s, pal.s3(), pal.text(), pal.solid(), right, y + (h - Toggle.H) / 2, knob, true);
+            right -= 4;
+        }
+        int moreX = 0;
+        if (it.more()) {
+            right -= 14;
+            moreX = right;
+            right -= 2;
+        }
+        if (it.badge() != null) {
+            int bw = Math.max(12, s.textWidth(it.badge()) + 6);
+            right -= bw;
+            s.roundRect(right, y + (h - 12) / 2, bw, 12, 6f, pal.s3(), 0, 0f);
+            f.text(it.badge(), right + (bw - s.textWidth(it.badge())) / 2, NumenStyle.textTop(y + (h - 12) / 2, 12), pal.text());
+            right -= 4;
+        }
+        if (it.tail() != null) {
+            right -= s.textWidth(it.tail());
+            f.text(it.tail(), right, NumenStyle.textTop(y, h), pal.text2());
+            right -= 4;
+        }
+        int tx = x + 7 + sq + 6, room = Math.max(8, right - tx);
+        int ty = NumenStyle.textTop(y, h, it.value() == null ? 1 : 2, 11);
+        f.text(TextClip.fit(s, it.title(), room), tx, ty, ink);
+        if (it.value() != null) f.text(TextClip.fit(s, it.value(), room), tx, ty + 11, pal.text3());
+        if (can) f.hit(x, y, w, h, () -> on.item(it.id(), x, y + h));
+        if (it.more()) {
+            int bx = moreX, by = y + (h - 14) / 2;
+            float mh = f.hover("pane:item:more:" + key, f.over(bx, by, 14, 14));
+            s.roundRect(bx, by, 14, 14, 3f, PanelPalette.fade(pal.s2(), mh), 0, 0f);
+            f.icon("more", bx + 2, by + 2, ICON, NumenStyle.mixColor(pal.text2(), pal.text(), mh), 0f);
+            f.hit(bx, by, 14, 14, () -> on.more(it.id(), bx + 14, by + 14));
+        }
     }
 
     /** 一行:左边 13 的小图标格、两行字(标题、单行省略的值)、右边的箭头(模型行点开时转 90°)。 */
