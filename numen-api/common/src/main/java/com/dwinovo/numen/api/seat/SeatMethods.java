@@ -80,7 +80,7 @@ public final class SeatMethods {
      * 服务端还没有主人给她定的日程才收,有了一条也不收;答复 {@code {taken, schedules}}(收了几条、此刻全部的日程)。
      */
     public static final String SCHEDULE_HANDOVER = "schedule/handover";
-    /** 她的联系人(工具 {@code ListContacts}):{@code companion};答复 {@code {text}},或被拒绝时 {@code {refused}}(写给她读的英文)。只有坐着她座位的连接能问。 */
+    /** 她的联系人(工具 {@code ListContacts}):{@code companion};答复 {@code {text}},或被拒绝时 {@code {refused}}(写给她读的英文),另带 {@code unread_contacts}:此刻她有几段聊天有没读的话。只有坐着她座位的连接能问。 */
     public static final String CONTACTS_LIST = "contacts/list";
     /**
      * 读一个联系人的消息(工具 {@code ReadMessages}):{@code companion}、{@code contact}、{@code before}(可没有)、{@code limit};

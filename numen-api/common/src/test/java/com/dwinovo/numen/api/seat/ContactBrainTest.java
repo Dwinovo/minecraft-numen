@@ -137,10 +137,10 @@ class ContactBrainTest {
         host = new LoopHost(new LoopHost.Parts(HANA, STEVE, home, clientMain::add, pipe.client(), model, CONTACT_TOOLS,
                 () -> false, () -> EventQueue.DEFAULT_LEVEL, bound -> "a test persona", hub::library, id -> "Steve", "test"));
         host.bind(Slot.PERSONA, new EntryId("my", "test"));
-        var request = Contacts.request(world.database(), world.roster(), STEVE.toString(),
+        var request = Contacts.request(world.database(), world.roster(java.util.Set.of()), STEVE.toString(),
                 new Action.MakeContacts(Party.companion(HANA.toString()), Party.companion(MOMO.toString()))).get(5, TimeUnit.SECONDS)
                 .orElseThrow();
-        Contacts.accept(world.database(), world.roster(), request.id(), STEVE.toString()).get(5, TimeUnit.SECONDS);
+        Contacts.accept(world.database(), world.roster(java.util.Set.of()), request.id(), STEVE.toString()).get(5, TimeUnit.SECONDS);
         chat = world.read(reads -> Chats.summaries(reads, Party.companion(HANA.toString())).getFirst().chat().id());
         seats.bodyEntered(HANA);
         host.attach(pipe.client().open(HANA).get(5, TimeUnit.SECONDS),
@@ -229,6 +229,27 @@ class ContactBrainTest {
 
         String told = everythingIn(model.asked.getFirst());
         assertTrue(told.contains("1 contact has unread messages; ListContacts shows which."), told);
+    }
+
+    @Test
+    void afterReadingTheOnlyUnreadChatTheNextInjectionHasNoUnreadNote() throws Exception {
+        model.call("r1", "ReadMessages", "{\"contact\":\"player@c4c4c4\"}").say("read it").say("ok");
+        world.database().write(tx -> {
+            com.dwinovo.numen.api.social.Chats.post(tx, chat, Party.companion(MOMO.toString()), "psst",
+                    com.dwinovo.numen.api.social.Addressing.NONE, null, 1L);
+            return null;
+        }).get(5, TimeUnit.SECONDS);
+
+        seats.publish(HANA, new EventQueue.Entry(EventTypes.TASK_FINISHED, "<event kind=\"task_finished\">first</event>", 5L, true));
+        until("she read the chat and answered", () -> model.asked.size() == 2 && readSeq() == 1);
+        seats.publish(HANA, new EventQueue.Entry(EventTypes.TASK_FINISHED, "<event kind=\"task_finished\">second</event>", 6L, true));
+        until("she was asked again", () -> model.asked.size() == 3);
+
+        String first = everythingIn(model.asked.get(0));
+        assertTrue(first.contains("1 contact has unread messages; ListContacts shows which."), first);
+        String last = model.asked.get(2).messages().stream().map(Object::toString).filter(text -> text.contains(">second<"))
+                .findFirst().orElseThrow();
+        assertFalse(last.contains("unread messages"), last);
     }
 
     @Test

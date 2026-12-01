@@ -20,7 +20,7 @@ class ContactToolsTest {
     /** 记下工具问了服务端什么,答复由用例给。 */
     private static final class Seat implements ToolAnchor {
         final List<String> asked = new ArrayList<>();
-        Reply answer = new Reply("answer", false);
+        Reply answer = new Reply("answer", false, 0);
 
         @Override
         public UUID entityUuid() {
@@ -81,7 +81,7 @@ class ContactToolsTest {
 
     @Test
     void listingAsksTheServerAndPassesItsWordsThrough() {
-        seat.answer = new Reply("player@c4c4c4: companion \"Momo\", 0 unread", false);
+        seat.answer = new Reply("player@c4c4c4: companion \"Momo\", 0 unread", false, 0);
 
         String result = run(new ContactTools.ListContacts(), "{}");
 
@@ -115,7 +115,7 @@ class ContactToolsTest {
 
     @Test
     void aRefusalIsAFailedCallCarryingTheSentenceTheServerWrote() {
-        seat.answer = new Reply("\"x\" is not one of your contacts. ListContacts shows them.", true);
+        seat.answer = new Reply("\"x\" is not one of your contacts. ListContacts shows them.", true, 0);
 
         String result = run(new ContactTools.SendMessage(), "{\"to\":\"x\",\"message\":\"hi\"}");
 

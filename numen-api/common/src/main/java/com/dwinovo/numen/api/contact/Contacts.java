@@ -152,10 +152,11 @@ public final class Contacts {
 
     /**
      * 一条指针展开成她读到的那一块:{@code floor} 之后到 {@code pointer} 为止的话,最多 {@link ChatBlock#WAKE_LINES} 句,多了只给最新的、
-     * 第一行说明前面还有多少没画出来与怎么翻。{@code floor} 是队列里同一段聊天上一条指针的编号;没有就是她读到的地方。
+     * 第一行说明前面还有多少没画出来与怎么翻。起点取两者里大的:{@code floor}(队列里同一段聊天上一条指针的编号)与她读到的地方,
+     * 所以她用 {@code ReadMessages} 已经读过的话不再给一遍。
      * 聊天没有了、她不在里面了,给一句说明——条目不能是空的。
      *
-     * @param floor 不是 null 时从它之后起;null 时从她读到的地方起
+     * @param floor 同一段聊天上一条指针的编号;没有是 null
      */
     public static Unfolded unfold(Reads reads, Roster roster, Party viewer, MessageRef pointer, Long floor) {
         Optional<Chat> found = Chats.find(reads, pointer.chat());
@@ -165,7 +166,7 @@ public final class Contacts {
             return new Unfolded("(a message arrived, but that chat no longer exists or you are no longer in it)", "", "");
         }
         Chat chat = found.get();
-        long from = floor == null ? me.get().readSeq() : floor;
+        long from = floor == null ? me.get().readSeq() : Math.max(floor, me.get().readSeq());
         long unseen = Math.max(0, pointer.seq() - from);
         long first = Math.max(from, pointer.seq() - ChatBlock.WAKE_LINES);
         List<Message> lines = unseen == 0 ? List.of() : Messages.from(reads, chat.id(), first + 1, (int) (pointer.seq() - first));
@@ -176,6 +177,13 @@ public final class Contacts {
                 .filter(Message.Said.class::isInstance).map(line -> roster.name(((Message.Said) line).author())).orElse("");
         return new Unfolded(ChatBlock.render(roster, viewer, chat, members, lines, false, before, null),
                 ChatBlock.name(roster, chat, members, viewer), author);
+    }
+
+    /** 她的聊天里的人(不含同伴)的编号:渲染要他们的名字。 */
+    public static java.util.Set<UUID> people(Reads reads, Party viewer) {
+        return Chats.summaries(reads, viewer).stream().flatMap(summary -> summary.members().stream()).map(Member::party)
+                .filter(party -> !party.isCompanion()).map(party -> UUID.fromString(party.id()))
+                .collect(java.util.stream.Collectors.toSet());
     }
 
     /** 有未读的聊天有几个,{@code waiting} 里的不算(队列里已经等着一条指针,那一段马上就读到)。 */

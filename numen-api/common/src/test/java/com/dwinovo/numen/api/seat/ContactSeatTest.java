@@ -97,7 +97,7 @@ class ContactSeatTest {
     }
 
     private Roster roster() {
-        return world.roster();
+        return world.roster(java.util.Set.of());
     }
 
     private String directChat() throws Exception {

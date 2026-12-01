@@ -177,6 +177,23 @@ class ContactsTest {
 
     @ParameterizedTest
     @EnumSource(Engine.class)
+    void linesSheAlreadyReadWithReadMessagesAreNotShownAgainByALaterPointer(Engine engine, @TempDir Path dir) throws Exception {
+        open(engine, dir);
+        contacts();
+        for (int i = 1; i <= 4; i++) {
+            say(HER_FRIEND, "player@d3d3d3", "word " + i);
+        }
+        get(Contacts.read(database, ROSTER, SHE, "player@c4c4c4", null, 3));   // 读到第 3 条
+        String chat = get(database.read(reads -> Chats.summaries(reads, SHE).getFirst().chat().id()));
+
+        // 前一条指针指着第 1 条:起点取它与她读到的地方里大的,所以只剩第 4 条
+        String text = get(database.read(reads -> Contacts.unfold(reads, ROSTER, SHE, new MessageRef(chat, 4), 1L))).text();
+
+        assertEquals(List.of("[player@c4c4c4 (Momo), a companion] word 4"), text.lines().filter(line -> line.startsWith("[player@")).toList());
+    }
+
+    @ParameterizedTest
+    @EnumSource(Engine.class)
     void readingReturnsWhatSheHasNotReadMarksItReadAndPagesBackwardsWithNumbers(Engine engine, @TempDir Path dir) throws Exception {
         open(engine, dir);
         contacts();

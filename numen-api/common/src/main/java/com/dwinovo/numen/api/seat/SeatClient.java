@@ -213,8 +213,9 @@ public final class SeatClient {
 
     /** 一次联系人工具调用的答复:服务端写给她读的英文,是结果还是拒绝由 {@code refused} 说。 */
     private static com.dwinovo.numen.api.contact.Reply replyOf(JsonObject o) {
-        return o.has("refused") ? new com.dwinovo.numen.api.contact.Reply(o.get("refused").getAsString(), true)
-                : new com.dwinovo.numen.api.contact.Reply(o.get("text").getAsString(), false);
+        int unread = o.get("unread_contacts").getAsInt();
+        return o.has("refused") ? new com.dwinovo.numen.api.contact.Reply(o.get("refused").getAsString(), true, unread)
+                : new com.dwinovo.numen.api.contact.Reply(o.get("text").getAsString(), false, unread);
     }
 
     /** 她的联系人(工具 {@code ListContacts})。 */

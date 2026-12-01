@@ -226,7 +226,7 @@ final class StubSeatWorld implements SeatWorld {
 
     /** 名册:创建者就是主人,名字照 {@link #names}。 */
     @Override
-    public com.dwinovo.numen.api.contact.Roster roster() {
+    public com.dwinovo.numen.api.contact.Roster roster(java.util.Collection<UUID> people) {
         return new com.dwinovo.numen.api.contact.Roster(creators, names);
     }
 

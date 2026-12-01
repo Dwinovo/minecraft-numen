@@ -267,17 +267,17 @@ public final class LoopHost implements ClientContext {
 
             @Override
             public CompletableFuture<com.dwinovo.numen.api.contact.Reply> listContacts() {
-                return parts.seat().listContacts(companion);
+                return unreadFrom(parts.seat().listContacts(companion));
             }
 
             @Override
             public CompletableFuture<com.dwinovo.numen.api.contact.Reply> readMessages(String contact, Long before, int limit) {
-                return parts.seat().readMessages(companion, contact, before, limit);
+                return unreadFrom(parts.seat().readMessages(companion, contact, before, limit));
             }
 
             @Override
             public CompletableFuture<com.dwinovo.numen.api.contact.Reply> sendMessage(String to, String message, boolean everyone) {
-                return parts.seat().sendMessage(companion, to, message, everyone);
+                return unreadFrom(parts.seat().sendMessage(companion, to, message, everyone));
             }
 
             @Override
@@ -518,6 +518,14 @@ public final class LoopHost implements ClientContext {
             }
             default -> loop.arrived(List.of(entry));
         }
+    }
+
+    /** 联系人工具的答复带着答复那一刻的未读聊天数:换掉手里的,读过的聊天不再说有未读。 */
+    private CompletableFuture<com.dwinovo.numen.api.contact.Reply> unreadFrom(CompletableFuture<com.dwinovo.numen.api.contact.Reply> asked) {
+        return asked.thenApply(reply -> {
+            parts.main().execute(() -> unreadContacts = reply.unread());
+            return reply;
+        });
     }
 
     /** 这条事件若会叫醒她,记下它要是成了她这一轮的来历是哪一种(界面画"是谁、什么事叫醒了她")。 */

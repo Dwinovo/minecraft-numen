@@ -102,7 +102,7 @@ final class Seat {
      */
     CompletableFuture<Opened> attach(SeatConnection connection) throws Exception {
         String version = version();
-        Roster roster = seats.onMain(() -> seats.world().roster());
+        Roster roster = rosterOfHerPeople();
         return seats.world().database().write(tx -> {
             ConversationOpened record = HerRecord.open(tx, companion, System.currentTimeMillis());
             List<SeatEvent> queue = HerQueue.snapshot(tx, companion);
@@ -325,14 +325,14 @@ final class Seat {
     /** 她的联系人(工具 {@code ListContacts}):答复是服务端写好的英文。 */
     CompletableFuture<Reply> listContacts(SeatConnection by) throws Exception {
         requireHold(by, "listed the contacts of");
-        Roster roster = seats.onMain(() -> seats.world().roster());
+        Roster roster = rosterOfHerPeople();
         return answer(Contacts.list(database(), roster, her()), "");
     }
 
     /** 读一个联系人的消息(工具 {@code ReadMessages}),读到的算她读过了。 */
     CompletableFuture<Reply> readMessages(SeatConnection by, String contact, Long before, int limit) throws Exception {
         requireHold(by, "read messages of");
-        Roster roster = seats.onMain(() -> seats.world().roster());
+        Roster roster = rosterOfHerPeople();
         return answer(Contacts.read(database(), roster, her(), contact, before, limit), contact);
     }
 
@@ -341,11 +341,20 @@ final class Seat {
      */
     CompletableFuture<Reply> sendMessage(SeatConnection by, String to, String text, boolean everyone) throws Exception {
         requireHold(by, "sent a message for");
-        Stamp stamp = seats.onMain(() -> new Stamp(seats.world().roster(), seats.world().gameTime(), seats.world().dayTime()));
+        Roster roster = rosterOfHerPeople();
+        Stamp stamp = seats.onMain(() -> new Stamp(roster, seats.world().gameTime(), seats.world().dayTime()));
         Mail mail = (tx, woken, message) -> seats.storeIn(tx, woken, List.of(SeatEvent.ofMessage(woken, seats.generation(woken),
                 new EventQueue.Entry(EventTypes.MESSAGE, "", System.currentTimeMillis(), true), message, stamp.gameTime(),
                 stamp.dayTime())), stamp.roster());
         return answer(Contacts.send(database(), stamp.roster(), her(), origin(), to, text, everyone, mail), to);
+    }
+
+    /**
+     * 名册快照:先在库的车道上问她的聊天里有哪些人,再在主线程上取他们的名字(名册是主线程上的数据,不在车道上碰)。
+     */
+    private Roster rosterOfHerPeople() throws Exception {
+        java.util.Set<UUID> people = database().read(reads -> Contacts.people(reads, her())).get();
+        return seats.onMain(() -> seats.world().roster(people));
     }
 
     private Party her() {
@@ -358,18 +367,22 @@ final class Seat {
         }
     }
 
-    /** 拒绝是一份答复(英文,告诉她接下来能做什么);别的失败(库坏了)照实失败。 */
-    private static CompletableFuture<Reply> answer(CompletableFuture<String> done, String typed) {
+    /**
+     * 拒绝是一份答复(英文,告诉她接下来能做什么);别的失败(库坏了)照实失败。答复带上此刻她有几段聊天有没读的话(算法与事件那一份是同一个),
+     * 排在这次操作之后读,所以读过的已经不算。
+     */
+    private CompletableFuture<Reply> answer(CompletableFuture<String> done, String typed) {
         return done.handle((text, failed) -> {
             if (failed == null) {
-                return new Reply(text, false);
+                return new Reply(text, false, 0);
             }
             Optional<Refusal> refusal = Refusals.in(failed);
             if (refusal.isEmpty()) {
                 throw new CompletionException(failed);
             }
-            return new Reply(Refusals.say(refusal.get(), typed), true);
-        });
+            return new Reply(Refusals.say(refusal.get(), typed), true, 0);
+        }).thenCompose(reply -> database().read(reads -> new Reply(reply.text(), reply.refused(),
+                Expansion.unreadChats(reads, companion, HerQueue.snapshot(reads, companion)))));
     }
 
     // ---- 记忆 ----

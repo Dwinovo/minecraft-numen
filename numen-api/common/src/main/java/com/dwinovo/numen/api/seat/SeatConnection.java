@@ -350,6 +350,7 @@ final class SeatConnection {
         com.dwinovo.numen.api.contact.Reply reply = done.get();
         JsonObject answer = new JsonObject();
         answer.addProperty(reply.refused() ? "refused" : "text", reply.text());
+        answer.addProperty("unread_contacts", reply.unread());
         return answer;
     }
 
