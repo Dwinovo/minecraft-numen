@@ -20,7 +20,7 @@ import com.dwinovo.numen.api.task.TaskFactory;
 import com.dwinovo.numen.api.task.TaskRecord;
 import com.dwinovo.numen.api.task.TaskResult;
 import com.dwinovo.numen.api.task.TaskState;
-import com.dwinovo.numen.api.task.TimerRegistry;
+import com.dwinovo.numen.api.task.Timers;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
@@ -220,7 +220,7 @@ public class TaskControlGameTests {
                     helper.assertTrue(viaTool.reply().equals(viaCommand.reply()),
                             "the tool and the command refuse differently: " + viaTool.reply() + " / "
                                     + viaCommand.reply());
-                    helper.assertTrue(TimerRegistry.get(helper.getLevel().getServer()).list(refused.getUUID()).size() == 1,
+                    helper.assertTrue(Timers.of(helper.getLevel().getServer()).list(refused.getUUID()).size() == 1,
                             "a refused stop removed the timer");
                     CompanionFactory.despawn(helper.getLevel().getServer(), companion);
                     CompanionFactory.despawn(helper.getLevel().getServer(), refused);

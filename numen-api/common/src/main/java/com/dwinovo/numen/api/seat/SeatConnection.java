@@ -4,6 +4,7 @@ import com.dwinovo.numen.api.agent.inbox.EventQueue;
 import com.dwinovo.numen.api.agent.inbox.EventTypes;
 import com.dwinovo.numen.api.agent.memory.NoteBook;
 import com.dwinovo.numen.api.talk.Spoken;
+import com.dwinovo.numen.api.task.Schedule;
 import com.dwinovo.numen.api.Constants;
 import com.dwinovo.numen.api.sdk.ApiSearch;
 import com.dwinovo.numen.mcp.rpc.RpcError;
@@ -84,6 +85,9 @@ final class SeatConnection {
         peer.onRequest(SeatMethods.MEMORY_ALL, this::allMemories);
         peer.onRequest(SeatMethods.MEMORY_HANDOVER, this::handoverMemories);
         peer.onRequest(SeatMethods.QUEUE_PUSH, this::pushQueue);
+        peer.onRequest(SeatMethods.SCHEDULE_PUT, this::putSchedule);
+        peer.onRequest(SeatMethods.SCHEDULE_DELETE, this::deleteSchedule);
+        peer.onRequest(SeatMethods.SCHEDULE_HANDOVER, this::handoverSchedules);
     }
 
     /** 客户端发来一条消息。 */
@@ -264,6 +268,32 @@ final class SeatConnection {
         in.params().getAsJsonArray("memories").forEach(m -> notes.add(HerMemory.noteOf(m.getAsJsonObject())));
         JsonObject answer = new JsonObject();
         answer.addProperty("taken", seat(in).handoverMemories(this, notes).get());
+        return answer;
+    }
+
+    private JsonElement putSchedule(RpcPeer.Incoming in) throws Exception {
+        JsonObject answer = new JsonObject();
+        try {
+            Schedule stored = seat(in).putSchedule(this, Params.optionalString(in.params(), "id"),
+                    Params.optionalString(in.params(), "words"), Params.requiredInteger(in.params(), "every"));
+            answer.add("schedule", HerSchedules.toJson(stored));
+        } catch (IllegalArgumentException refused) {
+            answer.addProperty("refused", refused.getMessage());
+        }
+        return answer;
+    }
+
+    private JsonElement deleteSchedule(RpcPeer.Incoming in) throws Exception {
+        JsonObject answer = new JsonObject();
+        answer.addProperty("existed", seat(in).deleteSchedule(this, Params.string(in.params(), "id")));
+        return answer;
+    }
+
+    private JsonElement handoverSchedules(RpcPeer.Incoming in) throws Exception {
+        Seat seat = seat(in);
+        JsonObject answer = new JsonObject();
+        answer.addProperty("taken", seat.handoverSchedules(this, HerSchedules.listFrom(in.params().getAsJsonArray("schedules"))));
+        answer.add("schedules", HerSchedules.toJson(seat.schedules()));
         return answer;
     }
 

@@ -5,6 +5,7 @@ import com.dwinovo.numen.api.agent.inbox.EventQueue;
 import com.dwinovo.numen.api.agent.memory.NoteBook;
 import com.dwinovo.numen.api.agent.loop.Program;
 import com.dwinovo.numen.api.script.Modules;
+import com.dwinovo.numen.api.task.Schedule;
 import com.dwinovo.numen.api.event.NumenEvents;
 import com.dwinovo.numen.mcp.rpc.RpcError;
 import com.dwinovo.numen.mcp.rpc.RpcException;
@@ -78,7 +79,8 @@ final class Seat {
             List<SeatEvent> queue = HerQueue.snapshot(tx, companion);
             List<NoteBook.Header> memory = HerMemory.index(tx, companion);
             tx.afterCommit(() -> take(connection, version));
-            return new Opened(seats.generation(companion), version, record, queue, memory);
+            return new Opened(seats.generation(companion), version, record, queue, memory,
+                    seats.world().timers().schedules(companion));
         });
     }
 
@@ -262,6 +264,42 @@ final class Seat {
             return CompletableFuture.failedFuture(SeatErrors.noSeat(companion));
         }
         return database().write(tx -> HerMemory.handover(tx, companion, notes, System.currentTimeMillis()));
+    }
+
+    // ---- 主人的日程 ----
+
+    /**
+     * 这条连接存一条日程(新增或改):校验与存放在 {@link com.dwinovo.numen.api.task.Timers},从此刻起算下次到点。
+     *
+     * @throws IllegalArgumentException 办不成,原因给主人看
+     */
+    Schedule putSchedule(SeatConnection by, String id, String words, long every) throws Exception {
+        if (!holds(by, "put a schedule of")) {
+            throw SeatErrors.noSeat(companion);
+        }
+        long now = seats.onMain(() -> seats.world().gameTime());
+        return seats.world().timers().putSchedule(companion, id, words, every, now);
+    }
+
+    /** 这条连接删一条日程;有这一条才返回 true。 */
+    boolean deleteSchedule(SeatConnection by, String id) throws Exception {
+        if (!holds(by, "deleted a schedule of")) {
+            throw SeatErrors.noSeat(companion);
+        }
+        return seats.world().timers().deleteSchedule(companion, id);
+    }
+
+    /** 旧文件里的日程交上来,服务端还没有主人给她定的日程才收;返回收了几条。 */
+    int handoverSchedules(SeatConnection by, List<Schedule> old) throws Exception {
+        if (!holds(by, "handed over schedules of")) {
+            throw SeatErrors.noSeat(companion);
+        }
+        return seats.world().timers().handOver(companion, old);
+    }
+
+    /** 她此刻全部的日程。 */
+    List<Schedule> schedules() {
+        return seats.world().timers().schedules(companion);
     }
 
     /** 当前对话记录的原文,一行一条 JSON。 */

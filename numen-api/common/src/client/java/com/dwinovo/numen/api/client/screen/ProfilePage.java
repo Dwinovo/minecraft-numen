@@ -5,7 +5,6 @@ import com.dwinovo.numen.api.mind.LibraryDesk;
 import com.dwinovo.numen.api.agent.conversation.Conversation;
 import com.dwinovo.numen.api.library.EntryId;
 import com.dwinovo.numen.api.owner.Libraries;
-import com.dwinovo.numen.api.mind.OwnerSchedules;
 import com.dwinovo.numen.api.mind.Slot;
 import com.dwinovo.numen.api.client.agent.ClientCompanions;
 import com.dwinovo.numen.api.client.agent.ActivityWords;
@@ -462,8 +461,8 @@ final class ProfilePage {
 
     /** 间隔用玩家看得懂的单位写:整日的按游戏日,否则按游戏小时(1000 刻)。 */
     private static String every(long ticks) {
-        return ticks % OwnerSchedules.DAY_TICKS == 0
-                ? I18n.get(ModLanguageData.Keys.SCHEDULE_EVERY_DAYS, ticks / OwnerSchedules.DAY_TICKS)
+        return ticks % com.dwinovo.numen.api.task.Schedule.DAY_TICKS == 0
+                ? I18n.get(ModLanguageData.Keys.SCHEDULE_EVERY_DAYS, ticks / com.dwinovo.numen.api.task.Schedule.DAY_TICKS)
                 : I18n.get(ModLanguageData.Keys.SCHEDULE_EVERY_HOURS, Math.max(1, Math.round(ticks / 1000f)));
     }
 

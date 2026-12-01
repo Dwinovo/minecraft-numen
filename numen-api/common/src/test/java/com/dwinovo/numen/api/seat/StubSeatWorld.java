@@ -8,6 +8,8 @@ import com.dwinovo.numen.api.db.Engine;
 import com.dwinovo.numen.api.records.MemoryBook;
 import com.dwinovo.numen.api.records.QueueBook;
 import com.dwinovo.numen.api.records.StreamBook;
+import com.dwinovo.numen.api.records.TimerBook;
+import com.dwinovo.numen.api.task.Timers;
 import com.google.gson.JsonObject;
 
 import java.nio.file.Files;
@@ -42,6 +44,7 @@ final class StubSeatWorld implements SeatWorld {
     private final Path dir;
     private final Engine engine;
     private Database database;
+    private Timers timers;
 
     /** 对话记录落在真库里:发出去的那个引擎(SQLite)。 */
     StubSeatWorld() {
@@ -60,8 +63,9 @@ final class StubSeatWorld implements SeatWorld {
 
     private void open() {
         try {
-            database = Database.open(engine.backend(dir), List.of(StreamBook.schema(tx -> { }), QueueBook.SCHEMA, MemoryBook.SCHEMA),
+            database = Database.open(engine.backend(dir), List.of(StreamBook.schema(tx -> { }), QueueBook.SCHEMA, MemoryBook.SCHEMA, TimerBook.schema(tx -> { })),
                     Executors.newVirtualThreadPerTaskExecutor()).get(10, TimeUnit.SECONDS);
+            timers = Timers.load(database);
         } catch (Exception e) {
             throw new IllegalStateException("cannot open the test database", e);
         }
@@ -210,6 +214,11 @@ final class StubSeatWorld implements SeatWorld {
         catalog.add("namespaces", new com.google.gson.JsonArray());
         catalog.add("instincts", new com.google.gson.JsonArray());
         return catalog;
+    }
+
+    @Override
+    public Timers timers() {
+        return timers;
     }
 
     @Override

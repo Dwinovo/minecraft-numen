@@ -1,6 +1,6 @@
 package com.dwinovo.numen.api.client.screen;
 
-import com.dwinovo.numen.api.mind.OwnerSchedules;
+import com.dwinovo.numen.api.task.Schedule;
 import com.dwinovo.numen.api.client.agent.ClientLibraries;
 import com.dwinovo.numen.api.client.ui.widget.Button;
 import com.dwinovo.numen.api.client.ui.widget.DialogBox;
@@ -34,7 +34,7 @@ public final class ScheduleEditPanel extends ModalCard {
 
     /** 一个游戏小时、一个游戏日各多少刻。 */
     private static final long HOUR_TICKS = 1000L;
-    private static final long DAY_TICKS = OwnerSchedules.DAY_TICKS;
+    private static final long DAY_TICKS = Schedule.DAY_TICKS;
     private static final int BODY_H = 44;
     private static final int GAP = 4;
 
@@ -82,7 +82,7 @@ public final class ScheduleEditPanel extends ModalCard {
                 new MultilineTextField(text, v -> {
                     text = v;
                     refresh();
-                }).maxLength(OwnerSchedules.MAX_TEXT));
+                }).maxLength(Schedule.MAX_TEXT));
         ry += 10 + BODY_H + GAP;
 
         field(fx, ry, fw, I18n.get(ModLanguageData.Keys.SCHEDULE_EVERY), new TextField(amount, v -> {

@@ -13,7 +13,7 @@ public final class SeatMethods {
 
     /**
      * 坐上她的座位:{@code companion};答复是 {@link Opened}——她此刻的全部状态:代数、目录版本、对话记录要重放的行(没有会话先起一个)、
-     * 队列里的全部条目、记忆的索引(不带正文)。只有她的创建者的连接坐得上;每次坐上(含重连)都是整份状态,客户端以它为准。
+     * 队列里的全部条目、记忆的索引(不带正文)、主人给她定的日程。只有她的创建者的连接坐得上;每次坐上(含重连)都是整份状态,客户端以它为准。
      */
     public static final String SEAT_OPEN = "seat/open";
     /** 她能做什么(目录),按注册表现取:{@code companion};答复见 {@code SeatCatalog}。 */
@@ -68,6 +68,18 @@ public final class SeatMethods {
      * 旧文件里的记忆交上来:{@code companion}、{@code memories}。她在服务端还没有任何记忆才收,有了一条也不收;答复 {@code {taken}} 说收了几条。
      */
     public static final String MEMORY_HANDOVER = "memory/handover";
+    /**
+     * 存一条她的主人给她定的日程(新增或改):{@code companion}、{@code id}(没有是新增)、{@code words}、{@code every}(游戏刻);
+     * 答复 {@code {schedule}}(存下的那一条),或 {@code {refused}}(办不成的原因)。只有坐着她座位的连接能存。
+     */
+    public static final String SCHEDULE_PUT = "schedule/put";
+    /** 删一条日程:{@code companion}、{@code id};答复 {@code {existed}}。 */
+    public static final String SCHEDULE_DELETE = "schedule/delete";
+    /**
+     * 旧文件里的日程交上来:{@code companion}、{@code schedules}(每条 {@code id}、{@code words}、{@code every}、{@code due})。
+     * 服务端还没有主人给她定的日程才收,有了一条也不收;答复 {@code {taken, schedules}}(收了几条、此刻全部的日程)。
+     */
+    public static final String SCHEDULE_HANDOVER = "schedule/handover";
     /** 整份当前对话记录的原文(一行一条 JSON):{@code companion};答复 {@code {text}}。导出记忆用,坐着她座位的连接能读。 */
     public static final String CONVERSATION_READ = "conversation/read";
 

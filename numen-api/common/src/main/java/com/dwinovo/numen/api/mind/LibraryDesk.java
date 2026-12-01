@@ -6,7 +6,7 @@ import com.dwinovo.numen.api.agent.llm.ProviderLibrary;
 import com.dwinovo.numen.api.agent.memory.NoteBook;
 import com.dwinovo.numen.api.agent.skill.SkillInfo;
 import com.dwinovo.numen.api.agent.skill.SkillRegistry;
-import com.dwinovo.numen.api.mind.OwnerSchedules;
+import com.dwinovo.numen.api.task.Schedule;
 import com.dwinovo.numen.api.keys.Keychain;
 import com.dwinovo.numen.api.keys.Keys;
 import com.dwinovo.numen.api.library.EntryId;
@@ -89,9 +89,9 @@ public final class LibraryDesk {
      *
      * @param entries 这位玩家此刻看得到的整表(JSON 数组)
      * @param problem 办不成的原因(给界面和日志);办成是 {@code null}
-     * @param later   还要等一会儿才有的结局(连通性检测的那次请求):到了再作为同一种库的又一张表送出去(请求号随这一张,它才是答复);没有是 {@code null}
+     * @param later   还要等一会儿才有的结局(连通性检测的那次请求、服务端答的札记与日程):到了再作为同一种库的又一张表连同它的原因送出去(请求号随这一张,它才是答复);没有是 {@code null}
      */
-    public record Result(String entries, String problem, java.util.concurrent.CompletableFuture<String> later) {
+    public record Result(String entries, String problem, java.util.concurrent.CompletableFuture<Result> later) {
 
         public Result(String entries, String problem) {
             this(entries, problem, null);
@@ -149,6 +149,9 @@ public final class LibraryDesk {
         if (NOTE.equals(kind) && LIST.equals(op)) {
             return note(owner, body);
         }
+        if (SCHEDULES.equals(kind) && !LIST.equals(op)) {
+            return schedules(owner, op, body);
+        }
         Done done = switch (kind) {
             case PERSONA -> contentLibrary(PersonaLibrary.KIND, op, body,
                     b -> required(b, "text", "a persona needs a text"));
@@ -162,7 +165,7 @@ public final class LibraryDesk {
             case MCP_SERVER -> Done.of(mcpServer(op, body));
             case PREFS -> Done.of(prefs(op, body));
             case NOTES -> notes(owner, op, body);
-            case SCHEDULES -> schedules(owner, op, body);
+            case SCHEDULES -> Done.ok();
             case NOTE, CATALOG -> Done.of(LIST.equals(op) ? null : "unknown operation");
             default -> Done.of("unknown library");
         };
@@ -204,7 +207,7 @@ public final class LibraryDesk {
                 ProviderForm.check(catalog, sources.providers().keys(), body).thenApply(state -> {
                     JsonArray done = new JsonArray();
                     done.add(state);
-                    return done.toString();
+                    return new Result(done.toString(), null);
                 }));
     }
 
@@ -257,15 +260,15 @@ public final class LibraryDesk {
             if (note != null) {
                 out.add(noteRow(companion, note.header(), note.content()));
             }
-            return out.toString();
+            return new Result(out.toString(), null);
         }));
     }
 
-    private static JsonObject scheduleRow(UUID companion, OwnerSchedules.Schedule s) {
+    private static JsonObject scheduleRow(UUID companion, Schedule s) {
         JsonObject o = new JsonObject();
         o.addProperty("companion", companion.toString());
         o.addProperty("id", s.id());
-        o.addProperty("text", s.text());
+        o.addProperty("text", s.words());
         o.addProperty("every", s.every());
         return o;
     }
@@ -336,36 +339,38 @@ public final class LibraryDesk {
         return Done.ok();
     }
 
-    // ---- 主人的定时:增删改 ----
+    // ---- 主人的日程:增删改 ----
 
-    /** 主人增删改她的定时。只有她的主人({@link #ownedCompanion})能做;存与删落在她的家里({@link OwnerSchedules})。 */
-    private Done schedules(UUID owner, String op, JsonObject body) {
-        if (LIST.equals(op)) {
-            return Done.ok();
-        }
+    /**
+     * 主人增删改她的日程。只有她的主人({@link #ownedCompanion})能做;校验与存放在服务端,所以先答一张现有的表,服务端的答复
+     * 到了(镜像随之换掉)再作为这一次请求的答复送出整表与办不成的原因。
+     */
+    private Result schedules(UUID owner, String op, JsonObject body) {
+        String view = view(owner, SCHEDULES, body);
         if (!PUT.equals(op) && !DELETE.equals(op)) {
-            return Done.problem("unknown operation");
+            return new Result(view, "unknown operation");
         }
         UUID companion = ownedCompanion(owner, body);
         if (companion == null) {
-            return Done.problem("not your companion");
+            return new Result(view, "not your companion");
         }
-        java.util.Optional<LoopHost> loop = java.util.Optional.ofNullable(brain(companion));
-        if (loop.isEmpty()) {
-            return Done.problem("she has no brain here");
+        LoopHost loop = brain(companion);
+        if (loop == null) {
+            return new Result(view, "she has no brain here");
         }
         String id = string(body, "id");
         if (DELETE.equals(op)) {
-            return loop.get().deleteSchedule(id) ? Done.ok() : Done.problem("no such schedule");
+            return new Result(view, null, loop.deleteSchedule(id).thenApply(existed ->
+                    new Result(view(owner, SCHEDULES, body), existed ? null : "no such schedule")));
         }
         long every;
         try {
             every = Long.parseLong(String.valueOf(string(body, "every")));
-            loop.get().putSchedule(id, string(body, "text"), every);
-        } catch (IllegalArgumentException refused) {
-            return Done.problem(refused.getMessage());
+        } catch (NumberFormatException notANumber) {
+            return new Result(view, "a schedule repeats every so many ticks");
         }
-        return Done.ok();
+        return new Result(view, null, loop.putSchedule(id, string(body, "text"), every).thenApply(put ->
+                new Result(view(owner, SCHEDULES, body), put.refused())));
     }
 
     // ---- 内容库:同一套操作、同一种行 ----

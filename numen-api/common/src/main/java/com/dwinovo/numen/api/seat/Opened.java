@@ -1,5 +1,6 @@
 package com.dwinovo.numen.api.seat;
 
+import com.dwinovo.numen.api.task.Schedule;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 
@@ -14,13 +15,16 @@ import java.util.List;
  * @param conversation 她当前的会话与对话记录要重放的行({@link ConversationOpened})
  * @param queue        她队列里的全部事件,按编号;客户端的队列以它为准
  * @param memory       她记忆的索引,不带正文;客户端的索引以它为准
+ * @param schedules    她的主人给她定的日程;客户端面板上的那份以它为准
  */
 public record Opened(long generation, String catalog, ConversationOpened conversation, List<SeatEvent> queue,
-                     List<com.dwinovo.numen.api.agent.memory.NoteBook.Header> memory) {
+                     List<com.dwinovo.numen.api.agent.memory.NoteBook.Header> memory,
+                     List<Schedule> schedules) {
 
     public Opened {
         queue = List.copyOf(queue);
         memory = List.copyOf(memory);
+        schedules = List.copyOf(schedules);
     }
 
     JsonObject toJson() {
@@ -34,6 +38,7 @@ public record Opened(long generation, String catalog, ConversationOpened convers
         JsonArray index = new JsonArray();
         memory.forEach(header -> index.add(HerMemory.headerJson(header)));
         o.add("memory", index);
+        o.add("schedules", HerSchedules.toJson(schedules));
         return o;
     }
 
@@ -43,6 +48,7 @@ public record Opened(long generation, String catalog, ConversationOpened convers
         List<com.dwinovo.numen.api.agent.memory.NoteBook.Header> index = new ArrayList<>();
         o.getAsJsonArray("memory").forEach(h -> index.add(HerMemory.headerOf(h.getAsJsonObject())));
         return new Opened(o.get("generation").getAsLong(), o.get("catalog").getAsString(),
-                ConversationOpened.fromJson(o.getAsJsonObject("conversation")), events, index);
+                ConversationOpened.fromJson(o.getAsJsonObject("conversation")), events, index,
+                HerSchedules.listFrom(o.getAsJsonArray("schedules")));
     }
 }

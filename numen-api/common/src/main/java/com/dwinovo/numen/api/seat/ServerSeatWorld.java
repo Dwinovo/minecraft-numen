@@ -58,6 +58,11 @@ final class ServerSeatWorld implements SeatWorld {
     }
 
     @Override
+    public com.dwinovo.numen.api.task.Timers timers() {
+        return com.dwinovo.numen.api.task.Timers.of(running());
+    }
+
+    @Override
     public SeatState state(UUID companion) {
         return reports.state(companion);
     }

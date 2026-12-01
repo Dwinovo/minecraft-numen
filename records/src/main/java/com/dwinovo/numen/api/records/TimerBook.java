@@ -21,11 +21,18 @@ public final class TimerBook {
     /** 部件名,版本表按它记。 */
     public static final String COMPONENT = "timers";
 
-    /** {@code every} 为 NULL 是只响一次,否则是重复的间隔(刻)。 */
-    public static final Schema SCHEMA = new Schema(COMPONENT, List.of(Step.sql(
-            "CREATE TABLE IF NOT EXISTS timer_entries ("
-                    + "companion VARCHAR(64) NOT NULL, id VARCHAR(255) NOT NULL, due BIGINT NOT NULL, every BIGINT, "
-                    + "words TEXT NOT NULL, set_by VARCHAR(255) NOT NULL, PRIMARY KEY (companion, id))")));
+    /**
+     * 本账的库结构:第 1 步建表({@code every} 为 NULL 是只响一次,否则是重复的间隔,刻),第 2 步是 {@code legacyImport}——
+     * 表建好之后跑一次、把有数据库以前的数据带进来的那一步。本账不认识那些旧数据在哪、什么格式;步骤的位置固定在这里,
+     * 所以已经发出去的库不会再跑它。
+     */
+    public static Schema schema(Step legacyImport) {
+        return new Schema(COMPONENT, List.of(Step.sql(
+                "CREATE TABLE IF NOT EXISTS timer_entries ("
+                        + "companion VARCHAR(64) NOT NULL, id VARCHAR(255) NOT NULL, due BIGINT NOT NULL, every BIGINT, "
+                        + "words TEXT NOT NULL, set_by VARCHAR(255) NOT NULL, PRIMARY KEY (companion, id))"),
+                legacyImport));
+    }
 
     /**
      * 一个定时。
