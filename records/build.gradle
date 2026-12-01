@@ -1,0 +1,76 @@
+// numen-records:四本账——她的记录、记忆、队列、定时——的表与迁移,纯 JVM,只依赖 db(详见 docs/adr/runtime/0012)。
+// 各本账互不引用,共用的只有"同伴的编号是一段不透明的文本";账里的正文列(body、content、words)对它们是不透明的文本,
+// 格式归各自的主人。每个写操作接一个 Tx、自己不开事务;跨账的事(第 12、14 条)由组装的一方开一个事务依次调。
+// 代码本身与 Minecraft 版本无关,但各版本分支上的这份源码目前并不相同(功能先落 1.21.1),
+// 所以发布坐标带分支后缀,见下方 artifactId。
+plugins {
+    id 'java-library'
+    id 'maven-publish'
+}
+
+// 版本号不在这里出现:全树锁步,唯一出处是 gradle.properties 的 version。
+group = 'com.dwinovo.numen'
+
+// 可复现构建:同一份源码重复构建应得到同样的字节。
+tasks.withType(AbstractArchiveTask).configureEach {
+    preserveFileTimestamps = false
+    reproducibleFileOrder = true
+}
+
+base {
+    archivesName = 'numen-records'
+}
+
+java {
+    toolchain.languageVersion = JavaLanguageVersion.of(java_version)
+    withSourcesJar()
+    withJavadocJar()
+}
+
+tasks.withType(Javadoc).configureEach {
+    options.addStringOption('Xdoclint:none', '-quiet')
+    options.encoding = 'UTF-8'
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+    options.compilerArgs.add('-parameters')
+}
+
+repositories {
+    mavenCentral()
+}
+
+dependencies {
+    // Database、Tx、Reads、Schema 在公开签名里出现,所以是 api。
+    api project(':db')
+
+    testImplementation platform('org.junit:junit-bom:5.11.4')
+    testImplementation 'org.junit.jupiter:junit-jupiter'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+    // 两个引擎(Engine)与驱动都来自 db 的测试夹具,"测试怎么开 SQLite / H2"只在那里定义一次。
+    testImplementation testFixtures(project(':db'))
+}
+
+test {
+    useJUnitPlatform()
+}
+
+publishing {
+    publications {
+        register('mavenJava', MavenPublication) {
+            // 带 MC 版本后缀,理由同 store/build.gradle。
+            artifactId = "numen-records-${minecraft_version}"
+            from components.java
+        }
+    }
+    repositories {
+        maven {
+            name = 'localNumen'
+            // 发布目标的唯一出处是 gradle.properties 的 local_maven_url;
+            // CI 用 -Plocal_maven_url= 指到 checkout 出来的 numen-maven。
+            // 这里不写兜底默认值:属性缺了就当场报错,好过静默发到别处。
+            url = rootProject.uri(providers.gradleProperty('local_maven_url').get())
+        }
+    }
+}
