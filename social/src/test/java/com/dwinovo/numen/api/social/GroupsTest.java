@@ -57,6 +57,26 @@ class GroupsTest {
 
     @ParameterizedTest
     @EnumSource(Engine.class)
+    void aGroupNameIsTrimmedNotBlankAndAtMostSixtyFourCharactersWhenCreatedAndWhenRenamed(Engine engine, @TempDir Path dir) throws Exception {
+        try (TestDb db = new TestDb(engine, dir, Social.SCHEMA)) {
+            String sixtyFour = "名".repeat(Groups.NAME_MAX);
+            assertRefused(Reason.INVALID_NAME, () -> db.run(tx -> Groups.create(tx, "a", "", ALICE, NOW)));
+            assertRefused(Reason.INVALID_NAME, () -> db.run(tx -> Groups.create(tx, "a", " 	 ", ALICE, NOW)));
+            assertRefused(Reason.INVALID_NAME, () -> db.run(tx -> Groups.create(tx, "a", sixtyFour + "x", ALICE, NOW)));
+            assertEquals(Optional.empty(), db.read(r -> Chats.find(r, "a")), "a refused name leaves no group");
+
+            db.run(tx -> Groups.create(tx, "g", "  " + sixtyFour + "  ", ALICE, NOW));
+            assertEquals(sixtyFour, db.read(r -> Chats.require(r, "g")).name(), "stored without the blanks around it");
+            assertRefused(Reason.INVALID_NAME, () -> db.run(tx -> Groups.rename(tx, "g", ALICE, "   ")));
+            assertRefused(Reason.INVALID_NAME, () -> db.run(tx -> Groups.rename(tx, "g", ALICE, sixtyFour + "x")));
+            assertRefused(Reason.NOT_OWNER, () -> db.run(tx -> Groups.rename(tx, "g", BOB, "")));   // 先问是不是群主
+            db.run(tx -> Groups.rename(tx, "g", ALICE, " Short "));
+            assertEquals("Short", db.read(r -> Chats.require(r, "g")).name());
+        }
+    }
+
+    @ParameterizedTest
+    @EnumSource(Engine.class)
     void aCompanionOnlyEntersWhileHerOwnerIsInTheGroup(Engine engine, @TempDir Path dir) throws Exception {
         try (TestDb db = new TestDb(engine, dir, Social.SCHEMA)) {
             group(db, "g", BOB);

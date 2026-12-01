@@ -15,12 +15,24 @@ import java.util.Optional;
  */
 public final class Groups {
 
+    /** 群名最多几个字符(去掉两头空白之后,按码点数)。 */
+    public static final int NAME_MAX = 64;
+
     private Groups() {
+    }
+
+    /** 群名的规矩只有这一处:去掉两头的空白,不能是空的,不能超过 {@link #NAME_MAX} 个字符;返回存下的样子。 */
+    private static String validName(String name) {
+        String stripped = name.strip();
+        if (stripped.isEmpty() || stripped.codePointCount(0, stripped.length()) > NAME_MAX) {
+            throw new Refusal(Reason.INVALID_NAME, "a group name is 1 to " + NAME_MAX + " characters once trimmed");
+        }
+        return stripped;
     }
 
     /** 建群:建的人是群主和第一个成员;默认全体回、不要审批。 */
     public static void create(Tx tx, String id, String name, String owner, long now) {
-        Chats.insert(tx, id, Chat.Shape.GROUP, name, owner, Responder.everyone(), false);
+        Chats.insert(tx, id, Chat.Shape.GROUP, validName(name), owner, Responder.everyone(), false);
         join(tx, id, Party.person(owner), now);
     }
 
@@ -97,7 +109,7 @@ public final class Groups {
 
     public static void rename(Tx tx, String chat, String by, String name) {
         requireOwner(tx, chat, by);
-        tx.update("UPDATE social_chats SET name = ? WHERE id = ?", name, chat);
+        tx.update("UPDATE social_chats SET name = ? WHERE id = ?", validName(name), chat);
     }
 
     /**

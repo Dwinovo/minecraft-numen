@@ -35,6 +35,8 @@ public enum Reason {
     NOT_INITIATOR,
     /** 同伴之间的接力数到了上限,这条消息不发。 */
     RELAY_LIMIT_REACHED,
+    /** 群名去掉两头的空白之后是空的,或超过 {@link Groups#NAME_MAX} 个字符。 */
+    INVALID_NAME,
     /** 已读不能标到最后一条之后。 */
     BEYOND_LAST_MESSAGE
 }
