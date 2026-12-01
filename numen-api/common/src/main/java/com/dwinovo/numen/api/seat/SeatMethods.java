@@ -80,13 +80,30 @@ public final class SeatMethods {
      * 服务端还没有主人给她定的日程才收,有了一条也不收;答复 {@code {taken, schedules}}(收了几条、此刻全部的日程)。
      */
     public static final String SCHEDULE_HANDOVER = "schedule/handover";
+    /** 她的联系人(工具 {@code ListContacts}):{@code companion};答复 {@code {text}},或被拒绝时 {@code {refused}}(写给她读的英文),另带 {@code unread_contacts}:此刻她有几段聊天有没读的话。只有坐着她座位的连接能问。 */
+    public static final String CONTACTS_LIST = "contacts/list";
+    /**
+     * 读一个联系人的消息(工具 {@code ReadMessages}):{@code companion}、{@code contact}、{@code before}(可没有)、{@code limit};
+     * 答复同 {@link #CONTACTS_LIST}。读到的算她读过了。
+     */
+    public static final String CONTACTS_READ = "contacts/read";
+    /** 发一条消息(工具 {@code SendMessage}):{@code companion}、{@code to}、{@code message}、{@code everyone}(可没有);答复同 {@link #CONTACTS_LIST}。 */
+    public static final String CONTACTS_SEND = "contacts/send";
     /** 整份当前对话记录的原文(一行一条 JSON):{@code companion};答复 {@code {text}}。导出记忆用,坐着她座位的连接能读。 */
     public static final String CONVERSATION_READ = "conversation/read";
 
     // ---- 服务端 → 客户端 ----
 
-    /** 通知:队列里新存了一条事件,带编号、代数与时刻({@link SeatEvent})。 */
+    /**
+     * 通知:队列里新存了一条事件,带编号、代数与时刻({@link SeatEvent});另带 {@code unread_contacts}:她此刻有几段聊天有没读的话,
+     * 队列里已经等着一条指针的不算。指着消息的事件发来的是展开之后的样子。
+     */
     public static final String EVENTS_NEW = "events/new";
+    /**
+     * 通知:她这一轮是为一段聊天里的消息在忙(或不再忙了):{@code companion}、{@code chat}(聊天的编号)、{@code working}。发给那段聊天里此刻连着的成员,
+     * 不带内容。
+     */
+    public static final String CHAT_WORKING = "chat/working";
     /** 通知:队列满了,这几条被挤出去了:{@code companion}、{@code seqs}。 */
     public static final String EVENTS_DROPPED = "events/dropped";
     /**

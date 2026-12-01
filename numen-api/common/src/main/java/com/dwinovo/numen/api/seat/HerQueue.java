@@ -9,7 +9,10 @@ import com.google.gson.JsonParser;
 
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 
 /**
@@ -79,6 +82,13 @@ final class HerQueue {
         return QueueBook.all(reads, companion.toString()).stream()
                 .map(row -> SeatEvent.fromBody(companion, row.seq(), JsonParser.parseString(row.body()).getAsJsonObject()))
                 .toList();
+    }
+
+    /** 队列里这些编号的条目,按给的顺序;不在队列里的编号被忽略。 */
+    static List<SeatEvent> entries(Reads reads, UUID companion, Collection<Long> seqs) {
+        Map<Long, SeatEvent> queued = new HashMap<>();
+        snapshot(reads, companion).forEach(event -> queued.put(event.seq(), event));
+        return seqs.stream().map(queued::get).filter(Objects::nonNull).toList();
     }
 
     /** 这些条目被消化了,离开队列;不在队列里的编号被忽略。 */

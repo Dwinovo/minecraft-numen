@@ -150,6 +150,22 @@ class EventTypesTest {
         assertFalse(EventTypes.get(EventTypes.TASK_FINISHED).ownerWords());
     }
 
+    /** 联系人来的消息是世界上发生的、要她当场处理的事:插话投递,不是主人的话,不恒急(发送方标),不进聊天流,打断不清。 */
+    @Test
+    void aMessageIsSomethingThatHappenedAndNeedsHerNowAndTheSenderMarksItUrgent() {
+        EventTypes.Type message = EventTypes.get(EventTypes.MESSAGE);
+
+        assertTrue(EventTypes.isRegistered(EventTypes.MESSAGE));
+        assertEquals(EventTypes.Delivery.STEER, message.delivery());
+        assertFalse(message.fromOwner());
+        assertFalse(message.ownerWords());
+        assertFalse(message.alwaysUrgent());
+        assertFalse(message.clearedByInterrupt());
+        assertEquals(null, message.chatPreview().apply("x"), "not in the chat stream");
+        assertTrue(EventQueue.isUrgent(EventTypes.MESSAGE, true));
+        assertFalse(EventQueue.isUrgent(EventTypes.MESSAGE, false));
+    }
+
     @Test
     void aControlEntryCarriesItsLabelAndTheOwnersArgument() {
         String withFocus = EventTypes.controlText("numen.loop.compact", " 坐标别丢 ");

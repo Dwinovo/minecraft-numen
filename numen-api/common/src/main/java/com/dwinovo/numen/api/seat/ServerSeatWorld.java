@@ -141,6 +141,38 @@ final class ServerSeatWorld implements SeatWorld {
         return SeatCatalog.of(companion);
     }
 
+    /**
+     * 名册里每只同伴与她的主人;名字取同伴的名字、此刻在线的玩家的名字、她们主人的名字与 {@code people} 里每个人的名字
+     * ({@link com.dwinovo.numen.api.entity.NumenPlayer#playerName}:在线的取档案名,不在线的取服务器档案缓存里的最后一个名字)。
+     * 服务器真不知道名字的人,显示时只有身份。
+     */
+    @Override
+    public com.dwinovo.numen.api.contact.Roster roster(java.util.Collection<UUID> people) {
+        MinecraftServer running = running();
+        CompanionRegistry registry = CompanionRegistry.get(running);
+        java.util.Map<UUID, UUID> owners = new java.util.HashMap<>();
+        java.util.Map<UUID, String> names = new java.util.HashMap<>();
+        for (ServerPlayer player : running.getPlayerList().getPlayers()) {
+            names.put(player.getUUID(), player.getGameProfile().getName());
+        }
+        for (UUID uuid : registry.all()) {
+            CompanionRegistry.Entry entry = registry.find(uuid);
+            owners.put(uuid, entry.owner());
+            names.put(uuid, entry.name());
+            String owner = com.dwinovo.numen.api.entity.NumenPlayer.playerName(running, entry.owner());
+            if (!owner.isEmpty()) {
+                names.putIfAbsent(entry.owner(), owner);
+            }
+        }
+        for (UUID person : people) {
+            String name = com.dwinovo.numen.api.entity.NumenPlayer.playerName(running, person);
+            if (!name.isEmpty()) {
+                names.putIfAbsent(person, name);
+            }
+        }
+        return new com.dwinovo.numen.api.contact.Roster(owners, names);
+    }
+
     @Override
     public com.dwinovo.numen.api.db.Database database() {
         return com.dwinovo.numen.api.database.WorldDatabase.of(running());

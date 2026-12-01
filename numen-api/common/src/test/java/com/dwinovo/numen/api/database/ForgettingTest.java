@@ -7,6 +7,12 @@ import com.dwinovo.numen.api.records.QueueBook;
 import com.dwinovo.numen.api.records.RosterBook;
 import com.dwinovo.numen.api.records.StreamBook;
 import com.dwinovo.numen.api.records.TimerBook;
+import com.dwinovo.numen.api.social.Action;
+import com.dwinovo.numen.api.social.Directory;
+import com.dwinovo.numen.api.social.Groups;
+import com.dwinovo.numen.api.social.Party;
+import com.dwinovo.numen.api.social.Requests;
+import com.dwinovo.numen.api.social.Social;
 import com.dwinovo.numen.permission.PermissionBook;
 import com.dwinovo.numen.permission.Settings;
 import com.dwinovo.numen.permission.Tier;
@@ -64,7 +70,7 @@ class ForgettingTest {
     @EnumSource(Engine.class)
     void noRowOfHersIsLeftInAnyBookAndTheOthersAreUntouched(Engine engine, @TempDir Path dir) throws Exception {
         try (TestDb db = new TestDb(engine, dir, RosterBook.schema(tx -> { }), StreamBook.schema(tx -> { }), MemoryBook.SCHEMA, QueueBook.SCHEMA,
-                TimerBook.schema(tx -> { }), PermissionBook.schema(tx -> { }))) {
+                TimerBook.schema(tx -> { }), PermissionBook.schema(tx -> { }), Social.SCHEMA)) {
             db.run(tx -> RosterBook.setWorldId(tx, "w-1"));
             fill(db, HER);
             fill(db, OTHER);
@@ -82,5 +88,41 @@ class ForgettingTest {
             assertEquals(0, sessionRows(db, HER));
             assertEquals(1, sessionRows(db, OTHER));
         }
+    }
+
+    /** 她在一个群里、与另一只同伴结成了联系人;遣散她之后她不在任何聊天里,群里记一条"走了",她与对方的聊天没有了,对方在别处的聊天不动。 */
+    @ParameterizedTest
+    @EnumSource(Engine.class)
+    void forgettingHerTakesHerOutOfEveryChatAndLeavesTheOthersTheirs(Engine engine, @TempDir Path dir) throws Exception {
+        try (TestDb db = new TestDb(engine, dir, RosterBook.schema(tx -> { }), StreamBook.schema(tx -> { }), MemoryBook.SCHEMA,
+                QueueBook.SCHEMA, TimerBook.schema(tx -> { }), PermissionBook.schema(tx -> { }), Social.SCHEMA)) {
+            Directory owned = companion -> OWNER;
+            db.run(tx -> {
+                Groups.create(tx, "group-1", "crew", OWNER, 1);
+                Requests.open(tx, owned, "r1", OWNER, new Action.BringCompanion("group-1", HER.toString()), 2);
+                Requests.open(tx, owned, "r2", OWNER, new Action.BringCompanion("group-1", OTHER.toString()), 3);
+                Requests.open(tx, owned, "direct-1", OWNER,
+                        new Action.MakeContacts(Party.companion(HER.toString()), Party.companion(OTHER.toString())), 4);
+                Requests.accept(tx, owned, "direct-1", OWNER, 5);
+            });
+            assertEquals(2, members(db, "group-1", HER.toString()) + members(db, "direct-1", HER.toString()));
+
+            db.run(tx -> Forgetting.companion(tx, HER));
+
+            assertEquals(0, count(db, "SELECT COUNT(*) AS n FROM social_members WHERE member_id = ?", HER.toString()), "she is in no chat");
+            assertEquals(0, count(db, "SELECT COUNT(*) AS n FROM social_chats WHERE id = ?", "direct-1"), "the chat between the two is gone");
+            assertEquals(1, members(db, "group-1", OTHER.toString()), "the other companion stays in the group");
+            assertEquals(1, count(db, "SELECT COUNT(*) AS n FROM social_messages WHERE chat = ? AND code = ?", "group-1", "LEFT"),
+                    "the group records that she left");
+        }
+    }
+
+    private static int count(TestDb db, String sql, Object... params) throws Exception {
+        return db.read(r -> r.queryOne(sql, row -> row.getInt("n"), params).orElseThrow());
+    }
+
+    private static int members(TestDb db, String chat, String member) throws Exception {
+        return db.read(r -> r.queryOne("SELECT COUNT(*) AS n FROM social_members WHERE chat = ? AND member_id = ?",
+                row -> row.getInt("n"), chat, member).orElseThrow());
     }
 }

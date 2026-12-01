@@ -63,8 +63,21 @@ class SeatJsonTest {
         Opened opened = new Opened(2, "abc", new ConversationOpened(java.util.UUID.fromString("00000000-0000-0000-0000-0000000000d1"),
                 new com.dwinovo.numen.api.agent.llm.Rows.Opening(List.of(), null, List.of())), List.of(queued),
                 List.of(new com.dwinovo.numen.api.agent.memory.NoteBook.Header("farm", "hook", "world", 4)),
-                List.of(new com.dwinovo.numen.api.task.Schedule("1a2b3c4d", "看看炉子", 2000, 9000)));
+                List.of(new com.dwinovo.numen.api.task.Schedule("1a2b3c4d", "看看炉子", 2000, 9000)), 3);
         assertEquals(opened, Opened.fromJson(opened.toJson()));
+    }
+
+    @Test
+    void aPointerSurvivesTheWireBothAsStoredAndUnfolded() {
+        com.dwinovo.numen.api.social.MessageRef ref = new com.dwinovo.numen.api.social.MessageRef("chat-1", 7);
+        SeatEvent stored = SeatEvent.ofMessage(HER, 1, new EventQueue.Entry("message", "", 9L, true), ref, 12, 6000).withSeq(4);
+        SeatEvent unfolded = stored.unfold("<chat id=\"x\" name=\"y\">\n</chat>", "Mining crew", "Alex");
+
+        assertEquals(stored, SeatEvent.fromJson(stored.toJson()));
+        assertEquals(unfolded, SeatEvent.fromJson(unfolded.toJson()));
+        assertEquals(ref, SeatEvent.fromJson(unfolded.toJson()).message().ref());
+        assertEquals(null, SeatEvent.fromJson(stored.toJson()).message().chatName(), "the queue keeps the pointer only");
+        assertEquals("", SeatEvent.fromBody(HER, 4, stored.toBody()).text(), "no message text is copied into the queue");
     }
 
     @Test

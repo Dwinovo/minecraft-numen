@@ -2,6 +2,7 @@ package com.dwinovo.numen.api.gametest;
 
 import com.dwinovo.numen.api.NumenIo;
 import com.dwinovo.numen.api.agent.inbox.EventQueue;
+import com.dwinovo.numen.api.agent.tool.ContactTools;
 import com.dwinovo.numen.api.agent.tool.NumenTool;
 import com.dwinovo.numen.api.agent.tool.ScriptTool;
 import com.dwinovo.numen.api.agent.tool.ToolBook;
@@ -49,18 +50,19 @@ public final class GameBrain {
     /** 每位主人一条连接。 */
     private static final Map<UUID, Link> LINKS = new ConcurrentHashMap<>();
 
-    /** 这一只的模型只会用到跑脚本这一个工具。 */
-    private static final ToolBook SCRIPT_ONLY = new ToolBook() {
-        private final NumenTool script = new ScriptTool();
+    /** 这一只的模型用得到跑脚本与三个联系人工具。 */
+    private static final ToolBook TOOLS = new ToolBook() {
+        private final List<NumenTool> tools = List.of(new ScriptTool(), new ContactTools.ListContacts(),
+                new ContactTools.ReadMessages(), new ContactTools.SendMessage());
 
         @Override
         public List<NumenTool> all() {
-            return List.of(script);
+            return tools;
         }
 
         @Override
         public NumenTool resolve(String name) {
-            return script.name().equals(name) ? script : null;
+            return tools.stream().filter(tool -> tool.name().equals(name)).findFirst().orElse(null);
         }
     };
 
@@ -81,7 +83,7 @@ public final class GameBrain {
             this.brains = new ClientBrains(pipe.client(), main::add, companion -> {
                 LoopHost made = new LoopHost(new LoopHost.Parts(companion, owner,
                         new Home(dirs.get(companion).resolve("her"), io), main::add, pipe.client(), minds.get(companion),
-                        SCRIPT_ONLY, () -> false, () -> EventQueue.DEFAULT_LEVEL, bound -> "a GameTest persona",
+                        TOOLS, () -> false, () -> EventQueue.DEFAULT_LEVEL, bound -> "a GameTest persona",
                         hub::library,
                         id -> "owner", "gametest"));
                 made.bind(Slot.PERSONA, new EntryId("my", "gametest"));

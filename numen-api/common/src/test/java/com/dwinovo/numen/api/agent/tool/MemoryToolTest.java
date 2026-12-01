@@ -52,6 +52,21 @@ class MemoryToolTest {
             }
 
             @Override
+            public java.util.concurrent.CompletableFuture<com.dwinovo.numen.api.contact.Reply> listContacts() {
+                throw new UnsupportedOperationException();
+            }
+
+            @Override
+            public java.util.concurrent.CompletableFuture<com.dwinovo.numen.api.contact.Reply> readMessages(String contact, Long before, int limit) {
+                throw new UnsupportedOperationException();
+            }
+
+            @Override
+            public java.util.concurrent.CompletableFuture<com.dwinovo.numen.api.contact.Reply> sendMessage(String to, String message, boolean everyone) {
+                throw new UnsupportedOperationException();
+            }
+
+            @Override
             public QuestionDesk questions() {
                 throw new UnsupportedOperationException();
             }

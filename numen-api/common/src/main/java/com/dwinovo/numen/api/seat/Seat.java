@@ -2,7 +2,19 @@ package com.dwinovo.numen.api.seat;
 
 import com.dwinovo.numen.api.Constants;
 import com.dwinovo.numen.api.agent.inbox.EventQueue;
+import com.dwinovo.numen.api.agent.inbox.EventTypes;
 import com.dwinovo.numen.api.agent.memory.NoteBook;
+import com.dwinovo.numen.api.contact.Contacts;
+import com.dwinovo.numen.api.contact.Mail;
+import com.dwinovo.numen.api.contact.Refusals;
+import com.dwinovo.numen.api.contact.Reply;
+import com.dwinovo.numen.api.contact.Roster;
+import com.dwinovo.numen.api.db.Tx;
+import com.dwinovo.numen.api.social.Chats;
+import com.dwinovo.numen.api.social.Member;
+import com.dwinovo.numen.api.social.MessageRef;
+import com.dwinovo.numen.api.social.Party;
+import com.dwinovo.numen.api.social.Refusal;
 import com.dwinovo.numen.api.agent.loop.Program;
 import com.dwinovo.numen.api.script.Modules;
 import com.dwinovo.numen.api.task.Schedule;
@@ -15,9 +27,13 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
 import java.util.concurrent.ExecutionException;
+import java.util.stream.Collectors;
 
 /**
  * 一只同伴的座位:服务端这头记着的、连接来来去去之间不变的东西。座位此刻坐在哪条连接上、经座位跑着的程序、
@@ -54,6 +70,17 @@ final class Seat {
     private SeatConnection attached;
     /** 最后一次告诉客户端的目录版本。 */
     private String told = "";
+    /** 她这一轮是被哪条消息叫醒的;不是被消息叫醒的(或这一轮收了)是 null。只在内存里,由 {@code this} 守着。 */
+    private Origin origin;
+
+    /**
+     * 她这一轮的来历是一条联系人的消息:哪条,和已经告诉了"她在为这段聊天忙"的人(那时连着的成员)。收的时候同样告诉这些人,
+     * 不因为期间有人加入或连上而改口。
+     */
+    private record Origin(MessageRef message, Set<UUID> told) {}
+
+    /** 一次联系人操作在主线程上取的:名册快照与事件盖的时间。 */
+    private record Stamp(Roster roster, long gameTime, long dayTime) {}
 
     Seat(Seats seats, UUID companion, UUID owner) {
         this.seats = seats;
@@ -69,18 +96,22 @@ final class Seat {
     }
 
     /**
-     * 连接坐上座位:一个事务里读出她此刻的全部状态(对话记录要重放的行、队列里的全部条目、记忆的索引;没有会话先起一个),座位在同一条车道上交到这条连接手里,
+     * 连接坐上座位:一个事务里读出她此刻的全部状态(对话记录要重放的行、队列里的全部条目——指针已展开成她读到的聊天记录——、记忆的索引、
+     * 有几段聊天有没读的话;没有会话先起一个),座位在同一条车道上交到这条连接手里,
      * 所以快照之后存下的事件都会发给它,快照里的不会再发。原来坐着别的连接的,它先下座(它起的程序切断)。
      */
-    CompletableFuture<Opened> attach(SeatConnection connection) {
+    CompletableFuture<Opened> attach(SeatConnection connection) throws Exception {
         String version = version();
+        Roster roster = rosterOfHerPeople();
         return seats.world().database().write(tx -> {
             ConversationOpened record = HerRecord.open(tx, companion, System.currentTimeMillis());
             List<SeatEvent> queue = HerQueue.snapshot(tx, companion);
             List<NoteBook.Header> memory = HerMemory.index(tx, companion);
+            List<SeatEvent> unfolded = Expansion.unfold(tx, roster, companion, queue);
+            int unread = Expansion.unreadChats(tx, companion, queue);
             tx.afterCommit(() -> take(connection, version));
-            return new Opened(seats.generation(companion), version, record, queue, memory,
-                    seats.world().timers().schedules(companion));
+            return new Opened(seats.generation(companion), version, record, unfolded, memory,
+                    seats.world().timers().schedules(companion), unread);
         });
     }
 
@@ -128,19 +159,20 @@ final class Seat {
             run.answer.cancel(true);   // 等答复的那个处理线程不必再等:答复没有去处了
             seats.world().main().execute(() -> seats.world().programs().cutOff(companion, run.program, false));
         }
+        turnBegan(null, Set.of());   // 大脑走了,这一轮不会再有 run/ended
     }
 
     // ---- 事件 ----
 
-    /** 存进她队列的事件已经提交了:坐着的连接马上收到,挤掉了条目的话先告诉它。 */
-    synchronized void sent(HerQueue.Pushed pushed) {
+    /** 存进她队列的事件已经提交了:坐着的连接马上收到(连同她此刻有几段聊天有没读的话),挤掉了条目的话先告诉它。 */
+    synchronized void sent(HerQueue.Pushed pushed, int unreadContacts) {
         if (attached == null) {
             return;
         }
         if (!pushed.evicted().isEmpty()) {
             attached.dropped(companion, pushed.evicted());
         }
-        pushed.stored().forEach(attached::send);
+        pushed.stored().forEach(event -> attached.send(event, unreadContacts));
     }
 
     // ---- 对话记录 ----
@@ -157,7 +189,7 @@ final class Seat {
         database().write(tx -> {
             boolean written = HerRecord.append(tx, companion, target, rows);
             if (written) {
-                HerQueue.consume(tx, companion, consumed);
+                consumeIn(tx, consumed);
                 tx.afterCommit(() -> seats.rowsAppended(companion, target, rows));
             }
             return written;
@@ -178,7 +210,7 @@ final class Seat {
         }
         database().write(tx -> {
             HerRecord.begin(tx, companion, next, System.currentTimeMillis());
-            HerQueue.consume(tx, companion, consumed);
+            consumeIn(tx, consumed);
             tx.afterCommit(() -> seats.rowsAppended(companion, next, List.of()));
             return null;
         }).whenComplete((done, failed) -> {
@@ -194,7 +226,7 @@ final class Seat {
             return;
         }
         database().write(tx -> {
-            HerQueue.consume(tx, companion, consumed);
+            consumeIn(tx, consumed);
             return null;
         }).whenComplete((done, failed) -> {
             if (failed != null) {
@@ -217,6 +249,140 @@ final class Seat {
                 seats.generation(companion), entry, seats.world().gameTime(), seats.world().dayTime())).toList());
         return seats.store(companion, events).thenApply(pushed -> pushed.stream()
                 .flatMap(p -> p.stored().stream()).map(SeatEvent::seq).toList());
+    }
+
+    /**
+     * 这几条条目被大脑消化了,离开队列(三种写都经这一处)。同一个事务里:指着消息的,她在那段聊天里读到那一条为止(她不在那段聊天里了就没有可标的);
+     * 离开的条目里按给的顺序第一条会叫醒她的({@link EventTypes.Delivery#wakes})决定她这一轮的来历——指针就是那条消息,别的事就是没有来历;
+     * 离开的都叫不醒她,来历不变。
+     */
+    private void consumeIn(Tx tx, List<Long> consumed) {
+        Party her = her();
+        List<SeatEvent> gone = HerQueue.entries(tx, companion, consumed);
+        for (SeatEvent event : gone) {
+            if (event.message() != null && Chats.isMember(tx, event.message().chat(), her)) {
+                Chats.markRead(tx, event.message().chat(), her, event.message().seq());
+            }
+        }
+        Optional<SeatEvent> waking = gone.stream().filter(event -> EventTypes.get(event.type()).delivery().wakes()).findFirst();
+        HerQueue.consume(tx, companion, consumed);
+        if (waking.isPresent()) {
+            MessageRef message = waking.get().message() == null ? null : waking.get().message().ref();
+            Set<UUID> members = message == null ? Set.of() : Chats.members(tx, message.chat()).stream().map(Member::party)
+                    .filter(party -> !party.isCompanion()).map(party -> UUID.fromString(party.id())).collect(Collectors.toSet());
+            tx.afterCommit(() -> turnBegan(message, members));
+        }
+    }
+
+    /** 她这一轮收了(大脑报了 {@code run/ended}):没有来历了,告诉被告知她在忙的人。 */
+    void turnEnded() {
+        turnBegan(null, Set.of());
+    }
+
+    /**
+     * 她这一轮的来历换了。换到另一段聊天(或没有来历)时,告诉之前被告知的人她不在为那段聊天忙了,再告诉新那段聊天里此刻连着的成员她在忙;
+     * 还在同一段聊天里只是换了一条消息,不重复告诉。
+     *
+     * @param members 新来历那段聊天里的人
+     */
+    private void turnBegan(MessageRef message, Set<UUID> members) {
+        Origin before;
+        Origin now;
+        synchronized (this) {
+            before = origin;
+            boolean same = before != null && message != null && before.message().chat().equals(message.chat());
+            now = message == null ? null : new Origin(message, same ? before.told()
+                    : members.stream().filter(person -> seats.connected(person) != null).collect(Collectors.toSet()));
+            origin = now;
+            if (same) {
+                return;
+            }
+        }
+        if (before != null) {
+            working(before, false);
+        }
+        if (now != null) {
+            working(now, true);
+        }
+    }
+
+    private void working(Origin of, boolean on) {
+        for (UUID person : of.told()) {
+            SeatConnection connection = seats.connected(person);
+            if (connection != null) {
+                connection.working(companion, of.message().chat(), on);
+            }
+        }
+    }
+
+    /** 她这一轮是被哪条消息叫醒的;不是被消息叫醒的是 null。 */
+    private synchronized MessageRef origin() {
+        return origin == null ? null : origin.message();
+    }
+
+    // ---- 联系人 ----
+
+    /** 她的联系人(工具 {@code ListContacts}):答复是服务端写好的英文。 */
+    CompletableFuture<Reply> listContacts(SeatConnection by) throws Exception {
+        requireHold(by, "listed the contacts of");
+        Roster roster = rosterOfHerPeople();
+        return answer(Contacts.list(database(), roster, her()), "");
+    }
+
+    /** 读一个联系人的消息(工具 {@code ReadMessages}),读到的算她读过了。 */
+    CompletableFuture<Reply> readMessages(SeatConnection by, String contact, Long before, int limit) throws Exception {
+        requireHold(by, "read messages of");
+        Roster roster = rosterOfHerPeople();
+        return answer(Contacts.read(database(), roster, her(), contact, before, limit), contact);
+    }
+
+    /**
+     * 她发一条消息(工具 {@code SendMessage})。她这一轮的来历由服务端自己记着,不问客户端;被叫醒的同伴的队列里放的指针与消息在一个事务里。
+     */
+    CompletableFuture<Reply> sendMessage(SeatConnection by, String to, String text, boolean everyone) throws Exception {
+        requireHold(by, "sent a message for");
+        Roster roster = rosterOfHerPeople();
+        Stamp stamp = seats.onMain(() -> new Stamp(roster, seats.world().gameTime(), seats.world().dayTime()));
+        Mail mail = (tx, woken, message) -> seats.storeIn(tx, woken, List.of(SeatEvent.ofMessage(woken, seats.generation(woken),
+                new EventQueue.Entry(EventTypes.MESSAGE, "", System.currentTimeMillis(), true), message, stamp.gameTime(),
+                stamp.dayTime())), stamp.roster());
+        return answer(Contacts.send(database(), stamp.roster(), her(), origin(), to, text, everyone, mail), to);
+    }
+
+    /**
+     * 名册快照:先在库的车道上问她的聊天里有哪些人,再在主线程上取他们的名字(名册是主线程上的数据,不在车道上碰)。
+     */
+    private Roster rosterOfHerPeople() throws Exception {
+        java.util.Set<UUID> people = database().read(reads -> Contacts.people(reads, her())).get();
+        return seats.onMain(() -> seats.world().roster(people));
+    }
+
+    private Party her() {
+        return Party.companion(companion.toString());
+    }
+
+    private void requireHold(SeatConnection by, String what) throws Exception {
+        if (!holds(by, what)) {
+            throw SeatErrors.noSeat(companion);
+        }
+    }
+
+    /**
+     * 拒绝是一份答复(英文,告诉她接下来能做什么);别的失败(库坏了)照实失败。答复带上此刻她有几段聊天有没读的话(算法与事件那一份是同一个),
+     * 排在这次操作之后读,所以读过的已经不算。
+     */
+    private CompletableFuture<Reply> answer(CompletableFuture<String> done, String typed) {
+        return done.handle((text, failed) -> {
+            if (failed == null) {
+                return new Reply(text, false, 0);
+            }
+            Optional<Refusal> refusal = Refusals.in(failed);
+            if (refusal.isEmpty()) {
+                throw new CompletionException(failed);
+            }
+            return new Reply(Refusals.say(refusal.get(), typed), true, 0);
+        }).thenCompose(reply -> database().read(reads -> new Reply(reply.text(), reply.refused(),
+                Expansion.unreadChats(reads, companion, HerQueue.snapshot(reads, companion)))));
     }
 
     // ---- 记忆 ----

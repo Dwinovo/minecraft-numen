@@ -69,7 +69,7 @@ public class CommonClass {
     }
 
     /**
-     * Numen API 自己登记她的五个工具:跑一段程序(名字随脚本语言)、装技能、记计划、记札记、问主人。作用于世界的是程序里的 API 函数,不加工具;只管
+     * Numen API 自己登记她的几个工具:跑一段程序(名字随脚本语言)、装技能、记计划、记札记、查 API、问主人、联系人的三个(列出、读、发)。作用于世界的是程序里的 API 函数,不加工具;只管
      * 大脑自己的事、不碰世界的才是工具。
      */
     public static void registerTools() {
@@ -79,6 +79,9 @@ public class CommonClass {
         ToolRegistry.register(new com.dwinovo.numen.api.agent.tool.MemoryTool());
         ToolRegistry.register(new com.dwinovo.numen.api.agent.tool.ApiSearchTool());
         ToolRegistry.register(new com.dwinovo.numen.api.agent.tool.AskUserQuestionTool());
+        ToolRegistry.register(new com.dwinovo.numen.api.agent.tool.ContactTools.ListContacts());
+        ToolRegistry.register(new com.dwinovo.numen.api.agent.tool.ContactTools.ReadMessages());
+        ToolRegistry.register(new com.dwinovo.numen.api.agent.tool.ContactTools.SendMessage());
         Constants.LOG.info("[numen] registered {} tool(s)", ToolRegistry.size());
     }
 

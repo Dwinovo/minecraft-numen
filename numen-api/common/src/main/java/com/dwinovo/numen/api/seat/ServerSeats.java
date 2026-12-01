@@ -83,6 +83,11 @@ public final class ServerSeats {
                 .receive(message);
     }
 
+    /** 此刻的名册快照:联系人那一扇门({@code Contacts})的入口都要一份。只在服务端主线程上调。 */
+    public static com.dwinovo.numen.api.contact.Roster roster() {
+        return WORLD.roster(java.util.Set.of());
+    }
+
     /** 这位玩家断线了。 */
     public static void left(UUID player) {
         SEATS.left(player);
