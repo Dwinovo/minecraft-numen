@@ -11,6 +11,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.BeforeBatch;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.Difficulty;
 import net.minecraft.world.entity.EntityType;
@@ -21,6 +22,27 @@ import static com.dwinovo.numen.gametest.GameTestKit.*;
 
 /** 战斗:走位带与点名攻击({@code attack});她四周的怪:附近栏、被锁定、没了。 */
 public class CombatGameTests {
+
+    @GameTest(template = "floor16")
+    public static void knockback_packet_is_applied_in_blocks_per_tick(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        NumenPlayer companion = spawnBare(helper, "gametest_knockback", new BlockPos(3, 2, 3), false);
+        Vec3 expected = new Vec3(0.25, -0.375, 0.125);
+        Vec3 applied;
+        try {
+            companion.hurtMarked = true;
+            companion.fakeClient().onOutbound(new ClientboundSetEntityMotionPacket(companion.getId(), expected));
+            companion.hurtMarked = false;
+            companion.fakeClient().answer();
+            applied = companion.getDeltaMovement();
+        } finally {
+            companion.hurtMarked = false;
+            companion.setDeltaMovement(Vec3.ZERO);
+            CompanionFactory.despawn(level.getServer(), companion);
+        }
+        helper.assertTrue(expected.equals(applied), "expected knockback " + expected + ", got " + applied);
+        helper.succeed();
+    }
 
     /** 战斗批次前置:普通难度(和平会把僵尸当场收走)+ 半夜(白天僵尸会被晒死)。 */
     @BeforeBatch(batch = "numen_combat")

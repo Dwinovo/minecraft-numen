@@ -69,6 +69,9 @@ import java.util.function.Consumer;
 @com.dwinovo.numen.api.Internal
 public final class FakeClient {
 
+    // 1.20.1 的速度包的整数分量以 1/8000 格/刻为单位。
+    private static final double MOTION_PACKET_SCALE = 8000.0;
+
     /** 这一份"客户端"此刻代答的身体;原版重生换了身体对象时由 {@link #movedTo} 换成新的。 */
     private NumenPlayer player;
 
@@ -138,7 +141,9 @@ public final class FakeClient {
             awaitingTeleport = teleport.getId();
         } else if (packet instanceof ClientboundSetEntityMotionPacket motion
                 && motion.getId() == player.getId() && player.hurtMarked) {
-            knockback = new Vec3(motion.getXa(), motion.getYa(), motion.getZa());
+            knockback = new Vec3(motion.getXa() / MOTION_PACKET_SCALE,
+                    motion.getYa() / MOTION_PACKET_SCALE,
+                    motion.getZa() / MOTION_PACKET_SCALE);
         } else if (packet instanceof ClientboundSystemChatPacket said) {
             heard(said.content(), said.overlay());
         } else if (arrived && packet instanceof ClientboundPlayerChatPacket chat
