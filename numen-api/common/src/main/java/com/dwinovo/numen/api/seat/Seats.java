@@ -3,6 +3,7 @@ package com.dwinovo.numen.api.seat;
 import com.dwinovo.numen.api.Constants;
 import com.dwinovo.numen.api.agent.inbox.EventQueue;
 import com.dwinovo.numen.api.agent.inbox.EventTypes;
+import com.dwinovo.numen.api.contact.Contacts;
 import com.dwinovo.numen.api.contact.Mail;
 import com.dwinovo.numen.api.contact.Notice;
 import com.dwinovo.numen.api.social.Chats;
@@ -228,30 +229,32 @@ public final class Seats {
         if (connections.isEmpty()) {
             return;
         }
-        world.main().execute(() -> {
-            try {
-                Roster roster = world.roster(PeopleJson.ids(notice));
-                PeopleJson.Wire wire = null;
-                for (String person : Chats.viewers(notice.concerned(), roster)) {
-                    SeatConnection connection = connections.get(UUID.fromString(person));
-                    if (connection != null) {
-                        wire = wire == null ? PeopleJson.wire(roster, notice) : wire;
-                        connection.notify(wire.method(), wire.params());
-                    }
-                }
-            } catch (RuntimeException failed) {
-                Constants.LOG.warn("[numen-seat] could not announce {}", notice, failed);
+        // 通知里人的名字从"见过的人"那本账读,在库的车道上;读到了再回主线程,名册只在那里取
+        world.database().read(reads -> Contacts.namesOf(reads, PeopleJson.ids(notice))).whenComplete((names, failed) -> {
+            if (failed != null) {
+                Constants.LOG.warn("[numen-seat] could not read the names for {}", notice, failed);
+                return;
             }
+            world.main().execute(() -> {
+                try {
+                    Roster roster = world.roster(names);
+                    PeopleJson.Wire wire = null;
+                    for (String person : Chats.viewers(notice.concerned(), roster)) {
+                        SeatConnection connection = connections.get(UUID.fromString(person));
+                        if (connection != null) {
+                            wire = wire == null ? PeopleJson.wire(roster, notice) : wire;
+                            connection.notify(wire.method(), wire.params());
+                        }
+                    }
+                } catch (RuntimeException unsent) {
+                    Constants.LOG.warn("[numen-seat] could not announce {}", notice, unsent);
+                }
+            });
         });
     }
 
     /** 名册快照与事件盖的时间,在主线程上一次取齐。 */
     record Stamp(Roster roster, long gameTime, long dayTime) {
-    }
-
-    /** 此刻的名册(认得出每只同伴的主人)与时间。 */
-    Stamp stamp() throws Exception {
-        return onMain(() -> new Stamp(world.roster(java.util.Set.of()), world.gameTime(), world.dayTime()));
     }
 
     /** 给定的名册,配上此刻的时间。 */

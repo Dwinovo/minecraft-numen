@@ -347,7 +347,7 @@ final class Seat {
      * 名册快照:先在库的车道上问她的聊天里有哪些人,再在主线程上取他们的名字(名册是主线程上的数据,不在车道上碰)。
      */
     private Roster rosterOfHerPeople() throws Exception {
-        java.util.Set<UUID> people = database().read(reads -> Contacts.people(reads, her())).get();
+        java.util.Map<UUID, String> people = database().read(reads -> Contacts.namesOf(reads, Contacts.people(reads, her()))).get();
         return seats.onMain(() -> seats.world().roster(people));
     }
 

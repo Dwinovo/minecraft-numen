@@ -78,7 +78,7 @@ class ForgettingTest {
                 assertEquals(true, rows(db, table, HER) > 0, "the fixture put something of hers in " + table);
             }
 
-            db.run(tx -> Forgetting.companion(tx, HER));
+            db.run(tx -> Forgetting.companion(tx, companion -> OWNER, notice -> { }, HER));
 
             for (String table : TABLES) {
                 assertEquals(0, rows(db, table, HER), table);
@@ -107,7 +107,7 @@ class ForgettingTest {
             });
             assertEquals(2, members(db, "group-1", HER.toString()) + members(db, "direct-1", HER.toString()));
 
-            db.run(tx -> Forgetting.companion(tx, HER));
+            db.run(tx -> Forgetting.companion(tx, companion -> OWNER, notice -> { }, HER));
 
             assertEquals(0, count(db, "SELECT COUNT(*) AS n FROM social_members WHERE member_id = ?", HER.toString()), "she is in no chat");
             assertEquals(0, count(db, "SELECT COUNT(*) AS n FROM social_chats WHERE id = ?", "direct-1"), "the chat between the two is gone");

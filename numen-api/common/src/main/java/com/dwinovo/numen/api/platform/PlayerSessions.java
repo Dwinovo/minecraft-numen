@@ -1,6 +1,8 @@
 package com.dwinovo.numen.api.platform;
 
+import com.dwinovo.numen.api.database.WorldDatabase;
 import com.dwinovo.numen.api.owner.OwnerPresence;
+import com.dwinovo.numen.api.records.PeopleBook;
 import com.dwinovo.numen.api.owner.Presence;
 import com.dwinovo.numen.api.entity.Companions;
 import com.dwinovo.numen.api.entity.NumenPlayer;
@@ -37,6 +39,12 @@ public final class PlayerSessions {
         // 只排队,不在这儿对账:登入事件跑在原版 placeNewPlayer 内部,在这里出的任何异常都会打断主人的入场,
         // 客户端只看到"无效的玩家数据"。
         Companions.scheduleReconcile(player.getUUID());
+        // 他的名字记进"见过的人":界面、通知与按名字找人都从那里取;没有谁在服务器线程上同步地读它,所以没有内存里的副本
+        String person = player.getUUID().toString();
+        String name = player.getGameProfile().getName();
+        long now = System.currentTimeMillis();
+        WorldDatabase.keep(WorldDatabase.of(player.server), "remember the person " + person,
+                tx -> PeopleBook.put(tx, person, name, now));
         channelReady(player);
     }
 

@@ -5,6 +5,7 @@ import com.dwinovo.numen.api.agent.conversation.Mentions;
 import com.dwinovo.numen.api.db.Database;
 import com.dwinovo.numen.api.db.Reads;
 import com.dwinovo.numen.api.db.Tx;
+import com.dwinovo.numen.api.records.PeopleBook;
 import com.dwinovo.numen.api.social.Action;
 import com.dwinovo.numen.api.social.Addressing;
 import com.dwinovo.numen.api.social.Chat;
@@ -21,6 +22,7 @@ import com.dwinovo.numen.api.social.Reason;
 import com.dwinovo.numen.api.social.Refusal;
 import com.dwinovo.numen.api.social.Responder;
 import com.dwinovo.numen.api.social.Requests;
+import com.dwinovo.numen.api.social.Social;
 import com.dwinovo.numen.api.social.Summary;
 
 import java.util.ArrayList;
@@ -412,6 +414,26 @@ public final class Contacts {
     }
 
     /**
+     * 这些成员的聊天谁看得到({@link Chats#viewers}),写成人。操作之后名册上可能已经没有其中的某只同伴(遣散她),所以在操作的事务里、
+     * 用操作开始时的名册快照就换好,不留到事后。
+     */
+    private static Set<Party> viewing(Set<Party> members, Directory directory) {
+        return Chats.viewers(members, directory).stream().map(Party::person).collect(Collectors.toCollection(LinkedHashSet::new));
+    }
+
+    /**
+     * 一只同伴不存在了(遣散):她的联系人聊天没有了、她在的群里记"走了"({@link Social#forgetCompanion}),涉及她的申请作废;
+     * 看得到这些聊天的人照常被告知。{@code directory} 须是遣散之前的名册快照:她的主人要从里面查得到。
+     */
+    public static void forgetCompanion(Tx tx, Directory directory, Notice.Sink notices, String companion) {
+        List<String> chats = Chats.summaries(tx, Party.companion(companion)).stream().map(summary -> summary.chat().id()).toList();
+        changing(tx, directory, notices, chats, () -> {
+            Social.forgetCompanion(tx, companion, now());
+            return null;
+        });
+    }
+
+    /**
      * 跑一个会改聊天或申请的操作,事务提交之后告诉该知道的人:变了的聊天(成员、设置、创建、删除)告诉变之前与变之后看得到它的人,
      * 之后多出来的消息(成员变动的事件)告诉现在看得到它的人,变了的申请告诉发起人与每一边的决定者(变之前与变之后的)。什么都没变就什么都不说。
      * 变没变是比操作前后的样子得出来的,不由各个操作各说各的。
@@ -430,11 +452,11 @@ public final class Contacts {
             if (!before.sameAs(after)) {
                 Set<Party> concerned = new LinkedHashSet<>(before.members());
                 concerned.addAll(after.members());
-                announce(tx, notices, new Notice.ChatChanged(chat, concerned));
+                announce(tx, notices, new Notice.ChatChanged(chat, viewing(concerned, directory)));
             }
             if (after.chat() != null && after.last() > before.last()) {
                 for (Message message : Messages.from(tx, chat, before.last() + 1, (int) (after.last() - before.last()))) {
-                    announce(tx, notices, new Notice.Posted(chat, message, after.members()));
+                    announce(tx, notices, new Notice.Posted(chat, message, viewing(after.members(), directory)));
                 }
             }
         }
@@ -500,6 +522,20 @@ public final class Contacts {
         return Chats.summaries(reads, viewer).stream().flatMap(summary -> summary.members().stream()).map(Member::party)
                 .filter(party -> !party.isCompanion()).map(party -> UUID.fromString(party.id()))
                 .collect(java.util.stream.Collectors.toSet());
+    }
+
+    /** 这段聊天里的人(不含同伴):渲染这段聊天要他们的名字。 */
+    public static java.util.Set<UUID> peopleIn(Reads reads, String chat) {
+        return Chats.members(reads, chat).stream().map(Member::party).filter(party -> !party.isCompanion())
+                .map(party -> UUID.fromString(party.id())).collect(Collectors.toSet());
+    }
+
+    /** 这些人的名字,从"见过的人"那本账读;没见过的不在表里。人的名字只有这一个出处。 */
+    public static Map<UUID, String> namesOf(Reads reads, Collection<UUID> people) {
+        Map<UUID, String> names = new HashMap<>();
+        PeopleBook.names(reads, people.stream().map(UUID::toString).toList())
+                .forEach((person, name) -> names.put(UUID.fromString(person), name));
+        return names;
     }
 
     /** 有未读的聊天有几个,{@code waiting} 里的不算(队列里已经等着一条指针,那一段马上就读到)。 */

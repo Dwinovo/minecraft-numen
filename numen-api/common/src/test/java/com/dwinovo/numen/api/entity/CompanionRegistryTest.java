@@ -160,7 +160,7 @@ class CompanionRegistryTest {
             reg.dismissed(A);
             assertNull(reg.find(A));
             db.database().write(tx -> {
-                Forgetting.companion(tx, A);
+                Forgetting.companion(tx, companion -> OWNER.toString(), notice -> { }, A);
                 return null;
             }).get();
 

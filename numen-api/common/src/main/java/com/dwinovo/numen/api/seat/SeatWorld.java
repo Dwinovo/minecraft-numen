@@ -53,16 +53,10 @@ public interface SeatWorld {
     com.dwinovo.numen.api.task.Timers timers();
 
     /**
-     * 此刻的名册快照:每只同伴的主人、玩家与同伴的名字,再加 {@code people} 里每个人的名字(不在线的取服务器记着的最后一个名字,
-     * 服务器真不知道才没有)。联系人的事务在数据库的车道上跑,不碰名册,只用这一份。只在 {@link #main} 上调。
+     * 此刻的名册快照:每只同伴的主人与名字,加上 {@code people}(人的编号 → 名字,从"见过的人"那本账读来)。联系人的事务在数据库的车道上跑,
+     * 不碰名册,只用这一份。只在 {@link #main} 上调。
      */
-    com.dwinovo.numen.api.contact.Roster roster(java.util.Collection<UUID> people);
-
-    /**
-     * 这个服务器按这个名字认识的玩家(不含同伴):在线的,与服务器记着名字的(档案缓存);不去网上查,不会因为网络而等。
-     * 只在 {@link #main} 上调。
-     */
-    java.util.List<UUID> playersNamed(String name);
+    com.dwinovo.numen.api.contact.Roster roster(java.util.Map<UUID, String> people);
 
     /** 这个世界的数据库(她的对话记录在里面)。任何线程。 */
     com.dwinovo.numen.api.db.Database database();

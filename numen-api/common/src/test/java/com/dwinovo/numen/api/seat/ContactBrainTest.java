@@ -124,7 +124,7 @@ class ContactBrainTest {
     @BeforeEach
     void seat() throws Exception {
         world = new StubSeatWorld().createdBy(HANA, STEVE).createdBy(MOMO, STEVE);
-        world.names.put(STEVE, "Steve");
+        world.know(STEVE, "Steve");
         world.names.put(HANA, "Hana");
         world.names.put(MOMO, "Momo");
         seats = new Seats(world, THREADS);
@@ -137,10 +137,10 @@ class ContactBrainTest {
         host = new LoopHost(new LoopHost.Parts(HANA, STEVE, home, clientMain::add, pipe.client(), model, CONTACT_TOOLS,
                 () -> false, () -> EventQueue.DEFAULT_LEVEL, bound -> "a test persona", hub::library, id -> "Steve", "test"));
         host.bind(Slot.PERSONA, new EntryId("my", "test"));
-        var request = Contacts.request(world.database(), world.roster(java.util.Set.of()), seats.notices(), STEVE.toString(),
+        var request = Contacts.request(world.database(), world.roster(java.util.Map.of()), seats.notices(), STEVE.toString(),
                 new Action.MakeContacts(Party.companion(HANA.toString()), Party.companion(MOMO.toString()))).get(5, TimeUnit.SECONDS)
                 .orElseThrow();
-        Contacts.accept(world.database(), world.roster(java.util.Set.of()), seats.notices(), request.id(), STEVE.toString()).get(5, TimeUnit.SECONDS);
+        Contacts.accept(world.database(), world.roster(java.util.Map.of()), seats.notices(), request.id(), STEVE.toString()).get(5, TimeUnit.SECONDS);
         chat = world.read(reads -> Chats.summaries(reads, Party.companion(HANA.toString())).getFirst().chat().id());
         seats.bodyEntered(HANA);
         host.attach(pipe.client().open(HANA).get(5, TimeUnit.SECONDS),

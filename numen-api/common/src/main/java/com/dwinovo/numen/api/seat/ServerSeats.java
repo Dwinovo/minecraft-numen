@@ -83,9 +83,14 @@ public final class ServerSeats {
                 .receive(message);
     }
 
+    /** 联系人那一层提交之后要告诉人的话交到这里(遣散她时在她的那个事务里用)。 */
+    public static com.dwinovo.numen.api.contact.Notice.Sink notices() {
+        return SEATS.notices();
+    }
+
     /** 此刻的名册快照:联系人那一扇门({@code Contacts})的入口都要一份。只在服务端主线程上调。 */
     public static com.dwinovo.numen.api.contact.Roster roster() {
-        return WORLD.roster(java.util.Set.of());
+        return WORLD.roster(java.util.Map.of());
     }
 
     /** 这位玩家断线了。 */

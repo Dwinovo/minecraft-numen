@@ -6,7 +6,10 @@ import com.dwinovo.numen.api.script.Modules;
 import com.dwinovo.numen.api.db.Database;
 import com.dwinovo.numen.api.db.Engine;
 import com.dwinovo.numen.api.records.MemoryBook;
+import com.dwinovo.numen.api.records.PeopleBook;
 import com.dwinovo.numen.api.records.QueueBook;
+import com.dwinovo.numen.api.records.RosterBook;
+import com.dwinovo.numen.permission.PermissionBook;
 import com.dwinovo.numen.api.records.StreamBook;
 import com.dwinovo.numen.api.records.TimerBook;
 import com.dwinovo.numen.api.social.Social;
@@ -39,7 +42,7 @@ final class StubSeatWorld implements SeatWorld {
     final List<String> said = new CopyOnWriteArrayList<>();
     /** 她说话时带的是谁、在哪儿说的。 */
     final List<com.dwinovo.numen.api.talk.Spoken> spokenTo = new CopyOnWriteArrayList<>();
-    /** 名册里给人读的名字(玩家与同伴);不在表里的没有名字。 */
+    /** 同伴在名册上的名字;人的名字不在这里,在"见过的人"那本账里({@link #know})。 */
     final Map<UUID, String> names = new ConcurrentHashMap<>();
     final Programs programs = new Programs();
     /** 群的会话印对应的成员。 */
@@ -66,7 +69,8 @@ final class StubSeatWorld implements SeatWorld {
 
     private void open() {
         try {
-            database = Database.open(engine.backend(dir), List.of(StreamBook.schema(tx -> { }), QueueBook.SCHEMA, MemoryBook.SCHEMA, TimerBook.schema(tx -> { }), Social.SCHEMA),
+            database = Database.open(engine.backend(dir), List.of(StreamBook.schema(tx -> { }), QueueBook.SCHEMA, MemoryBook.SCHEMA, TimerBook.schema(tx -> { }), Social.SCHEMA, PeopleBook.SCHEMA,
+                    RosterBook.schema(tx -> { }), PermissionBook.schema(tx -> { })),
                     Executors.newVirtualThreadPerTaskExecutor()).get(10, TimeUnit.SECONDS);
             timers = Timers.load(database);
         } catch (Exception e) {
@@ -219,17 +223,28 @@ final class StubSeatWorld implements SeatWorld {
         return catalog;
     }
 
-    /** 名册:创建者就是主人,名字照 {@link #names}。 */
-    @Override
-    public com.dwinovo.numen.api.contact.Roster roster(java.util.Collection<UUID> people) {
-        return new com.dwinovo.numen.api.contact.Roster(creators, names);
+    /** 这个人被服务器见过了,叫这个名字(他登入时服务端写的那一行)。 */
+    void know(UUID person, String name) {
+        try {
+            database.write(tx -> {
+                PeopleBook.put(tx, person.toString(), name, 1);
+                return null;
+            }).get(10, TimeUnit.SECONDS);
+        } catch (Exception e) {
+            throw new IllegalStateException(e);
+        }
     }
 
-    /** 名册上名字对得上的人,同伴不算。 */
+    /** 名册:创建者就是主人,同伴的名字照 {@link #names},人的名字只取 {@code people}。 */
     @Override
-    public List<UUID> playersNamed(String name) {
-        return names.entrySet().stream().filter(entry -> entry.getValue().equalsIgnoreCase(name))
-                .map(Map.Entry::getKey).filter(id -> !creators.containsKey(id)).toList();
+    public com.dwinovo.numen.api.contact.Roster roster(Map<UUID, String> people) {
+        Map<UUID, String> all = new java.util.HashMap<>(people);
+        names.forEach((id, name) -> {
+            if (creators.containsKey(id)) {
+                all.put(id, name);
+            }
+        });
+        return new com.dwinovo.numen.api.contact.Roster(creators, all);
     }
 
     @Override

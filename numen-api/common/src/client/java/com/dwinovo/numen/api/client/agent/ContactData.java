@@ -6,7 +6,9 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 /**
@@ -55,13 +57,15 @@ public final class ContactData {
      * @param unread  他自己的未读数;他不是成员是 0
      * @param member  他是不是成员(不是就是他的同伴在里面)
      * @param through 他的是成员的同伴
+     * @param reads   每个成员此刻读到第几条
      */
     public record Chat(String id, boolean group, String name, Who owner, Responder responder, boolean approval, List<Who> members,
-                       long lastSeq, long unread, boolean member, List<UUID> through) {
+                       long lastSeq, long unread, boolean member, List<UUID> through, Map<Party, Long> reads) {
 
         public Chat {
             members = List.copyOf(members);
             through = List.copyOf(through);
+            reads = Map.copyOf(reads);
         }
 
         static Chat of(JsonObject o) {
@@ -69,12 +73,14 @@ public final class ContactData {
             JsonObject responder = o.has("responder") ? o.getAsJsonObject("responder") : null;
             List<UUID> through = new ArrayList<>();
             o.getAsJsonArray("through").forEach(one -> through.add(UUID.fromString(one.getAsString())));
+            Map<Party, Long> reads = new HashMap<>();
+            o.getAsJsonArray("members").forEach(one -> reads.put(Who.of(one.getAsJsonObject()).party(), one.getAsJsonObject().get("read").getAsLong()));
             return new Chat(o.get("id").getAsString(), group, o.has("name") ? o.get("name").getAsString() : "",
                     o.has("owner") ? Who.of(o.getAsJsonObject("owner")) : null,
                     responder == null ? null : new Responder(responder.get("mode").getAsString(),
                             responder.has("lead") ? responder.get("lead").getAsString() : null),
                     o.get("approval").getAsBoolean(), Who.list(o.getAsJsonArray("members")), o.get("last_seq").getAsLong(),
-                    o.get("unread").getAsLong(), o.get("member").getAsBoolean(), through);
+                    o.get("unread").getAsLong(), o.get("member").getAsBoolean(), through, reads);
         }
     }
 

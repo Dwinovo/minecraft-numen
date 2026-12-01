@@ -671,6 +671,8 @@ public final class Companions {
      */
     private static void forget(MinecraftServer server, UUID ownerUuid, Collection<UUID> uuids) {
         CompanionRegistry reg = CompanionRegistry.get(server);
+        // 遣散之前的名册:库里她的聊天与群在同一个事务里清掉时,看得到它们的人要从这份里查她的主人
+        com.dwinovo.numen.api.contact.Roster before = com.dwinovo.numen.api.seat.ServerSeats.roster();
         java.util.Set<UUID> tell = new java.util.LinkedHashSet<>();
         if (ownerUuid != null) {
             tell.add(ownerUuid);
@@ -689,7 +691,7 @@ public final class Companions {
             com.dwinovo.numen.api.permission.PermissionStore.dismissed(server, uuid);   // 主人给她定的设置在内存里不再留
             com.dwinovo.numen.api.task.Timers.dismissed(server, uuid);   // 她的提醒与主人给她定的日程在内存里不再留
         }
-        com.dwinovo.numen.api.database.Forgetting.companions(server, uuids);   // 库里她的一切,一个事务
+        com.dwinovo.numen.api.database.Forgetting.companions(server, before, com.dwinovo.numen.api.seat.ServerSeats.notices(), uuids);   // 库里她的一切,一个事务
         for (UUID owner : tell) {
             syncRosterToOwner(server, owner);
         }

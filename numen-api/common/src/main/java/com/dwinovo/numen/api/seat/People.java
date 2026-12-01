@@ -3,6 +3,7 @@ package com.dwinovo.numen.api.seat;
 import com.dwinovo.numen.api.contact.Contacts;
 import com.dwinovo.numen.api.contact.Refusals;
 import com.dwinovo.numen.api.contact.Roster;
+import com.dwinovo.numen.api.records.PeopleBook;
 import com.dwinovo.numen.api.social.Action;
 import com.dwinovo.numen.api.social.Party;
 import com.dwinovo.numen.api.social.Refusal;
@@ -18,7 +19,6 @@ import com.google.gson.JsonObject;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
-import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
@@ -58,7 +58,7 @@ final class People {
         peer.onRequest(SeatMethods.GROUPS_CREATE, in -> {
             JsonObject answer = new JsonObject();
             answer.addProperty("chat", await(Contacts.createGroup(database(), owners(), seats.notices(), me,
-                    Params.string(in.params(), "name"))));
+                    Params.text(in.params(), "name"))));
             return answer;
         });
         peer.onRequest(SeatMethods.GROUPS_INVITE, in -> opened(new Action.InviteToGroup(Params.string(in.params(), "chat"),
@@ -113,10 +113,13 @@ final class People {
                 mentions.add(party(one, "mentions"));
             }
         }
-        Seats.Stamp stamp = seats.stamp();
+        // 被叫醒的同伴读到的聊天块里要写这段聊天里每个人的名字:名字从账里读,再取名册
+        String chat = Params.string(params, "chat");
+        java.util.Map<UUID, String> names = await(database().read(reads -> Contacts.namesOf(reads, Contacts.peopleIn(reads, chat))));
+        Seats.Stamp stamp = seats.stamp(seats.onMain(() -> seats.world().roster(names)));
         JsonObject answer = new JsonObject();
         answer.addProperty("seq", await(Contacts.say(database(), seats.notices(), seats.mail(stamp), me,
-                Params.string(params, "chat"), Params.string(params, "text"), Params.bool(params, "everyone", false), mentions)));
+                chat, Params.string(params, "text"), Params.bool(params, "everyone", false), mentions)));
         return answer;
     }
 
@@ -162,9 +165,6 @@ final class People {
     private JsonElement settings(RpcPeer.Incoming in) throws Exception {
         JsonObject params = in.params();
         String name = Params.optionalString(params, "name");
-        if (name != null && name.isBlank()) {
-            throw invalid("name", "a non-blank string");
-        }
         Responder responder = params.has("responder") && !params.get("responder").isJsonNull() ? responder(Params.object(params, "responder")) : null;
         Boolean approval = params.has("approval") && !params.get("approval").isJsonNull() ? Params.bool(params, "approval", false) : null;
         if (name == null && responder == null && approval == null) {
@@ -184,13 +184,15 @@ final class People {
 
     // ---- 人 ----
 
+    /** 按名字找人:一次读"见过的人"那本账(不分大小写),没有别的出处;同伴不在那本账里。 */
     private JsonElement find(RpcPeer.Incoming in) throws Exception {
         String name = Params.string(in.params(), "name");
-        List<Party> found = seats.onMain(() -> seats.world().playersNamed(name).stream()
-                .map(id -> Party.person(id.toString())).toList());
-        Roster roster = named(found);
+        List<PeopleBook.Person> found = await(database().read(reads -> PeopleBook.find(reads, name)));
+        java.util.Map<UUID, String> names = new java.util.HashMap<>();
+        found.forEach(person -> names.put(UUID.fromString(person.person()), person.name()));
+        Roster roster = seats.onMain(() -> seats.world().roster(names));
         JsonArray people = new JsonArray();
-        found.forEach(person -> people.add(PeopleJson.party(roster, person)));
+        found.forEach(person -> people.add(PeopleJson.party(roster, Party.person(person.person()))));
         JsonObject answer = new JsonObject();
         answer.add("people", people);
         return answer;
@@ -200,13 +202,14 @@ final class People {
 
     /** 认得出同伴主人的名册快照,事务用。 */
     private Roster owners() throws Exception {
-        return seats.onMain(() -> seats.world().roster(Set.of()));
+        return seats.onMain(() -> seats.world().roster(java.util.Map.of()));
     }
 
     /** 这些方的名字都在的名册快照,写答复用。 */
     private Roster named(List<Party> parties) throws Exception {
         List<UUID> ids = PeopleJson.ids(parties);
-        return seats.onMain(() -> seats.world().roster(ids));
+        java.util.Map<UUID, String> names = await(database().read(reads -> Contacts.namesOf(reads, ids)));
+        return seats.onMain(() -> seats.world().roster(names));
     }
 
     private com.dwinovo.numen.api.db.Database database() {

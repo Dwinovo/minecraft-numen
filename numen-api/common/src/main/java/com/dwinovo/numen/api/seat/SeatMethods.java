@@ -95,7 +95,7 @@ public final class SeatMethods {
     // ---- 人的客户端 → 服务端(请求):不要座位,做事的永远是这条连接自己的玩家,不由参数说 ----
     // 拒绝是错误码 SeatErrors.REFUSED,错误的 message 就是拒绝的原因代码(social 的 Reason 的名字);下面说的"一方"是 {kind, id},kind 为 person 或 companion。
 
-    /** 他看得到的每一段聊天(他是成员的,与他的同伴是成员的):答复 {@code {chats}},每项的样子见 {@code PeopleJson#chat}。 */
+    /** 他看得到的每一段聊天(他是成员的,与他的同伴是成员的):答复 {@code {chats}},每项的样子见 {@code PeopleJson#chat};每个成员除了一方的三项还带 {@code read}(读到第几条)。 */
     public static final String CHATS_LIST = "chats/list";
     /** 翻一页消息:{@code chat}、{@code before}(可没有)、{@code limit};答复 {@code {messages, more}}。看得到这段聊天的人能翻。 */
     public static final String CHATS_PAGE = "chats/page";

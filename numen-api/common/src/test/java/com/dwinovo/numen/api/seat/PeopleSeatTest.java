@@ -89,9 +89,9 @@ class PeopleSeatTest {
 
     private void wire(Engine engine) {
         world = new StubSeatWorld(engine).createdBy(HANA, STEVE).createdBy(MOMO, STEVE).createdBy(CLEO, ALEX);
-        world.names.put(STEVE, "Steve");
-        world.names.put(ALEX, "Alex");
-        world.names.put(BOB, "Bob");
+        world.know(STEVE, "Steve");
+        world.know(ALEX, "Alex");
+        world.know(BOB, "Bob");
         world.names.put(HANA, "Hana");
         world.names.put(MOMO, "Momo");
         world.names.put(CLEO, "Cleo");
@@ -105,6 +105,11 @@ class PeopleSeatTest {
     void unplug() {
         seats.clear();
         world.close();
+    }
+
+    /** 此刻之前提交的改动的通知都送到了:通知要先读一次名字再回主线程,与车道上排在后面的读同一个次序。 */
+    private void settle() {
+        world.read(reads -> 0);
     }
 
     private static void await(BooleanSupplier condition) throws InterruptedException {
@@ -183,7 +188,12 @@ class PeopleSeatTest {
         JsonObject opened = steve.ask(SeatMethods.REQUESTS_CONTACT, json("companion", HANA, "other", person(ALEX)));
         assertTrue(opened.has("request"), "Alex still has to agree");
         alex.ask(SeatMethods.REQUESTS_ACCEPT, json("id", opened.getAsJsonObject("request").get("id").getAsString()));
-        return alex.ask(SeatMethods.CHATS_LIST, json()).getAsJsonArray("chats").get(0).getAsJsonObject().get("id").getAsString();
+        for (var one : alex.ask(SeatMethods.CHATS_LIST, json()).getAsJsonArray("chats")) {
+            if (one.getAsJsonObject().get("shape").getAsString().equals("direct")) {
+                return one.getAsJsonObject().get("id").getAsString();
+            }
+        }
+        throw new AssertionError("no contact chat was made");
     }
 
     /** Steve 建的群,Alex 进来;Hana 与 Momo 是 Steve 带进来的、Cleo 是 Alex 带进来的。 */
@@ -311,6 +321,7 @@ class PeopleSeatTest {
     void everyPushReachesExactlyTheConnectionsThatCanSeeTheChat(Engine engine) throws Exception {
         wire(engine);
         String chat = group();
+        settle();
         steve.pushed.clear();
         alex.pushed.clear();
         bob.pushed.clear();
@@ -458,6 +469,82 @@ class PeopleSeatTest {
         assertEquals("Alex", found.get("name").getAsString());
         assertEquals(List.of(), steve.ask(SeatMethods.PEOPLE_FIND, json("name", "Hana")).getAsJsonArray("people").asList());
         assertEquals(List.of(), steve.ask(SeatMethods.PEOPLE_FIND, json("name", "nobody")).getAsJsonArray("people").asList());
+    }
+
+    @ParameterizedTest
+    @EnumSource(Engine.class)
+    void peopleAreFoundOnlineOrOfflineByTheNameInTheBookAndAnOfflineMemberIsShownWithIt(Engine engine) throws Exception {
+        wire(engine);
+        UUID dora = UUID.fromString("a7a7a7a7-0000-0000-0000-000000000007");
+        world.know(dora, "Dora");
+        Person doraOnline = new Person(seats, dora);
+        String chat = steve.ask(SeatMethods.GROUPS_CREATE, json("name", "Crew")).get("chat").getAsString();
+        String invite = steve.ask(SeatMethods.GROUPS_INVITE, json("chat", chat, "person", dora)).getAsJsonObject("request").get("id").getAsString();
+        doraOnline.ask(SeatMethods.REQUESTS_ACCEPT, json("id", invite));
+        doraOnline.pipe.disconnect();   // 离线了
+
+        for (String typed : List.of("Dora", "dora", "DORA")) {
+            JsonObject found = steve.ask(SeatMethods.PEOPLE_FIND, json("name", typed)).getAsJsonArray("people").get(0).getAsJsonObject();
+            assertEquals(dora.toString(), found.get("id").getAsString());
+            assertEquals("Dora", found.get("name").getAsString());
+        }
+        assertEquals(1, steve.ask(SeatMethods.PEOPLE_FIND, json("name", "alex")).getAsJsonArray("people").size(), "online ones too");
+        JsonObject member = listed(steve, chat).getAsJsonArray("members").asList().stream().map(e -> e.getAsJsonObject())
+                .filter(m -> m.get("id").getAsString().equals(dora.toString())).findFirst().orElseThrow();
+        assertEquals("Dora", member.get("name").getAsString(), "the name comes from the book, not from her being online");
+    }
+
+    @ParameterizedTest
+    @EnumSource(Engine.class)
+    void everyMemberEntryCarriesHerReadPositionAndItFollowsReading(Engine engine) throws Exception {
+        wire(engine);
+        String chat = hanaAndAlex();
+        alex.ask(SeatMethods.CHATS_SEND, json("chat", chat, "text", "x"));
+        alex.ask(SeatMethods.CHATS_READ, json("chat", chat, "seq", 1));
+
+        List<JsonObject> members = listed(steve, chat).getAsJsonArray("members").asList().stream().map(e -> e.getAsJsonObject()).toList();
+
+        assertEquals(1L, members.stream().filter(m -> m.get("id").getAsString().equals(ALEX.toString())).findFirst().orElseThrow().get("read").getAsLong());
+        assertEquals(0L, members.stream().filter(m -> m.get("id").getAsString().equals(HANA.toString())).findFirst().orElseThrow().get("read").getAsLong());
+    }
+
+    @ParameterizedTest
+    @EnumSource(Engine.class)
+    void aGroupNameThatBreaksTheRuleIsRefusedWithItsReasonNotAnInternalError(Engine engine) throws Exception {
+        wire(engine);
+
+        assertEquals("INVALID_NAME", steve.refusal(SeatMethods.GROUPS_CREATE, json("name", "   ")));
+        assertEquals("INVALID_NAME", steve.refusal(SeatMethods.GROUPS_CREATE, json("name", "x".repeat(65))));
+        String chat = steve.ask(SeatMethods.GROUPS_CREATE, json("name", " Crew ")).get("chat").getAsString();
+        assertEquals("Crew", listed(steve, chat).get("name").getAsString());
+        assertEquals("INVALID_NAME", steve.refusal(SeatMethods.GROUPS_SETTINGS, json("chat", chat, "name", "")));
+    }
+
+    @ParameterizedTest
+    @EnumSource(Engine.class)
+    void aDismissedCompanionIsAnnouncedToThosewhoSawHerChatsInTheDismissalTransaction(Engine engine) throws Exception {
+        wire(engine);
+        String chat = group();
+        String direct = hanaAndAlex();
+        settle();
+        steve.pushed.clear();
+        alex.pushed.clear();
+        bob.pushed.clear();
+        var before = world.roster(java.util.Map.of());
+
+        world.database().write(tx -> {
+            com.dwinovo.numen.api.database.Forgetting.companion(tx, before, seats.notices(), HANA);
+            return null;
+        }).get(10, TimeUnit.SECONDS);
+
+        await(() -> steve.pushed(SeatMethods.CHATS_CHANGED).size() == 2 && alex.pushed(SeatMethods.CHATS_CHANGED).size() == 2);
+        assertEquals(List.of(chat, direct).stream().sorted().toList(), steve.pushed(SeatMethods.CHATS_CHANGED).stream()
+                .map(p -> p.get("chat").getAsString()).sorted().toList());
+        assertEquals(List.of(), bob.pushed);
+        assertTrue(steve.messageTexts().contains("(left)"), "the group's left event reached her owner and the others");
+        assertTrue(alex.messageTexts().contains("(left)"));
+        assertEquals(List.of(chat), steve.ask(SeatMethods.CHATS_LIST, json()).getAsJsonArray("chats").asList().stream()
+                .map(c -> c.getAsJsonObject().get("id").getAsString()).toList(), "her contact chat is gone");
     }
 
     @ParameterizedTest

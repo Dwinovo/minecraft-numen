@@ -379,7 +379,7 @@ class ContactsTest {
 
         Notice.ChatChanged changed = (Notice.ChatChanged) notices.get(0);
         assertEquals(chat, changed.chat());
-        assertTrue(changed.concerned().containsAll(List.of(ALEX_P, STEVE_P, SHE, HER_FRIEND)), "those who were in it");
+        assertEquals(java.util.Set.of(ALEX_P, STEVE_P), changed.concerned(), "those who could see it: Alex and Steve (Momo and Hana are theirs)");
         List<Notice.Posted> posted = notices.stream().skip(1).map(Notice.Posted.class::cast).toList();
         assertEquals(List.of(Message.Code.LEFT, Message.Code.LEFT), posted.stream()
                 .map(notice -> ((Message.Event) notice.message()).code()).toList(), "Momo goes with Alex");

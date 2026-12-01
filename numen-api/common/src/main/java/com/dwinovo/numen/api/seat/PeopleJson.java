@@ -80,7 +80,13 @@ final class PeopleJson {
             o.add("responder", responder(chat.responder()));
         }
         o.addProperty("approval", chat.approval());
-        o.add("members", parties(roster, listed.members().stream().map(Member::party).toList()));
+        JsonArray members = new JsonArray();
+        for (Member member : listed.members()) {
+            JsonObject one = party(roster, member.party());
+            one.addProperty("read", member.readSeq());
+            members.add(one);
+        }
+        o.add("members", members);
         o.addProperty("last_seq", chat.lastSeq());
         o.addProperty("unread", listed.unread());
         o.addProperty("member", listed.member());

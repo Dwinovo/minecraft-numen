@@ -12,7 +12,7 @@ import java.util.function.Consumer;
  */
 public sealed interface Notice {
 
-    /** 牵涉的各方:聊天的成员(同伴由她的主人收),或直接是一些人。 */
+    /** 牵涉的各方:聊天的成员(同伴由她的主人收),或已经是看得到它的人(人的主人就是他自己,所以两种写法收到的人一样)。 */
     Set<Party> concerned();
 
     /** 收一份通知的地方。 */

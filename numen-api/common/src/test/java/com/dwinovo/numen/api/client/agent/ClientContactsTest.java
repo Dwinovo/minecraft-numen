@@ -108,10 +108,16 @@ class ClientContactsTest {
         return json("kind", kind, "id", id, "name", name);
     }
 
+    private static JsonObject member(String kind, UUID id, String name, long read) {
+        JsonObject o = party(kind, id, name);
+        o.addProperty("read", read);
+        return o;
+    }
+
     private static JsonObject groupChat(String id, String name, long lastSeq, long unread) {
         return json("id", id, "shape", "group", "name", name, "owner", party("person", ME, "Me"),
                 "responder", json("mode", "everyone"), "approval", false,
-                "members", array(party("person", ME, "Me"), party("companion", HER, "Her")),
+                "members", array(member("person", ME, "Me", 1), member("companion", HER, "Her", 2)),
                 "last_seq", lastSeq, "unread", unread, "member", true, "through", array());
     }
 
@@ -269,6 +275,21 @@ class ClientContactsTest {
 
         assertEquals(1, waiting(SeatMethods.CHATS_LIST).size());
         assertEquals(OptionalLong.of(3), contacts.readPosition("g1", Party.person(ME.toString())));
+    }
+
+    @Test
+    void readPositionsStartFromTheListAndAListThatArrivesLateNeverTakesThemBack() {
+        started();
+
+        assertEquals(OptionalLong.of(1), contacts.readPosition("g1", Party.person(ME.toString())));
+        assertEquals(OptionalLong.of(2), contacts.readPosition("g1", Party.companion(HER.toString())));
+
+        push(SeatMethods.CHATS_READ, json("chat", "g1", "party", party("companion", HER, "Her"), "seq", 3));
+        push(SeatMethods.CHATS_CHANGED, json("chat", "g1"));
+        answer(SeatMethods.CHATS_LIST, chats(groupChat("g1", "Crew", 3, 2)));   // 列表里她还只读到 2
+
+        assertEquals(OptionalLong.of(3), contacts.readPosition("g1", Party.companion(HER.toString())));
+        assertEquals(2, contacts.chat("g1").orElseThrow().reads().get(Party.companion(HER.toString())), "the list itself says what it said");
     }
 
     @Test

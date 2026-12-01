@@ -31,6 +31,15 @@ final class Params {
         return text;
     }
 
+    /** 必须写的文字,空白也行:写得对不对由接收它的那一层的规矩判。 */
+    static String text(JsonObject params, String name) throws RpcException {
+        String text = optionalString(params, name);
+        if (text == null) {
+            throw invalid(name, "a string");
+        }
+        return text;
+    }
+
     /** 可以不写的文字;写了就得是文字。 */
     static String optionalString(JsonObject params, String name) throws RpcException {
         JsonElement value = params.get(name);

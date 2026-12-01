@@ -30,7 +30,7 @@ import java.util.function.Supplier;
 /**
  * 这位玩家的客户端上聊天、群与申请的样子:服务端推来的与答来的在这里镜像,面板读它画。聊天列表与申请的名单整份换(服务端说
  * {@code chats/changed}、{@code requests/changed} 就重新要一份,新消息、自己的已读动了也一样),每段聊天的消息按需翻页取回、之后推来的新消息接在后面,
- * 各方读到哪、哪些同伴在为哪段聊天忙都照服务端推的。**不做乐观更新**:每个请求发出去,状态只在服务端的答复与推送到了之后才变。
+ * 各方读到哪(列表里带着,之后由推送往前推)、哪些同伴在为哪段聊天忙都照服务端推的。**不做乐观更新**:每个请求发出去,状态只在服务端的答复与推送到了之后才变。
  * 做的事一律是服务端判:被拒绝的请求以带原因代码的失败收场({@link #refusal}),这里不预判。
  *
  * <p>一个连接一份({@link SeatClient} 断了,这一份就丢,见 {@code ClientSeats});线程:状态只在 {@code main}(客户端主线程)上动,读也在那里;
@@ -194,7 +194,7 @@ public final class ClientContacts {
         return timeline == null || timeline.more;
     }
 
-    /** 一方在这段聊天里读到哪:服务端推过才知道。 */
+    /** 一方在这段聊天里读到哪:聊天列表里带着,之后跟着服务端推的往前走。 */
     public OptionalLong readPosition(String chat, Party party) {
         Long seq = reads.getOrDefault(chat, Map.of()).get(party);
         return seq == null ? OptionalLong.empty() : OptionalLong.of(seq);
@@ -404,6 +404,9 @@ public final class ClientContacts {
         answer.getAsJsonArray("chats").forEach(one -> listed.add(Chat.of(one.getAsJsonObject())));
         chats = List.copyOf(listed);
         chatsLoaded = true;
+        // 读到哪只往前:列表答复比一条更新的推送晚到时,不能把已经知道的退回去
+        chats.forEach(chat -> chat.reads().forEach((party, read) ->
+                reads.computeIfAbsent(chat.id(), id -> new HashMap<>()).merge(party, read, Math::max)));
         Set<String> alive = new HashSet<>();
         chats.forEach(chat -> alive.add(chat.id()));
         timelines.keySet().retainAll(alive);

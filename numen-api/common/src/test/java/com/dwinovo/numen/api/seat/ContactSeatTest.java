@@ -56,8 +56,8 @@ class ContactSeatTest {
 
     private void wire(Engine engine) {
         world = new StubSeatWorld(engine).createdBy(HANA, STEVE).createdBy(MOMO, STEVE);
-        world.names.put(STEVE, "Steve");
-        world.names.put(ALEX, "Alex");
+        world.know(STEVE, "Steve");
+        world.know(ALEX, "Alex");
         world.names.put(HANA, "Hana");
         world.names.put(MOMO, "Momo");
         seats = new Seats(world, THREADS);
@@ -97,7 +97,7 @@ class ContactSeatTest {
     }
 
     private Roster roster() {
-        return world.roster(java.util.Set.of());
+        return world.roster(java.util.Map.of());
     }
 
     private String directChat() throws Exception {
