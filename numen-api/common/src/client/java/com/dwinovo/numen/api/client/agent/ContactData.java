@@ -20,8 +20,13 @@ public final class ContactData {
     private ContactData() {
     }
 
-    /** 一方连着服务端知道的名字(不知道是空串)。 */
-    public record Who(Party party, String name) {
+    /**
+     * 一方连着服务端知道的名字(不知道是空串)。
+     *
+     * @param owner     她的主人;这一方是人、或服务端不认识这只同伴时是 null
+     * @param ownerName 主人的名字;不知道是空串
+     */
+    public record Who(Party party, String name, UUID owner, String ownerName) {
 
         public UUID id() {
             return UUID.fromString(party.id());
@@ -34,7 +39,10 @@ public final class ContactData {
                 case "companion" -> Party.companion(id);
                 default -> throw new IllegalArgumentException("unknown party kind " + o.get("kind"));
             };
-            return new Who(party, o.has("name") ? o.get("name").getAsString() : "");
+            JsonObject owner = o.has("owner") ? o.getAsJsonObject("owner") : null;
+            return new Who(party, o.has("name") ? o.get("name").getAsString() : "",
+                    owner == null ? null : UUID.fromString(owner.get("id").getAsString()),
+                    owner == null || !owner.has("name") ? "" : owner.get("name").getAsString());
         }
 
         static List<Who> list(JsonArray array) {
@@ -136,12 +144,13 @@ public final class ContactData {
     /**
      * 一条申请。
      *
-     * @param code   {@code contacts}、{@code invite}、{@code bring}
-     * @param chat   涉及的群;没有是 null
-     * @param object 第二方;没有是 null
+     * @param code     {@code contacts}、{@code invite}、{@code bring}
+     * @param chat     涉及的群;没有是 null
+     * @param chatName 那个群的名字;没有群、或服务端没带是空串
+     * @param object   第二方;没有是 null
      */
-    public record Request(String id, String code, String chat, Who subject, Who object, Who initiator, List<Side> remaining,
-                          long createdAt) {
+    public record Request(String id, String code, String chat, String chatName, Who subject, Who object, Who initiator,
+                          List<Side> remaining, long createdAt) {
 
         public Request {
             remaining = List.copyOf(remaining);
@@ -156,7 +165,8 @@ public final class ContactData {
                         side.has("name") ? side.get("name").getAsString() : ""));
             });
             return new Request(o.get("id").getAsString(), action.get("code").getAsString(),
-                    action.has("chat") ? action.get("chat").getAsString() : null, Who.of(action.getAsJsonObject("subject")),
+                    action.has("chat") ? action.get("chat").getAsString() : null,
+                    action.has("chat_name") ? action.get("chat_name").getAsString() : "", Who.of(action.getAsJsonObject("subject")),
                     action.has("object") ? Who.of(action.getAsJsonObject("object")) : null,
                     Who.of(o.getAsJsonObject("initiator")), remaining, o.get("created_at").getAsLong());
         }

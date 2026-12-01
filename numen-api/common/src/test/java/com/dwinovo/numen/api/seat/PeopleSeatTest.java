@@ -9,6 +9,7 @@ import com.dwinovo.numen.api.social.Member;
 import com.dwinovo.numen.api.social.Party;
 import com.dwinovo.numen.mcp.rpc.RpcException;
 import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -457,7 +458,7 @@ class PeopleSeatTest {
 
     @ParameterizedTest
     @EnumSource(Engine.class)
-    void peopleAreFoundByTheNameTheServerKnowsAndCompanionsAreNotPeople(Engine engine) throws Exception {
+    void aNameFindsThePeopleTheServerKnowsAndTheCompanionsCalledThatWithTheirOwner(Engine engine) throws Exception {
         wire(engine);
 
         List<String> alexes = steve.ask(SeatMethods.PEOPLE_FIND, json("name", "alex")).getAsJsonArray("people").asList().stream()
@@ -467,8 +468,16 @@ class PeopleSeatTest {
         assertEquals(List.of(ALEX.toString()), alexes);
         assertEquals("person", found.get("kind").getAsString());
         assertEquals("Alex", found.get("name").getAsString());
-        assertEquals(List.of(), steve.ask(SeatMethods.PEOPLE_FIND, json("name", "Hana")).getAsJsonArray("people").asList());
         assertEquals(List.of(), steve.ask(SeatMethods.PEOPLE_FIND, json("name", "nobody")).getAsJsonArray("people").asList());
+
+        // 同伴也按名字认得出来:是同伴、是谁的(加联系人时客户端拿名字来问这是哪一方)
+        List<JsonElement> hanas = steve.ask(SeatMethods.PEOPLE_FIND, json("name", "hana")).getAsJsonArray("people").asList();
+        assertEquals(1, hanas.size());
+        JsonObject hana = hanas.get(0).getAsJsonObject();
+        assertEquals("companion", hana.get("kind").getAsString());
+        assertEquals("Hana", hana.get("name").getAsString());
+        assertEquals(STEVE.toString(), hana.getAsJsonObject("owner").get("id").getAsString());
+        assertEquals("Steve", hana.getAsJsonObject("owner").get("name").getAsString());
     }
 
     @ParameterizedTest

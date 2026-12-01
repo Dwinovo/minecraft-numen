@@ -22,7 +22,7 @@ import java.util.stream.Collectors;
 
 /**
  * 人的那一组请求与通知({@link SeatMethods#CHATS_LIST} 一族)在线上的样子:只有代码与数据,没有一句给人看的话。一方是 {@code {kind, id, name}}
- * (kind 为 {@code person} 或 {@code companion},名字不知道是空串),代码一律小写。每种东西先问它牵涉哪几方({@code parties}),
+ * (kind 为 {@code person} 或 {@code companion},名字不知道是空串);同伴另带 {@code owner: {id, name}},是她的主人。代码一律小写。每种东西先问它牵涉哪几方({@code parties}),
  * 取到名字的名册再交给写它的那个方法:名字是名册在主线程上的数据,事务里不碰。
  */
 final class PeopleJson {
@@ -41,6 +41,15 @@ final class PeopleJson {
         o.addProperty("kind", kind(party));
         o.addProperty("id", party.id());
         o.addProperty("name", roster.name(party));
+        if (party.isCompanion()) {
+            UUID owner = roster.owners().get(UUID.fromString(party.id()));
+            if (owner != null) {
+                JsonObject by = new JsonObject();
+                by.addProperty("id", owner.toString());
+                by.addProperty("name", roster.name(Party.person(owner.toString())));
+                o.add("owner", by);
+            }
+        }
         return o;
     }
 
@@ -54,9 +63,18 @@ final class PeopleJson {
         return array;
     }
 
-    /** 名册要知道这些方的名字。 */
-    static List<UUID> ids(Collection<Party> parties) {
-        return parties.stream().map(party -> UUID.fromString(party.id())).distinct().toList();
+    /** 名册要知道这些方的名字,连同其中每只同伴的主人的({@code owners} 认得出谁是谁的同伴;写一方时主人的名字跟着写出去)。 */
+    static List<UUID> ids(Roster owners, Collection<Party> parties) {
+        List<UUID> out = new ArrayList<>();
+        for (Party party : parties) {
+            UUID id = UUID.fromString(party.id());
+            out.add(id);
+            UUID owner = party.isCompanion() ? owners.owners().get(id) : null;
+            if (owner != null) {
+                out.add(owner);
+            }
+        }
+        return out.stream().distinct().toList();
     }
 
     // ---- 聊天 ----
@@ -156,13 +174,19 @@ final class PeopleJson {
         return side.type() == Consent.Side.Type.COMPANION ? Party.companion(side.id()) : Party.person(side.id());
     }
 
-    static JsonObject request(Roster roster, Requests.Request request) {
+    /**
+     * @param groups 群编号 → 群名;涉及的群在里面就把名字写上({@code chat_name})
+     */
+    static JsonObject request(Roster roster, Requests.Request request, java.util.Map<String, String> groups) {
         JsonObject o = new JsonObject();
         o.addProperty("id", request.id());
         JsonObject action = new JsonObject();
         action.addProperty("code", request.action().code().toLowerCase(Locale.ROOT));
         if (request.action().chat() != null) {
             action.addProperty("chat", request.action().chat());
+            if (groups.containsKey(request.action().chat())) {
+                action.addProperty("chat_name", groups.get(request.action().chat()));
+            }
         }
         action.add("subject", party(roster, request.action().subject()));
         if (request.action().object() != null) {
@@ -188,7 +212,7 @@ final class PeopleJson {
     // ---- 通知 ----
 
     /** 名册要知道这条通知里提到的各方的名字。 */
-    static List<UUID> ids(Notice notice) {
+    static List<UUID> ids(Roster owners, Notice notice) {
         List<Party> mentioned = new ArrayList<>(notice.concerned());
         switch (notice) {
             case Notice.Posted posted -> mentioned.addAll(parties(posted.message()));
@@ -196,7 +220,7 @@ final class PeopleJson {
             case Notice.ChatChanged ignored -> { }
             case Notice.RequestsChanged ignored -> { }
         }
-        return ids(mentioned);
+        return ids(owners, mentioned);
     }
 
     static Wire wire(Roster roster, Notice notice) {
@@ -221,9 +245,9 @@ final class PeopleJson {
         };
     }
 
-    static JsonArray requests(Roster roster, List<Requests.Request> requests) {
+    static JsonArray requests(Roster roster, List<Requests.Request> requests, java.util.Map<String, String> groups) {
         JsonArray array = new JsonArray();
-        requests.forEach(request -> array.add(request(roster, request)));
+        requests.forEach(request -> array.add(request(roster, request, groups)));
         return array;
     }
 

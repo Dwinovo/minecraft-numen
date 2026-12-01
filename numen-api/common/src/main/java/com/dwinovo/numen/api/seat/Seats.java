@@ -218,13 +218,19 @@ public final class Seats {
     /**
      * 一份通知发给此刻连着的、看得到它的人。谁看得到由名册在主线程上定({@link Chats#viewers}:聊天里的人,与聊天里每只同伴的主人),
      * 所以先回主线程取名册再写再发;发给每个人的是同一份。发不出去只记日志:通知不是请求,没有谁在等它的结果。
+     * 走三步:主线程上认出通知里每只同伴的主人,库的车道上读这些人的名字,再回主线程写出去。
      */
     private void announce(Notice notice) {
         if (connections.isEmpty()) {
             return;
         }
+        world.main().execute(() -> announce(notice, world.roster(java.util.Map.of())));
+    }
+
+    /** 在主线程上:{@code owners} 是刚取的名册(只为认主人)。 */
+    private void announce(Notice notice, Roster owners) {
         // 通知里人的名字从"见过的人"那本账读,在库的车道上;读到了再回主线程,名册只在那里取
-        world.database().read(reads -> Contacts.namesOf(reads, PeopleJson.ids(notice))).whenComplete((names, failed) -> {
+        world.database().read(reads -> Contacts.namesOf(reads, PeopleJson.ids(owners, notice))).whenComplete((names, failed) -> {
             if (failed != null) {
                 Constants.LOG.warn("[numen-seat] could not read the names for {}", notice, failed);
                 return;

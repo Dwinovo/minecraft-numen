@@ -262,8 +262,16 @@ public final class Contacts {
         }
     }
 
-    /** 一个人的申请:等他点头的,与他发起的。 */
-    public record Pending(List<Requests.Request> awaiting, List<Requests.Request> started) {
+    /**
+     * 一个人的申请:等他点头的,与他发起的。
+     *
+     * @param groups 这些申请涉及的群的名字(群编号 → 群名):被邀请的人还不在群里,列表上看不到它
+     */
+    public record Pending(List<Requests.Request> awaiting, List<Requests.Request> started, Map<String, String> groups) {
+
+        public Pending {
+            groups = Map.copyOf(groups);
+        }
     }
 
     /** 这个人看得到的每一段聊天:他是成员的,与他的同伴是成员的;按聊天编号排。 */
@@ -322,7 +330,20 @@ public final class Contacts {
 
     /** 这个人的申请。 */
     public static CompletableFuture<Pending> requestsOf(Database database, Roster roster, String person) {
-        return database.read(reads -> new Pending(Requests.awaiting(reads, roster, person), Requests.initiatedBy(reads, person)));
+        return database.read(reads -> {
+            List<Requests.Request> awaiting = Requests.awaiting(reads, roster, person);
+            List<Requests.Request> started = Requests.initiatedBy(reads, person);
+            Map<String, String> groups = new HashMap<>();
+            for (List<Requests.Request> some : List.of(awaiting, started)) {
+                for (Requests.Request request : some) {
+                    String chat = request.action().chat();
+                    if (chat != null && !groups.containsKey(chat)) {
+                        Chats.find(reads, chat).ifPresent(found -> groups.put(chat, found.name()));
+                    }
+                }
+            }
+            return new Pending(awaiting, started, groups);
+        });
     }
 
     // ---------------------------------------------------------------- 一个事务里的几件共用的事

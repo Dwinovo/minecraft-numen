@@ -138,8 +138,8 @@ final class People {
         mentioned.addAll(PeopleJson.requestParties(pending.started()));
         Roster roster = named(mentioned);
         JsonObject answer = new JsonObject();
-        answer.add("awaiting", PeopleJson.requests(roster, pending.awaiting()));
-        answer.add("started", PeopleJson.requests(roster, pending.started()));
+        answer.add("awaiting", PeopleJson.requests(roster, pending.awaiting(), pending.groups()));
+        answer.add("started", PeopleJson.requests(roster, pending.started(), pending.groups()));
         return answer;
     }
 
@@ -155,7 +155,7 @@ final class People {
     private JsonElement pending(Optional<Requests.Request> request) throws Exception {
         JsonObject answer = new JsonObject();
         if (request.isPresent()) {
-            answer.add("request", PeopleJson.request(named(PeopleJson.parties(request.get())), request.get()));
+            answer.add("request", PeopleJson.request(named(PeopleJson.parties(request.get())), request.get(), java.util.Map.of()));
         }
         return answer;
     }
@@ -184,15 +184,20 @@ final class People {
 
     // ---- 人 ----
 
-    /** 按名字找人:一次读"见过的人"那本账(不分大小写),没有别的出处;同伴不在那本账里。 */
+    /**
+     * 按名字找:叫这个名字的人(一次读"见过的人"那本账,不分大小写,人的名字没有别的出处),和名册上叫这个名字的同伴。
+     * 加联系人、拉人进群时客户端拿名字来认是哪一方。
+     */
     private JsonElement find(RpcPeer.Incoming in) throws Exception {
         String name = Params.string(in.params(), "name");
         List<PeopleBook.Person> found = await(database().read(reads -> PeopleBook.find(reads, name)));
-        java.util.Map<UUID, String> names = new java.util.HashMap<>();
-        found.forEach(person -> names.put(UUID.fromString(person.person()), person.name()));
-        Roster roster = seats.onMain(() -> seats.world().roster(names));
+        List<Party> matched = new ArrayList<>(found.stream().map(person -> Party.person(person.person())).toList());
+        Roster known = owners();
+        known.owners().keySet().stream().sorted().map(companion -> Party.companion(companion.toString()))
+                .filter(companion -> known.name(companion).equalsIgnoreCase(name)).forEach(matched::add);
+        Roster roster = named(matched);
         JsonArray people = new JsonArray();
-        found.forEach(person -> people.add(PeopleJson.party(roster, Party.person(person.person()))));
+        matched.forEach(party -> people.add(PeopleJson.party(roster, party)));
         JsonObject answer = new JsonObject();
         answer.add("people", people);
         return answer;
@@ -207,7 +212,7 @@ final class People {
 
     /** 这些方的名字都在的名册快照,写答复用。 */
     private Roster named(List<Party> parties) throws Exception {
-        List<UUID> ids = PeopleJson.ids(parties);
+        List<UUID> ids = PeopleJson.ids(owners(), parties);
         java.util.Map<UUID, String> names = await(database().read(reads -> Contacts.namesOf(reads, ids)));
         return seats.onMain(() -> seats.world().roster(names));
     }
