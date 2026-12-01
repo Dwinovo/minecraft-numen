@@ -12,8 +12,8 @@ import java.util.List;
 
 /**
  * 等她处理的事:每只同伴一个队列,条目带 {@code seq}。{@code seq} 按同伴严格递增,<b>删掉条目之后也不复用</b>:
- * 靠一张记着"这个同伴发出过的最后一个编号"的计数表,而不是看现有条目的最大值。重连的客户端说"到 N 为止的我都有了",
- * 服务端就能从 N 之后补,不会把一个新条目当成客户端手里已有的旧编号。{@code type} 与 {@code body} 对本类是不透明的文本。
+ * 靠一张记着"这个同伴发出过的最后一个编号"的计数表,而不是看现有条目的最大值。客户端据编号认出
+ * 同一条:快照里的、之后通知来的,不会把一个新条目当成手里已有的旧编号。{@code type} 与 {@code body} 对本类是不透明的文本。
  *
  * <p>同伴用一段不透明的文本标识(她的 UUID 的文本)。写操作都接 {@link Tx},读操作都接 {@link Reads}。
  */
@@ -45,15 +45,16 @@ public final class QueueBook {
         return seq;
     }
 
-    /** {@code seq} 之后(不含)的全部条目,升序。 */
-    public static List<Entry> after(Reads reads, String companion, long seq) {
-        return reads.query("SELECT seq, type, body FROM queue_entries WHERE companion = ? AND seq > ? ORDER BY seq",
-                QueueBook::entry, companion, seq);
-    }
-
     /** 同伴队列里的全部条目,升序。 */
     public static List<Entry> all(Reads reads, String companion) {
-        return after(reads, companion, 0);
+        return reads.query("SELECT seq, type, body FROM queue_entries WHERE companion = ? ORDER BY seq",
+                QueueBook::entry, companion);
+    }
+
+    /** 同伴队列里有几条。 */
+    public static int count(Reads reads, String companion) {
+        return reads.queryOne("SELECT COUNT(*) AS n FROM queue_entries WHERE companion = ?",
+                r -> r.getInt("n"), companion).orElseThrow();
     }
 
     /** 删掉这些编号的条目,返回其中真有的个数;不在队列里的编号被忽略。 */

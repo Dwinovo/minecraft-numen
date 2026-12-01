@@ -54,18 +54,18 @@ class QueueBookTest {
 
     @ParameterizedTest
     @EnumSource(Engine.class)
-    void afterReturnsOnlyWhatCameLaterAndRemoveCountsWhatWasThere(Engine engine, @TempDir Path dir) throws Exception {
+    void removeCountsWhatWasThereAndCountCountsWhatIsLeft(Engine engine, @TempDir Path dir) throws Exception {
         try (TestDb db = new TestDb(engine, dir, QueueBook.SCHEMA)) {
             for (int i = 1; i <= 5; i++) {
                 String body = "b" + i;
                 db.write(tx -> QueueBook.push(tx, ALICE, "t", body));
             }
-            assertEquals(List.of(4L, 5L), seqs(db.read(r -> QueueBook.after(r, ALICE, 3))));
-            assertEquals(List.of(), seqs(db.read(r -> QueueBook.after(r, ALICE, 5))));
-            assertEquals(List.of(1L, 2L, 3L, 4L, 5L), seqs(db.read(r -> QueueBook.after(r, ALICE, 0))));
+            assertEquals(5, (int) db.read(r -> QueueBook.count(r, ALICE)));
+            assertEquals(0, (int) db.read(r -> QueueBook.count(r, BOB)));
             assertEquals(2, (int) db.write(tx -> QueueBook.remove(tx, ALICE, Set.of(2L, 4L, 99L))));
             assertEquals(0, (int) db.write(tx -> QueueBook.remove(tx, BOB, Set.of(1L))));
             assertEquals(List.of(1L, 3L, 5L), seqs(db.read(r -> QueueBook.all(r, ALICE))));
+            assertEquals(3, (int) db.read(r -> QueueBook.count(r, ALICE)));
         }
     }
 

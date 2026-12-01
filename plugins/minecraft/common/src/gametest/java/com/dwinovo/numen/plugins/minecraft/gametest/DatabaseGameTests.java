@@ -31,7 +31,7 @@ public class DatabaseGameTests {
         steps(helper)
                 .thenExecute(() -> read.set(database
                         .write(tx -> QueueBook.push(tx, companion, "gametest", "hello"))
-                        .thenCompose(seq -> database.read(r -> QueueBook.after(r, companion, 0)))))
+                        .thenCompose(seq -> database.read(r -> QueueBook.all(r, companion)))))
                 .thenWaitUntil(() -> {
                     helper.assertTrue(read.get().isDone(), "the write and read have not finished");
                     List<QueueBook.Entry> entries = read.get().join();
