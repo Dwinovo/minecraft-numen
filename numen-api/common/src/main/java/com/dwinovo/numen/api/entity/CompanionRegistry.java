@@ -44,8 +44,8 @@ public final class CompanionRegistry extends SavedData {
      *  {@code sharedWith} = 创建者把她分享给了谁(不含创建者自己);{@code owner} 加上这些人就是她的主人表,只存在这一处,
      *  见 {@code docs/adr/runtime/0006-keepers-ownership-use-provenance.md}。
      *  {@code leftAt} = 主人下令她下线那一刻的游戏时间(overworld 的 gameTime),再召唤回来时据此告诉她离开了多久;-1 = 没有这回事。
-     *  {@code conversation} = 她此刻的对话记录是哪一份(会话 uuid,文件在 {@code <存档>/numen/conversations/});清空上下文是换一个新的,
-     *  旧的留着;{@code null} = 还没有过,第一次要用时起一个。
+     *  {@code conversation} = 旧存档里记的她当时的对话记录是哪一份会话(uuid),运行时没有任何地方读它、写它(她当前的会话在数据库里);
+     *  留在编码里只因为旧存档带着它,数据库开库时的导入据此认出旧会话文件是谁的。
      *  死亡不进名册:她死了就由原版重生流程当场重生,没有"死着等复活"的状态;老存档里的 {@code diedAt}、{@code deathCause}
      *  读档时被忽略,下一次存盘就不再写。 */
     public record Entry(String name, UUID owner, ResourceKey<Level> dimension, BlockPos pos,
@@ -114,12 +114,6 @@ public final class CompanionRegistry extends SavedData {
                     taskName, taskLua, taskOld, outside, leftAt, next, conversation);
         }
 
-        /** 换一份对话记录。 */
-        Entry conversation(UUID next) {
-            return new Entry(name, owner, dimension, pos, skinValue, skinSig, skinRef,
-                    taskName, taskLua, taskOld, outside, leftAt, sharedWith, next);
-        }
-
         /** 被服务器请出去时说的理由;不是服务器请出去的是空串。 */
         public String removedFor() {
             return outside.server() ? outside.reason() : "";
@@ -185,6 +179,12 @@ public final class CompanionRegistry extends SavedData {
     // 得让单测够得着。
     static CompanionRegistry load(CompoundTag tag, HolderLookup.Provider registries) {
         return CODEC.parse(NbtOps.INSTANCE, tag).result().orElseGet(CompanionRegistry::new);
+    }
+
+    /** 存下来的名册(SavedData 里的那份 NBT)解码出的每一条;和 {@link #load} 不同,解不出来抛出,不当作空名册。数据库开库时读旧存档用。 */
+    public static Map<UUID, Entry> decode(CompoundTag saved) {
+        return CODEC.parse(NbtOps.INSTANCE, saved)
+                .getOrThrow(error -> new IllegalStateException("Cannot read the saved companion registry: " + error)).entries;
     }
 
     private final Map<UUID, Entry> entries;
@@ -292,25 +292,6 @@ public final class CompanionRegistry extends SavedData {
         entries.put(companionUuid, e.sharedWith(next));
         setDirty();
         return true;
-    }
-
-    /** 她此刻的对话记录是哪一份会话;还没有过就起一个并记下。名册上没有她是 {@code null}。 */
-    public UUID conversation(UUID companionUuid) {
-        Entry e = entries.get(companionUuid);
-        if (e == null) return null;
-        if (e.conversation() == null) {
-            entries.put(companionUuid, e.conversation(UUID.randomUUID()));
-            setDirty();
-        }
-        return entries.get(companionUuid).conversation();
-    }
-
-    /** 她接着在一份新的会话里写(清空上下文):旧的一份留在原处。名册上没有她什么也不做。 */
-    public void startConversation(UUID companionUuid, UUID conversation) {
-        Entry e = entries.get(companionUuid);
-        if (e == null) return;
-        entries.put(companionUuid, e.conversation(conversation));
-        setDirty();
     }
 
     /** 记下她被留在外面(服务器请出去的理由随名册落盘,主人下次上线还说得出)。 */

@@ -214,13 +214,12 @@ final class SeatConnection {
         if (companion != null) {
             requireKeeper(companion);
         }
-        Map<UUID, UUID> members = seats.onMain(() -> {
-            List<UUID> who = tag == null ? List.of(companion) : seats.world().membersOf(player, tag);
-            Map<UUID, UUID> out = new java.util.LinkedHashMap<>();
-            who.forEach(member -> out.put(member, seats.world().conversation(member)));
-            return out;
-        });
-        return History.page(seats.world().transcripts(), members, tag, cursor, limit).get().toJson();
+        List<UUID> who = seats.onMain(() -> tag == null ? List.of(companion) : seats.world().membersOf(player, tag));
+        return seats.world().database().read(reads -> {
+            Map<UUID, UUID> members = new java.util.LinkedHashMap<>();
+            who.forEach(member -> HerRecord.current(reads, member).ifPresent(session -> members.put(member, session)));
+            return History.page(reads, members, tag, cursor, limit);
+        }).get().toJson();
     }
 
     private void requireKeeper(UUID companion) throws Exception {

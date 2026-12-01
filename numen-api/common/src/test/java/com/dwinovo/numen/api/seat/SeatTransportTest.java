@@ -87,6 +87,7 @@ class SeatTransportTest {
     @AfterEach
     void unplug() {
         seats.clear();
+        world.close();
     }
 
     private void runClientMain() {

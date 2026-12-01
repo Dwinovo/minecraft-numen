@@ -143,7 +143,7 @@ class ExternalBrainOnClientTest {
 
     /** 服务端对话记录里此刻有的行:她经座位写下的东西落在那里。 */
     private List<com.google.gson.JsonObject> recorded() {
-        return world.transcripts().read(world.conversation(HER), rows -> rows).join();
+        return world.rows(HER);
     }
     private Seats seats;
     private SeatPipe pipe;
@@ -204,6 +204,7 @@ class ExternalBrainOnClientTest {
         clients.forEach(McpClient::close);
         mode.shutdown();
         brains.leave();
+        world.close();
     }
 
     /** 大脑一刻一刻地走,座位上来的回调在它的线程上做,直到条件成立;五秒还不成立就是没发生。 */

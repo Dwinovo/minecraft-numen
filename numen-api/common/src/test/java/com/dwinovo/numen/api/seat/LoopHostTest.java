@@ -334,8 +334,7 @@ class LoopHostTest {
     void herConversationLivesOnTheServerSoABrainOnAnotherComputerCarriesOnFromIt() throws Exception {
         model.say("好的").say("接着聊");
         host.submitPrompt("你好呀");
-        until("the first turn is recorded on the server", () -> world.transcripts()
-                .read(world.conversation(HER), rows -> rows.size()).join() >= 2);
+        until("the first turn is recorded on the server", () -> world.rows(HER).size() >= 2);
 
         LoopHost fresh = anotherComputer();
         fresh.submitPrompt("还记得我吗");
@@ -357,9 +356,9 @@ class LoopHostTest {
     void aGoalLivesInTheRecordSoTheNextBrainStillHasIt() throws Exception {
         host.setGoal(com.dwinovo.numen.api.agent.goal.GoalState.of("挖 64 个铁", 1_000L), "/goal 挖 64 个铁");
         model.say("好,这就去");
-        until("the goal row is on the server", () -> world.transcripts().read(world.conversation(HER),
-                rows -> com.dwinovo.numen.api.agent.llm.Rows.goal(com.dwinovo.numen.api.agent.llm.Rows.open(rows).goal()) != null)
-                .join());
+        until("the goal row is on the server", () -> world.rows(HER).stream().anyMatch(
+                row -> com.dwinovo.numen.api.agent.llm.Rows.GOAL_STATUS.equals(row.has("attachment")
+                        ? row.getAsJsonObject("attachment").get("type").getAsString() : "")));
 
         LoopHost fresh = anotherComputer();
 
@@ -370,10 +369,9 @@ class LoopHostTest {
     void theOwnersWordsAreMarkedWithWhoSaidThemEvenWithASingleOwnerAndTheRowRecordsIt() throws Exception {
         model.say("好的");
         host.submitPrompt("你好呀");
-        until("the first turn is recorded on the server", () -> world.transcripts()
-                .read(world.conversation(HER), rows -> rows.size()).join() >= 2);
+        until("the first turn is recorded on the server", () -> world.rows(HER).size() >= 2);
 
-        com.google.gson.JsonObject row = world.transcripts().read(world.conversation(HER), rows -> rows.getFirst()).join();
+        com.google.gson.JsonObject row = world.rows(HER).getFirst();
 
         assertEquals("player@000000", row.get("from").getAsString());
         assertTrue(model.asked.getFirst().messages().stream().anyMatch(m -> m.toString().contains("from=\"player@000000 (主人)\"")),

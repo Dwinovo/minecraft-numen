@@ -2,7 +2,6 @@ package com.dwinovo.numen.api.seat;
 
 import com.dwinovo.numen.api.Constants;
 import com.dwinovo.numen.api.agent.inbox.EventQueue;
-import com.dwinovo.numen.api.agent.llm.Rows;
 import com.dwinovo.numen.api.agent.loop.Program;
 import com.dwinovo.numen.api.script.Modules;
 import com.dwinovo.numen.api.event.NumenEvents;
@@ -57,8 +56,6 @@ final class Seat {
     private SeatConnection attached;
     /** 最后一次告诉客户端的目录版本。 */
     private String told = "";
-    /** 她此刻在写的会话:开了对话记录之后追加的行只认它;还没开是 null。 */
-    private UUID conversation;
 
     Seat(Seats seats, UUID companion, UUID owner) {
         this.seats = seats;
@@ -83,8 +80,7 @@ final class Seat {
     Opened attach(SeatConnection connection, long lastSeq) {
         SeatConnection previous = connection();
         if (previous != null && previous != connection) {
-            previous.release(companion);
-            detach(previous);
+            evict(previous);
         }
         String version = version();
         synchronized (this) {
@@ -97,6 +93,12 @@ final class Seat {
             seats.occupancyChanged(companion);
             return new Opened(seats.generation(companion), version, outbox.last(), outbox.first(), reset);
         }
+    }
+
+    /** 这条连接被请下座位:它不再坐这只同伴的座位,经它起的程序切断。被别的连接顶替与它的追加没能落库都走这一条。 */
+    void evict(SeatConnection connection) {
+        connection.release(companion);
+        detach(connection);
     }
 
     /**
@@ -155,55 +157,72 @@ final class Seat {
 
     // ---- 对话记录 ----
 
-    /**
-     * 开她当前的对话记录:读出最后一个整理边界起的行,此后这条连接追加的行属于这一份会话。
-     * 读排在她这份记录前面交的追加之后。
-     */
-    CompletableFuture<ConversationOpened> openConversation() throws Exception {
-        UUID current = seats.onMain(() -> seats.world().conversation(companion));
-        synchronized (this) {
-            conversation = current;
-        }
-        return seats.world().transcripts().read(current, rows -> new ConversationOpened(current, Rows.open(rows)));
+    /** 开她当前的对话记录:没有会话就起一个,读出打开它要的那几处行({@link HerRecord#open})。 */
+    CompletableFuture<ConversationOpened> openConversation() {
+        return database().write(tx -> HerRecord.open(tx, companion, System.currentTimeMillis()));
     }
 
     /**
-     * 这条连接追加了几行:写进会话,推给订阅的人。只有坐着座位的连接能写,而且只写她此刻在写的那一份;别的丢弃并记一行,
-     * 免得写到一份别人在写的记录里。
+     * 这条连接追加了几行:写进她当前的会话,落库之后推给订阅的人。只有坐着座位的连接能写,而且只写她此刻在写的那一份;别的丢弃并记一行,
+     * 免得写到一份别人在写的记录里。追加的事务失败了,原因记下,这条连接被请下座位:它以为写下的行不在记录里,重新坐上座位读到的才是服务端的现状。
      */
     void append(SeatConnection by, UUID target, List<JsonObject> rows) {
-        synchronized (this) {
-            if (attached != by || !target.equals(conversation)) {
-                Constants.LOG.warn("[numen-seat] dropped {} row(s) from {} for the conversation {} of {}: it does not hold her seat "
-                        + "or is not writing that conversation", rows.size(), by.player, target, companion);
-                return;
-            }
+        if (!holds(by, "wrote rows of")) {
+            return;
         }
-        seats.world().transcripts().append(target, rows);
-        seats.rowsAppended(companion, target, rows);
+        database().write(tx -> {
+            boolean written = HerRecord.append(tx, companion, target, rows);
+            if (written) {
+                tx.afterCommit(() -> seats.rowsAppended(companion, target, rows));
+            }
+            return written;
+        }).whenComplete((written, failed) -> {
+            if (failed != null) {
+                lose(by, "append rows to the conversation " + target, failed);
+            } else if (!written) {
+                Constants.LOG.warn("[numen-seat] dropped {} row(s) from {} for the conversation {} of {}: it is not the one she is writing",
+                        rows.size(), by.player, target, companion);
+            }
+        });
     }
 
-    /** 这条连接说对话接着在一个新的会话里写(清空上下文):服务端记下她当前的会话,订阅的人据此换到新的一份。 */
+    /** 这条连接说对话接着在一个新的会话里写(清空上下文):记进数据库,订阅的人据此换到新的一份。失败同 {@link #append}。 */
     void startConversation(SeatConnection by, UUID next) {
-        synchronized (this) {
-            if (attached != by) {
-                Constants.LOG.warn("[numen-seat] {} started a new conversation for {} without holding her seat", by.player, companion);
-                return;
-            }
-            conversation = next;
+        if (!holds(by, "started a conversation of")) {
+            return;
         }
-        seats.world().main().execute(() -> seats.world().startConversation(companion, next));
-        seats.rowsAppended(companion, next, List.of());
+        database().write(tx -> {
+            HerRecord.begin(tx, companion, next, System.currentTimeMillis());
+            tx.afterCommit(() -> seats.rowsAppended(companion, next, List.of()));
+            return null;
+        }).whenComplete((done, failed) -> {
+            if (failed != null) {
+                lose(by, "start the conversation " + next, failed);
+            }
+        });
     }
 
     /** 当前对话记录的原文,一行一条 JSON。 */
-    CompletableFuture<String> readConversation() throws Exception {
-        UUID current = seats.onMain(() -> seats.world().conversation(companion));
-        return seats.world().transcripts().read(current, rows -> {
-            StringBuilder text = new StringBuilder();
-            rows.forEach(row -> text.append(row).append('\n'));
-            return text.toString();
-        });
+    CompletableFuture<String> readConversation() {
+        return database().read(reads -> HerRecord.text(reads, companion));
+    }
+
+    private com.dwinovo.numen.api.db.Database database() {
+        return seats.world().database();
+    }
+
+    private synchronized boolean holds(SeatConnection by, String what) {
+        if (attached == by) {
+            return true;
+        }
+        Constants.LOG.warn("[numen-seat] {} {} {} without holding her seat; dropped", by.player, what, companion);
+        return false;
+    }
+
+    private void lose(SeatConnection by, String what, Throwable failed) {
+        Constants.LOG.error("[numen-seat] cannot {} for {}; her seat is taken from {} so that it reads the record again",
+                what, companion, by.player, failed);
+        evict(by);
     }
 
     // ---- 目录 ----

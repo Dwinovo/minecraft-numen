@@ -3,7 +3,15 @@ package com.dwinovo.numen.api.seat;
 import com.dwinovo.numen.api.agent.loop.Program;
 import com.dwinovo.numen.api.program.ProgramRunner;
 import com.dwinovo.numen.api.script.Modules;
+import com.dwinovo.numen.api.db.Database;
+import com.dwinovo.numen.api.db.Engine;
+import com.dwinovo.numen.api.records.StreamBook;
 import com.google.gson.JsonObject;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 
 import java.util.List;
 import java.util.Map;
@@ -29,18 +37,56 @@ final class StubSeatWorld implements SeatWorld {
     /** 创建者之外、在她主人表上的人。 */
     final Map<UUID, java.util.Set<UUID>> sharedWith = new ConcurrentHashMap<>();
     final Programs programs = new Programs();
-    /** 她们各自此刻的会话;第一次问到时起一个。 */
-    final Map<UUID, UUID> conversations = new ConcurrentHashMap<>();
     /** 群的会话印对应的成员。 */
     final Map<String, List<UUID>> groups = new ConcurrentHashMap<>();
-    private final TranscriptStore transcripts;
+    private final Path dir;
+    private final Database database;
 
+    /** 对话记录落在真库里:发出去的那个引擎(SQLite)。 */
     StubSeatWorld() {
+        this(Engine.SQLITE);
+    }
+
+    StubSeatWorld(Engine engine) {
         try {
-            transcripts = new TranscriptStore(new com.dwinovo.numen.api.home.Home(java.nio.file.Files.createTempDirectory("numen-conversations"),
-                    com.dwinovo.numen.api.store.Io.direct(e -> { throw e; })));
-        } catch (java.io.IOException e) {
-            throw new java.io.UncheckedIOException(e);
+            dir = Files.createTempDirectory("numen-world-db");
+            database = Database.open(engine.backend(dir), List.of(StreamBook.schema(tx -> { })),
+                    Executors.newVirtualThreadPerTaskExecutor()).get(10, TimeUnit.SECONDS);
+        } catch (Exception e) {
+            throw new IllegalStateException("cannot open the test database", e);
+        }
+    }
+
+    /** 关库。 */
+    void close() {
+        try {
+            database.close().get(10, TimeUnit.SECONDS);
+        } catch (Exception e) {
+            throw new IllegalStateException("cannot close the test database", e);
+        }
+    }
+
+    /** 她当前的会话与里面全部的行(读排在已交的写之后);还没有会话是 null。 */
+    UUID conversation(UUID companion) {
+        return read(reads -> HerRecord.current(reads, companion).orElse(null));
+    }
+
+    /** 当前会话里全部的行,物理顺序。 */
+    List<JsonObject> rows(UUID companion) {
+        return read(reads -> StreamBook.current(reads, companion.toString())
+                .map(session -> HerRecord.bodies(HerRecord.drain(reads, session, 1))).orElse(List.of()));
+    }
+
+    /** 某个会话里全部的行,物理顺序。 */
+    List<JsonObject> rowsOf(UUID session) {
+        return read(reads -> HerRecord.bodies(HerRecord.drain(reads, session.toString(), 1)));
+    }
+
+    <T> T read(java.util.function.Function<com.dwinovo.numen.api.db.Reads, T> work) {
+        try {
+            return database.read(work).get(10, TimeUnit.SECONDS);
+        } catch (Exception e) {
+            throw new IllegalStateException(e);
         }
     }
 
@@ -154,18 +200,8 @@ final class StubSeatWorld implements SeatWorld {
     }
 
     @Override
-    public TranscriptStore transcripts() {
-        return transcripts;
-    }
-
-    @Override
-    public UUID conversation(UUID companion) {
-        return conversations.computeIfAbsent(companion, id -> UUID.randomUUID());
-    }
-
-    @Override
-    public void startConversation(UUID companion, UUID conversation) {
-        conversations.put(companion, conversation);
+    public Database database() {
+        return database;
     }
 
     @Override

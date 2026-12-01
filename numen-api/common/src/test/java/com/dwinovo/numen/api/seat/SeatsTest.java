@@ -58,6 +58,7 @@ class SeatsTest {
     @AfterEach
     void unplug() {
         seats.clear();
+        world.close();
     }
 
     private static <T> T get(CompletableFuture<T> future) throws Exception {

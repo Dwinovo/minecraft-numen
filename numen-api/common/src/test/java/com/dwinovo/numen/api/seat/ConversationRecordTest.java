@@ -3,12 +3,13 @@ package com.dwinovo.numen.api.seat;
 import com.dwinovo.numen.api.agent.llm.ConvoState;
 import com.dwinovo.numen.api.agent.llm.Rows;
 import com.dwinovo.numen.api.agent.provider.AssistantTurn;
+import com.dwinovo.numen.api.db.Engine;
 import com.dwinovo.numen.mcp.rpc.RpcException;
 import com.google.gson.JsonObject;
 import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
-import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -45,9 +46,9 @@ class ConversationRecordTest {
     private Seats seats;
     private SeatClient owner;
 
-    @BeforeEach
-    void wire() {
-        world = new StubSeatWorld().createdBy(HER, OWNER).createdBy(OTHER, OWNER);
+    /** 每条用例在每个引擎上各开一个库、各接一套座位。 */
+    private void wire(Engine engine) {
+        world = new StubSeatWorld(engine).createdBy(HER, OWNER).createdBy(OTHER, OWNER);
         world.sharedWith.put(HER, java.util.Set.of(FRIEND));
         seats = new Seats(world, THREADS);
         owner = SeatPipe.connect(seats, OWNER, Runnable::run, THREADS).client();
@@ -56,6 +57,7 @@ class ConversationRecordTest {
     @AfterEach
     void unplug() {
         seats.clear();
+        world.close();
     }
 
     private static <T> T get(CompletableFuture<T> future) throws Exception {
@@ -99,8 +101,10 @@ class ConversationRecordTest {
                 .map(com.dwinovo.numen.api.agent.conversation.Transcript.Entry::msg).toList();
     }
 
-    @Test
-    void whatTheSeatHolderAppendsIsOnTheServerInOrderAndAFreshOpenReadsItBack() throws Exception {
+    @ParameterizedTest
+    @EnumSource(Engine.class)
+    void whatTheSeatHolderAppendsIsOnTheServerInOrderAndAFreshOpenReadsItBack(Engine engine) throws Exception {
+        wire(engine);
         get(owner.open(HER, 0));
         ConversationOpened first = get(owner.openConversation(HER));
         Rows.Writer writer = new Rows.Writer("t");
@@ -115,8 +119,10 @@ class ConversationRecordTest {
         assertEquals(List.of(said("一"), replied("好"), said("二"), replied("嗯")), record(owner, HER));
     }
 
-    @Test
-    void onlyTheSeatHolderMayAppendAndOnlyToTheConversationSheIsWriting() throws Exception {
+    @ParameterizedTest
+    @EnumSource(Engine.class)
+    void onlyTheSeatHolderMayAppendAndOnlyToTheConversationSheIsWriting(Engine engine) throws Exception {
+        wire(engine);
         get(owner.open(HER, 0));
         ConversationOpened opened = get(owner.openConversation(HER));
         SeatClient friend = SeatPipe.connect(seats, FRIEND, Runnable::run, THREADS).client();
@@ -129,8 +135,10 @@ class ConversationRecordTest {
         assertEquals(List.of(said("这条才算")), record(owner, HER), "the others were dropped, not written");
     }
 
-    @Test
-    void herKeepersCanPageAndWatchWithoutHoldingTheSeatAndStrangersCannot() throws Exception {
+    @ParameterizedTest
+    @EnumSource(Engine.class)
+    void herKeepersCanPageAndWatchWithoutHoldingTheSeatAndStrangersCannot(Engine engine) throws Exception {
+        wire(engine);
         get(owner.open(HER, 0));
         ConversationOpened opened = get(owner.openConversation(HER));
         owner.appendRows(HER, opened.conversation(), written(new Rows.Writer("t"), Rows.Stamp.NONE, said("一")));
@@ -143,8 +151,10 @@ class ConversationRecordTest {
         assertEquals(SeatErrors.NOT_YOURS, refusedWith(friend.open(HER, 0)), "reading is not sitting");
     }
 
-    @Test
-    void aWatcherIsPushedTheRowsThatLandAndTheNewConversationAfterAClear() throws Exception {
+    @ParameterizedTest
+    @EnumSource(Engine.class)
+    void aWatcherIsPushedTheRowsThatLandAndTheNewConversationAfterAClear(Engine engine) throws Exception {
+        wire(engine);
         get(owner.open(HER, 0));
         ConversationOpened opened = get(owner.openConversation(HER));
         SeatClient friend = SeatPipe.connect(seats, FRIEND, Runnable::run, THREADS).client();
@@ -165,11 +175,13 @@ class ConversationRecordTest {
 
         assertEquals(List.of(opened.conversation(), next), conversations);
         assertEquals(List.of(1, 0), sizes, "a new conversation is announced as a push with no rows");
-        assertEquals(next, world.conversations.get(HER), "the registry holds her current conversation");
+        assertEquals(next, world.conversation(HER), "the database holds her current conversation");
     }
 
-    @Test
-    void clearingStartsANewConversationAndTheOldFileIsKept() throws Exception {
+    @ParameterizedTest
+    @EnumSource(Engine.class)
+    void clearingStartsANewConversationAndTheOldOneIsKept(Engine engine) throws Exception {
+        wire(engine);
         get(owner.open(HER, 0));
         ConversationOpened old = get(owner.openConversation(HER));
         Rows.Writer writer = new Rows.Writer("t");
@@ -182,12 +194,14 @@ class ConversationRecordTest {
         assertEquals(List.of(said("以后")), record(owner, HER), "the panel and the brain read the new conversation");
         ConversationOpened reopened = get(owner.openConversation(HER));
         assertEquals(next, reopened.conversation());
-        assertEquals(List.of(said("以前")), world.transcripts().read(old.conversation(),
-                rows -> Rows.lines(rows).stream().map(Rows.Line::msg).toList()).get(), "the old record is untouched");
+        assertEquals(List.of(said("以前")), Rows.lines(world.rowsOf(old.conversation())).stream()
+                .map(Rows.Line::msg).toList(), "the old record is untouched");
     }
 
-    @Test
-    void aGroupIsReadAsTheMergeOfItsMembersRowsMarkedWithItsTag() throws Exception {
+    @ParameterizedTest
+    @EnumSource(Engine.class)
+    void aGroupIsReadAsTheMergeOfItsMembersRowsMarkedWithItsTag(Engine engine) throws Exception {
+        wire(engine);
         world.groups.put("G", List.of(HER, OTHER));
         get(owner.open(HER, 0));
         get(owner.open(OTHER, 0));
@@ -207,8 +221,10 @@ class ConversationRecordTest {
         assertEquals(3, page.entries().size());
     }
 
-    @Test
-    void pagingWalksBackwardsByTheCursorAndAddsUpToTheWholeRecord() throws Exception {
+    @ParameterizedTest
+    @EnumSource(Engine.class)
+    void pagingWalksBackwardsByTheCursorAndAddsUpToTheWholeRecord(Engine engine) throws Exception {
+        wire(engine);
         get(owner.open(HER, 0));
         ConversationOpened opened = get(owner.openConversation(HER));
         Rows.Writer writer = new Rows.Writer("t");
@@ -232,5 +248,44 @@ class ConversationRecordTest {
         assertEquals(130, whole.size());
         assertEquals(said("第0句"), whole.getFirst());
         assertEquals(said("第129句"), whole.getLast());
+    }
+
+    @ParameterizedTest
+    @EnumSource(Engine.class)
+    void anAppendTheDatabaseCannotKeepTakesTheSeatFromThatConnectionSoItOpensAgain(Engine engine) throws Exception {
+        wire(engine);
+        get(owner.open(HER, 0));
+        ConversationOpened opened = get(owner.openConversation(HER));
+        Rows.Writer writer = new Rows.Writer("t");
+        owner.appendRows(HER, opened.conversation(), written(writer, Rows.Stamp.NONE, said("一")));
+        owner.newConversation(HER, opened.conversation());   // 这个会话 id 已经有了:事务失败
+
+        await(() -> {
+            try {
+                get(owner.state(HER));
+                return false;
+            } catch (Exception noSeatAnyMore) {
+                return noSeatAnyMore.getCause() instanceof RpcException refused && refused.error().code() == SeatErrors.NO_SEAT;
+            }
+        });
+
+        get(owner.open(HER, 0));
+        ConversationOpened again = get(owner.openConversation(HER));
+        assertEquals(opened.conversation(), again.conversation(), "the failed start changed nothing");
+        assertEquals(List.of(said("一")), Rows.replay(again.opening().rows(), again.opening().last()).context(),
+                "the row written before it is in the record she reads back");
+    }
+
+    @ParameterizedTest
+    @EnumSource(Engine.class)
+    void openingAFreshCompanionBeginsHerFirstSessionOnceAndKeepsIt(Engine engine) throws Exception {
+        wire(engine);
+        get(owner.open(HER, 0));
+
+        ConversationOpened first = get(owner.openConversation(HER));
+
+        assertEquals(List.of(), first.opening().rows());
+        assertEquals(first.conversation(), world.conversation(HER));
+        assertEquals(first.conversation(), get(owner.openConversation(HER)).conversation());
     }
 }
