@@ -16,9 +16,18 @@ class UiScaleTest {
     }
 
     @Test
-    void factorIsOursOverTheGames() {
-        assertEquals(1.25f, UiScale.factor(2f), 1e-6f);
-        assertEquals(2.75f / 3f, UiScale.factor(3f), 1e-6f);
-        assertEquals(0.75f, UiScale.factor(4f), 1e-6f);
+    void itGivesWayToTheWindowAStepAtATimeButNotBelowTheGamesOwnScale() {
+        assertEquals(2.5f, UiScale.within(2f, 3.4f), "窗口放得下:用放大的那一档");
+        assertEquals(2.5f, UiScale.within(2f, 2.5f));
+        assertEquals(2.25f, UiScale.within(2f, 2.26f), "放不下:让到放得下的那一档");
+        assertEquals(2f, UiScale.within(2f, 2.1f));
+        assertEquals(2f, UiScale.within(2f, 1.5f), "最低让到游戏自己的:再小点阵字就缺笔画");
+        assertEquals(1f, UiScale.within(1f, 0.6f));
+    }
+
+    @Test
+    void aScaleThatIsAlreadyNoBiggerThanTheGamesStays() {
+        assertEquals(3f, UiScale.within(4f, 2f), "界面尺寸 4:我们的 3 本来就比它小");
+        assertEquals(3.25f, UiScale.within(5f, 1f));
     }
 }

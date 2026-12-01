@@ -20,11 +20,21 @@ class PanelFrameTest {
     }
 
     @Test
+    void aWindowThatCannotHoldTheWholePanelGetsASmallerScaleBeforeASmallerPanel() {
+        // 1280x720、游戏界面 2:2.5 放不下 280 高(720/318 = 2.26),让到 2.25,面板还是整块
+        PanelFrame f = PanelFrame.of(1280, 720, 2f);
+        assertEquals(2.25f, f.scale());
+        assertEquals(426, f.w());
+        assertEquals(280, f.h());
+    }
+
+    @Test
     void smallWindowLeavesTheMargins() {
-        // 640x480、游戏界面 2:我们的缩放 2.5,虚拟尺寸 256x192
+        // 640x480、游戏界面 2:缩放让到底是 2,还放不下整块面板,面板变小;虚拟尺寸 320x240
         PanelFrame f = PanelFrame.of(640, 480, 2f);
-        assertEquals(256 - PanelFrame.MARGIN_X, f.w());
-        assertEquals(192 - PanelFrame.MARGIN_Y, f.h());
+        assertEquals(2f, f.scale());
+        assertEquals(320 - PanelFrame.MARGIN_X, f.w());
+        assertEquals(240 - PanelFrame.MARGIN_Y, f.h());
         assertEquals(PanelFrame.MARGIN_X / 2, f.x());
         assertEquals(PanelFrame.MARGIN_Y / 2, f.y());
     }

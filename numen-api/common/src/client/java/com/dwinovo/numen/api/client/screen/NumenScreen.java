@@ -541,7 +541,7 @@ public final class NumenScreen extends Screen {
         var window = this.minecraft.getWindow();
         float gameScale = (float) window.getGuiScale();
         frame = com.dwinovo.numen.api.client.ui.PanelFrame.of(window.getWidth(), window.getHeight(), gameScale);
-        uiK = com.dwinovo.numen.api.client.ui.UiScale.factor(gameScale);
+        uiK = frame.scale() / gameScale;
         this.width = frame.virtualW();
         this.height = frame.virtualH();
         this.railX = this.left = frame.x();
