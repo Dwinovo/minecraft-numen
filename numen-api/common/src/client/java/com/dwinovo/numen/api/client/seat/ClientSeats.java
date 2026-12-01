@@ -2,6 +2,7 @@ package com.dwinovo.numen.api.client.seat;
 
 import com.dwinovo.numen.api.Constants;
 import com.dwinovo.numen.api.mind.Slot;
+import com.dwinovo.numen.api.client.agent.ClientContacts;
 import com.dwinovo.numen.api.client.agent.NumenRoster;
 import com.dwinovo.numen.api.client.skin.ClientSkins;
 import com.dwinovo.numen.api.client.skin.SkinChoices;
@@ -46,6 +47,7 @@ public final class ClientSeats {
     private record Setup(Map<Slot, String> bindings, SkinChoices.Pick skin) {}
     private static SeatClient client;
     private static ClientServices services;
+    private static ClientContacts contacts;
 
     private ClientSeats() {}
 
@@ -57,6 +59,8 @@ public final class ClientSeats {
         client = new SeatClient(Minecraft.getInstance(), Executors.newVirtualThreadPerTaskExecutor(),
                 message -> NumenNetwork.sendToServer(SeatPayload.frame(Wire.TO_SERVER, message)));
         Minecraft game = Minecraft.getInstance();
+        contacts = new ClientContacts(me, client, game);
+        contacts.start();
         client.onRows((companion, conversation, rows) -> game.execute(() ->
                 com.dwinovo.numen.api.client.agent.ClientCompanions.rows(companion, conversation, rows)));
         services = new ClientServices(me, ClientMachines.get(), client, game, new ClientServices.Game(game::isSameThread,
@@ -96,6 +100,11 @@ public final class ClientSeats {
     /** 这条连接到服务器的座位;还没报到好是 {@code null}。翻页与订阅对话记录(她的主人)走它。 */
     public static SeatClient client() {
         return client;
+    }
+
+    /** 这位玩家的聊天、群与申请(服务端推来的镜像);还没报到好是 {@code null}。 */
+    public static ClientContacts contacts() {
+        return contacts;
     }
 
     /** 这条连接上她们的大脑要用的一切;还没报到好是编程错误。 */
@@ -168,6 +177,8 @@ public final class ClientSeats {
     /** 断线:大脑收掉、座位放掉。 */
     public static void close() {
         if (client != null) {
+            contacts.close();
+            contacts = null;
             services.close();
             client = null;
             services = null;
