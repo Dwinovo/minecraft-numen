@@ -13,7 +13,7 @@ public final class SeatMethods {
 
     /**
      * 坐上她的座位:{@code companion};答复是 {@link Opened}——她此刻的全部状态:代数、目录版本、对话记录要重放的行(没有会话先起一个)、
-     * 队列里的全部条目。只有她的创建者的连接坐得上;每次坐上(含重连)都是整份状态,客户端以它为准。
+     * 队列里的全部条目、记忆的索引(不带正文)。只有她的创建者的连接坐得上;每次坐上(含重连)都是整份状态,客户端以它为准。
      */
     public static final String SEAT_OPEN = "seat/open";
     /** 她能做什么(目录),按注册表现取:{@code companion};答复见 {@code SeatCatalog}。 */
@@ -54,6 +54,20 @@ public final class SeatMethods {
      * 答复是 {@code {seqs}}。存下的条目和服务端自己发的事一样经 {@link #EVENTS_NEW} 回到客户端。只有坐着她座位的连接能存。
      */
     public static final String QUEUE_PUSH = "queue/push";
+    /** 通知:放进一条记忆(整条,同名的换掉):{@code companion}、{@code memory}({@code name}、{@code description}、{@code type}、{@code day}、{@code content})。只有坐着她座位的连接能写。 */
+    public static final String MEMORY_PUT = "memory/put";
+    /** 通知:忘掉一条记忆:{@code companion}、{@code name}。 */
+    public static final String MEMORY_FORGET = "memory/forget";
+    /** 通知:全忘了:{@code companion}。 */
+    public static final String MEMORY_CLEAR = "memory/clear";
+    /** 一条记忆的整条(要正文才问):{@code companion}、{@code name};答复 {@code {memory}},没有这一条是空对象。 */
+    public static final String MEMORY_GET = "memory/get";
+    /** 她全部的记忆,带正文:{@code companion};答复 {@code {memories}}。导出用。 */
+    public static final String MEMORY_ALL = "memory/all";
+    /**
+     * 旧文件里的记忆交上来:{@code companion}、{@code memories}。她在服务端还没有任何记忆才收,有了一条也不收;答复 {@code {taken}} 说收了几条。
+     */
+    public static final String MEMORY_HANDOVER = "memory/handover";
     /** 整份当前对话记录的原文(一行一条 JSON):{@code companion};答复 {@code {text}}。导出记忆用,坐着她座位的连接能读。 */
     public static final String CONVERSATION_READ = "conversation/read";
 

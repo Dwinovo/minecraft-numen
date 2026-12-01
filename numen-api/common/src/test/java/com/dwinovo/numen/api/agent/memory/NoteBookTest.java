@@ -2,13 +2,8 @@ package com.dwinovo.numen.api.agent.memory;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.io.TempDir;
 
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.List;
-import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -19,24 +14,20 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /**
  * 札记本:她写什么就存什么,索引是算出来的。
  *
- * <p>这里守的是三件事——索引行等于 {@code description}、天数由我们盖、模型写的名字
- * 落不到目录外面去。
+ * <p>这里守的是几件事——索引行等于 {@code description}、天数由我们盖、模型写的名字归成同一个键、写进去的东西在背景里交给服务端、
+ * 正文要才取。
  */
 class NoteBookTest {
 
-    @TempDir
-    Path tmp;
-
-    private static final UUID SHE = UUID.randomUUID();
-
     private int day = 12;
 
+    private MemoryShelf shelf;
     private NoteBook notes;
 
     @BeforeEach
     void wire() {
-        notes = new NoteBook(new com.dwinovo.numen.api.home.Home(tmp.resolve(SHE.toString()),
-                com.dwinovo.numen.api.NumenIo.inline("test")), () -> day);
+        shelf = new MemoryShelf();
+        notes = new NoteBook(shelf, () -> day);
     }
 
     @Test
@@ -45,13 +36,15 @@ class NoteBookTest {
         book.write("main-base", "主基地 -340,68,120,门朝东", "world",
                 "门口两个箱子:左边放矿,右边放食物。");
 
-        List<NoteBook.Note> index = notes.index();
+        List<NoteBook.Header> index = notes.index();
         assertEquals(1, index.size());
-        NoteBook.Note n = index.get(0);
+        NoteBook.Header n = index.get(0);
         assertEquals("main-base", n.name());
         assertEquals("主基地 -340,68,120,门朝东", n.description());
         assertEquals("world", n.type());
         assertEquals(12, n.day());
+        assertEquals(List.of("put main-base"), shelf.log, "it went to the server in the background");
+        assertEquals("门口两个箱子:左边放矿,右边放食物。", shelf.held.get("main-base").content());
     }
 
     @Test
@@ -62,8 +55,8 @@ class NoteBookTest {
         book.write("b", "第二条", "lesson", "");
 
         // 新的排在前:索引的顺序要稳定,注入的字节才稳定
-        List<NoteBook.Note> index = book.index();
-        assertEquals(List.of("b", "a"), index.stream().map(NoteBook.Note::name).toList());
+        List<NoteBook.Header> index = book.index();
+        assertEquals(List.of("b", "a"), index.stream().map(NoteBook.Header::name).toList());
         assertEquals(40, index.get(0).day());
         assertEquals(12, index.get(1).day());
     }
@@ -87,22 +80,44 @@ class NoteBookTest {
     }
 
     @Test
-    void recallReadsTheBody() {
+    void recallFetchesTheBodyFromTheServerOnlyForANoteInTheIndex() {
         NoteBook book = notes;
         book.write("swamp", "东边沼泽过不去", "lesson", "试了三次,A* 每次都报无路。");
 
-        assertEquals("试了三次,A* 每次都报无路。", book.read("swamp").content());
-        assertNull(book.read("never-wrote-this"), "没有的条目就是没有,不编一条出来");
+        assertEquals("试了三次,A* 每次都报无路。", book.read("swamp").join().content());
+        assertNull(book.read("never-wrote-this").join(), "没有的条目就是没有,不编一条出来");
     }
 
-    /** 模型写的名字直接当路径用,这是唯一一道闸。 */
+    /** 服务端给的索引一次换进来:之后的读写都以它为底。 */
     @Test
-    void aNameCannotEscapeTheDirectory() {
-        NoteBook book = notes;
-        book.write("../../escaped", "想跑出去", "world", "");
+    void sittingAtTheSeatReplacesTheIndexWithTheServers() {
+        notes.write("old", "旧的", "world", "");
+        int before = notes.revision();
 
-        assertFalse(Files.exists(tmp.resolve("escaped.md")), "不能落到同伴目录外面");
-        assertEquals("escaped", book.index().get(0).name());
+        notes.load(List.of(new NoteBook.Header("served", "服务端的", "lesson", 3)));
+
+        assertEquals(List.of("served"), notes.index().stream().map(NoteBook.Header::name).toList());
+        assertTrue(notes.revision() > before, "the injector re-pastes the index she has now");
+    }
+
+    @Test
+    void adoptingAddsWhatIsNotThereAndLeavesWhatIs() {
+        notes.write("base", "新写的", "world", "");
+
+        notes.adopt(List.of(new NoteBook.Header("base", "旧的说法", "world", 1), new NoteBook.Header("old", "旧的", "world", 1)));
+
+        assertEquals("新写的", notes.find("base").description());
+        assertEquals(2, notes.index().size());
+    }
+
+    /** 名字不论怎么写,同一件事得到同一个键。 */
+    @Test
+    void aNameIsReducedToLettersDigitsAndHyphens() {
+        NoteBook book = notes;
+        book.write("../../Escaped Note", "想跑出去", "world", "");
+
+        assertEquals("escaped-note", book.index().get(0).name());
+        assertEquals("escaped-note", book.find("escaped note").name(), "found by any spelling of it");
     }
 
     @Test
@@ -118,14 +133,14 @@ class NoteBookTest {
                 () -> book.write("x", "  ", "world", "正文写了也没用"));
     }
 
-    /** 索引行按定义是一行:她写成多行,frontmatter 会被截断,整条记忆就读不回来。 */
+    /** 索引行按定义是一行:她写成多行,换行会把索引弄乱。 */
     @Test
     void aMultiLineDescriptionIsFoldedBackOntoOneLine() {
         NoteBook book = notes;
         book.write("base", "主基地\n-340,68,120", "world", "");
 
         assertEquals("主基地 -340,68,120", book.index().get(0).description());
-        assertEquals("主基地 -340,68,120", book.read("base").description(), "落盘后还读得回来");
+        assertEquals("主基地 -340,68,120", shelf.held.get("base").description(), "the server holds the folded line too");
     }
 
     @Test
@@ -156,13 +171,27 @@ class NoteBookTest {
     }
 
     @Test
-    void forgettingRemovesIt() {
+    void forgettingRemovesItHereAndOnTheServer() {
         NoteBook book = notes;
         book.write("base", "主基地", "world", "");
 
         assertTrue(book.forget("base"));
         assertTrue(book.index().isEmpty());
+        assertEquals(List.of("put base", "forget base"), shelf.log);
         assertFalse(book.forget("base"), "已经没了就是没了");
+        assertEquals(2, shelf.log.size(), "forgetting what is not there tells the server nothing");
+    }
+
+    @Test
+    void clearingForgetsEverythingWithOneMessage() {
+        notes.write("a", "一", "world", "");
+        notes.write("b", "二", "world", "");
+
+        notes.clear();
+
+        assertTrue(notes.index().isEmpty());
+        assertEquals(List.of("put a", "put b", "clear"), shelf.log);
+        assertTrue(shelf.held.isEmpty());
     }
 
     @Test
@@ -186,35 +215,5 @@ class NoteBookTest {
         notes.write("base", "主基地", "world", "");
 
         assertEquals(before + 1, injector.revision(), "写在另一处,这一侧也得看得见");
-    }
-
-    /** 主人手改坏的文件不能把整本札记拖垮——读不出索引行的那条跳过,其余照常。 */
-    @Test
-    void aHandEditedFileMissingItsDescriptionIsSkipped() throws Exception {
-        Path dir = tmp.resolve(SHE.toString());
-        Files.createDirectories(dir);
-        Files.writeString(dir.resolve("good.md"), "---\nname: good\ndescription: 读得出来\ntype: world\nday: 3\n---\n\n正文\n",
-                StandardCharsets.UTF_8);
-        Files.writeString(dir.resolve("broken.md"), "---\nname: broken\n---\n\n正文\n",
-                StandardCharsets.UTF_8);
-
-        NoteBook book = notes;   // 第一次要用时才读目录
-
-        assertEquals(List.of("good"), book.index().stream().map(NoteBook.Note::name).toList());
-    }
-
-    /** 写落盘是异步的:执行器还没动手,刚写的也要读得到,而且东西最后落在文件里。 */
-    @Test
-    void whatWasJustWrittenIsReadBackBeforeTheDiskWriteHappens() throws Exception {
-        java.util.List<Runnable> queued = new java.util.ArrayList<>();
-        NoteBook book = new NoteBook(new com.dwinovo.numen.api.home.Home(tmp.resolve(SHE.toString()),
-                new com.dwinovo.numen.api.store.Io(queued::add, e -> { })), () -> day);
-
-        book.write("base", "主基地", "world", "门朝东");
-
-        assertEquals("门朝东", book.read("base").content());
-        assertFalse(Files.exists(tmp.resolve(SHE.toString()).resolve("base.md")), "写还排在车道里");
-        queued.forEach(Runnable::run);
-        assertTrue(Files.exists(tmp.resolve(SHE.toString()).resolve("base.md")));
     }
 }

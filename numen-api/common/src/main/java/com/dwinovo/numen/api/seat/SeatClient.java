@@ -1,6 +1,7 @@
 package com.dwinovo.numen.api.seat;
 
 import com.dwinovo.numen.api.Constants;
+import com.dwinovo.numen.api.agent.memory.NoteBook;
 import com.dwinovo.numen.api.talk.Spoken;
 import com.dwinovo.numen.api.sdk.ClientContext;
 import com.dwinovo.numen.api.sdk.Dispatcher;
@@ -231,6 +232,57 @@ public final class SeatClient {
             o.getAsJsonArray("seqs").forEach(seq -> stored.add(seq.getAsLong()));
             return stored;
         });
+    }
+
+    // ---- 记忆 ----
+
+    /** 放进一条记忆(整条,同名的换掉)。通知,与别的写同一个顺序;不等答复。 */
+    public void putMemory(UUID companion, NoteBook.Note note) {
+        JsonObject params = new JsonObject();
+        params.addProperty("companion", companion.toString());
+        params.add("memory", HerMemory.toJson(note));
+        notifyServer(SeatMethods.MEMORY_PUT, params);
+    }
+
+    /** 忘掉一条记忆。通知。 */
+    public void forgetMemory(UUID companion, String name) {
+        JsonObject params = new JsonObject();
+        params.addProperty("companion", companion.toString());
+        params.addProperty("name", name);
+        notifyServer(SeatMethods.MEMORY_FORGET, params);
+    }
+
+    /** 全忘了。通知。 */
+    public void clearMemory(UUID companion) {
+        JsonObject params = new JsonObject();
+        params.addProperty("companion", companion.toString());
+        notifyServer(SeatMethods.MEMORY_CLEAR, params);
+    }
+
+    /** 一条记忆的整条,带正文;没有这一条完成成 {@code null}。 */
+    public CompletableFuture<NoteBook.Note> getMemory(UUID companion, String name) {
+        JsonObject extra = new JsonObject();
+        extra.addProperty("name", name);
+        return call(SeatMethods.MEMORY_GET, companion, extra)
+                .thenApply(o -> o.has("memory") ? HerMemory.noteOf(o.getAsJsonObject("memory")) : null);
+    }
+
+    /** 她全部的记忆,带正文。 */
+    public CompletableFuture<List<NoteBook.Note>> allMemories(UUID companion) {
+        return call(SeatMethods.MEMORY_ALL, companion, new JsonObject()).thenApply(o -> {
+            List<NoteBook.Note> notes = new java.util.ArrayList<>();
+            o.getAsJsonArray("memories").forEach(m -> notes.add(HerMemory.noteOf(m.getAsJsonObject())));
+            return notes;
+        });
+    }
+
+    /** 旧文件里的记忆交给服务端:她在服务端还没有任何记忆才收。答复收了几条。 */
+    public CompletableFuture<Integer> handoverMemories(UUID companion, List<NoteBook.Note> notes) {
+        JsonObject extra = new JsonObject();
+        com.google.gson.JsonArray array = new com.google.gson.JsonArray();
+        notes.forEach(note -> array.add(HerMemory.toJson(note)));
+        extra.add("memories", array);
+        return call(SeatMethods.MEMORY_HANDOVER, companion, extra).thenApply(o -> o.get("taken").getAsInt());
     }
 
     private static com.google.gson.JsonArray seqs(List<Long> seqs) {

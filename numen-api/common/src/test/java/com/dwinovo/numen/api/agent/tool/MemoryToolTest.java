@@ -5,9 +5,7 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.io.TempDir;
 
-import java.nio.file.Path;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
 
@@ -17,12 +15,9 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * 札记工具,从模型的入口调:记一条、读回它的正文、忘掉它;记下的那一行照旧出现在注入的 {@code <memory>} 里。札记落在临时目录里。
+ * 札记工具,从模型的入口调:记一条、读回它的正文、忘掉它;记下的那一行照旧出现在注入的 {@code <memory>} 里。札记放在内存里的假服务端上。
  */
 class MemoryToolTest {
-
-    @TempDir
-    static Path homes;
 
     private static final UUID HER = UUID.randomUUID();
 
@@ -30,8 +25,7 @@ class MemoryToolTest {
 
     @BeforeAll
     static void books() {
-        notes = new NoteBook(new com.dwinovo.numen.api.home.Home(homes.resolve(HER.toString()),
-                com.dwinovo.numen.api.NumenIo.inline("test")), () -> 7);
+        notes = new NoteBook(new com.dwinovo.numen.api.agent.memory.MemoryShelf(), () -> 7);
     }
 
     /** 她的札记在手的锚点;技能这里用不上。 */
@@ -88,7 +82,7 @@ class MemoryToolTest {
         assertTrue(read.get("message").getAsString().contains("door faces east"), read.toString());
 
         assertTrue(call("{\"command\": \"forget\", \"name\": \"main-base\"}").get("success").getAsBoolean());
-        assertNull(notes.read("main-base"));
+        assertNull(notes.find("main-base"));
         JsonObject gone = call("{\"command\": \"recall\", \"name\": \"main-base\"}");
         assertFalse(gone.get("success").getAsBoolean());
         assertTrue(gone.get("message").getAsString().startsWith("no note named main-base"), gone.toString());
@@ -112,6 +106,6 @@ class MemoryToolTest {
                 + "\"type\": \"todo\"}");
         assertFalse(wrote.get("success").getAsBoolean());
         assertTrue(wrote.get("message").getAsString().contains("owner, world, lesson"), wrote.toString());
-        assertNull(notes.read("chores"));
+        assertNull(notes.find("chores"));
     }
 }

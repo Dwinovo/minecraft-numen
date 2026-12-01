@@ -146,6 +146,9 @@ public final class LibraryDesk {
         if (PROVIDER_CHECK.equals(kind)) {
             return check(owner, op, body);
         }
+        if (NOTE.equals(kind) && LIST.equals(op)) {
+            return note(owner, body);
+        }
         Done done = switch (kind) {
             case PERSONA -> contentLibrary(PersonaLibrary.KIND, op, body,
                     b -> required(b, "text", "a persona needs a text"));
@@ -235,19 +238,27 @@ public final class LibraryDesk {
             case CATALOG -> out.add(ProviderForm.answer(catalog, ask));
             case PREFS -> out.add(sources.prefs().toJson());
             case NOTES -> sources.brains().forEach(brain -> brain.notes().index()
-                    .forEach(note -> out.add(noteRow(brain.companion(), note, false))));
+                    .forEach(note -> out.add(noteRow(brain.companion(), note, null))));
             case SCHEDULES -> sources.brains().forEach(brain -> brain.schedules()
                     .forEach(schedule -> out.add(scheduleRow(brain.companion(), schedule))));
-            case NOTE -> {
-                UUID companion = ownedCompanion(owner, ask);
-                NoteBook.Note note = companion == null ? null : brain(companion).notes().read(string(ask, "name"));
-                if (note != null) {
-                    out.add(noteRow(companion, note, true));
-                }
-            }
             default -> { }
         }
         return out.toString();
+    }
+
+    /** 一条札记的正文:在服务端,所以整表晚一会儿再作为这一次请求的答复送出去;先送的是空表。 */
+    private Result note(UUID owner, JsonObject ask) {
+        UUID companion = ownedCompanion(owner, ask);
+        if (companion == null) {
+            return new Result("[]", null);
+        }
+        return new Result("[]", null, brain(companion).notes().read(string(ask, "name")).thenApply(note -> {
+            JsonArray out = new JsonArray();
+            if (note != null) {
+                out.add(noteRow(companion, note.header(), note.content()));
+            }
+            return out.toString();
+        }));
     }
 
     private static JsonObject scheduleRow(UUID companion, OwnerSchedules.Schedule s) {
@@ -259,16 +270,16 @@ public final class LibraryDesk {
         return o;
     }
 
-    /** 一条札记的一行:索引那几项,{@code full} 时再带全文。 */
-    private static JsonObject noteRow(UUID companion, NoteBook.Note note, boolean full) {
+    /** 一条札记的一行:索引那几项,{@code content} 不是 {@code null} 时再带全文。 */
+    private static JsonObject noteRow(UUID companion, NoteBook.Header note, String content) {
         JsonObject o = new JsonObject();
         o.addProperty("companion", companion.toString());
         o.addProperty("name", note.name());
         o.addProperty("description", note.description());
         o.addProperty("type", note.type());
         o.addProperty("day", note.day());
-        if (full) {
-            o.addProperty("content", note.content());
+        if (content != null) {
+            o.addProperty("content", content);
         }
         return o;
     }
@@ -306,14 +317,14 @@ public final class LibraryDesk {
         java.util.Optional<LoopHost> loop = java.util.Optional.ofNullable(brain(companion));
         String name = string(body, "name");
         if (DELETE.equals(op)) {
-            NoteBook.Note gone = book.read(name);
+            NoteBook.Header gone = book.find(name);
             if (gone == null || !book.forget(name)) {
                 return Done.problem("no such note");
             }
             loop.ifPresent(l -> l.ownerForgotNote(gone));
             return Done.ok();
         }
-        boolean replaced = name != null && book.read(name) != null;
+        boolean replaced = name != null && book.find(name) != null;
         NoteBook.Note note;
         try {
             note = book.write(name, string(body, "description"), NoteBook.typeOrDefault(string(body, "type")),

@@ -12,7 +12,7 @@ import java.util.stream.Collectors;
 
 /**
  * 她自己的札记,照 Anthropic 的 memory 工具:一个工具,{@code command} 说这一次做哪件事——记一条、读一条的正文、忘掉一条。札记本
- * ({@link NoteBook})落在主人客户端,管的是大脑自己的事、不碰世界,所以是工具而不是 Lua API;工具当场在主人客户端答,外接大脑(MCP)
+ * ({@link NoteBook})落在服务端,管的是大脑自己的事、不碰世界,所以是工具而不是 Lua API;工具当场在主人客户端答,外接大脑(MCP)
  * 经 {@code ToolRegistry} 拿到的是同一个工具。札记的索引照旧每轮作为 {@code <memory>} 注入;记什么、不记什么写在系统提示的
  * {@code # Memory} 一节里,这里只讲参数怎么填——同一份说明不写两处。
  *
@@ -82,19 +82,17 @@ public final class MemoryTool implements NumenTool {
         JsonObject args = call.args();
         NoteBook notes = call.ctx().notes();
         String command = text(args, "command");
-        String result;
         try {
-            result = switch (command == null ? "" : command) {
-                case REMEMBER -> remember(notes, args);
-                case RECALL -> recall(notes, args);
-                case FORGET -> forget(notes, args);
+            switch (command == null ? "" : command) {
+                case REMEMBER -> call.complete(remember(notes, args));
+                case RECALL -> recall(notes, args, call);
+                case FORGET -> call.complete(forget(notes, args));
                 default -> throw new IllegalArgumentException("command is remember, recall or forget; got "
                         + (command == null ? "nothing" : "\"" + command + "\""));
-            };
+            }
         } catch (IllegalArgumentException bad) {
-            result = ToolOutcome.failure(bad.getMessage());
+            call.complete(ToolOutcome.failure(bad.getMessage()));
         }
-        call.complete(result);
     }
 
     /**
@@ -110,21 +108,31 @@ public final class MemoryTool implements NumenTool {
                 : "remembered " + note.name() + "; you keep " + count + " notes");
     }
 
-    /** 读一条的正文,按输出预算一页一页给。没有这条就把有的名字列出来——她记的名字自己最清楚,别让她瞎猜。 */
-    private static String recall(NoteBook book, JsonObject args) {
+    /**
+     * 读一条的正文,按输出预算一页一页给。没有这条就把有的名字列出来——她记的名字自己最清楚,别让她瞎猜。
+     * 正文在服务端,所以结果在它到了的那一刻才交。
+     */
+    private static void recall(NoteBook book, JsonObject args, ToolCall call) {
         if (text(args, "name") == null) {
             String index = book.formatXml();   // 不点名:交回索引——外部连进来的大脑没有每轮注入的那一份
-            return ToolOutcome.success(index.isEmpty() ? "(you have no notes)" : index);
+            call.complete(ToolOutcome.success(index.isEmpty() ? "(you have no notes)" : index));
+            return;
         }
         String name = required(args, "name");
-        NoteBook.Note note = book.read(name);
-        if (note == null) {
-            return missing(book, name);
-        }
         JsonElement page = args.get("page");
-        String body = new Listing(List.of(note.content().split("\n", -1)))
-                .page(page == null || page.isJsonNull() ? 1 : page.getAsInt());
-        return ToolOutcome.success(note.name() + " (written on day " + note.day() + "):\n" + body);
+        book.read(name).whenComplete((note, failed) -> {
+            if (failed != null) {
+                Throwable cause = failed instanceof java.util.concurrent.CompletionException && failed.getCause() != null
+                        ? failed.getCause() : failed;
+                call.complete(ToolOutcome.failure("could not read the note: " + cause.getMessage()));
+            } else if (note == null) {
+                call.complete(missing(book, name));
+            } else {
+                String body = new Listing(List.of(note.content().split("\n", -1)))
+                        .page(page == null || page.isJsonNull() ? 1 : page.getAsInt());
+                call.complete(ToolOutcome.success(note.name() + " (written on day " + note.day() + "):\n" + body));
+            }
+        });
     }
 
     /** 忘掉一条。整理是她自己的事,我们不替她删,也不替她留。 */
@@ -134,7 +142,7 @@ public final class MemoryTool implements NumenTool {
     }
 
     private static String missing(NoteBook book, String name) {
-        String known = book.index().stream().map(NoteBook.Note::name).collect(Collectors.joining(", "));
+        String known = book.index().stream().map(NoteBook.Header::name).collect(Collectors.joining(", "));
         return ToolOutcome.failure("no note named " + name + "; your notes are: "
                 + (known.isEmpty() ? "(none)" : known));
     }

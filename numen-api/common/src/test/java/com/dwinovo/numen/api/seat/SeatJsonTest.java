@@ -61,7 +61,8 @@ class SeatJsonTest {
     void openedComesBackEqual() {
         SeatEvent queued = SeatEvent.of(HER, 1, new EventQueue.Entry("task_finished", "t", 9L, true), 12, 6000).withSeq(3);
         Opened opened = new Opened(2, "abc", new ConversationOpened(java.util.UUID.fromString("00000000-0000-0000-0000-0000000000d1"),
-                new com.dwinovo.numen.api.agent.llm.Rows.Opening(List.of(), null, List.of())), List.of(queued));
+                new com.dwinovo.numen.api.agent.llm.Rows.Opening(List.of(), null, List.of())), List.of(queued),
+                List.of(new com.dwinovo.numen.api.agent.memory.NoteBook.Header("farm", "hook", "world", 4)));
         assertEquals(opened, Opened.fromJson(opened.toJson()));
     }
 

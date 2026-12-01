@@ -2,6 +2,7 @@ package com.dwinovo.numen.api.seat;
 
 import com.dwinovo.numen.api.agent.inbox.EventQueue;
 import com.dwinovo.numen.api.agent.inbox.EventTypes;
+import com.dwinovo.numen.api.agent.memory.NoteBook;
 import com.dwinovo.numen.api.talk.Spoken;
 import com.dwinovo.numen.api.Constants;
 import com.dwinovo.numen.api.sdk.ApiSearch;
@@ -73,6 +74,15 @@ final class SeatConnection {
         peer.onNotification(SeatMethods.RUN_STARTED, this::runStarted);
         peer.onNotification(SeatMethods.RUN_ENDED, this::runEnded);
         peer.onNotification(SeatMethods.QUEUE_CONSUME, this::consume);
+        peer.onNotification(SeatMethods.MEMORY_PUT, params -> memory(params, "put a memory", (seat, p) ->
+                seat.putMemory(this, HerMemory.noteOf(p.getAsJsonObject("memory")))));
+        peer.onNotification(SeatMethods.MEMORY_FORGET, params -> memory(params, "forgot a memory of", (seat, p) ->
+                seat.forgetMemory(this, p.get("name").getAsString())));
+        peer.onNotification(SeatMethods.MEMORY_CLEAR, params -> memory(params, "cleared the memories of", (seat, p) ->
+                seat.clearMemory(this)));
+        peer.onRequest(SeatMethods.MEMORY_GET, this::getMemory);
+        peer.onRequest(SeatMethods.MEMORY_ALL, this::allMemories);
+        peer.onRequest(SeatMethods.MEMORY_HANDOVER, this::handoverMemories);
         peer.onRequest(SeatMethods.QUEUE_PUSH, this::pushQueue);
     }
 
@@ -217,6 +227,44 @@ final class SeatConnection {
         } catch (RuntimeException unreadable) {
             Constants.LOG.warn("[numen-seat] dropped an unreadable queue consumption from {}: {}", player, unreadable.toString());
         }
+    }
+
+    /** 客户端改了她的记忆:通知在收到它的线程上按顺序处理。 */
+    private void memory(JsonObject params, String what, java.util.function.BiConsumer<Seat, JsonObject> change) {
+        UUID companion = seatedCompanion(params, what);
+        if (companion == null) {
+            return;
+        }
+        try {
+            change.accept(opened.get(companion), params);
+        } catch (RuntimeException unreadable) {
+            Constants.LOG.warn("[numen-seat] dropped an unreadable memory change from {}: {}", player, unreadable.toString());
+        }
+    }
+
+    private JsonElement getMemory(RpcPeer.Incoming in) throws Exception {
+        NoteBook.Note note = seat(in).getMemory(Params.string(in.params(), "name")).get();
+        JsonObject answer = new JsonObject();
+        if (note != null) {
+            answer.add("memory", HerMemory.toJson(note));
+        }
+        return answer;
+    }
+
+    private JsonElement allMemories(RpcPeer.Incoming in) throws Exception {
+        com.google.gson.JsonArray all = new com.google.gson.JsonArray();
+        seat(in).allMemories().get().forEach(note -> all.add(HerMemory.toJson(note)));
+        JsonObject answer = new JsonObject();
+        answer.add("memories", all);
+        return answer;
+    }
+
+    private JsonElement handoverMemories(RpcPeer.Incoming in) throws Exception {
+        List<NoteBook.Note> notes = new ArrayList<>();
+        in.params().getAsJsonArray("memories").forEach(m -> notes.add(HerMemory.noteOf(m.getAsJsonObject())));
+        JsonObject answer = new JsonObject();
+        answer.addProperty("taken", seat(in).handoverMemories(this, notes).get());
+        return answer;
     }
 
     /** 请求或通知里 {@code consumed} 写的队列编号;没写是空。 */

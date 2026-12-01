@@ -5,6 +5,7 @@ import com.dwinovo.numen.api.program.ProgramRunner;
 import com.dwinovo.numen.api.script.Modules;
 import com.dwinovo.numen.api.db.Database;
 import com.dwinovo.numen.api.db.Engine;
+import com.dwinovo.numen.api.records.MemoryBook;
 import com.dwinovo.numen.api.records.QueueBook;
 import com.dwinovo.numen.api.records.StreamBook;
 import com.google.gson.JsonObject;
@@ -61,7 +62,7 @@ final class StubSeatWorld implements SeatWorld {
 
     private void open() {
         try {
-            database = Database.open(engine.backend(dir), List.of(StreamBook.schema(tx -> { }), QueueBook.SCHEMA),
+            database = Database.open(engine.backend(dir), List.of(StreamBook.schema(tx -> { }), QueueBook.SCHEMA, MemoryBook.SCHEMA),
                     Executors.newVirtualThreadPerTaskExecutor()).get(10, TimeUnit.SECONDS);
         } catch (Exception e) {
             throw new IllegalStateException("cannot open the test database", e);

@@ -13,11 +13,14 @@ import java.util.List;
  * @param catalog      此刻的目录版本;和手里的不同就再取一次
  * @param conversation 她当前的会话与对话记录要重放的行({@link ConversationOpened})
  * @param queue        她队列里的全部事件,按编号;客户端的队列以它为准
+ * @param memory       她记忆的索引,不带正文;客户端的索引以它为准
  */
-public record Opened(long generation, String catalog, ConversationOpened conversation, List<SeatEvent> queue) {
+public record Opened(long generation, String catalog, ConversationOpened conversation, List<SeatEvent> queue,
+                     List<com.dwinovo.numen.api.agent.memory.NoteBook.Header> memory) {
 
     public Opened {
         queue = List.copyOf(queue);
+        memory = List.copyOf(memory);
     }
 
     JsonObject toJson() {
@@ -28,13 +31,18 @@ public record Opened(long generation, String catalog, ConversationOpened convers
         JsonArray events = new JsonArray();
         queue.forEach(event -> events.add(event.toJson()));
         o.add("queue", events);
+        JsonArray index = new JsonArray();
+        memory.forEach(header -> index.add(HerMemory.headerJson(header)));
+        o.add("memory", index);
         return o;
     }
 
     static Opened fromJson(JsonObject o) {
         List<SeatEvent> events = new ArrayList<>();
         o.getAsJsonArray("queue").forEach(e -> events.add(SeatEvent.fromJson(e.getAsJsonObject())));
+        List<com.dwinovo.numen.api.agent.memory.NoteBook.Header> index = new ArrayList<>();
+        o.getAsJsonArray("memory").forEach(h -> index.add(HerMemory.headerOf(h.getAsJsonObject())));
         return new Opened(o.get("generation").getAsLong(), o.get("catalog").getAsString(),
-                ConversationOpened.fromJson(o.getAsJsonObject("conversation")), events);
+                ConversationOpened.fromJson(o.getAsJsonObject("conversation")), events, index);
     }
 }

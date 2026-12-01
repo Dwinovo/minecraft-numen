@@ -2,6 +2,7 @@ package com.dwinovo.numen.api.seat;
 
 import com.dwinovo.numen.api.Constants;
 import com.dwinovo.numen.api.agent.inbox.EventQueue;
+import com.dwinovo.numen.api.agent.memory.NoteBook;
 import com.dwinovo.numen.api.agent.loop.Program;
 import com.dwinovo.numen.api.script.Modules;
 import com.dwinovo.numen.api.event.NumenEvents;
@@ -67,7 +68,7 @@ final class Seat {
     }
 
     /**
-     * 连接坐上座位:一个事务里读出她此刻的全部状态(对话记录要重放的行、队列里的全部条目;没有会话先起一个),座位在同一条车道上交到这条连接手里,
+     * 连接坐上座位:一个事务里读出她此刻的全部状态(对话记录要重放的行、队列里的全部条目、记忆的索引;没有会话先起一个),座位在同一条车道上交到这条连接手里,
      * 所以快照之后存下的事件都会发给它,快照里的不会再发。原来坐着别的连接的,它先下座(它起的程序切断)。
      */
     CompletableFuture<Opened> attach(SeatConnection connection) {
@@ -75,8 +76,9 @@ final class Seat {
         return seats.world().database().write(tx -> {
             ConversationOpened record = HerRecord.open(tx, companion, System.currentTimeMillis());
             List<SeatEvent> queue = HerQueue.snapshot(tx, companion);
+            List<NoteBook.Header> memory = HerMemory.index(tx, companion);
             tx.afterCommit(() -> take(connection, version));
-            return new Opened(seats.generation(companion), version, record, queue);
+            return new Opened(seats.generation(companion), version, record, queue, memory);
         });
     }
 
@@ -213,6 +215,53 @@ final class Seat {
                 seats.generation(companion), entry, seats.world().gameTime(), seats.world().dayTime())).toList());
         return seats.store(companion, events).thenApply(pushed -> pushed.stream()
                 .flatMap(p -> p.stored().stream()).map(SeatEvent::seq).toList());
+    }
+
+    // ---- 记忆 ----
+
+    /** 这条连接放进一条记忆。失败同 {@link #append}:记下原因、这条连接被请下座位,重新坐上来读到的才是服务端的现状。 */
+    void putMemory(SeatConnection by, NoteBook.Note note) {
+        writeMemory(by, "put a memory", tx -> HerMemory.put(tx, companion, note, System.currentTimeMillis()));
+    }
+
+    void forgetMemory(SeatConnection by, String name) {
+        writeMemory(by, "forget a memory", tx -> HerMemory.forget(tx, companion, name));
+    }
+
+    void clearMemory(SeatConnection by) {
+        writeMemory(by, "clear her memories", tx -> HerMemory.clear(tx, companion));
+    }
+
+    private void writeMemory(SeatConnection by, String what, java.util.function.Consumer<com.dwinovo.numen.api.db.Tx> change) {
+        if (!holds(by, "changed the memories of")) {
+            return;
+        }
+        database().write(tx -> {
+            change.accept(tx);
+            return null;
+        }).whenComplete((done, failed) -> {
+            if (failed != null) {
+                lose(by, what, failed);
+            }
+        });
+    }
+
+    /** 一条记忆的整条;没有这一条是 {@code null}。 */
+    CompletableFuture<NoteBook.Note> getMemory(String name) {
+        return database().read(reads -> HerMemory.get(reads, companion, name).orElse(null));
+    }
+
+    /** 她全部的记忆,带正文。 */
+    CompletableFuture<List<NoteBook.Note>> allMemories() {
+        return database().read(reads -> HerMemory.all(reads, companion));
+    }
+
+    /** 旧文件里的记忆交上来,她在服务端一条记忆也没有才收;答复收了几条。 */
+    CompletableFuture<Integer> handoverMemories(SeatConnection by, List<NoteBook.Note> notes) {
+        if (!holds(by, "handed over memories of")) {
+            return CompletableFuture.failedFuture(SeatErrors.noSeat(companion));
+        }
+        return database().write(tx -> HerMemory.handover(tx, companion, notes, System.currentTimeMillis()));
     }
 
     /** 当前对话记录的原文,一行一条 JSON。 */

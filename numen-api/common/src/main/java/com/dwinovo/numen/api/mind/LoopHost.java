@@ -25,6 +25,7 @@ import com.dwinovo.numen.api.agent.loop.ModelRequest;
 import com.dwinovo.numen.api.agent.loop.Phase;
 import com.dwinovo.numen.api.agent.loop.Program;
 import com.dwinovo.numen.api.agent.memory.Compactor;
+import com.dwinovo.numen.api.agent.memory.LegacyNotes;
 import com.dwinovo.numen.api.agent.memory.NoteBook;
 import com.dwinovo.numen.api.agent.provider.AssistantTurn;
 import com.dwinovo.numen.api.agent.provider.LlmToolCall;
@@ -120,7 +121,6 @@ public final class LoopHost implements ClientContext {
 
     private static final String STATS = "stats.json";
     private static final String SCHEDULES = "schedules.json";
-    private static final String MEMORY = "memory";
 
     private final Parts parts;
     private final UUID companion;
@@ -204,7 +204,27 @@ public final class LoopHost implements ClientContext {
                 parts.seat().consume(companion, seqs);
             }
         }));
-        this.notes = new NoteBook(new Home(home.file(MEMORY), home.io()), () -> (int) (clock.dayTime / 24000L));
+        this.notes = new NoteBook(new NoteBook.Shelf() {
+            @Override
+            public void put(NoteBook.Note note) {
+                parts.seat().putMemory(companion, note);
+            }
+
+            @Override
+            public void forget(String name) {
+                parts.seat().forgetMemory(companion, name);
+            }
+
+            @Override
+            public void clear() {
+                parts.seat().clearMemory(companion);
+            }
+
+            @Override
+            public CompletableFuture<NoteBook.Note> get(String name) {
+                return parts.seat().getMemory(companion, name);
+            }
+        }, () -> (int) (clock.dayTime / 24000L));
         this.memory = new MemoryPreamble(notes);
         this.queue = new EventQueue();
         this.bindingDoc = new JsonDoc(home.file(Bindings.FILE), Bindings.FORMAT, home.io());
@@ -342,12 +362,39 @@ public final class LoopHost implements ClientContext {
         goals.restore(goal == null ? null : GoalState.restored(goal));
         opened.queue().forEach(event -> clock.set(event.gameTime(), event.dayTime()));
         queue.reset(opened.queue().stream().map(SeatEvent::entry).toList());
+        notes.load(opened.memory());
+        if (opened.memory().isEmpty()) {
+            handOverOldNotes();
+        }
         if (!replay.context().isEmpty()) {
             Constants.LOG.info("[numen-mind#{}] restored {} msg(s) of the conversation {}", companion, replay.context().size(),
                     conversation);
         }
         seated = true;
         Constants.LOG.info("[numen-mind#{}] seated at generation {} with {} queued", companion, generation, queue.size());
+    }
+
+    /**
+     * 服务端还没有她的记忆、而她的家里有旧的札记文件(记忆还在主人电脑上的时候写的):交给服务端一次。服务端答复了(收下了,或它已经有了
+     * 她后来写的、一条不收)就把旧目录改名,以后清空了记忆也不会被旧文件翻回来。旧文件不删。
+     */
+    private void handOverOldNotes() {
+        java.nio.file.Path dir = parts.home().file(LegacyNotes.DIRECTORY);
+        List<NoteBook.Note> old = LegacyNotes.read(dir);
+        if (old.isEmpty()) {
+            return;
+        }
+        parts.seat().handoverMemories(companion, old).whenComplete((taken, failed) -> parts.main().execute(() -> {
+            if (failed != null) {
+                Constants.LOG.warn("[numen-mind#{}] could not hand her old notes to the server: {}", companion, failed.toString());
+                return;
+            }
+            LegacyNotes.handedOver(dir);
+            if (taken > 0) {
+                notes.adopt(old.stream().map(NoteBook.Note::header).toList());
+            }
+            Constants.LOG.info("[numen-mind#{}] handed {} old note(s) to the server", companion, taken);
+        }));
     }
 
     /** 目录变了,新的到手。 */
@@ -767,13 +814,13 @@ public final class LoopHost implements ClientContext {
 
     /** 她的对话记录(向服务端要,一行一条 JSON)与札记打成的 zip。札记在她的写车道上读,所以排在前面已交的写之后。 */
     public CompletableFuture<byte[]> exportMemory() {
-        return parts.seat().readConversation(companion).thenCompose(conversationText -> read(() -> {
+        return parts.seat().readConversation(companion).thenCombine(parts.seat().allMemories(companion), (conversationText, all) -> {
             try {
-                return MemoryExport.zip(parts.home().dir(), conversationText);
+                return MemoryExport.zip(conversationText, all);
             } catch (java.io.IOException e) {
                 throw new java.io.UncheckedIOException(e);
             }
-        }));
+        });
     }
 
     /**
@@ -792,9 +839,7 @@ public final class LoopHost implements ClientContext {
             return problem;
         }
         goals.clear(null);
-        for (NoteBook.Note note : notes.index()) {
-            notes.forget(note.name());
-        }
+        notes.clear();
         requestClearContext();   // 上下文走清空的控制条目:清空就是换一个新的会话
         tell(WIPED_NOTICE);
         Constants.LOG.info("[numen-mind#{}] memory wiped by the owner", companion);
@@ -815,7 +860,7 @@ public final class LoopHost implements ClientContext {
     }
 
     /** 主人删了她一条札记:告诉她,她不该再把它写回去。 */
-    public void ownerForgotNote(NoteBook.Note note) {
+    public void ownerForgotNote(NoteBook.Header note) {
         tell("Your owner deleted your note " + note.name() + " (" + note.description()
                 + "). It is their decision; do not write it back.");
         Constants.LOG.info("[numen-mind#{}] the owner deleted the note {}", companion, note.name());
