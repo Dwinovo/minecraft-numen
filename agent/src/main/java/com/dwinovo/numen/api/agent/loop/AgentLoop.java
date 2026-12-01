@@ -109,8 +109,18 @@ public final class AgentLoop {
     // ---- 输入 ----
 
     /**
-     * 收一批输入。整批先入队、再推进一次:离线补发的条目一次到达,逐条推进的话第一条急件就开了 run,
-     * 只带走已经到的那几条。
+     * 给她一批输入:交给宿主存进服务端的队列({@link HostPort#send}),存下之后它们和服务端自己发来的事一样从 {@link #arrived} 回来。
+     * 没有时间戳的盖上此刻。
+     */
+    public void produce(List<EventQueue.Entry> entries) {
+        long now = host.now();
+        host.send(entries.stream().map(e -> e.ts() > 0 ? e : new EventQueue.Entry(e.type(), e.text(), now, e.urgent(),
+                e.result(), e.seq(), e.speaker())).toList());
+    }
+
+    /**
+     * 服务端队列里的一批输入到了(世界上的事、别人的话,或她自己交给 {@link #produce} 的)。整批先入队、再推进一次:离线补发的条目一次到达,
+     * 逐条推进的话第一条急件就开了 run,只带走已经到的那几条。
      *
      * <p>一批工具调用还没结算时,入了队的每一条都转给工具口({@link ToolPort#arrived}),带着队列的急件规则算出的急不急:
      * 一段程序在服务端跑着,急件让它停在调用之间。她派的活的收尾在服务端就交给了等它的程序(写进回执),不会作为一条输入到这里。
@@ -118,7 +128,7 @@ public final class AgentLoop {
      * <p>来自主人的插话解开 {@link Hold.Release#OWNER_SPOKE} 那几种停牌,急件解开 FAILED。死着、外接驾驶时也照收:
      * 条目盖着真实时间戳,之后模型看得出哪些是那期间发生的。
      */
-    public void push(List<EventQueue.Entry> entries) {
+    public void arrived(List<EventQueue.Entry> entries) {
         long now = host.now();
         boolean ownerSpoke = false;
         boolean urgent = false;
@@ -127,7 +137,8 @@ public final class AgentLoop {
             if (e.text() == null || e.text().isBlank()) {
                 continue;
             }
-            boolean asUrgent = inbox.push(e.type(), e.text(), e.ts() > 0 ? e.ts() : now, e.urgent(), null, e.speaker());
+            boolean asUrgent = inbox.accept(e.ts() > 0 ? e : new EventQueue.Entry(e.type(), e.text(), now, e.urgent(),
+                    e.result(), e.seq(), e.speaker()));
             AiLog.LOG.info("[numen-entity#{}] queued {}{} ({} chars)", name, e.type(), asUrgent ? " URGENT" : "",
                     e.text().length());
             queued.add(new Queued(e, asUrgent));
@@ -342,7 +353,7 @@ public final class AgentLoop {
             compact(true, "", () -> callModel(answerDue));
             return;
         }
-        inject(inbox.takeForCall(answerDue, host.now(), host.dayTime()));
+        inject(inbox.takeForCall(answerDue));
         run.phase = Phase.MODEL;
         ModelRequest request = model.turnRequest(run.id, ++run.turnNo);
         transcript.incrementTurn();
@@ -365,6 +376,11 @@ public final class AgentLoop {
      * 元信息的条目({@link EventTypes.Type#meta})各自一条元信息的 user 消息,排在它们后面。
      */
     private void inject(List<EventQueue.Entry> batch) {
+        // 取走的条目随这几行一起交回队列所在的地方:行写进了记录,条目才算消化;一行也没写(渲染出来是空的)条目照样离开队列
+        transcript.consuming(EventQueue.seqsOf(batch), () -> write(batch));
+    }
+
+    private void write(List<EventQueue.Entry> batch) {
         List<EventQueue.Entry> told = batch.stream().filter(e -> !EventTypes.get(e.type()).meta()).toList();
         List<EventQueue.Entry> meta = batch.stream().filter(e -> EventTypes.get(e.type()).meta())
                 .sorted(java.util.Comparator.comparingLong(EventQueue.Entry::ts)).toList();
@@ -541,12 +557,17 @@ public final class AgentLoop {
         if (clears) {
             // 排在清空前面、没叫醒她的旁听是她在清空之前听见的,属于被清掉的那段上下文,一并清掉;要她回应的条目
             // 留着,清完进新的上下文。整理不丢:它只把历史换成摘要,排着的条目还没进历史,照旧跟下一次调用走。
-            int heard = inbox.discardQuietAhead();
-            AiLog.LOG.info("[numen-entity#{}] clearing the context: its turn came ({} heard but not yet delivered are cleared with it)", name, heard);
-            memory.clear();
+            List<EventQueue.Entry> heard = inbox.discardQuietAhead();
+            AiLog.LOG.info("[numen-entity#{}] clearing the context: its turn came ({} heard but not yet delivered are cleared with it)", name, heard.size());
+            // 清空命令与被清掉的旁听随换新会话那一下一起离开队列
+            transcript.consuming(EventQueue.seqsOf(java.util.stream.Stream.concat(controls.stream(), heard.stream()).toList()),
+                    memory::clear);
             emit(new LoopEvent.TranscriptBoundary(LoopEvent.Boundary.CLEAR));
             return true;   // 排在清空后面的话,推进的下一步里进全新的上下文
         }
+        // 整理的命令在这里就离开队列,边界与摘要两行要等一次模型调用之后才写:两者不在同一次落库里。
+        // 整理没成(调用失败、被切断)命令也不留着:自动整理在上下文满了时还会再来,按了没成的话主人再按一次。
+        transcript.consumed(EventQueue.seqsOf(controls));
         AiLog.LOG.info("[numen-entity#{}] compacting memory: its turn came, starting", name);
         run = new Run(++lastRunId, true, false, false);
         // 连着按的几次整理算一次,各次附的关注点都留着
@@ -672,7 +693,8 @@ public final class AgentLoop {
                 emit(new LoopEvent.RunEnded(cut.id, new RunEnd.Halted(reason)));
             }
         }
-        int cleared = reason.clearsInterrupted() ? inbox.clearInterrupted() : 0;
+        List<EventQueue.Entry> cleared = reason.clearsInterrupted() ? inbox.clearInterrupted() : List.of();
+        transcript.consumed(EventQueue.seqsOf(cleared));
         if (reason.enters() == Hold.DEAD) {
             dead = true;
         } else if (reason.enters() != null) {
@@ -681,7 +703,7 @@ public final class AgentLoop {
         }
         AiLog.LOG.info("[numen-entity#{}] halt {}{} (phase={}, abandoned calls={}, cleared queued={}, left={})",
                 name, reason, detail == null ? "" : " (" + detail + ")",
-                cut == null ? "idle" : cut.phase, abandoned.size(), cleared, inbox.size());
+                cut == null ? "idle" : cut.phase, abandoned.size(), cleared.size(), inbox.size());
         emit(new LoopEvent.Halted(reason));
         announceHold();
         if (cutAside != null) {

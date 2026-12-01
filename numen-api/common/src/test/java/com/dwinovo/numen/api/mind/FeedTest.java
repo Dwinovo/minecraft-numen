@@ -24,7 +24,7 @@ class FeedTest {
 
     private static final CompanionState STATE = new CompanionState(Phase.MODEL, Hold.BLOCKED,
             Cause.of(Cause.NO_KEY, "我的档案"), true, new LoopStatus.Doing("plugin.activity.dig", List.of("64")), 0.5,
-            List.of(new EventQueue.Preview("a1b2", "query", "<query>去挖矿</query>")), "numen.loop.compacting", null,
+            List.of(new EventQueue.Preview(1L, "query", "<query>去挖矿</query>")), "numen.loop.compacting", null,
             goal(), 1200, new Usage(1, 2, 3, 4), new Usage(5, 6, 7, 8), 9000, 2, 41, 128000,
             Map.of(Slot.PERSONA, EntryId.mine("p1"), Slot.PROVIDER, EntryId.mine("prov1"),
                     Slot.VOICE, new EntryId("numen", "v1")),
@@ -55,7 +55,7 @@ class FeedTest {
         List<Feed> events = List.of(new Feed.TurnStart(true), new Feed.Delta("你", "想"), new Feed.Replied("你好", true),
                 new Feed.TurnCut(), new Feed.Halted(), new Feed.Failed(Cause.of(Cause.NETWORK)),
                 new Feed.Blocked(Cause.of(Cause.UNBOUND)),
-                new Feed.Pending(List.of(new EventQueue.Preview("x", "compact", "numen.loop.compact"))),
+                new Feed.Pending(List.of(new EventQueue.Preview(2L, "compact", "numen.loop.compact"))),
                 new Feed.Status(STATE));
 
         List<Feed> back = Feed.listFromJson(JsonParser.parseString(Feed.toJson(events).toString()).getAsJsonArray());

@@ -140,9 +140,8 @@ class LoopHostTest {
         host.bind(com.dwinovo.numen.api.mind.Slot.PERSONA,
                 new com.dwinovo.numen.api.library.EntryId("my", "test"));
         seats.bodyEntered(HER);
-        Opened opened = pipe.client().open(HER, 0).get(5, TimeUnit.SECONDS);
-        host.attach(opened, Catalog.fromJson(pipe.client().catalog(HER).get(5, TimeUnit.SECONDS)),
-                pipe.client().openConversation(HER).get(5, TimeUnit.SECONDS));
+        Opened opened = pipe.client().open(HER).get(5, TimeUnit.SECONDS);
+        host.attach(opened, Catalog.fromJson(pipe.client().catalog(HER).get(5, TimeUnit.SECONDS)));
     }
 
     /** 大脑一刻一刻地走,座位上来的回调在它的线程上做,直到条件成立;三秒还不成立就是没发生。 */
@@ -173,14 +172,15 @@ class LoopHostTest {
     }
 
     @Test
-    void aWorldEventArrivesInHerInboxCarriedAsOneEntryAndIsAcknowledged() throws Exception {
+    void aWorldEventArrivesInHerInboxCarriedAsOneEntryWithItsQueueNumber() throws Exception {
         EventQueue.Entry gone = new EventQueue.Entry(EventTypes.GONE, "<event kind=\"gone\"/>", 5L, false);
 
         seats.publish(HER, gone);
-        until("it arrived", () -> !host.inbox().entries().isEmpty() && pipe.client().lastSeq(HER) == 1);
+        until("it arrived", () -> !host.inbox().entries().isEmpty());
 
         assertEquals(List.of("<event kind=\"gone\"/>"),
                 host.inbox().entries().stream().map(EventQueue.Entry::text).toList());
+        assertEquals(List.of(1L), host.inbox().entries().stream().map(EventQueue.Entry::seq).toList());
     }
 
     @Test
@@ -217,7 +217,7 @@ class LoopHostTest {
                 com.dwinovo.numen.api.talk.Venue.WHISPER, null);
 
         seats.publish(HER, new EventQueue.Entry(EventTypes.QUERY,
-                EventQueue.query("你好", 6000, "player@abcdef (Friend)", "whisper"), 5L, false, null, null, "player@abcdef (Friend)"), whisper);
+                EventQueue.query("你好", 6000, "player@abcdef (Friend)", "whisper"), 5L, false, null, 0L, "player@abcdef (Friend)"), whisper);
 
         until("her program reached the body", () -> world.programs.running.containsKey("call-2"));
         assertEquals(FRIEND, world.programs.keepers.get("call-2"), "the program acts for the one she is answering");
@@ -324,9 +324,8 @@ class LoopHostTest {
         LoopHost fresh = new LoopHost(new LoopHost.Parts(HER, OWNER, new Home(dir.resolve("her2"), io), clientMain::add,
                 second.client(), model, SCRIPT_ONLY, () -> false, () -> EventQueue.DEFAULT_LEVEL, bound -> "a test persona",
                 hub::library, id -> "主人", "test"));
-        Opened opened = second.client().open(HER, 0).get(5, TimeUnit.SECONDS);
-        fresh.attach(opened, Catalog.fromJson(second.client().catalog(HER).get(5, TimeUnit.SECONDS)),
-                second.client().openConversation(HER).get(5, TimeUnit.SECONDS));
+        Opened opened = second.client().open(HER).get(5, TimeUnit.SECONDS);
+        fresh.attach(opened, Catalog.fromJson(second.client().catalog(HER).get(5, TimeUnit.SECONDS)));
         return fresh;
     }
 
@@ -433,6 +432,7 @@ class LoopHostTest {
         EntryId gone = new EntryId("gt", "gone");
 
         host.mount(Mount.SKILLS, List.of(masonry, gone));
+        until("the notice reached her queue", () -> host.inbox().size() == 1);
 
         assertEquals(List.of("masonry"), host.skills().available().stream().map(s -> s.name()).toList(),
                 "a mounted skill the library does not have is not on her list");
@@ -440,6 +440,7 @@ class LoopHostTest {
         assertTrue(told.contains("You now also have: masonry, gt:gone."), told);
 
         host.mount(Mount.SKILLS, List.of(gone));
+        until("the second notice reached her queue", () -> host.inbox().size() == 2);
         told = host.inbox().entries().getLast().text();
         assertTrue(told.contains("You no longer have: masonry.") && !told.contains("You now also have"), told);
         assertEquals(List.of(gone), host.mounted(Mount.SKILLS), "the missing one stays on her list");

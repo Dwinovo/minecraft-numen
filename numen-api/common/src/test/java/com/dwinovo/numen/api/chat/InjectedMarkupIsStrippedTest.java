@@ -26,17 +26,23 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 class InjectedMarkupIsStrippedTest {
 
+    /** 往队列里放一条:像服务端那样给它盖上下一个编号。 */
+    private static boolean push(EventQueue q, String type, String text, long now, boolean urgent) {
+        long next = q.entries().stream().mapToLong(EventQueue.Entry::seq).max().orElse(0L) + 1;
+        return q.accept(new EventQueue.Entry(type, text, now, urgent, null, next, null));
+    }
+
     private static final long T0 = 1_700_000_000_000L;
 
     private static String render(EventQueue q) {
-        return String.join("\n", EventQueue.render(q.takeEntries(T0, 0L)));
+        return String.join("\n", EventQueue.render(q.takeEntries()));
     }
 
     /** 场合挂在 {@code <query>} 外面(见 {@code CompanionLoop.Rooms#audienceLine}):模型看得到,面板只画标记里的话。 */
     @Test
     void theAudienceAfterAQueryStaysOutOfTheChatFlow() {
-        EventQueue q = new EventQueue(EventQueue.Journal.NONE);
-        q.push(EventTypes.QUERY, "<query>去挖铁</query>\n<audience turn=\"17\">阿岚、小梅</audience>", T0, true);
+        EventQueue q = new EventQueue();
+        push(q, EventTypes.QUERY, "<query>去挖铁</query>\n<audience turn=\"17\">阿岚、小梅</audience>", T0, true);
 
         assertEquals("去挖铁", new OwnerWordsMode().userText(render(q)), "谁在听不是主人说的话");
     }
@@ -44,8 +50,8 @@ class InjectedMarkupIsStrippedTest {
     /** 主人的话带着说话时的游戏日期钟点属性,面板画出来的仍只是他的原话。 */
     @Test
     void theStampOnAQueryIsNotPartOfWhatTheOwnerSaid() {
-        EventQueue q = new EventQueue(EventQueue.Journal.NONE);
-        q.push(EventTypes.QUERY, EventQueue.query("去挖铁", 3 * 24000L + 15250L, "player@000001 (Owner)"), T0, true);
+        EventQueue q = new EventQueue();
+        push(q, EventTypes.QUERY, EventQueue.query("去挖铁", 3 * 24000L + 15250L, "player@000001 (Owner)"), T0, true);
 
         assertEquals("去挖铁", new OwnerWordsMode().userText(render(q)));
     }
@@ -53,9 +59,9 @@ class InjectedMarkupIsStrippedTest {
     @Test
     void aPureEventBatchShowsNothingToTheOwner() {
         // 全是世界发生的事,主人一个字都没说 —— 面板上不该出现任何东西
-        EventQueue q = new EventQueue(EventQueue.Journal.NONE);
-        q.push(EventTypes.DEATH, "<event kind=\"death\" day=\"0\" t=\"06:43\">你刚才死了</event>", T0, true);
-        q.push(EventTypes.REFLEX, "<event kind=\"reflex\" day=\"0\" t=\"06:44\" reflex=\"mlg\">broke a fall with a water bucket</event>", T0, false);
+        EventQueue q = new EventQueue();
+        push(q, EventTypes.DEATH, "<event kind=\"death\" day=\"0\" t=\"06:43\">你刚才死了</event>", T0, true);
+        push(q, EventTypes.REFLEX, "<event kind=\"reflex\" day=\"0\" t=\"06:44\" reflex=\"mlg\">broke a fall with a water bucket</event>", T0, false);
 
         String shown = new OwnerWordsMode().userText(render(q));
 
@@ -64,9 +70,9 @@ class InjectedMarkupIsStrippedTest {
 
     @Test
     void ownerWordsSurviveEventsAroundThem() {
-        EventQueue q = new EventQueue(EventQueue.Journal.NONE);
-        q.push(EventTypes.REFLEX, "<event kind=\"reflex\" day=\"0\" t=\"06:44\" reflex=\"mlg\">broke a fall with a water bucket</event>", T0, false);
-        q.push(EventTypes.QUERY, "<query>你在干嘛</query>", T0, true);
+        EventQueue q = new EventQueue();
+        push(q, EventTypes.REFLEX, "<event kind=\"reflex\" day=\"0\" t=\"06:44\" reflex=\"mlg\">broke a fall with a water bucket</event>", T0, false);
+        push(q, EventTypes.QUERY, "<query>你在干嘛</query>", T0, true);
 
         assertEquals("你在干嘛", new OwnerWordsMode().userText(render(q)));
     }
@@ -74,10 +80,10 @@ class InjectedMarkupIsStrippedTest {
     @Test
     void noStrayAngleBracketsSurviveAnything() {
         // 兜底:不论队列里装的是什么组合,剥完都不该剩下尖括号
-        EventQueue q = new EventQueue(EventQueue.Journal.NONE);
-        q.push(EventTypes.TASK_FINISHED, "<event kind=\"task_finished\" id=\"t1\">挖完了</event>", T0, false);
-        q.push(EventTypes.DIMENSION_CHANGE, "<event kind=\"dimension_change\"/>", T0, false);
-        q.push(EventTypes.QUERY, "<query>好</query>", T0, true);
+        EventQueue q = new EventQueue();
+        push(q, EventTypes.TASK_FINISHED, "<event kind=\"task_finished\" id=\"t1\">挖完了</event>", T0, false);
+        push(q, EventTypes.DIMENSION_CHANGE, "<event kind=\"dimension_change\"/>", T0, false);
+        push(q, EventTypes.QUERY, "<query>好</query>", T0, true);
 
         String shown = new OwnerWordsMode().userText(render(q));
 
@@ -87,6 +93,6 @@ class InjectedMarkupIsStrippedTest {
 
     @Test
     void anEmptyQueueRendersToNothing() {
-        assertEquals(List.of(), EventQueue.render(new EventQueue(EventQueue.Journal.NONE).takeEntries(T0, 0L)));
+        assertEquals(List.of(), EventQueue.render(new EventQueue().takeEntries()));
     }
 }

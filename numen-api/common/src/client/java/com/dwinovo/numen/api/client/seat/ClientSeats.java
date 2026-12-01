@@ -39,8 +39,6 @@ import java.util.concurrent.Executors;
  */
 public final class ClientSeats {
 
-    /** 每只同伴上一次连接里收到的最后一个序号:重连时 {@code seat/open} 报上它,服务端从下一号补。 */
-    private static final Map<UUID, Long> LAST = new ConcurrentHashMap<>();
     /** 召唤卡上改过的库绑定与选的皮肤,按她的名字等着她到达。 */
     private static final java.util.Map<String, Setup> SETUPS = new ConcurrentHashMap<>();
 
@@ -140,7 +138,6 @@ public final class ClientSeats {
         }
         Set<UUID> arriving = ConcurrentHashMap.newKeySet();
         mine.stream().filter(companion -> services.brains().get(companion) == null).forEach(arriving::add);
-        mine.forEach(companion -> services.brains().resume(companion, LAST.getOrDefault(companion, 0L)));
         services.brains().sit(mine);
         for (UUID companion : arriving) {
             Setup setup = SETUPS.remove(roster.name(companion));
@@ -171,10 +168,9 @@ public final class ClientSeats {
         }
     }
 
-    /** 断线:大脑收掉、座位放掉,收到的序号记着,重连时报给服务端。 */
+    /** 断线:大脑收掉、座位放掉。 */
     public static void close() {
         if (client != null) {
-            services.brains().all().forEach(brain -> LAST.put(brain.companion(), client.lastSeq(brain.companion())));
             services.close();
             client = null;
             services = null;

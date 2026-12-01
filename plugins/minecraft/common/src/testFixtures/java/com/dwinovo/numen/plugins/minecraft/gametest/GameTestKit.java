@@ -889,7 +889,7 @@ public final class GameTestKit {
                             net.minecraft.world.level.Level.OVERWORLD, her.blockPosition()));
             com.dwinovo.numen.api.owner.Replies.hello(owner, com.dwinovo.numen.api.owner.Presence.PROTOCOL);
             OwnerSeat seat = new OwnerSeat(owner);
-            seat.opening = seat.client.open(her.getUUID(), 0);
+            seat.opening = seat.client.open(her.getUUID());
             return seat;
         }
 
@@ -1108,8 +1108,6 @@ public final class GameTestKit {
         private final NumenPlayer body;
         private final ToolRun run = new ToolRun("");
         private final com.dwinovo.numen.api.agent.loop.SerialCalls calls = new com.dwinovo.numen.api.agent.loop.SerialCalls(this);
-        /** 她的收件箱:进来的话急不急由它的规则算,和主人客户端上同一条。 */
-        private final EventQueue inbox = new EventQueue(EventQueue.Journal.NONE);
         private final java.util.Map<String, String> results = new java.util.concurrent.ConcurrentHashMap<>();
         private final java.util.Map<String, Vec3> startedAt = new java.util.concurrent.ConcurrentHashMap<>();
         private volatile boolean settled;
@@ -1147,7 +1145,7 @@ public final class GameTestKit {
         void ownerSays(String words) {
             EventQueue.Entry entry = new EventQueue.Entry(com.dwinovo.numen.api.agent.inbox.EventTypes.QUERY,
                     EventQueue.query(words, 0L, "player@000001 (Owner)"), System.currentTimeMillis(), false);
-            calls.arrived(entry, inbox.push(entry.type(), entry.text(), entry.ts(), entry.urgent()));
+            calls.arrived(entry, EventQueue.isUrgent(entry.type(), entry.urgent()));   // 急不急按队列的规则,和主人客户端上同一条
         }
 
         /** 主人按停止,和主人客户端上同一个顺序:先收这一轮(服务端上的程序当场停下),再叫停身体。 */

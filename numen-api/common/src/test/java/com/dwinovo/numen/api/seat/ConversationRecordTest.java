@@ -105,13 +105,13 @@ class ConversationRecordTest {
     @EnumSource(Engine.class)
     void whatTheSeatHolderAppendsIsOnTheServerInOrderAndAFreshOpenReadsItBack(Engine engine) throws Exception {
         wire(engine);
-        get(owner.open(HER, 0));
-        ConversationOpened first = get(owner.openConversation(HER));
+        get(owner.open(HER));
+        ConversationOpened first = get(owner.open(HER)).conversation();
         Rows.Writer writer = new Rows.Writer("t");
-        owner.appendRows(HER, first.conversation(), written(writer, Rows.Stamp.NONE, said("一"), replied("好"), said("二")));
-        owner.appendRows(HER, first.conversation(), written(writer, Rows.Stamp.NONE, replied("嗯")));
+        owner.appendRows(HER, first.conversation(), written(writer, Rows.Stamp.NONE, said("一"), replied("好"), said("二")), List.of());
+        owner.appendRows(HER, first.conversation(), written(writer, Rows.Stamp.NONE, replied("嗯")), List.of());
 
-        ConversationOpened again = get(owner.openConversation(HER));
+        ConversationOpened again = get(owner.open(HER)).conversation();
 
         assertEquals(first.conversation(), again.conversation());
         assertEquals(List.of(said("一"), replied("好"), said("二"), replied("嗯")),
@@ -123,14 +123,14 @@ class ConversationRecordTest {
     @EnumSource(Engine.class)
     void onlyTheSeatHolderMayAppendAndOnlyToTheConversationSheIsWriting(Engine engine) throws Exception {
         wire(engine);
-        get(owner.open(HER, 0));
-        ConversationOpened opened = get(owner.openConversation(HER));
+        get(owner.open(HER));
+        ConversationOpened opened = get(owner.open(HER)).conversation();
         SeatClient friend = SeatPipe.connect(seats, FRIEND, Runnable::run, THREADS).client();
         Rows.Writer writer = new Rows.Writer("t");
 
-        friend.appendRows(HER, opened.conversation(), written(writer, Rows.Stamp.NONE, said("我也想写")));
-        owner.appendRows(HER, UUID.randomUUID(), written(writer, Rows.Stamp.NONE, said("写错了地方")));
-        owner.appendRows(HER, opened.conversation(), written(writer, Rows.Stamp.NONE, said("这条才算")));
+        friend.appendRows(HER, opened.conversation(), written(writer, Rows.Stamp.NONE, said("我也想写")), List.of());
+        owner.appendRows(HER, UUID.randomUUID(), written(writer, Rows.Stamp.NONE, said("写错了地方")), List.of());
+        owner.appendRows(HER, opened.conversation(), written(writer, Rows.Stamp.NONE, said("这条才算")), List.of());
 
         assertEquals(List.of(said("这条才算")), record(owner, HER), "the others were dropped, not written");
     }
@@ -139,24 +139,24 @@ class ConversationRecordTest {
     @EnumSource(Engine.class)
     void herKeepersCanPageAndWatchWithoutHoldingTheSeatAndStrangersCannot(Engine engine) throws Exception {
         wire(engine);
-        get(owner.open(HER, 0));
-        ConversationOpened opened = get(owner.openConversation(HER));
-        owner.appendRows(HER, opened.conversation(), written(new Rows.Writer("t"), Rows.Stamp.NONE, said("一")));
+        get(owner.open(HER));
+        ConversationOpened opened = get(owner.open(HER)).conversation();
+        owner.appendRows(HER, opened.conversation(), written(new Rows.Writer("t"), Rows.Stamp.NONE, said("一")), List.of());
         SeatClient friend = SeatPipe.connect(seats, FRIEND, Runnable::run, THREADS).client();
         SeatClient stranger = SeatPipe.connect(seats, STRANGER, Runnable::run, THREADS).client();
 
         assertEquals(List.of(said("一")), record(friend, HER), "a keeper she was shared with reads her record");
         assertEquals(-32602, refusedWith(stranger.page(HER, null, "", History.PAGE)));
         assertEquals(-32602, refusedWith(stranger.watch(HER)));
-        assertEquals(SeatErrors.NOT_YOURS, refusedWith(friend.open(HER, 0)), "reading is not sitting");
+        assertEquals(SeatErrors.NOT_YOURS, refusedWith(friend.open(HER)), "reading is not sitting");
     }
 
     @ParameterizedTest
     @EnumSource(Engine.class)
     void aWatcherIsPushedTheRowsThatLandAndTheNewConversationAfterAClear(Engine engine) throws Exception {
         wire(engine);
-        get(owner.open(HER, 0));
-        ConversationOpened opened = get(owner.openConversation(HER));
+        get(owner.open(HER));
+        ConversationOpened opened = get(owner.open(HER)).conversation();
         SeatClient friend = SeatPipe.connect(seats, FRIEND, Runnable::run, THREADS).client();
         List<UUID> conversations = new CopyOnWriteArrayList<>();
         List<Integer> sizes = new CopyOnWriteArrayList<>();
@@ -167,10 +167,10 @@ class ConversationRecordTest {
         get(friend.watch(HER));
 
         Rows.Writer writer = new Rows.Writer("t");
-        owner.appendRows(HER, opened.conversation(), written(writer, Rows.Stamp.NONE, said("一")));
+        owner.appendRows(HER, opened.conversation(), written(writer, Rows.Stamp.NONE, said("一")), List.of());
         await(() -> sizes.size() == 1);
         UUID next = UUID.randomUUID();
-        owner.newConversation(HER, next);
+        owner.newConversation(HER, next, List.of());
         await(() -> sizes.size() == 2);
 
         assertEquals(List.of(opened.conversation(), next), conversations);
@@ -182,17 +182,17 @@ class ConversationRecordTest {
     @EnumSource(Engine.class)
     void clearingStartsANewConversationAndTheOldOneIsKept(Engine engine) throws Exception {
         wire(engine);
-        get(owner.open(HER, 0));
-        ConversationOpened old = get(owner.openConversation(HER));
+        get(owner.open(HER));
+        ConversationOpened old = get(owner.open(HER)).conversation();
         Rows.Writer writer = new Rows.Writer("t");
-        owner.appendRows(HER, old.conversation(), written(writer, Rows.Stamp.NONE, said("以前")));
+        owner.appendRows(HER, old.conversation(), written(writer, Rows.Stamp.NONE, said("以前")), List.of());
         UUID next = UUID.randomUUID();
-        owner.newConversation(HER, next);
+        owner.newConversation(HER, next, List.of());
         writer.restart();
-        owner.appendRows(HER, next, written(writer, Rows.Stamp.NONE, said("以后")));
+        owner.appendRows(HER, next, written(writer, Rows.Stamp.NONE, said("以后")), List.of());
 
         assertEquals(List.of(said("以后")), record(owner, HER), "the panel and the brain read the new conversation");
-        ConversationOpened reopened = get(owner.openConversation(HER));
+        ConversationOpened reopened = get(owner.open(HER)).conversation();
         assertEquals(next, reopened.conversation());
         assertEquals(List.of(said("以前")), Rows.lines(world.rowsOf(old.conversation())).stream()
                 .map(Rows.Line::msg).toList(), "the old record is untouched");
@@ -203,15 +203,15 @@ class ConversationRecordTest {
     void aGroupIsReadAsTheMergeOfItsMembersRowsMarkedWithItsTag(Engine engine) throws Exception {
         wire(engine);
         world.groups.put("G", List.of(HER, OTHER));
-        get(owner.open(HER, 0));
-        get(owner.open(OTHER, 0));
-        ConversationOpened hers = get(owner.openConversation(HER));
-        ConversationOpened others = get(owner.openConversation(OTHER));
+        get(owner.open(HER));
+        get(owner.open(OTHER));
+        ConversationOpened hers = get(owner.open(HER)).conversation();
+        ConversationOpened others = get(owner.open(OTHER)).conversation();
         Rows.Stamp group = new Rows.Stamp("G");
         owner.appendRows(HER, hers.conversation(), written(new Rows.Writer("t"), group, replied("我在"),
-                replied("她也在")));
-        owner.appendRows(OTHER, others.conversation(), written(new Rows.Writer("t"), group, replied("我也在")));
-        owner.appendRows(HER, hers.conversation(), written(new Rows.Writer("t"), Rows.Stamp.NONE, replied("私下说的")));
+                replied("她也在")), List.of());
+        owner.appendRows(OTHER, others.conversation(), written(new Rows.Writer("t"), group, replied("我也在")), List.of());
+        owner.appendRows(HER, hers.conversation(), written(new Rows.Writer("t"), Rows.Stamp.NONE, replied("私下说的")), List.of());
 
         History.Page page = get(owner.page(null, "G", "", History.PAGE));
 
@@ -225,13 +225,13 @@ class ConversationRecordTest {
     @EnumSource(Engine.class)
     void pagingWalksBackwardsByTheCursorAndAddsUpToTheWholeRecord(Engine engine) throws Exception {
         wire(engine);
-        get(owner.open(HER, 0));
-        ConversationOpened opened = get(owner.openConversation(HER));
+        get(owner.open(HER));
+        ConversationOpened opened = get(owner.open(HER)).conversation();
         Rows.Writer writer = new Rows.Writer("t");
         for (int i = 0; i < 130; i++) {
-            owner.appendRows(HER, opened.conversation(), written(writer, Rows.Stamp.NONE, said("第" + i + "句")));
+            owner.appendRows(HER, opened.conversation(), written(writer, Rows.Stamp.NONE, said("第" + i + "句")), List.of());
         }
-        get(owner.openConversation(HER));   // 排在追加之后:都落了盘
+        get(owner.open(HER)).conversation();   // 排在追加之后:都落了盘
 
         List<ConvoState.Msg> whole = new ArrayList<>();
         String cursor = "";
@@ -254,11 +254,11 @@ class ConversationRecordTest {
     @EnumSource(Engine.class)
     void anAppendTheDatabaseCannotKeepTakesTheSeatFromThatConnectionSoItOpensAgain(Engine engine) throws Exception {
         wire(engine);
-        get(owner.open(HER, 0));
-        ConversationOpened opened = get(owner.openConversation(HER));
+        get(owner.open(HER));
+        ConversationOpened opened = get(owner.open(HER)).conversation();
         Rows.Writer writer = new Rows.Writer("t");
-        owner.appendRows(HER, opened.conversation(), written(writer, Rows.Stamp.NONE, said("一")));
-        owner.newConversation(HER, opened.conversation());   // 这个会话 id 已经有了:事务失败
+        owner.appendRows(HER, opened.conversation(), written(writer, Rows.Stamp.NONE, said("一")), List.of());
+        owner.newConversation(HER, opened.conversation(), List.of());   // 这个会话 id 已经有了:事务失败
 
         await(() -> {
             try {
@@ -269,8 +269,8 @@ class ConversationRecordTest {
             }
         });
 
-        get(owner.open(HER, 0));
-        ConversationOpened again = get(owner.openConversation(HER));
+        get(owner.open(HER));
+        ConversationOpened again = get(owner.open(HER)).conversation();
         assertEquals(opened.conversation(), again.conversation(), "the failed start changed nothing");
         assertEquals(List.of(said("一")), Rows.replay(again.opening().rows(), again.opening().last()).context(),
                 "the row written before it is in the record she reads back");
@@ -280,12 +280,12 @@ class ConversationRecordTest {
     @EnumSource(Engine.class)
     void openingAFreshCompanionBeginsHerFirstSessionOnceAndKeepsIt(Engine engine) throws Exception {
         wire(engine);
-        get(owner.open(HER, 0));
+        get(owner.open(HER));
 
-        ConversationOpened first = get(owner.openConversation(HER));
+        ConversationOpened first = get(owner.open(HER)).conversation();
 
         assertEquals(List.of(), first.opening().rows());
         assertEquals(first.conversation(), world.conversation(HER));
-        assertEquals(first.conversation(), get(owner.openConversation(HER)).conversation());
+        assertEquals(first.conversation(), get(owner.open(HER)).conversation().conversation());
     }
 }

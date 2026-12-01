@@ -1,10 +1,13 @@
 package com.dwinovo.numen.api.seat;
 
+import com.dwinovo.numen.api.Constants;
 import com.dwinovo.numen.api.agent.inbox.EventQueue;
 import com.dwinovo.numen.api.program.ClientTransport;
 import com.dwinovo.numen.mcp.rpc.RpcException;
 import com.dwinovo.numen.mcp.rpc.RpcPeer;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.Callable;
@@ -103,7 +106,7 @@ public final class Seats {
         return seat != null && seat.connection() != null ? seat : null;
     }
 
-    /** 她被遣散了:座位收掉,发件箱不再留。 */
+    /** 她被遣散了:座位收掉。 */
     public void dismissed(UUID companion) {
         Seat seat = seats.remove(companion);
         if (seat != null && seat.connection() != null) {
@@ -142,20 +145,41 @@ public final class Seats {
         return generation == null ? 0 : generation.get();
     }
 
-    /** 服务端发出了一条给她的事件(主线程):她的座位在,它就进发件箱。 */
+    /** 服务端发出了一条给她的事件(主线程):存进她的队列,不论她的座位上有没有人;坐着的连接提交之后马上收到。 */
     public void publish(UUID companion, EventQueue.Entry entry) {
-        Seat seat = seats.get(companion);
-        if (seat != null) {
-            seat.publish(entry);
-        }
+        store(companion, List.of(SeatEvent.of(companion, generation(companion), entry, world.gameTime(), world.dayTime())));
     }
 
-    /** 别人对她说的话到了(主线程):她的座位在,它就进发件箱,带着谁说的、在哪儿说的。 */
+    /** 别人对她说的话到了(主线程):和别的事件存进同一个队列,带着谁说的、在哪儿说的。 */
     public void publish(UUID companion, EventQueue.Entry entry, com.dwinovo.numen.api.talk.Spoken spoken) {
-        Seat seat = seats.get(companion);
-        if (seat != null) {
-            seat.publish(entry, spoken);
-        }
+        store(companion, List.of(SeatEvent.ofSpoken(companion, generation(companion), entry, spoken, world.gameTime(),
+                world.dayTime())));
+    }
+
+    /**
+     * 把这几件事在一个事务里存进她的队列;提交之后坐着她座位的连接收到它们(与挤掉了谁)。存不下记错误日志、结果以失败收场:
+     * 没有谁在原地等着接异常。
+     */
+    CompletableFuture<List<HerQueue.Pushed>> store(UUID companion, List<SeatEvent> events) {
+        CompletableFuture<List<HerQueue.Pushed>> stored = world.database().write(tx -> {
+            List<HerQueue.Pushed> pushed = new ArrayList<>();
+            for (SeatEvent event : events) {
+                pushed.add(HerQueue.push(tx, companion, event));
+            }
+            tx.afterCommit(() -> {
+                Seat seat = seats.get(companion);
+                if (seat != null) {
+                    pushed.forEach(seat::sent);
+                }
+            });
+            return pushed;
+        });
+        stored.whenComplete((done, failed) -> {
+            if (failed != null) {
+                Constants.LOG.error("[numen-seat] cannot store {} event(s) for {}", events.size(), companion, failed);
+            }
+        });
+        return stored;
     }
 
     /** 注册表变了(插件、{@code /reload}):各座位按需通知客户端再取目录。 */

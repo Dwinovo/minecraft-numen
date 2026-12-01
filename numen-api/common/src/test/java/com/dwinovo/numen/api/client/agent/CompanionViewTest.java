@@ -30,7 +30,7 @@ class CompanionViewTest {
 
     private static CompanionState state(Phase phase, String compactProblem, List<String> outstanding) {
         return new CompanionState(phase, null, null, false, null, 0.0,
-                List.of(new EventQueue.Preview("p1", "query", "<query>去挖矿</query>")), compactProblem, null, null,
+                List.of(new EventQueue.Preview(1L, "query", "<query>去挖矿</query>")), compactProblem, null, null,
                 1500, new Usage(1, 2, 3, 4), new Usage(5, 6, 7, 8), 900, 2, 33, 64000,
                 Map.of(Slot.PERSONA, EntryId.mine("小焰"), Slot.PROVIDER, EntryId.mine("prov1")),
                 Map.of(com.dwinovo.numen.api.mind.Mount.SKILLS, List.of(EntryId.mine("钓鱼"))),

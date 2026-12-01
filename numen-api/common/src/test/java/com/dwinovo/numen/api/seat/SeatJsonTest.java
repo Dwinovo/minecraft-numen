@@ -47,8 +47,10 @@ class SeatJsonTest {
 
     @Test
     void anEventComesBackEqualWithItsEntryAndOutcome() {
+        SeatEvent body = SeatEvent.of(HER, 3, new EventQueue.Entry("talk", "x", 9L, false), 12, 6000).withSeq(8);
+        assertEquals(body, SeatEvent.fromBody(HER, 8, body.toBody()), "what is stored in the queue reads back as the event");
         SeatEvent plain = SeatEvent.of(HER, 3, new EventQueue.Entry("task_finished", "<event kind=\"task_finished\"/>", 9L,
-                true, null, "e7", "player@ab12cd (Steve)"), 12, 6000).withSeq(5);
+                true, null, 0L, "player@ab12cd (Steve)"), 12, 6000).withSeq(5);
         assertEquals(plain, SeatEvent.fromJson(plain.toJson()));
         SeatEvent stopped = SeatEvent.ofOutcome(HER, 3, new EventQueue.Entry("program_stopped", "cut", 9L, false),
                 outcome(), 13, 6000).withSeq(6);
@@ -57,7 +59,9 @@ class SeatJsonTest {
 
     @Test
     void openedComesBackEqual() {
-        Opened opened = new Opened(2, "abc", 9, 4, true);
+        SeatEvent queued = SeatEvent.of(HER, 1, new EventQueue.Entry("task_finished", "t", 9L, true), 12, 6000).withSeq(3);
+        Opened opened = new Opened(2, "abc", new ConversationOpened(java.util.UUID.fromString("00000000-0000-0000-0000-0000000000d1"),
+                new com.dwinovo.numen.api.agent.llm.Rows.Opening(List.of(), null, List.of())), List.of(queued));
         assertEquals(opened, Opened.fromJson(opened.toJson()));
     }
 

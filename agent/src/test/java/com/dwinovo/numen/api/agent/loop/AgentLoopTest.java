@@ -378,7 +378,7 @@ class AgentLoopTest extends LoopHarness {
         void ownerWordsQueuedAheadOfAClearAreAnsweredFirstInTheOldContext() {
             transcript.addUser("<query>很久以前的话</query>");
             transcript.addAssistant(new AssistantTurn("很久以前的回答", List.of(), null));
-            loop.push(List.of(
+            loop.produce(List.of(
                     new EventQueue.Entry(EventTypes.QUERY, "<query>先回答这句</query>", 0, false),
                     new EventQueue.Entry(EventTypes.CLEAR, "清空上下文", 0, false)));
 
@@ -449,7 +449,7 @@ class AgentLoopTest extends LoopHarness {
 
         @Test
         void tenThousandOverheardLinesAndAClearTakeOneStep() {
-            EventQueue big = new EventQueue(EventQueue.Journal.NONE, 20_000);
+            EventQueue big = new EventQueue();
             AgentLoop crowded = new AgentLoop("crowded", model, tools, transcript, big, memory, host);
             List<EventQueue.Entry> batch = new ArrayList<>();
             for (int i = 0; i < 10_000; i++) {
@@ -457,7 +457,7 @@ class AgentLoopTest extends LoopHarness {
             }
             batch.add(new EventQueue.Entry(EventTypes.CLEAR, "清空上下文", 0, true));
 
-            crowded.push(batch);
+            crowded.arrived(batch);
 
             assertEquals(1, memory.clears);
             assertTrue(model.calls.isEmpty());
@@ -477,7 +477,7 @@ class AgentLoopTest extends LoopHarness {
         @Test
         void thousandsOfSynchronousRunsAndClearsDoNotGrowTheStack() {
             int pairs = 20_000;
-            EventQueue big = new EventQueue(EventQueue.Journal.NONE, pairs * 2 + 1);
+            EventQueue big = new EventQueue();
             AgentLoop busy = new AgentLoop("busy", model, tools, transcript, big, memory, host);
             List<EventQueue.Entry> batch = new ArrayList<>();
             for (int i = 0; i < pairs; i++) {
@@ -486,7 +486,7 @@ class AgentLoopTest extends LoopHarness {
             }
             model.replyAtOnce = "好";
 
-            busy.push(batch);
+            busy.arrived(batch);
 
             assertEquals(pairs, model.calls.size(), "每句话答一次");
             assertEquals(pairs, memory.clears, "每次清空都执行了,顺序不乱");
@@ -498,7 +498,7 @@ class AgentLoopTest extends LoopHarness {
     // ---- 读回来的收件箱 ----
 
     @Nested
-    class RestoredInbox {
+    class ReseatedQueue {
 
         /** 真机上崩掉的那一份:别的同伴在群里说了 23 句,躺了四天多,最后一条是主人按的清空(当时记成了急件)。 */
         @Test
@@ -510,18 +510,13 @@ class AgentLoopTest extends LoopHarness {
                         "<event kind=\"talk\">[阿岚] 第" + i + "句</event>", T0 - fourDays + i, false));
             }
             disk.add(new EventQueue.Entry(EventTypes.CLEAR, "清空上下文", T0, true));
-            EventQueue restored = new EventQueue(new EventQueue.Journal() {
-                @Override
-                public List<EventQueue.Entry> load() {
-                    return List.copyOf(disk);
-                }
-
-                @Override
-                public void save(List<EventQueue.Entry> entries) {
-                    disk.clear();
-                    disk.addAll(entries);
-                }
-            });
+            EventQueue restored = new EventQueue();
+            long seq = 0;
+            List<EventQueue.Entry> snapshot = new ArrayList<>();
+            for (EventQueue.Entry e : disk) {
+                snapshot.add(e.withSeq(++seq));
+            }
+            restored.reset(snapshot);
             AgentLoop reopened = new AgentLoop("reopened", model, tools, transcript, restored, memory, host);
             reopened.subscribe(events::add);
             transcript.addUser("<query>旧话</query>");
@@ -531,7 +526,7 @@ class AgentLoopTest extends LoopHarness {
             assertEquals(1, memory.clears, "第一次推进就把清空执行了");
             assertTrue(model.calls.isEmpty(), "不为旁听调模型");
             assertTrue(eventsOf(LoopEvent.RunStarted.class).isEmpty(), "不开空轮");
-            assertTrue(disk.isEmpty(), "盘上也清干净了");
+            assertTrue(restored.isEmpty(), "队里也清干净了");
 
             events.clear();
             for (int i = 0; i < 100; i++) {
@@ -1247,7 +1242,7 @@ class AgentLoopTest extends LoopHarness {
         LoopStatus queued = loop.status();
         assertEquals(Hold.EXTERNAL, queued.hold());
         assertEquals(List.of("<query day=\"0\" t=\"06:00\" from=\"player@000001 (Owner)\">你好</query>"), queued.queuedPreview().stream().map(EventQueue.Preview::text).toList());
-        assertNotNull(queued.queuedPreview().get(0).id(), "排着的条目有编号");
+        assertTrue(queued.queuedPreview().get(0).seq() > 0, "排着的条目有编号");
         assertTrue(queued.canInterrupt(), "排着主人的话:停止键可按");
         assertFalse(queued.busy());
 

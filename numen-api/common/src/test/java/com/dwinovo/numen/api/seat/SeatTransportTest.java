@@ -81,7 +81,7 @@ class SeatTransportTest {
         world = new StubSeatWorld().createdBy(HER, OWNER);
         seats = new Seats(world, THREADS);
         pipe = SeatPipe.connect(seats, OWNER, clientMain::add, THREADS);
-        pipe.client().open(HER, 0).get(10, TimeUnit.SECONDS);
+        pipe.client().open(HER).get(10, TimeUnit.SECONDS);
     }
 
     @AfterEach

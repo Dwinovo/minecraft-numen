@@ -1,5 +1,7 @@
 package com.dwinovo.numen.api.seat;
 
+import com.dwinovo.numen.api.agent.inbox.EventQueue;
+import com.dwinovo.numen.api.agent.inbox.EventTypes;
 import com.dwinovo.numen.api.talk.Spoken;
 import com.dwinovo.numen.api.Constants;
 import com.dwinovo.numen.api.sdk.ApiSearch;
@@ -12,6 +14,7 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 
 import java.io.IOException;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -62,7 +65,6 @@ final class SeatConnection {
         peer.onRequest(SeatMethods.STATE_GET, this::state);
         peer.onRequest(SeatMethods.SAY, this::say);
         peer.onRequest(SeatMethods.API_SEARCH, this::searchApi);
-        peer.onRequest(SeatMethods.CONVERSATION_OPEN, in -> seat(in).openConversation().get().toJson());
         peer.onNotification(SeatMethods.CONVERSATION_APPEND, this::append);
         peer.onNotification(SeatMethods.CONVERSATION_NEW, this::startConversation);
         peer.onRequest(SeatMethods.CONVERSATION_READ, this::readConversation);
@@ -70,10 +72,8 @@ final class SeatConnection {
         peer.onRequest(SeatMethods.CONVERSATION_WATCH, this::watch);
         peer.onNotification(SeatMethods.RUN_STARTED, this::runStarted);
         peer.onNotification(SeatMethods.RUN_ENDED, this::runEnded);
-        peer.onRequest(SeatMethods.EVENTS_ACK, in -> {
-            seat(in).ack(Params.requiredInteger(in.params(), "seq"));
-            return new JsonObject();
-        });
+        peer.onNotification(SeatMethods.QUEUE_CONSUME, this::consume);
+        peer.onRequest(SeatMethods.QUEUE_PUSH, this::pushQueue);
     }
 
     /** 客户端发来一条消息。 */
@@ -115,6 +115,16 @@ final class SeatConnection {
         params.addProperty("companion", companion.toString());
         params.addProperty("reason", reason);
         notify(SeatMethods.SEAT_LOST, params);
+    }
+
+    /** 队列满了挤掉了这几条。 */
+    void dropped(UUID companion, List<Long> seqs) {
+        JsonObject params = new JsonObject();
+        params.addProperty("companion", companion.toString());
+        com.google.gson.JsonArray array = new com.google.gson.JsonArray();
+        seqs.forEach(array::add);
+        params.add("seqs", array);
+        notify(SeatMethods.EVENTS_DROPPED, params);
     }
 
     void catalogChanged(UUID companion, String version) {
@@ -160,10 +170,9 @@ final class SeatConnection {
 
     private JsonElement open(RpcPeer.Incoming in) throws Exception {
         UUID companion = Params.uuid(in.params(), "companion");
-        long lastSeq = Params.integer(in.params(), "last_seq", 0);
         Seat seat = seats.seatFor(this, companion);
         opened.put(companion, seat);
-        Opened answer = seat.attach(this, lastSeq);
+        Opened answer = seat.attach(this).get();
         if (closed) {
             seat.detach(this);   // 就在这时连接断了:座位不留给一条已经没有了的连接
             throw new IOException("its owner's client disconnected");
@@ -179,7 +188,7 @@ final class SeatConnection {
         }
         try {
             opened.get(companion).append(this, Params.uuid(params, "conversation"),
-                    ConversationOpened.objects(params.getAsJsonArray("rows")));
+                    ConversationOpened.objects(params.getAsJsonArray("rows")), consumed(params));
         } catch (RpcException | RuntimeException unreadable) {
             Constants.LOG.warn("[numen-seat] dropped an unreadable append from {}: {}", player, unreadable.toString());
         }
@@ -191,10 +200,54 @@ final class SeatConnection {
             return;
         }
         try {
-            opened.get(companion).startConversation(this, Params.uuid(params, "conversation"));
+            opened.get(companion).startConversation(this, Params.uuid(params, "conversation"), consumed(params));
         } catch (RpcException | RuntimeException unreadable) {
             Constants.LOG.warn("[numen-seat] dropped an unreadable conversation start from {}: {}", player, unreadable.toString());
         }
+    }
+
+    /** 客户端说这几条队列条目没有伴随任何行就离开了队列。 */
+    private void consume(JsonObject params) {
+        UUID companion = seatedCompanion(params, "consumed queue entries of");
+        if (companion == null) {
+            return;
+        }
+        try {
+            opened.get(companion).consume(this, consumed(params));
+        } catch (RuntimeException unreadable) {
+            Constants.LOG.warn("[numen-seat] dropped an unreadable queue consumption from {}: {}", player, unreadable.toString());
+        }
+    }
+
+    /** 请求或通知里 {@code consumed} 写的队列编号;没写是空。 */
+    private static List<Long> consumed(JsonObject params) {
+        List<Long> seqs = new ArrayList<>();
+        if (params.get("consumed") instanceof com.google.gson.JsonArray array) {
+            array.forEach(seq -> seqs.add(seq.getAsLong()));
+        }
+        return seqs;
+    }
+
+    /** 客户端交来几条要存进队列的话:类型要是登记过的,正文不能是空。答复存下的编号。 */
+    private JsonElement pushQueue(RpcPeer.Incoming in) throws Exception {
+        Seat seat = seat(in);
+        List<EventQueue.Entry> entries = new ArrayList<>();
+        for (com.google.gson.JsonElement element : in.params().getAsJsonArray("entries")) {
+            JsonObject json = element.getAsJsonObject();
+            EventQueue.Entry entry = EventQueue.Entry.fromJson(json);
+            if (!EventTypes.isRegistered(entry.type())) {
+                throw new RpcException(RpcError.INVALID_PARAMS, "event kind is not registered: " + entry.type());
+            }
+            if (entry.text().isBlank()) {
+                throw new RpcException(RpcError.INVALID_PARAMS, "an entry needs text");
+            }
+            entries.add(entry);
+        }
+        com.google.gson.JsonArray seqs = new com.google.gson.JsonArray();
+        seat.push(this, entries).get().forEach(seqs::add);
+        JsonObject answer = new JsonObject();
+        answer.add("seqs", seqs);
+        return answer;
     }
 
     private JsonElement readConversation(RpcPeer.Incoming in) throws Exception {

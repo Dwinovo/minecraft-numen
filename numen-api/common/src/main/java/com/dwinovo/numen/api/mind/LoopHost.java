@@ -8,7 +8,6 @@ import com.dwinovo.numen.api.agent.http.CancelToken;
 import com.dwinovo.numen.api.agent.inbox.EventQueue;
 import com.dwinovo.numen.api.agent.inbox.EventTypes;
 import com.dwinovo.numen.api.agent.inbox.ExternalWait;
-import com.dwinovo.numen.api.agent.inbox.JsonlJournal;
 import com.dwinovo.numen.api.agent.llm.ConvoState;
 import com.dwinovo.numen.api.agent.llm.LlmEndpoint;
 import com.dwinovo.numen.api.agent.llm.RowJournal;
@@ -119,7 +118,6 @@ public final class LoopHost implements ClientContext {
                         Function<LibraryKind, Library> libraries, Function<UUID, String> playerName,
                         String version) {}
 
-    private static final String INBOX = "inbox.jsonl";
     private static final String STATS = "stats.json";
     private static final String SCHEDULES = "schedules.json";
     private static final String MEMORY = "memory";
@@ -149,7 +147,7 @@ public final class LoopHost implements ClientContext {
     private final OwnerSchedules schedules;
     private final Clock clock = new Clock();
     /** 不再听座位上的事件:大脑放掉之后,同一条连接上再坐上去的新大脑才是唯一听着的。 */
-    private final Runnable unsubscribe;
+    private final List<Runnable> unsubscribe = new java.util.ArrayList<>();
 
     /** 她的绑定,落盘在 {@code binding.json}:档案、人设、声线各是哪一条,技能挂着哪几条。 */
     private Bindings bindings = Bindings.NONE;
@@ -190,20 +188,25 @@ public final class LoopHost implements ClientContext {
         this.writer = new Rows.Writer(parts.version());
         this.convo = new ConvoState(new RowJournal(writer, this::stamp, new RowJournal.Sink() {
             @Override
-            public void rows(List<JsonObject> rows) {
+            public void rows(List<JsonObject> rows, List<Long> consumed) {
                 parts.seat().appendRows(companion, Objects.requireNonNull(conversation,
-                        "her conversation record is not open: nothing is written before the seat is taken"), rows);
+                        "her conversation record is not open: nothing is written before the seat is taken"), rows, consumed);
             }
 
             @Override
-            public void newConversation() {
+            public void newConversation(List<Long> consumed) {
                 conversation = UUID.randomUUID();
-                parts.seat().newConversation(companion, conversation);
+                parts.seat().newConversation(companion, conversation, consumed);
+            }
+
+            @Override
+            public void consumed(List<Long> seqs) {
+                parts.seat().consume(companion, seqs);
             }
         }));
         this.notes = new NoteBook(new Home(home.file(MEMORY), home.io()), () -> (int) (clock.dayTime / 24000L));
         this.memory = new MemoryPreamble(notes);
-        this.queue = new EventQueue(JsonlJournal.atFile(home.file(INBOX), home.io()));
+        this.queue = new EventQueue();
         this.bindingDoc = new JsonDoc(home.file(Bindings.FILE), Bindings.FORMAT, home.io());
         JsonDoc scheduleDoc = new JsonDoc(home.file(SCHEDULES), JsonDoc.Format.of(1), home.io());
         this.schedules = new OwnerSchedules(scheduleDoc, readDoc(scheduleDoc));
@@ -259,11 +262,16 @@ public final class LoopHost implements ClientContext {
         }
         this.wasDriving = parts.driving().getAsBoolean();
         restore();
-        this.unsubscribe = parts.seat().onEvent(event -> {
+        unsubscribe.add(parts.seat().onEvent(event -> {
             if (event.companion().equals(companion)) {
                 parts.main().execute(() -> onSeatEvent(event));
             }
-        });
+        }));
+        unsubscribe.add(parts.seat().onDropped((who, seqs) -> {
+            if (who.equals(companion)) {
+                parts.main().execute(() -> queue.evicted(seqs));
+            }
+        }));
         parts.seat().serveContext(companion, this);
     }
 
@@ -318,24 +326,28 @@ public final class LoopHost implements ClientContext {
     // ---- 座位 ----
 
     /**
-     * 座位坐上了:她的身体此刻的代数、服务端的目录与她的对话记录到手,内脑从待命回到工作。对话记录从最后一个整理边界起重放成上下文,
-     * 此后写的行接在它后面;还在的目标一并读回来。
+     * 座位坐上了:她此刻的全部状态到手——身体的代数、服务端的目录、对话记录要重放的行与队列里的全部条目,内脑从待命回到工作。
+     * 对话记录从最后一个整理边界起重放成上下文,此后写的行接在它后面;还在的目标一并读回来;队列换成服务端的这一份
+     * (这是重连的全部:大脑手里有、服务端已经没有的条目是随写进记录的行交回去了的,服务端还有、大脑手里没有的是没能交成的)。
      */
-    public void attach(Opened opened, Catalog fetched, ConversationOpened record) {
+    public void attach(Opened opened, Catalog fetched) {
         generation = opened.generation();
         catalog = fetched;
+        ConversationOpened record = opened.conversation();
         conversation = record.conversation();
         Rows.Replay replay = Rows.replay(record.opening().rows(), record.opening().last());
         writer.adopt(replay);
         convo.replaceAll(replay.context());
         Rows.Goal goal = Rows.goal(record.opening().goal());
         goals.restore(goal == null ? null : GoalState.restored(goal));
+        opened.queue().forEach(event -> clock.set(event.gameTime(), event.dayTime()));
+        queue.reset(opened.queue().stream().map(SeatEvent::entry).toList());
         if (!replay.context().isEmpty()) {
             Constants.LOG.info("[numen-mind#{}] restored {} msg(s) of the conversation {}", companion, replay.context().size(),
                     conversation);
         }
         seated = true;
-        Constants.LOG.info("[numen-mind#{}] seated at generation {}", companion, generation);
+        Constants.LOG.info("[numen-mind#{}] seated at generation {} with {} queued", companion, generation, queue.size());
     }
 
     /** 目录变了,新的到手。 */
@@ -376,32 +388,26 @@ public final class LoopHost implements ClientContext {
         switch (event.type()) {
             case EventTypes.DEATH -> {
                 loop.halt(HaltReason.DEATH, entry.text());
-                loop.push(List.of(entry));
+                loop.arrived(List.of(entry));
             }
             case EventTypes.REMOVED -> {
                 loop.halt(HaltReason.REMOVED, entry.text());
-                loop.push(List.of(entry));
+                loop.arrived(List.of(entry));
             }
             case EventTypes.OFFLINE -> {
                 loop.halt(HaltReason.OFFLINE);
-                loop.push(List.of(entry));
+                loop.arrived(List.of(entry));
             }
             case EventTypes.RESPAWNED, EventTypes.RETURNED -> {
-                loop.push(List.of(entry));
+                loop.arrived(List.of(entry));
                 loop.respawned();
             }
             case EventTypes.TASK_FINISHED -> {
                 body.taskFinished();
-                loop.push(List.of(entry));
+                loop.arrived(List.of(entry));
             }
-            default -> loop.push(List.of(entry));
+            default -> loop.arrived(List.of(entry));
         }
-        parts.seat().ack(companion, event.seq()).whenComplete((done, failed) -> {
-            if (failed != null) {
-                Constants.LOG.debug("[numen-mind#{}] could not acknowledge event {}: {}", companion, event.seq(),
-                        failed.toString());
-            }
-        });
     }
 
     /** 一份新的样子到手(一轮开头的 {@code state/get},或一份程序结局带来的)。 */
@@ -560,7 +566,7 @@ public final class LoopHost implements ClientContext {
     }
 
     private boolean deliver(EventQueue.Entry entry) {
-        loop.push(List.of(entry));
+        loop.produce(List.of(entry));
         return loop.phase() != Phase.MODEL;
     }
 
@@ -571,7 +577,7 @@ public final class LoopHost implements ClientContext {
 
     /** 这只同伴离场或遣散:在飞的回合作废,不再往她的会话里写任何东西。 */
     public void dispose() {
-        unsubscribe.run();
+        unsubscribe.forEach(Runnable::run);
         loop.halt(HaltReason.DISPOSE);
     }
 
@@ -630,20 +636,18 @@ public final class LoopHost implements ClientContext {
      * @return 取走的事件拼段;没有返回 null
      */
     public String takeEventsForExternal() {
-        return took(queue.takeRenderedText(System.currentTimeMillis(), clock.dayTime));
+        EventQueue.Rendered taken = queue.takeRenderedText();
+        convo.consuming(taken.seqs(), () -> {
+            if (taken.text() != null) {
+                convo.addUser(taken.text());
+            }
+        });
+        return taken.text();
     }
 
-    /** 长等待停靠:有会叫醒她的条目就整批交出,规则见 {@link ExternalWait}。 */
+    /** 长等待停靠:有会叫醒她的条目就整批交出,规则见 {@link ExternalWait}。取走与写进她的会话是一步({@link #takeEventsForExternal})。 */
     public ExternalWait.Parked parkForExternal() {
-        ExternalWait.Parked parked = ExternalWait.park(queue, System::currentTimeMillis, () -> clock.dayTime);
-        return new ExternalWait.Parked(parked.batch().thenApply(this::took), parked.cancel());
-    }
-
-    private String took(String batch) {
-        if (batch != null) {
-            convo.addUser(batch);
-        }
-        return batch;
+        return ExternalWait.park(queue, this::takeEventsForExternal);
     }
 
     /** 外接大脑跑一个工具调用:交给她自己的工具口,与内脑同一个派发器({@link AgentLoop#runAside})。 */
@@ -685,7 +689,7 @@ public final class LoopHost implements ClientContext {
 
     /** 切断后程序交出的回执:这一批已经作废,她仍必须知道切断前做了什么,所以作为一条事件进收件箱。 */
     private void receiptAfterCut(String program, String receipt) {
-        loop.push(List.of(NumenEvents.programStopped(clock.dayTime, program, Program.Outcome.messageOf(receipt),
+        loop.produce(List.of(NumenEvents.programStopped(clock.dayTime, program, Program.Outcome.messageOf(receipt),
                 System.currentTimeMillis())));
     }
 
@@ -700,7 +704,7 @@ public final class LoopHost implements ClientContext {
         if (goals.set(next)) {
             this.spoken = Spoken.panel(parts.creator());
             long now = System.currentTimeMillis();
-            loop.push(List.of(EventQueue.said(echo, clock.dayTime, owner(), null, null, now),
+            loop.produce(List.of(EventQueue.said(echo, clock.dayTime, owner(), null, null, now),
                     new EventQueue.Entry(EventTypes.GOAL_DIRECTIVE, GoalPrompts.directive(next.objective()), now, false)));
         }
     }
@@ -743,7 +747,7 @@ public final class LoopHost implements ClientContext {
             Constants.LOG.info("[numen-mind#{}] manual compact refused: {}", companion, problem);
             return problem;
         }
-        loop.push(List.of(new EventQueue.Entry(EventTypes.COMPACT, EventTypes.controlText(Keys.LOOP_COMPACT, focus),
+        loop.produce(List.of(new EventQueue.Entry(EventTypes.COMPACT, EventTypes.controlText(Keys.LOOP_COMPACT, focus),
                 System.currentTimeMillis(), false)));
         return null;
     }
@@ -755,7 +759,7 @@ public final class LoopHost implements ClientContext {
             Constants.LOG.info("[numen-mind#{}] manual clear refused: {}", companion, problem);
             return problem;
         }
-        loop.push(List.of(new EventQueue.Entry(EventTypes.CLEAR, Keys.LOOP_CLEAR, System.currentTimeMillis(), false)));
+        loop.produce(List.of(new EventQueue.Entry(EventTypes.CLEAR, Keys.LOOP_CLEAR, System.currentTimeMillis(), false)));
         return null;
     }
 
@@ -799,7 +803,7 @@ public final class LoopHost implements ClientContext {
 
     /** 往她的收件箱放一条不叫醒她的知会(服务器消息);她下一次开口前读到。 */
     private void tell(String text) {
-        loop.push(List.of(NumenEvents.entry(clock.dayTime, EventTypes.SERVER_MESSAGE, null, text,
+        loop.produce(List.of(NumenEvents.entry(clock.dayTime, EventTypes.SERVER_MESSAGE, null, text,
                 System.currentTimeMillis(), false)));
     }
 
@@ -1003,6 +1007,16 @@ public final class LoopHost implements ClientContext {
 
     /** 同伴这一侧的现场事实。 */
     private final class Host implements HostPort {
+
+        @Override
+        public void send(List<EventQueue.Entry> entries) {
+            parts.seat().pushQueue(companion, entries).whenComplete((seqs, failed) -> {
+                if (failed != null) {
+                    Constants.LOG.warn("[numen-mind#{}] the server could not queue {} input(s): {}", companion, entries.size(),
+                            failed.toString());
+                }
+            });
+        }
 
         @Override
         public long now() {

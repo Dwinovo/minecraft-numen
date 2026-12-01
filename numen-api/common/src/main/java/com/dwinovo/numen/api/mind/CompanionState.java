@@ -193,7 +193,7 @@ public record CompanionState(Phase phase, Hold hold, Cause holdReason, boolean b
 
     static JsonObject preview(EventQueue.Preview p) {
         JsonObject o = new JsonObject();
-        put(o, "id", p.id());
+        o.addProperty("seq", p.seq());
         o.addProperty("type", p.type());
         o.addProperty("text", p.text());
         put(o, "speaker", p.speaker());
@@ -201,7 +201,7 @@ public record CompanionState(Phase phase, Hold hold, Cause holdReason, boolean b
     }
 
     static EventQueue.Preview preview(JsonObject o) {
-        return new EventQueue.Preview(string(o, "id"), string(o, "type"), string(o, "text"), string(o, "speaker"));
+        return new EventQueue.Preview(o.get("seq").getAsLong(), string(o, "type"), string(o, "text"), string(o, "speaker"));
     }
 
     private static JsonObject usage(Usage u) {

@@ -24,7 +24,7 @@ class SpeakerRowsTest extends LoopHarness {
 
     @Test
     void oneSpeakerIsOneMessageMarkedWithTheirIdentity() {
-        loop.push(List.of(said("player@000001 (Steve)", "挖铁", 1)));
+        loop.produce(List.of(said("player@000001 (Steve)", "挖铁", 1)));
 
         assertEquals(1, users().size());
         assertEquals("player@000001", users().get(0).from());
@@ -34,7 +34,7 @@ class SpeakerRowsTest extends LoopHarness {
     @Test
     void twoSpeakersInOneBatchAreTwoConsecutiveMessagesAndTheWorldRidesWithTheFirst() {
         host.external = true;   // 让它们一起排着,再一次取走
-        loop.push(List.of(said("player@000001 (Steve)", "挖铁", 1), said("player@000002 (Alex)", "别挖", 2),
+        loop.produce(List.of(said("player@000001 (Steve)", "挖铁", 1), said("player@000002 (Alex)", "别挖", 2),
                 new EventQueue.Entry(EventTypes.TASK_FINISHED, "<event kind=\"task_finished\">done</event>", 3, false)));
         host.external = false;
         loop.tick();
@@ -49,7 +49,7 @@ class SpeakerRowsTest extends LoopHarness {
 
     @Test
     void worldEventsAloneAreNoOnesWords() {
-        loop.push(List.of(new EventQueue.Entry(EventTypes.DEATH, "<event kind=\"death\">died</event>", 1, true)));
+        loop.produce(List.of(new EventQueue.Entry(EventTypes.DEATH, "<event kind=\"death\">died</event>", 1, true)));
 
         assertEquals(1, users().size());
         assertEquals(null, users().get(0).from());

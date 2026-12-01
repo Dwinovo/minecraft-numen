@@ -88,6 +88,15 @@ public final class ConvoState {
 
             @Override
             public void cleared() { }
+
+            @Override
+            public void begin(List<Long> consumed) { }
+
+            @Override
+            public void end() { }
+
+            @Override
+            public void consumed(List<Long> seqs) { }
         };
 
         /** A message was added to the history. */
@@ -105,6 +114,18 @@ public final class ConvoState {
 
         /** The history was emptied: the conversation goes on in a new one, the old record stays as it was. */
         void cleared();
+
+        /**
+         * What is written from here to {@link #end} consumes these queue entries (the inputs the brain took from its queue):
+         * the record and the queue change together, or neither does.
+         */
+        void begin(List<Long> consumed);
+
+        /** The writes of {@link #begin} are done; if nothing was written the entries are still consumed. */
+        void end();
+
+        /** These queue entries left the queue without any write to the record (discarded, or acted on by the loop itself). */
+        void consumed(List<Long> seqs);
     }
 
     private final List<Msg> messages = new ArrayList<>();
@@ -192,6 +213,26 @@ public final class ConvoState {
     public void clear() {
         journal.cleared();
         replaceAll(List.of());
+    }
+
+    /**
+     * Everything {@code writes} adds to the history and the record consumes the queue entries {@code seqs} in one step:
+     * a crash cannot leave the input taken from the queue but missing from the record, nor the other way round.
+     */
+    public void consuming(List<Long> seqs, Runnable writes) {
+        journal.begin(seqs);
+        try {
+            writes.run();
+        } finally {
+            journal.end();
+        }
+    }
+
+    /** Queue entries that were taken without being written to the history (discarded, or control commands). */
+    public void consumed(List<Long> seqs) {
+        if (!seqs.isEmpty()) {
+            journal.consumed(seqs);
+        }
     }
 
     public List<Msg> snapshot() {

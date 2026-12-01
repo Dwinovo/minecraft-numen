@@ -94,17 +94,25 @@ class SeatsTest {
     // ---- 谁坐得上 ----
 
     @Test
-    void openAnswersHerGenerationTheCatalogVersionAndTheSeqsTheServerKeeps() throws Exception {
+    void openAnswersHerWholeStateInOneGo() throws Exception {
         seats.bodyEntered(HER);
-        Opened opened = get(client.open(HER, 0));
-        assertEquals(new Opened(1, "v1", 0, 1, false), opened);
+        seats.publish(HER, entry("before she sat"));
+
+        Opened opened = get(client.open(HER));
+
+        assertEquals(1, opened.generation());
+        assertEquals("v1", opened.catalog());
+        assertEquals(List.of(), opened.conversation().opening().rows(), "a fresh companion starts a session with nothing in it");
+        assertEquals(opened.conversation().conversation(), world.conversation(HER));
+        assertEquals(List.of("before she sat"), opened.queue().stream().map(SeatEvent::text).toList());
+        assertEquals(List.of(1L), opened.queue().stream().map(SeatEvent::seq).toList());
     }
 
     @Test
     void onlyTheCreatorsConnectionMaySitAndOthersAreRefusedAsIfSheWereNotThere() throws Exception {
         SeatPipe other = SeatPipe.connect(seats, STRANGER, Runnable::run, THREADS);
-        assertEquals(SeatErrors.NOT_YOURS, refusedWith(other.client().open(HER, 0)));
-        assertEquals(SeatErrors.NOT_YOURS, refusedWith(client.open(UUID.randomUUID(), 0)),
+        assertEquals(SeatErrors.NOT_YOURS, refusedWith(other.client().open(HER)));
+        assertEquals(SeatErrors.NOT_YOURS, refusedWith(client.open(UUID.randomUUID())),
                 "a companion that does not exist is refused the same way");
     }
 
@@ -119,14 +127,14 @@ class SeatsTest {
 
     @Test
     void stateIsHerStateWithTheGameTimeAndGeneration() throws Exception {
-        get(client.open(HER, 0));
+        get(client.open(HER));
         seats.bodyEntered(HER);
         assertEquals(new SeatClient.Sitting(1, new SeatState(world.state, null, 100, 6000)), get(client.state(HER)));
     }
 
     @Test
     void interruptCutStopBodyAndSayReachTheWorld() throws Exception {
-        get(client.open(HER, 0));
+        get(client.open(HER));
         get(client.interrupt(HER, "p1", "your owner spoke"));
         get(client.cut(HER, "p1", true));
         get(client.stopBody(HER));
@@ -140,7 +148,7 @@ class SeatsTest {
     @Test
     void aProgramRunAnswersItsStructuredOutcomeWithHerStateAndTheGameTime() throws Exception {
         seats.bodyEntered(HER);
-        get(client.open(HER, 0));
+        get(client.open(HER));
         CompletableFuture<ProgramResult> run = client.run(HER, 1, "p1", "return 1", OWNER);
         await(() -> world.programs.running.containsKey("p1"));
         assertEquals(List.of("p1: return 1"), world.programs.runs);
@@ -157,7 +165,7 @@ class SeatsTest {
 
     @Test
     void twoProgramsWithTheSameNameCannotRunAtOnceOnOneSeat() throws Exception {
-        get(client.open(HER, 0));
+        get(client.open(HER));
         CompletableFuture<ProgramResult> first = client.run(HER, 0, "p1", "return 1", OWNER);
         await(() -> world.programs.running.containsKey("p1"));
         assertEquals(com.dwinovo.numen.mcp.rpc.RpcError.INVALID_PARAMS, refusedWith(client.run(HER, 0, "p1", "return 2", OWNER)));
@@ -170,7 +178,7 @@ class SeatsTest {
     @Test
     void aProgramFromABrainThatBelievesAnOlderBodyIsRefusedAndNeverRun() throws Exception {
         seats.bodyEntered(HER);
-        get(client.open(HER, 0));
+        get(client.open(HER));
         seats.bodyEntered(HER);   // 她重生了:代数 2
         assertEquals(SeatErrors.STALE_GENERATION, refusedWith(client.run(HER, 1, "p1", "return 1", OWNER)));
         assertTrue(world.programs.runs.isEmpty(), "a program for a body that is gone was started");
@@ -184,102 +192,44 @@ class SeatsTest {
     @Test
     void theErrorSaysWhichGenerationSheIsAtAndWhichYouBelieved() throws Exception {
         seats.bodyEntered(HER);
-        get(client.open(HER, 0));
+        get(client.open(HER));
         ExecutionException failed = assertThrows(ExecutionException.class, () -> get(client.run(HER, 7, "p1", "x", OWNER)));
         String message = ((RpcException) failed.getCause()).error().message();
         assertTrue(message.contains("generation 1") && message.contains("not 7"), message);
     }
 
-    // ---- 事件:序号、代数、确认、续传 ----
+    // ---- 事件:编号、代数、时刻 ----
 
     @Test
     void eventsGetIncreasingSeqsAndCarryTheGenerationAndTheTimes() throws Exception {
         seats.bodyEntered(HER);
-        get(client.open(HER, 0));
+        get(client.open(HER));
         seats.publish(HER, entry("a"));
         seats.bodyEntered(HER);
         world.gameTime = 400;
         seats.publish(HER, entry("b"));
+        await(() -> events.size() == 2);
 
-        assertEquals(2, events.size());
         SeatEvent first = events.get(0);
         SeatEvent second = events.get(1);
         assertEquals(List.of(1L, 2L), List.of(first.seq(), second.seq()));
+        assertEquals(List.of(1L, 2L), List.of(first.entry().seq(), second.entry().seq()), "the entry carries its queue number");
         assertEquals(List.of(1L, 2L), List.of(first.generation(), second.generation()));
         assertEquals("a", first.text());
         assertEquals(100, first.gameTime());
         assertEquals(6000, first.dayTime());
         assertEquals(400, second.gameTime());
-        assertEquals(2, client.lastSeq(HER));
     }
 
     @Test
-    void anEventForASeatNobodyOpenedHasNowhereToGo() throws Exception {
+    void anEventForASeatNobodyOpenedIsKeptAndComesWithTheFirstOpen() throws Exception {
         seats.publish(HER, entry("a"));
         assertTrue(events.isEmpty());
-        assertEquals(0, get(client.open(HER, 0)).lastSeq());
-    }
 
-    @Test
-    void whatTheClientDidNotAcknowledgeIsReplayedAfterReconnectingAndWhatItDidIsNot() throws Exception {
-        get(client.open(HER, 0));
-        for (String text : List.of("a", "b", "c")) {
-            seats.publish(HER, entry(text));
-        }
-        get(client.ack(HER, 2));
-        pipe.disconnect();
-        seats.publish(HER, entry("d"));   // 没有人坐着时也留着
+        Opened opened = get(client.open(HER));
 
-        // 重连:没有报序号,服务端还留着的是 c、d
-        List<SeatEvent> again = new CopyOnWriteArrayList<>();
-        SeatPipe second = SeatPipe.connect(seats, OWNER, Runnable::run, THREADS);
-        second.client().onEvent(again::add);
-        Opened opened = get(second.client().open(HER, 0));
-        assertEquals(List.of("c", "d"), again.stream().map(SeatEvent::text).toList());
-        assertEquals(List.of(3L, 4L), again.stream().map(SeatEvent::seq).toList());
-        assertEquals(new Opened(0, "v1", 4, 3, false), opened);
-
-        // 再重连一次,这次报了收到 3 号:只补 4
-        second.disconnect();
-        List<SeatEvent> third = new CopyOnWriteArrayList<>();
-        SeatPipe next = SeatPipe.connect(seats, OWNER, Runnable::run, THREADS);
-        next.client().onEvent(third::add);
-        get(next.client().open(HER, 3));
-        assertEquals(List.of("d"), third.stream().map(SeatEvent::text).toList());
-    }
-
-    @Test
-    void aSeqAheadOfTheServersMeansTheServerRestartedAndEverythingItKeepsIsReplayed() throws Exception {
-        get(client.open(HER, 0));
-        seats.publish(HER, entry("a"));
-        pipe.disconnect();
-
-        List<SeatEvent> again = new CopyOnWriteArrayList<>();
-        SeatPipe second = SeatPipe.connect(seats, OWNER, Runnable::run, THREADS);
-        second.client().onEvent(again::add);
-        Opened opened = get(second.client().open(HER, 500));
-        assertTrue(opened.reset());
-        assertEquals(List.of("a"), again.stream().map(SeatEvent::text).toList());
-        assertEquals(1, second.client().lastSeq(HER), "the client's mark follows the server's after a reset");
-    }
-
-    @Test
-    void whenTheOutboxOverflowsTheOpenAnswerSaysWhereTheKeptEventsStart() throws Exception {
-        get(client.open(HER, 0));
-        for (int i = 0; i < Seat.OUTBOX_CAP + 5; i++) {
-            seats.publish(HER, entry("e" + i));
-        }
-        pipe.disconnect();
-        SeatPipe second = SeatPipe.connect(seats, OWNER, Runnable::run, THREADS);
-        Opened opened = get(second.client().open(HER, 0));
-        assertEquals(Seat.OUTBOX_CAP + 5, opened.lastSeq());
-        assertEquals(6, opened.firstSeq(), "the five oldest were dropped, and the answer says so");
-    }
-
-    @Test
-    void anAcknowledgementOfSomethingNeverSentIsRefused() throws Exception {
-        get(client.open(HER, 0));
-        assertEquals(com.dwinovo.numen.mcp.rpc.RpcError.INVALID_PARAMS, refusedWith(client.ack(HER, 9)));
+        assertEquals(List.of("a"), opened.queue().stream().map(SeatEvent::text).toList());
+        assertTrue(events.isEmpty(), "it came in the answer, not as a second notice");
     }
 
     // ---- 断线 ----
@@ -287,7 +237,7 @@ class SeatsTest {
     @Test
     void disconnectingCutsAProgramStartedThroughTheSeatAndItsOutcomeIsDeliveredOnResume() throws Exception {
         seats.bodyEntered(HER);
-        get(client.open(HER, 0));
+        get(client.open(HER));
         world.programs.onCut = outcome("this turn was cut off");
         CompletableFuture<ProgramResult> run = client.run(HER, 1, "p1", "plugin.move.walk()", OWNER);
         await(() -> world.programs.running.containsKey("p1"));
@@ -296,10 +246,8 @@ class SeatsTest {
 
         assertEquals(List.of("p1: false"), world.programs.cuts, "the program was cut, and her body left to the usual rules");
         assertThrows(ExecutionException.class, () -> get(run));   // 答复没有去处
-        List<SeatEvent> resumed = new CopyOnWriteArrayList<>();
         SeatPipe second = SeatPipe.connect(seats, OWNER, Runnable::run, THREADS);
-        second.client().onEvent(resumed::add);
-        get(second.client().open(HER, 0));
+        List<SeatEvent> resumed = get(second.client().open(HER)).queue();
         assertEquals(1, resumed.size());
         SeatEvent kept = resumed.get(0);
         assertEquals("program_stopped", kept.type());
@@ -310,24 +258,22 @@ class SeatsTest {
 
     @Test
     void aProgramThatEndsOnItsOwnAfterTheConnectionDroppedIsKeptTooNotLost() throws Exception {
-        get(client.open(HER, 0));
+        get(client.open(HER));
         CompletableFuture<ProgramResult> run = client.run(HER, 0, "p1", "x", OWNER);
         await(() -> world.programs.running.containsKey("p1"));
         pipe.disconnect();   // 程序没被切断(这个世界的主机不理切断),照样跑完
         assertThrows(ExecutionException.class, () -> get(run));
         world.programs.finish("p1", outcome("ended anyway"));
 
-        List<SeatEvent> resumed = new CopyOnWriteArrayList<>();
         SeatPipe second = SeatPipe.connect(seats, OWNER, Runnable::run, THREADS);
-        second.client().onEvent(resumed::add);
-        get(second.client().open(HER, 0));
+        List<SeatEvent> resumed = get(second.client().open(HER)).queue();
         assertNotNull(resumed.get(0).outcome());
         assertEquals("ended anyway", resumed.get(0).outcome().message());
     }
 
     @Test
     void aProgramThatEndedBeforeTheDisconnectIsNotDeliveredTwice() throws Exception {
-        get(client.open(HER, 0));
+        get(client.open(HER));
         CompletableFuture<ProgramResult> run = client.run(HER, 0, "p1", "x", OWNER);
         await(() -> world.programs.running.containsKey("p1"));
         world.programs.finish("p1", outcome("done"));
@@ -335,10 +281,8 @@ class SeatsTest {
         pipe.disconnect();
         assertTrue(world.programs.cuts.isEmpty(), "nothing was running to cut");
 
-        List<SeatEvent> resumed = new CopyOnWriteArrayList<>();
         SeatPipe second = SeatPipe.connect(seats, OWNER, Runnable::run, THREADS);
-        second.client().onEvent(resumed::add);
-        get(second.client().open(HER, 0));
+        List<SeatEvent> resumed = get(second.client().open(HER)).queue();
         assertFalse(resumed.stream().anyMatch(e -> e.outcome() != null));
     }
 
@@ -346,7 +290,7 @@ class SeatsTest {
 
     @Test
     void theCatalogIsFetchedByVersionAndAChangeIsAnnouncedOnceWhenTheVersionMoves() throws Exception {
-        get(client.open(HER, 0));
+        get(client.open(HER));
         assertEquals("v1", get(client.catalog(HER)).get("version").getAsString());
         List<String> announced = new CopyOnWriteArrayList<>();
         client.onCatalogChanged((companion, version) -> announced.add(companion + "=" + version));
@@ -366,7 +310,7 @@ class SeatsTest {
 
     @Test
     void aProgramRunsForTheKeeperItNamesAndAnyoneNotOnHerTableIsRefused() throws Exception {
-        get(client.open(HER, 0));
+        get(client.open(HER));
         seats.bodyEntered(HER);
         world.sharedWith.put(HER, java.util.Set.of(FRIEND));
 
@@ -384,7 +328,7 @@ class SeatsTest {
 
     @Test
     void herWordsGoToTheSpeakerShePointsAtOnlyIfHeIsOneOfHerKeepers() throws Exception {
-        get(client.open(HER, 0));
+        get(client.open(HER));
         world.sharedWith.put(HER, java.util.Set.of(FRIEND));
         com.dwinovo.numen.api.talk.Spoken whisper = new com.dwinovo.numen.api.talk.Spoken(FRIEND,
                 com.dwinovo.numen.api.talk.Venue.WHISPER, null);
@@ -398,7 +342,7 @@ class SeatsTest {
 
     @Test
     void theRunsTheBrainReportsAreFiredToPluginsFromThisOnePlaceInOrder() throws Exception {
-        get(client.open(HER, 0));
+        get(client.open(HER));
         List<String> heard = new java.util.concurrent.CopyOnWriteArrayList<>();
         var started = com.dwinovo.numen.api.entity.CompanionEvents.subscribe(com.dwinovo.numen.api.CompanionEvent.RUN_STARTED,
                 e -> heard.add("started " + e.companion() + " " + e.runId()));

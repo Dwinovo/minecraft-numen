@@ -27,8 +27,6 @@ public final class ClientBrains {
     private final Executor main;
     private final Function<UUID, LoopHost> create;
     private final Set<UUID> sitting = ConcurrentHashMap.newKeySet();
-    /** 上一次连接里收到的最后一个序号:重连时 {@code seat/open} 报上它,服务端从下一号补。 */
-    private final Map<UUID, Long> resume = new ConcurrentHashMap<>();
 
     /**
      * @param seat   这条到服务器的座位连接
@@ -54,7 +52,7 @@ public final class ClientBrains {
     }
 
     /**
-     * 名册变了:{@code mine} 是创建者是这位玩家的那些同伴。还没坐的坐上(建大脑、开座位、取目录、开对话记录),已经不在名册上的放掉。
+     * 名册变了:{@code mine} 是创建者是这位玩家的那些同伴。还没坐的坐上(建大脑、开座位、取目录),已经不在名册上的放掉。
      */
     public void sit(Set<UUID> mine) {
         for (UUID gone : Set.copyOf(sitting)) {
@@ -72,10 +70,9 @@ public final class ClientBrains {
     private void open(UUID companion) {
         LoopHost host = create.apply(companion);
         hosts.put(companion, host);
-        seat.open(companion, resume.getOrDefault(companion, 0L))
+        seat.open(companion)
                 .thenCompose(opened -> seat.catalog(companion).thenApply(Catalog::fromJson)
-                        .thenCompose(catalog -> seat.openConversation(companion)
-                                .thenAccept(record -> main.execute(() -> host.attach(opened, catalog, record)))))
+                        .thenAccept(catalog -> main.execute(() -> host.attach(opened, catalog))))
                 .whenComplete((done, failed) -> {
                     if (failed != null) {
                         main.execute(() -> {
@@ -132,12 +129,7 @@ public final class ClientBrains {
         }
     }
 
-    /** 这只同伴上一次连接收到的最后一个序号;下一次坐上她的座位时报给服务端。 */
-    public void resume(UUID companion, long lastSeq) {
-        resume.put(companion, lastSeq);
-    }
-
-    /** 断线:所有大脑收掉,收到的序号记着,重连时报给服务端。 */
+    /** 断线:所有大脑收掉。重连时每只重新坐上去,读到的是服务端的全部状态。 */
     public void leave() {
         for (UUID companion : Set.copyOf(sitting)) {
             release(companion);

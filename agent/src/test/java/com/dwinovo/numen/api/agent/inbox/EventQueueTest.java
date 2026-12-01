@@ -22,13 +22,13 @@ class EventQueueTest {
     private static final long T0 = 1_000_000L;
 
     private static EventQueue fresh() {
-        return new EventQueue(EventQueue.Journal.NONE);
+        return new EventQueue();
     }
 
     private static EventQueue withEvents(int n, long now) {
         EventQueue q = fresh();
         for (int i = 0; i < n; i++) {
-            q.push(EventTypes.TASK_FINISHED, "<event>第" + i + "件</event>", now, false);
+            Queues.push(q, EventTypes.TASK_FINISHED, "<event>第" + i + "件</event>", now, false);
         }
         return q;
     }
@@ -38,7 +38,7 @@ class EventQueueTest {
     @Test
     void urgentDrainsAtAnyLevel() {
         EventQueue q = fresh();
-        q.push(EventTypes.TASK_FINISHED, "<event>任务失败了</event>", T0, true);
+        Queues.push(q, EventTypes.TASK_FINISHED, "<event>任务失败了</event>", T0, true);
         assertTrue(q.ripeness(T0, EventQueue.MAX_LEVEL).ripe(), "档位拉到最沉默也拦不住急件");
     }
 
@@ -92,14 +92,14 @@ class EventQueueTest {
         java.util.concurrent.atomic.AtomicInteger woken = new java.util.concurrent.atomic.AtomicInteger();
         q.addWakeListener(woken::incrementAndGet);
 
-        q.push(EventTypes.TALK, "<event kind=\"talk\">[阿岚] 在吗</event>", T0, false);
-        q.push(EventTypes.REFLEX, "<event>本能</event>", T0, false);
+        Queues.push(q, EventTypes.TALK, "<event kind=\"talk\">[阿岚] 在吗</event>", T0, false);
+        Queues.push(q, EventTypes.REFLEX, "<event>本能</event>", T0, false);
         assertEquals(0, woken.get(), "捎带的(AMBIENT、非急件的 NOTICE)不单独叫");
 
-        q.push(EventTypes.TASK_FINISHED, "<event>下雨了</event>", T0, false);
+        Queues.push(q, EventTypes.TASK_FINISHED, "<event>下雨了</event>", T0, false);
         assertEquals(1, woken.get(), "会叫醒她的条目一落地就叫,不必是急件");
 
-        q.push(EventTypes.REFLEX, "<event>被封死了</event>", T0, true);
+        Queues.push(q, EventTypes.REFLEX, "<event>被封死了</event>", T0, true);
         assertEquals(2, woken.get(), "急件的 NOTICE 升格后叫");
         assertTrue(q.hasUrgent(), "叫醒不递件,货还在台账上");
     }
@@ -116,8 +116,8 @@ class EventQueueTest {
         };
         q.addWakeListener(once[0]);
 
-        q.push(EventTypes.QUERY, "<query>a</query>", T0, true);
-        q.push(EventTypes.QUERY, "<query>b</query>", T0, true);
+        Queues.push(q, EventTypes.QUERY, "<query>a</query>", T0, true);
+        Queues.push(q, EventTypes.QUERY, "<query>b</query>", T0, true);
         assertEquals(1, woken.get(), "摘了自己,第二声不再叫");
     }
 
@@ -125,11 +125,11 @@ class EventQueueTest {
     void wakeIsSugarStateIsTruth() {
         // 脉冲可以丢,电平不会骗:没人停靠时急件落地,状态随时问得出来
         EventQueue q = fresh();
-        q.push(EventTypes.QUERY, "<query>没人听见</query>", T0, true);
+        Queues.push(q, EventTypes.QUERY, "<query>没人听见</query>", T0, true);
 
         assertTrue(q.hasUrgent());
         assertTrue(q.ripeness(T0, EventQueue.MAX_LEVEL).ripe(), "有急件即熟,无关有没有人被叫醒");
-        assertEquals(1, EventQueue.render(q.takeEntries(T0, 0L)).size());
+        assertEquals(1, EventQueue.render(q.takeEntries()).size());
     }
 
     // ---- 类型表(队列不认识类型) ----
@@ -137,10 +137,10 @@ class EventQueueTest {
     @Test
     void interruptClearsByTheTableNotByAnIf() {
         EventQueue q = fresh();
-        q.push(EventTypes.QUERY, "<query>去挖铁矿</query>", T0, true);
-        q.push(EventTypes.DEATH, "<event kind=\"death\">你死了</event>", T0, false);
+        Queues.push(q, EventTypes.QUERY, "<query>去挖铁矿</query>", T0, true);
+        Queues.push(q, EventTypes.DEATH, "<event kind=\"death\">你死了</event>", T0, false);
 
-        assertEquals(1, q.clearInterrupted(), "清掉被取代的指令");
+        assertEquals(1, q.clearInterrupted().size(), "清掉被取代的指令");
         assertEquals(0, q.count(EventTypes.QUERY));
         assertEquals(1, q.count(EventTypes.DEATH), "事实不因为按了停止就没发生");
     }
@@ -152,12 +152,12 @@ class EventQueueTest {
         // 有些条目到了安全点要做的不是"往 user 消息里添一段话"——整理记忆就是。
         // 调模型取件走到它就停下:前面的先走完,它和它后面的留着等它执行。
         EventQueue q = fresh();
-        q.push(EventTypes.TASK_FINISHED, "<event>她挨打了</event>", T0, false);
-        q.push(EventTypes.QUERY, "<query>回来</query>", T0, true);
-        q.push(EventTypes.COMPACT, "整理记忆", T0, true);
-        q.push(EventTypes.QUERY, "<query>整理完再说这句</query>", T0, true);
+        Queues.push(q, EventTypes.TASK_FINISHED, "<event>她挨打了</event>", T0, false);
+        Queues.push(q, EventTypes.QUERY, "<query>回来</query>", T0, true);
+        Queues.push(q, EventTypes.COMPACT, "整理记忆", T0, true);
+        Queues.push(q, EventTypes.QUERY, "<query>整理完再说这句</query>", T0, true);
 
-        List<EventQueue.Entry> head = q.takeForCall(false, T0, 0L);
+        List<EventQueue.Entry> head = q.takeForCall(false);
 
         assertEquals(2, head.size(), "整理之前排着的两条先走");
         assertEquals(2, q.size(), "整理和它后面那句原样留着");
@@ -168,12 +168,12 @@ class EventQueueTest {
     void aCallTakesNothingWhenTheHeadIsAControlEntry() {
         // 队首就是整理 —— 说明轮到它了,一条文本都不该被顺出去
         EventQueue q = fresh();
-        q.push(EventTypes.COMPACT, "整理记忆", T0, true);
-        q.push(EventTypes.QUERY, "<query>回来</query>", T0, true);
+        Queues.push(q, EventTypes.COMPACT, "整理记忆", T0, true);
+        Queues.push(q, EventTypes.QUERY, "<query>回来</query>", T0, true);
 
         assertFalse(q.wantsAnswer(), "墙之前没有要她回应的");
-        assertTrue(q.takeForCall(false, T0, 0L).isEmpty());
-        assertTrue(q.takeForCall(true, T0, 0L).isEmpty(), "本来就要调模型也不越过墙");
+        assertTrue(q.takeForCall(false).isEmpty());
+        assertTrue(q.takeForCall(true).isEmpty(), "本来就要调模型也不越过墙");
         assertEquals(2, q.size(), "什么都没取走");
     }
 
@@ -181,18 +181,18 @@ class EventQueueTest {
     void takeTextSkipsControlEntriesAndLeavesThemQueued() {
         // 外接模型取件:队首的整理是对内脑说的,留着;排在它后面的话照取,不能被它挡住
         EventQueue q = fresh();
-        q.push(EventTypes.COMPACT, "整理记忆", T0, false);
-        q.push(EventTypes.QUERY, "<query>回来</query>", T0, false);
-        q.push(EventTypes.CLEAR, "清空上下文", T0, false);
-        q.push(EventTypes.TASK_FINISHED, "<event>她挨打了</event>", T0, false);
+        Queues.push(q, EventTypes.COMPACT, "整理记忆", T0, false);
+        Queues.push(q, EventTypes.QUERY, "<query>回来</query>", T0, false);
+        Queues.push(q, EventTypes.CLEAR, "清空上下文", T0, false);
+        Queues.push(q, EventTypes.TASK_FINISHED, "<event>她挨打了</event>", T0, false);
 
-        List<EventQueue.Entry> text = q.takeText(T0, 0L);
+        List<EventQueue.Entry> text = q.takeText();
 
         assertEquals(List.of(EventTypes.QUERY, EventTypes.TASK_FINISHED),
                 text.stream().map(EventQueue.Entry::type).toList(), "文本全取走,按入队顺序");
         assertEquals(List.of(EventTypes.COMPACT, EventTypes.CLEAR),
                 q.entries().stream().map(EventQueue.Entry::type).toList(), "控制条目原样留着,先后不变");
-        assertTrue(q.takeText(T0, 0L).isEmpty(), "只剩控制条目就什么都不动");
+        assertTrue(q.takeText().isEmpty(), "只剩控制条目就什么都不动");
         assertEquals(2, q.size());
     }
 
@@ -200,19 +200,19 @@ class EventQueueTest {
     void aCallThatHappensAnywayLeavesFollowUpsAndEverythingPastTheWall() {
         // 工具结果等着回应的边界:插话照取,接续留着不挡路,控制条目之后的等它执行完
         EventQueue q = fresh();
-        q.push(EventTypes.TASK_FINISHED, "<event>挖到铁了</event>", T0, false);
-        q.push(EventTypes.GOAL, "<goal-progress>还差</goal-progress>", T0, false);
-        q.push(EventTypes.QUERY, "<query>先回来</query>", T0, false);
-        q.push(EventTypes.CLEAR, "清空上下文", T0, false);
-        q.push(EventTypes.QUERY, "<query>清完再说这句</query>", T0, false);
+        Queues.push(q, EventTypes.TASK_FINISHED, "<event>挖到铁了</event>", T0, false);
+        Queues.push(q, EventTypes.GOAL, "<goal-progress>还差</goal-progress>", T0, false);
+        Queues.push(q, EventTypes.QUERY, "<query>先回来</query>", T0, false);
+        Queues.push(q, EventTypes.CLEAR, "清空上下文", T0, false);
+        Queues.push(q, EventTypes.QUERY, "<query>清完再说这句</query>", T0, false);
 
-        List<EventQueue.Entry> steer = q.takeForCall(true, T0, 0L);
+        List<EventQueue.Entry> steer = q.takeForCall(true);
 
         assertEquals(List.of("<event>挖到铁了</event>", "<query>先回来</query>"),
                 steer.stream().map(EventQueue.Entry::text).toList(), "墙之前的插话按入队顺序取走");
         assertEquals(List.of(EventTypes.GOAL, EventTypes.CLEAR, EventTypes.QUERY),
                 q.entries().stream().map(EventQueue.Entry::type).toList(), "接续、墙和墙之后的原样留着");
-        assertEquals(List.of(EventTypes.GOAL), q.takeForCall(false, T0, 0L).stream().map(EventQueue.Entry::type).toList(),
+        assertEquals(List.of(EventTypes.GOAL), q.takeForCall(false).stream().map(EventQueue.Entry::type).toList(),
                 "本来要停时,只剩接续就是它引起这次调用");
         assertEquals(2, q.size());
     }
@@ -221,8 +221,8 @@ class EventQueueTest {
     void backToBackCompactsCollapseIntoOne() {
         // 连着按了三次:它们是相邻的,合成一次不改变任何可观察的行为
         EventQueue q = fresh();
-        for (int i = 0; i < 3; i++) q.push(EventTypes.COMPACT, "整理记忆", T0, true);
-        q.push(EventTypes.QUERY, "<query>回来</query>", T0, true);
+        for (int i = 0; i < 3; i++) Queues.push(q, EventTypes.COMPACT, "整理记忆", T0, true);
+        Queues.push(q, EventTypes.QUERY, "<query>回来</query>", T0, true);
 
         assertEquals(3, q.nextControls().size(), "只看不取");
         assertEquals(3, q.takeControls().size());
@@ -234,17 +234,17 @@ class EventQueueTest {
         // toModel 回 null = "这条不是给模型看的文本",render 因此跳过它。
         // 这是表里<b>已有</b>的表达,不是为整理新造的概念。
         EventQueue q = fresh();
-        q.push(EventTypes.COMPACT, "整理记忆", T0, true);
-        q.push(EventTypes.QUERY, "<query>回来</query>", T0, true);
+        Queues.push(q, EventTypes.COMPACT, "整理记忆", T0, true);
+        Queues.push(q, EventTypes.QUERY, "<query>回来</query>", T0, true);
 
-        assertEquals(List.of("<query>回来</query>"), EventQueue.render(q.takeEntries(T0, 0L)));
+        assertEquals(List.of("<query>回来</query>"), EventQueue.render(q.takeEntries()));
     }
 
     @Test
     void chatPreviewShowsOnlyWhatTheTableSaysToShow() {
         EventQueue q = fresh();
-        q.push(EventTypes.TASK_FINISHED, "<event>她挨打了</event>", T0, false);
-        q.push(EventTypes.QUERY, "<query>回来</query>", T0, true);
+        Queues.push(q, EventTypes.TASK_FINISHED, "<event>她挨打了</event>", T0, false);
+        Queues.push(q, EventTypes.QUERY, "<query>回来</query>", T0, true);
 
         assertEquals(List.of("<query>回来</query>"), q.chatPreview().stream().map(EventQueue.Preview::text).toList(),
                 "事件不进聊天流——那是表里写的,不是这儿判断的;"
@@ -255,9 +255,9 @@ class EventQueueTest {
     void anUnregisteredTypeFallsBackToRawInsteadOfVanishing() {
         // 注册漏了不该表现成静默丢数据
         EventQueue q = fresh();
-        q.push("第三方模组的类型", "外面来的一条", T0, false);
+        Queues.push(q, "第三方模组的类型", "外面来的一条", T0, false);
 
-        assertEquals(List.of("<events>\n外面来的一条\n</events>"), EventQueue.render(q.takeEntries(T0, 0L)));
+        assertEquals(List.of("<events>\n外面来的一条\n</events>"), EventQueue.render(q.takeEntries()));
     }
 
     @Test
@@ -265,11 +265,11 @@ class EventQueueTest {
         EventTypes.register(new EventTypes.Type("raid_alert",
                 s -> "[袭击] " + s, s -> "⚔ " + s, false, false, EventTypes.Delivery.STEER, false));
         EventQueue q = fresh();
-        q.push("raid_alert", "村庄被围了", T0, true);
+        Queues.push(q, "raid_alert", "村庄被围了", T0, true);
 
         assertTrue(q.ripeness(T0, EventQueue.MAX_LEVEL).ripe(), "这类不恒急,发送方标了急就是急件");
         assertEquals(List.of("⚔ 村庄被围了"), q.chatPreview().stream().map(EventQueue.Preview::text).toList());
-        assertEquals(List.of("<events>\n[袭击] 村庄被围了\n</events>"), EventQueue.render(q.takeEntries(T0, 0L)));
+        assertEquals(List.of("<events>\n[袭击] 村庄被围了\n</events>"), EventQueue.render(q.takeEntries()));
     }
 
     // ---- 排空 ----
@@ -279,11 +279,11 @@ class EventQueueTest {
         // 模型该读到的顺序是“先看清发生了什么，再看主人要什么”——
         // 按入队顺序平铺的话，事件和 query 混着，得它自己从一串杂物里理时间线。
         EventQueue q = fresh();
-        q.push(EventTypes.QUERY, "<query>先说的</query>", T0, true);
-        q.push(EventTypes.TASK_FINISHED, "<event>后到的</event>", T0, false);
+        Queues.push(q, EventTypes.QUERY, "<query>先说的</query>", T0, true);
+        Queues.push(q, EventTypes.TASK_FINISHED, "<event>后到的</event>", T0, false);
 
         assertEquals(List.of("<events>\n<event>后到的</event>\n</events>",
-                "<query>先说的</query>"), EventQueue.render(q.takeEntries(T0, 0L)));
+                "<query>先说的</query>"), EventQueue.render(q.takeEntries()));
         assertTrue(q.isEmpty(), "倒完就空");
     }
 
@@ -292,11 +292,11 @@ class EventQueueTest {
         // 入队顺序≠发生顺序：旧版迁进来的离线事件、死亡期间锁着攒下的，
         // 都是后来才进队的。模型要拿它们理因果，时间必须是对的。
         EventQueue q = fresh();
-        q.push(EventTypes.TASK_FINISHED, "<event>后发生的</event>", T0 + 5_000L, false);
-        q.push(EventTypes.TASK_FINISHED, "<event>先发生的</event>", T0, false);
+        Queues.push(q, EventTypes.TASK_FINISHED, "<event>后发生的</event>", T0 + 5_000L, false);
+        Queues.push(q, EventTypes.TASK_FINISHED, "<event>先发生的</event>", T0, false);
 
         assertEquals(List.of("<events>\n<event>先发生的</event>\n"
-                + "<event>后发生的</event>\n</events>"), EventQueue.render(q.takeEntries(T0 + 5_000L, 0L)));
+                + "<event>后发生的</event>\n</events>"), EventQueue.render(q.takeEntries()));
     }
 
     @Test
@@ -318,132 +318,94 @@ class EventQueueTest {
     }
 
     @Test
-    void theNoteForDroppedEntriesCarriesTheTimeItWasWritten() {
-        EventQueue q = new EventQueue(EventQueue.Journal.NONE, 1);
-        q.push(EventTypes.TASK_FINISHED, "<event>一</event>", T0, false);
-        q.push(EventTypes.TASK_FINISHED, "<event>二</event>", T0, false);
+    void theNoteForDroppedEntriesCarriesTheTimeItWasWrittenAndTheCountItSays() {
+        String note = EventQueue.droppedNote(2, 24000L);
 
-        List<String> out = EventQueue.render(q.takeEntries(T0, 24000L));
-
-        assertTrue(out.get(0).contains("<event kind=\"dropped\" day=\"1\" t=\"06:00\">"), out.get(0));
+        assertTrue(note.contains("<event kind=\"dropped\" day=\"1\" t=\"06:00\">"), note);
+        assertEquals(2, EventQueue.droppedCount(note), "the count is read back from the same sentence");
+        assertEquals(0, EventQueue.droppedCount("<event kind=\"talk\">something else</event>"));
     }
 
-    // ---- 上限 ----
+    // ---- 上限:服务端存条目时挤哪一条 ----
 
     @Test
-    void overflowDropsTheOldestAndSaysSo() {
-        // 锁可能开很久(外接大脑能开一整天),不设上限会把上下文撑爆;
-        // 但丢弃不能无声无息——主人得知道自己看到的是全部还是残片
-        EventQueue q = new EventQueue(EventQueue.Journal.NONE, 3);
-        for (int i = 0; i < 5; i++) {
-            q.push(EventTypes.TASK_FINISHED, "<event>第" + i + "件</event>", T0, false);
-        }
-
-        List<String> out = EventQueue.render(q.takeEntries(T0, 0L));
-
-        assertEquals(1, out.size(), "全是世界的事，包成一块");
-        String block = out.get(0);
-        assertTrue(block.contains("第2件"), "丢的是最老的");
-        assertFalse(block.contains("第1件"), "最老的两条该没了");
-        assertTrue(block.contains("about 2 more things"), "丢了几条要说得出来:" + block);
-    }
-
-    @Test
-    void overflowLetsAmbientGoFirst() {
+    void whenFullAmbientGoesFirstAndTheOldestOfThemFirst() {
         // 捎带的话(服务端广播、旁听)刷满了队:先让位的是它们,更老的任务收尾与控制命令都留着
-        EventQueue q = new EventQueue(EventQueue.Journal.NONE, 3);
-        q.push(EventTypes.TASK_FINISHED, "<event>矿挖完了</event>", T0, false);
-        q.push(EventTypes.COMPACT, "整理", T0 + 1, false);
-        for (int i = 0; i < 4; i++) {
-            q.push(EventTypes.SERVER_MESSAGE, "<event>广播" + i + "</event>", T0 + 2 + i, false);
+        List<EventQueue.Entry> queued = List.of(
+                new EventQueue.Entry(EventTypes.TASK_FINISHED, "<event>矿挖完了</event>", T0, false),
+                new EventQueue.Entry(EventTypes.COMPACT, "整理", T0 + 1, false),
+                new EventQueue.Entry(EventTypes.SERVER_MESSAGE, "<event>广播0</event>", T0 + 2, false),
+                new EventQueue.Entry(EventTypes.SERVER_MESSAGE, "<event>广播1</event>", T0 + 3, false));
+
+        assertEquals(2, EventQueue.evictee(queued), "task endings and control commands do not give way to broadcasts");
+    }
+
+    @Test
+    void withoutAmbientTheOldestGoes() {
+        List<EventQueue.Entry> queued = List.of(
+                new EventQueue.Entry(EventTypes.TASK_FINISHED, "<event>一</event>", T0, false),
+                new EventQueue.Entry(EventTypes.DEATH, "<event>二</event>", T0 + 1, true),
+                new EventQueue.Entry(EventTypes.TASK_FINISHED, "<event>三</event>", T0 + 2, false));
+
+        assertEquals(0, EventQueue.evictee(queued), "no ambient: the oldest goes");
+    }
+
+    // ---- 服务端队列的镜像 ----
+
+    @Test
+    void anEntryIsAcceptedOnceBySeqAndTheUrgencyRuleAppliesOnTheWayIn() {
+        EventQueue q = new EventQueue();
+        EventQueue.Entry talk = new EventQueue.Entry(EventTypes.TALK, "<event kind=\"talk\">[阿岚] 在吗</event>", T0, true, null, 4L, null);
+
+        assertFalse(q.accept(talk), "overheard talk never wakes her however the sender marked it");
+        assertFalse(q.accept(talk), "the same seq twice is the same entry");
+
+        assertEquals(1, q.size());
+        assertFalse(q.entries().get(0).urgent());
+    }
+
+    @Test
+    void reseatingReplacesTheQueueWithTheServersAndKeepsOnlyWhatIsNewerThanTheSnapshot() {
+        EventQueue q = new EventQueue();
+        q.accept(new EventQueue.Entry(EventTypes.TASK_FINISHED, "旧的,已经不在服务端了", T0, false, null, 1L, null));
+        q.accept(new EventQueue.Entry(EventTypes.TASK_FINISHED, "快照之后到的", T0, false, null, 9L, null));
+
+        q.reset(List.of(new EventQueue.Entry(EventTypes.TASK_FINISHED, "服务端的", T0, false, null, 2L, null),
+                new EventQueue.Entry(EventTypes.TASK_FINISHED, "服务端的另一条", T0, false, null, 3L, null)));
+
+        assertEquals(List.of(2L, 3L, 9L), q.entries().stream().map(EventQueue.Entry::seq).toList());
+    }
+
+    @Test
+    void whatTheServerEvictedLeavesTheMirrorToo() {
+        EventQueue q = new EventQueue();
+        for (long seq = 1; seq <= 3; seq++) {
+            q.accept(new EventQueue.Entry(EventTypes.TASK_FINISHED, "<event>" + seq + "</event>", T0, false, null, seq, null));
         }
 
-        List<EventQueue.Entry> left = q.entries();
-        assertEquals(3, left.size());
-        assertEquals(EventTypes.TASK_FINISHED, left.get(0).type(), "任务收尾不让位给广播");
-        assertEquals(EventTypes.COMPACT, left.get(1).type(), "控制命令不让位给广播");
-        assertTrue(left.get(2).text().contains("广播3"), "捎带的留最新的一条");
-        assertEquals(3, q.droppedCount(), "让位的照样记账");
+        q.evicted(List.of(1L, 3L));
+
+        assertEquals(List.of(2L), q.entries().stream().map(EventQueue.Entry::seq).toList());
     }
 
     @Test
-    void overflowWithoutAmbientDropsTheOldest() {
-        EventQueue q = new EventQueue(EventQueue.Journal.NONE, 2);
-        q.push(EventTypes.TASK_FINISHED, "<event>一</event>", T0, false);
-        q.push(EventTypes.DEATH, "<event>二</event>", T0 + 1, true);
-        q.push(EventTypes.TASK_FINISHED, "<event>三</event>", T0 + 2, false);
+    void whatIsTakenReportsItsSeqsSoTheyCanLeaveTheServersQueueWithTheRowsTheyBecame() {
+        EventQueue q = new EventQueue();
+        q.accept(new EventQueue.Entry(EventTypes.QUERY, "<query>喂</query>", T0, true, null, 7L, null));
+        q.accept(new EventQueue.Entry(EventTypes.TASK_FINISHED, "<event>活干完了</event>", T0 + 1, false, null, 8L, null));
 
-        List<EventQueue.Entry> left = q.entries();
-        assertEquals(List.of("<event>二</event>", "<event>三</event>"),
-                left.stream().map(EventQueue.Entry::text).toList(), "没有捎带的,丢的还是最老的");
-    }
+        List<EventQueue.Entry> taken = q.takeForCall(false);
 
-    @Test
-    void dropNoteIsReportedOnceThenReset() {
-        EventQueue q = new EventQueue(EventQueue.Journal.NONE, 1);
-        q.push(EventTypes.TASK_FINISHED, "<event>一</event>", T0, false);
-        q.push(EventTypes.TASK_FINISHED, "<event>二</event>", T0, false);
-        assertEquals(1, q.droppedCount());
-
-        EventQueue.render(q.takeEntries(T0, 0L));
-        assertEquals(0, q.droppedCount(), "报过一次就清零,不该次次重复");
-    }
-
-    // ---- 落盘 ----
-
-    @Test
-    void entriesSurviveAReload() {
-        List<EventQueue.Entry> disk = new ArrayList<>();
-        EventQueue.Journal journal = new EventQueue.Journal() {
-            @Override public List<EventQueue.Entry> load() {
-                return List.copyOf(disk);
-            }
-
-            @Override public void save(List<EventQueue.Entry> entries) {
-                disk.clear();
-                disk.addAll(entries);
-            }
-        };
-
-        EventQueue q = new EventQueue(journal);
-        q.push(EventTypes.TASK_FINISHED, "<event>任务失败了</event>", T0, true);
-        q.push(EventTypes.QUERY, "<query>在吗</query>", T0, true);
-
-        EventQueue reopened = new EventQueue(journal);
-
-        assertEquals(2, reopened.size());
-        assertTrue(reopened.hasUrgent(), "重进游戏它还是急的");
-        assertEquals(1, reopened.count(EventTypes.QUERY));
-    }
-
-    @Test
-    void drainingEmptiesTheJournalToo() {
-        List<EventQueue.Entry> disk = new ArrayList<>();
-        EventQueue.Journal journal = new EventQueue.Journal() {
-            @Override public List<EventQueue.Entry> load() {
-                return List.copyOf(disk);
-            }
-
-            @Override public void save(List<EventQueue.Entry> entries) {
-                disk.clear();
-                disk.addAll(entries);
-            }
-        };
-        EventQueue q = new EventQueue(journal);
-        q.push(EventTypes.QUERY, "<query>喂</query>", T0, true);
-
-        EventQueue.render(q.takeEntries(T0, 0L));
-
-        assertTrue(disk.isEmpty(), "消费过的输入不该留在账本里");
-        assertTrue(new EventQueue(journal).isEmpty(), "重进游戏也不该再冒出来");
+        assertEquals(List.of(7L, 8L), EventQueue.seqsOf(taken));
+        assertTrue(q.isEmpty(), "taking does not leave the entries behind");
     }
 
     @Test
     void blankInputIsIgnored() {
         EventQueue q = fresh();
-        q.push(EventTypes.QUERY, "", T0, true);
-        q.push(EventTypes.QUERY, "   ", T0, true);
-        q.push(EventTypes.QUERY, null, T0, true);
+        Queues.push(q, EventTypes.QUERY, "", T0, true);
+        Queues.push(q, EventTypes.QUERY, "   ", T0, true);
+        Queues.push(q, EventTypes.QUERY, null, T0, true);
         assertTrue(q.isEmpty());
     }
 
@@ -455,13 +417,13 @@ class EventQueueTest {
         EventQueue q = fresh();
         int notices = EventQueue.thresholdOf(1) * 3;
         for (int i = 0; i < notices; i++) {
-            assertFalse(q.push(EventTypes.REFLEX, "<event kind=\"reflex\">第" + i + "回</event>", T0, false));
+            assertFalse(Queues.push(q, EventTypes.REFLEX, "<event kind=\"reflex\">第" + i + "回</event>", T0, false));
         }
         assertFalse(q.ripeness(T0 + EventQueue.maxWaitMsOf(1) * 10, 1).ripe());
         assertFalse(q.wantsAnswer());
 
-        q.push(EventTypes.QUERY, "<query>在吗</query>", T0 + 1, false);
-        assertEquals(notices + 1, q.takeForCall(false, T0 + 1, 0L).size(), "知会跟着主人那一轮全带走");
+        Queues.push(q, EventTypes.QUERY, "<query>在吗</query>", T0 + 1, false);
+        assertEquals(notices + 1, q.takeForCall(false).size(), "知会跟着主人那一轮全带走");
         assertTrue(q.isEmpty());
     }
 
@@ -469,9 +431,9 @@ class EventQueueTest {
     @Test
     void aNoticeSentUrgentWakesHer() {
         EventQueue q = fresh();
-        assertTrue(q.push(EventTypes.REFLEX, "<event kind=\"reflex\">被封在水下了</event>", T0, true));
+        assertTrue(Queues.push(q, EventTypes.REFLEX, "<event kind=\"reflex\">被封在水下了</event>", T0, true));
         assertEquals(EventQueue.Ripeness.Why.URGENT, q.ripeness(T0, 1).why());
-        assertEquals(1, q.takeForCall(false, T0, 0L).size());
+        assertEquals(1, q.takeForCall(false).size());
     }
 
     // ---- 捎带(AMBIENT):听得见,但不为它开一轮 ----
@@ -480,7 +442,7 @@ class EventQueueTest {
     @Test
     void overheardTalkIsNeverUrgentNoMatterWhatTheSenderSays() {
         EventQueue q = fresh();
-        assertFalse(q.push(EventTypes.TALK, "<event kind=\"talk\">[阿岚] 我去东边</event>", T0, true),
+        assertFalse(Queues.push(q, EventTypes.TALK, "<event kind=\"talk\">[阿岚] 我去东边</event>", T0, true),
                 "捎带的条目不可能是急件");
         assertFalse(q.ripeness(T0, 1).ripe(), "主动性拉到最高也不该为一句旁听开一轮");
     }
@@ -490,7 +452,7 @@ class EventQueueTest {
     void overheardTalkNeverRipens() {
         EventQueue q = fresh();
         for (int i = 0; i < EventQueue.thresholdOf(1) * 3; i++) {
-            q.push(EventTypes.TALK, "<event kind=\"talk\">[阿岚] 第" + i + "句</event>", T0, false);
+            Queues.push(q, EventTypes.TALK, "<event kind=\"talk\">[阿岚] 第" + i + "句</event>", T0, false);
         }
         assertFalse(q.ripeness(T0, 1).ripe(), "条数再多也不开轮");
         assertFalse(q.ripeness(T0 + EventQueue.maxWaitMsOf(1) * 10, 1).ripe(), "躺再久也不开轮");
@@ -500,13 +462,13 @@ class EventQueueTest {
     @Test
     void overheardTalkRidesAlongOnSomeoneElsesWakeUp() {
         EventQueue q = fresh();
-        q.push(EventTypes.TALK, "<event kind=\"talk\">[阿岚] 我去东边</event>", T0, false);
+        Queues.push(q, EventTypes.TALK, "<event kind=\"talk\">[阿岚] 我去东边</event>", T0, false);
         assertFalse(q.ripeness(T0, 1).ripe());
 
-        q.push(EventTypes.QUERY, "<query>回来吃饭</query>", T0 + 1, false);
+        Queues.push(q, EventTypes.QUERY, "<query>回来吃饭</query>", T0 + 1, false);
         assertTrue(q.ripeness(T0 + 1, 1).ripe(), "主人说话了,这一轮该开");
 
-        List<String> out = EventQueue.render(q.takeForCall(false, T0 + 1, 0L));
+        List<String> out = EventQueue.render(q.takeForCall(false));
         assertTrue(String.join("\n", out).contains("[阿岚] 我去东边"), "旁听到的话要跟着这一轮进去");
         assertTrue(q.isEmpty(), "循环取件时带走了它,不会躺在队里越攒越多");
     }
@@ -515,19 +477,19 @@ class EventQueueTest {
     @Test
     void overheardTalkRidesAlongOnACallThatHappensAnyway() {
         EventQueue q = fresh();
-        q.push(EventTypes.TALK, "<event kind=\"talk\">[阿岚] 我去东边</event>", T0, false);
+        Queues.push(q, EventTypes.TALK, "<event kind=\"talk\">[阿岚] 我去东边</event>", T0, false);
 
-        assertEquals(List.of(EventTypes.TALK), q.takeForCall(true, T0, 0L).stream().map(EventQueue.Entry::type).toList());
+        assertEquals(List.of(EventTypes.TALK), q.takeForCall(true).stream().map(EventQueue.Entry::type).toList());
     }
 
     /** 本来要停的时候,只剩旁听不是再调一次模型的理由——那就是同伴唤醒了同伴。 */
     @Test
     void overheardTalkAloneCausesNoCall() {
         EventQueue q = fresh();
-        q.push(EventTypes.TALK, "<event kind=\"talk\">[阿岚] 在吗</event>", T0, false);
+        Queues.push(q, EventTypes.TALK, "<event kind=\"talk\">[阿岚] 在吗</event>", T0, false);
 
         assertFalse(q.wantsAnswer());
-        assertTrue(q.takeForCall(false, T0, 0L).isEmpty(), "不调模型就一条都不取");
+        assertTrue(q.takeForCall(false).isEmpty(), "不调模型就一条都不取");
         assertEquals(1, q.size(), "留着等别的事叫醒她");
     }
 
@@ -535,7 +497,7 @@ class EventQueueTest {
     @Test
     void aQueueHoldingOnlyOverheardTalkIsStillNotEmpty() {
         EventQueue q = fresh();
-        q.push(EventTypes.TALK, "<event kind=\"talk\">[阿岚] 在吗</event>", T0, false);
+        Queues.push(q, EventTypes.TALK, "<event kind=\"talk\">[阿岚] 在吗</event>", T0, false);
         assertFalse(q.isEmpty());
         assertFalse(q.ripeness(T0, 1).ripe());
         assertFalse(q.hasWaking(), "它开不起一次 run");
@@ -549,8 +511,8 @@ class EventQueueTest {
         java.util.concurrent.atomic.AtomicInteger woken = new java.util.concurrent.atomic.AtomicInteger();
         q.addWakeListener(woken::incrementAndGet);
 
-        assertFalse(q.push(EventTypes.CLEAR, "清空上下文", T0, true));
-        assertFalse(q.push(EventTypes.COMPACT, "整理记忆", T0, true));
+        assertFalse(Queues.push(q, EventTypes.CLEAR, "清空上下文", T0, true));
+        assertFalse(Queues.push(q, EventTypes.COMPACT, "整理记忆", T0, true));
 
         assertFalse(q.hasUrgent());
         assertFalse(q.ripeness(T0, EventQueue.MIN_LEVEL).ripe(), "控制命令不是开 run 的理由");
@@ -558,29 +520,23 @@ class EventQueueTest {
         assertEquals(0, woken.get(), "外接大脑的长轮询不为它醒");
     }
 
-    /** 盘上的急件标记是写下它的那一版定的:读回来同样过入队那一条规则。 */
+    /** 存下的急件标记是存它的那一版定的:快照里的条目同样过收进队列的那一条规则。 */
     @Test
-    void entriesReadBackPassTheSameUrgencyRuleAsPush() {
-        List<EventQueue.Entry> disk = List.of(
-                new EventQueue.Entry(EventTypes.TALK, "<event kind=\"talk\">[阿岚] 在吗</event>", T0, true),
-                new EventQueue.Entry(EventTypes.CLEAR, "清空上下文", T0 + 1, true),
-                new EventQueue.Entry(EventTypes.TASK_FINISHED, "<event>任务失败了</event>", T0 + 2, true),
-                new EventQueue.Entry(EventTypes.QUERY, "<query>在吗</query>", T0 + 3, false));
-        EventQueue q = new EventQueue(new EventQueue.Journal() {
-            @Override public List<EventQueue.Entry> load() {
-                return disk;
-            }
-
-            @Override public void save(List<EventQueue.Entry> entries) {
-            }
-        });
+    void aSnapshotPassesTheSameUrgencyRuleAsAnArrival() {
+        List<EventQueue.Entry> snapshot = List.of(
+                new EventQueue.Entry(EventTypes.TALK, "<event kind=\"talk\">[阿岚] 在吗</event>", T0, true, null, 1L, null),
+                new EventQueue.Entry(EventTypes.CLEAR, "清空上下文", T0 + 1, true, null, 2L, null),
+                new EventQueue.Entry(EventTypes.TASK_FINISHED, "<event>任务失败了</event>", T0 + 2, true, null, 3L, null),
+                new EventQueue.Entry(EventTypes.QUERY, "<query>在吗</query>", T0 + 3, false, null, 4L, null));
+        EventQueue q = new EventQueue();
+        q.reset(snapshot);
 
         assertEquals(List.of(false, false, true, true), q.entries().stream().map(EventQueue.Entry::urgent).toList(),
                 "旁听与控制命令不急;世界的事照发送方;主人的话恒急");
     }
 
     @Test
-    void aQueryAlwaysNamesItsSpeakerAndTheEntryRemembersWhoSpokeAcrossTheJournalAndTheWire() {
+    void aQueryAlwaysNamesItsSpeakerAndTheEntryRemembersWhoSpokeAcrossTheQueueAndTheWire() {
         EventQueue.Entry said = EventQueue.said("过来", 3 * 24000L + 15250L, "player@ab12cd (Steve)", null, null, 5L);
 
         assertEquals("<query day=\"3\" t=\"21:15\" from=\"player@ab12cd (Steve)\">过来</query>", said.text());
@@ -592,10 +548,10 @@ class EventQueueTest {
 
     @Test
     void aWordsEntryQueuedKeepsItsSpeakerInTheQueue() {
-        EventQueue q = new EventQueue(EventQueue.Journal.NONE);
+        EventQueue q = new EventQueue();
 
-        q.push(EventTypes.QUERY, "<query>x</query>", T0, true, null, "player@ab12cd (Steve)");
-        q.push(EventTypes.TASK_FINISHED, "done", T0, false);
+        Queues.push(q, EventTypes.QUERY, "<query>x</query>", T0, true, null, "player@ab12cd (Steve)");
+        Queues.push(q, EventTypes.TASK_FINISHED, "done", T0, false);
 
         assertEquals(java.util.Arrays.asList("player@ab12cd", null), q.entries().stream().map(EventQueue.Entry::speakerId).toList());
         assertEquals("player@ab12cd", q.chatPreview().get(0).speaker());

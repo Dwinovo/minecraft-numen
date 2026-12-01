@@ -39,10 +39,9 @@ public final class SeatClient {
     private final RpcPeer peer;
     private final java.util.concurrent.atomic.AtomicInteger quick = new java.util.concurrent.atomic.AtomicInteger();
     private final RpcPeer.Outbound out;
-    /** 每只同伴收到的最大序号:断线重连时 {@link SeatMethods#SEAT_OPEN} 报上它。 */
-    private final Map<UUID, Long> marks = new ConcurrentHashMap<>();
     private final List<Consumer<SeatEvent>> onEvent = new CopyOnWriteArrayList<>();
     private final List<BiConsumer<UUID, String>> onCatalogChanged = new CopyOnWriteArrayList<>();
+    private final List<BiConsumer<UUID, List<Long>>> onDropped = new CopyOnWriteArrayList<>();
     private final List<BiConsumer<UUID, String>> onSeatLost = new CopyOnWriteArrayList<>();
     private final List<RowsListener> onRows = new CopyOnWriteArrayList<>();
     /** 她的大脑里客户端函数能碰到的东西,每只同伴一份。 */
@@ -61,6 +60,7 @@ public final class SeatClient {
         peer.onNotification(SeatMethods.EVENTS_NEW, this::eventArrived);
         peer.onNotification(SeatMethods.CATALOG_CHANGED, this::catalogChanged);
         peer.onNotification(SeatMethods.SEAT_LOST, this::seatLost);
+        peer.onNotification(SeatMethods.EVENTS_DROPPED, this::eventsDropped);
         peer.onNotification(SeatMethods.CONVERSATION_ROWS, this::rowsArrived);
     }
 
@@ -80,6 +80,12 @@ public final class SeatClient {
     public Runnable onEvent(Consumer<SeatEvent> listener) {
         onEvent.add(listener);
         return () -> onEvent.remove(listener);
+    }
+
+    /** 听队列里被挤掉的条目:同伴、被挤掉的编号;返回的是不再听的那一下。 */
+    public Runnable onDropped(BiConsumer<UUID, List<Long>> listener) {
+        onDropped.add(listener);
+        return () -> onDropped.remove(listener);
     }
 
     /** 听座位丢了:同伴、原因({@link SeatMethods#SEAT_LOST})。 */
@@ -107,29 +113,11 @@ public final class SeatClient {
         onCatalogChanged.add(listener);
     }
 
-    /** 这只同伴的座位上收到的最大序号;一条都没收到是 0。 */
-    public long lastSeq(UUID companion) {
-        return marks.getOrDefault(companion, 0L);
-    }
-
     // ---- 请求 ----
 
-    /**
-     * 坐上她的座位。服务端把序号在 {@code lastSeq} 之后的事件补过来(作为通知,先于答复到达)。
-     *
-     * @param lastSeq 上一次连接里收到的最后一个序号;没有是 0
-     */
-    public CompletableFuture<Opened> open(UUID companion, long lastSeq) {
-        marks.merge(companion, lastSeq, Math::max);
-        JsonObject extra = new JsonObject();
-        extra.addProperty("last_seq", lastSeq);
-        return call(SeatMethods.SEAT_OPEN, companion, extra).thenApply(o -> {
-            Opened opened = Opened.fromJson(o);
-            if (opened.reset()) {
-                marks.put(companion, opened.lastSeq());
-            }
-            return opened;
-        });
+    /** 坐上她的座位:答复是她此刻的全部状态({@link Opened}),客户端以它为准。 */
+    public CompletableFuture<Opened> open(UUID companion) {
+        return call(SeatMethods.SEAT_OPEN, companion, new JsonObject()).thenApply(Opened::fromJson);
     }
 
     /** 她能做什么(目录)。 */
@@ -199,26 +187,56 @@ public final class SeatClient {
 
     // ---- 对话记录 ----
 
-    /** 开她当前的对话记录:会话 id 与最后一个整理边界起的行。坐上座位之后、动笔之前要做。 */
-    public CompletableFuture<ConversationOpened> openConversation(UUID companion) {
-        return call(SeatMethods.CONVERSATION_OPEN, companion, new JsonObject()).thenApply(ConversationOpened::fromJson);
-    }
-
-    /** 往她当前的会话后面追加行。通知,按发出的顺序落盘;不等答复。 */
-    public void appendRows(UUID companion, UUID conversation, List<JsonObject> rows) {
+    /**
+     * 往她当前的会话后面追加行,{@code consumed} 是这些行消化掉的队列条目的编号(一起进、一起不进)。通知,按发出的顺序落盘;不等答复。
+     */
+    public void appendRows(UUID companion, UUID conversation, List<JsonObject> rows, List<Long> consumed) {
         JsonObject params = new JsonObject();
         params.addProperty("companion", companion.toString());
         params.addProperty("conversation", conversation.toString());
         params.add("rows", ConversationOpened.array(rows));
+        params.add("consumed", seqs(consumed));
         notifyServer(SeatMethods.CONVERSATION_APPEND, params);
     }
 
-    /** 对话接着在新的会话 {@code conversation} 里写(清空上下文),旧的一份留在原处。通知,与追加同一个顺序。 */
-    public void newConversation(UUID companion, UUID conversation) {
+    /** 对话接着在新的会话 {@code conversation} 里写(清空上下文),旧的一份留在原处;{@code consumed} 同 {@link #appendRows}。通知,与追加同一个顺序。 */
+    public void newConversation(UUID companion, UUID conversation, List<Long> consumed) {
         JsonObject params = new JsonObject();
         params.addProperty("companion", companion.toString());
         params.addProperty("conversation", conversation.toString());
+        params.add("consumed", seqs(consumed));
         notifyServer(SeatMethods.CONVERSATION_NEW, params);
+    }
+
+    /** 这几条队列条目没有伴随任何行就离开了队列。通知,与追加同一个顺序。 */
+    public void consume(UUID companion, List<Long> consumed) {
+        JsonObject params = new JsonObject();
+        params.addProperty("companion", companion.toString());
+        params.add("consumed", seqs(consumed));
+        notifyServer(SeatMethods.QUEUE_CONSUME, params);
+    }
+
+    /**
+     * 交几条话给服务端存进她的队列;存下的条目像服务端自己发的事一样经 {@link #onEvent} 回来。
+     *
+     * @return 存下的编号,按交的先后
+     */
+    public CompletableFuture<List<Long>> pushQueue(UUID companion, List<com.dwinovo.numen.api.agent.inbox.EventQueue.Entry> entries) {
+        JsonObject extra = new JsonObject();
+        com.google.gson.JsonArray array = new com.google.gson.JsonArray();
+        entries.forEach(entry -> array.add(entry.toJson()));
+        extra.add("entries", array);
+        return call(SeatMethods.QUEUE_PUSH, companion, extra).thenApply(o -> {
+            List<Long> stored = new java.util.ArrayList<>();
+            o.getAsJsonArray("seqs").forEach(seq -> stored.add(seq.getAsLong()));
+            return stored;
+        });
+    }
+
+    private static com.google.gson.JsonArray seqs(List<Long> seqs) {
+        com.google.gson.JsonArray array = new com.google.gson.JsonArray();
+        seqs.forEach(array::add);
+        return array;
     }
 
     /** 整份当前对话记录的原文,一行一条 JSON。 */
@@ -279,13 +297,6 @@ public final class SeatClient {
         }
     }
 
-    /** 收到 {@code seq} 号及以前的事件了:服务端不再留。 */
-    public CompletableFuture<Void> ack(UUID companion, long seq) {
-        JsonObject extra = new JsonObject();
-        extra.addProperty("seq", seq);
-        return call(SeatMethods.EVENTS_ACK, companion, extra).thenApply(o -> null);
-    }
-
     /** {@link #state} 的答复:她的身体此刻的代数,与她此刻的样子。 */
     public record Sitting(long generation, SeatState state) {}
 
@@ -311,7 +322,6 @@ public final class SeatClient {
             Constants.LOG.warn("[numen-seat] dropped an unreadable event: {}", unreadable.toString());
             return;
         }
-        marks.merge(event.companion(), event.seq(), Math::max);
         onEvent.forEach(listener -> listener.accept(event));
     }
 
@@ -323,6 +333,17 @@ public final class SeatClient {
             onRows.forEach(listener -> listener.rows(companion, conversation, rows));
         } catch (RpcException | RuntimeException unreadable) {
             Constants.LOG.warn("[numen-seat] dropped unreadable conversation rows: {}", unreadable.toString());
+        }
+    }
+
+    private void eventsDropped(JsonObject params) {
+        try {
+            UUID companion = Params.uuid(params, "companion");
+            List<Long> seqs = new java.util.ArrayList<>();
+            params.getAsJsonArray("seqs").forEach(seq -> seqs.add(seq.getAsLong()));
+            onDropped.forEach(listener -> listener.accept(companion, seqs));
+        } catch (RpcException | RuntimeException unreadable) {
+            Constants.LOG.warn("[numen-seat] dropped an unreadable dropped-entries notice: {}", unreadable.toString());
         }
     }
 

@@ -142,7 +142,7 @@ class SeatLostTest {
         first.submitPrompt("你好");
         until("the first turn is on the server", () -> world.rows(HER).size() >= 2);
 
-        pipe.client().newConversation(HER, world.conversation(HER));   // 这个会话 id 已经有了:数据库留不下
+        pipe.client().newConversation(HER, world.conversation(HER), List.of());   // 这个会话 id 已经有了:数据库留不下
 
         until("a new brain sits at her seat", () -> brains.get(HER) != first && seated(brains.get(HER)));
         LoopHost second = brains.get(HER);

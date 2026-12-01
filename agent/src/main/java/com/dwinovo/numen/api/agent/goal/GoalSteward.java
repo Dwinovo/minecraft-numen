@@ -233,7 +233,7 @@ public final class GoalSteward {
         }
         goal.countTurn();
         // 评估员的话进对话(元信息的 user 行)并叫醒她接着跑;goal 在类型表里恒为急件、投递方式是接续,发送方不另标。
-        loop.push(List.of(new EventQueue.Entry(EventTypes.GOAL,
+        loop.produce(List.of(new EventQueue.Entry(EventTypes.GOAL,
                 GoalPrompts.feedback(goal.objective(), verdict.reason()), System.currentTimeMillis(), false)));
     }
 

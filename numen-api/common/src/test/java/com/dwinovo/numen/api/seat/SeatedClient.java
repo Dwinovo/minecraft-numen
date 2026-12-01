@@ -24,7 +24,7 @@ public final class SeatedClient implements ClientTransport {
     public void request(Request request, Consumer<String> done) {
         if (seated.add(request.companion())) {
             world.createdBy(request.companion(), player);
-            pipe.client().open(request.companion(), 0).join();
+            pipe.client().open(request.companion()).join();
         }
         seats.transport().request(request, done);
     }

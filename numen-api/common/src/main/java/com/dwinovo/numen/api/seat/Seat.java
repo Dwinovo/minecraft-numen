@@ -18,27 +18,24 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 
 /**
- * 一只同伴的座位:服务端这头记着的、连接来来去去之间不变的东西。发件箱(事件留到确认)、座位此刻坐在哪条连接上、经座位跑着的程序、
- * 最后一次告诉客户端的目录版本。它活到服务器关或她被遣散;客户端断线只是座位上没人({@link #detach}),事件继续攒在发件箱里,
- * 重连后补上。
+ * 一只同伴的座位:服务端这头记着的、连接来来去去之间不变的东西。座位此刻坐在哪条连接上、经座位跑着的程序、
+ * 最后一次告诉客户端的目录版本。它活到服务器关或她被遣散;客户端断线只是座位上没人({@link #detach}),事件照样存进她的队列
+ * ({@link HerQueue}),重连时随快照一起交回。
  *
  * <h2>断线与程序</h2>
- * 经座位起的程序在连接断开时当场切断,程序的结局留着:等结局到了,作为一条 {@code program_stopped} 事件进发件箱
- * ({@link SeatEvent#outcome}),客户端重连时随续传补上,而不是丢掉。身体的去留照 body 0008,座位不管。
+ * 经座位起的程序在连接断开时当场切断,程序的结局留着:等结局到了,作为一条 {@code program_stopped} 事件存进她的队列
+ * ({@link SeatEvent#outcome}),客户端重连时随快照补上,而不是丢掉。身体的去留照 body 0008,座位不管。
  *
  * <p>线程:状态由 {@code this} 守着;和世界打交道的部分在服务端主线程上({@link SeatWorld#main})。
  */
 final class Seat {
-
-    /** 发件箱最多留几条没确认的事件。 */
-    static final int OUTBOX_CAP = 1000;
 
     /** 一段经座位起的程序,等它的结局。 */
     private static final class Run {
         final String program;
         final SeatConnection by;
         final CompletableFuture<ProgramResult> answer = new CompletableFuture<>();
-        /** 起它的连接断了:结局不再答复给那条连接,留进发件箱。 */
+        /** 起它的连接断了:结局不再答复给那条连接,存进她的队列。 */
         boolean detached;
 
         Run(String program, SeatConnection by) {
@@ -51,7 +48,6 @@ final class Seat {
     final UUID companion;
     /** 她的创建者:只有他的连接坐得上。 */
     final UUID owner;
-    private final Outbox outbox;
     private final Map<String, Run> running = new HashMap<>();
     private SeatConnection attached;
     /** 最后一次告诉客户端的目录版本。 */
@@ -61,9 +57,6 @@ final class Seat {
         this.seats = seats;
         this.companion = companion;
         this.owner = owner;
-        this.outbox = new Outbox(OUTBOX_CAP, dropped -> Constants.LOG.warn("[numen-seat] {} did not acknowledge event {} "
-                + "({}) in time and {} newer ones, so it is dropped from the outbox", companion, dropped.seq(),
-                dropped.type(), OUTBOX_CAP));
     }
 
     // ---- 坐上与离开 ----
@@ -74,25 +67,29 @@ final class Seat {
     }
 
     /**
-     * 连接坐上座位,把序号在 {@code lastSeq} 之后的事件按先后补给它。报来的序号比服务端发过的还大,是服务端重启之前的:作废,从头补。
-     * 原来坐着别的连接的,它先下座(它起的程序切断)。
+     * 连接坐上座位:一个事务里读出她此刻的全部状态(对话记录要重放的行、队列里的全部条目;没有会话先起一个),座位在同一条车道上交到这条连接手里,
+     * 所以快照之后存下的事件都会发给它,快照里的不会再发。原来坐着别的连接的,它先下座(它起的程序切断)。
      */
-    Opened attach(SeatConnection connection, long lastSeq) {
+    CompletableFuture<Opened> attach(SeatConnection connection) {
+        String version = version();
+        return seats.world().database().write(tx -> {
+            ConversationOpened record = HerRecord.open(tx, companion, System.currentTimeMillis());
+            List<SeatEvent> queue = HerQueue.snapshot(tx, companion);
+            tx.afterCommit(() -> take(connection, version));
+            return new Opened(seats.generation(companion), version, record, queue);
+        });
+    }
+
+    private void take(SeatConnection connection, String version) {
         SeatConnection previous = connection();
         if (previous != null && previous != connection) {
             evict(previous, SeatErrors.DISPLACED);
         }
-        String version = version();
         synchronized (this) {
             attached = connection;
             told = version;
-            boolean reset = lastSeq > outbox.last();
-            for (SeatEvent event : outbox.after(reset ? 0 : lastSeq)) {
-                connection.send(event);
-            }
-            seats.occupancyChanged(companion);
-            return new Opened(seats.generation(companion), version, outbox.last(), outbox.first(), reset);
         }
+        seats.occupancyChanged(companion);
     }
 
     /**
@@ -131,52 +128,32 @@ final class Seat {
 
     // ---- 事件 ----
 
-    /** 服务端发出了一条事件(主线程):盖上序号、代数与她此刻的样子,进发件箱,坐着的连接马上收到。 */
-    void publish(EventQueue.Entry entry) {
-        SeatWorld world = seats.world();
-        add(SeatEvent.of(companion, seats.generation(companion), entry, world.gameTime(), world.dayTime()));
-    }
-
-    /** 别人对她说的话到了(主线程):和别的事件同一个发件箱,多带着谁说的、在哪儿说的。 */
-    void publish(EventQueue.Entry entry, com.dwinovo.numen.api.talk.Spoken spoken) {
-        SeatWorld world = seats.world();
-        add(SeatEvent.ofSpoken(companion, seats.generation(companion), entry, spoken, world.gameTime(), world.dayTime()));
-    }
-
-    private synchronized void add(SeatEvent event) {
-        SeatEvent stamped = outbox.add(event);
-        if (attached != null) {
-            attached.send(stamped);
+    /** 存进她队列的事件已经提交了:坐着的连接马上收到,挤掉了条目的话先告诉它。 */
+    synchronized void sent(HerQueue.Pushed pushed) {
+        if (attached == null) {
+            return;
         }
-    }
-
-    /** 客户端收到了 {@code seq} 号及以前的。 */
-    void ack(long seq) throws RpcException {
-        if (seq > outbox.last()) {
-            throw new RpcException(RpcError.INVALID_PARAMS, "params.seq is " + seq + ", but the last event sent was "
-                    + outbox.last());
+        if (!pushed.evicted().isEmpty()) {
+            attached.dropped(companion, pushed.evicted());
         }
-        outbox.ack(seq);
+        pushed.stored().forEach(attached::send);
     }
 
     // ---- 对话记录 ----
 
-    /** 开她当前的对话记录:没有会话就起一个,读出打开它要的那几处行({@link HerRecord#open})。 */
-    CompletableFuture<ConversationOpened> openConversation() {
-        return database().write(tx -> HerRecord.open(tx, companion, System.currentTimeMillis()));
-    }
-
     /**
      * 这条连接追加了几行:写进她当前的会话,落库之后推给订阅的人。只有坐着座位的连接能写,而且只写她此刻在写的那一份;别的丢弃并记一行,
-     * 免得写到一份别人在写的记录里。追加的事务失败了,原因记下,这条连接被请下座位:它以为写下的行不在记录里,重新坐上座位读到的才是服务端的现状。
+     * 免得写到一份别人在写的记录里。行和它们消化掉的队列条目({@code consumed})在一个事务里进、一起不进。追加的事务失败了,原因记下,
+     * 这条连接被请下座位:它以为写下的行不在记录里、取走的条目不在队列里,重新坐上座位读到的才是服务端的现状。
      */
-    void append(SeatConnection by, UUID target, List<JsonObject> rows) {
+    void append(SeatConnection by, UUID target, List<JsonObject> rows, List<Long> consumed) {
         if (!holds(by, "wrote rows of")) {
             return;
         }
         database().write(tx -> {
             boolean written = HerRecord.append(tx, companion, target, rows);
             if (written) {
+                HerQueue.consume(tx, companion, consumed);
                 tx.afterCommit(() -> seats.rowsAppended(companion, target, rows));
             }
             return written;
@@ -190,13 +167,14 @@ final class Seat {
         });
     }
 
-    /** 这条连接说对话接着在一个新的会话里写(清空上下文):记进数据库,订阅的人据此换到新的一份。失败同 {@link #append}。 */
-    void startConversation(SeatConnection by, UUID next) {
+    /** 这条连接说对话接着在一个新的会话里写(清空上下文):记进数据库,随它消化掉的条目一起离开队列,订阅的人据此换到新的一份。失败同 {@link #append}。 */
+    void startConversation(SeatConnection by, UUID next, List<Long> consumed) {
         if (!holds(by, "started a conversation of")) {
             return;
         }
         database().write(tx -> {
             HerRecord.begin(tx, companion, next, System.currentTimeMillis());
+            HerQueue.consume(tx, companion, consumed);
             tx.afterCommit(() -> seats.rowsAppended(companion, next, List.of()));
             return null;
         }).whenComplete((done, failed) -> {
@@ -204,6 +182,37 @@ final class Seat {
                 lose(by, "start the conversation " + next, failed);
             }
         });
+    }
+
+    /** 这条连接说这几条队列条目没有伴随任何行就离开了队列(丢掉的旁听、她自己执行的整理命令)。失败同 {@link #append}。 */
+    void consume(SeatConnection by, List<Long> consumed) {
+        if (!holds(by, "consumed queue entries of")) {
+            return;
+        }
+        database().write(tx -> {
+            HerQueue.consume(tx, companion, consumed);
+            return null;
+        }).whenComplete((done, failed) -> {
+            if (failed != null) {
+                lose(by, "remove the consumed entries from the queue", failed);
+            }
+        });
+    }
+
+    /**
+     * 这条连接交来几条要存进她队列的话(主人说的、命令、目标续跑……):校验过、盖上此刻的时间,一个事务里存下。
+     * 存下的事件和服务端自己发的一样发给坐着的连接。
+     *
+     * @return 存下的条目的编号,按交来的先后
+     */
+    CompletableFuture<List<Long>> push(SeatConnection by, List<EventQueue.Entry> entries) throws Exception {
+        if (!holds(by, "pushed queue entries of")) {
+            throw SeatErrors.noSeat(companion);
+        }
+        List<SeatEvent> events = seats.onMain(() -> entries.stream().map(entry -> SeatEvent.of(companion,
+                seats.generation(companion), entry, seats.world().gameTime(), seats.world().dayTime())).toList());
+        return seats.store(companion, events).thenApply(pushed -> pushed.stream()
+                .flatMap(p -> p.stored().stream()).map(SeatEvent::seq).toList());
     }
 
     /** 当前对话记录的原文,一行一条 JSON。 */
@@ -316,7 +325,7 @@ final class Seat {
             }
             EventQueue.Entry entry = NumenEvents.programStopped(world.dayTime(), run.program, outcome.message(),
                     System.currentTimeMillis());
-            add(SeatEvent.ofOutcome(companion, generation, entry, outcome, state.gameTime(), state.dayTime()));
+            seats.store(companion, List.of(SeatEvent.ofOutcome(companion, generation, entry, outcome, state.gameTime(), state.dayTime())));
         }
     }
 

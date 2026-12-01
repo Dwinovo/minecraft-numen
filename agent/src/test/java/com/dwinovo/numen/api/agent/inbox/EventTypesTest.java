@@ -40,12 +40,12 @@ class EventTypesTest {
 
     @Test
     void anUnregisteredTypeKeepsTheUrgencyItArrivedWith() {
-        EventQueue q = new EventQueue(EventQueue.Journal.NONE);
+        EventQueue q = new EventQueue();
 
-        assertTrue(q.push("服务端插件的类型", "<event kind=\"服务端插件的类型\">急</event>", T0, true));
-        assertFalse(q.push("另一种没登记的", "<event>不急</event>", T0, false));
+        assertTrue(Queues.push(q, "服务端插件的类型", "<event kind=\"服务端插件的类型\">急</event>", T0, true));
+        assertFalse(Queues.push(q, "另一种没登记的", "<event>不急</event>", T0, false));
         assertTrue(q.hasUrgent());
-        assertEquals(0, q.clearInterrupted(), "一条都不清");
+        assertEquals(0, q.clearInterrupted().size(), "一条都不清");
         assertEquals(2, q.size());
     }
 
@@ -73,32 +73,27 @@ class EventTypesTest {
     void aPluginEventTypeRendersAndClearsLikeTheBuiltIns() {
         EventTypes.register(EventTypes.event("accessory_changed", false));
         EventTypes.register(EventTypes.event("accessory_broke", true));
-        EventQueue q = new EventQueue(EventQueue.Journal.NONE);
+        EventQueue q = new EventQueue();
 
-        assertFalse(q.push("accessory_changed", "<event kind=\"accessory_changed\">戴上了戒指</event>", T0, false),
+        assertFalse(Queues.push(q, "accessory_changed", "<event kind=\"accessory_changed\">戴上了戒指</event>", T0, false),
                 "这种不恒急,发送方没标就不急");
-        assertTrue(q.push("accessory_broke", "<event kind=\"accessory_broke\">护符碎了</event>", T0 + 1, false),
+        assertTrue(Queues.push(q, "accessory_broke", "<event kind=\"accessory_broke\">护符碎了</event>", T0 + 1, false),
                 "登记成恒急的,发送方怎么标都是急件");
-        q.push(EventTypes.QUERY, "<query>你戴的什么</query>", T0 + 2, false);
+        Queues.push(q, EventTypes.QUERY, "<query>你戴的什么</query>", T0 + 2, false);
 
-        assertEquals(1, q.clearInterrupted(), "按停止只清主人的指令");
+        assertEquals(1, q.clearInterrupted().size(), "按停止只清主人的指令");
         assertEquals(List.of("accessory_changed", "accessory_broke"),
                 q.entries().stream().map(EventQueue.Entry::type).toList(), "插件的事实留着");
         assertTrue(q.chatPreview().isEmpty(), "插件的事件不进聊天流");
         assertEquals(List.of("<events>\n<event kind=\"accessory_changed\">戴上了戒指</event>\n"
                         + "<event kind=\"accessory_broke\">护符碎了</event>\n</events>"),
-                EventQueue.render(q.takeEntries(T0 + 2, 0L)), "和内置事件一样按时间排进 <events>");
+                EventQueue.render(q.takeEntries()), "和内置事件一样按时间排进 <events>");
     }
 
     @Test
     void theDropNoteIsADroppedEntryWhoseKindIsItsType() {
-        EventQueue q = new EventQueue(EventQueue.Journal.NONE, 1);
-        q.push(EventTypes.TASK_FINISHED, "<event>一</event>", T0, false);
-        q.push(EventTypes.TASK_FINISHED, "<event>二</event>", T0, false);
+        EventQueue.Entry note = new EventQueue.Entry(EventTypes.DROPPED, EventQueue.droppedNote(1, 0L), T0, false);
 
-        EventQueue.Entry note = q.takeEntries(T0, 0L).get(1);
-
-        assertEquals(EventTypes.DROPPED, note.type());
         assertTrue(note.text().startsWith("<event kind=\"" + EventTypes.DROPPED + "\" day=\"0\" t=\"06:00\">"), note.text());
         assertNotNull(EventTypes.get(note.type()).toModel().apply(note.text()));
     }
@@ -107,11 +102,11 @@ class EventTypesTest {
     void alwaysUrgentTypesAreUrgentWhateverTheSenderSays() {
         for (String id : new String[] {EventTypes.QUERY, EventTypes.GOAL,
                 EventTypes.DEATH, EventTypes.HUNGRY, EventTypes.TIMER, EventTypes.WOKE}) {
-            EventQueue q = new EventQueue(EventQueue.Journal.NONE);
+            EventQueue q = new EventQueue();
             java.util.concurrent.atomic.AtomicInteger woken = new java.util.concurrent.atomic.AtomicInteger();
             q.addWakeListener(woken::incrementAndGet);
 
-            assertTrue(q.push(id, "x", T0, false), id + ":发送方没标急,类型表说它恒急");
+            assertTrue(Queues.push(q, id, "x", T0, false), id + ":发送方没标急,类型表说它恒急");
 
             assertTrue(q.entries().get(0).urgent(), id + ":条目上记的是生效后的急件");
             assertTrue(q.ripeness(T0, EventQueue.MAX_LEVEL).ripe(), id + ":急件即熟");
@@ -121,13 +116,13 @@ class EventTypesTest {
 
     @Test
     void otherTypesFollowTheSender() {
-        EventQueue q = new EventQueue(EventQueue.Journal.NONE);
+        EventQueue q = new EventQueue();
 
-        assertFalse(q.push(EventTypes.TASK_FINISHED, "<event>下雨了</event>", T0, false));
+        assertFalse(Queues.push(q, EventTypes.TASK_FINISHED, "<event>下雨了</event>", T0, false));
         assertFalse(q.hasUrgent(), "世界的事发送方没说急就不急");
-        assertTrue(q.push(EventTypes.TASK_FINISHED, "<event>任务失败了</event>", T0, true));
+        assertTrue(Queues.push(q, EventTypes.TASK_FINISHED, "<event>任务失败了</event>", T0, true));
         assertTrue(q.hasUrgent());
-        assertFalse(q.push(EventTypes.QUERY, " ", T0, true), "空白不入队,也就谈不上急");
+        assertFalse(Queues.push(q, EventTypes.QUERY, " ", T0, true), "空白不入队,也就谈不上急");
     }
 
     // ---- 投递档的声明 ----

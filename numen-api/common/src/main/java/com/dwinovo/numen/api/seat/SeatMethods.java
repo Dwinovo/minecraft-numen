@@ -11,7 +11,10 @@ public final class SeatMethods {
 
     // ---- 客户端 → 服务端(请求) ----
 
-    /** 坐上她的座位:{@code companion}、{@code last_seq};答复是 {@link Opened}。只有她的创建者的连接坐得上。 */
+    /**
+     * 坐上她的座位:{@code companion};答复是 {@link Opened}——她此刻的全部状态:代数、目录版本、对话记录要重放的行(没有会话先起一个)、
+     * 队列里的全部条目。只有她的创建者的连接坐得上;每次坐上(含重连)都是整份状态,客户端以它为准。
+     */
     public static final String SEAT_OPEN = "seat/open";
     /** 她能做什么(目录),按注册表现取:{@code companion};答复见 {@code SeatCatalog}。 */
     public static final String CATALOG_GET = "catalog/get";
@@ -33,28 +36,33 @@ public final class SeatMethods {
     public static final String RUN_STARTED = "run/started";
     /** 通知:一次 run 收了:{@code companion}、{@code run}、{@code outcome}({@code DONE}、{@code FAILED}、{@code HALTED})、{@code reason}。 */
     public static final String RUN_ENDED = "run/ended";
-    /** 收到第几号了:{@code companion}、{@code seq};之前的事件服务端不再留。 */
-    public static final String EVENTS_ACK = "events/ack";
     /**
-     * 开她当前的对话记录({@code companion}):答复是会话 id、最后一个整理边界起的行(按重放的顺序)、最后一行、当前目标的行,见 {@code Rows.Opening}。
-     * 对话记录是服务端的,脑子在这里读它、往后写它。
+     * 通知:往她的对话记录后面追加行({@code companion}、{@code conversation}、{@code rows}、{@code consumed}),一个事务里写进去:
+     * {@code consumed} 是这些行消化掉的队列条目的编号,和行一起进、一起不进。只有坐着她座位的连接能写。
      */
-    public static final String CONVERSATION_OPEN = "conversation/open";
-    /** 通知:往她的对话记录后面追加行({@code companion}、{@code conversation}、{@code rows}),按到达的顺序落盘。只有坐着她座位的连接能写。 */
     public static final String CONVERSATION_APPEND = "conversation/append";
-    /** 通知:对话接着在一个新的会话里写(清空上下文):{@code companion}、{@code conversation}(客户端起的新 id);旧的一份留在原处。 */
+    /** 通知:对话接着在一个新的会话里写(清空上下文):{@code companion}、{@code conversation}(客户端起的新 id)、{@code consumed}(同上);旧的一份留在原处。 */
     public static final String CONVERSATION_NEW = "conversation/new";
     /** 翻一页对话记录:{@code companion} 或会话印 {@code tag}、{@code cursor}、{@code limit};答复是 {@code History.Page}。她的主人表上的人能读。 */
     public static final String CONVERSATION_PAGE = "conversation/page";
     /** 订阅她的对话记录里新落盘的行:{@code companion};之后服务端推 {@link #CONVERSATION_ROWS}。她的主人表上的人能订阅。 */
     public static final String CONVERSATION_WATCH = "conversation/watch";
+    /** 通知:这几条队列条目没有伴随任何行就离开了队列:{@code companion}、{@code consumed}。只有坐着她座位的连接能说。 */
+    public static final String QUEUE_CONSUME = "queue/consume";
+    /**
+     * 存几条话进她的队列:{@code companion}、{@code entries}(每条 {@code type}、{@code text}、{@code ts}、{@code urgent}、{@code speaker});
+     * 答复是 {@code {seqs}}。存下的条目和服务端自己发的事一样经 {@link #EVENTS_NEW} 回到客户端。只有坐着她座位的连接能存。
+     */
+    public static final String QUEUE_PUSH = "queue/push";
     /** 整份当前对话记录的原文(一行一条 JSON):{@code companion};答复 {@code {text}}。导出记忆用,坐着她座位的连接能读。 */
     public static final String CONVERSATION_READ = "conversation/read";
 
     // ---- 服务端 → 客户端 ----
 
-    /** 通知:世界上的一件事,带序号、代数与她此刻的样子({@link SeatEvent})。 */
+    /** 通知:队列里新存了一条事件,带编号、代数与时刻({@link SeatEvent})。 */
     public static final String EVENTS_NEW = "events/new";
+    /** 通知:队列满了,这几条被挤出去了:{@code companion}、{@code seqs}。 */
+    public static final String EVENTS_DROPPED = "events/dropped";
     /**
      * 通知:这条连接不再坐她的座位,不是它自己要走的:{@code companion}、{@code reason}({@code displaced} 被别的连接顶替,{@code write_failed}
      * 它的追加没能落进数据库)。收到的一端像断线重连一样处理这一只同伴:大脑放掉,重新 {@link #SEAT_OPEN},按服务端答的状态接着。

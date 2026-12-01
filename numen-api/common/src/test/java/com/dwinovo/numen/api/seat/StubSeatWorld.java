@@ -5,6 +5,7 @@ import com.dwinovo.numen.api.program.ProgramRunner;
 import com.dwinovo.numen.api.script.Modules;
 import com.dwinovo.numen.api.db.Database;
 import com.dwinovo.numen.api.db.Engine;
+import com.dwinovo.numen.api.records.QueueBook;
 import com.dwinovo.numen.api.records.StreamBook;
 import com.google.gson.JsonObject;
 
@@ -40,7 +41,8 @@ final class StubSeatWorld implements SeatWorld {
     /** 群的会话印对应的成员。 */
     final Map<String, List<UUID>> groups = new ConcurrentHashMap<>();
     private final Path dir;
-    private final Database database;
+    private final Engine engine;
+    private Database database;
 
     /** 对话记录落在真库里:发出去的那个引擎(SQLite)。 */
     StubSeatWorld() {
@@ -48,13 +50,28 @@ final class StubSeatWorld implements SeatWorld {
     }
 
     StubSeatWorld(Engine engine) {
+        this.engine = engine;
         try {
             dir = Files.createTempDirectory("numen-world-db");
-            database = Database.open(engine.backend(dir), List.of(StreamBook.schema(tx -> { })),
+        } catch (java.io.IOException e) {
+            throw new java.io.UncheckedIOException(e);
+        }
+        open();
+    }
+
+    private void open() {
+        try {
+            database = Database.open(engine.backend(dir), List.of(StreamBook.schema(tx -> { }), QueueBook.SCHEMA),
                     Executors.newVirtualThreadPerTaskExecutor()).get(10, TimeUnit.SECONDS);
         } catch (Exception e) {
             throw new IllegalStateException("cannot open the test database", e);
         }
+    }
+
+    /** 服务器重启:库关掉、在同一个文件上再开;座位表是新的那一份由用例自己建。 */
+    void restart() {
+        close();
+        open();
     }
 
     /** 关库。 */

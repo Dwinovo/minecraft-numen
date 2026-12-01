@@ -42,7 +42,7 @@ public final class OwnerClient implements ClientTransport {
             registry.put(companion, new CompanionRegistry.Entry(her.getGameProfile().getName(), her.getOwnerUuid(),
                     Level.OVERWORLD, her.blockPosition()));
         }
-        CompletableFuture<?> opening = pipe.client().open(companion, 0);
+        CompletableFuture<?> opening = pipe.client().open(companion);
         server.managedBlock(opening::isDone);
         opening.join();
     }

@@ -70,14 +70,17 @@ class CompactorTest {
         final List<List<JsonObject>> conversations = new ArrayList<>(List.of(new ArrayList<>()));
 
         @Override
-        public void rows(List<JsonObject> rows) {
+        public void rows(List<JsonObject> rows, List<Long> consumed) {
             conversations.getLast().addAll(rows);
         }
 
         @Override
-        public void newConversation() {
+        public void newConversation(List<Long> consumed) {
             conversations.add(new ArrayList<>());
         }
+
+        @Override
+        public void consumed(List<Long> seqs) { }
 
         List<JsonObject> current() {
             return conversations.getLast();

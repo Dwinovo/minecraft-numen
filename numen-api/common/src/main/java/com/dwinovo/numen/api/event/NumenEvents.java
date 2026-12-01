@@ -372,7 +372,7 @@ public final class NumenEvents {
     }
 
     /**
-     * 一条造好的事件送去她的座位(发件箱,留到她的大脑确认收到):她的大脑在创建者的客户端上,座位上没人时事件攒着,他回来补上。归了在跑的
+     * 一条造好的事件送去她的座位(存进她的队列,留到她的大脑消化进记录):她的大脑在创建者的客户端上,座位上没人时事件照样存着,他回来随快照补上。归了在跑的
      * 程序、之后程序却没能用上的收尾也经这里。
      */
     public static void deliver(NumenPlayer companion, EventQueue.Entry entry) {

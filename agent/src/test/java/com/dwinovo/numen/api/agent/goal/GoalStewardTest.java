@@ -38,7 +38,7 @@ class GoalStewardTest extends LoopHarness {
     private GoalState goalSetAndFirstRunDone(String objective) {
         GoalState goal = GoalState.of(objective, T0);
         assertTrue(goals.set(goal), "活着、没被外接驾驶:当场交给她");
-        loop.push(List.of(new EventQueue.Entry(EventTypes.QUERY, EventQueue.query("/goal " + objective, 0L, "player@000001 (Owner)"), 0, false),
+        loop.produce(List.of(new EventQueue.Entry(EventTypes.QUERY, EventQueue.query("/goal " + objective, 0L, "player@000001 (Owner)"), 0, false),
                 new EventQueue.Entry(EventTypes.GOAL_DIRECTIVE, GoalPrompts.directive(objective), 0, false)));
         model.last().say("好,这就去");
         return goal;
@@ -105,9 +105,9 @@ class GoalStewardTest extends LoopHarness {
     void theJudgeWaitsWhenSomethingElseIsQueued() {
         GoalState goal = GoalState.of("挖 64 个铁", T0);
         goals.set(goal);
-        loop.push(List.of(new EventQueue.Entry(EventTypes.QUERY, "<query>先过来</query>", 0, false)));
+        loop.produce(List.of(new EventQueue.Entry(EventTypes.QUERY, "<query>先过来</query>", 0, false)));
         control(EventTypes.COMPACT);   // run 里主人按了整理:它排在队首,这次 run 说完就走
-        loop.push(List.of(new EventQueue.Entry(EventTypes.QUERY, "<query>整理完再说这句</query>", 0, false)));
+        loop.produce(List.of(new EventQueue.Entry(EventTypes.QUERY, "<query>整理完再说这句</query>", 0, false)));
         model.last().say("来了");
 
         assertFalse(model.calls.stream().anyMatch(this::isEvaluation),
@@ -119,7 +119,7 @@ class GoalStewardTest extends LoopHarness {
     void aQueuedControlEntryDoesNotStallTheGoal() {
         GoalState goal = GoalState.of("挖 64 个铁", T0);
         goals.set(goal);
-        loop.push(List.of(new EventQueue.Entry(EventTypes.QUERY, "<query>先过来</query>", 0, false)));
+        loop.produce(List.of(new EventQueue.Entry(EventTypes.QUERY, "<query>先过来</query>", 0, false)));
         control(EventTypes.COMPACT);
         model.last().say("来了");
 
@@ -142,7 +142,7 @@ class GoalStewardTest extends LoopHarness {
     void overheardTalkQueuedAtTheEndDoesNotStallTheGoal() {
         GoalState goal = GoalState.of("挖 64 个铁", T0);
         goals.set(goal);
-        loop.push(List.of(new EventQueue.Entry(EventTypes.QUERY, "<query>/goal 挖 64 个铁</query>", 0, false)));
+        loop.produce(List.of(new EventQueue.Entry(EventTypes.QUERY, "<query>/goal 挖 64 个铁</query>", 0, false)));
         overhears("[阿岚] 我去东边");   // 她最后那次调模型期间,同伴在群里说了一句
         model.last().say("好,这就去");
 
@@ -161,7 +161,7 @@ class GoalStewardTest extends LoopHarness {
         goalSetAndFirstRunDone("挖 64 个铁");
         Call judging = model.last();
 
-        loop.push(List.of(new EventQueue.Entry(EventTypes.QUERY, "<query>等等</query>", 0, false)));
+        loop.produce(List.of(new EventQueue.Entry(EventTypes.QUERY, "<query>等等</query>", 0, false)));
 
         assertTrue(judging.cancel().isCancelled(), "判的已经不是眼前的局面了");
     }
