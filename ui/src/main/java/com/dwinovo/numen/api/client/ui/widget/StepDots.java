@@ -13,8 +13,8 @@ import java.util.List;
 import java.util.function.IntConsumer;
 
 /**
- * 几档里选一档的一行,档位从左到右由小到大:外观和别的字段一样是一个框({@link FieldFrame}),左边写当前这一档的名字、
- * 后面一小段次要文字(这一档的说明),右端一枚药丸,里面每档一颗小点、当前档是一颗大的钮。点哪一档、或按住拖过去,就是哪一档;
+ * 几档里选一档的一行,档位从左到右由小到大。它不是输入框,所以不描边,是一条淡底(指针停在上面亮一档):左边写当前这一档的名字、
+ * 后面一小段更淡的说明,右端一枚凹进去的药丸,里面每档一颗小点、当前档是一颗大的钮。点哪一档、或按住拖过去,就是哪一档;
  * 钮滑过去,左边的字淡出再淡入。
  */
 public final class StepDots extends Widget {
@@ -29,8 +29,10 @@ public final class StepDots extends Widget {
     private static final int PITCH = 9;
     /** 药丸里两头留的边。 */
     private static final int PAD = 3;
-    /** 药丸离框右边多远(与 {@link PickField} 的箭头同一个数)。 */
+    /** 药丸离这一行右边多远(与 {@link PickField} 的箭头同一个数)。 */
     private static final int INSET = 4;
+    /** 名字与说明之间、字与药丸之间空多少。 */
+    private static final int GAP = 6;
 
     private final List<Step> steps;
     private final IntConsumer onSelect;
@@ -40,7 +42,9 @@ public final class StepDots extends Widget {
     private final Tween knob;
     private final TextSwap label;
     private final TextSwap detail;
-    private final FieldFrame line = new FieldFrame();
+    /** 悬停进度(0~1,和别的控件同一种收放)。 */
+    private float hoverT;
+    private long lastFrameMs = -1;
 
     /** @param steps 至少一档 */
     public StepDots(List<Step> steps, int selected, IntConsumer onSelect) {
@@ -84,13 +88,16 @@ public final class StepDots extends Widget {
 
     @Override
     public void render(IDrawSurface s, NumenTheme.Colors c, int mouseX, int mouseY, long nowMs) {
-        boolean hot = enabled && contains(mouseX, mouseY);
-        line.draw(s, c, x, y, w, h, false, hot, false, nowMs);
+        long dt = lastFrameMs < 0 ? 1000 : nowMs - lastFrameMs;
+        lastFrameMs = nowMs;
+        hoverT = NumenStyle.hoverStep(hoverT, enabled && contains(mouseX, mouseY), dt);
         if (!enabled) s.pushAlpha(0.4f);
+        s.roundRect(x, y, w, h, NumenStyle.R_CONTROL, NumenStyle.mixColor(c.sectionBg(), c.hover(), hoverT), 0, 0f);
 
+        // 药丸是这条底上凹进去的一槽:拿面板的底色盖回去一半
         int px = pillX();
         float cy = y + h / 2f;
-        s.roundRect(px, y + (h - PILL_H) / 2f, pillW(), PILL_H, PILL_H / 2f, c.sectionBg(), 0, 0f);
+        s.roundRect(px, cy - PILL_H / 2f, pillW(), PILL_H, PILL_H / 2f, PanelPalette.fade(c.panelBg(), 0.55f), 0, 0f);
         int over = enabled && overPill(mouseX, mouseY) ? stepAt(mouseX) : -1;
         for (int i = 0; i < steps.size(); i++) {
             s.roundRect(centerX(i) - DOT / 2f, cy - DOT / 2f, DOT, DOT, DOT / 2f,
@@ -100,13 +107,13 @@ public final class StepDots extends Widget {
         s.roundRect(centerX(knob.at(nowMs)) - KNOB / 2f, cy - KNOB / 2f, KNOB, KNOB, KNOB / 2f, c.textPrimary(), 0, 0f);
 
         Step cur = steps.get(selected);
-        int left = x + NumenStyle.FIELD_PAD + 1, right = px - 8, ty = NumenStyle.textTop(y, h);
+        int left = x + NumenStyle.FIELD_PAD + 1, right = px - GAP, ty = NumenStyle.textTop(y, h);
         String name = TextClip.fit(s, label.text(cur.label(), nowMs, false), Math.max(0, right - left));
         s.drawText(name, left, ty, PanelPalette.fade(c.textPrimary(), label.alpha(nowMs)), false);
-        int noteX = left + s.textWidth(name) + 6;
+        int noteX = left + s.textWidth(name) + GAP;
         String note = TextClip.fit(s, detail.text(cur.detail(), nowMs, false), Math.max(0, right - noteX));
         if (!note.isEmpty()) {
-            s.drawText(note, noteX, ty, PanelPalette.fade(c.textSecondary(), detail.alpha(nowMs)), false);
+            s.drawText(note, noteX, ty, PanelPalette.fade(c.textMuted(), detail.alpha(nowMs)), false);
         }
         if (!enabled) s.popAlpha();
     }

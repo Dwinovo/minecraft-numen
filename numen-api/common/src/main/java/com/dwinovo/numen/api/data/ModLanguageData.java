@@ -76,7 +76,6 @@ public final class ModLanguageData {
         public static final String GUI_PROVIDERS_NOTE_AUTO = "numen.gui.providers.note.auto";
         public static final String GUI_PROVIDERS_NOTE_OFF = "numen.gui.providers.note.off";
         public static final String GUI_PROVIDERS_NOTE_ON = "numen.gui.providers.note.on";
-        public static final String GUI_PROVIDERS_NOTE_EFFORT = "numen.gui.providers.note.effort";
         public static final String GUI_PROVIDERS_NOTE_BUDGET = "numen.gui.providers.note.budget";
         public static final String GUI_PROVIDERS_VENDOR = "numen.gui.providers.vendor";
         public static final String GUI_PROVIDERS_MODEL = "numen.gui.providers.model";
@@ -1115,7 +1114,6 @@ public final class ModLanguageData {
         adder.add(Keys.GUI_PROVIDERS_NOTE_AUTO, "Sends nothing; provider default");
         adder.add(Keys.GUI_PROVIDERS_NOTE_OFF, "No thinking");
         adder.add(Keys.GUI_PROVIDERS_NOTE_ON, "Provider decides the amount");
-        adder.add(Keys.GUI_PROVIDERS_NOTE_EFFORT, "Level %s");
         adder.add(Keys.GUI_PROVIDERS_NOTE_BUDGET, "Budget %s tokens");
         adder.add(Keys.GUI_PROVIDERS_VENDOR, "Provider");
         adder.add(Keys.GUI_PROVIDERS_MODEL, "Model");
@@ -1923,7 +1921,6 @@ public final class ModLanguageData {
         adder.add(Keys.GUI_PROVIDERS_NOTE_AUTO, "不发参数,按厂家默认");
         adder.add(Keys.GUI_PROVIDERS_NOTE_OFF, "不思考");
         adder.add(Keys.GUI_PROVIDERS_NOTE_ON, "用量由厂家决定");
-        adder.add(Keys.GUI_PROVIDERS_NOTE_EFFORT, "档位 %s");
         adder.add(Keys.GUI_PROVIDERS_NOTE_BUDGET, "预算 %s token");
         adder.add(Keys.GUI_PROVIDERS_VENDOR, "厂家");
         adder.add(Keys.GUI_PROVIDERS_MODEL, "型号");

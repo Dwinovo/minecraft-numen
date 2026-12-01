@@ -26,13 +26,13 @@ public final class ThinkingWords {
         });
     }
 
-    /** 一档的说明:这一档实际会发什么。 */
+    /** 一档的说明:这一档实际会发什么;带 effort 的就是发给厂家的那个字。 */
     public static String note(ThinkingPlan.Wire wire) {
         return switch (wire.kind()) {
             case AUTO -> I18n.get(Keys.GUI_PROVIDERS_NOTE_AUTO);
             case OFF -> I18n.get(Keys.GUI_PROVIDERS_NOTE_OFF);
             case ON -> I18n.get(Keys.GUI_PROVIDERS_NOTE_ON);
-            case EFFORT -> I18n.get(Keys.GUI_PROVIDERS_NOTE_EFFORT, wire.effort());
+            case EFFORT -> wire.effort();
             case BUDGET -> I18n.get(Keys.GUI_PROVIDERS_NOTE_BUDGET, wire.tokens());
         };
     }
