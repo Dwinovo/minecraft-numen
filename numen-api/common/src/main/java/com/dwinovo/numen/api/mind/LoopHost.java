@@ -46,6 +46,7 @@ import com.dwinovo.numen.api.mind.MemoryExport;
 import com.dwinovo.numen.api.mind.Mind;
 import com.dwinovo.numen.api.mind.Slot;
 import com.dwinovo.numen.api.mind.TokenLedger;
+import com.dwinovo.numen.api.mind.TurnOrigin;
 import com.dwinovo.numen.api.talk.Spoken;
 import com.dwinovo.numen.api.agent.loop.RunEnd;
 import com.dwinovo.numen.api.talk.Venue;
@@ -77,6 +78,8 @@ import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.IntSupplier;
 import java.util.function.Supplier;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /**
  * 一只同伴的大脑,在她的创建者的客户端上:循环内核 {@link AgentLoop} 的宿主。什么时候调模型、什么时候派工具、停止/死亡/登出/接管各做什么,
@@ -147,6 +150,13 @@ public final class LoopHost implements ClientContext {
     /** 不再听座位上的事件:大脑放掉之后,同一条连接上再坐上去的新大脑才是唯一听着的。 */
     private final List<Runnable> unsubscribe = new java.util.ArrayList<>();
 
+    /** 她有几段聊天有没读的话,服务端随每条事件与坐上座位时说的最新一个数;注入时不为 0 就说一句。 */
+    private volatile int unreadContacts;
+    /** 在队列里等着、会叫醒她的条目(按队列编号)各自算这一轮的哪一种来历;条目离开队列时,第一条在这里的决定她这一轮的来历。 */
+    private final java.util.Map<Long, TurnOrigin> wakes = new java.util.concurrent.ConcurrentHashMap<>();
+    /** 她这一轮是被什么叫醒的:消化叫醒她的条目时换。 */
+    private volatile TurnOrigin turnOrigin;
+
     /** 主人给她定的日程的镜像,只由服务端的答复换掉({@code seat/open}、存、删、交旧文件):面板读它。 */
     private volatile List<Schedule> schedules = List.of();
     /** 她的绑定,落盘在 {@code binding.json}:档案、人设、声线各是哪一条,技能挂着哪几条。 */
@@ -189,18 +199,21 @@ public final class LoopHost implements ClientContext {
         this.convo = new ConvoState(new RowJournal(writer, this::stamp, new RowJournal.Sink() {
             @Override
             public void rows(List<JsonObject> rows, List<Long> consumed) {
+                consumedNow(consumed);
                 parts.seat().appendRows(companion, Objects.requireNonNull(conversation,
                         "her conversation record is not open: nothing is written before the seat is taken"), rows, consumed);
             }
 
             @Override
             public void newConversation(List<Long> consumed) {
+                consumedNow(consumed);
                 conversation = UUID.randomUUID();
                 parts.seat().newConversation(companion, conversation, consumed);
             }
 
             @Override
             public void consumed(List<Long> seqs) {
+                consumedNow(seqs);
                 parts.seat().consume(companion, seqs);
             }
         }));
@@ -253,6 +266,21 @@ public final class LoopHost implements ClientContext {
             }
 
             @Override
+            public CompletableFuture<com.dwinovo.numen.api.contact.Reply> listContacts() {
+                return parts.seat().listContacts(companion);
+            }
+
+            @Override
+            public CompletableFuture<com.dwinovo.numen.api.contact.Reply> readMessages(String contact, Long before, int limit) {
+                return parts.seat().readMessages(companion, contact, before, limit);
+            }
+
+            @Override
+            public CompletableFuture<com.dwinovo.numen.api.contact.Reply> sendMessage(String to, String message, boolean everyone) {
+                return parts.seat().sendMessage(companion, to, message, everyone);
+            }
+
+            @Override
             public QuestionDesk questions() {
                 return questions;
             }
@@ -287,7 +315,15 @@ public final class LoopHost implements ClientContext {
         }));
         unsubscribe.add(parts.seat().onDropped((who, seqs) -> {
             if (who.equals(companion)) {
-                parts.main().execute(() -> queue.evicted(seqs));
+                parts.main().execute(() -> {
+                    queue.evicted(seqs);
+                    wakes.keySet().removeAll(seqs);
+                });
+            }
+        }));
+        unsubscribe.add(parts.seat().onUnread((who, count) -> {
+            if (who.equals(companion)) {
+                parts.main().execute(() -> unreadContacts = count);
             }
         }));
         parts.seat().serveContext(companion, this);
@@ -360,6 +396,9 @@ public final class LoopHost implements ClientContext {
         goals.restore(goal == null ? null : GoalState.restored(goal));
         opened.queue().forEach(event -> clock.set(event.gameTime(), event.dayTime()));
         queue.reset(opened.queue().stream().map(SeatEvent::entry).toList());
+        wakes.clear();
+        opened.queue().forEach(this::rememberWaking);
+        unreadContacts = opened.unreadContacts();
         notes.load(opened.memory());
         if (opened.memory().isEmpty()) {
             handOverOldNotes();
@@ -452,6 +491,7 @@ public final class LoopHost implements ClientContext {
         clock.set(event.gameTime(), event.dayTime());
         generation = Math.max(generation, event.generation());
         EventQueue.Entry entry = event.entry();
+        rememberWaking(event);
         if (event.spoken() != null && EventTypes.QUERY.equals(event.type())) {
             this.spoken = event.spoken();   // 她接下来答的是这句话:回话回给他、程序替他做事
         }
@@ -477,6 +517,31 @@ public final class LoopHost implements ClientContext {
                 loop.arrived(List.of(entry));
             }
             default -> loop.arrived(List.of(entry));
+        }
+    }
+
+    /** 这条事件若会叫醒她,记下它要是成了她这一轮的来历是哪一种(界面画"是谁、什么事叫醒了她")。 */
+    private void rememberWaking(SeatEvent event) {
+        EventTypes.Type type = EventTypes.get(event.type());
+        if (!type.delivery().wakes()) {
+            return;
+        }
+        wakes.put(event.seq(), type.ownerWords() ? TurnOrigin.owner()
+                : event.message() != null ? TurnOrigin.message(event.message().chatName(), event.message().author())
+                : TurnOrigin.world());
+    }
+
+    /** 这几条条目离开队列了:里面按给的顺序第一条会叫醒她的决定她这一轮的来历,服务端用同一条规则记着它那一份;都叫不醒她,来历不变。 */
+    private void consumedNow(List<Long> seqs) {
+        TurnOrigin first = null;
+        for (long seq : seqs) {
+            TurnOrigin origin = wakes.remove(seq);
+            if (first == null) {
+                first = origin;
+            }
+        }
+        if (first != null) {
+            turnOrigin = first;
         }
     }
 
@@ -521,7 +586,7 @@ public final class LoopHost implements ClientContext {
                 goal == null ? null : goal.toJson(), tokens.total(), tokens.sum(), tokens.latest(),
                 tokens.waste().missedTokens(), tokens.waste().missCount(), contextPercent(), modelWindow(),
                 bindings.slots(), bindings.mounted(), null, null, tools.outstanding(),
-                convo.snapshot().size());
+                convo.snapshot().size(), turnOrigin);
     }
 
     /** 她的收件箱(只读用:条目与编号)。 */
@@ -1114,7 +1179,10 @@ public final class LoopHost implements ClientContext {
         /** {@code <memory>} 索引,贴不贴见 {@link MemoryPreamble}。 */
         @Override
         public String injectionPreamble() {
-            return memory.next();
+            int unread = unreadContacts;
+            String note = unread == 0 ? ""
+                    : unread + (unread == 1 ? " contact has" : " contacts have") + " unread messages; ListContacts shows which.";
+            return Stream.of(memory.next(), note).filter(part -> !part.isEmpty()).collect(Collectors.joining("\n"));
         }
 
         @Override

@@ -6,7 +6,7 @@ import com.dwinovo.numen.api.agent.skill.SkillRegistry;
 import java.util.UUID;
 
 /**
- * 一次工具调用锚定的同伴,和她的大脑里工具要碰的几样东西:她的札记({@code Memory} 工具)、她的技能({@code Skill} 工具)、她向主人提的问题({@code AskUserQuestion} 工具)、服务端的 API 说明({@code ApiSearch} 工具)。这些是她的大脑的,
+ * 一次工具调用锚定的同伴,和她的大脑里工具要碰的几样东西:她的札记({@code Memory} 工具)、她的技能({@code Skill} 工具)、她向主人提的问题({@code AskUserQuestion} 工具)、服务端的 API 说明({@code ApiSearch} 工具)、她的联系人({@code ListContacts}、{@code ReadMessages}、{@code SendMessage} 工具)。这些是她的大脑的,
  * 由持有大脑的一方({@code LoopHost})给,工具不到任何静态的登记处去找。
  */
 public interface ToolAnchor {
@@ -22,6 +22,15 @@ public interface ToolAnchor {
 
     /** 向服务端查 API 的说明({@code ApiSearch} 工具):答复是写好的文字。 */
     java.util.concurrent.CompletableFuture<String> searchApi(String query, int maxResults);
+
+    /** 她的联系人({@code ListContacts} 工具):答复是服务端写好的英文,被拒绝时 {@code refused} 为真。 */
+    java.util.concurrent.CompletableFuture<com.dwinovo.numen.api.contact.Reply> listContacts();
+
+    /** 读一个联系人的消息({@code ReadMessages} 工具);{@code before} 不往回翻是 null。读到的算她读过了。 */
+    java.util.concurrent.CompletableFuture<com.dwinovo.numen.api.contact.Reply> readMessages(String contact, Long before, int limit);
+
+    /** 发一条消息({@code SendMessage} 工具)。她这一轮是被哪条消息叫醒的由服务端记着,不在这里说。 */
+    java.util.concurrent.CompletableFuture<com.dwinovo.numen.api.contact.Reply> sendMessage(String to, String message, boolean everyone);
 
     /** 她向主人提的问题挂在这里({@code AskUserQuestion} 工具)。 */
     QuestionDesk questions();

@@ -33,13 +33,14 @@ import java.util.Map;
  * @param bindings        她绑着的那几项(档案、人设、声线)各是哪一条;没绑的不在表里。声线由客户端据此朗读
  * @param mounted         她挂着的那几种各是哪几条(技能);界面据此画开关,库里找不到的标缺失
  * @param skinId          她穿着的皮肤(签名缓存里的引用);默认皮肤是 {@code null}
+ * @param origin          她这一轮是被什么叫醒的({@link TurnOrigin});还没有过一轮是 {@code null}
  */
 public record CompanionState(Phase phase, Hold hold, Cause holdReason, boolean bodyTaskRunning,
                              LoopStatus.Doing activity, double compactProgress, List<EventQueue.Preview> queued,
                              String compactProblem, String clearProblem, JsonObject goal,
                              long totalTokens, Usage usageSum, Usage usageLast, long wastedTokens, int wasteCount,
                              int contextPercent, int window, Map<Slot, EntryId> bindings, Map<Mount, List<EntryId>> mounted,
-                             String skinId, String conversation, List<String> outstanding, int messages) {
+                             String skinId, String conversation, List<String> outstanding, int messages, TurnOrigin origin) {
 
     public CompanionState {
         queued = List.copyOf(queued);
@@ -65,7 +66,7 @@ public record CompanionState(Phase phase, Hold hold, Cause holdReason, boolean b
     /** 还没听说过她的任何事时的样子:闲着,什么都没排,没有目标。 */
     public static CompanionState idle() {
         return new CompanionState(null, null, null, false, null, 0.0, List.of(), null, null, null, 0, Usage.ZERO,
-                Usage.ZERO, 0, 0, 0, 0, Map.of(), Map.of(), null, null, List.of(), 0);
+                Usage.ZERO, 0, 0, 0, 0, Map.of(), Map.of(), null, null, List.of(), 0, null);
     }
 
     /** 停止键此刻有东西可停:在干活,或者排着主人的指令。 */
@@ -122,6 +123,9 @@ public record CompanionState(Phase phase, Hold hold, Cause holdReason, boolean b
         put(o, "conversation", conversation);
         o.add("outstanding", strings(outstanding));
         o.addProperty("messages", messages);
+        if (origin != null) {
+            o.add("origin", origin.toJson());
+        }
         return o;
     }
 
@@ -149,7 +153,8 @@ public record CompanionState(Phase phase, Hold hold, Cause holdReason, boolean b
                 longOf(o, "wastedTokens"), (int) longOf(o, "wasteCount"), (int) longOf(o, "contextPercent"),
                 (int) longOf(o, "window"), bindings(o.get("bindings")), mounted(o.get("mounted")),
                 string(o, "skinId"), string(o, "conversation"),
-                list(o.get("outstanding")), (int) longOf(o, "messages"));
+                list(o.get("outstanding")), (int) longOf(o, "messages"),
+                o.get("origin") instanceof JsonObject origin ? TurnOrigin.fromJson(origin) : null);
     }
 
     // ---- 小件:绑定、原因、预览、用量的 JSON ----
