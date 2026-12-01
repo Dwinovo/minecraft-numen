@@ -209,6 +209,55 @@ class CompanionRegistryTest {
         }
     }
 
+    // ---- 快照与相等的改动 ----
+
+    @ParameterizedTest
+    @EnumSource(Engine.class)
+    void aReaderHoldingAnEarlierSnapshotIsUnaffectedByALaterMutation(Engine engine, @TempDir Path dir) throws Exception {
+        try (TestDb db = open(engine, dir)) {
+            CompanionRegistry reg = CompanionRegistry.load(db.database());
+            reg.put(A, entry("小焰", OWNER));
+            var ownedBefore = reg.ownedBy(OWNER);
+            var allBefore = reg.all();
+            CompanionRegistry.Entry foundBefore = reg.find(A);
+
+            reg.put(A, foundBefore.withSkin("v", "s", "skin:blue"));
+            reg.put(B, entry("阿岩", OWNER));
+            reg.dismissed(A);
+
+            assertEquals(1, ownedBefore.size());
+            assertEquals("", ownedBefore.get(0).getValue().skinValue());
+            assertEquals(java.util.List.of(A), allBefore);
+            assertEquals("", foundBefore.skinValue());
+            assertEquals(java.util.List.of(B), reg.all());
+        }
+    }
+
+    @ParameterizedTest
+    @EnumSource(Engine.class)
+    void aPutThatChangesNothingWritesNothingAndAChangedOneDoes(Engine engine, @TempDir Path dir) throws Exception {
+        try (TestDb db = open(engine, dir)) {
+            CompanionRegistry reg = CompanionRegistry.load(db.database());
+            reg.put(A, entry("小焰", OWNER));
+            db.reopen();   // 第一次的写落下了
+            reg = CompanionRegistry.load(db.database());
+            // 绕过名册把库里那一行改掉:之后名册再放一条相等的,库里就还是被改的样子,说明它没写
+            db.run(tx -> RosterBook.put(tx, new RosterBook.Row(A.toString(), OWNER.toString(), "被绕过的", "minecraft:overworld",
+                    1, 2, 3, "", "", "", "", "", Optional.empty(), "", OptionalLong.empty())));
+
+            reg.put(A, entry("小焰", OWNER));
+            reg.markReturned(A);
+            db.reopen();
+            assertEquals("被绕过的", db.read(RosterBook::all).get(0).name(), "an equal entry and a no-op mark wrote nothing");
+
+            reg = CompanionRegistry.load(db.database());
+            reg.put(A, entry("小焰", OWNER).doing("t", "t()"));
+            db.reopen();
+            assertEquals("小焰", db.read(RosterBook::all).get(0).name(), "a changed entry is written");
+            assertEquals("t()", db.read(RosterBook::all).get(0).taskLua());
+        }
+    }
+
     @Test
     void askingForTheRosterOfAServerThatHasNotLoadedOneIsAnError() {
         assertThrows(IllegalStateException.class, () -> CompanionRegistry.get(null));

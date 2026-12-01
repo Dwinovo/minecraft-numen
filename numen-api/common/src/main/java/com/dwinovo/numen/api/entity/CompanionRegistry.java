@@ -37,7 +37,8 @@ import java.util.concurrent.CompletionException;
  * 排在开库之后、世界与同伴起来之前,所以世界加载、主人登录、座位与任何读名册的地方都在它之后),之后读都走内存;每次改动换掉内存里的值,
  * 同时把同样的改动排进数据库的写车道,服务器线程不等它。写失败记一条错误日志,这次改动到下次重启就没了。服务器停止时这份副本丢掉。
  *
- * <p>线程:服务器主线程。
+ * <p>线程:内存里的条目是一张不可变的表,放在一个 volatile 引用里,每次改动整张换掉(名册很小);改动只在服务器主线程上做,
+ * 任何线程读到的都是某一刻完整一致的快照(座位线程上的 {@code mayOpen} 就在读),拿着旧快照的读者不受后来改动的影响。
  */
 @com.dwinovo.numen.api.Internal
 public final class CompanionRegistry {
@@ -104,7 +105,7 @@ public final class CompanionRegistry {
     private static volatile Loaded current;
 
     private final Database database;
-    private final Map<UUID, Entry> entries = new HashMap<>();
+    private volatile Map<UUID, Entry> entries = Map.of();
     private final String worldId;
 
     private CompanionRegistry(Database database, String worldId) {
@@ -143,9 +144,11 @@ public final class CompanionRegistry {
             throw new IllegalStateException("Cannot load the companion roster from the world database", e.getCause());
         }
         CompanionRegistry loaded = new CompanionRegistry(database, worldId);
+        Map<UUID, Entry> read = new HashMap<>();
         for (RosterBook.Row row : stored.rows()) {
-            loaded.entries.put(UUID.fromString(row.companion()), entry(row));
+            read.put(UUID.fromString(row.companion()), entry(row));
         }
+        loaded.entries = Map.copyOf(read);
         return loaded;
     }
 
@@ -170,9 +173,17 @@ public final class CompanionRegistry {
         return worldId;
     }
 
-    /** Add or update a companion's catalog entry. */
+    /**
+     * Add or update a companion's catalog entry. 和已有的那条相等就什么也不改、什么也不写:一次什么都没改变的改动不算改动
+     * (换槽时重复记下同一件活、对账时落点没变的刷新,都不该排一次库写)。
+     */
     public void put(UUID companionUuid, Entry entry) {
-        entries.put(companionUuid, entry);
+        if (entry.equals(entries.get(companionUuid))) {
+            return;
+        }
+        Map<UUID, Entry> next = new HashMap<>(entries);
+        next.put(companionUuid, entry);
+        entries = Map.copyOf(next);
         WorldDatabase.keep(database, "saving the roster entry of companion " + companionUuid,
                 tx -> RosterBook.put(tx, row(companionUuid, entry)));
     }
@@ -182,18 +193,24 @@ public final class CompanionRegistry {
     }
 
     public void remove(UUID companionUuid) {
-        if (entries.remove(companionUuid) != null) {
+        if (dismissed(companionUuid)) {
             WorldDatabase.keep(database, "removing the roster entry of companion " + companionUuid,
                     tx -> RosterBook.remove(tx, companionUuid.toString()));
         }
     }
 
     /**
-     * 这只同伴被遣散了:她不再留在内存里的名册上。库里她的那一行由遣散的那个事务一起删
+     * 这只同伴被遣散了:她不再留在内存里的名册上(真有她才返回 true)。库里她的那一行由遣散的那个事务一起删
      * ({@link com.dwinovo.numen.api.database.Forgetting}),这里不另写一次。
      */
-    public void dismissed(UUID companionUuid) {
-        entries.remove(companionUuid);
+    public boolean dismissed(UUID companionUuid) {
+        if (!entries.containsKey(companionUuid)) {
+            return false;
+        }
+        Map<UUID, Entry> next = new HashMap<>(entries);
+        next.remove(companionUuid);
+        entries = Map.copyOf(next);
+        return true;
     }
 
     /** Every companion that exists, whoever owns it. */
