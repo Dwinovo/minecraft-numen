@@ -75,4 +75,19 @@ class MemoryBookTest {
             assertEquals(Optional.of(memory("a", "3")), db.read(r -> MemoryBook.get(r, BOB, "a")));
         }
     }
+
+    @ParameterizedTest
+    @EnumSource(Engine.class)
+    void allReturnsEveryBodyOfOneCompanionOrderedByName(Engine engine, @TempDir Path dir) throws Exception {
+        try (TestDb db = new TestDb(engine, dir, MemoryBook.SCHEMA)) {
+            db.run(tx -> {
+                MemoryBook.put(tx, ALICE, memory("zeta", "z\nbody"), 1);
+                MemoryBook.put(tx, ALICE, memory("alpha", "a"), 2);
+                MemoryBook.put(tx, BOB, memory("bob-only", "b"), 3);
+            });
+
+            assertEquals(List.of(memory("alpha", "a"), memory("zeta", "z\nbody")), db.read(r -> MemoryBook.all(r, ALICE)));
+            assertEquals(List.of(), db.read(r -> MemoryBook.all(r, "nobody")));
+        }
+    }
 }

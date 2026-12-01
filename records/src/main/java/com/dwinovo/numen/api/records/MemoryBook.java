@@ -57,6 +57,13 @@ public final class MemoryBook {
                         r.getLong("updated_at")), companion);
     }
 
+    /** 她的全部记忆,带正文,按名字:导出用。平时只读索引,不读正文。 */
+    public static List<Memory> all(Reads reads, String companion) {
+        return reads.query("SELECT name, description, type, game_day, content FROM memory_entries WHERE companion = ? ORDER BY name",
+                r -> new Memory(r.getString("name"), r.getString("description"), r.getString("type"), r.getInt("game_day"),
+                        r.getString("content")), companion);
+    }
+
     /** 删掉一条;真有这一条才返回 true。 */
     public static boolean remove(Tx tx, String companion, String name) {
         return tx.update("DELETE FROM memory_entries WHERE companion = ? AND name = ?", companion, name) > 0;
