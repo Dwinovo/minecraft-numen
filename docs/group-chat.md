@@ -1,6 +1,6 @@
 # 群聊:会话就是一张成员表
 
-状态:设计稿(2026-09-21),第一步已落地。与 `architecture-mind-model.md` 的收件箱(§四)、
+状态:被 `docs/adr/runtime/0013-owner-and-contacts.md` 取代(2026-12-01);以下是当时的设计稿(2026-09-21),第一步已落地。与 `architecture-mind-model.md` 的收件箱(§四)、
 唤醒经济学(§三)一脉相承,落地时按 §十二 修宪。界面部分照 `ui-design-rules.md`。起因是 #34。
 
 ## 一、问题

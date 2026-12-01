@@ -1,6 +1,6 @@
 # 0010 对话存在服务端,格式照 Claude Code 的会话记录;目标是对话里的一行
 
-- 状态:已接受,已落地
+- 状态:已接受,已落地;记录的容器被 [0012](0012-world-data-in-a-database.md) 修订(进数据库,行的内容不变);第 5 条群的归并与每行的 `conv` 被 [0013](0013-owner-and-contacts.md) 修订
 - 日期:2026-11-28
 - 修订:[0008](0008-brain-on-owners-client.md)(上下文全在主人客户端)、[0002](0002-storage-files-three-layers.md)(对话日志照 pi 的格式)
 - 另见:control 0028(提问工具照 Claude Code)、control 0029(系统提示照 Claude Code)

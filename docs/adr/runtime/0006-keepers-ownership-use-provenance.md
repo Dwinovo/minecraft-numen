@@ -1,6 +1,6 @@
 # 0006 她有一张主人表:归属、使用、出处三件事分开
 
-- 状态:已接受,在落地
+- 状态:被 [0013](0013-owner-and-contacts.md) 取代(她只有一个主人,其余是联系人;分享不再有)
 - 日期:2026-11-13
 - 另见:runtime 0001(服务端 Agent)、runtime 0004(房主的库)、body 0008(出勤跟着主人在场走)、`docs/group-chat.md`、`docs/input-pipeline.md`、issue #136
 
