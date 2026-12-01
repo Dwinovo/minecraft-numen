@@ -91,6 +91,7 @@ public class DatabaseGameTests {
                 })
                 .thenExecute(() -> {
                     PermissionStore.dismissed(server, companion);
+                    com.dwinovo.numen.api.database.Forgetting.companions(server, List.of(companion));
                     read.set(database.read(PermissionBook::readAll));
                 })
                 .thenWaitUntil(() -> {

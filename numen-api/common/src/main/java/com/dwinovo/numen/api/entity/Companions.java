@@ -666,7 +666,8 @@ public final class Companions {
     }
 
     /**
-     * 永久除名:删注册表条目 = 这只同伴不再存在,再把新名册推给她的每一位主人——客户端据此把她的家目录一并删掉。
+     * 永久除名:删注册表条目 = 这只同伴不再存在,她在数据库里的一切在一个事务里清掉,再把新名册推给她的每一位主人(客户端据此放掉她的大脑;
+     * 主人电脑上她的家目录不动)。
      * 除名和通知是同一件事的两半,放在一处才不会出现"删了条目却忘了通知"或者"通知了却没删干净"的半截状态。
      * 主人不在线就只删条目——他下次登录收到的名册照样是对的,对账是<b>状态同步</b>不是事件通知,漏不掉。
      */
@@ -689,8 +690,9 @@ public final class Companions {
             CompanionStateWatch.forget(uuid);   // 背包镜像同理:这个 UUID 不会再回来了
             com.dwinovo.numen.api.seat.ServerSeats.dismissed(uuid);   // 座位收掉
             com.dwinovo.numen.api.home.Homes.of(server).forgetCompanion(uuid);   // 她的写入车道不再留
-            com.dwinovo.numen.api.permission.PermissionStore.dismissed(server, uuid);   // 主人给她定的设置不再留
+            com.dwinovo.numen.api.permission.PermissionStore.dismissed(server, uuid);   // 主人给她定的设置在内存里不再留
         }
+        com.dwinovo.numen.api.database.Forgetting.companions(server, uuids);   // 库里她的一切,一个事务
         syncRosterToKeepers(server, tell);
     }
 

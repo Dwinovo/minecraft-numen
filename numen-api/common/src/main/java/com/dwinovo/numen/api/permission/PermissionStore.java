@@ -102,8 +102,6 @@ public final class PermissionStore {
                 PermissionFeed.changed(store.owner);
             }
         }
-        write(WorldDatabase.of(server), "dismissing companion " + companion,
-                tx -> PermissionBook.forgetCompanion(tx, companion.toString()));
     }
 
     /** 这只同伴的设置;没设过是出厂的。 */

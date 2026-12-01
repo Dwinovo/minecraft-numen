@@ -1,0 +1,76 @@
+package com.dwinovo.numen.api.database;
+
+import com.dwinovo.numen.api.db.Engine;
+import com.dwinovo.numen.api.db.TestDb;
+import com.dwinovo.numen.api.records.MemoryBook;
+import com.dwinovo.numen.api.records.QueueBook;
+import com.dwinovo.numen.api.records.StreamBook;
+import com.dwinovo.numen.permission.PermissionBook;
+import com.dwinovo.numen.permission.Settings;
+import com.dwinovo.numen.permission.Tier;
+import com.dwinovo.numen.permission.Verb;
+import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
+
+import java.nio.file.Path;
+import java.util.List;
+import java.util.UUID;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+/** 遣散她,她在库里每一本账里的行都没了,别的同伴的一行不动。 */
+class ForgettingTest {
+
+    private static final UUID HER = UUID.fromString("00000000-0000-0000-0000-0000000000c1");
+    private static final UUID OTHER = UUID.fromString("00000000-0000-0000-0000-0000000000c2");
+    private static final String OWNER = "00000000-0000-0000-0000-00000000000a";
+
+    /** 她在这些表里各有几行:记录(会话、行、当前指针)、记忆、队列(条目、计数)、设置(档位、名单)。 */
+    private static final List<String> TABLES = List.of("stream_sessions", "stream_current", "memory_entries", "queue_entries",
+            "queue_counters", "permission_tiers", "permission_names");
+
+    private static void fill(TestDb db, UUID companion) throws Exception {
+        String who = companion.toString();
+        String session = UUID.randomUUID().toString();
+        db.run(tx -> {
+            StreamBook.begin(tx, who, session, 1);
+            StreamBook.append(tx, session, List.of(new StreamBook.NewRow(1, "user", null, "{}")));
+            MemoryBook.put(tx, who, new MemoryBook.Memory("farm", "hook", "world", 1, "wheat"), 1);
+            QueueBook.push(tx, who, "talk", "{}");
+            PermissionBook.replace(tx, OWNER, who, Settings.FACTORY.withTier(Verb.BREAK, Tier.DENY).withName(Verb.COMMAND, "msg"));
+        });
+    }
+
+    private static int rows(TestDb db, String table, UUID companion) throws Exception {
+        return db.read(r -> r.queryOne("SELECT COUNT(*) AS n FROM " + table + " WHERE companion = ?", row -> row.getInt("n"),
+                companion.toString()).orElseThrow());
+    }
+
+    private static int sessionRows(TestDb db, UUID companion) throws Exception {
+        return db.read(r -> r.queryOne("SELECT COUNT(*) AS n FROM stream_rows WHERE session IN "
+                + "(SELECT id FROM stream_sessions WHERE companion = ?)", row -> row.getInt("n"), companion.toString()).orElseThrow());
+    }
+
+    @ParameterizedTest
+    @EnumSource(Engine.class)
+    void noRowOfHersIsLeftInAnyBookAndTheOthersAreUntouched(Engine engine, @TempDir Path dir) throws Exception {
+        try (TestDb db = new TestDb(engine, dir, StreamBook.schema(tx -> { }), MemoryBook.SCHEMA, QueueBook.SCHEMA,
+                PermissionBook.schema(tx -> { }))) {
+            fill(db, HER);
+            fill(db, OTHER);
+            for (String table : TABLES) {
+                assertEquals(true, rows(db, table, HER) > 0, "the fixture put something of hers in " + table);
+            }
+
+            db.run(tx -> Forgetting.companion(tx, HER));
+
+            for (String table : TABLES) {
+                assertEquals(0, rows(db, table, HER), table);
+                assertEquals(true, rows(db, table, OTHER) > 0, "the other companion keeps her rows in " + table);
+            }
+            assertEquals(0, sessionRows(db, HER));
+            assertEquals(1, sessionRows(db, OTHER));
+        }
+    }
+}

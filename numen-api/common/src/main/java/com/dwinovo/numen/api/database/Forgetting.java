@@ -1,0 +1,43 @@
+package com.dwinovo.numen.api.database;
+
+import com.dwinovo.numen.api.Constants;
+import com.dwinovo.numen.api.db.Tx;
+import com.dwinovo.numen.api.records.MemoryBook;
+import com.dwinovo.numen.api.records.QueueBook;
+import com.dwinovo.numen.api.records.StreamBook;
+import com.dwinovo.numen.permission.PermissionBook;
+import net.minecraft.server.MinecraftServer;
+
+import java.util.Collection;
+import java.util.UUID;
+
+/**
+ * 遣散她在数据库里意味着什么:一个事务里,她在每一本账里的一切都没了。哪些账里有她只由 {@link #companion} 这一张清单说了算——
+ * 往库里加一本记着同伴的账,在这里加一行。
+ */
+public final class Forgetting {
+
+    private Forgetting() {}
+
+    /** 她在库里的一切:她的记录、记忆、队列与主人给她定的设置。在调用方开的事务里做,所以要么都没了要么都在。 */
+    public static void companion(Tx tx, UUID companion) {
+        String who = companion.toString();
+        StreamBook.forget(tx, who);
+        MemoryBook.forget(tx, who);
+        QueueBook.forget(tx, who);
+        PermissionBook.forgetCompanion(tx, who);
+    }
+
+    /** 这几只同伴在库里的一切一起没了(一个事务)。失败记错误日志;没有谁在原地等着。 */
+    public static void companions(MinecraftServer server, Collection<UUID> companions) {
+        WorldDatabase.of(server).write(tx -> {
+            companions.forEach(companion -> companion(tx, companion));
+            return null;
+        }).whenComplete((done, failed) -> {
+            if (failed != null) {
+                Constants.LOG.error("[numen-db] cannot forget the dismissed companion(s) {}; their rows stay in the database",
+                        companions, failed);
+            }
+        });
+    }
+}
