@@ -2,7 +2,6 @@ package com.dwinovo.numen.api.network.payload;
 
 import com.dwinovo.numen.api.Constants;
 import com.dwinovo.numen.api.entity.Attendance;
-import com.dwinovo.numen.api.entity.Keeper;
 import com.dwinovo.numen.api.network.Wire;
 import net.minecraft.core.UUIDUtil;
 import net.minecraft.network.RegistryFriendlyByteBuf;
@@ -16,7 +15,7 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * Server → Client: 这位主人用得了的、<b>存在的</b>同伴(他创建的,加上分享给他的),以及这份名册属于哪个世界。
+ * Server → Client: 这位主人名下<b>存在的</b>同伴,以及这份名册属于哪个世界。
  *
  * <p>"存在"取自持久的 {@link com.dwinovo.numen.api.entity.CompanionRegistry},不是玩家列表:
  * 休眠的同伴也在册,因为她们确实还存在。<b>客户端据此对账并删除
@@ -26,8 +25,7 @@ import java.util.UUID;
  * <p>{@code worldId} 让"不在名册上"这句话有了作用域:客户端的
  * {@code config/numen/companions/} 是跨存档共用的,不知道名册属于哪个世界就没法安全对账。
  *
- * <p>推送时机:主人登录、召唤、下线、删除、被请出服务器、主人表变了——任何"存在状态"的变化。主人表变了推给表上的每一位:
- * 每行带着整张主人表,面板上画的就是它。
+ * <p>推送时机:主人登录、召唤、下线、删除、被请出服务器——任何"存在状态"的变化。
  */
 public record CompanionListPayload(String worldId, List<Entry> companions) implements CustomPacketPayload {
 
@@ -36,21 +34,12 @@ public record CompanionListPayload(String worldId, List<Entry> companions) imple
 
     /** 一行。{@code creative} 是此刻的游戏模式(不在场按生存),
      *  编辑卡的模式格用它显示当前值。{@code skinRef} 是她穿的是签名缓存里的哪一张(没有是空串)。{@code outside} 是她被留在外面的状态与原因(主人让她下线、服务器把她请出去,见
-     *  {@link Attendance.Outside}):留在外面的不在世界里,等主人再召唤。{@code keepers} 是她的主人表:创建者在前(收到这份名册的人
-     *  不是他,她就是分享来的),后面是分享给的人,按加进来的先后。 */
-    public record Entry(UUID uuid, String name, boolean creative, Attendance.Outside outside, String skinRef,
-                        List<Keeper> keepers) {
+     *  {@link Attendance.Outside}):留在外面的不在世界里,等主人再召唤。 */
+    public record Entry(UUID uuid, String name, boolean creative, Attendance.Outside outside, String skinRef) {
         private static final StreamCodec<io.netty.buffer.ByteBuf, Attendance.Why> WHY = ByteBufCodecs.idMapper(
                 ByIdMap.continuous(Attendance.Why::ordinal, Attendance.Why.values(), ByIdMap.OutOfBoundsStrategy.ZERO),
                 Attendance.Why::ordinal);
-        private static final StreamCodec<io.netty.buffer.ByteBuf, List<Keeper>> KEEPERS = StreamCodec.composite(
-                UUIDUtil.STREAM_CODEC, Keeper::uuid, Wire.TO_CLIENT.text(), Keeper::name, Keeper::new)
-                .apply(ByteBufCodecs.list());
         static final StreamCodec<RegistryFriendlyByteBuf, Entry> CODEC = StreamCodec.of(Entry::write, Entry::read);
-
-        public Entry {
-            keepers = List.copyOf(keepers);
-        }
 
         private static void write(RegistryFriendlyByteBuf buf, Entry e) {
             UUIDUtil.STREAM_CODEC.encode(buf, e.uuid);
@@ -59,7 +48,6 @@ public record CompanionListPayload(String worldId, List<Entry> companions) imple
             WHY.encode(buf, e.outside.why());
             Wire.TO_CLIENT.text().encode(buf, e.outside.reason());
             Wire.TO_CLIENT.text().encode(buf, e.skinRef);
-            KEEPERS.encode(buf, e.keepers);
         }
 
         private static Entry read(RegistryFriendlyByteBuf buf) {
@@ -69,7 +57,7 @@ public record CompanionListPayload(String worldId, List<Entry> companions) imple
             Attendance.Why why = WHY.decode(buf);
             String reason = Wire.TO_CLIENT.text().decode(buf);
             String skinRef = Wire.TO_CLIENT.text().decode(buf);
-            return new Entry(uuid, name, creative, new Attendance.Outside(why, reason), skinRef, KEEPERS.decode(buf));
+            return new Entry(uuid, name, creative, new Attendance.Outside(why, reason), skinRef);
         }
     }
 

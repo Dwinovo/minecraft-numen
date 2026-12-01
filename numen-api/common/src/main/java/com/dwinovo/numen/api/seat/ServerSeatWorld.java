@@ -102,9 +102,8 @@ final class ServerSeatWorld implements SeatWorld {
     }
 
     @Override
-    public boolean keeps(UUID companion, UUID person) {
-        CompanionRegistry.Entry entry = CompanionRegistry.get(running()).find(companion);
-        return entry != null && entry.usableBy(person);
+    public boolean owns(UUID companion, UUID person) {
+        return Companions.owns(running(), person, companion);
     }
 
     /**
@@ -151,7 +150,7 @@ final class ServerSeatWorld implements SeatWorld {
         CompanionRegistry registry = CompanionRegistry.get(running());
         return conv.members().stream().filter(member -> {
             CompanionRegistry.Entry entry = registry.find(member);
-            return entry != null && entry.usableBy(viewer);
+            return entry != null && entry.owner().equals(viewer);
         }).toList();
     }
 }

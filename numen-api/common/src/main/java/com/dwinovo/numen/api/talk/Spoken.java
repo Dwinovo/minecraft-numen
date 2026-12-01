@@ -5,11 +5,10 @@ import com.google.gson.JsonObject;
 import java.util.UUID;
 
 /**
- * 一句话是谁、在哪儿说的。她的大脑记着此刻在答的那一句的这三样:回话回给那一位、回到他问的地方({@link Venue}),她是为他做事
- * (程序带着他这位 keeper 起跑),她此刻在哪个会话里也是这句话的。会话态,不落盘。服务端把别人的话送到她的座位时带着它
+ * 一句话是谁、在哪儿说的。她的大脑记着此刻在答的那一句的这三样:回话回给那一位、回到他问的地方({@link Venue}),她此刻在哪个会话里也是这句话的。会话态,不落盘。服务端把别人的话送到她的座位时带着它
  * ({@code SeatEvent#spoken}),她的回话({@code say})带着它回来。
  *
- * @param who          说话的那位 keeper(创建者或分享给了他的人)
+ * @param who          说话的人,她的主人
  * @param venue        他是在哪儿说的
  * @param conversation 群里说的话,是会话的印({@code Conversations#tagOf});别处是 {@code null}
  */

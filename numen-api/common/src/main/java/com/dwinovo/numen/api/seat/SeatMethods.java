@@ -18,7 +18,7 @@ public final class SeatMethods {
     public static final String SEAT_OPEN = "seat/open";
     /** 她能做什么(目录),按注册表现取:{@code companion};答复见 {@code SeatCatalog}。 */
     public static final String CATALOG_GET = "catalog/get";
-    /** 跑一段程序:{@code companion}、{@code generation}、{@code program}、{@code code}、{@code keeper};答复是 {@link ProgramResult}。 */
+    /** 跑一段程序:{@code companion}、{@code generation}、{@code program}、{@code code};答复是 {@link ProgramResult}。 */
     public static final String PROGRAM_RUN = "program/run";
     /** 叫程序停在调用之间:{@code companion}、{@code program}、{@code why}。 */
     public static final String PROGRAM_INTERRUPT = "program/interrupt";
@@ -43,9 +43,9 @@ public final class SeatMethods {
     public static final String CONVERSATION_APPEND = "conversation/append";
     /** 通知:对话接着在一个新的会话里写(清空上下文):{@code companion}、{@code conversation}(客户端起的新 id)、{@code consumed}(同上);旧的一份留在原处。 */
     public static final String CONVERSATION_NEW = "conversation/new";
-    /** 翻一页对话记录:{@code companion} 或会话印 {@code tag}、{@code cursor}、{@code limit};答复是 {@code History.Page}。她的主人表上的人能读。 */
+    /** 翻一页对话记录:{@code companion} 或会话印 {@code tag}、{@code cursor}、{@code limit};答复是 {@code History.Page}。她的主人能读。 */
     public static final String CONVERSATION_PAGE = "conversation/page";
-    /** 订阅她的对话记录里新落盘的行:{@code companion};之后服务端推 {@link #CONVERSATION_ROWS}。她的主人表上的人能订阅。 */
+    /** 订阅她的对话记录里新落盘的行:{@code companion};之后服务端推 {@link #CONVERSATION_ROWS}。她的主人能订阅。 */
     public static final String CONVERSATION_WATCH = "conversation/watch";
     /** 通知:这几条队列条目没有伴随任何行就离开了队列:{@code companion}、{@code consumed}。只有坐着她座位的连接能说。 */
     public static final String QUEUE_CONSUME = "queue/consume";

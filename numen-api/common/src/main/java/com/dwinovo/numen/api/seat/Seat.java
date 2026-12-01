@@ -323,7 +323,7 @@ final class Seat {
      *
      * @throws RpcException 这条连接没有坐着座位、程序编号已在跑、代数对不上
      */
-    ProgramResult run(SeatConnection by, String program, long believed, String code, UUID keeper) throws Exception {
+    ProgramResult run(SeatConnection by, String program, long believed, String code) throws Exception {
         Run run = new Run(program, by);
         synchronized (this) {
             if (attached != by) {
@@ -334,7 +334,7 @@ final class Seat {
                         + " is already running on this seat");
             }
         }
-        seats.world().main().execute(() -> start(run, believed, code, keeper));
+        seats.world().main().execute(() -> start(run, believed, code));
         try {
             return run.answer.get();
         } catch (ExecutionException failed) {
@@ -345,7 +345,7 @@ final class Seat {
         }
     }
 
-    private void start(Run run, long believed, String code, UUID keeper) {
+    private void start(Run run, long believed, String code) {
         long actual = seats.generation(companion);
         synchronized (this) {
             if (run.detached) {
@@ -358,7 +358,7 @@ final class Seat {
                 return;
             }
         }
-        seats.world().programs().run(companion, run.program, code, Modules.of(companion), keeper,
+        seats.world().programs().run(companion, run.program, code, Modules.of(companion),
                 outcome -> finished(run, outcome));
     }
 

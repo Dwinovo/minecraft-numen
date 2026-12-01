@@ -202,7 +202,7 @@ class ServerProgramsTest {
         assertEquals(com.dwinovo.numen.script.ScriptCall.Status.ERROR, over.outcome().ending().status());
         assertTrue(over.message().contains("the most one owner may have at a time"), over.message());
 
-        all.forEach(ServerPrograms::keepersGone);
+        all.forEach(ServerPrograms::ownerGone);
         pumpUntil(() -> all.stream().noneMatch(ServerPrograms::running));
     }
 
@@ -224,7 +224,7 @@ class ServerProgramsTest {
         Started over = start(UUID.randomUUID(), late, "return 1", held);
         assertTrue(over.message().contains("as many programs as it allows"), over.message());
 
-        companions.forEach(ServerPrograms::keepersGone);
+        companions.forEach(ServerPrograms::ownerGone);
         pumpUntil(() -> companions.stream().noneMatch(ServerPrograms::running));
     }
 
@@ -368,7 +368,7 @@ class ServerProgramsTest {
         pumpUntil(() -> a.result.get() != null);
         assertEquals(List.of(a.id + "#1"), held.cancelled, "the cut-off program's request was dropped");
 
-        ServerPrograms.keepersGone(leaver);
+        ServerPrograms.ownerGone(leaver);
         pumpUntil(() -> b.result.get() != null);
         assertEquals(2, held.cancelled.size(), "the program that ended with its owners gone dropped its request too");
 

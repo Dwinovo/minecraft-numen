@@ -9,10 +9,8 @@ import com.dwinovo.numen.api.agent.skill.SkillInjection;
 import com.dwinovo.numen.api.agent.skill.SkillRegistry;
 import com.dwinovo.numen.api.entity.CompanionRegistry;
 import com.dwinovo.numen.api.entity.Companions;
-import com.dwinovo.numen.api.entity.NumenPlayer;
 import com.dwinovo.numen.api.event.NumenEvents;
 import com.dwinovo.numen.api.platform.ServerLifecycle;
-import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 
@@ -24,8 +22,7 @@ import com.dwinovo.numen.api.talk.Conversations;
 
 /**
  * 主人经客户端做的、服务端管的事({@link OwnerInput})的唯一入口。上行的东西在网络线程上读懂、验过形状就投进信箱
- * ({@link #offer}),主线程每刻取几条处理({@link #tick});这里对每一条先问"这只同伴、这个会话是不是你用得了的"(问的是她的主人表;
- * 改主人表由 {@link Sharing} 问),再交给命令共用的那些入口——客户端什么判断都不替服务端做。
+ * ({@link #offer}),主线程每刻取几条处理({@link #tick});这里对每一条先问"这只同伴、这个会话是不是你用得了的"(问的是她的主人),再交给命令共用的那些入口——客户端什么判断都不替服务端做。
  *
  * <p>线程:{@link #offer} 任何线程,其余服务端主线程。
  */
@@ -110,20 +107,6 @@ public final class OwnerInputs {
     public static Applied apply(MinecraftServer server, UUID owner, OwnerInput input) {
         Conversations rooms = Conversations.of(server, owner);
         return switch (input) {
-            case OwnerInput.Share share -> {
-                com.mojang.authlib.GameProfile profile = share.player() == null ? null
-                        : NumenPlayer.profileNamed(server, share.player().strip());
-                if (profile == null) {
-                    tell(server, owner, Component.translatable("argument.player.unknown"));
-                    yield Applied.refused("no player by that name");
-                }
-                yield shared(server, owner, share.companion(), Sharing.Change.SHARE, profile.getName(),
-                        Sharing.share(server, owner, share.companion(), profile.getId()));
-            }
-            case OwnerInput.Unshare unshare -> shared(server, owner, unshare.companion(),
-                    owner.equals(unshare.person()) ? Sharing.Change.LEAVE : Sharing.Change.UNSHARE,
-                    NumenPlayer.playerName(server, unshare.person()),
-                    Sharing.unshare(server, owner, unshare.companion(), unshare.person()));
             case OwnerInput.Say say -> {
                 ServerPlayer speaker = server.getPlayerList().getPlayer(owner);
                 Conversation conv = conversation(rooms, owner, say.conversation(), server);
@@ -173,27 +156,7 @@ public final class OwnerInputs {
         };
     }
 
-    /**
-     * 改主人表的结局:能不能改由 {@link Sharing} 判过了。表上有她、下令的人也够格的,结局和命令一样说给他听;够不上的
-     * (没有这只同伴、他不是创建者——面板不给这个入口,只会是伪造或竞态)只进日志。
-     */
-    private static Applied shared(MinecraftServer server, UUID owner, UUID companion, Sharing.Change change,
-                                  String player, Sharing.Outcome outcome) {
-        if (outcome == Sharing.Outcome.NO_SUCH_COMPANION || outcome == Sharing.Outcome.NOT_CREATOR) {
-            return Applied.refused(outcome.name());
-        }
-        tell(server, owner, Sharing.told(outcome, change, CompanionRegistry.get(server).find(companion).name(), player));
-        return outcome == Sharing.Outcome.DONE ? Applied.done() : Applied.refused(outcome.name());
-    }
-
-    private static void tell(MinecraftServer server, UUID owner, Component message) {
-        ServerPlayer player = server.getPlayerList().getPlayer(owner);
-        if (player != null) {
-            player.sendSystemMessage(message);
-        }
-    }
-
-    /** 这个会话:落过盘的,或者"就他俩";而且成员里没有他用不了的同伴。 */
+    /** 这个会话:落过盘的,或者"就他俩";而且成员里没有不是他的同伴。 */
     private static Conversation conversation(Conversations rooms, UUID owner, String id, MinecraftServer server) {
         Conversation conv = id == null ? null : rooms.find(id);
         if (conv == null) {
@@ -201,16 +164,16 @@ public final class OwnerInputs {
         }
         for (UUID member : conv.members()) {
             CompanionRegistry.Entry entry = CompanionRegistry.get(server).find(member);
-            if (entry != null && !entry.usableBy(owner)) {
+            if (entry != null && !entry.owner().equals(owner)) {
                 return null;
             }
         }
         return conv;
     }
 
-    /** 这只同伴他用不用得了:他在她的主人表上。 */
+    /** 这只同伴是不是他的。 */
     private static boolean usable(MinecraftServer server, UUID owner, UUID companion) {
         CompanionRegistry.Entry entry = CompanionRegistry.get(server).find(companion);
-        return entry != null && entry.usableBy(owner);
+        return entry != null && entry.owner().equals(owner);
     }
 }

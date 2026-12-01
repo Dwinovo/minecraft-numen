@@ -64,7 +64,7 @@ final class SkillSources {
         return of(List.of(skill)).get(0).title();
     }
 
-    /** 这台电脑上能改挂载的同伴:名册上、大脑在这台电脑上的那几只(分享来的不算),按名册的次序。 */
+    /** 这台电脑上能改挂载的同伴:名册上、大脑此刻挂着的那几只,按名册的次序。 */
     static List<NumenRoster.Entry> companions() {
         List<NumenRoster.Entry> out = new ArrayList<>();
         for (NumenRoster.Entry e : NumenRoster.instance().entries()) {

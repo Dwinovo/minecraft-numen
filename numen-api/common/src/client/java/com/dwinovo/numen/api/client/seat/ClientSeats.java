@@ -82,19 +82,18 @@ public final class ClientSeats {
                 NumenNetwork.sendToServer(new ConsentReplyPayload(companion, id, decision, note))));
     }
 
-    /** 主人名下此刻在世界里的同伴:名册上创建者是这位玩家、没有被留在外面的。 */
+    /** 主人名下此刻在世界里的同伴:名册上没有被留在外面的。 */
     private static List<ExternalHands.Companion> liveCompanions() {
-        UUID me = Minecraft.getInstance().player == null ? null : Minecraft.getInstance().player.getUUID();
         List<ExternalHands.Companion> out = new ArrayList<>();
         for (NumenRoster.Entry entry : NumenRoster.instance().entries()) {
-            if (entry.createdBy(me) && !entry.outside().isOutside()) {
+            if (!entry.outside().isOutside()) {
                 out.add(new ExternalHands.Companion(entry.uuid(), entry.name()));
             }
         }
         return out;
     }
 
-    /** 这条连接到服务器的座位;还没报到好是 {@code null}。翻页与订阅对话记录(她的主人表上的人都行)走它。 */
+    /** 这条连接到服务器的座位;还没报到好是 {@code null}。翻页与订阅对话记录(她的主人)走它。 */
     public static SeatClient client() {
         return client;
     }
@@ -107,7 +106,7 @@ public final class ClientSeats {
         return services;
     }
 
-    /** 这只同伴的大脑;不在这台电脑上(不是她的创建者)是 {@code null}。 */
+    /** 这只同伴的大脑;此刻没有挂着(座位还没坐上、没坐成)是 {@code null}。 */
     public static LoopHost brain(UUID companion) {
         return services == null ? null : services.brains().get(companion);
     }
@@ -125,16 +124,14 @@ public final class ClientSeats {
         }
     }
 
-    /** 名册变了:创建者是 {@code me} 的同伴,大脑与座位还没有的建起来、坐上;已经不在名册上的放掉。 */
-    public static void sit(UUID me, NumenRoster roster) {
+    /** 名册变了:名册上的同伴,大脑与座位还没有的建起来、坐上;已经不在名册上的放掉。 */
+    public static void sit(NumenRoster roster) {
         if (services == null) {
             return;
         }
         Set<UUID> mine = ConcurrentHashMap.newKeySet();
         for (NumenRoster.Entry entry : roster.entries()) {
-            if (entry.createdBy(me)) {
-                mine.add(entry.uuid());
-            }
+            mine.add(entry.uuid());
         }
         Set<UUID> arriving = ConcurrentHashMap.newKeySet();
         mine.stream().filter(companion -> services.brains().get(companion) == null).forEach(arriving::add);

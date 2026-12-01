@@ -78,7 +78,7 @@ public final class Companions {
     /**
      * <b>玩家召唤的唯一入口</b>:召唤卡与 {@code /numen player summon} 都走这里,谁都能召唤,只要一个名字,不设任何前提。
      * 名字要合 Minecraft 的命名规则、不能撞上在线的别人;每人最多养几只是服主在 {@code server.json} 里设的(缺省不限,
-     * 只数他创建的)——再召唤他用得了的同名同伴(自己的、分享给他的)是叫醒她,不占名额。召唤成了把新名册推给她的各位主人。
+     * 只数他创建的)——再召唤他自己的同名同伴是叫醒她,不占名额。召唤成了把新名册推给她的主人。
      *
      * <p>召唤卡可以一并带上服务端要办的配置({@link SummonSetup}:模式),不是必须的;命令与外接大脑只带名字
      * ({@link SummonSetup#NONE})。带了的照编辑时的规矩当场检查,不行就整次不召唤、说明为什么;行的在她到达时落下。
@@ -93,9 +93,9 @@ public final class Companions {
             return new Summoned(null, net.minecraft.network.chat.Component.translatable(
                     com.dwinovo.numen.api.data.ModLanguageData.Keys.NOTICE_NAME_INVALID));
         }
-        // 重名闸:同名玩家已在线(真人/别的主人的同伴)一律拒绝——例外是他用得了的同名同伴(那是叫醒她)。
+        // 重名闸:同名玩家已在线(真人/别的主人的同伴)一律拒绝——例外是他自己的同名同伴(那是叫醒她)。
         var online = server.getPlayerList().getPlayerByName(name);
-        boolean ownSameName = online instanceof NumenPlayer np && np.usableBy(owner.getUUID());
+        boolean ownSameName = online instanceof NumenPlayer np && np.isOwnedByPlayer(owner.getUUID());
         if (online != null && !ownSameName) {
             return new Summoned(null, net.minecraft.network.chat.Component.translatable(
                     com.dwinovo.numen.api.data.ModLanguageData.Keys.NOTICE_NAME_TAKEN, name));
@@ -113,7 +113,7 @@ public final class Companions {
         ServerLevel level = (ServerLevel) owner.level();
         NumenPlayer body = summon(server, owner.getUUID(), name, level, owner.position());
         prepared.apply(owner, body);
-        syncRosterToKeepers(server, body.keepers());
+        syncRosterToOwner(server, owner.getUUID());
         return new Summoned(body, null);
     }
 
@@ -134,7 +134,7 @@ public final class Companions {
         boolean sameLook = entry.skinValue().equals(value);
         reg.put(companion, entry.withSkin(value, signature, ref));
         if (sameLook) {
-            syncRosterToKeepers(server, entry.keepers());   // 穿的是哪一张变了,面板据此标出
+            syncRosterToOwner(server, entry.owner());   // 穿的是哪一张变了,面板据此标出
             return;
         }
         NumenPlayer body = NumenPlayer.findByUuid(server, companion);
@@ -161,7 +161,7 @@ public final class Companions {
         chunks.addEntity(body);
     }
 
-    /** 这位主人用得了的(他创建的、分享给他的)叫这个名字的同伴,没有则 null。判断规则在 {@link CompanionRoster#findByName}
+    /** 这位主人名下叫这个名字的同伴,没有则 null。判断规则在 {@link CompanionRoster#findByName}
      *  (纯 JVM,可单测);这里只负责把注册表摊平成它认得的形状。 */
     private static UUID findByOwnerName(MinecraftServer server, UUID ownerUuid, String name) {
         return CompanionRoster.findByName(rowsOf(server, ownerUuid), name);
@@ -170,7 +170,7 @@ public final class Companions {
     /** 注册表 → 决策层认得的纯数据行。 */
     private static List<CompanionRoster.Row> rowsOf(MinecraftServer server, UUID ownerUuid) {
         List<CompanionRoster.Row> rows = new ArrayList<>();
-        for (Map.Entry<UUID, CompanionRegistry.Entry> e : CompanionRegistry.get(server).usableBy(ownerUuid)) {
+        for (Map.Entry<UUID, CompanionRegistry.Entry> e : CompanionRegistry.get(server).ownedBy(ownerUuid)) {
             rows.add(new CompanionRoster.Row(e.getKey(), e.getValue().name()));
         }
         return rows;
@@ -293,13 +293,13 @@ public final class Companions {
         }
     }
 
-    /** 主人上线了:他用得了的同伴里被服务器请出去的,把理由告诉他(主人让她下线的不用说)。 */
+    /** 主人上线了:他的同伴里被服务器请出去的,把理由告诉他(主人让她下线的不用说)。 */
     private static void tellRemoved(MinecraftServer server, UUID ownerUuid) {
         ServerPlayer owner = server.getPlayerList().getPlayer(ownerUuid);
         if (owner == null) {
             return;
         }
-        for (Map.Entry<UUID, CompanionRegistry.Entry> e : CompanionRegistry.get(server).usableBy(ownerUuid)) {
+        for (Map.Entry<UUID, CompanionRegistry.Entry> e : CompanionRegistry.get(server).ownedBy(ownerUuid)) {
             if (e.getValue().outside().server()) {
                 tellRemoved(owner, e.getValue().name(), e.getValue().removedFor());
             }
@@ -307,13 +307,13 @@ public final class Companions {
     }
 
     /**
-     * 把一位主人用得了的每一只同伴(他创建的,加上分享给他的)对一次账,见 {@link #reconcileCompanion}。他登入、登出、
+     * 把一位主人的每一只同伴对一次账,见 {@link #reconcileCompanion}。他登入、登出、
      * 他的外部大脑连上或断开、他的来访开始或结束,都调这里。
      *
      * <p>逐只隔离:一只出了问题是少一只同伴,不该把同一个主人的其余同伴也一起拖掉。
      */
     public static void reconcile(MinecraftServer server, UUID ownerUuid) {
-        for (Map.Entry<UUID, CompanionRegistry.Entry> e : CompanionRegistry.get(server).usableBy(ownerUuid)) {
+        for (Map.Entry<UUID, CompanionRegistry.Entry> e : CompanionRegistry.get(server).ownedBy(ownerUuid)) {
             try {
                 reconcileCompanion(server, e.getKey());
             } catch (RuntimeException ex) {
@@ -323,9 +323,9 @@ public final class Companions {
     }
 
     /**
-     * <b>把一只同伴修到该有的样子的唯一入口</b>:该在线的(判据见 {@link Attendance#move},"主人在场"是她的主人表上任一位在场,
+     * <b>把一只同伴修到该有的样子的唯一入口</b>:该在线的(判据见 {@link Attendance#move},"主人在场"是她的主人在场,
      * 见 {@code OwnerPresence})不在世界里就带回来,不该在线的还在世界里就登出。登入、登出、外部大脑连上或断开、
-     * 来访开始或结束、下线命令、召唤、主人表变了,都只是"对一次账"的时机,她的去留不由它们各自决定。登出是真玩家登出
+     * 来访开始或结束、下线命令、召唤,都只是"对一次账"的时机,她的去留不由它们各自决定。登出是真玩家登出
      * ({@link #dormant}):存 {@code .dat}、不动背包,回来落在 {@code .dat} 里的位置。名册上没有她就什么也不做。
      */
     public static void reconcileCompanion(MinecraftServer server, UUID companionUuid) {
@@ -370,10 +370,11 @@ public final class Companions {
             reg.markOutside(body.getUUID(), Outside.byServer(why));
         }
         CompanionEvents.fire(CompanionEvent.REMOVE, body);
-        for (ServerPlayer keeper : body.keepersInGame()) {
-            tellRemoved(keeper, body.getName().getString(), why);
+        ServerPlayer owner = body.resolveOwnerPlayer();
+        if (owner != null) {
+            tellRemoved(owner, body.getName().getString(), why);
         }
-        syncRosterToKeepers(server, body.keepers());
+        syncRosterToOwner(server, body.getOwnerUuid());
     }
 
     private static void tellRemoved(ServerPlayer owner, String name, String why) {
@@ -472,7 +473,7 @@ public final class Companions {
         String how = body.getRespawnPosition() != null ? "you landed beside your respawn point (the bed you slept in or a charged respawn anchor)"
                 : hadRespawnPoint ? "your respawn point (bed or respawn anchor) is gone or blocked, so you landed at the world spawn"
                 : "you have no respawn point, so you landed at the world spawn";
-        ServerPlayer owner = body.keeperAtHand();
+        ServerPlayer owner = body.resolveOwnerPlayer();
         String ownerPart = owner == null ? "Your owner is not online. "
                 : owner.level() != body.level() ? "Your owner is in " + owner.level().dimension().location() + ", not the dimension you are in. "
                 : "Your owner is to your " + com.dwinovo.numen.api.sdk.CompassUtil.compass(body, owner) + ", about "
@@ -483,13 +484,13 @@ public final class Companions {
     }
 
     /**
-     * 把这位主人用得了的、<b>存在的</b>同伴(他创建的,加上分享给他的)推给他的客户端;每行带着她的主人表(创建者在前)。
+     * 把这位主人名下<b>存在的</b>同伴推给他的客户端。
      *
      * <p>取自持久的 {@link CompanionRegistry},不是玩家列表——休眠的同伴还存在,只是此刻不在世界里。客户端拿这份名册对账并<b>删除已遣散同伴的
      * 本地数据</b>,所以名册的语义必须是"存在";用"此刻活着"做过一版,结果是同伴一休眠
      * 就被当成遣散,数据整个删掉。判断规则在 {@link CompanionRoster}(纯 JVM,可单测)。
      *
-     * <p>任何"存在状态"的变化之后都要调:登录、召唤、遣散、被请出服务器、主人表变了。
+     * <p>任何"存在状态"的变化之后都要调:登录、召唤、遣散、被请出服务器。
      */
     public static void syncRosterToOwner(MinecraftServer server, ServerPlayer owner) {
         CompanionRegistry reg = CompanionRegistry.get(server);
@@ -498,19 +499,16 @@ public final class Companions {
             NumenPlayer body = NumenPlayer.findByUuid(server, row.uuid());
             CompanionRegistry.Entry entry = reg.find(row.uuid());
             list.add(new CompanionListPayload.Entry(row.uuid(), row.name(),
-                    body != null && body.isCreative(), entry.outside(), entry.skinRef(),
-                    entry.keepers().stream().map(k -> new Keeper(k, NumenPlayer.playerName(server, k))).toList()));
+                    body != null && body.isCreative(), entry.outside(), entry.skinRef()));
         }
         NumenNetwork.sendToPlayer(owner, new CompanionListPayload(reg.worldId(), list));
     }
 
-    /** 一只同伴的"存在状态"变了:把新名册推给这几位(她的主人们)里在线的每一位。 */
-    public static void syncRosterToKeepers(MinecraftServer server, Collection<UUID> keepers) {
-        for (UUID keeper : keepers) {
-            ServerPlayer player = server.getPlayerList().getPlayer(keeper);
-            if (player != null && !(player instanceof NumenPlayer)) {
-                syncRosterToOwner(server, player);
-            }
+    /** 一只同伴的"存在状态"变了:主人在线就把新名册推给他。 */
+    public static void syncRosterToOwner(MinecraftServer server, UUID ownerUuid) {
+        ServerPlayer player = server.getPlayerList().getPlayer(ownerUuid);
+        if (player != null && !(player instanceof NumenPlayer)) {
+            syncRosterToOwner(server, player);
         }
     }
 
@@ -601,10 +599,10 @@ public final class Companions {
     }
 
     /**
-     * <b>下线的唯一入口</b>:面板的下线与 {@code /numen player despawn} 都走这里,调用方只管验她是不是他用得了的
-     * ({@link #usableBy},任何一位主人都能下令)、挑出是哪几只。
+     * <b>下线的唯一入口</b>:面板的下线与 {@code /numen player despawn} 都走这里,调用方只管验她是不是他的
+     * ({@link #owns})、挑出是哪几只。
      * 名册记下"主人让她留在外面"、大脑停牌(主人在场,不停牌它会照样开回合),再对一次账({@link #reconcileCompanion}):她像真玩家一样登出,
-     * 东西随 {@code .dat} 留着,她的家(对话、札记)原样;她的任何一位主人再召唤她才回来。已经被服务器请出去的不改。
+     * 东西随 {@code .dat} 留着,她的家(对话、札记)原样;她的主人再召唤她才回来。已经被服务器请出去的不改。
      */
     public static void offline(MinecraftServer server, Collection<UUID> uuids) {
         CompanionRegistry reg = CompanionRegistry.get(server);
@@ -622,14 +620,14 @@ public final class Companions {
                 }
             }
             reconcileCompanion(server, uuid);
-            syncRosterToKeepers(server, entry.keepers());   // 面板据此把她显示成下线了的样子
+            syncRosterToOwner(server, entry.owner());   // 面板据此把她显示成下线了的样子
         }
     }
 
-    /** 这位主人用得了的、叫这个名字的同伴(大小写不计,同名的都算)让她们下线,见 {@link #offline};返回有几只。 */
+    /** 这位主人名下叫这个名字的同伴(大小写不计,同名的都算)让她们下线,见 {@link #offline};返回有几只。 */
     public static int offlineByName(MinecraftServer server, UUID ownerUuid, String name) {
         List<UUID> ids = new ArrayList<>();
-        for (Map.Entry<UUID, CompanionRegistry.Entry> e : CompanionRegistry.get(server).usableBy(ownerUuid)) {
+        for (Map.Entry<UUID, CompanionRegistry.Entry> e : CompanionRegistry.get(server).ownedBy(ownerUuid)) {
             if (e.getValue().name().equalsIgnoreCase(name)) ids.add(e.getKey());
         }
         offline(server, ids);
@@ -666,7 +664,7 @@ public final class Companions {
     }
 
     /**
-     * 永久除名:删注册表条目 = 这只同伴不再存在,她在数据库里的一切在一个事务里清掉,再把新名册推给她的每一位主人(客户端据此放掉她的大脑;
+     * 永久除名:删注册表条目 = 这只同伴不再存在,她在数据库里的一切在一个事务里清掉,再把新名册推给她的主人(客户端据此放掉她的大脑;
      * 主人电脑上她的家目录不动)。
      * 除名和通知是同一件事的两半,放在一处才不会出现"删了条目却忘了通知"或者"通知了却没删干净"的半截状态。
      * 主人不在线就只删条目——他下次登录收到的名册照样是对的,对账是<b>状态同步</b>不是事件通知,漏不掉。
@@ -681,11 +679,9 @@ public final class Companions {
             CompanionRegistry.Entry gone = reg.find(uuid);
             reg.remove(uuid);
             if (gone != null) {
-                for (UUID keeper : gone.keepers()) {
-                    // 和她同过会话的告诉一声她走了;名册上已经没有她,成员表按名册过滤
-                    com.dwinovo.numen.api.talk.Conversations.of(server, keeper).left(uuid, gone.name());
-                }
-                tell.addAll(gone.keepers());
+                // 和她同过会话的告诉一声她走了;名册上已经没有她,成员表按名册过滤
+                com.dwinovo.numen.api.talk.Conversations.of(server, gone.owner()).left(uuid, gone.name());
+                tell.add(gone.owner());
             }
             CompanionStateWatch.forget(uuid);   // 背包镜像同理:这个 UUID 不会再回来了
             com.dwinovo.numen.api.seat.ServerSeats.dismissed(uuid);   // 座位收掉
@@ -693,7 +689,9 @@ public final class Companions {
             com.dwinovo.numen.api.permission.PermissionStore.dismissed(server, uuid);   // 主人给她定的设置在内存里不再留
         }
         com.dwinovo.numen.api.database.Forgetting.companions(server, uuids);   // 库里她的一切,一个事务
-        syncRosterToKeepers(server, tell);
+        for (UUID owner : tell) {
+            syncRosterToOwner(server, owner);
+        }
     }
 
     /**
@@ -720,20 +718,8 @@ public final class Companions {
     }
 
     /**
-     * 这个人用不用得了这只同伴(他在她的主人表上):活体问身体;登出着的、没加载的看名册。面板的下线请求先过这一问。
-     */
-    public static boolean usableBy(MinecraftServer server, UUID person, UUID companion) {
-        NumenPlayer body = NumenPlayer.findByUuid(server, companion);
-        if (body != null) {
-            return body.usableBy(person);
-        }
-        CompanionRegistry.Entry entry = CompanionRegistry.get(server).find(companion);
-        return entry != null && entry.usableBy(person);
-    }
-
-    /**
      * 这只同伴是不是这位主人创建的(归属):活体看身体上的主人;登出着的、没加载的看名册。只有创建者能做的事
-     * (面板的删除请求、改主人表)先过这一问。
+     * (面板的下线与删除请求)先过这一问。
      */
     public static boolean owns(MinecraftServer server, UUID ownerUuid, UUID companion) {
         NumenPlayer body = NumenPlayer.findByUuid(server, companion);

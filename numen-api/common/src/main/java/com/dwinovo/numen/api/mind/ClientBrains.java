@@ -41,7 +41,7 @@ public final class ClientBrains {
         seat.onSeatLost((companion, reason) -> main.execute(() -> lost(companion, reason)));
     }
 
-    /** 这只同伴的大脑;这条连接上没有(不是她的创建者、座位还没坐上)是 {@code null}。 */
+    /** 这只同伴的大脑;这条连接上此刻没有挂着(座位还没坐上、没坐成,或刚被放掉)是 {@code null}。 */
     public LoopHost get(UUID companion) {
         return hosts.get(companion);
     }
@@ -52,7 +52,7 @@ public final class ClientBrains {
     }
 
     /**
-     * 名册变了:{@code mine} 是创建者是这位玩家的那些同伴。还没坐的坐上(建大脑、开座位、取目录),已经不在名册上的放掉。
+     * 名册变了:{@code mine} 是这位玩家的那些同伴。还没坐的坐上(建大脑、开座位、取目录),已经不在名册上的放掉。
      */
     public void sit(Set<UUID> mine) {
         for (UUID gone : Set.copyOf(sitting)) {

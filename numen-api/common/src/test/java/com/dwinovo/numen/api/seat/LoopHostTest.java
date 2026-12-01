@@ -207,20 +207,16 @@ class LoopHostTest {
         until("the receipt woke the second request", () -> model.asked.size() == 2);
     }
 
-    private static final UUID FRIEND = UUID.fromString("00000000-0000-0000-0000-0000000000f1");
-
     @Test
-    void aFriendsWhisperIsAnsweredAsAWhisperToHimAndTheProgramsThatFollowAreHis() throws Exception {
-        world.sharedWith.put(HER, Set.of(FRIEND));
+    void aWhisperIsAnsweredAsAWhisperToTheOneWhoWhispered() throws Exception {
         model.program("call-2", "return 1").say("在的");
-        com.dwinovo.numen.api.talk.Spoken whisper = new com.dwinovo.numen.api.talk.Spoken(FRIEND,
+        com.dwinovo.numen.api.talk.Spoken whisper = new com.dwinovo.numen.api.talk.Spoken(OWNER,
                 com.dwinovo.numen.api.talk.Venue.WHISPER, null);
 
         seats.publish(HER, new EventQueue.Entry(EventTypes.QUERY,
                 EventQueue.query("你好", 6000, "player@abcdef (Friend)", "whisper"), 5L, false, null, 0L, "player@abcdef (Friend)"), whisper);
 
         until("her program reached the body", () -> world.programs.running.containsKey("call-2"));
-        assertEquals(FRIEND, world.programs.keepers.get("call-2"), "the program acts for the one she is answering");
         world.programs.finish("call-2", new Program.Outcome("{\"success\":true,\"message\":\"done\"}",
                 new ScriptCall.Ending(ScriptCall.Status.OK, null), List.of(), null, 0, java.util.Map.of()));
         until("she answered in his venue", () -> !world.spokenTo.isEmpty());
@@ -229,13 +225,12 @@ class LoopHostTest {
     }
 
     @Test
-    void theOwnersOwnWordsInThePanelAreNotSaidAloudAndHisProgramsAreHis() throws Exception {
+    void theOwnersOwnWordsInThePanelAreNotSaidAloud() throws Exception {
         model.program("call-3", "return 1").say("好的");
 
         host.submitPrompt("你好");
 
         until("her program reached the body", () -> world.programs.running.containsKey("call-3"));
-        assertEquals(OWNER, world.programs.keepers.get("call-3"));
         world.programs.finish("call-3", new Program.Outcome("{\"success\":true,\"message\":\"done\"}",
                 new ScriptCall.Ending(ScriptCall.Status.OK, null), List.of(), null, 0, java.util.Map.of()));
         until("she answered", () -> model.asked.size() == 2);

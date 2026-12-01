@@ -36,11 +36,6 @@ final class McpSection extends LibrarySection<ClientLibraries.McpClientRow> {
     }
 
     @Override
-    protected String sharedNoteKey() {
-        return ModLanguageData.Keys.SHARE_TOOLS_BY;
-    }
-
-    @Override
     protected void ask() {
         ClientCompanions.library().ask(LibraryDesk.MCP_CLIENT);
     }

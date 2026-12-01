@@ -49,7 +49,6 @@ class ConversationRecordTest {
     /** 每条用例在每个引擎上各开一个库、各接一套座位。 */
     private void wire(Engine engine) {
         world = new StubSeatWorld(engine).createdBy(HER, OWNER).createdBy(OTHER, OWNER);
-        world.sharedWith.put(HER, java.util.Set.of(FRIEND));
         seats = new Seats(world, THREADS);
         owner = SeatPipe.connect(seats, OWNER, Runnable::run, THREADS).client();
     }
@@ -137,18 +136,18 @@ class ConversationRecordTest {
 
     @ParameterizedTest
     @EnumSource(Engine.class)
-    void herKeepersCanPageAndWatchWithoutHoldingTheSeatAndStrangersCannot(Engine engine) throws Exception {
+    void onlyHerOwnerCanPageAndWatchHerRecord(Engine engine) throws Exception {
         wire(engine);
         get(owner.open(HER));
         ConversationOpened opened = get(owner.open(HER)).conversation();
         owner.appendRows(HER, opened.conversation(), written(new Rows.Writer("t"), Rows.Stamp.NONE, said("一")), List.of());
-        SeatClient friend = SeatPipe.connect(seats, FRIEND, Runnable::run, THREADS).client();
         SeatClient stranger = SeatPipe.connect(seats, STRANGER, Runnable::run, THREADS).client();
 
-        assertEquals(List.of(said("一")), record(friend, HER), "a keeper she was shared with reads her record");
+        assertEquals(List.of(said("一")), record(owner, HER), "her owner reads her record");
+        get(owner.watch(HER));
         assertEquals(-32602, refusedWith(stranger.page(HER, null, "", History.PAGE)));
         assertEquals(-32602, refusedWith(stranger.watch(HER)));
-        assertEquals(SeatErrors.NOT_YOURS, refusedWith(friend.open(HER)), "reading is not sitting");
+        assertEquals(SeatErrors.NOT_YOURS, refusedWith(stranger.open(HER)));
     }
 
     @ParameterizedTest
@@ -157,14 +156,13 @@ class ConversationRecordTest {
         wire(engine);
         get(owner.open(HER));
         ConversationOpened opened = get(owner.open(HER)).conversation();
-        SeatClient friend = SeatPipe.connect(seats, FRIEND, Runnable::run, THREADS).client();
         List<UUID> conversations = new CopyOnWriteArrayList<>();
         List<Integer> sizes = new CopyOnWriteArrayList<>();
-        friend.onRows((companion, conversation, rows) -> {
+        owner.onRows((companion, conversation, rows) -> {
             conversations.add(conversation);
             sizes.add(rows.size());
         });
-        get(friend.watch(HER));
+        get(owner.watch(HER));
 
         Rows.Writer writer = new Rows.Writer("t");
         owner.appendRows(HER, opened.conversation(), written(writer, Rows.Stamp.NONE, said("一")), List.of());

@@ -41,37 +41,19 @@ public final class CompanionRegistry extends SavedData {
      *  {@code skinValue}/{@code skinSig} = 借来的正版皮肤(Mojang 签名的 textures 属性),
      *  空串 = 无皮肤,客户端回落原版默认皮肤(按 UUID 哈希抽取)。
      *  {@code outside} = 她被留在外面(主人下令下线的,或被外面的人或插件请出了服务器的,后者带当时说的理由),在主人再召唤她之前不重建。
-     *  {@code sharedWith} = 创建者把她分享给了谁(不含创建者自己);{@code owner} 加上这些人就是她的主人表,只存在这一处,
-     *  见 {@code docs/adr/runtime/0006-keepers-ownership-use-provenance.md}。
      *  {@code leftAt} = 主人下令她下线那一刻的游戏时间(overworld 的 gameTime),再召唤回来时据此告诉她离开了多久;-1 = 没有这回事。
      *  {@code conversation} = 旧存档里记的她当时的对话记录是哪一份会话(uuid),运行时没有任何地方读它、写它(她当前的会话在数据库里);
      *  留在编码里只因为旧存档带着它,数据库开库时的导入据此认出旧会话文件是谁的。
-     *  死亡不进名册:她死了就由原版重生流程当场重生,没有"死着等复活"的状态;老存档里的 {@code diedAt}、{@code deathCause}
-     *  读档时被忽略,下一次存盘就不再写。 */
+     *  死亡不进名册:她死了就由原版重生流程当场重生,没有"死着等复活"的状态;老存档里的 {@code diedAt}、{@code deathCause}、
+     *  {@code sharedWith} 读档时被忽略,下一次存盘就不再写。 */
     public record Entry(String name, UUID owner, ResourceKey<Level> dimension, BlockPos pos,
                         String skinValue, String skinSig, String skinRef,
                         String taskName, String taskLua, String taskOld, Outside outside, long leftAt,
-                        List<UUID> sharedWith, UUID conversation) {
-        public Entry {
-            sharedWith = List.copyOf(sharedWith);
-        }
+                        UUID conversation) {
 
         /** A companion with no borrowed skin, idle. */
         public Entry(String name, UUID owner, ResourceKey<Level> dimension, BlockPos pos) {
-            this(name, owner, dimension, pos, "", "", "", "", "", "", Outside.NONE, -1L, List.of(), null);
-        }
-
-        /** 她的主人们:创建者在前,后面是分享给的人,按加进来的先后。 */
-        public List<UUID> keepers() {
-            List<UUID> out = new ArrayList<>(sharedWith.size() + 1);
-            out.add(owner);
-            out.addAll(sharedWith);
-            return out;
-        }
-
-        /** 这个人用不用得了她:他是创建者,或者她分享给了他。 */
-        public boolean usableBy(UUID person) {
-            return owner.equals(person) || sharedWith.contains(person);
+            this(name, owner, dimension, pos, "", "", "", "", "", "", Outside.NONE, -1L, null);
         }
 
         /**
@@ -80,38 +62,32 @@ public final class CompanionRegistry extends SavedData {
          */
         public Entry doing(String task, String lua) {
             return new Entry(name, owner, dimension, pos, skinValue, skinSig, skinRef,
-                    task == null ? "" : task, lua == null ? "" : lua, "", outside, leftAt, sharedWith, conversation);
+                    task == null ? "" : task, lua == null ? "" : lua, "", outside, leftAt, conversation);
         }
 
         /** 刷新落点(休眠/移动时的 respawn 提示),皮肤原样保留。 */
         public Entry movedTo(ResourceKey<Level> dimension, BlockPos pos) {
             return new Entry(name, owner, dimension, pos, skinValue, skinSig, skinRef,
-                    taskName, taskLua, taskOld, outside, leftAt, sharedWith, conversation);
+                    taskName, taskLua, taskOld, outside, leftAt, conversation);
         }
 
         /** 换上 Mojang 签名的皮肤数据(value+signature)。 */
         public Entry withSkin(String value, String sig, String ref) {
             return new Entry(name, owner, dimension, pos,
                     value == null ? "" : value, sig == null ? "" : sig, ref == null ? "" : ref, taskName, taskLua, taskOld, outside, leftAt,
-                    sharedWith, conversation);
+                    conversation);
         }
 
         /** 换一个"留在外面"的状态({@link Outside#NONE} = 不在外面)。 */
         Entry outside(Outside next) {
             return new Entry(name, owner, dimension, pos, skinValue, skinSig, skinRef,
-                    taskName, taskLua, taskOld, next, leftAt, sharedWith, conversation);
+                    taskName, taskLua, taskOld, next, leftAt, conversation);
         }
 
         /** 记下她被登出世界的游戏时间;-1 = 清掉。 */
         Entry leftAt(long at) {
             return new Entry(name, owner, dimension, pos, skinValue, skinSig, skinRef,
-                    taskName, taskLua, taskOld, outside, at, sharedWith, conversation);
-        }
-
-        /** 换一份分享给的人(不含创建者)。 */
-        Entry sharedWith(List<UUID> next) {
-            return new Entry(name, owner, dimension, pos, skinValue, skinSig, skinRef,
-                    taskName, taskLua, taskOld, outside, leftAt, next, conversation);
+                    taskName, taskLua, taskOld, outside, at, conversation);
         }
 
         /** 被服务器请出去时说的理由;不是服务器请出去的是空串。 */
@@ -148,12 +124,11 @@ public final class CompanionRegistry extends SavedData {
                 Codec.STRING.optionalFieldOf("removedFor", "").forGetter(e -> ""),
                 OUTSIDE.optionalFieldOf("outside", Outside.NONE).forGetter(Entry::outside),
                 Codec.LONG.optionalFieldOf("leftAt", -1L).forGetter(Entry::leftAt),
-                UUIDUtil.STRING_CODEC.listOf().optionalFieldOf("sharedWith", List.of()).forGetter(Entry::sharedWith),
                 UUIDUtil.STRING_CODEC.optionalFieldOf("conversation").forGetter(e -> java.util.Optional.ofNullable(e.conversation()))
         ).apply(i, (name, owner, dimension, pos, skinValue, skinSig, skinRef, taskName, taskLua, taskOld, legacyRemovedFor,
-                    outside, leftAt, sharedWith, conversation) -> new Entry(name, owner, dimension, pos, skinValue, skinSig,
+                    outside, leftAt, conversation) -> new Entry(name, owner, dimension, pos, skinValue, skinSig,
                 skinRef, taskName, taskLua, taskOld, legacyRemovedFor.isEmpty() ? outside : Outside.byServer(legacyRemovedFor),
-                leftAt, sharedWith, conversation.orElse(null))));
+                leftAt, conversation.orElse(null))));
     }
 
     private static final Codec<CompanionRegistry> CODEC = RecordCodecBuilder.create(i -> i.group(
@@ -247,51 +222,6 @@ public final class CompanionRegistry extends SavedData {
             if (e.getValue().owner().equals(ownerUuid)) out.add(e);
         }
         return out;
-    }
-
-    /** 这个人用得了的每一只:他创建的,加上分享给他的(UUID + entry)。 */
-    public List<Map.Entry<UUID, Entry>> usableBy(UUID person) {
-        List<Map.Entry<UUID, Entry>> out = new ArrayList<>();
-        for (Map.Entry<UUID, Entry> e : entries.entrySet()) {
-            if (e.getValue().usableBy(person)) out.add(e);
-        }
-        return out;
-    }
-
-    /** 她分享给了谁(不含创建者),按加进来的先后;名册上没有她是空表。 */
-    public List<UUID> sharedWith(UUID companionUuid) {
-        Entry e = entries.get(companionUuid);
-        return e == null ? List.of() : e.sharedWith();
-    }
-
-    /**
-     * 把她分享给一个人。
-     *
-     * @return 表有没有变:名册上没有她、他是创建者、已经分享给他了,都是没变
-     */
-    public boolean share(UUID companionUuid, UUID person) {
-        Entry e = entries.get(companionUuid);
-        if (e == null || e.usableBy(person)) return false;
-        List<UUID> next = new ArrayList<>(e.sharedWith());
-        next.add(person);
-        entries.put(companionUuid, e.sharedWith(next));
-        setDirty();
-        return true;
-    }
-
-    /**
-     * 不再分享给这个人。
-     *
-     * @return 表有没有变:名册上没有她、没分享给过他(创建者也在此列,他移不掉),都是没变
-     */
-    public boolean unshare(UUID companionUuid, UUID person) {
-        Entry e = entries.get(companionUuid);
-        if (e == null || !e.sharedWith().contains(person)) return false;
-        List<UUID> next = new ArrayList<>(e.sharedWith());
-        next.remove(person);
-        entries.put(companionUuid, e.sharedWith(next));
-        setDirty();
-        return true;
     }
 
     /** 记下她被留在外面(服务器请出去的理由随名册落盘,主人下次上线还说得出)。 */

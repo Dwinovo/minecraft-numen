@@ -119,7 +119,7 @@ class SeatsTest {
     @Test
     void aMethodOnASeatThatIsNotOpenOnThisConnectionIsRefused() throws Exception {
         assertEquals(SeatErrors.NO_SEAT, refusedWith(client.state(HER)));
-        assertEquals(SeatErrors.NO_SEAT, refusedWith(client.run(HER, 0, "p1", "return 1", OWNER)));
+        assertEquals(SeatErrors.NO_SEAT, refusedWith(client.run(HER, 0, "p1", "return 1")));
         assertTrue(world.programs.runs.isEmpty());
     }
 
@@ -149,7 +149,7 @@ class SeatsTest {
     void aProgramRunAnswersItsStructuredOutcomeWithHerStateAndTheGameTime() throws Exception {
         seats.bodyEntered(HER);
         get(client.open(HER));
-        CompletableFuture<ProgramResult> run = client.run(HER, 1, "p1", "return 1", OWNER);
+        CompletableFuture<ProgramResult> run = client.run(HER, 1, "p1", "return 1");
         await(() -> world.programs.running.containsKey("p1"));
         assertEquals(List.of("p1: return 1"), world.programs.runs);
         world.gameTime = 250;
@@ -166,9 +166,9 @@ class SeatsTest {
     @Test
     void twoProgramsWithTheSameNameCannotRunAtOnceOnOneSeat() throws Exception {
         get(client.open(HER));
-        CompletableFuture<ProgramResult> first = client.run(HER, 0, "p1", "return 1", OWNER);
+        CompletableFuture<ProgramResult> first = client.run(HER, 0, "p1", "return 1");
         await(() -> world.programs.running.containsKey("p1"));
-        assertEquals(com.dwinovo.numen.mcp.rpc.RpcError.INVALID_PARAMS, refusedWith(client.run(HER, 0, "p1", "return 2", OWNER)));
+        assertEquals(com.dwinovo.numen.mcp.rpc.RpcError.INVALID_PARAMS, refusedWith(client.run(HER, 0, "p1", "return 2")));
         world.programs.finish("p1", outcome("one"));
         assertEquals("one", get(first).outcome().message());
     }
@@ -180,10 +180,10 @@ class SeatsTest {
         seats.bodyEntered(HER);
         get(client.open(HER));
         seats.bodyEntered(HER);   // 她重生了:代数 2
-        assertEquals(SeatErrors.STALE_GENERATION, refusedWith(client.run(HER, 1, "p1", "return 1", OWNER)));
+        assertEquals(SeatErrors.STALE_GENERATION, refusedWith(client.run(HER, 1, "p1", "return 1")));
         assertTrue(world.programs.runs.isEmpty(), "a program for a body that is gone was started");
 
-        CompletableFuture<ProgramResult> current = client.run(HER, 2, "p2", "return 1", OWNER);
+        CompletableFuture<ProgramResult> current = client.run(HER, 2, "p2", "return 1");
         await(() -> world.programs.running.containsKey("p2"));
         world.programs.finish("p2", outcome("fine"));
         assertEquals(2, get(current).generation());
@@ -193,7 +193,7 @@ class SeatsTest {
     void theErrorSaysWhichGenerationSheIsAtAndWhichYouBelieved() throws Exception {
         seats.bodyEntered(HER);
         get(client.open(HER));
-        ExecutionException failed = assertThrows(ExecutionException.class, () -> get(client.run(HER, 7, "p1", "x", OWNER)));
+        ExecutionException failed = assertThrows(ExecutionException.class, () -> get(client.run(HER, 7, "p1", "x")));
         String message = ((RpcException) failed.getCause()).error().message();
         assertTrue(message.contains("generation 1") && message.contains("not 7"), message);
     }
@@ -239,7 +239,7 @@ class SeatsTest {
         seats.bodyEntered(HER);
         get(client.open(HER));
         world.programs.onCut = outcome("this turn was cut off");
-        CompletableFuture<ProgramResult> run = client.run(HER, 1, "p1", "plugin.move.walk()", OWNER);
+        CompletableFuture<ProgramResult> run = client.run(HER, 1, "p1", "plugin.move.walk()");
         await(() -> world.programs.running.containsKey("p1"));
 
         pipe.disconnect();
@@ -259,7 +259,7 @@ class SeatsTest {
     @Test
     void aProgramThatEndsOnItsOwnAfterTheConnectionDroppedIsKeptTooNotLost() throws Exception {
         get(client.open(HER));
-        CompletableFuture<ProgramResult> run = client.run(HER, 0, "p1", "x", OWNER);
+        CompletableFuture<ProgramResult> run = client.run(HER, 0, "p1", "x");
         await(() -> world.programs.running.containsKey("p1"));
         pipe.disconnect();   // 程序没被切断(这个世界的主机不理切断),照样跑完
         assertThrows(ExecutionException.class, () -> get(run));
@@ -274,7 +274,7 @@ class SeatsTest {
     @Test
     void aProgramThatEndedBeforeTheDisconnectIsNotDeliveredTwice() throws Exception {
         get(client.open(HER));
-        CompletableFuture<ProgramResult> run = client.run(HER, 0, "p1", "x", OWNER);
+        CompletableFuture<ProgramResult> run = client.run(HER, 0, "p1", "x");
         await(() -> world.programs.running.containsKey("p1"));
         world.programs.finish("p1", outcome("done"));
         get(run);
@@ -306,31 +306,10 @@ class SeatsTest {
         assertEquals("v2", get(client.catalog(HER)).get("version").getAsString());
     }
 
-    private static final UUID FRIEND = UUID.fromString("00000000-0000-0000-0000-0000000000f1");
-
     @Test
-    void aProgramRunsForTheKeeperItNamesAndAnyoneNotOnHerTableIsRefused() throws Exception {
+    void herWordsGoToTheSpeakerShePointsAtOnlyIfHeIsHerOwner() throws Exception {
         get(client.open(HER));
-        seats.bodyEntered(HER);
-        world.sharedWith.put(HER, java.util.Set.of(FRIEND));
-
-        CompletableFuture<ProgramResult> his = client.run(HER, 1, "p1", "return 1", FRIEND);
-        await(() -> world.programs.keepers.containsKey("p1"));
-        assertEquals(FRIEND, world.programs.keepers.get("p1"), "the runner is told who the program acts for");
-        world.programs.finish("p1", Program.Outcome.refused("done"));
-        get(his);
-
-        UUID stranger = UUID.fromString("00000000-0000-0000-0000-0000000000f2");
-        assertEquals(com.dwinovo.numen.mcp.rpc.RpcError.INVALID_PARAMS, refusedWith(client.run(HER, 1, "p2", "return 1",
-                stranger)));
-        assertTrue(world.programs.keepers.get("p2") == null, "a stranger's program never reached the body");
-    }
-
-    @Test
-    void herWordsGoToTheSpeakerShePointsAtOnlyIfHeIsOneOfHerKeepers() throws Exception {
-        get(client.open(HER));
-        world.sharedWith.put(HER, java.util.Set.of(FRIEND));
-        com.dwinovo.numen.api.talk.Spoken whisper = new com.dwinovo.numen.api.talk.Spoken(FRIEND,
+        com.dwinovo.numen.api.talk.Spoken whisper = new com.dwinovo.numen.api.talk.Spoken(OWNER,
                 com.dwinovo.numen.api.talk.Venue.WHISPER, null);
 
         get(client.say(HER, "你好", whisper));

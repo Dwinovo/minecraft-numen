@@ -201,74 +201,23 @@ class CompanionRegistryTest {
         assertTrue(reg.ownedBy(UUID.randomUUID()).isEmpty());
     }
 
-    // ---- 主人表 ----
+    // ---- 老存档 ----
 
     @Test
-    void sharingAddsAKeeperWithoutChangingWhoOwnsHer() {
-        CompanionRegistry reg = new CompanionRegistry();
-        reg.put(A, entry("小焰", OWNER));
-
-        assertTrue(reg.share(A, OTHER_OWNER));
-
-        assertEquals(OWNER, reg.find(A).owner(), "分享不换创建者");
-        assertEquals(List.of(OWNER, OTHER_OWNER), reg.find(A).keepers(), "创建者在前");
-        assertTrue(reg.find(A).usableBy(OTHER_OWNER));
-        assertEquals(A, reg.usableBy(OTHER_OWNER).get(0).getKey());
-        assertTrue(reg.ownedBy(OTHER_OWNER).isEmpty(), "分享来的不算他名下的");
-        assertEquals(List.of(OTHER_OWNER), roundTrip(reg).find(A).sharedWith(), "主人表必须活过读档");
-    }
-
-    @Test
-    void sharingTwiceOrToTheOwnerChangesNothing() {
-        CompanionRegistry reg = new CompanionRegistry();
-        reg.put(A, entry("小焰", OWNER));
-        reg.share(A, OTHER_OWNER);
-
-        assertFalse(reg.share(A, OTHER_OWNER));
-        assertFalse(reg.share(A, OWNER));
-        assertFalse(reg.share(B, OTHER_OWNER), "名册上没有的同伴分享不出去");
-        assertEquals(List.of(OTHER_OWNER), reg.find(A).sharedWith());
-    }
-
-    @Test
-    void unsharingRemovesOnlyThatPersonAndNeverTheOwner() {
-        CompanionRegistry reg = new CompanionRegistry();
-        UUID third = UUID.fromString("cccccccc-cccc-cccc-cccc-cccccccccccc");
-        reg.put(A, entry("小焰", OWNER));
-        reg.share(A, OTHER_OWNER);
-        reg.share(A, third);
-
-        assertFalse(reg.unshare(A, OWNER), "创建者移不掉");
-        assertTrue(reg.unshare(A, OTHER_OWNER));
-
-        assertEquals(List.of(OWNER, third), reg.find(A).keepers());
-        assertTrue(reg.usableBy(OTHER_OWNER).isEmpty());
-        assertFalse(reg.unshare(A, OTHER_OWNER));
-    }
-
-    @Test
-    void otherUpdatesKeepTheKeepers() {
-        CompanionRegistry reg = new CompanionRegistry();
-        reg.put(A, entry("小焰", OWNER));
-        reg.share(A, OTHER_OWNER);
-
-        reg.put(A, reg.find(A).withSkin("v", "s", "skin:blue").movedTo(Level.NETHER, new BlockPos(9, 9, 9)).doing("t", "t()"));
-        reg.markOutside(A, Attendance.Outside.byOwner());
-        reg.markLeftAt(A, 7L);
-
-        assertEquals(List.of(OTHER_OWNER), reg.find(A).sharedWith());
-    }
-
-    @Test
-    void aSaveFromBeforeSharingLoadsWithOnlyTheOwner() {
+    void aSaveStillCarryingTheOldSharedWithListLoadsAndDropsIt() {
         CompanionRegistry reg = new CompanionRegistry();
         reg.put(A, entry("小焰", OWNER));
         CompoundTag tag = reg.save(new CompoundTag(), null);
-        tag.getCompound("companions").getCompound(A.toString()).remove("sharedWith");
+        net.minecraft.nbt.ListTag old = new net.minecraft.nbt.ListTag();
+        old.add(net.minecraft.nbt.StringTag.valueOf(OTHER_OWNER.toString()));
+        tag.getCompound("companions").getCompound(A.toString()).put("sharedWith", old);
 
         CompanionRegistry back = CompanionRegistry.load(tag, null);
 
-        assertEquals(List.of(OWNER), back.find(A).keepers());
+        assertEquals(OWNER, back.find(A).owner(), "老存档照样读得进来");
+        assertEquals("小焰", back.find(A).name());
+        assertFalse(back.save(new CompoundTag(), null).getCompound("companions").getCompound(A.toString()).contains("sharedWith"),
+                "读进来的 sharedWith 不再写回去");
     }
 
     @Test

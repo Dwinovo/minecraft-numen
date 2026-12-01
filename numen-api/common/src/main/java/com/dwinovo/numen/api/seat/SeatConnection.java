@@ -304,16 +304,16 @@ final class SeatConnection {
         return o;
     }
 
-    /** 她的主人表上的人订阅她的对话记录,不要求坐着座位。 */
+    /** 她的主人订阅她的对话记录,不要求坐着座位。 */
     private JsonElement watch(RpcPeer.Incoming in) throws Exception {
         UUID companion = Params.uuid(in.params(), "companion");
-        requireKeeper(companion);
+        requireOwner(companion);
         seats.watch(companion, this);
         return new JsonObject();
     }
 
     /**
-     * 翻一页对话记录,不要求坐着座位:单聊({@code companion})她的主人表上的人能翻;群({@code tag})翻他用得了的成员的、盖着这个印的行。
+     * 翻一页对话记录,不要求坐着座位:单聊({@code companion})她的主人能翻;群({@code tag})翻他的成员的、盖着这个印的行。
      */
     private JsonElement page(RpcPeer.Incoming in) throws Exception {
         String tag = Params.optionalString(in.params(), "tag");
@@ -321,7 +321,7 @@ final class SeatConnection {
         String cursor = Params.optionalString(in.params(), "cursor");
         int limit = (int) Math.max(1, Math.min(History.PAGE, Params.integer(in.params(), "limit", History.PAGE)));
         if (companion != null) {
-            requireKeeper(companion);
+            requireOwner(companion);
         }
         List<UUID> who = seats.onMain(() -> tag == null ? List.of(companion) : seats.world().membersOf(player, tag));
         return seats.world().database().read(reads -> {
@@ -331,21 +331,16 @@ final class SeatConnection {
         }).get().toJson();
     }
 
-    private void requireKeeper(UUID companion) throws Exception {
-        if (!seats.onMain(() -> seats.world().keeps(companion, player))) {
-            throw new RpcException(RpcError.INVALID_PARAMS, "you are not one of the keepers of " + companion);
+    private void requireOwner(UUID companion) throws Exception {
+        if (!seats.onMain(() -> seats.world().owns(companion, player))) {
+            throw new RpcException(RpcError.INVALID_PARAMS, "you are not the owner of " + companion);
         }
     }
 
     private JsonElement run(RpcPeer.Incoming in) throws Exception {
         Seat seat = seat(in);
-        String named = Params.optionalString(in.params(), "keeper");
-        UUID keeper = named == null ? null : Params.uuid(in.params(), "keeper");
-        if (keeper != null && !seats.onMain(() -> seats.world().keeps(seat.companion, keeper))) {
-            throw new RpcException(RpcError.INVALID_PARAMS, "params.keeper is not one of her keepers");
-        }
         ProgramResult result = seat.run(this, Params.string(in.params(), "program"),
-                Params.requiredInteger(in.params(), "generation"), Params.string(in.params(), "code"), keeper);
+                Params.requiredInteger(in.params(), "generation"), Params.string(in.params(), "code"));
         return result.toJson();
     }
 
@@ -425,15 +420,15 @@ final class SeatConnection {
         Seat seat = seat(in);
         String text = Params.string(in.params(), "text");
         Spoken spoken = Spoken.fromJson(Params.object(in.params(), "spoken"));
-        boolean kept = seats.onMain(() -> {
-            if (!seats.world().keeps(seat.companion, spoken.who())) {
+        boolean owned = seats.onMain(() -> {
+            if (!seats.world().owns(seat.companion, spoken.who())) {
                 return false;
             }
             seats.world().say(seat.companion, text, spoken);
             return true;
         });
-        if (!kept) {
-            throw new RpcException(RpcError.INVALID_PARAMS, "params.spoken.who is not one of her keepers");
+        if (!owned) {
+            throw new RpcException(RpcError.INVALID_PARAMS, "params.spoken.who is not her owner");
         }
         return new JsonObject();
     }

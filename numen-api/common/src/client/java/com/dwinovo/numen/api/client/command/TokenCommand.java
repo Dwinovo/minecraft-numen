@@ -91,7 +91,7 @@ final class TokenCommand implements ChatCommand {
         if (!ALL.equals(scopeName)) {
             Set<UUID> only = new HashSet<>();
             for (NumenRoster.Entry e : NumenRoster.instance().entries()) {
-                if (e.createdBy(me) && e.name().equals(scopeName)) {
+                if (e.name().equals(scopeName)) {
                     only.add(e.uuid());
                 }
             }

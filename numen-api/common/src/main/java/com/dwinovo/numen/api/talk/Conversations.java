@@ -13,7 +13,6 @@ import com.dwinovo.numen.api.library.JsonLibrary;
 import com.dwinovo.numen.api.platform.ServerLifecycle;
 import com.google.gson.JsonObject;
 import net.minecraft.server.MinecraftServer;
-import net.minecraft.server.level.ServerPlayer;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -25,8 +24,8 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * 一位主人在这个世界里的会话:<b>一张成员表加一个名字</b>(见 {@code docs/group-chat.md})。会话按人:成员只能是他用得了的同伴
- * (他创建的、分享给他的),"就他俩"是她每一位主人都看得到的同一份记录。成员表落在世界存档里
+ * 一位主人在这个世界里的会话:<b>一张成员表加一个名字</b>(见 {@code docs/group-chat.md})。会话按人:成员只能是他的同伴,
+ * "就他俩"是他和她的那一份记录。成员表落在世界存档里
  * ({@code players/<主人>/conversations.json}),路由、旁听、停止都读这一份;选中谁、置顶、文件夹、草稿、已读是客户端自己的
  * 展示偏好,不在这里。群没有自己的对话历史:一个会话的记录是成员各自日志里盖着它印的那些行({@code History})。
  *
@@ -34,7 +33,7 @@ import java.util.concurrent.ConcurrentHashMap;
  */
 public final class Conversations extends JsonLibrary<Conversation> {
 
-    /** 名册那一侧:这位主人用得了哪几只,她们叫什么。遣散掉的、不再分享给他的名册上没有。 */
+    /** 名册那一侧:这位主人有哪几只,她们叫什么。遣散掉的名册上没有。 */
     public interface Roster {
         List<UUID> companions();
 
@@ -46,7 +45,6 @@ public final class Conversations extends JsonLibrary<Conversation> {
     private static final int MAX_ID = 64;
 
     private final Roster roster;
-    private final java.util.function.Supplier<String> ownerName;
     /** 告诉一只同伴一件事(她的座位上收到,世界上没有哪个身体发出它)。 */
     private final java.util.function.BiConsumer<UUID, String> tell;
 
@@ -54,11 +52,9 @@ public final class Conversations extends JsonLibrary<Conversation> {
      * @param file 成员表落在哪、用哪条写车道
      */
     public Conversations(java.nio.file.Path file, com.dwinovo.numen.api.store.Io io, Roster roster,
-                         java.util.function.Supplier<String> ownerName,
                          java.util.function.BiConsumer<UUID, String> tell) {
         super(file, io);
         this.roster = roster;
-        this.ownerName = ownerName;
         this.tell = tell;
         load();
     }
@@ -79,17 +75,14 @@ public final class Conversations extends JsonLibrary<Conversation> {
             return new Conversations(home.file("conversations.json"), home.io(), new Roster() {
                 @Override
                 public List<UUID> companions() {
-                    return registry.usableBy(id).stream().map(Map.Entry::getKey).toList();
+                    return registry.ownedBy(id).stream().map(Map.Entry::getKey).toList();
                 }
 
                 @Override
                 public String name(UUID companion) {
                     CompanionRegistry.Entry entry = registry.find(companion);
-                    return entry == null || !entry.usableBy(id) ? null : entry.name();
+                    return entry == null || !entry.owner().equals(id) ? null : entry.name();
                 }
-            }, () -> {
-                ServerPlayer player = server.getPlayerList().getPlayer(id);
-                return player == null ? "the owner" : player.getGameProfile().getName();
             }, (companion, told) -> ServerSeats.tell(companion, EventTypes.LEFT, told));
         });
     }
@@ -304,14 +297,6 @@ public final class Conversations extends JsonLibrary<Conversation> {
      */
     public void left(UUID gone, String name) {
         gone(gone, name + " was dismissed by the owner and is gone");
-    }
-
-    /**
-     * 她不再是这位主人用得了的同伴了(创建者收回了分享,或他自己退出):他的会话里没有她了,告诉和她同过会话、还在的成员;
-     * 只剩一个人(或没人)的群随即解散。她还在,只是不在他的这些场面里。
-     */
-    public void withdrawn(UUID gone, String name) {
-        gone(gone, name + " is no longer kept by " + ownerName.get() + " and has left this conversation");
     }
 
     private void gone(UUID gone, String told) {

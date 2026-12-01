@@ -22,7 +22,6 @@ import java.util.function.Consumer;
 /**
  * 一只同伴的大脑在界面这头的样子:一个只读视图加一副发话的手。读的东西全是她的大脑发来的({@link Feed}),
  * 照序放进来、不判断不推断;做的事——说话、停止、整理、设目标、换人设、挂技能——直接交给她的大脑({@link LoopHost}),她的东西都在大脑那里;
- * 只有分享是服务端管的,变成 {@link OwnerInput} 发给服务端,由它判"是不是你的、现在能不能"。
  *
  * <p>事件放进模型之后原样转给 {@code effects}(气泡、聊天栏、语音、提示条这些画的和听的),模型和它们之间没有别的口。
  *
@@ -211,7 +210,7 @@ public final class CompanionView {
         }).orElse(false);
     }
 
-    /** 她用得了的技能(挂着的、库里有的、有说明的),给命令补全与面板;大脑不在这台电脑上(分享来的)是空的。 */
+    /** 她的技能(挂着的、库里有的、有说明的),给命令补全与面板;大脑此刻没有挂着是空的。 */
     public List<SkillInfo> skills() {
         return host == null ? List.of() : host.skills().available();
     }
@@ -251,17 +250,7 @@ public final class CompanionView {
         host.clearGoal(why);
     }
 
-    /** 把她分享给叫这个名字的玩家(界面在主人看过后果、确认之后才调);办不办得成由服务端判,结局回在聊天里。 */
-    public void share(String player) {
-        NumenNetwork.sendToServer(OwnerInputPayload.of(new OwnerInput.Share(uuid, player)));
-    }
-
-    /** 不再把她分享给这一位;被分享的人退出时 {@code person} 是他自己。 */
-    public void unshare(UUID person) {
-        NumenNetwork.sendToServer(OwnerInputPayload.of(new OwnerInput.Unshare(uuid, person)));
-    }
-
-    /** 她的大脑在这台电脑上:她是这台电脑上的玩家创建的。分享来的她只能看,挂技能这类改她的事办不了。 */
+    /** 她的大脑此刻挂着;没有(座位还没坐上、没坐成),这个视图只能看,挂技能这类改她的事办不了。 */
     public boolean hasBrain() {
         return host != null;
     }
