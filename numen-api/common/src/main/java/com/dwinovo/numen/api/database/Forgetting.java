@@ -4,6 +4,7 @@ import com.dwinovo.numen.api.Constants;
 import com.dwinovo.numen.api.db.Tx;
 import com.dwinovo.numen.api.records.MemoryBook;
 import com.dwinovo.numen.api.records.QueueBook;
+import com.dwinovo.numen.api.records.RosterBook;
 import com.dwinovo.numen.api.records.StreamBook;
 import com.dwinovo.numen.api.records.TimerBook;
 import com.dwinovo.numen.permission.PermissionBook;
@@ -20,9 +21,10 @@ public final class Forgetting {
 
     private Forgetting() {}
 
-    /** 她在库里的一切:她的记录、记忆、队列、定时与主人给她定的设置。在调用方开的事务里做,所以要么都没了要么都在。 */
+    /** 她在库里的一切:她在名册上的那一行、她的记录、记忆、队列、定时与主人给她定的设置。在调用方开的事务里做,所以要么都没了要么都在。 */
     public static void companion(Tx tx, UUID companion) {
         String who = companion.toString();
+        RosterBook.remove(tx, who);
         StreamBook.forget(tx, who);
         MemoryBook.forget(tx, who);
         QueueBook.forget(tx, who);

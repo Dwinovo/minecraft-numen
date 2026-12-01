@@ -4,7 +4,7 @@ import com.dwinovo.numen.api.Constants;
 import com.dwinovo.numen.api.database.LegacySavedData;
 import com.dwinovo.numen.api.db.Step;
 import com.dwinovo.numen.api.db.Tx;
-import com.dwinovo.numen.api.entity.CompanionRegistry;
+import com.dwinovo.numen.api.entity.RosterLegacy;
 import com.dwinovo.numen.api.records.StreamBook;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParseException;
@@ -46,8 +46,8 @@ public final class LegacyConversations implements Step {
 
     @Override
     public void apply(Tx tx) {
-        saved.read("numen_companions").ifPresent(roster -> {
-            for (Map.Entry<UUID, CompanionRegistry.Entry> companion : CompanionRegistry.decode(roster).entrySet()) {
+        saved.read(RosterLegacy.DATA_NAME).ifPresent(roster -> {
+            for (Map.Entry<UUID, RosterLegacy.Old> companion : RosterLegacy.decode(roster).companions().entrySet()) {
                 UUID session = companion.getValue().conversation();
                 if (session != null) {
                     importSession(tx, companion.getKey().toString(), session.toString());

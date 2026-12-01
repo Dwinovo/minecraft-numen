@@ -6,11 +6,13 @@ import com.dwinovo.numen.api.db.Database;
 import com.dwinovo.numen.api.db.Schema;
 import com.dwinovo.numen.api.db.Tx;
 import com.dwinovo.numen.api.db.sqlite.SqliteBackend;
+import com.dwinovo.numen.api.entity.RosterLegacy;
 import com.dwinovo.numen.api.home.Homes;
 import com.dwinovo.numen.api.permission.PermissionLegacy;
 import com.dwinovo.numen.api.platform.ServerLifecycle;
 import com.dwinovo.numen.api.records.MemoryBook;
 import com.dwinovo.numen.api.records.QueueBook;
+import com.dwinovo.numen.api.records.RosterBook;
 import com.dwinovo.numen.api.records.StreamBook;
 import com.dwinovo.numen.api.records.TimerBook;
 import com.dwinovo.numen.api.seat.LegacyConversations;
@@ -46,7 +48,8 @@ public final class WorldDatabase {
     /** 已登记的部件:库里有哪些表只由这一张清单决定。数据库之前就有数据的部件带着它们的导入一步,旧数据在 {@code legacy} 指的存档数据与 {@code homes} 指的目录里。 */
     private static List<Schema> schemas(Homes homes, LegacySavedData legacy) {
         return List.of(StreamBook.schema(new LegacyConversations(legacy, homes.world())),
-                MemoryBook.SCHEMA, QueueBook.SCHEMA, TimerBook.schema(TimerLegacy.importFrom(legacy)),
+                MemoryBook.SCHEMA, QueueBook.SCHEMA, RosterBook.schema(RosterLegacy.importFrom(legacy)),
+                TimerBook.schema(TimerLegacy.importFrom(legacy)),
                 PermissionBook.schema(PermissionLegacy.importFrom(legacy)));
     }
 
@@ -65,7 +68,7 @@ public final class WorldDatabase {
     }
 
     /**
-     * 内存里已经生效的一次改动,按交来的先后写进库。服务器线程上有工作副本的小表(权限设置、定时)都这样落:改动当场在内存里生效,
+     * 内存里已经生效的一次改动,按交来的先后写进库。服务器线程上有工作副本的小表(名册、权限设置、定时)都这样落:改动当场在内存里生效,
      * 同一份改动排进数据库的车道;写不进去记一条错误——内存里这次改动还在,重启后就没了。不重试,也没有第二条路。
      *
      * @param what 这次改的是什么,写进错误日志
