@@ -118,6 +118,11 @@ public final class Database {
         });
     }
 
+    /** 车道上此刻没有活在跑或排着。只读,不排队;测试服务器据此等库上的活落定。 */
+    public boolean idle() {
+        return lane.idle();
+    }
+
     /** 把一份活交给车道;它抛出的任何东西都变成 future 的失败(连 {@link Error} 在内),没有谁会一直等下去。 */
     private <T> CompletableFuture<T> submit(Supplier<T> job) {
         CompletableFuture<T> result = new CompletableFuture<>();

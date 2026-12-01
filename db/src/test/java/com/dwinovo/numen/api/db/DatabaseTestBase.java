@@ -337,6 +337,32 @@ abstract class DatabaseTestBase {
     }
 
     @Test
+    void idleIsFalseWhileWorkIsRunningOrQueuedAndTrueOnceItIsDone() throws Exception {
+        Database database = open(notes());
+        awaitIdle(database);
+        CompletableFuture<Void> gate = new CompletableFuture<>();
+        CompletableFuture<?> running = database.write(tx -> {
+            gate.join();
+            return null;
+        });
+        CompletableFuture<?> queued = database.read(r -> 1);
+        assertFalse(database.idle());
+        gate.complete(null);
+        running.get(10, TimeUnit.SECONDS);
+        queued.get(10, TimeUnit.SECONDS);
+        awaitIdle(database);
+    }
+
+    /** future 在车道上的任务里完成,车道晚一点才记为空闲,所以等一下。 */
+    private static void awaitIdle(Database database) throws InterruptedException {
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
+        while (!database.idle()) {
+            assertTrue(System.nanoTime() < deadline, "the lane never went idle");
+            Thread.sleep(1);
+        }
+    }
+
+    @Test
     void dataSurvivesCloseAndReopen() throws Exception {
         Database first = open(notes());
         first.write(tx -> tx.update("INSERT INTO notes (id, body) VALUES (?, ?)", 7L, "kept")).get();

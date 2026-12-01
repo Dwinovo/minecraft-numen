@@ -94,6 +94,7 @@ public final class GameTestSuites {
         background.add(ServerPrograms::busy);
         background.add(GameBrain::busy);
         background.add(() -> com.dwinovo.numen.api.NumenIo.lanes().busy());
+        background.add(com.dwinovo.numen.api.database.WorldDatabase::busy);
         ServerPrograms.meter(task -> {
             task.run();
             return PROGRAM_CALL_NANOS;

@@ -64,6 +64,12 @@ public final class WorldDatabase {
         return open.database();
     }
 
+    /** 此刻库的车道上还有活没落下去:有就是一句说明,没有(或库没开)是 {@code null}。只读;GameTest 服务器每刻据此等库上的活落定。 */
+    public static String busy() {
+        Open open = current;
+        return open == null || open.database().idle() ? null : "the world database lane is still working";
+    }
+
     /** 开库并等它迁移完。失败抛出,服务器起不来,原因保留。 */
     private static void open(MinecraftServer server) {
         Homes homes = Homes.of(server);
@@ -76,7 +82,7 @@ public final class WorldDatabase {
         } catch (IOException | CompletionException e) {
             throw new IllegalStateException("Cannot open the world database " + file, e instanceof CompletionException ? e.getCause() : e);
         }
-        Constants.LOG.info("[numen-db] opened {}", file);
+        Constants.LOG.info("[numen-db] opened {}", file.toAbsolutePath().normalize());
     }
 
     private static void settle(MinecraftServer server) {
