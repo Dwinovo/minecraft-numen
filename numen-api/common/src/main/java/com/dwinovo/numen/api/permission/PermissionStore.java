@@ -1,147 +1,109 @@
 package com.dwinovo.numen.api.permission;
 
 import com.dwinovo.numen.api.Constants;
+import com.dwinovo.numen.api.database.WorldDatabase;
+import com.dwinovo.numen.api.db.Database;
+import com.dwinovo.numen.api.db.Tx;
+import com.dwinovo.numen.api.platform.ServerLifecycle;
 import com.dwinovo.numen.permission.Edit;
+import com.dwinovo.numen.permission.PermissionBook;
 import com.dwinovo.numen.permission.Preset;
 import com.dwinovo.numen.permission.Settings;
-import com.dwinovo.numen.permission.Tier;
-import com.dwinovo.numen.permission.Verb;
 
-import net.minecraft.core.HolderLookup;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.ListTag;
-import net.minecraft.nbt.StringTag;
-import net.minecraft.nbt.Tag;
 import net.minecraft.server.MinecraftServer;
-import net.minecraft.util.datafix.DataFixTypes;
-import net.minecraft.world.level.saveddata.SavedData;
 
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.CompletionException;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Consumer;
 
 /**
- * 每主人一份:他手下每只同伴的设置({@link Settings}:八个档位加每种动作一张"不用问"的名单)。存在主世界的存档数据里,
- * 文件名带主人 UUID。命令、面板、她改设置的 API 与"以后都允许"都只经这里的公开方法改它。
+ * 每主人一份:他手下每只同伴的设置({@link Settings}:八个档位加每种动作一张"不用问"的名单)。命令、面板、她改设置的 API
+ * 与"以后都允许"都只经这里的公开方法改它。
  *
  * <p>设置是不可变的 {@link Settings},每次改动换一份新的:{@link Permission#gateFor} 在主线程取走引用,搜索线程拿着读,
  * 不会读到改了一半的表。没设过的同伴是出厂的({@link Settings#FACTORY})。
  *
- * <p>存档格式:{@code companions} 一张表,同伴 UUID → {@code tiers}(动作词 → 档位词)与 {@code names}(动作词 → 名字列表)。
- * 读不通的内容(写着此刻不认得的动作与档位的项,和更早的规则、模式那一种存档)记一条错误日志、不生效、不迁移;
- * 别的项照读,文件不因此重写,不认得的那些到这份存档下一次落盘时才没有。
+ * <p>存放:世界数据库的 {@link PermissionBook}。内存里这一份是工作副本:服务器开始启动时从库里一次读齐
+ * ({@link #register} 接的那一步,排在开库之后、世界与同伴起来之前),之后读都走内存;每次改动换掉内存里的值,
+ * 同时把同样的改动排进数据库的写车道({@link #put}),服务器线程不等它。写失败记一条错误日志,这次改动到下次重启就没了。
+ *
+ * <p>线程:{@link #of} 任何线程;读写设置在服务器主线程。
  */
-public final class PermissionStore extends SavedData {
+public final class PermissionStore {
 
-    private static final String COMPANIONS = "companions";
-    private static final String TIERS = "tiers";
-    private static final String NAMES = "names";
-    /** 更早的存档里的顶层键:规则表、模式与命中账。 */
-    private static final List<String> OLD_KEYS = List.of("modes", "deny", "ask", "allow", "hits");
+    private record Loaded(MinecraftServer server, Map<UUID, PermissionStore> stores) {
+    }
 
-    private static final SavedData.Factory<PermissionStore> FACTORY = new SavedData.Factory<>(
-            PermissionStore::new, PermissionStore::load, DataFixTypes.SAVED_DATA_RANDOM_SEQUENCES);
+    /** 这台服务器的各主人的设置;服务器停止时丢掉。 */
+    private static volatile Loaded current;
 
-    private final Map<UUID, Settings> settings = new HashMap<>();
-    /** 存档任何一处变了就叫一声({@link #of} 接上):面板据此把新表推给主人,见 {@link PermissionFeed}。 */
-    private Runnable onChange = () -> { };
+    private final UUID owner;
+    private final Database database;
+    private final Map<UUID, Settings> settings;
 
-    /** 空的一份,不连世界存档;真正的存档由 {@link #of} 取,这个给不经服务器的使用(测试的替身)。 */
-    public PermissionStore() {}
+    /** 一位主人的设置,{@code loaded} 是库里读出来的、他手下各同伴的设置。 */
+    public PermissionStore(UUID owner, Database database, Map<UUID, Settings> loaded) {
+        this.owner = owner;
+        this.database = database;
+        this.settings = new HashMap<>(loaded);
+    }
+
+    /** 模组初始化时调一次,必须排在 {@link WorldDatabase#register} 之后:读库那一步要在开库那一步之后跑。 */
+    public static void register() {
+        ServerLifecycle.onStarting(PermissionStore::load);
+        ServerLifecycle.onStopped(() -> current = null);
+    }
+
+    /**
+     * 开始启动时把整张账读进内存并等它读完(这是启动,等得起)。早于世界加载,所以任何读设置的地方——命令、面板、同伴的任何一个动作——
+     * 都在它之后。读不通抛出,服务器起不来,原因保留。
+     */
+    private static void load(MinecraftServer server) {
+        current = new Loaded(server, new ConcurrentHashMap<>(readStores(WorldDatabase.of(server))));
+    }
+
+    /** 整张账读出来,每位有设置的主人一份。 */
+    static Map<UUID, PermissionStore> readStores(Database database) {
+        Map<String, Map<String, Settings>> all;
+        try {
+            all = database.read(PermissionBook::readAll).join();
+        } catch (CompletionException e) {
+            throw new IllegalStateException("Cannot load the permission settings from the world database", e.getCause());
+        }
+        Map<UUID, PermissionStore> stores = new HashMap<>();
+        all.forEach((owner, companions) -> {
+            Map<UUID, Settings> byCompanion = new HashMap<>();
+            companions.forEach((companion, one) -> byCompanion.put(UUID.fromString(companion), one));
+            stores.put(UUID.fromString(owner), new PermissionStore(UUID.fromString(owner), database, byCompanion));
+        });
+        return stores;
+    }
 
     public static PermissionStore of(MinecraftServer server, UUID owner) {
-        PermissionStore store = server.overworld().getDataStorage().computeIfAbsent(FACTORY, "numen_permissions_" + owner);
-        store.onChange = () -> PermissionFeed.changed(owner);
-        return store;
+        Loaded loaded = current;
+        if (loaded == null || loaded.server() != server) {
+            throw new IllegalStateException("The permission settings are not loaded for this server");
+        }
+        return loaded.stores().computeIfAbsent(owner, o -> new PermissionStore(o, WorldDatabase.of(server), Map.of()));
     }
 
-    @Override
-    public void setDirty(boolean dirty) {
-        super.setDirty(dirty);
-        if (dirty) {
-            onChange.run();
+    /** 这只同伴被遣散了:她在每位主人手下的设置都不再留,内存与库里一起。 */
+    public static void dismissed(MinecraftServer server, UUID companion) {
+        Loaded loaded = current;
+        if (loaded == null || loaded.server() != server) {
+            throw new IllegalStateException("The permission settings are not loaded for this server");
         }
-    }
-
-    static PermissionStore load(CompoundTag tag, HolderLookup.Provider registries) {
-        PermissionStore store = new PermissionStore();
-        for (String old : OLD_KEYS) {
-            if (tag.contains(old)) {
-                Constants.LOG.error("[numen-permission] the permission save holds the older rules and modes ('{}'); "
-                        + "they are not used and not migrated", old);
-                break;
+        for (PermissionStore store : loaded.stores().values()) {
+            if (store.settings.remove(companion) != null) {
+                PermissionFeed.changed(store.owner);
             }
         }
-        CompoundTag companions = tag.getCompound(COMPANIONS);
-        for (String key : companions.getAllKeys()) {
-            UUID companion;
-            try {
-                companion = UUID.fromString(key);
-            } catch (IllegalArgumentException e) {
-                Constants.LOG.error("[numen-permission] the permission save has unreadable content: '{}' is not a companion id", key);
-                continue;
-            }
-            store.settings.put(companion, read(companions.getCompound(key)));
-        }
-        return store;
-    }
-
-    private static Settings read(CompoundTag one) {
-        Settings out = Settings.FACTORY;
-        CompoundTag tiers = one.getCompound(TIERS);
-        for (String word : tiers.getAllKeys()) {
-            Verb verb = Verb.byWord(word);
-            Tier tier = Tier.byWord(tiers.getString(word));
-            if (verb == null || tier == null) {
-                Constants.LOG.error("[numen-permission] the permission save has unreadable content: tier {}={}", word,
-                        tiers.getString(word));
-                continue;
-            }
-            out = out.withTier(verb, tier);
-        }
-        CompoundTag names = one.getCompound(NAMES);
-        for (String word : names.getAllKeys()) {
-            Verb verb = Verb.byWord(word);
-            if (verb == null) {
-                Constants.LOG.error("[numen-permission] the permission save has unreadable content: list of {}", word);
-                continue;
-            }
-            for (Tag name : names.getList(word, Tag.TAG_STRING)) {
-                if (!name.getAsString().isBlank()) {
-                    out = out.withName(verb, name.getAsString());
-                }
-            }
-        }
-        return out;
-    }
-
-    @Override
-    public CompoundTag save(CompoundTag tag, HolderLookup.Provider registries) {
-        CompoundTag companions = new CompoundTag();
-        settings.forEach((companion, one) -> {
-            if (one.equals(Settings.FACTORY)) {
-                return;
-            }
-            CompoundTag tiers = new CompoundTag();
-            CompoundTag names = new CompoundTag();
-            for (Verb verb : Verb.values()) {
-                if (one.tier(verb) != verb.factory()) {
-                    tiers.putString(verb.word(), one.tier(verb).word());
-                }
-                if (!one.names(verb).isEmpty()) {
-                    ListTag list = new ListTag();
-                    one.names(verb).forEach(name -> list.add(StringTag.valueOf(name)));
-                    names.put(verb.word(), list);
-                }
-            }
-            CompoundTag entry = new CompoundTag();
-            entry.put(TIERS, tiers);
-            entry.put(NAMES, names);
-            companions.put(companion.toString(), entry);
-        });
-        tag.put(COMPANIONS, companions);
-        return tag;
+        write(WorldDatabase.of(server), "dismissing companion " + companion,
+                tx -> PermissionBook.forgetCompanion(tx, companion.toString()));
     }
 
     /** 这只同伴的设置;没设过是出厂的。 */
@@ -168,10 +130,24 @@ public final class PermissionStore extends SavedData {
         put(companion, now);
     }
 
+    /** 所有改动的唯一出口:换掉内存里的值、叫一声面板、把同一份设置排进写车道(车道保证先后)。 */
     private void put(UUID companion, Settings next) {
         if (!next.equals(settingsOf(companion))) {
             settings.put(companion, next);
-            setDirty();
+            PermissionFeed.changed(owner);
+            write(database, "saving the settings of companion " + companion + " for owner " + owner,
+                    tx -> PermissionBook.replace(tx, owner.toString(), companion.toString(), next));
         }
+    }
+
+    private static void write(Database database, String what, Consumer<Tx> change) {
+        database.write(tx -> {
+            change.accept(tx);
+            return null;
+        }).whenComplete((done, error) -> {
+            if (error != null) {
+                Constants.LOG.error("[numen-permission] {} failed; the change is kept in memory but lost at the next restart", what, error);
+            }
+        });
     }
 }

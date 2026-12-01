@@ -10,7 +10,11 @@ import com.google.gson.JsonObject;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+import java.nio.file.Path;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -24,14 +28,17 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 /**
  * 面板的权限页读写的那一种库:整表是名下每只同伴每种动作一行档位、加名单里的每一项一行;设档位、套预设、从名单里删一项都落在
- * 主人的存档上,认不出的动作与档位办不成、不改任何东西。
+ * 主人的设置上,认不出的动作与档位办不成、不改任何东西。
  */
 @Tag("mc")
 class PermissionLibraryTest {
 
     private static boolean booted;
 
-    private final PermissionStore store = new PermissionStore();
+    @TempDir
+    Path dir;
+    private StoreFixture fixture;
+    private PermissionStore store;
     private final UUID blue = UUID.randomUUID();
     private final Map<UUID, String> companions = new LinkedHashMap<>(Map.of(blue, "小蓝"));
 
@@ -53,8 +60,17 @@ class PermissionLibraryTest {
     }
 
     @BeforeEach
-    void setUp() {
+    void setUp() throws Exception {
         assumeTrue(booted, "Minecraft 引导不可用,跳过权限库钉桩");
+        fixture = new StoreFixture(dir);
+        store = fixture.storeOf(UUID.randomUUID());
+    }
+
+    @AfterEach
+    void tearDown() throws Exception {
+        if (fixture != null) {
+            fixture.close();
+        }
     }
 
     private static JsonObject body(String... kv) {

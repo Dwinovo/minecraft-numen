@@ -344,7 +344,7 @@ public final class ConsentDesk {
         }
     }
 
-    /** 真身体的接线:游戏刻、她的主人在不在场、载荷推给各位主人、记住的规则进创建者的存档。 */
+    /** 真身体的接线:游戏刻、她的主人在不在场、载荷推给各位主人、记住的规则进主人的权限设置。 */
     private record BodyLine(NumenPlayer body) implements Line {
         @Override
         public String name() {

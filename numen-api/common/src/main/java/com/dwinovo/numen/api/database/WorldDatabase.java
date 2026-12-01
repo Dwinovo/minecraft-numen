@@ -6,11 +6,13 @@ import com.dwinovo.numen.api.db.Database;
 import com.dwinovo.numen.api.db.Schema;
 import com.dwinovo.numen.api.db.sqlite.SqliteBackend;
 import com.dwinovo.numen.api.home.Homes;
+import com.dwinovo.numen.api.permission.PermissionLegacy;
 import com.dwinovo.numen.api.platform.ServerLifecycle;
 import com.dwinovo.numen.api.records.MemoryBook;
 import com.dwinovo.numen.api.records.QueueBook;
 import com.dwinovo.numen.api.records.StreamBook;
 import com.dwinovo.numen.api.records.TimerBook;
+import com.dwinovo.numen.permission.PermissionBook;
 import net.minecraft.server.MinecraftServer;
 
 import java.io.IOException;
@@ -37,9 +39,11 @@ public final class WorldDatabase {
     /** SQLite 的原生库解压到服务器配置目录下这个子目录:它是随时能重建的本机文件,不放进存档,也不用系统临时目录。 */
     private static final String NATIVE_DIR = "native";
 
-    /** 已登记的部件:库里有哪些表只由这一张清单决定。 */
-    private static final List<Schema> SCHEMAS = List.of(
-            StreamBook.SCHEMA, MemoryBook.SCHEMA, QueueBook.SCHEMA, TimerBook.SCHEMA);
+    /** 已登记的部件:库里有哪些表只由这一张清单决定。有数据库以前的旧数据在 {@code legacy} 指的存档数据里,各部件的导入步骤读它。 */
+    private static List<Schema> schemas(LegacySavedData legacy) {
+        return List.of(StreamBook.SCHEMA, MemoryBook.SCHEMA, QueueBook.SCHEMA, TimerBook.SCHEMA,
+                PermissionBook.schema(PermissionLegacy.importFrom(legacy)));
+    }
 
     private record Open(MinecraftServer server, Database database) {
     }
@@ -77,7 +81,7 @@ public final class WorldDatabase {
         Path nativeDir = homes.server().dir().resolve(NATIVE_DIR);
         try {
             Files.createDirectories(file.getParent());
-            Database database = Database.open(new SqliteBackend(file, nativeDir), SCHEMAS, NumenIo.executor()).join();
+            Database database = Database.open(new SqliteBackend(file, nativeDir), schemas(LegacySavedData.of(server)), NumenIo.executor()).join();
             current = new Open(server, database);
         } catch (IOException | CompletionException e) {
             throw new IllegalStateException("Cannot open the world database " + file, e instanceof CompletionException ? e.getCause() : e);

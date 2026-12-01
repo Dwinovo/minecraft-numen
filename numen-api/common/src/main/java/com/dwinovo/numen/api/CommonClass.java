@@ -25,6 +25,8 @@ public class CommonClass {
         wireTaskMachine();
         wireRegistrationChanges();
         com.dwinovo.numen.api.database.WorldDatabase.register();
+        // 读库那一步排在开库之后:onStarting 的步骤按登记先后跑
+        com.dwinovo.numen.api.permission.PermissionStore.register();
         com.dwinovo.numen.api.seat.ServerSeats.register();
     }
 
