@@ -133,19 +133,9 @@ public final class PermissionStore {
         if (!next.equals(settingsOf(companion))) {
             settings.put(companion, next);
             PermissionFeed.changed(owner);
-            write(database, "saving the settings of companion " + companion + " for owner " + owner,
+            WorldDatabase.keep(database, "saving the settings of companion " + companion + " for owner " + owner,
                     tx -> PermissionBook.replace(tx, owner.toString(), companion.toString(), next));
         }
     }
 
-    private static void write(Database database, String what, Consumer<Tx> change) {
-        database.write(tx -> {
-            change.accept(tx);
-            return null;
-        }).whenComplete((done, error) -> {
-            if (error != null) {
-                Constants.LOG.error("[numen-permission] {} failed; the change is kept in memory but lost at the next restart", what, error);
-            }
-        });
-    }
 }

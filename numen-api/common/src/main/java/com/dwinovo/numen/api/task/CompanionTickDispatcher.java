@@ -119,7 +119,7 @@ public final class CompanionTickDispatcher {
         com.dwinovo.numen.api.program.ServerPrograms.tick();
         com.dwinovo.numen.api.owner.OwnerInputs.tick(server);   // 主人经客户端做的事:信箱里取几条处理
         Companions.respawnDead(server);    // 死了的同伴经原版重生流程回到世界
-        TimerRegistry.tick(server);        // 她自己定的表,到点发事件
+        Timers.tick(server);               // 她的提醒与主人给她定的日程,到点各办各的
         com.dwinovo.numen.api.permission.PermissionFeed.tick(server);   // 规则表变了,合并推给主人的面板
         for (ServerPlayer p : server.getPlayerList().getPlayers()) {
             if (p instanceof NumenPlayer ap) {

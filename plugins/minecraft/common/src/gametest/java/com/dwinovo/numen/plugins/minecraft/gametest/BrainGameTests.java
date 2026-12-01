@@ -178,6 +178,43 @@ public class BrainGameTests {
         });
     }
 
+    /**
+     * 主人经座位定的日程到点时,服务端在座位上有人坐的时候把"主人说了这句话"存进她的队列,大脑收到、开一轮。日程的间隔最短 1000 刻,
+     * 比用例的时限长,所以先经座位存下(存放、校验、镜像都走产品里的路),再用同一个存法把到点刻提到 40 刻之后。
+     */
+    @GameTest(template = "floor16", timeoutTicks = 300, batch = "numen_brain")
+    public static void a_schedule_put_through_the_seat_speaks_to_her_while_a_brain_sits(GameTestHelper helper) {
+        var server = helper.getLevel().getServer();
+        Scripted mind = new Scripted().say("看过了");
+        NumenPlayer her = spawnAt(helper, "gametest_scheduled", new BlockPos(3, 2, 3), false);
+        GameBrain brain = GameBrain.sit(server, her, mind);
+        int[] stage = {0};
+        java.util.concurrent.CompletableFuture<com.dwinovo.numen.api.seat.SeatClient.SchedulePut>[] put = new java.util.concurrent.CompletableFuture[1];
+
+        succeedWhen(helper, () -> {
+            helper.assertTrue(brain.ready(), "her brain has not taken the seat");
+            if (stage[0] == 0) {
+                put[0] = brain.host().putSchedule(null, "check the farm", com.dwinovo.numen.api.task.Schedule.MIN_EVERY_TICKS);
+                stage[0] = 1;
+            }
+            helper.assertTrue(put[0].isDone() && put[0].join().stored() != null, "the seat has not answered the schedule");
+            com.dwinovo.numen.api.task.Schedule stored = put[0].join().stored();
+            helper.assertTrue(brain.host().schedules().equals(List.of(stored)), "the panel's list is not the server's answer");
+            if (stage[0] == 1) {
+                long now = server.overworld().getGameTime();
+                com.dwinovo.numen.api.task.Timers.of(server).putSchedule(her.getUUID(), stored.id(), stored.words(), stored.every(),
+                        now - stored.every() + 40);
+                stage[0] = 2;
+            }
+            helper.assertTrue(mind.asked.stream().anyMatch(request -> request.messages().stream().anyMatch(m ->
+                            m instanceof ConvoState.Msg.User u && u.content().contains("check the farm")
+                                    && com.dwinovo.numen.api.agent.llm.QueryMarkup.scheduled(u.content()))),
+                    "the schedule has not spoken to her: " + mind.asked.size() + " request(s)");
+            brain.close();
+            CompanionFactory.despawn(server, her);
+        });
+    }
+
     /** 轨迹文件里的一行。只给这些用例读,不做通用的读取器。 */
     record TraceRecord(com.google.gson.JsonObject json) {
         String type() {

@@ -3,6 +3,7 @@ package com.dwinovo.numen.api.seat;
 import com.dwinovo.numen.api.Constants;
 import com.dwinovo.numen.api.agent.memory.NoteBook;
 import com.dwinovo.numen.api.talk.Spoken;
+import com.dwinovo.numen.api.task.Schedule;
 import com.dwinovo.numen.api.sdk.ClientContext;
 import com.dwinovo.numen.api.sdk.Dispatcher;
 import com.dwinovo.numen.mcp.rpc.RpcError;
@@ -283,6 +284,44 @@ public final class SeatClient {
         notes.forEach(note -> array.add(HerMemory.toJson(note)));
         extra.add("memories", array);
         return call(SeatMethods.MEMORY_HANDOVER, companion, extra).thenApply(o -> o.get("taken").getAsInt());
+    }
+
+    // ---- 主人的日程 ----
+
+    /** 存一条日程的答复:存下的那一条,或办不成的原因,二者有且只有一个。 */
+    public record SchedulePut(Schedule stored, String refused) {
+    }
+
+    /** 新增({@code id} 为 {@code null})或修改一条日程;校验在服务端,办不成的原因在答复里。 */
+    public CompletableFuture<SchedulePut> putSchedule(UUID companion, String id, String words, long every) {
+        JsonObject extra = new JsonObject();
+        if (id != null) {
+            extra.addProperty("id", id);
+        }
+        extra.addProperty("words", words);
+        extra.addProperty("every", every);
+        return call(SeatMethods.SCHEDULE_PUT, companion, extra).thenApply(o -> o.has("refused")
+                ? new SchedulePut(null, o.get("refused").getAsString())
+                : new SchedulePut(HerSchedules.fromJson(o.getAsJsonObject("schedule")), null));
+    }
+
+    /** 删一条日程;答复有没有这一条。 */
+    public CompletableFuture<Boolean> deleteSchedule(UUID companion, String id) {
+        JsonObject extra = new JsonObject();
+        extra.addProperty("id", id);
+        return call(SeatMethods.SCHEDULE_DELETE, companion, extra).thenApply(o -> o.get("existed").getAsBoolean());
+    }
+
+    /** 旧文件里的日程交给服务端:主人给她定的日程服务端还一条也没有才收。答复此刻全部的日程;收了几条看 {@code taken}。 */
+    public CompletableFuture<ScheduleHandover> handoverSchedules(UUID companion, List<Schedule> old) {
+        JsonObject extra = new JsonObject();
+        extra.add("schedules", HerSchedules.toJson(old));
+        return call(SeatMethods.SCHEDULE_HANDOVER, companion, extra).thenApply(o -> new ScheduleHandover(o.get("taken").getAsInt(),
+                HerSchedules.listFrom(o.getAsJsonArray("schedules"))));
+    }
+
+    /** 交旧日程的答复:收下几条,和这时服务端上全部的日程。 */
+    public record ScheduleHandover(int taken, List<Schedule> schedules) {
     }
 
     private static com.google.gson.JsonArray seqs(List<Long> seqs) {

@@ -691,6 +691,7 @@ public final class Companions {
             com.dwinovo.numen.api.seat.ServerSeats.dismissed(uuid);   // 座位收掉
             com.dwinovo.numen.api.home.Homes.of(server).forgetCompanion(uuid);   // 她的写入车道不再留
             com.dwinovo.numen.api.permission.PermissionStore.dismissed(server, uuid);   // 主人给她定的设置在内存里不再留
+            com.dwinovo.numen.api.task.Timers.dismissed(server, uuid);   // 她的提醒与主人给她定的日程在内存里不再留
         }
         com.dwinovo.numen.api.database.Forgetting.companions(server, uuids);   // 库里她的一切,一个事务
         syncRosterToKeepers(server, tell);

@@ -36,7 +36,7 @@ QQ、Discord、弹幕(渠道桥)─┤  (每只一个)        └─ 外部大�
 | `/numen chat <会话>` 聊天栏切进会话 | 服务端 `ChatBar` 拦聊天栏 | `Hearing.say` → `events/new` | 带 `[会话名]` 的聊天行 |
 | 插件桥接(弹幕、群消息) | 连创建者客户端上的外部大脑端点,用渠道令牌(§五) | 本机收件箱 | 原渠道 |
 | 世界的事 | 服务端 `NumenEvents.emit` | `events/new` | 不需要回话 |
-| 定时 | 创建者客户端上的 `OwnerSchedules` | 本机收件箱 | 同面板 |
+| 定时 | 服务端的 `Timers`(世界数据库) | `events/new` | 同面板 |
 
 - 每条输入记着**从哪个渠道来、谁说的、在哪儿说的**:别人对她说的话(群里、私聊、共享主人在面板里说)只有 `Hearing` 一处把它们变成事件送进创建者的座位,
   事件带说话人(`player@短码 (名字)`,身份只有这一种写法)和说话的地方(`Spoken`:`who`、`venue`=面板/会话/私聊、会话号);点了名的或私聊她的 keeper 的话会叫醒她(`<query>`,
@@ -137,7 +137,7 @@ QQ、Discord、弹幕(渠道桥)─┤  (每只一个)        └─ 外部大�
 | 同伴(身体) | 世界 `<存档>/numen/companions/<她的 uuid>/` | 身体的旁路轨迹(`trace/`,开了才写,寻路为什么放弃);她的身体与名册、主人表在存档的 `SavedData` 里 |
 | 玩家 × 世界 | 世界 `<存档>/numen/players/<玩家 uuid>/` | 会话成员表 `conversations.json`;权限规则在存档的 `SavedData`,不动 |
 | 服务器 | `config/numen/server/` | `server.json`(总开关、各种上限、每人同伴数 `maxCompanions`)、插件开关(服务器上没有任何 key) |
-| 本机(主人的电脑) | `config/numen/client/` | **她的家** `companions/<uuid>/`:收件箱、札记 `memory/`、token 台账 `stats.json`、绑定 `binding.json`(人设、模型档案、声线各是哪一条,挂着哪几个技能,都只记条目的 id;皮肤是对签名缓存的引用)、定时 `schedules.json`、旁路轨迹(开了才写);**库** `library/`(人设、模型档案、声线、技能、接进来的 MCP 工具,同一布局 `<库>/<命名空间>/<名字>`);钥匙串 `keys/`;`mcp/`(外部大脑的配置、令牌哈希、审计);`cache/models-dev.json`;签名皮肤缓存 `skin-cache/`;界面偏好、置顶、文件夹、草稿、已读、语音服务的 key |
+| 本机(主人的电脑) | `config/numen/client/` | **她的家** `companions/<uuid>/`:收件箱、札记 `memory/`、token 台账 `stats.json`、绑定 `binding.json`(人设、模型档案、声线各是哪一条,挂着哪几个技能,都只记条目的 id;皮肤是对签名缓存的引用)、旁路轨迹(开了才写);**库** `library/`(人设、模型档案、声线、技能、接进来的 MCP 工具,同一布局 `<库>/<命名空间>/<名字>`);钥匙串 `keys/`;`mcp/`(外部大脑的配置、令牌哈希、审计);`cache/models-dev.json`;签名皮肤缓存 `skin-cache/`;界面偏好、置顶、文件夹、草稿、已读、语音服务的 key |
 | 外部大脑 | 外部 agent 那边 | 它自己的 key 与上下文;上下文从客户端日志派生 |
 
 - **脑子的东西不在服务器上,也不会因为换服务器而不见;换一台电脑才会不见**:配置与记忆不跟着人换电脑;存档拷给别人,身体过去了,她不记得以前的事(ADR 0008)。服主看得到她的对话(记录在服务器上),看不到她的札记,也不替谁出模型的钱。

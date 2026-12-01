@@ -158,8 +158,9 @@ public final class ClientCompanions {
         LIBRARY.onPayload(new LibraryPayload(request.kind(), result.entries(),
                 result.problem() == null ? "" : result.problem(), answerNow));
         if (result.later() != null) {
-            result.later().thenAccept(entries -> net.minecraft.client.Minecraft.getInstance().execute(
-                    () -> LIBRARY.onPayload(new LibraryPayload(request.kind(), entries, "", request.request()))));
+            result.later().thenAccept(answer -> net.minecraft.client.Minecraft.getInstance().execute(
+                    () -> LIBRARY.onPayload(new LibraryPayload(request.kind(), answer.entries(),
+                            answer.problem() == null ? "" : answer.problem(), request.request()))));
         }
     }
 

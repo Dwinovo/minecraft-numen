@@ -5,6 +5,7 @@ import com.dwinovo.numen.api.db.TestDb;
 import com.dwinovo.numen.api.records.MemoryBook;
 import com.dwinovo.numen.api.records.QueueBook;
 import com.dwinovo.numen.api.records.StreamBook;
+import com.dwinovo.numen.api.records.TimerBook;
 import com.dwinovo.numen.permission.PermissionBook;
 import com.dwinovo.numen.permission.Settings;
 import com.dwinovo.numen.permission.Tier;
@@ -26,9 +27,9 @@ class ForgettingTest {
     private static final UUID OTHER = UUID.fromString("00000000-0000-0000-0000-0000000000c2");
     private static final String OWNER = "00000000-0000-0000-0000-00000000000a";
 
-    /** 她在这些表里各有几行:记录(会话、行、当前指针)、记忆、队列(条目、计数)、设置(档位、名单)。 */
+    /** 她在这些表里各有几行:记录(会话、行、当前指针)、记忆、队列(条目、计数)、定时、设置(档位、名单)。 */
     private static final List<String> TABLES = List.of("stream_sessions", "stream_current", "memory_entries", "queue_entries",
-            "queue_counters", "permission_tiers", "permission_names");
+            "queue_counters", "timer_entries", "permission_tiers", "permission_names");
 
     private static void fill(TestDb db, UUID companion) throws Exception {
         String who = companion.toString();
@@ -38,6 +39,8 @@ class ForgettingTest {
             StreamBook.append(tx, session, List.of(new StreamBook.NewRow(1, "user", null, "{}")));
             MemoryBook.put(tx, who, new MemoryBook.Memory("farm", "hook", "world", 1, "wheat"), 1);
             QueueBook.push(tx, who, "talk", "{}");
+            TimerBook.put(tx, who, new TimerBook.Timer("tm1", 10, java.util.OptionalLong.empty(), "看炉子", "her"));
+            TimerBook.put(tx, who, new TimerBook.Timer("a1b2c3d4", 20, java.util.OptionalLong.of(1000), "巡逻", "owner"));
             PermissionBook.replace(tx, OWNER, who, Settings.FACTORY.withTier(Verb.BREAK, Tier.DENY).withName(Verb.COMMAND, "msg"));
         });
     }
@@ -56,7 +59,7 @@ class ForgettingTest {
     @EnumSource(Engine.class)
     void noRowOfHersIsLeftInAnyBookAndTheOthersAreUntouched(Engine engine, @TempDir Path dir) throws Exception {
         try (TestDb db = new TestDb(engine, dir, StreamBook.schema(tx -> { }), MemoryBook.SCHEMA, QueueBook.SCHEMA,
-                PermissionBook.schema(tx -> { }))) {
+                TimerBook.schema(tx -> { }), PermissionBook.schema(tx -> { }))) {
             fill(db, HER);
             fill(db, OTHER);
             for (String table : TABLES) {

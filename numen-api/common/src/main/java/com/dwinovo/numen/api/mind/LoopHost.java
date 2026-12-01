@@ -44,7 +44,6 @@ import com.dwinovo.numen.api.mind.Bindings;
 import com.dwinovo.numen.api.mind.CompanionState;
 import com.dwinovo.numen.api.mind.MemoryExport;
 import com.dwinovo.numen.api.mind.Mind;
-import com.dwinovo.numen.api.mind.OwnerSchedules;
 import com.dwinovo.numen.api.mind.Slot;
 import com.dwinovo.numen.api.mind.TokenLedger;
 import com.dwinovo.numen.api.talk.Spoken;
@@ -65,6 +64,7 @@ import com.dwinovo.numen.api.seat.SeatState;
 import com.dwinovo.numen.api.sdk.ClientContext;
 import com.dwinovo.numen.api.sdk.EntityLabel;
 import com.dwinovo.numen.api.store.JsonDoc;
+import com.dwinovo.numen.api.task.Schedule;
 import com.google.gson.JsonObject;
 
 import java.util.List;
@@ -88,7 +88,7 @@ import java.util.function.Supplier;
  *   <li>程序、叫停、切断交给座位({@link SeatPrograms});一轮开头 {@code state/get} 取她此刻的样子,这一轮里每份程序结局带着新的
  *       ({@link BodyMirror});</li>
  *   <li>模型用她绑的档案({@link Mind}),系统提示用座位上取来的目录({@link Catalog})、人设与她自己的模块、技能拼;</li>
- *   <li>她的对话记录在服务端(经座位读、往后写,见 {@link #attach}),收件箱、台账、定时、绑定、札记落在主人电脑上她的家里({@link Home})。</li>
+ *   <li>她的对话记录在服务端(经座位读、往后写,见 {@link #attach}),收件箱、台账、绑定、札记落在主人电脑上她的家里;她的日程在服务端,这里只有面板用的一份镜像({@link Home})。</li>
  * </ul>
  *
  * <p>她的脑子和记忆只在这里:服务端没有副本。座位还没坐上、或坐已经断了的时候内脑待命({@link Hold#AWAY}),输入照收进收件箱。
@@ -120,7 +120,6 @@ public final class LoopHost implements ClientContext {
                         String version) {}
 
     private static final String STATS = "stats.json";
-    private static final String SCHEDULES = "schedules.json";
 
     private final Parts parts;
     private final UUID companion;
@@ -144,11 +143,12 @@ public final class LoopHost implements ClientContext {
     private final GoalSteward goals;
     private final AgentLoop loop;
     private final JsonDoc bindingDoc;
-    private final OwnerSchedules schedules;
     private final Clock clock = new Clock();
     /** 不再听座位上的事件:大脑放掉之后,同一条连接上再坐上去的新大脑才是唯一听着的。 */
     private final List<Runnable> unsubscribe = new java.util.ArrayList<>();
 
+    /** 主人给她定的日程的镜像,只由服务端的答复换掉({@code seat/open}、存、删、交旧文件):面板读它。 */
+    private volatile List<Schedule> schedules = List.of();
     /** 她的绑定,落盘在 {@code binding.json}:档案、人设、声线各是哪一条,技能挂着哪几条。 */
     private Bindings bindings = Bindings.NONE;
     /** 座位上的状况:坐上之前没有目录、没有代数。 */
@@ -228,8 +228,6 @@ public final class LoopHost implements ClientContext {
         this.memory = new MemoryPreamble(notes);
         this.queue = new EventQueue();
         this.bindingDoc = new JsonDoc(home.file(Bindings.FILE), Bindings.FORMAT, home.io());
-        JsonDoc scheduleDoc = new JsonDoc(home.file(SCHEDULES), JsonDoc.Format.of(1), home.io());
-        this.schedules = new OwnerSchedules(scheduleDoc, readDoc(scheduleDoc));
         this.skills = SkillRegistry.of(parts.libraries().apply(Mount.SKILLS.kind()), () -> mounted(Mount.SKILLS));
         this.programs = new SeatPrograms(parts.seat(), companion, parts.main(), () -> generation,
                 this::stateArrived, () -> spoken.who());
@@ -366,6 +364,10 @@ public final class LoopHost implements ClientContext {
         if (opened.memory().isEmpty()) {
             handOverOldNotes();
         }
+        schedules = opened.schedules();
+        if (opened.schedules().isEmpty()) {
+            handOverOldSchedules();
+        }
         if (!replay.context().isEmpty()) {
             Constants.LOG.info("[numen-mind#{}] restored {} msg(s) of the conversation {}", companion, replay.context().size(),
                     conversation);
@@ -394,6 +396,27 @@ public final class LoopHost implements ClientContext {
                 notes.adopt(old.stream().map(NoteBook.Note::header).toList());
             }
             Constants.LOG.info("[numen-mind#{}] handed {} old note(s) to the server", companion, taken);
+        }));
+    }
+
+    /**
+     * 服务端还没有主人给她定的日程、而她的家里有旧的日程文件(日程还在主人电脑上的时候写的):交给服务端一次。服务端答复了
+     * (收下了,或它已经有了后来定的、一条不收)就把旧文件改名,以后删光了日程也不会被旧文件翻回来。旧文件不删。
+     */
+    private void handOverOldSchedules() {
+        java.nio.file.Path file = parts.home().file(LegacySchedules.FILE);
+        List<Schedule> old = LegacySchedules.read(file);
+        if (old.isEmpty()) {
+            return;
+        }
+        parts.seat().handoverSchedules(companion, old).whenComplete((handed, failed) -> parts.main().execute(() -> {
+            if (failed != null) {
+                Constants.LOG.warn("[numen-mind#{}] could not hand her old schedules to the server: {}", companion, failed.toString());
+                return;
+            }
+            LegacySchedules.handedOver(file);
+            schedules = handed.schedules();
+            Constants.LOG.info("[numen-mind#{}] handed {} old schedule(s) to the server", companion, handed.taken());
         }));
     }
 
@@ -601,12 +624,6 @@ public final class LoopHost implements ClientContext {
         return deliver(EventQueue.said(echo, clock.dayTime, owner(), null, expanded, System.currentTimeMillis()));
     }
 
-    /** 主人给她定的定时到点了,说那句话:和主人的话同一条路进收件箱,开标签上带来源,面板据此标"定时"。 */
-    private boolean submitScheduled(String text) {
-        this.spoken = Spoken.panel(parts.creator());
-        return deliver(EventQueue.saidOnSchedule(text, clock.dayTime, owner(), System.currentTimeMillis()));
-    }
-
     /** 渠道(桥接、弹幕)带来的一件世界上发生的事,和服务端自己的事件同一个构造口。 */
     public boolean submitEvent(String type, String text) {
         return deliver(NumenEvents.entry(clock.dayTime, type, null, text, System.currentTimeMillis(), false));
@@ -633,7 +650,7 @@ public final class LoopHost implements ClientContext {
         return loop.settled();
     }
 
-    /** 每个客户端刻一次:驾驶席翻转、定时到点、内核推进。 */
+    /** 每个客户端刻一次:驾驶席翻转、内核推进。 */
     public void tick() {
         clock.tick();
         // 驾驶席翻成外接的那一下作废在飞的回合:接管之后内脑的回复不该再派工具、整理不该再换历史。
@@ -643,33 +660,39 @@ public final class LoopHost implements ClientContext {
             loop.halt(HaltReason.EXTERNAL);
         }
         wasDriving = driving;
-        if (seated) {
-            for (String words : schedules.due(clock.gameTime)) {
-                submitScheduled(words);
-            }
-        }
         loop.tick();
     }
 
-    // ---- 主人的定时 ----
+    // ---- 主人的日程 ----
 
-    /** 主人给她定的几条定时。 */
-    public List<OwnerSchedules.Schedule> schedules() {
-        return schedules.list();
+    /** 主人给她定的几条日程:服务端最近一次答复说的那份。 */
+    public List<Schedule> schedules() {
+        return schedules;
     }
 
     /**
-     * 新增({@code id} 为 {@code null})或修改一条定时。
-     *
-     * @throws IllegalArgumentException 见 {@link OwnerSchedules#put}
+     * 新增({@code id} 为 {@code null})或修改一条日程:交给服务端校验与存放,答复回到大脑的线程时镜像随之换掉。
+     * 办不成的原因在答复里({@link SeatClient.SchedulePut#refused})。
      */
-    public OwnerSchedules.Schedule putSchedule(String id, String text, long every) {
-        return schedules.put(id, text, every, clock.gameTime);
+    public CompletableFuture<SeatClient.SchedulePut> putSchedule(String id, String words, long every) {
+        return parts.seat().putSchedule(companion, id, words, every).thenApplyAsync(put -> {
+            if (put.stored() != null) {
+                List<Schedule> next = new java.util.ArrayList<>(schedules);
+                next.removeIf(s -> s.id().equals(put.stored().id()));
+                next.add(put.stored());
+                next.sort(java.util.Comparator.comparingLong(Schedule::due).thenComparing(Schedule::id));
+                schedules = List.copyOf(next);
+            }
+            return put;
+        }, parts.main());
     }
 
-    /** 删一条定时;没有这一条返回 {@code false}。 */
-    public boolean deleteSchedule(String id) {
-        return schedules.delete(id);
+    /** 删一条日程:答复回到大脑的线程时镜像随之换掉;答复说有没有这一条。 */
+    public CompletableFuture<Boolean> deleteSchedule(String id) {
+        return parts.seat().deleteSchedule(companion, id).thenApplyAsync(existed -> {
+            schedules = schedules.stream().filter(s -> !s.id().equals(id)).toList();
+            return existed;
+        }, parts.main());
     }
 
     // ---- 外接大脑 ----

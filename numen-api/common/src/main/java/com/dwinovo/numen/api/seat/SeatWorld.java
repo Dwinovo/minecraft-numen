@@ -49,6 +49,9 @@ public interface SeatWorld {
     /** 她能做什么:注册表里服务端拥有的那些,含 {@code version}。任何线程。 */
     JsonObject catalog(UUID companion);
 
+    /** 这个世界的定时:她的提醒与主人给她定的日程。任何线程。 */
+    com.dwinovo.numen.api.task.Timers timers();
+
     /** 这个世界的数据库(她的对话记录在里面)。任何线程。 */
     com.dwinovo.numen.api.db.Database database();
 

@@ -11,6 +11,7 @@ import org.junit.jupiter.params.provider.EnumSource;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.OptionalLong;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -32,7 +33,7 @@ class TimerBookTest {
     @ParameterizedTest
     @EnumSource(Engine.class)
     void oneShotAndRepeatingRoundTripAndPutReplaces(Engine engine, @TempDir Path dir) throws Exception {
-        try (TestDb db = new TestDb(engine, dir, TimerBook.SCHEMA)) {
+        try (TestDb db = new TestDb(engine, dir, TimerBook.schema(tx -> { }))) {
             db.run(tx -> {
                 TimerBook.put(tx, ALICE, once("a", 500));
                 TimerBook.put(tx, ALICE, repeating("b", 100, 24000));
@@ -50,7 +51,7 @@ class TimerBookTest {
     @ParameterizedTest
     @EnumSource(Engine.class)
     void timersAreOrderedByDueAndAllCarriesTheCompanion(Engine engine, @TempDir Path dir) throws Exception {
-        try (TestDb db = new TestDb(engine, dir, TimerBook.SCHEMA)) {
+        try (TestDb db = new TestDb(engine, dir, TimerBook.schema(tx -> { }))) {
             db.run(tx -> {
                 TimerBook.put(tx, ALICE, once("late", 300));
                 TimerBook.put(tx, ALICE, once("early", 100));
@@ -65,7 +66,7 @@ class TimerBookTest {
     @ParameterizedTest
     @EnumSource(Engine.class)
     void removeReportsExistenceAndForgetLeavesOthersAcrossReopen(Engine engine, @TempDir Path dir) throws Exception {
-        try (TestDb db = new TestDb(engine, dir, TimerBook.SCHEMA)) {
+        try (TestDb db = new TestDb(engine, dir, TimerBook.schema(tx -> { }))) {
             db.run(tx -> {
                 TimerBook.put(tx, ALICE, once("a", 1));
                 TimerBook.put(tx, ALICE, once("b", 2));
@@ -77,6 +78,21 @@ class TimerBookTest {
             db.run(tx -> TimerBook.forget(tx, ALICE));
             assertEquals(List.of(), db.read(r -> TimerBook.timers(r, ALICE)));
             assertEquals(List.of(once("a", 3)), db.read(r -> TimerBook.timers(r, BOB)));
+        }
+    }
+
+    @ParameterizedTest
+    @EnumSource(Engine.class)
+    void theImportSlotRunsOnceOnTheFreshTablesAndNotAgainAfterReopening(Engine engine, @TempDir Path dir) throws Exception {
+        AtomicInteger runs = new AtomicInteger();
+        try (TestDb db = new TestDb(engine, dir, TimerBook.schema(tx -> {
+            runs.incrementAndGet();
+            TimerBook.put(tx, ALICE, once("old", 7));
+        }))) {
+            assertEquals(1, runs.get());
+            assertEquals(List.of(once("old", 7)), db.read(r -> TimerBook.timers(r, ALICE)));
+            db.reopen();
+            assertEquals(1, runs.get());
         }
     }
 }
