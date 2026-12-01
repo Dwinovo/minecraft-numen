@@ -5,7 +5,8 @@ import com.dwinovo.numen.api.agent.provider.LlmToolCall;
 import java.util.List;
 
 /**
- * 她连着的思考与工具调用(中间没开口)读成一段"过程":每一步是一次思考或一次调用,各有开始与结束的时刻。
+ * 她连着的思考与工具调用(中间没开口)读成一段"过程":每一步是一次思考、一次调用,或者一段等模型的间隙,各有开始与结束的时刻。
+ * 等模型也是她在干活的一步:话刚发出去、一次调用刚做完到模型下一次回话之前,这段过程都还活着。
  * 对话流把它画成一行安静的字,点开是按先后串起的步骤线;这里只管读出来的事实——一步用了多久、哪一步还在跑、
  * 最后一步成没成、整段用了多久、一次调用写的程序——不碰 Minecraft,单元测试直接喂步骤。
  *
@@ -17,13 +18,14 @@ public final class ProcessLine {
     private ProcessLine() {}
 
     /**
-     * 过程里的一步。思考的 {@code call} 为 null、{@code receipt} 为 null;调用的 {@code thought} 为 null。
+     * 过程里的一步。思考的 {@code call} 为 null、{@code receipt} 为 null;调用的 {@code thought} 为 null;
+     * 等模型的那一步两样都是 null——它还没有内容,模型回了话就由回来的思考或调用接上。
      *
      * @param thought 思考正文
      * @param call    这次调用
      * @param start   开始的时刻(毫秒);0 = 记录里没有时刻,这一步不计秒数
      * @param end     结束的时刻;0 = 没有(还在跑,或永远等不到结果)
-     * @param running 还在跑(在流出来的思考、派发器还攥着的调用)
+     * @param running 还在跑(在流出来的思考、派发器还攥着的调用、还在等的模型)
      * @param failed  这次调用失败了(被打断、死了也算)
      * @param receipt 这次调用的结果原文;还没有是 null
      */
@@ -40,6 +42,11 @@ public final class ProcessLine {
             return new Step(text, null, start, 0, true, false, null);
         }
 
+        /** 她正等着模型回话:从它前一条记录(主人那句话、上一次调用的结果)起。 */
+        public static Step awaiting(long start) {
+            return new Step(null, null, start, 0, true, false, null);
+        }
+
         /** 一次调用:从发出的那一轮到结果回来;还没有结果时 {@code end} 是 0。 */
         public static Step call(LlmToolCall call, long start, long end, boolean running, boolean failed, String receipt) {
             return new Step(null, call, start, end, running, failed, receipt);
@@ -47,6 +54,11 @@ public final class ProcessLine {
 
         public boolean isCall() {
             return call != null;
+        }
+
+        /** 这一步是在等模型:没有可以列出来的内容。 */
+        public boolean awaiting() {
+            return call == null && thought == null;
         }
 
         /** 这一步用了多少毫秒:在跑的算到此刻;没有开始时刻、或结束了却没留下结束时刻的算 0。 */
@@ -57,9 +69,9 @@ public final class ProcessLine {
         }
     }
 
-    /** 没有思考、只有一次调用:不包一层,画出来就是那一步。 */
-    public static boolean single(List<Step> steps) {
-        return steps.size() == 1 && steps.get(0).isCall();
+    /** 这段过程里的调用,按先后。 */
+    public static List<Step> calls(List<Step> steps) {
+        return steps.stream().filter(Step::isCall).toList();
     }
 
     /** 有没有调用:收起时写"已处理"还是"已思考"。 */
@@ -67,7 +79,7 @@ public final class ProcessLine {
         return steps.stream().anyMatch(Step::isCall);
     }
 
-    /** 眼下在做的那一步:还在流的思考(总是最后一步)先,否则第一个还在跑的调用;都收了是 null。 */
+    /** 眼下在做的那一步:还在流的思考或还在等的模型(总是最后一步)先,否则第一个还在跑的调用;都收了是 null。 */
     public static Step current(List<Step> steps) {
         Step last = steps.get(steps.size() - 1);
         if (!last.isCall() && last.running()) return last;
@@ -83,13 +95,17 @@ public final class ProcessLine {
         return last.isCall() && last.failed();
     }
 
-    /** 整段用了多少毫秒:第一步开始到最后一步结束(最后一步还在跑就算到此刻);第一步没有开始时刻是 0。 */
-    public static long totalMillis(List<Step> steps, long now) {
-        Step first = steps.get(0);
+    /**
+     * 整段用了多少毫秒:从这段过程开始的那一刻到最后一步结束(最后一步还在跑就算到此刻)。
+     *
+     * @param since 这段过程开始的时刻——它前面那条记录(主人那句话、她自己上一句话)的时刻:她从那时起就在等模型,
+     *              不是从第一次调用发出才算;0 = 记录里没有时刻,整段不计时
+     */
+    public static long totalMillis(long since, List<Step> steps, long now) {
+        if (since <= 0) return 0;
         Step last = steps.get(steps.size() - 1);
-        if (first.start() <= 0) return 0;
         long until = last.running() ? now : last.end() > 0 ? last.end() : last.start();
-        return Math.max(0, until - first.start());
+        return Math.max(0, until - since);
     }
 
     /** 毫秒读作整秒(向下取整,走动的秒数与定格的秒数同一个读法)。 */

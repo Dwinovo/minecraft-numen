@@ -107,7 +107,7 @@ class TranscriptTest {
 
     private Transcript.Model working() {
         Transcript.Speaker ember = speaker("c:ember", null);
-        return model(List.of(new Transcript.Process(ember, "p1", false, new Transcript.Head("2 steps", false, "1:03", false),
+        return model(List.of(new Transcript.Process(ember, "p1", new Transcript.Head("2 steps", false, "1:03", false),
                 List.of(new Transcript.Step(null, false, "thinking about iron", "", false, false, null),
                         new Transcript.Step("c1", true, "Walk east", "14s", false, false, "arrived at the ravine")), 0)),
                 false, 1, null);
@@ -131,6 +131,34 @@ class TranscriptTest {
         draw(working(), 32 + Ease.T3);
         draw(working(), 32 + 2 * Ease.T3);
         assertTrue(surface.texts.contains("arrived at the ravine"));
+        assertEquals(0, surface.scissorDepth);
+        assertEquals(0, surface.alphaDepth);
+    }
+
+    /** 她刚开始等模型:只有活着的那一行,没有箭头,点了也不展开。 */
+    @Test
+    void aProcessWithNoStepsYetIsJustItsLiveLine() {
+        Transcript.Speaker ember = speaker("c:ember", null);
+        Transcript.Model waiting = model(List.of(new Transcript.Process(ember, "p1",
+                new Transcript.Head("Thinking", true, "0:02", false), List.of(), -1)), false, 0, null);
+        draw(waiting, 0);
+        assertTrue(surface.texts.contains("0:02"));
+        assertTrue(surface.icons.contains("spinner"));
+        assertFalse(surface.icons.contains("right"));
+        assertFalse(transcript.click(frame, 10, TOP + 5), "nothing to open");
+    }
+
+    /** 她开口了,等模型的那一行不在对话里了:它在原地淡出,淡完就没了。 */
+    @Test
+    void aProcessLineThatLeavesFadesOutWhereItWas() {
+        Transcript.Speaker ember = speaker("c:ember", null);
+        draw(model(List.of(new Transcript.Process(ember, "p1", new Transcript.Head("Thinking", true, "0:02", false), List.of(), -1)),
+                false, 0, null), 0);
+        Transcript.Model spoke = model(List.of(hers(ember, "hi", -1)), false, 0, null);
+        draw(spoke, 16);
+        assertTrue(surface.texts.contains("0:02"), "still there, fading");
+        draw(spoke, 16 + Ease.T1);
+        assertFalse(surface.texts.contains("0:02"));
         assertEquals(0, surface.scissorDepth);
         assertEquals(0, surface.alphaDepth);
     }

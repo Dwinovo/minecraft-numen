@@ -21,7 +21,7 @@ import java.util.Set;
 
 /**
  * 她干活的过程——刻意长得不像对话:没有气泡的底与描边。收起是一行安静的字(在想、在跑哪一步、已处理多久),点开是一根左边的
- * 竖线串起每一步,每步右边是它用的时间;点一次调用再展开它的回执。只有一次调用、没有思考时没有收起的那一行,画出来就是那一步。
+ * 竖线串起每一步,每步右边是它用的时间;点一次调用再展开它的回执。她还在等模型、一步都没有时只有收起的那一行,点不开。
  *
  * <p>哪几段过程、哪几次调用的回执点开着,是看的人的事,记在这里:开合只随点击变,按展开了几成裁出来,不是硬切。
  */
@@ -90,6 +90,12 @@ final class ProcessBlock {
     private final Map<String, String> layerText = new HashMap<>();
     /** 收起行在跑时那句话换了:换字过渡。 */
     private final Map<String, TextSwap> liveSwaps = new HashMap<>();
+    /** 这一帧对话里有哪几段过程;上一帧画出来的各在哪、是哪一刻画的。上一帧画了、这一帧没有了的,在原地淡出({@link #drawGone})。 */
+    private final Set<String> present = new HashSet<>();
+    private final Map<String, Seen> seen = new HashMap<>();
+
+    private record Seen(Box box, int y, long at) {}
+
     /** 主人翻了一个开合。 */
     private final Runnable onToggle;
 
@@ -104,11 +110,14 @@ final class ProcessBlock {
         layers.clear();
         layerText.clear();
         liveSwaps.clear();
+        present.clear();
+        seen.clear();
     }
 
     /** 开合各按主人点开的状态往展开或收起走;收完的从表里去掉。每帧排版之前走一次。 */
     void advance(Frame f) {
         long now = f.now();
+        present.clear();
         for (String key : expanded) {
             folds.computeIfAbsent(key, k -> new Tween(0f));
             fades.computeIfAbsent(key, k -> new Tween(0f));
@@ -134,28 +143,24 @@ final class ProcessBlock {
     Box place(TextCache text, Frame f, Transcript.Process pr, Lane lane) {
         Box p = new Box();
         p.p = pr;
+        present.add(pr.key());
         p.width = lane.processW();
-        p.open = pr.single() ? 1f : fold(pr.key(), f.now());
+        p.open = pr.steps().isEmpty() ? 0f : fold(pr.key(), f.now());
         if (p.open > 0f) p.rows = rows(text, f, pr, p.width);
         int rowsH = 0;
         for (int i = 0; i < p.rows.size(); i++) rowsH += p.rows.get(i).h + (i == p.rows.size() - 1 ? 0 : STEP_GAP);
-        p.bodyH = pr.single() ? rowsH : Math.round((rowsH + BODY_PAD + BODY_BOTTOM) * p.open);
+        p.bodyH = Math.round((rowsH + BODY_PAD + BODY_BOTTOM) * p.open);
         return p;
     }
 
     /** 过程块本身多高(不含上面的名字)。 */
     static int bodyH(Box p) {
-        return p.p.single() ? p.bodyH : HEAD_H + p.bodyH;
+        return HEAD_H + p.bodyH;
     }
 
-    /** 一步的字离块左缘多远:步骤线旁的步骤让出线的位置,单独一步贴着左缘。 */
-    private static int stepX(boolean single) {
-        return single ? 4 : STEP_X;
-    }
-
-    /** 一步占的宽:块宽去掉左边让出的和右边留的边。 */
-    private static int stepW(int width, boolean single) {
-        return width - stepX(single) - 4;
+    /** 一步占的宽:块宽去掉左边让给步骤线的和右边留的边。 */
+    private static int stepW(int width) {
+        return width - STEP_X - 4;
     }
 
     /**
@@ -164,7 +169,7 @@ final class ProcessBlock {
      */
     private List<Row> rows(TextCache text, Frame f, Transcript.Process pr, int width) {
         IDrawSurface s = f.surface();
-        int w = stepW(width, pr.single());
+        int w = stepW(width);
         int secsW = 0;
         for (Transcript.Step st : pr.steps()) secsW = Math.max(secsW, s.textWidth(st.secs()));
         secsW += secsW > 0 ? 6 : 0;
@@ -203,12 +208,9 @@ final class ProcessBlock {
         int cx = lane.left();
         lane.head(f, p, y);
         y += p.labelH();
-        if (p.p.single()) {
-            steps(f, p, lane, cx, y, true);
-            return;
-        }
+        seen.put(p.p.key(), new Seen(p, y, f.now()));
         head(f, p, cx, y);
-        f.hit(lane.x(), y, lane.w(), HEAD_H, () -> toggle(p.p.key()));   // 收起那一行整行都能点
+        if (!p.p.steps().isEmpty()) f.hit(lane.x(), y, lane.w(), HEAD_H, () -> toggle(p.p.key()));   // 收起那一行整行都能点
         if (p.bodyH > 0) {
             int top = y + HEAD_H;
             f.pushClip(cx, top, p.width, p.bodyH);
@@ -223,8 +225,33 @@ final class ProcessBlock {
     }
 
     /**
+     * 上一帧还在、这一帧已经不在对话里的过程行(她开口了、被打断了):那一行在原地淡出,不硬切。接替它的气泡已经盖住的
+     * 那一截不画——她的话从左边长出来,把这一行推走,两行字不叠在一起。
+     *
+     * @param coveredTo 给一行的顶边与高,回答这一行从左起已经被这一帧的气泡盖到哪(没被盖就是它的左边或更左)
+     */
+    void drawGone(Frame f, Lane lane, java.util.function.IntBinaryOperator coveredTo) {
+        long now = f.now();
+        int fade = f.ms(Ease.T1);
+        // 还在对话里的:这一帧画了的留着(下一帧拿它比),没画的(滚出视野了)忘掉;不在对话里的:淡完了忘掉
+        seen.entrySet().removeIf(e -> present.contains(e.getKey()) ? e.getValue().at() != now : now - e.getValue().at() >= fade);
+        for (Map.Entry<String, Seen> e : seen.entrySet()) {
+            if (present.contains(e.getKey())) continue;
+            Seen gone = e.getValue();
+            int from = Math.max(lane.left(), coveredTo.applyAsInt(gone.y(), HEAD_H));
+            int right = lane.left() + gone.box().width;
+            if (from >= right) continue;
+            f.pushClip(from, gone.y(), right - from, HEAD_H);
+            f.surface().pushAlpha(1f - (now - gone.at()) / (float) fade);
+            head(f, gone.box(), lane.left(), gone.y());
+            f.surface().popAlpha();
+            f.popClip();
+        }
+    }
+
+    /**
      * 收起的那一行(原型的 tr-head):左边一枚状态图标(在跑是转圈、做完是火花),字(在跑的有高光扫过)、走动的时间,
-     * 右边一个箭头(收起朝右,点开朝下)。悬停时这一串一层淡底。
+     * 右边一个箭头(收起朝右,点开朝下)。悬停时这一串一层淡底。一步都还没有时没有箭头,也没有悬停的底——没有可点开的。
      */
     private void head(Frame f, Box p, int cx, int y) {
         IDrawSurface s = f.surface();
@@ -242,7 +269,8 @@ final class ProcessBlock {
         String lab = TextClip.fit(s, h.live() ? liveText : h.label(), room);
         int chevX = tx + s.textWidth(lab) + clockW + 4;
         int contentW = chevX + 10 + 5 - cx;
-        float hv = f.anim("process:head:" + key, f.over(cx, y, contentW, HEAD_H) ? 1f : 0f, Ease.T1, Tween.Curve.SHEET);
+        boolean foldable = !p.p.steps().isEmpty();
+        float hv = f.anim("process:head:" + key, foldable && f.over(cx, y, contentW, HEAD_H) ? 1f : 0f, Ease.T1, Tween.Curve.SHEET);
         if (hv > 0.01f) s.roundRect(cx, y, contentW, HEAD_H, 3f, PanelPalette.fade(pal.text(), 0.06f * hv), 0, 0f);
         int iconY = y + (HEAD_H - 10) / 2;
         // 图标一枚枚轮流:进场淡入、弹簧放大,退场反着走(.tr-ic>*)
@@ -272,7 +300,7 @@ final class ProcessBlock {
             s.popAlpha();
         }
         if (!h.clock().isEmpty()) s.drawText(h.clock(), tx + s.textWidth(lab) + 4, ty, pal.text3(), false);
-        s.drawIcon("right", chevX, iconY, 10, pal.text3(), 90f * p.open);
+        if (foldable) s.drawIcon("right", chevX, iconY, 10, pal.text3(), 90f * p.open);
     }
 
     /** 一段字,一道高光从左扫到右:每个字在 {@code base} 与 {@code hi} 之间按离高光多远取色。 */
@@ -301,8 +329,8 @@ final class ProcessBlock {
 
     /** 步骤区里的各步,{@code top} 是第一步的顶边。点一次调用翻它的回执,整行都算。 */
     private void steps(Frame f, Box p, Lane lane, int cx, int top, boolean clickable) {
-        int sx = cx + stepX(p.p.single());
-        int sw = stepW(p.width, p.p.single());
+        int sx = cx + STEP_X;
+        int sw = stepW(p.width);
         for (Row r : p.rows) {
             step(f, r, sx, top + r.y, sw);
             if (clickable && r.detailKey != null) f.hit(lane.x(), top + r.y, lane.w(), STEP_H, () -> toggle(r.detailKey));

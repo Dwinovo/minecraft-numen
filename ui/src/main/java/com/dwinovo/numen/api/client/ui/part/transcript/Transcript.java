@@ -91,12 +91,13 @@ public final class Transcript {
     public record Step(String id, boolean call, String text, String secs, boolean running, boolean failed, String receipt) {}
 
     /**
-     * 她连着的思考与调用。只有一次调用、没有思考({@code single})时没有收起的那一行,画出来就是那一步。
+     * 她连着的思考与调用:收起是一行,点开是每一步。她还在等模型、一步都没有时,只有那一行,点不开。
      *
-     * @param key  这段过程的标识:开合与各层过渡按它记
-     * @param head 收起的那一行;{@code single} 时是 null
+     * @param key   这段过程的标识:开合与各层过渡按它记
+     * @param head  收起的那一行
+     * @param entry 它接在会话记录的第几条后面:按那一条到的时刻飞入;不飞是 -1
      */
-    public record Process(Speaker speaker, String key, boolean single, Head head, List<Step> steps, int entry) implements Block {}
+    public record Process(Speaker speaker, String key, Head head, List<Step> steps, int entry) implements Block {}
 
     /** 居中的一句提示(换了人设、整理过记忆、定时到点)。 */
     public record Notice(String text) implements Block {}
@@ -525,6 +526,14 @@ public final class Transcript {
             }
             cy += b.height + gapAfter(i);
         }
+        // 刚离场的过程行在原地淡出;这一帧的气泡盖住它的那一截不画
+        processes.drawGone(f, lane, (top, height) -> {
+            int to = x;
+            for (BubbleBlock.Box bubble : drawn) {
+                if (bubble.y < top + height && bubble.y + bubble.h > top) to = Math.max(to, bubble.x + bubble.w);
+            }
+            return to;
+        });
         f.popClip();
 
         boolean overBody = f.mouseX() >= x && f.mouseX() < barX() + Lane.SB_W && f.mouseY() >= y && f.mouseY() < y + h;

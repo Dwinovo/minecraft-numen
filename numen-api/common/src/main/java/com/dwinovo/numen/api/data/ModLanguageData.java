@@ -352,7 +352,6 @@ public final class ModLanguageData {
         public static final String SCHEDULE_DELETE_WARNING = "numen.schedule.delete_warning";
         public static final String CHAT_SCHEDULED = "numen.chat.scheduled";
         /** 她干活的过程那一行:干完了(有调用 / 只有思考)、一步用了几秒,点开一次调用看的两小段。 */
-        public static final String CHAT_PROCESS_STEP = "numen.chat.process_step";
         public static final String CHAT_PROCESS_STEPS = "numen.chat.process_steps";
         public static final String CHAT_PROCESS_THOUGHT = "numen.chat.process_thought";
         public static final String CHAT_PROCESS_SECS = "numen.chat.process_secs";
@@ -1412,7 +1411,6 @@ public final class ModLanguageData {
         adder.add(Keys.SCHEDULE_DELETE_TITLE, "Delete this schedule?");
         adder.add(Keys.SCHEDULE_DELETE_WARNING, "She stops hearing it; what she already heard stays in the chat.");
         adder.add(Keys.CHAT_SCHEDULED, "Scheduled");
-        adder.add(Keys.CHAT_PROCESS_STEP, "1 step");
         adder.add(Keys.CHAT_PROCESS_STEPS, "%s steps");
         adder.add(Keys.CHAT_PROCESS_THOUGHT, "Thought");
         adder.add(Keys.CHAT_PROCESS_SECS, "%ss");
@@ -2217,7 +2215,6 @@ public final class ModLanguageData {
         adder.add(Keys.SCHEDULE_DELETE_TITLE, "删掉这条定时?");
         adder.add(Keys.SCHEDULE_DELETE_WARNING, "她不会再听到它;已经听到的还留在聊天里。");
         adder.add(Keys.CHAT_SCHEDULED, "定时");
-        adder.add(Keys.CHAT_PROCESS_STEP, "1 步");
         adder.add(Keys.CHAT_PROCESS_STEPS, "%s 步");
         adder.add(Keys.CHAT_PROCESS_THOUGHT, "思考过");
         adder.add(Keys.CHAT_PROCESS_SECS, "%s 秒");

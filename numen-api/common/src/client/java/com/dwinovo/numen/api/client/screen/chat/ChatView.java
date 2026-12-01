@@ -268,20 +268,30 @@ public final class ChatView {
     /** 一次翻译的手头:输出、她攒着的这一段过程与它的主人。 */
     private static final class Feed {
         final List<Transcript.Block> out = new ArrayList<>();
-        /** 她连着的思考和工具调用,中间没开口说话:收口时合成一块过程。 */
+        /** 她连着的思考、工具调用和等模型的间隙,中间没开口说话:收口时合成一块过程。 */
         final List<ProcessLine.Step> process = new ArrayList<>();
         UUID processWho;
-        int processEntry = -1;
+        /** 这段过程接在第几条记录后面(它按那一条到的时刻飞入,标识也按它认);最前面是 -1。 */
+        int processAfter = -1;
+        /** 那一条记录的时刻:这段过程从它算起(她从那时起就在等模型);没有时刻是 0。 */
+        long processSince;
+        /** 接在同一条记录后面的过程各是第几段(同一轮里被她的话、卡隔开的)。 */
+        final Map<String, Integer> processSeq = new HashMap<>();
         /** 每只她最近那条清单消息在 {@code out} 里的位置与那份计划:同一份计划改了状态就换掉那一块。 */
         final Map<UUID, Integer> planAt = new HashMap<>();
         final Map<UUID, List<TodoTool.Item>> plan = new HashMap<>();
         final Map<UUID, Transcript.Speaker> speakers = new HashMap<>();
     }
 
-    private static void addStep(Feed f, UUID who, int entry, ProcessLine.Step p) {
+    /**
+     * @param after 这一步若是一段新过程的头一步,这段过程接在第几条记录后面
+     * @param since 那一条记录的时刻
+     */
+    private static void addStep(Feed f, UUID who, int after, long since, ProcessLine.Step p) {
         if (f.process.isEmpty()) {
             f.processWho = who;
-            f.processEntry = entry;
+            f.processAfter = after;
+            f.processSince = since;
         }
         f.process.add(p);
     }
@@ -361,10 +371,13 @@ public final class ChatView {
                     // 换了一只:前一只攒着的过程先收口,两只的活不折进同一行
                     if (!who.equals(f.processWho)) flushProcess(f, now);
                     AssistantTurn turn = a.turn();
+                    // 这一轮起头的过程接在上一条记录后面(她等模型时那一行已经摆在那里了,是同一块);
+                    // 这一轮自己先出了东西(她的话、卡)之后才起头的,接在这一条后面
+                    int outBefore = out.size();
                     // 思考在说话之前;它和前后的工具调用同属"她在干活",并进同一段过程
                     String reasoned = turn.reasoning();
                     if (reasoned != null && !reasoned.isBlank()) {
-                        addStep(f, who, msgIndex, ProcessLine.Step.thought(reasoned, prevTs, entry.ts()));
+                        addStep(f, who, msgIndex - 1, prevTs, ProcessLine.Step.thought(reasoned, prevTs, entry.ts()));
                     }
                     String spoken = ChatDisplayModes.current().assistantText(turn.content());
                     if (!spoken.isBlank()) {
@@ -372,7 +385,9 @@ public final class ChatView {
                         out.add(herBubble(f, who, rich(spoken, false), msgIndex, spoken));
                     }
                     for (LlmToolCall tc : turn.toolCalls()) {
-                        addStep(f, who, msgIndex, ProcessLine.Step.call(tc, entry.ts(), resultAt.getOrDefault(tc.id(), 0L),
+                        boolean fresh = out.size() > outBefore;
+                        addStep(f, who, fresh ? msgIndex : msgIndex - 1, fresh ? entry.ts() : prevTs,
+                                ProcessLine.Step.call(tc, entry.ts(), resultAt.getOrDefault(tc.id(), 0L),
                                 !done.contains(tc.id()), failed.contains(tc.id()), results.get(tc.id())));
                         // 这次调用写下的计划是她的一条清单消息,画在这次调用之后
                         List<TodoTool.Item> plan = PlanChecklist.of(tc, results.get(tc.id()));
@@ -407,11 +422,17 @@ public final class ChatView {
             if (lp == null || !java.util.Objects.equals(lp.conversation(), tag)) continue;
             if (!her.equals(f.processWho)) flushProcess(f, now);
             // 在飞的思考流接在她这段过程末尾;回合落库后由落库的那段接管,永不双份。
+            // 模型还一个字没回(话刚发出去、一次调用刚做完):她在等,这段过程照样活着,从上一条记录的时刻算起
             String liveReasoning = lp.liveReasoning();
-            if (!liveReasoning.isBlank()) addStep(f, her, -1, ProcessLine.Step.liveThought(liveReasoning, lastTs));
-            // 在飞的回复,一个字一个字露出来
             Live l = live.get(her);
-            if (l != null && (!l.shown.isEmpty() || l.caret)) {
+            boolean speaking = l != null && (!l.shown.isEmpty() || l.caret);
+            if (!liveReasoning.isBlank()) {
+                addStep(f, her, source.size() - 1, lastTs, ProcessLine.Step.liveThought(liveReasoning, lastTs));
+            } else if (!speaking && lp.status().phase() == com.dwinovo.numen.api.agent.loop.Phase.MODEL) {
+                addStep(f, her, source.size() - 1, lastTs, ProcessLine.Step.awaiting(lastTs));
+            }
+            // 在飞的回复,一个字一个字露出来
+            if (speaking) {
                 flushProcess(f, now);
                 // 光标是接在解析完的正文后面的一小段字:没写完的 Markdown 记号照字面显示,写完才变样式
                 Doc typing = l.caret ? rich(l.shown, false).withTail("_") : rich(l.shown, false);
@@ -530,39 +551,43 @@ public final class ChatView {
     }
 
     /**
-     * 收口她这一段过程(连着的思考和工具调用,中间没开口):合成一块。过程是旁白不是话,一轮干活在对话里只占安静的一行,
-     * 点开才是每一步;只有一次调用、没有思考时不包这一层,那一块就是调用本身。
+     * 收口她这一段过程(连着的思考、工具调用和等模型的间隙,中间没开口):合成一块。过程是旁白不是话,一轮干活在对话里只占安静的
+     * 一行,点开才是每一步。等模型的那一步没有内容,不进步骤线——它只让这一行活着。
      */
     private void flushProcess(Feed f, long now) {
         if (f.process.isEmpty()) return;
         List<ProcessLine.Step> steps = f.process;
-        boolean single = ProcessLine.single(steps);
         List<Transcript.Step> rows = new ArrayList<>(steps.size());
         for (ProcessLine.Step s : steps) {
+            if (s.awaiting()) continue;
             rows.add(s.isCall()
                     ? new Transcript.Step(s.call().id(), true, toolLine(s.call()), secsOf(s, now), s.running(), s.failed(), s.receipt())
                     : new Transcript.Step(null, false, s.thought().stripTrailing(), secsOf(s, now), s.running(), false, null));
         }
-        f.out.add(new Transcript.Process(speaker(f, f.processWho),
-                single ? "call#" + steps.get(0).call().id() : "proc#" + f.processWho + "#" + f.processEntry, single,
-                single ? null : head(steps, now), rows, f.processEntry));
+        // 标识按"她、接在第几条记录后面"认:从等模型到第一步落库是同一块,开合与过渡都不断
+        String key = "proc#" + f.processWho + "#" + f.processAfter;
+        int nth = f.processSeq.merge(key, 1, Integer::sum);
+        f.out.add(new Transcript.Process(speaker(f, f.processWho), nth == 1 ? key : key + "#" + nth,
+                head(f.processSince, steps, now), rows, f.processAfter));
         f.process.clear();
         f.processWho = null;
-        f.processEntry = -1;
+        f.processAfter = -1;
+        f.processSince = 0;
     }
 
     /**
-     * 收起那一行写什么。在想:"思考中"、已用的时间;在跑一次调用:这次调用读作的那一句、已用的时间;收了:有调用是"N 步"
-     * (没有调用是"思考过")加整段用的时间,最后一步失败是失败色。时间是整段从第一步开始算起的,写成 分:秒。
+     * 收起那一行写什么。在想或在等模型:"思考中"、已用的时间;在跑一次调用:这次调用读作的那一句、已用的时间;
+     * 收了:只有一次调用就是那一句(不点开也看得出她做了什么),几次调用是"N 步",没有调用是"思考过",后面是整段用的时间;
+     * 最后一步失败是失败色。时间从这段过程开始({@code since}:她开始等模型的那一刻)算起,写成 分:秒。
      */
-    private Transcript.Head head(List<ProcessLine.Step> steps, long now) {
+    private Transcript.Head head(long since, List<ProcessLine.Step> steps, long now) {
         ProcessLine.Step current = ProcessLine.current(steps);
-        String clock = steps.get(0).start() > 0 ? clock(ProcessLine.totalMillis(steps, now)) : "";
+        String clock = since > 0 ? clock(ProcessLine.totalMillis(since, steps, now)) : "";
         if (current == null) {
-            long calls = steps.stream().filter(ProcessLine.Step::isCall).count();
-            String lab = calls == 0 ? I18n.get(ModLanguageData.Keys.CHAT_PROCESS_THOUGHT)
-                    : calls == 1 ? I18n.get(ModLanguageData.Keys.CHAT_PROCESS_STEP)
-                    : I18n.get(ModLanguageData.Keys.CHAT_PROCESS_STEPS, calls);
+            List<ProcessLine.Step> calls = ProcessLine.calls(steps);
+            String lab = calls.isEmpty() ? I18n.get(ModLanguageData.Keys.CHAT_PROCESS_THOUGHT)
+                    : calls.size() == 1 ? toolLine(calls.get(0).call())
+                    : I18n.get(ModLanguageData.Keys.CHAT_PROCESS_STEPS, calls.size());
             return new Transcript.Head(lab, false, clock, ProcessLine.lastFailed(steps));
         }
         return new Transcript.Head(current.isCall() ? toolLine(current.call()) : I18n.get("numen.chat.reasoning_now"), true, clock,
