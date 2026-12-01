@@ -24,6 +24,7 @@ public class CommonClass {
         registerBundledContent(Services.platform().modResource(Constants.MOD_ID, "numen"));
         wireTaskMachine();
         wireRegistrationChanges();
+        com.dwinovo.numen.api.database.WorldDatabase.register();
         com.dwinovo.numen.api.seat.ServerSeats.register();
     }
 

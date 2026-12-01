@@ -60,6 +60,11 @@ public final class Homes {
         return host != null && host.equals(player);
     }
 
+    /** 世界存档里 Numen 的目录:世界的数据库({@code numen.db})在它下面。 */
+    public Path world() {
+        return world;
+    }
+
     /** 她的家。 */
     public Home companion(UUID companion) {
         return home(world.resolve(COMPANIONS).resolve(companion.toString()), "companion/" + companion);
