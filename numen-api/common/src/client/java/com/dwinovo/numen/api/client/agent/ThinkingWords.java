@@ -6,7 +6,7 @@ import com.dwinovo.numen.api.data.ModLanguageData.Keys;
 import net.minecraft.client.resources.language.I18n;
 
 /**
- * 思考的一档({@link ThinkingPlan.Step})翻成当前语言的话,界面里说"哪一档"的唯一一处:档案表单的下拉与每档的说明、
+ * 思考的一档({@link ThinkingPlan.Step})翻成当前语言的话,界面里说"哪一档"的唯一一处:档案表单里那排点旁边的名字与说明、
  * 档案名后面标的档位(资料面板、设置里的档案列表、选档案的地方)。
  */
 public final class ThinkingWords {
@@ -26,7 +26,7 @@ public final class ThinkingWords {
         });
     }
 
-    /** 一档右边的说明:这一档实际会发什么。 */
+    /** 一档的说明:这一档实际会发什么。 */
     public static String note(ThinkingPlan.Wire wire) {
         return switch (wire.kind()) {
             case AUTO -> I18n.get(Keys.GUI_PROVIDERS_NOTE_AUTO);

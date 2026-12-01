@@ -27,6 +27,7 @@ import com.dwinovo.numen.api.client.ui.widget.PickField;
 import com.dwinovo.numen.api.client.ui.widget.PickerBox;
 import com.dwinovo.numen.api.client.ui.widget.Reveal;
 import com.dwinovo.numen.api.client.ui.widget.ScrollBox;
+import com.dwinovo.numen.api.client.ui.widget.StepDots;
 import com.dwinovo.numen.api.client.ui.widget.TagRow;
 import com.dwinovo.numen.api.client.ui.widget.TextField;
 import com.dwinovo.numen.api.client.ui.widget.UiRoot;
@@ -261,16 +262,17 @@ public final class ProfileFormPanel {
             ry += NumenStyle.ROW_PITCH;
         }
 
-        // 思考:型号加档位合起来才是"一个模型",所以紧跟在型号下面。列哪几档、每档右边的说明都来自草稿解析出的思考计划——
-        // 请求体写的也是它,选得到的每一档都真会改变请求;计划里只有自动(型号不支持、手填的型号、这个端点发不出)时整栏不出。
+        // 思考:型号加档位合起来才是"一个模型",所以紧跟在型号下面。一排点,最左是自动、最右是这个型号的最高档;有哪几档、
+        // 每档的说明都来自草稿解析出的思考计划——请求体写的也是它,选得到的每一档都真会改变请求;计划里只有自动
+        // (型号不支持、手填的型号、这个端点发不出)时整栏不出。
         ClientLibraries.Preview preview = answer.preview();
         if (preview != null && preview.steps().size() > 1) {
             ThinkingPlan plan = preview.plan();
             ry = label(x, ry, ModLanguageData.Keys.GUI_PROVIDERS_THINKING);
-            Dropdown thinking = ui.add(new Dropdown(plan.steps().stream().map(ThinkingWords::label).toList(),
+            StepDots thinking = ui.add(new StepDots(
+                    plan.steps().stream().map(s -> new StepDots.Step(ThinkingWords.label(s), ThinkingWords.note(s.wire()))).toList(),
                     plan.steps().indexOf(plan.stepFor(draft.thinking)),
-                    i -> draft.thinking = plan.steps().get(i).level())
-                    .details(plan.steps().stream().map(s -> ThinkingWords.note(s.wire())).toList()));
+                    i -> draft.thinking = plan.steps().get(i).level()));
             thinking.setBounds(x, ry, w, NumenStyle.CONTROL_H);
             ry += NumenStyle.ROW_PITCH;
         }
@@ -413,6 +415,14 @@ public final class ProfileFormPanel {
         if (fixedUi.mouseClicked(mx, my, button)) return true;
         // 视口外的行控件虽被裁掉,坐标上仍在——点击按可视区域裁决。
         return scroll.inside(my) && ui.mouseClicked(mx, my, button);
+    }
+
+    public boolean mouseDragged(double mx, double my, double dx, double dy) {
+        return ui.mouseDragged(mx, my, dx, dy);   // 思考那排点按住拖
+    }
+
+    public boolean mouseReleased(double mx, double my, int button) {
+        return ui.mouseReleased(mx, my, button);
     }
 
     public boolean mouseScrolled(double mx, double my, double delta) {
