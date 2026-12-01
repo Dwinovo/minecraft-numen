@@ -2,7 +2,6 @@ package com.dwinovo.numen.api.seat;
 
 import com.dwinovo.numen.api.Constants;
 import com.dwinovo.numen.api.agent.memory.NoteBook;
-import com.dwinovo.numen.api.talk.Spoken;
 import com.dwinovo.numen.api.task.Schedule;
 import com.dwinovo.numen.api.sdk.ClientContext;
 import com.dwinovo.numen.api.sdk.Dispatcher;
@@ -198,11 +197,10 @@ public final class SeatClient {
                 o.get("generation").getAsLong(), SeatState.fromJson(o)));
     }
 
-    /** 她要说的话,服务端在 {@code spoken} 说的地方、对那一位说出来。 */
-    public CompletableFuture<Void> say(UUID companion, String text, Spoken spoken) {
+    /** 她直接说出口的话,服务端在她主人的聊天栏里说出来。 */
+    public CompletableFuture<Void> say(UUID companion, String text) {
         JsonObject extra = new JsonObject();
         extra.addProperty("text", text);
-        extra.add("spoken", spoken.toJson());
         return call(SeatMethods.SAY, companion, extra).thenApply(o -> null);
     }
 
@@ -413,15 +411,11 @@ public final class SeatClient {
     /**
      * 翻一页她的对话记录(她的主人能翻)。
      *
-     * @param companion 单聊翻的是谁;翻群({@code tag} 非空)时不看它,可以是 {@code null}
-     * @param tag    群的会话印;{@code null} 是单聊
+     * @param companion 翻的是谁的记录
      * @param cursor 上一页带回来的游标;最新一页是空串
      */
-    public CompletableFuture<History.Page> page(UUID companion, String tag, String cursor, int limit) {
+    public CompletableFuture<History.Page> page(UUID companion, String cursor, int limit) {
         JsonObject extra = new JsonObject();
-        if (tag != null) {
-            extra.addProperty("tag", tag);
-        }
         extra.addProperty("cursor", cursor);
         extra.addProperty("limit", limit);
         return call(SeatMethods.CONVERSATION_PAGE, companion, extra).thenApply(History.Page::fromJson);

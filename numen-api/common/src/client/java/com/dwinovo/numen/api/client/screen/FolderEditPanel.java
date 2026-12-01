@@ -3,8 +3,10 @@ package com.dwinovo.numen.api.client.screen;
 import com.dwinovo.numen.api.agent.conversation.Conversation;
 import com.dwinovo.numen.api.client.agent.ChatFolders;
 import com.dwinovo.numen.api.client.agent.Conversations;
+import java.util.UUID;
 import com.dwinovo.numen.api.client.agent.NumenRoster;
-import com.dwinovo.numen.api.client.skin.ConversationFaces;
+import com.dwinovo.numen.api.client.agent.KnownSkins;
+import com.dwinovo.numen.api.client.skin.CompanionFace;
 import com.dwinovo.numen.api.client.ui.Anim;
 import com.dwinovo.numen.api.client.ui.NumenStyle;
 import com.dwinovo.numen.api.client.ui.NumenTheme;
@@ -160,9 +162,10 @@ public final class FolderEditPanel extends ModalCard {
             int fx = tx + (TILE_W - FACE) / 2, fy = ty + 2;
             int border = on ? c.accent() : hot == i ? NumenStyle.hoverBrighten(c.inputBorder()) : c.inputBorder();
             NumenStyle.box(s, fx - 2, fy - 2, FACE + 4, FACE + 4, c.inputBg(), border);
-            ConversationFaces.draw(s.graphics(), conv, fx, fy, FACE);
+            UUID her = Conversations.instance().soloOf(conv);
+            CompanionFace.draw(s.graphics(), her, KnownSkins.of(her), fx, fy, FACE);
             if (on) {
-                // 勾上的右上角一小块强调色,和邀请卡同一个记号
+                // 勾上的右上角一小块强调色,勾选的记号
                 s.fillRect(fx + FACE - 5, fy - 3, 7, 7, c.accent());
             }
             String shown = TextClip.fit(s, conv.displayName(NumenRoster.instance()::name), TILE_W);

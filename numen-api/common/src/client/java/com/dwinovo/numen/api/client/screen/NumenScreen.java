@@ -64,9 +64,9 @@ public final class NumenScreen extends Screen {
 
     /**
      * 面板的页此刻对着什么(Telegram 没有页签):CHAT 是对话;ITEMS 是点抬头名字从右边滑进来的资料页
-     * (背包、体征);MEMBERS 是群资料页。滑入滑出都有过渡,见 overlayT。设置不在这里:它是盖在页上的窗口(见 SettingsWindow)。
+     * (背包、体征)。滑入滑出都有过渡,见 overlayT。设置不在这里:它是盖在页上的窗口(见 SettingsWindow)。
      */
-    private enum Tab { CHAT, ITEMS, MEMBERS }
+    private enum Tab { CHAT, ITEMS }
 
     // ---- layout ----
     // 面板的大小与位置由 PanelFrame 按 Numen 自己的缩放算(见 init);下面只是各页内部的版面常量。
@@ -134,10 +134,6 @@ public final class NumenScreen extends Screen {
 
     private HeaderStatus headerStatus(UUID her, long now) {
         if (conv == null) return null;
-        if (her == null) {
-            return new HeaderStatus("members", I18n.get(ModLanguageData.Keys.HEADER_MEMBERS,
-                    Conversations.instance().membersAlive(conv).size()));
-        }
         var outside = NumenRoster.instance().outside(her);
         if (outside.server()) {
             return new HeaderStatus("removed", I18n.get(ModLanguageData.Keys.HEADER_REMOVED, outside.reason()));
@@ -201,20 +197,12 @@ public final class NumenScreen extends Screen {
 
     /**
      * 面板对着的会话(左栏切换就地换);null = 空面板(没同伴,或只开设置页)。
-     * 就他俩时它就是那只同伴本身,见 {@link #solo()}——面板没有第二个"当前是谁"。
+     * 它就是跟那只同伴的私聊,见 {@link #solo()}——面板没有第二个"当前是谁"。
      */
     private Conversation conv;
     private Tab tab = Tab.CHAT;
     /** 盖在对话上的那页(资料或设置)滑进来多少像素(0 = 全在外面,panelW = 全进来);按趋近走。 */
     private float overlayT;
-    /** 正在滑的是哪页;收回去的过程中 tab 已经是 CHAT,它记着该往哪边收。 */
-    private Tab overlayKind = Tab.ITEMS;
-    /**
-     * 滑着的那页底下垫的是哪页:平时是对话;从群资料页点人开她的资料时是群资料页——
-     * Telegram 一层层推进去,← 一层层退出来。
-     */
-    private Tab baseTab = Tab.CHAT;
-    private MembersPage membersPage;
     private final com.dwinovo.numen.api.client.ui.Tween overlayTw = new com.dwinovo.numen.api.client.ui.Tween(0f);
 
 
@@ -231,7 +219,7 @@ public final class NumenScreen extends Screen {
     /** 召唤页上点"+"开的选皮肤卡:选定进召唤页的草稿,收卡回到召唤页。 */
     private SkinPickerPanel summonSkinPanel;
     /**
-     * 模态卡的槽:召唤、编辑同伴、改会话名、邀请、分组同一时刻只开一张,当前 tab 内容照常渲染作背景。
+     * 模态卡的槽:召唤、编辑同伴、分组同一时刻只开一张,当前 tab 内容照常渲染作背景。
      * 关卡时卡还留在槽里画完淡出({@link #cardBox}),淡没了才拆;这期间背景仍被挡着、卡也不接事件。
      */
     private ModalCard modalCard;
@@ -240,9 +228,7 @@ public final class NumenScreen extends Screen {
             new com.dwinovo.numen.api.client.ui.widget.DialogBox();
     /** 选皮肤卡(NumenUI):从编辑页的皮肤格点开,见 SkinPickerPanel。 */
     private SkinPickerPanel skinPanel;
-    private ConversationEditPanel convEditPanel;
-    private InvitePanel invitePanel;
-    /** 屏幕级浮层根:承载遣散/解散的确认卡;浮层在场时背景全屏蔽。 */
+    /** 屏幕级浮层根:承载遣散的确认卡;浮层在场时背景全屏蔽。 */
     private final com.dwinovo.numen.api.client.ui.widget.UiRoot overlayUi =
             new com.dwinovo.numen.api.client.ui.widget.UiRoot();
     private final com.dwinovo.numen.api.client.ui.widget.ConfirmDialog dismissDialog =
@@ -420,7 +406,7 @@ public final class NumenScreen extends Screen {
     /** Switch the panel to another conversation in place (left-rail click) — no reopen. */
     private void switchTo(Conversation c) {
         if (sameAs(c, conv)) {
-            conv = c;   // 同一个会话也换成最新的那份——成员表、名字可能刚变
+            conv = c;   // 同一个会话也换成最新的那份
             SelectedCompanion.set(c);
             return;
         }
@@ -430,7 +416,7 @@ public final class NumenScreen extends Screen {
     }
 
     /**
-     * 面板对着的会话没了(遣散了就他俩的那只、解散了它):跳到另一个会话,没有就回空面板。它的草稿随它去,不再存。
+     * 面板对着的会话没了(遣散了那一只):跳到另一个会话,没有就回空面板。它的草稿随它去,不再存。
      */
     private void leave(Conversation gone) {
         show(firstOther(gone));
@@ -446,7 +432,7 @@ public final class NumenScreen extends Screen {
         inputBar = null;
         savedInput = c == null ? "" : Conversations.instance().draft(c);
         savedQuote = null;   // 引用是对着原来那个会话里的话,不跟过去
-        if (tab == Tab.ITEMS || tab == Tab.MEMBERS) selectTab(Tab.CHAT);   // 换了会话,资料页收起(Telegram 也这样)
+        if (tab == Tab.ITEMS) selectTab(Tab.CHAT);   // 换了会话,资料页收起(Telegram 也这样)
         chatView.reset();
         rebuild();
         if (tab == Tab.ITEMS && solo() != null) requestInventory();
@@ -456,20 +442,17 @@ public final class NumenScreen extends Screen {
         return a == null ? b == null : b != null && a.id().equals(b.id());
     }
 
-    /**
-     * 就他俩时是她;落过盘的会话没有单一的主,null——那时背包、用量、目标行、人设、遣散这些
-     * 同伴专属的东西没有主,不画。判据在 {@link Conversations#soloOf}。
-     */
+    /** 面板对着的那一只:背包、用量、目标行、人设、遣散这些同伴专属的东西都落在她身上;空面板是 null。 */
     private UUID solo() {
         return conv == null ? null : Conversations.instance().soloOf(conv);
     }
 
-    /** 抬头上的名字:主人起的,或拼成员名。 */
+    /** 抬头上的名字:她的名字。 */
     private String name() {
         return conv == null ? null : conv.displayName(NumenRoster.instance()::name);
     }
 
-    /** 就他俩那只的大脑;会话没有单一的主时 null。 */
+    /** 她的大脑;空面板时 null。 */
     private CompanionView loop() {
         UUID her = solo();
         return her == null ? null : ClientCompanions.getOrCreate(her);
@@ -547,7 +530,7 @@ public final class NumenScreen extends Screen {
         this.top = frame.y();
         this.panelW = frame.w();
         this.panelH = frame.h();
-        overlayT = tab == baseTab ? 0f : panelW;   // 开屏就在哪页就摆在哪,不从外面滑
+        overlayT = tab == Tab.CHAT ? 0f : panelW;   // 开屏就在哪页就摆在哪,不从外面滑
         overlayTw.snap(overlayT);
         rebuild();
     }
@@ -576,7 +559,7 @@ public final class NumenScreen extends Screen {
             if (cardBox.shown()) buildCard();
             return;
         }
-        if (tab == Tab.CHAT && conv != null) buildChatWidgets();   // 资料页、群资料页没有控件
+        if (tab == Tab.CHAT && conv != null) buildChatWidgets();   // 资料页没有控件
         if (settings.open()) settings.rebuilt();   // 窗口里的页跟着重搭自己的真输入框
         // 搜索框在接字,或者上面盖着设置窗口:输入框别抢键盘
         if ((searchActive || settings.open()) && inputBar != null) inputBar.setFocused(false);
@@ -670,39 +653,11 @@ public final class NumenScreen extends Screen {
         return summonSkinPanel;
     }
 
-    private ConversationEditPanel convEditPanel() {
-        if (convEditPanel == null) {
-            convEditPanel = new ConversationEditPanel(new ConvEditHost());
-        }
-        return convEditPanel;
-    }
-
-    private InvitePanel invitePanel() {
-        if (invitePanel == null) {
-            invitePanel = new InvitePanel(new InviteHost());
-        }
-        return invitePanel;
-    }
-
-    /** 铅笔:开卡。作用在左栏选中的那一格——就他俩时改她,落过盘的会话改名。 */
-    private void openEditCard() {
-        if (solo() != null) {
-            editCompanion(solo());
-        } else {
-            openCard(convEditPanel());
-        }
-    }
-
     /** 编辑这一只(抬头菜单、资料页的编辑块都走这里)。 */
     private void editCompanion(UUID who) {
         editTarget = who;
         summon.edit(who);
         summonOpen = true;
-    }
-
-    /** 「＋」:邀请卡。勾完就进去——请进来的那个会话成为面板对着的。 */
-    private void openInvite() {
-        openCard(invitePanel());
     }
 
     /** 模态卡只有一个槽:开哪张都是同一套暗幕、居中、出没、Esc 收卡。 */
@@ -844,41 +799,12 @@ public final class NumenScreen extends Screen {
         }
     }
 
-    /** 邀请卡的宿主面:请进来的人拉进会话,然后面板对着它。 */
-    private final class InviteHost implements InvitePanel.Host {
-        @Override public Conversation conversation() { return conv; }
-
-        @Override public void onInvite(List<UUID> picked) {
-            Conversation c = conv;
-            for (UUID u : picked) c = Conversations.instance().pullIn(c, u);
-            closeCard();
-            switchTo(c);
-        }
-
-        @Override public void onClose() {
-            closeCard();
-        }
-    }
-
     private void buildCard() {
         modalCard.build(modalCardX(), modalCardY(), modalCardW(), modalCardBottom() - modalCardY(),
                 top + panelH - 2);
     }
 
-    /** 会话编辑卡的宿主面:改名落库、关卡。 */
-    private final class ConvEditHost implements ConversationEditPanel.Host {
-        @Override public Conversation conversation() { return conv; }
-
-        @Override public void onSave(String name) {
-            conv = Conversations.instance().rename(conv, name);
-        }
-
-        @Override public void onClose() {
-            closeCard();
-        }
-    }
-
-    /** 编辑页与它的选皮肤卡对着哪只:抬头菜单开的是就他俩那只,资料页开的是页上那只(群成员也一样)。 */
+    /** 编辑页与它的选皮肤卡对着哪只:抬头菜单开的是面板对着的那只,资料页开的是页上那只。 */
     private UUID editTarget;
 
     /** 选皮肤卡的宿主面:对着编辑页正在改的那只,关卡。 */
@@ -894,7 +820,7 @@ public final class NumenScreen extends Screen {
         }
     }
 
-    // ---- modal cards(召唤/编辑/改名/邀请/分组): 居中卡 + 暗幕,当前 tab 内容照常渲染作背景 ----
+    // ---- modal cards(召唤/编辑/分组): 居中卡 + 暗幕,当前 tab 内容照常渲染作背景 ----
     private int modalCardH() { return modalCard.height(); }
     private int modalCardW() { return Math.min(modalCard.width(), panelW - 24); }
     private int modalCardX() { return left + (panelW - modalCardW()) / 2; }
@@ -973,24 +899,6 @@ public final class NumenScreen extends Screen {
         }
     }
 
-    /** 解散确认:记录留在成员各自的日志里,所以副文本说的是"不会丢",不是"无法撤销"。 */
-    private void openDissolveConfirm(Conversation target) {
-        dismissDialog.open(overlayUi, railX, top, panelW, panelH,
-                I18n.get(ModLanguageData.Keys.CONVO_DISSOLVE_TITLE,
-                        target.displayName(NumenRoster.instance()::name)),
-                I18n.get(ModLanguageData.Keys.CONVO_DISSOLVE_WARNING),
-                I18n.get(ModLanguageData.Keys.GUI_SETTINGS_CANCEL), I18n.get(ModLanguageData.Keys.CONVO_DISSOLVE),
-                () -> {
-                    Conversations.instance().dissolve(target);
-                    if (sameAs(target, conv)) {   // 解散的是当前这个:跳到另一个会话/回空屏
-                        leave(target);
-                        return;
-                    }
-                    rebuild();
-                });
-        rebuild();
-    }
-
     /**
      * 抬头下面的正文:对话永远在底下;资料页从右、设置页从左滑进来盖住它(Telegram 在窄窗口下就是
      * 这样整页滑),滑的过程裁在正文区里。滑到位之前不接鼠标——mouseClickedInner 按 tab 路由,
@@ -998,21 +906,20 @@ public final class NumenScreen extends Screen {
      */
     private void renderOverlayPage(GuiGraphics g, int mouseX, int mouseY) {
         long now = System.currentTimeMillis();
-        overlayTw.to(tab == baseTab ? 0f : panelW, com.dwinovo.numen.api.client.data.ClientPrefs.motion(com.dwinovo.numen.api.client.ui.Ease.T3), now);
+        overlayTw.to(tab == Tab.CHAT ? 0f : panelW, com.dwinovo.numen.api.client.data.ClientPrefs.motion(com.dwinovo.numen.api.client.ui.Ease.T3), now);
         overlayT = overlayTw.at(now);
         float away = summonT.at(now);
-        if ((tab == baseTab || overlayT < panelW - 0.5f) && away < 0.99f) {   // 整页盖住时,下面的对话不再画
+        if ((tab == Tab.CHAT || overlayT < panelW - 0.5f) && away < 0.99f) {   // 整页盖住时,下面的对话不再画
             // 被推走的对话往左退 30% 并淡出,与侧栏一起(原型的 .page.out-l)
             g.pose().pushPose();
             g.pose().translate(-0.3f * panelW * away, 0, 0);
             float before = com.dwinovo.numen.api.client.ui.mc.UiAlpha.push(1f - away);
-            if (baseTab == Tab.MEMBERS) renderMembers(g, mouseX, mouseY);
-            else if (conv != null) renderChat(g, mouseX, mouseY); else emptyHint(g, mouseX, mouseY);
+            if (conv != null) renderChat(g, mouseX, mouseY); else emptyHint(g, mouseX, mouseY);
             com.dwinovo.numen.api.client.ui.mc.UiAlpha.pop(before);
             g.pose().popPose();
         }
         if (overlayT <= 0.5f) return;
-        // 资料页和群资料从右边推进来,在抬头下面
+        // 资料页从右边推进来,在抬头下面
         int dx = Math.round(panelW - overlayT);
         int bodyTop = top + HEADER_H, bodyBottom = top + panelH - 3;
         int inset = 3;
@@ -1021,9 +928,7 @@ public final class NumenScreen extends Screen {
         g.pose().translate(dx, 0, Z_LAYER);   // 盖着的页在对话之上,见 Z_LAYER
         UiTheme t = UiTheme.current();
         g.fill(left + 3, bodyTop, left + panelW - 3, bodyBottom, palette().solid());   // 盖着的页是面板的不透明底色,盖住下面的对话
-        if (overlayKind == Tab.MEMBERS) {
-            renderMembers(g, mouseX - dx, mouseY);
-        } else if (profileOf != null) {
+        if (profileOf != null) {
             renderProfile(g, mouseX - dx, mouseY);
         }
         g.pose().popPose();
@@ -1100,7 +1005,7 @@ public final class NumenScreen extends Screen {
 
     /** 输入行的宿主回调面:发言闸门与可按性判据都在屏幕这边。 */
     private final class ChatBarHost implements com.dwinovo.numen.api.client.screen.chat.ChatInputBar.Host {
-        @Override public void onSend(String text) { submitChat(text); }
+        @Override public boolean onSend(String text) { return submitChat(text); }
 
         @Override public String lastSent() { return chatView.lastOwnText(); }
 
@@ -1124,10 +1029,6 @@ public final class NumenScreen extends Screen {
             return NumenScreen.this.loop();
         }
 
-        @Override public Conversation conversation() {
-            return conv;
-        }
-
         /** 只注册事件,不进 renderables——画面归 NumenUI。见 {@code McTextInput}。 */
 
 
@@ -1136,7 +1037,7 @@ public final class NumenScreen extends Screen {
             chatView.pinToBottom();
         }
 
-        /** /memory:翻到她的资料页,滚到记忆那一节。群里没有"她",给不了。 */
+        /** /memory:翻到她的资料页,滚到记忆那一节;空面板没有"她",给不了。 */
         @Override public boolean openPage(com.dwinovo.numen.api.client.command.PageCommand.Page page) {
             UUID her = solo();
             if (her == null) return false;
@@ -1184,22 +1085,16 @@ public final class NumenScreen extends Screen {
     private void selectTab(Tab t) {
         if (t == tab) return;
         tab = t;
-        baseTab = Tab.CHAT;   // 直接开关的页都垫在对话上;一层层推进去的见 pushProfile
-        if (t != Tab.CHAT) overlayKind = t;   // 收回去时 tab 已是 CHAT,靠它记住往哪边收
         if (t == Tab.ITEMS) requestInventory();
         rebuild();
     }
 
-    /** 资料页对着哪只:点抬头名字是就他俩那只,点对话里的脸是那张脸的主人(群里点谁看谁)。 */
+    /** 资料页对着哪只:点抬头名字是面板对着的那只,点对话里的脸是那张脸的主人。 */
     private UUID profileOf;
 
-    /** 资料页开/收:同一只再点是收,换一只是直接换页里的人;在群资料页里点是推进去一层。 */
+    /** 资料页开/收:同一只再点是收,换一只是直接换页里的人。 */
     private void toggleInfo(UUID who) {
         if (who == null) return;
-        if (tab == Tab.MEMBERS) {
-            pushProfile(who);
-            return;
-        }
         if (tab == Tab.ITEMS && who.equals(profileOf)) {
             selectTab(Tab.CHAT);
             return;
@@ -1213,18 +1108,6 @@ public final class NumenScreen extends Screen {
         }
     }
 
-    /** 群资料页里点了一个人:她的资料页从右边推进来,盖在群资料页上;← 退回群资料页。 */
-    private void pushProfile(UUID who) {
-        profileOf = who;
-        if (profilePage != null) profilePage.reset();
-        baseTab = Tab.MEMBERS;
-        overlayKind = Tab.ITEMS;
-        tab = Tab.ITEMS;
-        overlayT = 0f;
-        overlayTw.snap(0f);
-        requestInventory();
-    }
-
     /** 开设置窗口:盖在此刻这一页上,这一页不动。 */
     private void openSettingsWindow() {
         settings.show();
@@ -1235,19 +1118,8 @@ public final class NumenScreen extends Screen {
         return settings.open() && !modalOpen();
     }
 
-    /** ← 与 Esc:退一层。资料页底下垫着群资料页就退回群资料页;否则回对话。 */
+    /** ← 与 Esc:回对话。 */
     private void back() {
-        if (tab == Tab.ITEMS && baseTab == Tab.MEMBERS) {
-            tab = Tab.MEMBERS;   // 资料页滑出去,露出底下的群资料页
-            return;
-        }
-        if (tab == Tab.MEMBERS && baseTab == Tab.MEMBERS) {
-            // 群资料页这时垫在底下:换成滑着的那页,再往外收
-            overlayKind = Tab.MEMBERS;
-            baseTab = Tab.CHAT;
-            overlayT = panelW;
-            overlayTw.snap(panelW);
-        }
         selectTab(Tab.CHAT);
     }
 
@@ -1265,7 +1137,7 @@ public final class NumenScreen extends Screen {
                 });
     }
 
-    /** 资料页上的点击:发消息回到和她的对话,编辑开她的编辑页,点群进那个群,删除先过确认卡;背包开合页内自己管。 */
+    /** 资料页上的点击:发消息回到和她的对话,编辑开她的编辑页,删除先过确认卡;背包开合页内自己管。 */
     private boolean profileClicked(double mx, double my) {
         if (tab != Tab.ITEMS || profilePage == null || profileOf == null) return false;
         boolean eaten = profilePage.consumes(mx, my);
@@ -1282,7 +1154,6 @@ public final class NumenScreen extends Screen {
             case ProfilePage.Hit.NewNote ignored -> openNote(who, null);
             case ProfilePage.Hit.Schedule schedule -> openSchedule(who, schedule.id());
             case ProfilePage.Hit.NewSchedule ignored -> openSchedule(who, null);
-            case ProfilePage.Hit.Open open -> openConversation(open.conversation());
         }
         return true;
     }
@@ -1293,55 +1164,12 @@ public final class NumenScreen extends Screen {
         selectTab(Tab.CHAT);
     }
 
-    /** 群资料页:成员一行一个。垫在底下时也画,只是不亮悬停、不接点击。 */
-    private void renderMembers(GuiGraphics g, int mouseX, int mouseY) {
-        if (conv == null) return;
-        if (membersPage == null) membersPage = new MembersPage(font);
-        int bodyTop = top + HEADER_H;
-        g.fill(left + 3, bodyTop, left + panelW - 3, top + panelH - 3, palette().solid());
-        boolean live = tab == Tab.MEMBERS && !modalOpen() && !overlayOpen()
-                && Math.abs(overlayT - (tab == baseTab ? 0f : panelW)) < 1f;
-        long now = System.currentTimeMillis();
-        membersPage.render(g, conv, left + PAD, bodyTop + 4, panelW - PAD * 2, mouseX, mouseY, live, m -> {
-            HeaderStatus s = headerStatus(m, now);
-            return s == null ? "" : s.text();
-        });
-        String t = live ? membersPage.tipAt(mouseX, mouseY) : null;
-        if (t != null) tip(java.util.List.of(Component.literal(t)), mouseX, mouseY);
-    }
-
-    /** 群资料页上的点击:点人推她的资料页,＋ 邀请。 */
-    private boolean membersClicked(double mx, double my) {
-        if (tab != Tab.MEMBERS || conv == null || membersPage == null) return false;
-        switch (membersPage.click(mx, my)) {
-            case MembersPage.Hit.Open o -> pushProfile(o.who());
-            case MembersPage.Hit.Invite ignored -> openInvite();
-            case null -> { return false; }
-        }
-        return true;
-    }
-
-
-    /** 右键菜单(消息、左栏的行、群成员共用一个):挂在指针处,右边放不下就往左长。 */
+    /** 右键菜单(消息、左栏的行共用一个):挂在指针处,右边放不下就往左长。 */
     private PopupMenu contextMenu;
 
     private void openContextMenu(java.util.List<PopupMenu.Item> items, double mx, double my) {
         if (contextMenu == null) contextMenu = new PopupMenu(font);
         contextMenu.open(overlayUi, items, (int) mx, (int) my, mx + 120 < railX + panelW);
-    }
-
-    private void openMemberMenu(UUID who, double mx, double my) {
-        java.util.List<PopupMenu.Item> items = new java.util.ArrayList<>();
-        items.add(new PopupMenu.Item(com.dwinovo.numen.api.client.ui.mc.Sprites.USER,
-                I18n.get(ModLanguageData.Keys.MENU_PROFILE), false, () -> pushProfile(who)));
-        if (membersPage.droppable()) {
-            Conversation c = conv;
-            items.add(PopupMenu.SEPARATOR);
-            items.add(new PopupMenu.Item(com.dwinovo.numen.api.client.ui.mc.Sprites.USER_X,
-                    I18n.get(ModLanguageData.Keys.CONVO_DROP, nameFor(who)), true,
-                    () -> conv = Conversations.instance().drop(c, who)));
-        }
-        openContextMenu(items, mx, my);
     }
 
     /** 按左栏的顺序切到上一个或下一个会话,到头绕回去。 */
@@ -1364,7 +1192,7 @@ public final class NumenScreen extends Screen {
         return summonOpen && !settings.open();
     }
 
-    /** 盖着的页(资料、群资料)抬头的 ←。 */
+    /** 盖着的页(资料)抬头的 ←。 */
     private boolean backAt(double mx, double my) {
         return tab != Tab.CHAT && mx >= left + PAD - 3 && mx < left + PAD + ICON_N + 3
                 && my >= top + 3 && my < top + HEADER_H;
@@ -1395,12 +1223,19 @@ public final class NumenScreen extends Screen {
      * 说出去——和快捷对话、桥接同一个入口({@link com.dwinovo.numen.api.NumenGateway#emit})。
      * 这里不查端点:话一律进收件箱,内核要开 run 时发现没绑模型就停在 BLOCKED,原因画在输入行上面,
      * 绑好了排着的话自己接着走。外脑驱动时话由外脑经 get_events 取走。斜杠命令到不了这儿——输入行在本地跑完了。
+     *
+     * @return 送出去了;她的大脑没接上就没有,字留在输入行里
      */
-    private void submitChat(String text) {
-        if (text == null || text.isBlank()) return;
-        conv = Conversations.instance().say(conv, text).conversation();
+    private boolean submitChat(String text) {
+        if (text == null || text.isBlank()) return false;
+        if (!Conversations.instance().say(conv, text)) {
+            // 她的大脑此刻没接上:字留在输入行里,说一句话在输入行上面(和斜杠命令的回话同一处)
+            showCommandReply(I18n.get(ModLanguageData.Keys.CHAT_BRAIN_DETACHED, name()));
+            return false;
+        }
         if (inputBar != null) inputBar.setText("");
         chatView.pinToBottom();
+        return true;
     }
 
     // ---- input ----
@@ -1459,7 +1294,7 @@ public final class NumenScreen extends Screen {
         if (tab == Tab.CHAT && inputBar != null && inputBar.keyPressed(keyCode, modifiers)) {
             return true;
         }
-        if (k == 256 && tab != Tab.CHAT) {   // Esc 先退盖着的那页(资料/群资料),退到对话再一次才关面板
+        if (k == 256 && tab != Tab.CHAT) {   // Esc 先退盖着的那页(资料),退到对话再一次才关面板
             back();
             return true;
         }
@@ -1512,13 +1347,6 @@ public final class NumenScreen extends Screen {
             if (button == 0 && summonT.at(System.currentTimeMillis()) > 0.99f) summon.mouseClicked(mouseX, mouseY, button);
             return true;
         }
-        if (button == 1 && !modalOpen() && tab == Tab.MEMBERS && membersPage != null && conv != null) {
-            UUID who = membersPage.rowAt(mouseX, mouseY);   // 右键群成员:查看资料、移出
-            if (who != null) {
-                openMemberMenu(who, mouseX, mouseY);
-                return true;
-            }
-        }
         if (button == 0) {
             // Summon dropdowns get first pick (their open lists overlay the panel).
             // 遮挡关系:先路由"正展开"的那一个——下排下拉向上翻时,展开列表盖住
@@ -1549,7 +1377,6 @@ public final class NumenScreen extends Screen {
                 back();
                 return true;
             }
-            if (!overlayOpen() && membersClicked(mouseX, mouseY)) return true;
             if (!overlayOpen() && profileClicked(mouseX, mouseY)) return true;
             if (tab == Tab.CHAT && inputBar != null
                     && inputBar.mouseClicked(mouseX, mouseY, button)) {
@@ -1690,26 +1517,20 @@ public final class NumenScreen extends Screen {
                     mouseX, mouseY, net.minecraft.Util.getMillis());
         }
         if (tab != Tab.CHAT) {
-            // 盖着的页(资料/群资料)是整块面板的一页:抬头铺窗口底色、盖住聊天页的外壳
+            // 盖着的页(资料)是整块面板的一页:抬头铺窗口底色、盖住聊天页的外壳
             var band = new com.dwinovo.numen.api.client.ui.mc.McDrawSurface(g, font);
             band.pushScissor(left, top, panelW, HEADER_H);
             band.roundRect(left, top, panelW, panelH, PANEL_RADIUS, palette().solid(), 0, 0f);
             band.popScissor();
             // 盖着的页的抬头(Telegram 设置页/资料页那一条):← 回到对话,后面是这页的标题——
-            // 设置页是"设置",群资料页是群名 + 成员数,资料页是"资料"(她的名字和状态在页顶上)
+            // 设置页是"设置",资料页是"资料"(她的名字和状态在页顶上)
             boolean hotBack = backAt(mouseX, mouseY) && !modalOpen() && !overlayOpen();
             com.dwinovo.numen.api.client.ui.mc.Sprites.draw(g, com.dwinovo.numen.api.client.ui.mc.Sprites.BACK,
                     left + PAD, top + (HEADER_H - ICON_N) / 2, ICON_N, hotBack ? CTA : ON_BAND);
             int tx = left + PAD + ICON_N + 6;
-            if (tab == Tab.MEMBERS) {
-                String title = name();
-                txt(g, Component.literal(Nb.clip(font, title == null ? "?" : title, headerLimit - tx)), tx, top + NAME_Y, ON_BAND);
-                renderStatusText(g, null, tx, headerLimit);
-            } else {
-                // 资料页的名字和状态在页顶上(Telegram 资料页),抬头只说这是资料
-                txt(g, Component.translatable(ModLanguageData.Keys.HEADER_PROFILE), tx,
-                        NumenStyle.textTop(top, HEADER_H), ON_BAND);
-            }
+            // 资料页的名字和状态在页顶上(Telegram 资料页),抬头只说这是资料
+            txt(g, Component.translatable(ModLanguageData.Keys.HEADER_PROFILE), tx,
+                    NumenStyle.textTop(top, HEADER_H), ON_BAND);
         }
         // 抬头以下所有页共用一段:页面本身,再往上是模态卡、浮层、提示——盖着的页上开的卡也得画得出来
         renderOverlayPage(g, mouseX, mouseY);
@@ -1764,22 +1585,14 @@ public final class NumenScreen extends Screen {
     }
 
     /**
-     * 左栏这一行此刻该说她在干什么(Telegram 列表里的"正在输入…"):会话里有人在想、在干活、在整理记忆;
-     * 都没有是 null。只算她此刻所在的会话——在群里忙,私聊那行不跟着亮。群里带名字。
+     * 左栏这一行此刻该说她在干什么(Telegram 列表里的"正在输入…"):她在想、在干活、在整理记忆;都没有是 null。
      */
     private String activityOf(Conversation c, long now) {
-        String tag = Conversations.instance().tagOf(c);
-        boolean group = Conversations.instance().soloOf(c) == null;
-        for (UUID m : Conversations.instance().membersAlive(c)) {
-            CompanionView lp = ClientCompanions.get(m).orElse(null);
-            if (lp == null || !java.util.Objects.equals(lp.conversation(), tag)) continue;
-            HeaderStatus s = headerStatus(m, now);
-            if (s == null || !(s.key().equals("typing") || s.key().equals("busy") || s.key().equals("compacting"))) {
-                continue;
-            }
-            return group ? NumenRoster.instance().name(m) + " " + s.text() : s.text();
+        HeaderStatus s = headerStatus(Conversations.instance().soloOf(c), now);
+        if (s == null || !(s.key().equals("typing") || s.key().equals("busy") || s.key().equals("compacting"))) {
+            return null;
         }
-        return null;
+        return s.text();
     }
 
     /**

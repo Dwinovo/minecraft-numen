@@ -138,7 +138,7 @@ class SeatsTest {
         get(client.interrupt(HER, "p1", "your owner spoke"));
         get(client.cut(HER, "p1", true));
         get(client.stopBody(HER));
-        get(client.say(HER, "hello there", com.dwinovo.numen.api.talk.Spoken.panel(OWNER)));
+        get(client.say(HER, "hello there"));
         assertEquals(List.of("p1: your owner spoke"), world.programs.interrupts);
         assertEquals(List.of("p1: true"), world.programs.cuts);
         assertEquals(List.of(HER), world.programs.bodyStops);
@@ -307,16 +307,15 @@ class SeatsTest {
     }
 
     @Test
-    void herWordsGoToTheSpeakerShePointsAtOnlyIfHeIsHerOwner() throws Exception {
+    void herDirectWordsReachTheWorldOnlyFromTheSeatHolder() throws Exception {
         get(client.open(HER));
-        com.dwinovo.numen.api.talk.Spoken whisper = new com.dwinovo.numen.api.talk.Spoken(OWNER,
-                com.dwinovo.numen.api.talk.Venue.WHISPER, null);
 
-        get(client.say(HER, "你好", whisper));
+        get(client.say(HER, "你好"));
+        SeatClient stranger = SeatPipe.connect(seats, UUID.randomUUID(), Runnable::run, THREADS).client();
 
-        assertEquals(List.of(whisper), world.spokenTo);
-        assertEquals(com.dwinovo.numen.mcp.rpc.RpcError.INVALID_PARAMS, refusedWith(client.say(HER, "x",
-                new com.dwinovo.numen.api.talk.Spoken(UUID.randomUUID(), com.dwinovo.numen.api.talk.Venue.WHISPER, null))));
+        assertEquals(List.of("你好"), world.said);
+        assertEquals(SeatErrors.NO_SEAT, refusedWith(stranger.say(HER, "x")));
+        assertEquals(List.of("你好"), world.said, "someone who does not sit her seat says nothing for her");
     }
 
     @Test

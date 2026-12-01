@@ -1,7 +1,6 @@
 package com.dwinovo.numen.api.client.screen.chat;
 
 import com.dwinovo.numen.api.agent.conversation.Conversation;
-import com.dwinovo.numen.api.agent.conversation.Mentions;
 import com.dwinovo.numen.api.agent.conversation.Quote;
 import com.dwinovo.numen.api.agent.conversation.Transcript.Entry;
 import com.dwinovo.numen.api.agent.llm.ConvoState;
@@ -83,12 +82,8 @@ public final class ChatView {
     /** 她此刻挂着的提问(卡上的键号走它);没有 = null。 */
     private Asking asking;
     private long lastFrameMs;
-    /**
-     * 这一帧画的是不是多人:只有多人时标名字与脸。就他俩的会话里她不止一位主人也算——说话的不止本机这一位,每句得认得出是谁的。
-     */
-    private boolean group;
 
-    /** 打字机:每个成员在飞的回复各自露出多少、这一帧显示成什么(正文,与要不要接一个闪烁的光标)。 */
+    /** 打字机:她在飞的回复露出多少、这一帧显示成什么(正文,与要不要接一个闪烁的光标)。 */
     private final Map<UUID, Live> live = new LinkedHashMap<>();
 
     private static final class Live {
@@ -145,7 +140,7 @@ public final class ChatView {
         part.cards().inputRoot().setInputFactory(McTextInput.factory());
     }
 
-    /** 就他俩时是她;否则 null。 */
+    /** 面板对着的那一只。 */
     private UUID solo() {
         return Conversations.instance().soloOf(conv.get());
     }
@@ -251,7 +246,6 @@ public final class ChatView {
         float dt = lastFrameMs == 0 ? 0.016f : Math.min(0.1f, (now - lastFrameMs) / 1000f);
         lastFrameMs = now;
         Conversation c = conv.get();
-        group = solo() == null;
         asking = Conversations.asking(c);
         frame.begin(new McDrawSurface(g, font), PanelPalette.of(UiTheme.current().isDark(), PanelPalette.DEFAULT_ACCENT),
                 mouseX, mouseY, now);
@@ -359,7 +353,7 @@ public final class ChatView {
                     }
                     Quote q = Quote.parse(shown);   // 引用回复:第一行画成气泡顶上的引用条
                     Transcript.Quote quote = q.quoted() ? new Transcript.Quote(q.who(), q.snippet()) : null;
-                    out.add(ownBubble(rich(q.body(), true), Transcript.Ink.ON_ACCENT, Transcript.Fill.OWN, msgIndex, q.body(), quote));
+                    out.add(ownBubble(rich(q.body()), Transcript.Ink.ON_ACCENT, Transcript.Fill.OWN, msgIndex, q.body(), quote));
                 }
                 case ConvoState.Msg.Assistant a -> {
                     UUID who = entry.companion();
@@ -377,7 +371,7 @@ public final class ChatView {
                     String spoken = ChatDisplayModes.current().assistantText(turn.content());
                     if (!spoken.isBlank()) {
                         flushProcess(f, now);   // 开口说话把过程收口
-                        out.add(herBubble(f, who, rich(spoken, false), msgIndex, spoken));
+                        out.add(herBubble(f, who, rich(spoken), msgIndex, spoken));
                     }
                     for (LlmToolCall tc : turn.toolCalls()) {
                         boolean fresh = out.size() > outBefore;
@@ -407,14 +401,12 @@ public final class ChatView {
             }
         }
         // 最后一段过程先不收口:她正在想的那段接在它后面,并成同一行。
-        // 在飞的状态按成员各自的循环取,只画她此刻所在的会话里的:她在群里想着,私聊页不该也看见。
-        String tag = Conversations.instance().tagOf(c);
         // 排着的话
         Set<String> queued = new LinkedHashSet<>();
         boolean compacting = false;
-        for (UUID her : Conversations.instance().membersAlive(c)) {
-            CompanionView lp = ClientCompanions.get(her).orElse(null);
-            if (lp == null || !java.util.Objects.equals(lp.conversation(), tag)) continue;
+        UUID her = solo();
+        CompanionView lp = ClientCompanions.get(her).orElse(null);
+        if (lp != null) {
             if (!her.equals(f.processWho)) flushProcess(f, now);
             // 在飞的思考流接在她这段过程末尾;回合落库后由落库的那段接管,永不双份。
             // 模型还一个字没回(话刚发出去、一次调用刚做完):她在等,这段过程照样活着,从上一条记录的时刻算起
@@ -430,10 +422,10 @@ public final class ChatView {
             if (speaking) {
                 flushProcess(f, now);
                 // 光标是接在解析完的正文后面的一小段字:没写完的 Markdown 记号照字面显示,写完才变样式
-                Doc typing = l.caret ? rich(l.shown, false).withTail("_") : rich(l.shown, false);
+                Doc typing = l.caret ? rich(l.shown).withTail("_") : rich(l.shown);
                 out.add(herBubble(f, her, typing, -1, l.shown));
             }
-            // 排着的话:主人一句话复制进每个醒着的成员的队列,按原文去重,画一次
+            // 排着的话
             var status = lp.status();
             for (var preview : status.queuedPreview()) {
                 // 整理、清空排着时,条目的字是语言键(整理后面可跟主人附的关注点):键按主人的语言翻;主人的话取 <query> 里的原话
@@ -451,7 +443,7 @@ public final class ChatView {
             card(f, new ChatCards.Perm(ask), ask.companion(), ask.arrivedAt());
         }
         // 她此刻挂着的提问:排在她这段过程后面
-        if (asking != null && solo() != null) card(f, new ChatCards.Ask(asking), solo(), 0L);
+        if (asking != null) card(f, new ChatCards.Ask(asking), solo(), 0L);
         // 还在等一个合规的接入点的话:立刻看得见,排着的话不会像被吞了
         for (String waiting : queued) {
             String body = Quote.parse(waiting).body();
@@ -459,17 +451,17 @@ public final class ChatView {
         }
         if (compacting) out.add(new Transcript.Notice(I18n.get("numen.chat.compacting")));
 
-        return new Transcript.Model(out, group, source.size(), source.isEmpty() ? null : String.valueOf(source.get(0).ids()),
-                group ? null : welcome(c), ConversationPreview.unseen(c, Conversations.instance().lastSeen(c)),
+        return new Transcript.Model(out, false, source.size(), source.isEmpty() ? null : source.get(0).id(),
+                welcome(c), ConversationPreview.unseen(c, Conversations.instance().lastSeen(c)),
                 I18n.get(ModLanguageData.Keys.SIDE_SETTINGS));
     }
 
     // ---- 说话的人 ----
 
-    /** 她:多人时连发的第一块上面标她的名册名,就他俩时不标(对面是谁名字胶囊已经写了)。 */
+    /** 她:不标名字(对面是谁名字胶囊已经写了)。 */
     private Transcript.Speaker speaker(Feed f, UUID her) {
         return f.speakers.computeIfAbsent(her, k -> new Transcript.Speaker(COMPANION + her,
-                group ? NumenRoster.instance().name(her) : null, CompanionFace.face(her, KnownSkins.of(her))));
+                null, CompanionFace.face(her, KnownSkins.of(her))));
     }
 
     private static final Transcript.Speaker ME = new Transcript.Speaker(OWNER, null, null);
@@ -613,35 +605,28 @@ public final class ChatView {
     // ---- 字 ----
 
     /**
-     * 气泡正文:Markdown({@link Markdown},粗体、斜体、删除线、代码、链接、列表……)解析成富文本。{@code mentions} 为真时
-     * (主人的话){@code @} 到的名字标亮——用的是路由那一份匹配({@link Mentions#spans}),所以亮的正好是会醒的,
-     * 不是"长得像名字";名字按此刻名册,改过名之后旧记录里的不亮。
+     * 气泡正文:Markdown({@link Markdown},粗体、斜体、删除线、代码、链接、列表……)解析成富文本。
      */
-    private Doc rich(String text, boolean mentions) {
-        Doc doc = parsed.computeIfAbsent(text, Markdown::parse);
-        if (!mentions) return doc;
-        return doc.accented(Mentions.spans(doc.plainText(), Conversations.instance().named(conv.get())).stream()
-                .map(m -> new Doc.Range(m.start(), m.end())).toList());
+    private Doc rich(String text) {
+        return parsed.computeIfAbsent(text, Markdown::parse);
     }
 
     /** 打字机往前走一帧:取在飞的回复,露出的字数朝全文趋近,记下"露出的正文"与光标这一刻亮不亮。 */
     private void updateLive(float dt, long now) {
-        List<UUID> members = Conversations.instance().membersAlive(conv.get());
-        live.keySet().retainAll(members);
-        for (UUID her : members) {
-            CompanionView lp = ClientCompanions.get(her).orElse(null);
-            String full = lp == null ? "" : ChatDisplayModes.current().assistantText(lp.livePartial());
-            if (full.isEmpty()) {
-                live.remove(her);
-                continue;
-            }
-            Live l = live.computeIfAbsent(her, k -> new Live());
-            if (l.revealed > full.length()) l.revealed = full.length();
-            if (full.length() - l.revealed > REVEAL_MAX_LAG) l.revealed = full.length() - REVEAL_MAX_LAG;
-            l.revealed = Math.min(full.length(), l.revealed + dt * REVEAL_CPS);
-            l.shown = cut(full, (int) l.revealed);
-            l.caret = ((now / 500) & 1) == 0;
+        UUID her = solo();
+        live.keySet().retainAll(List.of(her));
+        CompanionView lp = ClientCompanions.get(her).orElse(null);
+        String full = lp == null ? "" : ChatDisplayModes.current().assistantText(lp.livePartial());
+        if (full.isEmpty()) {
+            live.remove(her);
+            return;
         }
+        Live l = live.computeIfAbsent(her, k -> new Live());
+        if (l.revealed > full.length()) l.revealed = full.length();
+        if (full.length() - l.revealed > REVEAL_MAX_LAG) l.revealed = full.length() - REVEAL_MAX_LAG;
+        l.revealed = Math.min(full.length(), l.revealed + dt * REVEAL_CPS);
+        l.shown = cut(full, (int) l.revealed);
+        l.caret = ((now / 500) & 1) == 0;
     }
 
     /** 截到第 {@code n} 个字,不劈开一个代理对。 */

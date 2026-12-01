@@ -1,7 +1,6 @@
 package com.dwinovo.numen.api.network;
 
 import com.dwinovo.numen.api.network.payload.ClientUiActionPayload;
-import com.dwinovo.numen.api.network.payload.ConversationsPayload;
 import com.dwinovo.numen.api.network.payload.HelloAckPayload;
 import com.dwinovo.numen.api.network.payload.LibraryPayload;
 import com.dwinovo.numen.api.network.payload.CompanionListPayload;
@@ -28,7 +27,6 @@ public final class ClientPayloadSink {
     public static volatile Consumer<ClientUiActionPayload> uiAction = p -> {};
     public static volatile Consumer<com.dwinovo.numen.api.network.payload.ServerHelloPayload> serverHello = p -> {};
     public static volatile Consumer<HelloAckPayload> helloAck = p -> {};
-    public static volatile Consumer<ConversationsPayload> conversations = p -> {};
     public static volatile Consumer<LibraryPayload> library = p -> {};
     public static volatile Consumer<com.dwinovo.numen.api.network.payload.SeatPayload> seat = p -> {};
 }

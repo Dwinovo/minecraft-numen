@@ -2,14 +2,12 @@ package com.dwinovo.numen.api.client.screen;
 
 import com.dwinovo.numen.api.client.ui.NumenStyle;
 import com.dwinovo.numen.api.mind.LibraryDesk;
-import com.dwinovo.numen.api.agent.conversation.Conversation;
 import com.dwinovo.numen.api.library.EntryId;
 import com.dwinovo.numen.api.owner.Libraries;
 import com.dwinovo.numen.api.mind.Slot;
 import com.dwinovo.numen.api.client.agent.ClientCompanions;
 import com.dwinovo.numen.api.client.agent.ActivityWords;
 import com.dwinovo.numen.api.client.agent.ClientNumenLookup;
-import com.dwinovo.numen.api.client.agent.Conversations;
 import com.dwinovo.numen.api.client.agent.CompanionView;
 import com.dwinovo.numen.api.client.agent.KnownSkins;
 import com.dwinovo.numen.api.client.agent.NumenRoster;
@@ -43,7 +41,6 @@ import java.util.function.Function;
  *   <li>资料:简介(她人设的开头一段)、在你哪边多远;</li>
  *   <li>记忆:最新几条札记(Telegram 的共享媒体那一节,我们这里最有意思的是她记住了什么);</li>
  *   <li>定时:主人给她定的话(每隔多久对她说一句),点开编辑,最后一行新增;</li>
- *   <li>共同群聊:她在哪几个群里,点了进去;</li>
  *   <li>背包:收成一行"背包 · N 件",点开往下展开格子;</li>
  *   <li>设置:人设、模型、声线、游戏模式、上下文,一行一项、左名右值,点了开编辑页;</li>
  *   <li>页底红字:删除。</li>
@@ -52,7 +49,7 @@ import java.util.function.Function;
  */
 final class ProfilePage {
 
-    /** 点中了什么:发消息、编辑、遣散、进某个群。 */
+    /** 点中了什么:发消息、编辑、遣散。 */
     sealed interface Hit {
         record Message() implements Hit {}
         record Edit() implements Hit {}
@@ -67,7 +64,6 @@ final class ProfilePage {
         record Schedule(String id) implements Hit {}
         /** 新增一条定时。 */
         record NewSchedule() implements Hit {}
-        record Open(Conversation conversation) implements Hit {}
     }
 
     /** 大头像的边长:脸是 8×8 像素,取整数倍放大才不糊。 */
@@ -302,26 +298,6 @@ final class ProfilePage {
         }
         cy = actionRow(g, t, new Hit.NewSchedule(), Sprites.EDIT, I18n.get(ModLanguageData.Keys.SCHEDULE_ADD),
                 t.accent(), x, cy, w, mouseX, mouseY);
-
-        // ---- 共同群聊:她在的那几个群,点了进去 ----
-        List<Conversation> groups = new ArrayList<>();
-        for (Conversation c : Conversations.instance().all()) {
-            if (Conversations.instance().soloOf(c) == null && c.has(who)) groups.add(c);
-        }
-        if (!groups.isEmpty()) {
-            cy = gap(g, t, x, w, cy);
-            cy = sectionHead(g, t, I18n.get("numen.profile.groups"), String.valueOf(groups.size()), x + PAD, cy, iw);
-            for (Conversation c : groups) {
-                boolean hot = mouseX >= x && mouseX < x + w && mouseY >= cy - 2 && mouseY < cy + 18;
-                if (hot) g.fill(x, cy - 2, x + w, cy + 18, t.over());
-                com.dwinovo.numen.api.client.skin.ConversationFaces.draw(g, c, x + PAD - 3, cy - 1, 18);
-                Nb.text(g, font, Nb.clip(font, c.displayName(NumenRoster.instance()::name), iw - TEXT_DX),
-                        x + PAD + TEXT_DX, NumenStyle.textTop(cy - 2, 20), t.text());
-                rects.add(new Rect(new Hit.Open(c), x, cy - 2, w, 20));
-                cy += 20;
-            }
-            cy += 2;
-        }
 
         // ---- 背包:一行,点开往下展开 ----
         cy = gap(g, t, x, w, cy);

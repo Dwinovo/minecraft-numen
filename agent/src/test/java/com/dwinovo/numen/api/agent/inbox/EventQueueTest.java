@@ -537,7 +537,7 @@ class EventQueueTest {
 
     @Test
     void aQueryAlwaysNamesItsSpeakerAndTheEntryRemembersWhoSpokeAcrossTheQueueAndTheWire() {
-        EventQueue.Entry said = EventQueue.said("过来", 3 * 24000L + 15250L, "player@ab12cd (Steve)", null, null, 5L);
+        EventQueue.Entry said = EventQueue.said("过来", 3 * 24000L + 15250L, "player@ab12cd (Steve)", null, 5L);
 
         assertEquals("<query day=\"3\" t=\"21:15\" from=\"player@ab12cd (Steve)\">过来</query>", said.text());
         assertEquals("player@ab12cd (Steve)", said.speaker());

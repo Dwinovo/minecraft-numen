@@ -30,7 +30,7 @@ public final class SeatMethods {
     public static final String STATE_GET = "state/get";
     /** 查 API 的说明(工具 {@code ApiSearch}):{@code companion}、{@code query}、{@code max_results};答复 {@code {text}}。 */
     public static final String API_SEARCH = "api/search";
-    /** 她要说的话,由服务端在 {@code spoken} 说的地方说出来:{@code companion}、{@code text}、{@code spoken}(见 {@code Spoken#toJson})。 */
+    /** 她直接说出口的话,由服务端发给她的主人的聊天栏:{@code companion}、{@code text}。 */
     public static final String SAY = "say";
     /** 通知:一次 run 开始了:{@code companion}、{@code run}(这一次的编号,同一只同伴内递增)。 */
     public static final String RUN_STARTED = "run/started";
@@ -43,7 +43,7 @@ public final class SeatMethods {
     public static final String CONVERSATION_APPEND = "conversation/append";
     /** 通知:对话接着在一个新的会话里写(清空上下文):{@code companion}、{@code conversation}(客户端起的新 id)、{@code consumed}(同上);旧的一份留在原处。 */
     public static final String CONVERSATION_NEW = "conversation/new";
-    /** 翻一页对话记录:{@code companion} 或会话印 {@code tag}、{@code cursor}、{@code limit};答复是 {@code History.Page}。她的主人能读。 */
+    /** 翻一页对话记录:{@code companion}、{@code cursor}、{@code limit};答复是 {@code History.Page}。她的主人能读。 */
     public static final String CONVERSATION_PAGE = "conversation/page";
     /** 订阅她的对话记录里新落盘的行:{@code companion};之后服务端推 {@link #CONVERSATION_ROWS}。她的主人能订阅。 */
     public static final String CONVERSATION_WATCH = "conversation/watch";

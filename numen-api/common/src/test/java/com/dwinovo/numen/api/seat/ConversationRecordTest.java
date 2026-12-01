@@ -79,10 +79,10 @@ class ConversationRecordTest {
     }
 
     /** 一个写手写下几条消息得到的行。 */
-    private static List<JsonObject> written(Rows.Writer writer, Rows.Stamp stamp, ConvoState.Msg... messages) {
+    private static List<JsonObject> written(Rows.Writer writer, ConvoState.Msg... messages) {
         List<JsonObject> rows = new ArrayList<>();
         for (ConvoState.Msg msg : messages) {
-            rows.addAll(writer.write(msg, stamp));
+            rows.addAll(writer.write(msg));
         }
         return rows;
     }
@@ -96,7 +96,7 @@ class ConversationRecordTest {
     }
 
     private List<ConvoState.Msg> record(SeatClient reader, UUID companion) throws Exception {
-        return get(reader.page(companion, null, "", History.PAGE)).entries().stream()
+        return get(reader.page(companion, "", History.PAGE)).entries().stream()
                 .map(com.dwinovo.numen.api.agent.conversation.Transcript.Entry::msg).toList();
     }
 
@@ -107,8 +107,8 @@ class ConversationRecordTest {
         get(owner.open(HER));
         ConversationOpened first = get(owner.open(HER)).conversation();
         Rows.Writer writer = new Rows.Writer("t");
-        owner.appendRows(HER, first.conversation(), written(writer, Rows.Stamp.NONE, said("一"), replied("好"), said("二")), List.of());
-        owner.appendRows(HER, first.conversation(), written(writer, Rows.Stamp.NONE, replied("嗯")), List.of());
+        owner.appendRows(HER, first.conversation(), written(writer, said("一"), replied("好"), said("二")), List.of());
+        owner.appendRows(HER, first.conversation(), written(writer, replied("嗯")), List.of());
 
         ConversationOpened again = get(owner.open(HER)).conversation();
 
@@ -127,9 +127,9 @@ class ConversationRecordTest {
         SeatClient friend = SeatPipe.connect(seats, FRIEND, Runnable::run, THREADS).client();
         Rows.Writer writer = new Rows.Writer("t");
 
-        friend.appendRows(HER, opened.conversation(), written(writer, Rows.Stamp.NONE, said("我也想写")), List.of());
-        owner.appendRows(HER, UUID.randomUUID(), written(writer, Rows.Stamp.NONE, said("写错了地方")), List.of());
-        owner.appendRows(HER, opened.conversation(), written(writer, Rows.Stamp.NONE, said("这条才算")), List.of());
+        friend.appendRows(HER, opened.conversation(), written(writer, said("我也想写")), List.of());
+        owner.appendRows(HER, UUID.randomUUID(), written(writer, said("写错了地方")), List.of());
+        owner.appendRows(HER, opened.conversation(), written(writer, said("这条才算")), List.of());
 
         assertEquals(List.of(said("这条才算")), record(owner, HER), "the others were dropped, not written");
     }
@@ -140,12 +140,12 @@ class ConversationRecordTest {
         wire(engine);
         get(owner.open(HER));
         ConversationOpened opened = get(owner.open(HER)).conversation();
-        owner.appendRows(HER, opened.conversation(), written(new Rows.Writer("t"), Rows.Stamp.NONE, said("一")), List.of());
+        owner.appendRows(HER, opened.conversation(), written(new Rows.Writer("t"), said("一")), List.of());
         SeatClient stranger = SeatPipe.connect(seats, STRANGER, Runnable::run, THREADS).client();
 
         assertEquals(List.of(said("一")), record(owner, HER), "her owner reads her record");
         get(owner.watch(HER));
-        assertEquals(-32602, refusedWith(stranger.page(HER, null, "", History.PAGE)));
+        assertEquals(-32602, refusedWith(stranger.page(HER, "", History.PAGE)));
         assertEquals(-32602, refusedWith(stranger.watch(HER)));
         assertEquals(SeatErrors.NOT_YOURS, refusedWith(stranger.open(HER)));
     }
@@ -165,7 +165,7 @@ class ConversationRecordTest {
         get(owner.watch(HER));
 
         Rows.Writer writer = new Rows.Writer("t");
-        owner.appendRows(HER, opened.conversation(), written(writer, Rows.Stamp.NONE, said("一")), List.of());
+        owner.appendRows(HER, opened.conversation(), written(writer, said("一")), List.of());
         await(() -> sizes.size() == 1);
         UUID next = UUID.randomUUID();
         owner.newConversation(HER, next, List.of());
@@ -183,11 +183,11 @@ class ConversationRecordTest {
         get(owner.open(HER));
         ConversationOpened old = get(owner.open(HER)).conversation();
         Rows.Writer writer = new Rows.Writer("t");
-        owner.appendRows(HER, old.conversation(), written(writer, Rows.Stamp.NONE, said("以前")), List.of());
+        owner.appendRows(HER, old.conversation(), written(writer, said("以前")), List.of());
         UUID next = UUID.randomUUID();
         owner.newConversation(HER, next, List.of());
         writer.restart();
-        owner.appendRows(HER, next, written(writer, Rows.Stamp.NONE, said("以后")), List.of());
+        owner.appendRows(HER, next, written(writer, said("以后")), List.of());
 
         assertEquals(List.of(said("以后")), record(owner, HER), "the panel and the brain read the new conversation");
         ConversationOpened reopened = get(owner.open(HER)).conversation();
@@ -196,27 +196,18 @@ class ConversationRecordTest {
                 .map(Rows.Line::msg).toList(), "the old record is untouched");
     }
 
+    /** Rows stored before the stamp was dropped still carry {@code conv} inside their JSON; paging reads them like any other. */
     @ParameterizedTest
     @EnumSource(Engine.class)
-    void aGroupIsReadAsTheMergeOfItsMembersRowsMarkedWithItsTag(Engine engine) throws Exception {
+    void aStoredRowThatStillCarriesConvPagesNormally(Engine engine) throws Exception {
         wire(engine);
-        world.groups.put("G", List.of(HER, OTHER));
         get(owner.open(HER));
-        get(owner.open(OTHER));
-        ConversationOpened hers = get(owner.open(HER)).conversation();
-        ConversationOpened others = get(owner.open(OTHER)).conversation();
-        Rows.Stamp group = new Rows.Stamp("G");
-        owner.appendRows(HER, hers.conversation(), written(new Rows.Writer("t"), group, replied("我在"),
-                replied("她也在")), List.of());
-        owner.appendRows(OTHER, others.conversation(), written(new Rows.Writer("t"), group, replied("我也在")), List.of());
-        owner.appendRows(HER, hers.conversation(), written(new Rows.Writer("t"), Rows.Stamp.NONE, replied("私下说的")), List.of());
+        ConversationOpened opened = get(owner.open(HER)).conversation();
+        List<JsonObject> rows = written(new Rows.Writer("t"), said("一"), replied("好"));
+        rows.forEach(row -> row.addProperty("conv", "G"));
+        owner.appendRows(HER, opened.conversation(), rows, List.of());
 
-        History.Page page = get(owner.page(null, "G", "", History.PAGE));
-
-        assertEquals(java.util.Set.of("我在", "她也在", "我也在"), page.entries().stream()
-                .map(e -> ((ConvoState.Msg.Assistant) e.msg()).turn().content()).collect(java.util.stream.Collectors.toSet()),
-                "only the rows marked with the tag, from both members");
-        assertEquals(3, page.entries().size());
+        assertEquals(List.of(said("一"), replied("好")), record(owner, HER));
     }
 
     @ParameterizedTest
@@ -227,7 +218,7 @@ class ConversationRecordTest {
         ConversationOpened opened = get(owner.open(HER)).conversation();
         Rows.Writer writer = new Rows.Writer("t");
         for (int i = 0; i < 130; i++) {
-            owner.appendRows(HER, opened.conversation(), written(writer, Rows.Stamp.NONE, said("第" + i + "句")), List.of());
+            owner.appendRows(HER, opened.conversation(), written(writer, said("第" + i + "句")), List.of());
         }
         get(owner.open(HER)).conversation();   // 排在追加之后:都落了盘
 
@@ -236,7 +227,7 @@ class ConversationRecordTest {
         History.Page page;
         int pages = 0;
         do {
-            page = get(owner.page(HER, null, cursor, History.PAGE));
+            page = get(owner.page(HER, cursor, History.PAGE));
             whole.addAll(0, page.entries().stream().map(e -> e.msg()).toList());
             cursor = page.cursor();
             pages++;
@@ -255,7 +246,7 @@ class ConversationRecordTest {
         get(owner.open(HER));
         ConversationOpened opened = get(owner.open(HER)).conversation();
         Rows.Writer writer = new Rows.Writer("t");
-        owner.appendRows(HER, opened.conversation(), written(writer, Rows.Stamp.NONE, said("一")), List.of());
+        owner.appendRows(HER, opened.conversation(), written(writer, said("一")), List.of());
         owner.newConversation(HER, opened.conversation(), List.of());   // 这个会话 id 已经有了:事务失败
 
         await(() -> {

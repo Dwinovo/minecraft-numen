@@ -40,7 +40,7 @@ public record CompanionState(Phase phase, Hold hold, Cause holdReason, boolean b
                              String compactProblem, String clearProblem, JsonObject goal,
                              long totalTokens, Usage usageSum, Usage usageLast, long wastedTokens, int wasteCount,
                              int contextPercent, int window, Map<Slot, EntryId> bindings, Map<Mount, List<EntryId>> mounted,
-                             String skinId, String conversation, List<String> outstanding, int messages, TurnOrigin origin) {
+                             String skinId, List<String> outstanding, int messages, TurnOrigin origin) {
 
     public CompanionState {
         queued = List.copyOf(queued);
@@ -66,7 +66,7 @@ public record CompanionState(Phase phase, Hold hold, Cause holdReason, boolean b
     /** 还没听说过她的任何事时的样子:闲着,什么都没排,没有目标。 */
     public static CompanionState idle() {
         return new CompanionState(null, null, null, false, null, 0.0, List.of(), null, null, null, 0, Usage.ZERO,
-                Usage.ZERO, 0, 0, 0, 0, Map.of(), Map.of(), null, null, List.of(), 0, null);
+                Usage.ZERO, 0, 0, 0, 0, Map.of(), Map.of(), null, List.of(), 0, null);
     }
 
     /** 停止键此刻有东西可停:在干活,或者排着主人的指令。 */
@@ -120,7 +120,6 @@ public record CompanionState(Phase phase, Hold hold, Cause holdReason, boolean b
         mounted.forEach((mount, ids) -> mounts.add(mount.wire(), strings(ids.stream().map(EntryId::toString).toList())));
         o.add("mounted", mounts);
         put(o, "skinId", skinId);
-        put(o, "conversation", conversation);
         o.add("outstanding", strings(outstanding));
         o.addProperty("messages", messages);
         if (origin != null) {
@@ -152,7 +151,7 @@ public record CompanionState(Phase phase, Hold hold, Cause holdReason, boolean b
                 longOf(o, "totalTokens"), usage(o.getAsJsonObject("usageSum")), usage(o.getAsJsonObject("usageLast")),
                 longOf(o, "wastedTokens"), (int) longOf(o, "wasteCount"), (int) longOf(o, "contextPercent"),
                 (int) longOf(o, "window"), bindings(o.get("bindings")), mounted(o.get("mounted")),
-                string(o, "skinId"), string(o, "conversation"),
+                string(o, "skinId"),
                 list(o.get("outstanding")), (int) longOf(o, "messages"),
                 o.get("origin") instanceof JsonObject origin ? TurnOrigin.fromJson(origin) : null);
     }

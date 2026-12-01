@@ -17,7 +17,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /** 对话记录的行:写成 Claude Code 会话记录的样子,读回来是同一段上下文;面板与模型各读各的视图。 */
 class RowsTest {
 
-    private static final Rows.Stamp NONE = Rows.Stamp.NONE;
     private static final ConvoState.Msg USER = new ConvoState.Msg.User("<query>去挖点铁</query>");
     private static final ConvoState.Msg CALL = new ConvoState.Msg.Assistant(new AssistantTurn("好的",
             List.of(new LlmToolCall("c1", "goto", "{\"x\":1}"), new LlmToolCall("c2", "dig", "{}")), null));
@@ -28,7 +27,7 @@ class RowsTest {
     private static List<JsonObject> write(Rows.Writer writer, ConvoState.Msg... messages) {
         List<JsonObject> rows = new ArrayList<>();
         for (ConvoState.Msg msg : messages) {
-            rows.addAll(writer.write(msg, NONE));
+            rows.addAll(writer.write(msg));
         }
         return rows;
     }
@@ -143,9 +142,9 @@ class RowsTest {
         ConvoState.Msg old = new ConvoState.Msg.User("<query>很久以前</query>");
         ConvoState.Msg oldReply = new ConvoState.Msg.Assistant(new AssistantTurn("嗯", List.of(), null));
         List<JsonObject> rows = write(writer, old, oldReply, USER, REPLY);
-        rows.addAll(writer.compact("[摘要]", 2, new JsonObject(), NONE));
+        rows.addAll(writer.compact("[摘要]", 2, new JsonObject()));
         ConvoState.Msg later = new ConvoState.Msg.User("<query>后来</query>");
-        rows.addAll(writer.write(later, NONE));
+        rows.addAll(writer.write(later));
 
         Rows.Opening opening = open(rows);
 
@@ -167,10 +166,10 @@ class RowsTest {
 
         Rows.Writer second = new Rows.Writer("1.0");
         second.adopt(Rows.replay(opening.rows(), opening.last()));
-        List<JsonObject> more = second.write(REPLY, NONE);
+        List<JsonObject> more = second.write(REPLY);
 
         assertEquals(rows.getLast().get("uuid"), more.getFirst().get("parentUuid"));
-        List<JsonObject> boundary = second.compact("[摘要]", 1, null, NONE);
+        List<JsonObject> boundary = second.compact("[摘要]", 1, null);
         assertEquals(more.getFirst().get("uuid"), boundary.getFirst().getAsJsonObject("compactMetadata")
                 .getAsJsonObject("preservedSegment").get("headUuid"));
     }
@@ -179,9 +178,9 @@ class RowsTest {
     void stateRowsAreNotInTheContextAndTheLatestGoalIsTheOneStillAlive() {
         Rows.Writer writer = new Rows.Writer("1.0");
         List<JsonObject> rows = write(writer, USER);
-        rows.add(writer.attach(Rows.GOAL_STATUS, goal("挖铁", false, null, true), NONE));
-        rows.add(writer.attach(Rows.GOAL_STATUS, goal("挖铁", false, "还差 30 个", false), NONE));
-        rows.add(writer.attach(Rows.PERSONA_CHANGED, new JsonObject(), NONE));
+        rows.add(writer.attach(Rows.GOAL_STATUS, goal("挖铁", false, null, true)));
+        rows.add(writer.attach(Rows.GOAL_STATUS, goal("挖铁", false, "还差 30 个", false)));
+        rows.add(writer.attach(Rows.PERSONA_CHANGED, new JsonObject()));
 
         Rows.Opening opening = open(rows);
         Rows.Goal goal = Rows.goal(opening.goal());
@@ -192,7 +191,7 @@ class RowsTest {
         assertEquals("还差 30 个", goal.reason());
         assertEquals(new ConvoState.Msg.User(Rows.PERSONA_DIVIDER), Rows.lines(rows).getLast().msg());
 
-        rows.add(writer.attach(Rows.GOAL_STATUS, goal("挖铁", true, null, true), NONE));
+        rows.add(writer.attach(Rows.GOAL_STATUS, goal("挖铁", true, null, true)));
         assertNull(Rows.goal(open(rows).goal()), "a cleared goal is no goal");
     }
 
@@ -200,8 +199,8 @@ class RowsTest {
     void theGoalOutlivesACompaction() {
         Rows.Writer writer = new Rows.Writer("1.0");
         List<JsonObject> rows = write(writer, USER, REPLY);
-        rows.add(writer.attach(Rows.GOAL_STATUS, goal("挖铁", false, null, true), NONE));
-        rows.addAll(writer.compact("[摘要]", 0, null, NONE));
+        rows.add(writer.attach(Rows.GOAL_STATUS, goal("挖铁", false, null, true)));
+        rows.addAll(writer.compact("[摘要]", 0, null));
 
         assertEquals("挖铁", Rows.goal(open(rows).goal()).condition());
     }
@@ -214,7 +213,7 @@ class RowsTest {
         plugin.addProperty("type", "someplugin:note");
         plugin.addProperty("uuid", "x");
         rows.add(plugin);
-        rows.addAll(writer.write(REPLY, NONE));
+        rows.addAll(writer.write(REPLY));
 
         assertEquals(List.of(USER, REPLY), context(rows));
         assertEquals(List.of(USER, REPLY), shown(rows));
@@ -222,19 +221,30 @@ class RowsTest {
     }
 
     @Test
-    void everyRowCarriesTheGroupAndAUserRowWhoSaidIt() {
+    void aUserRowRecordsWhoSaidItAndAReplyDoesNot() {
         Rows.Writer writer = new Rows.Writer("1.0");
         ConvoState.Msg said = new ConvoState.Msg.User("<query>去挖点铁</query>", false, "player@ab12cd");
-        List<JsonObject> rows = new ArrayList<>(writer.write(said, new Rows.Stamp("G")));
-        rows.addAll(writer.write(REPLY, new Rows.Stamp("G")));
+        List<JsonObject> rows = new ArrayList<>(writer.write(said));
+        rows.addAll(writer.write(REPLY));
 
-        assertEquals("G", rows.get(0).get("conv").getAsString());
+        assertFalse(rows.get(0).has("conv"), "rows no longer carry a conversation stamp");
         assertEquals("player@ab12cd", rows.get(0).get("from").getAsString());
-        assertEquals("G", rows.get(1).get("conv").getAsString());
         assertFalse(rows.get(1).has("from"));
         assertEquals(said, context(rows).getFirst(), "who said it comes back with the words");
-        assertEquals("G", Rows.lines(rows).getFirst().conv());
         assertTrue(Rows.lines(rows).getFirst().ts() > 0);
+    }
+
+    /** Rows written before the stamp was dropped keep it inside the stored JSON; reading ignores it. */
+    @Test
+    void aStoredRowThatStillCarriesConvLoadsAndShowsNormally() {
+        Rows.Writer writer = new Rows.Writer("1.0");
+        ConvoState.Msg said = new ConvoState.Msg.User("<query>去挖点铁</query>", false, "player@ab12cd");
+        List<JsonObject> rows = new ArrayList<>(writer.write(said));
+        rows.addAll(writer.write(REPLY));
+        rows.forEach(row -> row.addProperty("conv", "G"));
+
+        assertEquals(List.of(said, REPLY), context(rows));
+        assertEquals(2, Rows.lines(rows).size());
     }
 
     private static JsonObject goal(String condition, boolean met, String reason, boolean sentinel) {

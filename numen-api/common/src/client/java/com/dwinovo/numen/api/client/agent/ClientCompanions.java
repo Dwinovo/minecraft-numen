@@ -1,10 +1,8 @@
 package com.dwinovo.numen.api.client.agent;
 
 import com.dwinovo.numen.api.Constants;
-import com.dwinovo.numen.api.agent.conversation.Conversation;
 import com.dwinovo.numen.api.agent.conversation.Transcript;
 import com.dwinovo.numen.api.mind.FeedEncoder;
-import com.dwinovo.numen.api.owner.OwnerInput;
 import com.dwinovo.numen.api.owner.Presence;
 import com.dwinovo.numen.api.client.seat.ClientSeats;
 import com.dwinovo.numen.api.library.Library;
@@ -17,12 +15,10 @@ import com.dwinovo.numen.api.mind.LoopHost;
 import com.dwinovo.numen.api.network.ClientPayloadSink;
 import com.dwinovo.numen.api.network.NumenNetwork;
 import com.dwinovo.numen.api.network.payload.ClientCapsPayload;
-import com.dwinovo.numen.api.network.payload.ConversationsPayload;
 import com.dwinovo.numen.api.network.payload.HelloAckPayload;
 import com.dwinovo.numen.api.network.payload.HelloPayload;
 import com.dwinovo.numen.api.network.payload.LibraryPayload;
 import com.dwinovo.numen.api.network.payload.LibraryRequestPayload;
-import com.dwinovo.numen.api.network.payload.OwnerInputPayload;
 import com.dwinovo.numen.api.network.payload.ServerHelloPayload;
 import com.dwinovo.numen.api.seat.SeatClient;
 import com.dwinovo.numen.api.plugin.ClientMods;
@@ -35,8 +31,7 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * 主人客户端上她们的大脑在界面这头的样子:每只同伴一个视图({@link CompanionView}),和它们共用的东西:往服务端发那几样服务端管的事(会话的
- * 成员表)、配置库的表({@link LibraryTables})、会话记录({@link Transcripts})的翻页与订阅(都向服务端要)、服务器报到的结果。大脑本身在
+ * 主人客户端上她们的大脑在界面这头的样子:每只同伴一个视图({@link CompanionView}),和它们共用的东西:配置库的表({@link LibraryTables})、会话记录({@link Transcripts})的翻页与订阅(都向服务端要)、服务器报到的结果。大脑本身在
  * {@link ClientServices} 的 {@code ClientBrains} 里,一个连接一份;这里只是界面的把手,断线就丢。
  *
  * <p>线程:客户端主线程(包的处理在主线程上)。
@@ -56,8 +51,6 @@ public final class ClientCompanions {
     private static final Set<UUID> WATCHED = new java.util.HashSet<>();
     /** 服务端收下了我们的报到(版本对得上):它推的东西我们读得懂。 */
     private static boolean served;
-    /** 服务端发来的落过盘的会话(成员表与名字),整份。 */
-    private static List<Conversation> saved = List.of();
     private static final LibraryTables LIBRARY = new LibraryTables(ClientCompanions::route);
 
     private ClientCompanions() {}
@@ -135,16 +128,7 @@ public final class ClientCompanions {
         return ClientMachines.get().library(kind);
     }
 
-    public static List<Conversation> savedConversations() {
-        return saved;
-    }
-
     // ---- 发 ----
-
-    /** 主人做的一件服务端管的事(会话的成员表),发给服务端;能不能办、办不办由它判。 */
-    public static void send(OwnerInput input) {
-        NumenNetwork.sendToServer(OwnerInputPayload.of(input));
-    }
 
     /** 一次配置库的读写:服务端管的库发给服务端,别的在这台电脑上办,答复同样交回表里。 */
     private static void route(LibraryRequestPayload request) {
@@ -168,7 +152,6 @@ public final class ClientCompanions {
     public static void install() {
         ClientPayloadSink.serverHello = ClientCompanions::onServerHello;
         ClientPayloadSink.helloAck = ClientCompanions::onHelloAck;
-        ClientPayloadSink.conversations = ClientCompanions::onConversations;
         ClientPayloadSink.library = LIBRARY::onPayload;
     }
 
@@ -189,29 +172,26 @@ public final class ClientCompanions {
         }
     }
 
-    /** 这个会话的成员各自此刻的记录,向服务端要一页(订阅也在这时开,之后落盘的行实时推来)。 */
+    /** 这个私聊里她此刻的记录,向服务端要一页(订阅也在这时开,之后落盘的行实时推来)。会话的 id 就是她的 UUID。 */
     private static void requestPage(String conversation) {
-        Conversations.Members members = Conversations.membersOf(conversation);
         SeatClient seat = ClientSeats.client();
-        if (seat == null || members.members().isEmpty()) {
+        if (seat == null) {
             return;
         }
+        UUID her = UUID.fromString(conversation);
         TRANSCRIPTS.asked(conversation);
-        members.members().forEach(member -> {
-            if (WATCHED.add(member)) {
-                seat.watch(member).whenComplete((done, failed) -> {
-                    if (failed != null) {
-                        Constants.LOG.warn("[numen-mind] could not watch the record of {}: {}", member, failed.toString());
-                    }
-                });
-            }
-        });
-        seat.page(members.tag() == null ? members.members().get(0) : null, members.tag(), TRANSCRIPTS.cursor(conversation),
-                History.PAGE).whenComplete((page, failed) -> net.minecraft.client.Minecraft.getInstance().execute(() -> {
+        if (WATCHED.add(her)) {
+            seat.watch(her).whenComplete((done, failed) -> {
+                if (failed != null) {
+                    Constants.LOG.warn("[numen-mind] could not watch the record of {}: {}", her, failed.toString());
+                }
+            });
+        }
+        seat.page(her, TRANSCRIPTS.cursor(conversation), History.PAGE).whenComplete((page, failed) -> net.minecraft.client.Minecraft.getInstance().execute(() -> {
                     if (failed != null) {
                         Constants.LOG.warn("[numen-mind] could not read a page of {}: {}", conversation, failed.toString());
                     } else {
-                        TRANSCRIPTS.page(conversation, page.entries(), page.cursor(), page.more(), page.conversations());
+                        TRANSCRIPTS.page(conversation, page.entries(), page.cursor(), page.more(), page.conversation());
                     }
                 }));
     }
@@ -245,17 +225,12 @@ public final class ClientCompanions {
         }
     }
 
-    static void onConversations(ConversationsPayload p) {
-        saved = List.copyOf(p.conversations());
-    }
-
     /** 断线:这条连接上的东西都不算数了。 */
     public static void disconnected() {
         ClientSeats.close();
         COMPANIONS.clear();
         TRANSCRIPTS.clear();
         WATCHED.clear();
-        saved = List.of();
         LIBRARY.clear();
         McpAuthPrompt.clear();
         served = false;

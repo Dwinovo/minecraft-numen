@@ -208,24 +208,20 @@ class LoopHostTest {
     }
 
     @Test
-    void aWhisperIsAnsweredAsAWhisperToTheOneWhoWhispered() throws Exception {
+    void whatSheSaysAfterAWhisperIsHandedToTheServerLikeAnyOtherWords() throws Exception {
         model.program("call-2", "return 1").say("在的");
-        com.dwinovo.numen.api.talk.Spoken whisper = new com.dwinovo.numen.api.talk.Spoken(OWNER,
-                com.dwinovo.numen.api.talk.Venue.WHISPER, null);
 
-        seats.publish(HER, new EventQueue.Entry(EventTypes.QUERY,
-                EventQueue.query("你好", 6000, "player@abcdef (Friend)", "whisper"), 5L, false, null, 0L, "player@abcdef (Friend)"), whisper);
+        seats.publish(HER, EventQueue.said("你好", 6000, "player@abcdef (Friend)", null, 5L));
 
         until("her program reached the body", () -> world.programs.running.containsKey("call-2"));
         world.programs.finish("call-2", new Program.Outcome("{\"success\":true,\"message\":\"done\"}",
                 new ScriptCall.Ending(ScriptCall.Status.OK, null), List.of(), null, 0, java.util.Map.of()));
-        until("she answered in his venue", () -> !world.spokenTo.isEmpty());
-        assertEquals(List.of(whisper), world.spokenTo, "her words go back as the whisper they answer");
+        until("she said it", () -> !world.said.isEmpty());
         assertEquals(List.of("在的"), world.said);
     }
 
     @Test
-    void theOwnersOwnWordsInThePanelAreNotSaidAloud() throws Exception {
+    void herWordsAnsweringThePanelAreSaidToHerOwnerToo() throws Exception {
         model.program("call-3", "return 1").say("好的");
 
         host.submitPrompt("你好");
@@ -234,7 +230,7 @@ class LoopHostTest {
         world.programs.finish("call-3", new Program.Outcome("{\"success\":true,\"message\":\"done\"}",
                 new ScriptCall.Ending(ScriptCall.Status.OK, null), List.of(), null, 0, java.util.Map.of()));
         until("she answered", () -> model.asked.size() == 2);
-        assertTrue(world.said.isEmpty(), "the panel shows her reply itself; the server says nothing aloud: " + world.said);
+        assertEquals(List.of("好的"), world.said, "everything she says directly goes to the server, wherever it was asked");
     }
 
     @Test

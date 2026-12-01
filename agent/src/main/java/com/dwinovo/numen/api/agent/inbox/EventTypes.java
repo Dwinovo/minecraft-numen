@@ -139,7 +139,7 @@ public final class EventTypes {
      * 回合里本来要停时还会为它多调一次模型——一句"只能夜里睡"就多花一轮。
      *
      * <p>不进聊天流。
-     * 她自己执行的指令说的话在那条指令的回执里,玩家聊天另走群聊,都不是这一种。
+     * 她自己执行的指令说的话在那条指令的回执里,玩家聊天另走联系人,都不是这一种。
      */
     public static final String SERVER_MESSAGE = "server_message";
     /**
@@ -161,21 +161,11 @@ public final class EventTypes {
      */
     public static final String MESSAGE = "message";
     /**
-     * 场面上别人说的话:群聊里主人对别人说的那句,以及别的同伴说出口的那句。
+     * 一个不是她主人、也不是她联系人的人用原版私信({@code /msg}、{@code /tell}、{@code /w})对她说的话,她旁听到。这是这一种事件唯一的来源。
      *
-     * <p>走 {@link Delivery#AMBIENT}——她听得见,但不会为此醒来。<b>唤醒只能由主人点名产生</b>,
-     * 这是群聊的不变量(见 {@code docs/group-chat.md} §二):同伴的话若能唤醒同伴,两个模型就能
-     * 自己聊下去,而每一轮都是两份账单。
-     *
-     * <p>不进聊天流:面板画群聊时归并的是各人的对话日志,这里再画一遍就是同一句话的第二个出处。
+     * <p>走 {@link Delivery#AMBIENT}——她听得见,但不会为此醒来:没有人在等她回,她也没有路回给他。
      */
     public static final String TALK = "talk";
-
-    /**
-     * 同一个会话里的某只同伴被主人遣散了。她的日志跟着家目录一起没了,别人日志里旁听到的她的话还在——
-     * 这条事件给那个缺口一个解释。和 {@link #TALK} 一样是捎带投递:知道就行,不为此醒来。
-     */
-    public static final String LEFT = "left";
 
     /**
      * 一类条目怎么交给大脑。每一档自己声明两件事——{@link #wakes} 与 {@link #joins}——队列与循环只读这两件,
@@ -199,7 +189,7 @@ public final class EventTypes {
         CONTROL(false, Joins.NONE),
         /**
          * 捎带:"她该听见,但不值得为它把她叫醒"——躺在队里等下次别的事叫醒她,跟着那次调用一起走。
-         * 因此它是<b>免费</b>的:不额外唤醒就不额外花钱。群聊里旁听到的话走这一档(唤醒只能由人产生)。
+         * 因此它是<b>免费</b>的:不额外唤醒就不额外花钱。旁听到的私信({@link #TALK})走这一档。
          */
         AMBIENT(false, Joins.ANY_CALL),
         /**
@@ -392,9 +382,8 @@ public final class EventTypes {
         register(new Type(REFLEX, s -> s, s -> null, false, false, Delivery.NOTICE, false));
         register(event(DROPPED, false));
         register(event(MESSAGE, false));
-        // 旁听到的话:捎带投递、不进聊天流,其余与世界的事同一行(原文、打断不清、不是主人说的)。
+        // 旁听到的私信:捎带投递、不进聊天流,其余与世界的事同一行(原文、打断不清、不是主人说的)。
         register(new Type(TALK, s -> s, s -> null, false, false, Delivery.AMBIENT, false));
-        register(new Type(LEFT, s -> s, s -> null, false, false, Delivery.AMBIENT, false));
         // 服务端对她说的话:同一行,捎带投递,随下一次调模型交出去,自己不开一轮。
         register(new Type(SERVER_MESSAGE, s -> s, s -> null, false, false, Delivery.AMBIENT, false));
         // 被切断的程序交出的回执:同一行,捎带投递

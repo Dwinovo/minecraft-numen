@@ -20,13 +20,10 @@ public final class ConversationStatuses {
         Conversations convos = Conversations.instance();
         UUID her = convos.soloOf(c);
         boolean unseen = !viewing && ConversationPreview.unseen(c, convos.lastSeen(c));
-        if (her == null) {
-            return ConversationStatus.of(new ConversationStatus.Facts(true, true, false, false, unseen, false));
-        }
         LoopStatus loop = ClientCompanions.get(her).map(CompanionView::status).orElse(null);
         boolean waiting = ConsentCards.pending(her) != null || Conversations.asking(c) != null;
         boolean error = loop != null && (loop.hold() == Hold.BLOCKED || loop.hold() == Hold.FAILED);
-        return ConversationStatus.of(new ConversationStatus.Facts(false, online(her), waiting, error, unseen,
+        return ConversationStatus.of(new ConversationStatus.Facts(online(her), waiting, error, unseen,
                 loop != null && loop.busy()));
     }
 

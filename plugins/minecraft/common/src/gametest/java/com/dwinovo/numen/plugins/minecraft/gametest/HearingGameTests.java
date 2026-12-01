@@ -2,14 +2,11 @@ package com.dwinovo.numen.plugins.minecraft.gametest;
 
 import com.dwinovo.numen.api.agent.llm.ConvoState;
 import com.dwinovo.numen.api.agent.inbox.EventTypes;
-import com.dwinovo.numen.api.talk.ChatBar;
-import com.dwinovo.numen.api.talk.Conversations;
-import com.dwinovo.numen.api.owner.OwnerInput;
-import com.dwinovo.numen.api.owner.OwnerInputs;
 import com.dwinovo.numen.api.entity.Companions;
 import com.dwinovo.numen.api.entity.NumenPlayer;
 import com.dwinovo.numen.api.gametest.Bodies;
 import com.dwinovo.numen.api.gametest.GameBrain;
+import com.dwinovo.numen.api.gametest.OwnerLine;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.BeforeBatch;
 import net.minecraft.gametest.framework.GameTest;
@@ -17,6 +14,7 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.chat.ChatType;
 import net.minecraft.network.chat.OutgoingChatMessage;
 import net.minecraft.network.chat.PlayerChatMessage;
+import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.Difficulty;
@@ -28,8 +26,8 @@ import java.util.UUID;
 import static com.dwinovo.numen.plugins.minecraft.gametest.GameTestKit.succeedWhen;
 
 /**
- * 别人的话怎么到她的座位、她的回话怎么回去:私聊她的主人、群里点名与旁听、聊天栏切进会话,都由服务端按会话成员表送到主人的座位
- * (主人的大脑是 {@link GameBrain});她按说话的地方回话,服务端在那里说出来。
+ * 原版私信怎么到她的座位、她直接说出口的话怎么回去:她主人的私信是主人的话,别的人的私信是旁听;她说的每一句都以原版聊天行发给她的主人
+ * (主人的大脑是 {@link GameBrain})。
  */
 public class HearingGameTests {
 
@@ -49,25 +47,33 @@ public class HearingGameTests {
                 ChatType.bind(ChatType.MSG_COMMAND_INCOMING, from.createCommandSourceStack()));
     }
 
-    private static boolean sawQuery(BrainGameTests.Scripted mind, String... fragments) {
-        return mind.asked.stream().flatMap(r -> r.messages().stream()).anyMatch(m -> {
-            if (!(m instanceof ConvoState.Msg.User u)) {
-                return false;
+    /** 她的话在主人的聊天栏里只有一种样子:原版 {@code chat.type.text}(名字,话)。 */
+    private static List<String> chatLines(ServerPlayer owner, String name) {
+        List<String> out = new java.util.ArrayList<>();
+        for (OwnerLine.Said line : GameTestKit.said(owner)) {
+            if (line.text().getContents() instanceof TranslatableContents tc && tc.getKey().equals("chat.type.text")
+                    && tc.getArgs().length == 2 && String.valueOf(tc.getArgs()[0]).equals(name)) {
+                out.add(String.valueOf(tc.getArgs()[1]));
             }
-            for (String f : fragments) {
-                if (!u.content().contains(f)) {
-                    return false;
-                }
-            }
-            return true;
-        });
+        }
+        return out;
+    }
+
+    /** 主人的话进模型的样子:{@code <query ... from="player@短码 (名字)">话</query>},没有说话地方的记号。 */
+    private static final String OWNER_QUERY = "<query day=\"\\d+\" t=\"\\d\\d:\\d\\d\" from=\"player@[0-9a-f]+ \\(gt_hear_owner\\)\">%s</query>";
+
+    private static boolean sawOwnerQuery(BrainGameTests.Scripted mind, String words) {
+        java.util.regex.Pattern shape = java.util.regex.Pattern.compile(OWNER_QUERY.formatted(java.util.regex.Pattern.quote(words)));
+        return mind.asked.stream().flatMap(r -> r.messages().stream()).anyMatch(m -> m instanceof ConvoState.Msg.User u
+                && shape.matcher(u.content()).find());
     }
 
     /**
-     * 她的主人私聊她:话以他的身份({@code player@短码 (名字)})和私聊的地方到她的座位、叫醒她;她的回话以私信回给他。
+     * 她的主人私信她:话就是主人的话,和面板里说的是同一种队列条目(没有说话地方的记号)、叫醒她;她的回答和她说的别的话一样,
+     * 以一行原版聊天回给他。
      */
     @GameTest(template = "floor16", timeoutTicks = 200, batch = "numen_hearing")
-    public static void an_owners_whisper_wakes_her_and_the_answer_whispers_back_to_him(GameTestHelper helper) {
+    public static void an_owners_whisper_is_his_words_like_the_panels_and_her_answer_reaches_him_in_chat(GameTestHelper helper) {
         var server = helper.getLevel().getServer();
         ServerPlayer owner = GameTestKit.presentVanillaPlayer(helper, null, "gt_hear_owner", "en_us");
         NumenPlayer her = companion(helper, owner.getUUID(), "gt_hear_her", 8);
@@ -83,11 +89,37 @@ public class HearingGameTests {
                 whisper(owner, her, "你好");
                 spoken[0] = true;
             }
-            helper.assertTrue(sawQuery(mind, "你好", "from=\"player@", "(gt_hear_owner)", "venue=\"whisper\""),
-                    "her request does not carry the owner's words with who and where: " + mind.asked);
-            GameTestKit.said(owner).forEach(s -> toOwner.add(s.text().getString()));
-            helper.assertTrue(toOwner.stream().anyMatch(s -> s.contains("在的")),
-                    "the owner did not get her answer as a whisper: " + toOwner);
+            helper.assertTrue(sawOwnerQuery(mind, "你好"),
+                    "her request does not carry the owner's words as the panel's entry: " + mind.asked);
+            toOwner.addAll(chatLines(owner, "gt_hear_her"));
+            helper.assertTrue(toOwner.equals(List.of("在的")),
+                    "the owner did not get exactly her answer as one vanilla chat line: " + toOwner);
+            brain.close();
+            Companions.dismiss(server, owner.getUUID(), List.of(her.getUUID()));
+            GameTestKit.leave(owner);
+        });
+    }
+
+    /** 主人在面板里问她:她的回答照样以一行原版聊天发给他,面板自己也画它——服务端不分他是在哪儿问的。 */
+    @GameTest(template = "floor16", timeoutTicks = 200, batch = "numen_hearing")
+    public static void her_direct_words_reach_the_owner_as_one_vanilla_chat_line(GameTestHelper helper) {
+        var server = helper.getLevel().getServer();
+        ServerPlayer owner = GameTestKit.presentVanillaPlayer(helper, null, "gt_hear_owner", "en_us");
+        NumenPlayer her = companion(helper, owner.getUUID(), "gt_hear_her", 8);
+        BrainGameTests.Scripted mind = new BrainGameTests.Scripted().say("好呀");
+        GameBrain brain = GameBrain.sit(server, her, mind);
+        GameTestKit.said(owner);
+        List<String> toOwner = new java.util.ArrayList<>();
+        boolean[] asked = {false};
+
+        succeedWhen(helper, () -> {
+            helper.assertTrue(brain.ready(), "her brain has not taken the seat");
+            if (!asked[0]) {
+                brain.host().submitPrompt("在吗");
+                asked[0] = true;
+            }
+            toOwner.addAll(chatLines(owner, "gt_hear_her"));
+            helper.assertTrue(toOwner.equals(List.of("好呀")), "the owner did not get her words as one chat line: " + toOwner);
             brain.close();
             Companions.dismiss(server, owner.getUUID(), List.of(her.getUUID()));
             GameTestKit.leave(owner);
@@ -118,60 +150,6 @@ public class HearingGameTests {
             brain.close();
             Companions.dismiss(server, creator.getUUID(), List.of(her.getUUID()));
             GameTestKit.leave(stranger);
-            GameTestKit.leave(creator);
-        });
-    }
-
-    /**
-     * 群里点名的醒、其余的旁听;她在群里的回话以带会话名的聊天行回给说话的人,同会话的别的成员旁听到;聊天栏切进会话以后打的字走同一个入口、
-     * 不广播到公屏。成员表只有 {@code Conversations} 那一张。
-     */
-    @GameTest(template = "floor16", timeoutTicks = 300, batch = "numen_hearing")
-    public static void a_group_wakes_the_one_called_the_other_overhears_and_the_chat_bar_goes_there(GameTestHelper helper) {
-        var server = helper.getLevel().getServer();
-        ServerPlayer creator = GameTestKit.presentPlayer(helper, null, "gt_group_creator");
-        NumenPlayer a = companion(helper, creator.getUUID(), "gt_group_a", 6);
-        NumenPlayer b = companion(helper, creator.getUUID(), "gt_group_b", 10);
-        BrainGameTests.Scripted mindA = new BrainGameTests.Scripted().say("来了").say("听到了");
-        BrainGameTests.Scripted mindB = new BrainGameTests.Scripted().say("不该答");
-        GameBrain brainA = GameBrain.sit(server, a, mindA);
-        GameBrain brainB = GameBrain.sit(server, b, mindB);
-        Conversations rooms = Conversations.of(server, creator.getUUID());
-        var group = rooms.pullIn(rooms.of(a.getUUID()), b.getUUID(), "gt-group");
-        helper.assertTrue(rooms.get("gt-group") != null && rooms.get("gt-group").members().size() == 2,
-                "the group was not made: " + rooms.all());
-        boolean[] step = {false, false};
-        List<String> toCreator = new java.util.ArrayList<>();
-        GameTestKit.said(creator);
-
-        succeedWhen(helper, () -> {
-            helper.assertTrue(brainA.ready() && brainB.ready(), "the brains have not taken their seats");
-            if (!step[0]) {
-                helper.assertTrue(OwnerInputs.apply(server, creator.getUUID(),
-                        new OwnerInput.Say("gt-group", "@gt_group_a 过来一下")).problem() == null, "the words were refused");
-                step[0] = true;
-            }
-            helper.assertTrue(mindA.asked.size() >= 1 && sawQuery(mindA, "过来一下", "venue=\"group\"", "<audience turn=\"1\">gt_group_b</audience>"),
-                    "the one called did not wake with the group's words: " + mindA.asked);
-            helper.assertTrue(mindB.asked.isEmpty(), "the one who only overheard woke up");
-            helper.assertTrue(brainB.host().inbox().entries().stream().anyMatch(e -> e.type().equals(EventTypes.TALK)
-                            && e.text().contains("过来一下")), "the other did not overhear: " + brainB.host().inbox().entries());
-            GameTestKit.said(creator).forEach(s -> toCreator.add(s.text().getString()));
-            helper.assertTrue(toCreator.stream().anyMatch(s -> s.startsWith("[") && s.contains("<gt_group_a> 来了")),
-                    "her answer did not come back as a line of the group: " + toCreator);
-            if (!step[1]) {
-                server.getCommands().performPrefixedCommand(creator.createCommandSourceStack(), "numen chat gt-group");
-                helper.assertTrue("gt-group".equals(ChatBar.routeOf(creator.getUUID())), "the chat bar did not go into the group");
-                helper.assertTrue(ChatBar.take(creator, "@gt_group_a 再来一句"), "the chat bar line was not taken");
-                step[1] = true;
-            }
-            helper.assertTrue(sawQuery(mindA, "再来一句"), "the chat bar line did not reach her: " + mindA.asked);
-            server.getCommands().performPrefixedCommand(creator.createCommandSourceStack(), "numen chat");
-            helper.assertTrue(!ChatBar.take(creator, "公屏上的话"), "the chat bar did not come back to public chat");
-            brainA.close();
-            brainB.close();
-            Companions.dismiss(server, creator.getUUID(), List.of(a.getUUID(), b.getUUID()));
-            rooms.dissolve(group);
             GameTestKit.leave(creator);
         });
     }

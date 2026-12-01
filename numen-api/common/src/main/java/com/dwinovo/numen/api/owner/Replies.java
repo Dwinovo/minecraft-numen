@@ -1,28 +1,24 @@
 package com.dwinovo.numen.api.owner;
 
 import com.dwinovo.numen.api.Constants;
-import com.dwinovo.numen.api.agent.conversation.Conversation;
 import com.dwinovo.numen.api.config.Authority;
 import com.dwinovo.numen.api.entity.CompanionRegistry;
 import com.dwinovo.numen.api.entity.Companions;
 import com.dwinovo.numen.api.network.NumenNetwork;
 import com.dwinovo.numen.api.network.payload.ConsentRequestPayload;
 import com.dwinovo.numen.api.permission.ConsentDesk;
-import com.dwinovo.numen.api.network.payload.ConversationsPayload;
 import com.dwinovo.numen.api.network.payload.HelloAckPayload;
 import com.dwinovo.numen.api.network.payload.LibraryPayload;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
-import com.google.gson.JsonArray;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 
 import java.util.UUID;
-import com.dwinovo.numen.api.talk.Conversations;
 
 /**
- * 服务端对主人客户端的答复与推送:报到的回答和补课、会话列表、征询。包怎么编、往哪发只在这一处。
+ * 服务端对主人客户端的答复与推送:报到的回答和补课、库、征询。包怎么编、往哪发只在这一处。
  * 线程:服务端主线程。
  */
 public final class Replies {
@@ -55,7 +51,7 @@ public final class Replies {
     }
 
     /**
-     * 客户端报了它提供哪些联动({@code ClientCapsPayload}),报到齐了:回答是否管理员、是否房主,推名册,补给他的会话列表。
+     * 客户端报了它提供哪些联动({@code ClientCapsPayload}),报到齐了:回答是否管理员、是否房主,推名册。
      * 没有先报过对得上的版本就什么也不做。
      */
     public static void ready(ServerPlayer player, java.util.Set<String> provided) {
@@ -64,22 +60,7 @@ public final class Replies {
         }
         NumenNetwork.sendToPlayer(player, new HelloAckPayload());
         Companions.syncRosterToOwner(player.server, player);
-        conversations(player.server, player.getUUID());
         ConsentDesk.resendTo(player);
-    }
-
-    /** 这位主人落过盘的会话(成员表与名字),整份。"就他俩"不用推:客户端按名册自己有。 */
-    public static void conversations(MinecraftServer server, UUID owner) {
-        ServerPlayer player = server.getPlayerList().getPlayer(owner);
-        if (player == null || !Presence.hasClient(owner)) {
-            return;
-        }
-        JsonArray saved = new JsonArray();
-        Conversations rooms = Conversations.of(server, owner);
-        for (Conversation conv : rooms.list()) {
-            saved.add(conv.toJson());
-        }
-        NumenNetwork.sendToPlayer(player, new ConversationsPayload(saved.toString()));
     }
 
     /**

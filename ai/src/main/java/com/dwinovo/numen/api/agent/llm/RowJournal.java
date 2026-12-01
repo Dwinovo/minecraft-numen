@@ -4,7 +4,6 @@ import com.google.gson.JsonObject;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.function.Function;
 
 /**
  * {@link ConvoState} 的账写成对话记录的行({@link Rows}):每条消息、状态、整理边界换成行,按顺序交给 {@link Sink}。
@@ -31,7 +30,6 @@ public final class RowJournal implements ConvoState.Journal {
     }
 
     private final Rows.Writer writer;
-    private final Function<ConvoState.Msg, Rows.Stamp> stamp;
     private final Sink sink;
     /** {@link #begin} 到 {@link #end} 之间:要消化的条目;不在其间是 {@code null}。 */
     private List<Long> consuming;
@@ -40,28 +38,24 @@ public final class RowJournal implements ConvoState.Journal {
     /** 其间要消化的条目已经随一次交给 Sink 的话交出去了。 */
     private boolean handed;
 
-    /**
-     * @param stamp 一条消息的 {@code conv};状态与边界行盖 {@code stamp.apply(null)}
-     */
-    public RowJournal(Rows.Writer writer, Function<ConvoState.Msg, Rows.Stamp> stamp, Sink sink) {
+    public RowJournal(Rows.Writer writer, Sink sink) {
         this.writer = writer;
-        this.stamp = stamp;
         this.sink = sink;
     }
 
     @Override
     public void append(ConvoState.Msg msg) {
-        write(writer.write(msg, stamp.apply(msg)));
+        write(writer.write(msg));
     }
 
     @Override
     public void attach(String type, JsonObject fields) {
-        write(List.of(writer.attach(type, fields, stamp.apply(null))));
+        write(List.of(writer.attach(type, fields)));
     }
 
     @Override
     public void compacted(String summary, int keptTail, JsonObject meta) {
-        write(writer.compact(summary, keptTail, meta, stamp.apply(null)));
+        write(writer.compact(summary, keptTail, meta));
     }
 
     @Override

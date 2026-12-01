@@ -208,7 +208,7 @@ class PeopleSeatTest {
     }
 
     private static List<JsonObject> row(String said) {
-        return new Rows.Writer("t").write(new ConvoState.Msg.User("<query>" + said + "</query>"), Rows.Stamp.NONE);
+        return new Rows.Writer("t").write(new ConvoState.Msg.User("<query>" + said + "</query>"));
     }
 
     @ParameterizedTest

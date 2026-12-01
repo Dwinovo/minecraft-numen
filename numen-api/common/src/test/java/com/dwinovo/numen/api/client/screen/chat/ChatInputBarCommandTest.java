@@ -1,8 +1,6 @@
 package com.dwinovo.numen.api.client.screen.chat;
 
-import com.dwinovo.numen.api.agent.conversation.Conversation;
 import com.dwinovo.numen.api.client.agent.CompanionView;
-import com.dwinovo.numen.api.client.command.ChatCommands;
 import com.dwinovo.numen.api.client.ui.KeyCodes;
 import net.minecraft.client.resources.language.NumenTestLanguage;
 import org.junit.jupiter.api.BeforeAll;
@@ -14,15 +12,10 @@ import java.util.List;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/**
- * 输入行上斜杠命令能不能用,只看会话有没有单一的主(宿主的 {@code loop()})。
- * 没有时(群会话)斜杠输入不当话发给全体,回一句 {@link ChatCommands#soloOnly()};
- * 有时(私聊)照旧交给命令层。
- */
+/** 输入行上:斜杠开头的是命令、交给命令层,不当话发出去;别的话照常发出去。 */
 class ChatInputBarCommandTest {
 
     private static final UUID HER = UUID.fromString("33333333-3333-3333-3333-333333333333");
@@ -43,12 +36,11 @@ class ChatInputBarCommandTest {
             this.loop = loop;
         }
 
-        @Override public void onSend(String text) { sent.add(text); }
+        @Override public boolean onSend(String text) { sent.add(text); return true; }
         @Override public void onAbort() { }
         @Override public boolean canAbort() { return false; }
         @Override public String hint() { return ""; }
         @Override public CompanionView loop() { return loop; }
-        @Override public Conversation conversation() { return null; }
         @Override public void onCommandReply(String reply) { replies.add(reply); }
     }
 
@@ -64,26 +56,8 @@ class ChatInputBarCommandTest {
     }
 
     @Test
-    void inAConversationWithoutASingleCompanionClearIsNotSentToEveryone() {
-        Host host = new Host(null);
-        ChatInputBar bar = bar(host);
-        type(bar, "/clear");
-        assertTrue(host.sent.isEmpty(), "群里的 /clear 不该当成一句话发给全体:" + host.sent);
-        assertEquals(List.of(ChatCommands.soloOnly()), host.replies);
-        assertEquals("", bar.text(), "和别的命令回话一样,用过的那串清掉");
-    }
-
-    @Test
-    void aBareSlashGetsTheSameSentenceNotTheCommandList() {
-        Host host = new Host(null);
-        type(bar(host), "/");
-        assertTrue(host.sent.isEmpty(), host.sent.toString());
-        assertEquals(List.of(ChatCommands.soloOnly()), host.replies);
-    }
-
-    @Test
-    void plainWordsInThatConversationStillGoOut() {
-        Host host = new Host(null);
+    void plainWordsStillGoOut() {
+        Host host = new Host(new CompanionView(HER, null, feed -> { }));
         type(bar(host), "大家好");
         assertEquals(List.of("大家好"), host.sent);
         assertTrue(host.replies.isEmpty(), host.replies.toString());
@@ -97,7 +71,6 @@ class ChatInputBarCommandTest {
         assertEquals(1, host.replies.size());
         String reply = host.replies.get(0);
         assertNotNull(reply);
-        assertNotEquals(ChatCommands.soloOnly(), reply, "私聊里命令照旧交给命令层");
         assertTrue(reply.contains("/nosuchthing"), reply);
     }
 }

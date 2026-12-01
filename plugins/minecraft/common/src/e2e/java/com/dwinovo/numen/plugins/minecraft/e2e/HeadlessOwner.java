@@ -9,7 +9,6 @@ import com.dwinovo.numen.api.agent.tool.NumenTool;
 import com.dwinovo.numen.api.agent.tool.ScriptTool;
 import com.dwinovo.numen.api.agent.tool.ToolBook;
 import com.dwinovo.numen.api.mind.LlmMind;
-import com.dwinovo.numen.api.owner.OwnerInput;
 import com.dwinovo.numen.api.owner.Presence;
 import com.dwinovo.numen.api.mind.Slot;
 import com.dwinovo.numen.api.home.Home;
@@ -27,11 +26,9 @@ import com.dwinovo.numen.api.network.payload.ClientCapsPayload;
 import com.dwinovo.numen.api.network.payload.CompanionListPayload;
 import com.dwinovo.numen.api.network.payload.ConsentReplyPayload;
 import com.dwinovo.numen.api.network.payload.ConsentRequestPayload;
-import com.dwinovo.numen.api.network.payload.ConversationsPayload;
 import com.dwinovo.numen.api.network.payload.FragmentPayload;
 import com.dwinovo.numen.api.network.payload.HelloAckPayload;
 import com.dwinovo.numen.api.network.payload.HelloPayload;
-import com.dwinovo.numen.api.network.payload.OwnerInputPayload;
 import com.dwinovo.numen.api.network.payload.SeatPayload;
 import com.dwinovo.numen.api.network.payload.ServerHelloPayload;
 import com.dwinovo.numen.api.permission.ConsentAnswer;
@@ -101,8 +98,6 @@ final class HeadlessOwner implements AutoCloseable {
     private final List<ConsentRequestPayload> consents = new CopyOnWriteArrayList<>();
     private final CompletableFuture<Void> acknowledged = new CompletableFuture<>();
     private final Path home;
-    /** 服务端推来会话表的次数:改了会话就推一次。 */
-    private final java.util.concurrent.atomic.AtomicInteger conversationPushes = new java.util.concurrent.atomic.AtomicInteger();
     /** 名册上我的同伴,按名字。 */
     private final java.util.Map<String, UUID> named = new java.util.concurrent.ConcurrentHashMap<>();
 
@@ -176,7 +171,6 @@ final class HeadlessOwner implements AutoCloseable {
         return List.of(FragmentPayload.TO_CLIENT.id().toString(), ServerHelloPayload.TYPE.id().toString(),
                 HelloAckPayload.TYPE.id().toString(), CompanionListPayload.TYPE.id().toString(),
                 SeatPayload.TO_CLIENT.id().toString(), ConsentRequestPayload.TYPE.id().toString(),
-                ConversationsPayload.TYPE.id().toString(),
                 com.dwinovo.numen.api.network.payload.LibraryPayload.TYPE.id().toString(),
                 com.dwinovo.numen.api.network.payload.ClientUiActionPayload.TYPE.id().toString(),
                 com.dwinovo.numen.api.network.payload.NumenLocationsPayload.TYPE.id().toString(),
@@ -196,8 +190,6 @@ final class HeadlessOwner implements AutoCloseable {
                 acknowledged.complete(null);
             } else if (channel.equals(CompanionListPayload.TYPE.id().toString())) {
                 roster(CompanionListPayload.STREAM_CODEC.decode(registryBuf(buf)));
-            } else if (channel.equals(ConversationsPayload.TYPE.id().toString())) {
-                conversationPushes.incrementAndGet();
             } else if (channel.equals(ConsentRequestPayload.TYPE.id().toString())) {
                 ConsentRequestPayload request = ConsentRequestPayload.STREAM_CODEC.decode(registryBuf(buf));
                 if (!request.withdrawn()) {
@@ -272,7 +264,6 @@ final class HeadlessOwner implements AutoCloseable {
             case SeatPayload p -> SeatPayload.TO_SERVER_CODEC.encode(buf, p);
             case FragmentPayload p -> FragmentPayload.TO_SERVER_CODEC.encode(buf, p);
             case ConsentReplyPayload p -> ConsentReplyPayload.STREAM_CODEC.encode(buf, p);
-            case OwnerInputPayload p -> OwnerInputPayload.STREAM_CODEC.encode(buf, p);
             default -> throw new IllegalArgumentException("the headless owner does not send " + payload.type().id());
         }
     }
@@ -301,7 +292,7 @@ final class HeadlessOwner implements AutoCloseable {
     /** 她的对话记录里此刻有这句话吗(任何一方说的):向服务端翻一页,和面板读的同一份。 */
     boolean loggedWords(UUID companion, String words) {
         try {
-            return seat.page(companion, null, "", com.dwinovo.numen.api.seat.History.PAGE).get(5, TimeUnit.SECONDS).entries().stream()
+            return seat.page(companion, "", com.dwinovo.numen.api.seat.History.PAGE).get(5, TimeUnit.SECONDS).entries().stream()
                     .anyMatch(entry -> entry.msg().toString().contains(words));
         } catch (InterruptedException | ExecutionException | java.util.concurrent.TimeoutException e) {
             throw new AssertionError(e);
@@ -316,13 +307,6 @@ final class HeadlessOwner implements AutoCloseable {
         } catch (InterruptedException | ExecutionException | java.util.concurrent.TimeoutException e) {
             throw new AssertionError(e);
         }
-    }
-
-    /** 对服务端说一件会话的事(拉人、改名……),等服务端把改后的会话表推回来。 */
-    void ask(OwnerInput input) {
-        int before = conversationPushes.get();
-        sendPayload(OwnerInputPayload.of(input));
-        until("the conversations after " + input.getClass().getSimpleName(), () -> conversationPushes.get() > before);
     }
 
     /** 答一条征询,和答复框同一个包。 */

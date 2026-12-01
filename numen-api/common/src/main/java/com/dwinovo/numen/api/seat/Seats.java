@@ -163,12 +163,6 @@ public final class Seats {
         store(companion, List.of(SeatEvent.of(companion, generation(companion), entry, world.gameTime(), world.dayTime())));
     }
 
-    /** 别人对她说的话到了(主线程):和别的事件存进同一个队列,带着谁说的、在哪儿说的。 */
-    public void publish(UUID companion, EventQueue.Entry entry, com.dwinovo.numen.api.talk.Spoken spoken) {
-        store(companion, List.of(SeatEvent.ofSpoken(companion, generation(companion), entry, spoken, world.gameTime(),
-                world.dayTime())));
-    }
-
     /**
      * 把这几件事在一个事务里存进她的队列;提交之后坐着她座位的连接收到它们(与挤掉了谁)。存不下记错误日志、结果以失败收场:
      * 没有谁在原地等着接异常。这里存的不指着消息(指针只由联系人那一头存,见 {@link #storeIn})。

@@ -127,7 +127,7 @@ class CompactorTest {
 
     /** 和游戏里一样接线:历史里的每条消息同时写进对话记录(整理的"保留"指向的就是记录里这些行)。 */
     private static ConvoState recorded(Record record) {
-        return new ConvoState(new RowJournal(new Rows.Writer("test"), m -> Rows.Stamp.NONE, record));
+        return new ConvoState(new RowJournal(new Rows.Writer("test"), record));
     }
 
     private static ConvoState historyOf(int messages) {

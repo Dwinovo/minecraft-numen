@@ -49,7 +49,8 @@ public final class ChatInputBar {
     /** 宿主回调面:说话/麦克风/叫停,以及"这几颗键此刻可不可按"。 */
     public interface Host {
         /** 主人真要说给她的话(斜杠命令不会走到这儿,已在输入行本地跑完)。 */
-        void onSend(String text);
+        /** @return 话送出去了;没送出去(她的大脑此刻没接上)输入行里的字与引用原样留着,宿主自己说明原因 */
+        boolean onSend(String text);
 
         /** 只有带 {@link Key#MIC} 的输入行会调。 */
         default void onMicToggle() {}
@@ -61,15 +62,8 @@ public final class ChatInputBar {
         /** 输入框占位文案(随麦克风状态变)。 */
         String hint();
 
-        /**
-         * 这条输入行对着的那位的大脑;null = 会话没有单一的主。斜杠命令能不能在这里用只看它:
-         * null 时补全只给一行灰着的 {@link com.dwinovo.numen.api.client.command.ChatCommands#soloOnly()},
-         * 回车回的也是这一句,斜杠输入不会当话发出去。
-         */
+        /** 这条输入行对着的那位的大脑:斜杠命令作用在她身上。 */
         com.dwinovo.numen.api.client.agent.CompanionView loop();
-
-        /** 这条输入行对着的会话;`@` 补的是它里面的人。null = 没选。 */
-        com.dwinovo.numen.api.agent.conversation.Conversation conversation();
 
         /** 斜杠命令跑完回给主人的话;null = 这条命令不吭声(或已在原位开了面板)。画在哪、留多久是宿主的事。 */
         void onCommandReply(String reply);
@@ -372,9 +366,7 @@ public final class ChatInputBar {
                 case KeyCodes.ENTER -> {
                     if (KeyCodes.shift(modifiers)) break;   // Shift+回车是换行,归输入框
                     // 命令:回车 = 就要选中这条,现在执行;想接着打参数请按 Tab。
-                    // @ 名字:回车只把名字填上——弹层关了(光标不在 @ 词上)回车才发,话还没说完。
-                    boolean filled = fillSelected();
-                    if (filled && !commandMode(field.value())) return true;
+                    fillSelected();
                     send();
                     return true;
                 }
@@ -397,51 +389,7 @@ public final class ChatInputBar {
             send();
             return true;
         }
-        if (field != null && field.isFocused() && mentionKey(keyCode, modifiers)) {
-            return true;
-        }
         return ui.keyPressed(keyCode, modifiers);
-    }
-
-    /**
-     * {@code @名字}是一个整体(Discord、微信里 @ 出来的都是一整块):退格/删除一下整个去掉,
-     * 左右键一步跨过。段就是换色的那些段——同一份判断,亮的那块就是整块。
-     */
-    private boolean mentionKey(int keyCode, int modifiers) {
-        if (KeyCodes.ctrl(modifiers)) return false;
-        String text = field.value();
-        if (commandMode(text)) return false;
-        int cur = field.cursor();
-        for (TextField.Span sp : highlights(text)) {
-            switch (keyCode) {
-                case KeyCodes.BACKSPACE -> {
-                    if (cur != sp.end()) continue;
-                    field.setValue(text.substring(0, sp.start()) + text.substring(sp.end()));
-                    field.setCursor(sp.start());
-                    return true;
-                }
-                case KeyCodes.DELETE -> {
-                    if (cur != sp.start()) continue;
-                    field.setValue(text.substring(0, sp.start()) + text.substring(sp.end()));
-                    field.setCursor(sp.start());
-                    return true;
-                }
-                case KeyCodes.LEFT -> {
-                    if (cur != sp.end()) continue;
-                    field.setCursor(sp.start());
-                    return true;
-                }
-                case KeyCodes.RIGHT -> {
-                    if (cur != sp.start()) continue;
-                    field.setCursor(sp.end());
-                    return true;
-                }
-                default -> {
-                    return false;
-                }
-            }
-        }
-        return false;
     }
 
     // ---- 补全 ----
@@ -452,32 +400,16 @@ public final class ChatInputBar {
     }
 
     /**
-     * 文字变了就重算候选,并把 Esc 的收起复位。两种来源、同一条管线:以 {@code /} 开头是命令
-     * (问她的大脑),否则看光标左边是不是 {@code @} 开头的词(问会话的成员表)。
+     * 文字变了就重算候选,并把 Esc 的收起复位。以 {@code /} 开头是命令(问她的大脑),否则没有候选。
      */
     private void refreshCandidates() {
         dismissed = false;
         String text = field != null ? field.value() : draft;
         if (text == null) text = "";
-        if (commandMode(text)) {
-            var loop = host.loop();
-            candidates = loop == null ? List.of(soloOnly(text))
-                    : com.dwinovo.numen.api.client.command.ChatCommands.complete(loop, text);
-        } else {
-            var conv = host.conversation();
-            candidates = conv == null ? List.of()
-                    : com.dwinovo.numen.api.client.command.MentionCompletions.complete(text,
-                            field != null ? field.cursor() : text.length(),
-                            com.dwinovo.numen.api.client.agent.Conversations.instance().named(conv));
-        }
+        candidates = commandMode(text)
+                ? com.dwinovo.numen.api.client.command.ChatCommands.complete(host.loop(), text)
+                : List.of();
         selected = firstEnabled();
-    }
-
-    /** 会话没有单一的主时补全弹层里唯一的一行:打的是哪条命令,灰着,理由和回车时回的是同一句。 */
-    private static Completion soloOnly(String text) {
-        String label = com.dwinovo.numen.api.client.command.ChatCommands.PREFIX
-                + com.dwinovo.numen.api.client.command.ChatCommands.parse(text).name();
-        return new Completion(text, label, com.dwinovo.numen.api.client.command.ChatCommands.soloOnly(), false, false);
     }
 
     /** 这串输入是命令还是话——候选从哪来、框里哪段换色,都由它定。 */
@@ -485,26 +417,12 @@ public final class ChatInputBar {
         return com.dwinovo.numen.api.client.command.ChatCommands.isCommand(text);
     }
 
-    /**
-     * 输入框里换色的段:命令的首词换命令色(定死的),话里 {@code @} 到的名字换强调色——
-     * 用的是路由那一份匹配({@link com.dwinovo.numen.api.agent.conversation.Mentions#spans}),
-     * 亮的正好是发出去会醒的,和记录里画亮的一样。
-     */
+    /** 输入框里换色的段:命令的首词换命令色(定死的)。 */
     private List<TextField.Span> highlights(String text) {
-        if (commandMode(text)) {
-            int end = 1;
-            while (end < text.length() && !Character.isWhitespace(text.charAt(end))) end++;
-            return List.of(new TextField.Span(0, end, CMD_COLOR));
-        }
-        var conv = host.conversation();
-        if (conv == null) return List.of();
-        int color = com.dwinovo.numen.api.client.screen.UiTheme.current().cta();
-        List<TextField.Span> out = new ArrayList<>();
-        for (var sp : com.dwinovo.numen.api.agent.conversation.Mentions.spans(text,
-                com.dwinovo.numen.api.client.agent.Conversations.instance().named(conv))) {
-            out.add(new TextField.Span(sp.start(), sp.end(), color));
-        }
-        return out;
+        if (!commandMode(text)) return List.of();
+        int end = 1;
+        while (end < text.length() && !Character.isWhitespace(text.charAt(end))) end++;
+        return List.of(new TextField.Span(0, end, CMD_COLOR));
     }
 
     private int firstEnabled() {
@@ -564,11 +482,6 @@ public final class ChatInputBar {
         // 发言闸门——查技能、看清单这些事没有理由要求先配好 API key。
         if (com.dwinovo.numen.api.client.command.ChatCommands.isCommand(text)) {
             var loop = host.loop();
-            if (loop == null) {
-                setText("");
-                host.onCommandReply(com.dwinovo.numen.api.client.command.ChatCommands.soloOnly());
-                return;
-            }
             // 面板类命令:多余的参数不理会——它要的不是参数,是一个能上下选的界面。
             var page = com.dwinovo.numen.api.client.command.ChatCommands.popupFor(loop, text);
             if (page != null) {
@@ -589,9 +502,10 @@ public final class ChatInputBar {
         }
         if (quoteWho != null) {
             text = com.dwinovo.numen.api.agent.conversation.Quote.compose(quoteWho, quoteText, text);
+        }
+        if (host.onSend(text) && quoteWho != null) {
             cancelQuote();
         }
-        host.onSend(text);
     }
 
     /**

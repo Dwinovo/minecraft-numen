@@ -3,13 +3,11 @@ package com.dwinovo.numen.api.seat;
 import com.dwinovo.numen.api.program.ProgramRunner;
 import com.google.gson.JsonObject;
 
-import com.dwinovo.numen.api.talk.Spoken;
-
 import java.util.UUID;
 import java.util.concurrent.Executor;
 
 /**
- * 座位要用到的服务端的世界:谁创建了她、她此刻的样子、程序交给谁跑、她的话怎么说出口、她能做什么。座位自己不碰 Minecraft,
+ * 座位要用到的服务端的世界:谁创建了她、她此刻的样子、程序交给谁跑、她的话怎么说给主人、她能做什么。座位自己不碰 Minecraft,
  * 产品里是 {@code ServerSeatWorld},单测与没有服务器的进程里是各自的实现。
  *
  * <p>线程:除 {@link #main}、{@link #catalog} 外都只在 {@link #main} 上调。
@@ -43,8 +41,8 @@ public interface SeatWorld {
     /** {@code person} 是不是她的主人。 */
     boolean owns(UUID companion, UUID person);
 
-    /** 她的话在聊天里说出来:{@code spoken} 说的是她在答谁、在哪儿说的,话回到那里。 */
-    void say(UUID companion, String text, Spoken spoken);
+    /** 她直接说出口的话:服务端把它作为她说的一行聊天发给她的主人(在线的话)。 */
+    void say(UUID companion, String text);
 
     /** 她能做什么:注册表里服务端拥有的那些,含 {@code version}。任何线程。 */
     JsonObject catalog(UUID companion);
@@ -60,9 +58,4 @@ public interface SeatWorld {
 
     /** 这个世界的数据库(她的对话记录在里面)。任何线程。 */
     com.dwinovo.numen.api.db.Database database();
-
-    /**
-     * 会话印为 {@code tag} 的群里,{@code viewer} 用得了的成员(按成员表的顺序);没有这个群是空表。只在 {@link #main} 上调。
-     */
-    java.util.List<UUID> membersOf(UUID viewer, String tag);
 }

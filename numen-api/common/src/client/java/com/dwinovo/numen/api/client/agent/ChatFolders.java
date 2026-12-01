@@ -10,26 +10,19 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * 会话分组(Telegram 的 Chat Folders):左栏顶上那排标签。内置三个——全部、私聊、群聊——按会话本身
- * 归类;主人自建的分组是一个名字加一张会话 id 清单,排在内置的后面。
+ * 会话分组(Telegram 的 Chat Folders):左栏顶上那排标签。内置一个——全部;主人自建的分组是一个名字加一张会话 id 清单,
+ * 排在内置的后面。这里只管"哪个分组收哪些会话"。
  *
- * <p><b>私聊/群聊的判据不在这里。</b>"就他俩"只有 {@link Conversations#soloOf} 一个来源,调用方问过它,
- * 把答案传进 {@link #includes};这里只管"哪个分组收哪些会话",不另起一条判据。
- *
- * <p>自建分组和选中哪个分组随会话的其它 extra 一起落在 {@code conversations.json} 里(见
+ * <p>自建分组和选中哪个分组随会话的展示偏好一起落在 {@code conversation_prefs.json} 里(见
  * {@link Conversations}),这个类只负责那几个字段的读写,自己不碰文件。纯 JVM,可单测。
  */
 public final class ChatFolders {
 
     /** 全部会话。 */
     public static final String ALL = "all";
-    /** 就他俩的会话。 */
-    public static final String SOLO = "solo";
-    /** 落过盘的会话(群)。 */
-    public static final String GROUP = "group";
 
-    /** 标签条从左到右先是这三个:全部永远在最前(Telegram 的 All Chats)。 */
-    private static final List<String> BUILT_IN = List.of(ALL, SOLO, GROUP);
+    /** 标签条从左到右先是内置的:全部永远在最前(Telegram 的 All Chats)。 */
+    private static final List<String> BUILT_IN = List.of(ALL);
 
     /** 主人建的一个分组:名字和收进来的会话 id(按勾选的先后)。 */
     public record Folder(String id, String name, List<String> chats) {}
@@ -42,7 +35,7 @@ public final class ChatFolders {
         return active;
     }
 
-    /** 标签条上的分组,按显示顺序:内置三个,再是自建的(按建的先后)。 */
+    /** 标签条上的分组,按显示顺序:内置的,再是自建的(按建的先后)。 */
     public List<String> ids() {
         List<String> out = new ArrayList<>(BUILT_IN);
         for (Folder f : custom) out.add(f.id());
@@ -64,16 +57,10 @@ public final class ChatFolders {
         return true;
     }
 
-    /**
-     * 这个会话在不在这个分组里。
-     *
-     * @param solo 它是不是"就他俩"——调用方从 {@link Conversations#soloOf} 取来
-     */
-    public boolean includes(String folderId, String conversationId, boolean solo) {
+    /** 这个会话在不在这个分组里。 */
+    public boolean includes(String folderId, String conversationId) {
         return switch (folderId) {
             case ALL -> true;
-            case SOLO -> solo;
-            case GROUP -> !solo;
             default -> {
                 Folder f = get(folderId);
                 yield f != null && f.chats().contains(conversationId);
@@ -117,25 +104,11 @@ public final class ChatFolders {
         return edit(folderId, f.name(), chats);
     }
 
-    /** 这个会话没了(解散):从每个自建分组里拿掉。返回有没有动过。 */
-    public boolean forget(String conversationId) {
-        boolean changed = false;
-        for (Folder f : List.copyOf(custom)) {
-            if (f.chats().contains(conversationId)) {
-                List<String> chats = new ArrayList<>(f.chats());
-                chats.remove(conversationId);
-                edit(f.id(), f.name(), chats);
-                changed = true;
-            }
-        }
-        return changed;
-    }
-
     private static List<String> distinct(List<String> chats) {
         return List.copyOf(new LinkedHashSet<>(chats));
     }
 
-    // ---- 落盘:conversations.json 里的 "folders" 与 "folder" ----
+    // ---- 落盘:conversation_prefs.json 里的 "folders" 与 "folder" ----
 
     public void read(JsonObject root) {
         custom.clear();

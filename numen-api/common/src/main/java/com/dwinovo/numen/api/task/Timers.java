@@ -13,7 +13,6 @@ import com.dwinovo.numen.api.platform.ServerLifecycle;
 import com.dwinovo.numen.api.records.TimerBook;
 import com.dwinovo.numen.api.sdk.EntityLabel;
 import com.dwinovo.numen.api.seat.ServerSeats;
-import com.dwinovo.numen.api.talk.Spoken;
 
 import net.minecraft.server.MinecraftServer;
 
@@ -401,7 +400,7 @@ public final class Timers {
             UUID owner = CompanionRegistry.get(server).find(companion).owner();
             String who = EntityLabel.shown(owner, NumenPlayer.playerName(server, owner));
             ServerSeats.hear(companion, EventQueue.saidOnSchedule(schedule.words(), ServerSeats.dayTime(), who,
-                    System.currentTimeMillis()), Spoken.panel(owner));
+                    System.currentTimeMillis()));
         }
     }
 }

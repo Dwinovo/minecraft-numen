@@ -16,7 +16,8 @@ import com.dwinovo.numen.api.client.screen.Nb;
 import com.dwinovo.numen.api.client.screen.UiTheme;
 import com.dwinovo.numen.api.client.screen.chat.ChatInputBar;
 import com.dwinovo.numen.api.client.screen.settings.HostThemeColors;
-import com.dwinovo.numen.api.client.skin.ConversationFaces;
+import com.dwinovo.numen.api.client.skin.CompanionFace;
+import com.dwinovo.numen.api.client.agent.KnownSkins;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
@@ -32,7 +33,7 @@ import java.util.UUID;
  * 快捷对话:按对话键(默认 Y,入口在 {@code NumenKeys})对「当前交互
  * 对象」弹出这一条极简输入行——就一行,回车说出去立刻关屏,回复会浮
  * 在它头顶的气泡里。收件人是一个会话,由 {@code SelectedCompanion} 解析:准星指着
- * 谁就是跟她一个人说,否则是转盘选中的那个(可能是多人会话)。屏只是输入法,不是对话窗口;
+ * 谁就是跟她一个人说,否则是转盘选中的那个。屏只是输入法,不是对话窗口;
  * 历史与长文在 G 面板。准星提示见 {@code TalkHint}。
  *
  * <p>输入行与 G 面板是<b>同一条</b>({@link ChatInputBar}):斜杠补全弹层、
@@ -42,7 +43,7 @@ import java.util.UUID;
  * <p>与 {@code @名字} 路由是同一条管线({@link NumenGateway#emit}),
  * 对应两种社交距离:@ 是远程喊话,这里是走到跟前说话。
  *
- * <p>样子照 Telegram 的输入区:窗口底色的一条、浮起的细描边;左端是说给谁——会话头像(群是群头像)加名字,
+ * <p>样子照 Telegram 的输入区:窗口底色的一条、浮起的细描边;左端是说给谁——她的头像加名字,
  * 一道分隔线隔开输入框。开屏时整条自下浮起 {@link #OPEN_MS},不硬切。
  *
  * <p>有征询挂着时按对话键先答征询(对象是最早在等的那位,见 {@code NumenKeys}):她问的那条(问话 + 内联按钮,
@@ -90,10 +91,9 @@ public class CompanionChatScreen extends Screen {
         return null;
     }
 
-    /** 就他俩那只的大脑(补全、征询);会话没有单一的主时 null。 */
+    /** 她的大脑(补全、征询)。 */
     private CompanionView loop() {
-        UUID her = Conversations.instance().soloOf(conv);
-        return her == null ? null : ClientCompanions.getOrCreate(her);
+        return ClientCompanions.getOrCreate(Conversations.instance().soloOf(conv));
     }
 
     /** 名字牌(说给谁:头像 + 名字)的宽度:它和输入行同排,占掉输入卡最左边这一截。 */
@@ -117,16 +117,18 @@ public class CompanionChatScreen extends Screen {
 
     /** 输入行的宿主:说话走 Gateway 然后关屏;命令的回话闪在准星提示层,屏也关。 */
     private final class BarHost implements ChatInputBar.Host {
-        @Override public void onSend(String text) {
-            if (Conversations.instance().say(conv, text).reached()) {
+        @Override public boolean onSend(String text) {
+            boolean reached = Conversations.instance().say(conv, text);
+            if (reached) {
                 ChatLines.owner(companionName, text, false);
             } else {
                 com.dwinovo.numen.api.client.hud.TalkHint.flash(I18n.get(Keys.CHAT_NOT_RECEIVED, companionName), 3000);
             }
             onClose();
+            return reached;
         }
 
-        @Override public void onAbort() { Conversations.instance().abort(conv); }   // 停止停全体
+        @Override public void onAbort() { Conversations.instance().abort(conv); }
 
         @Override public boolean canAbort() { return Conversations.instance().canAbort(conv); }
 
@@ -136,8 +138,6 @@ public class CompanionChatScreen extends Screen {
 
         @Override public CompanionView loop() { return CompanionChatScreen.this.loop(); }
 
-
-        @Override public Conversation conversation() { return conv; }
 
         @Override public void onConsentSettled() {
             var next = com.dwinovo.numen.api.client.consent.ConsentCards.first();
@@ -192,7 +192,8 @@ public class CompanionChatScreen extends Screen {
                 th.band(), th.aiBorder());
         // 名字牌:与输入行同排、占卡片最左一截,标明这句话说给谁。不放输入框上方——
         // 斜杠补全弹层和 /skills 面板都贴着输入框往上长,上面那块地是它们的
-        ConversationFaces.draw(g, conv, x, y + (INPUT_H - FACE) / 2, FACE);
+        UUID her = Conversations.instance().soloOf(conv);
+        CompanionFace.draw(g, her, KnownSkins.of(her), x, y + (INPUT_H - FACE) / 2, FACE);
         Nb.text(g, this.font, companionName, x + FACE + 4, NumenStyle.textTop(y, INPUT_H),
                 th.onBand());
         int div = x + tagW() + 2;

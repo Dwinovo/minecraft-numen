@@ -10,11 +10,11 @@ import static com.dwinovo.numen.api.client.agent.ConversationStatus.WAITING;
 import static com.dwinovo.numen.api.client.agent.ConversationStatus.WORKING;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
-/** 头像右下角的状态:同一时刻只有一种,按 等你 > 出错 > 有新话 > 在干活 取;不在线与群聊各有各的规矩。 */
+/** 头像右下角的状态:同一时刻只有一种,按 等你 > 出错 > 有新话 > 在干活 取;不在线的不标任何状态。 */
 class ConversationStatusTest {
 
     private static Facts solo(boolean waiting, boolean error, boolean unseen, boolean working) {
-        return new Facts(false, true, waiting, error, unseen, working);
+        return new Facts(true, waiting, error, unseen, working);
     }
 
     @Test
@@ -39,12 +39,6 @@ class ConversationStatusTest {
 
     @Test
     void offlineShowsNothingWhateverElseIsTrue() {
-        assertEquals(NONE, ConversationStatus.of(new Facts(false, false, true, true, true, true)));
-    }
-
-    @Test
-    void groupOnlyEverShowsNew() {
-        assertEquals(NEW, ConversationStatus.of(new Facts(true, true, true, true, true, true)));
-        assertEquals(NONE, ConversationStatus.of(new Facts(true, true, true, true, false, true)));
+        assertEquals(NONE, ConversationStatus.of(new Facts(false, true, true, true, true)));
     }
 }

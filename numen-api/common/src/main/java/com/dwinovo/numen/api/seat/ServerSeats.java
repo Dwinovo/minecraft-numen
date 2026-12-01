@@ -108,17 +108,16 @@ public final class ServerSeats {
         return WORLD.state(companion);
     }
 
-    /** 世界上没有哪一个身体发出、却要告诉她的一件事(别的成员离开了会话……):盖上此刻的时刻,送进她的座位。 */
+    /** 世界上没有哪一个身体发出、却要告诉她的一件事(旁听到的私信……):盖上此刻的时刻,送进她的座位。 */
     public static void tell(UUID companion, String type, String text) {
         SEATS.publish(companion, NumenEvents.entry(WORLD.dayTime(), type, null, text, System.currentTimeMillis(), false));
     }
 
     /**
-     * 别人对她说的话送到她的座位(主线程):{@code entry} 是给模型看的那一条,{@code spoken} 是谁说的、在哪儿说的。
-     * 座位上没人时照样存在她的队列里,创建者回来随快照补上。
+     * 主人的话送到她的座位(主线程):{@code entry} 是给模型看的那一条。座位上没人时照样存在她的队列里,创建者回来随快照补上。
      */
-    public static void hear(UUID companion, EventQueue.Entry entry, com.dwinovo.numen.api.talk.Spoken spoken) {
-        SEATS.publish(companion, entry, spoken);
+    public static void hear(UUID companion, EventQueue.Entry entry) {
+        SEATS.publish(companion, entry);
     }
 
     /** 此刻的游戏里的时刻:造事件条目盖的那一个。 */

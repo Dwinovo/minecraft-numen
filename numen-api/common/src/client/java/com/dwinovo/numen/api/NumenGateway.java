@@ -30,9 +30,9 @@ import java.util.UUID;
  * injecting one from outside would be operating the hands without the brain.
  *
  * <h2>Client-side API</h2>
- * Companions' brains run on the server, so the input is handed to the server as one of the owner's actions
- * ({@code OwnerInput.Emit}); the server checks that the companion is the owner's and that {@code type} is an input
- * type, and queues it. Safe from any thread. Companion UUIDs come from the entity ({@code entity.getUUID()}).
+ * A companion's brain runs on her owner's client, so the input goes straight to the brain of a companion that is
+ * seated on this client ({@code ClientSeats#brain}); {@code type} must be an input type, and a companion with no
+ * brain here rejects it. Companion UUIDs come from the entity ({@code entity.getUUID()}).
  */
 public final class NumenGateway {
 

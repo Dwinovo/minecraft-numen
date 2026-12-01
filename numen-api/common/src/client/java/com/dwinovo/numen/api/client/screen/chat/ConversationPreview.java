@@ -4,8 +4,6 @@ import com.dwinovo.numen.api.agent.conversation.Conversation;
 import com.dwinovo.numen.api.agent.conversation.Transcript;
 import com.dwinovo.numen.api.agent.llm.ConvoState;
 import com.dwinovo.numen.api.client.agent.ClientCompanions;
-import com.dwinovo.numen.api.client.agent.Conversations;
-import com.dwinovo.numen.api.client.agent.NumenRoster;
 import com.dwinovo.numen.api.client.chat.ChatDisplayModes;
 import com.dwinovo.numen.api.data.ModLanguageData;
 import net.minecraft.client.resources.language.I18n;
@@ -13,20 +11,19 @@ import net.minecraft.client.resources.language.I18n;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.UUID;
 
 /**
  * 左栏会话列表里每行的"最后一句"(Telegram 那一行淡字):谁说的、说了什么、什么时候。
- * 来源和面板正文同一份——成员日志按会话印归并后的最后一条可见消息;所以左栏和正文永远对得上。
+ * 来源和面板正文同一份——她的记录里最后一条可见消息;所以左栏和正文永远对得上。
  *
- * <p>归并要排序,左栏每帧要画每一行,所以按"会话 id + 各成员日志行数"缓存:行数没变,最后一句就没变。
+ * <p>左栏每帧要画每一行,所以按"会话 id + 记录行数"缓存:行数没变,最后一句就没变。
  */
 public final class ConversationPreview {
 
-    /** 一行:显示文本(多人会话里带说话人),和它的时间戳。 */
+    /** 一行:显示文本,和它的时间戳。 */
     public record Line(String text, long ts) {}
 
-    /** {@code lastSaid} = 她们最后一句可见的话的时间戳,没有是 0;和看过的时刻比大小,不每帧重新解析。 */
+    /** {@code lastSaid} = 她最后一句可见的话的时间戳,没有是 0;和看过的时刻比大小,不每帧重新解析。 */
     private record Cached(int lines, Line line, long lastSaid, long[] said, long wokeAt) {}
 
     private static final Map<String, Cached> CACHE = new HashMap<>();
@@ -38,7 +35,7 @@ public final class ConversationPreview {
         return cached(c).line();
     }
 
-    /** {@code since} 之后她们说了几句话(左栏行右端的未读数);没有是 0。 */
+    /** {@code since} 之后她说了几句话(左栏行右端的未读数);没有是 0。 */
     public static int unseenCount(Conversation c, long since) {
         int n = 0;
         for (long t : cached(c).said()) {
@@ -52,13 +49,12 @@ public final class ConversationPreview {
         return cached(c).wokeAt();
     }
 
-    /** {@code since} 之后她们说过话没有(本机玩家自己的话不算)。 */
+    /** {@code since} 之后她说过话没有(本机玩家自己的话不算)。 */
     public static boolean unseen(Conversation c, long since) {
         return cached(c).lastSaid() > since;
     }
 
     private static Cached cached(Conversation c) {
-        Conversations convos = Conversations.instance();
         // 和面板正文同一个出口:它按会话要最近一页并接上实时推来的行
         List<Transcript.Entry> merged = ClientCompanions.transcript(c.id());
         int total = merged.size();
@@ -66,9 +62,6 @@ public final class ConversationPreview {
         if (hit != null && hit.lines() == total) {
             return hit;
         }
-        UUID her = convos.soloOf(c);
-        // 说话的不止她和我:群——最后一句得标是谁说的
-        boolean group = her == null;
         Line out = null;
         long lastSaid = 0;
         long wokeAt = 0;
@@ -97,9 +90,7 @@ public final class ConversationPreview {
             } else if (e.msg() instanceof ConvoState.Msg.Assistant a) {
                 String t = flat(ChatDisplayModes.current().assistantText(a.turn().content()));
                 if (!t.isEmpty()) {
-                    // 群里标谁说的;就他俩不标——只可能是她
-                    String who = group ? NumenRoster.instance().name(e.companion()) : null;
-                    out = new Line(who == null ? t : who + ": " + t, e.ts());
+                    out = new Line(t, e.ts());
                 }
             }
         }

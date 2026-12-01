@@ -3,7 +3,6 @@ package com.dwinovo.numen.api.seat;
 import com.dwinovo.numen.api.agent.inbox.EventQueue;
 import com.dwinovo.numen.api.agent.loop.Program;
 import com.dwinovo.numen.api.social.MessageRef;
-import com.dwinovo.numen.api.talk.Spoken;
 import com.google.gson.JsonObject;
 
 import java.util.UUID;
@@ -18,14 +17,13 @@ import java.util.UUID;
  * @param generation 事件发生时她的身体的代数
  * @param entry      事件条目(种类、正文、真实时间、急不急、编号),存进队列的与上线的是同一个编码
  * @param outcome    被切断的程序的结局;别的事件是 null
- * @param spoken     别人对她说的话:是谁、在哪儿说的,她回话与替谁做事都按它;别的事件是 null
  * @param message    联系人发来的消息叫醒了她({@link EventTypes#MESSAGE}):指着哪段聊天的哪一条;别的事件是 null。队列里存的条目正文是空的,
  *                   消息的原文不抄进队列;条目交给大脑的那一刻服务端把它展开成她没读过的几句({@link #unfold})
  * @param gameTime   发生那一刻主世界的游戏刻
  * @param dayTime    发生那一刻主世界的时刻
  */
 public record SeatEvent(UUID companion, long seq, long generation, EventQueue.Entry entry, Program.Outcome outcome,
-                        Spoken spoken, long gameTime, long dayTime, Pointer message) {
+                        long gameTime, long dayTime, Pointer message) {
 
     /**
      * 指向一条消息:哪段聊天、第几条。展开之后({@link #unfold})再带上给界面看的两样——那段聊天叫什么、那条话是谁说的(名字,不知道是空串);
@@ -61,41 +59,35 @@ public record SeatEvent(UUID companion, long seq, long generation, EventQueue.En
 
     /** 一条服务端发出的事件条目;编号待存进队列时盖上。 */
     static SeatEvent of(UUID companion, long generation, EventQueue.Entry entry, long gameTime, long dayTime) {
-        return new SeatEvent(companion, 0, generation, entry, null, null, gameTime, dayTime, null);
-    }
-
-    /** 同上,事件是别人对她说的话。 */
-    static SeatEvent ofSpoken(UUID companion, long generation, EventQueue.Entry entry, Spoken spoken, long gameTime,
-                              long dayTime) {
-        return new SeatEvent(companion, 0, generation, entry, null, spoken, gameTime, dayTime, null);
+        return new SeatEvent(companion, 0, generation, entry, null, gameTime, dayTime, null);
     }
 
     /** 同上,事件是一段程序的结局:正文是回执里的文字。 */
     static SeatEvent ofOutcome(UUID companion, long generation, EventQueue.Entry entry, Program.Outcome outcome,
                                long gameTime, long dayTime) {
-        return new SeatEvent(companion, 0, generation, entry, outcome, null, gameTime, dayTime, null);
+        return new SeatEvent(companion, 0, generation, entry, outcome, gameTime, dayTime, null);
     }
 
     /** 同上,事件是联系人的一条消息叫醒了她:正文是空的,只有指针。 */
     static SeatEvent ofMessage(UUID companion, long generation, EventQueue.Entry entry, MessageRef message, long gameTime,
                                long dayTime) {
-        return new SeatEvent(companion, 0, generation, entry, null, null, gameTime, dayTime, new Pointer(message));
+        return new SeatEvent(companion, 0, generation, entry, null, gameTime, dayTime, new Pointer(message));
     }
 
     /** 盖上序号:事件在队列里的编号,里面的条目也带着它。 */
     SeatEvent withSeq(long seq) {
-        return new SeatEvent(companion, seq, generation, entry.withSeq(seq), outcome, spoken, gameTime, dayTime, message);
+        return new SeatEvent(companion, seq, generation, entry.withSeq(seq), outcome, gameTime, dayTime, message);
     }
 
     /** 同一条,条目的急不急按队列的规则生效({@link EventQueue#effective})。存进队列的是生效后的。 */
     SeatEvent effective() {
-        return new SeatEvent(companion, seq, generation, EventQueue.effective(entry), outcome, spoken, gameTime, dayTime, message);
+        return new SeatEvent(companion, seq, generation, EventQueue.effective(entry), outcome, gameTime, dayTime, message);
     }
 
     /** 指针展开之后的同一条:条目的字是那一块聊天记录,指针带上聊天的名字与说话人的名字。 */
     SeatEvent unfold(String text, String chatName, String author) {
         return new SeatEvent(companion, seq, generation, new EventQueue.Entry(entry.type(), text, entry.ts(), entry.urgent(),
-                entry.result(), entry.seq(), entry.speaker()), outcome, spoken, gameTime, dayTime,
+                entry.result(), entry.seq(), entry.speaker()), outcome, gameTime, dayTime,
                 new Pointer(message.chat(), message.seq(), chatName, author));
     }
 
@@ -134,9 +126,6 @@ public record SeatEvent(UUID companion, long seq, long generation, EventQueue.En
         if (outcome != null) {
             o.add("outcome", ProgramResult.outcomeJson(outcome));
         }
-        if (spoken != null) {
-            o.add("spoken", spoken.toJson());
-        }
         if (message != null) {
             o.add("message", message.toJson());
         }
@@ -150,7 +139,6 @@ public record SeatEvent(UUID companion, long seq, long generation, EventQueue.En
         return new SeatEvent(UUID.fromString(o.get("companion").getAsString()), seq,
                 o.get("generation").getAsLong(), EventQueue.Entry.fromJson(o.getAsJsonObject("entry")).withSeq(seq),
                 o.has("outcome") ? ProgramResult.outcomeOf(o.getAsJsonObject("outcome")) : null,
-                o.has("spoken") ? Spoken.fromJson(o.getAsJsonObject("spoken")) : null,
                 o.get("game_time").getAsLong(), o.get("day_time").getAsLong(),
                 o.has("message") ? Pointer.fromJson(o.getAsJsonObject("message")) : null);
     }

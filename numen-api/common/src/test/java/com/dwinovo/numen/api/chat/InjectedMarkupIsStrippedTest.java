@@ -38,13 +38,13 @@ class InjectedMarkupIsStrippedTest {
         return String.join("\n", EventQueue.render(q.takeEntries()));
     }
 
-    /** 场合挂在 {@code <query>} 外面(见 {@code CompanionLoop.Rooms#audienceLine}):模型看得到,面板只画标记里的话。 */
+    /** 挂在 {@code <query>} 外面的东西(技能正文等,见 {@code EventQueue#said}):模型看得到,面板只画标记里的话。 */
     @Test
-    void theAudienceAfterAQueryStaysOutOfTheChatFlow() {
+    void whatIsAttachedAfterAQueryStaysOutOfTheChatFlow() {
         EventQueue q = new EventQueue();
-        push(q, EventTypes.QUERY, "<query>去挖铁</query>\n<audience turn=\"17\">阿岚、小梅</audience>", T0, true);
+        push(q, EventTypes.QUERY, "<query>去挖铁</query>\n<skill>挖矿的做法</skill>", T0, true);
 
-        assertEquals("去挖铁", new OwnerWordsMode().userText(render(q)), "谁在听不是主人说的话");
+        assertEquals("去挖铁", new OwnerWordsMode().userText(render(q)), "附带的正文不是主人说的话");
     }
 
     /** 主人的话带着说话时的游戏日期钟点属性,面板画出来的仍只是他的原话。 */

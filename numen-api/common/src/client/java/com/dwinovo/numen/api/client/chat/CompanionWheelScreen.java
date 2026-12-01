@@ -19,16 +19,18 @@ import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
-import com.dwinovo.numen.api.client.skin.ConversationFaces;
+import com.dwinovo.numen.api.client.skin.CompanionFace;
+import com.dwinovo.numen.api.client.agent.KnownSkins;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 
 import org.lwjgl.glfw.GLFW;
 
 import java.util.List;
+import java.util.UUID;
 
 /**
- * 同伴转盘(盘上是会话:就他俩是她的脸,群是群头像):抽奖转盘的操作模型——顶槽固定(选中色底座 + 指针 ▼),滚轮转动
+ * 同伴转盘(盘上是跟每只同伴的私聊,画她的脸):抽奖转盘的操作模型——顶槽固定(选中色底座 + 指针 ▼),滚轮转动
  * 整个轮盘把人送进顶槽,点击别处的头像沿最短路径转过去,点击顶槽头像
  * 确认,松开轮盘键也确认(对讲机手感),Esc 放弃不改选。悬浮任意头像
  * 在光标旁浮名字;确认关盘后准星下方闪一行「按 [键] 对话 · 按住 [键]
@@ -227,7 +229,8 @@ public class CompanionWheelScreen extends Screen {
                 g.fill(-half - 2, -half - 2, half + 2, half + 2,
                         NumenStyle.mixColor(th.border(), th.active(), hoverT[i]));
             }
-            ConversationFaces.draw(g, entries.get(i), -half, -half, AVATAR);
+            UUID her = Conversations.instance().soloOf(entries.get(i));
+            CompanionFace.draw(g, her, KnownSkins.of(her), -half, -half, AVATAR);
             g.pose().popPose();
 
             // 状态:画在缩放之外,按缩放后的头像框摆——标记缩放一点点就糊

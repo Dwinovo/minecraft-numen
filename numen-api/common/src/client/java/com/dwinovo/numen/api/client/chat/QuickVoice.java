@@ -73,7 +73,7 @@ public final class QuickVoice {
             if (said.isEmpty()) flash(I18n.get(Keys.QUICKVOICE_UNHEARD));
             return;
         }
-        if (Conversations.instance().say(t, said).reached()) {
+        if (Conversations.instance().say(t, said)) {
             ChatLines.owner(name(t), said, true);
         } else {
             flash(I18n.get(Keys.CHAT_NOT_RECEIVED, name(t)));

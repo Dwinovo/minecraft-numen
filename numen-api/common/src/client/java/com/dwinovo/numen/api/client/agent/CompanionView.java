@@ -7,12 +7,10 @@ import com.dwinovo.numen.api.mind.CompanionState;
 import com.dwinovo.numen.api.mind.Feed;
 import com.dwinovo.numen.api.agent.skill.SkillInfo;
 import com.dwinovo.numen.api.agent.skill.SkillInjection;
-import com.dwinovo.numen.api.owner.OwnerInput;
 import com.dwinovo.numen.api.library.EntryId;
 import com.dwinovo.numen.api.mind.LoopHost;
 import com.dwinovo.numen.api.mind.Mount;
 import com.dwinovo.numen.api.network.NumenNetwork;
-import com.dwinovo.numen.api.network.payload.OwnerInputPayload;
 import com.dwinovo.numen.api.mind.Slot;
 
 import java.util.List;
@@ -179,11 +177,6 @@ public final class CompanionView {
     /** 她穿着的皮肤(签名缓存里的引用,{@code SkinRef} 的文字写法);默认皮肤是 {@code null}。 */
     public String skinId() {
         return state.skinId();
-    }
-
-    /** 她此刻在哪个会话里(最后一次是被哪个会话叫醒的);{@code null} = 就他俩。 */
-    public String conversation() {
-        return state.conversation();
     }
 
     /** 她此刻的上下文里有几条消息。 */

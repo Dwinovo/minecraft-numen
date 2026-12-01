@@ -30,7 +30,7 @@ public class ApiLintReport {
         List<ApiTester.Text> texts = new ArrayList<>(documents("numen/skills"));
         texts.add(new ApiTester.Text("NumenPrompts.FIXED", NumenPrompts.FIXED));
         texts.add(new ApiTester.Text("NumenPrompts.MEMORY", NumenPrompts.MEMORY));
-        texts.add(new ApiTester.Text("NumenPrompts.CONVERSATION", NumenPrompts.CONVERSATION));
+        texts.add(new ApiTester.Text("NumenPrompts.CONTACTS", NumenPrompts.CONTACTS));
         texts.add(new ApiTester.Text("guide numen", NumenGuide.TEXT));
         texts.add(new ApiTester.Text("instincts", ReflexRegistry.overview()));
         ToolRegistry.all().forEach(tool -> texts.add(new ApiTester.Text("tool " + tool.name(), tool.description())));

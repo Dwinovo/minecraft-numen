@@ -10,24 +10,14 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * 主人在群里说了一句话,谁醒。
- *
- * <h2>{@code @} 谁谁回,不 {@code @} 全体回</h2>
- * 每句话各算各的,没有粘住的状态:上一句点了小柚,这一句没点名就是说给大家的,小柚也在其中。
- * 这和 {@code @} 在别处的直觉一致——点名只是那一句的事。
- *
- * <pre>
- * @小柚 去挖铁     → 只有小柚醒
- * 多挖点            → 没点名 = 说给大家的,全体醒
- * @阿岚 你去砍树    → 只有阿岚醒
- * </pre>
- *
- * <p>没点名就全体醒不是兜底:没点名的话通常本来就是说给全体的("我回来了"、"天黑了"),
- * 而派活的时候人自己就会打 {@code @}。
+ * 一句话里的 {@code @名字}:认出它喊的是哪些人,给出它在原文里的区间,并给出补全词。服务端读她发出的消息里的 {@code @名字},
+ * 面板补全与画亮也用这一份匹配,所以补出来的、画亮的,正是话里一写就喊得到的。谁因此醒来不在这里决定。
  *
  * <h2>为什么不做子串匹配</h2>
  * 名字互为前缀会误判:{@code @Anna} 里含着 {@code Ann}。所以长名字先匹配,吃掉的那一段不再参与,
  * 而且 {@code @} 后面那个名字必须整个对上——后面不能紧跟着字母或数字。
+ *
+ * <p>两个名字相同的人,喊那个名字就是把她们都喊上:名字不是唯一的,按顺序任挑一个是任意的。
  *
  * <p>纯 JVM,不碰 Minecraft。
  */
@@ -36,21 +26,14 @@ public final class Mentions {
     /** 一个候选收件人:同伴的 UUID 和她在界面上的名字。 */
     public record Member(UUID uuid, String name) {}
 
-    /**
-     * 这一句话的去向。
-     *
-     * @param awake 要唤醒的那些(按话里出现的先后;没点名时是全体,按成员顺序)
-     */
-    public record Routing(List<UUID> awake) {}
-
     private Mentions() {}
 
-    /** 喊一个名字的写法:路由认的、补全给的、面板画亮的都是这一个拼法。 */
+    /** 喊一个名字的写法:匹配认的、补全给的、面板画亮的都是这一个拼法。 */
     public static String word(String name) {
         return "@" + name;
     }
 
-    /** 这些成员的补全词(每个名字一个,重名的只一个),按成员顺序。补全只从成员表来。 */
+    /** 这些成员的补全词(每个名字一个,重名的只一个),按成员顺序。 */
     public static List<String> words(List<Member> members) {
         LinkedHashSet<String> out = new LinkedHashSet<>();
         for (Member m : members) {
@@ -59,22 +42,6 @@ public final class Mentions {
             }
         }
         return List.copyOf(out);
-    }
-
-    /**
-     * @param text    主人说的那句话原文
-     * @param members 群成员
-     */
-    public static Routing route(String text, List<Member> members) {
-        List<UUID> mentioned = mentioned(text, members);
-        if (!mentioned.isEmpty()) {
-            return new Routing(mentioned);
-        }
-        List<UUID> all = new ArrayList<>();
-        for (Member m : members) {
-            all.add(m.uuid());
-        }
-        return new Routing(List.copyOf(all));
     }
 
     /** 话里被 {@code @} 到的一段:{@code [start, end)} 是原文里的区间,{@code whom} 是这个名字喊到的那些。 */

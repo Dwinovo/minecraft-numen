@@ -29,7 +29,7 @@ public final class SystemPromptComposer {
         List<String> sections = new ArrayList<>();
         sections.add(NumenPrompts.FIXED);
         sections.add(NumenPrompts.MEMORY);
-        sections.add(NumenPrompts.CONVERSATION);
+        sections.add(NumenPrompts.CONTACTS);
         if (personaText != null && !personaText.isBlank()) {
             sections.add(NumenPrompts.PERSONA_HEADING + "\n" + personaText.strip());
         }

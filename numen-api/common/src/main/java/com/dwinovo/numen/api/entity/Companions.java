@@ -681,8 +681,6 @@ public final class Companions {
             CompanionRegistry.Entry gone = reg.find(uuid);
             reg.dismissed(uuid);   // 库里的那一行随下面遣散的那个事务一起删
             if (gone != null) {
-                // 和她同过会话的告诉一声她走了;名册上已经没有她,成员表按名册过滤
-                com.dwinovo.numen.api.talk.Conversations.of(server, gone.owner()).left(uuid, gone.name());
                 tell.add(gone.owner());
             }
             CompanionStateWatch.forget(uuid);   // 背包镜像同理:这个 UUID 不会再回来了

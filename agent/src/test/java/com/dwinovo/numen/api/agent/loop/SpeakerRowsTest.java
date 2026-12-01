@@ -14,7 +14,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class SpeakerRowsTest extends LoopHarness {
 
     private static EventQueue.Entry said(String who, String words, long ts) {
-        return EventQueue.said(words, 0L, who, null, null, ts);
+        return EventQueue.said(words, 0L, who, null, ts);
     }
 
     private List<ConvoState.Msg.User> users() {

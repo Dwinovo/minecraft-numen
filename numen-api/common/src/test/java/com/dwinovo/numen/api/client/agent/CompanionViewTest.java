@@ -34,7 +34,7 @@ class CompanionViewTest {
                 1500, new Usage(1, 2, 3, 4), new Usage(5, 6, 7, 8), 900, 2, 33, 64000,
                 Map.of(Slot.PERSONA, EntryId.mine("小焰"), Slot.PROVIDER, EntryId.mine("prov1")),
                 Map.of(com.dwinovo.numen.api.mind.Mount.SKILLS, List.of(EntryId.mine("钓鱼"))),
-                null, "G", outstanding, 12, null);
+                null, outstanding, 12, null);
     }
 
     @Test
@@ -72,7 +72,6 @@ class CompanionViewTest {
         assertEquals(EntryId.mine("prov1"), her.binding(Slot.PROVIDER));
         assertNull(her.binding(Slot.VOICE), "没绑声线");
         assertEquals(List.of(EntryId.mine("钓鱼")), her.mounted(com.dwinovo.numen.api.mind.Mount.SKILLS));
-        assertEquals("G", her.conversation());
         assertTrue(her.isToolCallOutstanding("call_1"));
         assertTrue(!her.isToolCallOutstanding("call_9"), "不在服务端手里的调用是被切断的");
     }

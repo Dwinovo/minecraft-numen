@@ -154,7 +154,7 @@ public final class GameBrain {
             reading = null;
         }
         if (reading == null) {
-            reading = link.pipe.client().page(her.getUUID(), null, "", com.dwinovo.numen.api.seat.History.PAGE);
+            reading = link.pipe.client().page(her.getUUID(), "", com.dwinovo.numen.api.seat.History.PAGE);
         }
         return recorded;
     }

@@ -60,9 +60,6 @@ import java.util.function.Predicate;
  *   /numen permission preset &lt;name&gt; &lt;observe|bypass|factory&gt;  all eight tiers at once (factory also clears the lists)
  *   /numen permission list add|remove &lt;name&gt; &lt;verb&gt; &lt;entry&gt;   put a name on a verb's never-ask list, or take it off
  *   /numen consent &lt;allow|remember|deny&gt; &lt;id&gt; [note]           answer a pending consent request
- *
- *   /numen group invite|remove|rename|dissolve …          the panel's conversation actions (see ConversationCommands)
- *   /numen chat [&lt;conversation&gt; [&lt;text&gt;]]                  route the caller's chat bar into a conversation, or say one line
  * </pre>
  *
  * <h2>只给玩家</h2>
@@ -195,7 +192,6 @@ public final class NumenCommands {
         graft(dispatcher, Commands.literal("settings")
                 .executes(ctx -> clientAction(ctx, ClientUiActionPayload.Action.OPEN_SETTINGS)));
         graft(dispatcher, Commands.literal("debug").executes(NumenCommands::toggleDebugText));
-        graft(dispatcher, com.dwinovo.numen.api.talk.ChatBar.node());
         graft(dispatcher, permissionCommand());
         graft(dispatcher, consentCommand());
         graft(dispatcher, Commands.literal("drive").requires(source -> com.dwinovo.numen.api.platform.Services.permissions().isGameMaster(source))

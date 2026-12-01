@@ -31,8 +31,8 @@ import java.util.UUID;
  *   <li>{@code attachment}:往后追加的状态与提醒,{@code attachment.type} 分种类({@link #GOAL_STATUS}、{@link #PERSONA_CHANGED})。</li>
  *   <li>{@code system}:{@code subtype: compact_boundary} 是整理的边界({@code parentUuid} 为空,{@code logicalParentUuid} 指回整理前最后一行,
  *       {@code compactMetadata} 记触发方式与前后用量与原文保留的那一段),紧跟着的是摘要。</li>
- *   <li>每行另有 {@code conv}:这一行属于哪个群(单聊没有)。认不得的 {@code type} 读时跳过,留在文件里;插件自己的记录
- *       {@code <命名空间>:<名字>} 也是,它不进上下文也不进面板。</li>
+ *   <li>认不得的 {@code type} 读时跳过,留在文件里;插件自己的记录
+ *       {@code <命名空间>:<名字>} 也是,它不进上下文也不进面板。认不得的字段(早先写下的 {@code conv} 之类)同样留在行里、不读。</li>
  * </ul>
  * 助手回合里属于某一家服务商的私货({@link AssistantTurn#extras}、{@link AssistantTurn#origin})随回合的第一行带着
  * ({@code extras}、{@code origin}),思考签名在思考块的 {@code signature} 里;换了协议的服务商在发出前才转线格式。
@@ -71,17 +71,8 @@ public final class Rows {
 
     private Rows() {}
 
-    /**
-     * 这一行在哪儿写下的。
-     *
-     * @param conv 群的会话印;单聊是 {@code null}
-     */
-    public record Stamp(String conv) {
-        public static final Stamp NONE = new Stamp(null);
-    }
-
-    /** 面板记录的一行:消息本身,加上它是什么时候记的、记在哪个会话印名下、由哪几行(物理上的)组成。 */
-    public record Line(String id, long ts, String conv, ConvoState.Msg msg, List<JsonObject> rows) {}
+    /** 面板记录的一行:消息本身,加上它是什么时候记的、由哪几行(物理上的)组成。 */
+    public record Line(String id, long ts, ConvoState.Msg msg, List<JsonObject> rows) {}
 
     /** 上下文里一条消息占的行:第一行与最后一行的 uuid。整理时原文保留的那一段按它指。 */
     public record Span(String first, String last) {}
@@ -133,22 +124,22 @@ public final class Rows {
         }
 
         /** 一条消息写成的行(一条助手回复是好几行);它进上下文。 */
-        public List<JsonObject> write(ConvoState.Msg msg, Stamp stamp) {
+        public List<JsonObject> write(ConvoState.Msg msg) {
             List<JsonObject> out = switch (msg) {
-                case ConvoState.Msg.User u -> List.of(userRow(u, stamp));
-                case ConvoState.Msg.Tool t -> List.of(toolRow(t, stamp));
-                case ConvoState.Msg.Assistant a -> assistantRows(a.turn(), stamp);
-                case ConvoState.Msg.Halt h -> List.of(haltRow(h, stamp));
+                case ConvoState.Msg.User u -> List.of(userRow(u));
+                case ConvoState.Msg.Tool t -> List.of(toolRow(t));
+                case ConvoState.Msg.Assistant a -> assistantRows(a.turn());
+                case ConvoState.Msg.Halt h -> List.of(haltRow(h));
             };
             spans.add(new Span(out.getFirst().get("uuid").getAsString(), out.getLast().get("uuid").getAsString()));
             return out;
         }
 
         /** 一条状态或提醒({@code attachment}):不进上下文。 */
-        public JsonObject attach(String type, JsonObject fields, Stamp stamp) {
+        public JsonObject attach(String type, JsonObject fields) {
             JsonObject attachment = fields.deepCopy();
             attachment.addProperty("type", type);
-            JsonObject row = row(ATTACHMENT, stamp);
+            JsonObject row = row(ATTACHMENT);
             row.add("attachment", attachment);
             return row;
         }
@@ -160,7 +151,7 @@ public final class Rows {
          * @param meta 触发方式、前后用量、耗时,只用于记账,重放不读
          * @throws IllegalArgumentException 上下文里没有这么多条
          */
-        public List<JsonObject> compact(String summary, int keptTail, JsonObject meta, Stamp stamp) {
+        public List<JsonObject> compact(String summary, int keptTail, JsonObject meta) {
             if (keptTail < 0 || keptTail > spans.size()) {
                 throw new IllegalArgumentException("asked to keep the last " + keptTail + " but the context holds only "
                         + spans.size());
@@ -174,7 +165,7 @@ public final class Rows {
                 metadata.add("preservedSegment", segment);
             }
             String before = last;
-            JsonObject boundary = row(SYSTEM, stamp);
+            JsonObject boundary = row(SYSTEM);
             boundary.addProperty("subtype", COMPACT_BOUNDARY);
             boundary.addProperty("content", "Conversation compacted");
             boundary.add("parentUuid", com.google.gson.JsonNull.INSTANCE);
@@ -182,7 +173,7 @@ public final class Rows {
                 boundary.addProperty("logicalParentUuid", before);
             }
             boundary.add("compactMetadata", metadata);
-            JsonObject summaryRow = row(USER, stamp);
+            JsonObject summaryRow = row(USER);
             summaryRow.addProperty("isCompactSummary", true);
             summaryRow.add("message", userMessage(summary));
             Span summarySpan = new Span(summaryRow.get("uuid").getAsString(), summaryRow.get("uuid").getAsString());
@@ -192,7 +183,7 @@ public final class Rows {
             return List.of(boundary, summaryRow);
         }
 
-        private JsonObject row(String type, Stamp stamp) {
+        private JsonObject row(String type) {
             JsonObject row = new JsonObject();
             String uuid = UUID.randomUUID().toString();
             row.addProperty("type", type);
@@ -200,15 +191,12 @@ public final class Rows {
             row.addProperty("parentUuid", last);
             row.addProperty("timestamp", Instant.now().toString());
             row.addProperty("version", version);
-            if (stamp.conv() != null && !stamp.conv().isBlank()) {
-                row.addProperty("conv", stamp.conv());
-            }
             last = uuid;
             return row;
         }
 
-        private JsonObject userRow(ConvoState.Msg.User user, Stamp stamp) {
-            JsonObject row = row(USER, stamp);
+        private JsonObject userRow(ConvoState.Msg.User user) {
+            JsonObject row = row(USER);
             if (user.meta()) {
                 row.addProperty("isMeta", true);
             }
@@ -219,8 +207,8 @@ public final class Rows {
             return row;
         }
 
-        private JsonObject toolRow(ConvoState.Msg.Tool tool, Stamp stamp) {
-            JsonObject row = row(USER, stamp);
+        private JsonObject toolRow(ConvoState.Msg.Tool tool) {
+            JsonObject row = row(USER);
             JsonObject block = new JsonObject();
             block.addProperty("type", "tool_result");
             block.addProperty("tool_use_id", tool.toolCallId());
@@ -238,7 +226,7 @@ public final class Rows {
             return row;
         }
 
-        private List<JsonObject> assistantRows(AssistantTurn turn, Stamp stamp) {
+        private List<JsonObject> assistantRows(AssistantTurn turn) {
             String id = "msg_" + UUID.randomUUID().toString().replace("-", "");
             JsonObject extras = turn.extras().deepCopy();
             List<JsonObject> blocks = new ArrayList<>();
@@ -268,7 +256,7 @@ public final class Rows {
             }
             List<JsonObject> rows = new ArrayList<>();
             for (int i = 0; i < blocks.size(); i++) {
-                JsonObject row = row(ASSISTANT, stamp);
+                JsonObject row = row(ASSISTANT);
                 JsonObject message = new JsonObject();
                 message.addProperty("id", id);
                 message.addProperty("role", ASSISTANT);
@@ -296,13 +284,13 @@ public final class Rows {
             return rows;
         }
 
-        private JsonObject haltRow(ConvoState.Msg.Halt halt, Stamp stamp) {
+        private JsonObject haltRow(ConvoState.Msg.Halt halt) {
             if (OWNER_STOP_CODE.equals(halt.code())) {
-                JsonObject row = row(USER, stamp);
+                JsonObject row = row(USER);
                 row.add("message", userMessage(INTERRUPTED));
                 return row;
             }
-            JsonObject row = row(ASSISTANT, stamp);
+            JsonObject row = row(ASSISTANT);
             row.addProperty("isApiErrorMessage", true);
             if (halt.code() != null) {
                 row.addProperty("code", halt.code());
@@ -535,8 +523,7 @@ public final class Rows {
             };
             if (shown != null) {
                 JsonObject first = item.rows().getFirst();
-                out.add(new Line(string(first, "uuid"), millis(first), first.has("conv") ? string(first, "conv") : null,
-                        shown, List.copyOf(item.rows())));
+                out.add(new Line(string(first, "uuid"), millis(first), shown, List.copyOf(item.rows())));
             }
         }
         return out;

@@ -3,7 +3,6 @@ package com.dwinovo.numen.api.seat;
 import com.dwinovo.numen.api.agent.inbox.EventQueue;
 import com.dwinovo.numen.api.agent.inbox.EventTypes;
 import com.dwinovo.numen.api.agent.memory.NoteBook;
-import com.dwinovo.numen.api.talk.Spoken;
 import com.dwinovo.numen.api.task.Schedule;
 import com.dwinovo.numen.api.Constants;
 import com.dwinovo.numen.api.sdk.ApiSearch;
@@ -370,22 +369,14 @@ final class SeatConnection {
     }
 
     /**
-     * 翻一页对话记录,不要求坐着座位:单聊({@code companion})她的主人能翻;群({@code tag})翻他的成员的、盖着这个印的行。
+     * 翻一页她的对话记录,不要求坐着座位:她的主人能翻。
      */
     private JsonElement page(RpcPeer.Incoming in) throws Exception {
-        String tag = Params.optionalString(in.params(), "tag");
-        UUID companion = tag == null ? Params.uuid(in.params(), "companion") : null;
+        UUID companion = Params.uuid(in.params(), "companion");
         String cursor = Params.optionalString(in.params(), "cursor");
         int limit = (int) Math.max(1, Math.min(History.PAGE, Params.integer(in.params(), "limit", History.PAGE)));
-        if (companion != null) {
-            requireOwner(companion);
-        }
-        List<UUID> who = seats.onMain(() -> tag == null ? List.of(companion) : seats.world().membersOf(player, tag));
-        return seats.world().database().read(reads -> {
-            Map<UUID, UUID> members = new java.util.LinkedHashMap<>();
-            who.forEach(member -> HerRecord.current(reads, member).ifPresent(session -> members.put(member, session)));
-            return History.page(reads, members, tag, cursor, limit);
-        }).get().toJson();
+        requireOwner(companion);
+        return seats.world().database().read(reads -> History.page(reads, companion, cursor, limit)).get().toJson();
     }
 
     private void requireOwner(UUID companion) throws Exception {
@@ -477,17 +468,10 @@ final class SeatConnection {
     private JsonElement say(RpcPeer.Incoming in) throws Exception {
         Seat seat = seat(in);
         String text = Params.string(in.params(), "text");
-        Spoken spoken = Spoken.fromJson(Params.object(in.params(), "spoken"));
-        boolean owned = seats.onMain(() -> {
-            if (!seats.world().owns(seat.companion, spoken.who())) {
-                return false;
-            }
-            seats.world().say(seat.companion, text, spoken);
-            return true;
+        seats.onMain(() -> {
+            seats.world().say(seat.companion, text);
+            return null;
         });
-        if (!owned) {
-            throw new RpcException(RpcError.INVALID_PARAMS, "params.spoken.who is not her owner");
-        }
         return new JsonObject();
     }
 }

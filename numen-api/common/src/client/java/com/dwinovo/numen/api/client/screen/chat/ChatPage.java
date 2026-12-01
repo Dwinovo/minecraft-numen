@@ -63,7 +63,7 @@ public final class ChatPage {
         /** 资料面板的"权限"一行:设置里的权限一节。 */
         void openPermissionSettings();
 
-        /** 她此刻的一行状态("在线"、"正在输入…"),群是成员数;和左栏第二行的"在干什么"同一个出处。 */
+        /** 她此刻的一行状态("在线"、"正在输入…");和左栏第二行的"在干什么"同一个出处。 */
         String statusLine(Conversation c, long nowMs);
 
         /** 她此刻在干什么(第二行),没有 = null。 */
@@ -227,7 +227,7 @@ public final class ChatPage {
     }
 
     /**
-     * 行右端那一小块(原型的 metaHTML):有新话是未读数的徽标、等你是"?"、出错是"!"、在干活是干了多久、群与闲着的是离最后一句话多久。
+     * 行右端那一小块(原型的 metaHTML):有新话是未读数的徽标、等你是"?"、出错是"!"、在干活是干了多久、闲着的是离最后一句话多久。
      * 都从已有的数据来:会话记录的时间戳、她的状态。不在线的"离开多久"没有来源,留空。
      */
     private record Meta(String text, Rail.Badge badge) {
@@ -239,7 +239,6 @@ public final class ChatPage {
         UUID her = convos.soloOf(c);
         var last = ConversationPreview.last(c);
         Meta ago = last == null ? Meta.NONE : new Meta(ago(now - last.ts()), Rail.Badge.NONE);
-        if (her == null) return ago;
         return switch (st) {
             case NEW -> new Meta(String.valueOf(Math.max(1, ConversationPreview.unseenCount(c, convos.lastSeen(c)))),
                     Rail.Badge.NEW);
@@ -282,14 +281,9 @@ public final class ChatPage {
 
     // ---- 翻译:头像 ----
 
-    /** 一个会话的头像:她一个人的会话是她的头与她此刻的状态,群是活着的成员的脸。 */
+    /** 一个会话的头像:她的头与她此刻的状态。 */
     private static Avatar.Model avatar(Conversation c, ConversationStatus st) {
         UUID her = Conversations.instance().soloOf(c);
-        if (her == null) {
-            List<Avatar.Face> faces = new ArrayList<>();
-            for (UUID member : Conversations.instance().membersAlive(c)) faces.add(face(member));
-            return new Avatar.Model(faces, true, true, false, false, Avatar.Dot.NONE);
-        }
         Avatar.Dot dot = st == ConversationStatus.NEW ? Avatar.Dot.NEW
                 : st == ConversationStatus.ERROR ? Avatar.Dot.ERROR : Avatar.Dot.NONE;
         return new Avatar.Model(List.of(face(her)), false, ConversationStatuses.online(her), st == ConversationStatus.WORKING,
@@ -305,7 +299,7 @@ public final class ChatPage {
     private ProfilePane.Model paneModel(Conversation c, long now) {
         UUID her = Conversations.instance().soloOf(c);
         return new ProfilePane.Model(c.id(), avatar(c, ConversationStatuses.of(c, isCurrent(c))), name(c), host.statusLine(c, now),
-                her == null ? null : details(her), I18n.get(ModLanguageData.Keys.PANE_CLOSE));
+                details(her), I18n.get(ModLanguageData.Keys.PANE_CLOSE));
     }
 
     /** 她自己的那几行:人设、模型(连同她能用的模型档案,各带着自己的思考档位)、声线、权限。 */

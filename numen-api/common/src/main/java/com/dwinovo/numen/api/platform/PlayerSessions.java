@@ -72,7 +72,6 @@ public final class PlayerSessions {
             OwnerPresence.playerLeft(player.server, player.getUUID());
             Companions.scheduleReconcile(player.getUUID());
             ANNOUNCED.remove(player.getUUID());
-            com.dwinovo.numen.api.talk.ChatBar.forget(player.getUUID());
         }
     }
 

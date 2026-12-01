@@ -194,7 +194,7 @@ public final class EventQueue {
 
     /**
      * 条目生效后的急不急。急件的意思是"立刻叫醒她",所以只有投递档声明会叫醒她、或声明可升格
-     * ({@link EventTypes.Delivery#wakes}、{@link EventTypes.Delivery#escalates})的条目才可能急——旁听的话不唤醒是群聊的不变量,
+     * ({@link EventTypes.Delivery#wakes}、{@link EventTypes.Delivery#escalates})的条目才可能急——旁听的话不唤醒是不变量,
      * 控制命令由循环闲时自己执行,两者靠发送方自觉守不住,发送方怎么标都一样。其余:类型表说恒急就急,否则听发送方的。
      * 存进队列与收进队列都只过这一处。
      */
@@ -298,16 +298,6 @@ public final class EventQueue {
         return "<query" + EventClock.stamp(dayTime) + QueryMarkup.speakerAttr(speaker) + ">" + words + "</query>";
     }
 
-    /**
-     * 同 {@link #query(String, long, String)},另带这句话是在哪儿说的({@link QueryMarkup#venueAttr});她的回话回到那里。
-     *
-     * @param venue {@code whisper} 或 {@code group}
-     */
-    public static String query(String words, long dayTime, String speaker, String venue) {
-        return "<query" + EventClock.stamp(dayTime) + QueryMarkup.speakerAttr(speaker) + QueryMarkup.venueAttr(venue) + ">"
-                + words + "</query>";
-    }
-
     /** 同 {@link #query},这句话是主人给她定的定时到点说的:开标签上带 {@link QueryMarkup#SCHEDULED_ATTR},面板据此标"定时"。 */
     public static String scheduledQuery(String words, long dayTime, String speaker) {
         return "<query" + EventClock.stamp(dayTime) + QueryMarkup.speakerAttr(speaker) + QueryMarkup.SCHEDULED_ATTR + ">"
@@ -317,11 +307,10 @@ public final class EventQueue {
     /**
      * 一句主人的话进收件箱的那一条:{@code <query>} 与条目上记的说话人都从 {@code speaker} 这一处来。
      *
-     * @param venue 说话的地方({@code whisper}、{@code group}),面板里说的话是 {@code null}
      * @param after 挂在 {@code <query>} 外面的东西(场合、技能正文):模型看得到,面板不画;没有是 {@code null}
      */
-    public static Entry said(String words, long dayTime, String speaker, String venue, String after, long now) {
-        String query = venue == null ? query(words, dayTime, speaker) : query(words, dayTime, speaker, venue);
+    public static Entry said(String words, long dayTime, String speaker, String after, long now) {
+        String query = query(words, dayTime, speaker);
         return new Entry(EventTypes.QUERY, after == null || after.isBlank() ? query : query + "\n" + after, now, false, null,
                 0L, speaker);
     }

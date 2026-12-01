@@ -47,9 +47,7 @@ import com.dwinovo.numen.api.mind.Mind;
 import com.dwinovo.numen.api.mind.Slot;
 import com.dwinovo.numen.api.mind.TokenLedger;
 import com.dwinovo.numen.api.mind.TurnOrigin;
-import com.dwinovo.numen.api.talk.Spoken;
 import com.dwinovo.numen.api.agent.loop.RunEnd;
-import com.dwinovo.numen.api.talk.Venue;
 import com.dwinovo.numen.api.data.ModLanguageData.Keys;
 import com.dwinovo.numen.api.event.NumenEvents;
 import com.dwinovo.numen.api.home.Home;
@@ -167,8 +165,6 @@ public final class LoopHost implements ClientContext {
     private volatile boolean seated;
     /** 她此刻在写的会话(对话记录的那一份);座位上开了对话记录之后才有。 */
     private UUID conversation;
-    /** 她此刻在答的那句话是谁、在哪儿说的:回话回到那里,程序替他做事,日志盖那个会话的印。会话态,不落盘。 */
-    private volatile Spoken spoken;
     /** 上一刻驾驶席在不在外接大脑手里,只用来找翻转的那一下。 */
     private boolean wasDriving;
     /** 外接大脑正在跑的那个调用要收的进展;没有在跑的是 {@code null}。 */
@@ -196,7 +192,7 @@ public final class LoopHost implements ClientContext {
         this.companion = parts.companion();
         Home home = parts.home();
         this.writer = new Rows.Writer(parts.version());
-        this.convo = new ConvoState(new RowJournal(writer, this::stamp, new RowJournal.Sink() {
+        this.convo = new ConvoState(new RowJournal(writer, new RowJournal.Sink() {
             @Override
             public void rows(List<JsonObject> rows, List<Long> consumed) {
                 consumedNow(consumed);
@@ -295,7 +291,6 @@ public final class LoopHost implements ClientContext {
         this.compactor = new Compactor(companion.toString(), convo, () -> parts.mind().endpoint(bound(Slot.PROVIDER)));
         this.loop = new AgentLoop(companion.toString(), new Model(), tools, convo, queue, compactor, new Host());
         this.goals = new GoalSteward(companion.toString(), loop, convo, queue, body::xml, body::bodyOnFiniteTask);
-        this.spoken = Spoken.panel(parts.creator());
         loop.subscribe(tokens::on);
         loop.subscribe(this::voice);
         loop.subscribe(this::reportRun);
@@ -348,11 +343,6 @@ public final class LoopHost implements ClientContext {
             }
         }
         tokens.load();
-    }
-
-    /** 对话记录里这一行的 {@code conv}:她此刻在答的那句话所在的群。说话的人在消息自己身上({@code Msg.User#from})。 */
-    private Rows.Stamp stamp(ConvoState.Msg msg) {
-        return new Rows.Stamp(spoken.conversation());
     }
 
     /** 创建者在对话里的身份,写给模型读的样子:{@code player@短码},知道名字的带上名字。主人自己说的话都记在它名下。 */
@@ -492,9 +482,6 @@ public final class LoopHost implements ClientContext {
         generation = Math.max(generation, event.generation());
         EventQueue.Entry entry = event.entry();
         rememberWaking(event);
-        if (event.spoken() != null && EventTypes.QUERY.equals(event.type())) {
-            this.spoken = event.spoken();   // 她接下来答的是这句话:回话回给他
-        }
         switch (event.type()) {
             case EventTypes.DEATH -> {
                 loop.halt(HaltReason.DEATH, entry.text());
@@ -593,7 +580,7 @@ public final class LoopHost implements ClientContext {
                 status.activity(), status.compactProgress(), status.queuedPreview(), compactProblem(), clearProblem(),
                 goal == null ? null : goal.toJson(), tokens.total(), tokens.sum(), tokens.latest(),
                 tokens.waste().missedTokens(), tokens.waste().missCount(), contextPercent(), modelWindow(),
-                bindings.slots(), bindings.mounted(), null, null, tools.outstanding(),
+                bindings.slots(), bindings.mounted(), null, tools.outstanding(),
                 convo.snapshot().size(), turnOrigin);
     }
 
@@ -661,11 +648,6 @@ public final class LoopHost implements ClientContext {
         return bindings.bound(slot);
     }
 
-    /** 主人最后一句话是在哪儿说的。 */
-    public Spoken spoken() {
-        return spoken;
-    }
-
     /** 与自动整理同一口径的上下文窗口,取自她绑定的档案解析出的端点;没绑是 0。 */
     public int modelWindow() {
         return parts.mind().endpoint(bound(Slot.PROVIDER)).contextWindow();
@@ -684,8 +666,7 @@ public final class LoopHost implements ClientContext {
      * @return 这句话有没有被压着(内脑没能当场把请求发出去);只是观察,不是预测
      */
     public boolean submitPrompt(String text) {
-        this.spoken = Spoken.panel(parts.creator());
-        return deliver(EventQueue.said(text, clock.dayTime, owner(), null, null, System.currentTimeMillis()));
+        return deliver(EventQueue.said(text, clock.dayTime, owner(), null, System.currentTimeMillis()));
     }
 
     /**
@@ -693,8 +674,7 @@ public final class LoopHost implements ClientContext {
      * 跟在标记外面:模型看得到,聊天流不画。
      */
     public boolean submitCommand(String echo, String expanded) {
-        this.spoken = Spoken.panel(parts.creator());
-        return deliver(EventQueue.said(echo, clock.dayTime, owner(), null, expanded, System.currentTimeMillis()));
+        return deliver(EventQueue.said(echo, clock.dayTime, owner(), expanded, System.currentTimeMillis()));
     }
 
     /** 渠道(桥接、弹幕)带来的一件世界上发生的事,和服务端自己的事件同一个构造口。 */
@@ -845,9 +825,8 @@ public final class LoopHost implements ClientContext {
     /** 定一个目标。整份目标只在这里交给她一次;走 {@link #submitCommand} 是为了聊天里有主人打的那行字。 */
     public void setGoal(GoalState next, String echo) {
         if (goals.set(next)) {
-            this.spoken = Spoken.panel(parts.creator());
             long now = System.currentTimeMillis();
-            loop.produce(List.of(EventQueue.said(echo, clock.dayTime, owner(), null, null, now),
+            loop.produce(List.of(EventQueue.said(echo, clock.dayTime, owner(), null, now),
                     new EventQueue.Entry(EventTypes.GOAL_DIRECTIVE, GoalPrompts.directive(next.objective()), now, false)));
         }
     }
@@ -1034,18 +1013,17 @@ public final class LoopHost implements ClientContext {
     // ---- 说出口与报告 ----
 
     /**
-     * 她说的一句话,交给服务端在他问的地方说出来({@code say}):面板里主人亲口问的,面板自己看得到,不经服务端;别的(私聊、群里)回给他。客户端从不碰聊天。
+     * 她直接说出口的每一句非空的话,交给服务端发到她主人的聊天栏({@code say})。客户端从不碰聊天。
      */
     private void voice(LoopEvent event) {
         if (!(event instanceof LoopEvent.AssistantMessage message)) {
             return;
         }
         String said = message.turn().content() == null ? "" : message.turn().content().strip();
-        Spoken to = spoken;
-        if (said.isEmpty() || to.venue() == Venue.PANEL) {
+        if (said.isEmpty()) {
             return;
         }
-        parts.seat().say(companion, said, to).whenComplete((done, failed) -> {
+        parts.seat().say(companion, said).whenComplete((done, failed) -> {
             if (failed != null) {
                 Constants.LOG.warn("[numen-mind#{}] could not say her words aloud: {}", companion, failed.toString());
             }

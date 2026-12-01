@@ -2,17 +2,13 @@ package com.dwinovo.numen.api.seat;
 
 import com.dwinovo.numen.api.owner.Presence;
 import com.dwinovo.numen.api.agent.request.TaskReport;
-import com.dwinovo.numen.api.talk.Conversations;
-import com.dwinovo.numen.api.talk.Hearing;
-import com.dwinovo.numen.api.agent.conversation.Conversation;
-import com.dwinovo.numen.api.talk.Spoken;
-import com.dwinovo.numen.api.talk.Voice;
 import com.dwinovo.numen.api.entity.CompanionRegistry;
 import com.dwinovo.numen.api.entity.Companions;
 import com.dwinovo.numen.api.program.ClientTransport;
 import com.dwinovo.numen.api.program.LocalPrograms;
 import com.dwinovo.numen.api.program.ProgramRunner;
 import com.google.gson.JsonObject;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 
@@ -112,27 +108,16 @@ final class ServerSeatWorld implements SeatWorld {
     }
 
     /**
-     * 她的话说出口:{@code spoken} 是她在答谁、他在哪儿问的,话回到那里——面板里问的是他自己的聊天行,私聊回私信,群里回带会话名的聊天行、
-     * 同会话的其他成员旁听到一份。服务端唯一说话的一处,客户端从不碰聊天。
+     * 她直接说出口的话,原版聊天的样子({@code chat.type.text},原版"&lt;名字&gt; 话"那一行的语言键,谁的客户端都认得),只发给她的主人、
+     * 他在游戏里才发。服务端唯一替她说话的一处,客户端从不碰聊天。
      */
     @Override
-    public void say(UUID companion, String text, Spoken spoken) {
+    public void say(UUID companion, String text) {
         MinecraftServer server = running();
         CompanionRegistry.Entry entry = CompanionRegistry.get(server).find(companion);
-        if (entry == null) {
-            return;
-        }
-        ServerPlayer to = server.getPlayerList().getPlayer(spoken.who());
-        if (to != null) {
-            Conversations rooms = Conversations.of(server, spoken.who());
-            String title = spoken.conversation() == null ? null : rooms.titleFor(companion, spoken.conversation());
-            to.sendSystemMessage(Voice.line(spoken.venue(), entry.name(), title, text));
-        }
-        if (spoken.conversation() != null) {
-            Conversation conv = Conversations.of(server, spoken.who()).get(spoken.conversation());
-            if (conv != null) {
-                Hearing.heard(server, spoken.who(), conv, companion, text);
-            }
+        ServerPlayer owner = entry == null ? null : server.getPlayerList().getPlayer(entry.owner());
+        if (owner != null) {
+            owner.sendSystemMessage(Component.translatable("chat.type.text", entry.name(), text));
         }
     }
 
@@ -161,18 +146,5 @@ final class ServerSeatWorld implements SeatWorld {
     @Override
     public com.dwinovo.numen.api.db.Database database() {
         return com.dwinovo.numen.api.database.WorldDatabase.of(running());
-    }
-
-    @Override
-    public java.util.List<UUID> membersOf(UUID viewer, String tag) {
-        Conversation conv = Conversations.of(running(), viewer).get(tag);
-        if (conv == null) {
-            return java.util.List.of();
-        }
-        CompanionRegistry registry = CompanionRegistry.get(running());
-        return conv.members().stream().filter(member -> {
-            CompanionRegistry.Entry entry = registry.find(member);
-            return entry != null && entry.owner().equals(viewer);
-        }).toList();
     }
 }

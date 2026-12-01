@@ -224,7 +224,7 @@ public final class NumenNetwork {
                 Execution.NETWORK);
         toClient(FragmentPayload.TO_CLIENT, FragmentPayload.TO_CLIENT_CODEC, NumenNetwork::fragmentFromServer);
 
-        // 服务端与主人的客户端之间:握手、主人做的事、一刻的事件、历史分页、会话列表(见 brain 包)。
+        // 服务端与主人的客户端之间:握手、库、座位(见 seat 包)。
         toClient(com.dwinovo.numen.api.network.payload.ServerHelloPayload.TYPE,
                 com.dwinovo.numen.api.network.payload.ServerHelloPayload.STREAM_CODEC,
                 com.dwinovo.numen.api.network.payload.ServerHelloPayload::handle);
@@ -237,19 +237,12 @@ public final class NumenNetwork {
         toClient(com.dwinovo.numen.api.network.payload.HelloAckPayload.TYPE,
                 com.dwinovo.numen.api.network.payload.HelloAckPayload.STREAM_CODEC,
                 com.dwinovo.numen.api.network.payload.HelloAckPayload::handle);
-        // 主人做的事在网络线程上读懂、投进信箱,不等服务器刻
-        toServer(com.dwinovo.numen.api.network.payload.OwnerInputPayload.TYPE,
-                com.dwinovo.numen.api.network.payload.OwnerInputPayload.STREAM_CODEC,
-                com.dwinovo.numen.api.network.payload.OwnerInputPayload::handle, Execution.NETWORK);
         toServer(com.dwinovo.numen.api.network.payload.LibraryRequestPayload.TYPE,
                 com.dwinovo.numen.api.network.payload.LibraryRequestPayload.STREAM_CODEC,
                 com.dwinovo.numen.api.network.payload.LibraryRequestPayload::handle);
         toClient(com.dwinovo.numen.api.network.payload.LibraryPayload.TYPE,
                 com.dwinovo.numen.api.network.payload.LibraryPayload.STREAM_CODEC,
                 com.dwinovo.numen.api.network.payload.LibraryPayload::handle);
-        toClient(com.dwinovo.numen.api.network.payload.ConversationsPayload.TYPE,
-                com.dwinovo.numen.api.network.payload.ConversationsPayload.STREAM_CODEC,
-                com.dwinovo.numen.api.network.payload.ConversationsPayload::handle);
 
         // 座位:主人客户端上的大脑与服务端上的身体之间唯一的通道,JSON-RPC 装在这一种包里,两个方向各一个种类(见 seat 包)。
         // 上行在网络线程上处理:解码在那里做,请求交给座位自己的处理线程,不等服务器刻。

@@ -15,7 +15,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 class SystemPromptComposerTest {
 
-    private static final String BASE = NumenPrompts.FIXED + "\n\n" + NumenPrompts.MEMORY + "\n\n" + NumenPrompts.CONVERSATION;
+    private static final String BASE = NumenPrompts.FIXED + "\n\n" + NumenPrompts.MEMORY + "\n\n" + NumenPrompts.CONTACTS;
 
     private static Catalog catalog(List<String> namespaces, List<String> instincts) {
         return new Catalog("v", namespaces, instincts);
@@ -36,16 +36,30 @@ class SystemPromptComposerTest {
 
         int fixed = prompt.indexOf("# Harness");
         int memory = prompt.indexOf("# Memory");
-        int others = prompt.indexOf("# Others in the conversation");
+        int contacts = prompt.indexOf("# Contacts");
         int persona = prompt.indexOf("# Persona\nYou are Aria.");
         int skillList = prompt.indexOf(NumenPrompts.SKILLS_INTRO);
         int api = prompt.indexOf("Lua API: minecraft, ysm. Read one with ApiSearch before you use it.");
         int instincts = prompt.indexOf("# Instincts\nYour body does these on its own and tells you through an event when it does:\n"
                 + "- you swim up for air");
-        assertTrue(0 <= fixed && fixed < memory && memory < others && others < persona && persona < skillList
+        assertTrue(0 <= fixed && fixed < memory && memory < contacts && contacts < persona && persona < skillList
                 && skillList < api && api < instincts, prompt);
         assertTrue(prompt.endsWith("- you swim up for air\n\nWhat you explicitly do always takes priority over an instinct."),
                 "the instincts close the prompt with the priority sentence: " + prompt);
+    }
+
+    @Test
+    void theContactsSectionReplacesTheOldGroupSectionInFull() {
+        String prompt = SystemPromptComposer.compose(null, catalog(List.of(), List.of()), "");
+
+        assertTrue(prompt.contains(NumenPrompts.CONTACTS), prompt);
+        assertTrue(NumenPrompts.CONTACTS.startsWith("# Contacts\nYou have one owner. What you say directly is seen by your owner alone."));
+        assertTrue(NumenPrompts.CONTACTS.contains("use SendMessage. Your plain reply never reaches them."));
+        assertTrue(NumenPrompts.CONTACTS.contains("<event kind=\"talk\">[Name] …</event> is a private message from someone who is not your owner and not a contact; nobody is waiting on you for it."));
+        assertTrue(NumenPrompts.CONTACTS.endsWith("Keep what your owner tells you privately out of chats unless your owner asks you to share it."));
+        for (String gone : List.of("# Others in the conversation", "<audience>", "kind=\"left\"")) {
+            assertFalse(prompt.contains(gone), gone);
+        }
     }
 
     @Test

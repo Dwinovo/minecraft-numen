@@ -219,27 +219,15 @@ public final class ModLanguageData {
         public static final String EDIT_ONLINE           = "numen.edit.online";
 
         // Conversation header: invite card, rename card, dissolve confirm.
-        public static final String CONVO_INVITE           = "numen.convo.invite";
-        public static final String CONVO_INVITE_TITLE     = "numen.convo.invite_title";
-        public static final String CONVO_INVITE_CONFIRM   = "numen.convo.invite_confirm";
-        public static final String CONVO_RENAME           = "numen.convo.rename";
-        public static final String CONVO_NAME_LABEL       = "numen.convo.name_label";
-        public static final String CONVO_DISSOLVE         = "numen.convo.dissolve";
-        public static final String CONVO_DISSOLVE_TITLE   = "numen.convo.dissolve_title";
-        public static final String CONVO_DISSOLVE_WARNING = "numen.convo.dissolve_warning";
-        public static final String CONVO_DROP             = "numen.convo.drop";
 
         // Header status line (Telegram's "online / typing…") and transcript date chips.
         public static final String HEADER_ONLINE          = "numen.header.online";
         public static final String HEADER_TYPING          = "numen.header.typing";
         public static final String HEADER_BUSY            = "numen.header.busy";
         public static final String HEADER_COMPACTING      = "numen.header.compacting";
-        public static final String HEADER_MEMBERS         = "numen.header.members";
         /** 点抬头名字打开的资料页(Telegram 的个人信息),和左栏 ☰ 的设置。 */
         public static final String HEADER_PROFILE         = "numen.header.profile";
         public static final String HEADER_MORE            = "numen.header.more";
-        public static final String MENU_PROFILE           = "numen.menu.profile";
-        public static final String MENU_GROUP_INFO        = "numen.menu.group_info";
         public static final String CHAT_DATE_MD           = "numen.chat.date_md";
         /** 左栏最后一句里"你说的"那个前缀。 */
         public static final String RAIL_YOU               = "numen.rail.you";
@@ -422,8 +410,6 @@ public final class ModLanguageData {
 
         // 会话分组(左栏顶上那排标签,Telegram 的 Chat Folders)
         public static final String FOLDER_ALL   = "numen.folder.all";
-        public static final String FOLDER_SOLO  = "numen.folder.solo";
-        public static final String FOLDER_GROUP = "numen.folder.group";
         public static final String FOLDER_EMPTY = "numen.folder.empty";
         public static final String FOLDER_NEW            = "numen.folder.new";
         public static final String FOLDER_EDIT           = "numen.folder.edit";
@@ -435,7 +421,6 @@ public final class ModLanguageData {
         public static final String FOLDER_CHATS          = "numen.folder.chats";
         // 面板里的对话框卡的标题
         public static final String EDIT_COMPANION_NAMED = "numen.edit.companion_named";
-        public static final String CONVO_EDIT_TITLE     = "numen.convo.edit_title";
 
         // 服务端发给主人的通知:发的是键与参数,主人客户端按他自己的语言显示
         public static final String NOTICE_TIMER           = "numen.notice.timer";
@@ -475,14 +460,6 @@ public final class ModLanguageData {
         public static final String COMMAND_CONSENT_NOT_OWNER = "numen.command.consent_not_owner";
         public static final String COMMAND_CONSENT_NOT_PENDING = "numen.command.consent_not_pending";
         public static final String COMMAND_NEEDS_CLIENT      = "numen.command.needs_client";
-        // /numen group 与 /numen chat:会话的命令(没装客户端的主人用它们操作会话、在聊天栏里跟会话说话)
-        public static final String COMMAND_GROUP_NO_CONVERSATION = "numen.command.group.no_conversation";
-        public static final String COMMAND_GROUP_AMBIGUOUS  = "numen.command.group.ambiguous";
-        public static final String COMMAND_GROUP_INVITED    = "numen.command.group.invited";
-        public static final String COMMAND_GROUP_REMOVED    = "numen.command.group.removed";
-        public static final String COMMAND_GROUP_RENAMED    = "numen.command.group.renamed";
-        public static final String COMMAND_GROUP_DISSOLVED  = "numen.command.group.dissolved";
-        public static final String COMMAND_GROUP_FAILED     = "numen.command.group.failed";
         public static final String LOOP_WIPE_BUSY           = "numen.loop.wipe_busy";
         public static final String EXPORT_FAILED            = "numen.export.failed";
         public static final String EXPORT_NEEDS_CLIENT      = "numen.export.needs_client";
@@ -538,11 +515,6 @@ public final class ModLanguageData {
         public static final String COMMAND_TOKEN_REVOKED = "numen.command.token_revoked";
         public static final String COMMAND_TOKEN_NOT_FOUND = "numen.command.token_not_found";
         public static final String COMMAND_TOKEN_NO_COMPANION = "numen.command.token_no_companion";
-        public static final String COMMAND_CHAT_ENTERED     = "numen.command.chat.entered";
-        public static final String COMMAND_CHAT_LEFT        = "numen.command.chat.left";
-        public static final String COMMAND_CHAT_GONE        = "numen.command.chat.gone";
-        public static final String COMMAND_CHAT_GONE_UNSENT = "numen.command.chat.gone_unsent";
-        public static final String COMMAND_CHAT_NOT_SENT    = "numen.command.chat.not_sent";
         public static final String COMMAND_TOKEN_COPIED = "numen.command.token_copied";
         public static final String COMMAND_TOKEN_USAGE = "numen.command.token_usage";
         public static final String DEBUG_ON          = "numen.debug.on";
@@ -563,6 +535,7 @@ public final class ModLanguageData {
         public static final String CHAT_OWNER_VOICE = "numen.chat.owner_voice";
         public static final String CHAT_SCREEN_TITLE = "numen.chat.screen_title";
         public static final String CHAT_NOT_RECEIVED = "numen.chat.not_received";
+        public static final String CHAT_BRAIN_DETACHED = "numen.chat.brain_detached";
         public static final String CHAT_INPUT_HINT = "numen.chat.input_hint";
         public static final String WHEEL_TITLE = "numen.wheel.title";
         public static final String WHEEL_HINT = "numen.wheel.hint";
@@ -574,7 +547,6 @@ public final class ModLanguageData {
         public static final String KEYS_NO_COMPANION = "numen.keys.no_companion";
         public static final String KEYS_PICK_FIRST = "numen.keys.pick_first";
         public static final String TALK_HINT = "numen.talk_hint";
-        public static final String CMD_SOLO_ONLY = "numen.cmd.solo_only";
         public static final String CMD_LIST_HINT = "numen.cmd.list_hint";
         public static final String CMD_UNKNOWN = "numen.cmd.unknown";
         public static final String CMD_CRASHED = "numen.cmd.crashed";
@@ -830,24 +802,12 @@ public final class ModLanguageData {
         adder.add(Keys.EDIT_DELETE,           "Delete");
         adder.add(Keys.EDIT_OFFLINE,          "Log out");
         adder.add(Keys.EDIT_ONLINE,           "Log in");
-        adder.add(Keys.CONVO_INVITE,           "Invite");
-        adder.add(Keys.CONVO_INVITE_TITLE,     "Invite companions");
-        adder.add(Keys.CONVO_INVITE_CONFIRM,   "Invite");
-        adder.add(Keys.CONVO_RENAME,           "Rename");
-        adder.add(Keys.CONVO_NAME_LABEL,       "Name");
-        adder.add(Keys.CONVO_DISSOLVE,         "Dissolve");
-        adder.add(Keys.CONVO_DISSOLVE_TITLE,   "Dissolve \"%s\"?");
-        adder.add(Keys.CONVO_DISSOLVE_WARNING, "What was said stays in each companion's own log");
-        adder.add(Keys.CONVO_DROP,             "Remove %s from this conversation");
         adder.add(Keys.HEADER_ONLINE,          "Online");
         adder.add(Keys.HEADER_TYPING,          "typing");
         adder.add(Keys.HEADER_BUSY,            "busy");
         adder.add(Keys.HEADER_COMPACTING,      "tidying memory");
-        adder.add(Keys.HEADER_MEMBERS,         "%s members");
         adder.add(Keys.HEADER_PROFILE,         "Profile");
         adder.add(Keys.HEADER_MORE,            "More");
-        adder.add(Keys.MENU_PROFILE,           "View profile");
-        adder.add(Keys.MENU_GROUP_INFO,        "View group info");
         adder.add(Keys.CHAT_DATE_MD,           "%s/%s");
         adder.add(Keys.RAIL_YOU,               "You");
         adder.add(Keys.RAIL_EMPTY,             "No messages yet");
@@ -927,7 +887,6 @@ public final class ModLanguageData {
         adder.add("numen.profile.memories", "Memory");
         adder.add("numen.profile.memories_none", "Nothing remembered yet");
         adder.add("numen.profile.note_meta", "Day %s · %s");
-        adder.add("numen.profile.groups", "Groups in common");
         adder.add("numen.profile.backpack", "Backpack · %s items");
         adder.add("numen.profile.settings", "Settings");
         adder.add("numen.profile.distance", "Distance");
@@ -1174,8 +1133,6 @@ public final class ModLanguageData {
         adder.add(Keys.LIST_SEPARATOR,         ", ");
         adder.add(Keys.PERMISSION_A_BLOCK,     "a block");
         adder.add(Keys.FOLDER_ALL,   "All");
-        adder.add(Keys.FOLDER_SOLO,  "Private");
-        adder.add(Keys.FOLDER_GROUP, "Groups");
         adder.add(Keys.FOLDER_EMPTY, "No chats in this folder");
         adder.add(Keys.FOLDER_NEW,            "New folder");
         adder.add(Keys.FOLDER_EDIT,           "Edit folder");
@@ -1186,7 +1143,6 @@ public final class ModLanguageData {
         adder.add(Keys.FOLDER_NAME,           "Folder name");
         adder.add(Keys.FOLDER_CHATS,          "Chats in this folder");
         adder.add(Keys.EDIT_COMPANION_NAMED,   "Edit %s");
-        adder.add(Keys.CONVO_EDIT_TITLE,       "Edit conversation");
         adder.add(Keys.NOTICE_TIMER,           "⏱ %s: in %s s — %s");
         adder.add(Keys.NOTICE_CREATIVE_NEEDS_OP, "[Numen] Creative mode needs cheats or OP; set to Survival");
         adder.add(Keys.NOTICE_NAME_TAKEN,      "[Numen] The name \"%s\" is taken by a player who is online; pick another");
@@ -1204,13 +1160,6 @@ public final class ModLanguageData {
         adder.add(Keys.COMMAND_CONSENT_NOT_OWNER, "Consent request #%s belongs to a companion that is not yours");
         adder.add(Keys.COMMAND_CONSENT_NOT_PENDING, "No pending consent request #%s (already answered, expired or replaced)");
         adder.add(Keys.COMMAND_NEEDS_CLIENT,      "This needs the Numen client, and yours does not have it");
-        adder.add(Keys.COMMAND_GROUP_NO_CONVERSATION, "You have no conversation called '%s'");
-        adder.add(Keys.COMMAND_GROUP_AMBIGUOUS,   "Several conversations are called '%1$s'; use an id instead: %2$s");
-        adder.add(Keys.COMMAND_GROUP_INVITED,     "Pulled %1$s into %2$s");
-        adder.add(Keys.COMMAND_GROUP_REMOVED,     "Took %1$s out of %2$s");
-        adder.add(Keys.COMMAND_GROUP_RENAMED,     "%1$s is now called '%2$s'");
-        adder.add(Keys.COMMAND_GROUP_DISSOLVED,   "Dissolved %s");
-        adder.add(Keys.COMMAND_GROUP_FAILED,      "That did not work: %s");
         adder.add(Keys.LOOP_WIPE_BUSY,         "She is in the middle of thinking; wait until she stops, then clear her memory");
         adder.add(Keys.EXPORT_FAILED,          "Could not read %s's memory to export it");
         adder.add(Keys.EXPORT_NEEDS_CLIENT,    "Exporting hands the file to your client, and you are playing without it");
@@ -1275,11 +1224,6 @@ public final class ModLanguageData {
         adder.add(Keys.COMMAND_TOKEN_REVOKED, "Revoked token %s; sessions using it are disconnected.");
         adder.add(Keys.COMMAND_TOKEN_NOT_FOUND, "You have no token %s");
         adder.add(Keys.COMMAND_TOKEN_NO_COMPANION, "You have no companion named '%s'");
-        adder.add(Keys.COMMAND_CHAT_ENTERED,      "Your chat now goes to %s and only you see it. /numen chat takes you back to public chat");
-        adder.add(Keys.COMMAND_CHAT_LEFT,         "Back to public chat");
-        adder.add(Keys.COMMAND_CHAT_GONE,         "The conversation you were chatting in is gone, so you are back in public chat");
-        adder.add(Keys.COMMAND_CHAT_GONE_UNSENT,  "The conversation you were chatting in is gone, so you are back in public chat. That line was not sent");
-        adder.add(Keys.COMMAND_CHAT_NOT_SENT,     "Nobody got that: %s");
         adder.add(Keys.COMMAND_TOKEN_COPIED, "%s… (copied to the clipboard)");
         adder.add(Keys.COMMAND_TOKEN_USAGE, "/token create <brain|channel> [all|<companion>] [days] | list | revoke <id>");
         adder.add(Keys.DEBUG_ON,          "Debug mode on: UI text shown unfiltered");
@@ -1298,6 +1242,7 @@ public final class ModLanguageData {
         adder.add(Keys.CHAT_OWNER_VOICE, "You → %s: (voice) %s");
         adder.add(Keys.CHAT_SCREEN_TITLE, "Numen face-to-face chat");
         adder.add(Keys.CHAT_NOT_RECEIVED, "%s didn't get it — they may be offline");
+        adder.add(Keys.CHAT_BRAIN_DETACHED, "%s's brain is not attached right now, so your words were not sent");
         adder.add(Keys.CHAT_INPUT_HINT, "Say something… (Enter to say it, Esc to drop it)");
         adder.add(Keys.WHEEL_TITLE, "Numen companion wheel");
         adder.add(Keys.WHEEL_HINT, "Scroll to turn · click to send to the top slot · click the top slot or release to confirm · Esc to cancel");
@@ -1309,7 +1254,6 @@ public final class ModLanguageData {
         adder.add(Keys.KEYS_NO_COMPANION, "No companions yet — summon one in the G panel first");
         adder.add(Keys.KEYS_PICK_FIRST, "Press [%s] to pick a companion first, or aim your crosshair at one");
         adder.add(Keys.TALK_HINT, "Press [%s] to talk to %s · hold [%s] to speak");
-        adder.add(Keys.CMD_SOLO_ONLY, "Commands only work in a private chat with one companion.");
         adder.add(Keys.CMD_LIST_HINT, "Type %s to see the commands.");
         adder.add(Keys.CMD_UNKNOWN, "There is no %s command. Type %s to see the ones there are.");
         adder.add(Keys.CMD_CRASHED, "%s went wrong: %s");
@@ -1600,24 +1544,12 @@ public final class ModLanguageData {
         adder.add(Keys.EDIT_DELETE,           "删除");
         adder.add(Keys.EDIT_OFFLINE,          "下线");
         adder.add(Keys.EDIT_ONLINE,           "上线");
-        adder.add(Keys.CONVO_INVITE,           "邀请");
-        adder.add(Keys.CONVO_INVITE_TITLE,     "邀请同伴");
-        adder.add(Keys.CONVO_INVITE_CONFIRM,   "邀请");
-        adder.add(Keys.CONVO_RENAME,           "改名");
-        adder.add(Keys.CONVO_NAME_LABEL,       "名字");
-        adder.add(Keys.CONVO_DISSOLVE,         "解散");
-        adder.add(Keys.CONVO_DISSOLVE_TITLE,   "解散「%s」?");
-        adder.add(Keys.CONVO_DISSOLVE_WARNING, "说过的话留在各自的记录里,不会丢");
-        adder.add(Keys.CONVO_DROP,             "把 %s 移出这个会话");
         adder.add(Keys.HEADER_ONLINE,          "在线");
         adder.add(Keys.HEADER_TYPING,          "正在输入");
         adder.add(Keys.HEADER_BUSY,            "正在忙");
         adder.add(Keys.HEADER_COMPACTING,      "整理记忆");
-        adder.add(Keys.HEADER_MEMBERS,         "%s 位成员");
         adder.add(Keys.HEADER_PROFILE,         "资料");
         adder.add(Keys.HEADER_MORE,            "更多");
-        adder.add(Keys.MENU_PROFILE,           "查看资料");
-        adder.add(Keys.MENU_GROUP_INFO,        "查看群资料");
         adder.add(Keys.CHAT_DATE_MD,           "%s月%s日");
         adder.add(Keys.RAIL_YOU,               "你");
         adder.add(Keys.RAIL_EMPTY,             "还没说过话");
@@ -1697,7 +1629,6 @@ public final class ModLanguageData {
         adder.add("numen.profile.memories", "记忆");
         adder.add("numen.profile.memories_none", "还没记下什么");
         adder.add("numen.profile.note_meta", "第 %s 天 · %s");
-        adder.add("numen.profile.groups", "共同群聊");
         adder.add("numen.profile.backpack", "背包 · %s 件");
         adder.add("numen.profile.settings", "设置");
         adder.add("numen.profile.distance", "距离");
@@ -1945,8 +1876,6 @@ public final class ModLanguageData {
         adder.add(Keys.LIST_SEPARATOR,         "、");
         adder.add(Keys.PERMISSION_A_BLOCK,     "方块");
         adder.add(Keys.FOLDER_ALL,   "全部");
-        adder.add(Keys.FOLDER_SOLO,  "私聊");
-        adder.add(Keys.FOLDER_GROUP, "群聊");
         adder.add(Keys.FOLDER_EMPTY, "这个分组里还没有会话");
         adder.add(Keys.FOLDER_NEW,            "新建分组");
         adder.add(Keys.FOLDER_EDIT,           "编辑分组");
@@ -1957,7 +1886,6 @@ public final class ModLanguageData {
         adder.add(Keys.FOLDER_NAME,           "分组名");
         adder.add(Keys.FOLDER_CHATS,          "包含的会话");
         adder.add(Keys.EDIT_COMPANION_NAMED,   "编辑 %s");
-        adder.add(Keys.CONVO_EDIT_TITLE,       "编辑会话");
         adder.add(Keys.NOTICE_TIMER,           "⏱ %s:%s 秒后 —— %s");
         adder.add(Keys.NOTICE_CREATIVE_NEEDS_OP, "[Numen] 创造档需要作弊/OP 权限,已按生存");
         adder.add(Keys.NOTICE_NAME_TAKEN,      "[Numen] 名字「%s」已被在线玩家占用,换一个吧");
@@ -1975,13 +1903,6 @@ public final class ModLanguageData {
         adder.add(Keys.COMMAND_CONSENT_NOT_OWNER, "征询 #%s 属于别人的同伴");
         adder.add(Keys.COMMAND_CONSENT_NOT_PENDING, "没有待答复的征询 #%s(已答复、过期或被顶掉)");
         adder.add(Keys.COMMAND_NEEDS_CLIENT,      "这条要装了 Numen 客户端才用得上,你这边没装");
-        adder.add(Keys.COMMAND_GROUP_NO_CONVERSATION, "你没有叫「%s」的会话");
-        adder.add(Keys.COMMAND_GROUP_AMBIGUOUS,   "有几个会话都叫「%1$s」,请改用 id:%2$s");
-        adder.add(Keys.COMMAND_GROUP_INVITED,     "把 %1$s 拉进了「%2$s」");
-        adder.add(Keys.COMMAND_GROUP_REMOVED,     "把 %1$s 移出了「%2$s」");
-        adder.add(Keys.COMMAND_GROUP_RENAMED,     "「%1$s」改名叫「%2$s」了");
-        adder.add(Keys.COMMAND_GROUP_DISSOLVED,   "解散了「%s」");
-        adder.add(Keys.COMMAND_GROUP_FAILED,      "没办成:%s");
         adder.add(Keys.LOOP_WIPE_BUSY,         "她正在想事情,等她停下来再清空她的记忆");
         adder.add(Keys.EXPORT_FAILED,          "读不出「%s」的记忆,导不了");
         adder.add(Keys.EXPORT_NEEDS_CLIENT,    "导出是把文件交到你的客户端上,你现在没装客户端");
@@ -2044,11 +1965,6 @@ public final class ModLanguageData {
         adder.add(Keys.COMMAND_TOKEN_REVOKED, "已作废令牌 %s,用它的会话已断开。");
         adder.add(Keys.COMMAND_TOKEN_NOT_FOUND, "你没有令牌 %s");
         adder.add(Keys.COMMAND_TOKEN_NO_COMPANION, "你没有叫「%s」的同伴");
-        adder.add(Keys.COMMAND_CHAT_ENTERED,      "你的聊天现在进「%s」,只有你自己看得到。/numen chat 切回公屏");
-        adder.add(Keys.COMMAND_CHAT_LEFT,         "已切回公屏");
-        adder.add(Keys.COMMAND_CHAT_GONE,         "你聊天的那个会话没有了,已切回公屏");
-        adder.add(Keys.COMMAND_CHAT_GONE_UNSENT,  "你聊天的那个会话没有了,已切回公屏。刚才那句没有发出去");
-        adder.add(Keys.COMMAND_CHAT_NOT_SENT,     "没有人收到:%s");
         adder.add(Keys.COMMAND_TOKEN_COPIED, "%s…(已复制到剪贴板)");
         adder.add(Keys.COMMAND_TOKEN_USAGE, "/token create <brain|channel> [all|<同伴>] [天数] | list | revoke <编号>");
         adder.add(Keys.DEBUG_ON,          "调试模式已开:UI 文本不过滤直出");
@@ -2067,6 +1983,7 @@ public final class ModLanguageData {
         adder.add(Keys.CHAT_OWNER_VOICE, "你 → %s:(语音) %s");
         adder.add(Keys.CHAT_SCREEN_TITLE, "Numen 面对面对话");
         adder.add(Keys.CHAT_NOT_RECEIVED, "%s 没能收到——它可能不在线");
+        adder.add(Keys.CHAT_BRAIN_DETACHED, "%s 的大脑此刻没有接上,这句话没有发出去");
         adder.add(Keys.CHAT_INPUT_HINT, "想说什么…(回车说出去,Esc 算了)");
         adder.add(Keys.WHEEL_TITLE, "Numen 同伴轮盘");
         adder.add(Keys.WHEEL_HINT, "滚轮转盘 · 点击送到顶槽 · 点顶槽或松开确认 · Esc 取消");
@@ -2078,7 +1995,6 @@ public final class ModLanguageData {
         adder.add(Keys.KEYS_NO_COMPANION, "还没有同伴——先在 G 面板召唤一位");
         adder.add(Keys.KEYS_PICK_FIRST, "先按 [%s] 选一位同伴,或把准星对准它");
         adder.add(Keys.TALK_HINT, "按 [%s] 与 %s 对话 · 按住 [%s] 说话");
-        adder.add(Keys.CMD_SOLO_ONLY, "命令只能在和同伴的私聊里用。");
         adder.add(Keys.CMD_LIST_HINT, "输入 %s 看看有哪些命令。");
         adder.add(Keys.CMD_UNKNOWN, "没有 %s 这条命令。输入 %s 看看有哪些。");
         adder.add(Keys.CMD_CRASHED, "%s 出错了:%s");

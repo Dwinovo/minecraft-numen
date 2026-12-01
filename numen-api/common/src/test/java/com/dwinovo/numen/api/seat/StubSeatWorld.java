@@ -40,13 +40,9 @@ final class StubSeatWorld implements SeatWorld {
     volatile BodyTask task;
     volatile long gameTime = 100;
     final List<String> said = new CopyOnWriteArrayList<>();
-    /** 她说话时带的是谁、在哪儿说的。 */
-    final List<com.dwinovo.numen.api.talk.Spoken> spokenTo = new CopyOnWriteArrayList<>();
     /** 同伴在名册上的名字;人的名字不在这里,在"见过的人"那本账里({@link #know})。 */
     final Map<UUID, String> names = new ConcurrentHashMap<>();
     final Programs programs = new Programs();
-    /** 群的会话印对应的成员。 */
-    final Map<String, List<UUID>> groups = new ConcurrentHashMap<>();
     private final Path dir;
     private final Engine engine;
     private Database database;
@@ -209,9 +205,8 @@ final class StubSeatWorld implements SeatWorld {
     }
 
     @Override
-    public void say(UUID companion, String text, com.dwinovo.numen.api.talk.Spoken spoken) {
+    public void say(UUID companion, String text) {
         said.add(text);
-        spokenTo.add(spoken);
     }
 
     @Override
@@ -255,10 +250,5 @@ final class StubSeatWorld implements SeatWorld {
     @Override
     public Database database() {
         return database;
-    }
-
-    @Override
-    public List<UUID> membersOf(UUID viewer, String tag) {
-        return groups.getOrDefault(tag, List.of()).stream().filter(member -> owns(member, viewer)).toList();
     }
 }

@@ -64,7 +64,7 @@ class LegacyConversationImportTest {
         Rows.Writer writer = new Rows.Writer("t");
         List<JsonObject> rows = new ArrayList<>();
         for (ConvoState.Msg msg : messages) {
-            rows.addAll(writer.write(msg, Rows.Stamp.NONE));
+            rows.addAll(writer.write(msg));
         }
         return rows;
     }
@@ -90,7 +90,7 @@ class LegacyConversationImportTest {
         goal.addProperty("condition", "挖铁");
         goal.addProperty("met", false);
         goal.addProperty("sentinel", true);
-        hers.add(writer.attach(Rows.GOAL_STATUS, goal, Rows.Stamp.NONE));
+        hers.add(writer.attach(Rows.GOAL_STATUS, goal));
         List<String> file = new ArrayList<>(lines(hers));
         file.add(1, "这不是 JSON");
         file.add("[1,2]");

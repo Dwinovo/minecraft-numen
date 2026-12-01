@@ -27,14 +27,6 @@ public final class QueryMarkup {
                 + "\"";
     }
 
-    /**
-     * 一句话是在哪儿说的:{@code <query>} 开标签上多的那个属性(带前面的空格)。{@code venue} 是 {@code whisper}(私聊她)、
-     * {@code group}(她所在的群里)之一;面板说的话(默认)不带。群里还有谁听得见由 {@code <audience>} 那一行说({@code Audience})。
-     */
-    public static String venueAttr(String venue) {
-        return " venue=\"" + venue + "\"";
-    }
-
     /** 写给模型读的说话人({@code player@短码 (名字)},名字可以没有)里的身份部分({@code player@短码}):记录里的 {@code from} 只存它。 */
     public static String identityOf(String shown) {
         int name = shown.indexOf(" (");

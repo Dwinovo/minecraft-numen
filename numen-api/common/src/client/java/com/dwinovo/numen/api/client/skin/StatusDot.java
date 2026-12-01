@@ -11,7 +11,6 @@ import net.minecraft.client.gui.GuiGraphics;
 
 import java.util.HashMap;
 import java.util.Map;
-import java.util.UUID;
 
 /**
  * 头像的状态:不在线的她整张脸蒙灰、不标任何东西;在线的右下角一枚标记——黄点等你、红点出错、蓝点有新话、小转圈在干活,
@@ -40,8 +39,7 @@ public final class StatusDot {
      * @param alpha   整体透明度,头像自己在淡入淡出时跟着走
      */
     public static void draw(GuiGraphics g, Conversation c, boolean viewing, int x, int y, int size, float alpha) {
-        UUID her = Conversations.instance().soloOf(c);
-        if (her != null && !ConversationStatuses.online(her)) {
+        if (!ConversationStatuses.online(Conversations.instance().soloOf(c))) {
             UiTheme t = UiTheme.current();
             g.fill(x, y, x + size, y + size, fade(UiTheme.mix(t.band(), 0xFF808080, 0.5f) & 0xFFFFFF | 0xB0000000, alpha));
         }

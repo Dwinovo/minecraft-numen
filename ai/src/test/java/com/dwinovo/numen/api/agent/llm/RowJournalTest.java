@@ -14,7 +14,7 @@ class RowJournalTest {
     private record Call(String what, int rows, List<Long> consumed) {}
 
     private final List<Call> calls = new ArrayList<>();
-    private final ConvoState convo = new ConvoState(new RowJournal(new Rows.Writer("t"), m -> Rows.Stamp.NONE,
+    private final ConvoState convo = new ConvoState(new RowJournal(new Rows.Writer("t"),
             new RowJournal.Sink() {
                 @Override
                 public void rows(List<JsonObject> rows, List<Long> consumed) {

@@ -514,8 +514,6 @@ public class BrainGameTests {
                 "no hello answer for an ordinary player: " + sent);
         helper.assertTrue(sent.stream().anyMatch(p -> p instanceof com.dwinovo.numen.api.network.payload.CompanionListPayload),
                 "the roster was not sent after the hello: " + sent);
-        helper.assertTrue(sent.stream().anyMatch(p -> p instanceof com.dwinovo.numen.api.network.payload.ConversationsPayload),
-                "the conversation list was not sent");
         com.dwinovo.numen.api.entity.Companions.dismiss(owner.server, owner.getUUID(), List.of(her.getUUID()));
         GameTestKit.leave(owner);
         helper.succeed();
