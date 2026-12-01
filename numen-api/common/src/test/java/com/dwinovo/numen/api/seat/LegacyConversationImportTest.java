@@ -1,5 +1,6 @@
 package com.dwinovo.numen.api.seat;
 
+import com.dwinovo.numen.api.database.LegacySavedData;
 import com.dwinovo.numen.api.agent.llm.ConvoState;
 import com.dwinovo.numen.api.agent.llm.Rows;
 import com.dwinovo.numen.api.db.Engine;
@@ -98,7 +99,7 @@ class LegacyConversationImportTest {
         writeFile(numen, OTHERS, lines(rowsOf(said("另一只的"))));
 
         try (TestDb db = new TestDb(engine, Files.createDirectories(dir.resolve("db")),
-                StreamBook.schema(new LegacyConversations(data, numen)))) {
+                StreamBook.schema(new LegacyConversations(new LegacySavedData(data), numen)))) {
             assertEquals(HERS.toString(), db.read(r -> StreamBook.current(r, HER.toString())).orElseThrow());
             List<StreamBook.Row> imported = db.read(r -> HerRecord.drain(r, HERS.toString(), 1));
             assertEquals(hers.stream().map(JsonObject::toString).toList(), imported.stream().map(StreamBook.Row::body).toList(),
@@ -118,7 +119,7 @@ class LegacyConversationImportTest {
     @EnumSource(Engine.class)
     void aWorldWithoutTheOldRosterImportsNothing(Engine engine, @TempDir Path dir) throws Exception {
         try (TestDb db = new TestDb(engine, Files.createDirectories(dir.resolve("db")),
-                StreamBook.schema(new LegacyConversations(dir.resolve("data"), dir.resolve("numen"))))) {
+                StreamBook.schema(new LegacyConversations(new LegacySavedData(dir.resolve("data")), dir.resolve("numen"))))) {
             assertTrue(db.read(r -> StreamBook.current(r, HER.toString())).isEmpty());
         }
     }

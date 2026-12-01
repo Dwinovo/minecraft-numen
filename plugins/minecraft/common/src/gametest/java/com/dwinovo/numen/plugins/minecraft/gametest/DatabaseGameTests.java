@@ -3,12 +3,23 @@ package com.dwinovo.numen.plugins.minecraft.gametest;
 import com.dwinovo.numen.api.database.WorldDatabase;
 import com.dwinovo.numen.api.db.Database;
 import com.dwinovo.numen.api.home.Homes;
+import com.dwinovo.numen.api.database.LegacySavedData;
+import com.dwinovo.numen.api.permission.PermissionStore;
 import com.dwinovo.numen.api.records.QueueBook;
+import com.dwinovo.numen.permission.Edit;
+import com.dwinovo.numen.permission.PermissionBook;
+import com.dwinovo.numen.permission.Settings;
+import com.dwinovo.numen.permission.Tier;
+import com.dwinovo.numen.permission.Verb;
 import net.minecraft.gametest.framework.GameTest;
+import net.minecraft.core.HolderLookup;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.world.level.saveddata.SavedData;
 
 import java.nio.file.Files;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicReference;
@@ -52,6 +63,81 @@ public class DatabaseGameTests {
                 .thenWaitUntil(() -> {
                     helper.assertTrue(cleaned.get().isDone(), "the clean-up has not finished");
                     cleaned.get().join();
+                })
+                .thenSucceed();
+    }
+
+    /** 主人的设置改一下,同样的改动经写车道落进世界库;她被遣散时库里她的行也没了。等的是 future,不在服务器线程上阻塞。 */
+    @GameTest(template = "floor16", timeoutTicks = 200, batch = "numen_db")
+    public static void a_permission_change_reaches_the_world_database_and_dismissal_removes_it(GameTestHelper helper) {
+        var server = helper.getLevel().getServer();
+        Database database = WorldDatabase.of(server);
+        UUID owner = UUID.randomUUID();
+        UUID companion = UUID.randomUUID();
+        Settings expected = Settings.FACTORY.withTier(Verb.BREAK, Tier.DENY).withName(Verb.COMMAND, "msg");
+        AtomicReference<CompletableFuture<Map<String, Map<String, Settings>>>> read = new AtomicReference<>();
+
+        steps(helper)
+                .thenExecute(() -> {
+                    PermissionStore store = PermissionStore.of(server, owner);
+                    store.edit(companion, new Edit.SetTier(Verb.BREAK, Tier.DENY));
+                    store.edit(companion, new Edit.Add(Verb.COMMAND, "msg"));
+                    read.set(database.read(PermissionBook::readAll));
+                })
+                .thenWaitUntil(() -> {
+                    helper.assertTrue(read.get().isDone(), "the read has not finished");
+                    helper.assertTrue(expected.equals(read.get().join().getOrDefault(owner.toString(), Map.of()).get(companion.toString())),
+                            "the settings did not reach the database: " + read.get().join());
+                })
+                .thenExecute(() -> {
+                    PermissionStore.dismissed(server, companion);
+                    read.set(database.read(PermissionBook::readAll));
+                })
+                .thenWaitUntil(() -> {
+                    helper.assertTrue(read.get().isDone(), "the read has not finished");
+                    helper.assertTrue(!read.get().join().containsKey(owner.toString()),
+                            "the dismissed companion's rows are still in the database: " + read.get().join());
+                    helper.assertTrue(PermissionStore.of(server, owner).settingsOf(companion).equals(Settings.FACTORY),
+                            "the working copy still holds the dismissed companion's settings");
+                })
+                .thenSucceed();
+    }
+
+    /**
+     * 旧存档数据文件就在原版写它的地方、用原版的包装:让原版自己存一份,再按 {@link LegacySavedData} 的读法读回内容。
+     * 数据库开在世界加载之前,导入旧文件只能直接读磁盘,这里钉的是"读的位置与包装和原版写的一致"。
+     */
+    @GameTest(template = "floor16", timeoutTicks = 100, batch = "numen_db")
+    public static void legacy_saved_data_is_read_from_where_vanilla_writes_it(GameTestHelper helper) {
+        var server = helper.getLevel().getServer();
+        String name = "numen_gametest_legacy_" + UUID.randomUUID();
+        LegacySavedData files = LegacySavedData.of(server);
+        SavedData saved = new SavedData() {
+            @Override
+            public CompoundTag save(CompoundTag tag, HolderLookup.Provider registries) {
+                tag.putString("kept", "yes");
+                return tag;
+            }
+        };
+
+        steps(helper)
+                .thenExecute(() -> {
+                    var storage = server.overworld().getDataStorage();
+                    storage.set(name, saved);
+                    saved.setDirty();
+                    storage.save();
+                })
+                .thenWaitUntil(() -> {
+                    helper.assertTrue(Files.isRegularFile(files.file(name)), "vanilla has not written " + files.file(name));
+                    helper.assertTrue(files.names("numen_gametest_legacy_").contains(name), "the saved data is not listed");
+                    helper.assertTrue(files.read(name).map(read -> "yes".equals(read.getString("kept"))).orElse(false), "the saved data did not read back");
+                })
+                .thenExecute(() -> {
+                    try {
+                        Files.deleteIfExists(files.file(name));
+                    } catch (java.io.IOException e) {
+                        throw new java.io.UncheckedIOException(e);
+                    }
                 })
                 .thenSucceed();
     }
