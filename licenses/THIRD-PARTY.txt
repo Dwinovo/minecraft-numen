@@ -1,5 +1,5 @@
-Numen — third-party libraries of the `mcp` module
-=================================================
+Numen — third-party libraries in the Numen API jars
+===================================================
 
 The `mcp` module implements the MCP server and client itself. Its OAuth client
 (used when Numen connects to an MCP server that requires a login) is built on the
@@ -9,11 +9,18 @@ jars on every platform, with the packages `com.nimbusds`, `net.minidev` and `net
 relocated under `com.dwinovo.numen.mcp.shaded`, so that they cannot clash with other
 copies of these libraries: Minecraft 1.21.4 to 1.21.10 ship older ones (through msal4j),
 and other mods or Paper plugins may ship their own. The code is otherwise unchanged.
+
+The `db/sqlite` module embeds the SQLite JDBC driver org.xerial:sqlite-jdbc (which contains SQLite itself, in the public
+domain, as native libraries). It is shipped unmodified, including the native libraries, as resources under
+`META-INF/numen-sqlite-jdbc/` and loaded by a class loader of its own, so that it cannot clash with other copies of it
+that other mods ship. Besides Apache-2.0 it carries the BSD-2-Clause notice of the sqlitejdbc code it descends from
+(David Crawshaw, 2006).
 The texts below travel in every Numen API jar under `META-INF/third-party/` (this file
 and the `third-party/` folder of `licenses/`).
 
 License texts (in `licenses/third-party/`):
   Apache-2.0.txt                    Apache License 2.0, full text
+  BSD-2-Clause-Zentus.txt           BSD 2-Clause license of the sqlitejdbc code (David Crawshaw), as shipped by sqlite-jdbc
 
 None of these libraries ships a NOTICE file in its jar.
 
@@ -26,3 +33,4 @@ com.nimbusds:lang-tag                                         1.7       Apache-2
 net.minidev:json-smart                                        2.6.0     Apache-2.0    -
 net.minidev:accessors-smart                                   2.6.0     Apache-2.0    -
 com.github.stephenc.jcip:jcip-annotations                     1.0-1     Apache-2.0    -
+org.xerial:sqlite-jdbc                                        3.54.1.0  Apache-2.0 + BSD-2-Clause  -

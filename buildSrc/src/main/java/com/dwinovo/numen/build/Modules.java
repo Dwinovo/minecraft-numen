@@ -8,8 +8,8 @@ import java.util.List;
  */
 public final class Modules {
 
-    /** 平铺进模组加载器的发行 jar 的全部:落盘、数据库基础件、她的四本账、LLM 连接、程序、大脑、权限规则、沙箱 Lua、MCP、界面组件库。 */
-    public static final List<String> ALL = List.of(":store", ":db", ":records", ":ai", ":script", ":agent", ":permission", ":lua", ":mcp", ":ui");
+    /** 平铺进模组加载器的发行 jar 的全部:落盘、数据库基础件、她的四本账、LLM 连接、程序、大脑、权限规则、沙箱 Lua、MCP、界面组件库、SQLite 驱动。 */
+    public static final List<String> ALL = List.of(":store", ":db", ":records", ":ai", ":script", ":agent", ":permission", ":lua", ":mcp", ":ui", ":db:sqlite");
 
     /** 插件(Numen、联动、第三方)经 POM 传递依赖拿到的:Numen API 公开签名里出现的类型所在的模块。 */
     public static final List<String> PLUGIN_VISIBLE = List.of(":ai", ":script", ":agent", ":permission", ":ui");
