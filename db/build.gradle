@@ -55,6 +55,9 @@ dependencies {
     // 两个引擎只在测试夹具里(Engine):同一份用例在 SQLite 与 H2 上各跑一遍,别的模块的测试也经夹具拿到,生产的 db 不带驱动。
     testFixturesApi "org.xerial:sqlite-jdbc:${sqlite_jdbc_version}"
     testFixturesApi "com.h2database:h2:${h2_version}"
+    // TestDb 的 assertFailsWith 在夹具里用 JUnit 断言,别的模块的测试也经它拿到。
+    testFixturesApi platform('org.junit:junit-bom:5.11.4')
+    testFixturesApi 'org.junit.jupiter:junit-jupiter-api'
 }
 
 test {
