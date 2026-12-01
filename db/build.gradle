@@ -8,6 +8,7 @@
 // 所以发布坐标带分支后缀,见下方 artifactId。
 plugins {
     id 'java-library'
+    id 'java-test-fixtures'
     id 'maven-publish'
 }
 
@@ -51,13 +52,19 @@ dependencies {
     testImplementation platform('org.junit:junit-bom:5.11.4')
     testImplementation 'org.junit.jupiter:junit-jupiter'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
-    // 两个引擎只在测试里:同一份用例在 SQLite 与 H2 上各跑一遍,生产的 db 不带驱动。
-    testImplementation "org.xerial:sqlite-jdbc:${sqlite_jdbc_version}"
-    testImplementation "com.h2database:h2:${h2_version}"
+    // 两个引擎只在测试夹具里(Engine):同一份用例在 SQLite 与 H2 上各跑一遍,别的模块的测试也经夹具拿到,生产的 db 不带驱动。
+    testFixturesApi "org.xerial:sqlite-jdbc:${sqlite_jdbc_version}"
+    testFixturesApi "com.h2database:h2:${h2_version}"
 }
 
 test {
     useJUnitPlatform()
+}
+
+// 测试夹具(带两个驱动)只给本仓库的测试用,不进发布的变体。
+components.java {
+    withVariantsFromConfiguration(configurations.testFixturesApiElements) { skip() }
+    withVariantsFromConfiguration(configurations.testFixturesRuntimeElements) { skip() }
 }
 
 publishing {
