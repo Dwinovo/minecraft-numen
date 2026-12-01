@@ -69,12 +69,15 @@ dependencies {
 // (读不到才退到同目录的 VERSION,有 pom.properties 就不会读它),原生库的文件名 sqlite-<版本>-<随机>-<库名> 与启动时清掉上次留下的旧库
 // (只清名字以 sqlite-<版本> 开头的)都按这个版本走;缺了它版本是 unknown,文件名与清理就和原样的驱动不一样。其余(pom.xml、LICENSE*、VERSION)没有谁读。
 // 协议文本也不收在这棵树里:随发行 jar 走的是 licenses/ 下的那一份(META-INF/third-party,见 licenses/THIRD-PARTY.txt)。
+def driverTreeLeftOut = ['META-INF/MANIFEST.MF', 'META-INF/versions/**', 'META-INF/native-image/**', 'META-INF/services/**',
+                          'META-INF/maven/**/pom.xml', 'META-INF/maven/**/LICENSE*', 'META-INF/maven/**/VERSION', 'module-info.class']
 def driverTree = tasks.register('driverTree', Sync) {
+    // 不要的那几样登记成任务的输入:Gradle 不把这层子规格里的排除式算进"变没变",不登记的话改了这张单子任务仍判为最新、树还是旧的
+    inputs.property('leftOut', driverTreeLeftOut)
     into layout.buildDirectory.dir('driver-tree')
     into('META-INF/numen-sqlite-jdbc') {
         from({ zipTree(configurations.sqliteJdbc.singleFile) }) {
-            exclude 'META-INF/MANIFEST.MF', 'META-INF/versions/**', 'META-INF/native-image/**', 'META-INF/services/**',
-                    'META-INF/maven/**/pom.xml', 'META-INF/maven/**/LICENSE*', 'META-INF/maven/**/VERSION', 'module-info.class'
+            exclude driverTreeLeftOut
             // 类文件改后缀:它们在资源树里,不能被模组加载器当成本模组的类
             rename(/(.+)\.class/, '$1.classdata')
         }
