@@ -141,6 +141,43 @@ public class BrainGameTests {
         });
     }
 
+    /** 她写下的记忆在世界数据库里,下一个坐上她座位的大脑一开座位就有索引、要正文时向服务端取。 */
+    @GameTest(template = "floor16", timeoutTicks = 200, batch = "numen_brain")
+    public static void what_she_remembers_is_in_the_database_for_the_next_brain(GameTestHelper helper) {
+        var server = helper.getLevel().getServer();
+        NumenPlayer her = spawnAt(helper, "gametest_remembering", new BlockPos(3, 2, 3), false);
+        GameBrain[] brain = {GameBrain.sit(server, her, new Scripted())};
+        int[] stage = {0};
+        java.util.concurrent.CompletableFuture<?>[] stored = {null};
+        java.util.concurrent.CompletableFuture<String>[] body = new java.util.concurrent.CompletableFuture[1];
+
+        succeedWhen(helper, () -> {
+            helper.assertTrue(brain[0].ready(), "her brain has not taken the seat");
+            if (stage[0] == 0) {
+                brain[0].host().notes().write("main-base", "main base -340,68,120", "world", "door faces east");
+                stage[0] = 1;
+            }
+            if (stage[0] == 1) {
+                if (stored[0] == null) {
+                    stored[0] = com.dwinovo.numen.api.database.WorldDatabase.of(server).read(
+                            reads -> com.dwinovo.numen.api.records.MemoryBook.count(reads, her.getUUID().toString()));
+                }
+                helper.assertTrue(stored[0].isDone() && (int) stored[0].join() == 1, "the memory is not in the database yet");
+                brain[0].close();
+                brain[0] = GameBrain.sit(server, her, new Scripted());
+                stage[0] = 2;
+            }
+            helper.assertTrue(brain[0].ready(), "her second brain has not taken the seat");
+            helper.assertTrue(brain[0].host().notes().find("main-base") != null, "the next brain's index lacks the memory");
+            if (body[0] == null) {
+                body[0] = brain[0].host().notes().read("main-base").thenApply(note -> note.content());
+            }
+            helper.assertTrue(body[0].isDone() && body[0].join().equals("door faces east"), "the body did not come from the server");
+            brain[0].close();
+            CompanionFactory.despawn(server, her);
+        });
+    }
+
     /** 轨迹文件里的一行。只给这些用例读,不做通用的读取器。 */
     record TraceRecord(com.google.gson.JsonObject json) {
         String type() {
