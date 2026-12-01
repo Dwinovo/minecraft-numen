@@ -10,7 +10,8 @@
     "PlayerListRespawnMixin",
     "ServerPlayerGameModeHarvestMixin",
     "ServerLevelHarvestMixin",
-    "MixinServerCommonPacketListener"
+    "MixinServerCommonPacketListener",
+    "MinecraftServerSaveMixin"
   ],
   "client": [
     "ChatComponentAccessor",

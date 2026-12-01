@@ -34,6 +34,9 @@ public class NumenMod implements ModInitializer {
         net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents.START_SERVER_TICK.register(
                 com.dwinovo.numen.api.task.CompanionTickDispatcher::tick);
 
+        // 世界加载之前:世界的数据库在这里开,失败就让服务器起不来(NeoForge 对应 ServerAboutToStartEvent)
+        net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents.SERVER_STARTING.register(
+                com.dwinovo.numen.api.platform.ServerLifecycle::fireStarting);
         // 服务器停了：属于那个世界的进程内状态一起作废。单人「退出存档」不结束进程，
         // 静态表会原封不动活到下一个存档——谁持有谁在自己那边报到，见 ServerLifecycle。
         net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents.SERVER_STARTED.register(
