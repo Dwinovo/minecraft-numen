@@ -80,7 +80,7 @@ final class Seat {
     Opened attach(SeatConnection connection, long lastSeq) {
         SeatConnection previous = connection();
         if (previous != null && previous != connection) {
-            evict(previous);
+            evict(previous, SeatErrors.DISPLACED);
         }
         String version = version();
         synchronized (this) {
@@ -95,10 +95,14 @@ final class Seat {
         }
     }
 
-    /** 这条连接被请下座位:它不再坐这只同伴的座位,经它起的程序切断。被别的连接顶替与它的追加没能落库都走这一条。 */
-    void evict(SeatConnection connection) {
+    /**
+     * 这条连接被请下座位:它不再坐这只同伴的座位,经它起的程序切断,并告诉它({@link SeatMethods#SEAT_LOST})好让它重新坐上。
+     * 被别的连接顶替与它的追加没能落库都走这一条;要坐上座位的那条连接自己不会被告知。
+     */
+    void evict(SeatConnection connection, String reason) {
         connection.release(companion);
         detach(connection);
+        connection.lost(companion, reason);
     }
 
     /**
@@ -222,7 +226,7 @@ final class Seat {
     private void lose(SeatConnection by, String what, Throwable failed) {
         Constants.LOG.error("[numen-seat] cannot {} for {}; her seat is taken from {} so that it reads the record again",
                 what, companion, by.player, failed);
-        evict(by);
+        evict(by, SeatErrors.WRITE_FAILED);
     }
 
     // ---- 目录 ----

@@ -43,6 +43,7 @@ public final class SeatClient {
     private final Map<UUID, Long> marks = new ConcurrentHashMap<>();
     private final List<Consumer<SeatEvent>> onEvent = new CopyOnWriteArrayList<>();
     private final List<BiConsumer<UUID, String>> onCatalogChanged = new CopyOnWriteArrayList<>();
+    private final List<BiConsumer<UUID, String>> onSeatLost = new CopyOnWriteArrayList<>();
     private final List<RowsListener> onRows = new CopyOnWriteArrayList<>();
     /** 她的大脑里客户端函数能碰到的东西,每只同伴一份。 */
     private final Map<UUID, ClientContext> contexts = new ConcurrentHashMap<>();
@@ -59,6 +60,7 @@ public final class SeatClient {
         peer.onRequest(SeatMethods.CLIENT_CALL, this::clientCall);
         peer.onNotification(SeatMethods.EVENTS_NEW, this::eventArrived);
         peer.onNotification(SeatMethods.CATALOG_CHANGED, this::catalogChanged);
+        peer.onNotification(SeatMethods.SEAT_LOST, this::seatLost);
         peer.onNotification(SeatMethods.CONVERSATION_ROWS, this::rowsArrived);
     }
 
@@ -74,9 +76,15 @@ public final class SeatClient {
 
     // ---- 监听 ----
 
-    /** 听座位上的事件。 */
-    public void onEvent(Consumer<SeatEvent> listener) {
+    /** 听座位上的事件;返回的是不再听的那一下。 */
+    public Runnable onEvent(Consumer<SeatEvent> listener) {
         onEvent.add(listener);
+        return () -> onEvent.remove(listener);
+    }
+
+    /** 听座位丢了:同伴、原因({@link SeatMethods#SEAT_LOST})。 */
+    public void onSeatLost(BiConsumer<UUID, String> listener) {
+        onSeatLost.add(listener);
     }
 
     /** 她的大脑里客户端函数能碰到的东西,{@code client/call} 来了就交给函数。 */
@@ -315,6 +323,16 @@ public final class SeatClient {
             onRows.forEach(listener -> listener.rows(companion, conversation, rows));
         } catch (RpcException | RuntimeException unreadable) {
             Constants.LOG.warn("[numen-seat] dropped unreadable conversation rows: {}", unreadable.toString());
+        }
+    }
+
+    private void seatLost(JsonObject params) {
+        try {
+            UUID companion = Params.uuid(params, "companion");
+            String reason = Params.string(params, "reason");
+            onSeatLost.forEach(listener -> listener.accept(companion, reason));
+        } catch (RpcException unreadable) {
+            Constants.LOG.warn("[numen-seat] dropped an unreadable seat-lost notice: {}", unreadable.getMessage());
         }
     }
 

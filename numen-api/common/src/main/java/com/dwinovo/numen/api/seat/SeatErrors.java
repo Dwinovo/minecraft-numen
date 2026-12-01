@@ -12,6 +12,11 @@ final class SeatErrors {
     /** 她的身体换过一次了:脑子以为的代数对不上。 */
     static final int STALE_GENERATION = -32003;
 
+    /** {@link SeatMethods#SEAT_LOST} 的原因:被别的连接顶替。 */
+    static final String DISPLACED = "displaced";
+    /** {@link SeatMethods#SEAT_LOST} 的原因:这条连接的追加没能落进数据库。 */
+    static final String WRITE_FAILED = "write_failed";
+
     private SeatErrors() {}
 
     static RpcException notYours(java.util.UUID companion) {

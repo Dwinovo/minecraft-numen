@@ -40,6 +40,7 @@ public final class ClientBrains {
         this.main = main;
         this.create = create;
         seat.onCatalogChanged((companion, version) -> main.execute(() -> refetch(companion)));
+        seat.onSeatLost((companion, reason) -> main.execute(() -> lost(companion, reason)));
     }
 
     /** 这只同伴的大脑;这条连接上没有(不是她的创建者、座位还没坐上)是 {@code null}。 */
@@ -84,6 +85,18 @@ public final class ClientBrains {
                         });
                     }
                 });
+    }
+
+    /** 服务端说这条连接不再坐她的座位了:和断线重连她这一只一样,大脑放掉,再坐上去,接着服务端答的状态。 */
+    private void lost(UUID companion, String reason) {
+        if (!sitting.contains(companion)) {
+            return;
+        }
+        Constants.LOG.info("[numen-mind] the server took the seat of {} ({}); sitting at it again", companion, reason);
+        release(companion);
+        if (sitting.add(companion)) {
+            open(companion);
+        }
     }
 
     private void refetch(UUID companion) {

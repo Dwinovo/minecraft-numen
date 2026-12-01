@@ -148,6 +148,8 @@ public final class LoopHost implements ClientContext {
     private final JsonDoc bindingDoc;
     private final OwnerSchedules schedules;
     private final Clock clock = new Clock();
+    /** 不再听座位上的事件:大脑放掉之后,同一条连接上再坐上去的新大脑才是唯一听着的。 */
+    private final Runnable unsubscribe;
 
     /** 她的绑定,落盘在 {@code binding.json}:档案、人设、声线各是哪一条,技能挂着哪几条。 */
     private Bindings bindings = Bindings.NONE;
@@ -257,7 +259,7 @@ public final class LoopHost implements ClientContext {
         }
         this.wasDriving = parts.driving().getAsBoolean();
         restore();
-        parts.seat().onEvent(event -> {
+        this.unsubscribe = parts.seat().onEvent(event -> {
             if (event.companion().equals(companion)) {
                 parts.main().execute(() -> onSeatEvent(event));
             }
@@ -569,6 +571,7 @@ public final class LoopHost implements ClientContext {
 
     /** 这只同伴离场或遣散:在飞的回合作废,不再往她的会话里写任何东西。 */
     public void dispose() {
+        unsubscribe.run();
         loop.halt(HaltReason.DISPOSE);
     }
 

@@ -55,6 +55,11 @@ public final class SeatMethods {
 
     /** 通知:世界上的一件事,带序号、代数与她此刻的样子({@link SeatEvent})。 */
     public static final String EVENTS_NEW = "events/new";
+    /**
+     * 通知:这条连接不再坐她的座位,不是它自己要走的:{@code companion}、{@code reason}({@code displaced} 被别的连接顶替,{@code write_failed}
+     * 它的追加没能落进数据库)。收到的一端像断线重连一样处理这一只同伴:大脑放掉,重新 {@link #SEAT_OPEN},按服务端答的状态接着。
+     */
+    public static final String SEAT_LOST = "seat/lost";
     /** 通知:目录变了(插件、{@code /reload}),再取一次:{@code companion}、{@code catalog}(新的目录版本)。 */
     public static final String CATALOG_CHANGED = "catalog/changed";
     /** 通知:订阅了的对话记录里新落盘的行:{@code companion}、{@code conversation}(此刻的会话 id)、{@code rows}。 */

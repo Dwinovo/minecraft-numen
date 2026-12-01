@@ -109,6 +109,14 @@ final class SeatConnection {
         notify(SeatMethods.CONVERSATION_ROWS, params);
     }
 
+    /** 告诉客户端它不再坐这只同伴的座位了。 */
+    void lost(UUID companion, String reason) {
+        JsonObject params = new JsonObject();
+        params.addProperty("companion", companion.toString());
+        params.addProperty("reason", reason);
+        notify(SeatMethods.SEAT_LOST, params);
+    }
+
     void catalogChanged(UUID companion, String version) {
         JsonObject params = new JsonObject();
         params.addProperty("companion", companion.toString());
