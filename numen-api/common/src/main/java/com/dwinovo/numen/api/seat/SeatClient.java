@@ -65,7 +65,7 @@ public final class SeatClient {
         peer.onNotification(SeatMethods.CATALOG_CHANGED, this::catalogChanged);
         peer.onNotification(SeatMethods.SEAT_LOST, this::seatLost);
         peer.onNotification(SeatMethods.EVENTS_DROPPED, this::eventsDropped);
-        peer.onNotification(SeatMethods.CHAT_WORKING, this::chatWorking);
+        peer.onNotification(SeatMethods.CHATS_WORKING, this::chatWorking);
         peer.onNotification(SeatMethods.CONVERSATION_ROWS, this::rowsArrived);
     }
 
@@ -238,6 +238,28 @@ public final class SeatClient {
         extra.addProperty("message", message);
         extra.addProperty("everyone", everyone);
         return call(SeatMethods.CONTACTS_SEND, companion, extra).thenApply(SeatClient::replyOf);
+    }
+
+    // ---- 人的请求与通知(不要座位,见 SeatMethods 里 CHATS_LIST 一族) ----
+
+    /** 发一个人的请求;答复是服务端的结果,被拒绝时以带原因代码的 {@link RpcException} 失败({@link #refusal})。 */
+    public CompletableFuture<JsonObject> ask(String method, JsonObject params) {
+        return call(method, null, params);
+    }
+
+    /** 听服务端推来的一种人的通知(每种一个监听;在收到它的线程上跑,不许阻塞)。 */
+    public void listen(String method, Consumer<JsonObject> listener) {
+        peer.onNotification(method, listener::accept);
+    }
+
+    /** 这次失败是不是被联系人那一层拒绝了;是,就是拒绝的原因代码({@code social} 的 {@code Reason} 的名字)。 */
+    public static java.util.Optional<String> refusal(Throwable failed) {
+        for (Throwable cause = failed; cause != null; cause = cause.getCause()) {
+            if (cause instanceof RpcException rpc && rpc.error().code() == SeatErrors.REFUSED) {
+                return java.util.Optional.of(rpc.error().message());
+            }
+        }
+        return java.util.Optional.empty();
     }
 
     // ---- 对话记录 ----

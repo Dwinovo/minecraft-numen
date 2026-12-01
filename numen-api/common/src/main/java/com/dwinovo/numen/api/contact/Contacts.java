@@ -4,10 +4,13 @@ import com.dwinovo.numen.api.Constants;
 import com.dwinovo.numen.api.agent.conversation.Mentions;
 import com.dwinovo.numen.api.db.Database;
 import com.dwinovo.numen.api.db.Reads;
+import com.dwinovo.numen.api.db.Tx;
 import com.dwinovo.numen.api.social.Action;
 import com.dwinovo.numen.api.social.Addressing;
 import com.dwinovo.numen.api.social.Chat;
 import com.dwinovo.numen.api.social.Chats;
+import com.dwinovo.numen.api.social.Consent;
+import com.dwinovo.numen.api.social.Directory;
 import com.dwinovo.numen.api.social.Groups;
 import com.dwinovo.numen.api.social.Member;
 import com.dwinovo.numen.api.social.Message;
@@ -16,20 +19,34 @@ import com.dwinovo.numen.api.social.Messages;
 import com.dwinovo.numen.api.social.Party;
 import com.dwinovo.numen.api.social.Reason;
 import com.dwinovo.numen.api.social.Refusal;
+import com.dwinovo.numen.api.social.Responder;
 import com.dwinovo.numen.api.social.Requests;
 import com.dwinovo.numen.api.social.Summary;
 
+import java.util.ArrayList;
 import java.util.Collection;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
+import java.util.TreeMap;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import java.util.function.Supplier;
+import java.util.stream.Collectors;
 
 /**
- * 进 {@code social} 的唯一一扇门:她的工具、之后人的申请、测试都从这里进。每个操作说明谁在做({@code actor}),在数据库的车道上跑一个事务
+ * 进 {@code social} 的唯一一扇门:她的工具、人的客户端的请求(聊天、群、申请)、测试都从这里进。每个操作说明谁在做({@code actor}),在数据库的车道上跑一个事务
  * ({@link Database#write} / {@link Database#read}),返回 future;{@link Refusal} 随事务回滚,以失败收场、原因链里带着它的原因代码
  * ({@link Refusals#in})。名册是服务端主线程上的数据,车道上不碰:每个入口接一份快照({@link Roster})。
+ *
+ * <p>改聊天、申请、已读或往里发话的入口都收一个 {@link Notice.Sink}:事务提交之后,把"谁看得到的什么变了"交给它(回滚了就不交),怎么送到人手里是座位那一层的事。
  *
  * <p>聊天与申请的编号在这里生成,一律是 UUID 的文本({@link #newId}):群的身份 {@code group@短码} 就是编号的短码({@link Roster#groupId})。
  * 她写给模型的话(结果与拒绝)是英文,服务端写好,大脑与工具原样转交。
@@ -68,7 +85,8 @@ public final class Contacts {
      *
      * @param before 往回翻到这个编号之前;不往回翻是 null
      */
-    public static CompletableFuture<String> read(Database database, Roster roster, Party actor, String contact, Long before, int limit) {
+    public static CompletableFuture<String> read(Database database, Roster roster, Notice.Sink notices, Party actor, String contact,
+                                                 Long before, int limit) {
         return database.write(tx -> {
             Summary target = resolve(Chats.summaries(tx, actor), actor, contact);
             Chat chat = target.chat();
@@ -80,7 +98,7 @@ public final class Contacts {
                 return before == null ? "No unread messages in " + id + "." : "No messages before #" + before + " in " + id + ".";
             }
             long last = lines.getLast().seq();
-            Chats.markRead(tx, chat.id(), actor, last);
+            markRead(tx, notices, chat.id(), actor, last);
             long more = before == null ? chat.lastSeq() - last : 0;
             return ChatBlock.render(roster, actor, chat, target.members(), lines, true, null,
                     more > 0 ? "(" + more + (more == 1 ? " more message follows" : " more messages follow")
@@ -96,22 +114,15 @@ public final class Contacts {
      * @param origin 她这一轮是被哪条消息叫醒的;不是被消息叫醒的是 null
      * @return 一句话:发去了哪里、叫醒了谁
      */
-    public static CompletableFuture<String> send(Database database, Roster roster, Party actor, MessageRef origin, String to,
-                                                 String text, boolean everyone, Mail mail) {
+    public static CompletableFuture<String> send(Database database, Roster roster, Notice.Sink notices, Party actor, MessageRef origin,
+                                                 String to, String text, boolean everyone, Mail mail) {
         CompletableFuture<String> sent = database.write(tx -> {
             Summary target = resolve(Chats.summaries(tx, actor), actor, to);
             Chat chat = target.chat();
-            if (everyone && chat.shape() != Chat.Shape.GROUP) {
-                throw new Refusal(Reason.NOT_A_GROUP, "chat '" + chat.id() + "' is not a group");
-            }
+            requireGroupForEveryone(chat, everyone);
             Addressing addressing = chat.shape() == Chat.Shape.GROUP ? addressing(roster, actor, target.members(), text, everyone)
                     : Addressing.NONE;
-            Chats.Posted posted = Chats.post(tx, chat.id(), actor, text, addressing, stillThere(tx, actor, origin) ? origin : null,
-                    System.currentTimeMillis());
-            MessageRef sentRef = new MessageRef(chat.id(), posted.message().seq());
-            for (Party woken : posted.wake()) {
-                mail.point(tx, UUID.fromString(woken.id()), sentRef);
-            }
+            Chats.Posted posted = post(tx, notices, mail, chat, actor, text, addressing, stillThere(tx, actor, origin) ? origin : null);
             return confirmation(roster, actor, target, posted.wake(), everyone || !addressing.mentions().isEmpty());
         });
         sent.whenComplete((done, failed) -> {
@@ -126,22 +137,327 @@ public final class Contacts {
     // ---------------------------------------------------------------- 关系的建立(进 social 的另几条路,同一扇门)
 
     /** 发起一件事(加联系人、拉人进群、带同伴进群);一个不剩当场落地,否则返回等着的申请。编号在这里生成。 */
-    public static CompletableFuture<Optional<Requests.Request>> request(Database database, Roster roster, String initiator, Action action) {
-        return database.write(tx -> Requests.open(tx, roster, newId(), initiator, action, System.currentTimeMillis()));
+    public static CompletableFuture<Optional<Requests.Request>> request(Database database, Roster roster, Notice.Sink notices,
+                                                                        String initiator, Action action) {
+        return database.write(tx -> {
+            String id = newId();
+            return changing(tx, roster, notices, touched(id, action), () -> Requests.open(tx, roster, id, initiator, action, now()));
+        });
     }
 
     /** 这个人对一条申请点头。 */
-    public static CompletableFuture<Optional<Requests.Request>> accept(Database database, Roster roster, String request, String person) {
-        return database.write(tx -> Requests.accept(tx, roster, request, person, System.currentTimeMillis()));
+    public static CompletableFuture<Optional<Requests.Request>> accept(Database database, Roster roster, Notice.Sink notices,
+                                                                       String request, String person) {
+        return database.write(tx -> changing(tx, roster, notices,
+                Requests.get(tx, request).map(found -> touched(request, found.action())).orElse(List.of(request)),
+                () -> Requests.accept(tx, roster, request, person, now())));
+    }
+
+    /** 这个人拒绝一条申请。 */
+    public static CompletableFuture<Void> decline(Database database, Roster roster, Notice.Sink notices, String request, String person) {
+        return database.write(tx -> changing(tx, roster, notices, List.of(), () -> {
+            Requests.decline(tx, roster, request, person);
+            return null;
+        }));
+    }
+
+    /** 发起人撤回自己的申请。 */
+    public static CompletableFuture<Void> cancel(Database database, Roster roster, Notice.Sink notices, String request, String person) {
+        return database.write(tx -> changing(tx, roster, notices, List.of(), () -> {
+            Requests.cancel(tx, request, person);
+            return null;
+        }));
     }
 
     /** 一个人建一个群,返回群的编号。 */
-    public static CompletableFuture<String> createGroup(Database database, String owner, String name) {
+    public static CompletableFuture<String> createGroup(Database database, Roster roster, Notice.Sink notices, String owner, String name) {
         return database.write(tx -> {
             String id = newId();
-            Groups.create(tx, id, name, owner, System.currentTimeMillis());
-            return id;
+            return changing(tx, roster, notices, List.of(id), () -> {
+                Groups.create(tx, id, name, owner, now());
+                return id;
+            });
         });
+    }
+
+    /** 一个人退群,他的同伴跟着走。 */
+    public static CompletableFuture<Void> leave(Database database, Roster roster, Notice.Sink notices, String chat, String person) {
+        return database.write(tx -> changing(tx, roster, notices, List.of(chat), () -> {
+            Groups.leave(tx, roster, chat, person, now());
+            return null;
+        }));
+    }
+
+    /** 群主移出一方,或同伴的主人把她带出群。 */
+    public static CompletableFuture<Void> remove(Database database, Roster roster, Notice.Sink notices, String chat, String by, Party target) {
+        return database.write(tx -> changing(tx, roster, notices, List.of(chat), () -> {
+            Groups.remove(tx, roster, chat, by, target, now());
+            return null;
+        }));
+    }
+
+    /** 群主把群主之位交给群里另一个人。 */
+    public static CompletableFuture<Void> transfer(Database database, Roster roster, Notice.Sink notices, String chat, String by, String to) {
+        return database.write(tx -> changing(tx, roster, notices, List.of(chat), () -> {
+            Groups.transfer(tx, chat, by, to, now());
+            return null;
+        }));
+    }
+
+    /** 群主改群的设置;给了哪几项改哪几项,一个事务里。 */
+    public static CompletableFuture<Void> settings(Database database, Roster roster, Notice.Sink notices, String chat, String by,
+                                                   String name, Responder responder, Boolean approval) {
+        return database.write(tx -> changing(tx, roster, notices, List.of(chat), () -> {
+            if (name != null) {
+                Groups.rename(tx, chat, by, name);
+            }
+            if (responder != null) {
+                Groups.setResponder(tx, chat, by, responder);
+            }
+            if (approval != null) {
+                Groups.setApproval(tx, roster, chat, by, approval, now());
+            }
+            return null;
+        }));
+    }
+
+    /** 群主解散群。 */
+    public static CompletableFuture<Void> dissolve(Database database, Roster roster, Notice.Sink notices, String chat, String by) {
+        return database.write(tx -> changing(tx, roster, notices, List.of(chat), () -> {
+            Groups.dissolve(tx, chat, by);
+            return null;
+        }));
+    }
+
+    /** 撤掉一个联系人(两方的聊天),规则同 {@link Chats#removeContact}。 */
+    public static CompletableFuture<Void> removeContact(Database database, Roster roster, Notice.Sink notices, String chat, String person) {
+        return database.write(tx -> changing(tx, roster, notices, List.of(chat), () -> {
+            Chats.removeContact(tx, roster, chat, person);
+            return null;
+        }));
+    }
+
+    // ---------------------------------------------------------------- 人的几个入口(人的客户端经座位来)
+
+    /**
+     * 人的聊天列表里的一项。
+     *
+     * @param unread  他自己的未读数;他不是成员是 0
+     * @param member  他是不是成员
+     * @param through 此刻是成员的他的同伴(编号),他靠她们看得到这段聊天
+     */
+    public record Listed(Chat chat, List<Member> members, long unread, boolean member, List<String> through) {
+        public Listed {
+            members = List.copyOf(members);
+            through = List.copyOf(through);
+        }
+    }
+
+    /** 一页消息,升序;{@code more} 是更早的还有。 */
+    public record Page(List<Message> messages, boolean more) {
+        public Page {
+            messages = List.copyOf(messages);
+        }
+    }
+
+    /** 一个人的申请:等他点头的,与他发起的。 */
+    public record Pending(List<Requests.Request> awaiting, List<Requests.Request> started) {
+    }
+
+    /** 这个人看得到的每一段聊天:他是成员的,与他的同伴是成员的;按聊天编号排。 */
+    public static CompletableFuture<List<Listed>> chatsOf(Database database, Roster roster, String person) {
+        return database.read(reads -> {
+            Map<String, Summary> found = new TreeMap<>();
+            Map<String, List<String>> through = new HashMap<>();
+            Set<String> mine = new HashSet<>();
+            Chats.summaries(reads, Party.person(person)).forEach(summary -> {
+                found.put(summary.chat().id(), summary);
+                mine.add(summary.chat().id());
+            });
+            roster.owners().entrySet().stream().filter(entry -> entry.getValue().toString().equals(person))
+                    .map(entry -> entry.getKey().toString()).sorted().forEach(companion -> {
+                        for (Summary summary : Chats.summaries(reads, Party.companion(companion))) {
+                            found.putIfAbsent(summary.chat().id(), summary);
+                            through.computeIfAbsent(summary.chat().id(), id -> new ArrayList<>()).add(companion);
+                        }
+                    });
+            return found.values().stream().map(summary -> new Listed(summary.chat(), summary.members(),
+                    mine.contains(summary.chat().id()) ? summary.unread() : 0, mine.contains(summary.chat().id()),
+                    through.getOrDefault(summary.chat().id(), List.of()))).toList();
+        });
+    }
+
+    /** 翻一页:{@code before} 之前紧挨着的(不带是最新的),最多 {@code limit} 条;只有看得到这段聊天的人能翻。 */
+    public static CompletableFuture<Page> page(Database database, Roster roster, String person, String chat, Long before, int limit) {
+        return database.read(reads -> {
+            Chats.require(reads, chat);
+            requireCanSee(reads, roster, person, chat);
+            int size = Math.max(1, Math.min(limit, MAX_READ));
+            List<Message> got = Messages.before(reads, chat, before == null ? Long.MAX_VALUE : before, size + 1);
+            boolean more = got.size() > size;
+            return new Page(more ? got.subList(1, got.size()) : got, more);
+        });
+    }
+
+    /**
+     * 一个人在聊天里说一句。点名与"所有人"是客户端给的数据,服务端不从正文里认;说话的得是成员。消息与被叫醒的同伴队列里的指针在一个事务里。
+     *
+     * @return 这条消息的编号
+     */
+    public static CompletableFuture<Long> say(Database database, Notice.Sink notices, Mail mail, String person, String chat,
+                                              String text, boolean everyone, List<Party> mentions) {
+        return database.write(tx -> {
+            Chat found = Chats.require(tx, chat);
+            requireGroupForEveryone(found, everyone);
+            return post(tx, notices, mail, found, Party.person(person), text, new Addressing(everyone, mentions), null).message().seq();
+        });
+    }
+
+    /** 一个人把自己的已读标到 {@code seq}(只往前);返回现在读到哪。 */
+    public static CompletableFuture<Long> readUpTo(Database database, Notice.Sink notices, String person, String chat, long seq) {
+        return database.write(tx -> markRead(tx, notices, chat, Party.person(person), seq));
+    }
+
+    /** 这个人的申请。 */
+    public static CompletableFuture<Pending> requestsOf(Database database, Roster roster, String person) {
+        return database.read(reads -> new Pending(Requests.awaiting(reads, roster, person), Requests.initiatedBy(reads, person)));
+    }
+
+    // ---------------------------------------------------------------- 一个事务里的几件共用的事
+
+    /**
+     * 把一方的已读标到 {@code seq}(只往前,不能超过最后一条);真的往前走了才告诉看得到这段聊天的人。她读消息、队列条目被她的大脑消化、
+     * 人在面板上看到哪,都经这一处。
+     *
+     * @return 现在读到哪
+     */
+    public static long markRead(Tx tx, Notice.Sink notices, String chat, Party party, long seq) {
+        Optional<Member> me = Chats.members(tx, chat).stream().filter(member -> member.party().equals(party)).findFirst();
+        long read = Chats.markRead(tx, chat, party, seq);
+        if (read > me.orElseThrow().readSeq()) {
+            announce(tx, notices, new Notice.ReadMoved(chat, party, read, parties(Chats.members(tx, chat))));
+        }
+        return read;
+    }
+
+    /** 往聊天里发一条话,并给每只被叫醒的同伴的队列放指针、告诉看得到这段聊天的人:消息发出去只有这一处。 */
+    private static Chats.Posted post(Tx tx, Notice.Sink notices, Mail mail, Chat chat, Party author, String text, Addressing addressing,
+                                     MessageRef origin) {
+        Chats.Posted posted = Chats.post(tx, chat.id(), author, text, addressing, origin, now());
+        MessageRef sent = new MessageRef(chat.id(), posted.message().seq());
+        for (Party woken : posted.wake()) {
+            mail.point(tx, UUID.fromString(woken.id()), sent);
+        }
+        announce(tx, notices, new Notice.Posted(chat.id(), posted.message(), parties(Chats.members(tx, chat.id()))));
+        return posted;
+    }
+
+    /** 事务提交之后把通知交出去;回滚就不交。 */
+    private static void announce(Tx tx, Notice.Sink notices, Notice notice) {
+        tx.afterCommit(() -> notices.accept(notice));
+    }
+
+    private static void requireGroupForEveryone(Chat chat, boolean everyone) {
+        if (everyone && chat.shape() != Chat.Shape.GROUP) {
+            throw new Refusal(Reason.NOT_A_GROUP, "chat '" + chat.id() + "' is not a group");
+        }
+    }
+
+    private static void requireCanSee(Reads reads, Roster roster, String person, String chat) {
+        if (!Chats.canSee(reads, roster, person, chat)) {
+            throw new Refusal(Reason.NOT_A_MEMBER, "person '" + person + "' is not a party of chat '" + chat + "' nor owns one");
+        }
+    }
+
+    private static Set<Party> parties(List<Member> members) {
+        return members.stream().map(Member::party).collect(Collectors.toCollection(LinkedHashSet::new));
+    }
+
+    private static long now() {
+        return System.currentTimeMillis();
+    }
+
+    /** 这件事会动到哪几段聊天:申请要新建的聊天用申请的编号,涉及群的是那个群。 */
+    private static List<String> touched(String request, Action action) {
+        return action.chat() == null ? List.of(request) : List.of(request, action.chat());
+    }
+
+    /** 一段聊天某一刻的样子:成员、设置、最后一条的编号;还没有或已经没有这段聊天,{@code chat} 是 null。 */
+    private record State(Chat chat, Set<Party> members, long last) {
+
+        static State of(Reads reads, String id) {
+            Optional<Chat> found = Chats.find(reads, id);
+            return found.map(chat -> new State(new Chat(chat.id(), chat.shape(), chat.name(), chat.owner(), chat.responder(),
+                    chat.approval(), 0), parties(Chats.members(reads, id)), chat.lastSeq())).orElse(new State(null, Set.of(), 0));
+        }
+
+        /** 成员与设置没变(新的消息不算)。 */
+        boolean sameAs(State other) {
+            return Objects.equals(chat, other.chat) && members.equals(other.members);
+        }
+    }
+
+    /** 一条在等的申请,连着现在牵涉的人:发起人与每一边的决定者。 */
+    private record Waiting(Requests.Request request, Set<Party> people) {
+    }
+
+    private static Map<String, Waiting> waiting(Reads reads, Directory directory) {
+        Map<String, Waiting> all = new LinkedHashMap<>();
+        for (Requests.Request request : Requests.all(reads)) {
+            Set<Party> people = new LinkedHashSet<>(List.of(Party.person(request.initiator())));
+            request.remaining().forEach(side -> people.add(Party.person(Consent.decider(reads, directory, side))));
+            all.put(request.id(), new Waiting(request, people));
+        }
+        return all;
+    }
+
+    /**
+     * 跑一个会改聊天或申请的操作,事务提交之后告诉该知道的人:变了的聊天(成员、设置、创建、删除)告诉变之前与变之后看得到它的人,
+     * 之后多出来的消息(成员变动的事件)告诉现在看得到它的人,变了的申请告诉发起人与每一边的决定者(变之前与变之后的)。什么都没变就什么都不说。
+     * 变没变是比操作前后的样子得出来的,不由各个操作各说各的。
+     *
+     * @param chats 这个操作可能动到的聊天
+     */
+    private static <T> T changing(Tx tx, Directory directory, Notice.Sink notices, Collection<String> chats, Supplier<T> operation) {
+        Map<String, State> was = new LinkedHashMap<>();
+        chats.forEach(chat -> was.put(chat, State.of(tx, chat)));
+        Map<String, Waiting> waitedFor = waiting(tx, directory);
+        T result = operation.get();
+        for (Map.Entry<String, State> entry : was.entrySet()) {
+            String chat = entry.getKey();
+            State before = entry.getValue();
+            State after = State.of(tx, chat);
+            if (!before.sameAs(after)) {
+                Set<Party> concerned = new LinkedHashSet<>(before.members());
+                concerned.addAll(after.members());
+                announce(tx, notices, new Notice.ChatChanged(chat, concerned));
+            }
+            if (after.chat() != null && after.last() > before.last()) {
+                for (Message message : Messages.from(tx, chat, before.last() + 1, (int) (after.last() - before.last()))) {
+                    announce(tx, notices, new Notice.Posted(chat, message, after.members()));
+                }
+            }
+        }
+        Map<String, Waiting> waitingNow = waiting(tx, directory);
+        Set<Party> concerned = new LinkedHashSet<>();
+        Set<String> ids = new LinkedHashSet<>(waitedFor.keySet());
+        ids.addAll(waitingNow.keySet());
+        for (String id : ids) {
+            Waiting before = waitedFor.get(id);
+            Waiting after = waitingNow.get(id);
+            if (before == null || after == null || !before.request().equals(after.request())) {
+                if (before != null) {
+                    concerned.addAll(before.people());
+                }
+                if (after != null) {
+                    concerned.addAll(after.people());
+                }
+            }
+        }
+        if (!concerned.isEmpty()) {
+            announce(tx, notices, new Notice.RequestsChanged(concerned));
+        }
+        return result;
     }
 
     // ---------------------------------------------------------------- 队列那一头要用的读

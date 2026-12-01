@@ -173,6 +173,38 @@ final class ServerSeatWorld implements SeatWorld {
         return new com.dwinovo.numen.api.contact.Roster(owners, names);
     }
 
+    /**
+     * 在线的玩家与服务器记着名字的玩家(Minecraft 的名字不分大小写);同伴也在线、也有名字,但不是"人",不算。
+     * 档案缓存({@code GameProfileCache})按名字查({@code get(String)})没找到会去 Mojang 的服务器问,所以不用它:
+     * 来过这个世界的玩家在玩家数据目录里都有一份 {@code <UUID>.dat},按 UUID 查缓存({@code get(UUID)})只读本地。
+     */
+    @Override
+    public java.util.List<UUID> playersNamed(String name) {
+        MinecraftServer server = running();
+        java.util.Set<UUID> found = new java.util.LinkedHashSet<>();
+        for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+            if (player.getGameProfile().getName().equalsIgnoreCase(name)) {
+                found.add(player.getUUID());
+            }
+        }
+        java.nio.file.Path data = server.getWorldPath(net.minecraft.world.level.storage.LevelResource.PLAYER_DATA_DIR);
+        if (server.getProfileCache() != null && java.nio.file.Files.isDirectory(data)) {
+            try (java.util.stream.Stream<java.nio.file.Path> files = java.nio.file.Files.list(data)) {
+                files.map(file -> file.getFileName().toString())
+                        .filter(file -> file.matches("[0-9a-fA-F-]{36}[.]dat"))
+                        .map(file -> UUID.fromString(file.substring(0, 36)))
+                        .forEach(player -> server.getProfileCache().get(player)
+                                .filter(profile -> name.equalsIgnoreCase(profile.getName()))
+                                .ifPresent(profile -> found.add(player)));
+            } catch (java.io.IOException unreadable) {
+                throw new java.io.UncheckedIOException("cannot list the player data of the world", unreadable);
+            }
+        }
+        CompanionRegistry registry = CompanionRegistry.get(server);
+        found.removeIf(id -> registry.find(id) != null);
+        return java.util.List.copyOf(found);
+    }
+
     @Override
     public com.dwinovo.numen.api.db.Database database() {
         return com.dwinovo.numen.api.database.WorldDatabase.of(running());

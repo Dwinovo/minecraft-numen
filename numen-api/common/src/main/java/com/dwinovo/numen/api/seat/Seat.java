@@ -79,9 +79,6 @@ final class Seat {
      */
     private record Origin(MessageRef message, Set<UUID> told) {}
 
-    /** 一次联系人操作在主线程上取的:名册快照与事件盖的时间。 */
-    private record Stamp(Roster roster, long gameTime, long dayTime) {}
-
     Seat(Seats seats, UUID companion, UUID owner) {
         this.seats = seats;
         this.companion = companion;
@@ -261,7 +258,7 @@ final class Seat {
         List<SeatEvent> gone = HerQueue.entries(tx, companion, consumed);
         for (SeatEvent event : gone) {
             if (event.message() != null && Chats.isMember(tx, event.message().chat(), her)) {
-                Chats.markRead(tx, event.message().chat(), her, event.message().seq());
+                Contacts.markRead(tx, seats.notices(), event.message().chat(), her, event.message().seq());
             }
         }
         Optional<SeatEvent> waking = gone.stream().filter(event -> EventTypes.get(event.type()).delivery().wakes()).findFirst();
@@ -333,7 +330,7 @@ final class Seat {
     CompletableFuture<Reply> readMessages(SeatConnection by, String contact, Long before, int limit) throws Exception {
         requireHold(by, "read messages of");
         Roster roster = rosterOfHerPeople();
-        return answer(Contacts.read(database(), roster, her(), contact, before, limit), contact);
+        return answer(Contacts.read(database(), roster, seats.notices(), her(), contact, before, limit), contact);
     }
 
     /**
@@ -342,11 +339,8 @@ final class Seat {
     CompletableFuture<Reply> sendMessage(SeatConnection by, String to, String text, boolean everyone) throws Exception {
         requireHold(by, "sent a message for");
         Roster roster = rosterOfHerPeople();
-        Stamp stamp = seats.onMain(() -> new Stamp(roster, seats.world().gameTime(), seats.world().dayTime()));
-        Mail mail = (tx, woken, message) -> seats.storeIn(tx, woken, List.of(SeatEvent.ofMessage(woken, seats.generation(woken),
-                new EventQueue.Entry(EventTypes.MESSAGE, "", System.currentTimeMillis(), true), message, stamp.gameTime(),
-                stamp.dayTime())), stamp.roster());
-        return answer(Contacts.send(database(), stamp.roster(), her(), origin(), to, text, everyone, mail), to);
+        Seats.Stamp stamp = seats.stamp(roster);
+        return answer(Contacts.send(database(), stamp.roster(), seats.notices(), her(), origin(), to, text, everyone, seats.mail(stamp)), to);
     }
 
     /**

@@ -59,6 +59,8 @@ class ContactsTest {
     private Database database;
     private final List<Pointed> pointed = new ArrayList<>();
     private final Mail mail = (tx, companion, message) -> pointed.add(new Pointed(companion, message));
+    private final List<Notice> notices = new java.util.concurrent.CopyOnWriteArrayList<>();
+    private final Notice.Sink sink = notices::add;
 
     @AfterEach
     void close() throws Exception {
@@ -82,22 +84,22 @@ class ContactsTest {
 
     /** Steve 建的群:Alex、Hana、Momo 依次进来。 */
     private String group() throws Exception {
-        String chat = get(Contacts.createGroup(database, STEVE.toString(), "Mining crew"));
-        var invite = get(Contacts.request(database, ROSTER, STEVE.toString(), new Action.InviteToGroup(chat, ALEX.toString()))).orElseThrow();
-        get(Contacts.accept(database, ROSTER, invite.id(), ALEX.toString()));
-        get(Contacts.request(database, ROSTER, STEVE.toString(), new Action.BringCompanion(chat, HANA.toString())));
-        get(Contacts.request(database, ROSTER, ALEX.toString(), new Action.BringCompanion(chat, MOMO.toString())));
+        String chat = get(Contacts.createGroup(database, ROSTER, sink, STEVE.toString(), "Mining crew"));
+        var invite = get(Contacts.request(database, ROSTER, sink, STEVE.toString(), new Action.InviteToGroup(chat, ALEX.toString()))).orElseThrow();
+        get(Contacts.accept(database, ROSTER, sink, invite.id(), ALEX.toString()));
+        get(Contacts.request(database, ROSTER, sink, STEVE.toString(), new Action.BringCompanion(chat, HANA.toString())));
+        get(Contacts.request(database, ROSTER, sink, ALEX.toString(), new Action.BringCompanion(chat, MOMO.toString())));
         return chat;
     }
 
     /** Hana 与 Momo 结成联系人:Steve 发起,Alex 替 Momo 点头。 */
     private void contacts() throws Exception {
-        var request = get(Contacts.request(database, ROSTER, STEVE.toString(), new Action.MakeContacts(SHE, HER_FRIEND))).orElseThrow();
-        get(Contacts.accept(database, ROSTER, request.id(), ALEX.toString()));
+        var request = get(Contacts.request(database, ROSTER, sink, STEVE.toString(), new Action.MakeContacts(SHE, HER_FRIEND))).orElseThrow();
+        get(Contacts.accept(database, ROSTER, sink, request.id(), ALEX.toString()));
     }
 
     private String say(Party who, String to, String text) throws Exception {
-        return get(Contacts.send(database, ROSTER, who, null, to, text, false, mail));
+        return get(Contacts.send(database, ROSTER, sink, who, null, to, text, false, mail));
     }
 
     private long lastSeq(String chat) throws Exception {
@@ -183,7 +185,7 @@ class ContactsTest {
         for (int i = 1; i <= 4; i++) {
             say(HER_FRIEND, "player@d3d3d3", "word " + i);
         }
-        get(Contacts.read(database, ROSTER, SHE, "player@c4c4c4", null, 3));   // 读到第 3 条
+        get(Contacts.read(database, ROSTER, sink, SHE, "player@c4c4c4", null, 3));   // 读到第 3 条
         String chat = get(database.read(reads -> Chats.summaries(reads, SHE).getFirst().chat().id()));
 
         // 前一条指针指着第 1 条:起点取它与她读到的地方里大的,所以只剩第 4 条
@@ -201,10 +203,10 @@ class ContactsTest {
             say(HER_FRIEND, "player@d3d3d3", "word " + i);
         }
 
-        String first = get(Contacts.read(database, ROSTER, SHE, "player@c4c4c4", null, 3));
-        String second = get(Contacts.read(database, ROSTER, SHE, "player@c4c4c4", null, 3));
-        String nothing = get(Contacts.read(database, ROSTER, SHE, "player@c4c4c4", null, 3));
-        String earlier = get(Contacts.read(database, ROSTER, SHE, "player@c4c4c4", 3L, 2));
+        String first = get(Contacts.read(database, ROSTER, sink, SHE, "player@c4c4c4", null, 3));
+        String second = get(Contacts.read(database, ROSTER, sink, SHE, "player@c4c4c4", null, 3));
+        String nothing = get(Contacts.read(database, ROSTER, sink, SHE, "player@c4c4c4", null, 3));
+        String earlier = get(Contacts.read(database, ROSTER, sink, SHE, "player@c4c4c4", 3L, 2));
 
         assertEquals("<chat id=\"player@c4c4c4\" name=\"Momo\">\n"
                 + "#1 [player@c4c4c4 (Momo), a companion] word 1\n"
@@ -226,9 +228,9 @@ class ContactsTest {
         String chat = group();
         String id = Roster.groupId(chat);
 
-        String quiet = get(Contacts.send(database, ROSTER, SHE, null, id, "anyone there?", false, mail));
-        String addressed = get(Contacts.send(database, ROSTER, SHE, null, id, "@momo come here", false, mail));
-        String everyone = get(Contacts.send(database, ROSTER, SHE, null, id, "all hands", true, mail));
+        String quiet = get(Contacts.send(database, ROSTER, sink, SHE, null, id, "anyone there?", false, mail));
+        String addressed = get(Contacts.send(database, ROSTER, sink, SHE, null, id, "@momo come here", false, mail));
+        String everyone = get(Contacts.send(database, ROSTER, sink, SHE, null, id, "all hands", true, mail));
 
         assertEquals("Sent to " + id + " \"Mining crew\". No companion was woken: write @Name in a group to address a companion.", quiet);
         assertEquals("Sent to " + id + " \"Mining crew\". Waking player@c4c4c4 (Momo).", addressed);
@@ -244,8 +246,8 @@ class ContactsTest {
         open(engine, dir);
         contacts();
 
-        Refusal unknown = refusal(Contacts.send(database, ROSTER, SHE, null, "player@ffffff", "hi", false, mail));
-        Refusal everyone = refusal(Contacts.send(database, ROSTER, SHE, null, "player@c4c4c4", "hi", true, mail));
+        Refusal unknown = refusal(Contacts.send(database, ROSTER, sink, SHE, null, "player@ffffff", "hi", false, mail));
+        Refusal everyone = refusal(Contacts.send(database, ROSTER, sink, SHE, null, "player@c4c4c4", "hi", true, mail));
 
         assertEquals(Reason.UNKNOWN_CHAT, unknown.reason());
         assertEquals("\"player@ffffff\" is not one of your contacts. ListContacts shows them.", Refusals.say(unknown, "player@ffffff"));
@@ -263,7 +265,7 @@ class ContactsTest {
         };
 
         assertThrows(ExecutionException.class,
-                () -> get(Contacts.send(database, ROSTER, SHE, null, "player@c4c4c4", "never stored", false, failing)));
+                () -> get(Contacts.send(database, ROSTER, sink, SHE, null, "player@c4c4c4", "never stored", false, failing)));
 
         String chat = get(database.read(reads -> Chats.summaries(reads, SHE).getFirst().chat().id()));
         assertEquals(0, lastSeqOf(chat));
@@ -283,7 +285,7 @@ class ContactsTest {
         String[] to = {"player@c4c4c4", "player@d3d3d3"};
         int sent = 0;
         while (true) {
-            CompletableFuture<String> turn = Contacts.send(database, ROSTER, speaker, origin, to[sent % 2], "ping " + sent, false, mail);
+            CompletableFuture<String> turn = Contacts.send(database, ROSTER, sink, speaker, origin, to[sent % 2], "ping " + sent, false, mail);
             if (sent == com.dwinovo.numen.api.social.Relay.LIMIT) {
                 Refusal stopped = refusal(turn);
                 assertEquals(Reason.RELAY_LIMIT_REACHED, stopped.reason());
@@ -347,5 +349,83 @@ class ContactsTest {
         Contacts.Unfolded gone = get(database.read(reads -> Contacts.unfold(reads, ROSTER, SHE, new MessageRef(UUID.randomUUID().toString(), 3), null)));
 
         assertEquals("(a message arrived, but that chat no longer exists or you are no longer in it)", gone.text());
+    }
+
+    @ParameterizedTest
+    @EnumSource(Engine.class)
+    void aRefusedOperationAnnouncesNothingAndAPendingInviteOnlyChangesTheRequests(Engine engine, @TempDir Path dir) throws Exception {
+        open(engine, dir);
+        String chat = group();
+        notices.clear();
+
+        refusal(Contacts.dissolve(database, ROSTER, sink, chat, ALEX.toString()));
+        assertEquals(List.of(), notices, "a refusal rolls back, and what rolled back is not announced");
+
+        var invite = get(Contacts.request(database, ROSTER, sink, STEVE.toString(), new Action.InviteToGroup(chat, UUID.randomUUID().toString())));
+        assertTrue(invite.isPresent());
+        assertEquals(1, notices.size());
+        assertTrue(notices.getFirst() instanceof Notice.RequestsChanged);
+        assertEquals(java.util.Set.of(STEVE_P, Party.person(invite.get().action().subject().id())), notices.getFirst().concerned());
+    }
+
+    @ParameterizedTest
+    @EnumSource(Engine.class)
+    void leavingAGroupAnnouncesTheChangeToBeforeAndAfterAndTheEventToTheOnesLeft(Engine engine, @TempDir Path dir) throws Exception {
+        open(engine, dir);
+        String chat = group();
+        notices.clear();
+
+        get(Contacts.leave(database, ROSTER, sink, chat, ALEX.toString()));
+
+        Notice.ChatChanged changed = (Notice.ChatChanged) notices.get(0);
+        assertEquals(chat, changed.chat());
+        assertTrue(changed.concerned().containsAll(List.of(ALEX_P, STEVE_P, SHE, HER_FRIEND)), "those who were in it");
+        List<Notice.Posted> posted = notices.stream().skip(1).map(Notice.Posted.class::cast).toList();
+        assertEquals(List.of(Message.Code.LEFT, Message.Code.LEFT), posted.stream()
+                .map(notice -> ((Message.Event) notice.message()).code()).toList(), "Momo goes with Alex");
+        assertFalse(posted.getFirst().concerned().contains(ALEX_P), "he does not hear that he is gone");
+        assertTrue(posted.getFirst().concerned().contains(STEVE_P));
+    }
+
+    @ParameterizedTest
+    @EnumSource(Engine.class)
+    void postingAnnouncesTheMessageToItsMembersAndReadingAnnouncesOnlyWhenThePositionMoves(Engine engine, @TempDir Path dir) throws Exception {
+        open(engine, dir);
+        contacts();
+        String id = "player@c4c4c4";
+        notices.clear();
+
+        say(SHE, id, "one");
+        say(SHE, id, "two");
+        Notice.Posted posted = (Notice.Posted) notices.get(0);
+        assertEquals(java.util.Set.of(SHE, HER_FRIEND), posted.concerned());
+        assertEquals(1, posted.message().seq());
+
+        notices.clear();
+        get(Contacts.read(database, ROSTER, sink, HER_FRIEND, "player@d3d3d3", null, 5));
+        get(Contacts.read(database, ROSTER, sink, HER_FRIEND, "player@d3d3d3", null, 5));
+
+        assertEquals(1, notices.size(), "the second read moved nothing");
+        Notice.ReadMoved moved = (Notice.ReadMoved) notices.getFirst();
+        assertEquals(HER_FRIEND, moved.party());
+        assertEquals(2, moved.seq());
+    }
+
+    @ParameterizedTest
+    @EnumSource(Engine.class)
+    void aPersonSeesTheirOwnChatsAndTheOnesTheirCompanionsAreIn(Engine engine, @TempDir Path dir) throws Exception {
+        open(engine, dir);
+        String chat = group();
+        contacts();
+
+        List<Contacts.Listed> steve = get(Contacts.chatsOf(database, ROSTER, STEVE.toString()));
+        List<Contacts.Listed> alex = get(Contacts.chatsOf(database, ROSTER, ALEX.toString()));
+
+        assertEquals(2, steve.size());
+        assertTrue(steve.stream().allMatch(listed -> listed.through().contains(HANA.toString()) || listed.member()));
+        Contacts.Listed direct = steve.stream().filter(listed -> !listed.member()).findFirst().orElseThrow();
+        assertEquals(List.of(HANA.toString()), direct.through());
+        assertEquals(0, direct.unread());
+        assertTrue(alex.stream().anyMatch(listed -> listed.chat().id().equals(chat) && listed.member()));
     }
 }

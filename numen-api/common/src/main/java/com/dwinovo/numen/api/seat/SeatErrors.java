@@ -12,6 +12,9 @@ final class SeatErrors {
     /** 她的身体换过一次了:脑子以为的代数对不上。 */
     static final int STALE_GENERATION = -32003;
 
+    /** 联系人那一层拒绝了这件事:错误的 message 是原因代码(social 的 Reason 的名字),不是一句话,显示的文字由客户端按代码去说。 */
+    static final int REFUSED = -32004;
+
     /** {@link SeatMethods#SEAT_LOST} 的原因:被别的连接顶替。 */
     static final String DISPLACED = "displaced";
     /** {@link SeatMethods#SEAT_LOST} 的原因:这条连接的追加没能落进数据库。 */
@@ -27,6 +30,10 @@ final class SeatErrors {
     static RpcException noSeat(java.util.UUID companion) {
         return new RpcException(NO_SEAT, "the seat of companion " + companion + " is not open on this connection; "
                 + "send " + SeatMethods.SEAT_OPEN + " first");
+    }
+
+    static RpcException refused(com.dwinovo.numen.api.social.Reason reason) {
+        return new RpcException(REFUSED, reason.name());
     }
 
     static RpcException staleGeneration(long believed, long actual) {

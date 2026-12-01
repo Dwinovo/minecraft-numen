@@ -58,6 +58,12 @@ public interface SeatWorld {
      */
     com.dwinovo.numen.api.contact.Roster roster(java.util.Collection<UUID> people);
 
+    /**
+     * 这个服务器按这个名字认识的玩家(不含同伴):在线的,与服务器记着名字的(档案缓存);不去网上查,不会因为网络而等。
+     * 只在 {@link #main} 上调。
+     */
+    java.util.List<UUID> playersNamed(String name);
+
     /** 这个世界的数据库(她的对话记录在里面)。任何线程。 */
     com.dwinovo.numen.api.db.Database database();
 

@@ -130,6 +130,11 @@ public final class GameBrain {
         return host;
     }
 
+    /** 主人的客户端到服务器的那一条连接:人的请求(聊天、群、申请)从这里发,和产品里他的客户端发的一样。 */
+    public com.dwinovo.numen.api.seat.SeatClient client() {
+        return link.pipe.client();
+    }
+
     /** 此刻向座位要她的状态(服务端写的运行期状态)。 */
     public java.util.concurrent.CompletableFuture<com.dwinovo.numen.api.seat.SeatClient.Sitting> state() {
         return link.pipe.client().state(her.getUUID());

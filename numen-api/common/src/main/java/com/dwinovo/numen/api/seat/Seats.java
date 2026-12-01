@@ -2,6 +2,10 @@ package com.dwinovo.numen.api.seat;
 
 import com.dwinovo.numen.api.Constants;
 import com.dwinovo.numen.api.agent.inbox.EventQueue;
+import com.dwinovo.numen.api.agent.inbox.EventTypes;
+import com.dwinovo.numen.api.contact.Mail;
+import com.dwinovo.numen.api.contact.Notice;
+import com.dwinovo.numen.api.social.Chats;
 import com.dwinovo.numen.api.contact.Roster;
 import com.dwinovo.numen.api.db.Tx;
 import com.dwinovo.numen.api.program.ClientTransport;
@@ -207,6 +211,62 @@ public final class Seats {
     /** 注册表变了(插件、{@code /reload}):各座位按需通知客户端再取目录。 */
     public void catalogChanged() {
         handlers.execute(() -> seats.values().forEach(Seat::catalogMayHaveChanged));
+    }
+
+    // ---- 给人的通知与消息的队列指针 ----
+
+    /** 联系人那一层提交之后要告诉人的话交到这里。 */
+    Notice.Sink notices() {
+        return this::announce;
+    }
+
+    /**
+     * 一份通知发给此刻连着的、看得到它的人。谁看得到由名册在主线程上定({@link Chats#viewers}:聊天里的人,与聊天里每只同伴的主人),
+     * 所以先回主线程取名册再写再发;发给每个人的是同一份。发不出去只记日志:通知不是请求,没有谁在等它的结果。
+     */
+    private void announce(Notice notice) {
+        if (connections.isEmpty()) {
+            return;
+        }
+        world.main().execute(() -> {
+            try {
+                Roster roster = world.roster(PeopleJson.ids(notice));
+                PeopleJson.Wire wire = null;
+                for (String person : Chats.viewers(notice.concerned(), roster)) {
+                    SeatConnection connection = connections.get(UUID.fromString(person));
+                    if (connection != null) {
+                        wire = wire == null ? PeopleJson.wire(roster, notice) : wire;
+                        connection.notify(wire.method(), wire.params());
+                    }
+                }
+            } catch (RuntimeException failed) {
+                Constants.LOG.warn("[numen-seat] could not announce {}", notice, failed);
+            }
+        });
+    }
+
+    /** 名册快照与事件盖的时间,在主线程上一次取齐。 */
+    record Stamp(Roster roster, long gameTime, long dayTime) {
+    }
+
+    /** 此刻的名册(认得出每只同伴的主人)与时间。 */
+    Stamp stamp() throws Exception {
+        return onMain(() -> new Stamp(world.roster(java.util.Set.of()), world.gameTime(), world.dayTime()));
+    }
+
+    /** 给定的名册,配上此刻的时间。 */
+    Stamp stamp(Roster roster) throws Exception {
+        return onMain(() -> new Stamp(roster, world.gameTime(), world.dayTime()));
+    }
+
+    /**
+     * 发一条消息的事务里,给被叫醒的同伴的队列放一条指着它的条目:消息怎么发都经这一处,指针与消息在同一个事务里。
+     * 条目叫醒她(urgent),展开成她读到的聊天记录要用名册。
+     */
+    Mail mail(Stamp stamp) {
+        return (tx, woken, message) -> storeIn(tx, woken, List.of(SeatEvent.ofMessage(woken, generation(woken),
+                new EventQueue.Entry(EventTypes.MESSAGE, "", System.currentTimeMillis(), true), message, stamp.gameTime(),
+                stamp.dayTime())), stamp.roster());
     }
 
     // ---- 反向请求 ----

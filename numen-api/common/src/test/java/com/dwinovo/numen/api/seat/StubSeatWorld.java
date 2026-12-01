@@ -225,6 +225,13 @@ final class StubSeatWorld implements SeatWorld {
         return new com.dwinovo.numen.api.contact.Roster(creators, names);
     }
 
+    /** 名册上名字对得上的人,同伴不算。 */
+    @Override
+    public List<UUID> playersNamed(String name) {
+        return names.entrySet().stream().filter(entry -> entry.getValue().equalsIgnoreCase(name))
+                .map(Map.Entry::getKey).filter(id -> !creators.containsKey(id)).toList();
+    }
+
     @Override
     public Timers timers() {
         return timers;

@@ -94,6 +94,7 @@ final class SeatConnection {
         peer.onRequest(SeatMethods.SCHEDULE_PUT, this::putSchedule);
         peer.onRequest(SeatMethods.SCHEDULE_DELETE, this::deleteSchedule);
         peer.onRequest(SeatMethods.SCHEDULE_HANDOVER, this::handoverSchedules);
+        new People(seats, player).register(peer);
     }
 
     /** 客户端发来一条消息。 */
@@ -128,7 +129,7 @@ final class SeatConnection {
         params.addProperty("companion", companion.toString());
         params.addProperty("chat", chat);
         params.addProperty("working", on);
-        notify(SeatMethods.CHAT_WORKING, params);
+        notify(SeatMethods.CHATS_WORKING, params);
     }
 
     /** 订阅了的对话记录里新落盘的行。 */
@@ -165,7 +166,7 @@ final class SeatConnection {
         notify(SeatMethods.CATALOG_CHANGED, params);
     }
 
-    private void notify(String method, JsonObject params) {
+    void notify(String method, JsonObject params) {
         try {
             peer.notify(method, params, out);
         } catch (IOException gone) {

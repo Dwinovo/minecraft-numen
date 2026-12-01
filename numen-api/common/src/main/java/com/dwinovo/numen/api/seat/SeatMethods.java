@@ -92,6 +92,60 @@ public final class SeatMethods {
     /** 整份当前对话记录的原文(一行一条 JSON):{@code companion};答复 {@code {text}}。导出记忆用,坐着她座位的连接能读。 */
     public static final String CONVERSATION_READ = "conversation/read";
 
+    // ---- 人的客户端 → 服务端(请求):不要座位,做事的永远是这条连接自己的玩家,不由参数说 ----
+    // 拒绝是错误码 SeatErrors.REFUSED,错误的 message 就是拒绝的原因代码(social 的 Reason 的名字);下面说的"一方"是 {kind, id},kind 为 person 或 companion。
+
+    /** 他看得到的每一段聊天(他是成员的,与他的同伴是成员的):答复 {@code {chats}},每项的样子见 {@code PeopleJson#chat}。 */
+    public static final String CHATS_LIST = "chats/list";
+    /** 翻一页消息:{@code chat}、{@code before}(可没有)、{@code limit};答复 {@code {messages, more}}。看得到这段聊天的人能翻。 */
+    public static final String CHATS_PAGE = "chats/page";
+    /** 说一句:{@code chat}、{@code text}、{@code everyone}(可没有)、{@code mentions}(一方的数组,可没有);答复 {@code {seq}}。他得是成员;点名是客户端给的数据,服务端不解析正文。 */
+    public static final String CHATS_SEND = "chats/send";
+    /**
+     * 标已读:{@code chat}、{@code seq};答复 {@code {read}}(他现在读到哪,只往前)。同一个名字也是服务端推的通知(方向相反):
+     * 一方的已读往前走了——{@code chat}、{@code party}、{@code seq},发给看得到这段聊天的人。
+     */
+    public static final String CHATS_READ = "chats/read";
+    /** 撤掉一个联系人(两方的聊天):{@code chat}。 */
+    public static final String CHATS_REMOVE = "chats/remove";
+    /** 他的申请:答复 {@code {awaiting, started}}。 */
+    public static final String REQUESTS_LIST = "requests/list";
+    /** 替他的一只同伴加联系人:{@code companion}、{@code other}(一方);答复 {@code {request}}(还在等就有,当场成了就没有)。 */
+    public static final String REQUESTS_CONTACT = "requests/contact";
+    /** 点头:{@code id}。 */
+    public static final String REQUESTS_ACCEPT = "requests/accept";
+    /** 拒绝:{@code id}。 */
+    public static final String REQUESTS_DECLINE = "requests/decline";
+    /** 发起人撤回:{@code id}。 */
+    public static final String REQUESTS_CANCEL = "requests/cancel";
+    /** 建群:{@code name};答复 {@code {chat}}。 */
+    public static final String GROUPS_CREATE = "groups/create";
+    /** 拉一个人进群:{@code chat}、{@code person};答复同 {@link #REQUESTS_CONTACT}。 */
+    public static final String GROUPS_INVITE = "groups/invite";
+    /** 带他的同伴进群:{@code chat}、{@code companion};答复同 {@link #REQUESTS_CONTACT}。 */
+    public static final String GROUPS_BRING = "groups/bring";
+    /** 退群:{@code chat}。 */
+    public static final String GROUPS_LEAVE = "groups/leave";
+    /** 移出一方:{@code chat}、{@code target}(一方)。 */
+    public static final String GROUPS_REMOVE = "groups/remove";
+    /** 转让群主:{@code chat}、{@code to}(一个人的编号)。 */
+    public static final String GROUPS_TRANSFER = "groups/transfer";
+    /** 改群的设置:{@code chat},与 {@code name}、{@code responder}({@code {mode, lead?}},mode 为 lead、everyone、mentions)、{@code approval} 里给了的几项。 */
+    public static final String GROUPS_SETTINGS = "groups/settings";
+    /** 解散群:{@code chat}。 */
+    public static final String GROUPS_DISSOLVE = "groups/dissolve";
+    /** 这个服务器按这个名字认识的人(在线的与记着的,不去网上查):{@code name};答复 {@code {people}}(一方的数组)。 */
+    public static final String PEOPLE_FIND = "people/find";
+
+    // ---- 服务端 → 人的客户端(通知):事务提交之后,发给此刻连着的、牵涉到的人 ----
+
+    /** 聊天里多了一条(话或事件):{@code chat}、{@code message};发给看得到这段聊天的人。 */
+    public static final String CHATS_MESSAGE = "chats/message";
+    /** 聊天的成员、设置、创建或删除变了:{@code chat};发给变之前与变之后看得到它的人,客户端重新列。 */
+    public static final String CHATS_CHANGED = "chats/changed";
+    /** 申请的名单变了:发给发起人与每一边的决定者,客户端重新列。 */
+    public static final String REQUESTS_CHANGED = "requests/changed";
+
     // ---- 服务端 → 客户端 ----
 
     /**
@@ -103,7 +157,7 @@ public final class SeatMethods {
      * 通知:她这一轮是为一段聊天里的消息在忙(或不再忙了):{@code companion}、{@code chat}(聊天的编号)、{@code working}。发给那段聊天里此刻连着的成员,
      * 不带内容。
      */
-    public static final String CHAT_WORKING = "chat/working";
+    public static final String CHATS_WORKING = "chats/working";
     /** 通知:队列满了,这几条被挤出去了:{@code companion}、{@code seqs}。 */
     public static final String EVENTS_DROPPED = "events/dropped";
     /**

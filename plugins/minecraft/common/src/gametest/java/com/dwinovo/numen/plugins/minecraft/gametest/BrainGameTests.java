@@ -146,11 +146,11 @@ public class BrainGameTests {
             helper.assertTrue(sending.ready() && receiving.ready(), "the two brains have not taken their seats");
             if (stage[0] == 0) {
                 var roster = com.dwinovo.numen.api.seat.ServerSeats.roster();
-                setup[0] = com.dwinovo.numen.api.contact.Contacts.request(database, roster, owner.toString(),
+                setup[0] = com.dwinovo.numen.api.contact.Contacts.request(database, roster, notice -> { }, owner.toString(),
                                 new com.dwinovo.numen.api.social.Action.MakeContacts(
                                         com.dwinovo.numen.api.social.Party.companion(sender.getUUID().toString()),
                                         com.dwinovo.numen.api.social.Party.companion(receiver.getUUID().toString())))
-                        .thenCompose(request -> com.dwinovo.numen.api.contact.Contacts.accept(database, roster,
+                        .thenCompose(request -> com.dwinovo.numen.api.contact.Contacts.accept(database, roster, notice -> { },
                                 request.orElseThrow().id(), owner.toString()));
                 stage[0] = 1;
             }
@@ -183,6 +183,61 @@ public class BrainGameTests {
             CompanionFactory.despawn(server, sender);
             CompanionFactory.despawn(server, receiver);
         });
+    }
+
+    /**
+     * 主人经自己客户端的人的请求建群、带她进群、对她点名说一句:她的大脑被叫醒,她的记录里主人行带着 {@code <chat>} 块,说话的人对她而言是 {@code your owner}。
+     * 请求走的是产品里的同一条连接与同一批处理({@code chats/send} 等),不经联系人那一扇门直接调。
+     */
+    @GameTest(template = "floor16", timeoutTicks = 400, batch = "numen_brain")
+    public static void an_owner_who_makes_a_group_and_brings_her_wakes_her_by_addressing_her_over_the_wire(GameTestHelper helper) {
+        var server = helper.getLevel().getServer();
+        UUID owner = UUID.randomUUID();
+        NumenPlayer her = com.dwinovo.numen.api.gametest.Bodies.spawn(server, UUID.randomUUID(), "gametest_grouped", owner,
+                helper.getLevel(), new net.minecraft.world.phys.Vec3(helper.absolutePos(new BlockPos(3, 2, 3)).getX() + 0.5,
+                        helper.absolutePos(new BlockPos(3, 2, 3)).getY(), helper.absolutePos(new BlockPos(3, 2, 3)).getZ() + 0.5));
+        Scripted mind = new Scripted().say("on my way");
+        GameBrain brain = GameBrain.sit(server, her, mind);
+        String[] chat = new String[1];
+        java.util.concurrent.CompletableFuture<?>[] setup = new java.util.concurrent.CompletableFuture<?>[1];
+
+        succeedWhen(helper, () -> {
+            helper.assertTrue(brain.ready(), "her brain has not taken the seat");
+            if (setup[0] == null) {
+                var client = brain.client();
+                setup[0] = client.ask(com.dwinovo.numen.api.seat.SeatMethods.GROUPS_CREATE, wire("name", "Mining crew"))
+                        .thenCompose(created -> {
+                            chat[0] = created.get("chat").getAsString();
+                            return client.ask(com.dwinovo.numen.api.seat.SeatMethods.GROUPS_BRING,
+                                    wire("chat", chat[0], "companion", her.getUUID().toString()));
+                        })
+                        .thenCompose(brought -> {
+                            com.google.gson.JsonObject mentioned = wire("kind", "companion", "id", her.getUUID().toString());
+                            com.google.gson.JsonArray mentions = new com.google.gson.JsonArray();
+                            mentions.add(mentioned);
+                            com.google.gson.JsonObject params = wire("chat", chat[0], "text", "come to the mine");
+                            params.add("mentions", mentions);
+                            return client.ask(com.dwinovo.numen.api.seat.SeatMethods.CHATS_SEND, params);
+                        });
+            }
+            helper.assertTrue(setup[0].isDone(), "the group is not made, or she not brought, or the message not sent yet");
+            setup[0].join();
+            helper.assertTrue(mind.asked.size() >= 1, "she was not woken by being addressed");
+            String block = "<chat id=\"" + com.dwinovo.numen.api.contact.Roster.groupId(chat[0]) + "\"";
+            helper.assertTrue(brain.recorded().stream().anyMatch(m -> m instanceof ConvoState.Msg.User u && u.content().contains(block)
+                            && u.content().contains(", your owner] come to the mine")),
+                    "her record's user row does not hold the chat block with her owner as the speaker: " + brain.recorded());
+            brain.close();
+            CompanionFactory.despawn(server, her);
+        });
+    }
+
+    private static com.google.gson.JsonObject wire(String... pairs) {
+        com.google.gson.JsonObject o = new com.google.gson.JsonObject();
+        for (int i = 0; i < pairs.length; i += 2) {
+            o.addProperty(pairs[i], pairs[i + 1]);
+        }
+        return o;
     }
 
     /**

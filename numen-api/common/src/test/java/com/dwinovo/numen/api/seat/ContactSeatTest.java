@@ -101,20 +101,20 @@ class ContactSeatTest {
     }
 
     private String directChat() throws Exception {
-        var request = get(Contacts.request(world.database(), roster(), STEVE.toString(),
+        var request = get(Contacts.request(world.database(), roster(), seats.notices(), STEVE.toString(),
                 new Action.MakeContacts(Party.companion(HANA.toString()), Party.companion(MOMO.toString())))).orElseThrow();
-        get(Contacts.accept(world.database(), roster(), request.id(), STEVE.toString()));
+        get(Contacts.accept(world.database(), roster(), seats.notices(), request.id(), STEVE.toString()));
         return world.read(reads -> Chats.summaries(reads, Party.companion(HANA.toString())).getFirst().chat().id());
     }
 
     /** Steve 的群,Alex、Hana、Momo 在里面。 */
     private String group() throws Exception {
-        String chat = get(Contacts.createGroup(world.database(), STEVE.toString(), "Mining crew"));
-        var invite = get(Contacts.request(world.database(), roster(), STEVE.toString(),
+        String chat = get(Contacts.createGroup(world.database(), roster(), seats.notices(), STEVE.toString(), "Mining crew"));
+        var invite = get(Contacts.request(world.database(), roster(), seats.notices(), STEVE.toString(),
                 new Action.InviteToGroup(chat, ALEX.toString()))).orElseThrow();
-        get(Contacts.accept(world.database(), roster(), invite.id(), ALEX.toString()));
-        get(Contacts.request(world.database(), roster(), STEVE.toString(), new Action.BringCompanion(chat, HANA.toString())));
-        get(Contacts.request(world.database(), roster(), STEVE.toString(), new Action.BringCompanion(chat, MOMO.toString())));
+        get(Contacts.accept(world.database(), roster(), seats.notices(), invite.id(), ALEX.toString()));
+        get(Contacts.request(world.database(), roster(), seats.notices(), STEVE.toString(), new Action.BringCompanion(chat, HANA.toString())));
+        get(Contacts.request(world.database(), roster(), seats.notices(), STEVE.toString(), new Action.BringCompanion(chat, MOMO.toString())));
         return chat;
     }
 
@@ -169,7 +169,7 @@ class ContactSeatTest {
             throw new IllegalStateException("the second step failed");
         };
 
-        CompletableFuture<String> sent = Contacts.send(world.database(), roster, Party.companion(HANA.toString()), null,
+        CompletableFuture<String> sent = Contacts.send(world.database(), roster, seats.notices(), Party.companion(HANA.toString()), null,
                 "player@c4c4c4", "never delivered", false, pointThenFail);
 
         org.junit.jupiter.api.Assertions.assertThrows(java.util.concurrent.ExecutionException.class, () -> sent.get(10, TimeUnit.SECONDS));
