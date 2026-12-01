@@ -114,9 +114,13 @@ public final class Groups {
                 responder.mode().name(), responder.lead(), chat);
     }
 
-    public static void setApproval(Tx tx, String chat, String by, boolean approval) {
+    /** 改入群要不要审批;关掉时,已经只差群这一边的申请当场成立(见 {@link Requests#settle})。 */
+    public static void setApproval(Tx tx, Directory directory, String chat, String by, boolean approval, long now) {
         requireOwner(tx, chat, by);
         tx.update("UPDATE social_chats SET approval = ? WHERE id = ?", approval, chat);
+        if (!approval) {
+            Requests.settle(tx, directory, chat, now);
+        }
     }
 
     /** 解散:群主把群连同消息、成员与有关的申请一起删掉。 */

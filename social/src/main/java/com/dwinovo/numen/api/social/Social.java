@@ -15,7 +15,7 @@ import java.util.List;
  *   <li>{@code social_chats}:一段聊天一行,群才有名字、群主、设置;
  *   <li>{@code social_members}:成员,连同进来时与读到哪;
  *   <li>{@code social_messages}、{@code social_message_parties}:消息(话或事件)与它们的各方;
- *   <li>{@code social_requests}、{@code social_request_sides}:申请与还差的各边。
+ *   <li>{@code social_requests}、{@code social_request_consents}:申请与已点过头的各边(还差谁是现算的)。
  * </ul>
  * 编号都是文本,时刻是 long,没有自增列。
  */
@@ -44,7 +44,7 @@ public final class Social {
                     + "id VARCHAR(64) PRIMARY KEY, action_code VARCHAR(16) NOT NULL, chat VARCHAR(64), "
                     + "subject_kind VARCHAR(16) NOT NULL, subject_id VARCHAR(64) NOT NULL, "
                     + "object_kind VARCHAR(16), object_id VARCHAR(64), initiator VARCHAR(64) NOT NULL, created_at BIGINT NOT NULL)",
-            "CREATE TABLE IF NOT EXISTS social_request_sides ("
+            "CREATE TABLE IF NOT EXISTS social_request_consents ("
                     + "request VARCHAR(64) NOT NULL, side_type VARCHAR(16) NOT NULL, side_id VARCHAR(64) NOT NULL, "
                     + "PRIMARY KEY (request, side_type, side_id))")));
 

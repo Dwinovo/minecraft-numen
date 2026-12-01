@@ -224,4 +224,15 @@ class ChatsTest {
     private static List<Long> seqs(List<Message> messages) {
         return messages.stream().map(Message::seq).toList();
     }
+
+    @ParameterizedTest
+    @EnumSource(Engine.class)
+    void aCompanionCanOnlyBeWokenByAMessageInAChatSheIsIn(Engine engine, @TempDir Path dir) throws Exception {
+        try (TestDb db = new TestDb(engine, dir, Social.SCHEMA)) {
+            group(db, "g", ALICE);
+            group(db, "h", BOB, MAID_C);
+            Posted spoken = say(db, "g", person(ALICE), "hi");
+            assertRefused(Reason.NOT_A_MEMBER, () -> post(db, "h", MAID_C, "x", Addressing.NONE, new MessageRef("g", spoken.message().seq())));
+        }
+    }
 }

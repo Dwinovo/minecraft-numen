@@ -101,7 +101,7 @@ public final class Chats {
     // ---------------------------------------------------------------- 写
 
     /**
-     * 往聊天里发一条话。发话的得是成员,被点名的也得是成员;接力数在这里按 {@code wokenBy} 查出来算({@link Relay}),
+     * 往聊天里发一条话。发话的得是成员,被点名的也得是成员,叫醒她的那条话所在的聊天她也得在;接力数在这里按 {@code wokenBy} 查出来算({@link Relay}),
      * 到上限就不存。返回存下的话与该叫醒的同伴({@link Wake})。
      *
      * @param wokenBy 发话的同伴这一轮是被哪条话叫醒的;不是被话叫醒的传 null
@@ -117,6 +117,10 @@ public final class Chats {
             if (!members.contains(mentioned)) {
                 throw notAMember(chat, mentioned);
             }
+        }
+        if (wokenBy != null && !isMember(tx, wokenBy.chat(), author)) {
+            // 她只可能被她所在的聊天里的话叫醒
+            throw notAMember(wokenBy.chat(), author);
         }
         Message.Said woke = wokenBy == null ? null : Messages.said(tx, wokenBy.chat(), wokenBy.seq()).orElseThrow(
                 () -> new Refusal(Reason.UNKNOWN_MESSAGE, "no said message " + wokenBy.seq() + " in chat '" + wokenBy.chat() + "'"));

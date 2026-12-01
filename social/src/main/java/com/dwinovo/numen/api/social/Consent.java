@@ -2,7 +2,6 @@ package com.dwinovo.numen.api.social;
 
 import com.dwinovo.numen.api.db.Reads;
 
-import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Function;
 
@@ -35,22 +34,21 @@ public final class Consent {
     }
 
     /**
-     * 发起人的举动之后还差哪几边点头。发起人的举动只算他替之点头的那一边({@code actedFor}),而且只有他本人正是这一边的
-     * 决定者时才算;别的每一边都得它的决定者点头,哪怕是同一个人再点一次。除了 {@code decider},纯函数。
-     *
-     * @param actedFor 发起人替哪一边行事;可以不在 {@code sides} 里(比如群没开审批,就没有群这一边)
-     * @param decider  一边的决定者
+     * 发起人的举动本身点过头的边:他替之行事的那一边({@code actedFor}),而且只有他本人正是这一边的决定者才算;
+     * 别的每一边都得它的决定者点头,哪怕是同一个人再点一次。{@code actedFor} 可以不在 {@code sides} 里
+     * (比如群没开审批,就没有群这一边;群主发起的邀请,日后开了审批仍算他点过)。
+     * 每一边的决定者都问一遍:不存在的同伴在这里就报出来,不留到有人要点头的时候。除了 {@code decider},纯函数。
      */
-    public static List<Side> remaining(List<Side> sides, Side actedFor, String initiator, Function<Side, String> decider) {
-        List<Side> remaining = new ArrayList<>();
+    public static List<Side> initial(List<Side> sides, Side actedFor, String initiator, Function<Side, String> decider) {
         for (Side side : sides) {
-            // 每一边都问一遍决定者:不存在的同伴在这里就报出来,不留到有人要点头的时候
-            String who = decider.apply(side);
-            if (!(side.equals(actedFor) && who.equals(initiator))) {
-                remaining.add(side);
-            }
+            decider.apply(side);
         }
-        return remaining;
+        return actedFor != null && decider.apply(actedFor).equals(initiator) ? List.of(actedFor) : List.of();
+    }
+
+    /** 现在还差哪几边点头:涉及的各边里没点过头的,保持原顺序。纯函数。 */
+    public static List<Side> remaining(List<Side> sides, List<Side> consented) {
+        return sides.stream().filter(side -> !consented.contains(side)).toList();
     }
 
     /** 一边的决定者(一个人的编号)。每次现算:群主换了,群这一边的决定者跟着换。 */

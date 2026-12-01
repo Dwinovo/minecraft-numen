@@ -27,33 +27,37 @@ class ConsentTest {
     private static final Function<Side, String> DECIDER = side -> Map.of(
             A, ALICE, B, ALICE, C, BOB, GROUP, ALICE, Side.of(person(BOB)), BOB).get(side);
 
+    private static List<Side> remaining(List<Side> sides, Side actedFor, String initiator) {
+        return Consent.remaining(sides, Consent.initial(sides, actedFor, initiator, DECIDER));
+    }
+
     @Test
     void theInitiatorsActCoversOnlyTheSideTheyActForAndOnlyIfTheyDecideIt() {
         // 主人的两只互加:替 a 点了头,b 这一边还是他,照样要他点一次
-        assertEquals(List.of(B), Consent.remaining(List.of(A, B), A, ALICE, DECIDER));
+        assertEquals(List.of(B), remaining(List.of(A, B), A, ALICE));
         // 对面是别人的同伴:发起人的举动抵掉自己那一边,对面主人要点头
-        assertEquals(List.of(C), Consent.remaining(List.of(A, C), A, ALICE, DECIDER));
+        assertEquals(List.of(C), remaining(List.of(A, C), A, ALICE));
     }
 
     @Test
     void anActForASideTheInitiatorDoesNotDecideCoversNothing() {
         Side bob = Side.of(person(BOB));
         // bob 拉人进群,他不是群主:群这一边他抵不掉
-        assertEquals(List.of(bob, GROUP), Consent.remaining(List.of(bob, GROUP), GROUP, BOB, DECIDER));
+        assertEquals(List.of(bob, GROUP), remaining(List.of(bob, GROUP), GROUP, BOB));
         // 群主自己拉:群这一边抵掉
-        assertEquals(List.of(bob), Consent.remaining(List.of(bob, GROUP), GROUP, ALICE, DECIDER));
+        assertEquals(List.of(bob), remaining(List.of(bob, GROUP), GROUP, ALICE));
     }
 
     @Test
     void aSideTheActIsNotForIsNeverCovered() {
         // 带同伴进开了审批的群,主人又是群主:替同伴点了头,群这一边仍要他点
-        assertEquals(List.of(GROUP), Consent.remaining(List.of(A, GROUP), A, ALICE, DECIDER));
+        assertEquals(List.of(GROUP), remaining(List.of(A, GROUP), A, ALICE));
     }
 
     @Test
     void nothingRemainsWhenTheOnlySideIsCovered() {
-        assertEquals(List.of(), Consent.remaining(List.of(A), A, ALICE, DECIDER));
+        assertEquals(List.of(), remaining(List.of(A), A, ALICE));
         // 替之行事的那一边不在(群没开审批)就什么也不抵
-        assertEquals(List.of(Side.of(person(BOB))), Consent.remaining(List.of(Side.of(person(BOB))), GROUP, ALICE, DECIDER));
+        assertEquals(List.of(Side.of(person(BOB))), remaining(List.of(Side.of(person(BOB))), GROUP, ALICE));
     }
 }

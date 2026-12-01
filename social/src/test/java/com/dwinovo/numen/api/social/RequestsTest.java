@@ -130,7 +130,7 @@ class RequestsTest {
             assertRefused(Reason.NOT_A_MEMBER, () -> open(db, "x", "dave", new InviteToGroup("g", "erin")));
             assertRefused(Reason.ALREADY_A_MEMBER, () -> open(db, "x", BOB, new InviteToGroup("g", CAROL)));
 
-            db.run(tx -> Groups.setApproval(tx, "g", ALICE, true));
+            db.run(tx -> Groups.setApproval(tx, DIRECTORY, "g", ALICE, true, NOW));
             // 开了审批,群主自己拉:群主这一边算他点过了,只剩被拉的人
             assertEquals(List.of(Side.of(person("dave"))), open(db, "i2", ALICE, new InviteToGroup("g", "dave")).orElseThrow().remaining());
             // 别人拉:被拉的人与群主都要点头,各点各的,点完才进
@@ -149,7 +149,7 @@ class RequestsTest {
     void theGroupSideFollowsTheOwnerAtTheTimeNotAtOpening(Engine engine, @TempDir Path dir) throws Exception {
         try (TestDb db = new TestDb(engine, dir, Social.SCHEMA)) {
             group(db, "g", ALICE, person(BOB));
-            db.run(tx -> Groups.setApproval(tx, "g", ALICE, true));
+            db.run(tx -> Groups.setApproval(tx, DIRECTORY, "g", ALICE, true, NOW));
             open(db, "i1", BOB, new InviteToGroup("g", CAROL));
             accept(db, "i1", CAROL);
             assertEquals(1, db.read(r -> Requests.awaiting(r, DIRECTORY, ALICE)).size());
@@ -183,7 +183,7 @@ class RequestsTest {
     void bringingWithApprovalStillAsksTheGroupOwnerEvenWhenItIsTheSamePerson(Engine engine, @TempDir Path dir) throws Exception {
         try (TestDb db = new TestDb(engine, dir, Social.SCHEMA)) {
             group(db, "g", ALICE, person(BOB));
-            db.run(tx -> Groups.setApproval(tx, "g", ALICE, true));
+            db.run(tx -> Groups.setApproval(tx, DIRECTORY, "g", ALICE, true, NOW));
             // 主人就是群主:替同伴点过了,群这一边他再点一次
             assertEquals(List.of(Side.group("g")), open(db, "b1", ALICE, new BringCompanion("g", "maidA")).orElseThrow().remaining());
             assertFalse(isMember(db, "g", MAID_A));
@@ -225,7 +225,59 @@ class RequestsTest {
 
             db.run(tx -> Groups.dissolve(tx, "g", ALICE));
             assertEquals(Optional.empty(), db.read(r -> Requests.get(r, "i2")));
-            assertEquals(0L, (long) db.read(r -> r.queryOne("SELECT COUNT(*) AS n FROM social_request_sides", x -> x.getLong("n"))).orElseThrow());
+            assertEquals(0L, (long) db.read(r -> r.queryOne("SELECT COUNT(*) AS n FROM social_request_consents", x -> x.getLong("n"))).orElseThrow());
+        }
+    }
+
+    @ParameterizedTest
+    @EnumSource(Engine.class)
+    void turningApprovalOffAppliesARequestThatOnlyLackedTheGroupSide(Engine engine, @TempDir Path dir) throws Exception {
+        try (TestDb db = new TestDb(engine, dir, Social.SCHEMA)) {
+            group(db, "g", ALICE, person(BOB));
+            db.run(tx -> Groups.setApproval(tx, DIRECTORY, "g", ALICE, true, NOW));
+            open(db, "i1", BOB, new InviteToGroup("g", CAROL));
+            accept(db, "i1", CAROL);
+            open(db, "b1", ALICE, new BringCompanion("g", "maidA"));
+            // 第三条:被拉的人还没点头,关审批也不该成
+            open(db, "i2", BOB, new InviteToGroup("g", "dave"));
+
+            db.run(tx -> Groups.setApproval(tx, DIRECTORY, "g", ALICE, false, NOW));
+            assertTrue(isMember(db, "g", person(CAROL)));
+            assertTrue(isMember(db, "g", MAID_A));
+            assertEquals(Optional.empty(), db.read(r -> Requests.get(r, "i1")));
+            assertEquals(Optional.empty(), db.read(r -> Requests.get(r, "b1")));
+            assertEquals(List.of(Side.of(person("dave"))), db.read(r -> Requests.get(r, "i2")).orElseThrow().remaining());
+            assertFalse(isMember(db, "g", person("dave")));
+        }
+    }
+
+    @ParameterizedTest
+    @EnumSource(Engine.class)
+    void turningApprovalOnAfterAnInviteWasOpenedMakesTheOwnersAcceptanceNecessary(Engine engine, @TempDir Path dir) throws Exception {
+        try (TestDb db = new TestDb(engine, dir, Social.SCHEMA)) {
+            group(db, "g", ALICE, person(BOB));
+            assertEquals(List.of(Side.of(person(CAROL))), open(db, "i1", BOB, new InviteToGroup("g", CAROL)).orElseThrow().remaining());
+            db.run(tx -> Groups.setApproval(tx, DIRECTORY, "g", ALICE, true, NOW));
+            assertEquals(List.of(Side.of(person(CAROL)), Side.group("g")), db.read(r -> Requests.get(r, "i1")).orElseThrow().remaining());
+            accept(db, "i1", CAROL);
+            assertFalse(isMember(db, "g", person(CAROL)));
+            accept(db, "i1", ALICE);
+            assertTrue(isMember(db, "g", person(CAROL)));
+        }
+    }
+
+    @ParameterizedTest
+    @EnumSource(Engine.class)
+    void aConsentTheOldOwnerGaveStaysGivenAfterATransfer(Engine engine, @TempDir Path dir) throws Exception {
+        try (TestDb db = new TestDb(engine, dir, Social.SCHEMA)) {
+            group(db, "g", ALICE, person(BOB));
+            db.run(tx -> Groups.setApproval(tx, DIRECTORY, "g", ALICE, true, NOW));
+            open(db, "i1", BOB, new InviteToGroup("g", CAROL));
+            accept(db, "i1", ALICE);
+            db.run(tx -> Groups.transfer(tx, "g", ALICE, BOB, NOW));
+            assertEquals(List.of(Side.of(person(CAROL))), db.read(r -> Requests.get(r, "i1")).orElseThrow().remaining());
+            accept(db, "i1", CAROL);
+            assertTrue(isMember(db, "g", person(CAROL)));
         }
     }
 }

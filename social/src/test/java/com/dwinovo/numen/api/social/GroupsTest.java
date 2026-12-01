@@ -154,7 +154,7 @@ class GroupsTest {
         try (TestDb db = new TestDb(engine, dir, Social.SCHEMA)) {
             group(db, "g", ALICE, MAID_A, person(BOB));
             assertRefused(Reason.NOT_OWNER, () -> db.run(tx -> Groups.rename(tx, "g", BOB, "mine")));
-            assertRefused(Reason.NOT_OWNER, () -> db.run(tx -> Groups.setApproval(tx, "g", BOB, true)));
+            assertRefused(Reason.NOT_OWNER, () -> db.run(tx -> Groups.setApproval(tx, DIRECTORY, "g", BOB, true, NOW)));
             assertRefused(Reason.NOT_OWNER, () -> db.run(tx -> Groups.transfer(tx, "g", BOB, BOB, NOW)));
             assertRefused(Reason.INVALID_TARGET, () -> db.run(tx -> Groups.transfer(tx, "g", ALICE, ALICE, NOW)));
             assertRefused(Reason.NOT_A_MEMBER, () -> db.run(tx -> Groups.transfer(tx, "g", ALICE, CAROL, NOW)));
@@ -163,7 +163,7 @@ class GroupsTest {
 
             db.run(tx -> {
                 Groups.rename(tx, "g", ALICE, "Renamed");
-                Groups.setApproval(tx, "g", ALICE, true);
+                Groups.setApproval(tx, DIRECTORY, "g", ALICE, true, NOW);
                 Groups.transfer(tx, "g", ALICE, BOB, NOW);
             });
             Chat chat = db.read(r -> Chats.require(r, "g"));

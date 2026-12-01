@@ -12,10 +12,11 @@ import java.util.Optional;
 
 /**
  * 申请:一条申请 = 通过之后要发生的事({@link Action})+ 还差哪几边点头。所有动作走同一条路:
- * 动作给出涉及的各边 → {@link Consent} 照发起人的举动抵掉一边 → 剩下的存成"还差谁"→ 一个不剩就当场落地,申请不留。
+ * 动作给出涉及的各边 → 发起人的举动与之后每个人的点头记成"已点头的边" → 一个不剩就落地,申请不留。
  * 这里没有按动作写的分支。
  *
- * <p>"还差的"存的是边,不是人:决定者每次现算({@link Consent#decider}),群主转让之后,群这一边自然换到新群主名下。
+ * <p>存下来的是已经发生的事:哪几边点过头。"还差谁"每次现算——动作<b>现在</b>的各边({@link Action#sides})减去已点头的——
+ * 所以群的审批开关、群主转让都自然生效:关了审批,群这一边不再算;转让之后,群这一边的决定者换成新群主,而老群主点过的头仍然作数。
  * 申请的编号由调用方给;动作要新建聊天时,聊天就用这个编号。
  */
 public final class Requests {
@@ -25,7 +26,7 @@ public final class Requests {
     private Requests() {
     }
 
-    /** 一条在等的申请。 */
+    /** 一条在等的申请;{@code remaining} 是现算的:还差哪几边点头。 */
     public record Request(String id, Action action, String initiator, long createdAt, List<Consent.Side> remaining) {
 
         public Request {
@@ -50,8 +51,9 @@ public final class Requests {
         if (load(tx, "").stream().anyMatch(pending -> pending.action().equals(stored))) {
             throw new Refusal(Reason.ALREADY_PENDING, "the same " + stored.code() + " request is already waiting");
         }
-        List<Consent.Side> remaining = Consent.remaining(action.sides(tx), action.actingFor(), initiator,
-                side -> Consent.decider(tx, directory, side));
+        List<Consent.Side> sides = action.sides(tx);
+        List<Consent.Side> consented = Consent.initial(sides, action.actingFor(), initiator, side -> Consent.decider(tx, directory, side));
+        List<Consent.Side> remaining = Consent.remaining(sides, consented);
         if (remaining.isEmpty()) {
             action.apply(tx, directory, id, now);
             return Optional.empty();
@@ -59,25 +61,19 @@ public final class Requests {
         tx.update("INSERT INTO social_requests (" + COLUMNS + ") VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 id, stored.code(), stored.chat(), Codec.kind(stored.subject()), stored.subject().id(),
                 Codec.kind(stored.object()), Codec.id(stored.object()), initiator, now);
-        for (Consent.Side side : remaining) {
-            tx.update("INSERT INTO social_request_sides (request, side_type, side_id) VALUES (?, ?, ?)",
-                    id, side.type().name(), side.id());
-        }
+        consent(tx, id, consented);
         return Optional.of(new Request(id, stored, initiator, now, remaining));
     }
 
     /**
-     * 这个人点头:他决定的那几边都抵掉。一个不剩就落地并删掉申请,返回空;否则返回还在等的申请。
+     * 这个人点头:记下他决定的、现在还差的每一边。一个不剩就落地并删掉申请,返回空;否则返回还在等的申请。
      *
      * @throws Refusal 没有这条申请、这条申请里没有轮到他的一边
      */
     public static Optional<Request> accept(Tx tx, Directory directory, String id, String person, long now) {
         Request request = require(tx, id);
         List<Consent.Side> mine = decidedBy(tx, directory, request, person);
-        for (Consent.Side side : mine) {
-            tx.update("DELETE FROM social_request_sides WHERE request = ? AND side_type = ? AND side_id = ?",
-                    id, side.type().name(), side.id());
-        }
+        consent(tx, id, mine);
         List<Consent.Side> remaining = request.remaining().stream().filter(side -> !mine.contains(side)).toList();
         if (!remaining.isEmpty()) {
             return Optional.of(new Request(id, request.action(), request.initiator(), request.createdAt(), remaining));
@@ -112,6 +108,19 @@ public final class Requests {
     /** 一个人发起的、与这个群有关的申请随他退群作废。 */
     static void dropInitiatedBy(Tx tx, String chat, String person) {
         dropWhere(tx, "chat = ? AND initiator = ?", chat, person);
+    }
+
+    /**
+     * 群的审批关了:群这一边不再算,已经只差它的申请现在就成了,在同一个事务里落地。
+     * (开审批不用写什么:群这一边在还差的里自然冒出来。)
+     */
+    static void settle(Tx tx, Directory directory, String chat, long now) {
+        for (Request request : load(tx, "WHERE chat = ?", chat)) {
+            if (request.remaining().isEmpty()) {
+                dropWhere(tx, "id = ?", request.id());
+                request.action().apply(tx, directory, request.id(), now);
+            }
+        }
     }
 
     /** 群没了,有关它的申请也没了。 */
@@ -161,28 +170,36 @@ public final class Requests {
     }
 
     private static void dropWhere(Tx tx, String condition, Object... params) {
-        tx.update("DELETE FROM social_request_sides WHERE request IN (SELECT id FROM social_requests WHERE " + condition + ")", params);
+        tx.update("DELETE FROM social_request_consents WHERE request IN (SELECT id FROM social_requests WHERE " + condition + ")", params);
         tx.update("DELETE FROM social_requests WHERE " + condition, params);
     }
 
-    /** 读出符合条件({@code where} 可为空)的申请,先发起的在前,各自带上还差的各边。 */
+    private static void consent(Tx tx, String request, List<Consent.Side> sides) {
+        for (Consent.Side side : sides) {
+            tx.update("INSERT INTO social_request_consents (request, side_type, side_id) VALUES (?, ?, ?)",
+                    request, side.type().name(), side.id());
+        }
+    }
+
+    /** 读出符合条件({@code where} 可为空)的申请,先发起的在前;还差谁按动作现在的各边与已点头的现算。 */
     private static List<Request> load(Reads reads, String where, Object... params) {
-        Map<String, List<Consent.Side>> sides = new HashMap<>();
-        for (Map.Entry<String, Consent.Side> row : reads.query("SELECT request, side_type, side_id FROM social_request_sides"
-                + " WHERE request IN (SELECT id FROM social_requests " + where + ") ORDER BY side_type, side_id",
+        Map<String, List<Consent.Side>> consented = new HashMap<>();
+        for (Map.Entry<String, Consent.Side> row : reads.query("SELECT request, side_type, side_id FROM social_request_consents"
+                + " WHERE request IN (SELECT id FROM social_requests " + where + ")",
                 r -> Map.entry(r.getString("request"),
                         new Consent.Side(Consent.Side.Type.valueOf(r.getString("side_type")), r.getString("side_id"))),
                 params)) {
-            sides.computeIfAbsent(row.getKey(), id -> new ArrayList<>()).add(row.getValue());
+            consented.computeIfAbsent(row.getKey(), id -> new ArrayList<>()).add(row.getValue());
         }
         return reads.query("SELECT " + COLUMNS + " FROM social_requests " + where + " ORDER BY created_at, id",
-                r -> request(r, sides), params);
+                r -> request(reads, r, consented), params);
     }
 
-    private static Request request(Rows r, Map<String, List<Consent.Side>> sides) {
+    private static Request request(Reads reads, Rows r, Map<String, List<Consent.Side>> consented) {
         String id = r.getString("id");
         Action action = Action.of(r.getString("action_code"), r.getString("chat"),
                 Codec.party(r, "subject"), Codec.optionalParty(r, "object"));
-        return new Request(id, action, r.getString("initiator"), r.getLong("created_at"), sides.getOrDefault(id, List.of()));
+        return new Request(id, action, r.getString("initiator"), r.getLong("created_at"),
+                Consent.remaining(action.sides(reads), consented.getOrDefault(id, List.of())));
     }
 }
