@@ -15,45 +15,65 @@ import java.util.Optional;
 import java.util.stream.Stream;
 
 /**
- * 数据库之前存在世界存档 {@code data/} 目录里的 {@code SavedData} 文件({@code <名字>.dat}):迁移步骤要读它们,而数据库在各个世界加载之前就开了,
- * 拿不到游戏里加载好的那一份,所以直接从磁盘读。本类只管找到文件、读出它的 NBT;怎么解码归导入它的那一方。
+ * 有数据库以前,Numen 存在游戏存档数据({@code SavedData})里的那些文件:主世界的 {@code <存档>/data/<名字>.dat},
+ * 外面是原版的包装——整个文件是一段 gzip 的 NBT,存的内容在 {@code data} 一项里。
+ * 数据库在世界与存档数据加载之前就开了,各部件把旧数据带进库的那一步迁移得直接从磁盘读,这里是读法的唯一一处:
+ * 按名字找文件、按名字前缀列文件、读出里面存的那段 NBT。旧文件读后原样留着,从不写、不删。
+ *
+ * <p>线程:任何线程。
  */
 public final class LegacySavedData {
 
-    private static final String EXTENSION = ".dat";
+    private static final String DATA_DIR = "data";
+    private static final String SUFFIX = ".dat";
+    /** 原版包装里存内容的那一项。 */
+    private static final String PAYLOAD = "data";
 
-    private LegacySavedData() {}
+    private final Path dir;
 
-    /** 主世界存的 SavedData 所在的目录。 */
-    public static Path dataFolder(MinecraftServer server) {
-        return server.getWorldPath(LevelResource.ROOT).resolve("data");
+    /** @param dir 主世界存档数据的目录({@code <存档>/data}) */
+    public LegacySavedData(Path dir) {
+        this.dir = dir;
     }
 
-    /** 名叫 {@code name} 的 SavedData 里存的那一份 NBT;没有这个文件是空。读不了(文件坏了)抛出。 */
-    public static Optional<CompoundTag> read(Path dataFolder, String name) {
-        Path file = dataFolder.resolve(name + EXTENSION);
+    public static LegacySavedData of(MinecraftServer server) {
+        return new LegacySavedData(server.getWorldPath(LevelResource.ROOT).resolve(DATA_DIR));
+    }
+
+    /** 名字为 {@code name} 的存档数据的文件;文件不一定在。 */
+    public Path file(String name) {
+        return dir.resolve(name + SUFFIX);
+    }
+
+    /** 名字以 {@code prefix} 开头的存档数据的名字(不带 {@code .dat}),按字典序;目录不在就是空表。 */
+    public List<String> names(String prefix) {
+        if (!Files.isDirectory(dir)) {
+            return List.of();
+        }
+        try (Stream<Path> files = Files.list(dir)) {
+            return files.map(file -> file.getFileName().toString())
+                    .filter(file -> file.startsWith(prefix) && file.endsWith(SUFFIX))
+                    .map(file -> file.substring(0, file.length() - SUFFIX.length()))
+                    .sorted()
+                    .toList();
+        } catch (IOException e) {
+            throw new UncheckedIOException("Cannot list the saved data in " + dir, e);
+        }
+    }
+
+    /**
+     * 读出这份存档数据存的那段 NBT(原版包装里的 {@code data} 一项);没有这个文件是空(新世界、或这位主人从没存过)。
+     * 文件在但读不通抛 {@link UncheckedIOException}。不跑原版的数据升级:Numen 自己写的这些内容与原版的数据版本无关。
+     */
+    public Optional<CompoundTag> read(String name) {
+        Path file = file(name);
         if (!Files.isRegularFile(file)) {
             return Optional.empty();
         }
         try {
-            return Optional.of(NbtIo.readCompressed(file, NbtAccounter.unlimitedHeap()).getCompound("data"));
+            return Optional.of(NbtIo.readCompressed(file, NbtAccounter.unlimitedHeap()).getCompound(PAYLOAD));
         } catch (IOException e) {
             throw new UncheckedIOException("Cannot read the saved data " + file, e);
-        }
-    }
-
-    /** 名字以 {@code prefix} 开头的 SavedData 的名字(不带扩展名),按字母序。 */
-    public static List<String> names(Path dataFolder, String prefix) {
-        if (!Files.isDirectory(dataFolder)) {
-            return List.of();
-        }
-        try (Stream<Path> files = Files.list(dataFolder)) {
-            return files.map(file -> file.getFileName().toString())
-                    .filter(name -> name.startsWith(prefix) && name.endsWith(EXTENSION))
-                    .map(name -> name.substring(0, name.length() - EXTENSION.length()))
-                    .sorted().toList();
-        } catch (IOException e) {
-            throw new UncheckedIOException("Cannot list the saved data in " + dataFolder, e);
         }
     }
 }

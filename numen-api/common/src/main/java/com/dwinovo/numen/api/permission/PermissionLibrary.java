@@ -39,7 +39,7 @@ public final class PermissionLibrary {
     public static final String PRESET = "preset";
     public static final String DELETE = "delete";
 
-    /** 这位主人那一头:他的存档、他名下的同伴。 */
+    /** 这位主人那一头:他的权限设置、他名下的同伴。 */
     public interface Ground {
 
         PermissionStore store();

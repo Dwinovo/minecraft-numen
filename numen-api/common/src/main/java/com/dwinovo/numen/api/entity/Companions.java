@@ -689,6 +689,7 @@ public final class Companions {
             CompanionStateWatch.forget(uuid);   // 背包镜像同理:这个 UUID 不会再回来了
             com.dwinovo.numen.api.seat.ServerSeats.dismissed(uuid);   // 座位收掉
             com.dwinovo.numen.api.home.Homes.of(server).forgetCompanion(uuid);   // 她的写入车道不再留
+            com.dwinovo.numen.api.permission.PermissionStore.dismissed(server, uuid);   // 主人给她定的设置不再留
         }
         syncRosterToKeepers(server, tell);
     }

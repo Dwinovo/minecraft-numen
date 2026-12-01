@@ -32,22 +32,22 @@ public final class LegacyConversations implements Step {
     /** 旧会话文件所在的目录在 Numen 目录里的名字。 */
     private static final String DIRECTORY = "conversations";
 
-    private final Path dataFolder;
+    private final LegacySavedData saved;
     private final Path conversations;
 
     /**
-     * @param dataFolder 世界存档的 {@code data/}:旧名册在这里({@link LegacySavedData})
-     * @param numenDir   世界存档里的 Numen 目录:旧会话文件在它的 {@code conversations/} 下
+     * @param saved    世界存档的存档数据:旧名册在这里
+     * @param numenDir 世界存档里的 Numen 目录:旧会话文件在它的 {@code conversations/} 下
      */
-    public LegacyConversations(Path dataFolder, Path numenDir) {
-        this.dataFolder = dataFolder;
+    public LegacyConversations(LegacySavedData saved, Path numenDir) {
+        this.saved = saved;
         this.conversations = numenDir.resolve(DIRECTORY);
     }
 
     @Override
     public void apply(Tx tx) {
-        LegacySavedData.read(dataFolder, "numen_companions").ifPresent(saved -> {
-            for (Map.Entry<UUID, CompanionRegistry.Entry> companion : CompanionRegistry.decode(saved).entrySet()) {
+        saved.read("numen_companions").ifPresent(roster -> {
+            for (Map.Entry<UUID, CompanionRegistry.Entry> companion : CompanionRegistry.decode(roster).entrySet()) {
                 UUID session = companion.getValue().conversation();
                 if (session != null) {
                     importSession(tx, companion.getKey().toString(), session.toString());
