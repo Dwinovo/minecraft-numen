@@ -5,10 +5,13 @@ import com.dwinovo.numen.api.db.Rows;
 import com.dwinovo.numen.api.db.Tx;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 /**
  * 聊天与成员:一段聊天有哪些成员、每个成员读到哪、往里发话、谁看得到它、两方的聊天(联系人)怎么建与删。
@@ -67,9 +70,19 @@ public final class Chats {
 
     /** 一个人看不看得到这段聊天:他是成员,或他是某个成员同伴的主人。 */
     public static boolean canSee(Reads reads, Directory directory, String person, String chat) {
-        return members(reads, chat).stream().anyMatch(member -> member.party().isCompanion()
-                ? directory.ownerOf(member.party().id()).equals(person)
-                : member.party().id().equals(person));
+        return viewers(members(reads, chat).stream().map(Member::party).toList(), directory).contains(person);
+    }
+
+    /**
+     * 这些成员的聊天谁看得到:成员里的人,和成员里每只同伴的主人(一个人的编号)。"谁看得到一段聊天"的规则只有这一处,
+     * {@link #canSee} 与所有往人那边推的消息都用它。
+     */
+    public static Set<String> viewers(Collection<Party> members, Directory directory) {
+        Set<String> seen = new LinkedHashSet<>();
+        for (Party member : members) {
+            seen.add(member.isCompanion() ? directory.ownerOf(member.id()) : member.id());
+        }
+        return seen;
     }
 
     /** 这一方的未读数。 */

@@ -140,6 +140,11 @@ public final class Requests {
         return load(reads, "WHERE id = ?", id).stream().findFirst();
     }
 
+    /** 全部还在等的申请,先发起的在前。 */
+    public static List<Request> all(Reads reads) {
+        return load(reads, "");
+    }
+
     /** 还在等这个人点头的申请:他至少决定着其中一边。 */
     public static List<Request> awaiting(Reads reads, Directory directory, String person) {
         return load(reads, "").stream()

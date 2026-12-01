@@ -3,6 +3,7 @@ package com.dwinovo.numen.api.social;
 import com.dwinovo.numen.api.db.Engine;
 import com.dwinovo.numen.api.db.TestDb;
 import com.dwinovo.numen.api.social.Chats.Posted;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
@@ -215,6 +216,12 @@ class ChatsTest {
             assertEquals(Addressing.mentioning(MAID_A), third.addressing());
             assertEquals("m3", third.text());
         }
+    }
+
+    @Test
+    void viewersAreTheMembersWhoArePeopleAndTheOwnersOfTheMembersWhoAreCompanions() {
+        assertEquals(java.util.Set.of(ALICE, BOB), Chats.viewers(List.of(MAID_A, person(BOB), person(ALICE)), DIRECTORY));
+        assertEquals(java.util.Set.of(), Chats.viewers(List.of(), DIRECTORY));
     }
 
     private static boolean canSee(TestDb db, String person, String chat) throws Exception {
