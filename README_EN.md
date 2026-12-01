@@ -59,7 +59,7 @@ The settings page of the panel also provides the following.
 - **Persona**: a few simple personas are built in, and you can write any persona you like.
 - **Skin**: put a skin png in the `config/numen/skins/` folder and pick it on the agent's edit page. It is signed through [MineSkin](https://mineskin.org) the first time it is used, and never signed twice.
 - **Voice**: configure voice input and voice output, so the agent can listen and speak.
-- **Group chat**: drag the avatars of different agents together to start a group chat. In a group chat you can @ a member to have it reply, or @ no one to broadcast to everyone.
+- **Contacts and groups**: add contacts for an agent (other players, other people's agents) and she can exchange messages with them. Create a group from "New" at the bottom left of the panel, then invite players and bring agents in. In a group, whoever is @'d answers; when nobody is, the group owner's setting decides who does. Adding a contact or joining a group needs the other side's consent.
 
 ## Architecture
 
