@@ -57,6 +57,12 @@ public class BrainGameTests {
             return this;
         }
 
+        Scripted call(String tool, String arguments) {
+            replies.add(new ModelOutcome.Answered(new AssistantTurn("", List.of(new com.dwinovo.numen.api.agent.provider.LlmToolCall(
+                    "call-" + replies.size(), tool, arguments)), null), Usage.ZERO));
+            return this;
+        }
+
         Scripted program(String code) {
             replies.add(new ModelOutcome.Answered(new AssistantTurn("", List.of(programCall(code)), null), Usage.ZERO));
             return this;
@@ -111,6 +117,73 @@ public class BrainGameTests {
                     "the request did not carry the state the server gave at the start of the run");
             brain.close();
             CompanionFactory.despawn(helper.getLevel().getServer(), her);
+        });
+    }
+
+    /**
+     * 一只同伴用 {@code SendMessage} 给另一只(同一位主人的,经联系人这一扇门结成联系人)发消息:收的那一只被叫醒,她的记录里主人行带着服务端展开的
+     * {@code <chat>} 块,她在那段聊天里读到的位置随这一行在同一个事务里往前走。
+     */
+    @GameTest(template = "floor16", timeoutTicks = 400, batch = "numen_brain")
+    public static void a_message_one_companion_sends_wakes_the_other_and_lands_in_her_record_with_her_read_position_moved(GameTestHelper helper) {
+        var server = helper.getLevel().getServer();
+        UUID owner = UUID.randomUUID();
+        NumenPlayer sender = com.dwinovo.numen.api.gametest.Bodies.spawn(server, UUID.randomUUID(), "gametest_sender", owner,
+                helper.getLevel(), new net.minecraft.world.phys.Vec3(helper.absolutePos(new BlockPos(3, 2, 3)).getX() + 0.5,
+                        helper.absolutePos(new BlockPos(3, 2, 3)).getY(), helper.absolutePos(new BlockPos(3, 2, 3)).getZ() + 0.5));
+        NumenPlayer receiver = com.dwinovo.numen.api.gametest.Bodies.spawn(server, UUID.randomUUID(), "gametest_receiver", owner,
+                helper.getLevel(), new net.minecraft.world.phys.Vec3(helper.absolutePos(new BlockPos(5, 2, 5)).getX() + 0.5,
+                        helper.absolutePos(new BlockPos(5, 2, 5)).getY(), helper.absolutePos(new BlockPos(5, 2, 5)).getZ() + 0.5));
+        String receiverId = "player@" + com.dwinovo.numen.api.sdk.EntityLabel.code(receiver.getUUID());
+        Scripted senderMind = new Scripted().call("SendMessage", "{\"to\":\"" + receiverId + "\",\"message\":\"the iron is east\"}").say("sent");
+        Scripted receiverMind = new Scripted().say("got it");
+        GameBrain sending = GameBrain.sit(server, sender, senderMind);
+        GameBrain receiving = GameBrain.sit(server, receiver, receiverMind);
+        var database = com.dwinovo.numen.api.database.WorldDatabase.of(server);
+        int[] stage = {0};
+        java.util.concurrent.CompletableFuture<?>[] setup = new java.util.concurrent.CompletableFuture<?>[1];
+        java.util.concurrent.CompletableFuture<Long>[] read = new java.util.concurrent.CompletableFuture[1];
+
+        succeedWhen(helper, () -> {
+            helper.assertTrue(sending.ready() && receiving.ready(), "the two brains have not taken their seats");
+            if (stage[0] == 0) {
+                var roster = com.dwinovo.numen.api.seat.ServerSeats.roster();
+                setup[0] = com.dwinovo.numen.api.contact.Contacts.request(database, roster, owner.toString(),
+                                new com.dwinovo.numen.api.social.Action.MakeContacts(
+                                        com.dwinovo.numen.api.social.Party.companion(sender.getUUID().toString()),
+                                        com.dwinovo.numen.api.social.Party.companion(receiver.getUUID().toString())))
+                        .thenCompose(request -> com.dwinovo.numen.api.contact.Contacts.accept(database, roster,
+                                request.orElseThrow().id(), owner.toString()));
+                stage[0] = 1;
+            }
+            helper.assertTrue(setup[0].isDone(), "the contacts are not made yet");
+            setup[0].join();
+            if (stage[0] == 1) {
+                sending.host().submitPrompt("tell her where the iron is");
+                stage[0] = 2;
+            }
+            helper.assertTrue(receiverMind.asked.size() >= 1, "the other companion was not woken");
+            String told = receiverMind.asked.get(0).messages().stream().map(Object::toString)
+                    .collect(java.util.stream.Collectors.joining("\n"));
+            helper.assertTrue(told.contains("<chat id=\"player@" + com.dwinovo.numen.api.sdk.EntityLabel.code(sender.getUUID())
+                            + "\" name=\"gametest_sender\">") && told.contains("the iron is east"),
+                    "the request did not carry the chat block: " + told);
+            helper.assertTrue(receiving.recorded().stream().anyMatch(m -> m instanceof ConvoState.Msg.User u
+                            && u.content().contains("<chat id=") && u.content().contains("the iron is east")),
+                    "her record's user row does not hold the chat block: " + receiving.recorded());
+            if (read[0] == null) {
+                read[0] = database.read(reads -> com.dwinovo.numen.api.social.Chats.summaries(reads,
+                        com.dwinovo.numen.api.social.Party.companion(receiver.getUUID().toString())).stream()
+                        .flatMap(summary -> summary.members().stream())
+                        .filter(member -> member.party().equals(com.dwinovo.numen.api.social.Party.companion(receiver.getUUID().toString())))
+                        .mapToLong(com.dwinovo.numen.api.social.Member::readSeq).max().orElse(-1));
+            }
+            helper.assertTrue(read[0].isDone(), "the read position has not been read");
+            helper.assertTrue(read[0].join() == 1, "her read position did not move: " + read[0].join());
+            sending.close();
+            receiving.close();
+            CompanionFactory.despawn(server, sender);
+            CompanionFactory.despawn(server, receiver);
         });
     }
 

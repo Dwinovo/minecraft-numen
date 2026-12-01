@@ -158,6 +158,28 @@ class ContactSeatTest {
 
     @ParameterizedTest
     @EnumSource(Engine.class)
+    void ifTheTransactionFailsAfterThePointerWasStoredNeitherTheMessageNorThePointerIsLeft(Engine engine) throws Exception {
+        wire(engine);
+        String chat = directChat();
+        get(steve.client().open(MOMO));
+        Roster roster = roster();
+        com.dwinovo.numen.api.contact.Mail pointThenFail = (tx, woken, message) -> {
+            seats.storeIn(tx, woken, List.of(SeatEvent.ofMessage(woken, 0,
+                    new EventQueue.Entry(EventTypes.MESSAGE, "", 1L, true), message, 1, 1)), roster);
+            throw new IllegalStateException("the second step failed");
+        };
+
+        CompletableFuture<String> sent = Contacts.send(world.database(), roster, Party.companion(HANA.toString()), null,
+                "player@c4c4c4", "never delivered", false, pointThenFail);
+
+        org.junit.jupiter.api.Assertions.assertThrows(java.util.concurrent.ExecutionException.class, () -> sent.get(10, TimeUnit.SECONDS));
+        assertEquals(List.of(), world.read(reads -> HerQueue.snapshot(reads, MOMO)), "no pointer");
+        assertEquals(List.of(), world.read(reads -> Messages.from(reads, chat, 1, 10)), "no message");
+        assertEquals(List.of(), arrivedAtMomo, "and nothing was sent to her seat");
+    }
+
+    @ParameterizedTest
+    @EnumSource(Engine.class)
     void theSeatSnapshotUnfoldsEachPointerFromWhereTheOneBeforeItLeftOff(Engine engine) throws Exception {
         wire(engine);
         directChat();
