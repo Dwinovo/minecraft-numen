@@ -60,6 +60,7 @@ public final class ClientSeats {
                 message -> NumenNetwork.sendToServer(SeatPayload.frame(Wire.TO_SERVER, message)));
         Minecraft game = Minecraft.getInstance();
         contacts = new ClientContacts(me, client, game);
+        com.dwinovo.numen.api.client.hud.RequestNotices.watch(contacts);
         contacts.start();
         client.onRows((companion, conversation, rows) -> game.execute(() ->
                 com.dwinovo.numen.api.client.agent.ClientCompanions.rows(companion, conversation, rows)));

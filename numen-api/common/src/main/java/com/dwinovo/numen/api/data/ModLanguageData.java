@@ -315,6 +315,8 @@ public final class ModLanguageData {
         public static final String CONTACTS_WAITING_FOR = "numen.contacts.waiting_for";
         public static final String CONTACTS_SIDE_GROUP = "numen.contacts.side.group";
         public static final String CONTACTS_SIDE_COMPANION = "numen.contacts.side.companion";
+        public static final String CONTACTS_REQUEST_ARRIVED = "numen.contacts.request_arrived";
+        public static final String CONTACTS_REQUESTS_PENDING = "numen.contacts.requests_pending";
         public static final String CONTACTS_REQUEST_SENT = "numen.contacts.request_sent";
         public static final String CONTACTS_ADD = "numen.contacts.add";
         public static final String CONTACTS_ADD_TITLE = "numen.contacts.add.title";
@@ -1001,6 +1003,8 @@ public final class ModLanguageData {
         adder.add(Keys.CONTACTS_WAITING_FOR, "Waiting for %s");
         adder.add(Keys.CONTACTS_SIDE_GROUP, "the group owner");
         adder.add(Keys.CONTACTS_SIDE_COMPANION, "%s's owner");
+        adder.add(Keys.CONTACTS_REQUEST_ARRIVED, "New request: %s. Answer it under Requests in the panel.");
+        adder.add(Keys.CONTACTS_REQUESTS_PENDING, "%s requests are waiting for you under Requests in the panel.");
         adder.add(Keys.CONTACTS_REQUEST_SENT, "Request sent. It shows under Requests until it is accepted.");
         adder.add(Keys.CONTACTS_ADD, "Add contact");
         adder.add(Keys.CONTACTS_ADD_TITLE, "Add a contact for %s");
@@ -1882,6 +1886,8 @@ public final class ModLanguageData {
         adder.add(Keys.CONTACTS_WAITING_FOR, "在等 %s");
         adder.add(Keys.CONTACTS_SIDE_GROUP, "群主");
         adder.add(Keys.CONTACTS_SIDE_COMPANION, "%s 的主人");
+        adder.add(Keys.CONTACTS_REQUEST_ARRIVED, "新申请:%s。在面板的「申请」里处理。");
+        adder.add(Keys.CONTACTS_REQUESTS_PENDING, "有 %s 条申请在面板的「申请」里等你处理。");
         adder.add(Keys.CONTACTS_REQUEST_SENT, "申请已发出。对方同意之前它在「申请」里。");
         adder.add(Keys.CONTACTS_ADD, "加联系人");
         adder.add(Keys.CONTACTS_ADD_TITLE, "给 %s 加联系人");
