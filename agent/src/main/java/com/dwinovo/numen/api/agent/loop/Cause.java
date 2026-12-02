@@ -40,7 +40,7 @@ public record Cause(String code, List<String> args) {
     public static final String STREAM_FAILED = "llm.stream_failed";
     /** 服务商说上下文超长({@link com.dwinovo.numen.api.agent.http.ContextOverflow}):原话同其余 {@code llm.*}。 */
     public static final String CONTEXT_OVERFLOW = "llm.context_overflow";
-    /** 服务端回了,但回应是空的(没有话也没有工具调用)。 */
+    /** 主人开了口,服务端回了,但回应是空的(没有话也没有工具调用)。 */
     public static final String EMPTY_REPLY = "llm.empty_reply";
 
     // ---- 发不了请求(停在 BLOCKED) ----

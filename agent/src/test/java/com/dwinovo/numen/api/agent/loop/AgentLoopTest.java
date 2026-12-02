@@ -1071,13 +1071,47 @@ class AgentLoopTest extends LoopHarness {
         }
 
         @Test
-        void anEmptyReplyFailsWithoutRetry() {
+        void anEmptyReplyToTheOwnersWordsFailsWithoutRetry() {
             ownerSays("挖矿");
             model.last().say("");
 
             assertEquals(1, model.calls.size());
             assertEquals(List.of(new LoopEvent.TurnFailed(Cause.of(Cause.EMPTY_REPLY))), eventsOf(LoopEvent.TurnFailed.class));
             assertEquals(Hold.FAILED, loop.hold());
+        }
+
+        @Test
+        void sayingNothingAfterHerOwnToolResultsEndsTheRun() {
+            ownerSays("挖矿");
+            model.last().callTools(tool("c1"));
+            tools.finish("c1");
+            model.last().say("");
+
+            assertEquals(RunEnd.DONE, eventsOf(LoopEvent.RunEnded.class).get(0).end());
+            assertTrue(eventsOf(LoopEvent.TurnFailed.class).isEmpty());
+            assertNull(loop.hold());
+            assertInstanceOf(ConvoState.Msg.Tool.class, lastMessage(), "空的回复不进历史,也没有切断点");
+        }
+
+        @Test
+        void sayingNothingToSomethingThatIsNotTheOwnerSpeakingEndsTheRun() {
+            worldEvent("刮风了", true);
+            model.last().say("");
+
+            assertEquals(RunEnd.DONE, eventsOf(LoopEvent.RunEnded.class).get(0).end());
+            assertNull(loop.hold());
+            assertInstanceOf(ConvoState.Msg.User.class, lastMessage());
+        }
+
+        @Test
+        void theOwnerSpeakingWhileToolsRunStillWantsAnAnswer() {
+            worldEvent("刮风了", true);
+            model.last().callTools(tool("c1"));
+            ownerSays("还在吗");
+            tools.finish("c1");
+            model.last().say("");
+
+            assertEquals(List.of(new LoopEvent.TurnFailed(Cause.of(Cause.EMPTY_REPLY))), eventsOf(LoopEvent.TurnFailed.class));
         }
 
         @Test

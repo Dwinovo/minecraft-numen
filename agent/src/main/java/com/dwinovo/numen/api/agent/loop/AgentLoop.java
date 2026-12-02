@@ -441,16 +441,24 @@ public final class AgentLoop {
             case ModelOutcome.Answered answered -> {
                 emit(new LoopEvent.ModelUsed(answered.usage(), LoopEvent.Purpose.TURN));
                 AssistantTurn reply = answered.turn();
-                if (!reply.hasToolCalls() && reply.content().isEmpty()) {
-                    AiLog.LOG.warn("[numen-entity#{}] LLM returned an empty turn (no content, no tool calls)", name);
+                // 没有话也没有调用。主人开了口还没等到回应,这就是没答上,算失败;没人等着(她回应的是自己的工具结果、
+                // 别处来的消息或世界里的事)时,这是她没有要对主人说的,这一轮照常收尾
+                boolean silent = !reply.hasToolCalls() && reply.content().isEmpty();
+                if (silent && run.ownerSpoke) {
+                    AiLog.LOG.warn("[numen-entity#{}] LLM returned an empty turn (no content, no tool calls) to the owner's words", name);
                     end(new RunEnd.Failed(Cause.of(Cause.EMPTY_REPLY), false));
                     return;
                 }
                 run.retried = false;
                 run.overflowRecovered = false;
                 run.ownerSpoke = false;
-                transcript.addAssistant(reply);
-                emit(new LoopEvent.AssistantMessage(id, reply));
+                if (silent) {
+                    // 空的回复不进历史:服务商不收没有内容的 assistant 消息
+                    AiLog.LOG.info("[numen-entity#{}] the turn ended with nothing said", name);
+                } else {
+                    transcript.addAssistant(reply);
+                    emit(new LoopEvent.AssistantMessage(id, reply));
+                }
                 if (reply.hasToolCalls()) {
                     run.phase = Phase.TOOLS;
                     tools.run(reply.toolCalls(), toolSink(id));
