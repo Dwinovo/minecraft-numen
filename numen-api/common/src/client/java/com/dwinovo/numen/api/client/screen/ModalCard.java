@@ -24,7 +24,7 @@ import java.util.function.IntConsumer;
 
 /**
  * 面板里的居中卡:召唤与编辑同伴是一整页({@link SetupPage}),不是卡;选皮肤({@link SkinPickerPanel})、改会话名
- * ({@link ConversationEditPanel})、邀请({@link InvitePanel})、分组({@link FolderEditPanel})。屏幕只认这一个面,暗幕、居中、
+ * ({@link ConversationEditPanel})、邀请({@link InvitePanel})。屏幕只认这一个面,暗幕、居中、
  * 出没动效({@link DialogBox})、事件转发都只写一份。
  *
  * <p>卡里的版式也只在这里定一份,照 Telegram 的对话框,各张卡只说自己有哪几行:

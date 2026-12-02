@@ -535,17 +535,6 @@ public final class ModLanguageData {
         public static final String STT_SILENT         = "numen.stt.silent";
         public static final String STT_FAILED         = "numen.stt.failed";
 
-        // 会话分组(左栏顶上那排标签,Telegram 的 Chat Folders)
-        public static final String FOLDER_ALL   = "numen.folder.all";
-        public static final String FOLDER_EMPTY = "numen.folder.empty";
-        public static final String FOLDER_NEW            = "numen.folder.new";
-        public static final String FOLDER_EDIT           = "numen.folder.edit";
-        public static final String FOLDER_DELETE         = "numen.folder.delete";
-        public static final String FOLDER_DELETE_TITLE   = "numen.folder.delete_title";
-        public static final String FOLDER_DELETE_WARNING = "numen.folder.delete_warning";
-        public static final String FOLDER_ADD_TO         = "numen.folder.add_to";
-        public static final String FOLDER_NAME           = "numen.folder.name";
-        public static final String FOLDER_CHATS          = "numen.folder.chats";
         // 面板里的对话框卡的标题
         public static final String EDIT_COMPANION_NAMED = "numen.edit.companion_named";
 
@@ -1405,16 +1394,6 @@ public final class ModLanguageData {
         adder.add(Keys.CONSENT_SECONDS,        "%ss");
         adder.add(Keys.LIST_SEPARATOR,         ", ");
         adder.add(Keys.PERMISSION_A_BLOCK,     "a block");
-        adder.add(Keys.FOLDER_ALL,   "All");
-        adder.add(Keys.FOLDER_EMPTY, "No chats in this folder");
-        adder.add(Keys.FOLDER_NEW,            "New folder");
-        adder.add(Keys.FOLDER_EDIT,           "Edit folder");
-        adder.add(Keys.FOLDER_DELETE,         "Delete folder");
-        adder.add(Keys.FOLDER_DELETE_TITLE,   "Delete folder \"%s\"?");
-        adder.add(Keys.FOLDER_DELETE_WARNING, "The chats in it won't be deleted");
-        adder.add(Keys.FOLDER_ADD_TO,         "Add to folder…");
-        adder.add(Keys.FOLDER_NAME,           "Folder name");
-        adder.add(Keys.FOLDER_CHATS,          "Chats in this folder");
         adder.add(Keys.EDIT_COMPANION_NAMED,   "Edit %s");
         adder.add(Keys.NOTICE_TIMER,           "⏱ %s: in %s s — %s");
         adder.add(Keys.NOTICE_CREATIVE_NEEDS_OP, "[Numen] Creative mode needs cheats or OP; set to Survival");
@@ -2295,16 +2274,6 @@ public final class ModLanguageData {
         adder.add(Keys.CONSENT_SECONDS,        "%s 秒");
         adder.add(Keys.LIST_SEPARATOR,         "、");
         adder.add(Keys.PERMISSION_A_BLOCK,     "方块");
-        adder.add(Keys.FOLDER_ALL,   "全部");
-        adder.add(Keys.FOLDER_EMPTY, "这个分组里还没有会话");
-        adder.add(Keys.FOLDER_NEW,            "新建分组");
-        adder.add(Keys.FOLDER_EDIT,           "编辑分组");
-        adder.add(Keys.FOLDER_DELETE,         "删除分组");
-        adder.add(Keys.FOLDER_DELETE_TITLE,   "删除分组「%s」?");
-        adder.add(Keys.FOLDER_DELETE_WARNING, "里面的会话不会被删除");
-        adder.add(Keys.FOLDER_ADD_TO,         "加入分组…");
-        adder.add(Keys.FOLDER_NAME,           "分组名");
-        adder.add(Keys.FOLDER_CHATS,          "包含的会话");
         adder.add(Keys.EDIT_COMPANION_NAMED,   "编辑 %s");
         adder.add(Keys.NOTICE_TIMER,           "⏱ %s:%s 秒后 —— %s");
         adder.add(Keys.NOTICE_CREATIVE_NEEDS_OP, "[Numen] 创造档需要作弊/OP 权限,已按生存");

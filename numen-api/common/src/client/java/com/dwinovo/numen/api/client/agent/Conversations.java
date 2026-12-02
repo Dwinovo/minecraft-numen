@@ -38,8 +38,6 @@ public final class Conversations {
     private final Map<String, String> drafts = new HashMap<>();
     /** 置顶的会话(Telegram 左栏置顶),按置顶的先后排在最上面。 */
     private final List<String> pinned = new ArrayList<>();
-    /** 会话分组(Telegram 的 Chat Folders):主人建的分组、选中哪个分组。 */
-    private final ChatFolders folders = new ChatFolders();
 
     private Conversations(Path prefsFile) {
         this.prefsFile = prefsFile;
@@ -94,7 +92,6 @@ public final class Conversations {
                 }
             }
         }
-        folders.read(root);
     }
 
     private void save() {
@@ -121,7 +118,6 @@ public final class Conversations {
             }
             root.add("drafts", o);
         }
-        folders.write(root);
         doc(prefsFile).write(root);
     }
 
@@ -149,54 +145,6 @@ public final class Conversations {
     public void togglePin(Conversation conv) {
         if (!pinned.remove(conv.id())) pinned.add(conv.id());
         save();
-    }
-
-    // ---- 分组 ----
-
-    /** 标签条上的分组,按显示顺序。 */
-    public List<String> folderIds() {
-        return folders.ids();
-    }
-
-    /** 左栏此刻按哪个分组筛。 */
-    public String folder() {
-        return folders.active();
-    }
-
-    /** 切到这个分组。只在变了时落盘。 */
-    public void selectFolder(String id) {
-        if (folders.select(id)) save();
-    }
-
-    /** 这个会话在不在这个分组里。 */
-    public boolean inFolder(String folderId, Conversation conv) {
-        return folders.includes(folderId, conv.id());
-    }
-
-    /** 主人建的那个分组;内置的是 null。 */
-    public ChatFolders.Folder customFolder(String id) {
-        return folders.get(id);
-    }
-
-    /** 建一个分组(起名、收哪些会话)。落盘。 */
-    public void createFolder(String name, List<String> conversationIds) {
-        folders.create(name, conversationIds);
-        save();
-    }
-
-    /** 改分组的名字和收哪些会话。落盘。 */
-    public void editFolder(String id, String name, List<String> conversationIds) {
-        if (folders.edit(id, name, conversationIds)) save();
-    }
-
-    /** 删分组;里面的会话不受影响。落盘。 */
-    public void deleteFolder(String id) {
-        if (folders.delete(id)) save();
-    }
-
-    /** 把这个会话放进分组,已经在里面就拿出来。落盘。 */
-    public void toggleInFolder(String folderId, Conversation conv) {
-        if (folders.toggle(folderId, conv.id())) save();
     }
 
     // ---- 草稿 ----
