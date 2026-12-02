@@ -615,13 +615,17 @@ public final class ChatView implements CenterView {
         return s.start() > 0 ? I18n.get(ModLanguageData.Keys.CHAT_PROCESS_SECS, ProcessLine.seconds(s.millis(now))) : "";
     }
 
-    /** 一次调用的一行:这个工具说这次调用读作什么;没有可说的(工具没登记,旧日志里的调用)才写工具名。 */
+    /**
+     * 一次调用的一行:这个工具说这次调用读作什么;没有可说的(工具没登记,旧日志里的调用)才写工具名。那一句里写给模型的身份
+     * (player@短码、group@短码)换成这位玩家认得的名字——名字每次现认,联系人晚一步到也跟得上。
+     */
     private String toolLine(LlmToolCall tc) {
-        return toolLines.computeIfAbsent(tc.id(), k -> {
+        String line = toolLines.computeIfAbsent(tc.id(), k -> {
             NumenTool tool = ToolRegistry.resolve(Minecraft.getInstance().getUser().getProfileId(), tc.name());
             String summary = NumenTool.summaryOf(tool, tc.arguments());
             return summary.isEmpty() ? ToolWords.label(tc.name()) : summary;
         });
+        return com.dwinovo.numen.api.sdk.EntityLabel.named(line, ContactLook::nameOf);
     }
 
     // ---- 招呼页 ----

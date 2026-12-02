@@ -168,9 +168,12 @@ public final class ContactTools {
                     .build();
         }
 
+        /** 对谁说了什么。 */
         @Override
         public String summary(JsonObject args) {
-            return Objects.requireNonNullElse(text(args, TO), "");
+            String to = text(args, TO);
+            String message = text(args, MESSAGE);
+            return to == null ? "" : message == null ? to : to + ": " + message.replaceAll("\\s+", " ").strip();
         }
 
         @Override

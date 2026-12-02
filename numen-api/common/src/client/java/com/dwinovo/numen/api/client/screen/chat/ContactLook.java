@@ -67,6 +67,35 @@ public final class ContactLook {
         return known == null || known.isBlank() ? I18n.get(Keys.CONTACTS_SOMEONE) : known;
     }
 
+    /**
+     * 写给模型的一个身份({@code player@短码}、{@code group@短码})在这位玩家读来叫什么:他看得到的群、他的同伴、聊天里的各方、
+     * 此刻在这个世界里的玩家;都对不上是 null。
+     */
+    public static String nameOf(String identity) {
+        ClientContacts contacts = com.dwinovo.numen.api.client.seat.ClientSeats.contacts();
+        List<Chat> chats = contacts == null ? List.of() : contacts.chats();
+        for (Chat chat : chats) {
+            if (chat.group() && com.dwinovo.numen.api.contact.Roster.groupId(chat.id()).equals(identity)) return title(chat);
+        }
+        for (NumenRoster.Entry mine : NumenRoster.instance().entries()) {
+            if (com.dwinovo.numen.api.sdk.EntityLabel.shown(mine.uuid(), null).equals(identity)) return mine.name();
+        }
+        for (Chat chat : chats) {
+            for (Who who : chat.members()) {
+                if (!who.name().isBlank() && com.dwinovo.numen.api.contact.Roster.id(who.party()).equals(identity)) return who.name();
+            }
+        }
+        var connection = Minecraft.getInstance().getConnection();
+        if (connection != null) {
+            for (var online : connection.getOnlinePlayers()) {
+                if (com.dwinovo.numen.api.sdk.EntityLabel.shown(online.getProfile().getId(), null).equals(identity)) {
+                    return online.getProfile().getName();
+                }
+            }
+        }
+        return null;
+    }
+
     /** 名字下面那一句身份。 */
     public static String caption(Who who) {
         if (!who.party().isCompanion()) return I18n.get(Keys.CONTACTS_KIND_PLAYER);

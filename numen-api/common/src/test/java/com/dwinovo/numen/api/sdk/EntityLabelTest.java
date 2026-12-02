@@ -32,6 +32,22 @@ class EntityLabelTest {
     }
 
     @Test
+    void whereAPersonReadsIdentitiesBecomeTheNamesTheReaderKnows() {
+        java.util.function.UnaryOperator<String> known = id -> switch (id) {
+            case "player@36532b" -> "Alex";
+            case "group@dfcac3" -> "Barn crew";
+            default -> null;
+        };
+
+        assertEquals("Alex: 42", EntityLabel.named("player@36532b: 42", known));
+        assertEquals("Sent to Alex.", EntityLabel.named("Sent to player@36532b (Alex).", known), "跟着的名字一并换掉");
+        assertEquals("Barn crew", EntityLabel.named("group@dfcac3", known));
+        assertEquals("Follow Alex past zombie@3f9a1c", EntityLabel.named("Follow player@36532b past zombie@3f9a1c", known),
+                "不认识的原样留着");
+        assertEquals("Mine the iron", EntityLabel.named("Mine the iron", known));
+    }
+
+    @Test
     void aShownPlayerReadsBackAsItsCodeAndName() {
         UUID steve = UUID.fromString("3f9a1c07-4b2e-4d11-9a55-0123456789ab");
 

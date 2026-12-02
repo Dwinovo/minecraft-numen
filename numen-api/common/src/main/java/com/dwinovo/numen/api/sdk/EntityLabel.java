@@ -62,6 +62,22 @@ public final class EntityLabel {
         return m == null || !m.matches() ? null : new ShownPlayer(m.group(1), m.group(2), m.group(3) == null ? "" : m.group(3));
     }
 
+    private static final Pattern WRITTEN = Pattern.compile("\\b(" + LABEL.pattern() + ")(?: \\([^)]*\\))?");
+
+    /**
+     * 给人看的地方用:身份是写给模型点名的,人读的是名字。一段文字里写着的每个身份(连同紧跟着的"(名字)")换成 {@code nameOf} 给的字;
+     * 它给 {@code null}(不认识)的原样留着。
+     */
+    public static String named(String text, java.util.function.UnaryOperator<String> nameOf) {
+        Matcher m = WRITTEN.matcher(text);
+        StringBuilder out = new StringBuilder();
+        while (m.find()) {
+            String name = nameOf.apply(m.group(1));
+            m.appendReplacement(out, Matcher.quoteReplacement(name == null ? m.group() : name));
+        }
+        return m.appendTail(out).toString();
+    }
+
     /** 这段文字符合身份的格式 {@code kind@6位十六进制};对不对得上某一只是 {@link #find} 的事。 */
     public static boolean valid(String text) {
         return LABEL.matcher(text).matches();

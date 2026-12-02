@@ -52,6 +52,14 @@ class ToolSummaryTest {
     }
 
     @Test
+    void aMessageReadsAsWhoItGoesToAndWhatItSays() {
+        assertEquals("player@36532b: On my way, five minutes.", summary(new ContactTools.SendMessage(),
+                "{\"to\":\"player@36532b\",\"message\":\"On my way,\\nfive minutes.\"}"));
+        assertEquals("group@dfcac3", summary(new ContactTools.ReadMessages(), "{\"contact\":\"group@dfcac3\"}"));
+        assertEquals("", summary(new ContactTools.SendMessage(), "{}"));
+    }
+
+    @Test
     void aNoteCallReadsAsItsCommandAndNote() {
         assertEquals("remember main-base", summary(new MemoryTool(), "{\"command\":\"remember\",\"name\":\"main-base\"}"));
         assertEquals("recall", summary(new MemoryTool(), "{\"command\":\"recall\"}"));
