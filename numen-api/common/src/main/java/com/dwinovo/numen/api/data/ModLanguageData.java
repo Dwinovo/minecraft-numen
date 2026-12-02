@@ -442,10 +442,11 @@ public final class ModLanguageData {
         public static final String SCHEDULE_DELETE_TITLE = "numen.schedule.delete_title";
         public static final String SCHEDULE_DELETE_WARNING = "numen.schedule.delete_warning";
         public static final String CHAT_SCHEDULED = "numen.chat.scheduled";
-        /** 她干活的过程那一行:干完了(有调用 / 只有思考)、一步用了几秒,点开一次调用看的两小段。 */
-        public static final String CHAT_PROCESS_STEPS = "numen.chat.process_steps";
+        /** 她干活的过程那一行:收了之后写"已思考"加用了多久(记录里没有时刻的只有"已思考"),时长不到一分钟写秒、过了写分秒;一步用了几秒也是那个秒。 */
         public static final String CHAT_PROCESS_THOUGHT = "numen.chat.process_thought";
+        public static final String CHAT_PROCESS_THOUGHT_FOR = "numen.chat.process_thought_for";
         public static final String CHAT_PROCESS_SECS = "numen.chat.process_secs";
+        public static final String CHAT_PROCESS_MINS = "numen.chat.process_mins";
         /** 整理过记忆重试之后服务商仍说上下文超长:回合失败的话。 */
         public static final String CAUSE_CONTEXT_OVERFLOW = "numen.cause.context_overflow";
 
@@ -860,6 +861,9 @@ public final class ModLanguageData {
         adder.add("numen.tool.Memory", "Memory");
         adder.add("numen.tool.AskUserQuestion", "Ask");
         adder.add("numen.tool.ApiSearch", "API");
+        adder.add("numen.tool.ListContacts", "Contacts");
+        adder.add("numen.tool.ReadMessages", "Read messages");
+        adder.add("numen.tool.SendMessage", "Message");
         adder.add(Keys.ACTIVITY_AWAITING_ANSWER, "waiting for an answer");
         adder.add(Keys.QUESTION_OTHER, "Other answer…");
         adder.add(Keys.QUESTION_CHAT, "Chat about this");
@@ -1557,9 +1561,10 @@ public final class ModLanguageData {
         adder.add(Keys.SCHEDULE_DELETE_TITLE, "Delete this schedule?");
         adder.add(Keys.SCHEDULE_DELETE_WARNING, "She stops hearing it; what she already heard stays in the chat.");
         adder.add(Keys.CHAT_SCHEDULED, "Scheduled");
-        adder.add(Keys.CHAT_PROCESS_STEPS, "%s steps");
         adder.add(Keys.CHAT_PROCESS_THOUGHT, "Thought");
+        adder.add(Keys.CHAT_PROCESS_THOUGHT_FOR, "Thought for %s");
         adder.add(Keys.CHAT_PROCESS_SECS, "%ss");
+        adder.add(Keys.CHAT_PROCESS_MINS, "%sm %ss");
         adder.add(Keys.CMD_COMPACT_STARTED, "Compacting memory…");
         adder.add(Keys.CMD_COMPACT_QUEUED, "Compacting is queued; it starts when she finishes this turn");
         adder.add(Keys.CMD_GOAL, "Long-term goal: she keeps at it turn after turn");
@@ -1745,6 +1750,9 @@ public final class ModLanguageData {
         adder.add("numen.tool.Memory", "记忆");
         adder.add("numen.tool.AskUserQuestion", "提问");
         adder.add("numen.tool.ApiSearch", "查接口");
+        adder.add("numen.tool.ListContacts", "看联系人");
+        adder.add("numen.tool.ReadMessages", "读消息");
+        adder.add("numen.tool.SendMessage", "发消息");
         adder.add(Keys.ACTIVITY_AWAITING_ANSWER, "等待回答");
         adder.add(Keys.QUESTION_OTHER, "其他回答…");
         adder.add(Keys.QUESTION_CHAT, "聊聊这个");
@@ -2441,9 +2449,10 @@ public final class ModLanguageData {
         adder.add(Keys.SCHEDULE_DELETE_TITLE, "删掉这条定时?");
         adder.add(Keys.SCHEDULE_DELETE_WARNING, "她不会再听到它;已经听到的还留在聊天里。");
         adder.add(Keys.CHAT_SCHEDULED, "定时");
-        adder.add(Keys.CHAT_PROCESS_STEPS, "%s 步");
-        adder.add(Keys.CHAT_PROCESS_THOUGHT, "思考过");
+        adder.add(Keys.CHAT_PROCESS_THOUGHT, "已思考");
+        adder.add(Keys.CHAT_PROCESS_THOUGHT_FOR, "已思考 %s");
         adder.add(Keys.CHAT_PROCESS_SECS, "%s 秒");
+        adder.add(Keys.CHAT_PROCESS_MINS, "%s 分 %s 秒");
         adder.add(Keys.CMD_COMPACT_STARTED, "开始整理记忆…");
         adder.add(Keys.CMD_COMPACT_QUEUED, "整理记忆已排上,她手上这轮完就走");
         adder.add(Keys.CMD_GOAL, "长期目标:她会一轮接一轮做下去");

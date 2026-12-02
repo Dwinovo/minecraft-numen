@@ -11,6 +11,7 @@ import com.dwinovo.numen.api.agent.provider.LlmToolCall;
 import com.dwinovo.numen.api.agent.tool.Asking;
 import com.dwinovo.numen.api.agent.tool.NumenTool;
 import com.dwinovo.numen.api.agent.tool.TodoTool;
+import com.dwinovo.numen.api.agent.tool.ToolLine;
 import com.dwinovo.numen.api.agent.tool.ToolRegistry;
 import com.dwinovo.numen.api.client.agent.CauseWords;
 import com.dwinovo.numen.api.client.agent.ClientCompanions;
@@ -588,21 +589,19 @@ public final class ChatView implements CenterView {
 
     /**
      * 收起那一行写什么。在想或在等模型:"思考中"、已用的时间;在跑一次调用:这次调用读作的那一句、已用的时间;
-     * 收了:只有一次调用就是那一句(不点开也看得出她做了什么),几次调用是"N 步",没有调用是"思考过",后面是整段用的时间;
-     * 最后一步失败是失败色。时间从这段过程开始({@code since}:她开始等模型的那一刻)算起,写成 分:秒。
+     * 收了:"已思考"加整段用了多久——她做了哪几步点开看,这一行不替哪一步说话;最后一步失败是失败色。
+     * 时间从这段过程开始({@code since}:她开始等模型的那一刻)算起;走着的写成 分:秒,定下来的写成一句时长。
      */
     private Transcript.Head head(long since, List<ProcessLine.Step> steps, long now) {
         ProcessLine.Step current = ProcessLine.current(steps);
-        String clock = since > 0 ? clock(ProcessLine.totalMillis(since, steps, now)) : "";
+        long total = ProcessLine.totalMillis(since, steps, now);
         if (current == null) {
-            List<ProcessLine.Step> calls = ProcessLine.calls(steps);
-            String lab = calls.isEmpty() ? I18n.get(ModLanguageData.Keys.CHAT_PROCESS_THOUGHT)
-                    : calls.size() == 1 ? toolLine(calls.get(0).call())
-                    : I18n.get(ModLanguageData.Keys.CHAT_PROCESS_STEPS, calls.size());
-            return new Transcript.Head(lab, false, clock, ProcessLine.lastFailed(steps));
+            String lab = since > 0 ? I18n.get(ModLanguageData.Keys.CHAT_PROCESS_THOUGHT_FOR, lasted(total))
+                    : I18n.get(ModLanguageData.Keys.CHAT_PROCESS_THOUGHT);
+            return new Transcript.Head(lab, false, "", ProcessLine.lastFailed(steps));
         }
         return new Transcript.Head((current.isCall() ? toolLine(current.call()) : I18n.get("numen.chat.reasoning_now")) + turnSource(),
-                true, clock, false);
+                true, since > 0 ? clock(total) : "", false);
     }
 
     /** 分:秒。 */
@@ -611,20 +610,27 @@ public final class ChatView implements CenterView {
         return secs / 60 + ":" + (secs % 60 < 10 ? "0" : "") + secs % 60;
     }
 
+    /** 一段时长读作一句:不到一分钟是几秒,过了是几分几秒;不到一秒的按一秒说("已思考 0 秒"不像话)。 */
+    private static String lasted(long ms) {
+        long secs = Math.max(1, ProcessLine.seconds(ms));
+        return secs < 60 ? I18n.get(ModLanguageData.Keys.CHAT_PROCESS_SECS, secs)
+                : I18n.get(ModLanguageData.Keys.CHAT_PROCESS_MINS, secs / 60, secs % 60);
+    }
+
     /** 一步右边写的秒数;记录里没有时刻的不写。 */
     private static String secsOf(ProcessLine.Step s, long now) {
         return s.start() > 0 ? I18n.get(ModLanguageData.Keys.CHAT_PROCESS_SECS, ProcessLine.seconds(s.millis(now))) : "";
     }
 
     /**
-     * 一次调用的一行:这个工具说这次调用读作什么;没有可说的(工具没登记,旧日志里的调用)才写工具名。那一句是写给模型的,
-     * 给人看的样子由当前的口径定({@link com.dwinovo.numen.api.client.chat.ChatDisplayMode#toolText})——每次现算,联系人晚一步到也跟得上。
+     * 一次调用的一行:工具的名字,后面跟这个工具说这次调用读作什么,和"她此刻在干什么"同一条读法({@link ToolLine});名字没有译文的
+     * (接进来的外部工具、旧日志里的调用)写工具名。那一句是写给模型的,给人看的样子由当前的口径定
+     * ({@link com.dwinovo.numen.api.client.chat.ChatDisplayMode#toolText})——每次现算,联系人晚一步到也跟得上。
      */
     private String toolLine(LlmToolCall tc) {
         String line = toolLines.computeIfAbsent(tc.id(), k -> {
             NumenTool tool = ToolRegistry.resolve(Minecraft.getInstance().getUser().getProfileId(), tc.name());
-            String summary = NumenTool.summaryOf(tool, tc.arguments());
-            return summary.isEmpty() ? ToolWords.label(tc.name()) : summary;
+            return ToolLine.of(ToolWords.label(tc.name()), NumenTool.summaryOf(tool, tc.arguments()));
         });
         return ChatDisplayModes.current().toolText(line);
     }

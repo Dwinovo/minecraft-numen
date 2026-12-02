@@ -1,6 +1,7 @@
 package com.dwinovo.numen.api.client.agent;
 
 import com.dwinovo.numen.api.agent.loop.LoopStatus;
+import com.dwinovo.numen.api.client.chat.ChatDisplayModes;
 import com.dwinovo.numen.api.mind.DoingText;
 import net.minecraft.client.resources.language.I18n;
 
@@ -13,6 +14,7 @@ public final class ActivityWords {
     private ActivityWords() {}
 
     public static String text(LoopStatus.Doing doing) {
-        return DoingText.of(doing, I18n::exists).getString();
+        // 工具那一句里写给模型的身份,给人看时读成名字(和面板里的步骤同一个口径)
+        return ChatDisplayModes.current().toolText(DoingText.of(doing, I18n::exists).getString());
     }
 }
