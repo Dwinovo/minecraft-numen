@@ -42,7 +42,7 @@ public final class RequestNotices {
             for (Request request : contacts.awaiting()) {
                 if (!told.contains(request.id())) {
                     NumenHudToasts.push(NumenToasts.Severity.INFO,
-                            I18n.get(Keys.CONTACTS_REQUEST_ARRIVED, RequestsView.title(contacts, request)));
+                            I18n.get(Keys.CONTACTS_REQUEST_ARRIVED, RequestsView.what(contacts, request)));
                 }
             }
         }

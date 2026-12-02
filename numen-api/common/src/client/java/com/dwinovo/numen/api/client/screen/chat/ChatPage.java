@@ -565,8 +565,10 @@ public final class ChatPage {
         }
         for (Request request : contacts.started()) {
             if (!room.id().equals(request.chat())) continue;
+            // 还没进来的:被邀请的人在等他自己点头,要带进来的同伴在等群主审批
             members.add(ProfilePane.Item.face(null, ContactLook.face(request.subject()), ContactLook.name(request.subject()),
-                    I18n.get(Keys.CONTACTS_INVITED)).withTone(ProfilePane.Tone.FAINT));
+                    I18n.get(request.code().equals("invite") ? Keys.CONTACTS_INVITED : Keys.CONTACTS_AWAITS_APPROVAL))
+                    .withTone(ProfilePane.Tone.FAINT));
         }
         members.add(ProfilePane.Item.icon(ITEM_INVITE, "plus", I18n.get(Keys.CONTACTS_INVITE), I18n.get(Keys.CONTACTS_INVITE_SUB),
                 ProfilePane.Tone.ADD));

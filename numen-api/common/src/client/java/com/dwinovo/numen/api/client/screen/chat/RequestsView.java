@@ -205,8 +205,8 @@ public final class RequestsView implements CenterView {
         };
     }
 
-    /** 这条申请问的那件事,读成一个短语:"已同意:…""已拒绝:…"后面接的就是它。 */
-    private static String what(ClientContacts contacts, Request request) {
+    /** 这条申请问的那件事,读成一个短语:"已同意:…""已拒绝:…""新申请:…"后面接的就是它。 */
+    public static String what(ClientContacts contacts, Request request) {
         if (request.code().equals("contacts") && Pair.of(request).me()) {
             return I18n.get(Keys.CONTACTS_REQ_CONTACT_ME_WHAT, ContactLook.name(Pair.of(request).other()));
         }

@@ -518,8 +518,10 @@ public final class ChatInputBar {
         if (quoteWho != null) {
             text = com.dwinovo.numen.api.agent.conversation.Quote.compose(quoteWho, quoteText, text);
         }
-        if (host.onSend(text) && quoteWho != null) {
-            cancelQuote();
+        // 送出去了:输入行清空、引用收起;没送出去的原样留着,宿主自己说明原因
+        if (host.onSend(text)) {
+            setText("");
+            if (quoteWho != null) cancelQuote();
         }
     }
 

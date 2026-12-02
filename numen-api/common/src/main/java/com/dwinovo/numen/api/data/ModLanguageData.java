@@ -337,6 +337,7 @@ public final class ModLanguageData {
         public static final String CONTACTS_REMOVE_WARNING = "numen.contacts.remove.warning";
         public static final String CONTACTS_MEMBERS_TITLE = "numen.contacts.members.title";
         public static final String CONTACTS_INVITED = "numen.contacts.invited";
+        public static final String CONTACTS_AWAITS_APPROVAL = "numen.contacts.awaits_approval";
         public static final String CONTACTS_INVITE = "numen.contacts.invite";
         public static final String CONTACTS_INVITE_SUB = "numen.contacts.invite.sub";
         public static final String CONTACTS_INVITE_TITLE = "numen.contacts.invite.title";
@@ -1025,6 +1026,7 @@ public final class ModLanguageData {
         adder.add(Keys.CONTACTS_REMOVE_WARNING, "The two can no longer message each other, and this chat goes away.");
         adder.add(Keys.CONTACTS_MEMBERS_TITLE, "Members");
         adder.add(Keys.CONTACTS_INVITED, "Invited");
+        adder.add(Keys.CONTACTS_AWAITS_APPROVAL, "Waiting for approval");
         adder.add(Keys.CONTACTS_INVITE, "Invite");
         adder.add(Keys.CONTACTS_INVITE_SUB, "A player");
         adder.add(Keys.CONTACTS_INVITE_TITLE, "Invite a player");
@@ -1908,6 +1910,7 @@ public final class ModLanguageData {
         adder.add(Keys.CONTACTS_REMOVE_WARNING, "双方不能再互发消息,这段聊天也会消失。");
         adder.add(Keys.CONTACTS_MEMBERS_TITLE, "成员");
         adder.add(Keys.CONTACTS_INVITED, "已邀请");
+        adder.add(Keys.CONTACTS_AWAITS_APPROVAL, "等群主同意");
         adder.add(Keys.CONTACTS_INVITE, "邀请");
         adder.add(Keys.CONTACTS_INVITE_SUB, "一位玩家");
         adder.add(Keys.CONTACTS_INVITE_TITLE, "邀请玩家");

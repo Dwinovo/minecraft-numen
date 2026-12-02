@@ -1338,7 +1338,6 @@ public final class NumenScreen extends Screen {
             showCommandReply(I18n.get(ModLanguageData.Keys.CHAT_BRAIN_DETACHED, name()));
             return false;
         }
-        if (inputBar != null) inputBar.setText("");
         chatView.pinToBottom();
         return true;
     }
