@@ -571,7 +571,8 @@ public final class ChatView implements CenterView {
         for (ProcessLine.Step s : steps) {
             if (s.awaiting()) continue;
             rows.add(s.isCall()
-                    ? new Transcript.Step(s.call().id(), true, toolLine(s.call()), secsOf(s, now), s.running(), s.failed(), s.receipt())
+                    ? new Transcript.Step(s.call().id(), true, toolLine(s.call()), secsOf(s, now), s.running(), s.failed(),
+                            s.receipt() == null ? null : ChatDisplayModes.current().toolText(s.receipt()))
                     : new Transcript.Step(null, false, s.thought().stripTrailing(), secsOf(s, now), s.running(), false, null));
         }
         // 标识按"她、接在第几条记录后面"认:从等模型到第一步落库是同一块,开合与过渡都不断
@@ -616,8 +617,8 @@ public final class ChatView implements CenterView {
     }
 
     /**
-     * 一次调用的一行:这个工具说这次调用读作什么;没有可说的(工具没登记,旧日志里的调用)才写工具名。那一句里写给模型的身份
-     * (player@短码、group@短码)换成这位玩家认得的名字——名字每次现认,联系人晚一步到也跟得上。
+     * 一次调用的一行:这个工具说这次调用读作什么;没有可说的(工具没登记,旧日志里的调用)才写工具名。那一句是写给模型的,
+     * 给人看的样子由当前的口径定({@link com.dwinovo.numen.api.client.chat.ChatDisplayMode#toolText})——每次现算,联系人晚一步到也跟得上。
      */
     private String toolLine(LlmToolCall tc) {
         String line = toolLines.computeIfAbsent(tc.id(), k -> {
@@ -625,7 +626,7 @@ public final class ChatView implements CenterView {
             String summary = NumenTool.summaryOf(tool, tc.arguments());
             return summary.isEmpty() ? ToolWords.label(tc.name()) : summary;
         });
-        return com.dwinovo.numen.api.sdk.EntityLabel.named(line, ContactLook::nameOf);
+        return ChatDisplayModes.current().toolText(line);
     }
 
     // ---- 招呼页 ----

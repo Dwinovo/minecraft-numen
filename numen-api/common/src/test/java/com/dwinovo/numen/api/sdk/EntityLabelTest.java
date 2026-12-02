@@ -42,8 +42,10 @@ class EntityLabelTest {
         assertEquals("Alex: 42", EntityLabel.named("player@36532b: 42", known));
         assertEquals("Sent to Alex.", EntityLabel.named("Sent to player@36532b (Alex).", known), "跟着的名字一并换掉");
         assertEquals("Barn crew", EntityLabel.named("group@dfcac3", known));
-        assertEquals("Follow Alex past zombie@3f9a1c", EntityLabel.named("Follow player@36532b past zombie@3f9a1c", known),
-                "不认识的原样留着");
+        assertEquals("Follow Alex past zombie", EntityLabel.named("Follow player@36532b past zombie@3f9a1c", known),
+                "读的人不认得、文字里也没带名字的,只留种类");
+        assertEquals("Buddy bit touhou_little_maid.maid", EntityLabel.named(
+                "wolf@0b0b0b (Buddy) bit touhou_little_maid.maid@0a1b2c", known), "读的人不认得的,用文字里带着的名字");
         assertEquals("Mine the iron", EntityLabel.named("Mine the iron", known));
     }
 
