@@ -111,7 +111,7 @@ public final class RuntimeState {
         // 插件身体上的片段(bodyStateXml)和背包、状态效果一样是"此刻的她",会变,所以不能进字节级稳定的系统提示。
         // 身体快照每次请求只取一份:各栏读的是同一刻的她,四周(nearby)也是这一刻现看的
         BodySnapshot snapshot = body.get();
-        String content = nowXml() + ownerXml() + currentTaskXml() + inventoryXml(snapshot) + effectsXml(snapshot) + ridingXml(snapshot)
+        String content = nowXml() + selfXml() + ownerXml() + currentTaskXml() + inventoryXml(snapshot) + effectsXml(snapshot) + ridingXml(snapshot)
                 + bodyStateXml(snapshot) + nearbyXml(snapshot);
         String xml = content.isEmpty() ? "" : "<runtime_state>" + content + "</runtime_state>";
         // 原样打出来。"她看到的世界"平时完全不可见,于是"她怎么会这么说"只能靠猜——
@@ -129,6 +129,15 @@ public final class RuntimeState {
      */
     private String nowXml() {
         return "<now" + EventClock.stamp(dayTime.getAsLong()) + "/>";
+    }
+
+    /**
+     * 她自己是谁:身份与名字。别人喊她(聊天里的 @名字、公屏上的话)、事件里提到她,用的都是这个名字,聊天里的 {@code you} 指的也是她;
+     * 不告诉她,她认不出说的是自己。名字主人可以改,所以每次现写,不进系统提示。身体没加载时没有这一行。
+     */
+    private String selfXml() {
+        NumenPlayer body = her.get();
+        return body == null ? "" : "<you>" + text(com.dwinovo.numen.api.sdk.EntityLabel.shown(body)) + "</you>";
     }
 
     /**

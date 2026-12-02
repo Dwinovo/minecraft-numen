@@ -111,8 +111,9 @@ public class BrainGameTests {
             helper.assertTrue(mind.asked.get(1).messages().stream().anyMatch(m -> m instanceof ConvoState.Msg.Tool),
                     "the second request did not carry the receipt");
             helper.assertTrue(mind.asked.get(0).messages().stream().anyMatch(m -> m instanceof ConvoState.Msg.User u
-                            && u.content().startsWith("<runtime_state>")),
-                    "the request did not carry the state the server gave at the start of the run");
+                            && u.content().startsWith("<runtime_state>")
+                            && u.content().contains("<you>" + com.dwinovo.numen.api.sdk.EntityLabel.shown(her) + "</you>")),
+                    "the request did not carry the state the server gave at the start of the run, with who she is");
             brain.close();
             CompanionFactory.despawn(helper.getLevel().getServer(), her);
         });
