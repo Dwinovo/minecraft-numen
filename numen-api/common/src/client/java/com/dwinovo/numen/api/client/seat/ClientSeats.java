@@ -84,7 +84,17 @@ public final class ClientSeats {
                         return true;
                     }
                 }, (companion, id, decision, note) ->
-                NumenNetwork.sendToServer(new ConsentReplyPayload(companion, id, decision, note))));
+                NumenNetwork.sendToServer(new ConsentReplyPayload(companion, id, decision, note)),
+                who -> playerName(game, who)));
+    }
+
+    /** 一位玩家给人看的名字:这台电脑上的玩家自己,或此刻在这个世界的玩家表里的;都不是就是空串。 */
+    private static String playerName(Minecraft game, UUID who) {
+        if (who.equals(game.getUser().getProfileId())) {
+            return game.getUser().getName();
+        }
+        var listed = game.getConnection() == null ? null : game.getConnection().getPlayerInfo(who);
+        return listed == null ? "" : listed.getProfile().getName();
     }
 
     /** 主人名下此刻在世界里的同伴:名册上没有被留在外面的。 */

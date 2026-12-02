@@ -32,6 +32,8 @@ public final class ClientServices {
     private final ClientMcp mcp;
     private final ConsentVenues venues;
     private final ClientMachine.Connection live;
+    /** 一位玩家给人看的名字,游戏这一侧给的;不知道是空串。 */
+    private final java.util.function.Function<UUID, String> names;
     private McpMode external;
 
     /**
@@ -41,9 +43,10 @@ public final class ClientServices {
      * @param roster  主人名下此刻在世界里的同伴
      * @param actions 召唤与遣散
      * @param answers 征询的答复怎么发回服务端
+     * @param names   一位玩家给人看的名字(这台电脑上的玩家自己、此刻在这个世界里的玩家);不知道是空串
      */
     public record Game(BooleanSupplier onMain, Supplier<List<ExternalHands.Companion>> roster, LoopHands.Actions actions,
-                       ConsentVenues.Answers answers) {}
+                       ConsentVenues.Answers answers, java.util.function.Function<UUID, String> names) {}
 
     /**
      * @param player  这台电脑上的玩家
@@ -60,6 +63,7 @@ public final class ClientServices {
         this.mcp.reconcile();
         this.venues = new ConsentVenues(game.answers());
         this.brains = new ClientBrains(seat, main, companion -> brain(seat, companion));
+        this.names = game.names();
         LoopHands hands = new LoopHands(brains, main, game.onMain(), mcp, game.roster(), game.actions(), venues);
         this.external = new McpMode(new Home(machine.root().resolve("mcp"), machine.home().io()), player, hands, venues,
                 Services.platform().modVersion(Constants.MOD_ID));
@@ -95,7 +99,7 @@ public final class ClientServices {
                     return persona == null ? null : persona.text();
                 },
                 machine::library,
-                who -> who.equals(player) ? "" : who.toString(),
+                names,
                 Services.platform().modVersion(Constants.MOD_ID)));
     }
 
