@@ -13,7 +13,6 @@ import com.dwinovo.numen.api.client.ui.richtext.Doc;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 import java.util.function.Supplier;
 
 /**
@@ -235,13 +234,6 @@ public final class Transcript {
     private int anchorOffset;
     private int anchorCount;
 
-    /** 对话内搜索:小写的查询词,null = 没在搜。 */
-    private String query;
-    private final List<Integer> matchBlocks = new ArrayList<>();
-    private final List<Integer> matchOffsets = new ArrayList<>();
-    /** 停在第几个命中上,从最新那个数起;-1 = 还没跳。 */
-    private int matchAt = -1;
-    private boolean jumpPending;
     /** 刚跳到的那一块闪一下:哪一块、什么时候开始闪。 */
     private int flashIndex = -1;
     private long flashAt;
@@ -307,37 +299,6 @@ public final class Transcript {
     private void stayPut() {
         pinBottom = false;
         scrollTarget = Math.round(scrollPos);
-    }
-
-    // ---- 对话内搜索 ----
-
-    /** 换查询词;空 = 不搜了。 */
-    public void search(String q) {
-        query = q == null || q.isBlank() ? null : q.strip().toLowerCase(Locale.ROOT);
-        matchAt = -1;
-        jumpPending = query != null;
-    }
-
-    public int matchCount() {
-        return matchOffsets.size();
-    }
-
-    /** 停在第几个命中上(从最新数起,0 起);-1 = 还没跳。 */
-    public int matchAt() {
-        return matchAt;
-    }
-
-    /** 跳到下一个命中:{@code +1} 往旧的,{@code -1} 往新的;命中的那条停在对话流上三分之一处。 */
-    public void jumpMatch(int dir) {
-        int n = matchOffsets.size();
-        if (n == 0) return;
-        matchAt = clamp(matchAt + dir, 0, n - 1);
-        scrollToOffset(matchOffsets.get(n - 1 - matchAt));
-    }
-
-    private boolean matches(Placed p) {
-        return query != null && p instanceof BubbleBlock.Box b && b.b.raw() != null
-                && b.b.raw().toLowerCase(Locale.ROOT).contains(query);
     }
 
     /** 内容里离顶 {@code off} 的那一处停到对话流上三分之一处。 */
@@ -499,25 +460,6 @@ public final class Transcript {
         }
         scrollPos = Anim.approach(scrollPos, scrollTarget, SCROLL_RATE, dt);
 
-        // 搜索命中:先过一遍记下是哪几块、在哪;刚换了词就跳到最新那个
-        matchBlocks.clear();
-        matchOffsets.clear();
-        if (query != null) {
-            int off = topInset;
-            for (int i = 0; i < placed.size(); i++) {
-                if (matches(placed.get(i))) {
-                    matchBlocks.add(i);
-                    matchOffsets.add(off);
-                }
-                off += placed.get(i).height + gapAfter(i);
-            }
-            if (matchAt >= matchBlocks.size()) matchAt = matchBlocks.size() - 1;
-            if (jumpPending && !matchBlocks.isEmpty()) {
-                jumpPending = false;
-                jumpMatch(1);
-            }
-        }
-        int current = matchAt >= 0 ? matchBlocks.get(matchBlocks.size() - 1 - matchAt) : -1;
         f.pushClip(x, y, w, h);   // 露在对话区外面的那一截不接指针
         int cy = y + topInset - Math.round(scrollPos);
         anchorIndex = -1;
@@ -531,10 +473,6 @@ public final class Transcript {
             if (cy + b.height > y && cy < y + h && drawBlock(f, m, lane, b, i, cy) && b instanceof BubbleBlock.Box bubble) {
                 drawn.add(bubble);
                 drawnIndex.add(i);
-                if (i == current) {
-                    // 停在的那个命中:气泡外描一圈强调色
-                    outline(s, bubble.x - 1, bubble.y - 1, bubble.w + 2, bubble.h + 2, pal.accent());
-                }
                 long since = now - flashAt;
                 if (i == flashIndex && since < FLASH_MS) {
                     // 刚跳到的那句:盖一层强调色,先亮后退
@@ -564,13 +502,6 @@ public final class Transcript {
             int a = Math.round(0x80 * barShown);
             s.fillRect(barX(), thumbY(), Lane.SB_W, thumbH(), (a << 24) | (pal.text2() & 0xFFFFFF));
         }
-    }
-
-    private static void outline(IDrawSurface s, int x, int y, int w, int h, int argb) {
-        s.fillRect(x, y, w, 1, argb);
-        s.fillRect(x, y + h - 1, w, 1, argb);
-        s.fillRect(x, y, 1, h, argb);
-        s.fillRect(x + w - 1, y, 1, h, argb);
     }
 
     /**

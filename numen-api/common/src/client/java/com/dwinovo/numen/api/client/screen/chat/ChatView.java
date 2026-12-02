@@ -179,23 +179,6 @@ public final class ChatView implements CenterView {
         part.pinToBottom();
     }
 
-    /** 对话里搜:换查询词;空 = 不搜了。 */
-    public void search(String q) {
-        part.search(q);
-    }
-
-    public int matchCount() {
-        return part.matchCount();
-    }
-
-    public int matchAt() {
-        return part.matchAt();
-    }
-
-    public void jumpMatch(int dir) {
-        part.jumpMatch(dir);
-    }
-
     /** 卡片输入框在接字:宿主把键盘交给 {@link #cardKey}、{@link #cardChar}。 */
     public boolean cardTyping() {
         return part.cards().typing();
