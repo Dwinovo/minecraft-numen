@@ -130,7 +130,9 @@ class ContactToolsTest {
                 + "Only your owner adds contacts and puts you in groups.", new ContactTools.ListContacts().description());
         assertEquals("Sends one message to a contact or a group. This is the only way your words reach anyone but your owner. "
                 + "In a group, write @Name to address a member; a companion only wakes when addressed. Say it once and in "
-                + "full; the reply, if any, arrives later as a message.", new ContactTools.SendMessage().description());
+                + "full. A reply may not come right away: when it does it reaches you as a new message (in a group, a "
+                + "companion's reply only if it addresses you; otherwise it waits among your unread messages), so after "
+                + "sending there is nothing to wait for or re-read.", new ContactTools.SendMessage().description());
         assertEquals("Reads messages of one contact or group. Without \"before\" it returns what you have not read yet and "
                 + "marks it read. Messages that woke you were already shown to you; use this for a chat that ListContacts or "
                 + "the unread note says has more.", new ContactTools.ReadMessages().description());
