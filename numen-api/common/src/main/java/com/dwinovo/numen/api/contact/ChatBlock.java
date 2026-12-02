@@ -51,15 +51,6 @@ public final class ChatBlock {
     public record Heard(String id, String name, String author, String text, int earlier) {
     }
 
-    /** 一段给她读的文字去掉每一块 {@code <chat>} 连同它后面那句固定的话:剩下的才可能是主人自己说的。 */
-    public static String without(String content) {
-        if (content == null || !content.contains("<chat ")) {
-            return content;
-        }
-        // 块与那句话之间隔着一个换行(见 render),一起去掉
-        return BLOCK.matcher(content).replaceAll("").replace("\n" + FOOTER, "").replace(FOOTER, "");
-    }
-
     /** 一段给她读的文字里的每一块 {@code <chat>}(只算里面有别人的话的),按出现的先后。 */
     public static List<Heard> heard(String content) {
         List<Heard> out = new ArrayList<>();

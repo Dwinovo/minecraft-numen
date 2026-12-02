@@ -155,8 +155,6 @@ class ContactsTest {
         assertEquals(List.of(new ChatBlock.Heard("player@c4c4c4", "Momo", "Momo", "Found <diamonds>", 0)),
                 ChatBlock.heard(unfolded.text()));
         assertEquals(List.of(), ChatBlock.heard("<query>hello</query>"));
-        // 给面板算"主人自己说了什么"时,这一块连同它后面那句固定的话整个不算
-        assertEquals("<query>hello</query>", ChatBlock.without("<query>hello</query>" + unfolded.text()));
     }
 
     @ParameterizedTest

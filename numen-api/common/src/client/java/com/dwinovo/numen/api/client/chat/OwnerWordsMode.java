@@ -5,24 +5,19 @@ import com.dwinovo.numen.api.agent.llm.QueryMarkup;
 /**
  * 看<b>对话</b>:主人和她说过的话,别的都不是这一份的内容。
  * <ul>
- *   <li><b>主人消息</b>:只取 {@code <query>} 里的原话。未打标的旧消息剥掉注入块
- *       ({@code <persona-change>}/{@code <event>})后展示,纯注入的显示为空
- *       (调用方跳过);</li>
- *   <li><b>同伴消息</b>:折叠段落空行(模型的排版习惯,面板寸土寸金)。</li>
+ *   <li><b>主人消息</b>:只取 {@code <query>} 里的原话。标记外面的都是系统添给模型读的(事件、她的联系人说的话、
+ *       记忆索引、各种提示),一个字都不算;整条没有标记的显示为空(调用方跳过);</li>
+ *   <li><b>同伴消息</b>:原样,只去掉首尾空白。</li>
  * </ul>
  *
- * <p>剥记号不是这份视图的目的,是它的后果——协议记号本来就不属于"他俩的对话"。
- * 要看那些东西,换 {@link RawMessageMode}。
+ * <p>要看标记外面那些东西,换 {@link RawMessageMode}。
  */
 public final class OwnerWordsMode implements ChatDisplayMode {
 
     @Override
     public String userText(String raw) {
-        if (raw == null) return "";
         // <query> 怎么认只有一处(QueryMarkup.queries):面板、归并都从那里取,别各写一份正则
-        java.util.List<String> queries = QueryMarkup.queries(raw);
-        if (!queries.isEmpty()) return String.join("\n", queries).strip();
-        return stripInjectedDirectives(raw);   // legacy / untagged owner message
+        return String.join("\n", QueryMarkup.queries(raw)).strip();
     }
 
     @Override
@@ -30,25 +25,5 @@ public final class OwnerWordsMode implements ChatDisplayMode {
         if (raw == null) return "";
         // 空行留着:对话面板靠它认出 Markdown 的块(段落、代码块、列表);要折空行的地方自己折。
         return raw.strip();
-    }
-
-    /**
-     * Strip numen-injected directive blocks ({@code <persona-change>…</persona-change>},
-     * {@code <event …>…</event>}, the {@code <chat>} blocks of what her contacts said) from a user message so only the
-     * owner's own words show in chat.
-     * The full message (directives included) is still what the LLM receives — display-only.
-     */
-    private static String stripInjectedDirectives(String s) {
-        // <events> 是事件的分组包装(EventQueue.drain 发的),必须单独剥、且排在剥单条 <event>
-        // 之前。别指望 <event\b 顺手带走它——"events" 在 t 与 s 之间没有词边界,那条规则
-        // 漏掉整个包装,面板上就剩下字面的 <events></events> 两行(主人会以为在发空事件)。
-        String out = com.dwinovo.numen.api.contact.ChatBlock.without(s).replaceAll("(?s)<events>.*?</events>", "")
-                .replaceAll("(?s)<persona-change>.*?</persona-change>", "")
-                .replaceAll("(?s)<event\\b[^>]*>.*?</event>", "")
-                .replaceAll("(?s)<event\\b[^>]*/>", "")
-                .replaceAll("(?s)<env>.*?</env>", "")
-                .replaceAll("(?s)<current_task>.*?</current_task>", "")
-                .replaceAll("(?s)<memory\b[^>]*>.*?</memory>", "");
-        return out.replaceAll("\\n\\s*\\n+", "\n").strip();
     }
 }

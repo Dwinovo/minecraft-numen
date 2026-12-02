@@ -11,18 +11,10 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * 队列<b>发</b>什么记号,面板就得<b>剥</b>掉什么记号。
+ * 面板上"主人说的话"只是 {@code <query>} 标记里的那些:队列倒出来的别的东西(事件、附带的正文、插在前头的提示、
+ * 联系人说的话)一个字都不漏到面板上。
  *
- * <h2>为什么把这两边绑在一条测试里</h2>
- * 它们住在两个模块、各写各的:{@link EventQueue#render} 拼协议记号,
- * {@link OwnerWordsMode} 用一串正则把记号剥掉只留主人的原话。
- * 加一个新标签只改一边,另一边不会报错——只会在面板上漏出半截尖括号。
- *
- * <p>真发生过:给事件加了 {@code <events>} 分组包装,而剥的那条规则是
- * {@code <event\b}——"events" 在 t 与 s 之间没有词边界,整个包装漏掉了,
- * 主人看到的是字面的 {@code <events></events>} 两行,还以为模组在发空事件。
- *
- * <p>所以这里不手写样本,<b>直接拿队列真实倒出来的东西喂给过滤器</b>。
+ * <p>这里不手写样本,<b>直接拿队列真实倒出来的东西喂给过滤器</b>。
  */
 class InjectedMarkupIsStrippedTest {
 
@@ -89,6 +81,17 @@ class InjectedMarkupIsStrippedTest {
 
         assertEquals("好", shown);
         assertTrue(shown.indexOf('<') < 0 && shown.indexOf('>') < 0, shown);
+    }
+
+    /** 插在一条消息前头的提示、联系人说的那一块,都是系统添给她读的,不是主人说的。 */
+    @Test
+    void whatTheSystemPutsAroundAMessageIsNotTheOwnerSpeaking() {
+        String message = "1 contact has unread messages; ListContacts shows which.\n"
+                + "<chat id=\"player@c4c4c4\" name=\"Momo\">\n[player@c4c4c4 (Momo), a companion] hi\n</chat>\n"
+                + com.dwinovo.numen.api.contact.ChatBlock.FOOTER;
+
+        assertEquals("", new OwnerWordsMode().userText(message));
+        assertEquals("好", new OwnerWordsMode().userText(message + "\n<query>好</query>"));
     }
 
     @Test
