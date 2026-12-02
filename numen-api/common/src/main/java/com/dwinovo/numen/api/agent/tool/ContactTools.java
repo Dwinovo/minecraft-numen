@@ -148,11 +148,8 @@ public final class ContactTools {
 
         @Override
         public String description() {
-            return "Sends one message to a contact or a group. This is the only way your words reach anyone but your owner. "
-                    + "In a group, write @Name to address a member; a companion only wakes when addressed. Say it once and in "
-                    + "full. A reply may not come right away: when it does it reaches you as a new message (in a group, a "
-                    + "companion's reply only if it addresses you; otherwise it waits among your unread messages), so after "
-                    + "sending there is nothing to wait for or re-read.";
+            return "Sends one message to a contact or a group: the only way your words reach anyone but your owner. "
+                    + "In a group, @Name addresses a member. Say it once and in full.";
         }
 
         /** 发出去的话收不回,再发一次就是再说一遍;对方是别人,不只是她自己的簿子。 */

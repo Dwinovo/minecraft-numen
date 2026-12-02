@@ -128,11 +128,8 @@ class ContactToolsTest {
         assertEquals("Lists your contacts: the people, companions and groups you can exchange messages with, and how many "
                 + "unread messages each has. Your owner is not a contact: what you say directly already reaches your owner. "
                 + "Only your owner adds contacts and puts you in groups.", new ContactTools.ListContacts().description());
-        assertEquals("Sends one message to a contact or a group. This is the only way your words reach anyone but your owner. "
-                + "In a group, write @Name to address a member; a companion only wakes when addressed. Say it once and in "
-                + "full. A reply may not come right away: when it does it reaches you as a new message (in a group, a "
-                + "companion's reply only if it addresses you; otherwise it waits among your unread messages), so after "
-                + "sending there is nothing to wait for or re-read.", new ContactTools.SendMessage().description());
+        assertEquals("Sends one message to a contact or a group: the only way your words reach anyone but your owner. "
+                + "In a group, @Name addresses a member. Say it once and in full.", new ContactTools.SendMessage().description());
         assertEquals("Reads messages of one contact or group. Without \"before\" it returns what you have not read yet and "
                 + "marks it read. Messages that woke you were already shown to you; use this for a chat that ListContacts or "
                 + "the unread note says has more.", new ContactTools.ReadMessages().description());
