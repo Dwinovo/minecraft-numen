@@ -456,8 +456,8 @@ public class CombatGameTests {
     }
 
     /**
-     * 附近栏逐个列出和她有关系的(盯着她的、她名下的)、敌对的,先后是有关系的在前、敌对的在后;锁定了她的注明;其余按种类计数,
-     * 不逐个列。请求里每次现取,她四周什么样它就什么样。
+     * 附近栏逐个列出和她有关系的(盯着她的、她名下的)、敌对的、叫得出名字或有主的,先后照这个次序;锁定了她的注明,有主的写是谁的,
+     * 起了名字的带着名字;其余按种类计数,不逐个列。请求里每次现取,她四周什么样它就什么样。
      */
     @GameTest(template = "floor16", timeoutTicks = 100, batch = "numen_combat")
     public static void nearby_lists_what_matters_and_counts_the_rest(GameTestHelper helper) {
@@ -472,6 +472,11 @@ public class CombatGameTests {
         wolf.setNoAi(true);
         wolf.tame(companion);
         level.addFreshEntity(wolf);
+        // 她主人的狗,起了名字:不是她的、不敌对,叫得出名字又有主,所以逐个列出
+        var buddy = InteractGameTests.wolfAt(helper, new BlockPos(8, 2, 4));
+        buddy.setTame(true, true);
+        buddy.setOwnerUUID(companion.getOwnerUuid());
+        buddy.setCustomName(net.minecraft.network.chat.Component.literal("Buddy"));
         for (int i = 0; i < 5; i++) {
             var cow = EntityType.COW.create(level);
             BlockPos at = helper.absolutePos(new BlockPos(2 + i, 2, 2));
@@ -495,7 +500,13 @@ public class CombatGameTests {
             helper.assertTrue(nearby.contains(hunterId + " 20/20 HP, 3 blocks east, targeting you"),
                     "the mob after her is not listed as such: " + nearby);
             String wolfLine = nearby.lines().filter(line -> line.startsWith(wolfId)).findFirst().orElse("");
-            helper.assertTrue(wolfLine.endsWith(" HP, 2 blocks west"), "her wolf is not listed plain: " + nearby);
+            helper.assertTrue(wolfLine.endsWith(" HP, 2 blocks west, owned by you"), "her wolf is not listed as hers: " + nearby);
+            String buddyLine = nearby.lines().filter(line -> line.startsWith(
+                    com.dwinovo.numen.api.sdk.EntityLabel.of(buddy) + " (Buddy) ")).findFirst().orElse("");
+            helper.assertTrue(buddyLine.endsWith(" HP, 4 blocks north, owned by your owner"),
+                    "her owner's named dog is not listed with its name and whose it is: " + nearby);
+            helper.assertTrue(nearby.indexOf(idleId) < nearby.indexOf(com.dwinovo.numen.api.sdk.EntityLabel.of(buddy)),
+                    "the named one does not come after the hostile ones: " + nearby);
             helper.assertTrue(nearby.contains(idleId + " 20/20 HP, 5 blocks south\n"),
                     "the idle hostile is not listed plain: " + nearby);
             helper.assertTrue(nearby.indexOf(wolfId) < nearby.indexOf(hunterId) && nearby.indexOf(hunterId) < nearby.indexOf(idleId),
@@ -505,6 +516,7 @@ public class CombatGameTests {
             hunter.discard();
             idle.discard();
             wolf.discard();
+            buddy.discard();
             CompanionFactory.despawn(level.getServer(), companion);
         });
     }

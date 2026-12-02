@@ -16,7 +16,6 @@ import com.dwinovo.numen.api.sdk.Call;
 import com.dwinovo.numen.api.sdk.CellOrEntity;
 import com.dwinovo.numen.api.sdk.Doc;
 import com.dwinovo.numen.api.sdk.EntityInfo;
-import com.dwinovo.numen.api.sdk.EntityLabel;
 import com.dwinovo.numen.api.sdk.EntityRef;
 import com.dwinovo.numen.api.sdk.Example;
 import com.dwinovo.numen.api.sdk.Flatten;
@@ -51,7 +50,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
-import java.util.UUID;
 
 /**
  * {@code minecraft.scan}:看她周围——脚下一圈的地形图、某几种方块在哪、附近有谁、一格方块是什么、一只实体是什么、看不看得见一处。
@@ -189,7 +187,7 @@ public final class ScanApi {
                 : Optional.empty();
         return EntityInfo.of(e).seen(Optional.of(kindOf(e).name().toLowerCase(java.util.Locale.ROOT)),
                 Optional.of(Math.round(self.distanceTo(e) * 10.0) / 10.0), hp, maxHp,
-                Optional.ofNullable(ownerOf(e, self)));
+                Optional.ofNullable(Owners.toldTo(self, e)));
     }
 
     /** 交给脚本的那一行:掉落物在实体的那些字段之外带上它是什么、几个、多久之后能捡,别的就是 {@code info}。 */
@@ -211,24 +209,6 @@ public final class ScanApi {
             return Kind.HOSTILE;
         }
         return e instanceof ItemEntity ? Kind.ITEM : Kind.PASSIVE;
-    }
-
-    /**
-     * 这只是谁的:{@code you}(她自己的)、{@code your owner}(她主人的)、别的玩家的名字,名字查不到就是 UUID;没有主人为 null。
-     * 主人和权限层问的是同一处({@link Owners#of})。几个回答者说的不是同一个人时只说一个:别的玩家先于她的主人,主人先于她自己。
-     */
-    private static String ownerOf(Entity e, NumenPlayer self) {
-        String said = null;
-        for (UUID owner : Owners.of(e)) {
-            if (owner.equals(self.getUUID())) {
-                said = said == null ? "you" : said;
-            } else if (self.isOwnedByPlayer(owner)) {
-                said = "your owner";
-            } else {
-                return EntityLabel.shown(owner, NumenPlayer.playerName(self.getServer(), owner));
-            }
-        }
-        return said;
     }
 
     // ---- entity ----

@@ -195,8 +195,8 @@ public class PerceptionGameTests {
     }
 
     /**
-     * 列出的狼标出是谁的:她自己驯服的是 {@code you},她主人的是 {@code your owner},别的玩家的(名字查不到)是 UUID,
-     * 野狼不写。
+     * 列出的狼标出是谁的:她自己驯服的是 {@code you},她主人的是 {@code your owner},别的玩家的(名字查不到)是他的身份,
+     * 野狼不写。起了名字的带着名字,没起的不带。
      */
     @GameTest(template = "floor16", timeoutTicks = 200, batch = "numen_perception")
     public static void scan_entities_says_whose_each_wolf_is(GameTestHelper helper) {
@@ -206,6 +206,7 @@ public class PerceptionGameTests {
         var owners = InteractGameTests.wolfAt(helper, new BlockPos(3, 2, 6));
         owners.setTame(true, true);
         owners.setOwnerUUID(companion.getOwnerUuid());
+        owners.setCustomName(net.minecraft.network.chat.Component.literal("Buddy"));
         var strangers = InteractGameTests.wolfAt(helper, new BlockPos(6, 2, 6));
         java.util.UUID stranger = java.util.UUID.randomUUID();
         strangers.setTame(true, true);
@@ -222,6 +223,9 @@ public class PerceptionGameTests {
             helper.assertTrue(rows.get(1).has("owner")
                             && rows.get(1).get("owner").getAsString().equals("your owner"),
                     "her owner's wolf is not marked as his: " + rows.get(1));
+            helper.assertTrue(rows.get(1).has("name") && rows.get(1).get("name").getAsString().equals("Buddy")
+                            && !rows.get(0).has("name"),
+                    "the named wolf does not carry its name, or an unnamed one carries one: " + rows.get(1) + " " + rows.get(0));
             helper.assertTrue(rows.get(2).has("owner")
                             && rows.get(2).get("owner").getAsString().equals("player@" + com.dwinovo.numen.api.sdk.EntityLabel.code(stranger)),
                     "a stranger's wolf does not name its owner: " + rows.get(2));

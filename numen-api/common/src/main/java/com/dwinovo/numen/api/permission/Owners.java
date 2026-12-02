@@ -2,6 +2,8 @@ package com.dwinovo.numen.api.permission;
 
 import com.dwinovo.numen.api.Constants;
 import com.dwinovo.numen.api.Questions;
+import com.dwinovo.numen.api.entity.NumenPlayer;
+import com.dwinovo.numen.api.sdk.EntityLabel;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
@@ -13,7 +15,7 @@ import java.util.UUID;
 
 /**
  * 问一圈"这是谁的":把登记着的回答者({@link EntityOwner}、{@link BlockOwner})挨个问一遍,各人说的主人合在一起。Numen API 自己不认
- * 主人也不记账,归属只有这一个出处——权限层、她每轮看四周、插件里的感知函数问的都是这里。
+ * 主人也不记账,归属只有这一个出处——权限层、她每轮看四周、插件里的感知函数问的都是这里;写给模型的那一句也只在这里({@link #toldTo})。
  *
  * <p>没人回答就是没主人的。几个回答者说的不是同一个人时这里不挑,原样都交回:对要动手的同伴算自己、主人还是别人,取哪一个,
  * 是权限层的换算({@link Whose})。一个回答者抛了异常只丢它那一条、记进日志(点它的名字),别的回答照常。
@@ -36,6 +38,30 @@ public final class Owners {
             } catch (RuntimeException e) {
                 Constants.LOG.error("[numen] answerer '{}' of question {} failed; what it knows is left out this time",
                         answerer.getKey(), Questions.ENTITY_OWNER.id(), e);
+            }
+        }
+        return said;
+    }
+
+    /**
+     * 服务端主线程:这只实体在她看来是谁的,写给模型读的:{@code you}(她自己的)、{@code your owner}(她主人的)、别的玩家的身份
+     * (查得到名字的带上名字);没有主人为 null。她每轮看四周、感知函数里的 owner 写的都是这一句。几个回答者说的不是同一个人时
+     * 只说一个:别的玩家先于她的主人,主人先于她自己。
+     */
+    public static String toldTo(NumenPlayer her, Entity entity) {
+        return toldTo(her, of(entity));
+    }
+
+    /** 同上,回答者们说的主人({@link #of})已经问到手的时候用:不再问一遍。 */
+    public static String toldTo(NumenPlayer her, List<UUID> owners) {
+        String said = null;
+        for (UUID owner : owners) {
+            if (owner.equals(her.getUUID())) {
+                said = said == null ? "you" : said;
+            } else if (her.isOwnedByPlayer(owner)) {
+                said = "your owner";
+            } else {
+                return EntityLabel.shown(owner, NumenPlayer.playerName(her.getServer(), owner));
             }
         }
         return said;

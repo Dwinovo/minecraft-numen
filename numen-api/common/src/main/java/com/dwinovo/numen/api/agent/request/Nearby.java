@@ -11,7 +11,6 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.monster.Enemy;
-import net.minecraft.world.entity.player.Player;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -24,12 +23,12 @@ import java.util.UUID;
 
 /**
  * 她四周此刻的样子,{@code <runtime_state>} 里的 {@code <nearby>}:半径 {@link NearbyEntities#RADIUS} 格,不看视线。
- * 逐个列出和她有关系的、敌对的、玩家,最多 {@value #MAX_LINES} 条;其余按种类计数。每次请求现取,不进历史——事件说的是过去,
+ * 逐个列出和她有关系的、敌对的、叫得出名字或有主的(玩家、起了名字的、谁养的:一只只的个体),最多 {@value #MAX_LINES} 条;其余按种类计数。每次请求现取,不进历史——事件说的是过去,
  * 这一栏说的是此刻,用的是同一套身份({@link EntityLabel})。
  *
  * <p>每个请求都按全价计费,所以写得短:一条一行,没有的栏整个不写。
  *
- * @param lines  逐个列出的,有关系的在前、其次敌对、再次玩家,同类由近及远
+ * @param lines  逐个列出的,有关系的在前、其次敌对、再次叫得出名字或有主的,同类由近及远
  * @param counts 其余按种类计数(含超出条数上限的),多的在前
  */
 public record Nearby(List<Line> lines, List<Count> counts) {
@@ -42,14 +41,17 @@ public record Nearby(List<Line> lines, List<Count> counts) {
     public static final Nearby NONE = new Nearby(List.of(), List.of());
 
     /** 为什么值得逐个列出,先后即列出的先后。 */
-    enum Rank { RELATED, HOSTILE, PLAYER, OTHER }
+    enum Rank { RELATED, HOSTILE, SOMEONE, OTHER }
 
-    /** 一个在半径里的实体,算好了再排;{@code health} 是 {@code 20/20},没有血量的东西是空串。 */
+    /**
+     * 一个在半径里的实体,算好了再排;{@code id} 是写给模型的身份(有名字的带着名字),{@code health} 是 {@code 20/20},没有血量的东西
+     * 是空串,{@code owner} 是它在她看来是谁的({@link Owners#toldTo}),没有主人是空串。
+     */
     record Candidate(String id, String kind, String health, double distance, String bearing, Rank rank,
-                     boolean targetsHer) {}
+                     boolean targetsHer, String owner) {}
 
     /** 列出的一条。 */
-    public record Line(String id, String health, long distance, String bearing, boolean targetsHer) {}
+    public record Line(String id, String health, long distance, String bearing, boolean targetsHer, String owner) {}
 
     /** 一个种类有几个。 */
     public record Count(String kind, int n) {}
@@ -63,7 +65,8 @@ public record Nearby(List<Line> lines, List<Count> counts) {
 
     /**
      * 她此刻四周的实体。和她有关系的:盯着她的(怪的攻击目标是她)、她正在打、用、骑着的、她名下的(她驯服的狼、女仆;
-     * 是谁的和感知函数列出的 owner 问的是同一处,{@link Owners#of})。
+     * 是谁的和感知函数列出的 owner 问的是同一处,{@link Owners#of})。叫什么也是问来的({@link EntityLabel#name}):这里不认玩家、
+     * 不认命名牌,谁答得出名字、谁有主,谁就是值得逐个列出的个体。
      */
     public static Nearby of(NumenPlayer her) {
         Set<UUID> engaged = new HashSet<>();
@@ -71,16 +74,20 @@ public record Nearby(List<Line> lines, List<Count> counts) {
         List<Candidate> candidates = new ArrayList<>();
         for (Entity e : NearbyEntities.within(her, NearbyEntities.RADIUS, Entity.class, Entity::isAlive)) {
             boolean targetsHer = e instanceof Mob mob && mob.getTarget() == her;
-            boolean related = targetsHer || engaged.contains(e.getUUID()) || Owners.of(e).contains(her.getUUID());
+            List<UUID> owners = Owners.of(e);
+            String name = EntityLabel.name(e);
+            boolean related = targetsHer || engaged.contains(e.getUUID()) || owners.contains(her.getUUID());
             Rank rank = related ? Rank.RELATED
                     : e instanceof Enemy ? Rank.HOSTILE
-                    : e instanceof Player ? Rank.PLAYER
+                    : !name.isEmpty() || !owners.isEmpty() ? Rank.SOMEONE
                     : Rank.OTHER;
+            String owner = Owners.toldTo(her, owners);
             String health = e instanceof LivingEntity living
                     ? Math.round(living.getHealth()) + "/" + Math.round(living.getMaxHealth())
                     : "";
-            candidates.add(new Candidate(EntityLabel.shown(e), BuiltInRegistries.ENTITY_TYPE.getKey(e.getType()).getPath(),
-                    health, her.distanceTo(e), CompassUtil.compass(her, e), rank, targetsHer));
+            candidates.add(new Candidate(EntityLabel.written(EntityLabel.of(e), name),
+                    BuiltInRegistries.ENTITY_TYPE.getKey(e.getType()).getPath(),
+                    health, her.distanceTo(e), CompassUtil.compass(her, e), rank, targetsHer, owner == null ? "" : owner));
         }
         return compose(candidates);
     }
@@ -92,7 +99,7 @@ public record Nearby(List<Line> lines, List<Count> counts) {
         int shown = Math.min(MAX_LINES, ranked.size());
         List<Line> lines = new ArrayList<>(shown);
         for (Candidate c : ranked.subList(0, shown)) {
-            lines.add(new Line(c.id(), c.health(), Math.round(c.distance()), c.bearing(), c.targetsHer()));
+            lines.add(new Line(c.id(), c.health(), Math.round(c.distance()), c.bearing(), c.targetsHer(), c.owner()));
         }
         Map<String, Integer> tally = new TreeMap<>();
         ranked.subList(shown, ranked.size()).forEach(c -> tally.merge(c.kind(), 1, Integer::sum));
@@ -125,6 +132,9 @@ public record Nearby(List<Line> lines, List<Count> counts) {
                     ? "on you" : line.distance() + " blocks " + line.bearing());
             if (line.targetsHer()) {
                 out.append(", targeting you");
+            }
+            if (!line.owner().isEmpty()) {
+                out.append(", owned by ").append(line.owner());
             }
         }
         if (!counts.isEmpty()) {
