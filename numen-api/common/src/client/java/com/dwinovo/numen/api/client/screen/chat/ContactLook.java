@@ -177,9 +177,18 @@ public final class ContactLook {
 
     /** 这段聊天里喊得到的各方(不含他自己),连同"所有人"那一位。 */
     public static List<Mentions.Member> callable(Chat chat) {
+        return named(chat, others(chat));
+    }
+
+    /** 这段聊天里一句话可能点到的各方(连他自己:别人点他,气泡里也亮),连同"所有人"那一位。 */
+    public static List<Mentions.Member> mentionable(Chat chat) {
+        return named(chat, chat.members());
+    }
+
+    private static List<Mentions.Member> named(Chat chat, List<Who> parties) {
         List<Mentions.Member> out = new ArrayList<>();
         if (chat.group()) out.add(new Mentions.Member(EVERYONE, EVERYONE_WORD));
-        for (Who who : others(chat)) {
+        for (Who who : parties) {
             if (!who.name().isBlank()) out.add(new Mentions.Member(who.id(), who.name()));
         }
         return out;

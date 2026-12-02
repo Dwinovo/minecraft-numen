@@ -209,7 +209,7 @@ public final class RoomView implements CenterView {
 
     /** 一句话的正文:点到的名字用强调色(主人自己的气泡本来就是强调色的底,那里改用粗体)。 */
     private static Doc body(Chat room, String text, boolean own) {
-        List<Mentions.Span> spans = Mentions.spans(text, ContactLook.callable(room));
+        List<Mentions.Span> spans = Mentions.spans(text, ContactLook.mentionable(room));
         if (spans.isEmpty()) return Doc.plain(text);
         List<Doc.Block> blocks = new ArrayList<>();
         List<Doc.Run> runs = new ArrayList<>();
