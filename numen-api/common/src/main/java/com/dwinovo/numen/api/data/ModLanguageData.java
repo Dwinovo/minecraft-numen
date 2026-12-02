@@ -823,6 +823,7 @@ public final class ModLanguageData {
         adder.add("numen.chat.halted", "Interrupted: %s");
         adder.add("numen.cause.llm.stream_failed", "The reply broke off midway");
         adder.add("numen.cause.llm.stream_failed_by", "The reply broke off midway: %s");
+        // 现在不再有这个原因;已有的记录里的切断点还带着它,面板照样读得出
         adder.add("numen.cause.llm.empty_reply", "The server returned an empty reply");
         adder.add("numen.cause.halt.owner_stop", "Stopped by you");
         adder.add("numen.cause.halt.death", "She died");
@@ -1707,6 +1708,7 @@ public final class ModLanguageData {
         adder.add("numen.chat.halted", "已中断：%s");
         adder.add("numen.cause.llm.stream_failed", "回应中途断了");
         adder.add("numen.cause.llm.stream_failed_by", "回应中途断了：%s");
+        // 现在不再有这个原因;已有的记录里的切断点还带着它,面板照样读得出
         adder.add("numen.cause.llm.empty_reply", "服务端返回了空回应");
         adder.add("numen.cause.halt.owner_stop", "被你打断");
         adder.add("numen.cause.halt.death", "她死了");

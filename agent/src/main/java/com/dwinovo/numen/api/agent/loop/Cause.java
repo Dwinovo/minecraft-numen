@@ -40,8 +40,6 @@ public record Cause(String code, List<String> args) {
     public static final String STREAM_FAILED = "llm.stream_failed";
     /** 服务商说上下文超长({@link com.dwinovo.numen.api.agent.http.ContextOverflow}):原话同其余 {@code llm.*}。 */
     public static final String CONTEXT_OVERFLOW = "llm.context_overflow";
-    /** 主人开了口,服务端回了,但回应是空的(没有话也没有工具调用)。 */
-    public static final String EMPTY_REPLY = "llm.empty_reply";
 
     // ---- 发不了请求(停在 BLOCKED) ----
     public static final String UNBOUND = "endpoint.unbound";
@@ -110,7 +108,6 @@ public record Cause(String code, List<String> args) {
             case NETWORK -> "cannot connect";
             case STREAM_FAILED -> "the reply broke off midway: " + arg(0);
             case CONTEXT_OVERFLOW -> "the context exceeds the model's window";
-            case EMPTY_REPLY -> "the provider returned an empty reply";
             case UNBOUND -> "no model profile is bound";
             case NO_KEY -> "the model profile has no API key";
             case NO_URL -> "the model profile has no address";
