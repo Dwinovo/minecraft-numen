@@ -185,6 +185,8 @@ public final class NumenContent {
             // "这是什么"原版的那几样回答者(方块:告示牌的字、里面存着什么、炉子的进度;实体:村民的职业、驯没驯服、穿的拿的),
             // 和模组的回答者走同一扇门、同样的问题
             com.dwinovo.numen.plugins.minecraft.describe.VanillaDescribers.install(numen);
+            // "这只实体叫什么"原版的那两个回答(玩家的名字、命名牌起的名字):引擎写给模型的每一处实体、感知函数里的 name 都从这里来
+            com.dwinovo.numen.plugins.minecraft.describe.VanillaNames.install(numen);
             // "这只实体是谁的"原版的那一个回答(驯服记录),和"这一下右键会对世界做什么"原版的那几种物品(方块物品、桶、打火石、
             // 火焰弹):权限层自己不认东西,实体的主人、鼠标按之前问的动作都从这里来
             com.dwinovo.numen.plugins.minecraft.rule.VanillaOwners.install(numen);

@@ -206,7 +206,7 @@ public final class MaidApi {
             Maids.switchTask(her, still, task);
             String now = Maids.task(still);
             if (!now.equals(task.toString())) {
-                throw refused(her, still, task, Maids.label(still) + " still works as " + now
+                throw refused(her, still, task, EntityLabel.shown(still) + " still works as " + now
                         + "; TLM did not switch her to " + task + ".", new Switched(EntityLabel.of(still), now));
             }
             return new Switched(EntityLabel.of(still), now);
@@ -311,7 +311,7 @@ public final class MaidApi {
             args.activeClimbing().filter(v -> v != nowPreferences.activeClimbing())
                     .ifPresent(v -> refused.add("active_climbing = " + v));
             if (!refused.isEmpty()) {
-                throw refused(her, still, null, Maids.label(still) + " did not take " + String.join(", ", refused)
+                throw refused(her, still, null, EntityLabel.shown(still) + " did not take " + String.join(", ", refused)
                         + ".", read);
             }
             return read;
@@ -362,7 +362,7 @@ public final class MaidApi {
             Maids.aim(call.her(), still, wanted);
             Aims read = Maids.aims(still);
             if (!read.stances().equals(wanted)) {
-                throw refused(call.her(), still, null, Maids.label(still) + " did not take the attack list.", read);
+                throw refused(call.her(), still, null, EntityLabel.shown(still) + " did not take the attack list.", read);
             }
             return read;
         });
@@ -399,7 +399,7 @@ public final class MaidApi {
             Named read = new Named(EntityLabel.of(still), still.hasCustomName() ? still.getCustomName().getString() : "",
                     still.isCustomNameVisible(), Maids.nameTags(her) < tags);
             if (!args.name().equals(read.name()) || show != read.alwaysShow()) {
-                String said = Maids.label(still) + " was not named.";
+                String said = EntityLabel.shown(still) + " was not named.";
                 if (Maids.ownedBy(still, her) && !tagged) {
                     throw new ApiError(ErrorKind.FAILED, said + " TLM names a maid only with a name tag in your main "
                             + "hand.", Call.of("minecraft.gear.hold", "minecraft:name_tag"), read);
@@ -444,7 +444,7 @@ public final class MaidApi {
             Maids.model(call.her(), still, model);
             Wearing read = new Wearing(EntityLabel.of(still), Maids.model(still));
             if (!model.equals(read.model())) {
-                throw refused(call.her(), still, null, Maids.label(still) + " still wears " + read.model()
+                throw refused(call.her(), still, null, EntityLabel.shown(still) + " still wears " + read.model()
                         + "; TLM did not change it to " + model + " (its server setting may forbid changing a "
                         + "maid's model).", read);
             }
@@ -518,7 +518,7 @@ public final class MaidApi {
                 boolean room = her.getInventory().getFreeSlot() >= 0
                         || her.getInventory().getSlotWithRemainingSpace(new ItemStack(item)) >= 0;
                 throw new ApiError(ErrorKind.FAILED, room
-                        ? "TLM does not let the " + id(item) + " off " + Maids.label(still) + " (armour cursed with "
+                        ? "TLM does not let the " + id(item) + " off " + EntityLabel.shown(still) + " (armour cursed with "
                                 + "binding stays on)."
                         : "your inventory has no room for " + id(item) + ".", null);
             }
@@ -531,7 +531,7 @@ public final class MaidApi {
      */
     private static void inGui(NumenPlayer her, Entity maid, boolean baubles, Runnable work) {
         if (!Maids.open(her, maid, baubles)) {
-            String said = "TLM did not open the GUI of " + Maids.label(maid) + ".";
+            String said = "TLM did not open the GUI of " + EntityLabel.shown(maid) + ".";
             throw Maids.asleep(maid)
                     ? new ApiError(ErrorKind.FAILED, said + " She is asleep; a sleeping maid's GUI does not open.", null)
                     : refused(her, maid, null, said, null);
@@ -571,7 +571,7 @@ public final class MaidApi {
 
     private static void mustHave(Entity maid, Item item) {
         if (Maids.carries(maid, item) == 0) {
-            throw new ApiError(ErrorKind.NOT_FOUND, Maids.label(maid) + " has no " + id(item) + " on her; "
+            throw new ApiError(ErrorKind.NOT_FOUND, EntityLabel.shown(maid) + " has no " + id(item) + " on her; "
                     + "tlm.maid.info lists what she has", Call.of("tlm.maid.info", EntityLabel.of(maid)));
         }
     }

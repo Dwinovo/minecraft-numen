@@ -2,7 +2,6 @@ package com.dwinovo.numen.api.sdk;
 
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.Map;
@@ -31,9 +30,9 @@ public record EntityInfo(
 
     /** 一只实体的编号、种类、位置,有名字的带上名字;别的字段由用的一方补({@link #seen})。 */
     public static EntityInfo of(Entity entity) {
-        boolean named = entity.hasCustomName() || entity instanceof Player;
+        String name = EntityLabel.name(entity);
         return new EntityInfo(EntityLabel.of(entity), BuiltInRegistries.ENTITY_TYPE.getKey(entity.getType()).toString(),
-                entity.position(), named ? Optional.of(entity.getName().getString()) : Optional.empty(),
+                entity.position(), name.isEmpty() ? Optional.empty() : Optional.of(name),
                 Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(),
                 Optional.empty());
     }

@@ -7,6 +7,8 @@ import com.dwinovo.numen.api.permission.EntityOwner;
 import com.dwinovo.numen.api.permission.Owners;
 import com.dwinovo.numen.api.permission.Answerer;
 import com.dwinovo.numen.api.permission.Ownership;
+import com.dwinovo.numen.api.sdk.EntityLabel;
+import com.dwinovo.numen.api.sdk.EntityName;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.item.ItemStack;
@@ -65,4 +67,10 @@ public final class Questions {
      * 没人回答就是没主人的;原版里方块没有主人,所以没有原版的回答者。见 {@link BlockOwner}。
      */
     public static final Question<BlockOwner> BLOCK_OWNER = Question.of("block_owner");
+
+    /**
+     * 这只实体叫什么:每个回答者说它认得的那一类(玩家的名字、命名牌起的名字、你的模组的实体自己的名字)。没人回答就是没有名字的,
+     * 只有身份。写给模型的每一处实体、感知函数里的 name 问的都是这一圈({@link EntityLabel#name})。见 {@link EntityName}。
+     */
+    public static final Question<EntityName> ENTITY_NAME = Question.of("entity_name");
 }

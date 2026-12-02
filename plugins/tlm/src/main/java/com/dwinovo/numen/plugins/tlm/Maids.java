@@ -458,7 +458,7 @@ final class Maids {
         ItemStack stack = GuiMoves.carriedStack(her, which);
         if (GuiMoves.room(into, stack) == 0) {
             String id = BuiltInRegistries.ITEM.getKey(which.item()).toString();
-            String where = label(maid) + "'s " + word(place);
+            String where = EntityLabel.shown(maid) + "'s " + word(place);
             if (into.stream().noneMatch(slot -> slot.mayPlace(stack))) {
                 throw new ApiError(ErrorKind.FAILED, "TLM does not let " + id + " into " + where + ".", null);
             }
@@ -603,11 +603,6 @@ final class Maids {
     }
 
     // ---- 写法 ----
-
-    /** 一只女仆在回执与事件里的称呼:身份,起过名字的带上名字。 */
-    static String label(Entity maid) {
-        return EntityLabel.of(maid) + (maid.hasCustomName() ? " (" + maid.getCustomName().getString() + ")" : "");
-    }
 
     static String where(BlockPos pos) {
         return pos.getX() + "," + pos.getY() + "," + pos.getZ();

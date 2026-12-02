@@ -40,7 +40,7 @@ public final class MaidEvents {
 
     static void tamed(NumenPlayer her, Entity maid) {
         Map<String, String> attrs = attrs(maid);
-        numen.emit(her, TAMED, attrs, "you tamed " + Maids.label(maid) + " at " + Maids.where(maid.blockPosition())
+        numen.emit(her, TAMED, attrs, "you tamed " + EntityLabel.shown(maid) + " at " + Maids.where(maid.blockPosition())
                 + "; she is yours now, and TLM counts " + Maids.counted(her) + " maid(s) as yours. `"
                 + "tlm.maid.info(\"" + EntityLabel.of(maid) + "\")` shows her.", false);
     }
@@ -48,7 +48,7 @@ public final class MaidEvents {
     static void died(NumenPlayer her, LivingEntity maid, Entity tombstone) {
         Map<String, String> attrs = attrs(maid);
         attrs.put("tombstone", EntityLabel.of(tombstone));
-        numen.emit(her, DIED, attrs, Maids.label(maid) + " died at " + Maids.where(maid.blockPosition()) + " in "
+        numen.emit(her, DIED, attrs, EntityLabel.shown(maid) + " died at " + Maids.where(maid.blockPosition()) + " in "
                 + maid.level().dimension().location() + ": " + maid.getCombatTracker().getDeathMessage().getString()
                 + ". Her things and her film are in tombstone " + EntityLabel.of(tombstone) + " at "
                 + Maids.where(tombstone.blockPosition()) + "; right-click it (`minecraft.use.entity(\"" + EntityLabel.of(tombstone)
