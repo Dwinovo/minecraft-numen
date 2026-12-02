@@ -52,9 +52,9 @@ class ToolSummaryTest {
     }
 
     @Test
-    void aMessageReadsAsWhoItGoesToAndWhatItSays() {
-        assertEquals("player@36532b: On my way, five minutes.", summary(new ContactTools.SendMessage(),
-                "{\"to\":\"player@36532b\",\"message\":\"On my way,\\nfive minutes.\"}"));
+    void aMessageReadsAsWhoItGoesTo() {
+        assertEquals("player@36532b", summary(new ContactTools.SendMessage(),
+                "{\"to\":\"player@36532b\",\"message\":\"On my way, five minutes.\"}"));
         assertEquals("group@dfcac3", summary(new ContactTools.ReadMessages(), "{\"contact\":\"group@dfcac3\"}"));
         assertEquals("", summary(new ContactTools.SendMessage(), "{}"));
     }

@@ -168,12 +168,10 @@ public final class ContactTools {
                     .build();
         }
 
-        /** 对谁说了什么。 */
+        /** 发给谁。说了什么不在这一句里:那是聊天里的内容,不是这一步的名目。 */
         @Override
         public String summary(JsonObject args) {
-            String to = text(args, TO);
-            String message = text(args, MESSAGE);
-            return to == null ? "" : message == null ? to : to + ": " + message.replaceAll("\\s+", " ").strip();
+            return Objects.requireNonNullElse(text(args, TO), "");
         }
 
         @Override
