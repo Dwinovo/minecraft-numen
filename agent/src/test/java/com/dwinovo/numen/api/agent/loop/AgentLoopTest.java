@@ -1095,6 +1095,33 @@ class AgentLoopTest extends LoopHarness {
         }
 
         @Test
+        void replyingWithJustThePassWordIsSayingNothing() {
+            worldEvent("刮风了", true);
+            Call call = model.last();
+            call.stream("(pa");
+            call.stream("ss)");
+            call.say("(pass)");
+
+            assertTrue(eventsOf(LoopEvent.ModelDelta.class).isEmpty(), "还可能是那个词的时候先扣着,不往外放");
+            assertTrue(eventsOf(LoopEvent.AssistantMessage.class).isEmpty(), "没有一句她说的话");
+            assertEquals(RunEnd.DONE, eventsOf(LoopEvent.RunEnded.class).get(0).end());
+            assertInstanceOf(ConvoState.Msg.User.class, lastMessage(), "那个词不进历史");
+        }
+
+        @Test
+        void aReplyThatOnlyStartsLikeThePassWordIsSaidInFull() {
+            ownerSays("挖矿");
+            Call call = model.last();
+            call.stream("(p");
+            call.stream("lease wait) I am");
+            call.say("(please wait) I am on it.");
+
+            assertEquals(List.of("(please wait) I am"), eventsOf(LoopEvent.ModelDelta.class).stream().map(LoopEvent.ModelDelta::content).toList(),
+                    "看出不是那个词,扣着的连同新来的一起放出去");
+            assertEquals(1, eventsOf(LoopEvent.AssistantMessage.class).size());
+        }
+
+        @Test
         void urgentInputQueuedDuringTheFailureMeansNoHold() {
             ownerSays("挖矿");
             model.last().fail(NETWORK);

@@ -4,6 +4,7 @@ import com.dwinovo.numen.api.agent.http.CancelToken;
 import com.dwinovo.numen.api.agent.inbox.EventQueue;
 import com.dwinovo.numen.api.agent.inbox.EventTypes;
 import com.dwinovo.numen.api.agent.llm.ConvoState;
+import com.dwinovo.numen.api.agent.llm.PassMarkup;
 import com.dwinovo.numen.api.agent.llm.ToolOutcome;
 import com.dwinovo.numen.api.agent.provider.AssistantTurn;
 import com.dwinovo.numen.api.agent.provider.LlmToolCall;
@@ -361,10 +362,15 @@ public final class AgentLoop {
         AiLog.LOG.info("[numen-entity#{}] turn {}: convo={} msgs, tools={}",
                 name, transcript.turnCount(), request.messages().size(), request.tools().size());
         emit(new LoopEvent.TurnStarted(id, run.ownerSpoke));
+        // 回复还可能是"不开口"那个词时先扣着,免得面板和头顶闪一下它
+        PassMarkup.Gate gate = new PassMarkup.Gate();
         model.call(request, run.cancel,
                 delta -> {
                     if (current(id)) {
-                        emit(new LoopEvent.ModelDelta(id, delta.content(), delta.reasoning()));
+                        String content = gate.feed(delta.content());
+                        if (!content.isEmpty() || !delta.reasoning().isEmpty()) {
+                            emit(new LoopEvent.ModelDelta(id, content, delta.reasoning()));
+                        }
                     }
                 },
                 outcome -> onModel(id, request, outcome));
@@ -444,8 +450,9 @@ public final class AgentLoop {
                 run.retried = false;
                 run.overflowRecovered = false;
                 run.ownerSpoke = false;
-                if (!reply.hasToolCalls() && reply.content().isEmpty()) {
-                    // 没有话也没有调用:她这一轮没有要说的,照常收尾,不算出错。空的回复不进历史——服务商不收没有内容的 assistant 消息
+                if (!reply.hasToolCalls() && (reply.content().isEmpty() || PassMarkup.is(reply.content()))) {
+                    // 没有调用,话也没有(空的,或只有"不开口"那个词):她这一轮没有要说的,照常收尾,不算出错。这样的回复不进历史——
+                    // 服务商不收没有内容的 assistant 消息,那个词也不是说给谁听的
                     AiLog.LOG.info("[numen-entity#{}] the turn ended with nothing said", name);
                 } else {
                     transcript.addAssistant(reply);
