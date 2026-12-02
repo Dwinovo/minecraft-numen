@@ -112,6 +112,16 @@ class RowsTest {
     }
 
     @Test
+    void theNonStandardFieldsOfAToolCallSurviveTheRoundTrip() {
+        JsonObject extras = new JsonObject();
+        extras.addProperty("extra_content", "sig");
+        ConvoState.Msg call = new ConvoState.Msg.Assistant(new AssistantTurn("",
+                List.of(new LlmToolCall("c1", "goto", "{}", extras), new LlmToolCall("c2", "dig", "{}")), null));
+
+        assertEquals(List.of(USER, call), context(write(new Rows.Writer("1.0"), USER, call)));
+    }
+
+    @Test
     void anOwnerStopIsTheInterruptedRowAndAnyOtherCutIsAnApiErrorRowWithItsStructuredCause() {
         ConvoState.Msg stop = new ConvoState.Msg.Halt(Rows.OWNER_STOP_WORDS, Rows.OWNER_STOP_CODE, List.of());
         ConvoState.Msg failed = new ConvoState.Msg.Halt("this turn did not reach the model", "llm.unauthorized",
