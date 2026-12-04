@@ -63,6 +63,8 @@ abstract class ModalCard {
     static final int BODY_BOTTOM = 5;
 
     protected final UiRoot ui = new UiRoot();
+    /** 可滚动的选择行可单独放一层;默认仍与固定控件共用。 */
+    protected UiRoot rowUi() { return ui; }
     /** 卡的外框(build 时由屏幕给)。 */
     protected int x, y, w, h;
     private String title;
@@ -99,6 +101,10 @@ abstract class ModalCard {
         this.h = h;
         ui.clear();
         ui.setViewportHeight(dropBottom);
+        if (rowUi() != ui) {
+            rowUi().clear();
+            rowUi().setViewportHeight(dropBottom);
+        }
         title = null;
         fields.clear();
         footer.clear();
@@ -115,9 +121,6 @@ abstract class ModalCard {
     final void place(int newY, int newH) {
         int dTop = newY - y;
         int dBottom = newY + newH - (y + h);
-        if (dTop == 0 && dBottom == 0) {
-            return;
-        }
         for (Widget wd : ui.widgetsView()) {
             int d = footer.contains(wd) ? dBottom : dTop;
             if (d != 0) {
@@ -126,7 +129,11 @@ abstract class ModalCard {
         }
         y = newY;
         h = newH;
+        placed();
     }
+
+    /** 固定层落位后,滚动正文按新视口落位。 */
+    protected void placed() {}
 
     /** 从 {@code top} 往下排这张卡的行。 */
     protected abstract void layout(int top);
@@ -206,7 +213,7 @@ abstract class ModalCard {
 
     /** 选择行:整卡宽,从 {@code ry} 起一行。 */
     protected Dropdown select(int ry, String label, List<String> items, int selected, IntConsumer onSelect) {
-        Dropdown d = ui.add(new Dropdown(items, selected, onSelect).row(label, DialogBox.PAD_X - 1));
+        Dropdown d = rowUi().add(new Dropdown(items, selected, onSelect).row(label, DialogBox.PAD_X - 1));
         d.setBounds(x + 1, ry, w - 2, ROW_H);   // 贴着卡的描边里面,悬停浅底铺满整行
         return d;
     }
@@ -220,14 +227,14 @@ abstract class ModalCard {
 
     /** 开合钮那一行:整卡宽,从 {@code ry} 起。 */
     protected ExpandRow expandRow(int ry, String label, Reveal reveal) {
-        ExpandRow row = ui.add(new ExpandRow(label, DialogBox.PAD_X - 1, reveal));
+        ExpandRow row = rowUi().add(new ExpandRow(label, DialogBox.PAD_X - 1, reveal));
         row.setBounds(x + 1, ry, w - 2, ROW_H);
         return row;
     }
 
     /** 可展开的那一截:从 {@code ry} 起、全开时高 {@code fullH};里面的行用 {@link #select(SlideWrap, int, String, List, int, IntConsumer)} 摆。 */
     protected SlideWrap slideWrap(int ry, int fullH, Reveal reveal) {
-        SlideWrap wrap = ui.add(new SlideWrap(reveal));
+        SlideWrap wrap = rowUi().add(new SlideWrap(reveal));
         wrap.setBounds(x + 1, ry, w - 2, fullH);
         return wrap;
     }
@@ -273,11 +280,14 @@ abstract class ModalCard {
         }
         paint(s, c, mouseX, mouseY, nowMs, alpha);
         ui.render(s, c, mouseX, mouseY, nowMs);
+        paintOverlay(s, c, mouseX, mouseY, nowMs);
         g.setColor(1f, 1f, 1f, 1f);
     }
 
     /** 控件之外卡自己画的东西(脸之类 MC 独有的);在控件下面。 */
     protected void paint(McDrawSurface s, NumenTheme.Colors c, int mouseX, int mouseY, long nowMs, float alpha) {}
+
+    protected void paintOverlay(McDrawSurface s, NumenTheme.Colors c, int mouseX, int mouseY, long nowMs) {}
 
     /** 贴一枚图标:{@link Sprites#draw} 贴完会把着色器颜色复位,这里接着把卡的不透明度设回去。 */
     protected static void icon(GuiGraphics g, ResourceLocation sprite, int ix, int iy, int size, int argb, float alpha) {
@@ -291,6 +301,7 @@ abstract class ModalCard {
      */
     void release() {
         ui.requestFocus(null);
+        if (rowUi() != ui) rowUi().requestFocus(null);
     }
 
     /** 悬停提示(宿主画 tooltip);没有则 null。 */
@@ -308,24 +319,26 @@ abstract class ModalCard {
 
     /** Tab 走输入框、回车按主按钮、Esc 取消;其余键给获焦的控件。 */
     final boolean keyPressed(int keyCode, int modifiers) {
+        UiRoot events = rowUi().hasOverlay() ? rowUi() : ui;
         switch (keyCode) {
             case KeyCodes.ESCAPE -> {
-                if (ui.hasOverlay()) return ui.keyPressed(keyCode, modifiers);   // 先收展开的下拉
+                if (events.hasOverlay()) return events.keyPressed(keyCode, modifiers);   // 先收展开的下拉
                 cancelAction.run();
                 return true;
             }
             case KeyCodes.TAB -> {
-                if (!ui.hasOverlay()) focusStep(KeyCodes.shift(modifiers) ? -1 : 1);
+                if (!events.hasOverlay()) focusStep(KeyCodes.shift(modifiers) ? -1 : 1);
                 return true;   // 不给屏幕:原版的 Tab 会把焦点挪到底下的真输入框上,两边的焦点就对不上了
             }
             case KeyCodes.ENTER -> {
                 // 多行框里回车是换行,不是"保存"
                 if (ui.focusedWidget() instanceof MultilineTextField) return ui.keyPressed(keyCode, modifiers);
-                if (!ui.hasOverlay() && primary.enabled()) primaryAction.run();
+                if (events.hasOverlay()) return events.keyPressed(keyCode, modifiers);
+                if (primary.enabled()) primaryAction.run();
                 return true;
             }
             default -> {
-                return ui.keyPressed(keyCode, modifiers);
+                return events.keyPressed(keyCode, modifiers);
             }
         }
     }
@@ -339,6 +352,6 @@ abstract class ModalCard {
     }
 
     boolean charTyped(char ch) {
-        return ui.charTyped(ch);
+        return (rowUi().hasOverlay() ? rowUi() : ui).charTyped(ch);
     }
 }

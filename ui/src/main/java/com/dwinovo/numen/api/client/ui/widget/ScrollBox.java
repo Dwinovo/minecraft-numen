@@ -55,6 +55,19 @@ public final class ScrollBox {
         reposition();
     }
 
+    /** 对话框挪动或长高时更新视口,保留未滚动的布局基线与当前滚动量。 */
+    public void reframe(int x, int y, int w, int viewH, int contentH) {
+        int dy = y - this.y;
+        if (dy != 0) baseYs.replaceAll((widget, baseY) -> baseY + dy);
+        this.x = x;
+        this.y = y;
+        this.w = w;
+        this.viewH = viewH;
+        this.contentH = contentH;
+        scrollY = Math.min(scrollY, max());
+        reposition();
+    }
+
     /** 回到顶部(换一份内容时用:上一份滚到哪儿了与这份无关)。 */
     public void toTop() {
         scrollY = 0;

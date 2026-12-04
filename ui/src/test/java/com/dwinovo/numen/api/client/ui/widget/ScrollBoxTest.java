@@ -11,6 +11,27 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /** 滚动只挪 y:布局账算一次,基线不动,超出两端不再走。 */
 class ScrollBoxTest {
 
+    @Test
+    void movingAndResizingTheViewportDoesNotTreatScrolledPositionsAsNewBaselines() {
+        UiRoot rows = rootWith(20, 60, 100);
+        Dot footer = new Dot();
+        footer.setBounds(10, 145, 100, 18);
+        ScrollBox scroll = new ScrollBox();
+        scroll.measure(rows, 10, 20, 100, 50, 98);
+        for (int i = 0; i < 10; i++) scroll.scrolled(30, -1);
+        assertEquals(48, scroll.offset());
+        scroll.reframe(10, 40, 100, 80, 98);
+        assertEquals(18, scroll.offset());
+        assertEquals(22, rows.widgetsView().get(0).y());
+        assertEquals(102, rows.widgetsView().get(2).y());
+        assertEquals(145, footer.y(), "footer is outside the scrolling root");
+        scroll.reframe(10, 40, 100, 80, 98);
+        assertEquals(102, rows.widgetsView().get(2).y(), "repeated frames must not accumulate the offset");
+        scroll.reframe(10, 40, 100, 80, 38);
+        assertEquals(0, scroll.offset());
+        assertEquals(40, rows.widgetsView().get(0).y());
+    }
+
     private static final class Dot extends Widget {
         @Override public void render(IDrawSurface s, NumenTheme.Colors c, int mx, int my, long t) {}
     }

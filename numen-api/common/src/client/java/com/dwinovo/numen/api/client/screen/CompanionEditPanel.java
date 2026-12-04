@@ -6,7 +6,11 @@ import com.dwinovo.numen.api.client.agent.RemoteCompanions;
 import com.dwinovo.numen.api.client.screen.SetupDraft.Item;
 import com.dwinovo.numen.api.client.skin.CompanionFace;
 import com.dwinovo.numen.api.client.ui.NumenTheme;
+import com.dwinovo.numen.api.client.ui.NumenStyle;
 import com.dwinovo.numen.api.client.ui.mc.McDrawSurface;
+import com.dwinovo.numen.api.client.ui.widget.DialogBox;
+import com.dwinovo.numen.api.client.ui.widget.ScrollBox;
+import com.dwinovo.numen.api.client.ui.widget.UiRoot;
 import com.dwinovo.numen.api.data.ModLanguageData;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.resources.language.I18n;
@@ -49,6 +53,19 @@ public final class CompanionEditPanel extends ModalCard {
 
     private final Host host;
     private final SetupRows rows;
+    private final UiRoot bodyUi = new UiRoot();
+    private final ScrollBox scroll = new ScrollBox();
+
+    @Override protected UiRoot rowUi() { return bodyUi; }
+
+    static int rowsViewportHeight(int cardH) {
+        return Math.max(0, cardH - DialogBox.TITLE_H - COVER_H - BODY_BOTTOM - DialogBox.FOOTER_H);
+    }
+
+    @Override protected void placed() {
+        scroll.reframe(x + 1, y + DialogBox.TITLE_H + COVER_H, w - 2 - NumenStyle.SCROLLBAR_W,
+                rowsViewportHeight(h), rows.height());
+    }
 
     public CompanionEditPanel(Host host) {
         this.host = host;
@@ -56,11 +73,14 @@ public final class CompanionEditPanel extends ModalCard {
         Minecraft mc = Minecraft.getInstance();
         ui.setClipboard(() -> mc.keyboardHandler.getClipboard(),
                 s -> mc.keyboardHandler.setClipboard(s));
+        bodyUi.setClipboard(() -> mc.keyboardHandler.getClipboard(),
+                s -> mc.keyboardHandler.setClipboard(s));
     }
 
     /** 每次开卡:草稿从当下真相取一次基线,"更多选项"收起。 */
     @Override
     void reset() {
+        scroll.toTop();
         RemoteCompanion her = RemoteCompanions.getOrCreate(host.uuid());
         rows.reset(SetupDraft.current(her.personaId(), her.providerEntryId(), her.voiceId(), host.currentCreative(), host.currentShared(), host.currentPublicChat()));
     }
@@ -80,6 +100,8 @@ public final class CompanionEditPanel extends ModalCard {
     protected void layout(int top) {
         title(t(ModLanguageData.Keys.EDIT_COMPANION_TITLE));
         rows.layout(this, top + COVER_H);
+        scroll.measure(bodyUi, x + 1, top + COVER_H, w - 2 - NumenStyle.SCROLLBAR_W,
+                rowsViewportHeight(h), rows.height());
         buttons(t(ModLanguageData.Keys.GUI_SETTINGS_CANCEL), host::onClose,
                 t(ModLanguageData.Keys.GUI_SETTINGS_SAVE), this::save);
     }
@@ -111,15 +133,29 @@ public final class CompanionEditPanel extends ModalCard {
         s.graphics().setColor(1f, 1f, 1f, alpha);
         photoHover(s, c, mouseX, mouseY, alpha);
         coverName(s, c, coverTop(), host.name());
+        scroll.beginClip(s);
+        bodyUi.renderContent(s, c, mouseX, mouseY, nowMs);
+        scroll.endClip(s);
+        scroll.renderThumb(s, c);
+    }
+
+    @Override protected void paintOverlay(McDrawSurface s, NumenTheme.Colors c, int mouseX, int mouseY, long nowMs) {
+        bodyUi.renderOverlayLayer(s, c, mouseX, mouseY, nowMs);
     }
 
     @Override
     boolean mouseClicked(double mx, double my, int button) {
+        if (bodyUi.hasOverlay()) return bodyUi.mouseClicked(mx, my, button);
         if (button == 0 && !ui.hasOverlay() && photoAt(mx, my)) {
             host.openSkins();
             return true;
         }
-        return super.mouseClicked(mx, my, button);
+        return super.mouseClicked(mx, my, button) || scroll.inside(my) && bodyUi.mouseClicked(mx, my, button);
+    }
+
+    @Override boolean mouseScrolled(double mx, double my, double delta) {
+        if (bodyUi.hasOverlay()) return bodyUi.mouseScrolled(mx, my, delta);
+        return scroll.inside(my) && (bodyUi.mouseScrolled(mx, my, delta) || scroll.scrolled(my, delta));
     }
 
     @Override
@@ -127,7 +163,7 @@ public final class CompanionEditPanel extends ModalCard {
         if (photoAt(mx, my)) {
             return t(ModLanguageData.Keys.SETUP_SKIN_CHOOSE);
         }
-        return rows.tooltipAt(mx, my);
+        return scroll.inside(my) ? rows.tooltipAt(mx, my) : null;
     }
 
     private static String t(String key) {
