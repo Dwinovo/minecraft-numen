@@ -138,7 +138,8 @@ public final class FakeClient {
             awaitingTeleport = teleport.getId();
         } else if (packet instanceof ClientboundSetEntityMotionPacket motion
                 && motion.getId() == player.getId() && player.hurtMarked) {
-            knockback = new Vec3(motion.getXa(), motion.getYa(), motion.getZa());
+            // 速度包用 1/8000 格/刻的整数编码,按原版客户端还原后再应用。
+            knockback = new Vec3(motion.getXa() / 8000.0, motion.getYa() / 8000.0, motion.getZa() / 8000.0);
         } else if (packet instanceof ClientboundSystemChatPacket said) {
             heard(said.content(), said.overlay());
         } else if (arrived && packet instanceof ClientboundPlayerChatPacket chat

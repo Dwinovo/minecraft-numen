@@ -394,6 +394,28 @@ public class CombatGameTests {
     /** 原版玩家刚进世界的 60 刻里不受伤害,打她要等这段过去。 */
     private static final long SPAWN_PROTECTION_TICKS = 70;
 
+    /** 速度包必须按客户端协议解码;把编码整数直接当速度会把受伤的身体甩到千格外。 */
+    @GameTest(template = "floor16", timeoutTicks = 40, batch = "numen_combat")
+    public static void hurt_motion_packet_is_decoded_before_applying_knockback(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        NumenPlayer companion = spawnBare(helper, "motion_scale", new BlockPos(8, 2, 8), false);
+        Vec3 expected = new Vec3(0.25, 0.42, -0.125);
+        companion.hurtMarked = true;
+        companion.fakeClient().onOutbound(new net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket(
+                companion.getId(), expected));
+        companion.setDeltaMovement(Vec3.ZERO);
+        companion.fakeClient().answer();
+        Vec3 applied = companion.getDeltaMovement();
+        helper.assertTrue(applied.distanceTo(expected) < 1.0 / 8000.0,
+                "encoded motion became world velocity: expected=" + expected + ", actual=" + applied);
+        Vec3 later = new Vec3(0.01, 0.02, 0.03);
+        companion.setDeltaMovement(later);
+        companion.fakeClient().answer();
+        helper.assertTrue(companion.getDeltaMovement().equals(later), "hurt packet applied more than once");
+        CompanionFactory.despawn(level.getServer(), companion);
+        helper.succeed();
+    }
+
     /**
      * 玩家打她一下,她被击退。原版玩家攻击后发完速度包就把服务端速度清零,击退本该由目标的客户端应用;她没有客户端,
      * 靠 {@code FakeClient} 接住这个包。攻击者站在她西边,她该被推向东。
@@ -412,12 +434,17 @@ public class CombatGameTests {
         com.dwinovo.numen.api.gametest.TestCleanup.whenFinished(helper, () -> level.getServer().setPvpAllowed(pvp));
         boolean[] hit = {false};
         long ready = level.getGameTime() + SPAWN_PROTECTION_TICKS;
+        long[] hitAt = {-1};
         succeedWhen(helper, () -> {
             helper.assertTrue(level.getGameTime() >= ready, "she is still under spawn protection");
             if (!hit[0]) {
                 hit[0] = true;
                 attacker.attack(companion);
+                hitAt[0] = level.getGameTime();
             }
+            helper.assertTrue(companion.position().distanceTo(start) < 6.0,
+                    "one player hit flung the companion out of the test area: " + companion.position().subtract(start));
+            helper.assertTrue(level.getGameTime() - hitAt[0] >= 20, "observing post-hit motion");
             helper.assertTrue(companion.getX() - start.x > 0.3,
                     "the hit did not move her: dx=" + (companion.getX() - start.x));
             leave(attacker);
@@ -434,12 +461,17 @@ public class CombatGameTests {
         Vec3 start = companion.position();
         boolean[] hit = {false};
         long ready = level.getGameTime() + SPAWN_PROTECTION_TICKS;
+        long[] hitAt = {-1};
         succeedWhen(helper, () -> {
             helper.assertTrue(level.getGameTime() >= ready, "she is still under spawn protection");
             if (!hit[0]) {
                 hit[0] = true;
                 zombie.doHurtTarget(companion);
+                hitAt[0] = level.getGameTime();
             }
+            helper.assertTrue(companion.position().distanceTo(start) < 6.0,
+                    "one zombie hit flung the companion out of the test area: " + companion.position().subtract(start));
+            helper.assertTrue(level.getGameTime() - hitAt[0] >= 20, "observing post-hit motion");
             helper.assertTrue(companion.getX() - start.x > 0.3,
                     "the hit did not move her: dx=" + (companion.getX() - start.x));
             zombie.discard();
