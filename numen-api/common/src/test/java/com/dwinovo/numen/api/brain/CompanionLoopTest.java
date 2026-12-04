@@ -54,7 +54,7 @@ class CompanionLoopTest {
         her.loop.submitPrompt("挖矿");
         her.loop.submitPrompt("等会做箱子");
         assertEquals(1, her.mind.asked.size());
-        her.loop.submitPrompt("你先过来，我给你装备");
+        her.loop.submitPrompt("/now 你先过来，我给你装备");
         assertEquals(2, her.mind.asked.size(), "不等旧模型返回就处理优先消息");
         assertTrue(her.toldIn(her.mind.asked.get(1)).contains("你先过来"));
         assertTrue(her.toldIn(her.mind.asked.get(1)).contains("等会做箱子"));

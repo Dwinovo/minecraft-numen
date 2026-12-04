@@ -12,8 +12,6 @@ public final class MessagePolicy {
             "先停一下", "/stop", "/pause");
     private static final Set<String> RESUME = Set.of("继续任务", "恢复任务", "/resume");
     private static final Set<String> CANCEL = Set.of("取消任务", "取消当前任务", "/cancel");
-    private static final Set<String> QUESTIONS = Set.of("你在干什么", "你要去干什么", "你在做什么",
-            "你要去哪", "你要去哪里");
 
     private MessagePolicy() {}
 
@@ -25,11 +23,6 @@ public final class MessagePolicy {
         if (CANCEL.contains(command)) return new Message(Mode.CANCEL, raw);
         if (raw.startsWith("/now ")) return new Message(Mode.NOW, raw.substring(5).strip());
         if (raw.startsWith("/queue ")) return new Message(Mode.QUEUE, raw.substring(7).strip());
-        String lead = raw.split("[？?，,。]", 2)[0];
-        if (QUESTIONS.contains(command) || QUESTIONS.contains(lead) || raw.startsWith("先过来") || raw.startsWith("你先过来")
-                || raw.startsWith("先别挖") || raw.startsWith("先别打")) {
-            return new Message(Mode.NOW, raw);
-        }
         return new Message(Mode.QUEUE, raw);
     }
 }

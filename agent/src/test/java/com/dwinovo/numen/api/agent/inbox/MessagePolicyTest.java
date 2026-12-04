@@ -12,13 +12,15 @@ class MessagePolicyTest {
             assertEquals(MessagePolicy.Mode.QUEUE, MessagePolicy.parse(text).mode(), text);
         }
     }
-    @Test void explicitQueueOverridesAnOtherwiseImmediateQuestion() {
+    @Test void onlyAnExplicitPriorityCommandPromotesNaturalLanguage() {
         var queued = MessagePolicy.parse("/queue 你在干什么？");
         assertEquals(MessagePolicy.Mode.QUEUE, queued.mode());
         assertEquals("你在干什么？", queued.text());
-        assertEquals(MessagePolicy.Mode.NOW, MessagePolicy.parse("你在干什么？").mode());
-        assertEquals(MessagePolicy.Mode.NOW, MessagePolicy.parse("你先过来，我给你装备").mode());
-        assertEquals(MessagePolicy.Mode.NOW, MessagePolicy.parse("你要去干什么？我给你装备，你先过来。").mode());
+        for (String text : new String[]{"你在干什么？", "你先过来，我给你装备", "你要去干什么？我给你装备，你先过来。",
+                "先别挖，这句话只是台词", "先别打这个词是什么意思"}) {
+            assertEquals(MessagePolicy.Mode.QUEUE, MessagePolicy.parse(text).mode(), text);
+            assertEquals(text, MessagePolicy.parse(text).text(), "语义原样交给模型");
+        }
         assertEquals(MessagePolicy.Mode.NOW, MessagePolicy.parse("/now 改去东边").mode());
     }
 }
