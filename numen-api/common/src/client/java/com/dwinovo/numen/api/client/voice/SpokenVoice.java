@@ -19,13 +19,15 @@ public record SpokenVoice(VoiceProfile profile, String apiKey) {
     }
 
     /**
-     * 语音管线的唯一入口:这个同伴此刻应该用哪条声线。读她的绑定(服务端推来的状态)、声线库(服务端推来的表)和本机钥匙串;
-     * 语音总开关关了、她没绑声线、绑的那条被删了或被玩家关掉了,都是 {@code null}(= 静音)。
+     * 语音管线的唯一入口:本机语音工具的声线优先,没有时读取她的绑定、声线库和本机钥匙串。
+     * 语音总开关关闭,或两种来源都没有可用声线时返回 {@code null}(= 静音)。
      */
     public static SpokenVoice of(UUID companion) {
         if (!ClientPrefs.voiceEnabled() || companion == null) {
             return null;
         }
+        SpokenVoice local = SharedSpeech.localVoice();
+        if (local != null) return local;
         ServerLibraries.Voice voice = ServerLibraries.voice(RemoteCompanions.getOrCreate(companion).voiceId());
         return voice == null ? null : new SpokenVoice(voice.profile(), ClientKeys.keychain().get(voice.profile().keyService()));
     }

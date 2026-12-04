@@ -37,6 +37,7 @@ public final class ClientPayloadHandlers {
             if (!com.dwinovo.numen.api.client.agent.SharedRoster.guest(p.uuid())) return;
             com.dwinovo.numen.api.client.chat.ChatLines.companion(p.name(), p.text());
             com.dwinovo.numen.api.client.hud.SpeechBubbles.say(p.uuid(), p.text());
+            com.dwinovo.numen.api.client.voice.SharedSpeech.say(p.uuid(), p.text());
         };
         ClientPayloadSink.companionList = ClientPayloadHandlers::handleCompanionList;
         ClientPayloadSink.consent = com.dwinovo.numen.api.client.consent.ConsentCards::accept;

@@ -89,6 +89,7 @@ public final class RemoteCompanions {
         if (net.minecraft.client.Minecraft.getInstance().getConnection() == null) {
             return;
         }
+        com.dwinovo.numen.api.client.voice.SharedSpeech.tick();
         for (Entry entry : COMPANIONS.values()) {
             entry.presenter().tick();
         }
@@ -224,6 +225,7 @@ public final class RemoteCompanions {
     /** 断线:服务端推来的东西都不算数了。 */
     public static void disconnected() {
         SharedRoster.clear();
+        com.dwinovo.numen.api.client.voice.SharedSpeech.clear();
         COMPANIONS.clear();
         TRANSCRIPTS.clear();
         MemoryFiles.reset();
