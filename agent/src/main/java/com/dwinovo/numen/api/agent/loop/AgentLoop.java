@@ -119,6 +119,7 @@ public final class AgentLoop {
      * 条目盖着真实时间戳,之后模型看得出哪些是那期间发生的。
      */
     public void push(List<EventQueue.Entry> entries) {
+        Run modelAtArrival = run != null && run.phase == Phase.MODEL ? run : null;
         long now = host.now();
         boolean ownerSpoke = false;
         boolean urgent = false;
@@ -136,7 +137,14 @@ public final class AgentLoop {
         }
         // 转给工具口可能让这一批当场结算、调下一次模型,那之后就不是它的事了
         for (int i = 0; i < queued.size() && toolsRunning(); i++) {
-            tools.arrived(queued.get(i).entry(), queued.get(i).urgent());
+            Queued q = queued.get(i);
+            tools.arrived(q.entry(), EventQueue.interruptsProgram(q.entry().type(), q.urgent()));
+        }
+        // 急件不等于取消所有工作。只有明确的优先插话能取代模型生成;普通聊天在已有边界合并。
+        // halt 保留历史并更换 run id,迟到的模型回调因此不能再派工具。
+        if (modelAtArrival != null && run == modelAtArrival && run.phase == Phase.MODEL
+                && queued.stream().anyMatch(q -> EventTypes.PRIORITY_QUERY.equals(q.entry().type()))) {
+            halt(HaltReason.OWNER_STEER);
         }
         if (ownerSpoke) {
             release(Hold.Release.OWNER_SPOKE);
@@ -340,6 +348,14 @@ public final class AgentLoop {
         inject(inbox.takeForCall(answerDue, host.now(), host.dayTime()));
         run.phase = Phase.MODEL;
         ModelRequest request = model.turnRequest();
+        run.replyCheckpoint = run.replyDue && run.silentToolTurns >= 2;
+        if (run.replyCheckpoint) {
+            request = new ModelRequest(request.messages(), List.of(), request.systemPrompt()
+                    + "\n<reply_checkpoint>Answer the player's outstanding message briefly in their language now. "
+                    + "Use confirmed tool receipts; do not invent progress. This call has no tools. "
+                    + "The task is preserved and may continue after this reply.</reply_checkpoint>");
+        }
+        ModelRequest sent = request;
         transcript.incrementTurn();
         long id = run.id;
         AiLog.LOG.info("[numen-entity#{}] turn {}: convo={} msgs, tools={}",
@@ -351,7 +367,7 @@ public final class AgentLoop {
                         emit(new LoopEvent.ModelDelta(id, delta.content(), delta.reasoning()));
                     }
                 },
-                outcome -> onModel(id, request, outcome));
+                outcome -> onModel(id, sent, outcome));
     }
 
     /**
@@ -373,6 +389,8 @@ public final class AgentLoop {
         transcript.resetTurnCount();   // 新输入开始一条新链:只是日志编号
         if (batch.stream().anyMatch(e -> EventTypes.get(e.type()).ownerWords())) {
             run.ownerSpoke = true;
+            run.replyDue = true;
+            run.silentToolTurns = 0;
         }
     }
 
@@ -395,7 +413,12 @@ public final class AgentLoop {
             ModelOutcome.Answered answered = (ModelOutcome.Answered) outcome;
             emit(new LoopEvent.ModelUsed(answered.usage(), LoopEvent.Purpose.TURN));
             AssistantTurn reply = answered.turn();
-            if (!reply.hasToolCalls() && reply.content().isEmpty()) {
+            if (run.replyCheckpoint && reply.hasToolCalls()) {
+                // 不执行未在这次请求中提供的工具,也不靠无限重试逼模型开口。
+                end(new RunEnd.Failed(Cause.of(Cause.INVALID_REPLY), false));
+                return;
+            }
+            if (!reply.hasToolCalls() && reply.content().isBlank()) {
                 AiLog.LOG.warn("[numen-entity#{}] LLM returned an empty turn (no content, no tool calls)", name);
                 end(new RunEnd.Failed(Cause.of(Cause.EMPTY_REPLY), false));
                 return;
@@ -403,6 +426,12 @@ public final class AgentLoop {
             run.retried = false;
             run.overflowRecovered = false;
             run.ownerSpoke = false;
+            if (!reply.content().isBlank()) {
+                run.replyDue = false;
+                run.silentToolTurns = 0;
+            } else if (reply.hasToolCalls()) {
+                run.silentToolTurns++;
+            }
             transcript.addAssistant(reply);
             emit(new LoopEvent.AssistantMessage(id, reply));
             if (reply.hasToolCalls()) {
@@ -410,7 +439,10 @@ public final class AgentLoop {
                 tools.run(reply.toolCalls(), toolSink(id));
             } else {
                 transcript.resetTurnCount();
-                turn(false);   // 本来要停了:队里还有要她回应的就接着走,没有才收尾
+                // 专门回话只让出一次交流机会,不能把尚在进行的行动链误当成已经做完。
+                boolean resume = run.replyCheckpoint;
+                run.replyCheckpoint = false;
+                turn(resume);   // 普通最终回复才由队列决定是否收尾
             }
         }
     }

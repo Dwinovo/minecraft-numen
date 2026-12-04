@@ -45,6 +45,8 @@ final class BrainFixture {
             return this;
         }
 
+        Runnable heldCallback() { return held; }
+
         void release() {
             Runnable run = held;
             held = null;

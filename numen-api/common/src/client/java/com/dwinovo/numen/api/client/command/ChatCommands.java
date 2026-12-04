@@ -59,6 +59,9 @@ public final class ChatCommands {
         register(new GoalCommand());
         register(new SkillsCommand());
         register(new UsageCommand());
+        for (String name : List.of("now", "queue", "pause", "stop", "resume", "cancel")) {
+            register(new InputCommand(name, name.equals("now") || name.equals("queue")));
+        }
     }
 
     private ChatCommands() {}

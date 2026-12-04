@@ -32,6 +32,7 @@ public final class ClientPayloadHandlers {
      * 客户端启动钩子上。
      */
     public static void install() {
+        ClientPayloadSink.sharedView = p -> com.dwinovo.numen.api.client.agent.SharedViews.replace(p.uuid(), p.view());
         ClientPayloadSink.sharedRoster = p -> com.dwinovo.numen.api.client.agent.SharedRoster.replace(p.entries());
         ClientPayloadSink.sharedReply = p -> {
             if (!com.dwinovo.numen.api.client.agent.SharedRoster.guest(p.uuid())) return;

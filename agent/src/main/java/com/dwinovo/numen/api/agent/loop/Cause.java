@@ -42,6 +42,8 @@ public record Cause(String code, List<String> args) {
     public static final String CONTEXT_OVERFLOW = "llm.context_overflow";
     /** 服务端回了,但回应是空的(没有话也没有工具调用)。 */
     public static final String EMPTY_REPLY = "llm.empty_reply";
+    /** 回应要求纯文字时,模型仍试图调用未提供的工具。 */
+    public static final String INVALID_REPLY = "llm.invalid_reply";
 
     // ---- 发不了请求(停在 BLOCKED) ----
     public static final String UNBOUND = "endpoint.unbound";
@@ -112,6 +114,7 @@ public record Cause(String code, List<String> args) {
             case STREAM_FAILED -> "回应中途出错:" + arg(0);
             case CONTEXT_OVERFLOW -> "上下文超出了模型的窗口";
             case EMPTY_REPLY -> "服务端返回了空回应";
+            case INVALID_REPLY -> "模型在纯文字回复阶段返回了工具调用,未执行";
             case UNBOUND -> "没绑模型配置";
             case NO_KEY -> "模型配置没填密钥";
             case NO_URL -> "模型配置没有地址";

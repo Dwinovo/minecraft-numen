@@ -51,6 +51,31 @@ class GoalStewardTest extends LoopHarness {
         return GoalPrompts.evaluatorSystem().equals(call.request().systemPrompt());
     }
 
+    @Test
+    void pausePersistsProgressAndOnlyExplicitResumeAllowsContinuation() {
+        GoalState goal = goalSetAndFirstRunDone("收集32个铁");
+        goal.setLastReason("已确认12个，还差20个");
+        goal.addTokens(300);
+        Call oldJudge = model.last();
+        loop.halt(HaltReason.OWNER_PAUSE);
+        assertTrue(oldJudge.cancel().isCancelled());
+        assertTrue(goal.paused());
+        assertEquals(goal, goals.goal());
+        GoalState restored = GoalState.fromJson(persisted.get(persisted.size() - 1).toJson());
+        assertTrue(restored.paused());
+        assertEquals("已确认12个，还差20个", restored.lastReason());
+        assertEquals(300, restored.tokensUsed());
+        ownerSays("天气怎么样");
+        model.last().say("在下雨。");
+        assertFalse(isEvaluation(model.last()), "闲聊不能偷偷重启暂停的目标");
+        assertTrue(goal.paused());
+        goals.resume();
+        ownerSays("继续任务");
+        model.last().say("我核对一下背包再继续。");
+        assertTrue(isEvaluation(model.last()));
+        assertFalse(goal.paused());
+    }
+
     private void verdict(String line) {
         model.last().onDone().accept(new ModelOutcome.Answered(new AssistantTurn(line, List.of(), null),
                 new Usage(100, 20, 0, 0)));

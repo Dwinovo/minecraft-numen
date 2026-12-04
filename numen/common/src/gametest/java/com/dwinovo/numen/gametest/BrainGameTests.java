@@ -84,6 +84,8 @@ public class BrainGameTests {
             return this;
         }
 
+        Runnable heldCallback() { return held; }
+
         void release() {
             Runnable run = held;
             held = null;

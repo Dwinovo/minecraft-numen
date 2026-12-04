@@ -179,6 +179,19 @@ public final class NumenScreen extends Screen {
 
     private HeaderStatus headerStatus(UUID her, long now) {
         if (conv == null) return null;
+        if (conv.members().size() == 1) {
+            var shared = com.dwinovo.numen.api.client.agent.SharedViews.get(conv.members().get(0));
+            if (shared != null) {
+                var state = shared.getAsJsonObject("status");
+                String mode = !state.get("hold").getAsString().isEmpty() ? state.get("hold").getAsString()
+                        : state.get("chatting").getAsBoolean() ? I18n.get("numen.sharing.state.CHATTING")
+                        : state.get("thinking").getAsBoolean() ? I18n.get("numen.sharing.thinking")
+                        : state.get("body").getAsBoolean() || state.get("phase").getAsString().equals("TOOLS")
+                        ? I18n.get("numen.sharing.working") : I18n.get("numen.sharing.idle");
+                return new HeaderStatus("shared:" + mode,
+                        I18n.get("numen.sharing.status", mode, shared.get("waiting").getAsInt()));
+            }
+        }
         if (her == null) {
             return new HeaderStatus("members", I18n.get(ModLanguageData.Keys.HEADER_MEMBERS,
                     Conversations.instance().membersAlive(conv).size()));

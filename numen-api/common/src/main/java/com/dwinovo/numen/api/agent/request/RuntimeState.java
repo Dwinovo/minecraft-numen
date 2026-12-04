@@ -70,7 +70,7 @@ public final class RuntimeState {
      */
     public void on(com.dwinovo.numen.api.agent.loop.LoopEvent event) {
         if (event instanceof com.dwinovo.numen.api.agent.loop.LoopEvent.Halted halted
-                && (halted.reason() == com.dwinovo.numen.api.agent.loop.HaltReason.OWNER_STOP
+                && (halted.reason().stopsBody()
                 || halted.reason() == com.dwinovo.numen.api.agent.loop.HaltReason.DISCONNECT)) {
             currentTask = null;
         }

@@ -186,6 +186,11 @@ public final class EventQueue {
         return urgent(EventTypes.get(type), asSent);
     }
 
+    /** 闲时需要马上回应不代表要中断程序。直接转发和服务端程序观察输入共用此规则。 */
+    public static boolean interruptsProgram(String type, boolean asSent) {
+        return !EventTypes.QUEUED_QUERY.equals(type) && isUrgent(type, asSent);
+    }
+
     // ---- 叫醒 ----
 
     /**
@@ -504,7 +509,12 @@ public final class EventQueue {
         }
     }
 
-    /** 主人打断:按类型表清掉该清的(指令),留下不该清的(事实)。返回清掉几条。 */
+    /** 撤掉自动续跑,不碰玩家排着的消息或已经发生的事实。 */
+    public void discard(String type) {
+        if (entries.removeIf(e -> e.type().equals(type))) journal.save(entries);
+    }
+
+    /** 主人取消:按类型表清指令,保留事实。 */
     public int clearInterrupted() {
         int before = entries.size();
         entries.removeIf(e -> EventTypes.get(e.type()).clearedByInterrupt());

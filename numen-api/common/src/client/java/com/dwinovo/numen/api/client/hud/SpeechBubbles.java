@@ -129,6 +129,19 @@ public final class SpeechBubbles {
             activity = status.activity() == null ? null : ActivityWords.text(status.activity());
             waiting = activity == null && status.busy();
         }
+        var shared = com.dwinovo.numen.api.client.agent.SharedViews.get(entityUuid);
+        if (shared != null) {
+            var status = shared.getAsJsonObject("status");
+            String task = status.get("task").getAsString();
+            if (activity == null && !task.isEmpty()) {
+                java.util.List<String> args = new java.util.ArrayList<>();
+                for (var arg : status.getAsJsonArray("args")) args.add(arg.getAsString());
+                activity = net.minecraft.client.resources.language.I18n.get(task, args.toArray());
+            }
+            if (activity == null && status.get("body").getAsBoolean())
+                activity = net.minecraft.client.resources.language.I18n.get("numen.sharing.working");
+            waiting |= status.get("thinking").getAsBoolean();
+        }
 
         if (text == null && !asking && activity == null && !waiting) {
             return null;   // 话说完了、活干完了:头顶就该干净

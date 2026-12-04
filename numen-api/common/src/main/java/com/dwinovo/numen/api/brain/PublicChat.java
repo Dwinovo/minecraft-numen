@@ -49,6 +49,19 @@ public final class PublicChat {
         if (!publicAtSend) visibility.publishing = false;
     }
 
+    static void sharedQuestion(MinecraftServer server, UUID companion, ServerPlayer player, String text) {
+        input(server, companion, player, text);
+    }
+
+    static void sharedAnswer(MinecraftServer server, UUID companion, UUID guest, String text, boolean publicAtSend) {
+        if (!publicAtSend || !enabled(server, companion)) return;
+        String name = CompanionRegistry.get(server).find(companion).name();
+        // 请求者已经从 SharedReply 收到朗读与聊天行,不重复播一条公屏镜像。
+        for (ServerPlayer viewer : server.getPlayerList().getPlayers())
+            if (!(viewer instanceof NumenPlayer) && !viewer.getUUID().equals(guest))
+                viewer.sendSystemMessage(Component.literal("[Numen] <" + name + "> " + text));
+    }
+
     static void hideCurrent(UUID companion) {
         Visibility visibility = VISIBILITY.get(companion);
         if (visibility != null) visibility.publishing = false;
@@ -77,10 +90,12 @@ public final class PublicChat {
                 if (text == null || text.isBlank()) return;
                 String name = CompanionRegistry.get(server).find(loop.companion()).name();
                 broadcast(server, "[Numen] <" + name + "> " + text);
-            } else if (event instanceof LoopEvent.Halted) {
+            } else if (event instanceof LoopEvent.Halted halted) {
                 visibility.run = -1;
                 visibility.publishing = false;
-                visibility.pending = null;
+                if (halted.reason() != com.dwinovo.numen.api.agent.loop.HaltReason.OWNER_STEER) {
+                    visibility.pending = null;
+                }
             }
         });
     }

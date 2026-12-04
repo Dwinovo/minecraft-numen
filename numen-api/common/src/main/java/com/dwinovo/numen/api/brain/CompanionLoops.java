@@ -115,7 +115,7 @@ public final class CompanionLoops {
             entry.bridge.flush();
             Phase phase = entry.loop.phase();
             CompanionSpeech.setSpeaking(entry.loop.companion(),
-                    phase == Phase.MODEL || phase == Phase.TOOLS || entry.voicePlaying);
+                    phase == Phase.MODEL || phase == Phase.TOOLS || entry.loop.sharedChatThinking() || entry.voicePlaying);
         }
         if (++ticks % ACTION_BAR_TICKS == 0) {
             showActivities();

@@ -96,3 +96,15 @@
 ## 致谢
 
 感谢每一位关注、下载与使用言出法随的玩家，以及提交问题与代码的[贡献者](https://github.com/Dwinovo/minecraft-numen/graphs/contributors)。言出法随所借鉴的开源项目与研究工作，详情请见[官网](https://numen.dwinovo.cn)。
+
+
+## 1.20.1 局域网共享分支
+
+本分支在 Numen 原有代理循环与权限层上增加共享聊天记录、状态、消息队列和 AI 主人行动审批。短聊是同模型端口的无工具咨询，规划/监督需要模型时优先让位。
+
+- [房主与朋友安装配置](docs/lan/README.md)
+- [设计与论文依据](docs/agent-loop.md)
+- [HTML 验证报告](docs/shared-verification.html)（下载后用浏览器打开）
+- [结构化测试结果](docs/shared-verification-results.json)
+
+Forge/Fabric 使用各自生产 JAR，双方一起更新；0.1.5 文件名相同不代表协议相同。报告会明确标注未完成的实机项目。

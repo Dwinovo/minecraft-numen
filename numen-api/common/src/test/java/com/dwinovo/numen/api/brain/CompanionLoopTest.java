@@ -17,6 +17,49 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 class CompanionLoopTest {
 
+    @Test
+    void naturalStopPausesAndPersistsGoalWhileOrdinaryChatDoesNotResumeIt() throws IOException {
+        BrainFixture her = new BrainFixture();
+        her.mind.holding = true;
+        her.mind.say("这句已经作废");
+        her.loop.setGoal(com.dwinovo.numen.api.agent.goal.GoalState.of("收集32个铁", System.currentTimeMillis()), "/goal 收集32个铁");
+        her.loop.goal().setLastReason("已确认12个，还差20个");
+        her.loop.submitPrompt("停下任务");
+        assertEquals(Hold.OWNER_STOP, her.loop.status().hold());
+        assertTrue(her.loop.goal().paused());
+        her.mind.release();
+        her.tick(2);
+        assertTrue(her.transcript().stream().noneMatch(m -> m instanceof ConvoState.Msg.Assistant));
+        BrainFixture reloaded = her.reloaded();
+        assertTrue(reloaded.loop.goal().paused(), "暂停必须跨重启保存");
+        assertEquals("已确认12个，还差20个", reloaded.loop.goal().lastReason());
+        int beforeChat = reloaded.mind.asked.size();
+        reloaded.mind.holding = false;
+        reloaded.mind.say("在下雨。");
+        reloaded.loop.submitPrompt("天气怎么样");
+        reloaded.tick(2);
+        assertTrue(reloaded.loop.goal().paused());
+        assertTrue(reloaded.toldIn(reloaded.mind.asked.get(beforeChat)).contains("主人暂停了当前行动"),
+                "暂停的知会也必须跨重启保留,让模型知道闲聊不代表恢复");
+        assertEquals(beforeChat + 1, reloaded.mind.asked.size(), "闲聊后不能自动再评估续跑");
+        reloaded.loop.submitPrompt("取消任务");
+        assertNull(reloaded.loop.goal(), "明确取消才清目标");
+    }
+
+    @Test
+    void anOrdinaryMessageWaitsButPriorityInputSupersedesOldThinking() throws IOException {
+        BrainFixture her = new BrainFixture();
+        her.mind.holding = true;
+        her.mind.say("旧回复").say("新回复");
+        her.loop.submitPrompt("挖矿");
+        her.loop.submitPrompt("等会做箱子");
+        assertEquals(1, her.mind.asked.size());
+        her.loop.submitPrompt("你先过来，我给你装备");
+        assertEquals(2, her.mind.asked.size(), "不等旧模型返回就处理优先消息");
+        assertTrue(her.toldIn(her.mind.asked.get(1)).contains("你先过来"));
+        assertTrue(her.toldIn(her.mind.asked.get(1)).contains("等会做箱子"));
+    }
+
     /** 主人不在线时事件照收、不开 run;他回来,攒着的一起处理。 */
     @Test
     void anAwayOwnerLeavesTheEventsWaitingInHerInbox() throws IOException {

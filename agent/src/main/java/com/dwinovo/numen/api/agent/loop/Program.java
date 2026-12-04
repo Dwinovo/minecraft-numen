@@ -28,7 +28,7 @@ import java.util.function.Consumer;
  * 的结果之后。
  *
  * <h2>等的时候来了急件</h2>
- * 程序等身体收尾期间来了急件(急不急是收件箱那一条规则,{@link EventQueue#isUrgent}):不再等,程序停下,回执写明停在哪一行,
+ * 程序等身体收尾期间来了可打断的急件(统一见 {@link EventQueue#interruptsProgram}):不再等,程序停下,回执写明停在哪一行,
  * 等的那件活照常跑。一次调用在跑时来了急件:记下,它的结果到了就停,停在调用之间。主人开口、按停止键这类客户端那边的事,客户端上行
  * 一个停止({@link #interrupt}、{@link #cancel}),这里不再另判。
  *
@@ -318,7 +318,7 @@ public final class Program {
             advance();
             return true;
         }
-        if (EventQueue.isUrgent(entry.type(), entry.urgent())) {
+        if (EventQueue.interruptsProgram(entry.type(), entry.urgent())) {
             urgent(what(entry));
         }
         return false;

@@ -70,6 +70,7 @@ final class GoalCommand implements ChatCommand {
         String status = I18n.get(Keys.CMD_GOAL_STATUS, goal.objective(),
                 GoalPrompts.elapsed(goal.elapsedMs(System.currentTimeMillis())), goal.turnsExecuted(),
                 goal.tokensUsed());
+        if (goal.paused()) status = I18n.get("numen.goal.paused") + "\n" + status;
         return goal.lastReason() == null ? status
                 : status + "\n" + I18n.get(Keys.CMD_GOAL_MISSING, goal.lastReason());
     }

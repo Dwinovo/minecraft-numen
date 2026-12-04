@@ -115,12 +115,16 @@ public final class OwnerInputs {
             if (conv == null) {
                 return Applied.refused("no such conversation");
             }
+            for (UUID member : rooms.membersAlive(conv)) SharedCompanions.ownerSpeaking(server, member);
             PublicChat.ownerInput(server, owner, rooms.membersAlive(conv), say.text());
             boolean reached = rooms.say(conv, say.text(), venue).reached();
             return reached ? Applied.done() : Applied.refused("nobody heard it");
         } else if (input instanceof OwnerInput.Command command) {
             return loop(server, owner, command.companion(),
-                    brain -> brain.submitCommand(command.echo(), skillBody(command.companion(), command.echo())));
+                    brain -> {
+                        SharedCompanions.ownerSpeaking(server, command.companion());
+                        brain.submitCommand(command.echo(), skillBody(command.companion(), command.echo()));
+                    });
         } else if (input instanceof OwnerInput.Stop stop) {
             Conversation conv = conversation(rooms, owner, stop.conversation(), server);
             if (conv == null) {
@@ -171,6 +175,7 @@ public final class OwnerInputs {
             }
             return loop(server, owner, emit.companion(), brain -> {
                 if (EventTypes.QUERY.equals(emit.type())) {
+                    SharedCompanions.ownerSpeaking(server, emit.companion());
                     brain.submitPrompt(emit.text());
                 } else {
                     brain.submitEvent(emit.type(), emit.text());

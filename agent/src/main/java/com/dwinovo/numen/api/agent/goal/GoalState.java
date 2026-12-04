@@ -9,13 +9,8 @@ import com.google.gson.JsonObject;
  * 一轮对话说完就散了。目标是<b>跨轮次活着</b>的那一件事:她每停下来一次,客户端就把目标
  * 连同进度重新递到她面前,直到做完。
  *
- * <h2>没有状态机</h2>
- * 目标只有"在"和"不在"两种。停下来的四种方式——她报完成、连撞三次墙、跑够轮次、主人
- * 喊停——<b>结果都是清掉</b>,区别只在告诉主人的那句话。
- *
- * <p>不留"暂停着的目标"这种中间态:想继续就再说一遍 {@code /goal ...},成本本来就是一句
- * 话;而中间态要配一整套动词(resume / continue / status)才用得起来,那些动词又各自要回答
- * "从哪儿能到哪儿"。
+ * <p>暂停是持久化的标记:不丢目标、评估进度或额度,只禁止自动续跑。明确恢复后从真实世界
+ * 重新规划,不保存或重放程序执行栈。完成、明确取消、连续失败或额度耗尽才清除目标。
  *
  * <p>纯 JVM,不碰 Minecraft。
  */
@@ -45,6 +40,11 @@ public final class GoalState {
     private String lastReason;
     /** 评估器连着判"原地打转"的次数。 */
     private int stuckStreak;
+    private boolean paused;
+
+    public boolean paused() { return paused; }
+
+    public void setPaused(boolean paused) { this.paused = paused; }
 
     private GoalState() {}
 
@@ -94,7 +94,7 @@ public final class GoalState {
         return stuckStreak;
     }
 
-    /** 从设定到现在多久。中途没有暂停这回事,所以就是一个减法。 */
+    /** 从设定到现在的墙钟时长,包含暂停时间。 */
     public long elapsedMs(long nowMs) {
         return Math.max(0L, nowMs - startedAt);
     }
@@ -125,6 +125,7 @@ public final class GoalState {
         o.addProperty("turnsExecuted", turnsExecuted);
         o.addProperty("tokensUsed", tokensUsed);
         o.addProperty("stuckStreak", stuckStreak);
+        o.addProperty("paused", paused);
         if (lastReason != null) {
             o.addProperty("lastReason", lastReason);
         }
@@ -146,6 +147,7 @@ public final class GoalState {
         g.turnsExecuted = (int) num(o, "turnsExecuted");
         g.tokensUsed = num(o, "tokensUsed");
         g.stuckStreak = (int) num(o, "stuckStreak");
+        g.paused = o.has("paused") && o.get("paused").getAsBoolean();
         g.lastReason = o.has("lastReason") && !o.get("lastReason").isJsonNull()
                 ? o.get("lastReason").getAsString() : null;
         return g;

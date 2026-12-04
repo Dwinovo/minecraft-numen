@@ -1,0 +1,95 @@
+"""Check production mapping, embedded features, archive integrity and source identity."""
+import argparse
+import hashlib
+import io
+import json
+from pathlib import Path
+import struct
+import subprocess
+import zipfile
+
+ROOT = Path(__file__).resolve().parents[1]
+EVIDENCE = ROOT / 'build/shared-verification'
+VOICE = ROOT.parent / 'Numen-voice'
+
+
+def sha(data):
+    return hashlib.sha256(data).hexdigest()
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--packages', action='store_true')
+    args = parser.parse_args()
+    artifacts = []
+    for loader, filename in [('forge','numen-forge-1.20.1-0.1.5-all.jar'),('fabric','numen-fabric-1.20.1-0.1.5.jar')]:
+        p = ROOT / 'build/release' / loader / filename
+        data = p.read_bytes()
+        with zipfile.ZipFile(io.BytesIO(data)) as mod:
+            assert mod.testzip() is None
+            features = json.loads(mod.read('numen_lan_features.json'))
+            assert features['protocol'] == 10
+            for flag in ['sharedConversationHistory','ownerActionApproval','supervisionPriorityChat','scaledKnockback']:
+                assert features[flag], flag
+            api_name = next(n for n in mod.namelist() if n.endswith('.jar') and 'numen_api-' + loader in n)
+            with zipfile.ZipFile(io.BytesIO(mod.read(api_name))) as api:
+                assert api.testzip() is None
+                for name in ['brain/SharedChatBook','brain/SharedChatReply','client/agent/SharedViews',
+                             'network/payload/SharedViewPayload','network/payload/SharedControlPayload']:
+                    assert api.read('com/dwinovo/numen/api/' + name + '.class')[:4] == b'\xca\xfe\xba\xbe'
+                for language in ['zh_cn','en_us']:
+                    lang = json.loads(api.read('assets/numen_api/lang/' + language + '.json'))
+                    for key in ['numen.sharing.approve','numen.sharing.state.AWAITING_OWNER','numen.sharing.detail.supervision_first']:
+                        assert key in lang, (language,key)
+                model = api.read('com/dwinovo/numen/api/brain/CompanionLoop.class')
+                assert b'shared_chat.json' in model and b'yieldSharedChat' in model
+                assert struct.pack('>d',8000.0) in api.read('com/dwinovo/numen/api/entity/FakeClient.class')
+                if loader == 'forge':
+                    for name in ['PublicChat','SharedCompanions']:
+                        code = api.read('com/dwinovo/numen/api/brain/' + name + '.class')
+                        assert b'm_6846_' in code and b'getPlayerList' not in code, 'development mapping in production jar'
+            assert not any('/gametest/' in name for name in mod.namelist())
+        artifacts.append({'name': loader + '/' + filename,'bytes':len(data),'sha256':sha(data),'passed':True})
+    EVIDENCE.mkdir(parents=True, exist_ok=True)
+    (EVIDENCE / 'artifacts.json').write_text(json.dumps(artifacts,indent=2),encoding='utf-8')
+    if args.packages:
+        archive = VOICE / 'releases/Numen-LAN-Windows.zip'
+        data = archive.read_bytes()
+        assert archive.with_suffix('.sha256.txt').read_text().split()[0] == sha(data)
+        with zipfile.ZipFile(io.BytesIO(data)) as z:
+            assert z.testzip() is None
+            prefix = 'Numen-LAN-Windows/'
+            manifest = json.loads(z.read(prefix+'release.json'))
+            assert manifest['protocol'] == 10
+            assert manifest['mod_sha256'] == sha(z.read(prefix+'mods/'+manifest['mod_file']))
+            source = z.read(prefix+'source/minecraft-numen-source.zip')
+            assert sha(source) == manifest['source_sha256']
+            assert manifest['source_commit'] == subprocess.check_output(['git','rev-parse','HEAD'],cwd=ROOT,text=True).strip()
+            checks = z.read(prefix+'checksums.sha256').decode().splitlines()
+            for line in checks:
+                digest, name = line.split('  ',1)
+                assert sha(z.read(prefix+name)) == digest, name
+            with zipfile.ZipFile(io.BytesIO(source)) as source_zip:
+                assert source_zip.testzip() is None
+                assert source_zip.read('minecraft-numen/docs/shared-verification.html') == z.read(prefix+'docs/shared-verification.html')
+                assert source_zip.read('minecraft-numen/numen-api/common/src/main/java/com/dwinovo/numen/api/brain/SharedCompanions.java') == (
+                    ROOT/'numen-api/common/src/main/java/com/dwinovo/numen/api/brain/SharedCompanions.java').read_bytes()
+            for name in ['HOST-GUIDE.md','FRIEND-GUIDE.md']:
+                assert z.read(prefix+'docs/'+name) == (VOICE/'docs'/name).read_bytes()
+                assert z.read(prefix+'NumenVoice/'+name) == (VOICE/'docs'/name).read_bytes()
+            assert z.read(prefix+'docs/shared-verification.html') == (ROOT/'docs/shared-verification.html').read_bytes()
+        voice_zip = VOICE/'releases/Numen-Voice-Windows.zip'
+        with zipfile.ZipFile(voice_zip) as z:
+            assert z.testzip() is None
+            assert z.read('NumenVoice/docs/shared-verification.html') == (ROOT/'docs/shared-verification.html').read_bytes()
+        assert voice_zip.with_suffix('.sha256.txt').read_text().split()[0] == sha(voice_zip.read_bytes())
+        package_result = {'passed':True,'files_verified':len(checks),'lan_sha256':sha(data),
+                          'voice_sha256':sha(voice_zip.read_bytes()),'source_commit':manifest['source_commit']}
+        (EVIDENCE/'packages.json').write_text(json.dumps(package_result,indent=2),encoding='utf-8')
+        print(json.dumps(package_result))
+    else:
+        print(json.dumps(artifacts))
+
+
+if __name__ == '__main__':
+    main()

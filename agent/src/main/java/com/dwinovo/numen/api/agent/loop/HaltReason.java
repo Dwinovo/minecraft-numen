@@ -5,7 +5,9 @@ package com.dwinovo.numen.api.agent.loop;
  *
  * <pre>
  * reason      触发                  叫停身体  清被取代的指令             长期目标  之后的停牌
- * OWNER_STOP  停止键                是        是(忙闲都清,含排着的 goal) 收工      OWNER_STOP
+ * OWNER_STOP  明确取消              是        是(忙闲都清,含排着的 goal) 收工      OWNER_STOP
+ * OWNER_PAUSE 停止键/明确暂停       是        否(仅撤目标续跑)           暂停      OWNER_STOP
+ * OWNER_STEER 优先插话取代旧生成    否        否                         保留      不变
  * DEATH       死亡包                否(已死)  否                         保留      DEAD
  * REMOVED     身体被外面请出服务器  否(已不在) 否                         保留      DEAD
  * DISCONNECT  登出、断线            否        否                         保留      不变
@@ -18,6 +20,10 @@ package com.dwinovo.numen.api.agent.loop;
  */
 public enum HaltReason {
     OWNER_STOP("halt.owner_stop", "被主人打断", true, true, true, Hold.OWNER_STOP),
+    /** 暂停保留目标与未处理消息,明确取消仍用 OWNER_STOP。 */
+    OWNER_PAUSE("halt.owner_stop", "主人暂停了行动;保留目标,明确恢复前不要续做", true, false, false, Hold.OWNER_STOP),
+    /** 只作废旧推理/程序,不停止独立身体任务、不清队列或目标。 */
+    OWNER_STEER("halt.owner_stop", "主人优先插话;重新读取新消息和真实进度", false, false, false, null),
     DEATH("halt.death", "你死了", false, false, false, Hold.DEAD),
     REMOVED("halt.removed", "你的身体被请出了服务器", false, false, false, Hold.DEAD),
     DISCONNECT("halt.disconnect", "主人断线了", false, false, false, null),

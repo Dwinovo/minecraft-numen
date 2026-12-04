@@ -307,6 +307,10 @@ public final class Conversations {
             Conversation c = of(e.uuid());
             out.put(c.id(), c);
         }
+        for (var e : SharedRoster.guests()) {
+            Conversation c = of(e.uuid());
+            out.putIfAbsent(c.id(), c);
+        }
         for (Conversation c : saved()) {
             if (!membersAlive(c).isEmpty()) {
                 out.putIfAbsent(c.id(), c);
@@ -322,11 +326,9 @@ public final class Conversations {
         return sorted;
     }
 
-    /** R 的聊天列表包括别人主动共享的同伴;G 的管理列表仍只列自己的。 */
+    /** R 与聊天侧栏使用同一目录;管理动作仍由 soloOf 和服务端所有权判定。 */
     public List<Conversation> talkable() {
-        List<Conversation> out = new ArrayList<>(all());
-        for (var entry : SharedRoster.guests()) out.add(of(entry.uuid()));
-        return out;
+        return all();
     }
 
     public boolean shared(Conversation conv) {

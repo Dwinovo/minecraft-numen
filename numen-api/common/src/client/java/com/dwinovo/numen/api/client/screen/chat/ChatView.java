@@ -577,6 +577,14 @@ public final class ChatView {
         for (int i = 0; i < blocks.size(); i++) {
             Block b = blocks.get(i);
             int bh = heightOf(b);
+            if (b instanceof SharedButtons c && my >= cy && my < cy + bh) {
+                int left = gx + EDGE + faceCol();
+                if (mx < left || mx >= left + c.width()) return false;
+                int action = c.kind() == 1 ? (mx < left + c.width()/2 ? 1 : 2) : c.kind();
+                com.dwinovo.numen.api.network.NumenNetwork.sendToServer(
+                        new com.dwinovo.numen.api.network.payload.SharedControlPayload(c.companion(), c.request(), action));
+                return true;
+            }
             if (b instanceof Consent c && my >= cy && my < cy + bh) {
                 return ConsentMessage.click(font, c.card(), gx + EDGE + faceCol(), consentKeysTop(c, cy), c.w(), mx, my);
             }
@@ -591,7 +599,7 @@ public final class ChatView {
 
     // ---- blocks ----
 
-    private sealed interface Block permits Bubble, Checklist, Chip, Notice, Divider, UnreadBar, Consent {}
+    private sealed interface Block permits Bubble, Checklist, Chip, Notice, Divider, UnreadBar, Consent, SharedButtons {}
 
     /** One spoken message. {@code label} non-null = companion side (name above the bubble);
      *  {@code runEnd} = 这一块是这个人连发的最后一块(群里脸贴它旁边,气泡带尾巴);
@@ -731,11 +739,14 @@ public final class ChatView {
     /** 居中的提示(整理过记忆、换了人设、清空、中断之类)画成服务消息;长的按气泡宽折行,{@code lines} 是折好的。 */
     private record Notice(List<FormattedCharSequence> lines) implements Block {}
 
+    private record SharedButtons(UUID companion, String request, int width, int kind) implements Block {}
+
     private int bubbleMaxW(int w) {
         return w - EDGE - faceCol() - OPP_MARGIN - SB_W - 3;
     }
 
     private int heightOf(Block b) {
+        if (b instanceof SharedButtons) return 22;
         if (b instanceof Bubble bb) {
             return (bb.label() != null ? LABEL_H : 0) + (bb.quote() != null ? QUOTE_H : 0)
                     + bb.rows() * LINE_H + PAD_V * 2
@@ -1054,6 +1065,51 @@ public final class ChatView {
             out.add(bubble(true, null, Doc.plain("⌛ " + body), FAINT, QUEUED_FILL,
                     innerW, null, null, -1, body, null));
             f.last = OWNER;
+        }
+        for (UUID member : conv.get().members()) {
+            var view = com.dwinovo.numen.api.client.agent.SharedViews.get(member);
+            if (view == null) continue;
+            var state = view.getAsJsonObject("status");
+            String name = com.dwinovo.numen.api.client.agent.SharedRoster.name(member);
+            if (name == null) name = NumenRoster.instance().name(member);
+            notice(out, I18n.get("numen.sharing.panel", name), bubbleMaxW);
+            String mode = !state.get("hold").getAsString().isEmpty() ? state.get("hold").getAsString()
+                    : state.get("chatting").getAsBoolean() ? I18n.get("numen.sharing.state.CHATTING")
+                    : state.get("thinking").getAsBoolean() ? I18n.get("numen.sharing.thinking")
+                    : state.get("body").getAsBoolean() || state.get("phase").getAsString().equals("TOOLS")
+                    ? I18n.get("numen.sharing.working") : I18n.get("numen.sharing.idle");
+            notice(out, I18n.get("numen.sharing.status", mode, view.get("waiting").getAsInt()), bubbleMaxW);
+            if (!state.get("goal").getAsString().isEmpty()) notice(out,
+                    I18n.get("numen.sharing.goal", state.get("goal").getAsString()), bubbleMaxW);
+            String task = state.get("task").getAsString();
+            if (!task.isEmpty()) {
+                java.util.List<String> args = new java.util.ArrayList<>();
+                for (var arg : state.getAsJsonArray("args")) args.add(arg.getAsString());
+                notice(out, I18n.get(task, args.toArray()), bubbleMaxW);
+            }
+            var rows = view.getAsJsonArray("rows");
+            if (view.get("hasMore").getAsBoolean() && !rows.isEmpty()) out.add(new SharedButtons(member,
+                    view.get("olderCursor").getAsString(), bubbleMaxW, 3));
+            for (var item : rows) {
+                var row = item.getAsJsonObject();
+                String question = row.get("question").getAsString(), reply = row.get("reply").getAsString();
+                out.add(bubble(true, row.get("name").getAsString(), Doc.plain(question), TXT, OWN_FILL,
+                        innerW, null, null, -1, question, null));
+                if (!reply.isBlank()) out.add(bubble(false, name, Doc.plain(reply), TXT, AI_FILL,
+                        innerW, member, null, -1, reply, null));
+                String phase = row.get("state").getAsString();
+                String label = I18n.get("numen.sharing.state." + phase);
+                if (phase.equals("QUEUED") || phase.equals("APPROVED")) label += " · " + I18n.get("numen.sharing.ahead", row.get("ahead").getAsInt());
+                String detail = row.get("detail").getAsString();
+                if (!detail.isEmpty()) label += " · " + I18n.get("numen.sharing.detail." + detail);
+                notice(out, label, bubbleMaxW);
+                if (!row.get("action").getAsString().isBlank()) notice(out,
+                        I18n.get("numen.sharing.proposal", row.get("action").getAsString()), bubbleMaxW);
+                if (view.get("owner").getAsBoolean() && phase.equals("AWAITING_OWNER"))
+                    out.add(new SharedButtons(member, row.get("id").getAsString(), bubbleMaxW, 1));
+                else if (phase.equals("QUEUED") || phase.equals("CHATTING") || phase.equals("APPROVED") || phase.equals("AWAITING_OWNER"))
+                    out.add(new SharedButtons(member, row.get("id").getAsString(), bubbleMaxW, 4));
+            }
         }
         if (compacting) notice(out, I18n.get("numen.chat.compacting"), bubbleMaxW);
         if (out.isEmpty()) {
@@ -1394,7 +1450,17 @@ public final class ChatView {
     }
 
     private void drawBlockBody(GuiGraphics g, Block b, int x, int y, int w) {
-        if (b instanceof Divider d) {
+        if (b instanceof SharedButtons c) {
+            int bx = x + EDGE + faceCol();
+            int half = c.kind() == 1 ? c.width()/2 : c.width();
+            g.fill(bx, y, bx + half - 2, y + 20, AI_FILL);
+            String first = I18n.get(c.kind() == 1 ? "numen.sharing.approve" : c.kind() == 4 ? "gui.cancel" : "numen.sharing.older");
+            draw(g, Nb.colored(first, TXT).getVisualOrderText(), bx + 5, y + 6);
+            if (c.kind() == 1) {
+                g.fill(bx + half, y, bx + c.width(), y + 20, AI_FILL);
+                draw(g, Nb.colored(I18n.get("numen.sharing.deny"), TXT).getVisualOrderText(), bx + half + 5, y + 6);
+            }
+        } else if (b instanceof Divider d) {
             drawDayChip(g, d.text(), x, y, w);
         } else if (b instanceof Notice n) {
             drawService(g, n.lines(), x, y, w);

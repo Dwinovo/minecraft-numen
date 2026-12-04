@@ -26,6 +26,10 @@ final class Run {
     boolean retried;
     /** 这条链已经为一次"上下文超长"整理过并重试了。模型回了话就清掉。 */
     boolean overflowRecovered;
+    /** 玩家已开口但尚未得到正文回复;两轮纯工具后让下一次调用专门回应。 */
+    boolean replyDue;
+    int silentToolTurns;
+    boolean replyCheckpoint;
 
     Run(long id, boolean control, boolean retried, boolean ownerSpoke) {
         this.id = id;

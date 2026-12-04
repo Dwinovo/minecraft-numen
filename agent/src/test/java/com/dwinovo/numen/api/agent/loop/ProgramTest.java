@@ -267,6 +267,19 @@ class ProgramTest {
     }
 
     @Test
+    void queuedPlayerWordsDoNotInterruptAProgramWaitingForItsBodyJob() {
+        Program program = run("move.go(\"ores\")\nwork.dig(\"ores\")");
+        answerLast(job("t1"));
+        program.arrived(new EventQueue.Entry(EventTypes.QUEUED_QUERY, "<query>等会做箱子</query>", 0, true));
+        assertNull(outcome, "普通消息可以唤醒大脑,不能因此打断正在等待的程序");
+        program.taskFinished(finished("t1 done"));
+        assertEquals(List.of("move.go ores", "work.dig ores"), lines);
+        answerLast(job("t2"));
+        program.taskFinished(finished("t2 done"));
+        assertTrue(receipt().get("success").getAsBoolean());
+    }
+
+    @Test
     void anEventThatIsNotUrgentDoesNotStopTheProgram() {
         Program program = run("""
                 move.go("ores")

@@ -73,7 +73,9 @@ public sealed interface LoopEvent {
         /** 整理记忆。 */
         COMPACT,
         /** 长期目标的评估:不是 run,经 {@link AgentLoop#consult} 发出。 */
-        GOAL
+        GOAL,
+        /** 不带行动工具的共享交流。 */
+        CHAT
     }
 
     enum Boundary {

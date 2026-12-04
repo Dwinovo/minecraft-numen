@@ -225,6 +225,7 @@ public final class RemoteCompanions {
     /** 断线:服务端推来的东西都不算数了。 */
     public static void disconnected() {
         SharedRoster.clear();
+        SharedViews.clear();
         com.dwinovo.numen.api.client.voice.SharedSpeech.clear();
         COMPANIONS.clear();
         TRANSCRIPTS.clear();

@@ -85,7 +85,8 @@ public final class SerialCalls {
     }
 
     /**
-     * 一条输入到了,{@code urgent} 是它要不要立刻叫醒她(队列的急件规则算出来的)。一段程序在服务端跑着:是急件就让它停在调用之间。
+     * 一条输入到了,{@code urgent} 已由 {@link EventQueue#interruptsProgram} 判过是否打断程序。
+     * 能打断时,让正在运行的程序停在调用之间。
      */
     public void arrived(EventQueue.Entry entry, boolean urgent) {
         if (urgent && inFlight != null && !interrupted && port.isProgram(inFlight)) {

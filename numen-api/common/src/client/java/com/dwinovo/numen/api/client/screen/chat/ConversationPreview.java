@@ -52,6 +52,8 @@ public final class ConversationPreview {
         // 和面板正文同一个出口:服务端大脑下它按会话要最近一页并接上实时推来的行
         List<Transcript.Entry> merged = RemoteCompanions.transcript(c.id());
         int total = merged.size();
+        var shared = c.members().size() == 1 ? com.dwinovo.numen.api.client.agent.SharedViews.get(c.members().get(0)) : null;
+        if (shared != null) total = 31 * total + shared.getAsJsonArray("rows").hashCode();
         Cached hit = CACHE.get(c.id());
         if (hit != null && hit.lines() == total) {
             return hit;
@@ -81,6 +83,14 @@ public final class ConversationPreview {
                     out = new Line(who == null ? t : who + ": " + t, e.ts());
                 }
             }
+        }
+        if (shared != null) for (var item : shared.getAsJsonArray("rows")) {
+            var row = item.getAsJsonObject();
+            long at = row.get("created").getAsLong();
+            String reply = row.get("reply").getAsString();
+            if (!reply.isBlank()) saidAt.add(at);
+            if (out == null || at >= out.ts()) out = new Line(flat(reply.isBlank()
+                    ? row.get("name").getAsString() + ": " + row.get("question").getAsString() : reply), at);
         }
         Cached fresh = new Cached(total, out, List.copyOf(saidAt));
         CACHE.put(c.id(), fresh);

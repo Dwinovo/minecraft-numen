@@ -55,7 +55,8 @@ public final class PinnedGoal {
         UiTheme th = UiTheme.current();
         int ix = x + PAD + 12;
         int iw = w - PAD * 2 - 12;
-        List<FormattedCharSequence> lines = font.split(Nb.colored(goal.objective(), th.text()), iw);
+        String title = (goal.paused() ? I18n.get("numen.goal.paused") + " · " : "") + goal.objective();
+        List<FormattedCharSequence> lines = font.split(Nb.colored(title, th.text()), iw);
         String meta = I18n.get("numen.pin.goal_meta", goal.turnsExecuted(), GoalPrompts.elapsed(goal.elapsedMs(nowMs)));
         // 先量后画:框贴内容,底不过 bottom
         int fullH = Math.min(bottom - top, PAD + (lines.size() + 1) * LINE_H + PAD - 2);

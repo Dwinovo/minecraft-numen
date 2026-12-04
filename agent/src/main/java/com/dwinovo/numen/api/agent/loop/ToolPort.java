@@ -18,8 +18,8 @@ public interface ToolPort {
     void run(List<LlmToolCall> calls, Sink sink);
 
     /**
-     * 这一批还没结算时,一条输入到了(内核在入队之后逐条转来)。{@code urgent} 是队列的急件规则算出来的:它要不要立刻叫醒她。
-     * 这一批里有一段程序在服务端跑着时,它是急件就让程序停在调用之间。
+     * 这一批还没结算时,一条输入到了(内核在入队之后逐条转来)。{@code urgent} 表示能否打断程序,
+     * 统一由 {@link EventQueue#interruptsProgram} 判定;普通直达消息虽唤醒闲时大脑,不会打断程序。
      */
     void arrived(EventQueue.Entry entry, boolean urgent);
 

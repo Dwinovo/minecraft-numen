@@ -33,6 +33,10 @@ public final class EventTypes {
 
     /** 主人(或替主人说话的桥接)说的话。恒为急件:人说话了就该有回应。 */
     public static final String QUERY = "query";
+    /** 普通直达消息:闲时叫醒,忙时随下一次模型调用投递,不打断程序。 */
+    public static final String QUEUED_QUERY = "queued_query";
+    /** 明确要求优先处理的直达消息:可取代在飞的模型生成。 */
+    public static final String PRIORITY_QUERY = "priority_query";
     /**
      * 主人要求整理记忆。
      *
@@ -333,6 +337,8 @@ public final class EventTypes {
         // chatPreview 只回答"这类进不进聊天流",长什么样归渲染那一层——沙漏是 ChatView 加的。
         // 主人的话恒为急件:人说话了就该有回应。
         register(new Type(QUERY, s -> s, s -> s, true, true, Delivery.STEER, true));
+        register(new Type(QUEUED_QUERY, s -> s, s -> s, true, true, Delivery.STEER, true));
+        register(new Type(PRIORITY_QUERY, s -> s, s -> s, true, true, Delivery.STEER, true));
         // 不进模型文本(toModel 回 null),但进聊天流——主人得看见自己按的整理排着。
         // 控制命令不叫醒她,也就谈不上急:它由循环闲时自己执行,不等熟度。
         register(new Type(COMPACT, s -> null, s -> s, true, true, Delivery.CONTROL, false));

@@ -202,6 +202,8 @@ public final class NumenNetwork {
         toServer(com.dwinovo.numen.api.network.payload.SharedSayPayload.ID, com.dwinovo.numen.api.network.payload.SharedSayPayload::read, com.dwinovo.numen.api.network.payload.SharedSayPayload::handle);
         toClient(com.dwinovo.numen.api.network.payload.SharedRosterPayload.ID, com.dwinovo.numen.api.network.payload.SharedRosterPayload::read, com.dwinovo.numen.api.network.payload.SharedRosterPayload::handle);
         toClient(com.dwinovo.numen.api.network.payload.SharedReplyPayload.ID, com.dwinovo.numen.api.network.payload.SharedReplyPayload::read, com.dwinovo.numen.api.network.payload.SharedReplyPayload::handle);
+        toClient(com.dwinovo.numen.api.network.payload.SharedViewPayload.ID, com.dwinovo.numen.api.network.payload.SharedViewPayload::read, com.dwinovo.numen.api.network.payload.SharedViewPayload::handle);
+        toServer(com.dwinovo.numen.api.network.payload.SharedControlPayload.ID, com.dwinovo.numen.api.network.payload.SharedControlPayload::read, com.dwinovo.numen.api.network.payload.SharedControlPayload::handle);
 
         // 两个方向上一条超过单包上限的消息的片(见 Fragments):对端收齐拼回,交给原来的处理器。
         toServer(FragmentPayload.TO_SERVER_ID, FragmentPayload.decoderOf(Wire.TO_SERVER),

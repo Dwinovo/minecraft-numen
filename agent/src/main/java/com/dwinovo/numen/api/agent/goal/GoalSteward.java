@@ -74,6 +74,23 @@ public final class GoalSteward {
         return goal;
     }
 
+    /** 暂停只撤续跑,目标、累计进度和历史均保留并落盘。 */
+    public void pause() {
+        cancelJudging();
+        inbox.discard(EventTypes.GOAL);
+        if (goal != null) {
+            goal.setPaused(true);
+            persist.accept(goal);
+        }
+    }
+
+    public void resume() {
+        if (goal != null) {
+            goal.setPaused(false);
+            persist.accept(goal);
+        }
+    }
+
     /**
      * 定一个目标并落盘。整份目标<b>只在设定时</b>交给她一次;之后每轮只补评估器那句"还差什么"。
      * 死着、外接驾驶时只记下——那时内脑不开工,交出去也只会躺着。
@@ -95,7 +112,7 @@ public final class GoalSteward {
     }
 
     /**
-     * 收工。目标只有"在"和"不在"两种,所以做完、放弃、跑够轮次、主人喊停——<b>结果都是这里</b>,
+     * 收工。做完、放弃、跑够轮次、明确取消都走这里;暂停不清目标,
      * 区别只在 {@code why} 那句话。
      *
      * @param why 收工的原因,只进日志。<b>不往聊天栏说</b>——目标是后台跑着的东西,
@@ -124,6 +141,7 @@ public final class GoalSteward {
             }
         } else if (event instanceof LoopEvent.Halted halted) {
             cancelJudging();
+            if (halted.reason() == com.dwinovo.numen.api.agent.loop.HaltReason.OWNER_PAUSE) pause();
             if (halted.reason().endsGoal() && goal != null) {
                 // 主人按停止 = 不要她接着跑了。目标跟着收工,否则这一轮刚断下一轮又自己续上,
                 // 停止键就成了摆设。想接着做再说一次 /goal,成本就是一句话。
@@ -147,7 +165,7 @@ public final class GoalSteward {
      * 它们开不起 run,等它们就是等别的事,目标就停在这儿了;控制命令同样不算,它们执行完不会开 run。
      */
     private void steer() {
-        if (goal == null || loop.hold() != null || inbox.hasWaking() || judging != null) {
+        if (goal == null || goal.paused() || loop.hold() != null || inbox.hasWaking() || judging != null) {
             return;
         }
         // 身体还在干活就别催。
@@ -195,7 +213,7 @@ public final class GoalSteward {
 
     private void finish(GoalState judged, ModelOutcome outcome) {
         // 判的是上一个目标 —— 这次结果作废。
-        if (goal == null || goal != judged) {
+        if (goal == null || goal != judged || goal.paused()) {
             return;
         }
         if (outcome instanceof ModelOutcome.Failed failed) {
