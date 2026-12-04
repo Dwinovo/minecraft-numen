@@ -23,7 +23,7 @@ import java.util.UUID;
 
 /** 主人明确开放的共享交流。只借用原有大脑与绑定,不把主人的管理权限、历史或 Feed 发给来客。服务端主线程。 */
 public final class SharedCompanions {
-    private record Request(UUID guest, String text) {}
+    private record Request(UUID guest, String text, boolean publicChat) {}
     private static final class Exchange {
         final UUID guest;
         final String tag;
@@ -55,6 +55,17 @@ public final class SharedCompanions {
         return true;
     }
 
+    /** 公开聊天由主人单独选择,不改变共享交流或模型绑定。 */
+    public static boolean setPublicChat(ServerPlayer from, UUID companion, boolean enabled) {
+        CompanionRegistry registry = CompanionRegistry.get(from.server);
+        CompanionRegistry.Entry entry = registry.find(companion);
+        if (entry == null || !entry.owner().equals(from.getUUID())) return false;
+        registry.put(companion, entry.withPublicChat(enabled));
+        if (!enabled) PublicChat.hideCurrent(companion);
+        syncAll(from.server);
+        return true;
+    }
+
     /** 主人在场、同伴身体在场且已开放,才接收其他玩家的输入。此处从不改模型绑定。 */
     public static boolean available(MinecraftServer server, UUID guest, UUID companion) {
         CompanionRegistry.Entry entry = CompanionRegistry.get(server).find(companion);
@@ -75,11 +86,12 @@ public final class SharedCompanions {
             notice(from, Keys.SHARING_BUSY);
             return;
         }
-        queue.addLast(new Request(from.getUUID(), text));
+        queue.addLast(new Request(from.getUUID(), text, PublicChat.enabled(from.server, companion)));
     }
 
     /** 为每次 run 锁定来客,不因主人中途切换会话而把先前的私人回复转发给来客。 */
     public static void attach(MinecraftServer server, CompanionLoop loop) {
+        PublicChat.attach(server, loop);
         loop.subscribe(event -> {
             if (event instanceof LoopEvent.Halted) {
                 cancel(server, loop.companion());
@@ -139,6 +151,7 @@ public final class SharedCompanions {
             Exchange exchange = new Exchange(request.guest(), companion);
             ACTIVE.put(companion, exchange);
             loop.inConversation(exchange.tag);
+            PublicChat.sharedInput(server, companion, guest, request.text(), request.publicChat());
             loop.submitPrompt("Shared conversation. The following message is from player "
                     + guest.getGameProfile().getName() + " (" + guest.getUUID() + "), not your owner. "
                     + "Your owner allowed other players to chat with you. Reply to this player; "
@@ -158,7 +171,7 @@ public final class SharedCompanions {
                 CompanionRegistry.Entry entry = registry.find(id);
                 boolean owned = entry.owner().equals(viewer.getUUID());
                 if (owned || available(server, viewer.getUUID(), id))
-                    rows.add(new SharedRosterPayload.Entry(id, entry.name(), owned, entry.shared()));
+                    rows.add(new SharedRosterPayload.Entry(id, entry.name(), owned, entry.shared(), entry.publicChat()));
             }
             rows.sort(Comparator.comparing(SharedRosterPayload.Entry::name).thenComparing(e -> e.uuid().toString()));
             if (!rows.equals(SENT.get(viewer.getUUID()))) {

@@ -13,5 +13,6 @@ public final class SharedRoster {
     public static List<SharedRosterPayload.Entry> guests() { return entries.stream().filter(e -> !e.owned() && e.shared()).toList(); }
     public static boolean guest(UUID id) { return guests().stream().anyMatch(e -> e.uuid().equals(id)); }
     public static boolean enabled(UUID id) { return entries.stream().anyMatch(e -> e.uuid().equals(id) && e.shared()); }
+    public static boolean publicChat(UUID id) { return entries.stream().anyMatch(e -> e.uuid().equals(id) && e.publicChat()); }
     public static String name(UUID id) { return guests().stream().filter(e -> e.uuid().equals(id)).map(SharedRosterPayload.Entry::name).findFirst().orElse(null); }
 }

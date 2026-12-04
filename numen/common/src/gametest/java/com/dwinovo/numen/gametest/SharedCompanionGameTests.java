@@ -117,4 +117,70 @@ public class SharedCompanionGameTests {
         });
     }
 
+    @GameTest(template = "floor16", timeoutTicks = 200, batch = "numen_shared")
+    public static void public_chat_is_owner_opt_in_and_reaches_a_bystander(GameTestHelper helper) throws Exception {
+        Rig rig = rig(helper);
+        var id = rig.brain.companion.getUUID();
+        ServerPlayer bystander = GameTestKit.presentPlayer(helper, null, "View_" + id.toString().substring(0, 6));
+        helper.assertTrue(!com.dwinovo.numen.api.brain.PublicChat.enabled(rig.owner.server, id), "public by default");
+        helper.assertTrue(!SharedCompanions.setPublicChat(rig.guest, id, true), "guest changed public visibility");
+        helper.assertTrue(SharedCompanions.setPublicChat(rig.owner, id, true), "owner cannot publish");
+        SharedCompanions.setShared(rig.owner, id, true);
+        GameTestKit.said(bystander);
+        rig.brain.mind.say("Public AI reply");
+        SharedCompanions.say(rig.guest, id, "Public guest message");
+        List<String> seen = new ArrayList<>();
+        GameTestKit.succeedWhen(helper, () -> {
+            GameTestKit.said(bystander).forEach(line -> seen.add(line.text().getString()));
+            helper.assertTrue(seen.stream().anyMatch(line -> line.contains("Public guest message")), "guest message was not public");
+            helper.assertTrue(seen.stream().anyMatch(line -> line.contains("Public AI reply")), "reply was not public");
+            helper.assertTrue("my:owners-model".equals(rig.brain.loop.bound(Slot.PROVIDER)), "public switch changed model");
+        });
+    }
+
+    @GameTest(template = "floor16", timeoutTicks = 200, batch = "numen_shared")
+    public static void owner_chat_is_public_and_turning_it_off_hides_an_in_flight_answer(GameTestHelper helper) throws Exception {
+        Rig rig = rig(helper);
+        var id = rig.brain.companion.getUUID();
+        SharedCompanions.setPublicChat(rig.owner, id, true);
+        rig.brain.mind.say("Answer after visibility was disabled");
+        rig.brain.mind.holding = true;
+        GameTestKit.said(rig.guest);
+        var applied = OwnerInputs.apply(rig.owner.server, rig.owner.getUUID(),
+                new OwnerInput.Say(id.toString(), "Public owner message"), Venue.PANEL);
+        helper.assertTrue(applied.problem() == null, "owner input was refused");
+        List<String> seen = new ArrayList<>();
+        GameTestKit.said(rig.guest).forEach(line -> seen.add(line.text().getString()));
+        helper.assertTrue(seen.stream().anyMatch(line -> line.contains("Public owner message")), "owner message was not public");
+        helper.assertTrue(rig.brain.mind.asked.size() == 1, "owner model call did not start");
+        SharedCompanions.setPublicChat(rig.owner, id, false);
+        rig.brain.mind.holding = false;
+        rig.brain.mind.release();
+        GameTestKit.succeedWhen(helper, () -> {
+            GameTestKit.said(rig.guest).forEach(line -> seen.add(line.text().getString()));
+            helper.assertTrue(rig.brain.loop.settled(), "owner response not complete");
+            helper.assertTrue(seen.stream().noneMatch(line -> line.contains("Answer after visibility was disabled")), "disabled public chat leaked a reply");
+        });
+    }
+
+    @GameTest(template = "floor16", timeoutTicks = 200, batch = "numen_shared")
+    public static void enabling_public_chat_does_not_publish_a_private_reply_already_in_flight(GameTestHelper helper) throws Exception {
+        Rig rig = rig(helper);
+        var id = rig.brain.companion.getUUID();
+        rig.brain.mind.say("Held private answer");
+        rig.brain.mind.holding = true;
+        rig.brain.rooms.say(rig.brain.rooms.of(id), "private question", Venue.PANEL);
+        helper.assertTrue(rig.brain.mind.asked.size() == 1, "private model call did not start");
+        SharedCompanions.setPublicChat(rig.owner, id, true);
+        GameTestKit.said(rig.guest);
+        rig.brain.mind.holding = false;
+        rig.brain.mind.release();
+        List<String> seen = new ArrayList<>();
+        GameTestKit.succeedWhen(helper, () -> {
+            GameTestKit.said(rig.guest).forEach(line -> seen.add(line.text().getString()));
+            helper.assertTrue(rig.brain.loop.settled(), "private response not complete");
+            helper.assertTrue(seen.stream().noneMatch(line -> line.contains("Held private answer")), "private in-flight reply became public");
+        });
+    }
+
 }

@@ -199,6 +199,10 @@ public final class ModLanguageData {
         public static final String SETUP_PROVIDER_DEFAULT = "numen.setup.provider_default";
         public static final String SETUP_VOICE_DEFAULT    = "numen.setup.voice_default";
         public static final String SETUP_MORE             = "numen.setup.more";
+        public static final String PUBLIC_CHAT_LABEL = "numen.public_chat.label";
+        public static final String PUBLIC_CHAT_OFF = "numen.public_chat.off";
+        public static final String PUBLIC_CHAT_ON = "numen.public_chat.on";
+        public static final String PUBLIC_CHAT_HINT = "numen.public_chat.hint";
         public static final String SHARING_LABEL = "numen.sharing.label";
         public static final String SHARING_OFF = "numen.sharing.off";
         public static final String SHARING_ON = "numen.sharing.on";
@@ -803,6 +807,10 @@ public final class ModLanguageData {
         adder.add(Keys.SETUP_PROVIDER_DEFAULT,  "not set");
         adder.add(Keys.SETUP_VOICE_DEFAULT,     "none");
         adder.add(Keys.SETUP_MORE,              "More options");
+        adder.add(Keys.PUBLIC_CHAT_LABEL, "Public chat");
+        adder.add(Keys.PUBLIC_CHAT_OFF, "Private (default)");
+        adder.add(Keys.PUBLIC_CHAT_ON, "Show new messages to all players");
+        adder.add(Keys.PUBLIC_CHAT_HINT, "New player messages and AI replies appear in public chat. History, reasoning and tool results stay private. Owner only.");
         adder.add(Keys.SHARING_LABEL, "Share companion");
         adder.add(Keys.SHARING_OFF, "Private (default)");
         adder.add(Keys.SHARING_ON, "Allow other players to chat");
@@ -1579,6 +1587,10 @@ public final class ModLanguageData {
         adder.add(Keys.SETUP_PROVIDER_DEFAULT,  "未配置");
         adder.add(Keys.SETUP_VOICE_DEFAULT,     "无");
         adder.add(Keys.SETUP_MORE,              "更多选项");
+        adder.add(Keys.PUBLIC_CHAT_LABEL, "公开聊天");
+        adder.add(Keys.PUBLIC_CHAT_OFF, "私密（默认）");
+        adder.add(Keys.PUBLIC_CHAT_ON, "向所有在线玩家展示新消息");
+        adder.add(Keys.PUBLIC_CHAT_HINT, "新发生的玩家消息和 AI 回复显示到公屏；不公开历史、推理与工具结果。只有主人能更改。");
         adder.add(Keys.SHARING_LABEL, "共享同伴");
         adder.add(Keys.SHARING_OFF, "不共享（默认）");
         adder.add(Keys.SHARING_ON, "允许其他玩家交流");

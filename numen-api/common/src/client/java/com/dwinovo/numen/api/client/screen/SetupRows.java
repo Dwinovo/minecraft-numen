@@ -74,8 +74,10 @@ final class SetupRows {
 
     /** 此刻占多高:摆出的两行、"更多选项"一行,加上收着的那三行此刻露出的一截(与 {@link SlideWrap#shownH} 同一算法)。 */
     int height() {
-        return 3 * ModalCard.ROW_H + Math.round(HIDDEN_ROWS * ModalCard.ROW_H * more.value());
+        return 3 * ModalCard.ROW_H + Math.round(hiddenRows() * ModalCard.ROW_H * more.value());
     }
+
+    private int hiddenRows() { return HIDDEN_ROWS + (context == Context.EDIT ? 1 : 0); }
 
     /** 从 {@code ry} 起往下排进 {@code card}。 */
     void layout(ModalCard card, int ry) {
@@ -87,12 +89,13 @@ final class SetupRows {
         ry += ModalCard.ROW_H;
         card.expandRow(ry, t(Keys.SETUP_MORE), more);
         ry += ModalCard.ROW_H;
-        wrap = card.slideWrap(ry, HIDDEN_ROWS * ModalCard.ROW_H, more);
+        wrap = card.slideWrap(ry, hiddenRows() * ModalCard.ROW_H, more);
         row(card, wrap, Item.VOICE, ry);
         ry += ModalCard.ROW_H;
         row(card, wrap, Item.MODE, ry);
         ry += ModalCard.ROW_H;
         row(card, wrap, Item.SHARED, ry);
+        if (context == Context.EDIT) row(card, wrap, Item.PUBLIC_CHAT, ry + ModalCard.ROW_H);
     }
 
     private void row(ModalCard card, SlideWrap in, Item item, int ry) {
@@ -137,6 +140,10 @@ final class SetupRows {
                 out.put(Boolean.FALSE, context == Context.SUMMON ? defaultName(item) : t(Keys.SUMMON_MODE_SURVIVAL));
                 out.put(Boolean.TRUE, t(Keys.SUMMON_MODE_CREATIVE));
             }
+            case PUBLIC_CHAT -> {
+                out.put(Boolean.FALSE, t(Keys.PUBLIC_CHAT_OFF));
+                out.put(Boolean.TRUE, t(Keys.PUBLIC_CHAT_ON));
+            }
             case SHARED -> {
                 out.put(Boolean.FALSE, t(Keys.SHARING_OFF));
                 out.put(Boolean.TRUE, t(Keys.SHARING_ON));
@@ -164,12 +171,13 @@ final class SetupRows {
             case VOICE -> t(Keys.SETUP_VOICE_DEFAULT);
             case MODE -> t(Keys.SUMMON_MODE_SURVIVAL);
             case SHARED -> t(Keys.SHARING_OFF);
+            case PUBLIC_CHAT -> t(Keys.PUBLIC_CHAT_OFF);
             case SKIN -> t(Keys.SUMMON_SKIN_DEFAULT);
         };
     }
 
     private static String label(Item item) {
-        return item == Item.SHARED ? t(Keys.SHARING_LABEL)
+        return item == Item.PUBLIC_CHAT ? t(Keys.PUBLIC_CHAT_LABEL) : item == Item.SHARED ? t(Keys.SHARING_LABEL)
                 : item.slot() != null ? t(item.slot().label()) : t("numen.summon.mode");
     }
 
@@ -184,6 +192,7 @@ final class SetupRows {
             if (pick.overRevert(mx, my)) {
                 return t(context == Context.SUMMON ? Keys.SETUP_RESET : Keys.SETUP_REVERT);
             }
+            if (e.getKey() == Item.PUBLIC_CHAT) return t(Keys.PUBLIC_CHAT_HINT);
             if (e.getKey() == Item.SHARED) return t(Keys.SHARING_HINT);
             if (e.getKey() == Item.MODE && modeLocked) {
                 return t(Keys.SETUP_MODE_LOCKED);

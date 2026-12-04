@@ -41,6 +41,21 @@ class SetupDraftTest {
     }
 
     @Test
+    void publicChatCanBeRevertedWithoutChangingSharingOrModel() {
+        SetupDraft draft = SetupDraft.current(null, "my:model", null, false, true, false);
+        assertEquals(Boolean.FALSE, draft.value(Item.PUBLIC_CHAT));
+        draft.set(Item.PUBLIC_CHAT, true);
+        assertEquals(List.of(Item.PUBLIC_CHAT), draft.changes());
+        assertEquals(Boolean.TRUE, draft.value(Item.SHARED));
+        assertEquals("my:model", draft.value(Item.PROVIDER));
+        draft.reset(Item.PUBLIC_CHAT);
+        assertTrue(draft.changes().isEmpty());
+        SetupDraft open = SetupDraft.current(null, null, null, false, false, true);
+        assertEquals(Boolean.TRUE, open.value(Item.PUBLIC_CHAT));
+        assertTrue(open.changes().isEmpty());
+    }
+
+    @Test
     void theSummonBaselineIsWhatTheServerDoesWhenNothingIsWritten() {
         SetupDraft draft = SetupDraft.summonDefaults();
         assertNull(draft.base(Item.PERSONA), "人设不绑");

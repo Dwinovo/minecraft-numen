@@ -21,7 +21,7 @@ public final class SetupDraft {
 
     /** 六项;三项库绑定对着它们的 {@link Slot}。 */
     public enum Item {
-        PERSONA(Slot.PERSONA), PROVIDER(Slot.PROVIDER), VOICE(Slot.VOICE), MODE(null), SHARED(null), SKIN(null);
+        PERSONA(Slot.PERSONA), PROVIDER(Slot.PROVIDER), VOICE(Slot.VOICE), MODE(null), SHARED(null), PUBLIC_CHAT(null), SKIN(null);
 
         private final Slot slot;
 
@@ -56,6 +56,7 @@ public final class SetupDraft {
         base.put(Item.MODE, Boolean.FALSE);
         base.put(Item.SKIN, null);
         base.put(Item.SHARED, Boolean.FALSE);
+        base.put(Item.PUBLIC_CHAT, Boolean.FALSE);
         return new SetupDraft(base);
     }
 
@@ -68,6 +69,7 @@ public final class SetupDraft {
         base.put(Item.MODE, creative);
         base.put(Item.SKIN, null);
         base.put(Item.SHARED, Boolean.FALSE);
+        base.put(Item.PUBLIC_CHAT, Boolean.FALSE);
         return new SetupDraft(base);
     }
 
@@ -75,6 +77,13 @@ public final class SetupDraft {
         SetupDraft draft = current(persona, provider, voice, creative);
         draft.base.put(Item.SHARED, shared);
         draft.now.put(Item.SHARED, shared);
+        return draft;
+    }
+
+    public static SetupDraft current(String persona, String provider, String voice, boolean creative, boolean shared, boolean publicChat) {
+        SetupDraft draft = current(persona, provider, voice, creative, shared);
+        draft.base.put(Item.PUBLIC_CHAT, publicChat);
+        draft.now.put(Item.PUBLIC_CHAT, publicChat);
         return draft;
     }
 

@@ -198,6 +198,7 @@ public final class NumenNetwork {
 
     public static void register() {
         toServer(com.dwinovo.numen.api.network.payload.SetCompanionSharingPayload.ID, com.dwinovo.numen.api.network.payload.SetCompanionSharingPayload::read, com.dwinovo.numen.api.network.payload.SetCompanionSharingPayload::handle);
+        toServer(com.dwinovo.numen.api.network.payload.SetPublicChatPayload.ID, com.dwinovo.numen.api.network.payload.SetPublicChatPayload::read, com.dwinovo.numen.api.network.payload.SetPublicChatPayload::handle);
         toServer(com.dwinovo.numen.api.network.payload.SharedSayPayload.ID, com.dwinovo.numen.api.network.payload.SharedSayPayload::read, com.dwinovo.numen.api.network.payload.SharedSayPayload::handle);
         toClient(com.dwinovo.numen.api.network.payload.SharedRosterPayload.ID, com.dwinovo.numen.api.network.payload.SharedRosterPayload::read, com.dwinovo.numen.api.network.payload.SharedRosterPayload::handle);
         toClient(com.dwinovo.numen.api.network.payload.SharedReplyPayload.ID, com.dwinovo.numen.api.network.payload.SharedReplyPayload::read, com.dwinovo.numen.api.network.payload.SharedReplyPayload::handle);

@@ -29,4 +29,22 @@ class SharedRosterTest {
         assertFalse(SharedRoster.guest(id));
         assertTrue(SharedRoster.guests().isEmpty());
     }
+    @Test void publicVisibilitySurvivesTheWireWithoutGrantingOwnership() {
+        UUID id = UUID.randomUUID();
+        var payload = new SharedRosterPayload(List.of(new SharedRosterPayload.Entry(id, "Public AI", false, true, true)));
+        var buffer = new net.minecraft.network.FriendlyByteBuf(io.netty.buffer.Unpooled.buffer());
+        try {
+            payload.write(buffer);
+            var decoded = SharedRosterPayload.read(buffer);
+            assertEquals(payload, decoded);
+            SharedRoster.replace(decoded.entries());
+            assertTrue(SharedRoster.publicChat(id));
+            assertTrue(SharedRoster.guest(id));
+            assertTrue(NumenRoster.instance().entries().isEmpty());
+            assertFalse(new SharedRosterPayload.Entry(id, "Old", true, true).publicChat());
+        } finally {
+            buffer.release();
+        }
+    }
+
 }

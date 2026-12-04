@@ -55,6 +55,25 @@ class CompanionRegistryTest {
         assertFalse(CompanionRegistry.load(old).find(A).shared(), "existing saves must remain private");
     }
 
+    @Test
+    void publicChatIsOptInAndIndependentOfWhoMayTalk() {
+        CompanionRegistry.Entry original = entry("Public", OWNER);
+        assertFalse(original.publicChat());
+        CompanionRegistry registry = new CompanionRegistry();
+        registry.put(A, original.withPublicChat(true).withSharing(true).withSkin("v", "s")
+                .movedTo(Level.NETHER, new BlockPos(4, 5, 6)).doing("work", "return true").removed("kick"));
+        registry = roundTrip(registry);
+        assertTrue(registry.find(A).publicChat());
+        assertTrue(registry.find(A).shared());
+        registry.markReturned(A);
+        assertTrue(roundTrip(registry).find(A).publicChat());
+        assertTrue(registry.find(A).withSharing(false).publicChat());
+        assertFalse(registry.find(A).withPublicChat(false).publicChat());
+        CompoundTag old = registry.save(new CompoundTag());
+        old.getCompound("companions").getCompound(A.toString()).remove("publicChat");
+        assertFalse(CompanionRegistry.load(old).find(A).publicChat(), "old worlds must not become public");
+    }
+
     // ---- 持久化 ----
 
     @Test
