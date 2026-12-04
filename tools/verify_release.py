@@ -41,6 +41,10 @@ def main():
                     lang = json.loads(api.read('assets/numen_api/lang/' + language + '.json'))
                     for key in ['numen.sharing.approve','numen.sharing.state.AWAITING_OWNER','numen.sharing.detail.supervision_first']:
                         assert key in lang, (language,key)
+                policy = api.read('com/dwinovo/numen/api/agent/inbox/MessagePolicy.class')
+                assert b'QUESTIONS' not in policy
+                for phrase in ['你在干什么','先别挖','先别打']:
+                    assert phrase.encode('utf-8') not in policy, 'legacy semantic priority heuristic in production jar'
                 model = api.read('com/dwinovo/numen/api/brain/CompanionLoop.class')
                 assert b'shared_chat.json' in model and b'yieldSharedChat' in model
                 assert struct.pack('>d',8000.0) in api.read('com/dwinovo/numen/api/entity/FakeClient.class')
@@ -53,6 +57,9 @@ def main():
     EVIDENCE.mkdir(parents=True, exist_ok=True)
     (EVIDENCE / 'artifacts.json').write_text(json.dumps(artifacts,indent=2),encoding='utf-8')
     if args.packages:
+        for artifact in artifacts:
+            standalone = VOICE / 'releases/mods' / artifact['name']
+            assert sha(standalone.read_bytes()) == artifact['sha256'], 'standalone mod copy differs from verified production jar'
         archive = VOICE / 'releases/Numen-LAN-Windows.zip'
         data = archive.read_bytes()
         assert archive.with_suffix('.sha256.txt').read_text().split()[0] == sha(data)

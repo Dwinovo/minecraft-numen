@@ -59,10 +59,10 @@ def main():
               'code_fingerprint_sha256': digest.hexdigest(), 'protocol': 10,
               'units': units, 'focused_cases': interesting, 'gametests': game,
               'live_model': read('live-model.json', {}), 'investigations': read('investigations.json', []),
-              'steps': read('steps.json', {}), 'artifacts': read('artifacts.json', []),
+              'steps': read('steps.json', {}), 'artifacts': read('artifacts.json', []), 'candidates': read('candidates.json', []),
               'earlier_runs': [], 'environment': {'minecraft':'1.20.1','java':'17','forge_test_target':'47.4.10','fabric_loader':'0.15.11'},
               'two_real_clients': 'not_run', 'rendered_minecraft_ui': 'not_run'}
-    for filename in ['forge-shared-copies4-initial.log','forge-full-before-lifecycle-fix.log','fabric-full-before-lifecycle-fix.log','forge-shared-copies4-lifecycle.log']:
+    for filename in ['forge-shared-copies4-initial.log','forge-full-before-lifecycle-fix.log','fabric-full-before-lifecycle-fix.log','forge-shared-copies4-lifecycle.log','forge-full-before-semantic-review.log','fabric-full-before-semantic-review.log']:
         path = EVIDENCE / filename
         if path.exists():
             log = path.read_text(encoding='utf-8',errors='replace')
@@ -80,7 +80,8 @@ def main():
     live_rows = ''.join('<tr><td>'+esc(c['message'])+'</td><td>'+('行动需批准' if c['expected_action'] else '普通交流')+'</td><td>'+esc(c.get('action') or '无行动提案')+'</td><td>'+str(c['seconds'])+' s</td><td>'+pill(c['passed'])+'</td></tr>' for c in live)
     case_rows = ''.join('<tr class="case"><td>'+esc(c['suite'])+'</td><td>'+esc(c['name'])+'</td><td>'+pill(c['passed'])+'</td></tr>' for c in interesting)
     artifact_rows = ''.join('<tr><td>'+esc(a['name'])+'</td><td>'+str(a['bytes'])+'</td><td><code>'+esc(a['sha256'])+'</code></td><td>'+pill(a['passed'])+'</td></tr>' for a in result['artifacts'])
-    investigation = ''.join('<article class="incident"><b>'+esc(i['stage'])+' · '+esc(i['result'])+'</b><p>'+esc(i['cause'])+'</p><p>修正：'+esc(i['fix'])+'</p></article>' for i in result['investigations'])
+    candidates = ''.join('<tr><td>'+esc(c['name'])+'</td><td><code>'+esc(c['source_commit'])+'</code></td><td>'+('采用' if c['selected'] else '未采用')+'</td><td>'+esc(c['reason'])+'</td></tr>' for c in result['candidates'])
+    investigation = ''.join('<article class="incident"><b>'+esc(i['stage'])+' · '+esc(i['result'])+'</b><p>'+esc(i.get('cause_zh',i['cause']))+'</p><p>修正：'+esc(i.get('fix_zh',i['fix']))+'</p></article>' for i in result['investigations'])
     steps = ''.join('<li>'+esc(k)+' '+pill(v.get('passed',False))+'</li>' for k,v in result['steps'].items())
     total = sum(u['tests'] for u in units)
     passed_game = sum(g['required'] or 0 for g in game if g['passed'])
@@ -90,7 +91,7 @@ def main():
 </style><header><small>NUMEN / ENGINEERING VALIDATION</small><h1>让聊天可见，让行动有序</h1><p>在 Numen 原有循环上增加共享历史、消息队列与主人审批。短聊使用无工具的可取消咨询，任务需要模型时优先让位；不把长程序等同于无需监督。</p><p>分支 <code>@@BRANCH@@</code> · 协议 10 · @@DATE@@</p></header><main>
 <nav><a href="#decision">方案选择</a><a href="#papers">论文依据</a><a href="#tests">验证结果</a><a href="#live">真实模型</a><a href="#issues">失败记录</a><a href="#release">发布核对</a></nav>
 <div class="stats"><div class="stat"><strong>@@UNIT@@</strong><span>单元测试用例（各模块 XML）</span></div><div class="stat"><strong>@@GAME@@</strong><span>已通过的服务器测试实例</span></div><div class="stat"><strong>@@LIVE@@</strong><span>真实模型语义样例通过数</span></div><div class="stat"><strong>1</strong><span>原有行动执行循环</span></div></div>
-<section id="decision"><h2>01 / 为什么选择这个实现</h2><p>旧入口把访客消息排在整个行动回合之后，长程序会阻挡回复。新的咨询共用现有模型端口和计费路径，不进入行动历史，不拥有世界工具。</p><div class="flow"><div><b>接收并记录</b>请求编号、身份、队列状态</div><div><b>LLM 理解与回复</b>人设 + 本人历史 + 任务快照</div><div><b>行动等待主人</b>批准 / 拒绝由连接身份校验</div><div><b>原有循环执行</b>等待任务收场，继续过权限层</div></div><div class="scroll"><table><tr><th>比较方法</th><th>长任务聊天</th><th>监督与行动一致性</th><th>结论</th></tr><tr><td>等待整个 run 结束（旧入口）</td><td>被长程序阻挡</td><td>单执行者</td><td>对照基线；代码检查确认等待条件</td></tr><tr><td>两个有工具的模型无条件并发</td><td>可同时生成</td><td>可能竞争身体和目标</td><td>设计阶段排除，未作为产品试跑</td></tr><tr class="selected"><td>同端口、无工具、可取消咨询</td><td>实际空档时可回复</td><td>监督抢先，行动审批，单执行者</td><td>采用；由状态、竞态及服务器测试验证</td></tr></table></div><p class="muted">“更好”指已验证的行为改进，不代表对所有模型、硬件和网络均有延迟优势；没有伪造多算法性能跑分。</p></section>
+<section id="decision"><h2>01 / 为什么选择这个实现</h2><p>旧入口把访客消息排在整个行动回合之后，长程序会阻挡回复。新的咨询共用现有模型端口和计费路径，不进入行动历史，不拥有世界工具。</p><div class="flow"><div><b>接收并记录</b>请求编号、身份、队列状态</div><div><b>LLM 理解与回复</b>人设 + 本人历史 + 任务快照</div><div><b>行动等待主人</b>批准 / 拒绝由连接身份校验</div><div><b>原有循环执行</b>等待任务收场，继续过权限层</div></div><div class="scroll"><table><tr><th>比较方法</th><th>长任务聊天</th><th>监督与行动一致性</th><th>结论</th></tr><tr><td>等待整个 run 结束（旧入口）</td><td>被长程序阻挡</td><td>单执行者</td><td>对照基线；代码检查确认等待条件</td></tr><tr><td>两个有工具的模型无条件并发</td><td>可同时生成</td><td>可能竞争身体和目标</td><td>设计阶段排除，未作为产品试跑</td></tr><tr class="selected"><td>同端口、无工具、可取消咨询</td><td>实际空档时可回复</td><td>监督抢先，行动审批，单执行者</td><td>采用；由状态、竞态及服务器测试验证</td></tr></table></div><p class="muted">“更好”指已验证的行为改进，不代表对所有模型、硬件和网络均有延迟优势；没有伪造多算法性能跑分。</p><h3>实际构建的候选包</h3><table><tr><th>候选</th><th>源码</th><th>选择</th><th>依据</th></tr>@@CANDIDATES@@</table></section>
 <section id="papers"><h2>02 / 论文依据与边界</h2><table><tr><th>原始论文</th><th>支撑的原则</th><th>不声称证明</th></tr><tr><td><a href="https://arxiv.org/abs/2210.03629">ReAct · ICLR 2023</a></td><td>推理、行动与观察相互衔接；保留 Numen 原执行循环。</td><td>多人消息队列或该模组实现的正确性</td></tr><tr><td><a href="https://proceedings.mlr.press/v205/huang23c.html">Inner Monologue · PMLR 2023</a></td><td>具身任务持续利用环境和成功检测反馈；不能牺牲监督换聊天。</td><td>本次抢占策略的最优时延</td></tr><tr><td><a href="https://arxiv.org/abs/2309.02427">CoALA · TMLR 2024</a></td><td>区分记忆、决策、外部行动；咨询和行动的权限不同。</td><td>提示词分类永不出错</td></tr></table><p class="callout">论文是架构依据。本项目的取消竞态、审批、同步与构建正确性，必须另由软件测试证明。</p></section>
 <section id="tests"><h2>03 / 多层验证</h2><p>单元测试检查状态和错误分支；GameTest 在真实 Minecraft 服务器中使用脚本模型，检查任务、网络、身份和生命周期。四份并行副本在一次服务器启动内运行，不通过反复重启碰运气。</p><div class="scroll"><table><tr><th>模块</th><th>用例</th><th>失败</th><th>错误</th><th>跳过</th></tr>@@UNIT_ROWS@@</table></div><h3>服务器回归</h3><div class="scroll"><table><tr><th>日志快照</th><th>必需项</th><th>结果</th><th>日志指纹</th></tr>@@GAME_ROWS@@</table></div><details><summary>展开阶段性回归记录（中间源码，不冒充最终包）</summary><table><tr><th>阶段</th><th>必需项</th><th>结果</th></tr>@@EARLIER_ROWS@@</table></details><p>覆盖：长程序与短聊并存、程序反馈抢占短聊、取消后迟到回调、重复批准、伪造主人、共享撤销、私聊隔离、暂停/恢复、协议握手、受伤物理与原内容回归。未改寻路规划或执行，不重复寻路慢批。</p><details><summary>展开本次消息调度与共享功能的单元用例</summary><input id="filter" placeholder="输入关键词过滤测试，例如 restart、late、approval"><div class="scroll"><table id="cases"><tr><th>测试类</th><th>场景</th><th>结果</th></tr>@@CASE_ROWS@@</table></div></details></section>
 <section id="live"><h2>04 / 真实模型语义抽样</h2><p>模型 <code>@@MODEL@@</code>，使用产品相同的共享系统提示、简化人设与任务快照。六条人工标注样例，单次请求上限 2048 tokens；不携带行动工具。</p><div class="scroll"><table><tr><th>输入</th><th>期望</th><th>模型行动提案</th><th>本次耗时</th><th>结果</th></tr>@@LIVE_ROWS@@</table></div><p class="muted">单模型、小样本、非流式离线探针。耗时仅描述本次请求，不是游戏内响应保证，也不是双客户端实测。误分类为闲聊仍不能执行世界动作。</p></section>
@@ -101,7 +102,7 @@ def main():
     values = {'BRANCH': esc(result['branch']), 'DATE': esc(result['generated_at']), 'UNIT': total, 'GAME': passed_game,
               'LIVE': f"{sum(bool(c['passed']) for c in live)} / {len(live)}", 'UNIT_ROWS': unit_rows, 'GAME_ROWS': game_rows,
               'EARLIER_ROWS': earlier_rows, 'LIVE_ROWS': live_rows, 'CASE_ROWS': case_rows, 'MODEL': esc(result['live_model'].get('model', '未执行')),
-              'ISSUES': investigation or '<p>尚无失败记录。</p>', 'STEPS': steps, 'ARTIFACTS': artifact_rows,
+              'CANDIDATES': candidates, 'ISSUES': investigation or '<p>尚无失败记录。</p>', 'STEPS': steps, 'ARTIFACTS': artifact_rows,
               'COMMIT': result['base_commit'], 'FINGERPRINT': result['code_fingerprint_sha256']}
     for key, value in values.items():
         content = content.replace('@@' + key + '@@', str(value))
