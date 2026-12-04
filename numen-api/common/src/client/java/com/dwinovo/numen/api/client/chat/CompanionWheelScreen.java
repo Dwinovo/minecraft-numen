@@ -77,7 +77,7 @@ public class CompanionWheelScreen extends Screen {
 
     public CompanionWheelScreen() {
         super(Component.translatable(Keys.WHEEL_TITLE));
-        this.entries = Conversations.instance().all();
+        this.entries = Conversations.instance().talkable();
         this.index = 0;
         Conversation current = SelectedCompanion.get();
         for (int i = 0; i < entries.size(); i++) {

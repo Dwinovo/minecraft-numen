@@ -322,12 +322,23 @@ public final class Conversations {
         return sorted;
     }
 
+    /** R 的聊天列表包括别人主动共享的同伴;G 的管理列表仍只列自己的。 */
+    public List<Conversation> talkable() {
+        List<Conversation> out = new ArrayList<>(all());
+        for (var entry : SharedRoster.guests()) out.add(of(entry.uuid()));
+        return out;
+    }
+
+    public boolean shared(Conversation conv) {
+        return conv.members().size() == 1 && SharedRoster.guest(conv.members().get(0));
+    }
+
     /**
      * 就他俩时是她;落过盘的会话没有单一的主,null。背包、用量、目标、人设、遣散这些同伴专属的
      * 东西只在这时有主——判据是"落没落盘",不是人数:三人会话遣散掉两只,剩下的仍是一个会话。
      */
     public UUID soloOf(Conversation conv) {
-        return tagOf(conv) == null ? conv.members().get(0) : null;
+        return !shared(conv) && tagOf(conv) == null ? conv.members().get(0) : null;
     }
 
     /** 名册上还不在这个会话里的那些:「＋ 拉人」列的就是她们。 */
@@ -412,6 +423,12 @@ public final class Conversations {
         if (membersAlive(conv).isEmpty() || text == null || text.isBlank()) {
             return new Said(conv, false);
         }
+        if (shared(conv)) {
+            if (text.length() > com.dwinovo.numen.api.network.payload.SharedSayPayload.MAX_TEXT) return new Said(conv, false);
+            com.dwinovo.numen.api.network.NumenNetwork.sendToServer(
+                    new com.dwinovo.numen.api.network.payload.SharedSayPayload(conv.members().get(0), text));
+            return new Said(conv, true);
+        }
         RemoteCompanions.send(new OwnerInput.Say(conv.id(), text));
         Conversation next = tagOf(conv) != null ? conv.spoken() : conv;
         if (next != conv) {
@@ -431,6 +448,7 @@ public final class Conversations {
 
     /** 停止停全体:会话里每个成员的循环都停;单成员时就是她一个——同一条路。 */
     public void abort(Conversation conv) {
+        if (shared(conv)) return;
         RemoteCompanions.send(new OwnerInput.Stop(conv.id()));
     }
 

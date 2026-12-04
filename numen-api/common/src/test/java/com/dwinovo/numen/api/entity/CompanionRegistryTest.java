@@ -4,6 +4,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.level.Level;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.BeforeAll;
 
 import java.util.UUID;
 
@@ -20,6 +21,12 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 class CompanionRegistryTest {
 
+    @BeforeAll
+    static void boot() {
+        net.minecraft.SharedConstants.tryDetectVersion();
+        net.minecraft.server.Bootstrap.bootStrap();
+    }
+
     private static final UUID OWNER = UUID.fromString("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa");
     private static final UUID OTHER_OWNER = UUID.fromString("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb");
     private static final UUID A = UUID.fromString("11111111-1111-1111-1111-111111111111");
@@ -31,6 +38,21 @@ class CompanionRegistryTest {
 
     private static CompanionRegistry roundTrip(CompanionRegistry reg) {
         return CompanionRegistry.load(reg.save(new CompoundTag()));
+    }
+
+    @Test
+    void sharingIsOptInAndSurvivesPersistenceAndBodyUpdates() {
+        CompanionRegistry reg = new CompanionRegistry();
+        reg.put(A, entry("Shared", OWNER).withSharing(true).withSkin("v", "s")
+                .movedTo(Level.NETHER, new BlockPos(4, 5, 6)).doing("work", "return true").removed("kick"));
+        CompanionRegistry loaded = roundTrip(reg);
+        assertTrue(loaded.find(A).shared());
+        loaded.markReturned(A);
+        assertTrue(roundTrip(loaded).find(A).shared());
+        assertFalse(entry("Private", OWNER).shared());
+        CompoundTag old = reg.save(new CompoundTag());
+        old.getCompound("companions").getCompound(A.toString()).remove("shared");
+        assertFalse(CompanionRegistry.load(old).find(A).shared(), "existing saves must remain private");
     }
 
     // ---- 持久化 ----

@@ -82,6 +82,7 @@ public final class CompanionBrains {
                 },
                 ownerOnline, driving, initiative, persona,
                 () -> server.overworld().getDayTime(), () -> server.overworld().getGameTime(), rooms));
+        SharedCompanions.attach(server, loop);
         CompanionLoops.install(owner, loop, link, rooms);
         return loop;
     }

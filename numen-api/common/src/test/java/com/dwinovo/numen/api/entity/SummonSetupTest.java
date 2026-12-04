@@ -43,6 +43,15 @@ class SummonSetupTest {
     }
 
     @Test
+    void sharingChoiceTravelsWithoutChangingTheOwnersModel() {
+        SummonSetup sent = new SummonSetup(entries(Slot.PROVIDER, "my:owner-model"), null, null, true);
+        SummonSetup back = roundTrip(new SummonRequestPayload("SharedAI", sent)).setup();
+        assertEquals(Boolean.TRUE, back.shared());
+        assertEquals("my:owner-model", back.entries().get(Slot.PROVIDER));
+        assertNull(SummonSetup.NONE.shared(), "re-summoning without setup must preserve the existing choice");
+    }
+
+    @Test
     void nothingWrittenTravelsAsNothing() {
         SummonRequestPayload back = roundTrip(new SummonRequestPayload("Alex_1", SummonSetup.NONE));
         assertEquals("Alex_1", back.name());

@@ -23,6 +23,9 @@ public final class ClientPayloadSink {
 
     private ClientPayloadSink() {}
 
+    public static volatile Consumer<com.dwinovo.numen.api.network.payload.SharedRosterPayload> sharedRoster = p -> {};
+    public static volatile Consumer<com.dwinovo.numen.api.network.payload.SharedReplyPayload> sharedReply = p -> {};
+
     public static volatile Consumer<CompanionListPayload> companionList = p -> {};
     public static volatile Consumer<com.dwinovo.numen.api.network.payload.ConsentRequestPayload> consent = p -> {};
     public static volatile Consumer<NumenStatePayload> state = p -> {};

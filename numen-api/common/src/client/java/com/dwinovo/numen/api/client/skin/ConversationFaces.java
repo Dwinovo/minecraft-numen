@@ -24,7 +24,7 @@ public final class ConversationFaces {
     private ConversationFaces() {}
 
     public static void draw(GuiGraphics g, Conversation c, int x, int y, int size) {
-        UUID her = Conversations.instance().soloOf(c);
+        UUID her = Conversations.instance().shared(c) ? c.members().get(0) : Conversations.instance().soloOf(c);
         if (her != null) {
             CompanionFace.draw(g, her, KnownSkins.of(her), x, y, size);
             return;

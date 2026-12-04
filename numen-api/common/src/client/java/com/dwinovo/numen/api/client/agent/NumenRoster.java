@@ -83,10 +83,10 @@ public final class NumenRoster {
         return entries.size();
     }
 
-    /** 这只同伴的显示名,不在名册上则 null。 */
+    /** 聊天用的显示名:先找自己的名册,再找获准共享的目录;管理与对账只读 entries。 */
     public String name(UUID uuid) {
         Entry e = entries.get(uuid);
-        return e == null ? null : e.name();
+        return e == null ? SharedRoster.name(uuid) : e.name();
     }
 
     /** 被请出了服务器、等主人再召唤? */

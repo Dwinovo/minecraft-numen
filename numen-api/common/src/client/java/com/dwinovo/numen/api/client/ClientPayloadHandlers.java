@@ -32,6 +32,12 @@ public final class ClientPayloadHandlers {
      * 客户端启动钩子上。
      */
     public static void install() {
+        ClientPayloadSink.sharedRoster = p -> com.dwinovo.numen.api.client.agent.SharedRoster.replace(p.entries());
+        ClientPayloadSink.sharedReply = p -> {
+            if (!com.dwinovo.numen.api.client.agent.SharedRoster.guest(p.uuid())) return;
+            com.dwinovo.numen.api.client.chat.ChatLines.companion(p.name(), p.text());
+            com.dwinovo.numen.api.client.hud.SpeechBubbles.say(p.uuid(), p.text());
+        };
         ClientPayloadSink.companionList = ClientPayloadHandlers::handleCompanionList;
         ClientPayloadSink.consent = com.dwinovo.numen.api.client.consent.ConsentCards::accept;
         // 身体状态只给物品页画(ClientNumenState);大脑在服务端,直接读身体,不吃这一包

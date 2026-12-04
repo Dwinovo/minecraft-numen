@@ -69,7 +69,7 @@ public final class NumenKeys {
             if (mc.player == null || mc.screen != null) {
                 continue;
             }
-            if (NumenRoster.instance().entries().isEmpty()) {
+            if (Conversations.instance().talkable().isEmpty()) {
                 com.dwinovo.numen.api.client.hud.TalkHint.flash(I18n.get(Keys.KEYS_NO_COMPANION), 3000);
                 continue;
             }

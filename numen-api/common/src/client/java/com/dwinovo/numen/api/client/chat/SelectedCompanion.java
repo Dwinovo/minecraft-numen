@@ -42,7 +42,7 @@ public final class SelectedCompanion {
         if (picked != null) {
             return picked;
         }
-        List<Conversation> all = convos.all();
+        List<Conversation> all = convos.talkable();
         return all.size() == 1 ? all.get(0) : null;
     }
 }

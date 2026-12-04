@@ -73,8 +73,7 @@ public class CompanionChatScreen extends Screen {
     }
 
     /**
-     * 准星此刻指着的「自己的」同伴,不在指着返回 null。花名册只含本人的
-     * 同伴,身份校验是白送的;别人的同伴不响应(它的大脑不在你机器上)。
+     * 准星指着自己的或获准共享的同伴时可快捷聊天;共享资格最终由服务端校验。
      */
     public static AbstractClientPlayer crosshairCompanion() {
         Minecraft mc = Minecraft.getInstance();
@@ -86,7 +85,7 @@ public class CompanionChatScreen extends Screen {
                 return body;
             }
         }
-        return null;
+        return com.dwinovo.numen.api.client.agent.SharedRoster.guest(body.getUUID()) ? body : null;
     }
 
     /** 就他俩那只的大脑(补全、征询);会话没有单一的主时 null。 */

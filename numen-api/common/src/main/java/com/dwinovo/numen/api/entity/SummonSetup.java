@@ -23,7 +23,7 @@ import java.util.Map;
 import java.util.Objects;
 
 /**
- * 召唤卡上一并定下的几项,每一项都可以不写:三项库绑定({@link Slot})、模式、皮肤。没写的项服务端照不指定时的规矩办——库条目不绑,
+ * 召唤卡上一并定下的几项,每一项都可以不写:三项库绑定({@link Slot})、模式、皮肤、共享。没写的项服务端照不指定时的规矩办——库条目不绑,
  * 第一次出生是生存({@code CompanionFactory} 加入时定的),皮肤是原版按她的 UUID 挑的默认皮肤。
  *
  * <p>检查({@link #prepare})与落下({@link Prepared#apply})走的都是编辑她时的那几条路,没有召唤专用的一套:库条目是
@@ -35,7 +35,11 @@ import java.util.Objects;
  * @param creative 模式:{@code true} 创造、{@code false} 生存;{@code null} 是没写
  * @param skin     皮肤;{@code null} 是没写
  */
-public record SummonSetup(Map<Slot, String> entries, Boolean creative, Skin skin) {
+public record SummonSetup(Map<Slot, String> entries, Boolean creative, Skin skin, Boolean shared) {
+
+    public SummonSetup(Map<Slot, String> entries, Boolean creative, Skin skin) {
+        this(entries, creative, skin, null);
+    }
 
     /** 什么都没写:命令与外接大脑的召唤只带名字。 */
     public static final SummonSetup NONE = new SummonSetup(Map.of(), null, null);
@@ -74,8 +78,9 @@ public record SummonSetup(Map<Slot, String> entries, Boolean creative, Skin skin
     // ---- 线上的样子 ----
     // 这一代没有 StreamCodec,包自己写读 FriendlyByteBuf;线上的字段与次序同别的版本。
 
-    /** 上行的编码:什么都没写只占一个空表与两个"没有"的标记。不碰注册表,可以分片送。 */
+    /** 上行的编码:空设置只占一个空表与三个"没有"的标记。不碰注册表,可以分片送。 */
     public void write(FriendlyByteBuf buf) {
+        buf.writeNullable(shared, FriendlyByteBuf::writeBoolean);
         buf.writeMap(entries, (b, slot) -> b.writeUtf(slot.wire()), Wire::writeText);
         buf.writeNullable(creative, FriendlyByteBuf::writeBoolean);
         buf.writeNullable(skin, (b, s) -> {
@@ -87,6 +92,7 @@ public record SummonSetup(Map<Slot, String> entries, Boolean creative, Skin skin
     }
 
     public static SummonSetup read(FriendlyByteBuf buf) {
+        Boolean shared = buf.readNullable(FriendlyByteBuf::readBoolean);
         Map<Slot, String> entries = buf.readMap(n -> {
             if (n > Slot.values().length) {
                 throw new DecoderException("a setup of " + n + " bindings, more than the " + Slot.values().length
@@ -104,7 +110,7 @@ public record SummonSetup(Map<Slot, String> entries, Boolean creative, Skin skin
         Boolean creative = buf.readNullable(FriendlyByteBuf::readBoolean);
         Skin skin = buf.readNullable(b -> new Skin(Wire.readText(b), b.readBoolean(),
                 b.readByteArray(Wire.MESSAGE_BYTES), b.readNullable(Wire::readText)));
-        return new SummonSetup(entries, creative, skin);
+        return new SummonSetup(entries, creative, skin, shared);
     }
 
     // ---- 检查与落下 ----
@@ -199,6 +205,9 @@ public record SummonSetup(Map<Slot, String> entries, Boolean creative, Skin skin
                 if (applied.problem() != null) {
                     owner.sendSystemMessage(Component.translatable(Keys.COMMAND_BIND_FAILED, applied.problem()));
                 }
+            }
+            if (setup.shared() != null) {
+                com.dwinovo.numen.api.brain.SharedCompanions.setShared(owner, body.getUUID(), setup.shared());
             }
             if (setup.creative() != null) {
                 Companions.applyGameMode(owner, body, setup.creative());

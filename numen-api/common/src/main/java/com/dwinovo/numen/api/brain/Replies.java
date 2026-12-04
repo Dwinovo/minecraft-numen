@@ -75,6 +75,8 @@ public final class Replies {
         Companions.syncRosterToOwner(player.server, player);
         CompanionLoops.sendSnapshots(player.getUUID(), link(player.server, player.getUUID()));
         conversations(player.server, player.getUUID());
+        SharedCompanions.reconnect(player.getUUID());
+        SharedCompanions.syncAll(player.server);
         ConsentDesk.resendTo(player);
         HostNotices.deliver(player);
         SkinHandover.offer(player.server, player);

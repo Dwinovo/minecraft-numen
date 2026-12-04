@@ -39,6 +39,10 @@ public final class CompanionEditPanel extends ModalCard {
         boolean currentCreative();
 
         void setCreative(boolean creative);
+
+        boolean currentShared();
+
+        void setShared(boolean shared);
     }
 
     private final Host host;
@@ -56,7 +60,7 @@ public final class CompanionEditPanel extends ModalCard {
     @Override
     void reset() {
         RemoteCompanion her = RemoteCompanions.getOrCreate(host.uuid());
-        rows.reset(SetupDraft.current(her.personaId(), her.providerEntryId(), her.voiceId(), host.currentCreative()));
+        rows.reset(SetupDraft.current(her.personaId(), her.providerEntryId(), her.voiceId(), host.currentCreative(), host.currentShared()));
     }
 
     /** 头部 + 配置行此刻的高。 */
@@ -87,6 +91,8 @@ public final class CompanionEditPanel extends ModalCard {
                 her.bind(item.slot(), (String) draft.value(item));
             } else if (item == Item.MODE) {
                 host.setCreative((Boolean) draft.value(item));
+            } else if (item == Item.SHARED) {
+                host.setShared((Boolean) draft.value(item));
             }
         }
         host.onClose();

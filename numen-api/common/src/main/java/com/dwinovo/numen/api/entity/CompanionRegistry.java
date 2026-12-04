@@ -40,7 +40,11 @@ public final class CompanionRegistry extends SavedData {
      *  读档时被忽略,下一次存盘就不再写。 */
     public record Entry(String name, UUID owner, ResourceKey<Level> dimension, BlockPos pos,
                         String skinValue, String skinSig,
-                        String taskName, String taskLua, String taskOld, String removedFor) {
+                        String taskName, String taskLua, String taskOld, String removedFor, boolean shared) {
+        public Entry(String name, UUID owner, ResourceKey<Level> dimension, BlockPos pos,
+                     String skinValue, String skinSig, String taskName, String taskLua, String taskOld, String removedFor) {
+            this(name, owner, dimension, pos, skinValue, skinSig, taskName, taskLua, taskOld, removedFor, false);
+        }
         /** A companion with no borrowed skin, idle. */
         public Entry(String name, UUID owner, ResourceKey<Level> dimension, BlockPos pos) {
             this(name, owner, dimension, pos, "", "", "", "", "", "");
@@ -52,30 +56,34 @@ public final class CompanionRegistry extends SavedData {
          */
         public Entry doing(String task, String lua) {
             return new Entry(name, owner, dimension, pos, skinValue, skinSig,
-                    task == null ? "" : task, lua == null ? "" : lua, "", removedFor);
+                    task == null ? "" : task, lua == null ? "" : lua, "", removedFor, shared);
         }
 
         /** 刷新落点(休眠/移动时的 respawn 提示),皮肤原样保留。 */
         public Entry movedTo(ResourceKey<Level> dimension, BlockPos pos) {
             return new Entry(name, owner, dimension, pos, skinValue, skinSig,
-                    taskName, taskLua, taskOld, removedFor);
+                    taskName, taskLua, taskOld, removedFor, shared);
         }
 
         /** 换上 Mojang 签名的皮肤数据(value+signature)。 */
         public Entry withSkin(String value, String sig) {
             return new Entry(name, owner, dimension, pos,
-                    value == null ? "" : value, sig == null ? "" : sig, taskName, taskLua, taskOld, removedFor);
+                    value == null ? "" : value, sig == null ? "" : sig, taskName, taskLua, taskOld, removedFor, shared);
         }
 
         /** 身体被外面请出了服务器({@code reason} 是当时说的理由);主人再召唤之前不重建。 */
         Entry removed(String reason) {
             return new Entry(name, owner, dimension, pos, skinValue, skinSig,
-                    taskName, taskLua, taskOld, reason);
+                    taskName, taskLua, taskOld, reason, shared);
         }
 
         /** 身体被外面请出了服务器、还没被再召唤。 */
         public boolean removed() {
             return !removedFor.isEmpty();
+        }
+
+        public Entry withSharing(boolean enabled) {
+            return new Entry(name, owner, dimension, pos, skinValue, skinSig, taskName, taskLua, taskOld, removedFor, enabled);
         }
 
         static final Codec<Entry> CODEC = RecordCodecBuilder.create(i -> i.group(
@@ -89,7 +97,8 @@ public final class CompanionRegistry extends SavedData {
                 Codec.STRING.optionalFieldOf("taskLua", "").forGetter(Entry::taskLua),
                 // 旧版本记的那一行命令:读进来只为如实说它接不回来,写回去它已经清掉了
                 Codec.STRING.optionalFieldOf("taskArgs", "").forGetter(Entry::taskOld),
-                Codec.STRING.optionalFieldOf("removedFor", "").forGetter(Entry::removedFor)
+                Codec.STRING.optionalFieldOf("removedFor", "").forGetter(Entry::removedFor),
+                Codec.BOOL.optionalFieldOf("shared", false).forGetter(Entry::shared)
         ).apply(i, Entry::new));
     }
 

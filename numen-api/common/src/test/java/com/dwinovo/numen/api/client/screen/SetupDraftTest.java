@@ -25,6 +25,22 @@ class SetupDraftTest {
     }
 
     @Test
+    void sharingIsAnExplicitReversibleChoiceInBothCards() {
+        SetupDraft draft = SetupDraft.summonDefaults();
+        assertNull(draft.summonSetup().shared());
+        draft.set(Item.SHARED, true);
+        assertEquals(Boolean.TRUE, draft.summonSetup().shared());
+        assertEquals(List.of(Item.SHARED), draft.changes());
+        draft.reset(Item.SHARED);
+        assertNull(draft.summonSetup().shared());
+        SetupDraft edit = SetupDraft.current(null, "my:owner", null, false, true);
+        assertTrue(edit.changes().isEmpty());
+        edit.set(Item.SHARED, false);
+        assertEquals(List.of(Item.SHARED), edit.changes());
+        assertEquals("my:owner", edit.value(Item.PROVIDER));
+    }
+
+    @Test
     void theSummonBaselineIsWhatTheServerDoesWhenNothingIsWritten() {
         SetupDraft draft = SetupDraft.summonDefaults();
         assertNull(draft.base(Item.PERSONA), "人设不绑");

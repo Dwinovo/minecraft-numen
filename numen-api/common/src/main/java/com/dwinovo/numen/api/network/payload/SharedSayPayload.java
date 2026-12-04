@@ -1,0 +1,34 @@
+package com.dwinovo.numen.api.network.payload;
+
+import com.dwinovo.numen.api.Constants;
+import com.dwinovo.numen.api.brain.SharedCompanions;
+import com.dwinovo.numen.api.network.NumenPayload;
+import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerPlayer;
+
+import java.util.UUID;
+
+public record SharedSayPayload(UUID uuid, String text) implements NumenPayload {
+    public static final int MAX_TEXT = 4096;
+    public static final ResourceLocation ID = new ResourceLocation(Constants.MOD_ID, "shared_say");
+
+    @Override
+    public ResourceLocation id() {
+        return ID;
+    }
+
+    @Override
+    public void write(FriendlyByteBuf b) {
+        b.writeUUID(uuid);
+        b.writeUtf(text, MAX_TEXT);
+    }
+
+    public static SharedSayPayload read(FriendlyByteBuf b) {
+        return new SharedSayPayload(b.readUUID(), b.readUtf(MAX_TEXT));
+    }
+
+    public static void handle(SharedSayPayload p, ServerPlayer from) {
+        SharedCompanions.say(from, p.uuid(), p.text());
+    }
+}

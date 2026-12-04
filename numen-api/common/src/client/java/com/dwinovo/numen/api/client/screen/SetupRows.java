@@ -19,7 +19,7 @@ import java.util.Map;
 import java.util.function.BooleanSupplier;
 
 /**
- * 召唤卡与编辑卡共用的配置行:人设、模型配置两行摆出来,声线、模式收进"更多选项"(每次开卡收着)。每一项有哪些选项、各叫什么、
+ * 召唤卡与编辑卡共用的配置行:人设、模型配置两行摆出来,声线、模式、共享收进"更多选项"(每次开卡收着)。每一项有哪些选项、各叫什么、
  * 默认是什么、改没改过、怎么恢复,都只在这里定;值记在 {@link SetupDraft} 里。照 Telegram 新建群的那张卡:不常用的项建的时候
  * 就能改,摆着当前值,默认取不指定时的那个。
  *
@@ -37,8 +37,8 @@ final class SetupRows {
     /** 召唤卡还是编辑卡:基线不同,模式的"默认"与 × 的说法不同。 */
     enum Context { SUMMON, EDIT }
 
-    /** 收在"更多选项"里的两行。 */
-    private static final int HIDDEN_ROWS = 2;
+    /** 收在"更多选项"里的三行。 */
+    private static final int HIDDEN_ROWS = 3;
 
     private final Context context;
     private final BooleanSupplier canChooseMode;
@@ -72,7 +72,7 @@ final class SetupRows {
         return more.step(nowMs);
     }
 
-    /** 此刻占多高:摆出的两行、"更多选项"一行,加上收着的那两行此刻露出的一截(与 {@link SlideWrap#shownH} 同一算法)。 */
+    /** 此刻占多高:摆出的两行、"更多选项"一行,加上收着的那三行此刻露出的一截(与 {@link SlideWrap#shownH} 同一算法)。 */
     int height() {
         return 3 * ModalCard.ROW_H + Math.round(HIDDEN_ROWS * ModalCard.ROW_H * more.value());
     }
@@ -91,6 +91,8 @@ final class SetupRows {
         row(card, wrap, Item.VOICE, ry);
         ry += ModalCard.ROW_H;
         row(card, wrap, Item.MODE, ry);
+        ry += ModalCard.ROW_H;
+        row(card, wrap, Item.SHARED, ry);
     }
 
     private void row(ModalCard card, SlideWrap in, Item item, int ry) {
@@ -135,6 +137,10 @@ final class SetupRows {
                 out.put(Boolean.FALSE, context == Context.SUMMON ? defaultName(item) : t(Keys.SUMMON_MODE_SURVIVAL));
                 out.put(Boolean.TRUE, t(Keys.SUMMON_MODE_CREATIVE));
             }
+            case SHARED -> {
+                out.put(Boolean.FALSE, t(Keys.SHARING_OFF));
+                out.put(Boolean.TRUE, t(Keys.SHARING_ON));
+            }
             case SKIN -> throw new IllegalArgumentException("the skin is chosen from the header photo");
         }
         for (Object kept : new Object[]{draft.base(item), draft.value(item)}) {
@@ -157,12 +163,14 @@ final class SetupRows {
             case PROVIDER -> t(Keys.SETUP_PROVIDER_DEFAULT);
             case VOICE -> t(Keys.SETUP_VOICE_DEFAULT);
             case MODE -> t(Keys.SUMMON_MODE_SURVIVAL);
+            case SHARED -> t(Keys.SHARING_OFF);
             case SKIN -> t(Keys.SUMMON_SKIN_DEFAULT);
         };
     }
 
     private static String label(Item item) {
-        return item.slot() != null ? t(item.slot().label()) : t("numen.summon.mode");
+        return item == Item.SHARED ? t(Keys.SHARING_LABEL)
+                : item.slot() != null ? t(item.slot().label()) : t("numen.summon.mode");
     }
 
     /** 悬停提示:行尾的 × 说它做什么;置灰的模式行说为什么。 */
@@ -176,6 +184,7 @@ final class SetupRows {
             if (pick.overRevert(mx, my)) {
                 return t(context == Context.SUMMON ? Keys.SETUP_RESET : Keys.SETUP_REVERT);
             }
+            if (e.getKey() == Item.SHARED) return t(Keys.SHARING_HINT);
             if (e.getKey() == Item.MODE && modeLocked) {
                 return t(Keys.SETUP_MODE_LOCKED);
             }

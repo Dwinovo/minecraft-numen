@@ -11,7 +11,7 @@ import java.util.Map;
 import java.util.Objects;
 
 /**
- * 一只同伴的配置草稿:人设、模型配置、声线、模式、皮肤五项,每项一个基线、一个此刻的值。召唤卡与编辑卡的配置行
+ * 一只同伴的配置草稿:人设、模型配置、声线、模式、共享、皮肤六项,每项一个基线、一个此刻的值。召唤卡与编辑卡的配置行
  * ({@link SetupRows})改的都是它。改过 = 此刻的值与基线不同;恢复 = 回到基线;只有改过的项发给服务端。
  *
  * <p>值的样子:三项库绑定是条目 id({@code 命名空间:名字},{@code null} 是不绑),模式是 {@code Boolean}(创造为真),
@@ -19,9 +19,9 @@ import java.util.Objects;
  */
 public final class SetupDraft {
 
-    /** 五项;三项库绑定对着它们的 {@link Slot}。 */
+    /** 六项;三项库绑定对着它们的 {@link Slot}。 */
     public enum Item {
-        PERSONA(Slot.PERSONA), PROVIDER(Slot.PROVIDER), VOICE(Slot.VOICE), MODE(null), SKIN(null);
+        PERSONA(Slot.PERSONA), PROVIDER(Slot.PROVIDER), VOICE(Slot.VOICE), MODE(null), SHARED(null), SKIN(null);
 
         private final Slot slot;
 
@@ -55,6 +55,7 @@ public final class SetupDraft {
         base.put(Item.VOICE, null);
         base.put(Item.MODE, Boolean.FALSE);
         base.put(Item.SKIN, null);
+        base.put(Item.SHARED, Boolean.FALSE);
         return new SetupDraft(base);
     }
 
@@ -66,7 +67,15 @@ public final class SetupDraft {
         base.put(Item.VOICE, voice);
         base.put(Item.MODE, creative);
         base.put(Item.SKIN, null);
+        base.put(Item.SHARED, Boolean.FALSE);
         return new SetupDraft(base);
+    }
+
+    public static SetupDraft current(String persona, String provider, String voice, boolean creative, boolean shared) {
+        SetupDraft draft = current(persona, provider, voice, creative);
+        draft.base.put(Item.SHARED, shared);
+        draft.now.put(Item.SHARED, shared);
+        return draft;
     }
 
     /** 这一项此刻的值。 */
@@ -126,6 +135,6 @@ public final class SetupDraft {
                         pick.variant());
             }
         }
-        return new SummonSetup(entries, creative, skin);
+        return new SummonSetup(entries, creative, skin, changed(Item.SHARED) ? (Boolean) value(Item.SHARED) : null);
     }
 }

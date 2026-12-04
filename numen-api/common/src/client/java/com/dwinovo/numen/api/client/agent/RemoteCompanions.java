@@ -223,6 +223,7 @@ public final class RemoteCompanions {
 
     /** 断线:服务端推来的东西都不算数了。 */
     public static void disconnected() {
+        SharedRoster.clear();
         COMPANIONS.clear();
         TRANSCRIPTS.clear();
         MemoryFiles.reset();

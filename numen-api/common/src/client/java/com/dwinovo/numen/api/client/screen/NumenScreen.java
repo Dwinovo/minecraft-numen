@@ -1056,6 +1056,14 @@ public final class NumenScreen extends Screen {
             return false;
         }
 
+        @Override public boolean currentShared() {
+            return com.dwinovo.numen.api.client.agent.SharedRoster.enabled(editTarget);
+        }
+
+        @Override public void setShared(boolean shared) {
+            NumenNetwork.sendToServer(new com.dwinovo.numen.api.network.payload.SetCompanionSharingPayload(editTarget, shared));
+        }
+
         @Override public void setCreative(boolean creative) {
             NumenNetwork.sendToServer(
                     new com.dwinovo.numen.api.network.payload.SetGameModePayload(editTarget, creative));
