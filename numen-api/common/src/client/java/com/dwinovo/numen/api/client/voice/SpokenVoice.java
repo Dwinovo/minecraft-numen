@@ -19,17 +19,16 @@ public record SpokenVoice(VoiceProfile profile, String apiKey) {
     }
 
     /**
-     * 语音管线的唯一入口:本机语音工具的声线优先,没有时读取她的绑定、声线库和本机钥匙串。
+     * 语音管线的唯一入口:显式绑定的声线优先;没有可用绑定时采用本机语音工具的默认音色。
      * 语音总开关关闭,或两种来源都没有可用声线时返回 {@code null}(= 静音)。
      */
     public static SpokenVoice of(UUID companion) {
         if (!ClientPrefs.voiceEnabled() || companion == null) {
             return null;
         }
-        SpokenVoice local = SharedSpeech.localVoice();
-        if (local != null) return local;
         ServerLibraries.Voice voice = ServerLibraries.voice(RemoteCompanions.getOrCreate(companion).voiceId());
-        return voice == null ? null : new SpokenVoice(voice.profile(), ClientKeys.keychain().get(voice.profile().keyService()));
+        return voice == null ? SharedSpeech.localVoice()
+                : new SpokenVoice(voice.profile(), ClientKeys.keychain().get(voice.profile().keyService()));
     }
 
     public float volume() {
