@@ -316,7 +316,11 @@ class ShapeCellsTest {
         assertTrue(tag.message().contains("no_such_tag") && tag.message().contains("no block tag"), tag.message());
         ApiTester.Run number = ShapeLua.run("minecraft.shape.cuboid(" + at(0, 0, 0) + ", " + at(1, 0, 0) + "):set(5)");
         assertFalse(number.ok());
-        assertTrue(number.message().contains("a pattern is text"), number.message());
+        assertTrue(number.message().contains("bad argument #1 'pattern' (string|Cells|table expected, got number)"),
+                number.message());
+        ApiTester.Run empty = ShapeLua.run("minecraft.shape.cuboid(" + at(0, 0, 0) + ", " + at(1, 0, 0) + "):set({})");
+        assertFalse(empty.ok());
+        assertTrue(empty.message().contains("a pattern is text"), empty.message());
     }
 
     @Test

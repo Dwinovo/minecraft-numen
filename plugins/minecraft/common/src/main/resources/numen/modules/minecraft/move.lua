@@ -14,8 +14,7 @@ local SPEED = 5
 ---@param opts table until_ = a function called after each hop (whatever it returns other than nil or false stops the walk and is returned); seconds = about how long to walk (default 60); hop = blocks per hop (default 16).
 ---@return any found What until_ returned, or nil when the time ran out first.
 function M.explore(dir, opts)
-  local o = opts or {}
-  local check, seconds, hop = o.until_, o.seconds or 60, o.hop or 16
+  local check, seconds, hop = opts.until_, opts.seconds or 60, opts.hop or 16
   if type(check) ~= "function" then
     raise("bad_argument", "minecraft.move.explore needs until_ = a function to call after each hop",
         "minecraft.move.explore(\"north\", {until_ = function() return minecraft.scan.blocks(\"iron_ore\")[1] end})")

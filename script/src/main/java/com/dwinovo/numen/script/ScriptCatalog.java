@@ -151,28 +151,32 @@ public record ScriptCatalog(Map<String, Map<String, Function>> groups, ModuleSou
         return out;
     }
 
-    /** 几种之一里这一种对不对得上这个值:列表对列表,表对表(类的必有字段都在),字符串、数、布尔对各自的。 */
+    /** 几种之一里这一种对不对得上这个值:基本值的种类对得上({@link ScriptType#kinds}),类的必有字段都在。说不出种类的都对得上。 */
     private boolean fits(Object value, ScriptType type) {
-        return switch (type) {
-            case ScriptType.Named n -> {
-                ScriptType.Class c = classes.get(n.name());
-                if (c != null && c.items() != null) {
-                    yield value instanceof java.util.List<?>;
-                }
-                yield value instanceof Map<?, ?> map && (c == null || c.fields().stream()
-                        .allMatch(f -> f.optional() || map.containsKey(f.name())));
-            }
-            case ScriptType.ListOf l -> value instanceof java.util.List<?>;
-            case ScriptType.MapOf m -> value instanceof Map<?, ?>;
-            case ScriptType.Table t -> value instanceof Map<?, ?>;
-            case ScriptType.Union u -> u.options().stream().anyMatch(o -> fits(value, o));
-            case ScriptType.Choice c -> value instanceof String;
-            case ScriptType.Simple s -> switch (s.name()) {
-                case "integer", "number" -> value instanceof Number;
-                case "string" -> value instanceof String;
-                case "boolean" -> value instanceof Boolean;
-                default -> true;
-            };
+        if (type instanceof ScriptType.Union u) {
+            return u.options().stream().anyMatch(o -> fits(value, o));
+        }
+        java.util.Optional<java.util.Set<ScriptType.Kind>> kinds = ScriptType.kinds(type, classes::get);
+        if (kinds.isPresent() && !kinds.get().contains(kindOf(value))) {
+            return false;
+        }
+        if (type instanceof ScriptType.Named n && value instanceof Map<?, ?> map) {
+            ScriptType.Class c = classes.get(n.name());
+            return c == null || c.fields().stream().allMatch(f -> f.optional() || map.containsKey(f.name()));
+        }
+        return true;
+    }
+
+    /** 一个值是哪种基本值;不是脚本里会有的值是 null。 */
+    private static ScriptType.Kind kindOf(Object value) {
+        return switch (value) {
+            case null -> ScriptType.Kind.NIL;
+            case Boolean b -> ScriptType.Kind.BOOLEAN;
+            case Number n -> ScriptType.Kind.NUMBER;
+            case String s -> ScriptType.Kind.STRING;
+            case java.util.List<?> l -> ScriptType.Kind.LIST;
+            case Map<?, ?> m -> ScriptType.Kind.TABLE;
+            default -> null;
         };
     }
 

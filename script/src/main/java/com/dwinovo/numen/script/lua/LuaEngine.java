@@ -81,7 +81,7 @@ public final class LuaEngine implements ScriptEngine {
 
     /**
      * 模块来源接到沙箱上,连同模块里声明的形参:模块函数({@link #functions})与目录里声明了的类的方法({@link #methods},类的方法写在
-     * {@link ScriptType.Class#home} 那个模块里)。形参表与帮助里的签名是同一份解析。
+     * {@link ScriptType.Class#home} 那个模块里)。形参表与帮助里的签名是同一份解析;每个形参收哪几种值由它的类型注解定({@link #params})。
      */
     private LuaSandbox.ModuleSource source(ScriptCatalog.ModuleSource modules, ScriptCatalog catalog) {
         return new LuaSandbox.ModuleSource() {
@@ -100,13 +100,13 @@ public final class LuaEngine implements ScriptEngine {
                 String code = modules.code(module);
                 List<LuaSandbox.Signature> out = new ArrayList<>();
                 for (Defined fn : functions(module, code)) {
-                    out.add(new LuaSandbox.Signature(null, fn.name().substring(module.length() + 1), fn.params()));
+                    out.add(new LuaSandbox.Signature(null, fn.name().substring(module.length() + 1), params(fn, catalog)));
                 }
                 for (ScriptType.Class type : catalog.classes().values()) {
                     if (module.equals(type.home())) {
                         String simple = type.name().substring(type.name().lastIndexOf('.') + 1);
                         for (Defined fn : methods(simple, code)) {
-                            out.add(new LuaSandbox.Signature(simple, fn.name(), fn.params()));
+                            out.add(new LuaSandbox.Signature(simple, fn.name(), params(fn, catalog)));
                         }
                     }
                 }
@@ -116,15 +116,61 @@ public final class LuaEngine implements ScriptEngine {
     }
 
     /**
-     * 模块函数多给了实参:说它收哪几个(帮助里那份签名)、给了几个。Lua 自己会悄悄丢掉多出来的,所以在模块装上时统一数,不让多写的选项
-     * 或参数无声地没起作用。
+     * 模块函数的形参连同它们收哪几种 Lua 基本类型:读 {@code ---@param} 注解里的类型({@link #declared}),按
+     * {@link ScriptType#kinds} 说出值的种类(类的值是列表还是表都是 Lua 的 table);名字带 {@code ?} 的、类型里有 nil 的,也收 nil。
+     * 没有注解的、类型读不成或说不出种类的、{@code ...},不核对。
      */
-    static LuaSandbox.ScriptError excess(String module, LuaSandbox.Signature fn, int given) {
+    private static List<LuaSandbox.Param> params(Defined fn, ScriptCatalog catalog) {
+        List<Annotated> annotated = annotatedParams(fn);
+        List<LuaSandbox.Param> out = new ArrayList<>();
+        for (String name : fn.params()) {
+            Annotated note = annotated.stream().filter(a -> a.name().equals(name)).reduce((a, b) -> b).orElse(null);
+            java.util.Set<String> accepts = new java.util.HashSet<>();
+            if (note != null && !name.equals("...")) {
+                ScriptType type = declared(note.type(), catalog);
+                java.util.Optional<java.util.Set<ScriptType.Kind>> kinds = type == null ? java.util.Optional.empty()
+                        : ScriptType.kinds(type, catalog.classes()::get);
+                kinds.ifPresent(set -> {
+                    set.forEach(k -> accepts.add(luaType(k)));
+                    if (note.optional()) {
+                        accepts.add(luaType(ScriptType.Kind.NIL));
+                    }
+                });
+            }
+            out.add(new LuaSandbox.Param(name, note == null ? null : note.type(), accepts));
+        }
+        return out;
+    }
+
+    /** 一种基本值在 Lua 里 {@code type()} 说的名字:列表也是 table。 */
+    private static String luaType(ScriptType.Kind kind) {
+        return switch (kind) {
+            case NIL -> "nil";
+            case BOOLEAN -> "boolean";
+            case NUMBER -> "number";
+            case STRING -> "string";
+            case LIST, TABLE -> "table";
+        };
+    }
+
+    /**
+     * 模块函数的调用对不上它的声明(多给了实参、一个实参的种类不对):都在这一处写成 bad_argument,后面一行 {@code usage:} 说它收哪几个
+     * (帮助里那份签名)。Lua 自己会悄悄丢掉多出来的,种类不对的会在函数体里很深处才炸,所以在模块装上时统一核对。
+     */
+    static LuaSandbox.ScriptError mismatched(String module, LuaSandbox.Signature fn, LuaSandbox.Mismatch what) {
         String name = module + "." + (fn.type() == null ? "" : fn.type() + ":") + fn.name();
-        int taken = fn.params().size();
+        List<String> names = fn.params().stream().map(LuaSandbox.Param::name).toList();
+        String problem = switch (what) {
+            case LuaSandbox.Mismatch.TooMany t -> "takes " + (names.isEmpty() ? "no arguments" : names.size()
+                    + " argument(s)") + ", got " + t.given();
+            case LuaSandbox.Mismatch.WrongKind w -> {
+                LuaSandbox.Param param = fn.params().get(w.position() - 1);
+                yield "bad argument #" + w.position() + " '" + param.name() + "' (" + param.declared() + " expected, got "
+                        + w.got() + ")";
+            }
+        };
         return new LuaSandbox.ScriptError(ScriptRun.failure(ErrorKind.BAD_ARGUMENT.wire(),
-                "takes " + (taken == 0 ? "no arguments" : taken + " argument(s)") + ", got " + given + "\nusage: " + name
-                        + "(" + String.join(", ", fn.params()) + ")",
+                problem + "\nusage: " + name + "(" + String.join(", ", names) + ")",
                 ScriptEngine.lookUp(fn.type() == null ? name : module), name, null));
     }
 
@@ -520,19 +566,34 @@ public final class LuaEngine implements ScriptEngine {
     private static final Pattern PARAM_DOC = Pattern.compile("^---@param\\s+(\\S+)\\s+(.*)$");
     private static final Pattern RETURN_DOC = Pattern.compile("^---@return\\s+(.*)$");
 
-    @Override
-    public String libraryLine(Defined fn) {
-        List<String> params = new ArrayList<>();
-        String returns = null;
+    /** 一行 {@code ---@param} 注解:名字(不带 {@code ?})、是不是可以没有、类型原文。 */
+    private record Annotated(String name, boolean optional, String type) {}
+
+    /** 一个函数注释里的全部 {@code ---@param},按写的顺序。帮助里的签名与入口核对的形参都从这一处读。 */
+    private static List<Annotated> annotatedParams(Defined fn) {
+        List<Annotated> out = new ArrayList<>();
         for (String l : fn.doc()) {
             Matcher p = PARAM_DOC.matcher(l);
-            Matcher r = RETURN_DOC.matcher(l);
             if (p.find()) {
                 String name = p.group(1);
                 boolean optional = name.endsWith("?");
-                params.add((optional ? name.substring(0, name.length() - 1) + "?" : name) + ": "
-                        + leadingType(p.group(2)));
-            } else if (r.find()) {
+                out.add(new Annotated(optional ? name.substring(0, name.length() - 1) : name, optional,
+                        leadingType(p.group(2))));
+            }
+        }
+        return out;
+    }
+
+    @Override
+    public String libraryLine(Defined fn) {
+        List<String> params = new ArrayList<>();
+        for (Annotated a : annotatedParams(fn)) {
+            params.add(a.name() + (a.optional() ? "?" : "") + ": " + a.type());
+        }
+        String returns = null;
+        for (String l : fn.doc()) {
+            Matcher r = RETURN_DOC.matcher(l);
+            if (r.find()) {
                 returns = leadingType(r.group(1));
             }
         }
@@ -553,22 +614,155 @@ public final class LuaEngine implements ScriptEngine {
         return null;
     }
 
-    private static ScriptType declared(String text, ScriptCatalog catalog) {
-        String type = text.endsWith("?") ? text.substring(0, text.length() - 1) : text;
-        if (type.endsWith("[]")) {
-            ScriptType item = declared(type.substring(0, type.length() - 2), catalog);
+    /**
+     * 一段类型注解读成类型:{@link #typeText} 写得出的都读得回来(语言自带的一种与 {@code table}、目录里的类、{@code X[]}、{@code A|B}、
+     * 引号括起的字符串、就地写字段的表、{@code table<string, T>}),末尾的 {@code ?} 是再加一个 nil。读不成的(函数类型、不认识的名字,
+     * 几种之一里有一个读不成就整个)是 null。
+     */
+    static ScriptType declared(String text, ScriptCatalog catalog) {
+        List<ScriptType> options = new ArrayList<>();
+        List<String> literals = new ArrayList<>();
+        int literalAt = -1;
+        boolean nilable = false;
+        for (String member : splitTop(text.strip(), '|')) {
+            String m = member.strip();
+            if (m.endsWith("?")) {
+                nilable = true;
+                m = m.substring(0, m.length() - 1).strip();
+            }
+            if (m.startsWith("\"")) {
+                literalAt = literalAt < 0 ? options.size() : literalAt;
+                literals.add(unquote(m));
+                continue;
+            }
+            ScriptType one = single(m, catalog);
+            if (one == null) {
+                return null;
+            }
+            options.add(one);
+        }
+        if (!literals.isEmpty()) {
+            options.add(literalAt, ScriptType.choice(literals));
+        }
+        if (nilable && !options.contains(ScriptType.NOTHING)) {
+            options.add(ScriptType.NOTHING);
+        }
+        return options.isEmpty() ? null : options.size() == 1 ? options.get(0) : new ScriptType.Union(options);
+    }
+
+    /** 几种之一里的一种(不含引号括起的字符串与末尾的 {@code ?}):括号、列表、就地的表、名字到值的表、类、语言自带的一种。 */
+    private static ScriptType single(String m, ScriptCatalog catalog) {
+        if (m.startsWith("(") && closing(m, 0) == m.length() - 1) {
+            return declared(m.substring(1, m.length() - 1), catalog);
+        }
+        if (m.endsWith("[]")) {
+            ScriptType item = declared(m.substring(0, m.length() - 2), catalog);
             return item == null ? null : ScriptType.listOf(item);
         }
-        if (catalog.classes().containsKey(type)) {
-            return new ScriptType.Named(type);
+        if (m.startsWith("{") && closing(m, 0) == m.length() - 1) {
+            List<ScriptType.Field> fields = new ArrayList<>();
+            String inner = m.substring(1, m.length() - 1);
+            for (String part : inner.isBlank() ? List.<String>of() : splitTop(inner, ',')) {
+                int colon = part.indexOf(':');
+                if (colon < 0) {
+                    return null;
+                }
+                String name = part.substring(0, colon).strip();
+                boolean optional = name.endsWith("?");
+                ScriptType type = declared(part.substring(colon + 1), catalog);
+                if (type == null) {
+                    return null;
+                }
+                fields.add(new ScriptType.Field(optional ? name.substring(0, name.length() - 1) : name, type, optional, null));
+            }
+            return new ScriptType.Table(fields);
         }
-        return switch (type) {
+        if (m.startsWith("table<") && m.endsWith(">")) {
+            List<String> parts = splitTop(m.substring("table<".length(), m.length() - 1), ',');
+            ScriptType value = parts.size() == 2 && parts.get(0).strip().equals("string")
+                    ? declared(parts.get(1), catalog) : null;
+            return value == null ? null : ScriptType.mapOf(value);
+        }
+        if (catalog.classes().containsKey(m)) {
+            return new ScriptType.Named(m);
+        }
+        return switch (m) {
             case "integer" -> ScriptType.INTEGER;
             case "number" -> ScriptType.NUMBER;
             case "string" -> ScriptType.STRING;
             case "boolean" -> ScriptType.BOOLEAN;
+            case "nil" -> ScriptType.NOTHING;
+            case "table" -> new ScriptType.Simple("table");
             default -> null;
         };
+    }
+
+    /** 在括号、花括号、尖括号、方括号与引号之外按 {@code separator} 切开。 */
+    private static List<String> splitTop(String text, char separator) {
+        List<String> out = new ArrayList<>();
+        int depth = 0;
+        int from = 0;
+        for (int i = 0; i < text.length(); i++) {
+            char c = text.charAt(i);
+            if (c == '"') {
+                i = quoteEnd(text, i);
+            } else if (c == '{' || c == '(' || c == '<' || c == '[') {
+                depth++;
+            } else if (c == '}' || c == ')' || c == '>' || c == ']') {
+                depth--;
+            } else if (c == separator && depth == 0) {
+                out.add(text.substring(from, i));
+                from = i + 1;
+            }
+        }
+        out.add(text.substring(from));
+        return out;
+    }
+
+    /** {@code text} 里 {@code open} 处那个括号配上的右括号在哪;没有是 -1。 */
+    private static int closing(String text, int open) {
+        int depth = 0;
+        for (int i = open; i < text.length(); i++) {
+            char c = text.charAt(i);
+            if (c == '"') {
+                i = quoteEnd(text, i);
+            } else if (c == '{' || c == '(' || c == '<' || c == '[') {
+                depth++;
+            } else if (c == '}' || c == ')' || c == '>' || c == ']') {
+                if (--depth == 0) {
+                    return i;
+                }
+            }
+        }
+        return -1;
+    }
+
+    /** 从 {@code open} 处的引号起,配上它的右引号在哪({@link #quote} 的转义);没有是末尾。 */
+    private static int quoteEnd(String text, int open) {
+        for (int i = open + 1; i < text.length(); i++) {
+            if (text.charAt(i) == '\\') {
+                i++;
+            } else if (text.charAt(i) == '"') {
+                return i;
+            }
+        }
+        return text.length();
+    }
+
+    /** {@link #quote} 的逆:去掉两头的引号、还原转义。 */
+    private static String unquote(String quoted) {
+        String body = quoted.substring(1, quoted.endsWith("\"") && quoted.length() > 1 ? quoted.length() - 1 : quoted.length());
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < body.length(); i++) {
+            char c = body.charAt(i);
+            if (c == '\\' && i + 1 < body.length()) {
+                char next = body.charAt(++i);
+                sb.append(next == 'n' ? '\n' : next);
+            } else {
+                sb.append(c);
+            }
+        }
+        return sb.toString();
     }
 
     /** 一行类型注解里打头的那个类型(括号配平地读到第一个括号外的空格为止)。 */
@@ -692,7 +886,7 @@ public final class LuaEngine implements ScriptEngine {
         }
         // 和运行时同一套装法装它一次:返回的是不是一张表、给第 ① 层的名字赋没赋值,都由沙箱那一处说
         LuaSandbox.Builder sandbox = reader(catalog, new ArrayList<>(), LuaEngine::redefined)
-                .excess(LuaEngine::excess).modules(source(new ScriptCatalog.ModuleSource() {
+                .mismatched(LuaEngine::mismatched).modules(source(new ScriptCatalog.ModuleSource() {
                     @Override
                     public String code(String module) {
                         return module.equals(name) ? code : null;
@@ -796,7 +990,7 @@ public final class LuaEngine implements ScriptEngine {
             LuaSandbox.Builder sandbox = LuaSandbox.builder(LIMITS).print(printer).missing(LuaEngine::missing)
                     .redefined(LuaEngine::redefined).unknown(LuaEngine::unknown).errors(LuaEngine::render)
                     .show(LuaDisplay::of).function(RAISE, LuaEngine::raise).function(REQUIRE, LuaEngine::require)
-                    .excess(LuaEngine::excess).modules(source(catalog.modules(), catalog));
+                    .mismatched(LuaEngine::mismatched).modules(source(catalog.modules(), catalog));
             catalog.groups().forEach((group, functions) -> functions.keySet().forEach(name ->
                     sandbox.function(pathName(group), functionName(name), in -> ask(group, name, in))));
             running = sandbox.build().start(name, code, List.of(), outcome -> events.add(new Ended(outcome)));

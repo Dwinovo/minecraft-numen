@@ -249,7 +249,7 @@ public final class LuaSandbox {
     private final Missing missing;
     /** 脚本给宿主登记的名字赋值时报的那句话。 */
     private final Redefined redefined;
-    private final Excess excess;
+    private final Mismatched mismatched;
     /** 错误值的表写成文字:错误元表的 {@code __tostring},没接住时结局的那句话。 */
     private final java.util.function.Function<Map<String, Object>, String> errors;
     /** {@code print} 一张没有 {@code __tostring} 的表时怎么写它(换成 Java 值之后)。 */
@@ -278,7 +278,7 @@ public final class LuaSandbox {
         List<String> names();
 
         /**
-         * 模块里声明了形参的函数与类的方法:模块一装上,它们就换成多给实参当场报错({@link Builder#excess})的那一种。没声明的
+         * 模块里声明了形参的函数与类的方法:模块一装上,它们就换成多给实参、实参种类不对当场报错({@link Builder#mismatched})的那一种。没声明的
          * 不查。
          */
         default List<Signature> signatures(String module) {
@@ -291,9 +291,9 @@ public final class LuaSandbox {
      *
      * @param type   它是哪个类的方法(模块里那张同名的表,{@code Pos}),方法的第一个实参是 self、不在 {@code params} 里;模块自己的函数是 null
      * @param name   函数名
-     * @param params 形参名,按声明的顺序;有 {@code ...} 的收下余下全部,不查个数
+     * @param params 形参,按声明的顺序;有 {@code ...} 的收下余下全部,不查个数
      */
-    public record Signature(String type, String name, List<String> params) {
+    public record Signature(String type, String name, List<Param> params) {
 
         public Signature {
             params = List.copyOf(params);
@@ -301,21 +301,55 @@ public final class LuaSandbox {
 
         /** 最多收几个实参(算上 self);收下余下全部的没有上限。 */
         int max() {
-            return params.contains("...") ? Integer.MAX_VALUE : params.size() + (type == null ? 0 : 1);
+            return params.stream().anyMatch(p -> p.name().equals("...")) ? Integer.MAX_VALUE
+                    : params.size() + (type == null ? 0 : 1);
+        }
+
+        /** 有没有哪个形参要核对实参的种类。 */
+        boolean checksKinds() {
+            return params.stream().anyMatch(p -> !p.accepts().isEmpty());
         }
     }
 
-    /** 模块函数收到比声明的形参多的实参:报什么错。 */
+    /**
+     * 一个形参。沙箱只认 {@code accepts} 里 {@code type()} 给的那几个名字,{@code declared} 原样还给报错的人。
+     *
+     * @param name     形参名
+     * @param declared 声明里写的类型原文,不透明;没写是 null
+     * @param accepts  收哪几种 Lua 基本类型({@code "nil"}、{@code "boolean"}、{@code "number"}、{@code "string"}、{@code "table"});
+     *                 空是不核对
+     */
+    public record Param(String name, String declared, java.util.Set<String> accepts) {
+
+        public Param {
+            accepts = java.util.Set.copyOf(accepts);
+        }
+    }
+
+    /** 模块函数的调用和它声明的对不上:多给了实参,或一个实参的种类不对。 */
+    public sealed interface Mismatch {
+
+        /** @param given 给了几个实参(不算方法的 self,显式给的 nil 也算) */
+        record TooMany(int given) implements Mismatch {}
+
+        /**
+         * @param position 是第几个形参(从 1 起,不算方法的 self)
+         * @param got      给的实参的 Lua 基本类型名,没给是 {@code "nil"}
+         */
+        record WrongKind(int position, String got) implements Mismatch {}
+    }
+
+    /** 模块函数的调用对不上它的声明:报什么错。 */
     @FunctionalInterface
-    public interface Excess {
+    public interface Mismatched {
 
         /**
          * @param module 函数所在的模块
          * @param fn     声明的形参
-         * @param given  给了几个实参(不算方法的 self,显式给的 nil 也算)
+         * @param what   哪里对不上
          * @return 停在调用那一行的错误:一句话,或一张错误值的表
          */
-        ScriptError error(String module, Signature fn, int given);
+        ScriptError error(String module, Signature fn, Mismatch what);
     }
 
     /** 脚本读一个既不是全局、也不是模块的名字:报什么错。 */
@@ -352,7 +386,7 @@ public final class LuaSandbox {
         this.unknown = b.unknown;
         this.missing = b.missing;
         this.redefined = b.redefined;
-        this.excess = b.excess;
+        this.mismatched = b.mismatched;
         this.errors = b.errors;
         this.show = b.show;
         Map<String, Map<String, HostFunction>> t = new LinkedHashMap<>();
@@ -377,8 +411,11 @@ public final class LuaSandbox {
         private Missing missing = (table, key, present) -> new ScriptError("there is no function " + table + "." + key);
         private Redefined redefined = (table, key) -> new ScriptError((table == null ? "" : table + ".") + key
                 + " is a host function and cannot be replaced");
-        private Excess excess = (module, fn, given) -> new ScriptError(module + "." + fn.name() + " takes "
-                + fn.params().size() + " argument(s), got " + given);
+        private Mismatched mismatched = (module, fn, what) -> new ScriptError(module + "." + fn.name() + switch (what) {
+            case Mismatch.TooMany t -> " takes " + fn.params().size() + " argument(s), got " + t.given();
+            case Mismatch.WrongKind w -> " bad argument #" + w.position() + " (" + fn.params().get(w.position() - 1)
+                    .declared() + " expected, got " + w.got() + ")";
+        });
         private java.util.function.Function<Map<String, Object>, String> errors = String::valueOf;
         private java.util.function.Function<Object, String> show = String::valueOf;
 
@@ -404,9 +441,9 @@ public final class LuaSandbox {
             return this;
         }
 
-        /** 模块函数收到多余的实参时报的错:按它给的那句话停在调用那一行。 */
-        public Builder excess(Excess excess) {
-            this.excess = excess;
+        /** 模块函数的调用对不上它声明的形参(多给了实参、实参的种类不对)时报的错:按它给的那句话停在调用那一行。 */
+        public Builder mismatched(Mismatched mismatched) {
+            this.mismatched = mismatched;
             return this;
         }
 
@@ -846,13 +883,14 @@ public final class LuaSandbox {
         }
 
         /**
-         * 表 {@code owner} 里叫 {@code fn.name()} 的函数换成先数实参的那一个:多于声明的形参就是 {@link Builder#excess} 那个错,
-         * 恰好或少给照常。数的是实参个数(显式给的 nil 也算),Lua 自己会悄悄丢掉多出来的。
+         * 表 {@code owner} 里叫 {@code fn.name()} 的函数换成先核对实参的那一个:先数个数,多于声明的形参就是 {@link Builder#mismatched}
+         * 那个错(显式给的 nil 也算一个,Lua 自己会悄悄丢掉多出来的);再按声明的顺序逐个看实参的 Lua 基本类型在不在形参收的几种里
+         * (没给的是 nil)。都对上才进函数体。没有上限也没有要核对的形参的,不换。
          */
         private void limit(String module, Signature fn, LuaValue owner) {
             LuaValue target = owner.istable() ? owner.rawget(fn.name()) : LuaValue.NIL;
             int max = fn.max();
-            if (!target.isfunction() || max == Integer.MAX_VALUE) {
+            if (!target.isfunction() || max == Integer.MAX_VALUE && !fn.checksKinds()) {
                 return;
             }
             int self = fn.type() == null ? 0 : 1;
@@ -860,7 +898,14 @@ public final class LuaSandbox {
                 @Override
                 public Varargs invoke(Varargs in) {
                     if (in.narg() > max) {
-                        throw luaError(excess.error(module, fn, in.narg() - self));
+                        throw luaError(mismatched.error(module, fn, new Mismatch.TooMany(in.narg() - self)));
+                    }
+                    for (int i = 0; i < fn.params().size(); i++) {
+                        Param param = fn.params().get(i);
+                        String got = in.arg(self + i + 1).typename();
+                        if (!param.accepts().isEmpty() && !param.accepts().contains(got)) {
+                            throw luaError(mismatched.error(module, fn, new Mismatch.WrongKind(i + 1, got)));
+                        }
                     }
                     return target.invoke(in);
                 }

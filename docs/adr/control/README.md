@@ -34,6 +34,7 @@ AI 怎么操控一个服务端玩家。网站上的长文是《怎么让 AI 操�
 | [0028](0028-ask-user-question-tool.md) | 11-26 | 她的提问工具 `AskUserQuestion`:参数、名字、说明、结局照 Claude Code 一字对齐;权限审批另是一回事 | 已接受,已落地 |
 | [0029](0029-claude-style-prompt-and-api-search.md) | 11-27 | 系统提示照 Claude Code 的写法、引擎不点名插件;查 API 换成工具 `ApiSearch`(照 ToolSearch);工具名统一大驼峰;先删掉她自己存的模块 | 已接受,已落地 |
 | [0030](0030-vanilla-content-is-the-minecraft-plugin.md) | 11-27 | 原版内容是内置的 Minecraft 插件:模组 `numen_minecraft`、Lua 命名空间 `minecraft`、目录 `plugins/minecraft/`;引擎模组 id 改成 `numen`;打包时内嵌进引擎 | 已接受,已落地 |
+| [0031](0031-module-functions-checked-against-their-annotations.md) | 12-05 | Lua 写的 API 函数在入口按声明核对实参:注解是唯一的声明,只查基本类型,对不上回 `bad_argument` 加签名 | 已接受 |
 
 ## 沿着一件事看
 

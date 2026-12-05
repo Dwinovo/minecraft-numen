@@ -404,6 +404,212 @@ class LuaEngineTest {
         assertEquals("takes 1 argument(s), got 2\nusage: my.args.Pos:add(k)", method.failure().get("message"));
     }
 
+    /** 一个模块 {@code my.kind} 带着注解,目录里有 Pos、Block 两个类和一个一串值的类 Cells。 */
+    private static final String ANNOTATED = """
+            local M = {}
+            M.Pos = {}
+            M.Pos.__index = M.Pos
+            ---@param furnace Pos|Block
+            ---@param item string
+            ---@param count? integer
+            ---@param opts? {fuel?: string, patience?: number}
+            function M.smelt(furnace, item, count, opts) print("ran smelt") return item end
+            ---@param v string|number
+            function M.either(v) print("ran either") return v end
+            ---@param flag boolean?
+            function M.maybe(flag) print("ran maybe") return flag end
+            ---@param cells Cells
+            ---@param mode "a"|"b"
+            ---@param by table<string, string>
+            function M.shaped(cells, mode, by) print("ran shaped") return mode end
+            ---@param k integer
+            function M.Pos:add(k) print("ran add") return k end
+            function M.new() return setmetatable({}, M.Pos) end
+            ---@param a string
+            ---@param ... any
+            function M.rest(a, ...) print("ran rest") return a end
+            ---@param a any
+            ---@param f fun(): boolean
+            function M.loose(a, f, g) print("ran loose") return a end
+            ---@param a string
+            ---@param typo integer
+            function M.named(a, b) print("ran named") return a end
+            return M
+            """;
+
+    private ScriptCatalog annotated() {
+        com.dwinovo.numen.script.ScriptType.Class pos = new com.dwinovo.numen.script.ScriptType.Class("Pos", "A position.",
+                null, List.of(), null, "my.kind");
+        com.dwinovo.numen.script.ScriptType.Class block = new com.dwinovo.numen.script.ScriptType.Class("Block", "A block.",
+                null, List.of());
+        com.dwinovo.numen.script.ScriptType.Class cells = com.dwinovo.numen.script.ScriptType.Class.listOf("Cells", null,
+                new com.dwinovo.numen.script.ScriptType.Named("Pos"));
+        return new ScriptCatalog(Map.of(), new ScriptCatalog.ModuleSource() {
+            @Override
+            public String code(String name) {
+                return name.equals("my.kind") ? ANNOTATED : null;
+            }
+
+            @Override
+            public List<String> names() {
+                return List.of("my.kind");
+            }
+        }, Map.of("Pos", pos, "Block", block, "Cells", cells));
+    }
+
+    private ScriptRun.Done call(String code) {
+        return assertInstanceOf(ScriptRun.Done.class, LUA.start("t", code, annotated(), printed::add).start());
+    }
+
+    /**
+     * 一个实参的种类和类型注解对不上,当场 bad_argument,说是第几个形参、注解里写的类型、给的是什么,后面一行 usage;函数体没有开始跑。
+     */
+    @Test
+    void anArgumentOfTheWrongKindIsBadArgumentNamingTheParameter() {
+        ScriptRun.Done wrong = call("my.kind.smelt(\"minecraft:raw_iron\", {fuel = \"minecraft:coal\"})");
+        assertFalse(wrong.ok());
+        assertEquals("bad_argument", wrong.failure().get("kind"));
+        assertEquals("my.kind.smelt", wrong.failure().get("fn"));
+        assertEquals("bad argument #1 'furnace' (Pos|Block expected, got string)\n"
+                + "usage: my.kind.smelt(furnace, item, count, opts)", wrong.failure().get("message"));
+        assertEquals("ApiSearch with query \"select:my.kind.smelt\"", wrong.failure().get("hint"));
+        assertTrue(printed.isEmpty(), "the body never started");
+
+        assertEquals("bad argument #3 'count' (integer expected, got string)\n"
+                + "usage: my.kind.smelt(furnace, item, count, opts)",
+                call("my.kind.smelt({}, 'a', 'x')").failure().get("message"));
+        assertEquals("bad argument #4 'opts' ({fuel?: string, patience?: number} expected, got number)\n"
+                + "usage: my.kind.smelt(furnace, item, count, opts)",
+                call("my.kind.smelt({}, 'a', 1, 2)").failure().get("message"));
+        assertEquals("bad argument #2 'mode' (\"a\"|\"b\" expected, got number)\nusage: my.kind.shaped(cells, mode, by)",
+                call("my.kind.shaped({}, 5, {})").failure().get("message"));
+        assertTrue(printed.isEmpty());
+    }
+
+    @Test
+    void aRequiredParameterMissingOrNilIsWrongAnOptionalOneIsNot() {
+        assertEquals("bad argument #2 'item' (string expected, got nil)\nusage: my.kind.smelt(furnace, item, count, opts)",
+                call("my.kind.smelt({})").failure().get("message"));
+        assertEquals("bad argument #1 'furnace' (Pos|Block expected, got nil)\n"
+                + "usage: my.kind.smelt(furnace, item, count, opts)", call("my.kind.smelt(nil, 'a')").failure()
+                .get("message"));
+        assertTrue(call("my.kind.smelt({}, 'a')").ok(), "optional ones left out");
+        assertTrue(call("my.kind.smelt({}, 'a', nil, nil)").ok(), "optional ones given nil");
+        assertTrue(call("my.kind.maybe()").ok(), "a trailing ? on the type is nil as well");
+        assertTrue(call("my.kind.maybe(true)").ok());
+        assertEquals("bad argument #1 'flag' (boolean? expected, got string)\nusage: my.kind.maybe(flag)",
+                call("my.kind.maybe('x')").failure().get("message"));
+    }
+
+    @Test
+    void aUnionTakesEachOfItsOptionsAndAClassTakesATable() {
+        assertTrue(call("my.kind.either('a')").ok());
+        assertTrue(call("my.kind.either(2)").ok());
+        assertEquals("bad argument #1 'v' (string|number expected, got boolean)\nusage: my.kind.either(v)",
+                call("my.kind.either(true)").failure().get("message"));
+        assertTrue(call("my.kind.smelt({x = 1}, 'a')").ok(), "a Pos is a table");
+        assertTrue(call("my.kind.smelt(my.kind.new(), 'a')").ok(), "so is a value with methods");
+        assertTrue(call("my.kind.shaped({{x = 1}, {x = 2}}, 'a', {k = 'v'})").ok(), "Cells is a list, a table to Lua");
+    }
+
+    @Test
+    void aMethodsSelfIsNeitherCheckedNorCounted() {
+        assertTrue(call("local p = my.kind.new() return p:add(7)").ok());
+        assertTrue(call("local p = my.kind.new() return p.add(p, 7)").ok());
+        ScriptRun.Done wrong = call("local p = my.kind.new() p:add('x')");
+        assertEquals("bad argument #1 'k' (integer expected, got string)\nusage: my.kind.Pos:add(k)",
+                wrong.failure().get("message"));
+        assertEquals("takes 1 argument(s), got 2\nusage: my.kind.Pos:add(k)",
+                call("local p = my.kind.new() p:add(7, 8)").failure().get("message"));
+    }
+
+    @Test
+    void aFunctionWithDotsStillChecksItsLeadingParametersButNotTheCount() {
+        assertTrue(call("my.kind.rest('a', 1, 2, 3)").ok());
+        assertEquals("bad argument #1 'a' (string expected, got number)\nusage: my.kind.rest(a, ...)",
+                call("my.kind.rest(1, 2)").failure().get("message"));
+    }
+
+    @Test
+    void aParameterWithoutAnAnnotationOrWithAnUnreadableTypeIsNotChecked() {
+        assertTrue(call("my.kind.loose(1, 2, 3)").ok(), "any, fun(): boolean and no annotation at all");
+        assertTrue(call("my.kind.loose()").ok(), "a missing argument is fine where nothing is checked");
+        assertTrue(call("my.kind.named('a', 5)").ok(), "an annotation for a name the function does not have is no check");
+        assertEquals("bad argument #1 'a' (string expected, got number)\nusage: my.kind.named(a, b)",
+                call("my.kind.named(1)").failure().get("message"));
+    }
+
+    @Test
+    void tooManyArgumentsKeepTheirMessageOnAnAnnotatedFunction() {
+        assertEquals("takes 1 argument(s), got 2\nusage: my.kind.either(v)",
+                call("my.kind.either('a', 'b')").failure().get("message"));
+        assertEquals("takes 4 argument(s), got 5\nusage: my.kind.smelt(furnace, item, count, opts)",
+                call("my.kind.smelt({}, 'a', 1, {}, 1)").failure().get("message"));
+    }
+
+    /** 帮助里写得出的每一种类型都读得回来:{@code declared(typeText(t))} 就是 t。 */
+    @Test
+    void everyTypeTheHelpCanWriteReadsBackAsItself() {
+        com.dwinovo.numen.script.ScriptType.Class pos = new com.dwinovo.numen.script.ScriptType.Class("Pos", null, null,
+                List.of());
+        com.dwinovo.numen.script.ScriptType.Class cells = com.dwinovo.numen.script.ScriptType.Class.listOf("Cells", null,
+                new com.dwinovo.numen.script.ScriptType.Named("Pos"));
+        ScriptCatalog catalog = new ScriptCatalog(Map.of(), ScriptCatalog.ModuleSource.NONE,
+                Map.of("Pos", pos, "Cells", cells));
+        com.dwinovo.numen.script.ScriptType.Named posType = new com.dwinovo.numen.script.ScriptType.Named("Pos");
+        com.dwinovo.numen.script.ScriptType.Named cellsType = new com.dwinovo.numen.script.ScriptType.Named("Cells");
+        List<com.dwinovo.numen.script.ScriptType> types = List.of(
+                com.dwinovo.numen.script.ScriptType.INTEGER, com.dwinovo.numen.script.ScriptType.NUMBER,
+                com.dwinovo.numen.script.ScriptType.STRING, com.dwinovo.numen.script.ScriptType.BOOLEAN,
+                com.dwinovo.numen.script.ScriptType.NOTHING, new com.dwinovo.numen.script.ScriptType.Simple("table"),
+                posType, cellsType,
+                com.dwinovo.numen.script.ScriptType.listOf(com.dwinovo.numen.script.ScriptType.STRING),
+                com.dwinovo.numen.script.ScriptType.listOf(com.dwinovo.numen.script.ScriptType.listOf(posType)),
+                com.dwinovo.numen.script.ScriptType.listOf(com.dwinovo.numen.script.ScriptType.union(posType,
+                        com.dwinovo.numen.script.ScriptType.STRING)),
+                com.dwinovo.numen.script.ScriptType.union(com.dwinovo.numen.script.ScriptType.STRING, posType,
+                        com.dwinovo.numen.script.ScriptType.NOTHING),
+                com.dwinovo.numen.script.ScriptType.choice(List.of("a", "b")),
+                com.dwinovo.numen.script.ScriptType.choice(List.of("say \"hi\"", "a|b", "back\\slash", "new\nline")),
+                com.dwinovo.numen.script.ScriptType.union(com.dwinovo.numen.script.ScriptType.NUMBER,
+                        com.dwinovo.numen.script.ScriptType.choice(List.of("x", "y")), posType),
+                com.dwinovo.numen.script.ScriptType.mapOf(com.dwinovo.numen.script.ScriptType.STRING),
+                com.dwinovo.numen.script.ScriptType.mapOf(com.dwinovo.numen.script.ScriptType.listOf(cellsType)),
+                com.dwinovo.numen.script.ScriptType.table(),
+                com.dwinovo.numen.script.ScriptType.table(
+                        com.dwinovo.numen.script.ScriptType.optional("fuel", com.dwinovo.numen.script.ScriptType.STRING, null),
+                        com.dwinovo.numen.script.ScriptType.field("at", com.dwinovo.numen.script.ScriptType.union(posType,
+                                com.dwinovo.numen.script.ScriptType.listOf(posType)), null),
+                        com.dwinovo.numen.script.ScriptType.field("inner", com.dwinovo.numen.script.ScriptType.table(
+                                com.dwinovo.numen.script.ScriptType.optional("n", com.dwinovo.numen.script.ScriptType.NUMBER,
+                                        null)), null),
+                        com.dwinovo.numen.script.ScriptType.field("how", com.dwinovo.numen.script.ScriptType.mapOf(
+                                com.dwinovo.numen.script.ScriptType.INTEGER), null)),
+                com.dwinovo.numen.script.ScriptType.listOf(com.dwinovo.numen.script.ScriptType.table(
+                        com.dwinovo.numen.script.ScriptType.field("name", com.dwinovo.numen.script.ScriptType.STRING, null))));
+        for (com.dwinovo.numen.script.ScriptType type : types) {
+            String text = LUA.typeText(type);
+            assertEquals(type, LuaEngine.declared(text, catalog), text);
+        }
+    }
+
+    @Test
+    void aTypeTheReaderDoesNotKnowIsNull() {
+        ScriptCatalog catalog = annotated();
+        assertEquals(com.dwinovo.numen.script.ScriptType.union(com.dwinovo.numen.script.ScriptType.STRING,
+                com.dwinovo.numen.script.ScriptType.NOTHING), LuaEngine.declared("string?", catalog),
+                "a trailing ? is or nil");
+        assertEquals(com.dwinovo.numen.script.ScriptType.union(com.dwinovo.numen.script.ScriptType.listOf(
+                        new com.dwinovo.numen.script.ScriptType.Named("Pos")), com.dwinovo.numen.script.ScriptType.NOTHING),
+                LuaEngine.declared("Pos[]?", catalog));
+        assertNull(LuaEngine.declared("fun(): boolean", catalog));
+        assertNull(LuaEngine.declared("any", catalog));
+        assertNull(LuaEngine.declared("Unknown", catalog));
+        assertNull(LuaEngine.declared("string|fun()", catalog), "one option it cannot read: the whole union is unreadable");
+        assertNull(LuaEngine.declared("{a: any}", catalog));
+        assertNull(LuaEngine.declared("table<integer, string>", catalog));
+    }
+
     @Test
     void aDeclaredValueIsWhatTheCallReturns() {
         ScriptRun run = run("""

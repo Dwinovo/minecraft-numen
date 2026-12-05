@@ -39,6 +39,6 @@ class ShapeWorldWrappersTest {
     void fillAndReplaceNeedAPatternToWrite() {
         var fill = ShapeLua.run("return minecraft.shape.fill(" + pos(0, 64, 0) + ", nil, 3)");
         assertFalse(fill.ok());
-        assertTrue(fill.message().contains("needs the pattern"), fill.message());
+        assertTrue(fill.message().contains("bad argument #2 'pattern' (string|Cells|table expected, got nil)"), fill.message());
     }
 }

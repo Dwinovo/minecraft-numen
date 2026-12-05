@@ -1188,7 +1188,7 @@ end
 
 ---The middle of this selection with a block from pattern (see Region:set; WorldEdit's //center): one cell, or two,
 ---four or eight where the middle falls between cells (a side with an even number of cells).
----@param pattern string|Cells|table
+---@param pattern? string|Cells|table
 ---@return Cells
 function M.Region:center(pattern)
   local middle = {KINDS[self.kind].center(self)}
@@ -1411,7 +1411,7 @@ end
 ---The blocks turn along: facing, axis, shape and rotation follow (vanilla's own rotate for quarter turns about the
 ---vertical axis, WorldEdit's rules for the rest). Angles that are not multiples of 90 move each cell to the cell
 ---its centre turns into, which leaves gaps.
----@param y number
+---@param y? number
 ---@param x? number
 ---@param z? number
 ---@return Cells
@@ -2097,16 +2097,13 @@ end
 ---@param pattern string|Cells|table
 ---@return Cells
 function M.Region:replace(mask, pattern)
-  if pattern == nil then
-    bad("replace needs the pattern to put where the mask matches", "region:replace(\"dirt\", \"stone\")")
-  end
   return painted(minecraft.shape.matching(self:cells(), mask or "#existing"), pattern, self.origin)
 end
 
 ---On top of the highest block in each column of this selection, a block from pattern (WorldEdit's //overlay): the
 ---cell above the highest block that is not air, between the selection's lowest and highest y (one cell above its top
 ---at most). A column with something already over it is left alone. Reads loaded chunks only.
----@param pattern string|Cells|table
+---@param pattern? string|Cells|table
 ---@return Cells
 function M.Region:overlay(pattern)
   local columns, min_y, max_y = columns_of(self)
@@ -2213,9 +2210,6 @@ end
 
 -- fill and fillr: the air the cell reaches, with the pattern
 local function filled(at, pattern, radius, depth, everywhere)
-  if pattern == nil then
-    bad("fill needs the pattern to fill with", "minecraft.shape.fill(pos, \"water\", 5)")
-  end
   local c = cell_at(at)
   return painted(minecraft.shape.holes(c, radius, depth, {everywhere = everywhere}), pattern, pos(c.x, c.y, c.z))
 end

@@ -489,6 +489,83 @@ class LuaSandboxTest {
         assertFalse(shelf.asked.contains("unused"));
     }
 
+    /**
+     * 模块函数按声明的形参核对实参:先数个数,再按顺序看每个实参的 Lua 基本类型在不在形参收的几种里(没给的是 nil);空的不核对;
+     * 方法的 self 不核对也不数;有 {@code ...} 的前面的形参照查、个数不限;对不上的函数体不开始跑,错说是第几个形参、给了什么。
+     */
+    @Test
+    void aModuleFunctionIsCheckedAgainstTheTypesItsParametersAcceptBeforeItsBodyRuns() throws InterruptedException {
+        String module = """
+                local M = {}
+                M.Box = {}
+                M.Box.__index = M.Box
+                function M.pair(a, b) print("ran pair") return a end
+                function M.free(a) print("ran free") return a end
+                function M.rest(a, ...) print("ran rest") return a end
+                function M.Box:put(k) print("ran put") return k end
+                function M.new() return setmetatable({}, M.Box) end
+                return M
+                """;
+        LuaSandbox.Param text = new LuaSandbox.Param("a", "string", java.util.Set.of("string"));
+        LuaSandbox.Param maybeNumber = new LuaSandbox.Param("b", "integer?", java.util.Set.of("number", "nil"));
+        LuaSandbox.ModuleSource source = new LuaSandbox.ModuleSource() {
+            @Override
+            public String code(String name) {
+                return name.equals("api") ? module : null;
+            }
+
+            @Override
+            public List<String> names() {
+                return List.of("api");
+            }
+
+            @Override
+            public List<LuaSandbox.Signature> signatures(String name) {
+                return List.of(
+                        new LuaSandbox.Signature(null, "pair", List.of(text, maybeNumber)),
+                        new LuaSandbox.Signature(null, "free", List.of(new LuaSandbox.Param("a", null, java.util.Set.of()))),
+                        new LuaSandbox.Signature(null, "rest", List.of(text, new LuaSandbox.Param("...", null,
+                                java.util.Set.of()))),
+                        new LuaSandbox.Signature("Box", "put", List.of(new LuaSandbox.Param("k", "table",
+                                java.util.Set.of("table")))));
+            }
+        };
+        List<LuaSandbox.Mismatch> seen = Collections.synchronizedList(new ArrayList<>());
+        LuaSandbox sandbox = LuaSandbox.builder(ROOMY).modules(source).print(printed::add)
+                .mismatched((m, fn, what) -> {
+                    seen.add(what);
+                    return new LuaSandbox.ScriptError(m + "." + fn.name() + " " + what);
+                }).build();
+
+        assertTrue(run(sandbox, "api.pair('x', 1) api.pair('x') api.pair('x', nil) api.free(print) api.rest('x', 1, 2)")
+                .finished());
+        assertEquals(List.of("ran pair", "ran pair", "ran pair", "ran free", "ran rest"), printed);
+        assertTrue(seen.isEmpty());
+
+        printed.clear();
+        LuaSandbox.Outcome wrongKind = run(sandbox, "api.pair({}, 1)");
+        assertEquals(LuaSandbox.Ending.ERROR, wrongKind.ending());
+        assertEquals(List.of(new LuaSandbox.Mismatch.WrongKind(1, "table")), seen);
+        assertEquals(1, wrongKind.line(), "the error stops at the calling line");
+        assertTrue(printed.isEmpty(), "the body never started");
+
+        seen.clear();
+        assertEquals(LuaSandbox.Ending.ERROR, run(sandbox, "api.pair('x', 'y')").ending());
+        assertEquals(LuaSandbox.Ending.ERROR, run(sandbox, "api.pair()").ending(), "a missing argument is nil");
+        assertEquals(LuaSandbox.Ending.ERROR, run(sandbox, "api.rest(1)").ending(), "the leading parameter of a ... function");
+        assertEquals(LuaSandbox.Ending.ERROR, run(sandbox, "api.pair('x', 1, 2)").ending());
+        assertEquals(List.of(new LuaSandbox.Mismatch.WrongKind(2, "string"), new LuaSandbox.Mismatch.WrongKind(1, "nil"),
+                new LuaSandbox.Mismatch.WrongKind(1, "number"), new LuaSandbox.Mismatch.TooMany(3)), seen);
+
+        seen.clear();
+        printed.clear();
+        assertTrue(run(sandbox, "local b = api.new() b:put({}) b.put(b, {})").finished());
+        assertEquals(List.of("ran put", "ran put"), printed, "self is neither checked nor counted");
+        assertEquals(LuaSandbox.Ending.ERROR, run(sandbox, "api.new():put('x')").ending());
+        assertEquals(LuaSandbox.Ending.ERROR, run(sandbox, "api.new():put({}, {})").ending());
+        assertEquals(List.of(new LuaSandbox.Mismatch.WrongKind(1, "string"), new LuaSandbox.Mismatch.TooMany(2)), seen);
+    }
+
     @Test
     void eachRunReadsTheModuleAsItIsNow() throws InterruptedException {
         Shelf shelf = new Shelf().with("greet", "return {hi = function() return 'one' end}");
