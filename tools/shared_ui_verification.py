@@ -46,8 +46,10 @@ def main():
         artifacts.append(dict(name=path.name, loader=path.parent.name, bytes=len(data),
                               sha256=hashlib.sha256(data).hexdigest()))
     result = dict(source=subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True).strip(),
-                  branch='codex/shared-companions-1.20.1', units=units, games=games, artifacts=artifacts,
+                  branch='codex/shared-companions-1.20.1', installedObservedSha256='921fc5502af9cca709e4f2ed684bb49b9275835a730990bcb2c3b250fe1b4353', units=units, games=games, artifacts=artifacts,
                   graphicalAcceptance='pending: no two-client graphical retest of the repaired JAR yet',
+                  layoutChecks=json.loads((ROOT / 'build/layout-checks.json').read_text())
+                      if (ROOT / 'build/layout-checks.json').exists() else [],
                   compaction=dict(status='diagnosed, not modified by UI fix', threshold=47616,
                                   before=58280, afterNextRequest=54402, durationMs=288462,
                                   summaryChars=[3629, 10973, 14358, 17916, 25445, 28498]))

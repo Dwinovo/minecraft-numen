@@ -1,0 +1,111 @@
+{
+  "source": "5396cabada998265387500e0ae99b0bddeb5df9a",
+  "branch": "codex/shared-companions-1.20.1",
+  "installedObservedSha256": "921fc5502af9cca709e4f2ed684bb49b9275835a730990bcb2c3b250fe1b4353",
+  "units": [
+    {
+      "module": "agent",
+      "tests": 296,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "ai",
+      "tests": 285,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "script",
+      "tests": 42,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "numen-api/common",
+      "tests": 1077,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "numen/common",
+      "tests": 354,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    }
+  ],
+  "games": [
+    {
+      "name": "shared-ui-targeted.log",
+      "passed": true,
+      "required": 65,
+      "failures": [],
+      "sha256": "d06cbcb0ca5c9b3576a297eb8b3f3513e5ffb28797fc5cd668046acf9f3d3e10"
+    },
+    {
+      "name": "shared-ui-full-forge.log",
+      "passed": true,
+      "required": 459,
+      "failures": [],
+      "sha256": "effc566467e0f204ae00866ba438e5589f3750861d1be55d2ff353683a2205a8"
+    },
+    {
+      "name": "shared-ui-full-fabric.log",
+      "passed": true,
+      "required": 458,
+      "failures": [],
+      "sha256": "c3f7647e1e610e094af21f6a5eb60066d6d5251fe806f665ff9a4999013c6e5d"
+    }
+  ],
+  "artifacts": [
+    {
+      "name": "numen-fabric-1.20.1-0.1.5.jar",
+      "loader": "fabric",
+      "bytes": 7619605,
+      "sha256": "259fdbf4a4bbc2715efdcc08f44b46fe4a4033785383f3173c75020a7318ff5f"
+    },
+    {
+      "name": "numen-forge-1.20.1-0.1.5-all.jar",
+      "loader": "forge",
+      "bytes": 7816860,
+      "sha256": "6d9891a9425ebbb6a4102f0a11da9d1f3abc15c72f93c2330e3f20e5fc277dbf"
+    }
+  ],
+  "graphicalAcceptance": "pending: no two-client graphical retest of the repaired JAR yet",
+  "layoutChecks": [
+    {
+      "width": 1280,
+      "client": 1265,
+      "scroll": 1265,
+      "height": 3187,
+      "images": []
+    },
+    {
+      "width": 390,
+      "client": 390,
+      "scroll": 390,
+      "height": 4774,
+      "images": []
+    }
+  ],
+  "compaction": {
+    "status": "diagnosed, not modified by UI fix",
+    "threshold": 47616,
+    "before": 58280,
+    "afterNextRequest": 54402,
+    "durationMs": 288462,
+    "summaryChars": [
+      3629,
+      10973,
+      14358,
+      17916,
+      25445,
+      28498
+    ]
+  }
+}
