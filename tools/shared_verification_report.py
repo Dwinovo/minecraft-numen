@@ -32,7 +32,7 @@ def main():
             for key in totals:
                 totals[key] += int(suite.get(key, 0))
             if any(s in suite.get('name', '') for s in ['SharedChat', 'SharedViews', 'SharedWire', 'MessageScheduling', 'MessagePolicy',
-                                                      'Compactor', 'BoundedReply', 'TaskPlan', 'TaskBoardView', 'TargetingWatch', 'SharedBubble']):
+                                                      'Compactor', 'BoundedReply', 'TaskPlan', 'TaskBoardView', 'TargetingWatch', 'SharedBubble', 'SharedChatSeparation']):
                 for t in suite.findall('testcase'):
                     interesting.append({'suite': suite.get('name').rsplit('.', 1)[-1], 'name': t.get('name'),
                                         'passed': t.find('failure') is None and t.find('error') is None and t.find('skipped') is None})
@@ -61,11 +61,13 @@ def main():
               'units': units, 'focused_cases': interesting, 'gametests': game,
               'live_model': read('live-model.json', {}), 'investigations': read('investigations.json', []),
               'bugfixes': read('bugfixes.json', {}),
+              'voice_compatibility': read('voice-compatibility.json', {}),
               'steps': read('steps.json', {}), 'artifacts': read('artifacts.json', []), 'candidates': read('candidates.json', []),
               'earlier_runs': [], 'environment': {'minecraft':'1.20.1','java':'17','forge_test_target':'47.4.10','fabric_loader':'0.15.11'},
               'two_real_clients': 'not_run', 'rendered_minecraft_ui': 'not_run'}
     for filename in ['forge-shared-copies4-initial.log','forge-full-before-lifecycle-fix.log','fabric-full-before-lifecycle-fix.log','forge-shared-copies4-lifecycle.log','forge-full-before-semantic-review.log','fabric-full-before-semantic-review.log',
-                     'forge-full-before-terminal-sync.log','fabric-full-before-terminal-sync.log']:
+                     'forge-full-before-terminal-sync.log','fabric-full-before-terminal-sync.log',
+                     'forge-full-before-chat-separation.log','fabric-full-before-chat-separation.log']:
         path = EVIDENCE / filename
         if path.exists():
             log = path.read_text(encoding='utf-8',errors='replace')
@@ -101,6 +103,11 @@ def main():
     if trial_rows:
         trials = '<h3>实际模型候选对照（保留失败）</h3><div class="scroll"><table><tr><th>策略</th><th>输入来源</th><th>历史估算 tokens</th><th>模型耗时</th><th>结束 / 摘要正文</th><th>是否采用摘要</th></tr>'+trial_rows+'</table></div><p>真实副本使用同一日志、不同策略；合成样例是另一份输入，不能横比两者耗时。探针强制整理，真实副本当时未必达到自动水位。每项一次请求，不是延迟统计或一般记忆正确率评测；“采用”只表示通过预算、非空和缩短校验。</p><p>接口写法依据：<a href="https://qwen.readthedocs.io/en/latest/deployment/vllm.html">Qwen 自托管模板参数</a>、<a href="https://www.alibabacloud.com/help/en/model-studio/qwen-api-via-openai-chat-completions">厂家接口参数</a>。未知端点不猜方言；本地 BUPT 配置只应用实测有效的声明，普通任务档位保持原值。</p>'
         bug_section = bug_section.replace('<h3>真实历史副本整理探针</h3>', trials+'<h3>最终真实副本探针</h3>')
+    bug_section = bug_section.replace('<h3>最终真实副本探针</h3>',
+        '<p class="incident"><b>12-05 实机补充：</b>此前成功探针明确走 Chat；游戏的 openai 档案未指定协议，实际继承 Responses。14:28、14:31 的整理正文为空并触发失败保护，不能算修复通过。BUPT 档案需显式设置 protocol=chat 并保留 qwen-template 能力声明；探针现已取消隐式强制 Chat，记录实际解析协议。详情见房主说明。此更新不声称已完成修改协议后的实机整理验收。</p><h3>此前 Chat 路径的真实副本探针</h3>')
+    voice = result['voice_compatibility']
+    if voice:
+        bug_section += '<section><h2>语音工具与本次 JAR 配套</h2><p>现有免安装 EXE 自检：'+esc(voice.get('frozen_selftest'))+'；实际 Forge/Fabric 成品临时实例配置：'+esc(voice.get('production_jars'))+'。不写玩家游戏目录、不携带房主 Key；本机 STT/TTS 仍使用 8890 接口。此验证不等于双方图形客户端已人工验收，也不包含本轮联网 Edge 合成可用率。</p></section>'
     total = sum(u['tests'] for u in units)
     passed_game = sum(g['required'] or 0 for g in game if g['passed'])
     content = '''<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">

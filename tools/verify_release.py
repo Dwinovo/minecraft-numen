@@ -52,7 +52,8 @@ def main():
                 for language in ['zh_cn','en_us']:
                     lang = json.loads(api.read('assets/numen_api/lang/' + language + '.json'))
                     for key in ['numen.sharing.approve','numen.sharing.state.AWAITING_OWNER','numen.sharing.detail.supervision_first',
-                                'numen.tasks.title','numen.tasks.phase.BODY','numen.cause.llm.output_limit']:
+                                'numen.tasks.title','numen.tasks.phase.BODY','numen.cause.llm.output_limit',
+                                'numen.sharing.history','numen.sharing.reply_to']:
                         assert key in lang, (language,key)
                 policy = api.read('com/dwinovo/numen/api/agent/inbox/MessagePolicy.class')
                 assert b'QUESTIONS' not in policy
@@ -64,6 +65,8 @@ def main():
                 assert b'maxOutputTokens' in api.read('com/dwinovo/numen/api/agent/loop/ModelRequest.class')
                 assert b'contextChanged' in api.read('com/dwinovo/numen/api/agent/memory/Compactor.class')
                 assert b'bubbleNameColor' in api.read('com/dwinovo/numen/api/client/screen/chat/ChatView.class')
+                assert b'sharedOnly' in api.read('com/dwinovo/numen/api/client/screen/chat/ChatView.class')
+                assert b'openSharedHistory' in api.read('com/dwinovo/numen/api/client/screen/NumenScreen.class')
                 assert b'reasoning_options' in api.read('com/dwinovo/numen/api/agent/llm/EndpointResolver.class')
                 assert b'chat_template_kwargs' in api.read('com/dwinovo/numen/api/agent/provider/OpenAIProvider.class')
                 assert struct.pack('>d',8000.0) in api.read('com/dwinovo/numen/api/entity/FakeClient.class')
