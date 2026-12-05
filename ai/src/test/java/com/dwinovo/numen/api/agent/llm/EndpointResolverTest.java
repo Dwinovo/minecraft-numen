@@ -175,4 +175,20 @@ class EndpointResolverTest {
         assertEquals("chat/deepseek/deepseek-v4-flash", resolve(profile("deepseek", "deepseek-v4-flash")).origin());
         assertEquals("anthropic/anthropic/claude-opus-5", resolve(profile("anthropic", "claude-opus-5")).origin());
     }
+
+    @Test
+    void aQwenTemplateToggleRequiresAnExplicitChatRouteOnAnOpenAiProfile() {
+        var compat = JsonParser.parseString("""
+                {"thinking_format":"qwen-template","reasoning_options":[{"type":"toggle"}]}
+                """).getAsJsonObject();
+        var catalog = com.dwinovo.numen.api.agent.catalog.Catalog.bundled();
+        var inherited = EndpointResolver.resolve(new ConnectionProfile("openai", null, "qwen3.8-27b",
+                "test", "https://example.invalid/v1", "", null, 64000, null, 0, compat, 0, 0), catalog, "");
+        var explicit = EndpointResolver.resolve(new ConnectionProfile("openai", "chat", "qwen3.8-27b",
+                "test", "https://example.invalid/v1", "", null, 64000, null, 0, compat, 0, 0), catalog, "");
+        assertEquals(Api.RESPONSES, inherited.api());
+        assertEquals(ThinkingLevel.AUTO, inherited.thinkingPlan().effective(ThinkingLevel.OFF));
+        assertEquals(Api.CHAT, explicit.api());
+        assertEquals(ThinkingLevel.OFF, explicit.thinkingPlan().effective(ThinkingLevel.OFF));
+    }
 }

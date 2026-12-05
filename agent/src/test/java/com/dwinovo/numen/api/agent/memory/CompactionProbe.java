@@ -26,7 +26,9 @@ public final class CompactionProbe {
         String base = System.getenv("NUMEN_BENCH_BASE_URL"), model = System.getenv("NUMEN_BENCH_MODEL");
         String compatText = System.getenv("NUMEN_MEMORY_COMPAT");
         var compat = compatText == null ? null : com.google.gson.JsonParser.parseString(compatText).getAsJsonObject();
-        LlmEndpoint endpoint = EndpointResolver.resolve(new ConnectionProfile(provider, "chat", model,
+        // A probe must not silently choose a different wire protocol than the game profile.
+        String protocol = System.getenv("NUMEN_BENCH_PROTOCOL");
+        LlmEndpoint endpoint = EndpointResolver.resolve(new ConnectionProfile(provider, protocol, model,
                 System.getenv("NUMEN_BENCH_API_KEY"), base, "", null, 64000, null, 0, compat, 16384, 20000),
                 com.dwinovo.numen.api.agent.catalog.Catalog.bundled(), "");
         if (!endpoint.hasApiKey() || !endpoint.hasUrl()) throw new IllegalArgumentException("Missing probe endpoint environment");
@@ -68,7 +70,8 @@ public final class CompactionProbe {
         }
         boolean applied = !limited && cut.apply(answers);
         Map<String, Object> report = new LinkedHashMap<>();
-        report.put("model", model); report.put("accepted", applied); report.put("outputLimited", limited);
+        report.put("model", model); report.put("protocol", endpoint.api().id());
+        report.put("accepted", applied); report.put("outputLimited", limited);
         report.put("historySource", synthetic ? "synthetic" : "authorized_private_copy");
         report.put("beforeEstimatedHistoryTokens", before);
         report.put("afterEstimatedHistoryTokens", CompactSplit.estimateTokens(convo.snapshot(), endpoint));
