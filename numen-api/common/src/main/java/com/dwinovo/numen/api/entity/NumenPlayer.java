@@ -82,6 +82,12 @@ public final class NumenPlayer extends ServerPlayer {
     private boolean sleepingLastTick;
 
     /**
+     * 挨打改了她的速度、还没广播给看着她的客户端。{@link #hurt} 把原版的 {@code hurtMarked} 清掉,下一刻({@link #tick})立回去,
+     * 由原版的实体追踪照常广播。
+     */
+    private boolean velocityUnannounced;
+
+    /**
      * 已经为这一轮饥饿说过了。<b>饱食是持续状态,每刻都成立</b> —— 不去抖的话一条 urgent
      * 会变成一串,把主人吵死(逃跑那次实测二十秒发了十七条)。回到 {@link #FED_LEVEL}
      * 以上才重新武装。
@@ -457,7 +463,7 @@ public final class NumenPlayer extends ServerPlayer {
     }
 
     /**
-     * 挨打。原样交给父类结算,只在真的掉了血之后广播一条 {@code HURT}。
+     * 挨打。交给父类结算,清掉结算立起的 {@code hurtMarked}(见方法体),只在真的掉了血之后广播一条 {@code HURT}。
      *
      * <p>发在这里而不是 tick 里扫 {@code hurtTime}:扫的话拿不到来源和伤害量
      * (下一次伤害会盖掉 {@code getLastDamageSource}),而监听者要靠这两样分情况。
@@ -466,6 +472,12 @@ public final class NumenPlayer extends ServerPlayer {
     @Override
     public boolean hurt(net.minecraft.world.damagesource.DamageSource source, float amount) {
         boolean took = super.hurt(source, amount);
+        // 原版 Player.attack 在 hurt 返回之后,看到目标是玩家且 hurtMarked 立着,就发一个速度包、把服务端速度放回挨打前,
+        // 等目标的客户端自己动。她没有客户端,清掉标记原版就不走那一支,击退留在她身上,和怪物挨打一样;见 ADR body 0013。
+        if (hurtMarked) {
+            hurtMarked = false;
+            velocityUnannounced = true;
+        }
         if (took) {
             // 只抄实体攻击:环境伤(摔落、岩浆)没有攻击者,不进给她的事件。真正的发送在
             // CompanionTickDispatcher 每 tick 的轮询里办,这里只留一条待说的事实。
@@ -556,6 +568,11 @@ public final class NumenPlayer extends ServerPlayer {
         // 死了的身体不再走物理、不再收拾背包:它在等 Companions.respawnDead 代她点"重生",重生以后是原版换上来的新身体
         if (isDeadOrDying()) {
             return;
+        }
+        // 把挨打时清掉的标记立回去,原版的实体追踪下一次扫到她时把速度广播给看着她的客户端
+        if (velocityUnannounced) {
+            velocityUnannounced = false;
+            hurtMarked = true;
         }
         rearmInventoryFull();
         try {
