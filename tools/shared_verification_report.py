@@ -107,7 +107,10 @@ def main():
         '<p class="incident"><b>12-05 实机补充：</b>此前成功探针明确走 Chat；游戏的 openai 档案未指定协议，实际继承 Responses。14:28、14:31 的整理正文为空并触发失败保护，不能算修复通过。BUPT 档案需显式设置 protocol=chat 并保留 qwen-template 能力声明；探针现已取消隐式强制 Chat，记录实际解析协议。详情见房主说明。此更新不声称已完成修改协议后的实机整理验收。</p><h3>此前 Chat 路径的真实副本探针</h3>')
     voice = result['voice_compatibility']
     if voice:
-        bug_section += '<section><h2>语音工具与本次 JAR 配套</h2><p>现有免安装 EXE 自检：'+esc(voice.get('frozen_selftest'))+'；实际 Forge/Fabric 成品临时实例配置：'+esc(voice.get('production_jars'))+'。不写玩家游戏目录、不携带房主 Key；本机 STT/TTS 仍使用 8890 接口。此验证不等于双方图形客户端已人工验收，也不包含本轮联网 Edge 合成可用率。</p></section>'
+        frozen = voice.get('frozen_selftest', {})
+        voice_rows = ''.join('<tr><td>'+esc(r['loader'])+'</td><td>'+str(r['imported'])+'</td><td>'+pill(r['passed'])+'</td></tr>'
+                             for r in voice.get('production_jars', []))
+        bug_section += '<section><h2>语音工具与本次 JAR 配套</h2><p>现有免安装 EXE：'+str(frozen.get('configuration_tests', 0))+' 项配置检查，回环 API '+esc(frozen.get('loopback_api'))+'，离线识别 '+esc(frozen.get('offline_recognition'))+'。</p><table><tr><th>实际成品临时实例</th><th>导入音色数</th><th>结果</th></tr>'+voice_rows+'</table><p>不写玩家游戏目录、不携带房主 Key；本机 STT/TTS 仍使用 8890 接口。此验证不等于双方图形客户端已人工验收，也不包含本轮联网 Edge 合成可用率。首次 EXE 自检被沙箱的回环 socketpair 阻断，保留失败堆栈；获准回环通信后同一 EXE 通过。</p></section>'
     total = sum(u['tests'] for u in units)
     passed_game = sum(g['required'] or 0 for g in game if g['passed'])
     content = '''<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
