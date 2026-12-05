@@ -25,13 +25,20 @@ final class TargetingWatch<K> {
      * @return 这一刻新盯上、该报的,按给的顺序
      */
     List<K> poll(Collection<K> targetingNow, long now) {
+        return poll(targetingNow, targetingNow, now);
+    }
+
+    /** Keep an already announced hunter tracked outside perception while its real target remains unchanged. */
+    List<K> poll(Collection<K> visibleNow, Collection<K> stillTargeting, long now) {
         List<K> fresh = new ArrayList<>();
-        for (K key : targetingNow) {
+        for (K key : visibleNow) {
             if (!targeting.contains(key) && quiet.admit(key, now)) {
                 fresh.add(key);
             }
         }
-        targeting = new HashSet<>(targetingNow);
+        Set<K> next = new HashSet<>(visibleNow);
+        for (K key : targeting) if (stillTargeting.contains(key)) next.add(key);
+        targeting = next;
         return fresh;
     }
 }

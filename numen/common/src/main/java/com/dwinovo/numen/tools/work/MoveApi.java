@@ -64,6 +64,7 @@ public final class MoveApi {
     @Example("numen.move.walk(creeper, 6)")
     @Example("numen.move.walk({x = 120, z = -35})")
     @Example("numen.move.walk({y = 12})")
+    @Note("A column only matches x/z: reaching it on leaves or a roof is not reaching the terrain surface. After a failed trip, inspect your current elevation, support and the full failure before trying a revised route. Catching an error does not mean the step succeeded.")
     @Note("Use it for ordinary trips over ground you can reach. `numen.move.fly` (when you may fly) crosses what can't be "
             + "walked; `numen.move.glide` crosses long open distances on an elytra.")
     @Note("Background work with an end: it returns when you are there or can't get further, and says how it went: where you "

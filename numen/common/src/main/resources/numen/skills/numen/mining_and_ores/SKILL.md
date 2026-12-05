@@ -85,3 +85,8 @@ Mining ore also drops experience (except iron, copper and gold, which give it wh
 - **Obsidian** forms where flowing water meets a lava *source* block; lava pools are common around Y -54 and below. Ruined portals already contain obsidian.
 - **Clay** in lush caves, rivers and swamps; **dripstone** in dripstone caves; **amethyst geodes** (smooth basalt shell) from -58 to 30.
 - **Mineshafts** (oak planks, rails, cobwebs) cut through caves at many heights; their chest minecarts hold iron, gold, diamonds, rails and bread. Cave spider spawners sit inside cobweb-filled rooms.
+
+
+## Gathering with Numen
+
+For collecting materials, use `numen.work.mine(cluster)` or collect `r.drops` after each bounded `numen.work.dig` batch. Digging alone does not put drops in your inventory. Verify inventory after collection rather than treating a successful dig count as resources obtained. Nearby lava and threats still matter: reassess the scene before approaching risky drops, keep full failure details, and report unreachable drops instead of repeating the same failed walk.

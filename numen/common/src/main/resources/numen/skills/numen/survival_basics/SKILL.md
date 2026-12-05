@@ -95,3 +95,8 @@ Armor reduces mob, arrow and explosion damage but not falls (Feather Falling doe
 
 - Everything carried is dropped where the body died, together with most of the experience. Dropped items **disappear after 5 minutes** in a loaded area, and are destroyed at once by lava, fire, cactus or the void.
 - Respawning happens at the last bed slept in (or a charged respawn anchor in the Nether), else at the world spawn.
+
+
+## Recovering after a retreat or a failed route
+
+`on_ground` means your feet have support, including tree leaves and roofs. It does not mean you reached the terrain surface. After fleeing, being hurt, or a route failing, read your current position and inspect the local support/landing terrain before continuing an old route. A column target only matches x/z and can finish on a canopy. Keep the full navigation failure: a search budget exhausted is not proof of no route, and missing building material is not solved by requesting the identical trip again. Reassess the destination, available materials and a safe alternative; when blocked, report the obstacle and ask for help. Do not dig directly under your feet based on an assumed safe fall. A caught API error is still a failed physical step, even if the Lua program itself returned successfully.

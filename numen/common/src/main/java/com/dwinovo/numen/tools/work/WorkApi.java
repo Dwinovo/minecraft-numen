@@ -44,7 +44,7 @@ public final class WorkApi {
                       @Omitted("dig every cell of it") Optional<Integer> count) {}
 
     /** 点名的几格读成格子的那一步在 {@link BlockActionOps#dig},挖不挖得成、够不够得着在任务受理之前的准备里判。 */
-    @Fn("Dig the given blocks, walking up to those out of reach.")
+    @Fn("Dig blocks, walking up to those out of reach; this does not chase drops. For resource gathering use numen.work.mine, or collect the returned drops.")
     @Example("numen.work.dig({name = \"minecraft:iron_ore\", pos = {x = 120, y = 12, z = -35}}, "
             + "{name = \"minecraft:iron_ore\", pos = {x = 121, y = 12, z = -35}})")
     @Example("numen.work.dig({x = 120, y = 12, z = -35})")
@@ -54,7 +54,7 @@ public final class WorkApi {
     @Note("Digs what your hand reaches from where you stand; what is out of reach it walks to, standing where the hand "
             + "reaches the most of what is left, and digs on, until all of it is dug or it can't get to the rest. The "
             + "walk goes its own way like `numen.move.walk`, digging and building when going around costs more, and is "
-            + "told in the result. It never picks up: `local r = numen.work.dig({x = 120, y = 12, z = -35}); "
+            + "told in the result. It does not go after drops (nearby items may be picked up naturally): `local r = numen.work.dig({x = 120, y = 12, z = -35}); "
             + "numen.work.collect({items = r.drops})`; `numen.work.mine(cluster)` does both.")
     @Note("Before it returns it waits up to " + Drops.SETTLE_TICKS / 20 + " seconds for what this dig dropped to "
             + "settle, and says where each went: landed (and where), picked up (and by whom), destroyed (lava, fire, "

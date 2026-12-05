@@ -57,7 +57,9 @@ public final class Vigil {
                 mob -> mob.isAlive() && mob.getTarget() == her);
         Map<UUID, Mob> byId = new LinkedHashMap<>();
         hunters.forEach(mob -> byId.put(mob.getUUID(), mob));
-        for (UUID id : targeting.poll(byId.keySet(), now)) {
+        List<UUID> stillTargeting = focus.values().stream().filter(e -> e instanceof Mob mob
+                && mob.isAlive() && mob.getTarget() == her).map(Entity::getUUID).toList();
+        for (UUID id : targeting.poll(byId.keySet(), stillTargeting, now)) {
             Mob mob = byId.get(id);
             NumenEvents.targeted(her, mob);
             follow(mob);

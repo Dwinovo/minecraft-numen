@@ -17,12 +17,47 @@ import net.minecraft.world.Difficulty;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.vehicle.Boat;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.Vec3;
 
 /**
  * 走路:{@code numen.move.walk} 与 {@code numen.move.away} 默认可挖可搭、只看价钱——能走就不挖,绕太远才挖;路上世界变了接着从当时的位置走,不比对
  * 什么承诺;回执交代这一路(停在哪、还差多远、挖了放了几格);{@code numen.use.dismount} 从船上下来;坐着驾驭不了的东西当场拒绝。都从脚本的入口进。
  */
 public class WalkGameTests {
+
+    @GameTest(template = "floor16", timeoutTicks = 100, batch = ON_FOOT)
+    public static void reaching_a_column_on_leaves_reports_the_support_instead_of_claiming_surface_ground(GameTestHelper helper) {
+        helper.setBlock(new BlockPos(5, 3, 5), Blocks.OAK_LEAVES.defaultBlockState()
+                .setValue(net.minecraft.world.level.block.LeavesBlock.PERSISTENT, true));
+        BlockPos target = helper.absolutePos(new BlockPos(5, 4, 5));
+        helper.assertTrue(helper.getLevel().getBlockState(target).isAir() && helper.getLevel().getBlockState(target.above()).isAir(), "canopy fixture needs body headroom");
+        NumenPlayer companion = spawnBare(helper, "gametest_canopy", new BlockPos(5, 4, 5), false);
+        ToolRun walk = lua(companion, "return numen.move.walk({x=" + target.getX() + ",z=" + target.getZ() + "})");
+        succeedWhen(helper, () -> {
+            helper.assertTrue(walk.done(), "column walk pending");
+            helper.assertTrue(walk.succeeded(), walk.outcome());
+            helper.assertTrue(walk.outcome().contains("minecraft:oak_leaves"), "receipt hid canopy support: " + walk.outcome());
+            helper.assertTrue(!walk.outcome().contains("on the ground"), "receipt claimed surface ground");
+            CompanionFactory.despawn(helper.getLevel().getServer(), companion);
+        });
+    }
+
+    @GameTest(template = "floor16", timeoutTicks = 160, batch = ON_FOOT)
+    public static void walks_from_leaf_support_to_a_lower_safe_landing(GameTestHelper helper) {
+        helper.setBlock(new BlockPos(5, 3, 5), Blocks.OAK_LEAVES.defaultBlockState()
+                .setValue(net.minecraft.world.level.block.LeavesBlock.PERSISTENT, true));
+        helper.setBlock(new BlockPos(6, 2, 5), Blocks.STONE.defaultBlockState());
+        NumenPlayer companion = spawnBare(helper, "gametest_canopy_down", new BlockPos(5, 4, 5), false);
+        BlockPos target = helper.absolutePos(new BlockPos(9, 2, 5));
+        ToolRun walk = lua(companion, "return numen.move.walk(" + xyz(target) + ")");
+        succeedWhen(helper, () -> {
+            helper.assertTrue(walk.done(), "canopy descent pending");
+            helper.assertTrue(walk.succeeded(), walk.outcome());
+            helper.assertTrue(companion.position().distanceToSqr(Vec3.atBottomCenterOf(target)) < 2, "lower landing not reached");
+            helper.assertTrue(companion.getHealth() == companion.getMaxHealth(), "safe descent caused damage");
+            CompanionFactory.despawn(helper.getLevel().getServer(), companion);
+        });
+    }
 
     /** 走、挖、游、到达这几类用例共用一批({@link GameTestKit#ON_FOOT}):和平难度 + 正午。 */
     @BeforeBatch(batch = ON_FOOT)

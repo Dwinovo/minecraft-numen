@@ -63,7 +63,7 @@ public final class StatusApi {
                        @Doc("Structures you stand in.") List<String> structures,
                        @Doc("What is in your hands.") Hands hands,
                        Slots backpackSlots,
-                       boolean onGround,
+                       @Doc("Your feet have support; this includes leaves, roofs and scaffolds, not just the terrain surface.") boolean onGround,
                        boolean inWater,
                        @Doc("Breath left, in ticks.") int air,
                        int maxAir,

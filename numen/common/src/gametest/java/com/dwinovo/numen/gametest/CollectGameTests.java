@@ -24,6 +24,44 @@ import static com.dwinovo.numen.gametest.GameTestKit.*;
  */
 public class CollectGameTests {
 
+    @GameTest(template = "floor16", timeoutTicks = 300, batch = "numen_collect")
+    public static void resource_mining_collects_its_drops_into_the_actual_inventory(GameTestHelper helper) {
+        BlockPos a = helper.absolutePos(new BlockPos(7, 2, 7));
+        BlockPos b = a.east();
+        helper.getLevel().setBlockAndUpdate(a, Blocks.STONE.defaultBlockState());
+        helper.getLevel().setBlockAndUpdate(b, Blocks.STONE.defaultBlockState());
+        NumenPlayer companion = spawnBare(helper, "gametest_mine_pickup", new BlockPos(4, 2, 7), false);
+        companion.getInventory().add(new ItemStack(Items.IRON_PICKAXE));
+        ToolRun run = lua(companion, "return numen.work.mine({" + xyz(a) + "," + xyz(b) + "})");
+        succeedWhen(helper, () -> {
+            helper.assertTrue(run.done(), "resource mine not finished");
+            helper.assertTrue(run.succeeded(), run.outcome());
+            helper.assertTrue(companion.getInventory().countItem(Items.COBBLESTONE) == 2, "digging did not become actual inventory");
+            helper.assertTrue(helper.getLevel().getBlockState(a).isAir() && helper.getLevel().getBlockState(b).isAir(), "target blocks remain");
+            CompanionFactory.despawn(helper.getLevel().getServer(), companion);
+        });
+    }
+
+    @GameTest(template = "floor16", timeoutTicks = 300, batch = "numen_collect")
+    public static void collect_does_not_enter_a_lava_pool_to_reach_a_fireproof_item(GameTestHelper helper) {
+        for (int x = 7; x <= 11; x++) for (int z = 7; z <= 11; z++)
+            helper.setBlock(new BlockPos(x, 1, z), Blocks.LAVA.defaultBlockState());
+        NumenPlayer companion = spawnBare(helper, "gametest_lava_drop", new BlockPos(4, 2, 9), false);
+        BlockPos at = helper.absolutePos(new BlockPos(9, 2, 9));
+        ItemEntity item = new ItemEntity(helper.getLevel(), at.getX() + .5, at.getY(), at.getZ() + .5,
+                new ItemStack(Items.NETHERITE_INGOT));
+        item.setNoPickUpDelay(); item.setDeltaMovement(Vec3.ZERO); helper.getLevel().addFreshEntity(item);
+        ToolRun run = lua(companion, "return numen.work.collect()");
+        succeedWhen(helper, () -> {
+            helper.assertTrue(run.done(), "unsafe collection did not report a result");
+            helper.assertTrue(!run.succeeded(), "collection claimed to reach an inaccessible lava item");
+            helper.assertTrue(!companion.isInLava() && !companion.isOnFire() && companion.getHealth() == companion.getMaxHealth(), "collection entered lava or took damage");
+            helper.assertTrue(item.isAlive(), "fireproof drop unexpectedly vanished");
+            helper.assertTrue(companion.getInventory().countItem(Items.NETHERITE_INGOT) == 0, "lava item was silently obtained");
+            item.discard(); CompanionFactory.despawn(helper.getLevel().getServer(), companion);
+        });
+    }
+
     /** 捡东西批次前置:和平难度 + 正午。 */
     @BeforeBatch(batch = "numen_collect")
     public static void prepareCollectBatch(ServerLevel level) {

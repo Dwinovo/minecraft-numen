@@ -22,6 +22,7 @@ import com.dwinovo.numen.task.base.AbstractCompanionTask;
 import com.dwinovo.numen.task.base.Precondition;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.vehicle.Boat;
 import net.minecraft.world.phys.Vec3;
@@ -196,7 +197,8 @@ public final class MoveToCompanionTask extends AbstractCompanionTask<MoveToTaskR
                 FailureType type = nav.failType();
                 stopNav();
                 fail((r.travel != Travel.WALK ? "stopped: got within " : "blocked: got within ") + String.format("%.1f", distance())
-                        + " blocks of " + r.arrival.to().words() + " (now on the ground at y=" + player.blockPosition().getY() + "). " + why + ".",
+                        + " blocks of " + r.arrival.to().words() + " (feet y=" + player.blockPosition().getY()
+                        + "; block directly below feet: " + belowFeet() + "). " + why + ".",
                         type);
                 yield TaskState.FAILED;
             }
@@ -313,7 +315,7 @@ public final class MoveToCompanionTask extends AbstractCompanionTask<MoveToTaskR
         String reached = switch (a.how()) {
             case AT -> a.to() instanceof Where.Height ? "reached elevation y=" + gy
                     : a.to() instanceof Where.Column c ? "arrived at location x=" + c.x() + " z=" + c.z()
-                            + ", standing on the ground at y=" + gy
+                            + ", feet y=" + gy + "; block directly below feet: " + belowFeet()
                     : "reached " + here(gy);
             case NEAR, BESIDE -> "arrived within " + a.range() + " blocks of " + where + ", standing at " + here(gy);
             case AWAY -> "got at least " + a.range() + " blocks away from " + where + ", standing at " + here(gy);
@@ -353,4 +355,9 @@ public final class MoveToCompanionTask extends AbstractCompanionTask<MoveToTaskR
             boat = null;
         }
     }
+    private String belowFeet() {
+        BlockPos at = BlockPos.containing(player.getX(), player.getY() - 0.05, player.getZ());
+        return BuiltInRegistries.BLOCK.getKey(player.level().getBlockState(at).getBlock()).toString();
+    }
+
 }
