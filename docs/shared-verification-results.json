@@ -1,13 +1,13 @@
 {
-  "generated_at": "2026-12-05T02:02:01.623833+08:00",
+  "generated_at": "2026-12-05T14:08:15.666740+08:00",
   "branch": "codex/shared-companions-1.20.1",
-  "base_commit": "fc9f1a93365862499e267c18765f5abea7750f01",
-  "code_fingerprint_sha256": "acd3c85c9f433f37ed855d657ac66a675f42ea79b78a6697dc461c6a05a53a49",
+  "base_commit": "df5c0a55eb03a1a78924567ec68275d244ddb208",
+  "code_fingerprint_sha256": "02e497a9df75fae43309ff298f4ad25927e49c4ced8f3db0a6a9adfe9eede90f",
   "protocol": 10,
   "units": [
     {
       "module": "agent",
-      "tests": 296,
+      "tests": 300,
       "failures": 0,
       "errors": 0,
       "skipped": 0,
@@ -15,11 +15,11 @@
     },
     {
       "module": "ai",
-      "tests": 285,
+      "tests": 293,
       "failures": 0,
       "errors": 0,
       "skipped": 0,
-      "xml_files": 31
+      "xml_files": 32
     },
     {
       "module": "script",
@@ -31,11 +31,11 @@
     },
     {
       "module": "numen-api/common",
-      "tests": 1074,
+      "tests": 1090,
       "failures": 0,
       "errors": 0,
       "skipped": 0,
-      "xml_files": 162
+      "xml_files": 165
     },
     {
       "module": "numen/common",
@@ -85,6 +85,136 @@
     {
       "suite": "MessageSchedulingTest",
       "name": "ordinaryMessagesBatchWithoutCancellingModelOrProgram()",
+      "passed": true
+    },
+    {
+      "suite": "CompactorTest",
+      "name": "theSummaryRequestHoldsTheHistoryAsTextInsideConversationTagsBeforeTheInstructions(Path)",
+      "passed": true
+    },
+    {
+      "suite": "CompactorTest",
+      "name": "anOversizedLegacySummaryCanShrinkOnceWithoutCreatingAnEmptyCompactionLoop(Path)",
+      "passed": true
+    },
+    {
+      "suite": "CompactorTest",
+      "name": "aFocusIsAppendedToBothTheHistoryAndTheTurnPrefixPrompts(Path)",
+      "passed": true
+    },
+    {
+      "suite": "CompactorTest",
+      "name": "clearingEmptiesTheContextButKeepsTheRecord(Path)",
+      "passed": true
+    },
+    {
+      "suite": "CompactorTest",
+      "name": "aSummaryReplacesTheHistoryAndLeavesADividerInTheRecord(Path)",
+      "passed": true
+    },
+    {
+      "suite": "CompactorTest",
+      "name": "summaryRequestsShareOneBudgetAndRejectAnOversizedAnswerWithoutChangingMemory(Path)",
+      "passed": true
+    },
+    {
+      "suite": "CompactorTest",
+      "name": "aResponseTriggersAtMostOnceAndAStaleUsageNeverTriggersAfterACompaction(Path)",
+      "passed": true
+    },
+    {
+      "suite": "CompactorTest",
+      "name": "theReserveFromTheProfileMovesTheTriggerLine(Path)",
+      "passed": true
+    },
+    {
+      "suite": "CompactorTest",
+      "name": "theGateFallsWhenTheLastRequestNearsTheWindow(Path)",
+      "passed": true
+    },
+    {
+      "suite": "CompactorTest",
+      "name": "aLargePreviousSummaryIsResummarizedEvenWhenOnlyATurnPrefixIsNew(Path)",
+      "passed": true
+    },
+    {
+      "suite": "CompactorTest",
+      "name": "automaticCompactionMustActuallyShrinkTheContext(Path)",
+      "passed": true
+    },
+    {
+      "suite": "CompactorTest",
+      "name": "theKeepBudgetFromTheProfileDecidesHowMuchStaysVerbatim(Path)",
+      "passed": true
+    },
+    {
+      "suite": "CompactorTest",
+      "name": "theSecondPassUpdatesTheLastSummaryInsteadOfChewingItAgain(Path)",
+      "passed": true
+    },
+    {
+      "suite": "CompactorTest",
+      "name": "aShortHistoryIsNotWorthCompactingOnItsOwn(Path)",
+      "passed": true
+    },
+    {
+      "suite": "CompactorTest",
+      "name": "aSplitTurnWithoutOlderHistoryUsesThePreviousSummaryOrSaysThereWasNone(Path)",
+      "passed": true
+    },
+    {
+      "suite": "CompactorTest",
+      "name": "anEmptySummaryLeavesTheHistoryAlone(Path)",
+      "passed": true
+    },
+    {
+      "suite": "CompactorTest",
+      "name": "restoringALargeHistoryChecksItBeforeTheFirstNetworkTurn(Path)",
+      "passed": true
+    },
+    {
+      "suite": "CompactorTest",
+      "name": "threeFailuresInARowStopTheAutoPathUntilTheHistoryChanges(Path)",
+      "passed": true
+    },
+    {
+      "suite": "CompactorTest",
+      "name": "compactingBringsTheContextBelowTheTriggerEvenWhenReasoningIsReplayed(Path)",
+      "passed": true
+    },
+    {
+      "suite": "CompactorTest",
+      "name": "onlyConversationCallsCountTowardTheGate(Path)",
+      "passed": true
+    },
+    {
+      "suite": "BoundedReplyTest",
+      "name": "[1] finish=length, format=",
+      "passed": true
+    },
+    {
+      "suite": "BoundedReplyTest",
+      "name": "[2] finish=length, format=qwen",
+      "passed": true
+    },
+    {
+      "suite": "BoundedReplyTest",
+      "name": "[3] finish=length, format=qwen-template",
+      "passed": true
+    },
+    {
+      "suite": "BoundedReplyTest",
+      "name": "[4] finish=stop, format=",
+      "passed": true
+    },
+    {
+      "suite": "BoundedReplyTest",
+      "name": "[5] finish=stop, format=qwen",
+      "passed": true
+    },
+    {
+      "suite": "BoundedReplyTest",
+      "name": "[6] finish=stop, format=qwen-template",
       "passed": true
     },
     {
@@ -213,6 +343,26 @@
       "passed": true
     },
     {
+      "suite": "TaskPlanTest",
+      "name": "clearAlsoClearsTheSavedPlanAndDoesNotResurrectOldHistory()",
+      "passed": true
+    },
+    {
+      "suite": "TaskPlanTest",
+      "name": "completedToolResultsSurviveCompactionAndRestart()",
+      "passed": true
+    },
+    {
+      "suite": "TaskPlanTest",
+      "name": "migrationOnlyAcceptsAnActuallyFinishedSuccessfulPlan()",
+      "passed": true
+    },
+    {
+      "suite": "TaskPlanTest",
+      "name": "aFailedPlanDoesNotReplaceThePreviouslyAcceptedOne()",
+      "passed": true
+    },
+    {
       "suite": "SharedViewsTest",
       "name": "disconnectClearsSharedHistory()",
       "passed": true
@@ -224,7 +374,82 @@
     },
     {
       "suite": "SharedViewsTest",
+      "name": "anOldApprovalTransitionsAndAnExpiredWatchedCardIsRemoved()",
+      "passed": true
+    },
+    {
+      "suite": "SharedViewsTest",
       "name": "liveUpdatesAndOlderPagesMergeByRequestIdWithoutDuplication()",
+      "passed": true
+    },
+    {
+      "suite": "SharedBubbleRenderingTest",
+      "name": "failedSharedCardRenderReleasesOnlyItsOwnClipAndPropagatesFailure()",
+      "passed": true
+    },
+    {
+      "suite": "SharedBubbleRenderingTest",
+      "name": "namedGuestBubbleHasNoCompanionAvatarInEitherTheme()",
+      "passed": true
+    },
+    {
+      "suite": "SharedBubbleRenderingTest",
+      "name": "companionReplyRetainsItsIdentityColor()",
+      "passed": true
+    },
+    {
+      "suite": "TaskBoardViewTest",
+      "name": "[1] width=180",
+      "passed": true
+    },
+    {
+      "suite": "TaskBoardViewTest",
+      "name": "[2] width=320",
+      "passed": true
+    },
+    {
+      "suite": "TaskBoardViewTest",
+      "name": "guestsCannotSeeOwnerApprovalControlsEvenForAPendingProposal()",
+      "passed": true
+    },
+    {
+      "suite": "TaskBoardViewTest",
+      "name": "aRenderingFailureReleasesTheTaskBoardClip()",
+      "passed": true
+    },
+    {
+      "suite": "TaskBoardViewTest",
+      "name": "sharedConsultationDoesNotLookIdleWhileTheBodyIsRunning()",
+      "passed": true
+    },
+    {
+      "suite": "TargetingWatchTest",
+      "name": "aNewHunterIsReportedOnceAndNotWhileItKeepsHunting()",
+      "passed": true
+    },
+    {
+      "suite": "TargetingWatchTest",
+      "name": "aHunterOrbitingOutsidePerceptionDoesNotBecomeANewThreatEveryTimeItReturns()",
+      "passed": true
+    },
+    {
+      "suite": "TargetingWatchTest",
+      "name": "retargetingAfterTheQuietWindowIsReportedAgain()",
+      "passed": true
+    },
+    {
+      "suite": "TargetingWatchTest",
+      "name": "aRealDisengagementStillPermitsANewAlertWhenTheHunterReturns()",
+      "passed": true
+    },
+    {
+      "suite": "TargetingWatchTest",
+      "name": "eachHunterIsItsOwnReport()",
+      "passed": true
+    },
+    {
+      "suite": "TargetingWatchTest",
+      "name": "droppingAndRetargetingInsideTheQuietWindowIsNotReportedAgain()",
       "passed": true
     }
   ],
@@ -232,9 +457,9 @@
     {
       "run": "forge-shared-copies4.log",
       "passed": true,
-      "required": 65,
+      "required": 73,
       "failed_cases": [],
-      "sha256": "f7aca74802dd004bbb2e358670174b45de1e2ed03c43bb78a204d7be35ecd812",
+      "sha256": "04a91976683c35c8d8367d285acb45d6fcd656df76aeaf37f286ea242ef4512a",
       "cases": [
         {
           "name": "numen.sharedcompaniongametests.enabling_public_chat_does_not_publish_a_private_reply_already_in_flight",
@@ -537,6 +762,46 @@
           "limit": 200
         },
         {
+          "name": "numen.sharedcompaniongametests.an_old_approval_finishing_outside_the_latest_page_reaches_both_clients",
+          "ticks": 11,
+          "limit": 100
+        },
+        {
+          "name": "numen.sharedcompaniongametests.an_old_approval_finishing_outside_the_latest_page_reaches_both_clients#2",
+          "ticks": 11,
+          "limit": 100
+        },
+        {
+          "name": "numen.sharedcompaniongametests.an_old_approval_finishing_outside_the_latest_page_reaches_both_clients#3",
+          "ticks": 11,
+          "limit": 100
+        },
+        {
+          "name": "numen.sharedcompaniongametests.an_old_approval_finishing_outside_the_latest_page_reaches_both_clients#4",
+          "ticks": 11,
+          "limit": 100
+        },
+        {
+          "name": "numen.sharedcompaniongametests.the_task_board_syncs_the_accepted_plan_but_keeps_the_owner_inbox_private",
+          "ticks": 20,
+          "limit": 200
+        },
+        {
+          "name": "numen.sharedcompaniongametests.the_task_board_syncs_the_accepted_plan_but_keeps_the_owner_inbox_private#2",
+          "ticks": 20,
+          "limit": 200
+        },
+        {
+          "name": "numen.sharedcompaniongametests.the_task_board_syncs_the_accepted_plan_but_keeps_the_owner_inbox_private#3",
+          "ticks": 20,
+          "limit": 200
+        },
+        {
+          "name": "numen.sharedcompaniongametests.the_task_board_syncs_the_accepted_plan_but_keeps_the_owner_inbox_private#4",
+          "ticks": 20,
+          "limit": 200
+        },
+        {
           "name": "numen.sharedcompaniongametests.program_feedback_preempts_chat_and_late_reply_cannot_overwrite_the_requeued_message",
           "ticks": 23,
           "limit": 200
@@ -566,9 +831,9 @@
     {
       "run": "forge-full.log",
       "passed": true,
-      "required": 459,
+      "required": 465,
       "failed_cases": [],
-      "sha256": "ecc2f07430373b959e49bfdf0d0dfb353f904c6041ad9d013f605053271c77be",
+      "sha256": "f9f7fda008803a84e55ba80188f07bb510df6977b1f03857ad93b97b163d5c66",
       "cases": [
         {
           "name": "numen.sharedcompaniongametests.enabling_public_chat_does_not_publish_a_private_reply_already_in_flight",
@@ -643,6 +908,16 @@
         {
           "name": "numen.sharedcompaniongametests.shared_history_status_and_queue_are_synced_without_private_owner_history",
           "ticks": 10,
+          "limit": 200
+        },
+        {
+          "name": "numen.sharedcompaniongametests.an_old_approval_finishing_outside_the_latest_page_reaches_both_clients",
+          "ticks": 11,
+          "limit": 100
+        },
+        {
+          "name": "numen.sharedcompaniongametests.the_task_board_syncs_the_accepted_plan_but_keeps_the_owner_inbox_private",
+          "ticks": 20,
           "limit": 200
         },
         {
@@ -2671,6 +2946,11 @@
           "limit": 200
         },
         {
+          "name": "numen.walkgametests.reaching_a_column_on_leaves_reports_the_support_instead_of_claiming_surface_ground",
+          "ticks": 4,
+          "limit": 100
+        },
+        {
           "name": "numen.diggametests.owner_stop_mid_dig_leaves_the_block",
           "ticks": 5,
           "limit": 200
@@ -2701,8 +2981,13 @@
           "limit": 200
         },
         {
+          "name": "numen.walkgametests.walks_from_leaf_support_to_a_lower_safe_landing",
+          "ticks": 27,
+          "limit": 160
+        },
+        {
           "name": "numen.diggametests.dig_one_cell_by_its_coordinates",
-          "ticks": 34,
+          "ticks": 35,
           "limit": 200
         },
         {
@@ -2722,7 +3007,7 @@
         },
         {
           "name": "numen.diggametests.dig_a_scanned_cluster_digs_what_still_holds_the_scanned_block",
-          "ticks": 101,
+          "ticks": 100,
           "limit": 288
         },
         {
@@ -2747,12 +3032,12 @@
         },
         {
           "name": "numen.diggametests.digging_above_lava_says_the_drop_burned",
-          "ticks": 205,
+          "ticks": 206,
           "limit": 600
         },
         {
           "name": "numen.diggametests.dig_counts_a_block_the_server_breaks_as_a_delayed_destroy",
-          "ticks": 206,
+          "ticks": 207,
           "limit": 600
         },
         {
@@ -2761,14 +3046,14 @@
           "limit": 600
         },
         {
-          "name": "numen.diggametests.dig_stops_at_the_requested_count",
-          "ticks": 331,
-          "limit": 600
-        },
-        {
           "name": "numen.walkgametests.a_walk_out_of_a_closed_room_digs_its_way_and_says_so",
           "ticks": 342,
           "limit": 486
+        },
+        {
+          "name": "numen.diggametests.dig_stops_at_the_requested_count",
+          "ticks": 358,
+          "limit": 600
         },
         {
           "name": "numen.swimgametests.a_planned_dive_held_up_under_water_lets_go_before_the_air_runs_out",
@@ -2846,6 +3131,11 @@
           "limit": 200
         },
         {
+          "name": "numen.collectgametests.collect_does_not_enter_a_lava_pool_to_reach_a_fireproof_item",
+          "ticks": 5,
+          "limit": 300
+        },
+        {
           "name": "numen.collectgametests.work_collect_stops_where_it_cannot_walk",
           "ticks": 5,
           "limit": 200
@@ -2864,15 +3154,20 @@
           "name": "numen.collectgametests.work_collect_picks_up_everything_around_her",
           "ticks": 42,
           "limit": 200
+        },
+        {
+          "name": "numen.collectgametests.resource_mining_collects_its_drops_into_the_actual_inventory",
+          "ticks": 64,
+          "limit": 300
         }
       ]
     },
     {
       "run": "fabric-full.log",
       "passed": true,
-      "required": 458,
+      "required": 464,
       "failed_cases": [],
-      "sha256": "024ef3452b05a7ec6b2f30bd750d1c7ca84872a6415056a255511a1c596ce77b",
+      "sha256": "637f1d40ded382b607f1393ad3a5756d76d6559bc4962ab0f48dc2bc7fbdaa57",
       "cases": [
         {
           "name": "numen.sharedcompaniongametests.enabling_public_chat_does_not_publish_a_private_reply_already_in_flight",
@@ -2915,6 +3210,11 @@
           "limit": 200
         },
         {
+          "name": "numen.sharedcompaniongametests.an_old_approval_finishing_outside_the_latest_page_reaches_both_clients",
+          "ticks": 2,
+          "limit": 100
+        },
+        {
           "name": "numen.sharedcompaniongametests.owner_takeover_of_an_approved_action_never_forwards_the_new_private_answer",
           "ticks": 2,
           "limit": 200
@@ -2947,6 +3247,11 @@
         {
           "name": "numen.sharedcompaniongametests.shared_history_status_and_queue_are_synced_without_private_owner_history",
           "ticks": 10,
+          "limit": 200
+        },
+        {
+          "name": "numen.sharedcompaniongametests.the_task_board_syncs_the_accepted_plan_but_keeps_the_owner_inbox_private",
+          "ticks": 20,
           "limit": 200
         },
         {
@@ -4975,6 +5280,11 @@
           "limit": 200
         },
         {
+          "name": "numen.walkgametests.reaching_a_column_on_leaves_reports_the_support_instead_of_claiming_surface_ground",
+          "ticks": 4,
+          "limit": 100
+        },
+        {
           "name": "numen.diggametests.owner_stop_mid_dig_leaves_the_block",
           "ticks": 5,
           "limit": 200
@@ -5005,8 +5315,13 @@
           "limit": 200
         },
         {
+          "name": "numen.walkgametests.walks_from_leaf_support_to_a_lower_safe_landing",
+          "ticks": 27,
+          "limit": 160
+        },
+        {
           "name": "numen.diggametests.dig_one_cell_by_its_coordinates",
-          "ticks": 34,
+          "ticks": 35,
           "limit": 200
         },
         {
@@ -5026,7 +5341,7 @@
         },
         {
           "name": "numen.diggametests.dig_a_scanned_cluster_digs_what_still_holds_the_scanned_block",
-          "ticks": 101,
+          "ticks": 100,
           "limit": 288
         },
         {
@@ -5050,12 +5365,12 @@
           "limit": 561
         },
         {
-          "name": "numen.diggametests.digging_above_lava_says_the_drop_burned",
-          "ticks": 205,
+          "name": "numen.diggametests.dig_counts_a_block_the_server_breaks_as_a_delayed_destroy",
+          "ticks": 206,
           "limit": 600
         },
         {
-          "name": "numen.diggametests.dig_counts_a_block_the_server_breaks_as_a_delayed_destroy",
+          "name": "numen.diggametests.digging_above_lava_says_the_drop_burned",
           "ticks": 206,
           "limit": 600
         },
@@ -5065,14 +5380,14 @@
           "limit": 600
         },
         {
-          "name": "numen.diggametests.dig_stops_at_the_requested_count",
-          "ticks": 329,
-          "limit": 600
-        },
-        {
           "name": "numen.walkgametests.a_walk_out_of_a_closed_room_digs_its_way_and_says_so",
           "ticks": 342,
           "limit": 486
+        },
+        {
+          "name": "numen.diggametests.dig_stops_at_the_requested_count",
+          "ticks": 364,
+          "limit": 600
         },
         {
           "name": "numen.swimgametests.a_planned_dive_held_up_under_water_lets_go_before_the_air_runs_out",
@@ -5145,6 +5460,11 @@
           "limit": 200
         },
         {
+          "name": "numen.collectgametests.collect_does_not_enter_a_lava_pool_to_reach_a_fireproof_item",
+          "ticks": 5,
+          "limit": 300
+        },
+        {
           "name": "numen.collectgametests.work_collect_stops_where_it_cannot_walk",
           "ticks": 5,
           "limit": 200
@@ -5163,6 +5483,11 @@
           "name": "numen.collectgametests.work_collect_picks_up_everything_around_her",
           "ticks": 42,
           "limit": 200
+        },
+        {
+          "name": "numen.collectgametests.resource_mining_collects_its_drops_into_the_actual_inventory",
+          "ticks": 73,
+          "limit": 300
         }
       ]
     }
@@ -5324,138 +5649,382 @@
       "fix": "Read candidate data explicitly as UTF-8, regenerate the report, recopy both mods, and add byte-for-byte verification of standalone mod copies before final delivery.",
       "cause_zh": "一次性发布数据脚本没有显式指定 UTF-8，Windows 按 GBK 读取中文候选说明，更新在复制独立 JAR 前中止。",
       "fix_zh": "显式使用 UTF-8，重新生成报告并复制模组；增加独立 mods 文件与已验证生产 JAR 的逐字节一致性检查，防止交付旧文件。"
+    },
+    {
+      "stage": "G 底部访客姓名渲染",
+      "result": "日志定位",
+      "cause": "访客有显示姓名却没有 AI 头像 UUID，取色抛空指针；裁剪未释放导致世界黑边和闪动。",
+      "fix": "分开玩家与 AI 的姓名取色，异常仍传播但状态必定释放；补姓名和故障注入测试。"
+    },
+    {
+      "stage": "任务计划落盘类型",
+      "result": "编译失败后修正",
+      "cause": "新代码将 JsonDoc.read 返回的 Optional 当作 JsonObject，编译器阻止构建。",
+      "fix": "按存储 API 解包；后续编译和计划落盘回归通过。"
+    },
+    {
+      "stage": "针对性测试命令",
+      "result": "命令失败后修正",
+      "cause": "Windows bat 参数中的竖线被当作管道，测试没有按预期启动。",
+      "fix": "使用没有竖线的安全正则；记录有效选择的用例数量，不将空套件当作覆盖。"
+    },
+    {
+      "stage": "树冠回执测试场景",
+      "result": "首轮失败后修正",
+      "cause": "测试把脚部放在 Y6，头部碰到场景顶部的屏障，因此无法按预期站立；不是寻路逻辑退化。",
+      "fix": "将同样的树叶支撑场景放低，并显式断言头部空间；保留树叶回执和无伤下降的全部断言。"
+    },
+    {
+      "stage": "真实模型探针参数",
+      "result": "编译失败后修正",
+      "cause": "探针按错误的 Compats.resolve 参数个数调用，编译失败，未调用外部模型。",
+      "fix": "对照现有六参数 API 修正；生产逻辑不受这次测试工具编译错误影响。"
+    },
+    {
+      "stage": "整理后再整理",
+      "result": "回归发现并修正",
+      "cause": "旧摘要缩小后，保留原文进入近段预算；旧水位可能触发全量整理，重复压刚保留的原文。",
+      "fix": "记录刚采用的上下文，没有新消息时不再次整理。保留原有手动更新测试。"
+    },
+    {
+      "stage": "手动整理回归",
+      "result": "修正过宽规则",
+      "cause": "第一版防空转条件覆盖了所有预算内的旧摘要，也误阻止了新增消息后的手动更新；已有测试立即报错。",
+      "fix": "改成精确比较刚采用的上下文；仅无新增内容时跳过。没有删除或削弱手动更新断言。"
+    },
+    {
+      "stage": "摘要预算被思考占满",
+      "result": "真实模型失败",
+      "cause": "4096 tokens 全部用于推理，正文为零；预算上限本身不能保证生成摘要。",
+      "fix": "拒绝截断结果，沿用现有思考控制链为整理选择关闭思考，普通任务保持原设置。"
+    },
+    {
+      "stage": "网关忽略厂家开关",
+      "result": "真实模型失败",
+      "cause": "顶层 enable_thinking=false 返回 HTTP 成功，但仍有 7879 字符思考、无摘要，证明开关没有生效。",
+      "fix": "按官方自托管接口验证模板字段；声明能力和方言后实测零思考、完整摘要。未知模型不自动猜格式。"
+    },
+    {
+      "stage": "摘要把旧段当成当前",
+      "result": "合成样例人工检查发现",
+      "cause": "摘要只看到待替换的旧段，却将重复勘察推断为当前空闲、等待新指令；近期原文其实另行保留。",
+      "fix": "明确旧段范围，不允许据缺少后续推断当前空闲；检查点标记新观测优先。最终合成输出改为截至旧段末尾待新观测确认。"
+    },
+    {
+      "stage": "跨历史页的最终状态丢失",
+      "result": "新增服务器场景先失败",
+      "cause": "70 条新记录后拒绝早期提案，双方最后收到的卡片仍是等待主人批准。",
+      "fix": "服务端按各观察者已知的未决编号补发最终状态；四份副本与完整套件验证，失败原日志保留。"
+    },
+    {
+      "stage": "终态同步编译检查",
+      "result": "编译错误后修正",
+      "cause": "移除过期卡片时局部变量 id 与方法参数同名，Java 编译器阻止构建。",
+      "fix": "改用 removedId；相关单测、共享副本和最终完整套件通过。"
+    },
+    {
+      "stage": "HTML 窄屏可读性",
+      "result": "截图复查发现",
+      "cause": "页面没有整体横向溢出，但多列表格被压成细长竖排，手机阅读体验不好。",
+      "fix": "表格设置最小阅读宽度并在表内横向滚动，附滑动提示；重新渲染桌面和手机宽度。"
     }
   ],
+  "bugfixes": {
+    "branch_scope": "shared branch; BT experiments paused",
+    "cases": [
+      {
+        "symptom": "G 滚到访客消息后闪屏，世界画面出现黑边",
+        "cause": "访客姓名没有 AI 头像 UUID，却走了 AI 取色；空指针跳过裁剪和动画状态清理。异常发生在绘制可见消息时，因此滚到底部才触发。",
+        "change": "玩家姓名和 AI 姓名分别取色；绘制即使抛错也释放裁剪、颜色和姿态，不吞异常。",
+        "evidence": "真实日志堆栈定位到 ChatView.nameColor；姓名渲染与故障注入单测。双图形客户端仍待验收。"
+      },
+      {
+        "symptom": "主人看不到砍树提案，任务链和排队状态难找",
+        "cause": "存档已有 AWAITING_OWNER 砍树请求；G 先被上方消息渲染异常打断。原 UI 将状态和审批主要放在聊天记录里。",
+        "change": "增加独立 G 任务页：当前目标、实际动作、最近报告的计划、共享请求和审批；主人有通知及待批角标。成功提交的计划单独持久化，整理后继续提供给模型。",
+        "evidence": "180/320 像素面板滚动和按钮可达性、裁剪异常清理、计划落盘/恢复/清空、真实服务器计划同步和私有收件箱隔离。计划不是世界完成证明。"
+      },
+      {
+        "symptom": "整理一次约五六分钟，下一轮很快又整理",
+        "cause": "旧提示要求保留全部历史，摘要从 3,629 增长至 28,498、36,749 字符；实测一次 288,462 ms，下一轮仍 54,402 tokens，超过 47,616 触发线。同一模型端口被占用。",
+        "change": "一次整理总输出预算 4096 tokens，重写有界检查点；拒收截断、超预算和未缩短的摘要。恢复后检查旧历史，防止先发超大请求；无新消息不重压刚保留的原文。",
+        "evidence": "实际 HTTP/SSE 预算与结束原因测试、原生模型端口拒收截断、空摘要/不缩短/重启/分段/手动整理回归；真实副本探针另列。不能保证网络延迟或零遗忘。"
+      },
+      {
+        "symptom": "AI 上树后反复讨论下树，看起来没有推进",
+        "cause": "日志中确实从 Y76 降到 Y67，随后被近六分钟整理和幻翼锁定事件打断。旧回执的 on the ground 仅表示有支撑，也可能站在树叶；旧坐标与被截短的异常容易误导后续规划。",
+        "change": "回执报告脚部高度和脚下方块；技能提示恢复时读取新位置和完整失败原因，不能将脚本结束等同目标完成。连续锁定的怪物短暂出入感知范围不重复触发新的锁定事件。",
+        "evidence": "树叶支撑回执、树冠到较低安全落点的真实服务器测试；边界飞行/真正脱战重锁的单测。没有更换寻路器，不能保证任何树冠都能脱困。"
+      },
+      {
+        "symptom": "挖了方块却没有把资源捡进背包",
+        "cause": "dig 负责挖掘，不主动追逐掉落物；日志中的脚本连续 dig 后才 collect。脚边物品仍可能自然拾取，挖掘数量不等于背包数量。",
+        "change": "工具和技能说明明确资源采集使用 mine 或分批 dig→collect，并以实际背包核对。保留原有寻路、本能和权限层。",
+        "evidence": "挖两块石头后两份圆石实际入包；熔岩池中央耐火掉落物不可安全到达时不进入熔岩、不受伤、物品留在原处。不是逐物品风险收益规划器。"
+      },
+      {
+        "symptom": "旧卡片结束后仍显示待批/排队",
+        "cause": "未决卡片位于最新 64 条之外，结束后不再进入默认页；客户端按编号合并，保留了旧状态。",
+        "change": "每位观察者继续接收自己正在观察的未决卡片的最终状态；不增加访客可见范围，不靠客户端猜测结束原因。",
+        "evidence": "四份真实服务器场景先复现状态丢失；修正后四份均通过，并回归完整共享套件与双平台默认套件。"
+      }
+    ],
+    "memory_trials": [
+      {
+        "policy": "4096 输出预算，沿用自动思考",
+        "result": {
+          "model": "qwen3.8-27b",
+          "accepted": false,
+          "outputLimited": true,
+          "historySource": "authorized_private_copy",
+          "beforeEstimatedHistoryTokens": 22721,
+          "afterEstimatedHistoryTokens": 22721,
+          "durationMs": 49923,
+          "steps": [
+            {
+              "outputBudget": 4096,
+              "finish": "length",
+              "usage": {
+                "input": 21161,
+                "output": 4096,
+                "cacheRead": 0,
+                "cacheWrite": 0
+              },
+              "summaryChars": 0
+            }
+          ],
+          "gameFilesModified": false
+        }
+      },
+      {
+        "policy": "关闭思考，厂家顶层开关（网关忽略）",
+        "result": {
+          "model": "qwen3.8-27b",
+          "accepted": false,
+          "outputLimited": true,
+          "historySource": "authorized_private_copy",
+          "beforeEstimatedHistoryTokens": 22721,
+          "afterEstimatedHistoryTokens": 22721,
+          "durationMs": 48975,
+          "steps": [
+            {
+              "outputBudget": 4096,
+              "finish": "length",
+              "effectiveThinking": "off",
+              "reasoningChars": 7879,
+              "usage": {
+                "input": 21161,
+                "output": 4096,
+                "cacheRead": 0,
+                "cacheWrite": 0
+              },
+              "summaryChars": 0
+            }
+          ],
+          "gameFilesModified": false
+        }
+      },
+      {
+        "policy": "关闭思考，自托管模板开关（初版提示）",
+        "result": {
+          "model": "qwen3.8-27b",
+          "accepted": true,
+          "outputLimited": false,
+          "historySource": "authorized_private_copy",
+          "beforeEstimatedHistoryTokens": 22721,
+          "afterEstimatedHistoryTokens": 8945,
+          "durationMs": 33946,
+          "steps": [
+            {
+              "outputBudget": 4096,
+              "finish": "stop",
+              "effectiveThinking": "off",
+              "reasoningChars": 0,
+              "usage": {
+                "input": 21125,
+                "output": 2713,
+                "cacheRead": 0,
+                "cacheWrite": 0
+              },
+              "summaryChars": 4601
+            }
+          ],
+          "gameFilesModified": false
+        }
+      },
+      {
+        "policy": "模板开关，合成长历史（初版提示）",
+        "result": {
+          "model": "qwen3.8-27b",
+          "accepted": true,
+          "outputLimited": false,
+          "historySource": "synthetic",
+          "beforeEstimatedHistoryTokens": 67852,
+          "afterEstimatedHistoryTokens": 20335,
+          "durationMs": 6285,
+          "steps": [
+            {
+              "outputBudget": 4096,
+              "finish": "stop",
+              "effectiveThinking": "off",
+              "reasoningChars": 0,
+              "usage": {
+                "input": 31511,
+                "output": 372,
+                "cacheRead": 0,
+                "cacheWrite": 0
+              },
+              "summaryChars": 629
+            }
+          ],
+          "gameFilesModified": false
+        }
+      },
+      {
+        "policy": "模板开关，合成长历史（最终旧段提示）",
+        "result": {
+          "model": "qwen3.8-27b",
+          "accepted": true,
+          "outputLimited": false,
+          "historySource": "synthetic",
+          "beforeEstimatedHistoryTokens": 67852,
+          "afterEstimatedHistoryTokens": 20409,
+          "durationMs": 6757,
+          "steps": [
+            {
+              "outputBudget": 4096,
+              "finish": "stop",
+              "effectiveThinking": "off",
+              "reasoningChars": 0,
+              "usage": {
+                "input": 31567,
+                "output": 407,
+                "cacheRead": 0,
+                "cacheWrite": 0
+              },
+              "summaryChars": 718
+            }
+          ],
+          "gameFilesModified": false
+        }
+      },
+      {
+        "policy": "模板开关，真实副本（最终旧段提示）",
+        "result": {
+          "model": "qwen3.8-27b",
+          "accepted": true,
+          "outputLimited": false,
+          "historySource": "authorized_private_copy",
+          "beforeEstimatedHistoryTokens": 22721,
+          "afterEstimatedHistoryTokens": 8611,
+          "durationMs": 24819,
+          "steps": [
+            {
+              "outputBudget": 4096,
+              "finish": "stop",
+              "effectiveThinking": "off",
+              "reasoningChars": 0,
+              "usage": {
+                "input": 21181,
+                "output": 2239,
+                "cacheRead": 0,
+                "cacheWrite": 0
+              },
+              "summaryChars": 3747
+            }
+          ],
+          "gameFilesModified": false
+        }
+      }
+    ],
+    "memory_probe": {
+      "model": "qwen3.8-27b",
+      "accepted": true,
+      "outputLimited": false,
+      "historySource": "authorized_private_copy",
+      "beforeEstimatedHistoryTokens": 22721,
+      "afterEstimatedHistoryTokens": 8611,
+      "durationMs": 24819,
+      "steps": [
+        {
+          "outputBudget": 4096,
+          "finish": "stop",
+          "effectiveThinking": "off",
+          "reasoningChars": 0,
+          "usage": {
+            "input": 21181,
+            "output": 2239,
+            "cacheRead": 0,
+            "cacheWrite": 0
+          },
+          "summaryChars": 3747
+        }
+      ],
+      "gameFilesModified": false
+    }
+  },
   "steps": {
-    "targeted_forge": {
+    "完整单元测试（未跳过）": {
       "passed": true,
-      "required": 65,
-      "shared_cases": 16,
-      "copies": 4,
-      "source_scope": "Shared implementation and GameTest blobs match final source; before owner priority keyword cleanup",
-      "shared_code_blob": "a02006a178ac8a105dc2f5460c4950f965f1642a",
-      "shared_test_blob": "d42cb577f65ff4431270fbdc85036888786ec4f7"
+      "total": 2079
     },
-    "compile_common_client": {
+    "Forge 默认服务器套件": {
+      "passed": true,
+      "required": 465
+    },
+    "Fabric 默认服务器套件": {
+      "passed": true,
+      "required": 464
+    },
+    "共享套件一次启动四份副本": {
+      "passed": true,
+      "required": 73,
+      "shared_cases": 18,
+      "copies": 4
+    },
+    "中英文资源 datagenAll": {
       "passed": true
     },
-    "datagenAll": {
+    "最终真实副本与大型合成整理": {
+      "passed": true,
+      "private_files_modified": false
+    },
+    "生产 JAR 重映射、功能类与资源": {
       "passed": true
-    },
-    "expanded_units": {
-      "passed": true
-    },
-    "html_desktop_render": {
-      "passed": true,
-      "method": "Edge headless screenshot, visually inspected"
-    },
-    "legacy_candidate_rejected": {
-      "passed": true,
-      "expected_failure": true,
-      "reason": "production guard detected the old QUESTIONS priority field"
-    },
-    "frozen_source": {
-      "passed": true,
-      "commit": "fc9f1a93365862499e267c18765f5abea7750f01"
-    },
-    "full_forge": {
-      "passed": true,
-      "required": 459,
-      "source_commit": "fc9f1a93365862499e267c18765f5abea7750f01"
-    },
-    "full_fabric": {
-      "passed": true,
-      "required": 458,
-      "source_commit": "fc9f1a93365862499e267c18765f5abea7750f01"
-    },
-    "semantic_priority_policy": {
-      "passed": true,
-      "ordinary_text_keyword_promotion": false
-    },
-    "releaseJars": {
-      "passed": true
-    },
-    "production_jar_checks": {
-      "passed": true,
-      "checks": [
-        "protocol 10 embedded classes",
-        "localized resources",
-        "Forge SRG mapping",
-        "knockback decoding scale",
-        "legacy keyword priority absent",
-        "ZIP CRC"
-      ]
-    },
-    "package_contents_verified": {
-      "passed": true,
-      "files_verified": 1851,
-      "method": "Per-entry SHA256, ZIP CRC, embedded source, reports and standalone JAR copies; rechecked after final commit"
-    },
-    "distributable_source_credential_check": {
-      "passed": true,
-      "files_checked": 2367
     }
   },
   "artifacts": [
     {
       "name": "forge/numen-forge-1.20.1-0.1.5-all.jar",
-      "bytes": 7816947,
-      "sha256": "921fc5502af9cca709e4f2ed684bb49b9275835a730990bcb2c3b250fe1b4353",
+      "bytes": 7838058,
+      "sha256": "fbecc64c5ba54f92dbad7db4ad03ae8a082850bf2f884cf51ddce4d7f5aa7c20",
       "passed": true
     },
     {
       "name": "fabric/numen-fabric-1.20.1-0.1.5.jar",
-      "bytes": 7619344,
-      "sha256": "f4e27a8844717a11c3d36c3039acbc53edf58a893ee7960598e92669619e8e38",
+      "bytes": 7640598,
+      "sha256": "c14282bb430f3090deb0198d531dcd30a98079f6033d9e1d2453b927d30681e6",
       "passed": true
     }
   ],
   "candidates": [
     {
-      "name": "legacy owner priority rules",
-      "source_commit": "f010022a",
+      "name": "原共享版（用户安装的旧包）",
+      "source_commit": "27b6376a",
       "selected": false,
-      "reason": "旧关键词优先分流不符合语义判断交给模型的要求；结构测试通过仍不代表符合需求。",
-      "unit_tests": 2051,
-      "forge": 459,
-      "fabric": 458,
-      "artifacts": [
-        {
-          "name": "forge/numen-forge-1.20.1-0.1.5-all.jar",
-          "bytes": 7817181,
-          "sha256": "7a960c966858c4d57addbfb5676a9b5b3732c3816619418646dd21b15517a3bc",
-          "passed": true
-        },
-        {
-          "name": "fabric/numen-fabric-1.20.1-0.1.5.jar",
-          "bytes": 7619655,
-          "sha256": "46737e93f6ce1e7684284974f5067fda8297c6e9dba67e2c4045055ab5c87f08",
-          "passed": true
-        }
-      ]
+      "reason": "保留为行为与日志对照；含访客姓名渲染、无界摘要及跨页终态问题。"
     },
     {
-      "name": "LLM semantics with explicit owner controls",
-      "source_commit": "fc9f1a93365862499e267c18765f5abea7750f01",
+      "name": "只修 G 渲染的阶段补丁",
+      "source_commit": "84eafe10",
+      "selected": false,
+      "reason": "解决渲染，但不包括当前任务页、有界整理和最终状态补发；历史报告保留。"
+    },
+    {
+      "name": "共享分支本次完整修复",
+      "source_commit": "df5c0a55eb03a1a78924567ec68275d244ddb208",
       "selected": true,
-      "reason": "自然语言由模型理解；任务监督优先、行动审批和隐私隔离；修正后的单测、双平台全量与生产包检查均通过。",
-      "unit_tests": 2051,
-      "forge": 459,
-      "fabric": 458,
-      "artifacts": [
-        {
-          "name": "forge/numen-forge-1.20.1-0.1.5-all.jar",
-          "bytes": 7816947,
-          "sha256": "921fc5502af9cca709e4f2ed684bb49b9275835a730990bcb2c3b250fe1b4353",
-          "passed": true
-        },
-        {
-          "name": "fabric/numen-fabric-1.20.1-0.1.5.jar",
-          "bytes": 7619344,
-          "sha256": "f4e27a8844717a11c3d36c3039acbc53edf58a893ee7960598e92669619e8e38",
-          "passed": true
-        }
-      ]
+      "reason": "通过 2079 单元测试、Forge 465、Fabric 464 和共享 73 项；保留单行动循环，BT 暂停。"
     }
   ],
   "earlier_runs": [
@@ -5499,6 +6068,20 @@
       "required": 458,
       "passed": true,
       "sha256": "039a4bc0cd99669daf817870f51a3e20f5f278414d163efa1cf1a363f4f6c62d",
+      "scope": "intermediate source, not final artifact"
+    },
+    {
+      "run": "forge-full-before-terminal-sync.log",
+      "required": 464,
+      "passed": true,
+      "sha256": "2685acc1af65a0faf30e44dc4e5fa5bdbc86b11c89313c7cfacb9ed2bfc306cb",
+      "scope": "intermediate source, not final artifact"
+    },
+    {
+      "run": "fabric-full-before-terminal-sync.log",
+      "required": 463,
+      "passed": true,
+      "sha256": "42a17afc13b7940753eb458b1dccf5c6f3f6b046cb7a59fc70ddbf74f05bd6ea",
       "scope": "intermediate source, not final artifact"
     }
   ],

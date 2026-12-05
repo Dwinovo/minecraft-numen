@@ -29,17 +29,20 @@ def main():
             assert mod.testzip() is None
             features = json.loads(mod.read('numen_lan_features.json'))
             assert features['protocol'] == 10
-            for flag in ['sharedConversationHistory','ownerActionApproval','supervisionPriorityChat','scaledKnockback']:
+            for flag in ['sharedConversationHistory','ownerActionApproval','supervisionPriorityChat','scaledKnockback',
+                         'sharedGuestNameRendering','taskBoard','boundedMemorySummary','continuousThreatTracking']:
                 assert features[flag], flag
             api_name = next(n for n in mod.namelist() if n.endswith('.jar') and 'numen_api-' + loader in n)
             with zipfile.ZipFile(io.BytesIO(mod.read(api_name))) as api:
                 assert api.testzip() is None
                 for name in ['brain/SharedChatBook','brain/SharedChatReply','client/agent/SharedViews',
-                             'network/payload/SharedViewPayload','network/payload/SharedControlPayload']:
+                             'network/payload/SharedViewPayload','network/payload/SharedControlPayload',
+                             'brain/TaskPlan','client/screen/TaskBoardView']:
                     assert api.read('com/dwinovo/numen/api/' + name + '.class')[:4] == b'\xca\xfe\xba\xbe'
                 for language in ['zh_cn','en_us']:
                     lang = json.loads(api.read('assets/numen_api/lang/' + language + '.json'))
-                    for key in ['numen.sharing.approve','numen.sharing.state.AWAITING_OWNER','numen.sharing.detail.supervision_first']:
+                    for key in ['numen.sharing.approve','numen.sharing.state.AWAITING_OWNER','numen.sharing.detail.supervision_first',
+                                'numen.tasks.title','numen.tasks.phase.BODY','numen.cause.llm.output_limit']:
                         assert key in lang, (language,key)
                 policy = api.read('com/dwinovo/numen/api/agent/inbox/MessagePolicy.class')
                 assert b'QUESTIONS' not in policy
@@ -47,12 +50,19 @@ def main():
                     assert phrase.encode('utf-8') not in policy, 'legacy semantic priority heuristic in production jar'
                 model = api.read('com/dwinovo/numen/api/brain/CompanionLoop.class')
                 assert b'shared_chat.json' in model and b'yieldSharedChat' in model
+                assert b'task_plan.json' in model
+                assert b'maxOutputTokens' in api.read('com/dwinovo/numen/api/agent/loop/ModelRequest.class')
+                assert b'contextChanged' in api.read('com/dwinovo/numen/api/agent/memory/Compactor.class')
+                assert b'bubbleNameColor' in api.read('com/dwinovo/numen/api/client/screen/chat/ChatView.class')
+                assert b'reasoning_options' in api.read('com/dwinovo/numen/api/agent/llm/EndpointResolver.class')
+                assert b'chat_template_kwargs' in api.read('com/dwinovo/numen/api/agent/provider/OpenAIProvider.class')
                 assert struct.pack('>d',8000.0) in api.read('com/dwinovo/numen/api/entity/FakeClient.class')
                 if loader == 'forge':
                     for name in ['PublicChat','SharedCompanions']:
                         code = api.read('com/dwinovo/numen/api/brain/' + name + '.class')
                         assert b'm_6846_' in code and b'getPlayerList' not in code, 'development mapping in production jar'
             assert not any('/gametest/' in name for name in mod.namelist())
+            assert not any(name.endswith('/bt.lua') for name in mod.namelist()), 'paused BT experiment leaked into stable release'
         artifacts.append({'name': loader + '/' + filename,'bytes':len(data),'sha256':sha(data),'passed':True})
     EVIDENCE.mkdir(parents=True, exist_ok=True)
     (EVIDENCE / 'artifacts.json').write_text(json.dumps(artifacts,indent=2),encoding='utf-8')

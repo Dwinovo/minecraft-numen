@@ -23,14 +23,16 @@ def main():
         assert all(features.get(flag) for flag in ('publicChatSwitch', 'sharedSpeech', 'selectableLocalVoices',
                                                    'scaledKnockback', 'scrollableCompanionEditor',
                                                    'prioritizedMessages', 'resumableGoals', 'sharedConversationHistory',
-                                                   'ownerActionApproval', 'supervisionPriorityChat'))
+                                                   'ownerActionApproval', 'supervisionPriorityChat', 'sharedGuestNameRendering',
+                                                   'taskBoard', 'boundedMemorySummary', 'continuousThreatTracking'))
         assert features['protocol'] == 10
         embedded = next(n for n in z.namelist() if n.endswith('.jar') and 'numen_api-forge' in n)
         api = z.read(embedded)
     with zipfile.ZipFile(io.BytesIO(api)) as z:
         assert 'com/dwinovo/numen/api/brain/PublicChat.class' in z.namelist()
         for name in ['brain/SharedChatBook', 'brain/SharedChatReply', 'client/agent/SharedViews',
-                     'network/payload/SharedViewPayload', 'network/payload/SharedControlPayload']:
+                     'network/payload/SharedViewPayload', 'network/payload/SharedControlPayload',
+                     'brain/TaskPlan', 'client/screen/TaskBoardView']:
             assert 'com/dwinovo/numen/api/' + name + '.class' in z.namelist()
         assert 'com/dwinovo/numen/api/client/voice/SharedSpeech.class' in z.namelist()
         language = json.loads(z.read('assets/numen_api/lang/zh_cn.json'))

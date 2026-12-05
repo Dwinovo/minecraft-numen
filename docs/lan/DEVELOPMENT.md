@@ -64,3 +64,11 @@ python tools/shared_verification_report.py
 报告从当前 JUnit XML 和 `build/shared-verification` 中的日志快照读取结果；不要把旧日志冒充当前源码结果。`probe_shared_chat.py` 可用 `--config` 指定已有服务器库、`--profile` 指定单个 OpenAI 兼容档案、`--out` 指定结果文件，进行六个真实语义样例测试，会消耗模型调用额度。它不打印或复制 Key，不修改游戏配置；这不是两位真实玩家的完整联机测试。
 
 版本化打包脚本为 `minecraft-numen/tools/package_numen_lan.py`；原 `Numen-voice/tools/package_numen_lan.py` 是兼容入口。生成报告后，先把 `minecraft-numen/docs/shared-verification.html` 和 `shared-verification-results.json` 复制到 `Numen-voice/docs`，再用语音工具的 `build.py --pack` 更新文档和独立 ZIP，再运行联机打包脚本，最后执行 `python tools/verify_release.py --packages` 校验生产 JAR、ZIP 每项 SHA256、源码与发布清单。
+
+## 有界整理的模型探针
+
+`./gradlew.bat --no-daemon :agent:compactionProbe` 使用实际的整理与 HTTP 代码，默认生成合成任务历史。需要显式设置环境变量 `NUMEN_MEMORY_OUT`（全新、位于忽略的 build 目录）、`NUMEN_BENCH_PROVIDER`、`NUMEN_BENCH_BASE_URL`、`NUMEN_BENCH_MODEL`、`NUMEN_BENCH_API_KEY`。`NUMEN_MEMORY_COMPAT` 可传模型档案中相同的兼容声明 JSON。不要把 Key 放进命令记录、源码或报告。
+
+只有明确获得历史所有者对目的接口的授权后，才设置 `NUMEN_MEMORY_LOG` 为真实 `chat.jsonl`；探针复制日志后整理副本，不写源存档。`result.json` 只记录预算、结束原因、用量、耗时和体量；`private-context.jsonl` 与 `private-summary.txt` 包含原文，留在本地，不打包或提交 Git。每种策略一次调用，保留失败；不要重试到成功后只记录成功。
+
+本次对比了继承自动思考、厂家顶层开关、自托管模板开关，以及旧段提示修正。实际 BUPT 接口采用模板写法；没有将同样开关自动发给所有未知模型。成功缩短不等于语义完全正确，需检查目标/约束保留、近期原文、模型推断是否越过旧段范围。默认 GameTest 使用脚本模型，不把它当作真实模型任务性能测试。

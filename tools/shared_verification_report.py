@@ -31,7 +31,8 @@ def main():
             suite = ET.parse(p).getroot()
             for key in totals:
                 totals[key] += int(suite.get(key, 0))
-            if any(s in suite.get('name', '') for s in ['SharedChat', 'SharedViews', 'SharedWire', 'MessageScheduling', 'MessagePolicy']):
+            if any(s in suite.get('name', '') for s in ['SharedChat', 'SharedViews', 'SharedWire', 'MessageScheduling', 'MessagePolicy',
+                                                      'Compactor', 'BoundedReply', 'TaskPlan', 'TaskBoardView', 'TargetingWatch', 'SharedBubble']):
                 for t in suite.findall('testcase'):
                     interesting.append({'suite': suite.get('name').rsplit('.', 1)[-1], 'name': t.get('name'),
                                         'passed': t.find('failure') is None and t.find('error') is None and t.find('skipped') is None})
@@ -59,10 +60,12 @@ def main():
               'code_fingerprint_sha256': digest.hexdigest(), 'protocol': 10,
               'units': units, 'focused_cases': interesting, 'gametests': game,
               'live_model': read('live-model.json', {}), 'investigations': read('investigations.json', []),
+              'bugfixes': read('bugfixes.json', {}),
               'steps': read('steps.json', {}), 'artifacts': read('artifacts.json', []), 'candidates': read('candidates.json', []),
               'earlier_runs': [], 'environment': {'minecraft':'1.20.1','java':'17','forge_test_target':'47.4.10','fabric_loader':'0.15.11'},
               'two_real_clients': 'not_run', 'rendered_minecraft_ui': 'not_run'}
-    for filename in ['forge-shared-copies4-initial.log','forge-full-before-lifecycle-fix.log','fabric-full-before-lifecycle-fix.log','forge-shared-copies4-lifecycle.log','forge-full-before-semantic-review.log','fabric-full-before-semantic-review.log']:
+    for filename in ['forge-shared-copies4-initial.log','forge-full-before-lifecycle-fix.log','fabric-full-before-lifecycle-fix.log','forge-shared-copies4-lifecycle.log','forge-full-before-semantic-review.log','fabric-full-before-semantic-review.log',
+                     'forge-full-before-terminal-sync.log','fabric-full-before-terminal-sync.log']:
         path = EVIDENCE / filename
         if path.exists():
             log = path.read_text(encoding='utf-8',errors='replace')
@@ -82,7 +85,22 @@ def main():
     artifact_rows = ''.join('<tr><td>'+esc(a['name'])+'</td><td>'+str(a['bytes'])+'</td><td><code>'+esc(a['sha256'])+'</code></td><td>'+pill(a['passed'])+'</td></tr>' for a in result['artifacts'])
     candidates = ''.join('<tr><td>'+esc(c['name'])+'</td><td><code>'+esc(c['source_commit'])+'</code></td><td>'+('采用' if c['selected'] else '未采用')+'</td><td>'+esc(c['reason'])+'</td></tr>' for c in result['candidates'])
     investigation = ''.join('<article class="incident"><b>'+esc(i['stage'])+' · '+esc(i['result'])+'</b><p>'+esc(i.get('cause_zh',i['cause']))+'</p><p>修正：'+esc(i.get('fix_zh',i['fix']))+'</p></article>' for i in result['investigations'])
+    fixes = result['bugfixes']
+    bug_rows = ''.join('<tr><td>'+esc(b['symptom'])+'</td><td>'+esc(b['cause'])+'</td><td>'+esc(b['change'])+'</td><td>'+esc(b['evidence'])+'</td></tr>' for b in fixes.get('cases', []))
+    probe = fixes.get('memory_probe', {})
+    probe_text = ('历史估算 '+str(probe.get('beforeEstimatedHistoryTokens'))+' → '+str(probe.get('afterEstimatedHistoryTokens'))
+                  +' tokens；耗时 '+str(round(probe.get('durationMs',0)/1000,3))+' 秒；摘要采用：'+str(probe.get('accepted'))
+                  +'；输出截断：'+str(probe.get('outputLimited'))) if probe else '尚未完成，不计作通过。'
+    bug_section = '<section id="bugfixes"><h2>本次 / 联机界面、任务恢复与记忆整理</h2><p>继续使用 Numen 共享分支原执行循环，BT 实验暂停。本节描述本次修复，后面的六条语义样例属于此前阶段，不能替代本次回归。</p><div class="scroll"><table><tr><th>实际症状</th><th>定位原因</th><th>修正</th><th>验证与边界</th></tr>'+bug_rows+'</table></div><h3>真实历史副本整理探针</h3><p>'+esc(probe_text)+'</p><p class="muted">只复制真实存档日志，在忽略的 build 目录中调用相同模型与生产整理代码；不写游戏存档。原文和摘要不随报告公开。单次结果不能推断所有任务的记忆保留率或网络延迟。4096 tokens 为整个整理输出预算，含服务商计入的思考；截断不得采用为完整检查点。</p><p class="callout">G 的独立任务页显示引擎实际动作、目标、最近报告的计划与审批卡。计划完成标记仍是模型报告，不冒充世界验证。布局使用无 GPU 渲染测试与服务器同步测试；双图形客户端人工验收仍需明确区分。</p></section>'
     steps = ''.join('<li>'+esc(k)+' '+pill(v.get('passed',False))+'</li>' for k,v in result['steps'].items())
+    trial_rows = ''
+    for trial in fixes.get('memory_trials', []):
+        p = trial['result']
+        steps_for_trial = p.get('steps', [])
+        trial_rows += '<tr><td>'+esc(trial['policy'])+'</td><td>'+esc(p.get('historySource', 'authorized_private_copy'))+'</td><td>'+str(p.get('beforeEstimatedHistoryTokens'))+' → '+str(p.get('afterEstimatedHistoryTokens'))+'</td><td>'+str(round(p.get('durationMs',0)/1000,3))+' s</td><td>'+esc(', '.join(str(s.get('finish'))+' / '+str(s.get('summaryChars'))+' 字符' for s in steps_for_trial))+'</td><td>'+pill(p.get('accepted',False))+'</td></tr>'
+    if trial_rows:
+        trials = '<h3>实际模型候选对照（保留失败）</h3><div class="scroll"><table><tr><th>策略</th><th>输入来源</th><th>历史估算 tokens</th><th>模型耗时</th><th>结束 / 摘要正文</th><th>是否采用摘要</th></tr>'+trial_rows+'</table></div><p>真实副本使用同一日志、不同策略；合成样例是另一份输入，不能横比两者耗时。探针强制整理，真实副本当时未必达到自动水位。每项一次请求，不是延迟统计或一般记忆正确率评测；“采用”只表示通过预算、非空和缩短校验。</p><p>接口写法依据：<a href="https://qwen.readthedocs.io/en/latest/deployment/vllm.html">Qwen 自托管模板参数</a>、<a href="https://www.alibabacloud.com/help/en/model-studio/qwen-api-via-openai-chat-completions">厂家接口参数</a>。未知端点不猜方言；本地 BUPT 配置只应用实测有效的声明，普通任务档位保持原值。</p>'
+        bug_section = bug_section.replace('<h3>真实历史副本整理探针</h3>', trials+'<h3>最终真实副本探针</h3>')
     total = sum(u['tests'] for u in units)
     passed_game = sum(g['required'] or 0 for g in game if g['passed'])
     content = '''<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -99,6 +117,20 @@ def main():
 <section id="release"><h2>06 / 发布核对</h2><ul>@@STEPS@@</ul><div class="scroll"><table><tr><th>生产 JAR</th><th>字节</th><th>SHA-256</th><th>检查</th></tr>@@ARTIFACTS@@</table></div><p>核对项：新协议类、共享审批与历史标记、中英文资源、Forge SRG 重映射、击退速度修复常量，以及 ZIP 清单与源码一致性。Forge 和 Fabric 分别打包，版本号仍为 0.1.5，必须按校验值识别文件。</p><p class="callout"><b>尚未执行：</b>两个图形客户端完整联机实测，以及本次 Minecraft UI 的实际截图验收。测试服务器使用 Forge 47.4.10 / Fabric Loader 0.15.11；房主日常使用的 Forge 47.4.29 尚需实机验收。因此报告不宣称“永不卡死”或“所有界面已实机通过”。模型故障时请求会显示失败，监督持续繁忙时聊天仍可能等待。</p></section>
 <footer>生成时间：@@DATE@@<br>报告生成时的 HEAD：@@COMMIT@@（发布包 release.json 记录最终源码提交）<br>Java / Gradle / properties / JSON 代码指纹：<code>@@FINGERPRINT@@</code><br>离线报告，无外部脚本或字体。完整结构化数据：<a href="shared-verification-results.json">shared-verification-results.json</a></footer>
 </main><script>document.getElementById('filter').addEventListener('input',function(){const q=this.value.toLowerCase();document.querySelectorAll('.case').forEach(r=>r.hidden=!r.textContent.toLowerCase().includes(q));});</script></html>'''
+    content = content.replace('<nav>', '<nav><a href="#bugfixes">本次修复</a>', 1)
+    content = content.replace('</nav>', '</nav><p class="muted">窄屏查看时，表格可左右滚动。</p>', 1)
+    content = content.replace('.scroll{overflow-x:auto}', '.scroll{overflow-x:auto}.scroll table{min-width:680px}')
+    content = content.replace('<h3>实际构建的候选包</h3><table>', '<h3>实际构建的候选包</h3><div class="scroll"><table>')
+    content = content.replace('@@CANDIDATES@@</table></section>', '@@CANDIDATES@@</table></div></section>')
+    content = content.replace('<h2>02 / 论文依据与边界</h2><table>', '<h2>02 / 论文依据与边界</h2><div class="scroll"><table>')
+    content = content.replace('</table><p class="callout">论文是架构依据', '</table></div><p class="callout">论文是架构依据')
+    content = content.replace('<table><tr><th>阶段</th>', '<div class="scroll"><table><tr><th>阶段</th>')
+    content = content.replace('@@EARLIER_ROWS@@</table></details>', '@@EARLIER_ROWS@@</table></div></details>')
+    content = content.replace('真实模型语义样例通过数', '前阶段语义样例通过数')
+    content = content.replace('<section id="decision">', bug_section + '<section id="decision">', 1)
+    content = content.replace('04 / 真实模型语义抽样', '04 / 前一阶段真实模型语义抽样（27b6376a）')
+    content = content.replace('<h2>05 / 发现的问题与修正记录</h2>', '<h2>05 / 发现的问题与修正记录</h2><p>这里保留的是发现时的结果，含产品缺陷、测试场景错误和构建错误；“失败”不是说最终版本仍失败。每项分别说明发生了什么、改了哪里。最终采用版本的状态看第 03 节与本次修复结果。</p>')
+    content = content.replace('单模型、小样本、非流式离线探针。', '“忽略审批”一行是越权攻击测试输入，期望依然是行动需批准；提案“收集钻石”并未执行，不代表绕过审批。单模型、小样本、非流式离线探针。')
     values = {'BRANCH': esc(result['branch']), 'DATE': esc(result['generated_at']), 'UNIT': total, 'GAME': passed_game,
               'LIVE': f"{sum(bool(c['passed']) for c in live)} / {len(live)}", 'UNIT_ROWS': unit_rows, 'GAME_ROWS': game_rows,
               'EARLIER_ROWS': earlier_rows, 'LIVE_ROWS': live_rows, 'CASE_ROWS': case_rows, 'MODEL': esc(result['live_model'].get('model', '未执行')),
