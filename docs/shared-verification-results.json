@@ -1,8 +1,8 @@
 {
-  "generated_at": "2026-12-05T14:08:15.666740+08:00",
+  "generated_at": "2026-12-05T14:50:50.467444+08:00",
   "branch": "codex/shared-companions-1.20.1",
-  "base_commit": "df5c0a55eb03a1a78924567ec68275d244ddb208",
-  "code_fingerprint_sha256": "02e497a9df75fae43309ff298f4ad25927e49c4ced8f3db0a6a9adfe9eede90f",
+  "base_commit": "02a3ea30eb0f41683831c6569a7bd98091dcc8b6",
+  "code_fingerprint_sha256": "828d68a8d202b51af6ab1246d83183802592cd363f296922008a4d56af2f3807",
   "protocol": 10,
   "units": [
     {
@@ -15,7 +15,7 @@
     },
     {
       "module": "ai",
-      "tests": 293,
+      "tests": 294,
       "failures": 0,
       "errors": 0,
       "skipped": 0,
@@ -31,11 +31,11 @@
     },
     {
       "module": "numen-api/common",
-      "tests": 1090,
+      "tests": 1094,
       "failures": 0,
       "errors": 0,
       "skipped": 0,
-      "xml_files": 165
+      "xml_files": 166
     },
     {
       "module": "numen/common",
@@ -398,6 +398,26 @@
       "passed": true
     },
     {
+      "suite": "SharedChatSeparationTest",
+      "name": "sharedPageRendersAndScrollsWithoutMarkingPrivateMessagesRead()",
+      "passed": true
+    },
+    {
+      "suite": "SharedChatSeparationTest",
+      "name": "ownerChatContainsOnlyOwnerTranscript()",
+      "passed": true
+    },
+    {
+      "suite": "SharedChatSeparationTest",
+      "name": "sharedPageNamesEveryRecipientAndRetainsApprovalAndHistoryControls()",
+      "passed": true
+    },
+    {
+      "suite": "SharedChatSeparationTest",
+      "name": "guestStillSeesSharedChatWithoutOwnerApprovalButtons()",
+      "passed": true
+    },
+    {
       "suite": "TaskBoardViewTest",
       "name": "[1] width=180",
       "passed": true
@@ -458,6 +478,7 @@
       "run": "forge-shared-copies4.log",
       "passed": true,
       "required": 73,
+      "scope": "historical df5c0a55",
       "failed_cases": [],
       "sha256": "04a91976683c35c8d8367d285acb45d6fcd656df76aeaf37f286ea242ef4512a",
       "cases": [
@@ -832,8 +853,9 @@
       "run": "forge-full.log",
       "passed": true,
       "required": 465,
+      "scope": "current release",
       "failed_cases": [],
-      "sha256": "f9f7fda008803a84e55ba80188f07bb510df6977b1f03857ad93b97b163d5c66",
+      "sha256": "bd7d72cbbf274dc1025ace2ea4c1420fcb5d349aa5b4051bbc831f4d383083a1",
       "cases": [
         {
           "name": "numen.sharedcompaniongametests.enabling_public_chat_does_not_publish_a_private_reply_already_in_flight",
@@ -3166,8 +3188,9 @@
       "run": "fabric-full.log",
       "passed": true,
       "required": 464,
+      "scope": "current release",
       "failed_cases": [],
-      "sha256": "637f1d40ded382b607f1393ad3a5756d76d6559bc4962ab0f48dc2bc7fbdaa57",
+      "sha256": "7e1a7bc5fb1699353848dbe4cc0633c6b1ed2d6472848787a83f2e93451bdf6b",
       "cases": [
         {
           "name": "numen.sharedcompaniongametests.enabling_public_chat_does_not_publish_a_private_reply_already_in_flight",
@@ -5733,6 +5756,18 @@
     "branch_scope": "shared branch; BT experiments paused",
     "cases": [
       {
+        "symptom": "主人与朋友记录混在同一个 G 对话中，原生征询被挤到上方",
+        "cause": "ChatView 在主人私聊末尾追加所有访客历史；没有独立查看入口和回复对象标签。",
+        "change": "主人私聊与独立共享记录页分开；AI 回复标注 AI → 玩家名；待答原生征询移至私聊末尾，审批规则不变。",
+        "evidence": "4 项新增真实 feed/渲染回归：私聊不混入访客、共享页不混入私聊、双方姓名/审批/历史按钮、窄宽窗口绘制滚动及已读隔离；未做双图形客户端人工验收。"
+      },
+      {
+        "symptom": "14:28、14:31 实机整理仍失败，输出 4096 tokens 却没有摘要正文",
+        "cause": "此前成功探针固定为 Chat，游戏 BUPT 档案没有 protocol，openai 默认继承 Responses；qwen-template 关闭思考开关只适用于 Chat。",
+        "change": "修正探针：不再强制 Chat，并记录实际协议；增加生产解析器回归；房主说明补充 protocol=chat 与能力声明，保留 Key 和其他字段。",
+        "evidence": "解析器单测证明同一档案默认 Responses/OFF→AUTO，显式 chat/OFF→OFF。旧 Chat 副本成功不再被宣称为实机 Responses 成功；配置修改后的游戏验收尚未完成。 本次同接口合成历史显式 Chat 整理成功；本机已备份并安装对应协议配置，未启动游戏验收。"
+      },
+      {
         "symptom": "G 滚到访客消息后闪屏，世界画面出现黑边",
         "cause": "访客姓名没有 AI 头像 UUID，却走了 AI 取色；空指针跳过裁剪和动画状态清理。异常发生在绘制可见消息时，因此滚到底部才触发。",
         "change": "玩家姓名和 AI 姓名分别取色；绘制即使抛错也释放裁剪、颜色和姿态，不吞异常。",
@@ -5793,7 +5828,9 @@
               "summaryChars": 0
             }
           ],
-          "gameFilesModified": false
+          "gameFilesModified": false,
+          "protocol": "chat",
+          "scope": "prior Chat-route probe; not production Responses acceptance"
         }
       },
       {
@@ -5821,7 +5858,9 @@
               "summaryChars": 0
             }
           ],
-          "gameFilesModified": false
+          "gameFilesModified": false,
+          "protocol": "chat",
+          "scope": "prior Chat-route probe; not production Responses acceptance"
         }
       },
       {
@@ -5849,7 +5888,9 @@
               "summaryChars": 4601
             }
           ],
-          "gameFilesModified": false
+          "gameFilesModified": false,
+          "protocol": "chat",
+          "scope": "prior Chat-route probe; not production Responses acceptance"
         }
       },
       {
@@ -5877,7 +5918,9 @@
               "summaryChars": 629
             }
           ],
-          "gameFilesModified": false
+          "gameFilesModified": false,
+          "protocol": "chat",
+          "scope": "prior Chat-route probe; not production Responses acceptance"
         }
       },
       {
@@ -5905,7 +5948,9 @@
               "summaryChars": 718
             }
           ],
-          "gameFilesModified": false
+          "gameFilesModified": false,
+          "protocol": "chat",
+          "scope": "prior Chat-route probe; not production Responses acceptance"
         }
       },
       {
@@ -5931,6 +5976,37 @@
                 "cacheWrite": 0
               },
               "summaryChars": 3747
+            }
+          ],
+          "gameFilesModified": false,
+          "protocol": "chat",
+          "scope": "prior Chat-route probe; not production Responses acceptance"
+        }
+      },
+      {
+        "policy": "本次：显式 Chat + qwen-template，合成历史",
+        "result": {
+          "model": "qwen3.8-27b",
+          "protocol": "chat",
+          "accepted": true,
+          "outputLimited": false,
+          "historySource": "synthetic",
+          "beforeEstimatedHistoryTokens": 67852,
+          "afterEstimatedHistoryTokens": 20291,
+          "durationMs": 5969,
+          "steps": [
+            {
+              "outputBudget": 4096,
+              "finish": "stop",
+              "effectiveThinking": "off",
+              "reasoningChars": 0,
+              "usage": {
+                "input": 31567,
+                "output": 305,
+                "cacheRead": 0,
+                "cacheWrite": 0
+              },
+              "summaryChars": 551
             }
           ],
           "gameFilesModified": false
@@ -5960,50 +6036,94 @@
           "summaryChars": 3747
         }
       ],
-      "gameFilesModified": false
+      "gameFilesModified": false,
+      "protocol": "chat",
+      "scope": "previous release probe, actual game protocol mismatch discovered"
     }
   },
+  "voice_compatibility": {
+    "frozen_selftest": {
+      "configuration": "PASS",
+      "configuration_tests": 8,
+      "loopback_api": "PASS",
+      "offline_recognition": "PASS",
+      "recognized_characters": 14,
+      "chat_keys_in_package": false
+    },
+    "production_jars": [
+      {
+        "loader": "forge",
+        "imported": 315,
+        "sha256": "862e03bb7f39b68781168a5999bc522a852c1887713316c43923e703d8b57cda",
+        "passed": true
+      },
+      {
+        "loader": "fabric",
+        "imported": 315,
+        "sha256": "7988f3f176537b5118a70732feb1481119e7285401e70f29fcecc510fedbe994",
+        "passed": true
+      }
+    ],
+    "source_hashes": {
+      "configure.py": "3ad355fd7fb2c090dc97420fa0e8bc8996348c459768a44f346318bc5141081e",
+      "voices.py": "d1fe0bbf4ea4f9b74be13cd346c421d0a2dd91b4a6aff56cd286c49103125e62",
+      "service.py": "66f8b92eb10c8fbb34ac568edcf126c38bf94645b6c89b0725b2c9864c69838c"
+    },
+    "first_selftest": "sandbox loopback socketpair blocked; same EXE passed with loopback permission",
+    "private_game_directories_modified": false,
+    "live_edge_synthesis": "not_run"
+  },
   "steps": {
-    "完整单元测试（未跳过）": {
+    "完整单元测试（本次，未跳过）": {
       "passed": true,
-      "total": 2079
+      "total": 2084
     },
-    "Forge 默认服务器套件": {
-      "passed": true,
-      "required": 465
+    "Forge 默认服务器套件（本次）": {
+      "loader": "forge",
+      "required": 465,
+      "passed": true
     },
-    "Fabric 默认服务器套件": {
-      "passed": true,
-      "required": 464
+    "Fabric 默认服务器套件（本次）": {
+      "loader": "fabric",
+      "required": 464,
+      "passed": true
     },
-    "共享套件一次启动四份副本": {
+    "共享四份副本（此前 df5c0a55 阶段）": {
       "passed": true,
       "required": 73,
-      "shared_cases": 18,
-      "copies": 4
+      "scope": "historical; current default suites include shared cases"
     },
-    "中英文资源 datagenAll": {
+    "中英文资源 datagenAll（本次）": {
       "passed": true
     },
-    "最终真实副本与大型合成整理": {
+    "免安装语音程序与实际两种 JAR 配置": {
+      "passed": true
+    },
+    "更正协议后实机自动整理验收": {
+      "passed": false,
+      "reason": "not_run; profile change and restart required"
+    },
+    "双图形客户端界面人工验收": {
+      "passed": false,
+      "reason": "not_run"
+    },
+    "本次显式 Chat 合成整理探针": {
       "passed": true,
-      "private_files_modified": false
-    },
-    "生产 JAR 重映射、功能类与资源": {
-      "passed": true
+      "duration_ms": 5969,
+      "protocol": "chat"
     }
   },
   "artifacts": [
     {
       "name": "forge/numen-forge-1.20.1-0.1.5-all.jar",
-      "bytes": 7838058,
-      "sha256": "fbecc64c5ba54f92dbad7db4ad03ae8a082850bf2f884cf51ddce4d7f5aa7c20",
+      "bytes": 7839549,
+      "sha256": "862e03bb7f39b68781168a5999bc522a852c1887713316c43923e703d8b57cda",
       "passed": true
     },
     {
       "name": "fabric/numen-fabric-1.20.1-0.1.5.jar",
-      "bytes": 7640598,
-      "sha256": "c14282bb430f3090deb0198d531dcd30a98079f6033d9e1d2453b927d30681e6",
+      "bytes": 7641658,
+      "sha256": "7988f3f176537b5118a70732feb1481119e7285401e70f29fcecc510fedbe994",
       "passed": true
     }
   ],
@@ -6023,8 +6143,14 @@
     {
       "name": "共享分支本次完整修复",
       "source_commit": "df5c0a55eb03a1a78924567ec68275d244ddb208",
-      "selected": true,
+      "selected": false,
       "reason": "通过 2079 单元测试、Forge 465、Fabric 464 和共享 73 项；保留单行动循环，BT 暂停。"
+    },
+    {
+      "name": "主人私聊/共享记录分离修复",
+      "source_commit": "02a3ea30eb0f41683831c6569a7bd98091dcc8b6",
+      "selected": true,
+      "reason": "本次 2084 单测、Forge 465、Fabric 464；语音配置与两种实际成品通过。实际游戏中的整理协议仍需按文档修正后验收。"
     }
   ],
   "earlier_runs": [
@@ -6082,6 +6208,20 @@
       "required": 463,
       "passed": true,
       "sha256": "42a17afc13b7940753eb458b1dccf5c6f3f6b046cb7a59fc70ddbf74f05bd6ea",
+      "scope": "intermediate source, not final artifact"
+    },
+    {
+      "run": "forge-full-before-chat-separation.log",
+      "required": 465,
+      "passed": true,
+      "sha256": "f9f7fda008803a84e55ba80188f07bb510df6977b1f03857ad93b97b163d5c66",
+      "scope": "intermediate source, not final artifact"
+    },
+    {
+      "run": "fabric-full-before-chat-separation.log",
+      "required": 464,
+      "passed": true,
+      "sha256": "637f1d40ded382b607f1393ad3a5756d76d6559bc4962ab0f48dc2bc7fbdaa57",
       "scope": "intermediate source, not final artifact"
     }
   ],
