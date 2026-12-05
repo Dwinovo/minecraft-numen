@@ -55,6 +55,11 @@ public final class OpenAIProvider implements LlmProvider {
                 if (wire.kind() == ThinkingPlan.Wire.Kind.EFFORT) body.addProperty("reasoning_effort", wire.effort());
             }
             case QWEN -> body.addProperty("enable_thinking", !off);
+            case QWEN_TEMPLATE -> {
+                JsonObject template = new JsonObject();
+                template.addProperty("enable_thinking", !off);
+                body.add("chat_template_kwargs", template);
+            }
             case OPENROUTER -> {
                 if (wire.effort() == null) return;
                 JsonObject r = new JsonObject();

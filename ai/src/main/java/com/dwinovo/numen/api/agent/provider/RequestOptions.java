@@ -19,6 +19,11 @@ public record RequestOptions(Double temperature, int maxTokens, ThinkingLevel th
         return new RequestOptions(temperature, maxTokens, thinking);
     }
 
+    /** 单次请求的思考档位;仍由 ThinkingPlan 校验端点能力。 */
+    public RequestOptions withThinking(ThinkingLevel thinking) {
+        return new RequestOptions(temperature, maxTokens, thinking);
+    }
+
     /** 这个型号上真正要发的温度;型号不收温度就是 null。 */
     public Double temperatureFor(ModelSpec model) {
         return model.temperature() ? temperature : null;

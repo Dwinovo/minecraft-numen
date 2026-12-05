@@ -15,7 +15,7 @@ import java.util.Map;
 /**
  * 档案 + 目录 → {@link LlmEndpoint}:全仓唯一做这件事的地方。每个字段取值的优先级也只在这里:
  * 玩家在档案里填的 &gt; 目录里的(目录内部的来源优先级见 {@link Catalog})。
- * 不合并、不猜:目录里查不到的型号就是"不知道能力",只给自动思考、64k 窗口。
+ * 不合并、不猜:目录里查不到且档案未显式声明的型号就是"不知道能力",只给自动思考、64k 窗口。
  */
 public final class EndpointResolver {
 
@@ -42,6 +42,10 @@ public final class EndpointResolver {
         String baseUrl = firstNonBlank(p.baseUrl(), info == null ? null : info.baseUrl(),
                 vendor == null ? null : vendor.baseUrl());
         ThinkingTable thinking = info == null ? ThinkingTable.AUTO_ONLY : info.thinking();
+        // 自定义型号由档案显式声明能力;复用目录的结构,不从型号名称猜。
+        if (p.compat() != null && p.compat().has("reasoning_options")) {
+            thinking = ThinkingTable.parse(true, p.compat().getAsJsonArray("reasoning_options"), thinking.maxOutput());
+        }
         int ctx = p.ctx() > 0 ? p.ctx()
                 : info != null && info.contextWindow() > 0 ? info.contextWindow() : DEFAULT_CTX;
 

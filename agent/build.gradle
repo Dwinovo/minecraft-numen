@@ -60,6 +60,14 @@ test {
     useJUnitPlatform()
 }
 
+tasks.register('compactionProbe', JavaExec) {
+    group = 'verification'
+    description = 'Opt-in model check of memory compaction on an ignored copy of a game log'
+    dependsOn testClasses
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.dwinovo.numen.api.agent.memory.CompactionProbe'
+}
+
 publishing {
     publications {
         register('mavenJava', MavenPublication) {

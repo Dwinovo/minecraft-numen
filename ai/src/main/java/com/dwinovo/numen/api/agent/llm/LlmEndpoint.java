@@ -89,9 +89,16 @@ public record LlmEndpoint(String providerId, String baseUrl, Map<String, String>
      * @param inputTokens 这次请求的输入(历史、系统提示、工具表)按 {@link CompactSplit} 那把尺估的量
      */
     public RequestOptions optionsFor(int inputTokens) {
+        return optionsFor(inputTokens, 0);
+    }
+
+    /** A request budget can only tighten the player/model/window limit. */
+    public RequestOptions optionsFor(int inputTokens, int requestLimit) {
+        if (requestLimit < 0) throw new IllegalArgumentException("negative output budget");
         int desired = options.maxTokens() > 0 ? options.maxTokens() : model.thinking().maxOutput();
+        if (requestLimit > 0) desired = desired > 0 ? Math.min(desired, requestLimit) : requestLimit;
         if (desired <= 0 || contextWindow <= 0) {
-            return options;
+            return desired > 0 ? options.withMaxTokens(desired) : options;
         }
         long room = (long) contextWindow - inputTokens - OUTPUT_SAFETY_TOKENS;
         return options.withMaxTokens((int) Math.min(desired, Math.max(1, room)));

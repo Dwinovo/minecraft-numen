@@ -84,7 +84,7 @@ public final class ThinkingPlan {
                 }
             }
             // 只有开关:选再高的档,发出去的也只是"打开"
-            case ZAI, QWEN -> {
+            case ZAI, QWEN, QWEN_TEMPLATE -> {
                 offIfOffable(table, steps);
                 steps.add(new Step(ThinkingLevel.MEDIUM, new Wire(Wire.Kind.ON, null, 0)));
             }

@@ -71,7 +71,7 @@ public final class LlmMind implements Mind {
                         if (!cancel.isCancelled()) {
                             onDelta.accept(new ModelPort.Delta(delta.content(), delta.reasoning()));
                         }
-                    });
+                    }, request.maxOutputTokens(), request.thinking());
         } catch (RuntimeException ex) {
             result = CompletableFuture.failedFuture(ex);
         }
@@ -89,7 +89,11 @@ public final class LlmMind implements Mind {
             if (key != null && key.source() == Keys.Source.SERVER && res.usage() != null) {
                 quota.charge(owner, res.usage().fresh());
             }
-            onDone.accept(new ModelOutcome.Answered(res.turn(), res.usage()));
+            if (request.maxOutputTokens() > 0 && res.outputLimited()) {
+                onDone.accept(new ModelOutcome.Failed(Cause.of(Cause.OUTPUT_LIMIT)));
+            } else {
+                onDone.accept(new ModelOutcome.Answered(res.turn(), res.usage()));
+            }
         });
     }
 

@@ -531,8 +531,7 @@ void afterRun(Run r, RunEnd end) {
 - 压缩提示、摘要提取、切分收进 `Compactor`;切分仍用 `CompactSplit` 这把唯一的尺。
 - **做法照 pi 的压缩**:触发线是 窗口 − 预留(预留缺省 16384),近段原文预算缺省 20000;两个数在模型档案里各有一项可选的覆盖
   (不填用缺省)。判据是**最近一条回复的实测用量**(没带用量就估算),**每条回复只问一次**,压缩之后旧回复的用量不再触发。
-- **摘要请求不设固定输出上限**:输出多长由服务商层按这次请求剩下的窗口定(`LlmEndpoint.optionsFor`:玩家设的或型号的输出上限,
-  收到 窗口 − 请求输入的估计 − 4096),普通一轮与摘要共用。
+- **摘要有独立输出预算**：每次整理共 4096 token；需要历史与进行中回合两份摘要时均分。请求预算只收紧玩家、型号和窗口已有上限，不修改普通行动回合的输出设置。摘要优先保存当前未完成目标、约束、关键坐标与恢复条件，过时目标与重复日志归入原文存档。上一份大摘要即使只追加了回合前缀也重新压缩，不直接拼回去。服务商报告达到输出上限、答案超预算或自动压缩没有缩短有效上下文时，保留旧历史并报告失败；原始 JSONL 一直留存。
 - **摘要请求只有一条 user 消息**:要摘要的历史写成文字(`ConversationText`:`[User]`/`[Assistant]`/`[Assistant tool calls]`/
   `[Tool result]`,工具结果截 2000 字,不含思考)包在 `<conversation>` 里,有上一份摘要再给 `<previous-summary>`,最后是指令;
   系统提示只说"写摘要,别接着对话往下说"。三份提示词(首次、在旧摘要之上更新、被切开那一轮的前缀)与 pi 同构。
@@ -819,3 +818,9 @@ sealed interface LoopEvent {
 改进证据以 `docs/shared-verification.html` 为准。该选择优先满足不抢任务、不绕审批和可见队列，不声称在所有模型或场景下最快。
 
 共享访客的语义判断全部由无工具 LLM 咨询完成。房主的消息也不再按疑问句或“先过来”等开头猜测优先级；普通消息保留原文供模型理解。停止按钮、斜杠控制及文档列出的完整控制口令是确定性的命令别名，不是闲聊/行动的关键词分类器。
+
+### 摘要请求的思考控制
+
+整理请求显式选择 `ThinkingLevel.OFF`，由已有 `ThinkingPlan` 核对是否支持；普通任务和共享短聊不覆盖玩家档位。未知型号不擅自发送思考控制字段。自定义网关可在模型档案的 `compat` 中声明 `reasoning_options: [{"type":"toggle"}]`，并按部署方式选 `thinking_format`：`qwen` 使用厂家顶层 `enable_thinking`；`qwen-template` 使用 `chat_template_kwargs.enable_thinking`。必须用实际端点验证，不能只凭 HTTP 200 认定开关生效。参考 [Qwen 自托管文档](https://qwen.readthedocs.io/en/latest/deployment/vllm.html) 与 [阿里云接口文档](https://www.alibabacloud.com/help/en/model-studio/qwen-api-via-openai-chat-completions)。
+
+真实测试中，单设 4096 输出预算、或对 BUPT 网关发送厂家顶层开关，均出现全部预算用来思考、正文为空的情况；这样的检查点必须拒收。失败记录和最终采用策略见 HTML 报告。无法关闭思考的模型仍可能耗尽整理预算，应查看明确失败状态，不能将截断摘要当作完整记忆。

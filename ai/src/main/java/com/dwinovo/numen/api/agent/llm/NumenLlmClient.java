@@ -110,7 +110,13 @@ public final class NumenLlmClient {
      * agent loop's auto-compaction triggers on (no client-side token estimation
      * needed). Zero when the backend sent no usage frame.
      */
-    public record ChatResult(AssistantTurn turn, Usage usage) {
+    public record ChatResult(AssistantTurn turn, Usage usage, String finishReason) {
+        public ChatResult(AssistantTurn turn, Usage usage) { this(turn, usage, null); }
+
+        public boolean outputLimited() {
+            return "length".equals(finishReason) || "max_tokens".equals(finishReason)
+                    || "max_output_tokens".equals(finishReason);
+        }
 
         /** 提示词的完整体量——自动压缩的触发判据(API 数的,不用客户端估)。 */
         public long promptTokens() {
@@ -158,6 +164,23 @@ public final class NumenLlmClient {
                                                        String sessionId,
                                                        CancelToken cancel,
                                                        Consumer<Delta> onDelta) {
+        return chatStreaming(messages, tools, systemPrompt, sessionId, cancel, onDelta, 0);
+    }
+
+    public CompletableFuture<ChatResult> chatStreaming(List<ConvoState.Msg> messages,
+                                                       Collection<? extends IToolSpec> tools,
+                                                       String systemPrompt, String sessionId,
+                                                       CancelToken cancel, Consumer<Delta> onDelta,
+                                                       int maxOutputTokens) {
+        return chatStreaming(messages, tools, systemPrompt, sessionId, cancel, onDelta, maxOutputTokens, null);
+    }
+
+    public CompletableFuture<ChatResult> chatStreaming(List<ConvoState.Msg> messages,
+                                                       Collection<? extends IToolSpec> tools,
+                                                       String systemPrompt, String sessionId,
+                                                       CancelToken cancel, Consumer<Delta> onDelta,
+                                                       int maxOutputTokens,
+                                                       com.dwinovo.numen.api.agent.catalog.ThinkingLevel thinking) {
         // -- 1. Build wire-format messages and tool list via provider. The recorded history goes
         //        through ProtocolView first — this is the only place a history becomes a request,
         //        so tool-call pairing, cut-off turns and adjacent user messages are settled here once.
@@ -180,8 +203,9 @@ public final class NumenLlmClient {
         // 输出上限按这次请求剩下的窗口定(普通一轮与整理的摘要都这样,见 LlmEndpoint#optionsFor)
         int inputTokens = CompactSplit.estimateTokens(sendable, endpoint) + CompactSplit.estimateText(systemPrompt)
                 + CompactSplit.estimateText(toolList.toString());
-        JsonObject body = provider.buildRequestBody(endpoint.model(), systemPrompt, wire, toolList,
-                endpoint.optionsFor(inputTokens), sessionId);
+        var options = endpoint.optionsFor(inputTokens, maxOutputTokens);
+        if (thinking != null) options = options.withThinking(thinking);
+        JsonObject body = provider.buildRequestBody(endpoint.model(), systemPrompt, wire, toolList, options, sessionId);
 
         if (AiLog.LOG.isDebugEnabled()) {
             AiLog.LOG.debug("[numen-llm] chat start: provider={}, model={}, msgs={}, tools={}, system_prompt_chars={}",
@@ -211,7 +235,7 @@ public final class NumenLlmClient {
             AssistantTurn turn = provider.finalizeStream(acc).withOrigin(endpoint.origin());
             Usage usage = provider.usage(acc.usage);
             logCallSummary(t0, acc, turn, usage);
-            return new ChatResult(turn, usage);
+            return new ChatResult(turn, usage, acc.finishReason);
         });
     }
 

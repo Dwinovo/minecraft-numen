@@ -29,6 +29,34 @@ import static org.junit.jupiter.api.Assertions.assertNull;
  */
 class LlmMindTest {
 
+    @Test
+    void anOutputLimitedCheckpointIsRejectedByTheNativeModelPort() throws Exception {
+        open(0);
+        var server = com.sun.net.httpserver.HttpServer.create(new java.net.InetSocketAddress("127.0.0.1", 0), 0);
+        server.createContext("/v1/chat/completions", exchange -> {
+            exchange.getRequestBody().readAllBytes();
+            byte[] data = ("data: {\"choices\":[{\"delta\":{\"content\":\"unfinished checkpoint\"},\"finish_reason\":\"length\"}],\"usage\":{\"prompt_tokens\":12,\"completion_tokens\":64}}\n\ndata: [DONE]\n\n")
+                    .getBytes(java.nio.charset.StandardCharsets.UTF_8);
+            exchange.getResponseHeaders().set("Content-Type", "text/event-stream");
+            exchange.sendResponseHeaders(200, data.length); exchange.getResponseBody().write(data); exchange.close();
+        });
+        server.start();
+        try {
+            ownerKeys.put("custom", "test-only-key");
+            ProviderLibrary providers = new ProviderLibrary(LibraryHub.headless(dir).library(ProviderLibrary.KIND, OWNER),
+                    new Keys(ownerKeys, serverKeys), new ModelCatalog(dir.resolve("cache.json"), () -> ""));
+            String id = providers.create("bounded", new ConnectionProfile("custom", "chat", "test", null,
+                    "http://127.0.0.1:" + server.getAddress().getPort() + "/v1", null, null, 64000, null, 0, null, 0, 0)).id();
+            var done = new java.util.concurrent.CompletableFuture<com.dwinovo.numen.api.agent.loop.ModelOutcome>();
+            new LlmMind(providers, OWNER, quota).ask(id, UUID.randomUUID(),
+                    new com.dwinovo.numen.api.agent.loop.ModelRequest(java.util.List.of(new com.dwinovo.numen.api.agent.llm.ConvoState.Msg.User("checkpoint")), java.util.List.of(), "summarize", 64),
+                    new com.dwinovo.numen.api.agent.http.CancelToken(), delta -> {}, done::complete);
+            var outcome = done.get(10, java.util.concurrent.TimeUnit.SECONDS);
+            var failed = org.junit.jupiter.api.Assertions.assertInstanceOf(com.dwinovo.numen.api.agent.loop.ModelOutcome.Failed.class, outcome);
+            assertEquals(Cause.OUTPUT_LIMIT, failed.cause().code());
+        } finally { server.stop(0); }
+    }
+
     private static final UUID OWNER = UUID.randomUUID();
 
     @TempDir

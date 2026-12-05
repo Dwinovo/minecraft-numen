@@ -87,6 +87,53 @@ class CompactorTest {
     }
 
     @Test
+    void summaryRequestsShareOneBudgetAndRejectAnOversizedAnswerWithoutChangingMemory(@TempDir Path dir) {
+        ConvoLog log = logIn(dir);
+        ConvoState convo = historyOf(10, log);
+        var before = convo.snapshot();
+        var cut = compactor(convo, log).compaction(false, "").orElseThrow();
+        assertTrue(cut.requests().stream().allMatch(r -> r.maxOutputTokens() > 0));
+        assertTrue(cut.requests().stream().allMatch(r -> r.thinking() == com.dwinovo.numen.api.agent.catalog.ThinkingLevel.OFF));
+        assertEquals(Compactor.SUMMARY_OUTPUT_TOKENS,
+                cut.requests().stream().mapToInt(ModelRequest::maxOutputTokens).sum());
+        assertFalse(cut.apply(answered("字".repeat(Compactor.SUMMARY_OUTPUT_TOKENS + 1))));
+        assertEquals(before, convo.snapshot());
+        assertEquals(before, log.load(100));
+    }
+
+    @Test
+    void automaticCompactionMustActuallyShrinkTheContext(@TempDir Path dir) {
+        ConvoLog log = logIn(dir);
+        ConvoState convo = historyOf(10, log);
+        var before = convo.snapshot();
+        var cut = compactor(convo, log).compaction(true, "").orElseThrow();
+        assertFalse(cut.apply(answered("字".repeat(1000))));
+        assertEquals(before, convo.snapshot());
+        assertEquals(before, log.load(100));
+    }
+
+    @Test
+    void aLargePreviousSummaryIsResummarizedEvenWhenOnlyATurnPrefixIsNew(@TempDir Path dir) {
+        ConvoLog log = logIn(dir);
+        ConvoState convo = new ConvoState(m -> log.append(m, null));
+        convo.addUser("[对话历史已压缩] 以下是此前全部对话的摘要，请将其作为既成事实继续工作：\n\n" + "旧".repeat(9000));
+        convo.addUser("任务".repeat(200));
+        for (int i = 0; i < 6; i++) {
+            convo.addAssistant(new AssistantTurn("", List.of(new LlmToolCall("t" + i, "lua", "{}")), null));
+            convo.addToolResult("t" + i, "到了");
+        }
+        var cut = compactor(convo, log, endpoint("", "", WINDOW, 16384, 150)).compaction(true, "").orElseThrow();
+        assertEquals(2, cut.requests().size());
+        assertEquals(Compactor.SUMMARY_OUTPUT_TOKENS, cut.requests().stream().mapToInt(ModelRequest::maxOutputTokens).sum());
+        assertTrue(cut.apply(answered("当前目标与限制", "最后已确认步骤与恢复条件")));
+        String summary = ((ConvoState.Msg.User) convo.snapshot().get(0)).content();
+        assertTrue(summary.contains("实际观察和新工具回执优先"));
+        assertFalse(summary.contains("请将其作为既成事实"));
+        assertFalse(summary.contains("旧旧旧"));
+        assertTrue(summary.contains("恢复条件"));
+    }
+
+    @Test
     void theGateFallsWhenTheLastRequestNearsTheWindow(@TempDir Path dir) {
         Compactor c = compactor(historyOf(10, logIn(dir)), logIn(dir));
         c.on(turnUsed(40_000));
@@ -210,7 +257,7 @@ class CompactorTest {
     }
 
     @Test
-    void whenOnlyTheLastSummaryIsOlderThanTheKeptSpanThereIsNothingToCompact(@TempDir Path dir) {
+    void anOversizedLegacySummaryCanShrinkOnceWithoutCreatingAnEmptyCompactionLoop(@TempDir Path dir) {
         ConvoLog log = logIn(dir);
         ConvoState convo = new ConvoState(m -> log.append(m, null));
         convo.addUser("[对话历史已压缩] 以下是此前全部对话的摘要，请将其作为既成事实继续工作：\n\n" + "旧".repeat(8_000));
@@ -222,10 +269,26 @@ class CompactorTest {
         Compactor c = compactor(convo, log);
         c.on(turnUsed(WINDOW));
 
-        assertFalse(c.compactionDue(), "切完只剩旧摘要:闸门不放行,不空转");
-        assertTrue(c.compaction(true, "").isEmpty(), "不压、不发摘要请求");
-        assertTrue(c.compaction(false, "").isEmpty(), "手动整理同一判据");
+        assertTrue(c.compactionDue(), "旧摘要超过独立预算,仍有可压缩的信息");
         assertEquals(before, convo.snapshot());
+        assertTrue(c.compaction(true, "").orElseThrow().apply(answered("有效目标和约束")));
+        c.on(new LoopEvent.TranscriptBoundary(LoopEvent.Boundary.COMPACT));
+        c.on(turnUsed(WINDOW));
+        assertFalse(c.compactionDue(), "已经是小摘要且没有新内容时,不空转");
+        assertTrue(c.compaction(false, "").isEmpty());
+    }
+
+    @Test
+    void restoringALargeHistoryChecksItBeforeTheFirstNetworkTurn(@TempDir Path dir) {
+        ConvoLog log = logIn(dir);
+        ConvoState convo = new ConvoState(m -> log.append(m, null));
+        convo.addUser("[对话历史已压缩] 以下是此前全部对话的摘要，请将其作为既成事实继续工作：\n\n" + "旧".repeat(50000));
+        Compactor c = compactor(convo, log);
+        c.contextChanged();
+        assertTrue(c.compactionDue());
+        assertFalse(c.compactionDue(), "恢复水位只检查一次");
+        assertTrue(c.compaction(true, "").orElseThrow().apply(answered("当前任务和约束")));
+        assertTrue(((ConvoState.Msg.User)convo.snapshot().get(0)).content().length() < 100);
     }
 
     @Test

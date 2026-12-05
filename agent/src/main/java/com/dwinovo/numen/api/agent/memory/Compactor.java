@@ -25,8 +25,8 @@ import java.util.function.Supplier;
  * ({@link LlmEndpoint#compactionThreshold})就压;服务端不报用量时退到本地估算,好让闸门总能落下来。
  * <b>一次回复之后只问一次</b>:压缩之后的第一次请求没有新回复,旧回复的用量(压缩之前的、更大的)不再触发。
  *
- * <p>摘要请求不另设输出上限:输出多长由服务商层按这次请求剩下的窗口定,普通一轮与摘要共用
- * ({@link LlmEndpoint#optionsFor})。
+ * <p>一次整理的摘要请求共用独立输出预算,再受玩家与窗口上限约束。摘要是当前任务的检查点,
+ * 不是累积日志;原始消息继续留在追加日志中。
  *
  * <p>纯 JVM:窗口多大、预留与近段预算多少、历史怎么量,都取自她此刻绑定的端点({@code endpoint},宿主给),落盘走 {@link ConvoLog}。
  */
@@ -36,12 +36,18 @@ public final class Compactor implements MemoryPort {
     private static final int MIN_COMPACT_MESSAGES = 8;
     /** Circuit breaker: stop auto-retrying after this many consecutive failures. */
     private static final int MAX_COMPACT_FAILURES = 3;
+    static final int SUMMARY_OUTPUT_TOKENS = 4096;
 
     /** 摘要请求的系统提示:只写摘要,不接着对话往下说。 */
     static final String SUMMARIZATION_SYSTEM_PROMPT =
             "你是上下文摘要助手。你的任务是读一段 Minecraft 里的同伴(她是由大语言模型驱动的服务端假玩家)与她的主人之间的对话,"
             + "然后严格按指定的格式写出结构化摘要。\n\n"
-            + "不要接着对话往下说。不要回答对话里的任何问题。只输出结构化摘要。";
+            + "不要接着对话往下说。不要回答对话里的任何问题。只输出结构化摘要。"
+            + "整份检查点尽量控制在1200字以内。优先保留未完成目标、当前步骤、主人约束、必要坐标与恢复条件。"
+            + "已完成或已撤销的旧任务只留与当前工作有关的结果;重复失败合并为一条仍适用的教训。"
+            + "不要复制完整代码、回执、聊天或逐条历史。区分已证实结果与尚未执行的打算;最新观测优先于旧坐标与旧状态。"
+            + "你只看到待替换的旧段,近期原文另行保留。不要因为旧段重复、缺少新指令或未显示后续,"
+            + "就推断当前空闲、目标已停或需要主人重下指令。状态应写明截至旧段末尾,当前状态待新观测确认。";
 
     /** 第一次整理的提示词:摘要是供另一个 LLM 接着干活用的检查点。 */
     static final String SUMMARIZATION_PROMPT = """
@@ -83,8 +89,8 @@ public final class Compactor implements MemoryPort {
             以上消息是要并入已有摘要的新对话,已有摘要在 <previous-summary> 标签里。
 
             在已有的结构化摘要之上用新信息更新。规则:
-            - 保留已有摘要里的全部信息
-            - 把新消息里的进展、决定和上下文加进去
+            - 保留仍然有效的主人约束、承诺和未完成目标;按当前状态重写,不要复制旧摘要
+            - 合并新进展,删除已撤销目标和已失效的位置/路线;已完成旧任务只保留当前仍需的结果
             - 更新"进展":做完的从"进行中"挪到"已完成"
             - 按已经做成的事更新"下一步"
             - 原样保留坐标、物品与方块的名字、任务与技能的名字、错误信息
@@ -93,7 +99,7 @@ public final class Compactor implements MemoryPort {
             严格使用这个格式:
 
             ## 目标
-            [保留已有的目标,事情扩大了就加上新的]
+            [只列仍未完成的目标;已明确取消的不能继续执行]
 
             ## 约束与偏好
             - [保留已有的,把新发现的加上]
@@ -109,7 +115,7 @@ public final class Compactor implements MemoryPort {
             - [眼下的阻碍,解决了就删掉]
 
             ## 关键决定
-            - **[决定]**: [简短理由](之前的都保留,新的加上)
+            - **[当前仍有效的决定]**: [简短理由;过时的不要保留]
 
             ## 下一步
             1. [按现在的状态更新]
@@ -148,6 +154,8 @@ public final class Compactor implements MemoryPort {
 
     /** Wrapper that turns the raw summary into the new history's first user message. */
     private static final String SUMMARY_HEADER =
+            "[对话历史已压缩] 以下是历史检查点，可能已过时；当前主人输入、实际观察和新工具回执优先。\n\n";
+    private static final String LEGACY_SUMMARY_HEADER =
             "[对话历史已压缩] 以下是此前全部对话的摘要，请将其作为既成事实继续工作：\n\n";
 
     /**
@@ -169,6 +177,7 @@ public final class Compactor implements MemoryPort {
     private boolean responseMeasured;
     /** 自动压缩连着失败的次数——熔断用。 */
     private int failures;
+    private List<ConvoState.Msg> lastCompacted;
 
     /**
      * @param name          日志里认这只同伴用的名字
@@ -212,6 +221,14 @@ public final class Compactor implements MemoryPort {
         return Math.min(100, Math.round(lastPromptTokens * 100f / window));
     }
 
+    /** Reloading history or changing endpoints invalidates the old usage measurement. Check the restored text once. */
+    public void contextChanged() {
+        lastPromptTokens = 0;
+        responseMeasured = false;
+        responseUnchecked = true;
+        failures = 0;
+    }
+
     /**
      * 自动压缩的闸门(照 pi 的 {@code _checkCompaction}):最近一条回复之后的上下文体量超过 窗口 − 预留就放行。
      * 体量取那条回复的实测用量;它没带用量(有的后端从不发用量帧)就退到本地估算,闸门不至于永远不落。
@@ -231,7 +248,8 @@ public final class Compactor implements MemoryPort {
         int threshold = current.compactionThreshold();
         // 切分后没有新消息可总结(只剩上一份摘要)时压不出东西:同一份判据 plan 给,压了也是白烧一次请求
         boolean due = contextTokens > threshold
-                && history.size() >= MIN_COMPACT_MESSAGES
+                && (history.size() >= MIN_COMPACT_MESSAGES || CompactSplit.estimateTokens(history, current)
+                    > current.keepRecentTokens() + SUMMARY_OUTPUT_TOKENS)
                 && failures < MAX_COMPACT_FAILURES
                 && plan(history, current) != null;
         if (due) {
@@ -250,7 +268,7 @@ public final class Compactor implements MemoryPort {
                         List<ConvoState.Msg> kept) {}
 
     /**
-     * 切分并摘出上一份摘要;<b>除上一份摘要外没有新消息可总结就返回 null</b>——不压、不调模型
+     * 切分并摘出上一份摘要;<b>除合规大小的上一份摘要外没有新消息可总结就返回 null</b>——不压、不调模型
      * (参考 pi 的 prepareCompaction)。自动闸门与 {@link #compaction} 共用这一处判据,
      * 所以闸门不会在"压不出东西"时反复放行。
      *
@@ -259,6 +277,8 @@ public final class Compactor implements MemoryPort {
      * 只逐字保留末尾那句回答。
      */
     private Plan plan(List<ConvoState.Msg> history, LlmEndpoint current) {
+        // 没有任何新消息时,不重新压缩刚保留的原文;新消息仍允许手动更新检查点。
+        if (history.equals(lastCompacted)) return null;
         CompactSplit.Split split = CompactSplit.byRecentBudget(history, current.keepRecentTokens(), current);
         final List<ConvoState.Msg> older;
         final List<ConvoState.Msg> turnPrefix;
@@ -272,23 +292,33 @@ public final class Compactor implements MemoryPort {
             turnPrefix = split.turnPrefix();
             kept = split.kept();
         }
-        // 上一份摘要摘出来单独给:它是累积的账,要在它之上更新,不是再被总结一遍
+        // 上一份摘要摘出来单独给:将它和新增历史一起重写成有界检查点,不逐次累积旧账
         String previous = null;
         List<ConvoState.Msg> toSummarize = new ArrayList<>();
         for (ConvoState.Msg msg : older) {
-            if (msg instanceof ConvoState.Msg.User u && u.content() != null
-                    && u.content().startsWith(SUMMARY_HEADER)) {
-                previous = u.content().substring(SUMMARY_HEADER.length());
+            String body = summaryBody(msg);
+            if (body != null) {
+                previous = body;
             } else {
                 toSummarize.add(msg);
             }
         }
-        return toSummarize.isEmpty() && turnPrefix.isEmpty() ? null : new Plan(toSummarize, previous, turnPrefix, kept);
+        boolean oversizedPrevious = previous != null && CompactSplit.estimateText(previous) > SUMMARY_OUTPUT_TOKENS;
+        return toSummarize.isEmpty() && turnPrefix.isEmpty() && !oversizedPrevious
+                ? null : new Plan(toSummarize, previous, turnPrefix, kept);
+    }
+
+    private static String summaryBody(ConvoState.Msg msg) {
+        if (!(msg instanceof ConvoState.Msg.User u) || u.content() == null) return null;
+        if (u.content().startsWith(SUMMARY_HEADER)) return u.content().substring(SUMMARY_HEADER.length());
+        if (u.content().startsWith(LEGACY_SUMMARY_HEADER)) return u.content().substring(LEGACY_SUMMARY_HEADER.length());
+        return null;
     }
 
     /** 一份摘要请求:不带工具,系统提示只说"写摘要";要摘要的历史写成文字放在一条 user 消息里。 */
-    private static ModelRequest summaryRequest(String promptText) {
-        return new ModelRequest(List.of(new ConvoState.Msg.User(promptText)), List.of(), SUMMARIZATION_SYSTEM_PROMPT);
+    private static ModelRequest summaryRequest(String promptText, int outputBudget) {
+        return new ModelRequest(List.of(new ConvoState.Msg.User(promptText)), List.of(), SUMMARIZATION_SYSTEM_PROMPT,
+                outputBudget, com.dwinovo.numen.api.agent.catalog.ThinkingLevel.OFF);
     }
 
     private static String withFocus(String prompt, String focus) {
@@ -310,8 +340,11 @@ public final class Compactor implements MemoryPort {
         }
         final String previous = plan.previous();
         final List<ConvoState.Msg> kept = plan.kept();
+        final boolean hasHistory = !plan.toSummarize().isEmpty() || previous != null;
+        final boolean hasPrefix = !plan.turnPrefix().isEmpty();
+        int outputBudget = SUMMARY_OUTPUT_TOKENS / ((hasHistory ? 1 : 0) + (hasPrefix ? 1 : 0));
         List<ModelRequest> requests = new ArrayList<>();
-        if (!plan.toSummarize().isEmpty()) {
+        if (hasHistory) {
             // 要摘要的历史写成文字,包在 <conversation> 里再给指令,免得模型接着对话往下说
             StringBuilder prompt = new StringBuilder("<conversation>\n")
                     .append(ConversationText.of(plan.toSummarize())).append("\n</conversation>\n\n");
@@ -319,19 +352,17 @@ public final class Compactor implements MemoryPort {
                 prompt.append("<previous-summary>\n").append(previous.strip()).append("\n</previous-summary>\n\n");
             }
             prompt.append(withFocus(previous == null ? SUMMARIZATION_PROMPT : UPDATE_SUMMARIZATION_PROMPT, focus));
-            requests.add(summaryRequest(prompt.toString()));
+            requests.add(summaryRequest(prompt.toString(), outputBudget));
         }
         if (!plan.turnPrefix().isEmpty()) {
             requests.add(summaryRequest("# Conversation\n" + ConversationText.of(plan.turnPrefix())
-                    + "\n\n# Instructions\n" + withFocus(TURN_PREFIX_SUMMARIZATION_PROMPT, focus)));
+                    + "\n\n# Instructions\n" + withFocus(TURN_PREFIX_SUMMARIZATION_PROMPT, focus), outputBudget));
         }
         AiLog.LOG.info("[numen-entity#{}] compaction started ({}, {} msgs{}{}, keeping {} verbatim)",
                 name, auto ? "auto" : "manual", plan.toSummarize().size(),
                 previous == null ? "" : " over the last summary", plan.turnPrefix().isEmpty() ? ""
                         : ", split turn prefix " + plan.turnPrefix().size() + " msgs", kept.size());
         final long startMs = System.currentTimeMillis();
-        final boolean hasHistory = !plan.toSummarize().isEmpty();
-        final boolean hasPrefix = !plan.turnPrefix().isEmpty();
         return Optional.of(new Compaction() {
             @Override
             public List<ModelRequest> requests() {
@@ -340,6 +371,12 @@ public final class Compactor implements MemoryPort {
 
             @Override
             public boolean apply(List<ModelOutcome.Answered> answers) {
+                for (int i = 0; i < answers.size(); i++) {
+                    var turn = answers.get(i).turn();
+                    if (turn.hasToolCalls() || CompactSplit.estimateText(turn.content()) > requests.get(i).maxOutputTokens()) {
+                        return false;
+                    }
+                }
                 int at = 0;
                 String history = hasHistory ? answers.get(at++).turn().content().strip() : null;
                 String prefix = hasPrefix ? answers.get(at).turn().content().strip() : null;
@@ -350,6 +387,13 @@ public final class Compactor implements MemoryPort {
                         : (history != null ? history : previous != null ? previous.strip() : NO_PRIOR_HISTORY)
                                 + TURN_CONTEXT_HEADER + prefix;
                 String wrapped = SUMMARY_HEADER + summary;
+                List<ConvoState.Msg> next = new ArrayList<>();
+                next.add(new ConvoState.Msg.User(wrapped));
+                next.addAll(kept);
+                if (auto && CompactSplit.estimateTokens(next, endpoint.get())
+                        >= CompactSplit.estimateTokens(convo.snapshot(), endpoint.get())) {
+                    return false;
+                }
                 // Accounting for the boundary line (Claude Code's compactMetadata)
                 JsonObject meta = new JsonObject();
                 meta.addProperty("trigger", auto ? "auto" : "manual");
@@ -369,10 +413,8 @@ public final class Compactor implements MemoryPort {
                 // swap the in-memory history without re-notifying the sink. The visible
                 // transcript only gains a divider — the owner's chat never vanishes.
                 log.appendCompactSummary(wrapped, kept.size(), meta);
-                List<ConvoState.Msg> next = new ArrayList<>();
-                next.add(new ConvoState.Msg.User(wrapped));
-                next.addAll(kept);
                 convo.replaceAll(next);
+                lastCompacted = List.copyOf(next);
                 AiLog.LOG.info(
                         "[numen-entity#{}] compaction done ({}): {} tokens → summary ({} chars) + {} preserved msg(s) in {} ms",
                         name, auto ? "auto" : "manual",

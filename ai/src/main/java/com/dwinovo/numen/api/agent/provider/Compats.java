@@ -20,6 +20,7 @@ import java.util.Locale;
  *       {@code anthropic_cache_control}</li>
  *   <li>responses:{@code developer_role}</li>
  *   <li>anthropic:{@code adaptive_thinking}、{@code temperature}</li>
+ *   <li>型号能力:{@code reasoning_options},由 EndpointResolver 使用同一份目录解析器读取,本类只认传输格式</li>
  * </ul>
  */
 public final class Compats {

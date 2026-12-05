@@ -33,6 +33,8 @@ public record ChatCompat(ThinkingFormat thinkingFormat, MaxTokensField maxTokens
         ZAI("zai"),
         /** 布尔开关 {@code enable_thinking}。 */
         QWEN("qwen"),
+        /** Qwen self-hosted templates (e.g. vLLM): chat_template_kwargs.enable_thinking. */
+        QWEN_TEMPLATE("qwen-template"),
         /** 什么都不发。 */
         NONE("none");
 

@@ -4,7 +4,7 @@ import com.google.gson.JsonObject;
 
 /**
  * 玩家为一个模型连接填的全部东西——档案的内容。能力(上下文、思考档位、协议、缺省地址)
- * 一律不在这里,由 {@link EndpointResolver} 到目录里查;这里只有玩家主动填的值,
+ * 默认由 {@link EndpointResolver} 到目录里查;自定义型号可在 compat.reasoning_options 中显式声明思考能力。这里只有玩家主动填的值,
  * 空 / 0 / null 都是"没填"。
  *
  * @param provider        厂家 id(models.dev 的 id),或 {@value #CUSTOM}(自定义厂家)

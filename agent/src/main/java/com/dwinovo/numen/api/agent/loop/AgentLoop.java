@@ -584,7 +584,7 @@ public final class AgentLoop {
             if (compaction.apply(answers)) {
                 emit(new LoopEvent.TranscriptBoundary(LoopEvent.Boundary.COMPACT));
             } else {
-                compaction.failed("摘要是空的");
+                compaction.failed("摘要为空、超出预算或未缩短上下文");
             }
             then.run();
             return;

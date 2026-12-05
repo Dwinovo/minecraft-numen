@@ -78,6 +78,29 @@ class EndpointResolverTest {
     }
 
     @Test
+    void aRequestBudgetOnlyTightensExistingLimits() {
+        LlmEndpoint e = resolve(profile("deepseek", "deepseek-v4-flash"));
+        assertEquals(4096, e.optionsFor(100_000, 4096).maxTokens());
+        assertEquals(1, e.optionsFor(2_000_000, 4096).maxTokens());
+        assertEquals(e.optionsFor(100_000), e.optionsFor(100_000, 0));
+        LlmEndpoint capped = resolve(new ConnectionProfile("deepseek", null, "deepseek-v4-flash", "k", null, null,
+                null, 0, null, 512, null, 0, 0));
+        assertEquals(512, capped.optionsFor(100_000, 4096).maxTokens());
+        LlmEndpoint unknown = resolve(profile("anthropic", "claude-opus-5"));
+        assertEquals(4096, unknown.optionsFor(100_000, 4096).maxTokens());
+    }
+
+    @Test void customThinkingCapabilityMustBeExplicitAndDoesNotChangeTheOrdinarySelection() {
+        var compat = JsonParser.parseString("{\"thinking_format\":\"qwen\",\"reasoning_options\":[{\"type\":\"toggle\"}]}").getAsJsonObject();
+        var endpoint = resolve(new ConnectionProfile("custom", "chat", "unknown-model", "k", "http://localhost/v1",
+                "", null, 0, null, 0, compat, 0, 0));
+        assertEquals(ThinkingLevel.OFF, endpoint.thinkingPlan().effective(ThinkingLevel.OFF));
+        assertEquals(ThinkingLevel.AUTO, endpoint.options().thinking());
+        assertEquals(ChatCompat.ThinkingFormat.QWEN, ((ChatCompat)endpoint.compat()).thinkingFormat());
+        assertTrue(resolve(profile("custom", "unknown-model")).thinkingPlan().autoOnly());
+    }
+
+    @Test
     void whatThePlayerFilledInBeatsTheCatalog() {
         LlmEndpoint e = resolve(new ConnectionProfile("deepseek", "anthropic", "deepseek-v4-flash", "k",
                 "https://proxy.example/v1", "127.0.0.1:1", "high", 32_000, 0.3, 2048, null, 0, 0));
