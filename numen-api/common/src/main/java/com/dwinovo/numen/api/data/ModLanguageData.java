@@ -821,6 +821,8 @@ public final class ModLanguageData {
         adder.add(Keys.SHARING_BUSY, "Too many queued shared messages; try again later.");
         adder.add("numen.sharing.queued", "Message queued. The companion will answer after the current exchange.");
         adder.add("numen.sharing.panel", "Shared conversation · %s");
+        adder.add("numen.sharing.history", "Shared chats");
+        adder.add("numen.sharing.reply_to", "%s → %s");
         adder.add("numen.sharing.status", "%s · %s messages waiting");
         adder.add("numen.sharing.goal", "Current goal: %s");
         adder.add("numen.sharing.proposal", "Proposed action: %s");
@@ -1667,6 +1669,8 @@ public final class ModLanguageData {
         adder.add(Keys.SHARING_BUSY, "共享消息排队过多，请稍后再试。");
         adder.add("numen.sharing.queued", "消息已排队，同伴将在当前交流结束后回复。");
         adder.add("numen.sharing.panel", "共享交流 · %s");
+        adder.add("numen.sharing.history", "共享记录");
+        adder.add("numen.sharing.reply_to", "%s → %s");
         adder.add("numen.sharing.status", "%s · 等待处理 %s 条");
         adder.add("numen.sharing.goal", "当前目标：%s");
         adder.add("numen.sharing.proposal", "行动提案：%s");

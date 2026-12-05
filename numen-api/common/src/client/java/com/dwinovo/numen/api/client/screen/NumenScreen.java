@@ -65,9 +65,10 @@ public final class NumenScreen extends Screen {
      * 面板此刻对着什么(Telegram 没有页签):CHAT 是对话;ITEMS 是点抬头名字从右边滑进来的资料页
      * (背包、体征);SETTINGS 是左栏顶上 ☰ 从左边滑进来的设置页。滑入滑出都有过渡,见 overlayT。
      */
-    private enum Tab { CHAT, ITEMS, SETTINGS, MEMBERS, TASKS }
+    private enum Tab { CHAT, ITEMS, SETTINGS, MEMBERS, TASKS, SHARED }
     private TaskBoardView taskBoard;
     private int taskButtonX = -1;
+    private int sharedButtonX = -1;
     private static final int TASK_BUTTON_W = 64;
 
     private UUID boardCompanion() {
@@ -77,6 +78,16 @@ public final class NumenScreen extends Screen {
     private void openTaskBoard() {
         if (taskBoard == null) taskBoard = new TaskBoardView(font);
         taskBoard.reset(); selectTab(Tab.TASKS);
+    }
+
+    private boolean hasSharedHistory() {
+        UUID id = boardCompanion();
+        var view = id == null ? null : com.dwinovo.numen.api.client.agent.SharedViews.get(id);
+        return view != null && view.get("owner").getAsBoolean();
+    }
+
+    private void openSharedHistory() {
+        sharedChatView.reset(); selectTab(Tab.SHARED);
     }
 
     private boolean overTaskButton(double x, double y) {
@@ -367,6 +378,9 @@ public final class NumenScreen extends Screen {
     private final com.dwinovo.numen.api.client.screen.chat.ChatView chatView =
             new com.dwinovo.numen.api.client.screen.chat.ChatView(
                     Minecraft.getInstance().font, () -> conv);
+    private final com.dwinovo.numen.api.client.screen.chat.ChatView sharedChatView =
+            new com.dwinovo.numen.api.client.screen.chat.ChatView(
+                    Minecraft.getInstance().font, () -> conv, true);
     private int railScroll;        // index of the first visible rail avatar (wheel-scroll when many companions)
 
     // ---- 侧栏拖拽:把一格拖到另一格上 = 把前者的人拉进后者那个会话(手机桌面合并成文件夹的手势)。
@@ -481,7 +495,7 @@ public final class NumenScreen extends Screen {
         findActive = false;
         findQuery = "";
         chatView.search(null);
-        if (tab == Tab.ITEMS || tab == Tab.MEMBERS || tab == Tab.TASKS) selectTab(Tab.CHAT);   // 换了会话,资料页收起(Telegram 也这样)
+        if (tab == Tab.ITEMS || tab == Tab.MEMBERS || tab == Tab.TASKS || tab == Tab.SHARED) selectTab(Tab.CHAT);   // 换了会话,资料页收起(Telegram 也这样)
         goalOpen = false;
         goalShownH = 0f;
         chatView.reset();
@@ -1208,6 +1222,9 @@ public final class NumenScreen extends Screen {
                 UUID id = boardCompanion();
                 taskBoard.render(g, id == null ? null : com.dwinovo.numen.api.client.agent.SharedViews.get(id),
                         left + 3, bodyTop, panelW - 6, bodyBottom - bodyTop);
+            } else if (overlayKind == Tab.SHARED && conv != null) {
+                sharedChatView.scrollbarRight(left + panelW - 4);
+                sharedChatView.render(g, left + 3, bodyTop, panelW - 6, bodyBottom - bodyTop, mouseX - dx, mouseY);
             } else if (profileOf != null) {
                 renderProfile(g, mouseX - dx, mouseY);
             }
@@ -1444,6 +1461,8 @@ public final class NumenScreen extends Screen {
         if (headerMenu == null) headerMenu = new PopupMenu(font);
         UUID her = solo();
         java.util.List<PopupMenu.Item> items = new java.util.ArrayList<>();
+        if (hasSharedHistory()) items.add(new PopupMenu.Item(com.dwinovo.numen.api.client.ui.mc.Sprites.USERS,
+                I18n.get("numen.sharing.history"), false, this::openSharedHistory));
         if (boardCompanion() != null) items.add(new PopupMenu.Item(com.dwinovo.numen.api.client.ui.mc.Sprites.USERS,
                 I18n.get("numen.tasks.title"), false, this::openTaskBoard));
         items.add(new PopupMenu.Item(her != null ? com.dwinovo.numen.api.client.ui.mc.Sprites.USER
@@ -1973,6 +1992,13 @@ public final class NumenScreen extends Screen {
                 return super.mouseClicked(mouseX, mouseY, button);
             }
             if (tab == Tab.SETTINGS && settings.mouseClicked(mouseX, mouseY, button)) return true;
+            if (button == 0 && tab == Tab.CHAT && !overlayOpen() && sharedButtonX >= 0
+                    && mouseX >= sharedButtonX && mouseX < sharedButtonX + TASK_BUTTON_W
+                    && mouseY >= top + 3 && mouseY < top + HEADER_H) {
+                openSharedHistory(); return true;
+            }
+            if (button == 0 && tab == Tab.SHARED && !overlayOpen() && Math.abs(overlayT - panelW) < 1f
+                    && sharedChatView.mouseClicked(mouseX - overlayDx, mouseY)) return true;
             if (button == 0 && !overlayOpen() && overTaskButton(mouseX, mouseY)) {
                 openTaskBoard(); return true;
             }
@@ -2041,6 +2067,8 @@ public final class NumenScreen extends Screen {
             return true;
         }
         // 声线表单的音量滑条拖动(NumenUI 面板)。
+        if (tab == Tab.SHARED && !modalOpen() && !overlayOpen()
+                && sharedChatView.mouseDragged(mx - overlayDx, my)) return true;
         if (tab == Tab.CHAT && !modalOpen() && !overlayOpen() && chatView.mouseDragged(mx, my)) {
             return true;   // 拖对话流的滑块
         }
@@ -2070,6 +2098,7 @@ public final class NumenScreen extends Screen {
             }
             return true;
         }
+        if (tab == Tab.SHARED && sharedChatView.mouseReleased()) return true;
         if (tab == Tab.CHAT && chatView.mouseReleased()) {
             return true;
         }
@@ -2202,6 +2231,7 @@ public final class NumenScreen extends Screen {
         if (tab == Tab.ITEMS && sy != 0 && profilePage != null) {
             return profilePage.scroll(sy);
         }
+        if (tab == Tab.SHARED && sy != 0) return sharedChatView.mouseScrolled(sy);
         if (tab == Tab.TASKS && sy != 0 && taskBoard != null) return taskBoard.scroll(sy);
         return super.mouseScrolled(mx, my, sy);
     }
@@ -2251,8 +2281,8 @@ public final class NumenScreen extends Screen {
                             top + (HEADER_H - ICON_N) / 2, ICON_N, hot ? CTA : ON_BAND);
                     if (hot) tip(java.util.List.of(Component.literal(action.tooltip())), mouseX, mouseY);
                 }
-            } else if (tab == Tab.TASKS) {
-                txt(g, Component.translatable("numen.tasks.title"), tx,
+            } else if (tab == Tab.TASKS || tab == Tab.SHARED) {
+                txt(g, Component.translatable(tab == Tab.SHARED ? "numen.sharing.history" : "numen.tasks.title"), tx,
                         top + (HEADER_H - font.lineHeight) / 2 + 1, ON_BAND);
             } else if (tab == Tab.MEMBERS) {
                 String title = name();
@@ -2265,6 +2295,7 @@ public final class NumenScreen extends Screen {
             }
             moreX = -1;
             taskButtonX = -1;
+            sharedButtonX = -1;
             nameRight = left + PAD;
         } else {
             // 抬头右端只有一枚 ⋮(Telegram):改、邀请、遣散/解散这些不常用的都收进它的菜单,
@@ -2280,6 +2311,13 @@ public final class NumenScreen extends Screen {
                 txt(g, Component.literal(Nb.clip(font, label, TASK_BUTTON_W - 8)), taskButtonX + 3,
                         top + (HEADER_H - font.lineHeight) / 2, pending > 0 ? CTA : ON_BAND);
                 iconsLeft = taskButtonX - 5;
+            }
+            sharedButtonX = hasSharedHistory() && !modalOpen() ? iconsLeft - TASK_BUTTON_W : -1;
+            if (sharedButtonX >= 0) {
+                g.fill(sharedButtonX, top + 5, sharedButtonX + TASK_BUTTON_W - 2, top + HEADER_H - 5, UiTheme.current().cardFill());
+                txt(g, Component.literal(Nb.clip(font, I18n.get("numen.sharing.history"), TASK_BUTTON_W - 8)),
+                        sharedButtonX + 3, top + (HEADER_H - font.lineHeight) / 2, ON_BAND);
+                iconsLeft = sharedButtonX - 5;
             }
             int nameRoom = iconsLeft - (left + PAD);
             String title = name();

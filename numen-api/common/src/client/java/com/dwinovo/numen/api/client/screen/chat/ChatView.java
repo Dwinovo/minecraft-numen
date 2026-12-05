@@ -272,8 +272,16 @@ public final class ChatView {
     private long frameNow;
 
     public ChatView(Font font, Supplier<Conversation> conv) {
+        this(font, conv, false);
+    }
+
+    private final boolean sharedOnly;
+
+    /** Owner transcript and visitor history have independent scroll and input state. */
+    public ChatView(Font font, Supplier<Conversation> conv, boolean sharedOnly) {
         this.font = font;
         this.conv = conv;
+        this.sharedOnly = sharedOnly;
     }
 
     /** 就他俩时是她;否则 null。 */
@@ -369,7 +377,7 @@ public final class ChatView {
 
     public void render(GuiGraphics g, int x, int y, int w, int h, int mouseX, int mouseY) {
         loadPalette();
-        group = solo() == null;
+        group = !sharedOnly && solo() == null;
         hoverX = mouseX;
         hoverY = mouseY;
         faces.clear();
@@ -377,8 +385,8 @@ public final class ChatView {
         float dt = lastFrameMs == 0 ? 0.016f : Math.min(0.1f, (now - lastFrameMs) / 1000f);
         lastFrameMs = now;
         frameNow = now;
-        updateLive(dt, now);
-        if (unreadSince < 0) {
+        if (!sharedOnly) updateLive(dt, now);
+        if (!sharedOnly && unreadSince < 0) {
             Conversation opened = conv.get();
             long seen = Conversations.instance().lastSeen(opened);
             unreadSince = ConversationPreview.unread(opened, seen) > 0 ? seen : Long.MAX_VALUE;
@@ -386,6 +394,10 @@ public final class ChatView {
         List<Block> blocks = build(bubbleMaxW(w));
         keepViewOnPrepend(blocks);
         renderBlocks(g, x, y, w, h, blocks, dt);
+        if (sharedOnly) {
+            renderJump(g, x, y, h, dt, 0);
+            return;
+        }
         // 看过 = 视图停在底部时的最后一条;翻上去后来的话算未读,挂在"回到最新"钮上,左栏角标也据此消
         Conversation c = conv.get();
         var latest = ConversationPreview.last(c);
@@ -404,6 +416,11 @@ public final class ChatView {
     private void keepViewOnPrepend(List<Block> blocks) {
         List<Transcript.Entry> source = transcript();
         String key = source.isEmpty() ? null : String.valueOf(source.get(0).ids());
+        if (sharedOnly) {
+            var view = com.dwinovo.numen.api.client.agent.SharedViews.get(conv.get().members().get(0));
+            if (view != null && !view.getAsJsonArray("rows").isEmpty())
+                key = view.getAsJsonArray("rows").get(0).getAsJsonObject().get("id").getAsString();
+        }
         int content = totalHeight(blocks);
         if (!pinBottom && topKey != null && key != null && !key.equals(topKey) && content > topContent) {
             int grew = content - topContent;
@@ -531,7 +548,7 @@ public final class ChatView {
         lastScrollMs = System.currentTimeMillis();
         scrollTarget = (int) Math.max(0L, Math.min((long) lastMaxScroll, (long) (scrollTarget - sy * LINE_H * 3)));
         pinBottom = scrollTarget >= lastMaxScroll;
-        if (scrollTarget == 0) {
+        if (!sharedOnly && scrollTarget == 0) {
             RemoteCompanions.loadOlder(conv.get().id());   // 翻到头了:要更早的一页
         }
         return true;
@@ -932,7 +949,8 @@ public final class ChatView {
         int msgIndex = -1;
         LocalDate lastDay = null;
         // 她的征询按到的时刻排进时间线。只在和她的私聊里:征询问的是她的身体
-        List<ConsentCards.Card> asks = ConsentCards.history(solo());
+        List<ConsentCards.Card> asks = sharedOnly ? List.of() : ConsentCards.history(solo()).stream()
+                .filter(card -> !card.waiting()).toList();
         int asked = 0;
         for (Transcript.Entry entry : source) {
             msgIndex++;
@@ -1025,10 +1043,10 @@ public final class ChatView {
         // 最后一段过程先不收口:她正在想的那段接在它后面,并成同一行
         // 在飞的状态按成员各自的循环取:单成员就是她一个,多人各画各的。
         // 只画她此刻所在的会话里的:她在群里想着,私聊页不该也看见——和落库的行同一条印的规矩。
-        String tag = Conversations.instance().tagOf(conv.get());
+        String tag = sharedOnly ? null : Conversations.instance().tagOf(conv.get());
         java.util.Set<String> queued = new java.util.LinkedHashSet<>();
         boolean compacting = false;
-        for (UUID her : Conversations.instance().membersAlive(conv.get())) {
+        for (UUID her : sharedOnly ? List.<UUID>of() : Conversations.instance().membersAlive(conv.get())) {
             RemoteCompanion lp = RemoteCompanions.get(her).orElse(null);
             if (lp == null || !java.util.Objects.equals(lp.conversation(), tag)) continue;
             if (!her.equals(f.processWho)) flushProcess(f, done, failed, bubbleMaxW);
@@ -1070,7 +1088,7 @@ public final class ChatView {
         }
         for (UUID member : conv.get().members()) {
             var view = com.dwinovo.numen.api.client.agent.SharedViews.get(member);
-            if (view == null) continue;
+            if (view == null || !sharedOnly && view.get("owner").getAsBoolean()) continue;
             var state = view.getAsJsonObject("status");
             String name = com.dwinovo.numen.api.client.agent.SharedRoster.name(member);
             if (name == null) name = NumenRoster.instance().name(member);
@@ -1098,7 +1116,7 @@ public final class ChatView {
                 String question = row.get("question").getAsString(), reply = row.get("reply").getAsString();
                 out.add(bubble(true, row.get("name").getAsString(), Doc.plain(question), TXT, OWN_FILL,
                         innerW, null, null, -1, question, null));
-                if (!reply.isBlank()) out.add(bubble(false, name, Doc.plain(reply), TXT, AI_FILL,
+                if (!reply.isBlank()) out.add(bubble(false, I18n.get("numen.sharing.reply_to", name, row.get("name").getAsString()), Doc.plain(reply), TXT, AI_FILL,
                         innerW, member, null, -1, reply, null));
                 String phase = row.get("state").getAsString();
                 String label = I18n.get("numen.sharing.state." + phase);
@@ -1113,6 +1131,11 @@ public final class ChatView {
                 else if (phase.equals("QUEUED") || phase.equals("CHATTING") || phase.equals("APPROVED") || phase.equals("AWAITING_OWNER"))
                     out.add(new SharedButtons(member, row.get("id").getAsString(), bubbleMaxW, 4));
             }
+        }
+        // Keep the outstanding world-permission decision visible after current activity.
+        if (!sharedOnly) {
+            var pending = ConsentCards.pending(solo());
+            if (pending != null) consent(f, pending, bubbleMaxW);
         }
         if (compacting) notice(out, I18n.get("numen.chat.compacting"), bubbleMaxW);
         if (out.isEmpty()) {
@@ -1584,7 +1607,7 @@ public final class ChatView {
                              int x, int y, int bx, int bw, int bh, int fill) {
         int bubTop = y + (label != null ? LABEL_H : 0);
         if (label != null) {
-            draw(g, Nb.colored(label, bubbleNameColor(own, who)).getVisualOrderText(), bx + 2, y);
+            draw(g, Nb.colored(Nb.clip(font, label, bubbleMaxW(gw) - 4), bubbleNameColor(own, who)).getVisualOrderText(), bx + 2, y);
         }
         if (group && !own && runEnd) {
             int avX = x + EDGE, avY = bubTop + bh - AV;
@@ -1746,7 +1769,7 @@ public final class ChatView {
      * 同一条路,没有"单聊另一条路"。循环还没起来的成员这一刻没有记录可读,跳过。
      */
     private List<Transcript.Entry> transcript() {
-        Conversations convos = Conversations.instance();
+        if (sharedOnly) return List.of();
         Conversation c = conv.get();
         return RemoteCompanions.transcript(c.id());
     }
