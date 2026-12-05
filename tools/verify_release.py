@@ -3,6 +3,8 @@ import argparse
 import hashlib
 import io
 import json
+import posixpath
+import re
 from pathlib import Path
 import struct
 import subprocess
@@ -15,6 +17,14 @@ VOICE = ROOT.parent / 'Numen-voice'
 
 def sha(data):
     return hashlib.sha256(data).hexdigest()
+
+
+def document_links(archive, name):
+    for target in re.findall(r'\]\(([^)\s]+)\)', archive.read(name).decode('utf-8')):
+        if target.startswith(('https://', 'http://', '#', 'mailto:')): continue
+        path = target.split('#', 1)[0]
+        resolved = posixpath.normpath(posixpath.join(posixpath.dirname(name), path))
+        assert resolved in archive.namelist(), (name, target, 'broken packaged link')
 
 
 def main():
@@ -94,11 +104,15 @@ def main():
             for name in ['HOST-GUIDE.md','FRIEND-GUIDE.md']:
                 assert z.read(prefix+'docs/'+name) == (VOICE/'docs'/name).read_bytes()
                 assert z.read(prefix+'NumenVoice/'+name) == (VOICE/'docs'/name).read_bytes()
+                document_links(z, prefix+'docs/'+name)
+                document_links(z, prefix+'NumenVoice/'+name)
             assert z.read(prefix+'docs/shared-verification.html') == (ROOT/'docs/shared-verification.html').read_bytes()
         voice_zip = VOICE/'releases/Numen-Voice-Windows.zip'
         with zipfile.ZipFile(voice_zip) as z:
             assert z.testzip() is None
             assert z.read('NumenVoice/docs/shared-verification.html') == (ROOT/'docs/shared-verification.html').read_bytes()
+            for name in ['HOST-GUIDE.md','FRIEND-GUIDE.md','README.md']:
+                document_links(z, 'NumenVoice/'+name)
         assert voice_zip.with_suffix('.sha256.txt').read_text().split()[0] == sha(voice_zip.read_bytes())
         package_result = {'passed':True,'files_verified':len(checks),'lan_sha256':sha(data),
                           'voice_sha256':sha(voice_zip.read_bytes()),'source_commit':manifest['source_commit']}

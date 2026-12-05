@@ -63,7 +63,7 @@ python tools/shared_verification_report.py
 
 报告从当前 JUnit XML 和 `build/shared-verification` 中的日志快照读取结果；不要把旧日志冒充当前源码结果。`probe_shared_chat.py` 可用 `--config` 指定已有服务器库、`--profile` 指定单个 OpenAI 兼容档案、`--out` 指定结果文件，进行六个真实语义样例测试，会消耗模型调用额度。它不打印或复制 Key，不修改游戏配置；这不是两位真实玩家的完整联机测试。
 
-版本化打包脚本为 `minecraft-numen/tools/package_numen_lan.py`；原 `Numen-voice/tools/package_numen_lan.py` 是兼容入口。生成报告后，先把 `minecraft-numen/docs/shared-verification.html` 和 `shared-verification-results.json` 复制到 `Numen-voice/docs`，再用语音工具的 `build.py --pack` 更新文档和独立 ZIP，再运行联机打包脚本，最后执行 `python tools/verify_release.py --packages` 校验生产 JAR、ZIP 每项 SHA256、源码与发布清单。
+版本化打包脚本为 `minecraft-numen/tools/package_numen_lan.py`；原 `Numen-voice/tools/package_numen_lan.py` 是兼容入口。生成报告后，先运行 `python tools/package_numen_lan.py --stage-docs`，将规范文档和报告准备到 `Numen-voice/docs`，同时调整发布包中报告的相对链接。再用语音工具的 `build.py --pack` 更新文档和独立 ZIP，再运行联机打包脚本，最后执行 `python tools/verify_release.py --packages` 校验生产 JAR、ZIP 每项 SHA256、源码、发布清单和文档链接。
 
 ## 有界整理的模型探针
 

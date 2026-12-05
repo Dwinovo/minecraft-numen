@@ -5,6 +5,7 @@ import io
 import json
 import shutil
 import subprocess
+import sys
 import zipfile
 
 REPO = Path(__file__).resolve().parents[1]
@@ -16,7 +17,21 @@ def sha(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
+def stage_docs():
+    """Source guides live one level below reports; portable guides live alongside them."""
+    (ROOT / 'docs/lan').mkdir(parents=True, exist_ok=True)
+    for source in (REPO / 'docs/lan').glob('*.md'):
+        original = source.read_text(encoding='utf-8')
+        portable = original.replace('](../shared-verification.html)', '](shared-verification.html)')
+        (ROOT / 'docs' / source.name).write_text(portable, encoding='utf-8')
+        shutil.copy2(source, ROOT / 'docs/lan' / source.name)
+    for name in ['shared-verification.html', 'shared-verification-results.json',
+                 'shared-ui-verification.html', 'shared-ui-verification-results.json']:
+        shutil.copy2(REPO / 'docs' / name, ROOT / 'docs' / name)
+
+
 def main():
+    stage_docs()
     mod = REPO / 'build/release/forge/numen-forge-1.20.1-0.1.5-all.jar'
     with zipfile.ZipFile(mod) as z:
         features = json.loads(z.read('numen_lan_features.json'))
@@ -45,8 +60,6 @@ def main():
         # Production Forge bytecode must call SRG methods, not development-only vanilla names.
         body = z.read('com/dwinovo/numen/api/brain/PublicChat.class')
         assert b'm_6846_' in body and b'getPlayerList' not in body
-    for name in ['shared-verification.html', 'shared-verification-results.json']:
-        shutil.copy2(REPO / 'docs' / name, ROOT / 'docs' / name)
     folder = OUT / 'Numen-LAN-Windows'
     folder.mkdir(exist_ok=True)
     (folder / 'mods').mkdir(exist_ok=True)
@@ -97,4 +110,10 @@ def main():
 
 
 if __name__ == '__main__':
-    main()
+    if sys.argv[1:] == ['--stage-docs']:
+        stage_docs()
+        print('Staged portable guides and reports')
+    elif not sys.argv[1:]:
+        main()
+    else:
+        raise SystemExit('Usage: package_numen_lan.py [--stage-docs]')
