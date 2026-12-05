@@ -22,11 +22,80 @@ import net.minecraft.world.Difficulty;
 import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 
 /** 两位玩家共用同一只同伴:授权、原有模型、回话对象、撤回与在飞私人回复隔离。 */
 public class SharedCompanionGameTests {
+
+    @GameTest(template = "floor16", timeoutTicks = 200, batch = "numen_shared")
+    public static void the_task_board_syncs_the_accepted_plan_but_keeps_the_owner_inbox_private(GameTestHelper helper) throws Exception {
+        Rig rig = rig(helper); var id = rig.brain.companion.getUUID();
+        SharedCompanions.setShared(rig.owner, id, true);
+        var call = new com.dwinovo.numen.api.agent.provider.LlmToolCall("board-plan", "todo",
+                "{\"items\":[\"[>] Gather wood\",\"[ ] Build shelter\"]}");
+        rig.brain.mind.replies.add(new com.dwinovo.numen.api.agent.loop.ModelOutcome.Answered(
+                new com.dwinovo.numen.api.agent.provider.AssistantTurn("", List.of(call), null),
+                com.dwinovo.numen.api.agent.provider.Usage.ZERO));
+        rig.brain.mind.say("Plan ready");
+        rig.brain.rooms.say(rig.brain.rooms.of(id), "make a plan", Venue.PANEL);
+        var ownerView = new com.google.gson.JsonObject[1];
+        var guestView = new com.google.gson.JsonObject[1];
+        boolean[] queued = {false};
+        GameTestKit.succeedWhen(helper, () -> {
+            for (var packet : GameTestKit.received(rig.owner))
+                if (packet instanceof com.dwinovo.numen.api.network.payload.SharedViewPayload p && p.uuid().equals(id)) ownerView[0] = p.view();
+            for (var packet : GameTestKit.received(rig.guest))
+                if (packet instanceof com.dwinovo.numen.api.network.payload.SharedViewPayload p && p.uuid().equals(id)) guestView[0] = p.view();
+            helper.assertTrue(ownerView[0] != null && guestView[0] != null, "task views not synchronized");
+            helper.assertTrue(ownerView[0].getAsJsonObject("status").getAsJsonArray("plan").size() == 2, "owner lost the accepted plan");
+            helper.assertTrue(guestView[0].getAsJsonObject("status").getAsJsonArray("plan").size() == 2, "guest lost task plan metadata");
+            helper.assertTrue(ownerView[0].has("ownerWaiting") && !guestView[0].has("ownerWaiting"), "owner inbox metadata leaked");
+            helper.assertTrue(rig.brain.mind.asked.stream().anyMatch(r -> r.messages().toString().contains("reported_task_plan")), "next model call lost the persistent plan");
+            if (!queued[0]) {
+                helper.assertTrue(rig.brain.loop.settled(), "plan turn is not settled yet");
+                rig.brain.mind.holding = true; rig.brain.mind.say("held task");
+                rig.brain.loop.submitPrompt("hold the task turn");
+                rig.brain.loop.submitPrompt("OWNER_QUEUE_PRIVATE_TEXT"); queued[0] = true;
+            }
+            helper.assertTrue(ownerView[0].has("ownerQueue") && ownerView[0].getAsJsonArray("ownerQueue").toString().contains("OWNER_QUEUE_PRIVATE_TEXT"), "owner cannot see the queued message");
+            helper.assertTrue(!guestView[0].has("ownerQueue") && !guestView[0].toString().contains("OWNER_QUEUE_PRIVATE_TEXT"), "private queue leaked to visitor");
+        });
+    }
     @BeforeBatch(batch = "numen_shared")
     public static void prepare(ServerLevel level) { GameTestKit.settleWorld(level, Difficulty.PEACEFUL, GameTestKit.NOON); }
+
+    @GameTest(template = "floor16", timeoutTicks = 100, batch = "numen_shared")
+    public static void an_old_approval_finishing_outside_the_latest_page_reaches_both_clients(GameTestHelper helper) throws Exception {
+        Rig rig = rig(helper); var id = rig.brain.companion.getUUID();
+        SharedCompanions.setShared(rig.owner, id, true);
+        var book = rig.brain.loop.sharedChats();
+        String old = UUID.randomUUID().toString();
+        book.add(rig.guest.getUUID(), "guest", "old action", old, false, 0);
+        book.change(old, com.dwinovo.numen.api.brain.SharedChatBook.State.AWAITING_OWNER, "needs approval", "gather wood", "");
+        for (int i = 1; i <= 70; i++) {
+            String row = UUID.randomUUID().toString();
+            book.add(rig.guest.getUUID(), "guest", "chat " + i, row, false, i);
+            book.change(row, com.dwinovo.numen.api.brain.SharedChatBook.State.ANSWERED, "answer", "", "");
+        }
+        String[] states = {"", ""}; boolean[] decided = {false};
+        GameTestKit.succeedWhen(helper, () -> {
+            var players = List.of(rig.owner, rig.guest);
+            for (int i = 0; i < players.size(); i++) for (var packet : GameTestKit.received(players.get(i))) {
+                if (packet instanceof com.dwinovo.numen.api.network.payload.SharedViewPayload p && p.uuid().equals(id))
+                    for (var item : p.view().getAsJsonArray("rows")) {
+                        var row = item.getAsJsonObject();
+                        if (row.get("id").getAsString().equals(old)) states[i] = row.get("state").getAsString();
+                    }
+            }
+            if (!decided[0]) {
+                helper.assertTrue(states[0].equals("AWAITING_OWNER") && states[1].equals("AWAITING_OWNER"), "old pending card not synchronized");
+                SharedCompanions.control(rig.owner, id, old, com.dwinovo.numen.api.network.payload.SharedControlPayload.DENY);
+                decided[0] = true;
+            }
+            helper.assertTrue(states[0].equals("DENIED") && states[1].equals("DENIED"),
+                    "out-of-page terminal update was lost: owner=" + states[0] + ", guest=" + states[1]);
+        });
+    }
 
     private record Rig(ServerPlayer owner, ServerPlayer guest, BrainGameTests.Brain brain) {}
     private static Rig rig(GameTestHelper helper) throws Exception {

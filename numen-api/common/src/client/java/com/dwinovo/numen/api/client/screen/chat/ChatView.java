@@ -1050,9 +1050,7 @@ public final class ChatView {
             var status = lp.status();
             for (var preview : status.queuedPreview()) {
                 // 整理、清空排着时,条目的字是语言键(整理后面可跟主人附的关注点):键按主人的语言翻;主人的话取 <query> 里的原话
-                String shown = com.dwinovo.numen.api.agent.inbox.EventTypes.COMPACT.equals(preview.type())
-                        || com.dwinovo.numen.api.agent.inbox.EventTypes.CLEAR.equals(preview.type())
-                        ? controlShown(preview.text()) : ownerText(preview.text());
+                String shown = queuedText(preview);
                 if (!shown.isEmpty()) queued.add(shown);
             }
             compacting |= status.phase() == com.dwinovo.numen.api.agent.loop.Phase.COMPACT;
@@ -1726,6 +1724,13 @@ public final class ChatView {
 
     private static String ownerText(String s) {
         return ChatDisplayModes.current().userText(s);
+    }
+
+    /** Queue cards use the same display mode and control translation as the transcript. */
+    public static String queuedText(com.dwinovo.numen.api.agent.inbox.EventQueue.Preview preview) {
+        return com.dwinovo.numen.api.agent.inbox.EventTypes.COMPACT.equals(preview.type())
+                || com.dwinovo.numen.api.agent.inbox.EventTypes.CLEAR.equals(preview.type())
+                ? controlShown(preview.text()) : ownerText(preview.text());
     }
 
     /** 排着的整理或清空:条目的语言键翻成主人的语言,整理附的关注点接在后面。 */

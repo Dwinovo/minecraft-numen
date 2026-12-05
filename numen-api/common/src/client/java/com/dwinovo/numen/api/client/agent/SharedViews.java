@@ -15,6 +15,9 @@ public final class SharedViews {
         JsonObject old = views.get(id);
         Map<String, JsonObject> rows = new LinkedHashMap<>();
         if (old != null) for (var r : old.getAsJsonArray("rows")) rows.put(r.getAsJsonObject().get("id").getAsString(), r.getAsJsonObject());
+        Set<String> removed = new HashSet<>();
+        if (incoming.has("removed")) for (var removedId : incoming.getAsJsonArray("removed")) removed.add(removedId.getAsString());
+        removed.forEach(rows::remove);
         for (var r : incoming.getAsJsonArray("rows")) rows.put(r.getAsJsonObject().get("id").getAsString(), r.getAsJsonObject());
         boolean trimmed = false;
         while (rows.size() > com.dwinovo.numen.api.brain.SharedChatBook.HISTORY_LIMIT) {
@@ -27,7 +30,8 @@ public final class SharedViews {
         JsonArray all = new JsonArray();
         rows.values().stream().sorted(Comparator.comparingLong(r -> r.get("created").getAsLong())).forEach(all::add);
         next.add("rows", all);
-        if (old != null && !incoming.get("olderPage").getAsBoolean()) {
+        if (old != null && !incoming.get("olderPage").getAsBoolean()
+                && !removed.contains(old.get("olderCursor").getAsString())) {
             next.add("hasMore", old.get("hasMore"));
             next.add("olderCursor", old.get("olderCursor"));
         }

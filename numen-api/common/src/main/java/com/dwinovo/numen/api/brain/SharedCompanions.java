@@ -31,7 +31,8 @@ public final class SharedCompanions {
     private record Action(String request, String tag, long run) {}
     private static final Map<UUID, Action> ACTIONS = new HashMap<>();
     private static final Map<UUID, List<SharedRosterPayload.Entry>> SENT = new HashMap<>();
-    private static final Map<String, String> VIEWS = new HashMap<>();
+    private record SentView(String json, java.util.Set<String> live) {}
+    private static final Map<String, SentView> VIEWS = new HashMap<>();
     static { ServerLifecycle.onStopped(() -> { ACTIONS.clear(); SENT.clear(); VIEWS.clear(); }); }
     private SharedCompanions() {}
     public static void reconnect(UUID player) {
@@ -225,6 +226,11 @@ public final class SharedCompanions {
                             }
                             book.change(row.id(), reply.action().isEmpty() ? ANSWERED : AWAITING_OWNER,
                                     reply.reply(), reply.action(), "");
+                            if (!reply.action().isEmpty()) {
+                                var owner = server.getPlayerList().getPlayer(CompanionRegistry.get(server).find(companion).owner());
+                                if (owner != null) owner.sendSystemMessage(Component.translatable("numen.sharing.approval_ready",
+                                        row.name(), CompanionRegistry.get(server).find(companion).name(), reply.action()));
+                            }
                             reply(server, loop, row, reply.reply());
                         } else book.change(row.id(), FAILED, "", "", "model_failed");
                     }, () -> {
@@ -250,9 +256,17 @@ public final class SharedCompanions {
             JsonObject view = allowed ? view(loop, viewer.getUUID(), owner, "") : new JsonObject();
             view.addProperty("available", allowed);
             String json = view.toString();
-            if (!json.equals(VIEWS.get(key))) {
+            SentView previous = VIEWS.get(key);
+            if (previous == null || !json.equals(previous.json())) {
                 NumenNetwork.sendToPlayer(viewer, new SharedViewPayload(loop.companion(), view));
-                if (allowed) VIEWS.put(key, json); else VIEWS.remove(key);
+                if (allowed) {
+                    var live = new java.util.HashSet<String>();
+                    for (var item : view.getAsJsonArray("rows")) {
+                        String request = item.getAsJsonObject().get("id").getAsString();
+                        if (!loop.sharedChats().get(request).terminal()) live.add(request);
+                    }
+                    VIEWS.put(key, new SentView(json, java.util.Set.copyOf(live)));
+                } else VIEWS.remove(key);
             }
         }
         VIEWS.keySet().removeIf(k -> server.getPlayerList().getPlayer(UUID.fromString(k.substring(0,36))) == null);
@@ -267,7 +281,20 @@ public final class SharedCompanions {
     }
 
     private static JsonObject view(CompanionLoop loop, UUID viewer, boolean owner, String before) {
-        JsonObject view = loop.sharedChats().view(viewer, owner, before);
+        SentView previous = VIEWS.get(viewer + ":" + loop.companion());
+        JsonObject view = loop.sharedChats().view(viewer, owner, before,
+                previous == null ? java.util.Set.of() : previous.live());
+        if (owner) {
+            var queued = loop.status().queuedPreview();
+            view.addProperty("ownerWaiting", queued.size());
+            var preview = new com.google.gson.JsonArray();
+            for (var item : queued) {
+                JsonObject row = new JsonObject();
+                row.addProperty("id", item.id()); row.addProperty("type", item.type()); row.addProperty("text", item.text());
+                preview.add(row);
+            }
+            view.add("ownerQueue", preview);
+        }
         view.add("status", loop.sharedStatus()); view.addProperty("available", true);
         view.addProperty("waiting", loop.sharedChats().rows().stream().filter(r -> r.state() == QUEUED).count());
         return view;

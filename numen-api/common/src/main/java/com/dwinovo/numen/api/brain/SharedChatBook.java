@@ -87,6 +87,10 @@ public final class SharedChatBook {
             change(row.id,State.CANCELLED,row.reply,row.action,"sharing_disabled");
     }
     public JsonObject view(UUID viewer,boolean owner,String before) {
+        return view(viewer, owner, before, java.util.Set.of());
+    }
+    /** Follow previously visible live cards through their terminal transition, even outside the history page. */
+    public JsonObject view(UUID viewer,boolean owner,String before, java.util.Set<String> watched) {
         List<Row> visible=rows.stream().filter(r->owner||r.guest.equals(viewer)).toList();
         int end=visible.size();
         if(before!=null&&!before.isBlank()) for(int i=0;i<visible.size();i++) if(visible.get(i).id.equals(before)) { end=i; break; }
@@ -95,7 +99,7 @@ public final class SharedChatBook {
         List<Row> selected = new ArrayList<>(visible.subList(start,end));
         // 旧的待批/排队请求即使在最新历史页之外,也必须持续收到状态更新。
         if (before == null || before.isBlank()) for (Row row : visible)
-            if (!row.terminal() && !selected.contains(row)) selected.add(row);
+            if ((!row.terminal() || watched.contains(row.id())) && !selected.contains(row)) selected.add(row);
         selected.sort(java.util.Comparator.comparingLong(Row::created));
         for(Row row:selected) {
             JsonObject o=row.json();
@@ -111,6 +115,9 @@ public final class SharedChatBook {
         JsonObject result=new JsonObject(); result.addProperty("owner",owner); result.add("rows",page);
         result.addProperty("hasMore",start>0); result.addProperty("olderPage",before!=null&&!before.isBlank());
         result.addProperty("olderCursor",start<end ? visible.get(start).id() : "");
+        JsonArray removed = new JsonArray();
+        for (String id : watched) if (visible.stream().noneMatch(r -> r.id().equals(id))) removed.add(id);
+        result.add("removed", removed);
         result.addProperty("discarded",discarded); return result;
     }
     private void save() {

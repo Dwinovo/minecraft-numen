@@ -132,6 +132,7 @@ public final class CompanionLoop {
     private final JsonDoc bindingDoc;
     private final OwnerSchedules schedules;
     private final SharedChatBook sharedChats;
+    private final TaskPlan taskPlan;
     private final java.util.Set<Object> modelCalls = new java.util.HashSet<>();
     private CancelToken sharedChatToken;
     private Runnable sharedChatYield;
@@ -171,6 +172,7 @@ public final class CompanionLoop {
         this.goalDoc = new JsonDoc(home.file(GOAL), JsonDoc.Format.of(1), home.io());
         this.bindingDoc = new JsonDoc(home.file(BINDING), JsonDoc.Format.of(1), home.io());
         this.sharedChats = new SharedChatBook(new JsonDoc(home.file("shared_chat.json"), JsonDoc.Format.of(1), home.io()));
+        this.taskPlan = new TaskPlan(new JsonDoc(home.file("task_plan.json"), JsonDoc.Format.of(1), home.io()));
         JsonDoc scheduleDoc = new JsonDoc(home.file(SCHEDULES), JsonDoc.Format.of(1), home.io());
         this.schedules = new OwnerSchedules(scheduleDoc, readDoc(scheduleDoc));
         ToolAnchor anchor = () -> companion;
@@ -183,6 +185,7 @@ public final class CompanionLoop {
                 runtime::bodyOnFiniteTask, this::persistGoal, readGoal());
         loop.subscribe(tokens::on);
         loop.subscribe(compactor::on);
+        loop.subscribe(taskPlan::on);
         loop.subscribe(goals::on);
         loop.subscribe(memory::on);
         loop.subscribe(runtime::on);
@@ -216,6 +219,8 @@ public final class CompanionLoop {
             convo.preload(history);
             Constants.LOG.info("[numen-entity#{}] restored {} msg(s) from disk", companion, history.size());
         }
+        taskPlan.restore(history);
+        if (!history.isEmpty()) compactor.contextChanged();
     }
 
     private GoalState readGoal() {
@@ -329,6 +334,7 @@ public final class CompanionLoop {
         o.add("args", args);
         o.addProperty("goal", goal() == null ? "" : goal().objective());
         o.addProperty("paused", goal() != null && goal().paused());
+        o.add("plan", taskPlan.json());
         return o;
     }
 
@@ -883,7 +889,7 @@ public final class CompanionLoop {
         public ModelRequest turnRequest() {
             // 这一轮用的端点和日志里最后记下的不同,就在日志里记一条换了模型 / 换了档位
             log.noteEndpoint(parts.mind().endpoint(providerId));
-            return AgentRequestContext.turn(convo.snapshot(), runtime.xml(), personaText(), Modules.of(companion),
+            return AgentRequestContext.turn(convo.snapshot(), runtime.xml() + taskPlan.runtimeXml(), personaText(), Modules.of(companion),
                     com.dwinovo.numen.api.agent.skill.SkillRegistry.of(companion), parts.tools().all());
         }
 

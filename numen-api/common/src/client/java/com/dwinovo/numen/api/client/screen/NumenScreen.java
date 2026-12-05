@@ -65,7 +65,24 @@ public final class NumenScreen extends Screen {
      * 面板此刻对着什么(Telegram 没有页签):CHAT 是对话;ITEMS 是点抬头名字从右边滑进来的资料页
      * (背包、体征);SETTINGS 是左栏顶上 ☰ 从左边滑进来的设置页。滑入滑出都有过渡,见 overlayT。
      */
-    private enum Tab { CHAT, ITEMS, SETTINGS, MEMBERS }
+    private enum Tab { CHAT, ITEMS, SETTINGS, MEMBERS, TASKS }
+    private TaskBoardView taskBoard;
+    private int taskButtonX = -1;
+    private static final int TASK_BUTTON_W = 64;
+
+    private UUID boardCompanion() {
+        return conv != null && conv.members().size() == 1 ? conv.members().get(0) : null;
+    }
+
+    private void openTaskBoard() {
+        if (taskBoard == null) taskBoard = new TaskBoardView(font);
+        taskBoard.reset(); selectTab(Tab.TASKS);
+    }
+
+    private boolean overTaskButton(double x, double y) {
+        return tab == Tab.CHAT && taskButtonX >= 0 && x >= taskButtonX && x < taskButtonX + TASK_BUTTON_W
+                && y >= top + 3 && y < top + HEADER_H;
+    }
 
     // ---- layout ----
     // 面板随窗口伸缩,两端夹住:下限保证小窗口下不挤,上限挡住大屏上的无限变宽
@@ -464,7 +481,7 @@ public final class NumenScreen extends Screen {
         findActive = false;
         findQuery = "";
         chatView.search(null);
-        if (tab == Tab.ITEMS || tab == Tab.MEMBERS) selectTab(Tab.CHAT);   // 换了会话,资料页收起(Telegram 也这样)
+        if (tab == Tab.ITEMS || tab == Tab.MEMBERS || tab == Tab.TASKS) selectTab(Tab.CHAT);   // 换了会话,资料页收起(Telegram 也这样)
         goalOpen = false;
         goalShownH = 0f;
         chatView.reset();
@@ -1179,18 +1196,25 @@ public final class NumenScreen extends Screen {
         int bodyTop = top + HEADER_H, bodyBottom = top + panelH - 3;
         g.enableScissor(left + 3, bodyTop, left + panelW - 3, bodyBottom);
         g.pose().pushPose();
-        g.pose().translate(dx, 0, Z_LAYER);   // 盖着的页在对话之上,见 Z_LAYER
-        UiTheme t = UiTheme.current();
-        g.fill(left + 3, bodyTop, left + panelW - 3, bodyBottom, t.band());   // 盖着的页是窗口底色(Telegram 资料页、设置页),盖住下面的对话
-        if (overlayKind == Tab.SETTINGS) {
-            settings.render(g, mouseX - dx, mouseY);   // global — works with no companion
-        } else if (overlayKind == Tab.MEMBERS) {
-            renderMembers(g, mouseX - dx, mouseY);
-        } else if (profileOf != null) {
-            renderProfile(g, mouseX - dx, mouseY);
+        try {
+            g.pose().translate(dx, 0, Z_LAYER);   // 盖着的页在对话之上,见 Z_LAYER
+            UiTheme t = UiTheme.current();
+            g.fill(left + 3, bodyTop, left + panelW - 3, bodyBottom, t.band());   // 盖着的页是窗口底色(Telegram 资料页、设置页),盖住下面的对话
+            if (overlayKind == Tab.SETTINGS) {
+                settings.render(g, mouseX - dx, mouseY);   // global — works with no companion
+            } else if (overlayKind == Tab.MEMBERS) {
+                renderMembers(g, mouseX - dx, mouseY);
+            } else if (overlayKind == Tab.TASKS) {
+                UUID id = boardCompanion();
+                taskBoard.render(g, id == null ? null : com.dwinovo.numen.api.client.agent.SharedViews.get(id),
+                        left + 3, bodyTop, panelW - 6, bodyBottom - bodyTop);
+            } else if (profileOf != null) {
+                renderProfile(g, mouseX - dx, mouseY);
+            }
+        } finally {
+            g.pose().popPose();
+            g.disableScissor();
         }
-        g.pose().popPose();
-        g.disableScissor();
         overlayDx = dx;
         if (overlayKind == Tab.SETTINGS) {
             // 设置里的表单卡盖住整个面板:在页的裁剪框与滑动之外画,且在页之上
@@ -1420,6 +1444,8 @@ public final class NumenScreen extends Screen {
         if (headerMenu == null) headerMenu = new PopupMenu(font);
         UUID her = solo();
         java.util.List<PopupMenu.Item> items = new java.util.ArrayList<>();
+        if (boardCompanion() != null) items.add(new PopupMenu.Item(com.dwinovo.numen.api.client.ui.mc.Sprites.USERS,
+                I18n.get("numen.tasks.title"), false, this::openTaskBoard));
         items.add(new PopupMenu.Item(her != null ? com.dwinovo.numen.api.client.ui.mc.Sprites.USER
                 : com.dwinovo.numen.api.client.ui.mc.Sprites.USERS,
                 I18n.get(her != null ? ModLanguageData.Keys.MENU_PROFILE : ModLanguageData.Keys.MENU_GROUP_INFO),
@@ -1947,6 +1973,12 @@ public final class NumenScreen extends Screen {
                 return super.mouseClicked(mouseX, mouseY, button);
             }
             if (tab == Tab.SETTINGS && settings.mouseClicked(mouseX, mouseY, button)) return true;
+            if (button == 0 && !overlayOpen() && overTaskButton(mouseX, mouseY)) {
+                openTaskBoard(); return true;
+            }
+            if (button == 0 && tab == Tab.TASKS && taskBoard != null && boardCompanion() != null
+                    && !overlayOpen() && Math.abs(overlayT - panelW) < 1f
+                    && taskBoard.click(boardCompanion(), mouseX - overlayDx, mouseY)) return true;
             if (button == 0 && !overlayOpen() && overHeaderAction(mouseX, mouseY)) {
                 settings.headerAction().run().run();
                 return true;
@@ -2170,6 +2202,7 @@ public final class NumenScreen extends Screen {
         if (tab == Tab.ITEMS && sy != 0 && profilePage != null) {
             return profilePage.scroll(sy);
         }
+        if (tab == Tab.TASKS && sy != 0 && taskBoard != null) return taskBoard.scroll(sy);
         return super.mouseScrolled(mx, my, sy);
     }
 
@@ -2218,6 +2251,9 @@ public final class NumenScreen extends Screen {
                             top + (HEADER_H - ICON_N) / 2, ICON_N, hot ? CTA : ON_BAND);
                     if (hot) tip(java.util.List.of(Component.literal(action.tooltip())), mouseX, mouseY);
                 }
+            } else if (tab == Tab.TASKS) {
+                txt(g, Component.translatable("numen.tasks.title"), tx,
+                        top + (HEADER_H - font.lineHeight) / 2 + 1, ON_BAND);
             } else if (tab == Tab.MEMBERS) {
                 String title = name();
                 txt(g, Component.literal(Nb.clip(font, title == null ? "?" : title, headerLimit - tx)), tx, top + NAME_Y, ON_BAND);
@@ -2228,15 +2264,26 @@ public final class NumenScreen extends Screen {
                         top + (HEADER_H - font.lineHeight) / 2 + 1, ON_BAND);
             }
             moreX = -1;
+            taskButtonX = -1;
             nameRight = left + PAD;
         } else {
             // 抬头右端只有一枚 ⋮(Telegram):改、邀请、遣散/解散这些不常用的都收进它的菜单,
             // 危险的那项在菜单最下面标红。名字占剩下的。
             moreX = conv != null && !modalOpen() ? headerLimit - ICON_N : -1;
             int iconsLeft = moreX >= 0 ? moreX - 8 : headerLimit;
+            taskButtonX = boardCompanion() != null && !modalOpen() ? iconsLeft - TASK_BUTTON_W : -1;
+            if (taskButtonX >= 0) {
+                var view = com.dwinovo.numen.api.client.agent.SharedViews.get(boardCompanion());
+                int pending = TaskBoardView.pendingCount(view);
+                String label = I18n.get("numen.tasks.title") + (pending > 0 ? " · " + pending : "");
+                g.fill(taskButtonX, top + 5, taskButtonX + TASK_BUTTON_W - 2, top + HEADER_H - 5, UiTheme.current().cardFill());
+                txt(g, Component.literal(Nb.clip(font, label, TASK_BUTTON_W - 8)), taskButtonX + 3,
+                        top + (HEADER_H - font.lineHeight) / 2, pending > 0 ? CTA : ON_BAND);
+                iconsLeft = taskButtonX - 5;
+            }
             int nameRoom = iconsLeft - (left + PAD);
             String title = name();
-            String nm = Nb.clip(font, title == null ? "Numen" : title, Math.max(24, nameRoom));
+            String nm = Nb.clip(font, title == null ? "Numen" : title, Math.max(0, nameRoom));
             nameRight = left + PAD + font.width(nm);
             boolean hotName = !modalOpen() && !overlayOpen() && overName(mouseX, mouseY);
             // 名字可点:就他俩开她的资料页,群开群资料页;悬停亮一档,像个能点的东西
@@ -2258,7 +2305,7 @@ public final class NumenScreen extends Screen {
                 txt(g, Component.literal(Nb.clip(font, pn, iconsLeft - afterName)), afterName, top + NAME_Y, ON_BAND_FAINT);
             }
             // 第二行:在线 / 正在输入… / 复活倒计时 / N 位成员
-            renderStatusText(g, her, left + PAD, headerLimit);
+            renderStatusText(g, her, left + PAD, iconsLeft);
         }
         // 抬头以下所有页共用一段:页面本身,再往上是模态卡、浮层、提示——盖着的页上开的卡也得画得出来
         renderOverlayPage(g, mouseX, mouseY);
@@ -2559,8 +2606,11 @@ public final class NumenScreen extends Screen {
 
     /** 左栏这一行的未读数:当前对着的那行没有(正看着)。行尾的角标和分组标签上的数都数它。 */
     private int railUnread(Conversation c) {
-        return sameAs(c, conv) ? 0 : com.dwinovo.numen.api.client.screen.chat.ConversationPreview.unread(
+        int approvals = c.members().stream().map(com.dwinovo.numen.api.client.agent.SharedViews::get)
+                .mapToInt(TaskBoardView::pendingCount).sum();
+        int unread = sameAs(c, conv) ? 0 : com.dwinovo.numen.api.client.screen.chat.ConversationPreview.unread(
                 c, Conversations.instance().lastSeen(c));
+        return unread + approvals;
     }
 
     // ---- 分组标签条(Telegram 的 Chat Folders):☰ 与搜索框那一条下面一排标签 ----
