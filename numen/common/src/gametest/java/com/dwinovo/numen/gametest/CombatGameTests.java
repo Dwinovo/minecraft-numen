@@ -394,9 +394,24 @@ public class CombatGameTests {
     /** 原版玩家刚进世界的 60 刻里不受伤害,打她要等这段过去。 */
     private static final long SPAWN_PROTECTION_TICKS = 70;
 
+    /** 一次普通击退(力度 0.4)在平地上把站着的她推开的距离,停稳后向东量,单位格:下限。 */
+    private static final double KNOCKBACK_MIN = 1.5;
+    /** 同上,上限。 */
+    private static final double KNOCKBACK_MAX = 2.5;
+
+    /** 等她落地、水平速度归零,再断言她向东退开的距离在 {@link #KNOCKBACK_MIN} 到 {@link #KNOCKBACK_MAX} 之间。 */
+    private static void assertKnockedBackAndSettled(GameTestHelper helper, NumenPlayer companion, Vec3 start) {
+        Vec3 v = companion.getDeltaMovement();
+        helper.assertTrue(companion.onGround() && v.x == 0 && v.z == 0, "she has not settled yet: velocity=" + v);
+        double dx = companion.getX() - start.x;
+        helper.assertTrue(dx >= KNOCKBACK_MIN && dx <= KNOCKBACK_MAX,
+                "knockback distance out of range: dx=" + dx + ", expected " + KNOCKBACK_MIN + ".." + KNOCKBACK_MAX);
+    }
+
     /**
-     * 玩家打她一下,她被击退。原版玩家攻击后发完速度包就把服务端速度清零,击退本该由目标的客户端应用;她没有客户端,
-     * 靠 {@code FakeClient} 接住这个包。攻击者站在她西边,她该被推向东。
+     * 玩家打她一下,她被击退。原版玩家打玩家时把击退发包给目标客户端、再把服务端速度撤回;她没有客户端,
+     * 挨打时 {@code NumenPlayer.hurt} 清掉 {@code hurtMarked},原版不走那一支,击退留在她身上(ADR body 0013)。
+     * 攻击者站在她西边,她该被推向东,停稳后退开的距离在原版一次普通击退的范围里。
      */
     @GameTest(template = "floor16", timeoutTicks = 200, batch = "numen_combat")
     public static void a_players_hit_knocks_her_back(GameTestHelper helper) {
@@ -418,14 +433,13 @@ public class CombatGameTests {
                 hit[0] = true;
                 attacker.attack(companion);
             }
-            helper.assertTrue(companion.getX() - start.x > 0.3,
-                    "the hit did not move her: dx=" + (companion.getX() - start.x));
+            assertKnockedBackAndSettled(helper, companion, start);
             leave(attacker);
             CompanionFactory.despawn(level.getServer(), companion);
         });
     }
 
-    /** 怪打她,击退照旧(服务端上的速度本来就是对的,不经 {@code FakeClient})。 */
+    /** 怪打她,击退照旧:服务端上的速度本来就是对的,和玩家打她停稳后退开的距离一样。 */
     @GameTest(template = "floor16", timeoutTicks = 200, batch = "numen_combat")
     public static void a_zombies_hit_knocks_her_back(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
@@ -440,8 +454,7 @@ public class CombatGameTests {
                 hit[0] = true;
                 zombie.doHurtTarget(companion);
             }
-            helper.assertTrue(companion.getX() - start.x > 0.3,
-                    "the hit did not move her: dx=" + (companion.getX() - start.x));
+            assertKnockedBackAndSettled(helper, companion, start);
             zombie.discard();
             CompanionFactory.despawn(level.getServer(), companion);
         });
