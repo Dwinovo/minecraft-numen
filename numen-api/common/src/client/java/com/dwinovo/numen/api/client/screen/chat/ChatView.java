@@ -475,41 +475,45 @@ public final class ChatView {
         }
         int current = matchAt >= 0 ? matchBlocks.get(matchBlocks.size() - 1 - matchAt) : -1;
         g.enableScissor(x, y, x + w, y + h);
-        int cy = y + TOP_PAD - Math.round(scrollPos);
-        String floatDay = null;
-        for (int i = 0; i < blocks.size(); i++) {
-            Block b = blocks.get(i);
-            int bh = heightOf(b);
-            if (b instanceof Divider d && cy < y) floatDay = d.text();   // 已经翻过顶的最近那枚日期牌
-            if (cy + bh > y && cy < y + h) {
-                int drawn = hits.size();
-                drawingIndex = i;
-                drawBlock(g, b, x, cy, w);
-                if (i == current && hits.size() > drawn) {
-                    // 停在的那个命中:气泡外描一圈强调色
-                    Hit hit = hits.get(hits.size() - 1);
-                    Nb.border(g, hit.x() - 1, hit.y() - 1, hit.w() + 2, hit.h() + 2, 1, MENTION);
+        try {
+            int cy = y + TOP_PAD - Math.round(scrollPos);
+            String floatDay = null;
+            for (int i = 0; i < blocks.size(); i++) {
+                Block b = blocks.get(i);
+                int bh = heightOf(b);
+                if (b instanceof Divider d && cy < y) floatDay = d.text();   // 已经翻过顶的最近那枚日期牌
+                if (cy + bh > y && cy < y + h) {
+                    int drawn = hits.size();
+                    drawingIndex = i;
+                    drawBlock(g, b, x, cy, w);
+                    if (i == current && hits.size() > drawn) {
+                        // 停在的那个命中:气泡外描一圈强调色
+                        Hit hit = hits.get(hits.size() - 1);
+                        Nb.border(g, hit.x() - 1, hit.y() - 1, hit.w() + 2, hit.h() + 2, 1, MENTION);
+                    }
+                    long since = frameNow - flashAt;
+                    if (i == flashIndex && since < FLASH_MS && hits.size() > drawn) {
+                        // 刚跳到的那句:盖一层强调色,先亮后退
+                        Hit hit = hits.get(hits.size() - 1);
+                        int a = Math.round(0x60 * (1f - since / (float) FLASH_MS));
+                        g.fill(hit.x(), hit.y(), hit.x() + hit.w(), hit.y() + hit.h(), (MENTION & 0xFFFFFF) | (a << 24));
+                    }
                 }
-                long since = frameNow - flashAt;
-                if (i == flashIndex && since < FLASH_MS && hits.size() > drawn) {
-                    // 刚跳到的那句:盖一层强调色,先亮后退
-                    Hit hit = hits.get(hits.size() - 1);
-                    int a = Math.round(0x60 * (1f - since / (float) FLASH_MS));
-                    g.fill(hit.x(), hit.y(), hit.x() + hit.w(), hit.y() + hit.h(), (MENTION & 0xFFFFFF) | (a << 24));
-                }
+                cy += bh + gapAfter(blocks, i);
             }
-            cy += bh + gapAfter(blocks, i);
-        }
-        // 翻的时候顶上浮一枚眼前这一屏是哪天(Telegram),停下来一会儿淡出
-        boolean scrolling = frameNow - lastScrollMs < 900 || barDragging || Math.abs(scrollPos - scrollTarget) > 0.5f;
-        dayShown = Mth.clamp(dayShown + (scrolling && floatDay != null ? dt : -dt) * 6f, 0f, 1f);
-        if (floatDay != null) floatingDay = floatDay;
-        if (dayShown > 0.02f && floatingDay != null) {
-            g.setColor(1f, 1f, 1f, dayShown);
-            drawDayChip(g, floatingDay, x, y + 3, w);
+            // 翻的时候顶上浮一枚眼前这一屏是哪天(Telegram),停下来一会儿淡出
+            boolean scrolling = frameNow - lastScrollMs < 900 || barDragging || Math.abs(scrollPos - scrollTarget) > 0.5f;
+            dayShown = Mth.clamp(dayShown + (scrolling && floatDay != null ? dt : -dt) * 6f, 0f, 1f);
+            if (floatDay != null) floatingDay = floatDay;
+            if (dayShown > 0.02f && floatingDay != null) {
+                g.setColor(1f, 1f, 1f, dayShown);
+                drawDayChip(g, floatingDay, x, y + 3, w);
+                g.setColor(1f, 1f, 1f, 1f);
+            }
+        } finally {
             g.setColor(1f, 1f, 1f, 1f);
+            g.disableScissor();
         }
-        g.disableScissor();
 
         boolean overBody = hoverX >= x && hoverX < barX() + SB_W && hoverY >= y && hoverY < y + h;
         boolean wantBar = lastMaxScroll > 0
@@ -1074,6 +1078,7 @@ public final class ChatView {
             if (name == null) name = NumenRoster.instance().name(member);
             notice(out, I18n.get("numen.sharing.panel", name), bubbleMaxW);
             String mode = !state.get("hold").getAsString().isEmpty() ? state.get("hold").getAsString()
+                    : state.get("phase").getAsString().equals("COMPACT") ? I18n.get("numen.chat.compacting")
                     : state.get("chatting").getAsBoolean() ? I18n.get("numen.sharing.state.CHATTING")
                     : state.get("thinking").getAsBoolean() ? I18n.get("numen.sharing.thinking")
                     : state.get("body").getAsBoolean() || state.get("phase").getAsString().equals("TOOLS")
@@ -1442,10 +1447,13 @@ public final class ChatView {
             g.pose().translate(0, Math.round(ENTER_DY * (1f - e)), 0);
             g.setColor(1f, 1f, 1f, Math.max(0.05f, e));
         }
-        drawBlockBody(g, b, x, y, w);
-        if (e < 1f) {
-            g.setColor(1f, 1f, 1f, 1f);
-            g.pose().popPose();
+        try {
+            drawBlockBody(g, b, x, y, w);
+        } finally {
+            if (e < 1f) {
+                g.setColor(1f, 1f, 1f, 1f);
+                g.pose().popPose();
+            }
         }
     }
 
@@ -1578,7 +1586,7 @@ public final class ChatView {
                              int x, int y, int bx, int bw, int bh, int fill) {
         int bubTop = y + (label != null ? LABEL_H : 0);
         if (label != null) {
-            draw(g, Nb.colored(label, nameColor(who)).getVisualOrderText(), bx + 2, y);
+            draw(g, Nb.colored(label, bubbleNameColor(own, who)).getVisualOrderText(), bx + 2, y);
         }
         if (group && !own && runEnd) {
             int avX = x + EDGE, avY = bubTop + bh - AV;
@@ -1754,6 +1762,11 @@ public final class ChatView {
     }
 
     /** 她在群里的名字色:按 UUID 取模挑七色之一,同一只永远同一色。 */
+    /** Player bubbles can carry a guest name without a companion avatar UUID. */
+    static int bubbleNameColor(boolean own, UUID companion) {
+        return own ? UiTheme.current().accent() : nameColor(companion);
+    }
+
     private static int nameColor(UUID companion) {
         return UiTheme.current().peerName(companion.hashCode());
     }

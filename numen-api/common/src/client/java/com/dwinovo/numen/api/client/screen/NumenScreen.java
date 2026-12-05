@@ -184,6 +184,7 @@ public final class NumenScreen extends Screen {
             if (shared != null) {
                 var state = shared.getAsJsonObject("status");
                 String mode = !state.get("hold").getAsString().isEmpty() ? state.get("hold").getAsString()
+                        : state.get("phase").getAsString().equals("COMPACT") ? I18n.get("numen.chat.compacting")
                         : state.get("chatting").getAsBoolean() ? I18n.get("numen.sharing.state.CHATTING")
                         : state.get("thinking").getAsBoolean() ? I18n.get("numen.sharing.thinking")
                         : state.get("body").getAsBoolean() || state.get("phase").getAsString().equals("TOOLS")
