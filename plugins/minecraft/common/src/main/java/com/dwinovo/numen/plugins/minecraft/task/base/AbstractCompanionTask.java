@@ -2,6 +2,7 @@ package com.dwinovo.numen.plugins.minecraft.task.base;
 
 
 import com.dwinovo.numen.plugins.minecraft.nav.Journey;
+import com.dwinovo.numen.plugins.minecraft.nav.Pursuit;
 import com.dwinovo.numen.plugins.minecraft.nav.Trip;
 import com.dwinovo.numen.plugins.minecraft.nav.Walked;
 import com.dwinovo.numen.plugins.minecraft.task.move.Arrival;
@@ -9,6 +10,7 @@ import com.dwinovo.numen.plugins.minecraft.task.move.MoveToCompanionTask;
 import com.dwinovo.numen.plugins.minecraft.task.move.MoveToTaskRecord;
 import com.dwinovo.numen.plugins.minecraft.pathing.api.Report;
 import com.dwinovo.numen.plugins.minecraft.pathing.api.Snapshots;
+import com.dwinovo.numen.plugins.minecraft.pathing.search.Goal;
 import com.dwinovo.numen.api.task.Preparation;
 import com.dwinovo.numen.api.task.Task;
 import com.dwinovo.numen.plugins.minecraft.FailureType;
@@ -25,6 +27,7 @@ import net.minecraft.world.phys.Vec3;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.BiFunction;
 
 /**
  * The shared skeleton every reactive companion task grows on — the single place
@@ -263,6 +266,35 @@ public abstract class AbstractCompanionTask<R extends TaskRecord<V>, V>
      */
     protected final GatedAct gate() {
         return gate;
+    }
+
+    /** 这件活手上那一趟路的位置,交给持有的积木用({@link Pursuit});{@code opener} 开一趟新的。 */
+    protected final Pursuit.Lane lane(BiFunction<Goal, BlockPos, Trip> opener) {
+        return new Pursuit.Lane() {
+            @Override
+            public boolean walking() {
+                return nav != null;
+            }
+
+            @Override
+            public void head(Goal goal, BlockPos toward) {
+                if (nav == null) {
+                    nav = opener.apply(goal, toward);
+                } else {
+                    nav.retarget(goal, toward);
+                }
+            }
+
+            @Override
+            public Trip.Status tick() {
+                return nav.tick();
+            }
+
+            @Override
+            public void stop() {
+                stopNav();
+            }
+        };
     }
 
     /**

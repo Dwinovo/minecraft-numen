@@ -16,6 +16,7 @@ import com.dwinovo.numen.plugins.minecraft.combat.Loadout;
 import com.dwinovo.numen.plugins.minecraft.combat.Menace;
 import com.dwinovo.numen.plugins.minecraft.combat.Swing;
 import com.dwinovo.numen.plugins.minecraft.nav.Feet;
+import com.dwinovo.numen.plugins.minecraft.nav.Pursuit;
 import com.dwinovo.numen.plugins.minecraft.nav.Trip;
 import com.dwinovo.numen.plugins.minecraft.task.base.AbstractCompanionTask;
 import com.dwinovo.numen.plugins.minecraft.task.chain.MobDefenseChain;
@@ -105,6 +106,10 @@ public final class AttackCompanionTask extends AbstractCompanionTask<AttackTaskR
 
     /** 上一行站位日志。数字没变就不再打,免得每 tick 一行把别的全冲掉。 */
     private String lastStandoffLog;
+
+    /** 走位:贴住目标与怪每刻在挪的那副环。 */
+    private final Pursuit pursuit = new Pursuit(() -> Feet.of(player),
+            lane((goal, toward) -> Trip.to(player, goal, RouteSpec.defaults(), toward)));
 
     private RangedWeapon.Shot shot;
     private int misfires;
@@ -615,23 +620,14 @@ public final class AttackCompanionTask extends AbstractCompanionTask<AttackTaskR
             return;
         }
         BlockPos toward = target != null && !target.isRemoved() ? target.blockPosition() : player.blockPosition();
-        if (nav == null) {
-            nav = Trip.to(player, goal, RouteSpec.defaults(), toward);
-        } else {
-            // 目标与怪每刻都在挪:每刻把这一刻的站位交给在走的这一趟,停点还算数就照走
-            nav.retarget(goal, toward);
-        }
-        Trip.Status status = nav.tick();
-        if (status == Trip.Status.ARRIVED) {
-            // 站到位了。这一趟走完就收,下一刻按那时的站位再开一趟——一直站着不跟位,别的怪就能从容贴上来
-            stopNav();
-        }
+        // 打架的起步带就是到位带:在带里站着砍不开路,出了带才走
+        Pursuit.Status status = pursuit.tick(goal, goal, toward);
         // <b>只有真 NO-PATH 才算够不着</b>:搜索烧完整个预算也没找出路线。目标丢了、被围死、
         // 重规划抖动都是另外的事,拿它们当够不着会把两格外的普通僵尸也判死。
-        boolean noRoute = status == Trip.Status.FAILED
+        boolean noRoute = status == Pursuit.Status.FAILED
                 && (nav.failType() == FailureType.NO_PATH
                         || nav.failType() == FailureType.TERRAIN_BLOCKED);
-        if (status == Trip.Status.FAILED) {
+        if (status == Pursuit.Status.FAILED) {
             // 别的失败也要留声:走位导航当刻就失败、下一刻重建,在日志里是一片安静的
             // SKIRMISH——站着不动却什么都没说,排查时只能靠猜。
             if (!noRoute) {
@@ -778,8 +774,8 @@ public final class AttackCompanionTask extends AbstractCompanionTask<AttackTaskR
         }
         String line = target == null || target.isRemoved()
                 ? String.format("no target (only backing off) too_close=%d field=%d", tooClose, field.size())
-                : String.format("%s target=%d dist=%.1f band=[%.2f, %.2f] too_close=%d field=%d",
-                        bowFighting ? rangedName : "sword", target.getId(), player.distanceTo(target),
+                : String.format("%s target=%d band=[%.2f, %.2f] too_close=%d field=%d",
+                        bowFighting ? rangedName : "sword", target.getId(),
                         skirmishInner(), skirmishOuter(), tooClose, field.size());
         if (!line.equals(lastStandoffLog)) {
             lastStandoffLog = line;

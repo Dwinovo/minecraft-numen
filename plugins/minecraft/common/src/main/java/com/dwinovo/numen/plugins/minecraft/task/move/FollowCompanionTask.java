@@ -3,6 +3,7 @@ package com.dwinovo.numen.plugins.minecraft.task.move;
 import com.dwinovo.numen.api.task.TaskResult;
 import com.dwinovo.numen.plugins.minecraft.nav.Feet;
 import com.dwinovo.numen.plugins.minecraft.nav.NavText;
+import com.dwinovo.numen.plugins.minecraft.nav.Pursuit;
 import com.dwinovo.numen.plugins.minecraft.nav.Survey;
 import com.dwinovo.numen.plugins.minecraft.nav.Terrain;
 import com.dwinovo.numen.plugins.minecraft.nav.ThrowawayBlocks;
@@ -31,10 +32,10 @@ import java.util.List;
  * ({@link #canRun})。
  *
  * <h2>跟到了就休眠,不是结束</h2>
- * 跟到了(这一趟的目标自己说到了,{@link Goals#within} 落脚点附近 {@code keepWithin} 格)之后
- * {@link #canRun} 返 false:身体让给别人(她可以站着看你、可以被反射拿去吃东西),主人一走远
- * 它自己就醒过来。这跟原版 {@code Goal.canUse()} 是同一个道理——<b>休眠不是失败</b>,不发结果、
- * 不腾槽、不惊动模型。到没到只看目标,这里不另拿距离判"差不多到了";离主人多远只决定要不要起步。
+ * 跟着走交给一块 {@link Pursuit}:到位带是落脚点附近 {@code keepWithin} 格({@link Goals#within}),起步带宽出
+ * {@link #RESUME_MARGIN}。到没到、起不起步都只问这两副带,与寻路判到达是同一条规则,不另拿离他本人的直线距离判。到位之后
+ * {@link #canRun} 返 false:身体让给别人(她可以站着看你、可以被反射拿去吃东西),他一走出起步带它自己就醒过来。
+ * <b>休眠不是失败</b>,不发结果、不腾槽、不惊动模型。
  *
  * <h2>够不着就报出去</h2>
  * 跟着走和 {@code minecraft.move.walk} 是同一套走法({@link Walking#spec}):可挖可搭,只看价钱,权限层说不许的格是墙。真没有路
@@ -59,8 +60,6 @@ public final class FollowCompanionTask extends AbstractCompanionTask<FollowTaskR
     /** 跟到之后,他比 {@code keepWithin} 多走出这么远才重新起步,免得在临界距离上抖着走走停停。 */
     private static final double RESUME_MARGIN = 2.0;
 
-    /** 上一刻是不是在走——用来只在真正起步/到位时重建导航。 */
-    private boolean moving;
     /** 在走的这一趟朝着的落脚点;他挪出它 {@link #RETARGET_DISTANCE} 格外才换目标。 */
     private BlockPos heading;
 
@@ -71,6 +70,13 @@ public final class FollowCompanionTask extends AbstractCompanionTask<FollowTaskR
     private Route seed;
     /** 到点的那一刻(游戏刻);开工之前是 -1。 */
     private long endsAt = -1;
+
+    /** 贴住他:到位带与起步带每刻按他此刻的落脚点交给它。第一趟照受理之前规划好的那条走。 */
+    private final Pursuit pursuit = new Pursuit(() -> Feet.of(player), lane((goal, toward) -> {
+        Trip trip = Trip.prepared(player, goal, Walking.spec(), seed, toward);
+        seed = null;
+        return trip;
+    }));
 
     public FollowCompanionTask(NumenPlayer player, FollowTaskRecord record) {
         super(player, record);
@@ -93,12 +99,8 @@ public final class FollowCompanionTask extends AbstractCompanionTask<FollowTaskR
             // 也就永远报不出去)。跟的是主人就单纯睡着等他回来。
             return r.target != null;
         }
-        if (moving) {
-            // 在走的这一趟到没到,只看它的目标
-            return true;
-        }
         // 迟滞:走出 keepWithin + margin 才起步——一跟到就起步会让她在临界距离上一步一停地抖
-        return companion.position().distanceTo(target.position()) > r.keepWithin + RESUME_MARGIN;
+        return !pursuit.inPlace(resumeBand(anchor(target)));
     }
 
     /**
@@ -148,7 +150,6 @@ public final class FollowCompanionTask extends AbstractCompanionTask<FollowTaskR
 
     @Override
     protected void onStart() {
-        moving = false;
         if (endsAt < 0) {
             endsAt = player.level().getGameTime() + r.forTicks;
         }
@@ -176,30 +177,17 @@ public final class FollowCompanionTask extends AbstractCompanionTask<FollowTaskR
             return TaskState.FAILED;
         }
         BlockPos anchor = anchor(target);
-        if (nav == null) {
+        // 没有在走的路时朝他此刻的落脚点;在走时他挪出上次定下的落脚点两格外才换
+        if (nav == null || anchor.distSqr(heading) > RETARGET_DISTANCE * RETARGET_DISTANCE) {
             heading = anchor;
-            // 受理之前规划好的那条只用在第一趟
-            nav = Trip.prepared(player, goal(anchor), Walking.spec(), seed, anchor);
-            seed = null;
-        } else if (anchor.distSqr(heading) > RETARGET_DISTANCE * RETARGET_DISTANCE) {
-            heading = anchor;
-            nav.retarget(goal(anchor), anchor);
         }
-        moving = true;
-        switch (nav.tick()) {
-            case RUNNING -> { }
-            case ARRIVED -> {
-                stopNav();
-                moving = false;
-            }
-            case FAILED -> {
-                // 够不着就是这件活的结果:原因与清单交给模型,别攥着站在原地空算
-                String why = nav.failReason();
-                FailureType type = nav.failType();
-                stopNav();
-                fail("can't keep up: " + why, type);
-                return TaskState.FAILED;
-            }
+        if (pursuit.tick(goal(heading), resumeBand(anchor), heading) == Pursuit.Status.FAILED) {
+            // 够不着就是这件活的结果:原因与清单交给模型,别攥着站在原地空算
+            String why = nav.failReason();
+            FailureType type = nav.failType();
+            stopNav();
+            fail("can't keep up: " + why, type);
+            return TaskState.FAILED;
         }
         // 到点之前不返终态;只有够不着和目标没了才提前收场。
         return TaskState.RUNNING;
@@ -218,6 +206,11 @@ public final class FollowCompanionTask extends AbstractCompanionTask<FollowTaskR
         }
         Entity e = ((ServerLevel) companion.level()).getEntity(r.target);
         return e == null || e.isRemoved() ? null : e;
+    }
+
+    /** 到位之后出了这副带才重新起步:落脚点附近 {@code keepWithin + RESUME_MARGIN} 格内。 */
+    private Goal resumeBand(BlockPos anchor) {
+        return Goals.within(Goals.at(anchor), 0, r.keepWithin + RESUME_MARGIN);
     }
 
     /** 跟到落脚点 {@code anchor} 附近 {@code keepWithin} 格内。 */

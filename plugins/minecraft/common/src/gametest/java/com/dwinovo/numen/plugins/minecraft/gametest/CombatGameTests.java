@@ -3,6 +3,7 @@ package com.dwinovo.numen.plugins.minecraft.gametest;
 import com.dwinovo.numen.api.gametest.Bodies;
 import com.dwinovo.numen.plugins.minecraft.combat.Menace;
 import com.dwinovo.numen.plugins.minecraft.combat.Swing;
+import com.dwinovo.numen.plugins.minecraft.nav.Trip;
 import com.dwinovo.numen.api.entity.CompanionFactory;
 import com.dwinovo.numen.api.entity.NumenPlayer;
 import com.dwinovo.numen.api.task.TaskRecord;
@@ -153,6 +154,43 @@ public class CombatGameTests {
             helper.assertTrue(zombie.getHealth() < startHealth && zombie.getLastHurtByMob() == companion,
                     "she is still " + String.format("%.2f", companion.distanceTo(zombie))
                             + " away and never hit the jittering zombie: " + attack.task().getResult());
+            zombie.discard();
+            CompanionFactory.despawn(level.getServer(), companion);
+        });
+    }
+
+    /**
+     * 站在够得着的位置上砍一只不动的怪:到位期间一趟路也不开。站位到了就是到了,不是"到了就拆、下一刻再开一趟"——那样站着砍
+     * 的每三刻就派一次搜索。怪血很厚,砍的过程里它不会倒;观察的是第一下命中之后,连着四十刻她手上没有一趟路,且这期间还在砍。
+     */
+    @GameTest(template = "floor16", timeoutTicks = 300, batch = "numen_combat")
+    public static void attack_in_place_opens_no_trip(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        NumenPlayer companion = armedCompanion(helper, new BlockPos(3, 2, 8));
+        Zombie zombie = EntityType.ZOMBIE.create(level);
+        helper.assertTrue(zombie != null, "zombie did not spawn");
+        BlockPos at = helper.absolutePos(new BlockPos(5, 2, 8));
+        zombie.moveTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0.0f, 0.0f);
+        zombie.setNoAi(true);
+        zombie.getAttribute(Attributes.MAX_HEALTH).setBaseValue(2000.0);
+        zombie.setHealth(2000.0f);
+        level.addFreshEntity(zombie);
+        float startHealth = zombie.getHealth();
+        ToolRun attack = lua(companion, "minecraft.fight.attack(" + ref(zombie) + ")");
+
+        int[] idleTicks = {0};
+        float[] healthWhenIdleBegan = {0};
+        succeedWhen(helper, () -> {
+            helper.assertTrue(attack.task() != null, "the attack was not accepted: " + attack.reply());
+            boolean hit = zombie.getHealth() < startHealth;
+            if (!hit || Trip.current(companion) != null) {
+                idleTicks[0] = 0;
+            } else if (idleTicks[0]++ == 0) {
+                healthWhenIdleBegan[0] = zombie.getHealth();
+            }
+            helper.assertTrue(idleTicks[0] >= 40 && zombie.getHealth() < healthWhenIdleBegan[0],
+                    "she never settled into place and kept hitting without a trip in hand (idle ticks "
+                            + idleTicks[0] + ")");
             zombie.discard();
             CompanionFactory.despawn(level.getServer(), companion);
         });
