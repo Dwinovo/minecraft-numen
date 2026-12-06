@@ -60,8 +60,13 @@ public final class Semantics {
         FALLING,
         /** 身体一碰就触发的机关:压力板、绊线。 */
         TRIGGER,
-        /** 站上去会被踩坏:耕地、海龟蛋。 */
-        FRAGILE
+        /** 站着、踩着走就可能坏:海龟蛋({@code TurtleEggBlock.stepOn},每刻百分之一,潜行除外)。 */
+        FRAGILE,
+        /**
+         * 从半格以上落上去可能坏,平着走不坏:耕地({@code FarmBlock.fallOn},概率是落差减 0.5)与海龟蛋({@code TurtleEggBlock.fallOn},
+         * 任何一次落地都可能)。
+         */
+        TRAMPLED
     }
 
     /** 只由方块状态决定的那几种,按状态缓存成位掩码。流水与活板门梯子要看邻格,不在其中。 */
@@ -155,8 +160,11 @@ public final class Semantics {
         if (block instanceof BasePressurePlateBlock || block instanceof TripWireBlock) {
             bits |= bit(Kind.TRIGGER);
         }
-        if (block instanceof FarmBlock || block instanceof TurtleEggBlock) {
-            bits |= bit(Kind.FRAGILE);
+        if (block instanceof TurtleEggBlock) {
+            bits |= bit(Kind.FRAGILE) | bit(Kind.TRAMPLED);
+        }
+        if (block instanceof FarmBlock) {
+            bits |= bit(Kind.TRAMPLED);
         }
         return bits;
     }

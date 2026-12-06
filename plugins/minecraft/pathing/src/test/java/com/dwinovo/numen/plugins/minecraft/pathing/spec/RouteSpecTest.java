@@ -37,7 +37,7 @@ class RouteSpecTest {
 
     @Test
     void byDefaultTheRouteKeepsOffWhatWouldBeTrampledOrTriggered() {
-        assertTrue(excludedByDefault(Blocks.FARMLAND.defaultBlockState()), "耕地");
+        assertFalse(excludedByDefault(Blocks.FARMLAND.defaultBlockState()), "耕地平着走不坏");
         assertTrue(excludedByDefault(Blocks.TURTLE_EGG.defaultBlockState()), "海龟蛋");
         assertTrue(excludedByDefault(Blocks.STONE_PRESSURE_PLATE.defaultBlockState()), "压力板");
         assertTrue(excludedByDefault(Blocks.TRIPWIRE.defaultBlockState()), "绊线");
@@ -81,13 +81,13 @@ class RouteSpecTest {
     }
 
     @Test
-    void aSpecCanAllowFarmlandAndExcludeWater() {
-        RouteSpec farm = RouteSpec.defaults().edit().allow(Kind.FRAGILE).exclude(Kind.WATER).build();
-        TestWorld field = new TestWorld().set(AT, Blocks.FARMLAND.defaultBlockState());
+    void aSpecCanAllowTurtleEggsAndExcludeWater() {
+        RouteSpec eggs = RouteSpec.defaults().edit().allow(Kind.FRAGILE).exclude(Kind.WATER).build();
+        TestWorld nest = new TestWorld().set(AT, Blocks.TURTLE_EGG.defaultBlockState());
         TestWorld pond = new TestWorld().set(AT, Blocks.WATER.defaultBlockState());
-        assertFalse(farm.excludes(field, AT));
-        assertTrue(farm.excludes(pond, AT));
-        assertTrue(RouteSpec.defaults().excludes(field, AT), "改一份不动出厂值");
+        assertFalse(eggs.excludes(nest, AT));
+        assertTrue(eggs.excludes(pond, AT));
+        assertTrue(RouteSpec.defaults().excludes(nest, AT), "改一份不动出厂值");
         assertFalse(RouteSpec.defaults().excludes(pond, AT));
     }
 

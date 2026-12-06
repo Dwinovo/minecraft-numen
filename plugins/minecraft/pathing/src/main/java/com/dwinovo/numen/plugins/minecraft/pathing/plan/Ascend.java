@@ -78,7 +78,7 @@ final class Ascend implements Move {
             contact.column(from.getX(), from.getZ(), f0, f1);
         }
         BlockPos support = landing.support(to.getX(), to.getZ());
-        if (!contact.admit(draft, model, support, false)) {
+        if (!contact.admit(draft, model, support, rises ? Strides.jumpFall(draft, body, from, f0, f1) : 0)) {
             return draft.failure();
         }
         // 攀着、浮着时身体是攀上去、游上去的,只有站着时要跨过高坎才起跳

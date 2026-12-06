@@ -6,7 +6,6 @@ import static com.dwinovo.numen.plugins.minecraft.pathing.gametest.Trial.ARENA;
 
 import com.dwinovo.numen.plugins.minecraft.pathing.search.Goals;
 import com.dwinovo.numen.plugins.minecraft.pathing.spec.RouteSpec;
-import com.dwinovo.numen.plugins.minecraft.pathing.world.Semantics;
 
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.BeforeBatch;
@@ -111,7 +110,7 @@ public class StairGameTests {
 
     // ==================== 半砖与矮方块 ====================
 
-    /** 灵魂沙、耕地、土径上走过去,再从土径上跳上一格。规格放开耕地(走上去不踩坏,只是从高处落上去才坏)。 */
+    /** 灵魂沙、耕地、土径上走过去,再从土径上跳上一格。出厂规格就走得上耕地(走上去不踩坏,只是从半格以上落上去才坏),走完耕地还是耕地。 */
     @GameTest(template = ARENA, batch = BATCH, timeoutTicks = 369)
     public static void walks_and_jumps_on_soul_sand_farmland_and_paths(GameTestHelper helper) {
         Trial t = new Trial(helper).floor();
@@ -120,8 +119,15 @@ public class StairGameTests {
         t.fill(11, 0, 4, 13, 0, 6, Blocks.DIRT_PATH);
         t.fill(14, 1, 4, 16, 1, 6, Blocks.STONE);
         TestBody body = t.body(2, 1, 5);
-        RouteSpec spec = RouteSpec.defaults().edit().allow(Semantics.Kind.FRAGILE).build();
-        t.go(body, Goals.at(t.at(15, 2, 5)), spec).arrives();
+        t.go(body, Goals.at(t.at(15, 2, 5)), RouteSpec.defaults()).arrives().then(r -> {
+            for (int x = 8; x <= 10; x++) {
+                for (int z = 4; z <= 6; z++) {
+                    if (!t.state(x, 0, z).is(Blocks.FARMLAND)) {
+                        throw new net.minecraft.gametest.framework.GameTestAssertException("耕地被踩坏了:" + x + "," + z + " 是 " + t.state(x, 0, z));
+                    }
+                }
+            }
+        });
     }
 
     /** 一层到八层的雪一格一格排着:一路走上去,再走回地面。 */

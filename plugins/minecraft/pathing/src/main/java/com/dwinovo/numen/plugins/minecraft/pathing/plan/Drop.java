@@ -127,7 +127,7 @@ final class Drop implements Move {
             damage = 0;
         }
         Contact contact = new Contact(body, from, f0).column(tx, tz, landing.feetY(), f0);
-        if (!contact.admit(draft, model, support, drop > 0.5)) {
+        if (!contact.admit(draft, model, support, drop)) {
             return draft.failure();
         }
         return new Premise.Holds(new Maneuver(kind, heading, from, stance, to, landing, false, false, wading,

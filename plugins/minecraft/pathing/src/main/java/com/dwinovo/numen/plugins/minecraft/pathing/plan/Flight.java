@@ -68,7 +68,7 @@ public final class Flight {
             Vec3 b = from.lerp(to, (double) k / pieces);
             Contact contact = contact(body, BlockPos.containing(a.x, Footing.cellOf(a.y), a.z), a.y,
                     BlockPos.containing(b.x, Footing.cellOf(b.y), b.z), b.y);
-            if (!contact.admit(draft, model, null, false)) {
+            if (!contact.admit(draft, model, null, 0)) {
                 return draft.failure().cell();
             }
             a = b;

@@ -106,6 +106,15 @@ final class Strides {
     }
 
     /**
+     * 起跳的一步落地那一下的落差:从起跳的顶({@code fromFeet} 加起跳能升的高度,按脚下方块的起跳系数)落到脚高 {@code toFeet}。
+     * 落点比起跳的顶低才有落差;跳上一级台阶落点贴着顶,落差几乎为 0。
+     */
+    static double jumpFall(BlockGetter level, BodyStats body, BlockPos from, double fromFeet, double toFeet) {
+        double peak = fromFeet + Kinematics.jumpHeight(body, Semantics.jumpFactor(level, from.getX(), fromFeet, from.getZ()));
+        return Math.max(0, peak - toFeet);
+    }
+
+    /**
      * 这一步每走一格要几刻:在水里按水里的步速;身体跑得动、这一步物理上跑得起来({@link Maneuver#runnable})就按疾跑——
      * 每一步按它物理上能达到的最快步态定价,步态({@code Gait})只要能跑就跑,两者只在起步、收脚处有偏差;其余平走;再按脚下的步速系数放慢。
      */

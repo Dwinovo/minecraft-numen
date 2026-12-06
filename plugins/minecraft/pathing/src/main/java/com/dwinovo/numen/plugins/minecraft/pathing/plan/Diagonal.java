@@ -76,7 +76,7 @@ final class Diagonal implements Move {
         if (!model.bearsLanding(landing, wading, damage)) {
             return Premise.fail(support, Reason.TOO_FAR_TO_FALL);
         }
-        if (!contact.admit(draft, model, support, f0 - f1 > 0.5)) {
+        if (!contact.admit(draft, model, support, jump ? Strides.jumpFall(draft, body, from, f0, f1) : drop)) {
             return draft.failure();
         }
         return new Premise.Holds(new Maneuver(MoveKind.DIAGONAL, heading, from, stance, to, landing, jump, false, wading,

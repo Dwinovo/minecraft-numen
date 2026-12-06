@@ -148,8 +148,10 @@ class SemanticsTest {
         assertTrue(kinds(Blocks.OAK_PRESSURE_PLATE.defaultBlockState()).contains(Kind.TRIGGER));
         assertTrue(kinds(Blocks.HEAVY_WEIGHTED_PRESSURE_PLATE.defaultBlockState()).contains(Kind.TRIGGER));
         assertTrue(kinds(Blocks.TRIPWIRE.defaultBlockState()).contains(Kind.TRIGGER));
-        assertTrue(kinds(Blocks.FARMLAND.defaultBlockState()).contains(Kind.FRAGILE));
+        assertTrue(kinds(Blocks.FARMLAND.defaultBlockState()).contains(Kind.TRAMPLED));
+        assertFalse(kinds(Blocks.FARMLAND.defaultBlockState()).contains(Kind.FRAGILE), "耕地平着走不坏");
         assertTrue(kinds(Blocks.TURTLE_EGG.defaultBlockState()).contains(Kind.FRAGILE));
+        assertTrue(kinds(Blocks.TURTLE_EGG.defaultBlockState()).contains(Kind.TRAMPLED));
     }
 
     /**

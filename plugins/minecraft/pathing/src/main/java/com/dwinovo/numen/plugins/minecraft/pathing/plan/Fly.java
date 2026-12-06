@@ -48,7 +48,7 @@ final class Fly implements Move {
             return Premise.fail(blockers.get(0), Reason.NO_CLEARANCE);
         }
         Contact contact = Flight.contact(body, from, stance.feetY(), to, landing.feetY());
-        if (!contact.admit(draft, model, null, false)) {
+        if (!contact.admit(draft, model, null, 0)) {
             return draft.failure();
         }
         return new Premise.Holds(Flight.maneuver(MoveKind.FLY, heading, from, stance, to, landing, body, draft, contact, null));

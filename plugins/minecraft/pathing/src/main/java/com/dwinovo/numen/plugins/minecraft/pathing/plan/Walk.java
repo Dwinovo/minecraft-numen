@@ -82,7 +82,7 @@ final class Walk implements Move {
             contact.column(from.getX(), from.getZ(), f0, f1);
         }
         BlockPos support = landing.support(to.getX(), to.getZ());
-        if (!contact.admit(draft, model, support, f0 - f1 > 0.5)) {
+        if (!contact.admit(draft, model, support, jump ? Strides.jumpFall(draft, body, from, f0, f1) : Math.max(0, f0 - f1))) {
             return draft.failure();
         }
         boolean wading = Strides.inWater(draft, to);

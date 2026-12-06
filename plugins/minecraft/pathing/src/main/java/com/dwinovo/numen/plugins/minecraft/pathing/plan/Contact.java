@@ -28,6 +28,11 @@ import net.minecraft.world.level.block.state.BlockState;
  */
 final class Contact {
 
+    /**
+     * 落上去会踩坏"从高处落上去才坏"的方块的落差(格):原版 {@code FarmBlock.fallOn} 以 {@code 落差 - 0.5} 为概率踩坏耕地,
+     * 落差不超过半格永远不坏。"多高算高"只在这一处。
+     */
+    private static final double TRAMPLE_FALL = 0.5;
     /** 碰了伤身的种类:挨着它走,身子歪一点就碰上。 */
     private static final int HARMFUL = Semantics.bit(Kind.LAVA) | Semantics.bit(Kind.HAZARD);
     /** 水平方向紧挨着的四格(北东南西),{x, z} 偏移。 */
@@ -93,10 +98,10 @@ final class Contact {
     /**
      * 这些格与脚踩的 {@code support} 这条路线碰不碰得:不行就在草稿上记下哪一格、为什么。
      *
-     * @param support    落定后脚踩的那一格;不是站着为 null
-     * @param fromHeight 是从高处落上去的(落差超过半格):耕地、海龟蛋会被踩坏
+     * @param support 落定后脚踩的那一格;不是站着为 null
+     * @param fall    落地那一下的落差(格,不小于 0):往下走与掉落是高差,起跳的走法是起跳的顶减落点的脚高,爬、游、飞着降落是 0
      */
-    boolean admit(Draft draft, CostModel model, BlockPos support, boolean fromHeight) {
+    boolean admit(Draft draft, CostModel model, BlockPos support, double fall) {
         RouteSpec spec = model.spec();
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
         // 挨着的伤身格多半一个都没有:碰上了才建表
@@ -145,7 +150,7 @@ final class Contact {
         if (model.excludes(kinds)) {
             return draft.fail(support, Reason.EXCLUDED);
         }
-        if (fromHeight && (kinds & Semantics.bit(Kind.FRAGILE)) != 0) {
+        if (fall > TRAMPLE_FALL && (kinds & Semantics.bit(Kind.TRAMPLED)) != 0) {
             return draft.fail(support, Reason.TRAMPLES);
         }
         if (model.forbids(Use.STAND, support.asLong()) || spec.bans().standingOn().contains(state.getBlock())) {

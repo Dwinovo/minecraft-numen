@@ -48,7 +48,9 @@ final class Land implements Move {
         }
         Contact contact = Flight.contact(body, from, stance.feetY(), to, landing.feetY());
         BlockPos support = landing.support(to.getX(), to.getZ());
-        if (!contact.admit(draft, model, support, false)) {
+        // 飞着的玩家每刻移动之后重置落差(原版 Player.travel 里 abilities.flying 时 resetFallDistance),
+        // 落地那一刻带着的落差是 0,耕地、海龟蛋不会因降落被踩坏
+        if (!contact.admit(draft, model, support, 0)) {
             return draft.failure();
         }
         return new Premise.Holds(Flight.maneuver(MoveKind.LAND, heading, from, stance, to, landing, body, draft, contact, support));

@@ -351,4 +351,49 @@ public class WalkGameTests {
         });
     }
 
+    /**
+     * 麦田里不垫不挖:九乘九的湿耕地上长满熟麦(场地的地面是 y=1 那一层,田挖进去与地面齐平,麦在 y=2),她在田外,带着镐和圆石,
+     * 要走到田中间。耕地平着走不坏、麦子没有碰撞箱:她直接走进去,一块不垫、一块不挖,圆石一块不少,八十一块耕地与八十一株麦原样还在。
+     */
+    @GameTest(template = "floor52", timeoutTicks = 100, batch = ON_FOOT)
+    public static void a_walk_into_a_wheat_field_neither_bridges_nor_tramples(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        var farmland = Blocks.FARMLAND.defaultBlockState()
+                .setValue(net.minecraft.world.level.block.FarmBlock.MOISTURE, net.minecraft.world.level.block.FarmBlock.MAX_MOISTURE);
+        var wheat = Blocks.WHEAT.defaultBlockState()
+                .setValue(net.minecraft.world.level.block.CropBlock.AGE, net.minecraft.world.level.block.CropBlock.MAX_AGE);
+        for (int x = 20; x <= 28; x++) {
+            for (int z = 20; z <= 28; z++) {
+                helper.setBlock(new BlockPos(x, 1, z), farmland);
+                helper.setBlock(new BlockPos(x, 2, z), wheat);
+            }
+        }
+        NumenPlayer companion = spawnAt(helper, "gametest_field", new BlockPos(17, 2, 24), false);
+        companion.getInventory().add(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.IRON_PICKAXE));
+        companion.getInventory().add(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.COBBLESTONE, 32));
+        BlockPos centre = helper.absolutePos(new BlockPos(24, 1, 24));
+        ToolRun walk = lua(companion, "return minecraft.move.walk(" + xyz(centre) + ")");
+
+        succeedWhen(helper, () -> {
+            helper.assertTrue(walk.done(), "the walk has not finished");
+            helper.assertTrue(walk.succeeded() && companion.blockPosition().distSqr(centre) <= 2,
+                    "she did not reach the middle of the field: " + walk.outcome());
+            JsonObject account = returned(walk);
+            helper.assertTrue(account.get("placed").getAsInt() == 0 && account.get("dug").getAsInt() == 0,
+                    "she changed terrain where the field was walkable: " + account);
+            int cobble = companion.getInventory().countItem(net.minecraft.world.item.Items.COBBLESTONE);
+            helper.assertTrue(cobble == 32, "she spent cobblestone on the way: " + cobble + " left");
+            for (int x = 20; x <= 28; x++) {
+                for (int z = 20; z <= 28; z++) {
+                    BlockPos soil = helper.absolutePos(new BlockPos(x, 1, z));
+                    helper.assertTrue(level.getBlockState(soil).is(Blocks.FARMLAND),
+                            "the farmland at " + soil.toShortString() + " is now " + level.getBlockState(soil));
+                    helper.assertTrue(level.getBlockState(soil.above()).is(Blocks.WHEAT),
+                            "the wheat at " + soil.above().toShortString() + " is now " + level.getBlockState(soil.above()));
+                }
+            }
+            CompanionFactory.despawn(level.getServer(), companion);
+        });
+    }
+
 }

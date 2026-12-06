@@ -54,7 +54,7 @@ final class Downward implements Move {
         if (!model.bearsLanding(landing, wading, damage)) {
             return Premise.fail(support, Reason.TOO_FAR_TO_FALL);
         }
-        if (!contact.admit(draft, model, support, drop > 0.5)) {
+        if (!contact.admit(draft, model, support, drop)) {
             return draft.failure();
         }
         return new Premise.Holds(new Maneuver(MoveKind.DOWNWARD, heading, from, stance, below, landing, false, false,

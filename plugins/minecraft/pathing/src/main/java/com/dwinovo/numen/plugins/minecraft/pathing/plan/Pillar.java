@@ -63,7 +63,7 @@ final class Pillar implements Move {
         }
         Contact contact = new Contact(body, from, f0).column(from.getX(), from.getZ(), f0, f1);
         BlockPos support = landing.support(to.getX(), to.getZ());
-        if (!contact.admit(draft, model, support, false)) {
+        if (!contact.admit(draft, model, support, peak - f1)) {
             return draft.failure();
         }
         return new Premise.Holds(new Maneuver(MoveKind.PILLAR, heading, from, stance, to, landing, true, false, false,

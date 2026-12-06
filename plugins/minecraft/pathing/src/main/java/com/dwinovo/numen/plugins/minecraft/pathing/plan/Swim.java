@@ -81,7 +81,7 @@ final class Swim implements Move {
         }
         Contact contact = new Contact(body, from, f0).column(to.getX(), to.getZ(), f0, landing.feetY());
         BlockPos support = landing.support(to.getX(), to.getZ());
-        if (!contact.admit(draft, model, support, false)) {
+        if (!contact.admit(draft, model, support, 0)) {
             return draft.failure();
         }
         return new Premise.Holds(new Maneuver(MoveKind.SWIM, heading, from, stance, to, landing, false, false, true,

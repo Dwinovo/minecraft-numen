@@ -10,6 +10,8 @@ import com.dwinovo.numen.plugins.minecraft.pathing.spec.BlockBans;
 import com.dwinovo.numen.plugins.minecraft.pathing.spec.PositionCosts;
 import com.dwinovo.numen.plugins.minecraft.pathing.spec.PositionCosts.Use;
 import com.dwinovo.numen.plugins.minecraft.pathing.spec.RouteSpec;
+import com.dwinovo.numen.plugins.minecraft.pathing.world.Kinematics;
+import com.dwinovo.numen.plugins.minecraft.pathing.world.Semantics;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -18,6 +20,7 @@ import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.DoorBlock;
 import net.minecraft.world.level.block.LadderBlock;
+import net.minecraft.world.level.block.SnowLayerBlock;
 import net.minecraft.world.level.block.StairBlock;
 import net.minecraft.world.level.block.TrapDoorBlock;
 import net.minecraft.world.level.block.VineBlock;
@@ -376,16 +379,57 @@ class MovesTest {
     }
 
     @Test
-    void landingOnFarmlandFromAHeightTramplesItEvenWhenTheRouteMayStepOnIt() {
-        RouteSpec farm = RouteSpec.defaults().edit().allow(com.dwinovo.numen.plugins.minecraft.pathing.world.Semantics.Kind.FRAGILE).build();
+    void landingOnFarmlandFromAHeightTramplesItUnderTheDefaultSpec() {
         TestWorld world = ledge(2);
         world.set(1, Y - 3, 0, Blocks.FARMLAND.defaultBlockState());
-        assertEquals(Reason.TRAMPLES, fails(MoveKind.FALL, Fixtures.model(farm), world, AT, EAST).reason());
-        // 跳过沟落在对岸的耕地上也踩坏:跳跃的落地都算从高处落下。对岸一整片耕地,哪个落点都踩坏它,这一跳不成立
+        assertEquals(Reason.TRAMPLES, fails(MoveKind.FALL, defaults(), world, AT, EAST).reason());
+        // 跳过沟落在对岸的耕地上也踩坏:平跳落地的落差是起跳的顶减落点,超过半格。对岸一整片耕地,哪个落点都踩坏它,这一跳不成立
         // (对岸是石头时同一跳成立,见 parkourIsOffByDefaultAndOnlyJumpsRealGaps)
-        CostModel leap = Fixtures.model(farm.edit().parkour(true).build());
+        CostModel leap = Fixtures.model(RouteSpec.defaults().edit().parkour(true).build());
         holds(MoveKind.PARKOUR, leap, gap(2), AT, EAST);
         fails(MoveKind.PARKOUR, leap, gap(2).fill(3, Y - 1, -4, 8, Y - 1, 4, Blocks.FARMLAND.defaultBlockState()), AT, EAST);
+    }
+
+    @Test
+    void walkingAcrossFlatFarmlandHoldsUnderTheDefaultSpec() {
+        // 整片地板是耕地:脚在耕地那一格里(顶面 15/16),平着走、斜着走都不改地形、不起跳
+        TestWorld field = new TestWorld().fill(-4, Y - 1, -4, 6, Y - 1, 4, Blocks.FARMLAND.defaultBlockState());
+        BlockPos on = AT.below();
+        Maneuver m = holds(MoveKind.WALK, defaults(), field, on, EAST);
+        assertTrue(m.edits().isEmpty());
+        assertFalse(m.jump());
+        holds(MoveKind.DIAGONAL, defaults(), field, on, NORTH_EAST);
+    }
+
+    /**
+     * 起跳的走法从起跳的顶落下来:站在雪层上、脚边是耕地(顶面 15/16),要跳上去。落点比起跳的顶低多少,落差就是多少:
+     * 雪 3 层(顶面 1/4)跳上去,落差超过半格,踩坏耕地,不成立;雪 2 层(顶面 1/8)落差不到半格,成立。
+     */
+    @Test
+    void aJumpOntoFarmlandTramplesItOnlyWhenItLandsFromMoreThanHalfABlock() {
+        CostModel model = defaults();
+        double jump = Kinematics.jumpHeight(model.body().stats(), 1.0);
+        double farmland = 15 / 16.0;
+        TestWorld high = ground().set(AT, Blocks.SNOW.defaultBlockState().setValue(SnowLayerBlock.LAYERS, 3))
+                .set(AT.east(), Blocks.FARMLAND.defaultBlockState());
+        double highFall = jump - (farmland - 0.25);
+        assertTrue(farmland - 0.25 > model.body().stats().stepHeight() && highFall > 0.5, "起跳才上得去,落差 " + highFall);
+        Premise.Fails trampled = fails(MoveKind.WALK, model, high, AT, EAST);
+        assertEquals(Reason.TRAMPLES, trampled.reason());
+        assertEquals(AT.east(), trampled.cell(), "点出的是耕地");
+
+        TestWorld low = ground().set(AT, Blocks.SNOW.defaultBlockState().setValue(SnowLayerBlock.LAYERS, 2))
+                .set(AT.east(), Blocks.FARMLAND.defaultBlockState());
+        double lowFall = jump - (farmland - 0.125);
+        assertTrue(farmland - 0.125 > model.body().stats().stepHeight() && lowFall < 0.5, "落差 " + lowFall);
+        assertTrue(holds(MoveKind.WALK, model, low, AT, EAST).jump());
+    }
+
+    @Test
+    void turtleEggsStayOutOfTheDefaultRouteBecauseWalkingBreaksThem() {
+        TestWorld nest = ground().set(AT.east(), Blocks.TURTLE_EGG.defaultBlockState());
+        assertEquals(Reason.EXCLUDED, fails(MoveKind.WALK, defaults(), nest, AT, EAST).reason());
+        holds(MoveKind.WALK, Fixtures.model(RouteSpec.defaults().edit().allow(Semantics.Kind.FRAGILE).build()), nest, AT, EAST);
     }
 
     // ==================== 跑酷 ====================

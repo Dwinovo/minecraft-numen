@@ -140,7 +140,7 @@ final class Parkour implements Move {
             }
         }
         BlockPos support = landing.support(to.getX(), to.getZ());
-        if (!contact.admit(draft, model, support, true)) {
+        if (!contact.admit(draft, model, support, peak - landing.feetY())) {
             return draft.failure();
         }
         return new Premise.Holds(new Maneuver(MoveKind.PARKOUR, heading, from, stance, to, landing, true, runUp,
