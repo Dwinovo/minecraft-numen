@@ -203,8 +203,17 @@ public final class Trip {
 
     // ==================== 派搜索 ====================
 
-    /** 从身体站着的 {@code node} 搜(首段,或重搜):身体站着等它。总预算用完与否由调用方先判({@link #spent})。 */
-    public void fromBody(BlockPos node) {
+    /**
+     * 从身体站着的 {@code node} 搜(首段,或重搜):身体站着等它。总预算用完与否由调用方先判({@link #spent})。她稳稳站着的就是
+     * {@code node},而按活世界 {@code world} 搜索取出它会当场停下({@link Goal#stopsAt}),就不拷快照、不派搜索,直接装上"已经到了"的空路线。
+     */
+    public void fromBody(BlockPos node, WorldView world) {
+        Standing here = ground.standing();
+        if (here != null && here.node().equals(node) && Goal.stopsAt(world, goal, node, here.stance())) {
+            PathLog.debug("{} already stands inside the goal {}; no search", who, PathLog.pos(node));
+            arrivedAt(here);
+            return;
+        }
         dispatch(Purpose.FROM_BODY, node, null, allowance.first());
     }
 
@@ -308,8 +317,7 @@ public final class Trip {
             if (here != null && goalHas(here.node(), here.stance())) {
                 // 最后一步进了目标的同一刻,这次搜索没交出路:她已经到了
                 PathLog.debug("{} the search gave no route, but she already stands inside the goal {}", who, PathLog.pos(here.node()));
-                course.clear();
-                course.install(new Route(here.node(), here.stance(), List.of()), true);
+                arrivedAt(here);
                 return Event.EXTENDED;
             }
             return unsolved(result, search, learned);
@@ -386,6 +394,12 @@ public final class Trip {
     }
 
     // ==================== 路线 ====================
+
+    /** 她已经站在目标里:换成一条没有步子、已到达的路线。 */
+    private void arrivedAt(Standing here) {
+        course.clear();
+        course.install(new Route(here.node(), here.stance(), List.of()), true);
+    }
 
     /** 换成一条新路线,从第一步起;{@code arrived}:终点在目标里。 */
     void install(Route route, boolean arrived) {

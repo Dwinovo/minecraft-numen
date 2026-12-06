@@ -213,7 +213,7 @@ final class Rehearsal {
                         halt = trip.spentOut();
                         break;
                     }
-                    trip.fromBody(ground.at);
+                    trip.fromBody(ground.at, ground.view(ground.at));
                 }
             } else {
                 trip.continueAhead();

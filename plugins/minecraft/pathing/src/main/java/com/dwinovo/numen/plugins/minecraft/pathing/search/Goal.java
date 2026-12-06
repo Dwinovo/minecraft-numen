@@ -102,6 +102,19 @@ public interface Goal {
         return model.withSpec(spec.edit().positions(spec.positions().plus(protection)).build());
     }
 
+    /** 停在已到达的节点要付 {@code arrival} 刻:不高于搜索认为"不必再找别的成员"的那条线({@link AStar#MIN_IMPROVEMENT}),就在这儿停下。 */
+    static boolean settles(double arrival) {
+        return arrival <= AStar.MIN_IMPROVEMENT;
+    }
+
+    /** 搜索取出节点 {@code node} 时会当场停下:它在 {@code goal} 里,而且停在那儿的到达价({@link #settles})不用再找别的成员。{@code level} 是此刻的世界。 */
+    static boolean stopsAt(WorldView level, Goal goal, BlockPos node, Stance stance) {
+        int x = node.getX();
+        int y = node.getY();
+        int z = node.getZ();
+        return goal.contains(x, y, z, stance) && settles(goal.arrival(level, x, y, z, stance));
+    }
+
     /**
      * 按 {@code before} 定下的"停在 {@code stop}",换成 {@code after} 之后还算不算数:还在新目标里,而且没有变贵。目标换了(或跟着的东西挪了)之后,在走的路要不要重新搜,只问这一条。{@code level} 是此刻的世界。
      */

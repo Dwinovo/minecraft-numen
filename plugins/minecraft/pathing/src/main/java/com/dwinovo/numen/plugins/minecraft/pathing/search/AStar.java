@@ -86,7 +86,7 @@ public final class AStar {
      */
     public static final double WEIGHT = 4;
     /** 小于这个改进不松弛:平地上斜走与直走组合出的浮点差不值得重排堆。 */
-    private static final double MIN_IMPROVEMENT = 0.01;
+    static final double MIN_IMPROVEMENT = 0.01;
     /** 一个节点面对的世界叠几步之前的改动:走到它的最近这么多步。 */
     static final int HISTORY = 8;
 
@@ -244,7 +244,7 @@ public final class AStar {
             double stopping = goal.contains(cx, cy, cz, stance)
                     ? goal.arrival(here, cx, cy, cz, stance) : Double.POSITIVE_INFINITY;
             if (Double.isFinite(stopping)) {
-                if (stopping > MIN_IMPROVEMENT && !nodes.paid[current]) {
+                if (!Goal.settles(stopping) && !nodes.paid[current]) {
                     // 到达价还没付:按总价放回堆里,同时照常往外展开——起点在贵的成员里时要走得出去
                     nodes.paid[current] = true;
                     open.push(current, nodes.g[current] + stopping);
