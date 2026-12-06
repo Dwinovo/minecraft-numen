@@ -6,10 +6,11 @@ import java.util.function.Function;
 
 import com.dwinovo.numen.plugins.minecraft.pathing.plan.Stance;
 import com.dwinovo.numen.plugins.minecraft.pathing.world.BodyStats;
+import com.dwinovo.numen.plugins.minecraft.pathing.world.Semantics;
+import com.dwinovo.numen.plugins.minecraft.pathing.world.Semantics.Kind;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.tags.BlockTags;
-import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 
@@ -105,22 +106,19 @@ final class Landings {
         return cell;
     }
 
-    /** 脚、头、脚下一格都不是液体,脚与头的格子不会伤身。 */
+    /** 脚、头、脚下一格都不是液体,脚、头的格子与脚下那一格都不会伤身(哪些方块伤身由 {@link Semantics} 回答)。 */
     private static boolean harmless(Craft craft, BlockPos cell) {
         for (BlockPos at : new BlockPos[] {cell, cell.above(), cell.below()}) {
             if (!craft.world().getFluidState(at).isEmpty()) {
                 return false;
             }
         }
-        for (BlockPos at : new BlockPos[] {cell, cell.above()}) {
-            Block block = craft.world().getBlockState(at).getBlock();
-            if (block == Blocks.FIRE || block == Blocks.SOUL_FIRE || block == Blocks.CAMPFIRE || block == Blocks.SOUL_CAMPFIRE
-                    || block == Blocks.CACTUS || block == Blocks.SWEET_BERRY_BUSH || block == Blocks.WITHER_ROSE
-                    || block == Blocks.POWDER_SNOW || block == Blocks.COBWEB || block == Blocks.MAGMA_BLOCK) {
+        for (BlockPos at : new BlockPos[] {cell, cell.above(), cell.below()}) {
+            if (Semantics.is(craft.world(), at, Kind.HAZARD)) {
                 return false;
             }
         }
-        return craft.world().getBlockState(cell.below()).getBlock() != Blocks.MAGMA_BLOCK;
+        return true;
     }
 
     /**

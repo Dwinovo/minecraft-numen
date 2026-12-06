@@ -90,3 +90,23 @@
 - 模组里碰了伤身的方块,由它的插件登记一个回答者就认得,不改 Numen。
 - 滑翔落点避开的方块与走路一致:多了末地传送门这类,少了没点着的营火(它不伤身)。
 - 表的每次查询多读一个版本号;原版的寻路结果应与改之前一格不差(耕地除外),由寻路规划评测核对。
+
+## 实现说明
+
+- 题与门:`Questions.BLOCK_TOUCH`(`Question<BlockTouch>`);`numen-api` 新包 `com.dwinovo.numen.api.block`:`Touch`(四种事实)、
+  `BlockTouch`(回答者,只看方块状态)、`Touches`(问一圈:`of(state)` 取并集,一个回答者抛异常只丢它那一条、日志点它的名字与题;
+  `revision()` 交出登记版本)。`Question.revision()` 是通用的登记版本,每登记、每撤回加一,`Question` 里没有题特有的东西。
+  瘦 api jar(`apiJar`)放行 `block` 包。
+- 原版的回答者:`plugins/minecraft/pathing` 的 `api.VanillaTouch`,与原先 `Semantics.stateKinds` 认的一模一样(着火的方块、仙人掌、甜浆果丛、凋灵玫瑰、
+  细雪、蜘蛛网、末地传送门与折跃门 → `HURTS`;压力板、绊线 → `TRIGGERS`;海龟蛋 → `BREAKS_UNDERFOOT`、`BREAKS_ON_LANDING`;耕地 → `BREAKS_ON_LANDING`),
+  按类认的仍按类。Minecraft 插件在 `NumenContent` 里与别的原版回答者一起经 `numen.answer(Questions.BLOCK_TOUCH, "vanilla", ...)` 登记;
+  寻路的单测与规划评测经 fixtures 的 `Vanilla`(引导原版的那一处)直接登记同一个类。
+- 换算与记住:`Semantics.kindOf(Touch)` 是唯一的换算;`Semantics.Kind` 多一种 `TRAMPLED`,`FRAGILE` 只剩踩着走就坏的。`StateTable` 可挂版本来源
+  (`Semantics.STATE_KINDS` 与 `CellFlags.FLAGS` 挂着,`Boxes.SHAPES` 不挂):版本变了整份内容(哈希表与直接映射小表)换成新的空内容,
+  CAS 换引用,读的一路不加锁。
+- 判:`Contact.admit(..., double fall)`,`TRAMPLE_FALL = 0.5` 只在 `Contact`;各走法交落地那一下的落差(`Strides.jumpFall` 是起跳的走法从起跳的顶落到落点)。
+  飞着降落(`Land`)交 0:原版 `Player.travel` 在 `abilities.flying` 时每刻移动之后 `resetFallDistance`,落地那一刻 `fallDistance` 是 0,`fallOn` 根本不被叫。
+- 滑翔选落点:`Landings.harmless` 删了自己的名单,对脚、头、脚下那一格问 `Semantics` 是不是 `HAZARD`。
+- 测试:`QuestionTest`(版本)、`TouchesTest`(并集、出错隔离、版本);`SemanticsTest`(原版答案不变,加一个登记再撤回的回答者让一块羊毛变危险再变回普通,
+  语义表与 `CellFlags` 都跟着变);`MovesTest`(平着走耕地成立、从半格以上跳上耕地踩坏、海龟蛋默认排除);GameTest `WalkGameTests.a_walk_into_a_wheat_field_neither_bridges_nor_tramples`
+  (#168 的麦田)与 `a_plugins_touch_answer_keeps_her_off_the_strip_it_names`(插件说一种方块伤身,她绕开)。

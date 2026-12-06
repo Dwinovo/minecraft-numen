@@ -40,7 +40,7 @@ public final class CellFlags {
     private static final int FALLING_KIND = Semantics.bit(Kind.FALLING);
     private static final int HARMFUL_KINDS = Semantics.bit(Kind.LAVA) | Semantics.bit(Kind.HAZARD);
 
-    private static final StateTable<Integer> FLAGS = new StateTable<>(CellFlags::compute);
+    private static final StateTable<Integer> FLAGS = new StateTable<>(CellFlags::compute, Semantics::revision);
 
     private CellFlags() {}
 

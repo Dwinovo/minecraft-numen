@@ -3,26 +3,24 @@ package com.dwinovo.numen.plugins.minecraft.pathing.world;
 import java.util.EnumSet;
 import java.util.Set;
 
+import com.dwinovo.numen.api.block.Touch;
+import com.dwinovo.numen.api.block.Touches;
+
 import net.minecraft.core.BlockPos;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.BlockGetter;
-import net.minecraft.world.level.block.BasePressurePlateBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.DoorBlock;
 import net.minecraft.world.level.block.FallingBlock;
-import net.minecraft.world.level.block.FarmBlock;
 import net.minecraft.world.level.block.FenceGateBlock;
 import net.minecraft.world.level.block.LadderBlock;
 import net.minecraft.world.level.block.TrapDoorBlock;
-import net.minecraft.world.level.block.TripWireBlock;
-import net.minecraft.world.level.block.TurtleEggBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.material.FluidState;
-import net.minecraft.world.level.pathfinder.NodeEvaluator;
 
 /**
  * 碰撞箱表达不了的语义:一格是什么,而不是它占多大地方。能不能站、能不能过、要不要跳一律由碰撞箱推导
@@ -50,27 +48,23 @@ public final class Semantics {
         CLIMBABLE,
         /** 身体能用手打开或关上的门、栅栏门、活板门。铁门、铁活板门不在其列,它们开没开只看真实状态。 */
         DOOR,
-        /**
-         * 碰了掉血、被困住或被传走:火、营火、岩浆、岩浆块、仙人掌、甜浆果丛、凋灵玫瑰、细雪、蜘蛛网、末地传送门与折跃门。
-         * 朝上的滴水石锥不在其列:原版它没有碰了就伤身的机制,站上去、走过去都不疼,只在落上去时加重摔伤
-         * ({@code PointedDripstoneBlock.fallOn}),那归摔伤算({@code BodySnapshot.fallDamage})。
-         */
+        /** 碰了掉血、被困住或被传走:回答者说它 {@link Touch#HURTS}(原版的名单见 {@code VanillaTouch}),岩浆流体另有 {@link #LAVA}。 */
         HAZARD,
         /** 下面空了会掉下来的方块:沙子、沙砾、混凝土粉末、铁砧等。 */
         FALLING,
-        /** 身体一碰就触发的机关:压力板、绊线。 */
+        /** 身体一碰就触发的机关:回答者说它 {@link Touch#TRIGGERS}(压力板、绊线)。 */
         TRIGGER,
-        /** 站着、踩着走就可能坏:海龟蛋({@code TurtleEggBlock.stepOn},每刻百分之一,潜行除外)。 */
+        /** 站着、踩着走就可能坏:回答者说它 {@link Touch#BREAKS_UNDERFOOT}(海龟蛋)。 */
         FRAGILE,
-        /**
-         * 从半格以上落上去可能坏,平着走不坏:耕地({@code FarmBlock.fallOn},概率是落差减 0.5)与海龟蛋({@code TurtleEggBlock.fallOn},
-         * 任何一次落地都可能)。
-         */
+        /** 从半格以上落上去可能坏,平着走不坏:回答者说它 {@link Touch#BREAKS_ON_LANDING}(耕地、海龟蛋)。 */
         TRAMPLED
     }
 
-    /** 只由方块状态决定的那几种,按状态缓存成位掩码。流水与活板门梯子要看邻格,不在其中。 */
-    private static final StateTable<Integer> STATE_KINDS = new StateTable<>(Semantics::stateKinds);
+    /**
+     * 只由方块状态决定的那几种,按状态缓存成位掩码。流水与活板门梯子要看邻格,不在其中。危险、机关、易碎、易踩坏四种是问来的
+     * ({@link Touches}),回答者登记或撤回之后整张表作废重问。
+     */
+    private static final StateTable<Integer> STATE_KINDS = new StateTable<>(Semantics::stateKinds, Touches::revision);
 
     private Semantics() {}
 
@@ -148,25 +142,28 @@ public final class Semantics {
         if (openableByHand(state)) {
             bits |= bit(Kind.DOOR);
         }
-        // 着火的方块沿用原版寻路的同一个判据(火、营火、岩浆、岩浆块、岩浆炼药锅)
-        if (NodeEvaluator.isBurningBlock(state) || block == Blocks.CACTUS || block == Blocks.SWEET_BERRY_BUSH
-                || block == Blocks.WITHER_ROSE || block == Blocks.POWDER_SNOW || block == Blocks.COBWEB
-                || block == Blocks.END_PORTAL || block == Blocks.END_GATEWAY) {
-            bits |= bit(Kind.HAZARD);
-        }
         if (block instanceof FallingBlock) {
             bits |= bit(Kind.FALLING);
         }
-        if (block instanceof BasePressurePlateBlock || block instanceof TripWireBlock) {
-            bits |= bit(Kind.TRIGGER);
-        }
-        if (block instanceof TurtleEggBlock) {
-            bits |= bit(Kind.FRAGILE) | bit(Kind.TRAMPLED);
-        }
-        if (block instanceof FarmBlock) {
-            bits |= bit(Kind.TRAMPLED);
+        for (Touch touch : Touches.of(state)) {
+            bits |= bit(kindOf(touch));
         }
         return bits;
+    }
+
+    /** 回答者说的事实对应寻路自己的格子种类,换算只在这一处。 */
+    private static Kind kindOf(Touch touch) {
+        return switch (touch) {
+            case HURTS -> Kind.HAZARD;
+            case TRIGGERS -> Kind.TRIGGER;
+            case BREAKS_UNDERFOOT -> Kind.FRAGILE;
+            case BREAKS_ON_LANDING -> Kind.TRAMPLED;
+        };
+    }
+
+    /** 问来的事实的版本:回答者登记或撤回之后它变,按状态记着的表凭它作废;从这些表推出来的表({@link CellFlags})也用它。 */
+    static long revision() {
+        return Touches.revision();
     }
 
     /** 一种一位的掩码,与 {@link #mask(BlockGetter, BlockPos)} 同一种编法。 */

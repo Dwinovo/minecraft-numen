@@ -1,5 +1,6 @@
 package com.dwinovo.numen.api;
 
+import com.dwinovo.numen.api.block.BlockTouch;
 import com.dwinovo.numen.api.describe.Describer;
 import com.dwinovo.numen.api.entity.ClickActions;
 import com.dwinovo.numen.api.permission.BlockOwner;
@@ -73,4 +74,10 @@ public final class Questions {
      * 只有身份。写给模型的每一处实体、感知函数里的 name 问的都是这一圈({@link EntityLabel#name})。见 {@link EntityName}。
      */
     public static final Question<EntityName> ENTITY_NAME = Question.of("entity_name");
+
+    /**
+     * 身体碰到这种方块会怎样:每个回答者说它认得的那些方块状态各有哪几条事实(碰了伤身、会触发、一踩就坏、落上去才坏)。没人回答就是
+     * 普通方块。寻路按状态记着答案,登记表一变就重问。见 {@link BlockTouch}。
+     */
+    public static final Question<BlockTouch> BLOCK_TOUCH = Question.of("block_touch");
 }

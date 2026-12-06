@@ -191,6 +191,9 @@ public final class NumenContent {
             // 火焰弹):权限层自己不认东西,实体的主人、鼠标按之前问的动作都从这里来
             com.dwinovo.numen.plugins.minecraft.rule.VanillaOwners.install(numen);
             com.dwinovo.numen.plugins.minecraft.act.VanillaClicks.install(numen);
+            // "身体碰到这种方块会怎样"原版的那一张名单(伤身、会触发、一踩就坏、落上去才坏):寻路问的就是这一圈,名单放在寻路模块里
+            numen.answer(com.dwinovo.numen.api.Questions.BLOCK_TOUCH, "vanilla",
+                    new com.dwinovo.numen.plugins.minecraft.pathing.api.VanillaTouch());
         });
     }
 

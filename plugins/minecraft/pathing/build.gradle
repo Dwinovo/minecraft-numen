@@ -1,3 +1,5 @@
+import com.dwinovo.numen.build.Modules
+
 // numen-pathing:寻路模块,设计稿见 docs/pathing.md。
 //
 // 对着原版编译(NeoForm),不含加载器代码。它是 Numen API 的一个插件的内容(寻路),和别的插件走同一扇门:
@@ -47,6 +49,14 @@ dependencies {
     // 单测跑起来也要这扇门里的类(挖掘公式、视线几何):运行期同一个瘦 jar
     testRuntimeOnly files(rootProject.project(':numen-api:common').tasks.named('apiJar'))
     benchmarkRuntimeOnly files(rootProject.project(':numen-api:common').tasks.named('apiJar'))
+    // 登记回答者(Question.register)交回的句柄 Handle 住在 Numen API 公开签名里出现的那些纯 JVM 模块里,瘦 api jar 不带它们:
+    // 只有登记原版回答者的夹具、规划评测与撤回回答者的单测要,它们与插件经 POM 拿到的是同一份清单;模块的主源码集看不到(边界仍由编译器守)
+    Modules.PLUGIN_VISIBLE.each {
+        fixturesCompileOnly project(it)
+        testCompileOnly project(it)
+        testRuntimeOnly project(it)
+        benchmarkRuntimeOnly project(it)
+    }
     testImplementation platform('org.junit:junit-bom:5.11.4')
     testImplementation 'org.junit.jupiter:junit-jupiter'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'

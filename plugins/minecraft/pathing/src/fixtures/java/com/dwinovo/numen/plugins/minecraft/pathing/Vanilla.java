@@ -22,6 +22,9 @@ import net.minecraft.tags.TagKey;
 import net.minecraft.tags.TagLoader;
 import net.minecraft.world.entity.EntityDimensions;
 
+import com.dwinovo.numen.api.Questions;
+import com.dwinovo.numen.api.agent.scope.Handle;
+import com.dwinovo.numen.plugins.minecraft.pathing.api.VanillaTouch;
 import com.dwinovo.numen.plugins.minecraft.pathing.world.BodyStats;
 
 /**
@@ -48,6 +51,8 @@ public final class Vanilla {
             bindTags(BuiltInRegistries.BLOCK, data);
             bindTags(BuiltInRegistries.FLUID, data);
         }
+        // 寻路问"碰了会怎样"问的是登记着的回答者:单测与规划评测里没有插件的门,原版那一份直接登记在题上,和 Minecraft 插件登记的是同一个类
+        touch = Questions.BLOCK_TOUCH.register("vanilla", new VanillaTouch());
         EntityDimensions standing = EntityDimensions.scalable(0.6F, 1.8F).withEyeHeight(1.62F);
         SURVIVAL = new BodyStats(standing, 0.6, 0.42F, 0.08, 0.1, 4.5, false, false);
         CREATIVE = new BodyStats(standing, 0.6, 0.42F, 0.08, 0.1, 5.0, false, false);
@@ -55,7 +60,21 @@ public final class Vanilla {
         FROST_WALKER = new BodyStats(standing, 0.6, 0.42F, 0.08, 0.1, 4.5, false, true);
     }
 
+    /** 这里登记的原版"碰了会怎样"回答者的句柄;交给了插件的门({@link #yieldTouchToPlugin})之后为 null。 */
+    private static Handle touch;
+
     private Vanilla() {}
+
+    /**
+     * 装上完整的 Numen(Minecraft 插件经门登记同一个原版回答者)之前调:题里原版那一份只能有一个,这里登记的撤回,由插件的门登记的取代它。
+     * 没装完整的 Numen 的测试与规划评测不调,用的就是这里登记的。
+     */
+    public static synchronized void yieldTouchToPlugin() {
+        if (touch != null) {
+            touch.close();
+            touch = null;
+        }
+    }
 
     /** 触发引导。各测试类在 {@code @BeforeAll} 里调;引导只在第一次发生。 */
     public static void boot() {

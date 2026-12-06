@@ -396,4 +396,51 @@ public class WalkGameTests {
         });
     }
 
+    /**
+     * 碰了会怎样是问出来的:一个插件说一种方块伤身(这里是品红色带釉陶瓦,原版里它是普通方块),一条九格长的陶瓦带横在她去目标的直线上,
+     * 两头是空地。她绕过去到达,一块不垫、一块不挖,没有一刻站在带上或踩着带;用例收场时撤回这个回答者,不论成败。
+     */
+    @GameTest(template = "floor52", timeoutTicks = 200, batch = ON_FOOT)
+    public static void a_plugins_touch_answer_keeps_her_off_the_strip_it_names(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        // 回答者全服的同伴都问得到:只认这一种方块,不论成败都撤掉
+        com.dwinovo.numen.api.NumenPlugins.register("gt_touch", numen -> numen.answer(com.dwinovo.numen.api.Questions.BLOCK_TOUCH,
+                "gt_spiky", state -> state.is(Blocks.MAGENTA_GLAZED_TERRACOTTA)
+                        ? java.util.EnumSet.of(com.dwinovo.numen.api.block.Touch.HURTS) : null));
+        com.dwinovo.numen.api.gametest.TestCleanup.whenFinished(helper,
+                () -> com.dwinovo.numen.api.NumenPlugins.roster().withdraw("gt_touch"));
+        java.util.Set<BlockPos> strip = new java.util.HashSet<>();
+        for (int z = 20; z <= 28; z++) {
+            BlockPos cell = helper.absolutePos(new BlockPos(24, 1, z));
+            helper.setBlock(new BlockPos(24, 1, z), Blocks.MAGENTA_GLAZED_TERRACOTTA);
+            strip.add(cell);
+        }
+        NumenPlayer companion = spawnAt(helper, "gametest_strip", new BlockPos(20, 2, 24), false);
+        companion.getInventory().add(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.IRON_PICKAXE));
+        companion.getInventory().add(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.COBBLESTONE, 32));
+        BlockPos goal = helper.absolutePos(new BlockPos(28, 2, 24));
+        ToolRun walk = lua(companion, "return minecraft.move.walk(" + xyz(goal) + ")");
+        boolean[] touched = {false};
+
+        succeedWhen(helper, () -> {
+            // 每刻看一眼:站在带上或踩着带都算碰了
+            touched[0] |= strip.contains(companion.blockPosition()) || strip.contains(companion.blockPosition().below())
+                    || strip.contains(companion.getOnPos());
+            helper.assertTrue(walk.done(), "the walk has not finished");
+            helper.assertTrue(!touched[0], "she stood in or on the strip the plugin's answerer names");
+            helper.assertTrue(walk.succeeded() && companion.blockPosition().distSqr(goal) <= 2,
+                    "she did not get round the strip: " + walk.outcome());
+            JsonObject account = returned(walk);
+            helper.assertTrue(account.get("placed").getAsInt() == 0 && account.get("dug").getAsInt() == 0,
+                    "she changed terrain where there was a way round: " + account);
+            int cobble = companion.getInventory().countItem(net.minecraft.world.item.Items.COBBLESTONE);
+            helper.assertTrue(cobble == 32, "she spent cobblestone on the way: " + cobble + " left");
+            for (BlockPos cell : strip) {
+                helper.assertTrue(level.getBlockState(cell).is(Blocks.MAGENTA_GLAZED_TERRACOTTA),
+                        "the strip lost " + cell.toShortString());
+            }
+            CompanionFactory.despawn(level.getServer(), companion);
+        });
+    }
+
 }

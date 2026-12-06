@@ -3,6 +3,9 @@ package com.dwinovo.numen.plugins.minecraft.pathing.world;
 import java.util.EnumSet;
 import java.util.Set;
 
+import com.dwinovo.numen.api.Questions;
+import com.dwinovo.numen.api.agent.scope.Handle;
+import com.dwinovo.numen.api.block.Touch;
 import com.dwinovo.numen.plugins.minecraft.pathing.TestWorld;
 import com.dwinovo.numen.plugins.minecraft.pathing.Vanilla;
 import com.dwinovo.numen.plugins.minecraft.pathing.world.Semantics.Kind;
@@ -152,6 +155,28 @@ class SemanticsTest {
         assertFalse(kinds(Blocks.FARMLAND.defaultBlockState()).contains(Kind.FRAGILE), "耕地平着走不坏");
         assertTrue(kinds(Blocks.TURTLE_EGG.defaultBlockState()).contains(Kind.FRAGILE));
         assertTrue(kinds(Blocks.TURTLE_EGG.defaultBlockState()).contains(Kind.TRAMPLED));
+    }
+
+    /**
+     * 碰了会怎样是问出来的:一个回答者说一块普通的羊毛伤身,语义里它就是危险、标志字里它就是有害的;撤回那个回答者,两处都回到普通方块。
+     * 先问一次再登记、再撤回,证明按状态记着的答案(语义表与由它推出来的标志表)随登记表作废,不是停在第一次问到的样子。
+     */
+    @Test
+    void anAnswererAddedOrWithdrawnChangesWhatABlockIsEverywhereItIsRemembered() {
+        BlockState wool = Blocks.MAGENTA_WOOL.defaultBlockState();
+        assertTrue(kinds(wool).isEmpty());
+        assertEquals(0, CellFlags.of(wool) & CellFlags.HARMFUL);
+        Handle spikes = Questions.BLOCK_TOUCH.register("gt_spiky_wool",
+                state -> state.is(Blocks.MAGENTA_WOOL) ? EnumSet.of(Touch.HURTS) : null);
+        try {
+            assertEquals(Set.of(Kind.HAZARD), kinds(wool));
+            assertEquals(CellFlags.HARMFUL, CellFlags.of(wool) & CellFlags.HARMFUL);
+            assertTrue(kinds(Blocks.WHITE_WOOL.defaultBlockState()).isEmpty(), "只说了那一种");
+        } finally {
+            spikes.close();
+        }
+        assertTrue(kinds(wool).isEmpty());
+        assertEquals(0, CellFlags.of(wool) & CellFlags.HARMFUL);
     }
 
     /**

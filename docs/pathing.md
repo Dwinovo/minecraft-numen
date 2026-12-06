@@ -292,7 +292,7 @@ Numen 在适配层之外只 import 门面(`api`)、规格(`spec`)、目标族(�
 | 19 | 进度量尺 | 导航用估价，goto 用欧氏距离，挖矿用挪没挪 2 格 | 第 3 层 `Watchdog` |
 | 20 | 搜索预算 | 改动预算只在规划时核，A* 不知道，重算不再核 | 第 2 层 |
 | 21 | 实际改了什么 | 执行器的账;任务旅程账;挖矿自己一份;坠落放水桶不记账(推断) | 第 3 层 `EditLedger`,只收鼠标 `Mouse` 的结果 |
-| 22 | 液体与危险 | `CellClass` 名单;各动作自查岩浆;生物危险两套(固定半径的 `Avoidance` 与 `Menace.dangerRadius`);压力板默认会踩、绊线当墙 | 第 0 层 `Semantics`(只由方块状态定的种类按状态查表,`Semantics.stateMask`,伤身的格 `Contact.harmful` 问它,不读邻格),代价归第 1 层;生物危险半径经 `Threats` 端口 |
+| 22 | 液体与危险 | `CellClass` 名单;各动作自查岩浆;生物危险两套(固定半径的 `Avoidance` 与 `Menace.dangerRadius`);压力板默认会踩、绊线当墙 | 第 0 层 `Semantics`(只由方块状态定的种类按状态查表,`Semantics.stateMask`,伤身的格 `Contact.harmful` 问它,不读邻格;伤身、机关、易碎、易踩坏四种是问来的,见"默认禁踩"一条与 ADR 0047),代价归第 1 层;生物危险半径经 `Threats` 端口 |
 | 23 | 落沙与漏液 | 每个动作各开一个窗口判"头顶会不会塌",范围不同 | 第 1 层 `DigRules` |
 | 24 | 门能不能开 | 规划里门格对所有动作可穿，只有平移会开门;门板朝向不看;有红石的铁门当墙 | 第 0 层语义 + 第 1 层前提 + 第 3 层开门控制器 |
 | 25 | 疾跑与跳(疾不疾跑、在哪一步收脚) | 水里定价不给疾跑折扣，执行照样疾跑;脱困反射、建造表演各自按跳;规划里 `Walk`、`Diagonal` 各定一份 `sprint`、`Ascend`、`Drop` 写死 `false`,执行里 `SprintPolicy` 再加一道、`Control.flows` 另定停不停 | 第 3 层 `Gait`(第六节第 39 行)。`SprintPolicy`、`Control.flows`、`Maneuver.sprint` 与各走法里的疾跑判断已并入后删除 |
@@ -536,8 +536,14 @@ Numen 在适配层之外只 import 门面(`api`)、规格(`spec`)、目标族(�
   还带起跳力度与重力。
 - **贴着哪一面放**:往一格里放方块时贴着哪个邻格的哪一面只在 `Faces.against` 一处定(先下面那一格的顶面,其余照方向的先后),
   规划的准入(`CostModel.admitPlace` 问有没有面可贴)与执行(`Work.place` 指名点那一面)问的是它;够得着就点得中,不问看不看得见。
-- **默认禁踩**用语义种类表达：规格默认排除"机关""易碎"两类(易碎只有海龟蛋:踩着走就可能坏)，哪些方块属于这两类只由 `Semantics` 回答，不在规格里抄方块名单。
-  "落上去才坏"(耕地、海龟蛋)是另一类 `TRAMPLED`,规格不排除,由 `Contact` 按落差判。
+- **默认禁踩**用语义种类表达：规格默认排除"机关""易碎"两类(易碎只有海龟蛋:踩着走就可能坏)，哪些方块属于这两类不在规格里抄方块名单,也不由寻路自己按类认:碰了会怎样是问出来的(ADR 0047),`Questions.BLOCK_TOUCH`
+  一道题,回答者经 `numen.answer` 登记,说的是四种事实(`Touch`:`HURTS`、`TRIGGERS`、`BREAKS_UNDERFOOT`、`BREAKS_ON_LANDING`),取并集;
+  原版那一张名单是寻路模块里的回答者 `VanillaTouch`,和模组的回答者从同一扇门登记。`Semantics` 把四种事实换成格子种类
+  (`HAZARD`、`TRIGGER`、`FRAGILE`、`TRAMPLED`),换算只在那一处;水、岩浆、可攀爬、门、会塌的方块不问,照原版的标签、流体与物理。
+  "落上去才坏"(耕地、海龟蛋)是 `TRAMPLED`,规格不排除,由 `Contact` 按落差判。
+- **问一次记住**:按状态缓存的表(`StateTable`)挂着题的登记版本(`Question.revision`),回答者登记或撤回之后下一次查整份内容换成空的、按需重算;
+  由语义表推出来的 `CellFlags` 读同一个版本。换的是整份引用,不就地清空,搜索线程查的时候不加锁。
+- **滑翔选落点**读同一份答案:`Landings.harmless` 对脚、头、脚下那一格问 `Semantics` 是不是 `HAZARD`,不再自带名单。
 - **真实落点**:原版 `canBeReplaced(BlockPlaceContext)` 需要 `Level`,只读视图给不出，所以 `Replaceable` 照原版 1.21.1 的规则写;
   与原版属性答案不同的雪层、藤蔓、发光地衣与幽匿脉络、瓶子草作物四种由单测逐一钉住。
 - **活板门能否用手开**只能按"不是铁活板门"判(原版方块组受保护);门用原版公开的 `canOpenByHand`。
@@ -837,7 +843,7 @@ goto 超时、跟随报没路,还有 17 次 "Can't keep up"。新模块一行日
   这一步摔掉几点血记进 `Maneuver.fallDamage`,定价(每点 `FALL_DAMAGE_PER_POINT`)与"摔不摔得起"都读它;下一级、下落、斜走、
   向下挖都算,其余走法落差不到一格,原版落在哪种方块上都不疼,恒为 0。
 - **朝上的滴水石锥不算"碰了就伤身"**:原版它没有 `entityInside`、`stepOn` 伤害,站上去、走过去都不疼,只在落上去时加重摔伤,归摔伤算;
-  `Semantics.Kind.HAZARD` 不收它。
+  原版的回答者 `VanillaTouch` 不说它 `HURTS`。
 - **测试**:`FallDamageTest` 对照原版逐项钉住石头、锥尖(连同锥身与朝下的锥)、干草块与蜂蜜块(`5 × 0.2F` 按 float 正好是 1,不进位成 2)、
   床、黏液块、细雪、创造模式与属性;`MovesTest` 同一道崖落在石头、锥尖、干草块上摔不摔得起;`CostModelTest` 的摔落上限改按
   `bearsFall` 钉同样的几个边界;`DiagnosisTest.aPillarRingedWithUpwardDripstoneNeedsChangesWhereStoneGroundIsJumpedTo`(九格高的石柱,

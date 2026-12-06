@@ -31,6 +31,8 @@ public final class NumenApiFixture {
         }
         net.minecraft.SharedConstants.tryDetectVersion();
         net.minecraft.server.Bootstrap.bootStrap();
+        // 原版"碰了会怎样"的回答者在题里只能有一份:寻路夹具引导原版时登记过的撤回,下面的 Numen 经插件的门登记同一个
+        com.dwinovo.numen.plugins.minecraft.pathing.Vanilla.yieldTouchToPlugin();
         NumenContent.init();
         // 内置内容产品里由加载器从 jar 里的 numen/ 交出去,单测从类路径上同一个目录交
         com.dwinovo.numen.api.NumenPlugins.register(Constants.PLUGIN,

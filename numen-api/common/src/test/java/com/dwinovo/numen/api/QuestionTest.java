@@ -38,6 +38,20 @@ class QuestionTest {
     }
 
     @Test
+    void theRevisionGrowsWhenAnAnswererIsRegisteredOrWithdrawnAndOnlyThen() {
+        Question<String> question = Question.of("gt:revision");
+        long start = question.revision();
+        Handle first = question.register("alpha", "a");
+        assertEquals(start + 1, question.revision(), "registering");
+        assertThrows(IllegalArgumentException.class, () -> question.register("alpha", "b"));
+        assertEquals(start + 1, question.revision(), "a refused registration changes nothing");
+        first.close();
+        assertEquals(start + 2, question.revision(), "withdrawing");
+        first.close();
+        assertEquals(start + 2, question.revision(), "a spent handle changes nothing");
+    }
+
+    @Test
     void aQuestionNeedsAnId() {
         assertThrows(IllegalArgumentException.class, () -> Question.of(" "));
     }

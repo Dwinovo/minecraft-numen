@@ -33,6 +33,8 @@ public final class Question<T> {
     private final Set<String> taken;
     /** 名字到回答者,按登记先后;读写都锁它。 */
     private final Map<String, T> answerers = new LinkedHashMap<>();
+    /** 登记表变过几次;只在锁里加,任何线程可读。 */
+    private volatile long revision;
 
     private Question(String id, Set<String> taken) {
         this.id = id;
@@ -73,6 +75,14 @@ public final class Question<T> {
     }
 
     /**
+     * 登记表的版本:每登记一个回答者、每撤回一个回答者都加一。记着问来的答案的一方凭它知道该不该重问——
+     * 读到的版本和算那份答案时不一样,答案就作废。
+     */
+    public long revision() {
+        return revision;
+    }
+
+    /**
      * 登记一个回答者,交回只撤这一条的句柄。<b>Numen API 内部调用</b>,插件经 {@link NumenApi#answer}(那样登记才归在插件名下、
      * 随插件撤回)。
      *
@@ -92,12 +102,14 @@ public final class Question<T> {
             if (answerers.putIfAbsent(name, answerer) != null) {
                 throw new IllegalArgumentException("question " + id + " already has an answerer named '" + name + "'");
             }
+            revision++;
         }
         return Handle.once(() -> {
             synchronized (answerers) {
                 // 只撤自己登记的那一个:这个名字撤掉之后别人可以再登记
                 if (answerers.get(name) == answerer) {
                     answerers.remove(name);
+                    revision++;
                 }
             }
         });
