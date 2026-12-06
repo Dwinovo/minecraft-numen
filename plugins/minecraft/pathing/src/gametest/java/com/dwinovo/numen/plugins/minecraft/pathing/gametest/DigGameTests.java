@@ -171,18 +171,22 @@ public class DigGameTests {
     }
 
     /**
-     * 石墙只在远处留了个口,铁镐在背包深处:空手挖石头比绕远路贵,拿着铁镐挖比绕路便宜——规划把铁镐算进了价钱,于是挖墙;
-     * 执行时中键把铁镐换到手上用,记进身体动作。
+     * 横贯场地的石墙,侧面七格远处有一段是泥土,铁镐在背包深处;不改地形过不去,比的是两种挖法。空手挖石头比走去挖那段泥土贵,
+     * 拿着铁镐挖石头比走去挖泥土便宜——规划把铁镐算进了价钱,于是就在正对着的石头上挖穿;执行时中键把铁镐换到手上用,记进身体动作。
      */
     @GameTest(template = ARENA, batch = BATCH, timeoutTicks = 357)
     public static void prices_and_uses_a_better_tool_deep_in_the_inventory(GameTestHelper helper) {
         Trial t = new Trial(helper).floor();
-        t.fill(8, 1, 0, 8, 3, 30, Blocks.STONE);
+        wall(t, 8, 3, Blocks.STONE);
+        t.fill(8, 1, 12, 8, 3, 14, Blocks.DIRT);
         TestBody body = t.body(4, 1, 5);
         body.getInventory().setItem(20, new ItemStack(Items.IRON_PICKAXE));
         t.go(body, Goals.at(t.at(12, 1, 5)), NATURAL).within(347).arrives().then(r -> {
             if (dug(r).isEmpty()) {
-                throw new GameTestAssertException("绕路去了,铁镐没算进价钱");
+                throw new GameTestAssertException("一格也没挖");
+            }
+            if (dug(r).stream().anyMatch(d -> !d.before().is(Blocks.STONE))) {
+                throw new GameTestAssertException("走去挖了泥土那一段,铁镐没算进价钱:" + dug(r));
             }
             boolean held = r.report.actions().stream().anyMatch(a -> a instanceof BodyAction.Held h
                     && h.item() == Items.IRON_PICKAXE && h.from() == 20);

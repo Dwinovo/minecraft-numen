@@ -112,6 +112,8 @@ public final class AStar {
     private boolean breathless;
     /** 有一步读到了没加载的列、没能判断。 */
     private boolean skippedUnloaded;
+    /** 调用方量好交进来的估价({@link #run(Search, Estimate, BooleanSupplier)});没有为 null,开搜时自己量。 */
+    private final Estimate measured;
     private Estimate estimate;
     private Probe probe;
     /** 身体面对的世界({@link #faced})用的那一份叠加视图:反复装填,一次展开或判断里用完就不留着。 */
@@ -143,12 +145,13 @@ public final class AStar {
     private double[] edgeCost = new double[256];
     private int edges;
 
-    private AStar(Search search, double weight) {
+    private AStar(Search search, double weight, Estimate measured) {
         this.search = search;
         this.weight = weight;
+        this.measured = measured;
         RouteSpec spec = search.model().spec();
         this.goal = search.goal();
-        this.model = Goal.guarded(goal, search.model()).searching();
+        this.model = searching(search);
         this.body = model.body().stats();
         this.moves = Moves.forBody(model.body());
         this.budgeted = spec.budgeted();
@@ -164,7 +167,31 @@ public final class AStar {
 
     /** 同上,开放集按 {@code g + weight·h} 排:权重 1 时估价是下界,交出的路线最优(标准答案求解器用)。 */
     public static SearchResult run(Search search, double weight, BooleanSupplier cancelled) {
-        return new AStar(search, weight).run(cancelled);
+        return new AStar(search, weight, null).run(cancelled);
+    }
+
+    /**
+     * 同 {@link #run(Search, BooleanSupplier)},估价用 {@code measured} 这一份而不自己量:同一个起点与目标上接连搜几遍、
+     * 每一遍许的步子不同的时候({@link ChangesLast}),几遍用同一把尺——起点估价、段终点、这一趟记忆里的增量都对着它。
+     * 这一份要是按步子许得最宽的那一遍量的:它对步子更少的各遍仍是下界。
+     */
+    static SearchResult run(Search search, Estimate measured, BooleanSupplier cancelled) {
+        return new AStar(search, WEIGHT, measured).run(cancelled);
+    }
+
+    /** {@code search} 这次搜索自己会量出的估价。 */
+    static Estimate measure(Search search) {
+        return measure(search, searching(search));
+    }
+
+    private static Estimate measure(Search search, CostModel model) {
+        return Estimate.of(search.view(), model, search.goal(), search.start(), search.budget(), search.memory(),
+                search.favoring().floor());
+    }
+
+    /** 一次搜索展开与估价读的成本模型:目标格的保护并进规格({@link Goal#guarded}),许可的答复记在这一次里({@link CostModel#searching})。 */
+    private static CostModel searching(Search search) {
+        return Goal.guarded(search.goal(), search.model()).searching();
     }
 
     private SearchResult run(BooleanSupplier cancelled) {
@@ -178,7 +205,7 @@ public final class AStar {
         }
         // 表在真开跑时才开始走:排队的时间不算这次搜索想了多久;估价的预计算算在里面
         SearchClock.Timer timer = search.deadline().start();
-        estimate = Estimate.of(view, model, goal, startPos, search.budget(), memory, search.favoring().floor());
+        estimate = measured != null ? measured : measure(search, model);
         double startEstimate = estimate.at(startPos);
         if (!Double.isFinite(startEstimate)) {
             // 这一趟的记忆说从这里到不了(展开过的都是死路)

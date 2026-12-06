@@ -53,7 +53,7 @@ public final class WorkApi {
     @Note("A cluster from `minecraft.scan.blocks` or a Block from `minecraft.scan.block` goes in as it is.")
     @Note("Digs what your hand reaches from where you stand; what is out of reach it walks to, standing where the hand "
             + "reaches the most of what is left, and digs on, until all of it is dug or it can't get to the rest. The "
-            + "walk goes its own way like `minecraft.move.walk`, digging and building when going around costs more, and is "
+            + "walk goes its own way like `minecraft.move.walk`, digging and building only when it finds no way on foot, and is "
             + "told in the result.")
     @Note("Reach is the only condition: a block your hand reaches is dug whatever stands between you and it, and what "
             + "stands between is left alone.")

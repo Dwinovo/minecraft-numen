@@ -90,6 +90,16 @@ public record Search(SearchView view, CostModel model, BlockPos start, Goal goal
     }
 
     /**
+     * 同一次搜索,只走不改地形的步子:规格关掉挖与放,其余(沿旧路、段终点、这一趟的记忆、接在哪一步后面)照旧。最多展开
+     * {@code nodes} 个节点、不限时(看的还是同一块表)——"不改地形走不走得到"只由节点数定,与机器快慢无关({@link ChangesLast})。
+     */
+    Search withoutChanges(int nodes) {
+        CostModel unchanging = model.withSpec(model.spec().edit().changes(false).build());
+        return new Search(view, unchanging, start, goal, Math.min(budget, nodes), favoring, advance, memory, arrival, air,
+                deadline.unlimited());
+    }
+
+    /**
      * 同一份快照、起点与目标,换一份成本模型再搜(诊断问"换一种条件有没有路"时):不沿旧路,也不带这一趟的记忆——抬高过的估价
      * 是对着原来的规格算的,放宽之后真实代价更低,它不再是下界;也不限时、只认目标,"有没有路"只由节点上限定,与机器快慢无关。
      */

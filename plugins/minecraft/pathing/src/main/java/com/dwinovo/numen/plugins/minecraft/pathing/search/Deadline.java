@@ -31,6 +31,11 @@ public record Deadline(SearchClock clock, long nanos) {
      */
     static final long LEARNING_SHARE_DENOMINATOR = 16;
 
+    /** 同一块表,不限时:想了多久照样记在这块表上,只是不因时间到而停。 */
+    Deadline unlimited() {
+        return new Deadline(clock, Long.MAX_VALUE);
+    }
+
     /** 开搜:搜索那一段最多想时限去掉学习份额之后那么久。 */
     SearchClock.Timer start() {
         return clock.start(nanos - nanos / LEARNING_SHARE_DENOMINATOR);

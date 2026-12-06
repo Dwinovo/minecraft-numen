@@ -57,9 +57,9 @@ public final class Planning {
             return null;
         }
         if (found.arrived()) {
-            PathLog.info("{} plan {} to {} {} took {} queued {}: {}", who, PathLog.pos(search.start()), search.goal(),
-                    PathLog.spec(search.model().spec()), PathLog.ms(planning.ranNanos()), PathLog.ms(planning.queuedNanos()),
-                    PathLog.route(found.route()));
+            PathLog.info("{} plan {} to {} {}{} took {} queued {}: {}", who, PathLog.pos(search.start()), search.goal(),
+                    PathLog.spec(search.model().spec()), PathLog.unchanged(found.unchanged()), PathLog.ms(planning.ranNanos()),
+                    PathLog.ms(planning.queuedNanos()), PathLog.route(found.route()));
             result = new PlanResult(found.route(), null, null);
             return result;
         }

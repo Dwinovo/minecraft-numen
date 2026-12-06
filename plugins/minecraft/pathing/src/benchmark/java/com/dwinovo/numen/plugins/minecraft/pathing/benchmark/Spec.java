@@ -28,7 +28,7 @@ import net.minecraft.world.level.block.Blocks;
  * 题目的两种规格,同一道题两种都跑。评测的身体、端口都在这里一处定,题库与成绩只由"题 + 规格"决定:
  * <ul>
  *   <li>A:不挖不垫({@link RouteSpec#defaults});</li>
- *   <li>B:出厂规格,可挖可垫,只看价钱({@code edit().changes(true)},与模型走路用的规格同一口径)。</li>
+ *   <li>B:出厂规格,可挖可垫,不改地形走得到就不改({@code edit().changes(true)},与模型走路用的规格同一口径)。</li>
  * </ul>
  * 评测里真实的趟逻辑跑出厂罚分({@link #model});标准答案算物理口径({@link #physicalModel}),不含偏好。
  * 身体是原版生存模式的玩家:满血、吃饱、满氧气、没有任何药水或属性加成,背包第一格是一把钻石镐、身上带着圆石当垫路料

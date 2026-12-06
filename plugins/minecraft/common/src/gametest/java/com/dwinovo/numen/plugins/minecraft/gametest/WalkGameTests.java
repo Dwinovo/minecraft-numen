@@ -18,7 +18,7 @@ import net.minecraft.world.entity.vehicle.Boat;
 import net.minecraft.world.level.block.Blocks;
 
 /**
- * 走路:{@code minecraft.move.walk} 与 {@code minecraft.move.away} 默认可挖可搭、只看价钱——能走就不挖,绕太远才挖;路上世界变了接着从当时的位置走,不比对
+ * 走路:{@code minecraft.move.walk} 与 {@code minecraft.move.away} 默认可挖可搭——不改地形走得到就不改,没找到路才挖才垫;路上世界变了接着从当时的位置走,不比对
  * 什么承诺;回执交代这一路(停在哪、还差多远、挖了放了几格);{@code minecraft.use.dismount} 从船上下来;坐着驾驭不了的东西当场拒绝。都从脚本的入口进。
  */
 public class WalkGameTests {
@@ -304,6 +304,51 @@ public class WalkGameTests {
                     CompanionFactory.despawn(level.getServer(), companion);
                 })
                 .thenSucceed();
+    }
+
+    /**
+     * 走得到的地方不改地形:开阔平地上一座石砖屋(墙三格高,木板楼面在第四格;场地的地面是 y=1 那一层,她站在 y=2),楼梯在背面往外伸,
+     * 她在正面的墙外、带着镐和圆石,要上楼面。她绕到背面走楼梯上去,一块不垫、一块不挖,圆石一块不少。
+     */
+    @GameTest(template = "floor52", timeoutTicks = 400, batch = ON_FOOT)
+    public static void a_walk_takes_the_stairs_round_the_back_rather_than_pillar_up(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        for (int x = 20; x <= 28; x++) {
+            for (int z = 20; z <= 26; z++) {
+                boolean wall = x == 20 || x == 28 || z == 20 || z == 26;
+                for (int y = 2; y <= 4 && wall; y++) {
+                    helper.setBlock(new BlockPos(x, y, z), Blocks.STONE_BRICKS);
+                }
+                helper.setBlock(new BlockPos(x, 5, z), Blocks.OAK_PLANKS);
+            }
+        }
+        // 背面(东边)往外伸的楼梯:石头垫着四级朝西上的橡木楼梯,从 33,2,23 站的地面走上楼面
+        var stair = Blocks.OAK_STAIRS.defaultBlockState()
+                .setValue(net.minecraft.world.level.block.StairBlock.FACING, net.minecraft.core.Direction.WEST);
+        for (int step = 0; step < 4; step++) {
+            int x = 32 - step;
+            for (int y = 2; y < 2 + step; y++) {
+                helper.setBlock(new BlockPos(x, y, 23), Blocks.STONE);
+            }
+            helper.setBlock(new BlockPos(x, 2 + step, 23), stair);
+        }
+        NumenPlayer companion = spawnAt(helper, "gametest_stairs", new BlockPos(17, 2, 23), false);
+        companion.getInventory().add(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.IRON_PICKAXE));
+        companion.getInventory().add(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.COBBLESTONE, 32));
+        BlockPos upstairs = helper.absolutePos(new BlockPos(21, 6, 23));
+        ToolRun walk = lua(companion, "return minecraft.move.walk(" + xyz(upstairs) + ")");
+
+        succeedWhen(helper, () -> {
+            helper.assertTrue(walk.done(), "the walk has not finished");
+            helper.assertTrue(walk.succeeded() && companion.blockPosition().distSqr(upstairs) <= 2,
+                    "she did not get upstairs: " + walk.outcome());
+            JsonObject account = returned(walk);
+            helper.assertTrue(account.get("placed").getAsInt() == 0 && account.get("dug").getAsInt() == 0,
+                    "she changed terrain where the stairs were walkable: " + account);
+            int cobble = companion.getInventory().countItem(net.minecraft.world.item.Items.COBBLESTONE);
+            helper.assertTrue(cobble == 32, "she spent cobblestone on the way: " + cobble + " left");
+            CompanionFactory.despawn(level.getServer(), companion);
+        });
     }
 
 }

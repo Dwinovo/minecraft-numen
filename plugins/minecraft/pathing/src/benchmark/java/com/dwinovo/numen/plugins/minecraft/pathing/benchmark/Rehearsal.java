@@ -33,7 +33,7 @@ import net.minecraft.core.BlockPos;
  * {@link Trip#aheadTicks} → {@code Allowance#next},虚拟身体走到哪、接续等不等,都由 {@link Trip} 自己的 {@link Trip#settled}
  * 决定,这里不另算一份。
  *
- * <p><b>时间</b>:一次搜索想了多久由表({@link Metered}:默认按展开数、精确判断数折算,与测试服务器上的 {@link SearchClock#STEADY} 同一套系数)读出,
+ * <p><b>时间</b>:一件搜索想了多久由表({@link Metered}:默认按展开数、精确判断数折算,与测试服务器上的 {@link SearchClock#STEADY} 同一套系数)读出,
  * 不是墙钟,所以结果与机器快慢无关、逐字节可复现。从脚下搜时身体站着等;接续搜索期间身体接着走,走到要等接续的那一步前
  * 就站住等。时间以游戏刻计,虚拟身体走完路线上每步的最短刻数。
  *
@@ -97,26 +97,33 @@ final class Rehearsal {
         }
     }
 
-    /** 默认的表:按搜索表的同一套系数折算做了多少活({@link SearchClock#STEADY} 同一套),读出一次搜索想了多久。 */
+    /** 默认的表:按搜索表的同一套系数折算做了多少活({@link SearchClock#STEADY} 同一套),读出一件搜索想了多久。 */
     static final class Steady implements Metered {
 
-        private volatile long nanos;
+        /** 这件搜索里已经停下的几次表合计的读数。 */
+        private volatile long stopped;
+        /** 正在走的那次表的读数。 */
+        private volatile long running;
 
         @Override
         public Timer start(long limit) {
-            nanos = 0;
+            stopped += running;
+            running = 0;
             Timer inner = SearchClock.STEADY.start(limit);
             return new Timer() {
                 @Override
                 public boolean up(int expanded, int checked) {
-                    nanos = (long) expanded * SearchClock.PER_EXPANSION + (long) checked * SearchClock.PER_CHECK;
+                    running = (long) expanded * SearchClock.PER_EXPANSION + (long) checked * SearchClock.PER_CHECK;
                     return inner.up(expanded, checked);
                 }
             };
         }
 
         @Override
-        public long nanos() {
+        public long take() {
+            long nanos = stopped + running;
+            stopped = 0;
+            running = 0;
             return nanos;
         }
     }
@@ -224,7 +231,7 @@ final class Rehearsal {
                 while (!trip.ready()) {
                     LockSupport.parkNanos(20_000);
                 }
-                double think = meter.nanos() / TICK_NANOS;
+                double think = meter.take() / TICK_NANOS;
                 maxThink = Math.max(maxThink, think);
                 if (Double.isNaN(firstMove)) {
                     firstMove = think;

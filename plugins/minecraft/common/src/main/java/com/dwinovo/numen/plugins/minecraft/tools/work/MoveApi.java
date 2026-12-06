@@ -25,7 +25,7 @@ import java.util.Optional;
 
 /**
  * {@code minecraft.move}:移动——走到一处({@code walk})、用创造飞行飞到一处({@code fly})、用鞘翅滑翔到一列附近({@code glide})、离开某物({@code away})、
- * 跟着谁走一阵({@code follow})。走只走(默认可挖可搭,只看价钱),从不飞,{@code away}、{@code follow} 同样;{@code fly} 只用创造飞行,{@code glide} 只用鞘翅。
+ * 跟着谁走一阵({@code follow})。走只走(默认可挖可搭,不改地形走得到就不改),从不飞,{@code away}、{@code follow} 同样;{@code fly} 只用创造飞行,{@code glide} 只用鞘翅。
  * 用哪种由调用方说,寻路不比价钱;能不能动哪一格由权限层在动手那一刻决定,不在这里判。模型只说去哪、多近算到,怎么走(怎么飞)归寻路。
  */
 public final class MoveApi {
@@ -44,7 +44,7 @@ public final class MoveApi {
     public static void install(NumenApi numen) {
         numen.codec(Where.class, Where.CODEC);
         numen.api("move", "Moving, one verb for each way of going. `walk` goes to a place on foot: walking and swimming, digging and "
-                + "building only when going around costs more. `fly` goes to a place with creative flight, when you may fly, and "
+                + "building only where it finds no way on foot. `fly` goes to a place with creative flight, when you may fly, and "
                 + "hovers there. `glide` crosses a long way on the elytra you wear and lands near a column. `away` and `follow` "
                 + "go on foot. A trip ends with the account of how it went.",
                 MoveApi.class);
@@ -57,7 +57,7 @@ public final class MoveApi {
                        @Omitted("stand in it; a Block, an Entity or a Cluster you can't stand in, go beside (within "
                                + Arrival.BESIDE + " blocks)") @Positional Optional<Integer> distance) {}
 
-    @Fn("Go to a place on foot: walk and swim, dig and build when going around costs more. It never flies.")
+    @Fn("Go to a place on foot: walk and swim, dig and build where it finds no way on foot. It never flies.")
     @Example("minecraft.move.walk({x = 120, y = 64, z = -35})")
     @Example("minecraft.move.walk(minecraft.scan.blocks(\"iron_ore\")[1].nearest)")
     @Example("minecraft.move.walk(creeper, 6)")
@@ -71,7 +71,8 @@ public final class MoveApi {
             + "reason and the same account in the error's data.")
     @Note("Without a distance a Pos, a column or a height is stood in (a Pos inside rock is dug into); a Block, an Entity "
             + "or a Cluster is gone beside. With a distance, within that many blocks of it.")
-    @Note("It walks where it can and digs, bridges or pillars only when going around costs more. Which blocks it may "
+    @Note("It takes a way on foot when it finds one and digs, bridges or pillars only when it finds none; a way round too "
+            + "long to turn up in a short search counts as none. Which blocks it may "
             + "change is your owner's rules to say: cells they forbid are walls to it, cells they ask about cost extra and "
             + "your owner is asked when the trip gets to one. A cell your owner refuses is a wall for the rest of this "
             + "trip: it plans around it, and fails with kind denied when there is no way around. It never digs the block "
@@ -194,8 +195,8 @@ public final class MoveApi {
     @Note("Following a named entity ends if it dies or leaves the loaded area; following your owner just waits while "
             + "they are offline. When they are already out of reach as you call it, the call is refused with the "
             + "reason and nothing starts.")
-    @Note("It travels the way `minecraft.move.walk` does, on foot: it digs, bridges or pillars to keep up when going around costs "
-            + "more, within what your owner's rules allow, and says so in the account.")
+    @Note("It travels the way `minecraft.move.walk` does, on foot: it digs, bridges or pillars to keep up only when it finds "
+            + "no way on foot, within what your owner's rules allow, and says so in the account.")
     @SeeAlso({"minecraft.scan.entities", "minecraft.move.walk", "numen.task.stop"})
     public static Job<Walked> follow(ServerCall call, Follow args) {
         int distance = Math.clamp(args.distance().orElse(DEFAULT_DISTANCE), MIN_DISTANCE, MAX_DISTANCE);

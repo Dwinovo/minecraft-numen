@@ -22,9 +22,11 @@ import net.minecraft.core.BlockPos;
  * @param blocking      没到目标时,离目标最近的那个节点上朝目标的步子被拒的头一条(哪种走法、从哪个节点、哪一格、哪一条前提),
  *                      收场说"缺什么"取它;没有为 null
  * @param checks        取出未核的候选时精确判断的账:按走法记判了几次、几次不成立、几次真价比估价贵
+ * @param unchanged     规格许改地形时,先按不改地形搜的那一遍({@link ChangesLast})怎么收场;没有那一遍(规格本来就不改地形,
+ *                      或这是单独一次搜索的结论)为 null
  */
 public record SearchResult(Stop stop, Route route, int expanded, boolean breathless, double startEstimate,
-                           Long2DoubleMap raised, Blocking blocking, Checks checks) {
+                           Long2DoubleMap raised, Blocking blocking, Checks checks, Unchanged unchanged) {
 
     /** 搜索为什么停。"没有路"只有 {@link #EXHAUSTED} 能说;时间到、节点上限、碰到没加载的区块只是没搜完。 */
     public enum Stop {
@@ -69,10 +71,54 @@ public record SearchResult(Stop stop, Route route, int expanded, boolean breathl
             int n = MoveKind.values().length;
             return new Checks(new int[n], new int[n], new int[n]);
         }
+
+        /** 两本账合成一本。 */
+        Checks plus(Checks other) {
+            Checks sum = none();
+            for (int k = 0; k < checked.length; k++) {
+                sum.checked[k] = checked[k] + other.checked[k];
+                sum.refused[k] = refused[k] + other.refused[k];
+                sum.dearer[k] = dearer[k] + other.dearer[k];
+            }
+            return sum;
+        }
+    }
+
+    /**
+     * 先按不改地形搜的那一遍怎么收场。它到了({@link #answered}),整份结论就是它的:路线不动一格。它没到,整份结论是按原规格
+     * 再搜的那一遍的,{@link SearchResult#expanded} 与 {@link SearchResult#checks} 是两遍合计——这一趟想了多少,两遍都算。
+     *
+     * @param stop     那一遍为什么停
+     * @param expanded 那一遍展开了几个节点
+     */
+    public record Unchanged(Stop stop, int expanded) {
+
+        /** 不改地形就到了这次搜索要去的地方(目标,或这一段的终点)。 */
+        public boolean answered() {
+            return stop == Stop.ARRIVED || stop == Stop.SEGMENT;
+        }
     }
 
     public SearchResult {
         raised = raised == null ? Long2DoubleMaps.EMPTY_MAP : raised;
+    }
+
+    /** 单独一次搜索的结论。 */
+    public SearchResult(Stop stop, Route route, int expanded, boolean breathless, double startEstimate,
+                        Long2DoubleMap raised, Blocking blocking, Checks checks) {
+        this(stop, route, expanded, breathless, startEstimate, raised, blocking, checks, null);
+    }
+
+    /** 同一份结论,记上它前面先按不改地形搜过的那一遍:那一遍展开的节点与精确判断的账并进合计。 */
+    SearchResult afterUnchanged(SearchResult first) {
+        return new SearchResult(stop, route, expanded + first.expanded, breathless, startEstimate, raised, blocking,
+                checks.plus(first.checks), new Unchanged(first.stop, first.expanded));
+    }
+
+    /** 同一份结论,记上它自己就是先按不改地形搜的那一遍。 */
+    SearchResult asUnchanged() {
+        return new SearchResult(stop, route, expanded, breathless, startEstimate, raised, blocking, checks,
+                new Unchanged(stop, expanded));
     }
 
     /** 到了目标。 */

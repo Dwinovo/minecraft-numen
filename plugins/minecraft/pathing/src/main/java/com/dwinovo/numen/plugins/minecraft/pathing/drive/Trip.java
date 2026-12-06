@@ -383,9 +383,9 @@ public final class Trip {
                 : " the step toward the goal from the nearest point was rejected: " + PathLog.blocking(result.blocking());
         String what = route == null ? "no route"
                 : (result.arrived() ? "to the goal " : result.reached() ? "to this segment's end " : "toward the frontier ") + PathLog.route(route);
-        PathLog.info("{} search {} {} to {} {} expanded {} deadline {} took {} ({}) queued {} stop {} {}{}", who, purpose.label,
+        PathLog.info("{} search {} {} to {} {} expanded {}{} deadline {} took {} ({}) queued {} stop {} {}{}", who, purpose.label,
                 PathLog.pos(search.start()), search.goal(), PathLog.spec(search.model().spec()), result.expanded(),
-                search.deadline() == Deadline.NONE ? "-" : PathLog.ms(search.deadline().nanos()),
+                PathLog.unchanged(result.unchanged()), search.deadline() == Deadline.NONE ? "-" : PathLog.ms(search.deadline().nanos()),
                 PathLog.ms(done.ranNanos()), PathLog.load(done, result.expanded()), PathLog.ms(done.queuedNanos()), result.stop(),
                 what, result.raised().isEmpty() ? why : " raised the estimate of " + result.raised().size() + " cell(s)" + why);
         if (route != null && PathLog.debugging()) {

@@ -89,9 +89,12 @@ public final class Searches {
         return pool;
     }
 
-    /** 派发一次搜索,排在 {@code urgency} 那一级。 */
+    /**
+     * 派发一次搜索,排在 {@code urgency} 那一级。规格许改地形的,先按不改地形搜、没到才按原规格搜({@link ChangesLast}):
+     * 走路的每一趟与只搜不走的规划都从这里派,这条次序只写在这一处。
+     */
     public static Pending<SearchResult> submit(Search search, Urgency urgency) {
-        return dispatch(cancelled -> AStar.run(search, cancelled), urgency);
+        return dispatch(cancelled -> ChangesLast.run(search, cancelled), urgency);
     }
 
     /** 一件由搜索组成的活:在工作线程上跑,{@code cancelled} 答是就尽快收手。 */

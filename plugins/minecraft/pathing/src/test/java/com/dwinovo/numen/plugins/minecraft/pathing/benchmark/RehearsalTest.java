@@ -159,7 +159,7 @@ class RehearsalTest {
             }
 
             @Override
-            public long nanos() {
+            public long take() {
                 return delay * 50_000_000L;
             }
         };
