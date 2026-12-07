@@ -539,7 +539,12 @@ public final class Companions {
             list.add(new CompanionListPayload.Entry(row.uuid(), row.name(),
                     body != null && body.isCreative(), reg.find(row.uuid()).removedFor()));
         }
-        NumenNetwork.sendToPlayer(owner, new CompanionListPayload(reg.worldId(), list));
+        // 公共模式:名册里也带上那位公共 AI,R 轮盘 / N / Y 都能选到她
+        var payload = new CompanionListPayload(reg.worldId(), list);
+        if (com.dwinovo.numen.api.brain.ModelServices.of(server).settings().publicMode()) {
+            payload = (CompanionListPayload) com.dwinovo.numen.api.publicbot.PublicPanel.withBot(owner, payload);
+        }
+        NumenNetwork.sendToPlayer(owner, payload);
     }
 
     /**

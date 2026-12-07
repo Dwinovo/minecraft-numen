@@ -43,6 +43,10 @@ public record RequestStatePayload(UUID uuid) implements CustomPacketPayload {
 
     /** Server main thread. */
     public static void handle(RequestStatePayload p, ServerPlayer player) {
+        if (com.dwinovo.numen.api.brain.ModelServices.of(player.level().getServer()).settings().publicMode()
+                && com.dwinovo.numen.api.publicbot.PublicPanel.state(player, p.uuid())) {
+            return;
+        }
         NumenPlayer numen = NumenPlayer.findByUuid(player.level().getServer(), p.uuid());
         if (numen == null || !numen.isOwnedByPlayer(player.getUUID())) {
             NumenNetwork.sendToPlayer(player, absent(p.uuid()));

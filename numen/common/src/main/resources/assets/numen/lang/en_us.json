@@ -34,5 +34,9 @@
   "numen.activity.click_ahead_right": "Using the item ahead",
   "numen.activity.click_entity_left": "Hitting %s",
   "numen.activity.click_entity_right": "Using %s",
-  "numen.notice.public_only": "This server has one shared AI: talk to it in public chat, or right-click it to open its inventory."
+  "numen.notice.public_only": "This server has one shared AI: talk to it in public chat, or right-click it to open its inventory.",
+  "numen.notice.public_stop_by_command": "The panel button cannot stop the shared AI; an admin can use /zbot stop",
+  "numen.notice.public_too_fast": "Too fast — wait a moment before the next message",
+  "numen.notice.public_absent": "The shared AI is not in the world right now",
+  "numen.public.panel_echo": "[panel] <%s> @%s %s"
 }

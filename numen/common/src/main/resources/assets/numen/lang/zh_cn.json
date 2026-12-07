@@ -34,5 +34,9 @@
   "numen.activity.click_ahead_right": "朝前使用",
   "numen.activity.click_entity_left": "打 %s",
   "numen.activity.click_entity_right": "对 %s 使用",
-  "numen.notice.public_only": "本服只有一位公共 AI,直接在公屏说话就能和它互动;右键它可以打开背包。"
+  "numen.notice.public_only": "本服只有一位公共 AI,直接在公屏说话就能和它互动;右键它可以打开背包。",
+  "numen.notice.public_stop_by_command": "面板按钮停不了公共 AI,请让管理员用 /zbot stop",
+  "numen.notice.public_too_fast": "说得太快了,稍等一下再发",
+  "numen.notice.public_absent": "公共 AI 现在不在世界里",
+  "numen.public.panel_echo": "[面板] <%s> @%s %s"
 }

@@ -67,6 +67,9 @@ public final class Replies {
      * 没有先报过对得上的版本就什么也不做。
      */
     public static void ready(ServerPlayer player, java.util.Set<String> provided) {
+        if (publicMode(player.level().getServer())) {
+            com.dwinovo.numen.api.publicbot.PublicPanel.sendSnapshot(player.level().getServer(), player);
+        }
         if (!Presence.ready(player.getUUID(), provided)) {
             return;
         }
@@ -96,6 +99,10 @@ public final class Replies {
 
     /** 一页历史:算好之后(在她们的写车道上,排在已交的写后面)发给他。 */
     public static void history(ServerPlayer player, long requestId, String conversation, String cursor, int limit) {
+        if (publicMode(player.level().getServer())
+                && com.dwinovo.numen.api.publicbot.PublicPanel.history(player, requestId, conversation, cursor, limit)) {
+            return;
+        }
         MinecraftServer server = player.level().getServer();
         Conversations rooms = Conversations.of(server, player.getUUID());
         Conversation conv = rooms.find(conversation);
@@ -200,8 +207,17 @@ public final class Replies {
         }
     }
 
+    /** 公共模式开着没有。 */
+    private static boolean publicMode(MinecraftServer server) {
+        return ModelServices.of(server).settings().publicMode();
+    }
+
     /** 这位主人那一头:他的客户端在不在、事件怎么推给他、她的话怎么交到他手里。 */
     public static CompanionLoops.Link link(MinecraftServer server, UUID owner) {
+        // 公共模式:她没有主人,推送改发所有装了客户端的玩家
+        if (com.dwinovo.numen.api.publicbot.PublicOwner.is(owner) && publicMode(server)) {
+            return com.dwinovo.numen.api.publicbot.PublicPanel.broadcastLink(server);
+        }
         return new CompanionLoops.Link() {
             @Override
             public boolean hasClient() {

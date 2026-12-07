@@ -87,7 +87,15 @@ public final class OwnerInputs {
      * 办一条,并把结果交代清楚:没办成的写进日志,会话变了的把新列表推回去(切进会话的聊天补全也跟着换)。客户端的信箱、
      * 聊天里的 {@code /msg} 与会话指令都走这一处。
      */
+    /** 公共模式开着没有。 */
+    private static boolean publicMode(MinecraftServer server) {
+        return ModelServices.of(server).settings().publicMode();
+    }
+
     public static Applied handle(MinecraftServer server, UUID owner, OwnerInput input, Venue venue) {
+        if (publicMode(server) && com.dwinovo.numen.api.publicbot.PublicPanel.route(server, owner, input)) {
+            return new Applied(null, false);
+        }
         Applied applied = apply(server, owner, input, venue);
         if (applied.problem() != null) {
             Constants.LOG.info("[numen-net] {} 的 {} 没办成: {}", owner, input.getClass().getSimpleName(),
