@@ -35,6 +35,10 @@ public class NumenMod implements ModInitializer {
                 (message, sender, params) -> !com.dwinovo.numen.api.brain.ChatRoutes.take(sender,
                         message.signedContent()));
 
+        // 公共模式:右键那位公共 AI 打开她的背包(6 行箱子界面,装了本模组的客户端换成自绘界面)
+        net.fabricmc.fabric.api.event.player.UseEntityCallback.EVENT.register(
+                (player, level, hand, entity, hit) -> com.dwinovo.numen.api.publicbot.BotInventory.onUse(player, level, hand, entity));
+
         // 公共模式:公屏上的话以 public_chat 事件交给那位公共 AI
         net.fabricmc.fabric.api.message.v1.ServerMessageEvents.CHAT_MESSAGE.register(
                 (message, sender, params) -> com.dwinovo.numen.api.publicbot.PublicChat.onChat(message, sender));
