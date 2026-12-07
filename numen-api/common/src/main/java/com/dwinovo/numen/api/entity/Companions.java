@@ -114,6 +114,13 @@ public final class Companions {
      */
     public static boolean summonFor(ServerPlayer owner, String name, SummonSetup setup, Consumer<Summoned> then) {
         MinecraftServer server = owner.level().getServer();
+        // 公共模式:全服只有一位公共 AI,个人同伴只有管理员还能召唤
+        if (com.dwinovo.numen.api.brain.ModelServices.of(server).settings().publicMode()
+                && !com.dwinovo.numen.api.platform.Services.permissions().isGameMaster(owner.createCommandSourceStack())) {
+            then.accept(new Summoned(null, net.minecraft.network.chat.Component.translatable(
+                    com.dwinovo.numen.api.data.ModLanguageData.Keys.NOTICE_PUBLIC_ONLY)));
+            return false;
+        }
         if (!MojangSkins.validName(name)) {
             then.accept(new Summoned(null, net.minecraft.network.chat.Component.translatable(
                     com.dwinovo.numen.api.data.ModLanguageData.Keys.NOTICE_NAME_INVALID)));
