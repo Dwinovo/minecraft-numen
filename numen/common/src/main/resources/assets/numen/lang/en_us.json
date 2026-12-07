@@ -46,8 +46,19 @@
   "numen.notice.public_off": "Public mode is off on this server",
   "numen.notice.public_none": "No shared AI yet; an admin can run /zbot setup",
   "numen.notice.public_away": "%s: not in the world",
-  "numen.notice.public_here": "%s: in the world",
+  "numen.notice.public_here": "%s: %s",
   "numen.notice.public_stopped": "Stopped the shared AI",
   "numen.notice.public_removed": "Shared AI removed; /zbot setup creates a new one",
-  "numen.notice.public_asked": "Handed to the shared AI"
+  "numen.notice.public_asked": "Handed to the shared AI",
+  "numen.public.status.away": "not in the world",
+  "numen.public.status.dead": "dead, waiting to respawn",
+  "numen.public.status.no_brain": "her brain is not up yet",
+  "numen.public.status.blocked": "cannot reach the model, paused",
+  "numen.public.status.failed": "last turn failed, waiting for a message",
+  "numen.public.status.script": "running a script",
+  "numen.public.status.thinking": "thinking",
+  "numen.public.status.thinking_after": "thinking (just did: %s)",
+  "numen.public.status.compact": "tidying her memory",
+  "numen.public.status.task": "running a task",
+  "numen.public.status.idle": "idle"
 }

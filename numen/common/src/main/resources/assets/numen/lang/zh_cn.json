@@ -46,8 +46,19 @@
   "numen.notice.public_off": "本服没有开公共模式",
   "numen.notice.public_none": "还没有公共 AI,管理员可用 /zbot setup 创建",
   "numen.notice.public_away": "%s:不在世界里",
-  "numen.notice.public_here": "%s:在世界里",
+  "numen.notice.public_here": "%s:%s",
   "numen.notice.public_stopped": "已让公共 AI 停下",
   "numen.notice.public_removed": "公共 AI 已删除,/zbot setup 会建一个新的",
-  "numen.notice.public_asked": "已交给她"
+  "numen.notice.public_asked": "已交给她",
+  "numen.public.status.away": "不在世界里",
+  "numen.public.status.dead": "死了,等待重生",
+  "numen.public.status.no_brain": "大脑还没启动",
+  "numen.public.status.blocked": "连不上模型,暂停中",
+  "numen.public.status.failed": "上一轮出错,等新消息",
+  "numen.public.status.script": "执行脚本中",
+  "numen.public.status.thinking": "思考中",
+  "numen.public.status.thinking_after": "思考下一步(刚才:%s)",
+  "numen.public.status.compact": "整理记忆中",
+  "numen.public.status.task": "执行任务中",
+  "numen.public.status.idle": "空闲"
 }

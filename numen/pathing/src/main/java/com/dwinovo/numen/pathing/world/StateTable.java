@@ -26,6 +26,12 @@ final class StateTable<T> {
         this.compute = compute;
     }
 
+    /** 口径改了(比如耕地算不算易碎):已缓存的答案全部作废。 */
+    void clear() {
+        all.clear();
+        java.util.Arrays.fill(slots, null);
+    }
+
     @SuppressWarnings("unchecked")
     T of(BlockState state) {
         int slot = System.identityHashCode(state) & (SLOTS - 1);

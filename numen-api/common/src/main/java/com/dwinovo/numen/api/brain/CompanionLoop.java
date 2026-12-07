@@ -128,6 +128,11 @@ public final class CompanionLoop {
     private final Compactor compactor;
     private final GoalSteward goals;
     private final AgentLoop loop;
+
+    /** 她的大脑(循环)。状态查询、停止这类"看她此刻在做什么"的事从这里进去。 */
+    public AgentLoop loop() {
+        return loop;
+    }
     private final JsonDoc goalDoc;
     private final JsonDoc bindingDoc;
     private final OwnerSchedules schedules;

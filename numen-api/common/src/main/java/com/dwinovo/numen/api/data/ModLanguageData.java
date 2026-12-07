@@ -504,6 +504,17 @@ public final class ModLanguageData {
         public static final String NOTICE_SUMMON_LIMIT    = "numen.notice.summon_limit";
         /** 公共模式:本服只有一位公共 AI,不接个人同伴。 */
         public static final String NOTICE_PUBLIC_ONLY     = "numen.notice.public_only";
+        public static final String PUBLIC_STATUS_AWAY = "numen.public.status.away";
+        public static final String PUBLIC_STATUS_DEAD = "numen.public.status.dead";
+        public static final String PUBLIC_STATUS_NO_BRAIN = "numen.public.status.no_brain";
+        public static final String PUBLIC_STATUS_BLOCKED = "numen.public.status.blocked";
+        public static final String PUBLIC_STATUS_FAILED = "numen.public.status.failed";
+        public static final String PUBLIC_STATUS_SCRIPT = "numen.public.status.script";
+        public static final String PUBLIC_STATUS_THINKING = "numen.public.status.thinking";
+        public static final String PUBLIC_STATUS_THINKING_AFTER = "numen.public.status.thinking_after";
+        public static final String PUBLIC_STATUS_COMPACT = "numen.public.status.compact";
+        public static final String PUBLIC_STATUS_TASK = "numen.public.status.task";
+        public static final String PUBLIC_STATUS_IDLE = "numen.public.status.idle";
         public static final String NOTICE_PUBLIC_OFF = "numen.notice.public_off";
         public static final String NOTICE_PUBLIC_NONE = "numen.notice.public_none";
         public static final String NOTICE_PUBLIC_AWAY = "numen.notice.public_away";

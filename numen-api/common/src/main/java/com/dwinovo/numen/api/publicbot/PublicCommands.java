@@ -72,7 +72,8 @@ public final class PublicCommands {
             return 1;
         }
         src.sendSuccess(() -> Component.translatable(
-                com.dwinovo.numen.api.data.ModLanguageData.Keys.NOTICE_PUBLIC_HERE, name), false);
+                com.dwinovo.numen.api.data.ModLanguageData.Keys.NOTICE_PUBLIC_HERE, name,
+                PublicStatus.describe(server)), false);
         return 1;
     }
 

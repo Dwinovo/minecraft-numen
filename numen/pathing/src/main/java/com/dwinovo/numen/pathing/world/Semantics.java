@@ -76,6 +76,17 @@ public final class Semantics {
     /** 只由方块状态决定的那几种,按状态缓存成位掩码。流水与活板门梯子要看邻格,不在其中。 */
     private static final StateTable<Integer> STATE_KINDS = new StateTable<>(Semantics::stateKinds);
 
+    /** 耕地算不算易碎(踩了会踩坏田地)。缺省算;允许踩坏的用法关掉它。 */
+    private static volatile boolean farmlandFragile = true;
+
+    /** 改耕地口径。改了就清掉按状态缓存的答案。 */
+    public static void farmlandFragile(boolean fragile) {
+        if (farmlandFragile != fragile) {
+            farmlandFragile = fragile;
+            STATE_KINDS.clear();
+        }
+    }
+
     private Semantics() {}
 
     /** 这一格是不是某一种。 */
@@ -164,7 +175,7 @@ public final class Semantics {
         if (block instanceof BasePressurePlateBlock || block instanceof TripWireBlock) {
             bits |= bit(Kind.TRIGGER);
         }
-        if (block instanceof FarmlandBlock || block instanceof TurtleEggBlock) {
+        if ((farmlandFragile && block instanceof FarmlandBlock) || block instanceof TurtleEggBlock) {
             bits |= bit(Kind.FRAGILE);
         }
         return bits;

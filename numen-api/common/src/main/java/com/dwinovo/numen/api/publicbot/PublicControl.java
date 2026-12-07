@@ -76,6 +76,10 @@ public final class PublicControl {
                 return;
             }
             loop.subscribe(event -> {
+                if (event instanceof LoopEvent.ToolStarted started) {
+                    PublicStatus.onToolStarted(started.call());
+                    return;
+                }
                 if (event instanceof LoopEvent.AssistantMessage message) {
                     String said = message.turn().content() == null ? "" : message.turn().content().strip();
                     if (!said.isEmpty()) {
