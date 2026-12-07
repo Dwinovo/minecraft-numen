@@ -15,6 +15,7 @@ import com.google.gson.JsonObject;
  *   <li>{@code hardRules}:硬规则(别人的东西碰不得)开不开,缺省开。单机就是你自己,想关就关;</li>
  *   <li>{@code unknownAsOther}:说不清是谁的方块按别人的算。专用服务器缺省是:多人服上说不清的多半是别人装模组前盖的,
  *       让主人答应就等于让想搞破坏的主人一键拆别人的房子;单机与局域网缺省否,照旧问主人。</li>
+ *   <li>{@code farmlandWalkable}:她的寻路能不能踩耕地(缺省不能,踩了会踩坏田地)。</li>
  *   <li>{@code publicMode}:公共模式——服务器上只有一位所有人共用的公共 AI,她挂着虚拟主人
  *       ({@link com.dwinovo.numen.api.publicbot.PublicOwner}),没有真人主人,也不会有人召唤个人同伴。缺省关。</li>
  * </ul>
@@ -30,6 +31,7 @@ public final class ServerSettings {
     private volatile boolean hardRules;
     private volatile boolean unknownAsOther;
     private volatile boolean publicMode;
+    private volatile boolean farmlandWalkable;
 
     /** @param dedicated 是不是专用服务器:有的设置缺省值随它而不同 */
     public ServerSettings(Home server, boolean dedicated) {
@@ -45,6 +47,7 @@ public final class ServerSettings {
         hardRules = true;
         unknownAsOther = dedicated;
         publicMode = false;
+        farmlandWalkable = false;
         try {
             JsonObject root = doc.read().orElse(null);
             if (root == null) {
@@ -66,6 +69,9 @@ public final class ServerSettings {
             if (root.get("publicMode") instanceof com.google.gson.JsonPrimitive pub && pub.isBoolean()) {
                 publicMode = pub.getAsBoolean();
             }
+            if (root.get("farmlandWalkable") instanceof com.google.gson.JsonPrimitive farm && farm.isBoolean()) {
+                farmlandWalkable = farm.getAsBoolean();
+            }
         } catch (RuntimeException unreadable) {
             Constants.LOG.warn("[numen-server] {} 读不了,用缺省设置: {}", doc.file(), unreadable.toString());
         }
@@ -79,6 +85,11 @@ public final class ServerSettings {
     /** 公共模式开着没有:整个服务器只有一位所有人共用的公共 AI。 */
     public boolean publicMode() {
         return publicMode;
+    }
+
+    /** 她的寻路能不能踩耕地。 */
+    public boolean farmlandWalkable() {
+        return farmlandWalkable;
     }
 
     /** 每位玩家最多召唤几只同伴;0 = 不限。 */
@@ -116,6 +127,7 @@ public final class ServerSettings {
         root.addProperty("hardRules", hardRules);
         root.addProperty("unknownAsOther", unknownAsOther);
         root.addProperty("publicMode", publicMode);
+        root.addProperty("farmlandWalkable", farmlandWalkable);
         return root;
     }
 }

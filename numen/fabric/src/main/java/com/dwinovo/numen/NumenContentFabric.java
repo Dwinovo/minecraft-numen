@@ -17,6 +17,10 @@ public class NumenContentFabric implements ModInitializer {
     @Override
     public void onInitialize() {
         boolean installed = NumenContent.init();
+
+        // 寻路的口径由引擎按服主设置下发(引擎不引用寻路,见 PathingPolicy)
+        com.dwinovo.numen.api.platform.PathingPolicy.farmlandFragile =
+                com.dwinovo.numen.pathing.world.Semantics::farmlandFragile;
         if (installed) {
             NumenContent.registerNetwork();
         }

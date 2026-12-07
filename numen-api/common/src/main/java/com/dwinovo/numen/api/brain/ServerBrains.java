@@ -70,6 +70,7 @@ public final class ServerBrains {
         if (services.settings().publicMode()) {
             OwnerPresence.standIn(com.dwinovo.numen.api.publicbot.PublicOwner.UUID);
         }
+        com.dwinovo.numen.api.platform.PathingPolicy.farmlandFragile.accept(!services.settings().farmlandWalkable());
         migrateSkins(server, homes, registry, skins);   // 要在她们的大脑读绑定之前:绑定里的皮肤从旧条目名换成缓存的引用
         ServerSkins.start(server, skins);
         McpClients.start(server);

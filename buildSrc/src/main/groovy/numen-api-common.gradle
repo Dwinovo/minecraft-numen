@@ -185,6 +185,7 @@ tasks.register('apiJar', Jar) {
     include 'com/dwinovo/numen/api/agent/skill/SkillInfo*.class'
     include 'com/dwinovo/numen/api/platform/Services*.class'          // cross-loader SPI locator
     include 'com/dwinovo/numen/api/platform/ServerLifecycle*.class'   // 世界作用域的状态在关服时作废:持有者自己在静态块里报到
+    include 'com/dwinovo/numen/api/platform/PathingPolicy*.class'      // 引擎按服主设置下发给寻路的口径(引擎不引用寻路)
     include 'com/dwinovo/numen/api/platform/services/**'              // (block caps for storage inspection)
     // Loom 只给"认得出是 mod"的 jar 做重映射,判据就是 fabric.mod.json。瘦 jar 不带
     // 它,消费者的 modCompileOnly 会原样透传:jar 里是 intermediary、消费者环境里是
