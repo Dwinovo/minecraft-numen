@@ -4,7 +4,6 @@ import com.dwinovo.numen.api.entity.NumenPlayer;
 import com.dwinovo.numen.api.event.NumenEvents;
 import com.dwinovo.numen.api.sdk.EntityLabel;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.PlayerChatMessage;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 
@@ -38,14 +37,14 @@ public final class PublicChat {
     }
 
     /** 公屏上的一句话。 */
-    public static void onChat(PlayerChatMessage message, ServerPlayer sender) {
-        if (sender == null || sender instanceof NumenPlayer) {
+    public static void onChat(ServerPlayer sender, String text) {
+        if (sender == null || sender instanceof NumenPlayer || text == null) {
             return;
         }
         if (cooled(sender.getUUID())) {
             return;
         }
-        deliver(sender.level().getServer(), sender, sender.getGameProfile().name(), message.signedContent(), false);
+        deliver(sender.level().getServer(), sender, sender.getGameProfile().name(), text, false);
     }
 
     /** 面板(N/Y)里对她打的字:按点名处理,并在公屏回显,让别人知道她在回答谁。 */

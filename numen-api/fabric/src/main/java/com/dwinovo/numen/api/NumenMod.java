@@ -41,7 +41,7 @@ public class NumenMod implements ModInitializer {
 
         // 公共模式:公屏上的话以 public_chat 事件交给那位公共 AI
         net.fabricmc.fabric.api.message.v1.ServerMessageEvents.CHAT_MESSAGE.register(
-                (message, sender, params) -> com.dwinovo.numen.api.publicbot.PublicChat.onChat(message, sender));
+                (message, sender, params) -> com.dwinovo.numen.api.publicbot.PublicChat.onChat(sender, message.signedContent()));
 
         net.fabricmc.fabric.api.entity.event.v1.ServerEntityLevelChangeEvents.AFTER_PLAYER_CHANGE_LEVEL.register(
                 (player, origin, destination) -> PlayerSessions.changedDimension(player));

@@ -41,6 +41,8 @@ public class NumenMod {
         NeoForge.EVENT_BUS.addListener(NumenMod::onPlayerChangedDimension);
         // 聊天栏切进了会话的玩家,他打的字进会话、不广播到公屏(见 ChatRoutes)
         NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.ServerChatEvent e) -> {
+            // 公共模式:公屏上的话以 public_chat 事件交给那位公共 AI
+            com.dwinovo.numen.api.publicbot.PublicChat.onChat(e.getPlayer(), e.getRawText());
             if (com.dwinovo.numen.api.brain.ChatRoutes.take(e.getPlayer(), e.getRawText())) {
                 e.setCanceled(true);
             }
