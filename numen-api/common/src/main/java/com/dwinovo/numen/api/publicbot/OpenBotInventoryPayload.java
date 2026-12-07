@@ -19,6 +19,11 @@ public record OpenBotInventoryPayload(int entityId, String title) implements Cus
 	);
 	public static final OpenBotInventoryPayload CANCEL = new OpenBotInventoryPayload(-1, "");
 
+	/** 客户端收到:记下"下一个箱子界面是她的背包"。 */
+	public static void handle(OpenBotInventoryPayload p) {
+		com.dwinovo.numen.api.network.ClientPayloadSink.botInventory.accept(p);
+	}
+
 	@Override
 	public Type<? extends CustomPacketPayload> type() {
 		return TYPE;

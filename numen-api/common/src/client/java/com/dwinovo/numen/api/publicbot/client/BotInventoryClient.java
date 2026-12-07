@@ -25,7 +25,7 @@ public final class BotInventoryClient {
 	private BotInventoryClient() {
 	}
 
-	static void expect(OpenBotInventoryPayload payload, Minecraft mc) {
+	public static void expect(OpenBotInventoryPayload payload, Minecraft mc) {
 		if (payload.entityId() < 0) {
 			pendingEntity = -1;
 			return;

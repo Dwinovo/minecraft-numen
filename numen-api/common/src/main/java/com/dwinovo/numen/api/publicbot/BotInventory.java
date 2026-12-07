@@ -90,8 +90,7 @@ public final class BotInventory implements Container {
 	public static void open(ServerPlayer viewer, NumenPlayer bot) {
 		BotInventory view = new BotInventory(bot);
 		String title = bot.getName().getString() + " 的背包";
-		// 自绘界面还没搬完:先一律用原版 6 行箱子界面(装了本模组的客户端也是箱子)
-		boolean custom = false;
+		boolean custom = com.dwinovo.numen.api.brain.Presence.hasClient(viewer.getUUID());
 		if (custom) {
 			// 先告诉客户端“下一个箱子界面是 bot 背包”，客户端换成自绘界面
 			NumenNetwork.sendToPlayer(viewer, new OpenBotInventoryPayload(bot.getId(), title));

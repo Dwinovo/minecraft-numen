@@ -241,6 +241,9 @@ public final class NumenNetwork {
         toServer(com.dwinovo.numen.api.network.payload.OwnerInputPayload.TYPE,
                 com.dwinovo.numen.api.network.payload.OwnerInputPayload.STREAM_CODEC,
                 com.dwinovo.numen.api.network.payload.OwnerInputPayload::handle, Execution.NETWORK);
+        toClient(com.dwinovo.numen.api.publicbot.OpenBotInventoryPayload.TYPE,
+                com.dwinovo.numen.api.publicbot.OpenBotInventoryPayload.CODEC,
+                com.dwinovo.numen.api.publicbot.OpenBotInventoryPayload::handle);
         toClient(com.dwinovo.numen.api.network.payload.FeedPayload.TYPE,
                 com.dwinovo.numen.api.network.payload.FeedPayload.STREAM_CODEC,
                 com.dwinovo.numen.api.network.payload.FeedPayload::handle);

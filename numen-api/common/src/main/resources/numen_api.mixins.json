@@ -17,7 +17,8 @@
     "ToastManagerAccessor",
     "MixinKeyboardInput",
     "MixinGuiGraphics",
-    "MixinLivingEntityRenderer"
+    "MixinLivingEntityRenderer",
+    "MenuScreensMixin"
   ],
   "server": [],
   "injectors": {
