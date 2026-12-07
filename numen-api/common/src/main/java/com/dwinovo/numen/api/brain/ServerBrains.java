@@ -65,7 +65,11 @@ public final class ServerBrains {
         SkillRegistry.init(companion -> hub.library(SkillRegistry.KIND, ownerOf(registry, companion)));
         // 目标模组只在客户端的联动,按主人的客户端提供什么显示给她的名字空间:同伴到主人的对应在这里接上
         com.dwinovo.numen.api.plugin.ClientMods.bindOwners(companion -> ownerOrNull(registry, companion));
-        ModelServices.start(server);
+        ModelServices services = ModelServices.start(server);
+        // 公共模式:虚拟主人一直算在场,她不需要真人主人在线
+        if (services.settings().publicMode()) {
+            OwnerPresence.standIn(com.dwinovo.numen.api.publicbot.PublicOwner.UUID);
+        }
         migrateSkins(server, homes, registry, skins);   // 要在她们的大脑读绑定之前:绑定里的皮肤从旧条目名换成缓存的引用
         ServerSkins.start(server, skins);
         McpClients.start(server);

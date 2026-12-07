@@ -22,12 +22,28 @@ import java.util.UUID;
  */
 public final class OwnerPresence {
 
+    /**
+     * 代为在场的主人:没有真人,却一直算在场。公共模式把它的虚拟主人登记在这里
+     * ({@link com.dwinovo.numen.api.publicbot.PublicOwner})。
+     */
+    private static final java.util.Set<UUID> STANDING_IN = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
     private OwnerPresence() {}
+
+    /** 让这位主人一直算在场(公共模式的虚拟主人)。服务器起来时登记。 */
+    public static void standIn(UUID owner) {
+        STANDING_IN.add(owner);
+    }
+
+    /** 取消代为在场(公共模式关掉、换一位虚拟主人时)。 */
+    public static void dropStandIn(UUID owner) {
+        STANDING_IN.remove(owner);
+    }
 
     /** 主人此刻在不在。 */
     public static boolean present(MinecraftServer server, UUID owner) {
-        return server.getPlayerList().getPlayer(owner) != null || McpMode.instance().brainConnected(owner)
-                || Visits.visiting(owner);
+        return STANDING_IN.contains(owner) || server.getPlayerList().getPlayer(owner) != null
+                || McpMode.instance().brainConnected(owner) || Visits.visiting(owner);
     }
 
     /**
