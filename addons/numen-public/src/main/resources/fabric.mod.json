@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "id": "numen_public",
+  "version": "${version}",
+  "name": "Numen Public",
+  "description": "Turns Numen into a single shared AI player that everyone can talk to in public chat. Install on the server; optionally install on clients for the full bot inventory screen (armor, offhand, main hand).",
+  "authors": ["laopi"],
+  "license": "LGPL-3.0-only",
+  "environment": "*",
+  "entrypoints": {
+    "main": ["com.laopi.numenpublic.NumenPublicCommon"],
+    "server": ["com.laopi.numenpublic.NumenPublic"],
+    "client": ["com.laopi.numenpublic.client.NumenPublicClient"]
+  },
+  "mixins": ["numen_public.mixins.json"],
+  "depends": {
+    "fabricloader": ">=0.20.1",
+    "minecraft": "~26.3",
+    "java": ">=25",
+    "fabric-api": "*"
+  },
+  "suggests": {
+    "numen": "0.1.5"
+  },
+  "breaks": {
+    "numen": ["<0.1.5", ">0.1.5"]
+  }
+}

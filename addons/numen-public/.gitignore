@@ -1,0 +1,10 @@
+.gradle/
+build/
+run/
+out/
+*.iml
+.idea/
+
+# macOS 元数据
+._*
+.DS_Store
