@@ -213,6 +213,7 @@ public final class NumenCommands {
         graft(dispatcher, com.dwinovo.numen.api.brain.ConversationCommands.chat());
         graft(dispatcher, com.dwinovo.numen.api.mcp.server.TokenCommands.node());
         graft(dispatcher, com.dwinovo.numen.api.brain.BindingCommands.node());
+        com.dwinovo.numen.api.publicbot.PublicCommands.graft(dispatcher);
         graft(dispatcher, com.dwinovo.numen.api.brain.KeyCommand.node());
         graft(dispatcher, Commands.literal("drive").requires(source -> com.dwinovo.numen.api.platform.Services.permissions().isGameMaster(source))
                 .then(Commands.argument("companion", StringArgumentType.string())

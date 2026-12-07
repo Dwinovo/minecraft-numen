@@ -38,5 +38,16 @@
   "numen.notice.public_stop_by_command": "The panel button cannot stop the shared AI; an admin can use /zbot stop",
   "numen.notice.public_too_fast": "Too fast — wait a moment before the next message",
   "numen.notice.public_absent": "The shared AI is not in the world right now",
-  "numen.public.panel_echo": "[panel] <%s> @%s %s"
+  "numen.public.panel_echo": "[panel] <%s> @%s %s",
+  "numen.notice.public_setup_failed": "The shared AI did not arrive: %s",
+  "numen.notice.public_setup_done": "Shared AI %s is ready",
+  "numen.public.said": "<%s> %s",
+  "numen.notice.public_stopped_by_admin": "An admin stopped the shared AI",
+  "numen.notice.public_off": "Public mode is off on this server",
+  "numen.notice.public_none": "No shared AI yet; an admin can run /zbot setup",
+  "numen.notice.public_away": "%s: not in the world",
+  "numen.notice.public_here": "%s: in the world",
+  "numen.notice.public_stopped": "Stopped the shared AI",
+  "numen.notice.public_removed": "Shared AI removed; /zbot setup creates a new one",
+  "numen.notice.public_asked": "Handed to the shared AI"
 }

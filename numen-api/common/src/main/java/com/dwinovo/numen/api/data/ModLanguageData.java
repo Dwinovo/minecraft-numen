@@ -504,6 +504,17 @@ public final class ModLanguageData {
         public static final String NOTICE_SUMMON_LIMIT    = "numen.notice.summon_limit";
         /** 公共模式:本服只有一位公共 AI,不接个人同伴。 */
         public static final String NOTICE_PUBLIC_ONLY     = "numen.notice.public_only";
+        public static final String NOTICE_PUBLIC_OFF = "numen.notice.public_off";
+        public static final String NOTICE_PUBLIC_NONE = "numen.notice.public_none";
+        public static final String NOTICE_PUBLIC_AWAY = "numen.notice.public_away";
+        public static final String NOTICE_PUBLIC_HERE = "numen.notice.public_here";
+        public static final String NOTICE_PUBLIC_STOPPED = "numen.notice.public_stopped";
+        public static final String NOTICE_PUBLIC_REMOVED = "numen.notice.public_removed";
+        public static final String NOTICE_PUBLIC_ASKED = "numen.notice.public_asked";
+        public static final String NOTICE_PUBLIC_SETUP_FAILED = "numen.notice.public_setup_failed";
+        public static final String NOTICE_PUBLIC_SETUP_DONE = "numen.notice.public_setup_done";
+        public static final String PUBLIC_SAID = "numen.public.said";
+        public static final String NOTICE_PUBLIC_STOPPED_BY_ADMIN = "numen.notice.public_stopped_by_admin";
         public static final String NOTICE_PUBLIC_STOP_BY_COMMAND = "numen.notice.public_stop_by_command";
         public static final String NOTICE_PUBLIC_TOO_FAST = "numen.notice.public_too_fast";
         public static final String NOTICE_PUBLIC_ABSENT = "numen.notice.public_absent";

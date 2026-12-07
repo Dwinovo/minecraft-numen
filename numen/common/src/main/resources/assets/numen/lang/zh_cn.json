@@ -38,5 +38,16 @@
   "numen.notice.public_stop_by_command": "面板按钮停不了公共 AI,请让管理员用 /zbot stop",
   "numen.notice.public_too_fast": "说得太快了,稍等一下再发",
   "numen.notice.public_absent": "公共 AI 现在不在世界里",
-  "numen.public.panel_echo": "[面板] <%s> @%s %s"
+  "numen.public.panel_echo": "[面板] <%s> @%s %s",
+  "numen.notice.public_setup_failed": "公共 AI 没能出现:%s",
+  "numen.notice.public_setup_done": "公共 AI %s 已就位",
+  "numen.public.said": "<%s> %s",
+  "numen.notice.public_stopped_by_admin": "公共 AI 被管理员停下了",
+  "numen.notice.public_off": "本服没有开公共模式",
+  "numen.notice.public_none": "还没有公共 AI,管理员可用 /zbot setup 创建",
+  "numen.notice.public_away": "%s:不在世界里",
+  "numen.notice.public_here": "%s:在世界里",
+  "numen.notice.public_stopped": "已让公共 AI 停下",
+  "numen.notice.public_removed": "公共 AI 已删除,/zbot setup 会建一个新的",
+  "numen.notice.public_asked": "已交给她"
 }
