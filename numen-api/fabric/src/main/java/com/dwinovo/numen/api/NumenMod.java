@@ -25,12 +25,19 @@ public class NumenMod implements ModInitializer {
             }
         });
         net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents.DISCONNECT.register(
-                (handler, server) -> PlayerSessions.left(handler.getPlayer()));
+                (handler, server) -> {
+                    PlayerSessions.left(handler.getPlayer());
+                    com.dwinovo.numen.api.publicbot.PublicChat.forget(handler.getPlayer().getUUID());
+                });
 
         // 聊天栏切进了会话的玩家,他打的字进会话、不广播到公屏(见 ChatRoutes)
         net.fabricmc.fabric.api.message.v1.ServerMessageEvents.ALLOW_CHAT_MESSAGE.register(
                 (message, sender, params) -> !com.dwinovo.numen.api.brain.ChatRoutes.take(sender,
                         message.signedContent()));
+
+        // 公共模式:公屏上的话以 public_chat 事件交给那位公共 AI
+        net.fabricmc.fabric.api.message.v1.ServerMessageEvents.CHAT_MESSAGE.register(
+                (message, sender, params) -> com.dwinovo.numen.api.publicbot.PublicChat.onChat(message, sender));
 
         net.fabricmc.fabric.api.entity.event.v1.ServerEntityLevelChangeEvents.AFTER_PLAYER_CHANGE_LEVEL.register(
                 (player, origin, destination) -> PlayerSessions.changedDimension(player));
