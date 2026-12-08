@@ -105,7 +105,7 @@ public class InventoryGameTests {
                 new Vec3(spawn.getX() + 0.5, spawn.getY(), spawn.getZ() + 0.5));
         UUID uuid = first.getUUID();
         first.getInventory().add(new ItemStack(Items.DIAMOND));
-        var watcher = GameTestKit.presentVanillaPlayer(helper, null, "gametest_reskin_watcher", "en_us");
+        var watcher = GameTestKit.presentPlayer(helper, null, "gametest_reskin_watcher");
         ToolRun wait = lua(first, "return minecraft.time.wait(30)");
         GameTestKit.said(watcher);
 

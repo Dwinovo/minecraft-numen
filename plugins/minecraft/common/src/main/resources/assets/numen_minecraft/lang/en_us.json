@@ -1,7 +1,6 @@
 {
   "numen_minecraft.debug.path_on": "Path debug on: the routes companions are walking are drawn in the world",
   "numen_minecraft.debug.path_off": "Path debug off",
-  "numen_minecraft.debug.path_needs_client": "Path debug is drawn by the Numen client, and yours does not have it",
   "numen_minecraft.activity.dig_all": "Digging %1$s, %2$s dug",
   "numen_minecraft.activity.dig": "Digging %1$s %2$s/%3$s",
   "numen_minecraft.activity.move_at": "Walking to %s",

@@ -32,10 +32,10 @@ class WhisperTest extends Scenario {
     void a_strangers_private_message_is_only_overheard() throws Exception {
         HeadlessOwner owner = joinOwner("e2e_host_of_pet", "en_us");
         summon(owner, "Nao");
-        Bot stranger = join("e2e_stranger", "en_us");
+        HeadlessOwner stranger = joinOwner("e2e_stranger", "en_us");
         MODEL.whenHeard("psst", say("should not answer"));
 
-        stranger.command("msg Nao psst");
+        stranger.bot().command("msg Nao psst");
         Thread.sleep(2000);
 
         assertFalse(MODEL.wasToldAbout("psst"), "a stranger's whisper woke her");

@@ -675,40 +675,31 @@ public final class GameTestKit {
 
     /**
      * 一个真玩家,不是同伴:主人要在聊天栏里敲 {@code /numen} 的管理指令(权限、征询)时也用它。没有真客户端,装着我们的客户端的样子,
-     * 连接是 {@link OwnerLine}:她的世界事件照主人客户端那样交给在跑的程序,下行的模组载荷记下来({@link #received}),别的包丢掉。
-     * 它没有报到过({@code Presence}),要当"报到了的客户端"得自己调 {@code Replies.hello}。{@code companion} 非空时认他作主人。
-     * 用完经 {@link #leave} 离开。
+     * 连接是 {@link OwnerLine}:她的世界事件照主人客户端那样交给在跑的程序,下行的模组载荷({@link #received})、聊天({@link #said})
+     * 与聊天补全({@link #completions})记下来,别的包丢掉。它没有报到过({@code Presence}),要当"报到了的客户端"得自己调
+     * {@code Replies.hello}。{@code companion} 非空时认他作主人。用完经 {@link #leave} 离开。
      */
     static net.minecraft.server.level.ServerPlayer presentPlayer(GameTestHelper helper, NumenPlayer companion,
                                                                  String name) {
-        return join(helper, companion, name, true, "en_us");
+        return presentPlayer(helper, companion, name, "en_us");
+    }
+
+    /** 同 {@link #presentPlayer(GameTestHelper, NumenPlayer, String)},{@code language} 是他客户端报上来的语言。 */
+    static net.minecraft.server.level.ServerPlayer presentPlayer(GameTestHelper helper, NumenPlayer companion,
+                                                                 String name, String language) {
+        return join(helper, companion, UUID.randomUUID(), name, language);
     }
 
     /**
-     * 一个<b>没装我们的客户端</b>的玩家:原版客户端的样子——连接上没有我们的频道,下行的聊天({@link #said})与聊天补全
-     * ({@link #completions})记下来,{@code language} 是他客户端报上来的语言。{@code companion} 非空时认他作主人。
+     * 同 {@link #presentPlayer(GameTestHelper, NumenPlayer, String)},但指定这位玩家的 UUID:扮"同一位主人下线之后又上线"。
      * 用完经 {@link #leave} 离开。
      */
-    static net.minecraft.server.level.ServerPlayer presentVanillaPlayer(GameTestHelper helper, NumenPlayer companion,
-                                                                        String name, String language) {
-        return join(helper, companion, name, false, language);
-    }
-
-    /**
-     * 同上,但指定这位玩家的 UUID:扮"同一位主人下线之后又上线"。用完经 {@link #leave} 离开。
-     */
-    static net.minecraft.server.level.ServerPlayer presentVanillaPlayerAs(GameTestHelper helper, UUID id, String name,
-                                                                          String language) {
-        return join(helper, null, id, name, false, language);
-    }
-
-    private static net.minecraft.server.level.ServerPlayer join(GameTestHelper helper, NumenPlayer companion,
-                                                                String name, boolean installed, String language) {
-        return join(helper, companion, UUID.randomUUID(), name, installed, language);
+    static net.minecraft.server.level.ServerPlayer presentPlayerAs(GameTestHelper helper, UUID id, String name) {
+        return join(helper, null, id, name, "en_us");
     }
 
     private static net.minecraft.server.level.ServerPlayer join(GameTestHelper helper, NumenPlayer companion, UUID id,
-                                                                String name, boolean installed, String language) {
+                                                                String name, String language) {
         ServerLevel level = helper.getLevel();
         var server = level.getServer();
         com.mojang.authlib.GameProfile profile = new com.mojang.authlib.GameProfile(id, name);
@@ -717,13 +708,11 @@ public final class GameTestKit {
                 new net.minecraft.server.level.ClientInformation(language, info.viewDistance(), info.chatVisibility(),
                         info.chatColors(), info.modelCustomisation(), info.mainHand(), info.textFilteringEnabled(),
                         info.allowsListing()));
-        OwnerLine line = new OwnerLine(installed);
+        OwnerLine line = new OwnerLine(true);
         LINES.put(profile.getId(), line);
         server.getPlayerList().placeNewPlayer(line, player,
                 net.minecraft.server.network.CommonListenerCookie.createInitial(profile, false));
-        if (installed) {
-            com.dwinovo.numen.api.gametest.MockConnection.INSTANCE.installed(player);
-        }
+        com.dwinovo.numen.api.gametest.MockConnection.INSTANCE.installed(player);
         if (companion != null) {
             companion.setOwnerUuid(player.getUUID());
         }
@@ -767,6 +756,11 @@ public final class GameTestKit {
     /** 公屏上别人说给这位玩家的话(正文),按先后,取走就清空。 */
     static List<String> publicChat(net.minecraft.server.level.ServerPlayer player) {
         return drain(LINES.get(player.getUUID()).chat).stream().map(line -> line.body().content()).toList();
+    }
+
+    /** 服务端对这位玩家的连接说的断开理由,按先后,取走就清空。 */
+    static List<net.minecraft.network.chat.Component> disconnects(net.minecraft.server.level.ServerPlayer player) {
+        return drain(LINES.get(player.getUUID()).disconnects);
     }
 
     private static <T> List<T> drain(java.util.Queue<T> queue) {

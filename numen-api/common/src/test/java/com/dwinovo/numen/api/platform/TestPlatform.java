@@ -34,11 +34,6 @@ public final class TestPlatform implements IPlatformHelper {
     }
 
     @Override
-    public List<String> modIds() {
-        return List.copyOf(INSTALLED);
-    }
-
-    @Override
     public String modVersion(String modId) {
         return INSTALLED.contains(modId) ? "0" : null;
     }

@@ -75,7 +75,7 @@ public class HearingGameTests {
     @GameTest(template = "floor16", timeoutTicks = 200, batch = "numen_hearing")
     public static void an_owners_whisper_is_his_words_like_the_panels_and_her_answer_reaches_him_in_chat(GameTestHelper helper) {
         var server = helper.getLevel().getServer();
-        ServerPlayer owner = GameTestKit.presentVanillaPlayer(helper, null, "gt_hear_owner", "en_us");
+        ServerPlayer owner = GameTestKit.presentPlayer(helper, null, "gt_hear_owner");
         NumenPlayer her = companion(helper, owner.getUUID(), "gt_hear_her", 8);
         BrainGameTests.Scripted mind = new BrainGameTests.Scripted().program("return 1 + 1").say("在的");
         GameBrain brain = GameBrain.sit(server, her, mind);
@@ -104,7 +104,7 @@ public class HearingGameTests {
     @GameTest(template = "floor16", timeoutTicks = 200, batch = "numen_hearing")
     public static void her_direct_words_reach_the_owner_as_one_vanilla_chat_line(GameTestHelper helper) {
         var server = helper.getLevel().getServer();
-        ServerPlayer owner = GameTestKit.presentVanillaPlayer(helper, null, "gt_hear_owner", "en_us");
+        ServerPlayer owner = GameTestKit.presentPlayer(helper, null, "gt_hear_owner");
         NumenPlayer her = companion(helper, owner.getUUID(), "gt_hear_her", 8);
         BrainGameTests.Scripted mind = new BrainGameTests.Scripted().say("好呀");
         GameBrain brain = GameBrain.sit(server, her, mind);
@@ -131,7 +131,7 @@ public class HearingGameTests {
     public static void a_strangers_whisper_is_overheard_and_does_not_wake_her(GameTestHelper helper) {
         var server = helper.getLevel().getServer();
         ServerPlayer creator = GameTestKit.presentPlayer(helper, null, "gt_over_creator");
-        ServerPlayer stranger = GameTestKit.presentVanillaPlayer(helper, null, "gt_over_stranger", "en_us");
+        ServerPlayer stranger = GameTestKit.presentPlayer(helper, null, "gt_over_stranger");
         NumenPlayer her = companion(helper, creator.getUUID(), "gt_over_her", 8);
         BrainGameTests.Scripted mind = new BrainGameTests.Scripted().say("不该答");
         GameBrain brain = GameBrain.sit(server, her, mind);

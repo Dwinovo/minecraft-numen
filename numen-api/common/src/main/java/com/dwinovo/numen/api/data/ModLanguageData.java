@@ -573,10 +573,9 @@ public final class ModLanguageData {
         public static final String COMMAND_CONSENT_ANSWERED  = "numen.command.consent_answered";
         public static final String COMMAND_CONSENT_NOT_OWNER = "numen.command.consent_not_owner";
         public static final String COMMAND_CONSENT_NOT_PENDING = "numen.command.consent_not_pending";
-        public static final String COMMAND_NEEDS_CLIENT      = "numen.command.needs_client";
+        public static final String CLIENT_REQUIRED           = "numen.disconnect.client_required";
         public static final String LOOP_WIPE_BUSY           = "numen.loop.wipe_busy";
         public static final String EXPORT_FAILED            = "numen.export.failed";
-        public static final String EXPORT_NEEDS_CLIENT      = "numen.export.needs_client";
         public static final String EXPORT_BUSY              = "numen.export.busy";
         public static final String MERGE_KEY_REPLACED       = "numen.merge.key_replaced";
         public static final String EXPORT_SAVED             = "numen.export.saved";
@@ -1405,10 +1404,9 @@ public final class ModLanguageData {
         adder.add(Keys.COMMAND_CONSENT_ANSWERED,  "Answered consent request #%s for %s: %s");
         adder.add(Keys.COMMAND_CONSENT_NOT_OWNER, "Consent request #%s belongs to a companion that is not yours");
         adder.add(Keys.COMMAND_CONSENT_NOT_PENDING, "No pending consent request #%s (already answered, expired or replaced)");
-        adder.add(Keys.COMMAND_NEEDS_CLIENT,      "This needs the Numen client, and yours does not have it");
+        adder.add(Keys.CLIENT_REQUIRED,           "This server runs Numen %s. Install the same version of Numen on your client to join.");
         adder.add(Keys.LOOP_WIPE_BUSY,         "She is in the middle of thinking; wait until she stops, then clear her memory");
         adder.add(Keys.EXPORT_FAILED,          "Could not read %s's memory to export it");
-        adder.add(Keys.EXPORT_NEEDS_CLIENT,    "Exporting hands the file to your client, and you are playing without it");
         adder.add(Keys.EXPORT_BUSY,            "Another export is still on its way to you");
         adder.add(Keys.MERGE_KEY_REPLACED,     "Your %s key now replaces the server's: they are one keychain");
         adder.add(Keys.EXPORT_SAVED,           "Saved %s");
@@ -2281,10 +2279,9 @@ public final class ModLanguageData {
         adder.add(Keys.COMMAND_CONSENT_ANSWERED,  "已答复征询 #%s(%s):%s");
         adder.add(Keys.COMMAND_CONSENT_NOT_OWNER, "征询 #%s 属于别人的同伴");
         adder.add(Keys.COMMAND_CONSENT_NOT_PENDING, "没有待答复的征询 #%s(已答复、过期或被顶掉)");
-        adder.add(Keys.COMMAND_NEEDS_CLIENT,      "这条要装了 Numen 客户端才用得上,你这边没装");
+        adder.add(Keys.CLIENT_REQUIRED,           "这个服务器装着 Numen %s,你的客户端也要装同一版本的 Numen 才能进来。");
         adder.add(Keys.LOOP_WIPE_BUSY,         "她正在想事情,等她停下来再清空她的记忆");
         adder.add(Keys.EXPORT_FAILED,          "读不出「%s」的记忆,导不了");
-        adder.add(Keys.EXPORT_NEEDS_CLIENT,    "导出是把文件交到你的客户端上,你现在没装客户端");
         adder.add(Keys.EXPORT_BUSY,            "上一份导出还在路上");
         adder.add(Keys.MERGE_KEY_REPLACED,     "你的 %s 钥匙换掉了服务器原有的:现在是同一串钥匙");
         adder.add(Keys.EXPORT_SAVED,           "已存到 %s");

@@ -177,7 +177,7 @@ public class CommandGameTests {
     @GameTest(template = "floor16", timeoutTicks = 100, batch = "numen_command")
     public static void name_case_reuses_the_body_and_deletes_the_same_identity(GameTestHelper helper) {
         var server = helper.getLevel().getServer();
-        var owner = presentVanillaPlayer(helper, null, "gametest_case_owner", "en_us");
+        var owner = presentPlayer(helper, null, "gametest_case_owner");
         var position = net.minecraft.world.phys.Vec3.atBottomCenterOf(helper.absolutePos(new BlockPos(8, 2, 8)));
         var body = com.dwinovo.numen.api.gametest.Bodies.summon(server, owner.getUUID(), "QaCaseBody", helper.getLevel(), position);
         var registry = com.dwinovo.numen.api.entity.CompanionRegistry.get(server);
@@ -209,7 +209,7 @@ public class CommandGameTests {
     public static void a_kick_removes_her_body_and_the_owner_can_summon_her_back(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         var server = level.getServer();
-        var owner = presentVanillaPlayer(helper, null, "gametest_kick_owner", "en_us");
+        var owner = presentPlayer(helper, null, "gametest_kick_owner");
         BlockPos at = helper.absolutePos(new BlockPos(8, 2, 8));
         NumenPlayer her = com.dwinovo.numen.api.gametest.Bodies.summon(server, owner.getUUID(), "Kickable", level,
                 net.minecraft.world.phys.Vec3.atBottomCenterOf(at));
@@ -251,7 +251,7 @@ public class CommandGameTests {
         ServerLevel level = helper.getLevel();
         var server = level.getServer();
         java.util.UUID ownerId = java.util.UUID.randomUUID();
-        var owner = presentVanillaPlayerAs(helper, ownerId, "gametest_att_owner", "en_us");
+        var owner = presentPlayerAs(helper, ownerId, "gametest_att_owner");
         NumenPlayer her = com.dwinovo.numen.api.gametest.Bodies.summon(server, ownerId, "Attendee", level,
                 net.minecraft.world.phys.Vec3.atBottomCenterOf(helper.absolutePos(new BlockPos(8, 2, 8))));
         java.util.UUID id = her.getUUID();
@@ -271,7 +271,7 @@ public class CommandGameTests {
                 .thenExecute(() -> {
                     helper.assertTrue(registry.find(id) != null && !registry.find(id).outside().isOutside(),
                             "the roster lost her or marked her left outside");
-                    returned.set(presentVanillaPlayerAs(helper, ownerId, "gametest_att_owner", "en_us"));
+                    returned.set(presentPlayerAs(helper, ownerId, "gametest_att_owner"));
                     GameTestKit.occupy(returned.get(), id);   // 他的客户端坐上她的座位,她的主人才算回来
                 })
                 .thenWaitUntil(() -> helper.assertTrue(NumenPlayer.findByUuid(server, id) != null,
@@ -295,7 +295,7 @@ public class CommandGameTests {
     public static void an_offline_order_keeps_her_out_until_the_owner_summons_her(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         var server = level.getServer();
-        var owner = presentVanillaPlayer(helper, null, "gametest_ord_owner", "en_us");
+        var owner = presentPlayer(helper, null, "gametest_ord_owner");
         var at = net.minecraft.world.phys.Vec3.atBottomCenterOf(helper.absolutePos(new BlockPos(8, 2, 8)));
         NumenPlayer her = com.dwinovo.numen.api.gametest.Bodies.summon(server, owner.getUUID(), "Ordered", level, at);
         java.util.UUID id = her.getUUID();
@@ -338,7 +338,7 @@ public class CommandGameTests {
     public static void a_companion_hears_nothing_until_she_has_arrived(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         var server = level.getServer();
-        var owner = presentVanillaPlayer(helper, null, "gametest_hearing_owner", "en_us");
+        var owner = presentPlayer(helper, null, "gametest_hearing_owner");
         NumenPlayer her = com.dwinovo.numen.api.gametest.Bodies.summon(server, owner.getUUID(), "Hearsay", level,
                 net.minecraft.world.phys.Vec3.atBottomCenterOf(helper.absolutePos(new BlockPos(8, 2, 8))));
         java.util.UUID id = her.getUUID();

@@ -3,9 +3,13 @@ package com.dwinovo.numen.api.platform;
 import com.dwinovo.numen.api.platform.services.INetworkChannel;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
+import net.fabricmc.fabric.api.networking.v1.ServerConfigurationConnectionEvents;
+import net.fabricmc.fabric.api.networking.v1.ServerConfigurationNetworking;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.chat.Component;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.server.MinecraftServer;
@@ -13,6 +17,7 @@ import net.minecraft.server.level.ServerPlayer;
 
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
 
 /**
  * Fabric implementation of {@link INetworkChannel}. Both C→S and S→C use
@@ -94,5 +99,31 @@ public final class FabricNetworkChannel implements INetworkChannel {
     @Override
     public boolean canSend(ServerPlayer player, CustomPacketPayload.Type<?> type) {
         return ServerPlayNetworking.canSend(player, type);
+    }
+
+    /**
+     * Fabric 配置阶段的做法({@code ServerConfigurationConnectionEvents.CONFIGURE} 的文档就是这个例子):两端把凭据登记成配置阶段的
+     * 下行类型,客户端再给它挂一个接收器——客户端进配置阶段时把自己收得了的频道报给服务端,凭据就在里面;服务端问
+     * {@code ServerConfigurationNetworking.canSend},没有就断开。
+     */
+    @Override
+    public <T extends CustomPacketPayload> void requireOnClient(CustomPacketPayload.Type<T> proof,
+                                                                StreamCodec<? super FriendlyByteBuf, T> codec,
+                                                                Supplier<Component> refusal) {
+        PayloadTypeRegistry.configurationS2C().register(proof, codec);
+        if (FabricLoader.getInstance().getEnvironmentType() == EnvType.CLIENT) {
+            registerClientProofImpl(proof);
+        }
+        ServerConfigurationConnectionEvents.CONFIGURE.register((handler, server) -> {
+            if (!ServerConfigurationNetworking.canSend(handler, proof)) {
+                handler.disconnect(refusal.get());
+            }
+        });
+    }
+
+    /** Isolated for lazy class-load — runs only on a client environment. */
+    private static <T extends CustomPacketPayload> void registerClientProofImpl(CustomPacketPayload.Type<T> proof) {
+        net.fabricmc.fabric.api.client.networking.v1.ClientConfigurationNetworking.registerGlobalReceiver(
+                proof, (payload, context) -> {});
     }
 }

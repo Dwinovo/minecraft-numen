@@ -30,7 +30,6 @@ public class NumenGameTestSuite extends CompanionGameTestSuite {
                 BrainGameTests.class,
                 BuildGameTests.class,
                 CellRouteGameTests.class,
-                ClientlessGameTests.class,
                 CollectGameTests.class,
                 CombatGameTests.class,
                 CommandGameTests.class,

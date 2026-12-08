@@ -145,7 +145,8 @@ final class HeadlessOwner implements AutoCloseable {
                 bootstrapped = true;
             }
         }
-        // 客户端能收的 Numen 频道在配置阶段就登记:服务端在登入那一刻据此当它是装了 Numen 的客户端,开场的那一包才发得出来
+        // 客户端能收的 Numen 频道在配置阶段就登记:里面有"装着 Numen"的凭据,没有它服务端在配置阶段就拒绝;
+        // 有开场的频道,服务端在登入那一刻才发得出开场的那一包
         Bot bot = Bot.join(spec, name, locale, channels());
         HeadlessOwner owner = new HeadlessOwner(bot, model, spec, Files.createTempDirectory("e2e-owner-"));
         owner.acknowledged.get(SEAT.toSeconds(), TimeUnit.SECONDS);
@@ -168,7 +169,8 @@ final class HeadlessOwner implements AutoCloseable {
     // ---- 线上 ----
 
     private static List<String> channels() {
-        return List.of(FragmentPayload.TO_CLIENT.id().toString(), ServerHelloPayload.TYPE.id().toString(),
+        return List.of(com.dwinovo.numen.api.network.payload.InstalledPayload.TYPE.id().toString(),
+                FragmentPayload.TO_CLIENT.id().toString(), ServerHelloPayload.TYPE.id().toString(),
                 HelloAckPayload.TYPE.id().toString(), CompanionListPayload.TYPE.id().toString(),
                 SeatPayload.TO_CLIENT.id().toString(), ConsentRequestPayload.TYPE.id().toString(),
                 com.dwinovo.numen.api.network.payload.LibraryPayload.TYPE.id().toString(),

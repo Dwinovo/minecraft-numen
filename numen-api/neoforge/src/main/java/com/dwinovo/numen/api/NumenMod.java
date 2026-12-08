@@ -12,6 +12,7 @@ import net.neoforged.fml.common.Mod;
 import net.neoforged.fml.config.ModConfig;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
+import net.neoforged.neoforge.network.event.RegisterConfigurationTasksEvent;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 
 @Mod(Constants.MOD_ID)
@@ -19,6 +20,7 @@ public class NumenMod {
 
     public NumenMod(IEventBus eventBus, ModContainer container) {
         eventBus.addListener(NumenMod::registerPayloads);
+        eventBus.addListener(NumenMod::refuseClientsWithoutNumen);
 
         // Register the TOML config spec — NeoForge handles file creation +
         // hot-reload from this point on. SPEC is built lazily in the
@@ -65,6 +67,12 @@ public class NumenMod {
     private static void registerPayloads(RegisterPayloadHandlersEvent event) {
         if (Services.network() instanceof NeoForgeNetworkChannel ch) {
             ch.flushPending(event);
+        }
+    }
+
+    private static void refuseClientsWithoutNumen(RegisterConfigurationTasksEvent event) {
+        if (Services.network() instanceof NeoForgeNetworkChannel ch) {
+            ch.refuseWithoutProof(event);
         }
     }
 

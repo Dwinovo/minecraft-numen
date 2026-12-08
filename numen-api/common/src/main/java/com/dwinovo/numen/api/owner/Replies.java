@@ -7,6 +7,7 @@ import com.dwinovo.numen.api.entity.Companions;
 import com.dwinovo.numen.api.network.NumenNetwork;
 import com.dwinovo.numen.api.network.payload.ConsentRequestPayload;
 import com.dwinovo.numen.api.permission.ConsentDesk;
+import com.dwinovo.numen.api.platform.PlayerSessions;
 import com.dwinovo.numen.api.network.payload.HelloAckPayload;
 import com.dwinovo.numen.api.network.payload.LibraryPayload;
 import com.google.gson.JsonObject;
@@ -40,13 +41,14 @@ public final class Replies {
     }
 
     /**
-     * 客户端报了协议版本({@code HelloPayload})。版本对不上就什么也不回:开场那包已经告诉过它服务端的版本,再发的它都读不懂。对得上的
-     * 接着等它报能力({@link #ready}),到齐才回答。
+     * 客户端报了协议版本({@code HelloPayload})。版本对不上就断开它并说明要装哪一版:客户端与服务端要装同一版,别的包它也读不懂。
+     * 对得上的接着等它报能力({@link #ready}),到齐才回答。
      */
     public static void reported(ServerPlayer player, int protocol) {
         if (!Presence.reported(player.getUUID(), protocol)) {
-            Constants.LOG.info("[numen-net] client of {} speaks protocol {}, this server {}: not served",
+            Constants.LOG.info("[numen-net] client of {} speaks protocol {}, this server {}: refused",
                     player.getUUID(), protocol, Presence.PROTOCOL);
+            player.connection.disconnect(PlayerSessions.clientRequired());
         }
     }
 

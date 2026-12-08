@@ -203,14 +203,14 @@ public final class ClientCompanions {
 
     // ---- 服务端推来的 ----
 
-    /** 服务端开场,说它的协议版本:对得上就报到,对不上它不会再发别的,我们也不发。 */
+    /** 服务端开场,说它的协议版本:答我们的版本。对得上就接着报到;对不上的话服务端收到这一包就断开这条连接并说明要装哪一版。 */
     static void onServerHello(ServerHelloPayload p) {
+        NumenNetwork.sendToServer(new HelloPayload(Presence.PROTOCOL));
         if (p.protocol() != Presence.PROTOCOL) {
-            Constants.LOG.warn("[numen-net] the server speaks protocol {}, this client {}: its companions are not shown",
+            Constants.LOG.warn("[numen-net] the server speaks protocol {}, this client {}: the server will refuse this client",
                     p.protocol(), Presence.PROTOCOL);
             return;
         }
-        NumenNetwork.sendToServer(new HelloPayload(Presence.PROTOCOL));
         // 紧跟着报这台电脑提供哪些目标模组只在客户端的联动:两包一起到,服务端收齐才算报到
         NumenNetwork.sendToServer(new ClientCapsPayload(List.copyOf(ClientMods.provided())));
     }

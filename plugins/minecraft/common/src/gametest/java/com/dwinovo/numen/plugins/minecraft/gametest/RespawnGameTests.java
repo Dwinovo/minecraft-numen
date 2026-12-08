@@ -48,7 +48,7 @@ public class RespawnGameTests {
         UUID uuid = died.getUUID();
         UUID owner = died.getOwnerUuid();
         String name = died.getGameProfile().getName();
-        ServerPlayer watcher = presentVanillaPlayer(helper, null, "gt_watcher", "en_us");
+        ServerPlayer watcher = presentPlayer(helper, null, "gt_watcher");
         said(watcher);   // 观察者自己加入时听到的不算
 
         died.kill();
@@ -98,7 +98,7 @@ public class RespawnGameTests {
         level.setBlock(bed.east(), foot.setValue(BedBlock.PART, BedPart.HEAD), 3);
         NumenPlayer died = spawnAt(helper, "gametest_sleeper", new BlockPos(9, 2, 9), false);
         UUID uuid = died.getUUID();
-        ServerPlayer owner = presentVanillaPlayer(helper, died, "gt_bedowner", "en_us");
+        ServerPlayer owner = presentPlayer(helper, died, "gt_bedowner");
         died.setRespawnPosition(level.dimension(), bed, 0.0f, false, false);
 
         died.kill();

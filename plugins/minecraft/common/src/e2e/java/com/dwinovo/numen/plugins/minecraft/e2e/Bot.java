@@ -84,6 +84,8 @@ final class Bot implements AutoCloseable {
     private final AtomicInteger transaction = new AtomicInteger();
     private final CompletableFuture<Void> joined = new CompletableFuture<>();
     private volatile String disconnected;
+    /** 服务端断开这条连接时说的话。 */
+    private volatile Component refusal;
     private boolean informed;
     private final List<String> packetErrors = new CopyOnWriteArrayList<>();
     private final List<String> payloadChannels = new CopyOnWriteArrayList<>();
@@ -122,6 +124,9 @@ final class Bot implements AutoCloseable {
 
             @Override
             public void disconnected(DisconnectedEvent event) {
+                if (refusal == null) {
+                    refusal = event.getReason();
+                }
                 String reason = Text.plain(event.getReason());
                 disconnected = reason.isEmpty() ? "(no reason)" : reason;
                 joined.completeExceptionally(new IllegalStateException(name + " disconnected: " + disconnected));
@@ -132,12 +137,10 @@ final class Bot implements AutoCloseable {
         });
     }
 
-    /** 以这个名字、这个客户端语言进服;等到进了游戏才返回,被拒就抛出服务端给的原因。 */
-    static Bot join(Spec server, String name, String locale) throws Exception {
-        return join(server, name, locale, List.of());
-    }
-
-    /** 同上,配置阶段先登记这些频道(一个装着模组的客户端的样子)。 */
+    /**
+     * 以这个名字、这个客户端语言进服,配置阶段先登记这些频道(一个装着模组的客户端的样子);等到进了游戏才返回,
+     * 被拒就抛出服务端给的原因。
+     */
     static Bot join(Spec server, String name, String locale, List<String> channels) throws Exception {
         Bot bot = new Bot(name, locale, server, channels);
         bot.session.connect();
@@ -148,6 +151,19 @@ final class Bot implements AutoCloseable {
             throw e;
         }
         return bot;
+    }
+
+    /** 试着以这个名字进服而在进世界之前被服务端拒绝:返回这条断了的连接(它说的话在 {@link #refusal});进去了就抛。 */
+    static Bot refused(Spec server, String name, String locale, List<String> channels) throws Exception {
+        Bot bot = new Bot(name, locale, server, channels);
+        bot.session.connect();
+        try {
+            bot.joined.get(60, TimeUnit.SECONDS);
+        } catch (java.util.concurrent.ExecutionException refused) {
+            return bot;
+        }
+        bot.close();
+        throw new AssertionError(name + " was let in");
     }
 
     private void received(Packet packet, String locale) {
@@ -190,6 +206,7 @@ final class Bot implements AutoCloseable {
                 waiting.complete(new Suggestions(reply.getStart(), reply.getLength(), List.of(reply.getMatches())));
             }
         } else if (packet instanceof ClientboundDisconnectPacket kick) {
+            refusal = kick.getReason();
             disconnected = Text.plain(kick.getReason());
         }
     }
@@ -332,7 +349,7 @@ final class Bot implements AutoCloseable {
         return List.copyOf(packetErrors);
     }
 
-    /** 服务端发来的自定义载荷频道——原版客户端自己用不上的东西(我们的包)不该出现在这里。 */
+    /** 服务端发来的自定义载荷的频道,按先后。 */
     List<String> payloadChannels() {
         return List.copyOf(payloadChannels);
     }
@@ -348,9 +365,14 @@ final class Bot implements AutoCloseable {
                 .getBytes(java.nio.charset.StandardCharsets.UTF_8));
     }
 
-    /** 模拟可选模组登记频道与发包。 */
+    /** 发一个自定义载荷。 */
     void payload(String channel, byte[] data) {
         session.send(new ServerboundCustomPayloadPacket(net.kyori.adventure.key.Key.key(channel), data));
+    }
+
+    /** 服务端断开这条连接时说的话;没被断开是 {@code null}。 */
+    Component refusal() {
+        return refusal;
     }
 
     boolean connected() {

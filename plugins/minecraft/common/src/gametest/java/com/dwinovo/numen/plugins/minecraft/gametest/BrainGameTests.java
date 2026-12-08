@@ -520,9 +520,9 @@ public class BrainGameTests {
         helper.succeed();
     }
 
-    /** 协议版本对不上的客户端不被服务:开场那包已经告诉过它服务端的版本,之后什么也不发——回答、名册、她的东西都不发。 */
+    /** 协议版本对不上的客户端被断开,话里说要装哪一版;回答、名册、她的东西都不发。 */
     @GameTest(template = "floor16", timeoutTicks = 200, batch = "numen_brain")
-    public static void a_client_of_another_protocol_is_sent_nothing_more(GameTestHelper helper) throws Exception {
+    public static void a_client_of_another_protocol_is_refused_with_the_reason(GameTestHelper helper) throws Exception {
         var owner = GameTestKit.presentPlayer(helper, null, "gametest_mismatch");
         NumenPlayer her = com.dwinovo.numen.api.gametest.Bodies.summon(owner.server, owner.getUUID(), "gametest_unserved",
                 helper.getLevel(), net.minecraft.world.phys.Vec3.atBottomCenterOf(helper.absolutePos(new BlockPos(8, 2, 8))));
@@ -531,8 +531,13 @@ public class BrainGameTests {
         com.dwinovo.numen.api.owner.Replies.hello(owner, com.dwinovo.numen.api.owner.Presence.PROTOCOL + 1);
         com.dwinovo.numen.api.entity.Companions.syncRosterToOwner(owner.server, owner);
 
+        var refusals = GameTestKit.disconnects(owner);
+        helper.assertTrue(refusals.size() == 1
+                        && refusals.get(0).getContents() instanceof net.minecraft.network.chat.contents.TranslatableContents said
+                        && said.getKey().equals(com.dwinovo.numen.api.data.ModLanguageData.Keys.CLIENT_REQUIRED),
+                "a client of another protocol was not refused with the reason: " + refusals);
         var sent = GameTestKit.received(owner);
-        helper.assertTrue(sent.isEmpty(), "an unserved client was sent something: " + sent);
+        helper.assertTrue(sent.isEmpty(), "a refused client was sent something: " + sent);
         com.dwinovo.numen.api.entity.Companions.dismiss(owner.server, owner.getUUID(), List.of(her.getUUID()));
         GameTestKit.leave(owner);
         helper.succeed();
@@ -580,5 +585,30 @@ public class BrainGameTests {
         com.dwinovo.numen.api.entity.Companions.dismiss(server, owner.getUUID(), List.of(born.getUUID()));
         GameTestKit.leave(owner);
         helper.succeed();
+    }
+
+    /** 座位给她的状态里写着主人游戏里选的语言:客户端报给服务端的那个值。 */
+    @GameTest(template = "floor16", timeoutTicks = 100, batch = "numen_brain")
+    public static void her_state_names_the_language_her_owners_game_is_set_to(GameTestHelper helper) {
+        var server = helper.getLevel().getServer();
+        var owner = GameTestKit.presentPlayer(helper, null, "gametest_zh_owner", "zh_cn");
+        NumenPlayer her = com.dwinovo.numen.api.gametest.Bodies.summon(server, owner.getUUID(), "gametest_lang",
+                helper.getLevel(), net.minecraft.world.phys.Vec3.atBottomCenterOf(helper.absolutePos(new BlockPos(8, 2, 8))));
+        com.dwinovo.numen.api.gametest.GameBrain brain = com.dwinovo.numen.api.gametest.GameBrain.sit(server, her,
+                new Scripted());
+        java.util.concurrent.CompletableFuture<?>[] asked = new java.util.concurrent.CompletableFuture<?>[1];
+        succeedWhen(helper, () -> {
+            helper.assertTrue(brain.ready(), "her brain has not taken the seat");
+            if (asked[0] == null) {
+                asked[0] = brain.state();
+            }
+            helper.assertTrue(asked[0].isDone(), "the seat has not answered the state request");
+            String state = ((com.dwinovo.numen.api.seat.SeatClient.Sitting) asked[0].join()).state().text();
+            helper.assertTrue(state.contains("<owner language=\"Chinese (China)\"/>"),
+                    "her state does not name the language of her owner's game: " + state);
+            brain.close();
+            com.dwinovo.numen.api.entity.Companions.dismiss(server, owner.getUUID(), List.of(her.getUUID()));
+            GameTestKit.leave(owner);
+        });
     }
 }

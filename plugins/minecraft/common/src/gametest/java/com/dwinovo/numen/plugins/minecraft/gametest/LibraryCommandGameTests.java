@@ -49,6 +49,12 @@ import java.util.function.Consumer;
  */
 public class LibraryCommandGameTests {
 
+    // 每个批次都自己定下世界(难度、时刻、天气、模拟距离、权限设置),不继承上一批留下的:批次的先后说不准
+    @net.minecraft.gametest.framework.BeforeBatch(batch = "numen_skin")
+    public static void prepareSkinBatch(net.minecraft.server.level.ServerLevel level) {
+        GameTestKit.settleWorld(level, net.minecraft.world.Difficulty.PEACEFUL, GameTestKit.NOON);
+    }
+
     private static final String BORROWED = textures("borrowed");
 
     /** 一份 Mojang 签名的 textures 数据的样子:里面写着图床的网址,{@code tag} 区分是哪一份。 */
@@ -199,7 +205,7 @@ public class LibraryCommandGameTests {
      * 测试公钥的签名才穿,穿上后重建的身体挂着签名数据、名册记着引用。同一张再要当场交出去、不再签;借一个正版玩家的皮肤不经 MineSkin;
      * 脱掉走同一个入口。
      */
-    @GameTest(template = "floor16", timeoutTicks = 200, batch = "numen_clientless")
+    @GameTest(template = "floor16", timeoutTicks = 200, batch = "numen_skin")
     public static void a_skin_signed_on_the_choosers_client_is_verified_by_the_server_and_worn(GameTestHelper helper)
             throws Exception {
         var server = helper.getLevel().getServer();

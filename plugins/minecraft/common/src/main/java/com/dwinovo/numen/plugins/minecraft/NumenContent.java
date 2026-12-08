@@ -101,7 +101,7 @@ public final class NumenContent {
 
     /**
      * 登记 Numen 的网络包(寻路调试的下行包),各加载器入口在 {@link #init()} 之后调一次。不并进 init:单测只要登记处,
-     * 没有平台的网络服务。处理体由客户端入口挂上({@code PathDebugPayload.onClient});包是可选的,原版客户端没有它也进得来。
+     * 没有平台的网络服务。处理体由客户端入口挂上({@code PathDebugPayload.onClient})。
      */
     public static void registerNetwork() {
         com.dwinovo.numen.api.platform.Services.network().registerServerToClient(PathDebugPayload.TYPE,

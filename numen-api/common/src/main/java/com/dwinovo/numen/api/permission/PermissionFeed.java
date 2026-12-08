@@ -14,7 +14,7 @@ import java.util.concurrent.ConcurrentHashMap;
 /**
  * 主人的规则表变了(她加了一行、他在命令里改了、命中计数涨了),推给在线的他的面板。设置任何一处变都会叫一声
  * ({@link PermissionStore} 的每次改动),这里只记下是谁的,每 {@link #EVERY_TICKS} 刻合并成一包——挖一格就命中一次,
- * 不能挖一格推一包。主人不在线或没装客户端的,{@link Replies#pushTo} 不发;他下次打开面板自己会来要最新的。
+ * 不能挖一格推一包。主人不在线或他的客户端还没报到齐的,{@link Replies#pushTo} 不发;他下次打开面板自己会来要最新的。
  *
  * <p>线程:{@link #changed} 任何线程;{@link #tick} 服务端主线程。
  */
