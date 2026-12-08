@@ -73,6 +73,7 @@
 | `grindstone.disenchant` / `grindstone.repair` | 砂轮:磨掉一件的附魔;两件同样的并成一件 | — |
 | `cartography.extend` / `cartography.copy` / `cartography.lock` | 制图台:把一张地图放大(用纸)、复制(用空地图)、锁定(用玻璃板) | — |
 | `time.wait` | 站着等几秒,主人一喊停就停 | — |
+| `time.watch` | 站着盯一只实体,每刻看一眼,关于它知道的事(`details`)里有了点名的那几个值就把它整个交回;到时限照它当时的样子交回 | 不认实体的种类与字段的意思 |
 
 模块函数(Lua 写的,随模组发;和组同名的模块给那一组加函数)在同一张目录里、和动作一样调用:
 
@@ -440,11 +441,11 @@ The script stopped at line 1 (move.walk) after 1 call: your owner spoke; t12 kee
 | `use.block` 的左键、`use.gui/transfer/shift/close` | 左键一下 `use.hit`,挖是 `work.dig`;界面不给她,对一个目标做事是那种目标自己的一组函数(`container`、`furnace`……,control 0021) |
 | `inv.craft` 找配方、找台 | `inv.craft` 在自己的格里或点名的工作台上合一次,`minecraft.inv.make` 挑配方与工作台 |
 | `inv.take`(创造取物) | `minecraft.creative.give` |
-| `work.fish` 找水、判站位、瞄准、等咬钩、收线 | 抛竿收线是右键(`use.block(水格, {item = 鱼竿})`、`use.item`),浮漂怎样了是 `scan.entity(浮漂).details.fishing`,等是 `time.wait_until`;模块 `minecraft.work.fish(水格)` 把这五步拼起来,一次一竿(control 0032) |
+| `work.fish` 找水、判站位、瞄准、等咬钩、收线 | 抛竿收线是右键(`use.block(水格, {item = 鱼竿})`、`use.item`),浮漂怎样了是 `scan.entity(浮漂).details.fishing`,等是 `time.watch(浮漂, {fishing = {bite = true}})`;模块 `minecraft.work.fish(水格)` 把这几样拼起来,一次一竿(control 0032) |
 | `fight.attack` 里的逃跑(DISENGAGE) | 逃跑本能 `FleeChain`(反射层):打不过且有东西在追就跑,跑不掉让出身体接着打 |
 | 森罗 `kaleidoscope.pot.cook` 一口气做完 | 锅上的一步一个函数(`oil/base/fill/lid/stir/plate`),`kaleidoscope.pot.cook` 是模块;翻炒那段时间窗留在 Java |
 
-新增的原子:`scan.sight`、`use.hit`、`inv.recipes/items/count/craftable`、`gear.hold`、`time.wait`、
+新增的原子:`scan.sight`、`use.hit`、`inv.recipes/items/count/craftable`、`gear.hold`、`time.wait`、`time.watch`、
 `use.sign/wake/glide`、`inv.read/write`,以及 `use.entity` 的 `at` 选项(盔甲架的哪一截)。
 
 ### 替她发客户端的包
