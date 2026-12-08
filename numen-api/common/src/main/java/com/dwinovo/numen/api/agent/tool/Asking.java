@@ -11,8 +11,8 @@ import java.util.function.Consumer;
 
 /**
  * 一次挂着的提问和主人答到哪了:一次显示一个问题,选项选一个(多选可选几个)或写一句"其他"回答;问到最后一个之后是确认一步,
- * 提交才算答完。只有一个单选问题的,选了就交。面板只读这里的状态、把按键与点击转成这里的动作;答完、拒绝、想先聊聊
- * 各交出一份 {@link Reply},恰好一次。
+ * 提交才算答完。只有一个单选问题的,选了就交。面板只读这里的状态、把按键与点击转成这里的动作;答完、拒绝各交出
+ * 一份 {@link Reply},恰好一次。
  *
  * <p>线程:客户端主线程。
  */
@@ -141,11 +141,6 @@ public final class Asking {
     /** 现在不想答(Esc)。 */
     public void decline() {
         finish(new Reply.Declined());
-    }
-
-    /** 想先聊聊这些问题:连同已答的一起交回。 */
-    public void clarify() {
-        finish(new Reply.Clarify(answers()));
     }
 
     /** 还在等主人答:没答完、没被放弃。 */

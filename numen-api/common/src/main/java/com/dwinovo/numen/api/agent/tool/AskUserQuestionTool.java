@@ -122,7 +122,7 @@ public final class AskUserQuestionTool implements NumenTool {
             return;
         }
         QuestionDesk desk = call.ctx().questions();
-        Asking asking = desk.ask(questions, reply -> call.complete(Questions.result(questions, reply)));
+        Asking asking = desk.ask(questions, reply -> call.complete(Questions.result(reply)));
         call.onAbandon(() -> desk.withdraw(asking));
     }
 

@@ -121,19 +121,14 @@ class AskingTest {
     }
 
     @Test
-    void declineAndClarifyEndItAtOnceAndOnlyOnce() {
+    void declineEndsItAtOnceAndOnlyOnce() {
         Asking asking = asking(single("Q1?"), single("Q2?"));
         asking.pick(0);
-        asking.clarify();
+        asking.decline();
         asking.decline();
         asking.pick(1);
-        assertEquals(List.of(new Reply.Clarify(List.of(new Answer("Q1?", "a")))), replies);
-        assertFalse(asking.open());
-
-        replies.clear();
-        Asking another = asking(single("Q?"));
-        another.decline();
         assertEquals(List.of(new Reply.Declined()), replies);
+        assertFalse(asking.open());
     }
 
     @Test

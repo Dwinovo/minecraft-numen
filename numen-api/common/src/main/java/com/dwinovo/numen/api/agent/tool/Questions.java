@@ -13,7 +13,7 @@ import java.util.Set;
 import java.util.stream.Collectors;
 
 /**
- * {@link AskUserQuestionTool} 问的是什么、主人怎么回、模型读到什么:问题的数据与校验、回复的四种形状、每种回复变成结果的文字。
+ * {@link AskUserQuestionTool} 问的是什么、主人怎么回、模型读到什么:问题的数据与校验、回复的两种形状、每种回复变成结果的文字。
  * 参数的读法与校验、结果的措辞都只在这里;面板({@link Asking})只管把主人的选择收成一份 {@link Reply}。
  */
 public final class Questions {
@@ -42,7 +42,7 @@ public final class Questions {
     /** 主人对一个问题的答案;多选的答案是各项用逗号连起来。 */
     public record Answer(String question, String answer) {}
 
-    /** 主人怎么回:答了、拒绝(Esc)、想先聊聊。 */
+    /** 主人怎么回:答了、拒绝(Esc)。 */
     public sealed interface Reply {
 
         /** 每个问题都答了。 */
@@ -55,14 +55,6 @@ public final class Questions {
 
         /** 现在不想答。 */
         record Declined() implements Reply {}
-
-        /** 想先聊聊这些问题;{@code answers} 是到此为止已答的。 */
-        record Clarify(List<Answer> answers) implements Reply {
-
-            public Clarify {
-                answers = List.copyOf(answers);
-            }
-        }
     }
 
     private static final String QUESTIONS = "questions";
@@ -158,15 +150,11 @@ public final class Questions {
     static final String DECLINED = "Your owner doesn't want to answer right now. STOP what you are doing and wait "
             + "for your owner to tell you how to proceed.";
 
-    private static final String DECLINED_WITH_REASON = "Your owner doesn't want to answer right now. To tell you how "
-            + "to proceed, your owner said:\n";
-
     /** 一次调用的结果:回复照它的形状变成信封;答了的结果还带着结构化的答案,界面据它在对话流里画一行。 */
-    public static String result(List<Question> asked, Reply reply) {
+    public static String result(Reply reply) {
         return switch (reply) {
             case Reply.Answered answered -> answered(answered.answers());
             case Reply.Declined declined -> ToolOutcome.failure(DECLINED);
-            case Reply.Clarify clarify -> ToolOutcome.failure(DECLINED_WITH_REASON + clarifyFeedback(asked, clarify.answers()));
         };
     }
 
@@ -185,20 +173,6 @@ public final class Questions {
         }
         envelope.add("answers", list);
         return envelope.toString();
-    }
-
-    private static String clarifyFeedback(List<Question> asked, List<Answer> answers) {
-        StringBuilder out = new StringBuilder("The owner wants to clarify these questions.\n"
-                + "This means they may have additional information, context or questions for you.\n"
-                + "Take their response into account and then reformulate the questions if appropriate.\n"
-                + "Start by asking them what they would like to clarify.\n\n"
-                + "Questions asked:");
-        for (Question q : asked) {
-            Answer a = answers.stream().filter(x -> x.question().equals(q.question())).findFirst().orElse(null);
-            out.append("\n- \"").append(q.question()).append("\"\n  ")
-                    .append(a == null ? "(No answer provided)" : "Answer: " + a.answer());
-        }
-        return out.toString();
     }
 
     /**

@@ -233,23 +233,6 @@ class AskUserQuestionToolTest {
     }
 
     @Test
-    void chatAboutThisRejectsWithTheQuestionsAndWhatWasAnsweredSoFar() {
-        AtomicReference<String> result = new AtomicReference<>();
-        tool.invoke(call(MANY, result));
-        desk.pending().pick(1);
-        desk.pending().clarify();
-        assertTrue(ToolOutcome.failed(result.get()));
-        assertEquals("Your owner doesn't want to answer right now. To tell you how to proceed, your owner said:\n"
-                + "The owner wants to clarify these questions.\n"
-                + "This means they may have additional information, context or questions for you.\n"
-                + "Take their response into account and then reformulate the questions if appropriate.\n"
-                + "Start by asking them what they would like to clarify.\n\n"
-                + "Questions asked:\n"
-                + "- \"Which furnace?\"\n  Answer: Smoker\n"
-                + "- \"Which fuels?\"\n  (No answer provided)", message(result.get()));
-    }
-
-    @Test
     void duringAChannelVisitTheCallIsRefusedAtOnceWithWhatToDoInstead() {
         channel = true;
         AtomicReference<String> result = new AtomicReference<>();
