@@ -7,10 +7,10 @@ import com.dwinovo.numen.api.client.data.ClientPrefs;
 import com.dwinovo.numen.api.client.ui.IDrawSurface;
 import com.dwinovo.numen.api.client.ui.NumenTheme;
 import com.dwinovo.numen.api.client.ui.widget.UiRoot;
+import com.dwinovo.numen.api.client.voice.TtsBackends;
 import com.dwinovo.numen.api.data.ModLanguageData;
 import com.dwinovo.numen.api.mind.LibraryDesk;
 import com.dwinovo.numen.api.mind.Slot;
-import com.dwinovo.numen.api.voice.VoiceProfile;
 import com.google.gson.JsonObject;
 import net.minecraft.client.resources.language.I18n;
 import net.minecraft.network.chat.Component;
@@ -46,14 +46,11 @@ final class VoiceSection extends LibrarySection<ClientLibraries.Voice> {
                     if (voice == null) {
                         return new LibraryListPanel.Row(e.name(), meta(e.base(), "?"), true, null);
                     }
-                    String detail;
-                    if (VoiceProfile.BACKEND_SOVITS.equals(voice.backend())) detail = nb(voice.refAudio()) ? voice.refAudio() : "?";
-                    else if (VoiceProfile.BACKEND_MINIMAX.equals(voice.backend())
-                            || VoiceProfile.BACKEND_FISH.equals(voice.backend())) detail = nb(voice.voice()) ? voice.voice() : "?";
-                    else detail = nb(voice.model()) ? voice.model() : "?";
-                    String line = I18n.get(ModLanguageData.Keys.VOICE_LIST_META, voice.backend(), detail,
+                    TtsBackends.Entry backend = TtsBackends.of(voice.backend());
+                    String listed = backend.listed().apply(voice);
+                    String line = I18n.get(ModLanguageData.Keys.VOICE_LIST_META, voice.backend(), nb(listed) ? listed : "?",
                             Math.round(voice.volume() * 5.0f));
-                    boolean noKey = !VoiceProfile.BACKEND_SOVITS.equals(voice.backend())
+                    boolean noKey = backend.needsKey()
                             && ClientMachines.get().keychain().get(voice.keyService()) == null;
                     if (noKey) line += " · " + I18n.get(ModLanguageData.Keys.VOICE_NO_KEY, voice.keyService());
                     return new LibraryListPanel.Row(e.name(), meta(e.base(), line), noKey, bound(Slot.VOICE, e.id()));
