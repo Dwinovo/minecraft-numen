@@ -2,6 +2,8 @@ package com.dwinovo.numen.api.client.screen.chat;
 
 import com.dwinovo.numen.api.agent.provider.LlmToolCall;
 
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 
 /**
@@ -12,6 +14,9 @@ import java.util.List;
  *
  * <p>时刻都来自对话记录里每条记录本来带的时间戳,不另记:思考是它前一条记录到这一轮的间隔,调用是发出到结果回来的间隔,
  * 还在跑的一步用此刻减去它开始的时刻。成败只认 {@code ToolOutcome.failed},由调用方带进来,这里不猜字符串。
+ *
+ * <p>用了多久说的是她自己用掉的时间:她在等主人的时段({@link Wait})不算,一步里、一整段里都扣掉。哪些时段是在等主人
+ * 由调用方给,这里只做扣除。
  */
 public final class ProcessLine {
 
@@ -61,12 +66,43 @@ public final class ProcessLine {
             return call == null && thought == null;
         }
 
-        /** 这一步用了多少毫秒:在跑的算到此刻;没有开始时刻、或结束了却没留下结束时刻的算 0。 */
-        public long millis(long now) {
+        /** 这一步她用了多少毫秒:在跑的算到此刻,等主人的时段不算;没有开始时刻、或结束了却没留下结束时刻的算 0。 */
+        public long millis(long now, List<Wait> waits) {
             if (start <= 0) return 0;
-            long until = running ? now : end;
-            return Math.max(0, until - start);
+            return worked(start, running ? now : end, waits, now);
         }
+    }
+
+    /**
+     * 她在等主人的一段时间:主人在答她的提问,或者在点一张许可。
+     *
+     * @param end 等到的时刻;0 = 还在等
+     */
+    public record Wait(long start, long end) {
+
+        /** 这一步从头到尾都在等主人(一次要主人作答的调用)。 */
+        public static Wait during(Step step) {
+            return new Wait(step.start(), step.running() ? 0 : Math.max(step.start(), step.end()));
+        }
+    }
+
+    /** {@code from} 到 {@code until} 之间她自己用掉的毫秒:扣掉落在这段里的等主人的时段,几段叠着的只扣一次。 */
+    static long worked(long from, long until, List<Wait> waits, long now) {
+        if (until <= from) return 0;
+        List<long[]> inside = new ArrayList<>();
+        for (Wait w : waits) {
+            long a = Math.max(from, w.start()), b = Math.min(until, w.end() > 0 ? w.end() : now);
+            if (b > a) inside.add(new long[] {a, b});
+        }
+        inside.sort(Comparator.comparingLong(span -> span[0]));
+        long waited = 0, covered = from;
+        for (long[] span : inside) {
+            if (span[1] > covered) {
+                waited += span[1] - Math.max(covered, span[0]);
+                covered = span[1];
+            }
+        }
+        return until - from - waited;
     }
 
     /** 这段过程里的调用,按先后。 */
@@ -96,16 +132,16 @@ public final class ProcessLine {
     }
 
     /**
-     * 整段用了多少毫秒:从这段过程开始的那一刻到最后一步结束(最后一步还在跑就算到此刻)。
+     * 整段她用了多少毫秒:从这段过程开始的那一刻到最后一步结束(最后一步还在跑就算到此刻),等主人的时段不算。
      *
      * @param since 这段过程开始的时刻——它前面那条记录(主人那句话、她自己上一句话)的时刻:她从那时起就在等模型,
      *              不是从第一次调用发出才算;0 = 记录里没有时刻,整段不计时
      */
-    public static long totalMillis(long since, List<Step> steps, long now) {
+    public static long totalMillis(long since, List<Step> steps, long now, List<Wait> waits) {
         if (since <= 0) return 0;
         Step last = steps.get(steps.size() - 1);
         long until = last.running() ? now : last.end() > 0 ? last.end() : last.start();
-        return Math.max(0, until - since);
+        return worked(since, until, waits, now);
     }
 
     /** 毫秒读作整秒(向下取整,走动的秒数与定格的秒数同一个读法)。 */

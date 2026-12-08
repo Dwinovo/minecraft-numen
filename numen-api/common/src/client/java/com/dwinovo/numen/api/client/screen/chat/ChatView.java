@@ -103,10 +103,13 @@ public final class ChatView implements CenterView {
             return size() > 512;
         }
     };
-    /** 一次调用读作的那一句:同一次调用只问一次工具表。访问序 LRU。 */
-    private final Map<String, String> toolLines = new LinkedHashMap<>(256, 0.75f, true) {
+    /** 一次调用向工具表问来的:读作哪一句、是不是要等主人作答。 */
+    private record CallRead(String line, boolean waitsForOwner) {}
+
+    /** 同一次调用只问一次工具表。访问序 LRU。 */
+    private final Map<String, CallRead> callReads = new LinkedHashMap<>(256, 0.75f, true) {
         @Override
-        protected boolean removeEldestEntry(Map.Entry<String, String> e) {
+        protected boolean removeEldestEntry(Map.Entry<String, CallRead> e) {
             return size() > 1024;
         }
     };
@@ -280,6 +283,8 @@ public final class ChatView implements CenterView {
         final Map<UUID, Integer> planAt = new HashMap<>();
         final Map<UUID, List<TodoTool.Item>> plan = new HashMap<>();
         final Map<UUID, Transcript.Speaker> speakers = new HashMap<>();
+        /** 她在等主人的时段(挂着或答过的许可、要主人作答的调用):过程用了多久不算它们。 */
+        final List<ProcessLine.Wait> waits = new ArrayList<>();
     }
 
     /**
@@ -329,6 +334,7 @@ public final class ChatView implements CenterView {
         long lastTs = 0;
         // 她的征询按到的时刻排进时间线。只在和她的私聊里:征询问的是她的身体
         List<ConsentCards.Card> asks = ConsentCards.history(solo());
+        for (ConsentCards.Card ask : asks) f.waits.add(new ProcessLine.Wait(ask.arrivedAt(), ask.settledAt()));
         int asked = 0;
         for (Entry entry : source) {
             msgIndex++;
@@ -383,9 +389,10 @@ public final class ChatView implements CenterView {
                     }
                     for (LlmToolCall tc : turn.toolCalls()) {
                         boolean fresh = out.size() > outBefore;
-                        addStep(f, who, fresh ? msgIndex : msgIndex - 1, fresh ? entry.ts() : prevTs,
-                                ProcessLine.Step.call(tc, entry.ts(), resultAt.getOrDefault(tc.id(), 0L),
-                                !done.contains(tc.id()), failed.contains(tc.id()), results.get(tc.id())));
+                        ProcessLine.Step step = ProcessLine.Step.call(tc, entry.ts(), resultAt.getOrDefault(tc.id(), 0L),
+                                !done.contains(tc.id()), failed.contains(tc.id()), results.get(tc.id()));
+                        addStep(f, who, fresh ? msgIndex : msgIndex - 1, fresh ? entry.ts() : prevTs, step);
+                        if (read(tc).waitsForOwner()) f.waits.add(ProcessLine.Wait.during(step));
                         // 这次调用写下的计划是她的一条清单消息,画在这次调用之后
                         List<TodoTool.Item> plan = PlanChecklist.of(tc, results.get(tc.id()));
                         if (plan != null) checklist(f, who, msgIndex, plan, now);
@@ -565,15 +572,15 @@ public final class ChatView implements CenterView {
         for (ProcessLine.Step s : steps) {
             if (s.awaiting()) continue;
             rows.add(s.isCall()
-                    ? new Transcript.Step(s.call().id(), true, toolLine(s.call()), secsOf(s, now), s.running(), s.failed(),
+                    ? new Transcript.Step(s.call().id(), true, toolLine(s.call()), secsOf(s, now, f.waits), s.running(), s.failed(),
                             s.receipt() == null ? null : ChatDisplayModes.current().toolText(s.receipt()))
-                    : new Transcript.Step(null, false, s.thought().stripTrailing(), secsOf(s, now), s.running(), false, null));
+                    : new Transcript.Step(null, false, s.thought().stripTrailing(), secsOf(s, now, f.waits), s.running(), false, null));
         }
         // 标识按"她、接在第几条记录后面"认:从等模型到第一步落库是同一块,开合与过渡都不断
         String key = "proc#" + f.processWho + "#" + f.processAfter;
         int nth = f.processSeq.merge(key, 1, Integer::sum);
         f.out.add(new Transcript.Process(speaker(f, f.processWho), nth == 1 ? key : key + "#" + nth,
-                head(f.processSince, steps, now), rows, f.processAfter));
+                head(f.processSince, steps, now, f.waits), rows, f.processAfter));
         f.process.clear();
         f.processWho = null;
         f.processAfter = -1;
@@ -583,11 +590,11 @@ public final class ChatView implements CenterView {
     /**
      * 收起那一行写什么。在想或在等模型:"思考中"、已用的时间;在跑一次调用:这次调用读作的那一句、已用的时间;
      * 收了:"已思考"加整段用了多久——她做了哪几步点开看,这一行不替哪一步说话;最后一步失败是失败色。
-     * 时间从这段过程开始({@code since}:她开始等模型的那一刻)算起;走着的写成 分:秒,定下来的写成一句时长。
+     * 时间从这段过程开始({@code since}:她开始等模型的那一刻)算起,她等主人的时段不算;走着的写成 分:秒,定下来的写成一句时长。
      */
-    private Transcript.Head head(long since, List<ProcessLine.Step> steps, long now) {
+    private Transcript.Head head(long since, List<ProcessLine.Step> steps, long now, List<ProcessLine.Wait> waits) {
         ProcessLine.Step current = ProcessLine.current(steps);
-        long total = ProcessLine.totalMillis(since, steps, now);
+        long total = ProcessLine.totalMillis(since, steps, now, waits);
         if (current == null) {
             String lab = since > 0 ? I18n.get(ModLanguageData.Keys.CHAT_PROCESS_THOUGHT_FOR, lasted(total))
                     : I18n.get(ModLanguageData.Keys.CHAT_PROCESS_THOUGHT);
@@ -611,8 +618,8 @@ public final class ChatView implements CenterView {
     }
 
     /** 一步右边写的秒数;记录里没有时刻的不写。 */
-    private static String secsOf(ProcessLine.Step s, long now) {
-        return s.start() > 0 ? I18n.get(ModLanguageData.Keys.CHAT_PROCESS_SECS, ProcessLine.seconds(s.millis(now))) : "";
+    private static String secsOf(ProcessLine.Step s, long now, List<ProcessLine.Wait> waits) {
+        return s.start() > 0 ? I18n.get(ModLanguageData.Keys.CHAT_PROCESS_SECS, ProcessLine.seconds(s.millis(now, waits))) : "";
     }
 
     /**
@@ -621,11 +628,16 @@ public final class ChatView implements CenterView {
      * ({@link com.dwinovo.numen.api.client.chat.ChatDisplayMode#toolText})——每次现算,联系人晚一步到也跟得上。
      */
     private String toolLine(LlmToolCall tc) {
-        String line = toolLines.computeIfAbsent(tc.id(), k -> {
+        return ChatDisplayModes.current().toolText(read(tc).line());
+    }
+
+    /** 这次调用向工具表问来的那几样;没登记的工具(旧日志里的调用)不等主人。 */
+    private CallRead read(LlmToolCall tc) {
+        return callReads.computeIfAbsent(tc.id(), k -> {
             NumenTool tool = ToolRegistry.resolve(Minecraft.getInstance().getUser().getProfileId(), tc.name());
-            return ToolLine.of(ToolWords.label(tc.name()), NumenTool.summaryOf(tool, tc.arguments()));
+            return new CallRead(ToolLine.of(ToolWords.label(tc.name()), NumenTool.summaryOf(tool, tc.arguments())),
+                    tool != null && tool.waitsForOwner());
         });
-        return ChatDisplayModes.current().toolText(line);
     }
 
     // ---- 招呼页 ----
