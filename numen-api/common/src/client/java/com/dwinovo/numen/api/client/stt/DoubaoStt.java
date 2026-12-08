@@ -16,6 +16,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.IntFunction;
 
 /**
  * 豆包语音(火山引擎)大模型实时语音识别:{@code /api/v3/sauc/bigmodel} 双向 WebSocket。
@@ -161,7 +162,8 @@ public final class DoubaoStt implements SttBackend {
                 return;
             }
             if (held != null) {
-                send(DoubaoFrames.audioRequest(next(), held, false));
+                byte[] block = held;
+                send(seq -> DoubaoFrames.audioRequest(seq, block, false));
             }
             held = pcm;
         }
@@ -173,7 +175,7 @@ public final class DoubaoStt implements SttBackend {
             }
             byte[] tail = held == null ? new byte[0] : held;
             held = null;
-            send(DoubaoFrames.audioRequest(next(), tail, true));
+            send(seq -> DoubaoFrames.audioRequest(seq, tail, true));
             // 正常情况服务端会回一个"最后一包";它没回也得收尾,不然按钮一直转
             CompletableFuture.runAsync(() -> settle(text),
                     CompletableFuture.delayedExecutor(FINAL_WAIT_SEC, TimeUnit.SECONDS));
@@ -186,12 +188,14 @@ public final class DoubaoStt implements SttBackend {
             chain.thenAccept(WebSocket::abort);
         }
 
+        /** 下一帧的序号。只在 {@code chain} 上取,所以序号就是帧真正发出去的先后。 */
         private int next() {
             return seq++;
         }
 
-        private void send(byte[] frame) {
-            chain = chain.thenCompose(ws -> sendOn(ws, frame));
+        /** 把一帧排到链尾;序号等轮到它发的那一刻才取——握手还没完成时排进来的音频,序号得排在首帧后面。 */
+        private void send(IntFunction<byte[]> frame) {
+            chain = chain.thenCompose(ws -> sendOn(ws, frame.apply(next())));
             watch(chain);
         }
 
