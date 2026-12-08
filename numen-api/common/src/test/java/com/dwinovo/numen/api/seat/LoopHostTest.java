@@ -58,10 +58,18 @@ class LoopHostTest {
     private static final class Scripted implements Mind {
         final Deque<ModelOutcome> replies = new ArrayDeque<>();
         final List<ModelRequest> asked = new ArrayList<>();
+        /** 下一次被问到时先流出来的一段思考;没有是 null。 */
+        private String thought;
 
         Scripted say(String text) {
             replies.add(new ModelOutcome.Answered(new AssistantTurn(text, List.of(), null), Usage.ZERO));
             return this;
+        }
+
+        /** 下一次被问到时先流出一段思考,回的却是空的:她这一轮没有要说的。 */
+        Scripted thinkAndSayNothing(String thought) {
+            this.thought = thought;
+            return say("");
         }
 
         Scripted ask(String id, String args) {
@@ -90,6 +98,10 @@ class LoopHostTest {
         public void ask(com.dwinovo.numen.api.library.EntryId provider, UUID companion, ModelRequest request, CancelToken cancel,
                         Consumer<ModelPort.Delta> onDelta, Consumer<ModelOutcome> onDone) {
             asked.add(request);
+            if (thought != null) {
+                onDelta.accept(new ModelPort.Delta("", thought));
+                thought = null;
+            }
             onDone.accept(replies.poll());
         }
     }
@@ -169,6 +181,22 @@ class LoopHostTest {
         assertTrue(messages.getLast().toString().contains("she stands by the lake"),
                 "the request ends with the state the seat gave at the start of the run: " + messages.getLast());
         assertTrue(model.asked.getFirst().systemPrompt().contains("# Persona"), "the prompt is composed on the client");
+    }
+
+    @Test
+    void aTurnThatEndsWithNothingSaidTakesItsLiveThinkingOffTheOwnersScreen() throws Exception {
+        List<com.dwinovo.numen.api.mind.Feed> fed = new ArrayList<>();
+        com.dwinovo.numen.api.mind.FeedEncoder encoder = new com.dwinovo.numen.api.mind.FeedEncoder(host, fed::addAll);
+        model.thinkAndSayNothing("nothing to add");
+
+        host.submitPrompt("嗯");
+        until("the run is over", () -> !model.asked.isEmpty() && host.status().phase() == null);
+        encoder.flush();
+
+        assertTrue(fed.contains(new com.dwinovo.numen.api.mind.Feed.Delta("", "nothing to add")), "her thinking streamed: " + fed);
+        var view = new com.dwinovo.numen.api.client.agent.CompanionView(HER, host, event -> { });
+        view.apply(fed);
+        assertEquals("", view.liveReasoning(), "the turn is over, so nothing of it is still shown as being thought");
     }
 
     @Test

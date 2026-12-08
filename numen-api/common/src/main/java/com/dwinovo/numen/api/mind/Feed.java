@@ -27,7 +27,7 @@ public sealed interface Feed {
     /** 她的一条回复落了库。有工具调用时 {@code content} 是开工前顺嘴的一句。 */
     record Replied(String content, boolean hasToolCalls) implements Feed {}
 
-    /** 这次调用没落库就结束了(失败或被切断):半截文字作废,语音收尾。 */
+    /** 这次调用没落库就结束了(失败、被切断,或她这一轮没有要说的):半截文字作废,语音收尾。 */
     record TurnCut() implements Feed {}
 
     /** 执行了一次切断(停止、死亡、登出……):语音闭嘴,头顶的残句收起。 */

@@ -5,7 +5,6 @@ import com.dwinovo.numen.api.agent.loop.Hold;
 import com.dwinovo.numen.api.agent.loop.LoopEvent;
 import com.dwinovo.numen.api.mind.LoopHost;
 import com.dwinovo.numen.api.agent.loop.Phase;
-import com.dwinovo.numen.api.agent.loop.RunEnd;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -24,9 +23,11 @@ public final class FeedEncoder {
     private final LoopHost loop;
     private final Consumer<List<Feed>> out;
     private final List<Feed> events = new ArrayList<>();
-    /** 在飞回复已长出的正文与思考;回复落库、失败或被切断时清空。 */
+    /** 在飞回复已长出的正文与思考;那次调用了结时清空。 */
     private final StringBuilder partial = new StringBuilder();
     private final StringBuilder reasoning = new StringBuilder();
+    /** 发出去的那次调模型还没了结:它的回复还没落库,也还没被下一次调用或 run 的收尾作废。 */
+    private boolean inFlight;
     private CompanionState sentState;
     private List<EventQueue.Preview> sentPending;
 
@@ -41,6 +42,7 @@ public final class FeedEncoder {
         switch (event) {
             case LoopEvent.TurnStarted turn -> {
                 clearPartial();
+                inFlight = true;
                 events.add(new Feed.TurnStart(turn.ownerSpoke()));
             }
             case LoopEvent.ModelDelta delta -> {
@@ -55,11 +57,14 @@ public final class FeedEncoder {
             }
             case LoopEvent.AssistantMessage message -> {
                 clearPartial();
+                inFlight = false;
                 events.add(new Feed.Replied(message.turn().content(), message.turn().hasToolCalls()));
             }
             case LoopEvent.RunEnded ended -> {
-                if (!(ended.end() instanceof RunEnd.Done)) {
-                    clearPartial();   // 失败或被切断:半截文字作废、语音收尾
+                // run 收了,那次调用的回复却没落库(失败、被切断,或她这一轮没有要说的):半截文字作废、语音收尾
+                if (inFlight) {
+                    clearPartial();
+                    inFlight = false;
                     events.add(new Feed.TurnCut());
                 }
             }
