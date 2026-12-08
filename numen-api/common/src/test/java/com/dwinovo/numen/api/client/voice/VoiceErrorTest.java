@@ -33,6 +33,19 @@ class VoiceErrorTest {
     }
 
     @Test
+    void theVendorsWordsAreFoundInsideAWrapperToo() {
+        VoiceError refused = VoiceHttp.httpError("Doubao TTS", 403,
+                "{\"header\":{\"reqid\":\"r\",\"code\":45000030,\"message\":\"requested resource not granted\"}}");
+        assertEquals("requested resource not granted", refused.arg(2));
+
+        VoiceError nested = VoiceHttp.httpError("X", 400, "{\"error\":{\"code\":1,\"message\":\"bad voice\"}}");
+        assertEquals("bad voice", nested.arg(2));
+
+        VoiceError plain = VoiceHttp.httpError("X", 400, "{\"error\":\"bad voice\"}");
+        assertEquals("bad voice", plain.arg(2));
+    }
+
+    @Test
     void theLogMessageHasTheCodeAndTheWords() {
         String m = VoiceError.of(VoiceError.API, "MiniMax", "1004: invalid api key").getMessage();
         assertEquals(true, m.contains("api") && m.contains("1004: invalid api key"), m);
