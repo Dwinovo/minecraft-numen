@@ -21,7 +21,7 @@ on:
       channel:
         description: 渠道
         type: choice
-        options: [beta, release]
+        options: [alpha, beta, release]
         default: beta
 
 permissions:
