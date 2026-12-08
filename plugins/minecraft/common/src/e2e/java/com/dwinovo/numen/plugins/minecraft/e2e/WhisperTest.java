@@ -7,13 +7,14 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * 用原版私聊跟她说话:她是玩家列表里的一个真玩家;主人 {@code /msg} 她,服务端把话送到主人客户端上她的大脑(假模型被问到),
- * 她的回话由服务端以原版私信的样子回到主人手里。不是她的主人的玩家私聊她,只是旁听,不叫醒她。
+ * 用原版私聊跟她说话:她是玩家列表里的一个真玩家;主人 {@code /msg} 她和在面板里对她说话是同一回事——服务端把话送到主人客户端上
+ * 她的大脑(假模型被问到),她的回话照她平时说话的样子(原版聊天行 {@code <她> 话})出现在主人的聊天框里。不是她的主人的玩家私聊她,
+ * 只是旁听,不叫醒她。
  */
 class WhisperTest extends Scenario {
 
     @Test
-    void a_summoned_companion_is_a_player_who_answers_a_private_message() throws Exception {
+    void a_summoned_companion_is_a_player_who_answers_her_owners_private_message_in_his_chat() throws Exception {
         HeadlessOwner owner = joinOwner("e2e_whisperer", "zh_cn");
         summon(owner, "Mia");
         assertTrue(console("list").contains("Mia"), "she is not on the player list");
@@ -22,9 +23,9 @@ class WhisperTest extends Scenario {
 
         owner.bot().command("msg Mia 你好");
 
-        Bot.Message reply = owner.bot().await(mark, m -> "commands.message.display.incoming".equals(Text.key(m.content()))
-                && Text.arguments(m.content()).contains("你好呀,我在。"), WAIT, "她以私信回的话");
-        assertTrue(Text.arguments(reply.content()).get(0).equals("Mia"), "the whisper is not from her: " + reply.text());
+        Bot.Message reply = owner.bot().await(mark, m -> "chat.type.text".equals(Text.key(m.content()))
+                && Text.arguments(m.content()).contains("你好呀,我在。"), WAIT, "她在主人聊天框里回的话");
+        assertTrue(Text.arguments(reply.content()).get(0).equals("Mia"), "the line is not hers: " + reply.text());
         assertTrue(MODEL.wasToldAbout("你好"), "her brain was never asked about the whisper");
     }
 
