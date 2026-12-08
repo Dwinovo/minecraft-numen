@@ -38,8 +38,8 @@ import static com.dwinovo.numen.plugins.minecraft.gametest.GameTestKit.*;
 
 /**
  * 程序从入口跑:模型一次回复里的一段程序,经内脑派发的同一个顺序({@link GameTestKit#round})逐个派 API 调用——占身体的等它收尾
- * 再往下走;成功直接返回值、失败抛错,程序按它分支;主人停止或开口时停在调用之间,回执如实写停在哪一行;内置的
- * minecraft.work.mine 挖空一块埋在石头里的矿;计划写进回执,对话流据此画清单。
+ * 再往下走;成功直接返回值、失败抛错,程序按它分支;主人停止或开口时停在调用之间,回执如实写停在哪一行;一段程序扫到
+ * 埋在石头里的矿、交给 minecraft.work.dig 挖空;计划写进回执,对话流据此画清单。
  */
 public class ScriptGameTests {
 
@@ -153,11 +153,11 @@ public class ScriptGameTests {
     }
 
     /**
-     * 内置的 minecraft.work.mine:四颗铁矿埋在一块石头里,一段程序扫到它们,把那一团交给 {@code minecraft.work.mine} 挖空——走到够得着、挖、
-     * 捡,直到交给它的一格不剩;铁都进了包,返回挖了几格。它里面没有一处接住错误往下走:哪一步失败,整段就停在那一步。
+     * 扫到的一团原样交给挖:四颗铁矿埋在一块石头里,一段程序扫到它们,把那一团交给 {@code minecraft.work.dig}——它自己走到够得着的
+     * 地方,把交给它的挖到一格不剩;铁都进了包,交回的 {@code dug} 是挖了几格。
      */
     @GameTest(template = "floor20", timeoutTicks = 366, batch = "numen_scripts")
-    public static void work_mine_digs_out_ore_buried_in_stone(GameTestHelper helper) {
+    public static void program_digs_out_scanned_ore_buried_in_stone(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         for (int x = 6; x <= 12; x++) {
             for (int z = 6; z <= 12; z++) {
@@ -172,17 +172,17 @@ public class ScriptGameTests {
         NumenPlayer her = spawnAt(helper, "gametest_lua_mine", new BlockPos(9, 7, 9), false);
         her.getInventory().add(new ItemStack(Items.IRON_PICKAXE));
         LlmToolCall run = programCall(
-                "return minecraft.work.mine(minecraft.scan.blocks(\"minecraft:iron_ore\", {radius = 8})[1])");
+                "return minecraft.work.dig(minecraft.scan.blocks(\"minecraft:iron_ore\", {radius = 8})[1]).dug");
         Round[] round = new Round[1];
 
         steps(helper)
                 .thenExecute(() -> round[0] = round(helper, her, run))
                 .thenWaitUntil(() -> {
-                    helper.assertTrue(round[0].hasSettled(), "minecraft.work.mine has not finished");
+                    helper.assertTrue(round[0].hasSettled(), "minecraft.work.dig has not finished");
                     String msg = message(round[0], run);
                     helper.assertTrue(msg.startsWith("ok · "), msg);
                     helper.assertTrue(round[0].data().get("returned").getAsInt()
-                            >= ores.size(), "minecraft.work.mine did not return the cells it dug: " + msg);
+                            >= ores.size(), "minecraft.work.dig did not return the cells it dug: " + msg);
                     for (BlockPos ore : ores) {
                         helper.assertTrue(!level.getBlockState(ore).is(Blocks.IRON_ORE),
                                 "ore left at " + ore + ": " + msg);

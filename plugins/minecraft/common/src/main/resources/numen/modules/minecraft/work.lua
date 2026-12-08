@@ -1,5 +1,4 @@
--- Picking up, digging out and fishing: walk onto the dropped items lying around, dig out a cluster, cast a rod and
--- reel in what bites.
+-- Picking up and fishing: walk onto the dropped items lying around, cast a rod and reel in what bites.
 local M = {}
 
 ---Pick up the dropped items around you, nearest first, walking up to each with minecraft.move.walk(item.id): to where the pickup
@@ -72,36 +71,6 @@ function M.collect(opts)
       -- taken (by her, on the way) or gone while she walked: the next look at the ground decides what is left
     else
       error(err, 0)
-    end
-  end
-end
-
----Dig out one cluster: minecraft.work.dig walks up to what is out of reach and digs it (standing where the hand reaches the
----most of what is left), what it digs out going straight into your inventory, and again until none of it is left. When
----something it dug out did not fit in the inventory it stops and raises failed, with what stayed on the ground in
----err.data.on_ground. A round that digs nothing raises failed with what is left; a dig that can't get there or is refused
----raises its error as it is. It takes the cluster and no options; to dig a limited number of cells, use minecraft.work.dig
----with count.
----@param cluster Cluster|Cells What to dig: a cluster minecraft.scan.blocks found, as it is (or Cells, or a list of Blocks).
----@return integer dug How many cells it dug.
-function M.mine(cluster)
-  local dug = 0
-  while true do
-    local r = minecraft.work.dig(cluster)
-    dug = dug + r.dug
-    if #r.on_ground > 0 then
-      local first = r.on_ground[1]
-      raise("failed", "dug " .. dug .. " cell(s); your inventory is full: " .. first.item .. " x" .. first.count
-          .. " and what else did not fit stayed on the ground",
-          "make room (minecraft.inv.drop, or minecraft.container.put into a chest), then minecraft.work.collect() picks them up",
-          {dug = dug, left = r.left, on_ground = r.on_ground})
-    end
-    if r.left == 0 then
-      return dug
-    end
-    if r.dug == 0 then
-      raise("failed", "dug nothing this round and " .. r.left .. " cell(s) of it are left", nil,
-          {left = r.left, nearest = r.nearest})
     end
   end
 end

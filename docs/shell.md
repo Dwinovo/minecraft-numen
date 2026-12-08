@@ -81,7 +81,6 @@
 |---|---|
 | `move.explore(dir, opts)` | 一跳一跳 `move.walk` 到前面一列的 4 格内,每跳之后问 `until_`,返回真就停 |
 | `work.collect(opts)` | `scan.entities("item")` + 一件件 `move.walk` 走上去(原版玩家走过去就捡起) |
-| `work.mine(cluster)` | `work.dig(cluster)` 自己走到够得着、挖 → `work.collect` 捡,那一团挖完为止,返回挖了几格 |
 | `fight.clear(radius)` | `scan.entities("hostile")` + 一只一只 `fight.attack` |
 | `inv.make(item, count)` | `inv.make` 读原版来源挑一条料够的合成配方 → 2x2 在自己的格里、3x3 找一张工作台(16 格内最近的、或把带着的放在身边)→ `inv.craft` 到够数(3x3 把那张台的格交给它的 `at`) |
 | `inv.smelt` / `inv.give` | 烧炼是 `furnace.input`、`furnace.fuel` 放下,隔两秒 `furnace.take` 取一次,够数或久没出新的就收;给人是走到身边 `inv.drop` |
@@ -367,7 +366,7 @@ The script stopped at line 1 (move.walk) after 1 call: your owner spoke; t12 kee
 |---|---|---|
 | ⓪ 身体控制 | 寻路执行、瞄准、换工具、追着转头、等冷却、憋气;模型看不见 | Java,任务与身体 |
 | ① 原子 API | 对一个名词做一种意图;每刻控制在里面;过权限层;做的事报告给模型 | Java,登记处生成 Lua 函数 |
-| ② 内置模块 | 常见的组合(`minecraft.move.explore`、`minecraft.work.mine`、`minecraft.inv.make`、`minecraft.shape` …) | Lua,随模组或插件发布(jar 里 `numen/modules/<名字空间>/<组>.lua`),服务器起来时同步进服务器目录 `server/modules/` |
+| ② 内置模块 | 常见的组合(`minecraft.move.explore`、`minecraft.work.collect`、`minecraft.inv.make`、`minecraft.shape` …) | Lua,随模组或插件发布(jar 里 `numen/modules/<名字空间>/<组>.lua`),服务器起来时同步进服务器目录 `server/modules/` |
 | ③ 这一轮的程序 | `Lua` 工具的 `code` | Lua |
 
 权限层只守在 ①;反射独立于各层,能打断程序。判据:**秒级的决策进 Lua;每刻的控制、重计算(寻路搜索、大范围扫描)、权限、
@@ -380,8 +379,8 @@ The script stopped at line 1 (move.walk) after 1 call: your owner spoke; t12 kee
 - 程序里按名字直接用,**没有 `require`**:写了是 `no_function`,hint 是按名字用的写法;`Lua` 工具的说明里写明不需要也不能 require。第一次用到才装(沙箱全局表的 `__index`),每段程序一个新环境,所以热重载不用重启。模块名写错报"没有叫 X 的模块"
   并列出有哪些;一个模块读不通、跑出错、没返回表,只坏用到它的那一行。
 - 和第 ① 层的组同名的模块(`move`、`work`……)给那一组加函数。
-- 原来的内置脚本 `mine` 成了 `minecraft.work` 模块里的 `minecraft.work.mine(blocks)`(返回挖了几格),和 `minecraft.work.collect` 同组:
-  "挖出这些方块"是 work 这个领域的组合,名字照组里动词的写法。"整段当程序跑、`...` 取参"删了。
+- 挖一团矿没有模块函数:`minecraft.work.dig(cluster)` 一次调用就自己走到够得着的地方、把那一团挖到头,挖几团、没挖完要不要
+  再来一轮由她的程序写(control 0033)。"整段当程序跑、`...` 取参"的内置脚本没有了。
 
 ### 存在哪、怎么升级、怎么还原
 
@@ -437,7 +436,7 @@ The script stopped at line 1 (move.walk) after 1 call: your owner spoke; t12 kee
 |---|---|
 | `build.new/drop/delete/show/designs/built`、原语 `set/place/line/layer/cylinder/sphere/copy` | 几何是模块 `minecraft.shape`(`cyl`、`sphere`、`line`、`layer`…);放格子是 `minecraft.build.place(cells)` 一遍 |
 | `build.at` 放到放完 | `build.place` 整份走一遍(站不住的排到队尾、只重试一次),没放好的在回执里报剩余;要不要再来一轮由模型自己定 |
-| `scan.blocks` 的 `into` 与区域 | `scan.blocks` 交回团,`work.mine(cluster)` 先走后挖(§十二) |
+| `scan.blocks` 的 `into` 与区域 | `scan.blocks` 交回团,`work.dig(cluster)` 先走后挖(§十二) |
 | `use.block` 的左键、`use.gui/transfer/shift/close` | 左键一下 `use.hit`,挖是 `work.dig`;界面不给她,对一个目标做事是那种目标自己的一组函数(`container`、`furnace`……,control 0021) |
 | `inv.craft` 找配方、找台 | `inv.craft` 在自己的格里或点名的工作台上合一次,`minecraft.inv.make` 挑配方与工作台 |
 | `inv.take`(创造取物) | `minecraft.creative.give` |
@@ -494,9 +493,9 @@ The script stopped at line 1 (move.walk) after 1 call: your owner spoke; t12 kee
 按 §十;路线、移动、垫路料、寻路、征询卡片、计划与描述按 §十一。两边都碰到的几处:
 
 - **一团与一串格进目标**:`minecraft.move.walk`、`away` 收扫描交回的 Cluster 与 `minecraft.shape` 画的 Cells。
-- **`minecraft.work.mine(cluster)`**:`minecraft.work.dig(cluster)` 自己走到够得着那一团最多格的地方挖,挖出来的东西当场进她背包,
-  一轮一轮直到那一团不剩(`left == 0`);一轮一格也没挖到抛 `failed`,有东西放不下留在了地上(`on_ground`)也抛 `failed`。`minecraft.work.dig` 收一团就是收它的每一格。
-  GameTest 的挖矿辅助(`GameTestKit.mine`)与评测 `mine_iron` 的标准解是同一个流程拆成原子调用。
+- **一团交给挖**:`minecraft.work.dig(cluster)` 自己走到够得着那一团最多格的地方挖,挖出来的东西当场进她背包;收一团就是收它的每一格。
+  走了一趟仍有够不着的,交回里的 `left`、`nearest` 说还剩几格、最近的在哪;有东西放不下留在了地上,在 `on_ground` 里。再来一轮、换个地方
+  还是停手,由她的程序定,没有替她循环的模块函数(control 0033)。GameTest 的挖矿辅助(`GameTestKit.mine`)是一轮一轮这样调的。
 - **挖出来的东西当场进背包**(11-24,body 0011):她的手挖碎一格(`ServerPlayerGameMode.destroyBlock`)那一段里生成的掉落物——方块本身的、
   连带碎掉的(火把、箱子里的东西)——结束时逐件走原版的拾取,放不下的留在原地;这是身体的事,只在 Numen API 的 `Harvest` 一处,
   走路途中挖的、左键点一下碎的也一样。`minecraft.work.dig` 不等掉落物、不记去向:回执说这一趟进了背包的各几个
