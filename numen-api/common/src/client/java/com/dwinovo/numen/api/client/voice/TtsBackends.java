@@ -32,7 +32,7 @@ public final class TtsBackends {
      * @param labelKey   设置里显示的名字(语言键)
      * @param defaultUrl 官方端点,新建声线时预填
      * @param fields     表单上这一家要填的栏,按显示的顺序
-     * @param listed     列表上那行摘要拿条目的哪一样来认这条声线
+     * @param listed     列表上那行摘要拿什么来认这条声线;那一栏留空而这一家有缺省的,给实际用的那个
      * @param maker      声线条目加这台电脑上的 key → 后端
      */
     public record Entry(String id, String labelKey, String defaultUrl, List<Field> fields,
@@ -74,19 +74,19 @@ public final class TtsBackends {
                     List.of(new Field(Part.KEY, Keys.VOICE_FORM_KEY_DASHSCOPE, "sk-…"),
                             new Field(Part.MODEL, Keys.VOICE_FORM_DASHSCOPE_MODEL, DashScopeTts.DEFAULT_MODEL),
                             new Field(Part.VOICE, Keys.VOICE_FORM_DASHSCOPE_VOICE, DashScopeTts.DEFAULT_VOICE)),
-                    VoiceProfile::model,
+                    p -> DashScopeTts.modelOf(p.model()),
                     (p, key) -> new DashScopeTts(p.url(), key, p.model(), p.voice())),
             new Entry("mimo", Keys.VOICE_BACKEND_MIMO, MimoTts.DEFAULT_BASE,
                     List.of(new Field(Part.KEY, Keys.VOICE_FORM_KEY_MIMO, "sk-…"),
                             new Field(Part.MODEL, Keys.VOICE_FORM_MIMO_MODEL, MimoTts.DEFAULT_MODEL),
                             new Field(Part.VOICE, Keys.VOICE_FORM_MIMO_VOICE, MimoTts.DEFAULT_VOICE)),
-                    VoiceProfile::model,
+                    p -> MimoTts.modelOf(p.model()),
                     (p, key) -> new MimoTts(p.url(), key, p.model(), p.voice())),
             new Entry("doubao", Keys.VOICE_BACKEND_DOUBAO, DoubaoTts.DEFAULT_BASE,
                     List.of(new Field(Part.KEY, Keys.VOICE_FORM_KEY_DOUBAO, ""),
                             new Field(Part.MODEL, Keys.VOICE_FORM_DOUBAO_RESOURCE, DoubaoTts.DEFAULT_RESOURCE_ID),
                             new Field(Part.VOICE, Keys.VOICE_FORM_DOUBAO_SPEAKER, "zh_female_…_bigtts")),
-                    VoiceProfile::model,
+                    p -> DoubaoTts.resourceOf(p.model()),
                     (p, key) -> new DoubaoTts(p.url(), key, p.model(), p.voice())),
             new Entry("doubao_3", Keys.VOICE_BACKEND_DOUBAO_3, DoubaoTts3.DEFAULT_BASE,
                     List.of(new Field(Part.KEY, Keys.VOICE_FORM_KEY_DOUBAO, ""),

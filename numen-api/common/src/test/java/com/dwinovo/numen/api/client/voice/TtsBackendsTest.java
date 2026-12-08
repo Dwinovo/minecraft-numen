@@ -43,6 +43,19 @@ class TtsBackendsTest {
     }
 
     @Test
+    void aVoiceLeftOnItsServicesDefaultIsListedByTheDefaultItUses() {
+        assertEquals(DoubaoTts.DEFAULT_RESOURCE_ID, listed("{\"backend\":\"doubao\",\"voice\":\"v\"}"));
+        assertEquals(DashScopeTts.DEFAULT_MODEL, listed("{\"backend\":\"dashscope\"}"));
+        assertEquals(MimoTts.DEFAULT_MODEL, listed("{\"backend\":\"mimo\"}"));
+        assertEquals("seed-tts-1.0", listed("{\"backend\":\"doubao\",\"model\":\"seed-tts-1.0\",\"voice\":\"v\"}"));
+    }
+
+    private static String listed(String json) {
+        VoiceProfile profile = VoiceProfile.read(json);
+        return TtsBackends.of(profile.backend()).listed().apply(profile);
+    }
+
+    @Test
     void theTwoDoubaoGenerationsAreSeparateBackends() {
         VoiceProfile v3 = VoiceProfile.read("{\"backend\":\"doubao_3\",\"voice\":\"v\"}");
         VoiceProfile v2 = VoiceProfile.read("{\"backend\":\"doubao\",\"voice\":\"v\"}");

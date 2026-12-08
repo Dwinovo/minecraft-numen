@@ -67,9 +67,13 @@ public final class DoubaoTts implements TtsBackend {
     public DoubaoTts(String baseUrl, String apiKey, String resourceId, String speaker) {
         this.url = composeUrl(baseUrl);
         this.apiKey = apiKey == null ? "" : apiKey.strip();
-        this.resourceId = (resourceId == null || resourceId.isBlank())
-                ? DEFAULT_RESOURCE_ID : resourceId.strip();
+        this.resourceId = resourceOf(resourceId);
         this.speaker = speaker == null ? "" : speaker.strip();
+    }
+
+    /** 条目里写的资源 ID 实际用的是哪个:空着是 {@value #DEFAULT_RESOURCE_ID}。 */
+    public static String resourceOf(String written) {
+        return (written == null || written.isBlank()) ? DEFAULT_RESOURCE_ID : written.strip();
     }
 
     /** 宽容拼 URL：留空用缺省端点；补默认 scheme；去尾斜杠；已带路径直接用,否则补上。 */
