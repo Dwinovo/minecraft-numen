@@ -493,6 +493,7 @@ public final class ModLanguageData {
         public static final String VOICE_BACKEND_DASHSCOPE = "numen.voice.backend_dashscope";
         public static final String VOICE_BACKEND_MIMO    = "numen.voice.backend_mimo";
         public static final String VOICE_BACKEND_DOUBAO  = "numen.voice.backend_doubao";
+        public static final String VOICE_BACKEND_DOUBAO_3 = "numen.voice.backend_doubao_3";
         public static final String VOICE_FORM_URL       = "numen.voice.form_url";
         public static final String VOICE_FORM_KEY_MIMO  = "numen.voice.form_key_mimo";
         public static final String VOICE_FORM_MIMO_MODEL = "numen.voice.form_mimo_model";
@@ -1209,7 +1210,8 @@ public final class ModLanguageData {
         adder.add(Keys.VOICE_BACKEND_FISH,    "Fish Audio");
         adder.add(Keys.VOICE_BACKEND_DASHSCOPE, "Alibaba Model Studio (realtime)");
         adder.add(Keys.VOICE_BACKEND_MIMO,    "Xiaomi Mimo (Chat Completions)");
-        adder.add(Keys.VOICE_BACKEND_DOUBAO,  "Doubao (Volcengine)");
+        adder.add(Keys.VOICE_BACKEND_DOUBAO,  "Doubao TTS 1.0/2.0 (Volcengine)");
+        adder.add(Keys.VOICE_BACKEND_DOUBAO_3, "Doubao TTS 3.0 (Volcengine)");
         adder.add(Keys.VOICE_FORM_URL,       "Service URL");
         adder.add(Keys.VOICE_FORM_KEY_OPENAI,  "API Key");
         adder.add(Keys.VOICE_FORM_KEY_MINIMAX, "API Key");
@@ -2086,7 +2088,8 @@ public final class ModLanguageData {
         adder.add(Keys.VOICE_BACKEND_FISH,    "Fish Audio");
         adder.add(Keys.VOICE_BACKEND_DASHSCOPE, "阿里云百炼(实时)");
         adder.add(Keys.VOICE_BACKEND_MIMO,    "小米 Mimo(Chat Completions)");
-        adder.add(Keys.VOICE_BACKEND_DOUBAO,  "豆包(火山引擎)");
+        adder.add(Keys.VOICE_BACKEND_DOUBAO,  "豆包语音合成 1.0/2.0(火山引擎)");
+        adder.add(Keys.VOICE_BACKEND_DOUBAO_3, "豆包语音合成 3.0(火山引擎)");
         adder.add(Keys.VOICE_FORM_URL,       "服务地址");
         adder.add(Keys.VOICE_FORM_KEY_OPENAI,  "API Key");
         adder.add(Keys.VOICE_FORM_KEY_MINIMAX, "API Key");

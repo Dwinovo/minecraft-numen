@@ -41,4 +41,13 @@ class TtsBackendsTest {
         assertTrue(TtsBackends.of("doubao").needsKey());
         assertFalse(TtsBackends.of("gpt_sovits").needsKey(), "本地推理服务不用 key");
     }
+
+    @Test
+    void theTwoDoubaoGenerationsAreSeparateBackends() {
+        VoiceProfile v3 = VoiceProfile.read("{\"backend\":\"doubao_3\",\"voice\":\"v\"}");
+        VoiceProfile v2 = VoiceProfile.read("{\"backend\":\"doubao\",\"voice\":\"v\"}");
+
+        assertTrue(new SpokenVoice(v3, "k").createBackend() instanceof DoubaoTts3);
+        assertTrue(new SpokenVoice(v2, "k").createBackend() instanceof DoubaoTts);
+    }
 }

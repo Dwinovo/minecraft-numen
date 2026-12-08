@@ -87,7 +87,13 @@ public final class TtsBackends {
                             new Field(Part.MODEL, Keys.VOICE_FORM_DOUBAO_RESOURCE, DoubaoTts.DEFAULT_RESOURCE_ID),
                             new Field(Part.VOICE, Keys.VOICE_FORM_DOUBAO_SPEAKER, "zh_female_…_bigtts")),
                     VoiceProfile::model,
-                    (p, key) -> new DoubaoTts(p.url(), key, p.model(), p.voice())));
+                    (p, key) -> new DoubaoTts(p.url(), key, p.model(), p.voice())),
+            new Entry("doubao_3", Keys.VOICE_BACKEND_DOUBAO_3, DoubaoTts3.DEFAULT_BASE,
+                    List.of(new Field(Part.KEY, Keys.VOICE_FORM_KEY_DOUBAO, ""),
+                            new Field(Part.VOICE, Keys.VOICE_FORM_DOUBAO_SPEAKER, "multi_female_tuanzi_v3_uranus_bigtts"),
+                            new Field(Part.MODEL, Keys.VOICE_FORM_MODEL, DoubaoTts3.DEFAULT_MODEL)),
+                    VoiceProfile::voice,
+                    (p, key) -> new DoubaoTts3(p.url(), key, p.model(), p.voice())));
 
     private TtsBackends() {}
 
