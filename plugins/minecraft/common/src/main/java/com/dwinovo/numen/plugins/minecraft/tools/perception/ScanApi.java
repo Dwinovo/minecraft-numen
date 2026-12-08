@@ -257,7 +257,6 @@ public final class ScanApi {
                             boolean unbreakable,
                             boolean needsCorrectTool,
                             boolean currentHandCorrectTool,
-                            Optional<Integer> estimatedMiningTicks,
                             double distance,
                             boolean inReach,
                             @Doc("What else is known about it, one named entry per kind of fact: sign, storage, "
@@ -265,14 +264,14 @@ public final class ScanApi {
                                     + "when nothing more is known.")
                             Map<String, Map<String, Object>> details) {}
 
-    @Fn("One block: its id and state, hardness, whether your held tool is right, dig time, whether it is in reach, "
+    @Fn("One block: its id and state, hardness, whether your held tool is right, whether it is in reach, "
             + "and what else is known about it (a sign's text, what it holds).")
     @Example("minecraft.scan.block({x = 120, y = 64, z = -35})")
     @Example("local held = minecraft.scan.block({x = 120, y = 64, z = -35}).details.storage\nif held and held.inventories "
             + "then for _, it in ipairs(held.inventories[1].items) do print(it.item, it.count) end end")
     @Example("local f = minecraft.scan.block({x = 120, y = 64, z = -35}).details.furnace\nprint(f and f.cook_percent)")
     @Note("Instant and read-only, from any distance; nothing is opened or moved. The block id and its state properties "
-            + "(an end_portal_frame's has_eye), hardness, whether the tool in hand is right, an estimated dig time, and "
+            + "(an end_portal_frame's has_eye), hardness, whether the tool in hand is right, and "
             + "whether it is within your reach.")
     @Note("details is a table with one named entry per kind of fact; an entry is there only when it applies, and a "
             + "mod's integration adds entries of its own for its blocks. sign = {front, back, waxed}: the four lines "
@@ -310,19 +309,9 @@ public final class ScanApi {
         boolean needsTool = state.requiresCorrectToolForDrops();
         ItemStack hand = self.getMainHandItem();
         boolean handIsRightTool = hand.isCorrectToolForDrops(state);
-        Optional<Integer> ticks = Optional.empty();
-        if (!state.isAir() && hardness >= 0) {
-            float toolSpeed = hand.getDestroySpeed(state);
-            if (toolSpeed <= 0.0F) {
-                toolSpeed = 1.0F;
-            }
-            // 原版的规矩:不要求对口工具的方块总按快的那个除数算
-            float divisor = !needsTool || handIsRightTool ? 30.0F : 100.0F;
-            ticks = Optional.of(hardness == 0.0F ? 1 : Math.max(1, (int) Math.ceil(hardness * divisor / toolSpeed)));
-        }
         double distance = Math.sqrt(self.distanceToSqr(Vec3.atCenterOf(pos)));
         return new BlockInfo(BlockAt.of(pos, state), properties, state.isAir(), state.isSolid(),
-                !state.getFluidState().isEmpty(), hardness, hardness < 0, needsTool, handIsRightTool, ticks,
+                !state.getFluidState().isEmpty(), hardness, hardness < 0, needsTool, handIsRightTool,
                 Math.round(distance * 10.0) / 10.0, self.canInteractWithBlock(pos, 0.0),
                 Descriptions.of(Questions.BLOCK, self, pos));
     }
