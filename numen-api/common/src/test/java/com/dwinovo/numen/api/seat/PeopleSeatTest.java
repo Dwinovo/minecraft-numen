@@ -367,7 +367,7 @@ class PeopleSeatTest {
         assertEquals(List.of(), bob.pushed(SeatMethods.REQUESTS_CHANGED));
         alex.pushed.clear();
         alex.ask(SeatMethods.REQUESTS_ACCEPT, json("id", invite.get("id").getAsString()));
-        await(() -> !alex.pushed(SeatMethods.CHATS_CHANGED).isEmpty());
+        await(() -> !alex.pushed(SeatMethods.CHATS_CHANGED).isEmpty() && !alex.messageTexts().isEmpty());
         assertEquals(List.of(STEVE.toString(), ALEX.toString()), memberIds(listed(alex, chat)).stream().sorted().toList());
         assertEquals(List.of("(joined)"), alex.messageTexts());
 
@@ -546,7 +546,9 @@ class PeopleSeatTest {
             return null;
         }).get(10, TimeUnit.SECONDS);
 
-        await(() -> steve.pushed(SeatMethods.CHATS_CHANGED).size() == 2 && alex.pushed(SeatMethods.CHATS_CHANGED).size() == 2);
+        // 通知是提交之后一条一条推的:两段聊天变了的那两条和群里"她走了"的那一条都到了才往下看
+        await(() -> steve.pushed(SeatMethods.CHATS_CHANGED).size() == 2 && alex.pushed(SeatMethods.CHATS_CHANGED).size() == 2
+                && steve.messageTexts().contains("(left)") && alex.messageTexts().contains("(left)"));
         assertEquals(List.of(chat, direct).stream().sorted().toList(), steve.pushed(SeatMethods.CHATS_CHANGED).stream()
                 .map(p -> p.get("chat").getAsString()).sorted().toList());
         assertEquals(List.of(), bob.pushed);
