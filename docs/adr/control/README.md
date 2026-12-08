@@ -37,6 +37,7 @@ AI 怎么操控一个服务端玩家。网站上的长文是《怎么让 AI 操�
 | [0031](0031-module-functions-checked-against-their-annotations.md) | 12-05 | Lua 写的 API 函数在入口按声明核对实参:注解是唯一的声明,只查基本类型,对不上回 `bad_argument` 加签名 | 已接受 |
 | [0032](0032-fishing-is-composed-not-a-dedicated-action.md) | 12-08 | 钓鱼不是一个专门的动作:抛竿收线是右键、浮漂怎样了是看出来的、等是通用的 `minecraft.time.watch`(盯一只实体,关于它知道的事里有了点名的那几个值就交回),拼起来的几步是出厂库里的一段 Lua;Java 的钓鱼活删掉 | 已接受 |
 | [0033](0033-no-work-mine-the-loop-is-hers.md) | 12-08 | 删掉 `minecraft.work.mine`:它只是把 `work.dig` 再调一遍(真机对比两种写法发出的调用逐条相同),重复而且是黑盒;挖几团、没挖完要不要再来、背包满了怎么办由她的程序写 | 已接受 |
+| [0034](0034-dig-does-not-refuse-for-drops.md) | 12-08 | `minecraft.work.dig` 不因为掉不出东西而拒绝或跳过:给它哪几格就挖哪几格;掉不掉事先从 `scan.block` 看,事后回执说有几格什么都没掉(交回的值里是 `without_drops`);挖不动的、权限不许的照旧拒绝 | 已接受 |
 
 ## 沿着一件事看
 
