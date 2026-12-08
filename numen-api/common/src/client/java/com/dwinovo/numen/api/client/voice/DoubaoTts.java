@@ -1,13 +1,10 @@
 package com.dwinovo.numen.api.client.voice;
 
 import com.google.gson.JsonObject;
-import com.google.gson.JsonParser;
 
-import java.io.ByteArrayOutputStream;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
-import java.util.Base64;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 
@@ -140,51 +137,27 @@ public final class DoubaoTts implements TtsBackend {
     }
 
     /**
-     * NDJSON → 拼接好的裸 PCM（纯函数，可测）。逐行独立解析:带 {@code data} 的是音频分片,
+     * NDJSON → 拼接好的裸 PCM（纯函数，可测）。带 {@code data} 的是音频分片,
      * 收到 {@value #CODE_DONE} 即收工,其余非零码带着服务端的 message 抛出去。
      */
     static byte[] parseChunks(String body) {
-        ByteArrayOutputStream pcm = new ByteArrayOutputStream();
-        String lastMessage = "";
-        int lines = 0;
-        for (String raw : (body == null ? "" : body).split("\\R")) {
-            String line = raw.strip();
-            if (line.isEmpty()) continue;
-            lines++;
-            JsonObject o;
-            try {
-                o = JsonParser.parseString(line).getAsJsonObject();
-            } catch (RuntimeException e) {
-                throw VoiceError.of(e, VoiceError.REPLY_BAD, SERVICE, "not JSON");
-            }
+        String[] lastMessage = {""};
+        byte[] pcm = JsonLineAudio.collect(SERVICE, body, o -> {
             if (o.has("message") && o.get("message").isJsonPrimitive()) {
-                lastMessage = o.get("message").getAsString();
-            }
-            if (o.has("data") && o.get("data").isJsonPrimitive()) {
-                String encoded = o.get("data").getAsString();
-                if (!encoded.isBlank()) {
-                    try {
-                        pcm.writeBytes(Base64.getDecoder().decode(encoded));
-                    } catch (IllegalArgumentException e) {
-                        throw VoiceError.of(e, VoiceError.REPLY_BAD, SERVICE, "invalid base64 audio");
-                    }
-                }
+                lastMessage[0] = o.get("message").getAsString();
             }
             long code = o.has("code") && o.get("code").isJsonPrimitive()
                     ? o.get("code").getAsLong() : 0L;
-            if (code == CODE_DONE) break;
-            if (code != 0L) {
-                throw VoiceError.of(VoiceError.API, SERVICE, code + detail(lastMessage));
+            if (code != 0L && code != CODE_DONE) {
+                throw VoiceError.of(VoiceError.API, SERVICE, code + detail(lastMessage[0]));
             }
+            return new JsonLineAudio.Step(JsonLineAudio.string(o, "data"), code == CODE_DONE);
+        });
+        if (pcm.length == 0) {
+            throw lastMessage[0].isBlank() ? VoiceError.of(VoiceError.EMPTY_AUDIO)
+                    : VoiceError.of(VoiceError.API, SERVICE, lastMessage[0]);
         }
-        if (lines == 0) {
-            throw VoiceError.of(VoiceError.REPLY_BAD, SERVICE, "empty reply");
-        }
-        if (pcm.size() == 0) {
-            throw lastMessage.isBlank() ? VoiceError.of(VoiceError.EMPTY_AUDIO)
-                    : VoiceError.of(VoiceError.API, SERVICE, lastMessage);
-        }
-        return pcm.toByteArray();
+        return pcm;
     }
 
     private static String detail(String message) {
