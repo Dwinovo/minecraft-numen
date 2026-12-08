@@ -8,7 +8,6 @@ import com.dwinovo.numen.plugins.minecraft.pathing.spec.RouteSpec;
 import com.dwinovo.numen.api.task.TaskRecord;
 
 import net.minecraft.core.BlockPos;
-import net.minecraft.world.Container;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.LiquidBlock;
 import net.minecraft.world.level.block.state.BlockState;
@@ -76,19 +75,6 @@ public final class DigTaskRecord extends TaskRecord<DigCompanionTask.Dug> {
     /** 这一格此刻要不要挖:是本件活点名的格,而且 {@link #wants}。 */
     public boolean wantsAt(BlockPos pos, BlockState now) {
         return cells.contains(pos) && wants(cells.seenAt(pos), now);
-    }
-
-    /** 身上有没有能让它掉东西的工具(整个背包,不只快捷栏:她能从包里拿工具挖)。不要求工具的方块总是有。 */
-    public static boolean harvestable(Container inv, BlockState state) {
-        if (!state.requiresCorrectToolForDrops()) {
-            return true;
-        }
-        for (int i = 0; i < inv.getContainerSize(); i++) {
-            if (inv.getItem(i).isCorrectToolForDrops(state)) {
-                return true;
-            }
-        }
-        return false;
     }
 
     /** 挖 {@code blocks} 格的期限预算。 */

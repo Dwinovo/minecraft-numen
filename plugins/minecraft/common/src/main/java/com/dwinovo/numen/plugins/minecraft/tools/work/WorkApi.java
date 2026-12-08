@@ -60,14 +60,18 @@ public final class WorkApi {
     @Note("What you dig out goes straight into your inventory, the blocks the walk digs included; the result lists it "
             + "(got). What does not fit stays on the ground where it dropped and is listed too (on_ground): make room, "
             + "then `minecraft.work.collect()` picks it up.")
-    @Note("Background work: before it starts it checks something can be dug, harvested with your tools and is allowed, "
-            + "within reach or by walking up to it; when nothing is, it fails with kind denied, failed or out_of_reach "
+    @Note("Background work: before it starts it checks something can be dug and is allowed, within reach or by "
+            + "walking up to it; when nothing is, it fails with kind denied, failed or out_of_reach "
             + "and says why — no task starts and whatever you were doing goes on. It returns when the job ends: how "
             + "many cells it dug and how many are still out of reach, the nearest of them as a pos.")
-    @Note("Takes the best tool for each block; only digs what your tools actually harvest, and says so when nothing "
-            + "qualifies. Asks your owner before breaking a named block their rules want asked about; a refusal stops "
-            + "the job with the reason.")
-    @SeeAlso({"minecraft.move.walk", "minecraft.work.collect", "minecraft.scan.blocks", "numen.task.stop"})
+    @Note("Takes, for each block, the tool you carry that digs it fastest. It digs what you give it whether or not "
+            + "anything drops: stone dug by hand or diamond ore dug with a wooden pickaxe is gone and drops nothing, "
+            + "and the result says how many cells dropped nothing (without_drops). To know beforehand, "
+            + "`minecraft.scan.block` says whether the tool in your hand makes a block drop.")
+    @Note("Asks your owner before breaking a named block their rules want asked about; a refusal stops the job with "
+            + "the reason.")
+    @SeeAlso({"minecraft.move.walk", "minecraft.work.collect", "minecraft.scan.blocks", "minecraft.scan.block",
+            "numen.task.stop"})
     public static Job<DigCompanionTask.Dug> dig(ServerCall call, Dig args) {
         return Job.of(BlockActionOps.dig(call, args.blocks().stream().flatMap(s -> s.targets().stream()).toList(),
                 args.count().orElse(null)));

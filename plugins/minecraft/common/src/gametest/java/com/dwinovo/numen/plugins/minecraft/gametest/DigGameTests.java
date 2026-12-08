@@ -181,20 +181,31 @@ public class DigGameTests {
         return (boolean) DESTROYING_BLOCK.get(companion.gameMode);
     }
 
-    /** 手里的镐挖不下这种矿(木镐对钻石矿):当场失败,说清楚是工具不够,矿原样留着。 */
-    @GameTest(template = "floor16", timeoutTicks = 200, batch = ON_FOOT)
-    public static void dig_without_a_harvesting_tool_says_the_tool_is_short(GameTestHelper helper) {
+    /**
+     * 手里的镐挖不下这种矿(木镐对钻石矿):照挖。矿没了、什么都没掉,回执说什么都没掉、这种矿要对口的工具才掉东西,交回的值里
+     * 记着有一格什么都没掉。
+     */
+    @GameTest(template = "floor16", timeoutTicks = 300, batch = ON_FOOT)
+    public static void dig_with_a_tool_that_yields_no_drop_digs_and_says_so(GameTestHelper helper) {
         BlockPos ore = helper.absolutePos(new BlockPos(6, 2, 4));
         helper.getLevel().setBlockAndUpdate(ore, Blocks.DIAMOND_ORE.defaultBlockState());
         NumenPlayer companion = spawnAt(helper, "gametest_underequipped", new BlockPos(3, 2, 4), false);
         companion.getInventory().add(new ItemStack(Items.WOODEN_PICKAXE));
-        Mining mine = mineScanned(helper, companion, 8, "minecraft:diamond_ore", 1);
+        ToolRun dig = lua(companion, "local r = minecraft.work.dig(" + xyz(ore) + ")\n"
+                + "return {dug = r.dug, without_drops = r.without_drops, got = #r.got + #r.on_ground}");
 
         succeedWhen(helper, () -> {
-            helper.assertTrue(mine.done(), "dig has not finished");
-            helper.assertTrue(!mine.succeeded() && mine.outcome().contains("my tools can't harvest diamond_ore"),
-                    "the failure does not say the tool is short: " + mine.outcome());
-            helper.assertTrue(helper.getLevel().getBlockState(ore).is(Blocks.DIAMOND_ORE), "the ore was broken");
+            helper.assertTrue(dig.done(), "dig has not finished");
+            helper.assertTrue(dig.succeeded(), "the dig failed: " + dig.receipt());
+            com.google.gson.JsonObject returned = dig.data().getAsJsonObject("returned");
+            helper.assertTrue(returned.get("dug").getAsInt() == 1 && returned.get("without_drops").getAsInt() == 1
+                            && returned.get("got").getAsInt() == 0,
+                    "the value does not say one cell was dug and dropped nothing: " + dig.receipt());
+            helper.assertTrue(helper.getLevel().getBlockState(ore).isAir(), "the ore is still there: " + dig.receipt());
+            helper.assertTrue(companion.getInventory().countItem(Items.DIAMOND) == 0, "a diamond dropped");
+            helper.assertTrue(dig.receipt().contains("Nothing dropped.")
+                            && dig.receipt().contains("diamond_ore drops only when dug with a tool that fits it"),
+                    "the receipt does not say nothing dropped and why: " + dig.receipt());
             CompanionFactory.despawn(helper.getLevel().getServer(), companion);
         });
     }

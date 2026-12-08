@@ -12,7 +12,6 @@ import com.dwinovo.numen.plugins.minecraft.nav.DigQuote;
 import com.dwinovo.numen.plugins.minecraft.nav.NavText;
 import com.dwinovo.numen.plugins.minecraft.nav.Feet;
 import com.dwinovo.numen.plugins.minecraft.task.base.AbstractCompanionTask;
-import com.dwinovo.numen.plugins.minecraft.task.base.Precondition;
 import com.dwinovo.numen.plugins.minecraft.task.move.Arrival;
 import com.dwinovo.numen.plugins.minecraft.task.move.Destination;
 import com.dwinovo.numen.api.entity.Harvest;
@@ -47,10 +46,10 @@ import java.util.Set;
  *   <li>挖出来的东西当场进她背包,放不下的留在原地(这是身体的事,{@link Harvest});这件活只开一本账,回执里说这一趟得到了什么、
  *       哪些放不下留在了哪。</li>
  * </ul>
- * 每一格都经她的手(原版挖掘循环外套权限层),用工具、有掉落、进实际账。点名的目标格本身要主人同意时,动手之前问({@link #permit}):
- * 要问就站着等主人点头,不许就带着理由收场。
+ * 每一格都经她的手(原版挖掘循环外套权限层),用工具、进实际账。掉不掉东西不拦:手里的工具让它掉不出东西的格照挖,回执说有几格
+ * 什么都没掉。点名的目标格本身要主人同意时,动手之前问({@link #permit}):要问就站着等主人点头,不许就带着理由收场。
  *
- * <p>受理 = 此刻真能开始:受理之前({@link #preparation})判有没有手够得着、挖得成、工具收得到、许挖的格,或者有没有能走去挖的;都没有
+ * <p>受理 = 此刻真能开始:受理之前({@link #preparation})判有没有手够得着、挖得成、许挖的格,或者有没有能走去挖的;都没有
  * 就当场拒,说清楚为什么,没有任务编号。
  */
 public final class DigCompanionTask extends AbstractCompanionTask<DigTaskRecord, DigCompanionTask.Dug> {
@@ -64,8 +63,10 @@ public final class DigCompanionTask extends AbstractCompanionTask<DigTaskRecord,
 
     /** 挖掉了的点名格,按挖掉的先后。 */
     private final Set<BlockPos> dug = new LinkedHashSet<>();
-    /** 手里的工具收不到掉落的格。 */
-    private final Set<BlockPos> unharvestable = new HashSet<>();
+    /** 挖掉了却什么都没掉的点名格有几格。 */
+    private int dropless;
+    /** 其中要对口工具才掉东西的那几种方块(回执里说的名字),按挖到的先后。 */
+    private final Set<String> droplessForTool = new LinkedHashSet<>();
     /** 物理上挖不成的格:挖不动、贴着流体、顶着落沙。 */
     private final Set<BlockPos> ruledOut = new HashSet<>();
     /** 许可不许挖目标时说的理由(最近一格的);没有为 null。 */
@@ -78,6 +79,9 @@ public final class DigCompanionTask extends AbstractCompanionTask<DigTaskRecord,
 
     /** 正在挖的目标;没有为 null。 */
     private BlockPos digTarget;
+    /** 开始挖 {@link #digTarget} 那一刻它是什么方块、账上一共记了几件:碎掉时账没动就是这一格什么都没掉。 */
+    private BlockState digState;
+    private int harvestedBefore;
 
     /** 这件活里她的手挖出来的东西(连同走路途中挖的)记在这本账上:开工时开,收尾时收。 */
     private Harvest.Ledger harvest;
@@ -87,21 +91,8 @@ public final class DigCompanionTask extends AbstractCompanionTask<DigTaskRecord,
         this.digger = new BlockDigger(player);
     }
 
-    @Override
-    protected List<Precondition> preconditions() {
-        // 一种都收不到掉落就当场失败:挖了只会把方块毁掉。个别收不到的格挑目标时剔掉,所以混着的(煤挖得了、钻石挖不了)照挖
-        return List.of(() -> {
-            if (WorkProfile.of(player).instaBreak()) {
-                return null;   // 瞬破画像无视工具等级,工具门不适用
-            }
-            boolean any = r.targets.stream().anyMatch(
-                    b -> DigTaskRecord.harvestable(player.getInventory(), b.defaultBlockState()));
-            return any ? null : new Precondition.Failure(noTool(), FailureType.WRONG_TOOL);
-        });
-    }
-
     /**
-     * 受理之前:按此刻的身体与权限定价,看手够得着的格里有没有挖得成、工具收得到、许挖的;没有就看够不着的格里有没有能走去挖的
+     * 受理之前:按此刻的身体与权限定价,看手够得着的格里有没有挖得成、许挖的;没有就看够不着的格里有没有能走去挖的
      * (走路的到达目标编得成)。有就受理;都没有就当场拒,说的是开工后收工时同一句话。
      */
     @Override
@@ -123,23 +114,23 @@ public final class DigCompanionTask extends AbstractCompanionTask<DigTaskRecord,
         return Preparation.refused(TaskResult.fail(nothingHereKind(), nothingHere(true), null, value()));
     }
 
-    /** 手边没有可挖的那一刻是哪一类失败:目标本身不许挖是 denied,工具不对、挖不成是 failed,其余是够不着。 */
+    /** 手边没有可挖的那一刻是哪一类失败:目标本身不许挖是 denied,挖不成是 failed,其余是够不着。 */
     private ErrorKind nothingHereKind() {
         if (deniedWhy != null) {
             return ErrorKind.DENIED;
         }
-        if (!unharvestable.isEmpty() || !ruledOut.isEmpty() || Feet.of(player) == null) {
+        if (!ruledOut.isEmpty() || Feet.of(player) == null) {
             return ErrorKind.FAILED;
         }
         return ErrorKind.OUT_OF_REACH;
     }
 
-    /** 还要挖、站在这儿够不着、也没被判过挖不成(挖不动、工具收不到)的格,由近及远:走过去挖的就是它们。 */
+    /** 还要挖、站在这儿够不着、也没被判过挖不成(挖不动)的格,由近及远:走过去挖的就是它们。 */
     private List<BlockPos> beyondReach() {
         Feet here = Feet.of(player);
         List<BlockPos> out = new ArrayList<>();
         for (BlockPos cell : wanted()) {
-            if (!reaches(here, cell) && !ruledOut.contains(cell) && !unharvestable.contains(cell)) {
+            if (!reaches(here, cell) && !ruledOut.contains(cell)) {
                 out.add(cell);
                 if (out.size() == MAX_WALK_TARGETS) {
                     break;
@@ -266,8 +257,8 @@ public final class DigCompanionTask extends AbstractCompanionTask<DigTaskRecord,
     }
 
     /**
-     * 下一格挖哪一格:此刻还要挖、手够得着、挖得成、工具收得到、许挖的格里价钱最低的,一样贵挑近的;一格都没有为 null。收不进的
-     * 顺手记账(工具收不到、挖不成),回执交代。
+     * 下一格挖哪一格:此刻还要挖、手够得着、挖得成、许挖的格里价钱最低的,一样贵挑近的;一格都没有为 null。挖不成的顺手记账,
+     * 回执交代。
      */
     private BlockPos next() {
         Feet here = Feet.of(player);
@@ -282,10 +273,6 @@ public final class DigCompanionTask extends AbstractCompanionTask<DigTaskRecord,
             BlockState state = level.getBlockState(cell);
             if (!pricing.breakable(cell, state)) {
                 ruledOut.add(cell);
-                continue;
-            }
-            if (!WorkProfile.of(player).instaBreak() && !DigTaskRecord.harvestable(player.getInventory(), state)) {
-                unharvestable.add(cell);
                 continue;
             }
             DigQuote.Price price = pricing.price(cell, state);
@@ -337,11 +324,21 @@ public final class DigCompanionTask extends AbstractCompanionTask<DigTaskRecord,
 
     // ---- 挖 ----
 
-    /** 挖一刻(挖掘器自己把挖它最快的那件拿到手上);碎掉的那一刻记进挖掉的账。 */
+    /** 挖一刻(挖掘器自己把挖它最快的那件拿到手上);碎掉的那一刻记进挖掉的账,这一格什么都没掉也记下。 */
     private TaskState digProgress(BlockPos pos) {
-        digTarget = pos.immutable();
+        if (!pos.equals(digTarget)) {
+            digTarget = pos.immutable();
+            digState = player.level().getBlockState(pos);
+            harvestedBefore = harvested();
+        }
         switch (digger.digStep(pos, this::recordAction)) {
             case BROKE -> {
+                if (harvested() == harvestedBefore) {
+                    dropless++;
+                    if (digState.requiresCorrectToolForDrops() && !WorkProfile.of(player).instaBreak()) {
+                        droplessForTool.add(NavText.name(digState));
+                    }
+                }
                 digTarget = null;
                 dug.add(pos.immutable());
             }
@@ -380,7 +377,7 @@ public final class DigCompanionTask extends AbstractCompanionTask<DigTaskRecord,
     }
 
     /**
-     * 手边没有可挖的了(受理时就没有,或开工后一格没挖成)时说的那句话:按缘由——目标本身不许挖、工具收不到、挖不成,或者够得着的
+     * 手边没有可挖的了(受理时就没有,或开工后一格没挖成)时说的那句话:按缘由——目标本身不许挖、挖不成,或者够得着的
      * 一格都没有;接着是够不着的在哪、下一步怎么写。
      *
      * @param before 受理之前说(还没开工)
@@ -392,8 +389,6 @@ public final class DigCompanionTask extends AbstractCompanionTask<DigTaskRecord,
         if (deniedWhy != null) {
             why = "breaking the " + wantedInReach(here).size() + " cell(s) of " + r.what + " within my reach is refused: "
                     + deniedWhy;
-        } else if (!unharvestable.isEmpty()) {
-            why = noTool();
         } else if (!ruledOut.isEmpty()) {
             BlockPos first = ruledOut.iterator().next();
             String refused = pricing.whyNot(first);
@@ -410,23 +405,9 @@ public final class DigCompanionTask extends AbstractCompanionTask<DigTaskRecord,
         return head + why + outOfReach() + leftovers() + ".";
     }
 
-    /** 工具收不到掉落时说的那句:要什么、下一步。 */
-    private String noTool() {
-        return "my tools can't harvest " + r.label + " — digging it would destroy it without any drop. Equip a "
-                + "suitable tool (minecraft.gear.hold, e.g. a pickaxe) first; to break a block regardless of drops, "
-                + "minecraft.use.hit(pos) on it with whatever is in hand";
-    }
-
     /** 要挖却没挖成的各因为什么(以 {@code "; "} 起头);都没有是空串。 */
     private String leftovers() {
-        List<String> parts = new ArrayList<>(2);
-        if (!unharvestable.isEmpty()) {
-            parts.add(unharvestable.size() + " can't be harvested with my tools");
-        }
-        if (!ruledOut.isEmpty()) {
-            parts.add(ruledOut.size() + " can't be broken here");
-        }
-        return parts.isEmpty() ? "" : "; not dug: " + String.join(", ", parts);
+        return ruledOut.isEmpty() ? "" : "; not dug: " + ruledOut.size() + " can't be broken here";
     }
 
     /** {@code dug 3 cells of iron_ore}。 */
@@ -435,8 +416,9 @@ public final class DigCompanionTask extends AbstractCompanionTask<DigTaskRecord,
     }
 
     /**
-     * 这一趟挖到了什么那一句(以空格起头):进了背包的各几个,放不下留在原地的各几个、在哪、下一步;挖掉了格却什么都没掉也说一句;
-     * 一格没挖、什么都没记是空串。和交回的值({@link #value})读的是同一本账。
+     * 这一趟挖到了什么那一句(以空格起头):进了背包的各几个,放不下留在原地的各几个、在哪、下一步;挖掉了却什么都没掉的有几格,
+     * 其中要对口工具才掉东西的是哪几种、去哪儿看手上这件行不行;一格没挖、什么都没记是空串。和交回的值({@link #value})读的是
+     * 同一本账。
      */
     private String harvestLine() {
         if (harvest == null) {
@@ -445,7 +427,7 @@ public final class DigCompanionTask extends AbstractCompanionTask<DigTaskRecord,
         List<Got> got = got();
         List<Stayed> stayed = stayed();
         if (got.isEmpty() && stayed.isEmpty()) {
-            return dug.isEmpty() ? "" : " Nothing dropped.";
+            return dug.isEmpty() ? "" : " Nothing dropped." + toolLine();
         }
         StringBuilder out = new StringBuilder();
         if (!got.isEmpty()) {
@@ -466,7 +448,34 @@ public final class DigCompanionTask extends AbstractCompanionTask<DigTaskRecord,
                     .append(". With room made (minecraft.inv.drop, or minecraft.container.put into a chest), minecraft.work.collect() "
                             + "picks them up.");
         }
+        if (dropless > 0) {
+            out.append(' ').append(dropless).append(" of the cells I dug dropped nothing.").append(toolLine());
+        }
         return out.toString();
+    }
+
+    /** 什么都没掉的格里有要对口工具才掉东西的:是哪几种、去哪儿看手上这件行不行(以空格起头);没有是空串。 */
+    private String toolLine() {
+        if (droplessForTool.isEmpty()) {
+            return "";
+        }
+        return " " + String.join(", ", droplessForTool) + " drops only when dug with a tool that fits it; "
+                + "minecraft.scan.block(pos) says whether the one in hand does.";
+    }
+
+    /** 账上此刻一共记了几件:进了背包的加上放不下留在原地的。 */
+    private int harvested() {
+        if (harvest == null) {
+            return 0;
+        }
+        int count = 0;
+        for (int taken : harvest.taken().values()) {
+            count += taken;
+        }
+        for (Harvest.Left left : harvest.left()) {
+            count += left.count();
+        }
+        return count;
     }
 
     /** 物品 id 去掉命名空间的那一截,回执里用。 */
@@ -525,11 +534,12 @@ public final class DigCompanionTask extends AbstractCompanionTask<DigTaskRecord,
                       @com.dwinovo.numen.api.sdk.Doc("What it dug out that went into your inventory, the walk's digging "
                               + "included.") List<Got> got,
                       @com.dwinovo.numen.api.sdk.Doc("What it dug out that did not fit in your inventory and stayed on the "
-                              + "ground where it dropped.") List<Stayed> onGround) {}
+                              + "ground where it dropped.") List<Stayed> onGround,
+                      @com.dwinovo.numen.api.sdk.Doc("Cells it dug that dropped nothing.") int withoutDrops) {}
 
     /**
-     * 挖了几格、点名的里还剩几格要挖、其中几格站在这儿够不着、够不着里最近的那一格、这一趟挖到的东西进了背包的与留在原地的
-     * (和回执那一句同一本账)。
+     * 挖了几格、点名的里还剩几格要挖、其中几格站在这儿够不着、够不着里最近的那一格、这一趟挖到的东西进了背包的与留在原地的、
+     * 挖掉了却什么都没掉的有几格(和回执那一句同一本账)。
      */
     @Override
     protected Dug value() {
@@ -546,7 +556,7 @@ public final class DigCompanionTask extends AbstractCompanionTask<DigTaskRecord,
             }
         }
         return new Dug(dug.size(), left.size(), beyond, java.util.Optional.ofNullable(near),
-                harvest == null ? List.of() : got(), harvest == null ? List.of() : stayed());
+                harvest == null ? List.of() : got(), harvest == null ? List.of() : stayed(), dropless);
     }
 
     /** 收工:挖了几格;手边还能挖却因为 {@code count} 停下的说一句;够不着的在哪、怎么去;这一趟挖到了什么。 */

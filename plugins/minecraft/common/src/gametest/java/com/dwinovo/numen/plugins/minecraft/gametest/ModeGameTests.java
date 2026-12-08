@@ -103,7 +103,7 @@ public class ModeGameTests {
 
     /**
      * 游戏模式切换之后,{@code minecraft.status.self} 报的模式与挖掘的做法是同一份:切到创造,她报 creative,空手挖黑曜石一下就碎、什么都
-     * 不掉;切回生存,她报 survival,空手挖另一块黑曜石当场被拒(手里没有收得到它的工具),那一块原样。
+     * 不掉;切回生存,她报 survival,空手挖一块泥土,挖下来的那一块进了背包。
      */
     @GameTest(template = "floor16", timeoutTicks = 200, batch = "numen_mode")
     public static void status_and_digging_follow_a_game_mode_switch(GameTestHelper helper) {
@@ -111,7 +111,7 @@ public class ModeGameTests {
         BlockPos first = helper.absolutePos(new BlockPos(8, 2, 5));
         BlockPos second = helper.absolutePos(new BlockPos(8, 2, 7));
         level.setBlockAndUpdate(first, Blocks.OBSIDIAN.defaultBlockState());
-        level.setBlockAndUpdate(second, Blocks.OBSIDIAN.defaultBlockState());
+        level.setBlockAndUpdate(second, Blocks.DIRT.defaultBlockState());
         NumenPlayer companion = spawnAt(helper, "gametest_mode_switch", new BlockPos(6, 2, 6), false);
         ToolRun[] runs = new ToolRun[2];
 
@@ -133,15 +133,15 @@ public class ModeGameTests {
             if (runs[1] == null) {
                 companion.setGameMode(GameType.SURVIVAL);
                 runs[1] = lua(companion, "local mode = minecraft.status.self().game_mode\n"
-                        + "local ok, err = pcall(minecraft.work.dig, " + xyz(second) + ")\n"
-                        + "return {mode = mode, dug = ok, why = ok and \"\" or err.message}");
+                        + "local r = minecraft.work.dig(" + xyz(second) + ")\n"
+                        + "return {mode = mode, dug = r.dug, drops = #r.got + #r.on_ground}");
             }
             helper.assertTrue(runs[1].done(), "the survival dig has not finished");
             com.google.gson.JsonObject survival = runs[1].data().getAsJsonObject("returned");
             helper.assertTrue(survival.get("mode").getAsString().equals("survival")
-                            && !survival.get("dug").getAsBoolean()
-                            && survival.get("why").getAsString().contains("my tools can't harvest")
-                            && level.getBlockState(second).is(Blocks.OBSIDIAN),
+                            && survival.get("dug").getAsInt() == 1 && survival.get("drops").getAsInt() == 1
+                            && level.getBlockState(second).isAir()
+                            && companion.getInventory().countItem(Items.DIRT) == 1,
                     "in survival the status and the dig disagree: " + runs[1].receipt());
             CompanionFactory.despawn(level.getServer(), companion);
         });

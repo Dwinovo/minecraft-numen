@@ -24,7 +24,7 @@ import com.dwinovo.numen.api.task.TaskState;
  *       {@link #OUT_OF_REACH}, {@link #HAZARD}.</li>
  *   <li><b>Kick-back-to-LLM</b> (the goal can't be met without a strategic
  *       decision the deterministic layer must not make): {@link #NO_MATERIAL},
- *       {@link #WRONG_TOOL}, {@link #TARGET_LOST}, {@link #MINED_OUT} — the model
+ *       {@link #TARGET_LOST}, {@link #MINED_OUT} — the model
  *       decides whether to acquire the missing thing, widen the search, or stop.</li>
  * </ul>
  * A rung declares which {@code FailureType}s it {@code handles}; anything it does
@@ -50,8 +50,6 @@ public enum FailureType {
     TERRAIN_BLOCKED,
     /** Never got within interaction reach of the target. In-ladder: reposition. */
     OUT_OF_REACH,
-    /** Can't harvest/attack effectively with the current inventory. Prerequisite — kick to LLM. */
-    WRONG_TOOL,
     /** The entity/block target is gone, dead, or moved out of the bounded search. Kick to LLM. */
     TARGET_LOST,
     /** No more matching targets within the bounded scan radius. Kick to LLM (widen? stop?). */
@@ -97,7 +95,7 @@ public enum FailureType {
             case NO_MATERIAL -> ErrorKind.NO_MATERIAL;
             case INTERRUPTED -> ErrorKind.INTERRUPTED;
             case TIMED_OUT -> ErrorKind.TIMEOUT;
-            case NO_SPACE, ENTITY_BLOCKED, NOT_KEPT, WRONG_TOOL, UNSUPPORTED, INTERNAL, UNKNOWN ->
+            case NO_SPACE, ENTITY_BLOCKED, NOT_KEPT, UNSUPPORTED, INTERNAL, UNKNOWN ->
                     ErrorKind.FAILED;
         };
     }

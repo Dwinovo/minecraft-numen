@@ -22,7 +22,7 @@ import java.util.function.Supplier;
  * in the failure routing: a rung catches only the {@link FailureType}s it lists
  * (in practice the "in-ladder" categories — {@code OCCLUDED}, {@code NO_PATH},
  * {@code OUT_OF_REACH}, {@code HAZARD}, …). A failure no rung handles — a
- * prerequisite gap like {@code NO_MATERIAL} / {@code WRONG_TOOL} — falls straight
+ * prerequisite gap like {@code NO_MATERIAL} — falls straight
  * through {@link #advance(FailureType)} (returns {@code false}), and the parent
  * gives up carrying that cause back to the LLM.
  *

@@ -496,6 +496,8 @@ The script stopped at line 1 (move.walk) after 1 call: your owner spoke; t12 kee
 - **一团交给挖**:`minecraft.work.dig(cluster)` 自己走到够得着那一团最多格的地方挖,挖出来的东西当场进她背包;收一团就是收它的每一格。
   走了一趟仍有够不着的,交回里的 `left`、`nearest` 说还剩几格、最近的在哪;有东西放不下留在了地上,在 `on_ground` 里。再来一轮、换个地方
   还是停手,由她的程序定,没有替她循环的模块函数(control 0033)。GameTest 的挖矿辅助(`GameTestKit.mine`)是一轮一轮这样调的。
+- **掉不掉东西不拦**(control 0034):`minecraft.work.dig` 给它哪几格就挖哪几格,手里的工具让它掉不出东西的照挖;回执说有几格什么都
+  没掉,交回的值里是 `without_drops`。事先看是 `minecraft.scan.block` 的 `needs_correct_tool` 与 `current_hand_correct_tool`。
 - **挖出来的东西当场进背包**(11-24,body 0011):她的手挖碎一格(`ServerPlayerGameMode.destroyBlock`)那一段里生成的掉落物——方块本身的、
   连带碎掉的(火把、箱子里的东西)——结束时逐件走原版的拾取,放不下的留在原地;这是身体的事,只在 Numen API 的 `Harvest` 一处,
   走路途中挖的、左键点一下碎的也一样。`minecraft.work.dig` 不等掉落物、不记去向:回执说这一趟进了背包的各几个
