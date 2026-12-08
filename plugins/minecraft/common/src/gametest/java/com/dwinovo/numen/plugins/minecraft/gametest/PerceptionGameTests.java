@@ -236,6 +236,63 @@ public class PerceptionGameTests {
     }
 
     /**
+     * 盯着一只实体,等关于它知道的事里有点名的那个值({@code minecraft.time.watch}):她的狼站着,盯它最多 30 秒、等它坐下;十刻里它
+     * 还站着,还在盯;狼一坐下就交回,交回的那一份里 {@code details.tame.sitting} 是真——这条用例的时限远短于 30 秒,过得了就是没有等到头。
+     */
+    @GameTest(template = "floor16", timeoutTicks = 200, batch = "numen_perception")
+    public static void time_watch_returns_the_moment_an_entity_is_as_named(GameTestHelper helper) {
+        NumenPlayer companion = spawnAt(helper, "gametest_dogwatcher", new BlockPos(3, 2, 3), false);
+        var wolf = InteractGameTests.wolfAt(helper, new BlockPos(6, 2, 3));
+        wolf.tame(companion);
+        ToolRun watch = lua(companion, "return minecraft.time.watch(" + ref(wolf)
+                + ", {tame = {sitting = true}}, {timeout = 30}).details.tame.sitting");
+
+        steps(helper)
+                .thenIdle(10)
+                .thenExecute(() -> {
+                    helper.assertTrue(!watch.done(), "the watch ended while the wolf was still standing: " + watch.receipt());
+                    wolf.setOrderedToSit(true);
+                })
+                .thenWaitUntil(() -> {
+                    helper.assertTrue(watch.done(), "the watch has not returned after the wolf sat down");
+                    helper.assertTrue(watch.ranToTheEnd() && watch.data().get("returned").getAsBoolean(),
+                            "what the watch returned does not say the wolf sits: " + watch.receipt());
+                })
+                .thenExecute(() -> {
+                    wolf.discard();
+                    CompanionFactory.despawn(helper.getLevel().getServer(), companion);
+                })
+                .thenSucceed();
+    }
+
+    /** 盯着一只猪等它"坐下"(它没有这回事),最多 1 秒:十刻时还在盯,时间到了照样交回它此刻的样子,不算失败。 */
+    @GameTest(template = "floor16", timeoutTicks = 200, batch = "numen_perception")
+    public static void time_watch_returns_the_entity_as_it_is_when_the_time_is_up(GameTestHelper helper) {
+        Pig pig = EntityType.PIG.create(helper.getLevel());
+        BlockPos at = helper.absolutePos(new BlockPos(8, 2, 3));
+        pig.moveTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0.0f, 0.0f);
+        pig.setNoAi(true);
+        helper.getLevel().addFreshEntity(pig);
+        NumenPlayer companion = spawnAt(helper, "gametest_pigwatcher", new BlockPos(3, 2, 3), false);
+        ToolRun watch = lua(companion, "return minecraft.time.watch(" + ref(pig) + ", {tame = {sitting = true}}, {timeout = 1}).type");
+
+        steps(helper)
+                .thenIdle(10)
+                .thenExecute(() -> helper.assertTrue(!watch.done(), "the watch ended before its second was up: " + watch.receipt()))
+                .thenWaitUntil(() -> {
+                    helper.assertTrue(watch.done(), "the watch has not returned");
+                    helper.assertTrue(watch.ranToTheEnd()
+                                    && "minecraft:pig".equals(watch.data().get("returned").getAsString()),
+                            "the watch did not hand the pig back when the time was up: " + watch.receipt());
+                })
+                .thenExecute(() -> {
+                    pig.discard();
+                    CompanionFactory.despawn(helper.getLevel().getServer(), companion);
+                })
+                .thenSucceed();
+    }
+
+    /**
      * 她自己的状态:手里的剑、背包用了几格、血与饥饿、朝着哪边都照实报。穿戴位置在身体状态打头的 {@code <worn>} 里(空位也列),
      * 两只手那一栏只有手。
      */

@@ -12,6 +12,7 @@
   "numen_minecraft.activity.follow": "跟着 %1$s,保持 %2$s 米,跟 %3$s 秒",
   "numen_minecraft.activity.follow_owner": "跟着你,保持 %1$s 米,跟 %2$s 秒",
   "numen_minecraft.activity.wait": "等待 %s 秒",
+  "numen_minecraft.activity.watch": "盯着看,最多 %s 秒",
   "numen_minecraft.activity.attack_clear": "清场 已放倒 %s",
   "numen_minecraft.activity.attack": "战斗 %1$s/%2$s",
   "numen_minecraft.activity.build": "搭建 %1$s/%2$s",

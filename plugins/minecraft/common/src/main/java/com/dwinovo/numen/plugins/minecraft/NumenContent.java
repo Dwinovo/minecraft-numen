@@ -209,6 +209,8 @@ public final class NumenContent {
         TaskFactory.register(DropItemsTaskRecord.class, (p, r) -> new DropCompanionTask(p, r));
         TaskFactory.register(com.dwinovo.numen.plugins.minecraft.task.wait.WaitTaskRecord.class,
                 (p, r) -> new com.dwinovo.numen.plugins.minecraft.task.wait.WaitCompanionTask(p, r));
+        TaskFactory.register(com.dwinovo.numen.plugins.minecraft.task.wait.WatchTaskRecord.class,
+                (p, r) -> new com.dwinovo.numen.plugins.minecraft.task.wait.WatchCompanionTask(p, r));
         TaskFactory.register(EatItemTaskRecord.class, (p, r) -> new EatCompanionTask(p, r));
         TaskFactory.register(AttackTaskRecord.class, (p, r) -> new AttackCompanionTask(p, r));
         TaskFactory.register(FishTaskRecord.class, (p, r) -> new FishCompanionTask(p, r));

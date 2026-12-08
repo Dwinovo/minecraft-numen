@@ -12,6 +12,7 @@
   "numen_minecraft.activity.follow": "Following %1$s, staying within %2$s blocks, for %3$s s",
   "numen_minecraft.activity.follow_owner": "Following you, staying within %1$s blocks, for %2$s s",
   "numen_minecraft.activity.wait": "Waiting %s s",
+  "numen_minecraft.activity.watch": "Watching, up to %s s",
   "numen_minecraft.activity.attack_clear": "Clearing the area, %s down",
   "numen_minecraft.activity.attack": "Fighting %1$s/%2$s",
   "numen_minecraft.activity.build": "Building %1$s/%2$s",

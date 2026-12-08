@@ -230,10 +230,13 @@ public final class ScanApi {
             + "a saddle or can be given one now. equipment = what it holds and wears, a {item, count} under each of "
             + "mainhand, offhand, head, chest, legs, feet that is not empty. A mod's integration adds entries of its "
             + "own for its entities.")
-    @SeeAlso({"minecraft.scan.entities", "minecraft.scan.block"})
+    @SeeAlso({"minecraft.scan.entities", "minecraft.scan.block", "minecraft.time.watch"})
     public static Seen entity(ServerCall call, Who args) {
-        NumenPlayer self = call.her();
-        Entity e = call.entity(args.entity());
+        return full(call.her(), call.entity(args.entity()));
+    }
+
+    /** 一只实体完整的样子:列一片时说的那一行,加上关于它还知道的事。细看一只、盯着一只等它变,交回的都是这同一份。 */
+    public static Seen full(NumenPlayer self, Entity e) {
         return row(e, basics(self, e).detailed(Descriptions.of(Questions.ENTITY, self, e)));
     }
 
