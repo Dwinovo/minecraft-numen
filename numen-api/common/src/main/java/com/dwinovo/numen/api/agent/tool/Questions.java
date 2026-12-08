@@ -150,11 +150,14 @@ public final class Questions {
     static final String DECLINED = "Your owner doesn't want to answer right now. STOP what you are doing and wait "
             + "for your owner to tell you how to proceed.";
 
-    /** 一次调用的结果:回复照它的形状变成信封;答了的结果还带着结构化的答案,界面据它在对话流里画一行。 */
+    /**
+     * 一次调用的结果:回复照它的形状变成信封;答了的结果还带着结构化的答案,界面据它在对话流里画一行。
+     * 不想答也是主人的一种回复:问到了、回复拿到了,这次调用是成了的,不是失败。
+     */
     public static String result(Reply reply) {
         return switch (reply) {
             case Reply.Answered answered -> answered(answered.answers());
-            case Reply.Declined declined -> ToolOutcome.failure(DECLINED);
+            case Reply.Declined declined -> ToolOutcome.success(DECLINED);
         };
     }
 

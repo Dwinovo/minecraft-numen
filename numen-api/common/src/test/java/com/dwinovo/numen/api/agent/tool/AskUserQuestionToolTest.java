@@ -223,11 +223,12 @@ class AskUserQuestionToolTest {
     }
 
     @Test
-    void escapeDeclinesAndTheCallFailsWithTheRejectText() {
+    void escapeDeclinesAndTheCallEndsWithTheRejectTextWithoutCountingAsAFailure() {
         AtomicReference<String> result = new AtomicReference<>();
         tool.invoke(call(ONE, result));
         desk.pending().decline();
-        assertTrue(ToolOutcome.failed(result.get()));
+        assertFalse(ToolOutcome.failed(result.get()), "not answering is one of the owner's replies");
+        assertTrue(Questions.answersIn(result.get()).isEmpty());
         assertEquals("Your owner doesn't want to answer right now. STOP what you are doing and wait for your owner "
                 + "to tell you how to proceed.", message(result.get()));
     }
