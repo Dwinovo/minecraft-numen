@@ -217,8 +217,7 @@ public class PermissionGameTests {
         succeedWhen(helper, () -> {
             helper.assertTrue(mine.done(), "mine has not finished");
             helper.assertTrue(mine.succeeded(), "mine failed after the owner allowed: " + mine.outcome());
-            helper.assertTrue(companion.getInventory().countItem(Items.OAK_LOG) >= 2,
-                    "companion has not gathered 2 logs: " + mine.outcome());
+            helper.assertTrue(mine.dug() >= 2, "companion has not dug 2 logs: " + mine.outcome());
             helper.assertTrue(requests.size() == 1, "asked " + requests.size() + " times for the same kind of log");
             CompanionFactory.despawn(level.getServer(), companion);
             leave(owner);
@@ -247,8 +246,7 @@ public class PermissionGameTests {
 
         succeedWhen(helper, () -> {
             helper.assertTrue(mine.done(), "mine has not finished");
-            helper.assertTrue(companion.getInventory().countItem(Items.ACACIA_LOG) >= 2,
-                    "companion has not gathered 2 logs: " + mine.outcome());
+            helper.assertTrue(mine.dug() >= 2, "companion has not dug 2 logs: " + mine.outcome());
             for (BlockPos rel : owners) {
                 helper.assertTrue(level.getBlockState(helper.absolutePos(rel)).is(Blocks.ACACIA_LOG),
                         "one of the owner's logs was cut while wild ones stood nearby at " + rel.toShortString());

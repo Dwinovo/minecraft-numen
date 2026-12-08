@@ -93,7 +93,7 @@ public final class DeepDiamond implements Scenario {
         BlockPos ore = scene.pos(ORE);
         String cell = "{x = " + ore.getX() + ", y = " + ore.getY() + ", z = " + ore.getZ() + "}";
         return """
-                minecraft.work.dig(%1$s)
-                minecraft.work.collect()""".formatted(cell);
+                local r = minecraft.work.dig(%1$s)
+                for _, item in ipairs(r.on_ground) do pcall(minecraft.move.walk, item) end""".formatted(cell);
     }
 }

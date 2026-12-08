@@ -112,8 +112,8 @@ public final class HarvestAndBread implements Scenario {
         return """
                 local S = minecraft.shape
                 minecraft.move.walk(%1$s)
-                minecraft.work.dig(S.cuboid(%2$s, %3$s):cells())
-                pcall(minecraft.work.collect)
+                local r = minecraft.work.dig(S.cuboid(%2$s, %3$s):cells())
+                for _, item in ipairs(r.on_ground) do pcall(minecraft.move.walk, item) end
                 minecraft.inv.make("bread", %4$d)
                 local plots = S.cuboid(%5$s, %6$s):cells()
                 minecraft.move.walk(%1$s)

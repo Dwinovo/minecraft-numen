@@ -103,7 +103,7 @@ public class ModeGameTests {
 
     /**
      * 游戏模式切换之后,{@code minecraft.status.self} 报的模式与挖掘的做法是同一份:切到创造,她报 creative,空手挖黑曜石一下就碎、什么都
-     * 不掉;切回生存,她报 survival,空手挖一块泥土,挖下来的那一块进了背包。
+     * 不掉;切回生存,她报 survival,空手挖一块泥土,挖下来一块、落在地上。
      */
     @GameTest(template = "floor16", timeoutTicks = 200, batch = "numen_mode")
     public static void status_and_digging_follow_a_game_mode_switch(GameTestHelper helper) {
@@ -120,7 +120,7 @@ public class ModeGameTests {
                 companion.setGameMode(GameType.CREATIVE);
                 runs[0] = lua(companion, "local mode = minecraft.status.self().game_mode\n"
                         + "local r = minecraft.work.dig(" + xyz(first) + ")\n"
-                        + "return {mode = mode, dug = r.dug, drops = #r.got + #r.on_ground}");
+                        + "return {mode = mode, dug = r.dug, drops = #r.drops}");
             }
             helper.assertTrue(runs[0].done(), "the creative dig has not finished");
             com.google.gson.JsonObject creative = runs[0].data().getAsJsonObject("returned");
@@ -134,14 +134,13 @@ public class ModeGameTests {
                 companion.setGameMode(GameType.SURVIVAL);
                 runs[1] = lua(companion, "local mode = minecraft.status.self().game_mode\n"
                         + "local r = minecraft.work.dig(" + xyz(second) + ")\n"
-                        + "return {mode = mode, dug = r.dug, drops = #r.got + #r.on_ground}");
+                        + "return {mode = mode, dug = r.dug, drops = #r.drops}");
             }
             helper.assertTrue(runs[1].done(), "the survival dig has not finished");
             com.google.gson.JsonObject survival = runs[1].data().getAsJsonObject("returned");
             helper.assertTrue(survival.get("mode").getAsString().equals("survival")
                             && survival.get("dug").getAsInt() == 1 && survival.get("drops").getAsInt() == 1
-                            && level.getBlockState(second).isAir()
-                            && companion.getInventory().countItem(Items.DIRT) == 1,
+                            && level.getBlockState(second).isAir(),
                     "in survival the status and the dig disagree: " + runs[1].receipt());
             CompanionFactory.despawn(level.getServer(), companion);
         });

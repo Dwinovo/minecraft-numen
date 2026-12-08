@@ -48,10 +48,11 @@ public final class FightApi {
     @Note("The body picks how: it closes in and swings when it can reach, shoots with a ranged weapon (a bow, a crossbow, "
             + "or whatever a plugin or script provides) when it cannot, keeps its distance from things that explode, and picks the weapon you own that is strongest "
             + "against that target.")
-    @Note("It does not pick up what the target drops: `minecraft.work.collect()` does. Things that split (slimes, magma "
+    @Note("It does not pick up what the target drops: that lies on the ground, where `minecraft.scan.entities(\"item\")` "
+            + "lists it and `minecraft.move.walk(item)` walks to one and picks it up. Things that split (slimes, magma "
             + "cubes) come back as new entities with new ids: scan again, or `minecraft.fight.clear()`.")
     @Note("Asks your owner before hitting a pet, a named mob or a villager when their rules say so.")
-    @SeeAlso({"minecraft.scan.entities", "minecraft.fight.clear", "minecraft.work.collect", "numen.task.stop"})
+    @SeeAlso({"minecraft.scan.entities", "minecraft.fight.clear", "minecraft.move.walk", "numen.task.stop"})
     public static Job<Fought> attack(ServerCall call, Attack args) {
         Entity target = call.entity(args.entity());
         AttackTaskRecord record = new AttackTaskRecord(call.fn(), call.callId(),

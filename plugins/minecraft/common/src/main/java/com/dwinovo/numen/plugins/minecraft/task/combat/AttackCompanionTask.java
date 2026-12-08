@@ -897,9 +897,10 @@ public final class AttackCompanionTask extends AbstractCompanionTask<AttackTaskR
                 : r.defeated().size() + "/" + r.entityIds.size() + " requested entities";
     }
 
-    /** 打倒了什么,它掉的东西留在地上:捡是 {@code minecraft.work.collect} 的事。 */
+    /** 打倒了什么,它掉的东西留在地上:捡是走到掉落物跟前({@code minecraft.move.walk})。 */
     private String drops() {
-        return r.defeated().isEmpty() ? "" : "; what they dropped lies on the ground: `minecraft.work.collect()` picks it up";
+        return r.defeated().isEmpty() ? "" : "; what they dropped lies on the ground: `minecraft.scan.entities(\"item\")` lists "
+                + "it and `minecraft.move.walk(item)` walks to one and picks it up";
     }
 
     @Override

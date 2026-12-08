@@ -95,7 +95,8 @@ public final class MineIron implements Scenario {
         BlockPos core = scene.pos(10, 1, 10);
         program.append("minecraft.move.walk(").append(com.dwinovo.numen.api.sdk.Positions.literal(core))
                 .append(")\n");
-        program.append("minecraft.work.collect()\n");
+        program.append("for _, item in ipairs(minecraft.scan.entities(\"item\", {radius = 8})) do "
+                + "pcall(minecraft.move.walk, item) end\n");
         return program.toString();
     }
 }

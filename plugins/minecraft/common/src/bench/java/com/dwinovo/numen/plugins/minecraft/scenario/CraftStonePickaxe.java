@@ -103,8 +103,8 @@ public final class CraftStonePickaxe implements Scenario {
                 minecraft.build.place({{name = "crafting_table", pos = %1$s}})
                 minecraft.inv.make("wooden_pickaxe")
                 minecraft.move.walk(%2$s)
-                minecraft.work.dig({%3$s, %4$s, %5$s})
-                minecraft.work.collect()
+                local r = minecraft.work.dig({%3$s, %4$s, %5$s})
+                for _, item in ipairs(r.on_ground) do pcall(minecraft.move.walk, item) end
                 minecraft.inv.make("stone_pickaxe")""".formatted(Positions.literal(table), Positions.literal(stand),
                 Positions.literal(top), Positions.literal(top.east()), Positions.literal(top.east(2)));
     }

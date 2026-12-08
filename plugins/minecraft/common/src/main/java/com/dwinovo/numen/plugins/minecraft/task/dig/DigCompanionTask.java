@@ -14,10 +14,12 @@ import com.dwinovo.numen.plugins.minecraft.nav.Feet;
 import com.dwinovo.numen.plugins.minecraft.task.base.AbstractCompanionTask;
 import com.dwinovo.numen.plugins.minecraft.task.move.Arrival;
 import com.dwinovo.numen.plugins.minecraft.task.move.Destination;
+import com.dwinovo.numen.plugins.minecraft.tools.perception.ScanApi;
 import com.dwinovo.numen.api.entity.Harvest;
 import com.dwinovo.numen.api.entity.NumenPlayer;
-import com.dwinovo.numen.api.sdk.LuaCodecs;
+import com.dwinovo.numen.api.sdk.ItemInfo;
 import com.dwinovo.numen.plugins.minecraft.pathing.api.Snapshots;
+import com.dwinovo.numen.plugins.minecraft.platform.NumenServices;
 import com.dwinovo.numen.plugins.minecraft.pathing.search.Goals;
 import com.dwinovo.numen.api.permission.Action;
 import com.dwinovo.numen.api.permission.Listing;
@@ -27,14 +29,17 @@ import com.dwinovo.numen.api.task.TaskState;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 /**
@@ -43,8 +48,9 @@ import java.util.Set;
  *   <li>挖手够得着的——够不够得着与走过去挖一格的寻路目标是同一个判据({@link Goals#reach}:够得着、身体不占着它),中间隔着什么
  *       不问;手边一格都够不着就先走到够得着剩下最多格的地方({@link #walkTo},到达目标是 {@link Arrival#dig}),挖完够得着的再走,
  *       到挖完或真到不了;走到了仍够不着的,回执说还剩几格、最近一格在哪;</li>
- *   <li>挖出来的东西当场进她背包,放不下的留在原地(这是身体的事,{@link Harvest});这件活只开一本账,回执里说这一趟得到了什么、
- *       哪些放不下留在了哪。</li>
+ *   <li>挖出来的东西照原版落在地上,这件活不捡:她的手挖出了哪几件由身体记着({@link Harvest}),这件活开一本账,回执里说这一趟
+ *       挖出了什么、其中哪几件此刻还在地上;收工前等它们停稳、过了拾取冷却({@link #settle}),交回的位置才是走过去捡得到的
+ *       地方。捡是走过去({@code minecraft.move.walk}),由她的程序写。</li>
  * </ul>
  * 每一格都经她的手(原版挖掘循环外套权限层),用工具、进实际账。掉不掉东西不拦:手里的工具让它掉不出东西的格照挖,回执说有几格
  * 什么都没掉。点名的目标格本身要主人同意时,动手之前问({@link #permit}):要问就站着等主人点头,不许就带着理由收场。
@@ -79,12 +85,18 @@ public final class DigCompanionTask extends AbstractCompanionTask<DigTaskRecord,
 
     /** 正在挖的目标;没有为 null。 */
     private BlockPos digTarget;
-    /** 开始挖 {@link #digTarget} 那一刻它是什么方块、账上一共记了几件:碎掉时账没动就是这一格什么都没掉。 */
+    /** 开始挖 {@link #digTarget} 那一刻它是什么方块、账上记了几件掉落物:碎掉时账没动就是这一格什么都没掉。 */
     private BlockState digState;
-    private int harvestedBefore;
+    private int dropsBefore;
 
-    /** 这件活里她的手挖出来的东西(连同走路途中挖的)记在这本账上:开工时开,收尾时收。 */
+    /** 这件活里她的手挖出来的掉落物(连同走路途中挖的)记在这本账上:开工时开,收尾时收。 */
     private Harvest.Ledger harvest;
+
+    /** 挖完了,在等挖出来的掉落物停下({@link #settle});等了几刻。 */
+    private boolean settling;
+    private int settleTicks;
+    /** 等掉落物停下最多等几刻:落在地上的十来刻就停,漂在水里的停不下来,到这儿就收。 */
+    private static final int MAX_SETTLE_TICKS = 40;
 
     public DigCompanionTask(NumenPlayer player, DigTaskRecord record) {
         super(player, record);
@@ -166,8 +178,11 @@ public final class DigCompanionTask extends AbstractCompanionTask<DigTaskRecord,
     @Override
     protected TaskState onTick() {
         r.setDug(dug.size());
+        if (settling) {
+            return settle();
+        }
         if (r.count != DigTaskRecord.ALL && dug.size() >= r.count) {
-            return TaskState.SUCCESS;
+            return settle();
         }
         quote();
         if (walkingTo != null) {
@@ -207,7 +222,7 @@ public final class DigCompanionTask extends AbstractCompanionTask<DigTaskRecord,
                 fail(nothingHere(false) + harvestLine(), FailureType.OUT_OF_REACH);
                 return TaskState.FAILED;
             }
-            return TaskState.SUCCESS;
+            return settle();
         }
         justWalked = false;
         // 动手之前:这一格交给权限层。要问就站着等主人,不许就带着理由收场
@@ -222,6 +237,35 @@ public final class DigCompanionTask extends AbstractCompanionTask<DigTaskRecord,
             return TaskState.FAILED;
         }
         return digProgress(target);
+    }
+
+    // ---- 收工 ----
+
+    /**
+     * 挖完了:等这一趟挖出来、还在地上的掉落物停下再收工。刚挖出来的东西还在弹、在滑,也还在拾取冷却里;交回的 {@code on_ground}
+     * 说的是它们停在哪,走到那儿就捡得起来,所以等它们停稳、冷却过了才交。最多等 {@link #MAX_SETTLE_TICKS} 刻。
+     */
+    private TaskState settle() {
+        settling = true;
+        if (settleTicks++ < MAX_SETTLE_TICKS && dropsUnsettled()) {
+            return TaskState.RUNNING;
+        }
+        return TaskState.SUCCESS;
+    }
+
+    /** 这一趟挖出来的掉落物里还有没停下的:没落地、还在滑(原版判它还要不要挪动的同一个界),或拾取冷却没过。 */
+    private boolean dropsUnsettled() {
+        for (Harvest.Drop drop : harvest.drops()) {
+            ItemEntity item = drop.entity();
+            if (item.isRemoved()) {
+                continue;
+            }
+            if (!item.onGround() || item.getDeltaMovement().horizontalDistanceSqr() > 1.0E-5
+                    || NumenServices.VANILLA.pickupDelay(item) > 0) {
+                return true;
+            }
+        }
+        return false;
     }
 
     // ---- 走去挖 ----
@@ -329,11 +373,11 @@ public final class DigCompanionTask extends AbstractCompanionTask<DigTaskRecord,
         if (!pos.equals(digTarget)) {
             digTarget = pos.immutable();
             digState = player.level().getBlockState(pos);
-            harvestedBefore = harvested();
+            dropsBefore = dropCount();
         }
         switch (digger.digStep(pos, this::recordAction)) {
             case BROKE -> {
-                if (harvested() == harvestedBefore) {
+                if (dropCount() == dropsBefore) {
                     dropless++;
                     if (digState.requiresCorrectToolForDrops() && !WorkProfile.of(player).instaBreak()) {
                         droplessForTool.add(NavText.name(digState));
@@ -416,7 +460,7 @@ public final class DigCompanionTask extends AbstractCompanionTask<DigTaskRecord,
     }
 
     /**
-     * 这一趟挖到了什么那一句(以空格起头):进了背包的各几个,放不下留在原地的各几个、在哪、下一步;挖掉了却什么都没掉的有几格,
+     * 这一趟挖出了什么那一句(以空格起头):挖出来的各几个,其中此刻还在地上的各几个、怎么捡;挖掉了却什么都没掉的有几格,
      * 其中要对口工具才掉东西的是哪几种、去哪儿看手上这件行不行;一格没挖、什么都没记是空串。和交回的值({@link #value})读的是
      * 同一本账。
      */
@@ -424,34 +468,32 @@ public final class DigCompanionTask extends AbstractCompanionTask<DigTaskRecord,
         if (harvest == null) {
             return "";
         }
-        List<Got> got = got();
-        List<Stayed> stayed = stayed();
-        if (got.isEmpty() && stayed.isEmpty()) {
+        List<DugOut> dropped = dropped();
+        if (dropped.isEmpty()) {
             return dug.isEmpty() ? "" : " Nothing dropped." + toolLine();
         }
-        StringBuilder out = new StringBuilder();
-        if (!got.isEmpty()) {
-            List<String> parts = new ArrayList<>(got.size());
-            for (Got g : got) {
-                parts.add(g.count() + " " + path(g.item()));
-            }
-            out.append(" Into my inventory: ").append(String.join(", ", parts)).append('.');
-        }
-        if (!stayed.isEmpty()) {
-            List<String> parts = new ArrayList<>(3);
-            for (Stayed s : stayed.subList(0, Math.min(3, stayed.size()))) {
-                parts.add(s.count() + " " + path(s.item()) + " at " + LuaCodecs.literal(s.pos()));
-            }
-            int more = stayed.size() - parts.size();
-            out.append(" Did not fit in my inventory and stayed on the ground: ").append(String.join(", ", parts))
-                    .append(more > 0 ? " and " + more + " more spot(s)" : "")
-                    .append(". With room made (minecraft.inv.drop, or minecraft.container.put into a chest), minecraft.work.collect() "
-                            + "picks them up.");
+        StringBuilder out = new StringBuilder(" Dug out: ").append(counts(dropped));
+        List<DugOut> lying = lying();
+        if (lying.isEmpty()) {
+            out.append(", none of it on the ground now.");
+        } else {
+            out.append(". Of that, on the ground now: ").append(counts(lying))
+                    .append(" (each an Item in the result's on_ground; minecraft.move.walk(item) walks to one and picks it up).");
         }
         if (dropless > 0) {
             out.append(' ').append(dropless).append(" of the cells I dug dropped nothing.").append(toolLine());
         }
         return out.toString();
+    }
+
+    /** {@code 3 raw_iron, 2 cobblestone}。 */
+    private static String counts(List<DugOut> items) {
+        List<String> parts = new ArrayList<>(items.size());
+        for (DugOut d : items) {
+            String id = d.item();
+            parts.add(d.count() + " " + id.substring(id.indexOf(':') + 1));
+        }
+        return String.join(", ", parts);
     }
 
     /** 什么都没掉的格里有要对口工具才掉东西的:是哪几种、去哪儿看手上这件行不行(以空格起头);没有是空串。 */
@@ -463,39 +505,47 @@ public final class DigCompanionTask extends AbstractCompanionTask<DigTaskRecord,
                 + "minecraft.scan.block(pos) says whether the one in hand does.";
     }
 
-    /** 账上此刻一共记了几件:进了背包的加上放不下留在原地的。 */
-    private int harvested() {
-        if (harvest == null) {
-            return 0;
-        }
-        int count = 0;
-        for (int taken : harvest.taken().values()) {
-            count += taken;
-        }
-        for (Harvest.Left left : harvest.left()) {
-            count += left.count();
-        }
-        return count;
+    /** 账上此刻记了几件掉落物。 */
+    private int dropCount() {
+        return harvest == null ? 0 : harvest.drops().size();
     }
 
-    /** 物品 id 去掉命名空间的那一截,回执里用。 */
-    private static String path(String id) {
-        return id.substring(id.indexOf(':') + 1);
+    /** 这一趟挖出来的,同一样东西合成一笔,按第一次挖到的先后;件数是掉出来那一刻的。 */
+    private List<DugOut> dropped() {
+        Map<String, Integer> byItem = new LinkedHashMap<>();
+        for (Harvest.Drop drop : harvest.drops()) {
+            byItem.merge(BuiltInRegistries.ITEM.getKey(drop.item()).toString(), drop.count(), Integer::sum);
+        }
+        return tallied(byItem);
     }
 
-    /** 这一趟进了背包的,按第一次挖到的先后。 */
-    private List<Got> got() {
-        List<Got> out = new ArrayList<>();
-        harvest.taken().forEach((item, count) -> out.add(new Got(BuiltInRegistries.ITEM.getKey(item).toString(), count)));
+    /** 其中此刻还在地上的,同一样东西合成一笔:回执里用,件数是地上那几只此刻的。 */
+    private List<DugOut> lying() {
+        Map<String, Integer> byItem = new LinkedHashMap<>();
+        for (ItemInfo item : onGround()) {
+            byItem.merge(item.item(), item.count(), Integer::sum);
+        }
+        return tallied(byItem);
+    }
+
+    private static List<DugOut> tallied(Map<String, Integer> byItem) {
+        List<DugOut> out = new ArrayList<>(byItem.size());
+        byItem.forEach((item, count) -> out.add(new DugOut(item, count)));
         return out;
     }
 
-    /** 这一趟放不下、留在原地的,按先后。 */
-    private List<Stayed> stayed() {
-        List<Stayed> out = new ArrayList<>();
-        for (Harvest.Left left : harvest.left()) {
-            out.add(new Stayed(BuiltInRegistries.ITEM.getKey(left.item()).toString(), left.count(), left.pos()));
+    /**
+     * 这一趟挖出来的掉落物里此刻还在地上的那几只,由近及远,每只是 {@code minecraft.scan.entities} 列它时的那一行。被捡走的、
+     * 并进别的一堆的、烧掉的不在里面。
+     */
+    private List<ItemInfo> onGround() {
+        List<ItemInfo> out = new ArrayList<>();
+        for (Harvest.Drop drop : harvest.drops()) {
+            if (!drop.entity().isRemoved()) {
+                out.add(ScanApi.item(player, drop.entity()));
+            }
         }
+        out.sort(Comparator.comparingDouble(item -> item.entity().distance().orElse(0.0)));
         return out;
     }
 
@@ -513,16 +563,10 @@ public final class DigCompanionTask extends AbstractCompanionTask<DigTaskRecord,
         digger.cancel();
     }
 
-    /** 进了背包的一样东西。 */
-    @com.dwinovo.numen.api.sdk.Doc("Something the dig put into your inventory.")
-    public record Got(@com.dwinovo.numen.api.sdk.Doc("The item id, minecraft:raw_iron.") String item,
-                      @com.dwinovo.numen.api.sdk.Doc("How many.") int count) {}
-
-    /** 放不下、留在原地的一笔。 */
-    @com.dwinovo.numen.api.sdk.Doc("Something the dig dug out that did not fit in your inventory.")
-    public record Stayed(@com.dwinovo.numen.api.sdk.Doc("The item id, minecraft:cobblestone.") String item,
-                         @com.dwinovo.numen.api.sdk.Doc("How many.") int count,
-                         @com.dwinovo.numen.api.sdk.Doc("The cell it stayed in.") BlockPos pos) {}
+    /** 挖出来的一样东西。 */
+    @com.dwinovo.numen.api.sdk.Doc("Something the dig dug out.")
+    public record DugOut(@com.dwinovo.numen.api.sdk.Doc("The item id, minecraft:raw_iron.") String item,
+                          @com.dwinovo.numen.api.sdk.Doc("How many dropped.") int count) {}
 
     /** {@code minecraft.work.dig} 交回的值。 */
     @com.dwinovo.numen.api.sdk.Doc("What a dig did.")
@@ -531,14 +575,15 @@ public final class DigCompanionTask extends AbstractCompanionTask<DigTaskRecord,
                       @com.dwinovo.numen.api.sdk.Doc("Of those, how many your hand does not reach from where you stand.")
                       int outOfReach,
                       @com.dwinovo.numen.api.sdk.Doc("The nearest of those out of reach.") java.util.Optional<BlockPos> nearest,
-                      @com.dwinovo.numen.api.sdk.Doc("What it dug out that went into your inventory, the walk's digging "
-                              + "included.") List<Got> got,
-                      @com.dwinovo.numen.api.sdk.Doc("What it dug out that did not fit in your inventory and stayed on the "
-                              + "ground where it dropped.") List<Stayed> onGround,
+                      @com.dwinovo.numen.api.sdk.Doc("What it dug out, the walk's digging included: one entry per item, "
+                              + "counted as it dropped.") List<DugOut> drops,
+                      @com.dwinovo.numen.api.sdk.Doc("Those drops still lying on the ground when it ended, nearest first, "
+                              + "each the Item minecraft.scan.entities lists: minecraft.move.walk(item) walks to one and "
+                              + "picks it up.") List<ItemInfo> onGround,
                       @com.dwinovo.numen.api.sdk.Doc("Cells it dug that dropped nothing.") int withoutDrops) {}
 
     /**
-     * 挖了几格、点名的里还剩几格要挖、其中几格站在这儿够不着、够不着里最近的那一格、这一趟挖到的东西进了背包的与留在原地的、
+     * 挖了几格、点名的里还剩几格要挖、其中几格站在这儿够不着、够不着里最近的那一格、这一趟挖出了什么与其中还在地上的那几只、
      * 挖掉了却什么都没掉的有几格(和回执那一句同一本账)。
      */
     @Override
@@ -556,10 +601,10 @@ public final class DigCompanionTask extends AbstractCompanionTask<DigTaskRecord,
             }
         }
         return new Dug(dug.size(), left.size(), beyond, java.util.Optional.ofNullable(near),
-                harvest == null ? List.of() : got(), harvest == null ? List.of() : stayed(), dropless);
+                harvest == null ? List.of() : dropped(), harvest == null ? List.of() : onGround(), dropless);
     }
 
-    /** 收工:挖了几格;手边还能挖却因为 {@code count} 停下的说一句;够不着的在哪、怎么去;这一趟挖到了什么。 */
+    /** 收工:挖了几格;手边还能挖却因为 {@code count} 停下的说一句;够不着的在哪、怎么去;这一趟挖出了什么。 */
     @Override
     protected String successMessage() {
         String stopped = r.count != DigTaskRecord.ALL && dug.size() >= r.count ? " (the count " + r.count

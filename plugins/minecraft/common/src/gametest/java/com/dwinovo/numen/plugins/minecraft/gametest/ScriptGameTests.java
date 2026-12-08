@@ -154,7 +154,7 @@ public class ScriptGameTests {
 
     /**
      * 扫到的一团原样交给挖:四颗铁矿埋在一块石头里,一段程序扫到它们,把那一团交给 {@code minecraft.work.dig}——它自己走到够得着的
-     * 地方,把交给它的挖到一格不剩;铁都进了包,交回的 {@code dug} 是挖了几格。
+     * 地方,把交给它的挖到一格不剩,交回的 {@code dug} 是挖了几格;挖出来的落在地上,程序再一件件走过去,铁都进了包。
      */
     @GameTest(template = "floor20", timeoutTicks = 366, batch = "numen_scripts")
     public static void program_digs_out_scanned_ore_buried_in_stone(GameTestHelper helper) {
@@ -171,8 +171,10 @@ public class ScriptGameTests {
         ores.forEach(ore -> level.setBlockAndUpdate(ore, Blocks.IRON_ORE.defaultBlockState()));
         NumenPlayer her = spawnAt(helper, "gametest_lua_mine", new BlockPos(9, 7, 9), false);
         her.getInventory().add(new ItemStack(Items.IRON_PICKAXE));
-        LlmToolCall run = programCall(
-                "return minecraft.work.dig(minecraft.scan.blocks(\"minecraft:iron_ore\", {radius = 8})[1]).dug");
+        LlmToolCall run = programCall("""
+                local r = minecraft.work.dig(minecraft.scan.blocks("minecraft:iron_ore", {radius = 8})[1])
+                for _, item in ipairs(r.on_ground) do pcall(minecraft.move.walk, item) end
+                return r.dug""");
         Round[] round = new Round[1];
 
         steps(helper)

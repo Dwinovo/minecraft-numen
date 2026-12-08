@@ -40,7 +40,7 @@ import java.util.UUID;
  * dimensions).
  *
  * <h2>身体</h2>
- * 她有一副键盘({@link Controls})、一个视角({@link Look})、一个鼠标({@link Mouse})、一只直接写一格的手({@link BlockWriter})、一个快捷栏({@link Hotbar})和客户端的那些包({@link ClientPackets}),导航、本能与各件活用的都是它们;她的手挖出来的东西当场进背包({@link Harvest});每刻在自己的实体刻里跑一次物理步进
+ * 她有一副键盘({@link Controls})、一个视角({@link Look})、一个鼠标({@link Mouse})、一只直接写一格的手({@link BlockWriter})、一个快捷栏({@link Hotbar})和客户端的那些包({@link ClientPackets}),导航、本能与各件活用的都是它们;她的手挖出来的东西照原版落在地上,是哪几件记在 {@link Harvest};每刻在自己的实体刻里跑一次物理步进
  * ({@link Physics#step}),按着的键在那里落成输入。
  */
 public final class NumenPlayer extends ServerPlayer {
@@ -65,7 +65,7 @@ public final class NumenPlayer extends ServerPlayer {
     /** 她的客户端会发的那些包(界面里的钮、写字、交易、玩家指令……):由这里交给原版收包。 */
     private final ClientPackets packets = new ClientPackets(this);
     /** 她的手挖出来的东西当场进背包。 */
-    private final Harvest harvest = new Harvest(this);
+    private final Harvest harvest = new Harvest();
 
     /**
      * 死因,在 {@link #die} 里趁早抄下来。
@@ -176,7 +176,7 @@ public final class NumenPlayer extends ServerPlayer {
     public record LeftBehind(ItemStack stack, BlockPos pos) {}
 
     /**
-     * 一件掉落物碰到了她(或她的手刚把它挖出来,{@link Harvest}),原版正要往背包里放(由 {@code ItemEntityTouchMixin} 交来)。放不放得下照原版背包找格子的两步:有一格还能
+     * 一件掉落物碰到了她,原版正要往背包里放(由 {@code ItemEntityTouchMixin} 交来)。放不放得下照原版背包找格子的两步:有一格还能
      * 叠上它({@code getSlotWithRemainingSpace}),或者有空格({@code getFreeSlot});创造模式什么都收。放不下的记下来,由
      * {@link #pollInventoryFull} 交出去。"满了"只在这里判:挖、捡、合成这些活不各自判。
      *
@@ -560,7 +560,7 @@ public final class NumenPlayer extends ServerPlayer {
         return writer;
     }
 
-    /** 她的手挖出来的东西当场进背包;要知道一趟活挖到了什么,在这里开一本账。 */
+    /** 她的手挖出了哪几件掉落物:要知道一趟活挖出了什么,在这里开一本账。 */
     public Harvest harvest() {
         return harvest;
     }

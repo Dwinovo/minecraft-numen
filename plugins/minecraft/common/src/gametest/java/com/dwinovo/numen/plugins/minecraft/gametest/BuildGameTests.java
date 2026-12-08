@@ -284,7 +284,7 @@ public class BuildGameTests {
 
     /**
      * 生存模式下要放的格里立着别的方块:{@code minecraft.build.place} 只放不挖,一行三格的空气当场拒,说这三格要先挖开、
-     * 给出挖的那一行;照着用 {@code minecraft.work.dig} 挖掉——真挖(徒手挖一块泥土要十五刻),{@code minecraft.work.collect} 把掉下来的泥土捡回包里。
+     * 给出挖的那一行;照着用 {@code minecraft.work.dig} 挖掉——真挖(徒手挖一块泥土要十五刻),再走到掉下来的泥土跟前把它们捡回包里。
      */
     @GameTest(template = "floor16", timeoutTicks = 276, batch = "numen_build")
     public static void survival_build_digs_out_what_must_go(GameTestHelper helper) {
@@ -308,18 +308,19 @@ public class BuildGameTests {
                     helper.assertTrue(dirt.stream().allMatch(p -> level.getBlockState(p).is(Blocks.DIRT)),
                             "a refused build touched the dirt");
                     sentAt[0] = helper.getTick();
-                    runs[1] = lua(companion, "minecraft.work.dig(" + xyz(dirt.get(0)) + ", " + xyz(dirt.get(1)) + ", "
-                            + xyz(dirt.get(2)) + ")\nminecraft.work.collect()");
+                    runs[1] = lua(companion, "local r = minecraft.work.dig(" + xyz(dirt.get(0)) + ", " + xyz(dirt.get(1)) + ", "
+                            + xyz(dirt.get(2)) + ")\nfor _, item in ipairs(r.on_ground) do pcall(minecraft.move.walk, item) end");
                 })
                 .thenWaitUntil(() -> helper.assertTrue(runs[1].receipt() != null, "the dig has not finished"))
+                .thenWaitUntil(() -> helper.assertTrue(companion.getInventory().countItem(Items.DIRT) == 3,
+                        "the dug dirt did not end up in her pack: " + companion.getInventory().countItem(Items.DIRT)
+                                + "; " + runs[1].receipt()))
                 .thenExecute(() -> {
                     long took = helper.getTick() - sentAt[0];
                     helper.assertTrue(runs[1].ranToTheEnd(), "the dig did not clear the three cells: " + runs[1].receipt());
                     for (BlockPos pos : dirt) {
                         helper.assertTrue(level.getBlockState(pos).isAir(), "dirt still stands at " + pos.toShortString());
                     }
-                    helper.assertTrue(companion.getInventory().countItem(Items.DIRT) == 3,
-                            "the dug dirt did not end up in her pack: " + companion.getInventory().countItem(Items.DIRT));
                     helper.assertTrue(took >= 3 * 15, "three blocks of dirt went in " + took + " ticks — not dug by hand");
                     CompanionFactory.despawn(level.getServer(), companion);
                 })

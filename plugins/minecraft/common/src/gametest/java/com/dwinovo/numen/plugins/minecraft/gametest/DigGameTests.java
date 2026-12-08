@@ -19,14 +19,14 @@ import static com.dwinovo.numen.plugins.minecraft.gametest.GameTestKit.*;
 
 /**
  * 挖掘:{@code minecraft.work.dig} 挖点名的格(扫描来的一团、框出来的坑、一格坐标):手够得着的先挖(中间隔着什么不问),够不着的走到
- * 够得着剩下最多格的地方再挖;挖出来的东西当场进她背包,放不下的留在原地。挖一块区域的整件事是这条原子命令一轮轮组合
+ * 够得着剩下最多格的地方再挖;挖出来的东西落在地上,这件活不捡。挖一块区域的整件事是这条原子命令一轮轮组合
  * ({@link GameTestKit#mine}):树冠上的原木与埋矿。
  */
 public class DigGameTests {
 
     /**
      * 树冠上的原木站在地上挖:两根金合欢原木悬在她脚上五格、六格,四周一圈树叶,她身上只有一把斧头,
-     * 没有垫脚的方块。爬上去贴着它们是做不到的;站在底下,眼睛离它们在交互距离里——够得着就挖,原木进了她背包。
+     * 没有垫脚的方块。爬上去贴着它们是做不到的;站在底下,眼睛离它们在交互距离里——够得着就挖。
      */
     @GameTest(template = "floor16", timeoutTicks = 207, batch = ON_FOOT)
     public static void dig_canopy_logs_from_the_ground(GameTestHelper helper) {
@@ -53,8 +53,8 @@ public class DigGameTests {
 
         succeedWhen(helper, () -> {
             helper.assertTrue(mine.done(), "dig has not finished");
-            helper.assertTrue(mine.succeeded() && companion.getInventory().countItem(Items.ACACIA_LOG) >= 2,
-                    "the canopy logs were not gathered from the ground: " + mine.outcome());
+            helper.assertTrue(mine.succeeded() && mine.dug() >= 2,
+                    "the canopy logs were not dug from the ground: " + mine.outcome());
             for (BlockPos rel : logs) {
                 helper.assertTrue(level.getBlockState(helper.absolutePos(rel)).isAir(),
                         "a canopy log is still up at " + rel.toShortString());
@@ -95,7 +95,7 @@ public class DigGameTests {
 
     /**
      * 埋在石头里的钻石:一块九乘九、六层高的深板岩,中间埋着四颗深板岩钻石矿;她站在顶上,手持铁镐
-     * 往下挖进去,采得 2 颗钻石。盯的是埋矿的站位:脚不能高于矿,得一路挖着往下走,再就地挖矿。
+     * 往下挖进去,挖掉 2 颗矿。盯的是埋矿的站位:脚不能高于矿,得一路挖着往下走,再就地挖矿。
      */
     @GameTest(template = "floor20", timeoutTicks = 390, batch = ON_FOOT)
     public static void dig_buried_diamonds(GameTestHelper helper) {
@@ -118,11 +118,12 @@ public class DigGameTests {
                 new Vec3(spawn.getX() + 0.5, spawn.getY(), spawn.getZ() + 0.5));
         companion.getInventory().add(new ItemStack(Items.IRON_PICKAXE));
 
-        mineScanned(helper, companion, 8, "minecraft:deepslate_diamond_ore", 2);
+        Mining mine = mineScanned(helper, companion, 8, "minecraft:deepslate_diamond_ore", 2);
 
         succeedWhen(helper, () -> {
-            helper.assertTrue(companion.getInventory().countItem(Items.DIAMOND) >= 2,
-                    "companion has not gathered 2 diamonds");
+            helper.assertTrue(mine.done(), "dig has not finished");
+            helper.assertTrue(mine.succeeded() && mine.dug() >= 2,
+                    "companion has not dug 2 diamond ores: " + mine.outcome());
             CompanionFactory.despawn(level.getServer(), companion);
         });
     }
@@ -192,14 +193,14 @@ public class DigGameTests {
         NumenPlayer companion = spawnAt(helper, "gametest_underequipped", new BlockPos(3, 2, 4), false);
         companion.getInventory().add(new ItemStack(Items.WOODEN_PICKAXE));
         ToolRun dig = lua(companion, "local r = minecraft.work.dig(" + xyz(ore) + ")\n"
-                + "return {dug = r.dug, without_drops = r.without_drops, got = #r.got + #r.on_ground}");
+                + "return {dug = r.dug, without_drops = r.without_drops, drops = #r.drops + #r.on_ground}");
 
         succeedWhen(helper, () -> {
             helper.assertTrue(dig.done(), "dig has not finished");
             helper.assertTrue(dig.succeeded(), "the dig failed: " + dig.receipt());
             com.google.gson.JsonObject returned = dig.data().getAsJsonObject("returned");
             helper.assertTrue(returned.get("dug").getAsInt() == 1 && returned.get("without_drops").getAsInt() == 1
-                            && returned.get("got").getAsInt() == 0,
+                            && returned.get("drops").getAsInt() == 0,
                     "the value does not say one cell was dug and dropped nothing: " + dig.receipt());
             helper.assertTrue(helper.getLevel().getBlockState(ore).isAir(), "the ore is still there: " + dig.receipt());
             helper.assertTrue(companion.getInventory().countItem(Items.DIAMOND) == 0, "a diamond dropped");
@@ -268,7 +269,7 @@ public class DigGameTests {
      * 要 12 就是 12。够挖 20 块的金块,只要 12 个。金块摆成两排、当中留出走道,她站在走道当中:她够得着每一块,也够得着每一件
      * 掉落物,不必挖穿目标才能走过去。
      *
-     * <p>要几格数的是挖掉的格:挖掉 12 块、背包里正好 12 块,地上一块不剩(#69)。
+     * <p>要几格数的是挖掉的格:挖掉 12 块,挖出来的 12 块在她背包里或落在地上,一块不多一块不少(#69)。
      */
     @GameTest(template = "floor16", timeoutTicks = 600, batch = ON_FOOT)
     public static void dig_stops_at_the_requested_count(GameTestHelper helper) {
@@ -291,7 +292,6 @@ public class DigGameTests {
                 .thenWaitUntil(() -> {
                     helper.assertTrue(mine.succeeded(), "dig failed: " + mine.outcome());
                     int held = companion.getInventory().countItem(Items.GOLD_BLOCK);
-                    helper.assertTrue(held == 12, "asked for 12, came back with " + held);
                     int left = 0;
                     for (int x = 4; x <= 13; x++) {
                         for (int z : new int[]{6, 10}) {
@@ -307,9 +307,9 @@ public class DigGameTests {
                             net.minecraft.world.entity.item.ItemEntity.class,
                             new net.minecraft.world.phys.AABB(helper.absolutePos(new BlockPos(8, 2, 8)))
                                     .inflate(24.0),
-                            ie -> ie.getItem().is(Items.GOLD_BLOCK)).size();
-                    helper.assertTrue(onTheGround == 0,
-                            onTheGround + " gold blocks left lying around — she walked off without them");
+                            ie -> ie.getItem().is(Items.GOLD_BLOCK)).stream().mapToInt(ie -> ie.getItem().getCount()).sum();
+                    helper.assertTrue(held + onTheGround == 12, "12 blocks were dug, but she holds " + held + " and "
+                            + onTheGround + " lie on the ground");
                 })
                 .thenExecute(() -> CompanionFactory.despawn(level.getServer(), companion))
                 .thenSucceed();
@@ -317,8 +317,9 @@ public class DigGameTests {
     // ==================== 挖点名的格 ====================
 
     /**
-     * 挖一格:点名它的坐标。一捆干草块在她手边,{@code minecraft.work.dig(pos)} 当场挖掉;收场说挖了 1 格、那一捆进了她背包
-     * ——那段账与交回的 {@code got} 说的是同一件。她一步没动。只挖点名的那一格:旁边另一捆没点名的干草原样立着。
+     * 挖一格:点名它的坐标。一捆干草块在她手边,{@code minecraft.work.dig(pos)} 当场挖掉;挖只管挖,那一捆落在地上、没进背包,
+     * 收场说挖了 1 格、挖出了一捆、它还在地上——那段账与交回的 {@code drops}、{@code on_ground} 说的是同一件。她一步没动。
+     * 只挖点名的那一格:旁边另一捆没点名的干草原样立着。
      */
     @GameTest(template = "floor16", timeoutTicks = 200, batch = ON_FOOT)
     public static void dig_one_cell_by_its_coordinates(GameTestHelper helper) {
@@ -336,12 +337,14 @@ public class DigGameTests {
             helper.assertTrue(dig.succeeded() && dig.outcome().startsWith("dug 1 cell(s) of hay_block"),
                     "the cell was not dug: " + dig.outcome());
             var result = dig.result(com.dwinovo.numen.plugins.minecraft.task.dig.DigCompanionTask.Dug.class);
-            helper.assertTrue(result.got().equals(List.of(new com.dwinovo.numen.plugins.minecraft.task.dig.DigCompanionTask.Got(
-                            "minecraft:hay_block", 1))) && result.onGround().isEmpty()
-                            && companion.getInventory().countItem(Items.HAY_BLOCK) == 1,
-                    "the hay did not go into her inventory: " + result);
-            helper.assertTrue(dig.outcome().contains("Into my inventory: 1 hay_block."),
-                    "the reply does not say what she got: " + dig.outcome());
+            helper.assertTrue(result.drops().equals(List.of(new com.dwinovo.numen.plugins.minecraft.task.dig.DigCompanionTask.DugOut(
+                            "minecraft:hay_block", 1))) && result.onGround().size() == 1
+                            && result.onGround().get(0).item().equals("minecraft:hay_block")
+                            && result.onGround().get(0).count() == 1
+                            && companion.getInventory().countItem(Items.HAY_BLOCK) == 0,
+                    "the hay is not told as dug out and lying on the ground: " + result);
+            helper.assertTrue(dig.outcome().contains("Dug out: 1 hay_block. Of that, on the ground now: 1 hay_block"),
+                    "the reply does not say what was dug out and where it is: " + dig.outcome());
             helper.assertTrue(level.getBlockState(hay).isAir(), "the hay is still there");
             helper.assertTrue(level.getBlockState(spare).is(Blocks.HAY_BLOCK), "the hay that was not named was dug");
             helper.assertTrue(companion.blockPosition().equals(stand), "she moved to dig a cell within her reach");
@@ -352,7 +355,7 @@ public class DigGameTests {
     /**
      * 服务端把挖到一半的一格挂成延迟破坏:她这头在一个游戏刻里连按,累满 1 就送 STOP,服务端那头才过了零刻、进度远不够,
      * 黑曜石还在。方块还在、键还按着就同一格再挖一轮,方块没了就是挖掉了:中途不报"没让挖",最后报挖掉了,
-     * 挖出来的黑曜石在她背包里。(场景的前提——第一次 STOP 之后服务端确实挂着延迟破坏——由用例读服务端的记账确认,鼠标不读。)
+     * 挖出来的黑曜石落在地上。(场景的前提——第一次 STOP 之后服务端确实挂着延迟破坏——由用例读服务端的记账确认,鼠标不读。)
      */
     @GameTest(template = "floor16", timeoutTicks = 561, batch = ON_FOOT)
     public static void the_mouse_waits_for_the_delayed_destroy_the_server_still_holds(GameTestHelper helper) {
@@ -386,8 +389,10 @@ public class DigGameTests {
                     helper.assertTrue(strike instanceof com.dwinovo.numen.api.entity.Mouse.Strike.Broke,
                             "the obsidian has not broken yet: " + strike);
                     helper.assertTrue(level.getBlockState(obsidian).isAir(), "the block is still there");
-                    helper.assertTrue(companion.getInventory().countItem(Items.OBSIDIAN) == 1,
-                            "the obsidian she dug out is not in her inventory");
+                    helper.assertTrue(!level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class,
+                                    new net.minecraft.world.phys.AABB(obsidian).inflate(1.5),
+                                    item -> item.getItem().is(Items.OBSIDIAN)).isEmpty(),
+                            "the obsidian she dug out is not lying where it was dug");
                     CompanionFactory.despawn(level.getServer(), companion);
                 })
                 .thenSucceed();
@@ -416,19 +421,20 @@ public class DigGameTests {
             helper.assertTrue(dig.done(), "work dig has not finished");
             helper.assertTrue(dig.succeeded() && dig.outcome().startsWith("dug 1 cell(s) of obsidian"),
                     "the obsidian the server broke was not counted: " + dig.outcome());
-            var got = dig.result(com.dwinovo.numen.plugins.minecraft.task.dig.DigCompanionTask.Dug.class).got();
-            helper.assertTrue(got.equals(List.of(new com.dwinovo.numen.plugins.minecraft.task.dig.DigCompanionTask.Got("minecraft:obsidian", 1))),
-                    "what she got does not match: " + got);
+            var drops = dig.result(com.dwinovo.numen.plugins.minecraft.task.dig.DigCompanionTask.Dug.class).drops();
+            helper.assertTrue(drops.equals(List.of(new com.dwinovo.numen.plugins.minecraft.task.dig.DigCompanionTask.DugOut("minecraft:obsidian", 1))),
+                    "what she dug out does not match: " + drops);
             CompanionFactory.despawn(level.getServer(), companion);
         });
     }
 
     /**
      * 够得着就挖得动,中间隔着什么不问:铁矿在一堵两格高的石墙后面,她在墙这边,手够得着矿、却看不见它。{@code minecraft.work.dig} 点名
-     * 那块矿:矿挖掉了,墙上一格没少,她一步没动,挖出来的粗铁当场进了她背包——回执与交回的 {@code got} 说的是同一件。
+     * 那块矿:矿挖掉了,墙上一格没少,她一步没动,挖出来的粗铁落在墙那边的地上——回执与交回的 {@code drops}、{@code on_ground}
+     * 说的是同一件。
      */
     @GameTest(template = "floor16", timeoutTicks = 200, batch = ON_FOOT)
-    public static void dig_reaches_through_a_wall_and_the_drop_goes_into_her_inventory(GameTestHelper helper) {
+    public static void dig_reaches_through_a_wall_and_the_drop_lies_behind_it(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         List<BlockPos> wall = new java.util.ArrayList<>();
         for (int z = 11; z <= 13; z++) {
@@ -453,44 +459,36 @@ public class DigGameTests {
             }
             helper.assertTrue(companion.blockPosition().equals(stand), "she moved to dig a block within her reach");
             var result = dig.result(com.dwinovo.numen.plugins.minecraft.task.dig.DigCompanionTask.Dug.class);
-            helper.assertTrue(companion.getInventory().countItem(Items.RAW_IRON) == 1
-                            && result.got().equals(List.of(new com.dwinovo.numen.plugins.minecraft.task.dig.DigCompanionTask.Got(
-                                    "minecraft:raw_iron", 1))) && result.onGround().isEmpty()
-                            && dig.outcome().contains("Into my inventory: 1 raw_iron."),
-                    "the raw iron is not in her inventory, or the result does not say so: " + dig.outcome() + " | " + result);
+            helper.assertTrue(companion.getInventory().countItem(Items.RAW_IRON) == 0
+                            && result.drops().equals(List.of(new com.dwinovo.numen.plugins.minecraft.task.dig.DigCompanionTask.DugOut(
+                                    "minecraft:raw_iron", 1))) && result.onGround().size() == 1
+                            && result.onGround().get(0).item().equals("minecraft:raw_iron")
+                            && dig.outcome().contains("Dug out: 1 raw_iron."),
+                    "the raw iron is not told as lying on the ground: " + dig.outcome() + " | " + result);
             CompanionFactory.despawn(level.getServer(), companion);
         });
     }
 
     /**
-     * 背包满了:36 格都是叠满的石头,她挖手边一捆干草——放不下,那一捆留在被挖的那一格,背包里一捆也没有;回执如实说没放进去、
-     * 留在了哪,交回的 {@code on_ground} 是同一件。
+     * 挖完去捡:她挖手边一捆干草,交回的 {@code on_ground} 里就是落在地上的那一捆,走到它跟前({@code minecraft.move.walk(item)})
+     * 就捡起来了。挖和捡是她的程序里的两步。
      */
     @GameTest(template = "floor16", timeoutTicks = 200, batch = ON_FOOT)
-    public static void dig_with_a_full_inventory_leaves_the_drop_where_it_fell_and_says_so(GameTestHelper helper) {
+    public static void walking_to_what_a_dig_left_on_the_ground_picks_it_up(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         BlockPos hay = helper.absolutePos(new BlockPos(9, 2, 13));
         level.setBlockAndUpdate(hay, Blocks.HAY_BLOCK.defaultBlockState());
-        NumenPlayer companion = spawnAt(helper, "gametest_full_pack", new BlockPos(6, 2, 13), false);
-        for (int slot = 0; slot < 36; slot++) {
-            companion.getInventory().setItem(slot, new ItemStack(Items.STONE, 64));
-        }
-        ToolRun dig = lua(companion, "minecraft.work.dig(" + xyz(hay) + ")");
+        NumenPlayer companion = spawnAt(helper, "gametest_dig_then_pick", new BlockPos(6, 2, 13), false);
+        ToolRun dig = lua(companion, "local r = minecraft.work.dig(" + xyz(hay) + ")\n"
+                + "for _, item in ipairs(r.on_ground) do minecraft.move.walk(item) end\n"
+                + "return #r.on_ground");
 
         succeedWhen(helper, () -> {
-            helper.assertTrue(dig.done(), "work dig has not finished");
-            helper.assertTrue(dig.succeeded() && level.getBlockState(hay).isAir(), "the hay was not dug: " + dig.outcome());
-            var result = dig.result(com.dwinovo.numen.plugins.minecraft.task.dig.DigCompanionTask.Dug.class);
-            helper.assertTrue(companion.getInventory().countItem(Items.HAY_BLOCK) == 0 && result.got().isEmpty()
-                            && result.onGround().equals(List.of(new com.dwinovo.numen.plugins.minecraft.task.dig.DigCompanionTask.Stayed(
-                                    "minecraft:hay_block", 1, hay))),
-                    "the hay that did not fit is not told as left on the ground: " + result);
-            helper.assertTrue(dig.outcome().contains("Did not fit in my inventory and stayed on the ground: 1 hay_block at "
-                            + com.dwinovo.numen.api.sdk.LuaCodecs.literal(hay)),
-                    "the reply does not say the hay stayed on the ground: " + dig.outcome());
-            helper.assertTrue(!level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class,
-                            new net.minecraft.world.phys.AABB(hay).inflate(1.5), item -> item.getItem().is(Items.HAY_BLOCK))
-                            .isEmpty(), "the hay is not lying where it was dug");
+            helper.assertTrue(dig.done(), "the program has not finished");
+            helper.assertTrue(dig.succeeded() && dig.data().get("returned").getAsInt() == 1,
+                    "the dig did not hand back the one drop on the ground: " + dig.receipt());
+            helper.assertTrue(companion.getInventory().countItem(Items.HAY_BLOCK) == 1,
+                    "walking to the drop did not pick it up: " + dig.receipt());
             CompanionFactory.despawn(level.getServer(), companion);
         });
     }

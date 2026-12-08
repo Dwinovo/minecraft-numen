@@ -80,7 +80,6 @@
 | 模块函数 | 由哪几个原子函数组成 |
 |---|---|
 | `move.explore(dir, opts)` | 一跳一跳 `move.walk` 到前面一列的 4 格内,每跳之后问 `until_`,返回真就停 |
-| `work.collect(opts)` | `scan.entities("item")` + 一件件 `move.walk` 走上去(原版玩家走过去就捡起) |
 | `fight.clear(radius)` | `scan.entities("hostile")` + 一只一只 `fight.attack` |
 | `inv.make(item, count)` | `inv.make` 读原版来源挑一条料够的合成配方 → 2x2 在自己的格里、3x3 找一张工作台(16 格内最近的、或把带着的放在身边)→ `inv.craft` 到够数(3x3 把那张台的格交给它的 `at`) |
 | `inv.smelt` / `inv.give` | 烧炼是 `furnace.input`、`furnace.fuel` 放下,隔两秒 `furnace.take` 取一次,够数或久没出新的就收;给人是走到身边 `inv.drop` |
@@ -131,7 +130,7 @@
   附最像的那个名字。
 - **成功返回值,失败抛错误值。** 占身体的函数等它的 task_finished 再返回,task_finished 带着那件活的值。返回什么由函数的
   返回类型说(§十三):`inv.count` 是一个整数,`scan.blocks` 是团的列表,`work.dig` 是 `{dug, left, out_of_reach, nearest,
-  got, on_ground}`,`void` 的是 nil。身体做了什么的账只进回执,不进程序。失败抛的错误值 `pcall` 接得住,接住了就按 `err.kind` 分支。
+  drops, on_ground, without_drops}`,`void` 的是 nil。身体做了什么的账只进回执,不进程序。失败抛的错误值 `pcall` 接得住,接住了就按 `err.kind` 分支。
 - `print(...)` 写进回执的 stdout(至多 6000 字,超出的写明少了多少;表按 Lua 的写法印出来,大表缩略,见"回执")。
   `raise(kind, message, hint)` 以一个错误值失败,`error("why", 0)` 是程序自己的运行错(`runtime`)。
 - **名字的改写只有一条**:组名或动作名撞上 Lua 的保留字(`goto`、`end`……)或沙箱自带的全局名(`string`、`table`、
@@ -297,8 +296,7 @@ The script stopped at line 1 (move.walk) after 1 call: your owner spoke; t12 kee
   想先聊聊("聊聊这个")各有一句固定的话(`Questions`),停止键、急件、她离开世界把它放弃或打断,和别的调用走同一条路(`ToolCall.onAbandon`,
   `NumenTool.waitsForOwner`)。答了的结果信封里除 `message` 还带结构化的 `answers`,只给界面在对话流里画"你答「…」"一行,模型读到的仍只有 `message`。
   只问创建者(大脑在他电脑上):外接大脑的工具表不含它;渠道来访她的那一轮,她调它当场收到回绝("在聊天渠道里,没有面板可答,请在回复里问"),工具表不随来访变,缓存前缀不动。模型的工具表是 `[lua, skill, todo, memory, AskUserQuestion]`。
-- **测试**:GameTest 全部从 Lua 入口调(`GameTestKit.lua`);库函数各有端到端的 GameTest(`mine`、`work.collect`、
-  `fight.clear`、`build.raise`),到达方式 `reach`、`build.left`、够不着时 `build.at` 的拒绝各有一条。
+- **测试**:GameTest 全部从 Lua 入口调(`GameTestKit.lua`);库函数各有端到端的 GameTest(`fight.clear`、`build.raise`),到达方式 `reach`、`build.left`、够不着时 `build.at` 的拒绝各有一条。
 
 ## 八、值、错误与帮助一个样子(10-03)
 
@@ -348,8 +346,7 @@ The script stopped at line 1 (move.walk) after 1 call: your owner spoke; t12 kee
 - `tostring(err)` 与 `"…" .. err` 都是 `work.dig: out_of_reach — 原因` 加一行 `hint: …`(元表的 `__tostring`、`__concat`)。
 - 参数错说是哪个参数、要什么样子、给了什么(`argument 'at': expected a Pos {x = …, y = …, z = …} …; got {x = 1, z = 3},
   which has no y`)。
-- 库函数按种类处理,不吞错:`work.collect` 走不到的那件跳过(`no_path`),最后有剩的以 `no_path` 失败并在 `data.left` 里列出;
-  `fight.clear` 跳过已经没了的(`not_found`);别的错原样抛出。
+- 库函数按种类处理,不吞错:`fight.clear` 跳过已经没了的(`not_found`);别的错原样抛出。
 
 ### 帮助
 
@@ -366,7 +363,7 @@ The script stopped at line 1 (move.walk) after 1 call: your owner spoke; t12 kee
 |---|---|---|
 | ⓪ 身体控制 | 寻路执行、瞄准、换工具、追着转头、等冷却、憋气;模型看不见 | Java,任务与身体 |
 | ① 原子 API | 对一个名词做一种意图;每刻控制在里面;过权限层;做的事报告给模型 | Java,登记处生成 Lua 函数 |
-| ② 内置模块 | 常见的组合(`minecraft.move.explore`、`minecraft.work.collect`、`minecraft.inv.make`、`minecraft.shape` …) | Lua,随模组或插件发布(jar 里 `numen/modules/<名字空间>/<组>.lua`),服务器起来时同步进服务器目录 `server/modules/` |
+| ② 内置模块 | 常见的组合(`minecraft.move.explore`、`minecraft.work.fish`、`minecraft.inv.make`、`minecraft.shape` …) | Lua,随模组或插件发布(jar 里 `numen/modules/<名字空间>/<组>.lua`),服务器起来时同步进服务器目录 `server/modules/` |
 | ③ 这一轮的程序 | `Lua` 工具的 `code` | Lua |
 
 权限层只守在 ①;反射独立于各层,能打断程序。判据:**秒级的决策进 Lua;每刻的控制、重计算(寻路搜索、大范围扫描)、权限、
@@ -493,18 +490,19 @@ The script stopped at line 1 (move.walk) after 1 call: your owner spoke; t12 kee
 按 §十;路线、移动、垫路料、寻路、征询卡片、计划与描述按 §十一。两边都碰到的几处:
 
 - **一团与一串格进目标**:`minecraft.move.walk`、`away` 收扫描交回的 Cluster 与 `minecraft.shape` 画的 Cells。
-- **一团交给挖**:`minecraft.work.dig(cluster)` 自己走到够得着那一团最多格的地方挖,挖出来的东西当场进她背包;收一团就是收它的每一格。
-  走了一趟仍有够不着的,交回里的 `left`、`nearest` 说还剩几格、最近的在哪;有东西放不下留在了地上,在 `on_ground` 里。再来一轮、换个地方
+- **一团交给挖**:`minecraft.work.dig(cluster)` 自己走到够得着那一团最多格的地方挖,挖出来的东西落在地上;收一团就是收它的每一格。
+  走了一趟仍有够不着的,交回里的 `left`、`nearest` 说还剩几格、最近的在哪。再来一轮、换个地方
   还是停手,由她的程序定,没有替她循环的模块函数(control 0033)。GameTest 的挖矿辅助(`GameTestKit.mine`)是一轮一轮这样调的。
 - **掉不掉东西不拦**(control 0034):`minecraft.work.dig` 给它哪几格就挖哪几格,手里的工具让它掉不出东西的照挖;回执说有几格什么都
   没掉,交回的值里是 `without_drops`。事先看是 `minecraft.scan.block` 的 `needs_correct_tool` 与 `current_hand_correct_tool`。
-- **挖出来的东西当场进背包**(11-24,body 0011):她的手挖碎一格(`ServerPlayerGameMode.destroyBlock`)那一段里生成的掉落物——方块本身的、
-  连带碎掉的(火把、箱子里的东西)——结束时逐件走原版的拾取,放不下的留在原地;这是身体的事,只在 Numen API 的 `Harvest` 一处,
-  走路途中挖的、左键点一下碎的也一样。`minecraft.work.dig` 不等掉落物、不记去向:回执说这一趟进了背包的各几个
-  (`Into my inventory: 3 raw_iron`)、放不下留在哪(`Did not fit in my inventory and stayed on the ground: …`),数据是 `got`
-  (`{item, count}`)与 `on_ground`(`{item, count, pos}`),出自同一本账(`Harvest.Ledger`)。`minecraft.work.collect` 只捡本来就在地上的东西
-  (`items` 收 `minecraft.scan.entities` 交回的 Item)。
-- `minecraft.work.collect` 等模块里的走路一律是 `minecraft.move.walk`;`minecraft.inv.*` 开箱子的走路由 `use.block` 自己做;垫路料只有标签
+- **挖出来的东西落在地上,捡就是走过去**(12-08,control 0035,推翻 body 0011 的"当场进背包"):她的手挖碎一格
+  (`ServerPlayerGameMode.destroyBlock`)那一段里生成的掉落物——方块本身的、连带碎掉的(火把、箱子里的东西)——照原版落在地上、带着
+  原版的拾取冷却,她走近了由原版捡起来;走路途中挖的、左键点一下碎的也一样。身体只记下是哪几件(Numen API 的 `Harvest`,只记不捡)。
+  `minecraft.work.dig` 交回 `drops`(这一趟挖出了什么,`{item, count}`,掉出来那一刻的数)与 `on_ground`(其中此刻还在地上的,每件是
+  `minecraft.scan.entities` 列它时的那一行 Item),回执是同一本账(`Dug out: 3 raw_iron. Of that, on the ground now: 3 raw_iron …`)。
+  没有捡东西的函数:`minecraft.move.walk(item)` 走到捡得着它的地方,一件件走由她的程序写;一件已经不在了的(顺路捡走了、并进了旁边
+  一堆)走过去报 `not_found`,所以循环里套 `pcall`。
+- 模块里的走路一律是 `minecraft.move.walk`;`minecraft.inv.*` 开箱子的走路由 `use.block` 自己做;垫路料只有标签
   `#numen:throwaway` 一份。
 - **登记不合规矩当场抛出**:`NumenPlugins.register` 不再接住插件登记块里的异常记一行日志——那样一组会悄悄缺席(例子读不通、
   没声明返回……),模型看到的 API 少了一块却没人知道。现在异常原样抛出、启动失败,那句话写着名字空间、组、动作与哪条规矩。

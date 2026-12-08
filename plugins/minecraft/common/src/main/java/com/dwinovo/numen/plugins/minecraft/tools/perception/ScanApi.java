@@ -116,8 +116,8 @@ public final class ScanApi {
     @Note("Read-only; it returns when the search is done. Name every variant you want.")
     @Note("A cluster is matching blocks that touch (diagonals count): every block of it nearest first (a Block: name "
             + "and pos), the nearest one, and how many. Hand a cluster on as it is: `minecraft.move.walk` "
-            + "goes beside it, `minecraft.work.dig` walks up to it and digs it, what it digs out going into your "
-            + "inventory.")
+            + "goes beside it, `minecraft.work.dig` walks up to it and digs it, what it digs out dropping on the "
+            + "ground.")
     @Note("Nothing is kept: to use what it found again, keep the result in the program, or scan again.")
     @Note("Only loaded terrain is read: anything further out is UNKNOWN, not empty; an empty result there is not proof "
             + "that none is there — walk that way and scan again. When it could not read all of the radius, the "
@@ -151,8 +151,10 @@ public final class ScanApi {
     @Example("minecraft.scan.entities(\"hostile\")")
     @Example("minecraft.scan.entities({radius = 12})")
     @Example("minecraft.scan.entities(\"item\", {radius = 8})")
-    @Note("Going through them: `for _, e in ipairs(minecraft.scan.entities(\"item\", {radius = 8})) do minecraft.move.walk(e.pos) "
-            + "end`.")
+    @Note("Picking up what lies around is walking to each: `for _, item in ipairs(minecraft.scan.entities(\"item\", "
+            + "{radius = 8})) do pcall(minecraft.move.walk, item) end`. The pcall is for an item that is gone by the time "
+            + "you turn to it, taken on the way to another or merged into the pile beside it: a walk to it fails with "
+            + "not_found.")
     @Note("Instant and read-only. All of them, nearest first: each is an Entity (id, type, category, pos, distance, "
             + "hp); a dropped item is an Item (also item, count and pickup_delay, ticks before anyone can pick it up); "
             + "one that is somebody's (a tamed animal, a fishing bobber on its line) has owner: you, your owner, or "
@@ -192,13 +194,19 @@ public final class ScanApi {
 
     /** 交给脚本的那一行:掉落物在实体的那些字段之外带上它是什么、几个、多久之后能捡,别的就是 {@code info}。 */
     private static Seen row(Entity e, EntityInfo info) {
-        if (e instanceof ItemEntity item) {
-            ItemStack stack = item.getItem();
-            // 刚掉下来的东西原版要过一小段冷却才让人捡:还剩几刻,捡的模块据此判断走上去没捡到是不是在等冷却
-            return new ItemInfo(info, BuiltInRegistries.ITEM.getKey(stack.getItem()).toString(), stack.getCount(),
-                    com.dwinovo.numen.plugins.minecraft.platform.NumenServices.VANILLA.pickupDelay(item));
-        }
-        return info;
+        return e instanceof ItemEntity item ? item(item, info) : info;
+    }
+
+    /** 地上的一件掉落物此刻的那一行,和 {@code minecraft.scan.entities} 列它时是同一份:别的函数交回掉落物时用它。 */
+    public static ItemInfo item(NumenPlayer self, ItemEntity item) {
+        return item(item, basics(self, item));
+    }
+
+    private static ItemInfo item(ItemEntity item, EntityInfo info) {
+        ItemStack stack = item.getItem();
+        // 刚掉下来的东西原版要过一小段冷却才让人捡:还剩几刻写在行里,走到跟前没捡起来时看得出是不是还在冷却
+        return new ItemInfo(info, BuiltInRegistries.ITEM.getKey(stack.getItem()).toString(), stack.getCount(),
+                com.dwinovo.numen.plugins.minecraft.platform.NumenServices.VANILLA.pickupDelay(item));
     }
 
     private static Kind kindOf(Entity e) {

@@ -8,7 +8,7 @@
  *
  * <p>The vanilla formulas and geometry the body and a pathfinder share are public too: {@link DigTime} (how long a block takes
  * to dig), {@link Reach}, {@link Sight}, {@link Faces} and {@link Replaceable} (what she can touch, see,
- * which face a click lands on, and where a placed block lands). What her hand digs out goes straight into her inventory
+ * which face a click lands on, and where a placed block lands). What her hand digs out drops on the ground as in vanilla, and which items those were is on record
  * ({@link Harvest}).
  *
  * <p>Which carried stack an item id means is answered in one place, {@link Stacks#pick} (the main hand's stack, else the first

@@ -20,10 +20,10 @@ import java.util.Optional;
 /**
  * {@code minecraft.work}:采集类的活——挖方块。占身体,进任务槽;开始不了的(手够得着的一格都没有……)受理之前就当场失败,判据在任务里。
  *
- * <p>{@code dig} 挖点名的格:手够得着的先挖,够不着的走到够得着剩下最多格的地方再挖,挡在前面的一并挖开,不捡,收工前等这一挖的
- * 掉落物落定、说清各去了哪({@link DigCompanionTask})。捡是库里的 {@code minecraft.work.collect}:
- * 原版玩家走近掉落物就捡起来,所以捡就是走到掉落物跟前——挖完捡的是挖的结果里还落在地上的那几件。钓鱼也在库里
- * ({@code minecraft.work.fish}):抛竿收线是右键,浮漂怎样了是看出来的,这里没有钓鱼的活。组合交给脚本。
+ * <p>{@code dig} 挖点名的格:手够得着的先挖,够不着的走到够得着剩下最多格的地方再挖,不捡;挖出来的照原版落在地上,交回的值里
+ * 说挖出了什么、其中哪几件此刻还在地上({@link DigCompanionTask})。这里没有捡东西的函数:原版玩家走近掉落物就捡起来,所以捡就是
+ * 走到掉落物跟前({@code minecraft.move.walk}),一件件走由她的程序写。钓鱼在库里({@code minecraft.work.fish}):抛竿收线是右键,
+ * 浮漂怎样了是看出来的,这里没有钓鱼的活。组合交给脚本。
  */
 public final class WorkApi {
 
@@ -31,9 +31,8 @@ public final class WorkApi {
 
     public static void install(NumenApi numen) {
         numen.codec(Selection.class, Selection.CODEC);
-        numen.api("work", "Gathering where you stand: digging blocks within reach. minecraft.work.collect "
-                + "(library) walks to items lying on the ground and picks them up; minecraft.work.fish (library) "
-                + "casts a fishing rod at a water cell and reels in what bites.", WorkApi.class);
+        numen.api("work", "Gathering where you stand: digging blocks within reach. minecraft.work.fish "
+                + "(library) casts a fishing rod at a water cell and reels in what bites.", WorkApi.class);
     }
 
     /** 挖哪几格、至多几格。 */
@@ -49,7 +48,9 @@ public final class WorkApi {
             + "{name = \"minecraft:iron_ore\", pos = {x = 121, y = 12, z = -35}})")
     @Example("minecraft.work.dig({x = 120, y = 12, z = -35})")
     @Example("local r = minecraft.work.dig({{x = 120, y = 64, z = -35}, {x = 120, y = 65, z = -35}}, {count = 1})\n"
-            + "print(r.dug, r.left, r.out_of_reach, #r.got, #r.on_ground)")
+            + "print(r.dug, r.left, r.out_of_reach, #r.drops, #r.on_ground)")
+    @Example("local r = minecraft.work.dig(minecraft.scan.blocks(\"minecraft:iron_ore\")[1])\n"
+            + "for _, item in ipairs(r.on_ground) do pcall(minecraft.move.walk, item) end")
     @Note("A cluster from `minecraft.scan.blocks` or a Block from `minecraft.scan.block` goes in as it is.")
     @Note("Digs what your hand reaches from where you stand; what is out of reach it walks to, standing where the hand "
             + "reaches the most of what is left, and digs on, until all of it is dug or it can't get to the rest. The "
@@ -57,9 +58,13 @@ public final class WorkApi {
             + "told in the result.")
     @Note("Reach is the only condition: a block your hand reaches is dug whatever stands between you and it, and what "
             + "stands between is left alone.")
-    @Note("What you dig out goes straight into your inventory, the blocks the walk digs included; the result lists it "
-            + "(got). What does not fit stays on the ground where it dropped and is listed too (on_ground): make room, "
-            + "then `minecraft.work.collect()` picks it up.")
+    @Note("It digs and does not pick up. What you dig out drops on the ground as it does for a player, the blocks the "
+            + "walk digs included: the result lists what dropped (drops) and those of them still lying there when it "
+            + "ended (on_ground, each an Item as `minecraft.scan.entities` lists it). It ends once they have come to rest and "
+            + "can be picked up. Walking to a dropped item picks it "
+            + "up (`minecraft.move.walk(item)`); a drop you stood next to may be in your inventory already, so "
+            + "on_ground can hold less than drops. Drops lying close together are taken together or merge into one "
+            + "pile, and a walk to one that is gone by then fails with not_found: wrap each walk in pcall.")
     @Note("Background work: before it starts it checks something can be dug and is allowed, within reach or by "
             + "walking up to it; when nothing is, it fails with kind denied, failed or out_of_reach "
             + "and says why — no task starts and whatever you were doing goes on. It returns when the job ends: how "
@@ -70,7 +75,7 @@ public final class WorkApi {
             + "`minecraft.scan.block` says whether the tool in your hand makes a block drop.")
     @Note("Asks your owner before breaking a named block their rules want asked about; a refusal stops the job with "
             + "the reason.")
-    @SeeAlso({"minecraft.move.walk", "minecraft.work.collect", "minecraft.scan.blocks", "minecraft.scan.block",
+    @SeeAlso({"minecraft.move.walk", "minecraft.scan.blocks", "minecraft.scan.block", "minecraft.scan.entities",
             "numen.task.stop"})
     public static Job<DigCompanionTask.Dug> dig(ServerCall call, Dig args) {
         return Job.of(BlockActionOps.dig(call, args.blocks().stream().flatMap(s -> s.targets().stream()).toList(),

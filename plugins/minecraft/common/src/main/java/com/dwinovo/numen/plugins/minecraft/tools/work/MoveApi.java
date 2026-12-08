@@ -78,6 +78,9 @@ public final class MoveApi {
             + "trip: it plans around it, and fails with kind denied when there is no way around. It never digs the block "
             + "under its feet or gravel overhead, never lets liquid in, and takes a drop only as high as your health "
             + "allows.")
+    @Note("Walking to a dropped item (an Item of `minecraft.scan.entities(\"item\")`, or its id) ends where you pick it up: "
+            + "it goes into your inventory as you get there, once its pickup_delay has run out and when you have room "
+            + "for it.")
     @Note("With creative flight on it still walks: if you are flying when it starts it first comes down to the ground "
             + "(the account says so) and goes on from there.")
     @Note("Sitting in a boat, it sails to the water nearest the place; a place on land ends at the shore, still sitting "

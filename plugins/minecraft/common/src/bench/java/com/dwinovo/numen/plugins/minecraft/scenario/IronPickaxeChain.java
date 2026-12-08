@@ -104,15 +104,19 @@ public final class IronPickaxeChain implements Scenario {
         BlockPos stoneHi = scene.pos(STONE_HI);
         return """
                 local S = minecraft.shape
-                minecraft.work.dig(minecraft.scan.blocks("oak_log", {radius = 16})[1])
+                local function dig(what)
+                  local r = minecraft.work.dig(what)
+                  for _, item in ipairs(r.on_ground) do pcall(minecraft.move.walk, item) end
+                end
+                dig(minecraft.scan.blocks("oak_log", {radius = 16})[1])
                 minecraft.inv.make("oak_planks", 12)
                 minecraft.inv.make("crafting_table")
                 minecraft.inv.make("stick", 6)
                 minecraft.inv.make("wooden_pickaxe")
-                minecraft.work.dig(S.cuboid(%1$s, %2$s):cells())
+                dig(S.cuboid(%1$s, %2$s):cells())
                 minecraft.inv.make("stone_pickaxe")
-                minecraft.work.dig(minecraft.scan.blocks("coal_ore", {radius = 16})[1])
-                minecraft.work.dig(minecraft.scan.blocks("iron_ore", {radius = 16})[1])
+                dig(minecraft.scan.blocks("coal_ore", {radius = 16})[1])
+                dig(minecraft.scan.blocks("iron_ore", {radius = 16})[1])
                 minecraft.inv.make("furnace")
                 minecraft.move.walk(%3$s)
                 minecraft.build.place({{name = "furnace", pos = %4$s}})

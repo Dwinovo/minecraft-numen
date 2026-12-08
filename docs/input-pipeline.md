@@ -188,7 +188,7 @@ NumenPlayer her;
 her.controls()  // 键盘:前后左右、跳、潜行、疾跑;impulse(x, z) 她自己这一刻给水平速度加的一份
 her.look()      // 视角:at(点)、atNearest(碰撞箱)、turn(朝向)、faceToward(x, z),直接转到位
 her.mouse()     // 鼠标:reaches(格 / 实体) 够不够得着;dig(格)/attack(实体)/release 左键;use(格, 面)/use(实体)/useItem/stopUse 右键;aim(格, 面) 与 intents() 这一下要问许可的意图;itemRayOn 桶自己沿视线打的那一条
-her.harvest()   // 她的手挖出来的东西当场进背包;open() 开一本账,读这一趟挖到了什么、哪些放不下留在了哪
+her.harvest()   // 她的手挖出了哪几件掉落物(只记不捡);open() 开一本账,读这一趟挖出了什么、每件的实体
 her.hotbar()    // 快捷栏:hold(格)、grip(东西),每次换了都交回 BodyAction
 ```
 
@@ -205,9 +205,9 @@ her.hotbar()    // 快捷栏:hold(格)、grip(东西),每次换了都交回 Body
 - **每一下如实交回结果。** 左键交回 `Strike`(还在挖 / 挖掉了什么 / 被拒及理由 / 够不着没按);右键交回 `Use`(正挖着或够不着没按 / 按了:游戏接没接、
   世界变了哪几格、打开了什么界面 / 被拒)。点格子、点实体、只用手里的东西是同一个右键、同一种结果,`minecraft.use.*` 都从它写回执。右键按住(拉弓、吃喝、举盾)
   与左键按住挖一样归鼠标管。
-- **挖出来的东西当场进背包。** 她的手挖碎一格(`ServerPlayerGameMode.destroyBlock`)那一段里生成的掉落物,结束时逐件走原版的拾取
-  (`ItemEntity.playerTouch`:拾取事件、统计照常),放不下的留在原地;谁驱动她的手都一样,只在 `Harvest` 一处。背包满了那一声仍由
-  `touchedItem` 发 `inventory_full`。本来就在地上的东西走过去才捡。
+- **挖出来的东西落在地上。** 她的手挖碎一格(`ServerPlayerGameMode.destroyBlock`)那一段里生成的掉落物照原版落在地上、带着原版的
+  拾取冷却,她走近了由原版捡起来;谁驱动她的手都一样。`Harvest` 只记下这一挖生成了哪几件,不捡(control 0035)。背包满了那一声仍由
+  `touchedItem` 发 `inventory_full`。
 - **权限长在鼠标上。** 左键换到新的一格时问能不能拆;右键会往世界里放东西时问能不能放,否则问能不能用。要问主人时鼠标停下、交回 `Refusal.Asks`,
   由驱动者决定怎么问(寻路是走到那一格停下问);不许是 `Refusal.Denied`;服务端把挖掘退回来是 `Refusal.Server`(身体汇报,不是裁决)。
   判据只认身体是谁:是同伴就过权限层,普通假玩家照原版;别人自己 `new` 一个同伴的鼠标也绕不过去。
