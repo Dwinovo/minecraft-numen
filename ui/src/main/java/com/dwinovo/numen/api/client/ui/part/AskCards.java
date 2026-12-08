@@ -199,8 +199,20 @@ public final class AskCards {
 
     // ---- 文字 ----
 
+    /** 粗体的样式记号。 */
+    private static final String BOLD = "§l";
+
     private static List<String> wrap(IDrawSurface s, String text, int w) {
-        List<String> out = TextWrap.wrap(text, Math.max(8, w), s::textWidth, 0);
+        return wrap(s, "", text, w);
+    }
+
+    /**
+     * 按 {@code style} 这个样式折行,每一行带着它的记号、直接拿去画:量宽和画用的是同一段字。粗体比常体宽,
+     * 按常体量出来的行画成粗体会伸出卡外。
+     */
+    private static List<String> wrap(IDrawSurface s, String style, String text, int w) {
+        List<String> out = new ArrayList<>();
+        for (String line : TextWrap.wrap(text, Math.max(8, w), t -> s.textWidth(style + t), 0)) out.add(style + line);
         return out.isEmpty() ? List.of("") : out;
     }
 
@@ -216,7 +228,7 @@ public final class AskCards {
     private static int bodyHeight(IDrawSurface s, Model m, int iw) {
         int h = PAD_T + TOP_ROW + TOP_GAP;
         if (m instanceof Permission p) {
-            h += wrap(s, p.ask(), iw).size() * LH;
+            h += wrap(s, BOLD, p.ask(), iw).size() * LH;
             if (!p.sub().isEmpty()) h += 1 + wrap(s, p.sub(), iw).size() * LH;
             h += 7 + permButtonsH(s, p, iw);
         } else if (m instanceof Question q) {
@@ -228,13 +240,13 @@ public final class AskCards {
     private static int questionHeight(IDrawSurface s, Question q, int iw) {
         int h = 0;
         if (q.reviewing()) {
-            h += wrap(s, q.reviewTitle(), iw).size() * LH + 6;
+            h += wrap(s, BOLD, q.reviewTitle(), iw).size() * LH + 6;
             for (Reviewed r : q.reviewed()) {
                 h += (wrap(s, r.question(), iw).size() + wrap(s, r.answer(), iw - REVIEW_MARK).size()) * LH + REVIEW_GAP;
             }
             return h + 4 + BTN_H;
         }
-        h += wrap(s, q.question(), iw).size() * LH;
+        h += wrap(s, BOLD, q.question(), iw).size() * LH;
         h += 6;
         int textW = iw - OPT_PAD_X * 2 - KEY - 6;
         for (Option o : q.options()) {
@@ -295,8 +307,8 @@ public final class AskCards {
         PanelPalette pal = f.pal();
         drawTop(f, p.icon(), p.kind(), bx, by, a);
         int y = by + TOP_ROW + TOP_GAP;
-        for (String line : wrap(s, p.ask(), iw)) {
-            f.text("§l" + line, bx, y, PanelPalette.fade(pal.text(), a));
+        for (String line : wrap(s, BOLD, p.ask(), iw)) {
+            f.text(line, bx, y, PanelPalette.fade(pal.text(), a));
             y += LH;
         }
         if (!p.sub().isEmpty()) {
@@ -436,8 +448,8 @@ public final class AskCards {
         int y = by + TOP_ROW + TOP_GAP;
         int accentHover = NumenStyle.mixColor(pal.accent(), 0xFFFFFFFF, 0.15f);
         if (q.reviewing()) {
-            for (String line : wrap(s, q.reviewTitle(), iw)) {
-                f.text("§l" + line, bx, y, PanelPalette.fade(pal.text(), a));
+            for (String line : wrap(s, BOLD, q.reviewTitle(), iw)) {
+                f.text(line, bx, y, PanelPalette.fade(pal.text(), a));
                 y += LH;
             }
             y += 6;
@@ -458,8 +470,8 @@ public final class AskCards {
                     () -> on.submit(key));
             return;
         }
-        for (String line : wrap(s, q.question(), iw)) {
-            f.text("§l" + line, bx, y, PanelPalette.fade(pal.text(), a));
+        for (String line : wrap(s, BOLD, q.question(), iw)) {
+            f.text(line, bx, y, PanelPalette.fade(pal.text(), a));
             y += LH;
         }
         y += 6;
@@ -475,7 +487,7 @@ public final class AskCards {
             keyBox(f, bx + OPT_PAD_X, y + OPT_PAD_Y, index + 1, o.picked(), a);
             int tx = bx + OPT_PAD_X + KEY + 6;
             int ty = NumenStyle.textTop(y, oh, 1 + dlines.size(), LH);
-            f.text("§l" + TextClip.fit(s, o.label(), textW), tx, ty, PanelPalette.fade(pal.text(), a));
+            f.text(TextClip.fit(s, BOLD + o.label(), textW), tx, ty, PanelPalette.fade(pal.text(), a));
             int ly = ty + LH;
             for (String dl : dlines) {
                 f.text(dl, tx, ly, PanelPalette.fade(pal.text2(), a));
@@ -495,7 +507,7 @@ public final class AskCards {
         keyBox(f, bx + OPT_PAD_X, y + OPT_PAD_Y, index + 1, false, a);
         int tx = bx + OPT_PAD_X + KEY + 6;
         if (tr < 0.98f) {
-            f.text("§l" + q.otherLabel(), tx + Math.round(-10 * tr), NumenStyle.textTop(y, oh), PanelPalette.fade(pal.text(), a * (1f - tr)));
+            f.text(BOLD + q.otherLabel(), tx + Math.round(-10 * tr), NumenStyle.textTop(y, oh), PanelPalette.fade(pal.text(), a * (1f - tr)));
         }
         if (typing && tr > 0.02f) {
             int sendW = BTN_H + 6;

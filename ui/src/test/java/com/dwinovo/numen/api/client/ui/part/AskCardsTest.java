@@ -117,6 +117,27 @@ class AskCardsTest {
     }
 
     @Test
+    void aBoldLineIsWrappedByItsBoldWidthSoNoneRunsPastTheCard() {
+        RecordingSurface wide = new RecordingSurface() {
+            @Override
+            public int textWidth(String text) {
+                return text.startsWith("§l") ? (text.length() - 2) * 7 : text.length() * 6;   // 粗体每个字宽一点
+            }
+        };
+        AskCards.Question asked = new AskCards.Question("q", true, "Question", false, "Review", List.of(), "Submit",
+                "aaaaaaaaa bbbbbbbbb cccccccccc", List.of(new AskCards.Option("Oak", null, false),
+                new AskCards.Option("Birch", null, false)), "Other", "Tell her", false, "Next", NONE);
+        frame.begin(wide, PAL, 0, 0, 0);
+        cards.beginFrame();
+        cards.draw(frame, asked, 0, 0, 200);
+        assertTrue(wide.texts.contains("§laaaaaaaaa bbbbbbbbb"), "the question fits one line in regular weight, not in bold: " + wide.texts);
+        assertTrue(wide.texts.contains("§lcccccccccc"));
+        for (String text : wide.texts) {
+            if (text.startsWith("§l")) assertTrue(wide.textWidth(text) <= 200 - 16, text);
+        }
+    }
+
+    @Test
     void theReviewShowsEveryAnswerWholeHoweverLongItsQuestion() {
         String longQuestion = "Which of the three places we looked at yesterday should the new storage room go next to?";
         AskCards.Question review = new AskCards.Question("q", true, "Question", true, "Review",
