@@ -143,6 +143,7 @@ public final class AskCards {
     private State typingOwner;
     private Consumer<String> typingSubmit;
     private boolean fieldDrawn;
+    private Consumer<Boolean> typingWatch = on -> { };
 
     /**
      * @param live        此刻挂着的提问,没有给 null。键到的时候才问:两帧之间连着按的键,每一下看到的都是上一下之后的那一题
@@ -157,6 +158,19 @@ public final class AskCards {
     /** 卡里输入框的控件根:宿主往里装剪贴板与真输入框的工厂。 */
     public UiRoot inputRoot() {
         return ui;
+    }
+
+    /**
+     * 卡里的输入框开始接字、不再接字时各叫一声。键盘只有一个去处:宿主自己的输入行在这段时间让出焦点,
+     * 不然两边都当自己聚焦,打的字落进后画的那一个。
+     */
+    public void onTyping(Consumer<Boolean> watch) {
+        this.typingWatch = watch;
+    }
+
+    /** 卡里的输入框收起来(宿主的输入行被点了):写到一半的不交。 */
+    public void blur() {
+        stopTyping();
     }
 
     /** 换会话或重置:状态都不要了。 */
@@ -559,9 +573,11 @@ public final class AskCards {
         ui.requestFocus(field);
         typingOwner = st;
         typingSubmit = submit;
+        typingWatch.accept(true);
     }
 
     private void stopTyping() {
+        boolean was = typing();
         if (typingOwner != null) {
             typingOwner.reasoning = false;
             typingOwner.other = false;
@@ -570,6 +586,7 @@ public final class AskCards {
         typingSubmit = null;
         field = null;
         ui.clear();
+        if (was) typingWatch.accept(false);
     }
 
     private String typed() {

@@ -117,6 +117,19 @@ class AskCardsTest {
     }
 
     @Test
+    void theHostHearsWhenACardInputTakesTheKeyboardAndWhenItGivesItBack() {
+        List<Boolean> heard = new ArrayList<>();
+        cards.onTyping(heard::add);
+        draw(question(), 0);
+        cards.keyPressed(51, 0, true);   // "3":其他
+        cards.keyPressed(KeyCodes.ESCAPE, 0, true);
+        cards.keyPressed(51, 0, true);
+        cards.blur();
+        cards.blur();
+        assertEquals(List.of(true, false, true, false), heard);
+    }
+
+    @Test
     void digitsAreLeftAloneWhileTheComposerHasText() {
         draw(question(), 0);
         assertFalse(cards.keyPressed(50, 0, false));

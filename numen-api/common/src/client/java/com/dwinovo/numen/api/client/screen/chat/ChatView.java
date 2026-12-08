@@ -184,6 +184,16 @@ public final class ChatView implements CenterView {
         return part.cards().typing();
     }
 
+    /** 卡片输入框开始接字、不再接字时告诉宿主:它的输入行跟着让出、拿回键盘。 */
+    public void onCardTyping(java.util.function.Consumer<Boolean> watch) {
+        part.cards().onTyping(watch);
+    }
+
+    /** 宿主的输入行被点了:卡片输入框收起来。 */
+    public void cardBlur() {
+        part.cards().blur();
+    }
+
     public boolean cardKey(int keyCode, int modifiers, boolean composerEmpty) {
         return part.cards().keyPressed(keyCode, modifiers, composerEmpty);
     }

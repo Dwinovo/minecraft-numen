@@ -569,6 +569,11 @@ public final class NumenScreen extends Screen {
     private String railQuery = "";
     /** 搜索框在接字。控件每次重建都跟着重建(真编辑器挂在屏幕的控件表上),这一位把焦点带过去。 */
     private boolean searchActive;
+    /**
+     * 刚按下的这个键被对话里的卡当成了快捷键(数字选项、开"其他"):它带出来的那个字不进任何输入框。
+     * 照原版创造模式物品栏的做法,下一次按键或松键时清掉。
+     */
+    private boolean ignoreTextInput;
     private final com.dwinovo.numen.api.client.ui.widget.UiRoot searchUi = new com.dwinovo.numen.api.client.ui.widget.UiRoot();
     private com.dwinovo.numen.api.client.ui.widget.TextField searchField;
     /** 侧栏给搜索框划的矩形(每帧由 ChatPage 按侧栏的宽算);收起时不可见、不接字。 */
@@ -610,6 +615,10 @@ public final class NumenScreen extends Screen {
         // 输入框的真控件挂到本屏上:只注册事件、不进 renderables,画面归 NumenUI。
         // 屏幕作用域——关屏时在 removed() 卸掉。
         com.dwinovo.numen.api.client.ui.mc.McTextInput.mountVia(this::addWidget, this::setFocused);
+        // 对话里卡片的输入框(拒绝理由、"其他"回答)接字的这段时间,输入行让出键盘,写完再拿回来
+        chatView.onCardTyping(typing -> {
+            if (inputBar != null) inputBar.setFocused(composerTakesKeys());
+        });
         // 浮层里的选择框带一个搜索框:它要真输入框的工厂与剪贴板
         overlayUi.setClipboard(() -> this.minecraft.keyboardHandler.getClipboard(), text -> this.minecraft.keyboardHandler.setClipboard(text));
         overlayUi.setInputFactory(com.dwinovo.numen.api.client.ui.mc.McTextInput.factory());
@@ -655,8 +664,12 @@ public final class NumenScreen extends Screen {
         }
         if (tab == Tab.CHAT) buildChatWidgets();   // 资料页没有控件
         if (settings.open()) settings.rebuilt();   // 窗口里的页跟着重搭自己的真输入框
-        // 搜索框在接字,或者上面盖着设置窗口:输入框别抢键盘
-        if ((searchActive || settings.open()) && inputBar != null) inputBar.setFocused(false);
+        if (inputBar != null && !composerTakesKeys()) inputBar.setFocused(false);
+    }
+
+    /** 键盘此刻归不归输入行:搜索框、设置窗口、对话里卡片的输入框在接字时,它让出来。 */
+    private boolean composerTakesKeys() {
+        return !searchActive && !settings.open() && !chatView.cardTyping();
     }
 
     /** 配置页(召唤、编辑同伴)的宿主面:发包、落绑定、开选皮肤卡与她的技能页留在屏幕这边。 */
@@ -1347,6 +1360,7 @@ public final class NumenScreen extends Screen {
     public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
         keyCode = com.dwinovo.numen.api.client.ui.KeyCodes.canonical(keyCode);   // 小键盘回车并成回车
         int k = keyCode;
+        ignoreTextInput = false;
         if (overlayOpen()) {   // 确认卡在场:Esc = 取消(UiRoot 浮层通道保证),其余键不下传
             // 浮层里的真输入框(选择框的搜索)挂在屏幕的控件表上:浮层还开着就不重建,不然它的输入框跟着没了
             boolean handled = overlayUi.keyPressed(keyCode, modifiers);
@@ -1393,9 +1407,12 @@ public final class NumenScreen extends Screen {
             stepConversation(back ? -1 : 1);
             return true;
         }
+        boolean cardWasTyping = chatView.cardTyping();
         if (tab == Tab.CHAT && room == null && conv != null
                 && chatView.cardKey(keyCode, modifiers, inputBar == null || inputBar.text().isEmpty())) {
-            return true;   // 对话里的卡:写理由/"其他"的输入、提问的数字键与 Esc
+            // 对话里的卡:写理由/"其他"的输入、提问的数字键与 Esc。卡没在接字时吃掉的键是它的快捷键,这个键的字不再往输入行里落
+            ignoreTextInput = !cardWasTyping;
+            return true;
         }
         if (tab == Tab.CHAT && inputBar != null && inputBar.keyPressed(keyCode, modifiers)) {
             return true;
@@ -1408,7 +1425,16 @@ public final class NumenScreen extends Screen {
     }
 
     @Override
+    public boolean keyReleased(int keyCode, int scanCode, int modifiers) {
+        ignoreTextInput = false;
+        return super.keyReleased(keyCode, scanCode, modifiers);
+    }
+
+    @Override
     public boolean charTyped(char ch, int modifiers) {
+        if (ignoreTextInput) {
+            return false;
+        }
         if (overlayOpen()) {   // 浮层在场:字只给它(选择框的搜索框),背景上的输入行不接
             return overlayUi.charTyped(ch) || super.charTyped(ch, modifiers);
         }
@@ -1489,6 +1515,7 @@ public final class NumenScreen extends Screen {
             if (!overlayOpen() && profileClicked(mouseX, mouseY)) return true;
             if (tab == Tab.CHAT && inputBar != null
                     && inputBar.mouseClicked(mouseX, mouseY, button)) {
+                chatView.cardBlur();   // 点了输入行:键盘回到它这里,卡里的输入框收起
                 return true;
             }
             if (tab == Tab.CHAT && center().mouseClicked(mouseX, mouseY)) return true;
