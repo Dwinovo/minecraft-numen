@@ -5,6 +5,8 @@ import com.dwinovo.numen.api.Questions;
 import com.dwinovo.numen.api.entity.NumenPlayer;
 import com.dwinovo.numen.api.platform.Services;
 import com.dwinovo.numen.api.platform.services.BlockStorageReading;
+import com.dwinovo.numen.api.sdk.EntityLabel;
+import com.dwinovo.numen.plugins.minecraft.platform.NumenServices;
 import com.dwinovo.numen.plugins.minecraft.tools.Signs;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponentType;
@@ -12,6 +14,7 @@ import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
+import net.minecraft.tags.FluidTags;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
@@ -19,6 +22,7 @@ import net.minecraft.world.entity.TamableAnimal;
 import net.minecraft.world.entity.animal.horse.AbstractHorse;
 import net.minecraft.world.entity.npc.VillagerData;
 import net.minecraft.world.entity.npc.VillagerDataHolder;
+import net.minecraft.world.entity.projectile.FishingHook;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.alchemy.PotionContents;
 import net.minecraft.world.item.component.BundleContents;
@@ -40,7 +44,7 @@ import java.util.TreeMap;
 
 /**
  * 原版里"这是什么"的回答者,一个只说一样。方块:告示牌上的字、一格方块里存着的物品流体能量、熔炉烧到哪了;实体:村民的职业与等级、
- * 驯没驯服、身上穿的拿的;物品:起的名字与说明、附魔、存着的附魔、里面装着什么、药水、旗帜图案、头颅的主人、蜂数、用掉的耐久。
+ * 驯没驯服、身上穿的拿的、浮漂落没落水有没有鱼咬着;物品:起的名字与说明、附魔、存着的附魔、里面装着什么、药水、旗帜图案、头颅的主人、蜂数、用掉的耐久。
  * 经插件的门登记({@link #install}),和模组的回答者同一个写法;多认一样就是在这里多写一个、列进 {@link #install}。每个回答者说的是
  * 几个字段,归在它登记的名字下。方块、实体本身的事(id、状态、硬度、位置、血量、主人)不在这里,那是 {@code minecraft.scan} 自己读的;
  * 物品的回答者只说这一叠和一件新物品不一样的地方,物品的 id 与件数由用的一方写。
@@ -56,6 +60,7 @@ public final class VanillaDescribers {
         numen.answer(Questions.ENTITY, "villager", VanillaDescribers::villager);
         numen.answer(Questions.ENTITY, "tame", VanillaDescribers::tame);
         numen.answer(Questions.ENTITY, "equipment", VanillaDescribers::equipment);
+        numen.answer(Questions.ENTITY, "fishing", VanillaDescribers::fishing);
         numen.answer(Questions.ITEM, "display", VanillaDescribers::display);
         numen.answer(Questions.ITEM, "enchantments", VanillaDescribers::enchantments);
         numen.answer(Questions.ITEM, "stored_enchantments", VanillaDescribers::storedEnchantments);
@@ -253,6 +258,24 @@ public final class VanillaDescribers {
             held.put("item", BuiltInRegistries.ITEM.getKey(stack.getItem()).toString());
             held.put("count", stack.getCount());
             out.put(slot.getName(), held);
+        }
+        return out;
+    }
+
+    /**
+     * 抛出去的浮漂:落没落在水里(它所在的那一格是水,原版就在这时让它浮着、开始等鱼),此刻有没有鱼咬着(原版的咬钩倒计时大于 0,
+     * 这段时间里收线才有东西);钩在一只实体身上的带上那只实体(原版这时不等鱼,收线是把它拽过来)。它是谁抛的不在这里,那是
+     * "这是谁的"那个问题答的。
+     */
+    private static Map<String, Object> fishing(NumenPlayer her, Entity entity) {
+        if (!(entity instanceof FishingHook hook)) {
+            return null;
+        }
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("in_water", hook.level().getFluidState(hook.blockPosition()).is(FluidTags.WATER));
+        out.put("bite", NumenServices.VANILLA.biteCountdown(hook) > 0);
+        if (hook.getHookedIn() != null) {
+            out.put("hooked", EntityLabel.of(hook.getHookedIn()));
         }
         return out;
     }

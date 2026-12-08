@@ -155,8 +155,8 @@ public final class ScanApi {
             + "end`.")
     @Note("Instant and read-only. All of them, nearest first: each is an Entity (id, type, category, pos, distance, "
             + "hp); a dropped item is an Item (also item, count and pickup_delay, ticks before anyone can pick it up); "
-            + "a tamed one has owner: you, your owner, or the other player's id (name). One entity in full: "
-            + "minecraft.scan.entity.")
+            + "one that is somebody's (a tamed animal, a fishing bobber on its line) has owner: you, your owner, or "
+            + "the other player's id (name). One entity in full: minecraft.scan.entity.")
     @Note("Hand one on as it is: `local e = minecraft.scan.entities(\"hostile\")[1]; minecraft.fight.attack(e)`, and the same "
             + "with minecraft.use.entity(e) or minecraft.move.walk(e.pos). An id is kind@code, like zombie@3f9a1c "
             + "(player@ab12cd for a player, with its name in name): the code is the start of the entity's UUID, so it is the same "
@@ -228,8 +228,9 @@ public final class ScanApi {
             + "= {profession, level}: the profession id (minecraft:none without a job) and the trade level 1-5. tame "
             + "= {tamed, sitting, saddled}: sitting on animals that can be told to sit, saddled on a mount that wears "
             + "a saddle or can be given one now. equipment = what it holds and wears, a {item, count} under each of "
-            + "mainhand, offhand, head, chest, legs, feet that is not empty. A mod's integration adds entries of its "
-            + "own for its entities.")
+            + "mainhand, offhand, head, chest, legs, feet that is not empty. fishing, on a fishing bobber = {in_water, "
+            + "bite, hooked}: whether it lies in water, whether a fish is biting right now (reeling in catches it "
+            + "only then), and the id of an entity it is stuck in instead. A mod's integration adds entries of its own for its entities.")
     @SeeAlso({"minecraft.scan.entities", "minecraft.scan.block", "minecraft.time.watch"})
     public static Seen entity(ServerCall call, Who args) {
         return full(call.her(), call.entity(args.entity()));

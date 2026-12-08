@@ -16,7 +16,7 @@ import net.minecraft.world.level.Level;
  */
 public interface IVanillaAccess {
 
-    /** 鱼上钩的倒计时:有鱼在咬钩的窗口里时它落在原版定的那几刻内,窗口的判据由钓鱼任务自己定。 */
+    /** 鱼上钩的倒计时:有鱼咬着的那一小段里大于 0,这时收线才有东西;说浮漂怎样了的回答者读它。 */
     int biteCountdown(FishingHook hook);
 
     /** 掉落物还要过几刻才让人捡(刚掉下来的东西有一小段冷却)。 */

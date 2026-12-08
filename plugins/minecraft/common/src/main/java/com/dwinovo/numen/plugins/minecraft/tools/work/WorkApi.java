@@ -2,7 +2,6 @@ package com.dwinovo.numen.plugins.minecraft.tools.work;
 
 import com.dwinovo.numen.api.NumenApi;
 import com.dwinovo.numen.plugins.minecraft.task.dig.DigCompanionTask;
-import com.dwinovo.numen.plugins.minecraft.task.fish.FishTaskRecord;
 import com.dwinovo.numen.plugins.minecraft.tools.BlockActionOps;
 import com.dwinovo.numen.api.sdk.Doc;
 import com.dwinovo.numen.api.sdk.Example;
@@ -19,12 +18,12 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * {@code minecraft.work}:采集类的活——挖方块、钓鱼。两个函数都站在原地干,占身体,进任务槽;开始不了的(手够得着的一格都没有、站的地方抛不进
- * 水……)受理之前就当场失败,判据在各自的任务里。
+ * {@code minecraft.work}:采集类的活——挖方块。占身体,进任务槽;开始不了的(手够得着的一格都没有……)受理之前就当场失败,判据在任务里。
  *
  * <p>{@code dig} 挖点名的格:手够得着的先挖,够不着的走到够得着剩下最多格的地方再挖,挡在前面的一并挖开,不捡,收工前等这一挖的
- * 掉落物落定、说清各去了哪({@link DigCompanionTask});{@code fish} 只钓,不走去岸边、不追战果。捡是库里的 {@code minecraft.work.collect}:
- * 原版玩家走近掉落物就捡起来,所以捡就是走到掉落物跟前——挖完捡的是挖的结果里还落在地上的那几件。组合交给脚本。
+ * 掉落物落定、说清各去了哪({@link DigCompanionTask})。捡是库里的 {@code minecraft.work.collect}:
+ * 原版玩家走近掉落物就捡起来,所以捡就是走到掉落物跟前——挖完捡的是挖的结果里还落在地上的那几件。钓鱼也在库里
+ * ({@code minecraft.work.fish}):抛竿收线是右键,浮漂怎样了是看出来的,这里没有钓鱼的活。组合交给脚本。
  */
 public final class WorkApi {
 
@@ -32,8 +31,9 @@ public final class WorkApi {
 
     public static void install(NumenApi numen) {
         numen.codec(Selection.class, Selection.CODEC);
-        numen.api("work", "Gathering where you stand: digging blocks within reach, fishing. minecraft.work.collect "
-                + "(library) walks to items lying on the ground and picks them up.", WorkApi.class);
+        numen.api("work", "Gathering where you stand: digging blocks within reach. minecraft.work.collect "
+                + "(library) walks to items lying on the ground and picks them up; minecraft.work.fish (library) "
+                + "casts a fishing rod at a water cell and reels in what bites.", WorkApi.class);
     }
 
     /** 挖哪几格、至多几格。 */
@@ -71,21 +71,5 @@ public final class WorkApi {
     public static Job<DigCompanionTask.Dug> dig(ServerCall call, Dig args) {
         return Job.of(BlockActionOps.dig(call, args.blocks().stream().flatMap(s -> s.targets().stream()).toList(),
                 args.count().orElse(null)));
-    }
-
-    /** 抛一竿:一次调用一竿,钓几条是程序里调几次。 */
-    @Fn("Cast a fishing rod once from where you stand, wait for a bite and reel it in.")
-    @Example("minecraft.work.fish()")
-    @Example("for i = 1, 5 do minecraft.work.fish() end")
-    @Note("Returns what came up on the line, minecraft:cod x1. Refused with the reason when you carry no fishing rod, "
-            + "do not stand on dry ground, or have no open water to cast into from where you stand.")
-    @Note("One cast per call: a cast that misses the water, hooks an entity or gets no bite in a minute fails and "
-            + "says why; cast again by calling it again.")
-    @Note("It never walks: stand on the shore first. The reel throws each catch to you; one that lands short lies on "
-            + "the ground for `minecraft.work.collect()`.")
-    @Note("A catch is one bite reeled in: fish, junk or treasure, with vanilla loot, rod wear and stats.")
-    @SeeAlso({"minecraft.work.collect", "numen.task.stop"})
-    public static Job<List<String>> fish(ServerCall call) {
-        return Job.of(new FishTaskRecord(call));
     }
 }

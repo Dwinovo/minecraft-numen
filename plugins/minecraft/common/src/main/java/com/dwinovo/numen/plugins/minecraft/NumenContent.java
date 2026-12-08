@@ -11,8 +11,6 @@ import com.dwinovo.numen.plugins.minecraft.task.inventory.EatCompanionTask;
 import com.dwinovo.numen.plugins.minecraft.task.inventory.EatItemTaskRecord;
 import com.dwinovo.numen.plugins.minecraft.task.inventory.EquipCompanionTask;
 import com.dwinovo.numen.plugins.minecraft.task.inventory.EquipTaskRecord;
-import com.dwinovo.numen.plugins.minecraft.task.fish.FishCompanionTask;
-import com.dwinovo.numen.plugins.minecraft.task.fish.FishTaskRecord;
 import com.dwinovo.numen.plugins.minecraft.task.combat.AttackCompanionTask;
 import com.dwinovo.numen.plugins.minecraft.task.combat.AttackTaskRecord;
 import com.dwinovo.numen.plugins.minecraft.task.interact.InteractAtCompanionTask;
@@ -213,7 +211,6 @@ public final class NumenContent {
                 (p, r) -> new com.dwinovo.numen.plugins.minecraft.task.wait.WatchCompanionTask(p, r));
         TaskFactory.register(EatItemTaskRecord.class, (p, r) -> new EatCompanionTask(p, r));
         TaskFactory.register(AttackTaskRecord.class, (p, r) -> new AttackCompanionTask(p, r));
-        TaskFactory.register(FishTaskRecord.class, (p, r) -> new FishCompanionTask(p, r));
         TaskFactory.register(BuildTaskRecord.class, (p, r) -> new BuildCompanionTask(p, r));
         TaskFactory.register(InteractAtTaskRecord.class, (p, r) -> new InteractAtCompanionTask(p, r));
         com.dwinovo.numen.plugins.minecraft.task.station.StationCompanionTask.register();

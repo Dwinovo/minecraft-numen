@@ -72,7 +72,6 @@
 | `smithing.forge` | 锻造台:模板、底材、添加物做出一件,做不出如实说 | — |
 | `grindstone.disenchant` / `grindstone.repair` | 砂轮:磨掉一件的附魔;两件同样的并成一件 | — |
 | `cartography.extend` / `cartography.copy` / `cartography.lock` | 制图台:把一张地图放大(用纸)、复制(用空地图)、锁定(用玻璃板) | — |
-| `work.fish` | 抛一竿,钓上来或如实失败 | 不再抛 |
 | `time.wait` | 站着等几秒,主人一喊停就停 | — |
 
 模块函数(Lua 写的,随模组发;和组同名的模块给那一组加函数)在同一张目录里、和动作一样调用:
@@ -441,7 +440,7 @@ The script stopped at line 1 (move.walk) after 1 call: your owner spoke; t12 kee
 | `use.block` 的左键、`use.gui/transfer/shift/close` | 左键一下 `use.hit`,挖是 `work.dig`;界面不给她,对一个目标做事是那种目标自己的一组函数(`container`、`furnace`……,control 0021) |
 | `inv.craft` 找配方、找台 | `inv.craft` 在自己的格里或点名的工作台上合一次,`minecraft.inv.make` 挑配方与工作台 |
 | `inv.take`(创造取物) | `minecraft.creative.give` |
-| `work.fish` 钓几条、常驻 | 一次调用抛一竿,钓几条是程序里调几次 |
+| `work.fish` 找水、判站位、瞄准、等咬钩、收线 | 抛竿收线是右键(`use.block(水格, {item = 鱼竿})`、`use.item`),浮漂怎样了是 `scan.entity(浮漂).details.fishing`,等是 `time.wait_until`;模块 `minecraft.work.fish(水格)` 把这五步拼起来,一次一竿(control 0032) |
 | `fight.attack` 里的逃跑(DISENGAGE) | 逃跑本能 `FleeChain`(反射层):打不过且有东西在追就跑,跑不掉让出身体接着打 |
 | 森罗 `kaleidoscope.pot.cook` 一口气做完 | 锅上的一步一个函数(`oil/base/fill/lid/stir/plate`),`kaleidoscope.pot.cook` 是模块;翻炒那段时间窗留在 Java |
 
@@ -543,7 +542,7 @@ public final class LocateApi {                         // 一组:一个公开类
 - **返回类型说怎么交回**:`R` 当场;`Pending<R>` 等一会儿(主人点头、按刻分片的搜索、一件有界短身体活 `call.sync(record)`),
   不占任务槽;`Job<R>` 占身体、进任务槽,受理回活的编号,程序等它的 task_finished;要的样子此刻已经是了(`build.place` 的格都对了)
   是 `Job.done(值)`,不派活。`R` 是 record、枚举、`List`、`Map<String, T>`、Minecraft 的值(`BlockPos`、`Item`、`Block`……)或
-  `void`;只有一个字段的结果直接交那个值(`inv.count` 是整数、`work.fish` 是一串字)。
+  `void`;只有一个字段的结果直接交那个值(`inv.count` 是整数)。
   活的记录是 `TaskRecord<R>`,`R` 是它成功时交回的值:`call.sync(record)`、`Job.of(record)` 按它定函数的返回类型,对不上编译不过;
   Numen 的任务基类 `AbstractCompanionTask<记录, R>` 的 `value()` 也按同一个 `R` 写。
 - **客户端函数的约定**(指导,登记时不检查;好写法由评测的分数说话):① 只读查询、不产生副作用——主人的客户端在

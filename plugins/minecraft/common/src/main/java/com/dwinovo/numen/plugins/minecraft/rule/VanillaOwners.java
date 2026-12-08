@@ -7,12 +7,14 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.OwnableEntity;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.projectile.FishingHook;
 
 import java.util.UUID;
 
 /**
  * 原版里"这只实体是谁的"的回答者:{@code tame} 读原版的驯服记录({@link OwnableEntity} 记的主人:狼、猫、鹦鹉,以及继承原版驯服的
- * 模组宠物)。经插件的门登记({@link #install}),和模组的回答者同一个写法。原版里方块没有主人,所以这里没有方块归属的回答者。
+ * 模组宠物);{@code line} 说浮漂是抛出它的那个人的。经插件的门登记({@link #install}),和模组的回答者同一个写法。原版里方块没有
+ * 主人,所以这里没有方块归属的回答者。
  *
  * <p>只陈述事实,不裁决:这个主人对要动手的同伴算自己、主人还是别人由权限层换算,许不许由规则定。
  */
@@ -22,6 +24,12 @@ public final class VanillaOwners {
 
     public static void install(NumenApi numen) {
         numen.answer(Questions.ENTITY_OWNER, "tame", VanillaOwners::tamer);
+        numen.answer(Questions.ENTITY_OWNER, "line", VanillaOwners::angler);
+    }
+
+    /** 浮漂连着线,线那头的玩家(同伴也是玩家)就是它的主人;不是浮漂、线那头没有人为 null。 */
+    static UUID angler(Entity entity) {
+        return entity instanceof FishingHook hook && hook.getPlayerOwner() != null ? hook.getPlayerOwner().getUUID() : null;
     }
 
     /**
