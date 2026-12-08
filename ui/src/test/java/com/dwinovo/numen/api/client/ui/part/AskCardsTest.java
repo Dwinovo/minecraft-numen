@@ -117,6 +117,22 @@ class AskCardsTest {
     }
 
     @Test
+    void theReviewShowsEveryAnswerWholeHoweverLongItsQuestion() {
+        String longQuestion = "Which of the three places we looked at yesterday should the new storage room go next to?";
+        AskCards.Question review = new AskCards.Question("q", true, "Question", true, "Review",
+                List.of(new AskCards.Reviewed(longQuestion, "By the smelter"), new AskCards.Reviewed("Roof?", "Slate")),
+                "Submit", "", List.of(), "Other", "Tell her", false, "Next", NONE);
+        draw(review, 0);
+        assertTrue(surface.texts.contains("By the smelter"));
+        assertTrue(surface.texts.contains("Slate"));
+        assertFalse(surface.texts.contains(longQuestion), "a question wider than the card is wrapped, not cut");
+        String drawn = String.join(" ", surface.texts);
+        for (String word : longQuestion.split(" ")) assertTrue(drawn.contains(word), word);
+        assertTrue(frame.click(100, cards.height(frame, review, 200) - 14), "the submit button sits under the last answer");
+        assertEquals(List.of("submit q"), events);
+    }
+
+    @Test
     void theHostHearsWhenACardInputTakesTheKeyboardAndWhenItGivesItBack() {
         List<Boolean> heard = new ArrayList<>();
         cards.onTyping(heard::add);

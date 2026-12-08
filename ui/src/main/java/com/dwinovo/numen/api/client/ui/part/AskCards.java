@@ -64,17 +64,20 @@ public final class AskCards {
     /** 提问卡的一个选项;{@code description} 没有 = null 或空串。 */
     public record Option(String label, String description, boolean picked) {}
 
+    /** 核对那一步里的一题:问的什么、答的什么。 */
+    public record Reviewed(String question, String answer) {}
+
     /**
      * 提问卡。
      *
-     * @param top         抬头那行(种类,多题时带"第几题/共几题")
-     * @param reviewing   最后一步:核对与提交
-     * @param reviewLines 核对时每题一行("题 · 答")
-     * @param tellHer     "其他"输入框的占位字
-     * @param multi       多选:选项下面有"下一步"
+     * @param top       抬头那行(种类,在问某一题时带"第几题/共几题")
+     * @param reviewing 最后一步:核对与提交
+     * @param reviewed  核对时列出的每一题:问句一段、答案另起一段,都按卡宽折行
+     * @param tellHer   "其他"输入框的占位字
+     * @param multi     多选:选项下面有"下一步"
      */
     public record Question(Object key, boolean pending, String top, boolean reviewing, String reviewTitle,
-                           List<String> reviewLines, String submitLabel, String question, List<Option> options,
+                           List<Reviewed> reviewed, String submitLabel, String question, List<Option> options,
                            String otherLabel, String tellHer, boolean multi, String nextLabel, Summary summary)
             implements Model {}
 
@@ -116,6 +119,8 @@ public final class AskCards {
     private static final int BTN_H = 18, BTN_GAP = 4;
     private static final int OPT_PAD_X = 6, OPT_PAD_Y = 4, OPT_GAP = 3, KEY = 12;
     private static final int SUM_H = 14;
+    /** 核对那一步:答案前那个箭头占的宽、两题之间的空。 */
+    private static final int REVIEW_MARK = 14, REVIEW_GAP = 5;
     private static final int MARGIN = 2;
     private static final float CARD_R = 5f;
 
@@ -223,9 +228,11 @@ public final class AskCards {
     private static int questionHeight(IDrawSurface s, Question q, int iw) {
         int h = 0;
         if (q.reviewing()) {
-            h += wrap(s, q.reviewTitle(), iw).size() * LH;
-            h += 6 + q.reviewLines().size() * (LH + OPT_GAP) + 4 + BTN_H;
-            return h;
+            h += wrap(s, q.reviewTitle(), iw).size() * LH + 6;
+            for (Reviewed r : q.reviewed()) {
+                h += (wrap(s, r.question(), iw).size() + wrap(s, r.answer(), iw - REVIEW_MARK).size()) * LH + REVIEW_GAP;
+            }
+            return h + 4 + BTN_H;
         }
         h += wrap(s, q.question(), iw).size() * LH;
         h += 6;
@@ -434,9 +441,17 @@ public final class AskCards {
                 y += LH;
             }
             y += 6;
-            for (String answered : q.reviewLines()) {
-                f.text(TextClip.fit(s, answered, iw), bx, y, PanelPalette.fade(pal.text2(), a));
-                y += LH + OPT_GAP;
+            for (Reviewed r : q.reviewed()) {
+                for (String line : wrap(s, r.question(), iw)) {
+                    f.text(line, bx, y, PanelPalette.fade(pal.text2(), a));
+                    y += LH;
+                }
+                s.drawIcon("right", bx, y, 10, PanelPalette.fade(pal.ok(), a));
+                for (String line : wrap(s, r.answer(), iw - REVIEW_MARK)) {
+                    f.text(line, bx + REVIEW_MARK, y, PanelPalette.fade(pal.text(), a));
+                    y += LH;
+                }
+                y += REVIEW_GAP;
             }
             y += 4;
             button(f, st, "submit", q.submitLabel(), bx, y, iw, pal.accent(), accentHover, PanelPalette.ON_ACCENT, live, a,

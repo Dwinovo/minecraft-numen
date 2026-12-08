@@ -75,6 +75,20 @@ class ChatCardsQuestionTest {
     }
 
     @Test
+    void theCounterNamesTheQuestionBeingAskedAndTheReviewListsEachAnswerApart() {
+        ask(single("Q1?"), single("Q2?"));
+        assertTrue(ChatCards.question(asking).top().endsWith(" 1/2"));
+        cards.keyPressed(KEY_1, 0, true);
+        assertTrue(ChatCards.question(asking).top().endsWith(" 2/2"));
+        cards.keyPressed(KEY_2, 0, true);
+        var review = ChatCards.question(asking);
+        assertTrue(review.reviewing());
+        assertFalse(review.top().contains("/"), "the review is not one of the questions");
+        assertEquals(List.of(new com.dwinovo.numen.api.client.ui.part.AskCards.Reviewed("Q1?", "a"),
+                new com.dwinovo.numen.api.client.ui.part.AskCards.Reviewed("Q2?", "b")), review.reviewed());
+    }
+
+    @Test
     void theLeftKeyGoesBackToTheQuestionBefore() {
         ask(single("Q1?"), single("Q2?"));
         cards.keyPressed(KEY_1, 0, true);

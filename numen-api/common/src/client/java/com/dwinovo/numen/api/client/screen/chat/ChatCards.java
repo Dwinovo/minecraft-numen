@@ -112,15 +112,16 @@ final class ChatCards {
 
     static AskCards.Question question(Asking asking) {
         int total = asking.questions().size();
+        // 核对那一步没有"当前这一题"
+        Questions.Question q = asking.current();
+        // 第几题只在问某一题时写:核对那一步不在任何一题上
         String top = I18n.get(ModLanguageData.Keys.CARD_QUESTION)
-                + (total > 1 ? " " + Math.min(asking.step() + 1, total) + "/" + total : "");
+                + (q != null && total > 1 ? " " + (asking.step() + 1) + "/" + total : "");
         var answers = asking.answers();
-        List<String> review = new ArrayList<>();
-        for (Questions.Answer ans : answers) review.add(ans.question() + " · " + ans.answer());
+        List<AskCards.Reviewed> review = new ArrayList<>();
+        for (Questions.Answer ans : answers) review.add(new AskCards.Reviewed(ans.question(), ans.answer()));
         AskCards.Summary done = new AskCards.Summary("right", AskCards.Tone.OK,
                 answers.isEmpty() ? "" : answers.get(answers.size() - 1).answer(), "");
-        // 核对那一步没有"当前这一题"
-        Questions.Question q = asking.reviewing() ? null : asking.current();
         List<AskCards.Option> options = new ArrayList<>();
         if (q != null) {
             for (int i = 0; i < q.options().size(); i++) {
