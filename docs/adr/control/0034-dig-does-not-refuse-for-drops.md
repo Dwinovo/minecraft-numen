@@ -1,6 +1,6 @@
 # 0034 `minecraft.work.dig` 不因为掉不出东西而拒绝:挖只管挖,掉不掉她事先看得到、事后回执照实说
 
-- 状态:已接受
+- 状态:已接受;文中"掉下来的进了背包"由 [0035](0035-drops-lie-on-the-ground-picking-up-is-walking.md) 改为落在地上
 - 日期:2026-12-08
 - 另见:control 0005(一条命令只做一件事,组合交给脚本)、control 0033(删掉 `minecraft.work.mine`)、body 0011(身体守服务端的
   规矩)

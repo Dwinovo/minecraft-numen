@@ -1,6 +1,6 @@
 # 0033 删掉 `minecraft.work.mine`:它只是把 `work.dig` 再调一遍,循环由她自己的程序写
 
-- 状态:已接受
+- 状态:已接受;文中"`work.collect` 留着"与"挖到的东西当场进背包"由 [0035](0035-drops-lie-on-the-ground-picking-up-is-walking.md) 推翻
 - 日期:2026-12-08
 - 另见:control 0005(一条命令只做一件事,组合交给脚本)、control 0008(胖命令拆成出厂 Lua 库)、control 0032(钓鱼由三样通用的
   东西拼起来)、body 0011(挖到的东西当场进背包)
