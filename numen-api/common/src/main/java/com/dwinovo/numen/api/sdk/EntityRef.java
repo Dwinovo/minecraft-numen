@@ -11,7 +11,7 @@ import java.util.stream.Collectors;
 
 /**
  * 点名的一只实体:{@link EntityLabel} 的身份({@code zombie@3f9a1c},玩家是 {@code player@ab12cd}),或那只实体的表(带 {@code id})。
- * 身份跨重启不变,所以占身体的活重启后再跑的那一行写的就是它,认的还是同一只,认不到就是它不在了。
+ * 身份跨重启不变。
  *
  * @param label 通过 {@link EntityLabel#valid} 的身份
  */

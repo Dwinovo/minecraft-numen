@@ -1,6 +1,8 @@
 package com.dwinovo.numen.api.records;
 
 import com.dwinovo.numen.api.db.Engine;
+import com.dwinovo.numen.api.db.Schema;
+import com.dwinovo.numen.api.db.Step;
 import com.dwinovo.numen.api.db.TestDb;
 import com.dwinovo.numen.api.records.RosterBook.Row;
 import org.junit.jupiter.api.io.TempDir;
@@ -20,15 +22,14 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class RosterBookTest {
 
     private static Row idle(String companion, String name) {
-        return new Row(companion, "owner-1", name, "minecraft:overworld", 1, -2, 3, "", "", "", "", "",
+        return new Row(companion, "owner-1", name, "minecraft:overworld", 1, -2, 3, "", "", "",
                 Optional.empty(), "", OptionalLong.empty());
     }
 
     /** 每一列都带值的一行,换掉与读回时一列都不能丢。 */
     private static Row full(String companion) {
         return new Row(companion, "owner-2", "小焰", "minecraft:the_nether", -100, 64, 2_000_000, "textures-value", "textures-sig",
-                "skin:blue", "minecraft.mine.dig", "minecraft.mine.dig({x = 1})", Optional.of("server"), "cheating at cards",
-                OptionalLong.of(4200));
+                "skin:blue", Optional.of("server"), "cheating at cards", OptionalLong.of(4200));
     }
 
     @ParameterizedTest
@@ -74,6 +75,36 @@ class RosterBookTest {
             db.run(tx -> RosterBook.setWorldId(tx, "w-2"));
             assertEquals(Optional.of("w-2"), db.read(RosterBook::worldId));
             assertEquals(List.of(), db.read(RosterBook::all), "the identity is not a companion");
+        }
+    }
+
+    /** 已经发出去的库:名册表带着"手上的活"两列,走到了第 2 步。打开后那两列没了,行还在,照常能写。 */
+    @ParameterizedTest
+    @EnumSource(Engine.class)
+    void aRosterThatStillHasTheTaskColumnsKeepsItsRowsWhenOpened(Engine engine, @TempDir Path dir) throws Exception {
+        Schema shipped = new Schema(RosterBook.COMPONENT, List.of(Step.sql(
+                "CREATE TABLE IF NOT EXISTS roster_entries ("
+                        + "companion VARCHAR(64) NOT NULL PRIMARY KEY, owner VARCHAR(64) NOT NULL, name VARCHAR(255) NOT NULL, "
+                        + "dimension VARCHAR(255) NOT NULL, x INT NOT NULL, y INT NOT NULL, z INT NOT NULL, "
+                        + "skin_value TEXT NOT NULL, skin_sig TEXT NOT NULL, skin_ref TEXT NOT NULL, "
+                        + "task_name TEXT NOT NULL, task_lua TEXT NOT NULL, "
+                        + "outside_why VARCHAR(16), outside_reason TEXT NOT NULL, left_at BIGINT)",
+                "CREATE TABLE IF NOT EXISTS roster_world ("
+                        + "slot VARCHAR(16) NOT NULL PRIMARY KEY, world_id VARCHAR(64) NOT NULL)"),
+                tx -> { }));
+        try (TestDb db = new TestDb(engine, dir, shipped)) {
+            db.run(tx -> tx.update("INSERT INTO roster_entries (companion, owner, name, dimension, x, y, z, skin_value, skin_sig, "
+                    + "skin_ref, task_name, task_lua, outside_why, outside_reason, left_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                    "a", "owner-2", "小焰", "minecraft:the_nether", -100, 64, 2_000_000, "textures-value", "textures-sig",
+                    "skin:blue", "minecraft.move.follow", "minecraft.move.follow(nil)", "server", "cheating at cards", 4200L));
+        }
+        AtomicInteger imports = new AtomicInteger();
+        try (TestDb db = new TestDb(engine, dir, RosterBook.schema(tx -> imports.incrementAndGet()))) {
+            assertEquals(0, imports.get(), "the import already ran in this database");
+            assertEquals(List.of(full("a")), db.read(RosterBook::all));
+            db.run(tx -> RosterBook.put(tx, idle("b", "阿岩")));
+            db.reopen();
+            assertEquals(List.of(full("a"), idle("b", "阿岩")), db.read(RosterBook::all));
         }
     }
 

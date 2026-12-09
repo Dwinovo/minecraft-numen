@@ -82,18 +82,6 @@ public final class CompanionTickDispatcher {
         brainFor(companion.getUUID()).preparing.begin(call);
     }
 
-    /**
-     * 身体进了世界:这一刻落盘记录里的那件活是重启前留下的,交给它的大脑,第一次 tick 时重放。此刻之后派下的活
-     * 会改写记录,所以只能在这一刻读(见 {@link TaskPersistence})。同一 UUID 还有另一具身体在世界里时这具是重影,
-     * 不接手,tick 时照旧跳过它。
-     */
-    public static void onCompanionSpawned(NumenPlayer body) {
-        CompanionBrain brain = brainFor(body.getUUID());
-        if (brain.boundTo(body)) {
-            brain.inherit(TaskPersistence.leftOver(body));
-        }
-    }
-
     /** 一次性心跳日志:证明排程机器的 tick 钩子真的接上了(排查"闲时链不触发"时先看它)。 */
     private static boolean heartbeatLogged;
 
@@ -164,9 +152,8 @@ public final class CompanionTickDispatcher {
                 CompanionBrain brain = brainFor(ap.getUUID());
                 if (!brain.boundTo(ap) && !brain.boundBodyGone()) {
                     // 同一个 UUID 同时有两具身体:上一具还在世界里,来的这具是重影。
-                    // 【不拆不建】—— 拆建会在两具之间无限自旋,每刻两次,每次还重放
-                    // 一遍她手上的活。这里只吵一句就跳过;病根在"她被复活了两次",
-                    // 见 OwnedBody。
+                    // 【不拆不建】—— 拆建会在两具之间无限自旋,每刻两次。这里只吵一句就跳过;
+                    // 病根在"她被复活了两次",见 OwnedBody。
                     if (duplicateWarned.add(ap.getUUID())) {
                         com.dwinovo.numen.api.Constants.LOG.warn(
                                 "[numen-task] {} has two bodies in the player list at once; ignoring the later one", ap.getUUID());
@@ -180,11 +167,6 @@ public final class CompanionTickDispatcher {
                             "[numen-task] {} has a new body but the old brain is still there; discarded and rebuilt", ap.getUUID());
                     BRAINS.remove(ap.getUUID());
                     brain = brainFor(ap.getUUID());
-                }
-                // 首次见到这具身体:把重启前她手上、进世界时接手的那件活接回来(见 TaskPersistence)。
-                TaskPersistence.LeftOver left = brain.takeLeftOver();
-                if (left != null) {
-                    TaskPersistence.replay(ap, left);
                 }
                 brain.tick(ap);
             }

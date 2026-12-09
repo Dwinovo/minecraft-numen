@@ -24,8 +24,8 @@ import java.util.UUID;
  * 这是那个文件格式<b>唯一</b>的解码处:{@link #importFrom} 把它交给 {@link RosterBook}(账的库结构里"带进旧数据"的那一步),
  * {@link #decode} 也让旧会话文件的导入({@code LegacyConversations})认出各同伴当时的 {@code conversation}。
  *
- * <p>旧文件里现在不再用的字段读时一律忽略:{@code sharedWith}、{@code diedAt}、{@code deathCause},以及旧版本按一行命令记下的活 {@code taskArgs}
- * ——那一行命令这一版不再跑,不带进来。{@code removedFor} 是旧版本"被服务器请出去"的理由,读进来当作服务器请出去的状态。
+ * <p>旧文件里现在不再用的字段读时一律忽略:{@code sharedWith}、{@code diedAt}、{@code deathCause},以及她当时手上的活
+ * ({@code taskName}、{@code taskLua}、{@code taskArgs})。{@code removedFor} 是旧版本"被服务器请出去"的理由,读进来当作服务器请出去的状态。
  * 旧文件原样留着,从不写、不删。
  */
 public final class RosterLegacy {
@@ -65,14 +65,12 @@ public final class RosterLegacy {
             Codec.STRING.optionalFieldOf("skinValue", "").forGetter(o -> o.entry().skinValue()),
             Codec.STRING.optionalFieldOf("skinSig", "").forGetter(o -> o.entry().skinSig()),
             Codec.STRING.optionalFieldOf("skinRef", "").forGetter(o -> o.entry().skinRef()),
-            Codec.STRING.optionalFieldOf("taskName", "").forGetter(o -> o.entry().taskName()),
-            Codec.STRING.optionalFieldOf("taskLua", "").forGetter(o -> o.entry().taskLua()),
             Codec.STRING.optionalFieldOf("removedFor", "").forGetter(o -> ""),
             OUTSIDE.optionalFieldOf("outside", Outside.NONE).forGetter(o -> o.entry().outside()),
             Codec.LONG.optionalFieldOf("leftAt", -1L).forGetter(o -> o.entry().leftAt()),
             UUIDUtil.STRING_CODEC.optionalFieldOf("conversation").forGetter(o -> Optional.ofNullable(o.conversation()))
-    ).apply(i, (name, owner, dimension, pos, skinValue, skinSig, skinRef, taskName, taskLua, removedFor, outside, leftAt, conversation) ->
-            new Old(new CompanionRegistry.Entry(name, owner, dimension, pos, skinValue, skinSig, skinRef, taskName, taskLua,
+    ).apply(i, (name, owner, dimension, pos, skinValue, skinSig, skinRef, removedFor, outside, leftAt, conversation) ->
+            new Old(new CompanionRegistry.Entry(name, owner, dimension, pos, skinValue, skinSig, skinRef,
                     removedFor.isEmpty() ? outside : Outside.byServer(removedFor), leftAt), conversation.orElse(null))));
 
     private static final Codec<Saved> SAVED = RecordCodecBuilder.create(i -> i.group(

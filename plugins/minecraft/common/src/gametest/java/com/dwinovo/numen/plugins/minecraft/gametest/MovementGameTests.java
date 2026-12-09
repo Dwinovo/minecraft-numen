@@ -219,38 +219,6 @@ public class MovementGameTests {
         });
     }
 
-    /**
-     * 重启后接不回来的活不许让调度 tick 抛出去:记下的那一行 Lua 再跑时已经不成立(dig 点名的那块铁矿已经不在了,
-     * 函数当场失败),新身体照样起来,她收到一条 task_finished 说清这件活没接回来,记录清掉。
-     */
-    @GameTest(template = "floor16", timeoutTicks = 200, batch = "numen_terrain")
-    public static void a_restored_task_whose_args_no_longer_hold_is_reported(GameTestHelper helper) {
-        ServerLevel level = helper.getLevel();
-        var server = level.getServer();
-        BlockPos spawn = helper.absolutePos(new BlockPos(3, 2, 6));
-        NumenPlayer first = com.dwinovo.numen.api.gametest.Bodies.summon(server, UUID.randomUUID(),
-                "gametest_restorer", level, new Vec3(spawn.getX() + 0.5, spawn.getY(), spawn.getZ() + 0.5));
-        UUID uuid = first.getUUID();
-        com.dwinovo.numen.api.entity.Companions.dormant(server, first);
-        var registry = com.dwinovo.numen.api.entity.CompanionRegistry.get(server);
-        BlockPos gone = helper.absolutePos(new BlockPos(8, 2, 6));
-        registry.put(uuid, registry.find(uuid).doing("minecraft.work.dig", "minecraft.work.dig({name = \"minecraft:iron_ore\", "
-                + "pos = " + xyz(gone) + "}, {count = 1})"));
-        NumenPlayer second = com.dwinovo.numen.api.gametest.Bodies.respawn(server, uuid);
-        helper.assertTrue(second != null, "the body was not rebuilt");
-        StringBuilder told = new StringBuilder();
-        succeedWhen(helper, () -> {
-            helper.assertTrue(registry.find(uuid).taskName().isBlank(), "the task that cannot be replayed is still on record");
-            for (var entry : GameTestKit.takeEvents(second)) {
-                told.append(entry.text());
-            }
-            helper.assertTrue(told.toString().contains("task_finished")
-                            && told.toString().contains("could not be resumed after the restart"),
-                    "she was not told the task could not be restored: " + told);
-            com.dwinovo.numen.api.entity.Companions.dismiss(server, second);
-        });
-    }
-
     // ---- 地形边界:高台、水沟 ----
 
     /**
@@ -360,54 +328,6 @@ public class MovementGameTests {
                                 && follow.outcome().contains("is gone"),
                         "follow did not end when the pig was gone: " + follow.outcome()))
                 .thenExecute(() -> CompanionFactory.despawn(level.getServer(), companion))
-                .thenSucceed();
-    }
-
-    /**
-     * 跟着一只点名的实体,重启后接回来认的还是那一只:落盘的那一行 Lua 写的是它的身份(种类@UUID 前六位),重启后
-     * 认的还是同一只。重启用"休眠 + 把落盘的那条记录放回去 + 复活"来演。
-     */
-    @GameTest(template = "floor16", timeoutTicks = 200, batch = "numen_terrain")
-    public static void a_restored_follow_finds_the_same_entity_by_its_id(GameTestHelper helper) {
-        ServerLevel level = helper.getLevel();
-        var server = level.getServer();
-        var pig = net.minecraft.world.entity.EntityType.PIG.create(level);
-        BlockPos at = helper.absolutePos(new BlockPos(11, 2, 11));
-        pig.moveTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0.0f, 0.0f);
-        pig.setNoAi(true);
-        level.addFreshEntity(pig);
-        BlockPos spawn = helper.absolutePos(new BlockPos(3, 2, 3));
-        NumenPlayer first = com.dwinovo.numen.api.gametest.Bodies.summon(server, UUID.randomUUID(),
-                "gametest_uuid_follower", level, new Vec3(spawn.getX() + 0.5, spawn.getY(), spawn.getZ() + 0.5));
-        UUID uuid = first.getUUID();
-        ToolRun follow = lua(first, "minecraft.move.follow(" + ref(pig) + ", {distance = 3})");
-        var registry = com.dwinovo.numen.api.entity.CompanionRegistry.get(server);
-        NumenPlayer[] second = new NumenPlayer[1];
-
-        // 猪在远处:受理之前先规划走过去的路,受理之后才落盘
-        steps(helper)
-                .thenWaitUntil(() -> helper.assertTrue(follow.reply() != null, "follow has not replied"))
-                .thenExecute(() -> {
-                    helper.assertTrue(follow.task() != null, "follow was not accepted: " + follow.reply());
-                    var recorded = registry.find(uuid);
-                    helper.assertTrue(recorded.taskLua().equals("minecraft.move.follow(" + ref(pig)
-                                    + ", {distance = 3})"),
-                            "the replayed line does not name the pig by its id: " + recorded.taskLua());
-                    com.dwinovo.numen.api.entity.Companions.dormant(server, first);
-                    registry.put(uuid, registry.find(uuid).doing(recorded.taskName(), recorded.taskLua()));
-                    second[0] = com.dwinovo.numen.api.gametest.Bodies.respawn(server, uuid);
-                    helper.assertTrue(second[0] != null, "the body was not rebuilt");
-                })
-                .thenWaitUntil(() -> {
-                    TaskRecord<?> now = com.dwinovo.numen.api.task.CompanionTickDispatcher.currentTaskFor(uuid);
-                    helper.assertTrue(now instanceof com.dwinovo.numen.plugins.minecraft.task.move.FollowTaskRecord f
-                                    && pig.getUUID().equals(f.target),
-                            "the replayed follow is not after the same pig: " + now);
-                })
-                .thenExecute(() -> {
-                    com.dwinovo.numen.api.entity.Companions.dismiss(server, second[0]);
-                    pig.discard();
-                })
                 .thenSucceed();
     }
 }

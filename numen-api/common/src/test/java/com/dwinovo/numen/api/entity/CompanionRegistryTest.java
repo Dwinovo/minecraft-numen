@@ -117,21 +117,6 @@ class CompanionRegistryTest {
 
     @ParameterizedTest
     @EnumSource(Engine.class)
-    void whatSheIsDoingSurvivesUnderItsName(Engine engine, @TempDir Path dir) throws Exception {
-        // 活的名字是派它的函数,重启后再跑的是那一行 Lua:两样都得活过重开,接不回来时才说得出她受理的是什么
-        try (TestDb db = open(engine, dir)) {
-            CompanionRegistry reg = CompanionRegistry.load(db.database());
-            reg.put(A, entry("小焰", OWNER).doing("kaleidoscope.pot.stir", "kaleidoscope.pot.stir({x = 1, y = 2, z = 3})"));
-
-            CompanionRegistry.Entry back = reloaded(db).find(A);
-
-            assertEquals("kaleidoscope.pot.stir", back.taskName());
-            assertEquals("kaleidoscope.pot.stir({x = 1, y = 2, z = 3})", back.taskLua());
-        }
-    }
-
-    @ParameterizedTest
-    @EnumSource(Engine.class)
     void removeIsPermanentAndOnlyHitsTheOne(Engine engine, @TempDir Path dir) throws Exception {
         try (TestDb db = open(engine, dir)) {
             CompanionRegistry reg = CompanionRegistry.load(db.database());
@@ -192,10 +177,10 @@ class CompanionRegistryTest {
     void skinAndPositionUpdatesKeepEverythingElse(Engine engine, @TempDir Path dir) throws Exception {
         try (TestDb db = open(engine, dir)) {
             CompanionRegistry reg = CompanionRegistry.load(db.database());
-            reg.put(A, entry("小焰", OWNER).doing("kaleidoscope.pot.stir", "kaleidoscope.pot.stir({x = 1, y = 2, z = 3})"));
+            reg.put(A, entry("小焰", OWNER));
             reg.markOutside(A, Attendance.Outside.byServer("cheating at cards"));
 
-            // 换肤 / 挪落点都不该顺手把在做的活和被请出去的状态抹掉
+            // 换肤 / 挪落点都不该顺手把被请出去的状态抹掉
             reg.put(A, reg.find(A).withSkin("v", "s", "skin:blue"));
             reg.put(A, reg.find(A).movedTo(Level.NETHER, new BlockPos(9, 9, 9)));
 
@@ -204,7 +189,6 @@ class CompanionRegistryTest {
                 assertEquals(Level.NETHER, back.dimension());
                 assertEquals(new BlockPos(9, 9, 9), back.pos());
                 assertEquals("小焰", back.name());
-                assertEquals("kaleidoscope.pot.stir", back.taskName());
                 assertEquals("cheating at cards", back.removedFor());
             }
         }
@@ -244,7 +228,7 @@ class CompanionRegistryTest {
             reg = CompanionRegistry.load(db.database());
             // 绕过名册把库里那一行改掉:之后名册再放一条相等的,库里就还是被改的样子,说明它没写
             db.run(tx -> RosterBook.put(tx, new RosterBook.Row(A.toString(), OWNER.toString(), "被绕过的", "minecraft:overworld",
-                    1, 2, 3, "", "", "", "", "", Optional.empty(), "", OptionalLong.empty())));
+                    1, 2, 3, "", "", "", Optional.empty(), "", OptionalLong.empty())));
 
             reg.put(A, entry("小焰", OWNER));
             reg.markReturned(A);
@@ -252,10 +236,10 @@ class CompanionRegistryTest {
             assertEquals("被绕过的", db.read(RosterBook::all).get(0).name(), "an equal entry and a no-op mark wrote nothing");
 
             reg = CompanionRegistry.load(db.database());
-            reg.put(A, entry("小焰", OWNER).doing("t", "t()"));
+            reg.put(A, entry("小焰", OWNER).withSkin("v", "s", "skin:blue"));
             db.reopen();
             assertEquals("小焰", db.read(RosterBook::all).get(0).name(), "a changed entry is written");
-            assertEquals("t()", db.read(RosterBook::all).get(0).taskLua());
+            assertEquals("skin:blue", db.read(RosterBook::all).get(0).skinRef());
         }
     }
 
@@ -269,7 +253,7 @@ class CompanionRegistryTest {
     void aStoredReasonForBeingOutsideThatNothingKnowsFailsTheLoad(Engine engine, @TempDir Path dir) throws Exception {
         try (TestDb db = open(engine, dir)) {
             db.run(tx -> RosterBook.put(tx, new RosterBook.Row(A.toString(), OWNER.toString(), "小焰", "minecraft:overworld", 1, 2, 3,
-                    "", "", "", "", "", Optional.of("bored"), "", OptionalLong.empty())));
+                    "", "", "", Optional.of("bored"), "", OptionalLong.empty())));
 
             IllegalStateException failure = assertThrows(IllegalStateException.class, () -> CompanionRegistry.load(db.database()));
             assertTrue(failure.getMessage().contains("bored"));

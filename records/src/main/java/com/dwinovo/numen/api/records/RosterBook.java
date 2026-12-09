@@ -12,9 +12,9 @@ import java.util.Optional;
 import java.util.OptionalLong;
 
 /**
- * 同伴名册:这个世界里存在哪些同伴、各是谁的、名字、她上次在哪、穿什么皮肤、手上的活、是否被留在外面。一只同伴一行,列都摊开;
+ * 同伴名册:这个世界里存在哪些同伴、各是谁的、名字、她上次在哪、穿什么皮肤、是否被留在外面。一只同伴一行,列都摊开;
  * 另有一张只有一行的表存这个世界的身份({@code worldId})。本账不认识游戏里的任何类型:维度是它的标识文本,位置是三个整数,
- * 皮肤与那一行 Lua 都是不透明的文本,"留在外面"的原因种类是个短文本({@code outside_why} 为空就是没被留在外面)。
+ * 皮肤是不透明的文本,"留在外面"的原因种类是个短文本({@code outside_why} 为空就是没被留在外面)。
  *
  * <p>同伴用一段不透明的文本标识(她的 UUID 的文本)。写操作都接 {@link Tx},读操作都接 {@link Reads}。
  */
@@ -28,7 +28,9 @@ public final class RosterBook {
 
     /**
      * 本账的库结构:第 1 步建表,第 2 步是 {@code legacyImport}——表建好之后跑一次、把有数据库以前的名册带进来的那一步。
-     * 本账不认识那些旧数据在哪、什么格式;步骤的位置固定在这里,所以已经发出去的库不会再跑它。
+     * 本账不认识那些旧数据在哪、什么格式;步骤的位置固定在这里,所以已经发出去的库不会再跑它。第 3 步去掉 {@code task_name}、
+     * {@code task_lua} 两列:已经发出去的库里,第 1 步建的表带着这两列。第 1 步建的是现在的列——第 2 步写进来的行是现在的样子,
+     * 表得先是这个样子;新建的库里第 3 步无事可做。
      */
     public static Schema schema(Step legacyImport) {
         return new Schema(COMPONENT, List.of(Step.sql(
@@ -36,11 +38,14 @@ public final class RosterBook {
                         + "companion VARCHAR(64) NOT NULL PRIMARY KEY, owner VARCHAR(64) NOT NULL, name VARCHAR(255) NOT NULL, "
                         + "dimension VARCHAR(255) NOT NULL, x INT NOT NULL, y INT NOT NULL, z INT NOT NULL, "
                         + "skin_value TEXT NOT NULL, skin_sig TEXT NOT NULL, skin_ref TEXT NOT NULL, "
-                        + "task_name TEXT NOT NULL, task_lua TEXT NOT NULL, "
                         + "outside_why VARCHAR(16), outside_reason TEXT NOT NULL, left_at BIGINT)",
                 "CREATE TABLE IF NOT EXISTS roster_world ("
                         + "slot VARCHAR(16) NOT NULL PRIMARY KEY, world_id VARCHAR(64) NOT NULL)"),
-                legacyImport));
+                legacyImport,
+                tx -> {
+                    tx.dropColumn("roster_entries", "task_name");
+                    tx.dropColumn("roster_entries", "task_lua");
+                }));
     }
 
     /**
@@ -52,7 +57,7 @@ public final class RosterBook {
      * @param leftAt        主人下令她下线那一刻的游戏刻;空 = 没有这回事
      */
     public record Row(String companion, String owner, String name, String dimension, int x, int y, int z,
-                      String skinValue, String skinSig, String skinRef, String taskName, String taskLua,
+                      String skinValue, String skinSig, String skinRef,
                       Optional<String> outsideWhy, String outsideReason, OptionalLong leftAt) {
     }
 
@@ -65,7 +70,6 @@ public final class RosterBook {
                 .set("owner", row.owner()).set("name", row.name()).set("dimension", row.dimension())
                 .set("x", row.x()).set("y", row.y()).set("z", row.z())
                 .set("skin_value", row.skinValue()).set("skin_sig", row.skinSig()).set("skin_ref", row.skinRef())
-                .set("task_name", row.taskName()).set("task_lua", row.taskLua())
                 .set("outside_why", row.outsideWhy().orElse(null)).set("outside_reason", row.outsideReason())
                 .set("left_at", row.leftAt().isPresent() ? row.leftAt().getAsLong() : null)
                 .apply(tx);
@@ -79,7 +83,7 @@ public final class RosterBook {
     /** 全部同伴,按标识排:组装的一方开服时整张读进内存。 */
     public static List<Row> all(Reads reads) {
         return reads.query("SELECT companion, owner, name, dimension, x, y, z, skin_value, skin_sig, skin_ref, "
-                + "task_name, task_lua, outside_why, outside_reason, left_at FROM roster_entries ORDER BY companion", RosterBook::row);
+                + "outside_why, outside_reason, left_at FROM roster_entries ORDER BY companion", RosterBook::row);
     }
 
     /** 这个世界的身份;从没存过是空。 */
@@ -95,7 +99,7 @@ public final class RosterBook {
     private static Row row(Rows r) {
         return new Row(r.getString("companion"), r.getString("owner"), r.getString("name"), r.getString("dimension"),
                 r.getInt("x"), r.getInt("y"), r.getInt("z"), r.getString("skin_value"), r.getString("skin_sig"),
-                r.getString("skin_ref"), r.getString("task_name"), r.getString("task_lua"),
+                r.getString("skin_ref"),
                 Optional.ofNullable(r.getString("outside_why")), r.getString("outside_reason"),
                 r.isNull("left_at") ? OptionalLong.empty() : OptionalLong.of(r.getLong("left_at")));
     }

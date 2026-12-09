@@ -106,8 +106,9 @@ class RosterLegacyTest {
         assertEquals(CONVERSATION, a.conversation());
         assertEquals(new CompanionRegistry.Entry("小焰", OWNER, net.minecraft.resources.ResourceKey.create(
                 net.minecraft.core.registries.Registries.DIMENSION, net.minecraft.resources.ResourceLocation.parse("minecraft:the_nether")),
-                new BlockPos(1, 2, 3), "val", "sig", "skin:blue", "kaleidoscope.pot.stir", "kaleidoscope.pot.stir({x = 1})",
-                Attendance.Outside.byOwner(), 4200L), a.entry(), "taskArgs, sharedWith, diedAt and deathCause are not carried");
+                new BlockPos(1, 2, 3), "val", "sig", "skin:blue",
+                Attendance.Outside.byOwner(), 4200L), a.entry(),
+                "the task she had, sharedWith, diedAt and deathCause are not carried");
         assertNull(saved.companions().get(C).conversation());
     }
 
@@ -151,7 +152,6 @@ class RosterLegacyTest {
             assertEquals(OWNER, a.owner());
             assertEquals(Level.NETHER, a.dimension());
             assertEquals("val", a.skinValue());
-            assertEquals("kaleidoscope.pot.stir({x = 1})", a.taskLua());
             assertEquals(Attendance.Why.OWNER, a.outside().why());
             assertEquals(4200L, a.leftAt());
             assertEquals("cheating at cards", reg.find(B).removedFor());

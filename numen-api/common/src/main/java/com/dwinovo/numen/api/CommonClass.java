@@ -43,8 +43,6 @@ public class CommonClass {
         com.dwinovo.numen.api.NumenPlugins.registerHost(numen -> {
             numen.on(com.dwinovo.numen.api.CompanionEvent.DEATH,
                     com.dwinovo.numen.api.task.CompanionTickDispatcher::clearActiveTask);
-            numen.on(com.dwinovo.numen.api.CompanionEvent.SPAWN,
-                    com.dwinovo.numen.api.task.CompanionTickDispatcher::onCompanionSpawned);
             numen.on(com.dwinovo.numen.api.CompanionEvent.REMOVE,
                     com.dwinovo.numen.api.task.CompanionTickDispatcher::onCompanionRemoved);
         });

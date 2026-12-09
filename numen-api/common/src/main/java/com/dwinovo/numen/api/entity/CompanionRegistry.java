@@ -51,45 +51,32 @@ public final class CompanionRegistry {
      *  {@code leftAt} = 主人下令她下线那一刻的游戏时间(overworld 的 gameTime),再召唤回来时据此告诉她离开了多久;-1 = 没有这回事。
      *  死亡不进名册:她死了就由原版重生流程当场重生,没有"死着等复活"的状态。 */
     public record Entry(String name, UUID owner, ResourceKey<Level> dimension, BlockPos pos,
-                        String skinValue, String skinSig, String skinRef,
-                        String taskName, String taskLua, Outside outside, long leftAt) {
+                        String skinValue, String skinSig, String skinRef, Outside outside, long leftAt) {
 
-        /** A companion with no borrowed skin, idle. */
+        /** A companion with no borrowed skin. */
         public Entry(String name, UUID owner, ResourceKey<Level> dimension, BlockPos pos) {
-            this(name, owner, dimension, pos, "", "", "", "", "", Outside.NONE, -1L);
-        }
-
-        /**
-         * 她现在在做什么:这件活给模型看的名字(派它的函数的全名)与重启后再跑的那一行 Lua({@code taskLua});空串 = 闲着,只有名字 =
-         * 在做、但接不回来。见 {@code TaskPersistence}。
-         */
-        public Entry doing(String task, String lua) {
-            return new Entry(name, owner, dimension, pos, skinValue, skinSig, skinRef,
-                    task == null ? "" : task, lua == null ? "" : lua, outside, leftAt);
+            this(name, owner, dimension, pos, "", "", "", Outside.NONE, -1L);
         }
 
         /** 刷新落点(休眠/移动时的 respawn 提示),皮肤原样保留。 */
         public Entry movedTo(ResourceKey<Level> dimension, BlockPos pos) {
-            return new Entry(name, owner, dimension, pos, skinValue, skinSig, skinRef,
-                    taskName, taskLua, outside, leftAt);
+            return new Entry(name, owner, dimension, pos, skinValue, skinSig, skinRef, outside, leftAt);
         }
 
         /** 换上 Mojang 签名的皮肤数据(value+signature)。 */
         public Entry withSkin(String value, String sig, String ref) {
             return new Entry(name, owner, dimension, pos,
-                    value == null ? "" : value, sig == null ? "" : sig, ref == null ? "" : ref, taskName, taskLua, outside, leftAt);
+                    value == null ? "" : value, sig == null ? "" : sig, ref == null ? "" : ref, outside, leftAt);
         }
 
         /** 换一个"留在外面"的状态({@link Outside#NONE} = 不在外面)。 */
         Entry outside(Outside next) {
-            return new Entry(name, owner, dimension, pos, skinValue, skinSig, skinRef,
-                    taskName, taskLua, next, leftAt);
+            return new Entry(name, owner, dimension, pos, skinValue, skinSig, skinRef, next, leftAt);
         }
 
         /** 记下她被登出世界的游戏时间;-1 = 清掉。 */
         Entry leftAt(long at) {
-            return new Entry(name, owner, dimension, pos, skinValue, skinSig, skinRef,
-                    taskName, taskLua, outside, at);
+            return new Entry(name, owner, dimension, pos, skinValue, skinSig, skinRef, outside, at);
         }
 
         /** 被服务器请出去时说的理由;不是服务器请出去的是空串。 */
@@ -251,7 +238,7 @@ public final class CompanionRegistry {
     /** 名册条目在账里的那一行;旧名册的导入({@link RosterLegacy})也用它。 */
     static RosterBook.Row row(UUID companion, Entry e) {
         return new RosterBook.Row(companion.toString(), e.owner().toString(), e.name(), e.dimension().location().toString(),
-                e.pos().getX(), e.pos().getY(), e.pos().getZ(), e.skinValue(), e.skinSig(), e.skinRef(), e.taskName(), e.taskLua(),
+                e.pos().getX(), e.pos().getY(), e.pos().getZ(), e.skinValue(), e.skinSig(), e.skinRef(),
                 e.outside().isOutside() ? Optional.of(e.outside().why().name().toLowerCase(Locale.ROOT)) : Optional.empty(),
                 e.outside().reason(), e.leftAt() < 0 ? OptionalLong.empty() : OptionalLong.of(e.leftAt()));
     }
@@ -261,7 +248,7 @@ public final class CompanionRegistry {
         return new Entry(row.name(), UUID.fromString(row.owner()),
                 ResourceKey.create(Registries.DIMENSION, ResourceLocation.parse(row.dimension())),
                 new BlockPos(row.x(), row.y(), row.z()), row.skinValue(), row.skinSig(), row.skinRef(),
-                row.taskName(), row.taskLua(), outside, row.leftAt().orElse(-1L));
+                outside, row.leftAt().orElse(-1L));
     }
 
     private static Why whyOf(String name) {

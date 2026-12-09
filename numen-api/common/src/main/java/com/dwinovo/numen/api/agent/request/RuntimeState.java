@@ -60,7 +60,7 @@ public final class RuntimeState {
      * 任务槽说她在做什么——直接照抄,不判断、不合并、不推断。
      *
      * <p>这是 {@code currentTask} 的写入点(按停止与断线时清掉本地镜像除外,见 {@link #on})。
-     * 不靠"我派出去过什么"自己记账:那样服务器重启重放、死亡复活重放起来的活它一概不知道,
+     * 不靠"我派出去过什么"自己记账:那样管理员用 {@code /numen drive} 派下的活它一概不知道,
      * 头顶没气泡、模型也看不见。
      */
     public void onCurrentTask(TaskReport p) {
@@ -68,7 +68,7 @@ public final class RuntimeState {
             currentTask = null;
             return;
         }
-        // 用服务端给的已耗时回推起点,重放回来的活也不会从这一刻重新计时
+        // 用服务端给的已耗时回推起点:中途才坐上座位的大脑,也不会把这件活当成从这一刻才开始
         currentTask = new CurrentTask(p.taskId(), p.tool(), p.describe(), p.activity(),
                 System.currentTimeMillis() - p.elapsedMs(), p.standing());
     }

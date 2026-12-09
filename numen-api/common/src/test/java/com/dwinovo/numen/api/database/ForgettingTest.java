@@ -44,7 +44,7 @@ class ForgettingTest {
         String who = companion.toString();
         String session = UUID.randomUUID().toString();
         db.run(tx -> {
-            RosterBook.put(tx, new RosterBook.Row(who, OWNER, "她", "minecraft:overworld", 1, 2, 3, "", "", "", "", "",
+            RosterBook.put(tx, new RosterBook.Row(who, OWNER, "她", "minecraft:overworld", 1, 2, 3, "", "", "",
                     Optional.empty(), "", OptionalLong.empty()));
             StreamBook.begin(tx, who, session, 1);
             StreamBook.append(tx, session, List.of(new StreamBook.NewRow(1, "user", null, "{}")));

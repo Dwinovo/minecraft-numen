@@ -46,7 +46,7 @@ public class ModeGameTests {
         java.util.concurrent.atomic.AtomicReference<com.dwinovo.numen.api.task.TaskResult> refused =
                 new java.util.concurrent.atomic.AtomicReference<>();
         boolean[] accepted = new boolean[1];
-        TaskDispatch.setTask(companion, record, null, refused::set, () -> accepted[0] = true);
+        TaskDispatch.setTask(companion, record, refused::set, () -> accepted[0] = true);
         succeedWhen(helper, () -> {
             com.dwinovo.numen.api.task.TaskResult result = refused.get();
             helper.assertTrue(result != null || accepted[0], "the build has not replied");

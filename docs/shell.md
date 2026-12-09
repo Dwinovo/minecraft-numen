@@ -588,10 +588,10 @@ public final class LocateApi {                         // 一组:一个公开类
 | `FunctionBuilder` | 描述的代码生产者(`ApiFunction.builder(名字)…server(体)`),出来的描述和反射读的分不出来;脚本插件的函数这样写 |
 | `ApiRegistry` | 登记表:组、函数、名字空间;给脚本的目录(`ScriptCatalog`);登记交回撤回它的句柄 |
 | `LuaCodecs` / `Codec` | 值转换,连同签名里写成什么;record、枚举、列表、表现造,别的登记 |
-| `Dispatcher` | 一次调用:脚本里的调用读成参数(读不成当场 `bad_argument`)、服务端或客户端执行、按种类交回(`ApiReply`)、受理活并记下重启后再跑的那一行 |
+| `Dispatcher` | 一次调用:脚本里的调用读成参数(读不成当场 `bad_argument`)、服务端或客户端执行、按种类交回(`ApiReply`)、受理活 |
 | `ApiDocs` / `ApiSearch` | 一组、一个函数的文字、用法、LuaLS 存根、元数据,全从登记表生成;`ApiSearch` 按名字或关键字取 |
 | `ApiTester` | 进程里跑一段程序看回执(`run`)、lint 报告 |
-| `program.ServerPrograms` | 服务端跑程序的唯一入口(§十四):她的大脑、`/numen drive`、重启后再跑、GameTest、评测与单测都经它 |
+| `program.ServerPrograms` | 服务端跑程序的唯一入口(§十四):她的大脑、`/numen drive`、GameTest、评测与单测都经它 |
 
 线上的样子只在 `agent` 的 `ApiReply` 一处:`{"ok": true, "value": …}`、`{"ok": true, "job": "t12"}`、
 `{"ok": false, "error": {kind, message, hint, data}}`,等到的值另带 `stderr`(API 报告的话)。
@@ -634,7 +634,7 @@ public static Pending<Located> biome(ServerCall call, Biome args) {
 }
 ```
 
-**占身体的活**(进任务槽,程序等它收尾;重启后再跑的那一行就是这次调用写成的那一行,点名的实体写的是它的身份——种类@UUID 前六位,重启后认的还是同一只):
+**占身体的活**(进任务槽,程序等它收尾;点名的实体按它的身份认——种类@UUID 前六位):
 
 ```java
 public record Attack(@Doc("The entity to fight: an Entity from minecraft.scan.entities, or its id (zombie@3f9a1c).") EntityRef entity) {}
@@ -671,11 +671,8 @@ public static Pending<Switched> task(ServerCall call, Task args) {
 脚本里:`tlm.maid.task("touhou_little_maid:farm", {maid = m})` 交回 `{maid = "maid@3f9a1c", task = "touhou_little_maid:farm"}`;离得远是
 `out_of_reach`,`err.hint` 是 `minecraft.move.walk({x = …}, 2)`。
 
-### 重启后接着做、`/numen drive`
+### `/numen drive`
 
-- 受理一件活时,把这次调用写成一行 Lua 记下(`Call.of`);重启后经 `ServerPrograms` 再跑这一行,
-  和她写的程序同一个入口。没受理(读不通、当场失败、准备没过)就是没接回来,她收到一条 task_finished 说为什么。**旧存档不兼容**:旧版本
-  按一行命令记下的活读进来只为说清它没接回来(日志与 task_finished 都说这一版不再跑它),不做转接。
 - `/numen drive <同伴> <程序>`(OP)是一段 Lua 程序,经同一个入口跑,整张回执说给发令人。`/numen permission …`、`/numen consent …`
   照旧。
 - `/help` 那一套挖 Brigadier 的帮助只留给 `minecraft.command.run("help give")`:原版与模组的指令在原版的指令树上解析、执行,写不通附用法与最接近
@@ -754,5 +751,5 @@ public static Pending<Switched> task(ServerCall call, Task args) {
 
 服务端函数的调用在程序线程上排进车道,主线程每刻在预算里取;一次调用至少等一个服务器刻(和 CC: Tweaked 的一次外设调用一样)。
 程序等她派的活收尾:这件活的收尾事件在发出的那一刻、主线程上就判归谁(`NumenEvents.Watcher`)——归程序的写进回执、不再另送主人的大脑
-(一件活的收尾只说一次);程序停下之后才到的收尾由程序转交出去,不会丢。管理员的 `/numen drive` 与重启后再跑的那一行没有模型读回执,它们派的活的
+(一件活的收尾只说一次);程序停下之后才到的收尾由程序转交出去,不会丢。管理员的 `/numen drive` 没有模型读回执,它派的活的
 收尾照常发给她。

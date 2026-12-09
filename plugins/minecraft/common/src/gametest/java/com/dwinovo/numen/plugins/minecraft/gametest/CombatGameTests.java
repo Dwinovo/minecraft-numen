@@ -277,12 +277,9 @@ public class CombatGameTests {
         });
     }
 
-    /**
-     * 点名攻击落盘重放的那一行写的是目标的身份(种类@UUID 前六位):重启后认的还是同一只。
-     * 受理时找不到的身份不写进去;一只都找不到就当场失败,不留一行会变成不点名清场的重放。
-     */
+    /** 点名攻击按身份(种类@UUID 前六位)认目标:认得到就受理,认不到当场失败。 */
     @GameTest(template = "floor16", timeoutTicks = 200, batch = "numen_combat")
-    public static void attack_is_replayed_by_the_targets_id(GameTestHelper helper) {
+    public static void attack_finds_its_target_by_id_or_fails_at_once(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         var server = level.getServer();
         var pig = EntityType.PIG.create(level);
@@ -297,14 +294,11 @@ public class CombatGameTests {
                         spawn.getZ() + 0.5));
         ToolRun nobody = lua(companion, "minecraft.fight.attack(\"pig@999998\")");
         ToolRun attack = lua(companion, "minecraft.fight.attack(" + ref(pig) + ")");
-        String recorded = com.dwinovo.numen.api.entity.CompanionRegistry.get(server).find(companion.getUUID()).taskLua();
 
         succeedWhen(helper, () -> {
             helper.assertTrue(nobody.done() && !nobody.succeeded() && nobody.outcome().contains("999998"),
                     "naming only missing entities did not fail on the spot: " + nobody.reply());
             helper.assertTrue(attack.task() != null, "the attack was not accepted: " + attack.reply());
-            helper.assertTrue(recorded.equals("minecraft.fight.attack(" + ref(pig) + ")"),
-                    "the replay recipe does not name exactly the pig by its id: " + recorded);
             com.dwinovo.numen.api.entity.Companions.dismiss(server, companion);
             pig.discard();
         });

@@ -37,7 +37,7 @@ public final class FightApi {
     /** 打哪一只。 */
     public record Attack(@Doc("The entity to fight: an Entity from minecraft.scan.entities, or its id (zombie@3f9a1c).") EntityRef entity) {}
 
-    /** 点名的实体受理这一刻认到;认不到就当场失败。重启后再跑的那一行写的是它的身份,认的还是同一只。 */
+    /** 点名的实体受理这一刻认到;认不到就当场失败。 */
     @Fn("Attack one entity until it is dead, lost or out of reach.")
     @Example("minecraft.fight.attack(\"zombie@3f9a1c\")")
     @Example("local r = minecraft.fight.attack(\"zombie@3f9a1c\")\nprint(r.strikes, #r.fought)")

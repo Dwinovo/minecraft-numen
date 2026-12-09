@@ -73,7 +73,7 @@ public final class ServerCall {
         return function.fullName();
     }
 
-    /** 这次调用写成的那一行 Lua:征询里点名这件事、重启后再跑都是它。 */
+    /** 这次调用写成的那一行 Lua:征询里点名这件事用的就是它。 */
     public String lua() {
         return Call.of(function, args);
     }

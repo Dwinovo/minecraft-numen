@@ -21,7 +21,7 @@ import java.util.function.Consumer;
 
 /**
  * 在服务端跑她的 Lua 程序的<b>唯一入口</b>:座位送来的她的程序({@link LocalPrograms})、管理员的
- * {@code /numen drive <同伴> <程序>}、重启后接回她手上那件活(记下的那一行 Lua 再跑一遍)、GameTest 与单测都经它。
+ * {@code /numen drive <同伴> <程序>}、GameTest 与单测都经它。
  *
  * <h2>谁做什么</h2>
  * <ul>
@@ -73,7 +73,7 @@ public final class ServerPrograms {
      *
      * @param modules        这段程序能用的模块
      * @param reportsToModel 回执是给模型看的(她的大脑、GameTest 与单测里扮大脑的):程序等着的那件活的收尾就写进回执,
-     *                       不再作为事件另送。管理员的 drive、重启后再跑的那一行没有模型读回执,它们派的活的收尾照常作为事件送到她手里
+     *                       不再作为事件另送。管理员的 drive 没有模型读回执,它派的活的收尾照常作为事件送到她手里
      */
     public record Request(String programId, String code, Modules modules, boolean reportsToModel) {}
 
@@ -147,17 +147,17 @@ public final class ServerPrograms {
     }
 
     /**
-     * 服务端自己起的一段程序(管理员的 {@code /numen drive}、重启后再跑的那一行):用她能用的模块;
+     * 服务端自己起的一段程序(管理员的 {@code /numen drive}):用她能用的模块;
      * 它调的客户端函数照样向她的主人的客户端发反向请求(主人不在线就是一条失败)。整张回执经 {@code receipt} 交回一次。
      *
      * @param tag       程序编号的前缀,日志里认它
      * @param transport 反向请求怎么到主人的客户端
      */
     public static void launch(NumenPlayer her, String tag, String code, ClientTransport transport,
-                              CallObserver observer, Consumer<String> receipt) {
+                              Consumer<String> receipt) {
         UUID owner = her.getOwnerUuid() != null ? her.getOwnerUuid() : her.getUUID();
         run(her, her.getUUID(), owner, new Request(tag + "-" + UUID.randomUUID(), code, Modules.of(her.getUUID()),
-                false), transport, observer, outcome -> receipt.accept(outcome.receipt()));
+                false), transport, CallObserver.NONE, outcome -> receipt.accept(outcome.receipt()));
     }
 
     /** 能不能再开一段:不能就是给模型的那句话。 */

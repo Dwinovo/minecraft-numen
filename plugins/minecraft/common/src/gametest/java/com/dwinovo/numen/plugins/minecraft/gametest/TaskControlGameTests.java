@@ -6,7 +6,6 @@ import com.dwinovo.numen.api.agent.tool.ToolRegistry;
 import com.dwinovo.numen.api.NumenPlugins;
 import com.dwinovo.numen.plugins.minecraft.Constants;
 import com.dwinovo.numen.api.entity.CompanionFactory;
-import com.dwinovo.numen.api.entity.CompanionRegistry;
 import com.dwinovo.numen.api.entity.Companions;
 import com.dwinovo.numen.api.entity.NumenPlayer;
 import com.dwinovo.numen.api.sdk.Doc;
@@ -42,7 +41,7 @@ import static com.dwinovo.numen.plugins.minecraft.gametest.GameTestKit.*;
  * <p>只有 {@code numen.task.stop} 提升成了快捷工具 {@code task_stop}:同一件事从工具和从命令各调一次,回执与世界上的结果
  * 一样。{@code numen.task.status}、{@code numen.task.timer} 只作命令,工具表里没有它们。
  *
- * <p>函数派下的长活叫什么、重启后怎么接回来(记下的那一行 Lua 再跑一遍),用夹具组 {@code gt_long} 验:它唯一的函数
+ * <p>函数派下的长活叫什么、身体离开世界时它怎么收尾,用夹具组 {@code gt_long} 验:它唯一的函数
  * {@code linger} 派一件站着数刻的后台活。
  *
  * <p>身体同时只做一件后台活:模型一次回复里的几条调用经 {@link GameTestKit#round} 按内脑派发的同一个顺序执行(一件做完
@@ -229,7 +228,7 @@ public class TaskControlGameTests {
     }
 
     /**
-     * 脚本里的函数派下的长活叫那个函数名:任务记录、task_finished 都是这个名字,而重启要再跑的是那次调用写成的一行 Lua。
+     * 脚本里的函数派下的长活叫那个函数名:任务记录、回执里都是这个名字。
      */
     @GameTest(template = "floor16", timeoutTicks = 200, batch = "numen_tasks")
     public static void a_long_action_is_named_after_its_function(GameTestHelper helper) {
@@ -239,16 +238,11 @@ public class TaskControlGameTests {
         NumenPlayer body = Bodies.summon(server, UUID.randomUUID(), "gametest_lingerer", level,
                 new Vec3(at.getX() + 0.5, at.getY(), at.getZ() + 0.5));
         ToolRun linger = lua(body, "gt.gt_long.linger(20)");
-        CompanionRegistry.Entry recorded = CompanionRegistry.get(server).find(body.getUUID());
 
         succeedWhen(helper, () -> {
             helper.assertTrue(linger.task() != null && linger.task().getToolName().equals("gt.gt_long.linger")
                             && linger.reply().contains("\"job\":\"" + linger.task().publicId() + "\""),
                     "the task is not named after its function: " + linger.reply());
-            helper.assertTrue(recorded.taskLua().equals("gt.gt_long.linger(20)"),
-                    "the replayed line is not the call itself: " + recorded.taskLua());
-            helper.assertTrue(recorded.taskName().equals("gt.gt_long.linger"),
-                    "the task is recorded under another name: " + recorded.taskName());
             // 程序等着的这件活的收尾写在它的回执里,不另发事件
             helper.assertTrue(linger.receipt() != null && linger.receipt().contains("line 1 gt.gt_long.linger: stood for 20 ticks"),
                     "the receipt does not name the task's end: " + linger.receipt());
@@ -288,11 +282,11 @@ public class TaskControlGameTests {
     }
 
     /**
-     * 重启后接回函数派下的长活:再跑记下的那一行 Lua,接回来的活照样叫那个函数名,收尾的 task_finished 也是这个名字。
-     * 重启用"休眠 + 把重启前落盘的那条记录放回去 + 复活"来演。
+     * 身体离开世界(主人下线、她被登出)时手上的长活就此收尾,收尾说的是身体离开了世界;身体再回来,她手上是空的,
+     * 那件活要不要重做由她和主人定。
      */
     @GameTest(template = "floor16", timeoutTicks = 200, batch = "numen_tasks")
-    public static void a_restored_long_command_keeps_its_name(GameTestHelper helper) {
+    public static void a_long_action_ended_by_leaving_the_world_is_not_taken_up_again(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         var server = level.getServer();
         BlockPos at = helper.absolutePos(new BlockPos(2, 2, 2));
@@ -300,110 +294,25 @@ public class TaskControlGameTests {
                 new Vec3(at.getX() + 0.5, at.getY(), at.getZ() + 0.5));
         UUID uuid = first.getUUID();
         ToolRun before = lua(first, "gt.gt_long.linger(1000)");
-        CompanionRegistry registry = CompanionRegistry.get(server);
-        CompanionRegistry.Entry recorded = registry.find(uuid);
-        Companions.dormant(server, first);
-        registry.put(uuid, registry.find(uuid).doing(recorded.taskName(), recorded.taskLua()));
-        NumenPlayer second = Bodies.respawn(server, uuid);
-        helper.assertTrue(second != null, "the body was not rebuilt");
-        AtomicReference<TaskRecord<?>> restored = new AtomicReference<>();
+        AtomicReference<NumenPlayer> second = new AtomicReference<>();
 
         steps(helper)
-                .thenWaitUntil(() -> {
-                    helper.assertTrue(before.task() != null, "the first dispatch failed: " + before.reply());
-                    TaskRecord<?> now = CompanionTickDispatcher.currentTaskFor(uuid);
-                    helper.assertTrue(now != null && now != before.task(), "the task was not replayed");
-                    restored.set(now);
-                })
-                .thenWaitUntil(() -> helper.assertTrue(restored.get().getToolName().equals("gt.gt_long.linger"),
-                        "the replayed task is named " + restored.get().getToolName()))
-                .thenExecute(() -> CompanionTickDispatcher.stopActive(second, TaskRecord.StopCause.TASK_STOP))
-                .thenWaitUntil(() -> helper.assertTrue(GameTestKit.events(second).stream()
-                                .anyMatch(e -> e.type().equals("task_finished")
-                                        && e.text().contains("task=\"gt.gt_long.linger\"")
-                                        && e.text().contains(restored.get().publicId())),
-                        "the replayed task did not finish under its name: " + GameTestKit.events(second)))
+                .thenWaitUntil(() -> helper.assertTrue(before.task() != null, "the long work was not accepted: " + before.reply()))
                 .thenExecute(() -> {
-                    Companions.dismiss(server, second);
+                    Companions.dormant(server, first);
+                    helper.assertTrue(before.ended() && !before.succeeded()
+                                    && before.outcome().contains("the body left the world"),
+                            "the long work did not end with her body leaving: " + before.outcome());
+                    second.set(Bodies.respawn(server, uuid));
+                    helper.assertTrue(second.get() != null, "the body was not rebuilt");
+                })
+                .thenIdle(10)
+                .thenExecute(() -> {
+                    helper.assertTrue(CompanionTickDispatcher.currentTaskFor(uuid) == null,
+                            "she took the long work up again: " + CompanionTickDispatcher.currentTaskFor(uuid));
+                    Companions.dismiss(server, second.get());
                 })
                 .thenSucceed();
-    }
-
-    /**
-     * 重启后接不回来的长活:再跑那一行失败(这里把落盘的那一行改成读不通的),她收到的 task_finished 仍以受理时的
-     * 名字(那个函数名)说这件活没接回来。
-     */
-    @GameTest(template = "floor16", timeoutTicks = 200, batch = "numen_tasks")
-    public static void an_abandoned_long_command_is_reported_under_its_name(GameTestHelper helper) {
-        ServerLevel level = helper.getLevel();
-        var server = level.getServer();
-        BlockPos at = helper.absolutePos(new BlockPos(2, 2, 2));
-        NumenPlayer first = Bodies.summon(server, UUID.randomUUID(), "gametest_unlingerer", level,
-                new Vec3(at.getX() + 0.5, at.getY(), at.getZ() + 0.5));
-        UUID uuid = first.getUUID();
-        ToolRun before = lua(first, "gt.gt_long.linger(1000)");
-        CompanionRegistry registry = CompanionRegistry.get(server);
-        CompanionRegistry.Entry recorded = registry.find(uuid);
-        Companions.dormant(server, first);
-        registry.put(uuid, registry.find(uuid).doing(recorded.taskName(), "gt.gt_long.linger(\"soon\")"));
-        NumenPlayer second = Bodies.respawn(server, uuid);
-        helper.assertTrue(second != null, "the body was not rebuilt");
-
-        succeedWhen(helper, () -> {
-            helper.assertTrue(before.task() != null, "the first dispatch failed: " + before.reply());
-            helper.assertTrue(registry.find(uuid).taskName().isBlank(),
-                    "the task that cannot be replayed is still on record");
-            helper.assertTrue(GameTestKit.events(second).stream()
-                            .anyMatch(e -> e.type().equals("task_finished")
-                                    && e.text().contains("task=\"gt.gt_long.linger\"")
-                                    && e.text().contains("status=\"failed\"")
-                                    && e.text().contains("could not be resumed after the restart")
-                                    && e.text().contains("bad_argument")),
-                    "she was not told under the task's name: " + GameTestKit.events(second));
-            Companions.dismiss(server, second);
-        });
-    }
-
-    /**
-     * 身体刚进世界、调度器还没 tick 过的那一刻派下的长活(调用唤醒休眠的她就是这样)不是重启前留下的:它照常跑、
-     * 照常落盘,不被当成旧活再跑后失败,也没有一条假的"没接回来"。重启前留下的那件被它顶替,她收到一条
-     * task_finished 说明。重启用"休眠 + 把重启前落盘的那条记录放回去 + 复活"来演。
-     */
-    @GameTest(template = "floor16", timeoutTicks = 200, batch = "numen_tasks")
-    public static void a_task_dispatched_before_the_first_tick_is_not_taken_for_a_left_over(GameTestHelper helper) {
-        ServerLevel level = helper.getLevel();
-        var server = level.getServer();
-        BlockPos at = helper.absolutePos(new BlockPos(2, 2, 2));
-        NumenPlayer first = Bodies.summon(server, UUID.randomUUID(), "gametest_woken", level,
-                new Vec3(at.getX() + 0.5, at.getY(), at.getZ() + 0.5));
-        UUID uuid = first.getUUID();
-        ToolRun before = lua(first, "gt.gt_long.linger(1000)");
-        CompanionRegistry registry = CompanionRegistry.get(server);
-        CompanionRegistry.Entry recorded = registry.find(uuid);
-        Companions.dormant(server, first);
-        registry.put(uuid, registry.find(uuid).doing(recorded.taskName(), recorded.taskLua()));
-        GameTestKit.takeEvents(first);   // 先清掉第一次派活留下的
-        NumenPlayer second = Bodies.respawn(server, uuid);
-        helper.assertTrue(second != null, "the body was not rebuilt");
-        ToolRun woken = lua(second, "gt.gt_long.linger(900)");
-
-        succeedWhen(helper, () -> {
-            helper.assertTrue(before.task() != null, "the first dispatch failed: " + before.reply());
-            helper.assertTrue(woken.task() != null, "the new dispatch was refused: " + woken.reply());
-            helper.assertTrue(CompanionTickDispatcher.currentTaskFor(uuid) == woken.task(),
-                    "the new task is not the one running: " + CompanionTickDispatcher.currentTaskFor(uuid));
-            helper.assertTrue(registry.find(uuid).taskLua().equals("gt.gt_long.linger(900)"),
-                    "the new task is not on record: " + registry.find(uuid).taskLua());
-            var entries = GameTestKit.events(second);
-            helper.assertTrue(entries.stream().noneMatch(e -> e.text().contains("could not be resumed")),
-                    "a task was reported as not taken back: " + entries);
-            helper.assertTrue(entries.stream().anyMatch(e -> e.type().equals("task_finished")
-                            && e.text().contains("task=\"gt.gt_long.linger\"")
-                            && e.text().contains("status=\"stopped\"")
-                            && e.text().contains("a newer one replaced it")),
-                    "she was not told the left-over task was superseded: " + entries);
-            Companions.dismiss(server, second);
-        });
     }
 
     // ---- 一轮里的几条调用:一件做完才派下一件;下一轮派的替换正在做的 ----

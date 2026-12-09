@@ -7,7 +7,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * 一次调用写成脚本里的那一行:失败的 {@code hint}(能照抄的下一步)、征询里点名这次调用、重启后再跑的那一行都经这里,值经同一套值转换
+ * 一次调用写成脚本里的那一行:失败的 {@code hint}(能照抄的下一步)、征询里点名这次调用都经这里,值经同一套值转换
  * ({@link LuaCodecs})写成字面量,不手拼字符串。
  *
  * <pre>{@code

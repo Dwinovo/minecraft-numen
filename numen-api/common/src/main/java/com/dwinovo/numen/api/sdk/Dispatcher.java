@@ -117,7 +117,7 @@ public final class Dispatcher {
         if (values == null) {
             return;
         }
-        run(fn, () -> fn.invoke(new ClientCall(companion, context, fn, values), values), null, null, null, reply);
+        run(fn, () -> fn.invoke(new ClientCall(companion, context, fn, values), values), null, null, reply);
     }
 
     /**
@@ -139,7 +139,7 @@ public final class Dispatcher {
         if (values == null) {
             return;
         }
-        run(fn, () -> fn.invoke(new ServerCall(her, companion, fn, values, callId), values), her, values, callId, reply);
+        run(fn, () -> fn.invoke(new ServerCall(her, companion, fn, values, callId), values), her, callId, reply);
     }
 
     /** 这次调用写成脚本里的那一行:失败的下一步是同一行再来一次。 */
@@ -174,8 +174,7 @@ public final class Dispatcher {
         Object run();
     }
 
-    private static void run(ApiFunction fn, Body body, NumenPlayer her, FnArgs args, String callId,
-                            Consumer<String> reply) {
+    private static void run(ApiFunction fn, Body body, NumenPlayer her, String callId, Consumer<String> reply) {
         Object result;
         try {
             result = body.run();
@@ -198,22 +197,21 @@ public final class Dispatcher {
                 pending.whenDone(v -> reply.accept(withStderr(value(fn, v), pending.stderr()).toString()),
                         failed -> reply.accept(error(failed).toString()));
             }
-            case JOB -> accept(fn, (Job<?>) result, her, args, reply);
+            case JOB -> accept(fn, (Job<?>) result, her, reply);
         }
     }
 
     /**
-     * 受理一件占身体的活:准备过了才受理、才顶掉手上那件,回它的编号;准备不过当场失败。重启后再跑的是这次调用写成的那一行 Lua。
+     * 受理一件占身体的活:准备过了才受理、才顶掉手上那件,回它的编号;准备不过当场失败。
      */
-    private static void accept(ApiFunction fn, Job<?> job, NumenPlayer her, FnArgs args, Consumer<String> reply) {
+    private static void accept(ApiFunction fn, Job<?> job, NumenPlayer her, Consumer<String> reply) {
         TaskRecord<?> record = job.record();
         if (record == null) {
             reply.accept(value(fn, job.done()).toString());
             return;
         }
         record.calledAs(fn);
-        String replay = Call.of(fn, args);
-        TaskDispatch.setTask(her, record, replay, refused -> reply.accept(failure(refused).toString()),
+        TaskDispatch.setTask(her, record, refused -> reply.accept(failure(refused).toString()),
                 () -> reply.accept(ApiReply.job(record.publicId()).toString()));
     }
 
