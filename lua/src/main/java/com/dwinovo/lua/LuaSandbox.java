@@ -216,6 +216,54 @@ public final class LuaSandbox {
         LuaString.s_metatable = STRING_META.lock();
     }
 
+    /**
+     * 宿主交给脚本的每一串(列表)共用的元表:读一个表里没有的、不是整数的键(下标以外的字段名)是错而不是 nil。列表只有下标;
+     * 在列表上读 {@code .count} 几乎总是把一串当成了一个值,读成 nil 会让脚本带着错的结论往下走。整数键(越界得 nil)、{@code #}、
+     * {@code ipairs}、{@code pairs}、脚本自己写进去的键都照常;一条记录(Block、Entity)是另一种表,不挂它。全 JVM 一份、锁住。
+     */
+    private static final ReadOnlyTable LIST_META = new ReadOnlyTable("the list metatable");
+
+    static {
+        LIST_META.rawset(LuaValue.INDEX, new VarArgFunction() {
+            @Override
+            public Varargs invoke(Varargs in) {
+                LuaValue key = in.arg(2);
+                if (key.isnumber() && key.todouble() == Math.rint(key.todouble())) {
+                    return LuaValue.NIL;
+                }
+                throw new LuaError(noField(in.arg1(), key));
+            }
+        });
+        LIST_META.lock();
+    }
+
+    /** 一串被当成一条记录读时说的话:它是几项的一串、怎么读它、各项有哪些字段(取第一项)。 */
+    private static String noField(LuaValue list, LuaValue key) {
+        int n = list.rawlen();
+        StringBuilder text = new StringBuilder("this is a list of ").append(n).append(n == 1 ? " item" : " items")
+                .append(" (use #list, list[1], ipairs(list)); it has no field '").append(key.tojstring()).append("'");
+        LuaValue first = list.rawget(1);
+        if (first.istable()) {
+            Set<String> fields = new TreeSet<>();
+            for (Varargs kv = first.next(LuaValue.NIL); !kv.arg1().isnil(); kv = first.next(kv.arg1())) {
+                if (kv.arg1().isstring()) {
+                    fields.add(kv.arg1().tojstring());
+                }
+            }
+            if (!fields.isEmpty()) {
+                text.append(". Each item has: ").append(String.join(", ", fields));
+            }
+        }
+        return text.toString();
+    }
+
+    /** 宿主的一串换成的 Lua 表(项由调用方从 1 起填):挂上 {@link #LIST_META}。 */
+    private static LuaTable newList(int size) {
+        LuaTable t = new LuaTable(size, 0);
+        t.setmetatable(LIST_META);
+        return t;
+    }
+
     static {
         Globals g = standardGlobals();
         Set<String> names = new TreeSet<>();
@@ -960,7 +1008,7 @@ public final class LuaSandbox {
                 return value;
             }
             if (o instanceof List<?> list) {
-                LuaTable t = new LuaTable(list.size(), 0);
+                LuaTable t = newList(list.size());
                 for (int i = 0; i < list.size(); i++) {
                     t.rawset(i + 1, lua(list.get(i)));
                 }
@@ -1203,7 +1251,7 @@ public final class LuaSandbox {
             return LuaValue.valueOf(s);
         }
         if (o instanceof List<?> list) {
-            LuaTable t = new LuaTable(list.size(), 0);
+            LuaTable t = newList(list.size());
             for (int i = 0; i < list.size(); i++) {
                 t.rawset(i + 1, toLua(list.get(i)));
             }

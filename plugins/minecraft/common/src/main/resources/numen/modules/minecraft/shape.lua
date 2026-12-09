@@ -197,7 +197,7 @@ end
 -- the cells of other by position: Cells, a list, or one Pos or Block
 local function positions(other)
   local set = {}
-  if other.x or other.pos then
+  if rawget(other, "x") ~= nil or rawget(other, "pos") ~= nil then
     set[key(where(other))] = true
   else
     for _, c in ipairs(other) do

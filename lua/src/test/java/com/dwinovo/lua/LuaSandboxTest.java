@@ -683,6 +683,59 @@ class LuaSandboxTest {
         assertTrue(o.finished(), String.valueOf(o));
     }
 
+    /**
+     * 宿主交来的每一串(顶层的、嵌在记录里的)读下标以外的字段是错:说明它是几项的一串、怎么读、各项有哪些字段;整数键、{@code #}、
+     * {@code ipairs}、{@code pairs}、脚本自己写进去的键照常;记录(带名字的表)读不存在的字段还是 nil;串交回宿主时原样换回。
+     */
+    @Test
+    void aListFromTheHostRefusesNamedFieldsButKeepsItsItems() throws InterruptedException {
+        AtomicReference<List<Object>> got = new AtomicReference<>();
+        LuaSandbox sandbox = LuaSandbox.builder(ROOMY)
+                .function("scan", "blocks", args -> List.of(Map.of("name", "iron_ore", "pos", Map.of("x", 1L)),
+                        Map.of("name", "iron_ore", "pos", Map.of("x", 2L))))
+                .function("scan", "nested", args -> Map.of("rows", List.of(List.of(7L, 8L))))
+                .function("scan", "none", args -> List.of())
+                .function("scan", "echo", args -> {
+                    got.set(args);
+                    return null;
+                })
+                .print(printed::add).build();
+        LuaSandbox.Outcome o = run(sandbox, """
+                local found = scan.blocks()
+                local ok, err = pcall(function() return found.count end)
+                print(ok, err)
+                print(#found, found[1].name, found[3], found[0], found[2.0].pos.x)
+                local n = 0
+                for _, b in ipairs(found) do n = n + 1 end
+                for _ in pairs(found) do n = n + 1 end
+                print(n, found[1].count, rawget(found, "count"))
+                found.mine = "kept"
+                print(found.mine)
+                table.insert(found, {name = "x"})
+                print(#found, table.concat({"a", "b"}, ","))
+                local ok2, err2 = pcall(function() return scan.nested().rows[1].x end)
+                print(ok2, err2)
+                print(pcall(function() return scan.none().first end))
+                print(pcall(function() return scan.nested().rows.n end))
+                scan.echo(scan.blocks(), scan.nested())
+                """);
+        assertTrue(o.finished(), String.valueOf(o));
+        assertEquals("false	t:2: this is a list of 2 items (use #list, list[1], ipairs(list)); it has no field "
+                + "'count'. Each item has: name, pos", printed.get(0));
+        assertEquals("2	iron_ore	nil	nil	2", printed.get(1));
+        assertEquals("4	nil	nil", printed.get(2));
+        assertEquals("kept", printed.get(3));
+        assertEquals("3	a,b", printed.get(4));
+        assertTrue(printed.get(5).startsWith("false	t:") && printed.get(5).contains(
+                "this is a list of 2 items (use #list, list[1], ipairs(list)); it has no field 'x'"), printed.get(5));
+        assertEquals("false	t:15: this is a list of 0 items (use #list, list[1], ipairs(list)); it has no field "
+                + "'first'", printed.get(6));
+        assertTrue(printed.get(7).contains("this is a list of 1 item (use #list"), printed.get(7));
+        assertEquals(List.of(Map.of("name", "iron_ore", "pos", Map.of("x", 1L)),
+                Map.of("name", "iron_ore", "pos", Map.of("x", 2L))), got.get().get(0));
+        assertEquals(Map.of("rows", List.of(List.of(7L, 8L))), got.get().get(1));
+    }
+
     /** 中文的字符串字面量原样进出:print 的、error 的一句话、错误值表里的、return 的,都不截成乱码。 */
     @Test
     void chineseStringLiteralsComeOutWhole() throws InterruptedException {
