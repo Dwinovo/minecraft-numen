@@ -33,11 +33,11 @@ public interface ToolAnchor {
     java.util.concurrent.CompletableFuture<com.dwinovo.numen.api.contact.Reply> sendMessage(String to, String message, boolean everyone);
 
     /**
-     * 留下一张工具刚拍的图,返回写进工具结果信封的引用({@link com.dwinovo.numen.api.agent.llm.ToolOutcome#success(String, java.util.List)}):
-     * 这是"工具结果里的图"唯一的入口。图先起一个编号、经座位存进服务端的图片表,服务端答复存好了才完成(存不下以失败收场),
-     * 之后发请求时按编号从她手边的图取。
+     * 留下一张工具要交给模型的图,返回写进工具结果信封的那一份({@link com.dwinovo.numen.api.agent.llm.ToolOutcome#success(String, java.util.List)}):
+     * 这是"工具结果里的图"唯一的入口。图先过收图的门({@link com.dwinovo.numen.api.agent.llm.PictureGate}:超线的缩到线内,读不成图的不收),
+     * 再起一个编号、经座位存进服务端的图片表,服务端答复存好了才完成(门不收、存不下都以失败收场),之后发请求时按编号从她手边的图取。
      */
-    java.util.concurrent.CompletableFuture<com.dwinovo.numen.api.agent.llm.PictureRef> keepPicture(
+    java.util.concurrent.CompletableFuture<com.dwinovo.numen.api.agent.llm.KeptPicture> keepPicture(
             com.dwinovo.numen.api.agent.provider.Picture picture);
 
     /**

@@ -139,15 +139,29 @@ class LoopHostTest {
 
         @Override
         public void invoke(com.dwinovo.numen.api.agent.tool.ToolCall call) {
-            call.ctx().keepPicture(SHOT).whenComplete((ref, failed) -> call.complete(failed != null
+            call.ctx().keepPicture(FILM.get()).whenComplete((kept, failed) -> call.complete(failed != null
                     ? com.dwinovo.numen.api.agent.llm.ToolOutcome.failure(failed.toString())
-                    : com.dwinovo.numen.api.agent.llm.ToolOutcome.success("shot", List.of(ref))));
+                    : com.dwinovo.numen.api.agent.llm.ToolOutcome.success("shot", List.of(kept))));
         }
     }
 
-    /** {@link Camera} 拍到的图。 */
-    private static final com.dwinovo.numen.api.agent.provider.Picture SHOT =
-            new com.dwinovo.numen.api.agent.provider.Picture("image/jpeg", new byte[] {9, 8, 7, (byte) 200});
+    /** 一张这么大的 JPEG。 */
+    private static com.dwinovo.numen.api.agent.provider.Picture jpeg(int width, int height) {
+        java.io.ByteArrayOutputStream bytes = new java.io.ByteArrayOutputStream();
+        try {
+            javax.imageio.ImageIO.write(new java.awt.image.BufferedImage(width, height, java.awt.image.BufferedImage.TYPE_INT_RGB),
+                    "jpeg", bytes);
+        } catch (java.io.IOException e) {
+            throw new java.io.UncheckedIOException(e);
+        }
+        return new com.dwinovo.numen.api.agent.provider.Picture("image/jpeg", bytes.toByteArray());
+    }
+
+    /** {@link Camera} 平常拍到的图。 */
+    private static final com.dwinovo.numen.api.agent.provider.Picture SHOT = jpeg(16, 10);
+    /** {@link Camera} 这一次拍到的图;用例要她拍别的就换掉它。 */
+    private static final java.util.concurrent.atomic.AtomicReference<com.dwinovo.numen.api.agent.provider.Picture> FILM =
+            new java.util.concurrent.atomic.AtomicReference<>(SHOT);
 
     private static final ToolBook SCRIPT_ONLY = new ToolBook() {
         private final NumenTool script = new ScriptTool();
@@ -183,6 +197,7 @@ class LoopHostTest {
 
     @BeforeEach
     void seat() throws Exception {
+        FILM.set(SHOT);
         world = new StubSeatWorld().createdBy(HER, OWNER);
         seats = new Seats(world, THREADS);
         pipe = SeatPipe.connect(seats, OWNER, clientMain::add, THREADS);
@@ -259,8 +274,8 @@ class LoopHostTest {
         assertEquals(picture, request.pictures().get("p1"));
     }
 
-    @Test
-    void aPictureAToolKeepsIsInHerHandAndOnTheServerAndItsReferenceIsInTheResult() throws Exception {
+    /** 她用 {@link Camera} 拍一张,交回那条工具结果。 */
+    private String shoot() throws Exception {
         model.endpoint = new LlmEndpoint("p", "https://example.test", java.util.Map.of(), "k", "",
                 new com.dwinovo.numen.api.agent.provider.ModelSpec("m",
                         com.dwinovo.numen.api.agent.catalog.ThinkingTable.AUTO_ONLY, true, true), 64_000,
@@ -271,9 +286,15 @@ class LoopHostTest {
         host.submitPrompt("拍一张");
         until("the model saw the result", () -> model.asked.size() == 2);
 
-        String result = model.asked.get(1).messages().stream()
+        return model.asked.get(1).messages().stream()
                 .filter(m -> m instanceof com.dwinovo.numen.api.agent.llm.ConvoState.Msg.Tool)
                 .map(m -> ((com.dwinovo.numen.api.agent.llm.ConvoState.Msg.Tool) m).content()).findFirst().orElse("");
+    }
+
+    @Test
+    void aPictureAToolKeepsIsInHerHandAndOnTheServerAndItsReferenceIsInTheResult() throws Exception {
+        String result = shoot();
+
         var refs = com.dwinovo.numen.api.agent.llm.ToolOutcome.pictures(result);
         assertEquals(1, refs.size(), result);
         assertEquals("image/jpeg", refs.getFirst().mediaType());
@@ -281,6 +302,25 @@ class LoopHostTest {
         var stored = world.read(reads -> HerRecord.picture(reads, HER, refs.getFirst().id())).orElseThrow();
         assertArrayEquals(SHOT.data(), stored.data());
         assertEquals(world.conversation(HER).toString(), stored.session(), "stored into the conversation she is writing");
+        assertEquals("shot", com.dwinovo.numen.api.agent.llm.ToolOutcome.modelText(result), "within the limits: nothing to add");
+    }
+
+    @Test
+    void aPictureOverTheLimitIsShrunkAtTheDoorBeforeItIsKeptAndTheResultSaysSo() throws Exception {
+        FILM.set(jpeg(com.dwinovo.numen.api.agent.llm.PictureGate.MAX_EDGE + 400, 120));
+
+        String result = shoot();
+
+        var refs = com.dwinovo.numen.api.agent.llm.ToolOutcome.pictures(result);
+        assertEquals(1, refs.size(), result);
+        byte[] stored = world.read(reads -> HerRecord.picture(reads, HER, refs.getFirst().id())).orElseThrow().data();
+        java.awt.image.BufferedImage sent = javax.imageio.ImageIO.read(new java.io.ByteArrayInputStream(stored));
+        assertEquals(com.dwinovo.numen.api.agent.llm.PictureGate.MAX_EDGE, sent.getWidth());
+        assertEquals(100, sent.getHeight());
+        assertArrayEquals(stored, host.pictures().get(refs.getFirst().id()).data(), "what she sends is what was stored");
+        assertEquals(refs.getFirst().mediaType(), host.pictures().get(refs.getFirst().id()).mediaType());
+        assertEquals("shot\n[Picture: original 2400x120, shown at 2000x100.]",
+                com.dwinovo.numen.api.agent.llm.ToolOutcome.modelText(result));
     }
 
     @Test

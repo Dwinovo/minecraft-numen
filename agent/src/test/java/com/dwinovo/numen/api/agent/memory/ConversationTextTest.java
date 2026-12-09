@@ -1,6 +1,7 @@
 package com.dwinovo.numen.api.agent.memory;
 
 import com.dwinovo.numen.api.agent.llm.ConvoState;
+import com.dwinovo.numen.api.agent.llm.KeptPicture;
 import com.dwinovo.numen.api.agent.llm.PictureRef;
 import com.dwinovo.numen.api.agent.llm.ToolOutcome;
 import org.junit.jupiter.api.Test;
@@ -14,8 +15,9 @@ class ConversationTextTest {
 
     @Test
     void aPictureIsOneSentenceInTheMaterial() {
-        String one = ToolOutcome.success("saw a tree", List.of(new PictureRef("a", "image/png")));
-        String two = ToolOutcome.success("saw two", List.of(new PictureRef("a", "image/png"), new PictureRef("b", "image/png")));
+        String one = ToolOutcome.success("saw a tree", List.of(new KeptPicture(new PictureRef("a", "image/png"), "")));
+        String two = ToolOutcome.success("saw two", List.of(new KeptPicture(new PictureRef("a", "image/png"), ""),
+                new KeptPicture(new PictureRef("b", "image/png"), "")));
         assertEquals("[Tool result]: saw a tree\n(1 picture attached)\n\n[Tool result]: saw two\n(2 pictures attached)",
                 ConversationText.of(List.of(new ConvoState.Msg.Tool("c1", one), new ConvoState.Msg.Tool("c2", two))));
     }

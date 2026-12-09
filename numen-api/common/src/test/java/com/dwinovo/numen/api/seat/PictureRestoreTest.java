@@ -5,6 +5,7 @@ import com.dwinovo.numen.api.agent.http.CancelToken;
 import com.dwinovo.numen.api.agent.inbox.EventQueue;
 import com.dwinovo.numen.api.agent.llm.ConvoState;
 import com.dwinovo.numen.api.agent.llm.LlmEndpoint;
+import com.dwinovo.numen.api.agent.llm.KeptPicture;
 import com.dwinovo.numen.api.agent.llm.PictureRef;
 import com.dwinovo.numen.api.agent.llm.Rows;
 import com.dwinovo.numen.api.agent.llm.ToolOutcome;
@@ -136,7 +137,8 @@ class PictureRestoreTest {
         rows.addAll(writer.write(new ConvoState.Msg.User("<query>look</query>")));
         rows.addAll(writer.write(new ConvoState.Msg.Assistant(new AssistantTurn("",
                 List.of(new LlmToolCall("c1", "Camera", "{}")), null))));
-        rows.addAll(writer.write(new ConvoState.Msg.Tool("c1", ToolOutcome.success("shot", refs))));
+        rows.addAll(writer.write(new ConvoState.Msg.Tool("c1", ToolOutcome.success("shot",
+                refs.stream().map(ref -> new KeptPicture(ref, "")).toList()))));
         return rows;
     }
 

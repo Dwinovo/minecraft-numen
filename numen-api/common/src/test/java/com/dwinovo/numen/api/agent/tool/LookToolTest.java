@@ -1,5 +1,6 @@
 package com.dwinovo.numen.api.agent.tool;
 
+import com.dwinovo.numen.api.agent.llm.KeptPicture;
 import com.dwinovo.numen.api.agent.llm.PictureRef;
 import com.dwinovo.numen.api.agent.llm.ToolOutcome;
 import com.dwinovo.numen.api.agent.provider.Picture;
@@ -37,7 +38,8 @@ class LookToolTest {
         final List<Picture> kept = new ArrayList<>();
         CompletableFuture<SceneReply> sceneReply = CompletableFuture.completedFuture(new SceneReply.Delivered("the-scene"));
         CompletableFuture<Shot> shot = CompletableFuture.completedFuture(SHOT);
-        CompletableFuture<PictureRef> kept1 = CompletableFuture.completedFuture(new PictureRef("pic-1", "image/jpeg"));
+        CompletableFuture<KeptPicture> kept1 = CompletableFuture.completedFuture(
+                new KeptPicture(new PictureRef("pic-1", "image/jpeg"), ""));
         final AtomicReference<String> result = new AtomicReference<>();
 
         /** 只有 {@code scene} 与 {@code keepPicture} 在这里用得上,别的一碰就错。 */

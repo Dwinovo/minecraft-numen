@@ -191,7 +191,7 @@ class CompactSplitTest {
     void aPictureCostsAFixedAmountNotItsBytesAndOnlyForAModelThatSeesIt() {
         ConvoState.Msg plain = new ConvoState.Msg.Tool("c", ToolOutcome.success("saw"));
         ConvoState.Msg withTwo = new ConvoState.Msg.Tool("c", ToolOutcome.success("saw",
-                List.of(new PictureRef("a", "image/png"), new PictureRef("b", "image/png"))));
+                List.of(new KeptPicture(new PictureRef("a", "image/png"), ""), new KeptPicture(new PictureRef("b", "image/png"), ""))));
 
         assertEquals(CompactSplit.estimateTokens(plain, endpointTaking(true)) + 2 * CompactSplit.PICTURE_TOKENS,
                 CompactSplit.estimateTokens(withTwo, endpointTaking(true)));

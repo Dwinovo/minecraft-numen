@@ -42,7 +42,7 @@ class WireHistoryTest {
     }
 
     private static ConvoState.Msg withPicture(String id, String text) {
-        return new ConvoState.Msg.Tool(id, ToolOutcome.success(text, List.of(new PictureRef("p1", "image/png"))));
+        return new ConvoState.Msg.Tool(id, ToolOutcome.success(text, List.of(new KeptPicture(new PictureRef("p1", "image/png"), ""))));
     }
 
     private static List<JsonObject> wire(Api api, boolean images, Pictures pictures, ConvoState.Msg... history) {

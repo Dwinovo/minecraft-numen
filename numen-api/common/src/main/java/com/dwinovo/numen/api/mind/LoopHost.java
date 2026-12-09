@@ -9,7 +9,9 @@ import com.dwinovo.numen.api.agent.inbox.EventQueue;
 import com.dwinovo.numen.api.agent.inbox.EventTypes;
 import com.dwinovo.numen.api.agent.inbox.ExternalWait;
 import com.dwinovo.numen.api.agent.llm.ConvoState;
+import com.dwinovo.numen.api.agent.llm.KeptPicture;
 import com.dwinovo.numen.api.agent.llm.LlmEndpoint;
+import com.dwinovo.numen.api.agent.llm.PictureGate;
 import com.dwinovo.numen.api.agent.llm.PictureRef;
 import com.dwinovo.numen.api.agent.llm.ToolOutcome;
 import com.dwinovo.numen.api.agent.llm.RowJournal;
@@ -125,6 +127,8 @@ public final class LoopHost implements ClientContext {
                         String version) {}
 
     private static final String STATS = "stats.json";
+    /** 图过收图的门在这上面做:超线的图要解码再编码,几百毫秒,不占叫的那个线程。 */
+    private static final Executor PICTURE_THREADS = java.util.concurrent.Executors.newVirtualThreadPerTaskExecutor();
 
     private final Parts parts;
     private final UUID companion;
@@ -282,11 +286,18 @@ public final class LoopHost implements ClientContext {
             }
 
             @Override
-            public CompletableFuture<PictureRef> keepPicture(Picture picture) {
-                String id = UUID.randomUUID().toString();
-                return parts.seat().putPicture(companion, id, picture).thenApply(stored -> {
-                    pictures.put(id, picture);
-                    return new PictureRef(id, picture.mediaType());
+            public CompletableFuture<KeptPicture> keepPicture(Picture picture) {
+                return CompletableFuture.supplyAsync(() -> PictureGate.admit(picture), PICTURE_THREADS).thenCompose(admission -> {
+                    if (admission instanceof PictureGate.Admission.Refused refused) {
+                        return CompletableFuture.failedFuture(new IllegalArgumentException(refused.why()));
+                    }
+                    PictureGate.Admission.Admitted admitted = (PictureGate.Admission.Admitted) admission;
+                    Picture kept = admitted.picture();
+                    String id = UUID.randomUUID().toString();
+                    return parts.seat().putPicture(companion, id, kept).thenApply(stored -> {
+                        pictures.put(id, kept);
+                        return new KeptPicture(new PictureRef(id, kept.mediaType()), admitted.note());
+                    });
                 });
             }
 

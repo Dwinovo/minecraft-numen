@@ -1,6 +1,7 @@
 package com.dwinovo.numen.api.mcp.server;
 
 import com.dwinovo.numen.api.agent.inbox.ExternalWait;
+import com.dwinovo.numen.api.agent.llm.KeptPicture;
 import com.dwinovo.numen.api.agent.llm.PictureRef;
 import com.dwinovo.numen.api.agent.llm.Pictures;
 import com.dwinovo.numen.api.agent.llm.ToolOutcome;
@@ -241,7 +242,7 @@ class ExternalHostTest {
 
     @Test
     void aReceiptWhosePicturesAreOnHandCarriesThemAsMcpImagesAfterTheText() throws Exception {
-        hands.result = ToolOutcome.success("saw a tree", List.of(new PictureRef("p1", "image/png")));
+        hands.result = ToolOutcome.success("saw a tree", List.of(new KeptPicture(new PictureRef("p1", "image/png"), "")));
         hands.pictures = id -> id.equals("p1") ? new Picture("image/png", new byte[] {1, 2, 3}) : null;
 
         McpHost.Result result = host.call(BRAIN, "Lua", args("companion", "alice").toString(), 5, McpHost.Progress.NONE);
@@ -252,7 +253,7 @@ class ExternalHostTest {
 
     @Test
     void aPictureWhoseBytesAreNotOnHandIsLeftOutAndTheTextIsUnchanged() throws Exception {
-        hands.result = ToolOutcome.success("saw a tree", List.of(new PictureRef("gone", "image/png")));
+        hands.result = ToolOutcome.success("saw a tree", List.of(new KeptPicture(new PictureRef("gone", "image/png"), "")));
 
         McpHost.Result result = host.call(BRAIN, "Lua", args("companion", "alice").toString(), 5, McpHost.Progress.NONE);
 

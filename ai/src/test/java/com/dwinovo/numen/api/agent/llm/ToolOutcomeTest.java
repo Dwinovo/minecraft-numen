@@ -65,12 +65,22 @@ class ToolOutcomeTest {
     @Test
     void anEnvelopeWithPicturesWritesThemAsReferencesAndReadsThemBackInOrder() {
         List<PictureRef> refs = List.of(new PictureRef("a1", "image/png"), new PictureRef("b2", "image/webp"));
-        String result = ToolOutcome.success("saw a tree", refs);
+        String result = ToolOutcome.success("saw a tree", refs.stream().map(ref -> new KeptPicture(ref, "")).toList());
         assertEquals("{\"success\":true,\"message\":\"saw a tree\",\"pictures\":"
                 + "[{\"id\":\"a1\",\"media\":\"image/png\"},{\"id\":\"b2\",\"media\":\"image/webp\"}]}", result);
         assertEquals(refs, ToolOutcome.pictures(result));
         assertEquals("saw a tree", ToolOutcome.modelText(result));
         assertFalse(ToolOutcome.failed(result));
+    }
+
+    @Test
+    void aPictureShrunkAtTheGateAddsItsNoteAsALineOfTheMessage() {
+        String result = ToolOutcome.success("saw a tree", List.of(
+                new KeptPicture(new PictureRef("a1", "image/jpeg"), "[Picture: original 2400x120, shown at 2000x100.]"),
+                new KeptPicture(new PictureRef("b2", "image/jpeg"), "")));
+
+        assertEquals("saw a tree\n[Picture: original 2400x120, shown at 2000x100.]", ToolOutcome.modelText(result));
+        assertEquals(List.of(new PictureRef("a1", "image/jpeg"), new PictureRef("b2", "image/jpeg")), ToolOutcome.pictures(result));
     }
 
     @Test

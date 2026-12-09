@@ -73,7 +73,7 @@ class MemoryToolTest {
             }
 
             @Override
-            public java.util.concurrent.CompletableFuture<com.dwinovo.numen.api.agent.llm.PictureRef> keepPicture(
+            public java.util.concurrent.CompletableFuture<com.dwinovo.numen.api.agent.llm.KeptPicture> keepPicture(
                     com.dwinovo.numen.api.agent.provider.Picture picture) {
                 throw new UnsupportedOperationException();
             }

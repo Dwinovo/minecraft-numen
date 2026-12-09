@@ -36,20 +36,25 @@ public final class ToolOutcome {
 
     /**
      * 一条带图的成功结果 {@code {"success":true,"message":…,"pictures":[{"id":…,"media":…}]}}:信封里只有图的引用,字节不在里面。
+     * 过门时被缩过的图各带一句说明({@link KeptPicture#note}),一句一行接在 {@code message} 后面。
      * 没有图时不写 {@code pictures} 字段,与 {@link #success(String)} 逐字节相同。
      */
-    public static String success(String message, List<PictureRef> pictures) {
+    public static String success(String message, List<KeptPicture> pictures) {
+        StringBuilder text = new StringBuilder(message);
+        JsonArray refs = new JsonArray();
+        for (KeptPicture kept : pictures) {
+            if (!kept.note().isEmpty()) {
+                text.append('\n').append(kept.note());
+            }
+            JsonObject o = new JsonObject();
+            o.addProperty("id", kept.ref().id());
+            o.addProperty("media", kept.ref().mediaType());
+            refs.add(o);
+        }
         JsonObject result = new JsonObject();
         result.addProperty("success", true);
-        result.addProperty("message", message);
-        if (!pictures.isEmpty()) {
-            JsonArray refs = new JsonArray();
-            for (PictureRef ref : pictures) {
-                JsonObject o = new JsonObject();
-                o.addProperty("id", ref.id());
-                o.addProperty("media", ref.mediaType());
-                refs.add(o);
-            }
+        result.addProperty("message", text.toString());
+        if (!refs.isEmpty()) {
             result.add("pictures", refs);
         }
         return result.toString();

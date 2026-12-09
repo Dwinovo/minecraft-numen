@@ -120,11 +120,11 @@ public final class LookTool implements NumenTool {
                 fail(call, "the picture could not be drawn: ", drawFailed);
                 return;
             }
-            call.ctx().keepPicture(new Picture("image/jpeg", shot.jpeg())).whenComplete((ref, keepFailed) -> {
+            call.ctx().keepPicture(new Picture("image/jpeg", shot.jpeg())).whenComplete((kept, keepFailed) -> {
                 if (keepFailed != null) {
                     fail(call, "the picture could not be stored: ", keepFailed);
                 } else {
-                    call.complete(ToolOutcome.success(LookReceipt.of(request, shot), List.of(ref)));
+                    call.complete(ToolOutcome.success(LookReceipt.of(request, shot), List.of(kept)));
                 }
             });
         });
