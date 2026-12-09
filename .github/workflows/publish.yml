@@ -4,8 +4,12 @@ name: Publish
 #   gh workflow run publish.yml --ref 1.20.1 -f channel=beta
 #
 # 发什么全由那条分支自己说了算,这里不做任何探测:
-#   版本号  gradle.properties 的 version——游戏里显示的也是它
+#   版本号  gradle.properties 的 version
 #   loader  ./gradlew releaseJars 产出的 build/release/<loader>/,一个 loader 一个 jar
+#
+# 发布版本号 = 版本号加渠道:正式版就是版本号(0.1.5),预发布是 <版本号>-<渠道>(0.1.5-beta、0.1.5-alpha)。
+# 它只在 build 的 facts 那一步拼一次,用 -Pversion 交给 Gradle:jar 名、maven 版本、游戏里显示的版本都是它,
+# 各平台上的名字也用它(docs/adr/release/0001)。同一个版本号在每个渠道各能发一次。
 #
 # 一次运行把开发者和玩家两头发完:
 #   build    构建一次 → 制品推 numen-maven → 打 tag v<版本>-<MC>[-<渠道>],把这个版本钉在这个提交上
@@ -14,7 +18,7 @@ name: Publish
 # 三段用的是同一次构建的产物:maven 里的 jar 与玩家下到的 jar 是同一份字节。
 #
 # 中途失败了,在这次运行的页面点 "Re-run failed jobs"——只重跑失败的那几路,发出去的不会重发。
-# 别重新点 Run workflow:tag 已经打上,会被当成"这个版本发过了"拒掉。
+# 别重新点 Run workflow:tag 已经打上,会被当成"这个版本在这个渠道发过了"拒掉。
 on:
   workflow_dispatch:
     inputs:
@@ -37,7 +41,7 @@ jobs:
   build:
     runs-on: ubuntu-latest
     outputs:
-      version: ${{ steps.facts.outputs.version }}
+      release: ${{ steps.facts.outputs.release }}
       mc: ${{ steps.facts.outputs.mc }}
       tag: ${{ steps.facts.outputs.tag }}
       loaders: ${{ steps.jars.outputs.loaders }}
@@ -62,17 +66,20 @@ jobs:
             echo "::error::发版要在 MC 版本分支上跑:这里是 $GITHUB_REF,本分支的 minecraft_version 是 $mc"
             exit 1
           fi
-          # 一个版本号在一个 MC 上只发一次,不分渠道——maven 坐标里没有渠道,
-          # 再发一次就是同一个坐标换一份字节。
-          released="$(git tag -l "v${version}-${mc}" "v${version}-${mc}-*")"
-          if [ -n "$released" ]; then
-            echo "::error::${version} 已经在 MC ${mc} 上发过(${released})。发新版先改 gradle.properties 的 version;上次中途失败的话,去那次运行点 Re-run failed jobs"
+          # 发布版本号与 tag:渠道只在这里拼进去,后面都用这两个值。
+          release="$version"
+          tag="v${version}-${mc}"
+          if [ "$CHANNEL" != release ]; then
+            release="${version}-${CHANNEL}"
+            tag="${tag}-${CHANNEL}"
+          fi
+          # 一个版本号在一个 MC 上每个渠道只发一次:发布版本号就是 maven 的版本,再发一次是同一个坐标换一份字节。
+          if [ -n "$(git tag -l "$tag")" ]; then
+            echo "::error::${release} 已经在 MC ${mc} 上发过(${tag})。换一个渠道,或者先改 gradle.properties 的 version;上次中途失败的话,去那次运行点 Re-run failed jobs"
             exit 1
           fi
-          tag="v${version}-${mc}"
-          [ "$CHANNEL" = release ] || tag="${tag}-${CHANNEL}"
           {
-            echo "version=$version"
+            echo "release=$release"
             echo "mc=$mc"
             echo "tag=$tag"
             echo "java=$(prop java_version)"
@@ -115,9 +122,9 @@ jobs:
           path: maven-repo
 
       # 一次构建出两份东西:给玩家的 build/release/<loader>/,给开发者的 maven 制品
-      # (先落进 checkout 出来的 numen-maven,推送在后面)。
+      # (先落进 checkout 出来的 numen-maven,推送在后面)。-Pversion 把全树的版本换成发布版本号。
       - name: Build release jars and maven artifacts
-        run: ./gradlew releaseJars publishAll -Plocal_maven_url=file://$PWD/maven-repo --no-daemon
+        run: ./gradlew releaseJars publishAll -Pversion=${{ steps.facts.outputs.release }} -Plocal_maven_url=file://$PWD/maven-repo --no-daemon
 
       - name: List loaders
         id: jars
@@ -165,7 +172,7 @@ jobs:
       - name: Push maven artifacts
         shell: bash
         env:
-          VERSION: ${{ steps.facts.outputs.version }}
+          RELEASE: ${{ steps.facts.outputs.release }}
           MC: ${{ steps.facts.outputs.mc }}
         run: |
           set -euo pipefail
@@ -173,7 +180,7 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A
-          git commit -q -m "publish: numen ${VERSION} (MC ${MC})"
+          git commit -q -m "publish: numen ${RELEASE} (MC ${MC})"
           for attempt in 1 2 3 4 5; do
             if git push -q; then
               echo "推送成功(第 $attempt 次)"
@@ -213,7 +220,7 @@ jobs:
         id: meta
         shell: bash
         env:
-          BASE: ${{ needs.build.outputs.version }}-${{ inputs.channel }}-${{ matrix.loader }}-${{ needs.build.outputs.mc }}
+          BASE: ${{ needs.build.outputs.release }}-${{ matrix.loader }}-${{ needs.build.outputs.mc }}
         run: |
           set -euo pipefail
           number="$BASE"
@@ -227,7 +234,7 @@ jobs:
         with:
           files: build/release/${{ matrix.loader }}/*.jar
           loaders: ${{ matrix.loader }}
-          name: numen-${{ needs.build.outputs.version }}-${{ inputs.channel }}-${{ matrix.loader }}-${{ needs.build.outputs.mc }}
+          name: numen-${{ needs.build.outputs.release }}-${{ matrix.loader }}-${{ needs.build.outputs.mc }}
           version: ${{ steps.meta.outputs.number }}
           game-versions: ${{ needs.build.outputs.mc }}
           game-version-filter: none
@@ -254,7 +261,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ needs.build.outputs.tag }}
-          VERSION: ${{ needs.build.outputs.version }}
+          RELEASE: ${{ needs.build.outputs.release }}
           MC: ${{ needs.build.outputs.mc }}
           CHANNEL: ${{ inputs.channel }}
         run: |
@@ -263,5 +270,5 @@ jobs:
           [ "$CHANNEL" = release ] || flags+=(--prerelease)
           gh release create "$TAG" build/release/*/*.jar \
             --repo "$GITHUB_REPOSITORY" --verify-tag \
-            --title "numen ${VERSION}-${CHANNEL} (MC ${MC})" \
+            --title "numen ${RELEASE} (MC ${MC})" \
             --notes-file build/changelog.md "${flags[@]}"
