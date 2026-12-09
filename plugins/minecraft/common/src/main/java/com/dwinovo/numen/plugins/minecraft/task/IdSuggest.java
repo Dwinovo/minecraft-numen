@@ -2,6 +2,8 @@ package com.dwinovo.numen.plugins.minecraft.task;
 
 import net.minecraft.resources.ResourceLocation;
 
+import java.util.Comparator;
+import java.util.List;
 import java.util.stream.Stream;
 
 /**
@@ -46,6 +48,22 @@ public final class IdSuggest {
         return (best != null && bestDist <= threshold) ? best.toString() : null;
     }
 
+    /**
+     * The candidates whose PATH contains the input's path (case-insensitive), at most {@code limit}, shortest path first
+     * so the nearest spelling leads — what to try instead when a word the model wrote names nothing
+     * ({@code bed} → {@code beds}, {@code red_bed}).
+     */
+    public static List<ResourceLocation> containing(Stream<ResourceLocation> candidates, String input, int limit) {
+        String want = pathOf(input);
+        if (want.isEmpty()) {
+            return List.of();
+        }
+        return candidates.filter(id -> id.getPath().contains(want))
+                .sorted(Comparator.comparingInt((ResourceLocation id) -> id.getPath().length())
+                        .thenComparing(ResourceLocation::toString))
+                .limit(limit).toList();
+    }
+
     /** Do the two paths share an underscore-token of 5+ chars ("jungle", "village")? */
     private static boolean sharesMeaningfulToken(String a, String b) {
         for (String ta : a.split("_")) {
@@ -59,7 +77,8 @@ public final class IdSuggest {
 
     private static String pathOf(String input) {
         int colon = input.indexOf(':');
-        return (colon >= 0 ? input.substring(colon + 1) : input).toLowerCase();
+        return (colon >= 0 ? input.substring(colon + 1) : input.startsWith("#") ? input.substring(1) : input)
+                .toLowerCase();
     }
 
     static int levenshtein(String a, String b) {
