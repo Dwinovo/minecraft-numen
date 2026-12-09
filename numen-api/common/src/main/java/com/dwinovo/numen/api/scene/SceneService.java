@@ -1,5 +1,6 @@
 package com.dwinovo.numen.api.scene;
 
+import com.dwinovo.numen.api.Constants;
 import com.dwinovo.numen.api.entity.NumenPlayer;
 import com.dwinovo.numen.api.sdk.EntityLabel;
 import com.dwinovo.numen.api.sdk.EntityRef;
@@ -78,9 +79,16 @@ public final class SceneService {
         }
         Scene.Focus focus = targetEntity != null ? new Scene.Focus.OnEntity(targetEntity.getId())
                 : targetCell != null ? new Scene.Focus.OnCell(targetCell) : new Scene.Focus.None();
+        long start = System.nanoTime();
         Scene scene = SceneReader.read(level, owner, her, box, center, focus);
+        long read = System.nanoTime();
+        String encoded = Scene.encode(scene, level.registryAccess());
+        // 这两段都占着服务端主线程;客户端画图的耗时在它那边的 [numen-look] 一行里
+        Constants.LOG.info("[numen-scene] box {}x{}x{} for {}: reading {} ms, encoding {} ms, {} characters", scene.sizeX(),
+                scene.sizeY(), scene.sizeZ(), her.getGameProfile().getName(), (read - start) / 1_000_000,
+                (System.nanoTime() - read) / 1_000_000, encoded.length());
 
-        SceneReply reply = SceneReply.fitting(Scene.encode(scene, level.registryAccess()));
+        SceneReply reply = SceneReply.fitting(encoded);
         if (reply instanceof SceneReply.Delivered) {
             CompanionTickDispatcher.glance(her, targetEntity != null ? targetEntity.getBoundingBox().getCenter()
                     : targetCell != null ? Vec3.atCenterOf(targetCell) : null);
