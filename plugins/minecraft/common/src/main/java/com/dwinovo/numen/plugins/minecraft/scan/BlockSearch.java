@@ -1,6 +1,5 @@
 package com.dwinovo.numen.plugins.minecraft.scan;
 
-import com.dwinovo.numen.plugins.minecraft.Constants;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.SectionPos;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -10,7 +9,6 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.chunk.LevelChunkSection;
 
 import java.util.ArrayList;
@@ -22,12 +20,13 @@ import java.util.UUID;
 import java.util.function.Consumer;
 
 /**
- * 找方块,全仓就这一个出口:{@code scan_blocks} 问"附近有哪些",{@code goto} 的 FIND 模式问"最近的那个在哪",
- * {@code mine} 反复问"最近的一批在哪",三者只差 {@code want} 和半径。
+ * 读"这一圈里有什么"的出口,全仓就这一个:找目标方块({@link #start}——{@code minecraft.scan.blocks} 问"附近有哪些"、
+ * {@code nearest_block} 问"最近的那个在哪",只差 {@code want} 和半径)与清点方块种类({@link #census}——{@code block_types}
+ * 问"附近有哪些种类",读法在 {@link BlockCensus})。
  *
- * <p>从中心所在 chunk 起按 {@link RingSpiral} 逐环外扩走 chunk 列,每列内 section 的顺序和何时可以收工都问
- * {@link SearchGeometry}:攒够的 {@code want} 个一旦比下一环最近的可能还近,立刻停——这是精确界,停下来的
- * 结果和走满全程逐字一致。跨 tick 续。
+ * <p>走法是 {@link SectionWalk}:从中心所在 chunk 起按 {@link RingSpiral} 逐环外扩走 chunk 列,每列内 section 的顺序和何时
+ * 可以收工都问 {@link SearchGeometry}:攒够的 {@code want} 个一旦比下一环最近的可能还近,立刻停——这是精确界,停下来的
+ * 结果和走满全程逐字一致。跨 tick 续。这里负责名单与逐刻推进,和找目标方块那一种读法({@link TargetReader})。
  *
  * <h2>读地形经共享索引</h2>
  * 每一节的内容由 {@link TargetIndex} 答:它按 section 记着每种登记方块的位置,由方块变更钩子保持新鲜。
@@ -35,19 +34,17 @@ import java.util.function.Consumer;
  * 都是热缓存,不必重读地形。
  *
  * <h2>收工按工作量,节奏按每刻的预算</h2>
- * 一次搜索最多看 {@link #MAX_SECTIONS} 节(球内、已加载列里的节,不论这一节是读索引还是现读),看满就停,
- * 手上的就是离中心最近的那一片。结论——命中了哪些、覆盖到哪、有没有截断——只取决于问法和世界,
- * 与机器快慢、索引冷热无关:同一个问题在快机器和慢机器上给出同一个答案,慢机器只是晚几刻给。
+ * 一次搜索最多看 {@link SectionWalk#MAX_SECTIONS} 节,看满就停,手上的就是离中心最近的那一片。结论——命中了哪些、覆盖到哪、
+ * 有没有截断——只取决于问法和世界,与机器快慢、索引冷热无关:同一个问题在快机器和慢机器上给出同一个答案,慢机器只是晚几刻给。
  *
  * <p>每刻推进多少归 {@link SearchBudget}:真读一节(构建条目,或现场读一节铺天盖地的目标)花一个
  * {@link SearchBudget#trySectionRead} 配额;索引已有新鲜条目、palette 就能排除、整节在球外的,不花配额,
  * 只受同一份墙钟约束({@link SearchBudget#withinTime})。墙钟只决定这一刻停在哪、下一刻从哪接着来,
- * 不决定走多远。调用方要逐格处理命中(scan_blocks 逐格问权限层再分团)的,把处理交给搜索({@code eachHit}):
- * 走完之后由近及远逐格调用,同样按每刻的预算跨 tick 续,处理完才回执。
+ * 不决定走多远。
  *
  * <h2>已加载地形就是边界</h2>
  * 没加载的列跳过并计数,绝不去加载它:读它会把服务端线程按在区块 IO 或地形生成上,而一次查询没有理由
- * 为了回答自己而把世界变大。跳过的列数随 {@link ScanResult} 回去,让回执说得清覆盖到哪——那边的方块是
+ * 为了回答自己而把世界变大。跳过的列数随 {@link Coverage} 回去,让回执说得清覆盖到哪——那边的方块是
  * "不知道",不是"没有"。
  *
  * <h2>为什么在主线程</h2>
@@ -65,15 +62,6 @@ public final class BlockSearch {
     }
 
     /**
-     * 一次搜索最多看这么多节,看满就收工。按工作量截断而不是按时间:截断在哪一节只看问法和世界,
-     * 快慢机器、冷热索引给出同一个答案。
-     *
-     * <p>主世界一列 24 节,32768 节约是 1365 列,即边长 37 个 chunk 的方块——视距 18 在她周围加载的全部列;
-     * 默认视距 10 加载的 441 列整个都在里面,32 chunk 半径的 {@code mine}/{@code goto} 在寻常服务器上看不满。
-     * 全是冷节时按每刻的读节配额要读七百来刻。
-     */
-    static final int MAX_SECTIONS = 32_768;
-    /**
      * Collect cap — bounds memory and sort; ring order means what is kept is the nearest area.
      * Passing it as {@code want} asks for every hit in the radius: the cap ends the walk before
      * the stop rule could.
@@ -89,92 +77,25 @@ public final class BlockSearch {
     private final int id = nextId++;
     /** What was asked for, short enough for one log line: {@code iron_ore} / {@code iron_ore+1}. */
     private final String label;
-    private int startTick = -1;
     private final UUID entityUuid;
-    private final ResourceKey<Level> dimension;
-    private final BlockPos center;
-    private final int radius;
-    private final double radiusSq;
-    private final Set<Block> targets;
-    /** Per-hit stage run after the walk, before the reply; null = none. */
-    private final Consumer<BlockScanner.Hit> eachHit;
-    /** Watermark into the result's hits already handed to {@link #eachHit}. */
-    private int staged;
-    private final Consumer<ScanResult> onDone;
-
-    private final int centerChunkX, centerChunkZ, maxRing;
-    /** Section Y values in visit order — nearest layer first ({@link SearchGeometry#sectionOrder}). */
-    private final int[] sectionOrder;
-    private int ring, perimIdx;
-    private int columnsScanned, columnsUnloaded, sectionsRead;
-    /** 看过的节(球内、已加载列里的),{@link #MAX_SECTIONS} 数的就是它。 */
-    private int sectionsVisited;
-    private final int columnsTotal;
-    private boolean stoppedEarly;
-
-    /** How far out the nearest {@code want} reach — the stop rule's whole input. */
-    private final SearchGeometry.NearestBound bound;
-    /** Watermark into {@link #matches} — everything below it is already in {@link #bound}. */
-    private int fed;
-
-    // Column in progress (budget ran dry mid-column); null = fetch next.
-    private ChunkAccess currentChunk;
-    private int currentChunkX, currentChunkZ, sectionCursor;
-
-    private final List<BlockScanner.Hit> matches = new ArrayList<>();
+    private final SectionWalk walk;
+    private final SectionWalk.Reader reader;
+    /** 走完之后交结果:一次走法的覆盖账与读法攒下的东西。 */
+    private final Consumer<Coverage> onDone;
 
     /**
-     * One scan's answer plus its coverage ledger: how many of {@code columnsTotal}
-     * chunk columns were actually read, how many were skipped for not being
-     * loaded, and whether the section cap or the collect cap cut the walk short. The
-     * caller words the reply from these — a hit list alone can't tell the model
-     * whether "nothing found" means "nothing there".
+     * One scan's answer plus its coverage ledger. The caller words the reply from the ledger — a hit list alone can't
+     * tell the model whether "nothing found" means "nothing there".
      */
-    public record ScanResult(List<BlockScanner.Hit> matches, int columnsScanned,
-                             int columnsUnloaded, int columnsTotal,
-                             boolean sectionCapHit, boolean stoppedEarly, boolean collectCapHit) {
+    public record ScanResult(List<BlockScanner.Hit> matches, Coverage coverage) {}
 
-        /** Did the walk actually cover the whole requested sphere? */
-        public boolean coveredEverything() {
-            return !sectionCapHit && !stoppedEarly && !collectCapHit && columnsUnloaded == 0;
-        }
-
-        /**
-         * 节数上限截断了这次搜索时,给模型的那句话:看了离中心最近的几列、为什么停;没截断为 null。
-         * 找方块的工具都用这一句,同一种截断不说成两种样子。
-         */
-        public String sectionCapNote() {
-            if (!sectionCapHit) {
-                return null;
-            }
-            return "one search reads at most " + MAX_SECTIONS + " chunk sections; it stopped after "
-                    + columnsScanned + "/" + columnsTotal + " chunk columns — what came back is the area "
-                    + "nearest the center, the rest was not looked at; search a smaller radius or from "
-                    + "nearer the spot";
-        }
-    }
-
-    private BlockSearch(UUID entityUuid, ServerLevel level, BlockPos center, int radius, int want,
-                        Set<Block> targets, Consumer<BlockScanner.Hit> eachHit, Consumer<ScanResult> onDone) {
+    private BlockSearch(UUID entityUuid, ServerLevel level, BlockPos center, int radius,
+                        SectionWalk.Reader reader, String label, Consumer<Coverage> onDone) {
         this.entityUuid = entityUuid;
-        this.dimension = level.dimension();
-        this.center = center;
-        this.radius = radius;
-        this.radiusSq = (double) radius * radius;
-        this.targets = Set.copyOf(targets);
-        this.eachHit = eachHit;
+        this.reader = reader;
+        this.label = label;
         this.onDone = onDone;
-        this.label = describe(targets);
-        this.centerChunkX = SectionPos.blockToSectionCoord(center.getX());
-        this.centerChunkZ = SectionPos.blockToSectionCoord(center.getZ());
-        this.maxRing = SearchGeometry.maxRing(center.getX(), center.getZ(), radius);
-        this.sectionOrder = SearchGeometry.sectionOrder(
-                SectionPos.blockToSectionCoord(Math.max(center.getY() - radius, level.getMinBuildHeight())),
-                SectionPos.blockToSectionCoord(Math.min(center.getY() + radius, level.getMaxBuildHeight())),
-                SectionPos.blockToSectionCoord(center.getY()));
-        this.bound = new SearchGeometry.NearestBound(want);
-        int side = 2 * maxRing + 1;
-        this.columnsTotal = side * side;
+        this.walk = new SectionWalk(level, center, radius, reader);
     }
 
     /**
@@ -183,24 +104,28 @@ public final class BlockSearch {
      * @param want how many nearest hits the caller actually needs — the stop rule's quota.
      *             Ask for what you will use: a bigger number walks further to prove itself.
      * @return a handle for {@link #cancel(int)}, per SEARCH rather than per companion —
-     *         one pet can have a {@code scan_blocks} query and a {@code goto} lookup in
-     *         flight at once, and abandoning one must not silence the other.
+     *         one pet can have several lookups in flight at once, and abandoning one must not
+     *         silence the others.
      */
     public static int start(UUID entityUuid, ServerLevel level, BlockPos center, int radius, int want,
                             Set<Block> targets, Consumer<ScanResult> onDone) {
-        return start(entityUuid, level, center, radius, want, targets, null, onDone);
+        TargetReader reader = new TargetReader(level.dimension(), center, radius, want, targets);
+        return enqueue(new BlockSearch(entityUuid, level, center, radius, reader, describe(targets),
+                coverage -> onDone.accept(new ScanResult(reader.matches, coverage))));
     }
 
     /**
-     * Same, with a per-hit stage: once the walk is done, {@code eachHit} sees every hit nearest
-     * first on the server thread, under the same per-tick wall clock, and the callback fires
-     * after the last one.
+     * Count every kind of block (air excepted) inside the sphere with the nearest cell of each, walking as a search does:
+     * loaded chunks only, the per-tick budget, the section cap; the result arrives via the callback on a later tick.
      */
-    public static int start(UUID entityUuid, ServerLevel level, BlockPos center, int radius, int want,
-                            Set<Block> targets, Consumer<BlockScanner.Hit> eachHit,
-                            Consumer<ScanResult> onDone) {
-        BlockSearch job = new BlockSearch(entityUuid, level, center, radius, want, targets, eachHit, onDone);
-        TargetIndex.register(job.dimension, job.targets);
+    public static int census(UUID entityUuid, ServerLevel level, BlockPos center, int radius,
+                             Consumer<BlockCensus.Result> onDone) {
+        BlockCensus.Tally tally = new BlockCensus.Tally(center, radius);
+        return enqueue(new BlockSearch(entityUuid, level, center, radius, tally, "census",
+                coverage -> onDone.accept(tally.result(coverage))));
+    }
+
+    private static int enqueue(BlockSearch job) {
         JOBS.add(job);
         return job.id;
     }
@@ -212,7 +137,7 @@ public final class BlockSearch {
             BlockSearch job = it.next();
             if (job.id == id) {
                 it.remove();
-                TargetIndex.unregister(job.dimension, job.targets);
+                job.reader.close();
                 return;
             }
         }
@@ -251,195 +176,94 @@ public final class BlockSearch {
         List<BlockSearch> done = new ArrayList<>();
         try (SearchBudget.Slice slice = SearchBudget.slice(server)) {
             for (BlockSearch job : JOBS) {
-                if (job.tickOne(server)) {
+                if (job.walk.step(server)) {
+                    job.reader.finish();
+                    job.walk.log(server, job.label, job.reader.outcome());
                     done.add(job);
                 }
             }
         }
-        // 回调在切片外跑:分团、并进名单、回执是调用方的活,不记在搜索的账上。回调里起的下一次搜索
-        // 排进名单,下一刻开始走。
+        // 回调在切片外跑:并进名单、回执是调用方的活,不记在搜索的账上。回调里起的下一次搜索排进名单,下一刻开始走;
+        // 读法在回调之后才放手,接着找同几种方块的下一次搜索读到的还是热的索引。
         for (BlockSearch job : done) {
             JOBS.remove(job);
-            job.onDone.accept(job.result);
-            TargetIndex.unregister(job.dimension, job.targets);
+            job.onDone.accept(job.walk.coverage());
+            job.reader.close();
         }
-    }
-
-    /** The answer, set by {@link #finish}. */
-    private ScanResult result;
-
-    /** @return true when finished: the walk is done and every hit went through {@link #eachHit}. */
-    private boolean tickOne(MinecraftServer server) {
-        if (result == null && !walk(server)) {
-            return false;
-        }
-        if (eachHit == null) {
-            return true;
-        }
-        List<BlockScanner.Hit> hits = result.matches();
-        while (staged < hits.size()) {
-            if (!SearchBudget.withinTime()) {
-                return false;
-            }
-            eachHit.accept(hits.get(staged++));
-        }
-        return true;
-    }
-
-    /** @return true when the walk is over ({@link #result} is set). */
-    private boolean walk(MinecraftServer server) {
-        ServerLevel level = server.getLevel(dimension);
-        if (level == null) {
-            finish(server, false);
-            return true;
-        }
-        if (startTick < 0) {
-            startTick = server.getTickCount();
-        }
-        while (true) {
-            if (currentChunk == null && !nextColumn(level)) {
-                finish(server, false);   // spiral exhausted
-                return true;
-            }
-            // Read the in-progress column one section at a time, nearest layer first.
-            while (sectionCursor < sectionOrder.length) {
-                if (!SearchBudget.withinTime()) {
-                    return false;
-                }
-                Read read = readSection(level, sectionOrder[sectionCursor]);
-                if (read == Read.CAPPED) {
-                    finish(server, true);
-                    return true;
-                }
-                if (read == Read.NO_PERMIT) {
-                    return false;
-                }
-                sectionCursor++;
-                feedBound();
-                if (matches.size() >= MAX_COLLECT) {
-                    // Ring order means what we have is the nearest area anyway.
-                    finish(server, false);
-                    return true;
-                }
-            }
-            currentChunk = null;
-            columnsScanned++;
-        }
-    }
-
-    /** 读一节的结果。 */
-    private enum Read {
-        /** 读完了,或这一节不在要看的范围里。 */
-        DONE,
-        /** 要真读地形而本刻配额用完:什么也没做,下一刻从这一节接着来。 */
-        NO_PERMIT,
-        /** 这一节该看,但已经看满 {@link #MAX_SECTIONS} 节:搜索到此为止。 */
-        CAPPED
-    }
-
-    /** 读当前列里的一节,命中追加进 {@link #matches},并记一节"看过"。 */
-    private Read readSection(ServerLevel level, int sectionY) {
-        int index = level.getSectionIndexFromSectionY(sectionY);
-        if (index < 0 || index >= currentChunk.getSectionsCount() || !touchesSphere(sectionY)) {
-            return Read.DONE;
-        }
-        if (sectionsVisited >= MAX_SECTIONS) {
-            return Read.CAPPED;
-        }
-        LevelChunkSection section = currentChunk.getSection(index);
-        long key = SectionPos.asLong(currentChunkX, sectionY, currentChunkZ);
-        TargetIndex.SectionEntry entry = TargetIndex.cached(dimension, section, key, targets);
-        if (entry == null || entry.saturatedAny(targets)) {
-            if (!SearchBudget.trySectionRead()) {
-                return Read.NO_PERMIT;
-            }
-            sectionsRead++;
-            if (entry == null) {
-                entry = TargetIndex.build(dimension, section, key);
-            }
-        }
-        sectionsVisited++;
-        TargetIndex.collect(entry, section, currentChunkX, sectionY, currentChunkZ, targets,
-                center, radius, radiusSq, matches);
-        return Read.DONE;
-    }
-
-    /** 这一节的立方体离中心最近的那一点在球内吗——整节在球外的不读。 */
-    private boolean touchesSphere(int sectionY) {
-        double dx = axisGap(center.getX(), SectionPos.sectionToBlockCoord(currentChunkX));
-        double dy = axisGap(center.getY(), SectionPos.sectionToBlockCoord(sectionY));
-        double dz = axisGap(center.getZ(), SectionPos.sectionToBlockCoord(currentChunkZ));
-        return dx * dx + dy * dy + dz * dz <= radiusSq;
-    }
-
-    /** 一个坐标到 [base, base+15] 的距离;在区间内为 0。 */
-    private static double axisGap(int c, int base) {
-        return c < base ? base - c : Math.max(0, c - (base + 15));
     }
 
     /**
-     * Resolve the next spiral column into {@link #currentChunk}, tallying and
-     * skipping columns whose chunk isn't loaded. Returns false only when the
-     * spiral is exhausted — walking past unloaded terrain costs one cache lookup
-     * per column, so it needs no permit and never defers to the next tick.
+     * 找目标方块这一种读法:每一节读索引、收球内的命中,攒够 {@code want} 个并证明它们已是最近就收工。从建出来到 {@link #close}
+     * 在索引里登记着自己的目标。
      */
-    private boolean nextColumn(ServerLevel level) {
-        while (ring <= maxRing) {
-            if (perimIdx >= RingSpiral.perimeter(ring)) {
-                if (SearchGeometry.canStop(ring, bound)) {
-                    // The nearest `want` are already closer than anything the next ring could hold.
-                    stoppedEarly = true;
+    private static final class TargetReader implements SectionWalk.Reader {
+        private final ResourceKey<Level> dimension;
+        private final BlockPos center;
+        private final int radius;
+        private final double radiusSq;
+        private final Set<Block> targets;
+        final List<BlockScanner.Hit> matches = new ArrayList<>();
+        /** How far out the nearest {@code want} reach — the stop rule's whole input. */
+        private final SearchGeometry.NearestBound bound;
+        /** Watermark into {@link #matches} — everything below it is already in {@link #bound}. */
+        private int fed;
+
+        TargetReader(ResourceKey<Level> dimension, BlockPos center, int radius, int want, Set<Block> targets) {
+            this.dimension = dimension;
+            this.center = center;
+            this.radius = radius;
+            this.radiusSq = (double) radius * radius;
+            this.targets = Set.copyOf(targets);
+            this.bound = new SearchGeometry.NearestBound(want);
+            TargetIndex.register(dimension, this.targets);
+        }
+
+        @Override
+        public void close() {
+            TargetIndex.unregister(dimension, targets);
+        }
+
+        @Override
+        public boolean read(LevelChunkSection section, int chunkX, int sectionY, int chunkZ, SectionWalk.Permit permit) {
+            long key = SectionPos.asLong(chunkX, sectionY, chunkZ);
+            TargetIndex.SectionEntry entry = TargetIndex.cached(dimension, section, key, targets);
+            if (entry == null || entry.saturatedAny(targets)) {
+                if (!permit.take()) {
                     return false;
                 }
-                ring++;
-                perimIdx = 0;
-                continue;
+                if (entry == null) {
+                    entry = TargetIndex.build(dimension, section, key);
+                }
             }
-            int[] d = RingSpiral.offset(ring, perimIdx++);
-            int cx = centerChunkX + d[0];
-            int cz = centerChunkZ + d[1];
-            ChunkAccess chunk = BlockScanner.loadedChunk(level, cx, cz);
-            if (chunk == null) {
-                columnsUnloaded++;
-                continue;
+            TargetIndex.collect(entry, section, chunkX, sectionY, chunkZ, targets, center, radius, radiusSq, matches);
+            // Hand the hits found since the last call to the distance bound the stop rule reads.
+            for (int i = fed; i < matches.size(); i++) {
+                bound.offer(matches.get(i).distance());
             }
-            currentChunk = chunk;
-            currentChunkX = cx;
-            currentChunkZ = cz;
-            sectionCursor = 0;
+            fed = matches.size();
             return true;
         }
-        return false;
-    }
 
-    /** Hand the hits found since the last call to the distance bound the stop rule reads. */
-    private void feedBound() {
-        for (int i = fed; i < matches.size(); i++) {
-            bound.offer(matches.get(i).distance());
+        @Override
+        public boolean provedNearest(int ring) {
+            return SearchGeometry.canStop(ring, bound);
         }
-        fed = matches.size();
-    }
 
-    private void finish(MinecraftServer server, boolean sectionCapHit) {
-        matches.sort(Comparator.comparingDouble(BlockScanner.Hit::distance));
-        // One line per search, and it has to carry everything a bug report needs: what was
-        // asked, what came back, WHY it stopped, and what it cost. "She can't find X" is
-        // answered by the stop reason plus the unloaded count, without a debug build.
-        Constants.LOG.info("[numen-scan] {} r={} → {} hit(s){} | {} | {}/{} columns read,"
-                        + " {} not loaded, {} section(s) visited, {} read | {} tick(s)",
-                label, radius, matches.size(),
-                matches.isEmpty() ? "" : String.format(", nearest %.1f", matches.get(0).distance()),
-                stopReason(sectionCapHit), columnsScanned, columnsTotal, columnsUnloaded, sectionsVisited,
-                sectionsRead, startTick < 0 ? 0 : server.getTickCount() - startTick);
-        result = new ScanResult(matches, columnsScanned, columnsUnloaded, columnsTotal,
-                sectionCapHit, stoppedEarly, matches.size() >= MAX_COLLECT);
-    }
+        @Override
+        public boolean full() {
+            return matches.size() >= MAX_COLLECT;
+        }
 
-    private String stopReason(boolean sectionCapHit) {
-        if (sectionCapHit) return "section cap";
-        if (stoppedEarly) return "proved nearest at ring " + ring;
-        if (matches.size() >= MAX_COLLECT) return "collect cap";
-        return "covered the whole radius";
+        @Override
+        public void finish() {
+            matches.sort(Comparator.comparingDouble(BlockScanner.Hit::distance));
+        }
+
+        @Override
+        public String outcome() {
+            return matches.size() + " hit(s)"
+                    + (matches.isEmpty() ? "" : String.format(", nearest %.1f", matches.get(0).distance()));
+        }
     }
 
     /** {@code iron_ore} for one target, {@code iron_ore+1} for a set — one log line, not a list. */

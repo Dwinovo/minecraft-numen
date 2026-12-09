@@ -37,8 +37,8 @@ public final class WorkApi {
 
     /** 挖哪几格、至多几格。 */
     public record Dig(@Doc("What to dig, as many as you like: a Block from a query is dug only while that cell still "
-            + "holds that block; a Pos is dug whatever it holds, air and fluid skipped; a Cluster from "
-            + "minecraft.scan.blocks is its blocks.") @Rest List<Selection> blocks,
+            + "holds that block; a Pos is dug whatever it holds, air and fluid skipped; a list of them "
+            + "(from minecraft.scan.blocks or minecraft.scan.vein) is each of its cells.") @Rest List<Selection> blocks,
                       @Doc("How many cells to dig at most (up to " + BlockActionOps.MAX_DIG_COUNT + ").")
                       @Omitted("dig every cell of it") Optional<Integer> count) {}
 
@@ -49,9 +49,14 @@ public final class WorkApi {
     @Example("minecraft.work.dig({x = 120, y = 12, z = -35})")
     @Example("local r = minecraft.work.dig({{x = 120, y = 64, z = -35}, {x = 120, y = 65, z = -35}}, {count = 1})\n"
             + "print(r.dug, r.left, r.out_of_reach, #r.drops, #r.on_ground)")
-    @Example("local r = minecraft.work.dig(minecraft.scan.blocks(\"minecraft:iron_ore\")[1])\n"
-            + "for _, item in ipairs(r.on_ground) do pcall(minecraft.move.walk, item) end")
-    @Note("A cluster from `minecraft.scan.blocks` or a Block from `minecraft.scan.block` goes in as it is.")
+    @Example("local ore = minecraft.scan.nearest_block(\"minecraft:iron_ore\")\n"
+            + "if ore then\n"
+            + "  local r = minecraft.work.dig(minecraft.scan.vein(ore))\n"
+            + "  for _, item in ipairs(r.on_ground) do pcall(minecraft.move.walk, item) end\n"
+            + "end")
+    @Note("A list of Blocks from `minecraft.scan.blocks` or `minecraft.scan.vein`, or a Block from "
+            + "`minecraft.scan.nearest_block`, goes in as it is: a whole vein is "
+            + "`minecraft.work.dig(minecraft.scan.vein(ore))`.")
     @Note("Digs what your hand reaches from where you stand; what is out of reach it walks to, standing where the hand "
             + "reaches the most of what is left, and digs on, until all of it is dug or it can't get to the rest. The "
             + "walk goes its own way like `minecraft.move.walk`, digging and building only when it finds no way on foot, and is "
@@ -75,7 +80,7 @@ public final class WorkApi {
             + "`minecraft.scan.block` says whether the tool in your hand makes a block drop.")
     @Note("Asks your owner before breaking a named block their rules want asked about; a refusal stops the job with "
             + "the reason.")
-    @SeeAlso({"minecraft.move.walk", "minecraft.scan.blocks", "minecraft.scan.block", "minecraft.scan.entities",
+    @SeeAlso({"minecraft.move.walk", "minecraft.scan.blocks", "minecraft.scan.vein", "minecraft.scan.block", "minecraft.scan.entities",
             "numen.task.stop"})
     public static Job<DigCompanionTask.Dug> dig(ServerCall call, Dig args) {
         return Job.of(BlockActionOps.dig(call, args.blocks().stream().flatMap(s -> s.targets().stream()).toList(),

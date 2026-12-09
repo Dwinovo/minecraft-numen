@@ -5,7 +5,6 @@ import com.dwinovo.numen.script.ErrorKind;
 import com.dwinovo.numen.api.NumenApi;
 import com.dwinovo.numen.api.Questions;
 import com.dwinovo.numen.api.describe.Descriptions;
-import com.dwinovo.numen.plugins.minecraft.scan.BlockScan;
 import com.dwinovo.numen.api.sdk.NearbyEntities;
 import com.dwinovo.numen.plugins.minecraft.tools.ScanOps;
 import com.dwinovo.numen.plugins.minecraft.tools.ToolParse;
@@ -29,6 +28,7 @@ import com.dwinovo.numen.api.sdk.Rest;
 import com.dwinovo.numen.api.sdk.SeeAlso;
 import com.dwinovo.numen.api.sdk.Seen;
 import com.dwinovo.numen.api.sdk.ServerCall;
+import com.dwinovo.numen.api.sdk.Target;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.level.ServerLevel;
@@ -52,8 +52,8 @@ import java.util.Optional;
 import java.util.Set;
 
 /**
- * {@code minecraft.scan}:看她周围——脚下一圈的地形图、某几种方块在哪、附近有谁、一格方块是什么、一只实体是什么、看不看得见一处。
- * 六个函数都在服务端读世界,不动世界,不占身体,什么也不存;脚本拿到的是读到的值(方块、实体都带 Pos,原样能交给下一个函数)。
+ * {@code minecraft.scan}:看她周围——脚下一圈的地形图、某几种方块在哪(一串、最近的一个、一条脉)、附近有哪些种类的方块、附近有谁、
+ * 一格方块是什么、一只实体是什么、看不看得见一处。这些函数都在服务端读世界,不动世界,不占身体,什么也不存;脚本拿到的是读到的值(方块、实体都带 Pos,原样能交给下一个函数)。
  * 看分两档:列一片({@code blocks}、{@code entities})只给每样东西本身的事,不问人;细看一样({@code block}、{@code entity})
  * 在本身的事之外,再问登记着的回答者({@link Questions#BLOCK}、{@link Questions#ENTITY}:告示牌的字、里面存着什么、村民的职业、
  * 模组的机器在干什么),各人说的归在各人的名字下,放进 {@code details}。
@@ -62,6 +62,11 @@ public final class ScanApi {
 
     /** 找方块不写半径时搜多远:她"附近"的那一圈,一次搜索与一份结果都不大。 */
     private static final int DEFAULT_SEARCH_RADIUS = 16;
+    /** 清点方块种类不写半径时看多远:脚下身边这一圈。 */
+    private static final int DEFAULT_TYPES_RADIUS = 8;
+    /** 跟一条脉不写半径、不写格数时的界。 */
+    private static final int DEFAULT_VEIN_RADIUS = 16;
+    private static final int DEFAULT_VEIN_COUNT = 100;
     /** 列实体不写半径时看多远。 */
     private static final int DEFAULT_ENTITY_RADIUS = 24;
     private static final double MIN_ENTITY_RADIUS = 1.0;
@@ -70,8 +75,9 @@ public final class ScanApi {
     private ScanApi() {}
 
     public static void install(NumenApi numen) {
-        numen.api("scan", "Look around you: the ground map, where blocks are, who is near, one block or one entity "
-                + "in full, whether you can see something.", ScanApi.class);
+        numen.api("scan", "Look around you: the ground map, where blocks are (a list, the nearest, a vein), which kinds "
+                + "of block are around, who is near, one block or one entity in full, whether you can see something.",
+                ScanApi.class);
     }
 
     // ---- map ----
@@ -105,31 +111,99 @@ public final class ScanApi {
 
     /** 找哪几种方块。 */
     public record Blocks(@Doc("The block ids or #tags to search for; name every variant.") @Rest List<String> blockIds,
-                         @Doc("Spherical search radius in blocks (max " + BlockScan.MAX_RADIUS + ").")
-                         @Omitted("search " + DEFAULT_SEARCH_RADIUS + " blocks around you") Optional<Integer> radius) {}
+                         @Doc("Spherical search radius in blocks (max " + ScanOps.MAX_RADIUS + ").")
+                         @Omitted("search " + DEFAULT_SEARCH_RADIUS + " blocks around you") Optional<Integer> radius,
+                         @Doc("How many to return at most: the nearest this many.")
+                         @Omitted("every match within the radius") Optional<Integer> count) {}
 
-    @Fn("Find blocks of the given types near you, as clusters of touching blocks, nearest first.")
-    @Example("local found = minecraft.scan.blocks(\"iron_ore\", \"deepslate_iron_ore\")\nprint(#found, found[1].count, "
-            + "found[1].nearest.pos.x)")
-    @Example("minecraft.scan.blocks({\"iron_ore\", \"deepslate_iron_ore\"}, {radius = 32})")
+    @Fn("Find blocks of the given types near you: a list of Blocks, nearest first.")
+    @Example("local found = minecraft.scan.blocks(\"iron_ore\", \"deepslate_iron_ore\")\nprint(#found, found[1] and found[1].pos.x)")
+    @Example("minecraft.scan.blocks({\"iron_ore\", \"deepslate_iron_ore\"}, {radius = 32, count = 10})")
     @Example("minecraft.scan.blocks(\"#minecraft:beds\")")
-    @Note("Read-only; it returns when the search is done. Name every variant you want.")
-    @Note("A cluster is matching blocks that touch (diagonals count): every block of it nearest first (a Block: name "
-            + "and pos), the nearest one, and how many. Hand a cluster on as it is: `minecraft.move.walk` "
-            + "goes beside it, `minecraft.work.dig` walks up to it and digs it, what it digs out dropping on the "
-            + "ground.")
+    @Note("Read-only; it returns when the search is done. Name every variant you want, or a #tag for a whole family: "
+            + "`#minecraft:beds` is every colour of bed.")
+    @Note("The result is a plain list of Blocks (name and pos), nearest first, empty when there are none: `#found` is how "
+            + "many, `found[1]` the nearest. Without count "
+            + "it holds every match within the radius, with count the nearest that many. Hand it on as it is: "
+            + "`minecraft.move.walk(found[1])` goes beside the nearest, `minecraft.work.dig(found)` walks up to the "
+            + "blocks and digs them, what it digs out dropping on the ground.")
+    @Note("Only the nearest one: `minecraft.scan.nearest_block`. The ore vein a block belongs to: "
+            + "`minecraft.scan.vein`. Which kinds of block are around at all: `minecraft.scan.block_types`.")
     @Note("Nothing is kept: to use what it found again, keep the result in the program, or scan again.")
     @Note("Only loaded terrain is read: anything further out is UNKNOWN, not empty; an empty result there is not proof "
             + "that none is there — walk that way and scan again. When it could not read all of the radius, the "
             + "program's receipt says which part it missed.")
-    @SeeAlso({"minecraft.work.dig", "minecraft.scan.block"})
-    public static Pending<List<ScanOps.Cluster>> blocks(ServerCall call, Blocks args) {
-        Set<Block> targets = ToolParse.parseBlocks(args.blockIds());
-        if (targets.isEmpty()) {
-            throw new ApiError(ErrorKind.BAD_ARGUMENT, "none of " + args.blockIds() + " is a block id or a #tag of "
-                    + "blocks", null);
-        }
-        return ScanOps.scan(call.her(), args.radius().orElse(DEFAULT_SEARCH_RADIUS), targets);
+    @SeeAlso({"minecraft.scan.nearest_block", "minecraft.scan.vein", "minecraft.scan.block_types", "minecraft.work.dig",
+            "minecraft.scan.block"})
+    public static Pending<List<BlockAt>> blocks(ServerCall call, Blocks args) {
+        return ScanOps.blocks(call.her(), args.radius().orElse(DEFAULT_SEARCH_RADIUS),
+                ToolParse.parseBlocks(args.blockIds()), args.count().orElse(null));
+    }
+
+    // ---- nearest_block ----
+
+    /** 找哪几种方块里最近的一个。 */
+    public record Nearest(@Doc("The block ids or #tags to search for; name every variant.") @Rest List<String> blockIds,
+                          @Doc("Spherical search radius in blocks (max " + ScanOps.MAX_RADIUS + ").")
+                          @Omitted("search " + DEFAULT_SEARCH_RADIUS + " blocks around you") Optional<Integer> radius) {}
+
+    @Fn("The nearest block of the given types, or nil when there is none within the radius.")
+    @Example("local bed = minecraft.scan.nearest_block(\"#minecraft:beds\")\nif bed then minecraft.move.walk(bed.pos, 2) end")
+    @Example("minecraft.scan.nearest_block(\"iron_ore\", \"deepslate_iron_ore\", {radius = 32})")
+    @Note("The same search as `minecraft.scan.blocks`, asking for one: a Block (name and pos) or nil. Read-only; it "
+            + "returns when the search is done.")
+    @Note("Only loaded terrain is read: nil is not proof that none is there when the program's receipt says part of "
+            + "the radius was not read — walk that way and look again.")
+    @SeeAlso({"minecraft.scan.blocks", "minecraft.scan.vein", "minecraft.work.dig", "minecraft.move.walk"})
+    public static Pending<Optional<BlockAt>> nearestBlock(ServerCall call, Nearest args) {
+        return ScanOps.nearest(call.her(), args.radius().orElse(DEFAULT_SEARCH_RADIUS),
+                ToolParse.parseBlocks(args.blockIds()));
+    }
+
+    // ---- block_types ----
+
+    /** 清点多大一圈。 */
+    public record Types(@Doc("Spherical radius in blocks (max " + ScanOps.MAX_RADIUS + ").")
+                        @Omitted("look " + DEFAULT_TYPES_RADIUS + " blocks around you") Optional<Integer> radius) {}
+
+    @Fn("Which kinds of block are around you: each with how many and the nearest one, nearest kind first.")
+    @Example("for _, t in ipairs(minecraft.scan.block_types()) do print(t.name, t.count) end")
+    @Example("local around = minecraft.scan.block_types({radius = 12})\nprint(around[1].name, around[1].nearest.pos.x)")
+    @Note("One entry per kind of block (air left out) inside the sphere: {name, count, nearest}, nearest being a Block, "
+            + "the one of that kind closest to you. Ordered by how near that block is, so the first is the one under or "
+            + "beside you. Read-only; it returns when the count is done.")
+    @Note("To look for a kind you know the name of, `minecraft.scan.blocks` or `minecraft.scan.nearest_block` is "
+            + "the way; this answers \"what is here\" when you do not know what to ask for.")
+    @Note("Only loaded terrain is read: when the program's receipt says part of the radius was not read, kinds out there "
+            + "are UNKNOWN, not absent.")
+    @SeeAlso({"minecraft.scan.blocks", "minecraft.scan.nearest_block", "minecraft.scan.map", "minecraft.scan.block"})
+    public static Pending<List<ScanOps.BlockType>> blockTypes(ServerCall call, Types args) {
+        return ScanOps.types(call.her(), args.radius().orElse(DEFAULT_TYPES_RADIUS));
+    }
+
+    // ---- vein ----
+
+    /** 哪一条脉。 */
+    public record VeinOf(@Doc("A block of the vein: a Block from a scan (its cell must still hold that block), or a Pos "
+            + "(whatever is there now).") Target block,
+                         @Doc("How far from that block the vein is followed, in blocks (max " + ScanOps.MAX_RADIUS + ").")
+                         @Omitted("follow it " + DEFAULT_VEIN_RADIUS + " blocks") Optional<Integer> radius,
+                         @Doc("How many blocks to return at most.")
+                         @Omitted("up to " + DEFAULT_VEIN_COUNT) Optional<Integer> count) {}
+
+    @Fn("The vein a block belongs to: the blocks of the same kind that touch it and each other, nearest to you first.")
+    @Example("local ore = minecraft.scan.nearest_block(\"iron_ore\")\nif ore then minecraft.work.dig(minecraft.scan.vein(ore)) end")
+    @Example("minecraft.scan.vein({x = 120, y = 12, z = -35}, {count = 30, radius = 8})")
+    @Note("Touching includes diagonals: from the given block it follows every neighbour of the same kind, each one's "
+            + "neighbours in turn. The given block itself is in it. A list of Blocks, nearest to you first; empty when "
+            + "that cell no longer holds that block, or holds air. Hand it on as it is: `minecraft.work.dig(vein)`.")
+    @Note("It stops at count blocks or at radius from the given block; when more of the vein lies beyond, the "
+            + "program's receipt says so. It reads loaded terrain only and loads nothing: a vein that runs into "
+            + "unloaded ground is reported as unfinished.")
+    @SeeAlso({"minecraft.scan.nearest_block", "minecraft.scan.blocks", "minecraft.work.dig"})
+    public static Pending<List<BlockAt>> vein(ServerCall call, VeinOf args) {
+        return ScanOps.vein(call.her(), args.block().cell(), args.block().block(),
+                args.radius().orElse(DEFAULT_VEIN_RADIUS), args.count().orElse(DEFAULT_VEIN_COUNT));
     }
 
     // ---- entities ----

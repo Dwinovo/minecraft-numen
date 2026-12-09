@@ -416,7 +416,7 @@ public class PerceptionGameTests {
     }
 
     /**
-     * 同源:找方块从 scan_blocks 与 minecraft.scan.blocks 读到同一份团。标签照原版写法({@code #minecraft:logs})认,一个 id 一个标签
+     * 同源:找方块从 scan_blocks 与 minecraft.scan.blocks 读到同一份结果。标签照原版写法({@code #minecraft:logs})认,一个 id 一个标签
      * 同一次找;只是看,不存、没有编号,两份回执一字不差。
      */
     @GameTest(template = "floor16", timeoutTicks = 200, batch = "numen_perception")
@@ -432,7 +432,7 @@ public class PerceptionGameTests {
         java.util.concurrent.atomic.AtomicReference<ToolRun> viaTool = new java.util.concurrent.atomic.AtomicReference<>();
         java.util.concurrent.atomic.AtomicReference<ToolRun> viaCommand = new java.util.concurrent.atomic.AtomicReference<>();
 
-        // 团的中心是她脚下那一格,落地之前那一格还没定
+        // 搜索的中心是她脚下那一格,落地之前那一格还没定
         steps(helper)
                 .thenWaitUntil(() -> helper.assertTrue(companion.onGround(), "she has not landed"))
                 .thenExecute(() -> viaTool.set(lua(companion, "minecraft.scan.blocks(\"minecraft:gold_block\", \"#minecraft:logs\", {radius = " + 8 + "})")))
@@ -442,7 +442,7 @@ public class PerceptionGameTests {
                     String tool = viaTool.get().reply();
                     String line = viaCommand.get().reply();
                     helper.assertTrue(line != null, "scan blocks has not answered");
-                    helper.assertTrue(clusterHolding(clustersIn(tool), gold) != null && clusterHolding(clustersIn(tool), log) != null,
+                    helper.assertTrue(found(tool, gold) && found(tool, log),
                             "the gold block and the log are not both found: " + tool);
                     helper.assertTrue(tool.equals(line),
                             "scan_blocks and scan blocks find differently: " + tool + " / " + line);
@@ -647,7 +647,8 @@ public class PerceptionGameTests {
             helper.assertTrue(res != null, "the search never came back while every tick was already spent");
             helper.assertTrue(res.matches().stream().anyMatch(h -> h.pos().equals(sponge)),
                     "the sponge on the site was not found");
-            helper.assertTrue(res.sectionCapHit() || !res.stoppedEarly() && !res.collectCapHit(),
+            var coverage = res.coverage();
+            helper.assertTrue(coverage.sectionCapHit() || !coverage.stoppedEarly() && !coverage.collectCapHit(),
                     "the search came back without a conclusion about its coverage");
             level.removeBlock(sponge, false);
             CompanionFactory.despawn(level.getServer(), companion);
@@ -697,5 +698,135 @@ public class PerceptionGameTests {
             level.removeBlock(kept, false);
             CompanionFactory.despawn(level.getServer(), companion);
         });
+    }
+
+    /** 最近的一个:几个里给最近的那一块 Block;半径里没有就是 nil。 */
+    @GameTest(template = "floor16", timeoutTicks = 200, batch = "numen_perception")
+    public static void nearest_block_is_the_nearest_one_or_nil(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos near = helper.absolutePos(new BlockPos(6, 2, 3));
+        BlockPos far = helper.absolutePos(new BlockPos(9, 2, 3));
+        level.setBlockAndUpdate(near, Blocks.GOLD_BLOCK.defaultBlockState());
+        level.setBlockAndUpdate(far, Blocks.GOLD_BLOCK.defaultBlockState());
+        generateChunks(level, helper.absolutePos(new BlockPos(3, 2, 3)), 1);
+        NumenPlayer companion = spawnAt(helper, "gametest_nearest_eyes", new BlockPos(3, 2, 3), false);
+        java.util.concurrent.atomic.AtomicReference<ToolRun> some = new java.util.concurrent.atomic.AtomicReference<>();
+        java.util.concurrent.atomic.AtomicReference<ToolRun> none = new java.util.concurrent.atomic.AtomicReference<>();
+
+        steps(helper)
+                .thenWaitUntil(() -> helper.assertTrue(companion.onGround(), "she has not landed"))
+                .thenExecute(() -> {
+                    some.set(lua(companion, "minecraft.scan.nearest_block(\"minecraft:gold_block\", {radius = 8})"));
+                    none.set(lua(companion, "minecraft.scan.nearest_block(\"minecraft:emerald_block\", {radius = 8})"));
+                })
+                .thenWaitUntil(() -> {
+                    helper.assertTrue(some.get().reply() != null && none.get().reply() != null, "no answer yet");
+                    JsonObject block = valueIn(some.get().reply()).getAsJsonObject();
+                    helper.assertTrue(block.get("name").getAsString().equals("minecraft:gold_block")
+                                    && block.get("pos").equals(com.dwinovo.numen.script.JsonValues.toJson(
+                                    com.dwinovo.numen.api.sdk.Positions.value(near))),
+                            "not the nearest gold block: " + some.get().reply());
+                    helper.assertTrue(valueIn(none.get().reply()).isJsonNull(), "nothing to find is nil: " + none.get().reply());
+                })
+                .thenExecute(() -> {
+                    level.removeBlock(near, false);
+                    level.removeBlock(far, false);
+                    CompanionFactory.despawn(level.getServer(), companion);
+                })
+                .thenSucceed();
+    }
+
+    /** 清点种类:每种方块的格数与最近的一块,最近的种类在前。 */
+    @GameTest(template = "floor16", timeoutTicks = 200, batch = "numen_perception")
+    public static void block_types_counts_every_kind_nearest_first(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos gold = helper.absolutePos(new BlockPos(4, 3, 3));
+        BlockPos diamondA = helper.absolutePos(new BlockPos(6, 3, 3));
+        BlockPos diamondB = helper.absolutePos(new BlockPos(7, 3, 3));
+        level.setBlockAndUpdate(gold, Blocks.GOLD_BLOCK.defaultBlockState());
+        level.setBlockAndUpdate(diamondA, Blocks.DIAMOND_BLOCK.defaultBlockState());
+        level.setBlockAndUpdate(diamondB, Blocks.DIAMOND_BLOCK.defaultBlockState());
+        generateChunks(level, helper.absolutePos(new BlockPos(3, 2, 3)), 1);
+        NumenPlayer companion = spawnAt(helper, "gametest_census_eyes", new BlockPos(3, 2, 3), false);
+        java.util.concurrent.atomic.AtomicReference<ToolRun> census = new java.util.concurrent.atomic.AtomicReference<>();
+
+        steps(helper)
+                .thenWaitUntil(() -> helper.assertTrue(companion.onGround(), "she has not landed"))
+                .thenExecute(() -> census.set(lua(companion, "minecraft.scan.block_types({radius = 6})")))
+                .thenWaitUntil(() -> {
+                    helper.assertTrue(census.get().reply() != null, "block_types has not answered");
+                    var kinds = valueIn(census.get().reply()).getAsJsonArray();
+                    int goldAt = -1, diamondAt = -1;
+                    for (int i = 0; i < kinds.size(); i++) {
+                        JsonObject kind = kinds.get(i).getAsJsonObject();
+                        switch (kind.get("name").getAsString()) {
+                            case "minecraft:gold_block" -> {
+                                goldAt = i;
+                                helper.assertTrue(kind.get("count").getAsInt() == 1, "gold count: " + kind);
+                            }
+                            case "minecraft:diamond_block" -> {
+                                diamondAt = i;
+                                helper.assertTrue(kind.get("count").getAsInt() == 2, "diamond count: " + kind);
+                                helper.assertTrue(kind.getAsJsonObject("nearest").get("pos").equals(
+                                                com.dwinovo.numen.script.JsonValues.toJson(
+                                                        com.dwinovo.numen.api.sdk.Positions.value(diamondA))),
+                                        "diamond nearest: " + kind);
+                            }
+                            default -> { }
+                        }
+                    }
+                    helper.assertTrue(goldAt >= 0 && diamondAt > goldAt, "gold then diamond expected: " + census.get().reply());
+                })
+                .thenExecute(() -> {
+                    level.removeBlock(gold, false);
+                    level.removeBlock(diamondA, false);
+                    level.removeBlock(diamondB, false);
+                    CompanionFactory.despawn(level.getServer(), companion);
+                })
+                .thenSucceed();
+    }
+
+    /** 一条脉:挨着的(对角也算)同类连在一起,隔开的不算;到 count 停并在回执里说还有。 */
+    @GameTest(template = "floor16", timeoutTicks = 200, batch = "numen_perception")
+    public static void vein_follows_touching_blocks_and_says_when_it_stops(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        List<BlockPos> vein = List.of(new BlockPos(6, 2, 3), new BlockPos(7, 3, 3), new BlockPos(8, 3, 4)).stream()
+                .map(helper::absolutePos).toList();
+        BlockPos apart = helper.absolutePos(new BlockPos(12, 2, 3));
+        vein.forEach(p -> level.setBlockAndUpdate(p, Blocks.GOLD_BLOCK.defaultBlockState()));
+        level.setBlockAndUpdate(apart, Blocks.GOLD_BLOCK.defaultBlockState());
+        generateChunks(level, helper.absolutePos(new BlockPos(3, 2, 3)), 1);
+        NumenPlayer companion = spawnAt(helper, "gametest_vein_eyes", new BlockPos(3, 2, 3), false);
+        java.util.concurrent.atomic.AtomicReference<ToolRun> whole = new java.util.concurrent.atomic.AtomicReference<>();
+        java.util.concurrent.atomic.AtomicReference<ToolRun> cut = new java.util.concurrent.atomic.AtomicReference<>();
+        java.util.concurrent.atomic.AtomicReference<ToolRun> gone = new java.util.concurrent.atomic.AtomicReference<>();
+        String start = xyz(vein.get(1));
+
+        steps(helper)
+                .thenWaitUntil(() -> helper.assertTrue(companion.onGround(), "she has not landed"))
+                .thenExecute(() -> {
+                    whole.set(lua(companion, "minecraft.scan.vein(" + start + ")"));
+                    cut.set(lua(companion, "minecraft.scan.vein(" + start + ", {count = 2})"));
+                    gone.set(lua(companion, "minecraft.scan.vein({name = \"minecraft:iron_ore\", pos = " + start + "})"));
+                })
+                .thenWaitUntil(() -> {
+                    helper.assertTrue(whole.get().reply() != null && cut.get().reply() != null
+                            && gone.get().reply() != null, "no answer yet");
+                    var all = blocksFound(whole.get().reply());
+                    helper.assertTrue(all.size() == 3 && vein.stream().allMatch(p -> found(whole.get().reply(), p))
+                                    && !found(whole.get().reply(), apart),
+                            "the vein is the three touching blocks: " + whole.get().reply());
+                    helper.assertTrue(blocksFound(cut.get().reply()).size() == 2
+                                    && cut.get().reply().contains("stopped at 2 blocks"),
+                            "count 2 stops and says so: " + cut.get().reply());
+                    helper.assertTrue(blocksFound(gone.get().reply()).isEmpty(),
+                            "a Block whose cell holds something else is empty: " + gone.get().reply());
+                })
+                .thenExecute(() -> {
+                    vein.forEach(p -> level.removeBlock(p, false));
+                    level.removeBlock(apart, false);
+                    CompanionFactory.despawn(level.getServer(), companion);
+                })
+                .thenSucceed();
     }
 }

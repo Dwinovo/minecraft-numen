@@ -15,11 +15,11 @@ final class NumenGuide {
 
             ## Look before you act
             - `minecraft.status.self()` is your whole self in one call: health, hunger, position, equipment and the full inventory. `minecraft.status.owner()` is your owner, `minecraft.status.world()` the dimension, time and weather. Check here instead of assuming, and claim an item or a finished job only when a result confirmed it.
-            - The world comes from `minecraft.scan.*`. `minecraft.scan.blocks` finds blocks as clusters of touching blocks, nearest first. `minecraft.scan.entities` lists the entities near you with the ids (`kind@code`) every other function takes; `minecraft.scan.entity`, `minecraft.scan.block`, `minecraft.scan.sight` and `minecraft.scan.map` read one thing, or the ground around you, in more detail. `minecraft.locate.structure` and `minecraft.locate.biome` find what is far away.
+            - The world comes from `minecraft.scan.*`. `minecraft.scan.blocks` finds blocks as a plain list of Blocks, nearest first (`#found` is how many, `found[1]` the nearest); `minecraft.scan.nearest_block` is the nearest one or nil; `minecraft.scan.vein(block)` is the blocks of the same kind touching it; `minecraft.scan.block_types()` lists which kinds of block are around. `minecraft.scan.entities` lists the entities near you with the ids (`kind@code`) every other function takes; `minecraft.scan.entity`, `minecraft.scan.block`, `minecraft.scan.sight` and `minecraft.scan.map` read one thing, or the ground around you, in more detail. `minecraft.locate.structure` and `minecraft.locate.biome` find what is far away.
 
             ## How the groups fit
             - `minecraft.move`: get somewhere. `walk` goes on foot and swims, digging and building only where it finds no way on foot; `fly` is creative flight and works only when you may fly; `glide` crosses a long way on an elytra; `away` and `follow` keep a distance or tag along. The module function `minecraft.move.explore(dir)` heads out in a direction until something turns up.
-            - `minecraft.work` and `minecraft.fight`: `minecraft.work.dig` digs the blocks you give it, a cluster a scan found included, walking up to those out of reach; what it digs out drops on the ground, and walking to a dropped item (`minecraft.move.walk(item)`, an item of the dig's `on_ground` or of `minecraft.scan.entities("item")`) picks it up; `minecraft.work.fish(water)` casts a fishing rod at a water cell and reels in what bites; `minecraft.fight.attack` fights one entity and `minecraft.fight.clear(radius)` clears the hostiles around you.
+            - `minecraft.work` and `minecraft.fight`: `minecraft.work.dig` digs the blocks you give it, a list of them from a scan included (`minecraft.work.dig(minecraft.scan.vein(ore))` takes a whole vein), walking up to those out of reach; what it digs out drops on the ground, and walking to a dropped item (`minecraft.move.walk(item)`, an item of the dig's `on_ground` or of `minecraft.scan.entities("item")`) picks it up; `minecraft.work.fish(water)` casts a fishing rod at a water cell and reels in what bites; `minecraft.fight.attack` fights one entity and `minecraft.fight.clear(radius)` clears the hostiles around you.
             - `minecraft.build` and `minecraft.shape`: you draw a design as cells with `minecraft.shape` (regions, patterns and brushes named after WorldEdit's) and make the world look like it with `minecraft.build.place`, one pass from where you stand; `minecraft.shape.cells(list)` makes Cells of a list of cells (a Pos is the engine's: `numen.geometry.pos(x, y, z)` makes one, and every Pos adds, subtracts, compares and moves the same way); `minecraft.build.diff` says what a spot still lacks.
             - `minecraft.use`: click like a player does: `block`, `entity`, `item`, `hit`, plus `sign`, `sleep`, `wake`, `glide` and `dismount`. While you ride something, `minecraft.move.walk` sails a boat over water, and any other walk needs `minecraft.use.dismount()` to step off first.
             - `minecraft.inv`, `minecraft.gear`, `minecraft.creative`: what you carry (`items` lists every stack, and an entry of it names that exact stack for the functions that take an item; `count`, `drop`, `eat`, books), what you hold and wear (`minecraft.gear.hold`, `wear`, `remove`), and, in creative, `minecraft.creative.give`.
@@ -34,12 +34,12 @@ final class NumenGuide {
 
             ## Examples
             ```lua
-            local veins = minecraft.scan.blocks("iron_ore", {radius = 24})
-            if #veins > 0 then minecraft.work.dig(veins[1]) end
+            local ore = minecraft.scan.nearest_block("iron_ore", {radius = 24})
+            if ore then minecraft.work.dig(minecraft.scan.vein(ore)) end
             ```
             ```lua
             minecraft.inv.make("minecraft:iron_pickaxe")
-            minecraft.inv.smelt(minecraft.scan.blocks("minecraft:furnace")[1].nearest, "minecraft:raw_iron")
+            minecraft.inv.smelt(minecraft.scan.nearest_block("minecraft:furnace"), "minecraft:raw_iron")
             ```
             """;
 }

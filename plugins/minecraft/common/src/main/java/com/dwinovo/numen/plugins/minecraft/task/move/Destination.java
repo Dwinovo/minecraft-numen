@@ -28,7 +28,7 @@ import net.minecraft.world.entity.item.ItemEntity;
  *       它本身留给 {@code minecraft.work.dig};</li>
  *   <li>{@code away}:离它至少 {@code range} 格({@link Goals#within} 的最大是无穷)。</li>
  * </ul>
- * 一只实体按编目标那一刻它所在的那一格算。一堆格子(一团矿)对每一种到达都成立:{@code at}、{@code near}、{@code use}
+ * 一只实体按编目标那一刻它所在的那一格算。一堆格子(一条矿脉)对每一种到达都成立:{@code at}、{@code near}、{@code use}
  * 是到了其中任何一格就算({@link Goals#anyOf});{@code dig} 是够得着其中任意一个 {@code minecraft.work.dig} 挖得成的方块,
  * 同样划算的站位里优先一次够得着最多格的({@link Goals#dig(List, com.dwinovo.numen.plugins.minecraft.pathing.world.BodyStats)});
  * {@code away} 是离其中每一格都够远({@link Goals#allOf})。成员有界:只取离出发点最近的 {@link #MEMBERS} 格。

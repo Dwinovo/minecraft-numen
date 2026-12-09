@@ -6,7 +6,6 @@ import java.util.List;
 import java.util.Map;
 
 import com.dwinovo.numen.plugins.minecraft.Constants;
-import com.dwinovo.numen.plugins.minecraft.tools.Clusters;
 import com.dwinovo.numen.plugins.minecraft.tools.shape.ShapeTypes;
 import com.dwinovo.numen.script.ScriptType;
 import com.dwinovo.numen.api.permission.Listing;
@@ -18,13 +17,12 @@ import com.dwinovo.numen.api.sdk.LuaCodecs;
 import com.dwinovo.numen.api.sdk.Place;
 import com.dwinovo.numen.api.sdk.Positions;
 import com.dwinovo.numen.api.sdk.Target;
-import com.dwinovo.numen.plugins.minecraft.tools.ScanOps;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.block.Block;
 
 /**
- * 去哪儿:一格、一列、一个高度、一只实体,或一堆格子(扫描交回的一团 Cluster、一串格 Cells)。写法只在 {@link #CODEC} 认,格子、
+ * 去哪儿:一格、一列、一个高度、一只实体,或一堆格子(扫描交回的一串 Block、一串格 Cells)。写法只在 {@link #CODEC} 认,格子、
  * 一串格、一处与实体的读法借 SDK 的那一份;怎样算到了是 {@link Arrival} 的事。
  *
  * <p>点名的是方块还是一处位置,决定了没说距离时走到哪儿({@link #beside}):位置能站进去就站进去,方块与实体站不进去,走到旁边。
@@ -52,7 +50,7 @@ public sealed interface Where {
     /** 一只实体(带 {@code id} 的表或身份):去处按编目标那一刻它所在的那一格。 */
     record Mob(EntityRef ref) implements Where {}
 
-    /** 一堆格子(扫描交回的一团、一串格),至少一格。 */
+    /** 一堆格子(扫描交回的一串方块、一串格),至少一格。 */
     record Cells(List<Cell> items) implements Where {
 
         public Cells {
@@ -71,7 +69,7 @@ public sealed interface Where {
             return items.stream().map(Cell::pos).toList();
         }
 
-        /** 点名的都是方块(一团、或一串带 {@code name} 的表),不是一串位置。 */
+        /** 点名的都是方块(一串带 {@code name} 的表),不是一串位置。 */
         public boolean blocks() {
             return items.stream().allMatch(c -> c.block() != null);
         }
@@ -88,7 +86,7 @@ public sealed interface Where {
         };
     }
 
-    /** 一团、一串表是一堆格子;带 {@code id} 没有坐标的表或一段实体身份的文字是一只实体;别的是一处(一格、一列、一个高度)。写回去照原样。 */
+    /** 一串表是一堆格子;带 {@code id} 没有坐标的表或一段实体身份的文字是一只实体;别的是一处(一格、一列、一个高度)。写回去照原样。 */
     @SuppressWarnings("unchecked")
     Codec<Where> CODEC = new Codec<>() {
         private final Codec<EntityRef> entity = (Codec<EntityRef>) LuaCodecs.of(EntityRef.class, Constants.PLUGIN);
@@ -98,7 +96,7 @@ public sealed interface Where {
         @Override
         public ScriptType type() {
             return ScriptType.union(LuaCodecs.POS.type(), new ScriptType.Named("Block"), new ScriptType.Named("Entity"),
-                    LuaCodecs.of(ScanOps.Cluster.class, Constants.PLUGIN).type(), ShapeTypes.CELLS.type(),
+                    ScriptType.listOf(target.type()), ShapeTypes.CELLS.type(),
                     ScriptType.table(ScriptType.field("x", ScriptType.NUMBER, null),
                             ScriptType.field("z", ScriptType.NUMBER, null)),
                     ScriptType.table(ScriptType.field("y", ScriptType.NUMBER, null)));
@@ -106,10 +104,9 @@ public sealed interface Where {
 
         @Override
         public Where decode(Object value) {
-            if (Clusters.blocks(value) != null
-                    || value instanceof List<?> list && !list.isEmpty() && list.stream().allMatch(Map.class::isInstance)) {
+            if (value instanceof List<?> list && !list.isEmpty() && list.stream().allMatch(Map.class::isInstance)) {
                 List<Cell> items = new ArrayList<>();
-                for (Object item : Clusters.items(value)) {
+                for (Object item : list) {
                     Target one = target.decode(item);
                     items.add(new Cell(one.cell(), one.block()));
                 }
@@ -121,7 +118,7 @@ public sealed interface Where {
             }
             if (value instanceof String s && Positions.coordinates(s) == null) {
                 throw new BadValue("a place is a table — a Pos, a Block, an Entity (or its id, \"zombie@3f9a1c\"), a "
-                        + "Cluster or Cells, a column {x = …, z = …} or a height {y = …}; got \"" + s + "\"");
+                        + "list of them or Cells, a column {x = …, z = …} or a height {y = …}; got \"" + s + "\"");
             }
             Place p = place.decode(value);
             if (p.cell() != null) {

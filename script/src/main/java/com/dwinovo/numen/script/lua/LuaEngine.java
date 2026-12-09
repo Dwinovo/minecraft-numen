@@ -403,8 +403,8 @@ public final class LuaEngine implements ScriptEngine {
     }
 
     /**
-     * 一个返回值里带方法的值:换成 Lua 值时带上它的类的元表——模块里与类同名的那张表,按类名的最后一段认({@code numen.Cluster} 的方法写在
-     * {@code M.Cluster} 上)。
+     * 一个返回值里带方法的值:换成 Lua 值时带上它的类的元表——模块里与类同名的那张表,按类名的最后一段认({@code minecraft.Cells} 的方法写在
+     * {@code M.Cells} 上)。
      */
     private static Object instance(ScriptType.Class type, Object value) {
         return new LuaSandbox.Instance(type.name().substring(type.name().lastIndexOf('.') + 1), type.home(), value);

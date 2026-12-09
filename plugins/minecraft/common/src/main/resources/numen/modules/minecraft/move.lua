@@ -17,7 +17,7 @@ function M.explore(dir, opts)
   local check, seconds, hop = opts.until_, opts.seconds or 60, opts.hop or 16
   if type(check) ~= "function" then
     raise("bad_argument", "minecraft.move.explore needs until_ = a function to call after each hop",
-        "minecraft.move.explore(\"north\", {until_ = function() return minecraft.scan.blocks(\"iron_ore\")[1] end})")
+        "minecraft.move.explore(\"north\", {until_ = function() return minecraft.scan.nearest_block(\"iron_ore\") end})")
   end
   local dx, dz
   if type(dir) == "string" then

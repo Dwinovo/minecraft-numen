@@ -78,16 +78,4 @@ class ShapeModuleTest {
         assertFalse(missing.ok());
         assertTrue(missing.message().contains("which the legend does not name"), missing.message());
     }
-
-    @Test
-    void aClusterFiltersAndLosesCells() {
-        String out = printed("""
-                local function b(x) return {name = "minecraft:iron_ore", pos = numen.geometry.pos(x, 0, 0)} end
-                local c = minecraft.scan.cluster({b(1), b(2), b(3)})
-                local f = c:filter(function(x) return x.pos.x ~= 1 end)
-                local m = c:minus({x = 2, y = 0, z = 0})
-                print(f.count, f.nearest.pos.x, m.count, m.blocks[2].pos.x)
-                """);
-        assertTrue(out.startsWith("2\t2\t2\t3"), out);
-    }
 }

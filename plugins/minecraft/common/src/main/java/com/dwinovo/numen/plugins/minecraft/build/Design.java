@@ -5,7 +5,6 @@ import com.dwinovo.numen.api.sdk.BadValue;
 import com.dwinovo.numen.api.sdk.Codec;
 import com.dwinovo.numen.plugins.minecraft.tools.shape.ShapeTypes;
 import com.dwinovo.numen.api.sdk.Positions;
-import com.dwinovo.numen.plugins.minecraft.tools.Clusters;
 import net.minecraft.core.BlockPos;
 
 import java.util.ArrayList;
@@ -37,7 +36,7 @@ public record Design(List<Cell> cells) {
         }
     }
 
-    /** 一团、一串 Block 或 Pos、或一格,读成一串格;写回去照原样。 */
+    /** 一串 Block 或 Pos、或一格,读成一串格;写回去照原样。 */
     public static final Codec<Design> CODEC = new Codec<>() {
         @Override
         public ScriptType type() {
@@ -52,7 +51,7 @@ public record Design(List<Cell> cells) {
         @Override
         public Design decode(Object value) {
             List<Cell> cells = new ArrayList<>();
-            List<Object> items = Clusters.items(value);
+            List<?> items = value instanceof List<?> list ? list : List.of(value);
             for (int i = 0; i < items.size(); i++) {
                 Object item = items.get(i);
                 try {

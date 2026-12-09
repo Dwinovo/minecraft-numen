@@ -257,9 +257,9 @@ public class PermissionGameTests {
         });
     }
 
-    /** 挖这一团,挖完为止({@link GameTestKit#mine(NumenPlayer, String, int)}):团的方块原样写进程序。 */
-    private static Mining mineCluster(NumenPlayer companion, com.google.gson.JsonObject cluster) {
-        return mine(companion, blocksOf(cluster), 0);
+    /** 挖扫描找到的这些方块,挖完为止({@link GameTestKit#mine(NumenPlayer, String, int)}):方块原样写进程序。 */
+    private static Mining mineFound(NumenPlayer companion, String scanReply) {
+        return mine(companion, blocksIn(scanReply), 0);
     }
 
     /**
@@ -286,10 +286,10 @@ public class PermissionGameTests {
         succeedWhen(helper, () -> {
             if (mine[0] == null) {
                 helper.assertTrue(reply.reply() != null, "scan_blocks has not replied");
-                var cluster = clusterHolding(clustersIn(reply.reply()), helper.absolutePos(stems.get(0)));
-                helper.assertTrue(cluster != null && !cluster.has("permission") && !reply.reply().contains("denied"),
+                helper.assertTrue(found(reply.reply(), helper.absolutePos(stems.get(0)))
+                                && !reply.reply().contains("denied"),
                         "the scan tells her what her owner allows: " + reply.reply());
-                mine[0] = mineCluster(companion, cluster);
+                mine[0] = mineFound(companion, reply.reply());
             }
             String result = mine[0].done() ? mine[0].outcome() : null;
             helper.assertTrue(result != null, "mine has not finished");
@@ -340,10 +340,10 @@ public class PermissionGameTests {
         succeedWhen(helper, () -> {
             if (mine[0] == null) {
                 helper.assertTrue(reply.reply() != null, "scan_blocks has not replied");
-                var cluster = clusterHolding(clustersIn(reply.reply()), helper.absolutePos(column.get(0)));
-                helper.assertTrue(cluster != null && cluster.get("count").getAsInt() == 4,
-                        "the column is not one cluster of four: " + reply.reply());
-                mine[0] = mineCluster(companion, cluster);
+                helper.assertTrue(found(reply.reply(), helper.absolutePos(column.get(0)))
+                                && blocksFound(reply.reply()).size() == 4,
+                        "the column is not four blocks: " + reply.reply());
+                mine[0] = mineFound(companion, reply.reply());
             }
             String result = mine[0].done() ? mine[0].outcome() : null;
             helper.assertTrue(result != null, "mine has not finished");

@@ -20,9 +20,9 @@ end
 
 -- the cell of a crafting table to craft at: the nearest within 16 blocks, or one you carry put down beside you
 local function table_cell()
-  local found = minecraft.scan.blocks("minecraft:crafting_table", {radius = 16})
-  if #found > 0 then
-    return found[1].nearest
+  local found = minecraft.scan.nearest_block("minecraft:crafting_table", {radius = 16})
+  if found then
+    return found
   end
   if minecraft.inv.count("minecraft:crafting_table") == 0 then
     raise("not_found", "no crafting table within 16 blocks and none in your pack",

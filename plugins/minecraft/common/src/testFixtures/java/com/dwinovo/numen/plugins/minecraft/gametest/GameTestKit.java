@@ -379,12 +379,12 @@ public final class GameTestKit {
     }
 
     /**
-     * 当场就挖 {@code blocks}(一团,或一串 Block 或 Pos 的 Lua 写法),一轮一轮地调:{@code minecraft.work.dig(blocks, {count = 还差几格})}
-     * 自己走到够得着最多格的地方挖,挖出来的东西落在地上;那一团还有没挖的格,就再来一轮。每一步是一段一行的程序,方块每次原样写进去;
+     * 当场就挖 {@code blocks}(一串 Block 或 Pos 的 Lua 写法),一轮一轮地调:{@code minecraft.work.dig(blocks, {count = 还差几格})}
+     * 自己走到够得着最多格的地方挖,挖出来的东西落在地上;那一串还有没挖的格,就再来一轮。每一步是一段一行的程序,方块每次原样写进去;
      * 挖了几格读那件活的收尾数据,脚本里拿不到它。
      * 不另挂每刻的回调,每次问 {@link Mining#done} 时往下推一步。
      *
-     * <p>哪一步(走、挖)失败,这次挖矿就以那一步的结论收场;挖够了、那一团不剩了,或一轮一格也没挖到,以最后一次挖的结论收场。
+     * <p>哪一步(走、挖)失败,这次挖矿就以那一步的结论收场;挖够了、那一串不剩了,或一轮一格也没挖到,以最后一次挖的结论收场。
      *
      * @param count 挖够几格;0 是手边与够不着的都挖完为止
      */
@@ -398,7 +398,7 @@ public final class GameTestKit {
      */
     static final class Mining {
 
-        /** 一团最多走几轮:每轮至少挖掉一格,轮数到了还没挖完就以最后一次挖的结论收场。 */
+        /** 一串最多走几轮:每轮至少挖掉一格,轮数到了还没挖完就以最后一次挖的结论收场。 */
         private static final int MAX_ROUNDS = 16;
 
         private enum Step { BEFORE, DIG }
@@ -453,7 +453,7 @@ public final class GameTestKit {
             }
         }
 
-        /** 挖够了、那一团不剩了,或这一轮一格也没挖到,就以最后一次挖的结论收场;否则再走一轮。 */
+        /** 挖够了、那一串不剩了,或这一轮一格也没挖到,就以最后一次挖的结论收场;否则再走一轮。 */
         private void nextRound() {
             long left = lastDig.result(DigCompanionTask.Dug.class).left();
             if ((count > 0 && dug >= count) || left == 0 || dugThisRound == 0 || ++rounds >= MAX_ROUNDS) {
@@ -513,33 +513,21 @@ public final class GameTestKit {
         }
     }
 
-    /** {@code minecraft.scan.blocks} 交回的团,近的在前。 */
-    static com.google.gson.JsonArray clustersIn(String reply) {
+    /** {@code minecraft.scan.blocks} 交回的一串 Block,近的在前。 */
+    static com.google.gson.JsonArray blocksFound(String reply) {
         return valueIn(reply).getAsJsonArray();
     }
 
-    /** 一团的方块写成 Lua 的一串 Block,和程序把扫描结果原样交出去一样。 */
-    static String blocksOf(com.google.gson.JsonObject cluster) {
+    /** 一次扫描找到的全部方块写成 Lua 的一串 Block,和程序把扫描结果原样交出去一样。 */
+    static String blocksIn(String scanReply) {
         List<String> blocks = new java.util.ArrayList<>();
-        for (var element : cluster.getAsJsonArray("blocks")) {
+        for (var element : blocksFound(scanReply)) {
             var block = element.getAsJsonObject();
             var pos = block.getAsJsonObject("pos");
             blocks.add("{name = \"" + block.get("name").getAsString() + "\", pos = {x = " + pos.get("x").getAsInt()
                     + ", y = " + pos.get("y").getAsInt() + ", z = " + pos.get("z").getAsInt() + "}}");
         }
         return "{" + String.join(", ", blocks) + "}";
-    }
-
-    /** 一次扫描找到的全部方块(各团连在一起)写成 Lua 的一串 Block。 */
-    static String blocksIn(String scanReply) {
-        List<String> all = new java.util.ArrayList<>();
-        for (var cluster : clustersIn(scanReply)) {
-            String blocks = blocksOf(cluster.getAsJsonObject());
-            if (blocks.length() > 2) {
-                all.add(blocks.substring(1, blocks.length() - 1));
-            }
-        }
-        return "{" + String.join(", ", all) + "}";
     }
 
     /** 一次调用交回的值(JSON);失败时是错误值的 {@code data};都没有是 JSON 的 null。 */
@@ -572,18 +560,15 @@ public final class GameTestKit {
         return value.isJsonObject() ? value.getAsJsonObject() : new com.google.gson.JsonObject();
     }
 
-    /** 有 {@code cell} 这一格的那一团(它的方块里有一块的 pos 是这一格);没有为 null。 */
-    static com.google.gson.JsonObject clusterHolding(com.google.gson.JsonArray clusters, BlockPos cell) {
+    /** 一次扫描找到的方块里有没有 {@code cell} 这一格。 */
+    static boolean found(String scanReply, BlockPos cell) {
         JsonElement wanted = JsonValues.toJson(Positions.value(cell));
-        for (var element : clusters) {
-            var cluster = element.getAsJsonObject();
-            for (var block : cluster.getAsJsonArray("blocks")) {
-                if (block.getAsJsonObject().get("pos").equals(wanted)) {
-                    return cluster;
-                }
+        for (var block : blocksFound(scanReply)) {
+            if (block.getAsJsonObject().get("pos").equals(wanted)) {
+                return true;
             }
         }
-        return null;
+        return false;
     }
 
     /** 对着 {@code rel} 那一格按一下,同步调用:左键是 {@code minecraft.use.hit},右键是 {@code minecraft.use.block}。 */

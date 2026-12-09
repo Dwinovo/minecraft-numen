@@ -11,7 +11,7 @@ import java.util.Map;
 
 /**
  * 位置的写法,只在这里读:一格是 Pos {@code {x = 120, y = 64, z = -35}},小数按 Minecraft 的定义换成所在的那一格
- * ({@code BlockPos.containing});任何带 {@code pos} 字段的表(方块、实体、掉落物、一团的 {@code nearest})放在一格的地方就是它的
+ * ({@code BlockPos.containing});任何带 {@code pos} 字段的表(方块、实体、掉落物)放在一格的地方就是它的
  * {@code pos}。旧写法——{@code {120, 64, -35}}、{@code "120 64 -35"}、{@code "120,64,-35"}——读不成,报错带上改好的那个值。
  */
 public final class Positions {

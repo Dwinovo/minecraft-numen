@@ -172,7 +172,7 @@ public class ScriptGameTests {
         NumenPlayer her = spawnAt(helper, "gametest_lua_mine", new BlockPos(9, 7, 9), false);
         her.getInventory().add(new ItemStack(Items.IRON_PICKAXE));
         LlmToolCall run = programCall("""
-                local r = minecraft.work.dig(minecraft.scan.blocks("minecraft:iron_ore", {radius = 8})[1])
+                local r = minecraft.work.dig(minecraft.scan.vein(minecraft.scan.nearest_block("minecraft:iron_ore", {radius = 8})))
                 for _, item in ipairs(r.on_ground) do pcall(minecraft.move.walk, item) end
                 return r.dug""");
         Round[] round = new Round[1];

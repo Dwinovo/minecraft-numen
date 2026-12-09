@@ -82,12 +82,13 @@ public final class MineIron implements Scenario {
 
     @Override
     public String solution(Scene scene) {
-        // 一轮:先走到一次够得着那一团最多格的地方(挖开石头过去),再挖手够得着的,再扫一次看还剩什么,直到一块不剩
-        StringBuilder program = new StringBuilder("local found = minecraft.scan.blocks(\"iron_ore\", {radius = 12})\n");
+        // 一轮:取最近的一块,连着它的整条脉一起挖(先走到一次够得着最多格的地方,挖开石头过去),再找一次看还剩什么,直到一块不剩
+        StringBuilder program = new StringBuilder(
+                "local ore = minecraft.scan.nearest_block(\"iron_ore\", {radius = 12})\n");
         program.append("""
-                while #found > 0 do
-                  minecraft.work.dig(found[1])
-                  found = minecraft.scan.blocks("iron_ore", {radius = 12})
+                while ore do
+                  minecraft.work.dig(minecraft.scan.vein(ore))
+                  ore = minecraft.scan.nearest_block("iron_ore", {radius = 12})
                 end
                 """);
         // 粗铁落在挖空的矿洞里,有的洞只有一格高、走不进去:站进芯的正中(挖开头顶那格)

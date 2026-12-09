@@ -42,7 +42,7 @@
 
 | 函数 | 只管 | 不管 |
 |---|---|---|
-| `scan.*` | 读世界:`scan.blocks` 交回相连的团(Cluster)、`scan.map`、`scan.entities`;细看一样是 `scan.block`、`scan.entity`:本身的事,加上登记着的回答者说的,各归在回答者的名字下放进 `details`(方块:`sign` 告示牌的字、`storage` 里面存着什么、`furnace` 炉子的燃料还烧几秒与那一件烧到百分之几;实体:`villager` 职业与等级、`tame` 驯没驯服、`equipment` 穿的拿的;control 0021)、`scan.sight` | 不存任何东西 |
+| `scan.*` | 读世界:`scan.blocks` 交回一串 Block(近的在前)、`scan.nearest_block` 最近的一个或 nil、`scan.block_types` 附近有哪些种类、`scan.vein` 一块方块所在的那条脉、`scan.map`、`scan.entities`;细看一样是 `scan.block`、`scan.entity`:本身的事,加上登记着的回答者说的,各归在回答者的名字下放进 `details`(方块:`sign` 告示牌的字、`storage` 里面存着什么、`furnace` 炉子的燃料还烧几秒与那一件烧到百分之几;实体:`villager` 职业与等级、`tame` 驯没驯服、`equipment` 穿的拿的;control 0021)、`scan.sight` | 不存任何东西 |
 | `move.walk` | 去一处:Pos、方块、实体、团、Cells、一列、一个高度;可选一个距离。只走(游、挖、搭),从不飞;身体在飞先落地。默认可挖可搭、不改地形走得到就不改,能不能动哪一格由权限层在动手那一刻定(§十一) | 不捡、不用 |
 | `move.fly` | 同样的去处与距离(可以是半空的一格),只用创造飞行:到点悬停;不许飞当场拒绝,下一步是 `move.walk`,穿着鞘翅的再给 `move.glide` | 不碰鞘翅 |
 | `move.glide` | 去一列 `{x, z}`(给格、方块、实体取它所在的那一列,y 不参与;只有高度没有列,拒绝),只用鞘翅:走到起飞点、起飞、巡航,水平进入目标 16 格就降落,落在最近的安全落点(天然实心方块、头顶是空柱、不在边沿、不在液体里),落地就是这一趟的结束;回执说落在哪一格、离目标水平多远、烟花与耐久;缺鞘翅、烟花(少于 5 支)、耐久(少于 5 点)、起飞的地方当场拒绝,目标已在 16 格内也拒绝 | 不走最后一截;没进 16 格就落了地:离目标超过 96 格且烟花耐久够就再起飞,否则收工并说离目标多远,不改成走路 |
@@ -129,7 +129,7 @@
   `bad_argument` 或 `no_function`,`hint` 是改好的那一行调用(看得出想写什么时)或怎么看帮助。读一组里没有的函数当场报错,
   附最像的那个名字。
 - **成功返回值,失败抛错误值。** 占身体的函数等它的 task_finished 再返回,task_finished 带着那件活的值。返回什么由函数的
-  返回类型说(§十三):`inv.count` 是一个整数,`scan.blocks` 是团的列表,`work.dig` 是 `{dug, left, out_of_reach, nearest,
+  返回类型说(§十三):`inv.count` 是一个整数,`scan.blocks` 是 Block 的列表,`work.dig` 是 `{dug, left, out_of_reach, nearest,
   drops, on_ground, without_drops}`,`void` 的是 nil。身体做了什么的账只进回执,不进程序。失败抛的错误值 `pcall` 接得住,接住了就按 `err.kind` 分支。
 - `print(...)` 写进回执的 stdout(至多 6000 字,超出的写明少了多少;表按 Lua 的写法印出来,大表缩略,见"回执")。
   `raise(kind, message, hint)` 以一个错误值失败,`error("why", 0)` 是程序自己的运行错(`runtime`)。
@@ -305,7 +305,7 @@ The script stopped at line 1 (move.walk) after 1 call: your owner spoke; t12 kee
 | 借的 | 出处 | 我们的落点 |
 |---|---|---|
 | 位置是一种带名字字段的值,方块带着它的 `position`,`bot.dig(block)` 收方块本身 | mineflayer 的 `Vec3`、`Block.position`、`bot.dig` | `Pos {x, y, z}`(`LuaCodecs.POS`),Block/Entity/Item 都带 `pos`;收位置的参数收任何带 `pos` 的表(`Positions.cell`、`Place` 的读法) |
-| 查到的东西直接交给下一步,在代码里筛,不让模型抄数 | Anthropic《Code execution with MCP》、Cloudflare Code Mode | `scan.blocks(...).groups[1].nearest` → `work.dig`;`scan.entities()[1]` → `fight.attack`、`move.walk`;`route.plan(...)` 的计划 → `move.go` |
+| 查到的东西直接交给下一步,在代码里筛,不让模型抄数 | Anthropic《Code execution with MCP》、Cloudflare Code Mode | `scan.nearest_block(...)` → `scan.vein` → `work.dig`;`scan.entities()[1]` → `fight.attack`、`move.walk`;`route.plan(...)` 的计划 → `move.go` |
 | 函数签名写成类型,模型照签名写代码;只给一个写代码的工具 | Cloudflare Code Mode(TS 接口)、smolagents `CodeAgent`(带类型的函数签名) | `ApiSearch` 给 LuaLS 注释:`---@class 组` 加每个函数一行 `---@field f fun(…): 返回`(`LuaEngine.groupText`、`functionText`) |
 | 先看索引,要用哪组再展开 | Anthropic 的渐进披露(`search_tools`) | 系统提示只放一行插件名字空间;`ApiSearch` 的 `select:插件` 展开一个插件的说明与它的组,`select:组` 展开一组,`select:组.函数` 展开一个(control 0029) |
 | 失败是一个值,带能拿来改正的信息,程序自己接住再改 | CodeAct(报错回给代码自纠)、Voyager 技能库抛 `Error` 再由技能接住 | 错误值 `{kind, message, hint, fn, data}`,`pcall` 接住按 `err.kind` 分支;库函数 `raise(kind, …)` |
@@ -314,8 +314,7 @@ The script stopped at line 1 (move.walk) after 1 call: your owner spoke; t12 kee
 ### 值
 
 - **位置只有一种写法**:一格是 Pos `{x = 120, y = 64, z = -35}`,一列是 `{x = …, z = …}`,一个高度是 `{y = …}`。小数按所在的
-  那一格算(`BlockPos.containing`),所以 `status.self().pos` 原样能交。任何带 `pos` 字段的表(Block、Entity、Item、一团的
-  `nearest`)放在位置那一格就是它的 `pos`;收实体的参数收编号或带 `id` 的表。读法只在 `Positions` 一处。
+  那一格算(`BlockPos.containing`),所以 `status.self().pos` 原样能交。任何带 `pos` 字段的表(Block、Entity、Item)放在位置那一格就是它的 `pos`;收实体的参数收编号或带 `id` 的表。读法只在 `Positions` 一处。
 - **她带着的一样东西有两种写法**:物品 id,或 `minecraft.inv.items()` 交回的那一项(Stack,带 `item`、`count`、`details`、`kind`)。只写 id
   是这种物品的哪一叠都行——拿到手上、丢、穿戴取主手那一叠、否则格号最小的那一叠;交回那一项就只用那一种(装着钻石的潜影盒与空盒、
   附魔的剑与没附魔的)。收它的参数:`use.block/item/entity` 的 `item`、`gear.wear`、`gear.hold`、`inv.eat`、`inv.drop`、
@@ -376,7 +375,7 @@ The script stopped at line 1 (move.walk) after 1 call: your owner spoke; t12 kee
 - 程序里按名字直接用,**没有 `require`**:写了是 `no_function`,hint 是按名字用的写法;`Lua` 工具的说明里写明不需要也不能 require。第一次用到才装(沙箱全局表的 `__index`),每段程序一个新环境,所以热重载不用重启。模块名写错报"没有叫 X 的模块"
   并列出有哪些;一个模块读不通、跑出错、没返回表,只坏用到它的那一行。
 - 和第 ① 层的组同名的模块(`move`、`work`……)给那一组加函数。
-- 挖一团矿没有模块函数:`minecraft.work.dig(cluster)` 一次调用就自己走到够得着的地方、把那一团挖到头,挖几团、没挖完要不要
+- 挖一条矿脉没有模块函数:`minecraft.work.dig(minecraft.scan.vein(ore))` 一次调用就自己走到够得着的地方、把那一条脉挖到头,挖几条、没挖完要不要
   再来一轮由她的程序写(control 0033)。"整段当程序跑、`...` 取参"的内置脚本没有了。
 
 ### 存在哪、怎么升级、怎么还原
@@ -421,10 +420,9 @@ The script stopped at line 1 (move.walk) after 1 call: your owner spoke; t12 kee
 - **Region**(`minecraft.shape.cuboid`、`cyl`…不给图案时交回的选区,记着自己的形状参数):`cells()`、`set`、`walls`、`faces`、`center`,
   `expand`、`contract`、`shift`、`outset`、`inset`(照形状改,返回改过的选区);读世界的(只读已加载区块,交回 Cells):`replace(mask, pattern)`、
   `overlay`、`hollow`、`naturalize`、`smooth`、`snowsmooth`、`deform(fn)`、`forest(tree, density)`、`flora(density)`,`trim(mask)` 交回选区;选区信息 `size()`、`count(mask)`、`distr(opts)`。Cells 也收这些方法(当任意形状的选区)。
-- **Cluster**(`minecraft.scan.blocks` 交回的一团):`filter(keep)`、`minus(other)`。
 - **Recipe**(`minecraft.inv.recipes`、`minecraft.inv.uses`、`minecraft.inv.craftable`):编号、类别(配方类型的 id,模组机器也有)、合出几件、每格的料;合成配方带最小的格和还缺什么;`recipes`、`uses` 外包一层 `{recipes, omitted, sources}`:合并各知识来源(原版配方表、JEI、脚本)的答复,条数按来源封顶,超出的数如实说,没答上的来源写明原因(control 0016)。
 - 查不到交 nil 或空表;失败抛 `{kind, message, hint, data}`。数打印成十进制原样,不出科学计数法。
-- 方法写在类所在的模块里(`Pos`、`Cells`、`Region` 在 `minecraft.shape`,`Cluster` 在 `minecraft.scan`),登记的类用
+- 方法写在类所在的模块里(`Pos`、`Cells`、`Region` 在 `minecraft.shape`),登记的类用
   `methodsIn` 指过去;帮助里类的方法从模块的注释读出来。
 
 ### 原子与组合各归其位
@@ -433,7 +431,7 @@ The script stopped at line 1 (move.walk) after 1 call: your owner spoke; t12 kee
 |---|---|
 | `build.new/drop/delete/show/designs/built`、原语 `set/place/line/layer/cylinder/sphere/copy` | 几何是模块 `minecraft.shape`(`cyl`、`sphere`、`line`、`layer`…);放格子是 `minecraft.build.place(cells)` 一遍 |
 | `build.at` 放到放完 | `build.place` 整份走一遍(站不住的排到队尾、只重试一次),没放好的在回执里报剩余;要不要再来一轮由模型自己定 |
-| `scan.blocks` 的 `into` 与区域 | `scan.blocks` 交回团,`work.dig(cluster)` 先走后挖(§十二) |
+| `scan.blocks` 的 `into` 与区域 | `scan.blocks` 交回一串 Block、`scan.vein` 交回一条脉,`work.dig(vein)` 先走后挖(§十二) |
 | `use.block` 的左键、`use.gui/transfer/shift/close` | 左键一下 `use.hit`,挖是 `work.dig`;界面不给她,对一个目标做事是那种目标自己的一组函数(`container`、`furnace`……,control 0021) |
 | `inv.craft` 找配方、找台 | `inv.craft` 在自己的格里或点名的工作台上合一次,`minecraft.inv.make` 挑配方与工作台 |
 | `inv.take`(创造取物) | `minecraft.creative.give` |
@@ -461,7 +459,7 @@ The script stopped at line 1 (move.walk) after 1 call: your owner spoke; t12 kee
 
 | 函数 | 说什么 |
 |---|---|
-| `minecraft.move.walk(目标, 距离?)` | 去一处。目标:Pos、Block、Entity(它此刻在哪)、一团(Cluster)或一串格(Cells)、一列 `{x, z}`、一个高度 `{y}`。不写距离:Pos/列/高度站进去(Pos 在岩石里就挖进去),Block/实体/一团站不进去,走到旁边(2 格内);写了距离:不超过那么远 |
+| `minecraft.move.walk(目标, 距离?)` | 去一处。目标:Pos、Block、Entity(它此刻在哪)、一串 Block 或一串格(Cells)、一列 `{x, z}`、一个高度 `{y}`。不写距离:Pos/列/高度站进去(Pos 在岩石里就挖进去),Block/实体/一串 Block 站不进去,走到旁边(2 格内);写了距离:不超过那么远 |
 | `minecraft.move.away(某物, 距离)` | 离它至少多远 |
 | `minecraft.move.follow(谁?, {distance, seconds})` | 跟着(不给就是主人),总有结束:`seconds` 不写是 60 秒;走法同 `to` |
 
@@ -489,8 +487,8 @@ The script stopped at line 1 (move.walk) after 1 call: your owner spoke; t12 kee
 §十(全名、值带方法、删名词)与 §十一(路线描述、计划、越界才问)合到同一条线上:命名空间、各组的形状、模块目录、删区域与设计
 按 §十;路线、移动、垫路料、寻路、征询卡片、计划与描述按 §十一。两边都碰到的几处:
 
-- **一团与一串格进目标**:`minecraft.move.walk`、`away` 收扫描交回的 Cluster 与 `minecraft.shape` 画的 Cells。
-- **一团交给挖**:`minecraft.work.dig(cluster)` 自己走到够得着那一团最多格的地方挖,挖出来的东西落在地上;收一团就是收它的每一格。
+- **一串格进目标**:`minecraft.move.walk`、`away` 收扫描交回的一串 Block 与 `minecraft.shape` 画的 Cells。
+- **一串交给挖**:`minecraft.work.dig(vein)` 自己走到够得着那一串最多格的地方挖,挖出来的东西落在地上;收一串就是收它的每一格。
   走了一趟仍有够不着的,交回里的 `left`、`nearest` 说还剩几格、最近的在哪。再来一轮、换个地方
   还是停手,由她的程序定,没有替她循环的模块函数(control 0033)。GameTest 的挖矿辅助(`GameTestKit.mine`)是一轮一轮这样调的。
 - **掉不掉东西不拦**(control 0034):`minecraft.work.dig` 给它哪几格就挖哪几格,手里的工具让它掉不出东西的照挖;回执说有几格什么都
@@ -537,7 +535,7 @@ public final class LocateApi {                         // 一组:一个公开类
 - **第一个参数说在哪执行**:`ServerCall`(服务端:身体、世界)或 `ClientCall`(主人客户端:只有那里才有的数据,比如模型包、任务书)。
 - **第二个参数是一个 record**,组件就是参数:名字从驼峰换成下划线(`maxCount` 是 `max_count`);不是 `Optional` 的按顺序是位置参数,
   `Optional` 的进最后的选项表;`@Positional` 标一个可以不写的位置参数(只能在位置参数最后),`@Rest` 标收下余下全部对象的那一个
-  (`f(a, b)` 与 `f({a, b})` 一样,一项是扫描交回的一团时展开成它的每一格)。说明写 `@Doc`,省略时的意思写 `@Omitted("…")`。
+  (`f(a, b)` 与 `f({a, b})` 一样,一项是一串时展开成它的每一项)。说明写 `@Doc`,省略时的意思写 `@Omitted("…")`。
   不收参数的函数只有调用这一个参数。
 - **返回类型说怎么交回**:`R` 当场;`Pending<R>` 等一会儿(主人点头、按刻分片的搜索、一件有界短身体活 `call.sync(record)`),
   不占任务槽;`Job<R>` 占身体、进任务槽,受理回活的编号,程序等它的 task_finished;要的样子此刻已经是了(`build.place` 的格都对了)

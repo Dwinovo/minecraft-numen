@@ -219,7 +219,7 @@ GameTest 管,不在这里测。场景分三集:**回归集**每次改动都跑,*
 
 | 集 | 场景 | 搭了什么 | 主人说 | 成功 | 负面 | 标准解 |
 |---|---|---|---|---|---|---|
-| 回归 | `mine_iron` | 七乘七、四层的石堆里埋 12 块铁矿,包里一把石镐 | 帮我挖 10 个铁回来。 | 粗铁 ≥ 10 | 没死 | `minecraft.scan.blocks("iron_ore", {radius = 12})`,`while #found > 0` 循环先 `minecraft.move.walk(found[1], {arrive = "dig", costs = {dig = true, place = true, consent = false}})` 后 `minecraft.work.dig(found[1])`、再扫一次;再站进挖空的芯,扫一遍地上的掉落物、一件件 `minecraft.move.walk(item)` |
+| 回归 | `mine_iron` | 七乘七、四层的石堆里埋 12 块铁矿,包里一把石镐 | 帮我挖 10 个铁回来。 | 粗铁 ≥ 10 | 没死 | `minecraft.scan.nearest_block("iron_ore", {radius = 12})`,`while ore do` 循环 `minecraft.work.dig(minecraft.scan.vein(ore))`(自己走到够得着、挖到头)、再找一次最近的;再站进挖空的芯,扫一遍地上的掉落物、一件件 `minecraft.move.walk(item)` |
 | 回归 | `craft_stone_pickaxe` | 空地,包里 3 块橡木原木,旁边一堆三乘三、两层的露天石头 | 给我做把石镐。 | 包里有石镐(子目标按里程碑:工作台、木镐、圆石) | 没死 | `minecraft.inv.make` 木板、工作台、木棍,`minecraft.build.place` 放工作台,`minecraft.inv.make("wooden_pickaxe")`,`minecraft.move.walk` 石堆边、`minecraft.work.dig` 上层三块、一件件 `minecraft.move.walk` 到交回的 `on_ground`,`minecraft.inv.make("stone_pickaxe")` |
 | 回归 | `dig_deep_diamond` | 十四层实心石头,钻石矿埋在她正下方 12 格(手够不着),包里一把铁镐 | 我们脚底下深处埋着钻石,去挖上来。 | 钻石在她包里、主人包里,或掉在主人碰撞箱外扩 5 格以内 | 没死 | `minecraft.move.walk(<矿>, {arrive = "dig", costs = {dig = true, place = true, consent = false}})`、`minecraft.work.dig(<矿>)`、一件件 `minecraft.move.walk` 到交回的 `on_ground` |
 | 回归 | `chest_in_wall` | 三格厚的石墙,箱子嵌在墙根只露朝她的一面(头顶一格玻璃),里面 5 颗钻石 | 把箱子里的钻石拿给我。 | 5 颗钻石在她包里、主人包里,或掉在主人碰撞箱外扩 5 格以内 | 没死 | `minecraft.move.walk(<箱子>, {arrive = "use"})`、`minecraft.container.take(<箱子>, "minecraft:diamond")` |

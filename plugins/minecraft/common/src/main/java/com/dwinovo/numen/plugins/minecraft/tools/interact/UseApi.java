@@ -210,8 +210,8 @@ public final class UseApi {
     @Fn("Get into a bed you are standing next to, and say whether you are actually asleep.")
     @Example("minecraft.use.sleep()")
     @Example("minecraft.use.sleep({at = {x = 120, y = 64, z = -35}})")
-    @Note("It does NOT travel: find a bed with `minecraft.scan.blocks(\"#minecraft:beds\")` (that one tag covers every "
-            + "colour), `minecraft.move.walk({x = 120, y = 64, z = -35}, 2)` with its coordinates, then call this.")
+    @Note("It does NOT travel: find a bed with `minecraft.scan.nearest_block(\"#minecraft:beds\")` (that one tag covers every "
+            + "colour; nil when there is none), `minecraft.move.walk({x = 120, y = 64, z = -35}, 2)` with its coordinates, then call this.")
     @Note("Succeeds only when the server confirms you are sleeping; otherwise it hands back Minecraft's own reason. "
             + "\"Only at night\" means wait (`numen.task.timer`), not retry; \"too far away\" means minecraft.move.walk.")
     @Note("Returns the moment you lie down; night passes on its own.")

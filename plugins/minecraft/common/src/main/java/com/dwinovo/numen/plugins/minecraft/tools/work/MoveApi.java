@@ -51,15 +51,15 @@ public final class MoveApi {
     }
 
     /** 去哪儿、多近算到:走与飞同一份。 */
-    public record Walk(@Doc("Where: a Pos, a Block, an Entity (where it is now), a Cluster or Cells from a scan (any of its "
-            + "cells), a column {x = …, z = …} or a height {y = …}.") Where where,
+    public record Walk(@Doc("Where: a Pos, a Block, an Entity (where it is now), a list of Blocks or Cells from a scan (any of "
+            + "its cells), a column {x = …, z = …} or a height {y = …}.") Where where,
                        @Doc("How close counts as there, in blocks (1-" + Arrival.MAX_RANGE + ").")
-                       @Omitted("stand in it; a Block, an Entity or a Cluster you can't stand in, go beside (within "
+                       @Omitted("stand in it; a Block, an Entity or a list of Blocks you can't stand in, go beside (within "
                                + Arrival.BESIDE + " blocks)") @Positional Optional<Integer> distance) {}
 
     @Fn("Go to a place on foot: walk and swim, dig and build where it finds no way on foot. It never flies.")
     @Example("minecraft.move.walk({x = 120, y = 64, z = -35})")
-    @Example("minecraft.move.walk(minecraft.scan.blocks(\"iron_ore\")[1].nearest)")
+    @Example("minecraft.move.walk(minecraft.scan.nearest_block(\"iron_ore\"))")
     @Example("minecraft.move.walk(creeper, 6)")
     @Example("minecraft.move.walk({x = 120, z = -35})")
     @Example("minecraft.move.walk({y = 12})")
@@ -70,7 +70,7 @@ public final class MoveApi {
             + "owner and the rules ruled about the cells it wanted to change. A trip that stops short fails with its "
             + "reason and the same account in the error's data.")
     @Note("Without a distance a Pos, a column or a height is stood in (a Pos inside rock is dug into); a Block, an Entity "
-            + "or a Cluster is gone beside. With a distance, within that many blocks of it.")
+            + "or a list of Blocks is gone beside. With a distance, within that many blocks of it.")
     @Note("It takes a way on foot when it finds one and digs, bridges or pillars only when it finds none; a way round too "
             + "long to turn up in a short search counts as none. Which blocks it may "
             + "change is your owner's rules to say: cells they forbid are walls to it, cells they ask about cost extra and "
@@ -86,7 +86,7 @@ public final class MoveApi {
     @Note("Sitting in a boat, it sails to the water nearest the place; a place on land ends at the shore, still sitting "
             + "in the boat. Any other vehicle, or a place that is not a Pos or a column, fails at once and names "
             + "`minecraft.use.dismount()`: a trip never steps off by itself.")
-    @Note("A Pos, Block or Cluster that can't be stood in, used or reached as asked, or an Entity that is gone, fails "
+    @Note("A Pos, Block or list of Blocks that can't be stood in, used or reached as asked, or an Entity that is gone, fails "
             + "at once with the reason and nothing starts.")
     @SeeAlso({"minecraft.move.fly", "minecraft.move.glide", "minecraft.move.away", "minecraft.move.follow", "minecraft.use.dismount", "numen.task.stop"})
     public static Job<Walked> walk(ServerCall call, Walk args) {
@@ -95,7 +95,7 @@ public final class MoveApi {
 
     @Fn("Fly to a place with creative flight and hover there. Only when you may fly (creative); it never uses an elytra.")
     @Example("minecraft.move.fly({x = 120, y = 64, z = -35})")
-    @Example("minecraft.move.fly(minecraft.scan.blocks(\"iron_ore\")[1].nearest, 4)")
+    @Example("minecraft.move.fly(minecraft.scan.nearest_block(\"iron_ore\"), 4)")
     @Note("The same place and distance as `minecraft.move.walk`, and it may be at a height in mid-air. Use it to cross gaps, "
             + "lava, water and mountains when you may fly; a place close by over open ground is `minecraft.move.walk`.")
     @Note("Background work with an end, with the same account as `minecraft.move.walk`, plus how far you flew and where you "
@@ -161,7 +161,7 @@ public final class MoveApi {
     }
 
     /** 离开什么、多远。 */
-    public record Away(@Doc("What to get away from: a Pos, a Block, an Entity (where it is now), a Cluster or Cells.")
+    public record Away(@Doc("What to get away from: a Pos, a Block, an Entity (where it is now), a list of Blocks or Cells.")
                        Where from,
                        @Doc("How far to get, in blocks (1-" + Arrival.MAX_RANGE + ").") int distance) {}
 
