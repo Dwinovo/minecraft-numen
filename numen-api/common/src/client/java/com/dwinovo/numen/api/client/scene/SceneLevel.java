@@ -1,0 +1,473 @@
+package com.dwinovo.numen.api.client.scene;
+
+import com.dwinovo.numen.api.Constants;
+import com.dwinovo.numen.api.scene.Scene;
+import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.multiplayer.ClientPacketListener;
+import net.minecraft.client.renderer.DimensionSpecialEffects;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.Holder;
+import net.minecraft.core.RegistryAccess;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.util.AbortableIterationConsumer;
+import net.minecraft.util.Mth;
+import net.minecraft.util.profiling.InactiveProfiler;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.TickRateManager;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.flag.FeatureFlagSet;
+import net.minecraft.world.item.alchemy.PotionBrewing;
+import net.minecraft.world.item.crafting.RecipeManager;
+import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.level.ColorResolver;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.LightLayer;
+import net.minecraft.world.level.biome.Biome;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.EntityBlock;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.chunk.ChunkAccess;
+import net.minecraft.world.level.chunk.ChunkSource;
+import net.minecraft.world.level.chunk.status.ChunkStatus;
+import net.minecraft.world.level.entity.EntityTypeTest;
+import net.minecraft.world.level.entity.LevelEntityGetter;
+import net.minecraft.world.level.gameevent.GameEvent;
+import net.minecraft.world.level.lighting.LevelLightEngine;
+import net.minecraft.world.level.material.Fluid;
+import net.minecraft.world.level.material.FluidState;
+import net.minecraft.world.level.saveddata.maps.MapId;
+import net.minecraft.world.level.saveddata.maps.MapItemSavedData;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.scores.Scoreboard;
+import net.minecraft.world.ticks.BlackholeTickAccess;
+import net.minecraft.world.ticks.LevelTickAccess;
+import org.jetbrains.annotations.Nullable;
+
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
+import java.util.function.Predicate;
+
+/**
+ * 只装一份 {@link Scene} 的假世界(body 0015):方块与群系是场景里的,方块实体与实体是照场景在这里重建的,光全亮。
+ * 方块渲染器、方块实体与实体的渲染器问"旁边是什么"问到的是这一盒,不是主人身边的真世界。
+ *
+ * <p>它不是 {@code ClientLevel}:再造一个 {@code ClientLevel} 会让别的模组以为换了世界。它也不 tick、不放进任何世界的实体存储,
+ * 用完就丢。客户端一侧({@code isClientSide} 为真),只在客户端线程与画图的工作线程上读。
+ */
+final class SceneLevel extends Level {
+
+    private final Scene scene;
+    private final ClientPacketListener connection;
+    private final DimensionSpecialEffects effects;
+    private final Long2ObjectOpenHashMap<BlockEntity> blockEntities = new Long2ObjectOpenHashMap<>();
+    /** 场景里还原出来的实体,网络编号到实体;只有这些答得到。 */
+    private final Map<Integer, Entity> entities = new LinkedHashMap<>();
+    private final Scoreboard scoreboard = new Scoreboard();
+    private final TickRateManager tickRateManager = new TickRateManager();
+    private final SceneChunks chunks = new SceneChunks(this);
+    private Predicate<BlockPos> cut = pos -> false;
+
+    SceneLevel(Scene scene, ClientPacketListener connection) {
+        super(new ClientLevel.ClientLevelData(Difficulty.PEACEFUL, false, false), scene.dimension(),
+                connection.registryAccess(), scene.dimensionType(), () -> InactiveProfiler.INSTANCE, true, false, 0L, 1000000);
+        this.scene = scene;
+        this.connection = connection;
+        this.effects = DimensionSpecialEffects.forType(scene.dimensionType().value());
+    }
+
+    /** 这一格剖不剖掉:剖掉的当空气,方块实体不画。 */
+    void cut(Predicate<BlockPos> cut) {
+        this.cut = cut;
+    }
+
+    boolean isCut(BlockPos pos) {
+        return cut.test(pos);
+    }
+
+    // ---- 方块与流体 ----
+
+    @Override
+    public BlockState getBlockState(BlockPos pos) {
+        return cut.test(pos) ? Blocks.AIR.defaultBlockState() : scene.blockAt(pos);
+    }
+
+    @Override
+    public FluidState getFluidState(BlockPos pos) {
+        return getBlockState(pos).getFluidState();
+    }
+
+    // ---- 方块实体 ----
+
+    /**
+     * 盒子里每一格方块状态带方块实体的都建一个并放进这个世界;场景里带了更新数据的再读进去。原版客户端也是这样:区块包只带数据,
+     * 方块实体是客户端自己按方块状态建的({@code LevelChunk#replaceWithPacketData})。
+     *
+     * @return 建不出来或读不进数据、被跳过的方块实体,每个写它的类型 id
+     */
+    List<String> restoreBlockEntities() {
+        Map<Long, CompoundTag> updates = new LinkedHashMap<>();
+        for (Scene.BlockEntry entry : scene.blockEntities()) {
+            updates.put(entry.pos().asLong(), entry.tag());
+        }
+        List<String> failed = new ArrayList<>();
+        BlockPos.MutableBlockPos at = new BlockPos.MutableBlockPos();
+        for (int y = 0; y < scene.sizeY(); y++) {
+            for (int z = 0; z < scene.sizeZ(); z++) {
+                for (int x = 0; x < scene.sizeX(); x++) {
+                    at.set(scene.min().getX() + x, scene.min().getY() + y, scene.min().getZ() + z);
+                    BlockState state = scene.blockAt(at);
+                    if (!state.hasBlockEntity()) {
+                        continue;
+                    }
+                    BlockPos pos = at.immutable();
+                    String kind = BuiltInRegistries.BLOCK.getKey(state.getBlock()).toString();
+                    try {
+                        BlockEntity blockEntity = ((EntityBlock) state.getBlock()).newBlockEntity(pos, state);
+                        if (blockEntity == null) {
+                            continue;
+                        }
+                        blockEntity.setLevel(this);
+                        CompoundTag update = updates.get(pos.asLong());
+                        if (update != null) {
+                            blockEntity.loadWithComponents(update, registryAccess());
+                        }
+                        blockEntities.put(pos.asLong(), blockEntity);
+                    } catch (Throwable broken) {
+                        Constants.LOG.warn("[numen-look] block entity of {} at {} could not be rebuilt and is left out: {}",
+                                kind, pos.toShortString(), broken.toString());
+                        failed.add(kind);
+                    }
+                }
+            }
+        }
+        return failed;
+    }
+
+    /** 重建出来的方块实体,不含被剖掉的。 */
+    List<BlockEntity> visibleBlockEntities() {
+        List<BlockEntity> visible = new ArrayList<>(blockEntities.size());
+        for (BlockEntity blockEntity : blockEntities.values()) {
+            if (!cut.test(blockEntity.getBlockPos())) {
+                visible.add(blockEntity);
+            }
+        }
+        return visible;
+    }
+
+    @Nullable
+    @Override
+    public BlockEntity getBlockEntity(BlockPos pos) {
+        return cut.test(pos) ? null : blockEntities.get(pos.asLong());
+    }
+
+    // ---- 实体 ----
+
+    void addEntity(Entity entity) {
+        entities.put(entity.getId(), entity);
+    }
+
+    void removeEntity(Entity entity) {
+        entities.remove(entity.getId());
+    }
+
+    @Nullable
+    @Override
+    public Entity getEntity(int id) {
+        return entities.get(id);
+    }
+
+    @Override
+    protected LevelEntityGetter<Entity> getEntities() {
+        return new LevelEntityGetter<>() {
+            @Nullable
+            @Override
+            public Entity get(int id) {
+                return entities.get(id);
+            }
+
+            @Nullable
+            @Override
+            public Entity get(UUID uuid) {
+                for (Entity entity : entities.values()) {
+                    if (entity.getUUID().equals(uuid)) {
+                        return entity;
+                    }
+                }
+                return null;
+            }
+
+            @Override
+            public Iterable<Entity> getAll() {
+                return entities.values();
+            }
+
+            @Override
+            public <U extends Entity> void get(EntityTypeTest<Entity, U> test, AbortableIterationConsumer<U> consumer) {
+                for (Entity entity : entities.values()) {
+                    U match = test.tryCast(entity);
+                    if (match != null && consumer.accept(match).shouldAbort()) {
+                        return;
+                    }
+                }
+            }
+
+            @Override
+            public void get(AABB area, Consumer<Entity> consumer) {
+                for (Entity entity : entities.values()) {
+                    if (entity.getBoundingBox().intersects(area)) {
+                        consumer.accept(entity);
+                    }
+                }
+            }
+
+            @Override
+            public <U extends Entity> void get(EntityTypeTest<Entity, U> test, AABB area, AbortableIterationConsumer<U> consumer) {
+                for (Entity entity : entities.values()) {
+                    U match = test.tryCast(entity);
+                    if (match != null && entity.getBoundingBox().intersects(area) && consumer.accept(match).shouldAbort()) {
+                        return;
+                    }
+                }
+            }
+        };
+    }
+
+    @Override
+    public List<? extends Player> players() {
+        List<Player> players = new ArrayList<>();
+        for (Entity entity : entities.values()) {
+            if (entity instanceof Player player) {
+                players.add(player);
+            }
+        }
+        return players;
+    }
+
+    // ---- 光与颜色:全亮,群系取场景里每一列的 ----
+
+    /** 照 {@code ClientLevel#getShade} 写,"恒定环境光"取自这一层维度类型的特效。 */
+    @Override
+    public float getShade(Direction direction, boolean shade) {
+        boolean constantAmbient = effects.constantAmbientLight();
+        if (!shade) {
+            return constantAmbient ? 0.9F : 1.0F;
+        }
+        return switch (direction) {
+            case DOWN -> constantAmbient ? 0.9F : 0.5F;
+            case UP -> constantAmbient ? 0.9F : 1.0F;
+            case NORTH, SOUTH -> 0.8F;
+            case WEST, EAST -> 0.6F;
+        };
+    }
+
+    /** 这一层维度是不是恒定环境光(下界那种):画实体时的灯光要跟它一致。 */
+    boolean constantAmbientLight() {
+        return effects.constantAmbientLight();
+    }
+
+    @Override
+    public int getBrightness(LightLayer layer, BlockPos pos) {
+        return 15;
+    }
+
+    @Override
+    public int getRawBrightness(BlockPos pos, int darken) {
+        return 15;
+    }
+
+    @Override
+    public boolean canSeeSky(BlockPos pos) {
+        return true;
+    }
+
+    @Override
+    public int getBlockTint(BlockPos pos, ColorResolver resolver) {
+        return resolver.getColor(biomeOfColumn(pos.getX(), pos.getZ()).value(), pos.getX(), pos.getZ());
+    }
+
+    @Override
+    public Holder<Biome> getUncachedNoiseBiome(int quartX, int quartY, int quartZ) {
+        return biomeOfColumn(quartX << 2, quartZ << 2);
+    }
+
+    /** 这一列的群系;列在盒子外夹到边上。 */
+    private Holder<Biome> biomeOfColumn(int x, int z) {
+        int column = Mth.clamp(z - scene.min().getZ(), 0, scene.sizeZ() - 1) * scene.sizeX()
+                + Mth.clamp(x - scene.min().getX(), 0, scene.sizeX() - 1);
+        return scene.biomes().get(scene.columns()[column]);
+    }
+
+    @Override
+    public LevelLightEngine getLightEngine() {
+        return chunks.getLightEngine();
+    }
+
+    // ---- 其余:这是一张画,不发声、不发事件、不 tick,各答一个让调用方安心的空 ----
+
+    @Override
+    public ChunkSource getChunkSource() {
+        return chunks;
+    }
+
+    /** 没有区块:场景是一盒数据,不是一片区块。 */
+    private static final class SceneChunks extends ChunkSource {
+
+        private final SceneLevel level;
+        private LevelLightEngine lightEngine;
+
+        SceneChunks(SceneLevel level) {
+            this.level = level;
+        }
+
+        @Nullable
+        @Override
+        public ChunkAccess getChunk(int x, int z, ChunkStatus status, boolean load) {
+            return null;
+        }
+
+        @Override
+        public void tick(BooleanSupplier hasTimeLeft, boolean tickChunks) {
+        }
+
+        @Override
+        public String gatherStats() {
+            return "scene";
+        }
+
+        @Override
+        public int getLoadedChunksCount() {
+            return 0;
+        }
+
+        /** 光引擎没有任何数据(亮度的读都被世界直接答了 15),要用时才建。 */
+        @Override
+        public LevelLightEngine getLightEngine() {
+            if (lightEngine == null) {
+                lightEngine = new LevelLightEngine(this, true, true);
+            }
+            return lightEngine;
+        }
+
+        @Override
+        public BlockGetter getLevel() {
+            return level;
+        }
+    }
+
+    @Override
+    public RegistryAccess registryAccess() {
+        return connection.registryAccess();
+    }
+
+    @Override
+    public FeatureFlagSet enabledFeatures() {
+        return connection.enabledFeatures();
+    }
+
+    @Override
+    public RecipeManager getRecipeManager() {
+        return connection.getRecipeManager();
+    }
+
+    @Override
+    public PotionBrewing potionBrewing() {
+        return connection.potionBrewing();
+    }
+
+    @Override
+    public Scoreboard getScoreboard() {
+        return scoreboard;
+    }
+
+    @Override
+    public TickRateManager tickRateManager() {
+        return tickRateManager;
+    }
+
+    @Override
+    public LevelTickAccess<Block> getBlockTicks() {
+        return BlackholeTickAccess.emptyLevelList();
+    }
+
+    @Override
+    public LevelTickAccess<Fluid> getFluidTicks() {
+        return BlackholeTickAccess.emptyLevelList();
+    }
+
+    @Override
+    public void sendBlockUpdated(BlockPos pos, BlockState oldState, BlockState newState, int flags) {
+    }
+
+    @Override
+    public void playSeededSound(@Nullable Player player, double x, double y, double z, Holder<SoundEvent> sound,
+                                SoundSource source, float volume, float pitch, long seed) {
+    }
+
+    @Override
+    public void playSeededSound(@Nullable Player player, Entity entity, Holder<SoundEvent> sound, SoundSource source,
+                                float volume, float pitch, long seed) {
+    }
+
+    @Override
+    public void levelEvent(@Nullable Player player, int type, BlockPos pos, int data) {
+    }
+
+    @Override
+    public void gameEvent(Holder<GameEvent> event, Vec3 position, GameEvent.Context context) {
+    }
+
+    @Override
+    public void destroyBlockProgress(int breakerId, BlockPos pos, int progress) {
+    }
+
+    @Override
+    public String gatherChunkSourceStats() {
+        return chunks.gatherStats();
+    }
+
+    @Nullable
+    @Override
+    public MapItemSavedData getMapData(MapId id) {
+        return null;
+    }
+
+    @Override
+    public void setMapData(MapId id, MapItemSavedData data) {
+    }
+
+    @Override
+    public MapId getFreeMapId() {
+        return new MapId(0);
+    }
+
+    // NeoForge 给 Level 加了四个抽象方法(可变的昼夜速度);别的加载器上它们是没人调的普通方法,所以不写 @Override。
+    // 这里没有昼夜在走:速度记 -1 就是原版的一刻一刻。
+
+    public void setDayTimeFraction(float fraction) {
+    }
+
+    public float getDayTimeFraction() {
+        return 0f;
+    }
+
+    public float getDayTimePerTick() {
+        return -1f;
+    }
+
+    public void setDayTimePerTick(float perTick) {
+    }
+}

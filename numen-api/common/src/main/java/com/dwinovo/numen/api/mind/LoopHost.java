@@ -291,6 +291,11 @@ public final class LoopHost implements ClientContext {
             }
 
             @Override
+            public CompletableFuture<com.dwinovo.numen.api.scene.SceneReply> scene(com.dwinovo.numen.api.scene.SceneRequest request) {
+                return parts.seat().scene(companion, request);
+            }
+
+            @Override
             public QuestionDesk questions() {
                 return questions;
             }

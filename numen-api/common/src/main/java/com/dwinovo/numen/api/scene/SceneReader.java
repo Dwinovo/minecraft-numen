@@ -146,7 +146,7 @@ final class SceneReader {
         }
 
         Vec3 eyes = her.getEyePosition();
-        return new Scene(level.dimension(), new BlockPos(box.minX(), box.minY(), box.minZ()), sizeX, sizeY, sizeZ,
+        return new Scene(level.dimension(), level.dimensionTypeRegistration(), new BlockPos(box.minX(), box.minY(), box.minZ()), sizeX, sizeY, sizeZ,
                 blocks, cells, biomes, columns, blockEntities, entities, seen.size() - entities.size(),
                 new Scene.Viewpoint(her.getId(), eyes.x, eyes.y, eyes.z, her.getYRot(), her.getXRot()), focus,
                 partlyUnloaded);

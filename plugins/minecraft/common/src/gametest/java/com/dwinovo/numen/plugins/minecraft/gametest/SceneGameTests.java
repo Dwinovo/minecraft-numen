@@ -61,7 +61,7 @@ public class SceneGameTests {
 
         /** 向她的座位要一份场景;答复到了就写进 {@code into}。 */
         void ask(AtomicReference<SceneReply> into, String target, String view, Integer range) {
-            seat.client.scene(her.getUUID(), target, view, range).thenAccept(into::set);
+            seat.client.scene(her.getUUID(), SceneRequest.parse(target, view, range)).thenAccept(into::set);
         }
 
         /** 同上,答复写进返回的新引用。 */
@@ -148,6 +148,8 @@ public class SceneGameTests {
                     BlockPos at = owner.her().blockPosition();
                     int height = heightOf(level, at.getY(), 6);
                     helper.assertTrue(scene.dimension().equals(level.dimension()), "wrong dimension " + scene.dimension());
+                    helper.assertTrue(scene.dimensionType().equals(level.dimensionTypeRegistration()),
+                            "wrong dimension type " + scene.dimensionType());
                     helper.assertTrue(scene.sizeX() == 13 && scene.sizeZ() == 13 && scene.sizeY() == height,
                             "wrong box size " + scene.sizeX() + "x" + scene.sizeY() + "x" + scene.sizeZ() + ", wanted 13x" + height + "x13");
                     helper.assertTrue(scene.min().getX() == at.getX() - 6 && scene.min().getZ() == at.getZ() - 6
@@ -243,8 +245,8 @@ public class SceneGameTests {
     // ---- 拒绝 ----
 
     /**
-     * 拍不了的几种:代号此刻找不到、代号撞码、坐标所在的区块没加载、{@code range} 越界、眼睛视角而目标太远、不认识的视角、目标写得不对。
-     * 每一种都是一句写给她读的话,说清是什么。
+     * 拍不了的几种:代号此刻找不到、代号撞码、坐标所在的区块没加载、眼睛视角而目标太远。每一种都是一句写给她读的话,说清是什么。
+     * 写不成请求的(越界的 {@code range}、不认识的视角、目标写得不对)在客户端读请求时就被拒了,见 {@code SceneRequestTest}。
      */
     @GameTest(template = "floor16", timeoutTicks = 300, batch = BATCH)
     public static void a_scene_that_cannot_be_taken_is_refused_with_the_reason(GameTestHelper helper) {
@@ -269,10 +271,7 @@ public class SceneGameTests {
                     replies.add(owner.ask("cow@000000", null, null));
                     replies.add(owner.ask("cow@abcdef", null, null));
                     replies.add(owner.ask("30000000 64 0", null, null));
-                    replies.add(owner.ask(null, null, 99));
                     replies.add(owner.ask(EntityLabel.of(far), "eyes", 6));
-                    replies.add(owner.ask(null, "sideways", null));
-                    replies.add(owner.ask("the cow", null, null));
                 })
                 .thenWaitUntil(() -> {
                     owner.seat().pump();
@@ -285,15 +284,11 @@ public class SceneGameTests {
                     helper.assertTrue(clash.contains("cow@abcdef names 2 entities at once"), "a code two share: " + clash);
                     String unloaded = refusedWith(helper, replies.get(2));
                     helper.assertTrue(unloaded.contains("30000000 64 0") && unloaded.contains("is not loaded"), "an unloaded cell: " + unloaded);
-                    String range = refusedWith(helper, replies.get(3));
-                    helper.assertTrue(range.contains("range 99 is out of bounds") && range.contains("4 to 32"), "a range too big: " + range);
-                    String tooFar = refusedWith(helper, replies.get(4));
+                    String tooFar = refusedWith(helper, replies.get(3));
                     int away = Math.abs(far.blockPosition().getZ() - owner.her().blockPosition().getZ());
                     helper.assertTrue(tooFar.contains(EntityLabel.of(far) + " is " + away + " blocks away")
                                     && tooFar.contains("range 6") && tooFar.contains("behind or above"),
                             "an eyes view of a target out of range: " + tooFar);
-                    helper.assertTrue(refusedWith(helper, replies.get(5)).contains("unknown view 'sideways'"), "a view nobody knows");
-                    helper.assertTrue(refusedWith(helper, replies.get(6)).contains("neither an entity id"), "a target of neither kind");
                     owner.leave(helper);
                 })
                 .thenSucceed();

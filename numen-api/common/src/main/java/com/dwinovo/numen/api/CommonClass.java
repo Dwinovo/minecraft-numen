@@ -70,7 +70,7 @@ public class CommonClass {
 
     /**
      * Numen API 自己登记她的几个工具:跑一段程序(名字随脚本语言)、装技能、记计划、记札记、查 API、问主人、联系人的三个(列出、读、发)。作用于世界的是程序里的 API 函数,不加工具;只管
-     * 大脑自己的事、不碰世界的才是工具。
+     * 大脑自己的事、不碰世界的才是工具。看图的 {@code Look} 要渲染器,由客户端自己登记({@code ClientPayloadHandlers#install}),这里没有。
      */
     public static void registerTools() {
         ToolRegistry.register(new com.dwinovo.numen.api.agent.tool.ScriptTool());

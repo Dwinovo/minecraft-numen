@@ -40,6 +40,13 @@ public interface ToolAnchor {
     java.util.concurrent.CompletableFuture<com.dwinovo.numen.api.agent.llm.PictureRef> keepPicture(
             com.dwinovo.numen.api.agent.provider.Picture picture);
 
+    /**
+     * 向服务端要她身边(或她指定的目标身边)那一块世界的数据({@code Look} 工具拿它画图):拍不了的答
+     * {@link com.dwinovo.numen.api.scene.SceneReply.Refused},不是失败。
+     */
+    java.util.concurrent.CompletableFuture<com.dwinovo.numen.api.scene.SceneReply> scene(
+            com.dwinovo.numen.api.scene.SceneRequest request);
+
     /** 她向主人提的问题挂在这里({@code AskUserQuestion} 工具)。 */
     QuestionDesk questions();
 

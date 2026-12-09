@@ -35,11 +35,24 @@ public record SceneRequest(Optional<Target> target, View view, int range) {
     /** 看什么:一只实体的代号,或一格的坐标。 */
     public sealed interface Target {
 
+        /** 写出来的样子:{@link #parse} 读回来是同一个目标。 */
+        String wire();
+
         /** 一只实体,{@link EntityLabel} 的代号({@code cow@3f9a1c})。 */
-        record Entity(String label) implements Target {}
+        record Entity(String label) implements Target {
+            @Override
+            public String wire() {
+                return label;
+            }
+        }
 
         /** 一格。 */
-        record Cell(int x, int y, int z) implements Target {}
+        record Cell(int x, int y, int z) implements Target {
+            @Override
+            public String wire() {
+                return x + " " + y + " " + z;
+            }
+        }
     }
 
     public static final View DEFAULT_VIEW = View.BEHIND;

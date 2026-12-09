@@ -378,20 +378,14 @@ public final class SeatClient {
     // ---- 场景 ----
 
     /**
-     * 要她身边(或她指定的目标身边)那一块世界的数据,拿去画图。三项都可以没有({@code null}),写法与取值见 {@link SceneRequest};
-     * 写得不对、拍不了的答 {@link SceneReply.Refused},不是失败。
+     * 要她身边(或她指定的目标身边)那一块世界的数据,拿去画图。请求按写下的三项发出,服务端用 {@link SceneRequest#parse} 再读一遍
+     * (信任边界);拍不了的答 {@link SceneReply.Refused},不是失败。
      */
-    public CompletableFuture<SceneReply> scene(UUID companion, String target, String view, Integer range) {
+    public CompletableFuture<SceneReply> scene(UUID companion, SceneRequest request) {
         JsonObject extra = new JsonObject();
-        if (target != null) {
-            extra.addProperty("target", target);
-        }
-        if (view != null) {
-            extra.addProperty("view", view);
-        }
-        if (range != null) {
-            extra.addProperty("range", range);
-        }
+        request.target().ifPresent(target -> extra.addProperty("target", target.wire()));
+        extra.addProperty("view", request.view().wire());
+        extra.addProperty("range", request.range());
         return call(SeatMethods.SCENE_GET, companion, extra).thenApply(SceneReply::fromJson);
     }
 

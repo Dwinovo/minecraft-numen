@@ -22,6 +22,19 @@ class SceneRequestTest {
     }
 
     @Test
+    void whatIsWrittenBackReadsAsTheSameRequest() {
+        for (SceneRequest request : new SceneRequest[] {
+                SceneRequest.parse(null, null, null),
+                SceneRequest.parse("cow@3f9a1c", "above", 20),
+                SceneRequest.parse("12 64 -30", "eyes", SceneRequest.MIN_RANGE),
+                SceneRequest.parse("-1 0 7", "behind", SceneRequest.MAX_RANGE)}) {
+            String target = request.target().map(SceneRequest.Target::wire).orElse(null);
+
+            assertEquals(request, SceneRequest.parse(target, request.view().wire(), request.range()));
+        }
+    }
+
+    @Test
     void aTargetIsAnEntityIdOrThreeCoordinates() {
         assertEquals(Optional.of(new SceneRequest.Target.Entity("cow@3f9a1c")), SceneRequest.parse("cow@3f9a1c", null, null).target());
         assertEquals(Optional.of(new SceneRequest.Target.Entity("player@ab12cd")), SceneRequest.parse(" player@ab12cd ", null, null).target());

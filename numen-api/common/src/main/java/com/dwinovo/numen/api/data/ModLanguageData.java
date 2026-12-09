@@ -844,6 +844,7 @@ public final class ModLanguageData {
         adder.add("numen.tool.ListContacts", "Contacts");
         adder.add("numen.tool.ReadMessages", "Read messages");
         adder.add("numen.tool.SendMessage", "Message");
+        adder.add("numen.tool.Look", "Look");
         adder.add(Keys.ACTIVITY_AWAITING_ANSWER, "waiting for an answer");
         adder.add(Keys.QUESTION_NEXT, "Next");
         adder.add(Keys.QUESTION_REVIEW, "Review your answers");
@@ -1712,6 +1713,7 @@ public final class ModLanguageData {
         adder.add("numen.tool.ListContacts", "看联系人");
         adder.add("numen.tool.ReadMessages", "读消息");
         adder.add("numen.tool.SendMessage", "发消息");
+        adder.add("numen.tool.Look", "看");
         adder.add(Keys.ACTIVITY_AWAITING_ANSWER, "等待回答");
         adder.add(Keys.QUESTION_NEXT, "下一步");
         adder.add(Keys.QUESTION_REVIEW, "确认你的答案");

@@ -22,6 +22,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.dimension.DimensionType;
 
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
@@ -43,8 +44,9 @@ import java.util.zip.InflaterInputStream;
  * <p>方块与实体带的是原版平时发给客户端的那些:方块实体的更新数据({@code BlockEntity#getUpdateTag},不是整份存档 NBT),
  * 实体"进入你的视野"时发的包。盒子里没加载的区块按空气给,{@code partlyUnloaded} 记着有这回事。
  *
+ * @param dimensionType  这一层世界的维度类型:客户端建假世界要它(主人可能不在这一层),和原版登录包带维度类型是同一个理由
  * @param min            盒子的最小角
- * @param sizeX          盒子三边的格数
+ * @param sizeX         盒子三边的格数
  * @param blocks         方块状态的调色板,下标 0 是空气
  * @param cells          每一格的下标(进 {@code blocks}),按 y、z、x 的顺序排,x 变得最快
  * @param biomes         群系的调色板
@@ -54,7 +56,7 @@ import java.util.zip.InflaterInputStream;
  * @param omitted        没带的实体有几只
  * @param partlyUnloaded 盒子里有没加载的区块
  */
-public record Scene(ResourceKey<Level> dimension, BlockPos min, int sizeX, int sizeY, int sizeZ,
+public record Scene(ResourceKey<Level> dimension, Holder<DimensionType> dimensionType, BlockPos min, int sizeX, int sizeY, int sizeZ,
                     List<BlockState> blocks, int[] cells, List<Holder<Biome>> biomes, int[] columns,
                     List<BlockEntry> blockEntities, List<Entity> entities, int omitted, Viewpoint her, Focus focus,
                     boolean partlyUnloaded) {
@@ -150,11 +152,15 @@ public record Scene(ResourceKey<Level> dimension, BlockPos min, int sizeX, int s
 
     private static final StreamCodec<RegistryFriendlyByteBuf, Holder<Biome>> BIOME = ByteBufCodecs.holderRegistry(Registries.BIOME);
 
+    private static final StreamCodec<RegistryFriendlyByteBuf, Holder<DimensionType>> DIMENSION_TYPE =
+            ByteBufCodecs.holderRegistry(Registries.DIMENSION_TYPE);
+
     /** 场景的字节写法。 */
     public static final StreamCodec<RegistryFriendlyByteBuf, Scene> STREAM_CODEC = StreamCodec.of(Scene::write, Scene::read);
 
     private static void write(RegistryFriendlyByteBuf buf, Scene scene) {
         ResourceKey.streamCodec(Registries.DIMENSION).encode(buf, scene.dimension);
+        DIMENSION_TYPE.encode(buf, scene.dimensionType);
         buf.writeBlockPos(scene.min);
         buf.writeVarInt(scene.sizeX);
         buf.writeVarInt(scene.sizeY);
@@ -213,6 +219,7 @@ public record Scene(ResourceKey<Level> dimension, BlockPos min, int sizeX, int s
 
     private static Scene read(RegistryFriendlyByteBuf buf) {
         ResourceKey<Level> dimension = ResourceKey.streamCodec(Registries.DIMENSION).decode(buf);
+        Holder<DimensionType> dimensionType = DIMENSION_TYPE.decode(buf);
         BlockPos min = buf.readBlockPos();
         int sizeX = readSize(buf);
         int sizeY = readSize(buf);
@@ -266,7 +273,7 @@ public record Scene(ResourceKey<Level> dimension, BlockPos min, int sizeX, int s
             case 2 -> new Focus.OnCell(buf.readBlockPos());
             default -> throw new DecoderException("the scene has a focus this game does not know");
         };
-        return new Scene(dimension, min, sizeX, sizeY, sizeZ, blocks, cells, biomes, columns, blockEntities, entities,
+        return new Scene(dimension, dimensionType, min, sizeX, sizeY, sizeZ, blocks, cells, biomes, columns, blockEntities, entities,
                 omitted, her, focus, buf.readBoolean());
     }
 

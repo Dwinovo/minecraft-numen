@@ -27,7 +27,7 @@ public final class ClientPayloadHandlers {
     /**
      * 客户端入口调用一次,把全部处理体挂进主源码集的挂点。
      *
-     * <p><b>这里只挂处理体</b>——需要客户端真的起来的活不属于这儿:模组构造在 datagen
+     * <p><b>这里只挂处理体与客户端专属的工具</b>——需要客户端真的起来的活不属于这儿:模组构造在 datagen
      * 里同样会跑,那时 {@code Minecraft.getInstance()} 还是 null。那类事挂到各 loader 的
      * 客户端启动钩子上。
      */
@@ -42,6 +42,9 @@ public final class ClientPayloadHandlers {
         ClientPayloadSink.uiAction = ClientPayloadHandlers::handleUiAction;
         ClientPayloadSink.seat = com.dwinovo.numen.api.client.seat.ClientSeats::received;
         com.dwinovo.numen.api.client.agent.ClientCompanions.install();
+        // 看图要渲染器,只有客户端有:Look 在这里登记,专用服务器、单测与评测里没有它
+        com.dwinovo.numen.api.agent.tool.ToolRegistry.register(
+                new com.dwinovo.numen.api.agent.tool.LookTool(new com.dwinovo.numen.api.client.scene.ClientScenePainter()));
     }
 
     private static void handleCompanionList(CompanionListPayload p) {
