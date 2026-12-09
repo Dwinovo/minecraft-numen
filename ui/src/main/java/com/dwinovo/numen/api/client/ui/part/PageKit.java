@@ -46,10 +46,14 @@ public final class PageKit {
         s.roundRect(x, y, w, h, 0f, pal.solid(), 0, 0f);
     }
 
-    /** 面板最外面一圈淡的发丝线,压在所有页上面:与叠加层同一种墨色(夜间白、日间黑)的 8%。 */
+    /** 一块面板色的面(面板、浮在世界上的小件)最外面那圈发丝线的颜色:与叠加层同一种墨色(夜间白、日间黑)的 8%。 */
+    public static int outline(PanelPalette pal) {
+        return PanelPalette.fade(pal.hair() | 0xFF000000, 0.08f);
+    }
+
+    /** 面板最外面一圈淡的发丝线,压在所有页上面。 */
     public static void panelOutline(IDrawSurface s, PanelPalette pal, int x, int y, int w, int h) {
-        int line = PanelPalette.fade(pal.hair() | 0xFF000000, 0.08f);
-        s.roundRect(x, y, w, h, PANEL_R, 0, line, s.hairline());
+        s.roundRect(x, y, w, h, PANEL_R, 0, outline(pal), s.hairline());
     }
 
     /** 整块面板的不透明度:调色板里面板底那一档的不透明度。 */

@@ -12,10 +12,10 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * 对话流里她等你答复的卡:许可与提问。怎么画、哪里能点、输入框与键号是零件 {@link AskCards} 的事(它住在对话流零件里);
+ * 她等你答复的卡:许可与提问。怎么画、哪里能点、输入框与键号是零件 {@link AskCards} 的事(对话流里住着一份,快捷输入上面也摆一份);
  * 这里只有翻译:把一张许可、一次提问读成零件要的记录,把主人在卡上做的事接回许可与提问本身。
  */
-final class ChatCards {
+public final class ChatCards {
 
     /** 一张卡的来源。 */
     sealed interface Source permits Perm, Ask, Done {}
@@ -30,7 +30,7 @@ final class ChatCards {
     record Done(String key, String text) implements Source {}
 
     /** 卡上的事接回它的来源:零件报出来的标识就是那张许可、那次提问本身。 */
-    static final AskCards.Listener EVENTS = new AskCards.Listener() {
+    public static final AskCards.Listener EVENTS = new AskCards.Listener() {
         @Override
         public void deny(Object key, String reason) {
             ((ConsentCards.Card) key).answer(ConsentCards.DENY, reason);
@@ -89,7 +89,8 @@ final class ChatCards {
         };
     }
 
-    private static AskCards.Permission permission(ConsentCards.Card card) {
+    /** 一张许可读成零件要的记录。 */
+    public static AskCards.Permission permission(ConsentCards.Card card) {
         return new AskCards.Permission(card, card.waiting(), icon(card), kind(card), ConsentMessage.summary(card), sub(card),
                 I18n.get(ModLanguageData.Keys.CONSENT_DENY), I18n.get(ModLanguageData.Keys.CONSENT_ALLOW_REMEMBER),
                 I18n.get(ModLanguageData.Keys.CONSENT_ALLOW), I18n.get(ModLanguageData.Keys.CARD_WHY_NOT), settled(card));

@@ -43,9 +43,6 @@ public final class ChatInputBar {
     /** 这条输入行右边那一格会轮到哪几种;G 面板全要,快捷对话不要麦克风(它有自己的按住说话键)。 */
     public enum Key { MIC, SEND, STOP }
 
-    /** 右边那一格此刻是什么。 */
-
-
     /** 宿主回调面:说话/麦克风/叫停,以及"这几颗键此刻可不可按"。 */
     public interface Host {
         /** 主人真要说给她的话(斜杠命令不会走到这儿,已在输入行本地跑完)。 */
@@ -125,8 +122,9 @@ public final class ChatInputBar {
     private static final int BAR_H = 22;
     /** 这条输入行的交互上下文:右边那一格登记的可点处与提示,框与那一格的过渡。 */
     private final Frame frame = new Frame(ClientPrefs::motion);
-    /** 框与右边那一格。 */
-    private final Composer composer = new Composer();
+    /** 这一条怎么摆(框是谁的、字与右边那一格离两边多远),与照它画的框和右边那一格。 */
+    private final Composer.Look look;
+    private final Composer composer;
     /** 输入框上方的命令补全菜单。 */
     private final CommandMenu menu = new CommandMenu();
     /** 上一刻这条输入行对着的那位挂着的征询:收起时告诉宿主。 */
@@ -147,9 +145,14 @@ public final class ChatInputBar {
     /** 主人按了 Esc 收起弹层;一改文字就复位——收的是"这次",不是这个功能。 */
     private boolean dismissed;
 
-    public ChatInputBar(Host host, Set<Key> keys) {
+    /**
+     * @param look 这一条怎么摆:聊天页是 {@link Composer#FIELD};嵌在别的零件里(快捷输入的胶囊)时用那个零件给的
+     */
+    public ChatInputBar(Host host, Set<Key> keys, Composer.Look look) {
         this.host = host;
         this.wanted = Set.copyOf(keys);
+        this.look = look;
+        this.composer = new Composer(look);
         Minecraft mc = Minecraft.getInstance();
         ui.setClipboard(() -> mc.keyboardHandler.getClipboard(),
                 s -> mc.keyboardHandler.setClipboard(s));
@@ -216,14 +219,10 @@ public final class ChatInputBar {
         this.recording = recording;
     }
 
-    /**
-     * @param lead 左边让给宿主画的那一截(快捷对话的名字牌);输入框从它右边开始
-     */
-    public void build(int x, int y, int w, int h, int lead) {
+    /** 在 {@code (x, y)}、宽 {@code w}、高 {@code h} 这一条里建输入行:弹层与面板贴着这一整条长。 */
+    public void build(int x, int y, int w, int h) {
         if (field != null) draft = field.value();   // 重建不丢已输入的文字
         ui.clear();
-        x += lead;
-        w -= lead;
 
         // 编辑交给一个真 EditBox(只收事件、不自绘),画面仍归 NumenUI。
         // 这是输入法辅助模组能认出这个框的前提——见 McTextInput。
@@ -242,17 +241,17 @@ public final class ChatInputBar {
 
     /**
      * 把输入框摆在 {@code (x, y)}、宽 {@code w}、高 {@code h}:对话那一块随侧栏、资料面板伸缩时每帧调,不重建。
-     * 文字区在框里的位置由 {@link Composer} 说:左边缩进、右边让出那一格。
+     * 文字区在框里的位置由 {@link Composer.Look} 说:左边缩进、右边让出那一格。
      */
     public void place(int x, int y, int w, int h) {
         fieldX = x;
         fieldY = y;
         fieldW = w;
         fieldH = h;
-        actX = Composer.actX(x, w);
+        actX = look.actX(x, w);
         note = host.note(field.value() == null ? "" : field.value());
         int noteW = note == null ? 0 : Composer.noteW(Minecraft.getInstance().font.width(note), w);
-        field.setBounds(Composer.textX(x), y, Composer.textW(w) - noteW, h);
+        field.setBounds(look.textX(x), y, look.textW(w) - noteW, h);
     }
 
     /** 宿主每刻调:她等的那条征询收起了就告诉宿主。 */
@@ -535,7 +534,7 @@ public final class ChatInputBar {
         float barShown = barShown();
         if (barShown < 0.5f) return;
         var font = Minecraft.getInstance().font;
-        int right = actX + Composer.ACT_W;
+        int right = actX + look.actW();
         int y0 = fieldY - BAR_H;
         com.dwinovo.numen.api.client.ui.mc.Scissors.enable(g, fieldX, fieldY - Math.round(barShown()), right, fieldY);
         g.fill(fieldX, y0, right, fieldY, c.inputBg());
@@ -548,13 +547,13 @@ public final class ChatInputBar {
         Nb.text(g, font, Nb.clip(font, shownTitle, room), lx + 6, ty, c.accent());
         Nb.text(g, font, Nb.clip(font, shownText, room), lx + 6, ty + 9, c.textSecondary());
         boolean hot = open && overBarClose(mouseX, mouseY);
-        Nb.text(g, font, "×", actX + (Composer.ACT_W - font.width("×")) / 2, NumenStyle.textTop(y0, BAR_H),
+        Nb.text(g, font, "×", actX + (look.actW() - font.width("×")) / 2, NumenStyle.textTop(y0, BAR_H),
                 hot ? c.textPrimary() : c.textMuted());
         g.disableScissor();
     }
 
     private boolean overBarClose(double mx, double my) {
-        return mx >= actX && mx < actX + Composer.ACT_W && my >= fieldY - BAR_H && my < fieldY;
+        return mx >= actX && mx < actX + look.actW() && my >= fieldY - BAR_H && my < fieldY;
     }
 
     /**

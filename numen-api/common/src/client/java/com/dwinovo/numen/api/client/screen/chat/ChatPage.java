@@ -13,13 +13,11 @@ import com.dwinovo.numen.api.client.agent.ContactData.Who;
 import com.dwinovo.numen.api.client.agent.ConversationStatus;
 import com.dwinovo.numen.api.client.agent.ConversationStatuses;
 import com.dwinovo.numen.api.client.agent.Conversations;
-import com.dwinovo.numen.api.client.agent.KnownSkins;
 import com.dwinovo.numen.api.client.agent.ThinkingWords;
 import com.dwinovo.numen.api.client.agent.NumenRoster;
 import com.dwinovo.numen.api.client.data.ClientPrefs;
 import com.dwinovo.numen.api.client.screen.UiTheme;
 import com.dwinovo.numen.api.client.seat.ClientSeats;
-import com.dwinovo.numen.api.client.skin.CompanionFace;
 import com.dwinovo.numen.api.client.ui.IDrawSurface;
 import com.dwinovo.numen.api.client.ui.PanelPalette;
 import com.dwinovo.numen.api.client.ui.frame.Frame;
@@ -243,7 +241,7 @@ public final class ChatPage {
         }
         Conversation c = host.current();
         if (c == null || host.room() != null) return;
-        NamePill.render(frame, new NamePill.Model(c.id(), avatar(c, ConversationStatuses.of(c, true)), null, name(c), null, null,
+        NamePill.render(frame, new NamePill.Model(c.id(), ContactLook.avatar(c, ConversationStatuses.of(c, true)), null, name(c), null, null,
                 paneOpen), mainX(), mainW(), py, this::togglePane);
     }
 
@@ -322,7 +320,7 @@ public final class ChatPage {
             ConversationStatus st = ConversationStatuses.of(c, selected);
             String act = host.activity(c, now);
             Meta meta = metaOf(c, st, now);
-            entries.add(new Rail.Row(c.id(), avatar(c, st), null, name(c), act != null ? act : previewLine(c),
+            entries.add(new Rail.Row(c.id(), ContactLook.avatar(c, st), null, name(c), act != null ? act : previewLine(c),
                     st == ConversationStatus.WAITING ? Rail.Tone.WAITING
                             : st == ConversationStatus.ERROR ? Rail.Tone.ERROR : Rail.Tone.NORMAL,
                     meta.text(), meta.badge(), selected));
@@ -404,26 +402,11 @@ public final class ChatPage {
         return c.displayName(NumenRoster.instance()::name);
     }
 
-    // ---- 翻译:头像 ----
-
-    /** 一只同伴的头像:她的头与她此刻的状态。 */
-    private static Avatar.Model avatar(Conversation c, ConversationStatus st) {
-        UUID her = Conversations.instance().soloOf(c);
-        Avatar.Dot dot = st == ConversationStatus.NEW ? Avatar.Dot.NEW
-                : st == ConversationStatus.ERROR ? Avatar.Dot.ERROR : Avatar.Dot.NONE;
-        return new Avatar.Model(List.of(face(her)), false, ConversationStatuses.online(her), st == ConversationStatus.WORKING,
-                st == ConversationStatus.WAITING, dot);
-    }
-
-    private static Avatar.Face face(UUID companion) {
-        return CompanionFace.face(companion, KnownSkins.of(companion));
-    }
-
     // ---- 翻译:她的资料面板 ----
 
     private ProfilePane.Model paneModel(Conversation c, long now) {
         UUID her = Conversations.instance().soloOf(c);
-        return new ProfilePane.Model(c.id(), avatar(c, ConversationStatuses.of(c, isCurrent(c))), name(c), host.statusLine(c, now),
+        return new ProfilePane.Model(c.id(), ContactLook.avatar(c, ConversationStatuses.of(c, isCurrent(c))), name(c), host.statusLine(c, now),
                 details(her), List.of(herContacts(her)), I18n.get(ModLanguageData.Keys.PANE_CLOSE), null);
     }
 

@@ -139,7 +139,6 @@ public final class ModLanguageData {
         public static final String CONSENT_WITHDRAWN      = "numen.consent.withdrawn";
         /** 第五个按钮"拒绝并说一句"与点了它之后输入框上方那条提示栏的抬头。 */
         /** 问话下面那行淡字:选"以后都允许"会记下哪几项({@code %s} 是动作加东西,多项用分号连)。 */
-        public static final String CONSENT_REMEMBER_SCOPE = "numen.consent.remember_scope";
         /** 答完以后消息下面那条结果:点了哪个键、拒绝时说的那句、在别处(命令)答的。 */
         public static final String CONSENT_CHOSE          = "numen.consent.chose";
         public static final String CONSENT_DENIED_SAYING  = "numen.consent.denied_saying";
@@ -649,14 +648,9 @@ public final class ModLanguageData {
         public static final String CHAT_SCREEN_TITLE = "numen.chat.screen_title";
         public static final String CHAT_NOT_RECEIVED = "numen.chat.not_received";
         public static final String CHAT_BRAIN_DETACHED = "numen.chat.brain_detached";
-        public static final String CHAT_INPUT_HINT = "numen.chat.input_hint";
         public static final String WHEEL_TITLE = "numen.wheel.title";
-        public static final String WHEEL_HINT = "numen.wheel.hint";
-        public static final String WHEEL_SELECTED = "numen.wheel.selected";
         public static final String QUICKVOICE_PICK_FIRST = "numen.quickvoice.pick_first";
         public static final String QUICKVOICE_UNHEARD = "numen.quickvoice.unheard";
-        public static final String QUICKVOICE_LISTENING = "numen.quickvoice.listening";
-        public static final String QUICKVOICE_TRANSCRIBING = "numen.quickvoice.transcribing";
         public static final String KEYS_NO_COMPANION = "numen.keys.no_companion";
         public static final String KEYS_PICK_FIRST = "numen.keys.pick_first";
         public static final String TALK_HINT = "numen.talk_hint";
@@ -1332,7 +1326,6 @@ public final class ModLanguageData {
         adder.add(com.dwinovo.numen.api.permission.ConsentDesk.Withdrawal.OWNER_STOPPED.key(), "you pressed Stop");
         adder.add(com.dwinovo.numen.api.permission.ConsentDesk.Withdrawal.BODY_LEFT.key(), "she left the world");
         adder.add(com.dwinovo.numen.api.permission.ConsentDesk.Withdrawal.DIED.key(), "she died");
-        adder.add(Keys.CONSENT_REMEMBER_SCOPE, "“Always allow” remembers: %s");
         adder.add(Keys.CONSENT_ALLOW_REMEMBER_WHAT, "Always allow: %s");
         adder.add(Keys.CONSENT_VERB_PREFIX + "use_item",   "use");
         adder.add(Keys.PERMISSION_OWNERS,      "yours");
@@ -1487,14 +1480,9 @@ public final class ModLanguageData {
         adder.add(Keys.CHAT_SCREEN_TITLE, "Numen face-to-face chat");
         adder.add(Keys.CHAT_NOT_RECEIVED, "%s didn't get it — they may be offline");
         adder.add(Keys.CHAT_BRAIN_DETACHED, "%s's brain is not attached right now, so your words were not sent");
-        adder.add(Keys.CHAT_INPUT_HINT, "Say something… (Enter to say it, Esc to drop it)");
         adder.add(Keys.WHEEL_TITLE, "Numen companion wheel");
-        adder.add(Keys.WHEEL_HINT, "Scroll to turn · click to send to the top slot · click the top slot or release to confirm · Esc to cancel");
-        adder.add(Keys.WHEEL_SELECTED, "Selected %s · press [%s] to talk · hold [%s] to speak");
         adder.add(Keys.QUICKVOICE_PICK_FIRST, "Pick a companion with the wheel key first, or aim your crosshair at one");
         adder.add(Keys.QUICKVOICE_UNHEARD, "Didn't catch that — try again");
-        adder.add(Keys.QUICKVOICE_LISTENING, "%s Listening%s  (release to send to %s)");
-        adder.add(Keys.QUICKVOICE_TRANSCRIBING, "◌ Transcribing…  (sending to %s)");
         adder.add(Keys.KEYS_NO_COMPANION, "No companions yet — summon one in the G panel first");
         adder.add(Keys.KEYS_PICK_FIRST, "Press [%s] to pick a companion first, or aim your crosshair at one");
         adder.add(Keys.TALK_HINT, "Press [%s] to talk to %s · hold [%s] to speak");
@@ -2207,7 +2195,6 @@ public final class ModLanguageData {
         adder.add(com.dwinovo.numen.api.permission.ConsentDesk.Withdrawal.OWNER_STOPPED.key(), "你按了停止");
         adder.add(com.dwinovo.numen.api.permission.ConsentDesk.Withdrawal.BODY_LEFT.key(), "她离开了世界");
         adder.add(com.dwinovo.numen.api.permission.ConsentDesk.Withdrawal.DIED.key(), "她死了");
-        adder.add(Keys.CONSENT_REMEMBER_SCOPE, "「以后都允许」会记下:%s");
         adder.add(Keys.CONSENT_ALLOW_REMEMBER_WHAT, "以后都允许:%s");
         adder.add(Keys.CONSENT_VERB_PREFIX + "use_item",   "用手里的");
         adder.add(Keys.PERMISSION_OWNERS,      "你的");
@@ -2360,14 +2347,9 @@ public final class ModLanguageData {
         adder.add(Keys.CHAT_SCREEN_TITLE, "Numen 面对面对话");
         adder.add(Keys.CHAT_NOT_RECEIVED, "%s 没能收到——它可能不在线");
         adder.add(Keys.CHAT_BRAIN_DETACHED, "%s 的大脑此刻没有接上,这句话没有发出去");
-        adder.add(Keys.CHAT_INPUT_HINT, "想说什么…(回车说出去,Esc 算了)");
         adder.add(Keys.WHEEL_TITLE, "Numen 同伴轮盘");
-        adder.add(Keys.WHEEL_HINT, "滚轮转盘 · 点击送到顶槽 · 点顶槽或松开确认 · Esc 取消");
-        adder.add(Keys.WHEEL_SELECTED, "已选中 %s · 按 [%s] 对话 · 按住 [%s] 说话");
         adder.add(Keys.QUICKVOICE_PICK_FIRST, "先按轮盘键选一位同伴,或把准星对准它");
         adder.add(Keys.QUICKVOICE_UNHEARD, "没听清,再试一次");
-        adder.add(Keys.QUICKVOICE_LISTENING, "%s 正在听%s  (松开发给 %s)");
-        adder.add(Keys.QUICKVOICE_TRANSCRIBING, "◌ 转写中…  (马上发给 %s)");
         adder.add(Keys.KEYS_NO_COMPANION, "还没有同伴——先在 G 面板召唤一位");
         adder.add(Keys.KEYS_PICK_FIRST, "先按 [%s] 选一位同伴,或把准星对准它");
         adder.add(Keys.TALK_HINT, "按 [%s] 与 %s 对话 · 按住 [%s] 说话");

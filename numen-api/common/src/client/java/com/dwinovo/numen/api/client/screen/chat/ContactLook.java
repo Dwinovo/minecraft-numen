@@ -1,5 +1,6 @@
 package com.dwinovo.numen.api.client.screen.chat;
 
+import com.dwinovo.numen.api.agent.conversation.Conversation;
 import com.dwinovo.numen.api.agent.conversation.Mentions;
 import com.dwinovo.numen.api.client.agent.ClientContacts;
 import com.dwinovo.numen.api.client.agent.ContactData.Chat;
@@ -7,6 +8,9 @@ import com.dwinovo.numen.api.client.agent.ContactData.Event;
 import com.dwinovo.numen.api.client.agent.ContactData.Line;
 import com.dwinovo.numen.api.client.agent.ContactData.Said;
 import com.dwinovo.numen.api.client.agent.ContactData.Who;
+import com.dwinovo.numen.api.client.agent.ConversationStatus;
+import com.dwinovo.numen.api.client.agent.ConversationStatuses;
+import com.dwinovo.numen.api.client.agent.Conversations;
 import com.dwinovo.numen.api.client.agent.KnownSkins;
 import com.dwinovo.numen.api.client.agent.NumenRoster;
 import com.dwinovo.numen.api.client.skin.CompanionFace;
@@ -178,6 +182,15 @@ public final class ContactLook {
         }
         if (faces.isEmpty()) faces.add(face(chat.members().get(0)));
         return new Avatar.Model(faces, true, true, false, false, Avatar.Dot.NONE);
+    }
+
+    /** 她自己同伴的头像:她的头与这个会话此刻的状态(等你时的圈、有新话与出错的点、忙碌、不在线)。 */
+    public static Avatar.Model avatar(Conversation c, ConversationStatus st) {
+        UUID her = Conversations.instance().soloOf(c);
+        Avatar.Dot dot = st == ConversationStatus.NEW ? Avatar.Dot.NEW
+                : st == ConversationStatus.ERROR ? Avatar.Dot.ERROR : Avatar.Dot.NONE;
+        return new Avatar.Model(List.of(CompanionFace.face(her, KnownSkins.of(her))), false, ConversationStatuses.online(her),
+                st == ConversationStatus.WORKING, st == ConversationStatus.WAITING, dot);
     }
 
     // ---- 一条消息 ----

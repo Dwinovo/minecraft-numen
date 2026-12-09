@@ -11,6 +11,7 @@ import com.dwinovo.numen.api.client.agent.ClientNumenLookup;
 import com.dwinovo.numen.api.client.agent.Conversations;
 import com.dwinovo.numen.api.client.agent.CompanionView;
 import com.dwinovo.numen.api.client.agent.NumenRoster;
+import com.dwinovo.numen.api.client.agent.StatusLine;
 import com.dwinovo.numen.api.client.chat.SelectedCompanion;
 import com.dwinovo.numen.api.client.data.ClientNumenState;
 import com.dwinovo.numen.api.client.agent.ClientLibraries;
@@ -128,38 +129,14 @@ public final class NumenScreen extends Screen {
     private String statusKey, statusPrevKey, statusPrevText;
     private long statusSwitchMs;
 
-    /** 抬头第二行此刻该说什么:键定淡入淡出,字是这一帧的。 */
-    private record HeaderStatus(String key, String text) {}
-
-    private HeaderStatus headerStatus(UUID her, long now) {
-        if (conv == null) return null;
-        var outside = NumenRoster.instance().outside(her);
-        if (outside.server()) {
-            return new HeaderStatus("removed", I18n.get(ModLanguageData.Keys.HEADER_REMOVED, outside.reason()));
-        }
-        if (outside.isOutside()) {
-            return new HeaderStatus("offline", I18n.get(ModLanguageData.Keys.HEADER_OFFLINE));
-        }
-        var st = ClientCompanions.get(her).map(CompanionView::status).orElse(null);
-        if (st == null) return new HeaderStatus("online", I18n.get(ModLanguageData.Keys.HEADER_ONLINE));
-        if (st.phase() == com.dwinovo.numen.api.agent.loop.Phase.COMPACT) {
-            return new HeaderStatus("compacting", I18n.get(ModLanguageData.Keys.HEADER_COMPACTING) + dots(now));
-        }
-        if (st.phase() == com.dwinovo.numen.api.agent.loop.Phase.MODEL) {
-            return new HeaderStatus("typing", I18n.get(ModLanguageData.Keys.HEADER_TYPING) + dots(now));
-        }
-        if (st.busy()) return new HeaderStatus("busy", I18n.get(ModLanguageData.Keys.HEADER_BUSY) + dots(now));
-        return new HeaderStatus("online", I18n.get(ModLanguageData.Keys.HEADER_ONLINE));
-    }
-
-    /** "正在输入…"的点:一个、两个、三个轮着来——Telegram 那样,让"正在"活着。 */
-    private static String dots(long now) {
-        return ".".repeat(1 + (int) ((now / 350) % 3));
+    /** 抬头第二行此刻该说什么;没对着谁是 null。 */
+    private StatusLine headerStatus(UUID her, long now) {
+        return conv == null ? null : StatusLine.of(her, now);
     }
 
     private void renderStatusText(GuiGraphics g, UUID her, int x, int limit) {
         long now = System.currentTimeMillis();
-        HeaderStatus st = headerStatus(her, now);
+        StatusLine st = headerStatus(her, now);
         String key = st == null ? null : st.key();
         if (!java.util.Objects.equals(key, statusKey)) {
             statusPrevKey = statusKey;
@@ -274,9 +251,8 @@ public final class NumenScreen extends Screen {
     // geometry resolved in init(): the whole panel rectangle in Numen's virtual units
     private int left, top, railX;
     private int panelW, panelH;
-    /** 窗口(物理像素)与游戏界面尺寸算出的 Numen 缩放:每个虚拟单位占多少物理像素,以及屏幕上再乘的系数。 */
-    private com.dwinovo.numen.api.client.ui.PanelFrame frame;
-    private float uiK = 1f;
+    /** 面板按 Numen 自己的缩放画:缩放、虚拟宽高、面板的位置都从它来。 */
+    private com.dwinovo.numen.api.client.ui.mc.NumenSpace space;
     private static final float PANEL_RADIUS = 6f;
 
     private static com.dwinovo.numen.api.client.ui.PanelPalette palette() {
@@ -403,7 +379,7 @@ public final class NumenScreen extends Screen {
 
         @Override public String statusLine(Conversation c, long nowMs) {
             UUID her = Conversations.instance().soloOf(c);
-            HeaderStatus st = headerStatus(her, nowMs);
+            StatusLine st = headerStatus(her, nowMs);
             return st == null ? "" : st.text();
         }
 
@@ -623,10 +599,8 @@ public final class NumenScreen extends Screen {
         overlayUi.setClipboard(() -> this.minecraft.keyboardHandler.getClipboard(), text -> this.minecraft.keyboardHandler.setClipboard(text));
         overlayUi.setInputFactory(com.dwinovo.numen.api.client.ui.mc.McTextInput.factory());
         // 面板按 Numen 自己的缩放摆:屏幕的宽高换成它的虚拟尺寸,画的时候再整体缩 我们的/游戏的
-        var window = this.minecraft.getWindow();
-        float gameScale = (float) window.getGuiScale();
-        frame = com.dwinovo.numen.api.client.ui.PanelFrame.of(window.getWidth(), window.getHeight(), gameScale);
-        uiK = frame.scale() / gameScale;
+        space = com.dwinovo.numen.api.client.ui.mc.NumenSpace.now();
+        var frame = space.frame();
         this.width = frame.virtualW();
         this.height = frame.virtualH();
         this.railX = this.left = frame.x();
@@ -640,7 +614,7 @@ public final class NumenScreen extends Screen {
 
     /** 屏幕上的点(游戏的界面像素)换成面板的虚拟单位。 */
     private double virtual(double screenPx) {
-        return screenPx / uiK;
+        return space.virtual(screenPx);
     }
 
     /** 面板底不压暗世界、不模糊:打开面板时世界照常看得见。 */
@@ -1105,13 +1079,14 @@ public final class NumenScreen extends Screen {
         var chat = facedChat();
         boolean toHer = room == null && conv != null, toRoom = chat != null && chat.member();
         if (!toHer && !toRoom) return;
+        var look = com.dwinovo.numen.api.client.ui.part.Composer.FIELD;
         inputBar = toHer
                 ? new com.dwinovo.numen.api.client.screen.chat.ChatInputBar(new ChatBarHost(),
-                        java.util.EnumSet.allOf(com.dwinovo.numen.api.client.screen.chat.ChatInputBar.Key.class))
+                        java.util.EnumSet.allOf(com.dwinovo.numen.api.client.screen.chat.ChatInputBar.Key.class), look)
                 : new com.dwinovo.numen.api.client.screen.chat.ChatInputBar(roomView.bar(),
-                        java.util.EnumSet.of(com.dwinovo.numen.api.client.screen.chat.ChatInputBar.Key.SEND));
+                        java.util.EnumSet.of(com.dwinovo.numen.api.client.screen.chat.ChatInputBar.Key.SEND), look);
         inputBar.build(page.mainX() + COMPOSER_PAD_X, top + panelH - COMPOSER_PAD_BOTTOM - COMPOSER_H,
-                page.mainW() - COMPOSER_PAD_X * 2, COMPOSER_H, 0);
+                page.mainW() - COMPOSER_PAD_X * 2, COMPOSER_H);
         if (!savedInput.isEmpty()) {
             inputBar.setText(savedInput);
             savedInput = "";
@@ -1249,7 +1224,7 @@ public final class NumenScreen extends Screen {
         long now = System.currentTimeMillis();
         profilePage.render(g, profileOf, left + 3, top + HEADER_H, panelW - 6, panelH - HEADER_H - 3,
                 mouseX, mouseY, live, m -> {
-                    HeaderStatus s = headerStatus(m, now);
+                    StatusLine s = headerStatus(m, now);
                     return s == null ? "" : s.text();
                 });
     }
@@ -1577,9 +1552,7 @@ public final class NumenScreen extends Screen {
     public void render(GuiGraphics g, int mouseX, int mouseY, float partial) {
         // 崩溃护栏:面板渲染的任何异常都不许带走游戏——降级成一行红字
         int vx = (int) Math.floor(virtual(mouseX)), vy = (int) Math.floor(virtual(mouseY));
-        g.pose().pushPose();
-        g.pose().scale(uiK, uiK, 1f);   // 面板自己的缩放:之后画的一切都是虚拟单位
-        com.dwinovo.numen.api.client.ui.mc.VectorTextures.scope(frame.scale());
+        space.enter(g);   // 面板自己的缩放:之后画的一切都是虚拟单位
         panelLayer.begin(g);
         g.pose().pushPose();   // renderInner 为分层把深度一路往前推,画完把干净的位姿还给后画的(通知卡、别的模组)
         boolean drawn = false;
@@ -1594,8 +1567,7 @@ public final class NumenScreen extends Screen {
             } else {
                 panelLayer.cancel(g);
             }
-            com.dwinovo.numen.api.client.ui.mc.VectorTextures.unscope();
-            g.pose().popPose();
+            space.exit(g);
         }
         if (!drawn) {
             g.drawString(font, I18n.get(ModLanguageData.Keys.SCREEN_RENDER_FAILED),
@@ -1616,15 +1588,12 @@ public final class NumenScreen extends Screen {
                 tipSince = now - tipLastShownMs <= TIP_SKIP_MS ? now - TIP_DELAY_MS : now;
             }
             if (now - tipSince >= TIP_DELAY_MS) {
-                g.pose().pushPose();
-                g.pose().scale(uiK, uiK, 1f);
+                space.enter(g);
                 g.pose().translate(0, 0, Z_LAYER * 4);   // 压在面板与它上面的层之上
-                com.dwinovo.numen.api.client.ui.mc.VectorTextures.scope(frame.scale());
                 HoverTip.draw(g, new com.dwinovo.numen.api.client.ui.mc.McDrawSurface(g, font),
                         com.dwinovo.numen.api.client.screen.settings.HostThemeColors.current(), font, pendingTip,
                         pendingTipX, pendingTipY, this.width, this.height);
-                com.dwinovo.numen.api.client.ui.mc.VectorTextures.unscope();
-                g.pose().popPose();
+                space.exit(g);
                 tipLastShownMs = now;
             }
         } else {
@@ -1730,11 +1699,8 @@ public final class NumenScreen extends Screen {
      * 左栏这一行此刻该说她在干什么(Telegram 列表里的"正在输入…"):她在想、在干活、在整理记忆;都没有是 null。
      */
     private String activityOf(Conversation c, long now) {
-        HeaderStatus s = headerStatus(Conversations.instance().soloOf(c), now);
-        if (s == null || !(s.key().equals("typing") || s.key().equals("busy") || s.key().equals("compacting"))) {
-            return null;
-        }
-        return s.text();
+        StatusLine s = headerStatus(Conversations.instance().soloOf(c), now);
+        return s != null && s.active() ? s.text() : null;
     }
 
     /**

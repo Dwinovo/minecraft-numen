@@ -43,6 +43,13 @@ public interface IDrawSurface {
     }
 
     /**
+     * 圆环上的一段:圆心 {@code (cx, cy)},内外半径 {@code inner}、{@code outer},从 {@code startDeg} 起顺时针张 {@code sweepDeg} 度
+     * (0° 朝正右,90° 朝正下)。张满 360° 是整圈,内半径为 0 是实心的扇或圆。弧线在物理像素上画得平滑;整圈的落在物理像素上,
+     * 一段的不归整(它多半在转)。
+     */
+    void ring(float cx, float cy, float inner, float outer, float startDeg, float sweepDeg, int argb);
+
+    /**
      * 矢量图标:{@code icon} 是图标文件的名字(资源目录里的 SVG,不带扩展名),在边长 {@code size} 的方格里画,
      * 按 {@code argb} 着色,绕图标中心转 {@code degrees} 度(箭头点开、转圈、收起开关翻面)。
      * 实现按实际物理像素栅格化并缓存,界面缩放变了再烘。

@@ -164,8 +164,8 @@ class TranscriptTest {
     @Test
     void theSpinnerTurnsFromOneFrameToTheNextOnTheWallClock() {
         long wall = 1_796_100_000_000L;
-        assertEquals(7.2f, ProcessBlock.spin(wall + 16) - ProcessBlock.spin(wall), 0.01f);
-        assertEquals(ProcessBlock.spin(wall), ProcessBlock.spin(wall + 800), 0.01f);
+        assertEquals(7.2f, Ease.spin(wall + 16) - Ease.spin(wall), 0.01f);
+        assertEquals(Ease.spin(wall), Ease.spin(wall + 800), 0.01f);
     }
 
     /** 她开口了,等模型的那一行不在对话里了:它在原地淡出,淡完就没了。 */

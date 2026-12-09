@@ -51,6 +51,7 @@ final class WidgetTestSupport {
             icons.add(new Object[]{icon, x, y, (int) size, degrees});
         }
         @Override public void drawHead(com.dwinovo.numen.api.client.ui.HeadSkin skin, float x, float y, float size, com.dwinovo.numen.api.client.ui.HeadPose pose, int argb) { }
+        @Override public void ring(float cx, float cy, float inner, float outer, float startDeg, float sweepDeg, int argb) { }
 
         void reset() { texts.clear(); rects.clear();
             rounds.clear(); icons.clear(); }

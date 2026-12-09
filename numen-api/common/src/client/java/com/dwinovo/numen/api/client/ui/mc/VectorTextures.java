@@ -2,6 +2,7 @@ package com.dwinovo.numen.api.client.ui.mc;
 
 import com.dwinovo.numen.api.Constants;
 import com.dwinovo.numen.api.agent.catalog.ProviderLogos;
+import com.dwinovo.numen.api.client.ui.svg.RingRaster;
 import com.dwinovo.numen.api.client.ui.svg.RoundRectRaster;
 import com.dwinovo.numen.api.client.ui.svg.SvgIcon;
 import com.dwinovo.numen.api.client.ui.svg.SvgRaster;
@@ -20,8 +21,8 @@ import java.util.HashMap;
 import java.util.Map;
 
 /**
- * 矢量图标与圆角矩形的贴图仓:图标(SVG)与九宫格按<b>实际物理像素</b>烘成白色透明度图,着色在画的时候做。
- * 缓存按 (图标, 物理边长) 与 (半径, 描边宽) 取,界面缩放一变({@link #use})旧尺寸的贴图整批释放、按新尺寸再烘;
+ * 矢量图标、圆角矩形与圆环的贴图仓:图标(SVG)、九宫格与圆环上的一段按<b>实际物理像素</b>烘成白色透明度图,着色在画的时候做。
+ * 缓存按 (图标, 物理边长)、(半径, 描边宽)、(内外半径, 张角) 取,缩放一变({@link #unit})旧尺寸的贴图整批释放、按新尺寸再烘;
  * 资源重载把动态贴图收走时,取用处发现贴图已不在册就重烘。仅客户端渲染线程使用。
  *
  * <p>图标名是资源目录 {@code assets/numen/icons/<名>.svg} 里的文件名;{@code provider/<厂家 id>}
@@ -44,24 +45,28 @@ public final class VectorTextures {
 
     private static final Map<String, SvgIcon> ICONS = new HashMap<>();
     private static final Map<String, Entry> BAKED = new HashMap<>();
-    private static float unit;
-    /** Numen 自己的屏幕设下的缩放;0 = 不在其中。 */
+    /** 贴图是按哪两个缩放烘的:游戏的界面尺寸,与 Numen 自己的缩放(0 = 还没进过)。 */
+    private static float gameUnit, numenUnit;
+    /** Numen 自己的缩放此刻设下的值;0 = 不在其中。 */
     private static float scoped;
     private static int serial;
 
     private VectorTextures() {}
 
     /**
-     * 此刻一个绘制单位占多少物理像素:Numen 自己的屏幕({@link #scope})里是它的缩放,别处是游戏的界面尺寸。
-     * 与上一次不同就把按旧尺寸烘的贴图全部释放,按新尺寸再烘。
+     * 此刻一个绘制单位占多少物理像素:Numen 自己的缩放({@link #scope})里是它,别处是游戏的界面尺寸。一帧里两种会交替着来
+     * (世界上的轮盘按游戏的画、快捷输入按 Numen 的画),贴图按像素数存,两种缩放的各用各的;哪一种的值变了(改了界面尺寸、
+     * 拉了窗口),按旧尺寸烘的贴图全部释放,按新尺寸再烘。
      */
     public static float unit() {
-        float now = scoped != 0f ? scoped : (float) Minecraft.getInstance().getWindow().getGuiScale();
-        if (now != unit) {
-            unit = now;
+        float game = (float) Minecraft.getInstance().getWindow().getGuiScale();
+        float numen = scoped != 0f ? scoped : numenUnit;
+        if (game != gameUnit || numen != numenUnit) {
+            gameUnit = game;
+            numenUnit = numen;
             releaseAll();
         }
-        return now;
+        return scoped != 0f ? scoped : game;
     }
 
     /** 进入按 {@code pxPerUnit} 缩放的屏幕:之后画的一个单位占这么多物理像素,直到 {@link #unscope}。 */
@@ -100,6 +105,17 @@ public final class VectorTextures {
         return bake("c:" + radius, () -> {
             int side = RoundRectRaster.side(radius);
             return new Raster(RoundRectRaster.bakeCutout(radius), side, side);
+        });
+    }
+
+    /**
+     * 圆环上的一段:内外半径 {@code inner}、{@code outer}(物理像素),从正右方起顺时针张 {@code sweepTenths} 个十分之一度
+     * (3600 及以上是整圈)。布局见 {@link RingRaster}。
+     */
+    public static Baked ring(int inner, int outer, int sweepTenths) {
+        return bake("g:" + inner + ":" + outer + ":" + sweepTenths, () -> {
+            int side = RingRaster.side(outer);
+            return new Raster(RingRaster.bake(inner, outer, sweepTenths / 10f), side, side);
         });
     }
 

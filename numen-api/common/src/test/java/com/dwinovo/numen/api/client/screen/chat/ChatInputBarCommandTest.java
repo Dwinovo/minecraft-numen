@@ -2,6 +2,7 @@ package com.dwinovo.numen.api.client.screen.chat;
 
 import com.dwinovo.numen.api.client.agent.CompanionView;
 import com.dwinovo.numen.api.client.ui.KeyCodes;
+import com.dwinovo.numen.api.client.ui.part.Composer;
 import net.minecraft.client.resources.language.NumenTestLanguage;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -45,8 +46,8 @@ class ChatInputBarCommandTest {
     }
 
     private static ChatInputBar bar(Host host) {
-        ChatInputBar bar = new ChatInputBar(host, EnumSet.of(ChatInputBar.Key.SEND));
-        bar.build(0, 0, 200, 20, 0);
+        ChatInputBar bar = new ChatInputBar(host, EnumSet.of(ChatInputBar.Key.SEND), Composer.FIELD);
+        bar.build(0, 0, 200, 20);
         return bar;
     }
 

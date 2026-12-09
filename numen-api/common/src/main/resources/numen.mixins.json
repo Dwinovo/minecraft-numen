@@ -17,6 +17,7 @@
     "ChatComponentAccessor",
     "EditBoxAccessor",
     "ToastComponentAccessor",
+    "MixinGuiCrosshair",
     "MixinKeyboardInput",
     "MixinPlayerRenderer"
   ],

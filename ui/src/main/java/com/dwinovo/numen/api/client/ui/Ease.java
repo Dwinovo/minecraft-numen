@@ -36,6 +36,27 @@ public final class Ease {
     }
 
     /**
+     * 原型的 {@code @keyframes breathe}:一圈 {@code periodMs} 毫秒,前半程从 1 缓入缓出到 0.35,后半程回到 1(每一半是 ease-in-out)。
+     * 等你的那一圈、录音的红点都按它呼吸。
+     */
+    public static float breathe(long nowMs, int periodMs) {
+        float p = Math.floorMod(nowMs, (long) periodMs) / (float) periodMs;
+        float seg = inOut(p < 0.5f ? p * 2f : (p - 0.5f) * 2f);
+        return p < 0.5f ? 1f - 0.65f * seg : 0.35f + 0.65f * seg;
+    }
+
+    /** 转圈图标转一圈用多久。 */
+    public static final int SPIN_MS = 800;
+
+    /**
+     * 转圈图标此刻转到几度。先对一圈的时长取余再换成角度:时刻是墙上钟的毫秒数,整个换成浮点后一格就是两分多钟,
+     * 一帧一帧的那几度落不进去。
+     */
+    public static float spin(long nowMs) {
+        return (nowMs % SPIN_MS) * 360f / SPIN_MS;
+    }
+
+    /**
      * CSS 的 cubic-bezier(x1, y1, x2, y2):端点 (0,0)、(1,1)。已知横轴进度 {@code x} 求纵轴,
      * 先用牛顿法反解参数、不收敛再二分。
      */

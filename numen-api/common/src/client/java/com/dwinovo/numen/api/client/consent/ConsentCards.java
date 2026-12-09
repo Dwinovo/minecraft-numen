@@ -25,8 +25,8 @@ import java.util.UUID;
 
 /**
  * 客户端这边的征询。挂着的每只同伴最多一条,照服务端推来的抄({@link ConsentRequestPayload}),撤回就收起。
- * 收起的不扔:征询是对话流里她的一条消息(Telegram 带内联按钮的那种,见 {@link ConsentMessage}),答完按钮停在
- * 选中的那个上、下面写着结果,所以每只同伴按到的先后留一串,断线才清。
+ * 收起的不扔:征询是对话流里她的一张卡(字见 {@link ConsentMessage}),答完收成一行结果留在那里,
+ * 所以每只同伴按到的先后留一串,断线才清。
  *
  * <p>"挂没挂着"只读这里:对话流里那条消息、输入行的提示栏、世界轮廓、面板侧栏的标记、派发器的兜底豁免
  * 都问 {@link #pending}。客户端主线程读写。
@@ -59,14 +59,6 @@ public final class ConsentCards {
         private ConsentDesk.Withdrawal gone;
         /** 收起的时刻;{@code 0} = 还挂着。 */
         private long settledAt;
-
-        // ---- 画面上的过渡,归 ConsentMessage ----
-        final float[] over = new float[BUTTONS];
-        /** 按下去的那一圈(Telegram 的按钮波纹):哪个键、什么时候、按在键里哪一点。 */
-        int pressedKey = -1;
-        long pressedAt;
-        int pressX, pressY;
-        long frameAt;
 
         private Card(ConsentRequestPayload request, long arrivedAt) {
             this.request = request;

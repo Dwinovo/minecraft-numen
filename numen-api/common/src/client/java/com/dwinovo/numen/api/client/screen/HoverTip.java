@@ -12,10 +12,10 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * 面板的悬停提示,照原型的 {@code .tipb}:一小块不透明的面(面板色、一圈发丝线),第一行是正文色的名字,后面几行是次级色的说明;
+ * 悬停提示,照原型的 {@code .tipb}:一小块不透明的面(面板色、一圈发丝线),第一行是正文色的名字,后面几行是次级色的说明;
  * 太长就折行。挂在指针右下,出了屏幕就挪回来。行自己带颜色的(出错的红字)照它自己的颜色。
  */
-final class HoverTip {
+public final class HoverTip {
 
     private static final int MAX_W = 170;
     private static final int PAD_X = 7;
@@ -29,7 +29,7 @@ final class HoverTip {
     private HoverTip() {}
 
     /** @param screenW,screenH 能画的范围(与指针同一套单位) */
-    static void draw(GuiGraphics g, IDrawSurface s, NumenTheme.Colors c, Font font, List<Component> lines,
+    public static void draw(GuiGraphics g, IDrawSurface s, NumenTheme.Colors c, Font font, List<Component> lines,
                      int mouseX, int mouseY, int screenW, int screenH) {
         List<FormattedCharSequence> rows = new ArrayList<>();
         int titleRows = 0;

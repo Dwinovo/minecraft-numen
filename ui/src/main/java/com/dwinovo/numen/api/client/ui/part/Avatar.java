@@ -48,6 +48,9 @@ public final class Avatar {
      */
     public record Model(List<Face> faces, boolean group, boolean online, boolean busy, boolean waiting, Dot dot) {}
 
+    /** 等你的那一圈呼吸一次多久。 */
+    private static final int RING_BREATH_MS = 1800;
+
     /** 不在线的头的着色:发灰、变淡。 */
     public static final int OFFLINE_TINT = 0x6BC0C0C0;
 
@@ -75,7 +78,7 @@ public final class Avatar {
         if (ringA > 0.01f) {
             float ring = size * 1.4f;
             s.roundRect(x + size / 2f - ring / 2f, y + size / 2f - ring / 2f, ring, ring, ring * 0.2f, 0,
-                    PanelPalette.fade(pal.waiting(), breathe(f.now()) * ringA), Math.max(1f, ring * 0.06f));
+                    PanelPalette.fade(pal.waiting(), Ease.breathe(f.now(), RING_BREATH_MS) * ringA), Math.max(1f, ring * 0.06f));
         }
         m.faces().get(0).head(s, key, m.busy(), m.online() ? look : null, f.now(), x, y, size, tint);
         float dotS = f.anim(key + ":dot", m.dot() != Dot.NONE ? 1f : 0f, Ease.T3, Tween.Curve.SPRING);
@@ -109,14 +112,5 @@ public final class Avatar {
             s.roundRect(bx - 1.2f, by - 1.2f, small + 2.4f, small + 2.4f, 2f, f.pal().solid(), 0, 0f);
             faces.get(1).flat(s, bx, by, small);
         }
-    }
-
-    /**
-     * 原型的 {@code @keyframes breathe}:一圈 1.8 秒,前半程从 1 缓入缓出到 0.35,后半程回到 1(每一半是 ease-in-out)。
-     */
-    private static float breathe(long now) {
-        float p = (now % 1800L) / 1800f;
-        float seg = Ease.inOut(p < 0.5f ? p * 2f : (p - 0.5f) * 2f);
-        return p < 0.5f ? 1f - 0.65f * seg : 0.35f + 0.65f * seg;
     }
 }

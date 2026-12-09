@@ -88,11 +88,8 @@ public record UiTheme(
     public int faint() { return mix(textDim, field, 0.5f); }
     /** 窗口底色上的淡字(抬头第二行、人设名)。 */
     public int onBandFaint() { return mix(onBand, band, 0.5f); }
-    /** 窗口底色上浮起来的东西(菜单、卡片、下拉)的描边。 */
-    public int aiBorder() { return isDark() ? mix(band, 0xFFFFFFFF, 0.12f) : mix(band, 0xFF000000, 0.12f); }
     /** 窗口底色上的一块"纸面"(资料卡、设置里的分区底):比底色深浅一档。 */
     public int surface() { return isDark() ? mix(band, 0xFFFFFFFF, 0.04f) : mix(band, 0xFF000000, 0.03f); }
-    public int surfaceBorder() { return isDark() ? mix(band, 0xFFFFFFFF, 0.12f) : mix(band, 0xFF000000, 0.10f); }
     /** 指针悬停的行(windowBgOver)。 */
     public int over() { return isDark() ? mix(band, 0xFFFFFFFF, 0.05f) : mix(band, 0xFF000000, 0.055f); }
     /** Queued prompt: a half-present owner bubble. */

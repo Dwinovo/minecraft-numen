@@ -17,20 +17,50 @@ import java.util.Set;
  * 空着是麦克风、录音中麦克风变红、她在忙是停止。聚焦时描边换成强调色。那一格左边可以有一截最淡的提示(这句话发出去谁会回);
  * 框窄到放不下它与字时不画。
  *
- * <p>真输入框(接字、接输入法)是拼页那一边的控件:这里画它的框,用 {@link #textX}、{@link #textW} 说它该摆在哪,
+ * <p>真输入框(接字、接输入法)是拼页那一边的控件:这里画它的框,用 {@link Look#textX}、{@link Look#textW} 说它该摆在哪,
  * 在画框与画右边那一格之间回调它画自己。
+ *
+ * <p>框长什么样、字与那一格离两边多远由 {@link Look} 说:聊天页里是 {@link #FIELD};嵌在别的零件里(快捷输入的胶囊)时
+ * 框是那个零件的,这里只摆字与右边那一格。
  */
 public final class Composer {
 
-    /** 文字离框左边多远;右边那一格里的按钮边长,与它右边到框边的空。照原型。 */
-    private static final int PAD_LEFT = 9;
     private static final int ACT_SIDE = 16;
-    private static final int ACT_PAD_R = 2;
-    /** 右边那一格的宽:按钮贴着格子左边,右边留 {@link #ACT_PAD_R}。 */
-    public static final int ACT_W = ACT_SIDE + ACT_PAD_R;
     private static final float RADIUS = 4f;
     /** 提示:字两边各留 6,最宽 126;框不到 230 宽就不画(字的地方不够了)。 */
     private static final int NOTE_PAD = 6, NOTE_MAX_W = 126, NOTE_MIN_FIELD = 230;
+
+    /**
+     * 一条输入的摆法。
+     *
+     * @param framed   画不画自己的框(底色与描边)
+     * @param padLeft  文字离左边多远
+     * @param padRight 右边那一格里的按钮离右边多远
+     */
+    public record Look(boolean framed, int padLeft, int padRight) {
+
+        /** 右边那一格的宽:按钮贴着格子左边,右边留 {@link #padRight}。 */
+        public int actW() {
+            return ACT_SIDE + padRight;
+        }
+
+        /** 文字区(真输入框)的左缘与宽。 */
+        public int textX(int x) {
+            return x + padLeft;
+        }
+
+        public int textW(int w) {
+            return w - padLeft - actW();
+        }
+
+        /** 右边那一格的左缘。 */
+        public int actX(int x, int w) {
+            return x + w - actW();
+        }
+    }
+
+    /** 聊天页底下那一条,照原型的 {@code .cfield}:自己画框,字离左边 9,按钮离右边 2。 */
+    public static final Look FIELD = new Look(true, 9, 2);
 
     /** 右边那一格此刻是什么。 */
     public enum Act { SEND, MIC, RECORDING, STOP }
@@ -48,23 +78,15 @@ public final class Composer {
     /** 提示换字:旧的淡出、新的淡入。 */
     private final TextSwap noteSwap = new TextSwap("");
 
-    /** 文字区(真输入框)在框里的左缘与宽。 */
-    public static int textX(int x) {
-        return x + PAD_LEFT;
-    }
+    private final Look look;
 
-    public static int textW(int w) {
-        return w - PAD_LEFT - ACT_W;
+    public Composer(Look look) {
+        this.look = look;
     }
 
     /** 提示在宽 {@code w} 的框里占多宽({@code inkW} 是它的字宽);没有提示、框太窄是 0。真输入框的宽要让出这一截。 */
     public static int noteW(int inkW, int w) {
         return inkW <= 0 || w < NOTE_MIN_FIELD ? 0 : Math.min(NOTE_MAX_W, inkW + NOTE_PAD * 2);
-    }
-
-    /** 右边那一格的左缘。 */
-    public static int actX(int x, int w) {
-        return x + w - ACT_W;
     }
 
     /**
@@ -74,27 +96,30 @@ public final class Composer {
     public void render(Frame f, Model m, int x, int y, int w, int h, Runnable input, Runnable onAct) {
         IDrawSurface s = f.surface();
         PanelPalette pal = f.pal();
-        // 原型的 .cfield:聚焦的描边(强调色 70%、两倍粗)与平时的发丝线之间走 320 毫秒
-        float fo = f.anim("composer:focus", m.focused() ? 1f : 0f, Ease.T2, Tween.Curve.SHEET);
-        s.roundRect(x, y, w, h, RADIUS, pal.s1(), NumenStyle.mixColor(pal.hair(), PanelPalette.fade(pal.accent(), 0.7f), fo),
-                f.hairline() * (1f + fo));
+        if (look.framed()) {
+            // 原型的 .cfield:聚焦的描边(强调色 70%、两倍粗)与平时的发丝线之间走 320 毫秒
+            float fo = f.anim("composer:focus", m.focused() ? 1f : 0f, Ease.T2, Tween.Curve.SHEET);
+            s.roundRect(x, y, w, h, RADIUS, pal.s1(), NumenStyle.mixColor(pal.hair(), PanelPalette.fade(pal.accent(), 0.7f), fo),
+                    f.hairline() * (1f + fo));
+        }
         input.run();
 
-        int ax = actX(x, w);
+        int ax = look.actX(x, w);
+        int actW = look.actW();
         String note = noteSwap.text(m.note() == null ? "" : m.note(), f.now(), f.reducedMotion());
         int room = noteW(s.textWidth(note), w);
         if (room > 0) {
             String shown = TextClip.fit(s, note, room - NOTE_PAD * 2);
             f.text(shown, ax - NOTE_PAD - s.textWidth(shown), NumenStyle.textTop(y, h), PanelPalette.fade(pal.text3(), noteSwap.alpha(f.now())));
         }
-        float hover = f.hover("composer:act", f.over(ax, y, ACT_W, h));
+        float hover = f.hover("composer:act", f.over(ax, y, actW, h));
         for (FadeLayers.View v : actLayers.update(m.act().name(), f.now(), f.reducedMotion())) {
             Act a = Act.valueOf(v.name());
             drawAct(f, a, m.enabled().contains(a), v.opacity(), v.scale(), a == m.act() ? hover : 0f, ax, y, h);
         }
         boolean on = m.enabled().contains(m.act());
         // 按不动时也吞掉点击,不落到后面
-        f.hit(ax, y, ACT_W, h, on ? onAct : () -> { }, on ? m.actTip() : null);
+        f.hit(ax, y, actW, h, on ? onAct : () -> { }, on ? m.actTip() : null);
     }
 
     /** 16 的按钮:按得动的发送是强调色圆角底、白色向上的箭头;别的是淡色的图标,录音中是红的。 */

@@ -5,6 +5,7 @@ import com.dwinovo.numen.api.client.ui.HeadPose;
 import com.dwinovo.numen.api.client.ui.HeadSkin;
 import com.dwinovo.numen.api.client.ui.IDrawSurface;
 import com.dwinovo.numen.api.client.ui.svg.PixelGrid;
+import com.dwinovo.numen.api.client.ui.svg.RingRaster;
 import com.dwinovo.numen.api.client.ui.svg.RoundRectRaster;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
@@ -202,6 +203,41 @@ public final class McDrawSurface implements IDrawSurface {
         if (yb - ya > 1e-4f) quads.rect(x0, ya, x1, yb, u, v, u, v);
         if (cTop < t && tx1 - tx0 > 1e-4f) quads.rect(tx0, y + cTop, tx1, Math.min(y + t, y + h - cBottom), u, v, u, v);
         if (cBottom < t && bx1 - bx0 > 1e-4f) quads.rect(bx0, Math.max(y + h - t, y + cTop), bx1, y + h - cBottom, u, v, u, v);
+    }
+
+    @Override
+    public void ring(float cx, float cy, float inner, float outer, float startDeg, float sweepDeg, int argb) {
+        if (outer <= 0f || sweepDeg <= 0f || (argb >>> 24) == 0) return;
+        int outerPx = Math.max(1, PixelGrid.span(outer * unit));
+        int innerPx = Math.max(0, Math.min(outerPx - 1, PixelGrid.span(inner * unit)));
+        boolean full = sweepDeg >= 360f;
+        // 贴图是外半径 outerPx 个像素的圆,四周再留一圈空:画成的方块也往外多出这一圈
+        float half = (outerPx + RingRaster.PAD) / unit;
+        float x0 = cx - half, y0 = cy - half, x1 = cx + half, y1 = cy + half;
+        boolean turned = !full;
+        if (turned) {
+            g.pose().pushPose();
+            g.pose().translate(cx, cy, 0);
+            g.pose().mulPose(com.mojang.math.Axis.ZP.rotationDegrees(startDeg));
+            x0 = -half;
+            y0 = -half;
+            x1 = half;
+            y1 = half;
+        } else if (onGrid()) {
+            // 整圈的落在像素上:圆的边与贴图的像素对齐,弧线不发虚
+            int side = RingRaster.side(outerPx);
+            grid.square(cx - half, cy - half, half * 2f, side);
+            x0 = grid.left();
+            y0 = grid.top();
+            x1 = grid.right();
+            y1 = grid.bottom();
+        }
+        g.flush();
+        VectorTextures.Baked baked = VectorTextures.ring(innerPx, outerPx, full ? 3600 : Math.max(1, Math.round(sweepDeg * 10f)));
+        quads.begin(g.pose().last().pose(), baked.texture(), argb);
+        quads.rect(x0, y0, x1, y1, 0f, 0f, 1f, 1f);
+        quads.end();
+        if (turned) g.pose().popPose();
     }
 
     @Override

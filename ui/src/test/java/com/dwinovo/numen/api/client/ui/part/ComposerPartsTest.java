@@ -30,8 +30,8 @@ class ComposerPartsTest {
 
     @Test
     void theActionCellDoesItsOneThing() {
-        compose(new Composer(), Composer.Act.SEND, EnumSet.of(Composer.Act.SEND), "Send");
-        int cellX = Composer.actX(100, 300);
+        compose(new Composer(Composer.FIELD), Composer.Act.SEND, EnumSet.of(Composer.Act.SEND), "Send");
+        int cellX = Composer.FIELD.actX(100, 300);
         assertTrue(frame.click(cellX + 5, 210));
         assertEquals(1, acted);
         assertEquals("Send", frame.tipAt(cellX + 5, 210));
@@ -41,17 +41,25 @@ class ComposerPartsTest {
 
     @Test
     void aDisabledActionSwallowsTheClickAndHasNoTip() {
-        compose(new Composer(), Composer.Act.SEND, EnumSet.noneOf(Composer.Act.class), "Send");
-        int cellX = Composer.actX(100, 300);
+        compose(new Composer(Composer.FIELD), Composer.Act.SEND, EnumSet.noneOf(Composer.Act.class), "Send");
+        int cellX = Composer.FIELD.actX(100, 300);
         assertTrue(frame.click(cellX + 5, 210));
         assertEquals(0, acted);
         assertNull(frame.tipAt(cellX + 5, 210));
     }
 
     @Test
+    void aBareLookLeavesTheFrameToItsHost() {
+        compose(new Composer(new Composer.Look(false, 23, 3)), Composer.Act.SEND, EnumSet.of(Composer.Act.SEND), "Send");
+        assertTrue(surface.rects.stream().noneMatch(r -> r.w() == 300), "no field frame of its own");
+        assertTrue(frame.click(100 + 300 - 3 - 8, 210));
+        assertEquals(1, acted);
+    }
+
+    @Test
     void theTextSitsBetweenTheLeftPaddingAndTheActionCell() {
-        assertEquals(109, Composer.textX(100));
-        assertEquals(Composer.actX(100, 300), Composer.textX(100) + Composer.textW(300));
+        assertEquals(109, Composer.FIELD.textX(100));
+        assertEquals(Composer.FIELD.actX(100, 300), Composer.FIELD.textX(100) + Composer.FIELD.textW(300));
     }
 
     private static final List<CommandMenu.Row> ROWS = List.of(

@@ -11,9 +11,12 @@ public class RecordingSurface implements IDrawSurface {
 
     public record Rect(float x, float y, float w, float h, int fill, int stroke) {}
 
+    public record Ring(float cx, float cy, float inner, float outer, float startDeg, float sweepDeg, int argb) {}
+
     public final List<String> texts = new ArrayList<>();
     public final List<String> icons = new ArrayList<>();
     public final List<Rect> rects = new ArrayList<>();
+    public final List<Ring> rings = new ArrayList<>();
     public int scissorDepth;
     public int poseDepth;
     public int alphaDepth;
@@ -29,6 +32,10 @@ public class RecordingSurface implements IDrawSurface {
     @Override public void roundRect(float x, float y, float w, float h, float topLeft, float topRight, float bottomRight,
                                     float bottomLeft, int fillArgb, int strokeArgb, float strokeWidth) {
         rects.add(new Rect(x, y, w, h, fillArgb, strokeArgb));
+    }
+
+    @Override public void ring(float cx, float cy, float inner, float outer, float startDeg, float sweepDeg, int argb) {
+        rings.add(new Ring(cx, cy, inner, outer, startDeg, sweepDeg, argb));
     }
 
     @Override public void drawIcon(String icon, float x, float y, float size, int argb, float degrees) {
