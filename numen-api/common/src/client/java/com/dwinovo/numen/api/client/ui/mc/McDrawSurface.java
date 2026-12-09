@@ -76,7 +76,7 @@ public final class McDrawSurface implements IDrawSurface {
     @Override
     public void fillRect(int x, int y, int w, int h, int argb) {
         if (!fillPose(x, y, w, h)) return;
-        g.fill(0, 0, w, h, argb);
+        g.fill(0, 0, w, h, UiAlpha.apply(argb));
         g.pose().popPose();
     }
 
