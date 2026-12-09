@@ -89,9 +89,12 @@ class LoopHostTest {
             return null;
         }
 
+        /** 这个"模型"绑的端点:缺省不收图。 */
+        LlmEndpoint endpoint = LlmEndpoint.unresolved("");
+
         @Override
         public LlmEndpoint endpoint(com.dwinovo.numen.api.library.EntryId provider) {
-            return LlmEndpoint.unresolved("");
+            return endpoint;
         }
 
         @Override
@@ -106,18 +109,48 @@ class LoopHostTest {
         }
     }
 
+    /** 一个结果带图的工具。 */
+    private record Camera() implements NumenTool {
+        @Override
+        public String name() {
+            return "Camera";
+        }
+
+        @Override
+        public String description() {
+            return "camera";
+        }
+
+        @Override
+        public java.util.Map<String, Object> parameterSchema() {
+            return java.util.Map.of("type", "object");
+        }
+
+        @Override
+        public boolean returnsPictures() {
+            return true;
+        }
+
+        @Override
+        public void invoke(com.dwinovo.numen.api.agent.tool.ToolCall call) {
+            throw new UnsupportedOperationException();
+        }
+    }
+
     private static final ToolBook SCRIPT_ONLY = new ToolBook() {
         private final NumenTool script = new ScriptTool();
         private final NumenTool ask = new AskUserQuestionTool();
+        private final NumenTool camera = new Camera();
 
         @Override
         public List<NumenTool> all() {
-            return List.of(script, ask);
+            return List.of(script, ask, camera);
         }
 
         @Override
         public NumenTool resolve(String name) {
-            return script.name().equals(name) ? script : ask.name().equals(name) ? ask : null;
+            return script.name().equals(name) ? script : ask.name().equals(name) ? ask
+                    : camera.name().equals(name) ? camera : null;
         }
     };
 
@@ -181,6 +214,37 @@ class LoopHostTest {
         assertTrue(messages.getLast().toString().contains("she stands by the lake"),
                 "the request ends with the state the seat gave at the start of the run: " + messages.getLast());
         assertTrue(model.asked.getFirst().systemPrompt().contains("# Persona"), "the prompt is composed on the client");
+    }
+
+    @Test
+    void aModelThatTakesNoImagesIsNotOfferedToolsWhoseResultsCarryPictures() throws Exception {
+        model.say("好的");
+
+        host.submitPrompt("你好");
+        until("the model was asked", () -> !model.asked.isEmpty());
+
+        assertEquals(List.of(new ScriptTool().name(), AskUserQuestionTool.NAME),
+                model.asked.getFirst().tools().stream().map(t -> t.name()).toList());
+    }
+
+    @Test
+    void aModelThatTakesImagesIsOfferedThemAndTheRequestCarriesTheBrainsPictures() throws Exception {
+        model.endpoint = new LlmEndpoint("p", "https://example.test", java.util.Map.of(), "k", "",
+                new com.dwinovo.numen.api.agent.provider.ModelSpec("m",
+                        com.dwinovo.numen.api.agent.catalog.ThinkingTable.AUTO_ONLY, true, true), 64_000,
+                LlmEndpoint.unresolved("").compat(), com.dwinovo.numen.api.agent.provider.RequestOptions.NONE, 16_384,
+                20_000);
+        var picture = new com.dwinovo.numen.api.agent.provider.Picture("image/png", new byte[] {1});
+        host.pictures().put("p1", picture);
+        model.say("好的");
+
+        host.submitPrompt("你好");
+        until("the model was asked", () -> !model.asked.isEmpty());
+
+        ModelRequest request = model.asked.getFirst();
+        assertEquals(List.of(new ScriptTool().name(), AskUserQuestionTool.NAME, "Camera"),
+                request.tools().stream().map(t -> t.name()).toList());
+        assertEquals(picture, request.pictures().get("p1"));
     }
 
     @Test

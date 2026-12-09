@@ -35,6 +35,7 @@ import com.dwinovo.numen.api.agent.request.MemoryPreamble;
 import com.dwinovo.numen.api.agent.request.SystemPromptComposer;
 import com.dwinovo.numen.api.agent.skill.SkillRegistry;
 import com.dwinovo.numen.api.agent.tool.CompanionToolPort;
+import com.dwinovo.numen.api.agent.tool.NumenTool;
 import com.dwinovo.numen.api.agent.trace.TraceRecorder;
 import com.dwinovo.numen.api.agent.trace.TraceRecorders;
 import com.dwinovo.numen.api.agent.tool.QuestionDesk;
@@ -133,6 +134,7 @@ public final class LoopHost implements ClientContext {
     private final SkillRegistry skills;
     private final SeatPrograms programs;
     private final CompanionToolPort tools;
+    private final PictureCache pictures = new PictureCache();
     /** 她向主人提的问题挂在这里;面板读它。 */
     private final QuestionDesk questions = new QuestionDesk();
     /** 渠道此刻在来访她吗:由收渠道来访的那一头({@code LoopHands})按它的来访表回答,没有渠道就是 false。 */
@@ -1040,6 +1042,11 @@ public final class LoopHost implements ClientContext {
         return o;
     }
 
+    /** 她手边的图:工具结果里的图的字节放在这里,发请求前按编号取。 */
+    public PictureCache pictures() {
+        return pictures;
+    }
+
     /** 这一只的轨迹记录;这个进程不记轨迹时是 {@code null}。评测与读轨迹的用例按它找文件。 */
     public TraceRecorder trace() {
         return trace;
@@ -1079,8 +1086,11 @@ public final class LoopHost implements ClientContext {
             LlmEndpoint endpoint = parts.mind().endpoint(bound(Slot.PROVIDER));
             // xml 只算一次:记下来的必须就是发出去的那一份
             String xml = body.xml();
+            // 型号不收图就不发结果带图的工具:发了她也用不上它的结果
+            List<NumenTool> offered = parts.tools().all().stream()
+                    .filter(tool -> endpoint.model().images() || !tool.returnsPictures()).toList();
             ModelRequest request = AgentRequestContext.turn(convo.snapshot(), xml, personaText(), catalog,
-                    skills.formatList(), parts.tools().all());
+                    skills.formatList(), offered, pictures);
             if (trace != null) {
                 trace.turn(runId, n, turnBody(endpoint, xml));
             }

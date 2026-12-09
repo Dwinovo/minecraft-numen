@@ -448,7 +448,7 @@ public final class ExternalHost implements McpHost {
         }
 
         private Result body(ExternalBrain.Body body) {
-            return new Result(body.texts(), body.failed(), target);
+            return new Result(body.texts(), body.images(), body.failed(), target);
         }
 
         private int waitSeconds() {

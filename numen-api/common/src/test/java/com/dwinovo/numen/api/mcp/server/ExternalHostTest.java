@@ -1,11 +1,15 @@
 package com.dwinovo.numen.api.mcp.server;
 
 import com.dwinovo.numen.api.agent.inbox.ExternalWait;
+import com.dwinovo.numen.api.agent.llm.PictureRef;
+import com.dwinovo.numen.api.agent.llm.Pictures;
 import com.dwinovo.numen.api.agent.llm.ToolOutcome;
+import com.dwinovo.numen.api.agent.provider.Picture;
 import com.dwinovo.numen.api.agent.tool.NumenTool;
 import com.dwinovo.numen.api.agent.tool.ToolCall;
 import com.dwinovo.numen.api.agent.tool.ToolHints;
 import com.dwinovo.numen.api.permission.ConsentAnswer;
+import com.dwinovo.numen.mcp.protocol.Content;
 import com.dwinovo.numen.mcp.server.McpHost;
 import com.dwinovo.numen.mcp.server.McpToken;
 import com.google.gson.JsonObject;
@@ -40,6 +44,8 @@ class ExternalHostTest {
         final List<String> heard = new ArrayList<>();
         volatile String events;
         volatile boolean onMain;
+        volatile String result;
+        volatile Pictures pictures = Pictures.NONE;
 
         @Override
         public boolean onMainThread() {
@@ -109,7 +115,13 @@ class ExternalHostTest {
 
         @Override
         public CompletableFuture<String> invoke(UUID companion, String toolName, String argsJson) {
-            return CompletableFuture.completedFuture(ToolOutcome.success("ran " + toolName + " " + argsJson));
+            return CompletableFuture.completedFuture(
+                    result != null ? result : ToolOutcome.success("ran " + toolName + " " + argsJson));
+        }
+
+        @Override
+        public CompletableFuture<Pictures> pictures(UUID companion) {
+            return CompletableFuture.completedFuture(pictures);
         }
     }
 
@@ -225,6 +237,27 @@ class ExternalHostTest {
                 "<runtime_state>of " + ALICE + "</runtime_state>"), result.texts());
         assertFalse(result.error());
         assertEquals(ALICE, result.subject());
+    }
+
+    @Test
+    void aReceiptWhosePicturesAreOnHandCarriesThemAsMcpImagesAfterTheText() throws Exception {
+        hands.result = ToolOutcome.success("saw a tree", List.of(new PictureRef("p1", "image/png")));
+        hands.pictures = id -> id.equals("p1") ? new Picture("image/png", new byte[] {1, 2, 3}) : null;
+
+        McpHost.Result result = host.call(BRAIN, "Lua", args("companion", "alice").toString(), 5, McpHost.Progress.NONE);
+
+        assertEquals("saw a tree", result.texts().get(0));
+        assertEquals(List.of(new Content.Image("AQID", "image/png")), result.images());
+    }
+
+    @Test
+    void aPictureWhoseBytesAreNotOnHandIsLeftOutAndTheTextIsUnchanged() throws Exception {
+        hands.result = ToolOutcome.success("saw a tree", List.of(new PictureRef("gone", "image/png")));
+
+        McpHost.Result result = host.call(BRAIN, "Lua", args("companion", "alice").toString(), 5, McpHost.Progress.NONE);
+
+        assertEquals("saw a tree", result.texts().get(0));
+        assertEquals(List.of(), result.images());
     }
 
     @Test

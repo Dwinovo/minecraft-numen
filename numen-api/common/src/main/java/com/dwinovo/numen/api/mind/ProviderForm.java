@@ -9,6 +9,7 @@ import com.dwinovo.numen.api.agent.llm.ConvoState;
 import com.dwinovo.numen.api.agent.llm.LlmEndpoint;
 import com.dwinovo.numen.api.agent.llm.NumenLlmClient;
 import com.dwinovo.numen.api.agent.llm.ModelCatalog;
+import com.dwinovo.numen.api.agent.llm.Pictures;
 import com.dwinovo.numen.api.agent.llm.ProviderLibrary;
 import com.dwinovo.numen.api.agent.loop.Cause;
 import com.dwinovo.numen.api.mind.CompanionState;
@@ -94,7 +95,8 @@ public final class ProviderForm {
             return CompletableFuture.completedFuture(state(STATE_NEED_URL));
         }
         return NumenLlmClient.forEndpoint(endpoint)
-                .chatStreaming(List.of(new ConvoState.Msg.User("ping")), List.of(), "", null, new CancelToken(), null)
+                .chatStreaming(List.of(new ConvoState.Msg.User("ping")), Pictures.NONE, List.of(), "", null,
+                        new CancelToken(), null)
                 .handle((result, error) -> {
                     if (error == null) {
                         return state(STATE_OK);

@@ -46,7 +46,7 @@ class CompactorTest {
 
     private static LlmEndpoint endpoint(String providerId, String baseUrl, int window, int reserve, int keep) {
         return new LlmEndpoint(providerId, baseUrl, Map.of(), "k", "",
-                new ModelSpec("m", ThinkingTable.AUTO_ONLY, true), window,
+                new ModelSpec("m", ThinkingTable.AUTO_ONLY, true, false), window,
                 Compats.resolve(Api.CHAT, providerId, baseUrl, "m", ThinkingTable.AUTO_ONLY, null),
                 RequestOptions.NONE, reserve, keep);
     }

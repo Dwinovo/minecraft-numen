@@ -22,6 +22,7 @@ class EndpointResolverTest {
                 "limit":{"context":1000000,"output":393216}}}},
              "anthropic":{"name":"Anthropic","npm":"@ai-sdk/anthropic","models":{
                 "claude-opus-5":{"name":"Opus 5","reasoning":true,"temperature":false,
+                  "modalities":{"input":["text","image","pdf"],"output":["text"]},
                   "reasoning_options":[{"type":"effort","values":["low","medium","high","xhigh","max"]}],
                   "limit":{"context":1000000}}}},
              "openrouter":{"name":"OpenRouter","npm":"@openrouter/ai-sdk-provider","api":"https://openrouter.ai/api/v1","models":{}}}
@@ -166,5 +167,12 @@ class EndpointResolverTest {
     void theOriginStampNamesProtocolVendorAndModel() {
         assertEquals("chat/deepseek/deepseek-v4-flash", resolve(profile("deepseek", "deepseek-v4-flash")).origin());
         assertEquals("anthropic/anthropic/claude-opus-5", resolve(profile("anthropic", "claude-opus-5")).origin());
+    }
+
+    @Test
+    void aModelTakesImagesOnlyWhenTheCatalogSaysImageIsAnInput() {
+        assertTrue(resolve(profile("anthropic", "claude-opus-5")).model().images());
+        assertFalse(resolve(profile("deepseek", "deepseek-v4-flash")).model().images(), "目录里有、输入里没有 image");
+        assertFalse(resolve(profile("deepseek", "not-in-the-catalog")).model().images(), "目录里查不到按不收");
     }
 }

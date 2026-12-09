@@ -46,7 +46,7 @@ public record LlmEndpoint(String providerId, String baseUrl, Map<String, String>
     /** 什么都没解析出来的端点(档案不存在):没地址、没密钥,两种“发不了”的判断照常成立。 */
     public static LlmEndpoint unresolved(String proxy) {
         return new LlmEndpoint("", "", Map.of(), "", proxy,
-                new ModelSpec("", ThinkingTable.AUTO_ONLY, true), 0,
+                new ModelSpec("", ThinkingTable.AUTO_ONLY, true, false), 0,
                 Compats.resolve(Api.CHAT, "", "", "", ThinkingTable.AUTO_ONLY, null), RequestOptions.NONE,
                 EndpointResolver.DEFAULT_RESERVE_TOKENS, EndpointResolver.DEFAULT_KEEP_RECENT_TOKENS);
     }

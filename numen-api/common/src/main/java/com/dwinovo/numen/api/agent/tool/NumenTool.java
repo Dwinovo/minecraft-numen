@@ -31,6 +31,13 @@ public interface NumenTool extends IToolSpec {
     }
 
     /**
+     * 这个工具的结果带图(结果信封里有图的引用)。不收图的型号这一轮不发这类工具:发了她也用不上它的结果。
+     */
+    default boolean returnsPictures() {
+        return false;
+    }
+
+    /**
      * 这一次调用在主人的面板上读作什么:一句短话,没有值得说的是空串。面板上的工具条与"她在干什么"都问它,
      * 一次调用读成什么只有工具自己知道。
      */

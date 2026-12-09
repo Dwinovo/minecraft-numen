@@ -1,7 +1,11 @@
 package com.dwinovo.numen.api.mcp.server;
 
 import com.dwinovo.numen.api.agent.inbox.ExternalWait;
+import com.dwinovo.numen.api.agent.llm.PictureRef;
+import com.dwinovo.numen.api.agent.llm.Pictures;
 import com.dwinovo.numen.api.agent.llm.ToolOutcome;
+import com.dwinovo.numen.api.agent.provider.Picture;
+import com.dwinovo.numen.mcp.protocol.Content;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -32,8 +36,8 @@ final class ExternalBrain {
     private static final String NO_NEWS = "(no new events — call get_events again to keep waiting; the owner's words "
             + "and world happenings land here)";
 
-    /** 一次调用要交的正文:按顺序的几段文本,和这次调用算不算失败。 */
-    record Body(List<String> texts, boolean failed) {}
+    /** 一次调用要交的正文:按顺序的几段文本,文本之后的几张图,和这次调用算不算失败。 */
+    record Body(List<String> texts, List<Content.Image> images, boolean failed) {}
 
     private ExternalBrain() {}
 
@@ -56,14 +60,15 @@ final class ExternalBrain {
      */
     static Body afterProgram(ExternalHands hands, UUID companion, String result) throws Exception {
         String events = await(hands, hands.takeEvents(companion));
-        return body(ToolOutcome.modelText(result), ToolOutcome.failed(result), events, hands, companion);
+        return body(ToolOutcome.modelText(result), images(hands, companion, result), ToolOutcome.failed(result), events,
+                hands, companion);
     }
 
     /** 内置大脑读的系统提示(人设、操作核心、API 索引、规矩……)。她没有大脑是失败。 */
     static Body guide(ExternalHands hands, UUID companion) throws Exception {
         String prompt = await(hands, hands.guide(companion));
-        return prompt == null ? new Body(List.of("this companion has no brain to read the guide of"), true)
-                : new Body(List.of(prompt), false);
+        return prompt == null ? new Body(List.of("this companion has no brain to read the guide of"), List.of(), true)
+                : new Body(List.of(prompt), List.of(), false);
     }
 
     /**
@@ -90,11 +95,29 @@ final class ExternalBrain {
             String rest = await(hands, hands.takeEvents(companion));
             batch = rest != null ? rest : NO_NEWS;
         }
-        return body(batch, false, null, hands, companion);
+        return body(batch, List.of(), false, null, hands, companion);
     }
 
-    private static Body body(String text, boolean failed, String events, ExternalHands hands, UUID companion)
-            throws Exception {
+    /** 结果带的图里她手边有字节的,按 MCP 的图片块交;字节不在手边的不交。 */
+    private static List<Content.Image> images(ExternalHands hands, UUID companion, String result) throws Exception {
+        List<PictureRef> refs = ToolOutcome.pictures(result);
+        if (refs.isEmpty()) {
+            return List.of();
+        }
+        Pictures pictures = await(hands, hands.pictures(companion));
+        List<Content.Image> images = new ArrayList<>();
+        for (PictureRef ref : refs) {
+            Picture picture = pictures.get(ref.id());
+            if (picture != null) {
+                images.add(new Content.Image(java.util.Base64.getEncoder().encodeToString(picture.data()),
+                        picture.mediaType()));
+            }
+        }
+        return images;
+    }
+
+    private static Body body(String text, List<Content.Image> images, boolean failed, String events,
+                             ExternalHands hands, UUID companion) throws Exception {
         List<String> texts = new ArrayList<>();
         texts.add(text);
         if (events != null) {
@@ -104,6 +127,6 @@ final class ExternalBrain {
         if (state != null && !state.isBlank()) {
             texts.add(state);
         }
-        return new Body(texts, failed);
+        return new Body(texts, images, failed);
     }
 }

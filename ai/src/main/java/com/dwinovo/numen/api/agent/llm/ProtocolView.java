@@ -24,8 +24,8 @@ import java.util.List;
  *       之前模型又回过话,那次切断就已经翻篇,不再提。</li>
  *   <li><b>相邻 user 合并。</b>失败后又来一句话、运行期状态块、切断说明,都可能造出连续的 user,
  *       有的服务商直接拒;合成一条,中间空一行。</li>
- *   <li><b>工具结果只发文字。</b>交给模型的是结果里的 {@code message}({@link ToolOutcome#modelText}),
- *       结构化的 {@code data} 不进请求。</li>
+ *   <li><b>工具结果的内容原样往下传。</b>它还是信封;交给模型的是什么(文字 {@link ToolOutcome#modelText},
+ *       加按引用取来的图)在转线格式的 {@link WireHistory} 里算,这里补的悬空结果本来就是纯文字。</li>
  * </ol>
  *
  * <p>纯函数:不改入参,也不碰落盘。
@@ -54,7 +54,7 @@ public final class ProtocolView {
                 }
                 case ConvoState.Msg.Tool t -> {
                     open.removeIf(call -> call.id().equals(t.toolCallId()));
-                    out.add(new ConvoState.Msg.Tool(t.toolCallId(), ToolOutcome.modelText(t.content())));
+                    out.add(t);
                 }
                 case ConvoState.Msg.Halt h -> {
                     if (open.isEmpty()) {

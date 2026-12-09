@@ -1,6 +1,7 @@
 package com.dwinovo.numen.api.mind;
 
 import com.dwinovo.numen.api.agent.inbox.ExternalWait;
+import com.dwinovo.numen.api.agent.llm.Pictures;
 import com.dwinovo.numen.api.agent.llm.ToolOutcome;
 import com.dwinovo.numen.api.agent.loop.LoopEvent;
 import com.dwinovo.numen.api.agent.provider.LlmToolCall;
@@ -138,6 +139,14 @@ public final class LoopHands implements ExternalHands {
         return onMain(() -> {
             LoopHost host = brains.get(companion);
             return host == null ? null : host.takeEventsForExternal();
+        });
+    }
+
+    @Override
+    public CompletableFuture<Pictures> pictures(UUID companion) {
+        return onMain(() -> {
+            LoopHost host = brains.get(companion);
+            return host == null ? Pictures.NONE : host.pictures();
         });
     }
 

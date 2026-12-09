@@ -150,18 +150,18 @@ class ThinkingPlanTest {
     @Test
     void requestBodiesCarryExactlyWhatThePlanSays() {
         // 只写开关的端点:开着时请求里只有一个开关,没有 effort
-        ModelSpec model = new ModelSpec("m", table(0, EFFORT), true);
+        ModelSpec model = new ModelSpec("m", table(0, EFFORT), true, false);
         JsonObject on = body(new OpenAIProvider(chat(ThinkingFormat.QWEN)), model, MEDIUM);
         assertTrue(on.get("enable_thinking").getAsBoolean() && !on.has("reasoning_effort"));
         // 档位不在计划里(存档残留)等于自动:什么都不发
         JsonObject stale = body(new OpenAIProvider(chat(ThinkingFormat.QWEN)), model, HIGH);
         assertTrue(!stale.has("enable_thinking"));
         // 混合型号走预算
-        ModelSpec mixed = new ModelSpec("claude", table(64_000, EFFORT, BUDGET), true);
+        ModelSpec mixed = new ModelSpec("claude", table(64_000, EFFORT, BUDGET), true, false);
         JsonObject anthropic = body(new AnthropicProvider(new AnthropicCompat(false, true)), mixed, MEDIUM);
         assertEquals(8_192, anthropic.getAsJsonObject("thinking").get("budget_tokens").getAsInt());
         // OpenRouter 对只有预算的型号也写 reasoning.effort,关写 none
-        ModelSpec budgetOnly = new ModelSpec("or", table(64_000, BUDGET), true);
+        ModelSpec budgetOnly = new ModelSpec("or", table(64_000, BUDGET), true, false);
         OpenAIProvider openRouter = new OpenAIProvider(chat(ThinkingFormat.OPENROUTER));
         assertEquals("low", body(openRouter, budgetOnly, LOW).getAsJsonObject("reasoning").get("effort").getAsString());
         assertEquals("none", body(openRouter, budgetOnly, OFF).getAsJsonObject("reasoning").get("effort").getAsString());
@@ -171,7 +171,7 @@ class ThinkingPlanTest {
         assertEquals("disabled", disabled.getAsJsonObject("thinking").get("type").getAsString());
         assertTrue(!body(new AnthropicProvider(new AnthropicCompat(false, true)), mixed, AUTO).has("thinking"));
         // 只认 effort 的端点遇到只有预算的型号:什么都不发
-        JsonObject none = body(Wire.chat(), new ModelSpec("m", table(64_000, BUDGET), true), LOW);
+        JsonObject none = body(Wire.chat(), new ModelSpec("m", table(64_000, BUDGET), true, false), LOW);
         assertTrue(!none.has("reasoning_effort") && !none.has("thinking"));
     }
 

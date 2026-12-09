@@ -1,8 +1,12 @@
 package com.dwinovo.numen.api.agent.llm;
 
+import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * 工具结果的成败判据——单一真源。展示层(聊天流的工具 chip、聊天框字幕)
@@ -27,9 +31,27 @@ public final class ToolOutcome {
 
     /** 一条成功结果 {@code {"success":true,"message":…}}:只管大脑自己的事的工具(技能、计划、札记)回的就是这个形状。 */
     public static String success(String message) {
+        return success(message, List.of());
+    }
+
+    /**
+     * 一条带图的成功结果 {@code {"success":true,"message":…,"pictures":[{"id":…,"media":…}]}}:信封里只有图的引用,字节不在里面。
+     * 没有图时不写 {@code pictures} 字段,与 {@link #success(String)} 逐字节相同。
+     */
+    public static String success(String message, List<PictureRef> pictures) {
         JsonObject result = new JsonObject();
         result.addProperty("success", true);
         result.addProperty("message", message);
+        if (!pictures.isEmpty()) {
+            JsonArray refs = new JsonArray();
+            for (PictureRef ref : pictures) {
+                JsonObject o = new JsonObject();
+                o.addProperty("id", ref.id());
+                o.addProperty("media", ref.mediaType());
+                refs.add(o);
+            }
+            result.add("pictures", refs);
+        }
         return result.toString();
     }
 
@@ -42,13 +64,27 @@ public final class ToolOutcome {
     }
 
     /**
-     * 交给模型的那份文字——规则只此一处:把工具结果交给模型的出口(对话历史变成请求时的 {@code ProtocolView}、外接智能体拿到的工具结果)
+     * 交给模型的那份文字——规则只此一处:把工具结果交给模型的出口(对话历史变成请求时的 {@code WireHistory}、外接智能体拿到的工具结果)
      * 都问这里。结果是信封({@code success} 与 {@code message})就是它的 {@code message},成败已在文字第一行;不是信封的(技能正文、远端 MCP
      * 工具的文字)原样。历史里存的就是信封(界面据 {@code success} 画成败),模型读到的只有它的文字;程序的结构化结局不在信封里,在 {@code Program.Outcome}。
      */
     public static String modelText(String result) {
         JsonObject envelope = envelope(result);
         return envelope == null ? result : envelope.get("message").getAsString();
+    }
+
+    /** 这条结果带的图的引用,按信封里的顺序;不是信封或没带图是空表。 */
+    public static List<PictureRef> pictures(String result) {
+        JsonObject envelope = envelope(result);
+        if (envelope == null || !envelope.has("pictures")) {
+            return List.of();
+        }
+        List<PictureRef> refs = new ArrayList<>();
+        for (JsonElement el : envelope.getAsJsonArray("pictures")) {
+            JsonObject o = el.getAsJsonObject();
+            refs.add(new PictureRef(o.get("id").getAsString(), o.get("media").getAsString()));
+        }
+        return List.copyOf(refs);
     }
 
     /** 结果是 {@code {"success": 布尔, "message": 字符串, …}} 的信封就是它;不是是 null。 */

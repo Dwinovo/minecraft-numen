@@ -1,6 +1,7 @@
 package com.dwinovo.numen.api.mcp.server;
 
 import com.dwinovo.numen.api.agent.inbox.ExternalWait;
+import com.dwinovo.numen.api.agent.llm.Pictures;
 import com.dwinovo.numen.api.agent.tool.NumenTool;
 import com.dwinovo.numen.api.permission.ConsentAnswer;
 
@@ -58,6 +59,9 @@ public interface ExternalHands {
      * @return 渲染结果;她没有大脑或此刻没有可说的是 null 或空串
      */
     CompletableFuture<String> runtimeState(UUID companion);
+
+    /** 她手边的图(内置大脑发请求前取字节的那一处);她没有大脑是 {@link Pictures#NONE}。 */
+    CompletableFuture<Pictures> pictures(UUID companion);
 
     /** 停靠到她有会叫醒她的条目为止,撤销与取走的批次怎么交代见 {@link ExternalWait.Parked}。 */
     ExternalWait.Parked awaitEvents(UUID companion);

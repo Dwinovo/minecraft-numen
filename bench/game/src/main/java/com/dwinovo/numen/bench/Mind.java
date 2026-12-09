@@ -83,7 +83,8 @@ interface Mind extends com.dwinovo.numen.api.mind.Mind {
             }
             CompletableFuture<NumenLlmClient.ChatResult> result;
             try {
-                result = NumenLlmClient.forEndpoint(endpoint).chatStreaming(request.messages(), request.tools(),
+                result = NumenLlmClient.forEndpoint(endpoint).chatStreaming(request.messages(),
+                        request.pictures(), request.tools(),
                         request.systemPrompt(), null, cancel, null);
             } catch (RuntimeException ex) {
                 result = CompletableFuture.failedFuture(ex);

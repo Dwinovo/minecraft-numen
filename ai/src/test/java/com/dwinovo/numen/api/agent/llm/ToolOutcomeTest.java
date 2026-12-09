@@ -2,6 +2,8 @@ package com.dwinovo.numen.api.agent.llm;
 
 import org.junit.jupiter.api.Test;
 
+import java.util.List;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -58,5 +60,31 @@ class ToolOutcomeTest {
         assertEquals("{\"success\":\"yes\",\"message\":\"m\"}", ToolOutcome.modelText("{\"success\":\"yes\",\"message\":\"m\"}"));
         assertEquals("{\"success\":", ToolOutcome.modelText("{\"success\":"), "半截 JSON");
         assertEquals(null, ToolOutcome.modelText(null));
+    }
+
+    @Test
+    void anEnvelopeWithPicturesWritesThemAsReferencesAndReadsThemBackInOrder() {
+        List<PictureRef> refs = List.of(new PictureRef("a1", "image/png"), new PictureRef("b2", "image/webp"));
+        String result = ToolOutcome.success("saw a tree", refs);
+        assertEquals("{\"success\":true,\"message\":\"saw a tree\",\"pictures\":"
+                + "[{\"id\":\"a1\",\"media\":\"image/png\"},{\"id\":\"b2\",\"media\":\"image/webp\"}]}", result);
+        assertEquals(refs, ToolOutcome.pictures(result));
+        assertEquals("saw a tree", ToolOutcome.modelText(result));
+        assertFalse(ToolOutcome.failed(result));
+    }
+
+    @Test
+    void withoutPicturesTheEnvelopeIsByteForByteWhatItWas() {
+        assertEquals("{\"success\":true,\"message\":\"done\"}", ToolOutcome.success("done"));
+        assertEquals(ToolOutcome.success("done"), ToolOutcome.success("done", List.of()));
+        assertEquals(List.of(), ToolOutcome.pictures(ToolOutcome.success("done")));
+        assertEquals(List.of(), ToolOutcome.pictures(ToolOutcome.failure("no")));
+    }
+
+    @Test
+    void nothingThatIsNotAnEnvelopeHasPictures() {
+        assertEquals(List.of(), ToolOutcome.pictures(null));
+        assertEquals(List.of(), ToolOutcome.pictures("skill body"));
+        assertEquals(List.of(), ToolOutcome.pictures("{\"pictures\":[{\"id\":\"a\",\"media\":\"image/png\"}]}"));
     }
 }
