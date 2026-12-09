@@ -55,6 +55,28 @@ final class Session implements Tx {
     }
 
     @Override
+    public void dropColumn(String table, String column) {
+        if (hasColumn(table, column)) {
+            update("ALTER TABLE " + table + " DROP COLUMN " + column);
+        }
+    }
+
+    /** 这张表此刻有没有这一列。名字不分大小写地比:没加引号的标识,各家数据库存成的大小写不一样。 */
+    private boolean hasColumn(String table, String column) {
+        try (ResultSet columns = connection.getMetaData().getColumns(connection.getCatalog(), connection.getSchema(), null, null)) {
+            while (columns.next()) {
+                if (table.equalsIgnoreCase(columns.getString("TABLE_NAME"))
+                        && column.equalsIgnoreCase(columns.getString("COLUMN_NAME"))) {
+                    return true;
+                }
+            }
+            return false;
+        } catch (SQLException e) {
+            throw new StoreException("Could not read the columns of " + table, e);
+        }
+    }
+
+    @Override
     public <T> List<T> query(String sql, Function<Rows, T> mapper, Object... params) {
         try (PreparedStatement statement = connection.prepareStatement(sql)) {
             bind(statement, params);

@@ -5,7 +5,7 @@ package com.dwinovo.numen.api.db;
  *
  * <p><b>每一步都要写成能重跑的。</b>改结构的语句(建表、建索引、加列)在有的数据库上会自己提交(H2、MySQL、MariaDB),
  * 回退带不走它:服务器正好停在"结构改了、版本号还没记上"之间,下次开库这一步会再跑一遍。所以建表、建索引带
- * {@code IF NOT EXISTS},改结构和改数据分成不同的步。
+ * {@code IF NOT EXISTS},去列用 {@link Tx#dropColumn},改结构和改数据分成不同的步。
  */
 @FunctionalInterface
 public interface Step {

@@ -82,6 +82,20 @@ abstract class DatabaseTestBase {
     }
 
     @Test
+    void droppingAColumnKeepsTheRowsAndDoesNothingWhenTheColumnIsAlreadyGone() throws Exception {
+        Database database = open(notes(
+                Step.sql("ALTER TABLE notes ADD COLUMN tag VARCHAR(255)"),
+                tx -> tx.update("INSERT INTO notes (id, body, tag) VALUES (?, ?, ?)", 1L, "kept", "gone"),
+                tx -> tx.dropColumn("notes", "tag"),
+                tx -> tx.dropColumn("notes", "tag"),
+                // 那一列真的没了:同名的列加得回去
+                Step.sql("ALTER TABLE notes ADD COLUMN tag VARCHAR(255)")));
+        List<String> rows = database.read(r -> r.query("SELECT body, tag FROM notes",
+                row -> row.getString("body") + "/" + row.getString("tag"))).get();
+        assertEquals(List.of("kept/null"), rows);
+    }
+
+    @Test
     void reopeningRunsOnlyTheStepsThatAreNew() throws Exception {
         List<String> ran = new ArrayList<>();
         Step first = tx -> {
