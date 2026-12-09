@@ -39,6 +39,7 @@ AI 怎么操控一个服务端玩家。网站上的长文是《怎么让 AI 操�
 | [0033](0033-no-work-mine-the-loop-is-hers.md) | 12-08 | 删掉 `minecraft.work.mine`:它只是把 `work.dig` 再调一遍(真机对比两种写法发出的调用逐条相同),重复而且是黑盒;挖几团、没挖完要不要再来、背包满了怎么办由她的程序写 | 已接受 |
 | [0034](0034-dig-does-not-refuse-for-drops.md) | 12-08 | `minecraft.work.dig` 不因为掉不出东西而拒绝或跳过:给它哪几格就挖哪几格;掉不掉事先从 `scan.block` 看,事后回执说有几格什么都没掉(交回的值里是 `without_drops`);挖不动的、权限不许的照旧拒绝 | 已接受 |
 | [0035](0035-drops-lie-on-the-ground-picking-up-is-walking.md) | 12-08 | 她的手挖出来的东西照原版落在地上,不再当场进背包;`minecraft.work.dig` 交回挖出了什么(`drops`)与其中还在地上的(`on_ground`,就是扫描列掉落物的那一行),等它们停稳才收工;删掉 `minecraft.work.collect`,捡就是 `minecraft.move.walk(item)`,循环由她写 | 已接受;推翻 body 0011 第 5 点 |
+| [0036](0036-look-tool.md) | 12-09 | 看图的工具 `Look`:引擎自带、在主人客户端执行;参数是看什么、从哪看、多大一块,交回一张图加几行字;只发给能看图的模型 | 已接受,未落地 |
 
 ## 沿着一件事看
 
