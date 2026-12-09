@@ -33,8 +33,9 @@ final class SceneLabels {
 
     private SceneLabels() {}
 
-    /** 代号的字放大到原版字号的几倍。 */
-    private static final int TEXT_SCALE = 2;
+    /** 代号的字放大到原版字号的几倍:图高每这么多像素放大一倍,不小于 {@link #MIN_TEXT_SCALE}。图大了字跟着大,代号在图上占的比例不变。 */
+    private static final int PICTURE_HEIGHT_PER_TEXT_SCALE = 400;
+    private static final int MIN_TEXT_SCALE = 2;
     /** 代号底板的颜色:深色,略透一点。 */
     private static final int PLATE_COLOUR = 0xD0000000;
     private static final int TEXT_COLOUR = 0xFFFFFFFF;
@@ -44,10 +45,9 @@ final class SceneLabels {
     private static final double ABOVE_HEAD = 0.3;
     /** 看一只实体挡没挡住,往它身上这几处各看一眼(占身高的几成);有一处看得到就算看得到。 */
     private static final double[] SIGHTED_HEIGHTS = {0.5, 0.9, 0.1};
-    /** 底板被挤开时连回标记点的那条线:白芯,两边各一像素深色的边。 */
+    /** 底板被挤开时连回标记点的那条线:白芯,两边各一道深色的边;芯的半宽与边的宽都是字的放大倍数的一半,线和字一起变粗。 */
     private static final int LEADER_COLOUR = 0xFFFFFFFF;
     private static final int LEADER_EDGE_COLOUR = 0xFF000000;
-    private static final int LEADER_HALF_WIDTH = 1;
     /** 底板最多挪开几块底板的高;再远就分不清是谁的了,这只不标。 */
     private static final int MAX_SHIFT_PLATES = 3;
     /** 界面的投影:照原版的写法。 */
@@ -117,6 +117,11 @@ final class SceneLabels {
 
     private static Shot.Seen seen(SceneEntities.Restored one) {
         return new Shot.Seen(one.data().id(), one.data().name(), one.you());
+    }
+
+    /** 这么高的一张图,代号的字放大几倍。 */
+    private static int textScale(int height) {
+        return Math.max(MIN_TEXT_SCALE, Math.round(height / (float) PICTURE_HEIGHT_PER_TEXT_SCALE));
     }
 
     /** 相机相对坐标里的一点落在哪个像素(原点在左上);在相机背后或画面外是 {@code null}。 */
@@ -191,11 +196,12 @@ final class SceneLabels {
         try {
             GuiGraphics graphics = new GuiGraphics(game, MultiBufferSource.immediate(bytes));
             Font font = game.font;
-            int plateHeight = (font.lineHeight + 2 * PLATE_PADDING) * TEXT_SCALE;
+            int textScale = textScale(height);
+            int plateHeight = (font.lineHeight + 2 * PLATE_PADDING) * textScale;
             List<Plate> plates = new ArrayList<>();
             for (Placed one : placed) {
                 String text = text(one.restored());
-                int plateWidth = (font.width(text) + 2 * PLATE_PADDING) * TEXT_SCALE;
+                int plateWidth = (font.width(text) + 2 * PLATE_PADDING) * textScale;
                 int left = Mth.clamp(one.x() - plateWidth / 2, 0, Math.max(0, width - plateWidth));
                 OptionalInt top = freeTop(plates, left, Mth.clamp(one.y() - plateHeight, 0, Math.max(0, height - plateHeight)),
                         plateWidth, plateHeight, height);
@@ -206,13 +212,13 @@ final class SceneLabels {
             }
             // 连线先画,底板和字盖在上面:线不会划过别的代号
             for (Plate plate : plates) {
-                leader(graphics, plate, plateHeight);
+                leader(graphics, plate, plateHeight, textScale / 2);
             }
             for (Plate plate : plates) {
                 graphics.pose().pushPose();
                 graphics.pose().translate(plate.left(), plate.top(), 0f);
-                graphics.pose().scale(TEXT_SCALE, TEXT_SCALE, 1f);
-                graphics.fill(0, 0, plate.width() / TEXT_SCALE, plateHeight / TEXT_SCALE, PLATE_COLOUR);
+                graphics.pose().scale(textScale, textScale, 1f);
+                graphics.fill(0, 0, plate.width() / textScale, plateHeight / textScale, PLATE_COLOUR);
                 graphics.drawString(font, plate.text(), PLATE_PADDING, PLATE_PADDING, TEXT_COLOUR, false);
                 graphics.pose().popPose();
             }
@@ -226,16 +232,15 @@ final class SceneLabels {
     }
 
     /** 底板没贴着标记点(被挤开了)时,从底板朝标记点的那条边竖着连一条线过去,看得出这块代号是谁的。 */
-    private static void leader(GuiGraphics graphics, Plate plate, int plateHeight) {
+    private static void leader(GuiGraphics graphics, Plate plate, int plateHeight, int half) {
         int from = plate.anchorY() < plate.top() ? plate.anchorY() : plate.top() + plateHeight;
         int to = plate.anchorY() < plate.top() ? plate.top() : plate.anchorY();
         if (to <= from) {
             return;
         }
-        int x = Mth.clamp(plate.anchorX(), plate.left() + LEADER_HALF_WIDTH + 1,
-                plate.left() + plate.width() - LEADER_HALF_WIDTH - 1);
-        graphics.fill(x - LEADER_HALF_WIDTH - 1, from, x + LEADER_HALF_WIDTH + 1, to, LEADER_EDGE_COLOUR);
-        graphics.fill(x - LEADER_HALF_WIDTH, from, x + LEADER_HALF_WIDTH, to, LEADER_COLOUR);
+        int x = Mth.clamp(plate.anchorX(), plate.left() + 2 * half, plate.left() + plate.width() - 2 * half);
+        graphics.fill(x - 2 * half, from, x + 2 * half, to, LEADER_EDGE_COLOUR);
+        graphics.fill(x - half, from, x + half, to, LEADER_COLOUR);
     }
 
     /** 标在图上的字:代号;玩家再带上名字;她自己写 {@code (you)}。 */
