@@ -51,10 +51,10 @@ public record SceneCamera(Vec3 centre, Vec3 position, float yaw, float pitch, Pr
     private static final float BEHIND_FOV = 70f;
     private static final int BEHIND_WIDTH = 1024;
     private static final int BEHIND_HEIGHT = 640;
-    /** behind:离"相机到中心"这条线段不到这么多格的方块要剖掉。 */
+    /** behind:离"相机到中心"这条线不到这么多格的方块要剖掉。 */
     private static final double BEHIND_CUT_RADIUS = 2.2;
-    /** behind:只剖不低于中心往下这么多格所在那一层的方块。 */
-    private static final double BEHIND_CUT_FLOOR_BELOW_CENTRE = 1.0;
+    /** behind:沿这条线量,离中心不到这么多格的不剖:中心所在的那一格(看的就是它)和它后面的都留着。 */
+    private static final double BEHIND_CUT_STOPS_BEFORE_CENTRE = 0.25;
 
     /** above:相机在盒顶(中心往上 range 格)再往上这么多格。 */
     private static final double ABOVE_CLEARANCE = 2.0;
@@ -100,8 +100,9 @@ public record SceneCamera(Vec3 centre, Vec3 position, float yaw, float pitch, Pr
         Vec3 forward = horizontalForward(her, eyes, centre, aimedAtOther);
         Vec3 position = centre.subtract(forward.scale(BEHIND_BACK_PER_RANGE * range)).add(0, BEHIND_UP_PER_RANGE * range, 0);
         float[] aim = aim(position, centre, her.yaw(), her.pitch());
-        int lowest = Mth.floor(centre.y - BEHIND_CUT_FLOOR_BELOW_CENTRE);
-        Predicate<BlockPos> cut = pos -> pos.getY() >= lowest && nearSegment(pos, position, centre, BEHIND_CUT_RADIUS);
+        // 只剖中心所在那一层和更高的:脚下的地、目标摆在上面的那一层都留着
+        int lowest = Mth.floor(centre.y);
+        Predicate<BlockPos> cut = pos -> pos.getY() >= lowest && inTheWay(pos, position, centre);
         return new SceneCamera(centre, position, aim[0], aim[1], new Projection.Perspective(BEHIND_FOV), BEHIND_WIDTH,
                 BEHIND_HEIGHT, true, cut, "blocks between the camera and the centre", facing(aim[0], aim[1]));
     }
@@ -151,12 +152,17 @@ public record SceneCamera(Vec3 centre, Vec3 position, float yaw, float pitch, Pr
         return new float[] {yaw, pitch};
     }
 
-    /** 这一格的中心离线段 {@code a→b} 不到 {@code radius} 格。 */
-    private static boolean nearSegment(BlockPos pos, Vec3 a, Vec3 b, double radius) {
+    /** 这一格挡在相机与中心之间:沿"相机到中心"这条线量它还没到中心跟前,离这条线又不到 {@value #BEHIND_CUT_RADIUS} 格。 */
+    private static boolean inTheWay(BlockPos pos, Vec3 camera, Vec3 centre) {
         Vec3 cell = Vec3.atCenterOf(pos);
-        Vec3 along = b.subtract(a);
-        double t = Mth.clamp(cell.subtract(a).dot(along) / along.lengthSqr(), 0.0, 1.0);
-        return cell.distanceToSqr(a.add(along.scale(t))) < radius * radius;
+        Vec3 along = centre.subtract(camera);
+        double length = along.length();
+        double run = cell.subtract(camera).dot(along) / length;
+        if (run > length - BEHIND_CUT_STOPS_BEFORE_CENTRE) {
+            return false;
+        }
+        Vec3 nearest = camera.add(along.scale(Math.max(run, 0.0) / length));
+        return cell.distanceToSqr(nearest) < BEHIND_CUT_RADIUS * BEHIND_CUT_RADIUS;
     }
 
     /** 朝向的说法:八个方位,俯仰超过 {@value #PITCH_WORDED_FROM} 度加 {@code and down} / {@code and up}。 */
