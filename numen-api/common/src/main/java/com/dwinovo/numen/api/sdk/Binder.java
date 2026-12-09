@@ -2,6 +2,7 @@ package com.dwinovo.numen.api.sdk;
 
 import com.dwinovo.numen.script.ScriptCatalog;
 import com.dwinovo.numen.script.ScriptEngine;
+import com.dwinovo.numen.script.ScriptType;
 
 import java.lang.reflect.Constructor;
 import java.lang.reflect.InvocationTargetException;
@@ -114,7 +115,9 @@ public final class Binder {
         }
         Codec<Object> returns;
         try {
-            returns = codec(value, namespace);
+            // Optional<R> 作返回:没有时是 nil,有就是 R 本身
+            returns = value instanceof ParameterizedType o && o.getRawType() == Optional.class
+                    ? new Maybe(codec(o.getActualTypeArguments()[0], namespace)) : codec(value, namespace);
         } catch (IllegalArgumentException none) {
             throw new IllegalArgumentException(where + ": what it returns: " + none.getMessage());
         }
@@ -220,6 +223,29 @@ public final class Binder {
                     omitted == null ? null : omitted.value()));
         }
         return out;
+    }
+
+    /** 返回类型写成 {@code Optional<R>} 时的值转换:空是 nil,不空是 R 的写法;签名里是 {@code R|nil}。 */
+    private record Maybe(Codec<Object> inner) implements Codec<Object> {
+        @Override
+        public ScriptType type() {
+            return ScriptType.union(inner.type(), ScriptType.NOTHING);
+        }
+
+        @Override
+        public Object decode(Object value) {
+            return Optional.ofNullable(value == null ? null : inner.decode(value));
+        }
+
+        @Override
+        public Object encode(Object value) {
+            return ((Optional<?>) value).map(inner::encode).orElse(null);
+        }
+
+        @Override
+        public List<ScriptType.Class> classes() {
+            return inner.classes();
+        }
     }
 
     @SuppressWarnings("unchecked")
