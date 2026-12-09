@@ -30,8 +30,6 @@ public final class SeatMethods {
     public static final String STATE_GET = "state/get";
     /** 查 API 的说明(工具 {@code ApiSearch}):{@code companion}、{@code query}、{@code max_results};答复 {@code {text}}。 */
     public static final String API_SEARCH = "api/search";
-    /** 她直接说出口的话,由服务端发给她的主人的聊天栏:{@code companion}、{@code text}。 */
-    public static final String SAY = "say";
     /** 通知:一次 run 开始了:{@code companion}、{@code run}(这一次的编号,同一只同伴内递增)。 */
     public static final String RUN_STARTED = "run/started";
     /** 通知:一次 run 收了:{@code companion}、{@code run}、{@code outcome}({@code DONE}、{@code FAILED}、{@code HALTED})、{@code reason}。 */

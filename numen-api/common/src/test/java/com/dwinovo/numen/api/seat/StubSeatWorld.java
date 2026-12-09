@@ -39,7 +39,6 @@ final class StubSeatWorld implements SeatWorld {
     volatile String state = "<runtime_state>idle</runtime_state>";
     volatile BodyTask task;
     volatile long gameTime = 100;
-    final List<String> said = new CopyOnWriteArrayList<>();
     /** 同伴在名册上的名字;人的名字不在这里,在"见过的人"那本账里({@link #know})。 */
     final Map<UUID, String> names = new ConcurrentHashMap<>();
     final Programs programs = new Programs();
@@ -202,11 +201,6 @@ final class StubSeatWorld implements SeatWorld {
     @Override
     public boolean owns(UUID companion, UUID person) {
         return person.equals(creators.get(companion));
-    }
-
-    @Override
-    public void say(UUID companion, String text) {
-        said.add(text);
     }
 
     @Override

@@ -236,32 +236,6 @@ class LoopHostTest {
     }
 
     @Test
-    void whatSheSaysAfterAWhisperIsHandedToTheServerLikeAnyOtherWords() throws Exception {
-        model.program("call-2", "return 1").say("在的");
-
-        seats.publish(HER, EventQueue.said("你好", 6000, "player@abcdef (Friend)", null, 5L));
-
-        until("her program reached the body", () -> world.programs.running.containsKey("call-2"));
-        world.programs.finish("call-2", new Program.Outcome("{\"success\":true,\"message\":\"done\"}",
-                new ScriptCall.Ending(ScriptCall.Status.OK, null), List.of(), null, 0, java.util.Map.of()));
-        until("she said it", () -> !world.said.isEmpty());
-        assertEquals(List.of("在的"), world.said);
-    }
-
-    @Test
-    void herWordsAnsweringThePanelAreSaidToHerOwnerToo() throws Exception {
-        model.program("call-3", "return 1").say("好的");
-
-        host.submitPrompt("你好");
-
-        until("her program reached the body", () -> world.programs.running.containsKey("call-3"));
-        world.programs.finish("call-3", new Program.Outcome("{\"success\":true,\"message\":\"done\"}",
-                new ScriptCall.Ending(ScriptCall.Status.OK, null), List.of(), null, 0, java.util.Map.of()));
-        until("she answered", () -> model.asked.size() == 2);
-        assertEquals(List.of("好的"), world.said, "everything she says directly goes to the server, wherever it was asked");
-    }
-
-    @Test
     void aRunsStartAndEndAreReportedToTheServerOnce() throws Exception {
         List<String> heard = new java.util.concurrent.CopyOnWriteArrayList<>();
         var started = com.dwinovo.numen.api.entity.CompanionEvents.subscribe(com.dwinovo.numen.api.CompanionEvent.RUN_STARTED,

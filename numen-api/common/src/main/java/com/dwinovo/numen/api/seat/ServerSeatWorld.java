@@ -8,9 +8,7 @@ import com.dwinovo.numen.api.program.ClientTransport;
 import com.dwinovo.numen.api.program.LocalPrograms;
 import com.dwinovo.numen.api.program.ProgramRunner;
 import com.google.gson.JsonObject;
-import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
-import net.minecraft.server.level.ServerPlayer;
 
 import java.util.UUID;
 import java.util.concurrent.Executor;
@@ -105,20 +103,6 @@ final class ServerSeatWorld implements SeatWorld {
     @Override
     public boolean owns(UUID companion, UUID person) {
         return Companions.owns(running(), person, companion);
-    }
-
-    /**
-     * 她直接说出口的话,原版聊天的样子({@code chat.type.text},原版"&lt;名字&gt; 话"那一行的语言键,谁的客户端都认得),只发给她的主人、
-     * 他在游戏里才发。服务端唯一替她说话的一处,客户端从不碰聊天。
-     */
-    @Override
-    public void say(UUID companion, String text) {
-        MinecraftServer server = running();
-        CompanionRegistry.Entry entry = CompanionRegistry.get(server).find(companion);
-        ServerPlayer owner = entry == null ? null : server.getPlayerList().getPlayer(entry.owner());
-        if (owner != null) {
-            owner.sendSystemMessage(Component.translatable("chat.type.text", entry.name(), text));
-        }
     }
 
     @Override

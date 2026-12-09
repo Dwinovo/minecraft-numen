@@ -179,7 +179,7 @@ final class TurnPresenter {
     }
 
     /**
-     * 她说出口了——<b>唯一的一处</b>。头顶气泡是主显示,聊天框回显一份当日志;同一个会话里的其他同伴旁听是服务端做的。
+     * 她说出口了——<b>唯一的一处</b>。头顶气泡是主显示,聊天框回显一份当日志。
      */
     private void spoke(String said) {
         String shown = compact(said);

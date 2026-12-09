@@ -197,13 +197,6 @@ public final class SeatClient {
                 o.get("generation").getAsLong(), SeatState.fromJson(o)));
     }
 
-    /** 她直接说出口的话,服务端在她主人的聊天栏里说出来。 */
-    public CompletableFuture<Void> say(UUID companion, String text) {
-        JsonObject extra = new JsonObject();
-        extra.addProperty("text", text);
-        return call(SeatMethods.SAY, companion, extra).thenApply(o -> null);
-    }
-
     // ---- 联系人 ----
 
     /** 一次联系人工具调用的答复:服务端写给她读的英文,是结果还是拒绝由 {@code refused} 说。 */

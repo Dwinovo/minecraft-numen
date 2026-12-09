@@ -292,7 +292,6 @@ public final class LoopHost implements ClientContext {
         this.loop = new AgentLoop(companion.toString(), new Model(), tools, convo, queue, compactor, new Host());
         this.goals = new GoalSteward(companion.toString(), loop, convo, queue, body::xml, body::bodyOnFiniteTask);
         loop.subscribe(tokens::on);
-        loop.subscribe(this::voice);
         loop.subscribe(this::reportRun);
         loop.subscribe(compactor::on);
         loop.subscribe(goals::on);
@@ -1010,25 +1009,7 @@ public final class LoopHost implements ClientContext {
         return persona == null ? null : parts.persona().apply(persona);
     }
 
-    // ---- 说出口与报告 ----
-
-    /**
-     * 她直接说出口的每一句非空的话,交给服务端发到她主人的聊天栏({@code say})。客户端从不碰聊天。
-     */
-    private void voice(LoopEvent event) {
-        if (!(event instanceof LoopEvent.AssistantMessage message)) {
-            return;
-        }
-        String said = message.turn().content() == null ? "" : message.turn().content().strip();
-        if (said.isEmpty()) {
-            return;
-        }
-        parts.seat().say(companion, said).whenComplete((done, failed) -> {
-            if (failed != null) {
-                Constants.LOG.warn("[numen-mind#{}] could not say her words aloud: {}", companion, failed.toString());
-            }
-        });
-    }
+    // ---- 报告 ----
 
     /** 一次 run 的开收报给服务端,它把它告诉插件({@code RUN_STARTED}、{@code RUN_ENDED})。 */
     private void reportRun(LoopEvent event) {

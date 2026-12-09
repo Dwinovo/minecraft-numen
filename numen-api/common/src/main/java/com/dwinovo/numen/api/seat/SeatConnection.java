@@ -64,7 +64,6 @@ final class SeatConnection {
         });
         peer.onRequest(SeatMethods.BODY_STOP, in -> seat(in).stopBody().toJson());
         peer.onRequest(SeatMethods.STATE_GET, this::state);
-        peer.onRequest(SeatMethods.SAY, this::say);
         peer.onRequest(SeatMethods.API_SEARCH, this::searchApi);
         peer.onNotification(SeatMethods.CONVERSATION_APPEND, this::append);
         peer.onNotification(SeatMethods.CONVERSATION_NEW, this::startConversation);
@@ -463,15 +462,5 @@ final class SeatConnection {
             Constants.LOG.warn("[numen-seat] dropped an unreadable run report from {}: {}", player, unreadable.toString());
         }
         return null;
-    }
-
-    private JsonElement say(RpcPeer.Incoming in) throws Exception {
-        Seat seat = seat(in);
-        String text = Params.string(in.params(), "text");
-        seats.onMain(() -> {
-            seats.world().say(seat.companion, text);
-            return null;
-        });
-        return new JsonObject();
     }
 }

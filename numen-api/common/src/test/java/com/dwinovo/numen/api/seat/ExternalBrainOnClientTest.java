@@ -333,7 +333,7 @@ class ExternalBrainOnClientTest {
         assertTrue(call(client, "list_companions", new JsonObject()).contains("Her"));
         JsonObject say = args("text", "你好呀");
         assertTrue(call(client, "say", say).contains("said"));
-        until("her words reached the seat", () -> !world.said.isEmpty() || !recorded().isEmpty());
+        until("her words reached her record", () -> !recorded().isEmpty());
         JsonObject summon = new JsonObject();
         summon.addProperty("name", "Newcomer");
         call(client, "create_companion", summon);

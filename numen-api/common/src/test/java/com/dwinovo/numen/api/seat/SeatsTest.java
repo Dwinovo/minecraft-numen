@@ -133,16 +133,14 @@ class SeatsTest {
     }
 
     @Test
-    void interruptCutStopBodyAndSayReachTheWorld() throws Exception {
+    void interruptCutAndStopBodyReachTheWorld() throws Exception {
         get(client.open(HER));
         get(client.interrupt(HER, "p1", "your owner spoke"));
         get(client.cut(HER, "p1", true));
         get(client.stopBody(HER));
-        get(client.say(HER, "hello there"));
         assertEquals(List.of("p1: your owner spoke"), world.programs.interrupts);
         assertEquals(List.of("p1: true"), world.programs.cuts);
         assertEquals(List.of(HER), world.programs.bodyStops);
-        assertEquals(List.of("hello there"), world.said);
     }
 
     @Test
@@ -304,18 +302,6 @@ class SeatsTest {
         seat.catalogMayHaveChanged();
         assertEquals(List.of(HER + "=v2"), announced);
         assertEquals("v2", get(client.catalog(HER)).get("version").getAsString());
-    }
-
-    @Test
-    void herDirectWordsReachTheWorldOnlyFromTheSeatHolder() throws Exception {
-        get(client.open(HER));
-
-        get(client.say(HER, "你好"));
-        SeatClient stranger = SeatPipe.connect(seats, UUID.randomUUID(), Runnable::run, THREADS).client();
-
-        assertEquals(List.of("你好"), world.said);
-        assertEquals(SeatErrors.NO_SEAT, refusedWith(stranger.say(HER, "x")));
-        assertEquals(List.of("你好"), world.said, "someone who does not sit her seat says nothing for her");
     }
 
     @Test

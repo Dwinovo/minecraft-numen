@@ -41,9 +41,6 @@ public interface SeatWorld {
     /** {@code person} 是不是她的主人。 */
     boolean owns(UUID companion, UUID person);
 
-    /** 她直接说出口的话:服务端把它作为她说的一行聊天发给她的主人(在线的话)。 */
-    void say(UUID companion, String text);
-
     /** 她能做什么:注册表里服务端拥有的那些,含 {@code version}。任何线程。 */
     JsonObject catalog(UUID companion);
 
