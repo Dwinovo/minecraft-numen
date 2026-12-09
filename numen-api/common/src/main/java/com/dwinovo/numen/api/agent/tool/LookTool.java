@@ -44,7 +44,7 @@ public final class LookTool implements NumenTool {
         return """
                 Take a picture of the world and see it yourself. Returns one image and a few lines of text: what the picture is centred on, which way the camera faces, how much is shown, what was cut away, and who is in frame (each entity with its id, the same id every API function takes).
 
-                Use it when shape and layout matter and words are not enough: you are stuck and cannot tell what is in the way, something you built does not look right, or you want to see how a place is laid out before deciding. For facts a program can use (exact blocks, positions, counts, inventories), read them through the API instead: that is exact and costs less.
+                Use it whenever you want to see a place: what is around you, how something is built or laid out, what is in the way, whether what you made looks right. A picture shows what is there and how it is arranged; it carries no coordinates.
 
                 The picture is drawn from world data and evenly lit. It shows blocks, fluids and entities as they are, without sky, weather, darkness or shadows. It works at any distance and in any dimension, as long as the place is loaded.
 
