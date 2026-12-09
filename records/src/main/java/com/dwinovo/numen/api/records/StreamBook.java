@@ -37,16 +37,27 @@ public final class StreamBook {
                     + "mark VARCHAR(64), body TEXT NOT NULL, PRIMARY KEY (session, seq))",
             "CREATE INDEX IF NOT EXISTS stream_rows_by_mark ON stream_rows (session, mark, seq)");
 
+    /** 第三步:图片表,一张图一行,属于一个会话,与会话同寿命。 */
+    private static final Step PICTURES = Step.sql(
+            "CREATE TABLE IF NOT EXISTS stream_pictures ("
+                    + "id VARCHAR(64) PRIMARY KEY, session VARCHAR(64) NOT NULL, media VARCHAR(64) NOT NULL, "
+                    + "data BLOB NOT NULL, stored_at BIGINT NOT NULL)",
+            "CREATE INDEX IF NOT EXISTS stream_pictures_by_session ON stream_pictures (session)");
+
     /**
-     * 本账的部件:建表一步,接着是 {@code legacyImport}——表第一次建好之后只跑一次的那一步,把数据库之前的数据带进来。
-     * 步骤的顺序归本账,{@code legacyImport} 认识什么文件本账不知道。
+     * 本账的部件:建表一步,接着是 {@code legacyImport}——表第一次建好之后只跑一次的那一步,把数据库之前的数据带进来,
+     * 最后是图片表。步骤的顺序归本账,{@code legacyImport} 认识什么文件本账不知道。
      */
     public static Schema schema(Step legacyImport) {
-        return new Schema(COMPONENT, List.of(TABLES, legacyImport));
+        return new Schema(COMPONENT, List.of(TABLES, legacyImport, PICTURES));
     }
 
     /** 一个会话。 */
     public record SessionInfo(String id, long startedAt) {
+    }
+
+    /** 一张存着的图:格式、字节,和它属于哪个会话。 */
+    public record Picture(String session, String media, byte[] data) {
     }
 
     /** 读出来的一行。 */
@@ -145,8 +156,31 @@ public final class StreamBook {
                 StreamBook::row, session, mark, fromSeq);
     }
 
-    /** 同伴的一切:她的会话、会话里的行、当前指针。 */
+    /**
+     * 给会话存一张图;图的编号由调用方起,全表唯一。
+     *
+     * @throws IllegalArgumentException 会话不存在;或这个编号已经有了(同一张图永远是同一个编号,重存是调用方的错)
+     */
+    public static void putPicture(Tx tx, String session, String id, String media, byte[] data, long storedAt) {
+        if (!exists(tx, session)) {
+            throw new IllegalArgumentException("Unknown session '" + session + "'");
+        }
+        if (tx.queryOne("SELECT id FROM stream_pictures WHERE id = ?", r -> r.getString("id"), id).isPresent()) {
+            throw new IllegalArgumentException("Picture '" + id + "' already exists");
+        }
+        tx.update("INSERT INTO stream_pictures (id, session, media, data, stored_at) VALUES (?, ?, ?, ?, ?)",
+                id, session, media, data, storedAt);
+    }
+
+    /** 按编号取一张图,连同它属于哪个会话;没有这个编号就是空。 */
+    public static Optional<Picture> picture(Reads reads, String id) {
+        return reads.queryOne("SELECT session, media, data FROM stream_pictures WHERE id = ?",
+                r -> new Picture(r.getString("session"), r.getString("media"), r.getBytes("data")), id);
+    }
+
+    /** 同伴的一切:她的会话、会话里的行、会话的图、当前指针。 */
     public static void forget(Tx tx, String companion) {
+        tx.update("DELETE FROM stream_pictures WHERE session IN (SELECT id FROM stream_sessions WHERE companion = ?)", companion);
         tx.update("DELETE FROM stream_rows WHERE session IN (SELECT id FROM stream_sessions WHERE companion = ?)", companion);
         tx.update("DELETE FROM stream_sessions WHERE companion = ?", companion);
         tx.update("DELETE FROM stream_current WHERE companion = ?", companion);

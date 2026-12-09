@@ -42,6 +42,7 @@ import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -75,6 +76,11 @@ class LoopHostTest {
         Scripted ask(String id, String args) {
             replies.add(new ModelOutcome.Answered(new AssistantTurn("", List.of(new LlmToolCall(id,
                     AskUserQuestionTool.NAME, args)), null), Usage.ZERO));
+            return this;
+        }
+
+        Scripted call(String id, String tool) {
+            replies.add(new ModelOutcome.Answered(new AssistantTurn("", List.of(new LlmToolCall(id, tool, "{}")), null), Usage.ZERO));
             return this;
         }
 
@@ -133,9 +139,15 @@ class LoopHostTest {
 
         @Override
         public void invoke(com.dwinovo.numen.api.agent.tool.ToolCall call) {
-            throw new UnsupportedOperationException();
+            call.ctx().keepPicture(SHOT).whenComplete((ref, failed) -> call.complete(failed != null
+                    ? com.dwinovo.numen.api.agent.llm.ToolOutcome.failure(failed.toString())
+                    : com.dwinovo.numen.api.agent.llm.ToolOutcome.success("shot", List.of(ref))));
         }
     }
+
+    /** {@link Camera} 拍到的图。 */
+    private static final com.dwinovo.numen.api.agent.provider.Picture SHOT =
+            new com.dwinovo.numen.api.agent.provider.Picture("image/jpeg", new byte[] {9, 8, 7, (byte) 200});
 
     private static final ToolBook SCRIPT_ONLY = new ToolBook() {
         private final NumenTool script = new ScriptTool();
@@ -245,6 +257,30 @@ class LoopHostTest {
         assertEquals(List.of(new ScriptTool().name(), AskUserQuestionTool.NAME, "Camera"),
                 request.tools().stream().map(t -> t.name()).toList());
         assertEquals(picture, request.pictures().get("p1"));
+    }
+
+    @Test
+    void aPictureAToolKeepsIsInHerHandAndOnTheServerAndItsReferenceIsInTheResult() throws Exception {
+        model.endpoint = new LlmEndpoint("p", "https://example.test", java.util.Map.of(), "k", "",
+                new com.dwinovo.numen.api.agent.provider.ModelSpec("m",
+                        com.dwinovo.numen.api.agent.catalog.ThinkingTable.AUTO_ONLY, true, true), 64_000,
+                LlmEndpoint.unresolved("").compat(), com.dwinovo.numen.api.agent.provider.RequestOptions.NONE, 16_384,
+                20_000);
+        model.call("shot-1", "Camera").say("拍到了");
+
+        host.submitPrompt("拍一张");
+        until("the model saw the result", () -> model.asked.size() == 2);
+
+        String result = model.asked.get(1).messages().stream()
+                .filter(m -> m instanceof com.dwinovo.numen.api.agent.llm.ConvoState.Msg.Tool)
+                .map(m -> ((com.dwinovo.numen.api.agent.llm.ConvoState.Msg.Tool) m).content()).findFirst().orElse("");
+        var refs = com.dwinovo.numen.api.agent.llm.ToolOutcome.pictures(result);
+        assertEquals(1, refs.size(), result);
+        assertEquals("image/jpeg", refs.getFirst().mediaType());
+        assertArrayEquals(SHOT.data(), host.pictures().get(refs.getFirst().id()).data());
+        var stored = world.read(reads -> HerRecord.picture(reads, HER, refs.getFirst().id())).orElseThrow();
+        assertArrayEquals(SHOT.data(), stored.data());
+        assertEquals(world.conversation(HER).toString(), stored.session(), "stored into the conversation she is writing");
     }
 
     @Test

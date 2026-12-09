@@ -32,6 +32,14 @@ public interface ToolAnchor {
     /** 发一条消息({@code SendMessage} 工具)。她这一轮是被哪条消息叫醒的由服务端记着,不在这里说。 */
     java.util.concurrent.CompletableFuture<com.dwinovo.numen.api.contact.Reply> sendMessage(String to, String message, boolean everyone);
 
+    /**
+     * 留下一张工具刚拍的图,返回写进工具结果信封的引用({@link com.dwinovo.numen.api.agent.llm.ToolOutcome#success(String, java.util.List)}):
+     * 这是"工具结果里的图"唯一的入口。图先起一个编号、经座位存进服务端的图片表,服务端答复存好了才完成(存不下以失败收场),
+     * 之后发请求时按编号从她手边的图取。
+     */
+    java.util.concurrent.CompletableFuture<com.dwinovo.numen.api.agent.llm.PictureRef> keepPicture(
+            com.dwinovo.numen.api.agent.provider.Picture picture);
+
     /** 她向主人提的问题挂在这里({@code AskUserQuestion} 工具)。 */
     QuestionDesk questions();
 

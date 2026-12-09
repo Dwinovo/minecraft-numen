@@ -20,7 +20,7 @@ class SchemasTest {
     private static final List<Schema> ALL = List.of(
             StreamBook.schema(tx -> { }), MemoryBook.SCHEMA, QueueBook.SCHEMA, TimerBook.schema(tx -> { }));
 
-    private static final Map<String, Integer> EXPECTED = Map.of("stream", 2, "memory", 1, "queue", 1, "timers", 2);
+    private static final Map<String, Integer> EXPECTED = Map.of("stream", 3, "memory", 1, "queue", 1, "timers", 2);
 
     @ParameterizedTest
     @EnumSource(Engine.class)

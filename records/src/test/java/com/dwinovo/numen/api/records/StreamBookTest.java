@@ -15,6 +15,7 @@ import java.util.List;
 import java.util.Optional;
 
 import static com.dwinovo.numen.api.db.TestDb.assertFailsWith;
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 class StreamBookTest {
@@ -116,6 +117,56 @@ class StreamBookTest {
             assertEquals(List.of(4L), seqs(db.read(r -> StreamBook.marked(r, "s1", "boundary", 3))));
             assertEquals(List.of(), seqs(db.read(r -> StreamBook.marked(r, "s1", "boundary", 5))));
             assertEquals(Optional.empty(), db.read(r -> StreamBook.lastMarked(r, "s1", "absent")));
+        }
+    }
+
+    @ParameterizedTest
+    @EnumSource(Engine.class)
+    void aPictureIsStoredAndReadBackWithItsSession(Engine engine, @TempDir Path dir) throws Exception {
+        try (TestDb db = new TestDb(engine, dir, StreamBook.schema(tx -> { }))) {
+            db.run(tx -> StreamBook.begin(tx, ALICE, "s1", 1));
+            byte[] bytes = {0, 1, 2, (byte) 255, (byte) 0xD8};
+            db.run(tx -> StreamBook.putPicture(tx, "s1", "p1", "image/jpeg", bytes, 5));
+            db.reopen();
+            StreamBook.Picture read = db.read(r -> StreamBook.picture(r, "p1")).orElseThrow();
+            assertEquals("s1", read.session());
+            assertEquals("image/jpeg", read.media());
+            assertArrayEquals(bytes, read.data());
+            assertEquals(Optional.empty(), db.read(r -> StreamBook.picture(r, "nope")));
+        }
+    }
+
+    @ParameterizedTest
+    @EnumSource(Engine.class)
+    void aPictureNeedsAnExistingSessionAndANewId(Engine engine, @TempDir Path dir) throws Exception {
+        try (TestDb db = new TestDb(engine, dir, StreamBook.schema(tx -> { }))) {
+            db.run(tx -> StreamBook.begin(tx, ALICE, "s1", 1));
+            db.run(tx -> StreamBook.begin(tx, BOB, "s2", 1));
+            db.run(tx -> StreamBook.putPicture(tx, "s1", "p1", "image/jpeg", new byte[] {1}, 5));
+            assertFailsWith(IllegalArgumentException.class,
+                    () -> db.run(tx -> StreamBook.putPicture(tx, "nope", "p2", "image/jpeg", new byte[] {2}, 5)));
+            assertFailsWith(IllegalArgumentException.class,
+                    () -> db.run(tx -> StreamBook.putPicture(tx, "s2", "p1", "image/jpeg", new byte[] {3}, 5)));
+            assertEquals(Optional.empty(), db.read(r -> StreamBook.picture(r, "p2")));
+            assertArrayEquals(new byte[] {1}, db.read(r -> StreamBook.picture(r, "p1")).orElseThrow().data());
+        }
+    }
+
+    @ParameterizedTest
+    @EnumSource(Engine.class)
+    void forgetTakesTheCompanionsPicturesAndLeavesOthers(Engine engine, @TempDir Path dir) throws Exception {
+        try (TestDb db = new TestDb(engine, dir, StreamBook.schema(tx -> { }))) {
+            db.run(tx -> StreamBook.begin(tx, ALICE, "a1", 1));
+            db.run(tx -> StreamBook.begin(tx, ALICE, "a2", 2));
+            db.run(tx -> StreamBook.begin(tx, BOB, "b1", 3));
+            db.run(tx -> StreamBook.putPicture(tx, "a1", "pa1", "image/jpeg", new byte[] {1}, 5));
+            db.run(tx -> StreamBook.putPicture(tx, "a2", "pa2", "image/jpeg", new byte[] {2}, 5));
+            db.run(tx -> StreamBook.putPicture(tx, "b1", "pb1", "image/jpeg", new byte[] {3}, 5));
+
+            db.run(tx -> StreamBook.forget(tx, ALICE));
+            assertEquals(Optional.empty(), db.read(r -> StreamBook.picture(r, "pa1")));
+            assertEquals(Optional.empty(), db.read(r -> StreamBook.picture(r, "pa2")));
+            assertEquals("b1", db.read(r -> StreamBook.picture(r, "pb1")).orElseThrow().session());
         }
     }
 

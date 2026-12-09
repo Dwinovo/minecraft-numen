@@ -379,6 +379,29 @@ final class Seat {
                 Expansion.unreadChats(reads, companion, HerQueue.snapshot(reads, companion)))));
     }
 
+    // ---- 图片 ----
+
+    /** 一张图至多这么多字节:一张 1024×640 的 JPEG 约 100 KB,留足余量。 */
+    static final int PICTURE_LIMIT = 1 << 20;
+
+    /**
+     * 这条连接存一张图进她此刻在写的会话。
+     *
+     * @throws RpcException 没坐着座位;或太大
+     * @return 存好了完成;编号已有、她没有当前会话是写库失败,future 以失败收场
+     */
+    CompletableFuture<Void> putPicture(SeatConnection by, String id, String media, byte[] data) throws Exception {
+        requireHold(by, "stored a picture of");
+        if (data.length > PICTURE_LIMIT) {
+            throw new RpcException(RpcError.INVALID_PARAMS, "picture " + id + " is " + data.length
+                    + " bytes, over the limit of " + PICTURE_LIMIT);
+        }
+        return database().write(tx -> {
+            HerRecord.putPicture(tx, companion, id, media, data, System.currentTimeMillis());
+            return null;
+        });
+    }
+
     // ---- 记忆 ----
 
     /** 这条连接放进一条记忆。失败同 {@link #append}:记下原因、这条连接被请下座位,重新坐上来读到的才是服务端的现状。 */

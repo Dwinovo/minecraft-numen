@@ -87,6 +87,17 @@ public final class SeatMethods {
     public static final String CONTACTS_READ = "contacts/read";
     /** 发一条消息(工具 {@code SendMessage}):{@code companion}、{@code to}、{@code message}、{@code everyone}(可没有);答复同 {@link #CONTACTS_LIST}。 */
     public static final String CONTACTS_SEND = "contacts/send";
+    /**
+     * 存一张图进她此刻在写的那个会话:{@code companion}、{@code id}(图的编号,全库唯一)、{@code media}(如 {@code image/jpeg})、{@code data}(base64);
+     * 答复空对象。引用它的行要在它之后追加,连接有序,所以行落盘时图已经在了。只有坐着她座位的连接能存;编号已有、一张超过上限({@code Seat.PICTURE_LIMIT})
+     * 都是错误。
+     */
+    public static final String PICTURE_PUT = "picture/put";
+    /**
+     * 按编号取一张图:{@code companion}、{@code id};答复 {@code {media, data}}(data 是 base64),不是她的会话里的图(或没有这个编号)答空对象,
+     * 不说它存不存在。她的主人能取。
+     */
+    public static final String PICTURE_GET = "picture/get";
     /** 整份当前对话记录的原文(一行一条 JSON):{@code companion};答复 {@code {text}}。导出记忆用,坐着她座位的连接能读。 */
     public static final String CONVERSATION_READ = "conversation/read";
 

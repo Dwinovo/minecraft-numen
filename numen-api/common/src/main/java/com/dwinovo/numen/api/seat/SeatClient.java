@@ -2,6 +2,7 @@ package com.dwinovo.numen.api.seat;
 
 import com.dwinovo.numen.api.Constants;
 import com.dwinovo.numen.api.agent.memory.NoteBook;
+import com.dwinovo.numen.api.agent.provider.Picture;
 import com.dwinovo.numen.api.task.Schedule;
 import com.dwinovo.numen.api.sdk.ClientContext;
 import com.dwinovo.numen.api.sdk.Dispatcher;
@@ -350,6 +351,26 @@ public final class SeatClient {
         notes.forEach(note -> array.add(HerMemory.toJson(note)));
         extra.add("memories", array);
         return call(SeatMethods.MEMORY_HANDOVER, companion, extra).thenApply(o -> o.get("taken").getAsInt());
+    }
+
+    // ---- 图片 ----
+
+    /** 存一张图进她此刻在写的会话;服务端答复存好了才完成,编号已有、太大等被拒的以失败收场。 */
+    public CompletableFuture<Void> putPicture(UUID companion, String id, Picture picture) {
+        JsonObject extra = new JsonObject();
+        extra.addProperty("id", id);
+        extra.addProperty("media", picture.mediaType());
+        extra.addProperty("data", java.util.Base64.getEncoder().encodeToString(picture.data()));
+        return call(SeatMethods.PICTURE_PUT, companion, extra).thenApply(o -> null);
+    }
+
+    /** 按编号取一张她的图(她的主人能取);服务端说没有这张图完成成 {@code null}。 */
+    public CompletableFuture<Picture> picture(UUID companion, String id) {
+        JsonObject extra = new JsonObject();
+        extra.addProperty("id", id);
+        return call(SeatMethods.PICTURE_GET, companion, extra).thenApply(o -> o.has("data")
+                ? new Picture(o.get("media").getAsString(), java.util.Base64.getDecoder().decode(o.get("data").getAsString()))
+                : null);
     }
 
     // ---- 主人的日程 ----

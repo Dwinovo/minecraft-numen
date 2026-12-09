@@ -10,6 +10,8 @@ import com.dwinovo.numen.api.agent.inbox.EventTypes;
 import com.dwinovo.numen.api.agent.inbox.ExternalWait;
 import com.dwinovo.numen.api.agent.llm.ConvoState;
 import com.dwinovo.numen.api.agent.llm.LlmEndpoint;
+import com.dwinovo.numen.api.agent.llm.PictureRef;
+import com.dwinovo.numen.api.agent.llm.ToolOutcome;
 import com.dwinovo.numen.api.agent.llm.RowJournal;
 import com.dwinovo.numen.api.agent.llm.Rows;
 import com.dwinovo.numen.api.agent.loop.AgentLoop;
@@ -29,6 +31,7 @@ import com.dwinovo.numen.api.agent.memory.LegacyNotes;
 import com.dwinovo.numen.api.agent.memory.NoteBook;
 import com.dwinovo.numen.api.agent.provider.AssistantTurn;
 import com.dwinovo.numen.api.agent.provider.LlmToolCall;
+import com.dwinovo.numen.api.agent.provider.Picture;
 import com.dwinovo.numen.api.agent.provider.Usage;
 import com.dwinovo.numen.api.agent.request.AgentRequestContext;
 import com.dwinovo.numen.api.agent.request.MemoryPreamble;
@@ -279,6 +282,15 @@ public final class LoopHost implements ClientContext {
             }
 
             @Override
+            public CompletableFuture<PictureRef> keepPicture(Picture picture) {
+                String id = UUID.randomUUID().toString();
+                return parts.seat().putPicture(companion, id, picture).thenApply(stored -> {
+                    pictures.put(id, picture);
+                    return new PictureRef(id, picture.mediaType());
+                });
+            }
+
+            @Override
             public QuestionDesk questions() {
                 return questions;
             }
@@ -369,6 +381,28 @@ public final class LoopHost implements ClientContext {
     }
 
     // ---- 座位 ----
+
+    /**
+     * 把要重放的上下文里工具结果引用的图从服务端取回来,放进手边的图;取齐了(或各自失败了)才完成,{@link #attach} 在它之后调。
+     * 服务端说没有或取失败的那一张记一行警告、不放进来,发给模型时那里是一句占位的字。
+     */
+    public CompletableFuture<Void> restorePictures(Opened opened) {
+        ConversationOpened record = opened.conversation();
+        List<CompletableFuture<Void>> fetches = Rows.replay(record.opening().rows(), record.opening().last()).context().stream()
+                .filter(ConvoState.Msg.Tool.class::isInstance)
+                .flatMap(msg -> ToolOutcome.pictures(((ConvoState.Msg.Tool) msg).content()).stream())
+                .map(ref -> parts.seat().picture(companion, ref.id()).handle((picture, failed) -> {
+                    if (failed != null || picture == null) {
+                        Constants.LOG.warn("[numen-mind#{}] picture {} of the conversation is not available: {}", companion,
+                                ref.id(), failed != null ? failed.toString() : "the server does not have it");
+                    } else {
+                        pictures.put(ref.id(), picture);
+                    }
+                    return (Void) null;
+                }))
+                .toList();
+        return CompletableFuture.allOf(fetches.toArray(CompletableFuture[]::new));
+    }
 
     /**
      * 座位坐上了:她此刻的全部状态到手——身体的代数、服务端的目录、对话记录要重放的行与队列里的全部条目,内脑从待命回到工作。

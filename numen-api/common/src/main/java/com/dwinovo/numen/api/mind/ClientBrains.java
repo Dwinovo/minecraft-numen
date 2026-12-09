@@ -72,7 +72,8 @@ public final class ClientBrains {
         hosts.put(companion, host);
         seat.open(companion)
                 .thenCompose(opened -> seat.catalog(companion).thenApply(Catalog::fromJson)
-                        .thenAccept(catalog -> main.execute(() -> host.attach(opened, catalog))))
+                        .thenCompose(catalog -> host.restorePictures(opened)
+                                .thenAccept(restored -> main.execute(() -> host.attach(opened, catalog)))))
                 .whenComplete((done, failed) -> {
                     if (failed != null) {
                         main.execute(() -> {

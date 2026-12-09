@@ -3,6 +3,7 @@ package com.dwinovo.numen.api.seat;
 import com.dwinovo.numen.api.agent.inbox.EventQueue;
 import com.dwinovo.numen.api.agent.inbox.EventTypes;
 import com.dwinovo.numen.api.agent.memory.NoteBook;
+import com.dwinovo.numen.api.records.StreamBook;
 import com.dwinovo.numen.api.task.Schedule;
 import com.dwinovo.numen.api.Constants;
 import com.dwinovo.numen.api.sdk.ApiSearch;
@@ -18,6 +19,7 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -89,6 +91,8 @@ final class SeatConnection {
                 (int) Params.requiredInteger(in.params(), "limit"))));
         peer.onRequest(SeatMethods.CONTACTS_SEND, in -> reply(seat(in).sendMessage(this, Params.string(in.params(), "to"),
                 Params.string(in.params(), "message"), Params.bool(in.params(), "everyone", false))));
+        peer.onRequest(SeatMethods.PICTURE_PUT, this::putPicture);
+        peer.onRequest(SeatMethods.PICTURE_GET, this::getPicture);
         peer.onRequest(SeatMethods.SCHEDULE_PUT, this::putSchedule);
         peer.onRequest(SeatMethods.SCHEDULE_DELETE, this::deleteSchedule);
         peer.onRequest(SeatMethods.SCHEDULE_HANDOVER, this::handoverSchedules);
@@ -284,6 +288,34 @@ final class SeatConnection {
         in.params().getAsJsonArray("memories").forEach(m -> notes.add(HerMemory.noteOf(m.getAsJsonObject())));
         JsonObject answer = new JsonObject();
         answer.addProperty("taken", seat(in).handoverMemories(this, notes).get());
+        return answer;
+    }
+
+    /** 存一张图:太大答错误并说多大;编号已有、她没有当前会话是写库失败,和别的写失败一样答错误。 */
+    private JsonElement putPicture(RpcPeer.Incoming in) throws Exception {
+        Seat seat = seat(in);
+        byte[] data;
+        try {
+            data = java.util.Base64.getDecoder().decode(Params.text(in.params(), "data"));
+        } catch (IllegalArgumentException notBase64) {
+            throw new RpcException(RpcError.INVALID_PARAMS, "params.data must be base64");
+        }
+        seat.putPicture(this, Params.string(in.params(), "id"), Params.string(in.params(), "media"), data).get();
+        return new JsonObject();
+    }
+
+    /** 取一张图,她的主人能取,不要求坐着座位;不是她的就和没有一样,答空对象。 */
+    private JsonElement getPicture(RpcPeer.Incoming in) throws Exception {
+        UUID companion = Params.uuid(in.params(), "companion");
+        String id = Params.string(in.params(), "id");
+        requireOwner(companion);
+        Optional<StreamBook.Picture> picture = seats.world().database()
+                .read(reads -> HerRecord.picture(reads, companion, id)).get();
+        JsonObject answer = new JsonObject();
+        picture.ifPresent(found -> {
+            answer.addProperty("media", found.media());
+            answer.addProperty("data", java.util.Base64.getEncoder().encodeToString(found.data()));
+        });
         return answer;
     }
 

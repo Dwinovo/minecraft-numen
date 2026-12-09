@@ -98,6 +98,23 @@ public final class HerRecord {
         StreamBook.begin(tx, companion.toString(), session.toString(), now);
     }
 
+    /**
+     * 存一张图进她此刻在写的会话。
+     *
+     * @throws IllegalArgumentException 她没有当前会话;或这个编号已经有了
+     */
+    public static void putPicture(Tx tx, UUID companion, String id, String media, byte[] data, long now) {
+        String session = StreamBook.current(tx, companion.toString()).orElseThrow(() ->
+                new IllegalArgumentException("Companion " + companion + " has no current session"));
+        StreamBook.putPicture(tx, session, id, media, data, now);
+    }
+
+    /** 按编号取她的一张图;不是她的某个会话里的图(或没有这个编号)是空。 */
+    public static Optional<StreamBook.Picture> picture(Reads reads, UUID companion, String id) {
+        return StreamBook.picture(reads, id).filter(picture -> StreamBook.sessions(reads, companion.toString()).stream()
+                .anyMatch(session -> session.id().equals(picture.session())));
+    }
+
     /** 她此刻在写的会话;还没有过是空。 */
     public static Optional<UUID> current(Reads reads, UUID companion) {
         return StreamBook.current(reads, companion.toString()).map(UUID::fromString);
