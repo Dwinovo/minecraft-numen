@@ -70,8 +70,8 @@ public final class ClientScenePainter implements ScenePainter {
     private static final float FAR_PLANE = 512f;
     /** 画方块与流体之外的东西(实体的各种层)共用的缓冲起始大小。 */
     private static final int SHARED_BUFFER_BYTES = 1 << 20;
-    /** JPEG 的质量(1 到 100)。 */
-    private static final int JPEG_QUALITY = 85;
+    /** JPEG 的质量(1 到 100):方块贴图是一格一格的硬边,压得狠了边上起毛,模型认材质靠的就是这些边。 */
+    private static final int JPEG_QUALITY = 95;
 
     /** 第一段交给第二段的:场景、假世界、还原的结果、相机。 */
     private record Prepared(Scene scene, SceneLevel level, SceneEntities.Result entities, List<String> blockEntitiesNotRebuilt,
