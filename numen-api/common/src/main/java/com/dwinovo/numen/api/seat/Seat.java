@@ -381,8 +381,8 @@ final class Seat {
 
     // ---- 图片 ----
 
-    /** 一张图至多这么多字节:最大的一张(俯视,1092 见方)约 0.8 MB,留足余量。 */
-    static final int PICTURE_LIMIT = 2 << 20;
+    /** 一张图至多这么多字节:最大的一张(俯视,2080 见方)约 2.6 MB,留足余量。 */
+    static final int PICTURE_LIMIT = 4 << 20;
 
     /**
      * 这条连接存一张图进她此刻在写的会话。
