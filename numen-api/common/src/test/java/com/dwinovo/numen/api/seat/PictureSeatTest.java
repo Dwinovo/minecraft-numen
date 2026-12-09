@@ -1,5 +1,6 @@
 package com.dwinovo.numen.api.seat;
 
+import com.dwinovo.numen.api.agent.llm.PictureGate;
 import com.dwinovo.numen.api.agent.provider.Picture;
 import com.dwinovo.numen.api.db.Engine;
 import org.junit.jupiter.api.AfterEach;
@@ -114,10 +115,10 @@ class PictureSeatTest {
         wire(engine);
         get(client.open(HER));
 
-        get(client.putPicture(HER, "ok", jpeg(Seat.PICTURE_LIMIT)));
-        assertEquals(Seat.PICTURE_LIMIT, get(client.picture(HER, "ok")).data().length, "exactly the limit is fine");
-        String refused = failureOf(client.putPicture(HER, "big", jpeg(Seat.PICTURE_LIMIT + 1)));
-        assertTrue(refused.contains(String.valueOf(Seat.PICTURE_LIMIT + 1)) && refused.contains(String.valueOf(Seat.PICTURE_LIMIT)), refused);
+        get(client.putPicture(HER, "ok", jpeg(PictureGate.MAX_BYTES)));
+        assertEquals(PictureGate.MAX_BYTES, get(client.picture(HER, "ok")).data().length, "exactly the limit is fine");
+        String refused = failureOf(client.putPicture(HER, "big", jpeg(PictureGate.MAX_BYTES + 1)));
+        assertTrue(refused.contains(String.valueOf(PictureGate.MAX_BYTES + 1)) && refused.contains(String.valueOf(PictureGate.MAX_BYTES)), refused);
         assertNull(get(client.picture(HER, "big")));
     }
 

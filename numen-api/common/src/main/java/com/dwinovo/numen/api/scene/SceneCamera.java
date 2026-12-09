@@ -1,5 +1,6 @@
 package com.dwinovo.numen.api.scene;
 
+import com.dwinovo.numen.api.agent.llm.PictureGate;
 import net.minecraft.core.BlockPos;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
@@ -68,10 +69,9 @@ public record SceneCamera(Vec3 centre, Vec3 position, float yaw, float pitch, Pr
     /** above:图最小这么大(默认范围 12 正好是它);范围更小,一格摊到的像素更多。 */
     private static final int ABOVE_MIN_SIZE = 800;
     /**
-     * above:图的边长至多这么多。这不是为了省:模型接口对图的边长有硬线,超了整个请求被拒,带着这张图的对话之后每一轮都发不出去。
-     * 2000 是各家里最紧的那条,Claude Code 与 pi 发图前也都卡在它上面。只有范围 31、32 碰得到,一格约 31 像素。
+     * above:图的边长至多这么多,就是收图那道门的线:拍出来的图过门时一个像素不用动。只有范围 31、32 碰得到,一格约 31 像素。
      */
-    private static final int ABOVE_MAX_SIZE = 2000;
+    private static final int ABOVE_MAX_SIZE = PictureGate.MAX_EDGE;
     /** above:头顶被盖住时,从中心所在那一层往上数,这么多层以上的全部剖掉(留下中心那一层与它头顶一层)。 */
     private static final int ABOVE_CUT_LAYERS_ABOVE_CENTRE = 2;
     /** above:朝向写死:垂直往下,图的上边是北。原版里朝北是 180 度,俯仰 90 度往下。 */

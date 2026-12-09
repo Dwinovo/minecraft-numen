@@ -3,6 +3,7 @@ package com.dwinovo.numen.api.seat;
 import com.dwinovo.numen.api.Constants;
 import com.dwinovo.numen.api.agent.inbox.EventQueue;
 import com.dwinovo.numen.api.agent.inbox.EventTypes;
+import com.dwinovo.numen.api.agent.llm.PictureGate;
 import com.dwinovo.numen.api.agent.memory.NoteBook;
 import com.dwinovo.numen.api.contact.Contacts;
 import com.dwinovo.numen.api.contact.Mail;
@@ -381,9 +382,6 @@ final class Seat {
 
     // ---- 图片 ----
 
-    /** 一张图至多这么多字节:最大的一张(俯视,2000 见方)约 2.5 MB,留足余量。 */
-    static final int PICTURE_LIMIT = 4 << 20;
-
     /**
      * 这条连接存一张图进她此刻在写的会话。
      *
@@ -392,9 +390,9 @@ final class Seat {
      */
     CompletableFuture<Void> putPicture(SeatConnection by, String id, String media, byte[] data) throws Exception {
         requireHold(by, "stored a picture of");
-        if (data.length > PICTURE_LIMIT) {
+        if (data.length > PictureGate.MAX_BYTES) {
             throw new RpcException(RpcError.INVALID_PARAMS, "picture " + id + " is " + data.length
-                    + " bytes, over the limit of " + PICTURE_LIMIT);
+                    + " bytes, over the limit of " + PictureGate.MAX_BYTES);
         }
         return database().write(tx -> {
             HerRecord.putPicture(tx, companion, id, media, data, System.currentTimeMillis());

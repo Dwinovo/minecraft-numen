@@ -89,7 +89,7 @@ public final class SeatMethods {
     public static final String CONTACTS_SEND = "contacts/send";
     /**
      * 存一张图进她此刻在写的那个会话:{@code companion}、{@code id}(图的编号,全库唯一)、{@code media}(如 {@code image/jpeg})、{@code data}(base64);
-     * 答复空对象。引用它的行要在它之后追加,连接有序,所以行落盘时图已经在了。只有坐着她座位的连接能存;编号已有、一张超过上限({@code Seat.PICTURE_LIMIT})
+     * 答复空对象。引用它的行要在它之后追加,连接有序,所以行落盘时图已经在了。只有坐着她座位的连接能存;编号已有、一张超过上限({@code PictureGate.MAX_BYTES},收图那道门的线)
      * 都是错误。
      */
     public static final String PICTURE_PUT = "picture/put";
