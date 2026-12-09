@@ -138,6 +138,19 @@ class SceneCameraTest {
     }
 
     @Test
+    void sightLinesStartAtTheCameraInPerspectiveAndRunParallelFromAbove() {
+        SceneCamera behind = of(SceneRequest.View.BEHIND, 20, Optional.empty(), ALL_AIR);
+        SceneCamera above = of(SceneRequest.View.ABOVE, 12, Optional.of(new Vec3(5.5, 64.5, -3.5)), ALL_AIR);
+        Vec3 point = new Vec3(9.0, 60.0, -7.0);
+
+        assertEquals(behind.position(), behind.sightFrom(point));
+        Vec3 from = above.sightFrom(point);
+        assertEquals(9.0, from.x, 1e-6);
+        assertEquals(above.position().y, from.y, 1e-6);
+        assertEquals(-7.0, from.z, 1e-6);
+    }
+
+    @Test
     void eyesSitAtHerEyesAndShowNeitherHerNorACut() {
         SceneCamera camera = of(SceneRequest.View.EYES, 12, Optional.empty(), ALL_AIR);
 

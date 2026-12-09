@@ -88,7 +88,7 @@ public final class ClientScenePainter implements ScenePainter {
     }
 
     /** 第三段出的:读回的画面,和回执要的几张表。 */
-    private record Drawn(NativeImage image, List<Shot.Seen> inFrame, List<Shot.Seen> hidden,
+    private record Drawn(NativeImage image, SceneLabels.Marks marks,
                          List<String> entitiesNotDrawn, List<String> blockEntitiesNotDrawn, long meshTook, long took) {}
 
     @Override
@@ -310,9 +310,9 @@ public final class ClientScenePainter implements ScenePainter {
             game.options.hideGui = hideGui;
             // 此刻没画出来的只剩半透明层与最后一层实体:最后画
             buffers.endBatch();
-            SceneLabels.Marks marks = SceneLabels.mark(game, view.width(), view.height(), projection, rotation, position, drawn);
+            SceneLabels.Marks marks = SceneLabels.mark(game, projection, rotation, view, level, drawn);
             NativeImage image = Screenshot.takeScreenshot(target);
-            return new Drawn(image, marks.inFrame(), marks.hidden(), entitiesNotDrawn, blockEntitiesNotDrawn, meshed.took(),
+            return new Drawn(image, marks, entitiesNotDrawn, blockEntitiesNotDrawn, meshed.took(),
                     System.nanoTime() - start);
         } finally {
             game.options.hideGui = hideGui;
@@ -417,8 +417,8 @@ public final class ClientScenePainter implements ScenePainter {
         Constants.LOG.info("[numen-look] box {}x{}x{}, camera looking {}: scene {} ms, blocks {} ms, drawing {} ms, jpeg {} ms, {} bytes",
                 scene.sizeX(), scene.sizeY(), scene.sizeZ(), camera.facing(), prepared.took() / 1_000_000,
                 drawn.meshTook() / 1_000_000, drawn.took() / 1_000_000, (System.nanoTime() - start) / 1_000_000, jpeg.length);
-        return new Shot(jpeg, camera.facing(), scene.sizeX(), scene.sizeY(), scene.sizeZ(), camera.cutAway(), drawn.inFrame(),
-                drawn.hidden(), drawn.entitiesNotDrawn(), drawn.blockEntitiesNotDrawn(), scene.omitted(), scene.partlyUnloaded());
+        return new Shot(jpeg, camera.facing(), scene.sizeX(), scene.sizeY(), scene.sizeZ(), camera.cutAway(),
+                drawn.marks().labelled(), drawn.marks().unlabelled(), drawn.marks().hidden(), drawn.entitiesNotDrawn(), drawn.blockEntitiesNotDrawn(), scene.omitted(), scene.partlyUnloaded());
     }
 
     /** 读回的 RGBA 像素转成 RGB,用 LWJGL 自带的 STB 编成 JPEG。 */

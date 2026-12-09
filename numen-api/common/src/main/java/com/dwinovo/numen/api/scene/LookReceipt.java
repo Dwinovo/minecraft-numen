@@ -8,8 +8,8 @@ import java.util.List;
 import java.util.stream.Collectors;
 
 /**
- * 工具 {@code Look} 交回的几行字,一行一件事:图以什么为中心、相机朝哪;拍了多大;剖掉了什么;谁在画面里;谁被方块挡住;什么没画出来。
- * 后四行没有内容时不写。图上的小字模型不一定读得准,所以画面里有谁在字里再列一遍。
+ * 工具 {@code Look} 交回的几行字,一行一件事:图以什么为中心、相机朝哪;拍了多大;剖掉了什么;谁在画面里;谁在画面里但没标代号;谁被方块挡住;
+ * 什么没画出来。后五行没有内容时不写。图上的小字模型不一定读得准,所以画面里有谁在字里再列一遍。
  */
 public final class LookReceipt {
 
@@ -24,6 +24,10 @@ public final class LookReceipt {
         }
         if (!shot.inFrame().isEmpty()) {
             lines.add("In frame: " + listed(shot.inFrame()) + ".");
+        }
+        if (!shot.unlabelled().isEmpty()) {
+            lines.add("In frame without a label (too crowded to mark): " + listed(shot.unlabelled())
+                    + ". A smaller range, or one of them as target, shows them apart.");
         }
         if (!shot.hidden().isEmpty()) {
             lines.add("Hidden behind blocks: " + listed(shot.hidden()) + ".");

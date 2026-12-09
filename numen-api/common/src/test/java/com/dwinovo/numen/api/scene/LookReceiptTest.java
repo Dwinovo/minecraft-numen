@@ -6,14 +6,28 @@ import java.util.List;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/** 工具交回的几行字:前两行一定有,后四行没有内容就不写;谁在画面里带着代号,玩家带名字,她自己写 you。 */
+/** 工具交回的几行字:前两行一定有,后五行没有内容就不写;谁在画面里带着代号,玩家带名字,她自己写 you。 */
 class LookReceiptTest {
 
     private static Shot shot(String cutAway, List<Shot.Seen> inFrame, List<Shot.Seen> hidden, List<String> entities,
                              List<String> blockEntities, int leftOut, boolean partlyUnloaded) {
-        return new Shot(new byte[0], "north-east and down", 25, 25, 25, cutAway, inFrame, hidden, entities, blockEntities,
-                leftOut, partlyUnloaded);
+        return new Shot(new byte[0], "north-east and down", 25, 25, 25, cutAway, inFrame, List.of(), hidden, entities,
+                blockEntities, leftOut, partlyUnloaded);
+    }
+
+    @Test
+    void entitiesTooCrowdedToMarkGetALineOfTheirOwn() {
+        Shot shot = new Shot(new byte[0], "north", 65, 40, 65, "", List.of(new Shot.Seen("player@1a2b3c", "", true)),
+                List.of(new Shot.Seen("cow@aaaaaa", "", false), new Shot.Seen("cow@bbbbbb", "", false)), List.of(), List.of(),
+                List.of(), 0, false);
+
+        String text = LookReceipt.of(new SceneRequest(Optional.empty(), SceneRequest.View.BEHIND, 32), shot);
+
+        assertTrue(text.contains("In frame: you (player@1a2b3c)."), text);
+        assertTrue(text.contains("In frame without a label (too crowded to mark): cow@aaaaaa, cow@bbbbbb. "
+                + "A smaller range, or one of them as target, shows them apart."), text);
     }
 
     @Test
