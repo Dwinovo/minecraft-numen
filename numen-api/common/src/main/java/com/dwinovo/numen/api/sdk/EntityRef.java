@@ -37,14 +37,18 @@ public record EntityRef(String label) {
         return switch (EntityLabel.find(level, label)) {
             case EntityLabel.Match.Found<Entity> found -> found.entity();
             case EntityLabel.Match.None<Entity> none -> null;
-            case EntityLabel.Match.Ambiguous<Entity> clash -> throw new ApiError(ErrorKind.BAD_ARGUMENT,
-                    label + " names " + clash.candidates().size() + " entities at once (same short code): "
-                            + clash.candidates().stream()
-                                    .map(e -> EntityLabel.of(e) + " at " + Positions.literal(e.blockPosition()))
-                                    .collect(Collectors.joining("; "))
-                            + " — act on them by where they stand, or wait for one to move away",
-                    null);
+            case EntityLabel.Match.Ambiguous<Entity> clash ->
+                    throw new ApiError(ErrorKind.BAD_ARGUMENT, clashed(label, clash.candidates()), null);
         };
+    }
+
+    /** 同一个短码对着好几只时怎么说:列出是哪几只、各在哪。认实体的地方撞码都这样说,只写在这里。 */
+    public static String clashed(String label, java.util.List<Entity> candidates) {
+        return label + " names " + candidates.size() + " entities at once (same short code): "
+                + candidates.stream()
+                        .map(e -> EntityLabel.of(e) + " at " + Positions.literal(e.blockPosition()))
+                        .collect(Collectors.joining("; "))
+                + " — act on them by where they stand, or wait for one to move away";
     }
 
     @Override

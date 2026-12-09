@@ -53,6 +53,12 @@ public interface SeatWorld {
      */
     com.dwinovo.numen.api.contact.Roster roster(java.util.Map<UUID, String> people);
 
+    /**
+     * 她身边那一块世界的数据,打成一份场景交给主人的客户端去画;拍不了是一句拒绝。答出了场景的这一刻她闲着就看一眼。
+     * 只在 {@link #main} 上调。
+     */
+    com.dwinovo.numen.api.scene.SceneReply scene(UUID companion, com.dwinovo.numen.api.scene.SceneRequest request);
+
     /** 这个世界的数据库(她的对话记录在里面)。任何线程。 */
     com.dwinovo.numen.api.db.Database database();
 }

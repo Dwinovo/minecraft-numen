@@ -3,6 +3,8 @@ package com.dwinovo.numen.api.seat;
 import com.dwinovo.numen.api.Constants;
 import com.dwinovo.numen.api.agent.memory.NoteBook;
 import com.dwinovo.numen.api.agent.provider.Picture;
+import com.dwinovo.numen.api.scene.SceneReply;
+import com.dwinovo.numen.api.scene.SceneRequest;
 import com.dwinovo.numen.api.task.Schedule;
 import com.dwinovo.numen.api.sdk.ClientContext;
 import com.dwinovo.numen.api.sdk.Dispatcher;
@@ -371,6 +373,26 @@ public final class SeatClient {
         return call(SeatMethods.PICTURE_GET, companion, extra).thenApply(o -> o.has("data")
                 ? new Picture(o.get("media").getAsString(), java.util.Base64.getDecoder().decode(o.get("data").getAsString()))
                 : null);
+    }
+
+    // ---- 场景 ----
+
+    /**
+     * 要她身边(或她指定的目标身边)那一块世界的数据,拿去画图。三项都可以没有({@code null}),写法与取值见 {@link SceneRequest};
+     * 写得不对、拍不了的答 {@link SceneReply.Refused},不是失败。
+     */
+    public CompletableFuture<SceneReply> scene(UUID companion, String target, String view, Integer range) {
+        JsonObject extra = new JsonObject();
+        if (target != null) {
+            extra.addProperty("target", target);
+        }
+        if (view != null) {
+            extra.addProperty("view", view);
+        }
+        if (range != null) {
+            extra.addProperty("range", range);
+        }
+        return call(SeatMethods.SCENE_GET, companion, extra).thenApply(SceneReply::fromJson);
     }
 
     // ---- 主人的日程 ----

@@ -12,6 +12,8 @@ import com.dwinovo.numen.api.records.RosterBook;
 import com.dwinovo.numen.permission.PermissionBook;
 import com.dwinovo.numen.api.records.StreamBook;
 import com.dwinovo.numen.api.records.TimerBook;
+import com.dwinovo.numen.api.scene.SceneReply;
+import com.dwinovo.numen.api.scene.SceneRequest;
 import com.dwinovo.numen.api.social.Social;
 import com.dwinovo.numen.api.task.Timers;
 import com.google.gson.JsonObject;
@@ -234,6 +236,17 @@ final class StubSeatWorld implements SeatWorld {
             }
         });
         return new com.dwinovo.numen.api.contact.Roster(creators, all);
+    }
+
+    /** 来过的场景请求,按先后。 */
+    final List<SceneRequest> sceneRequests = new CopyOnWriteArrayList<>();
+    /** 场景请求的答复:没有真世界,测试说它答什么。 */
+    volatile SceneReply sceneReply = new SceneReply.Refused("the stub world has no scene");
+
+    @Override
+    public SceneReply scene(UUID companion, SceneRequest request) {
+        sceneRequests.add(request);
+        return sceneReply;
     }
 
     @Override

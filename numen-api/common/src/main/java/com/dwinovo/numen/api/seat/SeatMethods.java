@@ -98,6 +98,13 @@ public final class SeatMethods {
      * 不说它存不存在。她的主人能取。
      */
     public static final String PICTURE_GET = "picture/get";
+    /**
+     * 要她身边(或她指定的目标身边)那一块世界的数据,拿去画图:{@code companion}、{@code target}(可没有:代号或 {@code "x y z"})、
+     * {@code view}(可没有:{@code behind}、{@code above}、{@code eyes})、{@code range}(可没有);写法与取值见 {@code SceneRequest}。
+     * 答复二选一:{@code {scene}}(编码好的场景,{@code Scene.decode} 读回)或 {@code {refused}}(写给她读的英文,说拍不了的原因,
+     * 参数不合规也在内)。答复时她闲着就会看一眼。要坐着她的座位。
+     */
+    public static final String SCENE_GET = "scene/get";
     /** 整份当前对话记录的原文(一行一条 JSON):{@code companion};答复 {@code {text}}。导出记忆用,坐着她座位的连接能读。 */
     public static final String CONVERSATION_READ = "conversation/read";
 

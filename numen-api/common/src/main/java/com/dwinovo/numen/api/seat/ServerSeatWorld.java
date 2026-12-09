@@ -128,6 +128,11 @@ final class ServerSeatWorld implements SeatWorld {
     }
 
     @Override
+    public com.dwinovo.numen.api.scene.SceneReply scene(UUID companion, com.dwinovo.numen.api.scene.SceneRequest request) {
+        return com.dwinovo.numen.api.scene.SceneService.answer(running(), companion, request);
+    }
+
+    @Override
     public com.dwinovo.numen.api.db.Database database() {
         return com.dwinovo.numen.api.database.WorldDatabase.of(running());
     }

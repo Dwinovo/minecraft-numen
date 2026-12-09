@@ -1,6 +1,7 @@
 package com.dwinovo.numen.api.task;
 
 import com.dwinovo.numen.api.entity.NumenPlayer;
+import com.dwinovo.numen.api.task.chain.GlancePose;
 
 import java.util.ArrayDeque;
 import java.util.Deque;
@@ -41,8 +42,10 @@ final class CompanionBrain {
     final Preparing preparing = new Preparing();
 
     private final List<Task> reflexes;
-    /** 空闲姿态:没别的事做时才轮到,连身体都不算真正占用。视线一面、跳一面,同时成立时都做。 */
+    /** 空闲姿态:没别的事做时才轮到,连身体都不算真正占用;和别的层一样,按这个顺序第一个能做的拿身体。 */
     private final List<Task> idlePoses;
+    /** 看一眼:要了场景时开始({@link #glance}),要排在说话看人之前。 */
+    private final GlancePose glance = new GlancePose();
     /** 水里的漂浮:不是哪一层的出价,是身体的基本面,每刻在谁拿身体之后补一手,见 {@link FloatChain}。 */
     private final com.dwinovo.numen.api.task.chain.FloatChain floating = new com.dwinovo.numen.api.task.chain.FloatChain();
 
@@ -72,7 +75,12 @@ final class CompanionBrain {
         this.reflexes = List.copyOf(BrainChains.build());
         // 说话时看着主人排在当前任务<b>之下</b>——她挖着矿跟你说话不回头,
         // 这是旧调度里就有的关系(它的出价本来就低于 LLM 基准价),不是新决定。
-        this.idlePoses = List.of(new com.dwinovo.numen.api.task.chain.SpeakingLookChain());
+        this.idlePoses = List.of(glance, new com.dwinovo.numen.api.task.chain.SpeakingLookChain());
+    }
+
+    /** 她要了一份场景:{@code at} 是要看的点,{@code null} 是看自己四周。轮得到空闲姿态才会看,见 {@link GlancePose}。 */
+    void glance(NumenPlayer companion, net.minecraft.world.phys.Vec3 at) {
+        glance.begin(companion, at);
     }
 
     /**
@@ -142,6 +150,10 @@ final class CompanionBrain {
             letGo(companion);
         }
         holder = winner;
+        // 看一眼没拿到身体(这一刻就没轮到,或做到一半被顶掉)就不做了,头已经归拿到身体的那件事
+        if (winner != glance) {
+            glance.cancel();
+        }
 
         // 没轮到的槽这一刻不烧预算——身体被别人占着不是它的错。
         if (winner != syncProxy) {

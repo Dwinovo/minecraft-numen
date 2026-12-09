@@ -4,6 +4,8 @@ import com.dwinovo.numen.api.agent.inbox.EventQueue;
 import com.dwinovo.numen.api.agent.inbox.EventTypes;
 import com.dwinovo.numen.api.agent.memory.NoteBook;
 import com.dwinovo.numen.api.records.StreamBook;
+import com.dwinovo.numen.api.scene.SceneReply;
+import com.dwinovo.numen.api.scene.SceneRequest;
 import com.dwinovo.numen.api.task.Schedule;
 import com.dwinovo.numen.api.Constants;
 import com.dwinovo.numen.api.sdk.ApiSearch;
@@ -93,6 +95,7 @@ final class SeatConnection {
                 Params.string(in.params(), "message"), Params.bool(in.params(), "everyone", false))));
         peer.onRequest(SeatMethods.PICTURE_PUT, this::putPicture);
         peer.onRequest(SeatMethods.PICTURE_GET, this::getPicture);
+        peer.onRequest(SeatMethods.SCENE_GET, this::getScene);
         peer.onRequest(SeatMethods.SCHEDULE_PUT, this::putSchedule);
         peer.onRequest(SeatMethods.SCHEDULE_DELETE, this::deleteSchedule);
         peer.onRequest(SeatMethods.SCHEDULE_HANDOVER, this::handoverSchedules);
@@ -317,6 +320,21 @@ final class SeatConnection {
             answer.addProperty("data", java.util.Base64.getEncoder().encodeToString(found.data()));
         });
         return answer;
+    }
+
+    /** 要一份场景:参数不合规与拍不了都是一句写给她读的拒绝,不是错误;身体与世界的事在服务端主线程上办。 */
+    private JsonElement getScene(RpcPeer.Incoming in) throws Exception {
+        Seat seat = seat(in);
+        JsonObject params = in.params();
+        SceneRequest request;
+        try {
+            request = SceneRequest.parse(Params.optionalString(params, "target"), Params.optionalString(params, "view"),
+                    params.has("range") && !params.get("range").isJsonNull()
+                            ? Math.clamp(Params.requiredInteger(params, "range"), Integer.MIN_VALUE, Integer.MAX_VALUE) : null);
+        } catch (IllegalArgumentException invalid) {
+            return new SceneReply.Refused(invalid.getMessage()).toJson();
+        }
+        return seats.onMain(() -> seats.world().scene(seat.companion, request)).toJson();
     }
 
     private JsonElement putSchedule(RpcPeer.Incoming in) throws Exception {

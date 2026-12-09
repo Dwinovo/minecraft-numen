@@ -222,6 +222,18 @@ public final class CompanionTickDispatcher {
         return out;
     }
 
+    /**
+     * 她要了一份场景:身体轮得到空闲姿态就看一眼,见 {@code GlancePose}。场景请求被答复的那一刻调,这是唯一的入口。
+     *
+     * @param at 要看的点;{@code null} 是看自己四周
+     */
+    public static void glance(NumenPlayer companion, net.minecraft.world.phys.Vec3 at) {
+        CompanionBrain brain = BRAINS.get(companion.getUUID());   // never create: a body without a brain has no idle layer yet
+        if (brain != null) {
+            brain.glance(companion, at);
+        }
+    }
+
     /** 她现在在做的那件事,null = 槽空(她站着)。task status 用。 */
     public static TaskRecord<?> currentTaskFor(UUID companionUuid) {
         CompanionBrain brain = BRAINS.get(companionUuid);
