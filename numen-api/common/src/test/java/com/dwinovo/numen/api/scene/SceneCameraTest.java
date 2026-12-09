@@ -113,11 +113,12 @@ class SceneCameraTest {
 
     @Test
     void theAbovePictureGrowsWithTheRangeSoABlockKeepsItsPixels() {
-        // 一格 32 像素:范围 12 是 25 格 = 800,范围 20 是 41 格 = 1312,最大的范围 32 是 65 格 = 2080
+        // 一格 32 像素:范围 12 是 25 格 = 800,范围 20 是 41 格 = 1312,范围 30 是 61 格 = 1952;再大的卡在 2000
         assertEquals(800, aboveSize(4), "a small range keeps the smallest picture");
         assertEquals(800, aboveSize(12));
         assertEquals(1312, aboveSize(20));
-        assertEquals(2080, aboveSize(32));
+        assertEquals(1952, aboveSize(30));
+        assertEquals(2000, aboveSize(32), "the longest edge a picture may have");
     }
 
     private static int aboveSize(int range) {

@@ -61,12 +61,17 @@ public record SceneCamera(Vec3 centre, Vec3 position, float yaw, float pitch, Pr
     /** above:正交半宽比 range 多这么多格,盒子正好装下。 */
     private static final double ABOVE_MARGIN = 0.5;
     /**
-     * above:图是方的,边长跟着范围走:一格画这么多像素见方,范围大了图跟着大,一格里的东西不变糊。最大的范围是 65 格、2080 像素。
-     * 图拍多大只看这一条;模型那边收不收得下这么大、要不要缩,是它的事。
+     * above:图是方的,边长跟着范围走:一格画这么多像素见方,范围大了图跟着大,一格里的东西不变糊。
+     * 图拍多大只看这一条;模型那边要不要把它缩小,是它的事。
      */
     private static final int ABOVE_PIXELS_PER_BLOCK = 32;
     /** above:图最小这么大(默认范围 12 正好是它);范围更小,一格摊到的像素更多。 */
     private static final int ABOVE_MIN_SIZE = 800;
+    /**
+     * above:图的边长至多这么多。这不是为了省:模型接口对图的边长有硬线,超了整个请求被拒,带着这张图的对话之后每一轮都发不出去。
+     * 2000 是各家里最紧的那条,Claude Code 与 pi 发图前也都卡在它上面。只有范围 31、32 碰得到,一格约 31 像素。
+     */
+    private static final int ABOVE_MAX_SIZE = 2000;
     /** above:头顶被盖住时,从中心所在那一层往上数,这么多层以上的全部剖掉(留下中心那一层与它头顶一层)。 */
     private static final int ABOVE_CUT_LAYERS_ABOVE_CENTRE = 2;
     /** above:朝向写死:垂直往下,图的上边是北。原版里朝北是 180 度,俯仰 90 度往下。 */
@@ -124,7 +129,7 @@ public record SceneCamera(Vec3 centre, Vec3 position, float yaw, float pitch, Pr
         Predicate<BlockPos> cut = covered ? pos -> pos.getY() >= cutFrom : pos -> false;
         String cutAway = covered ? "everything from y=" + cutFrom + " up, because the centre is under cover" : "";
         double halfWidth = range + ABOVE_MARGIN;
-        int size = Math.max(ABOVE_MIN_SIZE, (int) Math.round(2 * halfWidth * ABOVE_PIXELS_PER_BLOCK));
+        int size = Mth.clamp((int) Math.round(2 * halfWidth * ABOVE_PIXELS_PER_BLOCK), ABOVE_MIN_SIZE, ABOVE_MAX_SIZE);
         return new SceneCamera(centre, position, ABOVE_YAW, ABOVE_PITCH, new Projection.Orthographic((float) halfWidth),
                 size, size, true, cut, cutAway, ABOVE_FACING);
     }
