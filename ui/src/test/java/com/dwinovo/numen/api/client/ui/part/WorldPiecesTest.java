@@ -12,10 +12,9 @@ import java.util.ArrayList;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/** 浮在世界上的几件:轮盘、快捷输入的胶囊、按住说话的胶囊,与它们出现收起的那一下。 */
+/** 浮在世界上的几件:轮盘、快捷输入的胶囊、按住说话的胶囊,与它们出现的那一下。 */
 class WorldPiecesTest {
 
     private static final PanelPalette PAL = PanelPalette.of(true, PanelPalette.DEFAULT_ACCENT);
@@ -63,7 +62,7 @@ class WorldPiecesTest {
         Wheel wheel = new Wheel();
         for (long now : new long[] {0, 500, 1000}) {
             at(now);
-            wheel.render(frame, slots, pointed, false, cx, cy);
+            wheel.render(frame, slots, pointed, cx, cy);
         }
         return wheel;
     }
@@ -95,7 +94,7 @@ class WorldPiecesTest {
 
     @Test
     void theWheelDrawsItsRingHubWedgeFacesAndTheNameOfWhoIsPointedAt() {
-        Wheel wheel = opened(slots(3), 2, 200, 150);
+        opened(slots(3), 2, 200, 150);
         assertEquals(6, surface.rings.size(), "ring, wedge, hub and a hairline on each of the three edges");
         RecordingSurface.Ring ring = surface.rings.get(0), wedge = surface.rings.get(1), hub = surface.rings.get(2);
         assertEquals(31f, ring.inner());
@@ -112,12 +111,11 @@ class WorldPiecesTest {
         assertEquals(List.of("§lName2", "busy"), surface.texts);
         assertEquals(0, surface.poseDepth);
         assertEquals(0, surface.alphaDepth);
-        assertFalse(wheel.gone(1000));
     }
 
     @Test
     void nobodyPointedAtMeansNoWedgeAndNoName() {
-        Wheel wheel = opened(slots(3), -1, 200, 150);
+        opened(slots(3), -1, 200, 150);
         assertEquals(5, surface.rings.size(), "no wedge");
         assertTrue(surface.texts.isEmpty());
     }
@@ -126,46 +124,87 @@ class WorldPiecesTest {
     void theWedgeTurnsTheShortWayRound() {
         Wheel wheel = opened(slots(6), 0, 0, 0);
         at(1001);
-        wheel.render(frame, slots(6), 5, false, 0, 0);
+        wheel.render(frame, slots(6), 5, 0, 0);
         at(3000);
-        wheel.render(frame, slots(6), 5, false, 0, 0);
+        wheel.render(frame, slots(6), 5, 0, 0);
         assertEquals(-90f - 60f - 30f, surface.rings.get(1).startDeg(), 1e-3f, "from the top one place back, not five forward");
     }
 
     @Test
     void aNameWithoutANoteSitsAlone() {
-        Wheel wheel = opened(slots(3), 1, 200, 150);
+        opened(slots(3), 1, 200, 150);
         assertEquals(List.of("§lName1"), surface.texts);
     }
 
+    // ---- 轮盘指着谁 ----
+
     @Test
-    void aClosingWheelFadesAndIsGone() {
-        Wheel wheel = opened(slots(3), 0, 200, 150);
-        at(1000);
-        wheel.render(frame, slots(3), 0, true, 200, 150);
-        assertFalse(wheel.gone(1000));
-        at(1000 + Ease.T2 + 1);
-        wheel.render(frame, slots(3), 0, true, 200, 150);
-        assertTrue(wheel.gone(1000 + Ease.T2 + 1));
+    void theWheelOpensPointingAtWhoWasAlreadyPickedAndThePointerTakesOverOnceItPoints() {
+        Wheel.Aim aim = new Wheel.Aim(2);
+        assertEquals(2, aim.pointed(0, 0, 3), "the pointer rests in the centre");
+        assertEquals(2, aim.pointed(3, 4, 3), "still inside the dead zone");
+        assertEquals(0, aim.pointed(0, -40, 3));
+        assertEquals(0, aim.pointed(0, 0, 3), "back in the centre it keeps who it pointed at");
+        assertEquals(0, aim.pointed(0, 40, 3), "an empty place points at nobody new");
+        assertEquals(-1, new Wheel.Aim(-1).pointed(0, 0, 3), "nobody was picked before");
     }
 
-    // ---- 出现与收起 ----
+    @Test
+    void scrollingStepsToTheNeighbourTheWayTheHotbarDoesAndWrapsRound() {
+        Wheel.Aim aim = new Wheel.Aim(1);
+        aim.scroll(-1, 0, 0, 3);
+        assertEquals(2, aim.pointed(0, 0, 3), "down is the next one");
+        aim.scroll(-1, 0, 0, 3);
+        assertEquals(0, aim.pointed(0, 0, 3), "past the last comes the first");
+        aim.scroll(1, 0, 0, 3);
+        assertEquals(2, aim.pointed(0, 0, 3), "up is the one before");
+        aim.scroll(-10, 0, 0, 3);
+        assertEquals(0, aim.pointed(0, 0, 3), "one place per scroll however far it turned");
+
+        Wheel.Aim fromNobodyDown = new Wheel.Aim(-1), fromNobodyUp = new Wheel.Aim(-1);
+        fromNobodyDown.scroll(-1, 0, 0, 3);
+        fromNobodyUp.scroll(1, 0, 0, 3);
+        assertEquals(0, fromNobodyDown.pointed(0, 0, 3));
+        assertEquals(2, fromNobodyUp.pointed(0, 0, 3));
+    }
 
     @Test
-    void aRevealIsGoneOnlyAfterItHasFadedOut() {
+    void partialScrollsAddUpToAStepAndTurningBackDropsWhatWasSaved() {
+        Wheel.Aim aim = new Wheel.Aim(0);
+        aim.scroll(-0.6, 0, 0, 3);
+        assertEquals(0, aim.pointed(0, 0, 3));
+        aim.scroll(-0.6, 0, 0, 3);
+        assertEquals(1, aim.pointed(0, 0, 3));
+        aim.scroll(-0.6, 0, 0, 3);
+        aim.scroll(0.6, 0, 0, 3);
+        assertEquals(1, aim.pointed(0, 0, 3), "0.2 down was dropped, 0.6 up is not a step yet");
+    }
+
+    @Test
+    void aPointerThatStaysPutDoesNotTakeBackWhatTheScrollChose() {
+        Wheel.Aim aim = new Wheel.Aim(-1);
+        aim.pointed(0, 0, 6);
+        assertEquals(0, aim.pointed(0, -40, 6));
+        aim.scroll(-1, 0, -40, 6);
+        assertEquals(1, aim.pointed(0, -40, 6), "the pointer still rests on the first");
+        assertEquals(1, aim.pointed(2, -42, 6), "a hand that shook while scrolling");
+        assertEquals(0, aim.pointed(8, -44, 6), "moved for real: the pointer speaks again");
+    }
+
+    // ---- 出现 ----
+
+    @Test
+    void aRevealLeavesTheSurfaceAsItFoundIt() {
         Reveal reveal = new Reveal();
-        assertTrue(reveal.gone(0), "never shown");
-        at(0);
-        reveal.to(frame, true);
-        assertFalse(reveal.gone(0));
-        at(1000);
-        reveal.to(frame, false);
-        assertFalse(reveal.gone(1000 + Ease.T2 - 1));
-        assertTrue(reveal.gone(1000 + Ease.T2));
-        reveal.push(frame, 10, 10);
-        reveal.pop(frame);
-        assertEquals(0, surface.poseDepth);
-        assertEquals(0, surface.alphaDepth);
+        for (long now : new long[] {0, Ease.T2 / 2, 1000}) {
+            at(now);
+            reveal.push(frame, 10, 10);
+            assertEquals(1, surface.poseDepth);
+            assertEquals(1, surface.alphaDepth);
+            reveal.pop(frame);
+            assertEquals(0, surface.poseDepth);
+            assertEquals(0, surface.alphaDepth);
+        }
     }
 
     // ---- 快捷输入 ----
@@ -196,29 +235,6 @@ class WorldPiecesTest {
         at(1000 + Ease.T3 + 1);
         pill.render(frame, new QuickPill.Model("b", her()), 100, 200, () -> { });
         assertEquals(List.of("quick:b"), heads);
-    }
-
-    @Test
-    void aSentPillCollapsesCarryingTheSentenceAwayAndIsThenSpent() {
-        QuickPill pill = new QuickPill();
-        int[] input = {0};
-        at(0);
-        pill.render(frame, new QuickPill.Model("a", her()), 100, 200, () -> input[0]++);
-        pill.send("hello there");
-        at(1000);
-        pill.render(frame, new QuickPill.Model("a", her()), 100, 200, () -> input[0]++);
-        assertEquals(1, input[0], "the input no longer draws once sent");
-        assertTrue(surface.texts.contains("hello there"));
-        assertEquals(List.of("up"), surface.icons);
-        assertFalse(pill.spent(frame));
-        at(1000 + Ease.T3 + 1);
-        pill.render(frame, new QuickPill.Model("a", her()), 100, 200, () -> input[0]++);
-        assertEquals(20f, surface.rects.get(0).w(), "only the face is left");
-        assertTrue(surface.texts.isEmpty());
-        assertTrue(pill.spent(frame));
-        assertEquals(0, surface.poseDepth);
-        assertEquals(0, surface.alphaDepth);
-        assertEquals(0, surface.scissorDepth);
     }
 
     // ---- 按住说话 ----

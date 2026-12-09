@@ -9,7 +9,6 @@ import com.dwinovo.numen.api.client.agent.Conversations;
 import com.dwinovo.numen.api.client.agent.NumenRoster;
 import com.dwinovo.numen.api.client.consent.ConsentCards;
 import com.dwinovo.numen.api.client.data.ClientPrefs;
-import com.dwinovo.numen.api.client.hud.Leaving;
 import com.dwinovo.numen.api.client.hud.TalkHint;
 import com.dwinovo.numen.api.client.hud.WorldPlace;
 import com.dwinovo.numen.api.client.screen.HoverTip;
@@ -58,7 +57,7 @@ import java.util.UUID;
  * 对应两种社交距离:@ 是远程喊话,这里是走到跟前说话。
  *
  * <p>样子是零件 {@link QuickPill}:一条胶囊,左端是说给谁的头像,按 Numen 自己的缩放画,摆在快捷栏上面({@link WorldPlace})。
- * 屏一关主人就拿回视角与按键;收起的那一下(话发出去是胶囊收拢、带着那句话淡掉)交给 HUD 演完({@link Leaving})。
+ * 收起没有过渡:屏一关胶囊就没了,主人立刻拿回视角、按键与干净的画面。
  *
  * <p>有征询挂着时按对话键先答征询(对象是最早在等的那位,见 {@code NumenKeys}):她问的那张卡(和 G 面板对话里的是同一张,
  * 见 {@link AskCards})摆在胶囊上面,点按钮、写拒绝的理由都和 G 面板一样;答完还有别的同伴在等就换到她,
@@ -71,8 +70,6 @@ public class CompanionChatScreen extends Screen {
     private static final float CARD_R = 5f;
 
     private Conversation conv;
-    /** 胶囊从这一刻起才冒出来(从轮盘选人过来时,轮盘先淡掉)。 */
-    private final long revealAt;
     private NumenSpace space;
     private ChatInputBar inputBar;
     private final Frame frame = new Frame(ClientPrefs::motion);
@@ -81,20 +78,10 @@ public class CompanionChatScreen extends Screen {
     private final AskCards cards = new AskCards(ChatCards.EVENTS, () -> null, HostThemeColors::current);
     /** 摆在胶囊上面的那张许可:挂着时是它,答完以后收成一行结果留着,换人或关屏才撤。 */
     private ConsentCards.Card shownCard;
-    /** 这句话发出去了:收起时演的是胶囊收拢那一下。 */
-    private boolean sent;
 
     public CompanionChatScreen(Conversation conv) {
-        this(conv, 0);
-    }
-
-    /**
-     * @param delayMs 胶囊晚多久才冒出来;字从开屏那一刻就接着
-     */
-    public CompanionChatScreen(Conversation conv, long delayMs) {
         super(Component.translatable(Keys.CHAT_SCREEN_TITLE));
         this.conv = conv;
-        this.revealAt = System.currentTimeMillis() + delayMs;
     }
 
     /**
@@ -176,8 +163,6 @@ public class CompanionChatScreen extends Screen {
             boolean reached = Conversations.instance().say(conv, text);
             if (reached) {
                 ChatLines.owner(name(), text, false);
-                pill.send(text);
-                sent = true;
             } else {
                 TalkHint.flash(I18n.get(Keys.CHAT_NOT_RECEIVED, name()), 3000);
             }
@@ -225,7 +210,7 @@ public class CompanionChatScreen extends Screen {
     public void render(GuiGraphics g, int mouseX, int mouseY, float partialTicks) {
         int vx = (int) Math.floor(space.virtual(mouseX)), vy = (int) Math.floor(space.virtual(mouseY));
         long now = System.currentTimeMillis();
-        draw(g, vx, vy, now, true);
+        draw(g, vx, vy, now);
         String tip = inputBar.tooltipAt(vx, vy);
         if (tip != null) {
             space.enter(g);
@@ -235,17 +220,13 @@ public class CompanionChatScreen extends Screen {
         }
     }
 
-    /**
-     * 画这一帧:征询卡、胶囊、输入。屏开着时({@code open})带着指针、照 {@link #revealAt} 冒出来;屏关了以后是 HUD 接着画的收起:
-     * 不带指针,话发出去的等胶囊收拢完再淡掉,别的直接淡掉。
-     */
-    private void draw(GuiGraphics g, int vx, int vy, long now, boolean open) {
+    /** 画这一帧:征询卡、胶囊、输入。 */
+    private void draw(GuiGraphics g, int vx, int vy, long now) {
         space.enter(g);
         try {
             IDrawSurface s = new McDrawSurface(g, this.font);
             PanelPalette pal = PanelPalette.of(UiTheme.current().isDark(), PanelPalette.DEFAULT_ACCENT);
-            if (open) frame.begin(s, pal, vx, vy, now); else frame.begin(s, pal, now);
-            reveal.to(frame, open ? now >= revealAt : sent && !pill.spent(frame));
+            frame.begin(s, pal, vx, vy, now);
             WorldPlace at = WorldPlace.in(space);
             int x = pillX(), y = pillY();
             reveal.push(frame, at.cx(), at.bottom());
@@ -312,14 +293,9 @@ public class CompanionChatScreen extends Screen {
         return false;
     }
 
-    /** 屏幕关了:收起的那一下交给 HUD 演完。 */
     @Override
     public void removed() {
         McTextInput.mountVia(null, null);
-        Leaving.add((g, now) -> {
-            draw(g, Integer.MIN_VALUE, Integer.MIN_VALUE, now, false);
-            return !reveal.gone(now);
-        });
         super.removed();
     }
 }

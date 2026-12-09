@@ -7,7 +7,6 @@ import com.dwinovo.numen.api.client.agent.Conversations;
 import com.dwinovo.numen.api.client.agent.NumenRoster;
 import com.dwinovo.numen.api.client.agent.StatusLine;
 import com.dwinovo.numen.api.client.data.ClientPrefs;
-import com.dwinovo.numen.api.client.hud.Leaving;
 import com.dwinovo.numen.api.client.screen.UiTheme;
 import com.dwinovo.numen.api.client.screen.chat.ContactLook;
 import com.dwinovo.numen.api.client.ui.PanelPalette;
@@ -33,38 +32,49 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * 同伴轮盘:按住轮盘键开,环上是跟每只同伴的私聊;指针朝哪个方向,那个方向上的她就被指着,松开键(或点一下)就是选她——
- * 她成为当前交互对象,快捷输入跟着打开,直接对她说话。指针留在圆心、或朝着没人的方向时松开,什么都不改;Esc 也是。
+ * 同伴轮盘:按住轮盘键开,环上是跟每只同伴的私聊。一开指着的就是当前交互对象;指针朝哪个方向,那个方向上的她就被指着,
+ * 按着键滚滚轮是一位一位地换(见 {@link Wheel.Aim});松开键(或点一下)就是选指着的那一位——她成为当前交互对象,轮盘关掉,
+ * 别的什么都不开。Esc 是不选就关。
  *
- * <p>样子与动效是零件 {@link Wheel} 的事,这里只把会话翻译成环上的一位、把指针与按键接过来。轮盘按游戏的界面尺寸画(它是世界上的东西,
- * 与准星、快捷栏一个尺度)。屏幕一关主人就拿回视角与按键,淡掉的那一下交给 HUD 演完({@link Leaving})。
+ * <p>样子与动效是零件 {@link Wheel} 的事,这里只把会话翻译成环上的一位、把指针、滚轮与按键接过来。轮盘按游戏的界面尺寸画(它是世界上的东西,
+ * 与准星、快捷栏一个尺度)。关没有过渡:屏幕一关轮盘就没了,主人立刻拿回视角、按键与干净的画面。
  * 轮盘开着的时候准星让开({@link #crosshairAlpha}):它正好压在圆盘底下。
  */
 public class CompanionWheelScreen extends Screen {
 
-    /** 选了她以后快捷输入晚这么久才冒出来:轮盘先淡掉(照原型)。 */
-    private static final long TALK_DELAY_MS = 260;
-
-    /** 准星还剩几成:轮盘开着时它让开,淡掉;关了淡回来(照原型)。 */
+    /** 准星还剩几成:轮盘开着时它让开,跟着轮盘的淡入淡掉;轮盘一关它立刻回来。 */
     private static final Tween CROSSHAIR = new Tween(1f);
 
     private final List<Conversation> entries;
     private final Wheel wheel = new Wheel();
+    private final Wheel.Aim aim;
     private final Frame frame = new Frame(ClientPrefs::motion);
-    /** 这一帧环上的每一位,与指针指着的第几位(-1 = 谁也没指着)。 */
-    private List<Wheel.Slot> slots = List.of();
-    private int pointed = -1;
+    /** 这一帧指着第几位(-1 = 谁也没指着)。 */
+    private int pointed;
 
     public CompanionWheelScreen() {
         super(Component.translatable(Keys.WHEEL_TITLE));
         this.entries = Conversations.instance().all();
+        this.pointed = indexOf(SelectedCompanion.get());
+        this.aim = new Wheel.Aim(pointed);
+    }
+
+    /** 这个会话在环上是第几位;不在环上(或没有)是 -1。 */
+    private int indexOf(Conversation conversation) {
+        for (int i = 0; conversation != null && i < entries.size(); i++) {
+            if (entries.get(i).id().equals(conversation.id())) return i;
+        }
+        return -1;
     }
 
     /** 准星此刻画几成:画准星的那一处每帧来问({@code MixinGuiCrosshair})。 */
     public static float crosshairAlpha() {
+        if (!(Minecraft.getInstance().screen instanceof CompanionWheelScreen)) {
+            CROSSHAIR.snap(1f);
+            return 1f;
+        }
         long now = System.currentTimeMillis();
-        boolean open = Minecraft.getInstance().screen instanceof CompanionWheelScreen;
-        CROSSHAIR.to(open ? 0f : 1f, ClientPrefs.motion(Ease.T2), now);
+        CROSSHAIR.to(0f, ClientPrefs.motion(Ease.T2), now);
         return CROSSHAIR.at(now);
     }
 
@@ -131,10 +141,9 @@ public class CompanionWheelScreen extends Screen {
             return;
         }
         long now = System.currentTimeMillis();
-        slots = slots(now);
-        pointed = Wheel.pointed(mouseX - centerX(), mouseY - centerY(), entries.size());
+        pointed = aim.pointed(mouseX - centerX(), mouseY - centerY(), entries.size());
         frame.begin(new McDrawSurface(g, this.font), palette(), mouseX, mouseY, now);
-        wheel.render(frame, slots, pointed, false, centerX(), centerY());
+        wheel.render(frame, slots(now), pointed, centerX(), centerY());
     }
 
     private static PanelPalette palette() {
@@ -159,6 +168,12 @@ public class CompanionWheelScreen extends Screen {
     }
 
     @Override
+    public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+        aim.scroll(scrollY, mouseX - centerX(), mouseY - centerY(), entries.size());
+        return true;
+    }
+
+    @Override
     public boolean keyReleased(int keyCode, int scanCode, int modifiers) {
         // 按住开、松开定:轮盘键抬起就是选(对讲机手感)
         if (NumenKeys.COMPANION_WHEEL.matches(keyCode, scanCode)) {
@@ -168,26 +183,10 @@ public class CompanionWheelScreen extends Screen {
         return super.keyReleased(keyCode, scanCode, modifiers);
     }
 
-    /** 选指着的那一位并对她开快捷输入;谁也没指着就只是关。 */
+    /** 选指着的那一位,然后关;谁也没指着就只是关。 */
     private void pick() {
-        if (pointed < 0 || pointed >= entries.size()) {
-            onClose();
-            return;
-        }
-        Conversation picked = entries.get(pointed);
-        SelectedCompanion.set(picked);
-        this.minecraft.setScreen(new CompanionChatScreen(picked, TALK_DELAY_MS));
-    }
-
-    /** 屏幕关了(选了、放弃了、被别的界面顶掉):淡掉的那一下交给 HUD 演完,指着谁停在关的那一刻。 */
-    @Override
-    public void removed() {
-        Leaving.add((g, now) -> {
-            frame.begin(new McDrawSurface(g, this.font), palette(), now);
-            wheel.render(frame, slots, pointed, true, centerX(), centerY());
-            return !wheel.gone(now);
-        });
-        super.removed();
+        if (pointed >= 0 && pointed < entries.size()) SelectedCompanion.set(entries.get(pointed));
+        onClose();
     }
 
     @Override

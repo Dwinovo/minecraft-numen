@@ -16,16 +16,16 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 
 /**
- * 按住说话的那一条在 HUD 上:{@link QuickVoice} 说这一次说话走到哪了,这里照着画 {@link TalkPill}。没有在说的时候它收起,
- * 收起的途中画的是最后看到的样子。
+ * 按住说话的那一条在 HUD 上:{@link QuickVoice} 说这一次说话走到哪了,这里照着画 {@link TalkPill}。没有在说的时候不画:
+ * 出现有过渡({@link Reveal}),收起没有。
  */
 final class VoicePill {
 
     private static final Frame FRAME = new Frame(ClientPrefs::motion);
-    private static final Reveal REVEAL = new Reveal();
-    /** 最后看到的那一次,与画它的零件(一次按下一个)。 */
-    private static QuickVoice.View last;
+    /** 正在画的是哪一次按下,与画它的零件、它出现的那一下(一次按下各一个)。 */
+    private static Object take;
     private static TalkPill pill;
+    private static Reveal reveal;
 
     private VoicePill() {}
 
@@ -36,27 +36,26 @@ final class VoicePill {
     private static void renderInner(GuiGraphics g) {
         long now = System.currentTimeMillis();
         QuickVoice.View view = QuickVoice.view(now);
-        if (view != null) {
-            if (last == null || view.take() != last.take()) pill = new TalkPill();
-            last = view;
+        if (view == null) {
+            take = null;
+            return;
         }
-        if (last == null) return;
+        if (view.take() != take) {
+            take = view.take();
+            pill = new TalkPill();
+            reveal = new Reveal();
+        }
         NumenSpace space = NumenSpace.now();
         space.enter(g);
         try {
             FRAME.begin(new McDrawSurface(g, Minecraft.getInstance().font),
                     PanelPalette.of(UiTheme.current().isDark(), PanelPalette.DEFAULT_ACCENT), now);
-            REVEAL.to(FRAME, view != null);
-            if (REVEAL.gone(now)) {
-                last = null;
-                return;
-            }
             WorldPlace at = WorldPlace.in(space);
-            REVEAL.push(FRAME, at.cx(), at.bottom());
-            pill.render(FRAME, new TalkPill.Model(last.target().id(),
-                    ContactLook.avatar(last.target(), ConversationStatuses.of(last.target(), false)), last.stage(), last.level(),
-                    last.heard(), last.elapsedMs()), at.cx(), at.bottom());
-            REVEAL.pop(FRAME);
+            reveal.push(FRAME, at.cx(), at.bottom());
+            pill.render(FRAME, new TalkPill.Model(view.target().id(),
+                    ContactLook.avatar(view.target(), ConversationStatuses.of(view.target(), false)), view.stage(), view.level(),
+                    view.heard(), view.elapsedMs()), at.cx(), at.bottom());
+            reveal.pop(FRAME);
         } finally {
             space.exit(g);
         }
