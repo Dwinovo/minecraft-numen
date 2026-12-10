@@ -28,7 +28,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /** 工具 {@code Look}:读参数、问服务端要场景、交给画家画、存图、把图的引用与回执文字放进结果。 */
 class LookToolTest {
 
-    private static final Shot SHOT = new Shot(new byte[] {1, 2, 3}, "south", 25, 25, 25, "", List.of(), List.of(), List.of(),
+    private static final Shot SHOT = new Shot(new byte[] {1, 2, 3}, "south", 25, 25, 25, List.of(), List.of(), List.of(),
             List.of(), List.of(), 0, false);
 
     /** 一次调用里各处的见闻。 */

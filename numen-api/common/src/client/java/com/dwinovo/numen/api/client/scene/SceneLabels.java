@@ -61,13 +61,13 @@ final class SceneLabels {
 
     /**
      * 对每只画出来的实体:头顶上方一点投到像素,落在画面外或相机背后的不标;落在画面里的,在假世界里照这张图的视线往它身上看
-     * (原版"看不看得穿"的口径:玻璃看得穿;剖掉的方块不挡),看不到的算被方块挡住,不标;其余的把代号画在标记点上,离图的中心近的先摆,
+     * (原版"看不看得穿"的口径:玻璃看得穿),看不到的算被方块挡住,不标;其余的把代号画在标记点上,离图的中心近的先摆,
      * 挤得摆不下的不标。
      *
      * @param projection 画这张图用的投影
      * @param rotation   画这张图用的模型视图(只有旋转,实体与方块的坐标都已减去相机位置)
      * @param view       这张图的相机
-     * @param level      这张图的假世界(已经剖过)
+     * @param level      这张图的假世界
      * @param drawn      画出来了的实体
      */
     static Marks mark(Minecraft game, Matrix4f projection, Matrix4f rotation, SceneCamera view, SceneLevel level,

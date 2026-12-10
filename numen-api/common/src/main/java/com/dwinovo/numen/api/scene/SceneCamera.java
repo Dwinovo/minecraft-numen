@@ -1,16 +1,15 @@
 package com.dwinovo.numen.api.scene;
 
 import com.dwinovo.numen.api.agent.llm.PictureGate;
-import net.minecraft.core.BlockPos;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.Optional;
-import java.util.function.Predicate;
 
 /**
- * 一张图的相机怎么摆:位置、朝向、投影、图多大、画不画她自己、哪些方块要剖掉。纯计算,只看她眼睛的位置与朝向、中心点、看哪种视角、
- * 拍多大一块;摆法由 {@link SceneRequest.View} 定。她不报相机坐标(body 0015、control 0036):模型自己摆相机很容易摆进墙里。
+ * 一张图的相机怎么摆:位置、朝向、投影、图多大、画不画她自己。纯计算,只看她眼睛的位置与朝向、中心点、看哪种视角、
+ * 拍多大一块;摆法由 {@link SceneRequest.View} 定。相机与目标之间有什么就画什么,哪种视角都一样(body 0016)。
+ * 她不报相机坐标(body 0015、control 0036):模型自己摆相机很容易摆进墙里。
  *
  * @param centre     图的中心:目标的中间,没有目标是她身体的中间
  * @param position   相机的位置
@@ -20,12 +19,10 @@ import java.util.function.Predicate;
  * @param width      图宽(像素)
  * @param height     图高(像素)
  * @param showsHer   图里画不画她自己
- * @param cut        这一格剖不剖掉(剖掉的当空气画)
- * @param cutAway    剖掉了什么的一句英文,没剖是空串
  * @param facing     相机朝哪的一句英文(回执用)
  */
 public record SceneCamera(Vec3 centre, Vec3 position, float yaw, float pitch, Projection projection, int width, int height,
-                          boolean showsHer, Predicate<BlockPos> cut, String cutAway, String facing) {
+                          boolean showsHer, String facing) {
 
     /** 相机的投影。 */
     public sealed interface Projection {
@@ -68,8 +65,6 @@ public record SceneCamera(Vec3 centre, Vec3 position, float yaw, float pitch, Pr
      * above:图的边长至多这么多,就是收图那道门的线:拍出来的图过门时一个像素不用动。只有范围 31、32 碰得到,一格约 31 像素。
      */
     private static final int ABOVE_MAX_SIZE = PictureGate.MAX_EDGE;
-    /** above:头顶被盖住时,从中心所在那一层往上数,这么多层以上的全部剖掉(留下中心那一层与它头顶一层)。 */
-    private static final int ABOVE_CUT_LAYERS_ABOVE_CENTRE = 2;
     /** above:朝向写死:垂直往下,图的上边是北。原版里朝北是 180 度,俯仰 90 度往下。 */
     private static final float ABOVE_YAW = 180f;
     private static final float ABOVE_PITCH = 90f;
@@ -89,16 +84,13 @@ public record SceneCamera(Vec3 centre, Vec3 position, float yaw, float pitch, Pr
      * @param range   盒子的半边
      * @param her     她的眼睛与朝向
      * @param other   中心要放在哪:看的是她以外的东西时它的中间;看她自己(没有目标,或目标就是她)是空
-     * @param isAir   这一格是不是空气({@code above} 要看中心头顶有没有东西盖着)
-     * @param boxTopY 盒子最上面一层的 y
      */
-    public static SceneCamera of(SceneRequest.View view, int range, Scene.Viewpoint her, Optional<Vec3> other,
-                                 Predicate<BlockPos> isAir, int boxTopY) {
+    public static SceneCamera of(SceneRequest.View view, int range, Scene.Viewpoint her, Optional<Vec3> other) {
         Vec3 eyes = new Vec3(her.x(), her.y(), her.z());
         Vec3 centre = other.orElse(new Vec3(her.x(), her.y() - BODY_MIDDLE_BELOW_EYES, her.z()));
         return switch (view) {
             case BEHIND -> behind(range, her, eyes, centre, other.isPresent());
-            case ABOVE -> above(range, centre, isAir, boxTopY);
+            case ABOVE -> above(range, centre);
             case EYES -> eyes(her, eyes, centre, other.isPresent());
         };
     }
@@ -107,31 +99,22 @@ public record SceneCamera(Vec3 centre, Vec3 position, float yaw, float pitch, Pr
         Vec3 forward = horizontalForward(her, eyes, centre, aimedAtOther);
         Vec3 position = centre.subtract(forward.scale(BEHIND_BACK_PER_RANGE * range)).add(0, BEHIND_UP_PER_RANGE * range, 0);
         float[] aim = aim(position, centre, her.yaw(), her.pitch());
-        // 什么都不剖:相机与目标之间有什么就画什么,和玩家站在那里看到的一样(body 0016)
         return new SceneCamera(centre, position, aim[0], aim[1], new Projection.Perspective(BEHIND_FOV), BEHIND_WIDTH,
-                BEHIND_HEIGHT, true, pos -> false, "", facing(aim[0], aim[1]));
+                BEHIND_HEIGHT, true, facing(aim[0], aim[1]));
     }
 
-    private static SceneCamera above(int range, Vec3 centre, Predicate<BlockPos> isAir, int boxTopY) {
+    private static SceneCamera above(int range, Vec3 centre) {
         Vec3 position = new Vec3(centre.x, centre.y + range + ABOVE_CLEARANCE, centre.z);
-        int centreLayer = Mth.floor(centre.y);
-        boolean covered = false;
-        for (int y = centreLayer + 1; y <= boxTopY && !covered; y++) {
-            covered = !isAir.test(new BlockPos(Mth.floor(centre.x), y, Mth.floor(centre.z)));
-        }
-        int cutFrom = centreLayer + ABOVE_CUT_LAYERS_ABOVE_CENTRE;
-        Predicate<BlockPos> cut = covered ? pos -> pos.getY() >= cutFrom : pos -> false;
-        String cutAway = covered ? "everything from y=" + cutFrom + " up, because the centre is under cover" : "";
         double halfWidth = range + ABOVE_MARGIN;
         int size = Mth.clamp((int) Math.round(2 * halfWidth * ABOVE_PIXELS_PER_BLOCK), ABOVE_MIN_SIZE, ABOVE_MAX_SIZE);
         return new SceneCamera(centre, position, ABOVE_YAW, ABOVE_PITCH, new Projection.Orthographic((float) halfWidth),
-                size, size, true, cut, cutAway, ABOVE_FACING);
+                size, size, true, ABOVE_FACING);
     }
 
     private static SceneCamera eyes(Scene.Viewpoint her, Vec3 eyes, Vec3 centre, boolean aimedAtOther) {
         float[] aim = aimedAtOther ? aim(eyes, centre, her.yaw(), her.pitch()) : new float[] {her.yaw(), her.pitch()};
         return new SceneCamera(centre, eyes, aim[0], aim[1], new Projection.Perspective(EYES_FOV), EYES_WIDTH, EYES_HEIGHT,
-                false, pos -> false, "", facing(aim[0], aim[1]));
+                false, facing(aim[0], aim[1]));
     }
 
     /**

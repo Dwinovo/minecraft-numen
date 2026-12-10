@@ -31,7 +31,6 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.EntityBlock;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
@@ -54,13 +53,13 @@ import net.minecraft.world.ticks.LevelTickAccess;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
-import java.util.function.Predicate;
 
 /**
  * 只装一份 {@link Scene} 的假世界(body 0015):方块与群系是场景里的,方块实体与实体是照场景在这里重建的,光全亮。
@@ -80,7 +79,6 @@ final class SceneLevel extends Level {
     private final Scoreboard scoreboard = new Scoreboard();
     private final TickRateManager tickRateManager = new TickRateManager();
     private final SceneChunks chunks = new SceneChunks(this);
-    private Predicate<BlockPos> cut = pos -> false;
 
     SceneLevel(Scene scene, ClientPacketListener connection) {
         super(new ClientLevel.ClientLevelData(Difficulty.PEACEFUL, false, false), scene.dimension(),
@@ -90,20 +88,11 @@ final class SceneLevel extends Level {
         this.effects = DimensionSpecialEffects.forType(scene.dimensionType().value());
     }
 
-    /** 这一格剖不剖掉:剖掉的当空气,方块实体不画。 */
-    void cut(Predicate<BlockPos> cut) {
-        this.cut = cut;
-    }
-
-    boolean isCut(BlockPos pos) {
-        return cut.test(pos);
-    }
-
     // ---- 方块与流体 ----
 
     @Override
     public BlockState getBlockState(BlockPos pos) {
-        return cut.test(pos) ? Blocks.AIR.defaultBlockState() : scene.blockAt(pos);
+        return scene.blockAt(pos);
     }
 
     @Override
@@ -158,21 +147,15 @@ final class SceneLevel extends Level {
         return failed;
     }
 
-    /** 重建出来的方块实体,不含被剖掉的。 */
-    List<BlockEntity> visibleBlockEntities() {
-        List<BlockEntity> visible = new ArrayList<>(blockEntities.size());
-        for (BlockEntity blockEntity : blockEntities.values()) {
-            if (!cut.test(blockEntity.getBlockPos())) {
-                visible.add(blockEntity);
-            }
-        }
-        return visible;
+    /** {@link #restoreBlockEntities} 重建出来的全部方块实体。 */
+    Collection<BlockEntity> blockEntities() {
+        return blockEntities.values();
     }
 
     @Nullable
     @Override
     public BlockEntity getBlockEntity(BlockPos pos) {
-        return cut.test(pos) ? null : blockEntities.get(pos.asLong());
+        return blockEntities.get(pos.asLong());
     }
 
     // ---- 实体 ----

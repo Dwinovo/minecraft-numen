@@ -131,10 +131,8 @@ public final class ClientScenePainter implements ScenePainter {
         SceneLevel level = new SceneLevel(scene, connection);
         List<String> blockEntitiesNotRebuilt = level.restoreBlockEntities();
         SceneEntities.Result entities = SceneEntities.restore(level, scene, connection);
-        SceneCamera camera = SceneCamera.of(request.view(), request.range(), scene.her(), otherCentre(scene, entities),
-                pos -> scene.blockAt(pos).isAir(), scene.min().getY() + scene.sizeY() - 1);
-        level.cut(camera.cut());
-        IBlockMeshing.Mesher mesher = ClientServices.BLOCK_MESHING.prepare(game.getBlockRenderer(), level, level.visibleBlockEntities());
+        SceneCamera camera = SceneCamera.of(request.view(), request.range(), scene.her(), otherCentre(scene, entities));
+        IBlockMeshing.Mesher mesher = ClientServices.BLOCK_MESHING.prepare(game.getBlockRenderer(), level, level.blockEntities());
         return new Prepared(scene, level, entities, blockEntitiesNotRebuilt, camera, mesher, System.nanoTime() - start);
     }
 
@@ -385,7 +383,7 @@ public final class ClientScenePainter implements ScenePainter {
     private static void drawBlockEntities(SceneLevel level, BlockEntityRenderDispatcher dispatcher, Camera camera, Vec3 position,
                                           PoseStack pose, MultiBufferSource buffers, List<String> notDrawn) {
         dispatcher.prepare(level, camera, null);
-        for (BlockEntity blockEntity : level.visibleBlockEntities()) {
+        for (BlockEntity blockEntity : level.blockEntities()) {
             BlockPos at = blockEntity.getBlockPos();
             pose.pushPose();
             pose.translate(at.getX() - position.x, at.getY() - position.y, at.getZ() - position.z);
@@ -450,7 +448,7 @@ public final class ClientScenePainter implements ScenePainter {
         Constants.LOG.info("[numen-look] box {}x{}x{}, camera looking {}: scene {} ms, blocks {} ms, drawing {} ms, jpeg {} ms, {} bytes",
                 scene.sizeX(), scene.sizeY(), scene.sizeZ(), camera.facing(), prepared.took() / 1_000_000,
                 drawn.meshTook() / 1_000_000, drawn.took() / 1_000_000, (System.nanoTime() - start) / 1_000_000, jpeg.length);
-        return new Shot(jpeg, camera.facing(), scene.sizeX(), scene.sizeY(), scene.sizeZ(), camera.cutAway(),
+        return new Shot(jpeg, camera.facing(), scene.sizeX(), scene.sizeY(), scene.sizeZ(),
                 drawn.marks().labelled(), drawn.marks().unlabelled(), drawn.marks().hidden(), drawn.entitiesNotDrawn(), drawn.blockEntitiesNotDrawn(), scene.omitted(), scene.partlyUnloaded());
     }
 

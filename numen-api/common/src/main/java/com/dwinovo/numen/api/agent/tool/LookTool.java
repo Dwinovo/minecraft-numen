@@ -42,16 +42,18 @@ public final class LookTool implements NumenTool {
     @Override
     public String description() {
         return """
-                Take a picture of the world and see it yourself. Returns one image and a few lines of text: what the picture is centred on, which way the camera faces, how much is shown, what was cut away, and who is in frame (each entity with its id, the same id every API function takes).
+                Take a picture of the world and see it yourself. Returns one image and a few lines of text: what the picture is centred on, which way the camera faces, how much is shown, and who is in frame (each entity with its id, the same id every API function takes).
 
                 Use it whenever you want to see a place: what is around you, how something is built or laid out, what is in the way, whether what you made looks right. A picture shows what is there and how it is arranged; it carries no coordinates.
 
                 The picture is drawn from world data and evenly lit. It shows blocks, fluids and entities as they are, without sky, weather, darkness or shadows. It works at any distance and in any dimension, as long as the place is loaded.
 
                 Views:
-                - behind (default): from behind and above the target, looking at it. Nothing is cut away: what stands between the camera and the target is in the picture.
-                - above: straight down on the target, north at the top. When the target is under cover, everything above its head is cut away, so you get the floor plan around it.
-                - eyes: from your own eyes, toward the target, or the way you are facing when there is no target. Nothing is cut away: this is what you see from where you stand.
+                - behind (default): from behind and above the target, looking at it.
+                - above: straight down on the target, north at the top.
+                - eyes: from your own eyes, toward the target, or the way you are facing when there is no target.
+
+                Every view shows the place as it stands: whatever is between the camera and the target is in the picture. Under a roof or underground, above shows the roof or the rock overhead, and eyes shows the inside.
 
                 One call returns one picture. Looking does not move your body.""";
     }
