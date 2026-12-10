@@ -72,6 +72,15 @@ public enum Wire {
      */
     public static final int UPLINK_BYTES_PER_SECOND = 3 << 20;
 
+    /**
+     * 一张图(过门后的原始字节)上传完到下一张开始之前至少隔的毫秒:桶按 {@link #UPLINK_BYTES_PER_SECOND} 回填,一张大图能吃掉
+     * 大半个桶,连着发第二张时超出的分片会被静默丢弃。
+     */
+    public static long uploadSpacingMillis(int rawBytes) {
+        long encoded = ((long) rawBytes + 2) / 3 * 4;
+        return (encoded * 1000L + UPLINK_BYTES_PER_SECOND - 1) / UPLINK_BYTES_PER_SECOND;
+    }
+
     /** 三字节长度前缀能写的最大帧:2^21 - 1。 */
     public static final int FRAME_BYTES = (1 << 21) - 1;
 
