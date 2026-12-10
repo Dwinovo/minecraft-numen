@@ -3,6 +3,7 @@ package com.dwinovo.numen.api.client.screen.chat;
 import com.dwinovo.numen.api.Constants;
 import com.dwinovo.numen.api.agent.llm.PictureGate;
 import com.dwinovo.numen.api.agent.provider.Picture;
+import com.dwinovo.numen.api.client.picture.MacPasteboard;
 import com.dwinovo.numen.api.client.picture.PictureTextures;
 import com.dwinovo.numen.api.client.ui.NumenStyle;
 import com.dwinovo.numen.api.client.command.Completion;
@@ -32,6 +33,7 @@ import javax.imageio.ImageIO;
 import java.awt.Graphics2D;
 import java.awt.datatransfer.DataFlavor;
 import java.awt.image.BufferedImage;
+import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -357,20 +359,56 @@ public final class ChatInputBar {
 
     /**
      * 粘贴:剪贴板里有图就附加,这次按键就此消费;没有图返回 false,让原来的文字粘贴照旧。
-     * 取图必须在主/渲染线程上做——macOS 上 GLFW 占着应用之后,后台线程读剪贴板的图会一直挂着;
+     * macOS 走 NSPasteboard(见 {@link MacPasteboard});别的平台走 AWT,取图必须在主/渲染线程上做,
      * 拿到像素之后再在后台编码、过门。
      */
     private boolean pasteImage() {
+        return MacPasteboard.supported() ? pasteImageFromPasteboard() : pasteImageFromAwt();
+    }
+
+    /** macOS:剪贴板上的 PNG 直接用;TIFF 在后台转成 PNG,再跟别的图一样过门。 */
+    private boolean pasteImageFromPasteboard() {
+        Picture picture;
+        try {
+            picture = MacPasteboard.image();
+        } catch (Throwable unavailable) {
+            warnClipboard(unavailable);
+            return false;
+        }
+        if (picture == null) return false;
+        CompletableFuture.runAsync(() -> {
+            try {
+                byte[] bytes = picture.data();
+                if (!"image/png".equals(picture.mediaType())) {
+                    BufferedImage decoded = ImageIO.read(new ByteArrayInputStream(bytes));
+                    if (decoded == null) {
+                        reject("the clipboard image could not be read");
+                        return;
+                    }
+                    ByteArrayOutputStream png = new ByteArrayOutputStream();
+                    ImageIO.write(decoded, "png", png);
+                    bytes = png.toByteArray();
+                }
+                admit(bytes, "image/png");
+            } catch (Exception unreadable) {
+                reject(unreadable.getMessage() == null ? "the clipboard image could not be read" : unreadable.getMessage());
+            }
+        });
+        return true;
+    }
+
+    /**
+     * Windows/Linux:原版把 {@code java.awt.headless} 定成 true,AWT 的剪贴板只在非 headless 下可用;
+     * 这两个平台的 AWT 不与 GLFW 抢主线程,可以拉起来。
+     */
+    private boolean pasteImageFromAwt() {
+        System.setProperty("java.awt.headless", "false");
         java.awt.datatransfer.Clipboard clipboard;
         try {
             clipboard = java.awt.Toolkit.getDefaultToolkit().getSystemClipboard();
             if (!clipboard.isDataFlavorAvailable(DataFlavor.imageFlavor)) return false;
         } catch (Throwable unavailable) {
-            if (!clipboardWarned) {
-                clipboardWarned = true;
-                Constants.LOG.warn("[numen-chat] the system clipboard is not reachable; pasting an image is unavailable",
-                        unavailable);
-            }
+            warnClipboard(unavailable);
             return false;
         }
         BufferedImage buffered;
@@ -399,6 +437,13 @@ public final class ChatInputBar {
             }
         });
         return true;
+    }
+
+    private void warnClipboard(Throwable unavailable) {
+        if (clipboardWarned) return;
+        clipboardWarned = true;
+        Constants.LOG.warn("[numen-chat] the system clipboard is not reachable; pasting an image is unavailable",
+                unavailable);
     }
 
     /** 一张图过收图的门,过了就放进附件条;过不了说一句。 */
