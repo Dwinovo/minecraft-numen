@@ -64,10 +64,25 @@ public final class AnthropicProvider implements LlmProvider {
     // ---- 出向:消息构建 ----
 
     @Override
-    public JsonObject buildUserMessage(String content) {
+    public JsonObject buildUserMessage(String content, List<Picture> pictures) {
+        String text = content == null ? "" : content;
+        if (pictures.isEmpty()) {
+            JsonObject m = new JsonObject();
+            m.addProperty("role", "user");
+            m.addProperty("content", text);
+            return m;
+        }
+        JsonArray blocks = new JsonArray();
+        JsonObject textBlock = new JsonObject();
+        textBlock.addProperty("type", "text");
+        textBlock.addProperty("text", text);
+        blocks.add(textBlock);
+        for (Picture picture : pictures) {
+            blocks.add(WireImages.anthropic(picture));
+        }
         JsonObject m = new JsonObject();
         m.addProperty("role", "user");
-        m.addProperty("content", content == null ? "" : content);
+        m.add("content", blocks);
         return m;
     }
 
@@ -89,14 +104,7 @@ public final class AnthropicProvider implements LlmProvider {
                 textBlock.addProperty("text", text);
                 content.add(textBlock);
                 for (Picture picture : result.pictures()) {
-                    JsonObject source = new JsonObject();
-                    source.addProperty("type", "base64");
-                    source.addProperty("media_type", picture.mediaType());
-                    source.addProperty("data", java.util.Base64.getEncoder().encodeToString(picture.data()));
-                    JsonObject image = new JsonObject();
-                    image.addProperty("type", "image");
-                    image.add("source", source);
-                    content.add(image);
+                    content.add(WireImages.anthropic(picture));
                 }
                 block.add("content", content);
             }
