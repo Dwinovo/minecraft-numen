@@ -34,7 +34,12 @@ public interface LlmProvider {
     }
 
     /** Build the user-role wire message for {@code content}. */
-    JsonObject buildUserMessage(String content);
+    default JsonObject buildUserMessage(String content) {
+        return buildUserMessage(content, List.of());
+    }
+
+    /** Build the user-role wire message; {@code pictures} are attached to the same message. */
+    JsonObject buildUserMessage(String content, List<Picture> pictures);
 
     /**
      * Build the wire messages for one run of consecutive tool results (the results to one assistant reply's

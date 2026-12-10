@@ -45,6 +45,10 @@ class WireHistoryTest {
         return new ConvoState.Msg.Tool(id, ToolOutcome.success(text, List.of(new KeptPicture(new PictureRef("p1", "image/png"), ""))));
     }
 
+    private static ConvoState.Msg ownerWithPicture(String text) {
+        return new ConvoState.Msg.User(text, false, "player@ab12cd", List.of(new PictureRef("p1", "image/png")));
+    }
+
     private static List<JsonObject> wire(Api api, boolean images, Pictures pictures, ConvoState.Msg... history) {
         LlmEndpoint endpoint = endpoint(api, images);
         return WireHistory.of(ProtocolView.forWire(List.of(history)), LlmProvider.of(endpoint.compat()), endpoint,
@@ -125,6 +129,58 @@ class WireHistoryTest {
             assertTrue(sent.contains("ok") && sent.contains("skill body, not an envelope"), sent);
             assertFalse(sent.contains("returned"), api + ": " + sent);
         }
+    }
+
+    @Test
+    void anthropicPutsTheOwnersPicturesInTheSameUserMessage() {
+        List<JsonObject> out = wire(Api.ANTHROPIC, true, HAVE_P1, ownerWithPicture("<query>look</query>"));
+
+        JsonArray blocks = out.getFirst().getAsJsonArray("content");
+        assertEquals("text", blocks.get(0).getAsJsonObject().get("type").getAsString());
+        assertEquals("image", blocks.get(1).getAsJsonObject().get("type").getAsString());
+        assertEquals("AQID", blocks.get(1).getAsJsonObject().getAsJsonObject("source").get("data").getAsString());
+    }
+
+    @Test
+    void responsesPutsTheOwnersPicturesInTheUserContent() {
+        List<JsonObject> out = wire(Api.RESPONSES, true, HAVE_P1, ownerWithPicture("look"));
+
+        JsonArray parts = out.getFirst().getAsJsonArray("content");
+        assertEquals("input_text", parts.get(0).getAsJsonObject().get("type").getAsString());
+        assertEquals("input_image", parts.get(1).getAsJsonObject().get("type").getAsString());
+        assertEquals("data:image/png;base64,AQID", parts.get(1).getAsJsonObject().get("image_url").getAsString());
+    }
+
+    @Test
+    void chatPutsTheOwnersPicturesInTheUserContent() {
+        List<JsonObject> out = wire(Api.CHAT, true, HAVE_P1, ownerWithPicture("look"));
+
+        JsonArray parts = out.getFirst().getAsJsonArray("content");
+        assertEquals("text", parts.get(0).getAsJsonObject().get("type").getAsString());
+        assertEquals("image_url", parts.get(1).getAsJsonObject().get("type").getAsString());
+        assertEquals("data:image/png;base64,AQID",
+                parts.get(1).getAsJsonObject().getAsJsonObject("image_url").get("url").getAsString());
+    }
+
+    @Test
+    void aModelThatTakesNoImagesGetsOneLineInsteadOfTheOwnersPicture() {
+        List<JsonObject> out = wire(Api.ANTHROPIC, false, HAVE_P1, ownerWithPicture("look"));
+
+        assertEquals("look\n" + WireHistory.USER_NO_VISION, out.getFirst().get("content").getAsString());
+    }
+
+    @Test
+    void aPictureOfTheOwnerWhoseBytesAreGoneBecomesOneLine() {
+        List<JsonObject> out = wire(Api.CHAT, true, Pictures.NONE, ownerWithPicture("look"));
+
+        assertEquals("look\n" + WireHistory.USER_PICTURE_GONE, out.getFirst().get("content").getAsString());
+    }
+
+    @Test
+    void anImageOnlyMessageDoesNotStartWithABlankLine() {
+        List<JsonObject> out = wire(Api.ANTHROPIC, false, HAVE_P1, ownerWithPicture(""));
+
+        assertEquals(WireHistory.USER_NO_VISION, out.getFirst().get("content").getAsString());
     }
 
     @Test
