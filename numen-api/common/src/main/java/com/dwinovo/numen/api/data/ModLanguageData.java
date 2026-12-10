@@ -648,6 +648,11 @@ public final class ModLanguageData {
         public static final String CHAT_SCREEN_TITLE = "numen.chat.screen_title";
         public static final String CHAT_NOT_RECEIVED = "numen.chat.not_received";
         public static final String CHAT_BRAIN_DETACHED = "numen.chat.brain_detached";
+        public static final String CHAT_ATTACH_PICKER = "numen.chat.attach.picker";
+        public static final String CHAT_ATTACH_TOO_BIG = "numen.chat.attach.too_big";
+        public static final String CHAT_ATTACH_TIP = "numen.chat.attach.tip";
+        public static final String CHAT_ATTACH_NO_VISION = "numen.chat.attach.no_vision";
+        public static final String CHAT_ATTACH_FAILED = "numen.chat.attach.failed";
         public static final String WHEEL_TITLE = "numen.wheel.title";
         public static final String QUICKVOICE_PICK_FIRST = "numen.quickvoice.pick_first";
         public static final String QUICKVOICE_UNHEARD = "numen.quickvoice.unheard";
@@ -1481,6 +1486,11 @@ public final class ModLanguageData {
         adder.add(Keys.CHAT_SCREEN_TITLE, "Numen face-to-face chat");
         adder.add(Keys.CHAT_NOT_RECEIVED, "%s didn't get it — they may be offline");
         adder.add(Keys.CHAT_BRAIN_DETACHED, "%s's brain is not attached right now, so your words were not sent");
+        adder.add(Keys.CHAT_ATTACH_PICKER, "Attach an image");
+        adder.add(Keys.CHAT_ATTACH_TOO_BIG, "That image is too large to send.");
+        adder.add(Keys.CHAT_ATTACH_TIP, "Attach an image");
+        adder.add(Keys.CHAT_ATTACH_NO_VISION, "This model cannot see images.");
+        adder.add(Keys.CHAT_ATTACH_FAILED, "The picture was not sent: %s");
         adder.add(Keys.WHEEL_TITLE, "Numen companion wheel");
         adder.add(Keys.QUICKVOICE_PICK_FIRST, "Pick a companion with the wheel key first, or aim your crosshair at one");
         adder.add(Keys.QUICKVOICE_UNHEARD, "Didn't catch that — try again");
@@ -2349,6 +2359,11 @@ public final class ModLanguageData {
         adder.add(Keys.CHAT_SCREEN_TITLE, "Numen 面对面对话");
         adder.add(Keys.CHAT_NOT_RECEIVED, "%s 没能收到——它可能不在线");
         adder.add(Keys.CHAT_BRAIN_DETACHED, "%s 的大脑此刻没有接上,这句话没有发出去");
+        adder.add(Keys.CHAT_ATTACH_PICKER, "附一张图");
+        adder.add(Keys.CHAT_ATTACH_TOO_BIG, "这张图太大,发不了");
+        adder.add(Keys.CHAT_ATTACH_TIP, "附一张图");
+        adder.add(Keys.CHAT_ATTACH_NO_VISION, "这个模型看不了图");
+        adder.add(Keys.CHAT_ATTACH_FAILED, "图没有发出去:%s");
         adder.add(Keys.WHEEL_TITLE, "Numen 同伴轮盘");
         adder.add(Keys.QUICKVOICE_PICK_FIRST, "先按轮盘键选一位同伴,或把准星对准它");
         adder.add(Keys.QUICKVOICE_UNHEARD, "没听清,再试一次");

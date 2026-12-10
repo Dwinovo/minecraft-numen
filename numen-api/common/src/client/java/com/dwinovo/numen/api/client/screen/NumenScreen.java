@@ -192,6 +192,8 @@ public final class NumenScreen extends Screen {
     private String savedInput = "";
     /** 重建输入行时带过去的引用(和 savedInput 一样只活过这一次重建)。 */
     private com.dwinovo.numen.api.client.screen.chat.ChatInputBar.QuoteState savedQuote;
+    /** 重建输入行时带过去的附件;只活过这一次重建。 */
+    private java.util.List<com.dwinovo.numen.api.agent.provider.Picture> savedAttachments = java.util.List.of();
 
     /** 配置页(召唤、编辑同伴):从右边推进来的一整页,见 SetupPage。 */
     private final SetupPage summon = new SetupPage(new SetupHost());
@@ -438,6 +440,7 @@ public final class NumenScreen extends Screen {
         inputBar = null;
         savedInput = room == null && conv != null ? Conversations.instance().draft(conv) : "";
         savedQuote = null;
+        savedAttachments = java.util.List.of();
         if (tab == Tab.ITEMS) selectTab(Tab.CHAT);
         roomView.reset();
         requestsView.reset();
@@ -499,6 +502,7 @@ public final class NumenScreen extends Screen {
         inputBar = null;
         savedInput = c == null ? "" : Conversations.instance().draft(c);
         savedQuote = null;   // 引用是对着原来那个会话里的话,不跟过去
+        savedAttachments = java.util.List.of();
         if (tab == Tab.ITEMS) selectTab(Tab.CHAT);   // 换了会话,资料页收起(Telegram 也这样)
         chatView.reset();
         rebuild();
@@ -627,6 +631,7 @@ public final class NumenScreen extends Screen {
         if (inputBar != null) {
             savedInput = inputBar.text();
             savedQuote = inputBar.quoteState();
+            savedAttachments = inputBar.attachments();
         }
         clearWidgets();
         overlay.clear();
@@ -1079,7 +1084,9 @@ public final class NumenScreen extends Screen {
         var chat = facedChat();
         boolean toHer = room == null && conv != null, toRoom = chat != null && chat.member();
         if (!toHer && !toRoom) return;
-        var look = com.dwinovo.numen.api.client.ui.part.Composer.FIELD;
+        var look = toHer
+                ? com.dwinovo.numen.api.client.ui.part.Composer.FIELD_ATTACH
+                : com.dwinovo.numen.api.client.ui.part.Composer.FIELD;
         inputBar = toHer
                 ? new com.dwinovo.numen.api.client.screen.chat.ChatInputBar(new ChatBarHost(),
                         java.util.EnumSet.allOf(com.dwinovo.numen.api.client.screen.chat.ChatInputBar.Key.class), look)
@@ -1093,6 +1100,8 @@ public final class NumenScreen extends Screen {
         }
         inputBar.restoreQuote(savedQuote);
         savedQuote = null;
+        inputBar.restoreAttachments(savedAttachments);
+        savedAttachments = java.util.List.of();
     }
 
     /** 输入行的宿主回调面:发言闸门与可按性判据都在屏幕这边。 */
@@ -1119,6 +1128,31 @@ public final class NumenScreen extends Screen {
 
         @Override public CompanionView loop() {
             return NumenScreen.this.loop();
+        }
+
+        /** 能附图:她的大脑在、且她此刻绑的模型收图;不收图时灰着,悬停说明。 */
+        @Override public Attach attach() {
+            UUID her = solo();
+            if (her == null) return Attach.HIDDEN;
+            var brain = com.dwinovo.numen.api.client.seat.ClientSeats.brain(her);
+            if (brain == null) return Attach.HIDDEN;
+            return brain.modelSeesImages() ? Attach.ENABLED : Attach.DISABLED;
+        }
+
+        @Override public java.util.concurrent.CompletableFuture<java.util.List<String>> onSendWithPictures(
+                String text, java.util.List<com.dwinovo.numen.api.agent.provider.Picture> pictures) {
+            if (conv == null) {
+                return java.util.concurrent.CompletableFuture.failedFuture(new IllegalStateException("no conversation"));
+            }
+            var sent = Conversations.instance().say(conv, text, pictures);
+            sent.whenComplete((ids, failed) -> {
+                if (failed == null) Minecraft.getInstance().execute(() -> chatView.pinToBottom());
+            });
+            return sent;
+        }
+
+        @Override public void onAttachRejected(String reason) {
+            showCommandReply(I18n.get(ModLanguageData.Keys.CHAT_ATTACH_FAILED, reason == null ? "" : reason));
         }
 
         /** 只注册事件,不进 renderables——画面归 NumenUI。见 {@code McTextInput}。 */

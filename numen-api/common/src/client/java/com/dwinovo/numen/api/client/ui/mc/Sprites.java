@@ -50,6 +50,8 @@ public final class Sprites {
     public static final String MESSAGE = "chat";
     /** 消息右键菜单里的引用回复。 */
     public static final String REPLY = "reply";
+    /** 输入行左边那一格:附图。 */
+    public static final String IMAGE = "image";
     /** 左栏行的右键菜单:置顶(置顶的行右端也挂这枚)、标为已读。 */
     public static final String PIN = "pin";
     public static final String READ = "read";
