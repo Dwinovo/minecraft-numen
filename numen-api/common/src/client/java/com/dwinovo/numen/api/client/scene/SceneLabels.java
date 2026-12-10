@@ -3,12 +3,10 @@ package com.dwinovo.numen.api.client.scene;
 import com.dwinovo.numen.api.scene.SceneCamera;
 import com.dwinovo.numen.api.scene.Shot;
 import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.vertex.ByteBufferBuilder;
 import com.mojang.blaze3d.vertex.VertexSorting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.ClipContext;
@@ -54,8 +52,6 @@ final class SceneLabels {
     private static final float GUI_NEAR = 1000f;
     private static final float GUI_FAR = 21000f;
     private static final float GUI_DEPTH_SHIFT = -11000f;
-    /** 画界面字用的缓冲起始大小:字很小,够用。 */
-    private static final int TEXT_BUFFER_BYTES = 1536;
 
     /** 标完后的三张表:标了代号的、看得到但太挤没地方标的、被方块挡住的。 */
     record Marks(List<Shot.Seen> labelled, List<Shot.Seen> unlabelled, List<Shot.Seen> hidden) {}
@@ -192,9 +188,9 @@ final class SceneLabels {
         modelView.pushMatrix();
         modelView.translation(0f, 0f, GUI_DEPTH_SHIFT);
         RenderSystem.applyModelViewMatrix();
-        ByteBufferBuilder bytes = new ByteBufferBuilder(TEXT_BUFFER_BYTES);
+        // 字画进游戏自己的缓冲(游戏自己的界面也是这样建的)
+        GuiGraphics graphics = new GuiGraphics(game, game.renderBuffers().bufferSource());
         try {
-            GuiGraphics graphics = new GuiGraphics(game, MultiBufferSource.immediate(bytes));
             Font font = game.font;
             int textScale = textScale(height);
             int plateHeight = (font.lineHeight + 2 * PLATE_PADDING) * textScale;
@@ -222,10 +218,10 @@ final class SceneLabels {
                 graphics.drawString(font, plate.text(), PLATE_PADDING, PLATE_PADDING, TEXT_COLOUR, false);
                 graphics.pose().popPose();
             }
-            graphics.flush();
             return labelled;
         } finally {
-            bytes.close();
+            // 游戏自己的缓冲里不留我们的东西:此刻画在我们的画布上
+            graphics.flush();
             modelView.popMatrix();
             RenderSystem.applyModelViewMatrix();
         }

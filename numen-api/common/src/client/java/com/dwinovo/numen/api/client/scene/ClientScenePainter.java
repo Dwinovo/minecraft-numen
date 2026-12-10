@@ -1,6 +1,8 @@
 package com.dwinovo.numen.api.client.scene;
 
 import com.dwinovo.numen.api.Constants;
+import com.dwinovo.numen.api.client.platform.ClientServices;
+import com.dwinovo.numen.api.platform.services.IBlockMeshing;
 import com.dwinovo.numen.api.scene.Scene;
 import com.dwinovo.numen.api.scene.SceneCamera;
 import com.dwinovo.numen.api.scene.ScenePainter;
@@ -10,9 +12,12 @@ import com.mojang.blaze3d.pipeline.TextureTarget;
 import com.mojang.blaze3d.platform.Lighting;
 import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.vertex.ByteBufferBuilder;
+import com.mojang.blaze3d.vertex.BufferBuilder;
+import com.mojang.blaze3d.vertex.DefaultVertexFormat;
+import com.mojang.blaze3d.vertex.MeshData;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.mojang.blaze3d.vertex.VertexFormat;
 import com.mojang.blaze3d.vertex.VertexSorting;
 import net.minecraft.Util;
 import net.minecraft.client.Camera;
@@ -24,9 +29,10 @@ import net.minecraft.client.renderer.ItemBlockRenderTypes;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.SectionBufferBuilderPack;
+import net.minecraft.client.renderer.block.BlockRenderDispatcher;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderDispatcher;
 import net.minecraft.client.renderer.entity.EntityRenderDispatcher;
-import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.util.RandomSource;
@@ -51,14 +57,20 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.Function;
 import java.util.concurrent.CompletableFuture;
 
 /**
- * 照一份场景在主人的客户端画一张图(body 0015):方块与流体用原版的方块渲染器逐格出网格,方块实体与实体各用自己的渲染器,
+ * 照一份场景在主人的客户端画一张图(body 0015、0016):方块与流体用方块渲染器逐格出网格,方块实体与实体各用自己的渲染器,
  * 画到屏幕外的画布上读回来编成 JPEG。不碰区块渲染器,所以与主人装没装 Sodium、Iris、开没开光影无关;全亮,没有天空、天气与昼夜明暗。
  *
- * <p>分几段,各在各的线程上:{@link #prepare}(客户端线程:解场景、建假世界、还原实体、摆相机)→ {@link #meshBlocks}(工作线程:
- * 方块与流体出网格,只往内存缓冲里写)→ {@link #draw}(客户端线程:画、标代号、读回)→ {@link #encode}(工作线程:编 JPEG)。
+ * <p>画的每一步用游戏和加载器自己的那一步:一格方块的模型怎么进层照加载器编区块的写法({@link IBlockMeshing}),方块与流体的缓冲是
+ * 游戏编区块的那一种({@link SectionBufferBuilderPack}),方块实体与实体画进游戏自己的缓冲({@code RenderBuffers}:哪些层有专用的
+ * 缓冲由游戏与模组登记的那张表定,附魔光这类要两层同时开着的靠它)。
+ *
+ * <p>分几段,各在各的线程上:{@link #prepare}(客户端线程:解场景、建假世界、还原实体、摆相机、取方块实体的模型数据)→
+ * {@link #meshBlocks}(工作线程:方块与流体出网格,只往内存缓冲里写)→ {@link #draw}(客户端线程:画、标代号、读回)→
+ * {@link #encode}(工作线程:编 JPEG)。
  */
 public final class ClientScenePainter implements ScenePainter {
 
@@ -68,22 +80,27 @@ public final class ClientScenePainter implements ScenePainter {
     /** 透视的近远平面(格)与正交的近远平面;远处够装下最大的盒子(65 格见方的对角不到 120)。 */
     private static final float NEAR_PLANE = 0.05f;
     private static final float FAR_PLANE = 512f;
-    /** 画方块与流体之外的东西(实体的各种层)共用的缓冲起始大小。 */
-    private static final int SHARED_BUFFER_BYTES = 1 << 20;
     /** JPEG 的质量(1 到 100):方块贴图是一格一格的硬边,压得狠了边上起毛,模型认材质靠的就是这些边。 */
     private static final int JPEG_QUALITY = 95;
 
-    /** 第一段交给第二段的:场景、假世界、还原的结果、相机。 */
+    /** 第一段交给第二段的:场景、假世界、还原的结果、相机、出方块网格的那一手(带着此刻取好的方块实体模型数据)。 */
     private record Prepared(Scene scene, SceneLevel level, SceneEntities.Result entities, List<String> blockEntitiesNotRebuilt,
-                            SceneCamera camera, long took) {}
+                            SceneCamera camera, IBlockMeshing.Mesher mesher, long took) {}
 
-    /** 第二段出的网格:缓冲还没画出来,画完(或画失败)由第三段放掉。 */
-    private record Meshed(MultiBufferSource.BufferSource buffers, Map<RenderType, ByteBufferBuilder> fixed,
-                          ByteBufferBuilder shared, long took) {
+    /** 第二段出的网格:每个有内容的区块层一份,还没画出来;画完(或画失败)由第三段放掉没画的与缓冲。 */
+    private record Meshed(SectionBufferBuilderPack pack, Map<RenderType, MeshData> layers, long took) {
+
+        /** 画这一层并放掉它的网格;这一层没有内容就什么也不画。 */
+        void draw(RenderType layer) {
+            MeshData mesh = layers.remove(layer);
+            if (mesh != null) {
+                layer.draw(mesh);
+            }
+        }
 
         void close() {
-            fixed.values().forEach(ByteBufferBuilder::close);
-            shared.close();
+            layers.values().forEach(MeshData::close);
+            pack.close();
         }
     }
 
@@ -117,7 +134,8 @@ public final class ClientScenePainter implements ScenePainter {
         SceneCamera camera = SceneCamera.of(request.view(), request.range(), scene.her(), otherCentre(scene, entities),
                 pos -> scene.blockAt(pos).isAir(), scene.min().getY() + scene.sizeY() - 1);
         level.cut(camera.cut());
-        return new Prepared(scene, level, entities, blockEntitiesNotRebuilt, camera, System.nanoTime() - start);
+        IBlockMeshing.Mesher mesher = ClientServices.BLOCK_MESHING.prepare(game.getBlockRenderer(), level, level.visibleBlockEntities());
+        return new Prepared(scene, level, entities, blockEntitiesNotRebuilt, camera, mesher, System.nanoTime() - start);
     }
 
     /** 图的中心要放在她以外的什么上:一格的中心,或那只实体还原出来的包围盒中心;看她自己是空。 */
@@ -143,23 +161,23 @@ public final class ClientScenePainter implements ScenePainter {
     // ---- 第二段:工作线程。方块与流体出网格 ----
 
     /**
-     * 盒子里每一格方块用方块渲染器出网格,流体用流体渲染器;坐标都减去相机位置,和实体、方块实体的画法一致。只往内存缓冲里写,不碰 GL
-     * (原版自己也是在工作线程上这样出区块网格的)。
+     * 盒子里每一格方块用方块渲染器出网格,流体用流体渲染器;坐标都减去相机位置,和实体、方块实体的画法一致。写进游戏区块编译用的
+     * {@link SectionBufferBuilderPack}(每个区块层一块缓冲,用到哪层才开哪层),最后每层出成一份网格,半透明层按到原点的距离排好。
+     * 只往内存里写,不碰 GL(原版自己也是在工作线程上这样出区块网格的)。
      */
     private static Meshed meshBlocks(Prepared prepared) {
         long start = System.nanoTime();
         Scene scene = prepared.scene();
         SceneLevel level = prepared.level();
         Vec3 camera = prepared.camera().position();
-        LinkedHashMap<RenderType, ByteBufferBuilder> fixed = new LinkedHashMap<>();
-        for (RenderType layer : RenderType.chunkBufferLayers()) {
-            fixed.put(layer, new ByteBufferBuilder(layer.bufferSize()));
-        }
-        ByteBufferBuilder shared = new ByteBufferBuilder(SHARED_BUFFER_BYTES);
-        MultiBufferSource.BufferSource buffers = MultiBufferSource.immediateWithBuffers(fixed, shared);
+        SectionBufferBuilderPack pack = new SectionBufferBuilderPack();
+        Map<RenderType, BufferBuilder> builders = new LinkedHashMap<>();
+        Function<RenderType, BufferBuilder> layerOf = layer -> builders.computeIfAbsent(layer,
+                key -> new BufferBuilder(pack.buffer(key), VertexFormat.Mode.QUADS, DefaultVertexFormat.BLOCK));
+        Map<RenderType, MeshData> layers = new LinkedHashMap<>();
         Meshed meshed = null;
         try {
-            var dispatcher = Minecraft.getInstance().getBlockRenderer();
+            BlockRenderDispatcher dispatcher = Minecraft.getInstance().getBlockRenderer();
             PoseStack pose = new PoseStack();
             RandomSource random = RandomSource.create();
             BlockPos.MutableBlockPos at = new BlockPos.MutableBlockPos();
@@ -174,26 +192,36 @@ public final class ClientScenePainter implements ScenePainter {
                         FluidState fluid = state.getFluidState();
                         if (!fluid.isEmpty()) {
                             // 流体渲染器写的是区段内的坐标:包一层平移到场景里的位置
-                            VertexConsumer into = buffers.getBuffer(ItemBlockRenderTypes.getRenderLayer(fluid));
+                            VertexConsumer into = layerOf.apply(ItemBlockRenderTypes.getRenderLayer(fluid));
                             dispatcher.renderLiquid(at, level, new Shifted(into, (float) ((at.getX() & ~15) - camera.x),
                                     (float) ((at.getY() & ~15) - camera.y), (float) ((at.getZ() & ~15) - camera.z)), state, fluid);
                         }
                         if (state.getRenderShape() == RenderShape.MODEL) {
                             pose.pushPose();
                             pose.translate(at.getX() - camera.x, at.getY() - camera.y, at.getZ() - camera.z);
-                            dispatcher.renderBatched(state, at, level, pose,
-                                    buffers.getBuffer(ItemBlockRenderTypes.getChunkRenderType(state)), true, random);
+                            prepared.mesher().mesh(state, at, pose, layerOf::apply, random);
                             pose.popPose();
                         }
                     }
                 }
             }
-            meshed = new Meshed(buffers, fixed, shared, System.nanoTime() - start);
+            for (Map.Entry<RenderType, BufferBuilder> one : builders.entrySet()) {
+                MeshData mesh = one.getValue().build();
+                if (mesh == null) {
+                    continue;
+                }
+                layers.put(one.getKey(), mesh);
+                if (one.getKey() == RenderType.translucent()) {
+                    // 网格已是相机相对坐标:按到原点的距离排,和画的时候设的排序一致
+                    mesh.sortQuads(pack.buffer(RenderType.translucent()), VertexSorting.DISTANCE_TO_ORIGIN);
+                }
+            }
+            meshed = new Meshed(pack, layers, System.nanoTime() - start);
             return meshed;
         } finally {
             if (meshed == null) {
-                fixed.values().forEach(ByteBufferBuilder::close);
-                shared.close();
+                layers.values().forEach(MeshData::close);
+                pack.close();
             }
         }
     }
@@ -250,9 +278,9 @@ public final class ClientScenePainter implements ScenePainter {
     }
 
     /**
-     * 画到一张新的画布上并读回。画不透明的方块层,再画方块实体与实体(各用自己的渲染器,亮度全满,一个一个画,抛异常的跳过并记下),
-     * 最后画半透明层,标上代号,读回像素。动过的全局状态(投影、模型视图栈、渲染目标、两个渲染分发器、{@code hideGui})都在
-     * {@code finally} 里还原成主画面的;画布与缓冲都放掉。
+     * 画到一张新的画布上并读回。画不透明的方块层,再画方块实体与实体(各用自己的渲染器,画进游戏自己的缓冲,亮度全满,一个一个画,
+     * 抛异常的跳过并记下),当场把游戏的缓冲收掉,最后画半透明层,标上代号,读回像素。动过的全局状态(投影、模型视图栈、渲染目标、
+     * 两个渲染分发器、{@code hideGui})都在 {@code finally} 里还原成主画面的;画布与自己的缓冲都放掉。
      */
     private static Drawn draw(Minecraft game, Prepared prepared, Meshed meshed) {
         try {
@@ -270,7 +298,7 @@ public final class ClientScenePainter implements ScenePainter {
         Vec3 position = view.position();
         BlockEntityRenderDispatcher blockEntityDispatcher = game.getBlockEntityRenderDispatcher();
         EntityRenderDispatcher entityDispatcher = game.getEntityRenderDispatcher();
-        MultiBufferSource.BufferSource buffers = meshed.buffers();
+        MultiBufferSource.BufferSource buffers = game.renderBuffers().bufferSource();
 
         TextureTarget target = new TextureTarget(view.width(), view.height(), true, Minecraft.ON_OSX);
         float[] background = hasOpenSky(prepared.scene().dimensionType().value()) ? SKY_BACKGROUND : DARK_BACKGROUND;
@@ -296,20 +324,26 @@ public final class ClientScenePainter implements ScenePainter {
         List<String> entitiesNotDrawn = new ArrayList<>(prepared.entities().failed());
         List<String> blockEntitiesNotDrawn = new ArrayList<>(prepared.blockEntitiesNotRebuilt());
         try {
-            for (RenderType layer : meshed.fixed().keySet()) {
+            for (RenderType layer : RenderType.chunkBufferLayers()) {
                 if (layer != RenderType.translucent() && layer != RenderType.tripwire()) {
-                    buffers.endBatch(layer);
+                    meshed.draw(layer);
                 }
             }
             PoseStack pose = new PoseStack();
-            drawBlockEntities(level, blockEntityDispatcher, camera, position, pose, buffers, blockEntitiesNotDrawn);
-            // 原版与多数模组据 hideGui 不画名字牌、血条;代号由我们自己标
-            game.options.hideGui = true;
-            List<SceneEntities.Restored> drawn = drawEntities(level, entityDispatcher, camera, view, position, pose, buffers,
-                    prepared.entities().restored(), entitiesNotDrawn);
-            game.options.hideGui = hideGui;
-            // 此刻没画出来的只剩半透明层与最后一层实体:最后画
-            buffers.endBatch();
+            List<SceneEntities.Restored> drawn;
+            try {
+                drawBlockEntities(level, blockEntityDispatcher, camera, position, pose, buffers, blockEntitiesNotDrawn);
+                // 原版与多数模组据 hideGui 不画名字牌、血条;代号由我们自己标
+                game.options.hideGui = true;
+                drawn = drawEntities(level, entityDispatcher, camera, view, position, pose, buffers,
+                        prepared.entities().restored(), entitiesNotDrawn);
+                game.options.hideGui = hideGui;
+            } finally {
+                // 游戏自己的缓冲里不留我们的东西:此刻画在我们的画布上
+                buffers.endBatch();
+            }
+            meshed.draw(RenderType.translucent());
+            meshed.draw(RenderType.tripwire());
             SceneLabels.Marks marks = SceneLabels.mark(game, projection, rotation, view, level, drawn);
             NativeImage image = Screenshot.takeScreenshot(target);
             return new Drawn(image, marks, entitiesNotDrawn, blockEntitiesNotDrawn, meshed.took(),
@@ -344,24 +378,23 @@ public final class ClientScenePainter implements ScenePainter {
         };
     }
 
-    /** 方块实体各用自己的渲染器画;哪一个抛了异常就跳过它、记一行 warn、计入没画出来。 */
+    /**
+     * 方块实体交给游戏自己的那个入口画:这一只此刻画不画(渲染器的 shouldRender,离相机太远的它自己不画)、用多亮的光,
+     * 都由它定;假世界里处处是 15 的光,它算出来就是全亮。哪一个抛了异常就跳过它、记一行 warn、计入没画出来。
+     */
     private static void drawBlockEntities(SceneLevel level, BlockEntityRenderDispatcher dispatcher, Camera camera, Vec3 position,
                                           PoseStack pose, MultiBufferSource buffers, List<String> notDrawn) {
         dispatcher.prepare(level, camera, null);
         for (BlockEntity blockEntity : level.visibleBlockEntities()) {
-            var renderer = dispatcher.getRenderer(blockEntity);
-            if (renderer == null) {
-                continue;
-            }
             BlockPos at = blockEntity.getBlockPos();
             pose.pushPose();
             pose.translate(at.getX() - position.x, at.getY() - position.y, at.getZ() - position.z);
             try {
-                renderer.render(blockEntity, 1f, pose, buffers, LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY);
+                dispatcher.render(blockEntity, 1f, pose, buffers);
             } catch (Throwable broken) {
                 String kind = BuiltInRegistries.BLOCK_ENTITY_TYPE.getKey(blockEntity.getType()).toString();
-                Constants.LOG.warn("[numen-look] block entity {} at {} could not be drawn and is left out: {}", kind,
-                        at.toShortString(), broken.toString());
+                Constants.LOG.warn("[numen-look] block entity {} at {} could not be drawn and is left out", kind,
+                        at.toShortString(), broken);
                 notDrawn.add(kind);
             } finally {
                 pose.popPose();
@@ -393,8 +426,8 @@ public final class ClientScenePainter implements ScenePainter {
                     drawn.add(one);
                 } catch (Throwable broken) {
                     String kind = BuiltInRegistries.ENTITY_TYPE.getKey(entity.getType()).toString();
-                    Constants.LOG.warn("[numen-look] entity {} ({}) could not be drawn and is left out: {}", one.id(), kind,
-                            broken.toString());
+                    Constants.LOG.warn("[numen-look] entity {} ({}) could not be drawn and is left out", one.id(), kind,
+                            broken);
                     notDrawn.add(kind);
                 }
             }

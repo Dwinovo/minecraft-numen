@@ -1,6 +1,7 @@
 package com.dwinovo.numen.api.client.scene;
 
 import com.dwinovo.numen.api.Constants;
+import com.dwinovo.numen.api.client.platform.ClientServices;
 import com.dwinovo.numen.api.scene.Scene;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -143,12 +144,12 @@ final class SceneLevel extends Level {
                         blockEntity.setLevel(this);
                         CompoundTag update = updates.get(pos.asLong());
                         if (update != null) {
-                            blockEntity.loadWithComponents(update, registryAccess());
+                            ClientServices.BLOCK_ENTITY_UPDATE_TAG.apply(blockEntity, update, registryAccess());
                         }
                         blockEntities.put(pos.asLong(), blockEntity);
                     } catch (Throwable broken) {
-                        Constants.LOG.warn("[numen-look] block entity of {} at {} could not be rebuilt and is left out: {}",
-                                kind, pos.toShortString(), broken.toString());
+                        Constants.LOG.warn("[numen-look] block entity of {} at {} could not be rebuilt and is left out",
+                                kind, pos.toShortString(), broken);
                         failed.add(kind);
                     }
                 }

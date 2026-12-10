@@ -67,8 +67,8 @@ final class SceneEntities {
                 }
                 restored.add(new Restored(entity, data, entity.getId() == scene.her().entityId()));
             } catch (Throwable broken) {
-                Constants.LOG.warn("[numen-look] entity {} ({}) could not be rebuilt and is left out: {}", data.id(), kind,
-                        broken.toString());
+                Constants.LOG.warn("[numen-look] entity {} ({}) could not be rebuilt and is left out", data.id(), kind,
+                        broken);
                 failed.add(kind);
             }
         }
@@ -79,8 +79,8 @@ final class SceneEntities {
                     try {
                         passengers(level, passengers);
                     } catch (Throwable broken) {
-                        Constants.LOG.warn("[numen-look] passengers of entity {} could not be set and it is left out: {}",
-                                vehicle.id(), broken.toString());
+                        Constants.LOG.warn("[numen-look] passengers of entity {} could not be set and it is left out",
+                                vehicle.id(), broken);
                         level.removeEntity(vehicle.entity());
                         restored.remove(vehicle);
                         failed.add(BuiltInRegistries.ENTITY_TYPE.getKey(vehicle.entity().getType()).toString());
