@@ -116,7 +116,7 @@ public final class AgentLoop {
     public void produce(List<EventQueue.Entry> entries) {
         long now = host.now();
         host.send(entries.stream().map(e -> e.ts() > 0 ? e : new EventQueue.Entry(e.type(), e.text(), now, e.urgent(),
-                e.result(), e.seq(), e.speaker())).toList());
+                e.result(), e.seq(), e.speaker(), e.pictures())).toList());
     }
 
     /**
@@ -139,7 +139,7 @@ public final class AgentLoop {
                 continue;
             }
             boolean asUrgent = inbox.accept(e.ts() > 0 ? e : new EventQueue.Entry(e.type(), e.text(), now, e.urgent(),
-                    e.result(), e.seq(), e.speaker()));
+                    e.result(), e.seq(), e.speaker(), e.pictures()));
             AiLog.LOG.info("[numen-entity#{}] queued {}{} ({} chars)", name, e.type(), asUrgent ? " URGENT" : "",
                     e.text().length());
             queued.add(new Queued(e, asUrgent));
@@ -418,7 +418,11 @@ public final class AgentLoop {
                 parts.add(preamble);
             }
             parts.addAll(rendered.get(i));
-            transcript.addUser(String.join("\n", parts), speakers.isEmpty() ? null : speakers.get(Math.min(i, speakers.size() - 1)));
+            var pictures = messages.get(i).stream()
+                    .flatMap(e -> e.pictures().stream())
+                    .toList();
+            transcript.addUser(String.join("\n", parts), speakers.isEmpty() ? null : speakers.get(Math.min(i, speakers.size() - 1)),
+                    pictures);
         }
         notes.forEach(transcript::addMeta);
         transcript.resetTurnCount();   // 新输入开始一条新链:只是日志编号
