@@ -25,13 +25,7 @@
 
 ## 安装
 
-言出法随已发布在 [CurseForge](https://www.curseforge.com/projects/1581109)，在你常用的 Minecraft 启动器中搜索 **"Numen"** 模组下载即可。目前支持如下版本和加载器：
-
-| Minecraft 版本 | 加载器 | Java |
-|---|---|---|
-| 1.20.1、1.20.2、1.20.4 | Fabric、Forge | 17 |
-| 1.20.6、1.21、1.21.1、1.21.4、1.21.5、1.21.8、1.21.10、1.21.11 | Fabric、NeoForge | 21 |
-| 26.1.2、26.2 | Fabric、NeoForge | 25 |
+言出法随已发布在 [CurseForge](https://www.curseforge.com/projects/1581109)，在你常用的 Minecraft 启动器中搜索 **"Numen"** 模组下载即可。支持的 Minecraft 版本和加载器见下载页。
 
 ## 快速开始
 
