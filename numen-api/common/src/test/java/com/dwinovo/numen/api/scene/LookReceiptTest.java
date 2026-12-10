@@ -32,21 +32,21 @@ class LookReceiptTest {
 
     @Test
     void everyLineWhenThereIsSomethingToSayOnEach() {
-        Shot shot = shot("blocks between the camera and the centre",
+        Shot shot = shot("everything from y=66 up, because the centre is under cover",
                 List.of(new Shot.Seen("player@ab12cd", "Her", true), new Shot.Seen("cow@3f9a1c", "", false),
                         new Shot.Seen("player@77aa01", "Steve", false)),
                 List.of(new Shot.Seen("zombie@112233", "", false)),
                 List.of("create:contraption", "create:contraption"), List.of("modid:thing"), 3, true);
 
         assertEquals("""
-                Picture: behind view of cow@3f9a1c, camera looking north-east and down.
+                Picture: above view of cow@3f9a1c, camera looking north-east and down.
                 Shown: 25x25x25 blocks around the centre.
-                Cut away: blocks between the camera and the centre.
+                Cut away: everything from y=66 up, because the centre is under cover.
                 In frame: you (player@ab12cd), cow@3f9a1c, player@77aa01 Steve.
                 Hidden behind blocks: zombie@112233.
                 Not drawn: 2 entities could not be drawn (create:contraption, create:contraption); 1 block entity could not be drawn (modid:thing); 3 more entities were left out (too many); part of this area is not loaded.""",
                 LookReceipt.of(new SceneRequest(Optional.of(new SceneRequest.Target.Entity("cow@3f9a1c")),
-                        SceneRequest.View.BEHIND, 12), shot));
+                        SceneRequest.View.ABOVE, 12), shot));
     }
 
     @Test

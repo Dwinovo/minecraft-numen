@@ -49,9 +49,9 @@ public final class LookTool implements NumenTool {
                 The picture is drawn from world data and evenly lit. It shows blocks, fluids and entities as they are, without sky, weather, darkness or shadows. It works at any distance and in any dimension, as long as the place is loaded.
 
                 Views:
-                - behind (default): from behind and above the target, looking at it. Blocks between the camera and the target are cut away.
+                - behind (default): from behind and above the target, looking at it. Nothing is cut away: what stands between the camera and the target is in the picture.
                 - above: straight down on the target, north at the top. When the target is under cover, everything above its head is cut away, so you get the floor plan around it.
-                - eyes: from your own eyes, toward the target, or the way you are facing when there is no target. Nothing is cut away, so this is the view that shows what blocks your sight.
+                - eyes: from your own eyes, toward the target, or the way you are facing when there is no target. Nothing is cut away: this is what you see from where you stand.
 
                 One call returns one picture. Looking does not move your body.""";
     }

@@ -37,7 +37,7 @@ class SceneCameraTest {
         assertEquals(1024, camera.width());
         assertEquals(640, camera.height());
         assertTrue(camera.showsHer());
-        assertEquals("blocks between the camera and the centre", camera.cutAway());
+        assertEquals("", camera.cutAway());
         assertEquals("south and down", camera.facing());
     }
 
@@ -63,38 +63,14 @@ class SceneCameraTest {
     }
 
     @Test
-    void behindCutsWhatStandsBetweenTheCameraAndTheCentre() {
+    void behindCutsNothingNotEvenWhatStandsBetweenTheCameraAndTheCentre() {
         SceneCamera camera = of(SceneRequest.View.BEHIND, 20, Optional.empty(), ALL_AIR);
         Vec3 camPos = camera.position();
         Vec3 middle = camera.centre();
         BlockPos onTheLine = BlockPos.containing(camPos.add(middle.subtract(camPos).scale(0.5)));
 
-        assertTrue(camera.cut().test(onTheLine));
-        assertFalse(camera.cut().test(onTheLine.offset(6, 0, 0)), "far from the line stays");
-    }
-
-    @Test
-    void behindLeavesTheFloorUnderHerAndTheWallInFrontOfHer() {
-        // 她朝南站在 (0,0,0) 这一格的正中:身后贴着她的那一格墙挡着她,要剖;脚下的地、她面前的墙不挡,留着
-        Scene.Viewpoint inTheCell = new Scene.Viewpoint(7, 0.5, 1.62, 0.5, 0f, 0f);
-        SceneCamera camera = SceneCamera.of(SceneRequest.View.BEHIND, 20, inTheCell, Optional.empty(), ALL_AIR, 100);
-
-        assertTrue(camera.cut().test(new BlockPos(0, 0, -1)), "the wall right behind her goes");
-        assertTrue(camera.cut().test(new BlockPos(0, 1, -1)));
-        assertFalse(camera.cut().test(new BlockPos(0, -1, 0)), "the floor under her stays");
-        assertFalse(camera.cut().test(new BlockPos(0, -1, -2)), "the floor behind her stays");
-        assertFalse(camera.cut().test(new BlockPos(0, 0, 1)), "the wall in front of her stays");
-    }
-
-    @Test
-    void behindLeavesTheTargetCellItself() {
-        // 看的是地上的一格(比如箱子):它自己和它脚下那一层都不剖
-        BlockPos chest = new BlockPos(10, 0, 0);
-        SceneCamera camera = of(SceneRequest.View.BEHIND, 20, Optional.of(Vec3.atCenterOf(chest)), ALL_AIR);
-
-        assertFalse(camera.cut().test(chest));
-        assertFalse(camera.cut().test(chest.offset(-2, -1, 0)), "the ground it stands on stays");
-        assertTrue(camera.cut().test(chest.offset(-2, 0, 0)), "a block on the near side of it goes");
+        assertFalse(camera.cut().test(onTheLine));
+        assertFalse(camera.cut().test(BlockPos.containing(middle).north()), "the wall right behind her stays");
     }
 
     @Test
