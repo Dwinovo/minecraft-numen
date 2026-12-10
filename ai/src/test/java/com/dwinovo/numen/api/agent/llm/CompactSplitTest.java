@@ -198,4 +198,16 @@ class CompactSplitTest {
         assertEquals(CompactSplit.estimateTokens(plain, endpointTaking(false)),
                 CompactSplit.estimateTokens(withTwo, endpointTaking(false)), "不收图的型号发出去的只是一句字");
     }
+
+    @Test
+    void aPictureAttachedToTheOwnersWordsCostsTheSameAndOnlyWhenTheModelSeesIt() {
+        ConvoState.Msg plain = new ConvoState.Msg.User("看这个");
+        ConvoState.Msg withOne = new ConvoState.Msg.User("看这个", false, null,
+                List.of(new PictureRef("a", "image/png")));
+
+        assertEquals(CompactSplit.estimateTokens(plain, endpointTaking(true)) + CompactSplit.PICTURE_TOKENS,
+                CompactSplit.estimateTokens(withOne, endpointTaking(true)));
+        assertEquals(CompactSplit.estimateTokens(plain, endpointTaking(false)),
+                CompactSplit.estimateTokens(withOne, endpointTaking(false)));
+    }
 }

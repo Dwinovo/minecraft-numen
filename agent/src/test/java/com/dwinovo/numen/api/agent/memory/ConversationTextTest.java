@@ -27,4 +27,16 @@ class ConversationTextTest {
         assertEquals("[Tool result]: saw a tree",
                 ConversationText.of(List.of(new ConvoState.Msg.Tool("c1", ToolOutcome.success("saw a tree")))));
     }
+
+    @Test
+    void theOwnersPicturesAreOneSentenceTooAndAnImageOnlyMessageStillAppears() {
+        ConvoState.Msg withText = new ConvoState.Msg.User("<query>看这个</query>", false, "player@ab12cd",
+                List.of(new PictureRef("a", "image/png")));
+        ConvoState.Msg onlyImage = new ConvoState.Msg.User("<query></query>", false, "player@ab12cd",
+                List.of(new PictureRef("b", "image/png"), new PictureRef("c", "image/jpeg")));
+
+        assertEquals("[User]: <query>看这个</query>\n(1 picture attached)\n\n"
+                        + "[User]: <query></query>\n(2 pictures attached)",
+                ConversationText.of(List.of(withText, onlyImage)));
+    }
 }
