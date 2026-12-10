@@ -306,6 +306,35 @@ class LoopHostTest {
     }
 
     @Test
+    void aPictureTheOwnerAttachesIsStoredAndTheUserRowCarriesItsReference() throws Exception {
+        model.endpoint = new LlmEndpoint("p", "https://example.test", java.util.Map.of(), "k", "",
+                new com.dwinovo.numen.api.agent.provider.ModelSpec("m",
+                        com.dwinovo.numen.api.agent.catalog.ThinkingTable.AUTO_ONLY, true, true), 64_000,
+                LlmEndpoint.unresolved("").compat(), com.dwinovo.numen.api.agent.provider.RequestOptions.NONE, 16_384,
+                20_000);
+        var picture = jpeg(4, 4);
+        model.say("看到了");
+
+        var sent = host.submitPrompt("看这个", List.of(picture));
+        until("the message reached the queue", sent::isDone);
+
+        List<String> ids = sent.get(1, TimeUnit.SECONDS);
+        assertEquals(1, ids.size());
+        assertArrayEquals(picture.data(), host.pictures().get(ids.getFirst()).data());
+        var stored = world.read(reads -> HerRecord.picture(reads, HER, ids.getFirst())).orElseThrow();
+        assertArrayEquals(picture.data(), stored.data());
+        assertEquals(world.conversation(HER).toString(), stored.session(), "stored into the conversation she is writing");
+
+        until("the model was asked", () -> !model.asked.isEmpty());
+        com.dwinovo.numen.api.agent.llm.ConvoState.Msg.User user = model.asked.getFirst().messages().stream()
+                .filter(com.dwinovo.numen.api.agent.llm.ConvoState.Msg.User.class::isInstance)
+                .map(com.dwinovo.numen.api.agent.llm.ConvoState.Msg.User.class::cast)
+                .findFirst().orElseThrow();
+        assertEquals(List.of(new com.dwinovo.numen.api.agent.llm.PictureRef(ids.getFirst(), "image/jpeg")),
+                user.pictures());
+    }
+
+    @Test
     void aPictureOverTheLimitIsShrunkAtTheDoorBeforeItIsKeptAndTheResultSaysSo() throws Exception {
         FILM.set(jpeg(com.dwinovo.numen.api.agent.llm.PictureGate.MAX_EDGE + 400, 120));
 
