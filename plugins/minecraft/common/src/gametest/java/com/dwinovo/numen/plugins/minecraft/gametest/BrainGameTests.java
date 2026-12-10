@@ -8,6 +8,7 @@ import com.dwinovo.numen.api.agent.loop.ModelOutcome;
 import com.dwinovo.numen.api.agent.loop.ModelPort;
 import com.dwinovo.numen.api.agent.loop.ModelRequest;
 import com.dwinovo.numen.api.agent.provider.AssistantTurn;
+import com.dwinovo.numen.api.agent.provider.Picture;
 import com.dwinovo.numen.api.agent.provider.Usage;
 import com.dwinovo.numen.api.mind.Mind;
 import com.dwinovo.numen.api.entity.CompanionFactory;
@@ -26,6 +27,7 @@ import java.util.ArrayList;
 import java.util.Deque;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
 
 import static com.dwinovo.numen.plugins.minecraft.gametest.GameTestKit.programCall;
@@ -117,6 +119,59 @@ public class BrainGameTests {
             brain.close();
             CompanionFactory.despawn(helper.getLevel().getServer(), her);
         });
+    }
+
+    /**
+     * 主人带图说一句:图先经座位存进她的会话,再随主人行进记录与下一次请求;图编号对得上,收件箱里那一句也带着它。
+     */
+    @GameTest(template = "floor16", timeoutTicks = 200, batch = "numen_brain")
+    public static void a_picture_the_owner_sends_reaches_her_record_through_the_seat(GameTestHelper helper) {
+        Scripted mind = new Scripted().say("看见了");
+        NumenPlayer her = spawnAt(helper, "gametest_seer", new BlockPos(3, 2, 3), false);
+        GameBrain brain = GameBrain.sit(helper.getLevel().getServer(), her, mind);
+        List<CompletableFuture<List<String>>> sent = new ArrayList<>();
+
+        succeedWhen(helper, () -> {
+            helper.assertTrue(brain.ready(), "her brain has not taken the seat");
+            if (sent.isEmpty()) {
+                sent.add(brain.host().submitPrompt("看这个", List.of(picturePng(8))));
+            }
+            CompletableFuture<List<String>> upload = sent.get(0);
+            helper.assertTrue(upload.isDone(), "the seat did not take the picture");
+            List<String> ids = upload.join();
+            helper.assertTrue(ids.size() == 1, "the picture got " + ids.size() + " id(s)");
+            ConvoState.Msg.User said = brain.recorded().stream()
+                    .filter(m -> m instanceof ConvoState.Msg.User u && !u.pictures().isEmpty())
+                    .map(ConvoState.Msg.User.class::cast).findFirst().orElse(null);
+            helper.assertTrue(said != null, "her record does not hold the owner's picture");
+            helper.assertTrue(said.pictures().size() == 1 && said.pictures().get(0).id().equals(ids.get(0)),
+                    "the record's picture id does not match the one the seat gave: " + said.pictures());
+            helper.assertTrue(said.content().contains("看这个"), "the record lost the words: " + said.content());
+            helper.assertTrue(!mind.asked.isEmpty() && mind.asked.get(0).messages().stream()
+                            .anyMatch(m -> m instanceof ConvoState.Msg.User u && !u.pictures().isEmpty()),
+                    "the model's request did not carry the picture");
+            brain.close();
+            CompanionFactory.despawn(helper.getLevel().getServer(), her);
+        });
+    }
+
+    /** 一张真能解码的方图,图上一点随机的颜色。 */
+    private static Picture picturePng(int side) {
+        java.awt.image.BufferedImage image = new java.awt.image.BufferedImage(side, side,
+                java.awt.image.BufferedImage.TYPE_INT_ARGB);
+        for (int y = 0; y < side; y++) {
+            for (int x = 0; x < side; x++) {
+                image.setRGB(x, y, 0xFF3A7BD5);
+            }
+        }
+        image.setRGB(0, 0, 0xFF000000 | (int) System.nanoTime());
+        java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+        try {
+            javax.imageio.ImageIO.write(image, "png", out);
+        } catch (java.io.IOException e) {
+            throw new java.io.UncheckedIOException(e);
+        }
+        return new Picture("image/png", out.toByteArray());
     }
 
     /**
