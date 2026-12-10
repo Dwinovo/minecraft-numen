@@ -74,10 +74,25 @@ public final class OpenAIProvider implements LlmProvider {
     }
 
     @Override
-    public JsonObject buildUserMessage(String content) {
+    public JsonObject buildUserMessage(String content, List<Picture> pictures) {
+        String text = content == null ? "" : content;
+        if (pictures.isEmpty()) {
+            JsonObject m = new JsonObject();
+            m.addProperty("role", "user");
+            m.addProperty("content", text);
+            return m;
+        }
+        JsonObject caption = new JsonObject();
+        caption.addProperty("type", "text");
+        caption.addProperty("text", text);
+        JsonArray parts = new JsonArray();
+        parts.add(caption);
+        for (Picture picture : pictures) {
+            parts.add(WireImages.chat(picture));
+        }
         JsonObject m = new JsonObject();
         m.addProperty("role", "user");
-        m.addProperty("content", content == null ? "" : content);
+        m.add("content", parts);
         return m;
     }
 
@@ -103,12 +118,7 @@ public final class OpenAIProvider implements LlmProvider {
             m.addProperty("content", result.text() == null ? "" : result.text());
             out.add(m);
             for (Picture picture : result.pictures()) {
-                JsonObject url = new JsonObject();
-                url.addProperty("url", picture.dataUrl());
-                JsonObject image = new JsonObject();
-                image.addProperty("type", "image_url");
-                image.add("image_url", url);
-                attached.add(image);
+                attached.add(WireImages.chat(picture));
             }
         }
         if (!attached.isEmpty()) {
