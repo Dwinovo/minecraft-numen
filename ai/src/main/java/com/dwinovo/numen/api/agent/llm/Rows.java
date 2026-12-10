@@ -23,7 +23,8 @@ import java.util.UUID;
  * <ul>
  *   <li>{@code user}:{@code message.content} 是字符串(有人说话;元信息带 {@code isMeta});或是一个 {@code tool_result} 块
  *       (工具结果,行上带 {@code sourceToolAssistantUUID});内容是 {@link #INTERRUPTED} 的一行是主人叫停了这一轮;
- *       {@code isCompactSummary} 的一行是整理的摘要。{@code from} 是说话的人({@code player@短码}),一行只有一个人的话。</li>
+ *       {@code isCompactSummary} 的一行是整理的摘要。{@code from} 是说话的人({@code player@短码}),一行只有一个人的话。
+ *       {@code pictures} 与 {@code message} 平级,是这句话附的图(只有编号与媒体类型,字节在图片表里)。</li>
  *   <li>{@code assistant}:{@code message} 照 Anthropic 的消息({@code id}、{@code model}、{@code stop_reason}、{@code content}),
  *       一个块({@code thinking}、{@code text}、{@code tool_use})一行,同一条回复共用 {@code message.id}。
  *       {@code isApiErrorMessage} 的一行是这一轮没能完成(模型调用失败、死亡、登出……),说明在文字块里,{@code code} 与
@@ -204,6 +205,9 @@ public final class Rows {
                 row.addProperty("from", user.from());
             }
             row.add("message", userMessage(user.content()));
+            if (!user.pictures().isEmpty()) {
+                row.add("pictures", PictureRefs.write(user.pictures()));
+            }
             return row;
         }
 
@@ -601,7 +605,8 @@ public final class Rows {
             return new Item(Role.TALK, new ConvoState.Msg.Halt(OWNER_STOP_WORDS, OWNER_STOP_CODE, List.of()), List.of(row));
         }
         return new Item(bool(row, "isMeta") ? Role.CONTEXT_ONLY : Role.TALK,
-                new ConvoState.Msg.User(text, bool(row, "isMeta"), row.has("from") ? string(row, "from") : null), List.of(row));
+                new ConvoState.Msg.User(text, bool(row, "isMeta"), row.has("from") ? string(row, "from") : null,
+                        PictureRefs.read(row.get("pictures"))), List.of(row));
     }
 
     private static ConvoState.Msg.Halt errorOf(JsonObject row) {

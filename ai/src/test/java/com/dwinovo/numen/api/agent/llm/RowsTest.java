@@ -244,6 +244,27 @@ class RowsTest {
         assertTrue(Rows.lines(rows).getFirst().ts() > 0);
     }
 
+    @Test
+    void aUserRowKeepsThePicturesAttachedToTheWords() {
+        ConvoState.Msg said = new ConvoState.Msg.User("<query>看这个</query>", false, "player@ab12cd",
+                List.of(new PictureRef("p1", "image/png"), new PictureRef("p2", "image/jpeg")));
+        Rows.Writer writer = new Rows.Writer("1.0");
+        List<JsonObject> rows = new ArrayList<>(writer.write(said));
+
+        assertEquals(said, context(rows).getFirst());
+        assertEquals(said, shown(rows).getFirst());
+        assertEquals("p1", rows.getFirst().getAsJsonArray("pictures").get(0).getAsJsonObject().get("id").getAsString());
+    }
+
+    @Test
+    void aUserRowWithoutPicturesWritesNoPicturesField() {
+        Rows.Writer writer = new Rows.Writer("1.0");
+        List<JsonObject> rows = new ArrayList<>(writer.write(USER));
+
+        assertFalse(rows.getFirst().has("pictures"), "an old row stays byte-for-byte what it was");
+        assertEquals(List.of(), ((ConvoState.Msg.User) context(rows).getFirst()).pictures());
+    }
+
     /** Rows written before the stamp was dropped keep it inside the stored JSON; reading ignores it. */
     @Test
     void aStoredRowThatStillCarriesConvLoadsAndShowsNormally() {

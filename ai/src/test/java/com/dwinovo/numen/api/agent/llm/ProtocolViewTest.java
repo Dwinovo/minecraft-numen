@@ -141,6 +141,31 @@ class ProtocolViewTest {
     }
 
     @Test
+    void mergedUserMessagesKeepBothListsOfPicturesInOrder() {
+        ConvoState.Msg first = new ConvoState.Msg.User("一", false, null, List.of(new PictureRef("p1", "image/png")));
+        ConvoState.Msg second = new ConvoState.Msg.User("二", false, null, List.of(new PictureRef("p2", "image/jpeg")));
+
+        List<ConvoState.Msg> wire = ProtocolView.forWire(List.of(first, second));
+
+        assertEquals(1, wire.size());
+        ConvoState.Msg.User merged = (ConvoState.Msg.User) wire.getFirst();
+        assertEquals("一\n\n二", merged.content());
+        assertEquals(List.of(new PictureRef("p1", "image/png"), new PictureRef("p2", "image/jpeg")), merged.pictures());
+    }
+
+    @Test
+    void theRuntimeStateAppendedEachTurnDoesNotDropTheOwnersPictures() {
+        ConvoState.Msg owner = new ConvoState.Msg.User("<query>看这个</query>", false, "player@ab12cd",
+                List.of(new PictureRef("p1", "image/png")));
+
+        List<ConvoState.Msg> wire = ProtocolView.forWire(List.of(owner, user("<runtime_state/>")));
+
+        assertEquals(1, wire.size());
+        assertEquals(List.of(new PictureRef("p1", "image/png")),
+                ((ConvoState.Msg.User) wire.getFirst()).pictures());
+    }
+
+    @Test
     void aCutReplyFollowedByAnotherUserStillMergesIntoOne() {
         // 请求发出去模型还没回话就被打断,主人又说了一句:两句之间夹着说明,但仍是一条 user
         List<ConvoState.Msg> wire = ProtocolView.forWire(List.of(

@@ -1,5 +1,7 @@
 package com.dwinovo.numen.api.agent.inbox;
 
+import com.dwinovo.numen.api.agent.llm.PictureRef;
+import com.dwinovo.numen.api.agent.llm.PictureRefs;
 import com.dwinovo.numen.api.agent.llm.QueryMarkup;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -63,25 +65,35 @@ public final class EventQueue {
      * @param seq    服务端队列里的编号:这只同伴发出的第几条,不复用,面板据此认出"这条还排着"。不是从服务端队列里来的条目是 0
      * @param speaker 这是谁说的话,写给模型读的样子({@code player@短码 (名字)},名字可以没有);世界上的事、不是谁说的话是 null。
      *               随条目落盘、上线;{@code <query>} 上的说话人与记录里的 {@code from} 都从它来
+     * @param pictures 这句话附的图(只有编号与媒体类型);没有是空表
      */
     public record Entry(String type, String text, long ts, boolean urgent, com.google.gson.JsonObject result,
-                        long seq, String speaker) {
+                        long seq, String speaker, List<PictureRef> pictures) {
+
+        public Entry {
+            pictures = pictures == null ? List.of() : List.copyOf(pictures);
+        }
 
         public Entry(String type, String text, long ts, boolean urgent) {
-            this(type, text, ts, urgent, null, 0L, null);
+            this(type, text, ts, urgent, null, 0L, null, List.of());
         }
 
         public Entry(String type, String text, long ts, boolean urgent, com.google.gson.JsonObject result) {
-            this(type, text, ts, urgent, result, 0L, null);
+            this(type, text, ts, urgent, result, 0L, null, List.of());
+        }
+
+        public Entry(String type, String text, long ts, boolean urgent, com.google.gson.JsonObject result,
+                     long seq, String speaker) {
+            this(type, text, ts, urgent, result, seq, speaker, List.of());
         }
 
         /** 同一条,盖上服务端队列里的编号。 */
         public Entry withSeq(long next) {
-            return new Entry(type, text, ts, urgent, result, next, speaker);
+            return new Entry(type, text, ts, urgent, result, next, speaker, pictures);
         }
 
         private Entry withUrgent(boolean next) {
-            return new Entry(type, text, ts, next, result, seq, speaker);
+            return new Entry(type, text, ts, next, result, seq, speaker, pictures);
         }
 
         /** 说话人的身份({@code player@短码}),不带名字;不是谁说的话是 null。 */
@@ -104,6 +116,9 @@ public final class EventQueue {
             if (speaker != null) {
                 o.addProperty("speaker", speaker);
             }
+            if (!pictures.isEmpty()) {
+                o.add("pictures", PictureRefs.write(pictures));
+            }
             return o;
         }
 
@@ -120,7 +135,8 @@ public final class EventQueue {
                     field(o, "ts") ? o.get("ts").getAsLong() : 0L,
                     o.has("urgent") && o.get("urgent").getAsBoolean(), null,
                     0L,
-                    field(o, "speaker") ? o.get("speaker").getAsString() : null);
+                    field(o, "speaker") ? o.get("speaker").getAsString() : null,
+                    PictureRefs.read(o.get("pictures")));
         }
 
         private static boolean field(com.google.gson.JsonObject o, String key) {
@@ -310,9 +326,14 @@ public final class EventQueue {
      * @param after 挂在 {@code <query>} 外面的东西(场合、技能正文):模型看得到,面板不画;没有是 {@code null}
      */
     public static Entry said(String words, long dayTime, String speaker, String after, long now) {
+        return said(words, dayTime, speaker, after, now, List.of());
+    }
+
+    /** 同 {@link #said},这句话还附了图。 */
+    public static Entry said(String words, long dayTime, String speaker, String after, long now, List<PictureRef> pictures) {
         String query = query(words, dayTime, speaker);
         return new Entry(EventTypes.QUERY, after == null || after.isBlank() ? query : query + "\n" + after, now, false, null,
-                0L, speaker);
+                0L, speaker, pictures);
     }
 
     /** 同 {@link #said},这句话是主人定的定时到点说的。 */
@@ -598,10 +619,18 @@ public final class EventQueue {
      * 待发列表里的一条:条目在服务端队列里的编号(面板据此认出"这条还排着",落进日志后换成落盘的那一行)、类型、进聊天流的样子。
      * 整理、清空两种控制条目的 {@code text} 是语言键,由界面按主人的语言翻。
      */
-    public record Preview(long seq, String type, String text, String speaker) {
+    public record Preview(long seq, String type, String text, String speaker, List<PictureRef> pictures) {
+
+        public Preview {
+            pictures = pictures == null ? List.of() : List.copyOf(pictures);
+        }
 
         public Preview(long seq, String type, String text) {
-            this(seq, type, text, null);
+            this(seq, type, text, null, List.of());
+        }
+
+        public Preview(long seq, String type, String text, String speaker) {
+            this(seq, type, text, speaker, List.of());
         }
     }
 
@@ -610,7 +639,7 @@ public final class EventQueue {
         List<Preview> out = new ArrayList<>();
         for (Entry e : entries) {
             String s = EventTypes.get(e.type()).chatPreview().apply(e.text());
-            if (s != null) out.add(new Preview(e.seq(), e.type(), s, e.speakerId()));
+            if (s != null) out.add(new Preview(e.seq(), e.type(), s, e.speakerId(), e.pictures()));
         }
         return List.copyOf(out);
     }

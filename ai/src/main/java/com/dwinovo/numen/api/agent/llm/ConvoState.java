@@ -33,15 +33,24 @@ public final class ConvoState {
          * Someone said something, or the world did. {@code meta} marks text the owner did not type and the panel does not
          * draw (a goal's instruction to her, the evaluator's feedback); the model reads it like any other user text.
          * {@code from} is who said the words ({@code player@shortcode}); {@code null} when the text is no one's words
-         * (world events, meta). One message holds the words of one speaker only.
+         * (world events, meta). One message holds the words of one speaker only. {@code pictures} are the images the owner
+         * attached to this message: refs only, the bytes are fetched when the request is built.
          */
-        record User(String content, boolean meta, String from) implements Msg {
+        record User(String content, boolean meta, String from, List<PictureRef> pictures) implements Msg {
+            public User {
+                pictures = pictures == null ? List.of() : List.copyOf(pictures);
+            }
+
+            public User(String content, boolean meta, String from) {
+                this(content, meta, from, List.of());
+            }
+
             public User(String content, boolean meta) {
-                this(content, meta, null);
+                this(content, meta, null, List.of());
             }
 
             public User(String content) {
-                this(content, false, null);
+                this(content, false, null, List.of());
             }
         }
         record Assistant(AssistantTurn turn) implements Msg {}
@@ -171,6 +180,11 @@ public final class ConvoState {
     /** Someone's words: {@code from} is who said them ({@code player@shortcode}), {@code null} when it is no one's words. */
     public void addUser(String content, String from) {
         push(new Msg.User(content, false, from));
+    }
+
+    /** Someone's words with images attached to them. */
+    public void addUser(String content, String from, List<PictureRef> pictures) {
+        push(new Msg.User(content, false, from, pictures));
     }
 
     /** Text the model reads but the owner did not type and the panel does not draw. */
