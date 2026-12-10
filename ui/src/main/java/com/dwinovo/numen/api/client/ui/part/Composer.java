@@ -33,11 +33,16 @@ public final class Composer {
     /**
      * 一条输入的摆法。
      *
-     * @param framed   画不画自己的框(底色与描边)
-     * @param padLeft  文字离左边多远
-     * @param padRight 右边那一格里的按钮离右边多远
+     * @param framed    画不画自己的框(底色与描边)
+     * @param padLeft   文字离左边多远
+     * @param padRight  右边那一格里的按钮离右边多远
+     * @param leftActW  左边那一格(附件)的宽;没有这一格是 0
      */
-    public record Look(boolean framed, int padLeft, int padRight) {
+    public record Look(boolean framed, int padLeft, int padRight, int leftActW) {
+
+        public Look(boolean framed, int padLeft, int padRight) {
+            this(framed, padLeft, padRight, 0);
+        }
 
         /** 右边那一格的宽:按钮贴着格子左边,右边留 {@link #padRight}。 */
         public int actW() {
@@ -46,21 +51,29 @@ public final class Composer {
 
         /** 文字区(真输入框)的左缘与宽。 */
         public int textX(int x) {
-            return x + padLeft;
+            return x + padLeft + leftActW;
         }
 
         public int textW(int w) {
-            return w - padLeft - actW();
+            return w - padLeft - leftActW - actW();
         }
 
         /** 右边那一格的左缘。 */
         public int actX(int x, int w) {
             return x + w - actW();
         }
+
+        /** 左边那一格的左缘。 */
+        public int leftActX(int x) {
+            return x + padLeft;
+        }
     }
 
     /** 聊天页底下那一条,照原型的 {@code .cfield}:自己画框,字离左边 9,按钮离右边 2。 */
     public static final Look FIELD = new Look(true, 9, 2);
+
+    /** 聊天页里能附图的那一条:左边多一格附件按钮。 */
+    public static final Look FIELD_ATTACH = new Look(true, 9, 2, 18);
 
     /** 右边那一格此刻是什么。 */
     public enum Act { SEND, MIC, RECORDING, STOP }
