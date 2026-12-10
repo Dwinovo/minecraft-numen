@@ -25,7 +25,7 @@ Numen is **your personal agent in Minecraft**. *It lives in the game as a mod*, 
 
 ## Installation
 
-Numen is published on [CurseForge](https://www.curseforge.com/projects/1581109). Search for **"Numen"** in your favorite Minecraft launcher to download it. The supported Minecraft versions and loaders are listed on the download page.
+Numen is published on [CurseForge](https://www.curseforge.com/projects/1581109) and [GitHub Releases](https://github.com/Dwinovo/minecraft-numen/releases); you can also search for **"Numen"** in your favorite Minecraft launcher to download it. The supported Minecraft versions and loaders are listed on both download pages.
 
 ## Getting Started
 

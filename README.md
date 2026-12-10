@@ -25,7 +25,7 @@
 
 ## 安装
 
-言出法随已发布在 [CurseForge](https://www.curseforge.com/projects/1581109)，在你常用的 Minecraft 启动器中搜索 **"Numen"** 模组下载即可。支持的 Minecraft 版本和加载器见下载页。
+言出法随已发布在 [CurseForge](https://www.curseforge.com/projects/1581109) 和 [GitHub Releases](https://github.com/Dwinovo/minecraft-numen/releases)，也可以在你常用的 Minecraft 启动器中搜索 **"Numen"** 模组下载。支持的 Minecraft 版本和加载器见这两个下载页。
 
 ## 快速开始
 
