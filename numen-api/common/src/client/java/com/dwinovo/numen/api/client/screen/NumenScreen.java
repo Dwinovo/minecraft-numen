@@ -1376,6 +1376,9 @@ public final class NumenScreen extends Screen {
             if (!overlayOpen()) rebuild();
             return handled || super.keyPressed(keyCode, scanCode, modifiers);
         }
+        if (tab == Tab.CHAT && room == null && chatView.closeOverlay()) {
+            return true;   // 对话里放大看的那张图:Esc 收起
+        }
         if (settingsLive()) {   // 设置窗口:Esc 先在窗口里退一步,没得退了关窗口;别的键给它,它不要的落到屏幕上的真输入框
             if (k == 256) {
                 if (!settings.back()) settings.hide();

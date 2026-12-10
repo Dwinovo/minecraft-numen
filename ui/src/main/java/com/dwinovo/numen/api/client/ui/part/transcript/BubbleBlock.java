@@ -8,6 +8,9 @@ import com.dwinovo.numen.api.client.ui.frame.Frame;
 import com.dwinovo.numen.api.client.ui.richtext.RichLayout;
 import com.dwinovo.numen.api.client.ui.richtext.RichText;
 
+import java.util.ArrayList;
+import java.util.List;
+
 /**
  * 一句话的气泡,照原型的 {@code .bub}:圆角 5 的一块面,里面是折好的正文;主人自己的贴右缘、强调色底,她的在左边、一层淡底,
  * 她另一位主人的只描一圈。连发最后一块靠发话那侧的下角是尾角(半径 2)。回复别人的话时顶上多一条引用条。
@@ -26,11 +29,15 @@ final class BubbleBlock {
     /** 气泡顶上的引用条:两行(谁、那句),左缘一道竖线;{@code QUOTE_IN} 是字离竖线多远。 */
     static final int QUOTE_H = 20;
     private static final int QUOTE_IN = 6;
+    /** 气泡里的缩略图:边长、间距、与正文之间留的空。 */
+    static final int PIC = 48, PIC_GAP = 3, PIC_TOP = 3;
 
     static final class Box extends Placed {
         Transcript.Bubble b;
         RichLayout.Laid text;
         int maxLineW;
+        /** 这一帧画出来的缩略图格子(绝对坐标),由屏幕层按编号贴纹理。 */
+        final List<Transcript.PictureSlot> pictureSlots = new ArrayList<>();
         /** 画出来的面在哪(这一帧画过才有):点中、搜索描边、跳到引的那句时闪一下都按它。 */
         int x, y, w, h;
 
@@ -69,12 +76,33 @@ final class BubbleBlock {
             p.maxLineW = Math.max(p.maxLineW, Math.min(innerW,
                     QUOTE_IN + Math.max(s.textWidth(b.quote().who()), s.textWidth(b.quote().snippet()))));
         }
+        if (!b.pictures().isEmpty()) {
+            p.maxLineW = Math.max(p.maxLineW, picWidth(b.pictures().size(), innerW));
+        }
         return p;
     }
 
     /** 气泡的面多高(不含上面的名字)。 */
     static int bodyH(Box p) {
-        return p.quoteH() + p.text.rows().size() * Lane.LINE_H + (PAD_TOP + PAD_BOTTOM);
+        return p.quoteH() + p.text.rows().size() * Lane.LINE_H + picsH(p) + (PAD_TOP + PAD_BOTTOM);
+    }
+
+    private static int picColumns(int width) {
+        return Math.max(1, (width + PIC_GAP) / (PIC + PIC_GAP));
+    }
+
+    private static int picWidth(int count, int width) {
+        int cols = Math.min(count, picColumns(width));
+        return cols * PIC + (cols - 1) * PIC_GAP;
+    }
+
+    /** 缩略图那几行占多高(含与正文之间留的空);没有图是 0。 */
+    private static int picsH(Box p) {
+        int n = p.b.pictures().size();
+        if (n == 0) return 0;
+        int cols = picColumns(p.maxLineW);
+        int rows = (n + cols - 1) / cols;
+        return PIC_TOP + rows * PIC + (rows - 1) * PIC_GAP;
     }
 
     static void draw(Frame f, Box p, Lane lane, int y) {
@@ -111,6 +139,20 @@ final class BubbleBlock {
             case ON_ACCENT -> PanelPalette.ON_ACCENT;
         };
         RichText.paint(s, p.text, p.x + Lane.PAD_H, p.textTop(), Lane.LINE_H, ink, pal.accent());
+        p.pictureSlots.clear();
+        if (!b.pictures().isEmpty()) {
+            // 缩略图排在正文下面,按气泡内宽换行;格子位置留给屏幕层贴纹理
+            int top = p.textTop() + p.text.rows().size() * Lane.LINE_H + PIC_TOP;
+            int cols = picColumns(p.maxLineW);
+            int left = p.x + Lane.PAD_H;
+            int empty = PanelPalette.fade(b.own() ? PanelPalette.ON_ACCENT : pal.text3(), 0.25f);
+            for (int i = 0; i < b.pictures().size(); i++) {
+                int px = left + (i % cols) * (PIC + PIC_GAP);
+                int py = top + (i / cols) * (PIC + PIC_GAP);
+                s.roundRect(px, py, PIC, PIC, 3f, empty, 0, f.hairline());
+                p.pictureSlots.add(new Transcript.PictureSlot(b.pictures().get(i), px, py, PIC));
+            }
+        }
     }
 
     /** 气泡的面:没有底的描一圈;连发最后一块带尾角——靠发话那侧的下角半径 2,其余 5。清单消息用的是同一块面。 */
