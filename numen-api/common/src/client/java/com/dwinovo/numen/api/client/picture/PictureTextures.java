@@ -76,7 +76,7 @@ public final class PictureTextures {
                 try {
                     ResourceLocation texture = ResourceLocation.fromNamespaceAndPath("numen",
                             "picture/" + cacheKey.replaceAll("[^a-zA-Z0-9_-]", "_"));
-                    Minecraft.getInstance().getTextureManager().register(texture, new DynamicTexture(nativeImage));
+                    Minecraft.getInstance().getTextureManager().register(texture, new DynamicTexture(texture::toString, nativeImage));
                     if (CACHE.size() >= CACHE_LIMIT) {
                         releaseAll();
                     }
@@ -135,7 +135,7 @@ public final class PictureTextures {
         for (int y = 0; y < image.getHeight(); y++) {
             for (int x = 0; x < image.getWidth(); x++) {
                 int p = image.getRGB(x, y);
-                out.setPixelRGBA(x, y, (p & 0xFF00FF00) | ((p >> 16) & 0xFF) | ((p & 0xFF) << 16));
+                out.setPixel(x, y, (p & 0xFF00FF00) | ((p >> 16) & 0xFF) | ((p & 0xFF) << 16));
             }
         }
         return out;
