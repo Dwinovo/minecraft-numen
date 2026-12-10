@@ -31,6 +31,7 @@ public final class KeyCodes {
     public static final int MOD_SHIFT = 0x1;
     public static final int MOD_CTRL = 0x2;
     public static final int MOD_ALT = 0x4;
+    public static final int MOD_SUPER = 0x8;
 
     /**
      * 屏幕把键交给 NumenUI 之前过这一道:小键盘回车和主键盘回车是同一个键(原版聊天框两颗都认),
@@ -61,5 +62,10 @@ public final class KeyCodes {
 
     public static boolean alt(int modifiers) {
         return (modifiers & MOD_ALT) != 0;
+    }
+
+    /** ⌘(macOS 上的粘贴常用它;原版的粘贴也认它)。 */
+    public static boolean superKey(int modifiers) {
+        return (modifiers & MOD_SUPER) != 0;
     }
 }
