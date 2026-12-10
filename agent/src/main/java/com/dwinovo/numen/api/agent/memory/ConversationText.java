@@ -30,8 +30,11 @@ final class ConversationText {
         for (ConvoState.Msg msg : messages) {
             switch (msg) {
                 case ConvoState.Msg.User u -> {
-                    if (u.content() != null && !u.content().isEmpty()) {
-                        parts.add("[User]: " + u.content());
+                    int pictures = u.pictures().size();
+                    if (u.content() != null && !u.content().isEmpty() || pictures > 0) {
+                        parts.add("[User]: " + (u.content() == null ? "" : u.content())
+                                + (pictures == 0 ? "" : "\n(" + pictures + (pictures == 1 ? " picture" : " pictures")
+                                + " attached)"));
                     }
                 }
                 case ConvoState.Msg.Assistant a -> {
