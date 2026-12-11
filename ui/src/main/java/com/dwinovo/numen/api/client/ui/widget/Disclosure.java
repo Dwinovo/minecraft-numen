@@ -1,5 +1,6 @@
 package com.dwinovo.numen.api.client.ui.widget;
 
+import com.dwinovo.numen.api.client.ui.NumenStyle;
 import com.dwinovo.numen.api.client.ui.IDrawSurface;
 import com.dwinovo.numen.api.client.ui.NumenTheme;
 import com.dwinovo.numen.api.client.ui.TextClip;
@@ -38,7 +39,7 @@ public final class Disclosure extends Widget {
         TurnArrow.draw(s, x + ARROW / 2, y + h / 2, fg, reveal.value());
 
         int tx = x + ARROW + ARROW_GAP;
-        int ty = y + (h - s.lineHeight()) / 2;
+        int ty = NumenStyle.textTop(y, h);
         String text = TextClip.fit(s, title, Math.max(0, w - (tx - x)));
         s.drawText(text, tx, ty, fg, false);
 

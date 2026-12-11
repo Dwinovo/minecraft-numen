@@ -1,17 +1,19 @@
 package com.dwinovo.numen.api.client.screen.settings;
 
+import com.dwinovo.numen.api.mind.LibraryDesk;
 import com.dwinovo.numen.api.agent.catalog.Api;
 import com.dwinovo.numen.api.agent.catalog.ThinkingLevel;
 import com.dwinovo.numen.api.agent.llm.ConnectionProfile;
 import com.dwinovo.numen.api.agent.llm.EndpointResolver;
 import com.dwinovo.numen.api.agent.llm.ProviderLibrary;
 import com.dwinovo.numen.api.agent.provider.ThinkingPlan;
-import com.dwinovo.numen.api.brain.Libraries;
+import com.dwinovo.numen.api.owner.Libraries;
 import com.dwinovo.numen.api.client.agent.CauseWords;
 import com.dwinovo.numen.api.client.agent.LatestReply;
-import com.dwinovo.numen.api.client.agent.RemoteCompanions;
-import com.dwinovo.numen.api.client.agent.RemoteLibrary;
-import com.dwinovo.numen.api.client.agent.ServerLibraries;
+import com.dwinovo.numen.api.client.agent.ClientCompanions;
+import com.dwinovo.numen.api.client.agent.LibraryTables;
+import com.dwinovo.numen.api.client.agent.ClientLibraries;
+import com.dwinovo.numen.api.client.agent.ThinkingWords;
 import com.dwinovo.numen.api.client.ui.IDrawSurface;
 import com.dwinovo.numen.api.client.ui.NumenStyle;
 import com.dwinovo.numen.api.client.ui.NumenTheme;
@@ -25,6 +27,7 @@ import com.dwinovo.numen.api.client.ui.widget.PickField;
 import com.dwinovo.numen.api.client.ui.widget.PickerBox;
 import com.dwinovo.numen.api.client.ui.widget.Reveal;
 import com.dwinovo.numen.api.client.ui.widget.ScrollBox;
+import com.dwinovo.numen.api.client.ui.widget.StepDots;
 import com.dwinovo.numen.api.client.ui.widget.TagRow;
 import com.dwinovo.numen.api.client.ui.widget.TextField;
 import com.dwinovo.numen.api.client.ui.widget.UiRoot;
@@ -62,7 +65,8 @@ public final class ProfileFormPanel {
         public String model = "";
         public String apiKey = "";
         public String baseUrl = "";
-        public String reasoningEffort = "";
+        /** 思考档位;自动 = 没选。 */
+        public ThinkingLevel thinking = ThinkingLevel.AUTO;
         /** 上下文长度(tokens);空 = 按型号目录自动。 */
         public String ctx = "";
         public String proxy = "";
@@ -84,7 +88,7 @@ public final class ProfileFormPanel {
             d.model = nz(p.model());
             d.apiKey = nz(p.apiKey());
             d.baseUrl = nz(p.baseUrl());
-            d.reasoningEffort = nz(p.reasoningEffort());
+            d.thinking = p.thinking();
             d.ctx = p.ctx() > 0 ? String.valueOf(p.ctx()) : "";
             d.proxy = nz(p.proxy());
             d.protocol = nz(p.protocol());
@@ -97,7 +101,7 @@ public final class ProfileFormPanel {
         }
 
         public ConnectionProfile toProfile() {
-            return new ConnectionProfile(provider, protocol, model, apiKey, baseUrl, proxy, reasoningEffort,
+            return new ConnectionProfile(provider, protocol, model, apiKey, baseUrl, proxy, thinking,
                     parseCount(ctx), parseTemperature(temperature), parseCount(maxTokens), compat,
                     parseCount(reserveTokens), parseCount(keepRecentTokens));
         }
@@ -151,16 +155,15 @@ public final class ProfileFormPanel {
     private boolean checking;
     /** 检测的答复按请求号交回,只认最近一次发的那个(表单重开后,旧的答复也不认)。 */
     private final LatestReply checkReply = new LatestReply();
-    private List<ThinkingLevel> thinkingLevels = List.of(ThinkingLevel.AUTO);
 
-    /** 服务端对目录问题的最近一次答案(厂家、草稿解析出的端点)。 */
-    private ServerLibraries.CatalogAnswer answer = ServerLibraries.CatalogAnswer.EMPTY;
+    /** 本表单自己问的目录问题的答案(厂家、草稿解析出的端点)。 */
+    private ClientLibraries.CatalogAnswer answer = ClientLibraries.CatalogAnswer.EMPTY;
     /** 目录问题的答复按请求号交回,只认最近一次问的那个,更早的答复让位给它。 */
     private final LatestReply askReply = new LatestReply();
-    /** 最近一次问的答复到了,还没换上。 */
-    private boolean answerArrived = true;
+    /** 最近一次问的答复到了,还没换上;没有是 {@code null}。 */
+    private ClientLibraries.CatalogAnswer arrived;
     /** 当前厂家的全部型号:问时要了才有;{@link #modelsFor} 是它们属于哪个厂家,{@link #modelsAsked} 是已经在要的那个厂家。 */
-    private List<ServerLibraries.CatalogModel> models = List.of();
+    private List<ClientLibraries.CatalogModel> models = List.of();
     private String modelsFor = "";
     private String modelsAsked = "";
     /** 上一次问的草稿里会改变答案的那几项:没变就不再问。 */
@@ -205,12 +208,12 @@ public final class ProfileFormPanel {
 
         pollAnswer();
         if (draft.provider == null || draft.provider.isBlank()) {
-            List<ServerLibraries.Vendor> popular = answer.vendors().stream().filter(ServerLibraries.Vendor::popular).toList();
+            List<ClientLibraries.Vendor> popular = answer.vendors().stream().filter(ClientLibraries.Vendor::popular).toList();
             adaptToVendor(popular.isEmpty() ? ConnectionProfile.CUSTOM : popular.get(0).id());
         }
         ask();
-        ServerLibraries.Vendor vendor = vendor();
-        ServerLibraries.CatalogModel model = model();
+        ClientLibraries.Vendor vendor = vendor();
+        ClientLibraries.CatalogModel model = model();
 
         int ry = y;
         Label nameLabel = labelWidget(x, ry, ModLanguageData.Keys.PROVIDER_FORM_NAME);
@@ -259,31 +262,27 @@ public final class ProfileFormPanel {
             ry += NumenStyle.ROW_PITCH;
         }
 
+        // 思考:型号加档位合起来才是"一个模型",所以紧跟在型号下面。它不是输入框,是一条淡底的行:左边当前这一档,右边一排点,
+        // 最左是自动、最右是这个型号的最高档。有哪几档、每档的说明都来自草稿解析出的思考计划——请求体写的也是它,选得到的
+        // 每一档都真会改变请求;计划里只有自动(型号不支持、手填的型号、这个端点发不出)时整栏不出。
+        ClientLibraries.Preview preview = answer.preview();
+        if (preview != null && preview.steps().size() > 1) {
+            ThinkingPlan plan = preview.plan();
+            ry = label(x, ry, ModLanguageData.Keys.GUI_PROVIDERS_THINKING);
+            StepDots thinking = ui.add(new StepDots(
+                    plan.steps().stream().map(s -> new StepDots.Step(ThinkingWords.label(s), ThinkingWords.note(s.wire()))).toList(),
+                    plan.steps().indexOf(plan.stepFor(draft.thinking)),
+                    i -> draft.thinking = plan.steps().get(i).level()));
+            thinking.setBounds(x, ry, w, NumenStyle.CONTROL_H);
+            ry += NumenStyle.ROW_PITCH;
+        }
+
         Label keyLabel = labelWidget(x, ry, ModLanguageData.Keys.GUI_SETTINGS_API_KEY);
         ry += NumenStyle.LABEL_PITCH;
         keyField = ui.add(new TextField(draft.apiKey, v -> draft.apiKey = v).masked(true)
                 .withLabel(keyLabel));
         keyField.setBounds(x, ry, w, NumenStyle.CONTROL_H);
         ry += NumenStyle.ROW_PITCH;
-
-        // 单一自适应思考控件:列哪几档、每档右边的说明都来自解析出的端点的思考计划——请求体写的也是它,
-        // 所以选得到的每一档都真会改变请求。计划里只剩自动(型号不支持、手填的型号、这个端点发不出)时整栏不出。
-        ServerLibraries.Preview preview = answer.preview();
-        thinkingLevels = preview == null ? List.of(ThinkingLevel.AUTO)
-                : preview.steps().stream().map(ThinkingPlan.Step::level).toList();
-        if (preview != null && !preview.autoOnly()) {
-            ry = label(x, ry, ModLanguageData.Keys.GUI_PROVIDERS_THINKING);
-            List<String> levelNames = new ArrayList<>();
-            List<String> levelNotes = new ArrayList<>();
-            for (ThinkingPlan.Step step : preview.steps()) {
-                levelNames.add(levelLabel(step));
-                levelNotes.add(levelNote(step.wire()));
-            }
-            Dropdown thinking = ui.add(new Dropdown(levelNames, thinkingLevels.indexOf(preview.effective()),
-                    this::onThinkingPicked).details(levelNotes));
-            thinking.setBounds(x, ry, Math.min(w, 260), NumenStyle.CONTROL_H);
-            ry += NumenStyle.ROW_PITCH;
-        }
 
         Disclosure adv = ui.add(new Disclosure(t("numen.brain.advanced"), advanced));
         adv.setBounds(x, ry, w, NumenStyle.CONTROL_H);
@@ -356,12 +355,12 @@ public final class ProfileFormPanel {
 
     /** 服务端答了最近一次目录问题:换上它,型号随之更新。答案和原来不同才返回 {@code true}(要重排)。 */
     private boolean pollAnswer() {
-        if (!answerArrived) {
+        if (arrived == null) {
             return false;
         }
-        answerArrived = false;
-        ServerLibraries.CatalogAnswer before = answer;
-        answer = ServerLibraries.catalog();
+        ClientLibraries.CatalogAnswer before = answer;
+        answer = arrived;
+        arrived = null;
         if (answer.models() != null) {
             models = answer.models();
             modelsFor = answer.modelsFor();
@@ -371,7 +370,8 @@ public final class ProfileFormPanel {
 
     /**
      * 问服务端这份草稿解析成什么(和当前厂家有哪些型号)。只有会改变答案的几项变了才问:厂家、型号、协议、兼容项。
-     * key 与地址覆盖不带——答案与它们无关;上下文长度和思考档位是玩家在这一页上输入的,不用答案回头改写它们。
+     * key 与地址覆盖不带——答案与它们无关;上下文长度和选的思考档位是玩家在这一页上输入的,不用答案回头改写它们
+     * (选的那一档在计划里是哪一档,由这一页拿答案里的计划现问)。
      */
     private void ask() {
         String provider = nz(draft.provider);
@@ -388,11 +388,7 @@ public final class ProfileFormPanel {
         JsonObject body = new JsonObject();
         body.add("draft", ProviderLibrary.profileToJson(profile));
         body.addProperty("models", wantModels);
-        RemoteCompanions.library().request(Libraries.CATALOG, Libraries.LIST, body, askReply.take(reply -> {
-            if (reply.ok()) {
-                answerArrived = true;
-            }
-        }));
+        ClientCompanions.library().request(LibraryDesk.CATALOG, Libraries.LIST, body, askReply.take(ClientLibraries.catalogReply(a -> arrived = a)));
     }
 
     // ---- 宿主转发面 ----
@@ -419,6 +415,14 @@ public final class ProfileFormPanel {
         if (fixedUi.mouseClicked(mx, my, button)) return true;
         // 视口外的行控件虽被裁掉,坐标上仍在——点击按可视区域裁决。
         return scroll.inside(my) && ui.mouseClicked(mx, my, button);
+    }
+
+    public boolean mouseDragged(double mx, double my, double dx, double dy) {
+        return ui.mouseDragged(mx, my, dx, dy);   // 思考那排点按住拖
+    }
+
+    public boolean mouseReleased(double mx, double my, int button) {
+        return ui.mouseReleased(mx, my, button);
     }
 
     public boolean mouseScrolled(double mx, double my, double delta) {
@@ -466,28 +470,28 @@ public final class ProfileFormPanel {
 
     // ---- 目录与草稿 ----
 
-    private ServerLibraries.Vendor vendor(String id) {
-        for (ServerLibraries.Vendor v : answer.vendors()) {
+    private ClientLibraries.Vendor vendor(String id) {
+        for (ClientLibraries.Vendor v : answer.vendors()) {
             if (v.id().equals(id)) return v;
         }
         return null;
     }
 
     /** 草稿里的厂家;自定义厂家和目录里没有的厂家给 null。 */
-    private ServerLibraries.Vendor vendor() {
+    private ClientLibraries.Vendor vendor() {
         return vendor(nz(draft.provider));
     }
 
     /** 草稿里的型号;目录里没有的(手填的、已弃用的)给 null。 */
-    private ServerLibraries.CatalogModel model() {
+    private ClientLibraries.CatalogModel model() {
         if (!nz(draft.provider).equals(modelsFor)) return null;
-        for (ServerLibraries.CatalogModel m : models) {
+        for (ClientLibraries.CatalogModel m : models) {
             if (m.id().equals(nz(draft.model))) return m;
         }
         return null;
     }
 
-    private String vendorName(ServerLibraries.Vendor vendor) {
+    private String vendorName(ClientLibraries.Vendor vendor) {
         if (vendor != null) return vendor.name();
         return ConnectionProfile.CUSTOM.equals(draft.provider) ? t(ModLanguageData.Keys.GUI_PROVIDERS_CUSTOM)
                 : nz(draft.provider);
@@ -504,14 +508,14 @@ public final class ProfileFormPanel {
         draft.apiKey = keyOf.apply(vendorId);
         draft.protocol = ConnectionProfile.CUSTOM.equals(vendorId) ? Api.CHAT.id() : "";
         draft.compat = null;
-        ServerLibraries.Vendor vendor = vendor(vendorId);
+        ClientLibraries.Vendor vendor = vendor(vendorId);
         draft.model = vendor == null ? "" : vendor.defaultModel();
-        draft.reasoningEffort = "";
+        draft.thinking = ThinkingLevel.AUTO;
         draft.baseUrl = "";
     }
 
     /** 型号下面的能力小标签,数字和能力取自服务端的解析结果与目录;目录里没有的型号只标“手填的型号”。 */
-    private List<TagRow.Tag> modelTags(ServerLibraries.CatalogModel m) {
+    private List<TagRow.Tag> modelTags(ClientLibraries.CatalogModel m) {
         List<TagRow.Tag> tags = new ArrayList<>();
         if (m == null) {
             if (!nz(draft.model).isBlank()) tags.add(new TagRow.Tag(t(ModLanguageData.Keys.GUI_PROVIDERS_TAG_MANUAL), false));
@@ -547,7 +551,7 @@ public final class ProfileFormPanel {
     // ---- 选择框 ----
 
     private void openVendorPicker() {
-        List<ServerLibraries.Vendor> vendors = answer.vendors();
+        List<ClientLibraries.Vendor> vendors = answer.vendors();
         PickerBox.Labels labels = new PickerBox.Labels(t(ModLanguageData.Keys.GUI_PROVIDERS_PICK_VENDOR),
                 t(ModLanguageData.Keys.GUI_PROVIDERS_PICK_VENDOR_HINT, vendors.size()),
                 t(ModLanguageData.Keys.GUI_PROVIDERS_PICK_SEARCH), pickerKeys(),
@@ -555,11 +559,11 @@ public final class ProfileFormPanel {
         picker.open(ui, window.left(), window.top(), window.right() - window.left(),
                 window.bottom() - window.top(), labels, null, q -> {
             String lq = q.toLowerCase(Locale.ROOT);
-            List<PickerBox.Item> popular = vendors.stream().filter(ServerLibraries.Vendor::popular)
+            List<PickerBox.Item> popular = vendors.stream().filter(ClientLibraries.Vendor::popular)
                     .filter(p -> matches(lq, p.name(), p.id(), p.host())).map(this::vendorRow).toList();
             List<PickerBox.Item> rest = vendors.stream().filter(p -> !p.popular())
                     .filter(p -> matches(lq, p.name(), p.id(), p.host()))
-                    .sorted(Comparator.comparing(ServerLibraries.Vendor::name, String.CASE_INSENSITIVE_ORDER))
+                    .sorted(Comparator.comparing(ClientLibraries.Vendor::name, String.CASE_INSENSITIVE_ORDER))
                     .map(this::vendorRow).toList();
             PickerBox.Item custom = new PickerBox.Item(ConnectionProfile.CUSTOM,
                     t(ModLanguageData.Keys.GUI_PROVIDERS_PICK_CUSTOM),
@@ -582,13 +586,13 @@ public final class ProfileFormPanel {
         });
     }
 
-    private PickerBox.Item vendorRow(ServerLibraries.Vendor p) {
+    private PickerBox.Item vendorRow(ClientLibraries.Vendor p) {
         return new PickerBox.Item(p.id(), p.name(), p.host(), List.of(), p.id().equals(draft.provider));
     }
 
     private void openModelPicker() {
-        ServerLibraries.Vendor vendor = vendor();
-        List<ServerLibraries.CatalogModel> offered = vendor == null || !vendor.id().equals(modelsFor) ? List.of() : models;
+        ClientLibraries.Vendor vendor = vendor();
+        List<ClientLibraries.CatalogModel> offered = vendor == null || !vendor.id().equals(modelsFor) ? List.of() : models;
         PickerBox.Labels labels = new PickerBox.Labels(t(ModLanguageData.Keys.GUI_PROVIDERS_PICK_MODEL),
                 vendor == null ? t(ModLanguageData.Keys.GUI_PROVIDERS_PICK_MODEL_HAND)
                         : t(ModLanguageData.Keys.GUI_PROVIDERS_PICK_MODEL_HINT, vendor.name(), offered.size()),
@@ -605,14 +609,14 @@ public final class ProfileFormPanel {
                 q -> t(ModLanguageData.Keys.GUI_PROVIDERS_PICK_FREE_TITLE, q),
                 t(ModLanguageData.Keys.GUI_PROVIDERS_PICK_FREE_DETAIL));
         // 发布日期新的在前;没写日期的排在后面(同日期保持目录里的顺序)
-        Comparator<ServerLibraries.CatalogModel> newestFirst =
-                Comparator.comparing(ServerLibraries.CatalogModel::releaseDate).reversed();
+        Comparator<ClientLibraries.CatalogModel> newestFirst =
+                Comparator.comparing(ClientLibraries.CatalogModel::releaseDate).reversed();
         picker.open(ui, window.left(), window.top(), window.right() - window.left(),
                 window.bottom() - window.top(), labels, table, q -> {
             String lq = q.toLowerCase(Locale.ROOT);
-            List<ServerLibraries.CatalogModel> hit = offered.stream().filter(m -> matches(lq, m.name(), m.id()))
+            List<ClientLibraries.CatalogModel> hit = offered.stream().filter(m -> matches(lq, m.name(), m.id()))
                     .sorted(newestFirst).toList();
-            List<PickerBox.Item> withTools = hit.stream().filter(ServerLibraries.CatalogModel::toolCall)
+            List<PickerBox.Item> withTools = hit.stream().filter(ClientLibraries.CatalogModel::toolCall)
                     .map(this::modelRow).toList();
             List<PickerBox.Item> without = hit.stream().filter(m -> !m.toolCall()).map(this::modelRow).toList();
             boolean sectioned = q.isEmpty();   // 搜索时不分节
@@ -622,12 +626,12 @@ public final class ProfileFormPanel {
         }, free, item -> {
             if (item.id().equals(draft.model)) return;
             draft.model = item.id();
-            draft.reasoningEffort = "";
+            draft.thinking = ThinkingLevel.AUTO;   // 各型号的档位不一样
             relayout();
         });
     }
 
-    private PickerBox.Item modelRow(ServerLibraries.CatalogModel m) {
+    private PickerBox.Item modelRow(ClientLibraries.CatalogModel m) {
         String none = "—";
         String inputs = (m.inputs().isEmpty() ? "" : " ")
                 + m.inputs().stream().map(ProfileFormPanel::modality).collect(Collectors.joining(" "));
@@ -652,37 +656,6 @@ public final class ProfileFormPanel {
         return false;
     }
 
-    // ---- 思考 ----
-
-    private static String levelLabel(ThinkingPlan.Step step) {
-        if (step.wire().kind() == ThinkingPlan.Wire.Kind.ON) return t(ModLanguageData.Keys.GUI_PROVIDERS_THINKING_ON);
-        return t(switch (step.level()) {
-            case AUTO -> ModLanguageData.Keys.GUI_PROVIDERS_THINKING_AUTO;
-            case OFF -> ModLanguageData.Keys.GUI_PROVIDERS_THINKING_OFF;
-            case LOW -> ModLanguageData.Keys.GUI_PROVIDERS_EFFORT_LOW;
-            case MEDIUM -> ModLanguageData.Keys.GUI_PROVIDERS_EFFORT_MEDIUM;
-            case HIGH -> ModLanguageData.Keys.GUI_PROVIDERS_EFFORT_HIGH;
-            case MAX -> ModLanguageData.Keys.GUI_PROVIDERS_EFFORT_MAX;
-        });
-    }
-
-    /** 一档右边的灰色说明,取自思考计划给出的“实际会发什么”。 */
-    private static String levelNote(ThinkingPlan.Wire wire) {
-        return switch (wire.kind()) {
-            case AUTO -> t(ModLanguageData.Keys.GUI_PROVIDERS_NOTE_AUTO);
-            case OFF -> t(ModLanguageData.Keys.GUI_PROVIDERS_NOTE_OFF);
-            case ON -> t(ModLanguageData.Keys.GUI_PROVIDERS_NOTE_ON);
-            case EFFORT -> t(ModLanguageData.Keys.GUI_PROVIDERS_NOTE_EFFORT, wire.effort());
-            case BUDGET -> t(ModLanguageData.Keys.GUI_PROVIDERS_NOTE_BUDGET, wire.tokens());
-        };
-    }
-
-    private void onThinkingPicked(int index) {
-        if (index >= 0 && index < thinkingLevels.size()) {
-            draft.reasoningEffort = thinkingLevels.get(index).id();
-        }
-    }
-
     private static String nz(String s) { return s == null ? "" : s; }
 
     private void save() {
@@ -703,11 +676,11 @@ public final class ProfileFormPanel {
         JsonObject body = new JsonObject();
         body.add("draft", ProviderLibrary.profileToJson(draft.toProfile()));
         body.addProperty("key", draft.apiKey);
-        RemoteCompanions.library().request(Libraries.PROVIDER_CHECK, Libraries.RUN, body, checkReply.take(this::settleCheck));
+        ClientCompanions.library().request(LibraryDesk.PROVIDER_CHECK, LibraryDesk.RUN, body, checkReply.take(this::settleCheck));
     }
 
     /** 服务端交回了这一次检测的结局:缺 key、缺地址标在字段上,连得通连不通进结果胶囊;没办成的(请求有毛病)把原因挂在胶囊上。 */
-    private void settleCheck(RemoteLibrary.Reply reply) {
+    private void settleCheck(LibraryTables.Reply reply) {
         checking = false;
         checkButton.setEnabled(true);
         checkButton.setLabel(t(ModLanguageData.Keys.GUI_PROVIDERS_CHECK));
@@ -715,7 +688,7 @@ public final class ProfileFormPanel {
             resultAlert.show(InlineAlert.Severity.ERROR, reply.problem());
             return;
         }
-        ServerLibraries.Check check = ServerLibraries.check();
+        ClientLibraries.Check check = ClientLibraries.check();
         switch (check.state()) {
             case "need_key" -> {
                 resultAlert.clear();

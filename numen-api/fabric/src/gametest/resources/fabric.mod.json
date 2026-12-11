@@ -1,21 +1,24 @@
 {
     "schemaVersion": 1,
-    "id": "numen_api_gametest",
+    "id": "numen_gametest",
     "version": "0",
     "name": "Numen API GameTest",
-    "description": "Development-only: registers the types of the Numen GameTest instances and batches, and the mock connection. Never part of the release jar.",
+    "description": "Development-only: registers the GameTest suites and the Fabric-only handshake cases with Fabric's GameTest API. Never part of the release jar.",
     "environment": "*",
     "mixins": [
-        "numen_api_gametest.mixins.json"
+        "numen_gametest.mixins.json"
     ],
     "entrypoints": {
         "main": [
-            "com.dwinovo.numen.api.gametest.FabricMockConnection",
-            "com.dwinovo.numen.api.gametest.FabricGameTestMod"
+            "com.dwinovo.numen.api.gametest.FabricMockConnection"
+        ],
+        "fabric-gametest": [
+            "com.dwinovo.numen.api.gametest.GameTestSuites",
+            "com.dwinovo.numen.api.gametest.FabricHandshakeTests"
         ]
     },
     "depends": {
-        "numen_api": "*",
+        "numen": "*",
         "fabric-gametest-api-v1": "*"
     }
 }

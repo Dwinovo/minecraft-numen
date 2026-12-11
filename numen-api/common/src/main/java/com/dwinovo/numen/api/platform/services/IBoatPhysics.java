@@ -1,6 +1,6 @@
 package com.dwinovo.numen.api.platform.services;
 
-import net.minecraft.world.entity.vehicle.AbstractBoat;
+import net.minecraft.world.entity.vehicle.Boat;
 
 /**
  * 船的桨物理。原版把 {@code controlBoat}(输入 → 转向 → 前进加速 → 划桨动画)锁成私有、只在客户端分支里调;
@@ -10,5 +10,5 @@ import net.minecraft.world.entity.vehicle.AbstractBoat;
 public interface IBoatPhysics {
 
     /** 按船当前的输入键推进一刻:转向、加速、划桨动画,和真玩家按着 WASD 时客户端那一趟完全一样。 */
-    void paddle(AbstractBoat boat);
+    void paddle(Boat boat);
 }

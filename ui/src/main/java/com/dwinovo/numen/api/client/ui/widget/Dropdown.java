@@ -4,10 +4,11 @@ import com.dwinovo.numen.api.client.ui.Animation;
 import com.dwinovo.numen.api.client.ui.IDrawSurface;
 import com.dwinovo.numen.api.client.ui.NumenStyle;
 import com.dwinovo.numen.api.client.ui.NumenTheme;
+import com.dwinovo.numen.api.client.ui.PanelPalette;
+import com.dwinovo.numen.api.client.ui.RowPlace;
 import com.dwinovo.numen.api.client.ui.TextClip;
 
 import java.util.List;
-import java.util.function.BooleanSupplier;
 import java.util.function.IntConsumer;
 
 /**
@@ -35,8 +36,10 @@ public final class Dropdown extends Widget implements UiRoot.Overlay {
     private long openedAtMs = -1, closedAtMs = -1;
 
 
-    /** 底线(字段外观只有这一种,见 {@link FieldLine});下拉开着当聚焦,展开从点击处起。 */
-    private final FieldLine line = new FieldLine();
+    /** 框(字段外观只有这一种,见 {@link FieldFrame});下拉开着当聚焦。 */
+    private final FieldFrame line = new FieldFrame();
+    /** 字段右端那枚箭头的边长。 */
+    private static final int CHEVRON = 10;
 
     public Dropdown(List<String> items, int selected, IntConsumer onSelect) {
         this.items = items;
@@ -56,6 +59,8 @@ public final class Dropdown extends Widget implements UiRoot.Overlay {
     private String rowLabel;
     /** 选择行两端文字到行边的距离。 */
     private int rowInset;
+    /** 选择行在它那一组里的位置;null = 不在组里(对话框里的那种,整行铺底)。 */
+    private RowPlace rowPlace;
     /** 选择行的弹层宽:按最长的一项量,画弹层时定。 */
     private int rowPopupW;
 
@@ -69,6 +74,12 @@ public final class Dropdown extends Widget implements UiRoot.Overlay {
         return this;
     }
 
+    /** 组里的选择行:{@code place} 是它在组里的位置,底与顶上那道线照它画在组框里面(见 {@link NumenStyle#groupRow})。 */
+    public Dropdown row(String label, int inset, RowPlace place) {
+        this.rowPlace = place;
+        return row(label, inset);
+    }
+
     /** 没有可选的项时行上写这句警告色的话,点它做 {@link #onEmpty};null = 空着就是空着。 */
     private String emptyText;
     private Runnable onEmpty;
@@ -78,35 +89,6 @@ public final class Dropdown extends Widget implements UiRoot.Overlay {
         this.emptyText = text;
         this.onEmpty = go;
         return this;
-    }
-
-    /** 改没改过(选择行形态);null = 这一行不分改没改过,值照常是强调色。 */
-    private BooleanSupplier changed;
-    private Runnable revert;
-    /** 行尾 × 那一格的宽。 */
-    private static final int REVERT_W = 9;
-    /** 值与 × 之间。 */
-    private static final int REVERT_GAP = 4;
-
-    /**
-     * 这一行分改没改过(选择行形态):没改过时值是次要色;改过了值是主色,行尾出一个 ×,点它做 {@code revert}(改回去)。
-     * 改没改过、改回去是什么都由宿主说了算,控件只问、只转告。置灰时不出 ×。
-     */
-    public Dropdown revertible(BooleanSupplier changed, Runnable revert) {
-        this.changed = changed;
-        this.revert = revert;
-        return this;
-    }
-
-    private boolean showsRevert() {
-        return rowLabel != null && changed != null && enabled && changed.getAsBoolean();
-    }
-
-    /** 指针在行尾的 × 上(只有改过、能改时才有 ×)。 */
-    public boolean overRevert(double mx, double my) {
-        if (!showsRevert() || !contains(mx, my)) return false;
-        int right = x + w - rowInset;
-        return mx >= right - REVERT_W - REVERT_GAP / 2 && mx < right + REVERT_GAP / 2;
     }
 
     private int popupWidth() {
@@ -159,52 +141,42 @@ public final class Dropdown extends Widget implements UiRoot.Overlay {
             renderRow(s, c, mouseX, mouseY);
             return;
         }
-        // 一行字 + 右侧箭头 + 底线(和输入框同一种外观,不画框);下拉开着底线亮 accent(=聚焦态)。
+        // 一行字 + 右侧箭头 + 框(和输入框同一种外观);下拉开着算聚焦。
         // 悬停是"在底上叠一层"而非"换底色"——hover 是亮度感知的半透明叠加色(暗主题偏白/亮主题偏黑),
         // 拿它当实底填会整块发黑(真机教训),按进度收放透明度才对。
         if (hoverT > 0.01f) {
             int overlay = ((int) (((c.hover() >>> 24) & 0xFF) * hoverT) << 24) | (c.hover() & 0xFFFFFF);
-            s.fillRect(x, y, w, h - 1, overlay);
+            s.roundRect(x, y, w, h, NumenStyle.R_CONTROL, overlay, 0, 0f);
         }
         line.draw(s, c, x, y, w, h, open, hovered, false, nowMs);
         s.drawText(TextClip.fit(s, selectedItem(), Math.max(0, w - NumenStyle.FIELD_PAD - 16)), x + NumenStyle.FIELD_PAD,
-                y + (h - s.lineHeight()) / 2 + 1, enabled ? c.textPrimary() : c.textMuted(), false);
-        s.drawText(open ? "▲" : "▼", x + w - 11, y + (h - s.lineHeight()) / 2 + 1, c.textSecondary(), false);
+                NumenStyle.textTop(y, h), enabled ? c.textPrimary() : c.textMuted(), false);
+        s.drawIcon(open ? "chevron-up" : "down", x + w - CHEVRON - 4, y + (h - CHEVRON) / 2f, CHEVRON, c.textMuted());
     }
 
-    /** 选择行:整行浅底随悬停收放,左标签、右当前值;分改没改过的行改过时值后面跟一个 ×。 */
+    /** 选择行:一层淡底随悬停收放,左标签,右边是当前值(次级色)与箭头。 */
     private void renderRow(IDrawSurface s, NumenTheme.Colors c, int mouseX, int mouseY) {
-        if (enabled && hoverT > 0.01f) {
-            int overlay = ((int) (((c.hover() >>> 24) & 0xFF) * hoverT) << 24) | (c.hover() & 0xFFFFFF);
-            s.fillRect(x, y, w, h, overlay);
+        int ground = PanelPalette.fade(c.sectionBg(), enabled ? hoverT : 0f);
+        if (rowPlace != null) {
+            NumenStyle.groupRow(s, x, y, w, h, rowPlace, ground, c.divider());
+        } else if ((ground >>> 24) != 0) {
+            s.fillRect(x, y, w, h, ground);
         }
-        int ty = y + (h - s.lineHeight()) / 2 + 1;
+        int ty = NumenStyle.textTop(y, h);
         s.drawText(rowLabel, x + rowInset, ty, c.textPrimary(), false);
-        boolean revertShown = showsRevert();
-        int valueRight = x + w - rowInset - (revertShown ? REVERT_W + REVERT_GAP : 0);
-        if (revertShown) {
-            String cross = "×";
-            int cx = x + w - rowInset - REVERT_W + (REVERT_W - s.textWidth(cross)) / 2;
-            s.drawText(cross, cx, ty, overRevert(mouseX, mouseY) ? c.textPrimary() : c.textSecondary(), false);
-        }
+        int chevronX = x + w - rowInset - CHEVRON;
+        s.drawIcon(open ? "chevron-up" : "down", chevronX, y + (h - CHEVRON) / 2f, CHEVRON, c.textMuted());
+        int valueRight = chevronX - 4;
         int room = valueRight - (x + rowInset) - s.textWidth(rowLabel) - 8;
         boolean none = items.isEmpty() && emptyText != null;
-        String value = com.dwinovo.numen.api.client.ui.TextClip.fit(s, none ? emptyText : selectedItem(), Math.max(0, room));
-        int color = none ? c.warning()
-                : !enabled ? c.textMuted()
-                : changed == null ? c.accent()
-                : revertShown ? c.textPrimary() : c.textSecondary();
+        String value = TextClip.fit(s, none ? emptyText : selectedItem(), Math.max(0, room));
+        int color = none ? c.warning() : enabled ? c.textSecondary() : c.textMuted();
         s.drawText(value, valueRight - s.textWidth(value), ty, color, false);
     }
 
     @Override
     public boolean mouseClicked(double mx, double my, int button) {
         if (button != 0 || !contains(mx, my) || !enabled) return false;
-        if (overRevert(mx, my)) {
-            revert.run();
-            return true;
-        }
-        line.press(mx);
         if (items.isEmpty()) {
             if (onEmpty == null) return false;
             onEmpty.run();
@@ -273,19 +245,21 @@ public final class Dropdown extends Widget implements UiRoot.Overlay {
         int pw = p.w();
         int shownH = Math.max(1, Math.round(p.h() * reveal));
         s.pushScissor(px, p.up() ? p.y() + p.h() - shownH : p.y(), pw, shownH);
-        s.fillRect(px, py, pw, rows * rowHCached, c.panelBg());
+        NumenStyle.surface(s, px, py, pw, rows * rowHCached, c.panelBg(), c.divider());
         for (int r = 0; r < rows; r++) {
             int idx = popupScroll + r;
             if (idx >= items.size()) break;
             int ry = py + r * rowHCached;
             boolean hov = mouseX >= px && mouseX < px + pw && mouseY >= ry && mouseY < ry + rowHCached;
-            if (idx == selected) s.fillRect(px, ry, pw, rowHCached, c.selected());
-            else if (hov) s.fillRect(px, ry, pw, rowHCached, c.hover());
-            s.drawText(items.get(idx), px + 5, ry + 2, c.textPrimary(), false);
+            if (idx == selected || hov) {   // 选中的那行一层 s2,指针停着的一层 s1(原型的 .pmi),缩在面里一圈
+                s.roundRect(px + 1, ry + 1, pw - 2, rowHCached - 2, NumenStyle.R_BUTTON,
+                        idx == selected ? c.hover() : c.sectionBg(), 0, 0f);
+            }
+            s.drawText(items.get(idx), px + 5, NumenStyle.textTop(ry, rowHCached), idx == selected || hov ? c.textPrimary() : c.textSecondary(), false);
             if (idx < details.size()) {
                 int room = pw - NumenStyle.SCROLLBAR_W - 5 - (5 + s.textWidth(items.get(idx)) + 8);
                 String d = com.dwinovo.numen.api.client.ui.TextClip.fit(s, details.get(idx), Math.max(0, room));
-                s.drawText(d, px + pw - NumenStyle.SCROLLBAR_W - 5 - s.textWidth(d), ry + 2, c.textSecondary(), false);
+                s.drawText(d, px + pw - NumenStyle.SCROLLBAR_W - 5 - s.textWidth(d), NumenStyle.textTop(ry, rowHCached), c.textSecondary(), false);
             }
         }
         // 装不下全部条目时画滚动拇指——告诉玩家"下面还有,滚轮翻"。

@@ -3,7 +3,7 @@ package com.dwinovo.numen.api.mixin;
 import com.dwinovo.numen.api.mixin.inject.BoatAccessor;
 import com.dwinovo.numen.api.platform.services.IBoatPhysics;
 
-import net.minecraft.world.entity.vehicle.AbstractBoat;
+import net.minecraft.world.entity.vehicle.Boat;
 
 /**
  * {@link IBoatPhysics} 的模组实现:经 {@link BoatAccessor} 调原版私有的 {@code controlBoat}。
@@ -12,7 +12,7 @@ import net.minecraft.world.entity.vehicle.AbstractBoat;
 public final class BoatPhysicsImpl implements IBoatPhysics {
 
     @Override
-    public void paddle(AbstractBoat boat) {
+    public void paddle(Boat boat) {
         ((BoatAccessor) boat).numen$controlBoat();
     }
 }

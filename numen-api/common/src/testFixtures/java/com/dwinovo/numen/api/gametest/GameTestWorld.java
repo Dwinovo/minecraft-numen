@@ -22,11 +22,6 @@ public final class GameTestWorld {
         rule.set(value, level.getServer());
     }
 
-    /** 把 {@code level} 的一条数值式游戏规则定成 {@code value}。 */
-    public static void setRule(ServerLevel level, GameRules.IntegerValue rule, int value) {
-        rule.set(value, level.getServer());
-    }
-
     /** 一个收下指令说的每一句话的发令来源:成功的、失败的都收,不知会管理员。 */
     public static CommandSource hearing(Consumer<Component> heard) {
         return new CommandSource() {

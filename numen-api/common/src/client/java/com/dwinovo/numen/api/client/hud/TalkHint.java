@@ -39,12 +39,6 @@ public final class TalkHint {
         if (mc.screen != null || mc.options.hideGui) {
             return;
         }
-        // 快捷语音的实时状态(录音中/没听清等提示)优先于按键提示
-        String voiceLine = com.dwinovo.numen.api.client.chat.QuickVoice.hudLine();
-        if (voiceLine != null) {
-            draw(g, mc, voiceLine, 0xFFFFC862);
-            return;
-        }
         if (flashText != null && System.currentTimeMillis() < flashUntilMs) {
             draw(g, mc, flashText, 0xFFFFE9B0);
             return;

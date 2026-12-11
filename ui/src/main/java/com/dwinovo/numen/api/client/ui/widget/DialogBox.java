@@ -8,7 +8,7 @@ import com.dwinovo.numen.api.client.ui.NumenTheme;
 import java.util.function.ToIntFunction;
 
 /**
- * 对话框的外壳:暗幕 + 方角卡,以及它的出现与消失。确认卡({@link ConfirmDialog})和面板里召唤、编辑、
+ * 对话框的外壳:暗幕 + 一张不透明的卡(面板色、一圈发丝线,见 {@link NumenStyle#surface}),以及它的出现与消失。确认卡({@link ConfirmDialog})和面板里召唤、编辑、
  * 改名、邀请那几张卡都画这一个,暗幕与卡的样子、动效、卡宽、边距、按钮行只在这里定。
  *
  * <p>动效照 Telegram 的 box(lib_ui {@code layer_widget.cpp} 的 BackgroundWidget):暗幕和卡同一段
@@ -38,7 +38,7 @@ public final class DialogBox {
     public static final int TEXT_TOP = 7;
     public static final int TEXT_BOTTOM = 4;
     /**
-     * 按钮行(buttonPadding 6/10/10/10、buttonHeight 34):纯字钮靠右下,钮宽 = 字宽 + 30。
+     * 按钮行(buttonPadding 6/10/10/10、buttonHeight 34):钮靠右下,钮宽 = 字宽 + 两侧留白。
      * 钮高取控件高:设置页的表单卡把收尾行排成控件高(见 {@link NumenStyle#footerTop}),同一种钮不该两种高。
      */
     public static final int BUTTON_H = NumenStyle.CONTROL_H;
@@ -47,7 +47,7 @@ public final class DialogBox {
     public static final int BUTTON_BOTTOM = 5;
     public static final int FOOTER_H = 5 + BUTTON_H + BUTTON_BOTTOM;
 
-    /** 纯字钮的宽:字宽 + 两侧留白。 */
+    /** 钮的宽:字宽 + 两侧留白。 */
     public static int buttonW(int textW) {
         return textW + 21;
     }
@@ -58,7 +58,7 @@ public final class DialogBox {
     }
 
     /**
-     * 对话框底部那一排纯字钮({@link Button.Style#LINK} / {@link Button.Style#LINK_DANGER})的摆法,
+     * 对话框底部那一排钮的摆法(取消是普通钮,主按钮是强调色或危险色的),
      * 模态卡、确认卡、设置页的表单卡都走这里:从右缘 {@code right} 往左摆,第一个在最右(主按钮),
      * 钮宽按字宽,钮与钮隔 {@link #BUTTON_GAP},顶边 {@code top}。
      */
@@ -125,7 +125,7 @@ public final class DialogBox {
                       int cardX, int cardY, int cardW, int cardH) {
         s.fillRect(dimX, dimY, dimW, dimH, fade(SCRIM, scrim()));
         float a = card();
-        NumenStyle.box(s, cardX, cardY, cardW, cardH, fade(c.inputBg(), a), fade(c.inputBorder(), a));
+        NumenStyle.surface(s, cardX, cardY, cardW, cardH, fade(c.panelBg(), a), fade(c.divider(), a));
     }
 
     /** 把 {@code a} 乘进颜色的不透明度。 */

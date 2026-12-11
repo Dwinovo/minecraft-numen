@@ -33,7 +33,7 @@ class LuaEngineTest {
 
             -- Plan a walk to a place, then walk it.
             function M.to(place, opts)
-              return numen.move.go(numen.route.plan({to = place}))
+              return minecraft.move.go(numen.route.plan({to = place}))
             end
 
             local function helper() end
@@ -43,7 +43,7 @@ class LuaEngineTest {
 
     /** 模块来源:一张名字到正文的表,每次问都读它此刻的样子。 */
     private static final Map<String, String> MODULES = new java.util.concurrent.ConcurrentHashMap<>(Map.of(
-            "numen.move", WALK, "my.greet", "-- Greetings.\nlocal M = {}\nfunction M.hi() return 'hi' end\nreturn M"));
+            "minecraft.move", WALK, "my.greet", "-- Greetings.\nlocal M = {}\nfunction M.hi() return 'hi' end\nreturn M"));
 
     /** 一个测试用的函数:按顺序的对象不限,{@code options} 是选项表里能写的名字,返回 {@code returns}。 */
     private static ScriptCatalog.Function fn(com.dwinovo.numen.script.ScriptType returns, String... options) {
@@ -55,10 +55,10 @@ class LuaEngineTest {
             new com.dwinovo.numen.script.ScriptType.Simple("table");
 
     private static final ScriptCatalog CATALOG = new ScriptCatalog(Map.of(
-            "numen.work", Map.of("dig", fn(ANY, "count"), "collect", fn(ANY)),
-            "numen.move", Map.of("go", fn(ANY)),
+            "minecraft.work", Map.of("dig", fn(ANY, "count"), "collect", fn(ANY)),
+            "minecraft.move", Map.of("go", fn(ANY)),
             "numen.route", Map.of("plan", fn(ANY, "arrive", "range")),
-            "numen.scan", Map.of("blocks", fn(ANY), "sight", fn(com.dwinovo.numen.script.ScriptType.BOOLEAN))),
+            "minecraft.scan", Map.of("blocks", fn(ANY), "sight", fn(com.dwinovo.numen.script.ScriptType.BOOLEAN))),
             new ScriptCatalog.ModuleSource() {
                 @Override
                 public String code(String name) {
@@ -103,12 +103,12 @@ class LuaEngineTest {
     @Test
     void aCallIsHandedOverWhereItIsMadeAndTheScriptGoesOnWithItsResult() {
         ScriptRun run = run("""
-                local r = numen.work.dig("ores/g3")
+                local r = minecraft.work.dig("ores/g3")
                 print("dug: " .. r.dug)
                 numen.route.plan({x = 120, y = 64, z = -35}, {arrive = "dig", range = 2})
                 """);
         ScriptRun.Call first = assertInstanceOf(ScriptRun.Call.class, run.start());
-        assertEquals("numen.work.dig", first.function());
+        assertEquals("minecraft.work.dig", first.function());
         assertEquals(1, first.line());
         assertEquals(List.of("ores/g3"), first.args());
         assertTrue(first.options().isEmpty());
@@ -127,28 +127,27 @@ class LuaEngineTest {
     void aModuleFunctionCallsTheApiFromTheScriptsOwnLine() {
         ScriptRun run = run("""
                 local x = 1
-                local r = numen.move.to("home")
+                local r = minecraft.move.to("home")
                 return {walked = r}
                 """);
         ScriptRun.Call plan = assertInstanceOf(ScriptRun.Call.class, run.start());
         assertEquals("numen.route.plan", plan.function());
         assertEquals(2, plan.line(), "模块函数里的调用记在脚本里调它的那一行");
         ScriptRun.Call go = assertInstanceOf(ScriptRun.Call.class, run.resume(ok()));
-        assertEquals("numen.move.go", go.function());
+        assertEquals("minecraft.move.go", go.function());
         assertEquals(2, go.line());
         ScriptRun.Done done = assertInstanceOf(ScriptRun.Done.class, run.resume(table("route", new JsonPrimitive("home"))));
         assertTrue(done.ok());
         assertEquals(Map.of("walked", Map.of("route", "home")), done.value(), "跑完交出 return 的值");
-        assertEquals(List.of("numen.move"), run.modules(), "用到的模块,记战绩用");
     }
 
     @Test
     void theFunctionsAModuleDefinesComeWithTheCommentsAboveThem() {
-        List<com.dwinovo.numen.script.ScriptEngine.Defined> defined = LUA.functions("numen.move", WALK);
+        List<com.dwinovo.numen.script.ScriptEngine.Defined> defined = LUA.functions("minecraft.move", WALK);
         assertEquals(List.of(
-                new com.dwinovo.numen.script.ScriptEngine.Defined("numen.move.to", List.of("place", "opts"),
+                new com.dwinovo.numen.script.ScriptEngine.Defined("minecraft.move.to", List.of("place", "opts"),
                         List.of("-- Plan a walk to a place, then walk it.")),
-                new com.dwinovo.numen.script.ScriptEngine.Defined("numen.move.sweep", List.of("a", "b"), List.of())),
+                new com.dwinovo.numen.script.ScriptEngine.Defined("minecraft.move.sweep", List.of("a", "b"), List.of())),
                 defined);
         assertEquals("Plan a walk to a place, then walk it.", LUA.summaryOf(defined.get(0)));
     }
@@ -156,35 +155,35 @@ class LuaEngineTest {
     @Test
     void readingWithoutRunningListsTheCallsAndTheirArguments() {
         List<ScriptRun.Call> calls = LUA.calls("example", """
-                numen.work.dig("ores", {count = 2})
-                numen.move.to({x = 1, y = 2, z = 3}, {arrive = "use"})
+                minecraft.work.dig("ores", {count = 2})
+                minecraft.move.to({x = 1, y = 2, z = 3}, {arrive = "use"})
                 """, CATALOG).calls();
         assertEquals(2, calls.size());
-        assertEquals("numen.work.dig", calls.get(0).function());
+        assertEquals("minecraft.work.dig", calls.get(0).function());
         assertEquals(Map.of("count", 2L), calls.get(0).options());
-        assertEquals("numen.move", calls.get(1).group(), "模块函数记成它自己的那一次调用,不进它的正文");
+        assertEquals("minecraft.move", calls.get(1).group(), "模块函数记成它自己的那一次调用,不进它的正文");
         assertEquals("to", calls.get(1).name());
         assertEquals(List.of(Map.of("x", 1L, "y", 2L, "z", 3L)), calls.get(1).args());
-        assertThrows(IllegalArgumentException.class, () -> LUA.calls("example", "numen.work.dig(", CATALOG),
+        assertThrows(IllegalArgumentException.class, () -> LUA.calls("example", "minecraft.work.dig(", CATALOG),
                 "语法错读不通");
         com.dwinovo.numen.script.ScriptEngine.Reading stopped = LUA.calls("example", """
-                numen.work.dig("ores")
-                for _, c in ipairs(numen.scan.blocks("iron_ore")) do numen.work.dig(c.blocks) end
+                minecraft.work.dig("ores")
+                for _, c in ipairs(minecraft.scan.blocks("iron_ore")) do minecraft.work.dig(c.blocks) end
                 """, CATALOG);
         assertEquals(2, stopped.calls().size(), "停下之前调到的照记");
         assertTrue(stopped.error() != null, "拿返回值往下算的写法跑到那儿停下,说出原因");
         assertTrue(LUA.calls("example", "nope.dig()", CATALOG).error() != null);
-        assertNull(LUA.calls("example", "numen.work.collect()", CATALOG).error());
+        assertNull(LUA.calls("example", "minecraft.work.collect()", CATALOG).error());
     }
 
     @Test
     void aSucceedingCallReturnsItsDataAndAFailingOneRaisesAtTheCall() {
         ScriptRun run = run("""
-                local r = numen.work.collect()
+                local r = minecraft.work.collect()
                 print(r.picked, r.kinds[2])
-                local ok, err = pcall(function() numen.work.dig("ores") end)
+                local ok, err = pcall(function() minecraft.work.dig("ores") end)
                 print(ok, err.kind, err.fn, tostring(err))
-                numen.work.dig("ores")
+                minecraft.work.dig("ores")
                 """);
         run.start();
         JsonObject picked = new JsonObject();
@@ -196,10 +195,10 @@ class LuaEngineTest {
         run.resume(value(picked));
         run.resume(failed("out of reach"));
         ScriptRun.Done done = assertInstanceOf(ScriptRun.Done.class, run.resume(failed("out of reach")));
-        assertEquals(List.of("3\tcobblestone", "false\tfailed\tnumen.work.dig\tnumen.work.dig: failed — out of reach"), printed);
+        assertEquals(List.of("3\tcobblestone", "false\tfailed\tminecraft.work.dig\tminecraft.work.dig: failed — out of reach"), printed);
         assertFalse(done.ok());
         assertEquals(5, done.line());
-        assertEquals("numen.work.dig: failed — out of reach", done.error());
+        assertEquals("minecraft.work.dig: failed — out of reach", done.error());
         assertEquals("failed", done.failure().get("kind"));
     }
 
@@ -210,7 +209,7 @@ class LuaEngineTest {
     @Test
     void aFoldedFieldIsReadButNotListedOrReturned() {
         ScriptRun run = run("""
-                local r = numen.work.collect()
+                local r = minecraft.work.collect()
                 local n = 0
                 for k in pairs(r) do n = n + 1 end
                 print(#r.path, r.path[1].move, n)
@@ -236,7 +235,7 @@ class LuaEngineTest {
     @Test
     void aFailureCarriesItsKindHintAndData() {
         ScriptRun run = run("""
-                local ok, err = pcall(numen.work.dig, "ores")
+                local ok, err = pcall(minecraft.work.dig, "ores")
                 if err.kind == "out_of_reach" then print(err.hint, err.data.nearest.x) end
                 print(tostring(err))
                 """);
@@ -246,16 +245,16 @@ class LuaEngineTest {
         JsonObject data = new JsonObject();
         data.add("nearest", nearest);
         assertTrue(assertInstanceOf(ScriptRun.Done.class, run.resume(ScriptRun.Result.failed(ScriptRun.failure(
-                "out_of_reach", "too far", "numen.move.to({x = 7, y = 12, z = 3}, {arrive = \"dig\"})", null,
+                "out_of_reach", "too far", "minecraft.move.to({x = 7, y = 12, z = 3}, {arrive = \"dig\"})", null,
                 com.dwinovo.numen.script.JsonValues.toJava(data))))).ok());
-        assertEquals(List.of("numen.move.to({x = 7, y = 12, z = 3}, {arrive = \"dig\"})\t7",
-                "numen.work.dig: out_of_reach — too far\nhint: numen.move.to({x = 7, y = 12, z = 3}, {arrive = \"dig\"})"), printed);
+        assertEquals(List.of("minecraft.move.to({x = 7, y = 12, z = 3}, {arrive = \"dig\"})\t7",
+                "minecraft.work.dig: out_of_reach — too far\nhint: minecraft.move.to({x = 7, y = 12, z = 3}, {arrive = \"dig\"})"), printed);
     }
 
     /** 不返回值的成功是 nil。 */
     @Test
     void aCallWithoutAValueReturnsNil() {
-        ScriptRun run = run("print(numen.work.collect() == nil)");
+        ScriptRun run = run("print(minecraft.work.collect() == nil)");
         run.start();
         assertTrue(assertInstanceOf(ScriptRun.Done.class, run.resume(ok())).ok());
         assertEquals(List.of("true"), printed);
@@ -320,7 +319,7 @@ class LuaEngineTest {
                 function M.pos(x) return setmetatable({x = x}, M.Pos) end
                 return M
                 """;
-        ScriptCatalog catalog = new ScriptCatalog(Map.of("numen.work", Map.of("where", new ScriptCatalog.Function(
+        ScriptCatalog catalog = new ScriptCatalog(Map.of("minecraft.work", Map.of("where", new ScriptCatalog.Function(
                 Integer.MAX_VALUE, java.util.Set.of(), ScriptCatalog.Kind.VALUE,
                 com.dwinovo.numen.script.ScriptType.listOf(pos.type()), List.of(Map.of("x", 0L))))),
                 new ScriptCatalog.ModuleSource() {
@@ -334,7 +333,7 @@ class LuaEngineTest {
                         return List.of("geo.shape");
                     }
                 }, Map.of("Pos", pos));
-        ScriptRun run = LUA.start("t", "local p = numen.work.where()[2]\nprint(p:twice())", catalog, printed::add);
+        ScriptRun run = LUA.start("t", "local p = minecraft.work.where()[2]\nprint(p:twice())", catalog, printed::add);
         run.start();
         JsonArray found = new JsonArray();
         JsonObject one = new JsonObject();
@@ -345,7 +344,7 @@ class LuaEngineTest {
         found.add(two);
         assertTrue(assertInstanceOf(ScriptRun.Done.class, run.resume(value(found))).ok());
         assertEquals(List.of("10"), printed);
-        assertNull(LUA.calls("example", "print(numen.work.where()[1]:twice())", catalog).error(),
+        assertNull(LUA.calls("example", "print(minecraft.work.where()[1]:twice())", catalog).error(),
                 "只读不跑时,样子也带着方法");
         String declared = LUA.classText(pos, LUA.methods("Pos", shape));
         assertTrue(declared.contains("\n---@field twice fun(self: Pos): number Twice its x."), declared);
@@ -394,7 +393,7 @@ class LuaEngineTest {
         assertEquals("bad_argument", extra.failure().get("kind"));
         assertEquals("my.args.one", extra.failure().get("fn"));
         assertEquals("takes 1 argument(s), got 2\nusage: my.args.one(a)", extra.failure().get("message"));
-        assertEquals("print(numen.api.help(\"my.args.one\"))", extra.failure().get("hint"));
+        assertEquals("ApiSearch with query \"select:my.args.one\"", extra.failure().get("hint"));
         assertEquals("takes no arguments, got 1\nusage: my.args.none()",
                 go.apply("my.args.none(1)").failure().get("message"));
         assertFalse(go.apply("my.args.two(1, 2, nil)").ok(), "显式给的 nil 也算一个");
@@ -405,11 +404,217 @@ class LuaEngineTest {
         assertEquals("takes 1 argument(s), got 2\nusage: my.args.Pos:add(k)", method.failure().get("message"));
     }
 
+    /** 一个模块 {@code my.kind} 带着注解,目录里有 Pos、Block 两个类和一个一串值的类 Cells。 */
+    private static final String ANNOTATED = """
+            local M = {}
+            M.Pos = {}
+            M.Pos.__index = M.Pos
+            ---@param furnace Pos|Block
+            ---@param item string
+            ---@param count? integer
+            ---@param opts? {fuel?: string, patience?: number}
+            function M.smelt(furnace, item, count, opts) print("ran smelt") return item end
+            ---@param v string|number
+            function M.either(v) print("ran either") return v end
+            ---@param flag boolean?
+            function M.maybe(flag) print("ran maybe") return flag end
+            ---@param cells Cells
+            ---@param mode "a"|"b"
+            ---@param by table<string, string>
+            function M.shaped(cells, mode, by) print("ran shaped") return mode end
+            ---@param k integer
+            function M.Pos:add(k) print("ran add") return k end
+            function M.new() return setmetatable({}, M.Pos) end
+            ---@param a string
+            ---@param ... any
+            function M.rest(a, ...) print("ran rest") return a end
+            ---@param a any
+            ---@param f fun(): boolean
+            function M.loose(a, f, g) print("ran loose") return a end
+            ---@param a string
+            ---@param typo integer
+            function M.named(a, b) print("ran named") return a end
+            return M
+            """;
+
+    private ScriptCatalog annotated() {
+        com.dwinovo.numen.script.ScriptType.Class pos = new com.dwinovo.numen.script.ScriptType.Class("Pos", "A position.",
+                null, List.of(), null, "my.kind");
+        com.dwinovo.numen.script.ScriptType.Class block = new com.dwinovo.numen.script.ScriptType.Class("Block", "A block.",
+                null, List.of());
+        com.dwinovo.numen.script.ScriptType.Class cells = com.dwinovo.numen.script.ScriptType.Class.listOf("Cells", null,
+                new com.dwinovo.numen.script.ScriptType.Named("Pos"));
+        return new ScriptCatalog(Map.of(), new ScriptCatalog.ModuleSource() {
+            @Override
+            public String code(String name) {
+                return name.equals("my.kind") ? ANNOTATED : null;
+            }
+
+            @Override
+            public List<String> names() {
+                return List.of("my.kind");
+            }
+        }, Map.of("Pos", pos, "Block", block, "Cells", cells));
+    }
+
+    private ScriptRun.Done call(String code) {
+        return assertInstanceOf(ScriptRun.Done.class, LUA.start("t", code, annotated(), printed::add).start());
+    }
+
+    /**
+     * 一个实参的种类和类型注解对不上,当场 bad_argument,说是第几个形参、注解里写的类型、给的是什么,后面一行 usage;函数体没有开始跑。
+     */
+    @Test
+    void anArgumentOfTheWrongKindIsBadArgumentNamingTheParameter() {
+        ScriptRun.Done wrong = call("my.kind.smelt(\"minecraft:raw_iron\", {fuel = \"minecraft:coal\"})");
+        assertFalse(wrong.ok());
+        assertEquals("bad_argument", wrong.failure().get("kind"));
+        assertEquals("my.kind.smelt", wrong.failure().get("fn"));
+        assertEquals("bad argument #1 'furnace' (Pos|Block expected, got string)\n"
+                + "usage: my.kind.smelt(furnace, item, count, opts)", wrong.failure().get("message"));
+        assertEquals("ApiSearch with query \"select:my.kind.smelt\"", wrong.failure().get("hint"));
+        assertTrue(printed.isEmpty(), "the body never started");
+
+        assertEquals("bad argument #3 'count' (integer expected, got string)\n"
+                + "usage: my.kind.smelt(furnace, item, count, opts)",
+                call("my.kind.smelt({}, 'a', 'x')").failure().get("message"));
+        assertEquals("bad argument #4 'opts' ({fuel?: string, patience?: number} expected, got number)\n"
+                + "usage: my.kind.smelt(furnace, item, count, opts)",
+                call("my.kind.smelt({}, 'a', 1, 2)").failure().get("message"));
+        assertEquals("bad argument #2 'mode' (\"a\"|\"b\" expected, got number)\nusage: my.kind.shaped(cells, mode, by)",
+                call("my.kind.shaped({}, 5, {})").failure().get("message"));
+        assertTrue(printed.isEmpty());
+    }
+
+    @Test
+    void aRequiredParameterMissingOrNilIsWrongAnOptionalOneIsNot() {
+        assertEquals("bad argument #2 'item' (string expected, got nil)\nusage: my.kind.smelt(furnace, item, count, opts)",
+                call("my.kind.smelt({})").failure().get("message"));
+        assertEquals("bad argument #1 'furnace' (Pos|Block expected, got nil)\n"
+                + "usage: my.kind.smelt(furnace, item, count, opts)", call("my.kind.smelt(nil, 'a')").failure()
+                .get("message"));
+        assertTrue(call("my.kind.smelt({}, 'a')").ok(), "optional ones left out");
+        assertTrue(call("my.kind.smelt({}, 'a', nil, nil)").ok(), "optional ones given nil");
+        assertTrue(call("my.kind.maybe()").ok(), "a trailing ? on the type is nil as well");
+        assertTrue(call("my.kind.maybe(true)").ok());
+        assertEquals("bad argument #1 'flag' (boolean? expected, got string)\nusage: my.kind.maybe(flag)",
+                call("my.kind.maybe('x')").failure().get("message"));
+    }
+
+    @Test
+    void aUnionTakesEachOfItsOptionsAndAClassTakesATable() {
+        assertTrue(call("my.kind.either('a')").ok());
+        assertTrue(call("my.kind.either(2)").ok());
+        assertEquals("bad argument #1 'v' (string|number expected, got boolean)\nusage: my.kind.either(v)",
+                call("my.kind.either(true)").failure().get("message"));
+        assertTrue(call("my.kind.smelt({x = 1}, 'a')").ok(), "a Pos is a table");
+        assertTrue(call("my.kind.smelt(my.kind.new(), 'a')").ok(), "so is a value with methods");
+        assertTrue(call("my.kind.shaped({{x = 1}, {x = 2}}, 'a', {k = 'v'})").ok(), "Cells is a list, a table to Lua");
+    }
+
+    @Test
+    void aMethodsSelfIsNeitherCheckedNorCounted() {
+        assertTrue(call("local p = my.kind.new() return p:add(7)").ok());
+        assertTrue(call("local p = my.kind.new() return p.add(p, 7)").ok());
+        ScriptRun.Done wrong = call("local p = my.kind.new() p:add('x')");
+        assertEquals("bad argument #1 'k' (integer expected, got string)\nusage: my.kind.Pos:add(k)",
+                wrong.failure().get("message"));
+        assertEquals("takes 1 argument(s), got 2\nusage: my.kind.Pos:add(k)",
+                call("local p = my.kind.new() p:add(7, 8)").failure().get("message"));
+    }
+
+    @Test
+    void aFunctionWithDotsStillChecksItsLeadingParametersButNotTheCount() {
+        assertTrue(call("my.kind.rest('a', 1, 2, 3)").ok());
+        assertEquals("bad argument #1 'a' (string expected, got number)\nusage: my.kind.rest(a, ...)",
+                call("my.kind.rest(1, 2)").failure().get("message"));
+    }
+
+    @Test
+    void aParameterWithoutAnAnnotationOrWithAnUnreadableTypeIsNotChecked() {
+        assertTrue(call("my.kind.loose(1, 2, 3)").ok(), "any, fun(): boolean and no annotation at all");
+        assertTrue(call("my.kind.loose()").ok(), "a missing argument is fine where nothing is checked");
+        assertTrue(call("my.kind.named('a', 5)").ok(), "an annotation for a name the function does not have is no check");
+        assertEquals("bad argument #1 'a' (string expected, got number)\nusage: my.kind.named(a, b)",
+                call("my.kind.named(1)").failure().get("message"));
+    }
+
+    @Test
+    void tooManyArgumentsKeepTheirMessageOnAnAnnotatedFunction() {
+        assertEquals("takes 1 argument(s), got 2\nusage: my.kind.either(v)",
+                call("my.kind.either('a', 'b')").failure().get("message"));
+        assertEquals("takes 4 argument(s), got 5\nusage: my.kind.smelt(furnace, item, count, opts)",
+                call("my.kind.smelt({}, 'a', 1, {}, 1)").failure().get("message"));
+    }
+
+    /** 帮助里写得出的每一种类型都读得回来:{@code declared(typeText(t))} 就是 t。 */
+    @Test
+    void everyTypeTheHelpCanWriteReadsBackAsItself() {
+        com.dwinovo.numen.script.ScriptType.Class pos = new com.dwinovo.numen.script.ScriptType.Class("Pos", null, null,
+                List.of());
+        com.dwinovo.numen.script.ScriptType.Class cells = com.dwinovo.numen.script.ScriptType.Class.listOf("Cells", null,
+                new com.dwinovo.numen.script.ScriptType.Named("Pos"));
+        ScriptCatalog catalog = new ScriptCatalog(Map.of(), ScriptCatalog.ModuleSource.NONE,
+                Map.of("Pos", pos, "Cells", cells));
+        com.dwinovo.numen.script.ScriptType.Named posType = new com.dwinovo.numen.script.ScriptType.Named("Pos");
+        com.dwinovo.numen.script.ScriptType.Named cellsType = new com.dwinovo.numen.script.ScriptType.Named("Cells");
+        List<com.dwinovo.numen.script.ScriptType> types = List.of(
+                com.dwinovo.numen.script.ScriptType.INTEGER, com.dwinovo.numen.script.ScriptType.NUMBER,
+                com.dwinovo.numen.script.ScriptType.STRING, com.dwinovo.numen.script.ScriptType.BOOLEAN,
+                com.dwinovo.numen.script.ScriptType.NOTHING, new com.dwinovo.numen.script.ScriptType.Simple("table"),
+                posType, cellsType,
+                com.dwinovo.numen.script.ScriptType.listOf(com.dwinovo.numen.script.ScriptType.STRING),
+                com.dwinovo.numen.script.ScriptType.listOf(com.dwinovo.numen.script.ScriptType.listOf(posType)),
+                com.dwinovo.numen.script.ScriptType.listOf(com.dwinovo.numen.script.ScriptType.union(posType,
+                        com.dwinovo.numen.script.ScriptType.STRING)),
+                com.dwinovo.numen.script.ScriptType.union(com.dwinovo.numen.script.ScriptType.STRING, posType,
+                        com.dwinovo.numen.script.ScriptType.NOTHING),
+                com.dwinovo.numen.script.ScriptType.choice(List.of("a", "b")),
+                com.dwinovo.numen.script.ScriptType.choice(List.of("say \"hi\"", "a|b", "back\\slash", "new\nline")),
+                com.dwinovo.numen.script.ScriptType.union(com.dwinovo.numen.script.ScriptType.NUMBER,
+                        com.dwinovo.numen.script.ScriptType.choice(List.of("x", "y")), posType),
+                com.dwinovo.numen.script.ScriptType.mapOf(com.dwinovo.numen.script.ScriptType.STRING),
+                com.dwinovo.numen.script.ScriptType.mapOf(com.dwinovo.numen.script.ScriptType.listOf(cellsType)),
+                com.dwinovo.numen.script.ScriptType.table(),
+                com.dwinovo.numen.script.ScriptType.table(
+                        com.dwinovo.numen.script.ScriptType.optional("fuel", com.dwinovo.numen.script.ScriptType.STRING, null),
+                        com.dwinovo.numen.script.ScriptType.field("at", com.dwinovo.numen.script.ScriptType.union(posType,
+                                com.dwinovo.numen.script.ScriptType.listOf(posType)), null),
+                        com.dwinovo.numen.script.ScriptType.field("inner", com.dwinovo.numen.script.ScriptType.table(
+                                com.dwinovo.numen.script.ScriptType.optional("n", com.dwinovo.numen.script.ScriptType.NUMBER,
+                                        null)), null),
+                        com.dwinovo.numen.script.ScriptType.field("how", com.dwinovo.numen.script.ScriptType.mapOf(
+                                com.dwinovo.numen.script.ScriptType.INTEGER), null)),
+                com.dwinovo.numen.script.ScriptType.listOf(com.dwinovo.numen.script.ScriptType.table(
+                        com.dwinovo.numen.script.ScriptType.field("name", com.dwinovo.numen.script.ScriptType.STRING, null))));
+        for (com.dwinovo.numen.script.ScriptType type : types) {
+            String text = LUA.typeText(type);
+            assertEquals(type, LuaEngine.declared(text, catalog), text);
+        }
+    }
+
+    @Test
+    void aTypeTheReaderDoesNotKnowIsNull() {
+        ScriptCatalog catalog = annotated();
+        assertEquals(com.dwinovo.numen.script.ScriptType.union(com.dwinovo.numen.script.ScriptType.STRING,
+                com.dwinovo.numen.script.ScriptType.NOTHING), LuaEngine.declared("string?", catalog),
+                "a trailing ? is or nil");
+        assertEquals(com.dwinovo.numen.script.ScriptType.union(com.dwinovo.numen.script.ScriptType.listOf(
+                        new com.dwinovo.numen.script.ScriptType.Named("Pos")), com.dwinovo.numen.script.ScriptType.NOTHING),
+                LuaEngine.declared("Pos[]?", catalog));
+        assertNull(LuaEngine.declared("fun(): boolean", catalog));
+        assertNull(LuaEngine.declared("any", catalog));
+        assertNull(LuaEngine.declared("Unknown", catalog));
+        assertNull(LuaEngine.declared("string|fun()", catalog), "one option it cannot read: the whole union is unreadable");
+        assertNull(LuaEngine.declared("{a: any}", catalog));
+        assertNull(LuaEngine.declared("table<integer, string>", catalog));
+    }
+
     @Test
     void aDeclaredValueIsWhatTheCallReturns() {
         ScriptRun run = run("""
-                for _, c in ipairs(numen.scan.blocks("iron_ore")) do print(c) end
-                while numen.scan.sight("ores") do numen.work.dig("ores") end
+                for _, c in ipairs(minecraft.scan.blocks("iron_ore")) do print(c) end
+                while minecraft.scan.sight("ores") do minecraft.work.dig("ores") end
                 print("done")
                 """);
         run.start();
@@ -426,22 +631,22 @@ class LuaEngineTest {
 
     @Test
     void aFailedValueQueryRaises() {
-        ScriptRun run = run("numen.scan.sight('nope')");
+        ScriptRun run = run("minecraft.scan.sight('nope')");
         run.start();
         ScriptRun.Done done = assertInstanceOf(ScriptRun.Done.class, run.resume(ScriptRun.Result.failed(
-                ScriptRun.failure("not_found", "there is nothing named nope", "numen.scan.entities()", null, null))));
+                ScriptRun.failure("not_found", "there is nothing named nope", "minecraft.scan.entities()", null, null))));
         assertFalse(done.ok());
-        assertEquals("numen.scan.sight: not_found — there is nothing named nope\nhint: numen.scan.entities()",
+        assertEquals("minecraft.scan.sight: not_found — there is nothing named nope\nhint: minecraft.scan.entities()",
                 done.error());
     }
 
     @Test
     void aRefusedCallFailsAtTheCallWithoutRunning() {
-        ScriptRun run = run("local ok, err = pcall(function() numen.work.dig(1, 2) end)\nprint(err.kind, tostring(err))");
+        ScriptRun run = run("local ok, err = pcall(function() minecraft.work.dig(1, 2) end)\nprint(err.kind, tostring(err))");
         run.start();
         assertTrue(assertInstanceOf(ScriptRun.Done.class, run.refuse(new com.dwinovo.numen.script.ApiError(
                 com.dwinovo.numen.script.ErrorKind.BAD_ARGUMENT, "takes 1 object, got 2", null))).ok());
-        assertEquals(List.of("bad_argument\tnumen.work.dig: bad_argument — takes 1 object, got 2"), printed);
+        assertEquals(List.of("bad_argument\tminecraft.work.dig: bad_argument — takes 1 object, got 2"), printed);
     }
 
     @Test
@@ -449,15 +654,15 @@ class LuaEngineTest {
         assertEquals("goto_", LUA.functionName("goto"));
         assertEquals("string_", LUA.functionName("string"));
         assertEquals("dig", LUA.functionName("dig"));
-        assertEquals("numen.move.goto_", LUA.function("numen.move", "goto"));
-        assertEquals("numen.move.go", LUA.function("numen.move", "go"));
-        assertTrue(LUA.check("t", "numen.move.goto(1)") != null, "goto 是保留字,原名写不出来");
-        assertNull(LUA.check("t", "numen.move.goto_(1)"));
+        assertEquals("minecraft.move.goto_", LUA.function("minecraft.move", "goto"));
+        assertEquals("minecraft.move.go", LUA.function("minecraft.move", "go"));
+        assertTrue(LUA.check("t", "minecraft.move.goto(1)") != null, "goto 是保留字,原名写不出来");
+        assertNull(LUA.check("t", "minecraft.move.goto_(1)"));
     }
 
     @Test
     void optionsGoLast() {
-        ScriptRun run = run("local where = \"ores\"\nnumen.work.dig(where, {count = 4})");
+        ScriptRun run = run("local where = \"ores\"\nminecraft.work.dig(where, {count = 4})");
         ScriptRun.Call call = assertInstanceOf(ScriptRun.Call.class, run.start());
         assertEquals(List.of("ores"), call.args());
         assertEquals(Map.of("count", 4L), call.options());
@@ -466,7 +671,7 @@ class LuaEngineTest {
 
     @Test
     void closingAScriptThatWaitsForAResultLetsItsThreadGo() throws InterruptedException {
-        ScriptRun run = run("numen.work.dig('ores')\nprint('never')");
+        ScriptRun run = run("minecraft.work.dig('ores')\nprint('never')");
         assertInstanceOf(ScriptRun.Call.class, run.start());
         run.close();
         Thread.sleep(100);
@@ -476,7 +681,7 @@ class LuaEngineTest {
     @Test
     void theSummaryIsTheFirstCommentLine() {
         assertEquals("Dig out an area.", LUA.summary("\n-- Dig out an area.\n-- usage: mine <area>\nwork.dig(...)"));
-        assertNull(LUA.summary("numen.work.dig('x')\n-- late comment"));
+        assertNull(LUA.summary("minecraft.work.dig('x')\n-- late comment"));
     }
 
     @Test
@@ -492,15 +697,15 @@ class LuaEngineTest {
     @Test
     void anApiFunctionCannotBeRedefinedButAGroupTakesNewNames() {
         ScriptRun.Done done = assertInstanceOf(ScriptRun.Done.class, run("""
-                function numen.move.mine() return 1 end
-                function numen.move.go() end
+                function minecraft.move.mine() return 1 end
+                function minecraft.move.go() end
                 """).start());
         assertFalse(done.ok());
         assertEquals(2, done.line());
         assertEquals("runtime", done.failure().get("kind"));
-        assertTrue(done.error().startsWith("runtime — numen.move.go is an API function"), done.error());
-        ScriptRun.Done shadowed = assertInstanceOf(ScriptRun.Done.class, run("numen.move = {}").start());
-        assertTrue(shadowed.error().contains("numen.move is built into the API"), shadowed.error());
+        assertTrue(done.error().startsWith("runtime — minecraft.move.go is an API function"), done.error());
+        ScriptRun.Done shadowed = assertInstanceOf(ScriptRun.Done.class, run("minecraft.move = {}").start());
+        assertTrue(shadowed.error().contains("minecraft.move is built into the API"), shadowed.error());
     }
 
     /** 模块按名字直接用,用到才装;没有 require;写错的名字说有哪些模块。 */
@@ -510,7 +715,7 @@ class LuaEngineTest {
         assertEquals(List.of("hi"), printed);
         ScriptRun.Done required = assertInstanceOf(ScriptRun.Done.class, run("local g = require('greet')").start());
         assertEquals("no_function", required.failure().get("kind"));
-        assertEquals("modules are used by name: `numen.work.collect()`, `my.lumber.chop(...)`",
+        assertEquals("modules are used by name, like a group: plugin.group.verb()",
                 required.failure().get("hint"));
         ScriptRun.Done typo = assertInstanceOf(ScriptRun.Done.class, run("my.grete.hi()").start());
         assertEquals("no_function", typo.failure().get("kind"));
@@ -518,7 +723,7 @@ class LuaEngineTest {
                 typo.error());
         ScriptRun.Done space = assertInstanceOf(ScriptRun.Done.class, run("mine.greet.hi()").start());
         assertTrue(space.error().contains("there is no global, namespace or module named mine")
-                && space.error().contains("my.greet, numen.move"), space.error());
+                && space.error().contains("minecraft.move, my.greet"), space.error());
     }
 
     /** 改了正文,下一次运行就是新的。 */
@@ -553,16 +758,16 @@ class LuaEngineTest {
     /** 存之前读一遍:读不通、不返回表、给第 ① 层赋值都说出来;好的是 null。名字的规矩只在一处。 */
     @Test
     void aModuleIsCheckedBeforeItIsKept() {
-        assertNull(LUA.checkModule("numen.move", WALK, CATALOG));
-        assertNull(LUA.checkModule("my.lumber", "local M = {}\nfunction M.chop() numen.work.dig('x') end\nreturn M", CATALOG));
+        assertNull(LUA.checkModule("minecraft.move", WALK, CATALOG));
+        assertNull(LUA.checkModule("my.lumber", "local M = {}\nfunction M.chop() minecraft.work.dig('x') end\nreturn M", CATALOG));
         assertTrue(LUA.checkModule("my.lumber", "local M = {", CATALOG) != null);
         assertTrue(LUA.checkModule("my.lumber", "local x = 1", CATALOG).contains("not a table"));
-        String redefines = LUA.checkModule("numen.move", "local M = {}\nfunction M.go() end\nreturn M", CATALOG);
-        assertTrue(redefines.contains("numen.move.go is an API function"), redefines);
-        String inside = LUA.checkModule("my.lumber", "function numen.work.dig() end\nreturn {}", CATALOG);
-        assertTrue(inside.contains("numen.work.dig is an API function"), inside);
+        String redefines = LUA.checkModule("minecraft.move", "local M = {}\nfunction M.go() end\nreturn M", CATALOG);
+        assertTrue(redefines.contains("minecraft.move.go is an API function"), redefines);
+        String inside = LUA.checkModule("my.lumber", "function minecraft.work.dig() end\nreturn {}", CATALOG);
+        assertTrue(inside.contains("minecraft.work.dig is an API function"), inside);
         assertNull(LUA.moduleName("my.lumber"));
-        assertNull(LUA.moduleName("numen.move"), "和组同名是给这一组加函数");
+        assertNull(LUA.moduleName("minecraft.move"), "和组同名是给这一组加函数");
         assertNull(LUA.moduleName("my.string"), "组那一段只要写得出来");
         assertTrue(LUA.moduleName("my-mod.x") != null);
         assertTrue(LUA.moduleName("my.end") != null);

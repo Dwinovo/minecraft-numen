@@ -11,9 +11,6 @@ public interface IPlatformHelper {
 
     boolean isDevelopmentEnvironment();
 
-    /** 已加载的全部模组的 id。 */
-    java.util.List<String> modIds();
-
     /** 模组 {@code modId} 的版本号(成品里就是 gradle.properties 的 {@code version});没有这个模组是 {@code null}。 */
     String modVersion(String modId);
 

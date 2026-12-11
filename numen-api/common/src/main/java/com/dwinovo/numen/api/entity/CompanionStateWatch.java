@@ -1,6 +1,6 @@
 package com.dwinovo.numen.api.entity;
 
-import com.dwinovo.numen.api.brain.Presence;
+import com.dwinovo.numen.api.owner.Presence;
 import com.dwinovo.numen.api.network.payload.NumenStatePayload;
 import com.dwinovo.numen.api.network.payload.RequestStatePayload;
 import com.dwinovo.numen.api.network.NumenNetwork;
@@ -11,6 +11,7 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
@@ -35,8 +36,7 @@ import java.util.UUID;
  * 多读四十来次——在一个 50ms 的 tick 预算里看不见。
  *
  * <h2>只认"什么物品、几个"</h2>
- * 耐久、附魔、其它组件一概不进比较。否则她每挥一镐都算变了。模型读的是"我有什么、几个",
- * 要精确到槽位和附魔时才用 {@code gui view}。
+ * 耐久、附魔、其它组件一概不进比较。否则她每挥一镐都算变了。模型读的是"我有什么、几个"。
  *
  * <h2>效果同理:只认"有哪些、几级"</h2>
  * <b>剩余时间不进比较</b> —— 它每 tick 都在减,拿它当变化判据就是每 tick 推一个包。
@@ -95,7 +95,7 @@ public final class CompanionStateWatch {
     }
 
     private void tickOne(NumenPlayer companion, long serverTick) {
-        // 主人不在线、或他没有报到过的客户端(收不到我们的包)就直接走,而且<b>不碰镜像</b>:走一趟把变化吃掉的话,
+        // 她的主人不在线或没有报到过的客户端(收得到我们的包)就直接走,而且<b>不碰镜像</b>:走一趟把变化吃掉的话,
         // 他回来时镜像已经是最新的,再也检测不出那段时间发生过什么,她的背包就一直是他离线前那份。
         ServerPlayer owner = companion.resolveOwnerPlayer();
         if (owner == null || !Presence.hasClient(owner.getUUID())) {
@@ -123,13 +123,13 @@ public final class CompanionStateWatch {
         // 一次推送一行。链路是"服务端推 → 客户端缓存 → 渲染进请求",出问题时得能一眼看出
         // 断在哪一节;只记开始不记结果的日志已经害过我们一次。
         com.dwinovo.numen.api.Constants.LOG.info(
-                "[numen-state] {} → {} 种物品 / {} 格, 主手 {}, 副手 {}, 效果 {}{}{}{}",
+                "[numen-state] {} → {} item kind(s) / {} slot(s), main hand {}, off hand {}, effects {}{}{}{}",
                 companion.getName().getString(), kinds(payload), usedSlots(payload),
                 slotName(payload.selectedSlot(), payload.items()), name(payload.offhand()),
                 payload.effects().size(),
-                !payload.vehicle().isEmpty() ? ", 骑 " + payload.vehicle() : "",
-                payload.bodyState().isEmpty() ? "" : ", 插件片段 " + payload.bodyState().length() + " 字符",
-                first ? " (首次)" : "");
+                !payload.vehicle().isEmpty() ? ", riding " + payload.vehicle() : "",
+                payload.bodyState().isEmpty() ? "" : ", plugin segment " + payload.bodyState().length() + " chars",
+                first ? " (first)" : "");
     }
 
     /** 一趟遍历:顺便把镜像更新到最新。返回"有没有模型在乎的变化"。 */
@@ -150,8 +150,8 @@ public final class CompanionStateWatch {
             }
         }
         // 换手不动任何格子的内容,但块里的 holding 会变——所以选中槽自成一处状态。
-        if (inv.getSelectedSlot() != lastSelected) {
-            lastSelected = inv.getSelectedSlot();
+        if (inv.selected != lastSelected) {
+            lastSelected = inv.selected;
             changed = true;
         }
         return changed;
@@ -203,11 +203,11 @@ public final class CompanionStateWatch {
     }
 
     private static String slotName(int selected, java.util.List<ItemStack> items) {
-        return selected < 0 || selected >= items.size() ? "空手" : name(items.get(selected));
+        return selected < 0 || selected >= items.size() ? "empty hand" : name(items.get(selected));
     }
 
     private static String name(ItemStack stack) {
-        return stack.isEmpty() ? "空手"
+        return stack.isEmpty() ? "empty hand"
                 : net.minecraft.core.registries.BuiltInRegistries.ITEM
                         .getKey(stack.getItem()).getPath();
     }
