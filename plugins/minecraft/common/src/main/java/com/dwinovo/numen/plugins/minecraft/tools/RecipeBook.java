@@ -103,7 +103,7 @@ public final class RecipeBook {
                     continue;
                 }
                 if (r instanceof CraftingRecipe cr && isCrafting(r)) {
-                    // 1.21.1 没有 PlacementInfo,空输入表的老启发式保留
+                    // 1.21 没有 PlacementInfo,空输入表的老启发式保留
                     if (cr.getIngredients().stream().allMatch(Ingredient::isEmpty)) {
                         continue;
                     }
@@ -144,7 +144,7 @@ public final class RecipeBook {
      * 种只列前几种、记下还有几种)——免得一类料把模型引到某一种具体的东西上。合成缺料时说缺什么用的是同一套叫法。
      */
     static String describeIngredient(Ingredient ing) {
-        List<String> paths = java.util.Arrays.stream(ing.getItems())   // 1.21.1: getItems() -> ItemStack[]
+        List<String> paths = java.util.Arrays.stream(ing.getItems())   // 1.21: getItems() -> ItemStack[]
                 .map(s -> BuiltInRegistries.ITEM.getKey(s.getItem()).getPath())
                 .distinct()
                 .toList();

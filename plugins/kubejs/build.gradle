@@ -1,6 +1,6 @@
 plugins { id 'numen-plugin' }
 
-// 只接 NeoForge:KubeJS 1.21.1 只有 NeoForge 版,编译对着 NeoForge 那份。
+// 只接 NeoForge:KubeJS 1.21 只有 NeoForge 版,编译对着 NeoForge 那份。
 neoForge { version = neoforge_version }
 
 repositories {
