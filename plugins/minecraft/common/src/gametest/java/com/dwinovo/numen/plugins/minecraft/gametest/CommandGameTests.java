@@ -220,12 +220,10 @@ public class CommandGameTests {
         // /kick 只在专用服务器上注册,测试服务器里没有;它做的事就是这一句
         her.connection.disconnect(Component.literal("cheating at cards"));
 
-import com.dwinovo.numen.api.gametest.Checks;
         Checks.assertTrue(helper, NumenPlayer.findByUuid(server, id) == null, "her body is still in the world");
         Checks.assertTrue(helper, GameTestKit.events(her).stream().anyMatch(entry ->
                         entry.type().equals(com.dwinovo.numen.api.agent.inbox.EventTypes.REMOVED)
                                 && entry.text().contains("cheating at cards")),
-import com.dwinovo.numen.api.gametest.Checks;
                 "her seat was not given the removal fact: " + GameTestKit.events(her));
         Checks.assertTrue(helper, registry.find(id) != null && registry.find(id).outside().server(), "the roster does not record it");
         Checks.assertTrue(helper, GameTestKit.said(owner).stream().anyMatch(line ->
@@ -239,7 +237,6 @@ import com.dwinovo.numen.api.gametest.Checks;
                 net.minecraft.world.phys.Vec3.atBottomCenterOf(at));
         Checks.assertTrue(helper, back.getUUID().equals(id) && NumenPlayer.findByUuid(server, id) != null,
                 "the summon did not bring the same companion back");
-import com.dwinovo.numen.api.gametest.Checks;
         Checks.assertTrue(helper, !registry.find(id).outside().isOutside(), "the roster still says she is out");
         CompanionFactory.despawn(server, back);
         registry.remove(id);
@@ -394,7 +391,6 @@ import com.dwinovo.numen.api.gametest.Checks;
         storeOf(owner).edit(companion.getUUID(), new com.dwinovo.numen.permission.Edit.SetTier(Verb.COMMAND,
                 com.dwinovo.numen.permission.Tier.ALLOW));
         companion.getServer().getPlayerList().getOps().add(new ServerOpListEntry(companion.getGameProfile(), 4, false));
-import com.dwinovo.numen.api.gametest.Checks;
         ToolRun borrowed = lua(companion, "minecraft.command.run(\"give @s minecraft:diamond\")");
         String help = said(lua(companion, "minecraft.command.run(\"help\")"));
         Checks.assertTrue(helper, borrowed.refused() && borrowed.outcome().contains("the server does not let you use /give"),
@@ -402,7 +398,6 @@ import com.dwinovo.numen.api.gametest.Checks;
         Checks.assertTrue(helper, !help.contains("/give "), "her help lists /give on her own op level: " + help);
         Checks.assertTrue(helper, companion.getInventory().countItem(Items.DIAMOND) == 0, "got a diamond on her own op");
         grantOp(owner);
-import com.dwinovo.numen.api.gametest.Checks;
         ToolRun online = lua(companion, "minecraft.command.run(\"give @s minecraft:diamond\")");
         Checks.assertTrue(helper, online.done() && online.succeeded(), "an op owner's companion could not give: " + online.outcome());
         leave(owner);
@@ -441,7 +436,6 @@ import com.dwinovo.numen.api.gametest.Checks;
             Checks.assertTrue(helper, said(give).contains("Gave 2 [Diamond] to gametest_mc_op")
                             && "/give @s minecraft:diamond 2".equals(give.field("command")),
                     "the value does not carry the server's echo: " + give.reply());
-import com.dwinovo.numen.api.gametest.Checks;
             Checks.assertTrue(helper, companion.getInventory().countItem(Items.DIAMOND) == 2, "no diamonds in the inventory");
             Checks.assertTrue(helper, !asked[0], "an allowed command still asked the owner");
             Checks.assertTrue(helper, typo.refused()
@@ -474,7 +468,6 @@ import com.dwinovo.numen.api.gametest.Checks;
                 Checks.assertTrue(helper, item.kind() == Verb.COMMAND
                                 && item.name().getString().equals("/" + line) && item.icon() == null,
                         "the card does not show the command: " + item);
-import com.dwinovo.numen.api.gametest.Checks;
                 Checks.assertTrue(helper, new com.dwinovo.numen.permission.Settings.Entry(Verb.COMMAND, "setblock")
                                 .equals(item.remembering()),
                         "remembering would not store the root: " + item.remembering());
@@ -511,7 +504,6 @@ import com.dwinovo.numen.api.gametest.Checks;
         ToolRun run = lua(companion, "minecraft.command.run(\"" + setblock(helper, target) + "\")");
 
         succeedWhen(helper, () -> {
-import com.dwinovo.numen.api.gametest.Checks;
             Checks.assertTrue(helper, run.done(), "setblock has not settled");
             Checks.assertTrue(helper, !run.succeeded() && "denied".equals(run.kind())
                             && run.outcome().contains("setting for command is deny"),
@@ -538,7 +530,6 @@ import com.dwinovo.numen.api.gametest.Checks;
                 .withEntity(helper.makeMockPlayer(GameType.SURVIVAL)).withPermission(4);
 
         Set<String> verbs = usable(numen, player);
-import com.dwinovo.numen.api.gametest.Checks;
         Checks.assertTrue(helper, verbs.containsAll(List.of("player", "settings", "permission", "consent", "drive"))
                         && List.of("task", "api", "command", "move", "work").stream().noneMatch(verbs::contains),
                 "a player's /numen is not the admin verbs, or carries her API: " + verbs);

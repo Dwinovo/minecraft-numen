@@ -1,4 +1,5 @@
 package com.dwinovo.numen.plugins.minecraft.gametest;
+import com.dwinovo.numen.api.gametest.Checks;
 
 import com.dwinovo.numen.plugins.minecraft.task.build.BuildTaskRecord;
 import com.dwinovo.numen.api.entity.CompanionFactory;
@@ -92,7 +93,6 @@ public class ModeGameTests {
         succeedWhen(helper, () -> {
             Checks.assertTrue(helper, companion.blockPosition().distSqr(target) <= 2 * 2,
                     "empty-handed creative companion has not pillared out");
-import com.dwinovo.numen.api.gametest.Checks;
             Checks.assertTrue(helper, com.dwinovo.numen.plugins.minecraft.nav.ThrowawayBlocks.factory().contains(
                             level.getBlockState(helper.absolutePos(new BlockPos(7, 2, 7))).getBlock().asItem()),
                     "the pillar is not the throwaway blocks she conjured: "
@@ -139,7 +139,6 @@ import com.dwinovo.numen.api.gametest.Checks;
             }
             Checks.assertTrue(helper, runs[1].done(), "the survival dig has not finished");
             com.google.gson.JsonObject survival = runs[1].data().getAsJsonObject("returned");
-import com.dwinovo.numen.api.gametest.Checks;
             Checks.assertTrue(helper, survival.get("mode").getAsString().equals("survival")
                             && survival.get("dug").getAsInt() == 1 && survival.get("drops").getAsInt() == 1
                             && level.getBlockState(second).isAir(),

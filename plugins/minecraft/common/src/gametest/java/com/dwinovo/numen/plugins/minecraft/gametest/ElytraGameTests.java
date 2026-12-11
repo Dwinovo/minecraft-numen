@@ -1,4 +1,5 @@
 package com.dwinovo.numen.plugins.minecraft.gametest;
+import com.dwinovo.numen.api.gametest.Checks;
 
 import static com.dwinovo.numen.plugins.minecraft.gametest.GameTestKit.*;
 
@@ -132,7 +133,6 @@ public class ElytraGameTests {
         steps(helper)
                 .thenWaitUntil(() -> Checks.assertTrue(helper, refused.done(), "the call has not come back"))
                 .thenExecute(() -> {
-import com.dwinovo.numen.api.gametest.Checks;
                     Checks.assertTrue(helper, !refused.succeeded() && refused.outcome().contains("column"), "a height alone should be refused as having no column: " + refused.outcome());
                     glide[0] = lua(her, "return minecraft.move.glide({x = " + target.getX() + ", y = 200, z = " + target.getZ() + "})");
                 })
@@ -156,7 +156,6 @@ import com.dwinovo.numen.api.gametest.Checks;
         ToolRun glide = lua(her, "return minecraft.move.glide(" + xyz(helper.absolutePos(new BlockPos(120, 3, MID))) + ")");
 
         succeedWhen(helper, () -> {
-import com.dwinovo.numen.api.gametest.Checks;
             Checks.assertTrue(helper, glide.done(), "the call has not come back");
             Checks.assertTrue(helper, !glide.succeeded() && "no_material".equals(glide.kind()), "should be refused as missing material: " + glide.outcome());
             Checks.assertTrue(helper, glide.outcome().contains("have 4") || glide.outcome().contains("I have 4"), glide.outcome());
@@ -176,7 +175,6 @@ import com.dwinovo.numen.api.gametest.Checks;
         ToolRun glide = lua(her, "return minecraft.move.glide(" + xyz(helper.absolutePos(new BlockPos(120, 3, MID))) + ")");
 
         succeedWhen(helper, () -> {
-import com.dwinovo.numen.api.gametest.Checks;
             Checks.assertTrue(helper, glide.done(), "the call has not come back");
             Checks.assertTrue(helper, !glide.succeeded() && "no_material".equals(glide.kind()), "should be refused as missing material: " + glide.outcome());
             Checks.assertTrue(helper, glide.outcome().contains("elytra") && glide.outcome().contains("minecraft.gear.wear"), glide.outcome());
@@ -193,7 +191,6 @@ import com.dwinovo.numen.api.gametest.Checks;
         ToolRun glide = lua(her, "return minecraft.move.glide(" + xyz(helper.absolutePos(new BlockPos(15, 3, MID))) + ")");
 
         succeedWhen(helper, () -> {
-import com.dwinovo.numen.api.gametest.Checks;
             Checks.assertTrue(helper, glide.done(), "the call has not come back");
             Checks.assertTrue(helper, !glide.succeeded() && glide.outcome().contains("minecraft.move.walk") && glide.outcome().contains("16 blocks"), glide.outcome());
             CompanionFactory.despawn(level.getServer(), her);

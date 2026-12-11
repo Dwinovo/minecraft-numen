@@ -61,7 +61,6 @@ public class RespawnGameTests {
             Checks.assertTrue(helper, now != null && now.isAlive(), "she has not respawned");
             Checks.assertTrue(helper, server.getPlayerList().getPlayers().stream().filter(p -> p.getUUID().equals(uuid)).count() == 1,
                     "she is in the player list more than once");
-import com.dwinovo.numen.api.gametest.Checks;
             Checks.assertTrue(helper, owner.equals(now.getOwnerUuid()), "the respawned body lost its owner");
 
             BlockPos spawn = level.getSharedSpawnPos();
@@ -77,7 +76,6 @@ import com.dwinovo.numen.api.gametest.Checks;
             var events = events(now);
             Checks.assertTrue(helper, events.stream().anyMatch(e -> e.type().equals(EventTypes.DEATH)),
                     "she was not told she died: " + events);
-import com.dwinovo.numen.api.gametest.Checks;
             Checks.assertTrue(helper, events.stream().anyMatch(e -> e.type().equals(EventTypes.RESPAWNED)
                             && e.text().contains("world spawn")),
                     "she was not told she landed at the world spawn: " + events);
@@ -115,12 +113,10 @@ import com.dwinovo.numen.api.gametest.Checks;
                             "she did not land beside her bed " + bed + ": " + now.blockPosition());
                     Checks.assertTrue(helper, owner.getUUID().equals(now.getOwnerUuid()), "the respawned body lost its owner");
                     var told = events(now).stream().filter(e -> e.type().equals(EventTypes.RESPAWNED)).toList();
-import com.dwinovo.numen.api.gametest.Checks;
                     Checks.assertTrue(helper, told.size() == 1 && told.get(0).text().contains("respawn point")
                                     && told.get(0).text().contains("Your owner is to your") && told.get(0).text().contains("blocks away"),
                             "she was not told where she landed and where her owner is: " + told);
                 })
-import com.dwinovo.numen.api.gametest.Checks;
                 .thenExecute(() -> lua(NumenPlayer.findByUuid(server, uuid), "minecraft.move.walk(" + xyz(goal) + ")"))
                 .thenWaitUntil(() -> Checks.assertTrue(helper, 
                         NumenPlayer.findByUuid(server, uuid).blockPosition().distSqr(goal) <= 2 * 2,

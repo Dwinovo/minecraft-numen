@@ -14,6 +14,7 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.Difficulty;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.entity.npc.VillagerProfession;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
 
@@ -50,7 +51,7 @@ public class StationGameTests {
             Checks.assertTrue(helper, run.done(), "the program has not finished");
             Checks.assertTrue(helper, run.ranToTheEnd() && run.receipt().contains("3/true/30/minecraft:diamond_sword/true"),
                     "options and apply did not hand back the three options and the enchanted sword: " + run.receipt());
-            var sword = companion.getInventory().items.stream().filter(it -> it.is(Items.DIAMOND_SWORD)).findFirst();
+            var sword = companion.getInventory().getNonEquipmentItems().stream().filter(it -> it.is(Items.DIAMOND_SWORD)).findFirst();
             Checks.assertTrue(helper, sword.isPresent() && sword.get().isEnchanted(), "she carries no enchanted sword");
             Checks.assertTrue(helper, companion.getInventory().countItem(Items.LAPIS_LAZULI) == 2
                             && companion.experienceLevel == 29,
@@ -76,7 +77,7 @@ public class StationGameTests {
                             && apply.outcome().contains("you have 0 levels")
                             && apply.outcome().contains("gave back 1 diamond_sword, 1 lapis_lazuli"),
                     "the refusal does not say what it asks and what came back: " + apply.outcome());
-            var sword = companion.getInventory().items.stream().filter(it -> it.is(Items.DIAMOND_SWORD)).findFirst();
+            var sword = companion.getInventory().getNonEquipmentItems().stream().filter(it -> it.is(Items.DIAMOND_SWORD)).findFirst();
             Checks.assertTrue(helper, sword.isPresent() && !sword.get().isEnchanted()
                             && companion.getInventory().countItem(Items.LAPIS_LAZULI) == 3,
                     "the sword and the three lapis are not back in her inventory as they were");
@@ -108,10 +109,10 @@ public class StationGameTests {
             Checks.assertTrue(helper, run.ranToTheEnd()
                             && run.receipt().contains("minecraft:iron_sword/1/minecraft:iron_pickaxe/1"),
                     "rename and combine did not hand back the two items at one level each: " + run.receipt());
-            var sword = companion.getInventory().items.stream().filter(it -> it.is(Items.IRON_SWORD)).findFirst();
+            var sword = companion.getInventory().getNonEquipmentItems().stream().filter(it -> it.is(Items.IRON_SWORD)).findFirst();
             Checks.assertTrue(helper, sword.isPresent() && sword.get().getHoverName().getString().equals("Excalibur"),
                     "no sword named Excalibur in her inventory");
-            var pick = companion.getInventory().items.stream().filter(it -> it.is(Items.IRON_PICKAXE)).findFirst();
+            var pick = companion.getInventory().getNonEquipmentItems().stream().filter(it -> it.is(Items.IRON_PICKAXE)).findFirst();
             Checks.assertTrue(helper, pick.isPresent() && pick.get().getDamageValue() < 100
                             && companion.getInventory().countItem(Items.IRON_INGOT) == 0,
                     "the pickaxe was not repaired with the ingot");
@@ -157,7 +158,7 @@ public class StationGameTests {
             Checks.assertTrue(helper, weave.done(), "the program has not finished");
             Checks.assertTrue(helper, weave.ranToTheEnd() && weave.receipt().contains("minecraft:stripe_bottom red"),
                     "weave did not hand back the banner with its pattern: " + weave.receipt());
-            var banner = companion.getInventory().items.stream().filter(it -> it.is(Items.WHITE_BANNER)).findFirst();
+            var banner = companion.getInventory().getNonEquipmentItems().stream().filter(it -> it.is(Items.WHITE_BANNER)).findFirst();
             var layers = banner.map(it -> it.getOrDefault(DataComponents.BANNER_PATTERNS,
                     net.minecraft.world.level.block.entity.BannerPatternLayers.EMPTY).layers()).orElse(java.util.List.of());
             Checks.assertTrue(helper, layers.size() == 1 && layers.get(0).pattern()
@@ -180,7 +181,7 @@ public class StationGameTests {
         villager.snapTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0.0f, 0.0f);
         villager.setNoAi(true);
         villager.setVillagerData(villager.getVillagerData()
-                .setProfession(net.minecraft.world.entity.npc.VillagerProfession.FARMER));
+                .withProfession(helper.getLevel().registryAccess(), VillagerProfession.FARMER));
         var offers = villager.getOffers();
         offers.clear();
         offers.add(new net.minecraft.world.item.trading.MerchantOffer(
@@ -225,7 +226,7 @@ public class StationGameTests {
 
         steps(helper)
                 // 金字塔有几层由信标自己每 80 刻数一次:等它数出来再叫她去定
-                .thenWaitUntil(() -> Checks.assertTrue(helper, beaconData(helper, beacon).getInt("Levels") == 1,
+                .thenWaitUntil(() -> Checks.assertTrue(helper, beaconData(helper, beacon).getIntOr("Levels", 0) == 1,
                         "the beacon has not counted its pyramid yet"))
                 .thenExecute(() -> set.set(lua(companion, "local b = minecraft.beacon.set(" + xyz(beacon)
                         + ", \"iron_ingot\", \"haste\")\nreturn b.primary .. \"/\" .. b.levels")))
@@ -417,9 +418,9 @@ public class StationGameTests {
             Checks.assertTrue(helper, run.done(), "the program has not finished");
             Checks.assertTrue(helper, run.ranToTheEnd() && run.receipt().contains("minecraft:diamond_sword/minecraft:iron_pickaxe/1"),
                     "disenchant and repair did not hand back the sword and one pickaxe: " + run.receipt());
-            var plain = companion.getInventory().items.stream().filter(it -> it.is(Items.DIAMOND_SWORD)).findFirst();
+            var plain = companion.getInventory().getNonEquipmentItems().stream().filter(it -> it.is(Items.DIAMOND_SWORD)).findFirst();
             Checks.assertTrue(helper, plain.isPresent() && !plain.get().isEnchanted(), "the sword is still enchanted");
-            var picks = companion.getInventory().items.stream().filter(it -> it.is(Items.IRON_PICKAXE)).toList();
+            var picks = companion.getInventory().getNonEquipmentItems().stream().filter(it -> it.is(Items.IRON_PICKAXE)).toList();
             Checks.assertTrue(helper, picks.size() == 1 && picks.get(0).getDamageValue() < 150,
                     "the two pickaxes did not become one repaired pickaxe: " + picks);
             Checks.assertTrue(helper, companion.containerMenu == companion.inventoryMenu, "the grindstone was left open");
@@ -442,7 +443,7 @@ public class StationGameTests {
             Checks.assertTrue(helper, extend.done(), "the program has not finished");
             Checks.assertTrue(helper, extend.ranToTheEnd() && extend.receipt().contains("minecraft:filled_map/1"),
                     "extend did not hand back one map: " + extend.receipt());
-            var map = companion.getInventory().items.stream().filter(it -> it.is(Items.FILLED_MAP)).findFirst();
+            var map = companion.getInventory().getNonEquipmentItems().stream().filter(it -> it.is(Items.FILLED_MAP)).findFirst();
             var data = map.map(it -> net.minecraft.world.item.MapItem.getSavedData(it, helper.getLevel())).orElse(null);
             Checks.assertTrue(helper, data != null && data.scale == 1, "her map is not at scale 1");
             Checks.assertTrue(helper, companion.getInventory().countItem(Items.PAPER) == 0, "the paper was not used");

@@ -227,7 +227,6 @@ public class PluginGameTests {
         com.dwinovo.numen.api.owner.Replies.library(admin, com.dwinovo.numen.api.owner.Libraries.PLUGIN, "disable",
                 "{\"id\":\"gt_dyn\"}", 0);
         GameTestKit.received(admin);
-import com.dwinovo.numen.api.gametest.Checks;
         Checks.assertTrue(helper, !runnerRegistered(companion), "the task runner stayed registered after the plugin was switched off");
         com.dwinovo.numen.api.owner.Replies.library(admin, com.dwinovo.numen.api.owner.Libraries.PLUGIN, "enable",
                 "{\"id\":\"gt_dyn\"}", 0);

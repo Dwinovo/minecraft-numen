@@ -1,4 +1,5 @@
 package com.dwinovo.numen.plugins.minecraft.gametest;
+import com.dwinovo.numen.api.gametest.Checks;
 
 import com.dwinovo.numen.api.owner.Libraries;
 import com.dwinovo.numen.api.owner.Presence;
@@ -97,12 +98,10 @@ public class PermissionPanelGameTests {
         Replies.library(owner, Libraries.PERMISSION, "tier",
                 "{\"companion\":\"" + who + "\",\"verb\":\"dig\",\"tier\":\"deny\"}", 7);
         LibraryPayload refused = lastTable(received(owner));
-import com.dwinovo.numen.api.gametest.Checks;
         Checks.assertTrue(helper, refused != null && refused.request() == 7 && !refused.problem().isEmpty()
                         && store.settingsOf(companion.getUUID()).equals(Settings.FACTORY),
                 "a mistyped verb was not refused: " + refused);
 
-import com.dwinovo.numen.api.gametest.Checks;
         Replies.library(owner, Libraries.PERMISSION, "tier",
                 "{\"companion\":\"" + who + "\",\"verb\":\"break\",\"tier\":\"deny\"}", 0);
         LibraryPayload set = lastTable(received(owner));
@@ -118,10 +117,8 @@ import com.dwinovo.numen.api.gametest.Checks;
         });
         helper.onEachTick(() -> {
             if (step[0] == 1 && calls[0].done()) {
-import com.dwinovo.numen.api.gametest.Checks;
                 Checks.assertTrue(helper, !calls[0].succeeded() && calls[0].outcome().contains("setting for break is deny")
                                 && level.getBlockState(helper.absolutePos(stoneRel)).is(Blocks.STONE),
-import com.dwinovo.numen.api.gametest.Checks;
                         "the panel's tier did not hold: " + calls[0].outcome());
                 Replies.library(owner, Libraries.PERMISSION, "tier",
                         "{\"companion\":\"" + who + "\",\"verb\":\"break\",\"tier\":\"allow\"}", 0);
@@ -133,7 +130,6 @@ import com.dwinovo.numen.api.gametest.Checks;
         });
 
         succeedWhen(helper, () -> {
-import com.dwinovo.numen.api.gametest.Checks;
             Checks.assertTrue(helper, step[0] == 2 && calls[1].done(), "the clicks have not finished");
             Checks.assertTrue(helper, calls[1].succeeded() && level.getBlockState(helper.absolutePos(stoneRel)).isAir(),
                     "the stone could not be dug after the tier was set back: " + calls[1].outcome());
@@ -151,10 +147,8 @@ import com.dwinovo.numen.api.gametest.Checks;
 
         succeedWhen(helper, () -> {
             got.addAll(received(owner));
-import com.dwinovo.numen.api.gametest.Checks;
             Checks.assertTrue(helper, tighten.done() && tighten.succeeded(), "the tightening has not been written: " + tighten.outcome());
             LibraryPayload pushed = lastTable(got);
-import com.dwinovo.numen.api.gametest.Checks;
             Checks.assertTrue(helper, pushed != null && pushed.request() == 0, "nothing was pushed to the owner's panel");
             JsonObject row = tierRow(pushed, companion, "attack");
             Checks.assertTrue(helper, row != null && "ask".equals(row.get("tier").getAsString()),

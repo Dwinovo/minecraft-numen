@@ -120,7 +120,6 @@ public class InventoryGameTests {
         Checks.assertTrue(helper, !wait.done(), "the task in her hands was cut off by the skin change");
         Checks.assertTrue(helper, GameTestKit.said(watcher).stream().noneMatch(s -> s.text().getString().contains("joined")),
                 "changing the skin was announced as a join");
-import com.dwinovo.numen.api.gametest.Checks;
         com.dwinovo.numen.api.entity.Companions.applySkin(server, uuid, null, null);
         Checks.assertTrue(helper, !first.getGameProfile().getProperties().containsKey("textures"), "the skin did not come off");
         GameTestKit.leave(watcher);
@@ -561,7 +560,6 @@ import com.dwinovo.numen.api.gametest.Checks;
                 + "\"cobblestone\")\nlocal took = minecraft.container.take(chest, \"cobblestone\", 5)\nreturn put .. \"/\" .. took");
 
         succeedWhen(helper, () -> {
-import com.dwinovo.numen.api.gametest.Checks;
             Checks.assertTrue(helper, run.done(), "the program has not finished");
             Checks.assertTrue(helper, run.ranToTheEnd() && run.receipt().contains("20/5"),
                     "put and take did not move 20 and 5: " + run.receipt());
@@ -708,7 +706,6 @@ import com.dwinovo.numen.api.gametest.Checks;
         ToolRun equip = lua(companion, "minecraft.gear.wear(\"minecraft:stick\")");
 
         succeedWhen(helper, () -> {
-import com.dwinovo.numen.api.gametest.Checks;
             Checks.assertTrue(helper, equip.done(), "gear wear has not finished");
             Checks.assertTrue(helper, !equip.succeeded() && equip.outcome().contains("not something you wear")
                             && equip.outcome().contains("minecraft.gear.hold(\"minecraft:stick\")"),
@@ -769,7 +766,6 @@ import com.dwinovo.numen.api.gametest.Checks;
 
         Steps steps = steps(helper);
         steps = call(helper, steps, companion,
-import com.dwinovo.numen.api.gametest.Checks;
                 "minecraft.inv.write({\"Day 1: iron.\", \"Day 2: a house.\"}, {title = \"Diary\"})");
         steps = steps.thenExecute(() -> read.set(lua(companion, "minecraft.inv.read(\"minecraft:written_book\")")))
                 .thenWaitUntil(() -> Checks.assertTrue(helper, read.get().succeeded() && read.get().reply().contains("\"title\":\"Diary\"")

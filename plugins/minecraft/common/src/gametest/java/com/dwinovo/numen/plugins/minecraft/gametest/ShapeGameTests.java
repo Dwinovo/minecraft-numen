@@ -66,7 +66,6 @@ public class ShapeGameTests {
                 block(level, o.offset(dx, 0, dz), (dx + dz) % 2 == 0 ? Blocks.DIRT.defaultBlockState() : Blocks.STONE.defaultBlockState());
             }
         }
-import com.dwinovo.numen.api.gametest.Checks;
         ToolRun run = lua(her, "return minecraft.shape.cuboid(" + xyz(o) + ", " + xyz(o.offset(2, 0, 2)) + "):replace(\"dirt\", \"gravel\")");
         Checks.assertTrue(helper, run.ranToTheEnd(), "replace failed: " + run.receipt());
         Set<String> expected = new HashSet<>();
@@ -93,7 +92,6 @@ import com.dwinovo.numen.api.gametest.Checks;
         for (BlockPos p : BlockPos.betweenClosed(o, o.offset(4, 4, 4))) {
             block(level, p.immutable(), Blocks.OAK_PLANKS.defaultBlockState());
         }
-import com.dwinovo.numen.api.gametest.Checks;
         ToolRun run = lua(her, "return minecraft.shape.cuboid(" + xyz(o.offset(-1, -1, -1)) + ", " + xyz(o.offset(5, 5, 5)) + "):hollow()");
         Checks.assertTrue(helper, run.ranToTheEnd(), "hollow failed: " + run.receipt());
         Set<String> inside = new HashSet<>();
@@ -161,7 +159,6 @@ import com.dwinovo.numen.api.gametest.Checks;
         NumenPlayer her = spawnAt(helper, "gametest_snower", new BlockPos(2, 2, 2), false);
         BlockPos o = helper.absolutePos(new BlockPos(6, 2, 6));
         block(level, o, Blocks.STONE.defaultBlockState());
-import com.dwinovo.numen.api.gametest.Checks;
         ToolRun run = lua(her, "return minecraft.shape.snow(" + xyz(o.offset(0, 1, 0)) + ", 1, {height = 2})");
         Checks.assertTrue(helper, run.ranToTheEnd(), "snow failed: " + run.receipt());
         Checks.assertTrue(helper, positions(list(run)).contains(key(o.above())), "snow on the stone: " + list(run));

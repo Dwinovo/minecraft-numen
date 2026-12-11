@@ -1,5 +1,6 @@
 package com.dwinovo.numen.plugins.minecraft.pathing.gametest;
 
+import com.dwinovo.numen.api.gametest.Checks;
 import static com.dwinovo.numen.plugins.minecraft.pathing.gametest.Scenes.slab;
 import static com.dwinovo.numen.plugins.minecraft.pathing.gametest.Scenes.stair;
 import static com.dwinovo.numen.plugins.minecraft.pathing.gametest.Trial.ARENA;
@@ -123,7 +124,7 @@ public class StairGameTests {
             for (int x = 8; x <= 10; x++) {
                 for (int z = 4; z <= 6; z++) {
                     if (!t.state(x, 0, z).is(Blocks.FARMLAND)) {
-                        throw new net.minecraft.gametest.framework.GameTestAssertException("耕地被踩坏了:" + x + "," + z + " 是 " + t.state(x, 0, z));
+                        throw Checks.failure("耕地被踩坏了:" + x + "," + z + " 是 " + t.state(x, 0, z));
                     }
                 }
             }

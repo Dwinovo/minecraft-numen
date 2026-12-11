@@ -1,5 +1,6 @@
 package com.dwinovo.numen.plugins.minecraft.gametest;
 
+import com.dwinovo.numen.api.gametest.BeforeBatch;
 import com.dwinovo.numen.api.gametest.Checks;
 import com.dwinovo.numen.api.entity.CompanionRegistry;
 import com.dwinovo.numen.api.entity.NumenPlayer;
@@ -49,7 +50,7 @@ import java.util.function.Consumer;
 public class LibraryCommandGameTests {
 
     // 每个批次都自己定下世界(难度、时刻、天气、模拟距离、权限设置),不继承上一批留下的:批次的先后说不准
-    @net.minecraft.gametest.framework.BeforeBatch(batch = "numen_skin")
+    @BeforeBatch(batch = "numen_skin")
     public static void prepareSkinBatch(net.minecraft.server.level.ServerLevel level) {
         GameTestKit.settleWorld(level, net.minecraft.world.Difficulty.PEACEFUL, GameTestKit.NOON);
     }

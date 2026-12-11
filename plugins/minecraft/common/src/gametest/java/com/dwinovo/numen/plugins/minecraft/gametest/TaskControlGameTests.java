@@ -220,7 +220,6 @@ public class TaskControlGameTests {
                     Checks.assertTrue(helper, viaTool.reply().equals(viaCommand.reply()),
                             "the tool and the command refuse differently: " + viaTool.reply() + " / "
                                     + viaCommand.reply());
-import com.dwinovo.numen.api.gametest.Checks;
                     Checks.assertTrue(helper, Timers.of(helper.getLevel().getServer()).list(refused.getUUID()).size() == 1,
                             "a refused stop removed the timer");
                     CompanionFactory.despawn(helper.getLevel().getServer(), companion);
@@ -270,7 +269,6 @@ import com.dwinovo.numen.api.gametest.Checks;
                     companion.look().at(Vec3.atCenterOf(stone));
                     companion.controls().press(com.dwinovo.numen.api.entity.Controls.Key.FORWARD);
                     companion.controls().press(com.dwinovo.numen.api.entity.Controls.Key.SNEAK);
-import com.dwinovo.numen.api.gametest.Checks;
                     companion.mouse().dig(stone);
                     Checks.assertTrue(helper, companion.mouse().digging(), "the left button did not go down on the stone");
                     hold.set(lua(companion, "gt.gt_sync.hold(3)"));
@@ -300,7 +298,6 @@ import com.dwinovo.numen.api.gametest.Checks;
         AtomicReference<NumenPlayer> second = new AtomicReference<>();
 
         steps(helper)
-import com.dwinovo.numen.api.gametest.Checks;
                 .thenWaitUntil(() -> Checks.assertTrue(helper, before.task() != null, "the long work was not accepted: " + before.reply()))
                 .thenExecute(() -> {
                     Companions.dormant(server, first);
@@ -393,7 +390,6 @@ import com.dwinovo.numen.api.gametest.Checks;
                                 "a call left unrun does not say why: " + result);
                     }
                     TaskRecord<?> now = CompanionTickDispatcher.currentTaskFor(companion.getUUID());
-import com.dwinovo.numen.api.gametest.Checks;
                     Checks.assertTrue(helper, now != null && now.getToolName().equals("minecraft.move.walk"),
                             "the walk is no longer running: " + now);
                     CompanionFactory.despawn(helper.getLevel().getServer(), companion);
@@ -449,25 +445,21 @@ import com.dwinovo.numen.api.gametest.Checks;
                 .thenExecute(() -> {
                     Checks.assertTrue(helper, walk.accepted(), "the first walk was not accepted: " + walk.reply());
                     String reply = walk.reply();
-import com.dwinovo.numen.api.gametest.Checks;
                     Constants.LOG.info("[numen-task] minecraft.move.walk accepted -> {}", reply);
                     Checks.assertTrue(helper, reply.contains("\"job\":\"" + walk.task().publicId() + "\""),
                             "the walk was not accepted with its task id: " + reply);
                 })
                 .thenWaitUntil(() -> Checks.assertTrue(helper, walk.done() && walk.succeeded(),
                         "the first walk did not arrive: " + walk.outcome()))
-import com.dwinovo.numen.api.gametest.Checks;
                 .thenExecute(() -> follow.set(lua(companion, "minecraft.move.follow()")))
                 .thenWaitUntil(() -> Checks.assertTrue(helper, follow.get().accepted(),
                         "following was not accepted: " + follow.get().reply()))
-import com.dwinovo.numen.api.gametest.Checks;
                 .thenExecute(() -> blocked.set(lua(companion, "minecraft.move.walk(\"pig@" + absent + "\")")))
                 .thenWaitUntil(() -> Checks.assertTrue(helper, blocked.get().done(), "the blocked walk has not replied"))
                 .thenExecute(() -> {
                     ToolRun refused = blocked.get();
                     Checks.assertTrue(helper, refused.refused(), "a walk to nothing was accepted: " + refused.reply());
                     String reply = refused.outcome();
-import com.dwinovo.numen.api.gametest.Checks;
                     Constants.LOG.info("[numen-task] minecraft.move.walk refused -> {}", reply);
                     Checks.assertTrue(helper, reply.contains("pig@" + absent + " is not near you") && !reply.contains("task_id"),
                             "the refusal does not say why, or carries a task id: " + reply);

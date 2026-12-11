@@ -1,4 +1,5 @@
 package com.dwinovo.numen.plugins.minecraft.gametest;
+import com.dwinovo.numen.api.gametest.Checks;
 
 import com.dwinovo.numen.plugins.minecraft.task.build.BuildCompanionTask;
 import com.dwinovo.numen.plugins.minecraft.task.build.BuildTaskRecord;
@@ -260,7 +261,6 @@ public class BuildGameTests {
             Checks.assertTrue(helper, shovedInto[0] != null, "she was never pushed in - the case did not run");
             Checks.assertTrue(helper, build.run().done(), "the first pass has not finished");
             if (again[0] == null) {
-import com.dwinovo.numen.api.gametest.Checks;
                 // 第一遍收场了,那格没放;模型看回执,走出来再放一遍
                 var unplaced = build.run().result(BuildCompanionTask.Placed.class).unplaced();
                 Checks.assertTrue(helper, unplaced.size() == 1 && unplaced.get(0).kind().equals("blocked_by_entity")
@@ -271,7 +271,6 @@ import com.dwinovo.numen.api.gametest.Checks;
                         + "minecraft.build.place(" + cobbleBox(8, 1, 8).apply(helper.absolutePos(new BlockPos(8, 2, 8))) + ")");
                 Checks.fail(helper, "the first pass is over; stepping out and going over what is left once more");
             }
-import com.dwinovo.numen.api.gametest.Checks;
             Checks.assertTrue(helper, again[0].done(), "the second pass has not finished");
             Checks.assertTrue(helper, again[0].ranToTheEnd(), "stepping out and placing again failed: " + again[0].receipt());
             for (BlockPos cell : build.cells()) {
@@ -304,7 +303,6 @@ import com.dwinovo.numen.api.gametest.Checks;
                         + xyz(dirt.get(2)) + "}, \"air\"))"))
                 .thenWaitUntil(() -> Checks.assertTrue(helper, runs[0].done(), "the build has not replied"))
                 .thenExecute(() -> {
-import com.dwinovo.numen.api.gametest.Checks;
                     Checks.assertTrue(helper, runs[0].refused() && runs[0].outcome().contains("3 cell(s) hold another block that "
                                     + "must be dug out first") && runs[0].outcome().contains("minecraft.work.dig("),
                             "the build did not refuse and point at minecraft.work.dig: " + runs[0].outcome());
@@ -314,7 +312,6 @@ import com.dwinovo.numen.api.gametest.Checks;
                     runs[1] = lua(companion, "local r = minecraft.work.dig(" + xyz(dirt.get(0)) + ", " + xyz(dirt.get(1)) + ", "
                             + xyz(dirt.get(2)) + ")\nfor _, item in ipairs(r.on_ground) do pcall(minecraft.move.walk, item) end");
                 })
-import com.dwinovo.numen.api.gametest.Checks;
                 .thenWaitUntil(() -> Checks.assertTrue(helper, runs[1].receipt() != null, "the dig has not finished"))
                 .thenWaitUntil(() -> Checks.assertTrue(helper, companion.getInventory().countItem(Items.DIRT) == 3,
                         "the dug dirt did not end up in her pack: " + companion.getInventory().countItem(Items.DIRT)
@@ -325,7 +322,6 @@ import com.dwinovo.numen.api.gametest.Checks;
                     for (BlockPos pos : dirt) {
                         Checks.assertTrue(helper, level.getBlockState(pos).isAir(), "dirt still stands at " + pos.toShortString());
                     }
-import com.dwinovo.numen.api.gametest.Checks;
                     Checks.assertTrue(helper, took >= 3 * 15, "three blocks of dirt went in " + took + " ticks — not dug by hand");
                     CompanionFactory.despawn(level.getServer(), companion);
                 })
@@ -356,7 +352,6 @@ import com.dwinovo.numen.api.gametest.Checks;
         steps(helper)
                 .thenExecute(() -> runs[0] = lua(companion, "minecraft.build.place(minecraft.shape.line({" + xyz(toStone.get(0)) + ", "
                         + xyz(toStone.get(2)) + "}, \"stone\"))"))
-import com.dwinovo.numen.api.gametest.Checks;
                 .thenWaitUntil(() -> Checks.assertTrue(helper, runs[0].done(), "the stone line has not finished"))
                 .thenExecute(() -> runs[1] = lua(companion, "minecraft.build.place(minecraft.shape.line({" + xyz(toAir.get(0)) + ", "
                         + xyz(toAir.get(2)) + "}, \"air\"))"))
@@ -403,7 +398,6 @@ import com.dwinovo.numen.api.gametest.Checks;
             Checks.assertTrue(helper, build.done(), "the build has not finished");
             Checks.assertTrue(helper, build.succeeded(), "a partly built design is not a failure: " + build.outcome());
             var group = build.result(BuildCompanionTask.Placed.class).unplaced();
-import com.dwinovo.numen.api.gametest.Checks;
             Checks.assertTrue(helper, group.size() == 1 && group.get(0).kind().equals("nothing_holds_it") && group.get(0).cells() == 2,
                     "the two flowers are not one group of nothing_holds_it: " + group);
             String says = group.get(0).says();
@@ -440,7 +434,6 @@ import com.dwinovo.numen.api.gametest.Checks;
             Checks.assertTrue(helper, says.contains("2 cell(s): the design wants water or lava there")
                             && says.contains("1 cell(s): the block was placed without the water it holds"),
                     "the sentence counts each kind: " + says);
-import com.dwinovo.numen.api.gametest.Checks;
             Checks.assertTrue(helper, groups.get(0).hint().orElse("").contains("minecraft.use.block"), "the hint names the bucket");
             Checks.assertTrue(helper, level.getBlockState(o).is(Blocks.STONE) && level.getBlockState(o.east()).is(Blocks.STONE)
                             && level.getBlockState(o.east(2)).is(Blocks.OAK_STAIRS), "the rest of the design stands");
@@ -462,7 +455,6 @@ import com.dwinovo.numen.api.gametest.Checks;
         for (int i = 0; i < 3; i++) {
             level.setBlock(o.east(i), Blocks.WATER.defaultBlockState(), 2);
         }
-import com.dwinovo.numen.api.gametest.Checks;
         String drained = "minecraft.shape.drain(" + xyz(o.east()) + ", 2)";
         ToolRun diff = lua(companion, "return minecraft.build.diff(" + drained + ")");
         Checks.assertTrue(helper, diff.ranToTheEnd(), "diff failed: " + diff.receipt());
@@ -502,7 +494,6 @@ import com.dwinovo.numen.api.gametest.Checks;
         AtomicReference<ToolRun> second = new AtomicReference<>();
 
         steps(helper)
-import com.dwinovo.numen.api.gametest.Checks;
                 .thenExecute(() -> second.set(lua(companion, "minecraft.build.place(" + cells + ")")))
                 .thenWaitUntil(() -> Checks.assertTrue(helper, second.get().receipt() != null, "the placement has not finished"))
                 .thenExecute(() -> {
@@ -537,7 +528,6 @@ import com.dwinovo.numen.api.gametest.Checks;
                 .thenWaitUntil(() -> Checks.assertTrue(helper, place[0].done(), "the build place has not finished"))
                 .thenExecute(() -> {
                     long took = helper.getTick() - sentAt[0];
-import com.dwinovo.numen.api.gametest.Checks;
                     Checks.assertTrue(helper, place[0].task() != null && place[0].task().getToolName().equals("minecraft.build.place"),
                             "the placement is not named after the command: " + place[0].reply());
                     Checks.assertTrue(helper, place[0].succeeded(), "place failed: " + place[0].outcome());
@@ -582,7 +572,6 @@ import com.dwinovo.numen.api.gametest.Checks;
         ToolRun build = lua(companion, "minecraft.build.place(minecraft.shape.cuboid(" + xyz(o) + ", " + xyz(o.offset(2, 0, 2))
                 + "):set(\"cobblestone\"))");
 
-import com.dwinovo.numen.api.gametest.Checks;
         succeedWhen(helper, () -> {
             Checks.assertTrue(helper, build.done(), "minecraft.build.place has not finished");
             Checks.assertTrue(helper, build.succeeded(), "place from afar failed: " + build.outcome());
@@ -747,7 +736,6 @@ import com.dwinovo.numen.api.gametest.Checks;
         steps(helper)
                 .thenWaitUntil(() -> Checks.assertTrue(helper, run.get().done() && run.get().succeeded(),
                         "the first build did not finish: " + run.get().outcome()))
-import com.dwinovo.numen.api.gametest.Checks;
                 .thenExecute(() -> run.set(lua(companion, "minecraft.work.dig(" + xyz(o) + ")\nminecraft.build.place(" + glass + ")")))
                 .thenWaitUntil(() -> Checks.assertTrue(helper, run.get().done(), "the swap has not finished"))
                 .thenExecute(() -> {
@@ -826,7 +814,6 @@ import com.dwinovo.numen.api.gametest.Checks;
         int[] atStop = new int[1];
 
         steps(helper)
-import com.dwinovo.numen.api.gametest.Checks;
                 .thenWaitUntil(() -> Checks.assertTrue(helper, placed.getAsInt() >= 3, "she has not laid a few cells yet"))
                 .thenExecute(() -> com.dwinovo.numen.api.task.CompanionTickDispatcher.cancelFor(companion))
                 .thenWaitUntil(() -> Checks.assertTrue(helper, build.done() && build.outcome().startsWith("the owner pressed Stop"),
@@ -834,10 +821,8 @@ import com.dwinovo.numen.api.gametest.Checks;
                 .thenExecute(() -> atStop[0] = placed.getAsInt())
                 .thenIdle(20)
                 .thenWaitUntil(() -> {
-import com.dwinovo.numen.api.gametest.Checks;
                     Checks.assertTrue(helper, placed.getAsInt() == atStop[0] && atStop[0] < 144,
                             "cells kept appearing after the stop: " + atStop[0] + " then " + placed.getAsInt());
-import com.dwinovo.numen.api.gametest.Checks;
                     Checks.assertTrue(helper, companion.getInventory().countItem(Items.COBBLESTONE) == 3 * 64 - atStop[0],
                             "the cobblestone spent does not match the " + atStop[0] + " cells laid");
                 })
@@ -992,7 +977,6 @@ import com.dwinovo.numen.api.gametest.Checks;
         ToolRun build = lua(companion, "minecraft.build.place({{name = \"wall_torch[facing=south]\", pos = " + xyz(torch)
                 + "}, {name = \"stone\", pos = " + xyz(wall) + "}})");
 
-import com.dwinovo.numen.api.gametest.Checks;
         succeedWhen(helper, () -> {
             Checks.assertTrue(helper, build.done() && build.succeeded(), "build failed: " + build.outcome());
             var result = build.result(BuildCompanionTask.Placed.class);
@@ -1023,12 +1007,10 @@ import com.dwinovo.numen.api.gametest.Checks;
         steps(helper)
                 .thenExecute(() -> run[0] = lua(companion, "minecraft.build.place({{name = \"torch\", pos = " + xyz(air)
                         + "}, {name = \"wall_torch[facing=south]\", pos = " + xyz(wall) + "}})"))
-import com.dwinovo.numen.api.gametest.Checks;
                 .thenWaitUntil(() -> Checks.assertTrue(helper, run[0].done(), "minecraft.build.place has not finished"))
                 .thenExecute(() -> {
                     Checks.assertTrue(helper, run[0].succeeded(), "a partial build is not a failure: " + run[0].outcome());
                     var result = run[0].result(BuildCompanionTask.Placed.class);
-import com.dwinovo.numen.api.gametest.Checks;
                     Checks.assertTrue(helper, result.completed() == 0 && result.left() == 2 && result.placed() == 0,
                             "the receipt does not say that none was placed: " + run[0].outcome());
                     Checks.assertTrue(helper, result.unplaced().size() == 1
@@ -1040,7 +1022,6 @@ import com.dwinovo.numen.api.gametest.Checks;
                                     && says.contains("wall_torch at " + wall.getX() + "," + wall.getY() + "," + wall.getZ())
                                     && says.contains("nothing holds it") && says.contains("down "),
                             "the sentence does not name the blocks, where, and what is around them: " + says);
-import com.dwinovo.numen.api.gametest.Checks;
                     Checks.assertTrue(helper, !level.getBlockState(air).is(Blocks.TORCH) && !level.getBlockState(wall).is(Blocks.WALL_TORCH),
                             "a torch with nothing to hold it was written into the world");
                     Checks.assertTrue(helper, companion.getInventory().countItem(Items.TORCH) == 2,
@@ -1063,7 +1044,6 @@ import com.dwinovo.numen.api.gametest.Checks;
         steps(helper)
                 .thenExecute(() -> run[0] = lua(companion, "minecraft.build.place({{name = \"stone\", pos = " + xyz(free)
                         + "}, {name = \"stone\", pos = " + xyz(dirt) + "}})"))
-import com.dwinovo.numen.api.gametest.Checks;
                 .thenWaitUntil(() -> Checks.assertTrue(helper, run[0].done(), "minecraft.build.place has not finished"))
                 .thenExecute(() -> {
                     Checks.assertTrue(helper, run[0].succeeded(), "a partial build is not a failure: " + run[0].outcome());
@@ -1078,7 +1058,6 @@ import com.dwinovo.numen.api.gametest.Checks;
                     Checks.assertTrue(helper, group.says().contains("dirt") && group.says().contains(
                                     dirt.getX() + "," + dirt.getY() + "," + dirt.getZ()),
                             "the sentence does not name the dirt and where it is: " + group.says());
-import com.dwinovo.numen.api.gametest.Checks;
                     Checks.assertTrue(helper, group.hint().isPresent() && group.hint().get().contains("minecraft.work.dig("),
                             "no dig hint: " + group.hint());
                     CompanionFactory.despawn(level.getServer(), companion);
@@ -1101,7 +1080,6 @@ import com.dwinovo.numen.api.gametest.Checks;
         steps(helper)
                 .thenExecute(() -> run[0] = lua(companion, "minecraft.build.place({{name = \"stone\", pos = " + xyz(stone)
                         + "}, {name = \"potted_poppy\", pos = " + xyz(pot) + "}})"))
-import com.dwinovo.numen.api.gametest.Checks;
                 .thenWaitUntil(() -> Checks.assertTrue(helper, run[0].done(), "minecraft.build.place has not finished"))
                 .thenExecute(() -> {
                     Checks.assertTrue(helper, run[0].succeeded(), "one cell no item can place failed the whole call: " + run[0].outcome());

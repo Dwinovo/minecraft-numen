@@ -139,7 +139,6 @@ public class InteractGameTests {
         ToolRun poke = lua(idler, "minecraft.use.block(" + xyz(stone) + ")");
 
         succeedWhen(helper, () -> {
-import com.dwinovo.numen.api.gametest.Checks;
             Checks.assertTrue(helper, light.done() && poke.done(), "the clicks have not finished");
             Checks.assertTrue(helper, light.succeeded()
                             && level.getBlockState(campfire).getValue(net.minecraft.world.level.block.CampfireBlock.LIT),
@@ -170,7 +169,6 @@ import com.dwinovo.numen.api.gametest.Checks;
         steps(helper)
                 .thenExecute(() -> companion.look().at(cow.getEyePosition()))
                 .thenExecute(() -> {
-import com.dwinovo.numen.api.gametest.Checks;
                     var blow = companion.mouse().attack(cow);
                     Checks.assertTrue(helper, blow instanceof com.dwinovo.numen.api.entity.Mouse.Blow.Refused
                                     && cow.getHealth() == cow.getMaxHealth(),
@@ -179,7 +177,6 @@ import com.dwinovo.numen.api.gametest.Checks;
                 .preset(companion.getUUID(), com.dwinovo.numen.permission.Preset.BYPASS);
                 })
                 .thenExecute(() -> {
-import com.dwinovo.numen.api.gametest.Checks;
                     var blow = companion.mouse().attack(cow);
                     Checks.assertTrue(helper, blow instanceof com.dwinovo.numen.api.entity.Mouse.Blow.Landed
                                     && cow.getHealth() < cow.getMaxHealth(),
@@ -226,7 +223,6 @@ import com.dwinovo.numen.api.gametest.Checks;
             Checks.assertTrue(helper, milk.succeeded() && companion.getInventory().countItem(Items.MILK_BUCKET) == 1
                             && companion.getInventory().countItem(Items.BUCKET) == 0,
                     "the bucket was not filled with milk: " + milk.outcome());
-import com.dwinovo.numen.api.gametest.Checks;
             Checks.assertTrue(helper, milk.outcome().contains(" — accepted") && !milk.outcome().contains("milk_bucket"),
                     "the reply does not say just that the cow took the click: " + milk.outcome());
             cow.discard();
@@ -305,7 +301,6 @@ import com.dwinovo.numen.api.gametest.Checks;
 
         steps(helper)
                 .thenExecute(() -> run.set(lua(companion, click + "})")))
-import com.dwinovo.numen.api.gametest.Checks;
                 .thenWaitUntil(() -> {
                     Checks.assertTrue(helper, run.get().done(), "the standing click has not finished");
                     Checks.assertTrue(helper, run.get().succeeded() && run.get().outcome().contains(" — accepted")
@@ -419,7 +414,6 @@ import com.dwinovo.numen.api.gametest.Checks;
         ToolRun press = lua(companion, "minecraft.use.block(" + xyz(lever) + ")");
 
         succeedWhen(helper, () -> {
-import com.dwinovo.numen.api.gametest.Checks;
             Checks.assertTrue(helper, press.done(), "use block has not finished");
             Checks.assertTrue(helper, press.succeeded() && level.getBlockState(lever).is(Blocks.LEVER)
                             && level.getBlockState(lever).getValue(net.minecraft.world.level.block.LeverBlock.POWERED),
@@ -468,7 +462,6 @@ import com.dwinovo.numen.api.gametest.Checks;
                 "minecraft.use.sign(" + xyz(sign) + ", {\"Hello\", \"World\"})");
         steps = steps.thenWaitUntil(() -> {
             var text = (net.minecraft.world.level.block.entity.SignBlockEntity) helper.getLevel().getBlockEntity(sign);
-import com.dwinovo.numen.api.gametest.Checks;
             Checks.assertTrue(helper, text != null && com.dwinovo.numen.plugins.minecraft.tools.Signs.lines(text.getFrontText())
                             .equals(java.util.List.of("Hello", "World", "", "")), "the front of the sign is not written");
         });
@@ -476,10 +469,8 @@ import com.dwinovo.numen.api.gametest.Checks;
                 "minecraft.use.sign(" + xyz(sign) + ", {\"Behind\"}, {back = true})");
         steps.thenWaitUntil(() -> {
             var text = (net.minecraft.world.level.block.entity.SignBlockEntity) helper.getLevel().getBlockEntity(sign);
-import com.dwinovo.numen.api.gametest.Checks;
             Checks.assertTrue(helper, com.dwinovo.numen.plugins.minecraft.tools.Signs.lines(text.getBackText())
                             .equals(java.util.List.of("Behind", "", "", "")), "the back of the sign is not written");
-import com.dwinovo.numen.api.gametest.Checks;
             Checks.assertTrue(helper, com.dwinovo.numen.plugins.minecraft.tools.Signs.lines(text.getFrontText()).get(0).equals("Hello"),
                     "writing the back changed the front");
         }).thenExecute(() -> CompanionFactory.despawn(helper.getLevel().getServer(), companion)).thenSucceed();
@@ -499,7 +490,6 @@ import com.dwinovo.numen.api.gametest.Checks;
         succeedWhen(helper, () -> {
             Checks.assertTrue(helper, write.done() && !write.succeeded() && write.outcome().contains("waxed"),
                     "the refusal does not say the sign is waxed: " + write.outcome());
-import com.dwinovo.numen.api.gametest.Checks;
             Checks.assertTrue(helper, com.dwinovo.numen.plugins.minecraft.tools.Signs.lines(entity.getFrontText()).get(0).equals("Keep"),
                     "the waxed sign's text changed");
             CompanionFactory.despawn(helper.getLevel().getServer(), companion);
@@ -518,7 +508,6 @@ import com.dwinovo.numen.api.gametest.Checks;
         companion.getInventory().add(new ItemStack(Items.IRON_LEGGINGS));
 
         Steps steps = steps(helper);
-import com.dwinovo.numen.api.gametest.Checks;
         steps = call(helper, steps, companion, "minecraft.use.entity(" + ref(stand) + ", {item = \"minecraft:iron_helmet\", at = \"head\"})");
         steps = call(helper, steps, companion, "minecraft.use.entity(" + ref(stand) + ", {item = \"minecraft:iron_leggings\", at = \"legs\"})");
         steps = steps.thenWaitUntil(() -> Checks.assertTrue(helper, 
@@ -542,7 +531,6 @@ import com.dwinovo.numen.api.gametest.Checks;
         drop(helper, companion, new BlockPos(8, 60, 8));
 
         Steps steps = steps(helper)
-import com.dwinovo.numen.api.gametest.Checks;
                 .thenWaitUntil(() -> Checks.assertTrue(helper, !companion.onGround(), "she has not left the ground"));
         steps = call(helper, steps, companion, "minecraft.use.glide()");
         steps.thenWaitUntil(() -> Checks.assertTrue(helper, companion.isFallFlying(), "she is not gliding"))

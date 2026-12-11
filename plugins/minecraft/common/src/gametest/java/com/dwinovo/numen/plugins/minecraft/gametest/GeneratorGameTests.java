@@ -149,7 +149,6 @@ public class GeneratorGameTests {
         steps(helper).thenExecute(() -> {
             Snapshot before = snapshot(level, dirt.offset(-8, -3, -8), dirt.offset(8, 14, 8));
             ToolRun run = GameTestKit.shapeSeed(seed,
-import com.dwinovo.numen.api.gametest.Checks;
                     () -> lua(her, "return minecraft.shape.feature(" + xyz(dirt.above()) + ", \"minecraft:oak\")"));
             Checks.assertTrue(helper, run.ranToTheEnd(), "feature failed: " + run.receipt());
             JsonArray tree = returned(run).getAsJsonArray("cells");
@@ -205,7 +204,6 @@ import com.dwinovo.numen.api.gametest.Checks;
         // 和同文件另外几条一样,排给光照线程的更新(铺地板、清场地)算完了再拍"前":不然更新落在两次快照之间,光照对不上
         GameTestKit.awaitLightSettled(level, min, max);
         Snapshot before = snapshot(level, min, max);
-import com.dwinovo.numen.api.gametest.Checks;
         ToolRun run = lua(her, "return minecraft.shape.structure(" + xyz(at) + ", \"minecraft:swamp_hut\")");
         Checks.assertTrue(helper, run.ranToTheEnd(), "structure failed: " + run.receipt());
         JsonArray cells = returned(run).getAsJsonArray("cells");
@@ -228,7 +226,6 @@ import com.dwinovo.numen.api.gametest.Checks;
         JsonArray lost = returned(run).getAsJsonArray("lost");
         boolean witch = lost.asList().stream().anyMatch(l -> l.getAsJsonObject().get("kind").getAsString().equals("entity")
                 && l.getAsJsonObject().get("name").getAsString().equals("minecraft:witch"));
-import com.dwinovo.numen.api.gametest.Checks;
         Checks.assertTrue(helper, witch, "the witch it spawned is reported, not spawned: " + lost);
         ToolRun build = lua(her, "minecraft.build.place(" + literal(cells) + ")");
         succeedWhen(helper, () -> {

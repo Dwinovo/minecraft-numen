@@ -300,7 +300,6 @@ public class CombatGameTests {
         succeedWhen(helper, () -> {
             Checks.assertTrue(helper, nobody.done() && !nobody.succeeded() && nobody.outcome().contains("999998"),
                     "naming only missing entities did not fail on the spot: " + nobody.reply());
-import com.dwinovo.numen.api.gametest.Checks;
             Checks.assertTrue(helper, attack.task() != null, "the attack was not accepted: " + attack.reply());
             com.dwinovo.numen.api.entity.Companions.dismiss(server, companion);
             pig.discard();
@@ -348,7 +347,6 @@ import com.dwinovo.numen.api.gametest.Checks;
         ToolRun clear = lua(companion, "return minecraft.fight.clear(7)");
 
         succeedWhen(helper, () -> {
-import com.dwinovo.numen.api.gametest.Checks;
             Checks.assertTrue(helper, clear.receipt() != null, "minecraft.fight.clear has not finished");
             Checks.assertTrue(helper, clear.ranToTheEnd() && clear.receipt().contains("\\nreturned: 2"),
                     "minecraft.fight.clear did not end after two fights: " + clear.receipt());
@@ -549,7 +547,6 @@ import com.dwinovo.numen.api.gametest.Checks;
             Checks.assertTrue(helper, nearby.contains(hunterId + " 20/20 HP, 3 blocks east, targeting you"),
                     "the mob after her is not listed as such: " + nearby);
             String wolfLine = nearby.lines().filter(line -> line.startsWith(wolfId)).findFirst().orElse("");
-import com.dwinovo.numen.api.gametest.Checks;
             Checks.assertTrue(helper, wolfLine.endsWith(" HP, 2 blocks west, owned by you"), "her wolf is not listed as hers: " + nearby);
             String buddyLine = nearby.lines().filter(line -> line.startsWith(
                     com.dwinovo.numen.api.sdk.EntityLabel.of(buddy) + " (Buddy) ")).findFirst().orElse("");
@@ -854,7 +851,6 @@ import com.dwinovo.numen.api.gametest.Checks;
         NumenPlayer companion = shooter(helper, new BlockPos(2, 2, 8),
                 new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.BLAZE_ROD));
         Zombie zombie = still(helper, new BlockPos(11, 2, 8));
-import com.dwinovo.numen.api.gametest.Checks;
         Checks.assertTrue(helper, com.dwinovo.numen.plugins.minecraft.combat.Loadout.forTarget(companion, zombie).ranged() == null,
                 "she found a ranged weapon in a blaze rod before any plugin provided one");
         TestGun gun = new TestGun();
@@ -862,7 +858,6 @@ import com.dwinovo.numen.api.gametest.Checks;
         // 插件给的武器全服的同伴都看得见:不论这条成败都撤掉
         com.dwinovo.numen.api.gametest.TestCleanup.whenFinished(helper,
                 () -> com.dwinovo.numen.api.NumenPlugins.roster().withdraw("gt_gun"));
-import com.dwinovo.numen.api.gametest.Checks;
         Checks.assertTrue(helper, com.dwinovo.numen.plugins.minecraft.combat.Loadout.forTarget(companion, zombie).ranged() != null,
                 "she did not pick the plugin's weapon once it was provided");
         lua(companion, "minecraft.fight.attack(" + ref(zombie) + ")");

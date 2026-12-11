@@ -80,7 +80,6 @@ public class ScriptGameTests {
             Checks.assertTrue(helper, receipt(round, script).get("success").getAsBoolean(), "the script failed: " + msg);
             Checks.assertTrue(helper, level.getBlockState(first).isAir() && level.getBlockState(second).isAir(),
                     "not both cells were cleared: " + msg);
-import com.dwinovo.numen.api.gametest.Checks;
             Checks.assertTrue(helper, msg.startsWith("ok · 2 calls"), msg);
             Checks.assertTrue(helper, msg.matches("(?s).*\nstderr:\nline 1 minecraft\\.build\\.place: .*\nline 2 minecraft\\.build\\.place: .*"),
                     "a line did not wait for its task to finish and report its account: " + msg);
@@ -118,7 +117,6 @@ import com.dwinovo.numen.api.gametest.Checks;
                     Checks.assertTrue(helper, round.result(script) == null, "the cut-off turn was handed a result");
                     String msg = JsonParser.parseString(round.programReceipt()).getAsJsonObject().get("message")
                             .getAsString();
-import com.dwinovo.numen.api.gametest.Checks;
                     Checks.assertTrue(helper, msg.matches("(?s)The script stopped at line 1 \\(minecraft\\.move\\.walk\\) after 1 call: "
                             + "this turn was cut off; t\\d+ was stopped too\\. Nothing after that ran\\..*"), msg);
                     Checks.assertTrue(helper, level.getBlockState(kept).is(Blocks.STONE), "the line after the stop ran");
@@ -146,11 +144,9 @@ import com.dwinovo.numen.api.gametest.Checks;
                 .thenWaitUntil(() -> Checks.assertTrue(helper, round.hasSettled(), "the script did not stop when the owner spoke"))
                 .thenExecute(() -> {
                     String msg = message(round, script);
-import com.dwinovo.numen.api.gametest.Checks;
                     Checks.assertTrue(helper, msg.matches("(?s)The script stopped at line 1 \\(minecraft\\.move\\.walk\\) after 1 call: "
                             + "your owner spoke; t\\d+ keeps running\\..*"), msg);
                     TaskRecord<?> now = CompanionTickDispatcher.currentTaskFor(her.getUUID());
-import com.dwinovo.numen.api.gametest.Checks;
                     Checks.assertTrue(helper, now != null && now.getToolName().equals("minecraft.move.walk"),
                             "the walk is no longer running: " + now);
                     CompanionFactory.despawn(level.getServer(), her);
@@ -186,10 +182,8 @@ import com.dwinovo.numen.api.gametest.Checks;
         steps(helper)
                 .thenExecute(() -> round[0] = round(helper, her, run))
                 .thenWaitUntil(() -> {
-import com.dwinovo.numen.api.gametest.Checks;
                     Checks.assertTrue(helper, round[0].hasSettled(), "minecraft.work.dig has not finished");
                     String msg = message(round[0], run);
-import com.dwinovo.numen.api.gametest.Checks;
                     Checks.assertTrue(helper, msg.startsWith("ok · "), msg);
                     Checks.assertTrue(helper, round[0].data().get("returned").getAsInt()
                             >= ores.size(), "minecraft.work.dig did not return the cells it dug: " + msg);
@@ -327,7 +321,6 @@ import com.dwinovo.numen.api.gametest.Checks;
 
         steps(helper)
                 .thenWaitUntil(() -> {
-import com.dwinovo.numen.api.gametest.Checks;
                     seat.pump();
                     Checks.assertTrue(helper, seat.seated(), "her seat is not open");
                 })
@@ -402,7 +395,6 @@ import com.dwinovo.numen.api.gametest.Checks;
 
         steps(helper)
                 .thenWaitUntil(() -> {
-import com.dwinovo.numen.api.gametest.Checks;
                     seat.pump();
                     Checks.assertTrue(helper, seat.seated(), "her seat is not open");
                 })
@@ -414,7 +406,6 @@ import com.dwinovo.numen.api.gametest.Checks;
                 .thenExecute(() -> {
                     String said = JsonParser.parseString(result.get().receipt()).getAsJsonObject().get("message")
                             .getAsString();
-import com.dwinovo.numen.api.gametest.Checks;
                     Checks.assertTrue(helper, said.endsWith("returned: Press:gt_press|false|no_function"),
                             "the lookup was not answered by name, or the missing mod's one was not refused: " + said);
                     NumenPlugins.roster().withdraw("gtk");
@@ -445,7 +436,6 @@ import com.dwinovo.numen.api.gametest.Checks;
                     Checks.assertTrue(helper, seat.seated(), "her seat is not open");
                 })
                 .thenExecute(() -> {
-import com.dwinovo.numen.api.gametest.Checks;
                     Checks.assertFalse(helper, com.dwinovo.numen.api.sdk.ApiDocs.namespaces(her.getUUID()).contains("gtcm"),
                             "the plugin list has a client-only mod the owner's client did not report");
                     ServerPrograms.run(her, her.getUUID(), owner.getUUID(), new ServerPrograms.Request(
@@ -457,13 +447,11 @@ import com.dwinovo.numen.api.gametest.Checks;
                     String receipt = refused.get().receipt();
                     Checks.assertTrue(helper, receipt.contains("no_function") && receipt.contains("needs the gametest_pad_mod mod"),
                             "the missing mod was not named: " + receipt);
-import com.dwinovo.numen.api.gametest.Checks;
                     seat.pump();
                     Checks.assertTrue(helper, seat.clientCalls == 0, "a call for a mod the client lacks was sent to it");
                     // 主人的客户端报了它(版本在先,能力在后,到齐才算报到)
                     com.dwinovo.numen.api.owner.Replies.hello(owner, com.dwinovo.numen.api.owner.Presence.PROTOCOL,
                             java.util.Set.of("gtcm"));
-import com.dwinovo.numen.api.gametest.Checks;
                     seat.pump();
                     Checks.assertTrue(helper, com.dwinovo.numen.api.sdk.ApiDocs.namespaces(her.getUUID()).contains("gtcm"),
                             "the plugin list does not have a client-only mod the owner's client reported");
@@ -472,12 +460,10 @@ import com.dwinovo.numen.api.gametest.Checks;
                             ServerSeats.transport(), CallObserver.NONE, answered::set);
                 })
                 .thenWaitUntil(() -> {
-import com.dwinovo.numen.api.gametest.Checks;
                     seat.pump();
                     Checks.assertTrue(helper, answered.get() != null, "the receipt has not come back");
                 })
                 .thenExecute(() -> {
-import com.dwinovo.numen.api.gametest.Checks;
                     Checks.assertTrue(helper, seat.clientCalls == 1 && answered.get().receipt().contains("returned: the pad"),
                             "the call did not reach the owner's client: " + answered.get().receipt());
                     seat.leave(owner, her);
@@ -502,7 +488,6 @@ import com.dwinovo.numen.api.gametest.Checks;
 
         steps(helper)
                 .thenWaitUntil(() -> {
-import com.dwinovo.numen.api.gametest.Checks;
                     seat.pump();
                     Checks.assertTrue(helper, seat.seated(), "her seat is not open");
                 })
@@ -516,7 +501,6 @@ import com.dwinovo.numen.api.gametest.Checks;
                 })
                 .thenExecute(() -> {
                     String receipt = result.get().receipt();
-import com.dwinovo.numen.api.gametest.Checks;
                     Checks.assertTrue(helper, seat.fragments > 1, "the request did not come down as fragments: " + seat.fragments);
                     Checks.assertTrue(helper, receipt.contains("returned: " + text.length()),
                             "the program did not run to the end with the whole text: " + receipt);

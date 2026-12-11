@@ -35,7 +35,6 @@ public class LocateGameTests {
             Checks.assertTrue(helper, locate.succeeded() && locate.outcome().startsWith("nearest ")
                             && locate.outcome().contains("plains"),
                     "the plains underfoot were not found: " + locate.outcome());
-import com.dwinovo.numen.api.gametest.Checks;
             Checks.assertTrue(helper, locate.task().getToolName().equals("minecraft.locate.biome"),
                     "the search is not named after the command: " + locate.task().getToolName());
             CompanionFactory.despawn(helper.getLevel().getServer(), companion);

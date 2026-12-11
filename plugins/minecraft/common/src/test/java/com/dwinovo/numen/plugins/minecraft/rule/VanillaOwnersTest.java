@@ -9,6 +9,8 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EntityReference;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.OwnableEntity;
 
 import org.junit.jupiter.api.BeforeAll;
@@ -54,8 +56,8 @@ class VanillaOwnersTest {
             this.owner = owner;
         }
 
-        @Override public UUID getOwnerUUID() {
-            return owner;
+        @Override public EntityReference<LivingEntity> getOwnerReference() {
+            return owner == null ? null : new EntityReference<>(owner);
         }
     }
 

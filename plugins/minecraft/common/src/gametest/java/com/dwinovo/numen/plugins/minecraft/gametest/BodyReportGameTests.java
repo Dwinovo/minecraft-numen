@@ -52,7 +52,6 @@ public class BodyReportGameTests {
         ToolRun ride = lua(companion, "minecraft.use.entity(" + ref(pig) + ")");
 
         succeedWhen(helper, () -> {
-import com.dwinovo.numen.api.gametest.Checks;
             Checks.assertTrue(helper, ride.done() && ride.succeeded(), "use entity did not finish: " + ride.outcome());
             Checks.assertTrue(helper, companion.getVehicle() == pig, "she is not riding the pig");
             Checks.assertTrue(helper, ride.outcome().contains(" — accepted"),

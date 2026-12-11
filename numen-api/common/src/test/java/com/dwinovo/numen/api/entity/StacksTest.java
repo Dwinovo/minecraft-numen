@@ -107,7 +107,7 @@ class StacksTest {
     /** 点名了一种:只认那一种的叠,排在前面的同名另一种不取;只说物品时取的是靠前的那一种。 */
     @Test
     void aNamedKindTakesOnlyItsOwnStacksPastAnEarlierStackOfTheSameItem() {
-        net.minecraft.world.entity.player.Inventory inventory = new net.minecraft.world.entity.player.Inventory(null);
+        net.minecraft.world.entity.player.Inventory inventory = new net.minecraft.world.entity.player.Inventory(null, new net.minecraft.world.entity.EntityEquipment());
         inventory.setItem(2, new ItemStack(Items.SHULKER_BOX));
         inventory.setItem(5, boxHolding(3));
         inventory.setItem(7, boxHolding(3));

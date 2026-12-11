@@ -184,7 +184,6 @@ public class DigGameTests {
         body.getInventory().setItem(20, new ItemStack(Items.IRON_PICKAXE));
         t.go(body, Goals.at(t.at(12, 1, 5)), NATURAL).within(347).arrives().then(r -> {
             if (dug(r).isEmpty()) {
-import com.dwinovo.numen.api.gametest.Checks;
                 throw Checks.failure("一格也没挖");
             }
             if (dug(r).stream().anyMatch(d -> !d.before().is(Blocks.STONE))) {

@@ -90,7 +90,6 @@ public class SleepGameTests {
         NumenPlayer companion = spawnAt(helper, "gametest_riser", new BlockPos(4, 2, 5), false);
 
         Steps steps = steps(helper);
-import com.dwinovo.numen.api.gametest.Checks;
         steps = call(helper, steps, companion, "minecraft.use.sleep()");
         steps = steps.thenWaitUntil(() -> Checks.assertTrue(helper, companion.isSleeping(), "she is not asleep"));
         steps = call(helper, steps, companion, "minecraft.use.wake()");

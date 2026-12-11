@@ -1,4 +1,5 @@
 package com.dwinovo.numen.plugins.minecraft.gametest;
+import com.dwinovo.numen.api.gametest.Checks;
 
 import net.minecraft.world.entity.EntitySpawnReason;
 import static com.dwinovo.numen.plugins.minecraft.gametest.GameTestKit.*;
@@ -156,7 +157,6 @@ public class WalkGameTests {
 
         steps(helper)
                 .thenExecute(() -> {
-import com.dwinovo.numen.api.gametest.Checks;
                     Checks.assertTrue(helper, companion.getVehicle() == boat, "she did not board the boat");
                     off[0] = lua(companion, "return minecraft.use.dismount()");
                 })
@@ -196,7 +196,6 @@ import com.dwinovo.numen.api.gametest.Checks;
         succeedWhen(helper, () -> {
             Checks.assertTrue(helper, walk.done() && away.done(), "the refusals have not replied");
             for (ToolRun refused : new ToolRun[] {walk, away}) {
-import com.dwinovo.numen.api.gametest.Checks;
                 Checks.assertTrue(helper, !refused.ranToTheEnd() && refused.tasks("minecraft.move.walk").isEmpty()
                                 && refused.receipt().contains("minecraft.use.dismount()"),
                         "riding should refuse the walk and name minecraft.use.dismount(): " + refused.receipt());
@@ -293,7 +292,6 @@ import com.dwinovo.numen.api.gametest.Checks;
         BlockPos home = companion.blockPosition();
         ToolRun[] runs = {null, null};
         steps(helper)
-import com.dwinovo.numen.api.gametest.Checks;
                 .thenExecute(() -> runs[0] = lua(companion, "return minecraft.move.walk(" + xyz(perch) + ")"))
                 .thenWaitUntil(() -> Checks.assertTrue(helper, runs[0].done(), "the climb has not finished"))
                 .thenExecute(() -> {
@@ -301,10 +299,8 @@ import com.dwinovo.numen.api.gametest.Checks;
                             "she did not get up: " + runs[0].outcome());
                     runs[1] = lua(companion, "return minecraft.move.walk(" + xyz(home) + ")");
                 })
-import com.dwinovo.numen.api.gametest.Checks;
                 .thenWaitUntil(() -> Checks.assertTrue(helper, runs[1].done(), "the way back has not finished"))
                 .thenExecute(() -> {
-import com.dwinovo.numen.api.gametest.Checks;
                     Checks.assertTrue(helper, runs[1].succeeded() && companion.blockPosition().distSqr(home) <= 4,
                             "she did not get back down: " + runs[1].outcome());
                     CompanionFactory.despawn(level.getServer(), companion);

@@ -53,7 +53,6 @@ public class DigGameTests {
         Mining mine = mineScanned(helper, companion, 9, "minecraft:acacia_log", 2);
 
         succeedWhen(helper, () -> {
-import com.dwinovo.numen.api.gametest.Checks;
             Checks.assertTrue(helper, mine.done(), "dig has not finished");
             Checks.assertTrue(helper, mine.succeeded() && mine.dug() >= 2,
                     "the canopy logs were not dug from the ground: " + mine.outcome());
@@ -123,7 +122,6 @@ import com.dwinovo.numen.api.gametest.Checks;
         Mining mine = mineScanned(helper, companion, 8, "minecraft:deepslate_diamond_ore", 2);
 
         succeedWhen(helper, () -> {
-import com.dwinovo.numen.api.gametest.Checks;
             Checks.assertTrue(helper, mine.done(), "dig has not finished");
             Checks.assertTrue(helper, mine.succeeded() && mine.dug() >= 2,
                     "companion has not dug 2 diamond ores: " + mine.outcome());
@@ -199,7 +197,6 @@ import com.dwinovo.numen.api.gametest.Checks;
                 + "return {dug = r.dug, without_drops = r.without_drops, drops = #r.drops + #r.on_ground}");
 
         succeedWhen(helper, () -> {
-import com.dwinovo.numen.api.gametest.Checks;
             Checks.assertTrue(helper, dig.done(), "dig has not finished");
             Checks.assertTrue(helper, dig.succeeded(), "the dig failed: " + dig.receipt());
             com.google.gson.JsonObject returned = dig.data().getAsJsonObject("returned");
@@ -311,7 +308,6 @@ import com.dwinovo.numen.api.gametest.Checks;
                             net.minecraft.world.entity.item.ItemEntity.class,
                             new net.minecraft.world.phys.AABB(helper.absolutePos(new BlockPos(8, 2, 8)))
                                     .inflate(24.0),
-import com.dwinovo.numen.api.gametest.Checks;
                             ie -> ie.getItem().is(Items.GOLD_BLOCK)).stream().mapToInt(ie -> ie.getItem().getCount()).sum();
                     Checks.assertTrue(helper, held + onTheGround == 12, "12 blocks were dug, but she holds " + held + " and "
                             + onTheGround + " lie on the ground");
@@ -341,7 +337,6 @@ import com.dwinovo.numen.api.gametest.Checks;
             Checks.assertTrue(helper, dig.done(), "work dig has not finished");
             Checks.assertTrue(helper, dig.succeeded() && dig.outcome().startsWith("dug 1 cell(s) of hay_block"),
                     "the cell was not dug: " + dig.outcome());
-import com.dwinovo.numen.api.gametest.Checks;
             var result = dig.result(com.dwinovo.numen.plugins.minecraft.task.dig.DigCompanionTask.Dug.class);
             Checks.assertTrue(helper, result.drops().equals(List.of(new com.dwinovo.numen.plugins.minecraft.task.dig.DigCompanionTask.DugOut(
                             "minecraft:hay_block", 1))) && result.onGround().size() == 1
@@ -394,7 +389,6 @@ import com.dwinovo.numen.api.gametest.Checks;
                     Checks.assertTrue(helper, refused[0] == null, "the mouse gave up on a block that was still there: " + refused[0]);
                     Checks.assertTrue(helper, strike instanceof com.dwinovo.numen.api.entity.Mouse.Strike.Broke,
                             "the obsidian has not broken yet: " + strike);
-import com.dwinovo.numen.api.gametest.Checks;
                     Checks.assertTrue(helper, level.getBlockState(obsidian).isAir(), "the block is still there");
                     Checks.assertTrue(helper, !level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class,
                                     new net.minecraft.world.phys.AABB(obsidian).inflate(1.5),
@@ -428,7 +422,6 @@ import com.dwinovo.numen.api.gametest.Checks;
             Checks.assertTrue(helper, dig.done(), "work dig has not finished");
             Checks.assertTrue(helper, dig.succeeded() && dig.outcome().startsWith("dug 1 cell(s) of obsidian"),
                     "the obsidian the server broke was not counted: " + dig.outcome());
-import com.dwinovo.numen.api.gametest.Checks;
             var drops = dig.result(com.dwinovo.numen.plugins.minecraft.task.dig.DigCompanionTask.Dug.class).drops();
             Checks.assertTrue(helper, drops.equals(List.of(new com.dwinovo.numen.plugins.minecraft.task.dig.DigCompanionTask.DugOut("minecraft:obsidian", 1))),
                     "what she dug out does not match: " + drops);
@@ -558,7 +551,6 @@ import com.dwinovo.numen.api.gametest.Checks;
 
         succeedWhen(helper, () -> {
             if (dig[0] == null) {
-import com.dwinovo.numen.api.gametest.Checks;
                 Checks.assertTrue(helper, scanned.done() && scanned.succeeded(), "the scan has not replied: " + scanned.reply());
                 dig[0] = lua(companion, "minecraft.work.dig(" + blocksIn(scanned.reply()) + ")");
             }

@@ -1,4 +1,5 @@
 package com.dwinovo.numen.plugins.minecraft.gametest;
+import com.dwinovo.numen.api.gametest.Checks;
 
 import static com.dwinovo.numen.plugins.minecraft.gametest.GameTestKit.*;
 
@@ -61,7 +62,6 @@ public class SwimGameTests {
         helper.onEachTick(() -> lowest[0] = Math.min(lowest[0], companion.getHealth()));
 
         succeedWhen(helper, () -> {
-import com.dwinovo.numen.api.gametest.Checks;
             Checks.assertTrue(helper, walk.done(), "minecraft.move.walk has not finished");
             Checks.assertTrue(helper, walk.succeeded() && companion.blockPosition().equals(there),
                     "she did not get through the channel: " + walk.outcome());
@@ -112,7 +112,6 @@ import com.dwinovo.numen.api.gametest.Checks;
         });
 
         succeedWhen(helper, () -> {
-import com.dwinovo.numen.api.gametest.Checks;
             Checks.assertTrue(helper, walled[0], "she never reached the air pocket under water");
             Checks.assertTrue(helper, walk.done(), "minecraft.move.walk has not finished");
             Checks.assertTrue(helper, plannedAir[0] >= Breath.RESERVE,

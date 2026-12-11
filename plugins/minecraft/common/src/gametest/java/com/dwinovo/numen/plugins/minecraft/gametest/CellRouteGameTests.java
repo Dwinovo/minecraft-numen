@@ -1,4 +1,5 @@
 package com.dwinovo.numen.plugins.minecraft.gametest;
+import com.dwinovo.numen.api.gametest.Checks;
 
 import static com.dwinovo.numen.plugins.minecraft.gametest.GameTestKit.*;
 
@@ -58,7 +59,6 @@ public class CellRouteGameTests {
         ToolRun walk = lua(companion, "minecraft.move.walk({" + block(near) + ", " + block(far) + "})");
 
         succeedWhen(helper, () -> {
-import com.dwinovo.numen.api.gametest.Checks;
             Checks.assertTrue(helper, walk.done(), "minecraft.move.walk has not finished");
             Checks.assertTrue(helper, walk.succeeded() && walk.outcome().contains("within 2 blocks"),
                     "she did not go beside the near chest: " + walk.outcome());
@@ -77,7 +77,6 @@ import com.dwinovo.numen.api.gametest.Checks;
         ToolRun walk = lua(companion, "minecraft.move.walk(" + cells(pen) + ", 3)");
 
         succeedWhen(helper, () -> {
-import com.dwinovo.numen.api.gametest.Checks;
             Checks.assertTrue(helper, walk.done(), "minecraft.move.walk has not finished");
             Checks.assertTrue(helper, walk.succeeded() && walk.outcome().contains("arrived within 3 blocks of 16 cells"),
                     "she did not stop near the cells: " + walk.outcome());

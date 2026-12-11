@@ -13,9 +13,10 @@ import com.dwinovo.numen.permission.Settings;
 import com.dwinovo.numen.permission.Tier;
 import com.dwinovo.numen.permission.Verb;
 import com.dwinovo.numen.api.gametest.GameTest;
-import net.minecraft.core.HolderLookup;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.util.datafix.DataFixTypes;
+import net.minecraft.world.level.saveddata.SavedDataType;
 import net.minecraft.world.level.saveddata.SavedData;
 
 import java.nio.file.Files;
@@ -114,25 +115,25 @@ public class DatabaseGameTests {
         var server = helper.getLevel().getServer();
         String name = "numen_gametest_legacy_" + UUID.randomUUID();
         LegacySavedData files = LegacySavedData.of(server);
-        SavedData saved = new SavedData() {
-            @Override
-            public CompoundTag save(CompoundTag tag, HolderLookup.Provider registries) {
-                tag.putString("kept", "yes");
-                return tag;
-            }
-        };
+        SavedData saved = new SavedData() {};
+        SavedDataType<SavedData> type = new SavedDataType<>(name, () -> saved,
+                CompoundTag.CODEC.xmap(tag -> saved, data -> {
+                    CompoundTag tag = new CompoundTag();
+                    tag.putString("kept", "yes");
+                    return tag;
+                }), DataFixTypes.SAVED_DATA_RANDOM_SEQUENCES);
 
         steps(helper)
                 .thenExecute(() -> {
                     var storage = server.overworld().getDataStorage();
-                    storage.set(name, saved);
+                    storage.set(type, saved);
                     saved.setDirty();
                     storage.saveAndJoin();
                 })
                 .thenWaitUntil(() -> {
                     Checks.assertTrue(helper, Files.isRegularFile(files.file(name)), "vanilla has not written " + files.file(name));
                     Checks.assertTrue(helper, files.names("numen_gametest_legacy_").contains(name), "the saved data is not listed");
-                    Checks.assertTrue(helper, files.read(name).map(read -> "yes".equals(read.getString("kept"))).orElse(false), "the saved data did not read back");
+                    Checks.assertTrue(helper, files.read(name).map(read -> "yes".equals(read.getStringOr("kept", ""))).orElse(false), "the saved data did not read back");
                 })
                 .thenExecute(() -> {
                     try {

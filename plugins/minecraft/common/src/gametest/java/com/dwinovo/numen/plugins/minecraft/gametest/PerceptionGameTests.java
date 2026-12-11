@@ -14,6 +14,7 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.Difficulty;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.npc.VillagerProfession;
 import net.minecraft.world.entity.animal.Pig;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -76,7 +77,6 @@ public class PerceptionGameTests {
         succeedWhen(helper, () -> {
             Checks.assertTrue(helper, storage.succeeded(), "reading the chest failed: " + storage.reply());
             String reply = storage.reply();
-import com.dwinovo.numen.api.gametest.Checks;
             java.util.Map<?, ?> held = said(storage, "storage");
             List<?> inventories = held != null && held.get("inventories") instanceof List<?> listed ? listed : List.of();
             Checks.assertTrue(helper, inventories.size() == 1 && inventories.get(0) instanceof java.util.Map<?, ?>,
@@ -84,7 +84,6 @@ import com.dwinovo.numen.api.gametest.Checks;
             java.util.Map<?, ?> inventory = (java.util.Map<?, ?>) inventories.get(0);
             Checks.assertTrue(helper, List.of("all", "down", "up", "north", "south", "west", "east").equals(inventory.get("sides")),
                     "the chest is not one storage exposed on every side: " + reply);
-import com.dwinovo.numen.api.gametest.Checks;
             Checks.assertTrue(helper, List.of(java.util.Map.of("slot", 0L, "item", "minecraft:diamond", "count", 5L))
                             .equals(inventory.get("items")),
                     "the chest's diamonds are not in the reply: " + reply);
@@ -116,7 +115,6 @@ import com.dwinovo.numen.api.gametest.Checks;
                 })
                 .thenWaitUntil(() -> {
                     String m = rows(map.get());
-import com.dwinovo.numen.api.gametest.Checks;
                     Checks.assertTrue(helper, cell(m, 2, 0) == '#', "the wall two east is not #: \n" + m);
                     Checks.assertTrue(helper, cell(m, 0, -2) == '^', "the step two north is not ^: \n" + m);
                     Checks.assertTrue(helper, cell(m, -2, 0) == '~', "the water two west is not ~: \n" + m);
@@ -168,7 +166,7 @@ import com.dwinovo.numen.api.gametest.Checks;
         villager.snapTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0.0f, 0.0f);
         villager.setNoAi(true);
         villager.setVillagerData(villager.getVillagerData()
-                .setProfession(net.minecraft.world.entity.npc.VillagerProfession.FARMER).setLevel(2));
+                .withProfession(helper.getLevel().registryAccess(), VillagerProfession.FARMER).withLevel(2));
         helper.getLevel().addFreshEntity(villager);
         NumenPlayer companion = spawnAt(helper, "gametest_census", new BlockPos(3, 2, 3), false);
         ToolRun scan = lua(companion, "minecraft.scan.entity(" + ref(villager) + ")");
@@ -228,7 +226,6 @@ import com.dwinovo.numen.api.gametest.Checks;
             Checks.assertTrue(helper, rows.get(1).has("owner")
                             && rows.get(1).get("owner").getAsString().equals("your owner"),
                     "her owner's wolf is not marked as his: " + rows.get(1));
-import com.dwinovo.numen.api.gametest.Checks;
             Checks.assertTrue(helper, rows.get(1).has("name") && rows.get(1).get("name").getAsString().equals("Buddy")
                             && !rows.get(0).has("name"),
                     "the named wolf does not carry its name, or an unnamed one carries one: " + rows.get(1) + " " + rows.get(0));
@@ -319,7 +316,6 @@ import com.dwinovo.numen.api.gametest.Checks;
                     "the sword in her hand is not reported: " + status.reply());
             Checks.assertTrue(helper, s.getAsJsonObject("backpack_slots").get("used").getAsInt() == 2,
                     "the backpack does not count two used slots: " + status.reply());
-import com.dwinovo.numen.api.gametest.Checks;
             Checks.assertTrue(helper, s.get("hp").getAsFloat() == companion.getHealth(), "hp is not her health");
             Checks.assertTrue(helper, s.getAsJsonObject("facing").get("yaw").getAsFloat() == companion.getYRot(),
                     "she cannot read which way she faces: " + status.reply());
@@ -441,7 +437,6 @@ import com.dwinovo.numen.api.gametest.Checks;
 
         // 搜索的中心是她脚下那一格,落地之前那一格还没定
         steps(helper)
-import com.dwinovo.numen.api.gametest.Checks;
                 .thenWaitUntil(() -> Checks.assertTrue(helper, companion.onGround(), "she has not landed"))
                 .thenExecute(() -> viaTool.set(lua(companion, "minecraft.scan.blocks(\"minecraft:gold_block\", \"#minecraft:logs\", {radius = " + 8 + "})")))
                 .thenWaitUntil(() -> Checks.assertTrue(helper, viaTool.get().reply() != null, "scan_blocks has not answered"))
@@ -449,7 +444,6 @@ import com.dwinovo.numen.api.gametest.Checks;
                 .thenWaitUntil(() -> {
                     String tool = viaTool.get().reply();
                     String line = viaCommand.get().reply();
-import com.dwinovo.numen.api.gametest.Checks;
                     Checks.assertTrue(helper, line != null, "scan blocks has not answered");
                     Checks.assertTrue(helper, found(tool, gold) && found(tool, log),
                             "the gold block and the log are not both found: " + tool);
@@ -505,7 +499,6 @@ import com.dwinovo.numen.api.gametest.Checks;
         ToolRun onAir = lua(companion, "minecraft.scan.block(" + xyz(air) + ")");
 
         succeedWhen(helper, () -> {
-import com.dwinovo.numen.api.gametest.Checks;
             Checks.assertTrue(helper, onStone.succeeded() && java.util.Map.of().equals(onStone.field("details")),
                     "stone was not reported with nothing more known: " + onStone.reply());
             Checks.assertTrue(helper, onAir.succeeded() && Boolean.TRUE.equals(onAir.field("is_air"))
@@ -584,7 +577,6 @@ import com.dwinovo.numen.api.gametest.Checks;
                 + xyz(hidden) + "), cow = minecraft.scan.sight(" + ref(cow) + ")}");
 
         succeedWhen(helper, () -> {
-import com.dwinovo.numen.api.gametest.Checks;
             Checks.assertTrue(helper, seen.receipt() != null, "minecraft.scan.sight has not answered");
             Checks.assertTrue(helper, seen.ranToTheEnd(), "minecraft.scan.sight failed: " + seen.receipt());
             var got = seen.data().getAsJsonObject("returned");
@@ -658,7 +650,6 @@ import com.dwinovo.numen.api.gametest.Checks;
             Checks.assertTrue(helper, res != null, "the search never came back while every tick was already spent");
             Checks.assertTrue(helper, res.matches().stream().anyMatch(h -> h.pos().equals(sponge)),
                     "the sponge on the site was not found");
-import com.dwinovo.numen.api.gametest.Checks;
             var coverage = res.coverage();
             Checks.assertTrue(helper, coverage.sectionCapHit() || !coverage.stoppedEarly() && !coverage.collectCapHit(),
                     "the search came back without a conclusion about its coverage");

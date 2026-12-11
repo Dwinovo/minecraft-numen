@@ -18,6 +18,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.alchemy.PotionContents;
 import net.minecraft.world.item.alchemy.Potions;
+import net.minecraft.world.item.component.Bees;
 import net.minecraft.world.item.component.BundleContents;
 import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.item.component.ItemContainerContents;
@@ -148,7 +149,7 @@ class VanillaItemDescribersTest {
     void aPotionWithOnlyAddedEffectsListsThem() {
         ItemStack brewed = new ItemStack(Items.POTION);
         brewed.set(DataComponents.POTION_CONTENTS, new PotionContents(Optional.empty(), Optional.empty(),
-                List.of(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, 200)), Optional.empty()));
+                List.of(new MobEffectInstance(MobEffects.SPEED, 200)), Optional.empty()));
         assertEquals(Map.of("effects", List.of("minecraft:speed")), VanillaDescribers.potion(null, brewed));
     }
 
@@ -194,8 +195,8 @@ class VanillaItemDescribersTest {
         assertEquals("minecraft:player_head[head={owner=\"Notch\"}]", label(head, "head", whose));
 
         ItemStack nest = new ItemStack(Items.BEE_NEST);
-        nest.set(DataComponents.BEES, List.of(new BeehiveBlockEntity.Occupant(CustomData.EMPTY, 0, 0),
-                new BeehiveBlockEntity.Occupant(CustomData.EMPTY, 0, 0)));
+        nest.set(DataComponents.BEES, new Bees(List.of(new BeehiveBlockEntity.Occupant(CustomData.EMPTY, 0, 0),
+                new BeehiveBlockEntity.Occupant(CustomData.EMPTY, 0, 0))));
         Map<String, Object> bees = VanillaDescribers.bees(null, nest);
         assertEquals(Map.of("count", 2), bees);
         assertEquals("minecraft:bee_nest[bees={count=2}]", label(nest, "bees", bees));

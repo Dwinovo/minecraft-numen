@@ -44,7 +44,6 @@ public class CollectGameTests {
                 + "minecraft.move.walk(item) end");
 
         succeedWhen(helper, () -> {
-import com.dwinovo.numen.api.gametest.Checks;
             Checks.assertTrue(helper, sweep.receipt() != null, "the program has not finished");
             Checks.assertTrue(helper, sweep.ranToTheEnd(), "a walk to an item failed: " + sweep.receipt());
             Checks.assertTrue(helper, companion.getInventory().countItem(Items.IRON_INGOT) == 3
@@ -87,7 +86,6 @@ import com.dwinovo.numen.api.gametest.Checks;
         ToolRun walk = lua(companion, WALK_TO_NEAREST);
 
         succeedWhen(helper, () -> {
-import com.dwinovo.numen.api.gametest.Checks;
             Checks.assertTrue(helper, walk.receipt() != null, "the walk has not finished");
             Checks.assertTrue(helper, walk.ranToTheEnd() && companion.getInventory().countItem(Items.IRON_INGOT) == 3,
                     "the ingots in the pocket were not picked up: " + walk.receipt());
@@ -127,7 +125,6 @@ import com.dwinovo.numen.api.gametest.Checks;
         ToolRun walk = lua(companion, WALK_TO_NEAREST);
 
         succeedWhen(helper, () -> {
-import com.dwinovo.numen.api.gametest.Checks;
             Checks.assertTrue(helper, walk.receipt() != null, "the walk has not finished");
             Checks.assertTrue(helper, !walk.ranToTheEnd() && walk.receipt().contains("minecraft.move.walk: "),
                     "a walk to an item with no way to it did not fail: " + walk.receipt());
@@ -155,7 +152,6 @@ import com.dwinovo.numen.api.gametest.Checks;
         ToolRun walk = lua(companion, WALK_TO_NEAREST);
 
         succeedWhen(helper, () -> {
-import com.dwinovo.numen.api.gametest.Checks;
             Checks.assertTrue(helper, walk.receipt() != null, "the walk has not finished");
             Checks.assertTrue(helper, walk.ranToTheEnd() && companion.getInventory().countItem(Items.IRON_INGOT) == 3,
                     "the fresh drop at her feet was not picked up: " + walk.receipt());
