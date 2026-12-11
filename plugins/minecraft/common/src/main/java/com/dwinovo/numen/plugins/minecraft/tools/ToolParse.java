@@ -53,7 +53,7 @@ public final class ToolParse {
             }
             ResourceLocation id = ResourceLocation.tryParse(raw);
             if (id == null) continue;
-            Block b = BuiltInRegistries.BLOCK.get(id);
+            Block b = BuiltInRegistries.BLOCK.getValue(id);
             if (b != null && b != Blocks.AIR) out.add(b);
         }
         if (out.isEmpty()) {
@@ -72,7 +72,7 @@ public final class ToolParse {
         List<String> blocks = new ArrayList<>();
         for (String raw : ids) {
             List<ResourceLocation> tagsHolding = IdSuggest.containing(
-                    BuiltInRegistries.BLOCK.getTagNames().map(TagKey::location), raw, CLOSE_NAMES);
+                    BuiltInRegistries.BLOCK.getTags().map(tag -> tag.key().location()), raw, CLOSE_NAMES);
             List<ResourceLocation> blocksHolding = IdSuggest.containing(
                     BuiltInRegistries.BLOCK.keySet().stream(), raw, CLOSE_NAMES);
             tagsHolding.forEach(tag -> tags.add(InitTag.TAG_PREFIX + tag));

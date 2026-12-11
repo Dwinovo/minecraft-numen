@@ -104,8 +104,8 @@ final class SectionWalk {
         this.centerChunkZ = SectionPos.blockToSectionCoord(center.getZ());
         this.maxRing = SearchGeometry.maxRing(center.getX(), center.getZ(), radius);
         this.sectionOrder = SearchGeometry.sectionOrder(
-                SectionPos.blockToSectionCoord(Math.max(center.getY() - radius, level.getMinBuildHeight())),
-                SectionPos.blockToSectionCoord(Math.min(center.getY() + radius, level.getMaxBuildHeight())),
+                SectionPos.blockToSectionCoord(Math.max(center.getY() - radius, level.getMinY())),
+                SectionPos.blockToSectionCoord(Math.min(center.getY() + radius, level.getMaxY() + 1)),
                 SectionPos.blockToSectionCoord(center.getY()));
         int side = 2 * maxRing + 1;
         this.columnsTotal = side * side;

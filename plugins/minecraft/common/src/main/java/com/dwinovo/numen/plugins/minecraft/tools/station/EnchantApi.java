@@ -117,7 +117,7 @@ public final class EnchantApi {
     }
 
     private static EnchantOptions read(EnchantmentMenu menu, NumenPlayer her) {
-        var ids = her.level().registryAccess().registryOrThrow(Registries.ENCHANTMENT).asHolderIdMap();
+        var ids = her.level().registryAccess().lookupOrThrow(Registries.ENCHANTMENT).asHolderIdMap();
         List<EnchantChoice> options = new ArrayList<>();
         for (int i = 0; i < menu.costs.length; i++) {
             Holder<Enchantment> clue = menu.enchantClue[i] < 0 ? null : ids.byId(menu.enchantClue[i]);

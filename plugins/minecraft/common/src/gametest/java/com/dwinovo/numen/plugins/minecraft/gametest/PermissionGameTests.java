@@ -1,5 +1,6 @@
 package com.dwinovo.numen.plugins.minecraft.gametest;
 
+import net.minecraft.world.entity.EntitySpawnReason;
 import com.dwinovo.numen.api.entity.CompanionFactory;
 import com.dwinovo.numen.api.entity.NumenPlayer;
 import com.dwinovo.numen.api.task.TaskRecord;
@@ -403,7 +404,7 @@ public class PermissionGameTests {
         net.minecraft.server.level.ServerPlayer owner = presentSeatedOwner(helper, companion, "gametest_swineherd");
         storeOf(owner).edit(companion.getUUID(), new com.dwinovo.numen.permission.Edit.SetTier(
                 com.dwinovo.numen.permission.Verb.ATTACK, com.dwinovo.numen.permission.Tier.ASK));
-        var pig = EntityType.PIG.create(level);
+        var pig = EntityType.PIG.create(level, EntitySpawnReason.STRUCTURE);
         helper.assertTrue(pig != null, "pig did not spawn");
         BlockPos at = helper.absolutePos(new BlockPos(6, 2, 4));
         pig.moveTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0.0f, 0.0f);
@@ -583,8 +584,8 @@ public class PermissionGameTests {
         ServerLevel level = helper.getLevel();
         BlockPos chest = helper.absolutePos(new BlockPos(6, 2, 5));
         level.setBlockAndUpdate(chest, Blocks.CHEST.defaultBlockState());
-        var wild = EntityType.WOLF.create(level);
-        var pet = EntityType.WOLF.create(level);
+        var wild = EntityType.WOLF.create(level, EntitySpawnReason.STRUCTURE);
+        var pet = EntityType.WOLF.create(level, EntitySpawnReason.STRUCTURE);
         helper.assertTrue(wild != null && pet != null, "wolf did not spawn");
         BlockPos wolfAt = helper.absolutePos(new BlockPos(6, 2, 9));
         wild.moveTo(wolfAt.getX() + 0.5, wolfAt.getY(), wolfAt.getZ() + 0.5, 0.0f, 0.0f);
@@ -628,9 +629,9 @@ public class PermissionGameTests {
     public static void only_a_player_owner_makes_an_entity_someones(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         BlockPos at = helper.absolutePos(new BlockPos(6, 2, 9));
-        var evoker = EntityType.EVOKER.create(level);
-        var minion = EntityType.WOLF.create(level);
-        var pet = EntityType.WOLF.create(level);
+        var evoker = EntityType.EVOKER.create(level, EntitySpawnReason.STRUCTURE);
+        var minion = EntityType.WOLF.create(level, EntitySpawnReason.STRUCTURE);
+        var pet = EntityType.WOLF.create(level, EntitySpawnReason.STRUCTURE);
         helper.assertTrue(evoker != null && minion != null && pet != null, "entities did not spawn");
         evoker.moveTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0.0f, 0.0f);
         evoker.setNoAi(true);
@@ -741,7 +742,7 @@ public class PermissionGameTests {
     @GameTest(template = "floor16", timeoutTicks = 200, batch = "numen_permission")
     public static void attack_asks_when_the_tier_is_ask_then_hits_after_yes(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
-        var villager = EntityType.VILLAGER.create(level);
+        var villager = EntityType.VILLAGER.create(level, EntitySpawnReason.STRUCTURE);
         BlockPos at = helper.absolutePos(new BlockPos(7, 2, 4));
         villager.moveTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0.0f, 0.0f);
         villager.setNoAi(true);
@@ -779,7 +780,7 @@ public class PermissionGameTests {
     @GameTest(template = "floor16", timeoutTicks = 200, batch = "numen_permission")
     public static void attack_the_owners_tamed_wolf_is_refused_without_the_owner(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
-        var wolf = EntityType.WOLF.create(level);
+        var wolf = EntityType.WOLF.create(level, EntitySpawnReason.STRUCTURE);
         BlockPos at = helper.absolutePos(new BlockPos(7, 2, 4));
         wolf.moveTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0.0f, 0.0f);
         wolf.setTame(true, false);
