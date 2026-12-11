@@ -1,7 +1,6 @@
 package com.dwinovo.numen.api.client.ui.mc;
 
 import com.dwinovo.numen.api.mixin.inject.GuiGraphicsAccessor;
-import com.dwinovo.numen.api.mixin.inject.ScissorStackAccessor;
 
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
@@ -22,6 +21,6 @@ final class GuiParts {
 
     /** 此刻的裁剪框(位姿已经算进去的屏幕坐标);没开裁剪框是 null。 */
     static ScreenRectangle scissor(GuiGraphics g) {
-        return ((ScissorStackAccessor) ((GuiGraphicsAccessor) g).numen$scissorStack()).numen$peek();
+        return ((GuiScissor) g).numen$scissor();
     }
 }
