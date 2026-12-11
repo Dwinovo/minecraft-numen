@@ -195,7 +195,7 @@ public class PluginGameTests {
         Checks.assertTrue(helper, runnerRegistered(companion), "the plugin's task runner was not registered");
         var admin = GameTestKit.presentPlayer(helper, null, "gametest_plugin_toggler");
         server.getPlayerList().getOps().add(new net.minecraft.server.players.ServerOpListEntry(new net.minecraft.server.players.NameAndId(admin.getGameProfile()),
-                4, false));
+                net.minecraft.server.permissions.LevelBasedPermissionSet.OWNER, false));
         com.dwinovo.numen.api.owner.Replies.hello(admin, com.dwinovo.numen.api.owner.Presence.PROTOCOL);
         GameTestKit.received(admin);
 

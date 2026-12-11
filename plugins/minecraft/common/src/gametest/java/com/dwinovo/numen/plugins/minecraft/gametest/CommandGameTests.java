@@ -390,7 +390,7 @@ public class CommandGameTests {
         // 这条验的是命令的权限等级跟着主人走,不是要不要问:把"执行命令"定成许
         storeOf(owner).edit(companion.getUUID(), new com.dwinovo.numen.permission.Edit.SetTier(Verb.COMMAND,
                 com.dwinovo.numen.permission.Tier.ALLOW));
-        companion.level().getServer().getPlayerList().getOps().add(new ServerOpListEntry(new net.minecraft.server.players.NameAndId(companion.getGameProfile()), 4, false));
+        companion.level().getServer().getPlayerList().getOps().add(new ServerOpListEntry(new net.minecraft.server.players.NameAndId(companion.getGameProfile()), net.minecraft.server.permissions.LevelBasedPermissionSet.OWNER, false));
         ToolRun borrowed = lua(companion, "minecraft.command.run(\"give @s minecraft:diamond\")");
         String help = said(lua(companion, "minecraft.command.run(\"help\")"));
         Checks.assertTrue(helper, borrowed.refused() && borrowed.outcome().contains("the server does not let you use /give"),
