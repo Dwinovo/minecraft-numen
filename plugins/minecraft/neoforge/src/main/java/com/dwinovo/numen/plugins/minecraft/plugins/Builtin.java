@@ -20,7 +20,7 @@ import java.nio.file.Path;
  * compileOnly——提前加载就是 {@code ClassNotFoundException},整个模组入口跟着炸。
  * 各联动的接线放进各自的嵌套类,闸门开了才碰到它。
  *
- * <p>本分支(1.21.10)只带 Curios、Litematica 与 JEI,其余联动不带。
+ * <p>本分支(1.21.11)只带 Curios、FTB Quests、Litematica 与 JEI,其余联动不带。
  */
 public final class Builtin {
 

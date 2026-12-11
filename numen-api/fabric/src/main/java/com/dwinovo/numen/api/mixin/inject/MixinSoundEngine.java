@@ -26,7 +26,7 @@ import java.util.concurrent.CompletableFuture;
  * <p>只管自己的声音,而且是包住这一处调用、不独占它:fabric-sound-api-v1 等别的模组也在这里换取数
  * (它用的是 {@code @Redirect},一处只容得下一个),不是我们的声音就原样交回去,由它们或原版来取。
  *
- * <p>NeoForge <b>不走这里</b>:其 1.21.10 补丁已提前引入官方钩子,那侧由
+ * <p>NeoForge <b>不走这里</b>:其 1.21.11 补丁已提前引入官方钩子,那侧由
  * {@code NeoEntityVoiceSound}/{@code NeoVoicePreviewSound} 直接覆写,零 mixin
  * (vanilla 形状的 INVOKE 在其运行时不存在,本 mixin 若留在 common 会因
  * 0 目标掀桌——这正是分家的原因)。

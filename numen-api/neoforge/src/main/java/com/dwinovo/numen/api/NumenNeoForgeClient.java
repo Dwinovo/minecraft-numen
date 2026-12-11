@@ -9,7 +9,7 @@ import net.neoforged.neoforge.common.NeoForge;
 
 
 /**
- * Client entry point. 1.21.10 still has SEPARATE mod and game event buses,
+ * Client entry point. 1.21.11 still has SEPARATE mod and game event buses,
  * so a single {@code @EventBusSubscriber} can't carry both
  * — registration events (key mappings / GUI layers / reload listeners) are mod-bus,
  * the tick / world-render / disconnect hooks are game-bus. We register each on its
