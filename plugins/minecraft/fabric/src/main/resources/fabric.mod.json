@@ -24,9 +24,6 @@
         ],
         "fabric-datagen": [
             "com.dwinovo.numen.plugins.minecraft.data.FabricDataGenerators"
-        ],
-        "jei_mod_plugin": [
-            "com.dwinovo.numen.plugins.jei.NumenJeiPlugin"
         ]
     },
     "mixins": [

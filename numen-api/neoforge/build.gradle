@@ -35,6 +35,12 @@ dependencies {
     // 这里只是把它的 jar 装进去,和装一个别的内嵌库没有两样。
     jarJar(project(':plugins:minecraft:neoforge'))
     gametestCompileOnly rootProject.project(':numen-api:common').sourceSets.testFixtures.output
+    // Numen API 与 Numen 的 mixin 用 WrapMethod(MixinExtras 0.4.0 起才有),NeoForge 21.0 自带的是 0.3.5:编译对着 0.5.3(同坐标取高版本),
+    // 发行 jar 里内嵌一份,FML 的内嵌选择让高版本顶替 NeoForge 自带的那份。Numen 的发行 jar 内嵌本模块的 jar,一并带上。
+    compileOnly 'io.github.llamalad7:mixinextras-neoforge:0.5.3'
+    jarJar('io.github.llamalad7:mixinextras-neoforge') {
+        version { strictly '[0.5.3,)'; prefer '0.5.3' }
+    }
 }
 processGametestResources {
     var expandProps = ['neoforge_loader_version_range': neoforge_loader_version_range]
