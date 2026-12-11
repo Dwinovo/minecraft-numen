@@ -72,7 +72,7 @@ public final class NeoForgeNetworkChannel implements INetworkChannel {
             com.dwinovo.numen.api.Constants.LOG.warn("[numen] no connection; dropped C2S packet {}", payload.type().id());
             return;
         }
-        // 1.21.8: client->server sends moved to the client-only ClientPacketDistributor.
+        // 1.21.10: client->server sends moved to the client-only ClientPacketDistributor.
         net.neoforged.neoforge.client.network.ClientPacketDistributor.sendToServer(payload);
     }
 
