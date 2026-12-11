@@ -1,0 +1,95 @@
+Numen — Art & Assets license (All Rights Reserved)
+
+Copyright (c) 2026 Dwinovo. All rights reserved.
+
+The source code of Numen is licensed under LGPL-3.0 (see LICENSE, and
+licenses/GPL-3.0.txt for the GNU GPL it builds on).
+This file covers the project's original art instead, collectively the "Assets":
+
+  - the in-game textures under
+    `numen-api/common/src/main/resources/assets/numen/textures/`;
+  - the vector icons under
+    `numen-api/common/src/main/resources/assets/numen/icons/`, except the
+    third-party one named below;
+  - the mod icons `numen-api/common/src/main/resources/numen.png` and
+    `plugins/minecraft/common/src/main/resources/numen_minecraft.png`;
+  - the logos and branding images under `assets/branding/`.
+
+Diagrams (CC BY 4.0, NOT covered by the reservation below)
+-------------------------------------------------------------------------------
+
+These files may be shared and adapted, including commercially, under the
+Creative Commons Attribution 4.0 International license
+(https://creativecommons.org/licenses/by/4.0/), with attribution to
+"Numen (言出法随) by Dwinovo, https://github.com/Dwinovo/minecraft-numen":
+
+  - the diagrams under `assets/diagrams/`.
+
+This covers the project's own rights only.
+
+Third-party art (NOT covered by the reservation below)
+------------------------------------------------------
+
+These files are not the project's art and stay under their own licences.
+
+  - `numen-api/common/src/main/resources/assets/numen/icons/gear.svg` is the
+    "settings" icon of Lucide (https://lucide.dev), scaled into a 12x12 box.
+
+    ISC License
+
+    Copyright (c) 2026 Lucide Icons and Contributors
+
+    Permission to use, copy, modify, and/or distribute this software for any
+    purpose with or without fee is hereby granted, provided that the above
+    copyright notice and this permission notice appear in all copies.
+
+    THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
+    WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
+    MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
+    ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
+    WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
+    ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
+    OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+
+  - `ai/src/main/resources/numen_provider_logos/*.svg` are the provider logos
+    published by models.dev (https://models.dev, https://github.com/sst/models.dev),
+    fetched by `:ai:updateModelsSnapshot`. The logos are trademarks of their
+    respective owners and are shown only to identify the provider of a model.
+
+    MIT License
+
+    Copyright (c) 2025 models.dev
+
+    Permission is hereby granted, free of charge, to any person obtaining a copy
+    of this software and associated documentation files (the "Software"), to deal
+    in the Software without restriction, including without limitation the rights
+    to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+    copies of the Software, and to permit persons to whom the Software is
+    furnished to do so, subject to the following conditions:
+
+    The above copyright notice and this permission notice shall be included in all
+    copies or substantial portions of the Software.
+
+    THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+    IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+    FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+    AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+    LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+    OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+    SOFTWARE.
+
+The Assets are NOT covered by the LGPL-3.0. All rights to the Assets are
+reserved by the copyright holder. You may NOT copy, redistribute, modify, or
+use the Assets, in whole or in part, in any other project or product (free or
+commercial), except:
+
+  1. as they are distributed and used inside an unmodified official build of
+     Numen; or
+  2. with prior written permission from the copyright holder.
+
+The names "Numen" and "言出法随", and the project's branding, are reserved and
+may not be used to identify, advertise, or pass off derivative or third-party
+distributions as the official project.
+
+Asset license requests: open an issue at
+https://github.com/Dwinovo/minecraft-numen/issues

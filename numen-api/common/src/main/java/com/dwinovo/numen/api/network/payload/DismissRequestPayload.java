@@ -1,0 +1,41 @@
+package com.dwinovo.numen.api.network.payload;
+
+import com.dwinovo.numen.api.Constants;
+import com.dwinovo.numen.api.entity.Companions;
+import io.netty.buffer.ByteBuf;
+import net.minecraft.core.UUIDUtil;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+
+import java.util.List;
+import java.util.UUID;
+
+/**
+ * Client → Server: the owner asked to permanently delete a companion from the panel (profile page → confirm).
+ * This side only checks the companion is the caller's; what dismissal does is {@link Companions#dismiss}.
+ */
+public record DismissRequestPayload(UUID uuid) implements CustomPacketPayload {
+
+    public static final Type<DismissRequestPayload> TYPE = new Type<>(
+            ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "dismiss_request"));
+
+    public static final StreamCodec<ByteBuf, DismissRequestPayload> STREAM_CODEC =
+            StreamCodec.composite(UUIDUtil.STREAM_CODEC, DismissRequestPayload::uuid, DismissRequestPayload::new);
+
+    @Override
+    public Type<? extends CustomPacketPayload> type() {
+        return TYPE;
+    }
+
+    /** Server main thread. */
+    public static void handle(DismissRequestPayload p, ServerPlayer owner) {
+        MinecraftServer server = ((ServerLevel) owner.level()).getServer();
+        if (server == null || p.uuid() == null) return;
+        if (!Companions.owns(server, owner.getUUID(), p.uuid())) return;
+        Companions.dismiss(server, owner.getUUID(), List.of(p.uuid()));
+    }
+}

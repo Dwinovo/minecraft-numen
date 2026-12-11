@@ -1,0 +1,77 @@
+/**
+ * 端到端测试在平台项目这一侧的共用部分(plugins/minecraft/neoforge 应用它,起服层 numen-e2e-neoforge 再应用它):
+ * 一台真服务端 + 一个按原版客户端协议(MCProtocolLib)连进去的无头客户端,把玩家能做的事从头走一遍:
+ * 进服、翻译、召唤、私聊、会话指令、补全、征询。场景是 plugins/minecraft/common 的 e2e 源码集(和 GameTest 用例同处),
+ * 不发布、不进发行 jar。
+ *
+ * <p>分两层:
+ * <ul>
+ *   <li>场景:只认下面 {@code ext.e2e} 这份规格——一个地址、一个 RCON 口、一个本地的假模型端点,不知道服务端是怎么起的;</li>
+ *   <li>起服:提供 {@code e2eServerStart}/{@code e2eServerStop} 两个任务、满足这份规格(buildSrc 的 numen-e2e-neoforge)。</li>
+ * </ul>
+ * 这里提供规格、现取端口、种子和 {@code e2eTest}(起服、跑场景、关服,一条命令):
+ * {@code ./gradlew :plugins:minecraft:neoforge:e2eTest --no-daemon}。
+ */
+evaluationDependsOn(':plugins:minecraft:common')
+
+/**
+ * 场景对服务端的全部要求。三个端口(服务端、RCON、假模型)每次运行时由 e2ePorts 现取空闲的填进来,并行的 worktree 与 CI 互不相踩;
+ * 起服层排在它后面、在执行期读这份规格,所以下面的端口只是占位。假模型在测试进程里,是无头主人客户端上她的大脑调的模型,服务端不知道它。
+ */
+ext.e2e = [
+        host        : '127.0.0.1',
+        port        : 0,
+        rconPort    : 0,
+        rconPassword: 'e2e',
+        modelPort   : 0,
+        modelKey    : 'e2e-key',
+]
+
+tasks.register('e2ePorts') {
+    group = 'verification'
+    description = '现取三个空闲端口(服务端、RCON、假模型)填进规格'
+    outputs.upToDateWhen { false }
+    def spec = e2e
+    doLast {
+        // 三个一起占着再放,不会取到同一个
+        def sockets = (1..3).collect { new ServerSocket(0) }
+        try {
+            spec.port = sockets[0].localPort
+            spec.rconPort = sockets[1].localPort
+            spec.modelPort = sockets[2].localPort
+        } finally {
+            sockets*.close()
+        }
+        logger.lifecycle("[numen-e2e] 端口 服务端 ${spec.port}、RCON ${spec.rconPort}、假模型 ${spec.modelPort}")
+    }
+}
+
+def scenes = project(':plugins:minecraft:common').sourceSets.getByName('e2e')
+
+tasks.register('e2eTest', Test) {
+    group = 'verification'
+    description = '端到端测试:起服务端、用原版客户端协议走一遍玩家能做的事、关服'
+    testClassesDirs = scenes.output.classesDirs
+    classpath = scenes.runtimeClasspath
+    useJUnitPlatform()
+    dependsOn 'e2eServerStart'
+    finalizedBy 'e2eServerStop'
+    // 一次起服只跑一遍,不借 Gradle 的最新检查跳过
+    outputs.upToDateWhen { false }
+    // 一个场景一个场景串行:都连同一台服务端,玩家名、会话、模型的预设回复不能互相踩
+    maxParallelForks = 1
+    testLogging {
+        events 'passed', 'failed', 'skipped'
+        exceptionFormat = 'full'
+        showStandardStreams = true
+    }
+    def spec = e2e
+    doFirst {
+        systemProperty 'e2e.host', spec.host
+        systemProperty 'e2e.port', spec.port
+        systemProperty 'e2e.rcon.port', spec.rconPort
+        systemProperty 'e2e.rcon.password', spec.rconPassword
+        systemProperty 'e2e.model.port', spec.modelPort
+        systemProperty 'e2e.model.key', spec.modelKey
+    }
+}
