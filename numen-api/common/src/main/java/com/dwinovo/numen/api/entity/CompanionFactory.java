@@ -142,8 +142,7 @@ public final class CompanionFactory {
         LEAVING.add(player);
         try {
             // 真玩家退出时连接层回调的那一步:公屏"退出了游戏"、存档、移出玩家表,都由原版自己做。她的假连接不会回调,这里替它调
-            player.connection.onDisconnect(new net.minecraft.network.DisconnectionDetails(
-                    net.minecraft.network.chat.Component.translatable("multiplayer.disconnect.quitting")));
+            player.connection.onDisconnect(net.minecraft.network.chat.Component.translatable("multiplayer.disconnect.quitting"));
         } finally {
             LEAVING.remove(player);
         }
