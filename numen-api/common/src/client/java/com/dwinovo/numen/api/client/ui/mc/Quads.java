@@ -7,6 +7,7 @@ import com.mojang.blaze3d.platform.DepthTestFunction;
 import com.mojang.blaze3d.platform.DestFactor;
 import com.mojang.blaze3d.platform.SourceFactor;
 import com.mojang.blaze3d.shaders.UniformType;
+import com.mojang.blaze3d.textures.GpuSampler;
 import com.mojang.blaze3d.textures.GpuTextureView;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.VertexConsumer;
@@ -15,6 +16,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.client.gui.render.TextureSetup;
+import net.minecraft.client.renderer.texture.AbstractTexture;
 import net.minecraft.client.gui.render.state.GuiElementRenderState;
 import net.minecraft.resources.Identifier;
 import org.joml.Matrix3x2f;
@@ -65,6 +67,7 @@ final class Quads {
     private Matrix3x2f pose;
     private ScreenRectangle scissor;
     private GpuTextureView texture;
+    private GpuSampler sampler;
     private RenderPipeline pipeline;
     private int argb;
     private float[] xy = new float[64];
@@ -76,15 +79,17 @@ final class Quads {
      * 颜色写在顶点上,原版 gui_textured 的着色器只丢弃全透明的像素,叠加层(4%~9% 的底、发丝线)照样画得出来。
      */
     void begin(GuiGraphics g, Identifier texture, int argb) {
-        begin(g, Minecraft.getInstance().getTextureManager().getTexture(texture).getTextureView(), argb, OVER);
+        AbstractTexture loaded = Minecraft.getInstance().getTextureManager().getTexture(texture);
+        begin(g, loaded.getTextureView(), loaded.getSampler(), argb, OVER);
     }
 
-    /** 同上,贴图是一张现成的 GPU 贴图(离屏画布的颜色面),混合方式自选。 */
-    void begin(GuiGraphics g, GpuTextureView texture, int argb, RenderPipeline pipeline) {
+    /** 同上,贴图是一张现成的 GPU 贴图(离屏画布的颜色面)与它的采样方式,混合方式自选。 */
+    void begin(GuiGraphics g, GpuTextureView texture, GpuSampler sampler, int argb, RenderPipeline pipeline) {
         this.g = g;
         this.pose = new Matrix3x2f(g.pose());
         this.scissor = GuiParts.scissor(g);
         this.texture = texture;
+        this.sampler = sampler;
         this.pipeline = pipeline;
         this.argb = UiAlpha.apply(argb);
         this.count = 0;
@@ -120,7 +125,7 @@ final class Quads {
     void end() {
         if (count == 0) return;
         GuiParts.state(g).submitGuiElement(
-                new Batch(pipeline, TextureSetup.singleTexture(texture), pose, scissor, argb,
+                new Batch(pipeline, TextureSetup.singleTexture(texture, sampler), pose, scissor, argb,
                         Arrays.copyOf(xy, count * 8), Arrays.copyOf(uv, count * 8)));
         g = null;
     }

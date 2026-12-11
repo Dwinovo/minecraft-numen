@@ -7,6 +7,8 @@ import com.dwinovo.numen.api.mixin.inject.GuiRendererAccessor;
 import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.pipeline.TextureTarget;
 import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.textures.FilterMode;
+import com.mojang.blaze3d.textures.GpuSampler;
 import com.mojang.blaze3d.textures.GpuTextureView;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
@@ -88,7 +90,7 @@ public final class Layer {
         // 矩形内的不透明度写成 1:里面叠加的半透明层按原版的混合方式会把画布的不透明度写乱,而这一块本来就铺满了不透明的底
         VectorTextures.Baked solid = VectorTextures.slice(1, 0);
         float mid = (RoundRectRaster.PAD + 1 + 0.5f) / solid.side();
-        quads.begin(g, textureOf(solid), 0xFFFFFFFF, Quads.ALPHA_ONLY);
+        quads.begin(g, textureOf(solid), samplerOf(solid), 0xFFFFFFFF, Quads.ALPHA_ONLY);
         quads.rect(x, y, x + w, y + h, mid, mid, mid, mid);
         quads.end();
         // 四个角的外面擦掉:颜色与不透明度都乘上"不在圆角外"的那一份
@@ -98,7 +100,7 @@ public final class Layer {
             VectorTextures.Baked cut = VectorTextures.cutout(r);
             float side = cut.side(), pad = RoundRectRaster.PAD, c = r / unit;
             float lo0 = pad / side, lo1 = (pad + r) / side, hi0 = (pad + r + 1) / side, hi1 = (pad + 2 * r + 1) / side;
-            quads.begin(g, textureOf(cut), 0xFFFFFFFF, Quads.ERASE);
+            quads.begin(g, textureOf(cut), samplerOf(cut), 0xFFFFFFFF, Quads.ERASE);
             quads.rect(x, y, x + c, y + c, lo0, lo0, lo1, lo1);
             quads.rect(x + w - c, y, x + w, y + c, hi0, lo0, hi1, lo1);
             quads.rect(x + w - c, y + h - c, x + w, y + h, hi0, hi0, hi1, hi1);
@@ -114,7 +116,7 @@ public final class Layer {
         float u0 = x * sx + tx, u1 = (x + w) * sx + tx;
         float v0 = 1f - (y * sy + ty), v1 = 1f - ((y + h) * sy + ty);
         int a = Math.round(255 * Math.max(0f, Math.min(1f, alpha)));
-        quads.begin(g, target.getColorTextureView(), a << 24 | a << 16 | a << 8 | a, Quads.PREMULTIPLIED);
+        quads.begin(g, target.getColorTextureView(), RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST), a << 24 | a << 16 | a << 8 | a, Quads.PREMULTIPLIED);
         quads.rect(x, y, x + w, y + h, u0, v0, u1, v1);
         quads.end();
     }
@@ -142,6 +144,10 @@ public final class Layer {
 
     private static GpuTextureView textureOf(VectorTextures.Baked baked) {
         return Minecraft.getInstance().getTextureManager().getTexture(baked.texture()).getTextureView();
+    }
+
+    private static GpuSampler samplerOf(VectorTextures.Baked baked) {
+        return Minecraft.getInstance().getTextureManager().getTexture(baked.texture()).getSampler();
     }
 
     /** 画到一半出了错:画布上的东西不要了,之后画的回到屏幕上。 */

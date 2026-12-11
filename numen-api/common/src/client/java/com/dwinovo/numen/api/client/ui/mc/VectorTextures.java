@@ -7,6 +7,8 @@ import com.dwinovo.numen.api.client.ui.svg.RoundRectRaster;
 import com.dwinovo.numen.api.client.ui.svg.SvgIcon;
 import com.dwinovo.numen.api.client.ui.svg.SvgRaster;
 import com.mojang.blaze3d.platform.NativeImage;
+import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.textures.FilterMode;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.client.renderer.texture.TextureManager;
@@ -133,10 +135,12 @@ public final class VectorTextures {
             }
         }
         Identifier id = Identifier.fromNamespaceAndPath(Constants.MOD_ID, "vector/" + (serial++));
-        DynamicTexture texture = new DynamicTexture(id::toString, image);
-        texture.setFilter(true, false);
-        // 线性采样不许在贴图边缘读到对面:夹在边上
-        texture.setClamp(true);
+        DynamicTexture texture = new DynamicTexture(id::toString, image) {
+            {
+                // 线性采样不许在贴图边缘读到对面:夹在边上
+                this.sampler = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR);
+            }
+        };
         tm.register(id, texture);
         Baked baked = new Baked(id, r.w());
         BAKED.put(key, baked);

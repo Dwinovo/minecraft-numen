@@ -87,8 +87,7 @@ public final class RoomView implements CenterView {
                     com.dwinovo.numen.api.Constants.LOG.error("Can't open url for {}", url, e);
                     return;
                 }
-                Minecraft.getInstance().screen.handleComponentClicked(net.minecraft.network.chat.Style.EMPTY
-                        .withClickEvent(new net.minecraft.network.chat.ClickEvent.OpenUrl(uri)));
+                ChatView.openLink(uri);
             }
 
             @Override

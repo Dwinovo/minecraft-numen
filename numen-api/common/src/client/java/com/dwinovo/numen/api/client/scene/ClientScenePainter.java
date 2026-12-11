@@ -53,6 +53,9 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.dimension.DimensionType;
 import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.phys.Vec3;
+import com.mojang.blaze3d.textures.FilterMode;
+import net.minecraft.client.renderer.texture.AbstractTexture;
+import net.minecraft.client.renderer.texture.TextureAtlas;
 import org.joml.Matrix4f;
 import org.joml.Matrix4fStack;
 import org.joml.Quaternionf;
@@ -128,14 +131,16 @@ public final class ClientScenePainter implements ScenePainter {
                     indexType = mesh.drawState().indexType();
                 }
                 GpuBufferSlice transform = RenderSystem.getDynamicUniforms().writeTransform(RenderSystem.getModelViewMatrix(),
-                        new Vector4f(1f, 1f, 1f, 1f), new Vector3f(), RenderSystem.getTextureMatrix(), RenderSystem.getShaderLineWidth());
+                        new Vector4f(1f, 1f, 1f, 1f), new Vector3f(), new Matrix4f());
                 try (RenderPass pass = RenderSystem.getDevice().createCommandEncoder().createRenderPass(
                         () -> "numen " + layer.label(), target.getColorTextureView(), OptionalInt.empty(),
                         target.getDepthTextureView(), OptionalDouble.empty())) {
                     RenderSystem.bindDefaultUniforms(pass);
                     pass.setPipeline(pipeline);
-                    pass.bindSampler("Sampler0", layer.textureView());
-                    pass.bindSampler("Sampler2", Minecraft.getInstance().gameRenderer.lightTexture().getTextureView());
+                    AbstractTexture blocks = Minecraft.getInstance().getTextureManager().getTexture(TextureAtlas.LOCATION_BLOCKS);
+                    pass.bindTexture("Sampler0", blocks.getTextureView(), blocks.getSampler());
+                    pass.bindTexture("Sampler2", Minecraft.getInstance().gameRenderer.lightTexture().getTextureView(),
+                            RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR));
                     pass.setUniform("DynamicTransforms", transform);
                     pass.setVertexBuffer(0, vertices);
                     pass.setIndexBuffer(indices, indexType);
@@ -286,6 +291,12 @@ public final class ClientScenePainter implements ScenePainter {
         }
 
         @Override
+        public VertexConsumer setColor(int argb) {
+            to.setColor(argb);
+            return this;
+        }
+
+        @Override
         public VertexConsumer setUv(float u, float v) {
             to.setUv(u, v);
             return this;
@@ -306,6 +317,12 @@ public final class ClientScenePainter implements ScenePainter {
         @Override
         public VertexConsumer setNormal(float x, float y, float z) {
             to.setNormal(x, y, z);
+            return this;
+        }
+
+        @Override
+        public VertexConsumer setLineWidth(float width) {
+            to.setLineWidth(width);
             return this;
         }
     }
@@ -369,7 +386,7 @@ public final class ClientScenePainter implements ScenePainter {
         GpuBufferSlice mainLights = RenderSystem.getShaderLights();
         GpuBufferSlice mainFog = RenderSystem.getShaderFog();
         Lighting lighting = game.gameRenderer.getLighting();
-        lighting.updateLevel(level.constantAmbientLight());
+        lighting.updateLevel(level.cardinalLightType());
         lighting.setupFor(Lighting.Entry.LEVEL);
         FogRenderer noFog = new FogRenderer();
         RenderSystem.setShaderFog(noFog.getBuffer(FogRenderer.FogMode.NONE));

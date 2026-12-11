@@ -6,7 +6,6 @@ import com.dwinovo.numen.api.scene.Scene;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.multiplayer.ClientPacketListener;
-import net.minecraft.client.renderer.DimensionSpecialEffects;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
@@ -28,6 +27,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.flag.FeatureFlagSet;
 import net.minecraft.world.item.alchemy.PotionBrewing;
 import net.minecraft.world.item.crafting.RecipeAccess;
+import net.minecraft.world.attribute.EnvironmentAttributeSystem;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.ColorResolver;
 import net.minecraft.world.level.Level;
@@ -38,6 +38,7 @@ import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.EntityBlock;
 import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.dimension.DimensionType;
 import net.minecraft.world.level.block.entity.FuelValues;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.ChunkAccess;
@@ -78,7 +79,8 @@ final class SceneLevel extends Level {
 
     private final Scene scene;
     private final ClientPacketListener connection;
-    private final DimensionSpecialEffects effects;
+    private final DimensionType.CardinalLightType cardinalLight;
+    private final EnvironmentAttributeSystem environmentAttributes;
     private final Long2ObjectOpenHashMap<BlockEntity> blockEntities = new Long2ObjectOpenHashMap<>();
     /** 场景里还原出来的实体,网络编号到实体;只有这些答得到。 */
     private final Map<Integer, Entity> entities = new LinkedHashMap<>();
@@ -91,7 +93,8 @@ final class SceneLevel extends Level {
                 connection.registryAccess(), scene.dimensionType(), true, false, 0L, 1000000);
         this.scene = scene;
         this.connection = connection;
-        this.effects = DimensionSpecialEffects.forType(scene.dimensionType().value());
+        this.cardinalLight = scene.dimensionType().value().cardinalLightType();
+        this.environmentAttributes = EnvironmentAttributeSystem.builder().addDefaultLayers(this).build();
     }
 
     /** 假世界没有世界边界:默认的那一个大到够不着。 */
@@ -264,10 +267,10 @@ final class SceneLevel extends Level {
 
     // ---- 光与颜色:全亮,群系取场景里每一列的 ----
 
-    /** 照 {@code ClientLevel#getShade} 写,"恒定环境光"取自这一层维度类型的特效。 */
+    /** 照 {@code ClientLevel#getShade} 写,"恒定环境光"(下界那种)取自这一层维度类型的方向光种类。 */
     @Override
     public float getShade(Direction direction, boolean shade) {
-        boolean constantAmbient = effects.constantAmbientLight();
+        boolean constantAmbient = cardinalLight == DimensionType.CardinalLightType.NETHER;
         if (!shade) {
             return constantAmbient ? 0.9F : 1.0F;
         }
@@ -279,9 +282,14 @@ final class SceneLevel extends Level {
         };
     }
 
-    /** 这一层维度是不是恒定环境光(下界那种):画实体时的灯光要跟它一致。 */
-    boolean constantAmbientLight() {
-        return effects.constantAmbientLight();
+    /** 这一层维度的方向光种类(下界那种是恒定环境光):画实体时的灯光要跟它一致。 */
+    DimensionType.CardinalLightType cardinalLightType() {
+        return cardinalLight;
+    }
+
+    @Override
+    public EnvironmentAttributeSystem environmentAttributes() {
+        return environmentAttributes;
     }
 
     @Override
