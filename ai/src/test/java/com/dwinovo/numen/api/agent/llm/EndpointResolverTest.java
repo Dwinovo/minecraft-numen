@@ -15,13 +15,14 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /** 档案 + 目录 → 端点:玩家填的盖过目录、目录查不到的型号不猜能力、密钥去空白、出处戳。 */
 class EndpointResolverTest {
 
-    private static final Catalog CATALOG = new Catalog(() -> ModelsDev.parse("""
+    private static final Catalog CATALOG = new Catalog(ModelsDev.parse("""
             {"deepseek":{"name":"DeepSeek","npm":"@ai-sdk/openai-compatible","api":"https://api.deepseek.com",
               "models":{"deepseek-v4-flash":{"name":"V4 Flash","reasoning":true,"tool_call":true,
                 "reasoning_options":[{"type":"toggle"},{"type":"effort","values":["low","high","max"]}],
                 "limit":{"context":1000000,"output":393216}}}},
              "anthropic":{"name":"Anthropic","npm":"@ai-sdk/anthropic","models":{
                 "claude-opus-5":{"name":"Opus 5","reasoning":true,"temperature":false,
+                  "modalities":{"input":["text","image","pdf"],"output":["text"]},
                   "reasoning_options":[{"type":"effort","values":["low","medium","high","xhigh","max"]}],
                   "limit":{"context":1000000}}}},
              "openrouter":{"name":"OpenRouter","npm":"@openrouter/ai-sdk-provider","api":"https://openrouter.ai/api/v1","models":{}}}
@@ -80,13 +81,28 @@ class EndpointResolverTest {
     @Test
     void whatThePlayerFilledInBeatsTheCatalog() {
         LlmEndpoint e = resolve(new ConnectionProfile("deepseek", "anthropic", "deepseek-v4-flash", "k",
-                "https://proxy.example/v1", "127.0.0.1:1", "high", 32_000, 0.3, 2048, null, 0, 0));
+                "https://proxy.example/v1", "127.0.0.1:1", ThinkingLevel.HIGH, 32_000, 0.3, 2048, null, 0, 0));
         assertEquals("https://proxy.example/v1", e.baseUrl());
         assertEquals(Api.ANTHROPIC, e.api());
         assertEquals(32_000, e.contextWindow());
         assertEquals("127.0.0.1:1", e.proxy());
         assertEquals(new com.dwinovo.numen.api.agent.provider.RequestOptions(0.3, 2048, ThinkingLevel.HIGH),
                 e.options());
+    }
+
+    /** 档位是档案的一项:型号提供的那一档原样生效,不提供的(换过型号、目录变了)按自动,什么都不发。 */
+    @Test
+    void theThinkingLevelComesFromTheProfileAndOnlyCountsWhenTheModelOffersIt() {
+        ConnectionProfile flash = profile("deepseek", "deepseek-v4-flash");
+        assertEquals(ThinkingLevel.AUTO, resolve(flash).thinkingStep().level(), "没选过是自动");
+        assertEquals(new com.dwinovo.numen.api.agent.provider.ThinkingPlan.Step(ThinkingLevel.HIGH,
+                        new com.dwinovo.numen.api.agent.provider.ThinkingPlan.Wire(
+                                com.dwinovo.numen.api.agent.provider.ThinkingPlan.Wire.Kind.EFFORT, "high", 0)),
+                resolve(flash.withThinking(ThinkingLevel.HIGH)).thinkingStep());
+        assertEquals(com.dwinovo.numen.api.agent.provider.ThinkingPlan.Step.AUTO,
+                resolve(flash.withThinking(ThinkingLevel.MEDIUM)).thinkingStep(), "这个型号没有中档");
+        assertEquals(com.dwinovo.numen.api.agent.provider.ThinkingPlan.Step.AUTO,
+                resolve(profile("deepseek", "my-finetune").withThinking(ThinkingLevel.HIGH)).thinkingStep());
     }
 
     @Test
@@ -151,5 +167,12 @@ class EndpointResolverTest {
     void theOriginStampNamesProtocolVendorAndModel() {
         assertEquals("chat/deepseek/deepseek-v4-flash", resolve(profile("deepseek", "deepseek-v4-flash")).origin());
         assertEquals("anthropic/anthropic/claude-opus-5", resolve(profile("anthropic", "claude-opus-5")).origin());
+    }
+
+    @Test
+    void aModelTakesImagesOnlyWhenTheCatalogSaysImageIsAnInput() {
+        assertTrue(resolve(profile("anthropic", "claude-opus-5")).model().images());
+        assertFalse(resolve(profile("deepseek", "deepseek-v4-flash")).model().images(), "目录里有、输入里没有 image");
+        assertFalse(resolve(profile("deepseek", "not-in-the-catalog")).model().images(), "目录里查不到按不收");
     }
 }

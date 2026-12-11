@@ -47,7 +47,7 @@ public final class FakeWorld implements BlockGetter {
     }
     @Override public FluidState getFluidState(BlockPos pos) { return getBlockState(pos).getFluidState(); }
     @Override public int getHeight() { return 384; }
-    @Override public int getMinY() { return -64; }
+    @Override public int getMinBuildHeight() { return -64; }
 
     /** 无头引导;失败返回 false(测试跳过而不失败)。 */
     public static boolean boot() {

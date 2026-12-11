@@ -1,25 +1,37 @@
 package com.dwinovo.numen.api.entity;
 
+import com.dwinovo.numen.api.db.Engine;
+import com.dwinovo.numen.api.db.TestDb;
+import com.dwinovo.numen.api.database.Forgetting;
+import com.dwinovo.numen.api.records.MemoryBook;
+import com.dwinovo.numen.api.records.QueueBook;
+import com.dwinovo.numen.api.records.RosterBook;
+import com.dwinovo.numen.api.records.StreamBook;
+import com.dwinovo.numen.api.records.TimerBook;
+import com.dwinovo.numen.api.social.Social;
+import com.dwinovo.numen.permission.PermissionBook;
 import net.minecraft.core.BlockPos;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.NbtOps;
 import net.minecraft.world.level.Level;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Optional;
+import java.util.OptionalLong;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * 注册表的持久化——这个类是"谁存在"的唯一权威,读档解析一旦失败,
- * 存储层会静默地退回一个<b>空</b>注册表:整个存档的同伴一次性蒸发,
- * 连报错都没有。所以每次动 codec 都必须有这一层兜着。
- * 1.21.5 起(反)序列化由 SavedDataType 的存储层直接驱动 CODEC,
- * 这里也直接对 CODEC 往返——测的就是生产在用的那一条路。
+ * 名册是"谁存在"的唯一权威。它在库里,所以每个会改它的操作都要连库关了再开之后还在:内存里换掉的值与排进写车道的改动是同一份。
  */
 class CompanionRegistryTest {
 
@@ -32,182 +44,245 @@ class CompanionRegistryTest {
         return new CompanionRegistry.Entry(name, owner, Level.OVERWORLD, new BlockPos(1, 2, 3));
     }
 
-    private static CompoundTag encode(CompanionRegistry reg) {
-        return (CompoundTag) CompanionRegistry.CODEC.encodeStart(NbtOps.INSTANCE, reg)
-                .result().orElseThrow();
+    private static TestDb open(Engine engine, Path dir) throws Exception {
+        return new TestDb(engine, dir, RosterBook.schema(tx -> { }));
     }
 
-    private static CompanionRegistry roundTrip(CompanionRegistry reg) {
-        return CompanionRegistry.CODEC.parse(NbtOps.INSTANCE, encode(reg)).result().orElseThrow();
+    /** 关库(等写车道排空)再开,读回来的名册:证明落进了库。 */
+    private static CompanionRegistry reloaded(TestDb db) throws Exception {
+        db.reopen();
+        return CompanionRegistry.load(db.database());
     }
 
-    // ---- 持久化 ----
+    // ---- 落库 ----
+
+    @ParameterizedTest
+    @EnumSource(Engine.class)
+    void entriesSurviveAClosedAndReopenedDatabase(Engine engine, @TempDir Path dir) throws Exception {
+        try (TestDb db = open(engine, dir)) {
+            CompanionRegistry reg = CompanionRegistry.load(db.database());
+            reg.put(A, entry("小焰", OWNER));
+            reg.put(B, entry("阿岩", OTHER_OWNER).withSkin("val", "sig", "skin:blue"));
+
+            CompanionRegistry back = reloaded(db);
+
+            assertEquals("小焰", back.find(A).name());
+            assertEquals(OWNER, back.find(A).owner());
+            assertEquals(Level.OVERWORLD, back.find(A).dimension());
+            assertEquals(new BlockPos(1, 2, 3), back.find(A).pos());
+            assertEquals("val", back.find(B).skinValue(), "皮肤不能在重开时丢");
+            assertEquals("sig", back.find(B).skinSig());
+            assertEquals("skin:blue", back.find(B).skinRef());
+        }
+    }
+
+    @ParameterizedTest
+    @EnumSource(Engine.class)
+    void beingRemovedFromTheServerSurvivesUntilTheOwnerSummonsHerAgain(Engine engine, @TempDir Path dir) throws Exception {
+        try (TestDb db = open(engine, dir)) {
+            CompanionRegistry reg = CompanionRegistry.load(db.database());
+            reg.put(A, entry("小焰", OWNER));
+            reg.markOutside(A, Attendance.Outside.byServer("cheating at cards"));
+
+            CompanionRegistry back = reloaded(db);
+            assertTrue(back.find(A).outside().server(), "被请出去必须活过重开——否则主人一上线就把她悄悄重建了");
+            assertEquals("cheating at cards", back.find(A).removedFor());
+
+            back.markReturned(A);
+            assertFalse(reloaded(db).find(A).outside().isOutside());
+        }
+    }
+
+    @ParameterizedTest
+    @EnumSource(Engine.class)
+    void anOwnerOrderedOfflineSurvivesAndIsNotAServerRemoval(Engine engine, @TempDir Path dir) throws Exception {
+        try (TestDb db = open(engine, dir)) {
+            CompanionRegistry reg = CompanionRegistry.load(db.database());
+            reg.put(A, entry("小焰", OWNER));
+            reg.markOutside(A, Attendance.Outside.byOwner());
+            reg.markLeftAt(A, 4200L);
+
+            CompanionRegistry back = reloaded(db);
+
+            assertEquals(Attendance.Why.OWNER, back.find(A).outside().why());
+            assertEquals(4200L, back.find(A).leftAt());
+            assertEquals("", back.find(A).removedFor(), "主人让她下线的,面板的名册不当作被请出了服务器");
+            back.markReturned(A);
+            back.markLeftAt(A, -1L);
+            CompanionRegistry cleared = reloaded(db);
+            assertFalse(cleared.find(A).outside().isOutside());
+            assertEquals(-1L, cleared.find(A).leftAt());
+        }
+    }
+
+    @ParameterizedTest
+    @EnumSource(Engine.class)
+    void removeIsPermanentAndOnlyHitsTheOne(Engine engine, @TempDir Path dir) throws Exception {
+        try (TestDb db = open(engine, dir)) {
+            CompanionRegistry reg = CompanionRegistry.load(db.database());
+            reg.put(A, entry("小焰", OWNER));
+            reg.put(B, entry("阿岩", OWNER));
+
+            reg.remove(A);
+
+            assertNull(reg.find(A), "除名 = 不再存在");
+            reg.remove(UUID.randomUUID());   // 删不存在的:静默
+            CompanionRegistry back = reloaded(db);
+            assertNull(back.find(A), "重开也不许把她带回来");
+            assertEquals("阿岩", back.find(B).name(), "不许殃及别人");
+        }
+    }
+
+    @ParameterizedTest
+    @EnumSource(Engine.class)
+    void dismissedLeavesMemoryAndTheDismissalTransactionTakesTheRow(Engine engine, @TempDir Path dir) throws Exception {
+        try (TestDb db = new TestDb(engine, dir, RosterBook.schema(tx -> { }), StreamBook.schema(tx -> { }),
+                MemoryBook.SCHEMA, QueueBook.SCHEMA, TimerBook.schema(tx -> { }), PermissionBook.schema(tx -> { }), Social.SCHEMA)) {
+            CompanionRegistry reg = CompanionRegistry.load(db.database());
+            reg.put(A, entry("小焰", OWNER));
+            reg.put(B, entry("阿岩", OWNER));
+
+            reg.dismissed(A);
+            assertNull(reg.find(A));
+            db.database().write(tx -> {
+                Forgetting.companion(tx, companion -> OWNER.toString(), notice -> { }, A);
+                return null;
+            }).get();
+
+            CompanionRegistry back = reloaded(db);
+            assertNull(back.find(A), "遣散的事务一并删了她的那一行");
+            assertEquals("阿岩", back.find(B).name());
+        }
+    }
+
+    // ---- 内存里的一份 ----
+
+    @ParameterizedTest
+    @EnumSource(Engine.class)
+    void ownedByIsolatesOwners(Engine engine, @TempDir Path dir) throws Exception {
+        try (TestDb db = open(engine, dir)) {
+            CompanionRegistry reg = CompanionRegistry.load(db.database());
+            reg.put(A, entry("小焰", OWNER));
+            reg.put(B, entry("阿岩", OTHER_OWNER));
+
+            assertEquals(1, reg.ownedBy(OWNER).size());
+            assertEquals(A, reg.ownedBy(OWNER).get(0).getKey());
+            assertTrue(reg.ownedBy(UUID.randomUUID()).isEmpty());
+            assertEquals(2, reg.all().size());
+        }
+    }
+
+    @ParameterizedTest
+    @EnumSource(Engine.class)
+    void skinAndPositionUpdatesKeepEverythingElse(Engine engine, @TempDir Path dir) throws Exception {
+        try (TestDb db = open(engine, dir)) {
+            CompanionRegistry reg = CompanionRegistry.load(db.database());
+            reg.put(A, entry("小焰", OWNER));
+            reg.markOutside(A, Attendance.Outside.byServer("cheating at cards"));
+
+            // 换肤 / 挪落点都不该顺手把被请出去的状态抹掉
+            reg.put(A, reg.find(A).withSkin("v", "s", "skin:blue"));
+            reg.put(A, reg.find(A).movedTo(Level.NETHER, new BlockPos(9, 9, 9)));
+
+            for (CompanionRegistry.Entry back : new CompanionRegistry.Entry[] {reg.find(A), reloaded(db).find(A)}) {
+                assertEquals("v", back.skinValue());
+                assertEquals(Level.NETHER, back.dimension());
+                assertEquals(new BlockPos(9, 9, 9), back.pos());
+                assertEquals("小焰", back.name());
+                assertEquals("cheating at cards", back.removedFor());
+            }
+        }
+    }
+
+    // ---- 快照与相等的改动 ----
+
+    @ParameterizedTest
+    @EnumSource(Engine.class)
+    void aReaderHoldingAnEarlierSnapshotIsUnaffectedByALaterMutation(Engine engine, @TempDir Path dir) throws Exception {
+        try (TestDb db = open(engine, dir)) {
+            CompanionRegistry reg = CompanionRegistry.load(db.database());
+            reg.put(A, entry("小焰", OWNER));
+            var ownedBefore = reg.ownedBy(OWNER);
+            var allBefore = reg.all();
+            CompanionRegistry.Entry foundBefore = reg.find(A);
+
+            reg.put(A, foundBefore.withSkin("v", "s", "skin:blue"));
+            reg.put(B, entry("阿岩", OWNER));
+            reg.dismissed(A);
+
+            assertEquals(1, ownedBefore.size());
+            assertEquals("", ownedBefore.get(0).getValue().skinValue());
+            assertEquals(java.util.List.of(A), allBefore);
+            assertEquals("", foundBefore.skinValue());
+            assertEquals(java.util.List.of(B), reg.all());
+        }
+    }
+
+    @ParameterizedTest
+    @EnumSource(Engine.class)
+    void aPutThatChangesNothingWritesNothingAndAChangedOneDoes(Engine engine, @TempDir Path dir) throws Exception {
+        try (TestDb db = open(engine, dir)) {
+            CompanionRegistry reg = CompanionRegistry.load(db.database());
+            reg.put(A, entry("小焰", OWNER));
+            db.reopen();   // 第一次的写落下了
+            reg = CompanionRegistry.load(db.database());
+            // 绕过名册把库里那一行改掉:之后名册再放一条相等的,库里就还是被改的样子,说明它没写
+            db.run(tx -> RosterBook.put(tx, new RosterBook.Row(A.toString(), OWNER.toString(), "被绕过的", "minecraft:overworld",
+                    1, 2, 3, "", "", "", Optional.empty(), "", OptionalLong.empty())));
+
+            reg.put(A, entry("小焰", OWNER));
+            reg.markReturned(A);
+            db.reopen();
+            assertEquals("被绕过的", db.read(RosterBook::all).get(0).name(), "an equal entry and a no-op mark wrote nothing");
+
+            reg = CompanionRegistry.load(db.database());
+            reg.put(A, entry("小焰", OWNER).withSkin("v", "s", "skin:blue"));
+            db.reopen();
+            assertEquals("小焰", db.read(RosterBook::all).get(0).name(), "a changed entry is written");
+            assertEquals("skin:blue", db.read(RosterBook::all).get(0).skinRef());
+        }
+    }
 
     @Test
-    void entriesSurviveASaveLoadCycle() {
-        CompanionRegistry reg = new CompanionRegistry();
-        reg.put(A, entry("小焰", OWNER));
-        reg.put(B, entry("阿岩", OTHER_OWNER).withSkin("val", "sig"));
-
-        CompanionRegistry back = roundTrip(reg);
-
-        assertEquals("小焰", back.find(A).name());
-        assertEquals(OWNER, back.find(A).owner());
-        assertEquals(Level.OVERWORLD, back.find(A).dimension());
-        assertEquals(new BlockPos(1, 2, 3), back.find(A).pos());
-
-        assertEquals("val", back.find(B).skinValue(), "皮肤不能在读档时丢");
+    void askingForTheRosterOfAServerThatHasNotLoadedOneIsAnError() {
+        assertThrows(IllegalStateException.class, () -> CompanionRegistry.get(null));
     }
 
-    @Test
-    void aSaveFromWhenDeathWaitedForARespawnTimerStillLoadsWithoutIt() {
-        // 老存档里死着等复活的同伴带着 diedAt 与 deathCause。读档不能因为认不得它们就丢掉整条记录(全世界同伴蒸发),
-        // 读出来她就是一只普通的同伴,下一次存盘这两个字段不再写出
-        CompanionRegistry reg = new CompanionRegistry();
-        reg.put(A, entry("小焰", OWNER).withSkin("val", "sig"));
-        CompoundTag tag = encode(reg);
-        CompoundTag saved = tag.getCompoundOrEmpty("companions").getCompoundOrEmpty(A.toString());
-        saved.putLong("diedAt", 12345L);
-        saved.putString("deathCause", "被苦力怕炸死了");
+    @ParameterizedTest
+    @EnumSource(Engine.class)
+    void aStoredReasonForBeingOutsideThatNothingKnowsFailsTheLoad(Engine engine, @TempDir Path dir) throws Exception {
+        try (TestDb db = open(engine, dir)) {
+            db.run(tx -> RosterBook.put(tx, new RosterBook.Row(A.toString(), OWNER.toString(), "小焰", "minecraft:overworld", 1, 2, 3,
+                    "", "", "", Optional.of("bored"), "", OptionalLong.empty())));
 
-        CompanionRegistry back = CompanionRegistry.CODEC.parse(NbtOps.INSTANCE, tag).result().orElseThrow();
-
-        assertEquals("小焰", back.find(A).name());
-        assertEquals("val", back.find(A).skinValue());
-        CompoundTag resaved = encode(back).getCompoundOrEmpty("companions").getCompoundOrEmpty(A.toString());
-        assertFalse(resaved.contains("diedAt"));
-        assertFalse(resaved.contains("deathCause"));
-    }
-
-    @Test
-    void beingRemovedFromTheServerSurvivesUntilTheOwnerSummonsHerAgain() {
-        CompanionRegistry reg = new CompanionRegistry();
-        reg.put(A, entry("小焰", OWNER));
-        reg.markRemoved(A, "cheating at cards");
-
-        CompanionRegistry back = roundTrip(reg);
-        assertTrue(back.find(A).removed(), "被请出去必须活过读档——否则主人一上线就把她悄悄重建了");
-        assertEquals("cheating at cards", back.find(A).removedFor());
-
-        back.markReturned(A);
-        assertFalse(roundTrip(back).find(A).removed());
-    }
-
-    @Test
-    void aSaveFromBeforeTheWorldIdExistedStillLoads() {
-        // 老存档里没有 worldId 这个字段。要是 codec 把它当必填,解析就会失败,
-        // load 静默返回空注册表 —— 全世界的同伴一起消失。
-        CompanionRegistry reg = new CompanionRegistry();
-        reg.put(A, entry("小焰", OWNER));
-        CompoundTag tag = encode(reg);
-        tag.remove("worldId");
-        assertFalse(tag.contains("worldId"));
-
-        CompanionRegistry back =
-                CompanionRegistry.CODEC.parse(NbtOps.INSTANCE, tag).result().orElseThrow();
-
-        assertEquals("小焰", back.find(A).name(), "老存档必须照常读出来");
-        assertFalse(back.worldId().isBlank(), "缺的世界身份现补一个");
-    }
-
-    @Test
-    void whatSheIsDoingSurvivesUnderItsName() {
-        // 活的名字是派它的函数,重启后再跑的是那一行 Lua:两样都得活过读档,接不回来时才说得出她受理的是什么
-        CompanionRegistry reg = new CompanionRegistry();
-        reg.put(A, entry("小焰", OWNER).doing("kaleidoscope.pot.stir", "kaleidoscope.pot.stir({x = 1, y = 2, z = 3})"));
-
-        CompanionRegistry.Entry back = roundTrip(reg).find(A);
-
-        assertEquals("kaleidoscope.pot.stir", back.taskName());
-        assertEquals("kaleidoscope.pot.stir({x = 1, y = 2, z = 3})", back.taskLua());
-        assertEquals("", back.taskOld());
-    }
-
-    @Test
-    void aTaskSavedAsACommandLineByAnOlderVersionIsReadButNotAsLua() {
-        // 旧版本按一行命令记下的活(taskArgs):照原样读进来,只为说清它没接回来,不当成一行 Lua
-        CompanionRegistry reg = new CompanionRegistry();
-        reg.put(A, entry("小焰", OWNER).doing("kaleidoscope cook", "kaleidoscope.pot.stir({x = 1, y = 2, z = 3})"));
-        CompoundTag tag = encode(reg);
-        CompoundTag saved = tag.getCompoundOrEmpty("companions").getCompoundOrEmpty(A.toString());
-        saved.remove("taskLua");
-        saved.putString("taskArgs", "{\"command\":\"kaleidoscope cook 1 2 3 x\"}");
-
-        CompanionRegistry.Entry back =
-                CompanionRegistry.CODEC.parse(NbtOps.INSTANCE, tag).result().orElseThrow().find(A);
-
-        assertEquals("kaleidoscope cook", back.taskName());
-        assertEquals("", back.taskLua(), "an old command line is not a line of Lua");
-        assertEquals("{\"command\":\"kaleidoscope cook 1 2 3 x\"}", back.taskOld());
-    }
-
-    @Test
-    void garbageTagFailsCleanlyRatherThanCrashing() {
-        // 读档失败不该把服务器带崩。1.21.5 起兜底住在存储层:readSavedData 解析失败
-        // 记日志返 null,computeIfAbsent 落回构造器给空注册表。我们守自己这半边:
-        // 垃圾输入只能表现为"解析失败"这种可兜的结果,不许抛异常穿透读档。
-        assertTrue(CompanionRegistry.CODEC.parse(NbtOps.INSTANCE, new CompoundTag()).isError());
+            IllegalStateException failure = assertThrows(IllegalStateException.class, () -> CompanionRegistry.load(db.database()));
+            assertTrue(failure.getMessage().contains("bored"));
+        }
     }
 
     // ---- 世界身份 ----
 
-    @Test
-    void worldIdIsMintedOnceAndThenStable() {
-        CompanionRegistry reg = new CompanionRegistry();
-        String first = reg.worldId();
+    @ParameterizedTest
+    @EnumSource(Engine.class)
+    void worldIdIsMintedOnceAtLoadAndThenStable(Engine engine, @TempDir Path dir) throws Exception {
+        try (TestDb db = open(engine, dir)) {
+            CompanionRegistry reg = CompanionRegistry.load(db.database());
+            String first = reg.worldId();
 
-        assertFalse(first.isBlank());
-        assertEquals(first, reg.worldId(), "同一个世界每次问都得是同一个答案");
-        assertEquals(first, roundTrip(reg).worldId(), "读档之后也不许变");
+            assertFalse(first.isBlank());
+            assertEquals(first, reg.worldId(), "同一个世界每次问都得是同一个答案");
+            assertEquals(Optional.of(first), db.read(RosterBook::worldId), "读名册的那一步就把它存进了库里");
+            assertEquals(first, reloaded(db).worldId(), "重开之后也不许变");
+        }
     }
 
-    @Test
-    void twoWorldsGetDifferentIds() {
+    @ParameterizedTest
+    @EnumSource(Engine.class)
+    void twoWorldsGetDifferentIds(Engine engine, @TempDir Path dir) throws Exception {
         // 这正是"换存档不会误删别的存档数据"所依赖的前提
-        assertNotEquals(new CompanionRegistry().worldId(), new CompanionRegistry().worldId());
-    }
-
-    // ---- 增删改查 ----
-
-    @Test
-    void ownedByIsolatesOwners() {
-        CompanionRegistry reg = new CompanionRegistry();
-        reg.put(A, entry("小焰", OWNER));
-        reg.put(B, entry("阿岩", OTHER_OWNER));
-
-        assertEquals(1, reg.ownedBy(OWNER).size());
-        assertEquals(A, reg.ownedBy(OWNER).get(0).getKey());
-        assertTrue(reg.ownedBy(UUID.randomUUID()).isEmpty());
-    }
-
-    @Test
-    void removeIsPermanentAndOnlyHitsTheOne() {
-        CompanionRegistry reg = new CompanionRegistry();
-        reg.put(A, entry("小焰", OWNER));
-        reg.put(B, entry("阿岩", OWNER));
-
-        reg.remove(A);
-
-        assertNull(reg.find(A), "除名 = 不再存在");
-        assertNull(roundTrip(reg).find(A), "读档也不许把她带回来");
-        assertEquals("阿岩", reg.find(B).name(), "不许殃及别人");
-        reg.remove(UUID.randomUUID());   // 删不存在的:静默
-    }
-
-    @Test
-    void skinAndPositionUpdatesKeepEverythingElse() {
-        CompanionRegistry reg = new CompanionRegistry();
-        reg.put(A, entry("小焰", OWNER).doing("kaleidoscope.pot.stir", "kaleidoscope.pot.stir({x = 1, y = 2, z = 3})"));
-        reg.markRemoved(A, "cheating at cards");
-
-        // 换肤 / 挪落点都不该顺手把在做的活和被请出去的状态抹掉
-        reg.put(A, reg.find(A).withSkin("v", "s"));
-        reg.put(A, reg.find(A).movedTo(Level.NETHER, new BlockPos(9, 9, 9)));
-
-        assertEquals("v", reg.find(A).skinValue());
-        assertEquals(Level.NETHER, reg.find(A).dimension());
-        assertEquals("小焰", reg.find(A).name());
-        assertEquals("kaleidoscope.pot.stir", reg.find(A).taskName());
-        assertEquals("cheating at cards", reg.find(A).removedFor());
+        try (TestDb one = open(engine, Files.createDirectories(dir.resolve("one")));
+             TestDb two = open(engine, Files.createDirectories(dir.resolve("two")))) {
+            assertNotEquals(CompanionRegistry.load(one.database()).worldId(), CompanionRegistry.load(two.database()).worldId());
+        }
     }
 }

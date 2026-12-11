@@ -22,7 +22,7 @@ public final class Badge {
         int w = s.textWidth(text) + PAD_X * 2;
         int h = s.lineHeight() + PAD_Y * 2 - 2;
         s.fillRect(x, y, w, h, bg);
-        s.drawText(text, x + PAD_X, y + PAD_Y, fg, false);
+        s.drawText(text, x + PAD_X, NumenStyle.textTop(y, h), fg, false);
         return w;
     }
 }

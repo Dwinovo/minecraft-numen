@@ -7,8 +7,7 @@ import com.dwinovo.numen.api.sdk.EntityLabel;
 import com.mojang.authlib.GameProfile;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.UUIDUtil;
-import net.minecraft.world.level.storage.ValueInput;
-import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ClientInformation;
 import net.minecraft.server.level.ServerLevel;
@@ -19,6 +18,7 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
@@ -40,7 +40,7 @@ import java.util.UUID;
  * dimensions).
  *
  * <h2>身体</h2>
- * 她有一副键盘({@link Controls})、一个视角({@link Look})、一个鼠标({@link Mouse})、一个快捷栏({@link Hotbar})和客户端的那些包({@link ClientPackets}),导航、本能与各件活用的都是它们;每刻在自己的实体刻里跑一次物理步进
+ * 她有一副键盘({@link Controls})、一个视角({@link Look})、一个鼠标({@link Mouse})、一只直接写一格的手({@link BlockWriter})、一个快捷栏({@link Hotbar})和客户端的那些包({@link ClientPackets}),导航、本能与各件活用的都是它们;她的手挖出来的东西照原版落在地上,是哪几件记在 {@link Harvest};每刻在自己的实体刻里跑一次物理步进
  * ({@link Physics#step}),按着的键在那里落成输入。
  */
 public final class NumenPlayer extends ServerPlayer {
@@ -50,24 +50,6 @@ public final class NumenPlayer extends ServerPlayer {
     /** Owner's player UUID. Null only transiently before the first assignment. */
     private UUID ownerUuid;
 
-    /**
-     * 召唤方指定的落点,仅在 {@code placeNewPlayer} 的加入流程内有值。{@code PlayerList.placeNewPlayer} 会阻塞等
-     * {@code player.chunkPosition()} 的区块连实体一起就绪;没有存档的新召唤在等待前被原版先挪去世界出生点,
-     * 等的因此是出生点区块——测试服与繁忙的刻里区块任务因超预算不被轮询,这一等就是永远。等待前把身体先站到真实落点
-     * (主人或用例已加载的区块),等待条件立即满足(见 {@code MixinPlayerListCompanionSpawn};Carpet 假玩家的
-     * fixStartingPosition 同一做法)。用后即清,不进存档。
-     */
-    private net.minecraft.world.phys.Vec3 intendedSpawnPos;
-
-    /** 加入流程外恒为 null。 */
-    public net.minecraft.world.phys.Vec3 intendedSpawnPos() {
-        return intendedSpawnPos;
-    }
-
-    public void setIntendedSpawnPos(net.minecraft.world.phys.Vec3 pos) {
-        this.intendedSpawnPos = pos;
-    }
-
     /** 她没有客户端,服务端等的那几个回执由它代答。见 {@link FakeClient}。原版重生换了身体对象时,旧身体的这一份转交给新身体({@link #restoreFrom})。 */
     private FakeClient fakeClient = new FakeClient(this);
 
@@ -75,12 +57,15 @@ public final class NumenPlayer extends ServerPlayer {
     private final Controls controls = new Controls();
     /** 她的视角:往哪儿看、怎么转过去。 */
     private final Look look = new Look(this);
-    /** 她的鼠标:准星、左键挖、右键用,动手之前过权限层。 */
+    /** 她的鼠标:指名哪一格、哪只实体,左键挖、右键用,动手之前过权限层。 */
     private final Mouse mouse = new Mouse(this);
+    private final BlockWriter writer = new BlockWriter(this);
     /** 她的快捷栏:把东西拿到手上。 */
     private final Hotbar hotbar = new Hotbar(this);
     /** 她的客户端会发的那些包(界面里的钮、写字、交易、玩家指令……):由这里交给原版收包。 */
     private final ClientPackets packets = new ClientPackets(this);
+    /** 她的手挖出来的东西当场进背包。 */
+    private final Harvest harvest = new Harvest();
 
     /**
      * 死因,在 {@link #die} 里趁早抄下来。
@@ -100,6 +85,12 @@ public final class NumenPlayer extends ServerPlayer {
      * 于是不会诈出一条"你醒了";记在按 UUID 索引的表里就得另配一套离场清理。
      */
     private boolean sleepingLastTick;
+
+    /**
+     * 挨打改了她的速度、还没广播给看着她的客户端。{@link #hurt} 把原版的 {@code hurtMarked} 清掉,下一刻({@link #tick})立回去,
+     * 由原版的实体追踪照常广播。
+     */
+    private boolean velocityUnannounced;
 
     /**
      * 已经为这一轮饥饿说过了。<b>饱食是持续状态,每刻都成立</b> —— 不去抖的话一条 urgent
@@ -189,8 +180,7 @@ public final class NumenPlayer extends ServerPlayer {
      * 叠上它({@code getSlotWithRemainingSpace}),或者有空格({@code getFreeSlot});创造模式什么都收。放不下的记下来,由
      * {@link #pollInventoryFull} 交出去。"满了"只在这里判:挖、捡、合成这些活不各自判。
      *
-     * <p><b>平台挂点。</b>模组上由 {@code ItemEntityTouchMixin} 在 {@code ItemEntity.playerTouch} 开头调;Paper 上由
-     * {@code PlayerAttemptPickupItemEvent} 调(它在归属检查之前触发)。调用方保证:主线程,<b>已经自己判过</b>原版真会去捡的
+     * <p><b>平台挂点。</b>由 {@code ItemEntityTouchMixin} 在 {@code ItemEntity.playerTouch} 开头调。调用方保证:主线程,<b>已经自己判过</b>原版真会去捡的
      * 两个条件——拾取冷却已过、这件东西没指名给别人;这里只判背包放不放得下。
      */
     public void touchedItem(ItemEntity item) {
@@ -268,26 +258,26 @@ public final class NumenPlayer extends ServerPlayer {
     private final OwnerHurtWatch ownerWatch = new OwnerHurtWatch();
 
     /** 一次"主人挨打"报告:攻击者、血量与档位(urgent = 跌进危险区)。 */
-    public record OwnerHurt(String attacker, float hp, float maxHp, boolean urgent) {}
+    public record OwnerHurt(ServerPlayer owner, String attacker, float hp, float maxHp, boolean urgent) {}
 
     /**
-     * 主人这一刻有没有挨打值得说。每服务端 tick 问一次(见 {@code CompanionTickDispatcher});
-     * 主人不在线传 null,基线即重置。只报实体攻击,分档与去抖全在 {@link OwnerHurtWatch}。
+     * 主人这一刻挨打值不值得说,不值得返回 null。每服务端 tick 问一次(见 {@code CompanionTickDispatcher});主人不在游戏里基线重置,
+     * 回来重新校准。只报实体攻击,分档与去抖全在 {@link OwnerHurtWatch}。
      */
-    public OwnerHurt pollOwnerHurt(ServerPlayer owner, long now) {
+    public OwnerHurt pollOwnerHurt(long now) {
+        ServerPlayer owner = resolveOwnerPlayer();
         if (owner == null) {
             ownerWatch.reset();
             return null;
         }
         net.minecraft.world.damagesource.DamageSource src = owner.getLastDamageSource();
         net.minecraft.world.entity.Entity attacker = src == null ? null : src.getEntity();
-        OwnerHurtWatch.Verdict verdict = ownerWatch.poll(
-                owner.getUUID(), owner.getHealth(), attacker != null, now);
+        OwnerHurtWatch.Verdict verdict = ownerWatch.poll(owner.getUUID(), owner.getHealth(), attacker != null, now);
         if (verdict == OwnerHurtWatch.Verdict.NONE) {
             return null;
         }
         vigil.follow(attacker);
-        return new OwnerHurt(EntityLabel.shown(attacker), owner.getHealth(), owner.getMaxHealth(),
+        return new OwnerHurt(owner, EntityLabel.shown(attacker), owner.getHealth(), owner.getMaxHealth(),
                 verdict == OwnerHurtWatch.Verdict.DANGER);
     }
 
@@ -394,7 +384,7 @@ public final class NumenPlayer extends ServerPlayer {
         return ownerUuid != null && ownerUuid.equals(playerUuid);
     }
 
-    /** The owner as an online player, server-wide; null when offline. */
+    /** The owner (her creator) as an online player, server-wide; null when offline. */
     public ServerPlayer resolveOwnerPlayer() {
         return ownerUuid == null ? null : level().getServer().getPlayerList().getPlayer(ownerUuid);
     }
@@ -439,14 +429,14 @@ public final class NumenPlayer extends ServerPlayer {
     /**
      * 上船那一刻把身体朝向对齐船头。真客户端在 {@code handleSetEntityPassengersPacket}
      * 里做这件事,服务端身体没有那个包——不补的话她背对船头坐下,而船的转向又从
-     * 她"现在朝哪"没有任何约束,画面立刻穿帮。与 Carpet 假玩家同一处理。
+     * 她"现在朝哪"没有任何约束,画面立刻穿帮。
      */
     @Override
     public boolean startRiding(net.minecraft.world.entity.Entity vehicle, boolean force) {
         if (!super.startRiding(vehicle, force)) {
             return false;
         }
-        if (vehicle instanceof net.minecraft.world.entity.vehicle.AbstractBoat) {
+        if (vehicle instanceof net.minecraft.world.entity.vehicle.Boat) {
             yRotO = vehicle.getYRot();
             setYRot(vehicle.getYRot());
             setYHeadRot(vehicle.getYRot());
@@ -455,15 +445,15 @@ public final class NumenPlayer extends ServerPlayer {
     }
 
     /**
-     * 载具的服务端权威开关。原版把"谁驱动这个载具"交给控制乘客的客户端:服务端问 {@code Entity.isLocalInstanceAuthoritative},
-     * 在服务端就是这一问取反,玩家一律答"客户端说了算"。不是本机驱动时,船的 {@code tick} 每刻把速度清零、等一个客户端移动包,
-     * 骑乘生物(马)的 {@code travelRidden} 同理,她自己的移动结算(落地、摔伤)也一样——而她没有客户端,那个包永远不来,
-     * 载具就冻死在原地。她的身体就在服务端、由服务端驱动,所以答否,载具的浮力、摩擦、移动整条物理链在服务端照常跑
-     * (原版 GameTest 的模拟玩家同此做法)。各平台一致,不需要任何注入。
+     * 载具的服务端权威开关。原版把"谁驱动这个载具"交给控制乘客的客户端:{@code Entity.isControlledByLocalInstance}
+     * 对玩家骑手看的就是 {@code isLocalPlayer()},不是本机驱动时,船的 {@code tick} 每刻把速度清零、等一个客户端移动包,
+     * 骑乘生物(马)的 {@code travelRidden} 同理——而她没有客户端,那个包永远不来,载具就冻死在原地。
+     * 她的身体就在服务端、由服务端驱动,所以对原版声明自己是本机玩家,载具的浮力、摩擦、移动整条物理链在服务端照常跑
+     * (原版 GameTest 的模拟玩家同此做法)。服务端只有这一处读它,各平台一致,不需要任何注入。
      */
     @Override
-    public boolean isClientAuthoritative() {
-        return false;
+    public boolean isLocalPlayer() {
+        return true;
     }
 
     /**
@@ -471,23 +461,26 @@ public final class NumenPlayer extends ServerPlayer {
      * 判据见 {@link com.dwinovo.numen.api.config.Authority#commandLevel}。
      */
     @Override
-    public int getPermissionLevel() {
+    protected int getPermissionLevel() {
         return com.dwinovo.numen.api.config.Authority.commandLevel(this);
     }
 
     /**
-     * 挨打。原样交给父类结算,只在真的掉了血之后广播一条 {@code HURT}。
+     * 挨打。交给父类结算,清掉结算立起的 {@code hurtMarked}(见方法体),只在真的掉了血之后广播一条 {@code HURT}。
      *
      * <p>发在这里而不是 tick 里扫 {@code hurtTime}:扫的话拿不到来源和伤害量
      * (下一次伤害会盖掉 {@code getLastDamageSource}),而监听者要靠这两样分情况。
      * 返回 false 表示这次伤害被挡下/免疫了,那不是"受伤",不发。
-     *
-     * <p>1.21.2 起带结算结果的是服务端那一半 {@code hurtServer}({@code hurt} 成了不可覆写的分派入口)。
      */
     @Override
-    public boolean hurtServer(net.minecraft.server.level.ServerLevel level,
-                              net.minecraft.world.damagesource.DamageSource source, float amount) {
-        boolean took = super.hurtServer(level, source, amount);
+    public boolean hurt(net.minecraft.world.damagesource.DamageSource source, float amount) {
+        boolean took = super.hurt(source, amount);
+        // 原版 Player.attack 在 hurt 返回之后,看到目标是玩家且 hurtMarked 立着,就发一个速度包、把服务端速度放回挨打前,
+        // 等目标的客户端自己动。她没有客户端,清掉标记原版就不走那一支,击退留在她身上,和怪物挨打一样;见 ADR body 0013。
+        if (hurtMarked) {
+            hurtMarked = false;
+            velocityUnannounced = true;
+        }
         if (took) {
             // 只抄实体攻击:环境伤(摔落、岩浆)没有攻击者,不进给她的事件。真正的发送在
             // CompanionTickDispatcher 每 tick 的轮询里办,这里只留一条待说的事实。
@@ -522,8 +515,7 @@ public final class NumenPlayer extends ServerPlayer {
     }
 
     /**
-     * 原版重生里新身体接上旧身体的那一处(模组上新身体是个新对象,{@code PlayerList.respawn} 之后立刻调它;Paper 上重生沿用原来的对象,
-     * 旧身体就是自己)。原版把背包、经验、游戏模式、皮肤层这些玩家级的东西搬过来;这里搬 Numen 的:主人,和代答的那一份"客户端"。
+     * 原版重生里新身体接上旧身体的那一处(新身体是个新对象,{@code PlayerList.respawn} 之后立刻调它)。原版把背包、经验、游戏模式、皮肤层这些玩家级的东西搬过来;这里搬 Numen 的:主人,和代答的那一份"客户端"。
      * 其余跟着身体走的状态(键盘、本能的按住、同伴级状态)本来就是一条命的事,新身体从干净的开始。
      */
     @Override
@@ -553,14 +545,24 @@ public final class NumenPlayer extends ServerPlayer {
         return controls;
     }
 
-    /** 她的视角:看向一点、转到一个朝向、看一格方块上看得见的那一点。 */
+    /** 她的视角:看向一点、转到一个朝向。 */
     public Look look() {
         return look;
     }
 
-    /** 她的鼠标:对准星落着的东西左键挖、右键用;每一下动手之前先过权限层。 */
+    /** 她的鼠标:对指名的那一格、那只实体左键挖、右键用,够得着就点得中;每一下动手之前先过权限层。 */
     public Mouse mouse() {
         return mouse;
+    }
+
+    /** 她直接往一格里写方块状态的手(建造用),和鼠标并列,同样先过权限层。 */
+    public BlockWriter writer() {
+        return writer;
+    }
+
+    /** 她的手挖出了哪几件掉落物:要知道一趟活挖出了什么,在这里开一本账。 */
+    public Harvest harvest() {
+        return harvest;
     }
 
     /** 她的快捷栏:切格、换手、把要用的东西拿到手上。 */
@@ -578,6 +580,11 @@ public final class NumenPlayer extends ServerPlayer {
         // 死了的身体不再走物理、不再收拾背包:它在等 Companions.respawnDead 代她点"重生",重生以后是原版换上来的新身体
         if (isDeadOrDying()) {
             return;
+        }
+        // 把挨打时清掉的标记立回去,原版的实体追踪下一次扫到她时把速度广播给看着她的客户端
+        if (velocityUnannounced) {
+            velocityUnannounced = false;
+            hurtMarked = true;
         }
         rearmInventoryFull();
         try {
@@ -617,21 +624,21 @@ public final class NumenPlayer extends ServerPlayer {
         }
         tickFailureLogged = true;
         com.dwinovo.numen.api.Constants.LOG.error(
-                "[numen] 同伴 {} 的 tick 抛了异常,这一 tick 跳过(之后不再重复记这一条)",
+                "[numen] the tick of companion {} threw; this tick is skipped (not logged again after this)",
                 getUUID(), ex);
     }
 
     @Override
-    protected void addAdditionalSaveData(ValueOutput output) {
+    public void addAdditionalSaveData(CompoundTag output) {
         super.addAdditionalSaveData(output);
         if (ownerUuid != null) {
-            output.store(NBT_KEY_OWNER, UUIDUtil.CODEC, ownerUuid);   // codec 化的 NBT 读写(1.21.6+ 走 ValueOutput)
+            output.putUUID(NBT_KEY_OWNER, ownerUuid);   // 1.21.4: no CompoundTag.store(Codec)
         }
     }
 
     @Override
-    protected void readAdditionalSaveData(ValueInput input) {
+    public void readAdditionalSaveData(CompoundTag input) {
         super.readAdditionalSaveData(input);
-        input.read(NBT_KEY_OWNER, UUIDUtil.CODEC).ifPresent(uuid -> this.ownerUuid = uuid);
+        if (input.hasUUID(NBT_KEY_OWNER)) this.ownerUuid = input.getUUID(NBT_KEY_OWNER);
     }
 }

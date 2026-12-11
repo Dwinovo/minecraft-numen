@@ -20,7 +20,7 @@ import java.util.stream.Collectors;
  * 用代码一项项写出来(脚本里没有 Java 类可读)。生产出来的描述还没有主人({@link #in} 之前没有名字空间与组);登记处给它盖上。
  *
  * <p>参数怎么写:按顺序的对象依次给位置参数({@link Role#REQUIRED},最后可以有一个可以不写的 {@link Role#OPTIONAL} 或收下余下全部的
- * {@link Role#REST}:{@code f(a, b)}、{@code f({a, b})} 一样,一项是扫描交回的一团时展开成它的每一格),写在最后的选项表按名字给选项
+ * {@link Role#REST}:{@code f(a, b)}、{@code f({a, b})} 一样,一项是一串时展开成它的每一项),写在最后的选项表按名字给选项
  * ({@link Role#OPTION})。
  */
 public final class ApiFunction {
@@ -189,7 +189,7 @@ public final class ApiFunction {
         return name;
     }
 
-    /** 组的全名:{@code numen.work}。 */
+    /** 组的全名:{@code plugin.work}。 */
     public String groupName() {
         if (namespace == null) {
             throw new IllegalStateException(name + " is not registered in a group yet");
@@ -197,7 +197,7 @@ public final class ApiFunction {
         return namespace + "." + group;
     }
 
-    /** 脚本里的全名:{@code numen.work.dig}。 */
+    /** 脚本里的全名:{@code plugin.work.dig}。 */
     public String fullName() {
         return groupName() + "." + name;
     }
@@ -315,7 +315,6 @@ public final class ApiFunction {
             }
             try {
                 if (p.role() == Role.REST) {
-                    // 一项是扫描交回的一团时,那一团的每一格各是一项
                     List<Object> items = Positions.items(given);
                     List<Object> out = new ArrayList<>(items.size());
                     for (int k = 0; k < items.size(); k++) {

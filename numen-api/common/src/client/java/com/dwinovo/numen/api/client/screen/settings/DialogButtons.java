@@ -9,7 +9,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.resources.language.I18n;
 
 /**
- * 新建/编辑表单卡底部那一排纯字钮,照 Telegram 对话框排:右下角"取消""保存",左下角可放一个
+ * 新建/编辑表单底部那一排钮(取消是普通钮、保存是主按钮、左边的附加动作是幽灵钮):右下角"取消""保存",左下角可放一个
  * 附加动作(检测、试听——Telegram 的 addLeftButton)。卡片右上角没有 ×:Esc 与"取消"就是关。
  * 钮的样子、宽、间距与面板里的对话框卡、确认卡是同一种({@link DialogBox#placeButtons});
  * 这里只定表单卡上它们贴在哪:收尾行({@link NumenStyle#footerTop})的右端与左端。
@@ -24,9 +24,9 @@ final class DialogButtons {
      */
     static Button cancelSave(UiRoot ui, int x, int y, int w, int h, Runnable onCancel, Runnable onSave) {
         Button cancel = ui.add(new Button(I18n.get(ModLanguageData.Keys.GUI_SETTINGS_CANCEL),
-                Button.Style.LINK, onCancel));
+                Button.Style.NORMAL, onCancel));
         Button save = ui.add(new Button(I18n.get(ModLanguageData.Keys.GUI_SETTINGS_SAVE),
-                Button.Style.LINK, onSave));
+                Button.Style.ACCENT, onSave));
         DialogBox.placeButtons(Minecraft.getInstance().font::width, x + w, NumenStyle.footerTop(y, h), save, cancel);
         return save;
     }
@@ -39,7 +39,7 @@ final class DialogButtons {
         var font = Minecraft.getInstance().font;
         int textW = font.width(label);
         for (String l : laterLabels) textW = Math.max(textW, font.width(l));
-        Button b = ui.add(new Button(label, Button.Style.LINK, action));
+        Button b = ui.add(new Button(label, Button.Style.GHOST, action));
         b.setBounds(x, NumenStyle.footerTop(y, h), DialogBox.buttonW(textW), DialogBox.BUTTON_H);
         return b;
     }

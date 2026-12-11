@@ -10,7 +10,7 @@ import net.minecraft.resources.ResourceLocation;
 
 /**
  * Server → Client: 服务端对一个连接说的第一句话,只有它说的协议版本。玩家在世界里、他的连接登记了这个频道,服务端就发这一包,
- * 别的 Numen 包都要等他用 {@link HelloPayload} 报上同一版协议之后才发。客户端版本对得上才报到。
+ * 别的 Numen 包都要等他用 {@link HelloPayload} 报上同一版协议之后才发。客户端答它自己的版本,对不上的由服务端断开。
  *
  * <p><b>格式永远只是一个协议号。</b>协议怎么改,这一包和 {@link HelloPayload} 都不改:两端版本对不上时,能读懂的只剩这两包,
  * 它们一变,对不上的一端连"对不上"都读不出来,解包失败就被断开。

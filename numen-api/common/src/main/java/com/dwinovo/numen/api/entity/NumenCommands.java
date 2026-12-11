@@ -1,26 +1,24 @@
 package com.dwinovo.numen.api.entity;
 
 import com.dwinovo.numen.api.agent.scope.Handle;
-import com.dwinovo.numen.api.brain.Presence;
 import com.dwinovo.numen.api.data.ModLanguageData.Keys;
 import com.dwinovo.numen.api.network.payload.ClientUiActionPayload;
 import com.dwinovo.numen.api.permission.ConsentAnswer;
 import com.dwinovo.numen.api.permission.ConsentDesk;
-import com.dwinovo.numen.api.permission.Groups;
-import com.dwinovo.numen.api.permission.PermissionConfig;
-import com.dwinovo.numen.permission.Mode;
 import com.dwinovo.numen.api.permission.Permission;
 import com.dwinovo.numen.api.permission.PermissionStore;
-import com.dwinovo.numen.api.permission.RuleBook;
-import com.dwinovo.numen.permission.Rule;
-import com.dwinovo.numen.permission.Verdict;
+import com.dwinovo.numen.permission.Edit;
+import com.dwinovo.numen.permission.Preset;
+import com.dwinovo.numen.permission.Settings;
+import com.dwinovo.numen.permission.Tier;
+import com.dwinovo.numen.permission.Verb;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.mojang.brigadier.CommandDispatcher;
-import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.LongArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
+import com.mojang.brigadier.builder.RequiredArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.brigadier.tree.CommandNode;
@@ -35,38 +33,32 @@ import net.minecraft.server.TickTask;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 
+import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
+import java.util.function.Function;
 import java.util.function.Predicate;
 
 /**
  * The server-side {@code /numen} command tree: the players' verbs that manage companions. Her own functions are
  * not here — they are the Lua API ({@code sdk.ApiRegistry}), off the MC command tree. The two
- * inherently client-local player verbs ({@code settings}, {@code reset}) act on the caller's own client by firing
+ * inherently client-local player verbs ({@code settings}) act on the caller's own client by firing
  * a {@link ClientUiActionPayload} back at them.
  *
  * <pre>
  *   /numen player summon &lt;name&gt;    summon the named companion (idempotent — reuses an existing one)
- *   /numen player despawn &lt;name&gt;   permanently dismiss the named companion (gone for good)
+ *   /numen player despawn &lt;name&gt;   take the named companion offline (she logs out; her things stay, summon brings her back)
+ *   /numen player delete &lt;name&gt;    permanently delete the named companion (gone for good)
  *   /numen settings                  open the settings GUI on the caller's client
- *   /numen reset                     clear the caller's conversation loops
  *   /numen debug                     toggle debug mode (the caller's chat UI shows text unfiltered)
  *   /numen drive &lt;companion&gt; &lt;program&gt; (op) run a Lua program as her, through the same entry as her own;
  *                                    a name with spaces or non-ASCII letters goes in quotes
  *
- *   /numen permission mode &lt;name&gt; [ask|bypass|observe]     show or set a companion's permission mode
- *   /numen permission rules list                          the caller's rows, then the factory rows
- *   /numen permission rules add &lt;deny|ask|allow&gt; &lt;rule&gt;  append a row, e.g. ask take(*)
- *   /numen permission rules remove &lt;deny|ask|allow&gt; &lt;n&gt;   remove row n (1-based, as listed)
- *   /numen permission rules reset                         clear the caller's three tables
- *   /numen consent &lt;allow|remember&gt; &lt;id&gt; | deny &lt;id&gt; [note]   answer a pending consent request
- *
- *   /numen group invite|remove|rename|dissolve …          the panel's conversation actions (see ConversationCommands)
- *   /numen chat [&lt;conversation&gt; [&lt;text&gt;]]                  route the caller's chat bar into a conversation, or say one line
- *   /numen token create|list|revoke                       the remote endpoint's tokens (see {@code TokenCommands})
- *   /numen companion &lt;her&gt; profile|persona|voice [&lt;entry&gt;]  bind one of her library entries (see BindingCommands)
- *   /numen companion &lt;her&gt; skin [player &lt;name&gt;|url &lt;address&gt;|server &lt;file&gt;]  give her a skin, signed in the server's queue when needed (see SkinCommand)
- *   /numen key &lt;service&gt; &lt;key&gt;                            store a key in the caller's own keychain (see KeyCommand)
+ *   /numen permission show &lt;name&gt;                          a companion's eight tiers and her never-ask lists
+ *   /numen permission set &lt;name&gt; &lt;verb&gt; &lt;allow|ask|deny&gt;   set one tier, e.g. set Aria drop allow
+ *   /numen permission preset &lt;name&gt; &lt;observe|bypass|factory&gt;  all eight tiers at once (factory also clears the lists)
+ *   /numen permission list add|remove &lt;name&gt; &lt;verb&gt; &lt;entry&gt;   put a name on a verb's never-ask list, or take it off
+ *   /numen consent &lt;allow|remember|deny&gt; &lt;id&gt; [note]           answer a pending consent request
  * </pre>
  *
  * <h2>只给玩家</h2>
@@ -77,9 +69,9 @@ import java.util.function.Predicate;
  * Brigadier 解析时按发指令的人查 {@code requires}。
  *
  * <h2>权限命令是底层接口</h2>
- * 卡片、面板与以后聊天里的可点击按钮都落到同一组公开接口:模式经 {@link Permission},规则经
+ * 卡片、面板与以后聊天里的可点击按钮都落到同一组公开接口:设置经
  * {@link PermissionStore},答复只经 {@link ConsentDesk#reply}(与卡片的网络载荷同一个入口)。这里只解析参数、
- * 回话,不复制任何判断。规则写在调用者自己名下,模式只能设自己的同伴,答复只认主人——都是主人专用。
+ * 回话,不复制任何判断。设置只能改自己创建的同伴的,答复认她的主人。
  */
 @com.dwinovo.numen.api.Internal
 public final class NumenCommands {
@@ -192,28 +184,15 @@ public final class NumenCommands {
                                 .executes(ctx -> summon(ctx, StringArgumentType.getString(ctx, "name")))))
                 .then(Commands.literal("despawn")
                         .then(Commands.argument("name", StringArgumentType.word())
-                                .executes(ctx -> despawn(ctx, StringArgumentType.getString(ctx, "name"))))));
+                                .executes(ctx -> despawn(ctx, StringArgumentType.getString(ctx, "name")))))
+                .then(Commands.literal("delete")
+                        .then(Commands.argument("name", StringArgumentType.word())
+                                .executes(ctx -> delete(ctx, StringArgumentType.getString(ctx, "name"))))));
         graft(dispatcher, Commands.literal("settings")
                 .executes(ctx -> clientAction(ctx, ClientUiActionPayload.Action.OPEN_SETTINGS)));
-        graft(dispatcher, Commands.literal("reset").executes(NumenCommands::resetBrains));
         graft(dispatcher, Commands.literal("debug").executes(NumenCommands::toggleDebugText));
-        graft(dispatcher, Commands.literal("permission")
-                .then(modeCommand())
-                .then(Commands.literal("rules")
-                        .then(Commands.literal("list").executes(NumenCommands::listRules))
-                        .then(tableCommand("add", (literal, table) -> literal.then(
-                                Commands.argument("rule", StringArgumentType.greedyString())
-                                        .executes(ctx -> addRule(ctx, table)))))
-                        .then(tableCommand("remove", (literal, table) -> literal.then(
-                                Commands.argument("row", IntegerArgumentType.integer(1))
-                                        .executes(ctx -> removeRule(ctx, table)))))
-                        .then(Commands.literal("reset").executes(NumenCommands::resetRules))));
+        graft(dispatcher, permissionCommand());
         graft(dispatcher, consentCommand());
-        graft(dispatcher, com.dwinovo.numen.api.brain.ConversationCommands.group());
-        graft(dispatcher, com.dwinovo.numen.api.brain.ConversationCommands.chat());
-        graft(dispatcher, com.dwinovo.numen.api.mcp.server.TokenCommands.node());
-        graft(dispatcher, com.dwinovo.numen.api.brain.BindingCommands.node());
-        graft(dispatcher, com.dwinovo.numen.api.brain.KeyCommand.node());
         graft(dispatcher, Commands.literal("drive").requires(source -> com.dwinovo.numen.api.platform.Services.permissions().isGameMaster(source))
                 .then(Commands.argument("companion", StringArgumentType.string())
                         .suggests((ctx, builder) -> SharedSuggestionProvider.suggest(companionsHere(ctx.getSource())
@@ -269,8 +248,9 @@ public final class NumenCommands {
         NumenPlayer her = named.get(0);
         String program = StringArgumentType.getString(ctx, "program");
         MinecraftServer server = caller.getServer();
-        server.schedule(new TickTask(server.getTickCount(), () -> com.dwinovo.numen.api.program.ServerPrograms.launch(her,
-                "drive", program, com.dwinovo.numen.api.program.CallObserver.NONE, receipt -> report(caller, her, receipt))));
+        server.tell(new TickTask(server.getTickCount(), () -> com.dwinovo.numen.api.program.ServerPrograms.launch(her,
+                "drive", program, com.dwinovo.numen.api.seat.ServerSeats.transport(),
+                receipt -> report(caller, her, receipt))));
         return 1;
     }
 
@@ -298,20 +278,29 @@ public final class NumenCommands {
     private static int summon(CommandContext<CommandSourceStack> ctx, String name)
             throws CommandSyntaxException {
         CommandSourceStack source = ctx.getSource();
-        // 结果可能在以后的某一刻才到(平台的接纳是异步的):话说给发指令的人,指令本身的返回值只说受没受理
-        boolean accepted = Companions.summonFor(source.getPlayerOrException(), name,
-                SummonSetup.NONE, summoned -> {
-            if (summoned.problem() != null) {
-                source.sendFailure(summoned.problem());
-            } else if (summoned.body() != null) {
-                source.sendSuccess(() ->
-                        Component.translatable(Keys.COMMAND_SUMMONED, name, summoned.body().getUUID().toString()), false);
-            }
-        });
-        return accepted ? 1 : 0;
+        Companions.Summoned summoned = Companions.summonFor(source.getPlayerOrException(), name, SummonSetup.NONE);
+        if (summoned.problem() != null) {
+            source.sendFailure(summoned.problem());
+            return 0;
+        }
+        source.sendSuccess(() ->
+                Component.translatable(Keys.COMMAND_SUMMONED, name, summoned.body().getUUID().toString()), false);
+        return 1;
     }
 
     private static int despawn(CommandContext<CommandSourceStack> ctx, String name)
+            throws CommandSyntaxException {
+        ServerPlayer owner = ctx.getSource().getPlayerOrException();
+        int offlined = Companions.offlineByName(owner.level().getServer(), owner.getUUID(), name);
+        if (offlined == 0) {
+            ctx.getSource().sendFailure(Component.translatable(Keys.COMMAND_NO_SUCH_COMPANION, name));
+            return 0;
+        }
+        ctx.getSource().sendSuccess(() -> Component.translatable(Keys.COMMAND_OFFLINED, name), false);
+        return offlined;
+    }
+
+    private static int delete(CommandContext<CommandSourceStack> ctx, String name)
             throws CommandSyntaxException {
         ServerPlayer owner = ctx.getSource().getPlayerOrException();
         var server = owner.level().getServer();
@@ -332,9 +321,6 @@ public final class NumenCommands {
     /** {@code /numen debug}:翻转调试模式,主人的客户端聊天 UI 切到不过滤直出。 */
     private static int toggleDebugText(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
         ServerPlayer caller = ctx.getSource().getPlayerOrException();
-        if (needsClient(ctx, caller)) {
-            return 0;
-        }
         boolean on = DEBUG_TEXT.add(caller.getUUID());
         if (!on) {
             DEBUG_TEXT.remove(caller.getUUID());
@@ -346,204 +332,166 @@ public final class NumenCommands {
         return 1;
     }
 
-    /** 调试:把调用者名下各同伴的大脑放掉重建,从她们的家里重新读起;在飞的回合作废。 */
-    private static int resetBrains(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
-        ServerPlayer caller = ctx.getSource().getPlayerOrException();
-        com.dwinovo.numen.api.brain.CompanionBrains.reset(caller.level().getServer(), caller.getUUID());
-        return 1;
-    }
-
     private static int clientAction(CommandContext<CommandSourceStack> ctx,
                                     ClientUiActionPayload.Action action)
             throws CommandSyntaxException {
         ServerPlayer caller = ctx.getSource().getPlayerOrException();
-        if (needsClient(ctx, caller)) {
-            return 0;
-        }
         NumenNetwork.sendToPlayer(caller, new ClientUiActionPayload(action));
         return 1;
     }
 
-    /** 这条指令作用在调用者自己的客户端上:他没装(原版客户端)就说一声,不是悄悄什么都没发生。 */
-    private static boolean needsClient(CommandContext<CommandSourceStack> ctx, ServerPlayer caller) {
-        if (Presence.hasClient(caller.getUUID())) {
-            return false;
-        }
-        ctx.getSource().sendFailure(Component.translatable(Keys.COMMAND_NEEDS_CLIENT));
-        return true;
+    // ==================== 权限:设置 ====================
+
+    private static LiteralArgumentBuilder<CommandSourceStack> permissionCommand() {
+        return Commands.literal("permission")
+                .then(Commands.literal("show").then(companionArgument().executes(NumenCommands::showSettings)))
+                .then(Commands.literal("set").then(companionArgument().then(
+                        wordArgument("verb", verbWords()).then(wordArgument("tier", tierWords())
+                                .executes(NumenCommands::setTier)))))
+                .then(Commands.literal("preset").then(companionArgument().then(
+                        wordArgument("preset", presetWords()).executes(NumenCommands::applyPreset))))
+                .then(Commands.literal("list")
+                        .then(Commands.literal("add").then(companionArgument().then(wordArgument("verb", verbWords())
+                                .then(entryArgument().executes(ctx -> editList(ctx, true))))))
+                        .then(Commands.literal("remove").then(companionArgument().then(wordArgument("verb", verbWords())
+                                .then(entryArgument().executes(ctx -> editList(ctx, false)))))));
     }
 
-    // ==================== 权限:模式 ====================
-
-    private static LiteralArgumentBuilder<CommandSourceStack> modeCommand() {
-        var name = Commands.argument("name", StringArgumentType.word()).executes(ctx -> mode(ctx, null));
-        for (Mode mode : Mode.values()) {
-            name.then(Commands.literal(mode.name().toLowerCase(Locale.ROOT)).executes(ctx -> mode(ctx, mode)));
-        }
-        return Commands.literal("mode").then(name);
+    private static RequiredArgumentBuilder<CommandSourceStack, String> companionArgument() {
+        return Commands.argument("name", StringArgumentType.word());
     }
 
-    /**
-     * 看或设调用者名下一只在场同伴的模式——主人在线时他的同伴都在场。
-     *
-     * @param mode 要设的模式;null = 只看
-     */
-    private static int mode(CommandContext<CommandSourceStack> ctx, Mode mode) throws CommandSyntaxException {
+    private static RequiredArgumentBuilder<CommandSourceStack, String> entryArgument() {
+        return Commands.argument("entry", StringArgumentType.greedyString());
+    }
+
+    /** 一个词参数,补全列出认得的那几个。 */
+    private static RequiredArgumentBuilder<CommandSourceStack, String> wordArgument(String name, List<String> words) {
+        return Commands.argument(name, StringArgumentType.word())
+                .suggests((ctx, builder) -> SharedSuggestionProvider.suggest(words, builder));
+    }
+
+    private static List<String> verbWords() {
+        return Arrays.stream(Verb.values()).map(Verb::word).toList();
+    }
+
+    private static List<String> tierWords() {
+        return Arrays.stream(Tier.values()).map(Tier::word).toList();
+    }
+
+    private static List<String> presetWords() {
+        return Arrays.stream(Preset.values()).map(Preset::word).toList();
+    }
+
+    /** 调用者名下的一只在场同伴(主人在线时他的同伴都在场);没有就说一声、交回 null。 */
+    private static NumenPlayer ownedCompanion(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
         ServerPlayer owner = ctx.getSource().getPlayerOrException();
         String name = StringArgumentType.getString(ctx, "name");
-        NumenPlayer companion = null;
         for (ServerPlayer player : owner.getServer().getPlayerList().getPlayers()) {
             if (player instanceof NumenPlayer body && body.isOwnedByPlayer(owner.getUUID())
                     && body.getName().getString().equals(name)) {
-                companion = body;
+                return body;
             }
         }
+        ctx.getSource().sendFailure(Component.translatable(Keys.COMMAND_YOURS_NOT_HERE, name));
+        return null;
+    }
+
+    /** 参数里的一个词认成 {@code parse} 的结果;认不出就说一声认得哪几个、交回 null。 */
+    private static <T> T word(CommandContext<CommandSourceStack> ctx, String argument, List<String> words,
+                              Function<String, T> parse) {
+        String given = StringArgumentType.getString(ctx, argument);
+        T parsed = parse.apply(given);
+        if (parsed == null) {
+            ctx.getSource().sendFailure(Component.translatable(Keys.COMMAND_PERMISSION_BAD_WORD, given,
+                    String.join(", ", words)));
+        }
+        return parsed;
+    }
+
+    private static PermissionStore storeOf(ServerPlayer owner) {
+        return PermissionStore.of(owner.getServer(), owner.getUUID());
+    }
+
+    /** 看一只同伴的八个档位与每种动作的"不用问"名单。 */
+    private static int showSettings(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
+        NumenPlayer companion = ownedCompanion(ctx);
         if (companion == null) {
-            ctx.getSource().sendFailure(Component.translatable(Keys.COMMAND_YOURS_NOT_HERE, name));
             return 0;
         }
-        if (mode != null) {
-            Permission.setMode(companion, mode);
-        }
-        String now = Permission.modeOf(companion).name().toLowerCase(Locale.ROOT);
-        ctx.getSource().sendSuccess(() -> Component.translatable(mode == null ? Keys.COMMAND_MODE : Keys.COMMAND_MODE_SET,
-                name, now), false);
-        return 1;
-    }
-
-    // ==================== 权限:规则 ====================
-
-    @FunctionalInterface
-    private interface TableBranch {
-        LiteralArgumentBuilder<CommandSourceStack> attach(LiteralArgumentBuilder<CommandSourceStack> literal,
-                                                          Verdict.Kind table);
-    }
-
-    /** {@code <verb> <deny|ask|allow> …}:三张表各一个字面量分支,后面接什么由 {@code branch} 定。 */
-    private static LiteralArgumentBuilder<CommandSourceStack> tableCommand(String verb, TableBranch branch) {
-        var root = Commands.literal(verb);
-        for (Verdict.Kind table : List.of(Verdict.Kind.DENY, Verdict.Kind.ASK, Verdict.Kind.ALLOW)) {
-            root.then(branch.attach(Commands.literal(tableName(table)), table));
-        }
-        return root;
-    }
-
-    /**
-     * 规则列表:主人层(带序号、谁写的、命中几次)、硬规则、出厂层。表名与规则行照命令里的写法,只有说明的话随主人的语言。
-     * 每一行后面是它的来源(她加的带她说的理由)和命中账,主人一眼看出哪条在起作用、哪条从没用过。
-     */
-    private static int listRules(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
-        ServerPlayer owner = ctx.getSource().getPlayerOrException();
-        RuleBook book = RuleBook.of(PermissionStore.of(owner.getServer(), owner.getUUID()),
-                PermissionConfig.of(owner.getServer()).hardRules());
-        MutableComponent text = Component.translatable(Keys.COMMAND_RULES_YOURS);
-        for (Verdict.Kind table : List.of(Verdict.Kind.DENY, Verdict.Kind.ALLOW, Verdict.Kind.ASK)) {
-            List<RuleBook.Line> rows = book.owner().get(table);
-            text.append("\n  " + tableName(table) + ":");
-            if (rows.isEmpty()) {
-                text.append(" ").append(Component.translatable(Keys.COMMAND_RULES_NONE));
-            }
-            for (int i = 0; i < rows.size(); i++) {
-                RuleBook.Line row = rows.get(i);
-                text.append("\n    " + (i + 1) + ". " + row.rule()).append(sourceNote(row)).append(hitNote(row.hit()));
+        Settings settings = Permission.settingsOf(companion);
+        MutableComponent text = Component.translatable(Keys.COMMAND_SETTINGS_HEAD, companion.getName());
+        for (Verb verb : Verb.values()) {
+            text.append("\n  " + verb.word() + ": " + settings.tier(verb).word());
+            if (!settings.names(verb).isEmpty()) {
+                text.append(" · ").append(Component.translatable(Keys.COMMAND_SETTINGS_NEVER,
+                        String.join(", ", settings.names(verb))));
             }
         }
-        text.append("\n").append(Component.translatable(book.hardOn() ? Keys.COMMAND_RULES_HARD : Keys.COMMAND_RULES_HARD_OFF));
-        for (RuleBook.Line line : book.hard()) {
-            text.append("\n    - deny " + line.rule()).append(hitNote(line.hit()));
-        }
-        text.append("\n").append(Component.translatable(Keys.COMMAND_RULES_FACTORY));
-        for (Verdict.Kind table : List.of(Verdict.Kind.ALLOW, Verdict.Kind.ASK)) {
-            text.append("\n  " + tableName(table) + ":");
-            for (RuleBook.Line line : book.factory().get(table)) {
-                text.append("\n    - " + line.rule()).append(hitNote(line.hit()));
-            }
-        }
-        text.append("\n").append(Component.translatable(Keys.COMMAND_RULES_UNMATCHED));
         ctx.getSource().sendSuccess(() -> text, false);
         return 1;
     }
 
-    /** 她加的行后面注明,带她说的理由;主人写的不注。 */
-    private static Component sourceNote(RuleBook.Line row) {
-        if (!row.byHer()) {
-            return Component.empty();
-        }
-        return Component.literal(" · ").append(row.note().isEmpty() ? Component.translatable(Keys.COMMAND_RULES_HER)
-                : Component.translatable(Keys.COMMAND_RULES_HER_WHY, row.note()));
-    }
-
-    /** 命中账:几次、最近一次多久以前;没命中过就说没有。 */
-    private static Component hitNote(PermissionStore.Hit hit) {
-        if (hit.count() == 0) {
-            return Component.literal(" · ").append(Component.translatable(Keys.COMMAND_RULES_NEVER));
-        }
-        return Component.literal(" · ").append(Component.translatable(Keys.COMMAND_RULES_HITS, hit.count(),
-                Component.translatable(Keys.COMMAND_RULES_AGO, RuleBook.ago(hit.lastMillis(), System.currentTimeMillis()))));
-    }
-
-    /** 主人加一行规则。 */
-    private static int addRule(CommandContext<CommandSourceStack> ctx, Verdict.Kind table)
-            throws CommandSyntaxException {
-        ServerPlayer owner = ctx.getSource().getPlayerOrException();
-        Rule rule;
-        try {
-            rule = Groups.parse(StringArgumentType.getString(ctx, "rule"));
-        } catch (Rule.Mistake mistake) {
-            ctx.getSource().sendFailure(Component.translatable(Keys.COMMAND_RULE_MISTAKE_PREFIX + mistake.code(),
-                    mistake.args().toArray()));
+    private static int setTier(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
+        NumenPlayer companion = ownedCompanion(ctx);
+        Verb verb = companion == null ? null : word(ctx, "verb", verbWords(), Verb::byWord);
+        Tier tier = verb == null ? null : word(ctx, "tier", tierWords(), Tier::byWord);
+        if (tier == null) {
             return 0;
         }
-        boolean added = PermissionStore.of(owner.getServer(), owner.getUUID()).add(table, rule);
-        Component text = Component.translatable(added ? Keys.COMMAND_RULE_ADDED : Keys.COMMAND_RULE_EXISTS,
-                tableName(table), rule.toString());
-        ctx.getSource().sendSuccess(() -> text, false);
-        return added ? 1 : 0;
-    }
-
-    private static int removeRule(CommandContext<CommandSourceStack> ctx, Verdict.Kind table)
-            throws CommandSyntaxException {
-        ServerPlayer owner = ctx.getSource().getPlayerOrException();
-        PermissionStore store = PermissionStore.of(owner.getServer(), owner.getUUID());
-        int row = IntegerArgumentType.getInteger(ctx, "row");
-        int size = store.rules().table(table).size();
-        if (row > size) {
-            ctx.getSource().sendFailure(Component.translatable(Keys.COMMAND_RULE_NO_ROW, tableName(table), row, size));
-            return 0;
-        }
-        Rule removed = store.remove(table, row - 1);
-        ctx.getSource().sendSuccess(() -> Component.translatable(Keys.COMMAND_RULE_REMOVED, tableName(table),
-                removed.toString()), false);
+        storeOf(ctx.getSource().getPlayerOrException()).edit(companion.getUUID(), new Edit.SetTier(verb, tier));
+        ctx.getSource().sendSuccess(() -> Component.translatable(Keys.COMMAND_SETTINGS_SET, companion.getName(),
+                verb.word(), tier.word()), false);
         return 1;
     }
 
-    private static int resetRules(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
-        ServerPlayer owner = ctx.getSource().getPlayerOrException();
-        PermissionStore.of(owner.getServer(), owner.getUUID()).reset();
-        ctx.getSource().sendSuccess(() -> Component.translatable(Keys.COMMAND_RULES_RESET), false);
+    private static int applyPreset(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
+        NumenPlayer companion = ownedCompanion(ctx);
+        Preset preset = companion == null ? null : word(ctx, "preset", presetWords(), Preset::byWord);
+        if (preset == null) {
+            return 0;
+        }
+        storeOf(ctx.getSource().getPlayerOrException()).preset(companion.getUUID(), preset);
+        ctx.getSource().sendSuccess(() -> Component.translatable(Keys.COMMAND_SETTINGS_PRESET, companion.getName(),
+                preset.word()), false);
         return 1;
     }
 
-    private static String tableName(Verdict.Kind table) {
-        return table.name().toLowerCase(Locale.ROOT);
+    /** 往一种动作的"不用问"名单里记一项,或删一项。 */
+    private static int editList(CommandContext<CommandSourceStack> ctx, boolean add) throws CommandSyntaxException {
+        NumenPlayer companion = ownedCompanion(ctx);
+        Verb verb = companion == null ? null : word(ctx, "verb", verbWords(), Verb::byWord);
+        if (verb == null) {
+            return 0;
+        }
+        String entry = StringArgumentType.getString(ctx, "entry").strip();
+        PermissionStore store = storeOf(ctx.getSource().getPlayerOrException());
+        boolean listed = store.settingsOf(companion.getUUID()).listed(verb, entry);
+        if (add == listed || entry.isEmpty()) {
+            ctx.getSource().sendFailure(Component.translatable(add ? Keys.COMMAND_LIST_HAS : Keys.COMMAND_LIST_HAS_NOT,
+                    companion.getName(), verb.word(), entry));
+            return 0;
+        }
+        store.edit(companion.getUUID(), add ? new Edit.Add(verb, entry) : new Edit.Remove(verb, entry));
+        ctx.getSource().sendSuccess(() -> Component.translatable(add ? Keys.COMMAND_LIST_ADDED : Keys.COMMAND_LIST_REMOVED,
+                companion.getName(), verb.word(), entry), false);
+        return 1;
     }
 
     // ==================== 征询答复 ====================
 
     private static LiteralArgumentBuilder<CommandSourceStack> consentCommand() {
-        // 附言只随拒绝:主人要她换个做法才会说
         return Commands.literal("consent")
                 .then(Commands.literal("allow").then(consentId(ConsentAnswer.Decision.ALLOW_ONCE)))
                 .then(Commands.literal("remember").then(consentId(ConsentAnswer.Decision.ALLOW_REMEMBER)))
-                .then(Commands.literal("deny").then(consentId(ConsentAnswer.Decision.DENY)
-                        .then(Commands.argument("note", StringArgumentType.greedyString())
-                                .executes(ctx -> consent(ctx, ConsentAnswer.Decision.DENY,
-                                        StringArgumentType.getString(ctx, "note"))))));
+                .then(Commands.literal("deny").then(consentId(ConsentAnswer.Decision.DENY)));
     }
 
-    private static com.mojang.brigadier.builder.RequiredArgumentBuilder<CommandSourceStack, Long> consentId(
-            ConsentAnswer.Decision decision) {
-        return Commands.argument("id", LongArgumentType.longArg(1)).executes(ctx -> consent(ctx, decision, ""));
+    /** 请求号,后面可以跟一句附言:允许与拒绝都能带,原话交给模型。 */
+    private static RequiredArgumentBuilder<CommandSourceStack, Long> consentId(ConsentAnswer.Decision decision) {
+        return Commands.argument("id", LongArgumentType.longArg(1)).executes(ctx -> consent(ctx, decision, ""))
+                .then(Commands.argument("note", StringArgumentType.greedyString())
+                        .executes(ctx -> consent(ctx, decision, StringArgumentType.getString(ctx, "note"))));
     }
 
     private static int consent(CommandContext<CommandSourceStack> ctx, ConsentAnswer.Decision decision, String note)

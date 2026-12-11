@@ -1,9 +1,10 @@
 package com.dwinovo.numen.api.client.screen;
 
-import com.dwinovo.numen.api.brain.Slot;
+import com.dwinovo.numen.api.mind.Slot;
 import com.dwinovo.numen.api.client.screen.SetupDraft.Item;
 import com.dwinovo.numen.api.client.skin.SkinChoices;
 import com.dwinovo.numen.api.entity.SummonSetup;
+import com.dwinovo.numen.api.library.EntryId;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -19,6 +20,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class SetupDraftTest {
 
     private static final byte[] PNG = {9, 8, 7};
+
+    private static EntryId id(String id) {
+        return EntryId.parse(id);
+    }
 
     private static SkinChoices.Pick pick(SkinChoices.Where where, String name) {
         return new SkinChoices.Pick(new SkinChoices.Choice(where, name, PNG, "hash", "classic", null), "slim");
@@ -43,47 +48,54 @@ class SetupDraftTest {
         assertTrue(draft.changed(Item.MODE));
         draft.set(Item.MODE, false);
         assertFalse(draft.changed(Item.MODE), "选回默认那一项就是没改");
-        draft.set(Item.PERSONA, "my:小焰");
+        draft.set(Item.PERSONA, id("my:小焰"));
         draft.set(Item.PERSONA, null);
         assertEquals(List.of(), draft.changes());
     }
 
     @Test
     void resetGoesBackToTheBaseline() {
-        SetupDraft draft = SetupDraft.current("my:小焰", "server:deepseek", null, true);
-        draft.set(Item.PROVIDER, "my:local");
-        draft.set(Item.VOICE, "my:alex");
+        SetupDraft draft = SetupDraft.current(id("my:小焰"), id("server:deepseek"), null, true);
+        draft.set(Item.PROVIDER, id("my:local"));
+        draft.set(Item.VOICE, id("my:alex"));
         assertEquals(List.of(Item.PROVIDER, Item.VOICE), draft.changes());
         draft.reset(Item.PROVIDER);
-        assertEquals("server:deepseek", draft.value(Item.PROVIDER));
+        assertEquals(id("server:deepseek"), draft.value(Item.PROVIDER));
         assertEquals(List.of(Item.VOICE), draft.changes());
     }
 
     @Test
-    void theSummonRequestCarriesOnlyWhatChanged() {
-        SetupDraft draft = SetupDraft.summonDefaults();
-        draft.set(Item.PROVIDER, "server:deepseek");
-        draft.set(Item.MODE, true);
-        SummonSetup setup = draft.summonSetup();
-        assertEquals(Map.of(Slot.PROVIDER, "server:deepseek"), setup.entries());
-        assertEquals(Boolean.TRUE, setup.creative());
-        assertNull(setup.skin());
+    void pickingTheBoundEntryAgainIsNoChange() {
+        SetupDraft draft = SetupDraft.current(null, id("server:deepseek"), id("my:alex"), false);
+
+        draft.set(Item.VOICE, id("my:alex"));
+        assertEquals(List.of(), draft.changes(), "同一个 id 再选一次是没改");
     }
 
     @Test
-    void aSkinFromThisMachineGoesWithItsImageAServerOneByName() {
+    void theSummonRequestCarriesOnlyWhatTheServerDoes() {
         SetupDraft draft = SetupDraft.summonDefaults();
+        draft.set(Item.PROVIDER, id("server:deepseek"));
+        draft.set(Item.MODE, true);
         draft.set(Item.SKIN, pick(SkinChoices.Where.MINE, "blue"));
-        SummonSetup.Skin mine = draft.summonSetup().skin();
-        assertFalse(mine.serverFile());
-        assertEquals("blue", mine.name());
-        assertArrayEquals(PNG, mine.png());
-        assertEquals("slim", mine.variant(), "手臂是选皮肤卡上定的那一种");
+        SummonSetup setup = draft.summonSetup();
+        assertEquals(Map.of(Slot.PROVIDER, "server:deepseek"), draft.bindings());
+        assertEquals(Boolean.TRUE, setup.creative());
+    }
 
-        draft.set(Item.SKIN, pick(SkinChoices.Where.SERVER, "knight"));
-        SummonSetup.Skin server = draft.summonSetup().skin();
-        assertTrue(server.serverFile());
-        assertEquals("knight", server.name());
-        assertEquals(0, server.png().length, "服务器上的图不用再传回去");
+    @Test
+    void theSkinIsNotSentToTheServerButWornByThisMachineAfterSheArrives() {
+        SetupDraft draft = SetupDraft.summonDefaults();
+        assertNull(draft.summonSkin(), "没选就是默认皮肤");
+
+        SkinChoices.Pick picked = pick(SkinChoices.Where.SERVER, "knight");
+        draft.set(Item.SKIN, picked);
+        assertEquals(picked, draft.summonSkin());
+        assertEquals("slim", draft.summonSkin().variant(), "手臂是选皮肤卡上定的那一种");
+        assertArrayEquals(PNG, draft.summonSkin().choice().png(), "服务器文件夹里的图客户端已经拿着");
+        assertNull(draft.summonSetup().creative());
+
+        draft.reset(Item.SKIN);
+        assertNull(draft.summonSkin());
     }
 }

@@ -7,11 +7,11 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * 一次调用写成脚本里的那一行:失败的 {@code hint}(能照抄的下一步)、征询里点名这次调用、重启后再跑的那一行都经这里,值经同一套值转换
+ * 一次调用写成脚本里的那一行:失败的 {@code hint}(能照抄的下一步)、征询里点名这次调用都经这里,值经同一套值转换
  * ({@link LuaCodecs})写成字面量,不手拼字符串。
  *
  * <pre>{@code
- * throw new ApiError(ErrorKind.OUT_OF_REACH, "too far", Call.of("numen.work.dig", pos, Map.of("count", 1)));
+ * throw new ApiError(ErrorKind.OUT_OF_REACH, "too far", Call.of("plugin.work.dig", pos, Map.of("count", 1)));
  * }</pre>
  */
 public final class Call {
@@ -46,8 +46,8 @@ public final class Call {
         return ScriptEngine.IN_USE.call(fn.fullName(), objects, options);
     }
 
-    /** 一个函数的全部帮助怎么要,一行能照抄的程序:{@code print(numen.api.help("numen.work.dig"))}。 */
+    /** 一个名字(名字空间、组、函数)的说明怎么要:{@code ApiSearch with query "select:plugin.work.dig"}。 */
     public static String help(String name) {
-        return "print(" + of("numen.api.help", name) + ")";
+        return ScriptEngine.lookUp(name);
     }
 }

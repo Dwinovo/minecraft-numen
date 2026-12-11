@@ -34,6 +34,8 @@ public final class MicrophoneManager {
 
     private static final AtomicBoolean RECORDING = new AtomicBoolean();
     private static volatile Thread thread;
+    /** 最近采到的那一块有多响(0..1);没在采是 0。采集线程写,画音量的那一边读。 */
+    private static volatile float level;
 
     private MicrophoneManager() {}
 
@@ -52,6 +54,11 @@ public final class MicrophoneManager {
 
     public static boolean isRecording() {
         return RECORDING.get();
+    }
+
+    /** 此刻的音量 0..1:最近采到的那一块(十分之一秒)有多响;没在采是 0。 */
+    public static float level() {
+        return level;
     }
 
     /** 支持所需格式的输入设备名列表(供设置页下拉)。 */
@@ -111,7 +118,7 @@ public final class MicrophoneManager {
             line.start();
             return true;
         } catch (LineUnavailableException | RuntimeException e) {
-            Constants.LOG.warn("[numen-stt] 打不开麦克风", e);
+            Constants.LOG.warn("[numen-stt] cannot open the microphone", e);
             closeQuietly(line);
             return false;
         }
@@ -132,6 +139,14 @@ public final class MicrophoneManager {
         return peak;
     }
 
+    /**
+     * 一块 PCM 的峰值(满量程 32767)换成画出来的音量 0..1。取平方根:平常说话的峰值只有满量程的一两成,
+     * 照直线画出来几乎不动。
+     */
+    static float loudness(int peak) {
+        return (float) Math.sqrt(Math.min(1.0, Math.max(0, peak) / 32767.0));
+    }
+
     /** 整段录音的峰值够不够得上"有人说话"。 */
     static Outcome outcomeOf(int peak) {
         return peak > SILENCE_PEAK ? Outcome.HEARD : Outcome.SILENT;
@@ -145,23 +160,26 @@ public final class MicrophoneManager {
             while (RECORDING.get() && System.nanoTime() < deadline) {
                 int read = line.read(buffer, 0, buffer.length);
                 if (read > 0) {
-                    peak = Math.max(peak, peakOf(buffer, read));
+                    int chunkPeak = peakOf(buffer, read);
+                    level = loudness(chunkPeak);
+                    peak = Math.max(peak, chunkPeak);
                     byte[] chunk = new byte[read];
                     System.arraycopy(buffer, 0, chunk, 0, read);
                     onChunk.accept(chunk);
                 }
             }
         } catch (RuntimeException e) {
-            Constants.LOG.warn("[numen-stt] 采集中断", e);
+            Constants.LOG.warn("[numen-stt] capture interrupted", e);
         } finally {
             closeQuietly(line);
             RECORDING.set(false);
             thread = null;
+            level = 0f;
             Outcome outcome = outcomeOf(peak);
             if (outcome == Outcome.SILENT) {
                 // 一片零最常见的三个来源:系统拒了麦克风权限、设备被静音、选错了输入源。
                 // 三种在这一层分不开,但至少要说出"没采到声音",别让它变成一句"识别失败"。
-                Constants.LOG.warn("[numen-stt] 这段录音一点声音都没有(峰值 {}),没送去识别", peak);
+                Constants.LOG.warn("[numen-stt] this recording is silent (peak {}); not sent for recognition", peak);
             }
             onDone.accept(outcome);
         }
@@ -196,18 +214,18 @@ public final class MicrophoneManager {
         if (use == null) {
             // 一台机器上没有能出 16kHz 单声道 PCM 的输入设备。这条以前是静默返回,
             // 界面只说"没有可用麦克风",日志里查不到任何线索。
-            Constants.LOG.warn("[numen-stt] 没有支持 {} 的输入设备;系统里的混音器: {}",
+            Constants.LOG.warn("[numen-stt] no input device supports {}; mixers on this system: {}",
                     SttAudio.FORMAT, deviceNames());
             return null;
         }
         if (chosen == null && deviceName != null && !deviceName.isBlank()) {
-            Constants.LOG.warn("[numen-stt] 设置里选的麦克风 '{}' 不在了,改用 '{}'",
+            Constants.LOG.warn("[numen-stt] the microphone '{}' chosen in settings is gone, using '{}'",
                     deviceName, use.getName());
         }
         try {
             return (TargetDataLine) AudioSystem.getMixer(use).getLine(info);
         } catch (LineUnavailableException e) {
-            Constants.LOG.warn("[numen-stt] 取不到输入线路 '{}'", use.getName(), e);
+            Constants.LOG.warn("[numen-stt] cannot get the input line '{}'", use.getName(), e);
             return null;
         }
     }

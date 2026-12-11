@@ -63,11 +63,8 @@ public final class TaskDispatch {
      *
      * <p>槽里原来那件活会被<b>替换</b>,不拒绝新的——主人改主意是常态,而"她在挖矿所以不理你"是最直观的一种出戏。
      * 新活真受理的那一刻才顶掉它,被顶掉的那件照常以 stopped 收尾。同一轮里的几件活不会互相顶掉:派发器等前一件收尾才派下一件。
-     *
-     * @param replay 重启后再跑的那一行 Lua;没有可再跑的是 null
      */
-    public static void setTask(NumenPlayer companion, TaskRecord<?> record, String replay, Consumer<TaskResult> refused,
-                               Runnable accepted) {
+    public static void setTask(NumenPlayer companion, TaskRecord<?> record, Consumer<TaskResult> refused, Runnable accepted) {
         Task runner = TaskFactory.create(companion, record);
         long asked = companion.level().getGameTime();
         CompanionTickDispatcher.prepare(companion, new Preparing.Call(runner.prepare(companion), readiness -> {
@@ -76,8 +73,6 @@ public final class TaskDispatch {
                 // 准备花掉的刻不算这件活的期限
                 record.extendDeadlineTo(record.getDeadlineGameTime() + (companion.level().getGameTime() - asked));
                 CompanionTickDispatcher.assign(companion, record, runner);
-                // 记下"她现在在做什么",服务器重启后照着再跑一遍(见 TaskPersistence)
-                TaskPersistence.remember(companion, record.getToolName(), replay);
                 accepted.run();
             } else {
                 refused.accept(readiness.refusal());
@@ -85,8 +80,8 @@ public final class TaskDispatch {
         }));
     }
 
-    /** 直接交一件活(测试直接测执行器时用):它不出自哪一次调用,重启后没有可再跑的,受理与否不回。 */
+    /** 直接交一件活(测试直接测执行器时用):它不出自哪一次调用,受理与否不回。 */
     public static void setTask(NumenPlayer companion, TaskRecord<?> record) {
-        setTask(companion, record, null, refused -> { }, () -> { });
+        setTask(companion, record, refused -> { }, () -> { });
     }
 }

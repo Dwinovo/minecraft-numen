@@ -1,10 +1,10 @@
 package com.dwinovo.numen.api.permission;
 
-import com.dwinovo.numen.permission.Rule;
+import com.dwinovo.numen.permission.Settings;
 import com.dwinovo.numen.api.Constants;
-import com.dwinovo.numen.api.brain.OwnerPresence;
+import com.dwinovo.numen.api.owner.OwnerPresence;
 import com.dwinovo.numen.api.entity.NumenPlayer;
-import com.dwinovo.numen.api.brain.Replies;
+import com.dwinovo.numen.api.owner.Replies;
 import com.dwinovo.numen.api.network.payload.ConsentRequestPayload;
 
 import net.minecraft.server.MinecraftServer;
@@ -23,14 +23,14 @@ import java.util.concurrent.atomic.AtomicLong;
  * <p>挂在身体上({@link NumenPlayer#state}):身体没了登记处跟着没,关服时没有一张静态表需要清。
  *
  * <h2>征询</h2>
- * 同一只同伴同时只挂一条;新的顶掉旧的,旧的按拒绝收尾({@link #SUPERSEDED})。发起那一刻主人
- * 不在线,或者挂着的时候主人下线、到了 {@link #TIMEOUT_TICKS},都按拒绝收尾({@link #OWNER_ABSENT})。
- * 请求与撤回都交给主人({@link Replies#consent}:装了客户端的是推给他的 {@link ConsentRequestPayload},没装的是带按钮的聊天消息,
- * 见 {@link ConsentChat}),撤回带着为什么撤({@link Withdrawal});答复经
+ * 同一只同伴同时只挂一条;新的顶掉旧的,旧的按拒绝收尾({@link #SUPERSEDED})。发起那一刻她的主人不在场,
+ * 或者挂着的时候不在场了、到了 {@link #TIMEOUT_TICKS},都按拒绝收尾({@link #OWNER_ABSENT})。
+ * 请求与撤回交给她的主人({@link Replies#consent}:推给他的客户端的 {@link ConsentRequestPayload}),撤回带着为什么撤({@link Withdrawal});答复经
  * {@link #answer} 回来。发起者每刻读自己那张 {@link Ticket},模型不参与。
  *
  * <h2>附言</h2>
- * 附言只随拒绝:主人要她换个做法才会说,那句话就是拒绝的理由,随发起的任务收场送达。允许不带附言。
+ * 允许与拒绝都可以带一句话,原话交给模型:拒绝的附言就是拒绝的理由,随发起的任务收场送达;允许的附言写进回执里主人点头的那一句
+ * ({@link ConsentAnswer#allowance})。
  *
  * <h2>任务期授权</h2>
  * 主人允许的清单记在发起它的那一方名下(作用域:任务记录,或一次等着执行的指令),{@link #granted} 是全部在册授权的
@@ -38,8 +38,8 @@ import java.util.concurrent.atomic.AtomicLong;
  * 清掉它名下的授权与没答复的请求——各任务不各存一份。
  *
  * <h2>记住</h2>
- * 主人选"允许并记住"时,除了记成本任务的授权,清单每一条的 {@link ConsentItem#remember} 写进主人的
- * allow 表({@link PermissionStore#remember}),往后同类的事由主人层直接放行,不再问。
+ * 主人选"以后都允许"时,除了记成本任务的授权,清单每一条的名字({@link ConsentItem#key})记进主人给这只同伴定的那种动作的名单
+ * ({@link PermissionStore#remember}),往后同类的事名单直接放行,不再问。
  */
 public final class ConsentDesk {
 
@@ -47,11 +47,11 @@ public final class ConsentDesk {
     public static final long TIMEOUT_TICKS = 2 * 60 * 20;
 
     /** 主人按了拒绝、没有附言时回执里的理由。 */
-    public static final String OWNER_SAID_NO = "主人拒绝";
+    public static final String OWNER_SAID_NO = "the owner refused";
     /** 主人离线或超时没答复。 */
-    public static final String OWNER_ABSENT = "主人不在场,无法征得同意";
+    public static final String OWNER_ABSENT = "the owner is not present, so consent cannot be asked";
     /** 同一只同伴又发起了一条。 */
-    public static final String SUPERSEDED = "被新的请求顶替";
+    public static final String SUPERSEDED = "superseded by a newer request";
 
     /**
      * 一条征询没等到主人在答复框里答就撤掉了,为什么。这是给主人看的那一句:主人的客户端按自己的语言显示
@@ -93,18 +93,24 @@ public final class ConsentDesk {
         NOT_PENDING
     }
 
-    /** 登记处与外界的接线:时钟、主人在不在、把请求推给主人或撤回、把记住的规则写进主人的表。 */
+    /** 登记处与外界的接线:时钟、主人在不在、把请求推给主人或撤回、把记住的名字写进主人的名单。 */
     interface Line {
+        /** 她的名字,写在给主人看的请求上。 */
+        String name();
+
         long gameTime();
 
         boolean ownerPresent();
 
         void show(ConsentRequest request);
 
-        /** 撤掉主人那边挂着的请求。{@code why} 是撤回的原因;主人自己答复的撤回为 null。 */
+        /** 撤掉主人那边挂着的请求。{@code why} 是撤回的原因。 */
         void clear(long id, Withdrawal why);
 
-        void remember(List<Rule> allow);
+        /** 主人答复了:他那边收起。 */
+        void answered(long id);
+
+        void remember(List<Settings.Entry> entries);
     }
 
     private static final AtomicLong IDS = new AtomicLong();
@@ -145,7 +151,7 @@ public final class ConsentDesk {
         if (!line.ownerPresent()) {
             ticket.answer = new ConsentAnswer(ConsentAnswer.Decision.DENY, OWNER_ABSENT);
             line.clear(ticket.request.id(), Withdrawal.OWNER_ABSENT);
-            Constants.LOG.info("[numen-consent] {} ask #{} refused at once: owner offline", companion,
+            Constants.LOG.info("[numen-consent] {} ask #{} refused at once: no owner present", companion,
                     ticket.request.id());
             return ticket;
         }
@@ -157,7 +163,7 @@ public final class ConsentDesk {
     }
 
     /**
-     * 答复从外面进来的唯一入口:答复框的网络载荷与 {@code /numen consent} 命令都落这里。只认主人;认下的交给
+     * 答复从外面进来的唯一入口:答复框的网络载荷与 {@code /numen consent} 命令都落这里。只认她的主人;认下的交给
      * 这只同伴的登记处 {@link #answer}。
      */
     public static Reply reply(ServerPlayer from, NumenPlayer companion, long requestId,
@@ -176,13 +182,17 @@ public final class ConsentDesk {
 
     /** 主人进游戏了:他不在时挂着的征询那时没有地方显示给他,现在补推。 */
     public static void resendTo(ServerPlayer owner) {
-        for (ServerPlayer player : owner.level().getServer().getPlayerList().getPlayers()) {
+        for (ServerPlayer player : owner.server.getPlayerList().getPlayers()) {
             if (player instanceof NumenPlayer companion && companion.isOwnedByPlayer(owner.getUUID())) {
-                ConsentRequest pending = of(companion).pending();
-                if (pending != null) {
-                    Replies.consent(owner, companion.getName().getString(), ConsentRequestPayload.of(pending));
-                }
+                of(companion).resend(owner);
             }
+        }
+    }
+
+    /** 主人到了她面前(进了游戏):她挂着的那条请求补推给他。 */
+    private void resend(ServerPlayer owner) {
+        if (pending != null) {
+            Replies.consent(owner, line.name(), ConsentRequestPayload.of(pending.request));
         }
     }
 
@@ -200,18 +210,14 @@ public final class ConsentDesk {
     }
 
     /**
-     * 这只同伴的主人的答复(经 {@link #reply} 进来;测试直接调)。允许就把清单记进发起任务的授权,允许并
-     * 记住再把记住的规则写进主人的 allow 表;拒绝的附言就是理由,没有附言时理由是 {@link #OWNER_SAID_NO}。
+     * 这只同伴的主人的答复(经 {@link #reply} 进来)。允许就把清单记进发起任务的授权,以后都允许
+     * 再把记住的名字写进主人的名单;拒绝的附言就是理由,没有附言时理由是 {@link #OWNER_SAID_NO}。
      *
-     * @param note 附言;只有拒绝带
-     * @return 答的是不是挂着的那一条(过期、被顶替的号一律忽略)
-     * @throws IllegalArgumentException 允许的答复带了附言
+     * @param note 附言,允许与拒绝都可以带;没有为空
+     * @return 答的是不是挂着的那一条(过期、被顶替、已经答过的号一律忽略)
      */
     public boolean answer(long requestId, ConsentAnswer.Decision decision, String note) {
         String said = note == null ? "" : note.strip();
-        if (decision != ConsentAnswer.Decision.DENY && !said.isEmpty()) {
-            throw new IllegalArgumentException("a note only goes with a deny");
-        }
         if (pending == null || pending.request.id() != requestId) {
             return false;
         }
@@ -223,18 +229,18 @@ public final class ConsentDesk {
             grants.computeIfAbsent(ticket.scope, k -> new ArrayList<>()).addAll(ticket.request.items());
             rebuildGranted();
             if (decision == ConsentAnswer.Decision.ALLOW_REMEMBER) {
-                line.remember(ConsentItem.remembered(ticket.request.items()));
+                line.remember(ConsentItem.rememberedEntries(ticket.request.items()));
             }
-            answer = new ConsentAnswer(decision, "");
+            answer = new ConsentAnswer(decision, said);
         }
         settle(ticket, answer);
-        line.clear(requestId, null);
+        line.answered(requestId);
         Constants.LOG.info("[numen-consent] {} #{} answered {}{}", companion, requestId, decision,
-                said.isEmpty() ? "" : " (带一句 " + said.length() + " 字的话)");
+                said.isEmpty() ? "" : " (with a " + said.length() + "-char remark)");
         return true;
     }
 
-    /** 每服务端 tick 一次:主人下线或到点,挂着的那条按拒绝收尾。 */
+    /** 每服务端 tick 一次:她的主人不在场了或到点,挂着的那条按拒绝收尾。 */
     public void tick() {
         if (pending == null) {
             return;
@@ -319,8 +325,13 @@ public final class ConsentDesk {
         }
     }
 
-    /** 真身体的接线:游戏刻、主人在线与否、载荷推给主人、记住的规则进主人的存档。 */
+    /** 真身体的接线:游戏刻、她的主人在不在场、载荷推给主人、记住的规则进主人的权限设置。 */
     private record BodyLine(NumenPlayer body) implements Line {
+        @Override
+        public String name() {
+            return body.getName().getString();
+        }
+
         @Override
         public long gameTime() {
             return body.level().getGameTime();
@@ -328,32 +339,36 @@ public final class ConsentDesk {
 
         @Override
         public boolean ownerPresent() {
-            return OwnerPresence.present(body.getServer(), body.getOwnerUuid());
+            return OwnerPresence.present(body.getUUID());
         }
 
-        /** 主人在游戏里就在游戏里问;不在游戏里(外部大脑连着、渠道在说话)交给游戏之外的场所。 */
+        /** 问她的主人:推给他在线的客户端;答复框之外的场所(外部大脑的客户端、渠道)在客户端那头。 */
         @Override
         public void show(ConsentRequest request) {
-            ServerPlayer owner = body.resolveOwnerPlayer();
-            if (owner != null) {
-                Replies.consent(owner, body.getName().getString(), ConsentRequestPayload.of(request));
-            } else {
-                ConsentVenues.show(body.getOwnerUuid(), ConsentVenues.Offer.of(body.getName().getString(), request));
-            }
+            send(ConsentRequestPayload.of(request));
         }
 
         @Override
         public void clear(long id, Withdrawal why) {
-            ServerPlayer owner = body.resolveOwnerPlayer();
-            if (owner != null) {
-                Replies.consent(owner, body.getName().getString(), ConsentRequestPayload.none(body.getUUID(), why));
-            }
-            ConsentVenues.clear(body.getOwnerUuid(), id, why);
+            send(ConsentRequestPayload.none(body.getUUID(), why));
         }
 
         @Override
-        public void remember(List<Rule> allow) {
-            PermissionStore.of(body.getServer(), body.getOwnerUuid()).remember(allow);
+        public void answered(long id) {
+            send(ConsentRequestPayload.none(body.getUUID(), null));
+        }
+
+        /** 主人在线就把这一条推给他。 */
+        private void send(ConsentRequestPayload payload) {
+            ServerPlayer owner = body.resolveOwnerPlayer();
+            if (owner != null) {
+                Replies.consent(owner, body.getName().getString(), payload);
+            }
+        }
+
+        @Override
+        public void remember(List<Settings.Entry> entries) {
+            PermissionStore.of(body.getServer(), body.getOwnerUuid()).remember(body.getUUID(), entries);
         }
 
     }

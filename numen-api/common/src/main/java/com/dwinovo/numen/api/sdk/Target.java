@@ -45,7 +45,7 @@ public record Target(BlockPos cell, Block block) {
             if (id == null || !BuiltInRegistries.BLOCK.containsKey(id)) {
                 throw new BadValue("expected a Block's name to be a block id; got " + BadValue.given(value));
             }
-            return new Target(cell, BuiltInRegistries.BLOCK.getValue(id));
+            return new Target(cell, BuiltInRegistries.BLOCK.get(id));
         }
 
         @Override

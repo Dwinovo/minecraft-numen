@@ -6,7 +6,7 @@ package com.dwinovo.numen.api.client.chat;
  *
  * <p>两种口径,{@link ChatDisplayModes#set} 整体切换:
  * <ul>
- *   <li>{@link OwnerWordsMode}(常态)——user 消息只取 {@code <query>} 里主人的原话;</li>
+ *   <li>{@link OwnerWordsMode}(常态)——user 消息只取 {@code <query>} 里主人的原话,写给模型的文字里的身份读成名字;</li>
  *   <li>{@link RawMessageMode}(debug)——原样,{@code <query>} 外的一起画
  *       ({@code <memory>}、{@code <events>}、协议记号)。</li>
  * </ul>
@@ -28,4 +28,10 @@ public interface ChatDisplayMode {
 
     /** assistant 消息 → 显示文本。返回空串 = 该条不显示。 */
     String assistantText(String raw);
+
+    /**
+     * 写给模型读的一段文字(一次调用读作的那一句、它的回执)→ 显示文本。常态下里面的身份({@code 种类@短码})换成人读的名字:
+     * 身份是给模型点名用的,人不读它。
+     */
+    String toolText(String raw);
 }

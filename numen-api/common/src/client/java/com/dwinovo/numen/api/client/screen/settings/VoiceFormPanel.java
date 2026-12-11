@@ -12,6 +12,7 @@ import com.dwinovo.numen.api.client.ui.widget.Slider;
 import com.dwinovo.numen.api.client.ui.widget.TextField;
 import com.dwinovo.numen.api.client.ui.widget.UiRoot;
 import com.dwinovo.numen.api.client.voice.SpokenVoice;
+import com.dwinovo.numen.api.client.voice.TtsBackends;
 import com.dwinovo.numen.api.data.ModLanguageData;
 import com.dwinovo.numen.api.voice.VoiceProfile;
 import net.minecraft.client.Minecraft;
@@ -21,20 +22,20 @@ import java.util.List;
 import java.util.function.Consumer;
 
 /**
- * 声线的编辑表单——NumenUI 版的瓤:后端下拉切换字段行(MiniMax 最多八行,
+ * 声线的编辑表单——NumenUI 版的瓤:后端下拉切换字段行(有哪几家、各填哪几栏读 {@link TtsBackends};行多了
  * 躺进模型配置表单同款的滚动底盘)、音量滑条、试听按钮真合成真播放、
  * 结果走页面级 InlineAlert(试听中驻留/成功自动淡出/失败驻留),校验错误
  * 内联在字段上。编辑的是 {@link Draft} 草稿,保存才落库。
  *
  * <p>声线条目(服务端的库)是服务商、音色、参数,不含 key;表单上的 key 是这台电脑钥匙串里那个"服务"的 key,
- * 由宿主存进本机({@code ClientKeys}),试听用的就是这里填的。
+ * 由宿主存进本机(这台电脑的钥匙串,{@code ClientMachine}),试听用的就是这里填的。
  */
 public final class VoiceFormPanel {
 
     /** 表单草稿:与 VoiceProfile 字段一一对应(id 由宿主管理),另有本机钥匙串里的 key;
      *  {@code volume} 用 UI 档位 1~10(5 档 = 原始响度 1.0)。 */
     public static final class Draft {
-        public String backend = VoiceProfile.BACKEND_OPENAI;
+        public String backend = VoiceProfile.DEFAULT_BACKEND;
         public String name = "";
         public String service = "";
         public String url = "";
@@ -46,12 +47,37 @@ public final class VoiceFormPanel {
         public String promptText = "";
         public String textLang = "";
         public int volume = 5;
+
+        /** 服务那张表({@link TtsBackends})里说的一栏,在草稿里是哪个值。 */
+        String get(TtsBackends.Part part) {
+            return switch (part) {
+                case KEY -> apiKey;
+                case GROUP -> groupId;
+                case MODEL -> model;
+                case VOICE -> voice;
+                case REF_AUDIO -> refAudio;
+                case PROMPT_TEXT -> promptText;
+                case TEXT_LANG -> textLang;
+            };
+        }
+
+        void set(TtsBackends.Part part, String value) {
+            switch (part) {
+                case KEY -> apiKey = value;
+                case GROUP -> groupId = value;
+                case MODEL -> model = value;
+                case VOICE -> voice = value;
+                case REF_AUDIO -> refAudio = value;
+                case PROMPT_TEXT -> promptText = value;
+                case TEXT_LANG -> textLang = value;
+            }
+        }
     }
 
     /** 新草稿:官方端点预填,用户只补 key/音色。 */
     public static Draft freshDraft() {
         Draft d = new Draft();
-        d.url = defaultUrl(d.backend);
+        d.url = TtsBackends.of(d.backend).defaultUrl();
         return d;
     }
 
@@ -60,24 +86,6 @@ public final class VoiceFormPanel {
         return new VoiceProfile(d.service, d.backend, d.url, d.groupId, d.model, d.voice, d.refAudio, d.promptText,
                 d.textLang, Math.clamp(d.volume, 1, 10) / 5.0f);
     }
-
-    public static String defaultUrl(String backend) {
-        return switch (backend) {
-            case VoiceProfile.BACKEND_SOVITS -> com.dwinovo.numen.api.client.voice.GptSovitsTts.DEFAULT_BASE;
-            case VoiceProfile.BACKEND_MINIMAX -> com.dwinovo.numen.api.client.voice.MiniMaxTts.DEFAULT_BASE;
-            case VoiceProfile.BACKEND_FISH -> com.dwinovo.numen.api.client.voice.FishAudioTts.DEFAULT_BASE;
-            case VoiceProfile.BACKEND_DASHSCOPE -> com.dwinovo.numen.api.client.voice.DashScopeTts.DEFAULT_BASE;
-            case VoiceProfile.BACKEND_MIMO -> com.dwinovo.numen.api.client.voice.MimoTts.DEFAULT_BASE;
-            case VoiceProfile.BACKEND_DOUBAO -> com.dwinovo.numen.api.client.voice.DoubaoTts.DEFAULT_BASE;
-            default -> com.dwinovo.numen.api.client.voice.OpenAiCompatibleTts.DEFAULT_BASE;
-        };
-    }
-
-    private static final List<String> BACKENDS = List.of(
-            VoiceProfile.BACKEND_OPENAI, VoiceProfile.BACKEND_SOVITS,
-            VoiceProfile.BACKEND_MINIMAX, VoiceProfile.BACKEND_FISH,
-            VoiceProfile.BACKEND_DASHSCOPE, VoiceProfile.BACKEND_MIMO,
-            VoiceProfile.BACKEND_DOUBAO);
 
     /** 滚动根:表单行(进裁剪区,可上下滚);固定根:结果胶囊/按钮行(不动)。 */
     private final UiRoot ui = new UiRoot();
@@ -136,16 +144,11 @@ public final class VoiceFormPanel {
         nameField.setBounds(x, ry, w, NumenStyle.CONTROL_H);
         ry += NumenStyle.ROW_PITCH;
 
+        TtsBackends.Entry backend = TtsBackends.of(draft.backend);
         ry = label(x, ry, ModLanguageData.Keys.PROVIDER_FORM_PROVIDER);
-        Dropdown backendPick = ui.add(new Dropdown(List.of(
-                t(ModLanguageData.Keys.VOICE_BACKEND_OPENAI),
-                t(ModLanguageData.Keys.VOICE_BACKEND_SOVITS),
-                t(ModLanguageData.Keys.VOICE_BACKEND_MINIMAX),
-                t(ModLanguageData.Keys.VOICE_BACKEND_FISH),
-                t(ModLanguageData.Keys.VOICE_BACKEND_DASHSCOPE),
-                t(ModLanguageData.Keys.VOICE_BACKEND_MIMO),
-                t(ModLanguageData.Keys.VOICE_BACKEND_DOUBAO)),
-                Math.max(0, BACKENDS.indexOf(draft.backend)), this::onBackendPicked));
+        Dropdown backendPick = ui.add(new Dropdown(
+                TtsBackends.all().stream().map(e -> t(e.labelKey())).toList(),
+                TtsBackends.all().indexOf(backend), this::onBackendPicked));
         backendPick.setBounds(x, ry, w, NumenStyle.CONTROL_H);
         ry += NumenStyle.ROW_PITCH;
 
@@ -154,76 +157,15 @@ public final class VoiceFormPanel {
 
         ry = label(x, ry, ModLanguageData.Keys.VOICE_FORM_URL);
         TextField urlField = ui.add(new TextField(draft.url, v -> draft.url = v)
-                .placeholder(defaultUrl(draft.backend)));
+                .placeholder(backend.defaultUrl()));
         urlField.setBounds(x, ry, w, NumenStyle.CONTROL_H);
         ry += NumenStyle.ROW_PITCH;
 
-        // 后端专属行(行序与旧表单一致,占位符沿用旧示例)。
-        switch (draft.backend) {
-            case VoiceProfile.BACKEND_SOVITS -> {
-                ry = textRow(x, ry, w, ModLanguageData.Keys.VOICE_FORM_REF,
-                        "D:/refs/voice.wav", false, draft.refAudio, v -> draft.refAudio = v);
-                ry = textRow(x, ry, w, ModLanguageData.Keys.VOICE_FORM_PROMPT,
-                        "", false, draft.promptText, v -> draft.promptText = v);
-                ry = textRow(x, ry, w, ModLanguageData.Keys.VOICE_FORM_LANG,
-                        "zh", false, draft.textLang, v -> draft.textLang = v);
-            }
-            case VoiceProfile.BACKEND_MINIMAX -> {
-                ry = textRow(x, ry, w, ModLanguageData.Keys.VOICE_FORM_KEY_MINIMAX,
-                        "eyJ…", true, draft.apiKey, v -> draft.apiKey = v);
-                ry = textRow(x, ry, w, ModLanguageData.Keys.VOICE_FORM_GROUP,
-                        "", false, draft.groupId, v -> draft.groupId = v);
-                ry = textRow(x, ry, w, ModLanguageData.Keys.VOICE_FORM_MINIMAX_MODEL,
-                        "speech-02-turbo", false, draft.model, v -> draft.model = v);
-                ry = textRow(x, ry, w, ModLanguageData.Keys.VOICE_FORM_MINIMAX_VOICE,
-                        "male-qn-qingse", false, draft.voice, v -> draft.voice = v);
-            }
-            case VoiceProfile.BACKEND_FISH -> {
-                ry = textRow(x, ry, w, ModLanguageData.Keys.VOICE_FORM_KEY_FISH,
-                        "sk-…", true, draft.apiKey, v -> draft.apiKey = v);
-                ry = textRow(x, ry, w, ModLanguageData.Keys.VOICE_FORM_REFERENCE,
-                        I18n.get(ModLanguageData.Keys.VOICE_FISH_REF_PLACEHOLDER), false, draft.voice,
-                        v -> draft.voice = v);
-                ry = textRow(x, ry, w, ModLanguageData.Keys.VOICE_FORM_FISH_MODEL,
-                        "s1 / s2.1-pro-free", false, draft.model, v -> draft.model = v);
-            }
-            case VoiceProfile.BACKEND_DASHSCOPE -> {
-                ry = textRow(x, ry, w, ModLanguageData.Keys.VOICE_FORM_KEY_DASHSCOPE,
-                        "sk-…", true, draft.apiKey, v -> draft.apiKey = v);
-                ry = textRow(x, ry, w, ModLanguageData.Keys.VOICE_FORM_DASHSCOPE_MODEL,
-                        com.dwinovo.numen.api.client.voice.DashScopeTts.DEFAULT_MODEL,
-                        false, draft.model, v -> draft.model = v);
-                ry = textRow(x, ry, w, ModLanguageData.Keys.VOICE_FORM_DASHSCOPE_VOICE,
-                        com.dwinovo.numen.api.client.voice.DashScopeTts.DEFAULT_VOICE,
-                        false, draft.voice, v -> draft.voice = v);
-            }
-            case VoiceProfile.BACKEND_MIMO -> {
-                ry = textRow(x, ry, w, ModLanguageData.Keys.VOICE_FORM_KEY_MIMO,
-                        "sk-…", true, draft.apiKey, v -> draft.apiKey = v);
-                ry = textRow(x, ry, w, ModLanguageData.Keys.VOICE_FORM_MIMO_MODEL,
-                        com.dwinovo.numen.api.client.voice.MimoTts.DEFAULT_MODEL,
-                        false, draft.model, v -> draft.model = v);
-                ry = textRow(x, ry, w, ModLanguageData.Keys.VOICE_FORM_MIMO_VOICE,
-                        com.dwinovo.numen.api.client.voice.MimoTts.DEFAULT_VOICE,
-                        false, draft.voice, v -> draft.voice = v);
-            }
-            case VoiceProfile.BACKEND_DOUBAO -> {
-                ry = textRow(x, ry, w, ModLanguageData.Keys.VOICE_FORM_KEY_DOUBAO,
-                        "", true, draft.apiKey, v -> draft.apiKey = v);
-                ry = textRow(x, ry, w, ModLanguageData.Keys.VOICE_FORM_DOUBAO_RESOURCE,
-                        com.dwinovo.numen.api.client.voice.DoubaoTts.DEFAULT_RESOURCE_ID,
-                        false, draft.model, v -> draft.model = v);
-                ry = textRow(x, ry, w, ModLanguageData.Keys.VOICE_FORM_DOUBAO_SPEAKER,
-                        "zh_female_…_bigtts", false, draft.voice, v -> draft.voice = v);
-            }
-            default -> {
-                ry = textRow(x, ry, w, ModLanguageData.Keys.VOICE_FORM_KEY_OPENAI,
-                        "sk-…", true, draft.apiKey, v -> draft.apiKey = v);
-                ry = textRow(x, ry, w, ModLanguageData.Keys.VOICE_FORM_MODEL,
-                        "FunAudioLLM/CosyVoice2-0.5B", false, draft.model, v -> draft.model = v);
-                ry = textRow(x, ry, w, ModLanguageData.Keys.VOICE_FORM_VOICE,
-                        "FunAudioLLM/CosyVoice2-0.5B:alex", false, draft.voice, v -> draft.voice = v);
-            }
+        // 这一家要填的栏。
+        for (TtsBackends.Field field : backend.fields()) {
+            TtsBackends.Part part = field.part();
+            ry = textRow(x, ry, w, field.labelKey(), shown(field.placeholder()), part == TtsBackends.Part.KEY,
+                    draft.get(part), v -> draft.set(part, v));
         }
 
         ry = label(x, ry, ModLanguageData.Keys.VOICE_FORM_VOLUME);
@@ -312,12 +254,13 @@ public final class VoiceFormPanel {
 
     /** 选型变了:行随之换(草稿字段全保);URL 只覆盖"空或还是旧默认"的值。 */
     private void onBackendPicked(int index) {
-        String sel = BACKENDS.get(Math.clamp(index, 0, BACKENDS.size() - 1));
-        if (sel.equals(draft.backend)) return;
-        if (draft.url.isBlank() || draft.url.equals(defaultUrl(draft.backend))) {
-            draft.url = defaultUrl(sel);
+        TtsBackends.Entry was = TtsBackends.of(draft.backend);
+        TtsBackends.Entry sel = TtsBackends.all().get(Math.clamp(index, 0, TtsBackends.all().size() - 1));
+        if (sel == was) return;
+        if (draft.url.isBlank() || draft.url.equals(was.defaultUrl())) {
+            draft.url = sel.defaultUrl();
         }
-        draft.backend = sel;
+        draft.backend = sel.id();
         scroll.toTop();
         build(formX, formY, formW, formH, window);
     }
@@ -348,7 +291,7 @@ public final class VoiceFormPanel {
             backend = probe.createBackend();
             synth = backend.synthesize(I18n.get(ModLanguageData.Keys.VOICE_TEST_SENTENCE));
         } catch (Exception ex) {
-            com.dwinovo.numen.api.Constants.LOG.warn("[numen-voice] 试音失败(同步): {}",
+            com.dwinovo.numen.api.Constants.LOG.warn("[numen-voice] voice preview failed (sync): {}",
                     com.dwinovo.numen.api.client.voice.VoiceError.fromError(ex).getMessage());
             resultAlert.show(InlineAlert.Severity.ERROR,
                     t2(ModLanguageData.Keys.VOICE_TEST_FAIL,
@@ -371,7 +314,7 @@ public final class VoiceFormPanel {
                 if (gen != testGen) return;   // 表单已离开/又点了一次:作废
                 if (fail != null) {
                     // 完整原因进日志(胶囊里被截短,排障全靠这行)。
-                    com.dwinovo.numen.api.Constants.LOG.warn("[numen-voice] 试音失败({}): {}",
+                    com.dwinovo.numen.api.Constants.LOG.warn("[numen-voice] voice preview failed ({}): {}",
                             backend.describe(), com.dwinovo.numen.api.client.voice.VoiceError.fromError(fail).getMessage());
                     resultAlert.show(InlineAlert.Severity.ERROR,
                             t2(ModLanguageData.Keys.VOICE_TEST_FAIL,
@@ -395,6 +338,11 @@ public final class VoiceFormPanel {
 
     private static String t(String key) {
         return Component.translatable(key).getString();
+    }
+
+    /** 占位示例:写的是语言键就翻,否则原样。 */
+    private static String shown(String placeholderOrKey) {
+        return I18n.exists(placeholderOrKey) ? I18n.get(placeholderOrKey) : placeholderOrKey;
     }
 
     private static String t2(String key, Object arg) {

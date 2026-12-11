@@ -18,7 +18,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.level.block.state.BlockState;
 
-import java.nio.file.Path;
+import java.io.File;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -48,7 +48,7 @@ final class Preview {
             throw new ApiError(ErrorKind.BAD_ARGUMENT, "The name " + name + " is also the file name, so it can hold letters, "
                     + "digits, spaces and _ - . ( ) only, and not start with a dot or a space.", null);
         }
-        // 同一格写两次留后一笔,和 numen.build 收一串格时一样;空气是"这一格挖空",投影里没有它
+        // 同一格写两次留后一笔,和 minecraft.build 收一串格时一样;空气是"这一格挖空",投影里没有它
         Map<BlockPos, BlockState> blocks = new LinkedHashMap<>();
         for (int i = 0; i < cells.size(); i++) {
             BlockPos pos = cells.get(i).pos().immutable();
@@ -86,11 +86,11 @@ final class Preview {
         schematic.getMetadata().setTimeCreated(now);
         schematic.getMetadata().setTimeModified(now);
 
-        Path dir = DataManager.getSchematicsBaseDirectory().resolve(FOLDER);
-        Path file = LitematicaSchematic.fileFromDirAndName(dir, name, FileType.LITEMATICA_SCHEMATIC);
+        File dir = new File(DataManager.getSchematicsBaseDirectory(), FOLDER);
+        File file = LitematicaSchematic.fileFromDirAndName(dir, name, FileType.LITEMATICA_SCHEMATIC);
         removeLoaded(file);
         if (!schematic.writeToFile(dir, name, true)) {
-            throw new ApiError(ErrorKind.FAILED, "Litematica could not write " + file.getFileName() + " to " + dir
+            throw new ApiError(ErrorKind.FAILED, "Litematica could not write " + file.getName() + " to " + dir
                     + " (its message is on your owner's screen).", null);
         }
         LitematicaSchematic saved = SchematicHolder.getInstance().getOrLoad(file);
@@ -103,7 +103,7 @@ final class Preview {
     }
 
     /** 这个文件已经加载着的投影和蓝图:同一个文件就是同一份投影,新的来了旧的先走。 */
-    private static void removeLoaded(Path file) {
+    private static void removeLoaded(File file) {
         SchematicPlacementManager manager = DataManager.getSchematicPlacementManager();
         for (SchematicPlacement placement : new ArrayList<>(manager.getAllSchematicsPlacements())) {
             if (file.equals(placement.getSchematicFile())) {
@@ -124,7 +124,7 @@ final class Preview {
      */
     private static BlockState parse(String written, int index) {
         try {
-            return BlockStateParser.parseForBlock(BuiltInRegistries.BLOCK, written.trim(), false).blockState();
+            return BlockStateParser.parseForBlock(BuiltInRegistries.BLOCK.asLookup(), written.trim(), false).blockState();
         } catch (CommandSyntaxException bad) {
             throw new ApiError(ErrorKind.BAD_ARGUMENT, "Cell " + index + ": " + written + " — " + bad.getMessage(), null);
         }
