@@ -287,178 +287,67 @@ Gson 2.11.0、netty 4.1.118、slf4j-api 2.0.16 是本版原版自带的版本;�
 ### 只在真机客户端才能目视验证的部分
 头顶气泡在提交式管线下的层次与位置、`Layer` 的离屏合成与画中画借表、`Quads` 的自建管线、看一眼的画图(实体与方块实体的提交、标代号)。编译、datagen、GameTest、端到端都覆盖不到,要开客户端看。
 
-## 1.21.10 → 1.21.11 ✓（已验证:对齐 1.21.1@7a3d3e251 后的并仓树双 loader 编译 + 出包 + datagen + 1799 单测 + 567 条游戏内用例 ×3 + 评测自检）
+## 1.21.10 → 1.21.11
 
-构建旋钮:MC `1.21.11` / range `[1.21.11, 1.22)` / NeoForm `1.21.11-20251209.172050` /
-Fabric `0.139.5+1.21.11` / NeoForge `21.11.42`。运行时库跟着跳了一档:
-gson `2.13.2` / slf4j-api `2.0.17`(ai/build.gradle 的"与 MC 运行时同版"声明要跟表,
-1.21.10 还是 2.11.0/2.0.16——错了不报错,launcher manifest 是唯一真源)。
+本分支(`1.21.11`)整树以 1.21.1 为底,只在 MC / 加载器的接口差异与插件取舍上不同。路径都是当前代码里的:`numen-api/`(引擎)、`plugins/minecraft/`(内置的 Minecraft 插件)。1.21.9、1.21.10 的差异(输入事件化、提交式渲染、authlib 9、`NameAndId`、召唤、Transfer 重写、GameTest 夹具)见上一节,在本档原样成立,下面只记 1.21.11 新碰到的。构建旋钮:MC `1.21.11`、范围 `[1.21.11, 1.22)`、NeoForm `1.21.11-20251209.172050`、Fabric API `0.139.5+1.21.11`、NeoForge `21.11.42`、curios `14.0.0+1.21.11`、litematica `0.26.16` / malilib `0.27.20`、JEI `27.54.0.116`、FTB Quests `2111.1.5`。
 
-### Mojang 大改名（机械替换但要逐点确认）❗
+### 改名与迁包 ❗(机械替换,逐点确认)
 ```java
-ResourceLocation → Identifier                      // 类改名,包仍 net.minecraft.resources,工厂方法全保留;并仓树 165 处/53 文件
-ResourceKey.location() → identifier()              // 19 处:dimension().location()/ref.key().location()/unwrapKey k.location()/builtInRegistryHolder().key().location()
-net.minecraft.Util → net.minecraft.util.Util       // 迁包,28 处(import 与全限定名都要改)
-RenderType → net.minecraft.client.renderer.rendertype.RenderTypes   // 移包+复数化;lines()/text() 同名保留,2 文件
+ResourceLocation → Identifier                          // 类改名,包仍是 net.minecraft.resources,工厂方法都在;ResourceLocationArgument → IdentifierArgument
+ResourceKey.location() → identifier()                  // 只改 ResourceKey;TagKey.location()、自己的 record 访问器(SkillRegistry 里取 Path 的那个)不改
+net.minecraft.Util → net.minecraft.util.Util           // 迁包;mixin 靶点字符串 "Lnet/minecraft/Util;" 要同改
+RenderType → rendertype.RenderTypes                    // lines()、text(...)、debugQuads() 都是 RenderTypes 上的静态方法
+GameRules → gamerules.GameRules                        // 见下"游戏规则"
+Player.canInteractWithBlock/Entity → isWithinBlockInteractionRange / isWithinEntityInteractionRange
 ```
-- `SkillRegistry` 的 `info.location()` 是自有 record 访问器(返回 `Path`),3 处**不要**跟着替换——
-  逐调用点看接收者是不是 ResourceKey。
-- **脚本替换必须大小写敏感** ❗:PowerShell `-replace` 默认不敏感,`net\.minecraft\.Util`
-  会咬到 `net.minecraft.util.*`(炸出 `util.Util.FormattedCharSequence`),`monster\.Zombie`
-  会咬到刚替换出的 `monster.zombie.` 新包名。用 `[regex]::Replace`,替换完全树复核。
-- **排除 gradle build 目录的过滤器别误伤源码包** ❗:`core/build/`、`core/task/build/`
-  两个蓝图建造包就叫 build,`-notmatch '\\build\\'` 会把它们整包漏掉(BuildPalette/
-  BuildShapes 的全限定 ResourceLocation 因此漏网,编译才现形)。
+实体类包重组:`animal.Pig/Cow/Chicken` → `animal.pig/cow/chicken.*`、`animal.horse.AbstractHorse` → `animal.equine.AbstractHorse`、`npc.AbstractVillager/VillagerProfession/VillagerDataHolder` → `npc.villager.*`、
+`projectile.Snowball` → `projectile.throwableitemprojectile.Snowball`、`vehicle.Boat/AbstractBoat` → `vehicle.boat.*`、`vehicle.Minecart` → `vehicle.minecart.Minecart`、`monster.Zombie` → `monster.zombie.Zombie`。
+新位置一律按本版反编译源逐个类名找,不手写。脚本替换要大小写敏感(`net.minecraft.Util` 不能咬到 `net.minecraft.util.*`),替换完整棵树再看一遍 diff,"能编译"不等于对。
+`SavedDataType` 要 `MapCodec`:寻路的 `NavClock`(什么也不存)用 `MapCodec.unitCodec(...)`。
 
-### GUI（api）
-```java
-AbstractButton.renderWidget → renderContents       // 本树零触点:NumenUI 不走 AbstractButton,EditBox 系仍 renderWidget
-KeyMapping 构造第 4 参 Category                     // 上档已就位,确认即可
-ShapeRenderer.renderLineBox 整个删除                // → PathDebugRenderer 12 棱 seg() 自绘(seg 本来就有,drawBox 改内联 12 条)
-```
+### 权限集 ❗
+- `hasPermissions(int)` 没了:玩家问 `permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER)`,客户端 `LocalPlayer` 同一写法(`NumenScreen`);命令的 `.requires(source -> source.hasPermission(2))` → `.requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))`。
+- `NumenPlayer.permissions()` 返回 `Authority.commandPermissions`(`PermissionSet`);`IPermissions.commandPermissions` 没主人时是 `PermissionSet.NO_PERMISSIONS`,有主人取 `getProfilePermissions`;`ModPermissions` 里按档问 `permissions().hasPermission(new Permission.HasCommandLevel(PermissionLevel.byId(n)))`。
+- 命令源、op 名单条目、`withPermission` 收权限集:`LevelBasedPermissionSet.OWNER / GAMEMASTER / ALL`,按档号取用 `forLevel(PermissionLevel.byId(n))`(测试里的 `CommandSourceStack`、`ServerOpListEntry`)。
 
-### 实体类包重组（api/core,共 8 文件）
-```java
-net.minecraft.world.entity.monster.Spider          → monster.spider.Spider          // CaveSpider 同包(本树未用)
-net.minecraft.world.entity.monster.Zombie          → monster.zombie.Zombie          // ❗路书外:本体也迁了(gametest 在用)
-net.minecraft.world.entity.monster.ZombifiedPiglin → monster.zombie.ZombifiedPiglin
-net.minecraft.world.entity.vehicle.AbstractBoat    → vehicle.boat.AbstractBoat      // ❗路书外:旧树只用具体类 Boat 没趟过;instanceof 语义不漂移
-// Creeper/EnderMan/Enemy/Monster 未动
-```
+### 游戏规则 ❗
+规则是 `GameRule<T>`,`level.getGameRules().get(rule)` / `set(rule, value, server)`;用例夹具改规则只经 `GameTestWorld.setRule(level, rule, value)`。改名:`RULE_DOMOBSPAWNING → SPAWN_MOBS`、`RULE_DAYLIGHT → ADVANCE_TIME`、`RULE_WEATHER_CYCLE → ADVANCE_WEATHER`、`RULE_NATURAL_REGENERATION → NATURAL_HEALTH_REGENERATION`、`RULE_KEEPINVENTORY → KEEP_INVENTORY`、`RULE_PVP → PVP`、`RULE_RANDOMTICKING → RANDOM_TICK_SPEED`;
+`RULE_DOFIRETICK`(布尔)换成整数规则 `FIRE_SPREAD_RADIUS_AROUND_PLAYER`(0 是谁身边都不蔓延)。随机刻不停摆草方块会被随机刻退化,火不关火会老化,两条都由 `NumenTestEnvironment.setup` 统一定。
 
-### 玩家权限等级换成权限集 ❗（api:Companions.applyGameMode、NumenScreen ×2）
-```java
-player.hasPermissions(2)
-    → player.permissions().hasPermission(net.minecraft.server.permissions.Permissions.COMMANDS_GAMEMASTER)
-// 客户端 LocalPlayer 同一写法(原版已同步);判据语义不变:创造档仍是「有 gamemode 权限 或 主人在创造」放行。
-```
+### 倒水蒸发 ❗
+`DimensionType.ultraWarm()` 没了:`level.environmentAttributes().getValue(EnvironmentAttributes.WATER_EVAPORATES, pos)`,与原版水桶的蒸发判断同源。它是**按位置**的属性(不带位置取会抛 `Position must always be provided for positional attribute`),所以寻路的 `WorldView.ultraWarm()` 改成 `waterEvaporates(BlockPos)`,`CostModel.mayCatch(view, pos)` 按落点问,`Drop` 把落点传进去;搜索用的快照在主线程捕获时按快照中心采一次、整片共用(工作线程取不了环境属性;原版只有维度类型会把它设成真);活世界(`LiveWorld`)逐点问。地形烘焙的 `ultra_warm` 键名不变(数据集的键),值取 `WATER_EVAPORATES`。
 
-### 游戏规则迁包 + 规则对象化 ❗（gametest:NumenTestEnvironment、core/pathing/bench 的 GameTest 夹具）
-```java
-net.minecraft.world.level.GameRules → net.minecraft.world.level.gamerules.GameRules
-level.getGameRules().getRule(RULE_RANDOMTICKING).set(0, server)
-    → level.getGameRules().set(GameRules.RANDOM_TICK_SPEED, 0, server)   // 取值侧 getInt(RULE) → get(RULE)
-RULE_DOMOBSPAWNING → SPAWN_MOBS      RULE_DAYLIGHT → ADVANCE_TIME      RULE_WEATHER_CYCLE → ADVANCE_WEATHER
-RULE_NATURAL_REGENERATION → NATURAL_HEALTH_REGENERATION
-RULE_DOFIRETICK(布尔) → FIRE_SPREAD_RADIUS_AROUND_PLAYER(整数,-1 处处蔓延,0 谁身边都不蔓延)
-```
-随机刻不停摆就重演 1.21.8 的坑(草方块被随机刻退化);火不关,`passes_cactus_fire_berries_and_magma_unhurt` 里的火会老化而红。
-两条都由 `NumenTestEnvironment.setup` 统一定(见上文 1.21.10 档的"GameTest 环境规则")。
+### 其它服务端
+- `Player.BedSleepingProblem` 是 record:`getMessage()` → `message()`,`name()` / `values()` 没了,常量只剩 `TOO_FAR_AWAY / OBSTRUCTED / OTHER_PROBLEM / NOT_SAFE`,只有 `OTHER_PROBLEM` 没文案(`SleepOps.explain` 照 null 说"没给原因");单测点名常量。
+- `StreamCodec.composite` 上限是 12 个字段(`NumenLocationsPayload` 的 9 个两版都装得下,只有注释口径变)。
 
-### 1.21.1 功能面首次趟到的两处（路书没列——旧 0.1.1 树无此代码,以反编译源为准）
-- **`DimensionType.ultraWarm()` 删除**(core:MLGChain)→ 环境属性表:
-  `level.environmentAttributes().getValue(EnvironmentAttributes.WATER_EVAPORATES, pos)`,
-  与原版 `BucketItem` 蒸发分支同源同判。
-- **`Player.BedSleepingProblem` 枚举 → record**(core:SleepOps/SleepOpsTest)——
-  `record BedSleepingProblem(@Nullable Component message)`:`getMessage()` → `message()`,
-  `name()`/`values()` 没了;常量剩 TOO_FAR_AWAY/OBSTRUCTED/OTHER_PROBLEM/NOT_SAFE,
-  "白天不能睡"类拒绝改由 BED_RULE 环境属性 `asProblem()` 供文案(仍带原话);
-  null 文案只剩 OTHER_PROBLEM。测试改点名常量。
+### 世界里的线框 ❗
+`ShapeRenderer.renderLineBox` 没了,只剩 `renderShape(PoseStack, VertexConsumer, VoxelShape, x, y, z, argb, lineWidth)`;lines 管线的顶点逐个带线宽(`VertexConsumer.setLineWidth`),颜色是 ARGB 整数(`ARGB.colorFromFloat`)。征询轮廓(`ConsentOutlines`:方块是一个略大一圈的小方块形状加偏移,实体是 `Shapes.create(包围盒)`)与寻路调试覆盖层(`PathDebugRenderer`:方框是略小一圈的 `BOX` 形状,折线与竖线是自己的线段、逐顶点写线宽)都交给它;线宽取 `Window.getAppropriateLineWidth()`,与原版方块选中框相同。两处分属两个模块(插件编译期只看得见瘦 api jar),所以不另做共用的画线助手。
 
-### #56 两条症状在本树的判定 ❗
-- **假玩家伤害免疫**:根因是 1.21.x 的客户端加载门——`ServerPlayer.isInvulnerableTo`
-  含 `!connection.hasClientLoaded()`,新建连接自带 60 tick 宽限倒计时(在
-  `ServerPlayer.tick()` 里递减)。本树 NumenPlayer.tick 走 super.tick,计时会走完,
-  故只剩**每次出生 3 秒无敌窗口**;本树由 `FakeClient` 在看见 `LEVEL_CHUNKS_LOAD_START` 时替客户端补
-  `handleAcceptPlayerLoad(new ServerboundPlayerLoadedPacket())` 上报(进服、换维度、重生都走它,见 1.21.8 档),窗口归零。
-  `fall_damage_reaches_the_body` ×3 过。注意 vanilla 的 `markClientLoaded()` 是
-  **private**——NeoForge 补丁源里 public,又一例"反编译源是补丁后的"陷阱
-  (common 对 vanilla NeoForm 编译,得走 handleAcceptPlayerLoad 公开门)。
-- **传送门寻路**:本树判定链(canWalkThroughBlockState 无点名 →
-  `isPathfindable(LAND)` 默认 = 非整格碰撞 → 可通行)对 nether_portal 与 1.21.1
-  同判;NetherPortalBlock 两版都无 isPathfindable 覆写,blocksToAvoid 默认空。
-  旧树症状出自已退役引擎。测试套无传送门用例,穿门全程真机未验。
+### 客户端渲染:采样器与离屏层 ❗
+- 贴图的采样方式从贴图上挪到了绘制处:`TextureSetup.singleTexture(GpuTextureView, GpuSampler)`、`RenderPass.bindTexture(name, view, sampler)`(`bindSampler` 没了)。`AbstractTexture.getSampler()` 取这张贴图自己的;`DynamicTexture` 不再有 `setFilter` / `setClamp`,要线性采样、夹边就在子类初始化里把 `sampler` 设成 `RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR)`(`VectorTextures`)。`Quads.begin` 多收一个采样器;`Layer` 把离屏画布贴回屏幕用夹边的最近邻采样器(画布与屏幕同分辨率、一比一)。
+- `DynamicUniforms.writeTransform(modelView, color, offset, textureMatrix)` 四参(没有线宽与 `RenderSystem.getTextureMatrix`,纹理矩阵给单位阵)。
+- `ChunkSectionLayer` 不再带 `textureView()`:看一眼的画图(`ClientScenePainter`)自己取方块图集(`TextureAtlas.LOCATION_BLOCKS`)的视图与它的采样器,光照贴图用夹边线性采样。
+- `DimensionSpecialEffects` 没了,"恒定环境光"成了维度类型上的 `cardinalLightType()`(`DEFAULT` / `NETHER`):`Lighting.updateLevel(CardinalLightType)`,`SceneLevel.getShade` 照 `ClientLevel` 的写法按它判。`Level.environmentAttributes()` 成了抽象方法:`SceneLevel` 自己建一份 `EnvironmentAttributeSystem.builder().addDefaultLayers(this).build()`。
+- `VertexConsumer` 多了抽象的 `setLineWidth(float)` 与 `setColor(int)`:`ClientScenePainter.Shifted` 两个都透传。
+- Fabric:`FabricTagProvider.getOrCreateTagBuilder` → `valueLookupBuilder`;世界渲染事件仍是 `rendering.v1.world.WorldRenderEvents.BEFORE_DEBUG_RENDER`,相机取 `gameRenderer.getMainCamera()`。
 
-### 同构负结果与免动项
-- `StreamCodec.composite` 上限 11 → 12 字段(本 record 9 个两版都装下,仅注释口径)。
-- vanilla `SoundInstance` 仍无 `getStream` 钩子(官方 mappings 证实),fabric
-  MixinSoundEngine 靶点原样;`Sound.getLocation()/getPath()` 未改名(SoundInstance
-  的 `getLocation()` 改成了 `getIdentifier()`,本树零触点)。
-- 本树没有 AT/AW;mixin 全家靶点在(气泡 submit 四参、载具 isLocalInstanceAuthoritative 双分支、`MixinGuiGraphics` 三个提交口——
-  `submitBlit` 多了一个 `GpuSampler` 形参但 int 的序号不变——与 1.21.10 一致)。
-- FMLLoader.getCurrent() 中转在 21.11.42 仍在。
-- 夹具 .snbt 仍 DataVersion 3955,DFU 正向升到本代,不硬盖。
-- HitResult.getLocation()(Vec3)与大改名无关,别误替换。
+### 聊天里的链接 ❗
+`Screen.handleComponentClicked(Style)` 没了。点开链接照原版 `Screen.clickUrlAction` 的规则自己做(它是 protected static):看 `chatLinks` 选项,开了 `chatLinksPrompt` 就走 `ConfirmLinkScreen.confirmLinkNow(原屏, uri, false)`(确认完回到这个面板),否则直接 `Util.getPlatform().openUri`。这件事只在 `ChatView.openLink` 一处,`RoomView` 也调它。
 
-### 2026-10 对齐 1.21.1 @ 7a3d3e251(0.1.3 之后约 900 个提交)追加 ❗
+### 依赖
+Gson 2.13.2、netty 4.2.7、slf4j-api 2.0.17 是本版原版自带的版本(`ai`、`store`、`mcp` 的 build.gradle 里 Gson 的 POM 带着 `error_prone_annotations`,NeoForge 自己带着另一版,所以不传递)。端到端的协议客户端用 MCProtocolLib `1.21.11-1`,Gson、netty、slf4j 钉成原版这一份;它依赖的 `netty-all` 把各平台本地传输(含 `libraries.minecraft.net` 没有的 riscv64 jar)一起列进依赖,所以排除它,netty 用原版一份份给的。Loom 是 `1.17.21`:Litematica、MaLiLib 的 1.21.11 构建出自 Loom 1.17.20,Loom 拒收 major.minor 比自己新的 Loom 打的模组(`Mod was built with a newer version of Loom`);Loom 1.16 起要 Gradle 9.4+。下载原版库要加 `-Ploom_libraries_base=https://libraries.minecraft.net/`。
 
-方法同 1.21.8、1.21.10 两档:树落底在上一档对齐完的 `align-1.21.10`,把旧 1.21.11 分支相对 1.21.10 的适配重放上去。
-这一档 83 个文件里绝大多数是机械改名,**不走三方合并**(被对齐删掉、搬走的文件会在合并里复活,冲突解到"取我方"再逐处补改名也一样麻烦),
-改成"取上一档整树 + 全局机械替换 + 编译驱动补漏"。机械替换的陷阱:
-- 全局把 `.location()` 换成 `.identifier()` 会咬到别的类的同名访问器(`SkillInfo.location()`、`TagKey.location()` 都还叫 location,编译才发现);
-  替换完逐个看 diff,别信"能编译就对"。
-- 实体类包重组按 1.21.11 反编译源逐个类名找新位置,不手写:`animal.Pig/Cow/Chicken` → `animal.pig/cow/chicken.*`、
-  `npc.AbstractVillager` → `npc.villager.*`、`projectile.Snowball` → `projectile.throwableitemprojectile.*`、`vehicle.Boat/AbstractBoat` → `vehicle.boat.*`、
-  `monster.Zombie/ZombifiedPiglin` → `monster.zombie.*`、`monster.Spider` → `monster.spider.*`。
+### NeoForge
+- NeoForge 21.11 的补丁里 `SoundInstance.getStream(SoundBufferLibrary, Sound, boolean)` 仍是补丁加的、原版没有,`NeoEntityVoiceSound` 覆写它;Fabric 侧 `MixinSoundEngine` 的靶点(`SoundBufferLibrary.getStream(Identifier, boolean)`)成立。核对钩子要看原版名,反编译源是补丁后的。
+- 模组总线与游戏总线仍分开,`ItemTagsProvider` 仍是三参(`output, lookup, modId`)。
 
-**新 1.21.1 功能面新踩到的**
-- 世界线框:`ShapeRenderer.renderLineBox` 没了。新增 `client/debug/LineBox`(12 条棱各走一条线段,法线取线段方向),寻路调试覆盖层与征询轮廓共用;
-  `RenderType` → `rendertype.RenderTypes`(`lines()`/`text(...)`)。
-- 聊天里的链接:`Screen.handleComponentClicked(Style)` 与 `StringSplitter.componentStyleAtWidth` 都没了。找指针下的样式改交给原版的
-  `ActiveTextCollector.ClickableStyleFinder`(把这一行文字按它画的位置喂进去);点开按原版 `Screen.clickUrlAction` 的规则自己做(它是 protected static):
-  看 `chatLinks` 选项,开了 `chatLinksPrompt` 就走 `ConfirmLinkScreen.confirmLinkNow(原屏, uri)`(确认完回到这个面板),否则直接 `openUri`。
-- 命令源权限:`.requires(source -> source.hasPermission(2))` → `.requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))`;
-  `new CommandSourceStack(..., int level, ...)` → 权限集 `LevelBasedPermissionSet.OWNER/GAMEMASTER/forLevel(PermissionLevel.byId(n))`;
-  `ServerOpListEntry(…, int, bool)`、`withPermission(int)` 同理。
-- 方块倒水蒸发:除 MLGChain 外,**寻路模块也用**——`WorldView.ultraWarm()` 改名 `waterEvaporates(BlockPos)`。`WATER_EVAPORATES` 是**按位置**的环境属性,
-  `getDimensionValue` 会抛 `Position must always be provided for positional attribute`(第一次跑 GameTest 时 `numen.route.plan` 整条红才发现)。
-  活世界逐点问;搜索用的快照在**主线程**捕获时按快照中心采一次、整片共用(工作线程取不了环境属性;原版只有维度类型会把它设成真)。
-- `Player.canInteractWithBlock/Entity` → `isWithinBlockInteractionRange/isWithinEntityInteractionRange`(寻路的 `PlayerHands`)。
-- `ServerOpListEntry`/`MinecraftServer.getProfileCache` 在 1.21.10 档已处理;本档 `Curios` 14.0.0+1.21.11 照编(API 有几处标了 `[removal]`:
-  `IItemHandler.isItemValid/extractItem`、`CuriosApi.MODID/getSlots/getItemStackSlots`,下一档要换新接口)。
-- 引擎里 `FakeClient` 已有加载回执,**不要**再采纳旧 1.21.11 分支在 `CompanionFactory` 里加的那一句(单一出处)。
+### 插件
+本分支带 Curios(NeoForge)、FTB Quests(NeoForge)、Litematica(Fabric,NeoForge 上的目标模组是 Forgematica,联动不接)、JEI(NeoForge 与 Fabric)。车万女仆、YSM、森罗物语厨房、KubeJS 在 1.21.11 上没有可用构建,不带。
+FTB Quests 2111 的差异:任务文件单例改走 `ServerQuestFile.getInstance()` / `ClientQuestFile.getInstance()`;`FTBQuestsClient.getClientPlayer()` 没了(取原版的 `Minecraft.getInstance().player`);`Tristate` 迁到 `ftblibrary.client.config`;删章节用 `deleteObject(id)`;`Component.Serializer.fromJson` 没了(JSON 标题走 `ComponentSerialization.CODEC` 加任务书的注册表上下文,和 FTB 自己的 `TextUtils.parseRawText` 同一条路);`readData` 要求键齐全(用例里先 `writeData` 再读回),建完对象要 `refreshIDMap()`;`GameProfile.getName()` → `name()`。它的 GameTest 用 Numen API 夹具的 `@GameTest` / `@BeforeBatch` 与 `Checks.assertTrue`,单开一次跑批:`:plugins:ftbquests:runGameTestServer`。
 
-**联动(plugins/)**
-- 本代只移植 Curios(`curios-neoforge:14.0.0+1.21.11`)。TLM、YSM、森罗物语厨房、FTB Quests 在 1.21.11 上没有可取的构建
-  (Modrinth/maven.ftb.dev 查法同前两档;FTB Quests 的 maven 只有 2101.x、2111.x 与 26.1.2.x)。
-
-**MixinExtras**:NeoForge 日志 `MixinExtrasServiceImpl(version=0.5.3)`;Fabric 的 datagen 运行日志 `MixinExtras|Service … version=0.5.0`
-(加载器 0.18.1 自带 `mixinextras-fabric-0.5.0`),均 ≥0.4,不需要自带。
-
-### 2026-11 对齐 1.21.1 @ 352c6fec8(0.1.5)❗
-
-方法:以 `align-1.21.10`(已对齐 352c6fec8、带 1.21.10 平台适配)整棵树为底,旧路径的残留文件逐个删,再把 1.21.10→1.21.11 的适配重放上去:
-机械改名用脚本(大小写敏感、只改认得的写法),其余靠编译、单测、GameTest 找。1.21.8、1.21.10 两档的 GameTest 夹具、可复现机制、统一写法
-在本档原样成立,下面只记 1.21.11 新碰到的。
-
-**改名与迁包**(机械替换,上一节的陷阱照旧)
-- `ResourceLocation` → `Identifier`、`ResourceKey.location()` → `identifier()`、`net.minecraft.Util` → `net.minecraft.util.Util`、
-  `RenderType` → `rendertype.RenderTypes`、`GameRules` → `gamerules.GameRules`、`ResourceLocationArgument` → `IdentifierArgument`、
-  `Codec.unit` → `MapCodec.unitCodec`(寻路的 `NavClock`)。
-- 实体类包:`animal.pig/cow/chicken`、`npc.villager`(`AbstractVillager`、`VillagerProfession`、`VillagerDataHolder`)、
-  `projectile.throwableitemprojectile.Snowball`、`vehicle.boat`、`vehicle.minecart`、`monster.zombie`、`monster.spider`。
-
-**世界线框**:`ShapeRenderer` 只剩 `renderShape(PoseStack, VertexConsumer, VoxelShape, x, y, z, argb, lineWidth)`,lines 管线的顶点格式
-逐顶点带线宽。征询轮廓(Numen API)与寻路调试覆盖层(Numen)的方框都交给它(方块是一个小方块形状加偏移,实体是 `Shapes.create(包围盒)`),
-寻路调试的折线与竖线是自己的线段、逐顶点写 `setLineWidth`;线宽都取 `Window.getAppropriateLineWidth()`,与原版方块选中框相同。
-两处分属两个模块(Numen 编译期只看得见瘦 api jar),所以不另做共用的画线助手。
-
-**权限集**:`NumenPlayer.permissions()` 返回 `Authority.commandPermissions`(`PermissionSet`);`IPermissions.commandPermissions` 没主人时是
-`NO_PERMISSIONS`,有主人取 `getProfilePermissions`;`ModPermissions.levels` 问 `permissions().hasPermission(new Permission.HasCommandLevel(...))`;
-客户端面板判 `Permissions.COMMANDS_GAMEMASTER`。命令源、op 名单条目、`withPermission`、`.requires` 的写法见上一节。
-
-**游戏规则**:规则是 `GameRule<T>`,`get(rule)` / `set(rule, value, server)`。用例夹具改规则只经 `GameTestWorld.setRule(level, rule, value)`(传 `MinecraftServer`)。
-
-**倒水蒸发**:上一节的 `WorldView.waterEvaporates(BlockPos)` 照做;`CostModel.mayCatch(view, pos)` 按落点问,`Drop` 把落点传进去;
-地形烘焙的 `ultra_warm` 键名不变(数据集的键),值取 `WATER_EVAPORATES`。
-
-**其它**:`BedSleepingProblem` 是 record,`SleepOps.explain` 取 `message()`,只有 `OTHER_PROBLEM` 没文案;聊天面板的链接点开走自己的
-`openLink`(看 `chatLinks`/`chatLinksPrompt`,`ConfirmLinkScreen.confirmLinkNow` 或 `openUri`)。
-
-**依赖**:Gson 2.13.2、slf4j 2.0.17(本版游戏自带的版本,编译与单测都对着它)。端到端的协议客户端用 MCProtocolLib `1.21.11-1`,
-它带的 Adventure 4.25 不再另提版本。
-
-**联动**:带 Curios(`14.0.0+1.21.11`)、JEI(`27.54.0.116`)、FTB Quests(`2111.1.5`,与它构建时声明的 FTB Library `2111.1.1`、
-FTB Teams `2111.1.1`、Architectury `19.0.1` 一组;2111 这一线的 `neoforge.mods.toml` 声明 `minecraft [1.21.11,)`)。FTB Quests 这一版的改动:
-任务文件单例改走 `ServerQuestFile.getInstance()`/`ClientQuestFile.getInstance()`,`FTBQuestsClient.getClientPlayer()` 没了(取原版的
-`Minecraft.getInstance().player`),`Tristate` 迁到 `ftblibrary.client.config`,删章节用 `deleteObject(id)`,`Component.Serializer` 没了
-(JSON 标题走 `ComponentSerialization.CODEC` 加任务书的注册表上下文,和 FTB 自己的 `TextUtils.parseRawText` 同一条路);
-它的 GameTest 换成 Numen API 夹具的 `@GameTest`/`@BeforeBatch` 与 `Checks.assertTrue`。
-不带 YSM、车万女仆、森罗物语厨房、KubeJS(1.21.11 都没有可用构建;KubeJS 的 maven 只有 2004–2101 与 26.x)。
-带 Litematica `0.26.16`/MaLiLib `0.27.20`(Litematica 要 MaLiLib `>=0.27.19`),联动代码与 1.21.10 相同,NeoForge 上的目标模组是 Forgematica。
-这两个构建出自 Loom 1.17.20(清单的 `Fabric-Loom-Version`),Loom 拒收 major.minor 比自己新的 Loom 打的模组
-(`Mod was built with a newer version of Loom`),所以本分支的 Loom 是 `1.17.21`(Loom 1.16 起要 Gradle 9.4+,本仓库 9.7.1)。
-Paper 开发包 `1.21.11-R0.1-SNAPSHOT`。
+### 只在真机客户端才能目视验证的部分
+看一眼的画图(方块图集的采样、光照、实体与方块实体的提交、标代号)、`Layer` 的离屏合成与 `Quads` 的采样器、`VectorTextures` 的线性夹边采样、头顶气泡、世界里的线框(同意卡描边、寻路调试线的线宽与颜色)、聊天链接的确认框。编译、datagen、GameTest、端到端都覆盖不到,要开客户端看。
 
 ## 1.21.11 → 26.1.2
 _待移植时填写_
