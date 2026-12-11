@@ -9,8 +9,8 @@ import net.neoforged.neoforge.common.NeoForge;
 
 
 /**
- * Client entry point. 1.21.4 still has SEPARATE mod and game event buses
- * (1.21.5 merged them), so a single {@code @EventBusSubscriber} can't carry both
+ * Client entry point. NeoForge has SEPARATE mod and game event buses, so a single
+ * {@code @EventBusSubscriber} can't carry both
  * — registration events (key mappings / GUI layers / reload listeners) are mod-bus,
  * the tick / world-render / disconnect hooks are game-bus. We register each on its
  * own bus from the mod constructor, mirroring {@link NumenMod}.
