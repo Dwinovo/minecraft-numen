@@ -83,9 +83,9 @@ neoForge.addModdingDependenciesTo(sourceSets.e2e)
 configurations.matching { it.name.startsWith('e2e') }.configureEach {
     resolutionStrategy.eachDependency { details ->
         def pinned = [
-                'io.netty'        : '4.1.97.Final',
-                'com.google.code.gson': '2.11.0',
-                'org.slf4j'       : '2.0.9',
+                'io.netty'        : '4.2.7.Final',
+                'com.google.code.gson': '2.13.2',
+                'org.slf4j'       : '2.0.17',
         ]
         def version = pinned[details.requested.group]
         if (version != null) {
@@ -104,7 +104,7 @@ repositories {
 dependencies {
     e2eImplementation project(':numen-api:common')
     e2eImplementation 'org.geysermc.mcprotocollib:protocol:1.21.11-1'
-    e2eImplementation 'com.google.code.gson:gson:2.11.0'
+    e2eImplementation 'com.google.code.gson:gson:2.13.2'
     e2eImplementation platform('org.junit:junit-bom:5.11.4')
     e2eImplementation 'org.junit.jupiter:junit-jupiter'
     e2eRuntimeOnly 'org.junit.platform:junit-platform-launcher'
