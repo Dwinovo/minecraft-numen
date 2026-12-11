@@ -11,9 +11,6 @@ dependencies {
     // Numen API 同在本构建里。编译期看不见它的内部类(见 numen-loader.gradle),运行与数据生成要它在类路径上,
     // 所以是 runtimeOnly:POM 里落成运行期依赖。成品里方向反过来:引擎的 jar 把本插件内嵌进去(见 numen-api/neoforge/build.gradle)。
     runtimeOnly project(':numen-api:neoforge')
-    // 本模块的 mixin 用 WrapMethod(MixinExtras 0.4.0 起),NeoForge 21.0 自带 0.3.5:编译对着 0.5.3;运行时那一份随 Numen API 内嵌带来
-    // (见 numen-api/neoforge/build.gradle)。
-    compileOnly 'io.github.llamalad7:mixinextras-neoforge:0.5.3'
 
     // 内嵌的联动模组。compileOnly:只有 Builtin 那道闸要看见它们的 install 入口,
     // 类与资源由下面的 jar 块平铺进发行 jar,不作为独立依赖出现在 POM 里
