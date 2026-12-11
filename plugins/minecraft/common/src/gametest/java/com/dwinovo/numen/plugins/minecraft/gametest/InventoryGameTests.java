@@ -477,7 +477,7 @@ public class InventoryGameTests {
             Checks.assertTrue(helper, hold.succeeded(), "holding the entry failed: " + hold.outcome());
             ItemStack held = companion.getMainHandItem();
             Checks.assertTrue(helper, held.is(Items.SHULKER_BOX)
-                            && held.getOrDefault(DataComponents.CONTAINER, ItemContainerContents.EMPTY).stream()
+                            && held.getOrDefault(DataComponents.CONTAINER, ItemContainerContents.EMPTY).nonEmptyItemCopyStream()
                                     .anyMatch(s -> s.is(Items.DIAMOND)),
                     "the box in her main hand is not the one holding diamonds: " + held + " " + hold.outcome());
             Checks.assertTrue(helper, companion.getInventory().countItem(Items.SHULKER_BOX) == 2, "a box left her backpack");

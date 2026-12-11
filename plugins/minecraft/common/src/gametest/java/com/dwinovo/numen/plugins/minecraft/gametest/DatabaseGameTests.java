@@ -116,7 +116,8 @@ public class DatabaseGameTests {
         String name = "numen_gametest_legacy_" + UUID.randomUUID();
         LegacySavedData files = LegacySavedData.of(server);
         SavedData saved = new SavedData() {};
-        SavedDataType<SavedData> type = new SavedDataType<>(name, () -> saved,
+        SavedDataType<SavedData> type = new SavedDataType<>(
+                net.minecraft.resources.Identifier.fromNamespaceAndPath("numen", name.substring("numen_".length())), () -> saved,
                 CompoundTag.CODEC.xmap(tag -> saved, data -> {
                     CompoundTag tag = new CompoundTag();
                     tag.putString("kept", "yes");

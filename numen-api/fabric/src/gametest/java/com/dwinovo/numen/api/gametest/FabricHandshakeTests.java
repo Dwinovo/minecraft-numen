@@ -43,7 +43,7 @@ public final class FabricHandshakeTests {
         var listener = configuring(helper, installed, "gametest_numen_joiner");
         var addon = ServerNetworkingImpl.getAddon(listener);
         addon.onCommonVersionPacket(COMMON_PACKET_VERSION);
-        addon.onCommonRegisterPacket(new CommonRegisterPayload(COMMON_PACKET_VERSION, CommonRegisterPayload.CONFIGURATION_PHASE,
+        addon.onCommonRegisterPacket(new CommonRegisterPayload(COMMON_PACKET_VERSION, CommonRegisterPayload.CONFIGURATION_PROTOCOL,
                 Set.of(InstalledPayload.TYPE.id())));
 
         ServerConfigurationConnectionEvents.CONFIGURE.invoker().onSendConfiguration(listener, helper.getLevel().getServer());

@@ -87,11 +87,11 @@ class RosterLegacyTest {
 
     /** 原版存档数据的包装:gzip 的 NBT,内容在 data 一项里。 */
     private static Path write(Path dataDir, CompoundTag content) throws IOException {
-        Files.createDirectories(dataDir);
+        Path file = new LegacySavedData(dataDir).file(RosterLegacy.DATA_NAME);
+        Files.createDirectories(file.getParent());
         CompoundTag wrapper = new CompoundTag();
         wrapper.put("data", content);
         wrapper.putInt("DataVersion", 3955);
-        Path file = dataDir.resolve(RosterLegacy.DATA_NAME + ".dat");
         NbtIo.writeCompressed(wrapper, file);
         return file;
     }
