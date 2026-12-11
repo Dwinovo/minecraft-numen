@@ -80,3 +80,8 @@ MCP 规范本身不大,我们用到的面更小,而且已有自写 `ai` 传输�
 实现本身(协议、`RpcPeer`、传输、限流与审计)不变,位置变了:[runtime 0008](../runtime/0008-brain-on-owners-client.md) 把端点与接进来的 MCP 连接搬到主人的客户端上,
 `McpMode` 是 `ClientServices` 持有的实例(不再是静态单例,`GameWaits`、`brainConnected` 一类只为服务端宿主存在的账随之删除),驾驶席由客户端 `McpMode.driving(companion)` 一处定,
 经座位开她;服务器不再开端口,`/numen token` 改为客户端的会话命令 `/token`。上面"服务端""在场记录"里的服务端宿主说法,读作"端点这一端(主人的客户端)"。
+
+## 修订(2026-12-11)
+
+OAuth 的通用部分(授权服务器元数据、动态注册、PKCE、授权请求、令牌端点)也改成自己实现,Nimbus 去掉,发行 jar 里不再有第三方 OAuth 库;上文打包一条的 `relocatedNimbus` 与许可清单里的 Nimbus 随之不存在。
+原因:改包名后平铺进发行 jar(shading)被发布平台的审核卡住,而且 1.21.4–1.21.10 的游戏自带旧版 Nimbus,原样嵌入会冲突。
