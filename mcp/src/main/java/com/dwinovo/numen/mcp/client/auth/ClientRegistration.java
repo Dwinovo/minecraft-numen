@@ -60,9 +60,10 @@ final class ClientRegistration {
         } catch (OAuthException refused) {
             throw new IllegalStateException("dynamic client registration was refused: " + refused.getMessage(), refused);
         }
-        if (!registered.has("client_id") || !registered.get("client_id").isJsonPrimitive()) {
+        String clientId = OAuthHttp.string(registered, "client_id");
+        if (clientId == null) {
             throw new IllegalStateException("dynamic client registration returned no client_id");
         }
-        return registered.get("client_id").getAsString();
+        return clientId;
     }
 }

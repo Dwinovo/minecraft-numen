@@ -60,6 +60,14 @@ class OAuthPartsTest {
     }
 
     @Test
+    void expiresInTakesIntegersDecimalsAndNumericStrings() throws Exception {
+        assertEquals(3600, TokenResponse.parse(json("{\"access_token\":\"a\",\"token_type\":\"Bearer\",\"expires_in\":3600.0}")).expiresIn());
+        assertEquals(3600, TokenResponse.parse(json("{\"access_token\":\"a\",\"token_type\":\"Bearer\",\"expires_in\":\"3600\"}")).expiresIn());
+        assertThrows(OAuthException.class,
+                () -> TokenResponse.parse(json("{\"access_token\":\"a\",\"token_type\":\"Bearer\",\"expires_in\":\"soon\"}")));
+    }
+
+    @Test
     void aTokenResponseWithoutAnAccessTokenOrWithAnotherTypeIsRefused() {
         assertThrows(OAuthException.class, () -> TokenResponse.parse(json("{\"token_type\":\"Bearer\"}")));
         assertThrows(OAuthException.class,
@@ -85,7 +93,7 @@ class OAuthPartsTest {
                     "client", null));
 
             assertEquals("invalid_grant", refused.error());
-            assertEquals("invalid_grant: code expired", refused.getMessage());
+            assertEquals("token endpoint refused: invalid_grant: code expired", refused.getMessage());
         } finally {
             server.stop(0);
         }

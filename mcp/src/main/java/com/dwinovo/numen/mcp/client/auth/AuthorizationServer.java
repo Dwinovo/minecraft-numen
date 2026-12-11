@@ -29,21 +29,17 @@ record AuthorizationServer(String issuer, String authorizationEndpoint, String t
             }
         }
         return new AuthorizationServer(required(json, "issuer"), required(json, "authorization_endpoint"),
-                required(json, "token_endpoint"), optional(json, "registration_endpoint"), List.copyOf(methods),
+                required(json, "token_endpoint"), OAuthHttp.string(json, "registration_endpoint"), List.copyOf(methods),
                 flag(json, "authorization_response_iss_parameter_supported"),
                 flag(json, "client_id_metadata_document_supported"));
     }
 
     private static String required(JsonObject json, String name) throws OAuthException {
-        String value = optional(json, name);
+        String value = OAuthHttp.string(json, name);
         if (value == null) {
             throw new OAuthException("the authorization server metadata has no \"" + name + "\"");
         }
         return value;
-    }
-
-    private static String optional(JsonObject json, String name) {
-        return json.has(name) && json.get(name).isJsonPrimitive() ? json.get(name).getAsString() : null;
     }
 
     private static boolean flag(JsonObject json, String name) {

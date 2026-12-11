@@ -40,6 +40,11 @@ final class OAuthHttp {
                 .POST(HttpRequest.BodyPublishers.ofString(body.toString(), StandardCharsets.UTF_8)).build());
     }
 
+    /** JSON 对象里的字符串字段(任何基本类型按文本取);没有或不是基本类型是 null。 */
+    static String string(JsonObject json, String name) {
+        return json.has(name) && json.get(name).isJsonPrimitive() ? json.get(name).getAsString() : null;
+    }
+
     private static HttpRequest.Builder request(String url) {
         return HttpRequest.newBuilder(URI.create(url)).timeout(Duration.ofSeconds(20)).header("Accept", "application/json");
     }
