@@ -25,6 +25,8 @@ import net.minecraft.world.entity.npc.VillagerDataHolder;
 import net.minecraft.world.entity.projectile.FishingHook;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.alchemy.PotionContents;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.component.Bees;
 import net.minecraft.world.item.component.BundleContents;
 import net.minecraft.world.item.component.ItemContainerContents;
 import net.minecraft.world.item.component.ItemLore;
@@ -32,7 +34,6 @@ import net.minecraft.world.item.component.ResolvableProfile;
 import net.minecraft.world.item.enchantment.ItemEnchantments;
 import net.minecraft.world.level.block.entity.AbstractFurnaceBlockEntity;
 import net.minecraft.world.level.block.entity.BannerPatternLayers;
-import net.minecraft.world.level.block.entity.BeehiveBlockEntity;
 import net.minecraft.world.level.block.entity.SignBlockEntity;
 
 import java.util.ArrayList;
@@ -177,7 +178,7 @@ public final class VanillaDescribers {
             return null;
         }
         CompoundTag saved = furnace.saveWithoutMetadata(her.level().registryAccess());
-        return furnaceFields(saved.getInt("BurnTime"), saved.getInt("CookTime"), saved.getInt("CookTimeTotal"));
+        return furnaceFields(saved.getIntOr("BurnTime", 0), saved.getIntOr("CookTime", 0), saved.getIntOr("CookTimeTotal", 0));
     }
 
     /**
@@ -216,8 +217,8 @@ public final class VanillaDescribers {
         }
         VillagerData data = holder.getVillagerData();
         Map<String, Object> out = new LinkedHashMap<>();
-        out.put("profession", BuiltInRegistries.VILLAGER_PROFESSION.getKey(data.getProfession()).toString());
-        out.put("level", data.getLevel());
+        out.put("profession", BuiltInRegistries.VILLAGER_PROFESSION.getKey(data.profession().value()).toString());
+        out.put("level", data.level());
         return out;
     }
 
@@ -232,7 +233,7 @@ public final class VanillaDescribers {
             out.put("sitting", pet.isOrderedToSit());
         } else if (entity instanceof AbstractHorse horse) {
             out.put("tamed", horse.isTamed());
-            if (horse.isSaddled() || horse.isSaddleable()) {
+            if (horse.isSaddled() || horse.isEquippableInSlot(new ItemStack(Items.SADDLE), EquipmentSlot.SADDLE)) {
                 out.put("saddled", horse.isSaddled());
             }
         }
@@ -391,8 +392,8 @@ public final class VanillaDescribers {
 
     /** 蜂巢、蜂箱里住着几只蜜蜂:{@code count}。 */
     static Map<String, Object> bees(NumenPlayer her, ItemStack stack) {
-        List<BeehiveBlockEntity.Occupant> bees = changed(stack, DataComponents.BEES);
-        return bees == null || bees.isEmpty() ? null : Map.of("count", bees.size());
+        Bees bees = changed(stack, DataComponents.BEES);
+        return bees == null || bees.bees().isEmpty() ? null : Map.of("count", bees.bees().size());
     }
 
     /** 用掉的耐久:{@code used} 是已经用掉的,{@code max} 是全新时的;没用过的不说。 */
