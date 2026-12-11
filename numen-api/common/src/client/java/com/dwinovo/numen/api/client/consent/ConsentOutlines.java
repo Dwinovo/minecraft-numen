@@ -6,7 +6,7 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
 
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.ShapeRenderer;
+import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.core.BlockPos;
@@ -41,7 +41,7 @@ public final class ConsentOutlines {
             ConsentRequestPayload request = card.request();
             for (long packed : request.blocks()) {
                 BlockPos pos = BlockPos.of(packed);
-                ShapeRenderer.renderLineBox(poseStack, vc,
+                LevelRenderer.renderLineBox(poseStack, vc,
                         pos.getX() - 0.01, pos.getY() - 0.01, pos.getZ() - 0.01,
                         pos.getX() + 1.01, pos.getY() + 1.01, pos.getZ() + 1.01, R, G, B, 1.0f);
             }
@@ -49,7 +49,7 @@ public final class ConsentOutlines {
                 Entity entity = mc.level.getEntity(id);
                 if (entity != null) {
                     AABB box = entity.getBoundingBox().inflate(0.05);
-                    ShapeRenderer.renderLineBox(poseStack, vc, box, R, G, B, 1.0f);
+                    LevelRenderer.renderLineBox(poseStack, vc, box, R, G, B, 1.0f);
                 }
             }
         }

@@ -36,9 +36,12 @@ import java.util.function.Consumer;
 public final class ServerLifecycle {
 
     private static final List<Runnable> ON_STOPPED = new CopyOnWriteArrayList<>();
+    private static final List<Consumer<MinecraftServer>> ON_STARTING = new CopyOnWriteArrayList<>();
     private static final List<Consumer<MinecraftServer>> ON_STARTED = new CopyOnWriteArrayList<>();
     private static final List<Consumer<MinecraftServer>> AFTER_STARTED = new CopyOnWriteArrayList<>();
     private static final List<Consumer<MinecraftServer>> ON_RELOADED = new CopyOnWriteArrayList<>();
+    private static final List<Consumer<MinecraftServer>> ON_SAVED = new CopyOnWriteArrayList<>();
+    private static final List<Runnable> AFTER_STOPPED = new CopyOnWriteArrayList<>();
     /** 起好了、还没停的那台服务器;{@link #fireReloaded} 对它调。 */
     private static volatile MinecraftServer running;
 
@@ -56,6 +59,14 @@ public final class ServerLifecycle {
      */
     public static void onStopped(Runnable drop) {
         ON_STOPPED.add(drop);
+    }
+
+    /**
+     * 报到:服务器开始启动时调 {@code start}——世界的存档路径已定、世界还没加载,同伴与座位都还没起来。
+     * 世界一加载就要有的东西(世界的数据库)在这里开。与 {@link #onStarted} 不同,这里<b>抛出的异常不吞</b>,直接让服务器起不来。
+     */
+    public static void onStarting(Consumer<MinecraftServer> start) {
+        ON_STARTING.add(start);
     }
 
     /** 报到:服务器起好之后(世界已加载)调 {@code start}。 */
@@ -76,6 +87,34 @@ public final class ServerLifecycle {
         ON_RELOADED.add(reload);
     }
 
+    /** 报到:服务器存了世界(自动存盘、{@code /save-all}、关服时的那一次)之后,在服务器线程上调 {@code saved}。 */
+    public static void onSaved(Consumer<MinecraftServer> saved) {
+        ON_SAVED.add(saved);
+    }
+
+    /** 报到:所有 {@link #onStopped} 都跑完之后再调 {@code drop}。要等别的清理(排空写车道)做完才能收尾的,排在这里。 */
+    public static void afterStopped(Runnable drop) {
+        AFTER_STOPPED.add(drop);
+    }
+
+    /** 由各 loader 在服务器开始启动的事件上调用。{@link #onStarting} 的步骤抛出的异常原样抛给调用方。 */
+    public static void fireStarting(MinecraftServer server) {
+        for (Consumer<MinecraftServer> start : ON_STARTING) {
+            start.accept(server);
+        }
+    }
+
+    /** 由世界存盘处调用。一个失败不连累其余。 */
+    public static void fireSaved(MinecraftServer server) {
+        for (Consumer<MinecraftServer> saved : ON_SAVED) {
+            try {
+                saved.accept(server);
+            } catch (RuntimeException e) {
+                com.dwinovo.numen.api.Constants.LOG.error("[numen] one step failed after the world was saved; the rest go on", e);
+            }
+        }
+    }
+
     /** 由各 loader 在服务器起好的事件上调用。一个失败不连累其余。 */
     public static void fireStarted(MinecraftServer server) {
         running = server;
@@ -91,7 +130,7 @@ public final class ServerLifecycle {
         try {
             start.accept(server);
         } catch (RuntimeException e) {
-            com.dwinovo.numen.api.Constants.LOG.error("[numen] 服务器起来时有一项失败,其余继续", e);
+            com.dwinovo.numen.api.Constants.LOG.error("[numen] one step failed while the server was starting; the rest go on", e);
         }
     }
 
@@ -108,7 +147,7 @@ public final class ServerLifecycle {
             try {
                 reload.accept(server);
             } catch (RuntimeException e) {
-                com.dwinovo.numen.api.Constants.LOG.error("[numen] 重载时有一项失败,其余继续", e);
+                com.dwinovo.numen.api.Constants.LOG.error("[numen] one step failed during reload; the rest go on", e);
             }
         }
     }
@@ -120,7 +159,14 @@ public final class ServerLifecycle {
             try {
                 drop.run();
             } catch (RuntimeException e) {
-                com.dwinovo.numen.api.Constants.LOG.warn("[numen] 关服清理有一项失败,其余继续", e);
+                com.dwinovo.numen.api.Constants.LOG.warn("[numen] one cleanup step failed at shutdown; the rest go on", e);
+            }
+        }
+        for (Runnable drop : AFTER_STOPPED) {
+            try {
+                drop.run();
+            } catch (RuntimeException e) {
+                com.dwinovo.numen.api.Constants.LOG.warn("[numen] one cleanup step failed at shutdown; the rest go on", e);
             }
         }
     }

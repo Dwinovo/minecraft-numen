@@ -53,12 +53,17 @@ public final class EventTypes {
      */
     public static final String CLEAR = "clear";
     /**
-     * 长期目标的续跑块。
+     * 长期目标的续跑:评估员说还没做完时的那句反馈(Claude Code 的 {@code Stop hook feedback}),对话里元信息的 user 行。
      *
-     * <p>是文本(要拼给模型),但不进聊天流——那一大块 steering 给主人看没有意义,目标本身
-     * 在界面上另有一行。主人按停止就作废:那正是"我不要她接着跑了"。
+     * <p>是文本(要拼给模型),但不进聊天流——给主人看没有意义,目标本身在界面上另有一行。主人按停止时排着的这一条作废
+     * (目标不清:她下一次停下来照常判)。
      */
     public static final String GOAL = "goal";
+    /**
+     * 设定长期目标时交给她的指示(Claude Code 的 {@code /goal} 写下的那条元信息),跟主人打的那一行同批交出去。
+     * 同样不进聊天流、主人按停止时作废。
+     */
+    public static final String GOAL_DIRECTIVE = "goal_directive";
 
     // ---- 世界上发生的事,一种一行 ----
 
@@ -76,8 +81,15 @@ public final class EventTypes {
      * 她不在世界里时停牌压着(见 {@code Hold.DEAD}),主人再召唤她,这条随停牌解开一起交给她。
      */
     public static final String REMOVED = "removed";
+    /**
+     * 主人让她下线之后又召唤了她,她回到了世界:游戏里过了多久、此刻在哪;大脑据此解开下线时的停牌。跟着主人上线回来的不发。
+     * 不是急件:位置和背包都是她离开时的样子。
+     */
+    public static final String RETURNED = "returned";
     /** 饿了 —— 她不会自己吃,得主人给或者叫她去弄。恒为急件。 */
     public static final String HUNGRY = "hungry";
+    /** 主人让她下线:她离开世界,东西与位置原样留着,等主人再召唤。不叫醒她(她下线了,没有谁在听)。 */
+    public static final String OFFLINE = "offline";
     /**
      * 背包一格空的都没有了,碰到的东西放不下、留在了地上。恒为急件:她不知道的话,接着挖、接着捡,东西都落在地上。
      * 一轮满只发一次,背包又有空格才复位。
@@ -127,7 +139,7 @@ public final class EventTypes {
      * 回合里本来要停时还会为它多调一次模型——一句"只能夜里睡"就多花一轮。
      *
      * <p>不进聊天流。
-     * 她自己执行的指令说的话在那条指令的回执里,玩家聊天另走群聊,都不是这一种。
+     * 她自己执行的指令说的话在那条指令的回执里,玩家聊天另走联系人,都不是这一种。
      */
     public static final String SERVER_MESSAGE = "server_message";
     /**
@@ -141,21 +153,19 @@ public final class EventTypes {
     /** 队列满了丢掉了几条——丢弃可以,无声消失不行。 */
     public static final String DROPPED = "dropped";
     /**
-     * 场面上别人说的话:群聊里主人对别人说的那句,以及别的同伴说出口的那句。
+     * 联系人(一个人、别的同伴、群)发来的一条消息叫醒了她。队列里存的是一个指针(哪段聊天、到第几条),正文是空的;服务端把条目交给大脑的那一刻
+     * 才把它展开成一段聊天记录(她没读过的那几句),所以大脑见到的条目永远带着字。
      *
-     * <p>走 {@link Delivery#AMBIENT}——她听得见,但不会为此醒来。<b>唤醒只能由主人点名产生</b>,
-     * 这是群聊的不变量(见 {@code docs/group-chat.md} §二):同伴的话若能唤醒同伴,两个模型就能
-     * 自己聊下去,而每一轮都是两份账单。
+     * <p>走 {@link Delivery#STEER}:这是发生了、要她当场处理的事,和世界上的事同一行(原文拼给模型、不是主人说的、不进聊天流、打断不清:那是事实)。
+     * 不声明恒急:发送方在存条目时标。
+     */
+    public static final String MESSAGE = "message";
+    /**
+     * 一个不是她主人、也不是她联系人的人用原版私信({@code /msg}、{@code /tell}、{@code /w})对她说的话,她旁听到。这是这一种事件唯一的来源。
      *
-     * <p>不进聊天流:面板画群聊时归并的是各人的对话日志,这里再画一遍就是同一句话的第二个出处。
+     * <p>走 {@link Delivery#AMBIENT}——她听得见,但不会为此醒来:没有人在等她回,她也没有路回给他。
      */
     public static final String TALK = "talk";
-
-    /**
-     * 同一个会话里的某只同伴被主人遣散了。她的日志跟着家目录一起没了,别人日志里旁听到的她的话还在——
-     * 这条事件给那个缺口一个解释。和 {@link #TALK} 一样是捎带投递:知道就行,不为此醒来。
-     */
-    public static final String LEFT = "left";
 
     /**
      * 一类条目怎么交给大脑。每一档自己声明两件事——{@link #wakes} 与 {@link #joins}——队列与循环只读这两件,
@@ -179,7 +189,7 @@ public final class EventTypes {
         CONTROL(false, Joins.NONE),
         /**
          * 捎带:"她该听见,但不值得为它把她叫醒"——躺在队里等下次别的事叫醒她,跟着那次调用一起走。
-         * 因此它是<b>免费</b>的:不额外唤醒就不额外花钱。群聊里旁听到的话走这一档(唤醒只能由人产生)。
+         * 因此它是<b>免费</b>的:不额外唤醒就不额外花钱。旁听到的私信({@link #TALK})走这一档。
          */
         AMBIENT(false, Joins.ANY_CALL),
         /**
@@ -210,10 +220,10 @@ public final class EventTypes {
             // 会叫醒她的条目必须随它引起的那次调用交出去;只随自己那次走的条目必须叫得醒她——两样违背一样,
             // 就会开出一次取不到东西的调用,或者有一类条目永远取不出来。
             if (wakes ? joins == Joins.NONE : joins == Joins.OWN_CALL) {
-                throw new IllegalStateException("投递档 " + name() + " 的声明自相矛盾");
+                throw new IllegalStateException("delivery " + name() + " contradicts itself");
             }
             if (escalates && (wakes || joins != Joins.ANY_CALL)) {
-                throw new IllegalStateException("投递档 " + name() + " 升格后按插话办,本身得是随任何调用走、不叫醒她的档");
+                throw new IllegalStateException("delivery " + name() + " is handled as an interjection once promoted, so it must itself ride along with any call and not wake her");
             }
             this.wakes = wakes;
             this.joins = joins;
@@ -263,6 +273,8 @@ public final class EventTypes {
      * @param alwaysUrgent       {@code true} = 这类恒为急件,发送方怎么标都一样;{@code false} =
      *                           急不急由发送方在 push 时定。生效规则只在 {@link EventQueue} 一处。
      *                           急件的意思是"立刻叫醒她",所以只有 {@link Delivery#wakes} 的档能恒急
+     * @param meta               {@code true} = 这类条目的文字在对话里自成一条元信息的 user 行(模型读得到、面板不画),
+     *                           不并进主人的话与世界的事那一条
      * @throws IllegalArgumentException 声明恒急、投递档却不会叫醒她
      */
     public record Type(String id,
@@ -271,11 +283,18 @@ public final class EventTypes {
                        boolean clearedByInterrupt,
                        boolean fromOwner,
                        Delivery delivery,
-                       boolean alwaysUrgent) {
+                       boolean alwaysUrgent,
+                       boolean meta) {
+
+        /** 不是元信息的一种(绝大多数)。 */
+        public Type(String id, Function<String, String> toModel, Function<String, String> chatPreview,
+                    boolean clearedByInterrupt, boolean fromOwner, Delivery delivery, boolean alwaysUrgent) {
+            this(id, toModel, chatPreview, clearedByInterrupt, fromOwner, delivery, alwaysUrgent, false);
+        }
 
         public Type {
             if (alwaysUrgent && !delivery.wakes()) {
-                throw new IllegalArgumentException("类型 " + id + " 的投递档 " + delivery + " 不叫醒她,不能恒为急件");
+                throw new IllegalArgumentException("type " + id + " has delivery " + delivery + ", which does not wake her, so it cannot be always urgent");
             }
         }
 
@@ -338,13 +357,17 @@ public final class EventTypes {
         register(new Type(COMPACT, s -> null, s -> s, true, true, Delivery.CONTROL, false));
         register(new Type(CLEAR, s -> null, s -> s, true, true, Delivery.CONTROL, false));
         // 续跑是评估器判过"还没做完"之后推的,这一推本身就是要她接着干。
-        register(new Type(GOAL, s -> s, s -> null, true, true, Delivery.FOLLOW_UP, true));
+        register(new Type(GOAL, s -> s, s -> null, true, true, Delivery.FOLLOW_UP, true, true));
+        // 设定目标时的指示:跟主人打的那一行同批交出去,不是主人说的话
+        register(new Type(GOAL_DIRECTIVE, s -> s, s -> null, true, false, Delivery.STEER, true, true));
         // 世界的事:恒急的几种是"她不知道,正在做的事就是错的",与她当时在干什么无关;
         // 其余由发的那一方按事情本身定(任务按 status、主人挨打按血线)。
         register(event(TASK_FINISHED, false));
         register(event(DEATH, true));
         register(event(RESPAWNED, true));
         register(event(REMOVED, true));
+        register(event(RETURNED, false));
+        register(event(OFFLINE, false));
         register(event(HUNGRY, true));
         register(event(INVENTORY_FULL, true));
         register(new Type(ADVANCEMENT_REWARD, s -> s, s -> null, false, false, Delivery.AMBIENT, false));
@@ -358,9 +381,9 @@ public final class EventTypes {
         // 本能做了事:常态只让她知情(知会),险情由发送方标急件
         register(new Type(REFLEX, s -> s, s -> null, false, false, Delivery.NOTICE, false));
         register(event(DROPPED, false));
-        // 旁听到的话:捎带投递、不进聊天流,其余与世界的事同一行(原文、打断不清、不是主人说的)。
+        register(event(MESSAGE, false));
+        // 旁听到的私信:捎带投递、不进聊天流,其余与世界的事同一行(原文、打断不清、不是主人说的)。
         register(new Type(TALK, s -> s, s -> null, false, false, Delivery.AMBIENT, false));
-        register(new Type(LEFT, s -> s, s -> null, false, false, Delivery.AMBIENT, false));
         // 服务端对她说的话:同一行,捎带投递,随下一次调模型交出去,自己不开一轮。
         register(new Type(SERVER_MESSAGE, s -> s, s -> null, false, false, Delivery.AMBIENT, false));
         // 被切断的程序交出的回执:同一行,捎带投递
@@ -378,10 +401,10 @@ public final class EventTypes {
      */
     public static synchronized Handle register(Type type) {
         if (type == null || type.id() == null || type.id().isBlank()) {
-            throw new IllegalArgumentException("类型没有 id");
+            throw new IllegalArgumentException("the type has no id");
         }
         if (TYPES.containsKey(type.id())) {
-            throw new IllegalArgumentException("事件类型 " + type.id() + " 已经登记过,换一个 id");
+            throw new IllegalArgumentException("event type " + type.id() + " is already registered; use another id");
         }
         TYPES.put(type.id(), type);
         return Handle.once(() -> {

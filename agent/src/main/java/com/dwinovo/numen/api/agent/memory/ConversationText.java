@@ -16,7 +16,7 @@ import java.util.Map;
  *
  * <p>只写看得见的:主人和她说的话、她的工具调用(名字加参数)、工具结果。<b>思考不写</b>——服务商返回的只是真实思考的摘要,
  * 回传的思考也常不在模型实际的上下文里(换了模型会被脱掉),写进来会让摘要请求比被摘要的上下文还大;发生过什么由可见的话、
- * 调用和结果记着。工具结果截到 {@link #TOOL_RESULT_MAX_CHARS} 字:摘要用不着全文。
+ * 调用和结果记着。工具结果截到 {@link #TOOL_RESULT_MAX_CHARS} 字:摘要用不着全文;结果带的图不进摘要,写成一句"附了几张图"。
  */
 final class ConversationText {
 
@@ -45,8 +45,11 @@ final class ConversationText {
                 }
                 case ConvoState.Msg.Tool t -> {
                     String text = ToolOutcome.modelText(t.content());
-                    if (text != null && !text.isEmpty()) {
-                        parts.add("[Tool result]: " + truncate(text));
+                    int pictures = ToolOutcome.pictures(t.content()).size();
+                    if (text != null && !text.isEmpty() || pictures > 0) {
+                        parts.add("[Tool result]: " + truncate(text == null ? "" : text)
+                                + (pictures == 0 ? "" : "\n(" + pictures + (pictures == 1 ? " picture" : " pictures")
+                                + " attached)"));
                     }
                 }
                 // 切断点:这一轮被打断或没连上。下一次请求里模型读得到,摘要也得留着

@@ -14,17 +14,17 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class NearbyTest {
 
     private static Candidate mob(String kind, int n, String health, double distance, Rank rank, boolean targetsHer) {
-        return new Candidate(kind + "@" + String.format("%06x", n), kind, health, distance, "north", rank, targetsHer);
+        return new Candidate(kind + "@" + String.format("%06x", n), kind, health, distance, "north", rank, targetsHer, "");
     }
 
     private static Candidate other(String kind, double distance) {
-        return new Candidate(kind + "@aaaaaa", kind, "", distance, "south", Rank.OTHER, false);
+        return new Candidate(kind + "@aaaaaa", kind, "", distance, "south", Rank.OTHER, false, "");
     }
 
     @Test
-    void relatedThenHostileThenPlayersEachByDistance() {
+    void relatedThenHostileThenWhoeverHasANameOrAnOwnerEachByDistance() {
         Nearby nearby = Nearby.compose(List.of(
-                new Candidate("player@ab12cd (Steve)", "player", "20/20", 2, "east", Rank.PLAYER, false),
+                new Candidate("player@ab12cd (Steve)", "player", "20/20", 2, "east", Rank.SOMEONE, false, ""),
                 mob("zombie", 1, "20/20", 3, Rank.HOSTILE, false),
                 mob("wolf", 2, "8/8", 9, Rank.RELATED, false),
                 mob("skeleton", 3, "20/20", 8, Rank.HOSTILE, false),
@@ -72,14 +72,16 @@ class NearbyTest {
     }
 
     @Test
-    void aLineSaysWhoHowHurtHowFarWhichWayAndWhoIsAfterHer() {
+    void aLineSaysWhoHowHurtHowFarWhichWayWhoIsAfterHerAndWhoseItIs() {
         Nearby nearby = Nearby.compose(List.of(
                 mob("zombie", 0x3f9a1c, "20/20", 4.6, Rank.RELATED, true),
-                new Candidate("player@ab12cd (Steve)", "player", "", 0, "here", Rank.PLAYER, false)));
+                new Candidate("player@ab12cd (Steve)", "player", "", 0, "here", Rank.SOMEONE, false, ""),
+                new Candidate("wolf@0b0b0b (Buddy)", "wolf", "8/8", 2, "east", Rank.SOMEONE, false, "your owner")));
 
         assertEquals("<nearby radius=\"16\">\n"
                 + "zombie@3f9a1c 20/20 HP, 5 blocks north, targeting you\n"
                 + "player@ab12cd (Steve), on you\n"
+                + "wolf@0b0b0b (Buddy) 8/8 HP, 2 blocks east, owned by your owner\n"
                 + "</nearby>", nearby.xml());
     }
 

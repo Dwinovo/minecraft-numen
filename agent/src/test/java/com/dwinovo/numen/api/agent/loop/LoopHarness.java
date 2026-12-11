@@ -26,8 +26,41 @@ public abstract class LoopHarness {
 
     protected static final long T0 = 1_000_000L;
 
-    protected final ConvoState transcript = new ConvoState();
-    protected final EventQueue inbox = new EventQueue(EventQueue.Journal.NONE);
+    /** 账上记下的状态与提醒({@code attachment}),按先后:类型加字段。 */
+    protected final List<com.google.gson.JsonObject> attached = new ArrayList<>();
+    protected final ConvoState transcript = new ConvoState(new ConvoState.Journal() {
+        @Override
+        public void append(ConvoState.Msg msg) { }
+
+        @Override
+        public void attach(String type, com.google.gson.JsonObject fields) {
+            com.google.gson.JsonObject row = fields.deepCopy();
+            row.addProperty("type", type);
+            attached.add(row);
+        }
+
+        @Override
+        public void compacted(String summary, int keptTail, com.google.gson.JsonObject meta) { }
+
+        @Override
+        public void cleared() { }
+
+        @Override
+        public void begin(List<Long> consumed) {
+            consumedSeqs.addAll(consumed);
+        }
+
+        @Override
+        public void end() { }
+
+        @Override
+        public void consumed(List<Long> seqs) {
+            consumedSeqs.addAll(seqs);
+        }
+    });
+    /** 账上记下的、随写进记录的行或单独离开了队列的条目的编号,按先后。 */
+    protected final List<Long> consumedSeqs = new ArrayList<>();
+    protected final EventQueue inbox = new EventQueue();
     protected final FakeModel model = new FakeModel();
     protected final FakeTools tools = new FakeTools();
     protected final FakeMemory memory = new FakeMemory();
@@ -38,6 +71,7 @@ public abstract class LoopHarness {
     @BeforeEach
     protected void setUpLoop() {
         loop = new AgentLoop("test", model, tools, transcript, inbox, memory, host);
+        host.arrival = loop::arrived;
         loop.subscribe(events::add);
     }
 
@@ -81,6 +115,11 @@ public abstract class LoopHarness {
         /** 非空时每次调用当场就用这句话答完,回调同步回到内核里——模拟回得比调用栈退得还快的端口。 */
         public String replyAtOnce;
         public final List<Call> calls = new ArrayList<>();
+        /** 最近一次带坐标的请求:哪一次 run、这次 run 的第几轮。 */
+        public long lastRunId = -1;
+        public int lastTurnNo = -1;
+        /** 每一次带坐标的请求的 {@code n},按发生顺序。 */
+        public final List<Integer> turnNos = new ArrayList<>();
 
         @Override
         public Cause unavailable() {
@@ -88,7 +127,10 @@ public abstract class LoopHarness {
         }
 
         @Override
-        public ModelRequest turnRequest() {
+        public ModelRequest turnRequest(long runId, int n) {
+            lastRunId = runId;
+            lastTurnNo = n;
+            turnNos.add(n);
             turnRequests++;
             return new ModelRequest(transcript.snapshot(), List.of(), "system");
         }
@@ -231,6 +273,14 @@ public abstract class LoopHarness {
         public boolean away;
         public String preamble = "";
         public boolean bodyTask;
+        /** 交去存的条目回来的地方:像服务端那样盖上编号,当场回到循环。 */
+        public java.util.function.Consumer<List<EventQueue.Entry>> arrival = entries -> { };
+        private long seqs;
+
+        @Override
+        public void send(List<EventQueue.Entry> entries) {
+            arrival.accept(entries.stream().map(e -> e.withSeq(++seqs)).toList());
+        }
 
         @Override
         public long now() {
@@ -269,27 +319,27 @@ public abstract class LoopHarness {
 
         @Override
         public LoopStatus.Doing activity() {
-            return bodyTask ? new LoopStatus.Doing("numen.activity.dig", List.of("64")) : null;
+            return bodyTask ? new LoopStatus.Doing("numen_minecraft.activity.dig", List.of("64")) : null;
         }
     }
 
     // ---- 输入与读事件的小工具 ----
 
     protected void ownerSays(String words) {
-        loop.push(List.of(new EventQueue.Entry(EventTypes.QUERY, EventQueue.query(words, 0L), 0, false)));
+        loop.produce(List.of(new EventQueue.Entry(EventTypes.QUERY, EventQueue.query(words, 0L, "player@000001 (Owner)"), 0, false)));
     }
 
     protected void worldEvent(String text, boolean urgent) {
-        loop.push(List.of(new EventQueue.Entry(EventTypes.TASK_FINISHED, "<event>" + text + "</event>", 0, urgent)));
+        loop.produce(List.of(new EventQueue.Entry(EventTypes.TASK_FINISHED, "<event>" + text + "</event>", 0, urgent)));
     }
 
     /** 群聊里旁听到别人说的一句(捎带投递)。发送方标急也没用——测试照标,钉住这一点。 */
     protected void overhears(String text) {
-        loop.push(List.of(new EventQueue.Entry(EventTypes.TALK, "<event kind=\"talk\">" + text + "</event>", 0, true)));
+        loop.produce(List.of(new EventQueue.Entry(EventTypes.TALK, "<event kind=\"talk\">" + text + "</event>", 0, true)));
     }
 
     protected void goalContinues(String text) {
-        loop.push(List.of(new EventQueue.Entry(EventTypes.GOAL, "<goal-progress>" + text + "</goal-progress>", 0, false)));
+        loop.produce(List.of(new EventQueue.Entry(EventTypes.GOAL, "<goal-progress>" + text + "</goal-progress>", 0, false)));
     }
 
     protected void control(String type) {
@@ -297,7 +347,7 @@ public abstract class LoopHarness {
     }
 
     protected void control(String type, String text) {
-        loop.push(List.of(new EventQueue.Entry(type, text, 0, false)));
+        loop.produce(List.of(new EventQueue.Entry(type, text, 0, false)));
     }
 
     protected <E extends LoopEvent> List<E> eventsOf(Class<E> type) {

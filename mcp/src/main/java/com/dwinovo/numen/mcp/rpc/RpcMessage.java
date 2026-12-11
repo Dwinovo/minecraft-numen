@@ -82,7 +82,7 @@ public sealed interface RpcMessage {
         return o;
     }
 
-    /** 写成一行 JSON 文本(不含换行,stdio 与 SSE 的 data 都要求如此)。 */
+    /** 写成一行 JSON 文本(不含换行:SSE 里一条消息写成一行 data)。 */
     default String encode() {
         return toJson().toString();
     }

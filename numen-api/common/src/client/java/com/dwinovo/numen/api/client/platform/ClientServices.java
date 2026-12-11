@@ -1,6 +1,8 @@
 package com.dwinovo.numen.api.client.platform;
 
 import com.dwinovo.numen.api.platform.Services;
+import com.dwinovo.numen.api.platform.services.IBlockEntityUpdateTag;
+import com.dwinovo.numen.api.platform.services.IBlockMeshing;
 import com.dwinovo.numen.api.platform.services.ISttSettings;
 import com.dwinovo.numen.api.platform.services.IVoiceSoundFactory;
 
@@ -17,6 +19,12 @@ public final class ClientServices {
 
     /** 语音输入的设置:这台电脑的,服务端没有(与服务端配置 INumenConfig 分开)。 */
     public static final ISttSettings STT = Services.load(ISttSettings.class);
+
+    /** 方块实体随区块来的更新数据怎样读进去(两侧的客户端读法不同,见 {@link IBlockEntityUpdateTag})。 */
+    public static final IBlockEntityUpdateTag BLOCK_ENTITY_UPDATE_TAG = Services.load(IBlockEntityUpdateTag.class);
+
+    /** 一格方块的模型怎样写进区块层(两侧的区块编译不同,见 {@link IBlockMeshing})。 */
+    public static final IBlockMeshing BLOCK_MESHING = Services.load(IBlockMeshing.class);
 
     private ClientServices() {}
 }

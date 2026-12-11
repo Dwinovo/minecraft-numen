@@ -24,16 +24,28 @@ public final class Nb {
     }
 
     public static void text(GuiGraphics g, Font font, String s, int x, int y, int color) {
-        g.drawString(font, colored(s, color), x, y, -1, false);
+        int base = base(color);
+        if (!com.dwinovo.numen.api.client.ui.mc.UiAlpha.textVisible(base)) return;
+        g.drawString(font, colored(s, color), x, y, base, false);
+    }
+
+    /** 字的基色:只管不透明度(颜色在样式里);给的颜色没写 alpha 当不透明,再乘上整块淡入淡出的系数。 */
+    private static int base(int color) {
+        int a = color >>> 24 == 0 ? 0xFF000000 : color & 0xFF000000;
+        return com.dwinovo.numen.api.client.ui.mc.UiAlpha.apply(a | 0xFFFFFF);
     }
 
     public static void text(GuiGraphics g, Font font, Component c, int x, int y, int color) {
-        g.drawString(font, c.copy().withStyle(st -> st.withColor(TextColor.fromRgb(color & 0xFFFFFF))), x, y, -1, false);
+        int base = base(color);
+        if (!com.dwinovo.numen.api.client.ui.mc.UiAlpha.textVisible(base)) return;
+        g.drawString(font, c.copy().withStyle(st -> st.withColor(TextColor.fromRgb(color & 0xFFFFFF))), x, y, base, false);
     }
 
     /** Shadowless split-line draw — the colour must already be baked into the sequence's Style. */
     public static void text(GuiGraphics g, Font font, FormattedCharSequence seq, int x, int y) {
-        g.drawString(font, seq, x, y, -1, false);
+        int base = com.dwinovo.numen.api.client.ui.mc.UiAlpha.apply(0xFFFFFFFF);
+        if (!com.dwinovo.numen.api.client.ui.mc.UiAlpha.textVisible(base)) return;
+        g.drawString(font, seq, x, y, base, false);
     }
 
     /** 截短到 {@code maxW} 像素放得下,截了就补一个省略号;就是 {@link com.dwinovo.numen.api.client.ui.TextClip},量宽用 MC 字体。 */

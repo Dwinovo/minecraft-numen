@@ -68,12 +68,12 @@ public final class ServerCall {
         return callId;
     }
 
-    /** 调的函数的全名:{@code numen.work.dig};派下的活、回执都这样叫它。 */
+    /** 调的函数的全名:{@code plugin.work.dig};派下的活、回执都这样叫它。 */
     public String fn() {
         return function.fullName();
     }
 
-    /** 这次调用写成的那一行 Lua:征询里点名这件事、重启后再跑都是它。 */
+    /** 这次调用写成的那一行 Lua:征询里点名这件事用的就是它。 */
     public String lua() {
         return Call.of(function, args);
     }
@@ -95,14 +95,14 @@ public final class ServerCall {
     }
 
     /**
-     * 问主人一件不是世界动作的事(她改自己的规则,见 {@link ConsentItem#ruleEdit}):和 {@link #authorize} 问出来的一样挂着这次调用等
+     * 问主人一件不是世界动作的事(她放宽自己的权限设置,见 {@link ConsentItem#settingsEdit}):和 {@link #authorize} 问出来的一样挂着这次调用等
      * 答复(不占任务槽),答应了有值,拒绝、超时、被叫停如实失败。
      */
     public Pending<Void> consent(ConsentItem item) {
         return Consents.of(her).await(lua(), List.of(item));
     }
 
-    /** 没做这件事的失败:{@code what} 是要做的事,理由是规则、模式或主人的原话。 */
+    /** 没做这件事的失败:{@code what} 是要做的事,理由是回答者、档位或主人的原话。 */
     static ApiError refused(String what, String why) {
         return new ApiError(ErrorKind.DENIED, "did not run " + what + ": " + why, null);
     }
@@ -121,10 +121,10 @@ public final class ServerCall {
         return e;
     }
 
-    /** 点名的实体此刻不在这一层世界里:当场失败,说它可能怎么了,下一步是重新看一眼附近。 */
+    /** 点名的实体此刻不在这一层世界里:当场失败,说它可能怎么了,下一步是重新看一眼附近(插件的函数,引擎不点名)。 */
     static ApiError notNear(EntityRef ref) {
         return new ApiError(ErrorKind.NOT_FOUND, ref + " is not near you — it died, left, or is in an unloaded "
-                + "chunk or another dimension", Call.of("numen.scan.entities"));
+                + "chunk or another dimension; look at what is near you again", null);
     }
 
     /**
@@ -136,8 +136,7 @@ public final class ServerCall {
             throw new ApiError(ErrorKind.OUT_OF_REACH, target.getName().getString() + " is "
                     + String.format(java.util.Locale.ROOT, "%.1f", her.distanceTo(target))
                     + " blocks away — out of reach from where you stand; walk to it first, then call this again",
-                    Call.of("numen.move.walk", target.blockPosition(), 2),
-                    Map.of("pos", target.blockPosition()));
+                    null, Map.of("pos", target.blockPosition()));
         }
     }
 

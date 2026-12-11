@@ -37,7 +37,7 @@ class ChatRequestTest {
     }
 
     private static ModelSpec noTemperature(ModelSpec m) {
-        return new ModelSpec(m.id(), m.thinking(), false);
+        return new ModelSpec(m.id(), m.thinking(), false, false);
     }
 
     private static ChatCompat compat(ThinkingFormat f, MaxTokensField m) {
@@ -119,7 +119,7 @@ class ChatRequestTest {
                 Wire.reasoning("gpt-5", EFFORT_FOUR), new RequestOptions(null, 0, ThinkingLevel.MAX)));
         // 目录里查不到的型号:只有自动
         JsonObject unknown = build(compat(ThinkingFormat.OPENAI, MaxTokensField.MAX_TOKENS),
-                new ModelSpec("gpt-5", Wire.PLAIN.thinking(), true), new RequestOptions(null, 0, ThinkingLevel.HIGH));
+                new ModelSpec("gpt-5", Wire.PLAIN.thinking(), true, false), new RequestOptions(null, 0, ThinkingLevel.HIGH));
         assertEquals(expected, unknown);
     }
 
@@ -127,7 +127,7 @@ class ChatRequestTest {
     void streamUsageOffAndPlayersTemperature() {
         assertEquals(golden("no-stream-usage"), build(
                 new ChatCompat(ThinkingFormat.OPENAI, MaxTokensField.MAX_TOKENS, false, false, false),
-                new ModelSpec("local-model", Wire.PLAIN.thinking(), true),
+                new ModelSpec("local-model", Wire.PLAIN.thinking(), true, false),
                 new RequestOptions(1.3, 0, ThinkingLevel.AUTO)));
     }
 }

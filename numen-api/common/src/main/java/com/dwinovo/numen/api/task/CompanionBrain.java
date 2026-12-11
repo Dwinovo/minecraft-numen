@@ -1,6 +1,7 @@
 package com.dwinovo.numen.api.task;
 
 import com.dwinovo.numen.api.entity.NumenPlayer;
+import com.dwinovo.numen.api.task.chain.GlancePose;
 
 import java.util.ArrayDeque;
 import java.util.Deque;
@@ -41,16 +42,12 @@ final class CompanionBrain {
     final Preparing preparing = new Preparing();
 
     private final List<Task> reflexes;
-    /** 空闲姿态:没别的事做时才轮到,连身体都不算真正占用。视线一面、跳一面,同时成立时都做。 */
+    /** 空闲姿态:没别的事做时才轮到,连身体都不算真正占用;和别的层一样,按这个顺序第一个能做的拿身体。 */
     private final List<Task> idlePoses;
+    /** 看一眼:要了场景时开始({@link #glance}),要排在说话看人之前。 */
+    private final GlancePose glance = new GlancePose();
     /** 水里的漂浮:不是哪一层的出价,是身体的基本面,每刻在谁拿身体之后补一手,见 {@link FloatChain}。 */
     private final com.dwinovo.numen.api.task.chain.FloatChain floating = new com.dwinovo.numen.api.task.chain.FloatChain();
-
-    /**
-     * 重启前留下、还没接回来的那件活:身体进世界那一刻从落盘记录接手,第一次 tick 时取走重放;那之前派下新活
-     * 就被新活顶替。null = 没有,或者已经取走。见 {@link TaskPersistence}。
-     */
-    private TaskPersistence.LeftOver leftOver;
 
     /** 这个大脑伺候的那具身体。首次 tick 时认下，以后不换。 */
     private NumenPlayer body;
@@ -72,7 +69,12 @@ final class CompanionBrain {
         this.reflexes = List.copyOf(BrainChains.build());
         // 说话时看着主人排在当前任务<b>之下</b>——她挖着矿跟你说话不回头,
         // 这是旧调度里就有的关系(它的出价本来就低于 LLM 基准价),不是新决定。
-        this.idlePoses = List.of(new com.dwinovo.numen.api.task.chain.SpeakingLookChain());
+        this.idlePoses = List.of(glance, new com.dwinovo.numen.api.task.chain.SpeakingLookChain());
+    }
+
+    /** 她要了一份场景:{@code at} 是要看的点,{@code null} 是看自己四周。轮得到空闲姿态才会看,见 {@link GlancePose}。 */
+    void glance(NumenPlayer companion, net.minecraft.world.phys.Vec3 at) {
+        glance.begin(companion, at);
     }
 
     /**
@@ -105,27 +107,8 @@ final class CompanionBrain {
         return body == null || body.isRemoved();
     }
 
-    /** 身体进世界那一刻:接手重启前留下的那件活。 */
-    void inherit(TaskPersistence.LeftOver left) {
-        leftOver = left;
-    }
-
-    /** 取走重启前留下的那件活(只有一次);没有就是 null。 */
-    TaskPersistence.LeftOver takeLeftOver() {
-        TaskPersistence.LeftOver left = leftOver;
-        leftOver = null;
-        return left;
-    }
-
-    /**
-     * 往当前任务槽派一件新活({@code runner} 是跑它的任务,准备过的就是准备它的那一个)——派活只有这一个入口。重启前留下、
-     * 还没接回来的那件由它顶替,和槽里原有的活被换掉一样告诉她。
-     */
+    /** 往当前任务槽派一件新活({@code runner} 是跑它的任务,准备过的就是准备它的那一个)——派活只有这一个入口。 */
     void assign(NumenPlayer companion, TaskRecord<?> record, Task runner) {
-        TaskPersistence.LeftOver superseded = takeLeftOver();
-        if (superseded != null) {
-            TaskPersistence.superseded(companion, superseded);
-        }
         current.put(companion, record, runner);
     }
 
@@ -142,6 +125,10 @@ final class CompanionBrain {
             letGo(companion);
         }
         holder = winner;
+        // 看一眼没拿到身体(这一刻就没轮到,或做到一半被顶掉)就不做了,头已经归拿到身体的那件事
+        if (winner != glance) {
+            glance.cancel();
+        }
 
         // 没轮到的槽这一刻不烧预算——身体被别人占着不是它的错。
         if (winner != syncProxy) {
@@ -166,16 +153,11 @@ final class CompanionBrain {
         // 卡到那一个结果送出——不能等这个槽下次赢了才结算。
         sync.settleIfTerminal(companion);
         current.settleIfTerminal(companion);
-        // 手上的活干完了就把记录抹掉,免得重启后凭空捡回一件早就完成的活。
-        if (current.isEmpty() && !wasIdle) {
-            TaskPersistence.forget(companion);
-        }
         if (current.isEmpty() && sync.isEmpty()) {
             // 她闲下来了:被任务按住的本能一律解除。按住是临时的,不该指望谁去显式还
             // —— 任务可能被抢占、被换掉、身体可能没了,那些路径上没人有机会解锁。
             companion.resumeAllReflexes();
         }
-        wasIdle = current.isEmpty();
         // 顺序有意义,别调回来:先让状态归位,再宣布结果。
         //
         // task_finished 一到客户端就<b>同步</b>开一轮(急件),而组装请求那一刻会读
@@ -193,8 +175,8 @@ final class CompanionBrain {
      * 把「她现在在做什么」推给主人——<b>槽变了才推</b>。
      *
      * <p>叫在每个改动槽的地方(这里、死亡丢弃、离场结算),因为槽的转换只发生在本类里,
-     * 所以这就是那件事的唯一出口:派发、重放、被顶替、干完、死亡清空,客户端看到的是
-     * 同一条消息。客户端不推断,只照抄——它看不见重放起来的活。
+     * 所以这就是那件事的唯一出口:派发、被顶替、干完、死亡清空,客户端看到的是
+     * 同一条消息。客户端不推断,只照抄。
      */
     private void syncCurrentTask(NumenPlayer companion) {
         TaskRecord<?> rec = current.record();
@@ -220,12 +202,9 @@ final class CompanionBrain {
             msg = new com.dwinovo.numen.api.agent.request.TaskReport(id, rec.getToolName(), desc, rec.activity(),
                     rec.getDeadlineGameTime() >= TaskRecord.NO_DEADLINE, elapsedMs);
         }
-        // 她的大脑直接收这一份(主人在不在线都要,她下一轮读 <current_task>)
-        com.dwinovo.numen.api.brain.CompanionLoops.get(companion.getUUID()).ifPresent(brain -> brain.onCurrentTask(msg));
+        // 她的样子里手上那件活照这一份写:座位上的每份结局与 state/get 都读它,她下一轮读到 <current_task>
+        com.dwinovo.numen.api.seat.ServerSeats.task(companion.getUUID(), msg);
     }
-
-    /** 上一刻当前任务槽是不是空的——用来只在"刚变空"那一刻清记录,不必每刻写盘。 */
-    private boolean wasIdle = true;
 
     /** 死亡:丢掉在跑的任务与在准备的调用。 */
     void dropActiveNoResult(NumenPlayer companion) {
@@ -234,12 +213,6 @@ final class CompanionBrain {
         sync.dropNoResult(companion);
         current.dropNoResult(companion);
         holder = null;
-        // 死亡把这件活的前提一并带走了:工具和材料掉在尸体旁,位置从矿洞变成了主人身边。
-        // 所以登记也得抹掉 —— 不抹的话复活后的新大脑会照着旧登记重放一遍
-        // (TaskPersistence 是给"身体没了但意图还在"写的:重启、休眠、换肤重建),
-        // 于是她空着手回去接着挖,而模型刚收到的是 task_finished(interrupted)。
-        // 要不要接着干由她自己看了事件再决定,不由代码替她决定。
-        TaskPersistence.forget(companion);
         syncCurrentTask(companion);
     }
 
@@ -249,7 +222,7 @@ final class CompanionBrain {
         sync.finalizeInline(companion);
         current.finalizeInline(companion);
         holder = null;
-        // 这具身体的这一段到头了:按着的键、按住的本能都不带进下一段(Paper 上重生沿用同一个对象,不会像新对象那样天然是干净的)
+        // 这具身体的这一段到头了:按着的键、按住的本能都不带进下一段
         letGo(companion);
         companion.resumeAllReflexes();
         // 同 tick():状态先归位再宣布结果 —— 结果一到就同步开轮,那一刻会读 <current_task>。

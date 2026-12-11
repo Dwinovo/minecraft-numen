@@ -12,7 +12,6 @@ import com.dwinovo.numen.api.agent.provider.StreamAccumulator;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 
-import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
@@ -139,6 +138,8 @@ public final class NumenLlmClient {
      * @param messages       conversation history as recorded (Halts, dangling tool calls and
      *                       adjacent user messages included); {@link ProtocolView#forWire}
      *                       makes it provider-valid, then the provider translates it to wire
+     * @param pictures       where the bytes of the pictures that tool results in {@code messages} refer to are
+     *                       fetched from; {@link Pictures#NONE} for requests whose history has none
      * @param tools          tool list (provider serialises to wire shape;
      *                       empty = no tools field, e.g. for summarization calls)
      * @param systemPrompt   prepended automatically — pass empty / null to skip
@@ -153,6 +154,7 @@ public final class NumenLlmClient {
      *                       spans and all). May be null.
      */
     public CompletableFuture<ChatResult> chatStreaming(List<ConvoState.Msg> messages,
+                                                       Pictures pictures,
                                                        Collection<? extends IToolSpec> tools,
                                                        String systemPrompt,
                                                        String sessionId,
@@ -160,18 +162,10 @@ public final class NumenLlmClient {
                                                        Consumer<Delta> onDelta) {
         // -- 1. Build wire-format messages and tool list via provider. The recorded history goes
         //        through ProtocolView first — this is the only place a history becomes a request,
-        //        so tool-call pairing, cut-off turns and adjacent user messages are settled here once.
+        //        so tool-call pairing, cut-off turns and adjacent user messages are settled here once;
+        //        WireHistory then turns it into wire messages (tool results with their pictures).
         List<ConvoState.Msg> sendable = ProtocolView.forWire(messages);
-        List<JsonObject> wire = new ArrayList<>(sendable.size());
-        for (ConvoState.Msg m : sendable) {
-            switch (m) {
-                case ConvoState.Msg.User u -> wire.add(provider.buildUserMessage(u.content()));
-                case ConvoState.Msg.Assistant a -> wire.addAll(endpoint.assistantWireItems(a.turn()));
-                case ConvoState.Msg.Tool t -> wire.add(provider.buildToolResultMessage(t.toolCallId(), t.content()));
-                case ConvoState.Msg.Halt h -> throw new IllegalStateException(
-                        "ProtocolView.forWire never emits Halt: " + h.reason());
-            }
-        }
+        List<JsonObject> wire = WireHistory.of(sendable, provider, endpoint, pictures);
         JsonArray toolList = provider.buildToolList(tools);
         // 输出上限按这次请求剩下的窗口定(普通一轮与整理的摘要都这样,见 LlmEndpoint#optionsFor)
         int inputTokens = CompactSplit.estimateTokens(sendable, endpoint) + CompactSplit.estimateText(systemPrompt)

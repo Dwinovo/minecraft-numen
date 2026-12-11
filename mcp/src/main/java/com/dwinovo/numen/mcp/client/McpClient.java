@@ -68,11 +68,6 @@ public final class McpClient implements AutoCloseable {
         public void lost(JsonPrimitive requestId, IOException why) {
             peer.fail(requestId, why);
         }
-
-        @Override
-        public void closed(IOException why) {
-            peer.failPending(why);
-        }
     };
     private volatile InitializeResult server;
     private volatile boolean closed;
@@ -175,7 +170,7 @@ public final class McpClient implements AutoCloseable {
         return peer.pending();
     }
 
-    /** 关掉:还在等的请求失败,传输关掉(HTTP 结束会话,stdio 收掉子进程)。 */
+    /** 关掉:还在等的请求失败,传输关掉(结束会话)。 */
     @Override
     public void close() {
         synchronized (this) {
