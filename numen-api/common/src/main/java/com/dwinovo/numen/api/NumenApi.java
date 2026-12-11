@@ -85,12 +85,40 @@ public interface NumenApi {
     void api(String group, String summary, java.util.List<com.dwinovo.numen.api.sdk.ApiFunction> functions);
 
     /**
+     * 登记你的名字空间的说明(Markdown):你的插件是干什么的、几组函数怎么配合、一两个例子。她的上下文里只有一行名字空间,要用时
+     * 经 {@code ApiSearch} 读它;函数各自的签名与说明由 {@link #api} 的登记生成,这里写的是它们之外的:什么时候用这个插件、用法的顺序、
+     * 不看函数说明就看不出来的关系。不强制写,不写她只能从函数说明里拼。在门里登记,插件撤回时一起撤。
+     *
+     * @throws IllegalArgumentException 说明是空的,或这个名字空间已经有一份
+     */
+    void guide(String markdown);
+
+    /**
      * 登记一种活的执行器:你的函数返回 {@code Job.of(记录)} 派下的活({@link com.dwinovo.numen.api.task.TaskRecord} 的某个具体类),
      * 由 {@code runner} 在她的身体上按刻执行。在门里登记,所以插件撤回时它一起撤掉(门外直接调
      * {@link com.dwinovo.numen.api.task.TaskFactory#register} 撤不回,那样的插件得声明卸下要重启)。
      */
     <R extends com.dwinovo.numen.api.task.TaskRecord<?>> void taskRunner(Class<R> record,
             com.dwinovo.numen.api.task.TaskFactory.Runner<R> runner);
+
+    /**
+     * 回答一个问题:登记一个回答者。问题是出题一方放在常量里的 {@link Question}(Numen API 自己出的列在 {@link Questions}),它要用的时候把
+     * 登记着的回答者问一圈。原版的回答由 Numen 从这同一个方法登记;你的模组懂的那一部分——你的机器是什么、在干什么——登记在这里,
+     * 不用改 Numen。
+     *
+     * <pre>{@code
+     * numen.answer(Questions.BLOCK, "smelter", new MySmelterDescriber());   // 她看到的是 details.smelter
+     * }</pre>
+     *
+     * <p>你也可以自己出题:在自己的类里放一个 {@code Question.of("mymod:…")} 常量,别的插件拿它登记回答者,你用
+     * {@link Question#answerers()} 问。在门里登记,插件撤回时一起撤。回答者在哪一侧被问由出题的一方说(Numen API 出的题都在服务端问);
+     * 登记两侧都跑,在 {@code NumenPlugins.register} 的块里直接调。
+     *
+     * @param name 这个回答者的名字,一个问题里不重名:它说的话归在这个名字下,出错时日志点的也是它。小写字母开头,小写字母、
+     *             数字、下划线
+     * @throws IllegalArgumentException 名字在脚本里写不出来,或这个问题已经有一个同名的回答者
+     */
+    <T> void answer(Question<T> question, String name, T answerer);
 
     /**
      * 登记一种远程武器的提供者:攻击任务打远处的东西时问它"这件认不认得、此刻能不能射、弹道什么样、怎么起一发"
@@ -111,9 +139,10 @@ public interface NumenApi {
      * ({@code skills/<命名空间>/<技能>/SKILL.md})、Lua 模块({@code modules/<命名空间>/<组名>.lua})、人设
      * ({@code persona/<命名空间>/<名字>.md})、模型档案({@code provider/…})、MCP 工具({@code mcp/…})。命名空间写你自己的 id。
      *
-     * <p>服务器起来时 Numen API 把它同步进 {@code config/numen/server/},此后读的只有那个目录:管理员改过的不会被你下一版覆盖
-     * (新版写在旁边的 {@code .new} 并提示),管理员删掉的不会被放回,你的模组卸载了没改过的跟着删。玩家看到的是"内置"与"我的"
-     * 两组,同名时我的优先;她改内置模块是复制到主人的"我的"再改,不碰服务器目录。
+     * <p>Lua 模块在服务端,从这个目录直接读。别的(技能、人设、模型档案、声线、MCP 工具)在主人的客户端起来时同步进他电脑上的库
+     * ({@code config/numen/client/library/}),此后读的只有那个目录:主人改过的不会被你下一版覆盖(新版写在旁边的 {@code .new} 并提示),
+     * 主人删掉的不会被放回,你的模组卸载了没改过的跟着删。目标模组只在客户端的联动({@code NumenPlugins.registerForClientMod}),
+     * 主人的客户端没装那个模组,你带的内容就不同步进他的库。技能同步进库之后,挂在哪只同伴身上由主人定(新同伴挂着库里的全部)。
      *
      * <p>模块的说明、写法与登记那一刻拦什么:模块返回一张函数表({@code local M = {} … function M.harvest(field) … end … return M}),
      * 她的程序以模块名直接用({@code mymod.farm.harvest("wheat")},第一次用到才装);和你的组同名的模块给那一组加函数。登记那一刻只拦
@@ -123,35 +152,8 @@ public interface NumenApi {
      * @param root 你 jar 里的 {@code numen/} 目录
      * @throws IllegalArgumentException 同一个文件另一个来源也带了、模块名不合规矩或撞名、模块正文读不通
      */
+    // TODO 技能改从 Numen 官网下载时,再定插件 jar 里还带不带技能(skills/)
     void bundleContent(Path root);
-
-    /**
-     * 登记一个<b>知识来源</b>:{@code numen.inv.recipes}(怎么做)、{@code numen.inv.uses}(能拿来做什么)、{@code numen.inv.info}
-     * (物品说明)各是一个动词,动词把各来源的结果合在一起交给模型,每条注明出自哪个来源。原版的配方表是第一个来源;
-     * 装了 JEI 的主人的客户端、整合包写的说明是另外的来源。
-     *
-     * <p>来源是一个隐藏的函数(不进模型的 API 索引):{@code function} 里恰有一个 {@code @Fn} 静态方法,收一个物品,交回
-     * {@link com.dwinovo.numen.api.knowledge.KnowledgeKind#returns} 那种页。它在哪一端执行由函数自己的描述说:在主人客户端上的({@code ClientCall})经现有的客户端调用通道问,
-     * 主人不在线、没装对应的模组、超时,动词的结果里都会明写这个来源缺了、为什么、缺的是哪一类信息({@code provides})。
-     * 读不到的字段({@code notProvided}:概率、耗时、热量、能量……)如实声明,来源不猜、不从提示文字里抠。
-     *
-     * <p>一个名字空间每种动词至多一个来源。两侧都登记,在 {@code NumenPlugins.register} 的块里直接调,别放进 {@link #onClient}。
-     *
-     * @param kind        来源服务哪个动词
-     * @param provides    这个来源多给的是哪一类信息(一句话,来源缺席时拿它对模型说缺了什么)
-     * @param notProvided 它读不到的字段
-     * @param function    恰有一个 {@code @Fn} 的类
-     * @throws IllegalArgumentException 这个名字空间这种来源已经有了,或函数写得不对
-     */
-    void knowledgeSource(com.dwinovo.numen.api.knowledge.KnowledgeKind kind, String provides,
-                         java.util.List<String> notProvided, Class<?> function);
-
-    /**
-     * 登记一个知识来源,函数的描述用代码写({@link com.dwinovo.numen.api.sdk.ApiFunction#builder}),不读 Java 类:脚本里写的插件走这条。
-     * 其余同 {@link #knowledgeSource(com.dwinovo.numen.api.knowledge.KnowledgeKind, String, java.util.List, Class)}。
-     */
-    void knowledgeSource(com.dwinovo.numen.api.knowledge.KnowledgeKind kind, String provides,
-                         java.util.List<String> notProvided, com.dwinovo.numen.api.sdk.ApiFunction function);
 
     /**
      * 服务端:往 {@code /numen} 下挂一格给<b>玩家</b>用的指令(如 {@code /numen mynav debug})。
@@ -235,7 +237,7 @@ public interface NumenApi {
      * 服务端:她身上发生了一件事,告诉她。
      *
      * <p>和 Numen API 自带的事件走同一个发出口:按类型查表,盖上游戏内时间戳,拼成
-     * {@code <event kind="type" …>text</event>},送进她的收件箱(她的大脑在服务端,主人在不在线都一样,离线只是攒着)。
+     * {@code <event kind="type" …>text</event>},送进服务端的收件箱(主人在不在线都一样,离线只是攒着)。
      *
      * @param type   {@link #registerEventType} 登记过的种类
      * @param attrs  拼进 {@code <event>} 的属性,按迭代顺序;没有就给 null

@@ -14,6 +14,7 @@
 NumenEvents.register(event => {
   // 'mypack' 是这个插件的名字空间:她在程序里调 mypack.<组>.<函数>
   event.plugin('mypack', plugin => {
+    plugin.guide('# mypack\n\nSay hello to people: `mypack.talk.greet` greets one by name.')
     plugin.group('talk', 'Things she can say.', group => {
       group.fn('greet', fn => fn
         .summary('Say hello to someone by name.')
@@ -30,7 +31,7 @@ NumenEvents.register(event => {
 })
 ```
 
-保存后在游戏里 `/reload`:她的函数清单里就有了 `mypack.talk.greet`,模型能照着说明调它。再改脚本、再 `/reload`,旧的函数被撤掉,
+保存后在游戏里 `/reload`:她的名字空间那一行里就有了 `mypack`,模型用 `ApiSearch` 读到它的说明与 `mypack.talk.greet` 的签名,再调它。再改脚本、再 `/reload`,旧的函数被撤掉,
 她调到的是新写的。一个插件声明到一半抛了错,它在插件页里记为失败(原因写在 KubeJS 控制台),别的插件不受影响。
 
 ## 能写什么
@@ -40,12 +41,12 @@ NumenEvents.register(event => {
 | 方法 | 做什么 |
 |---|---|
 | `plugin.group(组名, 一句话, group => { group.fn(…) })` | 登记一组函数 |
+| `plugin.guide(markdown)` | 这个插件的说明:干什么、几组函数怎么配合、例子;她经 `ApiSearch` 读 `select:<名字空间>` 时先看到它(可不写) |
 | `plugin.on(事件, body => …)` | 听同伴身上与大脑的事:`spawn`、`remove`、`death`、`abort`、`hurt`、`run_started`、`run_ended`、`task_finished`(只读;外接大脑驾驶时没有 `run_*`) |
 | `plugin.eventType(类型, 恒为急件)` / `plugin.emit(同伴, 类型, 属性, 文字, 急件)` | 登记一种事件,往她的收件箱发一条 |
 | `plugin.bodyState(body => 文字)` | 每轮从她身上读一段状态,拼进她看到的身体状态 |
 | `plugin.gear({slots(body){…}, kindsOf(body, stack){…}})` | 一个穿戴来源 |
 | `plugin.rangedWeapon(名字, weapon => …)` | 一种远程武器(枪、魔杖),攻击任务像用弓一样用它,见下一节 |
-| `plugin.knowledgeSource(种类, source => …)` | 一个知识来源:物品说明或配方(见下) |
 
 一个函数 `group.fn(名字, fn => …)` 里:`summary`(必填)、`param(名字, 类型, 说明)`、`option(名字, 类型, 说明, 不写时会怎样)`、`rest`、
 `returns(类型)`、`example`、`note`、`run(call => …)`。类型名:`string`、`integer`、`number`、`boolean`、`block`、`item`、`id`、`pos`,
@@ -53,34 +54,28 @@ NumenEvents.register(event => {
 
 ## 把整合包的知识交给她
 
-她问"这个怎么做""能拿来做什么""这个是干嘛的"(`numen.inv.recipes`、`numen.inv.uses`、`numen.inv.info`)时,动词会把游戏的配方表、
-装了 JEI 的主人客户端和**你的脚本**的答复合在一起,每条注明出自哪个来源。脚本里登记一个来源,写法同函数:
+整合包里的知识(物品说明、不在原版配方表里的机器配方……)就是这个插件自己的函数,和别的函数一样用 `plugin.group` 登记,她在插件说明里读到它们:
 
 ```js
 NumenEvents.register(event => {
   event.plugin('mypack', plugin => {
-    // 物品说明:整合包作者写给她的话
-    plugin.knowledgeSource('info', source => source
-      .provides('How the pack wants the item used.')
-      .run(item => item == 'mypack:flux_core'
-        ? ['Feed it to the Flux Press with a redstone signal; it is not a fuel.']
-        : []))
+    plugin.guide('# mypack
 
-    // 配方:不在原版配方表里的,比如脚本定义的机器
-    plugin.knowledgeSource('recipes', source => source
-      .provides('Recipes of the pack's Flux Press, which the recipe list does not hold.')
-      .notProvided('chance', 'energy')
-      .run(item => item == 'minecraft:stick'
-        ? [{category: 'mypack:flux_press', item: 'minecraft:stick', makes: 4, ingredients: ['oak_log'],
-            catalysts: ['mypack:flux_press']}]
-        : []))
+What the pack adds: `mypack.lookup.info(item)` says how the pack wants an item used.')
+    plugin.group('lookup', 'What the pack knows about items.', group => {
+      group.fn('info', fn => fn
+        .summary('How the pack wants the item used.')
+        .param('item', 'item', 'The item.')
+        .returns('string[]')
+        .run(call => call.arg('item') == 'mypack:flux_core'
+          ? ['Feed it to the Flux Press with a redstone signal; it is not a fuel.']
+          : []))
+    })
   })
 })
 ```
 
-`run` 收物品 id,`info` 返回一串说明文字;`recipes`、`uses` 返回一串配方对象,必填 `category`(配方类型或机器的 id)与 `item`(产出),
-可选 `id`、`makes`、`ingredients`、`catalysts`、`categoryName`、`alsoMakes`、`ticks`。`provides`(这个来源多给哪一类信息)必填:来源哪天没答上,
-她据此知道缺了什么。`notProvided` 如实写你给不了的字段,不写不猜。
+游戏自己的配方表她问 `minecraft.inv.recipes`、`minecraft.inv.uses`、`minecraft.inv.info`;模组自己知道的,在那个模组的插件里有自己的函数。
 
 ## 动世界只能经受权的动作
 
@@ -91,7 +86,7 @@ NumenEvents.register(event => {
 ```js
 group.fn('pet', fn => fn
   .summary('Right-click an animal within reach.')
-  .param('animal', 'string', 'Its id, like cow@3f9a1c from numen.scan.entities.')
+  .param('animal', 'string', 'Its id, like cow@3f9a1c from minecraft.scan.entities.')
   .pending()
   .run(call => call.useEntity(call.arg('animal'), (her, animal) => {
     call.report('petted ' + animal.name.string)
@@ -102,7 +97,7 @@ group.fn('pet', fn => fn
 
 模组带来的枪是"远程攻击"这个已有动作上的新名词。两种接法:
 
-- **让攻击任务自己用枪**(`plugin.rangedWeapon`):`numen.fight.attack` 像用弓一样挑枪、走位到枪的环里、瞄准、开枪、连发,没弹药就换别的。
+- **让攻击任务自己用枪**(`plugin.rangedWeapon`):`minecraft.fight.attack` 像用弓一样挑枪、走位到枪的环里、瞄准、开枪、连发,没弹药就换别的。
 - **让模型一次开一枪**(一个受权的函数):模型调 `tacz.gun.fire(目标)`,见后面的第二个例子。
 
 两种都过权限层:该不该打由权限层按 `attack` 裁决,你的脚本只说"怎么射"。
@@ -159,7 +154,7 @@ NumenEvents.register(event => event.plugin('tacz', plugin => {
   plugin.group('gun', 'Guns from Timeless and Classic Guns.', group => {
     group.fn('fire', fn => fn
       .summary('Fire the gun in your hand once at a creature.')
-      .param('target', 'string', 'Its id, like zombie@3f9a1c from numen.scan.entities.')
+      .param('target', 'string', 'Its id, like zombie@3f9a1c from minecraft.scan.entities.')
       .returns('string')
       .pending()
       .example('tacz.gun.fire("zombie@3f9a1c")')

@@ -4,7 +4,7 @@ import com.dwinovo.numen.script.Invocation;
 import com.dwinovo.numen.api.agent.loop.Program;
 
 /**
- * 看着一段程序的每次调用派出去、回来。GameTest 与重启后再跑那一行据此认出每次调用派下的活、它的回执;不看就用 {@link #NONE}。
+ * 看着一段程序的每次调用派出去、回来。GameTest 据此认出每次调用派下的活、它的回执;不看就用 {@link #NONE}。
  * 三个时刻的线程不同:{@code dispatched} 在程序的线程上,{@code sent} 与 {@code replied} 在服务端主线程上。
  */
 public interface CallObserver {

@@ -21,9 +21,15 @@ public class CommonClass {
 
         registerTools();
         registerApi();
+        registerBundledContent(Services.platform().modResource(Constants.MOD_ID, "numen"));
         wireTaskMachine();
         wireRegistrationChanges();
-        com.dwinovo.numen.api.brain.ServerBrains.register();
+        com.dwinovo.numen.api.database.WorldDatabase.register();
+        // 读库那一步排在开库之后:onStarting 的步骤按登记先后跑
+        com.dwinovo.numen.api.entity.CompanionRegistry.register();
+        com.dwinovo.numen.api.permission.PermissionStore.register();
+        com.dwinovo.numen.api.task.Timers.register();
+        com.dwinovo.numen.api.seat.ServerSeats.register();
     }
 
     /**
@@ -37,12 +43,8 @@ public class CommonClass {
         com.dwinovo.numen.api.NumenPlugins.registerHost(numen -> {
             numen.on(com.dwinovo.numen.api.CompanionEvent.DEATH,
                     com.dwinovo.numen.api.task.CompanionTickDispatcher::clearActiveTask);
-            numen.on(com.dwinovo.numen.api.CompanionEvent.SPAWN,
-                    com.dwinovo.numen.api.task.CompanionTickDispatcher::onCompanionSpawned);
             numen.on(com.dwinovo.numen.api.CompanionEvent.REMOVE,
                     com.dwinovo.numen.api.task.CompanionTickDispatcher::onCompanionRemoved);
-            // 管理员查服主的 key 今天每个人用了多少
-            numen.command(com.dwinovo.numen.api.brain.UsageCommand.node());
         });
         // Numen API 自带姿态链的名册文书:提示词总览里的一行。
         com.dwinovo.numen.api.task.reflex.ReflexRegistry.register(
@@ -65,34 +67,44 @@ public class CommonClass {
     }
 
     /**
-     * Numen API 自己登记她的四个工具:跑一段程序(名字随脚本语言)、装技能、记计划、记札记。作用于世界的是程序里的 API 函数,不加工具;只管
-     * 大脑自己的事、不碰世界的才是工具。
+     * Numen API 自己登记她的几个工具:跑一段程序(名字随脚本语言)、装技能、记计划、记札记、查 API、问主人、联系人的三个(列出、读、发)。作用于世界的是程序里的 API 函数,不加工具;只管
+     * 大脑自己的事、不碰世界的才是工具。看图的 {@code Look} 要渲染器,由客户端自己登记({@code ClientPayloadHandlers#install}),这里没有。
      */
     public static void registerTools() {
         ToolRegistry.register(new com.dwinovo.numen.api.agent.tool.ScriptTool());
         ToolRegistry.register(new com.dwinovo.numen.api.agent.tool.SkillTool());
         ToolRegistry.register(new com.dwinovo.numen.api.agent.tool.TodoTool());
         ToolRegistry.register(new com.dwinovo.numen.api.agent.tool.MemoryTool());
+        ToolRegistry.register(new com.dwinovo.numen.api.agent.tool.ApiSearchTool());
+        ToolRegistry.register(new com.dwinovo.numen.api.agent.tool.AskUserQuestionTool());
+        ToolRegistry.register(new com.dwinovo.numen.api.agent.tool.ContactTools.ListContacts());
+        ToolRegistry.register(new com.dwinovo.numen.api.agent.tool.ContactTools.ReadMessages());
+        ToolRegistry.register(new com.dwinovo.numen.api.agent.tool.ContactTools.SendMessage());
         Constants.LOG.info("[numen] registered {} tool(s)", ToolRegistry.size());
     }
 
     /**
-     * Numen API 自己的几组 API 函数,走宿主自己的登记({@code NumenPlugins.registerHost}),和 Numen 与插件登记进同一张表:{@code api}(帮助)、{@code mc}(原版与模组的
-     * 指令)、{@code task}(手上的活与表)、{@code module}(Lua 模块)。它们属于 Numen API:谁登记了函数,谁都指望帮助与这几样在。
+     * 引擎自带的内容(它 jar 里的 {@code numen/} 目录:{@code numen.geometry} 模块,每个位置都有的加减比较与挪动),和插件的自带内容走同一扇门
+     * ({@code NumenApi.bundleContent}),只是登记者是宿主。目录怎么从 jar 里取出来是加载器的事({@code IPlatformHelper#modResource}),
+     * 插件用的是同一个。
+     *
+     * @param root 引擎 jar 里的 {@code numen/} 目录
+     */
+    public static void registerBundledContent(java.nio.file.Path root) {
+        if (root == null) {
+            throw new IllegalStateException("[numen] no bundled numen/ dir found in the engine jar");
+        }
+        com.dwinovo.numen.api.NumenPlugins.registerHost(numen -> numen.bundleContent(root));
+    }
+
+    /**
+     * Numen API 自己的几组 API 函数,走宿主自己的登记({@code NumenPlugins.registerHost}),和 Numen 与插件登记进同一张表:{@code permission}、{@code task}(手上的活与表)。它们属于 Numen API:谁登记了函数,谁都指望这几样在。
      */
     public static void registerApi() {
         com.dwinovo.numen.api.NumenPlugins.registerHost(numen -> {
-            numen.api("api", "The API itself: the typed signatures of a group's or a module's functions, or one "
-                    + "function in full.", com.dwinovo.numen.api.sdk.HelpApi.class);
-            numen.api("mc", "Minecraft and mod commands, as a player types them in chat, with your owner's permission "
-                    + "level.", com.dwinovo.numen.api.mc.McApi.class);
-            numen.api("permission", "The rules that decide what you may do to the world: read them, tighten them "
-                    + "yourself, ask your owner to loosen them.", com.dwinovo.numen.api.permission.PermissionApi.class);
+            numen.api("permission", "What your owner lets you do to the world: read it, tighten it yourself, ask "
+                    + "your owner to loosen it.", com.dwinovo.numen.api.permission.PermissionApi.class);
             numen.api("task", "The background task and your pending timers.", com.dwinovo.numen.api.task.TaskApi.class);
-            numen.api(com.dwinovo.numen.api.script.ModuleApi.GROUP, "Modules — functions written in "
-                    + com.dwinovo.numen.script.ScriptEngine.IN_USE.language() + " that programs use by name, kept "
-                    + "as files (numen/work.lua is numen.work): the built-in ones, your own, "
-                    + "and how the programs that used them went.", com.dwinovo.numen.api.script.ModuleApi.class);
         });
     }
 }

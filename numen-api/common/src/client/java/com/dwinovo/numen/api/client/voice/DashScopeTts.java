@@ -63,12 +63,17 @@ public final class DashScopeTts implements TtsBackend {
     public DashScopeTts(String baseUrl, String apiKey, String model, String voice) {
         this.base = baseUrl == null || baseUrl.isBlank() ? DEFAULT_BASE : baseUrl.strip();
         this.apiKey = apiKey == null ? "" : apiKey.strip();
-        this.model = model == null || model.isBlank() ? DEFAULT_MODEL : model.strip();
+        this.model = modelOf(model);
         String v = voice == null ? "" : voice.strip();
         // 别家后端习惯把音色写成 "模型:音色";这里只要音色本身
         int colon = v.indexOf(':');
         String bare = colon < 0 ? v : v.substring(colon + 1).strip();
         this.voice = bare.isEmpty() ? DEFAULT_VOICE : bare;
+    }
+
+    /** 条目里写的模型实际用的是哪个:空着是 {@value #DEFAULT_MODEL}。 */
+    public static String modelOf(String written) {
+        return written == null || written.isBlank() ? DEFAULT_MODEL : written.strip();
     }
 
     static URI endpoint(String base, String model) {

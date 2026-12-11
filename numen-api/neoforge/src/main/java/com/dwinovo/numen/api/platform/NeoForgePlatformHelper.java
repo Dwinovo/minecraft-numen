@@ -30,11 +30,6 @@ public class NeoForgePlatformHelper implements IPlatformHelper {
     }
 
     @Override
-    public java.util.List<String> modIds() {
-        return ModList.get().getMods().stream().map(net.neoforged.neoforgespi.language.IModInfo::getModId).toList();
-    }
-
-    @Override
     public String modVersion(String modId) {
         return ModList.get().getModContainerById(modId)
                 .map(mod -> mod.getModInfo().getVersion().toString()).orElse(null);

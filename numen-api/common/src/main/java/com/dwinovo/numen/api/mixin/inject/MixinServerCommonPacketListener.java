@@ -1,16 +1,12 @@
 package com.dwinovo.numen.api.mixin.inject;
 
-import com.dwinovo.numen.api.brain.Presence;
 import com.dwinovo.numen.api.entity.Companions;
 import com.dwinovo.numen.api.entity.FakeConnection;
 import com.dwinovo.numen.api.entity.NumenPlayer;
-import com.dwinovo.numen.api.text.ServerLang;
 import net.minecraft.network.Connection;
 import net.minecraft.network.DisconnectionDetails;
 import net.minecraft.network.PacketSendListener;
-import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.Packet;
-import net.minecraft.network.protocol.game.ClientboundSystemChatPacket;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.network.ServerCommonPacketListenerImpl;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
@@ -50,11 +46,6 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  * floor — there is no client), so there is no behavioural regression: vanilla position/chunk/keep-alive
  * packets were already discarded.
  *
- * <h2>没装我们客户端的玩家:系统聊天与动作栏在这里翻好</h2>
- * 同一个出口也是发给真玩家的话的最后一站。装着我们的客户端的玩家照旧收带语言键的消息,由他的客户端翻;没装的(原版客户端)
- * 不认识 {@code numen.*} 的键,所以这里按他客户端报上来的语言把 Numen 的键翻成字再放行({@link ServerLang})。
- * 指令的回话、她的话、征询、动作栏都是系统聊天包,在这一处一并解决,发话的地方不必各自管语言。
- *
  * <h2>外面把她断开 = 她的身体被移除</h2>
  * 假连接把断开吞了({@link FakeConnection#disconnect}),所以服主的 {@code /kick}、别的模组踢人在她身上本来什么也不发生。
  * 这里是断开落到她的假连接上的最窄一处:调 {@link Companions#removedFromOutside},再由我们把身体移出玩家列表
@@ -80,8 +71,10 @@ public abstract class MixinServerCommonPacketListener {
         // 丢之前先给"客户端"看一眼:原版有几处是发完就等对面回话的(传送编号),
         // 回执不来那边就永远悬着;对她说的话(系统聊天与动作栏)也在这里,要交给模型。
         // 这里是玩家连接唯一的下行出口,所以也是唯一该看的地方。
+        // 她正在退出的那一步里发来的(公屏上她自己那句"退出了游戏")不给:真玩家断开之后收不到这一句。
         if ((Object) this instanceof ServerGamePacketListenerImpl game
-                && game.getPlayer() instanceof NumenPlayer companion) {
+                && game.getPlayer() instanceof NumenPlayer companion
+                && !com.dwinovo.numen.api.entity.CompanionFactory.isLeaving(companion)) {
             companion.fakeClient().onOutbound(packet);
         }
         ci.cancel();
@@ -98,22 +91,6 @@ public abstract class MixinServerCommonPacketListener {
                 && game.getPlayer() instanceof NumenPlayer companion) {
             Companions.removedFromOutside(companion, details.reason());
             this.server.getPlayerList().remove(companion);
-        }
-    }
-
-    @Inject(method = "send(Lnet/minecraft/network/protocol/Packet;Lnet/minecraft/network/PacketSendListener;)V",
-            at = @At("HEAD"), cancellable = true)
-    private void numen$translateForClientsWithoutNumen(Packet<?> packet, PacketSendListener listener, CallbackInfo ci) {
-        if (this.connection instanceof FakeConnection || !(packet instanceof ClientboundSystemChatPacket chat)
-                || !((Object) this instanceof ServerGamePacketListenerImpl game)
-                || Presence.hasClient(game.getPlayer().getUUID())) {
-            return;
-        }
-        Component translated = ServerLang.forPlayer(game.getPlayer(), chat.content());
-        if (translated != chat.content()) {
-            // 翻好的包里没有 Numen 的键了,重进这里时原样放行
-            game.send(new ClientboundSystemChatPacket(translated, chat.overlay()), listener);
-            ci.cancel();
         }
     }
 }

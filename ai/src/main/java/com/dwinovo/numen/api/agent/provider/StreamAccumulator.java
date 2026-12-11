@@ -120,5 +120,7 @@ public final class StreamAccumulator {
         public String name;
         /** Concatenated JSON-string fragments of {@code arguments}. */
         public final StringBuilder arguments = new StringBuilder();
+        /** 这个调用上的非标字段,见 {@link LlmToolCall#extras}。 */
+        public final JsonObject extras = new JsonObject();
     }
 }

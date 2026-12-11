@@ -5,6 +5,8 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 
+import java.util.Set;
+
 /**
  * Single tool invocation extracted from an LLM response. Carries enough to
  * round-trip back into the next request (the {@code id} must be echoed
@@ -32,14 +34,30 @@ import com.google.gson.JsonParser;
  *                     echoed in the matching tool result
  * @param name         tool name (matches a registered {@code NumenTool.name()})
  * @param arguments    JSON 对象文本;构造时保证合法
+ * @param extras       这个调用上的非标字段,下一次请求原样带回(Gemini 的思考签名在 {@code extra_content} 里,少了它
+ *                     带工具调用的历史会被 400 拒)。和 {@link AssistantTurn#extras} 一样是产出它的那一家的私货
  */
-public record LlmToolCall(String id, String name, String arguments) {
+public record LlmToolCall(String id, String name, String arguments, JsonObject extras) {
 
     /** 没有参数时的规范写法。 */
     public static final String NO_ARGS = "{}";
 
+    /** OpenAI 的 tool_call 对象里的标准字段({@code index} 只在流式增量里有);其余都是 {@link #extras}。 */
+    private static final Set<String> STANDARD_FIELDS = Set.of("index", "id", "type", "function");
+
     public LlmToolCall {
         arguments = asObjectText(arguments);
+        if (extras == null) extras = new JsonObject();
+    }
+
+    /** 没有非标字段的调用。 */
+    public LlmToolCall(String id, String name, String arguments) {
+        this(id, name, arguments, null);
+    }
+
+    /** 脱掉 {@link #extras}:换了模型之后不能递给别家。 */
+    public LlmToolCall withoutExtras() {
+        return new LlmToolCall(id, name, arguments);
     }
 
     /**
@@ -58,7 +76,7 @@ public record LlmToolCall(String id, String name, String arguments) {
         } catch (RuntimeException notJson) {
             // 落到下面统一处理
         }
-        AiLog.LOG.warn("[numen-llm] 工具参数不是合法 JSON 对象({} 字符),按无参处理", trimmed.length());
+        AiLog.LOG.warn("[numen-llm] tool arguments are not a valid JSON object ({} chars); treated as no arguments", trimmed.length());
         return NO_ARGS;
     }
 
@@ -71,6 +89,9 @@ public record LlmToolCall(String id, String name, String arguments) {
         root.addProperty("id", id);
         root.addProperty("type", "function");
         root.add("function", fn);
+        for (var e : extras.entrySet()) {
+            root.add(e.getKey(), e.getValue());
+        }
         return root;
     }
 
@@ -81,7 +102,18 @@ public record LlmToolCall(String id, String name, String arguments) {
                 ? obj.getAsJsonObject("function") : new JsonObject();
         String name = stringOrEmpty(fn.get("name"));
         String args = stringOrEmpty(fn.get("arguments"));
-        return new LlmToolCall(id, name, args);
+        JsonObject extras = new JsonObject();
+        copyExtras(obj, extras);
+        return new LlmToolCall(id, name, args, extras);
+    }
+
+    /** 把一个 tool_call 对象(或它的一段流式增量)上的非标字段收进 {@code into};同名的后到的算。 */
+    static void copyExtras(JsonObject toolCall, JsonObject into) {
+        for (var e : toolCall.entrySet()) {
+            if (!STANDARD_FIELDS.contains(e.getKey()) && !e.getValue().isJsonNull()) {
+                into.add(e.getKey(), e.getValue().deepCopy());
+            }
+        }
     }
 
     private static String stringOrEmpty(JsonElement el) {
