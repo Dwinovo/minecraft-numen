@@ -234,8 +234,8 @@ public class StationGameTests {
                     Checks.assertTrue(helper, set.get().done(), "the program has not finished");
                     Checks.assertTrue(helper, set.get().ranToTheEnd() && set.get().receipt().contains("haste/1"),
                             "set did not hand back haste on one level: " + set.get().receipt());
-                    Checks.assertTrue(helper, "minecraft:haste".equals(beaconData(helper, beacon).getString("primary_effect")),
-                            "the beacon's primary effect is " + beaconData(helper, beacon).getString("primary_effect"));
+                    Checks.assertTrue(helper, "minecraft:haste".equals(beaconData(helper, beacon).getStringOr("primary_effect", "")),
+                            "the beacon's primary effect is " + beaconData(helper, beacon).getStringOr("primary_effect", ""));
                     Checks.assertTrue(helper, companion.getInventory().countItem(Items.IRON_INGOT) == 1,
                             "she carries " + companion.getInventory().countItem(Items.IRON_INGOT) + " ingots, not 1");
                     Checks.assertTrue(helper, companion.containerMenu == companion.inventoryMenu, "the beacon was left open");
