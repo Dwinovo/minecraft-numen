@@ -27,7 +27,7 @@ import com.dwinovo.numen.api.skin.SkinSigning;
 import net.minecraft.client.gui.components.PlayerFaceRenderer;
 import net.minecraft.client.resources.DefaultPlayerSkin;
 import net.minecraft.client.resources.language.I18n;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -431,10 +431,10 @@ public final class SkinPickerPanel extends ModalCard {
             case Row.Item item -> {
                 SkinChoices.Choice choice = item.choice();
                 paintBase(s, c, index, at, h, hot && choice.usable());
-                ResourceLocation face = choice.usable() ? SkinTextures.faceOf(choice.where() + ":" + choice.name(), choice.png())
+                Identifier face = choice.usable() ? SkinTextures.faceOf(choice.where() + ":" + choice.name(), choice.png())
                         : null;
                 if (face != null) {
-                    PlayerFaceRenderer.draw(s.graphics(), face, tx, at + (h - FACE) / 2, FACE);
+                    PlayerFaceRenderer.draw(s.graphics(), face, tx, at + (h - FACE) / 2, FACE, true, false, -1);
                 }
                 int right = listX + listW - 6;
                 String tag = choice.usable() ? t(SkinProfile.VARIANT_SLIM.equals(choice.variant())

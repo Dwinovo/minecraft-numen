@@ -1,5 +1,6 @@
 package com.dwinovo.numen.plugins.minecraft.gametest;
 
+import com.dwinovo.numen.api.gametest.Checks;
 import com.dwinovo.numen.api.database.WorldDatabase;
 import com.dwinovo.numen.api.db.Database;
 import com.dwinovo.numen.api.home.Homes;
@@ -11,10 +12,11 @@ import com.dwinovo.numen.permission.PermissionBook;
 import com.dwinovo.numen.permission.Settings;
 import com.dwinovo.numen.permission.Tier;
 import com.dwinovo.numen.permission.Verb;
-import net.minecraft.gametest.framework.GameTest;
-import net.minecraft.core.HolderLookup;
+import com.dwinovo.numen.api.gametest.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.util.datafix.DataFixTypes;
+import net.minecraft.world.level.saveddata.SavedDataType;
 import net.minecraft.world.level.saveddata.SavedData;
 
 import java.nio.file.Files;
@@ -44,16 +46,16 @@ public class DatabaseGameTests {
                         .write(tx -> QueueBook.push(tx, companion, "gametest", "hello"))
                         .thenCompose(seq -> database.read(r -> QueueBook.all(r, companion)))))
                 .thenWaitUntil(() -> {
-                    helper.assertTrue(read.get().isDone(), "the write and read have not finished");
+                    Checks.assertTrue(helper, read.get().isDone(), "the write and read have not finished");
                     List<QueueBook.Entry> entries = read.get().join();
-                    helper.assertTrue(entries.equals(List.of(new QueueBook.Entry(1, "gametest", "hello"))),
+                    Checks.assertTrue(helper, entries.equals(List.of(new QueueBook.Entry(1, "gametest", "hello"))),
                             "the entry did not read back: " + entries);
                 })
                 .thenExecute(() -> settled.set(database.settle()))
                 .thenWaitUntil(() -> {
-                    helper.assertTrue(settled.get().isDone(), "settle has not finished");
+                    Checks.assertTrue(helper, settled.get().isDone(), "settle has not finished");
                     settled.get().join();
-                    helper.assertTrue(Files.isRegularFile(Homes.of(server).world().resolve("numen.db")),
+                    Checks.assertTrue(helper, Files.isRegularFile(Homes.of(server).world().resolve("numen.db")),
                             "numen.db is not in the world's Numen directory");
                 })
                 .thenExecute(() -> cleaned.set(database.write(tx -> {
@@ -61,7 +63,7 @@ public class DatabaseGameTests {
                     return null;
                 })))
                 .thenWaitUntil(() -> {
-                    helper.assertTrue(cleaned.get().isDone(), "the clean-up has not finished");
+                    Checks.assertTrue(helper, cleaned.get().isDone(), "the clean-up has not finished");
                     cleaned.get().join();
                 })
                 .thenSucceed();
@@ -85,8 +87,8 @@ public class DatabaseGameTests {
                     read.set(database.read(PermissionBook::readAll));
                 })
                 .thenWaitUntil(() -> {
-                    helper.assertTrue(read.get().isDone(), "the read has not finished");
-                    helper.assertTrue(expected.equals(read.get().join().getOrDefault(owner.toString(), Map.of()).get(companion.toString())),
+                    Checks.assertTrue(helper, read.get().isDone(), "the read has not finished");
+                    Checks.assertTrue(helper, expected.equals(read.get().join().getOrDefault(owner.toString(), Map.of()).get(companion.toString())),
                             "the settings did not reach the database: " + read.get().join());
                 })
                 .thenExecute(() -> {
@@ -95,10 +97,10 @@ public class DatabaseGameTests {
                     read.set(database.read(PermissionBook::readAll));
                 })
                 .thenWaitUntil(() -> {
-                    helper.assertTrue(read.get().isDone(), "the read has not finished");
-                    helper.assertTrue(!read.get().join().containsKey(owner.toString()),
+                    Checks.assertTrue(helper, read.get().isDone(), "the read has not finished");
+                    Checks.assertTrue(helper, !read.get().join().containsKey(owner.toString()),
                             "the dismissed companion's rows are still in the database: " + read.get().join());
-                    helper.assertTrue(PermissionStore.of(server, owner).settingsOf(companion).equals(Settings.FACTORY),
+                    Checks.assertTrue(helper, PermissionStore.of(server, owner).settingsOf(companion).equals(Settings.FACTORY),
                             "the working copy still holds the dismissed companion's settings");
                 })
                 .thenSucceed();
@@ -113,25 +115,25 @@ public class DatabaseGameTests {
         var server = helper.getLevel().getServer();
         String name = "numen_gametest_legacy_" + UUID.randomUUID();
         LegacySavedData files = LegacySavedData.of(server);
-        SavedData saved = new SavedData() {
-            @Override
-            public CompoundTag save(CompoundTag tag, HolderLookup.Provider registries) {
-                tag.putString("kept", "yes");
-                return tag;
-            }
-        };
+        SavedData saved = new SavedData() {};
+        SavedDataType<SavedData> type = new SavedDataType<>(name, () -> saved,
+                CompoundTag.CODEC.xmap(tag -> saved, data -> {
+                    CompoundTag tag = new CompoundTag();
+                    tag.putString("kept", "yes");
+                    return tag;
+                }), DataFixTypes.SAVED_DATA_RANDOM_SEQUENCES);
 
         steps(helper)
                 .thenExecute(() -> {
                     var storage = server.overworld().getDataStorage();
-                    storage.set(name, saved);
+                    storage.set(type, saved);
                     saved.setDirty();
-                    storage.save();
+                    storage.saveAndJoin();
                 })
                 .thenWaitUntil(() -> {
-                    helper.assertTrue(Files.isRegularFile(files.file(name)), "vanilla has not written " + files.file(name));
-                    helper.assertTrue(files.names("numen_gametest_legacy_").contains(name), "the saved data is not listed");
-                    helper.assertTrue(files.read(name).map(read -> "yes".equals(read.getString("kept"))).orElse(false), "the saved data did not read back");
+                    Checks.assertTrue(helper, Files.isRegularFile(files.file(name)), "vanilla has not written " + files.file(name));
+                    Checks.assertTrue(helper, files.names("numen_gametest_legacy_").contains(name), "the saved data is not listed");
+                    Checks.assertTrue(helper, files.read(name).map(read -> "yes".equals(read.getStringOr("kept", ""))).orElse(false), "the saved data did not read back");
                 })
                 .thenExecute(() -> {
                     try {

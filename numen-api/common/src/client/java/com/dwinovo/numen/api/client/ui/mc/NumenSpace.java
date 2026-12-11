@@ -24,14 +24,14 @@ public record NumenSpace(PanelFrame frame, float k) {
 
     /** 之后画的一切都是虚拟单位,直到 {@link #exit}。 */
     public void enter(GuiGraphics g) {
-        g.pose().pushPose();
-        g.pose().scale(k, k, 1f);
+        g.pose().pushMatrix();
+        g.pose().scale(k, k);
         VectorTextures.scope(frame.scale());
     }
 
     public void exit(GuiGraphics g) {
         VectorTextures.unscope();
-        g.pose().popPose();
+        g.pose().popMatrix();
     }
 
     /** 屏幕上的一段长度或一个坐标(游戏的界面像素)换成虚拟单位。 */

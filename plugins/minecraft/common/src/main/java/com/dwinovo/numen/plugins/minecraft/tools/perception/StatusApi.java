@@ -15,7 +15,7 @@ import com.dwinovo.numen.plugins.minecraft.pathing.api.Snapshots;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
@@ -90,9 +90,9 @@ public final class StatusApi {
         NumenPlayer self = call.her();
         List<String> structures = new ArrayList<>();
         if (self.level() instanceof ServerLevel sl) {
-            Registry<Structure> reg = sl.registryAccess().registryOrThrow(Registries.STRUCTURE);
+            Registry<Structure> reg = sl.registryAccess().lookupOrThrow(Registries.STRUCTURE);
             for (Structure s : sl.structureManager().getAllStructuresAt(self.blockPosition()).keySet()) {
-                ResourceLocation key = reg.getKey(s);
+                Identifier key = reg.getKey(s);
                 if (key != null) {
                     structures.add(key.toString());
                 }
@@ -161,7 +161,7 @@ public final class StatusApi {
         return new Owner(true, Optional.of(EntityLabel.of(player)), Optional.of(player.getName().getString()),
                 Optional.of(player.position()),
                 sameDimension ? Optional.of(Math.round(self.distanceTo(player) * 10.0) / 10.0) : Optional.empty(),
-                Optional.of(sameDimension), Optional.of(player.level().dimension().location().toString()),
+                Optional.of(sameDimension), Optional.of(player.level().dimension().identifier().toString()),
                 Optional.of((double) player.getHealth()), Optional.of((double) player.getMaxHealth()),
                 Optional.of(player.getFoodData().getFoodLevel()),
                 Optional.of((double) player.getFoodData().getSaturationLevel()),
@@ -186,7 +186,7 @@ public final class StatusApi {
     public static World world(ServerCall call) {
         Level level = call.her().level();
         Weather weather = level.isThundering() ? Weather.THUNDER : level.isRaining() ? Weather.RAIN : Weather.CLEAR;
-        return new World(level.dimension().location().toString(), level.getLevelData().getGameTime(), level.isDay(),
-                level.isNight(), weather);
+        return new World(level.dimension().location().toString(), level.getLevelData().getGameTime(),
+                level.isBrightOutside(), level.isDarkOutside(), weather);
     }
 }

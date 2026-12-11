@@ -19,7 +19,7 @@ import com.dwinovo.numen.script.ApiError;
 import com.dwinovo.numen.script.ErrorKind;
 import com.dwinovo.numen.plugins.minecraft.task.station.StationTaskRecord.Deed;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.npc.VillagerDataHolder;
+import net.minecraft.world.entity.npc.villager.VillagerDataHolder;
 import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.inventory.MerchantContainer;
 import net.minecraft.world.inventory.MerchantMenu;
@@ -138,7 +138,7 @@ public final class TradeApi {
                     offer.getMaxUses(), offer.isOutOfStock()));
         }
         return trader instanceof VillagerDataHolder villager
-                ? new TradeOffers(trades, Optional.of(villager.getVillagerData().getLevel()), Optional.of(menu.getTraderXp()))
+                ? new TradeOffers(trades, Optional.of(villager.getVillagerData().level()), Optional.of(menu.getTraderXp()))
                 : new TradeOffers(trades, Optional.empty(), Optional.empty());
     }
 

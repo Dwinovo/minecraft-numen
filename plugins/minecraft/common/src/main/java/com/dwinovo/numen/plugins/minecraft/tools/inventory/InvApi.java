@@ -32,7 +32,7 @@ import com.dwinovo.numen.api.sdk.StackInfo;
 import com.dwinovo.numen.api.sdk.StackRef;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.Item;
 
@@ -119,8 +119,8 @@ public final class InvApi {
     public static List<StackInfo> items(ServerCall call) {
         Inventory inventory = call.her().getInventory();
         List<StackInfo> out = new ArrayList<>();
-        for (Stacks.Kind kind : Stacks.kinds(inventory.items.subList(0,
-                Math.min(PlayerInv.BUILDABLE_SLOTS, inventory.items.size())))) {
+        for (Stacks.Kind kind : Stacks.kinds(inventory.getNonEquipmentItems().subList(0,
+                Math.min(PlayerInv.BUILDABLE_SLOTS, inventory.getNonEquipmentItems().size())))) {
             out.add(StackInfo.of(kind, StackLabel.details(call.her(), kind.sample()), call.her().registryAccess()));
         }
         return out;
@@ -166,7 +166,7 @@ public final class InvApi {
     }
 
     /** 照哪条配方合、要几件、在哪张工作台上。 */
-    public record Craft(@Doc("The recipe's id, from minecraft.inv.recipes or minecraft.inv.craftable.") ResourceLocation recipe,
+    public record Craft(@Doc("The recipe's id, from minecraft.inv.recipes or minecraft.inv.craftable.") Identifier recipe,
                         @Doc("How many of the item you want (1-4096).") @Omitted("one craft")
                         Optional<Integer> count,
                         @Doc("A crafting table's cell: craft there, in its 3x3 grid.")

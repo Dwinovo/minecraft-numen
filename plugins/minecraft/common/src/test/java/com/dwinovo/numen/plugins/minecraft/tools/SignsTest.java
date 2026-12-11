@@ -34,7 +34,8 @@ class SignsTest {
         saved.put("back_text", net.minecraft.world.level.block.entity.SignText.DIRECT_CODEC.encodeStart(
                 net.minecraft.nbt.NbtOps.INSTANCE, new net.minecraft.world.level.block.entity.SignText()
                         .setMessage(1, Component.literal("back words"))).getOrThrow());
-        sign.loadWithComponents(saved, net.minecraft.data.registries.VanillaRegistries.createLookup());
+        sign.loadWithComponents(net.minecraft.world.level.storage.TagValueInput.create(net.minecraft.util.ProblemReporter.DISCARDING,
+                net.minecraft.data.registries.VanillaRegistries.createLookup(), saved));
         Signs.Text text = Signs.read(sign);
         assertEquals(List.of("front words", "", "", ""), text.front());
         assertEquals(List.of("", "back words", "", ""), text.back());

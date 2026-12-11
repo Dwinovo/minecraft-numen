@@ -148,7 +148,7 @@ class QuickTest {
         }
 
         @Override
-        public boolean ultraWarm() {
+        public boolean waterEvaporates(net.minecraft.core.BlockPos pos) {
             return false;
         }
 
@@ -184,8 +184,8 @@ class QuickTest {
         }
 
         @Override
-        public int getMinBuildHeight() {
-            return world.getMinBuildHeight();
+        public int getMinY() {
+            return world.getMinY();
         }
     }
 

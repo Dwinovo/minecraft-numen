@@ -91,7 +91,7 @@ public final class Books {
             throw new ApiError(ErrorKind.NOT_FOUND, "you carry no book and quill", Call.of("minecraft.inv.make",
                     "minecraft:writable_book"));
         }
-        int slot = grip.hand() == net.minecraft.world.InteractionHand.MAIN_HAND ? her.getInventory().selected
+        int slot = grip.hand() == net.minecraft.world.InteractionHand.MAIN_HAND ? her.getInventory().getSelectedSlot()
                 : Inventory.SLOT_OFFHAND;
         Pending<Book> out = Pending.create();
         her.packets().editBook(slot, pages, Optional.ofNullable(title));

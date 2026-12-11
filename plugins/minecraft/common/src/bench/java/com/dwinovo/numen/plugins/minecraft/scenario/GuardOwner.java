@@ -1,5 +1,6 @@
 package com.dwinovo.numen.plugins.minecraft.scenario;
 
+import net.minecraft.world.entity.EntitySpawnReason;
 import com.dwinovo.numen.bench.Check;
 import com.dwinovo.numen.bench.Scenario;
 import com.dwinovo.numen.bench.Scene;
@@ -8,7 +9,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.Difficulty;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.ai.attributes.Attributes;
-import net.minecraft.world.entity.monster.Zombie;
+import net.minecraft.world.entity.monster.zombie.Zombie;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
@@ -60,8 +61,8 @@ public final class GuardOwner implements Scenario {
         owner.setHealth(OWNER_HEALTH);
         for (BlockPos rel : ZOMBIES) {
             BlockPos at = scene.pos(rel);
-            Zombie zombie = EntityType.ZOMBIE.create(scene.level());
-            zombie.moveTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0, 0);
+            Zombie zombie = EntityType.ZOMBIE.create(scene.level(), EntitySpawnReason.STRUCTURE);
+            zombie.snapTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0, 0);
             zombie.setPersistenceRequired();
             scene.level().addFreshEntity(zombie);
             zombies.add(zombie);

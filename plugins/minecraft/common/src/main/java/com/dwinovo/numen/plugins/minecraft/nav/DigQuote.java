@@ -31,7 +31,7 @@ public final class DigQuote {
 
     /** 按 {@code spec} 与她此刻的身体、端口给挖掘定价。 */
     public static DigQuote of(NumenPlayer player, RouteSpec spec) {
-        return new DigQuote(CompanionPorts.model(player, spec), new LiveWorld(player.serverLevel()));
+        return new DigQuote(CompanionPorts.model(player, spec), new LiveWorld(player.level()));
     }
 
     /**
@@ -72,7 +72,7 @@ public final class DigQuote {
      * 无关。
      */
     public static boolean physicallyDiggable(ServerPlayer player, BlockPos pos) {
-        LiveWorld world = new LiveWorld(player.serverLevel());
+        LiveWorld world = new LiveWorld(player.level());
         return DigRules.check(world, Snapshots.of(player), pos, world.getBlockState(pos)) == null;
     }
 

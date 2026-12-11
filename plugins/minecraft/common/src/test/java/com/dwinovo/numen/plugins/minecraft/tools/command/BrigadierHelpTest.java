@@ -19,7 +19,7 @@ import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.SharedSuggestionProvider;
 import net.minecraft.commands.arguments.EntityArgument;
-import net.minecraft.commands.arguments.ResourceLocationArgument;
+import net.minecraft.commands.arguments.IdentifierArgument;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.phys.Vec2;
 import net.minecraft.world.phys.Vec3;
@@ -91,7 +91,7 @@ class BrigadierHelpTest {
         dispatcher.register(LiteralArgumentBuilder.literal("give")
                 .then(RequiredArgumentBuilder.argument("targets", StringArgumentType.word())
                         .suggests((ctx, builder) -> SharedSuggestionProvider.suggest(NAMES, builder))
-                        .then(RequiredArgumentBuilder.argument("item", ResourceLocationArgument.id())
+                        .then(RequiredArgumentBuilder.argument("item", IdentifierArgument.id())
                                 .executes(ctx -> 1)
                                 .then(RequiredArgumentBuilder.argument("count", IntegerArgumentType.integer(1))
                                         .executes(ctx -> 1)))));
@@ -110,7 +110,7 @@ class BrigadierHelpTest {
         assertEquals("minecraft:entity (amount single, type players)", BrigadierHelp.typeName(EntityArgument.player()));
         assertEquals("minecraft:entity (amount multiple, type entities)",
                 BrigadierHelp.typeName(EntityArgument.entities()));
-        assertEquals("minecraft:resource_location", BrigadierHelp.typeName(ResourceLocationArgument.id()));
+        assertEquals("minecraft:resource_location", BrigadierHelp.typeName(IdentifierArgument.id()));
     }
 
     /** 用法里出现的参数各一行,带类型与例子;接下来能写的列前十个,说一共几个。 */
@@ -151,7 +151,7 @@ class BrigadierHelpTest {
     @Test
     void aMistypedCommandEndsWithTheNearestCandidates() {
         CommandDispatcher<CommandSourceStack> dispatcher = new CommandDispatcher<>();
-        dispatcher.register(Commands.literal("give").requires(source -> source.hasPermission(2))
+        dispatcher.register(Commands.literal("give").requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
                 .then(Commands.argument("targets", StringArgumentType.word())
                         .then(Commands.argument("item", new KnownIds(List.of("minecraft:diamond", "minecraft:dirt")))
                                 .executes(ctx -> 1))));
@@ -172,7 +172,8 @@ class BrigadierHelpTest {
     }
 
     private static CommandSourceStack her(int level) {
-        return new CommandSourceStack(CommandSource.NULL, Vec3.ZERO, Vec2.ZERO, null, level, "her",
+        return new CommandSourceStack(CommandSource.NULL, Vec3.ZERO, Vec2.ZERO, null,
+                net.minecraft.server.permissions.LevelBasedPermissionSet.forLevel(net.minecraft.server.permissions.PermissionLevel.byId(level)), "her",
                 Component.literal("her"), null, null);
     }
 

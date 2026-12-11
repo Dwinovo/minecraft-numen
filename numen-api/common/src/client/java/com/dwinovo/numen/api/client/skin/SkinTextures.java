@@ -4,7 +4,7 @@ import com.dwinovo.numen.api.Constants;
 import com.mojang.blaze3d.platform.NativeImage;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.texture.DynamicTexture;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
@@ -19,14 +19,14 @@ import java.util.Map;
  */
 public final class SkinTextures {
 
-    private record Cached(int hash, ResourceLocation texture) {}
+    private record Cached(int hash, Identifier texture) {}
 
     private static final Map<String, Cached> CACHE = new HashMap<>();
 
     private SkinTextures() {}
 
     /** 这张图的纹理位置;读不到图返回 null(调用方跳过头像)。 */
-    public static ResourceLocation faceOf(String key, byte[] png) {
+    public static Identifier faceOf(String key, byte[] png) {
         if (png.length == 0) {
             return null;
         }
@@ -38,13 +38,15 @@ public final class SkinTextures {
         if (cached != null && cached.texture() != null) {
             Minecraft.getInstance().getTextureManager().release(cached.texture());
         }
-        ResourceLocation rl = null;
+        Identifier rl = null;
         try (ByteArrayInputStream in = new ByteArrayInputStream(png)) {
             NativeImage img = NativeImage.read(in);
-            rl = ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID,
+            Identifier name = Identifier.fromNamespaceAndPath(Constants.MOD_ID,
                     "skin_preview/" + Integer.toHexString(key.toLowerCase(Locale.ROOT).hashCode()) + "_"
                             + Integer.toHexString(hash));
-            Minecraft.getInstance().getTextureManager().register(rl, new DynamicTexture(img));
+            // 动态纹理带一个调试名,用它的资源名
+            Minecraft.getInstance().getTextureManager().register(name, new DynamicTexture(name::toString, img));
+            rl = name;
         } catch (IOException | RuntimeException e) {
             Constants.LOG.warn("[numen-skin] loading the preview texture failed {}: {}", key, e.toString());
         }

@@ -132,7 +132,9 @@ public final class MLGChain implements Task, com.dwinovo.numen.api.task.reflex.R
         }
 
         // 下界的水一倒就蒸发,倒下去只是白扔一个桶。
-        if (!companion.level().dimensionType().ultraWarm() && carries(companion, Items.WATER_BUCKET)) {
+        if (!companion.level().environmentAttributes().getValue(
+                        net.minecraft.world.attribute.EnvironmentAttributes.WATER_EVAPORATES, companion.blockPosition())
+                && carries(companion, Items.WATER_BUCKET)) {
             companion.hotbar().grip(Stacks.Which.of(Items.WATER_BUCKET));
             placed = waterLandsAt(companion, aim);
             reclaimTicks = RECLAIM_TICKS;

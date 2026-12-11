@@ -1,18 +1,21 @@
 package com.dwinovo.numen.plugins.minecraft.gametest;
 
+import net.minecraft.world.entity.EntitySpawnReason;
+import com.dwinovo.numen.api.gametest.Checks;
 import com.dwinovo.numen.api.entity.CompanionFactory;
 import com.dwinovo.numen.api.entity.NumenPlayer;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import java.util.List;
 import net.minecraft.core.BlockPos;
-import net.minecraft.gametest.framework.BeforeBatch;
-import net.minecraft.gametest.framework.GameTest;
+import com.dwinovo.numen.api.gametest.BeforeBatch;
+import com.dwinovo.numen.api.gametest.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.Difficulty;
 import net.minecraft.world.entity.EntityType;
-import net.minecraft.world.entity.animal.Pig;
+import net.minecraft.world.entity.npc.villager.VillagerProfession;
+import net.minecraft.world.entity.animal.pig.Pig;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
@@ -54,11 +57,11 @@ public class PerceptionGameTests {
         succeedWhen(helper, () -> {
             JsonObject n = json(atNear);
             JsonObject f = json(atFar);
-            helper.assertTrue(n.get("name").getAsString().equals("minecraft:stone") && n.get("in_reach").getAsBoolean(),
+            Checks.assertTrue(helper, n.get("name").getAsString().equals("minecraft:stone") && n.get("in_reach").getAsBoolean(),
                     "the stone beside her is not reported as stone within reach: " + atNear.reply());
-            helper.assertTrue(!f.get("in_reach").getAsBoolean(),
+            Checks.assertTrue(helper, !f.get("in_reach").getAsBoolean(),
                     "the stone across the site is reported within reach: " + atFar.reply());
-            helper.assertTrue(atNear.reply().equals(viaCommand.reply()),
+            Checks.assertTrue(helper, atNear.reply().equals(viaCommand.reply()),
                     "scan_block and scan block read differently: " + atNear.reply() + " / " + viaCommand.reply());
             CompanionFactory.despawn(helper.getLevel().getServer(), companion);
         });
@@ -72,19 +75,19 @@ public class PerceptionGameTests {
         ToolRun storage = lua(companion, "minecraft.scan.block(" + xyz(chest) + ")");
 
         succeedWhen(helper, () -> {
-            helper.assertTrue(storage.succeeded(), "reading the chest failed: " + storage.reply());
+            Checks.assertTrue(helper, storage.succeeded(), "reading the chest failed: " + storage.reply());
             String reply = storage.reply();
             java.util.Map<?, ?> held = said(storage, "storage");
             List<?> inventories = held != null && held.get("inventories") instanceof List<?> listed ? listed : List.of();
-            helper.assertTrue(inventories.size() == 1 && inventories.get(0) instanceof java.util.Map<?, ?>,
+            Checks.assertTrue(helper, inventories.size() == 1 && inventories.get(0) instanceof java.util.Map<?, ?>,
                     "the chest is not listed as exactly one storage: " + reply);
             java.util.Map<?, ?> inventory = (java.util.Map<?, ?>) inventories.get(0);
-            helper.assertTrue(List.of("all", "down", "up", "north", "south", "west", "east").equals(inventory.get("sides")),
+            Checks.assertTrue(helper, List.of("all", "down", "up", "north", "south", "west", "east").equals(inventory.get("sides")),
                     "the chest is not one storage exposed on every side: " + reply);
-            helper.assertTrue(List.of(java.util.Map.of("slot", 0L, "item", "minecraft:diamond", "count", 5L))
+            Checks.assertTrue(helper, List.of(java.util.Map.of("slot", 0L, "item", "minecraft:diamond", "count", 5L))
                             .equals(inventory.get("items")),
                     "the chest's diamonds are not in the reply: " + reply);
-            helper.assertTrue(companion.containerMenu == companion.inventoryMenu, "reading the chest opened it");
+            Checks.assertTrue(helper, companion.containerMenu == companion.inventoryMenu, "reading the chest opened it");
             CompanionFactory.despawn(helper.getLevel().getServer(), companion);
         });
     }
@@ -105,17 +108,17 @@ public class PerceptionGameTests {
         java.util.concurrent.atomic.AtomicReference<ToolRun> viaCommand = new java.util.concurrent.atomic.AtomicReference<>();
         // 图以她脚下那一格为中心,落地之前那一格还没定
         steps(helper)
-                .thenWaitUntil(() -> helper.assertTrue(companion.onGround(), "she has not landed"))
+                .thenWaitUntil(() -> Checks.assertTrue(helper, companion.onGround(), "she has not landed"))
                 .thenExecute(() -> {
                     map.set(lua(companion, "minecraft.scan.map()"));
                     viaCommand.set(lua(companion, "minecraft.scan.map()"));
                 })
                 .thenWaitUntil(() -> {
                     String m = rows(map.get());
-                    helper.assertTrue(cell(m, 2, 0) == '#', "the wall two east is not #: \n" + m);
-                    helper.assertTrue(cell(m, 0, -2) == '^', "the step two north is not ^: \n" + m);
-                    helper.assertTrue(cell(m, -2, 0) == '~', "the water two west is not ~: \n" + m);
-                    helper.assertTrue(m.equals(rows(viaCommand.get())),
+                    Checks.assertTrue(helper, cell(m, 2, 0) == '#', "the wall two east is not #: \n" + m);
+                    Checks.assertTrue(helper, cell(m, 0, -2) == '^', "the step two north is not ^: \n" + m);
+                    Checks.assertTrue(helper, cell(m, -2, 0) == '~', "the water two west is not ~: \n" + m);
+                    Checks.assertTrue(helper, m.equals(rows(viaCommand.get())),
                             "two minecraft.scan.map calls draw differently: \n" + m + "\n" + viaCommand.get().reply());
                 })
                 .thenExecute(() -> CompanionFactory.despawn(helper.getLevel().getServer(), companion))
@@ -125,9 +128,9 @@ public class PerceptionGameTests {
     /** 周围的实体:一头猪列在里面,带着能交给 attack 的 id;只看敌对的时候它不在。 */
     @GameTest(template = "floor16", timeoutTicks = 200, batch = "numen_perception")
     public static void scan_nearby_entities_lists_a_pig_and_filters_by_kind(GameTestHelper helper) {
-        Pig pig = EntityType.PIG.create(helper.getLevel());
+        Pig pig = EntityType.PIG.create(helper.getLevel(), EntitySpawnReason.STRUCTURE);
         BlockPos at = helper.absolutePos(new BlockPos(8, 2, 3));
-        pig.moveTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0.0f, 0.0f);
+        pig.snapTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0.0f, 0.0f);
         pig.setNoAi(true);
         helper.getLevel().addFreshEntity(pig);
         NumenPlayer companion = spawnAt(helper, "gametest_watcher", new BlockPos(3, 2, 3), false);
@@ -136,11 +139,11 @@ public class PerceptionGameTests {
         ToolRun viaCommand = lua(companion, "minecraft.scan.entities(\"all\", {radius = 12})");
 
         succeedWhen(helper, () -> {
-            helper.assertTrue(listsEntity(all, pig) && all.reply().contains("pig"),
+            Checks.assertTrue(helper, listsEntity(all, pig) && all.reply().contains("pig"),
                     "the pig is not listed with its id: " + all.reply());
-            helper.assertTrue(!listsEntity(hostile, pig),
+            Checks.assertTrue(helper, !listsEntity(hostile, pig),
                     "the pig is listed as hostile: " + hostile.reply());
-            helper.assertTrue(all.reply().equals(viaCommand.reply()),
+            Checks.assertTrue(helper, all.reply().equals(viaCommand.reply()),
                     "scan_entities and scan entities list differently: " + all.reply() + " / "
                             + viaCommand.reply());
             CompanionFactory.despawn(helper.getLevel().getServer(), companion);
@@ -158,21 +161,21 @@ public class PerceptionGameTests {
      */
     @GameTest(template = "floor16", timeoutTicks = 200, batch = "numen_perception")
     public static void scan_entity_reads_a_villagers_profession_and_level(GameTestHelper helper) {
-        var villager = EntityType.VILLAGER.create(helper.getLevel());
+        var villager = EntityType.VILLAGER.create(helper.getLevel(), EntitySpawnReason.STRUCTURE);
         BlockPos at = helper.absolutePos(new BlockPos(8, 2, 3));
-        villager.moveTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0.0f, 0.0f);
+        villager.snapTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0.0f, 0.0f);
         villager.setNoAi(true);
         villager.setVillagerData(villager.getVillagerData()
-                .setProfession(net.minecraft.world.entity.npc.VillagerProfession.FARMER).setLevel(2));
+                .withProfession(helper.getLevel().registryAccess(), VillagerProfession.FARMER).withLevel(2));
         helper.getLevel().addFreshEntity(villager);
         NumenPlayer companion = spawnAt(helper, "gametest_census", new BlockPos(3, 2, 3), false);
         ToolRun scan = lua(companion, "minecraft.scan.entity(" + ref(villager) + ")");
 
         succeedWhen(helper, () -> {
-            helper.assertTrue(scan.succeeded() && "minecraft:villager".equals(scan.field("type"))
+            Checks.assertTrue(helper, scan.succeeded() && "minecraft:villager".equals(scan.field("type"))
                             && com.dwinovo.numen.api.sdk.EntityLabel.of(villager).equals(scan.field("id")),
                     "the villager itself was not read: " + scan.reply());
-            helper.assertTrue(java.util.Map.of("profession", "minecraft:farmer", "level", 2L).equals(said(scan, "villager")),
+            Checks.assertTrue(helper, java.util.Map.of("profession", "minecraft:farmer", "level", 2L).equals(said(scan, "villager")),
                     "details.villager does not carry the profession and the level: " + scan.reply());
             villager.discard();
             CompanionFactory.despawn(helper.getLevel().getServer(), companion);
@@ -205,31 +208,31 @@ public class PerceptionGameTests {
         hers.tame(companion);
         var owners = InteractGameTests.wolfAt(helper, new BlockPos(3, 2, 6));
         owners.setTame(true, true);
-        owners.setOwnerUUID(companion.getOwnerUuid());
+        owners.setOwnerReference(net.minecraft.world.entity.EntityReference.of(companion.getOwnerUuid()));
         owners.setCustomName(net.minecraft.network.chat.Component.literal("Buddy"));
         var strangers = InteractGameTests.wolfAt(helper, new BlockPos(6, 2, 6));
         java.util.UUID stranger = java.util.UUID.randomUUID();
         strangers.setTame(true, true);
-        strangers.setOwnerUUID(stranger);
+        strangers.setOwnerReference(net.minecraft.world.entity.EntityReference.of(stranger));
         var wild = InteractGameTests.wolfAt(helper, new BlockPos(1, 2, 1));
         ToolRun scan = lua(companion, "minecraft.scan.entities(\"passive\", {radius = 8})");
 
         succeedWhen(helper, () -> {
             var rows = java.util.stream.Stream.of(hers, owners, strangers, wild).map(w -> rowOf(scan, w)).toList();
-            helper.assertTrue(rows.stream().allMatch(java.util.Objects::nonNull),
+            Checks.assertTrue(helper, rows.stream().allMatch(java.util.Objects::nonNull),
                     "not every wolf is listed: " + scan.reply());
-            helper.assertTrue(rows.get(0).has("owner") && rows.get(0).get("owner").getAsString().equals("you"),
+            Checks.assertTrue(helper, rows.get(0).has("owner") && rows.get(0).get("owner").getAsString().equals("you"),
                     "her own wolf is not marked as hers: " + rows.get(0));
-            helper.assertTrue(rows.get(1).has("owner")
+            Checks.assertTrue(helper, rows.get(1).has("owner")
                             && rows.get(1).get("owner").getAsString().equals("your owner"),
                     "her owner's wolf is not marked as his: " + rows.get(1));
-            helper.assertTrue(rows.get(1).has("name") && rows.get(1).get("name").getAsString().equals("Buddy")
+            Checks.assertTrue(helper, rows.get(1).has("name") && rows.get(1).get("name").getAsString().equals("Buddy")
                             && !rows.get(0).has("name"),
                     "the named wolf does not carry its name, or an unnamed one carries one: " + rows.get(1) + " " + rows.get(0));
-            helper.assertTrue(rows.get(2).has("owner")
+            Checks.assertTrue(helper, rows.get(2).has("owner")
                             && rows.get(2).get("owner").getAsString().equals("player@" + com.dwinovo.numen.api.sdk.EntityLabel.code(stranger)),
                     "a stranger's wolf does not name its owner: " + rows.get(2));
-            helper.assertTrue(!rows.get(3).has("owner"), "a wild wolf is marked as someone's: " + rows.get(3));
+            Checks.assertTrue(helper, !rows.get(3).has("owner"), "a wild wolf is marked as someone's: " + rows.get(3));
             java.util.stream.Stream.of(hers, owners, strangers, wild).forEach(net.minecraft.world.entity.Entity::discard);
             CompanionFactory.despawn(helper.getLevel().getServer(), companion);
         });
@@ -250,12 +253,12 @@ public class PerceptionGameTests {
         steps(helper)
                 .thenIdle(10)
                 .thenExecute(() -> {
-                    helper.assertTrue(!watch.done(), "the watch ended while the wolf was still standing: " + watch.receipt());
+                    Checks.assertTrue(helper, !watch.done(), "the watch ended while the wolf was still standing: " + watch.receipt());
                     wolf.setOrderedToSit(true);
                 })
                 .thenWaitUntil(() -> {
-                    helper.assertTrue(watch.done(), "the watch has not returned after the wolf sat down");
-                    helper.assertTrue(watch.ranToTheEnd() && watch.data().get("returned").getAsBoolean(),
+                    Checks.assertTrue(helper, watch.done(), "the watch has not returned after the wolf sat down");
+                    Checks.assertTrue(helper, watch.ranToTheEnd() && watch.data().get("returned").getAsBoolean(),
                             "what the watch returned does not say the wolf sits: " + watch.receipt());
                 })
                 .thenExecute(() -> {
@@ -268,9 +271,9 @@ public class PerceptionGameTests {
     /** 盯着一只猪等它"坐下"(它没有这回事),最多 1 秒:十刻时还在盯,时间到了照样交回它此刻的样子,不算失败。 */
     @GameTest(template = "floor16", timeoutTicks = 200, batch = "numen_perception")
     public static void time_watch_returns_the_entity_as_it_is_when_the_time_is_up(GameTestHelper helper) {
-        Pig pig = EntityType.PIG.create(helper.getLevel());
+        Pig pig = EntityType.PIG.create(helper.getLevel(), EntitySpawnReason.STRUCTURE);
         BlockPos at = helper.absolutePos(new BlockPos(8, 2, 3));
-        pig.moveTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0.0f, 0.0f);
+        pig.snapTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0.0f, 0.0f);
         pig.setNoAi(true);
         helper.getLevel().addFreshEntity(pig);
         NumenPlayer companion = spawnAt(helper, "gametest_pigwatcher", new BlockPos(3, 2, 3), false);
@@ -278,10 +281,10 @@ public class PerceptionGameTests {
 
         steps(helper)
                 .thenIdle(10)
-                .thenExecute(() -> helper.assertTrue(!watch.done(), "the watch ended before its second was up: " + watch.receipt()))
+                .thenExecute(() -> Checks.assertTrue(helper, !watch.done(), "the watch ended before its second was up: " + watch.receipt()))
                 .thenWaitUntil(() -> {
-                    helper.assertTrue(watch.done(), "the watch has not returned");
-                    helper.assertTrue(watch.ranToTheEnd()
+                    Checks.assertTrue(helper, watch.done(), "the watch has not returned");
+                    Checks.assertTrue(helper, watch.ranToTheEnd()
                                     && "minecraft:pig".equals(watch.data().get("returned").getAsString()),
                             "the watch did not hand the pig back when the time was up: " + watch.receipt());
                 })
@@ -309,20 +312,20 @@ public class PerceptionGameTests {
 
         succeedWhen(helper, () -> {
             JsonObject s = json(status);
-            helper.assertTrue(s.get("hands").toString().contains("minecraft:iron_sword"),
+            Checks.assertTrue(helper, s.get("hands").toString().contains("minecraft:iron_sword"),
                     "the sword in her hand is not reported: " + status.reply());
-            helper.assertTrue(s.getAsJsonObject("backpack_slots").get("used").getAsInt() == 2,
+            Checks.assertTrue(helper, s.getAsJsonObject("backpack_slots").get("used").getAsInt() == 2,
                     "the backpack does not count two used slots: " + status.reply());
-            helper.assertTrue(s.get("hp").getAsFloat() == companion.getHealth(), "hp is not her health");
-            helper.assertTrue(s.getAsJsonObject("facing").get("yaw").getAsFloat() == companion.getYRot(),
+            Checks.assertTrue(helper, s.get("hp").getAsFloat() == companion.getHealth(), "hp is not her health");
+            Checks.assertTrue(helper, s.getAsJsonObject("facing").get("yaw").getAsFloat() == companion.getYRot(),
                     "she cannot read which way she faces: " + status.reply());
-            helper.assertTrue(s.getAsJsonObject("facing").get("pitch").getAsFloat() == companion.getXRot(),
+            Checks.assertTrue(helper, s.getAsJsonObject("facing").get("pitch").getAsFloat() == companion.getXRot(),
                     "she cannot read how far up or down she looks: " + status.reply());
-            helper.assertTrue(s.get("body_state").getAsString().startsWith("<worn>head: empty; chest: empty; legs: empty; feet: empty"),
+            Checks.assertTrue(helper, s.get("body_state").getAsString().startsWith("<worn>head: empty; chest: empty; legs: empty; feet: empty"),
                     "body_state does not open with the worn slots: " + status.reply());
-            helper.assertTrue(!s.getAsJsonObject("hands").has("head"), "the hands report armor beside <worn>: "
+            Checks.assertTrue(helper, !s.getAsJsonObject("hands").has("head"), "the hands report armor beside <worn>: "
                     + status.reply());
-            helper.assertTrue(status.reply().equals(viaCommand.reply()),
+            Checks.assertTrue(helper, status.reply().equals(viaCommand.reply()),
                     "status_self and status self read differently: " + status.reply() + " / "
                             + viaCommand.reply());
             CompanionFactory.despawn(helper.getLevel().getServer(), companion);
@@ -337,7 +340,7 @@ public class PerceptionGameTests {
 
         succeedWhen(helper, () -> {
             JsonObject w = json(info);
-            helper.assertTrue(w.get("dimension").getAsString().equals("minecraft:overworld")
+            Checks.assertTrue(helper, w.get("dimension").getAsString().equals("minecraft:overworld")
                             && w.get("is_bright_outside").getAsBoolean()
                             && w.get("weather").getAsString().equals("clear"),
                     "the world info is not overworld, day and clear: " + info.reply());
@@ -356,13 +359,13 @@ public class PerceptionGameTests {
         ToolRun viaCommand = lua(companion, "minecraft.status.owner()");
 
         succeedWhen(helper, () -> {
-            helper.assertTrue(!json(absent).get("online").getAsBoolean(),
+            Checks.assertTrue(helper, !json(absent).get("online").getAsBoolean(),
                     "an absent owner is reported online: " + absent.reply());
             JsonObject p = json(present);
-            helper.assertTrue(p.get("online").getAsBoolean() && p.get("name").getAsString().equals("gametest_guardian")
+            Checks.assertTrue(helper, p.get("online").getAsBoolean() && p.get("name").getAsString().equals("gametest_guardian")
                             && p.has("distance"),
                     "the present owner is not reported with name and distance: " + present.reply());
-            helper.assertTrue(present.reply().equals(viaCommand.reply()),
+            Checks.assertTrue(helper, present.reply().equals(viaCommand.reply()),
                     "status_owner and status owner read differently: " + present.reply() + " / "
                             + viaCommand.reply());
             CompanionFactory.despawn(helper.getLevel().getServer(), alone);
@@ -376,8 +379,8 @@ public class PerceptionGameTests {
      * 不是程序交回的值,所以动词的结果要读结局里的 {@code returned}。
      */
     private static JsonObject returned(GameTestHelper helper, ToolRun run) {
-        helper.assertTrue(run.receipt() != null, "the program has not ended");
-        helper.assertTrue(run.ranToTheEnd(), "the program did not run to the end: " + run.receipt());
+        Checks.assertTrue(helper, run.receipt() != null, "the program has not ended");
+        Checks.assertTrue(helper, run.ranToTheEnd(), "the program did not run to the end: " + run.receipt());
         return run.data().getAsJsonObject("returned");
     }
 
@@ -404,12 +407,12 @@ public class PerceptionGameTests {
             java.util.Set<String> categories = new java.util.HashSet<>();
             for (var one : returned(helper, recipe).getAsJsonArray("recipes")) {
                 var r = one.getAsJsonObject();
-                helper.assertTrue(r.get("id").getAsString().contains(":")
+                Checks.assertTrue(helper, r.get("id").getAsString().contains(":")
                                 && r.get("item").getAsString().equals("minecraft:iron_ingot"),
                         "a recipe has no id or names another item: " + r);
                 categories.add(r.get("category").getAsString());
             }
-            helper.assertTrue(categories.contains("minecraft:smelting") && categories.contains("minecraft:crafting"),
+            Checks.assertTrue(helper, categories.contains("minecraft:smelting") && categories.contains("minecraft:crafting"),
                     "the recipes' categories are not both there: " + categories);
             CompanionFactory.despawn(helper.getLevel().getServer(), companion);
         });
@@ -434,17 +437,17 @@ public class PerceptionGameTests {
 
         // 搜索的中心是她脚下那一格,落地之前那一格还没定
         steps(helper)
-                .thenWaitUntil(() -> helper.assertTrue(companion.onGround(), "she has not landed"))
+                .thenWaitUntil(() -> Checks.assertTrue(helper, companion.onGround(), "she has not landed"))
                 .thenExecute(() -> viaTool.set(lua(companion, "minecraft.scan.blocks(\"minecraft:gold_block\", \"#minecraft:logs\", {radius = " + 8 + "})")))
-                .thenWaitUntil(() -> helper.assertTrue(viaTool.get().reply() != null, "scan_blocks has not answered"))
+                .thenWaitUntil(() -> Checks.assertTrue(helper, viaTool.get().reply() != null, "scan_blocks has not answered"))
                 .thenExecute(() -> viaCommand.set(lua(companion, "minecraft.scan.blocks(\"minecraft:gold_block\", \"#minecraft:logs\", {radius = 8})")))
                 .thenWaitUntil(() -> {
                     String tool = viaTool.get().reply();
                     String line = viaCommand.get().reply();
-                    helper.assertTrue(line != null, "scan blocks has not answered");
-                    helper.assertTrue(found(tool, gold) && found(tool, log),
+                    Checks.assertTrue(helper, line != null, "scan blocks has not answered");
+                    Checks.assertTrue(helper, found(tool, gold) && found(tool, log),
                             "the gold block and the log are not both found: " + tool);
-                    helper.assertTrue(tool.equals(line),
+                    Checks.assertTrue(helper, tool.equals(line),
                             "scan_blocks and scan blocks find differently: " + tool + " / " + line);
                 })
                 .thenExecute(() -> {
@@ -496,9 +499,9 @@ public class PerceptionGameTests {
         ToolRun onAir = lua(companion, "minecraft.scan.block(" + xyz(air) + ")");
 
         succeedWhen(helper, () -> {
-            helper.assertTrue(onStone.succeeded() && java.util.Map.of().equals(onStone.field("details")),
+            Checks.assertTrue(helper, onStone.succeeded() && java.util.Map.of().equals(onStone.field("details")),
                     "stone was not reported with nothing more known: " + onStone.reply());
-            helper.assertTrue(onAir.succeeded() && Boolean.TRUE.equals(onAir.field("is_air"))
+            Checks.assertTrue(helper, onAir.succeeded() && Boolean.TRUE.equals(onAir.field("is_air"))
                             && java.util.Map.of().equals(onAir.field("details")),
                     "air was not reported as air with nothing more known: " + onAir.reply());
             CompanionFactory.despawn(helper.getLevel().getServer(), companion);
@@ -532,14 +535,14 @@ public class PerceptionGameTests {
         ToolRun scan = lua(companion, "minecraft.scan.block(" + xyz(sign) + ")");
 
         succeedWhen(helper, () -> {
-            helper.assertTrue(scan.succeeded() && "minecraft:oak_sign".equals(scan.field("name")),
+            Checks.assertTrue(helper, scan.succeeded() && "minecraft:oak_sign".equals(scan.field("name")),
                     "the sign itself was not read: " + scan.reply());
-            helper.assertTrue(java.util.Map.of("front", List.of("Keep", "", "", ""), "back", List.of("", "", "", ""),
+            Checks.assertTrue(helper, java.util.Map.of("front", List.of("Keep", "", "", ""), "back", List.of("", "", "", ""),
                             "waxed", false).equals(said(scan, "sign")),
                     "details.sign does not carry the sign's text: " + scan.reply());
-            helper.assertTrue(java.util.Map.of("note", "gt_describe knows this sign").equals(said(scan, "gt_describe")),
+            Checks.assertTrue(helper, java.util.Map.of("note", "gt_describe knows this sign").equals(said(scan, "gt_describe")),
                     "details does not carry what the plugin's answerer said under its name: " + scan.reply());
-            helper.assertTrue(scan.field("details") instanceof java.util.Map<?, ?> details
+            Checks.assertTrue(helper, scan.field("details") instanceof java.util.Map<?, ?> details
                             && List.of("sign", "gt_describe").equals(List.copyOf(details.keySet())),
                     "details is not the sign's entry with the plugin's after it and nothing else: " + scan.reply());
             CompanionFactory.despawn(helper.getLevel().getServer(), companion);
@@ -563,10 +566,10 @@ public class PerceptionGameTests {
                 level.setBlockAndUpdate(helper.absolutePos(new BlockPos(8, y, z)), Blocks.STONE.defaultBlockState());
             }
         }
-        var cow = net.minecraft.world.entity.EntityType.COW.create(level);
-        helper.assertTrue(cow != null, "the cow did not spawn");
+        var cow = net.minecraft.world.entity.EntityType.COW.create(level, EntitySpawnReason.STRUCTURE);
+        Checks.assertTrue(helper, cow != null, "the cow did not spawn");
         BlockPos pen = helper.absolutePos(new BlockPos(11, 2, 6));
-        cow.moveTo(pen.getX() + 0.5, pen.getY(), pen.getZ() + 0.5, 0.0f, 0.0f);
+        cow.snapTo(pen.getX() + 0.5, pen.getY(), pen.getZ() + 0.5, 0.0f, 0.0f);
         cow.setNoAi(true);
         level.addFreshEntity(cow);
         NumenPlayer companion = spawnAt(helper, "gametest_lookout", new BlockPos(3, 2, 7), false);
@@ -574,20 +577,20 @@ public class PerceptionGameTests {
                 + xyz(hidden) + "), cow = minecraft.scan.sight(" + ref(cow) + ")}");
 
         succeedWhen(helper, () -> {
-            helper.assertTrue(seen.receipt() != null, "minecraft.scan.sight has not answered");
-            helper.assertTrue(seen.ranToTheEnd(), "minecraft.scan.sight failed: " + seen.receipt());
+            Checks.assertTrue(helper, seen.receipt() != null, "minecraft.scan.sight has not answered");
+            Checks.assertTrue(helper, seen.ranToTheEnd(), "minecraft.scan.sight failed: " + seen.receipt());
             var got = seen.data().getAsJsonObject("returned");
-            helper.assertTrue(got.getAsJsonObject("open").get("visible").getAsBoolean()
+            Checks.assertTrue(helper, got.getAsJsonObject("open").get("visible").getAsBoolean()
                             && !got.getAsJsonObject("open").has("blocked_by"),
                     "the gold block right in front of her is not seen: " + got);
             for (String behind : List.of("hidden", "cow")) {
                 var one = got.getAsJsonObject(behind);
-                helper.assertTrue(!one.get("visible").getAsBoolean() && one.has("blocked_by")
+                Checks.assertTrue(helper, !one.get("visible").getAsBoolean() && one.has("blocked_by")
                                 && "minecraft:stone".equals(one.getAsJsonObject("blocked_by").get("name").getAsString())
                                 && one.getAsJsonObject("blocked_by").getAsJsonObject("pos").get("x").getAsInt() == wallX,
                         "the " + behind + " behind the wall is not reported as hidden by it: " + got);
             }
-            helper.assertTrue(level.getBlockState(hidden).is(Blocks.GOLD_BLOCK)
+            Checks.assertTrue(helper, level.getBlockState(hidden).is(Blocks.GOLD_BLOCK)
                     && level.getBlockState(helper.absolutePos(new BlockPos(8, 2, 3))).is(Blocks.STONE), "looking changed the world");
             CompanionFactory.despawn(level.getServer(), companion);
             cow.discard();
@@ -603,7 +606,7 @@ public class PerceptionGameTests {
         succeedWhen(helper, () -> {
             JsonObject whole = returned(helper, info);
             JsonObject facts = whole.getAsJsonObject("facts");
-            helper.assertTrue(facts.get("item").getAsString().equals("minecraft:golden_apple")
+            Checks.assertTrue(helper, facts.get("item").getAsString().equals("minecraft:golden_apple")
                             && facts.get("max_stack").getAsInt() == 64
                             && facts.getAsJsonObject("food").get("nutrition").getAsInt() == 4
                             && !facts.has("places"),
@@ -644,11 +647,11 @@ public class PerceptionGameTests {
 
         succeedWhen(helper, () -> {
             var res = result.get();
-            helper.assertTrue(res != null, "the search never came back while every tick was already spent");
-            helper.assertTrue(res.matches().stream().anyMatch(h -> h.pos().equals(sponge)),
+            Checks.assertTrue(helper, res != null, "the search never came back while every tick was already spent");
+            Checks.assertTrue(helper, res.matches().stream().anyMatch(h -> h.pos().equals(sponge)),
                     "the sponge on the site was not found");
             var coverage = res.coverage();
-            helper.assertTrue(coverage.sectionCapHit() || !coverage.stoppedEarly() && !coverage.collectCapHit(),
+            Checks.assertTrue(helper, coverage.sectionCapHit() || !coverage.stoppedEarly() && !coverage.collectCapHit(),
                     "the search came back without a conclusion about its coverage");
             level.removeBlock(sponge, false);
             CompanionFactory.despawn(level.getServer(), companion);
@@ -658,7 +661,7 @@ public class PerceptionGameTests {
     /**
      * 热索引的正确性不押在方块变更挂点上(有的平台没有等价的通用事件):方块被不经挂点的办法改走,
      * 下一次搜索也不会把已经不是目标的格交出来——取用索引条目时按这一格此刻的方块现读现核。
-     * 这里直接改 section 里的方块,绕开 {@code ServerLevel.onBlockStateChange}。
+     * 这里直接改 section 里的方块,绕开 {@code ServerLevel.updatePOIOnBlockStateChange}。
      */
     @GameTest(template = "floor16", timeoutTicks = 200, batch = "numen_perception")
     public static void a_block_search_never_returns_a_cell_that_stopped_being_the_target(GameTestHelper helper) {
@@ -678,8 +681,8 @@ public class PerceptionGameTests {
 
         succeedWhen(helper, () -> {
             var before = first.get();
-            helper.assertTrue(before != null, "the first search has not come back");
-            helper.assertTrue(before.matches().stream().anyMatch(h -> h.pos().equals(gone)),
+            Checks.assertTrue(helper, before != null, "the first search has not come back");
+            Checks.assertTrue(helper, before.matches().stream().anyMatch(h -> h.pos().equals(gone)),
                     "the first search did not see the sponge, so the index never held it");
             if (bypassed.compareAndSet(false, true)) {
                 var chunk = level.getChunkAt(gone);
@@ -689,10 +692,10 @@ public class PerceptionGameTests {
                         com.dwinovo.numen.plugins.minecraft.scan.BlockSearch.MAX_COLLECT, targets, second::set);
             }
             var after = second.get();
-            helper.assertTrue(after != null, "the second search has not come back");
-            helper.assertTrue(after.matches().stream().noneMatch(h -> h.pos().equals(gone)),
+            Checks.assertTrue(helper, after != null, "the second search has not come back");
+            Checks.assertTrue(helper, after.matches().stream().noneMatch(h -> h.pos().equals(gone)),
                     "the search returned a cell that is no longer the target");
-            helper.assertTrue(after.matches().stream().anyMatch(h -> h.pos().equals(kept)),
+            Checks.assertTrue(helper, after.matches().stream().anyMatch(h -> h.pos().equals(kept)),
                     "the search lost the sponge that is still there");
             com.dwinovo.numen.plugins.minecraft.scan.BlockSearch.release(level, targets);
             level.removeBlock(kept, false);
@@ -714,19 +717,19 @@ public class PerceptionGameTests {
         java.util.concurrent.atomic.AtomicReference<ToolRun> none = new java.util.concurrent.atomic.AtomicReference<>();
 
         steps(helper)
-                .thenWaitUntil(() -> helper.assertTrue(companion.onGround(), "she has not landed"))
+                .thenWaitUntil(() -> Checks.assertTrue(helper, companion.onGround(), "she has not landed"))
                 .thenExecute(() -> {
                     some.set(lua(companion, "minecraft.scan.nearest_block(\"minecraft:gold_block\", {radius = 8})"));
                     none.set(lua(companion, "minecraft.scan.nearest_block(\"minecraft:emerald_block\", {radius = 8})"));
                 })
                 .thenWaitUntil(() -> {
-                    helper.assertTrue(some.get().reply() != null && none.get().reply() != null, "no answer yet");
+                    Checks.assertTrue(helper, some.get().reply() != null && none.get().reply() != null, "no answer yet");
                     JsonObject block = valueIn(some.get().reply()).getAsJsonObject();
-                    helper.assertTrue(block.get("name").getAsString().equals("minecraft:gold_block")
+                    Checks.assertTrue(helper, block.get("name").getAsString().equals("minecraft:gold_block")
                                     && block.get("pos").equals(com.dwinovo.numen.script.JsonValues.toJson(
                                     com.dwinovo.numen.api.sdk.Positions.value(near))),
                             "not the nearest gold block: " + some.get().reply());
-                    helper.assertTrue(valueIn(none.get().reply()).isJsonNull(), "nothing to find is nil: " + none.get().reply());
+                    Checks.assertTrue(helper, valueIn(none.get().reply()).isJsonNull(), "nothing to find is nil: " + none.get().reply());
                 })
                 .thenExecute(() -> {
                     level.removeBlock(near, false);
@@ -751,10 +754,10 @@ public class PerceptionGameTests {
         java.util.concurrent.atomic.AtomicReference<ToolRun> census = new java.util.concurrent.atomic.AtomicReference<>();
 
         steps(helper)
-                .thenWaitUntil(() -> helper.assertTrue(companion.onGround(), "she has not landed"))
+                .thenWaitUntil(() -> Checks.assertTrue(helper, companion.onGround(), "she has not landed"))
                 .thenExecute(() -> census.set(lua(companion, "minecraft.scan.block_types({radius = 6})")))
                 .thenWaitUntil(() -> {
-                    helper.assertTrue(census.get().reply() != null, "block_types has not answered");
+                    Checks.assertTrue(helper, census.get().reply() != null, "block_types has not answered");
                     var kinds = valueIn(census.get().reply()).getAsJsonArray();
                     int goldAt = -1, diamondAt = -1;
                     for (int i = 0; i < kinds.size(); i++) {
@@ -762,12 +765,12 @@ public class PerceptionGameTests {
                         switch (kind.get("name").getAsString()) {
                             case "minecraft:gold_block" -> {
                                 goldAt = i;
-                                helper.assertTrue(kind.get("count").getAsInt() == 1, "gold count: " + kind);
+                                Checks.assertTrue(helper, kind.get("count").getAsInt() == 1, "gold count: " + kind);
                             }
                             case "minecraft:diamond_block" -> {
                                 diamondAt = i;
-                                helper.assertTrue(kind.get("count").getAsInt() == 2, "diamond count: " + kind);
-                                helper.assertTrue(kind.getAsJsonObject("nearest").get("pos").equals(
+                                Checks.assertTrue(helper, kind.get("count").getAsInt() == 2, "diamond count: " + kind);
+                                Checks.assertTrue(helper, kind.getAsJsonObject("nearest").get("pos").equals(
                                                 com.dwinovo.numen.script.JsonValues.toJson(
                                                         com.dwinovo.numen.api.sdk.Positions.value(diamondA))),
                                         "diamond nearest: " + kind);
@@ -775,7 +778,7 @@ public class PerceptionGameTests {
                             default -> { }
                         }
                     }
-                    helper.assertTrue(goldAt >= 0 && diamondAt > goldAt, "gold then diamond expected: " + census.get().reply());
+                    Checks.assertTrue(helper, goldAt >= 0 && diamondAt > goldAt, "gold then diamond expected: " + census.get().reply());
                 })
                 .thenExecute(() -> {
                     level.removeBlock(gold, false);
@@ -803,23 +806,23 @@ public class PerceptionGameTests {
         String start = xyz(vein.get(1));
 
         steps(helper)
-                .thenWaitUntil(() -> helper.assertTrue(companion.onGround(), "she has not landed"))
+                .thenWaitUntil(() -> Checks.assertTrue(helper, companion.onGround(), "she has not landed"))
                 .thenExecute(() -> {
                     whole.set(lua(companion, "minecraft.scan.vein(" + start + ")"));
                     cut.set(lua(companion, "minecraft.scan.vein(" + start + ", {count = 2})"));
                     gone.set(lua(companion, "minecraft.scan.vein({name = \"minecraft:iron_ore\", pos = " + start + "})"));
                 })
                 .thenWaitUntil(() -> {
-                    helper.assertTrue(whole.get().reply() != null && cut.get().reply() != null
+                    Checks.assertTrue(helper, whole.get().reply() != null && cut.get().reply() != null
                             && gone.get().reply() != null, "no answer yet");
                     var all = blocksFound(whole.get().reply());
-                    helper.assertTrue(all.size() == 3 && vein.stream().allMatch(p -> found(whole.get().reply(), p))
+                    Checks.assertTrue(helper, all.size() == 3 && vein.stream().allMatch(p -> found(whole.get().reply(), p))
                                     && !found(whole.get().reply(), apart),
                             "the vein is the three touching blocks: " + whole.get().reply());
-                    helper.assertTrue(blocksFound(cut.get().reply()).size() == 2
+                    Checks.assertTrue(helper, blocksFound(cut.get().reply()).size() == 2
                                     && cut.get().reply().contains("stopped at 2 blocks"),
                             "count 2 stops and says so: " + cut.get().reply());
-                    helper.assertTrue(blocksFound(gone.get().reply()).isEmpty(),
+                    Checks.assertTrue(helper, blocksFound(gone.get().reply()).isEmpty(),
                             "a Block whose cell holds something else is empty: " + gone.get().reply());
                 })
                 .thenExecute(() -> {

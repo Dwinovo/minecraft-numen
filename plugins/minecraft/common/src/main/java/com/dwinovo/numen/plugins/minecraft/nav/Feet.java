@@ -21,7 +21,7 @@ public record Feet(BlockPos node, Stance stance) {
 
     /** 她此刻的节点;悬在半空、卡在方块里时为 null。 */
     public static Feet of(ServerPlayer body) {
-        LiveWorld world = new LiveWorld(body.serverLevel());
+        LiveWorld world = new LiveWorld(body.level());
         var stats = Snapshots.stats(body);
         boolean flying = Snapshots.flying(body);
         BlockPos node = Origin.of(world, stats, body.getX(), body.getY(), body.getZ(), flying).orElse(null);

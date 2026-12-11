@@ -9,7 +9,7 @@ import com.dwinovo.numen.api.records.RosterBook;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.level.Level;
 
@@ -246,7 +246,7 @@ public final class CompanionRegistry {
     private static Entry entry(RosterBook.Row row) {
         Outside outside = row.outsideWhy().map(why -> new Outside(whyOf(why), row.outsideReason())).orElse(Outside.NONE);
         return new Entry(row.name(), UUID.fromString(row.owner()),
-                ResourceKey.create(Registries.DIMENSION, ResourceLocation.parse(row.dimension())),
+                ResourceKey.create(Registries.DIMENSION, Identifier.parse(row.dimension())),
                 new BlockPos(row.x(), row.y(), row.z()), row.skinValue(), row.skinSig(), row.skinRef(),
                 outside, row.leftAt().orElse(-1L));
     }

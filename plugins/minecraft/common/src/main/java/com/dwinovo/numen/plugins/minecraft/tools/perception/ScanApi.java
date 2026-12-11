@@ -394,7 +394,7 @@ public final class ScanApi {
         double distance = Math.sqrt(self.distanceToSqr(Vec3.atCenterOf(pos)));
         return new BlockInfo(BlockAt.of(pos, state), properties, state.isAir(), state.isSolid(),
                 !state.getFluidState().isEmpty(), hardness, hardness < 0, needsTool, handIsRightTool,
-                Math.round(distance * 10.0) / 10.0, self.canInteractWithBlock(pos, 0.0),
+                Math.round(distance * 10.0) / 10.0, self.isWithinBlockInteractionRange(pos, 0.0),
                 Descriptions.of(Questions.BLOCK, self, pos));
     }
 
@@ -428,7 +428,7 @@ public final class ScanApi {
     @SeeAlso({"minecraft.scan.block", "minecraft.scan.entities"})
     public static Sight sight(ServerCall call, Look args) {
         NumenPlayer her = call.her();
-        ServerLevel level = her.serverLevel();
+        ServerLevel level = her.level();
         Vec3 eye = her.getEyePosition();
         CellOrEntity target = args.target();
         boolean visible;

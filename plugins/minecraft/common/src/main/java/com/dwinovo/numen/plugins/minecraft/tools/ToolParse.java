@@ -7,7 +7,7 @@ import com.dwinovo.numen.script.ErrorKind;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -51,9 +51,9 @@ public final class ToolParse {
                 }
                 continue;
             }
-            ResourceLocation id = ResourceLocation.tryParse(raw);
+            Identifier id = Identifier.tryParse(raw);
             if (id == null) continue;
-            Block b = BuiltInRegistries.BLOCK.get(id);
+            Block b = BuiltInRegistries.BLOCK.getValue(id);
             if (b != null && b != Blocks.AIR) out.add(b);
         }
         if (out.isEmpty()) {
@@ -71,9 +71,9 @@ public final class ToolParse {
         List<String> tags = new ArrayList<>();
         List<String> blocks = new ArrayList<>();
         for (String raw : ids) {
-            List<ResourceLocation> tagsHolding = IdSuggest.containing(
-                    BuiltInRegistries.BLOCK.getTagNames().map(TagKey::location), raw, CLOSE_NAMES);
-            List<ResourceLocation> blocksHolding = IdSuggest.containing(
+            List<Identifier> tagsHolding = IdSuggest.containing(
+                    BuiltInRegistries.BLOCK.getTags().map(tag -> tag.key().location()), raw, CLOSE_NAMES);
+            List<Identifier> blocksHolding = IdSuggest.containing(
                     BuiltInRegistries.BLOCK.keySet().stream(), raw, CLOSE_NAMES);
             tagsHolding.forEach(tag -> tags.add(InitTag.TAG_PREFIX + tag));
             blocksHolding.forEach(id -> blocks.add(id.toString()));

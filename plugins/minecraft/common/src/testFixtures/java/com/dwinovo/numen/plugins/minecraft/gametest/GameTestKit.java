@@ -1,5 +1,6 @@
 package com.dwinovo.numen.plugins.minecraft.gametest;
 
+import com.dwinovo.numen.api.gametest.Checks;
 import com.dwinovo.numen.api.gametest.Bodies;
 import com.dwinovo.numen.api.agent.inbox.EventQueue;
 import com.dwinovo.numen.api.agent.provider.LlmToolCall;
@@ -31,7 +32,7 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.gametest.framework.StructureUtils;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.Difficulty;
-import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.gamerules.GameRules;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
@@ -103,7 +104,7 @@ public final class GameTestKit {
         }
         GameTestWorld.setDifficulty(level, difficulty);
         level.setDayTime(dayTime);
-        GameTestWorld.setRule(level, level.getGameRules().getRule(GameRules.RULE_DOMOBSPAWNING), false);
+        GameTestWorld.setRule(level, GameRules.SPAWN_MOBS, false);
         level.setWeatherParameters(CLEAR_WEATHER_TICKS, 0, false, false);
     }
 
@@ -132,7 +133,7 @@ public final class GameTestKit {
     static Steps call(GameTestHelper helper, Steps steps, NumenPlayer companion, String code) {
         AtomicReference<ToolRun> run = new AtomicReference<>();
         return steps.thenExecute(() -> run.set(lua(companion, code)))
-                .thenWaitUntil(() -> helper.assertTrue(run.get().done() && run.get().succeeded(),
+                .thenWaitUntil(() -> Checks.assertTrue(helper, run.get().done() && run.get().succeeded(),
                         code + " did not succeed: " + run.get().outcome()));
     }
 
@@ -178,7 +179,7 @@ public final class GameTestKit {
     /** 把她提到 rel 那一格上空放手。 */
     static void drop(GameTestHelper helper, NumenPlayer companion, BlockPos rel) {
         BlockPos at = helper.absolutePos(rel);
-        companion.moveTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5,
+        companion.snapTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5,
                 companion.getYRot(), companion.getXRot());
     }
 
@@ -237,7 +238,7 @@ public final class GameTestKit {
         long deadline = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(60);
         while (!sentinels.stream().allMatch(java.util.concurrent.CompletableFuture::isDone)) {
             if (System.nanoTime() > deadline) {
-                throw new net.minecraft.gametest.framework.GameTestAssertException("the light engine did not settle within 60 s");
+                throw com.dwinovo.numen.api.gametest.Checks.failure("the light engine did not settle within 60 s");
             }
             engine.tryScheduleUpdate();
             java.util.concurrent.locks.LockSupport.parkNanos(200_000);
@@ -614,7 +615,7 @@ public final class GameTestKit {
                                                                 String name) {
         var owner = presentPlayer(helper, companion, name);
         BlockPos at = helper.absolutePos(new BlockPos(0, 2, 0));
-        owner.teleportTo(helper.getLevel(), at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0, 0);
+        owner.teleportTo(helper.getLevel(), at.getX() + 0.5, at.getY(), at.getZ() + 0.5, java.util.Set.of(), 0, 0, true);
         return owner;
     }
     /** 主人客户端的座位,按玩家:每刻替他把名下在世界里的同伴的座位都坐上({@link #seatOwned})。 */
@@ -628,7 +629,7 @@ public final class GameTestKit {
     static net.minecraft.server.level.ServerPlayer presentSeatedOwner(GameTestHelper helper, NumenPlayer companion,
                                                                       String name) {
         var owner = presentOwner(helper, companion, name);
-        SEATED.put(owner.getUUID(), new com.dwinovo.numen.api.gametest.OwnerClient(owner.getServer(), owner.getUUID()));
+        SEATED.put(owner.getUUID(), new com.dwinovo.numen.api.gametest.OwnerClient(owner.level().getServer(), owner.getUUID()));
         seatOwned();
         return owner;
     }
@@ -637,7 +638,7 @@ public final class GameTestKit {
     static net.minecraft.server.level.ServerPlayer presentSeatedPlayer(GameTestHelper helper, NumenPlayer companion,
                                                                        String name) {
         var owner = presentPlayer(helper, companion, name);
-        SEATED.put(owner.getUUID(), new com.dwinovo.numen.api.gametest.OwnerClient(owner.getServer(), owner.getUUID()));
+        SEATED.put(owner.getUUID(), new com.dwinovo.numen.api.gametest.OwnerClient(owner.level().getServer(), owner.getUUID()));
         seatOwned();
         return owner;
     }
@@ -645,7 +646,7 @@ public final class GameTestKit {
     /** 他坐上这只同伴的座位:座位上有人,她的主人就在场。 */
     static void occupy(net.minecraft.server.level.ServerPlayer owner, UUID companion) {
         SEATED.computeIfAbsent(owner.getUUID(),
-                id -> new com.dwinovo.numen.api.gametest.OwnerClient(owner.getServer(), id)).occupy(companion);
+                id -> new com.dwinovo.numen.api.gametest.OwnerClient(owner.level().getServer(), id)).occupy(companion);
     }
 
     private static void seatOwned() {
@@ -692,9 +693,9 @@ public final class GameTestKit {
         var player = new net.minecraft.server.level.ServerPlayer(server, level, profile,
                 new net.minecraft.server.level.ClientInformation(language, info.viewDistance(), info.chatVisibility(),
                         info.chatColors(), info.modelCustomisation(), info.mainHand(), info.textFilteringEnabled(),
-                        info.allowsListing()));
+                        info.allowsListing(), info.particleStatus()));
         OwnerLine line = new OwnerLine(true);
-        LINES.put(profile.getId(), line);
+        LINES.put(profile.id(), line);
         server.getPlayerList().placeNewPlayer(line, player,
                 net.minecraft.server.network.CommonListenerCookie.createInitial(profile, false));
         com.dwinovo.numen.api.gametest.MockConnection.INSTANCE.installed(player);
@@ -760,7 +761,7 @@ public final class GameTestKit {
     static void leave(net.minecraft.server.level.ServerPlayer player) {
         LINES.remove(player.getUUID());
         SEATED.remove(player.getUUID());
-        player.getServer().getPlayerList().remove(player);
+        player.level().getServer().getPlayerList().remove(player);
     }
 
     /**
@@ -863,7 +864,7 @@ public final class GameTestKit {
          * 开成了({@link #seated})要靠 {@link #pump} 把答复交回来。
          */
         static OwnerSeat sit(NumenPlayer her, net.minecraft.server.level.ServerPlayer owner, String name) {
-            com.dwinovo.numen.api.entity.CompanionRegistry.get(owner.getServer()).put(her.getUUID(),
+            com.dwinovo.numen.api.entity.CompanionRegistry.get(owner.level().getServer()).put(her.getUUID(),
                     new com.dwinovo.numen.api.entity.CompanionRegistry.Entry(name, owner.getUUID(),
                             net.minecraft.world.level.Level.OVERWORLD, her.blockPosition()));
             com.dwinovo.numen.api.owner.Replies.hello(owner, com.dwinovo.numen.api.owner.Presence.PROTOCOL);
@@ -879,7 +880,7 @@ public final class GameTestKit {
 
         /** 用完:座位上的人走了,名册上的她除掉。 */
         void leave(net.minecraft.server.level.ServerPlayer player, NumenPlayer her) {
-            com.dwinovo.numen.api.entity.CompanionRegistry.get(player.getServer()).remove(her.getUUID());
+            com.dwinovo.numen.api.entity.CompanionRegistry.get(player.level().getServer()).remove(her.getUUID());
             GameTestKit.leave(player);
         }
 
@@ -927,7 +928,7 @@ public final class GameTestKit {
     private static final java.util.Map<UUID, Programs> HOSTS = new java.util.concurrent.ConcurrentHashMap<>();
 
     static Programs programs(NumenPlayer body) {
-        return HOSTS.computeIfAbsent(body.getUUID(), uuid -> new Programs(body.getServer(), body.getOwnerUuid()));
+        return HOSTS.computeIfAbsent(body.getUUID(), uuid -> new Programs(body.level().getServer(), body.getOwnerUuid()));
     }
 
     /**

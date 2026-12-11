@@ -1,5 +1,6 @@
 package com.dwinovo.numen.plugins.minecraft.gametest;
 
+import com.dwinovo.numen.api.gametest.Checks;
 import com.dwinovo.numen.api.agent.provider.LlmToolCall;
 import com.dwinovo.numen.api.entity.CompanionFactory;
 import com.dwinovo.numen.api.entity.NumenPlayer;
@@ -7,8 +8,8 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.gametest.framework.BeforeBatch;
-import net.minecraft.gametest.framework.GameTest;
+import com.dwinovo.numen.api.gametest.BeforeBatch;
+import com.dwinovo.numen.api.gametest.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.Difficulty;
@@ -63,27 +64,27 @@ public class FishGameTests {
         hole(helper);
         NumenPlayer companion = spawnAt(helper, "gametest_angler", WATER.west().above(), false);
         ItemStack rod = new ItemStack(Items.FISHING_ROD);
-        rod.enchant(helper.getLevel().registryAccess().registryOrThrow(Registries.ENCHANTMENT)
-                .getHolderOrThrow(Enchantments.LURE), 3);
+        rod.enchant(helper.getLevel().registryAccess().lookupOrThrow(Registries.ENCHANTMENT)
+                .getOrThrow(Enchantments.LURE), 3);
         companion.getInventory().add(rod);
         ToolRun fish = lua(companion, "return minecraft.work.fish(" + at(helper, WATER) + ")");
 
         succeedWhen(helper, () -> {
-            helper.assertTrue(fish.done(), "minecraft.work.fish has not finished");
-            helper.assertTrue(fish.ranToTheEnd(), "fishing failed: " + fish.receipt());
+            Checks.assertTrue(helper, fish.done(), "minecraft.work.fish has not finished");
+            Checks.assertTrue(helper, fish.ranToTheEnd(), "fishing failed: " + fish.receipt());
             JsonArray caught = fish.data().getAsJsonArray("returned");
-            helper.assertTrue(caught.size() == 1, "it did not return one catch: " + fish.receipt());
+            Checks.assertTrue(helper, caught.size() == 1, "it did not return one catch: " + fish.receipt());
             JsonObject one = caught.get(0).getAsJsonObject();
             var inv = companion.getInventory();
             // 钓上来的也可能是一根鱼竿(原版杂物表里有):按交回的那一种在背包里的件数比,竿是原来那一根之外的
             int had = one.get("item").getAsString().equals("minecraft:fishing_rod") ? 1 : 0;
-            int has = inv.items.stream().filter(s -> net.minecraft.core.registries.BuiltInRegistries.ITEM
+            int has = inv.getNonEquipmentItems().stream().filter(s -> net.minecraft.core.registries.BuiltInRegistries.ITEM
                     .getKey(s.getItem()).toString().equals(one.get("item").getAsString())).mapToInt(ItemStack::getCount).sum();
-            helper.assertTrue(has - had == one.get("count").getAsInt() && has - had > 0,
+            Checks.assertTrue(helper, has - had == one.get("count").getAsInt() && has - had > 0,
                     "what it returned is not what came into her pack: " + fish.receipt());
-            helper.assertTrue(inv.items.stream().anyMatch(s -> s.is(Items.FISHING_ROD) && s.getDamageValue() > 0),
+            Checks.assertTrue(helper, inv.getNonEquipmentItems().stream().anyMatch(s -> s.is(Items.FISHING_ROD) && s.getDamageValue() > 0),
                     "the rod took no wear");
-            helper.assertTrue(companion.fishing == null, "the line is still out after the catch");
+            Checks.assertTrue(helper, companion.fishing == null, "the line is still out after the catch");
             CompanionFactory.despawn(helper.getLevel().getServer(), companion);
         });
     }
@@ -98,17 +99,17 @@ public class FishGameTests {
         basin(helper, middle, 1);
         NumenPlayer companion = spawnAt(helper, "gametest_pool_angler", WATER.west().above(), false);
         ItemStack rod = new ItemStack(Items.FISHING_ROD);
-        rod.enchant(helper.getLevel().registryAccess().registryOrThrow(Registries.ENCHANTMENT)
-                .getHolderOrThrow(Enchantments.LURE), 3);
+        rod.enchant(helper.getLevel().registryAccess().lookupOrThrow(Registries.ENCHANTMENT)
+                .getOrThrow(Enchantments.LURE), 3);
         companion.getInventory().add(rod);
         ToolRun fish = lua(companion, "return minecraft.work.fish(" + at(helper, middle) + ")");
 
         succeedWhen(helper, () -> {
-            helper.assertTrue(fish.done(), "minecraft.work.fish has not finished");
-            helper.assertTrue(fish.ranToTheEnd(), "fishing failed: " + fish.receipt());
-            helper.assertTrue(fish.data().getAsJsonArray("returned").size() == 1,
+            Checks.assertTrue(helper, fish.done(), "minecraft.work.fish has not finished");
+            Checks.assertTrue(helper, fish.ranToTheEnd(), "fishing failed: " + fish.receipt());
+            Checks.assertTrue(helper, fish.data().getAsJsonArray("returned").size() == 1,
                     "it did not return one catch: " + fish.receipt());
-            helper.assertTrue(companion.fishing == null, "the line is still out after the catch");
+            Checks.assertTrue(helper, companion.fishing == null, "the line is still out after the catch");
             CompanionFactory.despawn(helper.getLevel().getServer(), companion);
         });
     }
@@ -122,12 +123,12 @@ public class FishGameTests {
         ToolRun fish = lua(companion, "return minecraft.work.fish(" + at(helper, feet.east(3)) + ")");
 
         succeedWhen(helper, () -> {
-            helper.assertTrue(fish.done(), "minecraft.work.fish has not finished");
+            Checks.assertTrue(helper, fish.done(), "minecraft.work.fish has not finished");
             JsonObject error = fish.data().getAsJsonObject("error");
-            helper.assertTrue(error != null && "failed".equals(error.get("kind").getAsString())
+            Checks.assertTrue(helper, error != null && "failed".equals(error.get("kind").getAsString())
                             && error.get("message").getAsString().contains("did not come to rest in water"),
                     "a cast onto dry ground did not fail as one: " + fish.receipt());
-            helper.assertTrue(companion.fishing == null, "the line is still out after the failed cast");
+            Checks.assertTrue(helper, companion.fishing == null, "the line is still out after the failed cast");
             CompanionFactory.despawn(helper.getLevel().getServer(), companion);
         });
     }
@@ -146,15 +147,15 @@ public class FishGameTests {
         java.util.concurrent.atomic.AtomicReference<ToolRun> look = new java.util.concurrent.atomic.AtomicReference<>();
 
         steps(helper)
-                .thenWaitUntil(() -> helper.assertTrue(companion.fishing != null
+                .thenWaitUntil(() -> Checks.assertTrue(helper, companion.fishing != null
                                 && companion.fishing.level().getFluidState(companion.fishing.blockPosition())
                                         .is(net.minecraft.tags.FluidTags.WATER),
                         "her bobber is not in the water yet"))
                 .thenExecute(round::ownerStops)
-                .thenWaitUntil(() -> helper.assertTrue(round.programReceipt() != null,
+                .thenWaitUntil(() -> Checks.assertTrue(helper, round.programReceipt() != null,
                         "the program has not handed in its receipt"))
                 .thenExecute(() -> {
-                    helper.assertTrue(companion.fishing != null, "the line came in with the stop");
+                    Checks.assertTrue(helper, companion.fishing != null, "the line came in with the stop");
                     look.set(lua(companion, """
                             for _, e in ipairs(minecraft.scan.entities({radius = 16})) do
                               if e.owner == "you" then
@@ -164,9 +165,9 @@ public class FishGameTests {
                             """));
                 })
                 .thenWaitUntil(() -> {
-                    helper.assertTrue(look.get().done(), "the look has not finished");
+                    Checks.assertTrue(helper, look.get().done(), "the look has not finished");
                     JsonObject line = look.get().data().getAsJsonObject("returned");
-                    helper.assertTrue(line != null && line.get("in_water").getAsBoolean()
+                    Checks.assertTrue(helper, line != null && line.get("in_water").getAsBoolean()
                                     && !line.get("bite").getAsBoolean() && !line.has("hooked"),
                             "her line is not seen as hers, lying in water with no bite: " + look.get().receipt());
                 })

@@ -40,13 +40,19 @@ public final class CompanionFactory {
      */
     public static NumenPlayer spawn(MinecraftServer server, UUID companionUuid, String name,
                                     UUID ownerUuid, ServerLevel level, Vec3 pos) {
-        GameProfile profile = new GameProfile(companionUuid, name);
         // 借来的正版皮肤(Mojang 签名的 textures,注册表持久化)注入档案——客户端只认
         // 签过名的皮肤数据;没有则回落原版默认皮肤(按 UUID 哈希抽取)。
+        // authlib 9 的 GameProfile 是不可变 record,属性只能在构造时给全。
         CompanionRegistry.Entry reg = CompanionRegistry.get(server).find(companionUuid);
+        GameProfile profile;
         if (reg != null && !reg.skinValue().isEmpty()) {
-            profile.getProperties().put("textures", new com.mojang.authlib.properties.Property(
+            com.google.common.collect.Multimap<String, com.mojang.authlib.properties.Property> props =
+                    com.google.common.collect.LinkedHashMultimap.create();
+            props.put("textures", new com.mojang.authlib.properties.Property(
                     "textures", reg.skinValue(), reg.skinSig().isEmpty() ? null : reg.skinSig()));
+            profile = new GameProfile(companionUuid, name, new com.mojang.authlib.properties.PropertyMap(props));
+        } else {
+            profile = new GameProfile(companionUuid, name);
         }
         NumenPlayer body = new NumenPlayer(server, level, profile, ClientInformation.createDefault());
         join(server, body, new FakeConnection(), profile, ownerUuid, pos);
@@ -57,20 +63,25 @@ public final class CompanionFactory {
     private static void join(MinecraftServer server, NumenPlayer player, FakeConnection connection, GameProfile profile,
                              UUID ownerUuid, Vec3 pos) {
         // Restore saved state (position, inventory, health, owner) before joining so the body is at its
-        // real location as early as possible. (This explicit restore is kept because placeNewPlayer's own
-        // player-data load has not reliably restored a hand-built fake player's .dat in this setup; it is
-        // idempotent if placeNewPlayer does load.)
+        // real location as early as possible. This explicit restore is the only load: placeNewPlayer does not
+        // touch the .dat (reading it, waiting for chunks and moving to spawn happen in the configuration-phase
+        // PrepareSpawnTask, which only real logins go through).
         var savedTag = loadPlayerData(server, player);
+        if (savedTag == null) {
+            // 没有存档的新身体:朝向照原版给新玩家的(世界出生点的朝向)。原版构造生物时掷的是随机朝向,给新玩家定朝向的那一步
+            // 在只有真实登录走的 PrepareSpawnTask 里;有存档的照存档里的朝向
+            var spawn = player.level().getRespawnData();
+            player.snapTo(player.getX(), player.getY(), player.getZ(), spawn.yaw(), spawn.pitch());
+        }
         // First spawn has no .dat to restore the owner from; set it explicitly.
         if (player.getOwnerUuid() == null) {
             player.setOwnerUuid(ownerUuid);
         }
         server.getPlayerList().placeNewPlayer(connection, player,
                 CommonListenerCookie.createInitial(profile, false));
-        // An explicit pos (fresh summon, or respawn-at-owner) must WIN over whatever the .dat restored, so
-        // apply it AFTER the join: placeNewPlayer internally re-applies the saved .dat, which would otherwise
-        // clobber the spawn pos and send a died-then-revived companion back to its death location instead of
-        // to its owner. Same-level teleportTo — NOT the teleportTo(ServerLevel,…) dimension-travel
+        // An explicit pos (fresh summon, or respawn-at-owner) must WIN over whatever the .dat restored above,
+        // or a died-then-revived companion would stay at its death location instead of going to its owner.
+        // Same-level teleportTo — NOT the teleportTo(ServerLevel,…) dimension-travel
         // overload, which fires EntityTravelToDimensionEvent (tripping some world-protection mods) even for a
         // same-level move. A respawn from dormancy passes null and keeps exactly what the .dat restored.
         //
@@ -89,8 +100,10 @@ public final class CompanionFactory {
         // (面板芯片 / /gamemode 指令,存在 .dat 的 playerGameType 里),但只认
         // 生存/创造两档,其余一律归生存。placeNewPlayer 之后强制,保证胜出。
         GameType mode = GameType.SURVIVAL;
-        if (savedTag != null && savedTag.contains("playerGameType")
-                && GameType.byId(savedTag.getInt("playerGameType")) == GameType.CREATIVE) {
+        // 1.21.6+ 的 ValueInput 读取:getInt 返回 Optional<Integer>,
+        // "键存在且值为创造" 一步表达,语义与旧代 contains + getInt 完全一致。
+        if (savedTag != null && savedTag.getInt("playerGameType")
+                .map(id -> GameType.byId(id) == GameType.CREATIVE).orElse(false)) {
             mode = GameType.CREATIVE;
         }
         player.setGameMode(mode);
@@ -109,11 +122,14 @@ public final class CompanionFactory {
      * skips this for hand-constructed players, so we invoke the same load
      * ourselves. No-op on first summon (no file yet).
      */
-    /** @return 载入的 .dat(供上层读 playerGameType 等玩家级字段);首次召唤无档返回 null */
-    private static net.minecraft.nbt.CompoundTag loadPlayerData(MinecraftServer server, NumenPlayer player) {
-        // 1.21.5: PlayerList.load(player) returns Optional<CompoundTag> (predates the
-        // ValueInput IO refactor); Entity.load(CompoundTag) consumes it directly.
-        var maybe = server.getPlayerList().load(player);
+    /** @return 载入的存档视图(供上层读 playerGameType 等玩家级字段);首次召唤无档返回 null */
+    private static net.minecraft.world.level.storage.ValueInput loadPlayerData(MinecraftServer server, NumenPlayer player) {
+        // 按 NameAndId 读回原始 CompoundTag,自己包一层 TagValueInput 喂给 player.load
+        var maybe = server.getPlayerList()
+                .loadPlayerData(new net.minecraft.server.players.NameAndId(player.getGameProfile()))
+                .map(tag -> (net.minecraft.world.level.storage.ValueInput)
+                        net.minecraft.world.level.storage.TagValueInput.create(
+                                net.minecraft.util.ProblemReporter.DISCARDING, player.registryAccess(), tag));
         maybe.ifPresent(player::load);
         return maybe.orElse(null);
     }

@@ -19,10 +19,11 @@ public interface IPermissions {
     boolean isGameMaster(CommandSourceStack source);
 
     /**
-     * 她跑命令时的权限等级:只取主人的,她自己的不起作用。按档案算(原版的 {@code getProfilePermissions}),主人离线也成立,
-     * 单人游戏房主照原版规则;主人不在线又不在用户缓存里时只凭 uuid 查 op 名单(名单按 uuid 记);没有主人({@code owner} 为 null)是 0。
+     * 她跑命令时的权限:只取主人的,她自己的不起作用。按档案算(原版的 {@code getProfilePermissions}),主人离线也成立,
+     * 单人游戏房主照原版规则;主人不在线又不在用户缓存里时只凭 uuid 查 op 名单(名单按 uuid 记);没有主人({@code owner} 为 null)是最低一档。
      */
-    default int commandLevel(MinecraftServer server, UUID owner) {
-        return owner == null ? 0 : server.getProfilePermissions(NumenPlayer.profileOf(server, owner));
+    default net.minecraft.server.permissions.PermissionSet commandPermissions(MinecraftServer server, UUID owner) {
+        return owner == null ? net.minecraft.server.permissions.PermissionSet.NO_PERMISSIONS
+                : server.getProfilePermissions(NumenPlayer.profileOf(server, owner));
     }
 }

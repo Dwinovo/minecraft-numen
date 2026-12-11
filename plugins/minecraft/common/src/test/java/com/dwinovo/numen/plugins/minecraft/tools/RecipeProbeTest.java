@@ -1,7 +1,13 @@
 package com.dwinovo.numen.plugins.minecraft.tools;
 
+import net.minecraft.world.item.crafting.display.StonecutterRecipeDisplay;
+import net.minecraft.world.item.crafting.display.SlotDisplay;
+import net.minecraft.world.item.crafting.display.RecipeDisplay;
+import net.minecraft.world.item.crafting.RecipeBookCategory;
+import net.minecraft.world.item.crafting.RecipeBookCategories;
+import net.minecraft.world.item.crafting.PlacementInfo;
+import java.util.List;
 import net.minecraft.core.HolderLookup;
-import net.minecraft.core.NonNullList;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -57,22 +63,24 @@ class RecipeProbeTest {
         assumeTrue(booted, "Minecraft 引导不可用,跳过配方探测钉桩");
         assertFalse(RecipeProbe.usableIngredients(recipe(null, null)), "输入表为 null");
         assertTrue(RecipeProbe.usableIngredients(
-                recipe(NonNullList.of(Ingredient.EMPTY, Ingredient.of(Items.STICK)),
-                        new ItemStack(Items.STICK))));
+                recipe(List.of(Ingredient.of(Items.STICK)), new ItemStack(Items.STICK))));
     }
 
-    /** 最小假配方:产出与输入表按参数给,null 就还 null——坏配方就长这样。 */
-    private static Recipe<CraftingInput> recipe(NonNullList<Ingredient> ings, ItemStack result) {
+    /** 最小假配方:产出与输入表按参数给,null 就还 null——坏配方就长这样(输入表为 null 时摆放信息也是 null)。 */
+    private static Recipe<CraftingInput> recipe(List<Ingredient> ings, ItemStack result) {
         return new Recipe<>() {
             @Override public boolean matches(CraftingInput input, Level level) { return false; }
             @Override public ItemStack assemble(CraftingInput input, HolderLookup.Provider registries) {
                 return result;
             }
-            @Override public boolean canCraftInDimensions(int width, int height) { return true; }
-            @Override public ItemStack getResultItem(HolderLookup.Provider registries) { return result; }
-            @Override public NonNullList<Ingredient> getIngredients() { return ings; }
-            @Override public RecipeSerializer<?> getSerializer() { return null; }
-            @Override public RecipeType<?> getType() { return null; }
+            @Override public PlacementInfo placementInfo() { return ings == null ? null : PlacementInfo.create(ings); }
+            @Override public List<RecipeDisplay> display() {
+                return List.of(new StonecutterRecipeDisplay(SlotDisplay.Empty.INSTANCE,
+                        new SlotDisplay.ItemStackSlotDisplay(result), SlotDisplay.Empty.INSTANCE));
+            }
+            @Override public RecipeBookCategory recipeBookCategory() { return RecipeBookCategories.CRAFTING_MISC; }
+            @Override public RecipeSerializer<? extends Recipe<CraftingInput>> getSerializer() { return null; }
+            @Override public RecipeType<? extends Recipe<CraftingInput>> getType() { return null; }
         };
     }
 }

@@ -27,7 +27,7 @@ import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.Tag;
 import net.minecraft.resources.RegistryDataLoader;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.packs.PackType;
 import net.minecraft.server.packs.repository.ServerPacksSource;
 import net.minecraft.server.packs.resources.MultiPackResourceManager;
@@ -42,6 +42,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.border.WorldBorder;
 import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.level.chunk.PalettedContainer;
+import net.minecraft.world.level.chunk.Strategy;
 import net.minecraft.world.level.chunk.PalettedContainerRO;
 import net.minecraft.world.level.chunk.storage.RegionFile;
 import net.minecraft.world.level.chunk.storage.RegionStorageInfo;
@@ -63,13 +64,13 @@ final class RegionWorld implements WorldSnapshot.Sections {
     /** 整块区域一次拷下的半径:以区域中心的区块为中心,罩住整个区域。 */
     private static final int WHOLE_RADIUS = REGION / 2;
 
-    private static final Codec<PalettedContainer<BlockState>> BLOCK_STATES = PalettedContainer.codecRW(Block.BLOCK_STATE_REGISTRY,
-            BlockState.CODEC, PalettedContainer.Strategy.SECTION_STATES, Blocks.AIR.defaultBlockState());
+    private static final Codec<PalettedContainer<BlockState>> BLOCK_STATES = PalettedContainer.codecRW(
+            BlockState.CODEC, Strategy.createForBlockStates(Block.BLOCK_STATE_REGISTRY), Blocks.AIR.defaultBlockState());
 
     /** 生物群系注册表:从原版数据包的世界生成数据读出(与服务器启动时读的同一份),方块段构造要它。 */
     private static final Registry<Biome> BIOMES = loadBiomes();
-    private static final Codec<PalettedContainerRO<Holder<Biome>>> BIOME_CODEC = PalettedContainer.codecRO(BIOMES.asHolderIdMap(),
-            BIOMES.holderByNameCodec(), PalettedContainer.Strategy.SECTION_BIOMES, BIOMES.getHolderOrThrow(Biomes.PLAINS));
+    private static final Codec<PalettedContainerRO<Holder<Biome>>> BIOME_CODEC = PalettedContainer.codecRO(
+            BIOMES.holderByNameCodec(), Strategy.createForBiomes(BIOMES.asHolderIdMap()), BIOMES.getOrThrow(Biomes.PLAINS));
 
     final String name;
     final String dimension;
@@ -102,7 +103,7 @@ final class RegionWorld implements WorldSnapshot.Sections {
         }
         RegionWorld world = new RegionWorld(name, props);
         Path file = saveDir.resolve("region").resolve("r." + world.regionX + "." + world.regionZ + ".mca");
-        ResourceKey<Level> dimension = ResourceKey.create(Registries.DIMENSION, ResourceLocation.parse(world.dimension));
+        ResourceKey<Level> dimension = ResourceKey.create(Registries.DIMENSION, Identifier.parse(world.dimension));
         try (RegionFile region = new RegionFile(new RegionStorageInfo("benchmark", dimension, "chunk"), file, file.getParent(), false)) {
             // 区域文件一次只给一个线程读;解方块段是大头,按区块并行
             List<CompoundTag> tags = new java.util.ArrayList<>(REGION * REGION);
@@ -129,23 +130,24 @@ final class RegionWorld implements WorldSnapshot.Sections {
         if (chunk == null) {
             return null;
         }
-        if (chunk.getInt("DataVersion") != SharedConstants.getCurrentVersion().getDataVersion().getVersion()) {
-            throw new IllegalStateException("存档的数据版本 " + chunk.getInt("DataVersion") + " 不是当前原版的,先升级再用");
+        int dataVersion = chunk.getIntOr("DataVersion", -1);
+        if (dataVersion != SharedConstants.getCurrentVersion().dataVersion().version()) {
+            throw new IllegalStateException("存档的数据版本 " + dataVersion + " 不是当前原版的,先升级再用");
         }
         LevelChunkSection[] sections = new LevelChunkSection[heights.getSectionsCount()];
-        ListTag list = chunk.getList("sections", Tag.TAG_COMPOUND);
+        ListTag list = chunk.getListOrEmpty("sections");
         for (int i = 0; i < list.size(); i++) {
-            CompoundTag tag = list.getCompound(i);
-            int index = tag.getByte("Y") - heights.getMinSection();
+            CompoundTag tag = list.getCompoundOrEmpty(i);
+            int index = tag.getByteOr("Y", (byte) 0) - heights.getMinSectionY();
             if (index < 0 || index >= sections.length) {
                 continue;
             }
-            PalettedContainer<BlockState> states = tag.contains("block_states", Tag.TAG_COMPOUND)
-                    ? BLOCK_STATES.parse(NbtOps.INSTANCE, tag.getCompound("block_states")).getOrThrow(IllegalStateException::new)
-                    : new PalettedContainer<>(Block.BLOCK_STATE_REGISTRY, Blocks.AIR.defaultBlockState(), PalettedContainer.Strategy.SECTION_STATES);
-            PalettedContainerRO<Holder<Biome>> biomes = tag.contains("biomes", Tag.TAG_COMPOUND)
-                    ? BIOME_CODEC.parse(NbtOps.INSTANCE, tag.getCompound("biomes")).getOrThrow(IllegalStateException::new)
-                    : new PalettedContainer<>(BIOMES.asHolderIdMap(), BIOMES.getHolderOrThrow(Biomes.PLAINS), PalettedContainer.Strategy.SECTION_BIOMES);
+            PalettedContainer<BlockState> states = tag.getCompound("block_states")
+                    .map(t -> BLOCK_STATES.parse(NbtOps.INSTANCE, t).getOrThrow(IllegalStateException::new))
+                    .orElseGet(() -> new PalettedContainer<>(Blocks.AIR.defaultBlockState(), Strategy.createForBlockStates(Block.BLOCK_STATE_REGISTRY)));
+            PalettedContainerRO<Holder<Biome>> biomes = tag.getCompound("biomes")
+                    .<PalettedContainerRO<Holder<Biome>>>map(t -> BIOME_CODEC.parse(NbtOps.INSTANCE, t).getOrThrow(IllegalStateException::new))
+                    .orElseGet(() -> new PalettedContainer<>(BIOMES.getOrThrow(Biomes.PLAINS), Strategy.createForBiomes(BIOMES.asHolderIdMap())));
             sections[index] = new LevelChunkSection(states, biomes);
         }
         return sections;
@@ -156,7 +158,7 @@ final class RegionWorld implements WorldSnapshot.Sections {
         for (int i = 0; props.containsKey("sentinel." + i); i++) {
             String[] f = props.getProperty("sentinel." + i).split(",");
             BlockPos pos = new BlockPos(Integer.parseInt(f[0]), Integer.parseInt(f[1]), Integer.parseInt(f[2]));
-            Block block = BuiltInRegistries.BLOCK.get(ResourceLocation.parse(f[3]));
+            Block block = BuiltInRegistries.BLOCK.getValue(Identifier.parse(f[3]));
             if (!view.getBlockState(pos).is(block)) {
                 throw new IllegalStateException("读到的不是固定存档 " + name + ":" + pos.toShortString() + " 应是 " + f[3] + ",却是 " + view.getBlockState(pos));
             }
@@ -209,9 +211,9 @@ final class RegionWorld implements WorldSnapshot.Sections {
     private static Registry<Biome> loadBiomes() {
         try (MultiPackResourceManager data = new MultiPackResourceManager(PackType.SERVER_DATA,
                 List.of(ServerPacksSource.createVanillaPackSource()))) {
-            RegistryAccess.Frozen loaded = RegistryDataLoader.load(data, RegistryAccess.fromRegistryOfRegistries(BuiltInRegistries.REGISTRY),
+            RegistryAccess.Frozen loaded = RegistryDataLoader.load(data, RegistryAccess.fromRegistryOfRegistries(BuiltInRegistries.REGISTRY).listRegistries().toList(),
                     RegistryDataLoader.WORLDGEN_REGISTRIES);
-            return loaded.registryOrThrow(Registries.BIOME);
+            return loaded.lookupOrThrow(Registries.BIOME);
         }
     }
 }

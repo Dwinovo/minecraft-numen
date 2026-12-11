@@ -61,7 +61,7 @@ public record Destination(Arrival arrival, Goal goal, BlockPos toward) {
             case Where.Cells cells -> cells(her, arrival, cells.cells(), from);
             case Where.Cell cell -> cell(her, arrival, cell.pos());
             case Where.Mob mob -> {
-                Entity entity = mob.ref().in(her.serverLevel());
+                Entity entity = mob.ref().in(her.level());
                 if (entity == null || entity == her) {
                     throw new Gone(mob.ref() + " is not near you — it died, left, or is in an unloaded chunk or another "
                             + "dimension; minecraft.scan.entities() lists who is around");

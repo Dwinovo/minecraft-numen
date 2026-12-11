@@ -41,7 +41,7 @@ public final class BatchStart {
                 pending = null;
                 alignEntityIds();
                 for (ServerLevel level : server.getAllLevels()) {
-                    level.getRandom().setSeed(level.getSeed() ^ level.dimension().location().toString().hashCode());
+                    level.getRandom().setSeed(level.getSeed() ^ level.dimension().identifier().toString().hashCode());
                 }
                 starting = true;
                 try {

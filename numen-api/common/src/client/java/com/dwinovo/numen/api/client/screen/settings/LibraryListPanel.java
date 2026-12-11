@@ -441,7 +441,7 @@ public final class LibraryListPanel<T> {
      * 上一份列表里还没有条目时(页面刚开、数据刚到)不做,整页一起出现。
      */
     private void fadeChanges(List<Line<T>> next) {
-        long now = net.minecraft.Util.getMillis();
+        long now = net.minecraft.util.Util.getMillis();
         boolean hadItems = lines.stream().anyMatch(l -> l.kind() == Kind.ITEM);
         java.util.Set<String> before = new java.util.HashSet<>();
         for (Line<T> l : lines) {

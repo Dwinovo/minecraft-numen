@@ -1,12 +1,13 @@
 package com.dwinovo.numen.plugins.minecraft.gametest;
 
+import com.dwinovo.numen.api.gametest.Checks;
 import com.dwinovo.numen.api.gametest.Bodies;
 import com.dwinovo.numen.api.entity.CompanionFactory;
 import com.dwinovo.numen.api.entity.NumenPlayer;
 import java.util.List;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
-import net.minecraft.gametest.framework.GameTest;
+import com.dwinovo.numen.api.gametest.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.ItemStack;
@@ -52,11 +53,11 @@ public class DigGameTests {
         Mining mine = mineScanned(helper, companion, 9, "minecraft:acacia_log", 2);
 
         succeedWhen(helper, () -> {
-            helper.assertTrue(mine.done(), "dig has not finished");
-            helper.assertTrue(mine.succeeded() && mine.dug() >= 2,
+            Checks.assertTrue(helper, mine.done(), "dig has not finished");
+            Checks.assertTrue(helper, mine.succeeded() && mine.dug() >= 2,
                     "the canopy logs were not dug from the ground: " + mine.outcome());
             for (BlockPos rel : logs) {
-                helper.assertTrue(level.getBlockState(helper.absolutePos(rel)).isAir(),
+                Checks.assertTrue(helper, level.getBlockState(helper.absolutePos(rel)).isAir(),
                         "a canopy log is still up at " + rel.toShortString());
             }
             CompanionFactory.despawn(level.getServer(), companion);
@@ -78,12 +79,12 @@ public class DigGameTests {
         Mining mine = mineScanned(helper, companion, 9, "minecraft:stripped_birch_log", 1);
 
         succeedWhen(helper, () -> {
-            helper.assertTrue(mine.done(), "dig has not finished");
+            Checks.assertTrue(helper, mine.done(), "dig has not finished");
             String reply = mine.outcome();
-            helper.assertTrue(!mine.succeeded() && reply.contains("found no path to target")
+            Checks.assertTrue(helper, !mine.succeeded() && reply.contains("found no path to target")
                             && reply.contains("every way needs blocks to pillar or bridge with"),
                     "an out-of-reach log did not end as unreachable for want of blocks to pillar with: " + reply);
-            helper.assertTrue(level.getBlockState(helper.absolutePos(logRel)).is(Blocks.STRIPPED_BIRCH_LOG),
+            Checks.assertTrue(helper, level.getBlockState(helper.absolutePos(logRel)).is(Blocks.STRIPPED_BIRCH_LOG),
                     "the out-of-reach log is gone");
             // 悬着的原木收走,后面批次的扫描不会把它当目标
             level.removeBlock(helper.absolutePos(logRel), false);
@@ -121,8 +122,8 @@ public class DigGameTests {
         Mining mine = mineScanned(helper, companion, 8, "minecraft:deepslate_diamond_ore", 2);
 
         succeedWhen(helper, () -> {
-            helper.assertTrue(mine.done(), "dig has not finished");
-            helper.assertTrue(mine.succeeded() && mine.dug() >= 2,
+            Checks.assertTrue(helper, mine.done(), "dig has not finished");
+            Checks.assertTrue(helper, mine.succeeded() && mine.dug() >= 2,
                     "companion has not dug 2 diamond ores: " + mine.outcome());
             CompanionFactory.despawn(level.getServer(), companion);
         });
@@ -148,10 +149,10 @@ public class DigGameTests {
         Mining mine = mineScanned(helper, companion, 8, "minecraft:iron_ore", 1);
 
         succeedWhen(helper, () -> {
-            helper.assertTrue(mine.done(), "dig has not finished");
-            helper.assertTrue(!mine.succeeded() && mine.outcome().contains("can't be dug: breaking it would let liquid in"),
+            Checks.assertTrue(helper, mine.done(), "dig has not finished");
+            Checks.assertTrue(helper, !mine.succeeded() && mine.outcome().contains("can't be dug: breaking it would let liquid in"),
                     "the reply does not say the ore by the lava cannot be broken: " + mine.outcome());
-            helper.assertTrue(level.getBlockState(ore).is(Blocks.IRON_ORE)
+            Checks.assertTrue(helper, level.getBlockState(ore).is(Blocks.IRON_ORE)
                             && level.getBlockState(lava).is(Blocks.LAVA),
                     "the ore was broken or the lava got out");
             CompanionFactory.despawn(level.getServer(), companion);
@@ -196,15 +197,15 @@ public class DigGameTests {
                 + "return {dug = r.dug, without_drops = r.without_drops, drops = #r.drops + #r.on_ground}");
 
         succeedWhen(helper, () -> {
-            helper.assertTrue(dig.done(), "dig has not finished");
-            helper.assertTrue(dig.succeeded(), "the dig failed: " + dig.receipt());
+            Checks.assertTrue(helper, dig.done(), "dig has not finished");
+            Checks.assertTrue(helper, dig.succeeded(), "the dig failed: " + dig.receipt());
             com.google.gson.JsonObject returned = dig.data().getAsJsonObject("returned");
-            helper.assertTrue(returned.get("dug").getAsInt() == 1 && returned.get("without_drops").getAsInt() == 1
+            Checks.assertTrue(helper, returned.get("dug").getAsInt() == 1 && returned.get("without_drops").getAsInt() == 1
                             && returned.get("drops").getAsInt() == 0,
                     "the value does not say one cell was dug and dropped nothing: " + dig.receipt());
-            helper.assertTrue(helper.getLevel().getBlockState(ore).isAir(), "the ore is still there: " + dig.receipt());
-            helper.assertTrue(companion.getInventory().countItem(Items.DIAMOND) == 0, "a diamond dropped");
-            helper.assertTrue(dig.receipt().contains("Nothing dropped.")
+            Checks.assertTrue(helper, helper.getLevel().getBlockState(ore).isAir(), "the ore is still there: " + dig.receipt());
+            Checks.assertTrue(helper, companion.getInventory().countItem(Items.DIAMOND) == 0, "a diamond dropped");
+            Checks.assertTrue(helper, dig.receipt().contains("Nothing dropped.")
                             && dig.receipt().contains("diamond_ore drops only when dug with a tool that fits it"),
                     "the receipt does not say nothing dropped and why: " + dig.receipt());
             CompanionFactory.despawn(helper.getLevel().getServer(), companion);
@@ -226,17 +227,17 @@ public class DigGameTests {
         ToolRun dug = lua(companion, "minecraft.work.dig(" + xyz(air) + ")");
 
         succeedWhen(helper, () -> {
-            helper.assertTrue(dig.done() && dug.done(), "dig has not finished");
-            helper.assertTrue(!dig.succeeded() && dig.task() == null && "not_found".equals(dig.kind())
+            Checks.assertTrue(helper, dig.done() && dug.done(), "dig has not finished");
+            Checks.assertTrue(helper, !dig.succeeded() && dig.task() == null && "not_found".equals(dig.kind())
                             && dig.outcome().contains("the blocks given are all gone or have changed since they were "
                                     + "seen, so I did not start")
                             && "minecraft.scan.blocks(\"minecraft:emerald_ore\")".equals(dig.hint()),
                     "the refusal does not say the blocks are gone and how to look again: " + dig.outcome() + " | "
                             + dig.hint());
-            helper.assertTrue(!dug.succeeded() && dug.task() == null && "not_found".equals(dug.kind())
+            Checks.assertTrue(helper, !dug.succeeded() && dug.task() == null && "not_found".equals(dug.kind())
                             && dug.outcome().contains("the 1 cell(s) given hold nothing to dig — air or fluid"),
                     "the refusal does not say the cells hold nothing: " + dug.outcome());
-            helper.assertTrue(companion.blockPosition().distSqr(start) <= 4, "she wandered off looking for it");
+            Checks.assertTrue(helper, companion.blockPosition().distSqr(start) <= 4, "she wandered off looking for it");
             CompanionFactory.despawn(helper.getLevel().getServer(), companion);
         });
     }
@@ -251,15 +252,15 @@ public class DigGameTests {
         Mining mine = mineScanned(helper, companion, 8, "minecraft:obsidian", 1);
 
         steps(helper)
-                .thenWaitUntil(() -> helper.assertTrue(digging(companion),
+                .thenWaitUntil(() -> Checks.assertTrue(helper, digging(companion),
                         "she has not started digging the obsidian"))
                 .thenExecute(() -> com.dwinovo.numen.api.task.CompanionTickDispatcher.cancelFor(companion))
-                .thenWaitUntil(() -> helper.assertTrue(mine.done() && mine.outcome().startsWith("the owner pressed Stop"),
+                .thenWaitUntil(() -> Checks.assertTrue(helper, mine.done() && mine.outcome().startsWith("the owner pressed Stop"),
                         "the dig did not end as stopped by the owner: " + mine.outcome()))
                 .thenWaitUntil(() -> {
-                    helper.assertTrue(helper.getLevel().getBlockState(block).is(Blocks.OBSIDIAN),
+                    Checks.assertTrue(helper, helper.getLevel().getBlockState(block).is(Blocks.OBSIDIAN),
                             "the obsidian was broken after the stop");
-                    helper.assertTrue(!digging(companion), "she is still digging after the stop");
+                    Checks.assertTrue(helper, !digging(companion), "she is still digging after the stop");
                 })
                 .thenExecute(() -> CompanionFactory.despawn(helper.getLevel().getServer(), companion))
                 .thenSucceed();
@@ -288,9 +289,9 @@ public class DigGameTests {
         Mining mine = mineScanned(helper, companion, 7, "minecraft:gold_block", 12);
 
         steps(helper)
-                .thenWaitUntil(() -> helper.assertTrue(mine.done(), "dig has not finished"))
+                .thenWaitUntil(() -> Checks.assertTrue(helper, mine.done(), "dig has not finished"))
                 .thenWaitUntil(() -> {
-                    helper.assertTrue(mine.succeeded(), "dig failed: " + mine.outcome());
+                    Checks.assertTrue(helper, mine.succeeded(), "dig failed: " + mine.outcome());
                     int held = companion.getInventory().countItem(Items.GOLD_BLOCK);
                     int left = 0;
                     for (int x = 4; x <= 13; x++) {
@@ -301,14 +302,14 @@ public class DigGameTests {
                             }
                         }
                     }
-                    helper.assertTrue(blocks - left == 12,
+                    Checks.assertTrue(helper, blocks - left == 12,
                             "asked for 12 blocks, broke " + (blocks - left));
                     long onTheGround = level.getEntitiesOfClass(
                             net.minecraft.world.entity.item.ItemEntity.class,
                             new net.minecraft.world.phys.AABB(helper.absolutePos(new BlockPos(8, 2, 8)))
                                     .inflate(24.0),
                             ie -> ie.getItem().is(Items.GOLD_BLOCK)).stream().mapToInt(ie -> ie.getItem().getCount()).sum();
-                    helper.assertTrue(held + onTheGround == 12, "12 blocks were dug, but she holds " + held + " and "
+                    Checks.assertTrue(helper, held + onTheGround == 12, "12 blocks were dug, but she holds " + held + " and "
                             + onTheGround + " lie on the ground");
                 })
                 .thenExecute(() -> CompanionFactory.despawn(level.getServer(), companion))
@@ -333,21 +334,21 @@ public class DigGameTests {
         ToolRun dig = lua(companion, "minecraft.work.dig(" + xyz(hay) + ")");
 
         succeedWhen(helper, () -> {
-            helper.assertTrue(dig.done(), "work dig has not finished");
-            helper.assertTrue(dig.succeeded() && dig.outcome().startsWith("dug 1 cell(s) of hay_block"),
+            Checks.assertTrue(helper, dig.done(), "work dig has not finished");
+            Checks.assertTrue(helper, dig.succeeded() && dig.outcome().startsWith("dug 1 cell(s) of hay_block"),
                     "the cell was not dug: " + dig.outcome());
             var result = dig.result(com.dwinovo.numen.plugins.minecraft.task.dig.DigCompanionTask.Dug.class);
-            helper.assertTrue(result.drops().equals(List.of(new com.dwinovo.numen.plugins.minecraft.task.dig.DigCompanionTask.DugOut(
+            Checks.assertTrue(helper, result.drops().equals(List.of(new com.dwinovo.numen.plugins.minecraft.task.dig.DigCompanionTask.DugOut(
                             "minecraft:hay_block", 1))) && result.onGround().size() == 1
                             && result.onGround().get(0).item().equals("minecraft:hay_block")
                             && result.onGround().get(0).count() == 1
                             && companion.getInventory().countItem(Items.HAY_BLOCK) == 0,
                     "the hay is not told as dug out and lying on the ground: " + result);
-            helper.assertTrue(dig.outcome().contains("Dug out: 1 hay_block. Of that, on the ground now: 1 hay_block"),
+            Checks.assertTrue(helper, dig.outcome().contains("Dug out: 1 hay_block. Of that, on the ground now: 1 hay_block"),
                     "the reply does not say what was dug out and where it is: " + dig.outcome());
-            helper.assertTrue(level.getBlockState(hay).isAir(), "the hay is still there");
-            helper.assertTrue(level.getBlockState(spare).is(Blocks.HAY_BLOCK), "the hay that was not named was dug");
-            helper.assertTrue(companion.blockPosition().equals(stand), "she moved to dig a cell within her reach");
+            Checks.assertTrue(helper, level.getBlockState(hay).isAir(), "the hay is still there");
+            Checks.assertTrue(helper, level.getBlockState(spare).is(Blocks.HAY_BLOCK), "the hay that was not named was dug");
+            Checks.assertTrue(helper, companion.blockPosition().equals(stand), "she moved to dig a cell within her reach");
             CompanionFactory.despawn(level.getServer(), companion);
         });
     }
@@ -364,7 +365,7 @@ public class DigGameTests {
         level.setBlockAndUpdate(obsidian, Blocks.OBSIDIAN.defaultBlockState());
         NumenPlayer companion = spawnAt(helper, "gametest_delayed", new BlockPos(6, 2, 8), false);
         companion.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new ItemStack(Items.DIAMOND_PICKAXE));
-        com.dwinovo.numen.api.permission.PermissionStore.of(companion.getServer(), companion.getOwnerUuid())
+        com.dwinovo.numen.api.permission.PermissionStore.of(companion.level().getServer(), companion.getOwnerUuid())
                 .preset(companion.getUUID(), com.dwinovo.numen.permission.Preset.BYPASS);
         var mouse = companion.mouse();
         com.dwinovo.numen.api.entity.Mouse.Strike[] refused = {null};
@@ -376,7 +377,7 @@ public class DigGameTests {
                     for (int presses = 0; presses < 2000 && !mouse.stopSent(); presses++) {
                         mouse.dig(obsidian);
                     }
-                    helper.assertTrue(level.getBlockState(obsidian).is(Blocks.OBSIDIAN) && mouse.stopSent()
+                    Checks.assertTrue(helper, level.getBlockState(obsidian).is(Blocks.OBSIDIAN) && mouse.stopSent()
                                     && (boolean) DELAYED_DESTROY.get(companion.gameMode),
                             "the server did not hold the block as a delayed destroy: " + level.getBlockState(obsidian));
                 })
@@ -385,11 +386,11 @@ public class DigGameTests {
                     if (strike instanceof com.dwinovo.numen.api.entity.Mouse.Strike.Refused && refused[0] == null) {
                         refused[0] = strike;
                     }
-                    helper.assertTrue(refused[0] == null, "the mouse gave up on a block that was still there: " + refused[0]);
-                    helper.assertTrue(strike instanceof com.dwinovo.numen.api.entity.Mouse.Strike.Broke,
+                    Checks.assertTrue(helper, refused[0] == null, "the mouse gave up on a block that was still there: " + refused[0]);
+                    Checks.assertTrue(helper, strike instanceof com.dwinovo.numen.api.entity.Mouse.Strike.Broke,
                             "the obsidian has not broken yet: " + strike);
-                    helper.assertTrue(level.getBlockState(obsidian).isAir(), "the block is still there");
-                    helper.assertTrue(!level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class,
+                    Checks.assertTrue(helper, level.getBlockState(obsidian).isAir(), "the block is still there");
+                    Checks.assertTrue(helper, !level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class,
                                     new net.minecraft.world.phys.AABB(obsidian).inflate(1.5),
                                     item -> item.getItem().is(Items.OBSIDIAN)).isEmpty(),
                             "the obsidian she dug out is not lying where it was dug");
@@ -410,19 +411,19 @@ public class DigGameTests {
         level.setBlockAndUpdate(obsidian, Blocks.OBSIDIAN.defaultBlockState());
         NumenPlayer companion = spawnAt(helper, "gametest_hasty", new BlockPos(6, 2, 8), false);
         companion.getInventory().add(new ItemStack(Items.DIAMOND_PICKAXE));
-        companion.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.DIG_SPEED,
+        companion.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.HASTE,
                 100000, 4, false, false));
         ToolRun dig = lua(companion, "minecraft.work.dig(" + xyz(obsidian) + ")");
 
         succeedWhen(helper, () -> {
-            if (companion.mouse().progress() >= 0.9f && companion.hasEffect(net.minecraft.world.effect.MobEffects.DIG_SPEED)) {
+            if (companion.mouse().progress() >= 0.9f && companion.hasEffect(net.minecraft.world.effect.MobEffects.HASTE)) {
                 companion.removeAllEffects();
             }
-            helper.assertTrue(dig.done(), "work dig has not finished");
-            helper.assertTrue(dig.succeeded() && dig.outcome().startsWith("dug 1 cell(s) of obsidian"),
+            Checks.assertTrue(helper, dig.done(), "work dig has not finished");
+            Checks.assertTrue(helper, dig.succeeded() && dig.outcome().startsWith("dug 1 cell(s) of obsidian"),
                     "the obsidian the server broke was not counted: " + dig.outcome());
             var drops = dig.result(com.dwinovo.numen.plugins.minecraft.task.dig.DigCompanionTask.Dug.class).drops();
-            helper.assertTrue(drops.equals(List.of(new com.dwinovo.numen.plugins.minecraft.task.dig.DigCompanionTask.DugOut("minecraft:obsidian", 1))),
+            Checks.assertTrue(helper, drops.equals(List.of(new com.dwinovo.numen.plugins.minecraft.task.dig.DigCompanionTask.DugOut("minecraft:obsidian", 1))),
                     "what she dug out does not match: " + drops);
             CompanionFactory.despawn(level.getServer(), companion);
         });
@@ -452,14 +453,14 @@ public class DigGameTests {
         ToolRun dig = lua(companion, "minecraft.work.dig(" + xyz(ore) + ")");
 
         succeedWhen(helper, () -> {
-            helper.assertTrue(dig.done(), "work dig has not finished");
-            helper.assertTrue(dig.succeeded() && level.getBlockState(ore).isAir(), "the ore was not dug: " + dig.outcome());
+            Checks.assertTrue(helper, dig.done(), "work dig has not finished");
+            Checks.assertTrue(helper, dig.succeeded() && level.getBlockState(ore).isAir(), "the ore was not dug: " + dig.outcome());
             for (BlockPos cell : wall) {
-                helper.assertTrue(level.getBlockState(cell).is(Blocks.STONE), "the wall in between was dug at " + cell);
+                Checks.assertTrue(helper, level.getBlockState(cell).is(Blocks.STONE), "the wall in between was dug at " + cell);
             }
-            helper.assertTrue(companion.blockPosition().equals(stand), "she moved to dig a block within her reach");
+            Checks.assertTrue(helper, companion.blockPosition().equals(stand), "she moved to dig a block within her reach");
             var result = dig.result(com.dwinovo.numen.plugins.minecraft.task.dig.DigCompanionTask.Dug.class);
-            helper.assertTrue(companion.getInventory().countItem(Items.RAW_IRON) == 0
+            Checks.assertTrue(helper, companion.getInventory().countItem(Items.RAW_IRON) == 0
                             && result.drops().equals(List.of(new com.dwinovo.numen.plugins.minecraft.task.dig.DigCompanionTask.DugOut(
                                     "minecraft:raw_iron", 1))) && result.onGround().size() == 1
                             && result.onGround().get(0).item().equals("minecraft:raw_iron")
@@ -484,10 +485,10 @@ public class DigGameTests {
                 + "return #r.on_ground");
 
         succeedWhen(helper, () -> {
-            helper.assertTrue(dig.done(), "the program has not finished");
-            helper.assertTrue(dig.succeeded() && dig.data().get("returned").getAsInt() == 1,
+            Checks.assertTrue(helper, dig.done(), "the program has not finished");
+            Checks.assertTrue(helper, dig.succeeded() && dig.data().get("returned").getAsInt() == 1,
                     "the dig did not hand back the one drop on the ground: " + dig.receipt());
-            helper.assertTrue(companion.getInventory().countItem(Items.HAY_BLOCK) == 1,
+            Checks.assertTrue(helper, companion.getInventory().countItem(Items.HAY_BLOCK) == 1,
                     "walking to the drop did not pick it up: " + dig.receipt());
             CompanionFactory.despawn(level.getServer(), companion);
         });
@@ -513,16 +514,16 @@ public class DigGameTests {
 
         succeedWhen(helper, () -> {
             if (dig[0] == null) {
-                helper.assertTrue(scanned.reply() != null, "the scan has not replied");
+                Checks.assertTrue(helper, scanned.reply() != null, "the scan has not replied");
                 level.setBlockAndUpdate(changed, Blocks.STONE.defaultBlockState());
                 dig[0] = lua(companion, "minecraft.work.dig(" + blocksIn(scanned.reply()) + ")");
             }
-            helper.assertTrue(dig[0].done(), "work dig has not finished");
-            helper.assertTrue(dig[0].succeeded() && dig[0].outcome().startsWith("dug 3 cell(s) of copper_ore"),
+            Checks.assertTrue(helper, dig[0].done(), "work dig has not finished");
+            Checks.assertTrue(helper, dig[0].succeeded() && dig[0].outcome().startsWith("dug 3 cell(s) of copper_ore"),
                     "the three copper ores still there were not dug out: " + dig[0].outcome());
             for (BlockPos rel : ores) {
                 BlockPos cell = helper.absolutePos(rel);
-                helper.assertTrue(cell.equals(changed) ? level.getBlockState(cell).is(Blocks.STONE)
+                Checks.assertTrue(helper, cell.equals(changed) ? level.getBlockState(cell).is(Blocks.STONE)
                                 : level.getBlockState(cell).isAir(),
                         "the wrong cell was dug or left at " + rel.toShortString());
             }
@@ -550,18 +551,18 @@ public class DigGameTests {
 
         succeedWhen(helper, () -> {
             if (dig[0] == null) {
-                helper.assertTrue(scanned.done() && scanned.succeeded(), "the scan has not replied: " + scanned.reply());
+                Checks.assertTrue(helper, scanned.done() && scanned.succeeded(), "the scan has not replied: " + scanned.reply());
                 dig[0] = lua(companion, "minecraft.work.dig(" + blocksIn(scanned.reply()) + ")");
             }
-            helper.assertTrue(dig[0].done(), "work dig has not finished");
+            Checks.assertTrue(helper, dig[0].done(), "work dig has not finished");
             String said = dig[0].outcome();
-            helper.assertTrue(dig[0].succeeded() && said.startsWith("dug " + vein.size() + " cell(s) of pearlescent_froglight")
+            Checks.assertTrue(helper, dig[0].succeeded() && said.startsWith("dug " + vein.size() + " cell(s) of pearlescent_froglight")
                             && !said.contains("out of my reach"),
                     "the reply does not say the whole vein was dug: " + said);
             for (BlockPos cell : vein) {
-                helper.assertTrue(level.getBlockState(cell).isAir(), "a froglight is left at " + cell.toShortString());
+                Checks.assertTrue(helper, level.getBlockState(cell).isAir(), "a froglight is left at " + cell.toShortString());
             }
-            helper.assertTrue(companion.blockPosition().distSqr(stand) > 9, "she dug it all without walking along it");
+            Checks.assertTrue(helper, companion.blockPosition().distSqr(stand) > 9, "she dug it all without walking along it");
             CompanionFactory.despawn(level.getServer(), companion);
         });
     }

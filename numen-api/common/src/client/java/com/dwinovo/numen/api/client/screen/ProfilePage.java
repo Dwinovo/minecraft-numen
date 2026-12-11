@@ -22,9 +22,10 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.player.AbstractClientPlayer;
+import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.resources.language.I18n;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.item.ItemStack;
@@ -79,12 +80,12 @@ final class ProfilePage {
     private static final EquipmentSlot[] ARMOR = {
             EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET};
 
-    private static final ResourceLocation HEART_BG = ResourceLocation.withDefaultNamespace("hud/heart/container");
-    private static final ResourceLocation HEART_FULL = ResourceLocation.withDefaultNamespace("hud/heart/full");
-    private static final ResourceLocation HEART_HALF = ResourceLocation.withDefaultNamespace("hud/heart/half");
-    private static final ResourceLocation FOOD_BG = ResourceLocation.withDefaultNamespace("hud/food_empty");
-    private static final ResourceLocation FOOD_FULL = ResourceLocation.withDefaultNamespace("hud/food_full");
-    private static final ResourceLocation FOOD_HALF = ResourceLocation.withDefaultNamespace("hud/food_half");
+    private static final Identifier HEART_BG = Identifier.withDefaultNamespace("hud/heart/container");
+    private static final Identifier HEART_FULL = Identifier.withDefaultNamespace("hud/heart/full");
+    private static final Identifier HEART_HALF = Identifier.withDefaultNamespace("hud/heart/half");
+    private static final Identifier FOOD_BG = Identifier.withDefaultNamespace("hud/food_empty");
+    private static final Identifier FOOD_FULL = Identifier.withDefaultNamespace("hud/food_full");
+    private static final Identifier FOOD_HALF = Identifier.withDefaultNamespace("hud/food_half");
 
     private final Font font;
     /** 滚到哪了(像素,按趋近走)、要滚到哪、整页多高、看得见多高。 */
@@ -389,8 +390,8 @@ final class ProfilePage {
             g.fill(x + w - 3, ty, x + w - 1, ty + th, (t.textDim() & 0xFFFFFF) | 0x60000000);
         }
         g.disableScissor();
-        if (!hover[0].isEmpty()) g.renderTooltip(font, hover[0], mouseX, mouseY);
-        else if (tip != null) g.renderTooltip(font, Component.literal(tip), mouseX, mouseY);
+        if (!hover[0].isEmpty()) g.setTooltipForNextFrame(font, hover[0], mouseX, mouseY);
+        else if (tip != null) g.setTooltipForNextFrame(font, Component.literal(tip), mouseX, mouseY);
     }
 
     /** 背包格子:左盔甲 2×2 + 副手,右合成 2×2 → 结果;下面 3×9 背包与快捷栏。 */
@@ -548,14 +549,14 @@ final class ProfilePage {
 
     /** 一排 0..max 的体征图标(一格两点),原版 HUD 贴图。 */
     private static void statRow(GuiGraphics g, int x, int y, float value, float max,
-                                ResourceLocation full, ResourceLocation half, ResourceLocation empty) {
+                                Identifier full, Identifier half, Identifier empty) {
         int units = Math.max(1, (int) Math.ceil(max / 2f));
         for (int i = 0; i < units; i++) {
             int ix = x + i * ICON;
-            g.blitSprite(empty, ix, y, ICON, ICON);
+            g.blitSprite(RenderPipelines.GUI_TEXTURED, empty, ix, y, ICON, ICON);
             float v = value - i * 2f;
-            if (v >= 2f) g.blitSprite(full, ix, y, ICON, ICON);
-            else if (v >= 1f) g.blitSprite(half, ix, y, ICON, ICON);
+            if (v >= 2f) g.blitSprite(RenderPipelines.GUI_TEXTURED, full, ix, y, ICON, ICON);
+            else if (v >= 1f) g.blitSprite(RenderPipelines.GUI_TEXTURED, half, ix, y, ICON, ICON);
         }
     }
 

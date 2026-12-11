@@ -1,11 +1,12 @@
 package com.dwinovo.numen.plugins.minecraft.gametest;
 
 import com.dwinovo.numen.api.entity.CompanionFactory;
+import com.dwinovo.numen.api.gametest.Checks;
 import com.dwinovo.numen.api.entity.NumenPlayer;
 import com.dwinovo.numen.plugins.ftbquests.FtbqApi;
 import com.dwinovo.numen.plugins.ftbquests.QuestBookProbe;
 import com.google.gson.JsonElement;
-import dev.ftb.mods.ftblibrary.config.Tristate;
+import dev.ftb.mods.ftblibrary.client.config.Tristate;
 import dev.ftb.mods.ftbquests.quest.Chapter;
 import dev.ftb.mods.ftbquests.quest.Quest;
 import dev.ftb.mods.ftbquests.quest.QuestObjectBase;
@@ -14,8 +15,8 @@ import dev.ftb.mods.ftbquests.quest.ServerQuestFile;
 import dev.ftb.mods.ftbquests.quest.reward.ItemReward;
 import dev.ftb.mods.ftbquests.quest.task.ItemTask;
 import net.minecraft.core.BlockPos;
-import net.minecraft.gametest.framework.BeforeBatch;
-import net.minecraft.gametest.framework.GameTest;
+import com.dwinovo.numen.api.gametest.BeforeBatch;
+import com.dwinovo.numen.api.gametest.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
@@ -57,15 +58,15 @@ public class FtbQuestsGameTests {
         ToolRun submit = lua(her, "ftbquests.quest.submit(\"" + QuestObjectBase.getCodeString(quest) + "\")");
 
         succeedWhen(helper, () -> {
-            helper.assertTrue(submit.succeeded(), "the hand-in failed: " + submit.outcome());
+            Checks.assertTrue(helper, submit.succeeded(), "the hand-in failed: " + submit.outcome());
             var handed = dataIn(submit.reply()).getAsJsonArray("tasks").get(0).getAsJsonObject();
-            helper.assertTrue("2x Diamond".equals(handed.get("title").getAsString()),
+            Checks.assertTrue(helper, "2x Diamond".equals(handed.get("title").getAsString()),
                     "the hand-in does not name the task as the book does: " + submit.reply());
-            helper.assertTrue(outboxHas(her, "quest_completed", "the quest &quot;Diamond Hunt&quot;"),
+            Checks.assertTrue(helper, outboxHas(her, "quest_completed", "the quest &quot;Diamond Hunt&quot;"),
                     "no quest_completed with the quest's title: " + outboxEntries(her));
-            helper.assertTrue(outboxHas(her, "quest_completed", "the chapter &quot;Mining&quot;"),
+            Checks.assertTrue(helper, outboxHas(her, "quest_completed", "the chapter &quot;Mining&quot;"),
                     "no quest_completed with the chapter's title: " + outboxEntries(her));
-            helper.assertTrue(outboxHas(her, "quest_reward_auto", "3x Emerald (quest &quot;Diamond Hunt&quot;)"),
+            Checks.assertTrue(helper, outboxHas(her, "quest_reward_auto", "3x Emerald (quest &quot;Diamond Hunt&quot;)"),
                     "no quest_reward_auto naming the reward and its quest: " + outboxEntries(her));
             book.remove();
             leave(helper, her);
@@ -91,25 +92,25 @@ public class FtbQuestsGameTests {
 
         succeedWhen(helper, () -> {
             FtbqApi.Quest shown = QuestBookProbe.show(her, QuestObjectBase.getCodeString(plain));
-            helper.assertTrue("Diamond Hunt".equals(shown.title()) && "Mining".equals(shown.chapter()),
+            Checks.assertTrue(helper, "Diamond Hunt".equals(shown.title()) && "Mining".equals(shown.chapter()),
                     "a quest titled by text is named " + shown.title() + " in chapter " + shown.chapter());
-            helper.assertTrue("2x Iron Ingot".equals(shown.tasks().orElseThrow().get(0).title()),
+            Checks.assertTrue(helper, "2x Iron Ingot".equals(shown.tasks().orElseThrow().get(0).title()),
                     "an untitled item task is named " + shown.tasks());
-            helper.assertTrue("3x Emerald".equals(shown.rewards().orElseThrow().get(0).title()),
+            Checks.assertTrue(helper, "3x Emerald".equals(shown.rewards().orElseThrow().get(0).title()),
                     "an untitled item reward is named " + shown.rewards());
 
             shown = QuestBookProbe.show(her, QuestObjectBase.getCodeString(keyed));
-            helper.assertTrue("Emerald".equals(shown.title()),
+            Checks.assertTrue(helper, "Emerald".equals(shown.title()),
                     "a quest titled by a translation key is named " + shown.title());
-            helper.assertTrue("Gold Ingot".equals(shown.tasks().orElseThrow().get(0).title()),
+            Checks.assertTrue(helper, "Gold Ingot".equals(shown.tasks().orElseThrow().get(0).title()),
                     "a task titled by a translation key is named " + shown.tasks());
-            helper.assertTrue("Shiny".equals(shown.rewards().orElseThrow().get(0).title()),
+            Checks.assertTrue(helper, "Shiny".equals(shown.rewards().orElseThrow().get(0).title()),
                     "a reward titled by text is named " + shown.rewards());
 
             shown = QuestBookProbe.show(her, QuestObjectBase.getCodeString(untitled));
-            helper.assertTrue("Apple".equals(shown.title()),
+            Checks.assertTrue(helper, "Apple".equals(shown.title()),
                     "an untitled quest is not named after its first task: " + shown.title());
-            helper.assertTrue("Emerald".equals(QuestBookProbe.show(her, "Emerald").title()),
+            Checks.assertTrue(helper, "Emerald".equals(QuestBookProbe.show(her, "Emerald").title()),
                     "the book cannot find a quest by the title it shows");
             book.remove();
             leave(helper, her);
@@ -132,11 +133,11 @@ public class FtbQuestsGameTests {
         ToolRun asksUntitled = lua(her, "ftbquests.quest.submit(\"" + QuestObjectBase.getCodeString(untitled) + "\")");
 
         succeedWhen(helper, () -> {
-            helper.assertTrue(asksPlain.outcome() != null && asksPlain.outcome().contains("\"Diamond Hunt\" ("),
+            Checks.assertTrue(helper, asksPlain.outcome() != null && asksPlain.outcome().contains("\"Diamond Hunt\" ("),
                     "the refusal does not name a quest titled by text: " + asksPlain.outcome());
-            helper.assertTrue(asksKeyed.outcome() != null && asksKeyed.outcome().contains("\"Lapis Lazuli\" ("),
+            Checks.assertTrue(helper, asksKeyed.outcome() != null && asksKeyed.outcome().contains("\"Lapis Lazuli\" ("),
                     "the refusal does not name a quest titled by a key: " + asksKeyed.outcome());
-            helper.assertTrue(asksUntitled.outcome() != null && asksUntitled.outcome().contains("\"Stick\" ("),
+            Checks.assertTrue(helper, asksUntitled.outcome() != null && asksUntitled.outcome().contains("\"Stick\" ("),
                     "the refusal does not name an untitled quest: " + asksUntitled.outcome());
             book.remove();
             leave(helper, her);
@@ -163,11 +164,11 @@ public class FtbQuestsGameTests {
 
     /**
      * 用例用的一章任务书,代码搭在服务端那本 {@link ServerQuestFile} 里,和 FTB 的编辑器建对象走同一个入口
-     * ({@code create} 与 {@code onCreated});标题 null 是不写标题。
+     * ({@code create}、{@code onCreated}、{@code refreshIDMap});标题 null 是不写标题。
      */
     private static final class Fixture {
 
-        private final ServerQuestFile file = ServerQuestFile.INSTANCE;
+        private final ServerQuestFile file = ServerQuestFile.getInstance();
         private final Chapter chapter;
 
         Fixture(String title) {
@@ -199,22 +200,27 @@ public class FtbQuestsGameTests {
                 reward.setRawTitle(title);
             }
             reward.onCreated();
+            file.refreshIDMap();
             file.clearCachedData();
         }
 
         private QuestObjectBase create(QuestObjectType type, long parent, CompoundTag extra, String title) {
             QuestObjectBase object = file.create(file.newID(), type, parent, extra);
-            object.readData(new CompoundTag(), file.holderLookup());
+            // FTB 的 readData 要求键齐全:和编辑器一样,先把新对象的默认数据写出来,再照它读回去
+            CompoundTag data = new CompoundTag();
+            object.writeData(data, file.holderLookup());
+            object.readData(data, file.holderLookup());
             if (title != null) {
                 object.setRawTitle(title);
             }
             object.onCreated();
+            file.refreshIDMap();
             file.clearCachedData();
             return object;
         }
 
         void remove() {
-            file.deleteObjects(java.util.List.of(chapter.id));
+            file.deleteObject(chapter.id);
         }
     }
 }

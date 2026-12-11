@@ -31,10 +31,11 @@ import com.dwinovo.numen.api.mind.Slot;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.PlayerFaceRenderer;
+import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.resources.DefaultPlayerSkin;
-import net.minecraft.client.resources.PlayerSkin;
+import net.minecraft.world.entity.player.PlayerSkin;
 import net.minecraft.client.resources.language.I18n;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -248,13 +249,13 @@ public final class SetupPage {
         float px = Math.min(BODY_PX, (h - 20) / 32f);
         s.roundRect(x, y, w, h, 4f, 0, pal.s3(), hp);
         s.roundRect(x + w / 2f - 22, y + h - 14, 44, 8, 4f, pal.s3(), 0, 0f);
-        ResourceLocation skin;
+        Identifier skin;
         boolean slim;
         if (editing != null) {
             // 改已有的她:她此刻穿着的那张
             PlayerSkin worn = KnownSkins.of(editing);
-            skin = worn.texture();
-            slim = worn.model() == PlayerSkin.Model.SLIM;
+            skin = worn.body().texturePath();
+            slim = worn.model() == net.minecraft.world.entity.player.PlayerModelType.SLIM;
         } else {
             SkinChoices.Pick pick = rows.draft().skin();
             skin = pick == null ? DefaultPlayerSkin.getDefaultTexture()
@@ -262,11 +263,11 @@ public final class SetupPage {
             slim = pick != null && "slim".equals(pick.variant());
         }
         if (skin != null) {
-            g.pose().pushPose();
-            g.pose().translate(x + w / 2f - 8 * px, y + h - 10 - 32 * px, 0f);
-            g.pose().scale(px, px, 1f);
+            g.pose().pushMatrix();
+            g.pose().translate(x + w / 2f - 8 * px, y + h - 10 - 32 * px);
+            g.pose().scale(px, px);
             drawBody(g, skin, slim);
-            g.pose().popPose();
+            g.pose().popMatrix();
         }
     }
 
@@ -277,9 +278,7 @@ public final class SetupPage {
      * 整个人的正面(原型的预览),从原点起一个皮肤像素画一个单位(16 宽、32 高),放大由调用方的变换定:
      * 头、身体、两臂、两腿各从 64×64 的皮肤上取,外层(帽子、衣服、袖子、裤腿)盖在里层上。纤细的手臂 3 宽,经典的 4 宽。
      */
-    private void drawBody(GuiGraphics g, ResourceLocation tex, boolean slim) {
-        g.flush();
-        com.mojang.blaze3d.systems.RenderSystem.enableBlend();
+    private void drawBody(GuiGraphics g, Identifier tex, boolean slim) {
         int arm = slim ? 3 : 4;
         // {屏幕上的位置与大小(皮肤像素), 贴图里的位置}:先里层、后外层
         int[][] parts = {
@@ -290,9 +289,8 @@ public final class SetupPage {
                 {4 - arm, 8, arm, 12, 44, 36}, {12, 8, arm, 12, 52, 52},
                 {4, 20, 4, 12, 4, 36}, {8, 20, 4, 12, 4, 52}};
         for (int[] q : parts) {
-            g.blit(tex, q[0], q[1], q[2], q[3], q[4], q[5], q[2], q[3], 64, 64);
+            g.blit(RenderPipelines.GUI_TEXTURED, tex, q[0], q[1], q[4], q[5], q[2], q[3], q[2], q[3], 64, 64);
         }
-        com.mojang.blaze3d.systems.RenderSystem.disableBlend();
     }
 
     /**
@@ -320,10 +318,10 @@ public final class SetupPage {
                 s.roundRect(cx, cy, CHIP, CHIP, 4f, pal.s1(), 0, 0f);
                 frame.icon("plus", cx + 3, cy + 3, 10, pal.text2(), 0f);
             } else {
-                ResourceLocation face = editing != null ? KnownSkins.of(editing).texture()
+                Identifier face = editing != null ? KnownSkins.of(editing).body().texturePath()
                         : def ? DefaultPlayerSkin.getDefaultTexture()
                         : SkinTextures.faceOf(choice.where() + ":" + choice.name(), choice.png());
-                if (face != null) PlayerFaceRenderer.draw(g, face, cx, cy, CHIP);
+                if (face != null) PlayerFaceRenderer.draw(g, face, cx, cy, CHIP, true, false, -1);
             }
             final SkinChoices.Choice c = choice;
             final boolean isPlus = plus;

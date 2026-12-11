@@ -9,7 +9,7 @@ import net.minecraft.core.RegistryAccess;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -75,7 +75,7 @@ public final class Fragments {
     }
 
     /** 把编码后的字节切成片。 */
-    static List<CustomPacketPayload> split(Wire direction, int id, ResourceLocation kind, byte[] encoded) {
+    static List<CustomPacketPayload> split(Wire direction, int id, Identifier kind, byte[] encoded) {
         if (!direction.carries(encoded.length)) {
             throw new IllegalStateException(kind + " came to " + encoded.length + " bytes, over the "
                     + Wire.MESSAGE_BYTES + " bytes one message " + direction + " carries; whoever sends it checks "
@@ -153,7 +153,7 @@ public final class Fragments {
     public record Pending() implements Outcome {}
 
     /** 收齐了:原包的种类与编码后的字节。 */
-    public record Complete(ResourceLocation kind, byte[] bytes) implements Outcome {}
+    public record Complete(Identifier kind, byte[] bytes) implements Outcome {}
 
     /** 这一片不合规矩,它所在的整条消息已经丢弃。 */
     public record Rejected(String why) implements Outcome {}
@@ -162,12 +162,12 @@ public final class Fragments {
     public static final class Inbox {
 
         private static final class Assembly {
-            final ResourceLocation kind;
+            final Identifier kind;
             final int count;
             final List<byte[]> chunks = new ArrayList<>();
             int bytes;
 
-            Assembly(ResourceLocation kind, int count) {
+            Assembly(Identifier kind, int count) {
                 this.kind = kind;
                 this.count = count;
             }

@@ -103,8 +103,8 @@ public final class PlannedView implements SearchView {
     }
 
     @Override
-    public int getMinBuildHeight() {
-        return base.getMinBuildHeight();
+    public int getMinY() {
+        return base.getMinY();
     }
 
     @Override
@@ -113,7 +113,7 @@ public final class PlannedView implements SearchView {
     }
 
     @Override
-    public boolean ultraWarm() {
-        return base.ultraWarm();
+    public boolean waterEvaporates(BlockPos pos) {
+        return base.waterEvaporates(pos);
     }
 }

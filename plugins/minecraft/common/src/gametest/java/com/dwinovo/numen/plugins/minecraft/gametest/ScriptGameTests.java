@@ -1,5 +1,7 @@
 package com.dwinovo.numen.plugins.minecraft.gametest;
 
+import net.minecraft.world.entity.EntitySpawnReason;
+import com.dwinovo.numen.api.gametest.Checks;
 import com.dwinovo.numen.api.NumenPlugins;
 import com.dwinovo.numen.api.agent.provider.LlmToolCall;
 import com.dwinovo.numen.api.agent.loop.Program;
@@ -19,10 +21,10 @@ import com.dwinovo.numen.api.task.CompanionTickDispatcher;
 import com.dwinovo.numen.api.task.TaskRecord;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
-import net.minecraft.gametest.framework.BeforeBatch;
+import com.dwinovo.numen.api.gametest.BeforeBatch;
 import net.minecraft.world.Difficulty;
 import net.minecraft.core.BlockPos;
-import net.minecraft.gametest.framework.GameTest;
+import com.dwinovo.numen.api.gametest.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -73,13 +75,13 @@ public class ScriptGameTests {
         Round round = round(helper, her, script);
 
         succeedWhen(helper, () -> {
-            helper.assertTrue(round.hasSettled(), "the script has not finished");
+            Checks.assertTrue(helper, round.hasSettled(), "the script has not finished");
             String msg = message(round, script);
-            helper.assertTrue(receipt(round, script).get("success").getAsBoolean(), "the script failed: " + msg);
-            helper.assertTrue(level.getBlockState(first).isAir() && level.getBlockState(second).isAir(),
+            Checks.assertTrue(helper, receipt(round, script).get("success").getAsBoolean(), "the script failed: " + msg);
+            Checks.assertTrue(helper, level.getBlockState(first).isAir() && level.getBlockState(second).isAir(),
                     "not both cells were cleared: " + msg);
-            helper.assertTrue(msg.startsWith("ok · 2 calls"), msg);
-            helper.assertTrue(msg.matches("(?s).*\nstderr:\nline 1 minecraft\\.build\\.place: .*\nline 2 minecraft\\.build\\.place: .*"),
+            Checks.assertTrue(helper, msg.startsWith("ok · 2 calls"), msg);
+            Checks.assertTrue(helper, msg.matches("(?s).*\nstderr:\nline 1 minecraft\\.build\\.place: .*\nline 2 minecraft\\.build\\.place: .*"),
                     "a line did not wait for its task to finish and report its account: " + msg);
             CompanionFactory.despawn(level.getServer(), her);
         });
@@ -100,24 +102,24 @@ public class ScriptGameTests {
         Round round = round(helper, her, script);
 
         steps(helper)
-                .thenWaitUntil(() -> helper.assertTrue(CompanionTickDispatcher.currentTaskFor(her.getUUID()) != null,
+                .thenWaitUntil(() -> Checks.assertTrue(helper, CompanionTickDispatcher.currentTaskFor(her.getUUID()) != null,
                         "the walk has not started"))
                 .thenExecute(() -> {
-                    helper.assertTrue(round.result(script) == null, "the script ended before the walk did");
+                    Checks.assertTrue(helper, round.result(script) == null, "the script ended before the walk did");
                     round.ownerStops();
                 })
-                .thenWaitUntil(() -> helper.assertTrue(CompanionTickDispatcher.currentTaskFor(her.getUUID()) == null,
+                .thenWaitUntil(() -> Checks.assertTrue(helper, CompanionTickDispatcher.currentTaskFor(her.getUUID()) == null,
                         "her body is still busy after the stop"))
-                .thenWaitUntil(() -> helper.assertTrue(round.programReceipt() != null,
+                .thenWaitUntil(() -> Checks.assertTrue(helper, round.programReceipt() != null,
                         "the program has not handed in its receipt"))
                 .thenExecute(() -> {
                     // 切断时客户端放弃了这一批(模型从历史里的切断点知道);服务端上的程序当场停下,它的回执写明停在哪
-                    helper.assertTrue(round.result(script) == null, "the cut-off turn was handed a result");
+                    Checks.assertTrue(helper, round.result(script) == null, "the cut-off turn was handed a result");
                     String msg = JsonParser.parseString(round.programReceipt()).getAsJsonObject().get("message")
                             .getAsString();
-                    helper.assertTrue(msg.matches("(?s)The script stopped at line 1 \\(minecraft\\.move\\.walk\\) after 1 call: "
+                    Checks.assertTrue(helper, msg.matches("(?s)The script stopped at line 1 \\(minecraft\\.move\\.walk\\) after 1 call: "
                             + "this turn was cut off; t\\d+ was stopped too\\. Nothing after that ran\\..*"), msg);
-                    helper.assertTrue(level.getBlockState(kept).is(Blocks.STONE), "the line after the stop ran");
+                    Checks.assertTrue(helper, level.getBlockState(kept).is(Blocks.STONE), "the line after the stop ran");
                     CompanionFactory.despawn(level.getServer(), her);
                 })
                 .thenSucceed();
@@ -136,16 +138,16 @@ public class ScriptGameTests {
         Round round = round(helper, her, script);
 
         steps(helper)
-                .thenWaitUntil(() -> helper.assertTrue(CompanionTickDispatcher.currentTaskFor(her.getUUID()) != null,
+                .thenWaitUntil(() -> Checks.assertTrue(helper, CompanionTickDispatcher.currentTaskFor(her.getUUID()) != null,
                         "the walk has not started"))
                 .thenExecute(() -> round.ownerSays("wait, come back"))
-                .thenWaitUntil(() -> helper.assertTrue(round.hasSettled(), "the script did not stop when the owner spoke"))
+                .thenWaitUntil(() -> Checks.assertTrue(helper, round.hasSettled(), "the script did not stop when the owner spoke"))
                 .thenExecute(() -> {
                     String msg = message(round, script);
-                    helper.assertTrue(msg.matches("(?s)The script stopped at line 1 \\(minecraft\\.move\\.walk\\) after 1 call: "
+                    Checks.assertTrue(helper, msg.matches("(?s)The script stopped at line 1 \\(minecraft\\.move\\.walk\\) after 1 call: "
                             + "your owner spoke; t\\d+ keeps running\\..*"), msg);
                     TaskRecord<?> now = CompanionTickDispatcher.currentTaskFor(her.getUUID());
-                    helper.assertTrue(now != null && now.getToolName().equals("minecraft.move.walk"),
+                    Checks.assertTrue(helper, now != null && now.getToolName().equals("minecraft.move.walk"),
                             "the walk is no longer running: " + now);
                     CompanionFactory.despawn(level.getServer(), her);
                 })
@@ -180,16 +182,16 @@ public class ScriptGameTests {
         steps(helper)
                 .thenExecute(() -> round[0] = round(helper, her, run))
                 .thenWaitUntil(() -> {
-                    helper.assertTrue(round[0].hasSettled(), "minecraft.work.dig has not finished");
+                    Checks.assertTrue(helper, round[0].hasSettled(), "minecraft.work.dig has not finished");
                     String msg = message(round[0], run);
-                    helper.assertTrue(msg.startsWith("ok · "), msg);
-                    helper.assertTrue(round[0].data().get("returned").getAsInt()
+                    Checks.assertTrue(helper, msg.startsWith("ok · "), msg);
+                    Checks.assertTrue(helper, round[0].data().get("returned").getAsInt()
                             >= ores.size(), "minecraft.work.dig did not return the cells it dug: " + msg);
                     for (BlockPos ore : ores) {
-                        helper.assertTrue(!level.getBlockState(ore).is(Blocks.IRON_ORE),
+                        Checks.assertTrue(helper, !level.getBlockState(ore).is(Blocks.IRON_ORE),
                                 "ore left at " + ore + ": " + msg);
                     }
-                    helper.assertTrue(her.getInventory().countItem(Items.RAW_IRON) == ores.size(),
+                    Checks.assertTrue(helper, her.getInventory().countItem(Items.RAW_IRON) == ores.size(),
                             "she carries " + her.getInventory().countItem(Items.RAW_IRON) + " raw iron of "
                                     + ores.size() + ": " + msg);
                 })
@@ -215,14 +217,14 @@ public class ScriptGameTests {
                 return {logs = #logs, oak = oak, oak_states = #minecraft.shape.pattern("##*oak_logs")[1].blocks,
                         count = #tall, lowest = tall[1].y, highest = tall[#tall].y}
                 """);
-        helper.assertTrue(run.ranToTheEnd(), "the shape program failed: " + run.receipt());
+        Checks.assertTrue(helper, run.ranToTheEnd(), "the shape program failed: " + run.receipt());
         var got = run.data().getAsJsonObject("returned");
-        helper.assertTrue(got.get("logs").getAsInt() >= 20 && got.get("oak").getAsBoolean(),
+        Checks.assertTrue(helper, got.get("logs").getAsInt() >= 20 && got.get("oak").getAsBoolean(),
                 "##logs is every log of the tag, in its default state: " + got);
-        helper.assertTrue(got.get("oak_states").getAsInt() == 12, "##*oak_logs is 4 blocks of 3 axes: " + got);
-        int height = level.getMaxBuildHeight() - level.getMinBuildHeight();
-        helper.assertTrue(got.get("count").getAsInt() == 4 * height && got.get("lowest").getAsInt() == level.getMinBuildHeight()
-                        && got.get("highest").getAsInt() == level.getMaxBuildHeight() - 1,
+        Checks.assertTrue(helper, got.get("oak_states").getAsInt() == 12, "##*oak_logs is 4 blocks of 3 axes: " + got);
+        int height = level.getMaxY() + 1 - level.getMinY();
+        Checks.assertTrue(helper, got.get("count").getAsInt() == 4 * height && got.get("lowest").getAsInt() == level.getMinY()
+                        && got.get("highest").getAsInt() == level.getMaxY(),
                 "expand_vert reaches from the lowest to the highest block: " + got);
         CompanionFactory.despawn(level.getServer(), her);
         helper.succeed();
@@ -233,10 +235,10 @@ public class ScriptGameTests {
     public static void an_entity_a_scan_found_is_a_place_to_walk_to(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         NumenPlayer her = spawnAt(helper, "gametest_lua_herder", new BlockPos(2, 2, 2), false);
-        var cow = net.minecraft.world.entity.EntityType.COW.create(level);
-        helper.assertTrue(cow != null, "the cow did not spawn");
+        var cow = net.minecraft.world.entity.EntityType.COW.create(level, EntitySpawnReason.STRUCTURE);
+        Checks.assertTrue(helper, cow != null, "the cow did not spawn");
         BlockPos at = helper.absolutePos(new BlockPos(12, 2, 12));
-        cow.moveTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0.0f, 0.0f);
+        cow.snapTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0.0f, 0.0f);
         cow.setNoAi(true);
         level.addFreshEntity(cow);
         LlmToolCall script = programCall("""
@@ -247,12 +249,12 @@ public class ScriptGameTests {
         Round round = round(helper, her, script);
 
         succeedWhen(helper, () -> {
-            helper.assertTrue(round.hasSettled(), "the script has not finished");
+            Checks.assertTrue(helper, round.hasSettled(), "the script has not finished");
             JsonObject receipt = receipt(round, script);
-            helper.assertTrue(receipt.get("success").getAsBoolean()
+            Checks.assertTrue(helper, receipt.get("success").getAsBoolean()
                             && round.data().get("returned").getAsString().equals(com.dwinovo.numen.api.sdk.EntityLabel.of(cow)),
                     "the walk to the cow failed: " + receipt);
-            helper.assertTrue(her.distanceTo(cow) <= 4, "she did not get to the cow: " + her.distanceTo(cow));
+            Checks.assertTrue(helper, her.distanceTo(cow) <= 4, "she did not get to the cow: " + her.distanceTo(cow));
             cow.discard();
             CompanionFactory.despawn(level.getServer(), her);
         });
@@ -320,7 +322,7 @@ public class ScriptGameTests {
         steps(helper)
                 .thenWaitUntil(() -> {
                     seat.pump();
-                    helper.assertTrue(seat.seated(), "her seat is not open");
+                    Checks.assertTrue(helper, seat.seated(), "her seat is not open");
                 })
                 .thenExecute(() -> ServerPrograms.run(her, her.getUUID(), owner.getUUID(),
                         new ServerPrograms.Request("wire-" + UUID.randomUUID(), """
@@ -330,15 +332,15 @@ public class ScriptGameTests {
                         """, Modules.of(her.getUUID()), true), ServerSeats.transport(), CallObserver.NONE, result::set))
                 .thenWaitUntil(() -> {
                     seat.pump();
-                    helper.assertTrue(result.get() != null, "the receipt has not come back");
+                    Checks.assertTrue(helper, result.get() != null, "the receipt has not come back");
                 })
                 .thenExecute(() -> {
                     String receipt = result.get().receipt();
                     JsonObject data = JsonParser.parseString(receipt).getAsJsonObject();
-                    helper.assertTrue(data.get("success").getAsBoolean()
+                    Checks.assertTrue(helper, data.get("success").getAsBoolean()
                                     && data.get("message").getAsString().endsWith("\nreturned: gametest_wire:hello from the client"),
                             "the program did not run with its client function answered over the wire: " + receipt);
-                    helper.assertTrue(result.get().calls().size() == 2,
+                    Checks.assertTrue(helper, result.get().calls().size() == 2,
                             "the calls' outcomes did not come back: " + receipt);
                     seat.leave(owner, her);
                     CompanionFactory.despawn(helper.getLevel().getServer(), her);
@@ -394,17 +396,17 @@ public class ScriptGameTests {
         steps(helper)
                 .thenWaitUntil(() -> {
                     seat.pump();
-                    helper.assertTrue(seat.seated(), "her seat is not open");
+                    Checks.assertTrue(helper, seat.seated(), "her seat is not open");
                 })
                 .thenExecute(run)
                 .thenWaitUntil(() -> {
                     seat.pump();
-                    helper.assertTrue(result.get() != null, "the receipt has not come back");
+                    Checks.assertTrue(helper, result.get() != null, "the receipt has not come back");
                 })
                 .thenExecute(() -> {
                     String said = JsonParser.parseString(result.get().receipt()).getAsJsonObject().get("message")
                             .getAsString();
-                    helper.assertTrue(said.endsWith("returned: Press:gt_press|false|no_function"),
+                    Checks.assertTrue(helper, said.endsWith("returned: Press:gt_press|false|no_function"),
                             "the lookup was not answered by name, or the missing mod's one was not refused: " + said);
                     NumenPlugins.roster().withdraw("gtk");
                     NumenPlugins.roster().withdraw("gtm");
@@ -431,27 +433,27 @@ public class ScriptGameTests {
         steps(helper)
                 .thenWaitUntil(() -> {
                     seat.pump();
-                    helper.assertTrue(seat.seated(), "her seat is not open");
+                    Checks.assertTrue(helper, seat.seated(), "her seat is not open");
                 })
                 .thenExecute(() -> {
-                    helper.assertFalse(com.dwinovo.numen.api.sdk.ApiDocs.namespaces(her.getUUID()).contains("gtcm"),
+                    Checks.assertFalse(helper, com.dwinovo.numen.api.sdk.ApiDocs.namespaces(her.getUUID()).contains("gtcm"),
                             "the plugin list has a client-only mod the owner's client did not report");
                     ServerPrograms.run(her, her.getUUID(), owner.getUUID(), new ServerPrograms.Request(
                             "padless-" + UUID.randomUUID(), "return pcall(gtcm.pad.read)", Modules.of(her.getUUID()), true),
                             ServerSeats.transport(), CallObserver.NONE, refused::set);
                 })
-                .thenWaitUntil(() -> helper.assertTrue(refused.get() != null, "the refusal has not come back"))
+                .thenWaitUntil(() -> Checks.assertTrue(helper, refused.get() != null, "the refusal has not come back"))
                 .thenExecute(() -> {
                     String receipt = refused.get().receipt();
-                    helper.assertTrue(receipt.contains("no_function") && receipt.contains("needs the gametest_pad_mod mod"),
+                    Checks.assertTrue(helper, receipt.contains("no_function") && receipt.contains("needs the gametest_pad_mod mod"),
                             "the missing mod was not named: " + receipt);
                     seat.pump();
-                    helper.assertTrue(seat.clientCalls == 0, "a call for a mod the client lacks was sent to it");
+                    Checks.assertTrue(helper, seat.clientCalls == 0, "a call for a mod the client lacks was sent to it");
                     // 主人的客户端报了它(版本在先,能力在后,到齐才算报到)
                     com.dwinovo.numen.api.owner.Replies.hello(owner, com.dwinovo.numen.api.owner.Presence.PROTOCOL,
                             java.util.Set.of("gtcm"));
                     seat.pump();
-                    helper.assertTrue(com.dwinovo.numen.api.sdk.ApiDocs.namespaces(her.getUUID()).contains("gtcm"),
+                    Checks.assertTrue(helper, com.dwinovo.numen.api.sdk.ApiDocs.namespaces(her.getUUID()).contains("gtcm"),
                             "the plugin list does not have a client-only mod the owner's client reported");
                     ServerPrograms.run(her, her.getUUID(), owner.getUUID(), new ServerPrograms.Request(
                             "padded-" + UUID.randomUUID(), "return gtcm.pad.read()", Modules.of(her.getUUID()), true),
@@ -459,10 +461,10 @@ public class ScriptGameTests {
                 })
                 .thenWaitUntil(() -> {
                     seat.pump();
-                    helper.assertTrue(answered.get() != null, "the receipt has not come back");
+                    Checks.assertTrue(helper, answered.get() != null, "the receipt has not come back");
                 })
                 .thenExecute(() -> {
-                    helper.assertTrue(seat.clientCalls == 1 && answered.get().receipt().contains("returned: the pad"),
+                    Checks.assertTrue(helper, seat.clientCalls == 1 && answered.get().receipt().contains("returned: the pad"),
                             "the call did not reach the owner's client: " + answered.get().receipt());
                     seat.leave(owner, her);
                     CompanionFactory.despawn(helper.getLevel().getServer(), her);
@@ -487,7 +489,7 @@ public class ScriptGameTests {
         steps(helper)
                 .thenWaitUntil(() -> {
                     seat.pump();
-                    helper.assertTrue(seat.seated(), "her seat is not open");
+                    Checks.assertTrue(helper, seat.seated(), "her seat is not open");
                 })
                 .thenExecute(() -> ServerPrograms.run(her, her.getUUID(), owner.getUUID(),
                         new ServerPrograms.Request("big-" + UUID.randomUUID(),
@@ -495,12 +497,12 @@ public class ScriptGameTests {
                         ServerSeats.transport(), CallObserver.NONE, result::set))
                 .thenWaitUntil(() -> {
                     seat.pump();
-                    helper.assertTrue(result.get() != null, "the receipt has not come back");
+                    Checks.assertTrue(helper, result.get() != null, "the receipt has not come back");
                 })
                 .thenExecute(() -> {
                     String receipt = result.get().receipt();
-                    helper.assertTrue(seat.fragments > 1, "the request did not come down as fragments: " + seat.fragments);
-                    helper.assertTrue(receipt.contains("returned: " + text.length()),
+                    Checks.assertTrue(helper, seat.fragments > 1, "the request did not come down as fragments: " + seat.fragments);
+                    Checks.assertTrue(helper, receipt.contains("returned: " + text.length()),
                             "the program did not run to the end with the whole text: " + receipt);
                     seat.leave(owner, her);
                     CompanionFactory.despawn(helper.getLevel().getServer(), her);

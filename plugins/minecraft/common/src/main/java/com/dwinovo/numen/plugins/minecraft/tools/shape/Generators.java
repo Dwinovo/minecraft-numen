@@ -1,5 +1,6 @@
 package com.dwinovo.numen.plugins.minecraft.tools.shape;
 
+import net.minecraft.core.Holder;
 import com.dwinovo.numen.api.sdk.BlockAt;
 import com.dwinovo.numen.api.sdk.Call;
 import com.dwinovo.numen.script.ApiError;
@@ -8,7 +9,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Registry;
 import net.minecraft.core.SectionPos;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.WorldGenLevel;
@@ -56,8 +57,8 @@ final class Generators {
 
     // ---- 注册表 ----
 
-    private static ResourceLocation id(String text, String what, String hint) {
-        ResourceLocation id = ResourceLocation.tryParse(text.trim().toLowerCase(java.util.Locale.ROOT));
+    private static Identifier id(String text, String what, String hint) {
+        Identifier id = Identifier.tryParse(text.trim().toLowerCase(java.util.Locale.ROOT));
         if (id == null) {
             throw new ApiError(ErrorKind.BAD_ARGUMENT, what + " \"" + text + "\" is not a valid id", hint(hint));
         }
@@ -70,12 +71,12 @@ final class Generators {
 
     /** 注册表里是树的放置地物:底下的地物是树、珊瑚树(模组注册的树也在里面)。 */
     static List<String> treeIds(ServerLevel level) {
-        Registry<PlacedFeature> placed = level.registryAccess().registryOrThrow(Registries.PLACED_FEATURE);
+        Registry<PlacedFeature> placed = level.registryAccess().lookupOrThrow(Registries.PLACED_FEATURE);
         List<String> out = new ArrayList<>();
         for (var entry : placed.entrySet()) {
             var feature = entry.getValue().feature().value().feature();
             if (feature instanceof TreeFeature || feature instanceof CoralTreeFeature) {
-                out.add(entry.getKey().location().toString());
+                out.add(entry.getKey().identifier().toString());
             }
         }
         out.sort(null);
@@ -83,8 +84,8 @@ final class Generators {
     }
 
     private static PlacedFeature tree(ServerLevel level, String text) {
-        ResourceLocation id = id(text, "tree", "minecraft.shape.forest");
-        PlacedFeature placed = level.registryAccess().registryOrThrow(Registries.PLACED_FEATURE).get(id);
+        Identifier id = id(text, "tree", "minecraft.shape.forest");
+        PlacedFeature placed = level.registryAccess().lookupOrThrow(Registries.PLACED_FEATURE).getValue(id);
         if (placed == null || !treeIds(level).contains(id.toString())) {
             throw new ApiError(ErrorKind.BAD_ARGUMENT, "\"" + text + "\" is no tree of this game; trees are " + treeIds(level)
                     + " (and " + PINE_TREE + ", " + RANDOM_TREE + ")", hint("minecraft.shape.forest"));
@@ -101,8 +102,8 @@ final class Generators {
     /** {@code //feature}:一个原版配置地物种在 at。 */
     static Grown feature(LoadedBlocks w, BlockPos at, String text) {
         ServerLevel level = w.level();
-        ResourceLocation id = id(text, "feature", "minecraft.shape.feature");
-        ConfiguredFeature<?, ?> feature = level.registryAccess().registryOrThrow(Registries.CONFIGURED_FEATURE).get(id);
+        Identifier id = id(text, "feature", "minecraft.shape.feature");
+        ConfiguredFeature<?, ?> feature = level.registryAccess().lookupOrThrow(Registries.CONFIGURED_FEATURE).getValue(id);
         if (feature == null) {
             throw new ApiError(ErrorKind.NOT_FOUND, "no feature \"" + text + "\" in this game", hint("minecraft.shape.feature"));
         }
@@ -124,9 +125,9 @@ final class Generators {
     /** {@code //structure}:一个原版结构在 at 所在区块生成(高度由区块生成器定,同 WorldEdit)。 */
     static Grown structure(LoadedBlocks w, BlockPos at, String text) {
         ServerLevel level = w.level();
-        ResourceLocation id = id(text, "structure", "minecraft.shape.structure");
-        Registry<Structure> registry = level.registryAccess().registryOrThrow(Registries.STRUCTURE);
-        Structure structure = registry.get(id);
+        Identifier id = id(text, "structure", "minecraft.shape.structure");
+        Registry<Structure> registry = level.registryAccess().lookupOrThrow(Registries.STRUCTURE);
+        Holder.Reference<Structure> structure = registry.get(id).orElse(null);
         if (structure == null) {
             throw new ApiError(ErrorKind.NOT_FOUND, "no structure \"" + text + "\" in this game",
                     hint("minecraft.shape.structure"));
@@ -138,7 +139,7 @@ final class Generators {
         boolean placed;
         try {
             placed = recorded.attempt(() -> {
-                StructureStart start = structure.generate(
+                StructureStart start = structure.value().generate(structure, level.dimension(),
                         level.registryAccess(), generator, generator.getBiomeSource(), level.getChunkSource().randomState(),
                         level.getStructureManager(), level.getSeed(), chunkPos, 0, view, biome -> true);
                 if (!start.isValid()) {
@@ -148,8 +149,8 @@ final class Generators {
                 ChunkPos min = new ChunkPos(SectionPos.blockToSectionCoord(box.minX()), SectionPos.blockToSectionCoord(box.minZ()));
                 ChunkPos max = new ChunkPos(SectionPos.blockToSectionCoord(box.maxX()), SectionPos.blockToSectionCoord(box.maxZ()));
                 ChunkPos.rangeClosed(min, max).forEach(each -> start.placeInChunk(view, level.structureManager(), generator,
-                        recorded.random(), new BoundingBox(each.getMinBlockX(), level.getMinBuildHeight(), each.getMinBlockZ(),
-                                each.getMaxBlockX(), level.getMaxBuildHeight(), each.getMaxBlockZ()), each));
+                        recorded.random(), new BoundingBox(each.getMinBlockX(), level.getMinY(), each.getMinBlockZ(),
+                                each.getMaxBlockX(), level.getMaxY() + 1, each.getMaxBlockZ()), each));
                 return true;
             });
         } catch (ClassCastException | UnsupportedOperationException e) {

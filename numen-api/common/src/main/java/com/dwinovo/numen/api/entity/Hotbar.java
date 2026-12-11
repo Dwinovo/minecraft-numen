@@ -40,18 +40,18 @@ public final class Hotbar {
             ItemStack offhand = body.getOffhandItem().copyWithCount(1);
             packets.playerAction(ServerboundPlayerActionPacket.Action.SWAP_ITEM_WITH_OFFHAND, BlockPos.ZERO,
                     Direction.DOWN, 0);
-            return Optional.of(new BodyAction.Held(offhand, OFFHAND, inventory.selected));
+            return Optional.of(new BodyAction.Held(offhand, OFFHAND, inventory.getSelectedSlot()));
         }
         if (slot < 0) {
             int empty = emptyHand(inventory);
-            if (empty < 0 || empty == inventory.selected) {
+            if (empty < 0 || empty == inventory.getSelectedSlot()) {
                 return Optional.empty();
             }
-            boolean wasEmpty = inventory.getSelected().isEmpty();
+            boolean wasEmpty = inventory.getSelectedItem().isEmpty();
             BodyAction action = select(empty, ItemStack.EMPTY);
             return wasEmpty ? Optional.empty() : Optional.of(action);
         }
-        if (slot == inventory.selected) {
+        if (slot == inventory.getSelectedSlot()) {
             return Optional.empty();
         }
         ItemStack stack = inventory.getItem(slot).copyWithCount(1);
@@ -59,7 +59,7 @@ public final class Hotbar {
             return Optional.of(select(slot, stack));
         }
         packets.pickItem(slot);
-        return Optional.of(new BodyAction.Held(stack, slot, inventory.selected));
+        return Optional.of(new BodyAction.Held(stack, slot, inventory.getSelectedSlot()));
     }
 
     /**
@@ -71,7 +71,7 @@ public final class Hotbar {
      */
     public Grip grip(Stacks.Which which) {
         Inventory inventory = body.getInventory();
-        ItemStack main = inventory.getSelected();
+        ItemStack main = inventory.getSelectedItem();
         if (which.matches(main)) {
             return new Grip(InteractionHand.MAIN_HAND, null);
         }
@@ -86,8 +86,8 @@ public final class Hotbar {
             return new Grip(InteractionHand.MAIN_HAND, hold(OFFHAND).orElse(null));
         }
         if (which.exact() == null && body.gameMode.isCreative()) {
-            inventory.setPickedItem(new ItemStack(which.item()));
-            return new Grip(InteractionHand.MAIN_HAND, new BodyAction.Conjured(which.item(), inventory.selected));
+            packets.pickNew(new ItemStack(which.item()));
+            return new Grip(InteractionHand.MAIN_HAND, new BodyAction.Conjured(which.item(), inventory.getSelectedSlot()));
         }
         return new Grip(null, null);
     }
@@ -95,7 +95,7 @@ public final class Hotbar {
     /** {@link #grip} 够得着的地方——主背包与副手——里 {@code which} 要的那一种一共几件。 */
     public int count(Stacks.Which which) {
         int n = 0;
-        for (ItemStack stack : body.getInventory().items) {
+        for (ItemStack stack : body.getInventory().getNonEquipmentItems()) {
             if (which.matches(stack)) {
                 n += stack.getCount();
             }
@@ -124,8 +124,8 @@ public final class Hotbar {
      */
     private static int emptyHand(Inventory inventory) {
         int first = inventory.getFreeSlot();
-        if (inventory.getSelected().isEmpty() && inventory.selected != first) {
-            return inventory.selected;
+        if (inventory.getSelectedItem().isEmpty() && inventory.getSelectedSlot() != first) {
+            return inventory.getSelectedSlot();
         }
         for (int i = Inventory.getSelectionSize() - 1; i >= 0; i--) {
             if (inventory.getItem(i).isEmpty() && i != first) {

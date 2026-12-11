@@ -4,7 +4,7 @@ import com.dwinovo.numen.api.Constants;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 
 /**
  * "这个客户端装着 Numen"的凭据:配置阶段(进世界之前)的一个下行频道,<b>从不发包</b>。装着 Numen 的客户端启动时登记它,服务端在配置阶段
@@ -14,7 +14,7 @@ import net.minecraft.resources.ResourceLocation;
 public record InstalledPayload() implements CustomPacketPayload {
 
     public static final Type<InstalledPayload> TYPE = new Type<>(
-            ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "installed"));
+            Identifier.fromNamespaceAndPath(Constants.MOD_ID, "installed"));
 
     public static final StreamCodec<ByteBuf, InstalledPayload> STREAM_CODEC =
             StreamCodec.unit(new InstalledPayload());

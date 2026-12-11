@@ -53,7 +53,7 @@ public final class GatedAct {
         List<ConsentItem> asks = new ArrayList<>();
         List<Integer> askedAt = new ArrayList<>();
         for (Action action : actions) {
-            Verdict verdict = gate.judgeLive(action, player.serverLevel());
+            Verdict verdict = gate.judgeLive(action, player.level());
             switch (verdict.tier()) {
                 case ALLOW -> permits.add(Permit.ALLOWED);
                 case DENY -> permits.add(Permit.refused(verdict.reason()));

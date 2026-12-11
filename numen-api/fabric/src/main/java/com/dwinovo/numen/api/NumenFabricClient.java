@@ -24,7 +24,7 @@ public class NumenFabricClient implements ClientModInitializer {
         // 读回上次选择的 GUI 主题(config/numen/client/ui.json)。
         com.dwinovo.numen.api.client.screen.UiTheme.init(com.dwinovo.numen.api.home.Homes.clientDir());
 
-        // G → companion roster panel (chat entry + settings/reset live in there).
+        // N → companion roster panel (chat entry + settings/reset live in there).
         KeyBindingHelper.registerKeyBinding(com.dwinovo.numen.api.client.NumenKeys.OPEN_ROSTER);
         // R(hold) → companion wheel; Y → quick chat; V(hold) → quick voice.
         KeyBindingHelper.registerKeyBinding(com.dwinovo.numen.api.client.NumenKeys.COMPANION_WHEEL);
@@ -54,14 +54,14 @@ public class NumenFabricClient implements ClientModInitializer {
                     com.dwinovo.numen.api.client.consent.ConsentCards.clear();
                 });
 
-        // 世界空间的覆盖层(半透明方块阶段之后)。
-        // 头顶气泡不在这里——它走玩家实体渲染尾部(MixinPlayerRenderer),
+        // 世界空间的覆盖层:挂 BEFORE_DEBUG_RENDER(原版调试线的绘制点);事件不带相机,相机取 gameRenderer 的主相机。
+        // 头顶气泡不在这里——它走生物实体渲染提交的开头(MixinLivingEntityRenderer),
         // 与名牌同管线,光影下才正常。
-        net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents.AFTER_TRANSLUCENT
+        net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderEvents.BEFORE_DEBUG_RENDER
                 .register(context -> {
-                    if (context.matrixStack() != null) {
-                        com.dwinovo.numen.api.client.consent.ConsentOutlines.render(
-                                context.matrixStack(), context.camera());
+                    if (context.matrices() != null) {
+                        com.dwinovo.numen.api.client.consent.ConsentOutlines.render(context.matrices(),
+                                net.minecraft.client.Minecraft.getInstance().gameRenderer.getMainCamera());
                     }
                 });
     }

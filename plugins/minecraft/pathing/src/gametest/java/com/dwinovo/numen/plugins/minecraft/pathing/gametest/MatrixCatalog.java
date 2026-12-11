@@ -235,7 +235,7 @@ final class MatrixCatalog {
         out.add(one("climb", "vine", Blocks.VINE.defaultBlockState().setValue(net.minecraft.world.level.block.VineBlock.EAST, true)));
         out.add(one("climb", "scaffolding", Blocks.SCAFFOLDING.defaultBlockState().setValue(net.minecraft.world.level.block.ScaffoldingBlock.BOTTOM, false)));
         out.add(one("climb", "twisting_vines", Blocks.TWISTING_VINES_PLANT));
-        out.add(one("climb", "chain", Blocks.CHAIN));
+        out.add(one("climb", "chain", Blocks.IRON_CHAIN));
         return out;
     }
 

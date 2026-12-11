@@ -14,7 +14,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.QuartPos;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.TagKey;
@@ -95,7 +95,7 @@ public final class LocateBiomeCompanionTask extends AbstractCompanionTask<Locate
         biomeSource = sl.getChunkSource().getGenerator().getBiomeSource();
         sampler = sl.getChunkSource().randomState().sampler();
         yBlocks = Mth.outFromOrigin(player.getBlockY(),
-                sl.getMinBuildHeight() + 1, sl.getMaxBuildHeight(), Y_STEP_BLOCKS).toArray();
+                sl.getMinY() + 1, sl.getMaxY() + 1, Y_STEP_BLOCKS).toArray();
         centerX = player.getBlockX();
         centerZ = player.getBlockZ();
     }
@@ -104,7 +104,7 @@ public final class LocateBiomeCompanionTask extends AbstractCompanionTask<Locate
     private Predicate<Holder<Biome>> resolveBiomePredicate(ServerLevel sl, String arg) {
         var registry = sl.registryAccess().lookupOrThrow(Registries.BIOME);
         if (arg.startsWith("#")) {
-            ResourceLocation tagId = ResourceLocation.tryParse(arg.substring(1));
+            Identifier tagId = Identifier.tryParse(arg.substring(1));
             if (tagId == null) {
                 failReason = "invalid biome tag: " + arg;
                 return null;
@@ -120,7 +120,7 @@ public final class LocateBiomeCompanionTask extends AbstractCompanionTask<Locate
             }
             return holder -> holder.is(tag);
         }
-        ResourceLocation id = ResourceLocation.tryParse(arg);
+        Identifier id = Identifier.tryParse(arg);
         if (id == null || registry.get(ResourceKey.create(Registries.BIOME, id)).isEmpty()) {
             if (id != null && isStructureId(sl, id)) {
                 failReason = arg + " is a STRUCTURE, not a biome — use "
@@ -128,7 +128,7 @@ public final class LocateBiomeCompanionTask extends AbstractCompanionTask<Locate
                 return null;
             }
             String suggestion = IdSuggest.closest(
-                    registry.listElements().map(ref -> ref.key().location()), arg);
+                    registry.listElements().map(ref -> ref.key().identifier()), arg);
             failReason = "unknown biome: " + arg
                     + (suggestion != null
                             ? " — did you mean " + suggestion + "?"
@@ -141,12 +141,12 @@ public final class LocateBiomeCompanionTask extends AbstractCompanionTask<Locate
         return holder -> holder.is(key);
     }
 
-    private static boolean isStructureId(ServerLevel sl, ResourceLocation id) {
+    private static boolean isStructureId(ServerLevel sl, Identifier id) {
         return sl.registryAccess().lookupOrThrow(Registries.STRUCTURE)
                 .get(ResourceKey.create(Registries.STRUCTURE, id)).isPresent();
     }
 
-    private static boolean isStructureTag(ServerLevel sl, ResourceLocation tagId) {
+    private static boolean isStructureTag(ServerLevel sl, Identifier tagId) {
         return sl.registryAccess().lookupOrThrow(Registries.STRUCTURE)
                 .get(TagKey.create(Registries.STRUCTURE, tagId)).isPresent();
     }
@@ -206,7 +206,7 @@ public final class LocateBiomeCompanionTask extends AbstractCompanionTask<Locate
 
     @Override
     protected Located value() {
-        String dim = player.level().dimension().location().toString();
+        String dim = player.level().dimension().identifier().toString();
         return best != null ? Located.at(best, player.blockPosition(), dim)
                 : Located.none(Math.min(ring, SEARCH_RADIUS_RINGS) * SAMPLE_STEP_BLOCKS, dim);
     }
@@ -225,7 +225,7 @@ public final class LocateBiomeCompanionTask extends AbstractCompanionTask<Locate
                     new com.dwinovo.numen.api.sdk.Place(best.getX(), null, best.getZ())) + " goes there (it finds the height on its own), then confirm with "
                     + "`minecraft.scan.blocks` or `minecraft.scan.entities`.";
         }
-        String dim = player.level().dimension().location().getPath();
+        String dim = player.level().dimension().identifier().getPath();
         int searched = Math.min(ring, SEARCH_RADIUS_RINGS) * SAMPLE_STEP_BLOCKS;
         return "no " + r.biome + " within ~" + searched
                 + " blocks IN THIS DIMENSION (" + dim + ") — check the biome's "

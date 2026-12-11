@@ -141,9 +141,16 @@ public final class ChatView implements CenterView {
                     openRoom.accept(url.substring(ROOM_LINK.length()));
                     return;
                 }
+                // 链接先过原版对不可信网址的那道校验(只认 http/https),过不了的和原版一样记一条错误、不打开
+                java.net.URI uri;
+                try {
+                    uri = net.minecraft.util.Util.parseAndValidateUntrustedUri(url);
+                } catch (java.net.URISyntaxException e) {
+                    com.dwinovo.numen.api.Constants.LOG.error("Can't open url for {}", url, e);
+                    return;
+                }
                 Minecraft.getInstance().screen.handleComponentClicked(net.minecraft.network.chat.Style.EMPTY
-                        .withClickEvent(new net.minecraft.network.chat.ClickEvent(
-                                net.minecraft.network.chat.ClickEvent.Action.OPEN_URL, url)));
+                        .withClickEvent(new net.minecraft.network.chat.ClickEvent.OpenUrl(uri)));
             }
 
             @Override

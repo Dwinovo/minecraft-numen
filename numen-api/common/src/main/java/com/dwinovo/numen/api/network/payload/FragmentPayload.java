@@ -8,7 +8,7 @@ import net.minecraft.network.VarInt;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 
 import java.util.Optional;
 
@@ -22,12 +22,12 @@ import java.util.Optional;
  * @param chunk 原包编码后字节的一段:除最后一片外都正好是 {@link Fragments#chunkBytes}
  */
 public record FragmentPayload(Type<FragmentPayload> type, int id, int index, int count,
-                              Optional<ResourceLocation> inner, byte[] chunk) implements CustomPacketPayload {
+                              Optional<Identifier> inner, byte[] chunk) implements CustomPacketPayload {
 
     public static final Type<FragmentPayload> TO_SERVER = new Type<>(
-            ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "fragment_to_server"));
+            Identifier.fromNamespaceAndPath(Constants.MOD_ID, "fragment_to_server"));
     public static final Type<FragmentPayload> TO_CLIENT = new Type<>(
-            ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "fragment_to_client"));
+            Identifier.fromNamespaceAndPath(Constants.MOD_ID, "fragment_to_client"));
 
     public static final StreamCodec<ByteBuf, FragmentPayload> TO_SERVER_CODEC =
             codec(TO_SERVER, Wire.TO_SERVER_PACKET);
@@ -51,14 +51,14 @@ public record FragmentPayload(Type<FragmentPayload> type, int id, int index, int
             VarInt.write(buf, p.index);
             VarInt.write(buf, p.count);
             if (p.index == 0) {
-                ResourceLocation.STREAM_CODEC.encode(buf, p.inner.orElseThrow());
+                Identifier.STREAM_CODEC.encode(buf, p.inner.orElseThrow());
             }
             bytes.encode(buf, p.chunk);
         }, buf -> {
             int id = VarInt.read(buf);
             int index = VarInt.read(buf);
             int count = VarInt.read(buf);
-            Optional<ResourceLocation> inner = index == 0 ? Optional.of(ResourceLocation.STREAM_CODEC.decode(buf))
+            Optional<Identifier> inner = index == 0 ? Optional.of(Identifier.STREAM_CODEC.decode(buf))
                     : Optional.empty();
             return new FragmentPayload(type, id, index, count, inner, bytes.decode(buf));
         });

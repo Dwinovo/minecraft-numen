@@ -15,11 +15,9 @@ public class NumenContentNeoForgeClient {
 
     public NumenContentNeoForgeClient() {
         PathDebugState.install();
-        NeoForge.EVENT_BUS.addListener((RenderLevelStageEvent event) -> {
-            if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_TRANSLUCENT_BLOCKS) {
-                PathDebugRenderer.render(event.getPoseStack(), event.getCamera());
-            }
-        });
+        NeoForge.EVENT_BUS.addListener((RenderLevelStageEvent.AfterTranslucentBlocks event) ->
+                PathDebugRenderer.render(event.getPoseStack(),
+                        net.minecraft.client.Minecraft.getInstance().gameRenderer.getMainCamera()));
         NeoForge.EVENT_BUS.addListener((ClientPlayerNetworkEvent.LoggingOut event) -> PathDebugState.clear());
     }
 }

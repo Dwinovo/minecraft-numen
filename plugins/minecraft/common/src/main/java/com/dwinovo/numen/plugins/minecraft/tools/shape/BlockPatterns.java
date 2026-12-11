@@ -5,7 +5,7 @@ import net.minecraft.commands.arguments.blocks.BlockStateParser;
 import net.minecraft.core.HolderSet;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
@@ -107,9 +107,9 @@ final class BlockPatterns {
     /** 方块标签(写法里 {@code ##} 之后的 id):图案与蒙版查标签只有这一处。 */
     static HolderSet.Named<Block> tag(String written) {
         String id = written.toLowerCase(Locale.ROOT);
-        ResourceLocation location = ResourceLocation.tryParse(id);
+        Identifier location = Identifier.tryParse(id);
         Optional<HolderSet.Named<Block>> tag = location == null ? Optional.empty()
-                : BuiltInRegistries.BLOCK.getTag(TagKey.create(Registries.BLOCK, location));
+                : BuiltInRegistries.BLOCK.get(TagKey.create(Registries.BLOCK, location));
         if (tag.isEmpty()) {
             throw new IllegalArgumentException("'" + id + "' is no block tag");
         }

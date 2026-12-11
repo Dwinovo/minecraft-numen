@@ -22,8 +22,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.inventory.StonecutterMenu;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.crafting.RecipeHolder;
-import net.minecraft.world.item.crafting.RecipeType;
+import net.minecraft.world.item.crafting.SelectableRecipe;
 import net.minecraft.world.item.crafting.SingleRecipeInput;
 import net.minecraft.world.item.crafting.StonecutterRecipe;
 
@@ -65,16 +64,16 @@ public final class StonecutterApi {
     @SeeAlso("minecraft.inv.recipes")
     public static Pending<Integer> cut(ServerCall call, Cut args) {
         Integer count = Stations.count("count", args.count());
-        ServerLevel level = call.her().serverLevel();
+        ServerLevel level = call.her().level();
         // 这种东西切不切得出要的那一样,配方表里就有:不走到切石机跟前、不放料就能说
-        recipe(level.getRecipeManager().getRecipesFor(RecipeType.STONECUTTING,
-                new SingleRecipeInput(new ItemStack(args.item().item())), level), args, level.registryAccess());
+        recipe(level.recipeAccess().stonecutterRecipes().selectByInput(new ItemStack(args.item().item())), args,
+                level.registryAccess());
         Move take = Move.take(args.result(), null, RESULT, "the result", false);
         return Stations.at(call, args.stonecutter(), StonecutterMenu.class, KIND, List.of(
                 Move.put(args.item().in(call.her().getInventory(), call.her().registryAccess()), count, INPUT, "the input"),
                 new Deed((menu, her) -> {
                     StonecutterMenu cutter = (StonecutterMenu) menu;
-                    int n = recipe(cutter.getRecipes(), args, her.level().registryAccess());
+                    int n = recipe(cutter.getVisibleRecipes(), args, her.level().registryAccess());
                     her.packets().menuButton(n);
                     if (cutter.getSelectedRecipeIndex() != n
                             || cutter.getSlot(StonecutterMenu.RESULT_SLOT).getItem().isEmpty()) {
@@ -92,10 +91,11 @@ public final class StonecutterApi {
      *
      * @throws ApiError 没有这样一条:说这种料能切成哪些
      */
-    private static int recipe(List<RecipeHolder<StonecutterRecipe>> recipes, Cut args, RegistryAccess registries) {
+    private static int recipe(SelectableRecipe.SingleInputSet<StonecutterRecipe> recipes, Cut args, RegistryAccess registries) {
         List<String> makes = new ArrayList<>();
+        SingleRecipeInput input = new SingleRecipeInput(new ItemStack(args.item().item()));
         for (int i = 0; i < recipes.size(); i++) {
-            ItemStack made = recipes.get(i).value().getResultItem(registries);
+            ItemStack made = recipes.entries().get(i).recipe().recipe().orElseThrow().value().assemble(input, registries);
             if (made.is(args.result())) {
                 return i;
             }
