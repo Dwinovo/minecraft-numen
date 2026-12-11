@@ -28,11 +28,6 @@ public class FabricPlatformHelper implements IPlatformHelper {
     }
 
     @Override
-    public java.util.List<String> modIds() {
-        return FabricLoader.getInstance().getAllMods().stream().map(mod -> mod.getMetadata().getId()).toList();
-    }
-
-    @Override
     public String modVersion(String modId) {
         return FabricLoader.getInstance().getModContainer(modId)
                 .map(mod -> mod.getMetadata().getVersion().getFriendlyString()).orElse(null);

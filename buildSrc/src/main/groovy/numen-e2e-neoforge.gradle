@@ -1,9 +1,9 @@
 /**
- * 端到端测试的起服层之一:NeoForge 专用服。应用在 numen/neoforge 的构建脚本末尾(它要用到模组 numen)。
+ * 端到端测试的起服层之一:NeoForge 专用服。应用在 plugins/minecraft/neoforge 的构建脚本末尾(它要用到模组 numen_minecraft)。
  *
- * <p>场景(numen/common 的 e2e 源码集里的 JUnit)只认一份规格——numen-e2e 里的 {@code ext.e2e}:服务端要在哪个地址、RCON 口与密码、
- * 配置根里要预先放哪些文件(种子)。怎么把满足这份规格的服务端起起来,是这一层的事;换一种服务端是另一层,
- * 同样提供 {@code e2eServerStart}/{@code e2eServerStop} 两个任务、守同一份规格,场景一行不用改。
+ * <p>场景(plugins/minecraft/common 的 e2e 源码集里的 JUnit)只认一份规格——numen-e2e 里的 {@code ext.e2e}:服务端要在哪个地址、RCON 口与密码、
+ * 配置根里要预先放哪些文件(种子)。怎么把满足这份规格的服务端起起来,是这一层的事,
+ * 提供 {@code e2eServerStart}/{@code e2eServerStop} 两个任务。
  *
  * <ul>
  *   <li>{@code e2eServerStart}:清空独立的运行目录 {@code runs/e2e}(每次一个新世界),写入 eula 与 server.properties
@@ -30,7 +30,7 @@ neoForge {
             server()
             gameDirectory = project.mkdir(gameDir)
             // 玩家服务器上有的就这些:Numen 与它依赖的 Numen API。GameTest 的支持模组不在里面
-            loadedMods = [mods.numen]
+            loadedMods = [mods.numen_minecraft]
             programArguments.add('--nogui')
         }
     }
@@ -46,7 +46,7 @@ tasks.register('e2eServerStart') {
     usesService(server)
     // runE2e 依赖的那些(编译、模板、运行配置的参数文件),不含 runE2e 本身
     dependsOn { game.get().taskDependencies.getDependencies(game.get()) }
-    dependsOn 'e2eSeed'
+    dependsOn 'e2ePorts'
     doLast {
         def run = game.get()
         def dir = gameDir
@@ -77,7 +77,6 @@ tasks.register('e2eServerStart') {
                 'sync-chunk-writes=false',
                 'motd=numen e2e',
         ].join('\n') + '\n'
-        ant.copy(todir: new File(dir, 'config/numen')) { fileset(dir: spec.seed.get().asFile) }
 
         def java = run.javaLauncher.get().executablePath.asFile.absolutePath
         def cp = run.classpathProvider.asPath

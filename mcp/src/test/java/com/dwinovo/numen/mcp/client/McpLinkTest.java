@@ -36,8 +36,8 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * 到一台服务器的连接:HTTP 的对着我们自己的端点(两头都是这个模块),stdio 的对着一个子进程里的 echo 服务器。
- * 请求头的优先顺序、工具表、调用的文字、工具表变了的通知、子进程收干净。
+ * 到一台服务器的连接,对着我们自己的端点(两头都是这个模块)。
+ * 请求头的优先顺序、工具表、调用的文字、工具表变了的通知。
  */
 class McpLinkTest {
 
@@ -116,8 +116,7 @@ class McpLinkTest {
     }
 
     private McpServerSpec http(Map<String, String> headers, String service) {
-        return new McpServerSpec("remote", "http", "http://127.0.0.1:" + endpoint.port() + "/mcp", headers, "", List.of(),
-                Map.of(), service, "", true, 5, 10);
+        return new McpServerSpec("remote", "http://127.0.0.1:" + endpoint.port() + "/mcp", headers, service, "", true, 5, 10);
     }
 
     private McpLink open(McpServerSpec spec, Supplier<String> serviceKey, List<List<Tool>> changes) throws Exception {
@@ -209,41 +208,5 @@ class McpLinkTest {
         JsonObject structured = new JsonObject();
         structured.addProperty("a", 1);
         assertEquals("{\"a\":1}", McpLink.render(new CallToolResult(List.of(), structured, false)).text());
-    }
-
-    // ---- stdio ----
-
-    @Test
-    void aStdioServerRunsAsAChildProcessAndIsGoneWhenTheLinkClosesAndTheLauncherGetsWrappedOnlyWhenNeeded() throws Exception {
-        String java = Path.of(System.getProperty("java.home"), "bin", "java").toString();
-        McpServerSpec spec = new McpServerSpec("echo", "stdio", "", Map.of(), java,
-                List.of("-cp", System.getProperty("java.class.path"), StdioEcho.class.getName()), Map.of(), "", "", true,
-                20, 20);
-
-        java.util.Set<Long> before = children();
-        McpLink link = open(spec, () -> null, new CopyOnWriteArrayList<>());
-        assertEquals(List.of("echo"), link.tools().stream().map(Tool::name).toList());
-        JsonObject word = new JsonObject();
-        word.addProperty("word", "hi");
-        assertEquals("echo:hi", link.call("echo", word).text());
-        java.util.Set<Long> started = new java.util.HashSet<>(children());
-        started.removeAll(before);
-        assertFalse(started.isEmpty(), "子进程在跑");
-
-        link.close();
-
-        for (int i = 0; i < 100 && started.stream().anyMatch(McpLinkTest::alive); i++) {
-            Thread.sleep(50);
-        }
-        assertTrue(started.stream().noneMatch(McpLinkTest::alive), "关了连接,子进程跟着收掉");
-        assertEquals(List.of(java), McpLink.stdioCommand(spec).subList(0, 1), "带路径的命令不套 cmd /c");
-    }
-
-    private static boolean alive(long pid) {
-        return ProcessHandle.of(pid).map(ProcessHandle::isAlive).orElse(false);
-    }
-
-    private static java.util.Set<Long> children() {
-        return ProcessHandle.current().children().map(ProcessHandle::pid).collect(java.util.stream.Collectors.toSet());
     }
 }

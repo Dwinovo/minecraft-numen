@@ -67,7 +67,7 @@ class McpEndpointTest {
     /** 假的宿主:两个工具;lua 报两次进展;"fail" 抛异常;"hold" 停到用例放行;记下每次调用。 */
     private static final class Host implements McpHost {
         volatile List<ToolInfo> tools = List.of(
-                new ToolInfo("lua", "Run program", "runs a program", "{\"type\":\"object\",\"properties\":{\"code\":{\"type\":\"string\"}}}",
+                new ToolInfo("lua", "Run program", "runs a program", "{\"type\":\"object\",\"properties\":{\"code\":{\"type\":\"string\"},\"description\":{\"type\":\"string\"}}}",
                         new Hints(false, true, false, true)),
                 new ToolInfo("get_events", "Wait for events", "waits", "{\"type\":\"object\"}",
                         new Hints(true, false, false, false)));
@@ -115,11 +115,17 @@ class McpEndpointTest {
                 }
                 return Result.text("released", false);
             }
+            if (tool.equals("snap")) {
+                return new Result(List.of("saw a tree"), List.of(new Content.Image("AQID", "image/png")), false, ALICE);
+            }
             progress.report("step 1");
             progress.report("step 2");
             return new Result(List.of("ran " + tool, "<runtime_state/>"), false, ALICE);
         }
     }
+
+    private static final McpHost.ToolInfo SNAP = new McpHost.ToolInfo("snap", null, "snaps", "{\"type\":\"object\"}",
+            new McpHost.Hints(false, false, false, false));
 
     private static final McpHost.ToolInfo HOLD = new McpHost.ToolInfo("hold", null, "holds", "{\"type\":\"object\"}",
             new McpHost.Hints(false, false, false, false));
@@ -498,6 +504,16 @@ class McpEndpointTest {
         assertFalse(result.isError());
         assertEquals(List.of("ran lua", "<runtime_state/>"), texts(result));
         assertEquals(List.of("lua {\"code\":\"x\"}"), host.calls);
+    }
+
+    @Test
+    void aResultsImagesComeAfterItsTextBlocks() throws Exception {
+        host.tools = List.of(host.tools.get(0), SNAP);
+        McpClient client = connect(brain(McpToken.Scope.ALL).secret());
+
+        CallToolResult result = client.callTool("snap", args("x"));
+
+        assertEquals(List.of(new Content.Text("saw a tree"), new Content.Image("AQID", "image/png")), result.content());
     }
 
     @Test

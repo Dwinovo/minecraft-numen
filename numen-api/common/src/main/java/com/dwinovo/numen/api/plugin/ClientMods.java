@@ -1,6 +1,6 @@
 package com.dwinovo.numen.api.plugin;
 
-import com.dwinovo.numen.api.brain.Presence;
+import com.dwinovo.numen.api.owner.Presence;
 import com.dwinovo.numen.api.platform.Services;
 
 import java.util.Collections;
@@ -19,8 +19,9 @@ import java.util.function.Function;
  * 这类联动的函数全是客户端函数({@code ClientCall}),真正碰目标模组的代码只在主人的客户端上跑。所以它的<b>登记在两侧无条件</b>——
  * 函数签名里没有目标模组的类型,服务端不装目标模组也读得出来(见 {@link com.dwinovo.numen.api.NumenPlugins#registerForClientMod});
  * 判据只有一处:<b>主人客户端自己问平台"这个模组装了没有"</b>({@link #provided}),装了就在报到时把这个名字空间报给服务端
- * ({@code ClientCapsPayload}),服务端把它记在 {@link Presence} 里。服务端的每一处("模型的 API 清单里有没有它"、"技能表里有没有它"、
- * "调用它时放不放行")都只读 {@link Presence} 里的这份,{@link #offered} 是它们共用的问法,谁也不自己再算。
+ * ({@code ClientCapsPayload}),服务端把它记在 {@link Presence} 里。服务端的每一处("模型的 API 清单里有没有它"、"调用它时放不放行")
+ * 都只读 {@link Presence} 里的这份,{@link #offered} 是它们共用的问法,谁也不自己再算。主人的客户端这一头问 {@link #present}:
+ * 报到报什么、它带来的内容(技能、人设……)同步不同步进主人的库,都看它。
  *
  * <p>不是这一类的名字空间(两侧都装的模组、Numen 自己的)不在名册里,{@link #offered} 对它们恒为真。
  *
@@ -53,7 +54,7 @@ public final class ClientMods {
         return TARGETS.get(namespace);
     }
 
-    /** 同伴到主人的对应由服务端大脑的接线注入。<b>Numen API 内部调用</b>。 */
+    /** 同伴到主人的对应由服务端的接线注入。<b>Numen API 内部调用</b>。 */
     public static void bindOwners(Function<UUID, UUID> companionToOwner) {
         ownerOf = companionToOwner;
     }
@@ -65,13 +66,22 @@ public final class ClientMods {
     public static Set<String> provided() {
         Set<String> out = new LinkedHashSet<>();
         synchronized (TARGETS) {
-            TARGETS.forEach((namespace, target) -> {
-                if (Services.platform().modName(target) != null) {
+            TARGETS.keySet().forEach(namespace -> {
+                if (present(namespace)) {
                     out.add(namespace);
                 }
             });
         }
         return out;
+    }
+
+    /**
+     * 客户端:这一台提供不提供这个名字空间。不是目标模组只在客户端的名字空间恒为真;是的,看这台装没装它的目标模组
+     * (问平台,加载器的差别由 {@link Services#platform()} 吸收)。
+     */
+    public static boolean present(String namespace) {
+        String target = TARGETS.get(namespace);
+        return target == null || Services.platform().modName(target) != null;
     }
 
     /**

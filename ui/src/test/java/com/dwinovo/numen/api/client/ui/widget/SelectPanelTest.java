@@ -19,7 +19,6 @@ class SelectPanelTest {
 
         private final List<SelectPanel.Row> rows = new ArrayList<>();
         private final List<Integer> activated = new ArrayList<>();
-        private boolean changes = true;
 
         FakePage(int n) {
             for (int i = 0; i < n; i++) {
@@ -35,9 +34,8 @@ class SelectPanelTest {
             return List.copyOf(rows);
         }
 
-        @Override public boolean activate(int index) {
+        @Override public void activate(int index) {
             activated.add(index);
-            return changes;
         }
     }
 

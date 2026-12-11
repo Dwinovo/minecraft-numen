@@ -1,0 +1,29 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "com.dwinovo.numen.api.mixin.inject",
+  "compatibilityLevel": "JAVA_21",
+  "mixins": [
+    "BoatAccessor",
+    "ItemEntityTouchMixin",
+    "PlayerAdvancementsRewardMixin",
+    "PlayerListRespawnMixin",
+    "ServerPlayerGameModeHarvestMixin",
+    "ServerLevelHarvestMixin",
+    "MixinServerCommonPacketListener",
+    "MinecraftServerSaveMixin"
+  ],
+  "client": [
+    "ChatComponentAccessor",
+    "EditBoxAccessor",
+    "ToastComponentAccessor",
+    "EntityLevelInvoker",
+    "MixinGuiCrosshair",
+    "MixinKeyboardInput",
+    "MixinPlayerRenderer"
+  ],
+  "server": [],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}
