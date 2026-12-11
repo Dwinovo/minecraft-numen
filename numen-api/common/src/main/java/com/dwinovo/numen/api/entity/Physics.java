@@ -30,6 +30,6 @@ public final class Physics {
         Vec3 moved = entity.position().subtract(before);
         entity.doCheckFallDamage(moved.x, moved.y, moved.z, entity.onGround());
         entity.checkMovementStatistics(moved.x, moved.y, moved.z);
-        entity.level().getChunkSource().move(entity);
+        entity.serverLevel().getChunkSource().move(entity);
     }
 }

@@ -69,11 +69,11 @@ class OpenAIResponsesProviderTest {
 
     @Test
     void aToolResultIsKeyedByCallIdAndNeverEmpty() {
-        JsonObject m = p.buildToolResultMessage("call_1", "{\"success\":true}");
+        JsonObject m = Wire.toolResult(p, "call_1", "{\"success\":true}");
         assertEquals("function_call_output", m.get("type").getAsString());
         assertEquals("call_1", m.get("call_id").getAsString());
         assertEquals("{\"success\":true}", m.get("output").getAsString());
-        assertEquals("(no tool output)", p.buildToolResultMessage("call_2", "").get("output").getAsString());
+        assertEquals("(no tool output)", Wire.toolResult(p, "call_2", "").get("output").getAsString());
     }
 
     /** Responses 的工具是平的:没有 chat/completions 那层 function 包装。 */
@@ -98,8 +98,8 @@ class OpenAIResponsesProviderTest {
 
     @Test
     void temperatureIsSentWhenTheModelTakesItEvenAtZero() {
-        ModelSpec takes = new ModelSpec("gpt-4.1", ThinkingTable.AUTO_ONLY, true);
-        ModelSpec rejects = new ModelSpec("gpt-5", ThinkingTable.AUTO_ONLY, false);
+        ModelSpec takes = new ModelSpec("gpt-4.1", ThinkingTable.AUTO_ONLY, true, false);
+        ModelSpec rejects = new ModelSpec("gpt-5", ThinkingTable.AUTO_ONLY, false, false);
         RequestOptions zero = new RequestOptions(0.0, 0, ThinkingLevel.AUTO);
         assertEquals(0.0, Wire.body(p, takes, "s", List.of(), zero).get("temperature").getAsDouble());
         assertFalse(Wire.body(p, rejects, "s", List.of(), zero).has("temperature"));
@@ -150,7 +150,7 @@ class OpenAIResponsesProviderTest {
         List<JsonObject> messages = new ArrayList<>();
         messages.add(p.buildUserMessage("看看周围"));
         messages.addAll(p.assistantToRequestItems(turn));
-        messages.add(p.buildToolResultMessage(turn.toolCalls().get(0).id(), "{\"blocks\":3}"));
+        messages.add(Wire.toolResult(p, turn.toolCalls().get(0).id(), "{\"blocks\":3}"));
         messages.add(p.buildUserMessage("继续"));
 
         JsonArray input = Wire.body(p, GPT6, "你是同伴", messages,

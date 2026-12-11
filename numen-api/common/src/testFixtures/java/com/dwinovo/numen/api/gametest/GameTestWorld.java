@@ -5,7 +5,7 @@ import net.minecraft.commands.CommandSource;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.Difficulty;
-import net.minecraft.world.level.gamerules.GameRule;
+import net.minecraft.world.level.GameRules;
 
 /** 用例布置世界、扮发令人要用的几件事。 */
 public final class GameTestWorld {
@@ -17,9 +17,9 @@ public final class GameTestWorld {
         level.getServer().setDifficulty(difficulty, true);
     }
 
-    /** 把 {@code level} 的一条游戏规则定成 {@code value}。 */
-    public static <T> void setRule(ServerLevel level, GameRule<T> rule, T value) {
-        level.getGameRules().set(rule, value, level.getServer());
+    /** 把 {@code level} 的一条开关式游戏规则定成 {@code value}。 */
+    public static void setRule(ServerLevel level, GameRules.BooleanValue rule, boolean value) {
+        rule.set(value, level.getServer());
     }
 
     /** 一个收下指令说的每一句话的发令来源:成功的、失败的都收,不知会管理员。 */

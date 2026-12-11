@@ -103,6 +103,13 @@ class LlmToolCallTest {
     }
 
     @Test
+    void nonStandardFieldsOfAWholeResponseComeBackOut() {
+        JsonObject wire = Wire.json("{\"id\":\"c1\",\"type\":\"function\",\"function\":{\"name\":\"look\",\"arguments\":\"{}\"},"
+                + "\"extra_content\":{\"google\":{\"thought_signature\":\"sig\"}}}");
+        assertEquals(wire, LlmToolCall.fromOpenAIJson(wire).toOpenAIJson());
+    }
+
+    @Test
     void idAndNameAreLeftAlone() {
         LlmToolCall call = new LlmToolCall("call_abc", "goto", "{\"x\": ");
         assertEquals("call_abc", call.id(), "id 要原样回传,否则上游对不上 tool_call_id");

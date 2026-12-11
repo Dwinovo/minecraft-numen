@@ -70,7 +70,7 @@ class CachePrefixTest {
 
         AssistantTurn turn = new AssistantTurn("好", List.of(new LlmToolCall("call_1", "look", "{\"x\":1}")), null);
         history.addAll(p.assistantToRequestItems(turn));
-        history.add(p.buildToolResultMessage("call_1", "{\"blocks\":3}"));
+        history.add(Wire.toolResult(p, "call_1", "{\"blocks\":3}"));
         history.add(p.buildUserMessage("继续"));
         JsonObject after = build(p, history);
 
@@ -110,7 +110,7 @@ class CachePrefixTest {
         messages.add(ROUTED.buildUserMessage("看看周围"));
         messages.addAll(ROUTED.assistantToRequestItems(new AssistantTurn("", List.of(
                 new LlmToolCall("call_1", "look", "{}")), null)));
-        messages.add(ROUTED.buildToolResultMessage("call_1", "{\"blocks\":3}"));
+        messages.add(Wire.toolResult(ROUTED, "call_1", "{\"blocks\":3}"));
         messages.add(ROUTED.buildUserMessage("<runtime_state/>"));
 
         JsonObject body = routed(messages);

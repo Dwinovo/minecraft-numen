@@ -67,7 +67,7 @@ final class QuestWatch {
         QuestObject object = event.getObject();
         Completion completion = new Completion(object instanceof Chapter ? "chapter" : "quest",
                 object.getCodeString(), QuestNames.of(object), data.getName(),
-                ServerQuestFile.getInstance().getCurrentPlayer());
+                ServerQuestFile.INSTANCE.getCurrentPlayer());
         for (ServerPlayer member : event.getOnlineMembers()) {
             if (member instanceof NumenPlayer her) {
                 COMPLETED.computeIfAbsent(her.getUUID(), k -> new ArrayList<>()).add(completion);

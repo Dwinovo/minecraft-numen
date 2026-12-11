@@ -1,12 +1,12 @@
 package com.dwinovo.numen.api.agent.request;
 
 import com.dwinovo.numen.api.Constants;
+import com.dwinovo.numen.api.entity.NumenPlayer;
 import com.dwinovo.numen.api.entity.StackLabel;
 import com.dwinovo.numen.api.entity.Stacks;
 import com.dwinovo.numen.api.agent.inbox.EventClock;
 import com.dwinovo.numen.api.task.Activity;
 
-import java.util.List;
 import java.util.UUID;
 import java.util.function.LongSupplier;
 import java.util.function.Supplier;
@@ -22,8 +22,12 @@ import java.util.function.Supplier;
 public final class RuntimeState {
 
     private final UUID entityUuid;
+    /** 她此刻的身体;没加载是 {@code null}。背包清单里每一种写成什么样要问回答者({@link StackLabel}),问的是她。 */
+    private final Supplier<NumenPlayer> her;
     /** 最近收到的那份身体状态;一份都没收到是 {@code null}。 */
     private final Supplier<BodySnapshot> body;
+    /** 眼前的主人游戏客户端选的语言,英文叫法;他不在游戏里是 {@code null}。{@code <owner>} 照它写。 */
+    private final Supplier<String> ownerLanguage;
     /** 游戏里此刻的时刻(主世界的 {@code dayTime}),{@code <now>} 照它写。 */
     private final LongSupplier dayTime;
 
@@ -39,11 +43,16 @@ public final class RuntimeState {
                                boolean standing) {}
 
     /**
-     * @param body 最近收到的那份身体状态;一份都没收到时给 {@code null}
+     * @param her           她此刻的身体;没加载时给 {@code null}
+     * @param body          最近收到的那份身体状态;一份都没收到时给 {@code null}
+     * @param ownerLanguage 眼前的主人游戏客户端选的语言,英文叫法;他不在游戏里时给 {@code null}
      */
-    public RuntimeState(UUID entityUuid, Supplier<BodySnapshot> body, LongSupplier dayTime) {
+    public RuntimeState(UUID entityUuid, Supplier<NumenPlayer> her, Supplier<BodySnapshot> body,
+                        Supplier<String> ownerLanguage, LongSupplier dayTime) {
         this.entityUuid = entityUuid;
+        this.her = her;
         this.body = body;
+        this.ownerLanguage = ownerLanguage;
         this.dayTime = dayTime;
     }
 
@@ -51,7 +60,7 @@ public final class RuntimeState {
      * 任务槽说她在做什么——直接照抄,不判断、不合并、不推断。
      *
      * <p>这是 {@code currentTask} 的写入点(按停止与断线时清掉本地镜像除外,见 {@link #on})。
-     * 不靠"我派出去过什么"自己记账:那样服务器重启重放、死亡复活重放起来的活它一概不知道,
+     * 不靠"我派出去过什么"自己记账:那样管理员用 {@code /numen drive} 派下的活它一概不知道,
      * 头顶没气泡、模型也看不见。
      */
     public void onCurrentTask(TaskReport p) {
@@ -59,7 +68,7 @@ public final class RuntimeState {
             currentTask = null;
             return;
         }
-        // 用服务端给的已耗时回推起点,重放回来的活也不会从这一刻重新计时
+        // 用服务端给的已耗时回推起点:中途才坐上座位的大脑,也不会把这件活当成从这一刻才开始
         currentTask = new CurrentTask(p.taskId(), p.tool(), p.describe(), p.activity(),
                 System.currentTimeMillis() - p.elapsedMs(), p.standing());
     }
@@ -95,19 +104,6 @@ public final class RuntimeState {
     }
 
     /**
-     * 她此刻在干什么,{@code LoopStatus} 要的那一句:后台活优先(几十秒的长活,得看见她在挖矿而不是卡死了),
-     * 没有才是手上这一个工具调用({@code tool}),都没有返回 {@code null}。"在干什么"只在这一处合成。
-     */
-    public com.dwinovo.numen.api.agent.loop.LoopStatus.Doing doing(String tool) {
-        Activity task = activity();
-        if (task != null) {
-            return new com.dwinovo.numen.api.agent.loop.LoopStatus.Doing(task.key(), task.args());
-        }
-        return tool == null ? null
-                : new com.dwinovo.numen.api.agent.loop.LoopStatus.Doing("numen.tool." + tool, java.util.List.of(tool));
-    }
-
-    /**
      * 这一轮临时挂载的运行期状态。全部现算,一个字都不入会话历史——包进同一个
      * {@code <runtime_state>} 里,模型只需认一个信封。
      */
@@ -115,7 +111,7 @@ public final class RuntimeState {
         // 插件身体上的片段(bodyStateXml)和背包、状态效果一样是"此刻的她",会变,所以不能进字节级稳定的系统提示。
         // 身体快照每次请求只取一份:各栏读的是同一刻的她,四周(nearby)也是这一刻现看的
         BodySnapshot snapshot = body.get();
-        String content = nowXml() + currentTaskXml() + inventoryXml(snapshot) + effectsXml(snapshot) + ridingXml(snapshot)
+        String content = nowXml() + selfXml() + ownerXml() + currentTaskXml() + inventoryXml(snapshot) + effectsXml(snapshot) + ridingXml(snapshot)
                 + bodyStateXml(snapshot) + nearbyXml(snapshot);
         String xml = content.isEmpty() ? "" : "<runtime_state>" + content + "</runtime_state>";
         // 原样打出来。"她看到的世界"平时完全不可见,于是"她怎么会这么说"只能靠猜——
@@ -135,6 +131,24 @@ public final class RuntimeState {
         return "<now" + EventClock.stamp(dayTime.getAsLong()) + "/>";
     }
 
+    /**
+     * 她自己是谁:身份与名字。别人喊她(聊天里的 @名字、公屏上的话)、事件里提到她,用的都是这个名字,聊天里的 {@code you} 指的也是她;
+     * 不告诉她,她认不出说的是自己。名字主人可以改,所以每次现写,不进系统提示。身体没加载时没有这一行。
+     */
+    private String selfXml() {
+        NumenPlayer body = her.get();
+        return body == null ? "" : "<you>" + text(com.dwinovo.numen.api.sdk.EntityLabel.shown(body)) + "</you>";
+    }
+
+    /**
+     * 眼前的主人游戏里选的是什么语言。她说哪种语言由系统提示的说话那一节定(主人明说的、主人正在用的,都看不出来才用这一个);
+     * 主人不在游戏里时没有这一行。
+     */
+    private String ownerXml() {
+        String language = ownerLanguage.get();
+        return language == null ? "" : "<owner language=\"" + xml(language) + "\"/>";
+    }
+
     /** Live async-task state, recomputed for every worker request and never persisted. */
     private String currentTaskXml() {
         CurrentTask task = currentTask;
@@ -143,7 +157,7 @@ public final class RuntimeState {
         // 有没有"干完"这回事,决定她该等还是该换:有终点的活等它的 task_finished;
         // 常驻的活(跟随 / 一直钓鱼)永远不会有那条事件,只能被换掉。分不清这一点,
         // 她要么干等一个永不到来的事件,要么把还没干完的活当成已经结束。
-        // 怎么换是系统提示里那条身体规则(NumenPrompts.ONE_BODY),这里只说这一件活的事实。
+        // 怎么换是 Lua 工具说明里那条身体规则,这里只说这一件活的事实。
         String tail = task.standing()
                 ? "This is a STANDING job — it has no finish line and will NEVER send a "
                   + "task_finished event. It keeps running until something replaces it."
@@ -167,7 +181,7 @@ public final class RuntimeState {
      * 这里只负责渲染——所以"换没换"只有一个信号:快照的时间戳。
      *
      * <p>放进请求而不是让她调 {@code status_self},省的是<b>一整轮</b>(请求 + 工具结果 +
-     * 再请求)。合并同类计数,不报耐久附魔:要精确到槽位时她该用 {@code gui view}。
+     * 再请求)。合并同类计数,不报在哪一格。
      */
     private String inventoryXml(BodySnapshot snapshot) {
         if (snapshot == null || !snapshot.loaded()) {
@@ -176,18 +190,18 @@ public final class RuntimeState {
             // 状态时说一次,别把每一轮都刷满。
             if (!inventoryMissingLogged) {
                 inventoryMissingLogged = true;
-                Constants.LOG.info("[numen-inv] {} 请求里没有背包块({})", entityUuid,
-                        snapshot == null ? "客户端一份快照都没收到" : "身体未加载");
+                Constants.LOG.info("[numen-inv] {} has no inventory block in the request ({})", entityUuid,
+                        snapshot == null ? "no snapshot has been received" : "the body is not loaded");
             }
             return "";
         }
         inventoryMissingLogged = false;
         if (snapshot == inventoryRenderedFrom) return inventoryRendered;
-        inventoryRendered = renderInventory(snapshot);
+        inventoryRendered = renderInventory(snapshot, her.get());
         inventoryRenderedFrom = snapshot;
         // 这行只在快照真换了新的时才打,所以"年龄"读的是"这段时间背包没变过",不是延迟。
         // 背包明明变了却不见这一行,才是链路断了。
-        Constants.LOG.info("[numen-inv] 背包块进请求:{} 字符,这份快照 {}ms 前收到",
+        Constants.LOG.info("[numen-inv] inventory block in the request: {} chars, snapshot received {}ms ago",
                 inventoryRendered.length(), System.currentTimeMillis() - snapshot.receivedAtMs());
         return inventoryRendered;
     }
@@ -208,16 +222,15 @@ public final class RuntimeState {
     /**
      * 她这一刻骑没骑着东西。与效果同一纪律:<b>只能现挂,不能进历史</b>——上下船是
      * 随时翻转的身体事实,沉进历史就成了理直气壮的错。没骑就一个字都不发。
-     * 有这一行,模型不会再对自己坐着的船发第二次 use entity,也知道坐在船上 {@code numen.move.walk} 驾船、别的走路要先下来
-     * ({@code numen.use.dismount()})。
+     * 有这一行,模型不会再对自己坐着的船发第二次点击,也知道坐在船上走路是驾船、别的走路要先下来。
      */
     private String ridingXml(BodySnapshot snapshot) {
         if (snapshot == null || !snapshot.loaded() || snapshot.vehicle().isEmpty()) {
             return "";
         }
         return "<riding>" + xml(snapshot.vehicle())
-                + ". numen.move.walk sails a boat over water; any other walk needs numen.use.dismount() to step off "
-                + "first — no need to click the vehicle again.</riding>";
+                + ". Walking sails a boat over water; any other walk needs you to step off first "
+                + "— no need to click the vehicle again.</riding>";
     }
 
     /**
@@ -253,7 +266,7 @@ public final class RuntimeState {
                 out.append(", ");
             }
             out.append(effect.getEffect().unwrapKey()
-                    .map(key -> key.identifier().getPath()).orElse("unknown"));
+                    .map(key -> key.location().getPath()).orElse("unknown"));
             if (effect.getAmplifier() > 0) {
                 out.append(" ").append(effect.getAmplifier() + 1);   // 原版 UI 的口径:0 级显示 I
             }
@@ -262,19 +275,17 @@ public final class RuntimeState {
         return out.toString();
     }
 
-    static String renderInventory(BodySnapshot snapshot) {
-        // 物品与组件都相同的叠合成一行(Stacks.kinds,和选叠同一个"种"),不同的分行:装着钻石的潜影盒与空盒、不同的药水各占一行,
-        // 描述见 StackLabel(写得一样的几种它会加序号)
-        List<Stacks.Kind> kinds = Stacks.kinds(snapshot.items());
-        List<String> details = StackLabel.details(kinds.stream().map(Stacks.Kind::sample).toList());
+    static String renderInventory(BodySnapshot snapshot, NumenPlayer her) {
+        // 物品与组件都相同的叠合成一种(Stacks.kinds,和选叠同一个"种"),每一种写成 StackLabel 的那句短话:装着钻石的潜影盒与空盒、
+        // 不同的药水各占一行。两种写出来一样(没有回答者说得出区别)就是同一行,件数加在一起;背包清单里它们仍是两项
         java.util.TreeMap<String, Integer> totals = new java.util.TreeMap<>();
-        for (int i = 0; i < kinds.size(); i++) {
-            totals.put(StackLabel.of(kinds.get(i).sample(), details.get(i)), kinds.get(i).count());
+        for (Stacks.Kind kind : Stacks.kinds(snapshot.items())) {
+            totals.merge(StackLabel.of(her, kind.sample()), kind.count(), Integer::sum);
         }
         StringBuilder items = new StringBuilder();
         totals.forEach((label, count) -> {
             if (items.length() > 0) items.append(", ");
-            items.append(xml(label)).append(" x").append(count);
+            items.append(text(label)).append(" x").append(count);
         });
         // 总数看不出占了几格,空格数照实写上:一格都不空时,不叠在已有那堆上的东西就捡不起来。
         long empty = snapshot.items().stream().filter(net.minecraft.world.item.ItemStack::isEmpty).count();
@@ -282,20 +293,24 @@ public final class RuntimeState {
         // 加起来(实测她把主手 64 个熔炉和清单里同一批数成了 128)。总数只有一处,手只指
         // 向它,结构上就没什么可重复计的。
         return "<inventory>Everything your body carries right now, totalled across all 36 backpack "
-                + "slots — trust it and do not spend a call on numen.status.self() to rediscover it. "
-                + "Stacks of one item that differ (a shulker box with contents, another potion) are listed apart; "
-                + "naming only the item picks the one in your main hand, else the first slot. "
-                + "Call numen.gui.view() only when exact slots matter. A newer result wins over this."
+                + "slots — trust it and do not spend a call to rediscover it. "
+                + "Stacks of one item that differ (a shulker box with contents, another potion) are listed apart, "
+                + "each with what is known about it in brackets after its id, as name={field=value}. A list or "
+                + "table in there with more than three entries shows the first three and how many more there are "
+                + "(…+2); the entry of that stack in the inventory listing has all of them under details. "
+                + "Naming only the item picks the one in your main hand, else the first slot; passing its entry of "
+                + "the inventory listing picks that one. "
+                + "A newer result wins over this."
                 + "\ncarrying=" + (items.length() == 0 ? "nothing" : items)
                 + "\nempty slots=" + empty + " of " + snapshot.items().size()
-                + "\nholding (already counted above)=main " + describe(snapshot.mainHand())
-                + ", off " + describe(snapshot.offhand())
+                + "\nholding (already counted above)=main " + describe(her, snapshot.mainHand())
+                + ", off " + describe(her, snapshot.offhand())
                 + "</inventory>";
     }
 
     /** 手上拿的<b>是什么</b>,不含数量——数量归 {@code carrying} 一处管。 */
-    private static String describe(net.minecraft.world.item.ItemStack stack) {
-        return stack.isEmpty() ? "(empty)" : xml(StackLabel.of(stack));
+    private static String describe(NumenPlayer her, net.minecraft.world.item.ItemStack stack) {
+        return stack.isEmpty() ? "(empty)" : text(StackLabel.of(her, stack));
     }
 
     private static String truncate(String s, int max) {
@@ -304,11 +319,14 @@ public final class RuntimeState {
     }
 
     private static String xml(String value) {
+        return text(value).replace("\"", "&quot;").replace("'", "&apos;");
+    }
+
+    /** 写在两个标签之间的字:只转 {@code & < >}。引号在这里不必转,物品短话里字符串的引号原样留着。 */
+    private static String text(String value) {
         if (value == null) return "";
         return value.replace("&", "&amp;")
                 .replace("<", "&lt;")
-                .replace(">", "&gt;")
-                .replace("\"", "&quot;")
-                .replace("'", "&apos;");
+                .replace(">", "&gt;");
     }
 }

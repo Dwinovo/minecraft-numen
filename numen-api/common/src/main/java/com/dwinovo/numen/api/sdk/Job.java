@@ -4,7 +4,7 @@ import com.dwinovo.numen.api.task.TaskRecord;
 
 /**
  * 占身体的活:进她唯一的任务槽(顶掉手上那件),受理时回活的编号,程序等它收尾才拿到值;收尾的实际账整段写进程序的回执。受理之前先
- * 准备({@code Task#prepare}),准备不过当场失败、不占槽。重启后接着做:受理时把这次调用写成一行 Lua 记下,重启后再跑一遍。
+ * 准备({@code Task#prepare}),准备不过当场失败、不占槽。
  *
  * <pre>{@code
  * return Job.of(new AttackTaskRecord(call, ...));

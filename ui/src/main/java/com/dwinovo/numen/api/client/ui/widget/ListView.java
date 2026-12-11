@@ -7,6 +7,7 @@ import com.dwinovo.numen.api.client.ui.NumenTheme;
 import java.util.List;
 import java.util.function.IntConsumer;
 import java.util.function.IntPredicate;
+import java.util.function.IntUnaryOperator;
 
 /**
  * 数据驱动的可滚动列表(站点列表/同伴列表的底盘)。只画可视行(scissor),
@@ -30,6 +31,12 @@ public final class ListView<T> extends Widget {
 
     private List<T> items;
     private final int rowHeight;
+    /** 每行各自的高;没给就都是 {@link #rowHeight}。 */
+    private IntUnaryOperator heightOf;
+    /** 各行顶边相对列表内容顶边的位移,最后多一项是内容总高;每次要用时按此刻的行现算。 */
+    private int[] tops = {0};
+    /** 悬停底由行自己画(行有自己的形状,比如分组里带圆角的首尾行);列表只管悬停到了哪一行、淡到多少。 */
+    private boolean rowsPaintHover;
     private final RowRenderer<T> renderer;
     private final IntConsumer onSelect;
     private RowClick rowClick;
@@ -59,6 +66,43 @@ public final class ListView<T> extends Widget {
         return this;
     }
 
+    /** 各行不一样高:{@code heightOf} 按行下标给高。 */
+    public ListView<T> rowHeights(IntUnaryOperator heightOf) {
+        this.heightOf = heightOf;
+        return this;
+    }
+
+    /** 悬停底交给行自己画:行的渲染回调拿 {@link #hoverAt} 的进度去画它那个形状的底。 */
+    public ListView<T> rowsPaintHover() {
+        this.rowsPaintHover = true;
+        return this;
+    }
+
+    /** 第 {@code index} 行悬停底此刻的进度(0~1);不是悬停的那一行是 0。 */
+    public float hoverAt(int index) {
+        return index == hoverRow ? hoverT : 0f;
+    }
+
+    /** 按此刻的行重算各行的顶边。 */
+    private void measure() {
+        int n = items.size();
+        if (tops.length != n + 1) tops = new int[n + 1];
+        for (int i = 0; i < n; i++) {
+            tops[i + 1] = tops[i] + (heightOf == null ? rowHeight : heightOf.applyAsInt(i));
+        }
+    }
+
+    /** 第 {@code index} 行的顶边(屏幕纵坐标)与高。 */
+    public int rowTop(int index) {
+        measure();
+        return y + tops[index] - (int) scrollY;
+    }
+
+    public int rowHeight(int index) {
+        measure();
+        return tops[index + 1] - tops[index];
+    }
+
     /** 像素级滚动位移并夹紧(宿主重建后恢复滚动位,或视口外的滚轮转发)。 */
     public void scrollBy(double px) {
         scrollY = Math.max(0, Math.min(maxScroll(), scrollY + px));
@@ -79,22 +123,36 @@ public final class ListView<T> extends Widget {
     public double scrollY() { return scrollY; }
 
     public double maxScroll() {
-        return Math.max(0, (double) items.size() * rowHeight - h);
+        measure();
+        return Math.max(0, (double) tops[items.size()] - h);
     }
 
     /** 可视行区间 [first, last](含端点);空列表返回 {0,-1}。 */
     public int[] visibleRange() {
         if (items.isEmpty() || h <= 0) return new int[]{0, -1};
-        int first = (int) (scrollY / rowHeight);
-        int last = Math.min(items.size() - 1, (int) ((scrollY + h - 1) / rowHeight));
-        return new int[]{first, last};
+        int first = indexAt(scrollY);
+        int last = indexAt(scrollY + h - 1);
+        return new int[]{Math.max(0, first), last < 0 ? items.size() - 1 : last};
     }
 
     /** 屏幕纵坐标 → 行下标,不在任何行上返回 -1。 */
     public int rowAt(double my) {
         if (my < y || my >= y + h) return -1;
-        int idx = (int) ((my - y + scrollY) / rowHeight);
-        return idx >= 0 && idx < items.size() ? idx : -1;
+        return indexAt(my - y + scrollY);
+    }
+
+    /** 内容里的纵向位移落在哪一行;在所有行之外是 -1。 */
+    private int indexAt(double offset) {
+        measure();
+        int n = items.size();
+        if (offset < 0 || offset >= tops[n]) return -1;
+        int lo = 0, hi = n - 1;
+        while (lo < hi) {
+            int mid = (lo + hi + 1) >>> 1;
+            if (tops[mid] <= offset) lo = mid;
+            else hi = mid - 1;
+        }
+        return lo;
     }
 
     @Override
@@ -113,25 +171,26 @@ public final class ListView<T> extends Widget {
         hoverT = NumenStyle.hoverStep(hoverT, hoveredRow == hoverRow && hoveredRow >= 0, dt);
         if (hoverT <= 0f && hoveredRow < 0) hoverRow = -1;
         for (int i = range[0]; i <= range[1]; i++) {
-            int rowY = y + i * rowHeight - (int) scrollY;
+            int rowY = y + tops[i] - (int) scrollY;
+            int rowH = tops[i + 1] - tops[i];
             // 选中底与悬停底同一几何(全行高、同宽)——两层错位会露边,看起来像
             // "选中和悬停混在一起"(真机教训);渲染回调只画内容。
             if (i == selectedIndex) {
-                s.fillRect(x, rowY, w, rowHeight, c.selected());
+                s.fillRect(x, rowY, w, rowH, c.selected());
             }
-            if (i == hoverRow && hoverT > 0.01f) {
+            if (!rowsPaintHover && i == hoverRow && hoverT > 0.01f) {
                 int overlay = ((int) (((c.hover() >>> 24) & 0xFF) * hoverT) << 24)
                         | (c.hover() & 0xFFFFFF);
-                s.fillRect(x, rowY, w, rowHeight, overlay);
+                s.fillRect(x, rowY, w, rowH, overlay);
             }
-            renderer.render(s, c, items.get(i), i, x, rowY, w, rowHeight,
+            renderer.render(s, c, items.get(i), i, x, rowY, w, rowH,
                     i == selectedIndex, i == hoveredRow);
         }
         s.popScissor();
 
         double max = maxScroll();
         if (max > 0) {   // 滚动条:轨道隐形,只画拇指
-            int barH = Math.max(10, (int) ((double) h * h / (items.size() * rowHeight)));
+            int barH = Math.max(10, (int) ((double) h * h / tops[items.size()]));
             int barY = y + (int) ((h - barH) * (scrollY / max));
             s.fillRect(x + w - NumenStyle.SCROLLBAR_W, barY, NumenStyle.SCROLLBAR_W, barH, c.divider());
         }

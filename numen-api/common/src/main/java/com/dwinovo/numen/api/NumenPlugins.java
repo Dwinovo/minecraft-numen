@@ -34,7 +34,7 @@ import java.util.function.Function;
  *
  * <h2>名字空间由登记者给出</h2>
  * 插件登记时写自己的 id(一般就是 mod id 或它的简写:{@code tlm}、{@code ftbquests}),拿到的那扇门只往这个名字空间里登记:组
- * {@code maid} 就是 {@code tlm.maid},模块 {@code skin.lua} 就是 {@code tlm.skin}。Numen API 自己的内容用 {@link #NUMEN}。
+ * {@code maid} 就是 {@code tlm.maid},模块 {@code skin.lua} 就是 {@code tlm.skin}。引擎自己的组({@code numen.task} 之类)在 {@link #NUMEN} 下,插件不借用它。
  *
  * <h2>时机不必你操心</h2>
  * 插件在自己模组的构造期登记就行。Numen API 内部该就绪的东西各有各的时机(工具注册表在
@@ -53,7 +53,7 @@ public final class NumenPlugins {
     /** 客户端接上来了没有。它同时就是"我现在是不是客户端"的答案。 */
     private static volatile boolean clientReady;
 
-    /** Numen API 自己的名字空间:Numen 与 Numen API 登记的组与模块都在它下面。 */
+    /** 引擎自己的名字空间:只有引擎({@link #registerHost})往里登记,插件各用自己的 id。 */
     public static final String NUMEN = "numen";
 
     private NumenPlugins() {}
@@ -249,12 +249,12 @@ public final class NumenPlugins {
             try {
                 String x = f.apply(subject);
                 if (FAILING.remove(f)) {
-                    Constants.LOG.info("[numen] 插件的运行期状态又算得出来了");
+                    Constants.LOG.info("[numen] plugin runtime state can be computed again");
                 }
                 if (x != null && !x.isBlank()) sb.append(x);
             } catch (RuntimeException e) {
                 if (FAILING.add(f)) {
-                    Constants.LOG.error("[numen] 插件的运行期状态算不出来,这一段跳过(接着出错不再重复记)", e);
+                    Constants.LOG.error("[numen] plugin runtime state could not be computed; this segment is skipped (further failures are not logged again)", e);
                 }
             }
         }
@@ -267,7 +267,7 @@ public final class NumenPlugins {
         try {
             r.run();
         } catch (RuntimeException e) {
-            Constants.LOG.error("[numen] 插件的客户端初始化出错", e);
+            Constants.LOG.error("[numen] a plugin's client initialization failed", e);
         }
     }
 
@@ -309,9 +309,19 @@ public final class NumenPlugins {
         }
 
         @Override
+        public void guide(String markdown) {
+            open().add(com.dwinovo.numen.api.sdk.ApiRegistry.registerGuide(namespace, markdown));
+        }
+
+        @Override
         public <R extends com.dwinovo.numen.api.task.TaskRecord<?>> void taskRunner(Class<R> record,
                 com.dwinovo.numen.api.task.TaskFactory.Runner<R> runner) {
             open().add(com.dwinovo.numen.api.task.TaskFactory.register(record, runner));
+        }
+
+        @Override
+        public <T> void answer(Question<T> question, String name, T answerer) {
+            open().add(question.register(name, answerer));
         }
 
         @Override
@@ -328,26 +338,12 @@ public final class NumenPlugins {
         public void bundleContent(Path root) {
             if (root == null) return;
             Scope scope = open();
-            Path modules = root.resolve(com.dwinovo.numen.api.script.Modules.KIND.dir());
+            Path modules = root.resolve(com.dwinovo.numen.api.script.BuiltinModules.DIR);
             java.util.Optional<Handle> bundled = com.dwinovo.numen.api.library.Shipped.bundle(namespace, root);
             bundled.ifPresent(scope::add);
             if (bundled.isPresent() && java.nio.file.Files.isDirectory(modules)) {
                 scope.add(com.dwinovo.numen.api.script.BuiltinModules.bundle(modules));
             }
-        }
-
-        @Override
-        public void knowledgeSource(com.dwinovo.numen.api.knowledge.KnowledgeKind kind, String provides,
-                                    java.util.List<String> notProvided, Class<?> function) {
-            open().add(com.dwinovo.numen.api.knowledge.KnowledgeSources.register(namespace, kind, provides, notProvided,
-                    function));
-        }
-
-        @Override
-        public void knowledgeSource(com.dwinovo.numen.api.knowledge.KnowledgeKind kind, String provides,
-                                    java.util.List<String> notProvided, com.dwinovo.numen.api.sdk.ApiFunction function) {
-            open().add(com.dwinovo.numen.api.knowledge.KnowledgeSources.register(namespace, kind, provides, notProvided,
-                    function));
         }
 
         @Override

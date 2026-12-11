@@ -19,8 +19,8 @@ public final class ModPermissions implements IPermissions {
     @Override
     public boolean isAdmin(CommandSourceStack source) {
         ServerPlayer player = source.getPlayer();
-        boolean singleplayerOwner = player != null && source.getServer().isSingleplayerOwner(new net.minecraft.server.players.NameAndId(player.getGameProfile()));
-        return isAdmin(singleplayerOwner, levels(source));
+        boolean singleplayerOwner = player != null && source.getServer().isSingleplayerOwner(player.getGameProfile());
+        return isAdmin(singleplayerOwner, source::hasPermission);
     }
 
     /** 判据本身:房主,或 op 等级够({@code hasLevel} 问"有没有这一级")。 */
@@ -30,13 +30,7 @@ public final class ModPermissions implements IPermissions {
 
     @Override
     public boolean isGameMaster(CommandSourceStack source) {
-        return isGameMaster(levels(source));
-    }
-
-    /** 这个来源的权限够不够某一档 op 等级。 */
-    private static IntPredicate levels(CommandSourceStack source) {
-        return level -> source.permissions().hasPermission(new net.minecraft.server.permissions.Permission.HasCommandLevel(
-                net.minecraft.server.permissions.PermissionLevel.byId(level)));
+        return isGameMaster(source::hasPermission);
     }
 
     /** 判据本身:op 等级够原版"游戏管理"那一档。 */

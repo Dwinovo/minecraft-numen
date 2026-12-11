@@ -3,7 +3,7 @@ package com.dwinovo.numen.api.client.hud;
 import com.dwinovo.numen.api.client.ui.NumenTheme;
 import com.dwinovo.numen.api.client.ui.NumenToasts;
 import com.dwinovo.numen.api.client.ui.mc.McDrawSurface;
-import net.minecraft.util.Util;
+import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 
@@ -30,8 +30,10 @@ public final class NumenHudToasts {
         if (TOASTS.isIdle()) return;
         Minecraft mc = Minecraft.getInstance();
         if (mc.options.hideGui) return;
+        // 面板开着时她的请求就在对话里的卡上,HUD 横幅不再叠上来(面板是半透明的,会透出来)
+        if (mc.screen instanceof com.dwinovo.numen.api.client.screen.NumenScreen) return;
         // 原版的 toast(成就、配方……)也在右上角,一格一格往下占:排到它们占着的最后一格下面
-        int vanillaBottom = ((com.dwinovo.numen.api.mixin.inject.ToastManagerAccessor) mc.getToastManager()).numen$occupiedSlots()
+        int vanillaBottom = ((com.dwinovo.numen.api.mixin.inject.ToastComponentAccessor) mc.getToasts()).numen$occupiedSlots()
                 .length() * net.minecraft.client.gui.components.toasts.Toast.SLOT_HEIGHT;
         TOASTS.render(new McDrawSurface(g, mc.font),
                 mc.getWindow().getGuiScaledWidth(), vanillaBottom,

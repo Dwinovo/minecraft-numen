@@ -35,8 +35,8 @@ public final class MultilineTextField extends Widget {
     private int goalX = -1;
     private int scrollY;
     private boolean dragging;
-    /** 底线(字段外观只有这一种,见 {@link FieldLine});聚焦的展开从点击处起。 */
-    private final FieldLine line = new FieldLine();
+    /** 框(字段外观只有这一种,见 {@link FieldFrame})。 */
+    private final FieldFrame line = new FieldFrame();
 
     /** 最近一次 render 的画布——度量真源(MC 字体宽度渲染/交互一致)。 */
     private IDrawSurface measure;
@@ -162,14 +162,8 @@ public final class MultilineTextField extends Widget {
     // ---- 鼠标 ----
 
     @Override
-    public void onFocusLost() {
-        line.release();
-    }
-
-    @Override
     public boolean mouseClicked(double mx, double my, int button) {
         if (button != 0 || !contains(mx, my)) return false;
-        line.press(mx);
         cursor = indexAt(mx, my);
         anchor = cursor;   // 点击收起选区,拖动再展开
         goalX = -1;

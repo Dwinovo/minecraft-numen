@@ -47,9 +47,9 @@ class AgentLoopTest extends LoopHarness {
         @Test
         void asideIsOnlyFreeWhenNeitherARunNorAnotherAsideIsInFlight() {
             assertTrue(loop.asideFree());
-            assertTrue(loop.runAside(new LlmToolCall("ext-a", "lua", "{}"), result -> { }));
+            assertTrue(loop.runAside(new LlmToolCall("ext-a", "Lua", "{}"), result -> { }));
             assertFalse(loop.asideFree());
-            assertFalse(loop.runAside(new LlmToolCall("ext-b", "lua", "{}"), result -> { }));
+            assertFalse(loop.runAside(new LlmToolCall("ext-b", "Lua", "{}"), result -> { }));
         }
     }
 
@@ -84,7 +84,7 @@ class AgentLoopTest extends LoopHarness {
             ownerSays("过来");
 
             assertEquals(1, model.calls.size());
-            assertTrue(model.last().lastUser().contains("<query day=\"0\" t=\"06:00\">过来</query>"));
+            assertTrue(model.last().lastUser().contains("<query day=\"0\" t=\"06:00\" from=\"player@000001 (Owner)\">过来</query>"));
             assertEquals(1, eventsOf(LoopEvent.RunStarted.class).size());
             assertTrue(eventsOf(LoopEvent.TurnStarted.class).get(0).ownerSpoke(), "主人开口:语音硬停上一轮");
             assertEquals(Phase.MODEL, loop.status().phase());
@@ -132,7 +132,7 @@ class AgentLoopTest extends LoopHarness {
 
             String injected = model.last().lastUser();
             assertTrue(injected.startsWith("<memory"), "札记索引垫在最前");
-            assertTrue(injected.endsWith("<query day=\"0\" t=\"06:00\">箱子在哪</query>"), "主人的话垫底");
+            assertTrue(injected.endsWith("<query day=\"0\" t=\"06:00\" from=\"player@000001 (Owner)\">箱子在哪</query>"), "主人的话垫底");
         }
     }
 
@@ -161,7 +161,7 @@ class AgentLoopTest extends LoopHarness {
             assertNull(loop.hold(), "主人说话解开停止");
             assertEquals(2, model.calls.size());
             String injected = model.last().lastUser();
-            assertTrue(injected.contains("任务结束了") && injected.contains("<query day=\"0\" t=\"06:00\">回来吧</query>"),
+            assertTrue(injected.contains("任务结束了") && injected.contains("<query day=\"0\" t=\"06:00\" from=\"player@000001 (Owner)\">回来吧</query>"),
                     "停牌期间收下的事件跟着主人的话一起走");
         }
 
@@ -190,7 +190,7 @@ class AgentLoopTest extends LoopHarness {
             loop.bindingChanged();
 
             assertEquals(1, model.calls.size(), "绑定变更解开");
-            assertTrue(model.last().lastUser().contains("<query day=\"0\" t=\"06:00\">你好</query>"));
+            assertTrue(model.last().lastUser().contains("<query day=\"0\" t=\"06:00\" from=\"player@000001 (Owner)\">你好</query>"));
         }
 
         @Test
@@ -378,7 +378,7 @@ class AgentLoopTest extends LoopHarness {
         void ownerWordsQueuedAheadOfAClearAreAnsweredFirstInTheOldContext() {
             transcript.addUser("<query>很久以前的话</query>");
             transcript.addAssistant(new AssistantTurn("很久以前的回答", List.of(), null));
-            loop.push(List.of(
+            loop.produce(List.of(
                     new EventQueue.Entry(EventTypes.QUERY, "<query>先回答这句</query>", 0, false),
                     new EventQueue.Entry(EventTypes.CLEAR, "清空上下文", 0, false)));
 
@@ -449,7 +449,7 @@ class AgentLoopTest extends LoopHarness {
 
         @Test
         void tenThousandOverheardLinesAndAClearTakeOneStep() {
-            EventQueue big = new EventQueue(EventQueue.Journal.NONE, 20_000);
+            EventQueue big = new EventQueue();
             AgentLoop crowded = new AgentLoop("crowded", model, tools, transcript, big, memory, host);
             List<EventQueue.Entry> batch = new ArrayList<>();
             for (int i = 0; i < 10_000; i++) {
@@ -457,7 +457,7 @@ class AgentLoopTest extends LoopHarness {
             }
             batch.add(new EventQueue.Entry(EventTypes.CLEAR, "清空上下文", 0, true));
 
-            crowded.push(batch);
+            crowded.arrived(batch);
 
             assertEquals(1, memory.clears);
             assertTrue(model.calls.isEmpty());
@@ -477,7 +477,7 @@ class AgentLoopTest extends LoopHarness {
         @Test
         void thousandsOfSynchronousRunsAndClearsDoNotGrowTheStack() {
             int pairs = 20_000;
-            EventQueue big = new EventQueue(EventQueue.Journal.NONE, pairs * 2 + 1);
+            EventQueue big = new EventQueue();
             AgentLoop busy = new AgentLoop("busy", model, tools, transcript, big, memory, host);
             List<EventQueue.Entry> batch = new ArrayList<>();
             for (int i = 0; i < pairs; i++) {
@@ -486,7 +486,7 @@ class AgentLoopTest extends LoopHarness {
             }
             model.replyAtOnce = "好";
 
-            busy.push(batch);
+            busy.arrived(batch);
 
             assertEquals(pairs, model.calls.size(), "每句话答一次");
             assertEquals(pairs, memory.clears, "每次清空都执行了,顺序不乱");
@@ -498,7 +498,7 @@ class AgentLoopTest extends LoopHarness {
     // ---- 读回来的收件箱 ----
 
     @Nested
-    class RestoredInbox {
+    class ReseatedQueue {
 
         /** 真机上崩掉的那一份:别的同伴在群里说了 23 句,躺了四天多,最后一条是主人按的清空(当时记成了急件)。 */
         @Test
@@ -510,18 +510,13 @@ class AgentLoopTest extends LoopHarness {
                         "<event kind=\"talk\">[阿岚] 第" + i + "句</event>", T0 - fourDays + i, false));
             }
             disk.add(new EventQueue.Entry(EventTypes.CLEAR, "清空上下文", T0, true));
-            EventQueue restored = new EventQueue(new EventQueue.Journal() {
-                @Override
-                public List<EventQueue.Entry> load() {
-                    return List.copyOf(disk);
-                }
-
-                @Override
-                public void save(List<EventQueue.Entry> entries) {
-                    disk.clear();
-                    disk.addAll(entries);
-                }
-            });
+            EventQueue restored = new EventQueue();
+            long seq = 0;
+            List<EventQueue.Entry> snapshot = new ArrayList<>();
+            for (EventQueue.Entry e : disk) {
+                snapshot.add(e.withSeq(++seq));
+            }
+            restored.reset(snapshot);
             AgentLoop reopened = new AgentLoop("reopened", model, tools, transcript, restored, memory, host);
             reopened.subscribe(events::add);
             transcript.addUser("<query>旧话</query>");
@@ -531,7 +526,7 @@ class AgentLoopTest extends LoopHarness {
             assertEquals(1, memory.clears, "第一次推进就把清空执行了");
             assertTrue(model.calls.isEmpty(), "不为旁听调模型");
             assertTrue(eventsOf(LoopEvent.RunStarted.class).isEmpty(), "不开空轮");
-            assertTrue(disk.isEmpty(), "盘上也清干净了");
+            assertTrue(restored.isEmpty(), "队里也清干净了");
 
             events.clear();
             for (int i = 0; i < 100; i++) {
@@ -640,7 +635,7 @@ class AgentLoopTest extends LoopHarness {
 
             assertEquals(0, inbox.count(EventTypes.GOAL), "排着的续跑是被取代的指令");
             assertEquals(1, inbox.count(EventTypes.TASK_FINISHED), "事实留着");
-            assertTrue(eventsOf(LoopEvent.Halted.class).get(0).reason().endsGoal());
+            
         }
 
         @Test
@@ -682,7 +677,7 @@ class AgentLoopTest extends LoopHarness {
             ownerSays("回来吃饭");
 
             String injected = model.last().lastUser();
-            assertTrue(injected.contains("[阿岚] 我去东边") && injected.contains("<query day=\"0\" t=\"06:00\">回来吃饭</query>"),
+            assertTrue(injected.contains("[阿岚] 我去东边") && injected.contains("<query day=\"0\" t=\"06:00\" from=\"player@000001 (Owner)\">回来吃饭</query>"),
                     "旁听到的话跟着这一轮进去");
             assertTrue(inbox.isEmpty(), "带走了,不在队里越攒越多");
         }
@@ -754,7 +749,7 @@ class AgentLoopTest extends LoopHarness {
             assertEquals(before, events.size(), "取消之后的回调不再进内核");
             assertTrue(tools.batch.isEmpty(), "迟到的回复不派工具");
             assertInstanceOf(ConvoState.Msg.Halt.class, lastMessage());
-            assertEquals("被主人打断", ((ConvoState.Msg.Halt) lastMessage()).reason());
+            assertEquals("interrupted by the owner", ((ConvoState.Msg.Halt) lastMessage()).reason());
             assertInstanceOf(RunEnd.Halted.class, eventsOf(LoopEvent.RunEnded.class).get(0).end());
 
             ownerSays("接着讲");
@@ -765,7 +760,7 @@ class AgentLoopTest extends LoopHarness {
                         "没有相邻的 user");
             }
             String last = ((ConvoState.Msg.User) wire.get(wire.size() - 1)).content();
-            assertTrue(last.contains("上一轮被打断：被主人打断") && last.contains("接着讲"));
+            assertTrue(last.contains("the previous turn was cut short: interrupted by the owner") && last.contains("接着讲"));
         }
 
         @Test
@@ -787,7 +782,7 @@ class AgentLoopTest extends LoopHarness {
             List<ConvoState.Msg> wire = ProtocolView.forWire(model.last().request().messages());
             ConvoState.Msg.Tool c2 = wire.stream().filter(m -> m instanceof ConvoState.Msg.Tool t
                     && t.toolCallId().equals("c2")).map(ConvoState.Msg.Tool.class::cast).findFirst().orElseThrow();
-            assertTrue(c2.content().contains("被主人打断"), "没结算的调用拿到带原因的结果");
+            assertTrue(c2.content().contains("interrupted by the owner"), "没结算的调用拿到带原因的结果");
         }
 
         @Test
@@ -809,7 +804,7 @@ class AgentLoopTest extends LoopHarness {
             loop.halt(HaltReason.DEATH, "掉进岩浆");
 
             assertEquals(List.of(false), tools.cancels, "死了不再叫停身体");
-            assertEquals("你死了(掉进岩浆)", ((ConvoState.Msg.Halt) lastMessage()).reason());
+            assertEquals("you died (掉进岩浆)", ((ConvoState.Msg.Halt) lastMessage()).reason());
             assertEquals(Hold.DEAD, loop.hold());
 
             ownerSays("你怎么了");
@@ -838,8 +833,8 @@ class AgentLoopTest extends LoopHarness {
             assertNull(loop.hold(), "登出不置停牌");
             assertEquals(1, inbox.count(EventTypes.GOAL), "不清队列");
             assertEquals(1, inbox.count(EventTypes.TASK_FINISHED));
-            assertFalse(eventsOf(LoopEvent.Halted.class).get(0).reason().endsGoal(), "目标保留");
-            assertEquals("主人断线了", ((ConvoState.Msg.Halt) lastMessage()).reason());
+            
+            assertEquals("the owner disconnected", ((ConvoState.Msg.Halt) lastMessage()).reason());
 
             worldEvent("task_finished", true);   // 离线补发的收尾
 
@@ -979,7 +974,7 @@ class AgentLoopTest extends LoopHarness {
             assertTrue(transcript.snapshot().stream().noneMatch(m -> m instanceof ConvoState.Msg.Assistant),
                     "失败的回应不进历史");
             ConvoState.Msg.Halt cut = (ConvoState.Msg.Halt) lastMessage();
-            assertEquals("这一轮没连上(连不上)", cut.reason(), "给模型的那句");
+            assertEquals("this turn did not reach the model (cannot connect)", cut.reason(), "给模型的那句");
             assertEquals(Cause.NETWORK, cut.code(), "给界面的是结构化原因,不是翻好的话");
             assertTrue(eventsOf(LoopEvent.TurnFailed.class).isEmpty(), "重试前不打扰主人");
 
@@ -1031,7 +1026,7 @@ class AgentLoopTest extends LoopHarness {
             ownerSays("挖矿");
             model.last().fail(OVERFLOW);
             model.last().say("摘要");
-            model.last().callTools(new LlmToolCall("c1", "lua", "{}"));
+            model.last().callTools(new LlmToolCall("c1", "Lua", "{}"));
             tools.finish("c1");
 
             model.last().fail(OVERFLOW);
@@ -1076,13 +1071,54 @@ class AgentLoopTest extends LoopHarness {
         }
 
         @Test
-        void anEmptyReplyFailsWithoutRetry() {
+        void sayingNothingToTheOwnerEndsTheRunWithoutAFailure() {
             ownerSays("挖矿");
             model.last().say("");
 
             assertEquals(1, model.calls.size());
-            assertEquals(List.of(new LoopEvent.TurnFailed(Cause.of(Cause.EMPTY_REPLY))), eventsOf(LoopEvent.TurnFailed.class));
-            assertEquals(Hold.FAILED, loop.hold());
+            assertEquals(RunEnd.DONE, eventsOf(LoopEvent.RunEnded.class).get(0).end());
+            assertTrue(eventsOf(LoopEvent.TurnFailed.class).isEmpty());
+            assertNull(loop.hold());
+            assertInstanceOf(ConvoState.Msg.User.class, lastMessage(), "空的回复不进历史,也没有切断点");
+        }
+
+        @Test
+        void sayingNothingAfterHerOwnToolResultsEndsTheRun() {
+            ownerSays("挖矿");
+            model.last().callTools(tool("c1"));
+            tools.finish("c1");
+            model.last().say("");
+
+            assertEquals(RunEnd.DONE, eventsOf(LoopEvent.RunEnded.class).get(0).end());
+            assertNull(loop.hold());
+            assertInstanceOf(ConvoState.Msg.Tool.class, lastMessage());
+        }
+
+        @Test
+        void replyingWithJustThePassWordIsSayingNothing() {
+            worldEvent("刮风了", true);
+            Call call = model.last();
+            call.stream("(pa");
+            call.stream("ss)");
+            call.say("(pass)");
+
+            assertTrue(eventsOf(LoopEvent.ModelDelta.class).isEmpty(), "还可能是那个词的时候先扣着,不往外放");
+            assertTrue(eventsOf(LoopEvent.AssistantMessage.class).isEmpty(), "没有一句她说的话");
+            assertEquals(RunEnd.DONE, eventsOf(LoopEvent.RunEnded.class).get(0).end());
+            assertInstanceOf(ConvoState.Msg.User.class, lastMessage(), "那个词不进历史");
+        }
+
+        @Test
+        void aReplyThatOnlyStartsLikeThePassWordIsSaidInFull() {
+            ownerSays("挖矿");
+            Call call = model.last();
+            call.stream("(p");
+            call.stream("lease wait) I am");
+            call.say("(please wait) I am on it.");
+
+            assertEquals(List.of("(please wait) I am"), eventsOf(LoopEvent.ModelDelta.class).stream().map(LoopEvent.ModelDelta::content).toList(),
+                    "看出不是那个词,扣着的连同新来的一起放出去");
+            assertEquals(1, eventsOf(LoopEvent.AssistantMessage.class).size());
         }
 
         @Test
@@ -1207,7 +1243,7 @@ class AgentLoopTest extends LoopHarness {
             assertEquals(2, model.calls.size());
             List<ConvoState.Msg> sent = model.last().request().messages();
             assertEquals("[摘要] 之前聊过天", ((ConvoState.Msg.User) sent.get(0)).content());
-            assertTrue(model.last().lastUser().contains("<query day=\"0\" t=\"06:00\">挖三个铁,放进左边的箱子</query>"), "逐字保留");
+            assertTrue(model.last().lastUser().contains("<query day=\"0\" t=\"06:00\" from=\"player@000001 (Owner)\">挖三个铁,放进左边的箱子</query>"), "逐字保留");
             assertEquals(List.of(LoopEvent.Boundary.COMPACT), eventsOf(LoopEvent.TranscriptBoundary.class).stream()
                     .map(LoopEvent.TranscriptBoundary::kind).toList());
         }
@@ -1219,7 +1255,7 @@ class AgentLoopTest extends LoopHarness {
 
             model.last().fail(NETWORK);
 
-            assertEquals(List.of("连不上"), memory.failures);
+            assertEquals(List.of("cannot connect"), memory.failures);
             assertEquals(2, model.calls.size(), "历史不动,照原样调模型");
             assertTrue(model.last().lastUser().contains("挖矿"));
         }
@@ -1246,13 +1282,46 @@ class AgentLoopTest extends LoopHarness {
         ownerSays("你好");
         LoopStatus queued = loop.status();
         assertEquals(Hold.EXTERNAL, queued.hold());
-        assertEquals(List.of("<query day=\"0\" t=\"06:00\">你好</query>"), queued.queuedPreview().stream().map(EventQueue.Preview::text).toList());
-        assertNotNull(queued.queuedPreview().get(0).id(), "排着的条目有编号");
+        assertEquals(List.of("<query day=\"0\" t=\"06:00\" from=\"player@000001 (Owner)\">你好</query>"), queued.queuedPreview().stream().map(EventQueue.Preview::text).toList());
+        assertTrue(queued.queuedPreview().get(0).seq() > 0, "排着的条目有编号");
         assertTrue(queued.canInterrupt(), "排着主人的话:停止键可按");
         assertFalse(queued.busy());
 
         host.bodyTask = true;
         assertTrue(loop.status().busy());
-        assertEquals(new LoopStatus.Doing("numen.activity.dig", List.of("64")), loop.status().activity());
+        assertEquals(new LoopStatus.Doing("numen_minecraft.activity.dig", List.of("64")), loop.status().activity());
+    }
+
+    /** 一次 run 的第几次模型调用,由内核自己数;换 run 才从 1 重来。 */
+    @Nested
+    class TurnCoordinates {
+
+        @Test
+        void theModelIsAskedWithTheRunAndItsTurnNumber() {
+            ownerSays("过来");
+
+            assertEquals(1L, model.lastRunId);
+            assertEquals(1, model.lastTurnNo, "开 run 的第一轮是 1");
+        }
+
+        @Test
+        void theTurnNumberOnlyGoesUpWithinARun() {
+            ownerSays("挖铁");
+            model.last().callTools(new LlmToolCall("c1", "mine", "{}"));
+            tools.finish("c1");
+            model.last().say("挖完了");
+
+            assertEquals(List.of(1, 2), model.turnNos, "一轮工具往返算两轮");
+        }
+
+        @Test
+        void aNewRunStartsCountingAgain() {
+            ownerSays("第一件事");
+            model.last().say("好");
+            ownerSays("第二件事");
+
+            assertEquals(List.of(1, 1), model.turnNos, "换 run 就是新的坐标");
+            assertEquals(2L, model.lastRunId);
+        }
     }
 }

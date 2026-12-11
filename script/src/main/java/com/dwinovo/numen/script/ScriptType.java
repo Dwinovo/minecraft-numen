@@ -16,7 +16,7 @@ public sealed interface ScriptType {
     /** 不返回值。 */
     ScriptType NOTHING = new Simple("nil");
 
-    /** 语言自带的一种:整数、数、字符串、布尔、nil。 */
+    /** 语言自带的一种:整数、数、字符串、布尔、nil,或任意一张表({@code table})。 */
     record Simple(String name) implements ScriptType {}
 
     /** 一个有名字的类({@link Class}),按名字引用。 */
@@ -49,7 +49,7 @@ public sealed interface ScriptType {
      * 一个有名字的类:名字、一句说明、继承的类(没有是 null)、字段。
      *
      * @param items 一串值的类({@code Cells}):每一项是什么;一张带字段的表是 null
-     * @param home  它的方法写在哪个模块里({@code numen.shape}):那个模块里与类同名的表是它的值的元表(方法、运算);只是数据的是 null
+     * @param home  它的方法写在哪个模块里({@code minecraft.shape}):那个模块里与类同名的表是它的值的元表(方法、运算);只是数据的是 null
      */
     record Class(String name, String doc, String parent, List<Field> fields, ScriptType items, String home) {
 
@@ -75,6 +75,49 @@ public sealed interface ScriptType {
         public Named type() {
             return new Named(name);
         }
+    }
+
+    /** 一个值是哪种基本值:一个类型的值只可能是其中几种。 */
+    enum Kind {
+        NIL, BOOLEAN, NUMBER, STRING, LIST, TABLE
+    }
+
+    /**
+     * 这个类型的值可能是哪几种基本值,说不出的是空:语言里没有的名字({@code any})。几种之一是各种的并;一个类是一串值的就是
+     * {@link Kind#LIST},别的类(连同找不到的)是 {@link Kind#TABLE}。
+     *
+     * @param classes 按名字找类
+     */
+    static java.util.Optional<java.util.Set<Kind>> kinds(ScriptType type, java.util.function.Function<String, Class> classes) {
+        return switch (type) {
+            case Simple s -> switch (s.name()) {
+                case "integer", "number" -> java.util.Optional.of(java.util.EnumSet.of(Kind.NUMBER));
+                case "string" -> java.util.Optional.of(java.util.EnumSet.of(Kind.STRING));
+                case "boolean" -> java.util.Optional.of(java.util.EnumSet.of(Kind.BOOLEAN));
+                case "nil" -> java.util.Optional.of(java.util.EnumSet.of(Kind.NIL));
+                case "table" -> java.util.Optional.of(java.util.EnumSet.of(Kind.LIST, Kind.TABLE));
+                default -> java.util.Optional.empty();
+            };
+            case Named n -> {
+                Class c = classes.apply(n.name());
+                yield java.util.Optional.of(java.util.EnumSet.of(c != null && c.items() != null ? Kind.LIST : Kind.TABLE));
+            }
+            case ListOf l -> java.util.Optional.of(java.util.EnumSet.of(Kind.LIST));
+            case MapOf m -> java.util.Optional.of(java.util.EnumSet.of(Kind.TABLE));
+            case Table t -> java.util.Optional.of(java.util.EnumSet.of(Kind.TABLE));
+            case Choice c -> java.util.Optional.of(java.util.EnumSet.of(Kind.STRING));
+            case Union u -> {
+                java.util.Set<Kind> all = java.util.EnumSet.noneOf(Kind.class);
+                for (ScriptType option : u.options()) {
+                    java.util.Optional<java.util.Set<Kind>> one = kinds(option, classes);
+                    if (one.isEmpty()) {
+                        yield java.util.Optional.empty();
+                    }
+                    all.addAll(one.get());
+                }
+                yield java.util.Optional.of(all);
+            }
+        };
     }
 
     /**

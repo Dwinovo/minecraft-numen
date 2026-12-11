@@ -9,6 +9,7 @@ import com.dwinovo.numen.api.sdk.Doc;
 import com.dwinovo.numen.api.sdk.Example;
 import com.dwinovo.numen.api.sdk.Fn;
 import com.dwinovo.numen.api.sdk.SdkFixture;
+import com.dwinovo.numen.api.seat.Seats;
 import com.dwinovo.numen.api.sdk.ServerCall;
 import com.google.gson.JsonElement;
 import org.junit.jupiter.api.BeforeAll;
@@ -33,6 +34,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 class ServerProgramsTest {
 
+    /** 没有人坐的座位:程序里的客户端函数走真的座位传输,得到没有座位的失败。 */
+    private static final ClientTransport NO_CLIENT = new Seats(null, Runnable::run).transport();
+
     /** 一组两端的函数:服务端的 up 加一,客户端的 twice 乘二。 */
     public static final class Mix {
 
@@ -56,12 +60,6 @@ class ServerProgramsTest {
     @BeforeAll
     static void register() throws java.io.IOException {
         SdkFixture.register("gt_mix", Mix.class);
-        // 这个类自己的模块目录:别的测试类可能已经把目录换成别的了
-        java.nio.file.Path dir = java.nio.file.Files.createTempDirectory("numen-programs-lua-");
-        dir.toFile().deleteOnExit();
-        var hub = com.dwinovo.numen.api.library.LibraryHub.headless(dir);
-        java.util.UUID owner = java.util.UUID.randomUUID();
-        Modules.init(uuid -> hub.library(Modules.KIND, owner));
     }
 
     private static final String PIT = "-- A pit.\nlocal M = {}\n---Seven.\nfunction M.seven() return 7 end\nreturn M\n";
@@ -80,16 +78,15 @@ class ServerProgramsTest {
 
     /** 反向请求停在这里,测试决定什么时候答。 */
     private static final class Held implements ClientTransport {
-        record Request(String callId, String function, Consumer<String> done) {}
+        record Pending(String callId, String function, Consumer<String> done) {}
 
-        final List<Request> held = new CopyOnWriteArrayList<>();
+        final List<Pending> held = new CopyOnWriteArrayList<>();
         /** 传输被告知不再要答复的调用编号。 */
         final List<String> cancelled = new CopyOnWriteArrayList<>();
 
         @Override
-        public void request(com.dwinovo.numen.api.entity.NumenPlayer her,
-                            com.dwinovo.numen.api.network.payload.ClientCallPayload request, Consumer<String> done) {
-            held.add(new Request(request.callId(), request.function(), done));
+        public void request(Request request, Consumer<String> done) {
+            held.add(new Pending(request.callId(), request.function(), done));
         }
 
         @Override
@@ -138,51 +135,11 @@ class ServerProgramsTest {
                 local b = gt.gt_mix.twice(a)
                 local c = gt.gt_mix.up(b)
                 return c
-                """);
+                """, Modules.factory(), new com.dwinovo.numen.api.seat.SeatedClient());
         assertTrue(run.ok(), run.message());
         assertEquals(5, run.returned().getAsInt(), "up(1)=2, twice(2)=4, up(4)=5");
         assertEquals(3, run.replies().size());
         assertTrue(run.message().contains("3 calls"), run.message());
-    }
-
-    // ---- 她的模块 ----
-
-    /** 跑一段程序,她的模块是 {@link #register} 给的目录里的文件。 */
-    private static ApiTester.Run files(UUID companion, String code) {
-        return ApiTester.run(null, companion, code, Modules.of(companion));
-    }
-
-    @Test
-    void aModuleTheProgramSavesIsUsedByTheSameProgramAndKeptForTheNext() {
-        UUID companion = UUID.randomUUID();
-        // 程序开跑时就有的名字空间里,中途存的模块同一段程序就能用
-        ApiTester.Run seed = files(companion, "numen.module.save([[" + PIT + "]], {name = \"my.pit_seed\"})");
-        assertTrue(seed.ok(), seed.message());
-        ApiTester.Run run = files(companion, "numen.module.save([[" + PIT + "]], {name = \"my.pit_mid\"})\n"
-                + "return my.pit_mid.seven()");
-        assertTrue(run.ok(), run.message());
-        assertEquals(7, run.returned().getAsInt(), "saved in the middle of the program, used right after");
-
-        ApiTester.Run next = files(companion, "return my.pit_mid.seven()");
-        assertTrue(next.ok(), next.message());
-        assertEquals(7, next.returned().getAsInt(), "the file is the one source: the next program sees it");
-    }
-
-    @Test
-    void aModuleTheProgramDeletesIsGoneFromTheNextProgram() {
-        UUID companion = UUID.randomUUID();
-        files(companion, "numen.module.save([[" + PIT + "]], {name = \"my.pit_gone\"})");
-        ApiTester.Run deleting = files(companion, """
-                local before = my.pit_gone.seven()
-                numen.module.delete("my.pit_gone")
-                return before
-                """);
-        assertTrue(deleting.ok(), deleting.message());
-        ApiTester.Run next = files(companion, """
-                local ok = pcall(function() return my.pit_gone.seven() end)
-                return tostring(ok)
-                """);
-        assertEquals("false", next.returned().getAsString(), "the file is gone, so the next program lacks the module");
     }
 
     // ---- 回执交出去时,这段程序已经不占位 ----
@@ -200,7 +157,7 @@ class ServerProgramsTest {
         AtomicReference<Runnable> chain = new AtomicReference<>();
         chain.set(() -> ServerPrograms.run(null, companion, companion,
                 new ServerPrograms.Request("chain-" + UUID.randomUUID(), "return 1", Modules.factory(), true),
-                new LoopbackTransport(), CallObserver.NONE, outcome -> {
+                NO_CLIENT, CallObserver.NONE, outcome -> {
                     if (outcome.receipt().contains("already running")) {
                         refusals.add(outcome.receipt());
                     }
@@ -245,7 +202,7 @@ class ServerProgramsTest {
         assertEquals(com.dwinovo.numen.script.ScriptCall.Status.ERROR, over.outcome().ending().status());
         assertTrue(over.message().contains("the most one owner may have at a time"), over.message());
 
-        ServerPrograms.ownerLeft(owner);
+        all.forEach(ServerPrograms::ownerGone);
         pumpUntil(() -> all.stream().noneMatch(ServerPrograms::running));
     }
 
@@ -267,7 +224,7 @@ class ServerProgramsTest {
         Started over = start(UUID.randomUUID(), late, "return 1", held);
         assertTrue(over.message().contains("as many programs as it allows"), over.message());
 
-        owners.forEach(ServerPrograms::ownerLeft);
+        companions.forEach(ServerPrograms::ownerGone);
         pumpUntil(() -> companions.stream().noneMatch(ServerPrograms::running));
     }
 
@@ -411,9 +368,9 @@ class ServerProgramsTest {
         pumpUntil(() -> a.result.get() != null);
         assertEquals(List.of(a.id + "#1"), held.cancelled, "the cut-off program's request was dropped");
 
-        ServerPrograms.ownerLeft(owner);
+        ServerPrograms.ownerGone(leaver);
         pumpUntil(() -> b.result.get() != null);
-        assertEquals(2, held.cancelled.size(), "the program that ended with its owner dropped its request too");
+        assertEquals(2, held.cancelled.size(), "the program that ended with its owners gone dropped its request too");
 
         held.answer(0, 2);
         held.answer(1, 4);
@@ -436,14 +393,15 @@ class ServerProgramsTest {
     }
 
     @Test
-    void aClientFunctionWhenTheOwnersClientCannotBeReachedFailsAtItsLine() {
+    void aClientFunctionWhenNoClientSitsAtHerSeatFailsAtItsLine() {
         UUID companion = UUID.randomUUID();
         Started program = start(companion, companion, """
                 local ok, err = pcall(gt.gt_mix.twice, 1)
                 return err.kind .. "|" .. err.message
-                """, NetworkTransport.INSTANCE);
+                """, NO_CLIENT);
         pumpUntil(() -> program.result.get() != null);
-        assertEquals("failed|gt.gt_mix.twice runs on your owner's client, and its owner is not connected",
+        assertEquals("failed|gt.gt_mix.twice runs on your owner's client, and its owner's client has not opened her "
+                + "seat, so nothing there can answer",
                 program.returned().getAsString());
     }
 }

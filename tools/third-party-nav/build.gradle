@@ -37,6 +37,13 @@ neoForge {
     version = rootProps.neoforge_version
 }
 
+// MC 与 NeoForge 的版本范围同样取仓库根的那一份,声明里不写死
+processResources {
+    var expandProps = ['neoforge_version': rootProps.neoforge_version, 'minecraft_version_range': rootProps.minecraft_version_range]
+    inputs.properties(expandProps)
+    filesMatching('META-INF/neoforge.mods.toml') { expand expandProps }
+}
+
 dependencies {
     // 编译期:瘦 api jar;POM 里的 numen-ai / agent / ui / lua 随它传递进来(POM 引用了没发布的模块,这里就解析不出来)
     compileOnly "${numenApi}:api"

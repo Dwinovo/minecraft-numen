@@ -4,7 +4,7 @@ import com.dwinovo.numen.api.platform.Services;
 
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.vehicle.boat.AbstractBoat;
+import net.minecraft.world.entity.vehicle.Boat;
 import net.minecraft.world.phys.Vec3;
 
 /**
@@ -30,7 +30,7 @@ public final class InputDriver {
      */
     public static void steerVehicle(NumenPlayer p, Vec3 target) {
         Entity vehicle = p.getVehicle();
-        if (vehicle instanceof AbstractBoat boat) {
+        if (vehicle instanceof Boat boat) {
             double dx = target.x - boat.getX();
             double dz = target.z - boat.getZ();
             float want = (float) (Math.toDegrees(Math.atan2(dz, dx)) - 90.0);
@@ -46,7 +46,7 @@ public final class InputDriver {
 
     /** 松舵:船停桨,她的走路键松开。离开驾驶状态的每刻收尾。 */
     public static void haltVehicle(NumenPlayer p) {
-        if (p.getVehicle() instanceof AbstractBoat boat) {
+        if (p.getVehicle() instanceof Boat boat) {
             boat.setInput(false, false, false, false);
         }
         p.controls().stop();

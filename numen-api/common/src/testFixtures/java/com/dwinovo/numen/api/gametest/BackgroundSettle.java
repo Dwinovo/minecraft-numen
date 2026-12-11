@@ -4,7 +4,7 @@ import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.ForkJoinPool;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerChunkCache;
-import net.minecraft.util.Util;
+import net.minecraft.Util;
 import com.dwinovo.numen.api.task.CompanionTickDispatcher;
 import com.mojang.logging.LogUtils;
 import net.minecraft.server.MinecraftServer;
@@ -143,23 +143,22 @@ public final class BackgroundSettle {
      * 交出去的那一方在交完之前算忙,所以先查上游、后查下游,一件活不会在两次读数之间从没查的地方溜到查过的地方。排给区块主线程执行器的
      * 任务由 {@code runChunkTasks} 做完。
      *
-     * <p>两个池按这一版原版的具体类型取:{@code Util} 交出的是包着池的 {@code TracingExecutor},池在它的 {@code service()} 里,存储 I/O
-     * 是 {@code Executors.newCachedThreadPool} 出的 {@link ThreadPoolExecutor},工作线程是 {@link ForkJoinPool}。原版换了池的类型就在
-     * 第一刻的强转上抛出,不会悄悄当成已经落定。
+     * <p>两个池按这一版原版的具体类型取:存储 I/O 是 {@code Executors.newCachedThreadPool} 出的 {@link ThreadPoolExecutor},工作线程是
+     * {@link ForkJoinPool}。原版换了池的类型就在第一刻的强转上抛出,不会悄悄当成已经落定。
      */
     private static String chunksUnsettled(MinecraftServer server) {
-        ThreadPoolExecutor io = (ThreadPoolExecutor) Util.ioPool().service();
+        ThreadPoolExecutor io = (ThreadPoolExecutor) Util.ioPool();
         if (io.getActiveCount() > 0 || !io.getQueue().isEmpty()) {
             return "chunk storage I/O: " + io;
         }
-        ForkJoinPool workers = (ForkJoinPool) Util.backgroundExecutor().service();
+        ForkJoinPool workers = (ForkJoinPool) Util.backgroundExecutor();
         if (!workers.isQuiescent()) {
             return "chunk workers (generation, lighting, task sorting): " + workers;
         }
         for (ServerLevel level : server.getAllLevels()) {
             ServerChunkCache chunks = level.getChunkSource();
             if (chunks.getPendingTasksCount() > 0) {
-                return chunks.getPendingTasksCount() + " chunk tasks queued for the main thread in " + level.dimension().identifier();
+                return chunks.getPendingTasksCount() + " chunk tasks queued for the main thread in " + level.dimension().location();
             }
         }
         return null;

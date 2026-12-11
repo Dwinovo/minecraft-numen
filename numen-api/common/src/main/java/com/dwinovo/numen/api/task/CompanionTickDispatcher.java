@@ -82,18 +82,6 @@ public final class CompanionTickDispatcher {
         brainFor(companion.getUUID()).preparing.begin(call);
     }
 
-    /**
-     * 身体进了世界:这一刻落盘记录里的那件活是重启前留下的,交给它的大脑,第一次 tick 时重放。此刻之后派下的活
-     * 会改写记录,所以只能在这一刻读(见 {@link TaskPersistence})。同一 UUID 还有另一具身体在世界里时这具是重影,
-     * 不接手,tick 时照旧跳过它。
-     */
-    public static void onCompanionSpawned(NumenPlayer body) {
-        CompanionBrain brain = brainFor(body.getUUID());
-        if (brain.boundTo(body)) {
-            brain.inherit(TaskPersistence.leftOver(body));
-        }
-    }
-
     /** 一次性心跳日志:证明排程机器的 tick 钩子真的接上了(排查"闲时链不触发"时先看它)。 */
     private static boolean heartbeatLogged;
 
@@ -112,19 +100,13 @@ public final class CompanionTickDispatcher {
             heartbeatLogged = true;
             com.dwinovo.numen.api.Constants.LOG.info("[numen-task] scheduler heartbeat online (first server tick)");
         }
-        // 登录时只记了一笔,恢复放在这儿做——那时 placeNewPlayer 早已返回,同伴出什么事
-        // 都落不到主人的入场流程上。见 Companions.scheduleRestoreFor。
-        Companions.restorePending(server);
+        // 登入登出时只记了一笔,对账放在这儿做——那时 placeNewPlayer / remove 早已返回,同伴出什么事
+        // 都落不到主人的入场流程上。见 Companions.scheduleReconcile。
+        Companions.reconcilePending(server);
         // 她们的程序排着的服务端调用:在预算里执行,主线程不等任何程序
         com.dwinovo.numen.api.program.ServerPrograms.tick();
-        com.dwinovo.numen.api.brain.OwnerInputs.tick(server);   // 主人经客户端做的事:信箱里取几条处理
-        com.dwinovo.numen.api.brain.Exports.tick(server);       // 导出的记忆往主人客户端推下一段
-        com.dwinovo.numen.api.brain.SkinHandover.tick(server);  // 旧皮肤库里的原图往主人客户端推下一段
-        com.dwinovo.numen.api.mcp.server.McpMode.instance().tick();   // 外脑失联、回归的播报
-        com.dwinovo.numen.api.brain.Visits.tick(server);   // 渠道来访:做完这一轮的结束
-        com.dwinovo.numen.api.brain.CompanionLoops.tick();   // 服务端大脑:停牌变化、攒够时长的熟度、推给主人的事件
         Companions.respawnDead(server);    // 死了的同伴经原版重生流程回到世界
-        TimerRegistry.tick(server);        // 她自己定的表,到点发事件
+        Timers.tick(server);               // 她的提醒与主人给她定的日程,到点各办各的
         com.dwinovo.numen.api.permission.PermissionFeed.tick(server);   // 规则表变了,合并推给主人的面板
         for (ServerPlayer p : server.getPlayerList().getPlayers()) {
             if (p instanceof NumenPlayer ap) {
@@ -132,9 +114,6 @@ public final class CompanionTickDispatcher {
                 // NumenPlayer.tick():实体 tick 只在她所在区块已经进入实体刻时才跑,而换维度刚落地的
                 // 那片区块还没进,回执与区块会互相等。真客户端答话不看服务端在不在 tick 她。
                 ap.fakeClient().answer();
-                UUID owner = ap.getOwnerUuid();
-                net.minecraft.server.level.ServerPlayer ownerPlayer =
-                        owner == null ? null : server.getPlayerList().getPlayer(owner);
                 // 背包变了就推给主人一份。变化由原版的 ContainerListener 报,这里每 tick
                 // 只有一次引用比较(菜单换没换),见 CompanionStateWatch。
                 com.dwinovo.numen.api.entity.CompanionStateWatch.tick(ap, server.getTickCount());
@@ -153,10 +132,10 @@ public final class CompanionTickDispatcher {
                     com.dwinovo.numen.api.event.NumenEvents.inventoryFull(ap, leftBehind);
                 }
                 // 主人挨打了说一声——通知不接管,去不去救是她的决定。
-                NumenPlayer.OwnerHurt hurt = ap.pollOwnerHurt(ownerPlayer, server.getTickCount());
+                NumenPlayer.OwnerHurt hurt = ap.pollOwnerHurt(server.getTickCount());
                 if (hurt != null) {
-                    com.dwinovo.numen.api.event.NumenEvents.ownerHurt(ap, hurt.attacker(),
-                            hurt.hp(), hurt.maxHp(), ap.distanceTo(ownerPlayer), hurt.urgent());
+                    com.dwinovo.numen.api.event.NumenEvents.ownerHurt(ap, hurt.owner(), hurt.attacker(),
+                            hurt.hp(), hurt.maxHp(), hurt.urgent());
                 }
                 // 她自己挨打了说一声——远处的弓箭手她看不见,不叫醒她就一直挨着。
                 NumenPlayer.CompanionHurt selfHurt = ap.pollCompanionHurt(server.getTickCount());
@@ -173,12 +152,11 @@ public final class CompanionTickDispatcher {
                 CompanionBrain brain = brainFor(ap.getUUID());
                 if (!brain.boundTo(ap) && !brain.boundBodyGone()) {
                     // 同一个 UUID 同时有两具身体:上一具还在世界里,来的这具是重影。
-                    // 【不拆不建】—— 拆建会在两具之间无限自旋,每刻两次,每次还重放
-                    // 一遍她手上的活。这里只吵一句就跳过;病根在"她被复活了两次",
-                    // 见 OwnedBody。
+                    // 【不拆不建】—— 拆建会在两具之间无限自旋,每刻两次。这里只吵一句就跳过;
+                    // 病根在"她被复活了两次",见 OwnedBody。
                     if (duplicateWarned.add(ap.getUUID())) {
                         com.dwinovo.numen.api.Constants.LOG.warn(
-                                "[numen-task] {} 同时有两具身体在玩家列表里,忽略后来的那具", ap.getUUID());
+                                "[numen-task] {} has two bodies in the player list at once; ignoring the later one", ap.getUUID());
                     }
                     continue;
                 }
@@ -186,14 +164,9 @@ public final class CompanionTickDispatcher {
                     // 到不了这里（关服已经清过表）—— 到了就是哪处漏了，大声记一笔。
                     // 整个大脑作废：里面的任务都绑在旧身体上，一个都不能再 tick。
                     com.dwinovo.numen.api.Constants.LOG.warn(
-                            "[numen-task] {} 换了身体但旧大脑还在，整个作废重建", ap.getUUID());
+                            "[numen-task] {} has a new body but the old brain is still there; discarded and rebuilt", ap.getUUID());
                     BRAINS.remove(ap.getUUID());
                     brain = brainFor(ap.getUUID());
-                }
-                // 首次见到这具身体:把重启前她手上、进世界时接手的那件活接回来(见 TaskPersistence)。
-                TaskPersistence.LeftOver left = brain.takeLeftOver();
-                if (left != null) {
-                    TaskPersistence.replay(ap, left);
                 }
                 brain.tick(ap);
             }
@@ -219,7 +192,7 @@ public final class CompanionTickDispatcher {
         CompanionBrain brain = BRAINS.get(player.getUUID());
         if (brain != null) {
             for (TaskRecord<?> record : new TaskRecord<?>[] {brain.current.record(), brain.sync.record()}) {
-                Entity target = record == null ? null : record.engaged(player.level());
+                Entity target = record == null ? null : record.engaged(player.serverLevel());
                 if (target != null) {
                     out.add(target);
                 }
@@ -229,6 +202,18 @@ public final class CompanionTickDispatcher {
             out.add(player.getVehicle());
         }
         return out;
+    }
+
+    /**
+     * 她要了一份场景:身体轮得到空闲姿态就看一眼,见 {@code GlancePose}。场景请求被答复的那一刻调,这是唯一的入口。
+     *
+     * @param at 要看的点;{@code null} 是看自己四周
+     */
+    public static void glance(NumenPlayer companion, net.minecraft.world.phys.Vec3 at) {
+        CompanionBrain brain = BRAINS.get(companion.getUUID());   // never create: a body without a brain has no idle layer yet
+        if (brain != null) {
+            brain.glance(companion, at);
+        }
     }
 
     /** 她现在在做的那件事,null = 槽空(她站着)。task status 用。 */

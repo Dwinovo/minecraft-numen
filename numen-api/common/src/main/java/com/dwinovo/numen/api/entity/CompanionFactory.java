@@ -1,7 +1,6 @@
 package com.dwinovo.numen.api.entity;
 
 import com.dwinovo.numen.api.CompanionEvent;
-import com.dwinovo.numen.api.platform.Services;
 import com.mojang.authlib.GameProfile;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ClientInformation;
@@ -13,8 +12,6 @@ import net.minecraft.world.phys.Vec3;
 import java.util.HashSet;
 import java.util.Set;
 import java.util.UUID;
-import java.util.function.BooleanSupplier;
-import java.util.function.Consumer;
 
 /**
  * Spawns and despawns companion {@link NumenPlayer} bodies through the vanilla
@@ -34,90 +31,46 @@ public final class CompanionFactory {
 
     private CompanionFactory() {}
 
-    /** 在路上的身体的登记与编排(主线程),见 {@link Arrivals}。 */
-    private static final Arrivals<NumenPlayer> ARRIVALS = new Arrivals<>();
-
-    static {
-        com.dwinovo.numen.api.platform.ServerLifecycle.onStopped(ARRIVALS::clear);
-    }
-
-    /** 这具身体正在被平台接纳、还没进世界。 */
-    public static boolean isArriving(UUID companionUuid) {
-        return ARRIVALS.isArriving(companionUuid);
-    }
-
-    /** 哪具在路上的身体占着这个名字;没有是空。 */
-    public static java.util.Optional<UUID> arrivingNamed(String name) {
-        return ARRIVALS.arrivingNamed(name);
-    }
-
     /**
      * Bring a companion into the world. On first creation pass a {@code pos}
      * (the spawn location, e.g. beside the owner); on a respawn from dormancy
      * pass {@code null} to keep the position restored from its {@code .dat}.
      *
-     * <p>先问平台接不接纳这具身体({@link com.dwinovo.numen.api.platform.services.IBodyAdmission}):模组上当场答应,
-     * {@code then} 在这个调用里就跑完;异步的平台(Paper 要给登录插件发事件)答复在以后的某一刻,{@code then} 在那时的主线程上跑。
-     * 受理的那一刻起她就"在路上"(编排见 {@link Arrivals});答复回来、加入之前再问一次 {@code stillWanted}。
-     * 接纳之后的加入、读档、定位都在 {@code then} 之前做完。
-     *
-     * @param stillWanted 平台答复回来时,调用方是不是仍然要她(名册里还有这一条、没被遣散)
+     * 加入、读档、定位都在这个调用里做完,返回她的身体。
      */
-    public static void spawn(MinecraftServer server, UUID companionUuid, String name,
-                             UUID ownerUuid, ServerLevel level, Vec3 pos, BooleanSupplier stillWanted,
-                             Consumer<Arrivals.Arrival<NumenPlayer>> then) {
+    public static NumenPlayer spawn(MinecraftServer server, UUID companionUuid, String name,
+                                    UUID ownerUuid, ServerLevel level, Vec3 pos) {
+        GameProfile profile = new GameProfile(companionUuid, name);
         // 借来的正版皮肤(Mojang 签名的 textures,注册表持久化)注入档案——客户端只认
         // 签过名的皮肤数据;没有则回落原版默认皮肤(按 UUID 哈希抽取)。
-        // authlib 9 的 GameProfile 是不可变 record,属性只能在构造时给全。
         CompanionRegistry.Entry reg = CompanionRegistry.get(server).find(companionUuid);
-        GameProfile profile;
         if (reg != null && !reg.skinValue().isEmpty()) {
-            com.google.common.collect.Multimap<String, com.mojang.authlib.properties.Property> props =
-                    com.google.common.collect.LinkedHashMultimap.create();
-            props.put("textures", new com.mojang.authlib.properties.Property(
+            profile.getProperties().put("textures", new com.mojang.authlib.properties.Property(
                     "textures", reg.skinValue(), reg.skinSig().isEmpty() ? null : reg.skinSig()));
-            profile = new GameProfile(companionUuid, name, new com.mojang.authlib.properties.PropertyMap(props));
-        } else {
-            profile = new GameProfile(companionUuid, name);
         }
-        // 身体与连接在受理之后才造:已经在路上的那一具再来,不白造一个
-        NumenPlayer[] body = new NumenPlayer[1];
-        FakeConnection[] connection = new FakeConnection[1];
-        ARRIVALS.arrive(companionUuid, name, verdict -> {
-            body[0] = new NumenPlayer(server, level, profile, ClientInformation.createDefault());
-            connection[0] = new FakeConnection();
-            Services.admission().admit(body[0], connection[0], verdict);
-        }, stillWanted, () -> {
-            join(server, body[0], connection[0], profile, ownerUuid, pos);
-            body[0].fakeClient().arrived();
-            return body[0];
-        }, then);
+        NumenPlayer body = new NumenPlayer(server, level, profile, ClientInformation.createDefault());
+        join(server, body, new FakeConnection(), profile, ownerUuid, pos);
+        body.fakeClient().arrived();
+        return body;
     }
 
     private static void join(MinecraftServer server, NumenPlayer player, FakeConnection connection, GameProfile profile,
                              UUID ownerUuid, Vec3 pos) {
         // Restore saved state (position, inventory, health, owner) before joining so the body is at its
-        // real location as early as possible. This explicit restore is the only load: placeNewPlayer does not
-        // touch the .dat (reading it, waiting for chunks and moving to spawn happen in the configuration-phase
-        // PrepareSpawnTask, which only real logins go through).
+        // real location as early as possible. (This explicit restore is kept because placeNewPlayer's own
+        // player-data load has not reliably restored a hand-built fake player's .dat in this setup; it is
+        // idempotent if placeNewPlayer does load.)
         var savedTag = loadPlayerData(server, player);
-        if (savedTag == null) {
-            // 没有存档的新身体:朝向照原版给新玩家的(世界出生点的朝向)。原版构造生物时掷的是随机朝向,给新玩家定朝向的那一步
-            // 在只有真实登录走的 PrepareSpawnTask 里;有存档的照存档里的朝向
-            var spawn = player.level().getRespawnData();
-            player.snapTo(player.getX(), player.getY(), player.getZ(), spawn.yaw(), spawn.pitch());
-        }
         // First spawn has no .dat to restore the owner from; set it explicitly.
         if (player.getOwnerUuid() == null) {
             player.setOwnerUuid(ownerUuid);
         }
         server.getPlayerList().placeNewPlayer(connection, player,
                 CommonListenerCookie.createInitial(profile, false));
-        // 加入之后平台要做的事(Paper:权限委托给主人)
-        Services.admission().joined(player);
-        // An explicit pos (fresh summon, or respawn-at-owner) must WIN over whatever the .dat restored above,
-        // or a died-then-revived companion would stay at its death location instead of going to its owner.
-        // Same-level teleportTo — NOT the teleportTo(ServerLevel,…) dimension-travel
+        // An explicit pos (fresh summon, or respawn-at-owner) must WIN over whatever the .dat restored, so
+        // apply it AFTER the join: placeNewPlayer internally re-applies the saved .dat, which would otherwise
+        // clobber the spawn pos and send a died-then-revived companion back to its death location instead of
+        // to its owner. Same-level teleportTo — NOT the teleportTo(ServerLevel,…) dimension-travel
         // overload, which fires EntityTravelToDimensionEvent (tripping some world-protection mods) even for a
         // same-level move. A respawn from dormancy passes null and keeps exactly what the .dat restored.
         //
@@ -136,10 +89,8 @@ public final class CompanionFactory {
         // (面板芯片 / /gamemode 指令,存在 .dat 的 playerGameType 里),但只认
         // 生存/创造两档,其余一律归生存。placeNewPlayer 之后强制,保证胜出。
         GameType mode = GameType.SURVIVAL;
-        // 1.21.6+ 的 ValueInput 读取:getInt 返回 Optional<Integer>,
-        // "键存在且值为创造" 一步表达,语义与旧代 contains + getInt 完全一致。
-        if (savedTag != null && savedTag.getInt("playerGameType")
-                .map(id -> GameType.byId(id) == GameType.CREATIVE).orElse(false)) {
+        if (savedTag != null && savedTag.contains("playerGameType")
+                && GameType.byId(savedTag.getInt("playerGameType")) == GameType.CREATIVE) {
             mode = GameType.CREATIVE;
         }
         player.setGameMode(mode);
@@ -158,14 +109,11 @@ public final class CompanionFactory {
      * skips this for hand-constructed players, so we invoke the same load
      * ourselves. No-op on first summon (no file yet).
      */
-    /** @return 载入的存档视图(供上层读 playerGameType 等玩家级字段);首次召唤无档返回 null */
-    private static net.minecraft.world.level.storage.ValueInput loadPlayerData(MinecraftServer server, NumenPlayer player) {
-        // 按 NameAndId 读回原始 CompoundTag,自己包一层 TagValueInput 喂给 player.load
-        var maybe = server.getPlayerList()
-                .loadPlayerData(new net.minecraft.server.players.NameAndId(player.getGameProfile()))
-                .map(tag -> (net.minecraft.world.level.storage.ValueInput)
-                        net.minecraft.world.level.storage.TagValueInput.create(
-                                net.minecraft.util.ProblemReporter.DISCARDING, player.registryAccess(), tag));
+    /** @return 载入的 .dat(供上层读 playerGameType 等玩家级字段);首次召唤无档返回 null */
+    private static net.minecraft.nbt.CompoundTag loadPlayerData(MinecraftServer server, NumenPlayer player) {
+        // 1.21.5: PlayerList.load(player) returns Optional<CompoundTag> (predates the
+        // ValueInput IO refactor); Entity.load(CompoundTag) consumes it directly.
+        var maybe = server.getPlayerList().load(player);
         maybe.ifPresent(player::load);
         return maybe.orElse(null);
     }
@@ -179,9 +127,9 @@ public final class CompanionFactory {
     }
 
     /**
-     * Save the companion's data and remove it from the world (dormancy).
+     * Save the companion's data and remove it from the world, the way a real player quits.
      * 这具身体已经不在玩家列表里(被外面请出去了、或换了一具新的身体)就没有什么可移的:再走一遍移除,
-     * 有的平台(Paper)会因为"已经退役"而抛异常。
+     * 再走一遍移除会因为"已经退役"而抛异常。
      */
     public static void despawn(MinecraftServer server, NumenPlayer player) {
         if (server.getPlayerList().getPlayer(player.getUUID()) != player) {
@@ -193,7 +141,9 @@ public final class CompanionFactory {
         CompanionEvents.fire(CompanionEvent.REMOVE, player);
         LEAVING.add(player);
         try {
-            server.getPlayerList().remove(player);
+            // 真玩家退出时连接层回调的那一步:公屏"退出了游戏"、存档、移出玩家表,都由原版自己做。她的假连接不会回调,这里替它调
+            player.connection.onDisconnect(new net.minecraft.network.DisconnectionDetails(
+                    net.minecraft.network.chat.Component.translatable("multiplayer.disconnect.quitting")));
         } finally {
             LEAVING.remove(player);
         }

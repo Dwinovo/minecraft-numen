@@ -1,18 +1,15 @@
 package com.dwinovo.numen.plugins.ftbquests;
 
 import com.google.gson.JsonParseException;
-import com.google.gson.JsonParser;
-import com.mojang.serialization.JsonOps;
 import dev.ftb.mods.ftblibrary.util.TextComponentParser;
 import dev.ftb.mods.ftbquests.quest.Quest;
 import dev.ftb.mods.ftbquests.quest.QuestObjectBase;
 import dev.ftb.mods.ftbquests.quest.task.Task;
 import dev.ftb.mods.ftbquests.util.TextUtils;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.ComponentSerialization;
+import net.minecraft.network.chat.MutableComponent;
 
 import java.util.List;
-import java.util.Optional;
 
 /**
  * 任务书里的一个对象(章节、任务、任务项、奖励)叫什么,以及书里的原文怎么变成文字——整个联动取名字只经这里。
@@ -60,10 +57,9 @@ final class QuestNames {
         String trimmed = raw.trim();
         if (trimmed.startsWith("[") && trimmed.endsWith("]") || trimmed.startsWith("{") && trimmed.endsWith("}")) {
             try {
-                Optional<Component> json = ComponentSerialization.CODEC.parse(
-                        owner.holderLookup().createSerializationContext(JsonOps.INSTANCE), JsonParser.parseString(trimmed)).result();
-                if (json.isPresent()) {
-                    return json.get();
+                MutableComponent json = Component.Serializer.fromJson(trimmed, owner.holderLookup());
+                if (json != null) {
+                    return json;
                 }
             } catch (JsonParseException richText) {
                 // 方括号、花括号开头结尾的富文本({翻译键} 就是),不是 JSON

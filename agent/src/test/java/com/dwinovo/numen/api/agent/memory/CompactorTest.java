@@ -3,9 +3,10 @@ package com.dwinovo.numen.api.agent.memory;
 import com.dwinovo.numen.api.agent.catalog.Api;
 import com.dwinovo.numen.api.agent.catalog.ThinkingTable;
 import com.dwinovo.numen.api.agent.llm.CompactSplit;
-import com.dwinovo.numen.api.agent.llm.ConvoLog;
 import com.dwinovo.numen.api.agent.llm.ConvoState;
 import com.dwinovo.numen.api.agent.llm.LlmEndpoint;
+import com.dwinovo.numen.api.agent.llm.RowJournal;
+import com.dwinovo.numen.api.agent.llm.Rows;
 import com.dwinovo.numen.api.agent.loop.LoopEvent;
 import com.dwinovo.numen.api.agent.loop.MemoryPort;
 import com.dwinovo.numen.api.agent.loop.ModelOutcome;
@@ -18,9 +19,8 @@ import com.dwinovo.numen.api.agent.provider.RequestOptions;
 import com.dwinovo.numen.api.agent.provider.Usage;
 import com.google.gson.JsonObject;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.io.TempDir;
 
-import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
@@ -46,7 +46,7 @@ class CompactorTest {
 
     private static LlmEndpoint endpoint(String providerId, String baseUrl, int window, int reserve, int keep) {
         return new LlmEndpoint(providerId, baseUrl, Map.of(), "k", "",
-                new ModelSpec("m", ThinkingTable.AUTO_ONLY, true), window,
+                new ModelSpec("m", ThinkingTable.AUTO_ONLY, true, false), window,
                 Compats.resolve(Api.CHAT, providerId, baseUrl, "m", ThinkingTable.AUTO_ONLY, null),
                 RequestOptions.NONE, reserve, keep);
     }
@@ -57,21 +57,85 @@ class CompactorTest {
                 .toList();
     }
 
-    private static Compactor compactor(ConvoState convo, ConvoLog log) {
-        return compactor(convo, log, PLAIN);
+    private static Compactor compactor(ConvoState convo) {
+        return compactor(convo, PLAIN);
     }
 
-    private static Compactor compactor(ConvoState convo, ConvoLog log, LlmEndpoint endpoint) {
-        return new Compactor("test", convo, log, () -> endpoint);
+    private static Compactor compactor(ConvoState convo, LlmEndpoint endpoint) {
+        return new Compactor("test", convo, () -> endpoint);
     }
 
-    private static ConvoLog logIn(Path dir) {
-        return ConvoLog.atFile(dir.resolve("chat.jsonl"));
+    /** 对话记录:写下的行按会话分开存,清空开一个新会话。 */
+    private static final class Record implements RowJournal.Sink {
+        final List<List<JsonObject>> conversations = new ArrayList<>(List.of(new ArrayList<>()));
+
+        @Override
+        public void rows(List<JsonObject> rows, List<Long> consumed) {
+            conversations.getLast().addAll(rows);
+        }
+
+        @Override
+        public void newConversation(List<Long> consumed) {
+            conversations.add(new ArrayList<>());
+        }
+
+        @Override
+        public void consumed(List<Long> seqs) { }
+
+        List<JsonObject> current() {
+            return conversations.getLast();
+        }
+
+        /** 重进游戏读回的上下文。 */
+        List<ConvoState.Msg> reopened() {
+            Rows.Opening opening = open(current());
+            return Rows.replay(opening.rows(), opening.last()).context();
+        }
+
+        List<ConvoState.Msg> shown() {
+            return Rows.lines(current()).stream().map(Rows.Line::msg).toList();
+        }
     }
 
-    /** 和游戏里一样接线:历史里的每条消息同时写进日志(整理的"保留"指向的就是日志里这些记录)。 */
-    private static ConvoState historyOf(int messages, ConvoLog log) {
-        ConvoState convo = new ConvoState(m -> log.append(m, null));
+    /** 和服务端打开会话时问的是同样几件事(最后一条边界、它指着的保留段、最后一次设定目标起的状态行),只是在一张表上问。 */
+    static Rows.Opening open(List<JsonObject> all) {
+        int boundary = -1;
+        int set = -1;
+        for (int i = 0; i < all.size(); i++) {
+            String mark = Rows.markOf(all.get(i));
+            if (Rows.MARK_BOUNDARY.equals(mark)) {
+                boundary = i;
+            } else if (Rows.MARK_GOAL_SET.equals(mark)) {
+                set = i;
+            }
+        }
+        List<JsonObject> preserved = List.of();
+        Rows.Segment segment = boundary < 0 ? null : Rows.segmentOf(all.get(boundary));
+        if (segment != null) {
+            List<JsonObject> found = Rows.preserved(all.subList(0, boundary), segment);
+            preserved = found == null ? List.of() : found;
+        }
+        List<JsonObject> later = new ArrayList<>();
+        for (int i = set + 1; set >= 0 && i < all.size(); i++) {
+            if (Rows.MARK_GOAL.equals(Rows.markOf(all.get(i)))) {
+                later.add(all.get(i));
+            }
+        }
+        List<JsonObject> tail = boundary < 0 ? all : all.subList(boundary, all.size());
+        return Rows.opening(tail, boundary >= 0, preserved, Rows.goalRows(set < 0 ? null : all.get(set), later));
+    }
+
+    /** 和游戏里一样接线:历史里的每条消息同时写进对话记录(整理的"保留"指向的就是记录里这些行)。 */
+    private static ConvoState recorded(Record record) {
+        return new ConvoState(new RowJournal(new Rows.Writer("test"), record));
+    }
+
+    private static ConvoState historyOf(int messages) {
+        return historyOf(messages, new Record());
+    }
+
+    private static ConvoState historyOf(int messages, Record record) {
+        ConvoState convo = recorded(record);
         for (int i = 0; i < messages; i++) {
             if (i % 2 == 0) {
                 convo.addUser("第" + i + "句");
@@ -87,8 +151,8 @@ class CompactorTest {
     }
 
     @Test
-    void theGateFallsWhenTheLastRequestNearsTheWindow(@TempDir Path dir) {
-        Compactor c = compactor(historyOf(10, logIn(dir)), logIn(dir));
+    void theGateFallsWhenTheLastRequestNearsTheWindow() {
+        Compactor c = compactor(historyOf(10));
         c.on(turnUsed(40_000));
         assertFalse(c.compactionDue(), "离窗口还远");
 
@@ -97,26 +161,25 @@ class CompactorTest {
     }
 
     @Test
-    void aShortHistoryIsNotWorthCompactingOnItsOwn(@TempDir Path dir) {
-        Compactor c = compactor(historyOf(4, logIn(dir)), logIn(dir));
+    void aShortHistoryIsNotWorthCompactingOnItsOwn() {
+        Compactor c = compactor(historyOf(4));
         c.on(turnUsed(WINDOW));
         assertFalse(c.compactionDue(), "短于下限不自己动手——手动整理不看这个");
     }
 
     @Test
-    void onlyConversationCallsCountTowardTheGate(@TempDir Path dir) {
-        Compactor c = compactor(historyOf(10, logIn(dir)), logIn(dir));
+    void onlyConversationCallsCountTowardTheGate() {
+        Compactor c = compactor(historyOf(10));
         c.on(new LoopEvent.ModelUsed(new Usage(WINDOW, 10, 0, 0), LoopEvent.Purpose.GOAL));
         c.on(new LoopEvent.ModelUsed(new Usage(WINDOW, 10, 0, 0), LoopEvent.Purpose.COMPACT));
         assertEquals(0, c.contextPercent(), "目标评估与整理本身的体量不是对话上下文的体量");
     }
 
     @Test
-    void aSummaryReplacesTheHistoryAndLeavesADividerInTheRecord(@TempDir Path dir) {
-        ConvoLog written = logIn(dir);
-        ConvoState convo = historyOf(10, written);
-        Compactor c = compactor(convo, written);
-        ConvoLog log = logIn(dir);
+    void aSummaryReplacesTheHistoryAndLeavesADividerInTheRecord() {
+        Record record = new Record();
+        ConvoState convo = historyOf(10, record);
+        Compactor c = compactor(convo);
 
         MemoryPort.Compaction cut = c.compaction(false, "").orElseThrow();
         assertTrue(cut.requests().get(0).tools().isEmpty(), "整理不带工具");
@@ -125,8 +188,8 @@ class CompactorTest {
         assertTrue(applied);
         ConvoState.Msg first = convo.snapshot().get(0);
         assertTrue(((ConvoState.Msg.User) first).content().endsWith("## 目标\n主人要铁;基地在 0,64,0"), "回复整段就是摘要");
-        assertEquals(convo.snapshot(), log.load(100), "重进游戏读回的就是整理后的样子");
-        assertTrue(log.loadDisplay(100).contains(new ConvoState.Msg.User(ConvoLog.COMPACT_DIVIDER)),
+        assertEquals(convo.snapshot(), record.reopened(), "重进游戏读回的就是整理后的样子");
+        assertTrue(record.shown().contains(new ConvoState.Msg.User(Rows.COMPACT_DIVIDER)),
                 "面板上的记录只多一条分隔,之前的话一句不少");
     }
 
@@ -138,10 +201,9 @@ class CompactorTest {
      * 和教训就少一点,而且没人会发现。
      */
     @Test
-    void theSecondPassUpdatesTheLastSummaryInsteadOfChewingItAgain(@TempDir Path dir) {
-        ConvoLog log = logIn(dir);
-        ConvoState convo = historyOf(10, log);
-        Compactor c = compactor(convo, log);
+    void theSecondPassUpdatesTheLastSummaryInsteadOfChewingItAgain() {
+        ConvoState convo = historyOf(10);
+        Compactor c = compactor(convo);
         c.compaction(false, "").orElseThrow().apply(answered("主人要铁;基地在 0,64,0"));
         for (int i = 0; i < 10; i++) {
             convo.addUser("后来第" + i + "句");
@@ -150,25 +212,24 @@ class CompactorTest {
         String all = lastUser(c.compaction(false, "").orElseThrow());
         assertTrue(all.contains("<previous-summary>\n主人要铁;基地在 0,64,0\n</previous-summary>"),
                 "上一份摘要要单独给:" + all);
-        assertFalse(all.substring(0, all.indexOf("<previous-summary>")).contains("[对话历史已压缩]"),
+        assertFalse(all.substring(0, all.indexOf("<previous-summary>")).contains("[Conversation history compacted]"),
                 "它不该再作为一条普通消息混在待整理的历史里");
         assertTrue(all.endsWith(Compactor.UPDATE_SUMMARIZATION_PROMPT), "提示词要换成更新那一份");
     }
 
     @Test
-    void anEmptySummaryLeavesTheHistoryAlone(@TempDir Path dir) {
-        ConvoLog log = logIn(dir);
-        ConvoState convo = historyOf(10, log);
+    void anEmptySummaryLeavesTheHistoryAlone() {
+        ConvoState convo = historyOf(10);
         List<ConvoState.Msg> before = convo.snapshot();
-        MemoryPort.Compaction cut = compactor(convo, log).compaction(true, "").orElseThrow();
+        MemoryPort.Compaction cut = compactor(convo).compaction(true, "").orElseThrow();
 
         assertFalse(cut.apply(answered("  ")));
         assertEquals(before, convo.snapshot());
     }
 
     @Test
-    void threeFailuresInARowStopTheAutoPathUntilTheHistoryChanges(@TempDir Path dir) {
-        Compactor c = compactor(historyOf(10, logIn(dir)), logIn(dir));
+    void threeFailuresInARowStopTheAutoPathUntilTheHistoryChanges() {
+        Compactor c = compactor(historyOf(10));
         c.on(turnUsed(WINDOW));
         for (int i = 0; i < 3; i++) {
             c.compaction(true, "").orElseThrow().failed("超时");
@@ -181,8 +242,8 @@ class CompactorTest {
     }
 
     /** 仿 DeepSeek 的长历史:每轮 用户一句 + 带思考回传的工具调用 + 工具结果,按线格式远超窗口。 */
-    private static ConvoState deepseekHistory(int rounds, ConvoLog log) {
-        ConvoState convo = new ConvoState(m -> log.append(m, null));
+    private static ConvoState deepseekHistory(int rounds) {
+        ConvoState convo = recorded(new Record());
         for (int i = 0; i < rounds; i++) {
             JsonObject extras = new JsonObject();
             extras.addProperty("reasoning_content", "思".repeat(700));
@@ -195,10 +256,9 @@ class CompactorTest {
     }
 
     @Test
-    void compactingBringsTheContextBelowTheTriggerEvenWhenReasoningIsReplayed(@TempDir Path dir) {
-        ConvoLog log = logIn(dir);
-        ConvoState convo = deepseekHistory(70, log);
-        Compactor c = compactor(convo, log, DEEPSEEK);
+    void compactingBringsTheContextBelowTheTriggerEvenWhenReasoningIsReplayed() {
+        ConvoState convo = deepseekHistory(70);
+        Compactor c = compactor(convo, DEEPSEEK);
         c.on(turnUsed(WINDOW - 12_000));
         assertTrue(c.compactionDue());
 
@@ -210,16 +270,15 @@ class CompactorTest {
     }
 
     @Test
-    void whenOnlyTheLastSummaryIsOlderThanTheKeptSpanThereIsNothingToCompact(@TempDir Path dir) {
-        ConvoLog log = logIn(dir);
-        ConvoState convo = new ConvoState(m -> log.append(m, null));
-        convo.addUser("[对话历史已压缩] 以下是此前全部对话的摘要，请将其作为既成事实继续工作：\n\n" + "旧".repeat(8_000));
+    void whenOnlyTheLastSummaryIsOlderThanTheKeptSpanThereIsNothingToCompact() {
+        ConvoState convo = recorded(new Record());
+        convo.addUser("[Conversation history compacted] The following is a summary of everything before this point; treat it as established and carry on:\n\n" + "旧".repeat(8_000));
         for (int i = 0; i < 4; i++) {
             convo.addUser("话".repeat(2_400));
             convo.addAssistant(new AssistantTurn("答".repeat(2_400), List.of(), null));
         }
         List<ConvoState.Msg> before = convo.snapshot();
-        Compactor c = compactor(convo, log);
+        Compactor c = compactor(convo);
         c.on(turnUsed(WINDOW));
 
         assertFalse(c.compactionDue(), "切完只剩旧摘要:闸门不放行,不空转");
@@ -229,27 +288,27 @@ class CompactorTest {
     }
 
     @Test
-    void clearingEmptiesTheContextButKeepsTheRecord(@TempDir Path dir) {
-        ConvoLog sink = ConvoLog.atFile(dir.resolve("chat.jsonl"));
-        ConvoState convo = new ConvoState(m -> sink.append(m, null));
+    void clearingEmptiesTheContextAndTheRecordGoesOnInANewConversationKeepingTheOldOne() {
+        Record record = new Record();
+        ConvoState convo = recorded(record);
         convo.addUser("你好");
-        Compactor c = compactor(convo, sink);
-        ConvoLog log = ConvoLog.atFile(dir.resolve("chat.jsonl"));
+        Compactor c = compactor(convo);
 
         c.clear();
 
         assertTrue(convo.snapshot().isEmpty());
-        assertTrue(log.load(100).isEmpty(), "模型那一侧从白纸开始");
-        assertEquals(List.of(new ConvoState.Msg.User("你好"), new ConvoState.Msg.User(ConvoLog.CLEAR_DIVIDER)),
-                log.loadDisplay(100), "记录一个字不删");
+        assertEquals(2, record.conversations.size(), "清空开了一个新的会话");
+        assertEquals(List.of(new ConvoState.Msg.User("你好")),
+                Rows.replay(open(record.conversations.get(0)).rows(), null).context(), "旧的一份一个字不删");
+        assertTrue(record.reopened().isEmpty(), "模型那一侧从白纸开始");
     }
 
     // ---- 触发 ----
 
     /** 每条回复只问一次:放行之后同一条回复不会再触发,压缩之后压缩前那条回复的旧用量也不触发。 */
     @Test
-    void aResponseTriggersAtMostOnceAndAStaleUsageNeverTriggersAfterACompaction(@TempDir Path dir) {
-        Compactor c = compactor(historyOf(10, logIn(dir)), logIn(dir));
+    void aResponseTriggersAtMostOnceAndAStaleUsageNeverTriggersAfterACompaction() {
+        Compactor c = compactor(historyOf(10));
         c.on(turnUsed(WINDOW - 5_000));
         assertTrue(c.compactionDue());
         assertFalse(c.compactionDue(), "同一条回复只问一次");
@@ -264,10 +323,9 @@ class CompactorTest {
 
     /** 线是 窗口 − 预留:档案里填的预留顶替缺省的 16384。 */
     @Test
-    void theReserveFromTheProfileMovesTheTriggerLine(@TempDir Path dir) {
-        ConvoLog log = logIn(dir);
-        Compactor byDefault = compactor(historyOf(10, log), log, endpoint("", "", WINDOW, 16_384, 20_000));
-        Compactor bigReserve = compactor(historyOf(10, log), log, endpoint("", "", WINDOW, 30_000, 20_000));
+    void theReserveFromTheProfileMovesTheTriggerLine() {
+        Compactor byDefault = compactor(historyOf(10), endpoint("", "", WINDOW, 16_384, 20_000));
+        Compactor bigReserve = compactor(historyOf(10), endpoint("", "", WINDOW, 30_000, 20_000));
 
         byDefault.on(turnUsed(40_000));
         bigReserve.on(turnUsed(40_000));
@@ -278,14 +336,13 @@ class CompactorTest {
 
     /** 近段原文的预算也读档案:填得小,保留的就少。 */
     @Test
-    void theKeepBudgetFromTheProfileDecidesHowMuchStaysVerbatim(@TempDir Path dir) {
-        ConvoLog log = logIn(dir);
-        ConvoState small = historyOf(40, log);
-        ConvoState large = historyOf(40, log);
+    void theKeepBudgetFromTheProfileDecidesHowMuchStaysVerbatim() {
+        ConvoState small = historyOf(40);
+        ConvoState large = historyOf(40);
 
-        compactor(small, log, endpoint("", "", WINDOW, 16_384, 100)).compaction(false, "").orElseThrow()
+        compactor(small, endpoint("", "", WINDOW, 16_384, 100)).compaction(false, "").orElseThrow()
                 .apply(answered("摘要"));
-        compactor(large, log, endpoint("", "", WINDOW, 16_384, 20_000)).compaction(false, "").orElseThrow()
+        compactor(large, endpoint("", "", WINDOW, 16_384, 20_000)).compaction(false, "").orElseThrow()
                 .apply(answered("摘要"));
 
         assertTrue(small.snapshot().size() < 20, "预算 100:只留末尾几条 " + small.snapshot().size());
@@ -304,18 +361,17 @@ class CompactorTest {
      * 思考不进文字,长的工具结果截断。
      */
     @Test
-    void theSummaryRequestHoldsTheHistoryAsTextInsideConversationTagsBeforeTheInstructions(@TempDir Path dir) {
-        ConvoLog log = logIn(dir);
-        ConvoState convo = new ConvoState(m -> log.append(m, null));
+    void theSummaryRequestHoldsTheHistoryAsTextInsideConversationTagsBeforeTheInstructions() {
+        ConvoState convo = recorded(new Record());
         JsonObject extras = new JsonObject();
         extras.addProperty("reasoning_content", "秘密思考");
         for (int i = 0; i < 5; i++) {
             convo.addUser("主人说第" + i + "句");
-            convo.addAssistant(new AssistantTurn("好的", List.of(new LlmToolCall("c" + i, "lua", "{\"code\":\"goto()\"}")),
+            convo.addAssistant(new AssistantTurn("好的", List.of(new LlmToolCall("c" + i, "Lua", "{\"code\":\"goto()\"}")),
                     extras, "秘密思考", PLAIN.origin()));
             convo.addToolResult("c" + i, "路".repeat(3_000));
         }
-        Compactor c = compactor(convo, log);
+        Compactor c = compactor(convo);
 
         ModelRequest request = c.compaction(false, "").orElseThrow().requests().get(0);
 
@@ -324,7 +380,7 @@ class CompactorTest {
         assertEquals(Compactor.SUMMARIZATION_SYSTEM_PROMPT, request.systemPrompt());
         String prompt = ((ConvoState.Msg.User) request.messages().get(0)).content();
         assertTrue(prompt.startsWith("<conversation>\n[User]: 主人说第0句"), prompt.substring(0, 40));
-        assertTrue(prompt.contains("[Assistant]: 好的\n\n[Assistant tool calls]: lua(code=\"goto()\")"));
+        assertTrue(prompt.contains("[Assistant]: 好的\n\n[Assistant tool calls]: Lua(code=\"goto()\")"));
         assertTrue(prompt.contains("more characters truncated]"), "工具结果截断");
         assertFalse(prompt.contains("秘密思考"), "思考不进摘要请求");
         assertTrue(prompt.indexOf("</conversation>") < prompt.indexOf(Compactor.SUMMARIZATION_PROMPT),
@@ -334,9 +390,8 @@ class CompactorTest {
 
     /** 关注点拼在每份提示词末尾:较早历史的一份和被切开那一轮的前缀一份。 */
     @Test
-    void aFocusIsAppendedToBothTheHistoryAndTheTurnPrefixPrompts(@TempDir Path dir) {
-        ConvoLog log = logIn(dir);
-        ConvoState convo = new ConvoState(m -> log.append(m, null));
+    void aFocusIsAppendedToBothTheHistoryAndTheTurnPrefixPrompts() {
+        ConvoState convo = recorded(new Record());
         for (int i = 0; i < 3; i++) {
             convo.addUser("更早的话" + i);
             convo.addAssistant(new AssistantTurn("答" + i, List.of(), null));
@@ -344,10 +399,10 @@ class CompactorTest {
         // 最后一轮自己就超出近段预算:切点劈在这一轮中间
         convo.addUser("长".repeat(400));
         for (int i = 0; i < 6; i++) {
-            convo.addAssistant(new AssistantTurn("", List.of(new LlmToolCall("t" + i, "lua", "{}")), null));
+            convo.addAssistant(new AssistantTurn("", List.of(new LlmToolCall("t" + i, "Lua", "{}")), null));
             convo.addToolResult("t" + i, "到了");
         }
-        Compactor c = compactor(convo, log, endpoint("", "", WINDOW, 16_384, 150));
+        Compactor c = compactor(convo, endpoint("", "", WINDOW, 16_384, 150));
 
         MemoryPort.Compaction cut = c.compaction(false, " 坐标别丢 ").orElseThrow();
 
@@ -355,33 +410,32 @@ class CompactorTest {
         String history = ((ConvoState.Msg.User) cut.requests().get(0).messages().get(0)).content();
         String prefix = ((ConvoState.Msg.User) cut.requests().get(1).messages().get(0)).content();
         assertTrue(history.startsWith("<conversation>") && history.endsWith(Compactor.SUMMARIZATION_PROMPT
-                + "\n\n额外关注点:坐标别丢"));
+                + "\n\nAdditional focus: 坐标别丢"));
         assertTrue(prefix.startsWith("# Conversation\n[User]: 长") && prefix.endsWith(
-                "# Instructions\n" + Compactor.TURN_PREFIX_SUMMARIZATION_PROMPT + "\n\n额外关注点:坐标别丢"), prefix);
+                "# Instructions\n" + Compactor.TURN_PREFIX_SUMMARIZATION_PROMPT + "\n\nAdditional focus: 坐标别丢"), prefix);
 
         assertTrue(cut.apply(answered("历史摘要", "前缀摘要")));
         String first = ((ConvoState.Msg.User) convo.snapshot().get(0)).content();
-        assertTrue(first.endsWith("历史摘要\n\n---\n\n**本轮上下文(被切开的一轮):**\n\n前缀摘要"), first);
+        assertTrue(first.endsWith("历史摘要\n\n---\n\n**Turn Context (split turn):**\n\n前缀摘要"), first);
         assertFalse(cut.apply(answered("历史摘要", " ")), "任何一份是空的就算没压成");
     }
 
     /** 只有被切开的一轮、更早没有历史:前缀摘要接在"没有历史"后面;有上一份摘要时接在它后面。 */
     @Test
-    void aSplitTurnWithoutOlderHistoryUsesThePreviousSummaryOrSaysThereWasNone(@TempDir Path dir) {
-        ConvoLog log = logIn(dir);
-        ConvoState convo = new ConvoState(m -> log.append(m, null));
+    void aSplitTurnWithoutOlderHistoryUsesThePreviousSummaryOrSaysThereWasNone() {
+        ConvoState convo = recorded(new Record());
         convo.addUser("长".repeat(400));
         for (int i = 0; i < 6; i++) {
-            convo.addAssistant(new AssistantTurn("", List.of(new LlmToolCall("t" + i, "lua", "{}")), null));
+            convo.addAssistant(new AssistantTurn("", List.of(new LlmToolCall("t" + i, "Lua", "{}")), null));
             convo.addToolResult("t" + i, "到了");
         }
-        Compactor c = compactor(convo, log, endpoint("", "", WINDOW, 16_384, 150));
+        Compactor c = compactor(convo, endpoint("", "", WINDOW, 16_384, 150));
 
         MemoryPort.Compaction cut = c.compaction(false, "").orElseThrow();
 
         assertEquals(1, cut.requests().size(), "没有更早的历史就只有前缀这一份");
         assertTrue(cut.apply(answered("前缀摘要")));
         assertTrue(((ConvoState.Msg.User) convo.snapshot().get(0)).content()
-                .contains("(此前没有历史。)\n\n---\n\n**本轮上下文(被切开的一轮):**\n\n前缀摘要"));
+                .contains("(No prior history.)\n\n---\n\n**Turn Context (split turn):**\n\n前缀摘要"));
     }
 }

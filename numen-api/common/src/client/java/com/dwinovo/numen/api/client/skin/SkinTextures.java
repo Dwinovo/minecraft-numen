@@ -4,7 +4,7 @@ import com.dwinovo.numen.api.Constants;
 import com.mojang.blaze3d.platform.NativeImage;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.texture.DynamicTexture;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
@@ -19,14 +19,14 @@ import java.util.Map;
  */
 public final class SkinTextures {
 
-    private record Cached(int hash, Identifier texture) {}
+    private record Cached(int hash, ResourceLocation texture) {}
 
     private static final Map<String, Cached> CACHE = new HashMap<>();
 
     private SkinTextures() {}
 
     /** 这张图的纹理位置;读不到图返回 null(调用方跳过头像)。 */
-    public static Identifier faceOf(String key, byte[] png) {
+    public static ResourceLocation faceOf(String key, byte[] png) {
         if (png.length == 0) {
             return null;
         }
@@ -38,17 +38,15 @@ public final class SkinTextures {
         if (cached != null && cached.texture() != null) {
             Minecraft.getInstance().getTextureManager().release(cached.texture());
         }
-        Identifier rl = null;
+        ResourceLocation rl = null;
         try (ByteArrayInputStream in = new ByteArrayInputStream(png)) {
             NativeImage img = NativeImage.read(in);
-            rl = Identifier.fromNamespaceAndPath(Constants.MOD_ID,
+            rl = ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID,
                     "skin_preview/" + Integer.toHexString(key.toLowerCase(Locale.ROOT).hashCode()) + "_"
                             + Integer.toHexString(hash));
-            // 首参是调试时看的名字
-            Minecraft.getInstance().getTextureManager().register(rl,
-                    new DynamicTexture(() -> "numen_api skin preview " + key, img));
+            Minecraft.getInstance().getTextureManager().register(rl, new DynamicTexture(img));
         } catch (IOException | RuntimeException e) {
-            Constants.LOG.warn("[numen-skin] 预览纹理加载失败 {}: {}", key, e.toString());
+            Constants.LOG.warn("[numen-skin] loading the preview texture failed {}: {}", key, e.toString());
         }
         CACHE.put(key, new Cached(hash, rl));
         return rl;

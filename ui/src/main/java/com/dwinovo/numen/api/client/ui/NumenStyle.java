@@ -41,7 +41,7 @@ public final class NumenStyle {
     public static final int PAD = 6;
     /** 输入框文字内缩。 */
     public static final int FIELD_PAD = 4;
-    /** 列表/下拉行的文字纵向内缩。 */
+    /** 下拉弹层的一行比一行字的行高多出多少(字在行里的位置问 {@link #textTop})。 */
     public static final int ROW_TEXT_PAD = 4;
     /** 滚动拇指宽。 */
     public static final int SCROLLBAR_W = 2;
@@ -56,6 +56,28 @@ public final class NumenStyle {
     public static final int HEADER_H = CONTROL_H;
     /** 抬头行到正文的间距。 */
     public static final int HEADER_GAP = 4;
+
+    /**
+     * 一行字的墨迹有多高:原版的字从给它的 y 往下画,中文与带下行的小写占满 8 行(大写与数字是上面 7 行)。
+     * 行高(画布的 {@code lineHeight})不是它:那是多行叠起来的步长,多出来的几行空在字的下面。
+     */
+    public static final int TEXT_INK = 8;
+
+    /**
+     * 一行字放进从 {@code y} 起、高 {@code h} 的框里,垂直居中时画字的 y:墨迹那 8 行像别的东西一样居中({@link #centerIn})。
+     * 行、钮、输入框、徽标——凡是"字在一个定了高的框里",都问这里,不写死偏移,也不拿行高去减。
+     */
+    public static int textTop(int y, int h) {
+        return centerIn(y, h, TEXT_INK);
+    }
+
+    /**
+     * {@code lines} 行字叠成一块(相邻两行的 y 差 {@code pitch}),整块放进从 {@code y} 起、高 {@code h} 的框里垂直居中时,
+     * 第一行的 y;往下每行加 {@code pitch}。
+     */
+    public static int textTop(int y, int h, int lines, int pitch) {
+        return centerIn(y, h, (lines - 1) * pitch + TEXT_INK);
+    }
 
     /** 高 {@code itemH} 的东西放进从 {@code rowY} 起、高 {@code rowH} 的一行,垂直居中时的顶边。 */
     public static int centerIn(int rowY, int rowH, int itemH) {
@@ -83,13 +105,55 @@ public final class NumenStyle {
     public static final int TRACE_INDENT = 7;
 
     /**
-     * 框:一圈 1 像素描边 + 内衬底,方角——照原版 MC 与模组圈的通行做法(原版悬停提示、Jade、JEI 都是方的)。
-     * 输入框、下拉、卡片、对话气泡、弹层都是它;聚焦/错误/悬停只换描边色。框样式的单一真源,屏幕层也经
-     * {@code McDrawSurface} 画它,不自己拼。
+     * 圆角三档,照原型最后生效的那组:面板 6(见 {@code PageKit.PANEL_R}),浮起来的面(卡、菜单、弹层)5,
+     * 控件与组(输入框、分组的框、分段钮)4,钮与行里的小块 3。
+     */
+    public static final float R_SURFACE = 5f;
+    public static final float R_CONTROL = 4f;
+    public static final float R_BUTTON = 3f;
+
+    /**
+     * 框:底色上一圈发丝线,控件那一档的圆角。输入框、下拉、小块的框都是它;聚焦、出错、悬停只换描边色。
+     * 框样式的单一真源,屏幕层也经 {@code McDrawSurface} 画它,不自己拼。
      */
     public static void box(IDrawSurface s, int x, int y, int w, int h, int fill, int border) {
-        s.fillRect(x, y, w, h, border);
-        s.fillRect(x + 1, y + 1, w - 2, h - 2, fill);
+        s.roundRect(x, y, w, h, R_CONTROL, fill, border, s.hairline());
+    }
+
+    /**
+     * 输入框的框(原型的 .field):没有底、一圈发丝线;聚焦进度 {@code k} 从 0 到 1 时描边从 {@code rest} 走到 {@code focus},
+     * 外面再淡出一圈两倍发丝线宽的 {@code glow}(14%)。新旧两套页面的输入框都画它。
+     */
+    public static void fieldFrame(IDrawSurface s, int x, int y, int w, int h, int rest, int focus, int glow, float k) {
+        float hp = s.hairline();
+        if (k > 0.01f) {
+            s.roundRect(x - 2 * hp, y - 2 * hp, w + 4 * hp, h + 4 * hp, R_CONTROL + 2 * hp, 0,
+                    PanelPalette.fade(glow, 0.14f * k), 2 * hp);
+        }
+        s.roundRect(x, y, w, h, R_CONTROL, 0, mixColor(rest, focus, k), hp);
+    }
+
+    /** 一组行的框(原型的 .grp):没有底、一圈发丝线,控件那一档的圆角。 */
+    public static void group(IDrawSurface s, int x, int y, int w, int h, int line) {
+        s.roundRect(x, y, w, h, R_CONTROL, 0, line, s.hairline());
+    }
+
+    /**
+     * 组里一行的底与它顶上那道线(原型的 .li 在 .grp 里),都画在组框那一圈线的里面:左右让开框线;挨着框顶边的行让开顶线、
+     * 挨着底边的让开底线,那一侧的两个角跟着框圆;不挨顶边的行顶上一道发丝线,底从线下面起。{@code fill} 透明就只有线。
+     * 框、线、底互不相叠:它们都是半透明的墨,叠着的地方会深一块。
+     */
+    public static void groupRow(IDrawSurface s, int x, int y, int w, int h, RowPlace place, int fill, int line) {
+        float hp = s.hairline();
+        if (!place.top()) s.roundRect(x + hp, y, w - 2 * hp, hp, 0f, line, 0, 0f);
+        if ((fill >>> 24) == 0) return;
+        float rt = place.top() ? R_CONTROL - hp : 0f, rb = place.bottom() ? R_CONTROL - hp : 0f;
+        s.roundRect(x + hp, y + hp, w - 2 * hp, h - hp - (place.bottom() ? hp : 0f), rt, rt, rb, rb, fill, 0, 0f);
+    }
+
+    /** 浮起来的面(对话框的卡、右键菜单、下拉的弹层、选择面板):不透明的底、一圈发丝线,面那一档的圆角。 */
+    public static void surface(IDrawSurface s, int x, int y, int w, int h, int fill, int border) {
+        s.roundRect(x, y, w, h, R_SURFACE, fill, border, s.hairline());
     }
 
     // ---- 动效 ----

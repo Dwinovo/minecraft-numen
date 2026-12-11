@@ -92,7 +92,7 @@ public final class Readout extends Popup {
 
     @Override
     public void render(IDrawSurface s, NumenTheme.Colors c, int mouseX, int mouseY, long nowMs) {
-        NumenStyle.box(s, x, y, w, h, c.panelBg(), c.accent());
+        NumenStyle.surface(s, x, y, w, h, c.panelBg(), c.hover());
         int iy = y + PAD;
         int inner = w - PAD * 2;
 
@@ -114,7 +114,7 @@ public final class Readout extends Popup {
 
         for (Line line : content.lines()) {
             int lx = x + PAD + (line.indent() ? 8 : 0);
-            int textY = iy + (LINE_H - s.lineHeight()) / 2;
+            int textY = NumenStyle.textTop(iy, LINE_H);
             s.drawText(line.label(), lx, textY,
                     line.indent() ? c.textMuted() : c.textSecondary(), false);
             String right = line.note() == null ? line.value() : line.value() + "  " + line.note();
@@ -127,7 +127,7 @@ public final class Readout extends Popup {
         if (alert != null) {
             iy += 2;
             s.fillRect(x + PAD, iy, inner, ALERT_H, c.toastWarnBg());
-            s.drawText(alert, x + PAD + 5, iy + (ALERT_H - s.lineHeight()) / 2, c.warning(), false);
+            s.drawText(alert, x + PAD + 5, NumenStyle.textTop(iy, ALERT_H), c.warning(), false);
         }
     }
 

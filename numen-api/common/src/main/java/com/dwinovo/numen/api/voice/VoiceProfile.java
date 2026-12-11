@@ -14,8 +14,8 @@ import com.google.gson.JsonParser;
  * 仅 minimax 用;{@code refAudio/promptText/textLang} 仅 gpt_sovits 用(路径是客户端那台电脑上的)。
  *
  * <ul>
- *   <li>{@code backend} — {@code "openai"}(OpenAI /v1/audio/speech 协议,含硅基流动等)、{@code "mimo"}、{@code "doubao"}、
- *       {@code "gpt_sovits"}、{@code "minimax"}、{@code "fish_audio"}、{@code "dashscope"}。不认得的当 openai;</li>
+ *   <li>{@code backend} — 用哪家语音服务的标识,原样存着:有哪几家、各是什么协议是合成那一侧(客户端)的事。
+ *       不写就是 {@link #DEFAULT_BACKEND};</li>
  *   <li>{@code service} — 用钥匙串里哪个服务的 key;不写就是后端的标识。同一个服务只有一把;</li>
  *   <li>{@code volume} — 0.0–2.0,缺省 1.0(&gt;1 扩大可听半径,响度上限仍是 1)。</li>
  * </ul>
@@ -26,27 +26,11 @@ public record VoiceProfile(String service, String backend, String url, String gr
     /** 声线这种库:一条一个 {@code .json}。 */
     public static final LibraryKind KIND = LibraryKind.files("voice", ".json");
 
-    public static final String BACKEND_OPENAI = "openai";
-    public static final String BACKEND_SOVITS = "gpt_sovits";
-    public static final String BACKEND_MINIMAX = "minimax";
-    public static final String BACKEND_FISH = "fish_audio";
-    /** 阿里云百炼(DashScope)实时语音合成:WebSocket 流式,不是 REST。 */
-    public static final String BACKEND_DASHSCOPE = "dashscope";
-    /** 小米 Mimo TTS:OpenAI 兼容协议,自有模型与音色体系。 */
-    public static final String BACKEND_MIMO = "mimo";
-    /** 豆包(火山引擎)大模型语音合成:HTTP Chunked 单向流式,返回 NDJSON。 */
-    public static final String BACKEND_DOUBAO = "doubao";
+    /** 条目没写 {@code backend} 时的那一家:OpenAI /v1/audio/speech 协议(含硅基流动等兼容服务)。 */
+    public static final String DEFAULT_BACKEND = "openai";
 
     public VoiceProfile {
-        backend = switch (backend == null ? "" : backend.toLowerCase(java.util.Locale.ROOT)) {
-            case BACKEND_SOVITS -> BACKEND_SOVITS;
-            case BACKEND_MINIMAX -> BACKEND_MINIMAX;
-            case BACKEND_FISH -> BACKEND_FISH;
-            case BACKEND_DASHSCOPE -> BACKEND_DASHSCOPE;
-            case BACKEND_MIMO -> BACKEND_MIMO;
-            case BACKEND_DOUBAO -> BACKEND_DOUBAO;
-            default -> BACKEND_OPENAI;
-        };
+        backend = blank(backend) ? DEFAULT_BACKEND : backend.strip().toLowerCase(java.util.Locale.ROOT);
         service = blank(service) ? "" : service.strip();
         url = nonNull(url);
         groupId = nonNull(groupId);

@@ -4,7 +4,6 @@ import com.dwinovo.numen.api.agent.catalog.Api;
 import com.dwinovo.numen.api.agent.catalog.Catalog;
 import com.dwinovo.numen.api.agent.catalog.ModelInfo;
 import com.dwinovo.numen.api.agent.catalog.ProviderInfo;
-import com.dwinovo.numen.api.agent.catalog.ThinkingLevel;
 import com.dwinovo.numen.api.agent.catalog.ThinkingTable;
 import com.dwinovo.numen.api.agent.provider.Compats;
 import com.dwinovo.numen.api.agent.provider.ModelSpec;
@@ -51,10 +50,11 @@ public final class EndpointResolver {
                 vendor == null ? Map.of() : vendor.headers(),
                 p.apiKey(),
                 firstNonBlank(p.proxy(), globalProxy),
-                new ModelSpec(modelId, thinking, info == null || info.temperature()),
+                new ModelSpec(modelId, thinking, info == null || info.temperature(),
+                        info != null && info.inputs().contains("image")),
                 ctx,
                 Compats.resolve(api, providerId, modelId, baseUrl, thinking, p.compat()),
-                new RequestOptions(p.temperature(), p.maxTokens(), ThinkingLevel.byId(p.reasoningEffort())),
+                new RequestOptions(p.temperature(), p.maxTokens(), p.thinking()),
                 p.reserveTokens() > 0 ? p.reserveTokens() : DEFAULT_RESERVE_TOKENS,
                 p.keepRecentTokens() > 0 ? p.keepRecentTokens() : DEFAULT_KEEP_RECENT_TOKENS);
     }

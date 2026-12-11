@@ -59,7 +59,7 @@ class ResponsesAnthropicRequestTest {
     @Test
     void responsesPlainModelGetsNeitherDeveloperRoleNorInclude() {
         assertEquals(responses("plain-model"), build(new OpenAIResponsesProvider(new ResponsesCompat(true)),
-                new ModelSpec("gpt-4.1", com.dwinovo.numen.api.agent.catalog.ThinkingTable.AUTO_ONLY, true),
+                new ModelSpec("gpt-4.1", com.dwinovo.numen.api.agent.catalog.ThinkingTable.AUTO_ONLY, true, false),
                 RequestOptions.NONE));
     }
 
