@@ -526,14 +526,15 @@ public class Mouse {
     private InteractionResult useItemOn(ServerLevel level, ItemStack stack, InteractionHand hand, BlockHitResult hit) {
         BlockPos pos = hit.getBlockPos();
         body.resetLastActionTime();
-        if (pos.getY() >= level.getMaxBuildHeight() || !level.mayInteract(body, pos)) {
+        if (pos.getY() > level.getMaxY() || !level.mayInteract(body, pos)) {
             return InteractionResult.PASS;
         }
         InteractionResult result = body.gameMode.useItemOn(body, level, stack, hand, hit);
         if (result.consumesAction()) {
             CriteriaTriggers.ANY_BLOCK_USE.trigger(body, pos, stack.copy());
         }
-        if (result.shouldSwing()) {
+        if (result instanceof InteractionResult.Success success
+                && success.swingSource() == InteractionResult.SwingSource.SERVER) {
             body.swing(hand, true);
         }
         return result;
@@ -554,7 +555,8 @@ public class Mouse {
     /** 用手里的东西({@code useItem}),交回它的答复。 */
     private InteractionResult useItem(ServerLevel level, ItemStack stack, InteractionHand hand) {
         InteractionResult result = body.gameMode.useItem(body, level, stack, hand);
-        if (result.shouldSwing()) {
+        if (result instanceof InteractionResult.Success success
+                && success.swingSource() == InteractionResult.SwingSource.SERVER) {
             body.swing(hand);
         }
         return result;

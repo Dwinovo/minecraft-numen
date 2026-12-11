@@ -222,7 +222,7 @@ final class Generate {
         long t0 = System.nanoTime();
         JsonObject manifest = new JsonObject();
         manifest.addProperty("dataset", "numen-pathfinding-benchmark");
-        manifest.addProperty("minecraft", net.minecraft.SharedConstants.getCurrentVersion().getName());
+        manifest.addProperty("minecraft", net.minecraft.SharedConstants.getCurrentVersion().name());
         manifest.addProperty("commit", commit);
         manifest.addProperty("quota", QUOTA);
         manifest.addProperty("nodeCap", solver.cap());
@@ -523,7 +523,7 @@ final class Generate {
 
         /** 这一列最高的站得住的格;没有为 null。 */
         private BlockPos surface(int x, int z) {
-            for (int y = world.scanTop; y >= world.heights.getMinBuildHeight(); y--) {
+            for (int y = world.scanTop; y >= world.heights.getMinY(); y--) {
                 if (standable(x, y, z)) {
                     return new BlockPos(x, y, z);
                 }
@@ -538,7 +538,7 @@ final class Generate {
                 return null;
             }
             List<BlockPos> cells = new ArrayList<>();
-            for (int y = top.getY() - 5; y >= world.heights.getMinBuildHeight(); y--) {
+            for (int y = top.getY() - 5; y >= world.heights.getMinY(); y--) {
                 Stance stance = Stance.at(whole, Spec.STATS, x, y, z);
                 if (clean(whole, x, z, stance) && stance.kind() == Stance.Kind.GROUND) {
                     cells.add(new BlockPos(x, y, z));
@@ -594,7 +594,7 @@ final class Generate {
             if (top == null) {
                 return null;
             }
-            int low = world.heights.getMinBuildHeight() + 6;
+            int low = world.heights.getMinY() + 6;
             int high = top.getY() - 8;
             if (high <= low) {
                 return null;

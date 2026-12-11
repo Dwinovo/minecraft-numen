@@ -1,5 +1,7 @@
 package com.dwinovo.numen.plugins.minecraft.rule;
 
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.server.level.ServerLevel;
 import com.dwinovo.numen.plugins.minecraft.NumenApiFixture;
 import com.dwinovo.numen.api.permission.Owners;
 
@@ -7,6 +9,8 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EntityReference;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.OwnableEntity;
 
 import org.junit.jupiter.api.BeforeAll;
@@ -38,6 +42,7 @@ class VanillaOwnersTest {
             super(EntityType.PIG, null);
         }
 
+        @Override public boolean hurtServer(ServerLevel level, DamageSource source, float amount) { return false; }
         @Override protected void defineSynchedData(SynchedEntityData.Builder builder) { }
         @Override protected void readAdditionalSaveData(CompoundTag tag) { }
         @Override protected void addAdditionalSaveData(CompoundTag tag) { }
@@ -51,8 +56,8 @@ class VanillaOwnersTest {
             this.owner = owner;
         }
 
-        @Override public UUID getOwnerUUID() {
-            return owner;
+        @Override public EntityReference<LivingEntity> getOwnerReference() {
+            return owner == null ? null : new EntityReference<>(owner);
         }
     }
 

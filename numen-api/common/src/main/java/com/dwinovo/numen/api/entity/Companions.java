@@ -156,7 +156,7 @@ public final class Companions {
                 java.util.List.of(body.getUUID())));
         players.broadcastAll(net.minecraft.network.protocol.game.ClientboundPlayerInfoUpdatePacket
                 .createPlayerInitializing(java.util.List.of(body)));
-        var chunks = body.serverLevel().getChunkSource();
+        var chunks = body.level().getChunkSource();
         chunks.removeEntity(body);
         chunks.addEntity(body);
     }
@@ -413,7 +413,7 @@ public final class Companions {
         // 停牌又把那一轮整个作废——白烧一次请求,还多一条没人看的对话。
         String where = "You died in " + body.level().dimension().location() + " at "
                 + com.dwinovo.numen.api.sdk.Positions.literal(body.blockPosition()) + ". "
-                + (body.level().getGameRules().getBoolean(net.minecraft.world.level.GameRules.RULE_KEEPINVENTORY)
+                + (body.serverLevel().getGameRules().getBoolean(net.minecraft.world.level.GameRules.RULE_KEEPINVENTORY)
                 ? "This world has keepInventory on, so everything in your inventory is still on you."
                 : "What was in your inventory dropped where you died, by the vanilla rules.");
         String diedOf = cause;
@@ -452,25 +452,25 @@ public final class Companions {
         if (server.getPlayerList().getPlayer(dead.getUUID()) != dead) {
             return;   // 排队期间她被移出了世界(遣散、被请出去):没有身体可重生
         }
-        boolean hadRespawnPoint = dead.getRespawnPosition() != null;
+        boolean hadRespawnPoint = dead.getRespawnConfig() != null;
         CompanionEvents.fire(CompanionEvent.REMOVE, dead);   // 这一条命的身体到头了:手上的活收尾,键盘松开
         NumenPlayer body = dead.fakeClient().respawn();
         UUID uuid = body.getUUID();
         CompanionRegistry reg = CompanionRegistry.get(server);
         CompanionRegistry.Entry entry = reg.find(uuid);
         if (entry != null) {
-            reg.put(uuid, entry.movedTo(body.serverLevel().dimension(), body.blockPosition()));
+            reg.put(uuid, entry.movedTo(body.level().dimension(), body.blockPosition()));
         }
         CompanionEvents.fire(CompanionEvent.SPAWN, body);
         // 身体动了就得让她知道;事件先于解冻进收件箱,解冻后死亡与重生两条一起交给她
         com.dwinovo.numen.api.event.NumenEvents.emit(body, com.dwinovo.numen.api.agent.inbox.EventTypes.RESPAWNED,
-                java.util.Map.of("spawn", body.getRespawnPosition() != null ? "respawn_point" : "world_spawn"),
+                java.util.Map.of("spawn", body.getRespawnConfig() != null ? "respawn_point" : "world_spawn"),
                 respawnedText(body, hadRespawnPoint), true);
     }
 
     /** 重生那条事件的话:落在哪、凭什么落在这儿、离主人多远。 */
     private static String respawnedText(NumenPlayer body, boolean hadRespawnPoint) {
-        String how = body.getRespawnPosition() != null ? "you landed beside your respawn point (the bed you slept in or a charged respawn anchor)"
+        String how = body.getRespawnConfig() != null ? "you landed beside your respawn point (the bed you slept in or a charged respawn anchor)"
                 : hadRespawnPoint ? "your respawn point (bed or respawn anchor) is gone or blocked, so you landed at the world spawn"
                 : "you have no respawn point, so you landed at the world spawn";
         ServerPlayer owner = body.resolveOwnerPlayer();
@@ -564,7 +564,7 @@ public final class Companions {
                     : source.getEntity() != null ? source.getEntity().getName().getString()
                     : source.type().msgId();
         }
-        boolean day = body.level().isDay();
+        boolean day = body.level().isBrightOutside();   // 1.21.5: isDay → isBrightOutside
         com.dwinovo.numen.api.event.NumenEvents.emit(body,
                 com.dwinovo.numen.api.agent.inbox.EventTypes.WOKE,
                 java.util.Map.of("cause", attacker != null ? "hurt" : day ? "daybreak" : "other"),

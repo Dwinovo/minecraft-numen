@@ -109,7 +109,7 @@ final class BlockPatterns {
         String id = written.toLowerCase(Locale.ROOT);
         ResourceLocation location = ResourceLocation.tryParse(id);
         Optional<HolderSet.Named<Block>> tag = location == null ? Optional.empty()
-                : BuiltInRegistries.BLOCK.getTag(TagKey.create(Registries.BLOCK, location));
+                : BuiltInRegistries.BLOCK.get(TagKey.create(Registries.BLOCK, location));
         if (tag.isEmpty()) {
             throw new IllegalArgumentException("'" + id + "' is no block tag");
         }

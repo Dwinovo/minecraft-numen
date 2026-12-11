@@ -113,7 +113,7 @@ public final class BlockWriter {
         Block.updateOrDestroy(written, Block.updateFromNeighbourShapes(written, level, pos), level, pos, Block.UPDATE_ALL);
         BlockState now = level.getBlockState(pos);
         if (now.is(written.getBlock())) {
-            level.neighborChanged(pos, now.getBlock(), pos);
+            level.neighborChanged(pos, now.getBlock(), null);
         }
     }
 }

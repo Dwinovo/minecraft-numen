@@ -1,5 +1,7 @@
 package com.dwinovo.numen.plugins.minecraft.gametest;
 
+import com.dwinovo.numen.api.gametest.BeforeBatch;
+import com.dwinovo.numen.api.gametest.Checks;
 import com.dwinovo.numen.api.entity.CompanionRegistry;
 import com.dwinovo.numen.api.entity.NumenPlayer;
 import com.dwinovo.numen.api.home.Home;
@@ -23,7 +25,7 @@ import com.mojang.authlib.minecraft.MinecraftSessionService;
 import com.mojang.authlib.properties.Property;
 import com.mojang.authlib.yggdrasil.ProfileResult;
 import net.minecraft.core.BlockPos;
-import net.minecraft.gametest.framework.GameTest;
+import com.dwinovo.numen.api.gametest.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerPlayer;
 
@@ -48,7 +50,7 @@ import java.util.function.Consumer;
 public class LibraryCommandGameTests {
 
     // 每个批次都自己定下世界(难度、时刻、天气、模拟距离、权限设置),不继承上一批留下的:批次的先后说不准
-    @net.minecraft.gametest.framework.BeforeBatch(batch = "numen_skin")
+    @BeforeBatch(batch = "numen_skin")
     public static void prepareSkinBatch(net.minecraft.server.level.ServerLevel level) {
         GameTestKit.settleWorld(level, net.minecraft.world.Difficulty.PEACEFUL, GameTestKit.NOON);
     }
@@ -233,7 +235,7 @@ public class LibraryCommandGameTests {
                 png = Base64.getDecoder().decode(o.get("png").getAsString());
             }
         }
-        helper.assertTrue(png != null, "the server did not list its skin folder: " + rows);
+        Checks.assertTrue(helper, png != null, "the server did not list its skin folder: " + rows);
         byte[] image = png;
         SkinRef slim = SkinRef.of(image, SkinProfile.VARIANT_SLIM);
         AtomicReference<SkinSigning.Outcome> first = new AtomicReference<>();
@@ -245,20 +247,20 @@ public class LibraryCommandGameTests {
             }
         });
         GameTestKit.steps(helper)
-                .thenWaitUntil(() -> helper.assertTrue(first.get() != null, "the skin was not signed and handed over"))
+                .thenWaitUntil(() -> Checks.assertTrue(helper, first.get() != null, "the skin was not signed and handed over"))
                 .thenExecute(() -> {
-                    helper.assertTrue(first.get().ok(), "the server did not take a skin signed by the right key: "
+                    Checks.assertTrue(helper, first.get().ok(), "the server did not take a skin signed by the right key: "
                             + (first.get().problem() == null ? "" : first.get().problem().getMessage()));
                     var live = NumenPlayer.findByUuid(server, id);
                     String value = textures(SkinProfile.VARIANT_SLIM);
-                    helper.assertTrue(value.equals(registry.find(id).skinValue()),
+                    Checks.assertTrue(helper, value.equals(registry.find(id).skinValue()),
                             "the roster does not hold the signed data (透明的区域说明是细手臂)");
-                    helper.assertTrue(live != null && live.getGameProfile().getProperties().containsKey("textures")
+                    Checks.assertTrue(helper, live != null && live.getGameProfile().getProperties().containsKey("textures")
                                     && value.equals(live.getGameProfile().getProperties().get("textures").iterator().next().value()),
                             "the body does not carry the signed data");
-                    helper.assertTrue(slim.toString().equals(registry.find(id).skinRef()),
+                    Checks.assertTrue(helper, slim.toString().equals(registry.find(id).skinRef()),
                             "the roster does not say which skin she wears: " + registry.find(id).skinRef());
-                    helper.assertTrue(signed.get() == 1, "signed " + signed.get() + " times");
+                    Checks.assertTrue(helper, signed.get() == 1, "signed " + signed.get() + " times");
                     // 同一张再要:本机缓存里有,不排队、不再签,当场交出去
                     AtomicReference<SkinSigning.Outcome> again = new AtomicReference<>();
                     long ticket = wardrobe.wear(id, "gametest_dress", image, null, dress,
@@ -268,7 +270,7 @@ public class LibraryCommandGameTests {
                                     again.set(outcome);
                                 }
                             });
-                    helper.assertTrue(ticket == 0 && again.get() != null && again.get().ok() && signed.get() == 1,
+                    Checks.assertTrue(helper, ticket == 0 && again.get() != null && again.get().ok() && signed.get() == 1,
                             "a skin signed before was signed again: " + signed.get());
                     // 改过内容的、没有公钥可验的、不是你的同伴:都不穿
                     JsonObject body = new JsonObject();
@@ -276,20 +278,20 @@ public class LibraryCommandGameTests {
                     body.addProperty("ref", slim.toString());
                     body.addProperty("value", textures("forged"));
                     body.addProperty("signature", sign(mojang, value));
-                    helper.assertTrue(libraries.handle(owner.getUUID(), false, Libraries.SKIN, Libraries.PUT, body).problem() != null,
+                    Checks.assertTrue(helper, libraries.handle(owner.getUUID(), false, Libraries.SKIN, Libraries.PUT, body).problem() != null,
                             "a forged skin was taken");
                     Libraries keyless = Libraries.of(server, SkinDresser.of(server, sessionsWith()));
                     body.addProperty("value", textures(SkinProfile.VARIANT_SLIM));
                     body.addProperty("signature", sign(mojang, textures(SkinProfile.VARIANT_SLIM)));
-                    helper.assertTrue(keyless.handle(owner.getUUID(), false, Libraries.SKIN, Libraries.PUT, body).problem() != null,
+                    Checks.assertTrue(helper, keyless.handle(owner.getUUID(), false, Libraries.SKIN, Libraries.PUT, body).problem() != null,
                             "a skin was taken though no key could check it");
-                    helper.assertTrue(libraries.handle(UUID.randomUUID(), false, Libraries.SKIN, Libraries.PUT, body).problem() != null,
+                    Checks.assertTrue(helper, libraries.handle(UUID.randomUUID(), false, Libraries.SKIN, Libraries.PUT, body).problem() != null,
                             "someone else's companion was dressed");
-                    helper.assertTrue(value.equals(registry.find(id).skinValue()), "a refused skin changed what she wears");
+                    Checks.assertTrue(helper, value.equals(registry.find(id).skinValue()), "a refused skin changed what she wears");
                     // 脱掉:同一个入口
                     AtomicReference<String> off = new AtomicReference<>("pending");
                     dress.takeOff(id, off::set);
-                    helper.assertTrue(off.get() == null && registry.find(id).skinValue().isEmpty()
+                    Checks.assertTrue(helper, off.get() == null && registry.find(id).skinValue().isEmpty()
                             && registry.find(id).skinRef().isEmpty(), "the skin was not taken off: " + off.get());
                     var worn = NumenPlayer.findByUuid(server, id);
                     if (worn != null) {

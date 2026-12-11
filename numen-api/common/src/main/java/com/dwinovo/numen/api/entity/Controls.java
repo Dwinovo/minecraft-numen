@@ -10,8 +10,6 @@ import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.player.Abilities;
-import net.minecraft.world.item.ElytraItem;
-import net.minecraft.world.item.Items;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
@@ -234,7 +232,7 @@ public final class Controls {
 
     /**
      * 展开鞘翅:发展开的玩家指令(原版客户端在空中按下跳时发的那个),在不在空中、水里、有没有漂浮效果由原版服务端判。
-     * 飞着(创造飞行)、骑乘、攀着、没穿没坏的鞘翅时客户端不发。展开的流程只此一处:按键走这里,插件里用鞘翅起飞的函数也走这里。
+     * 飞着(创造飞行)、骑乘、攀着、没穿没坏的鞘翅时客户端不发(1.21.2 起"没坏"是 {@code nextDamageWillBreak} 为假)。展开的流程只此一处:按键走这里,插件里用鞘翅起飞的函数也走这里。
      *
      * @return 身体此刻在滑翔(展开成了,或本来就在滑翔)
      */
@@ -243,8 +241,8 @@ public final class Controls {
             return true;
         }
         var chest = body.getItemBySlot(EquipmentSlot.CHEST);
-        if (body.getAbilities().flying || body.isPassenger() || body.onClimbable() || !chest.is(Items.ELYTRA)
-                || !ElytraItem.isFlyEnabled(chest)) {
+        if (body.getAbilities().flying || body.isPassenger() || body.onClimbable()
+                || !net.minecraft.world.entity.LivingEntity.canGlideUsing(chest, EquipmentSlot.CHEST)) {
             return false;
         }
         new ClientPackets(body).command(ServerboundPlayerCommandPacket.Action.START_FALL_FLYING);

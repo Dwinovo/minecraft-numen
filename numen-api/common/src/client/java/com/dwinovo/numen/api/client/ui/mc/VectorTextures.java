@@ -6,11 +6,9 @@ import com.dwinovo.numen.api.client.ui.svg.RingRaster;
 import com.dwinovo.numen.api.client.ui.svg.RoundRectRaster;
 import com.dwinovo.numen.api.client.ui.svg.SvgIcon;
 import com.dwinovo.numen.api.client.ui.svg.SvgRaster;
-import com.mojang.blaze3d.platform.GlStateManager;
 import com.mojang.blaze3d.platform.NativeImage;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.texture.DynamicTexture;
-import net.minecraft.client.renderer.texture.MissingTextureAtlasSprite;
 import net.minecraft.client.renderer.texture.TextureManager;
 import net.minecraft.resources.ResourceLocation;
 
@@ -23,7 +21,7 @@ import java.util.Map;
 /**
  * 矢量图标、圆角矩形与圆环的贴图仓:图标(SVG)、九宫格与圆环上的一段按<b>实际物理像素</b>烘成白色透明度图,着色在画的时候做。
  * 缓存按 (图标, 物理边长)、(半径, 描边宽)、(内外半径, 张角) 取,缩放一变({@link #unit})旧尺寸的贴图整批释放、按新尺寸再烘;
- * 资源重载把动态贴图收走时,取用处发现贴图已不在册就重烘。仅客户端渲染线程使用。
+ * 动态贴图不随资源重载走,所以缓存只在缩放变了或超了上限时整批释放。仅客户端渲染线程使用。
  *
  * <p>图标名是资源目录 {@code assets/numen/icons/<名>.svg} 里的文件名;{@code provider/<厂家 id>}
  * 取随包的 models.dev 标志({@link ProviderLogos})。
@@ -33,18 +31,12 @@ public final class VectorTextures {
     /** 一张烘好的贴图:{@code side} 是边长(像素)。 */
     public record Baked(ResourceLocation texture, int side) {}
 
-    private record Entry(Baked baked, DynamicTexture texture) {}
-
     /** 上限:动画里出现的尺寸种类有限,超过说明在泄漏,整批清空重来。 */
     private static final int MAX_ENTRIES = 768;
     private static final String PROVIDER_PREFIX = "provider/";
-    private static final int GL_TEXTURE_2D = 0x0DE1;
-    private static final int GL_TEXTURE_WRAP_S = 0x2802;
-    private static final int GL_TEXTURE_WRAP_T = 0x2803;
-    private static final int GL_CLAMP_TO_EDGE = 0x812F;
 
     private static final Map<String, SvgIcon> ICONS = new HashMap<>();
-    private static final Map<String, Entry> BAKED = new HashMap<>();
+    private static final Map<String, Baked> BAKED = new HashMap<>();
     /** 贴图是按哪两个缩放烘的:游戏的界面尺寸,与 Numen 自己的缩放(0 = 还没进过)。 */
     private static float gameUnit, numenUnit;
     /** Numen 自己的缩放此刻设下的值;0 = 不在其中。 */
@@ -127,39 +119,31 @@ public final class VectorTextures {
 
     private static Baked bake(String key, Baker baker) {
         TextureManager tm = Minecraft.getInstance().getTextureManager();
-        Entry e = BAKED.get(key);
-        if (e != null) {
-            if (tm.getTexture(e.baked().texture(), MissingTextureAtlasSprite.getTexture()) == e.texture()) {
-                return e.baked();
-            }
-            BAKED.remove(key);
-        }
+        Baked cached = BAKED.get(key);
+        if (cached != null) return cached;
         if (BAKED.size() >= MAX_ENTRIES) releaseAll();
         Raster r = baker.bake();
         NativeImage image = new NativeImage(NativeImage.Format.RGBA, r.w(), r.h(), false);
         for (int y = 0; y < r.h(); y++) {
             for (int x = 0; x < r.w(); x++) {
                 int p = r.argb()[y * r.w() + x];
-                // NativeImage 的 RGBA 像素按 ABGR 打包
-                image.setPixelRGBA(x, y, (p & 0xFF00FF00) | ((p >> 16) & 0xFF) | ((p & 0xFF) << 16));
+                image.setPixel(x, y, p);
             }
         }
-        DynamicTexture texture = new DynamicTexture(image);
+        ResourceLocation id = ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "vector/" + (serial++));
+        DynamicTexture texture = new DynamicTexture(id::toString, image);
         texture.setFilter(true, false);
         // 线性采样不许在贴图边缘读到对面:夹在边上
-        texture.bind();
-        GlStateManager._texParameter(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
-        GlStateManager._texParameter(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-        ResourceLocation id = ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "vector/" + (serial++));
+        texture.setClamp(true);
         tm.register(id, texture);
-        Entry entry = new Entry(new Baked(id, r.w()), texture);
-        BAKED.put(key, entry);
-        return entry.baked();
+        Baked baked = new Baked(id, r.w());
+        BAKED.put(key, baked);
+        return baked;
     }
 
     private static void releaseAll() {
         TextureManager tm = Minecraft.getInstance().getTextureManager();
-        for (Entry e : BAKED.values()) tm.release(e.baked().texture());
+        for (Baked b : BAKED.values()) tm.release(b.texture());
         BAKED.clear();
     }
 

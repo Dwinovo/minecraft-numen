@@ -43,7 +43,7 @@ public final class BuildOps {
     public static Job<BuildCompanionTask.Placed> place(ServerCall call, Design design) {
         NumenPlayer her = call.her();
         List<BuildTaskRecord.Target> targets = plan(her, design);
-        if (Changes.between(targets, seen(her.serverLevel())).none()) {
+        if (Changes.between(targets, seen(her.level())).none()) {
             return Job.done(BuildCompanionTask.Placed.NOTHING);
         }
         boolean consume = !WorkProfile.of(her).freeMaterials();

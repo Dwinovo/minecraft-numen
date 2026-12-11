@@ -122,8 +122,8 @@ class RecallOverlayTest {
         }
 
         @Override
-        public int getMinBuildHeight() {
-            return world.getMinBuildHeight();
+        public int getMinY() {
+            return world.getMinY();
         }
     }
 
@@ -165,8 +165,8 @@ class RecallOverlayTest {
         }
 
         @Override
-        public int getMinBuildHeight() {
-            return under.getMinBuildHeight();
+        public int getMinY() {
+            return under.getMinY();
         }
     }
 

@@ -1,5 +1,6 @@
 package com.dwinovo.numen.plugins.minecraft.pathing.gametest;
 
+import com.dwinovo.numen.api.gametest.Checks;
 import com.dwinovo.numen.api.gametest.TerrainWorld;
 import com.mojang.logging.LogUtils;
 import java.io.IOException;
@@ -11,7 +12,7 @@ import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.gametest.framework.GameTest;
+import com.dwinovo.numen.api.gametest.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.TicketType;
@@ -44,7 +45,7 @@ public class TerrainBakeGameTests {
         String out = System.getProperty("numen.terrain.bake.out");
         String[] region = System.getProperty("numen.terrain.bake.region", "0,0").split(",");
         if (out == null) {
-            helper.fail("没给 -PbakeTerrain");
+            Checks.fail(helper, "没给 -PbakeTerrain");
             return;
         }
         int rx = Integer.parseInt(region[0].trim());
@@ -52,7 +53,7 @@ public class TerrainBakeGameTests {
         boolean nether = "nether".equals(System.getProperty("numen.terrain.bake.dimension", "terrain"));
         ServerLevel level = helper.getLevel().getServer().getLevel(nether ? TerrainWorld.NETHER : TerrainWorld.DIMENSION);
         ChunkPos center = new ChunkPos(rx * REGION + REGION / 2 - 1, rz * REGION + REGION / 2 - 1);
-        level.getChunkSource().addRegionTicket(TicketType.FORCED, center, TICKET_DISTANCE, center);
+        level.getChunkSource().addTicketWithRadius(TicketType.FORCED, center, TICKET_DISTANCE);
         LOG.info("[terrain-bake] 种子 {},区域 r.{}.{},开始生成", level.getSeed(), rx, rz);
         helper.onEachTick(() -> {
             if (!generated(level, center)) {
@@ -102,7 +103,7 @@ public class TerrainBakeGameTests {
 
         List<BlockPos> sentinels = new ArrayList<>();
         for (int i = 1; i <= 3; i++) {
-            BlockPos pos = new BlockPos(bx + i * 128 + 2, level.getMaxBuildHeight() - SENTINEL_BELOW_TOP, bz + i * 128 + 3);
+            BlockPos pos = new BlockPos(bx + i * 128 + 2, level.getMaxY() + 1 - SENTINEL_BELOW_TOP, bz + i * 128 + 3);
             level.setBlock(pos, Blocks.GOLD_BLOCK.defaultBlockState(), 3);
             sentinels.add(pos);
         }
@@ -122,10 +123,10 @@ public class TerrainBakeGameTests {
         props.append("seed=").append(level.getSeed()).append('\n');
         props.append("dimension=").append(level.dimension().location()).append('\n');
         // 规划评测读存档要知道的维度事实:建筑高度范围、下界的水倒不倒得出、找站得住的格从哪层往下扫(下界的基岩顶盖之下)
-        props.append("min_y=").append(level.getMinBuildHeight()).append('\n');
+        props.append("min_y=").append(level.getMinY()).append('\n');
         props.append("height=").append(level.getHeight()).append('\n');
         props.append("ultra_warm=").append(level.dimensionType().ultraWarm()).append('\n');
-        props.append("scan_top=").append(level.dimensionType().hasCeiling() ? level.dimensionType().logicalHeight() - 2 : level.getMaxBuildHeight() - 1)
+        props.append("scan_top=").append(level.dimensionType().hasCeiling() ? level.dimensionType().logicalHeight() - 2 : level.getMaxY())
                 .append('\n');
         props.append("region=").append(rx).append(',').append(rz).append('\n');
         for (int i = 0; i < sentinels.size(); i++) {
@@ -142,7 +143,7 @@ public class TerrainBakeGameTests {
     private static int ground(LevelChunk chunk, int x, int z, int top) {
         int y = top;
         BlockState state = chunk.getBlockState(new BlockPos(x, y, z));
-        while (y > chunk.getMinBuildHeight() && (state.isAir() || state.is(BlockTags.LEAVES) || state.is(BlockTags.LOGS)
+        while (y > chunk.getMinY() && (state.isAir() || state.is(BlockTags.LEAVES) || state.is(BlockTags.LOGS)
                 || state.canBeReplaced() || !state.getFluidState().isEmpty())) {
             y--;
             state = chunk.getBlockState(new BlockPos(x, y, z));

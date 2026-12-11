@@ -22,6 +22,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.player.AbstractClientPlayer;
+import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.resources.language.I18n;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
@@ -389,8 +390,8 @@ final class ProfilePage {
             g.fill(x + w - 3, ty, x + w - 1, ty + th, (t.textDim() & 0xFFFFFF) | 0x60000000);
         }
         g.disableScissor();
-        if (!hover[0].isEmpty()) g.renderTooltip(font, hover[0], mouseX, mouseY);
-        else if (tip != null) g.renderTooltip(font, Component.literal(tip), mouseX, mouseY);
+        if (!hover[0].isEmpty()) g.setTooltipForNextFrame(font, hover[0], mouseX, mouseY);
+        else if (tip != null) g.setTooltipForNextFrame(font, Component.literal(tip), mouseX, mouseY);
     }
 
     /** 背包格子:左盔甲 2×2 + 副手,右合成 2×2 → 结果;下面 3×9 背包与快捷栏。 */
@@ -552,10 +553,10 @@ final class ProfilePage {
         int units = Math.max(1, (int) Math.ceil(max / 2f));
         for (int i = 0; i < units; i++) {
             int ix = x + i * ICON;
-            g.blitSprite(empty, ix, y, ICON, ICON);
+            g.blitSprite(RenderPipelines.GUI_TEXTURED, empty, ix, y, ICON, ICON);
             float v = value - i * 2f;
-            if (v >= 2f) g.blitSprite(full, ix, y, ICON, ICON);
-            else if (v >= 1f) g.blitSprite(half, ix, y, ICON, ICON);
+            if (v >= 2f) g.blitSprite(RenderPipelines.GUI_TEXTURED, full, ix, y, ICON, ICON);
+            else if (v >= 1f) g.blitSprite(RenderPipelines.GUI_TEXTURED, half, ix, y, ICON, ICON);
         }
     }
 

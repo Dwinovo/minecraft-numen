@@ -83,6 +83,24 @@ public final class PermissionStore {
         return stores;
     }
 
+    /**
+     * 存档用的编解码:读之前先把旧行改写成新名字({@link #migrate}),改写过的那份标脏、重新落盘;写就是 {@link #CODEC}。
+     * 存储层自己驱动读写,读不懂的行由它记一条错误日志、不进表,整份读不出来落回构造器。
+     */
+    static final Codec<PermissionStore> STORED = Codec.of(CODEC, new Decoder<>() {
+        @Override
+        public <T> DataResult<Pair<PermissionStore, T>> decode(DynamicOps<T> ops, T input) {
+            Tag tag = ops.convertTo(NbtOps.INSTANCE, input);
+            boolean rewritten = tag instanceof CompoundTag compound && migrate(compound);
+            return CODEC.decode(NbtOps.INSTANCE, tag).map(decoded -> {
+                if (rewritten) {
+                    decoded.getFirst().setDirty();
+                }
+                return Pair.of(decoded.getFirst(), input);
+            });
+        }
+    });
+
     public static PermissionStore of(MinecraftServer server, UUID owner) {
         Loaded loaded = current;
         if (loaded == null || loaded.server() != server) {

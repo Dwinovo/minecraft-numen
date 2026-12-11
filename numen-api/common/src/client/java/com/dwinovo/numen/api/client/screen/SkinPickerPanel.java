@@ -434,7 +434,7 @@ public final class SkinPickerPanel extends ModalCard {
                 ResourceLocation face = choice.usable() ? SkinTextures.faceOf(choice.where() + ":" + choice.name(), choice.png())
                         : null;
                 if (face != null) {
-                    PlayerFaceRenderer.draw(s.graphics(), face, tx, at + (h - FACE) / 2, FACE);
+                    PlayerFaceRenderer.draw(s.graphics(), face, tx, at + (h - FACE) / 2, FACE, true, false, -1);
                 }
                 int right = listX + listW - 6;
                 String tag = choice.usable() ? t(SkinProfile.VARIANT_SLIM.equals(choice.variant())

@@ -38,7 +38,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  * the body — an item's {@code use()} opening a screen (chiikawa's music box), a menu's
  * per-tick {@code broadcastChanges} (AE2 terminals), etc.
  *
- * <p>Cancelling at {@code HEAD} of the 2-arg {@code send(Packet, PacketSendListener)} short-circuits
+ * <p>Cancelling at {@code HEAD} of the 2-arg {@code send(Packet, ChannelFutureListener)} short-circuits
  * before its {@code checkPacket}. Every send goes through that overload — the 1-arg {@code send(Packet)}
  * only forwards to it, and callers that want a delivery listener (a system chat message's
  * "not delivered" fallback) call it directly — so it is the one exit, and the only place the fake client
@@ -62,9 +62,9 @@ public abstract class MixinServerCommonPacketListener {
     @Final
     protected Connection connection;
 
-    @Inject(method = "send(Lnet/minecraft/network/protocol/Packet;Lnet/minecraft/network/PacketSendListener;)V",
+    @Inject(method = "send(Lnet/minecraft/network/protocol/Packet;Lio/netty/channel/ChannelFutureListener;)V",
             at = @At("HEAD"), cancellable = true)
-    private void numen$dropOutboundForFakeConnection(Packet<?> packet, PacketSendListener listener, CallbackInfo ci) {
+    private void numen$dropOutboundForFakeConnection(Packet<?> packet, ChannelFutureListener listener, CallbackInfo ci) {
         if (!(this.connection instanceof FakeConnection)) {
             return;
         }

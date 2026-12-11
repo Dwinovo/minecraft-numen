@@ -169,7 +169,7 @@ final class Builtin {
         @Override
         public net.minecraft.world.item.Item decode(Object value) {
             ResourceLocation id = ID.decode(value);
-            net.minecraft.world.item.Item item = net.minecraft.core.registries.BuiltInRegistries.ITEM.get(id);
+            net.minecraft.world.item.Item item = net.minecraft.core.registries.BuiltInRegistries.ITEM.getValue(id);
             if (item == null || item == net.minecraft.world.item.Items.AIR) {
                 throw new BadValue("there is no item " + id);
             }
@@ -195,7 +195,7 @@ final class Builtin {
             if (!net.minecraft.core.registries.BuiltInRegistries.BLOCK.containsKey(id)) {
                 throw new BadValue("there is no block " + id);
             }
-            return net.minecraft.core.registries.BuiltInRegistries.BLOCK.get(id);
+            return net.minecraft.core.registries.BuiltInRegistries.BLOCK.getValue(id);
         }
 
         @Override

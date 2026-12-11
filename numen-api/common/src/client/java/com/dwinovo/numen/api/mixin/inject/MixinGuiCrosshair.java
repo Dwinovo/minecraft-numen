@@ -2,6 +2,8 @@ package com.dwinovo.numen.api.mixin.inject;
 
 import com.dwinovo.numen.api.client.chat.CompanionWheelScreen;
 
+import com.dwinovo.numen.api.client.ui.mc.GuiAlpha;
+import com.mojang.blaze3d.systems.RenderSystem;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.gui.Gui;
 import net.minecraft.client.gui.GuiGraphics;
@@ -32,7 +34,9 @@ public abstract class MixinGuiCrosshair {
         if (a <= 0.01f) {
             ci.cancel();
         } else if (a < 1f) {
-            g.setColor(a, a, a, 1f);
+            // 1.21.2 起画下来的东西先攒着,等 flush 才按当时的着色器颜色画:换颜色之前先把攒着的画掉
+            g.flush();
+            RenderSystem.setShaderColor(a, a, a, 1f);
             numen$dimmed = true;
         }
     }
@@ -41,7 +45,7 @@ public abstract class MixinGuiCrosshair {
     private void numen$restoreColor(GuiGraphics g, DeltaTracker delta, CallbackInfo ci) {
         if (numen$dimmed) {
             numen$dimmed = false;
-            g.setColor(1f, 1f, 1f, 1f);
+            GuiAlpha.set(g, 1f);
         }
     }
 }

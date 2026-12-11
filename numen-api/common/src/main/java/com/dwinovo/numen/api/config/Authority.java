@@ -24,6 +24,6 @@ public final class Authority {
      * 指令解析与补全都取这个等级,判据只在这里(平台服务 {@code IPermissions.commandLevel})。
      */
     public static int commandLevel(NumenPlayer her) {
-        return Services.permissions().commandLevel(her.server, her.getOwnerUuid());
+        return Services.permissions().commandLevel(her.level().getServer(), her.getOwnerUuid());
     }
 }

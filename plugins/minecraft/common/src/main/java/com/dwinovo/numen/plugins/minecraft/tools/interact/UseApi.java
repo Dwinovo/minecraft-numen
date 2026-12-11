@@ -22,6 +22,7 @@ import com.dwinovo.numen.api.sdk.SeeAlso;
 import com.dwinovo.numen.api.sdk.ServerCall;
 import com.dwinovo.numen.api.sdk.StackRef;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.decoration.ArmorStand;
@@ -34,7 +35,7 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.network.protocol.game.ServerboundPlayerCommandPacket;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.EquipmentSlot;
-import net.minecraft.world.item.ElytraItem;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.entity.SignBlockEntity;
@@ -295,9 +296,9 @@ public final class UseApi {
             if (her.hasEffect(MobEffects.LEVITATION)) {
                 why.add("you have levitation");
             }
-            if (!chest.is(Items.ELYTRA)) {
+            if (!chest.has(DataComponents.GLIDER)) {
                 why.add("you wear no elytra");
-            } else if (!ElytraItem.isFlyEnabled(chest)) {
+            } else if (!LivingEntity.canGlideUsing(chest, EquipmentSlot.CHEST)) {
                 why.add("your elytra is broken");
             }
             throw new ApiError(ErrorKind.FAILED, "did not start gliding: " + (why.isEmpty() ? "the server refused"

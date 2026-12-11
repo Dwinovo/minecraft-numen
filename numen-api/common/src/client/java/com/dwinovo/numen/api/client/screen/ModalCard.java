@@ -1,8 +1,10 @@
 package com.dwinovo.numen.api.client.screen;
 
 import com.dwinovo.numen.api.client.ui.NumenStyle;
+import com.dwinovo.numen.api.client.ui.mc.GuiAlpha;
 import com.dwinovo.numen.api.client.ui.KeyCodes;
 import com.dwinovo.numen.api.client.ui.NumenTheme;
+import com.dwinovo.numen.api.client.ui.mc.GuiAlpha;
 import com.dwinovo.numen.api.client.ui.mc.McDrawSurface;
 import com.dwinovo.numen.api.client.ui.mc.Sprites;
 import com.dwinovo.numen.api.client.ui.widget.Button;
@@ -239,13 +241,13 @@ abstract class ModalCard {
      */
     final void render(McDrawSurface s, NumenTheme.Colors c, int mouseX, int mouseY, long nowMs, float alpha) {
         GuiGraphics g = s.graphics();
-        g.setColor(1f, 1f, 1f, alpha);
+        GuiAlpha.set(alpha);
         if (title != null) {
             bold(g, title, x + DialogBox.PAD_X, y + DialogBox.TITLE_TOP, w - DialogBox.PAD_X * 2, c.textPrimary());
         }
         paint(s, c, mouseX, mouseY, nowMs, alpha);
         ui.render(s, c, mouseX, mouseY, nowMs);
-        g.setColor(1f, 1f, 1f, 1f);
+        GuiAlpha.set(1f);
     }
 
     /** 控件之外卡自己画的东西(脸之类 MC 独有的);在控件下面。 */
@@ -254,7 +256,6 @@ abstract class ModalCard {
     /** 贴一枚图标:{@link Sprites#draw} 贴完会把着色器颜色复位,这里接着把卡的不透明度设回去。 */
     protected static void icon(GuiGraphics g, String sprite, int ix, int iy, int size, int argb, float alpha) {
         Sprites.draw(g, sprite, ix, iy, size, DialogBox.fade(argb, alpha));
-        g.setColor(1f, 1f, 1f, alpha);
     }
 
     /**

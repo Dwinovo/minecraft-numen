@@ -71,7 +71,7 @@ public final class LegacySavedData {
             return Optional.empty();
         }
         try {
-            return Optional.of(NbtIo.readCompressed(file, NbtAccounter.unlimitedHeap()).getCompound(PAYLOAD));
+            return Optional.of(NbtIo.readCompressed(file, NbtAccounter.unlimitedHeap()).getCompoundOrEmpty(PAYLOAD));
         } catch (IOException e) {
             throw new UncheckedIOException("Cannot read the saved data " + file, e);
         }

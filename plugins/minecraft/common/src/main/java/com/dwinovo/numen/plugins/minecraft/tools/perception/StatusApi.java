@@ -90,7 +90,7 @@ public final class StatusApi {
         NumenPlayer self = call.her();
         List<String> structures = new ArrayList<>();
         if (self.level() instanceof ServerLevel sl) {
-            Registry<Structure> reg = sl.registryAccess().registryOrThrow(Registries.STRUCTURE);
+            Registry<Structure> reg = sl.registryAccess().lookupOrThrow(Registries.STRUCTURE);
             for (Structure s : sl.structureManager().getAllStructuresAt(self.blockPosition()).keySet()) {
                 ResourceLocation key = reg.getKey(s);
                 if (key != null) {
@@ -186,7 +186,7 @@ public final class StatusApi {
     public static World world(ServerCall call) {
         Level level = call.her().level();
         Weather weather = level.isThundering() ? Weather.THUNDER : level.isRaining() ? Weather.RAIN : Weather.CLEAR;
-        return new World(level.dimension().location().toString(), level.getLevelData().getGameTime(), level.isDay(),
-                level.isNight(), weather);
+        return new World(level.dimension().location().toString(), level.getLevelData().getGameTime(), level.isBrightOutside(),
+                level.isDarkOutside(), weather);
     }
 }

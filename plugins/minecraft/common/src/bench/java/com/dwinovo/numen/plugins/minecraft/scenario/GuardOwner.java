@@ -60,8 +60,8 @@ public final class GuardOwner implements Scenario {
         owner.setHealth(OWNER_HEALTH);
         for (BlockPos rel : ZOMBIES) {
             BlockPos at = scene.pos(rel);
-            Zombie zombie = EntityType.ZOMBIE.create(scene.level());
-            zombie.moveTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0, 0);
+            Zombie zombie = EntityType.ZOMBIE.create(scene.level(), net.minecraft.world.entity.EntitySpawnReason.STRUCTURE);
+            zombie.snapTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0, 0);
             zombie.setPersistenceRequired();
             scene.level().addFreshEntity(zombie);
             zombies.add(zombie);

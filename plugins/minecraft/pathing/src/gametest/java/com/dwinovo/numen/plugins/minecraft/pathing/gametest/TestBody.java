@@ -1,5 +1,6 @@
 package com.dwinovo.numen.plugins.minecraft.pathing.gametest;
 
+import net.minecraft.network.protocol.game.ServerboundPlayerLoadedPacket;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.UUID;
@@ -13,9 +14,8 @@ import com.dwinovo.numen.api.entity.Physics;
 
 import com.mojang.authlib.GameProfile;
 import io.netty.channel.embedded.EmbeddedChannel;
-import net.minecraft.network.Connection;
 import net.minecraft.network.DisconnectionDetails;
-import net.minecraft.network.PacketSendListener;
+import io.netty.channel.ChannelFutureListener;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.protocol.game.GameProtocols;
 import net.minecraft.network.chat.Component;
@@ -68,8 +68,10 @@ final class TestBody extends ServerPlayer implements Body {
         ServerGamePacketListenerImpl listener = new ServerGamePacketListenerImpl(server, body.wire, body, CommonListenerCookie.createInitial(profile, false));
         // 连接认得这个监听器(原版放玩家进来时也这么设):断开时才会通知它,挂在连接上的东西才跟着收场
         body.wire.setupInboundProtocol(
-                GameProtocols.SERVERBOUND_TEMPLATE.bind(RegistryFriendlyByteBuf.decorator(server.registryAccess())), listener);
-        body.moveTo(x, y, z, 0, 0);
+                GameProtocols.SERVERBOUND_TEMPLATE.bind(RegistryFriendlyByteBuf.decorator(server.registryAccess()), listener), listener);
+        // 没有客户端要加载世界:当场报"加载好了"(1.21.2 起服务端在这之前不收动作包、玩家也不受伤)
+        listener.handleAcceptPlayerLoad(new ServerboundPlayerLoadedPacket());
+        body.snapTo(x, y, z, 0, 0);
         server.getPlayerList().broadcastAll(
                 new ClientboundPlayerInfoUpdatePacket(EnumSet.of(ClientboundPlayerInfoUpdatePacket.Action.ADD_PLAYER), List.of(body)));
         level.addNewPlayer(body);
@@ -93,7 +95,7 @@ final class TestBody extends ServerPlayer implements Body {
             try {
                 java.lang.reflect.Field field = net.minecraft.server.players.PlayerList.class.getDeclaredField(table);
                 field.setAccessible(true);
-                ((java.util.Map<?, ?>) field.get(server.getPlayerList())).remove(getUUID());
+                ((java.util.Map<?, ?>) field.get(level().getServer().getPlayerList())).remove(getUUID());
             } catch (ReflectiveOperationException e) {
                 throw new IllegalStateException("玩家列表里没有 " + table + " 这张表,夹具要跟着改", e);
             }
@@ -131,9 +133,9 @@ final class TestBody extends ServerPlayer implements Body {
     }
 
     @Override
-    public boolean hurt(net.minecraft.world.damagesource.DamageSource source, float amount) {
+    public boolean hurtServer(ServerLevel level, net.minecraft.world.damagesource.DamageSource source, float amount) {
         incoming += amount;
-        return super.hurt(source, amount);
+        return super.hurtServer(level, source, amount);
     }
 
     /** 到此刻为止受到的伤害合计。 */
@@ -148,7 +150,7 @@ final class TestBody extends ServerPlayer implements Body {
     }
 
     /** 没有对端的连接:下行包全丢。 */
-    private static final class Wire extends Connection {
+    private static final class Wire extends net.minecraft.network.Connection {
 
         Wire() {
             super(PacketFlow.SERVERBOUND);
@@ -156,7 +158,7 @@ final class TestBody extends ServerPlayer implements Body {
         }
 
         @Override
-        public void send(Packet<?> packet, PacketSendListener listener, boolean flush) {}
+        public void send(Packet<?> packet, ChannelFutureListener listener, boolean flush) {}
 
         /** 本机回环:生态里常有代码把远端地址直接当成 IP 地址用。 */
         @Override
@@ -194,6 +196,6 @@ final class TestBody extends ServerPlayer implements Body {
         public void setReadOnly() {}
 
         @Override
-        public void runOnceConnected(java.util.function.Consumer<Connection> action) {}
+        public void runOnceConnected(java.util.function.Consumer<net.minecraft.network.Connection> action) {}
     }
 }

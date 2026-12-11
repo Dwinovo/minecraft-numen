@@ -70,7 +70,7 @@ public final class LoomApi {
             + "patterns it offers, and what was put in comes back to you.")
     public static Pending<Stations.Product> weave(ServerCall call, Weave args) {
         ResourceLocation pattern = args.pattern();
-        if (!call.her().registryAccess().registryOrThrow(Registries.BANNER_PATTERN).containsKey(pattern)) {
+        if (!call.her().registryAccess().lookupOrThrow(Registries.BANNER_PATTERN).containsKey(pattern)) {
             throw new ApiError(ErrorKind.BAD_ARGUMENT, "no banner pattern is called " + pattern, null);
         }
         AtomicReference<Stations.Product> made = new AtomicReference<>();

@@ -54,16 +54,16 @@ class BuildBillTest {
     /** 主背包里五块圆石、一块台阶,副手上一整叠圆石:缺四块圆石、一块台阶——副手那叠施工花不到,报价也不数它。 */
     @Test
     void theShortfallCountsOnlyTheMainSlotsNotTheOffhandStack() {
-        Inventory carried = new Inventory(null);
+        Inventory carried = new Inventory(null, new net.minecraft.world.entity.EntityEquipment());
         carried.setItem(0, new ItemStack(Items.COBBLESTONE, 5));
         carried.setItem(1, new ItemStack(Items.STONE_BRICK_SLAB, 1));
-        carried.offhand.set(0, new ItemStack(Items.COBBLESTONE, 64));
+        carried.setItem(Inventory.SLOT_OFFHAND, new ItemStack(Items.COBBLESTONE, 64));
         assertEquals(Optional.of(Map.of("cobblestone", 4, "stone_brick_slab", 1)),
                 BuildOps.shortOf(false, carried, nineCobbleAndADoubleSlab()));
     }
 
     @Test
     void buildingThatCostsNothingHasNoShortfall() {
-        assertEquals(Optional.empty(), BuildOps.shortOf(true, new Inventory(null), nineCobbleAndADoubleSlab()));
+        assertEquals(Optional.empty(), BuildOps.shortOf(true, new Inventory(null, new net.minecraft.world.entity.EntityEquipment()), nineCobbleAndADoubleSlab()));
     }
 }

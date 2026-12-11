@@ -84,14 +84,15 @@ public final class Vanilla {
     @SuppressWarnings("unchecked")
     private static <T> void bindTags(Registry<T> registry, ResourceManager data) {
         TagLoader<Holder<T>> loader = new TagLoader<>(
-                id -> registry.getHolder(ResourceKey.create(registry.key(), id)),
+                (TagLoader.ElementLookup<Holder<T>>) TagLoader.ElementLookup.fromFrozenRegistry(registry),
                 Registries.tagsDirPath(registry.key()));
-        Map<ResourceLocation, Collection<Holder<T>>> loaded = loader.loadAndBuild(data);
+        Map<ResourceLocation, List<Holder<T>>> loaded = loader.build(loader.load(data));
         if (loaded.isEmpty()) {
             throw new IllegalStateException("no tags were read from the vanilla data pack for " + registry.key());
         }
         Map<TagKey<T>, List<Holder<T>>> tags = new HashMap<>();
         loaded.forEach((id, members) -> tags.put(TagKey.create(registry.key(), id), List.copyOf(members)));
-        ((MappedRegistry<T>) registry).bindTags(tags);
+        // 冻结后的注册表拒绝直写标签;原版数据包加载对冻结注册表走 prepareTagReload → apply,同一条路
+        ((MappedRegistry<T>) registry).prepareTagReload(new TagLoader.LoadResult<>(registry.key(), tags)).apply();
     }
 }

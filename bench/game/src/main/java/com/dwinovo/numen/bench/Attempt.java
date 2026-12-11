@@ -185,7 +185,7 @@ final class Attempt {
         // 没报到的会当成"没装客户端"发聊天按钮,而这里没有人点得了——那一条就只能等到 120 秒超时按拒绝收尾
         Replies.hello(owner, Presence.PROTOCOL);
         Vec3 ownerAt = standOn(scenario.ownerAt());
-        owner.teleportTo(level, ownerAt.x, ownerAt.y, ownerAt.z, 0, 0);
+        owner.teleportTo(level, ownerAt.x, ownerAt.y, ownerAt.z, java.util.Set.of(), 0, 0, false);
         her = CompanionFactory.spawn(server, UUID.randomUUID(), HER_NAME, owner.getUUID(), level, standOn(scenario.start()));
         scene = new Scene(level, origin, her, owner);
         // 札记、会话日志、她的 Lua 模块与技能落在这次自己的临时目录里,收场整个删掉:每次都从白纸开始,模块与技能只用内置原版

@@ -135,8 +135,8 @@ public final class NumenNetwork {
             return;
         }
         Route<BiConsumer<CustomPacketPayload, ServerPlayer>> route = route(TO_SERVER, whole);
-        if (route.execution() == Execution.MAIN && !from.server.isSameThread()) {
-            from.server.execute(() -> route.handler().accept(whole, from));
+        if (route.execution() == Execution.MAIN && !from.level().getServer().isSameThread()) {
+            from.level().getServer().execute(() -> route.handler().accept(whole, from));
         } else {
             route.handler().accept(whole, from);
         }

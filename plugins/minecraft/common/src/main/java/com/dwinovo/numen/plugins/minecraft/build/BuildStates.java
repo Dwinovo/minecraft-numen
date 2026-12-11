@@ -57,7 +57,7 @@ public final class BuildStates {
                                                                                             boolean allowNbt) {
         try {
             return net.minecraft.commands.arguments.blocks.BlockStateParser.parseForBlock(
-                    net.minecraft.core.registries.BuiltInRegistries.BLOCK.asLookup(), written.trim(), allowNbt);
+                    net.minecraft.core.registries.BuiltInRegistries.BLOCK, written.trim(), allowNbt);
         } catch (com.mojang.brigadier.exceptions.CommandSyntaxException bad) {
             // 原版解析器的话已经足够具体("Unknown block type"、"does not have property"),原样转述,不再翻译一遍
             throw new IllegalArgumentException(written.trim() + " — " + bad.getMessage());

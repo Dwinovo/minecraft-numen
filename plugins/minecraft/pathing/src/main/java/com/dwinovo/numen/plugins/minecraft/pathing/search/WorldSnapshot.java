@@ -89,9 +89,9 @@ public final class WorldSnapshot implements SearchView {
         this.chunks = new PalettedContainer[side * side][];
         this.layers = new BlockState[side * side][][];
         this.flagLayers = new byte[side * side][][];
-        this.minBuildHeight = heights.getMinBuildHeight();
+        this.minBuildHeight = heights.getMinY();
         this.height = heights.getHeight();
-        this.minSection = heights.getMinSection();
+        this.minSection = heights.getMinSectionY();
         this.border = copy(border);
         this.ultraWarm = ultraWarm;
         for (int i = 0; i < side; i++) {
@@ -359,7 +359,7 @@ public final class WorldSnapshot implements SearchView {
     }
 
     @Override
-    public int getMinBuildHeight() {
+    public int getMinY() {
         return minBuildHeight;
     }
 

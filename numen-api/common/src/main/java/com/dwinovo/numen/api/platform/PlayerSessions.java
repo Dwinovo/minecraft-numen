@@ -70,7 +70,7 @@ public final class PlayerSessions {
      * 登入和频道登记各调一次;一次会话里只开一次场(重复调用无害)。
      */
     public static void channelReady(ServerPlayer player) {
-        if (player instanceof NumenPlayer || !player.server.getPlayerList().getPlayers().contains(player)
+        if (player instanceof NumenPlayer || !player.level().getServer().getPlayerList().getPlayers().contains(player)
                 || !Services.network().canSend(player, ServerHelloPayload.TYPE)
                 || !ANNOUNCED.add(player.getUUID())) {
             return;

@@ -1005,14 +1005,14 @@ public final class NumenScreen extends Screen {
         int bodyTop = top + HEADER_H, bodyBottom = top + panelH - 3;
         int inset = 3;
         com.dwinovo.numen.api.client.ui.mc.Scissors.enable(g, left + inset, bodyTop, left + panelW - inset, bodyBottom);
-        g.pose().pushPose();
+        g.pose().pushMatrix();
         g.pose().translate(dx, 0, Z_LAYER);   // 盖着的页在对话之上,见 Z_LAYER
         UiTheme t = UiTheme.current();
         g.fill(left + 3, bodyTop, left + panelW - 3, bodyBottom, palette().solid());   // 盖着的页是面板的不透明底色,盖住下面的对话
         if (profileOf != null) {
             renderProfile(g, mouseX - dx, mouseY);
         }
-        g.pose().popPose();
+        g.pose().popMatrix();
         g.disableScissor();
     }
 
@@ -1554,13 +1554,13 @@ public final class NumenScreen extends Screen {
         int vx = (int) Math.floor(virtual(mouseX)), vy = (int) Math.floor(virtual(mouseY));
         space.enter(g);   // 面板自己的缩放:之后画的一切都是虚拟单位
         panelLayer.begin(g);
-        g.pose().pushPose();   // renderInner 为分层把深度一路往前推,画完把干净的位姿还给后画的(通知卡、别的模组)
+        g.pose().pushMatrix();   // renderInner 为分层把深度一路往前推,画完把干净的位姿还给后画的(通知卡、别的模组)
         boolean drawn = false;
         try {
             drawn = com.dwinovo.numen.api.client.ui.SafeUi.run("panel-render",
                     () -> renderInner(g, vx, vy, partial));
         } finally {
-            g.pose().popPose();
+            g.pose().popMatrix();
             // 面板开合不带过渡(原型的 #panel 一开就在、一关就没),这里乘的只是面板自己那一档不透明度
             if (drawn) {
                 panelLayer.end(g, railX, top, panelW, panelH, PageKit.PANEL_R, PageKit.panelOpacity(palette()));
@@ -1650,11 +1650,11 @@ public final class NumenScreen extends Screen {
             // 召唤页整页从右边推进来,裁在面板里
             int dx = Math.round((1f - summonShown) * panelW);
             com.dwinovo.numen.api.client.ui.mc.Scissors.enable(g, left, top, left + panelW, top + panelH);
-            g.pose().pushPose();
+            g.pose().pushMatrix();
             g.pose().translate(dx, 0, Z_LAYER);
             boolean live = setupLive() && !modalOpen() && !overlayOpen();
             summon.render(g, left, top, panelW, panelH, live ? mouseX - dx : -10000, mouseY, frameNow);
-            g.pose().popPose();
+            g.pose().popMatrix();
             g.disableScissor();
             String said = live ? summon.tipAt(mouseX - dx, mouseY) : null;
             if (said != null) tip(java.util.List.of(Component.literal(said)), mouseX, mouseY);

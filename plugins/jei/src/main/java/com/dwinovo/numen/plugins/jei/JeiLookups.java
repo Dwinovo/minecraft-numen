@@ -15,7 +15,7 @@ import mezz.jei.api.ingredients.ITypedIngredient;
 import mezz.jei.api.recipe.IFocus;
 import mezz.jei.api.recipe.IRecipeManager;
 import mezz.jei.api.recipe.RecipeIngredientRole;
-import mezz.jei.api.recipe.RecipeType;
+import mezz.jei.api.recipe.types.IRecipeType;
 import mezz.jei.api.recipe.category.IRecipeCategory;
 import mezz.jei.api.runtime.IJeiRuntime;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -117,7 +117,7 @@ final class JeiLookups {
     /** 一个类别里对得上焦点的每条配方。每条自成一格:一条读不出的配方只丢它自己。 */
     private static <T> void collect(IJeiRuntime runtime, IRecipeCategory<T> category, IFocus<?> focus, Collected into) {
         IRecipeManager manager = runtime.getRecipeManager();
-        RecipeType<T> type = category.getRecipeType();
+        IRecipeType<T> type = category.getRecipeType();
         IJeiHelpers helpers = runtime.getJeiHelpers();
         List<String> catalysts = manager.createRecipeCatalystLookup(type).get()
                 .map(catalyst -> describe(helpers, catalyst, true).text()).distinct().toList();

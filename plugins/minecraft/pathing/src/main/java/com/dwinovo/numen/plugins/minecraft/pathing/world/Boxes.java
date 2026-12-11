@@ -140,10 +140,10 @@ final class Boxes {
     }
 
     /**
-     * 设想中脚在 {@code feetY} 的身体:没蹲着,手里没拿东西、不能站在流体上,与原版给玩家的碰撞上下文同一套判"在上面"
+     * 设想中脚在 {@code feetY} 的身体:没蹲着,手里没拿东西、不能站在流体上、问的是走动而不是放方块,与原版给玩家的碰撞上下文同一套判"在上面"
      * 的算法。没有实体可给,细雪因此按"不是穿皮靴的实体"回答——身体陷进去。
      */
     private static CollisionContext bodyAt(double feetY) {
-        return new EntityCollisionContext(false, feetY, ItemStack.EMPTY, fluid -> false, null) {};
+        return new EntityCollisionContext(false, false, feetY, ItemStack.EMPTY, fluid -> false, null) {};
     }
 }

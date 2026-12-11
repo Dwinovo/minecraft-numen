@@ -48,7 +48,7 @@ public final class DigTime {
                     body.getAttributeValue(Attributes.BLOCK_BREAK_SPEED),
                     body.getAttributeValue(Attributes.SUBMERGED_MINING_SPEED),
                     MobEffectUtil.hasDigSpeed(body) ? MobEffectUtil.getDigSpeedAmplification(body) : -1,
-                    body.hasEffect(MobEffects.DIG_SLOWDOWN) ? body.getEffect(MobEffects.DIG_SLOWDOWN).getAmplifier() : -1);
+                    body.hasEffect(MobEffects.MINING_FATIGUE) ? body.getEffect(MobEffects.MINING_FATIGUE).getAmplifier() : -1);
         }
 
         /** 挖掘效率属性去掉手上那件自己的修饰符之后的值。 */

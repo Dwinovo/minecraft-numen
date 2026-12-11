@@ -7,7 +7,8 @@ import com.dwinovo.numen.api.sdk.EntityLabel;
 import com.mojang.authlib.GameProfile;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.UUIDUtil;
-import net.minecraft.nbt.CompoundTag;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ClientInformation;
 import net.minecraft.server.level.ServerLevel;
@@ -49,6 +50,24 @@ public final class NumenPlayer extends ServerPlayer {
 
     /** Owner's player UUID. Null only transiently before the first assignment. */
     private UUID ownerUuid;
+
+    /**
+     * 召唤方指定的落点,仅在 {@code placeNewPlayer} 的加入流程内有值。{@code PlayerList.placeNewPlayer} 会阻塞等
+     * {@code player.chunkPosition()} 的区块连实体一起就绪;没有存档的新召唤在等待前被原版先挪去世界出生点,
+     * 等的因此是出生点区块——测试服与繁忙的刻里区块任务因超预算不被轮询,这一等就是永远。等待前把身体先站到真实落点
+     * (主人或用例已加载的区块),等待条件立即满足(见 {@code MixinPlayerListCompanionSpawn};Carpet 假玩家的
+     * fixStartingPosition 同一做法)。用后即清,不进存档。
+     */
+    private net.minecraft.world.phys.Vec3 intendedSpawnPos;
+
+    /** 加入流程外恒为 null。 */
+    public net.minecraft.world.phys.Vec3 intendedSpawnPos() {
+        return intendedSpawnPos;
+    }
+
+    public void setIntendedSpawnPos(net.minecraft.world.phys.Vec3 pos) {
+        this.intendedSpawnPos = pos;
+    }
 
     /** 她没有客户端,服务端等的那几个回执由它代答。见 {@link FakeClient}。原版重生换了身体对象时,旧身体的这一份转交给新身体({@link #restoreFrom})。 */
     private FakeClient fakeClient = new FakeClient(this);
@@ -436,7 +455,7 @@ public final class NumenPlayer extends ServerPlayer {
         if (!super.startRiding(vehicle, force)) {
             return false;
         }
-        if (vehicle instanceof net.minecraft.world.entity.vehicle.Boat) {
+        if (vehicle instanceof net.minecraft.world.entity.vehicle.AbstractBoat) {
             yRotO = vehicle.getYRot();
             setYRot(vehicle.getYRot());
             setYHeadRot(vehicle.getYRot());
@@ -445,15 +464,15 @@ public final class NumenPlayer extends ServerPlayer {
     }
 
     /**
-     * 载具的服务端权威开关。原版把"谁驱动这个载具"交给控制乘客的客户端:{@code Entity.isControlledByLocalInstance}
-     * 对玩家骑手看的就是 {@code isLocalPlayer()},不是本机驱动时,船的 {@code tick} 每刻把速度清零、等一个客户端移动包,
-     * 骑乘生物(马)的 {@code travelRidden} 同理——而她没有客户端,那个包永远不来,载具就冻死在原地。
-     * 她的身体就在服务端、由服务端驱动,所以对原版声明自己是本机玩家,载具的浮力、摩擦、移动整条物理链在服务端照常跑
-     * (原版 GameTest 的模拟玩家同此做法)。服务端只有这一处读它,各平台一致,不需要任何注入。
+     * 载具的服务端权威开关。原版把"谁驱动这个载具"交给控制乘客的客户端:服务端问 {@code Entity.isLocalInstanceAuthoritative},
+     * 在服务端就是这一问取反,玩家一律答"客户端说了算"。不是本机驱动时,船的 {@code tick} 每刻把速度清零、等一个客户端移动包,
+     * 骑乘生物(马)的 {@code travelRidden} 同理,她自己的移动结算(落地、摔伤)也一样——而她没有客户端,那个包永远不来,
+     * 载具就冻死在原地。她的身体就在服务端、由服务端驱动,所以答否,载具的浮力、摩擦、移动整条物理链在服务端照常跑
+     * (原版 GameTest 的模拟玩家同此做法)。各平台一致,不需要任何注入。
      */
     @Override
-    public boolean isLocalPlayer() {
-        return true;
+    public boolean isClientAuthoritative() {
+        return false;
     }
 
     /**
@@ -461,7 +480,7 @@ public final class NumenPlayer extends ServerPlayer {
      * 判据见 {@link com.dwinovo.numen.api.config.Authority#commandLevel}。
      */
     @Override
-    protected int getPermissionLevel() {
+    public int getPermissionLevel() {
         return com.dwinovo.numen.api.config.Authority.commandLevel(this);
     }
 
@@ -471,10 +490,13 @@ public final class NumenPlayer extends ServerPlayer {
      * <p>发在这里而不是 tick 里扫 {@code hurtTime}:扫的话拿不到来源和伤害量
      * (下一次伤害会盖掉 {@code getLastDamageSource}),而监听者要靠这两样分情况。
      * 返回 false 表示这次伤害被挡下/免疫了,那不是"受伤",不发。
+     *
+     * <p>1.21.2 起带结算结果的是服务端那一半 {@code hurtServer}({@code hurt} 成了不可覆写的分派入口)。
      */
     @Override
-    public boolean hurt(net.minecraft.world.damagesource.DamageSource source, float amount) {
-        boolean took = super.hurt(source, amount);
+    public boolean hurtServer(net.minecraft.server.level.ServerLevel level,
+                              net.minecraft.world.damagesource.DamageSource source, float amount) {
+        boolean took = super.hurtServer(level, source, amount);
         // 原版 Player.attack 在 hurt 返回之后,看到目标是玩家且 hurtMarked 立着,就发一个速度包、把服务端速度放回挨打前,
         // 等目标的客户端自己动。她没有客户端,清掉标记原版就不走那一支,击退留在她身上,和怪物挨打一样;见 ADR body 0013。
         if (hurtMarked) {
@@ -629,16 +651,16 @@ public final class NumenPlayer extends ServerPlayer {
     }
 
     @Override
-    public void addAdditionalSaveData(CompoundTag output) {
+    protected void addAdditionalSaveData(ValueOutput output) {
         super.addAdditionalSaveData(output);
         if (ownerUuid != null) {
-            output.putUUID(NBT_KEY_OWNER, ownerUuid);   // 1.21.4: no CompoundTag.store(Codec)
+            output.store(NBT_KEY_OWNER, UUIDUtil.CODEC, ownerUuid);   // codec 化的 NBT 读写(1.21.6+ 走 ValueOutput)
         }
     }
 
     @Override
-    public void readAdditionalSaveData(CompoundTag input) {
+    protected void readAdditionalSaveData(ValueInput input) {
         super.readAdditionalSaveData(input);
-        if (input.hasUUID(NBT_KEY_OWNER)) this.ownerUuid = input.getUUID(NBT_KEY_OWNER);
+        input.read(NBT_KEY_OWNER, UUIDUtil.CODEC).ifPresent(uuid -> this.ownerUuid = uuid);
     }
 }

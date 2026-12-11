@@ -39,10 +39,10 @@ public final class VanillaOwners {
      * 找不到这个主人(离线的玩家、没加载的区块)按人算——不知道是谁的就当是人的。
      */
     static UUID tamer(Entity entity) {
-        if (!(entity instanceof OwnableEntity tamed) || tamed.getOwnerUUID() == null) {
+        if (!(entity instanceof OwnableEntity tamed) || tamed.getOwnerReference() == null) {
             return null;
         }
-        UUID recorded = tamed.getOwnerUUID();
+        UUID recorded = tamed.getOwnerReference().getUUID();
         boolean heldByMob = entity.level() instanceof ServerLevel level
                 && level.getEntity(recorded) instanceof Entity holder && !(holder instanceof Player);
         return heldByMob ? null : recorded;

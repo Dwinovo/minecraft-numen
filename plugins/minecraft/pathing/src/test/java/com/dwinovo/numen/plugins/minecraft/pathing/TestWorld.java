@@ -108,7 +108,7 @@ public final class TestWorld implements SearchView {
             }
         });
         if (wanted.test(ground)) {
-            for (int y = Math.max(getMinBuildHeight(), fromY); y <= groundTop && y < toY; y++) {
+            for (int y = Math.max(getMinY(), fromY); y <= groundTop && y < toY; y++) {
                 visitor.accept(ground, y);
             }
         }
@@ -164,7 +164,7 @@ public final class TestWorld implements SearchView {
     }
 
     @Override
-    public int getMinBuildHeight() {
+    public int getMinY() {
         return -64;
     }
 }

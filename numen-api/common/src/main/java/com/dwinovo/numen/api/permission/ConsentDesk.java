@@ -182,7 +182,7 @@ public final class ConsentDesk {
 
     /** 主人进游戏了:他不在时挂着的征询那时没有地方显示给他,现在补推。 */
     public static void resendTo(ServerPlayer owner) {
-        for (ServerPlayer player : owner.server.getPlayerList().getPlayers()) {
+        for (ServerPlayer player : owner.level().getServer().getPlayerList().getPlayers()) {
             if (player instanceof NumenPlayer companion && companion.isOwnedByPlayer(owner.getUUID())) {
                 of(companion).resend(owner);
             }

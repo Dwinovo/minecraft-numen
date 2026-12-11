@@ -66,9 +66,9 @@ public final class RecipeBook {
 
     static boolean takes(Recipe<?> recipe, ItemStack stack) {
         if (recipe instanceof SmithingRecipe sm) {
-            return sm.isTemplateIngredient(stack) || sm.isBaseIngredient(stack) || sm.isAdditionIngredient(stack);
+            return sm.templateIngredient().map(i -> i.test(stack)).orElse(false) || sm.baseIngredient().test(stack) || sm.additionIngredient().map(i -> i.test(stack)).orElse(false);
         }
-        for (Ingredient ing : recipe.getIngredients()) {
+        for (Ingredient ing : recipe.placementInfo().ingredients()) {
             if (ing.test(stack)) {
                 return true;
             }
@@ -77,8 +77,8 @@ public final class RecipeBook {
     }
 
     private static RecipePage collect(NumenPlayer self, BiPredicate<Recipe<?>, ItemStack> wanted) {
-        ServerLevel level = self.serverLevel();
-        return collect(level.getRecipeManager().getRecipes(), level.registryAccess(), wanted,
+        ServerLevel level = self.level();
+        return collect(level.recipeAccess().getRecipes(), level.registryAccess(), wanted,
                 (holder, recipe, result) -> CraftOps.recipe(holder, recipe, result, self));
     }
 
@@ -96,28 +96,28 @@ public final class RecipeBook {
             // 每条配方自成一格:整合包里一条坏配方(产出为 null、输入表为 null)只丢它自己,绝不让它杀掉整个查询。见 RecipeProbe。
             try {
                 Recipe<?> r = holder.value();
-                ItemStack result = RecipeProbe.resultOf(r, registries);
+                ItemStack result = RecipeProbe.displayedResult(r, registries);
                 // 合成里产出依赖输入的配方(烟花、镶零件的装备)静态描述答不了;锻造配方在原版里一律标 special,不是这个意思
                 if ((isCrafting(r) && r.isSpecial()) || result.isEmpty()
                         || !RecipeProbe.usableIngredients(r) || !wanted.test(r, result)) {
                     continue;
                 }
                 if (r instanceof CraftingRecipe cr && isCrafting(r)) {
-                    // 1.21.1 没有 PlacementInfo,空输入表的老启发式保留
-                    if (cr.getIngredients().stream().allMatch(Ingredient::isEmpty)) {
+                    // 不可摆放、输入清单为空的(产出依赖输入的特殊配方)静态描述答不了
+                    if (cr.placementInfo().isImpossibleToPlace() || cr.placementInfo().ingredients().isEmpty()) {
                         continue;
                     }
                     described.add(crafting.of(holder, cr, result));
                 } else if (r instanceof AbstractCookingRecipe cook) {
-                    described.add(row(holder, r, result, List.of(describeIngredient(cook.getIngredients().get(0))),
-                            Optional.of(cook.getCookingTime())));
+                    described.add(row(holder, r, result, List.of(describeIngredient(cook.input())),
+                            Optional.of(cook.cookingTime())));
                 } else if (r instanceof StonecutterRecipe sc) {
-                    described.add(row(holder, r, result, List.of(describeIngredient(sc.getIngredients().get(0))),
+                    described.add(row(holder, r, result, List.of(describeIngredient(sc.input())),
                             Optional.empty()));
                 } else if (r instanceof SmithingRecipe) {
                     described.add(row(holder, r, result, List.of(), Optional.empty()));
                 } else {
-                    skeletons.add(row(holder, r, result, r.getIngredients().stream().filter(i -> !i.isEmpty())
+                    skeletons.add(row(holder, r, result, r.placementInfo().ingredients().stream()
                             .map(RecipeBook::describeIngredient).toList(), Optional.empty()));
                 }
             } catch (RuntimeException broken) {
@@ -134,7 +134,7 @@ public final class RecipeBook {
     /** 不在合成格里做的一条配方(合成配方的那一行由 {@link CraftOps#recipe} 出)。 */
     private static com.dwinovo.numen.api.knowledge.Recipe row(RecipeHolder<?> holder, Recipe<?> recipe, ItemStack result,
                                                           List<String> ingredients, Optional<Integer> ticks) {
-        return new com.dwinovo.numen.api.knowledge.Recipe(Optional.of(holder.id().toString()), categoryOf(recipe),
+        return new com.dwinovo.numen.api.knowledge.Recipe(Optional.of(holder.id().location().toString()), categoryOf(recipe),
                 Optional.empty(), BuiltInRegistries.ITEM.getKey(result.getItem()).toString(), result.getCount(),
                 List.of(), ingredients, List.of(), Optional.empty(), Optional.empty(), ticks);
     }
@@ -144,8 +144,8 @@ public final class RecipeBook {
      * 种只列前几种、记下还有几种)——免得一类料把模型引到某一种具体的东西上。合成缺料时说缺什么用的是同一套叫法。
      */
     static String describeIngredient(Ingredient ing) {
-        List<String> paths = java.util.Arrays.stream(ing.getItems())   // 1.21.1: getItems() -> ItemStack[]
-                .map(s -> BuiltInRegistries.ITEM.getKey(s.getItem()).getPath())
+        List<String> paths = ing.items()   // 1.21.2+: Stream<Holder<Item>>
+                .map(h -> BuiltInRegistries.ITEM.getKey(h.value()).getPath())
                 .distinct()
                 .toList();
         if (paths.isEmpty()) {

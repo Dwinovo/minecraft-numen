@@ -2,12 +2,14 @@ package com.dwinovo.numen.api.client.scene;
 
 import com.dwinovo.numen.api.Constants;
 import com.dwinovo.numen.api.client.platform.ClientServices;
+import com.dwinovo.numen.api.client.render.OutputTarget;
 import com.dwinovo.numen.api.platform.services.IBlockMeshing;
 import com.dwinovo.numen.api.scene.Scene;
 import com.dwinovo.numen.api.scene.SceneCamera;
 import com.dwinovo.numen.api.scene.ScenePainter;
 import com.dwinovo.numen.api.scene.SceneRequest;
 import com.dwinovo.numen.api.scene.Shot;
+import com.mojang.blaze3d.ProjectionType;
 import com.mojang.blaze3d.pipeline.TextureTarget;
 import com.mojang.blaze3d.platform.Lighting;
 import com.mojang.blaze3d.platform.NativeImage;
@@ -24,7 +26,7 @@ import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
 import net.minecraft.client.multiplayer.ClientPacketListener;
-import net.minecraft.client.renderer.FogRenderer;
+import net.minecraft.client.renderer.FogParameters;
 import net.minecraft.client.renderer.ItemBlockRenderTypes;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
@@ -35,6 +37,7 @@ import net.minecraft.client.renderer.blockentity.BlockEntityRenderDispatcher;
 import net.minecraft.client.renderer.entity.EntityRenderDispatcher;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.util.ARGB;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.block.RenderShape;
@@ -59,6 +62,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.function.Function;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.atomic.AtomicReference;
 
 /**
  * 照一份场景在主人的客户端画一张图(body 0015、0016):方块与流体用方块渲染器逐格出网格,方块实体与实体各用自己的渲染器,
@@ -277,7 +281,7 @@ public final class ClientScenePainter implements ScenePainter {
 
     /**
      * 画到一张新的画布上并读回。画不透明的方块层,再画方块实体与实体(各用自己的渲染器,画进游戏自己的缓冲,亮度全满,一个一个画,
-     * 抛异常的跳过并记下),当场把游戏的缓冲收掉,最后画半透明层,标上代号,读回像素。动过的全局状态(投影、模型视图栈、渲染目标、
+     * 抛异常的跳过并记下),当场把游戏的缓冲收掉,最后画半透明层,标上代号,读回像素。动过的全局状态(投影、模型视图栈、输出画布、
      * 两个渲染分发器、{@code hideGui})都在 {@code finally} 里还原成主画面的;画布与自己的缓冲都放掉。
      */
     private static Drawn draw(Minecraft game, Prepared prepared, Meshed meshed) {
@@ -298,26 +302,25 @@ public final class ClientScenePainter implements ScenePainter {
         EntityRenderDispatcher entityDispatcher = game.getEntityRenderDispatcher();
         MultiBufferSource.BufferSource buffers = game.renderBuffers().bufferSource();
 
-        TextureTarget target = new TextureTarget(view.width(), view.height(), true, Minecraft.ON_OSX);
+        TextureTarget target = new TextureTarget("numen_look", view.width(), view.height(), true);
         float[] background = hasOpenSky(prepared.scene().dimensionType().value()) ? SKY_BACKGROUND : DARK_BACKGROUND;
-        target.setClearColor(background[0], background[1], background[2], 1f);
-        target.clear(Minecraft.ON_OSX);
-        target.bindWrite(true);
+        RenderSystem.getDevice().createCommandEncoder().clearColorAndDepthTextures(target.getColorTexture(),
+                ARGB.colorFromFloat(1f, background[0], background[1], background[2]), target.getDepthTexture(), 1.0);
+        OutputTarget.set(target);
         RenderSystem.backupProjectionMatrix();
         Matrix4f projection = projection(view);
-        RenderSystem.setProjectionMatrix(projection, VertexSorting.DISTANCE_TO_ORIGIN);
+        RenderSystem.setProjectionMatrix(projection, projectionType(view));
         Matrix4fStack modelView = RenderSystem.getModelViewStack();
         modelView.pushMatrix();
         modelView.identity();
         Matrix4f rotation = new Matrix4f().rotation(camera.rotation().conjugate(new Quaternionf()));
         modelView.mul(rotation);
-        RenderSystem.applyModelViewMatrix();
         if (level.constantAmbientLight()) {
             Lighting.setupNetherLevel();
         } else {
             Lighting.setupLevel();
         }
-        FogRenderer.setupNoFog();
+        RenderSystem.setShaderFog(FogParameters.NO_FOG);
         boolean hideGui = game.options.hideGui;
         List<String> entitiesNotDrawn = new ArrayList<>(prepared.entities().failed());
         List<String> blockEntitiesNotDrawn = new ArrayList<>(prepared.blockEntitiesNotRebuilt());
@@ -343,7 +346,12 @@ public final class ClientScenePainter implements ScenePainter {
             meshed.draw(RenderType.translucent());
             meshed.draw(RenderType.tripwire());
             SceneLabels.Marks marks = SceneLabels.mark(game, projection, rotation, view, level, drawn);
-            NativeImage image = Screenshot.takeScreenshot(target);
+            AtomicReference<NativeImage> read = new AtomicReference<>();
+            Screenshot.takeScreenshot(target, read::set);
+            NativeImage image = read.get();
+            if (image == null) {
+                throw new IllegalStateException("the picture could not be read back from the canvas");
+            }
             return new Drawn(image, marks, entitiesNotDrawn, blockEntitiesNotDrawn, meshed.took(),
                     System.nanoTime() - start);
         } finally {
@@ -351,10 +359,9 @@ public final class ClientScenePainter implements ScenePainter {
             entityDispatcher.prepare(game.level, game.gameRenderer.getMainCamera(), game.crosshairPickEntity);
             blockEntityDispatcher.prepare(game.level, game.gameRenderer.getMainCamera(), game.hitResult);
             modelView.popMatrix();
-            RenderSystem.applyModelViewMatrix();
             RenderSystem.restoreProjectionMatrix();
+            OutputTarget.set(null);
             target.destroyBuffers();
-            game.getMainRenderTarget().bindWrite(true);
         }
     }
 
@@ -373,6 +380,13 @@ public final class ClientScenePainter implements ScenePainter {
                 float halfHeight = halfWidth / aspect;
                 yield new Matrix4f().setOrtho(-halfWidth, halfWidth, -halfHeight, halfHeight, NEAR_PLANE, FAR_PLANE);
             }
+        };
+    }
+
+    private static ProjectionType projectionType(SceneCamera view) {
+        return switch (view.projection()) {
+            case SceneCamera.Projection.Perspective perspective -> ProjectionType.PERSPECTIVE;
+            case SceneCamera.Projection.Orthographic orthographic -> ProjectionType.ORTHOGRAPHIC;
         };
     }
 
@@ -420,7 +434,7 @@ public final class ClientScenePainter implements ScenePainter {
                 Entity entity = one.entity();
                 try {
                     dispatcher.render(entity, entity.getX() - position.x, entity.getY() - position.y, entity.getZ() - position.z,
-                            entity.getYRot(), 1f, pose, buffers, LightTexture.FULL_BRIGHT);
+                            1f, pose, buffers, LightTexture.FULL_BRIGHT);
                     drawn.add(one);
                 } catch (Throwable broken) {
                     String kind = BuiltInRegistries.ENTITY_TYPE.getKey(entity.getType()).toString();
@@ -452,7 +466,7 @@ public final class ClientScenePainter implements ScenePainter {
                 drawn.marks().labelled(), drawn.marks().unlabelled(), drawn.marks().hidden(), drawn.entitiesNotDrawn(), drawn.blockEntitiesNotDrawn(), scene.omitted(), scene.partlyUnloaded());
     }
 
-    /** 读回的 RGBA 像素转成 RGB,用 LWJGL 自带的 STB 编成 JPEG。 */
+    /** 读回的 ARGB 像素转成 RGB,用 LWJGL 自带的 STB 编成 JPEG。 */
     private static byte[] jpeg(NativeImage image) {
         int width = image.getWidth();
         int height = image.getHeight();
@@ -466,8 +480,8 @@ public final class ClientScenePainter implements ScenePainter {
         try {
             for (int y = 0; y < height; y++) {
                 for (int x = 0; x < width; x++) {
-                    int abgr = image.getPixelRGBA(x, y);
-                    rgb.put((byte) abgr).put((byte) (abgr >> 8)).put((byte) (abgr >> 16));
+                    int argb = image.getPixel(x, y);
+                    rgb.put((byte) (argb >> 16)).put((byte) (argb >> 8)).put((byte) argb);
                 }
             }
             rgb.flip();

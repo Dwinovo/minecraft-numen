@@ -6,6 +6,8 @@ import com.dwinovo.numen.plugins.minecraft.PlayerInv;
 import com.dwinovo.numen.api.entity.NumenPlayer;
 import com.dwinovo.numen.api.sdk.Doc;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.Container;
@@ -22,7 +24,6 @@ import com.dwinovo.numen.api.knowledge.Recipe;
 import net.minecraft.world.item.crafting.CraftingRecipe;
 import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraft.world.item.crafting.RecipeHolder;
-import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.item.crafting.ShapedRecipe;
 
 import com.dwinovo.numen.plugins.minecraft.platform.NumenServices;
@@ -161,7 +162,7 @@ public final class CraftOps {
 
     /** {@code id} 那条合成配方;没有、或它不是在合成格里做的,当场失败。 */
     private static RecipeHolder<CraftingRecipe> named(ResourceLocation id, ServerLevel level) {
-        RecipeHolder<?> found = level.getRecipeManager().byKey(id).orElse(null);
+        RecipeHolder<?> found = level.recipeAccess().byKey(ResourceKey.create(Registries.RECIPE, id)).orElse(null);
         if (found != null && !RecipeBook.isCrafting(found.value())) {
             throw new ApiError(ErrorKind.FAILED, "recipe " + id + " is not made in a crafting grid: its category is "
                     + RecipeBook.categoryOf(found.value()),
@@ -187,12 +188,15 @@ public final class CraftOps {
 
     /** {@code minecraft.inv.craftable}:她背着的料现在合得出的每一条合成配方。 */
     public static List<Recipe> craftable(NumenPlayer self) {
-        ServerLevel level = self.serverLevel();
+        ServerLevel level = self.level();
         Map<Item, Integer> pool = poolOf(self.inventoryMenu, self);
         List<Recipe> recipes = new ArrayList<>();
-        for (RecipeHolder<CraftingRecipe> holder : level.getRecipeManager().getAllRecipesFor(RecipeType.CRAFTING)) {
+        // 服务端没有按类型取配方表的公开口:全量遍历再筛合成配方
+        for (RecipeHolder<?> holder : level.recipeAccess().getRecipes()) {
             try {
-                CraftingRecipe recipe = holder.value();
+                if (!(holder.value() instanceof CraftingRecipe recipe)) {
+                    continue;
+                }
                 ItemStack result = RecipeProbe.resultOf(recipe, level.registryAccess());
                 if (recipe.isSpecial() || result.isEmpty() || !RecipeProbe.usableIngredients(recipe)
                         || ingredientsOf(recipe).isEmpty() || gridOf(recipe) == 0
@@ -216,7 +220,7 @@ public final class CraftOps {
     static Recipe recipe(RecipeHolder<?> holder, CraftingRecipe recipe, ItemStack result, NumenPlayer self) {
         List<Ingredient> ings = ingredientsOf(recipe);
         Map<Item, Integer> pool = poolOf(self.inventoryMenu, self);
-        return new Recipe(java.util.Optional.of(holder.id().toString()), RecipeBook.categoryOf(recipe),
+        return new Recipe(java.util.Optional.of(holder.id().location().toString()), RecipeBook.categoryOf(recipe),
                 java.util.Optional.empty(), BuiltInRegistries.ITEM.getKey(result.getItem()).toString(), result.getCount(),
                 List.of(), ings.stream().map(RecipeBook::describeIngredient).toList(), List.of(),
                 java.util.Optional.of(gridOf(recipe)),
@@ -266,7 +270,8 @@ public final class CraftOps {
 
     /** The recipe's non-empty ingredients — the per-craft shopping list. */
     private static List<Ingredient> ingredientsOf(CraftingRecipe recipe) {
-        return recipe.getIngredients().stream().filter(i -> !i.isEmpty()).toList();
+        // 1.21.2+ 静态清单在 PlacementInfo(网格空位不进清单);过滤仅防坏配方
+        return recipe.placementInfo().ingredients().stream().filter(i -> !i.isEmpty()).toList();
     }
 
     private static boolean fits(CraftingRecipe recipe, int w, int h) {
@@ -281,18 +286,18 @@ public final class CraftOps {
         List<Placement> out = new ArrayList<>();
         if (recipe instanceof ShapedRecipe s) {
             int w = s.getWidth(), h = s.getHeight();
-            var cells = s.getIngredients();
+            var cells = s.getIngredients();   // 1.21.2+: List<Optional<Ingredient>>,空格 = empty
             for (int r = 0; r < h; r++) {
                 for (int c = 0; c < w; c++) {
-                    Ingredient ing = cells.get(r * w + c);
-                    if (!ing.isEmpty()) {
+                    Ingredient ing = cells.get(r * w + c).orElse(null);
+                    if (ing != null && !ing.isEmpty()) {
                         out.add(new Placement(r * gridW + c, ing));
                     }
                 }
             }
         } else {
             int pos = 0;
-            for (Ingredient ing : recipe.getIngredients()) {
+            for (Ingredient ing : recipe.placementInfo().ingredients()) {
                 if (!ing.isEmpty()) {
                     out.add(new Placement(pos++, ing));
                 }
@@ -305,10 +310,11 @@ public final class CraftOps {
     private static Item pickItem(Ingredient ing, Map<Item, Integer> pool) {
         Item best = null;
         int bestN = 0;
-        for (ItemStack s : ing.getItems()) {
-            int n = pool.getOrDefault(s.getItem(), 0);
+        for (var h : ing.items().toList()) {   // 1.21.2+: Stream<Holder<Item>>
+            Item item = h.value();
+            int n = pool.getOrDefault(item, 0);
             if (n > bestN) {
-                best = s.getItem();
+                best = item;
                 bestN = n;
             }
         }
@@ -357,8 +363,8 @@ public final class CraftOps {
         for (Map.Entry<String, int[]> e : tally.entrySet()) {
             int need = e.getValue()[0];
             int have = 0;
-            for (ItemStack s : rep.get(e.getKey()).getItems()) {
-                have += pool.getOrDefault(s.getItem(), 0);
+            for (var h : rep.get(e.getKey()).items().toList()) {   // 1.21.2+: Stream<Holder<Item>>
+                have += pool.getOrDefault(h.value(), 0);
             }
             if (have < need) {
                 out.add(need + "x " + e.getKey() + " (have " + have + ")");

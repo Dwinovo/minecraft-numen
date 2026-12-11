@@ -50,8 +50,8 @@ class ThrowawayBlocksTest {
     @Test
     void theListOrderBeatsTheSlotOrder() {
         clear();
-        player.getInventory().items.set(0, new ItemStack(Items.COBBLESTONE));
-        player.getInventory().items.set(3, new ItemStack(Items.DIRT));
+        player.getInventory().getNonEquipmentItems().set(0, new ItemStack(Items.COBBLESTONE));
+        player.getInventory().getNonEquipmentItems().set(3, new ItemStack(Items.DIRT));
         assertEquals(Optional.of(Blocks.DIRT), ThrowawayBlocks.next(player, ThrowawayBlocks.factory()));
     }
 
@@ -59,7 +59,7 @@ class ThrowawayBlocksTest {
     @Test
     void blocksDeepInTheInventoryCount() {
         clear();
-        player.getInventory().items.set(30, new ItemStack(Items.COBBLESTONE));
+        player.getInventory().getNonEquipmentItems().set(30, new ItemStack(Items.COBBLESTONE));
         assertEquals(Optional.of(Blocks.COBBLESTONE), ThrowawayBlocks.next(player, ThrowawayBlocks.factory()));
     }
 
@@ -67,8 +67,8 @@ class ThrowawayBlocksTest {
     @Test
     void theOffhandCounts() {
         clear();
-        player.getInventory().items.set(0, new ItemStack(Items.STONE_SWORD));
-        player.getInventory().offhand.set(0, new ItemStack(Items.DIRT));
+        player.getInventory().getNonEquipmentItems().set(0, new ItemStack(Items.STONE_SWORD));
+        player.getInventory().setItem(Inventory.SLOT_OFFHAND, new ItemStack(Items.DIRT));
         assertEquals(Optional.of(Blocks.DIRT), ThrowawayBlocks.next(player, ThrowawayBlocks.factory()));
     }
 
@@ -76,7 +76,7 @@ class ThrowawayBlocksTest {
     @Test
     void nothingOnTheListIsNothingToPlace() {
         clear();
-        player.getInventory().items.set(0, new ItemStack(Items.OAK_PLANKS));
+        player.getInventory().getNonEquipmentItems().set(0, new ItemStack(Items.OAK_PLANKS));
         assertEquals(Optional.empty(), ThrowawayBlocks.next(player, ThrowawayBlocks.factory()));
     }
 
@@ -94,12 +94,10 @@ class ThrowawayBlocksTest {
 
     private static void clear() {
         Inventory inv = player.getInventory();
-        for (int i = 0; i < inv.items.size(); i++) {
-            inv.items.set(i, ItemStack.EMPTY);
+        for (int i = 0; i < inv.getNonEquipmentItems().size(); i++) {
+            inv.getNonEquipmentItems().set(i, ItemStack.EMPTY);
         }
-        for (int i = 0; i < inv.offhand.size(); i++) {
-            inv.offhand.set(i, ItemStack.EMPTY);
-        }
+        inv.setItem(Inventory.SLOT_OFFHAND, ItemStack.EMPTY);
     }
 
     /** 把空壳玩家的游戏模式直接记成 {@code mode}(原版的切换要发包,空壳没有连接)。 */
@@ -122,7 +120,13 @@ class ThrowawayBlocksTest {
         ServerPlayer p = (ServerPlayer) unsafe.allocateInstance(ServerPlayer.class);
         Field inventory = Player.class.getDeclaredField("inventory");
         inventory.setAccessible(true);
-        inventory.set(p, new Inventory(p));
+        // 1.21.5: 盔甲/副手迁入 EntityEquipment,Inventory 与实体共享同一实例——
+        // 否则 getOffhandItem()(读实体 equipment)与背包写入(写 Inventory 的 equipment)不同源,副手用例必挂
+        var equipment = new net.minecraft.world.entity.EntityEquipment();
+        Field equipmentField = net.minecraft.world.entity.LivingEntity.class.getDeclaredField("equipment");
+        equipmentField.setAccessible(true);
+        equipmentField.set(p, equipment);
+        inventory.set(p, new Inventory(p, equipment));
         Field abilities = Player.class.getDeclaredField("abilities");
         abilities.setAccessible(true);
         abilities.set(p, new Abilities());   // 默认生存画像

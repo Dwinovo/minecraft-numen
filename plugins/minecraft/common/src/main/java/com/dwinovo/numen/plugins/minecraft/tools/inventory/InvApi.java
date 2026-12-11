@@ -119,8 +119,8 @@ public final class InvApi {
     public static List<StackInfo> items(ServerCall call) {
         Inventory inventory = call.her().getInventory();
         List<StackInfo> out = new ArrayList<>();
-        for (Stacks.Kind kind : Stacks.kinds(inventory.items.subList(0,
-                Math.min(PlayerInv.BUILDABLE_SLOTS, inventory.items.size())))) {
+        for (Stacks.Kind kind : Stacks.kinds(inventory.getNonEquipmentItems().subList(0,
+                Math.min(PlayerInv.BUILDABLE_SLOTS, inventory.getNonEquipmentItems().size())))) {
             out.add(StackInfo.of(kind, StackLabel.details(call.her(), kind.sample()), call.her().registryAccess()));
         }
         return out;

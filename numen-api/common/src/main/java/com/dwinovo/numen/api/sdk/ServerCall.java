@@ -114,7 +114,7 @@ public final class ServerCall {
      *                  {@link ErrorKind#BAD_ARGUMENT},见 {@link EntityRef#in}
      */
     public Entity entity(EntityRef ref) {
-        Entity e = ref.in(her.serverLevel());
+        Entity e = ref.in(her.level());
         if (e == null || e == her) {
             throw notNear(ref);
         }
