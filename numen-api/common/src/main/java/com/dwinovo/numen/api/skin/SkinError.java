@@ -5,7 +5,7 @@ import net.minecraft.network.chat.Component;
 import java.util.List;
 
 /**
- * 皮肤这一块(查正版档案、MineSkin 代签、服务端验签)的失败:原因码 + 现场的原话。产生错误的那一层只说"是哪一种、对方说了什么",
+ * 皮肤这一块(MineSkin 代签、服务端验签)的失败:原因码 + 现场的原话。产生错误的那一层只说"是哪一种、对方说了什么",
  * 不写给人看的话;{@link #message()} 把码按收话人的语言翻出来再接上原话。
  * {@link #getMessage()} 是给日志的诊断(码 + 原话,不分语言)。
  *
@@ -14,10 +14,10 @@ import java.util.List;
  *   <li>{@link #HTTP}:{@code [服务, 状态码, 对方的原话]},原话可为空;</li>
  *   <li>{@link #RATE_LIMITED}:{@code [服务, 对方说多少秒后再来]},秒数可为空;</li>
  *   <li>{@link #REPLY_BAD}、{@link #REPLY_MISSING}、{@link #NETWORK}:{@code [服务]};</li>
- *   <li>{@link #BAD_IMAGE}:{@code [原因]},图片本身不能用(不是 png、尺寸不对、太大、网址不让取);</li>
+ *   <li>{@link #BAD_IMAGE}:{@code [原因]},图片本身不能用(不是 png、尺寸不对、太大);</li>
  *   <li>服务端不肯穿(每个码一条翻译,{@code [英文诊断]} 只写进日志、不给玩家看):{@link #NOT_SIGNED} 没有签名、{@link #SIGNATURE_REJECTED}
  *       签名不是 Mojang 的或服务器取不到公钥验、{@link #BAD_REF} 引用写法不对、{@link #NOT_YOURS} 不是你能换的同伴、{@link #GONE} 她已不在名册上;</li>
- *   <li>{@link #NO_SKIN}、{@link #INTERRUPTED}:没有;</li>
+ *   <li>{@link #INTERRUPTED}:没有;</li>
  *   <li>{@link #UNKNOWN}:{@code [异常类型, 异常信息]},不是我们认得的错。</li>
  * </ul>
  * 服务名是域名或商标,不翻译。
@@ -29,7 +29,6 @@ public final class SkinError extends IllegalStateException {
     public static final String REPLY_BAD = "reply_bad";
     public static final String REPLY_MISSING = "reply_missing";
     public static final String NETWORK = "network";
-    public static final String NO_SKIN = "no_skin";
     public static final String INTERRUPTED = "interrupted";
     public static final String BAD_IMAGE = "bad_image";
     public static final String NOT_SIGNED = "not_signed";

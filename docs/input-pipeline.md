@@ -149,7 +149,7 @@ QQ、Discord、弹幕(渠道桥) ──┤ (每只一个,    └─ 外部大脑
 | 她在这个世界里的数据 | 世界 `<存档>/numen/numen.db`(SQLite;后端可换,只写通用的 SQL) | 她的记录(对话;每一行是照 Claude Code 会话记录写的那段 JSON,清空上下文换一个新会话,旧的留着)、记忆、队列、定时(她给自己定的提醒与主人给她定的日程)、同伴名册、权限设置(档位与名单)、聊天(成员、消息、读到哪了、申请) |
 | 同伴(身体) | 世界 `<存档>/numen/companions/<她的 uuid>/` | 身体的旁路轨迹(`trace/`,开了才写,寻路为什么放弃);她的身体(背包、位置)是原版的玩家存档 |
 | 服务器 | `config/numen/server/` | `server.json`(总开关、各种上限、每人同伴数 `maxCompanions`)、插件开关(服务器上没有任何 key) |
-| 本机(主人的电脑) | `config/numen/client/` | **她的家** `companions/<uuid>/`:token 台账 `stats.json`、绑定 `binding.json`(人设、模型档案、声线各是哪一条,挂着哪几个技能,都只记条目的 id;皮肤是对签名缓存的引用)、旁路轨迹(开了才写);**库** `library/`(人设、模型档案、声线、技能、接进来的 MCP 工具,同一布局 `<库>/<命名空间>/<名字>`);钥匙串 `keys/`;`mcp/`(外部大脑的配置、令牌哈希、审计);`cache/models-dev.json`;签名皮肤缓存 `skin-cache/`;界面偏好、置顶、文件夹、草稿、语音服务的 key |
+| 本机(主人的电脑) | `config/numen/client/` | **她的家** `companions/<uuid>/`:token 台账 `stats.json`、绑定 `binding.json`(人设、模型档案、声线各是哪一条,挂着哪几个技能,都只记条目的 id;皮肤是对签名缓存的引用)、旁路轨迹(开了才写);**库** `library/`(人设、模型档案、声线、技能、接进来的 MCP 工具,同一布局 `<库>/<命名空间>/<名字>`);钥匙串 `keys/`;`mcp/`(外部大脑的配置、令牌哈希、审计);签名皮肤缓存 `skin-cache/`;界面偏好、置顶、文件夹、草稿、语音服务的 key |
 | 外部大脑 | 外部 agent 那边 | 它自己的 key 与上下文;上下文从她的记录派生 |
 
 - **换一台电脑、同一个服,她的记录、记忆、日程、没处理完的事都还在;备份存档就连她一起备份。** 换服务器她不记得以前的事。属于主人这个人的(钥匙串、库、绑定、用量、界面偏好)不跟着人换电脑。
@@ -172,9 +172,9 @@ QQ、Discord、弹幕(渠道桥) ──┤ (每只一个,    └─ 外部大脑
 - **日志不写对话内容。** 服主与托管商看得到 `latest.log`,玩家求助时又常把日志传到公开网站;INFO 级只记编号与摘要,对话原文、程序源码、事件正文不进日志。
 - **key 在钥匙串,不在条目里**:档案、声线、MCP 条目只写"用哪个服务商",key 按服务商存在主人电脑的 `keys/`;她用的档案在主人这台电脑的库里解析、用他的钥匙串。jar 里永远没有 key。
 - **皮肤不是库**([ADR runtime 0005](adr/runtime/0005-skins-are-pngs-in-a-folder-signed-on-use.md)、[0009](adr/runtime/0009-skins-signed-by-the-chooser.md)):
-  皮肤就是文件夹里的 png,文件名就是皮肤名,每台机器一个 `config/numen/skins/`。**签名是挑皮肤的人的客户端做的**:拿到原图(本机或服务器皮肤文件夹、网址、正版玩家名)
+  皮肤就是文件夹里的 png,文件名就是皮肤名,每台机器一个 `config/numen/skins/`。**签名是挑皮肤的人的客户端做的**:拿到原图(本机或服务器皮肤文件夹里的 png)
   → 按"图片内容哈希 + 粗细"(`SkinRef`)查这台电脑的签名缓存(`SkinCache`,`config/numen/client/skin-cache/`)→ 没签过就进这台电脑的签名队
-  (`SkinSigning`:MineSkin,key 是这台电脑钥匙串里的 `mineskin`,没填走匿名额度;被限流按 `Retry-After` 等,最多同时 5 张在排;借正版玩家的皮肤本来就是 Mojang 签好的,不经 MineSkin)
+  (`SkinSigning`:MineSkin,key 是这台电脑钥匙串里的 `mineskin`,没填走匿名额度;被限流按 `Retry-After` 等,最多同时 5 张在排)
   → 交给服务端穿上。整条流程是客户端的 `Wardrobe`(`ClientMachine` 持有)。**服务端只验签和穿上**:库协议 `skin` 的 `put`(她、引用、value、signature)是唯一入口,
   `SkinDresser` 用原版服务器已有的 Mojang 服务公钥(会话服务验 profile property 签名)验过才换身体,验不过或没有公钥就拒绝;`delete` 是脱掉。
   `skin-files` 是服务器皮肤文件夹的列表与原图。同伴身上记的是引用(`<哈希>-<粗细>`)。

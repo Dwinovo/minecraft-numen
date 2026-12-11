@@ -1,7 +1,6 @@
 package com.dwinovo.numen.api.skin;
 
 import com.dwinovo.numen.api.Constants;
-import com.dwinovo.numen.api.entity.MojangSkins;
 
 import java.util.ArrayList;
 import java.util.LinkedList;
@@ -11,9 +10,8 @@ import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Supplier;
 
 /**
- * 皮肤签名的唯一一条路:这台电脑上的签名请求排成一队,一个工作线程一个一个发。图片可以是本机或服务器文件夹里的,也可以按网址
- * 取来的({@link SkinImage#fetch}),或者借一个正版玩家的皮肤({@link MojangSkinLookup},那条本来就是 Mojang 签好的,不经 MineSkin)。
- * 拿到原图之后先问签名缓存({@link SkinCache},按图片内容哈希加手臂模型):签过的直接用,不联网;没签过的才发给 MineSkin,
+ * 皮肤签名的唯一一条路:这台电脑上的签名请求排成一队,一个工作线程一个一个发。图片是本机或服务器皮肤文件夹里的一张 png。
+ * 先问签名缓存({@link SkinCache},按图片内容哈希加手臂模型):签过的直接用,不联网;没签过的才发给 MineSkin,
  * MineSkin 限流了就等它说的那么久再发同一张,等的过程在 {@link Pending#state} 上看得见;后面的看得到自己排第几。
  * 签好的结果存进缓存:签一次存永久,之后换肤不再联网。把结果交给服务端穿上不是这里的事,由调用方在 {@link Listener#done} 里做。
  *
@@ -28,25 +26,14 @@ public final class SkinSigning implements AutoCloseable {
     /** 一张图被限流最多总共等多少秒,超了就把限流当作失败交回。 */
     static final int MAX_WAIT_SECONDS = 10 * 60;
 
-    /** 图片从哪来。 */
-    public sealed interface Source {
-        /** 手上已有的图(本机或服务器皮肤文件夹里的)。 */
-        record Image(byte[] png) implements Source {}
-
-        /** 按这个网址去取。 */
-        record Url(String url) implements Source {}
-
-        /** 借这个正版玩家的皮肤。 */
-        record Player(String name) implements Source {}
-    }
-
     /**
      * 一次签名要做的事。
      *
-     * @param name    界面和提示里叫它什么(文件名、玩家名、网址)
-     * @param variant 手臂模型;{@code null} 是看图自己判断({@link SkinVariants}),借正版玩家的皮肤时以它自己的为准
+     * @param name    界面和提示里叫它什么(文件名)
+     * @param variant 手臂模型;{@code null} 是看图自己判断({@link SkinVariants})
+     * @param png     原图
      */
-    public record Request(String name, String variant, Source source) {}
+    public record Request(String name, String variant, byte[] png) {}
 
     /** 一次签名的结局:成了是签好的皮肤和它在缓存里的名字,没成是原因。 */
     public record Outcome(SkinRef ref, SkinProfile skin, SkinError problem) {
@@ -78,38 +65,12 @@ public final class SkinSigning implements AutoCloseable {
      */
     public record Pending(long id, String name, State state, int position) {}
 
-    /** 网络上的四件事,单测换成假的。 */
+    /** 网络上的那件事(发给 MineSkin 签),单测换成假的。 */
     public interface Backend {
 
         MineSkinClient.Signed sign(byte[] png, String variant, String apiKey);
 
-        byte[] fetch(String url);
-
-        MojangSkinLookup.Result lookup(String playerName);
-
-        byte[] texture(String url);
-
-        Backend NETWORK = new Backend() {
-            @Override
-            public MineSkinClient.Signed sign(byte[] png, String variant, String apiKey) {
-                return MineSkinClient.generate(png, variant, apiKey);
-            }
-
-            @Override
-            public byte[] fetch(String url) {
-                return SkinImage.fetch(url);
-            }
-
-            @Override
-            public MojangSkinLookup.Result lookup(String playerName) {
-                return MojangSkinLookup.lookup(playerName);
-            }
-
-            @Override
-            public byte[] texture(String url) {
-                return SkinImage.fetchTexture(url);
-            }
-        };
+        Backend NETWORK = MineSkinClient::generate;
     }
 
     /** 等待:单测换成不真等的。 */
@@ -164,9 +125,7 @@ public final class SkinSigning implements AutoCloseable {
      * @throws SkinError 给的图不能当皮肤用:当场拒绝,不排队
      */
     public long submit(Request request, Listener listener) {
-        if (request.source() instanceof Source.Image image) {
-            SkinImage.check(image.png());
-        }
+        SkinImage.check(request.png());
         Job job;
         int position;
         synchronized (this) {
@@ -254,14 +213,7 @@ public final class SkinSigning implements AutoCloseable {
 
     private Signed sign(Job job) {
         Request request = job.request;
-        byte[] png;
-        switch (request.source()) {
-            case Source.Player player -> {
-                return borrow(player.name());
-            }
-            case Source.Url url -> png = backend.fetch(url.url());
-            case Source.Image image -> png = image.png();
-        }
+        byte[] png = request.png();
         String variant = request.variant() != null ? request.variant() : SkinVariants.infer(png);
         SkinRef ref = SkinRef.of(png, variant);
         SkinProfile known = cache.find(ref);
@@ -295,29 +247,5 @@ public final class SkinSigning implements AutoCloseable {
             throw SkinError.of(interrupted, SkinError.INTERRUPTED);
         }
         job.state = State.SIGNING;
-    }
-
-    /**
-     * 借一个正版玩家的皮肤:Mojang 签好的,不经 MineSkin。缓存的键要原图的哈希,所以原图从签名数据里写的图床取;
-     * 取不到、签名数据读不通,都是这一次借不成。
-     */
-    private Signed borrow(String playerName) {
-        MojangSkinLookup.Result found = backend.lookup(playerName);
-        if (found.problem() != null) {
-            throw found.problem();
-        }
-        MojangSkins.Skin skin = found.skin();
-        if (skin == null) {
-            throw SkinError.of(SkinError.NO_SKIN);
-        }
-        SkinProfile.Textures textures = SkinProfile.texturesOf(skin.value());
-        if (textures == null) {
-            throw SkinError.of(SkinError.REPLY_BAD, "sessionserver.mojang.com");
-        }
-        byte[] png = backend.texture(textures.url());
-        SkinRef ref = SkinRef.of(png, textures.variant());
-        SkinProfile known = cache.find(ref);
-        return known != null ? new Signed(ref, known, false)
-                : new Signed(ref, new SkinProfile(textures.variant(), skin.value(), skin.signature(), png), true);
     }
 }

@@ -1,12 +1,10 @@
 package com.dwinovo.numen.plugins.minecraft.gametest;
 
 import com.dwinovo.numen.api.entity.CompanionRegistry;
-import com.dwinovo.numen.api.entity.MojangSkins;
 import com.dwinovo.numen.api.entity.NumenPlayer;
 import com.dwinovo.numen.api.home.Home;
 import com.dwinovo.numen.api.owner.Libraries;
 import com.dwinovo.numen.api.skin.MineSkinClient;
-import com.dwinovo.numen.api.skin.MojangSkinLookup;
 import com.dwinovo.numen.api.skin.SkinCache;
 import com.dwinovo.numen.api.skin.SkinDresser;
 import com.dwinovo.numen.api.skin.SkinFolder;
@@ -55,7 +53,6 @@ public class LibraryCommandGameTests {
         GameTestKit.settleWorld(level, net.minecraft.world.Difficulty.PEACEFUL, GameTestKit.NOON);
     }
 
-    private static final String BORROWED = textures("borrowed");
 
     /** 一份 Mojang 签名的 textures 数据的样子:里面写着图床的网址,{@code tag} 区分是哪一份。 */
     private static String textures(String tag) {
@@ -129,7 +126,7 @@ public class LibraryCommandGameTests {
         };
     }
 
-    /** 不联网的签名:MineSkin 签出来的 value 是 {@code textures(手臂模型)},借正版玩家的皮肤给 {@link #BORROWED};都用这把测试密钥签。 */
+    /** 不联网的签名:MineSkin 签出来的 value 是 {@code textures(手臂模型)},用这把测试密钥签。 */
     private static SkinSigning.Backend fakeSigning(KeyPair mojang, AtomicInteger signed) {
         return new SkinSigning.Backend() {
             @Override
@@ -137,22 +134,6 @@ public class LibraryCommandGameTests {
                 signed.incrementAndGet();
                 String value = textures(variant);
                 return new MineSkinClient.Signed(value, LibraryCommandGameTests.sign(mojang, value));
-            }
-
-            @Override
-            public byte[] fetch(String url) {
-                return skinPng(false);
-            }
-
-            @Override
-            public MojangSkinLookup.Result lookup(String playerName) {
-                return new MojangSkinLookup.Result(new MojangSkins.Skin(BORROWED, LibraryCommandGameTests.sign(mojang, BORROWED)),
-                        null);
-            }
-
-            @Override
-            public byte[] texture(String url) {
-                return skinPng(true);
             }
         };
     }
@@ -202,7 +183,7 @@ public class LibraryCommandGameTests {
 
     /**
      * 服务器皮肤文件夹里的一张,客户端从库协议的皮肤文件那一种拿到原图,按图判断手臂、签一次(不联网的假签名)、交给服务端;服务端验过
-     * 测试公钥的签名才穿,穿上后重建的身体挂着签名数据、名册记着引用。同一张再要当场交出去、不再签;借一个正版玩家的皮肤不经 MineSkin;
+     * 测试公钥的签名才穿,穿上后重建的身体挂着签名数据、名册记着引用。同一张再要当场交出去、不再签;
      * 脱掉走同一个入口。
      */
     @GameTest(template = "floor16", timeoutTicks = 200, batch = "numen_skin")
@@ -256,9 +237,8 @@ public class LibraryCommandGameTests {
         byte[] image = png;
         SkinRef slim = SkinRef.of(image, SkinProfile.VARIANT_SLIM);
         AtomicReference<SkinSigning.Outcome> first = new AtomicReference<>();
-        AtomicReference<SkinSigning.Outcome> borrowed = new AtomicReference<>();
 
-        wardrobe.wear(id, "gametest_dress", new SkinSigning.Source.Image(image), null, dress, new SkinSigning.Listener() {
+        wardrobe.wear(id, "gametest_dress", image, null, dress, new SkinSigning.Listener() {
             @Override
             public void done(SkinSigning.Outcome outcome) {
                 first.set(outcome);
@@ -281,7 +261,7 @@ public class LibraryCommandGameTests {
                     helper.assertTrue(signed.get() == 1, "signed " + signed.get() + " times");
                     // 同一张再要:本机缓存里有,不排队、不再签,当场交出去
                     AtomicReference<SkinSigning.Outcome> again = new AtomicReference<>();
-                    long ticket = wardrobe.wear(id, "gametest_dress", new SkinSigning.Source.Image(image), null, dress,
+                    long ticket = wardrobe.wear(id, "gametest_dress", image, null, dress,
                             new SkinSigning.Listener() {
                                 @Override
                                 public void done(SkinSigning.Outcome outcome) {
@@ -290,25 +270,12 @@ public class LibraryCommandGameTests {
                             });
                     helper.assertTrue(ticket == 0 && again.get() != null && again.get().ok() && signed.get() == 1,
                             "a skin signed before was signed again: " + signed.get());
-                    // 借正版玩家的皮肤:Mojang 签好的,不经 MineSkin
-                    wardrobe.wear(id, "Notch", new SkinSigning.Source.Player("Notch"), null, dress, new SkinSigning.Listener() {
-                        @Override
-                        public void done(SkinSigning.Outcome outcome) {
-                            borrowed.set(outcome);
-                        }
-                    });
-                })
-                .thenWaitUntil(() -> helper.assertTrue(borrowed.get() != null, "the borrowed skin did not arrive"))
-                .thenExecute(() -> {
-                    helper.assertTrue(borrowed.get().ok() && BORROWED.equals(registry.find(id).skinValue()),
-                            "the borrowed skin was not worn");
-                    helper.assertTrue(signed.get() == 1, "a borrowed skin was sent to MineSkin");
                     // 改过内容的、没有公钥可验的、不是你的同伴:都不穿
                     JsonObject body = new JsonObject();
                     body.addProperty("companion", id.toString());
                     body.addProperty("ref", slim.toString());
                     body.addProperty("value", textures("forged"));
-                    body.addProperty("signature", sign(mojang, BORROWED));
+                    body.addProperty("signature", sign(mojang, value));
                     helper.assertTrue(libraries.handle(owner.getUUID(), false, Libraries.SKIN, Libraries.PUT, body).problem() != null,
                             "a forged skin was taken");
                     Libraries keyless = Libraries.of(server, SkinDresser.of(server, sessionsWith()));
@@ -318,15 +285,15 @@ public class LibraryCommandGameTests {
                             "a skin was taken though no key could check it");
                     helper.assertTrue(libraries.handle(UUID.randomUUID(), false, Libraries.SKIN, Libraries.PUT, body).problem() != null,
                             "someone else's companion was dressed");
-                    helper.assertTrue(BORROWED.equals(registry.find(id).skinValue()), "a refused skin changed what she wears");
+                    helper.assertTrue(value.equals(registry.find(id).skinValue()), "a refused skin changed what she wears");
                     // 脱掉:同一个入口
                     AtomicReference<String> off = new AtomicReference<>("pending");
                     dress.takeOff(id, off::set);
                     helper.assertTrue(off.get() == null && registry.find(id).skinValue().isEmpty()
                             && registry.find(id).skinRef().isEmpty(), "the skin was not taken off: " + off.get());
-                    var live = NumenPlayer.findByUuid(server, id);
-                    if (live != null) {
-                        com.dwinovo.numen.api.entity.CompanionFactory.despawn(server, live);
+                    var worn = NumenPlayer.findByUuid(server, id);
+                    if (worn != null) {
+                        com.dwinovo.numen.api.entity.CompanionFactory.despawn(server, worn);
                     }
                     registry.remove(id);
                     GameTestKit.leave(owner);

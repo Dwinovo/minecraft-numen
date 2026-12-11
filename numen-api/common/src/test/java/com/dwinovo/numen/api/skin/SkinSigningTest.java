@@ -1,16 +1,13 @@
 package com.dwinovo.numen.api.skin;
 
-import com.dwinovo.numen.api.entity.MojangSkins;
 import com.dwinovo.numen.api.home.Home;
 import com.dwinovo.numen.api.store.Io;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.util.ArrayList;
-import java.util.Base64;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -20,7 +17,6 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -41,51 +37,19 @@ class SkinSigningTest {
         }
     }
 
-    /** 签名函数由用例给;其余几件事有缺省。 */
-    private interface Signer {
-        MineSkinClient.Signed sign(byte[] png, String variant, String apiKey);
-    }
-
     private SkinCache cache;
 
-    private SkinSigning queue(Path dir, Signer signer, List<Integer> slept) {
-        return queue(dir, signer, slept, new MojangSkinLookup.Result(new MojangSkins.Skin("mojang", "sig"), null),
-                url -> {
-                    throw SkinError.of(SkinError.NETWORK, "textures");
-                });
-    }
-
-    private SkinSigning queue(Path dir, Signer signer, List<Integer> slept, MojangSkinLookup.Result lookup,
-                              java.util.function.Function<String, byte[]> texture) {
+    /** 签名函数由用例给。 */
+    private SkinSigning queue(Path dir, SkinSigning.Backend backend, List<Integer> slept) {
         cache = new SkinCache(new Home(dir, Io.direct(e -> {
             throw e;
         })));
-        signing = new SkinSigning(new SkinSigning.Backend() {
-            @Override
-            public MineSkinClient.Signed sign(byte[] png, String variant, String apiKey) {
-                return signer.sign(png, variant, apiKey);
-            }
-
-            @Override
-            public byte[] fetch(String url) {
-                return PNG;
-            }
-
-            @Override
-            public MojangSkinLookup.Result lookup(String playerName) {
-                return lookup;
-            }
-
-            @Override
-            public byte[] texture(String url) {
-                return texture.apply(url);
-            }
-        }, () -> "key", Runnable::run, cache, ms -> slept.add((int) (ms / 1000)));
+        signing = new SkinSigning(backend, () -> "key", Runnable::run, cache, ms -> slept.add((int) (ms / 1000)));
         return signing;
     }
 
     private static SkinSigning.Request request(String name) {
-        return new SkinSigning.Request(name, SkinProfile.VARIANT_CLASSIC, new SkinSigning.Source.Image(PNG));
+        return new SkinSigning.Request(name, SkinProfile.VARIANT_CLASSIC, PNG);
     }
 
     private static final class Wait implements SkinSigning.Listener {
@@ -151,14 +115,14 @@ class SkinSigningTest {
         assertEquals(1, calls.get(), "同图同粗细命中缓存,不联网");
 
         Wait slim = new Wait();
-        signing.submit(new SkinSigning.Request("甲", SkinProfile.VARIANT_SLIM, new SkinSigning.Source.Image(PNG)), slim);
+        signing.submit(new SkinSigning.Request("甲", SkinProfile.VARIANT_SLIM, PNG), slim);
         assertEquals("v-slim", slim.get().skin().value());
         assertEquals(2, calls.get(), "同图换粗细要重签");
 
         byte[] edited = PNG.clone();
         edited[30] = 7;
         Wait changed = new Wait();
-        signing.submit(new SkinSigning.Request("甲", SkinProfile.VARIANT_CLASSIC, new SkinSigning.Source.Image(edited)),
+        signing.submit(new SkinSigning.Request("甲", SkinProfile.VARIANT_CLASSIC, edited),
                 changed);
         assertTrue(changed.get().ok());
         assertEquals(3, calls.get(), "改了图要重签");
@@ -168,9 +132,9 @@ class SkinSigningTest {
     void withoutAnArmModelTheImageDecidesIt(@TempDir Path dir) throws Exception {
         queue(dir, (png, variant, key) -> new MineSkinClient.Signed("v-" + variant, "s"), new ArrayList<>());
         Wait thin = new Wait();
-        signing.submit(new SkinSigning.Request("细", null, new SkinSigning.Source.Image(SkinFixtures.real(true))), thin);
+        signing.submit(new SkinSigning.Request("细", null, SkinFixtures.real(true)), thin);
         Wait wide = new Wait();
-        signing.submit(new SkinSigning.Request("粗", null, new SkinSigning.Source.Image(SkinFixtures.real(false))), wide);
+        signing.submit(new SkinSigning.Request("粗", null, SkinFixtures.real(false)), wide);
 
         assertEquals("v-slim", thin.get().skin().value());
         assertEquals("v-classic", wide.get().skin().value());
@@ -194,7 +158,7 @@ class SkinSigningTest {
 
         signing.submit(request("一"), first);
         assertTrue(started.await(5, TimeUnit.SECONDS));
-        signing.submit(new SkinSigning.Request("二", SkinProfile.VARIANT_SLIM, new SkinSigning.Source.Image(PNG)), second);
+        signing.submit(new SkinSigning.Request("二", SkinProfile.VARIANT_SLIM, PNG), second);
 
         assertEquals(List.of(1), first.positions);
         assertEquals(List.of(2), second.positions, "前面还有一个在签");
@@ -272,47 +236,10 @@ class SkinSigningTest {
     void anImageThatIsNotASkinIsRefusedOnTheSpot(@TempDir Path dir) {
         queue(dir, (png, variant, key) -> new MineSkinClient.Signed("v", "s"), new ArrayList<>());
         SkinSigning.Request big = new SkinSigning.Request("大", SkinProfile.VARIANT_CLASSIC,
-                new SkinSigning.Source.Image(SkinFixtures.header(128, 128)));
+                SkinFixtures.header(128, 128));
 
         SkinError refused = assertThrows(SkinError.class, () -> signing.submit(big, new Wait()));
         assertEquals(SkinError.BAD_IMAGE, refused.code());
         assertTrue(signing.pending().isEmpty());
-    }
-
-    @Test
-    void aBorrowedPlayerSkinIsNotSentToMineSkinAndIsCachedUnderItsPicture(@TempDir Path dir) throws Exception {
-        AtomicInteger sent = new AtomicInteger();
-        String textures = Base64.getEncoder().encodeToString(
-                "{\"textures\":{\"SKIN\":{\"url\":\"http://textures.minecraft.net/a\",\"metadata\":{\"model\":\"slim\"}}}}"
-                        .getBytes(StandardCharsets.UTF_8));
-        queue(dir, (png, variant, key) -> {
-            sent.incrementAndGet();
-            return new MineSkinClient.Signed("v", "s");
-        }, new ArrayList<>(), new MojangSkinLookup.Result(new MojangSkins.Skin(textures, "sig"), null), url -> PNG);
-        Wait wait = new Wait();
-
-        signing.submit(new SkinSigning.Request("借", null, new SkinSigning.Source.Player("Notch")), wait);
-
-        SkinSigning.Outcome outcome = wait.get();
-        assertTrue(outcome.ok());
-        assertEquals(0, sent.get());
-        assertEquals(SkinRef.of(PNG, SkinProfile.VARIANT_SLIM), outcome.ref(), "手臂模型以 Mojang 的签名数据为准");
-        assertEquals(textures, cache.find(outcome.ref()).value());
-    }
-
-    @Test
-    void aBorrowedSkinWhosePictureCannotBeFetchedIsAFailure(@TempDir Path dir) throws Exception {
-        String textures = Base64.getEncoder().encodeToString(
-                "{\"textures\":{\"SKIN\":{\"url\":\"http://textures.minecraft.net/a\"}}}".getBytes(StandardCharsets.UTF_8));
-        queue(dir, (png, variant, key) -> new MineSkinClient.Signed("v", "s"), new ArrayList<>(),
-                new MojangSkinLookup.Result(new MojangSkins.Skin(textures, "sig"), null), url -> {
-                    throw SkinError.of(SkinError.NETWORK, "textures");
-                });
-        Wait wait = new Wait();
-
-        signing.submit(new SkinSigning.Request("借", null, new SkinSigning.Source.Player("Notch")), wait);
-
-        assertEquals(SkinError.NETWORK, wait.get().problem().code());
-        assertNull(cache.find(SkinRef.of(PNG, SkinProfile.VARIANT_CLASSIC)));
     }
 }

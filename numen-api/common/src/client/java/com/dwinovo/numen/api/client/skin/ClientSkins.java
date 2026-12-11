@@ -58,7 +58,7 @@ public final class ClientSkins {
      * @throws SkinError 图不能当皮肤用
      */
     public static long wear(UUID companion, SkinChoices.Choice choice, String arm, SkinSigning.Listener progress) {
-        return ClientMachines.get().wardrobe().wear(companion, choice.name(), new SkinSigning.Source.Image(choice.png()),
+        return ClientMachines.get().wardrobe().wear(companion, choice.name(), choice.png(),
                 arm, SERVER, progress);
     }
 

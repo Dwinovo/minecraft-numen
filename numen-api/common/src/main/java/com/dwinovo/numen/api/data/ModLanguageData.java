@@ -1573,7 +1573,6 @@ public final class ModLanguageData {
         adder.add("numen.skin.error.reply_bad", "%s did not answer with JSON");
         adder.add("numen.skin.error.reply_missing", "%s answered without any texture data");
         adder.add("numen.skin.error.network", "Cannot reach %s (check your network or proxy)");
-        adder.add("numen.skin.error.no_skin", "The profile has no skin data");
         adder.add("numen.skin.error.interrupted", "The lookup was interrupted");
         adder.add("numen.skin.error.not_signed", "The skin carries no Mojang signature");
         adder.add("numen.skin.error.signature_rejected", "The server could not verify the skin's signature (it is not Mojang's, or the server has no keys to check it)");
@@ -2441,7 +2440,6 @@ public final class ModLanguageData {
         adder.add("numen.skin.error.reply_bad", "%s 的回应不是 JSON");
         adder.add("numen.skin.error.reply_missing", "%s 的回应里没有 texture 数据");
         adder.add("numen.skin.error.network", "连不上 %s(检查网络或代理)");
-        adder.add("numen.skin.error.no_skin", "档案里没有皮肤数据");
         adder.add("numen.skin.error.interrupted", "查询被中断");
         adder.add("numen.skin.error.not_signed", "这张皮肤没有 Mojang 签名");
         adder.add("numen.skin.error.signature_rejected", "服务器验不了这张皮肤的签名(不是 Mojang 签的,或服务器取不到验签用的公钥)");
