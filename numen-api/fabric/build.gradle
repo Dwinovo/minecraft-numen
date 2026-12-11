@@ -12,6 +12,8 @@ dependencies {
     // 聊天气泡的 Markdown 解析库(ui 模块用它)是内嵌的库,不是平铺进来的类:include 随发行 jar 带上,玩家不用另装。
     include "org.commonmark:commonmark:${commonmark_version}"
     include "org.commonmark:commonmark-ext-gfm-strikethrough:${commonmark_version}"
+    // 世界数据库的 SQLite 驱动(db/sqlite 模块用它)同样是内嵌的官方 jar,原生库在它里面;别的模组也嵌了就由加载器挑一份。
+    include "org.xerial:sqlite-jdbc:${sqlite_jdbc_version}"
     // 内置的 Minecraft 插件:作为内嵌模组(Jar-in-Jar)带进发行 jar,玩家装一个 Numen 就有原版的内容。引擎不认识它的任何类型,
     // 这里只是把它的 jar 装进去,和装一个别的内嵌库没有两样。
     include project(':plugins:minecraft:fabric')

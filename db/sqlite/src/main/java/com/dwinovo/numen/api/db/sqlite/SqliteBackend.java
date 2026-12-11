@@ -2,9 +2,9 @@ package com.dwinovo.numen.api.db.sqlite;
 
 import com.dwinovo.numen.api.db.Backend;
 
-import java.io.IOException;
-import java.io.InputStream;
-import java.net.URL;
+import org.sqlite.JDBC;
+import org.sqlite.SQLiteJDBCLoader;
+
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.Connection;
@@ -16,15 +16,10 @@ import java.util.Properties;
 /**
  * 世界数据库的 SQLite 后端:打开一个库文件的连接,和把主文件收完整。
  *
- * <p>驱动(org.xerial:sqlite-jdbc)与它的原生库不在模组加载器的类路径上,而是以资源的形式放在本 jar 的
- * {@code META-INF/numen-sqlite-jdbc/} 下(构建见 db/sqlite/build.gradle),由这里一个私有的类加载器加载。
- * 原生库把 Java 类名 {@code org.sqlite.core.NativeDB} 写进了符号里,类不能改名,所以隔离靠的是加载器:
- * 别的模组也带 sqlite-jdbc 时,两份各在自己的加载器里,类、原生库、驱动注册互不可见。
+ * <p>驱动是加载器嵌入的官方 org.xerial:sqlite-jdbc(NeoForge 的 jarJar、Fabric 的 include),原生库在它自己的 jar 里。
+ * 别的模组也嵌了 sqlite-jdbc 时,加载器只留一份,原生库可能已经被那一份装好了,这时 {@code nativeDir} 用不上。
  */
 public final class SqliteBackend implements Backend {
-
-    /** 驱动解开后的资源树的根(与 build.gradle 的 driverTree 一致)。 */
-    private static final String ROOT = "META-INF/numen-sqlite-jdbc/";
 
     /** 驱动自己读的系统属性:原生库解压到哪个目录。 */
     private static final String TMPDIR_PROPERTY = "org.sqlite.tmpdir";
@@ -75,18 +70,14 @@ public final class SqliteBackend implements Backend {
 
     private static Driver load(Path nativeDir) throws SQLException {
         String before = System.getProperty(TMPDIR_PROPERTY);
+        boolean loaded;
         try {
             Files.createDirectories(nativeDir);
             // 驱动只认这个系统属性来决定原生库的解压目录,所以只在装原生库的这一下里设上,之后还原,不留在别人能读到的地方
             System.setProperty(TMPDIR_PROPERTY, nativeDir.toAbsolutePath().toString());
-            ClassLoader loader = new TreeLoader();
-            Object loaded = Class.forName("org.sqlite.core.NativeDB", true, loader).getMethod("load").invoke(null);
-            if (!Boolean.TRUE.equals(loaded)) {
-                throw new SQLException("The SQLite native library was not loaded from " + nativeDir);
-            }
-            return (Driver) Class.forName("org.sqlite.JDBC", true, loader).getDeclaredConstructor().newInstance();
-        } catch (IOException | ReflectiveOperationException e) {
-            throw new SQLException("Cannot load the embedded SQLite driver (native directory " + nativeDir + ")", e);
+            loaded = SQLiteJDBCLoader.initialize();
+        } catch (Exception e) {
+            throw new SQLException("Cannot load the SQLite driver (native directory " + nativeDir + ")", e);
         } finally {
             if (before == null) {
                 System.clearProperty(TMPDIR_PROPERTY);
@@ -94,35 +85,9 @@ public final class SqliteBackend implements Backend {
                 System.setProperty(TMPDIR_PROPERTY, before);
             }
         }
-    }
-
-    /**
-     * 只认资源树的类加载器:父加载器是平台加载器(看得见 java.sql,看不见模组加载器上任何别的模组带的 org.sqlite),
-     * 类与资源(原生库、驱动的属性文件)都从 {@link #ROOT} 下取。
-     */
-    private static final class TreeLoader extends ClassLoader {
-
-        TreeLoader() {
-            super("numen-sqlite-jdbc", ClassLoader.getPlatformClassLoader());
+        if (!loaded) {
+            throw new SQLException("The SQLite native library was not loaded from " + nativeDir);
         }
-
-        @Override
-        protected Class<?> findClass(String name) throws ClassNotFoundException {
-            URL url = findResource(name.replace('.', '/') + ".classdata");
-            if (url == null) {
-                throw new ClassNotFoundException(name);
-            }
-            try (InputStream in = url.openStream()) {
-                byte[] bytes = in.readAllBytes();
-                return defineClass(name, bytes, 0, bytes.length);
-            } catch (IOException e) {
-                throw new ClassNotFoundException(name, e);
-            }
-        }
-
-        @Override
-        protected URL findResource(String name) {
-            return SqliteBackend.class.getResource("/" + ROOT + name);
-        }
+        return new JDBC();
     }
 }

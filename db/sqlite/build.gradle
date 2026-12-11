@@ -1,11 +1,8 @@
 // numen-db-sqlite:世界数据库的默认后端(SQLite),纯 JVM——零 Minecraft 依赖,只依赖 db。
 // 一个类 SqliteBackend:db 的 Backend 的实现,打开一个库文件的 JDBC 连接(WAL、同步档位、忙等待、外键),和"把主文件收完整"的 settle。
 //
-// 驱动怎么带:org.xerial:sqlite-jdbc 的原生库用 JNI 按 Java 类名 org.sqlite.core.NativeDB 绑定,类挪了包名原生库就找不到方法;
-// 不改包名,别的模组也带的话,同一个加载器里两份 org.sqlite 又只会有一份赢。所以不放进模组加载器的类路径,
-// 而是整棵解开,放在 META-INF/numen-sqlite-jdbc/ 下(类文件改后缀 .classdata,加载器与扫描类文件的工具都不会把它当成本模组的类),
-// 由 SqliteBackend 里一个只认这棵树的私有类加载器加载。别的模组带的那份驱动与原生库,和这一份互不可见。
-// 原生库是官方发布的原样二进制,不重编、不改字节。
+// 驱动:org.xerial:sqlite-jdbc 的官方 jar,原样依赖(implementation:org.sqlite 的类型不出现在公开签名里)。发行 jar 里它不是平铺的类,
+// 而是内嵌的库(NeoForge jarJar / Fabric include,见两个 numen-api 加载器的构建脚本),原生库在它自己的 jar 里。
 plugins {
     id 'java-library'
     id 'maven-publish'
@@ -44,47 +41,14 @@ repositories {
     mavenCentral()
 }
 
-configurations {
-    // 驱动那一个 jar:不进编译与运行的类路径,只被下面的 driverTree 解开
-    sqliteJdbc {
-        canBeConsumed = false
-        canBeResolved = true
-        transitive = false
-    }
-}
-
 dependencies {
     // Backend 是公开签名里的接口,所以是 api
     api project(':db')
-    sqliteJdbc "org.xerial:sqlite-jdbc:${sqlite_jdbc_version}"
+    implementation "org.xerial:sqlite-jdbc:${sqlite_jdbc_version}"
 
     testImplementation platform('org.junit:junit-bom:5.11.4')
     testImplementation 'org.junit.jupiter:junit-jupiter'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
-}
-
-// 驱动 jar 整棵解开成资源(SqliteBackend 里的 ROOT 与这里的目录同名)。
-// 模块描述符、多版本目录、原生镜像的描述与 ServiceLoader 登记都不要:驱动由 SqliteBackend 直接实例化,jar 里没有别的东西读它们。
-// META-INF/maven 下只留 pom.properties:SQLiteJDBCLoader 的 VersionHolder 从 /META-INF/maven/org.xerial/sqlite-jdbc/pom.properties 读 version
-// (读不到才退到同目录的 VERSION,有 pom.properties 就不会读它),原生库的文件名 sqlite-<版本>-<随机>-<库名> 与启动时清掉上次留下的旧库
-// (只清名字以 sqlite-<版本> 开头的)都按这个版本走;缺了它版本是 unknown,文件名与清理就和原样的驱动不一样。其余(pom.xml、LICENSE*、VERSION)没有谁读。
-// 协议文本也不收在这棵树里:随发行 jar 走的是 licenses/ 下的那一份(META-INF/third-party,见 licenses/THIRD-PARTY.txt)。
-def driverTreeLeftOut = ['META-INF/MANIFEST.MF', 'META-INF/versions/**', 'META-INF/native-image/**', 'META-INF/services/**',
-                          'META-INF/maven/**/pom.xml', 'META-INF/maven/**/LICENSE*', 'META-INF/maven/**/VERSION', 'module-info.class']
-def driverTree = tasks.register('driverTree', Sync) {
-    // 不要的那几样登记成任务的输入:Gradle 不把这层子规格里的排除式算进"变没变",不登记的话改了这张单子任务仍判为最新、树还是旧的
-    inputs.property('leftOut', driverTreeLeftOut)
-    into layout.buildDirectory.dir('driver-tree')
-    into('META-INF/numen-sqlite-jdbc') {
-        from({ zipTree(configurations.sqliteJdbc.singleFile) }) {
-            exclude driverTreeLeftOut
-            // 类文件改后缀:它们在资源树里,不能被模组加载器当成本模组的类
-            rename(/(.+)\.class/, '$1.classdata')
-        }
-    }
-}
-tasks.named('processResources') {
-    from(driverTree)
 }
 
 test {

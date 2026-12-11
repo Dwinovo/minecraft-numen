@@ -2,9 +2,9 @@ Numen — third-party libraries in the Numen API jars
 ===================================================
 
 The `db/sqlite` module embeds the SQLite JDBC driver org.xerial:sqlite-jdbc (which contains SQLite itself, in the public
-domain, as native libraries). It is shipped unmodified, including the native libraries, as resources under
-`META-INF/numen-sqlite-jdbc/` and loaded by a class loader of its own, so that it cannot clash with other copies of it
-that other mods ship. Besides Apache-2.0 it carries the BSD-2-Clause notice of the sqlitejdbc code it descends from
+domain, as native libraries). It is embedded as the official jar, unmodified, inside the Numen API jars (jar-in-jar on
+NeoForge, `include` on Fabric); the native libraries stay in that jar, and the loader picks one copy if another mod
+embeds the driver too. Numen has no class loader of its own for it. Besides Apache-2.0 it carries the BSD-2-Clause notice of the sqlitejdbc code it descends from
 (David Crawshaw, 2006).
 The texts below travel in every Numen API jar under `META-INF/third-party/` (this file
 and the `third-party/` folder of `licenses/`).
