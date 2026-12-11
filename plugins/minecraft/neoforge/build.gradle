@@ -65,7 +65,7 @@ neoForge {
             gameDirectory = this.mkdir(this.file("runs/client"))
         }
         data {
-            data() // NeoForge 21.1 (1.21.1) has no clientData() run type — the combined data() run + --all covers it
+            data() // NeoForge 20.6 (1.20.6) has no clientData() run type — the combined data() run + --all covers it
             gameDirectory = this.mkdir(this.file("runs/data"))
             // DataGen can be run by - "./gradlew :neoforge:runData" in Terminal.
             // Specify the modid for data generation, where to output the resulting resource, and where to look for existing resources.
