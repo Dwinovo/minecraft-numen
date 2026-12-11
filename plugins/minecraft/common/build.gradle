@@ -84,7 +84,7 @@ configurations.matching { it.name.startsWith('e2e') }.configureEach {
     resolutionStrategy.eachDependency { details ->
         def pinned = [
                 'io.netty'        : '4.1.97.Final',
-                'com.google.code.gson': '2.10.1',
+                'com.google.code.gson': '2.11.0',
                 'org.slf4j'       : '2.0.9',
         ]
         def version = pinned[details.requested.group]
@@ -108,7 +108,7 @@ dependencies {
     // 可点的消息读成不可点的。Adventure 4.21 起两种形状都认,读组件的这两个库提到这一版。
     e2eImplementation 'net.kyori:adventure-text-serializer-gson:4.21.0'
     e2eImplementation 'net.kyori:adventure-text-serializer-json-legacy-impl:4.21.0'
-    e2eImplementation 'com.google.code.gson:gson:2.10.1'
+    e2eImplementation 'com.google.code.gson:gson:2.11.0'
     e2eImplementation platform('org.junit:junit-bom:5.11.4')
     e2eImplementation 'org.junit.jupiter:junit-jupiter'
     e2eRuntimeOnly 'org.junit.platform:junit-platform-launcher'
