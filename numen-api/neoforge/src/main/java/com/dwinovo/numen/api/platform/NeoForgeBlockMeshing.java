@@ -3,7 +3,7 @@ package com.dwinovo.numen.api.platform;
 import com.dwinovo.numen.api.platform.services.IBlockMeshing;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
-import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.chunk.ChunkSectionLayer;
 import net.minecraft.client.renderer.block.BlockRenderDispatcher;
 import net.minecraft.client.renderer.block.model.BlockModelPart;
 import net.minecraft.core.BlockPos;
@@ -45,7 +45,7 @@ public final class NeoForgeBlockMeshing implements IBlockMeshing {
     }
 
     private static void mesh(BlockRenderDispatcher dispatcher, BlockAndTintGetter level, List<BlockModelPart> parts,
-                             BlockState state, BlockPos pos, PoseStack pose, Function<RenderType, VertexConsumer> layers,
+                             BlockState state, BlockPos pos, PoseStack pose, Function<ChunkSectionLayer, VertexConsumer> layers,
                              RandomSource random) {
         random.setSeed(state.getSeed(pos));
         parts.clear();

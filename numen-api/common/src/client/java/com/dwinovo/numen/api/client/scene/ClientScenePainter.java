@@ -2,7 +2,6 @@ package com.dwinovo.numen.api.client.scene;
 
 import com.dwinovo.numen.api.Constants;
 import com.dwinovo.numen.api.client.platform.ClientServices;
-import com.dwinovo.numen.api.client.render.OutputTarget;
 import com.dwinovo.numen.api.platform.services.IBlockMeshing;
 import com.dwinovo.numen.api.scene.Scene;
 import com.dwinovo.numen.api.scene.SceneCamera;
@@ -10,9 +9,13 @@ import com.dwinovo.numen.api.scene.ScenePainter;
 import com.dwinovo.numen.api.scene.SceneRequest;
 import com.dwinovo.numen.api.scene.Shot;
 import com.mojang.blaze3d.ProjectionType;
+import com.mojang.blaze3d.buffers.GpuBuffer;
+import com.mojang.blaze3d.buffers.GpuBufferSlice;
+import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.blaze3d.pipeline.TextureTarget;
 import com.mojang.blaze3d.platform.Lighting;
 import com.mojang.blaze3d.platform.NativeImage;
+import com.mojang.blaze3d.systems.RenderPass;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
@@ -26,11 +29,12 @@ import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
 import net.minecraft.client.multiplayer.ClientPacketListener;
-import net.minecraft.client.renderer.FogParameters;
 import net.minecraft.client.renderer.ItemBlockRenderTypes;
+import net.minecraft.client.renderer.chunk.ChunkSectionLayer;
+import net.minecraft.client.renderer.fog.FogRenderer;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.PerspectiveProjectionMatrixBuffer;
 import net.minecraft.client.renderer.SectionBufferBuilderPack;
 import net.minecraft.client.renderer.block.BlockRenderDispatcher;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderDispatcher;
@@ -49,6 +53,8 @@ import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 import org.joml.Matrix4fStack;
 import org.joml.Quaternionf;
+import org.joml.Vector3f;
+import org.joml.Vector4f;
 import org.lwjgl.stb.STBIWriteCallback;
 import org.lwjgl.stb.STBImageWrite;
 import org.lwjgl.system.MemoryUtil;
@@ -60,6 +66,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.OptionalDouble;
+import java.util.OptionalInt;
 import java.util.function.Function;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicReference;
@@ -92,13 +100,44 @@ public final class ClientScenePainter implements ScenePainter {
                             SceneCamera camera, IBlockMeshing.Mesher mesher, long took) {}
 
     /** 第二段出的网格:每个有内容的区块层一份,还没画出来;画完(或画失败)由第三段放掉没画的与缓冲。 */
-    private record Meshed(SectionBufferBuilderPack pack, Map<RenderType, MeshData> layers, long took) {
+    private record Meshed(SectionBufferBuilderPack pack, Map<ChunkSectionLayer, MeshData> layers, long took) {
 
-        /** 画这一层并放掉它的网格;这一层没有内容就什么也不画。 */
-        void draw(RenderType layer) {
+        /**
+         * 画这一层并放掉它的网格;这一层没有内容就什么也不画。与游戏画区块层同一套:这一层自己的管线、方块图集与光照贴图,
+         * 画进 {@code target};网格里的坐标已是相机相对的,所以模型偏移是零。
+         */
+        void draw(ChunkSectionLayer layer, TextureTarget target) {
             MeshData mesh = layers.remove(layer);
-            if (mesh != null) {
-                layer.draw(mesh);
+            if (mesh == null) {
+                return;
+            }
+            try (mesh) {
+                RenderPipeline pipeline = layer.pipeline();
+                GpuBuffer vertices = pipeline.getVertexFormat().uploadImmediateVertexBuffer(mesh.vertexBuffer());
+                GpuBuffer indices;
+                VertexFormat.IndexType indexType;
+                if (mesh.indexBuffer() == null) {
+                    RenderSystem.AutoStorageIndexBuffer sequential = RenderSystem.getSequentialBuffer(mesh.drawState().mode());
+                    indices = sequential.getBuffer(mesh.drawState().indexCount());
+                    indexType = sequential.type();
+                } else {
+                    indices = pipeline.getVertexFormat().uploadImmediateIndexBuffer(mesh.indexBuffer());
+                    indexType = mesh.drawState().indexType();
+                }
+                GpuBufferSlice transform = RenderSystem.getDynamicUniforms().writeTransform(RenderSystem.getModelViewMatrix(),
+                        new Vector4f(1f, 1f, 1f, 1f), new Vector3f(), RenderSystem.getTextureMatrix(), RenderSystem.getShaderLineWidth());
+                try (RenderPass pass = RenderSystem.getDevice().createCommandEncoder().createRenderPass(
+                        () -> "numen " + layer.label(), target.getColorTextureView(), OptionalInt.empty(),
+                        target.getDepthTextureView(), OptionalDouble.empty())) {
+                    RenderSystem.bindDefaultUniforms(pass);
+                    pass.setPipeline(pipeline);
+                    pass.bindSampler("Sampler0", layer.textureView());
+                    pass.bindSampler("Sampler2", Minecraft.getInstance().gameRenderer.lightTexture().getTextureView());
+                    pass.setUniform("DynamicTransforms", transform);
+                    pass.setVertexBuffer(0, vertices);
+                    pass.setIndexBuffer(indices, indexType);
+                    pass.drawIndexed(0, 0, mesh.drawState().indexCount(), 1);
+                }
             }
         }
 
@@ -173,10 +212,10 @@ public final class ClientScenePainter implements ScenePainter {
         SceneLevel level = prepared.level();
         Vec3 camera = prepared.camera().position();
         SectionBufferBuilderPack pack = new SectionBufferBuilderPack();
-        Map<RenderType, BufferBuilder> builders = new LinkedHashMap<>();
-        Function<RenderType, BufferBuilder> layerOf = layer -> builders.computeIfAbsent(layer,
+        Map<ChunkSectionLayer, BufferBuilder> builders = new LinkedHashMap<>();
+        Function<ChunkSectionLayer, BufferBuilder> layerOf = layer -> builders.computeIfAbsent(layer,
                 key -> new BufferBuilder(pack.buffer(key), VertexFormat.Mode.QUADS, DefaultVertexFormat.BLOCK));
-        Map<RenderType, MeshData> layers = new LinkedHashMap<>();
+        Map<ChunkSectionLayer, MeshData> layers = new LinkedHashMap<>();
         Meshed meshed = null;
         try {
             BlockRenderDispatcher dispatcher = Minecraft.getInstance().getBlockRenderer();
@@ -207,15 +246,15 @@ public final class ClientScenePainter implements ScenePainter {
                     }
                 }
             }
-            for (Map.Entry<RenderType, BufferBuilder> one : builders.entrySet()) {
+            for (Map.Entry<ChunkSectionLayer, BufferBuilder> one : builders.entrySet()) {
                 MeshData mesh = one.getValue().build();
                 if (mesh == null) {
                     continue;
                 }
                 layers.put(one.getKey(), mesh);
-                if (one.getKey() == RenderType.translucent()) {
+                if (one.getKey() == ChunkSectionLayer.TRANSLUCENT) {
                     // 网格已是相机相对坐标:按到原点的距离排,和画的时候设的排序一致
-                    mesh.sortQuads(pack.buffer(RenderType.translucent()), VertexSorting.DISTANCE_TO_ORIGIN);
+                    mesh.sortQuads(pack.buffer(ChunkSectionLayer.TRANSLUCENT), VertexSorting.DISTANCE_TO_ORIGIN);
                 }
             }
             meshed = new Meshed(pack, layers, System.nanoTime() - start);
@@ -306,28 +345,31 @@ public final class ClientScenePainter implements ScenePainter {
         float[] background = hasOpenSky(prepared.scene().dimensionType().value()) ? SKY_BACKGROUND : DARK_BACKGROUND;
         RenderSystem.getDevice().createCommandEncoder().clearColorAndDepthTextures(target.getColorTexture(),
                 ARGB.colorFromFloat(1f, background[0], background[1], background[2]), target.getDepthTexture(), 1.0);
-        OutputTarget.set(target);
+        RenderSystem.outputColorTextureOverride = target.getColorTextureView();
+        RenderSystem.outputDepthTextureOverride = target.getDepthTextureView();
         RenderSystem.backupProjectionMatrix();
         Matrix4f projection = projection(view);
-        RenderSystem.setProjectionMatrix(projection, projectionType(view));
+        PerspectiveProjectionMatrixBuffer projectionBuffer = new PerspectiveProjectionMatrixBuffer("numen_look");
+        RenderSystem.setProjectionMatrix(projectionBuffer.getBuffer(projection), projectionType(view));
         Matrix4fStack modelView = RenderSystem.getModelViewStack();
         modelView.pushMatrix();
         modelView.identity();
         Matrix4f rotation = new Matrix4f().rotation(camera.rotation().conjugate(new Quaternionf()));
         modelView.mul(rotation);
-        if (level.constantAmbientLight()) {
-            Lighting.setupNetherLevel();
-        } else {
-            Lighting.setupLevel();
-        }
-        RenderSystem.setShaderFog(FogParameters.NO_FOG);
+        GpuBufferSlice mainLights = RenderSystem.getShaderLights();
+        GpuBufferSlice mainFog = RenderSystem.getShaderFog();
+        Lighting lighting = game.gameRenderer.getLighting();
+        lighting.updateLevel(level.constantAmbientLight());
+        lighting.setupFor(Lighting.Entry.LEVEL);
+        FogRenderer noFog = new FogRenderer();
+        RenderSystem.setShaderFog(noFog.getBuffer(FogRenderer.FogMode.NONE));
         boolean hideGui = game.options.hideGui;
         List<String> entitiesNotDrawn = new ArrayList<>(prepared.entities().failed());
         List<String> blockEntitiesNotDrawn = new ArrayList<>(prepared.blockEntitiesNotRebuilt());
         try {
-            for (RenderType layer : RenderType.chunkBufferLayers()) {
-                if (layer != RenderType.translucent() && layer != RenderType.tripwire()) {
-                    meshed.draw(layer);
+            for (ChunkSectionLayer layer : ChunkSectionLayer.values()) {
+                if (layer != ChunkSectionLayer.TRANSLUCENT && layer != ChunkSectionLayer.TRIPWIRE) {
+                    meshed.draw(layer, target);
                 }
             }
             PoseStack pose = new PoseStack();
@@ -343,8 +385,8 @@ public final class ClientScenePainter implements ScenePainter {
                 // 游戏自己的缓冲里不留我们的东西:此刻画在我们的画布上
                 buffers.endBatch();
             }
-            meshed.draw(RenderType.translucent());
-            meshed.draw(RenderType.tripwire());
+            meshed.draw(ChunkSectionLayer.TRANSLUCENT, target);
+            meshed.draw(ChunkSectionLayer.TRIPWIRE, target);
             SceneLabels.Marks marks = SceneLabels.mark(game, projection, rotation, view, level, drawn);
             AtomicReference<NativeImage> read = new AtomicReference<>();
             Screenshot.takeScreenshot(target, read::set);
@@ -360,7 +402,12 @@ public final class ClientScenePainter implements ScenePainter {
             blockEntityDispatcher.prepare(game.level, game.gameRenderer.getMainCamera(), game.hitResult);
             modelView.popMatrix();
             RenderSystem.restoreProjectionMatrix();
-            OutputTarget.set(null);
+            RenderSystem.outputColorTextureOverride = null;
+            RenderSystem.outputDepthTextureOverride = null;
+            projectionBuffer.close();
+            RenderSystem.setShaderFog(mainFog);
+            noFog.close();
+            RenderSystem.setShaderLights(mainLights);
             target.destroyBuffers();
         }
     }
