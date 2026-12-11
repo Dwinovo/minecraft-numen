@@ -90,7 +90,7 @@ public final class StatusApi {
         NumenPlayer self = call.her();
         List<String> structures = new ArrayList<>();
         if (self.level() instanceof ServerLevel sl) {
-            Registry<Structure> reg = sl.registryAccess().registryOrThrow(Registries.STRUCTURE);
+            Registry<Structure> reg = sl.registryAccess().lookupOrThrow(Registries.STRUCTURE);
             for (Structure s : sl.structureManager().getAllStructuresAt(self.blockPosition()).keySet()) {
                 ResourceLocation key = reg.getKey(s);
                 if (key != null) {

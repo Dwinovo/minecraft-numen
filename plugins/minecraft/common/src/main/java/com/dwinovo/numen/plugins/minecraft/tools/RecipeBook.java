@@ -66,9 +66,11 @@ public final class RecipeBook {
 
     static boolean takes(Recipe<?> recipe, ItemStack stack) {
         if (recipe instanceof SmithingRecipe sm) {
-            return sm.isTemplateIngredient(stack) || sm.isBaseIngredient(stack) || sm.isAdditionIngredient(stack);
+            return Ingredient.testOptionalIngredient(sm.templateIngredient(), stack)
+                    || Ingredient.testOptionalIngredient(sm.baseIngredient(), stack)
+                    || Ingredient.testOptionalIngredient(sm.additionIngredient(), stack);
         }
-        for (Ingredient ing : recipe.getIngredients()) {
+        for (Ingredient ing : recipe.placementInfo().ingredients()) {
             if (ing.test(stack)) {
                 return true;
             }
@@ -78,7 +80,7 @@ public final class RecipeBook {
 
     private static RecipePage collect(NumenPlayer self, BiPredicate<Recipe<?>, ItemStack> wanted) {
         ServerLevel level = self.serverLevel();
-        return collect(level.getRecipeManager().getRecipes(), level.registryAccess(), wanted,
+        return collect(level.recipeAccess().getRecipes(), level.registryAccess(), wanted,
                 (holder, recipe, result) -> CraftOps.recipe(holder, recipe, result, self));
     }
 
@@ -103,21 +105,21 @@ public final class RecipeBook {
                     continue;
                 }
                 if (r instanceof CraftingRecipe cr && isCrafting(r)) {
-                    // 1.21.1 没有 PlacementInfo,空输入表的老启发式保留
-                    if (cr.getIngredients().stream().allMatch(Ingredient::isEmpty)) {
+                    // 摆不进格的(静态清单是空的)同样是产出依赖输入的那种
+                    if (cr.placementInfo().isImpossibleToPlace()) {
                         continue;
                     }
                     described.add(crafting.of(holder, cr, result));
                 } else if (r instanceof AbstractCookingRecipe cook) {
-                    described.add(row(holder, r, result, List.of(describeIngredient(cook.getIngredients().get(0))),
-                            Optional.of(cook.getCookingTime())));
+                    described.add(row(holder, r, result, List.of(describeIngredient(cook.input())),
+                            Optional.of(cook.cookingTime())));
                 } else if (r instanceof StonecutterRecipe sc) {
-                    described.add(row(holder, r, result, List.of(describeIngredient(sc.getIngredients().get(0))),
+                    described.add(row(holder, r, result, List.of(describeIngredient(sc.input())),
                             Optional.empty()));
                 } else if (r instanceof SmithingRecipe) {
                     described.add(row(holder, r, result, List.of(), Optional.empty()));
                 } else {
-                    skeletons.add(row(holder, r, result, r.getIngredients().stream().filter(i -> !i.isEmpty())
+                    skeletons.add(row(holder, r, result, r.placementInfo().ingredients().stream().filter(i -> !i.isEmpty())
                             .map(RecipeBook::describeIngredient).toList(), Optional.empty()));
                 }
             } catch (RuntimeException broken) {
@@ -134,7 +136,7 @@ public final class RecipeBook {
     /** 不在合成格里做的一条配方(合成配方的那一行由 {@link CraftOps#recipe} 出)。 */
     private static com.dwinovo.numen.api.knowledge.Recipe row(RecipeHolder<?> holder, Recipe<?> recipe, ItemStack result,
                                                           List<String> ingredients, Optional<Integer> ticks) {
-        return new com.dwinovo.numen.api.knowledge.Recipe(Optional.of(holder.id().toString()), categoryOf(recipe),
+        return new com.dwinovo.numen.api.knowledge.Recipe(Optional.of(holder.id().location().toString()), categoryOf(recipe),
                 Optional.empty(), BuiltInRegistries.ITEM.getKey(result.getItem()).toString(), result.getCount(),
                 List.of(), ingredients, List.of(), Optional.empty(), Optional.empty(), ticks);
     }
@@ -144,8 +146,8 @@ public final class RecipeBook {
      * 种只列前几种、记下还有几种)——免得一类料把模型引到某一种具体的东西上。合成缺料时说缺什么用的是同一套叫法。
      */
     static String describeIngredient(Ingredient ing) {
-        List<String> paths = java.util.Arrays.stream(ing.getItems())   // 1.21.1: getItems() -> ItemStack[]
-                .map(s -> BuiltInRegistries.ITEM.getKey(s.getItem()).getPath())
+        List<String> paths = ing.items()
+                .map(item -> BuiltInRegistries.ITEM.getKey(item.value()).getPath())
                 .distinct()
                 .toList();
         if (paths.isEmpty()) {

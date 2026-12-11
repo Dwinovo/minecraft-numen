@@ -1,5 +1,6 @@
 package com.dwinovo.numen.plugins.minecraft.pathing.gametest;
 
+import net.minecraft.world.entity.EntitySpawnReason;
 import static com.dwinovo.numen.plugins.minecraft.pathing.gametest.Trial.ARENA;
 
 import com.dwinovo.numen.plugins.minecraft.pathing.search.Goals;
@@ -62,7 +63,7 @@ public class DynamicGameTests {
     @GameTest(template = ARENA, batch = BATCH, timeoutTicks = 576)
     public static void follows_a_moving_target(GameTestHelper helper) {
         Trial t = new Trial(helper).floor();
-        Pig pig = EntityType.PIG.create(t.level);
+        Pig pig = EntityType.PIG.create(t.level, EntitySpawnReason.STRUCTURE);
         pig.setNoAi(true);
         BlockPos from = t.at(12, 1, 20);
         pig.moveTo(from.getX() + 0.5, from.getY(), from.getZ() + 0.5, 0, 0);

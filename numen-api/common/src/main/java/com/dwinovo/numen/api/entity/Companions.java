@@ -413,7 +413,7 @@ public final class Companions {
         // 停牌又把那一轮整个作废——白烧一次请求,还多一条没人看的对话。
         String where = "You died in " + body.level().dimension().location() + " at "
                 + com.dwinovo.numen.api.sdk.Positions.literal(body.blockPosition()) + ". "
-                + (body.level().getGameRules().getBoolean(net.minecraft.world.level.GameRules.RULE_KEEPINVENTORY)
+                + (body.serverLevel().getGameRules().getBoolean(net.minecraft.world.level.GameRules.RULE_KEEPINVENTORY)
                 ? "This world has keepInventory on, so everything in your inventory is still on you."
                 : "What was in your inventory dropped where you died, by the vanilla rules.");
         String diedOf = cause;

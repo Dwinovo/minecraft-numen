@@ -1,5 +1,6 @@
 package com.dwinovo.numen.plugins.minecraft.gametest;
 
+import net.minecraft.world.entity.EntitySpawnReason;
 import com.dwinovo.numen.api.entity.CompanionFactory;
 import com.dwinovo.numen.api.entity.NumenPlayer;
 import net.minecraft.core.BlockPos;
@@ -85,7 +86,7 @@ public class InteractGameTests {
     /** 左键手边的一头猪:打了一下,猪掉了血。 */
     @GameTest(template = "floor16", timeoutTicks = 200, batch = "numen_interact")
     public static void interact_entity_left_click_hits_a_pig(GameTestHelper helper) {
-        net.minecraft.world.entity.animal.Pig pig = net.minecraft.world.entity.EntityType.PIG.create(helper.getLevel());
+        net.minecraft.world.entity.animal.Pig pig = net.minecraft.world.entity.EntityType.PIG.create(helper.getLevel(), EntitySpawnReason.STRUCTURE);
         BlockPos at = helper.absolutePos(new BlockPos(10, 2, 11));
         pig.moveTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0.0f, 0.0f);
         pig.setNoAi(true);
@@ -155,7 +156,7 @@ public class InteractGameTests {
     /** 鼠标左键打实体先过权限层,谁驱动她都绕不开:只许看的模式下直接 mouse().attack(cow) 被拒、牛一滴血没掉;放行了才打下去。 */
     @GameTest(template = "floor16", timeoutTicks = 100, batch = "numen_interact")
     public static void the_mouse_asks_the_permission_layer_before_hitting_an_entity(GameTestHelper helper) {
-        net.minecraft.world.entity.animal.Cow cow = net.minecraft.world.entity.EntityType.COW.create(helper.getLevel());
+        net.minecraft.world.entity.animal.Cow cow = net.minecraft.world.entity.EntityType.COW.create(helper.getLevel(), EntitySpawnReason.STRUCTURE);
         BlockPos at = helper.absolutePos(new BlockPos(8, 2, 8));
         cow.moveTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0.0f, 0.0f);
         cow.setNoAi(true);
@@ -207,7 +208,7 @@ public class InteractGameTests {
     /** 拿空桶右键手边的一头牛:挤了奶,空桶换成了一桶牛奶;回执只说牛接了这一下,背包里变了什么她自己看。 */
     @GameTest(template = "floor16", timeoutTicks = 200, batch = "numen_interact")
     public static void interact_entity_milks_a_cow(GameTestHelper helper) {
-        var cow = net.minecraft.world.entity.EntityType.COW.create(helper.getLevel());
+        var cow = net.minecraft.world.entity.EntityType.COW.create(helper.getLevel(), EntitySpawnReason.STRUCTURE);
         BlockPos at = helper.absolutePos(new BlockPos(10, 2, 7));
         cow.moveTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0.0f, 0.0f);
         cow.setNoAi(true);
@@ -258,7 +259,7 @@ public class InteractGameTests {
 
     /** 一只不动的狼,放在 {@code rel} 那一格。 */
     static net.minecraft.world.entity.animal.Wolf wolfAt(GameTestHelper helper, BlockPos rel) {
-        var wolf = net.minecraft.world.entity.EntityType.WOLF.create(helper.getLevel());
+        var wolf = net.minecraft.world.entity.EntityType.WOLF.create(helper.getLevel(), EntitySpawnReason.STRUCTURE);
         BlockPos at = helper.absolutePos(rel);
         wolf.moveTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0.0f, 0.0f);
         wolf.setNoAi(true);
@@ -497,7 +498,7 @@ public class InteractGameTests {
     /** 盔甲架:点头部放上头盔,点腿部放上护腿,空手点腿部取下护腿——头盔还在架子上,护腿回到她手里。 */
     @GameTest(template = "floor16", timeoutTicks = 400, batch = "numen_interact")
     public static void use_entity_at_a_part_dresses_and_undresses_an_armor_stand(GameTestHelper helper) {
-        var stand = net.minecraft.world.entity.EntityType.ARMOR_STAND.create(helper.getLevel());
+        var stand = net.minecraft.world.entity.EntityType.ARMOR_STAND.create(helper.getLevel(), EntitySpawnReason.STRUCTURE);
         BlockPos at = helper.absolutePos(new BlockPos(8, 2, 4));
         stand.moveTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0.0f, 0.0f);
         helper.getLevel().addFreshEntity(stand);

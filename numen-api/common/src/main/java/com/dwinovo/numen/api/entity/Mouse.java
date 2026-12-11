@@ -526,14 +526,14 @@ public class Mouse {
     private InteractionResult useItemOn(ServerLevel level, ItemStack stack, InteractionHand hand, BlockHitResult hit) {
         BlockPos pos = hit.getBlockPos();
         body.resetLastActionTime();
-        if (pos.getY() >= level.getMaxBuildHeight() || !level.mayInteract(body, pos)) {
+        if (pos.getY() > level.getMaxY() || !level.mayInteract(body, pos)) {
             return InteractionResult.PASS;
         }
         InteractionResult result = body.gameMode.useItemOn(body, level, stack, hand, hit);
         if (result.consumesAction()) {
             CriteriaTriggers.ANY_BLOCK_USE.trigger(body, pos, stack.copy());
         }
-        if (result.shouldSwing()) {
+        if (swingsOnServer(result)) {
             body.swing(hand, true);
         }
         return result;
@@ -554,10 +554,19 @@ public class Mouse {
     /** 用手里的东西({@code useItem}),交回它的答复。 */
     private InteractionResult useItem(ServerLevel level, ItemStack stack, InteractionHand hand) {
         InteractionResult result = body.gameMode.useItem(body, level, stack, hand);
-        if (result.shouldSwing()) {
+        if (swingsOnServer(result)) {
             body.swing(hand);
         }
         return result;
+    }
+
+    /**
+     * 服务端该不该替这一下挥手:与原版服务端收包时同一个判据({@code ServerGamePacketListenerImpl.handleUseItemOn/handleUseItem}),
+     * 1.21.2 起是成功且挥手的一方是服务端。
+     */
+    private static boolean swingsOnServer(InteractionResult result) {
+        return result instanceof InteractionResult.Success success
+                && success.swingSource() == InteractionResult.SwingSource.SERVER;
     }
 
     /** 右键可能改到的几格:点中的那一格、它面前那一格,各连同上下一格。 */

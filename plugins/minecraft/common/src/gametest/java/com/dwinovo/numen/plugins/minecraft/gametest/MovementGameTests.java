@@ -1,5 +1,7 @@
 package com.dwinovo.numen.plugins.minecraft.gametest;
 
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EntitySpawnReason;
 import com.dwinovo.numen.api.gametest.Bodies;
 import com.dwinovo.numen.api.entity.CompanionFactory;
 import com.dwinovo.numen.api.entity.NumenPlayer;
@@ -128,8 +130,8 @@ public class MovementGameTests {
         }
         // 船放在水面高度(rel y1 的水,面在 +0.9),别沉进水里被浮力弹上天
         BlockPos boatAt = helper.absolutePos(new BlockPos(6, 2, 8));
-        var boat = new net.minecraft.world.entity.vehicle.Boat(
-                level, boatAt.getX() + 0.5, boatAt.getY() - 1 + 0.9, boatAt.getZ() + 0.5);
+        var boat = EntityType.OAK_BOAT.create(level, EntitySpawnReason.STRUCTURE);
+        boat.moveTo(boatAt.getX() + 0.5, boatAt.getY() - 1 + 0.9, boatAt.getZ() + 0.5, 0, 0);
         level.addFreshEntity(boat);
 
         NumenPlayer companion = spawnAt(helper, "gametest_pilot", new BlockPos(3, 2, 8), false);
@@ -166,8 +168,8 @@ public class MovementGameTests {
             }
         }
         BlockPos boatAt = helper.absolutePos(new BlockPos(7, 2, 7));
-        var boat = new net.minecraft.world.entity.vehicle.Boat(
-                level, boatAt.getX() + 0.5, boatAt.getY() - 1, boatAt.getZ() + 0.5);
+        var boat = EntityType.OAK_BOAT.create(level, EntitySpawnReason.STRUCTURE);
+        boat.moveTo(boatAt.getX() + 0.5, boatAt.getY() - 1, boatAt.getZ() + 0.5, 0, 0);
         level.addFreshEntity(boat);
         BlockPos stone = helper.absolutePos(new BlockPos(7, 2, 5));
         level.setBlockAndUpdate(stone, Blocks.STONE.defaultBlockState());
@@ -312,7 +314,7 @@ public class MovementGameTests {
     @GameTest(template = "floor16", timeoutTicks = 200, batch = "numen_terrain")
     public static void follow_an_entity_ends_when_it_is_gone(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
-        var pig = net.minecraft.world.entity.EntityType.PIG.create(level);
+        var pig = net.minecraft.world.entity.EntityType.PIG.create(level, EntitySpawnReason.STRUCTURE);
         BlockPos at = helper.absolutePos(new BlockPos(11, 2, 11));
         pig.moveTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0.0f, 0.0f);
         pig.setNoAi(true);

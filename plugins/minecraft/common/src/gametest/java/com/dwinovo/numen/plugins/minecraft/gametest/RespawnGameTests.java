@@ -51,7 +51,7 @@ public class RespawnGameTests {
         ServerPlayer watcher = presentPlayer(helper, null, "gt_watcher");
         said(watcher);   // 观察者自己加入时听到的不算
 
-        died.kill();
+        died.kill(level);
 
         List<OwnerLine.Said> heard = new ArrayList<>();
         succeedWhen(helper, () -> {
@@ -101,7 +101,7 @@ public class RespawnGameTests {
         ServerPlayer owner = presentPlayer(helper, died, "gt_bedowner");
         died.setRespawnPosition(level.dimension(), bed, 0.0f, false, false);
 
-        died.kill();
+        died.kill(level);
 
         BlockPos goal = helper.absolutePos(new BlockPos(12, 2, 12));
         steps(helper)

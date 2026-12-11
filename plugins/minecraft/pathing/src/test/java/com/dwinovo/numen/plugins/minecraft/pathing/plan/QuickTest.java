@@ -184,8 +184,8 @@ class QuickTest {
         }
 
         @Override
-        public int getMinBuildHeight() {
-            return world.getMinBuildHeight();
+        public int getMinY() {
+            return world.getMinY();
         }
     }
 

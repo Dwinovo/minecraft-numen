@@ -142,8 +142,8 @@ public class DetourGameTests {
         if (stocked) {
             ItemStack pick = new ItemStack(Items.DIAMOND_PICKAXE);
             if (efficiency > 0) {
-                pick.enchant(helper.getLevel().registryAccess().registryOrThrow(Registries.ENCHANTMENT)
-                        .getHolderOrThrow(Enchantments.EFFICIENCY), efficiency);
+                pick.enchant(helper.getLevel().registryAccess().lookupOrThrow(Registries.ENCHANTMENT)
+                        .getOrThrow(Enchantments.EFFICIENCY), efficiency);
             }
             her.getInventory().add(pick);
             her.getInventory().add(new ItemStack(Items.COBBLESTONE, 64));

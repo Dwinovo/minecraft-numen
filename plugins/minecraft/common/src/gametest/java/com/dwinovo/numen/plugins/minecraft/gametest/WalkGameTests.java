@@ -1,5 +1,6 @@
 package com.dwinovo.numen.plugins.minecraft.gametest;
 
+import net.minecraft.world.entity.EntitySpawnReason;
 import static com.dwinovo.numen.plugins.minecraft.gametest.GameTestKit.*;
 
 import com.dwinovo.numen.api.entity.CompanionFactory;
@@ -145,7 +146,7 @@ public class WalkGameTests {
     public static void dismount_steps_off_the_boat(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         NumenPlayer companion = spawnAt(helper, "gametest_rower", new BlockPos(7, 2, 7), false);
-        Boat boat = EntityType.BOAT.create(level);
+        Boat boat = EntityType.OAK_BOAT.create(level, EntitySpawnReason.STRUCTURE);
         BlockPos at = helper.absolutePos(new BlockPos(7, 2, 7));
         boat.moveTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0, 0);
         level.addFreshEntity(boat);
@@ -183,7 +184,7 @@ public class WalkGameTests {
     public static void a_walk_while_riding_a_minecart_is_refused_and_never_steps_off(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         NumenPlayer companion = spawnAt(helper, "gametest_passenger", new BlockPos(7, 2, 7), false);
-        net.minecraft.world.entity.vehicle.Minecart cart = EntityType.MINECART.create(level);
+        net.minecraft.world.entity.vehicle.Minecart cart = EntityType.MINECART.create(level, EntitySpawnReason.STRUCTURE);
         BlockPos at = helper.absolutePos(new BlockPos(7, 2, 7));
         cart.moveTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0, 0);
         level.addFreshEntity(cart);

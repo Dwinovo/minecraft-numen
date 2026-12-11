@@ -1,5 +1,6 @@
 package com.dwinovo.numen.plugins.minecraft.gametest;
 
+import net.minecraft.world.entity.EntitySpawnReason;
 import com.dwinovo.numen.api.entity.CompanionFactory;
 import com.dwinovo.numen.api.entity.NumenPlayer;
 import net.minecraft.core.BlockPos;
@@ -61,7 +62,7 @@ public class SleepGameTests {
     @GameTest(template = "floor16", timeoutTicks = 200, batch = "numen_sleep_danger")
     public static void sleep_with_a_monster_nearby_hands_back_the_reason(GameTestHelper helper) {
         placeBed(helper, new BlockPos(5, 2, 5));
-        var zombie = net.minecraft.world.entity.EntityType.ZOMBIE.create(helper.getLevel());
+        var zombie = net.minecraft.world.entity.EntityType.ZOMBIE.create(helper.getLevel(), EntitySpawnReason.STRUCTURE);
         BlockPos at = helper.absolutePos(new BlockPos(9, 2, 5));
         zombie.moveTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0.0f, 0.0f);
         zombie.setNoAi(true);

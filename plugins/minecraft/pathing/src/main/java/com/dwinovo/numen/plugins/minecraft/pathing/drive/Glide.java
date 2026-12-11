@@ -275,7 +275,7 @@ final class Glide {
                 break;
             }
         }
-        return Math.min(highest + CRUISE_MARGIN, craft.world().getMinBuildHeight() + craft.world().getHeight() - 2);
+        return Math.min(highest + CRUISE_MARGIN, craft.world().getMinY() + craft.world().getHeight() - 2);
     }
 
     /**
@@ -293,7 +293,7 @@ final class Glide {
         }
         int ax = (int) Math.round(dx / length * 2);
         int az = (int) Math.round(dz / length * 2);
-        int floorY = craft.world().getMinBuildHeight();
+        int floorY = craft.world().getMinY();
         record Edge(BlockPos cell, int drop) {}
         List<Edge> edges = new ArrayList<>();
         for (int x = -EDGE_RADIUS; x <= EDGE_RADIUS; x++) {
@@ -481,7 +481,7 @@ final class Glide {
         double ux = dx / run;
         double uz = dz / run;
         BodyStats stats = craft.snapshot().stats();
-        double limit = Math.min(craft.world().getMinBuildHeight() + craft.world().getHeight() - 2, pos.y + lift(mobility));
+        double limit = Math.min(craft.world().getMinY() + craft.world().getHeight() - 2, pos.y + lift(mobility));
         for (double top = Math.max(cruise(craft, pos, ux, uz, run), pos.y + CLIMB_STEP); top <= limit; top += CLIMB_STEP) {
             double height = Math.min(top, limit);
             double climbRun = (height - pos.y) * CLIMB_RUN;

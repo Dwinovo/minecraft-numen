@@ -1,5 +1,6 @@
 package com.dwinovo.numen.plugins.minecraft.gametest;
 
+import net.minecraft.world.entity.EntitySpawnReason;
 import com.dwinovo.numen.api.NumenPlugins;
 import com.dwinovo.numen.api.agent.provider.LlmToolCall;
 import com.dwinovo.numen.api.agent.loop.Program;
@@ -220,9 +221,9 @@ public class ScriptGameTests {
         helper.assertTrue(got.get("logs").getAsInt() >= 20 && got.get("oak").getAsBoolean(),
                 "##logs is every log of the tag, in its default state: " + got);
         helper.assertTrue(got.get("oak_states").getAsInt() == 12, "##*oak_logs is 4 blocks of 3 axes: " + got);
-        int height = level.getMaxBuildHeight() - level.getMinBuildHeight();
-        helper.assertTrue(got.get("count").getAsInt() == 4 * height && got.get("lowest").getAsInt() == level.getMinBuildHeight()
-                        && got.get("highest").getAsInt() == level.getMaxBuildHeight() - 1,
+        int height = level.getMaxY() + 1 - level.getMinY();
+        helper.assertTrue(got.get("count").getAsInt() == 4 * height && got.get("lowest").getAsInt() == level.getMinY()
+                        && got.get("highest").getAsInt() == level.getMaxY(),
                 "expand_vert reaches from the lowest to the highest block: " + got);
         CompanionFactory.despawn(level.getServer(), her);
         helper.succeed();
@@ -233,7 +234,7 @@ public class ScriptGameTests {
     public static void an_entity_a_scan_found_is_a_place_to_walk_to(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         NumenPlayer her = spawnAt(helper, "gametest_lua_herder", new BlockPos(2, 2, 2), false);
-        var cow = net.minecraft.world.entity.EntityType.COW.create(level);
+        var cow = net.minecraft.world.entity.EntityType.COW.create(level, EntitySpawnReason.STRUCTURE);
         helper.assertTrue(cow != null, "the cow did not spawn");
         BlockPos at = helper.absolutePos(new BlockPos(12, 2, 12));
         cow.moveTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0.0f, 0.0f);

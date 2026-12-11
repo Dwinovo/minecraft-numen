@@ -6,7 +6,7 @@ import com.dwinovo.numen.plugins.minecraft.pathing.world.Semantics;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.vehicle.Boat;
+import net.minecraft.world.entity.vehicle.AbstractBoat;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.ArrayList;
@@ -97,7 +97,7 @@ public final class BoatNav {
 
     public Status tick() {
         Entity vehicle = player.getVehicle();
-        if (!(vehicle instanceof Boat boat)) {
+        if (!(vehicle instanceof AbstractBoat boat)) {
             failReason = "no longer in a boat";
             return Status.FAILED;
         }

@@ -38,12 +38,12 @@ class LoadedBlocks {
     }
 
     int minY() {
-        return level.getMinBuildHeight();
+        return level.getMinY();
     }
 
     /** 世界里最高的一格。 */
     int maxY() {
-        return level.getMaxBuildHeight() - 1;
+        return level.getMaxY();
     }
 
     ServerLevel level() {

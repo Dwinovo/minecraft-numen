@@ -248,7 +248,7 @@ public final class NumenCommands {
         NumenPlayer her = named.get(0);
         String program = StringArgumentType.getString(ctx, "program");
         MinecraftServer server = caller.getServer();
-        server.tell(new TickTask(server.getTickCount(), () -> com.dwinovo.numen.api.program.ServerPrograms.launch(her,
+        server.schedule(new TickTask(server.getTickCount(), () -> com.dwinovo.numen.api.program.ServerPrograms.launch(her,
                 "drive", program, com.dwinovo.numen.api.seat.ServerSeats.transport(),
                 receipt -> report(caller, her, receipt))));
         return 1;

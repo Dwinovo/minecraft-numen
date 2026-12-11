@@ -1,5 +1,6 @@
 package com.dwinovo.numen.plugins.minecraft.pathing.gametest;
 
+import net.minecraft.world.entity.EntitySpawnReason;
 import static com.dwinovo.numen.plugins.minecraft.pathing.gametest.Trial.ARENA;
 
 import com.dwinovo.numen.plugins.minecraft.pathing.api.NavRequest;
@@ -85,7 +86,7 @@ public class RecheckGameTests {
         Trial t = new Trial(helper).floor();
         corridor(t);
         BlockPos cell = t.at(12, 1, 5);
-        Boat boat = EntityType.BOAT.create(t.level);
+        Boat boat = EntityType.OAK_BOAT.create(t.level, EntitySpawnReason.STRUCTURE);
         boat.moveTo(cell.getX() + 0.5, cell.getY(), cell.getZ() + 0.5, 90, 0);
         t.level.addFreshEntity(boat);
         TestBody body = t.body(4, 1, 5);

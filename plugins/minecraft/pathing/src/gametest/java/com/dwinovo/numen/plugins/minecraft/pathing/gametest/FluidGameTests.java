@@ -96,8 +96,8 @@ public class FluidGameTests {
         pool(t, 6, 0, 11, 39, 3);
         TestBody body = t.body(3, 1, 5);
         ItemStack boots = new ItemStack(Items.LEATHER_BOOTS);
-        boots.enchant(t.level.registryAccess().registryOrThrow(net.minecraft.core.registries.Registries.ENCHANTMENT)
-                .getHolderOrThrow(net.minecraft.world.item.enchantment.Enchantments.FROST_WALKER), 2);
+        boots.enchant(t.level.registryAccess().lookupOrThrow(net.minecraft.core.registries.Registries.ENCHANTMENT)
+                .getOrThrow(net.minecraft.world.item.enchantment.Enchantments.FROST_WALKER), 2);
         body.setItemSlot(net.minecraft.world.entity.EquipmentSlot.FEET, boots);
         t.go(body, Goals.at(t.at(14, 1, 5)), RouteSpec.defaults())
                 // 冰霜行者冻住的水面是原版在身体经过时自己冻的,过一阵又化回水,不是导航动的手

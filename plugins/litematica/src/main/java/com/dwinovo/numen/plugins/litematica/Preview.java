@@ -124,7 +124,7 @@ final class Preview {
      */
     private static BlockState parse(String written, int index) {
         try {
-            return BlockStateParser.parseForBlock(BuiltInRegistries.BLOCK.asLookup(), written.trim(), false).blockState();
+            return BlockStateParser.parseForBlock(BuiltInRegistries.BLOCK, written.trim(), false).blockState();
         } catch (CommandSyntaxException bad) {
             throw new ApiError(ErrorKind.BAD_ARGUMENT, "Cell " + index + ": " + written + " — " + bad.getMessage(), null);
         }

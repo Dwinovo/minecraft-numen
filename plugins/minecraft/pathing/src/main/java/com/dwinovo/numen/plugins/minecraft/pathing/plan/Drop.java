@@ -59,7 +59,7 @@ final class Drop implements Move {
         int tz = from.getZ() + heading.dz();
         double f0 = stance.feetY();
         // 落点是往下第一个待得住的节点;下一级只收低一个节点处,那里待不住,落点就更深或没有,不必再往下找
-        int lowest = kind == MoveKind.DESCEND ? from.getY() - 1 : draft.getMinBuildHeight();
+        int lowest = kind == MoveKind.DESCEND ? from.getY() - 1 : draft.getMinY();
         BlockPos to = null;
         Stance landing = null;
         BlockPos.MutableBlockPos cell = new BlockPos.MutableBlockPos(tx, from.getY() - 1, tz);

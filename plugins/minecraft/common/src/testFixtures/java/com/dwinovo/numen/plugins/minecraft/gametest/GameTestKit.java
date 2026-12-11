@@ -614,7 +614,7 @@ public final class GameTestKit {
                                                                 String name) {
         var owner = presentPlayer(helper, companion, name);
         BlockPos at = helper.absolutePos(new BlockPos(0, 2, 0));
-        owner.teleportTo(helper.getLevel(), at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0, 0);
+        owner.teleportTo(helper.getLevel(), at.getX() + 0.5, at.getY(), at.getZ() + 0.5, java.util.Set.of(), 0, 0, true);
         return owner;
     }
     /** 主人客户端的座位,按玩家:每刻替他把名下在世界里的同伴的座位都坐上({@link #seatOwned})。 */
@@ -692,7 +692,7 @@ public final class GameTestKit {
         var player = new net.minecraft.server.level.ServerPlayer(server, level, profile,
                 new net.minecraft.server.level.ClientInformation(language, info.viewDistance(), info.chatVisibility(),
                         info.chatColors(), info.modelCustomisation(), info.mainHand(), info.textFilteringEnabled(),
-                        info.allowsListing()));
+                        info.allowsListing(), info.particleStatus()));
         OwnerLine line = new OwnerLine(true);
         LINES.put(profile.getId(), line);
         server.getPlayerList().placeNewPlayer(line, player,

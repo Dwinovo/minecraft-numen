@@ -55,7 +55,7 @@ public abstract class GameTestServerWorldMixin {
                             + "Lnet/minecraft/world/level/levelgen/WorldDimensions$Complete;"))
     private static WorldDimensions.Complete numen$withDatapackDimensions(WorldDimensions preset, Registry<LevelStem> empty,
             Operation<WorldDimensions.Complete> bake, @Local(argsOnly = true) WorldLoader.DataLoadContext context) {
-        return bake.call(preset, context.datapackDimensions().registryOrThrow(Registries.LEVEL_STEM));
+        return bake.call(preset, context.datapackDimensions().lookupOrThrow(Registries.LEVEL_STEM));
     }
 
     @ModifyExpressionValue(

@@ -1,5 +1,6 @@
 package com.dwinovo.numen.plugins.minecraft.pathing.gametest;
 
+import net.minecraft.world.entity.EntitySpawnReason;
 import static com.dwinovo.numen.plugins.minecraft.pathing.gametest.Trial.ARENA;
 
 import com.dwinovo.numen.plugins.minecraft.pathing.api.Outcome;
@@ -39,7 +40,7 @@ public class TerminationGameTests {
 
     /** 在 {@code (x, y, z)} 这一格里放一只不动的潜影贝:一格见方的实心挡板。 */
     private static void shulker(Trial t, int x, int y, int z) {
-        Shulker shulker = EntityType.SHULKER.create(t.level);
+        Shulker shulker = EntityType.SHULKER.create(t.level, EntitySpawnReason.STRUCTURE);
         BlockPos at = t.at(x, y, z);
         shulker.setNoAi(true);
         shulker.setInvulnerable(true);

@@ -39,7 +39,7 @@ public final class LiveWorld implements Terrain {
     /** 高度图 {@code MOTION_BLOCKING}。 */
     @Override
     public int top(int x, int z) {
-        return isLoaded(x, z) ? level.getHeight(Heightmap.Types.MOTION_BLOCKING, x, z) : getMinBuildHeight();
+        return isLoaded(x, z) ? level.getHeight(Heightmap.Types.MOTION_BLOCKING, x, z) : getMinY();
     }
 
     private LevelChunk chunk(int x, int z) {
@@ -80,8 +80,8 @@ public final class LiveWorld implements Terrain {
     }
 
     @Override
-    public int getMinBuildHeight() {
-        return level.getMinBuildHeight();
+    public int getMinY() {
+        return level.getMinY();
     }
 
     @Override

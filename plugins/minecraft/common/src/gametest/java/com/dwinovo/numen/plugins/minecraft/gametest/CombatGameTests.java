@@ -1,5 +1,6 @@
 package com.dwinovo.numen.plugins.minecraft.gametest;
 
+import net.minecraft.world.entity.EntitySpawnReason;
 import com.dwinovo.numen.api.gametest.Bodies;
 import com.dwinovo.numen.plugins.minecraft.combat.Menace;
 import com.dwinovo.numen.plugins.minecraft.combat.Swing;
@@ -78,7 +79,7 @@ public class CombatGameTests {
     public static void attack_walks_in_on_a_creature_that_outreaches_her(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         NumenPlayer companion = armedCompanion(helper, new BlockPos(2, 2, 2));
-        var slime = EntityType.SLIME.create(level);
+        var slime = EntityType.SLIME.create(level, EntitySpawnReason.STRUCTURE);
         helper.assertTrue(slime != null, "slime did not spawn");
         slime.setSize(14, true);
         BlockPos at = helper.absolutePos(new BlockPos(11, 2, 11));
@@ -110,7 +111,7 @@ public class CombatGameTests {
     public static void attack_steps_in_on_a_target_at_the_far_edge_of_its_cell(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         NumenPlayer companion = armedCompanion(helper, new BlockPos(5, 2, 8));
-        Zombie zombie = EntityType.ZOMBIE.create(level);
+        Zombie zombie = EntityType.ZOMBIE.create(level, EntitySpawnReason.STRUCTURE);
         helper.assertTrue(zombie != null, "zombie did not spawn");
         BlockPos at = helper.absolutePos(new BlockPos(8, 2, 8));
         zombie.moveTo(at.getX() + 0.95, at.getY(), at.getZ() + 0.5, 0.0f, 0.0f);
@@ -137,7 +138,7 @@ public class CombatGameTests {
     public static void attack_closes_in_on_a_target_that_never_stands_still(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         NumenPlayer companion = armedCompanion(helper, new BlockPos(2, 2, 8));
-        Zombie zombie = EntityType.ZOMBIE.create(level);
+        Zombie zombie = EntityType.ZOMBIE.create(level, EntitySpawnReason.STRUCTURE);
         helper.assertTrue(zombie != null, "zombie did not spawn");
         BlockPos at = helper.absolutePos(new BlockPos(12, 2, 8));
         zombie.moveTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0.0f, 0.0f);
@@ -220,7 +221,7 @@ public class CombatGameTests {
                 "gametest_far_fighter", java.util.UUID.randomUUID(), level,
                 new net.minecraft.world.phys.Vec3(cx * 16 + 13.5, y, z + 0.5));
         companion.getInventory().add(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.IRON_SWORD));
-        Zombie zombie = EntityType.ZOMBIE.create(level);
+        Zombie zombie = EntityType.ZOMBIE.create(level, EntitySpawnReason.STRUCTURE);
         helper.assertTrue(zombie != null, "zombie did not spawn");
         ToolRun[] attack = new ToolRun[1];
 
@@ -262,7 +263,7 @@ public class CombatGameTests {
     public static void attack_hunts_a_named_passive_target(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         NumenPlayer companion = armedCompanion(helper, new BlockPos(2, 2, 2));
-        var pig = EntityType.PIG.create(level);
+        var pig = EntityType.PIG.create(level, EntitySpawnReason.STRUCTURE);
         helper.assertTrue(pig != null, "pig did not spawn");
         BlockPos at = helper.absolutePos(new BlockPos(13, 2, 13));
         pig.moveTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0.0f, 0.0f);
@@ -282,7 +283,7 @@ public class CombatGameTests {
     public static void attack_finds_its_target_by_id_or_fails_at_once(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         var server = level.getServer();
-        var pig = EntityType.PIG.create(level);
+        var pig = EntityType.PIG.create(level, EntitySpawnReason.STRUCTURE);
         helper.assertTrue(pig != null, "pig did not spawn");
         BlockPos at = helper.absolutePos(new BlockPos(13, 2, 13));
         pig.moveTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0.0f, 0.0f);
@@ -308,8 +309,8 @@ public class CombatGameTests {
     @GameTest(template = "floor16", timeoutTicks = 100, batch = "numen_combat")
     public static void two_mobs_with_the_same_code_are_refused_naming_both(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
-        var first = EntityType.PIG.create(level);
-        var second = EntityType.COW.create(level);
+        var first = EntityType.PIG.create(level, EntitySpawnReason.STRUCTURE);
+        var second = EntityType.COW.create(level, EntitySpawnReason.STRUCTURE);
         helper.assertTrue(first != null && second != null, "the mobs did not spawn");
         second.setUUID(new java.util.UUID(first.getUUID().getMostSignificantBits() ^ 1L,
                 first.getUUID().getLeastSignificantBits()));
@@ -387,7 +388,7 @@ public class CombatGameTests {
         companion.getRandom().setSeed(ENTITY_SEED);
         companion.getInventory().add(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.IRON_SWORD));
         companion.getFoodData().setFoodLevel(20);
-        Zombie zombie = EntityType.ZOMBIE.create(level);
+        Zombie zombie = EntityType.ZOMBIE.create(level, EntitySpawnReason.STRUCTURE);
         helper.assertTrue(zombie != null, "zombie did not spawn");
 
         steps(helper)
@@ -452,7 +453,7 @@ public class CombatGameTests {
         NumenPlayer companion = spawnAt(helper, "knocked_by_player", new BlockPos(8, 2, 8), false);
         var attacker = presentPlayer(helper, null, "gametest_puncher");
         Vec3 start = companion.position();
-        attacker.teleportTo(level, start.x - 1.0, start.y, start.z, 270.0f, 0.0f);
+        attacker.teleportTo(level, start.x - 1.0, start.y, start.z, java.util.Set.of(), 270.0f, 0.0f, true);
         // 测试服务器默认不许玩家互相伤害(专用服务器读 server.properties 的 pvp)
         boolean pvp = level.getServer().isPvpAllowed();
         level.getServer().setPvpAllowed(true);
@@ -485,7 +486,7 @@ public class CombatGameTests {
             helper.assertTrue(level.getGameTime() >= ready, "she is still under spawn protection");
             if (!hit[0]) {
                 hit[0] = true;
-                zombie.doHurtTarget(companion);
+                zombie.doHurtTarget(level, companion);
             }
             assertKnockedBackAndSettled(helper, companion, start);
             zombie.discard();
@@ -511,7 +512,7 @@ public class CombatGameTests {
         Zombie hunter = still(helper, new BlockPos(11, 2, 8));
         hunter.setTarget(companion);
         Zombie idle = still(helper, new BlockPos(8, 2, 13));
-        var wolf = EntityType.WOLF.create(level);
+        var wolf = EntityType.WOLF.create(level, EntitySpawnReason.STRUCTURE);
         BlockPos wolfAt = helper.absolutePos(new BlockPos(6, 2, 8));
         wolf.moveTo(wolfAt.getX() + 0.5, wolfAt.getY(), wolfAt.getZ() + 0.5, 0.0f, 0.0f);
         wolf.setNoAi(true);
@@ -523,7 +524,7 @@ public class CombatGameTests {
         buddy.setOwnerUUID(companion.getOwnerUuid());
         buddy.setCustomName(net.minecraft.network.chat.Component.literal("Buddy"));
         for (int i = 0; i < 5; i++) {
-            var cow = EntityType.COW.create(level);
+            var cow = EntityType.COW.create(level, EntitySpawnReason.STRUCTURE);
             BlockPos at = helper.absolutePos(new BlockPos(2 + i, 2, 2));
             cow.moveTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0.0f, 0.0f);
             cow.setNoAi(true);
@@ -568,7 +569,7 @@ public class CombatGameTests {
 
     /** 一只不动不还手的僵尸。 */
     private static Zombie still(GameTestHelper helper, BlockPos rel) {
-        Zombie zombie = EntityType.ZOMBIE.create(helper.getLevel());
+        Zombie zombie = EntityType.ZOMBIE.create(helper.getLevel(), EntitySpawnReason.STRUCTURE);
         helper.assertTrue(zombie != null, "zombie did not spawn");
         BlockPos at = helper.absolutePos(rel);
         zombie.moveTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0.0f, 0.0f);
@@ -579,7 +580,7 @@ public class CombatGameTests {
 
     private static Zombie spawnZombie(GameTestHelper helper, BlockPos rel, NumenPlayer target) {
         ServerLevel level = helper.getLevel();
-        Zombie zombie = EntityType.ZOMBIE.create(level);
+        Zombie zombie = EntityType.ZOMBIE.create(level, EntitySpawnReason.STRUCTURE);
         helper.assertTrue(zombie != null, "zombie did not spawn");
         BlockPos at = helper.absolutePos(rel);
         zombie.getRandom().setSeed(ENTITY_SEED);

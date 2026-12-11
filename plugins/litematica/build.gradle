@@ -25,6 +25,6 @@ repositories {
 // Litematica 是 LGPL-3.0:只在编译期引用,运行时由玩家自己装的那份提供,本模块不携带它们一个字节。
 // 不要传递依赖:它们的 pom 把 fabric-loader 与 MaLiLib 写成运行期依赖,编译不需要。
 dependencies {
-    modCompileOnly("fi.dy.masa.malilib:malilib-fabric-1.21:${malilib_version}") { transitive = false }
-    modCompileOnly("fi.dy.masa.litematica:litematica-fabric-1.21:${litematica_version}") { transitive = false }
+    modCompileOnly("fi.dy.masa.malilib:malilib-fabric-${minecraft_version}:${malilib_version}") { transitive = false }
+    modCompileOnly("fi.dy.masa.litematica:litematica-fabric-${minecraft_version}:${litematica_version}") { transitive = false }
 }

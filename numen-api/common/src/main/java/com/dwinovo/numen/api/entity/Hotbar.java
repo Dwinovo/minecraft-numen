@@ -86,7 +86,7 @@ public final class Hotbar {
             return new Grip(InteractionHand.MAIN_HAND, hold(OFFHAND).orElse(null));
         }
         if (which.exact() == null && body.gameMode.isCreative()) {
-            inventory.setPickedItem(new ItemStack(which.item()));
+            packets.pickNew(new ItemStack(which.item()));
             return new Grip(InteractionHand.MAIN_HAND, new BodyAction.Conjured(which.item(), inventory.selected));
         }
         return new Grip(null, null);

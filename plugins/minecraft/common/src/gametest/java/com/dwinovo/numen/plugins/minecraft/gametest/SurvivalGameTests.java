@@ -156,10 +156,10 @@ public class SurvivalGameTests {
         generateChunks(nether, new BlockPos(0, 70, 0), 2);
 
         steps(helper)
-                .thenExecute(() -> companion.changeDimension(
-                        new net.minecraft.world.level.portal.DimensionTransition(
+                .thenExecute(() -> companion.teleport(
+                        new net.minecraft.world.level.portal.TeleportTransition(
                                 nether, new Vec3(0.5, 70.0, 0.5), Vec3.ZERO, 0.0f, 0.0f,
-                                net.minecraft.world.level.portal.DimensionTransition.DO_NOTHING)))
+                                net.minecraft.world.level.portal.TeleportTransition.DO_NOTHING)))
                 .thenWaitUntil(() -> helper.assertTrue(nether.isPositionEntityTicking(companion.blockPosition()),
                         "the chunk she arrived in is not entity-ticking yet"))
                 .thenIdle(25)
@@ -170,7 +170,7 @@ public class SurvivalGameTests {
                     helper.assertTrue(companion.getPortalCooldown() < cooldown,
                             "the portal cooldown is stuck at " + companion.getPortalCooldown()
                                     + "; she can never use a portal again");
-                    helper.assertTrue(!companion.isInvulnerableTo(level.damageSources().generic()),
+                    helper.assertTrue(!companion.isInvulnerableTo(companion.serverLevel(), level.damageSources().generic()),
                             "she is still invulnerable after the dimension change");
                 })
                 .thenExecute(() -> CompanionFactory.despawn(level.getServer(), companion))
@@ -200,9 +200,9 @@ public class SurvivalGameTests {
             nether.setBlockAndUpdate(cell, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
         }
         NumenPlayer companion = plainCompanion(helper, new BlockPos(6, 2, 6));
-        companion.changeDimension(new net.minecraft.world.level.portal.DimensionTransition(
+        companion.teleport(new net.minecraft.world.level.portal.TeleportTransition(
                 nether, new Vec3(floor.getX() + 0.5, floor.getY() + 1, floor.getZ() + 0.5), Vec3.ZERO, 0.0f, 0.0f,
-                net.minecraft.world.level.portal.DimensionTransition.DO_NOTHING));
+                net.minecraft.world.level.portal.TeleportTransition.DO_NOTHING));
         int[] ticksAtStart = new int[1];
         Vec3[] start = new Vec3[1];
         ToolRun[] walk = new ToolRun[1];

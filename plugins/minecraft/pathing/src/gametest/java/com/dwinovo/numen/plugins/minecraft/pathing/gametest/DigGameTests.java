@@ -1,5 +1,6 @@
 package com.dwinovo.numen.plugins.minecraft.pathing.gametest;
 
+import net.minecraft.world.entity.EntitySpawnReason;
 import com.dwinovo.numen.api.entity.Mouse;
 import static com.dwinovo.numen.plugins.minecraft.pathing.gametest.Scenes.dug;
 import static com.dwinovo.numen.plugins.minecraft.pathing.gametest.Trial.ARENA;
@@ -238,8 +239,8 @@ public class DigGameTests {
         wall(t, 8, 3, Blocks.OBSIDIAN);
         TestBody body = t.body(4, 1, 5);
         ItemStack pickaxe = new ItemStack(Items.DIAMOND_PICKAXE);
-        Holder<Enchantment> mending = t.level.registryAccess().registryOrThrow(Registries.ENCHANTMENT)
-                .getHolderOrThrow(Enchantments.MENDING);
+        Holder<Enchantment> mending = t.level.registryAccess().lookupOrThrow(Registries.ENCHANTMENT)
+                .getOrThrow(Enchantments.MENDING);
         pickaxe.enchant(mending, 1);
         pickaxe.set(DataComponents.DAMAGE, 1000);
         body.getInventory().setItem(0, pickaxe);
@@ -296,7 +297,7 @@ public class DigGameTests {
                     if (mob[0] == null && watch.digging()) {
                         Vec3 eye = r.body.getEyePosition();
                         Vec3 on = eye.add(Vec3.atCenterOf(watch.current()).subtract(eye).normalize().scale(0.25));
-                        mob[0] = EntityType.CHICKEN.create(t.level);
+                        mob[0] = EntityType.CHICKEN.create(t.level, EntitySpawnReason.STRUCTURE);
                         mob[0].setNoAi(true);
                         mob[0].setNoGravity(true);
                         mob[0].moveTo(on.x, on.y - mob[0].getBbHeight() / 2, on.z, 0, 0);

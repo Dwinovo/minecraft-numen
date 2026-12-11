@@ -1,5 +1,6 @@
 package com.dwinovo.numen.plugins.minecraft.gametest;
 
+import net.minecraft.world.entity.EntitySpawnReason;
 import com.dwinovo.numen.api.agent.inbox.EventTypes;
 import com.dwinovo.numen.plugins.minecraft.Constants;
 import com.dwinovo.numen.api.entity.CompanionFactory;
@@ -40,7 +41,7 @@ public class BodyReportGameTests {
     /** 右键带鞍的猪:她骑了上去,回执说猪接了这一下(骑着什么在每轮的状态里,不在这句回执里)。 */
     @GameTest(template = "floor16", timeoutTicks = 200, batch = "numen_body_report")
     public static void a_right_click_that_mounts_a_pig_says_the_pig_accepted_it(GameTestHelper helper) {
-        Pig pig = EntityType.PIG.create(helper.getLevel());
+        Pig pig = EntityType.PIG.create(helper.getLevel(), EntitySpawnReason.STRUCTURE);
         BlockPos at = helper.absolutePos(new BlockPos(10, 2, 8));
         pig.moveTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0.0f, 0.0f);
         pig.setNoAi(true);

@@ -1,8 +1,15 @@
 package com.dwinovo.numen.plugins.minecraft.tools;
 
+import net.minecraft.world.item.crafting.display.StonecutterRecipeDisplay;
+import net.minecraft.world.item.crafting.display.SlotDisplay;
+import net.minecraft.world.item.crafting.display.RecipeDisplay;
+import net.minecraft.world.item.crafting.RecipeBookCategory;
+import net.minecraft.world.item.crafting.RecipeBookCategories;
+import net.minecraft.world.item.crafting.PlacementInfo;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.core.registries.Registries;
 import com.dwinovo.numen.api.knowledge.RecipePage;
 import net.minecraft.core.HolderLookup;
-import net.minecraft.core.NonNullList;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
@@ -49,23 +56,26 @@ class RecipeBookTest {
         }
     }
 
-    /** 没人为合成格造过的配方:一个类别、几样料、一件产物。 */
-    private record Machine(NonNullList<Ingredient> ings, ItemStack result) implements Recipe<SingleRecipeInput> {
+    /** 没人为合成格造过的配方:一个类别、几样料、一件产物(经展示交出,原版配方书也这样读)。 */
+    private record Machine(List<Ingredient> ings, ItemStack result) implements Recipe<SingleRecipeInput> {
         @Override public boolean matches(SingleRecipeInput input, Level level) { return false; }
         @Override public ItemStack assemble(SingleRecipeInput input, HolderLookup.Provider registries) { return result; }
-        @Override public boolean canCraftInDimensions(int width, int height) { return true; }
-        @Override public ItemStack getResultItem(HolderLookup.Provider registries) { return result; }
-        @Override public NonNullList<Ingredient> getIngredients() { return ings; }
-        @Override public RecipeSerializer<?> getSerializer() { return null; }
-        @Override public RecipeType<?> getType() { return RecipeType.STONECUTTING; }
+        @Override public PlacementInfo placementInfo() { return ings == null ? null : PlacementInfo.create(ings); }
+        @Override public List<RecipeDisplay> display() {
+            return List.of(new StonecutterRecipeDisplay(SlotDisplay.Empty.INSTANCE, new SlotDisplay.ItemStackSlotDisplay(result),
+                    SlotDisplay.Empty.INSTANCE));
+        }
+        @Override public RecipeBookCategory recipeBookCategory() { return RecipeBookCategories.STONECUTTER; }
+        @Override public RecipeSerializer<? extends Recipe<SingleRecipeInput>> getSerializer() { return null; }
+        @Override public RecipeType<? extends Recipe<SingleRecipeInput>> getType() { return RecipeType.STONECUTTING; }
     }
 
     private static RecipeHolder<?> holder(String id, Recipe<?> recipe) {
-        return new RecipeHolder<>(ResourceLocation.parse("gametest:" + id), recipe);
+        return new RecipeHolder<>(ResourceKey.create(Registries.RECIPE, ResourceLocation.parse("gametest:" + id)), recipe);
     }
 
     private static Machine machine(ItemStack result, Ingredient... in) {
-        return new Machine(NonNullList.of(Ingredient.EMPTY, in), result);
+        return new Machine(List.of(in), result);
     }
 
     private static RecipePage collect(List<RecipeHolder<?>> holders, java.util.function.BiPredicate<Recipe<?>, ItemStack> wanted) {
@@ -115,7 +125,7 @@ class RecipeBookTest {
         assumeTrue(booted, "Minecraft 引导不可用,跳过配方书钉桩");
         List<RecipeHolder<?>> all = List.of(
                 holder("no_inputs", new Machine(null, new ItemStack(Items.STICK))),
-                holder("no_result", new Machine(NonNullList.of(Ingredient.EMPTY, Ingredient.of(Items.COAL)), null)),
+                holder("no_result", new Machine(List.of(Ingredient.of(Items.COAL)), null)),
                 holder("fine", machine(new ItemStack(Items.STICK), Ingredient.of(Items.COAL))));
 
         RecipePage found = collect(all, (r, result) -> true);
@@ -155,8 +165,8 @@ class RecipeBookTest {
     void aSmithingRecipeIsFoundByItsInputSlotsAndByItsProduct() {
         assumeTrue(booted, "Minecraft 引导不可用,跳过配方书钉桩");
         List<RecipeHolder<?>> all = List.of(holder("upgrade", new SmithingTransformRecipe(
-                Ingredient.of(Items.NETHERITE_UPGRADE_SMITHING_TEMPLATE), Ingredient.of(Items.DIAMOND_PICKAXE),
-                Ingredient.of(Items.NETHERITE_INGOT), new ItemStack(Items.NETHERITE_PICKAXE))));
+                Optional.of(Ingredient.of(Items.NETHERITE_UPGRADE_SMITHING_TEMPLATE)), Optional.of(Ingredient.of(Items.DIAMOND_PICKAXE)),
+                Optional.of(Ingredient.of(Items.NETHERITE_INGOT)), new ItemStack(Items.NETHERITE_PICKAXE))));
         ItemStack ingot = new ItemStack(Items.NETHERITE_INGOT);
 
         RecipePage byInput = collect(all, (r, result) -> RecipeBook.takes(r, ingot));

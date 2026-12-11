@@ -436,7 +436,7 @@ public final class NumenPlayer extends ServerPlayer {
         if (!super.startRiding(vehicle, force)) {
             return false;
         }
-        if (vehicle instanceof net.minecraft.world.entity.vehicle.Boat) {
+        if (vehicle instanceof net.minecraft.world.entity.vehicle.AbstractBoat) {
             yRotO = vehicle.getYRot();
             setYRot(vehicle.getYRot());
             setYHeadRot(vehicle.getYRot());
@@ -461,7 +461,7 @@ public final class NumenPlayer extends ServerPlayer {
      * 判据见 {@link com.dwinovo.numen.api.config.Authority#commandLevel}。
      */
     @Override
-    protected int getPermissionLevel() {
+    public int getPermissionLevel() {
         return com.dwinovo.numen.api.config.Authority.commandLevel(this);
     }
 
@@ -471,10 +471,13 @@ public final class NumenPlayer extends ServerPlayer {
      * <p>发在这里而不是 tick 里扫 {@code hurtTime}:扫的话拿不到来源和伤害量
      * (下一次伤害会盖掉 {@code getLastDamageSource}),而监听者要靠这两样分情况。
      * 返回 false 表示这次伤害被挡下/免疫了,那不是"受伤",不发。
+     *
+     * <p>1.21.2 起带结算结果的是服务端那一半 {@code hurtServer}({@code hurt} 成了不可覆写的分派入口)。
      */
     @Override
-    public boolean hurt(net.minecraft.world.damagesource.DamageSource source, float amount) {
-        boolean took = super.hurt(source, amount);
+    public boolean hurtServer(net.minecraft.server.level.ServerLevel level,
+                              net.minecraft.world.damagesource.DamageSource source, float amount) {
+        boolean took = super.hurtServer(level, source, amount);
         // 原版 Player.attack 在 hurt 返回之后,看到目标是玩家且 hurtMarked 立着,就发一个速度包、把服务端速度放回挨打前,
         // 等目标的客户端自己动。她没有客户端,清掉标记原版就不走那一支,击退留在她身上,和怪物挨打一样;见 ADR body 0013。
         if (hurtMarked) {
