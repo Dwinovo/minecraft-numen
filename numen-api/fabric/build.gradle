@@ -34,7 +34,7 @@ sourceSets {
     }
 }
 dependencies {
-    gametestCompileOnly project(':numen-api:common').sourceSets.testFixtures.output
+    gametestCompileOnly rootProject.project(':numen-api:common').sourceSets.testFixtures.output
 }
 
 loom {

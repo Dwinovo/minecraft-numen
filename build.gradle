@@ -17,6 +17,9 @@ plugins {
 // (docs/adr/release/0001)。
 allprojects { ext.mod_id = 'numen' }
 
+// dependencies {} 里要取别的项目的源码集或任务,写 rootProject.project(路径):那里的 project(路径) 是依赖处理器的方法,
+// 返回的是项目依赖,不是项目本身。
+
 // 各模块的套件名,GameTest 与评测各一个(没有就不写)。套件按名字报到(资源 META-INF/numen/gametest/套件名)、由运行配置选;
 // 模块与套件名的对应只在这里定义,各加载器的 GameTest 运行配置与评测的运行配置都从这张表取默认值。
 ext.numenSuites = [

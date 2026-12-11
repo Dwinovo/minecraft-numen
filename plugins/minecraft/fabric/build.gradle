@@ -55,7 +55,7 @@ tasks.named('processGametestDataResources') { dependsOn syncFabricStructures }
 dependencies {
     // Fabric 的 GameTest API(fabric-api 的合集 jar 里没有它)
     modLocalRuntime fabricApi.module('fabric-gametest-api-v1', fabric_version)
-    localRuntime project(':numen-api:fabric').sourceSets.gametest.output
+    localRuntime rootProject.project(':numen-api:fabric').sourceSets.gametest.output
     localRuntime sourceSets.gametestData.output
     localRuntime rootProject.project(':numen-api:common').sourceSets.testFixtures.output
     localRuntime rootProject.project(':plugins:minecraft:common').sourceSets.testFixtures.output
@@ -141,7 +141,7 @@ tasks.matching { it.name == 'runGameTestServer' }.configureEach {
     dependsOn ':plugins:minecraft:common:syncGameTestStructures', ':numen-api:common:testFixturesClasses', ':plugins:minecraft:common:testFixturesClasses', ':numen-api:fabric:gametestClasses', 'gametestDataClasses'
     rootProject.ext.numenGameTestModules.each { dependsOn "${it}:gametestClasses" }
     // 测试服的配置目录每次开服从空的开始(世界目录由 TerrainWorld 清):上一次跑批(包括失败的一次)改过的开关、签过的皮肤缓存、
-    // 发过的令牌、存下的档案不带进这一次
+    // 发过的令牌、存下的档案不带进这一次。
     doFirst {
         delete project.file('runs/gametestserver/config')
     }
