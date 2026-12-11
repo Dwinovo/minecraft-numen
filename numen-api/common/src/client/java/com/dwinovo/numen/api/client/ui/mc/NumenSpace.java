@@ -2,7 +2,7 @@ package com.dwinovo.numen.api.client.ui.mc;
 
 import com.dwinovo.numen.api.client.ui.PanelFrame;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 
 /**
  * Numen 自己那套缩放下的画法。游戏的"界面尺寸"只管原版的东西;面板、快捷输入、按住说话按 Numen 的缩放画(见 {@code UiScale}):
@@ -23,13 +23,13 @@ public record NumenSpace(PanelFrame frame, float k) {
     }
 
     /** 之后画的一切都是虚拟单位,直到 {@link #exit}。 */
-    public void enter(GuiGraphics g) {
+    public void enter(GuiGraphicsExtractor g) {
         g.pose().pushMatrix();
         g.pose().scale(k, k);
         VectorTextures.scope(frame.scale());
     }
 
-    public void exit(GuiGraphics g) {
+    public void exit(GuiGraphicsExtractor g) {
         VectorTextures.unscope();
         g.pose().popMatrix();
     }

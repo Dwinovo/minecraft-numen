@@ -2,8 +2,8 @@ package com.dwinovo.numen.api.client.ui.mc;
 
 import com.dwinovo.numen.api.Constants;
 import com.mojang.blaze3d.pipeline.BlendFunction;
+import com.mojang.blaze3d.pipeline.ColorTargetState;
 import com.mojang.blaze3d.pipeline.RenderPipeline;
-import com.mojang.blaze3d.platform.DepthTestFunction;
 import com.mojang.blaze3d.platform.DestFactor;
 import com.mojang.blaze3d.platform.SourceFactor;
 import com.mojang.blaze3d.shaders.UniformType;
@@ -13,18 +13,19 @@ import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.blaze3d.vertex.VertexFormat;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.client.gui.render.TextureSetup;
 import net.minecraft.client.renderer.texture.AbstractTexture;
-import net.minecraft.client.gui.render.state.GuiElementRenderState;
+import net.minecraft.client.renderer.state.gui.GuiElementRenderState;
 import net.minecraft.resources.Identifier;
 import org.joml.Matrix3x2f;
 
 import java.util.Arrays;
+import java.util.Optional;
 
 /**
- * 一批带贴图、着色的四边形,作为一个元素交给 {@code GuiGraphics} 的渲染状态:圆角矩形的几块、立方体头的几个面都是一批。
+ * 一批带贴图、着色的四边形,作为一个元素交给 {@code GuiGraphicsExtractor} 的渲染状态:圆角矩形的几块、立方体头的几个面都是一批。
  * 元素带着提交那一刻的位姿与裁剪框,帧末由游戏的 {@code GuiRenderer} 与其余元素一起按层序画出来,所以与文字、精灵的先后
  * 与原版一致。顶点坐标是位姿之前的绘制单位。
  *
@@ -41,29 +42,27 @@ final class Quads {
                 .withVertexShader("core/position_tex_color")
                 .withFragmentShader("core/position_tex_color")
                 .withSampler("Sampler0")
-                .withDepthTestFunction(DepthTestFunction.NO_DEPTH_TEST)
-                .withDepthWrite(false)
                 .withCull(false)
                 .withVertexFormat(DefaultVertexFormat.POSITION_TEX_COLOR, VertexFormat.Mode.QUADS);
     }
 
     /** 普通的盖上去:源的不透明度做权重。 */
-    static final RenderPipeline OVER = base("quads_over").withBlend(BlendFunction.TRANSLUCENT).build();
+    static final RenderPipeline OVER = base("quads_over").withColorTargetState(new ColorTargetState(BlendFunction.TRANSLUCENT)).build();
 
     /** 颜色已经乘过不透明度的贴上去:{@link Layer} 把离屏画布贴回屏幕。 */
     static final RenderPipeline PREMULTIPLIED = base("quads_premultiplied")
-            .withBlend(BlendFunction.TRANSLUCENT_PREMULTIPLIED_ALPHA).build();
+            .withColorTargetState(new ColorTargetState(BlendFunction.TRANSLUCENT_PREMULTIPLIED_ALPHA)).build();
 
     /** 只写不透明度、直接覆盖:{@link Layer} 把矩形内的不透明度写成 1。 */
     static final RenderPipeline ALPHA_ONLY = base("quads_alpha_only")
-            .withBlend(new BlendFunction(SourceFactor.ONE, DestFactor.ZERO))
-            .withColorWrite(false, true).build();
+            .withColorTargetState(new ColorTargetState(Optional.of(new BlendFunction(SourceFactor.ONE, DestFactor.ZERO)),
+                    ColorTargetState.WRITE_ALPHA)).build();
 
     /** 颜色与不透明度一起乘上"没被擦掉"的那一份:{@link Layer} 擦掉四个圆角的外面。 */
     static final RenderPipeline ERASE = base("quads_erase")
-            .withBlend(new BlendFunction(SourceFactor.ZERO, DestFactor.ONE_MINUS_SRC_ALPHA)).build();
+            .withColorTargetState(new ColorTargetState(new BlendFunction(SourceFactor.ZERO, DestFactor.ONE_MINUS_SRC_ALPHA))).build();
 
-    private GuiGraphics g;
+    private GuiGraphicsExtractor g;
     private Matrix3x2f pose;
     private ScreenRectangle scissor;
     private GpuTextureView texture;
@@ -78,13 +77,13 @@ final class Quads {
      * 开一批:位姿与裁剪框取调用时 {@code g} 的,{@code texture} 是这一批共用的贴图,{@code argb} 是这一批共用的颜色。
      * 颜色写在顶点上,原版 gui_textured 的着色器只丢弃全透明的像素,叠加层(4%~9% 的底、发丝线)照样画得出来。
      */
-    void begin(GuiGraphics g, Identifier texture, int argb) {
+    void begin(GuiGraphicsExtractor g, Identifier texture, int argb) {
         AbstractTexture loaded = Minecraft.getInstance().getTextureManager().getTexture(texture);
         begin(g, loaded.getTextureView(), loaded.getSampler(), argb, OVER);
     }
 
     /** 同上,贴图是一张现成的 GPU 贴图(离屏画布的颜色面)与它的采样方式,混合方式自选。 */
-    void begin(GuiGraphics g, GpuTextureView texture, GpuSampler sampler, int argb, RenderPipeline pipeline) {
+    void begin(GuiGraphicsExtractor g, GpuTextureView texture, GpuSampler sampler, int argb, RenderPipeline pipeline) {
         this.g = g;
         this.pose = new Matrix3x2f(g.pose());
         this.scissor = GuiParts.scissor(g);
@@ -124,7 +123,7 @@ final class Quads {
     /** 把这一批作为一个元素提交;之后由游戏的渲染器按层序画。批里没有四边形就什么也不提交。 */
     void end() {
         if (count == 0) return;
-        GuiParts.state(g).submitGuiElement(
+        GuiParts.state(g).addGuiElement(
                 new Batch(pipeline, TextureSetup.singleTexture(texture, sampler), pose, scissor, argb,
                         Arrays.copyOf(xy, count * 8), Arrays.copyOf(uv, count * 8)));
         g = null;

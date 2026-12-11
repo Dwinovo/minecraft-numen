@@ -34,7 +34,7 @@ import net.minecraft.client.gui.screens.Screen;
 import com.dwinovo.numen.api.client.skin.CompanionFace;
 import com.dwinovo.numen.api.network.NumenNetwork;
 import com.dwinovo.numen.api.client.ui.part.PageKit;
-import net.minecraft.client.gui.components.PlayerFaceRenderer;
+import net.minecraft.client.gui.components.PlayerFaceExtractor;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.resources.DefaultPlayerSkin;
 import net.minecraft.world.entity.player.PlayerSkin;
@@ -615,7 +615,7 @@ public final class NumenScreen extends Screen {
 
     /** 面板底不压暗世界、不模糊:打开面板时世界照常看得见。 */
     @Override
-    public void renderBackground(GuiGraphics g, int mouseX, int mouseY, float partial) {
+    public void extractBackground(GuiGraphicsExtractor g, int mouseX, int mouseY, float partial) {
     }
 
     /** Rebuild the widgets for the active tab. */
@@ -1014,7 +1014,7 @@ public final class NumenScreen extends Screen {
     }
 
     /** 设置窗口:盖在此刻这一页上(对话、资料页,或配置页),不推走它。 */
-    private void renderSettingsWindow(GuiGraphics g, int mouseX, int mouseY, long now) {
+    private void renderSettingsWindow(GuiGraphicsExtractor g, int mouseX, int mouseY, long now) {
         if (!settings.advance(now)) return;
         settings.render(g, mouseX, mouseY, settingsLive() && !overlayOpen());
     }
@@ -1577,7 +1577,7 @@ public final class NumenScreen extends Screen {
             space.exit(g);
         }
         if (!drawn) {
-            g.drawString(font, I18n.get(ModLanguageData.Keys.SCREEN_RENDER_FAILED),
+            g.text(font, I18n.get(ModLanguageData.Keys.SCREEN_RENDER_FAILED),
                     10, 10, 0xFFFF6B6B, true);
             return;
         }
@@ -1585,7 +1585,7 @@ public final class NumenScreen extends Screen {
     }
 
     /** 悬停提示(样子见 {@link HoverTip})画在面板那一层之外、同一套缩放里,所以能伸出面板:停了一会儿才出,扫过去不闪。 */
-    private void drawTip(GuiGraphics g) {
+    private void drawTip(GuiGraphicsExtractor g) {
         if (pendingTip != null && !overlayOpen()) {
             String key = pendingTip.toString();
             long now = System.currentTimeMillis();
@@ -1762,7 +1762,7 @@ public final class NumenScreen extends Screen {
      * 对话与输入行,画在聊天页留出来的中间那一块里:对话铺满它(顶上给名字胶囊让出一截),底下是输入区;
      * 输入框上方那一行只给一时的提示(整理记忆的进度、没绑模型的原因、命令的回话、麦克风提示),平时不占地方。
      */
-    private void renderChat(GuiGraphics g, int mouseX, int mouseY) {
+    private void renderChat(GuiGraphicsExtractor g, int mouseX, int mouseY) {
         // 她的状态那一行(整理、没绑模型、外接大脑)只在对着她的记录时有
         CompanionView lp = room == null ? loop() : null;
         long now = System.currentTimeMillis();

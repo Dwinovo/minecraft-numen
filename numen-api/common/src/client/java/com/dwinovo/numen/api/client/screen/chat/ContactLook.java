@@ -23,7 +23,7 @@ import com.dwinovo.numen.api.client.ui.part.Avatar;
 import com.dwinovo.numen.api.data.ModLanguageData.Keys;
 import com.dwinovo.numen.api.social.Party;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.components.PlayerFaceRenderer;
+import net.minecraft.client.gui.components.PlayerFaceExtractor;
 import net.minecraft.client.resources.language.I18n;
 
 import java.util.ArrayList;
@@ -130,7 +130,7 @@ public final class ContactLook {
 
             @Override
             public void flat(IDrawSurface s, int x, int y, int size) {
-                PlayerFaceRenderer.draw(McDrawSurface.unwrap(s), KnownSkins.of(player), x, y, size);
+                PlayerFaceExtractor.extractRenderState(McDrawSurface.unwrap(s), KnownSkins.of(player), x, y, size);
             }
         };
     }

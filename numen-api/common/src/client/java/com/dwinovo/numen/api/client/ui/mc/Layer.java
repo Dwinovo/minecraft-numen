@@ -11,9 +11,9 @@ import com.mojang.blaze3d.textures.FilterMode;
 import com.mojang.blaze3d.textures.GpuSampler;
 import com.mojang.blaze3d.textures.GpuTextureView;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.render.GuiRenderer;
-import net.minecraft.client.gui.render.state.GuiRenderState;
+import net.minecraft.client.renderer.state.gui.GuiRenderState;
 import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.client.renderer.fog.FogRenderer;
 import org.joml.Matrix3x2f;
@@ -31,7 +31,7 @@ import java.util.Map;
  *
  * <p>离屏画布与窗口一样大,所以里面的坐标、裁剪框与直接画在屏幕上时完全相同,贴回去是一个像素对一个像素。
  *
- * <p>界面的绘制先攒进 {@code GuiGraphics} 的渲染状态、帧末才由游戏的渲染器统一画,所以"画在离屏画布上"分两步:
+ * <p>界面的绘制先攒进 {@code GuiGraphicsExtractor} 的渲染状态、帧末才由游戏的渲染器统一画,所以"画在离屏画布上"分两步:
  * {@link #begin} 把 {@code g} 手里的渲染状态换成这一块私有的一份,调用方照常用同一个 {@code g} 画;{@link #end} 换回原来的,
  * 再让这一块自己持有的嵌套 {@code GuiRenderer} 把私有那份画进离屏画布(取画布的那一处由 {@link LayerTarget} 指过去),
  * 最后把离屏画布作为一个元素提交回原来的渲染状态。离屏画布在本帧的界面绘制时画好,游戏的渲染器到帧末才读它,
@@ -50,7 +50,7 @@ public final class Layer {
     private boolean open;
 
     /** 之后画的东西落到离屏画布上。 */
-    public void begin(GuiGraphics g) {
+    public void begin(GuiGraphicsExtractor g) {
         RenderTarget main = Minecraft.getInstance().getMainRenderTarget();
         if (main.width <= 0 || main.height <= 0) return;   // 窗口最小化:没有可画的地方
         if (target == null) {
@@ -71,7 +71,7 @@ public final class Layer {
      * 整块的不透明度是 {@code alpha}。这一块以外画的东西不上屏。矩形的边与圆角照画布上的形同一种归法落在物理像素上
      * (见 {@link PixelGrid}):画在它上面的那圈面板描边才与裁出来的角对得上。
      */
-    public void end(GuiGraphics g, float x, float y, float w, float h, float radius, float alpha) {
+    public void end(GuiGraphicsExtractor g, float x, float y, float w, float h, float radius, float alpha) {
         if (!open) return;
         Matrix3x2f pose = new Matrix3x2f(g.pose());
         float unit = VectorTextures.unit();
@@ -133,10 +133,10 @@ public final class Layer {
         GuiRenderer main = ((GameRendererAccessor) Minecraft.getInstance().gameRenderer).numen$guiRenderer();
         ((GuiRendererAccessor) renderer).numen$setPictureInPictureRenderers(
                 ((GuiRendererAccessor) main).numen$pictureInPictureRenderers());
-        renderer.incrementFrameNumber();
         LayerTarget.set(target);
         try {
             renderer.render(fog.getBuffer(FogRenderer.FogMode.NONE));
+            renderer.endFrame();
         } finally {
             LayerTarget.set(null);
         }
@@ -151,7 +151,7 @@ public final class Layer {
     }
 
     /** 画到一半出了错:画布上的东西不要了,之后画的回到屏幕上。 */
-    public void cancel(GuiGraphics g) {
+    public void cancel(GuiGraphicsExtractor g) {
         if (!open) return;
         GuiParts.setState(g, original);
         own.reset();

@@ -4,7 +4,7 @@ import com.dwinovo.numen.api.client.ui.mc.GuiAlpha;
 import com.dwinovo.numen.api.client.ui.mc.GuiScissor;
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
 
 import java.util.ArrayDeque;
@@ -23,21 +23,21 @@ import org.spongepowered.asm.mixin.injection.ModifyVariable;
  * <p>另外照原版裁剪栈的进出记下它的栈顶(原版那个栈的类型是包内私有的,读不到它本身,但开与关时它返回的矩形是公开的),
  * 给自己的四边形带上提交那一刻的裁剪框。
  */
-@Mixin(GuiGraphics.class)
+@Mixin(GuiGraphicsExtractor.class)
 public abstract class MixinGuiGraphics implements GuiScissor {
 
     @Unique
     private final Deque<ScreenRectangle> numen$scissors = new ArrayDeque<>();
 
     @ModifyExpressionValue(method = "enableScissor",
-            at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/GuiGraphics$ScissorStack;push(Lnet/minecraft/client/gui/navigation/ScreenRectangle;)Lnet/minecraft/client/gui/navigation/ScreenRectangle;"))
+            at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/GuiGraphicsExtractor$ScissorStack;push(Lnet/minecraft/client/gui/navigation/ScreenRectangle;)Lnet/minecraft/client/gui/navigation/ScreenRectangle;"))
     private ScreenRectangle numen$pushed(ScreenRectangle top) {
         numen$scissors.addLast(top);
         return top;
     }
 
     @ModifyExpressionValue(method = "disableScissor",
-            at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/GuiGraphics$ScissorStack;pop()Lnet/minecraft/client/gui/navigation/ScreenRectangle;"))
+            at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/GuiGraphicsExtractor$ScissorStack;pop()Lnet/minecraft/client/gui/navigation/ScreenRectangle;"))
     private ScreenRectangle numen$popped(ScreenRectangle top) {
         numen$scissors.pollLast();
         return top;

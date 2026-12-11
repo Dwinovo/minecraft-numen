@@ -29,8 +29,8 @@ import com.dwinovo.numen.api.library.EntryId;
 import com.dwinovo.numen.api.mind.Mount;
 import com.dwinovo.numen.api.mind.Slot;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.components.PlayerFaceRenderer;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.PlayerFaceExtractor;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.resources.DefaultPlayerSkin;
 import net.minecraft.world.entity.player.PlayerSkin;
@@ -170,7 +170,7 @@ public final class SetupPage {
     // ---- 画 ----
 
     /** 整页画在 {@code (x, y)} 起的 {@code w × h} 里(面板的大小);{@code now} 是帧时间。 */
-    public void render(GuiGraphics g, int x, int y, int w, int h, int mouseX, int mouseY, long now) {
+    public void render(GuiGraphicsExtractor g, int x, int y, int w, int h, int mouseX, int mouseY, long now) {
         chipHits.clear();
         chipRuns.clear();
         mouseXY[0] = mouseX;
@@ -244,7 +244,7 @@ public final class SetupPage {
         if (menuT.at(now) > 0.01f && menuItem != null) drawMenu(s, pal, x, y, w, h, hp, now);
     }
 
-    private void drawStage(IDrawSurface s, GuiGraphics g, PanelPalette pal, int x, int y, int w, int h, float hp) {
+    private void drawStage(IDrawSurface s, GuiGraphicsExtractor g, PanelPalette pal, int x, int y, int w, int h, float hp) {
         // 整个人 16×32 个皮肤像素:预览矮了就按高缩小
         float px = Math.min(BODY_PX, (h - 20) / 32f);
         s.roundRect(x, y, w, h, 4f, 0, pal.s3(), hp);
@@ -278,7 +278,7 @@ public final class SetupPage {
      * 整个人的正面(原型的预览),从原点起一个皮肤像素画一个单位(16 宽、32 高),放大由调用方的变换定:
      * 头、身体、两臂、两腿各从 64×64 的皮肤上取,外层(帽子、衣服、袖子、裤腿)盖在里层上。纤细的手臂 3 宽,经典的 4 宽。
      */
-    private void drawBody(GuiGraphics g, Identifier tex, boolean slim) {
+    private void drawBody(GuiGraphicsExtractor g, Identifier tex, boolean slim) {
         int arm = slim ? 3 : 4;
         // {屏幕上的位置与大小(皮肤像素), 贴图里的位置}:先里层、后外层
         int[][] parts = {
@@ -297,7 +297,7 @@ public final class SetupPage {
      * 皮肤格:默认、文件夹里的几张、最后一格"+"(去选皮肤卡);选中的外面一圈面板色一圈正文色。
      * 编辑时只有两格:她现在这张(选中着)与"+"。
      */
-    private void drawChips(IDrawSurface s, GuiGraphics g, PanelPalette pal, int x, int y, float hp) {
+    private void drawChips(IDrawSurface s, GuiGraphicsExtractor g, PanelPalette pal, int x, int y, float hp) {
         int total = 1 + skins.size() + 1;
         int gap = CHIP_GAP, cols = CHIP_COLS;
         int rowW = cols * CHIP + (cols - 1) * gap;
@@ -321,7 +321,7 @@ public final class SetupPage {
                 Identifier face = editing != null ? KnownSkins.of(editing).body().texturePath()
                         : def ? DefaultPlayerSkin.getDefaultTexture()
                         : SkinTextures.faceOf(choice.where() + ":" + choice.name(), choice.png());
-                if (face != null) PlayerFaceRenderer.draw(g, face, cx, cy, CHIP, true, false, -1);
+                if (face != null) PlayerFaceExtractor.extractRenderState(g, face, cx, cy, CHIP, true, false, -1);
             }
             final SkinChoices.Choice c = choice;
             final boolean isPlus = plus;

@@ -4,7 +4,9 @@ import com.dwinovo.numen.api.Constants;
 import com.dwinovo.numen.api.client.platform.ClientServices;
 import com.dwinovo.numen.api.scene.Scene;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
+import net.minecraft.client.ClientClockManager;
 import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.renderer.block.BlockAndTintGetter;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -29,6 +31,7 @@ import net.minecraft.world.item.alchemy.PotionBrewing;
 import net.minecraft.world.item.crafting.RecipeAccess;
 import net.minecraft.world.attribute.EnvironmentAttributeSystem;
 import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.level.CardinalLighting;
 import net.minecraft.world.level.ColorResolver;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.border.WorldBorder;
@@ -75,17 +78,18 @@ import java.util.function.Consumer;
  * <p>它不是 {@code ClientLevel}:再造一个 {@code ClientLevel} 会让别的模组以为换了世界。它也不 tick、不放进任何世界的实体存储,
  * 用完就丢。客户端一侧({@code isClientSide} 为真),只在客户端线程与画图的工作线程上读。
  */
-final class SceneLevel extends Level {
+final class SceneLevel extends Level implements BlockAndTintGetter {
 
     private final Scene scene;
     private final ClientPacketListener connection;
-    private final DimensionType.CardinalLightType cardinalLight;
+    private final CardinalLighting.Type cardinalLight;
     private final EnvironmentAttributeSystem environmentAttributes;
     private final Long2ObjectOpenHashMap<BlockEntity> blockEntities = new Long2ObjectOpenHashMap<>();
     /** 场景里还原出来的实体,网络编号到实体;只有这些答得到。 */
     private final Map<Integer, Entity> entities = new LinkedHashMap<>();
     private final Scoreboard scoreboard = new Scoreboard();
     private final TickRateManager tickRateManager = new TickRateManager();
+    private final ClientClockManager clockManager = new ClientClockManager();
     private final SceneChunks chunks = new SceneChunks(this);
 
     SceneLevel(Scene scene, ClientPacketListener connection) {
@@ -267,23 +271,14 @@ final class SceneLevel extends Level {
 
     // ---- 光与颜色:全亮,群系取场景里每一列的 ----
 
-    /** 照 {@code ClientLevel#getShade} 写,"恒定环境光"(下界那种)取自这一层维度类型的方向光种类。 */
+    /** 方向光取自这一层维度类型的方向光种类(下界那种是恒定环境光)。 */
     @Override
-    public float getShade(Direction direction, boolean shade) {
-        boolean constantAmbient = cardinalLight == DimensionType.CardinalLightType.NETHER;
-        if (!shade) {
-            return constantAmbient ? 0.9F : 1.0F;
-        }
-        return switch (direction) {
-            case DOWN -> constantAmbient ? 0.9F : 0.5F;
-            case UP -> constantAmbient ? 0.9F : 1.0F;
-            case NORTH, SOUTH -> 0.8F;
-            case WEST, EAST -> 0.6F;
-        };
+    public CardinalLighting cardinalLighting() {
+        return cardinalLight.get();
     }
 
     /** 这一层维度的方向光种类(下界那种是恒定环境光):画实体时的灯光要跟它一致。 */
-    DimensionType.CardinalLightType cardinalLightType() {
+    CardinalLighting.Type cardinalLightType() {
         return cardinalLight;
     }
 
@@ -415,6 +410,11 @@ final class SceneLevel extends Level {
     @Override
     public Scoreboard getScoreboard() {
         return scoreboard;
+    }
+
+    @Override
+    public ClientClockManager clockManager() {
+        return clockManager;
     }
 
     @Override

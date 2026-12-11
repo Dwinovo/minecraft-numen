@@ -22,7 +22,7 @@ import com.dwinovo.numen.api.data.ModLanguageData.Keys;
 import com.dwinovo.numen.api.social.Party;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.resources.language.I18n;
 
 import java.util.ArrayList;
@@ -138,7 +138,7 @@ public final class RoomView implements CenterView {
     }
 
     @Override
-    public void render(GuiGraphics g, int x, int y, int w, int h, int mouseX, int mouseY, int topInset) {
+    public void render(GuiGraphicsExtractor g, int x, int y, int w, int h, int mouseX, int mouseY, int topInset) {
         ClientContacts contacts = ClientSeats.contacts();
         String id = chat.get();
         Chat room = contacts == null || id == null ? null : contacts.chat(id).orElse(null);

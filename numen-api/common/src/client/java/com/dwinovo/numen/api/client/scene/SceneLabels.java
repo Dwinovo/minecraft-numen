@@ -11,9 +11,9 @@ import com.mojang.blaze3d.vertex.Tesselator;
 import com.mojang.blaze3d.vertex.VertexFormat;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.renderer.LightTexture;
+import net.minecraft.util.LightCoordsUtil;
 import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.PerspectiveProjectionMatrixBuffer;
+import net.minecraft.client.renderer.ProjectionMatrixBuffer;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
@@ -194,7 +194,7 @@ final class SceneLabels {
         modelView.pushMatrix();
         modelView.translation(0f, 0f, GUI_DEPTH_SHIFT);
         MultiBufferSource.BufferSource buffers = game.renderBuffers().bufferSource();
-        try (PerspectiveProjectionMatrixBuffer projection = new PerspectiveProjectionMatrixBuffer("numen_look_labels")) {
+        try (ProjectionMatrixBuffer projection = new ProjectionMatrixBuffer("numen_look_labels")) {
             RenderSystem.setProjectionMatrix(
                     projection.getBuffer(new Matrix4f().setOrtho(0f, width, height, 0f, GUI_NEAR, GUI_FAR)),
                     ProjectionType.ORTHOGRAPHIC);
@@ -227,7 +227,7 @@ final class SceneLabels {
             for (Plate plate : plates) {
                 Matrix4f pose = new Matrix4f().translate(plate.left(), plate.top(), 0f).scale(textScale, textScale, 1f);
                 font.drawInBatch(plate.text(), PLATE_PADDING, PLATE_PADDING, TEXT_COLOUR, false, pose, buffers,
-                        Font.DisplayMode.NORMAL, 0, LightTexture.FULL_BRIGHT);
+                        Font.DisplayMode.NORMAL, 0, LightCoordsUtil.FULL_BRIGHT);
             }
             return labelled;
         } finally {

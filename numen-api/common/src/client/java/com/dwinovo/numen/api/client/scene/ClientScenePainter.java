@@ -29,22 +29,24 @@ import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
 import net.minecraft.client.multiplayer.ClientPacketListener;
-import net.minecraft.client.renderer.ItemBlockRenderTypes;
 import net.minecraft.client.renderer.chunk.ChunkSectionLayer;
 import net.minecraft.client.renderer.fog.FogRenderer;
-import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.entity.state.EntityRenderState;
-import net.minecraft.client.renderer.state.CameraRenderState;
+import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.PerspectiveProjectionMatrixBuffer;
+import net.minecraft.client.renderer.ProjectionMatrixBuffer;
 import net.minecraft.client.renderer.SectionBufferBuilderPack;
-import net.minecraft.client.renderer.block.BlockRenderDispatcher;
+import net.minecraft.client.renderer.block.BlockAndTintGetter;
+import net.minecraft.client.renderer.block.BlockQuadOutput;
+import net.minecraft.client.renderer.block.FluidRenderer;
+import net.minecraft.client.renderer.block.ModelBlockRenderer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderDispatcher;
 import net.minecraft.client.renderer.entity.EntityRenderDispatcher;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.util.ARGB;
+import net.minecraft.util.LightCoordsUtil;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.block.RenderShape;
@@ -139,7 +141,7 @@ public final class ClientScenePainter implements ScenePainter {
                     pass.setPipeline(pipeline);
                     AbstractTexture blocks = Minecraft.getInstance().getTextureManager().getTexture(TextureAtlas.LOCATION_BLOCKS);
                     pass.bindTexture("Sampler0", blocks.getTextureView(), blocks.getSampler());
-                    pass.bindTexture("Sampler2", Minecraft.getInstance().gameRenderer.lightTexture().getTextureView(),
+                    pass.bindTexture("Sampler2", Minecraft.getInstance().gameRenderer.levelLightmap(),
                             RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR));
                     pass.setUniform("DynamicTransforms", transform);
                     pass.setVertexBuffer(0, vertices);
@@ -183,7 +185,9 @@ public final class ClientScenePainter implements ScenePainter {
         List<String> blockEntitiesNotRebuilt = level.restoreBlockEntities();
         SceneEntities.Result entities = SceneEntities.restore(level, scene, connection);
         SceneCamera camera = SceneCamera.of(request.view(), request.range(), scene.her(), otherCentre(scene, entities));
-        IBlockMeshing.Mesher mesher = ClientServices.BLOCK_MESHING.prepare(game.getBlockRenderer(), level, level.blockEntities());
+        IBlockMeshing.Mesher mesher = ClientServices.BLOCK_MESHING.prepare(
+                new ModelBlockRenderer(game.options.ambientOcclusion().get(), true, game.getBlockColors()),
+                game.getModelManager().getBlockStateModelSet(), level, level.blockEntities());
         return new Prepared(scene, level, entities, blockEntitiesNotRebuilt, camera, mesher, System.nanoTime() - start);
     }
 
@@ -222,13 +226,18 @@ public final class ClientScenePainter implements ScenePainter {
         SectionBufferBuilderPack pack = new SectionBufferBuilderPack();
         Map<ChunkSectionLayer, BufferBuilder> builders = new LinkedHashMap<>();
         Function<ChunkSectionLayer, BufferBuilder> layerOf = layer -> builders.computeIfAbsent(layer,
-                key -> new BufferBuilder(pack.buffer(key), VertexFormat.Mode.QUADS, DefaultVertexFormat.BLOCK));
+                key -> new BufferBuilder(pack.buffer(key), VertexFormat.Mode.QUADS, key.vertexFormat()));
+        BlockQuadOutput quadOutput = (x, y, z, quad, instance) ->
+                layerOf.apply(quad.materialInfo().layer()).putBlockBakedQuad(x, y, z, quad, instance);
+        BlockQuadOutput opaqueQuadOutput = (x, y, z, quad, instance) ->
+                layerOf.apply(ChunkSectionLayer.SOLID).putBlockBakedQuad(x, y, z, quad, instance);
         Map<ChunkSectionLayer, MeshData> layers = new LinkedHashMap<>();
         Meshed meshed = null;
         try {
-            BlockRenderDispatcher dispatcher = Minecraft.getInstance().getBlockRenderer();
-            PoseStack pose = new PoseStack();
-            RandomSource random = RandomSource.create();
+            Minecraft game = Minecraft.getInstance();
+            FluidRenderer fluids = new FluidRenderer(game.getModelManager().getFluidStateModelSet());
+            boolean cutoutLeaves = game.options.cutoutLeaves().get();
+            BlockAndTintGetter blocks = level;
             BlockPos.MutableBlockPos at = new BlockPos.MutableBlockPos();
             for (int y = 0; y < scene.sizeY(); y++) {
                 for (int z = 0; z < scene.sizeZ(); z++) {
@@ -241,15 +250,15 @@ public final class ClientScenePainter implements ScenePainter {
                         FluidState fluid = state.getFluidState();
                         if (!fluid.isEmpty()) {
                             // 流体渲染器写的是区段内的坐标:包一层平移到场景里的位置
-                            VertexConsumer into = layerOf.apply(ItemBlockRenderTypes.getRenderLayer(fluid));
-                            dispatcher.renderLiquid(at, level, new Shifted(into, (float) ((at.getX() & ~15) - camera.x),
-                                    (float) ((at.getY() & ~15) - camera.y), (float) ((at.getZ() & ~15) - camera.z)), state, fluid);
+                            float dx = (float) ((at.getX() & ~15) - camera.x);
+                            float dy = (float) ((at.getY() & ~15) - camera.y);
+                            float dz = (float) ((at.getZ() & ~15) - camera.z);
+                            fluids.tesselate(level, at, layer -> new Shifted(layerOf.apply(layer), dx, dy, dz), state, fluid);
                         }
                         if (state.getRenderShape() == RenderShape.MODEL) {
-                            pose.pushPose();
-                            pose.translate(at.getX() - camera.x, at.getY() - camera.y, at.getZ() - camera.z);
-                            prepared.mesher().mesh(state, at, pose, layerOf::apply, random);
-                            pose.popPose();
+                            prepared.mesher().mesh(state, at, (float) (at.getX() - camera.x), (float) (at.getY() - camera.y),
+                                    (float) (at.getZ() - camera.z),
+                                    ModelBlockRenderer.forceOpaque(cutoutLeaves, state) ? opaqueQuadOutput : quadOutput);
                         }
                     }
                 }
@@ -365,7 +374,6 @@ public final class ClientScenePainter implements ScenePainter {
         cameraState.initialized = true;
         cameraState.pos = position;
         cameraState.blockPos = BlockPos.containing(position);
-        cameraState.entityPos = position;
         cameraState.orientation = new Quaternionf(camera.rotation());
 
         TextureTarget target = new TextureTarget("numen_look", view.width(), view.height(), true);
@@ -376,7 +384,7 @@ public final class ClientScenePainter implements ScenePainter {
         RenderSystem.outputDepthTextureOverride = target.getDepthTextureView();
         RenderSystem.backupProjectionMatrix();
         Matrix4f projection = projection(view);
-        PerspectiveProjectionMatrixBuffer projectionBuffer = new PerspectiveProjectionMatrixBuffer("numen_look");
+        ProjectionMatrixBuffer projectionBuffer = new ProjectionMatrixBuffer("numen_look");
         RenderSystem.setProjectionMatrix(projectionBuffer.getBuffer(projection), projectionType(view));
         Matrix4fStack modelView = RenderSystem.getModelViewStack();
         modelView.pushMatrix();
@@ -395,7 +403,7 @@ public final class ClientScenePainter implements ScenePainter {
         List<String> blockEntitiesNotDrawn = new ArrayList<>(prepared.blockEntitiesNotRebuilt());
         try {
             for (ChunkSectionLayer layer : ChunkSectionLayer.values()) {
-                if (layer != ChunkSectionLayer.TRANSLUCENT && layer != ChunkSectionLayer.TRIPWIRE) {
+                if (layer != ChunkSectionLayer.TRANSLUCENT) {
                     meshed.draw(layer, target);
                 }
             }
@@ -414,7 +422,6 @@ public final class ClientScenePainter implements ScenePainter {
                 buffers.endBatch();
             }
             meshed.draw(ChunkSectionLayer.TRANSLUCENT, target);
-            meshed.draw(ChunkSectionLayer.TRIPWIRE, target);
             SceneLabels.Marks marks = SceneLabels.mark(game, projection, rotation, view, level, drawn);
             AtomicReference<NativeImage> read = new AtomicReference<>();
             Screenshot.takeScreenshot(target, read::set);
@@ -427,7 +434,7 @@ public final class ClientScenePainter implements ScenePainter {
         } finally {
             game.options.hideGui = hideGui;
             entityDispatcher.prepare(game.gameRenderer.getMainCamera(), game.crosshairPickEntity);
-            blockEntityDispatcher.prepare(game.gameRenderer.getMainCamera());
+            blockEntityDispatcher.prepare(game.gameRenderer.getMainCamera().position());
             modelView.popMatrix();
             RenderSystem.restoreProjectionMatrix();
             RenderSystem.outputColorTextureOverride = null;
@@ -472,7 +479,7 @@ public final class ClientScenePainter implements ScenePainter {
     private static void drawBlockEntities(SceneLevel level, BlockEntityRenderDispatcher dispatcher, Camera camera,
                                           CameraRenderState cameraState, Vec3 position, PoseStack pose,
                                           SubmitNodeCollector collector, List<String> notDrawn) {
-        dispatcher.prepare(camera);
+        dispatcher.prepare(camera.position());
         for (BlockEntity blockEntity : level.blockEntities()) {
             BlockPos at = blockEntity.getBlockPos();
             pose.pushPose();
@@ -511,7 +518,7 @@ public final class ClientScenePainter implements ScenePainter {
             Entity entity = one.entity();
             try {
                 EntityRenderState state = dispatcher.extractEntity(entity, 1f);
-                state.lightCoords = LightTexture.FULL_BRIGHT;
+                state.lightCoords = LightCoordsUtil.FULL_BRIGHT;
                 state.shadowPieces.clear();
                 dispatcher.submit(state, cameraState, entity.getX() - position.x, entity.getY() - position.y,
                         entity.getZ() - position.z, pose, collector);

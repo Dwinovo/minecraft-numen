@@ -97,7 +97,7 @@ public final class ClientSkins {
     private static void tell(Component message) {
         Minecraft game = Minecraft.getInstance();
         if (game.player != null) {
-            game.player.displayClientMessage(message, false);
+            game.player.sendSystemMessage(message);
         }
     }
 }

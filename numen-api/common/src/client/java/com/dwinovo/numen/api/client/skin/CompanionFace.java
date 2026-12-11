@@ -60,7 +60,7 @@ public final class CompanionFace {
      *
      * @param tint 整颗头的着色与透明度(不在线的发灰)
      */
-    public static void drawHead(GuiGraphics g, com.dwinovo.numen.api.client.ui.IDrawSurface s, UUID companion,
+    public static void drawHead(GuiGraphicsExtractor g, com.dwinovo.numen.api.client.ui.IDrawSurface s, UUID companion,
                                 PlayerSkin skin, com.dwinovo.numen.api.client.ui.HeadMotion motion,
                                 float x, float y, float size, int tint) {
         if (drawnByPlugin(g, companion, Math.round(x), Math.round(y), Math.round(size))) return;

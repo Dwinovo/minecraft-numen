@@ -40,7 +40,7 @@ import com.dwinovo.numen.api.contact.ChatBlock;
 import com.dwinovo.numen.api.mind.TurnOrigin;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.resources.language.I18n;
 
 import java.util.ArrayList;
@@ -256,7 +256,7 @@ public final class ChatView implements CenterView {
     /**
      * @param topInset 对话顶上留的空:名字胶囊浮在对话上面,最早的话从它下面开始排
      */
-    public void render(GuiGraphics g, int x, int y, int w, int h, int mouseX, int mouseY, int topInset) {
+    public void render(GuiGraphicsExtractor g, int x, int y, int w, int h, int mouseX, int mouseY, int topInset) {
         long now = System.currentTimeMillis();
         float dt = lastFrameMs == 0 ? 0.016f : Math.min(0.1f, (now - lastFrameMs) / 1000f);
         lastFrameMs = now;

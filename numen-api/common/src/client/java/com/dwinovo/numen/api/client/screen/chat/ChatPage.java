@@ -34,7 +34,7 @@ import com.dwinovo.numen.api.owner.Libraries;
 import com.dwinovo.numen.api.mind.Slot;
 import com.dwinovo.numen.api.social.Party;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.resources.language.I18n;
 
 import java.util.ArrayList;
@@ -188,7 +188,7 @@ public final class ChatPage {
     /**
      * 画侧栏、资料面板({@code away}:被别的页推走了多少 0..1,满了什么也不画);面板的底由屏幕铺。中间那块在这之后由屏幕画在 {@link #mainX} 起的矩形里,名字胶囊再用 {@link #renderPill} 压在它上面。
      */
-    public void renderBase(GuiGraphics g, int px, int py, int pw, int ph, int mouseX, int mouseY, long now, float away) {
+    public void renderBase(GuiGraphicsExtractor g, int px, int py, int pw, int ph, int mouseX, int mouseY, long now, float away) {
         this.px = px;
         this.py = py;
         this.pw = pw;
@@ -226,7 +226,7 @@ public final class ChatPage {
     }
 
     /** 浮在中间那块上面的名字胶囊:点它开关资料面板。 */
-    public void renderPill(GuiGraphics g, int mouseX, int mouseY, long now) {
+    public void renderPill(GuiGraphicsExtractor g, int mouseX, int mouseY, long now) {
         if (onRequests()) {
             NamePill.render(frame, new NamePill.Model(REQUESTS, null, "inbox", I18n.get(Keys.CONTACTS_REQUESTS), null, null, true),
                     mainX(), mainW(), py, () -> { });

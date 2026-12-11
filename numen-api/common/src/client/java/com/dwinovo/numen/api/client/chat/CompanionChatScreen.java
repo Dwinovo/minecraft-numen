@@ -210,7 +210,7 @@ public class CompanionChatScreen extends Screen {
     }
 
     @Override
-    public void render(GuiGraphics g, int mouseX, int mouseY, float partialTicks) {
+    public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTicks) {
         int vx = (int) Math.floor(space.virtual(mouseX)), vy = (int) Math.floor(space.virtual(mouseY));
         long now = System.currentTimeMillis();
         draw(g, vx, vy, now);
@@ -224,7 +224,7 @@ public class CompanionChatScreen extends Screen {
     }
 
     /** 画这一帧:征询卡、胶囊、输入。 */
-    private void draw(GuiGraphics g, int vx, int vy, long now) {
+    private void draw(GuiGraphicsExtractor g, int vx, int vy, long now) {
         space.enter(g);
         try {
             IDrawSurface s = new McDrawSurface(g, this.font);

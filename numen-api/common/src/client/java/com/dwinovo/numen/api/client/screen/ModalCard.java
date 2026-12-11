@@ -253,7 +253,7 @@ abstract class ModalCard {
     protected void paint(McDrawSurface s, NumenTheme.Colors c, int mouseX, int mouseY, long nowMs, float alpha) {}
 
     /** 贴一枚图标:{@link Sprites#draw} 贴完会把着色器颜色复位,这里接着把卡的不透明度设回去。 */
-    protected static void icon(GuiGraphics g, String sprite, int ix, int iy, int size, int argb, float alpha) {
+    protected static void icon(GuiGraphicsExtractor g, String sprite, int ix, int iy, int size, int argb, float alpha) {
         Sprites.draw(g, sprite, ix, iy, size, DialogBox.fade(argb, alpha));
         GuiAlpha.set(alpha);
     }

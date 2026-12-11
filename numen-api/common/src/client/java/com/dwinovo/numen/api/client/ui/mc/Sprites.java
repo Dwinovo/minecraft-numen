@@ -1,7 +1,7 @@
 package com.dwinovo.numen.api.client.ui.mc;
 
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 
 /**
  * 界面里图标的名字(资源目录 {@code assets/numen/icons/<名>.svg} 里的矢量图)与"直接贴一枚"的入口。
@@ -75,12 +75,12 @@ public final class Sprites {
     public static final int CHEVRON_H = 6;
 
     /** 贴在 {@code w × h} 的版面正中(版面比图标小也行,图标画在 {@link #SIZE} 的方格里,超出版面的是留白)。 */
-    public static void drawCentered(GuiGraphics g, String icon, int x, int y, int w, int h, int argb) {
+    public static void drawCentered(GuiGraphicsExtractor g, String icon, int x, int y, int w, int h, int argb) {
         draw(g, icon, x + (w - SIZE) / 2, y + (h - SIZE) / 2, SIZE, argb);
     }
 
     /** 直接贴一枚(不在控件里的那些,比如头部名字旁的改与删)。{@code argb} 是着的色。 */
-    public static void draw(GuiGraphics g, String icon, int x, int y, int size, int argb) {
+    public static void draw(GuiGraphicsExtractor g, String icon, int x, int y, int size, int argb) {
         new McDrawSurface(g, Minecraft.getInstance().font).drawIcon(icon, x, y, size, argb);
     }
 }
