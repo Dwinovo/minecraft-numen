@@ -3,6 +3,7 @@ package com.dwinovo.numen.api.entity;
 import net.minecraft.network.PacketSendListener;
 import io.netty.channel.embedded.EmbeddedChannel;
 import net.minecraft.network.Connection;
+import net.minecraft.network.DisconnectionDetails;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.PacketFlow;
@@ -75,24 +76,10 @@ public final class FakeConnection extends Connection {
         return LOOPBACK;
     }
 
-    /** 发出去的包先交给谁看一眼(默认谁也不给);见 {@link #deliverOutboundTo}。 */
-    private Consumer<Packet<?>> outbound = packet -> { };
-
-    /**
-     * 让平台把发给这条连接的每个包在丢弃之前交给 {@code sink}(她的 {@code FakeClient})。模组上这一步在更上一层做
-     * ({@code MixinServerCommonPacketListener},NeoForge 的频道检查在 {@code Connection.send} 之前就会抛),不用这里;
-     * Paper 的发送最终落在 {@link #send},由 {@code IBodyAdmission} 接上。
-     */
-    public void deliverOutboundTo(Consumer<Packet<?>> sink) {
-        this.outbound = sink;
-    }
-
-    /** Discard every outbound packet — there is no client to receive it (after offering it to {@link #deliverOutboundTo}).
-     *  The 1-arg and 2-arg {@code send} overloads route through this one. */
+    /** Discard every outbound packet — there is no client to receive it. The 1-arg and 2-arg {@code send} overloads route through this one. */
     @Override
     public void send(Packet<?> packet, PacketSendListener listener, boolean flush) {
-        outbound.accept(packet);
-        // then drop it on the floor (no channel, no pendingActions growth)
+        // drop it on the floor (no channel, no pendingActions growth)
     }
 
     /** Vanilla queues these until "connected"; we never connect, so run nothing. */
@@ -118,10 +105,15 @@ public final class FakeConnection extends Connection {
         // no-op
     }
 
-    /** Neutralise the keep-alive timeout (and any other) disconnect. */
+    /** Neutralise the keep-alive timeout (and any other) disconnect — both overloads. */
     @Override
     public void disconnect(Component message) {
         // no-op: the companion is removed via CompanionLifecycle, never by the wire
+    }
+
+    @Override
+    public void disconnect(DisconnectionDetails details) {
+        // no-op
     }
 
     @Override

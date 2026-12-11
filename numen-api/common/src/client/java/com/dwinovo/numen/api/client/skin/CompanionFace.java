@@ -1,5 +1,6 @@
 package com.dwinovo.numen.api.client.skin;
 
+import com.dwinovo.numen.api.client.ui.mc.McDrawSurface;
 import com.dwinovo.numen.api.CompanionPortrait;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.PlayerFaceRenderer;
@@ -18,6 +19,9 @@ import java.util.concurrent.CopyOnWriteArrayList;
  * @see CompanionPortrait 插件那一侧的契约
  */
 public final class CompanionFace {
+
+    /** 每颗头的动作状态只由这一个控制器持有:界面重建、换页,同一颗头接着走。 */
+    private static final com.dwinovo.numen.api.client.ui.HeadMotions HEADS = new com.dwinovo.numen.api.client.ui.HeadMotions();
 
     private static final List<CompanionPortrait> PROVIDERS = new CopyOnWriteArrayList<>();
 
@@ -40,6 +44,48 @@ public final class CompanionFace {
                             int x, int y, int size) {
         if (drawnByPlugin(g, companion, x, y, size)) return;
         PlayerFaceRenderer.draw(g, skin, x, y, size);
+    }
+
+    /**
+     * 这一处的这颗头此刻的动作(按距上次取的时间推进一帧);{@code key} 是"哪一处的哪一位",同一处同一位用同一个键。
+     */
+    public static com.dwinovo.numen.api.client.ui.HeadMotion motion(Object key, boolean busy,
+            com.dwinovo.numen.api.client.ui.HeadMotion.Look look, long nowMs) {
+        return HEADS.step(key, busy, look, nowMs, com.dwinovo.numen.api.client.data.ClientPrefs.reducedMotion());
+    }
+
+    /**
+     * 画一个同伴的立方体头:有插件认领就画它的方形纹理(不转),没有就用皮肤的头与帽子层摆成六个面,按 {@code motion} 此刻的姿态转、缩、浮;
+     * 忙碌时脚下带影子。判断"插件还是皮肤"仍只在本类做。
+     *
+     * @param tint 整颗头的着色与透明度(不在线的发灰)
+     */
+    public static void drawHead(GuiGraphics g, com.dwinovo.numen.api.client.ui.IDrawSurface s, UUID companion,
+                                PlayerSkin skin, com.dwinovo.numen.api.client.ui.HeadMotion motion,
+                                float x, float y, float size, int tint) {
+        if (drawnByPlugin(g, companion, Math.round(x), Math.round(y), Math.round(size))) return;
+        com.dwinovo.numen.api.client.ui.HeadPainter.draw(s, new com.dwinovo.numen.api.client.ui.mc.McHeadSkin(skin.texture()),
+                motion, x, y, size, tint);
+    }
+
+    /**
+     * 给界面零件的一张脸:零件只说画在哪、多大、忙不忙、朝哪看,"插件还是皮肤"仍在本类判断。
+     * 插件画头像要的原生画布从零件给的画布背后取({@link McDrawSurface#unwrap})。
+     */
+    public static com.dwinovo.numen.api.client.ui.part.Avatar.Face face(UUID companion, PlayerSkin skin) {
+        return new com.dwinovo.numen.api.client.ui.part.Avatar.Face() {
+            @Override
+            public void head(com.dwinovo.numen.api.client.ui.IDrawSurface s, String place, boolean busy,
+                             com.dwinovo.numen.api.client.ui.HeadMotion.Look look, long nowMs, float x, float y, float size,
+                             int tint) {
+                drawHead(McDrawSurface.unwrap(s), s, companion, skin, motion(place, busy, look, nowMs), x, y, size, tint);
+            }
+
+            @Override
+            public void flat(com.dwinovo.numen.api.client.ui.IDrawSurface s, int x, int y, int size) {
+                draw(McDrawSurface.unwrap(s), companion, skin, x, y, size);
+            }
+        };
     }
 
     /** 按注册顺序问,第一个认领的胜出。 */

@@ -2,16 +2,13 @@ package com.dwinovo.numen.api.client.ui.widget;
 
 import org.junit.jupiter.api.Test;
 
-import java.util.HashSet;
-import java.util.Set;
 
 import static com.dwinovo.numen.api.client.ui.widget.WidgetTestSupport.C;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/** 折叠节抬头:三角跟着 {@link Reveal} 转,状态不在控件自己手里。 */
+/** 折叠节抬头:箭头跟着 {@link Reveal} 转,状态不在控件自己手里。 */
 class DisclosureTest {
 
     private static WidgetTestSupport.FakeSurface draw(Reveal reveal) {
@@ -22,35 +19,19 @@ class DisclosureTest {
         return s;
     }
 
-    /** 三角画出来的像素点(1×1 的那些笔)。 */
-    private static Set<String> arrow(WidgetTestSupport.FakeSurface s) {
-        Set<String> px = new HashSet<>();
-        for (int[] r : s.rects) {
-            if (r[2] == 1 && r[3] == 1) px.add(r[0] + "," + r[1]);
-        }
-        return px;
-    }
-
-    private static int[] box(Set<String> px) {
-        int x0 = Integer.MAX_VALUE, y0 = Integer.MAX_VALUE, x1 = Integer.MIN_VALUE, y1 = Integer.MIN_VALUE;
-        for (String p : px) {
-            String[] a = p.split(",");
-            int x = Integer.parseInt(a[0]), y = Integer.parseInt(a[1]);
-            x0 = Math.min(x0, x); x1 = Math.max(x1, x);
-            y0 = Math.min(y0, y); y1 = Math.max(y1, y);
-        }
-        return new int[]{x0, y0, x1, y1};
+    /** 箭头那一笔转了多少度。 */
+    private static float turn(WidgetTestSupport.FakeSurface s) {
+        Object[] icon = s.icons.get(0);
+        assertEquals("right", icon[0], "箭头是那枚朝右的 ›");
+        return (float) icon[4];
     }
 
     @Test
     void collapsedPointsRightAndExpandedPointsDown() {
-        Reveal closed = new Reveal();
-        int[] right = box(arrow(draw(closed)));
-        assertTrue(right[3] - right[1] > right[2] - right[0], "朝右:比宽高(底边竖着)");
+        assertEquals(0f, turn(draw(new Reveal())), "收着:朝右");
         Reveal open = new Reveal();
         open.snap(true);
-        int[] down = box(arrow(draw(open)));
-        assertTrue(down[2] - down[0] > down[3] - down[1], "朝下:比高宽(底边横着)");
+        assertEquals(90f, turn(draw(open)), "展开:顺时针转到朝下");
     }
 
     @Test
@@ -59,12 +40,8 @@ class DisclosureTest {
         r.setOpen(true);
         r.step(0);
         r.step(Reveal.MS / 2);
-        Set<String> mid = arrow(draw(r));
-        Reveal closed = new Reveal();
-        Reveal open = new Reveal();
-        open.snap(true);
-        assertNotEquals(arrow(draw(closed)), mid, "过渡中不是收着的样子");
-        assertNotEquals(arrow(draw(open)), mid, "过渡中也不是展开的样子");
+        float mid = turn(draw(r));
+        assertTrue(mid > 0f && mid < 90f, "过渡中是转到一半的样子");
     }
 
     @Test

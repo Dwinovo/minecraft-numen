@@ -8,6 +8,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.network.protocol.game.ServerboundPlayerCommandPacket;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.player.Abilities;
 import net.minecraft.world.item.ElytraItem;
 import net.minecraft.world.item.Items;
@@ -33,6 +34,9 @@ import net.minecraft.world.phys.Vec3;
  *       {@link #unfurl} 是同一件事,不等按键。</li>
  * </ul>
  * 视角不在这里:朝向由执行层的瞄准直接转。
+ *
+ * <p>键之外还有一样:{@link #impulse},她自己这一刻给水平速度加的一份。按键只能加减加速度,惯性让它停不准、拐弯时带着侧滑;
+ * 这几刻由驱动她的一方直接改速度,和键一样在 {@link Physics#step} 里落一次。
  */
 public final class Controls {
 
@@ -59,6 +63,13 @@ public final class Controls {
     private boolean jumpedBefore;
     /** 第一下跳之后还剩几刻能接第二下;0 是没有在等第二下。 */
     private int doubleTap;
+    /** 下一次落键时加到水平速度上的那一份({@link #impulse});没有是 0。 */
+    private double impulseX;
+    private double impulseZ;
+    /** 身体上一次物理步进做完时的速度;还没走过一刻是 null。下一次落键时速度不是它了,就是这之间别的东西动过她({@link #push})。 */
+    private Vec3 settled;
+    /** 别的东西动过她的速度之后,她还被它带着、没重新有依托。 */
+    private boolean carried;
 
     public void press(Key key) {
         held.add(key);
@@ -88,14 +99,28 @@ public final class Controls {
         return doubleTap > 0 && !held(Key.JUMP);
     }
 
+    /**
+     * 她自己改一下水平速度:下一次落键时给身体的水平速度加上 {@code (x, z)},只这一次;再调一次是换掉,不是累加。键做不到的那几刻用
+     * (收脚的最后一刻、空中对准落点、拐弯时去掉侧滑);加多少由调的人照原版物理算。
+     *
+     * <p>别的东西动了她的速度(挨打的击退、爆炸、被推)时不加:从那一刻到身体重新有依托(落地、进水、攀住)为止,由那一下带着她走,
+     * 和真玩家挨打飞出去一样。
+     */
+    public void impulse(double x, double z) {
+        impulseX = x;
+        impulseZ = z;
+    }
+
     /** 松开所有键。 */
     public void releaseAll() {
         held.clear();
+        impulse(0, 0);
     }
 
     /** 停下脚步:松开前后左右、跳与疾跑,潜行照旧按着(蹲在边沿上干活时停下不站起来)。 */
     public void stop() {
         held.removeAll(MOVING);
+        impulse(0, 0);
     }
 
     private static final EnumSet<Key> MOVING = EnumSet.of(Key.FORWARD, Key.BACK, Key.LEFT, Key.RIGHT, Key.JUMP,
@@ -105,11 +130,12 @@ public final class Controls {
     void apply(ServerPlayer body) {
         boolean pressed = held(Key.JUMP) && !jumpedBefore;
         jumpedBefore = held(Key.JUMP);
+        push(body);
         pushOutOfBlocks(body);
-        float forward = impulse(Key.FORWARD, Key.BACK);
-        float left = impulse(Key.LEFT, Key.RIGHT);
+        float forward = axis(Key.FORWARD, Key.BACK);
+        float left = axis(Key.LEFT, Key.RIGHT);
         if (body.isCrouching() || body.isVisuallyCrawling()) {
-            float slow = (float) BodyEnchantments.sneakingSpeed(body);
+            float slow = (float) body.getAttributeValue(Attributes.SNEAKING_SPEED);
             forward *= slow;
             left *= slow;
         }
@@ -144,6 +170,7 @@ public final class Controls {
         if (body.getAbilities().flying && body.onGround()) {
             new ClientPackets(body).flying(false);
         }
+        settled = body.getDeltaMovement();
     }
 
     /**
@@ -172,6 +199,30 @@ public final class Controls {
         return true;
     }
 
+    /**
+     * 把 {@link #impulse} 那一份加到水平速度上。身体的速度和它上一次物理步进做完时不一样了,就是这之间别的东西动过她(挨打的击退、
+     * 爆炸、被推——她自己的速度只在物理步进里变):这一刻不加,之后到身体重新有依托为止也不加。
+     */
+    private void push(ServerPlayer body) {
+        double x = impulseX;
+        double z = impulseZ;
+        impulseX = 0;
+        impulseZ = 0;
+        if (settled != null && !settled.equals(body.getDeltaMovement())) {
+            carried = true;
+            return;
+        }
+        if (carried) {
+            if (!body.onGround() && !body.isInWater() && !body.onClimbable()) {
+                return;
+            }
+            carried = false;
+        }
+        if (x != 0 || z != 0) {
+            body.setDeltaMovement(body.getDeltaMovement().add(x, 0, z));
+        }
+    }
+
     /** 飞着按跳往上、按潜行往下:这一刻往竖直速度里加 ±3 × 飞行速度。 */
     private void lift(ServerPlayer body) {
         int direction = (held(Key.JUMP) ? 1 : 0) - (held(Key.SNEAK) ? 1 : 0);
@@ -183,7 +234,7 @@ public final class Controls {
 
     /**
      * 展开鞘翅:发展开的玩家指令(原版客户端在空中按下跳时发的那个),在不在空中、水里、有没有漂浮效果由原版服务端判。
-     * 飞着(创造飞行)、骑乘、攀着、没穿没坏的鞘翅时客户端不发。展开的流程只此一处:按键走这里,{@code numen.use.glide} 也走这里。
+     * 飞着(创造飞行)、骑乘、攀着、没穿没坏的鞘翅时客户端不发。展开的流程只此一处:按键走这里,插件里用鞘翅起飞的函数也走这里。
      *
      * @return 身体此刻在滑翔(展开成了,或本来就在滑翔)
      */
@@ -200,7 +251,7 @@ public final class Controls {
         return body.isFallFlying();
     }
 
-    private float impulse(Key positive, Key negative) {
+    private float axis(Key positive, Key negative) {
         boolean p = held(positive);
         boolean n = held(negative);
         return p == n ? 0 : p ? 1 : -1;

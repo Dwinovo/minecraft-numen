@@ -2,8 +2,7 @@ package com.dwinovo.numen.api.entity;
 
 import com.dwinovo.numen.api.agent.inbox.EventQueue;
 import com.dwinovo.numen.api.agent.inbox.EventTypes;
-import com.dwinovo.numen.api.agent.inbox.JsonlJournal;
-import com.dwinovo.numen.api.brain.LegacyMigration;
+import com.google.gson.JsonParser;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.NbtIo;
@@ -62,41 +61,23 @@ class LegacyEventEntriesTest {
     }
 
     @Test
-    void anOldOutboxIsReplayedAsTheWorldFactsItHeld() throws IOException {
-        Path file = dir.resolve("data").resolve("numen_event_outbox.dat");
-        Files.createDirectories(file.getParent());
-        NbtIo.writeCompressed(oldOutboxSave(), file);
-
-        List<EventQueue.Entry> taken = LegacyMigration.outbox(file).get(A);
-        assertFalse(Files.exists(file), "读过的文件改了名,只做一次");
-        assertTrue(Files.exists(file.resolveSibling("numen_event_outbox.dat.migrated")));
-        assertTrue(LegacyMigration.outbox(file).isEmpty(), "再读什么也没有");
-
-        assertEquals(List.of("event", "event"), taken.stream().map(EventQueue.Entry::type).toList(),
-                "条目原样读回,不改写");
-        assertTrue(taken.get(0).urgent(), "当初是急件,读回来还是急件");
-        assertFalse(taken.get(1).urgent(), "当初不急,读回来也不会变急");
-        assertEquals(List.of("<events>\n"
-                        + "<event kind=\"task_finished\" day=\"3\" t=\"12:00\" id=\"t1\">矿挖完了</event>\n"
-                        + "<event kind=\"body_log\" day=\"3\" t=\"12:01\">nearly drowned</event>\n</events>"),
-                EventQueue.render(taken), "和从前一样按时间排进 <events>,文本一字不改");
-    }
-
-    @Test
-    void anOldClientInboxBehavesAsItDidBeforeTheUpgrade() throws IOException {
-        Path file = dir.resolve("inbox.jsonl");
-        Files.writeString(file, String.join("\n",
+    void anOldEntryInTheQueueBehavesAsItDidBeforeTheUpgrade() {
+        List<String> stored = List.of(
                 "{\"type\":\"event\",\"text\":\"<event kind=\\\"death\\\" day=\\\"0\\\" t=\\\"06:43\\\">你刚才死了</event>\",\"ts\":"
                         + T0 + ",\"urgent\":true}",
                 "{\"type\":\"query\",\"text\":\"<query>回来</query>\",\"ts\":" + (T0 + 1) + ",\"urgent\":true}",
-                "{\"type\":\"event\",\"text\":\"<event kind=\\\"body_log\\\">吃了个面包</event>\",\"ts\":" + (T0 + 2) + "}")
-                + "\n", StandardCharsets.UTF_8);
-
-        EventQueue q = new EventQueue(JsonlJournal.atFile(file));
+                "{\"type\":\"event\",\"text\":\"<event kind=\\\"body_log\\\">吃了个面包</event>\",\"ts\":" + (T0 + 2) + "}");
+        EventQueue q = new EventQueue();
+        long seq = 0;
+        java.util.List<EventQueue.Entry> snapshot = new java.util.ArrayList<>();
+        for (String line : stored) {
+            snapshot.add(EventQueue.Entry.fromJson(JsonParser.parseString(line).getAsJsonObject()).withSeq(++seq));
+        }
+        q.reset(snapshot);
 
         assertEquals(3, q.size());
         assertTrue(q.hasUrgent());
-        assertEquals(1, q.clearInterrupted(), "按停止只清主人的话,旧事实留着");
+        assertEquals(1, q.clearInterrupted().size(), "按停止只清主人的话,旧事实留着");
         assertTrue(q.chatPreview().isEmpty(), "旧事实不进聊天流");
         for (EventQueue.Entry e : q.entries()) {
             assertEquals(EventTypes.Delivery.STEER, EventTypes.get(e.type()).delivery(), "照旧当插话交给模型");
@@ -104,6 +85,6 @@ class LegacyEventEntriesTest {
         }
         assertEquals(List.of("<events>\n<event kind=\"death\" day=\"0\" t=\"06:43\">你刚才死了</event>\n"
                         + "<event kind=\"body_log\">吃了个面包</event>\n</events>"),
-                EventQueue.render(q.takeEntries(T0 + 3, 0L)));
+                EventQueue.render(q.takeEntries()));
     }
 }

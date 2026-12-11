@@ -56,6 +56,8 @@ dependencies {
     testImplementation platform('org.junit:junit-bom:5.11.4')
     testImplementation 'org.junit.jupiter:junit-jupiter'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+    // 要真库的单测(对话记录、权限设置)开的是 db 的测试夹具里那一份:引擎与开库的写法只在那里定义一次
+    testImplementation testFixtures(project(':db'))
 }
 
 configurations {

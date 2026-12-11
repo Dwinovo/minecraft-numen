@@ -20,7 +20,7 @@ import java.util.UUID;
 public record SpeakingStatePayload(UUID entityUuid, boolean speaking) implements CustomPacketPayload {
 
     public static final Type<SpeakingStatePayload> TYPE = new Type<>(
-            new ResourceLocation(Constants.MOD_ID, "speaking_state"));
+            ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "speaking_state"));
 
     public static final StreamCodec<ByteBuf, SpeakingStatePayload> STREAM_CODEC =
             StreamCodec.composite(
@@ -33,7 +33,7 @@ public record SpeakingStatePayload(UUID entityUuid, boolean speaking) implements
         return TYPE;
     }
 
-    /** Server main thread. 只认主人本人发来的状态。 */
+    /** Server main thread. 只认她的主人发来的状态。 */
     public static void handle(SpeakingStatePayload p, ServerPlayer sender) {
         var companion = com.dwinovo.numen.api.entity.NumenPlayer.findByUuid(
                 sender.level().getServer(), p.entityUuid());

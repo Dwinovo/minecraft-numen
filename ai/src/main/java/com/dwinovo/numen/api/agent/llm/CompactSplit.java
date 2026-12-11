@@ -18,11 +18,16 @@ import java.util.List;
  * 与自动压缩闸门的兜底估算同一把尺(全仓唯一一份):CJK 约 1 token/字,ASCII 约
  * 4 字符/token,每条消息记 8 token 的结构开销。精度不是目标,预算的粗粒度吸收误差。
  *
+ * <p>一张图按固定的 {@link #PICTURE_TOKENS} 算(型号不收图时它只是一句字,不算)。
+ *
  * <p>量的是<b>真正发出去的内容</b>:助手消息按 {@link LlmEndpoint#assistantWireItems} 的线格式量,
  * 回传的思考(DeepSeek/Kimi 的 reasoning_content、Anthropic 的思考块)和工具调用都算进去,
  * 换了模型被脱掉的私货则不算——哪些情况回传思考只有发送层一处说了算。
  */
 public final class CompactSplit {
+
+    /** 一张图估多少 token:固定量,不按字节数算(照 pi:一张图当 4800 字符,4 字符 1 token)。 */
+    public static final int PICTURE_TOKENS = 1200;
 
     private CompactSplit() {}
 
@@ -86,7 +91,9 @@ public final class CompactSplit {
                 yield sb.toString();
             }
         };
-        return estimateText(text) + 8;
+        int pictures = msg instanceof ConvoState.Msg.Tool t && endpoint.model().images()
+                ? ToolOutcome.pictures(t.content()).size() * PICTURE_TOKENS : 0;
+        return estimateText(text) + pictures + 8;
     }
 
     /** 一段文字的粗略 token 数(不含结构开销):CJK 约 1 token/字,其余约 4 字符/token。全仓只有这一把尺。 */

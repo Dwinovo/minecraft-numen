@@ -18,4 +18,9 @@ public final class RawMessageMode implements ChatDisplayMode {
     public String assistantText(String raw) {
         return raw == null ? "" : raw;
     }
+
+    @Override
+    public String toolText(String raw) {
+        return raw == null ? "" : raw;
+    }
 }

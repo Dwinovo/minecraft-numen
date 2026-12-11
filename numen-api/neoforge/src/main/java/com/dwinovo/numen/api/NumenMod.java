@@ -12,6 +12,7 @@ import net.neoforged.fml.common.Mod;
 import net.neoforged.fml.config.ModConfig;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
+import net.neoforged.neoforge.network.event.RegisterConfigurationTasksEvent;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 
 @Mod(Constants.MOD_ID)
@@ -19,6 +20,7 @@ public class NumenMod {
 
     public NumenMod(IEventBus eventBus, ModContainer container) {
         eventBus.addListener(NumenMod::registerPayloads);
+        eventBus.addListener(NumenMod::refuseClientsWithoutNumen);
 
         // Register the TOML config spec — NeoForge handles file creation +
         // hot-reload from this point on. SPEC is built lazily in the
@@ -37,12 +39,6 @@ public class NumenMod {
         NeoForge.EVENT_BUS.addListener(NumenMod::onPlayerLoggedIn);
         NeoForge.EVENT_BUS.addListener(NumenMod::onPlayerLoggedOut);
         NeoForge.EVENT_BUS.addListener(NumenMod::onPlayerChangedDimension);
-        // 聊天栏切进了会话的玩家,他打的字进会话、不广播到公屏(见 ChatRoutes)
-        NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.ServerChatEvent e) -> {
-            if (com.dwinovo.numen.api.brain.ChatRoutes.take(e.getPlayer(), e.getRawText())) {
-                e.setCanceled(true);
-            }
-        });
         // 排程机器的心跳:每 tick 驱动全部同伴的竞价/任务/收尾。
         // 挂 Pre(实体更新之前):任务→导航→执行器落下的移动/按键输入由
         // 本 tick 的实体物理立即消费——"在位置 P 做的决策作用于从 P 出发
@@ -50,6 +46,9 @@ public class NumenMod {
         NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.tick.ServerTickEvent.Pre e) ->
                 com.dwinovo.numen.api.task.CompanionTickDispatcher.tick(e.getServer()));
 
+        // 世界加载之前:世界的数据库在这里开,失败就让服务器起不来(Fabric 对应 SERVER_STARTING)
+        NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.server.ServerAboutToStartEvent e) ->
+                com.dwinovo.numen.api.platform.ServerLifecycle.fireStarting(e.getServer()));
         // 服务器停了：属于那个世界的进程内状态一起作废。单人「退出存档」不结束进程，
         // 静态表会原封不动活到下一个存档——谁持有谁在自己那边报到，见 ServerLifecycle。
         NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.server.ServerStartedEvent e) ->
@@ -68,6 +67,12 @@ public class NumenMod {
     private static void registerPayloads(RegisterPayloadHandlersEvent event) {
         if (Services.network() instanceof NeoForgeNetworkChannel ch) {
             ch.flushPending(event);
+        }
+    }
+
+    private static void refuseClientsWithoutNumen(RegisterConfigurationTasksEvent event) {
+        if (Services.network() instanceof NeoForgeNetworkChannel ch) {
+            ch.refuseWithoutProof(event);
         }
     }
 

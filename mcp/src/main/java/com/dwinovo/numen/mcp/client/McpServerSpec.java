@@ -1,23 +1,18 @@
 package com.dwinovo.numen.mcp.client;
 
-import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 
-import java.util.ArrayList;
 import java.util.LinkedHashMap;
-import java.util.List;
 import java.util.Map;
 
 /**
  * 一台接进来的 MCP 服务器怎么连:一个 JSON 文件的内容,文件名就是服务器的名字,里面是——
  *
  * <ul>
- *   <li>{@code type} — {@code "http"}(缺省)或 {@code "stdio"}。</li>
- *   <li>{@code url} + {@code headers} — 给 {@code http}。</li>
- *   <li>{@code command} + {@code args} + {@code env} — 给 {@code stdio}(Windows 上裸的 {@code npx} 起不来,
- *       用 {@code "command":"cmd","args":["/c","npx", ...]})。</li>
+ *   <li>{@code url} — 服务器的 Streamable HTTP 地址,必填(只有这一种传输,见 {@link ClientTransport})。</li>
+ *   <li>{@code headers} — 每个请求都带的请求头。</li>
  *   <li>{@code service} — 这台服务器用钥匙串里哪个服务的 key:有就作为 {@code Authorization: Bearer} 带上
  *       (先找主人的钥匙串、再找服主的)。key 不写在条目里。</li>
  *   <li>{@code client_id} — 这台服务器要登录(OAuth)时用的客户端 ID;写了就用它,不写就按规范的顺序找(见 {@code auth} 包)。</li>
@@ -29,42 +24,29 @@ import java.util.Map;
  */
 public record McpServerSpec(
         String name,
-        String type,
         String url,
         Map<String, String> headers,
-        String command,
-        List<String> args,
-        Map<String, String> env,
         String service,
         String clientId,
         boolean enabled,
         int connectTimeoutSeconds,
         int callTimeoutSeconds) {
 
-    public boolean isStdio() {
-        return "stdio".equalsIgnoreCase(type);
-    }
-
-    /** 缺省(没写、空、"http")是 http。 */
-    public boolean isHttp() {
-        return !isStdio();
-    }
-
-    /** 一个条目文件的正文读成服务器;{@code name} 是文件名。写法不对抛 {@link RuntimeException}。 */
+    /** 一个条目文件的正文读成服务器;{@code name} 是文件名。写法不对抛 {@link RuntimeException},没有地址抛 {@link IllegalArgumentException}。 */
     public static McpServerSpec read(String name, String json) {
         return parse(name, JsonParser.parseString(json).getAsJsonObject());
     }
 
-    /** 请求体或条目文件里的一台服务器;{@code name} 是库里的名字。 */
+    /** 请求体或条目文件里的一台服务器;{@code name} 是库里的名字。没有地址抛 {@link IllegalArgumentException}。 */
     public static McpServerSpec parse(String name, JsonObject o) {
+        String url = strOr(o, "url", "");
+        if (url.isBlank()) {
+            throw new IllegalArgumentException("an MCP server needs a url");
+        }
         return new McpServerSpec(
                 name,
-                strOr(o, "type", "http"),
-                strOr(o, "url", ""),
+                url,
                 map(o, "headers"),
-                strOr(o, "command", ""),
-                strings(o, "args"),
-                map(o, "env"),
                 strOr(o, "service", ""),
                 strOr(o, "client_id", ""),
                 !o.has("enabled") || o.get("enabled").getAsBoolean(),
@@ -81,24 +63,15 @@ public record McpServerSpec(
 
     /** 同一台服务器,开关换成 {@code enabled}。 */
     public McpServerSpec withEnabled(boolean enabled) {
-        return new McpServerSpec(name, type, url, headers, command, args, env, service, clientId, enabled,
+        return new McpServerSpec(name, url, headers, service, clientId, enabled,
                 connectTimeoutSeconds, callTimeoutSeconds);
     }
 
     public JsonObject toJson() {
         JsonObject o = new JsonObject();
         o.addProperty("name", name);
-        o.addProperty("type", type);
-        if (isStdio()) {
-            o.addProperty("command", command);
-            JsonArray a = new JsonArray();
-            args.forEach(a::add);
-            o.add("args", a);
-            o.add("env", strMapToJson(env));
-        } else {
-            o.addProperty("url", url);
-            o.add("headers", strMapToJson(headers));
-        }
+        o.addProperty("url", url);
+        o.add("headers", strMapToJson(headers));
         if (!service.isBlank()) {
             o.addProperty("service", service);
         }
@@ -125,14 +98,6 @@ public record McpServerSpec(
             }
         }
         return Map.copyOf(out);
-    }
-
-    private static List<String> strings(JsonObject o, String key) {
-        List<String> out = new ArrayList<>();
-        if (o.has(key) && o.get(key).isJsonArray()) {
-            for (JsonElement el : o.getAsJsonArray(key)) out.add(el.getAsString());
-        }
-        return List.copyOf(out);
     }
 
     private static String strOr(JsonObject o, String key, String fallback) {

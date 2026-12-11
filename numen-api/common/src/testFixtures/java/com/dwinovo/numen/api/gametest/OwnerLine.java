@@ -8,6 +8,7 @@ import java.util.Queue;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.function.Consumer;
 import net.minecraft.network.Connection;
+import net.minecraft.network.DisconnectionDetails;
 import net.minecraft.network.PacketSendListener;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.Packet;
@@ -24,7 +25,7 @@ import net.minecraft.network.protocol.game.ClientboundSystemChatPacket;
  * {@link #chat},聊天补全记在 {@link #completions},别的包丢掉。内存通道、回环地址、不跑心跳、不断线。
  *
  * <p>装了我们的客户端的({@code installed})载荷过得了频道检查,靠 {@link MockConnection} 给它配的频道表;
- * 没装的是原版客户端的样子,频道表是空的。
+ * 没配的连接频道表是空的(配置阶段的用例拿它扮没装我们的客户端)。
  */
 public final class OwnerLine extends Connection {
 
@@ -44,7 +45,7 @@ public final class OwnerLine extends Connection {
     /** 服务端对这条连接说的断开理由。 */
     public final Queue<Component> disconnects = new ConcurrentLinkedQueue<>();
 
-    /** @param installed 他装着我们的客户端(频道协商好了);否则是原版客户端 */
+    /** @param installed 他装着我们的客户端(频道协商好了);否则连接上没有我们的频道 */
     public OwnerLine(boolean installed) {
         super(PacketFlow.SERVERBOUND);
         // 把自己挂成内存通道的处理器:channelActive 给连接设上通道,placeNewPlayer 配置管线时要它
@@ -93,6 +94,11 @@ public final class OwnerLine extends Connection {
     @Override
     public void disconnect(Component message) {
         disconnects.add(message);
+    }
+
+    @Override
+    public void disconnect(DisconnectionDetails details) {
+        disconnects.add(details.reason());
     }
 
     @Override

@@ -7,6 +7,7 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.item.ItemStack;
 import top.theillusivec4.curios.api.CuriosApi;
 import top.theillusivec4.curios.api.SlotContext;
+import top.theillusivec4.curios.api.type.capability.ICuriosItemHandler;
 import top.theillusivec4.curios.api.type.inventory.ICurioStacksHandler;
 import top.theillusivec4.curios.api.type.inventory.IDynamicStackHandler;
 
@@ -21,11 +22,13 @@ import java.util.Optional;
 final class CurioGearSlot implements GearSlot {
 
     private final NumenPlayer body;
+    private final ICuriosItemHandler inv;
     private final ICurioStacksHandler handler;
     private final int index;
 
-    CurioGearSlot(NumenPlayer body, ICurioStacksHandler handler, int index) {
+    CurioGearSlot(NumenPlayer body, ICuriosItemHandler inv, ICurioStacksHandler handler, int index) {
         this.body = body;
+        this.inv = inv;
         this.handler = handler;
         this.index = index;
     }
@@ -40,9 +43,12 @@ final class CurioGearSlot implements GearSlot {
         return handler.getStacks().getStackInSlot(index);
     }
 
-    /** Curios 8(本代)的槽没有「停用」这回事,格子在就收;收不收只看槽的断言与饰品自己。 */
+    /** 被停用的槽(属性把格数缩掉了)不收东西,即使东西本身合格。 */
     @Override
     public Optional<String> refuseWear(ItemStack one) {
+        if (!active()) {
+            return Optional.of("the " + name() + " slot is inactive");
+        }
         return handler.getStacks().isItemValid(index, one) ? Optional.empty()
                 : Optional.of(id(one) + " is not accepted in " + name());
     }
@@ -59,7 +65,7 @@ final class CurioGearSlot implements GearSlot {
     }
 
     /**
-     * 写进那一格;放进去的非空时,补调 {@code ICurio.onEquipFromUse}——和 {@code CurioSlot.set}
+     * 写进那一格;放进去的非空且槽启用时,补调 {@code ICurio.onEquipFromUse}——和 {@code CurioSlot.set}
      * 一致(穿戴音效等由饰品自己决定)。
      */
     @Override
@@ -67,12 +73,16 @@ final class CurioGearSlot implements GearSlot {
         IDynamicStackHandler stacks = handler.getStacks();
         ItemStack old = stacks.getStackInSlot(index);
         stacks.setStackInSlot(index, in);
-        if (!in.isEmpty()) {
+        if (!in.isEmpty() && active()) {
             SlotContext context = new SlotContext(handler.getIdentifier(), body, index, false,
                     handler.getRenders().get(index));
             CuriosApi.getCurio(in).ifPresent(curio -> curio.onEquipFromUse(context));
         }
         return old;
+    }
+
+    private boolean active() {
+        return inv.isSlotActive(handler.getIdentifier(), index);
     }
 
     private static String id(ItemStack stack) {

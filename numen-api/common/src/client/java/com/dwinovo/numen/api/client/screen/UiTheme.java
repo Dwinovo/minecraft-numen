@@ -88,31 +88,14 @@ public record UiTheme(
     public int faint() { return mix(textDim, field, 0.5f); }
     /** 窗口底色上的淡字(抬头第二行、人设名)。 */
     public int onBandFaint() { return mix(onBand, band, 0.5f); }
-    /** 窗口底色上浮起来的东西(菜单、卡片、下拉)的描边。 */
-    public int aiBorder() { return isDark() ? mix(band, 0xFFFFFFFF, 0.12f) : mix(band, 0xFF000000, 0.12f); }
     /** 窗口底色上的一块"纸面"(资料卡、设置里的分区底):比底色深浅一档。 */
     public int surface() { return isDark() ? mix(band, 0xFFFFFFFF, 0.04f) : mix(band, 0xFF000000, 0.03f); }
-    public int surfaceBorder() { return isDark() ? mix(band, 0xFFFFFFFF, 0.12f) : mix(band, 0xFF000000, 0.10f); }
     /** 指针悬停的行(windowBgOver)。 */
     public int over() { return isDark() ? mix(band, 0xFFFFFFFF, 0.05f) : mix(band, 0xFF000000, 0.055f); }
     /** Queued prompt: a half-present owner bubble. */
     public int queuedFill() { return (ownFill & 0xFFFFFF) | 0x80000000; }
-    /** Tool chip: translucent wash — status, not a message(暗主题下用亮色洗)。 */
-    public int chipFill() { return isDark() ? 0x28FFFFFF : (border & 0xFFFFFF) | 0x22000000; }
     /** Sidebar card (plan panel): a fainter wash of the same tone. */
     public int cardFill() { return isDark() ? 0x14FFFFFF : (border & 0xFFFFFF) | 0x16000000; }
-
-    /** 群里成员名字色的种数:Telegram 的七色(红、橙、紫、绿、青、蓝、粉),按人取模挑一种。 */
-    public static final int PEER_COLORS = 7;
-    private static final int[] PEER_NAME_DAY = {
-            0xFFC03D33, 0xFFCE671B, 0xFF8544D6, 0xFF4FAD2D, 0xFF2996AD, 0xFF168ACD, 0xFFCD4073};
-    private static final int[] PEER_NAME_NIGHT = {
-            0xFFFB6169, 0xFFFAA357, 0xFFB48BF2, 0xFF85DE85, 0xFF62D4E3, 0xFF65BDF3, 0xFFFF5694};
-
-    /** 第 {@code i} 种成员名字色:日间、夜间各用 Telegram 那一套。 */
-    public int peerName(int i) {
-        return (isDark() ? PEER_NAME_NIGHT : PEER_NAME_DAY)[Math.floorMod(i, PEER_COLORS)];
-    }
 
     /** Per-channel RGB mix of {@code a} toward {@code b} by {@code t}; alpha forced opaque. */
     public static int mix(int a, int b, float t) {

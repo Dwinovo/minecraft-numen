@@ -12,9 +12,9 @@ import java.util.stream.Collectors;
 
 /**
  * 她自己的札记,照 Anthropic 的 memory 工具:一个工具,{@code command} 说这一次做哪件事——记一条、读一条的正文、忘掉一条。札记本
- * ({@link NoteBook})落在主人客户端,管的是大脑自己的事、不碰世界,所以是工具而不是 Lua API;工具当场在主人客户端答,外接大脑(MCP)
+ * ({@link NoteBook})落在服务端,管的是大脑自己的事、不碰世界,所以是工具而不是 Lua API;工具当场在主人客户端答,外接大脑(MCP)
  * 经 {@code ToolRegistry} 拿到的是同一个工具。札记的索引照旧每轮作为 {@code <memory>} 注入;记什么、不记什么写在系统提示的
- * {@code <memory_rules>} 里,这里只讲参数怎么填——同一份说明不写两处。
+ * {@code # Memory} 一节里,这里只讲参数怎么填——同一份说明不写两处。
  *
  * <p>为什么是一个工具带 {@code command},不是三个工具:三件事作用于同一本札记,说明与参数大半共用;Anthropic 的 memory 工具与
  * 文本编辑工具都是这样一个工具几种命令,工具表也只多一项。
@@ -22,7 +22,7 @@ import java.util.stream.Collectors;
 public final class MemoryTool implements NumenTool {
 
     /** 工具名。 */
-    public static final String NAME = "memory";
+    public static final String NAME = "Memory";
 
     static final String REMEMBER = "remember";
     static final String RECALL = "recall";
@@ -36,7 +36,8 @@ public final class MemoryTool implements NumenTool {
     @Override
     public String description() {
         // 照 Anthropic memory 工具的描述写:动词起头,说清三种命令各做什么
-        return "Keeps your own notes, which outlive this session; <memory> is the index of them, one line per note.\n"
+        return "Keeps your own memories, which outlive this session; the # Memory section of the system prompt says "
+                + "what is worth keeping, and <memory> is the index of them, one line per memory.\n"
                 + "- command \"remember\" writes one note: description is the line you will see in <memory>, the fact "
                 + "itself (\"main base -340,68,120\"), not a label; name is its handle (writing a name again replaces "
                 + "that note); content is a longer body, only when there is more worth reading later.\n"
@@ -68,33 +69,38 @@ public final class MemoryTool implements NumenTool {
         return schema.build();
     }
 
+    /** 做哪件事、哪一条札记。 */
+    @Override
+    public String summary(JsonObject args) {
+        String command = text(args, "command");
+        String name = text(args, "name");
+        return command == null ? "" : name == null ? command : command + " " + name;
+    }
+
     @Override
     public void invoke(ToolCall call) {
         JsonObject args = call.args();
-        UUID her = call.ctx().entityUuid();
+        NoteBook notes = call.ctx().notes();
         String command = text(args, "command");
-        String result;
         try {
-            result = switch (command == null ? "" : command) {
-                case REMEMBER -> remember(her, args);
-                case RECALL -> recall(her, args);
-                case FORGET -> forget(her, args);
+            switch (command == null ? "" : command) {
+                case REMEMBER -> call.complete(remember(notes, args));
+                case RECALL -> recall(notes, args, call);
+                case FORGET -> call.complete(forget(notes, args));
                 default -> throw new IllegalArgumentException("command is remember, recall or forget; got "
                         + (command == null ? "nothing" : "\"" + command + "\""));
-            };
+            }
         } catch (IllegalArgumentException bad) {
-            result = ToolOutcome.failure(bad.getMessage());
+            call.complete(ToolOutcome.failure(bad.getMessage()));
         }
-        call.complete(result);
     }
 
     /**
      * 记一条。天数由札记本盖,结果只在条数到顶时多说一句——删哪条是她的事。不点名时用还没用过的 {@code note-N} 里最小的那个。
      */
-    private static String remember(UUID companion, JsonObject args) {
+    private static String remember(NoteBook book, JsonObject args) {
         String description = required(args, "description");
         String type = NoteBook.typeOrDefault(text(args, "type"));
-        NoteBook book = NoteBook.of(companion);
         NoteBook.Note note = book.write(text(args, "name"), description, type, text(args, "content"));
         int count = book.index().size();
         return ToolOutcome.success(count >= NoteBook.SOFT_MAX
@@ -102,33 +108,41 @@ public final class MemoryTool implements NumenTool {
                 : "remembered " + note.name() + "; you keep " + count + " notes");
     }
 
-    /** 读一条的正文,按输出预算一页一页给。没有这条就把有的名字列出来——她记的名字自己最清楚,别让她瞎猜。 */
-    private static String recall(UUID companion, JsonObject args) {
-        NoteBook book = NoteBook.of(companion);
+    /**
+     * 读一条的正文,按输出预算一页一页给。没有这条就把有的名字列出来——她记的名字自己最清楚,别让她瞎猜。
+     * 正文在服务端,所以结果在它到了的那一刻才交。
+     */
+    private static void recall(NoteBook book, JsonObject args, ToolCall call) {
         if (text(args, "name") == null) {
             String index = book.formatXml();   // 不点名:交回索引——外部连进来的大脑没有每轮注入的那一份
-            return ToolOutcome.success(index.isEmpty() ? "(you have no notes)" : index);
+            call.complete(ToolOutcome.success(index.isEmpty() ? "(you have no notes)" : index));
+            return;
         }
         String name = required(args, "name");
-        NoteBook.Note note = book.read(name);
-        if (note == null) {
-            return missing(book, name);
-        }
         JsonElement page = args.get("page");
-        String body = new Listing(List.of(note.content().split("\n", -1)))
-                .page(page == null || page.isJsonNull() ? 1 : page.getAsInt());
-        return ToolOutcome.success(note.name() + " (written on day " + note.day() + "):\n" + body);
+        book.read(name).whenComplete((note, failed) -> {
+            if (failed != null) {
+                Throwable cause = failed instanceof java.util.concurrent.CompletionException && failed.getCause() != null
+                        ? failed.getCause() : failed;
+                call.complete(ToolOutcome.failure("could not read the note: " + cause.getMessage()));
+            } else if (note == null) {
+                call.complete(missing(book, name));
+            } else {
+                String body = new Listing(List.of(note.content().split("\n", -1)))
+                        .page(page == null || page.isJsonNull() ? 1 : page.getAsInt());
+                call.complete(ToolOutcome.success(note.name() + " (written on day " + note.day() + "):\n" + body));
+            }
+        });
     }
 
     /** 忘掉一条。整理是她自己的事,我们不替她删,也不替她留。 */
-    private static String forget(UUID companion, JsonObject args) {
+    private static String forget(NoteBook book, JsonObject args) {
         String name = required(args, "name");
-        NoteBook book = NoteBook.of(companion);
         return book.forget(name) ? ToolOutcome.success("forgot " + name) : missing(book, name);
     }
 
     private static String missing(NoteBook book, String name) {
-        String known = book.index().stream().map(NoteBook.Note::name).collect(Collectors.joining(", "));
+        String known = book.index().stream().map(NoteBook.Header::name).collect(Collectors.joining(", "));
         return ToolOutcome.failure("no note named " + name + "; your notes are: "
                 + (known.isEmpty() ? "(none)" : known));
     }
