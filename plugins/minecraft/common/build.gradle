@@ -103,7 +103,8 @@ repositories {
 
 dependencies {
     e2eImplementation project(':numen-api:common')
-    e2eImplementation 'org.geysermc.mcprotocollib:protocol:1.21.11-1'
+    // netty-all 把各平台的本地传输(含 riscv64,libraries.minecraft.net 没有这个 jar)一并列进依赖:netty 由原版一份份给了,不再另拉整包
+    e2eImplementation('org.geysermc.mcprotocollib:protocol:1.21.11-1') { exclude group: 'io.netty', module: 'netty-all' }
     e2eImplementation 'com.google.code.gson:gson:2.13.2'
     e2eImplementation platform('org.junit:junit-bom:5.11.4')
     e2eImplementation 'org.junit.jupiter:junit-jupiter'
