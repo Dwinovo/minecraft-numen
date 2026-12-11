@@ -5,7 +5,7 @@ plugins {
 
 // Litematica 与 MaLiLib 是 Fabric 模组,用 Loom 编译。26.1+ 的 Fabric 原生就是 Mojang 名,它们的发布物与 Numen 本体同命名,
 // 普通的 compileOnly 即可,编译出来的类原样平铺进 Numen 的 Fabric 与 NeoForge 成品。
-// 1.21.1 的 NeoForge 只有非官方移植 Forgematica,这个联动不接(调研见任务报告)。
+// Litematica 与 MaLiLib 只发了 Fabric 版,联动对着它们编译。
 dependencies {
     minecraft "com.mojang:minecraft:${minecraft_version}"
     // 瘦 api jar 取跨加载器那份(Mojang 名),与 plugins/ysm 一样

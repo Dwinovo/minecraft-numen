@@ -137,8 +137,7 @@ tasks.matching { it.name == 'runGameTestServer' }.configureEach {
 }
 
 // 联动模组的类与资源平铺进发行 jar——它本质是独立模组,只是跟车一起发。
-// 平铺在 jar 这一步,随后 remapJar 把它连同本模块的类一起换成 intermediary 名:
-// 联动对着原版的 Mojang 名编译,与本模块的 named 命名空间是同一套,所以能一起重映射。
+// 平铺在 jar 这一步:26.1+ 的 Fabric 原生就是 Mojang 名,联动对着同一套名字编译,不需要重映射。
 // 目标模组不在时它一个类都不会被加载,见 com.dwinovo.numen.plugins.minecraft.plugins.Builtin。
 tasks.named('jar', Jar) {
     from({ project(':plugins:ysm').sourceSets.main.output })

@@ -1,8 +1,6 @@
 package com.dwinovo.numen.plugins.minecraft.debug.client;
 
 import com.dwinovo.numen.plugins.minecraft.debug.PathDebugPayload;
-import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexConsumer;
 
 import java.util.List;
 

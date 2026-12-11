@@ -1,6 +1,5 @@
 package com.dwinovo.numen.plugins.minecraft.tools;
 
-import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.crafting.CraftingBookCategory;
 import net.minecraft.world.item.crafting.Ingredient;
