@@ -237,7 +237,7 @@ public final class CompanionRegistry {
 
     /** 名册条目在账里的那一行;旧名册的导入({@link RosterLegacy})也用它。 */
     static RosterBook.Row row(UUID companion, Entry e) {
-        return new RosterBook.Row(companion.toString(), e.owner().toString(), e.name(), e.dimension().location().toString(),
+        return new RosterBook.Row(companion.toString(), e.owner().toString(), e.name(), e.dimension().identifier().toString(),
                 e.pos().getX(), e.pos().getY(), e.pos().getZ(), e.skinValue(), e.skinSig(), e.skinRef(),
                 e.outside().isOutside() ? Optional.of(e.outside().why().name().toLowerCase(Locale.ROOT)) : Optional.empty(),
                 e.outside().reason(), e.leftAt() < 0 ? OptionalLong.empty() : OptionalLong.of(e.leftAt()));

@@ -112,8 +112,8 @@ public final class StatusApi {
         return new Self(EntityLabel.of(self), self.getName().getString(), WorkProfile.mode(self).getName(), self.getHealth(),
                 self.getMaxHealth(), self.getFoodData().getFoodLevel(), self.getFoodData().getSaturationLevel(),
                 self.position(), new Facing(self.getYRot(), self.getXRot()),
-                self.level().dimension().location().toString(),
-                self.level().getBiome(self.blockPosition()).unwrapKey().map(k -> k.location().toString())
+                self.level().dimension().identifier().toString(),
+                self.level().getBiome(self.blockPosition()).unwrapKey().map(k -> k.identifier().toString())
                         .orElse("unknown"),
                 structures, new Hands(held(self.getMainHandItem()), held(self.getOffhandItem())),
                 new Slots(used, inv.getContainerSize()), self.onGround(), self.isInWater(),
@@ -186,7 +186,7 @@ public final class StatusApi {
     public static World world(ServerCall call) {
         Level level = call.her().level();
         Weather weather = level.isThundering() ? Weather.THUNDER : level.isRaining() ? Weather.RAIN : Weather.CLEAR;
-        return new World(level.dimension().location().toString(), level.getLevelData().getGameTime(),
+        return new World(level.dimension().identifier().toString(), level.getLevelData().getGameTime(),
                 level.isBrightOutside(), level.isDarkOutside(), weather);
     }
 }

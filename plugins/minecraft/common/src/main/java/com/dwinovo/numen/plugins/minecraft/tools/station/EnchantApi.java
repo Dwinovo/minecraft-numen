@@ -122,7 +122,7 @@ public final class EnchantApi {
         for (int i = 0; i < menu.costs.length; i++) {
             Holder<Enchantment> clue = menu.enchantClue[i] < 0 ? null : ids.byId(menu.enchantClue[i]);
             options.add(new EnchantChoice(i + 1, menu.costs[i], menu.costs[i] > 0,
-                    clue == null ? Optional.empty() : clue.unwrapKey().map(key -> key.location().toString()),
+                    clue == null ? Optional.empty() : clue.unwrapKey().map(key -> key.identifier().toString()),
                     clue == null ? Optional.empty() : Optional.of(menu.levelClue[i])));
         }
         return new EnchantOptions(options, her.experienceLevel);

@@ -225,7 +225,7 @@ public final class Companions {
     static String returnedText(NumenPlayer body, long awayTicks) {
         return "You are back in the world: your owner sent you offline and has summoned you again; about "
                 + awayWords(awayTicks) + " passed in the game. You are in "
-                + body.level().dimension().location() + " "
+                + body.level().dimension().identifier() + " "
                 + com.dwinovo.numen.api.sdk.Positions.literal(body.blockPosition())
                 + "; your inventory and position are as you left them, nobody moved you.";
     }
@@ -418,7 +418,7 @@ public final class Companions {
         //
         // 反过来的话,那条 urgent 收尾事件会在停牌之前到达、当场开一轮,而紧接着的
         // 停牌又把那一轮整个作废——白烧一次请求,还多一条没人看的对话。
-        String where = "You died in " + body.level().dimension().location() + " at "
+        String where = "You died in " + body.level().dimension().identifier() + " at "
                 + com.dwinovo.numen.api.sdk.Positions.literal(body.blockPosition()) + ". "
                 + (body.level().getGameRules().get(net.minecraft.world.level.gamerules.GameRules.KEEP_INVENTORY)
                 ? "This world has keepInventory on, so everything in your inventory is still on you."
@@ -482,10 +482,10 @@ public final class Companions {
                 : "you have no respawn point, so you landed at the world spawn";
         ServerPlayer owner = body.resolveOwnerPlayer();
         String ownerPart = owner == null ? "Your owner is not online. "
-                : owner.level() != body.level() ? "Your owner is in " + owner.level().dimension().location() + ", not the dimension you are in. "
+                : owner.level() != body.level() ? "Your owner is in " + owner.level().dimension().identifier() + ", not the dimension you are in. "
                 : "Your owner is to your " + com.dwinovo.numen.api.sdk.CompassUtil.compass(body, owner) + ", about "
                         + Math.round(body.distanceTo(owner)) + " blocks away. ";
-        return "You respawned: " + how + ", in " + body.level().dimension().location() + " at "
+        return "You respawned: " + how + ", in " + body.level().dimension().identifier() + " at "
                 + com.dwinovo.numen.api.sdk.Positions.literal(body.blockPosition()) + ". " + ownerPart
                 + "Nobody moved you; whether and how to go back to your owner is up to you.";
     }

@@ -1,6 +1,7 @@
 package com.dwinovo.numen.plugins.minecraft.nav;
 
 import com.dwinovo.numen.plugins.minecraft.pathing.search.SearchClock;
+import com.mojang.serialization.MapCodec;
 import net.minecraft.util.datafix.DataFixTypes;
 import net.minecraft.world.level.saveddata.SavedDataType;
 

@@ -106,7 +106,7 @@ public final class LoomApi {
         List<String> names = new ArrayList<>();
         int n = -1;
         for (int i = 0; i < offered.size(); i++) {
-            Identifier id = offered.get(i).unwrapKey().map(key -> key.location()).orElse(null);
+            Identifier id = offered.get(i).unwrapKey().map(key -> key.identifier()).orElse(null);
             if (pattern.equals(id)) {
                 n = i;
             }
