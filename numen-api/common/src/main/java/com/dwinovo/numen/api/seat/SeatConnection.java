@@ -115,6 +115,13 @@ final class SeatConnection {
         opened.clear();
     }
 
+    /** 服务器停了:在等的反向请求失败;它坐着的座位随整张座位表一起收掉,不一个个离座(世界已经停了,没有谁要告诉)。 */
+    void drop() {
+        closed = true;
+        peer.failPending(new IOException("the server stopped"));
+        opened.clear();
+    }
+
     /** 这条连接不再坐这只同伴的座位(被别的连接顶替)。 */
     void release(UUID companion) {
         opened.remove(companion);
