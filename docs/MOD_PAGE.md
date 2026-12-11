@@ -1,7 +1,5 @@
 # Numen
 
-![Minecraft](https://img.shields.io/badge/Minecraft-62B47A?style=flat-square) ![Java](https://img.shields.io/badge/Java-007396?style=flat-square&logo=openjdk&logoColor=white) ![License](https://img.shields.io/badge/code-LGPL--3.0-A8731E?style=flat-square) ![QQ](https://img.shields.io/badge/QQ%20Group-1121662678-12B7F5?style=flat-square&logo=qq&logoColor=white) [![Discord](https://img.shields.io/badge/Discord-Join-5865F2?style=flat-square&logo=discord&logoColor=white)](https://discord.gg/FpDCV327vX)
-
 [**Website**](https://numen.dwinovo.cn) · [**Source**](https://github.com/Dwinovo/minecraft-numen) · [**Discord**](https://discord.gg/FpDCV327vX) · [**Report a Bug**](https://github.com/Dwinovo/minecraft-numen/issues/new/choose)
 
 ![Numen](https://raw.githubusercontent.com/Dwinovo/minecraft-numen/HEAD/assets/branding/numen-hero-2560.webp)
