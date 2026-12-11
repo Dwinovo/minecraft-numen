@@ -164,6 +164,67 @@ registryAccess().registryOrThrow(Registries.STRUCTURE)  → registryAccess().loo
 本分支带 Curios(NeoForge,`11.0.1+1.21.5`)、Litematica(Fabric `0.22.5` / MaLiLib `0.24.3`;NeoForge 上是 Forgematica,没接)、JEI(`21.4.0.27`,只有 NeoForge 构建,只接 NeoForge)。车万女仆、YSM、森罗物语、FTB Quests、KubeJS 没有 1.21.5 的构建,都不带。
 
 
+## 1.21.5 → 1.21.8
+
+本分支(`1.21.8`)整树以 1.21.1 为底,只在 MC / 加载器的接口差异与插件取舍上不同。路径都是当前代码里的:`numen-api/`(引擎)、`plugins/minecraft/`(内置的 Minecraft 插件)。跨过 1.21.6、1.21.7,下面记 1.21.8 相对 1.21.5 的差异与当前的写法;1.21.4 到 1.21.5 的差异见上一节。构建旋钮:MC `1.21.8`、范围 `[1.21.8, 1.21.9)`、NeoForm `1.21.8-20250717.133445`、Fabric API `0.136.1+1.21.8`、NeoForge `21.8.47`、curios `12.0.0+1.21.8`、litematica `0.23.7` / malilib `0.25.7`、JEI `24.2.0.6`(`createRecipeCatalystLookup`)。端到端那一层要把 Gson 钉到原版用的 `2.11.0`(`GsonHelper` 用到 `Strictness`),netty 与 slf4j 的钉法不变(钉到 4.1.118 会去 minecraft 库站找不存在的 riscv64 本地库)。
+
+### 存档与连接 ❗
+- 实体、方块实体的存读换成 `ValueOutput` / `ValueInput`:`addAdditionalSaveData(ValueOutput)`、`readAdditionalSaveData(ValueInput)`(都是 `protected`),`output.store(键, CODEC, 值)` / `input.read(键, CODEC)`,`getIntOr` / `getStringOr` 一类带缺省的读法(`NumenPlayer`、`CompanionFactory`、单测的 `VanillaOwnersTest`)。`PlayerList.load(player)` 多一个 `ProblemReporter.DISCARDING`。
+- 手上只有 NBT 要读成实体 / 方块实体时现包一层:`TagValueInput.create(ProblemReporter.DISCARDING, registries, tag)`(`FabricBlockEntityUpdateTag`、`NeoForgeBlockEntityUpdateTag`;`loadWithComponents(ValueInput)`、NeoForge 的 `handleUpdateTag(ValueInput)`)。
+- `ServerPlayer.server` 私有化:取 `player.level().getServer()`;`serverLevel()` → `level()`(协变返回 `ServerLevel`)。
+- 发包回调 `PacketSendListener` → `io.netty.channel.ChannelFutureListener`(`TestBody` 的假连接)。同一处里 `Connection` 的简单名会解析到别的接口,用全名 `net.minecraft.network.Connection`。
+- NeoForge 的 `ServerEntity.sendPairingData` 收 `Consumer<Packet<? super ClientGamePacketListener>>`,`NeoForgeEntityPairing` 直接把传进来的 `out` 交下去。客户端发包用 `ClientPacketDistributor.sendToServer`(`NeoForgeNetworkChannel`)。`RenderLevelStageEvent` 按阶段分成子事件:`onRenderLevel(RenderLevelStageEvent.AfterTranslucentBlocks)`。模组总线与游戏总线在 21.8 上仍是分开的,各自登记。
+- 数据生成:Fabric 的标签用 `valueLookupBuilder(key)`(旧 `getOrCreateTagBuilder` 没了);NeoForge 的物品标签提供者是 `net.neoforged.neoforge.common.data.ItemTagsProvider`(三参构造)。
+- `SharedConstants.getCurrentVersion().dataVersion().version()` / `.name()`(`RegionWorld`)。
+
+### 默认按键 🔁
+1.21.6 起原版把「快捷操作」绑在 G 上,伙伴名册的默认键改为 N(`NumenKeys.OPEN_ROSTER`)。带维度的 `ServerPlayer.teleportTo(level, x, y, z, 相对集合, yaw, pitch, 布尔)` 末尾多一个 `setCamera` 布尔(`BrainGameTests` 里给 true)。
+
+### 客户端渲染:延迟渲染 ❗❗ 渲染第三震
+`GuiGraphics` 不再即时画:每个元素是一个 `GuiElementRenderState`(`buildVertices(VertexConsumer, float z)`、`pipeline()`、`textureSetup()`、`scissorArea()`、`bounds()`),经 `guiRenderState.submitGuiElement` 收进 `GuiRenderState`,帧末由 `GuiRenderer` 按**包围盒重叠**排成节点再批画——**不再按 Z 排序**,所以 `NumenScreen` 的 `Z_LAYER` 平移全删了(层次靠提交顺序与包围盒)。`g.flush()` 没了;`g.pose()` 是 `Matrix3x2fStack`:
+
+```java
+pose().pushPose()/popPose()       → pose().pushMatrix()/popMatrix()
+pose().translate(x, y, z)         → pose().translate(x, y)         // 2D
+pose().scale(kx, ky, kz)          → pose().scale(kx, ky)
+pose().last().pose().m30()/m31()  → pose().m20()/m21()            // 平移分量
+g.blit(RenderType::guiTextured, …) → g.blit(RenderPipelines.GUI_TEXTURED, …)
+g.renderTooltip(…)                → g.setTooltipForNextFrame(…)
+```
+
+自己的几何一律做成 `GuiElementRenderState` 提交,不再「flush 后自开 RenderPass」:
+- `Quads`(`client/ui/mc`)是我们的四边形元素 `Batch`:捕获当时的 `new Matrix3x2f(g.pose())` 与 `GuiParts.scissor(g)`,`bounds()` = 四边形外接框经 pose 变换后与裁剪框相交,`end()` 提交。四条自建管线 `OVER`、`PREMULTIPLIED`、`ALPHA_ONLY`、`ERASE`(`RenderPipeline.builder()`,着色器 `core/position_tex_color`,uniform `DynamicTransforms` + `Projection`,`Sampler0`,不测深度、不剔面)。
+- 裁剪框:`ScissorStack` 在 `GuiGraphics` 里私有且类型包内可见,不碰它;`MixinGuiGraphics` 用 `@ModifyExpressionValue` 挂在 `enableScissor` 里的 `ScissorStack.push(...)`(返回 `ScreenRectangle`)与 `disableScissor` 里的 `pop()` 上,在自己的 `Deque<ScreenRectangle>`(`@Unique`)里镜像进出,`implements GuiScissor`(接口放在 `ui/mc`,mixin 包里只能放 `@Mixin` 类与接口)。
+- 不透明度:`GuiAlpha`(`set` / `get` / `apply(argb)`,另有 `setDim` 乘到 rgb 上)。`MixinGuiGraphics` 在 `submitColoredRectangle`、`drawString(FormattedCharSequence)`、`submitBlit` 三处用 `@ModifyVariable` 乘上去;准星用反色混合、alpha 无效,所以 `MixinGuiCrosshair` 走 `setDim`。
+- 矢量贴图 `VectorTextures.releaseAll`:帧里提交的元素在帧末才画,贴图不能当场 `release`,改 `mc.schedule(...)`(`Minecraft.tell` 在 1.21.8 不存在)延后释放。
+
+### 离屏层 `Layer`(面板的圆角、不透明度、裁剪)
+对外接口不变:`begin(g)`、`end(g, x, y, w, h, radius, alpha)`、`cancel(g)`,`NumenScreen` 的调用方式不变。新实现是真离屏、与 1.21.1 逐像素一致:
+1. `begin`:清空自己的 `TextureTarget("numen_layer")`,把 `g` 的 `guiRenderState` 换成 Layer 私有的一份(`GuiGraphicsAccessor`:`numen$state()` 取、`@Mutable` 的 `numen$setState` 换;字段是 `final`)。层里画的所有东西就收进私有状态。
+2. `end`:按 `PixelGrid` 对齐,往私有状态里再加圆角的 `ALPHA_ONLY` 与 `ERASE` 四边形(切角),然后用 Layer 自己的嵌套 `GuiRenderer` 画私有状态到离屏贴图:`LayerTarget.set(target)` → `renderer.render(fog NONE)` → finally `LayerTarget.set(null)`;嵌套渲染器的画布靠 `MixinGuiRenderer`(`@ModifyExpressionValue` 挂在 `GuiRenderer.draw` 里 `Minecraft.getMainRenderTarget` 的调用上,`LayerTarget.current()` 有就用它)。画完恢复原状态,再把离屏贴图以 `PREMULTIPLIED` 四边形(v 翻转)提交回主状态,不透明度乘在颜色上。
+3. 嵌套的 `GuiRenderer` 构造器是 `(GuiRenderState, MultiBufferSource.BufferSource, List<PictureInPictureRenderer<?>>)`;画体内的画中画(物品、实体、皮肤预览)要借主渲染器的那张表:先给空列表,再用 `GuiRendererAccessor`(`pictureInPictureRenderers` 是 `ImmutableMap`,加 `@Mutable` 才能换)设成主渲染器的(`GameRendererAccessor.numen$guiRenderer()` 取主渲染器)。`release` 时先把表设回 `Map.of()` 再 `close`,免得关掉主渲染器的东西。
+4. `GuiRenderer.render(GpuBufferSlice fog)` 末尾会重置它的状态;雾用一份私有的 `FogRenderer` 取 `FogMode.NONE`。
+
+mixin 的写法教训(Fabric datagen 的客户端运行是唯一能暴露的地方):`@Accessor` 的返回类型必须与字段描述符**逐字相同**(包内可见的类型不能用 `Object` 代);MixinExtras 的 `@ModifyExpressionValue` / `@WrapOperation` 的签名同样要精确。都用能与别的模组共存的挂法,不用 `@Redirect` / `@Overwrite`。
+
+### 看一眼的场景画图
+离屏画布不再靠 `OutputTarget` + `MixinOutputStateShard`(都删了):`RenderSystem.outputColorTextureOverride` / `outputDepthTextureOverride` 设成场景的 `TextureTarget` 的两张图,画完在 finally 里清掉;`RenderType.draw` 遵守这两个覆盖。
+- 区块层:`RenderType.chunkBufferLayers` 没了,成了 `ChunkSectionLayer`(`pipeline()`、`textureView()`、`label()`);`SectionBufferBuilderPack.buffer(ChunkSectionLayer)`;`ItemBlockRenderTypes.getRenderLayer(fluid)` / `getChunkRenderType(state)` 返回它。`ClientScenePainter` 的 `Meshed.draw(ChunkSectionLayer, TextureTarget)` 自开 `RenderPass`:管线、`Sampler0` 取 `layer.textureView()`、`Sampler2` 取光照贴图、`DynamicTransforms`,`drawIndexed(0, 0, 数量, 1)`。
+- 投影、雾、光:`RenderSystem.setProjectionMatrix(GpuBufferSlice, ProjectionType)`,缓冲由 `PerspectiveProjectionMatrixBuffer(名字).getBuffer(Matrix4f)` 给(用完 `close`);雾与光是 `RenderSystem.setShaderFog / setShaderLights(GpuBufferSlice)`,先存主画面的、画完在 finally 里放回;光照 `game.gameRenderer.getLighting().updateLevel(...)` + `setupFor(Lighting.Entry.LEVEL)`;空雾 `new FogRenderer().getBuffer(FogMode.NONE)`。
+- `SceneLabels`(标代号)不再借 `GuiGraphics`:色块与引线写进 `BufferBuilder`(`POSITION_COLOR`)走 `RenderType.debugQuads().draw(mesh)`,字用 `font.drawInBatch` 写进游戏的 `bufferSource`,正交投影同样来自 `PerspectiveProjectionMatrixBuffer`,清深度用 `outputDepthTextureOverride`。
+- `IBlockMeshing` / `NeoForgeBlockMeshing` 收 `Function<ChunkSectionLayer, VertexConsumer>`(NeoForge 的 `renderBatched` 有这个重载);`Screenshot.takeScreenshot(target, 回调)`;`DynamicUniforms.writeTransform(...)`。
+
+### 其余
+- 头顶气泡挂 `MixinLivingEntityRenderer`(`PlayerRenderer` 的 mixin 删了);`ToastComponentAccessor` → `ToastManagerAccessor`。
+- 寻路夹具的 `TestBody` 建连接时 `SERVERBOUND_TEMPLATE.bind(decorator, listener)`(绑协议要带上下文,1.21.5 起)。
+
+### 插件
+本分支带 Curios(NeoForge)、Litematica(Fabric;NeoForge 上是 Forgematica,没接)、JEI(只有 NeoForge 构建,只接 NeoForge)。车万女仆、YSM、森罗物语、FTB Quests、KubeJS 没有 1.21.8 的构建,都不带。
+
+### 只在真机客户端才能目视验证的部分
+`Layer` 的离屏合成(圆角、不透明度、画中画借表)、`MixinGuiRenderer` 与三个访问器在真实 GUI 帧里的生效、`Quads` 的四条自建管线、淡入淡出与准星压暗、看一眼的画图与标代号。编译、datagen、GameTest、端到端都覆盖不到,要开客户端看。
+
+
 ## 1.21.8 → 1.21.10
 _待移植时填写_
 
