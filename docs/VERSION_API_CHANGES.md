@@ -226,7 +226,66 @@ mixin 的写法教训(Fabric datagen 的客户端运行是唯一能暴露的地�
 
 
 ## 1.21.8 → 1.21.10
-_待移植时填写_
+
+本分支(`1.21.10`)整树以 1.21.1 为底,只在 MC / 加载器的接口差异与插件取舍上不同。路径都是当前代码里的:`numen-api/`(引擎)、`plugins/minecraft/`(内置的 Minecraft 插件)。跨过 1.21.9,下面记 1.21.10 相对 1.21.8 的差异与当前的写法;1.21.5 到 1.21.8 的差异见上一节(延迟渲染的 `Layer`、`MixinGuiRenderer`、借表、裁剪镜像在本档原样成立,只有嵌套 `GuiRenderer` 的构造器变了,见下)。构建旋钮:MC `1.21.10`、范围 `[1.21.10, 1.21.11)`、NeoForm `1.21.10-20251010.172816`、Fabric API `0.138.4+1.21.10`、NeoForge `21.10.64`、curios `13.0.0+1.21.10`、litematica `0.24.9` / malilib `0.26.7`、JEI `26.3.0.31`。
+
+### 客户端输入 ❗
+```java
+keyPressed(int, int, int)             → keyPressed(KeyEvent)                    // event.key()/scancode()/modifiers()
+keyReleased(int, int, int)            → keyReleased(KeyEvent)
+charTyped(char, int)                  → charTyped(CharacterEvent)               // (char) event.codepoint()
+mouseClicked(double, double, int)     → mouseClicked(MouseButtonEvent, boolean) // event.x()/y()/button()
+mouseReleased(double, double, int)    → mouseReleased(MouseButtonEvent)
+mouseDragged(double,double,int,double,double) → mouseDragged(MouseButtonEvent, double, double)
+mouseScrolled(double,double,double,double)    → 不变
+KeyMapping.matches(int, int)          → KeyMapping.matches(KeyEvent)
+```
+`NumenScreen`、`CompanionChatScreen`、`CompanionWheelScreen` 方法开头取局部量,方法体与内部分发(`mouseClickedInner`)不动,`super` 透传事件。`NumenScreen` 的坐标换算(`virtual`)有一个收事件、回新事件的重载(`new MouseButtonEvent(x, y, event.buttonInfo())`)。窗口句柄不再是裸 `long`:`window.handle()`、`InputConstants.isKeyDown(Window, int)`(轮盘的物理按键采样)。Fabric `ScreenMouseEvents.allowMouseClick` 的回调是 `(screen, click)`。
+
+### 其它客户端
+- 键位分类:`KeyMapping.Category.register(numen_api:companions)`,语言键 `key.category.numen_api.companions`(datagen 语言源与注册两头同改)。
+- `PlayerSkin` 迁到 `net.minecraft.world.entity.player`;贴图经 `body().texturePath()`,宽窄经 `model()`(`PlayerModelType.SLIM` / `WIDE`)。
+- `GuiElementRenderState.buildVertices(VertexConsumer)` 不再带 z,`addVertexWith2DPose(pose, x, y)` 同(`Quads`)。
+- 嵌套 `GuiRenderer` 的构造器是 `(GuiRenderState, BufferSource, SubmitNodeCollector, FeatureRenderDispatcher, List<PictureInPictureRenderer<?>>)`;`Layer` 取 `gameRenderer.getSubmitNodeStorage()` 与 `getFeatureRenderDispatcher()`(两个都是公开的)。
+- `ShapeRenderer.renderLineBox` 收 `PoseStack.Pose`(传 `poseStack.last()`)。
+- 世界渲染事件不再带相机:同意卡描边与寻路调试线走 `gameRenderer.getMainCamera()`;NeoForge 的阶段事件同。Fabric 的事件搬到 `rendering.v1.world.WorldRenderEvents`,挂 `BEFORE_DEBUG_RENDER`(原版调试线的绘制点),用 `context.matrices()`。
+- `SoundEngine` 的钩子:原版 1.21.10 仍没有 `SoundInstance.getStream`(`SoundBufferLibrary.getStream(ResourceLocation, boolean)` 原样),`MixinSoundEngine` 的靶点成立。注意 NeoForge 打过补丁的反编译源会提前带出后续版本的钩子,核对要看原版名。
+
+### 渲染换成提交式管线 ❗
+- 实体渲染:`LivingEntityRenderer.render(S, PoseStack, MultiBufferSource, int)` → `submit(S, PoseStack, SubmitNodeCollector, CameraRenderState)`;玩家状态类 `PlayerRenderState` → `AvatarRenderState`。头顶气泡(`MixinLivingEntityRenderer`)挂 `submit` 的 HEAD(插件取消渲染事件时尾部不跑)。
+- 几何经 `collector.submitCustomGeometry(poseStack, RenderType, (pose, vc) -> …)`,回调延后执行,参与计算的局部量必须是 final;文字经 `collector.submitText(…)`(字符串先转 `FormattedCharSequence`);广告牌朝向取 `CameraRenderState.orientation`(`SpeechBubbleRenderer`)。
+- 看一眼的场景画图(`ClientScenePainter`):方块实体与实体不再即时画。方块实体 `dispatcher.prepare(camera)` → `tryExtractRenderState(blockEntity, 1f, null)` → `submit(state, pose, collector, cameraState)`;实体 `prepare(camera, null)` → `extractEntity(entity, 1f)` → `submit(state, cameraState, dx, dy, dz, pose, collector)`。收集器用游戏自己的 `gameRenderer.getSubmitNodeStorage()`,画的时候 `getFeatureRenderDispatcher().renderAllFeatures()` 再 `buffers.endBatch()`,此刻输出画布是场景的 `TextureTarget`。`CameraRenderState` 手填(`pos`、`blockPos`、`entityPos`、`initialized`、`orientation`)。全亮改在提取出的状态上(`lightCoords = FULL_BRIGHT`),影子清掉 `shadowPieces`(`setRenderShadow` 没了)。画完把两个分发器的相机恢复成主画面的(`prepare(mainCamera, crosshairPickEntity)`、`prepare(mainCamera)`)。
+- 假世界 `SceneLevel`:`Level.getWorldBorder()` 成了抽象方法,给一个默认的 `WorldBorder`;`explode` 的签名变成 `(…, ParticleOptions small, ParticleOptions large, WeightedList<ExplosionParticleInfo>, Holder<SoundEvent>)`;世界出生点是 `getRespawnData()` / `setRespawnData(RespawnData)`。
+- `SceneReader` 里为取实体追踪数据而建的 `ServerEntity`,构造器多了一个 `ServerEntity.Synchronizer`:给一个什么也不发的实现。
+
+### authlib 9 ❗
+`GameProfile` 是 record:`getName()/getId()/getProperties()` → `name()/id()/properties()`;带 textures 构造只能 `new GameProfile(uuid, name, new PropertyMap(multimap))`。原地换皮肤(`Companions.refreshSkin`)照原档案抄一份、换掉 textures,整份换到身体上:服务 `IPlayerProfiles`,模组经 `PlayerProfileAccessor`(`@Mutable @Accessor` 写 `Player.gameProfile`)。
+`ResolvableProfile` 成了抽象类:构造用 `createUnresolved(name)` / `createResolved(profile)`;没有 `id()`,取 `partialProfile().id()`,没记 UUID 时原版补的是全零或由名字推出的离线 UUID(`VanillaDescribers.head` 据此不报这两种)。
+
+### 服务端与实体 ❗
+- `Entity.getServer()` 没了:实体一律 `level().getServer()`(`CommandSourceStack`/`ServerLevel`/事件上的 `getServer()` 还在,别误改)。`server.getSessionService()` → `server.services().sessionService()`;`getProfileCache()` → `services().nameToIdCache()`。
+- 身份 `NameAndId`:`ServerOpListEntry`、`ops.remove`、`deop`、`isSingleplayerOwner` 都收它(`new NameAndId(gameProfile)`);`NumenPlayer.profileOf` 返回 `NameAndId`。
+- 召唤:`placeNewPlayer` 不再阻塞等区块、不挪出生点、不碰 `.dat`(都搬去只有真实登录走的 `PrepareSpawnTask`)。所以 `MixinPlayerListCompanionSpawn` 与 `NumenPlayer.intendedSpawnPos` 退役,`CompanionFactory` 直接 join。读档 `PlayerList.loadPlayerData(NameAndId)` 拿 `CompoundTag`,自己包 `TagValueInput`。没有存档的新身体,原版不再定朝向(构造生物时掷随机朝向),工厂在 join 后取世界出生点的朝向(`getRespawnData()` 的 yaw/pitch)`snapTo`,有存档的照存档。
+- `startRiding(Entity, boolean, boolean emitEvents)`(`NumenPlayer` 覆写与全部调用点);`EntityReference` 构造私有,`EntityReference.of(uuid)`;击退包 `ClientboundSetEntityMotionPacket.getMovement()`;`EntityCollisionContext` 第五参是 `boolean`(寻路 `Boxes.bodyAt`);重生点 `RespawnConfig(RespawnData(GlobalPos, yaw, pitch), forced)`;PvP 是游戏规则 `RULE_PVP`(测试里经 `GameTestWorld.setRule`);`Blocks.CHAIN` → `IRON_CHAIN`;`TicketType(timeout, FLAG_LOADING | FLAG_SIMULATION)`(不置 `FLAG_PERSIST` 即不入档)。
+- 方块段容器:`PalettedContainer` 用 `Strategy.createForBlockStates / createForBiomes`(寻路评测的 `RegionWorld`、单测夹具)。
+- 数据组件:蜂巢的 `Occupant` 持 `TypedEntityData<EntityType<?>>`(测试里用 `Occupant.create(ticks)`)。
+
+### NeoForge
+- Transfer 重写:`NeoForgeBlockCapabilityReader` 读 `ResourceHandler<ItemResource/FluidResource>`、`EnergyHandler`(`Capabilities.Item/Fluid/Energy.BLOCK`),能量没有 `canReceive/canExtract`,在永不提交的 `Transaction` 里模拟灌入、抽出来探方向。
+- `FMLLoader.getCurrent().isProduction()`(`FMLEnvironment` 的静态字段没了)。
+- FML 10 的 `IModFile` 没有 `findResource`:内容根取 `getContents().getContentRoots()`,成品里内容根是 jar 文件本身,挂成 zip 文件系统再 resolve;只在平台口 `NeoForgePlatformHelper.modResource` 做一次。
+
+### GameTest
+原版 1.21.10 的 `clearSpaceForStructure` 只清给它的盒子、不再外扩:`StructureSiteClearMixin` 照 1.21.1 自己清外扩的那一圈,每一格经原版私有的 `clearBlock`(`StructureUtilsInvoker`)。没有这一圈,地板底下是平坦世界的地层,看周围的图把墙画成坑,船上的同伴沉到地板下面。
+
+### 依赖
+Gson 2.11.0、netty 4.1.118、slf4j-api 2.0.16 是本版原版自带的版本;端到端的协议客户端用 MCProtocolLib 1.21.9 的快照(固定到时间戳,与 1.21.10 同一个协议号),Gson 钉 2.11.0,netty 与 slf4j 的钉法不变(钉到 4.1.118 会去 minecraft 库站找不存在的 riscv64 本地库)。
+
+### 插件
+本分支带 Curios(NeoForge)、Litematica(Fabric)、JEI(NeoForge)。车万女仆、YSM、FTB Quests、KubeJS、Kaleidoscope 不带。
+
+### 只在真机客户端才能目视验证的部分
+头顶气泡在提交式管线下的层次与位置、`Layer` 的离屏合成与画中画借表、`Quads` 的自建管线、看一眼的画图(实体与方块实体的提交、标代号)。编译、datagen、GameTest、端到端都覆盖不到,要开客户端看。
 
 ## 1.21.10 → 1.21.11
 _待移植时填写_
