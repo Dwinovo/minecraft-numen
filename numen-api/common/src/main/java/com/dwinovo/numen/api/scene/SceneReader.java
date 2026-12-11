@@ -158,7 +158,7 @@ final class SceneReader {
      */
     private static Scene.Entity entry(ServerLevel level, ServerPlayer viewer, Entity entity) {
         ServerEntity pairing = new ServerEntity(level, entity, entity.getType().updateInterval(),
-                entity.getType().trackDeltas(), packet -> { });
+                entity.getType().trackDeltas(), packet -> { }, (packet, except) -> { });
         List<Packet<? super ClientGamePacketListener>> packets = new ArrayList<>();
         Services.pairing().send(pairing, viewer, packet -> {
             if (Scene.carried(packet) && packets.size() < Scene.MAX_PACKETS) {

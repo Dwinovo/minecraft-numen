@@ -60,7 +60,7 @@ public final class TimerLegacy {
     /** 一份存档数据里的全部提醒。 */
     static List<Old> decode(CompoundTag tag) {
         List<Old> out = new ArrayList<>();
-        for (Tag element : tag.getList(TIMERS, Tag.TAG_COMPOUND)) {
+        for (Tag element : tag.getListOrEmpty(TIMERS)) {
             DataResult<Old> parsed = OLD.parse(NbtOps.INSTANCE, element);
             parsed.result().ifPresentOrElse(out::add, () ->
                     Constants.LOG.error("[numen-task] the timer save has unreadable content: {}", parsed.error().orElseThrow().message()));
