@@ -361,7 +361,7 @@ public class WalkGameTests {
     public static void a_walk_into_a_wheat_field_neither_bridges_nor_tramples(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         var farmland = Blocks.FARMLAND.defaultBlockState()
-                .setValue(net.minecraft.world.level.block.FarmBlock.MOISTURE, net.minecraft.world.level.block.FarmBlock.MAX_MOISTURE);
+                .setValue(net.minecraft.world.level.block.FarmlandBlock.MOISTURE, net.minecraft.world.level.block.FarmlandBlock.MAX_MOISTURE);
         var wheat = Blocks.WHEAT.defaultBlockState()
                 .setValue(net.minecraft.world.level.block.CropBlock.AGE, net.minecraft.world.level.block.CropBlock.MAX_AGE);
         for (int x = 20; x <= 28; x++) {

@@ -20,7 +20,7 @@ import com.dwinovo.numen.script.ErrorKind;
 import com.dwinovo.numen.plugins.minecraft.task.station.StationTaskRecord.Deed;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.npc.villager.VillagerDataHolder;
-import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.inventory.MerchantContainer;
 import net.minecraft.world.inventory.MerchantMenu;
 import net.minecraft.world.inventory.Slot;
@@ -179,7 +179,7 @@ public final class TradeApi {
                             + " x" + result.getCount() + (made == 0 ? "" : " (after " + made + " of " + times
                             + " trades, which got you " + got + ")"), null);
                 }
-                menu.clicked(RESULT, 0, ClickType.PICKUP, her);
+                menu.clicked(RESULT, 0, ContainerInput.PICKUP, her);
                 got += menu.getCarried().getCount();
                 stow(menu, her);
                 made++;
@@ -254,7 +254,7 @@ public final class TradeApi {
                 boolean fits = merging ? ItemStack.isSameItemSameComponents(there, held)
                         && there.getCount() < slot.getMaxStackSize(there) : there.isEmpty();
                 if (fits) {
-                    menu.clicked(slot.index, 0, ClickType.PICKUP, her);
+                    menu.clicked(slot.index, 0, ContainerInput.PICKUP, her);
                 }
             }
         }
@@ -264,7 +264,7 @@ public final class TradeApi {
     private static void settle(MerchantMenu menu, NumenPlayer her) {
         for (int slot : new int[] {PAY_A, PAY_B}) {
             if (menu.getSlot(slot).hasItem()) {
-                menu.clicked(slot, 0, ClickType.QUICK_MOVE, her);
+                menu.clicked(slot, 0, ContainerInput.QUICK_MOVE, her);
             }
         }
     }

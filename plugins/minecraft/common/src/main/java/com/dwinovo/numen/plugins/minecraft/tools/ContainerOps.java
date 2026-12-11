@@ -2,7 +2,7 @@ package com.dwinovo.numen.plugins.minecraft.tools;
 
 import com.dwinovo.numen.api.entity.NumenPlayer;
 import net.minecraft.world.inventory.AbstractContainerMenu;
-import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.inventory.LecternMenu;
 
 /**
@@ -30,7 +30,7 @@ public final class ContainerOps {
             // 讲台的书按住 Shift 点不出来:原版只认界面上"取书"那个钮
             self.packets().menuButton(LecternMenu.BUTTON_TAKE_BOOK);
         } else {
-            menu.clicked(m.from(), 0, ClickType.QUICK_MOVE, self);
+            menu.clicked(m.from(), 0, ContainerInput.QUICK_MOVE, self);
         }
     }
 }

@@ -12,6 +12,7 @@ import com.mojang.authlib.GameProfile;
 import net.minecraft.util.Util;
 import net.minecraft.core.UUIDUtil;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.component.DataComponentMap;
 import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -43,7 +44,6 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import java.util.TreeMap;
 
 /**
@@ -291,8 +291,7 @@ public final class VanillaDescribers {
      * 物品的回答者都从这里读,所以一件白货谁也不说话。
      */
     private static <T> T changed(ItemStack stack, DataComponentType<T> type) {
-        Optional<? extends T> value = stack.getComponentsPatch().get(type);
-        return value == null ? null : value.orElse(null);
+        return stack.getComponentsPatch().get(DataComponentMap.EMPTY, type);
     }
 
     /** 起的名字与写在物品上的说明:{@code name} 是起的名字,{@code lore} 是说明的每一行;没有的那一项不写。 */
@@ -334,11 +333,11 @@ public final class VanillaDescribers {
         Map<String, Integer> totals = new LinkedHashMap<>();
         ItemContainerContents container = changed(stack, DataComponents.CONTAINER);
         if (container != null) {
-            container.nonEmptyItems().forEach(held -> count(totals, held));
+            container.nonEmptyItemCopyStream().forEach(held -> count(totals, held));
         }
         BundleContents bundle = changed(stack, DataComponents.BUNDLE_CONTENTS);
         if (bundle != null) {
-            bundle.items().forEach(held -> count(totals, held));
+            bundle.items().forEach(held -> count(totals, held.create()));
         }
         return new LinkedHashMap<>(totals);
     }
