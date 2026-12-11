@@ -6,7 +6,7 @@ import com.mojang.blaze3d.vertex.BufferUploader;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.Tesselator;
 import com.mojang.blaze3d.vertex.VertexFormat;
-import net.minecraft.client.renderer.GameRenderer;
+import net.minecraft.client.renderer.CoreShaders;
 import net.minecraft.resources.ResourceLocation;
 import org.joml.Matrix4f;
 
@@ -21,7 +21,7 @@ final class Quads {
 
     private Matrix4f pose;
     private BufferBuilder buffer;
-    /** 开批时界面上已有的着色(淡入淡出的 {@code GuiGraphics.setColor}),画完还回去。 */
+    /** 开批时界面上已有的着色(淡入淡出的 {@link GuiAlpha#set}),画完还回去。 */
     private final float[] outer = new float[4];
 
     /**
@@ -44,7 +44,7 @@ final class Quads {
         this.pose = pose;
         float[] current = RenderSystem.getShaderColor();
         System.arraycopy(current, 0, outer, 0, 4);
-        RenderSystem.setShader(GameRenderer::getPositionTexShader);
+        RenderSystem.setShader(CoreShaders.POSITION_TEX);
         RenderSystem.setShaderColor(outer[0] * (argb >> 16 & 0xFF) / 255f, outer[1] * (argb >> 8 & 0xFF) / 255f,
                 outer[2] * (argb & 0xFF) / 255f, outer[3] * (argb >>> 24) / 255f * UiAlpha.get());
         RenderSystem.enableBlend();
