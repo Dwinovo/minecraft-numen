@@ -81,6 +81,7 @@ loader 依赖 build.gradle 里的 `numen-api-*-<mc>` 坐标也要同步成目标
 - `GuiGraphics.setColor` 没了,画下去的东西先攒进缓冲、`flush()` 才真画。整块画面的不透明度走 `GuiAlpha.set(g, alpha)`(先 flush 再设 `RenderSystem` 着色器颜色);`Sprites` 的着色走 `blitSprite(RenderType::guiTextured, …, argb)` 的顶点色并在贴完 flush;`MixinGuiCrosshair` 压暗准星同理。
 - `blitSprite` / `blit` 补 `RenderType::guiTextured` 首参(`blit(RenderType, tex, x, y, float u, float v, destW, destH, regionW, regionH, texW, texH)`);`PlayerFaceRenderer.draw` 的 `ResourceLocation` 版补 `(hat=true, upsideDown=false, tint=-1)`。
 - `LevelRenderer.renderLineBox` → `ShapeRenderer.renderLineBox`。
+- 🔁 `GuiGraphics.enableScissor` 自己把矩形经位姿换成界面像素(1.21.1 不认位姿,要自己换算):`Scissors.enable` 直接交给它,再换一遍会裁错。
 - 输入:`Input` → `ClientInput`(不可变的 `net.minecraft.world.entity.player.Input` 记按键 `keyPresses`,整条重建);`KeyboardInput.tick()` 不再收潜行参数。
 - 玩家模型的气泡挂在 `LivingEntityRenderer`(`MixinLivingEntityRenderer`):1.21.2+ 的 `PlayerRenderer` 不再自己实现 `render`,注旧签名无头测试照不出、真机必炸。
 - `ToastComponent` → `ToastManager`(`getToastManager()`;`ToastComponentAccessor` 的目标随之换,类名未动)。
