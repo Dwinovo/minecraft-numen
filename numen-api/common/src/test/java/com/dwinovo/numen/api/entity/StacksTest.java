@@ -50,7 +50,7 @@ class StacksTest {
         holds = Questions.ITEM.register("gt_holds", (her, stack) -> {
             Map<String, Object> held = new LinkedHashMap<>();
             stack.getOrDefault(DataComponents.CONTAINER, ItemContainerContents.EMPTY).nonEmptyItems().forEach(
-                    inside -> held.put(BuiltInRegistries.ITEM.getKey(inside.getItem()).toString(), inside.getCount()));
+                    inside -> held.put(BuiltInRegistries.ITEM.getKey(inside.item().value()).toString(), inside.count()));
             return held;
         });
     }

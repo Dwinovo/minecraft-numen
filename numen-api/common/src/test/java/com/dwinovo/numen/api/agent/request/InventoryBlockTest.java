@@ -163,7 +163,7 @@ class InventoryBlockTest {
         // 这张表是全进程共用的:登记的回答者不论成败都撤掉
         Handle answerer = Questions.ITEM.register("gt_holds", (her, stack) -> {
             long stacks = stack.getOrDefault(net.minecraft.core.component.DataComponents.CONTAINER,
-                    net.minecraft.world.item.component.ItemContainerContents.EMPTY).nonEmptyStream().count();
+                    net.minecraft.world.item.component.ItemContainerContents.EMPTY).nonEmptyItemCopyStream().count();
             return stacks == 0 ? null : Map.of("stacks", stacks);
         });
         try {

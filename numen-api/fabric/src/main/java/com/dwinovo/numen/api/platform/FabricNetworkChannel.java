@@ -110,7 +110,7 @@ public final class FabricNetworkChannel implements INetworkChannel {
     public <T extends CustomPacketPayload> void requireOnClient(CustomPacketPayload.Type<T> proof,
                                                                 StreamCodec<? super FriendlyByteBuf, T> codec,
                                                                 Supplier<Component> refusal) {
-        PayloadTypeRegistry.configurationS2C().register(proof, codec);
+        PayloadTypeRegistry.clientboundConfiguration().register(proof, codec);
         if (FabricLoader.getInstance().getEnvironmentType() == EnvType.CLIENT) {
             registerClientProofImpl(proof);
         }
