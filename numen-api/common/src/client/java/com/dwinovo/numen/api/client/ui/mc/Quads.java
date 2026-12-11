@@ -1,45 +1,41 @@
 package com.dwinovo.numen.api.client.ui.mc;
 
 import com.dwinovo.numen.api.Constants;
-import com.dwinovo.numen.api.client.render.OutputTarget;
-import com.mojang.blaze3d.buffers.GpuBuffer;
 import com.mojang.blaze3d.pipeline.BlendFunction;
 import com.mojang.blaze3d.pipeline.RenderPipeline;
-import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.platform.DepthTestFunction;
 import com.mojang.blaze3d.platform.DestFactor;
 import com.mojang.blaze3d.platform.SourceFactor;
 import com.mojang.blaze3d.shaders.UniformType;
-import com.mojang.blaze3d.systems.RenderPass;
-import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.textures.GpuTexture;
-import com.mojang.blaze3d.vertex.BufferBuilder;
+import com.mojang.blaze3d.textures.GpuTextureView;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
-import com.mojang.blaze3d.vertex.MeshData;
-import com.mojang.blaze3d.vertex.Tesselator;
+import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.blaze3d.vertex.VertexFormat;
-import java.util.OptionalDouble;
-import java.util.OptionalInt;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.navigation.ScreenRectangle;
+import net.minecraft.client.gui.render.TextureSetup;
+import net.minecraft.client.gui.render.state.GuiElementRenderState;
 import net.minecraft.resources.ResourceLocation;
-import org.joml.Matrix4f;
+import org.joml.Matrix3x2f;
+
+import java.util.Arrays;
 
 /**
- * 一批带贴图、着色的四边形,一次提交:圆角矩形的几块、立方体头的几个面都是一批。与原版 {@code RenderType.draw}
- * 同一条路(顶点上传、开一趟渲染通道、画进当前的输出画布),所以与原版的绘制顺序与状态自然一致。
- * 顶点坐标是位姿矩阵之前的绘制单位,z 一律为 0:压在谁上面由位姿的 z 决定。
+ * 一批带贴图、着色的四边形,作为一个元素交给 {@code GuiGraphics} 的渲染状态:圆角矩形的几块、立方体头的几个面都是一批。
+ * 元素带着提交那一刻的位姿与裁剪框,帧末由游戏的 {@code GuiRenderer} 与其余元素一起按层序画出来,所以与文字、精灵的先后
+ * 与原版一致。顶点坐标是位姿之前的绘制单位。
  *
- * <p>一个画布只有一份,批与批依次来({@link #begin} 到 {@link #end} 之间不嵌套),不为每次绘制新建对象。
+ * <p>一个画布只有一份,批与批依次来({@link #begin} 到 {@link #end} 之间不嵌套)。
  */
 final class Quads {
 
-    /** 原版 gui_textured 的着色器、顶点格式与混合,只在不要深度这一点上不同:界面不比深度。 */
+    /** 原版 gui_textured 的着色器、顶点格式与混合,只在不剔背面这一点上不同:立方体头的面朝向由位姿决定。 */
     private static RenderPipeline.Builder base(String name) {
         return RenderPipeline.builder()
                 .withLocation(ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "pipeline/" + name))
-                .withUniform("ModelViewMat", UniformType.MATRIX4X4)
-                .withUniform("ProjMat", UniformType.MATRIX4X4)
-                .withUniform("ColorModulator", UniformType.VEC4)
+                .withUniform("DynamicTransforms", UniformType.UNIFORM_BUFFER)
+                .withUniform("Projection", UniformType.UNIFORM_BUFFER)
                 .withVertexShader("core/position_tex_color")
                 .withFragmentShader("core/position_tex_color")
                 .withSampler("Sampler0")
@@ -54,7 +50,7 @@ final class Quads {
 
     /** 颜色已经乘过不透明度的贴上去:{@link Layer} 把离屏画布贴回屏幕。 */
     static final RenderPipeline PREMULTIPLIED = base("quads_premultiplied")
-            .withBlend(new BlendFunction(SourceFactor.ONE, DestFactor.ONE_MINUS_SRC_ALPHA)).build();
+            .withBlend(BlendFunction.TRANSLUCENT_PREMULTIPLIED_ALPHA).build();
 
     /** 只写不透明度、直接覆盖:{@link Layer} 把矩形内的不透明度写成 1。 */
     static final RenderPipeline ALPHA_ONLY = base("quads_alpha_only")
@@ -65,63 +61,95 @@ final class Quads {
     static final RenderPipeline ERASE = base("quads_erase")
             .withBlend(new BlendFunction(SourceFactor.ZERO, DestFactor.ONE_MINUS_SRC_ALPHA)).build();
 
-    private Matrix4f pose;
-    private BufferBuilder buffer;
-    private GpuTexture texture;
+    private GuiGraphics g;
+    private Matrix3x2f pose;
+    private ScreenRectangle scissor;
+    private GpuTextureView texture;
     private RenderPipeline pipeline;
     private int argb;
+    private float[] xy = new float[64];
+    private float[] uv = new float[64];
+    private int count;
 
     /**
-     * 开一批:矩阵取调用时的位姿,{@code texture} 是这一批共用的贴图,{@code argb} 是这一批共用的颜色。
+     * 开一批:位姿与裁剪框取调用时 {@code g} 的,{@code texture} 是这一批共用的贴图,{@code argb} 是这一批共用的颜色。
      * 颜色写在顶点上,原版 gui_textured 的着色器只丢弃全透明的像素,叠加层(4%~9% 的底、发丝线)照样画得出来。
      */
-    void begin(Matrix4f pose, ResourceLocation texture, int argb) {
-        begin(pose, Minecraft.getInstance().getTextureManager().getTexture(texture).getTexture(), argb, OVER);
+    void begin(GuiGraphics g, ResourceLocation texture, int argb) {
+        begin(g, Minecraft.getInstance().getTextureManager().getTexture(texture).getTextureView(), argb, OVER);
     }
 
     /** 同上,贴图是一张现成的 GPU 贴图(离屏画布的颜色面),混合方式自选。 */
-    void begin(Matrix4f pose, GpuTexture texture, int argb, RenderPipeline pipeline) {
-        this.pose = pose;
+    void begin(GuiGraphics g, GpuTextureView texture, int argb, RenderPipeline pipeline) {
+        this.g = g;
+        this.pose = new Matrix3x2f(g.pose());
+        this.scissor = GuiParts.scissor(g);
         this.texture = texture;
         this.pipeline = pipeline;
         this.argb = UiAlpha.apply(argb);
-        this.buffer = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
+        this.count = 0;
     }
 
     /** 水平竖直的矩形:{@code (x0, y0)} 到 {@code (x1, y1)},贴图坐标 {@code (u0, v0)} 到 {@code (u1, v1)}。 */
     void rect(float x0, float y0, float x1, float y1, float u0, float v0, float u1, float v1) {
-        buffer.addVertex(pose, x0, y1, 0f).setUv(u0, v1).setColor(argb);
-        buffer.addVertex(pose, x1, y1, 0f).setUv(u1, v1).setColor(argb);
-        buffer.addVertex(pose, x1, y0, 0f).setUv(u1, v0).setColor(argb);
-        buffer.addVertex(pose, x0, y0, 0f).setUv(u0, v0).setColor(argb);
+        int at = grow();
+        xy[at] = x0; xy[at + 1] = y1; xy[at + 2] = x1; xy[at + 3] = y1;
+        xy[at + 4] = x1; xy[at + 5] = y0; xy[at + 6] = x0; xy[at + 7] = y0;
+        uv[at] = u0; uv[at + 1] = v1; uv[at + 2] = u1; uv[at + 3] = v1;
+        uv[at + 4] = u1; uv[at + 5] = v0; uv[at + 6] = u0; uv[at + 7] = v0;
     }
 
     /** 任意四边形:四个角依次是左下、右下、右上、左上,贴图坐标同序。 */
-    void quad(float[] xy, int xyAt, float[] uv, int uvAt) {
-        for (int c = 0; c < 4; c++) {
-            buffer.addVertex(pose, xy[xyAt + c * 2], xy[xyAt + c * 2 + 1], 0f)
-                    .setUv(uv[uvAt + c * 2], uv[uvAt + c * 2 + 1]).setColor(argb);
-        }
+    void quad(float[] xyIn, int xyAt, float[] uvIn, int uvAt) {
+        int at = grow();
+        System.arraycopy(xyIn, xyAt, xy, at, 8);
+        System.arraycopy(uvIn, uvAt, uv, at, 8);
     }
 
-    /** 画进 {@link OutputTarget#current()},与原版的 {@code RenderType.draw} 一样走顶点上传与一趟渲染通道。 */
+    private int grow() {
+        int at = count * 8;
+        if (at + 8 > xy.length) {
+            xy = Arrays.copyOf(xy, xy.length * 2);
+            uv = Arrays.copyOf(uv, uv.length * 2);
+        }
+        count++;
+        return at;
+    }
+
+    /** 把这一批作为一个元素提交;之后由游戏的渲染器按层序画。批里没有四边形就什么也不提交。 */
     void end() {
-        try (MeshData mesh = buffer.buildOrThrow()) {
-            RenderTarget target = OutputTarget.current();
-            GpuBuffer vertices = pipeline.getVertexFormat().uploadImmediateVertexBuffer(mesh.vertexBuffer());
-            RenderSystem.AutoStorageIndexBuffer sequential = RenderSystem.getSequentialBuffer(mesh.drawState().mode());
-            GpuBuffer indices = sequential.getBuffer(mesh.drawState().indexCount());
-            try (RenderPass pass = RenderSystem.getDevice().createCommandEncoder().createRenderPass(
-                    target.getColorTexture(), OptionalInt.empty(),
-                    target.useDepth ? target.getDepthTexture() : null, OptionalDouble.empty())) {
-                pass.setPipeline(pipeline);
-                pass.setVertexBuffer(0, vertices);
-                if (RenderSystem.SCISSOR_STATE.isEnabled()) pass.enableScissor(RenderSystem.SCISSOR_STATE);
-                pass.bindSampler("Sampler0", texture);
-                pass.setIndexBuffer(indices, sequential.type());
-                pass.drawIndexed(0, mesh.drawState().indexCount());
+        if (count == 0) return;
+        GuiParts.state(g).submitGuiElement(
+                new Batch(pipeline, TextureSetup.singleTexture(texture), pose, scissor, argb,
+                        Arrays.copyOf(xy, count * 8), Arrays.copyOf(uv, count * 8)));
+        g = null;
+    }
+
+    /** 一批四边形的渲染状态:帧末建顶点时位姿与颜色都是提交那一刻的。 */
+    private record Batch(RenderPipeline pipeline, TextureSetup textureSetup, Matrix3x2f pose, ScreenRectangle scissorArea,
+                         int argb, float[] xy, float[] uv) implements GuiElementRenderState {
+
+        @Override
+        public void buildVertices(VertexConsumer out, float z) {
+            for (int i = 0; i < xy.length; i += 2) {
+                out.addVertexWith2DPose(pose, xy[i], xy[i + 1], z).setUv(uv[i], uv[i + 1]).setColor(argb);
             }
         }
-        buffer = null;
+
+        /** 四边形所有顶点的外接框经位姿变到屏幕上,再与裁剪框相交:游戏据此决定哪些元素互相重叠、谁压在谁上面。 */
+        @Override
+        public ScreenRectangle bounds() {
+            float minX = Float.MAX_VALUE, minY = Float.MAX_VALUE, maxX = -Float.MAX_VALUE, maxY = -Float.MAX_VALUE;
+            for (int i = 0; i < xy.length; i += 2) {
+                minX = Math.min(minX, xy[i]);
+                maxX = Math.max(maxX, xy[i]);
+                minY = Math.min(minY, xy[i + 1]);
+                maxY = Math.max(maxY, xy[i + 1]);
+            }
+            int x0 = (int) Math.floor(minX), y0 = (int) Math.floor(minY);
+            ScreenRectangle local = new ScreenRectangle(x0, y0, (int) Math.ceil(maxX) - x0, (int) Math.ceil(maxY) - y0);
+            ScreenRectangle onScreen = local.transformMaxBounds(pose);
+            return scissorArea != null ? scissorArea.intersection(onScreen) : onScreen;
+        }
     }
 }

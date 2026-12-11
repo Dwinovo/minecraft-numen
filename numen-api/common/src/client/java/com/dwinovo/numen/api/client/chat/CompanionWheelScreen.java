@@ -96,15 +96,12 @@ public class CompanionWheelScreen extends Screen {
      * 开盘前就按住的 W 也无缝接上。不碰 {@code KeyMapping} 状态,键位
      * 冲突类模组无感。鼠标视角仍锁定(被转盘征用),武器轮盘式取舍。
      *
-     * <p>1.21.2+:按键意图搬进不可变的 {@code Input} 记录,整条重建而非逐字段赋值;
-     * 潜行减速由 {@code LocalPlayer.aiStep} 在 {@code input.tick()} 之后自己乘,
-     * 这里不再重复施加。疾跑位沿用原版本 tick 采到的值——与旧代一致(疾跑键本
-     * 就随开屏失活,靠的是移动意图不断档来保住已在跑的状态)。
+     * <p>按键意图是一条不可变的 {@code Input} 记录,整条重建;潜行减速由 {@code LocalPlayer.aiStep}
+     * 在 {@code input.tick()} 之后自己乘,这里不施加。疾跑位沿用原版本 tick 采到的值(疾跑键随开屏失活,
+     * 已在跑的状态靠移动意图不断档保住)。
      *
-     * <p>1.21.5:两个冲量字段合并成一个 {@code protected Vec2 moveVector},包外写不进,
-     * 所以这里只重建按键记录并把移动向量 <b>返回</b>,由 {@code MixinKeyboardInput}(它继承
-     * {@code ClientInput},能写受保护字段)落盘。向量算法逐字照抄原版 tick:两轴冲量
-     * 各取 ±1/0 后整体 {@code normalized()},斜向不再快于直向。
+     * <p>移动意图是 {@code ClientInput} 里一个受保护的 {@code moveVector}:这里只算出它(左右、前后各取 ±1/0,
+     * 再 {@code normalized()},斜走不比直走快,与原版采样同一算法),由 {@code MixinKeyboardInput} 写回。
      */
     public static net.minecraft.world.phys.Vec2 feedMovement(net.minecraft.client.player.ClientInput input) {
         Minecraft mc = Minecraft.getInstance();

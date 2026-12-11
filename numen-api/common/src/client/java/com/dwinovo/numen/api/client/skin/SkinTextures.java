@@ -41,12 +41,12 @@ public final class SkinTextures {
         ResourceLocation rl = null;
         try (ByteArrayInputStream in = new ByteArrayInputStream(png)) {
             NativeImage img = NativeImage.read(in);
-            rl = ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID,
+            ResourceLocation name = ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID,
                     "skin_preview/" + Integer.toHexString(key.toLowerCase(Locale.ROOT).hashCode()) + "_"
                             + Integer.toHexString(hash));
-            // 首参是调试时看的名字
-            Minecraft.getInstance().getTextureManager().register(rl,
-                    new DynamicTexture(() -> "numen_api skin preview " + key, img));
+            // 动态纹理带一个调试名,用它的资源名
+            Minecraft.getInstance().getTextureManager().register(name, new DynamicTexture(name::toString, img));
+            rl = name;
         } catch (IOException | RuntimeException e) {
             Constants.LOG.warn("[numen-skin] loading the preview texture failed {}: {}", key, e.toString());
         }

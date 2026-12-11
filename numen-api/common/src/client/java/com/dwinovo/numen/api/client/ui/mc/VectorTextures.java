@@ -15,7 +15,9 @@ import net.minecraft.resources.ResourceLocation;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -141,10 +143,16 @@ public final class VectorTextures {
         return baked;
     }
 
+    /**
+     * 缓存整批丢掉。这一帧里已经提交、帧末才画的元素还拿着这些贴图,所以释放排到下一轮客户端任务里(此刻这一帧画完了),
+     * 不在提交到画出来之间把贴图关掉。
+     */
     private static void releaseAll() {
-        TextureManager tm = Minecraft.getInstance().getTextureManager();
-        for (Baked b : BAKED.values()) tm.release(b.texture());
+        Minecraft mc = Minecraft.getInstance();
+        List<ResourceLocation> retired = new ArrayList<>(BAKED.size());
+        for (Baked b : BAKED.values()) retired.add(b.texture());
         BAKED.clear();
+        mc.schedule(() -> retired.forEach(mc.getTextureManager()::release));
     }
 
     private static SvgIcon svg(String name) {

@@ -22,6 +22,11 @@
     "MixinGuiCrosshair",
     "MixinKeyboardInput",
     "MixinGuiGraphics",
+    "GuiGraphicsAccessor",
+    "ScissorStackAccessor",
+    "GameRendererAccessor",
+    "GuiRendererAccessor",
+    "MixinGuiRenderer",
     "MixinLivingEntityRenderer"
   ],
   "server": [],

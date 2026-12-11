@@ -74,12 +74,6 @@ public final class NumenScreen extends Screen {
     private static final int HEADER_H = com.dwinovo.numen.api.client.ui.part.PageKit.HEAD_H;
     private static final int INPUT_H = 18;
     private static final int PAD = 8;
-    /**
-     * 上层压在下层之上的深度差。原版字体的删除线、下划线是深度往前 0.01 画的,同一深度后画的方块盖不住它,
-     * 对话里划掉的计划项、@ 名字的下划线就会穿透模态卡、菜单、滑进来的页;每一层比下面一层再往前这么多,
-     * 后画的才真盖得住。
-     */
-    private static final int Z_LAYER = 100;
 
     // ---- palette: static but REFRESHABLE — the theme picker calls repaint() and every
     // constant re-reads UiTheme.current() (single active theme, shared by all instances). ----
@@ -992,12 +986,12 @@ public final class NumenScreen extends Screen {
         float away = summonT.at(now);
         if ((tab == Tab.CHAT || overlayT < panelW - 0.5f) && away < 0.99f) {   // 整页盖住时,下面的对话不再画
             // 被推走的对话往左退 30% 并淡出,与侧栏一起(原型的 .page.out-l)
-            g.pose().pushPose();
-            g.pose().translate(-0.3f * panelW * away, 0, 0);
+            g.pose().pushMatrix();
+            g.pose().translate(-0.3f * panelW * away, 0);
             float before = com.dwinovo.numen.api.client.ui.mc.UiAlpha.push(1f - away);
             if (conv != null || room != null) renderChat(g, mouseX, mouseY); else emptyHint(g, mouseX, mouseY);
             com.dwinovo.numen.api.client.ui.mc.UiAlpha.pop(before);
-            g.pose().popPose();
+            g.pose().popMatrix();
         }
         if (overlayT <= 0.5f) return;
         // 资料页从右边推进来,在抬头下面
@@ -1006,7 +1000,7 @@ public final class NumenScreen extends Screen {
         int inset = 3;
         com.dwinovo.numen.api.client.ui.mc.Scissors.enable(g, left + inset, bodyTop, left + panelW - inset, bodyBottom);
         g.pose().pushMatrix();
-        g.pose().translate(dx, 0, Z_LAYER);   // 盖着的页在对话之上,见 Z_LAYER
+        g.pose().translate(dx, 0);
         UiTheme t = UiTheme.current();
         g.fill(left + 3, bodyTop, left + panelW - 3, bodyBottom, palette().solid());   // 盖着的页是面板的不透明底色,盖住下面的对话
         if (profileOf != null) {
@@ -1019,10 +1013,7 @@ public final class NumenScreen extends Screen {
     /** 设置窗口:盖在此刻这一页上(对话、资料页,或配置页),不推走它。 */
     private void renderSettingsWindow(GuiGraphics g, int mouseX, int mouseY, long now) {
         if (!settings.advance(now)) return;
-        g.pose().pushPose();
-        g.pose().translate(0, 0, Z_LAYER);
         settings.render(g, mouseX, mouseY, settingsLive() && !overlayOpen());
-        g.pose().popPose();
     }
 
     /** 屏幕级浮层(确认卡)在场——屏幕据此屏蔽背景交互。 */
@@ -1554,7 +1545,7 @@ public final class NumenScreen extends Screen {
         int vx = (int) Math.floor(virtual(mouseX)), vy = (int) Math.floor(virtual(mouseY));
         space.enter(g);   // 面板自己的缩放:之后画的一切都是虚拟单位
         panelLayer.begin(g);
-        g.pose().pushMatrix();   // renderInner 为分层把深度一路往前推,画完把干净的位姿还给后画的(通知卡、别的模组)
+        g.pose().pushMatrix();   // 画完把干净的位姿还给后画的(通知卡、别的模组)
         boolean drawn = false;
         try {
             drawn = com.dwinovo.numen.api.client.ui.SafeUi.run("panel-render",
@@ -1589,7 +1580,6 @@ public final class NumenScreen extends Screen {
             }
             if (now - tipSince >= TIP_DELAY_MS) {
                 space.enter(g);
-                g.pose().translate(0, 0, Z_LAYER * 4);   // 压在面板与它上面的层之上
                 HoverTip.draw(g, new com.dwinovo.numen.api.client.ui.mc.McDrawSurface(g, font),
                         com.dwinovo.numen.api.client.screen.settings.HostThemeColors.current(), font, pendingTip,
                         pendingTipX, pendingTipY, this.width, this.height);
@@ -1651,7 +1641,7 @@ public final class NumenScreen extends Screen {
             int dx = Math.round((1f - summonShown) * panelW);
             com.dwinovo.numen.api.client.ui.mc.Scissors.enable(g, left, top, left + panelW, top + panelH);
             g.pose().pushMatrix();
-            g.pose().translate(dx, 0, Z_LAYER);
+            g.pose().translate(dx, 0);
             boolean live = setupLive() && !modalOpen() && !overlayOpen();
             summon.render(g, left, top, panelW, panelH, live ? mouseX - dx : -10000, mouseY, frameNow);
             g.pose().popMatrix();
@@ -1660,7 +1650,6 @@ public final class NumenScreen extends Screen {
             if (said != null) tip(java.util.List.of(Component.literal(said)), mouseX, mouseY);
         }
         renderSettingsWindow(g, mouseX, mouseY, frameNow);
-        g.pose().translate(0, 0, Z_LAYER);   // 之后画的一切(模态卡、菜单、确认卡)都在盖着的页之上
         if (modalCard != null) {
             // 模态卡:暗幕 + 居中卡(与确认卡同一个 DialogBox),卡里的东西(含脸)由卡自己画,
             // 跟着卡的不透明度一起淡。

@@ -1,9 +1,0 @@
-plugins {
-    id 'numen-plugin-base'
-    id 'net.neoforged.moddev'
-}
-
-/*
- * 对着 NeoForge 或原版编译的联动的构建约定:不分加载器的那一半在 numen-plugin-base,这里只加 moddev。
- * 目标模组只有 Fabric 版的联动(发布物是 Yarn 名,moddev 对不上)改用 Loom,见 plugins/litematica。
- */

@@ -18,13 +18,9 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  * 屏内按键失活都被绕过。选 tick 尾部而非包装 isDown:改写的是"这一
  * tick 的移动意图"这个单一出口,不碰按键系统本身。
  *
- * <p>1.21.2+:输入容器拆成了 {@code ClientInput}(可变的冲量 + 一个不可变的
- * {@code Input} 按键记录),{@code tick()} 也不再收潜行参数——潜行减速由
- * {@code LocalPlayer.aiStep} 在 {@code input.tick()} 之后自己乘。所以这里
- * 只负责把"这一 tick 的移动意图"重建出来,减速仍走原版那一处,行为不变。
- *
- * <p>1.21.5:两个冲量字段并成受保护的 {@code moveVector}。本类继承
- * {@code ClientInput},在自身实例上写得进该字段,于是由屏幕算出向量、这里落盘。
+ * <p>移动输入是 {@code ClientInput}(受保护的移动意图 {@code moveVector} + 一条不可变的 {@code Input} 按键记录),
+ * {@code tick()} 不收潜行参数:潜行减速由 {@code LocalPlayer.aiStep} 在 {@code input.tick()} 之后自己乘。
+ * 这个类继承 {@code ClientInput},所以由它把转盘算出的移动意图写回受保护的字段。
  */
 @Mixin(KeyboardInput.class)
 public abstract class MixinKeyboardInput extends ClientInput {
