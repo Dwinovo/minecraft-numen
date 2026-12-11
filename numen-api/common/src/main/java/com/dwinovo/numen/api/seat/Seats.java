@@ -87,7 +87,7 @@ public final class Seats {
 
     /** 服务器停了:一切收掉。 */
     public void clear() {
-        connections.values().forEach(SeatConnection::close);
+        connections.values().forEach(SeatConnection::drop);
         connections.clear();
         seats.clear();
         generations.clear();
