@@ -89,8 +89,10 @@ final class Bot implements AutoCloseable {
     private boolean informed;
     private final List<String> packetErrors = new CopyOnWriteArrayList<>();
     private final List<String> payloadChannels = new CopyOnWriteArrayList<>();
-    /** 服务端发来的自定义载荷交给谁(无头的主人客户端读它);没有就只记频道名。 */
-    private volatile java.util.function.BiConsumer<String, byte[]> payloadListener;
+    /** 服务端发来的自定义载荷交给谁(无头的主人客户端读它)。 */
+    private java.util.function.BiConsumer<String, byte[]> payloadListener;
+    /** 进服之后、还没人接之前到的载荷(服务端在登入那一刻就发开场包),按到达的顺序等着交给第一个来接的。 */
+    private final List<Map.Entry<String, byte[]>> unclaimed = new ArrayList<>();
 
     /** 配置阶段就登记的自定义载荷频道:装着模组的客户端在进入游戏之前就登记好,服务端在登入那一刻才认得出它收得了。 */
     private final List<String> channels;
@@ -169,9 +171,12 @@ final class Bot implements AutoCloseable {
     private void received(Packet packet, String locale) {
         if (packet instanceof ClientboundCustomPayloadPacket payload) {
             payloadChannels.add(payload.getChannel().asString());
-            java.util.function.BiConsumer<String, byte[]> listener = payloadListener;
-            if (listener != null) {
-                listener.accept(payload.getChannel().asString(), payload.getData());
+            synchronized (unclaimed) {
+                if (payloadListener == null) {
+                    unclaimed.add(Map.entry(payload.getChannel().asString(), payload.getData()));
+                } else {
+                    payloadListener.accept(payload.getChannel().asString(), payload.getData());
+                }
             }
         }
         if (packet instanceof ClientboundCustomPayloadPacket && !informed) {
@@ -354,9 +359,13 @@ final class Bot implements AutoCloseable {
         return List.copyOf(payloadChannels);
     }
 
-    /** 服务端发来的每个自定义载荷(频道名与字节)交给 {@code listener},在网络线程上。 */
+    /** 服务端发来的每个自定义载荷(频道名与字节)交给 {@code listener},在网络线程上;先把进服以来还没人接的按顺序交过去。 */
     void onPayload(java.util.function.BiConsumer<String, byte[]> listener) {
-        this.payloadListener = listener;
+        synchronized (unclaimed) {
+            unclaimed.forEach(early -> listener.accept(early.getKey(), early.getValue()));
+            unclaimed.clear();
+            this.payloadListener = listener;
+        }
     }
 
     /** 这位玩家的 UUID(离线模式按名字算,服务端认的就是它)。 */
