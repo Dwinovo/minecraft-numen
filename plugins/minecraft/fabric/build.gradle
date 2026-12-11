@@ -148,8 +148,6 @@ loom {
     }
 }
 
-sourceSets.main.resources { srcDir 'src/generated/resources' }
-
 tasks.matching { it.name == 'runGameTestServer' }.configureEach {
     dependsOn ':plugins:minecraft:common:syncGameTestStructures', ':numen-api:common:testFixturesClasses', ':plugins:minecraft:common:testFixturesClasses', ':numen-api:fabric:gametestClasses', 'gametestDataClasses'
     rootProject.ext.numenGameTestModules.each { dependsOn "${it}:gametestClasses" }

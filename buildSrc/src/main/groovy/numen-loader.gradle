@@ -8,6 +8,12 @@ plugins {
 evaluationDependsOn(':numen-api:common')
 evaluationDependsOn(':plugins:minecraft:pathing')
 
+// 数据生成的产物目录并进资源;生成器自己的 .cache(哈希命名的文件)不进 jar
+sourceSets.main.resources {
+    srcDir 'src/generated/resources'
+    exclude '.cache/**'
+}
+
 configurations {
     commonJava{
         canBeResolved = true
