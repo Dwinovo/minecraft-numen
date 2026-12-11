@@ -1,20 +1,10 @@
 package com.dwinovo.numen.mcp.client.auth;
 
 import com.dwinovo.numen.mcp.client.McpServerSpec;
-import com.dwinovo.numen.mcp.shaded.com.nimbusds.oauth2.sdk.GrantType;
-import com.dwinovo.numen.mcp.shaded.com.nimbusds.oauth2.sdk.ResponseType;
-import com.dwinovo.numen.mcp.shaded.com.nimbusds.oauth2.sdk.as.AuthorizationServerMetadata;
-import com.dwinovo.numen.mcp.shaded.com.nimbusds.oauth2.sdk.auth.ClientAuthenticationMethod;
-import com.dwinovo.numen.mcp.shaded.com.nimbusds.oauth2.sdk.client.ClientInformation;
-import com.dwinovo.numen.mcp.shaded.com.nimbusds.oauth2.sdk.client.ClientMetadata;
-import com.dwinovo.numen.mcp.shaded.com.nimbusds.oauth2.sdk.client.ClientRegistrationErrorResponse;
-import com.dwinovo.numen.mcp.shaded.com.nimbusds.oauth2.sdk.client.ClientRegistrationRequest;
-import com.dwinovo.numen.mcp.shaded.com.nimbusds.oauth2.sdk.client.ClientRegistrationResponse;
-import com.dwinovo.numen.mcp.shaded.com.nimbusds.oauth2.sdk.http.HTTPResponse;
-import com.dwinovo.numen.mcp.shaded.com.nimbusds.oauth2.sdk.id.ClientID;
+import com.google.gson.JsonArray;
+import com.google.gson.JsonObject;
 
 import java.net.URI;
-import java.util.Set;
 
 /**
  * 拿哪个客户端 ID 去登录,照 MCP 授权规范的优先顺序:
@@ -34,38 +24,45 @@ final class ClientRegistration {
 
     private ClientRegistration() {}
 
-    static ClientID choose(McpServerSpec spec, AuthorizationServerMetadata as, URI redirectUri) throws Exception {
+    static String choose(McpServerSpec spec, AuthorizationServer as, URI redirectUri) throws Exception {
         if (!spec.clientId().isBlank()) {
-            return new ClientID(spec.clientId());
+            return spec.clientId();
         }
-        if (Boolean.TRUE.equals(as.getCustomParameter("client_id_metadata_document_supported"))) {
-            return new ClientID(CLIENT_METADATA_URL);
+        if (as.clientIdMetadataDocuments()) {
+            return CLIENT_METADATA_URL;
         }
-        if (as.getRegistrationEndpointURI() != null) {
-            return register(as.getRegistrationEndpointURI(), redirectUri);
+        if (as.registrationEndpoint() != null) {
+            return register(as.registrationEndpoint(), redirectUri);
         }
-        throw new IllegalStateException("the authorization server (" + as.getIssuer() + ") accepts neither a client id "
+        throw new IllegalStateException("the authorization server (" + as.issuer() + ") accepts neither a client id "
                 + "metadata document nor dynamic registration: set \"client_id\" in this server's config to a client "
                 + "you registered with it yourself");
     }
 
-    private static ClientID register(URI endpoint, URI redirectUri) throws Exception {
-        ClientMetadata metadata = new ClientMetadata();
-        metadata.setName("Numen");
-        metadata.setRedirectionURI(redirectUri);
-        metadata.setGrantTypes(Set.of(GrantType.AUTHORIZATION_CODE, GrantType.REFRESH_TOKEN));
-        metadata.setResponseTypes(Set.of(ResponseType.CODE));
-        metadata.setTokenEndpointAuthMethod(ClientAuthenticationMethod.NONE);   // 公开客户端,靠 PKCE
-        metadata.setCustomField("application_type", "native");
-        HTTPResponse response = new ClientRegistrationRequest(endpoint, metadata, null).toHTTPRequest().send();
-        ClientRegistrationResponse parsed = ClientRegistrationResponse.parse(response);
-        if (!parsed.indicatesSuccess()) {
-            ClientRegistrationErrorResponse error = parsed.toErrorResponse();
-            throw new IllegalStateException("dynamic client registration was refused: "
-                    + (error.getErrorObject() == null ? "HTTP " + response.getStatusCode()
-                    : error.getErrorObject().toString()));
+    private static String register(String endpoint, URI redirectUri) throws Exception {
+        JsonObject metadata = new JsonObject();
+        metadata.addProperty("client_name", "Numen");
+        JsonArray redirects = new JsonArray();
+        redirects.add(redirectUri.toString());
+        metadata.add("redirect_uris", redirects);
+        JsonArray grants = new JsonArray();
+        grants.add("authorization_code");
+        grants.add("refresh_token");
+        metadata.add("grant_types", grants);
+        JsonArray responses = new JsonArray();
+        responses.add("code");
+        metadata.add("response_types", responses);
+        metadata.addProperty("token_endpoint_auth_method", "none");   // 公开客户端,靠 PKCE
+        metadata.addProperty("application_type", "native");
+        JsonObject registered;
+        try {
+            registered = OAuthHttp.postJson(endpoint, metadata);
+        } catch (OAuthException refused) {
+            throw new IllegalStateException("dynamic client registration was refused: " + refused.getMessage(), refused);
         }
-        ClientInformation info = parsed.toSuccessResponse().getClientInformation();
-        return info.getID();
+        if (!registered.has("client_id") || !registered.get("client_id").isJsonPrimitive()) {
+            throw new IllegalStateException("dynamic client registration returned no client_id");
+        }
+        return registered.get("client_id").getAsString();
     }
 }
