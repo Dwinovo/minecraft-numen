@@ -22,7 +22,7 @@ import java.util.Map;
 
 /**
  * 工具扩展:接进来的 MCP 服务器(我们当客户端,给同伴的大脑加外部工具)。行首的点是连接状态,行尾开关是"连不连";
- * 悬停一行说全:地址或命令、错误、带来的工具。页上还有一个"粘贴授权地址"(浏览器里授权完,把回调网址贴回来)。
+ * 悬停一行说全:地址、错误、带来的工具。页上还有一个"粘贴授权地址"(浏览器里授权完,把回调网址贴回来)。
  */
 final class McpSection extends LibrarySection<ClientLibraries.McpClientRow> {
 
@@ -79,13 +79,12 @@ final class McpSection extends LibrarySection<ClientLibraries.McpClientRow> {
     }
 
     private static String status(ClientLibraries.McpClientRow h) {
-        String type = h.spec().isStdio() ? "stdio" : "http";
         return switch (h.status()) {
-            case CONNECTED -> I18n.get("numen.mcp.connected", type, h.toolCount());
-            case CONNECTING -> I18n.get("numen.mcp.connecting", type);
+            case CONNECTED -> I18n.get("numen.mcp.connected", h.toolCount());
+            case CONNECTING -> I18n.get("numen.mcp.connecting");
             case AUTHORIZING -> I18n.get(ModLanguageData.Keys.MCP_WAITING_BROWSER);
-            case FAILED -> I18n.get("numen.mcp.failed", type);
-            case DISABLED -> I18n.get("numen.mcp.disabled", type);
+            case FAILED -> I18n.get("numen.mcp.failed");
+            case DISABLED -> I18n.get("numen.mcp.disabled");
         };
     }
 
@@ -95,7 +94,7 @@ final class McpSection extends LibrarySection<ClientLibraries.McpClientRow> {
         List<Component> lines = new ArrayList<>();
         lines.add(Component.literal(h.name()));
         var spec = h.spec();
-        lines.add(Nb.colored(spec.isStdio() ? spec.command() : spec.url(), c.textSecondary()));
+        lines.add(Nb.colored(spec.url(), c.textSecondary()));
         if (h.status() == McpConnections.Status.FAILED && !h.error().isBlank()) {
             lines.add(Nb.colored(h.error(), c.danger()));
         } else if (!h.tools().isEmpty()) {
@@ -110,18 +109,10 @@ final class McpSection extends LibrarySection<ClientLibraries.McpClientRow> {
     private void edit(ClientLibraries.McpClientRow row) {
         var spec = row.spec();
         var d = new McpFormPanel.Draft();
-        d.stdio = spec.isStdio();
         d.name = spec.name();
         d.service = spec.service();
-        if (d.stdio) {
-            StringBuilder cmd = new StringBuilder(spec.command() == null ? "" : spec.command());
-            for (String a : spec.args()) cmd.append(' ').append(a);
-            d.target = cmd.toString().trim();
-            d.extra = joinPairs(spec.env(), '=');       // stdio → 环境变量 "KEY=value"
-        } else {
-            d.target = spec.url() == null ? "" : spec.url();
-            d.extra = joinPairs(spec.headers(), ':');    // http → 请求头 "Name: Value"
-        }
+        d.url = spec.url();
+        d.headers = joinHeaders(spec.headers());
         open(row.id(), d);
     }
 
@@ -167,7 +158,7 @@ final class McpSection extends LibrarySection<ClientLibraries.McpClientRow> {
 
     private static void save(String editId, McpFormPanel.Draft d) {
         String name = d.name.trim();
-        String target = d.target.trim();
+        String url = d.url.trim();
         String service = d.service.trim();
         // 改的时候保留这台原来的"连不连"与手写在文件里的客户端 ID:改一下配置不该顺手翻开关、丢设置
         boolean connect = true;
@@ -177,17 +168,7 @@ final class McpSection extends LibrarySection<ClientLibraries.McpClientRow> {
             connect = original.map(ClientLibraries.McpClientRow::connect).orElse(true);
             clientId = original.map(h -> h.spec().clientId()).orElse("");
         }
-        McpServerSpec spec;
-        if (d.stdio) {
-            String[] parts = target.split("\\s+");
-            List<String> args = new ArrayList<>();
-            for (int i = 1; i < parts.length; i++) args.add(parts[i]);
-            spec = new McpServerSpec(name, "stdio", "", Map.of(), parts[0], List.copyOf(args), parsePairs(d.extra, '='),
-                    service, clientId, connect, 20, 120);
-        } else {
-            spec = new McpServerSpec(name, "http", target, parsePairs(d.extra, ':'), "", List.of(), Map.of(),
-                    service, clientId, connect, 20, 120);
-        }
+        McpServerSpec spec = new McpServerSpec(name, url, parseHeaders(d.headers), service, clientId, connect, 20, 120);
         JsonObject body = spec.toJson();
         // 改的是已有的那一条:id 不变,名字随正文存进去
         if (editId != null) {
@@ -197,14 +178,14 @@ final class McpSection extends LibrarySection<ClientLibraries.McpClientRow> {
         McpAuthPrompt.expect(name);
     }
 
-    /** 把 "K: V; K2: V2" 或 "K=V; K2=V2"(分号或换行分隔)读成一张表。 */
-    private static Map<String, String> parsePairs(String line, char sep) {
+    /** 把请求头 "Name: Value; Name2: Value2"(分号或换行分隔)读成一张表。 */
+    private static Map<String, String> parseHeaders(String line) {
         String s = line == null ? "" : line.trim();
         if (s.isEmpty()) return Map.of();
         Map<String, String> out = new LinkedHashMap<>();
         for (String part : s.split("[;\\n]")) {
             String p = part.trim();
-            int i = p.indexOf(sep);
+            int i = p.indexOf(':');
             if (i <= 0) continue;
             String k = p.substring(0, i).trim();
             String v = p.substring(i + 1).trim();
@@ -213,13 +194,13 @@ final class McpSection extends LibrarySection<ClientLibraries.McpClientRow> {
         return Map.copyOf(out);
     }
 
-    /** {@link #parsePairs} 的反向:把一张表写回编辑框里的那一行。 */
-    private static String joinPairs(Map<String, String> m, char sep) {
+    /** {@link #parseHeaders} 的反向:把请求头写回编辑框里的那一行。 */
+    private static String joinHeaders(Map<String, String> m) {
         if (m == null || m.isEmpty()) return "";
         StringBuilder b = new StringBuilder();
         for (var e : m.entrySet()) {
             if (b.length() > 0) b.append("; ");
-            b.append(e.getKey()).append(sep == ':' ? ": " : "=").append(e.getValue());
+            b.append(e.getKey()).append(": ").append(e.getValue());
         }
         return b.toString();
     }

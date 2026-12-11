@@ -1,6 +1,6 @@
 # 0019 MCP 自己实现、自己维护:主版本 2025-11-25,只实现用到的协议面
 
-- 状态:已接受,已落地
+- 状态:已接受,已落地;客户端的 stdio 被 [0037](0037-mcp-client-http-only.md) 去掉
 - 日期:2026-11-09
 - 取代:[0013](0013-mcp-on-upstream-libraries.md)
 - 另见:`docs/input-pipeline.md` §五,`mcp/build.gradle` 头注,`licenses/THIRD-PARTY.txt`;先例 llm [0001](../llm/0001-zero-dependency-stack.md)(模型接入零依赖自写)
@@ -85,3 +85,8 @@ MCP 规范本身不大,我们用到的面更小,而且已有自写 `ai` 传输�
 
 OAuth 的通用部分(授权服务器元数据、动态注册、PKCE、授权请求、令牌端点)也改成自己实现,Nimbus 去掉,发行 jar 里不再有第三方 OAuth 库;上文打包一条的 `relocatedNimbus` 与许可清单里的 Nimbus 随之不存在。
 原因:改包名后平铺进发行 jar(shading)被发布平台的审核卡住,而且 1.21.4–1.21.10 的游戏自带旧版 Nimbus,原样嵌入会冲突。
+
+## 修订(2026-12-11,stdio)
+
+客户端去掉 stdio,接进来的服务器只走 Streamable HTTP,见 [0037](0037-mcp-client-http-only.md)。上文决定 3 客户端的"与 stdio 子进程"、决定 4 的
+`StdioClientTransport` 与 `McpLink` 里 Windows 的 `cmd /c` 都已不存在。

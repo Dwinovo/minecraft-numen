@@ -120,7 +120,7 @@ QQ、Discord、弹幕(渠道桥) ──┤ (每只一个,    └─ 外部大脑
 - **征询问人,不问模型**:外部大脑驾驶着她时,征询经 `ConsentVenues` 交给场所:游戏里的卡、外部大脑的 elicitation(`elicitation/create`,只问声明了能力、开着流、令牌管得着她的会话)、渠道。
   人选了"允许 / 允许并记住 / 拒绝(可带一句话)"走 `ConsentVenues.answer`,经 `ConsentReplyPayload` 回服务端的 `ConsentDesk.reply`;不支持 elicitation 的客户端不问,征询挂到主人在游戏里答,到期按拒绝。没有任何让模型自己答征询的工具。
 - **渠道**:渠道令牌 `send` 一句话进她的队列;她的回话和通用形式的征询投进这张令牌的信箱,渠道用 `get_replies` 长等待取走,用 `answer_consent` 交回主人的选择。
-- 接进来的 MCP 工具(她用的,`McpClientConfig`)也在主人客户端上:配置在她的库里,stdio 类起的是主人自己电脑上的进程,令牌在主人的钥匙串 `mcp-oauth.<名>`。
+- 接进来的 MCP 工具(她用的,`McpClientConfig`)也在主人客户端上:配置在她的库里,只接 Streamable HTTP 的服务器(control 0037),令牌在主人的钥匙串 `mcp-oauth.<名>`。
 
 ### 使用策略
 

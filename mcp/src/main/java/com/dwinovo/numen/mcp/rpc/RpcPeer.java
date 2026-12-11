@@ -27,10 +27,10 @@ import java.util.concurrent.atomic.AtomicLong;
  *       {@code notifications/cancelled}。</li>
  *   <li><b>对方发来的请求</b>({@link #receive}):交给按方法名登记的处理,在构造时给的 {@code executor} 上跑,可以阻塞;答复写回请求来时的
  *       那条路。对方撤回的,跑着的那条线程被打断,不再答复。没登记的方法答 {@link RpcError#METHOD_NOT_FOUND}。</li>
- *   <li><b>对方发来的通知</b>:在收到它的线程上当场处理,处理不许阻塞(stdio 只有一条读线程,堵住它就收不到答复了)。</li>
+ *   <li><b>对方发来的通知</b>:在收到它的线程上当场处理,处理不许阻塞(一条流只有一条线程在读,堵住它就收不到这条流上后面的答复了)。</li>
  * </ul>
  *
- * <p>消息走哪条路由调用方给({@link Outbound}):HTTP 上一个请求的答复与它相关的通知走这个请求自己的流,无关的走 GET 流;stdio 只有一条。
+ * <p>消息走哪条路由调用方给({@link Outbound}):HTTP 上一个请求的答复与它相关的通知走这个请求自己的流,无关的走 GET 流。
  *
  * <p>线程:任何线程。
  */
@@ -40,7 +40,7 @@ public final class RpcPeer {
 
     public static final String CANCELLED = "notifications/cancelled";
 
-    /** 往对方发消息的一条路:一条 HTTP 流、一个子进程的标准输入。 */
+    /** 往对方发消息的一条路:一条 HTTP 流。 */
     public interface Outbound {
 
         void send(RpcMessage message) throws IOException;

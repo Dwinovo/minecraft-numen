@@ -22,7 +22,7 @@ AI 怎么操控一个服务端玩家。网站上的长文是《怎么让 AI 操�
 | [0016](0016-recipe-and-item-knowledge-sources.md) | 10-31 | 配方与物品知识:一个动词多个来源,JEI 是主人客户端上的来源 | 被 0030 修订 |
 | [0017](0017-ranged-weapon-providers.md) | 10-31 | 远程武器:一个动词多个提供者,弓和弩是 Numen 自己的两个提供者 | 已接受,已落地 |
 | [0018](0018-agent-hooks-and-owner-schedules.md) | 11-01 | 插件经门只读订阅大脑事件;主人定时对她说一句话 | 已接受,已落地 |
-| [0019](0019-own-mcp-implementation.md) | 11-09 | MCP 自己实现、自己维护:主版本 2025-11-25,只实现用到的协议面 | 已接受,已落地 |
+| [0019](0019-own-mcp-implementation.md) | 11-09 | MCP 自己实现、自己维护:主版本 2025-11-25,只实现用到的协议面 | 已接受,已落地;客户端的 stdio 被 0037 去掉 |
 | [0020](0020-questions-answered-by-whoever-knows.md) | 11-23 | 扩展点是一个问题:Numen API 出题,谁懂谁登记来答;一次动作前后变了什么由回答者说 | 已接受(问题常量沿用);决定 4 被 0022 取代,决定 5 被 0021 取代 |
 | [0021](0021-look-and-do-no-windows-for-the-model.md) | 11-23 | 她面前只有看和做:界面只当内部引擎,"这是什么"由回答者说 | 已接受,已落地;被 0023、0024 修订 |
 | [0022](0022-light-click-receipts.md) | 11-23 | 点一下的回执只说游戏接没接,之后变了什么她自己看 | 已接受,已落地 |
@@ -40,6 +40,7 @@ AI 怎么操控一个服务端玩家。网站上的长文是《怎么让 AI 操�
 | [0034](0034-dig-does-not-refuse-for-drops.md) | 12-08 | `minecraft.work.dig` 不因为掉不出东西而拒绝或跳过:给它哪几格就挖哪几格;掉不掉事先从 `scan.block` 看,事后回执说有几格什么都没掉(交回的值里是 `without_drops`);挖不动的、权限不许的照旧拒绝 | 已接受 |
 | [0035](0035-drops-lie-on-the-ground-picking-up-is-walking.md) | 12-08 | 她的手挖出来的东西照原版落在地上,不再当场进背包;`minecraft.work.dig` 交回挖出了什么(`drops`)与其中还在地上的(`on_ground`,就是扫描列掉落物的那一行),等它们停稳才收工;删掉 `minecraft.work.collect`,捡就是 `minecraft.move.walk(item)`,循环由她写 | 已接受;推翻 body 0011 第 5 点 |
 | [0036](0036-look-tool.md) | 12-09 | 看图的工具 `Look`:引擎自带、在主人客户端执行;参数是看什么、从哪看、多大一块,交回一张图加几行字;只发给能看图的模型 | 已接受,已落地;回执不再有"剖掉了什么"(body 0016) |
+| [0037](0037-mcp-client-http-only.md) | 12-11 | 接进来的 MCP 服务器只走 Streamable HTTP:去掉 stdio,Numen 里没有启动外部进程的代码 | 已接受,已落地;修订 0019 |
 
 ## 沿着一件事看
 

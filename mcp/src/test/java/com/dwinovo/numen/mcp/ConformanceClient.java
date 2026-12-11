@@ -46,7 +46,7 @@ public final class ConformanceClient {
             }
         }, System::currentTimeMillis);
         HttpClient browser = HttpClient.newBuilder().followRedirects(HttpClient.Redirect.ALWAYS).build();
-        McpServerSpec spec = new McpServerSpec("conformance", "http", url, Map.of(), "", List.of(), Map.of(), "", "", true, 10, 30);
+        McpServerSpec spec = new McpServerSpec("conformance", url, Map.of(), "", "", true, 10, 30);
         McpLink link = McpLink.open(spec, () -> null, oauth, "0.0.0", new McpLink.Hooks(
                 authUrl -> McpThreads.start("conformance-browser", () -> {
                     try {

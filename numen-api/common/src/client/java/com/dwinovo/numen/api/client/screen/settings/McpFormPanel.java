@@ -3,7 +3,6 @@ package com.dwinovo.numen.api.client.screen.settings;
 import com.dwinovo.numen.api.client.ui.IDrawSurface;
 import com.dwinovo.numen.api.client.ui.NumenStyle;
 import com.dwinovo.numen.api.client.ui.NumenTheme;
-import com.dwinovo.numen.api.client.ui.widget.Button;
 import com.dwinovo.numen.api.client.ui.widget.Label;
 import com.dwinovo.numen.api.client.ui.widget.TextField;
 import com.dwinovo.numen.api.client.ui.widget.UiRoot;
@@ -13,10 +12,8 @@ import net.minecraft.network.chat.Component;
 import java.util.function.Consumer;
 
 /**
- * MCP 服务器的编辑表单——NumenUI 版的瓤:名称 + 类型自标注按钮
- * (http ↔ stdio,切换即换 URL/命令与请求头/环境变量两行的标签与占位符,
- * 已输入的值全保)+ 目标 + 附加项。名称/目标留空是内联校验错误;
- * spec 组装(命令切分/键值对解析)留在宿主。
+ * MCP 服务器的编辑表单——NumenUI 版的瓤:名称 + 地址 + 请求头 + 密钥用的服务名。名称/地址留空是内联校验错误;
+ * spec 组装(请求头解析)留在宿主。
  */
 import com.dwinovo.numen.api.data.ModLanguageData;
 
@@ -24,10 +21,10 @@ public final class McpFormPanel {
 
     /** 表单草稿。 */
     public static final class Draft {
-        public boolean stdio;
         public String name = "";
-        public String target = "";
-        public String extra = "";
+        public String url = "";
+        /** 请求头,一行写完:{@code "Name: Value; Name2: Value2"}。 */
+        public String headers = "";
         /** 这台服务器用钥匙串里哪个服务的 key(作为 Bearer 带上);空 = 不带。 */
         public String service = "";
     }
@@ -37,8 +34,7 @@ public final class McpFormPanel {
     private final Runnable onCancel;
 
     private Draft draft = new Draft();
-    private TextField nameField, targetField;
-    private int formX, formY, formW, formH;
+    private TextField nameField, urlField;
 
     public McpFormPanel(Consumer<Draft> onSave, Runnable onCancel) {
         this.onSave = onSave;
@@ -57,10 +53,6 @@ public final class McpFormPanel {
     }
 
     public void build(int x, int y, int w, int h) {
-        this.formX = x;
-        this.formY = y;
-        this.formW = w;
-        this.formH = h;
         ui.clear();
 
         int ry = y;
@@ -70,27 +62,19 @@ public final class McpFormPanel {
         nameField.setBounds(x, ry, w, NumenStyle.CONTROL_H);
         ry += NumenStyle.ROW_PITCH;
 
-        // 类型行:自标注按钮循环 http ↔ stdio(草稿字段全保,行标签/占位符随切换)。
-        Button typeBtn = ui.add(new Button(
-                t(draft.stdio ? "numen.mcp.type_stdio" : "numen.mcp.type_http"),
-                Button.Style.NORMAL, this::onTypeToggle));
-        typeBtn.setBounds(x, ry, w, NumenStyle.CONTROL_H);
-        ry += NumenStyle.CONTROL_H + 5;   // 钮的底边下面留一道缝,下一行的标签才不压在钮上
-
-        ry = label(x, ry, draft.stdio ? "numen.mcp.form_command" : "numen.mcp.form_url");
-        targetField = ui.add(new TextField(draft.target, v -> draft.target = v)
-                .placeholder(draft.stdio ? "cmd /c npx -y <server>" : "https://example.com/mcp"));
-        targetField.setBounds(x, ry, w, NumenStyle.CONTROL_H);
+        ry = label(x, ry, "numen.mcp.form_url");
+        urlField = ui.add(new TextField(draft.url, v -> draft.url = v).placeholder("https://example.com/mcp"));
+        urlField.setBounds(x, ry, w, NumenStyle.CONTROL_H);
         ry += NumenStyle.ROW_PITCH;
 
-        // 第四行:HTTP → 请求头 "Name: Value";stdio → 环境变量 "KEY=value"(';' 分隔)。
-        ry = label(x, ry, draft.stdio ? "numen.mcp.form_env" : "numen.mcp.form_header");
-        TextField extraField = ui.add(new TextField(draft.extra, v -> draft.extra = v)
-                .placeholder(draft.stdio ? "KEY=value; KEY2=value2" : "Authorization: Bearer <token>"));
-        extraField.setBounds(x, ry, w, NumenStyle.CONTROL_H);
+        // 请求头 "Name: Value"(';' 分隔)
+        ry = label(x, ry, "numen.mcp.form_header");
+        TextField headersField = ui.add(new TextField(draft.headers, v -> draft.headers = v)
+                .placeholder("Authorization: Bearer <token>"));
+        headersField.setBounds(x, ry, w, NumenStyle.CONTROL_H);
         ry += NumenStyle.ROW_PITCH;
 
-        // 第五行:要带 key 的服务器写它用钥匙串里哪个服务的 key(key 本身在 设置 → 模型配置 的钥匙串里存,不写在这里)
+        // 要带 key 的服务器写它用钥匙串里哪个服务的 key(key 本身在 设置 → 模型配置 的钥匙串里存,不写在这里)
         ry = label(x, ry, "numen.mcp.form_service");
         TextField serviceField = ui.add(new TextField(draft.service, v -> draft.service = v)
                 .placeholder("kfc"));
@@ -131,19 +115,14 @@ public final class McpFormPanel {
         return l;
     }
 
-    private void onTypeToggle() {
-        draft.stdio = !draft.stdio;
-        build(formX, formY, formW, formH);   // 行标签/占位符随类型换,草稿值全保
-    }
-
     private void save() {
         boolean ok = true;
         if (draft.name == null || draft.name.isBlank()) {
             nameField.setError(t(ModLanguageData.Keys.GUI_INLINE_REQUIRED));   // 校验错误内联在错误发生处
             ok = false;
         }
-        if (draft.target == null || draft.target.isBlank()) {
-            targetField.setError(t(ModLanguageData.Keys.GUI_INLINE_REQUIRED));
+        if (draft.url == null || draft.url.isBlank()) {
+            urlField.setError(t(ModLanguageData.Keys.GUI_INLINE_REQUIRED));
             ok = false;
         }
         if (ok) onSave.accept(draft);

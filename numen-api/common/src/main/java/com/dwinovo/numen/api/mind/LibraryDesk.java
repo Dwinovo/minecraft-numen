@@ -520,7 +520,7 @@ public final class LibraryDesk {
     // ---- 接进来的 MCP 服务器 ----
 
     /**
-     * 接进来的 MCP 服务器的行:内容库共有的几项,加连接状态与配置的全貌(地址、命令行、请求头、授权网址)。{@code connect} 是条目的
+     * 接进来的 MCP 服务器的行:内容库共有的几项,加连接状态与配置的全貌(地址、请求头、授权网址)。{@code connect} 是条目的
      * "连不连"(写在条目里),和 {@code enabled}(主人自己的开关,只管他的同伴看不看得到这台的工具)是两回事。
      */
     private void mcpRows(JsonArray out) {
@@ -535,7 +535,6 @@ public final class LibraryDesk {
             McpConnections manager = sources.mcp() == null ? null : sources.mcp().connections();
             McpConnections.ServerHandle handle = manager == null ? null : manager.handle(entry.id().toString());
             McpConnections.Status status = handle == null ? McpConnections.Status.DISABLED : handle.status();
-            row.addProperty("type", spec.type());
             row.addProperty("connect", spec.enabled());
             row.addProperty("status", status.name());
             row.addProperty("connected", status == McpConnections.Status.CONNECTED);
