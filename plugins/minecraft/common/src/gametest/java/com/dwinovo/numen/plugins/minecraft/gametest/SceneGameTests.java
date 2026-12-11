@@ -1,5 +1,6 @@
 package com.dwinovo.numen.plugins.minecraft.gametest;
 
+import net.minecraft.world.entity.EntitySpawnReason;
 import com.dwinovo.numen.api.entity.CompanionFactory;
 import com.dwinovo.numen.api.gametest.Bodies;
 import com.dwinovo.numen.api.entity.Look;
@@ -95,7 +96,7 @@ public class SceneGameTests {
     }
 
     private static Cow cow(GameTestHelper helper, BlockPos rel) {
-        Cow cow = EntityType.COW.create(helper.getLevel());
+        Cow cow = EntityType.COW.create(helper.getLevel(), EntitySpawnReason.STRUCTURE);
         BlockPos at = helper.absolutePos(rel);
         cow.moveTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0.0F, 0.0F);
         cow.setNoAi(true);
@@ -105,7 +106,7 @@ public class SceneGameTests {
 
     /** 盒子在世界高度里夹过之后的竖直边长。 */
     private static int heightOf(ServerLevel level, int centerY, int range) {
-        return Math.min(level.getMaxBuildHeight() - 1, centerY + range) - Math.max(level.getMinBuildHeight(), centerY - range) + 1;
+        return Math.min(level.getMaxY(), centerY + range) - Math.max(level.getMinY(), centerY - range) + 1;
     }
 
     // ---- 场景的内容 ----
@@ -153,7 +154,7 @@ public class SceneGameTests {
                     helper.assertTrue(scene.sizeX() == 13 && scene.sizeZ() == 13 && scene.sizeY() == height,
                             "wrong box size " + scene.sizeX() + "x" + scene.sizeY() + "x" + scene.sizeZ() + ", wanted 13x" + height + "x13");
                     helper.assertTrue(scene.min().getX() == at.getX() - 6 && scene.min().getZ() == at.getZ() - 6
-                                    && scene.min().getY() == Math.max(level.getMinBuildHeight(), at.getY() - 6),
+                                    && scene.min().getY() == Math.max(level.getMinY(), at.getY() - 6),
                             "wrong box corner " + scene.min() + " around " + at);
                     helper.assertTrue(scene.blockAt(stone).is(Blocks.STONE), "the stone is " + scene.blockAt(stone));
                     helper.assertTrue(scene.blockAt(planks).is(Blocks.OAK_PLANKS), "the planks are " + scene.blockAt(planks));
@@ -256,7 +257,7 @@ public class SceneGameTests {
         UUID first = UUID.fromString("abcdef01-0000-0000-0000-000000000001");
         UUID second = UUID.fromString("abcdef02-0000-0000-0000-000000000002");
         for (UUID uuid : new UUID[] {first, second}) {
-            Cow twin = EntityType.COW.create(level);
+            Cow twin = EntityType.COW.create(level, EntitySpawnReason.STRUCTURE);
             twin.setUUID(uuid);
             twin.setNoAi(true);
             BlockPos at = helper.absolutePos(new BlockPos(3, 2, 3));

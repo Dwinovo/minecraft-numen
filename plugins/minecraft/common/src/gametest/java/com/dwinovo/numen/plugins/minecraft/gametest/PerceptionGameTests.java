@@ -159,7 +159,7 @@ public class PerceptionGameTests {
      */
     @GameTest(template = "floor16", timeoutTicks = 200, batch = "numen_perception")
     public static void scan_entity_reads_a_villagers_profession_and_level(GameTestHelper helper) {
-        var villager = EntityType.VILLAGER.create(helper.getLevel());
+        var villager = EntityType.VILLAGER.create(helper.getLevel(), EntitySpawnReason.STRUCTURE);
         BlockPos at = helper.absolutePos(new BlockPos(8, 2, 3));
         villager.moveTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0.0f, 0.0f);
         villager.setNoAi(true);
@@ -269,7 +269,7 @@ public class PerceptionGameTests {
     /** 盯着一只猪等它"坐下"(它没有这回事),最多 1 秒:十刻时还在盯,时间到了照样交回它此刻的样子,不算失败。 */
     @GameTest(template = "floor16", timeoutTicks = 200, batch = "numen_perception")
     public static void time_watch_returns_the_entity_as_it_is_when_the_time_is_up(GameTestHelper helper) {
-        Pig pig = EntityType.PIG.create(helper.getLevel());
+        Pig pig = EntityType.PIG.create(helper.getLevel(), EntitySpawnReason.STRUCTURE);
         BlockPos at = helper.absolutePos(new BlockPos(8, 2, 3));
         pig.moveTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0.0f, 0.0f);
         pig.setNoAi(true);

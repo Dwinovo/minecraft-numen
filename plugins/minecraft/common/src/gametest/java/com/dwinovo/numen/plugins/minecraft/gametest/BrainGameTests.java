@@ -24,6 +24,7 @@ import net.minecraft.world.Difficulty;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
+import java.util.Set;
 import java.util.List;
 import java.util.UUID;
 import java.util.function.Consumer;
@@ -420,7 +421,7 @@ public class BrainGameTests {
                 }
             }
         }
-        her.teleportTo(helper.getLevel(), feet.getX() + 0.5, feet.getY(), feet.getZ() + 0.5, 0f, 0f);
+        her.teleportTo(helper.getLevel(), feet.getX() + 0.5, feet.getY(), feet.getZ() + 0.5, Set.of(), 0f, 0f, true);
         BlockPos goal = feet.offset(12, 0, 0);
 
         var nav = com.dwinovo.numen.plugins.minecraft.nav.CompanionPorts.navigator(her,

@@ -1,5 +1,6 @@
 package com.dwinovo.numen.plugins.minecraft.gametest;
 
+import net.minecraft.world.entity.EntitySpawnReason;
 import com.dwinovo.numen.api.entity.CompanionFactory;
 import com.dwinovo.numen.api.entity.NumenPlayer;
 import java.util.concurrent.atomic.AtomicReference;
@@ -173,7 +174,7 @@ public class StationGameTests {
      */
     @GameTest(template = "floor16", timeoutTicks = 300, batch = "numen_station")
     public static void trade_buy_makes_the_trade_exactly_as_many_times_as_asked(GameTestHelper helper) {
-        var villager = net.minecraft.world.entity.EntityType.VILLAGER.create(helper.getLevel());
+        var villager = net.minecraft.world.entity.EntityType.VILLAGER.create(helper.getLevel(), EntitySpawnReason.STRUCTURE);
         BlockPos at = helper.absolutePos(new BlockPos(8, 2, 8));
         villager.moveTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0.0f, 0.0f);
         villager.setNoAi(true);
@@ -398,8 +399,8 @@ public class StationGameTests {
         BlockPos grindstone = place(helper, new BlockPos(5, 2, 4), Blocks.GRINDSTONE);
         NumenPlayer companion = spawnAt(helper, "gametest_grinder", new BlockPos(3, 2, 4), false);
         ItemStack sword = new ItemStack(Items.DIAMOND_SWORD);
-        sword.enchant(helper.getLevel().registryAccess().registryOrThrow(Registries.ENCHANTMENT)
-                .getHolderOrThrow(net.minecraft.world.item.enchantment.Enchantments.SHARPNESS), 3);
+        sword.enchant(helper.getLevel().registryAccess().lookupOrThrow(Registries.ENCHANTMENT)
+                .getOrThrow(net.minecraft.world.item.enchantment.Enchantments.SHARPNESS), 3);
         companion.getInventory().add(sword);
         for (int i = 0; i < 2; i++) {
             ItemStack worn = new ItemStack(Items.IRON_PICKAXE);

@@ -148,7 +148,7 @@ class VanillaItemDescribersTest {
     void aPotionWithOnlyAddedEffectsListsThem() {
         ItemStack brewed = new ItemStack(Items.POTION);
         brewed.set(DataComponents.POTION_CONTENTS, new PotionContents(Optional.empty(), Optional.empty(),
-                List.of(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, 200))));
+                List.of(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, 200)), Optional.empty()));
         assertEquals(Map.of("effects", List.of("minecraft:speed")), VanillaDescribers.potion(null, brewed));
     }
 

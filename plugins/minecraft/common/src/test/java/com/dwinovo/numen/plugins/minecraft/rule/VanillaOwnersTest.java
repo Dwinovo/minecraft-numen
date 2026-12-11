@@ -1,5 +1,7 @@
 package com.dwinovo.numen.plugins.minecraft.rule;
 
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.server.level.ServerLevel;
 import com.dwinovo.numen.plugins.minecraft.NumenApiFixture;
 import com.dwinovo.numen.api.permission.Owners;
 
@@ -38,6 +40,7 @@ class VanillaOwnersTest {
             super(EntityType.PIG, null);
         }
 
+        @Override public boolean hurtServer(ServerLevel level, DamageSource source, float amount) { return false; }
         @Override protected void defineSynchedData(SynchedEntityData.Builder builder) { }
         @Override protected void readAdditionalSaveData(CompoundTag tag) { }
         @Override protected void addAdditionalSaveData(CompoundTag tag) { }

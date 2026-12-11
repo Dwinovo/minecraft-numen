@@ -168,7 +168,7 @@ public class CombatGameTests {
     public static void attack_in_place_opens_no_trip(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         NumenPlayer companion = armedCompanion(helper, new BlockPos(3, 2, 8));
-        Zombie zombie = EntityType.ZOMBIE.create(level);
+        Zombie zombie = EntityType.ZOMBIE.create(level, EntitySpawnReason.STRUCTURE);
         helper.assertTrue(zombie != null, "zombie did not spawn");
         BlockPos at = helper.absolutePos(new BlockPos(5, 2, 8));
         zombie.moveTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0.0f, 0.0f);

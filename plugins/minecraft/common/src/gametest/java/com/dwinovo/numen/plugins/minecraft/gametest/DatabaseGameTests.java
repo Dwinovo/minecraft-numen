@@ -126,7 +126,7 @@ public class DatabaseGameTests {
                     var storage = server.overworld().getDataStorage();
                     storage.set(name, saved);
                     saved.setDirty();
-                    storage.save();
+                    storage.saveAndJoin();
                 })
                 .thenWaitUntil(() -> {
                     helper.assertTrue(Files.isRegularFile(files.file(name)), "vanilla has not written " + files.file(name));
