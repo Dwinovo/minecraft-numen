@@ -44,9 +44,11 @@ public final class ClientServices {
      * @param actions 召唤与遣散
      * @param answers 征询的答复怎么发回服务端
      * @param names   一位玩家给人看的名字(这台电脑上的玩家自己、此刻在这个世界里的玩家);不知道是空串
+     * @param mcpChanged 接进来的 MCP 服务器的连接状态变了(在客户端主线程调):界面据此重读那张表
      */
     public record Game(BooleanSupplier onMain, Supplier<List<ExternalHands.Companion>> roster, LoopHands.Actions actions,
-                       ConsentVenues.Answers answers, java.util.function.Function<UUID, String> names) {}
+                       ConsentVenues.Answers answers, java.util.function.Function<UUID, String> names,
+                       Runnable mcpChanged) {}
 
     /**
      * @param player  这台电脑上的玩家
@@ -59,7 +61,7 @@ public final class ClientServices {
         this.player = player;
         this.machine = machine;
         this.main = main;
-        this.mcp = new ClientMcp(player, main, machine.library(McpClientConfig.KIND), machine.keychain(), () -> { });
+        this.mcp = new ClientMcp(player, main, machine.library(McpClientConfig.KIND), machine.keychain(), game.mcpChanged());
         this.mcp.reconcile();
         this.venues = new ConsentVenues(game.answers());
         this.brains = new ClientBrains(seat, main, companion -> brain(seat, companion));

@@ -15,7 +15,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 class LibraryTablesTest {
 
     private final List<LibraryRequestPayload> sent = new ArrayList<>();
-    private final LibraryTables library = new LibraryTables(sent::add);
+    private final LibraryTables library = new LibraryTables(sent::add, kind -> { });
 
     @Test
     void whatTheServerSaysIsTheTableAndTheLastRefusalIsTheProblem() {

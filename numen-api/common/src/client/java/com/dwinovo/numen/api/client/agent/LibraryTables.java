@@ -23,6 +23,8 @@ import java.util.function.Consumer;
 public final class LibraryTables {
 
     private final Consumer<LibraryRequestPayload> send;
+    /** 一种库的整表换成新的之后调,参数是库的种类;表已经是新的。 */
+    private final Consumer<String> tableChanged;
     private final Map<String, List<JsonElement>> tables = new HashMap<>();
     /** 删了、服务端还没回真表的行,按库分:先画成办成,真表一到以真表为准。 */
     private final Map<String, PendingChanges<JsonElement>> pending = new HashMap<>();
@@ -41,8 +43,9 @@ public final class LibraryTables {
         }
     }
 
-    public LibraryTables(Consumer<LibraryRequestPayload> send) {
+    public LibraryTables(Consumer<LibraryRequestPayload> send, Consumer<String> tableChanged) {
         this.send = send;
+        this.tableChanged = tableChanged;
     }
 
     /** 这种库最近一次读到的整表,盖着删了还没回真表的行;还没读过是空表。 */
@@ -133,6 +136,7 @@ public final class LibraryTables {
         } else {
             problems.put(p.kind(), p.problem());
         }
+        tableChanged.accept(p.kind());
         Consumer<Reply> asked = p.request() == 0 ? null : waiting.remove(p.request());
         if (asked != null) {
             asked.accept(new Reply(p.problem().isEmpty() ? null : p.problem(), created));

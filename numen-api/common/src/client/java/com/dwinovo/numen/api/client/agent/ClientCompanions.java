@@ -51,7 +51,7 @@ public final class ClientCompanions {
     private static final Set<UUID> WATCHED = new java.util.HashSet<>();
     /** 服务端收下了我们的报到(版本对得上):它推的东西我们读得懂。 */
     private static boolean served;
-    private static final LibraryTables LIBRARY = new LibraryTables(ClientCompanions::route);
+    private static final LibraryTables LIBRARY = new LibraryTables(ClientCompanions::route, ClientCompanions::tableChanged);
 
     private ClientCompanions() {}
 
@@ -145,6 +145,13 @@ public final class ClientCompanions {
             result.later().thenAccept(answer -> net.minecraft.client.Minecraft.getInstance().execute(
                     () -> LIBRARY.onPayload(new LibraryPayload(request.kind(), answer.entries(),
                             answer.problem() == null ? "" : answer.problem(), request.request()))));
+        }
+    }
+
+    /** 一种库的整表换了:接进来的 MCP 服务器的表一换,看有没有刚让它接上的那台要去开授权网址。 */
+    private static void tableChanged(String kind) {
+        if (LibraryDesk.MCP_CLIENT.equals(kind)) {
+            McpAuthPrompt.onServers();
         }
     }
 
