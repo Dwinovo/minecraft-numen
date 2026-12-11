@@ -2,6 +2,7 @@ package com.dwinovo.numen.plugins.minecraft.pathing.api;
 
 import java.util.List;
 
+import com.dwinovo.numen.api.entity.BodyEnchantments;
 import com.dwinovo.numen.api.entity.DigTime;
 import com.dwinovo.numen.plugins.minecraft.pathing.plan.BodySnapshot;
 import com.dwinovo.numen.plugins.minecraft.pathing.plan.Breath;
@@ -11,7 +12,6 @@ import com.dwinovo.numen.plugins.minecraft.pathing.world.Kinematics;
 
 import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponents;
-import net.minecraft.core.registries.Registries;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffectInstance;
@@ -24,15 +24,15 @@ import net.minecraft.world.item.ElytraItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.Fireworks;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.item.enchantment.EnchantmentHelper;
 import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.level.block.PowderSnowBlock;
 
 /**
  * 从一具真实的身体上抄下规划要的身体快照,原版口径只此一处:尺寸取原版的姿势尺寸,迈步、起跳、重力、交互距离、
- * 摔落、水下移动、挖掘速度取同名属性,细雪托不托得住照原版看脚上的皮靴,冰霜行者看靴子的附魔,游戏模式、血量、饱食度、
- * 主背包照抄;氧气、水下呼吸附魔(属性 {@code oxygen_bonus})、水下呼吸类效果还剩几刻、头上是不是海龟壳照抄,原版永远不扣氧
+ * 摔落取同名属性,潜行、水下移动、挖掘速度里本代由附魔直接起作用的几项按 {@link BodyEnchantments} 换成属性的值,细雪托不托得住
+ * 照原版看脚上的皮靴,冰霜行者看靴子的附魔,游戏模式、血量、饱食度、主背包照抄;氧气、水下呼吸附魔、水下呼吸类效果还剩几刻、
+ * 头上是不是海龟壳照抄,原版永远不扣氧
  * 的(能在水下呼吸、无敌)记成效果无穷。
  *
  * <p>只在世界所在的线程上调用;抄出来的快照可以交给搜索线程。
@@ -48,7 +48,7 @@ public final class Snapshots {
         return new BodySnapshot(stats, body.gameMode.getGameModeForPlayer(), body.getHealth(),
                 body.getAttributeValue(Attributes.SAFE_FALL_DISTANCE),
                 body.getAttributeValue(Attributes.FALL_DAMAGE_MULTIPLIER), body.getFoodData().getFoodLevel(),
-                body.getAttributeValue(Attributes.WATER_MOVEMENT_EFFICIENCY), inventory, mining, breath(body), mobility(body));
+                BodyEnchantments.waterMovementEfficiency(body), inventory, mining, breath(body), mobility(body));
     }
 
     /**
@@ -59,7 +59,7 @@ public final class Snapshots {
     public static Breath breath(ServerPlayer body) {
         double shield = body.canBreatheUnderwater() || body.getAbilities().invulnerable ? Double.POSITIVE_INFINITY
                 : Math.max(remaining(body, MobEffects.WATER_BREATHING), remaining(body, MobEffects.CONDUIT_POWER));
-        return new Breath(body.getAirSupply(), body.getMaxAirSupply(), body.getAttributeValue(Attributes.OXYGEN_BONUS),
+        return new Breath(body.getAirSupply(), body.getMaxAirSupply(), BodyEnchantments.oxygenBonus(body),
                 shield, body.getItemBySlot(EquipmentSlot.HEAD).is(Items.TURTLE_HELMET));
     }
 
@@ -112,7 +112,7 @@ public final class Snapshots {
 
     /** 在水里游一格要几刻:规划给水里一步定价用的同一个数({@link Kinematics#wadeTicksPerBlock})。 */
     public static double swimTicksPerBlock(ServerPlayer body) {
-        return Kinematics.wadeTicksPerBlock(stats(body), body.getAttributeValue(Attributes.WATER_MOVEMENT_EFFICIENCY));
+        return Kinematics.wadeTicksPerBlock(stats(body), BodyEnchantments.waterMovementEfficiency(body));
     }
 
     /** 这个效果还剩几刻;没有为 0,不限时为无穷。 */
@@ -139,8 +139,6 @@ public final class Snapshots {
 
     /** 脚上的靴子带冰霜行者。 */
     private static boolean frostWalker(ServerPlayer body) {
-        Holder<Enchantment> frost = body.level().registryAccess().registryOrThrow(Registries.ENCHANTMENT)
-                .getHolderOrThrow(Enchantments.FROST_WALKER);
-        return EnchantmentHelper.getItemEnchantmentLevel(frost, body.getItemBySlot(EquipmentSlot.FEET)) > 0;
+        return EnchantmentHelper.getItemEnchantmentLevel(Enchantments.FROST_WALKER, body.getItemBySlot(EquipmentSlot.FEET)) > 0;
     }
 }

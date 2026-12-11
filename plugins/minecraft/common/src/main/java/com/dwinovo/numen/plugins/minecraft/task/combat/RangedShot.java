@@ -123,7 +123,7 @@ final class RangedShot implements RangedWeapon.Shot {
                 tickReadyToFire(aim, target);
             } else if (!player.isUsingItem()) {
                 state = State.SETTLING;
-            } else if (player.getTicksUsingItem() >= CrossbowItem.getChargeDuration(weapon, player)) {
+            } else if (player.getTicksUsingItem() >= CrossbowItem.getChargeDuration(weapon)) {
                 player.releaseUsingItem();
                 state = State.READY_TO_FIRE;
                 settle = 0;

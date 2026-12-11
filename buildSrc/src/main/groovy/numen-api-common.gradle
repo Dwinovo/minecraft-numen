@@ -182,6 +182,7 @@ tasks.register('apiJar', Jar) {
     include 'com/dwinovo/numen/api/entity/Stacks*.class'        // 背包里"哪一叠":把物品 id 落到具体一叠的唯一一处(换手、放、丢、穿都问它),
     include 'com/dwinovo/numen/api/entity/StackLabel*.class'    // 以及模型眼里区分同名几叠的那一句描述——清单、回执同一个写法
     include 'com/dwinovo/numen/api/entity/DigTime*.class'       // 原版的挖掘时间,
+    include 'com/dwinovo/numen/api/entity/BodyEnchantments*.class' // 本代由附魔直接起作用、1.21 起才是属性的几项身体数值,
     include 'com/dwinovo/numen/api/entity/Reach*.class'         // 够得着、
     include 'com/dwinovo/numen/api/entity/Sight*.class'         // 看得见、
     include 'com/dwinovo/numen/api/entity/Faces*.class'         // 点一格的哪一面、

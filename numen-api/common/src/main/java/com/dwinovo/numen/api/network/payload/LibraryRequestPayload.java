@@ -21,7 +21,7 @@ public record LibraryRequestPayload(String kind, String op, String json, long re
     }
 
     public static final Type<LibraryRequestPayload> TYPE = new Type<>(
-            ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "library_request"));
+            new ResourceLocation(Constants.MOD_ID, "library_request"));
 
     public static final StreamCodec<ByteBuf, LibraryRequestPayload> STREAM_CODEC =
             StreamCodec.composite(

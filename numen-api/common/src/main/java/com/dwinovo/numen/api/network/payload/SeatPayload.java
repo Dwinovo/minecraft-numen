@@ -25,9 +25,9 @@ import java.io.IOException;
 public record SeatPayload(Type<SeatPayload> type, String json) implements CustomPacketPayload, Wire.Fragmentable {
 
     public static final Type<SeatPayload> TO_SERVER = new Type<>(
-            ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "seat_to_server"));
+            new ResourceLocation(Constants.MOD_ID, "seat_to_server"));
     public static final Type<SeatPayload> TO_CLIENT = new Type<>(
-            ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "seat_to_client"));
+            new ResourceLocation(Constants.MOD_ID, "seat_to_client"));
 
     public static final StreamCodec<ByteBuf, SeatPayload> TO_SERVER_CODEC = codec(TO_SERVER, Wire.TO_SERVER);
     public static final StreamCodec<ByteBuf, SeatPayload> TO_CLIENT_CODEC = codec(TO_CLIENT, Wire.TO_CLIENT);

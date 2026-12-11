@@ -68,9 +68,7 @@ public class InventoryGameTests {
         ServerLevel level = helper.getLevel();
         NumenPlayer companion = spawnAt(helper, "gametest_courier", new BlockPos(4, 2, 4), false);
         ItemStack pick = new ItemStack(Items.DIAMOND_PICKAXE);
-        var efficiency = level.registryAccess()
-                .registryOrThrow(net.minecraft.core.registries.Registries.ENCHANTMENT)
-                .getHolderOrThrow(net.minecraft.world.item.enchantment.Enchantments.EFFICIENCY);
+        var efficiency = net.minecraft.world.item.enchantment.Enchantments.EFFICIENCY;
         pick.enchant(efficiency, 3);
         companion.getInventory().add(pick);
         // 这条测的是丢出去的是不是原物;丢东西要不要问主人另有用例,这里让主人选"全放行"
@@ -420,9 +418,7 @@ public class InventoryGameTests {
         ServerLevel level = helper.getLevel();
         NumenPlayer companion = spawnAt(helper, "gametest_cursed", new BlockPos(4, 2, 4), false);
         ItemStack helmet = new ItemStack(Items.IRON_HELMET);
-        helmet.enchant(level.registryAccess()
-                .registryOrThrow(net.minecraft.core.registries.Registries.ENCHANTMENT)
-                .getHolderOrThrow(net.minecraft.world.item.enchantment.Enchantments.BINDING_CURSE), 1);
+        helmet.enchant(net.minecraft.world.item.enchantment.Enchantments.BINDING_CURSE, 1);
         companion.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, helmet);
         ToolRun unequip = lua(companion, "minecraft.gear.remove({slot = \"head\"})");
 

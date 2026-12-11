@@ -4,7 +4,6 @@ import com.dwinovo.numen.api.entity.Companions;
 import com.dwinovo.numen.api.entity.FakeConnection;
 import com.dwinovo.numen.api.entity.NumenPlayer;
 import net.minecraft.network.Connection;
-import net.minecraft.network.DisconnectionDetails;
 import net.minecraft.network.PacketSendListener;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.server.MinecraftServer;
@@ -84,12 +83,12 @@ public abstract class MixinServerCommonPacketListener {
     @Final
     protected MinecraftServer server;
 
-    @Inject(method = "disconnect(Lnet/minecraft/network/DisconnectionDetails;)V", at = @At("HEAD"))
-    private void numen$bodyRemovedFromOutside(DisconnectionDetails details, CallbackInfo ci) {
+    @Inject(method = "disconnect(Lnet/minecraft/network/chat/Component;)V", at = @At("HEAD"))
+    private void numen$bodyRemovedFromOutside(Component reason, CallbackInfo ci) {
         if (this.connection instanceof FakeConnection && !this.server.isStopped()
                 && (Object) this instanceof ServerGamePacketListenerImpl game
                 && game.getPlayer() instanceof NumenPlayer companion) {
-            Companions.removedFromOutside(companion, details.reason());
+            Companions.removedFromOutside(companion, reason);
             this.server.getPlayerList().remove(companion);
         }
     }

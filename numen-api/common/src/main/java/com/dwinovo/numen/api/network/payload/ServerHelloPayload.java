@@ -18,7 +18,7 @@ import net.minecraft.resources.ResourceLocation;
 public record ServerHelloPayload(int protocol) implements CustomPacketPayload {
 
     public static final Type<ServerHelloPayload> TYPE = new Type<>(
-            ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "server_hello"));
+            new ResourceLocation(Constants.MOD_ID, "server_hello"));
 
     public static final StreamCodec<ByteBuf, ServerHelloPayload> STREAM_CODEC =
             StreamCodec.composite(ByteBufCodecs.VAR_INT, ServerHelloPayload::protocol, ServerHelloPayload::new);

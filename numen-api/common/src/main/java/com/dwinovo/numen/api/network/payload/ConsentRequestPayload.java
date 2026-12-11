@@ -64,7 +64,7 @@ public record ConsentRequestPayload(UUID companion, long id, List<ConsentRequest
     public static final int MAX_OUTLINED_ENTITIES = 32;
 
     public static final Type<ConsentRequestPayload> TYPE = new Type<>(
-            ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "consent_request"));
+            new ResourceLocation(Constants.MOD_ID, "consent_request"));
 
     public static final StreamCodec<RegistryFriendlyByteBuf, ConsentRequestPayload> STREAM_CODEC =
             StreamCodec.of(ConsentRequestPayload::write, ConsentRequestPayload::read);

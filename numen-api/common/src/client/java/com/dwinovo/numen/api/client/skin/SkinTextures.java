@@ -41,7 +41,7 @@ public final class SkinTextures {
         ResourceLocation rl = null;
         try (ByteArrayInputStream in = new ByteArrayInputStream(png)) {
             NativeImage img = NativeImage.read(in);
-            rl = ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID,
+            rl = new ResourceLocation(Constants.MOD_ID,
                     "skin_preview/" + Integer.toHexString(key.toLowerCase(Locale.ROOT).hashCode()) + "_"
                             + Integer.toHexString(hash));
             Minecraft.getInstance().getTextureManager().register(rl, new DynamicTexture(img));

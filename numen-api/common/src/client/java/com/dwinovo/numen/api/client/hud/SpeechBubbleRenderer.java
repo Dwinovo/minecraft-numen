@@ -42,7 +42,7 @@ import java.util.UUID;
 public final class SpeechBubbleRenderer {
 
     private static final ResourceLocation WHITE =
-            ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "textures/gui/white.png");
+            new ResourceLocation(Constants.MOD_ID, "textures/gui/white.png");
 
     private static final float SCALE = 0.025f;
     private static final int MAX_WIDTH = 130;     // 文本换行宽(px)
@@ -125,7 +125,10 @@ public final class SpeechBubbleRenderer {
         // 锚点在名牌上方:小方尾的尖端落在这里,气泡向上生长
         poseStack.translate(0, body.getBbHeight() + 0.95, 0);
         poseStack.mulPose(mc.getEntityRenderDispatcher().cameraOrientation());
-        poseStack.scale(SCALE, -SCALE, SCALE);
+        // X 与 Y 同时取反:与本代名牌(renderNameTag 的 scale(-0.025, -0.025, 0.025))同一套
+        // 手性。只翻 Y 会让行列式为负——整个空间被镜像,所有面的绕序随之翻转而被背面剔除
+        // (自己的方块可以双面画糊过去,原版画的字形不能,结果就是"有框没字")。
+        poseStack.scale(-SCALE, -SCALE, SCALE);
         drawBubble(poseStack, buffers, mc.font, st, dtMs / 1000f);
         poseStack.popPose();
     }
@@ -133,7 +136,7 @@ public final class SpeechBubbleRenderer {
     /**
      * 局部坐标:+y 朝下(朝说话者),气泡主体在 y∈[-boxH,0],小方尾从
      * 底边中央伸到 (0,TAIL_H)。层次靠 z 拉开——名牌 billboard 空间里
-     * <b>+z 朝观察者</b>:影垫底(0)、填充抬高,文字最前。
+     * <b>+z 朝屏幕里</b>:影垫底(0),填充、文字逐层往负 z 压,越靠前越负。
      */
     private static void drawBubble(PoseStack poseStack, MultiBufferSource buffers,
                                    Font font, Shown st, float dt) {
@@ -194,12 +197,12 @@ public final class SpeechBubbleRenderer {
         // 底下一道一像素的影(Telegram 的 msgInShadow),方尾跟着往下错一像素
         quad(vc, m, x0, y1, x1, y1 + 1, 0.0f, shadow);
         diamond(vc, m, 0, y1, 4, TAIL_H, 0.0f, shadow);
-        quad(vc, m, x0, y0, x1, y1, 0.04f, fill);
-        diamond(vc, m, 0, y1 - 1, 4, TAIL_H, 0.04f, fill);
+        quad(vc, m, x0, y0, x1, y1, -0.04f, fill);
+        diamond(vc, m, 0, y1 - 1, 4, TAIL_H, -0.04f, fill);
 
         // 文字压最前(drawInBatch 没有 z 参,用矩阵抬)
         poseStack.pushPose();
-        poseStack.translate(0, 0, 0.06f);
+        poseStack.translate(0, 0, -0.06f);
         float ty = y0 + PAD_Y + 1;
         for (int i = 0; i < lines.size(); i++) {
             String line = lines.get(i);
@@ -232,19 +235,20 @@ public final class SpeechBubbleRenderer {
 
     private static void quad(VertexConsumer vc, Matrix4f m,
                              float x0, float y0, float x1, float y1, float z, int argb) {
-        vc.addVertex(m, x0, y0, z).setColor(argb).setUv(0f, 0f).setLight(FULL_BRIGHT);
-        vc.addVertex(m, x0, y1, z).setColor(argb).setUv(0f, 1f).setLight(FULL_BRIGHT);
-        vc.addVertex(m, x1, y1, z).setColor(argb).setUv(1f, 1f).setLight(FULL_BRIGHT);
-        vc.addVertex(m, x1, y0, z).setColor(argb).setUv(1f, 0f).setLight(FULL_BRIGHT);
+        // 这一代顶点是「链式设值 + endVertex 提交」,顺序必须跟顶点格式一致:pos → color → uv → light。
+        vc.vertex(m, x0, y0, z).color(argb).uv(0f, 0f).uv2(FULL_BRIGHT).endVertex();
+        vc.vertex(m, x0, y1, z).color(argb).uv(0f, 1f).uv2(FULL_BRIGHT).endVertex();
+        vc.vertex(m, x1, y1, z).color(argb).uv(1f, 1f).uv2(FULL_BRIGHT).endVertex();
+        vc.vertex(m, x1, y0, z).color(argb).uv(1f, 0f).uv2(FULL_BRIGHT).endVertex();
     }
 
     /** 以 (cx, top) 为上顶点的下指菱形(方尾)。 */
     private static void diamond(VertexConsumer vc, Matrix4f m,
                                 float cx, float top, float halfW, float h, float z, int argb) {
-        vc.addVertex(m, cx - halfW, top, z).setColor(argb).setUv(0f, 0f).setLight(FULL_BRIGHT);
-        vc.addVertex(m, cx, top + h, z).setColor(argb).setUv(0f, 1f).setLight(FULL_BRIGHT);
-        vc.addVertex(m, cx + halfW, top, z).setColor(argb).setUv(1f, 1f).setLight(FULL_BRIGHT);
-        vc.addVertex(m, cx, top - 1, z).setColor(argb).setUv(1f, 0f).setLight(FULL_BRIGHT);
+        vc.vertex(m, cx - halfW, top, z).color(argb).uv(0f, 0f).uv2(FULL_BRIGHT).endVertex();
+        vc.vertex(m, cx, top + h, z).color(argb).uv(0f, 1f).uv2(FULL_BRIGHT).endVertex();
+        vc.vertex(m, cx + halfW, top, z).color(argb).uv(1f, 1f).uv2(FULL_BRIGHT).endVertex();
+        vc.vertex(m, cx, top - 1, z).color(argb).uv(1f, 0f).uv2(FULL_BRIGHT).endVertex();
     }
 
     /** 逐像素贪心换行(CJK 友好),超行数截断并补省略号。 */

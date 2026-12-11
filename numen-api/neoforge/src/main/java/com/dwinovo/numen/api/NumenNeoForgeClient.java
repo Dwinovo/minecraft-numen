@@ -66,7 +66,7 @@ public class NumenNeoForgeClient {
     static void registerGuiLayers(net.neoforged.neoforge.client.event.RegisterGuiLayersEvent event) {
         // HUD:画哪几样、谁压着谁在 NumenHud 里排
         event.registerAboveAll(
-                ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "hud"),
+                new ResourceLocation(Constants.MOD_ID, "hud"),
                 (g, delta) -> com.dwinovo.numen.api.client.hud.NumenHud.render(g));
     }
 

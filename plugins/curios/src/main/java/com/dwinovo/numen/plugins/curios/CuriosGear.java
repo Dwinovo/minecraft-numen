@@ -45,7 +45,7 @@ final class CuriosGear implements GearSource {
         List<GearSlot> out = new ArrayList<>();
         for (ICurioStacksHandler h : handlers) {
             for (int i = 0; i < h.getSlots(); i++) {
-                out.add(new CurioGearSlot(body, inv, h, i));
+                out.add(new CurioGearSlot(body, h, i));
             }
         }
         return out;

@@ -23,7 +23,7 @@ public record LibraryPayload(String kind, String entries, String problem, long r
     }
 
     public static final Type<LibraryPayload> TYPE = new Type<>(
-            ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "library"));
+            new ResourceLocation(Constants.MOD_ID, "library"));
 
     public static final StreamCodec<ByteBuf, LibraryPayload> STREAM_CODEC =
             StreamCodec.composite(

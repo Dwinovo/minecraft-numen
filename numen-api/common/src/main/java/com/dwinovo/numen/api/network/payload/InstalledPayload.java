@@ -14,7 +14,7 @@ import net.minecraft.resources.ResourceLocation;
 public record InstalledPayload() implements CustomPacketPayload {
 
     public static final Type<InstalledPayload> TYPE = new Type<>(
-            ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "installed"));
+            new ResourceLocation(Constants.MOD_ID, "installed"));
 
     public static final StreamCodec<ByteBuf, InstalledPayload> STREAM_CODEC =
             StreamCodec.unit(new InstalledPayload());

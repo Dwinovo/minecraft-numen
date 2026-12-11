@@ -6,13 +6,6 @@ plugins {
 // 要读 Numen API 的开发期 gametest 源码集,它得先配置好
 evaluationDependsOn(':numen-api:fabric')
 
-repositories {
-    exclusiveContent {
-        forRepository { maven { name = 'BlameJared'; url = 'https://maven.blamejared.com/' } }
-        filter { includeGroup 'mezz.jei' }
-    }
-}
-
 dependencies {
     minecraft "com.mojang:minecraft:${minecraft_version}"
     // Obfuscated MC (1.21.1) → loom remaps to Mojang names to match the common source set.
@@ -26,13 +19,9 @@ dependencies {
 
     // 内嵌的联动模组。compileOnly:只有 Builtin 那道闸要看见它的 install 入口,
     // 类与资源由下面的 jar 块平铺进发行 jar,不作为独立依赖出现在 POM 里。
-    // 只有 YSM 与 Litematica:车万女仆等没有 Fabric 版。
-    compileOnly project(':plugins:ysm')
+    // 只有 Litematica:车万女仆等没有 Fabric 版,YSM 没有本 MC 版本的构建,JEI 本代的接口缺联动要用的那一件。
     // Loom 项目的默认变体是重映射成 intermediary 的 jar;要的是 Mojang 名的那份,与本模块同命名
     compileOnly project(path: ':plugins:litematica', configuration: 'namedElements')
-    // JEI 联动只写原版与 JEI 的公共 API,Mojang 名,同一份类原样可用;它要加载器答的流体数量,Fabric 的答案对着 JEI 的 Fabric API 编译(只编译期;它是用更新的 Loom 构建的,不能走 modCompileOnly 的重映射,只读它的一个接口,按普通 jar 引用)
-    compileOnly project(':plugins:jei')
-    compileOnly "mezz.jei:jei-${minecraft_version}-fabric-api:${jei_version}"
     localRuntime project(':plugins:minecraft:pathing')
 }
 
@@ -45,7 +34,7 @@ dependencies {
  * numen_gametest 里。用例、夹具与小模组的输出以普通类路径进开发运行(localRuntime),编译时对着 Numen 本体的类,运行时解析到
  * 本模块 main 的那一份。
  */
-// 结构模板:原版只在 IDE 里才从磁盘目录加载,Fabric 的 GameTest API 改从数据包的 data/<命名空间>/gametest/structure/ 加载。
+// 结构模板:原版只在 IDE 里才从磁盘目录加载,Fabric 的 GameTest API 改从数据包的 data/<命名空间>/gametest/structures/ 加载(本代是复数)。
 // 把各模块的模板按它的套件名(也是它的结构命名空间)放到那里,当作小模组 numen_gametest 的资源(下面的 loom.mods 把它们并进同一个模组)
 sourceSets {
     gametestData {}
@@ -56,7 +45,7 @@ def syncFabricStructures = tasks.register('syncFabricGameTestStructures', Sync) 
     rootProject.ext.numenGameTestModules.each { path ->
         from(project(path).file('src/gametest/structures')) {
             include '*.snbt'
-            into "data/${rootProject.ext.numenSuites[path].gametest}/gametest/structure"
+            into "data/${rootProject.ext.numenSuites[path].gametest}/gametest/structures"
         }
     }
 }
@@ -66,7 +55,7 @@ tasks.named('processGametestDataResources') { dependsOn syncFabricStructures }
 dependencies {
     // Fabric 的 GameTest API(fabric-api 的合集 jar 里没有它)
     modLocalRuntime fabricApi.module('fabric-gametest-api-v1', fabric_version)
-    localRuntime rootProject.project(':numen-api:fabric').sourceSets.gametest.output
+    localRuntime project(':numen-api:fabric').sourceSets.gametest.output
     localRuntime sourceSets.gametestData.output
     localRuntime rootProject.project(':numen-api:common').sourceSets.testFixtures.output
     localRuntime rootProject.project(':plugins:minecraft:common').sourceSets.testFixtures.output
@@ -152,7 +141,7 @@ tasks.matching { it.name == 'runGameTestServer' }.configureEach {
     dependsOn ':plugins:minecraft:common:syncGameTestStructures', ':numen-api:common:testFixturesClasses', ':plugins:minecraft:common:testFixturesClasses', ':numen-api:fabric:gametestClasses', 'gametestDataClasses'
     rootProject.ext.numenGameTestModules.each { dependsOn "${it}:gametestClasses" }
     // 测试服的配置目录每次开服从空的开始(世界目录由 TerrainWorld 清):上一次跑批(包括失败的一次)改过的开关、签过的皮肤缓存、
-    // 发过的令牌、存下的档案不带进这一次。
+    // 发过的令牌、存下的档案不带进这一次
     doFirst {
         delete project.file('runs/gametestserver/config')
     }
@@ -163,14 +152,12 @@ tasks.matching { it.name == 'runGameTestServer' }.configureEach {
 // 联动对着原版的 Mojang 名编译,与本模块的 named 命名空间是同一套,所以能一起重映射。
 // 目标模组不在时它一个类都不会被加载,见 com.dwinovo.numen.plugins.minecraft.plugins.Builtin。
 tasks.named('jar', Jar) {
-    from({ project(':plugins:ysm').sourceSets.main.output })
     from({ project(':plugins:litematica').sourceSets.main.output })
-    from({ project(':plugins:jei').sourceSets.main.output })
 }
 
 // 跟车发的联动,它的防漂移测试(技能与命令说明按命令树读一遍)随本模块的 check 一起跑:构建发行 jar 就查过它带上的文字
 tasks.named('check') {
-    dependsOn(':plugins:ysm:test', ':plugins:litematica:test', ':plugins:jei:test')
+    dependsOn(':plugins:litematica:test')
 }
 
 // Implement mcgradleconventions loader attribute

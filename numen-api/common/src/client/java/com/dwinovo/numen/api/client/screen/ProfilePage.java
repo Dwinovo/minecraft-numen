@@ -79,12 +79,12 @@ final class ProfilePage {
     private static final EquipmentSlot[] ARMOR = {
             EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET};
 
-    private static final ResourceLocation HEART_BG = ResourceLocation.withDefaultNamespace("hud/heart/container");
-    private static final ResourceLocation HEART_FULL = ResourceLocation.withDefaultNamespace("hud/heart/full");
-    private static final ResourceLocation HEART_HALF = ResourceLocation.withDefaultNamespace("hud/heart/half");
-    private static final ResourceLocation FOOD_BG = ResourceLocation.withDefaultNamespace("hud/food_empty");
-    private static final ResourceLocation FOOD_FULL = ResourceLocation.withDefaultNamespace("hud/food_full");
-    private static final ResourceLocation FOOD_HALF = ResourceLocation.withDefaultNamespace("hud/food_half");
+    private static final ResourceLocation HEART_BG = new ResourceLocation("hud/heart/container");
+    private static final ResourceLocation HEART_FULL = new ResourceLocation("hud/heart/full");
+    private static final ResourceLocation HEART_HALF = new ResourceLocation("hud/heart/half");
+    private static final ResourceLocation FOOD_BG = new ResourceLocation("hud/food_empty");
+    private static final ResourceLocation FOOD_FULL = new ResourceLocation("hud/food_full");
+    private static final ResourceLocation FOOD_HALF = new ResourceLocation("hud/food_half");
 
     private final Font font;
     /** 滚到哪了(像素,按趋近走)、要滚到哪、整页多高、看得见多高。 */

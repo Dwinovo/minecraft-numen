@@ -10,7 +10,6 @@ import net.minecraft.core.Holder;
 import net.minecraft.core.MappedRegistry;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.Bootstrap;
@@ -20,6 +19,7 @@ import net.minecraft.server.packs.resources.MultiPackResourceManager;
 import net.minecraft.server.packs.resources.ResourceManager;
 import net.minecraft.tags.TagKey;
 import net.minecraft.tags.TagLoader;
+import net.minecraft.tags.TagManager;
 import net.minecraft.world.entity.EntityDimensions;
 
 import com.dwinovo.numen.api.Questions;
@@ -85,7 +85,7 @@ public final class Vanilla {
     private static <T> void bindTags(Registry<T> registry, ResourceManager data) {
         TagLoader<Holder<T>> loader = new TagLoader<>(
                 id -> registry.getHolder(ResourceKey.create(registry.key(), id)),
-                Registries.tagsDirPath(registry.key()));
+                TagManager.getTagDir(registry.key()));
         Map<ResourceLocation, Collection<Holder<T>>> loaded = loader.loadAndBuild(data);
         if (loaded.isEmpty()) {
             throw new IllegalStateException("no tags were read from the vanilla data pack for " + registry.key());

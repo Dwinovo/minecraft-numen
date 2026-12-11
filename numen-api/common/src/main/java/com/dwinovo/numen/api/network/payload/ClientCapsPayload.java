@@ -22,7 +22,7 @@ import java.util.Set;
 public record ClientCapsPayload(List<String> provided) implements CustomPacketPayload {
 
     public static final Type<ClientCapsPayload> TYPE = new Type<>(
-            ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "client_caps"));
+            new ResourceLocation(Constants.MOD_ID, "client_caps"));
 
     public static final StreamCodec<ByteBuf, ClientCapsPayload> STREAM_CODEC =
             StreamCodec.composite(ByteBufCodecs.STRING_UTF8.apply(ByteBufCodecs.list()), ClientCapsPayload::provided,

@@ -14,7 +14,6 @@ import com.dwinovo.numen.api.entity.Physics;
 import com.mojang.authlib.GameProfile;
 import io.netty.channel.embedded.EmbeddedChannel;
 import net.minecraft.network.Connection;
-import net.minecraft.network.DisconnectionDetails;
 import net.minecraft.network.PacketSendListener;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.protocol.game.GameProtocols;
@@ -68,7 +67,7 @@ final class TestBody extends ServerPlayer implements Body {
         ServerGamePacketListenerImpl listener = new ServerGamePacketListenerImpl(server, body.wire, body, CommonListenerCookie.createInitial(profile, false));
         // 连接认得这个监听器(原版放玩家进来时也这么设):断开时才会通知它,挂在连接上的东西才跟着收场
         body.wire.setupInboundProtocol(
-                GameProtocols.SERVERBOUND_TEMPLATE.bind(RegistryFriendlyByteBuf.decorator(server.registryAccess())), listener);
+                GameProtocols.SERVERBOUND.bind(RegistryFriendlyByteBuf.decorator(server.registryAccess())), listener);
         body.moveTo(x, y, z, 0, 0);
         server.getPlayerList().broadcastAll(
                 new ClientboundPlayerInfoUpdatePacket(EnumSet.of(ClientboundPlayerInfoUpdatePacket.Action.ADD_PLAYER), List.of(body)));
@@ -176,14 +175,11 @@ final class TestBody extends ServerPlayer implements Body {
         public void disconnect(Component message) {}
 
         @Override
-        public void disconnect(DisconnectionDetails details) {}
-
-        @Override
         public void handleDisconnection() {}
 
         /** 真的断开一次:平时的断开都是空操作(没有对端可通知),离开世界时才走原版的断开与收场。 */
         void hangUp() {
-            super.disconnect(new DisconnectionDetails(Component.empty()));
+            super.disconnect(Component.empty());
             super.handleDisconnection();
         }
 

@@ -13,7 +13,7 @@ import net.minecraft.resources.ResourceLocation;
 public record HelloAckPayload() implements CustomPacketPayload {
 
     public static final Type<HelloAckPayload> TYPE = new Type<>(
-            ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "hello_ack"));
+            new ResourceLocation(Constants.MOD_ID, "hello_ack"));
 
     public static final StreamCodec<ByteBuf, HelloAckPayload> STREAM_CODEC =
             StreamCodec.unit(new HelloAckPayload());

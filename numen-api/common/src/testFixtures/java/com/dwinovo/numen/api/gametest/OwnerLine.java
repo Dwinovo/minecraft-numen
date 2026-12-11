@@ -8,7 +8,6 @@ import java.util.Queue;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.function.Consumer;
 import net.minecraft.network.Connection;
-import net.minecraft.network.DisconnectionDetails;
 import net.minecraft.network.PacketSendListener;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.Packet;
@@ -94,11 +93,6 @@ public final class OwnerLine extends Connection {
     @Override
     public void disconnect(Component message) {
         disconnects.add(message);
-    }
-
-    @Override
-    public void disconnect(DisconnectionDetails details) {
-        disconnects.add(details.reason());
     }
 
     @Override

@@ -230,16 +230,17 @@ public final class NumenPlayer extends ServerPlayer {
     private static final int BROKEN_KEPT = 16;
 
     /**
-     * 原版装备耐久耗尽、碎掉的那一刻(挖掘、打击、盾挡、鞘翅……都经 {@code ItemStack.hurtAndBreak} 到这里)。记下来,
-     * 干活的人事后用 {@link BodyDelta} 说给她听;这里只记流水,不替谁下结论。
+     * 原版装备耐久耗尽、碎掉的那一刻(挖掘、打击、盾挡、鞘翅……都经 {@code ItemStack.hurtAndBreak} 到这里)。本代没有
+     * {@code onEquippedItemBroken},碎裂时调的是 {@code broadcastBreakEvent(slot)},且在 {@code shrink} 之前——那一格里
+     * 此刻放的就是碎掉的那件。记下来,干活的人事后用 {@link BodyDelta} 说给她听;这里只记流水,不替谁下结论。
      */
     @Override
-    public void onEquippedItemBroken(Item item, EquipmentSlot slot) {
-        super.onEquippedItemBroken(item, slot);
+    public void broadcastBreakEvent(EquipmentSlot slot) {
+        super.broadcastBreakEvent(slot);
         if (brokenGear.size() == BROKEN_KEPT) {
             brokenGear.remove(0);
         }
-        brokenGear.add(new BrokenGear(item, slot));
+        brokenGear.add(new BrokenGear(getItemBySlot(slot).getItem(), slot));
         brokenGearTotal++;
     }
 

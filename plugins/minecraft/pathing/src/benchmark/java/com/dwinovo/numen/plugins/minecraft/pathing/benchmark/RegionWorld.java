@@ -102,7 +102,7 @@ final class RegionWorld implements WorldSnapshot.Sections {
         }
         RegionWorld world = new RegionWorld(name, props);
         Path file = saveDir.resolve("region").resolve("r." + world.regionX + "." + world.regionZ + ".mca");
-        ResourceKey<Level> dimension = ResourceKey.create(Registries.DIMENSION, ResourceLocation.parse(world.dimension));
+        ResourceKey<Level> dimension = ResourceKey.create(Registries.DIMENSION, new ResourceLocation(world.dimension));
         try (RegionFile region = new RegionFile(new RegionStorageInfo("benchmark", dimension, "chunk"), file, file.getParent(), false)) {
             // 区域文件一次只给一个线程读;解方块段是大头,按区块并行
             List<CompoundTag> tags = new java.util.ArrayList<>(REGION * REGION);
@@ -156,7 +156,7 @@ final class RegionWorld implements WorldSnapshot.Sections {
         for (int i = 0; props.containsKey("sentinel." + i); i++) {
             String[] f = props.getProperty("sentinel." + i).split(",");
             BlockPos pos = new BlockPos(Integer.parseInt(f[0]), Integer.parseInt(f[1]), Integer.parseInt(f[2]));
-            Block block = BuiltInRegistries.BLOCK.get(ResourceLocation.parse(f[3]));
+            Block block = BuiltInRegistries.BLOCK.get(new ResourceLocation(f[3]));
             if (!view.getBlockState(pos).is(block)) {
                 throw new IllegalStateException("读到的不是固定存档 " + name + ":" + pos.toShortString() + " 应是 " + f[3] + ",却是 " + view.getBlockState(pos));
             }

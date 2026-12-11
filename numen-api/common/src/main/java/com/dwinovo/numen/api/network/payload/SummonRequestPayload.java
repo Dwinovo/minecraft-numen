@@ -23,7 +23,7 @@ public record SummonRequestPayload(String name, SummonSetup setup) implements Cu
     public static final int MAX_NAME = 16;
 
     public static final Type<SummonRequestPayload> TYPE = new Type<>(
-            ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "summon_request"));
+            new ResourceLocation(Constants.MOD_ID, "summon_request"));
 
     public static final StreamCodec<ByteBuf, SummonRequestPayload> STREAM_CODEC =
             StreamCodec.composite(

@@ -2,7 +2,6 @@ package com.dwinovo.numen.plugins.minecraft.combat;
 
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
@@ -40,16 +39,16 @@ public final class WeaponDamage {
      * @return 该武器打该目标的相对强弱;弓弩这类攻击力为零的返回 0,它们不走近战这条路
      */
     public static double against(Player attacker, Entity target, ItemStack weapon) {
-        if (weapon.isEmpty() || !(attacker.level() instanceof ServerLevel level)) {
+        if (weapon.isEmpty() || !(attacker.level() instanceof ServerLevel)) {
             return 0.0;
         }
         double base = flatAttackDamage(weapon);
         if (base <= 0.0) {
             return 0.0;   // 不是近战武器:方块、食物、以及伤害在箭上的弓弩
         }
-        DamageSource source = level.damageSources().playerAttack(attacker);
-        double enchanted = EnchantmentHelper.modifyDamage(level, weapon, target, source, (float) base);
-        return enchanted + weapon.getItem().getAttackDamageBonus(target, (float) enchanted, source);
+        // 本代的附魔加伤只看目标的种类(锋利、亡灵杀手、节肢杀手),物品自己的加成只看攻击者
+        double enchanted = base + EnchantmentHelper.getDamageBonus(weapon, target.getType());
+        return enchanted + weapon.getItem().getAttackDamageBonus(attacker, (float) enchanted);
     }
 
     /**

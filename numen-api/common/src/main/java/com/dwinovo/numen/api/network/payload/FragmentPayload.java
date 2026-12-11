@@ -25,9 +25,9 @@ public record FragmentPayload(Type<FragmentPayload> type, int id, int index, int
                               Optional<ResourceLocation> inner, byte[] chunk) implements CustomPacketPayload {
 
     public static final Type<FragmentPayload> TO_SERVER = new Type<>(
-            ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "fragment_to_server"));
+            new ResourceLocation(Constants.MOD_ID, "fragment_to_server"));
     public static final Type<FragmentPayload> TO_CLIENT = new Type<>(
-            ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "fragment_to_client"));
+            new ResourceLocation(Constants.MOD_ID, "fragment_to_client"));
 
     public static final StreamCodec<ByteBuf, FragmentPayload> TO_SERVER_CODEC =
             codec(TO_SERVER, Wire.TO_SERVER_PACKET);

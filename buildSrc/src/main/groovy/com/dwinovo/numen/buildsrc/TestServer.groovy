@@ -41,6 +41,11 @@ abstract class TestServer implements BuildService<BuildServiceParameters.None>, 
         return false
     }
 
+    /** 等进程自己退出(服务端跑完该跑的、自己关服)。到点没退是 false,调用方决定怎么收场。 */
+    boolean awaitExit(long timeoutMillis) {
+        return process.waitFor(timeoutMillis, TimeUnit.MILLISECONDS)
+    }
+
     File logFile() {
         return log
     }

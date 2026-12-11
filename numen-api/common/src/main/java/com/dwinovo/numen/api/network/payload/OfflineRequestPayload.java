@@ -21,7 +21,7 @@ import java.util.UUID;
 public record OfflineRequestPayload(UUID uuid) implements CustomPacketPayload {
 
     public static final Type<OfflineRequestPayload> TYPE = new Type<>(
-            ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "offline_request"));
+            new ResourceLocation(Constants.MOD_ID, "offline_request"));
 
     public static final StreamCodec<ByteBuf, OfflineRequestPayload> STREAM_CODEC =
             StreamCodec.composite(UUIDUtil.STREAM_CODEC, OfflineRequestPayload::uuid, OfflineRequestPayload::new);
