@@ -31,6 +31,7 @@ import com.dwinovo.numen.api.mind.Slot;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.PlayerFaceRenderer;
+import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.resources.DefaultPlayerSkin;
 import net.minecraft.client.resources.PlayerSkin;
 import net.minecraft.client.resources.language.I18n;
@@ -278,8 +279,6 @@ public final class SetupPage {
      * 头、身体、两臂、两腿各从 64×64 的皮肤上取,外层(帽子、衣服、袖子、裤腿)盖在里层上。纤细的手臂 3 宽,经典的 4 宽。
      */
     private void drawBody(GuiGraphics g, ResourceLocation tex, boolean slim) {
-        g.flush();
-        com.mojang.blaze3d.systems.RenderSystem.enableBlend();
         int arm = slim ? 3 : 4;
         // {屏幕上的位置与大小(皮肤像素), 贴图里的位置}:先里层、后外层
         int[][] parts = {
@@ -290,9 +289,8 @@ public final class SetupPage {
                 {4 - arm, 8, arm, 12, 44, 36}, {12, 8, arm, 12, 52, 52},
                 {4, 20, 4, 12, 4, 36}, {8, 20, 4, 12, 4, 52}};
         for (int[] q : parts) {
-            g.blit(tex, q[0], q[1], q[2], q[3], q[4], q[5], q[2], q[3], 64, 64);
+            g.blit(RenderType::guiTextured, tex, q[0], q[1], q[4], q[5], q[2], q[3], q[2], q[3], 64, 64);
         }
-        com.mojang.blaze3d.systems.RenderSystem.disableBlend();
     }
 
     /**
@@ -323,7 +321,7 @@ public final class SetupPage {
                 ResourceLocation face = editing != null ? KnownSkins.of(editing).texture()
                         : def ? DefaultPlayerSkin.getDefaultTexture()
                         : SkinTextures.faceOf(choice.where() + ":" + choice.name(), choice.png());
-                if (face != null) PlayerFaceRenderer.draw(g, face, cx, cy, CHIP);
+                if (face != null) PlayerFaceRenderer.draw(g, face, cx, cy, CHIP, true, false, -1);
             }
             final SkinChoices.Choice c = choice;
             final boolean isPlus = plus;
