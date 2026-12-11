@@ -1,17 +1,20 @@
 package com.dwinovo.numen.plugins.minecraft.gametest;
 
+import com.dwinovo.numen.api.gametest.Checks;
+import net.minecraft.world.entity.EntitySpawnReason;
 import com.dwinovo.numen.api.entity.CompanionFactory;
 import com.dwinovo.numen.api.entity.NumenPlayer;
 import java.util.concurrent.atomic.AtomicReference;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.gametest.framework.BeforeBatch;
-import net.minecraft.gametest.framework.GameTest;
+import com.dwinovo.numen.api.gametest.BeforeBatch;
+import com.dwinovo.numen.api.gametest.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.Difficulty;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.entity.npc.VillagerProfession;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
 
@@ -45,16 +48,16 @@ public class StationGameTests {
                 + ".. \"/\" .. tostring(r.details.enchantments ~= nil)");
 
         succeedWhen(helper, () -> {
-            helper.assertTrue(run.done(), "the program has not finished");
-            helper.assertTrue(run.ranToTheEnd() && run.receipt().contains("3/true/30/minecraft:diamond_sword/true"),
+            Checks.assertTrue(helper, run.done(), "the program has not finished");
+            Checks.assertTrue(helper, run.ranToTheEnd() && run.receipt().contains("3/true/30/minecraft:diamond_sword/true"),
                     "options and apply did not hand back the three options and the enchanted sword: " + run.receipt());
-            var sword = companion.getInventory().items.stream().filter(it -> it.is(Items.DIAMOND_SWORD)).findFirst();
-            helper.assertTrue(sword.isPresent() && sword.get().isEnchanted(), "she carries no enchanted sword");
-            helper.assertTrue(companion.getInventory().countItem(Items.LAPIS_LAZULI) == 2
+            var sword = companion.getInventory().getNonEquipmentItems().stream().filter(it -> it.is(Items.DIAMOND_SWORD)).findFirst();
+            Checks.assertTrue(helper, sword.isPresent() && sword.get().isEnchanted(), "she carries no enchanted sword");
+            Checks.assertTrue(helper, companion.getInventory().countItem(Items.LAPIS_LAZULI) == 2
                             && companion.experienceLevel == 29,
                     "she has " + companion.getInventory().countItem(Items.LAPIS_LAZULI) + " lapis and "
                             + companion.experienceLevel + " levels, not 2 and 29");
-            helper.assertTrue(companion.containerMenu == companion.inventoryMenu, "the enchanting table was left open");
+            Checks.assertTrue(helper, companion.containerMenu == companion.inventoryMenu, "the enchanting table was left open");
             CompanionFactory.despawn(helper.getLevel().getServer(), companion);
         });
     }
@@ -69,16 +72,16 @@ public class StationGameTests {
         ToolRun apply = lua(companion, "minecraft.enchant.apply(" + xyz(table) + ", \"diamond_sword\", 1)");
 
         succeedWhen(helper, () -> {
-            helper.assertTrue(apply.done(), "the call has not finished");
-            helper.assertTrue(!apply.succeeded() && apply.outcome().contains("experience levels")
+            Checks.assertTrue(helper, apply.done(), "the call has not finished");
+            Checks.assertTrue(helper, !apply.succeeded() && apply.outcome().contains("experience levels")
                             && apply.outcome().contains("you have 0 levels")
                             && apply.outcome().contains("gave back 1 diamond_sword, 1 lapis_lazuli"),
                     "the refusal does not say what it asks and what came back: " + apply.outcome());
-            var sword = companion.getInventory().items.stream().filter(it -> it.is(Items.DIAMOND_SWORD)).findFirst();
-            helper.assertTrue(sword.isPresent() && !sword.get().isEnchanted()
+            var sword = companion.getInventory().getNonEquipmentItems().stream().filter(it -> it.is(Items.DIAMOND_SWORD)).findFirst();
+            Checks.assertTrue(helper, sword.isPresent() && !sword.get().isEnchanted()
                             && companion.getInventory().countItem(Items.LAPIS_LAZULI) == 3,
                     "the sword and the three lapis are not back in her inventory as they were");
-            helper.assertTrue(companion.containerMenu == companion.inventoryMenu, "the enchanting table was left open");
+            Checks.assertTrue(helper, companion.containerMenu == companion.inventoryMenu, "the enchanting table was left open");
             CompanionFactory.despawn(helper.getLevel().getServer(), companion);
         });
     }
@@ -102,19 +105,19 @@ public class StationGameTests {
                 + "return n.item.item .. \"/\" .. n.levels .. \"/\" .. c.item.item .. \"/\" .. c.levels");
 
         succeedWhen(helper, () -> {
-            helper.assertTrue(run.done(), "the program has not finished");
-            helper.assertTrue(run.ranToTheEnd()
+            Checks.assertTrue(helper, run.done(), "the program has not finished");
+            Checks.assertTrue(helper, run.ranToTheEnd()
                             && run.receipt().contains("minecraft:iron_sword/1/minecraft:iron_pickaxe/1"),
                     "rename and combine did not hand back the two items at one level each: " + run.receipt());
-            var sword = companion.getInventory().items.stream().filter(it -> it.is(Items.IRON_SWORD)).findFirst();
-            helper.assertTrue(sword.isPresent() && sword.get().getHoverName().getString().equals("Excalibur"),
+            var sword = companion.getInventory().getNonEquipmentItems().stream().filter(it -> it.is(Items.IRON_SWORD)).findFirst();
+            Checks.assertTrue(helper, sword.isPresent() && sword.get().getHoverName().getString().equals("Excalibur"),
                     "no sword named Excalibur in her inventory");
-            var pick = companion.getInventory().items.stream().filter(it -> it.is(Items.IRON_PICKAXE)).findFirst();
-            helper.assertTrue(pick.isPresent() && pick.get().getDamageValue() < 100
+            var pick = companion.getInventory().getNonEquipmentItems().stream().filter(it -> it.is(Items.IRON_PICKAXE)).findFirst();
+            Checks.assertTrue(helper, pick.isPresent() && pick.get().getDamageValue() < 100
                             && companion.getInventory().countItem(Items.IRON_INGOT) == 0,
                     "the pickaxe was not repaired with the ingot");
-            helper.assertTrue(companion.experienceLevel == 3, "her level is " + companion.experienceLevel + ", not 3");
-            helper.assertTrue(companion.containerMenu == companion.inventoryMenu, "the anvil was left open");
+            Checks.assertTrue(helper, companion.experienceLevel == 3, "her level is " + companion.experienceLevel + ", not 3");
+            Checks.assertTrue(helper, companion.containerMenu == companion.inventoryMenu, "the anvil was left open");
             CompanionFactory.despawn(helper.getLevel().getServer(), companion);
         });
     }
@@ -128,14 +131,14 @@ public class StationGameTests {
         ToolRun cut = lua(companion, "return minecraft.stonecutter.cut(" + xyz(cutter) + ", \"stone\", \"stone_bricks\")");
 
         succeedWhen(helper, () -> {
-            helper.assertTrue(cut.done(), "the program has not finished");
-            helper.assertTrue(cut.ranToTheEnd() && Long.valueOf(4).equals(cut.value()),
+            Checks.assertTrue(helper, cut.done(), "the program has not finished");
+            Checks.assertTrue(helper, cut.ranToTheEnd() && Long.valueOf(4).equals(cut.value()),
                     "cut did not hand back 4: " + cut.receipt());
-            helper.assertTrue(companion.getInventory().countItem(Items.STONE_BRICKS) == 4
+            Checks.assertTrue(helper, companion.getInventory().countItem(Items.STONE_BRICKS) == 4
                             && companion.getInventory().countItem(Items.STONE) == 0,
                     "she carries " + companion.getInventory().countItem(Items.STONE_BRICKS) + " stone bricks and "
                             + companion.getInventory().countItem(Items.STONE) + " stone");
-            helper.assertTrue(companion.containerMenu == companion.inventoryMenu, "the stonecutter was left open");
+            Checks.assertTrue(helper, companion.containerMenu == companion.inventoryMenu, "the stonecutter was left open");
             CompanionFactory.despawn(helper.getLevel().getServer(), companion);
         });
     }
@@ -152,17 +155,17 @@ public class StationGameTests {
                 + "return layer.pattern .. \" \" .. layer.color");
 
         succeedWhen(helper, () -> {
-            helper.assertTrue(weave.done(), "the program has not finished");
-            helper.assertTrue(weave.ranToTheEnd() && weave.receipt().contains("minecraft:stripe_bottom red"),
+            Checks.assertTrue(helper, weave.done(), "the program has not finished");
+            Checks.assertTrue(helper, weave.ranToTheEnd() && weave.receipt().contains("minecraft:stripe_bottom red"),
                     "weave did not hand back the banner with its pattern: " + weave.receipt());
-            var banner = companion.getInventory().items.stream().filter(it -> it.is(Items.WHITE_BANNER)).findFirst();
+            var banner = companion.getInventory().getNonEquipmentItems().stream().filter(it -> it.is(Items.WHITE_BANNER)).findFirst();
             var layers = banner.map(it -> it.getOrDefault(DataComponents.BANNER_PATTERNS,
                     net.minecraft.world.level.block.entity.BannerPatternLayers.EMPTY).layers()).orElse(java.util.List.of());
-            helper.assertTrue(layers.size() == 1 && layers.get(0).pattern()
+            Checks.assertTrue(helper, layers.size() == 1 && layers.get(0).pattern()
                             .is(net.minecraft.world.level.block.entity.BannerPatterns.STRIPE_BOTTOM),
                     "she carries no banner with the bottom stripe woven on it");
-            helper.assertTrue(companion.getInventory().countItem(Items.RED_DYE) == 0, "the dye was not used");
-            helper.assertTrue(companion.containerMenu == companion.inventoryMenu, "the loom was left open");
+            Checks.assertTrue(helper, companion.getInventory().countItem(Items.RED_DYE) == 0, "the dye was not used");
+            Checks.assertTrue(helper, companion.containerMenu == companion.inventoryMenu, "the loom was left open");
             CompanionFactory.despawn(helper.getLevel().getServer(), companion);
         });
     }
@@ -173,12 +176,12 @@ public class StationGameTests {
      */
     @GameTest(template = "floor16", timeoutTicks = 300, batch = "numen_station")
     public static void trade_buy_makes_the_trade_exactly_as_many_times_as_asked(GameTestHelper helper) {
-        var villager = net.minecraft.world.entity.EntityType.VILLAGER.create(helper.getLevel());
+        var villager = net.minecraft.world.entity.EntityType.VILLAGER.create(helper.getLevel(), EntitySpawnReason.STRUCTURE);
         BlockPos at = helper.absolutePos(new BlockPos(8, 2, 8));
-        villager.moveTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0.0f, 0.0f);
+        villager.snapTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0.0f, 0.0f);
         villager.setNoAi(true);
         villager.setVillagerData(villager.getVillagerData()
-                .setProfession(net.minecraft.world.entity.npc.VillagerProfession.FARMER));
+                .withProfession(helper.getLevel().registryAccess(), VillagerProfession.FARMER));
         var offers = villager.getOffers();
         offers.clear();
         offers.add(new net.minecraft.world.item.trading.MerchantOffer(
@@ -186,7 +189,7 @@ public class StationGameTests {
         helper.getLevel().addFreshEntity(villager);
         NumenPlayer companion = spawnAt(helper, "gametest_buyer", new BlockPos(6, 2, 8), false);
         // 这条测的是交易本身;右键别人的村民要不要问主人另有用例,这里让主人选"全放行"
-        com.dwinovo.numen.api.permission.PermissionStore.of(companion.getServer(), companion.getOwnerUuid())
+        com.dwinovo.numen.api.permission.PermissionStore.of(companion.level().getServer(), companion.getOwnerUuid())
                 .preset(companion.getUUID(), com.dwinovo.numen.permission.Preset.BYPASS);
         companion.getInventory().add(new ItemStack(Items.EMERALD, 7));
         ToolRun run = lua(companion, "local v = " + ref(villager) + "\nlocal o = minecraft.trade.offers(v)\n"
@@ -195,15 +198,15 @@ public class StationGameTests {
                 + ".. o.offers[1].max .. \"/\" .. b.trades .. \"/\" .. b.got.count");
 
         succeedWhen(helper, () -> {
-            helper.assertTrue(run.done(), "the program has not finished");
-            helper.assertTrue(run.ranToTheEnd() && run.receipt().contains("1/minecraft:bread/2/5/2/12"),
+            Checks.assertTrue(helper, run.done(), "the program has not finished");
+            Checks.assertTrue(helper, run.ranToTheEnd() && run.receipt().contains("1/minecraft:bread/2/5/2/12"),
                     "offers and buy did not hand back the trade and the two purchases: " + run.receipt());
-            helper.assertTrue(companion.getInventory().countItem(Items.BREAD) == 12
+            Checks.assertTrue(helper, companion.getInventory().countItem(Items.BREAD) == 12
                             && companion.getInventory().countItem(Items.EMERALD) == 3 && offers.get(0).getUses() == 2,
                     "she holds " + companion.getInventory().countItem(Items.BREAD) + " bread and "
                             + companion.getInventory().countItem(Items.EMERALD) + " emeralds after "
                             + offers.get(0).getUses() + " uses");
-            helper.assertTrue(companion.containerMenu == companion.inventoryMenu, "the trade was left open");
+            Checks.assertTrue(helper, companion.containerMenu == companion.inventoryMenu, "the trade was left open");
             CompanionFactory.despawn(helper.getLevel().getServer(), companion);
         });
     }
@@ -223,19 +226,19 @@ public class StationGameTests {
 
         steps(helper)
                 // 金字塔有几层由信标自己每 80 刻数一次:等它数出来再叫她去定
-                .thenWaitUntil(() -> helper.assertTrue(beaconData(helper, beacon).getInt("Levels") == 1,
+                .thenWaitUntil(() -> Checks.assertTrue(helper, beaconData(helper, beacon).getIntOr("Levels", 0) == 1,
                         "the beacon has not counted its pyramid yet"))
                 .thenExecute(() -> set.set(lua(companion, "local b = minecraft.beacon.set(" + xyz(beacon)
                         + ", \"iron_ingot\", \"haste\")\nreturn b.primary .. \"/\" .. b.levels")))
                 .thenWaitUntil(() -> {
-                    helper.assertTrue(set.get().done(), "the program has not finished");
-                    helper.assertTrue(set.get().ranToTheEnd() && set.get().receipt().contains("haste/1"),
+                    Checks.assertTrue(helper, set.get().done(), "the program has not finished");
+                    Checks.assertTrue(helper, set.get().ranToTheEnd() && set.get().receipt().contains("haste/1"),
                             "set did not hand back haste on one level: " + set.get().receipt());
-                    helper.assertTrue("minecraft:haste".equals(beaconData(helper, beacon).getString("primary_effect")),
-                            "the beacon's primary effect is " + beaconData(helper, beacon).getString("primary_effect"));
-                    helper.assertTrue(companion.getInventory().countItem(Items.IRON_INGOT) == 1,
+                    Checks.assertTrue(helper, "minecraft:haste".equals(beaconData(helper, beacon).getStringOr("primary_effect", "")),
+                            "the beacon's primary effect is " + beaconData(helper, beacon).getStringOr("primary_effect", ""));
+                    Checks.assertTrue(helper, companion.getInventory().countItem(Items.IRON_INGOT) == 1,
                             "she carries " + companion.getInventory().countItem(Items.IRON_INGOT) + " ingots, not 1");
-                    helper.assertTrue(companion.containerMenu == companion.inventoryMenu, "the beacon was left open");
+                    Checks.assertTrue(helper, companion.containerMenu == companion.inventoryMenu, "the beacon was left open");
                 })
                 .thenExecute(() -> CompanionFactory.despawn(helper.getLevel().getServer(), companion))
                 .thenSucceed();
@@ -265,13 +268,13 @@ public class StationGameTests {
                 + ".. \"/\" .. t.title");
 
         succeedWhen(helper, () -> {
-            helper.assertTrue(run.done(), "the program has not finished");
-            helper.assertTrue(run.ranToTheEnd() && run.receipt().contains("3/1/two/3/3/Tale"),
+            Checks.assertTrue(helper, run.done(), "the program has not finished");
+            Checks.assertTrue(helper, run.ranToTheEnd() && run.receipt().contains("3/1/two/3/3/Tale"),
                     "read, page and take did not hand back the book and its pages: " + run.receipt());
-            helper.assertTrue(companion.getInventory().countItem(Items.WRITTEN_BOOK) == 1, "she did not take the book");
-            helper.assertTrue(!helper.getLevel().getBlockState(lectern)
+            Checks.assertTrue(helper, companion.getInventory().countItem(Items.WRITTEN_BOOK) == 1, "she did not take the book");
+            Checks.assertTrue(helper, !helper.getLevel().getBlockState(lectern)
                     .getValue(net.minecraft.world.level.block.LecternBlock.HAS_BOOK), "the lectern still has the book");
-            helper.assertTrue(companion.containerMenu == companion.inventoryMenu, "the lectern was left open");
+            Checks.assertTrue(helper, companion.containerMenu == companion.inventoryMenu, "the lectern was left open");
             CompanionFactory.despawn(helper.getLevel().getServer(), companion);
         });
     }
@@ -293,16 +296,16 @@ public class StationGameTests {
                 + "return tostring(off) .. \"/\" .. tostring(again) .. \"/\" .. n");
 
         succeedWhen(helper, () -> {
-            helper.assertTrue(run.done(), "the program has not finished");
-            helper.assertTrue(run.ranToTheEnd() && run.receipt().contains("true/false/2"),
+            Checks.assertTrue(helper, run.done(), "the program has not finished");
+            Checks.assertTrue(helper, run.ranToTheEnd() && run.receipt().contains("true/false/2"),
                     "toggle and put did not hand back true, false and 2: " + run.receipt());
             var box = (net.minecraft.world.level.block.entity.CrafterBlockEntity) helper.getLevel().getBlockEntity(crafter);
-            helper.assertTrue(box.isSlotDisabled(4), "slot 4 of the crafter is still on");
-            helper.assertTrue(box.getItem(0).is(Items.IRON_INGOT) && box.getItem(0).getCount() == 2
+            Checks.assertTrue(helper, box.isSlotDisabled(4), "slot 4 of the crafter is still on");
+            Checks.assertTrue(helper, box.getItem(0).is(Items.IRON_INGOT) && box.getItem(0).getCount() == 2
                             && companion.getInventory().countItem(Items.IRON_INGOT) == 3,
                     "slot 0 holds " + box.getItem(0) + ", she carries "
                             + companion.getInventory().countItem(Items.IRON_INGOT) + " ingots");
-            helper.assertTrue(companion.containerMenu == companion.inventoryMenu, "the crafter was left open");
+            Checks.assertTrue(helper, companion.containerMenu == companion.inventoryMenu, "the crafter was left open");
             CompanionFactory.despawn(helper.getLevel().getServer(), companion);
         });
     }
@@ -316,13 +319,13 @@ public class StationGameTests {
         ToolRun craft = lua(companion, "minecraft.inv.craft(\"minecraft:chest\", {at = " + xyz(table) + "})");
 
         succeedWhen(helper, () -> {
-            helper.assertTrue(craft.done(), "inv craft has not finished");
-            helper.assertTrue(craft.succeeded() && Long.valueOf(1).equals(craft.field("crafted")),
+            Checks.assertTrue(helper, craft.done(), "inv craft has not finished");
+            Checks.assertTrue(helper, craft.succeeded() && Long.valueOf(1).equals(craft.field("crafted")),
                     "inv craft at the table did not report one chest: " + craft.outcome());
-            helper.assertTrue(companion.getInventory().countItem(Items.CHEST) == 1
+            Checks.assertTrue(helper, companion.getInventory().countItem(Items.CHEST) == 1
                             && companion.getInventory().countItem(Items.OAK_PLANKS) == 0,
                     "the inventory does not hold the chest with the planks spent");
-            helper.assertTrue(companion.containerMenu == companion.inventoryMenu, "the crafting table was left open");
+            Checks.assertTrue(helper, companion.containerMenu == companion.inventoryMenu, "the crafting table was left open");
             CompanionFactory.despawn(helper.getLevel().getServer(), companion);
         });
     }
@@ -347,20 +350,20 @@ public class StationGameTests {
                 + "return b .. \"/\" .. i .. \"/\" .. f .. \"/\" .. #t .. \"/\" .. t[1].item .. \"/\" .. t[1].count");
 
         succeedWhen(helper, () -> {
-            helper.assertTrue(run.done(), "the program has not finished");
-            helper.assertTrue(run.ranToTheEnd() && run.receipt().contains("3/1/1/1/minecraft:potion/3"),
+            Checks.assertTrue(helper, run.done(), "the program has not finished");
+            Checks.assertTrue(helper, run.ranToTheEnd() && run.receipt().contains("3/1/1/1/minecraft:potion/3"),
                     "the four calls did not hand back 3, 1, 1 and the three bottles: " + run.receipt());
             var box = (net.minecraft.world.level.block.entity.BrewingStandBlockEntity) helper.getLevel().getBlockEntity(stand);
-            helper.assertTrue(box.getItem(0).isEmpty() && box.getItem(1).isEmpty() && box.getItem(2).isEmpty()
+            Checks.assertTrue(helper, box.getItem(0).isEmpty() && box.getItem(1).isEmpty() && box.getItem(2).isEmpty()
                             && box.getItem(3).is(Items.NETHER_WART),
                     "the stand holds " + box.getItem(0) + ", " + box.getItem(1) + ", " + box.getItem(2)
                             + " and " + box.getItem(3) + " as its ingredient");
-            helper.assertTrue(companion.getInventory().countItem(Items.POTION) == 3
+            Checks.assertTrue(helper, companion.getInventory().countItem(Items.POTION) == 3
                             && companion.getInventory().countItem(Items.BLAZE_POWDER) == 1
                             && companion.getInventory().countItem(Items.NETHER_WART) == 0,
                     "she carries " + companion.getInventory().countItem(Items.POTION) + " bottles and "
                             + companion.getInventory().countItem(Items.BLAZE_POWDER) + " blaze powder");
-            helper.assertTrue(companion.containerMenu == companion.inventoryMenu, "the brewing stand was left open");
+            Checks.assertTrue(helper, companion.containerMenu == companion.inventoryMenu, "the brewing stand was left open");
             CompanionFactory.despawn(helper.getLevel().getServer(), companion);
         });
     }
@@ -377,15 +380,15 @@ public class StationGameTests {
                 + ", \"netherite_upgrade_smithing_template\", \"diamond_sword\", \"netherite_ingot\").item");
 
         succeedWhen(helper, () -> {
-            helper.assertTrue(forge.done(), "the program has not finished");
-            helper.assertTrue(forge.ranToTheEnd() && forge.receipt().contains("minecraft:netherite_sword"),
+            Checks.assertTrue(helper, forge.done(), "the program has not finished");
+            Checks.assertTrue(helper, forge.ranToTheEnd() && forge.receipt().contains("minecraft:netherite_sword"),
                     "forge did not hand back a netherite sword: " + forge.receipt());
-            helper.assertTrue(companion.getInventory().countItem(Items.NETHERITE_SWORD) == 1
+            Checks.assertTrue(helper, companion.getInventory().countItem(Items.NETHERITE_SWORD) == 1
                             && companion.getInventory().countItem(Items.DIAMOND_SWORD) == 0
                             && companion.getInventory().countItem(Items.NETHERITE_INGOT) == 0
                             && companion.getInventory().countItem(Items.NETHERITE_UPGRADE_SMITHING_TEMPLATE) == 0,
                     "she does not carry the netherite sword with the three inputs spent");
-            helper.assertTrue(companion.containerMenu == companion.inventoryMenu, "the smithing table was left open");
+            Checks.assertTrue(helper, companion.containerMenu == companion.inventoryMenu, "the smithing table was left open");
             CompanionFactory.despawn(helper.getLevel().getServer(), companion);
         });
     }
@@ -398,8 +401,8 @@ public class StationGameTests {
         BlockPos grindstone = place(helper, new BlockPos(5, 2, 4), Blocks.GRINDSTONE);
         NumenPlayer companion = spawnAt(helper, "gametest_grinder", new BlockPos(3, 2, 4), false);
         ItemStack sword = new ItemStack(Items.DIAMOND_SWORD);
-        sword.enchant(helper.getLevel().registryAccess().registryOrThrow(Registries.ENCHANTMENT)
-                .getHolderOrThrow(net.minecraft.world.item.enchantment.Enchantments.SHARPNESS), 3);
+        sword.enchant(helper.getLevel().registryAccess().lookupOrThrow(Registries.ENCHANTMENT)
+                .getOrThrow(net.minecraft.world.item.enchantment.Enchantments.SHARPNESS), 3);
         companion.getInventory().add(sword);
         for (int i = 0; i < 2; i++) {
             ItemStack worn = new ItemStack(Items.IRON_PICKAXE);
@@ -412,15 +415,15 @@ public class StationGameTests {
                 + "return d.item .. \"/\" .. r.item .. \"/\" .. r.count");
 
         succeedWhen(helper, () -> {
-            helper.assertTrue(run.done(), "the program has not finished");
-            helper.assertTrue(run.ranToTheEnd() && run.receipt().contains("minecraft:diamond_sword/minecraft:iron_pickaxe/1"),
+            Checks.assertTrue(helper, run.done(), "the program has not finished");
+            Checks.assertTrue(helper, run.ranToTheEnd() && run.receipt().contains("minecraft:diamond_sword/minecraft:iron_pickaxe/1"),
                     "disenchant and repair did not hand back the sword and one pickaxe: " + run.receipt());
-            var plain = companion.getInventory().items.stream().filter(it -> it.is(Items.DIAMOND_SWORD)).findFirst();
-            helper.assertTrue(plain.isPresent() && !plain.get().isEnchanted(), "the sword is still enchanted");
-            var picks = companion.getInventory().items.stream().filter(it -> it.is(Items.IRON_PICKAXE)).toList();
-            helper.assertTrue(picks.size() == 1 && picks.get(0).getDamageValue() < 150,
+            var plain = companion.getInventory().getNonEquipmentItems().stream().filter(it -> it.is(Items.DIAMOND_SWORD)).findFirst();
+            Checks.assertTrue(helper, plain.isPresent() && !plain.get().isEnchanted(), "the sword is still enchanted");
+            var picks = companion.getInventory().getNonEquipmentItems().stream().filter(it -> it.is(Items.IRON_PICKAXE)).toList();
+            Checks.assertTrue(helper, picks.size() == 1 && picks.get(0).getDamageValue() < 150,
                     "the two pickaxes did not become one repaired pickaxe: " + picks);
-            helper.assertTrue(companion.containerMenu == companion.inventoryMenu, "the grindstone was left open");
+            Checks.assertTrue(helper, companion.containerMenu == companion.inventoryMenu, "the grindstone was left open");
             CompanionFactory.despawn(helper.getLevel().getServer(), companion);
         });
     }
@@ -437,14 +440,14 @@ public class StationGameTests {
                 + ", \"filled_map\")\nreturn m.item .. \"/\" .. m.count");
 
         succeedWhen(helper, () -> {
-            helper.assertTrue(extend.done(), "the program has not finished");
-            helper.assertTrue(extend.ranToTheEnd() && extend.receipt().contains("minecraft:filled_map/1"),
+            Checks.assertTrue(helper, extend.done(), "the program has not finished");
+            Checks.assertTrue(helper, extend.ranToTheEnd() && extend.receipt().contains("minecraft:filled_map/1"),
                     "extend did not hand back one map: " + extend.receipt());
-            var map = companion.getInventory().items.stream().filter(it -> it.is(Items.FILLED_MAP)).findFirst();
+            var map = companion.getInventory().getNonEquipmentItems().stream().filter(it -> it.is(Items.FILLED_MAP)).findFirst();
             var data = map.map(it -> net.minecraft.world.item.MapItem.getSavedData(it, helper.getLevel())).orElse(null);
-            helper.assertTrue(data != null && data.scale == 1, "her map is not at scale 1");
-            helper.assertTrue(companion.getInventory().countItem(Items.PAPER) == 0, "the paper was not used");
-            helper.assertTrue(companion.containerMenu == companion.inventoryMenu, "the cartography table was left open");
+            Checks.assertTrue(helper, data != null && data.scale == 1, "her map is not at scale 1");
+            Checks.assertTrue(helper, companion.getInventory().countItem(Items.PAPER) == 0, "the paper was not used");
+            Checks.assertTrue(helper, companion.containerMenu == companion.inventoryMenu, "the cartography table was left open");
             CompanionFactory.despawn(helper.getLevel().getServer(), companion);
         });
     }

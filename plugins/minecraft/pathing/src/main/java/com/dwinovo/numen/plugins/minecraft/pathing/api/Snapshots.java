@@ -20,7 +20,6 @@ import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.Pose;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.player.Abilities;
-import net.minecraft.world.item.ElytraItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.Fireworks;
 import net.minecraft.world.item.Items;
@@ -44,7 +43,7 @@ public final class Snapshots {
     public static BodySnapshot of(ServerPlayer body) {
         BodyStats stats = stats(body);
         DigTime.Mining mining = DigTime.Mining.of(body);
-        List<ItemStack> inventory = List.copyOf(body.getInventory().items);
+        List<ItemStack> inventory = List.copyOf(body.getInventory().getNonEquipmentItems());
         return new BodySnapshot(stats, body.gameMode.getGameModeForPlayer(), body.getHealth(),
                 body.getAttributeValue(Attributes.SAFE_FALL_DISTANCE),
                 body.getAttributeValue(Attributes.FALL_DAMAGE_MULTIPLIER), body.getFoodData().getFoodLevel(),
@@ -64,13 +63,13 @@ public final class Snapshots {
     }
 
     /**
-     * 身上已有的移动方式:许不许飞、在不在飞、飞行速度照能力({@link Abilities});滑翔物看胸甲位——1.21.1 是没坏的鞘翅
-     * ({@code ElytraItem.isFlyEnabled}),还能用多少点耐久是离坏掉前剩的;烟花数是背包与副手里的火箭总数。谁能飞、谁能滑翔只在这里判。
+     * 身上已有的移动方式:许不许飞、在不在飞、飞行速度照能力({@link Abilities});滑翔物看胸甲位——没坏的鞘翅
+     * (再掉一点耐久不会坏,{@code nextDamageWillBreak} 为假),还能用多少点耐久是离坏掉前剩的;烟花数是背包与副手里的火箭总数。谁能飞、谁能滑翔只在这里判。
      */
     public static Mobility mobility(ServerPlayer body) {
         Abilities abilities = body.getAbilities();
         ItemStack chest = body.getItemBySlot(EquipmentSlot.CHEST);
-        int gliderLife = chest.is(Items.ELYTRA) && ElytraItem.isFlyEnabled(chest)
+        int gliderLife = chest.is(Items.ELYTRA) && !chest.nextDamageWillBreak()
                 ? chest.getMaxDamage() - chest.getDamageValue() - 1 : 0;
         int fireworks = 0;
         int burn = Integer.MAX_VALUE;
@@ -85,7 +84,7 @@ public final class Snapshots {
     /** 背包与副手里的烟花火箭,各一叠。 */
     private static List<ItemStack> rockets(ServerPlayer body) {
         List<ItemStack> out = new java.util.ArrayList<>();
-        for (ItemStack stack : body.getInventory().items) {
+        for (ItemStack stack : body.getInventory().getNonEquipmentItems()) {
             if (stack.is(Items.FIREWORK_ROCKET)) {
                 out.add(stack);
             }
@@ -139,8 +138,8 @@ public final class Snapshots {
 
     /** 脚上的靴子带冰霜行者。 */
     private static boolean frostWalker(ServerPlayer body) {
-        Holder<Enchantment> frost = body.level().registryAccess().registryOrThrow(Registries.ENCHANTMENT)
-                .getHolderOrThrow(Enchantments.FROST_WALKER);
+        Holder<Enchantment> frost = body.level().registryAccess().lookupOrThrow(Registries.ENCHANTMENT)
+                .getOrThrow(Enchantments.FROST_WALKER);
         return EnchantmentHelper.getItemEnchantmentLevel(frost, body.getItemBySlot(EquipmentSlot.FEET)) > 0;
     }
 }

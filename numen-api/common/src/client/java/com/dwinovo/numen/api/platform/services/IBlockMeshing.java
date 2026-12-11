@@ -2,7 +2,7 @@ package com.dwinovo.numen.api.platform.services;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
-import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.chunk.ChunkSectionLayer;
 import net.minecraft.client.renderer.block.BlockRenderDispatcher;
 import net.minecraft.core.BlockPos;
 import net.minecraft.util.RandomSource;
@@ -29,6 +29,6 @@ public interface IBlockMeshing {
          * 工作线程:把 {@code state} 的模型写进 {@code layers} 给出的各层。{@code pose} 已经平移到这一格;
          * {@code layers} 给某个区块层的顶点缓冲。
          */
-        void mesh(BlockState state, BlockPos pos, PoseStack pose, Function<RenderType, VertexConsumer> layers, RandomSource random);
+        void mesh(BlockState state, BlockPos pos, PoseStack pose, Function<ChunkSectionLayer, VertexConsumer> layers, RandomSource random);
     }
 }

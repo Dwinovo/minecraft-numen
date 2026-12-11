@@ -98,7 +98,7 @@ public record Stance(Kind kind, double feetY, int supportY) {
             return pos;
         }
         int step = Clearance.fits(level, body, pos.getX(), pos.getY(), pos.getZ()) ? -1 : 1;
-        for (int y = pos.getY() + step; y >= level.getMinBuildHeight() && y < level.getMaxBuildHeight(); y += step) {
+        for (int y = pos.getY() + step; y >= level.getMinY() && y <= level.getMaxY(); y += step) {
             BlockPos node = new BlockPos(pos.getX(), y, pos.getZ());
             if (at(level, body, node) != null) {
                 return node;

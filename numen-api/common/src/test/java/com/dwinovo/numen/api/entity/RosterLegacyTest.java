@@ -129,7 +129,7 @@ class RosterLegacyTest {
     void aRosterThatCannotBeReadFailsLoudlyRatherThanReadingAsEmpty() {
         CompoundTag broken = new CompoundTag();
         broken.put("companions", new CompoundTag());
-        broken.getCompound("companions").put(A.toString(), new CompoundTag());
+        broken.getCompoundOrEmpty("companions").put(A.toString(), new CompoundTag());
 
         assertThrows(IllegalStateException.class, () -> RosterLegacy.decode(broken));
     }

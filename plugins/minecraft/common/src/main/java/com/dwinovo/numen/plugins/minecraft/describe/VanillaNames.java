@@ -23,7 +23,7 @@ public final class VanillaNames {
 
     /** 玩家的名字;不是玩家为 null。 */
     static String player(Entity entity) {
-        return entity instanceof Player player ? player.getGameProfile().getName() : null;
+        return entity instanceof Player player ? player.getGameProfile().name() : null;
     }
 
     /** 命名牌(或别的办法)给这只实体起的自定义名;没起过为 null。 */

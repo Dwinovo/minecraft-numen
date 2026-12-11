@@ -72,7 +72,7 @@ class SleepOpsTest {
     @Test
     void noBedWhileCarryingOneSaysPlaceIt() {
         assumeTrue(booted);
-        net.minecraft.world.entity.player.Inventory pack = new net.minecraft.world.entity.player.Inventory(null);
+        net.minecraft.world.entity.player.Inventory pack = new net.minecraft.world.entity.player.Inventory(null, new net.minecraft.world.entity.EntityEquipment());
         pack.setItem(3, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.RED_BED));
         String said = SleepOps.noBed(pack, false).getMessage();
         assertTrue(said.startsWith("there is no bed within reach") && said.contains("You are carrying minecraft:red_bed x1")
@@ -83,7 +83,7 @@ class SleepOpsTest {
     @Test
     void noBedAtTheCoordinatesSaysSoAndHowToFindOne() {
         assumeTrue(booted);
-        String said = SleepOps.noBed(new net.minecraft.world.entity.player.Inventory(null), true).getMessage();
+        String said = SleepOps.noBed(new net.minecraft.world.entity.player.Inventory(null, new net.minecraft.world.entity.EntityEquipment()), true).getMessage();
         assertTrue(said.startsWith("there is no bed at those coordinates")
                 && said.contains("`minecraft.scan.nearest_block(\"#minecraft:beds\")`"), said);
     }

@@ -88,7 +88,7 @@ public final class Companions {
      * @param setup 召唤卡上改过的那几项;没改的不在里面,服务端照不指定时的规矩办
      */
     public static Summoned summonFor(ServerPlayer owner, String name, SummonSetup setup) {
-        MinecraftServer server = owner.server;
+        MinecraftServer server = owner.level().getServer();
         if (!MojangSkins.validName(name)) {
             return new Summoned(null, net.minecraft.network.chat.Component.translatable(
                     com.dwinovo.numen.api.data.ModLanguageData.Keys.NOTICE_NAME_INVALID));
@@ -143,20 +143,27 @@ public final class Companions {
         }
     }
 
-    /** 改活体档案里的 textures,并让所有人的客户端重新认她:玩家信息先移除再加入,追踪她的客户端重新生成她的实体。 */
+    /**
+     * 换上带新 textures 的档案,并让所有人的客户端重新认她:玩家信息先移除再加入,追踪她的客户端重新生成她的实体。
+     * 档案是不可变的,属性只能在构造时给全:照原档案抄一份、换掉 textures,整份换到身体上({@code IPlayerProfiles})。
+     */
     private static void refreshSkin(MinecraftServer server, NumenPlayer body, String value, String signature) {
-        var properties = body.getGameProfile().getProperties();
+        com.mojang.authlib.GameProfile old = body.getGameProfile();
+        com.google.common.collect.Multimap<String, com.mojang.authlib.properties.Property> properties =
+                com.google.common.collect.LinkedHashMultimap.create(old.properties());
         properties.removeAll("textures");
         if (!value.isEmpty()) {
             properties.put("textures", new com.mojang.authlib.properties.Property("textures", value,
                     signature.isEmpty() ? null : signature));
         }
+        com.dwinovo.numen.api.platform.Services.profiles().replace(body, new com.mojang.authlib.GameProfile(old.id(), old.name(),
+                new com.mojang.authlib.properties.PropertyMap(properties)));
         var players = server.getPlayerList();
         players.broadcastAll(new net.minecraft.network.protocol.game.ClientboundPlayerInfoRemovePacket(
                 java.util.List.of(body.getUUID())));
         players.broadcastAll(net.minecraft.network.protocol.game.ClientboundPlayerInfoUpdatePacket
                 .createPlayerInitializing(java.util.List.of(body)));
-        var chunks = body.serverLevel().getChunkSource();
+        var chunks = body.level().getChunkSource();
         chunks.removeEntity(body);
         chunks.addEntity(body);
     }
@@ -452,25 +459,25 @@ public final class Companions {
         if (server.getPlayerList().getPlayer(dead.getUUID()) != dead) {
             return;   // 排队期间她被移出了世界(遣散、被请出去):没有身体可重生
         }
-        boolean hadRespawnPoint = dead.getRespawnPosition() != null;
+        boolean hadRespawnPoint = dead.getRespawnConfig() != null;
         CompanionEvents.fire(CompanionEvent.REMOVE, dead);   // 这一条命的身体到头了:手上的活收尾,键盘松开
         NumenPlayer body = dead.fakeClient().respawn();
         UUID uuid = body.getUUID();
         CompanionRegistry reg = CompanionRegistry.get(server);
         CompanionRegistry.Entry entry = reg.find(uuid);
         if (entry != null) {
-            reg.put(uuid, entry.movedTo(body.serverLevel().dimension(), body.blockPosition()));
+            reg.put(uuid, entry.movedTo(body.level().dimension(), body.blockPosition()));
         }
         CompanionEvents.fire(CompanionEvent.SPAWN, body);
         // 身体动了就得让她知道;事件先于解冻进收件箱,解冻后死亡与重生两条一起交给她
         com.dwinovo.numen.api.event.NumenEvents.emit(body, com.dwinovo.numen.api.agent.inbox.EventTypes.RESPAWNED,
-                java.util.Map.of("spawn", body.getRespawnPosition() != null ? "respawn_point" : "world_spawn"),
+                java.util.Map.of("spawn", body.getRespawnConfig() != null ? "respawn_point" : "world_spawn"),
                 respawnedText(body, hadRespawnPoint), true);
     }
 
     /** 重生那条事件的话:落在哪、凭什么落在这儿、离主人多远。 */
     private static String respawnedText(NumenPlayer body, boolean hadRespawnPoint) {
-        String how = body.getRespawnPosition() != null ? "you landed beside your respawn point (the bed you slept in or a charged respawn anchor)"
+        String how = body.getRespawnConfig() != null ? "you landed beside your respawn point (the bed you slept in or a charged respawn anchor)"
                 : hadRespawnPoint ? "your respawn point (bed or respawn anchor) is gone or blocked, so you landed at the world spawn"
                 : "you have no respawn point, so you landed at the world spawn";
         ServerPlayer owner = body.resolveOwnerPlayer();
@@ -564,7 +571,7 @@ public final class Companions {
                     : source.getEntity() != null ? source.getEntity().getName().getString()
                     : source.type().msgId();
         }
-        boolean day = body.level().isDay();
+        boolean day = body.level().isBrightOutside();
         com.dwinovo.numen.api.event.NumenEvents.emit(body,
                 com.dwinovo.numen.api.agent.inbox.EventTypes.WOKE,
                 java.util.Map.of("cause", attacker != null ? "hurt" : day ? "daybreak" : "other"),

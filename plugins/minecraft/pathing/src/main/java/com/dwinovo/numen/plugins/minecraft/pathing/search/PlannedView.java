@@ -103,8 +103,8 @@ public final class PlannedView implements SearchView {
     }
 
     @Override
-    public int getMinBuildHeight() {
-        return base.getMinBuildHeight();
+    public int getMinY() {
+        return base.getMinY();
     }
 
     @Override

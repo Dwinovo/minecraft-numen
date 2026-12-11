@@ -6,7 +6,7 @@ import com.dwinovo.numen.plugins.minecraft.pathing.world.Semantics;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.vehicle.Boat;
+import net.minecraft.world.entity.vehicle.AbstractBoat;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.ArrayList;
@@ -30,8 +30,8 @@ import java.util.Set;
  * 启发朝目标的水平投影;预算内到不了就取<b>离目标最近的已访问水格</b>当靠岸点({@link Chart#reached} 为假),开到那儿就到了——
  * 下船走路是她的下一步({@code minecraft.use.dismount}、再 {@code minecraft.move.walk}),这里不越界。
  *
- * <p>驾驶输入走 {@link InputDriver#steerVehicle}(原版桨物理);服务端能动船的前提是原版把她当本机玩家
- * ({@code NumenPlayer.isLocalPlayer})。
+ * <p>驾驶输入走 {@link InputDriver#steerVehicle}(原版桨物理);服务端能动船的前提是原版认她的移动由服务端说了算
+ * ({@code NumenPlayer.isClientAuthoritative})。
  *
  * <p>哪一格是水、船过不过得去,问她身边的地形({@link Terrain},寻路模块的第 0 层):水是语义种类里的静水与流水,过得去
  * 是水面上方放得下她的身体,与步行寻路是同一份几何。
@@ -97,7 +97,7 @@ public final class BoatNav {
 
     public Status tick() {
         Entity vehicle = player.getVehicle();
-        if (!(vehicle instanceof Boat boat)) {
+        if (!(vehicle instanceof AbstractBoat boat)) {
             failReason = "no longer in a boat";
             return Status.FAILED;
         }

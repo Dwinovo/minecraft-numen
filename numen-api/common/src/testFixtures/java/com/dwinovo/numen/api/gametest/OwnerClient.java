@@ -39,7 +39,7 @@ public final class OwnerClient implements ClientTransport {
         NumenPlayer her = NumenPlayer.findByUuid(server, companion);
         CompanionRegistry registry = CompanionRegistry.get(server);
         if (registry.find(companion) == null) {
-            registry.put(companion, new CompanionRegistry.Entry(her.getGameProfile().getName(), her.getOwnerUuid(),
+            registry.put(companion, new CompanionRegistry.Entry(her.getGameProfile().name(), her.getOwnerUuid(),
                     Level.OVERWORLD, her.blockPosition()));
         }
         CompletableFuture<?> opening = pipe.client().open(companion);

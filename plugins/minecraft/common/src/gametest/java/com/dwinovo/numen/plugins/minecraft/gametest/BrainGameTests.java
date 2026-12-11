@@ -1,5 +1,6 @@
 package com.dwinovo.numen.plugins.minecraft.gametest;
 
+import com.dwinovo.numen.api.gametest.Checks;
 import com.dwinovo.numen.api.agent.http.CancelToken;
 import com.dwinovo.numen.api.agent.llm.ConvoState;
 import com.dwinovo.numen.api.agent.llm.LlmEndpoint;
@@ -15,8 +16,8 @@ import com.dwinovo.numen.api.entity.CompanionRegistry;
 import com.dwinovo.numen.api.entity.NumenPlayer;
 import com.dwinovo.numen.api.gametest.GameBrain;
 import net.minecraft.core.BlockPos;
-import net.minecraft.gametest.framework.BeforeBatch;
-import net.minecraft.gametest.framework.GameTest;
+import com.dwinovo.numen.api.gametest.BeforeBatch;
+import com.dwinovo.numen.api.gametest.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.Difficulty;
@@ -24,6 +25,7 @@ import net.minecraft.world.Difficulty;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
+import java.util.Set;
 import java.util.List;
 import java.util.UUID;
 import java.util.function.Consumer;
@@ -93,24 +95,24 @@ public class BrainGameTests {
         boolean[] spoken = {false};
 
         succeedWhen(helper, () -> {
-            helper.assertTrue(brain.ready(), "her brain has not taken the seat");
+            Checks.assertTrue(helper, brain.ready(), "her brain has not taken the seat");
             if (!spoken[0]) {
                 brain.host().submitPrompt("算一下 1 + 1");
                 spoken[0] = true;
             }
-            helper.assertTrue(mind.asked.size() == 2, "the model was asked " + mind.asked.size() + " time(s)");
+            Checks.assertTrue(helper, mind.asked.size() == 2, "the model was asked " + mind.asked.size() + " time(s)");
             List<ConvoState.Msg> t = brain.recorded().stream()
                     .filter(m -> !(m instanceof ConvoState.Msg.User u && u.content().startsWith("<events>") && !u.content().contains("<query"))).toList();
-            helper.assertTrue(t.size() == 4 && t.get(0) instanceof ConvoState.Msg.User
+            Checks.assertTrue(helper, t.size() == 4 && t.get(0) instanceof ConvoState.Msg.User
                             && t.get(1) instanceof ConvoState.Msg.Assistant a && a.turn().hasToolCalls()
                             && t.get(2) instanceof ConvoState.Msg.Tool && t.get(3) instanceof ConvoState.Msg.Assistant,
                     "the record does not hold user, call, receipt, reply: " + t);
             ConvoState.Msg.Tool receipt = (ConvoState.Msg.Tool) t.get(2);
-            helper.assertTrue(receipt.content().contains("2"), "the receipt does not carry the program's value: "
+            Checks.assertTrue(helper, receipt.content().contains("2"), "the receipt does not carry the program's value: "
                     + receipt.content());
-            helper.assertTrue(mind.asked.get(1).messages().stream().anyMatch(m -> m instanceof ConvoState.Msg.Tool),
+            Checks.assertTrue(helper, mind.asked.get(1).messages().stream().anyMatch(m -> m instanceof ConvoState.Msg.Tool),
                     "the second request did not carry the receipt");
-            helper.assertTrue(mind.asked.get(0).messages().stream().anyMatch(m -> m instanceof ConvoState.Msg.User u
+            Checks.assertTrue(helper, mind.asked.get(0).messages().stream().anyMatch(m -> m instanceof ConvoState.Msg.User u
                             && u.content().startsWith("<runtime_state>")
                             && u.content().contains("<you>" + com.dwinovo.numen.api.sdk.EntityLabel.shown(her) + "</you>")),
                     "the request did not carry the state the server gave at the start of the run, with who she is");
@@ -144,7 +146,7 @@ public class BrainGameTests {
         java.util.concurrent.CompletableFuture<Long>[] read = new java.util.concurrent.CompletableFuture[1];
 
         succeedWhen(helper, () -> {
-            helper.assertTrue(sending.ready() && receiving.ready(), "the two brains have not taken their seats");
+            Checks.assertTrue(helper, sending.ready() && receiving.ready(), "the two brains have not taken their seats");
             if (stage[0] == 0) {
                 var roster = com.dwinovo.numen.api.seat.ServerSeats.roster();
                 setup[0] = com.dwinovo.numen.api.contact.Contacts.request(database, roster, notice -> { }, owner.toString(),
@@ -155,19 +157,19 @@ public class BrainGameTests {
                                 request.orElseThrow().id(), owner.toString()));
                 stage[0] = 1;
             }
-            helper.assertTrue(setup[0].isDone(), "the contacts are not made yet");
+            Checks.assertTrue(helper, setup[0].isDone(), "the contacts are not made yet");
             setup[0].join();
             if (stage[0] == 1) {
                 sending.host().submitPrompt("tell her where the iron is");
                 stage[0] = 2;
             }
-            helper.assertTrue(receiverMind.asked.size() >= 1, "the other companion was not woken");
+            Checks.assertTrue(helper, receiverMind.asked.size() >= 1, "the other companion was not woken");
             String told = receiverMind.asked.get(0).messages().stream().map(Object::toString)
                     .collect(java.util.stream.Collectors.joining("\n"));
-            helper.assertTrue(told.contains("<chat id=\"player@" + com.dwinovo.numen.api.sdk.EntityLabel.code(sender.getUUID())
+            Checks.assertTrue(helper, told.contains("<chat id=\"player@" + com.dwinovo.numen.api.sdk.EntityLabel.code(sender.getUUID())
                             + "\" name=\"gametest_sender\">") && told.contains("the iron is east"),
                     "the request did not carry the chat block: " + told);
-            helper.assertTrue(receiving.recorded().stream().anyMatch(m -> m instanceof ConvoState.Msg.User u
+            Checks.assertTrue(helper, receiving.recorded().stream().anyMatch(m -> m instanceof ConvoState.Msg.User u
                             && u.content().contains("<chat id=") && u.content().contains("the iron is east")),
                     "her record's user row does not hold the chat block: " + receiving.recorded());
             if (read[0] == null) {
@@ -177,8 +179,8 @@ public class BrainGameTests {
                         .filter(member -> member.party().equals(com.dwinovo.numen.api.social.Party.companion(receiver.getUUID().toString())))
                         .mapToLong(com.dwinovo.numen.api.social.Member::readSeq).max().orElse(-1));
             }
-            helper.assertTrue(read[0].isDone(), "the read position has not been read");
-            helper.assertTrue(read[0].join() == 1, "her read position did not move: " + read[0].join());
+            Checks.assertTrue(helper, read[0].isDone(), "the read position has not been read");
+            Checks.assertTrue(helper, read[0].join() == 1, "her read position did not move: " + read[0].join());
             sending.close();
             receiving.close();
             CompanionFactory.despawn(server, sender);
@@ -203,7 +205,7 @@ public class BrainGameTests {
         java.util.concurrent.CompletableFuture<?>[] setup = new java.util.concurrent.CompletableFuture<?>[1];
 
         succeedWhen(helper, () -> {
-            helper.assertTrue(brain.ready(), "her brain has not taken the seat");
+            Checks.assertTrue(helper, brain.ready(), "her brain has not taken the seat");
             if (setup[0] == null) {
                 var client = brain.client();
                 setup[0] = client.ask(com.dwinovo.numen.api.seat.SeatMethods.GROUPS_CREATE, wire("name", "Mining crew"))
@@ -221,11 +223,11 @@ public class BrainGameTests {
                             return client.ask(com.dwinovo.numen.api.seat.SeatMethods.CHATS_SEND, params);
                         });
             }
-            helper.assertTrue(setup[0].isDone(), "the group is not made, or she not brought, or the message not sent yet");
+            Checks.assertTrue(helper, setup[0].isDone(), "the group is not made, or she not brought, or the message not sent yet");
             setup[0].join();
-            helper.assertTrue(mind.asked.size() >= 1, "she was not woken by being addressed");
+            Checks.assertTrue(helper, mind.asked.size() >= 1, "she was not woken by being addressed");
             String block = "<chat id=\"" + com.dwinovo.numen.api.contact.Roster.groupId(chat[0]) + "\"";
-            helper.assertTrue(brain.recorded().stream().anyMatch(m -> m instanceof ConvoState.Msg.User u && u.content().contains(block)
+            Checks.assertTrue(helper, brain.recorded().stream().anyMatch(m -> m instanceof ConvoState.Msg.User u && u.content().contains(block)
                             && u.content().contains(", your owner] come to the mine")),
                     "her record's user row does not hold the chat block with her owner as the speaker: " + brain.recorded());
             brain.close();
@@ -252,7 +254,7 @@ public class BrainGameTests {
         boolean[] away = {false};
 
         succeedWhen(helper, () -> {
-            helper.assertTrue(brain[0].ready(), "her brain has not taken the seat");
+            Checks.assertTrue(helper, brain[0].ready(), "her brain has not taken the seat");
             if (!away[0]) {
                 brain[0].close();
                 com.dwinovo.numen.api.seat.ServerSeats.tell(her.getUUID(), com.dwinovo.numen.api.agent.inbox.EventTypes.TALK,
@@ -260,8 +262,8 @@ public class BrainGameTests {
                 brain[0] = GameBrain.sit(server, her, new Scripted());
                 away[0] = true;
             }
-            helper.assertTrue(brain[0].ready(), "her second brain has not taken the seat");
-            helper.assertTrue(brain[0].host().inbox().entries().stream().anyMatch(e -> e.text().contains("你好")),
+            Checks.assertTrue(helper, brain[0].ready(), "her second brain has not taken the seat");
+            Checks.assertTrue(helper, brain[0].host().inbox().entries().stream().anyMatch(e -> e.text().contains("你好")),
                     "what came while nobody sat is not in her queue: " + brain[0].host().inbox().entries());
             brain[0].close();
             CompanionFactory.despawn(server, her);
@@ -279,7 +281,7 @@ public class BrainGameTests {
         java.util.concurrent.CompletableFuture<String>[] body = new java.util.concurrent.CompletableFuture[1];
 
         succeedWhen(helper, () -> {
-            helper.assertTrue(brain[0].ready(), "her brain has not taken the seat");
+            Checks.assertTrue(helper, brain[0].ready(), "her brain has not taken the seat");
             if (stage[0] == 0) {
                 brain[0].host().notes().write("main-base", "main base -340,68,120", "world", "door faces east");
                 stage[0] = 1;
@@ -289,17 +291,17 @@ public class BrainGameTests {
                     stored[0] = com.dwinovo.numen.api.database.WorldDatabase.of(server).read(
                             reads -> com.dwinovo.numen.api.records.MemoryBook.count(reads, her.getUUID().toString()));
                 }
-                helper.assertTrue(stored[0].isDone() && (int) stored[0].join() == 1, "the memory is not in the database yet");
+                Checks.assertTrue(helper, stored[0].isDone() && (int) stored[0].join() == 1, "the memory is not in the database yet");
                 brain[0].close();
                 brain[0] = GameBrain.sit(server, her, new Scripted());
                 stage[0] = 2;
             }
-            helper.assertTrue(brain[0].ready(), "her second brain has not taken the seat");
-            helper.assertTrue(brain[0].host().notes().find("main-base") != null, "the next brain's index lacks the memory");
+            Checks.assertTrue(helper, brain[0].ready(), "her second brain has not taken the seat");
+            Checks.assertTrue(helper, brain[0].host().notes().find("main-base") != null, "the next brain's index lacks the memory");
             if (body[0] == null) {
                 body[0] = brain[0].host().notes().read("main-base").thenApply(note -> note.content());
             }
-            helper.assertTrue(body[0].isDone() && body[0].join().equals("door faces east"), "the body did not come from the server");
+            Checks.assertTrue(helper, body[0].isDone() && body[0].join().equals("door faces east"), "the body did not come from the server");
             brain[0].close();
             CompanionFactory.despawn(server, her);
         });
@@ -319,21 +321,21 @@ public class BrainGameTests {
         java.util.concurrent.CompletableFuture<com.dwinovo.numen.api.seat.SeatClient.SchedulePut>[] put = new java.util.concurrent.CompletableFuture[1];
 
         succeedWhen(helper, () -> {
-            helper.assertTrue(brain.ready(), "her brain has not taken the seat");
+            Checks.assertTrue(helper, brain.ready(), "her brain has not taken the seat");
             if (stage[0] == 0) {
                 put[0] = brain.host().putSchedule(null, "check the farm", com.dwinovo.numen.api.task.Schedule.MIN_EVERY_TICKS);
                 stage[0] = 1;
             }
-            helper.assertTrue(put[0].isDone() && put[0].join().stored() != null, "the seat has not answered the schedule");
+            Checks.assertTrue(helper, put[0].isDone() && put[0].join().stored() != null, "the seat has not answered the schedule");
             com.dwinovo.numen.api.task.Schedule stored = put[0].join().stored();
-            helper.assertTrue(brain.host().schedules().equals(List.of(stored)), "the panel's list is not the server's answer");
+            Checks.assertTrue(helper, brain.host().schedules().equals(List.of(stored)), "the panel's list is not the server's answer");
             if (stage[0] == 1) {
                 long now = server.overworld().getGameTime();
                 com.dwinovo.numen.api.task.Timers.of(server).putSchedule(her.getUUID(), stored.id(), stored.words(), stored.every(),
                         now - stored.every() + 40);
                 stage[0] = 2;
             }
-            helper.assertTrue(mind.asked.stream().anyMatch(request -> request.messages().stream().anyMatch(m ->
+            Checks.assertTrue(helper, mind.asked.stream().anyMatch(request -> request.messages().stream().anyMatch(m ->
                             m instanceof ConvoState.Msg.User u && u.content().contains("check the farm")
                                     && com.dwinovo.numen.api.agent.llm.QueryMarkup.scheduled(u.content()))),
                     "the schedule has not spoken to her: " + mind.asked.size() + " request(s)");
@@ -420,7 +422,7 @@ public class BrainGameTests {
                 }
             }
         }
-        her.teleportTo(helper.getLevel(), feet.getX() + 0.5, feet.getY(), feet.getZ() + 0.5, 0f, 0f);
+        her.teleportTo(helper.getLevel(), feet.getX() + 0.5, feet.getY(), feet.getZ() + 0.5, Set.of(), 0f, 0f, true);
         BlockPos goal = feet.offset(12, 0, 0);
 
         var nav = com.dwinovo.numen.plugins.minecraft.nav.CompanionPorts.navigator(her,
@@ -431,12 +433,12 @@ public class BrainGameTests {
 
         succeedWhen(helper, () -> {
             var status = nav.tick();
-            helper.assertTrue(!status.running(), "这一趟还没收场: " + status);
+            Checks.assertTrue(helper, !status.running(), "这一趟还没收场: " + status);
             List<TraceRecord> paths = bodyTraceRecords(her, "path");
-            helper.assertTrue(!paths.isEmpty(), "寻路的一条都没落进她身体的轨迹,结局是 " + status);
+            Checks.assertTrue(helper, !paths.isEmpty(), "寻路的一条都没落进她身体的轨迹,结局是 " + status);
             TraceRecord last = paths.get(paths.size() - 1);
-            helper.assertTrue(!"Arrived".equals(last.string("outcome")), "围死了却说到了: " + last.json());
-            helper.assertTrue(last.string("outcome") != null, "收场那条没结局: " + last.json());
+            Checks.assertTrue(helper, !"Arrived".equals(last.string("outcome")), "围死了却说到了: " + last.json());
+            Checks.assertTrue(helper, last.string("outcome") != null, "收场那条没结局: " + last.json());
             brain.close();
             CompanionFactory.despawn(helper.getLevel().getServer(), her);
         });
@@ -452,21 +454,21 @@ public class BrainGameTests {
         boolean[] spoken = {false};
 
         succeedWhen(helper, () -> {
-            helper.assertTrue(brain.ready(), "her brain has not taken the seat");
+            Checks.assertTrue(helper, brain.ready(), "her brain has not taken the seat");
             if (!spoken[0]) {
                 brain.host().submitPrompt("你周围有什么");
                 spoken[0] = true;
             }
             List<TraceRecord> turns = traceRecords(brain, "turn");
-            helper.assertTrue(turns.size() == 1, "one turn, got " + turns.size());
+            Checks.assertTrue(helper, turns.size() == 1, "one turn, got " + turns.size());
             TraceRecord turn = turns.get(0);
-            helper.assertTrue(turn.n() == 1, "the first turn of the run is 1, got " + turn.n());
-            helper.assertTrue(turn.run() > 0, "the turn does not carry its run");
+            Checks.assertTrue(helper, turn.n() == 1, "the first turn of the run is 1, got " + turn.n());
+            Checks.assertTrue(helper, turn.run() > 0, "the turn does not carry its run");
             String sent = mind.asked.get(0).messages().stream()
                     .filter(m -> m instanceof ConvoState.Msg.User u && u.content().startsWith("<runtime_state>"))
                     .map(m -> ((ConvoState.Msg.User) m).content()).findFirst().orElse("");
-            helper.assertTrue(!sent.isEmpty(), "the request did not carry a runtime_state at all");
-            helper.assertTrue(sent.equals(turn.string("runtime")), "what was recorded is not what was sent");
+            Checks.assertTrue(helper, !sent.isEmpty(), "the request did not carry a runtime_state at all");
+            Checks.assertTrue(helper, sent.equals(turn.string("runtime")), "what was recorded is not what was sent");
             brain.close();
             CompanionFactory.despawn(helper.getLevel().getServer(), her);
         });
@@ -483,7 +485,7 @@ public class BrainGameTests {
                 .filter(p -> p instanceof com.dwinovo.numen.api.network.payload.ServerHelloPayload opener
                         && opener.protocol() == com.dwinovo.numen.api.owner.Presence.PROTOCOL)
                 .toList();
-        helper.assertTrue(sent.size() == 1, "the opener was not sent once when the player joined: " + sent);
+        Checks.assertTrue(helper, sent.size() == 1, "the opener was not sent once when the player joined: " + sent);
         GameTestKit.leave(owner);
         helper.succeed();
     }
@@ -495,15 +497,15 @@ public class BrainGameTests {
     @GameTest(template = "floor16", timeoutTicks = 200, batch = "numen_brain")
     public static void a_client_that_says_hello_is_answered_and_caught_up(GameTestHelper helper) throws Exception {
         var owner = GameTestKit.presentPlayer(helper, null, "gametest_greeter");
-        NumenPlayer her = com.dwinovo.numen.api.gametest.Bodies.summon(owner.server, owner.getUUID(), "gametest_greeted",
+        NumenPlayer her = com.dwinovo.numen.api.gametest.Bodies.summon(owner.level().getServer(), owner.getUUID(), "gametest_greeted",
                 helper.getLevel(), net.minecraft.world.phys.Vec3.atBottomCenterOf(helper.absolutePos(new BlockPos(8, 2, 8))));
         // 开场在平台的登入或频道登记那一刻发;再调一次不重发
         com.dwinovo.numen.api.platform.PlayerSessions.channelReady(owner);
-        com.dwinovo.numen.api.entity.Companions.syncRosterToOwner(owner.server, owner);
+        com.dwinovo.numen.api.entity.Companions.syncRosterToOwner(owner.level().getServer(), owner);
 
         var before = GameTestKit.received(owner).stream()
                 .filter(p -> p.type().id().getNamespace().equals(com.dwinovo.numen.api.Constants.MOD_ID)).toList();
-        helper.assertTrue(before.size() == 1
+        Checks.assertTrue(helper, before.size() == 1
                         && before.get(0) instanceof com.dwinovo.numen.api.network.payload.ServerHelloPayload opener
                         && opener.protocol() == com.dwinovo.numen.api.owner.Presence.PROTOCOL,
                 "before the hello the server sent more than its opener: " + before);
@@ -511,11 +513,11 @@ public class BrainGameTests {
         com.dwinovo.numen.api.owner.Replies.hello(owner, com.dwinovo.numen.api.owner.Presence.PROTOCOL);
 
         var sent = GameTestKit.received(owner);
-        helper.assertTrue(sent.stream().anyMatch(p -> p instanceof com.dwinovo.numen.api.network.payload.HelloAckPayload),
+        Checks.assertTrue(helper, sent.stream().anyMatch(p -> p instanceof com.dwinovo.numen.api.network.payload.HelloAckPayload),
                 "no hello answer for an ordinary player: " + sent);
-        helper.assertTrue(sent.stream().anyMatch(p -> p instanceof com.dwinovo.numen.api.network.payload.CompanionListPayload),
+        Checks.assertTrue(helper, sent.stream().anyMatch(p -> p instanceof com.dwinovo.numen.api.network.payload.CompanionListPayload),
                 "the roster was not sent after the hello: " + sent);
-        com.dwinovo.numen.api.entity.Companions.dismiss(owner.server, owner.getUUID(), List.of(her.getUUID()));
+        com.dwinovo.numen.api.entity.Companions.dismiss(owner.level().getServer(), owner.getUUID(), List.of(her.getUUID()));
         GameTestKit.leave(owner);
         helper.succeed();
     }
@@ -524,21 +526,21 @@ public class BrainGameTests {
     @GameTest(template = "floor16", timeoutTicks = 200, batch = "numen_brain")
     public static void a_client_of_another_protocol_is_refused_with_the_reason(GameTestHelper helper) throws Exception {
         var owner = GameTestKit.presentPlayer(helper, null, "gametest_mismatch");
-        NumenPlayer her = com.dwinovo.numen.api.gametest.Bodies.summon(owner.server, owner.getUUID(), "gametest_unserved",
+        NumenPlayer her = com.dwinovo.numen.api.gametest.Bodies.summon(owner.level().getServer(), owner.getUUID(), "gametest_unserved",
                 helper.getLevel(), net.minecraft.world.phys.Vec3.atBottomCenterOf(helper.absolutePos(new BlockPos(8, 2, 8))));
         GameTestKit.received(owner);
 
         com.dwinovo.numen.api.owner.Replies.hello(owner, com.dwinovo.numen.api.owner.Presence.PROTOCOL + 1);
-        com.dwinovo.numen.api.entity.Companions.syncRosterToOwner(owner.server, owner);
+        com.dwinovo.numen.api.entity.Companions.syncRosterToOwner(owner.level().getServer(), owner);
 
         var refusals = GameTestKit.disconnects(owner);
-        helper.assertTrue(refusals.size() == 1
+        Checks.assertTrue(helper, refusals.size() == 1
                         && refusals.get(0).getContents() instanceof net.minecraft.network.chat.contents.TranslatableContents said
                         && said.getKey().equals(com.dwinovo.numen.api.data.ModLanguageData.Keys.CLIENT_REQUIRED),
                 "a client of another protocol was not refused with the reason: " + refusals);
         var sent = GameTestKit.received(owner);
-        helper.assertTrue(sent.isEmpty(), "a refused client was sent something: " + sent);
-        com.dwinovo.numen.api.entity.Companions.dismiss(owner.server, owner.getUUID(), List.of(her.getUUID()));
+        Checks.assertTrue(helper, sent.isEmpty(), "a refused client was sent something: " + sent);
+        com.dwinovo.numen.api.entity.Companions.dismiss(owner.level().getServer(), owner.getUUID(), List.of(her.getUUID()));
         GameTestKit.leave(owner);
         helper.succeed();
     }
@@ -556,11 +558,11 @@ public class BrainGameTests {
                         com.dwinovo.numen.api.entity.SummonSetup.NONE), owner);
 
         var born = server.getPlayerList().getPlayerByName("gametest_born");
-        helper.assertTrue(born instanceof NumenPlayer, "the companion was not summoned");
-        helper.assertTrue(CompanionRegistry.get(server).find(born.getUUID()) != null
+        Checks.assertTrue(helper, born instanceof NumenPlayer, "the companion was not summoned");
+        Checks.assertTrue(helper, CompanionRegistry.get(server).find(born.getUUID()) != null
                         && CompanionRegistry.get(server).find(born.getUUID()).owner().equals(owner.getUUID()),
                 "she is not on the roster as her owner's");
-        helper.assertTrue(!born.isCreative(), "she arrived in creative without being asked");
+        Checks.assertTrue(helper, !born.isCreative(), "she arrived in creative without being asked");
 
         com.dwinovo.numen.api.entity.Companions.dismiss(server, owner.getUUID(), List.of(born.getUUID()));
         GameTestKit.leave(owner);
@@ -579,8 +581,8 @@ public class BrainGameTests {
                         new com.dwinovo.numen.api.entity.SummonSetup(true)), owner);
 
         var born = server.getPlayerList().getPlayerByName("gametest_setup");
-        helper.assertTrue(born instanceof NumenPlayer, "the companion was not summoned");
-        helper.assertTrue(born.isCreative(), "she did not arrive in the mode picked on the card");
+        Checks.assertTrue(helper, born instanceof NumenPlayer, "the companion was not summoned");
+        Checks.assertTrue(helper, born.isCreative(), "she did not arrive in the mode picked on the card");
 
         com.dwinovo.numen.api.entity.Companions.dismiss(server, owner.getUUID(), List.of(born.getUUID()));
         GameTestKit.leave(owner);
@@ -598,13 +600,13 @@ public class BrainGameTests {
                 new Scripted());
         java.util.concurrent.CompletableFuture<?>[] asked = new java.util.concurrent.CompletableFuture<?>[1];
         succeedWhen(helper, () -> {
-            helper.assertTrue(brain.ready(), "her brain has not taken the seat");
+            Checks.assertTrue(helper, brain.ready(), "her brain has not taken the seat");
             if (asked[0] == null) {
                 asked[0] = brain.state();
             }
-            helper.assertTrue(asked[0].isDone(), "the seat has not answered the state request");
+            Checks.assertTrue(helper, asked[0].isDone(), "the seat has not answered the state request");
             String state = ((com.dwinovo.numen.api.seat.SeatClient.Sitting) asked[0].join()).state().text();
-            helper.assertTrue(state.contains("<owner language=\"Chinese (China)\"/>"),
+            Checks.assertTrue(helper, state.contains("<owner language=\"Chinese (China)\"/>"),
                     "her state does not name the language of her owner's game: " + state);
             brain.close();
             com.dwinovo.numen.api.entity.Companions.dismiss(server, owner.getUUID(), List.of(her.getUUID()));

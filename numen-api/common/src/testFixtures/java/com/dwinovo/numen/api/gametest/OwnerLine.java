@@ -9,7 +9,7 @@ import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.function.Consumer;
 import net.minecraft.network.Connection;
 import net.minecraft.network.DisconnectionDetails;
-import net.minecraft.network.PacketSendListener;
+import io.netty.channel.ChannelFutureListener;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.PacketFlow;
@@ -55,13 +55,22 @@ public final class OwnerLine extends Connection {
         }
     }
 
+    /**
+     * 这位主人没走过配置阶段却在玩家列表里:NeoForge 每刻的配置同步只放过内存连接和 {@code ServerPlayer} 的子类,
+     * 不报内存连接它就会抛。它本来就是进程内的一条连接。
+     */
+    @Override
+    public boolean isMemoryConnection() {
+        return true;
+    }
+
     @Override
     public SocketAddress getRemoteAddress() {
         return LOOPBACK;
     }
 
     @Override
-    public void send(Packet<?> packet, PacketSendListener listener, boolean flush) {
+    public void send(Packet<?> packet, ChannelFutureListener listener, boolean flush) {
         if (packet instanceof ClientboundCustomPayloadPacket custom) {
             // 原版自己的载荷(加入时发的服务端品牌)不是服务端发的"我们的包",不记
             if (!"minecraft".equals(custom.payload().type().id().getNamespace())) {

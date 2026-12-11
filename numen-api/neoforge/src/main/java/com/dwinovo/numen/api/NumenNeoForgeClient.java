@@ -9,8 +9,8 @@ import net.neoforged.neoforge.common.NeoForge;
 
 
 /**
- * Client entry point. NeoForge has SEPARATE mod and game event buses, so a single
- * {@code @EventBusSubscriber} can't carry both
+ * Client entry point. 1.21.8 still has SEPARATE mod and game event buses,
+ * so a single {@code @EventBusSubscriber} can't carry both
  * — registration events (key mappings / GUI layers / reload listeners) are mod-bus,
  * the tick / world-render / disconnect hooks are game-bus. We register each on its
  * own bus from the mod constructor, mirroring {@link NumenMod}.
@@ -43,19 +43,16 @@ public class NumenNeoForgeClient {
         NeoForge.EVENT_BUS.addListener(NumenNeoForgeClient::onRenderLevel);
     }
 
-    static void onRenderLevel(net.neoforged.neoforge.client.event.RenderLevelStageEvent event) {
-        // 世界空间的覆盖层(半透明方块阶段之后)。
-        // 头顶气泡不在这里——它走玩家实体渲染尾部(MixinPlayerRenderer),
+    static void onRenderLevel(net.neoforged.neoforge.client.event.RenderLevelStageEvent.AfterTranslucentBlocks event) {
+        // 世界空间的覆盖层(半透明方块阶段之后)。阶段子事件不带相机,相机取 gameRenderer 的主相机。
+        // 头顶气泡不在这里——它走生物实体渲染的提交入口(MixinLivingEntityRenderer),
         // 与名牌同管线,光影下才正常。
-        if (event.getStage() == net.neoforged.neoforge.client.event.RenderLevelStageEvent.Stage
-                .AFTER_TRANSLUCENT_BLOCKS) {
-            com.dwinovo.numen.api.client.consent.ConsentOutlines.render(
-                    event.getPoseStack(), event.getCamera());
-        }
+        com.dwinovo.numen.api.client.consent.ConsentOutlines.render(event.getPoseStack(),
+                net.minecraft.client.Minecraft.getInstance().gameRenderer.getMainCamera());
     }
 
     static void registerKeyMappings(net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent event) {
-        // G → companion roster panel (chat entry + settings/reset live in there).
+        // N → companion roster panel (chat entry + settings/reset live in there).
         event.register(com.dwinovo.numen.api.client.NumenKeys.OPEN_ROSTER);
         // R(hold) → companion wheel; Y → quick chat; V(hold) → quick voice.
         event.register(com.dwinovo.numen.api.client.NumenKeys.COMPANION_WHEEL);

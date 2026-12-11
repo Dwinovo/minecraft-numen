@@ -19,7 +19,7 @@ public final class ModPermissions implements IPermissions {
     @Override
     public boolean isAdmin(CommandSourceStack source) {
         ServerPlayer player = source.getPlayer();
-        boolean singleplayerOwner = player != null && source.getServer().isSingleplayerOwner(player.getGameProfile());
+        boolean singleplayerOwner = player != null && source.getServer().isSingleplayerOwner(new net.minecraft.server.players.NameAndId(player.getGameProfile()));
         return isAdmin(singleplayerOwner, source::hasPermission);
     }
 

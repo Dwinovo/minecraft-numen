@@ -2,14 +2,9 @@ package com.dwinovo.numen.plugins.minecraft.plugins;
 
 import com.dwinovo.numen.api.platform.Services;
 import com.dwinovo.numen.plugins.minecraft.Constants;
-import com.dwinovo.numen.plugins.ysm.Ysm;
-import com.dwinovo.numen.plugins.ysm.YsmHost;
-import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.loader.api.FabricLoader;
-import net.minecraft.server.MinecraftServer;
 
 import java.nio.file.Path;
-import java.util.function.Consumer;
 
 /**
  * 本加载器内嵌了哪些联动、各自要谁——以及加载器替它们做的那几件事。
@@ -18,7 +13,7 @@ import java.util.function.Consumer;
  * 集合用的。列在一处,"现在内嵌了哪些、各自要谁"一眼答得完。闸门本身三个加载器共用,
  * 见 {@link Gate}。
  *
- * <p>只有 YSM 与 Litematica:车万女仆等没有 Fabric 版,这里装不上它们,联动也就无从谈起。
+ * <p>只有 Litematica 与 JEI:本分支的其它联动在 Fabric 上没有目标模组。
  *
  * <h2>联动的类型只许出现在嵌套类里</h2>
  * 本类自己的方法(含 lambda 编译出来的合成方法)一个都不能提联动的类型:校验器为了核对
@@ -32,7 +27,6 @@ public final class Builtin {
 
     public static void registerAll() {
         Gate gate = new Gate(FabricLoader.getInstance()::isModLoaded, inJar -> Services.platform().modResource(Constants.MOD_ID, inJar));
-        gate.open("yes_steve_model", "ysm", content -> () -> YsmOnFabric.install(content));
         gate.openClientMod("litematica", "litematica", content -> () -> LitematicaOnFabric.install(content));
         gate.openClientMod("jei", "jei", () -> JeiOnFabric::install);
     }
@@ -47,23 +41,6 @@ public final class Builtin {
         public long milliBuckets(Object fluid) {
             return ((mezz.jei.api.fabric.ingredients.fluids.IJeiFluidIngredient) fluid).getAmount() * 1000
                     / net.fabricmc.fabric.api.transfer.v1.fluid.FluidConstants.BUCKET;
-        }
-    }
-
-    /** YSM 联动只写原版;它要的加载器专属的两件事,Fabric 的答案在这里。 */
-    private static final class YsmOnFabric implements YsmHost {
-        static void install(Path content) {
-            com.dwinovo.numen.plugins.ysm.NumenYsm.install(new YsmOnFabric(), content);
-        }
-
-        @Override
-        public void onServerTick(Consumer<MinecraftServer> listener) {
-            ServerTickEvents.END_SERVER_TICK.register(listener::accept);
-        }
-
-        @Override
-        public Ysm.Storage storage() {
-            return Ysm.Storage.FABRIC;
         }
     }
 

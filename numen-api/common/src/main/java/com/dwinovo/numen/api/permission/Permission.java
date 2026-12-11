@@ -42,7 +42,7 @@ public final class Permission {
         UUID owner = companion.getOwnerUuid();
         Set<UUID> siblings = new HashSet<>();
         if (owner != null) {
-            for (ServerPlayer body : companion.getServer().getPlayerList().getPlayers()) {
+            for (ServerPlayer body : companion.level().getServer().getPlayerList().getPlayers()) {
                 if (body != companion && body instanceof NumenPlayer other && other.isOwnedByPlayer(owner)) {
                     siblings.add(other.getUUID());
                 }
@@ -62,6 +62,6 @@ public final class Permission {
         if (owner == null) {
             return Settings.FACTORY;
         }
-        return PermissionStore.of(companion.getServer(), owner).settingsOf(companion.getUUID());
+        return PermissionStore.of(companion.level().getServer(), owner).settingsOf(companion.getUUID());
     }
 }

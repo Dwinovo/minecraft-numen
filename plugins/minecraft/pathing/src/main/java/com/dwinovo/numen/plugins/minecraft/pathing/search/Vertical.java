@@ -125,7 +125,7 @@ final class Vertical {
             return NONE;
         }
         BodyStats body = model.body().stats();
-        int base = view.getMinBuildHeight();
+        int base = view.getMinY();
         return new Vertical(model, body, new Levels(view, model.body()), base, base + view.getHeight(), heights.lo(), heights.hi());
     }
 
@@ -221,7 +221,7 @@ final class Vertical {
         private Levels(SearchView view, BodySnapshot body) {
             this.view = view;
             this.body = body;
-            this.base = view.getMinBuildHeight();
+            this.base = view.getMinY();
             this.fraction = new double[view.getHeight()];
             this.bypass = new boolean[view.getHeight()];
             int bands = (view.getHeight() + BAND - 1) / BAND;

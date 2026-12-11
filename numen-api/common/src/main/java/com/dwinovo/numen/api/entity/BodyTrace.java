@@ -23,7 +23,7 @@ public final class BodyTrace {
 
     private BodyTrace(NumenPlayer her) {
         if (TraceRecorders.recording()) {
-            Home home = Homes.of(her.server).companion(her.getUUID());
+            Home home = Homes.of(her.level().getServer()).companion(her.getUUID());
             this.recorder = new TraceRecorder(home.dir(), home.io(), her.getUUID());
         } else {
             this.recorder = null;

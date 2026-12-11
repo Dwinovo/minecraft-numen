@@ -6,13 +6,20 @@
   "mixins": [
     "ChunkTickShuffleMixin",
     "EntityRandomMixin",
+    "GameTestBatchOrderMixin",
     "GameTestBatchStartMixin",
+    "GameTestHelperOriginMixin",
+    "GameTestRegistrationMixin",
+    "GameTestSelectionMixin",
     "GameTestServerOriginMixin",
     "GameTestServerTickMixin",
     "GameTestServerWorldMixin",
     "GameTestTickOrderMixin",
     "StructureChunksMixin",
-    "StructureClearMixin"
+    "StructureBoundaryMixin",
+    "StructureClearMixin",
+    "StructureSiteClearMixin",
+    "StructureUtilsInvoker"
   ],
   "injectors": {
     "defaultRequire": 1

@@ -2,16 +2,10 @@ package com.dwinovo.numen.plugins.minecraft.plugins;
 
 import com.dwinovo.numen.api.platform.Services;
 import com.dwinovo.numen.plugins.minecraft.Constants;
-import com.dwinovo.numen.plugins.ysm.Ysm;
-import com.dwinovo.numen.plugins.ysm.YsmHost;
-import net.minecraft.server.MinecraftServer;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.ModList;
-import net.neoforged.neoforge.common.NeoForge;
-import net.neoforged.neoforge.event.tick.ServerTickEvent;
 
 import java.nio.file.Path;
-import java.util.function.Consumer;
 
 /**
  * 本加载器内嵌了哪些联动、各自要谁——以及加载器替它们做的那几件事。
@@ -25,6 +19,8 @@ import java.util.function.Consumer;
  * 参数类型会把它们提前加载,而开发运行(datagen、runClient)里联动不在类路径上——
  * compileOnly——提前加载就是 {@code ClassNotFoundException},整个模组入口跟着炸。
  * 各联动的接线放进各自的嵌套类,闸门开了才碰到它。
+ *
+ * <p>本分支(1.21.8)只有 Curios、Litematica(Forgematica)与 JEI 在这一版有构建,其余联动不带。
  */
 public final class Builtin {
 
@@ -32,14 +28,7 @@ public final class Builtin {
 
     public static void registerAll(IEventBus modBus) {
         Gate gate = new Gate(ModList.get()::isLoaded, inJar -> Services.platform().modResource(Constants.MOD_ID, inJar));
-        gate.open("yes_steve_model", "ysm", content -> () -> YsmOnNeoForge.install(content));
-        gate.open("touhou_little_maid", "tlm",
-                content -> () -> com.dwinovo.numen.plugins.tlm.NumenTlm.install(modBus, content));
-        gate.open("kaleidoscope_cookery", "kaleidoscope",
-                content -> () -> com.dwinovo.numen.plugins.kaleidoscope.NumenKaleidoscope.install(content));
         gate.open("curios", "curios", () -> com.dwinovo.numen.plugins.curios.NumenCurios::install);
-        gate.open("ftbquests", "ftbquests",
-                content -> () -> com.dwinovo.numen.plugins.ftbquests.NumenFtbQuests.install(content));
         gate.openClientMod("litematica", "litematica", content -> () -> LitematicaOnNeoForge.install(content));
         gate.openClientMod("jei", "jei", () -> JeiOnNeoForge::install);
     }
@@ -60,23 +49,6 @@ public final class Builtin {
     private static final class LitematicaOnNeoForge {
         static void install(Path content) {
             com.dwinovo.numen.plugins.litematica.NumenLitematica.install(content);
-        }
-    }
-
-    /** YSM 联动只写原版;它要的加载器专属的两件事,NeoForge 的答案在这里。 */
-    private static final class YsmOnNeoForge implements YsmHost {
-        static void install(Path content) {
-            com.dwinovo.numen.plugins.ysm.NumenYsm.install(new YsmOnNeoForge(), content);
-        }
-
-        @Override
-        public void onServerTick(Consumer<MinecraftServer> listener) {
-            NeoForge.EVENT_BUS.addListener((ServerTickEvent.Post e) -> listener.accept(e.getServer()));
-        }
-
-        @Override
-        public Ysm.Storage storage() {
-            return Ysm.Storage.NEOFORGE;
         }
     }
 }

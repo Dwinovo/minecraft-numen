@@ -248,7 +248,7 @@ public final class NumenCommands {
         NumenPlayer her = named.get(0);
         String program = StringArgumentType.getString(ctx, "program");
         MinecraftServer server = caller.getServer();
-        server.tell(new TickTask(server.getTickCount(), () -> com.dwinovo.numen.api.program.ServerPrograms.launch(her,
+        server.schedule(new TickTask(server.getTickCount(), () -> com.dwinovo.numen.api.program.ServerPrograms.launch(her,
                 "drive", program, com.dwinovo.numen.api.seat.ServerSeats.transport(),
                 receipt -> report(caller, her, receipt))));
         return 1;
@@ -387,7 +387,7 @@ public final class NumenCommands {
     private static NumenPlayer ownedCompanion(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
         ServerPlayer owner = ctx.getSource().getPlayerOrException();
         String name = StringArgumentType.getString(ctx, "name");
-        for (ServerPlayer player : owner.getServer().getPlayerList().getPlayers()) {
+        for (ServerPlayer player : owner.level().getServer().getPlayerList().getPlayers()) {
             if (player instanceof NumenPlayer body && body.isOwnedByPlayer(owner.getUUID())
                     && body.getName().getString().equals(name)) {
                 return body;
@@ -410,7 +410,7 @@ public final class NumenCommands {
     }
 
     private static PermissionStore storeOf(ServerPlayer owner) {
-        return PermissionStore.of(owner.getServer(), owner.getUUID());
+        return PermissionStore.of(owner.level().getServer(), owner.getUUID());
     }
 
     /** 看一只同伴的八个档位与每种动作的"不用问"名单。 */
@@ -498,7 +498,7 @@ public final class NumenCommands {
             throws CommandSyntaxException {
         ServerPlayer owner = ctx.getSource().getPlayerOrException();
         long id = LongArgumentType.getLong(ctx, "id");
-        NumenPlayer companion = ConsentDesk.pendingAt(owner.getServer(), id);
+        NumenPlayer companion = ConsentDesk.pendingAt(owner.level().getServer(), id);
         ConsentDesk.Reply reply = companion == null ? ConsentDesk.Reply.NOT_PENDING
                 : ConsentDesk.reply(owner, companion, id, decision, note);
         switch (reply) {

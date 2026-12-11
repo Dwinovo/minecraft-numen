@@ -84,7 +84,7 @@ configurations.matching { it.name.startsWith('e2e') }.configureEach {
     resolutionStrategy.eachDependency { details ->
         def pinned = [
                 'io.netty'        : '4.1.97.Final',
-                'com.google.code.gson': '2.10.1',
+                'com.google.code.gson': '2.11.0',
                 'org.slf4j'       : '2.0.9',
         ]
         def version = pinned[details.requested.group]
@@ -95,7 +95,7 @@ configurations.matching { it.name.startsWith('e2e') }.configureEach {
 }
 
 repositories {
-    // MCProtocolLib 不发到 Maven Central。1.21.1 与 1.21 同一个协议号,用的是 1.21 线上最后一个构建(固定到时间戳,不随快照漂移)
+    // MCProtocolLib 不发到 Maven Central。1.21.10 与 1.21.9 同一个协议号,用的是 1.21.9 线上的快照构建(固定到时间戳,不随快照漂移)
     maven { url = 'https://repo.opencollab.dev/maven-snapshots' }
     // MCProtocolLib 依赖的 cloudburstmc 库发在这一个
     maven { url = 'https://repo.opencollab.dev/maven-releases' }
@@ -103,8 +103,8 @@ repositories {
 
 dependencies {
     e2eImplementation project(':numen-api:common')
-    e2eImplementation 'org.geysermc.mcprotocollib:protocol:1.21-20241010.155958-24'
-    e2eImplementation 'com.google.code.gson:gson:2.10.1'
+    e2eImplementation 'org.geysermc.mcprotocollib:protocol:1.21.9-20251210.010914-21'
+    e2eImplementation 'com.google.code.gson:gson:2.11.0'
     e2eImplementation platform('org.junit:junit-bom:5.11.4')
     e2eImplementation 'org.junit.jupiter:junit-jupiter'
     e2eRuntimeOnly 'org.junit.platform:junit-platform-launcher'

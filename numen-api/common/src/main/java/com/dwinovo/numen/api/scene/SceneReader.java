@@ -40,8 +40,8 @@ final class SceneReader {
      * 以 {@code center} 为心、水平与竖直半径都是 {@code range} 的盒子,竖直夹在这一层世界的建造高度里;整个盒子都在高度之外是空。
      */
     static Optional<BoundingBox> box(ServerLevel level, BlockPos center, int range) {
-        int minY = Math.max(level.getMinBuildHeight(), center.getY() - range);
-        int maxY = Math.min(level.getMaxBuildHeight() - 1, center.getY() + range);
+        int minY = Math.max(level.getMinY(), center.getY() - range);
+        int maxY = Math.min(level.getMaxY(), center.getY() + range);
         if (minY > maxY) {
             return Optional.empty();
         }
@@ -152,13 +152,26 @@ final class SceneReader {
                 partlyUnloaded);
     }
 
+    /** 取包用的追踪器不发给任何人:它的同步口什么也不做。 */
+    private static final ServerEntity.Synchronizer NO_SYNC = new ServerEntity.Synchronizer() {
+        @Override
+        public void sendToTrackingPlayers(Packet<? super ClientGamePacketListener> packet) { }
+
+        @Override
+        public void sendToTrackingPlayersAndSelf(Packet<? super ClientGamePacketListener> packet) { }
+
+        @Override
+        public void sendToTrackingPlayersFiltered(Packet<? super ClientGamePacketListener> packet,
+                                                  java.util.function.Predicate<ServerPlayer> filter) { }
+    };
+
     /**
      * 一只实体:代号、名字,和原版它进入 {@code viewer} 视野时发的包里带的那几种。原版发这些包用的 {@code ServerEntity} 是追踪器的,
      * 这里临时造一个只拿来取包:它的构造只读实体此刻的样子,取包不发给任何人。
      */
     private static Scene.Entity entry(ServerLevel level, ServerPlayer viewer, Entity entity) {
         ServerEntity pairing = new ServerEntity(level, entity, entity.getType().updateInterval(),
-                entity.getType().trackDeltas(), packet -> { });
+                entity.getType().trackDeltas(), NO_SYNC);
         List<Packet<? super ClientGamePacketListener>> packets = new ArrayList<>();
         Services.pairing().send(pairing, viewer, packet -> {
             if (Scene.carried(packet) && packets.size() < Scene.MAX_PACKETS) {

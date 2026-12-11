@@ -18,7 +18,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.level.block.state.BlockState;
 
-import java.io.File;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -86,11 +86,11 @@ final class Preview {
         schematic.getMetadata().setTimeCreated(now);
         schematic.getMetadata().setTimeModified(now);
 
-        File dir = new File(DataManager.getSchematicsBaseDirectory(), FOLDER);
-        File file = LitematicaSchematic.fileFromDirAndName(dir, name, FileType.LITEMATICA_SCHEMATIC);
+        Path dir = DataManager.getSchematicsBaseDirectory().resolve(FOLDER);
+        Path file = LitematicaSchematic.fileFromDirAndName(dir, name, FileType.LITEMATICA_SCHEMATIC);
         removeLoaded(file);
         if (!schematic.writeToFile(dir, name, true)) {
-            throw new ApiError(ErrorKind.FAILED, "Litematica could not write " + file.getName() + " to " + dir
+            throw new ApiError(ErrorKind.FAILED, "Litematica could not write " + file.getFileName() + " to " + dir
                     + " (its message is on your owner's screen).", null);
         }
         LitematicaSchematic saved = SchematicHolder.getInstance().getOrLoad(file);
@@ -103,7 +103,7 @@ final class Preview {
     }
 
     /** 这个文件已经加载着的投影和蓝图:同一个文件就是同一份投影,新的来了旧的先走。 */
-    private static void removeLoaded(File file) {
+    private static void removeLoaded(Path file) {
         SchematicPlacementManager manager = DataManager.getSchematicPlacementManager();
         for (SchematicPlacement placement : new ArrayList<>(manager.getAllSchematicsPlacements())) {
             if (file.equals(placement.getSchematicFile())) {
@@ -124,7 +124,7 @@ final class Preview {
      */
     private static BlockState parse(String written, int index) {
         try {
-            return BlockStateParser.parseForBlock(BuiltInRegistries.BLOCK.asLookup(), written.trim(), false).blockState();
+            return BlockStateParser.parseForBlock(BuiltInRegistries.BLOCK, written.trim(), false).blockState();
         } catch (CommandSyntaxException bad) {
             throw new ApiError(ErrorKind.BAD_ARGUMENT, "Cell " + index + ": " + written + " — " + bad.getMessage(), null);
         }

@@ -428,7 +428,7 @@ public final class ScanApi {
     @SeeAlso({"minecraft.scan.block", "minecraft.scan.entities"})
     public static Sight sight(ServerCall call, Look args) {
         NumenPlayer her = call.her();
-        ServerLevel level = her.serverLevel();
+        ServerLevel level = her.level();
         Vec3 eye = her.getEyePosition();
         CellOrEntity target = args.target();
         boolean visible;

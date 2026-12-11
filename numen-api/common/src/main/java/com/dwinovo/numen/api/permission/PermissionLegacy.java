@@ -66,8 +66,8 @@ public final class PermissionLegacy {
             }
         }
         Map<UUID, Settings> out = new LinkedHashMap<>();
-        CompoundTag companions = tag.getCompound(COMPANIONS);
-        for (String key : companions.getAllKeys()) {
+        CompoundTag companions = tag.getCompoundOrEmpty(COMPANIONS);
+        for (String key : companions.keySet()) {
             UUID companion;
             try {
                 companion = UUID.fromString(key);
@@ -75,34 +75,35 @@ public final class PermissionLegacy {
                 Constants.LOG.error("[numen-permission] the permission save has unreadable content: '{}' is not a companion id", key);
                 continue;
             }
-            out.put(companion, read(companions.getCompound(key)));
+            out.put(companion, read(companions.getCompoundOrEmpty(key)));
         }
         return out;
     }
 
     private static Settings read(CompoundTag one) {
         Settings out = Settings.FACTORY;
-        CompoundTag tiers = one.getCompound(TIERS);
-        for (String word : tiers.getAllKeys()) {
+        CompoundTag tiers = one.getCompoundOrEmpty(TIERS);
+        for (String word : tiers.keySet()) {
             Verb verb = Verb.byWord(word);
-            Tier tier = Tier.byWord(tiers.getString(word));
+            Tier tier = Tier.byWord(tiers.getStringOr(word, ""));
             if (verb == null || tier == null) {
                 Constants.LOG.error("[numen-permission] the permission save has unreadable content: tier {}={}", word,
-                        tiers.getString(word));
+                        tiers.getStringOr(word, ""));
                 continue;
             }
             out = out.withTier(verb, tier);
         }
-        CompoundTag names = one.getCompound(NAMES);
-        for (String word : names.getAllKeys()) {
+        CompoundTag names = one.getCompoundOrEmpty(NAMES);
+        for (String word : names.keySet()) {
             Verb verb = Verb.byWord(word);
             if (verb == null) {
                 Constants.LOG.error("[numen-permission] the permission save has unreadable content: list of {}", word);
                 continue;
             }
-            for (Tag name : names.getList(word, Tag.TAG_STRING)) {
-                if (!name.getAsString().isBlank()) {
-                    out = out.withName(verb, name.getAsString());
+            for (Tag name : names.getListOrEmpty(word)) {
+                String text = name.asString().orElse("");
+                if (!text.isBlank()) {
+                    out = out.withName(verb, text);
                 }
             }
         }

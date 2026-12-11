@@ -138,7 +138,7 @@ public final class TradeApi {
                     offer.getMaxUses(), offer.isOutOfStock()));
         }
         return trader instanceof VillagerDataHolder villager
-                ? new TradeOffers(trades, Optional.of(villager.getVillagerData().getLevel()), Optional.of(menu.getTraderXp()))
+                ? new TradeOffers(trades, Optional.of(villager.getVillagerData().level()), Optional.of(menu.getTraderXp()))
                 : new TradeOffers(trades, Optional.empty(), Optional.empty());
     }
 

@@ -2,7 +2,6 @@ package com.dwinovo.numen.plugins.minecraft;
 
 import com.dwinovo.numen.plugins.minecraft.init.InitTag;
 
-import net.minecraft.core.MappedRegistry;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
@@ -30,10 +29,11 @@ public final class ThrowawayTagTestSupport {
     private ThrowawayTagTestSupport() {}
 
     /** 幂等:每个测试类的 {@code @BeforeAll} 都可以调。 */
-    @SuppressWarnings("unchecked")
+    // 冻结的注册表拒绝直写标签;原版装数据包走 prepareTagReload,这里走同一条路
     public static void bind() {
-        ((MappedRegistry<Item>) BuiltInRegistries.ITEM).bindTags(java.util.Map.of(
-                InitTag.THROWAWAY,
-                MATERIALS.stream().map(BuiltInRegistries.ITEM::wrapAsHolder).toList()));
+        BuiltInRegistries.ITEM.prepareTagReload(new net.minecraft.tags.TagLoader.LoadResult<>(
+                net.minecraft.core.registries.Registries.ITEM,
+                java.util.Map.of(InitTag.THROWAWAY, MATERIALS.stream().map(BuiltInRegistries.ITEM::wrapAsHolder).toList())))
+                .apply();
     }
 }

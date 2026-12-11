@@ -43,7 +43,7 @@ public final class BuildOps {
     public static Job<BuildCompanionTask.Placed> place(ServerCall call, Design design) {
         NumenPlayer her = call.her();
         List<BuildTaskRecord.Target> targets = plan(her, design);
-        if (Changes.between(targets, seen(her.serverLevel())).none()) {
+        if (Changes.between(targets, seen(her.level())).none()) {
             return Job.done(BuildCompanionTask.Placed.NOTHING);
         }
         boolean consume = !WorkProfile.of(her).freeMaterials();
@@ -72,7 +72,7 @@ public final class BuildOps {
      */
     public static Diff diff(NumenPlayer her, Design design) {
         List<BuildTaskRecord.Target> targets = plan(her, design);
-        if (Changes.between(targets, seen(her.serverLevel())).none()) {
+        if (Changes.between(targets, seen(her.level())).none()) {
             return new Diff(0, 0, List.of(), 0, 0, 0, Map.of(), shortOf(her, Map.of()));
         }
         BuildTaskRecord record = new BuildTaskRecord("minecraft.build.diff", "", 0, targets,

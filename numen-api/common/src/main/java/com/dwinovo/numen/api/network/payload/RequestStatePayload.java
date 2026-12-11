@@ -82,7 +82,7 @@ public record RequestStatePayload(UUID uuid) implements CustomPacketPayload {
         net.minecraft.world.entity.Entity vehicle = numen.getVehicle();
         return new NumenStatePayload(numen.getUUID(), true, items, craft,
                 numen.getFoodData().getFoodLevel(), numen.getFoodData().getSaturationLevel(),
-                inv.selected, numen.getOffhandItem().copy(), effects,
+                inv.getSelectedSlot(), numen.getOffhandItem().copy(), effects,
                 vehicle == null ? "" : com.dwinovo.numen.api.sdk.EntityLabel.of(vehicle),
                 com.dwinovo.numen.api.NumenPlugins.bodyStateFragments(numen));
     }

@@ -61,7 +61,7 @@ public final class Owners {
             } else if (her.isOwnedByPlayer(owner)) {
                 said = "your owner";
             } else {
-                return EntityLabel.shown(owner, NumenPlayer.playerName(her.getServer(), owner));
+                return EntityLabel.shown(owner, NumenPlayer.playerName(her.level().getServer(), owner));
             }
         }
         return said;

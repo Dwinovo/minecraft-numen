@@ -10,17 +10,23 @@
     "PlayerListRespawnMixin",
     "ServerPlayerGameModeHarvestMixin",
     "ServerLevelHarvestMixin",
+    "PlayerProfileAccessor",
     "MixinServerCommonPacketListener",
     "MinecraftServerSaveMixin"
   ],
   "client": [
     "ChatComponentAccessor",
     "EditBoxAccessor",
-    "ToastComponentAccessor",
+    "ToastManagerAccessor",
     "EntityLevelInvoker",
     "MixinGuiCrosshair",
     "MixinKeyboardInput",
-    "MixinPlayerRenderer"
+    "MixinGuiGraphics",
+    "GuiGraphicsAccessor",
+    "GameRendererAccessor",
+    "GuiRendererAccessor",
+    "MixinGuiRenderer",
+    "MixinLivingEntityRenderer"
   ],
   "server": [],
   "injectors": {

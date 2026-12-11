@@ -4,7 +4,7 @@ import com.dwinovo.numen.api.client.ui.mc.McDrawSurface;
 import com.dwinovo.numen.api.CompanionPortrait;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.PlayerFaceRenderer;
-import net.minecraft.client.resources.PlayerSkin;
+import net.minecraft.world.entity.player.PlayerSkin;
 
 import java.util.List;
 import java.util.UUID;
@@ -64,7 +64,7 @@ public final class CompanionFace {
                                 PlayerSkin skin, com.dwinovo.numen.api.client.ui.HeadMotion motion,
                                 float x, float y, float size, int tint) {
         if (drawnByPlugin(g, companion, Math.round(x), Math.round(y), Math.round(size))) return;
-        com.dwinovo.numen.api.client.ui.HeadPainter.draw(s, new com.dwinovo.numen.api.client.ui.mc.McHeadSkin(skin.texture()),
+        com.dwinovo.numen.api.client.ui.HeadPainter.draw(s, new com.dwinovo.numen.api.client.ui.mc.McHeadSkin(skin.body().texturePath()),
                 motion, x, y, size, tint);
     }
 

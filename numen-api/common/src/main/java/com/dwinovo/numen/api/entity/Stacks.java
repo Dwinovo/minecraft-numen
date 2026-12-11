@@ -64,7 +64,7 @@ public final class Stacks {
     /** 主背包里这种物品、记号是 {@code code} 的那一种的一叠;她已经没有这一种了为空。 */
     public static Optional<ItemStack> carried(Inventory inventory, Item item, String code,
                                               HolderLookup.Provider registries) {
-        for (ItemStack stack : inventory.items) {
+        for (ItemStack stack : inventory.getNonEquipmentItems()) {
             if (stack.is(item) && code(stack, registries).equals(code)) {
                 return Optional.of(stack);
             }
@@ -115,14 +115,14 @@ public final class Stacks {
     public static Optional<Pick> pick(Inventory inventory, Which which) {
         List<Integer> order = order(inventory);
         for (int first : order) {
-            ItemStack chosen = inventory.items.get(first);
+            ItemStack chosen = inventory.getNonEquipmentItems().get(first);
             if (chosen.isEmpty() || !which.matches(chosen)) {
                 continue;
             }
             List<Integer> slots = new ArrayList<>();
             int count = 0;
             for (int slot : order) {
-                ItemStack there = inventory.items.get(slot);
+                ItemStack there = inventory.getNonEquipmentItems().get(slot);
                 if (sameKind(chosen, there)) {
                     slots.add(slot);
                     count += there.getCount();
@@ -136,9 +136,9 @@ public final class Stacks {
     /** 查叠的次序:主手那一格,再是所有格按格号。 */
     private static List<Integer> order(Inventory inventory) {
         List<Integer> order = new ArrayList<>();
-        order.add(inventory.selected);
-        for (int i = 0; i < inventory.items.size(); i++) {
-            if (i != inventory.selected) {
+        order.add(inventory.getSelectedSlot());
+        for (int i = 0; i < inventory.getNonEquipmentItems().size(); i++) {
+            if (i != inventory.getSelectedSlot()) {
                 order.add(i);
             }
         }

@@ -49,8 +49,8 @@ public final class Echo implements CommandResultCallback {
      * 执行期间服务端直接对她说的话也收进结果。
      */
     public static Outcome asHer(NumenPlayer her, String line) {
-        Echo echo = new Echo(her.shouldInformAdmins());
-        her.fakeClient().runCommand(echo::toHer, () -> her.getServer().getCommands().performPrefixedCommand(
+        Echo echo = new Echo(her.commandSource().shouldInformAdmins());
+        her.fakeClient().runCommand(echo::toHer, () -> her.level().getServer().getCommands().performPrefixedCommand(
                 her.createCommandSourceStack().withSource(echo.source()).withCallback(echo), line));
         return new Outcome(echo.lines(), echo.result(), echo.succeeded());
     }

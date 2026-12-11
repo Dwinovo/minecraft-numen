@@ -80,7 +80,7 @@ public final class CommandApi {
             throw new ApiError(ErrorKind.BAD_ARGUMENT, "there is no command to run.", Call.of("minecraft.command.run", HELP));
         }
         NumenPlayer her = call.her();
-        CommandDispatcher<CommandSourceStack> dispatcher = her.getServer().getCommands().getDispatcher();
+        CommandDispatcher<CommandSourceStack> dispatcher = her.level().getServer().getCommands().getDispatcher();
         String problem = problem(dispatcher, line, her.createCommandSourceStack());
         if (problem != null) {
             throw new ApiError(ErrorKind.BAD_ARGUMENT, problem, null);
@@ -126,7 +126,7 @@ public final class CommandApi {
      * @throws ApiError {@link ErrorKind#FAILED}:没跑成,说它说了什么
      */
     private static Ran perform(NumenPlayer her, String line) {
-        CommandDispatcher<CommandSourceStack> dispatcher = her.getServer().getCommands().getDispatcher();
+        CommandDispatcher<CommandSourceStack> dispatcher = her.level().getServer().getCommands().getDispatcher();
         String[] words = line.split(" ", 2);
         if (words[0].equals(HELP)) {
             return help(her, dispatcher, line, words.length == 2 ? words[1] : "");

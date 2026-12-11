@@ -29,7 +29,7 @@ import java.util.Set;
  * {@code SectionPos → { Block → 段内位置集 }} 的倒排索引,只有读过的 section 才有条目。三条供给让它
  * 保持新鲜:
  * <ol>
- *   <li><b>方块变更钩子</b>——{@code ServerLevel.onBlockStateChange}(即原版 POI 系统自己的写入口)每次
+ *   <li><b>方块变更钩子</b>——{@code ServerLevel.updatePOIOnBlockStateChange}(即原版 POI 系统自己的写入口)每次
  *       服务端方块变化调用 {@link #onBlockChange};无关方块两次哈希查询即返回,没有任何登记时第一行即返回。
  *       挖掉的目标实时出索引,长出的树苗实时进索引。</li>
  *   <li><b>懒构建</b>——搜索碰到没有新鲜条目的 section 时就地构建:palette 预筛(不含任何登记方块的
@@ -49,7 +49,7 @@ import java.util.Set;
  * 标记——取用时对【该一个 section】现场取位。稀疏目标(矿石)与成簇目标(原木)全量索引。
  *
  * <h2>线程契约</h2>
- * 全部状态仅服务端主线程读写。worldgen 线程途经 onBlockStateChange 的写入被直接丢弃——新生成区块首次
+ * 全部状态仅服务端主线程读写。worldgen 线程途经 updatePOIOnBlockStateChange 的写入被直接丢弃——新生成区块首次
  * 被搜索时懒构建自然收录(与原版 POI 的自愈口径一致)。
  */
 final class TargetIndex {

@@ -83,8 +83,8 @@ final class Burial {
             this.start = start;
             this.startKey = start.asLong();
             this.tall = Clearance.topCell(model.body().stats(), 0) + 1;
-            this.minY = view.getMinBuildHeight();
-            this.maxY = view.getMaxBuildHeight();
+            this.minY = view.getMinY();
+            this.maxY = view.getMaxY() + 1;
             best.defaultReturnValue(Double.POSITIVE_INFINITY);
         }
 
