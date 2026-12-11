@@ -109,8 +109,9 @@ public final class EventTypes {
      */
     public static final String COMPANION_HURT = "companion_hurt";
     /**
-     * 半径内有一只怪盯上了她(它的攻击目标变成她)。恒为急件:它还没动手,她不知道就是等着挨打——打还是躲、先下手还是拉开,她当场定。
-     * 它盯着期间不再发,放弃又盯上的抖动和她挨打共用一把去抖窗口,见 {@code Vigil}。
+     * 半径内有一只怪盯上了她(它的攻击目标变成她)。急不急由发送方定({@code Vigil}):不在交手时,一个窗口里第一条是急件——它还没动手,
+     * 她不知道就是等着挨打;正在交手时只送达、不打断——她手上的战斗程序本来就在对付它们。它盯着期间不再发,放弃又盯上的抖动和她挨打共用
+     * 一把去抖窗口。
      */
     public static final String TARGETED = "targeted";
     /**
@@ -373,7 +374,7 @@ public final class EventTypes {
         register(new Type(ADVANCEMENT_REWARD, s -> s, s -> null, false, false, Delivery.AMBIENT, false));
         register(event(OWNER_HURT, false));
         register(event(COMPANION_HURT, true));
-        register(event(TARGETED, true));
+        register(event(TARGETED, false));
         register(new Type(GONE, s -> s, s -> null, false, false, Delivery.AMBIENT, false));
         register(event(TIMER, true));
         register(event(WOKE, true));

@@ -168,9 +168,10 @@ public final class NumenEvents {
     }
 
     /**
-     * 半径内一只怪盯上了她。<b>恒为急件</b>——它还没动手,不叫醒她就是等着挨打。检测与去抖在 {@code Vigil}:盯着期间只发一次。
+     * 半径内一只怪盯上了她。检测、去抖与急不急在 {@code Vigil}:盯着期间只发一次;不在交手时一个窗口里第一条是急件——它还没动手,
+     * 不叫醒她就是等着挨打;正在交手时只送达。
      */
-    public static void targeted(NumenPlayer companion, Mob mob) {
+    public static void targeted(NumenPlayer companion, Mob mob, boolean urgent) {
         String id = EntityLabel.shown(mob);
         long distance = Math.round(companion.distanceTo(mob));
         String bearing = CompassUtil.compass(companion, mob);
@@ -179,8 +180,9 @@ public final class NumenEvents {
         attrs.put("distance", String.valueOf(distance));
         attrs.put("bearing", bearing);
         emit(companion, EventTypes.TARGETED, attrs, id + " is now targeting you, about " + distance
-                + " blocks away to the " + bearing + " — decide whether to fight it, fall back, or break line of sight",
-                true);
+                + " blocks away to the " + bearing
+                + (urgent ? " — decide whether to fight it, fall back, or break line of sight" : ""),
+                urgent);
     }
 
     /**

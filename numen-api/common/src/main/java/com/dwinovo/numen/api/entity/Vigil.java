@@ -6,6 +6,7 @@ import com.dwinovo.numen.api.task.CompanionTickDispatcher;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.entity.player.Player;
 
 import java.util.ArrayList;
@@ -57,9 +58,10 @@ public final class Vigil {
                 mob -> mob.isAlive() && mob.getTarget() == her);
         Map<UUID, Mob> byId = new LinkedHashMap<>();
         hunters.forEach(mob -> byId.put(mob.getUUID(), mob));
-        for (UUID id : targeting.poll(byId.keySet(), now)) {
-            Mob mob = byId.get(id);
-            NumenEvents.targeted(her, mob);
+        boolean fighting = CompanionTickDispatcher.engagedBy(her).stream().anyMatch(e -> e instanceof Enemy && e.isAlive());
+        for (var report : targeting.poll(byId.keySet(), now, fighting)) {
+            Mob mob = byId.get(report.target());
+            NumenEvents.targeted(her, mob, report.urgent());
             follow(mob);
         }
 
