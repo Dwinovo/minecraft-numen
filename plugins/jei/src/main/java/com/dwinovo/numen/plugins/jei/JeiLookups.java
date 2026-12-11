@@ -15,12 +15,12 @@ import mezz.jei.api.ingredients.ITypedIngredient;
 import mezz.jei.api.recipe.IFocus;
 import mezz.jei.api.recipe.IRecipeManager;
 import mezz.jei.api.recipe.RecipeIngredientRole;
-import mezz.jei.api.recipe.RecipeType;
+import mezz.jei.api.recipe.types.IRecipeType;
 import mezz.jei.api.recipe.category.IRecipeCategory;
 import mezz.jei.api.runtime.IJeiRuntime;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.FormattedText;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import org.slf4j.Logger;
@@ -117,7 +117,7 @@ final class JeiLookups {
     /** 一个类别里对得上焦点的每条配方。每条自成一格:一条读不出的配方只丢它自己。 */
     private static <T> void collect(IJeiRuntime runtime, IRecipeCategory<T> category, IFocus<?> focus, Collected into) {
         IRecipeManager manager = runtime.getRecipeManager();
-        RecipeType<T> type = category.getRecipeType();
+        IRecipeType<T> type = category.getRecipeType();
         IJeiHelpers helpers = runtime.getJeiHelpers();
         List<String> catalysts = manager.createRecipeCatalystLookup(type).get()
                 .map(catalyst -> describe(helpers, catalyst, true).text()).distinct().toList();
@@ -144,8 +144,8 @@ final class JeiLookups {
         List<String> also = made.stream().filter(entry -> entry != main).map(Entry::text).toList();
         List<String> taken = supplier.getIngredients(RecipeIngredientRole.INPUT).stream()
                 .map(typed -> describe(helpers, typed, false).text()).distinct().toList();
-        ResourceLocation id = category.getRegistryName(recipe);
-        return new Recipe(Optional.ofNullable(id).map(ResourceLocation::toString), category.getRecipeType().getUid().toString(),
+        Identifier id = category.getRegistryName(recipe);
+        return new Recipe(Optional.ofNullable(id).map(Identifier::toString), category.getRecipeType().getUid().toString(),
                 Optional.of(categoryName), main == null ? "nothing listed" : main.name(), main == null ? 0 : (int) Math.min(main.amount(), Integer.MAX_VALUE),
                 listed(also), listed(taken), catalysts, Optional.empty(), Optional.empty(), Optional.empty());
     }
@@ -176,11 +176,11 @@ final class JeiLookups {
     private static <V> Entry describe(IJeiHelpers helpers, ITypedIngredient<V> typed, boolean fullId) {
         Optional<ItemStack> stack = typed.getItemStack();
         if (stack.isPresent()) {
-            ResourceLocation key = BuiltInRegistries.ITEM.getKey(stack.get().getItem());
+            Identifier key = BuiltInRegistries.ITEM.getKey(stack.get().getItem());
             return new Entry(fullId ? key.toString() : key.getPath(), stack.get().getCount(), true, false);
         }
         IIngredientHelper<V> helper = helpers.getIngredientManager().getIngredientHelper(typed.getType());
-        ResourceLocation key = helper.getResourceLocation(typed.getIngredient());
+        Identifier key = helper.getResourceLocation(typed.getIngredient());
         if (typed.getType().equals(helpers.getPlatformFluidHelper().getFluidIngredientType())) {
             return new Entry(key.getPath(), NumenJei.host().milliBuckets(typed.getIngredient()), false, true);
         }

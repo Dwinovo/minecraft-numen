@@ -105,7 +105,7 @@ public final class DropCompanionTask extends AbstractCompanionTask<DropItemsTask
             return "";
         }
         List<String> left = new ArrayList<>();
-        for (Stacks.Kind kind : Stacks.kinds(player.getInventory().items)) {
+        for (Stacks.Kind kind : Stacks.kinds(player.getInventory().getNonEquipmentItems())) {
             if (kind.sample().is(pick.get().sample().getItem())
                     && !Stacks.sameKind(kind.sample(), pick.get().sample())) {
                 left.add(StackLabel.brief(player, kind.sample()) + " x" + kind.count());

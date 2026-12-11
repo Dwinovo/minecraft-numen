@@ -1,7 +1,7 @@
 package com.dwinovo.numen.api.client.screen;
 
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.TextColor;
 import net.minecraft.util.FormattedCharSequence;
@@ -54,7 +54,7 @@ public final class Nb {
     }
 
     /** Square thick border = four filled edge rects (no rounded corners). */
-    public static void border(GuiGraphics g, int x, int y, int w, int h, int t, int color) {
+    public static void border(GuiGraphicsExtractor g, int x, int y, int w, int h, int t, int color) {
         g.fill(x, y, x + w, y + t, color);
         g.fill(x, y + h - t, x + w, y + h, color);
         g.fill(x, y, x + t, y + h, color);

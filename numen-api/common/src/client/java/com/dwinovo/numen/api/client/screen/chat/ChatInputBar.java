@@ -309,7 +309,7 @@ public final class ChatInputBar {
 
     // ---- 宿主转发面 ----
 
-    public void render(GuiGraphics g, int mouseX, int mouseY, long nowMs, NumenTheme.Colors c) {
+    public void render(GuiGraphicsExtractor g, int mouseX, int mouseY, long nowMs, NumenTheme.Colors c) {
         refreshEnablement();
         long now = System.currentTimeMillis();
         IDrawSurface s = new McDrawSurface(g, Minecraft.getInstance().font);

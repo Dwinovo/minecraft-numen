@@ -33,12 +33,12 @@ import java.util.concurrent.CompletableFuture;
  * "换取数"这一步两侧机制不同,所以实例经
  * {@link com.dwinovo.numen.api.platform.services.IVoiceSoundFactory} 创建：
  * <ul>
- *   <li><b>NeoForge</b> — 其 1.21.1 补丁已提前引入后续 MC 版本的
+ *   <li><b>NeoForge</b> — 其 1.21.11 补丁已提前引入后续 MC 版本的
  *       {@code SoundInstance.getStream(SoundBufferLibrary, Sound, boolean)}
  *       官方钩子,{@code SoundEngine.play} 直接调它。工厂返回覆写了该钩子的
  *       {@code NeoEntityVoiceSound},零 mixin——这已是官方钩子的最终形态;</li>
  *   <li><b>Fabric</b> — 运行 vanilla 字节码,取数仍是
- *       {@code SoundBufferLibrary.getStream(ResourceLocation, boolean)} 调用,
+ *       {@code SoundBufferLibrary.getStream(Identifier, boolean)} 调用,
  *       由 fabric 模块的 {@code MixinSoundEngine} 包住,换成
  *       {@link #openStream()},工厂返回本类。vanilla 正式引入官方钩子的
  *       版本再删该 mixin 改覆写。</li>

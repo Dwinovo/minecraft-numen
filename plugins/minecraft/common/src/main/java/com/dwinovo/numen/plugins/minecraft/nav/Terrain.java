@@ -37,7 +37,7 @@ public final class Terrain {
 
     /** {@code player} 此刻所在的世界,按她的身体尺寸与能力。 */
     public static Terrain of(ServerPlayer player) {
-        return new Terrain(new LiveWorld(player.serverLevel()), Snapshots.stats(player));
+        return new Terrain(new LiveWorld(player.level()), Snapshots.stats(player));
     }
 
     /** {@code (x, z)} 这一列所在的区块已经加载。 */

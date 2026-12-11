@@ -92,8 +92,8 @@ public final class ContactLook {
         var connection = Minecraft.getInstance().getConnection();
         if (connection != null) {
             for (var online : connection.getOnlinePlayers()) {
-                if (com.dwinovo.numen.api.sdk.EntityLabel.shown(online.getProfile().getId(), null).equals(identity)) {
-                    return online.getProfile().getName();
+                if (com.dwinovo.numen.api.sdk.EntityLabel.shown(online.getProfile().id(), null).equals(identity)) {
+                    return online.getProfile().name();
                 }
             }
         }
@@ -124,7 +124,7 @@ public final class ContactLook {
             @Override
             public void head(IDrawSurface s, String place, boolean busy, HeadMotion.Look look, long nowMs, float x, float y,
                              float size, int tint) {
-                HeadPainter.draw(s, new McHeadSkin(KnownSkins.of(player).texture()), CompanionFace.motion(place, busy, look, nowMs),
+                HeadPainter.draw(s, new McHeadSkin(KnownSkins.of(player).body().texturePath()), CompanionFace.motion(place, busy, look, nowMs),
                         x, y, size, tint);
             }
 

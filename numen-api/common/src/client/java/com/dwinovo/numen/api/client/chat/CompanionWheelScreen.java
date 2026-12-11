@@ -19,11 +19,16 @@ import com.dwinovo.numen.api.client.ui.part.Wheel;
 import com.dwinovo.numen.api.data.ModLanguageData.Keys;
 
 import com.mojang.blaze3d.platform.InputConstants;
+import com.mojang.blaze3d.platform.Window;
 
 import net.minecraft.client.KeyMapping;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 
 import org.lwjgl.glfw.GLFW;
@@ -78,13 +83,13 @@ public class CompanionWheelScreen extends Screen {
         return CROSSHAIR.at(now);
     }
 
-    private static boolean physicallyDown(long window, KeyMapping k) {
+    private static boolean physicallyDown(Window window, KeyMapping k) {
         if (k.isUnbound()) {
             return false;
         }
         InputConstants.Key key = InputConstants.getKey(k.saveString());
         if (key.getType() == InputConstants.Type.MOUSE) {
-            return GLFW.glfwGetMouseButton(window, key.getValue()) == GLFW.GLFW_PRESS;
+            return GLFW.glfwGetMouseButton(window.handle(), key.getValue()) == GLFW.GLFW_PRESS;
         }
         return InputConstants.isKeyDown(window, key.getValue());
     }
@@ -95,27 +100,28 @@ public class CompanionWheelScreen extends Screen {
      * 意图全是零——这里按 GLFW 物理按键状态原样重建,奔跑不为选人断步,
      * 开盘前就按住的 W 也无缝接上。不碰 {@code KeyMapping} 状态,键位
      * 冲突类模组无感。鼠标视角仍锁定(被转盘征用),武器轮盘式取舍。
+     *
+     * <p>按键意图是一条不可变的 {@code Input} 记录,整条重建;潜行减速由 {@code LocalPlayer.aiStep}
+     * 在 {@code input.tick()} 之后自己乘,这里不施加。疾跑位沿用原版本 tick 采到的值(疾跑键随开屏失活,
+     * 已在跑的状态靠移动意图不断档保住)。
+     *
+     * <p>移动意图是 {@code ClientInput} 里一个受保护的 {@code moveVector}:这里只算出它(左右、前后各取 ±1/0,
+     * 再 {@code normalized()},斜走不比直走快,与原版采样同一算法),由 {@code MixinKeyboardInput} 写回。
      */
-    public static void feedMovement(net.minecraft.client.player.Input input,
-                                    float sneakingSpeedMultiplier) {
+    public static net.minecraft.world.phys.Vec2 feedMovement(net.minecraft.client.player.ClientInput input) {
         Minecraft mc = Minecraft.getInstance();
-        long window = mc.getWindow().getWindow();
+        Window window = mc.getWindow();
         boolean up = physicallyDown(window, mc.options.keyUp);
         boolean down = physicallyDown(window, mc.options.keyDown);
         boolean left = physicallyDown(window, mc.options.keyLeft);
         boolean right = physicallyDown(window, mc.options.keyRight);
-        input.up = up;
-        input.down = down;
-        input.left = left;
-        input.right = right;
-        input.forwardImpulse = (up ? 1f : 0f) - (down ? 1f : 0f);
-        input.leftImpulse = (left ? 1f : 0f) - (right ? 1f : 0f);
-        input.jumping = physicallyDown(window, mc.options.keyJump);
-        input.shiftKeyDown = physicallyDown(window, mc.options.keyShift);
-        if (input.shiftKeyDown) {
-            input.forwardImpulse *= sneakingSpeedMultiplier;
-            input.leftImpulse *= sneakingSpeedMultiplier;
-        }
+        boolean jump = physicallyDown(window, mc.options.keyJump);
+        boolean shift = physicallyDown(window, mc.options.keyShift);
+        input.keyPresses = new net.minecraft.world.entity.player.Input(
+                up, down, left, right, jump, shift, input.keyPresses.sprint());
+        float forward = (up ? 1f : 0f) - (down ? 1f : 0f);
+        float strafe = (left ? 1f : 0f) - (right ? 1f : 0f);
+        return new net.minecraft.world.phys.Vec2(strafe, forward).normalized();
     }
 
     /** 轮盘的圆心:屏幕正中,落在整单位上(整圈的环与转着的那一段才对得齐)。 */
@@ -128,14 +134,14 @@ public class CompanionWheelScreen extends Screen {
     }
 
     @Override
-    public void render(GuiGraphics g, int mouseX, int mouseY, float partialTicks) {
+    public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTicks) {
         // 崩溃护栏:轮盘渲染出错直接关盘,不带走游戏
         if (!SafeUi.run("wheel-render", () -> renderInner(g, mouseX, mouseY))) {
             onClose();
         }
     }
 
-    private void renderInner(GuiGraphics g, int mouseX, int mouseY) {
+    private void renderInner(GuiGraphicsExtractor g, int mouseX, int mouseY) {
         if (entries.isEmpty()) {
             onClose();
             return;
@@ -162,8 +168,8 @@ public class CompanionWheelScreen extends Screen {
     }
 
     @Override
-    public boolean mouseClicked(double mouseX, double mouseY, int button) {
-        if (button == 0) pick();
+    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        if (event.button() == 0) pick();
         return true;
     }
 
@@ -174,13 +180,13 @@ public class CompanionWheelScreen extends Screen {
     }
 
     @Override
-    public boolean keyReleased(int keyCode, int scanCode, int modifiers) {
+    public boolean keyReleased(KeyEvent event) {
         // 按住开、松开定:轮盘键抬起就是选(对讲机手感)
-        if (NumenKeys.COMPANION_WHEEL.matches(keyCode, scanCode)) {
+        if (NumenKeys.COMPANION_WHEEL.matches(event)) {
             pick();
             return true;
         }
-        return super.keyReleased(keyCode, scanCode, modifiers);
+        return super.keyReleased(event);
     }
 
     /** 选指着的那一位,然后关;谁也没指着就只是关。 */

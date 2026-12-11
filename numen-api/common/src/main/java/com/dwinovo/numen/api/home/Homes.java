@@ -119,7 +119,7 @@ public final class Homes {
         if (current == null || currentServer != server) {
             var singleplayer = server.getSingleplayerProfile();
             current = new Homes(server.getWorldPath(LevelResource.ROOT).resolve(WORLD_DIR), NumenPaths.config(),
-                    NumenIo.lanes(), singleplayer == null ? null : singleplayer.getId());
+                    NumenIo.lanes(), singleplayer == null ? null : singleplayer.id());
             currentServer = server;
         }
         return current;

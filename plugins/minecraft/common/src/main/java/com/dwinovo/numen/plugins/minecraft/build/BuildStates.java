@@ -57,7 +57,7 @@ public final class BuildStates {
                                                                                             boolean allowNbt) {
         try {
             return net.minecraft.commands.arguments.blocks.BlockStateParser.parseForBlock(
-                    net.minecraft.core.registries.BuiltInRegistries.BLOCK.asLookup(), written.trim(), allowNbt);
+                    net.minecraft.core.registries.BuiltInRegistries.BLOCK, written.trim(), allowNbt);
         } catch (com.mojang.brigadier.exceptions.CommandSyntaxException bad) {
             // 原版解析器的话已经足够具体("Unknown block type"、"does not have property"),原样转述,不再翻译一遍
             throw new IllegalArgumentException(written.trim() + " — " + bad.getMessage());
@@ -184,7 +184,7 @@ public final class BuildStates {
             net.minecraft.world.level.block.Block block) {
         // 耕地与土径是拿锄/锹在土上加工出来的。它们自述的是自己(那两件物品存在),
         // 但人手上没有"一块耕地"可放。
-        if (block instanceof net.minecraft.world.level.block.FarmBlock
+        if (block instanceof net.minecraft.world.level.block.FarmlandBlock
                 || block instanceof net.minecraft.world.level.block.DirtPathBlock) {
             return net.minecraft.world.item.Items.DIRT;
         }

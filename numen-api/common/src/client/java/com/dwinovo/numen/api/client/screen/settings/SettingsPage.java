@@ -114,6 +114,6 @@ abstract class SettingsPage implements Page {
 
     /** 给控件用的时刻(控件库的过渡走这只钟)。 */
     protected static long clock() {
-        return net.minecraft.Util.getMillis();
+        return net.minecraft.util.Util.getMillis();
     }
 }

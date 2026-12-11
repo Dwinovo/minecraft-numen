@@ -6,33 +6,40 @@ import com.dwinovo.numen.api.scene.Scene;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.multiplayer.ClientPacketListener;
-import net.minecraft.client.renderer.DimensionSpecialEffects;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.core.RegistryAccess;
+import net.minecraft.core.particles.ExplosionParticleInfo;
+import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.AbortableIterationConsumer;
 import net.minecraft.util.Mth;
-import net.minecraft.util.profiling.InactiveProfiler;
+import net.minecraft.util.random.WeightedList;
 import net.minecraft.world.Difficulty;
 import net.minecraft.world.TickRateManager;
+import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.flag.FeatureFlagSet;
 import net.minecraft.world.item.alchemy.PotionBrewing;
-import net.minecraft.world.item.crafting.RecipeManager;
+import net.minecraft.world.item.crafting.RecipeAccess;
+import net.minecraft.world.attribute.EnvironmentAttributeSystem;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.ColorResolver;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.border.WorldBorder;
+import net.minecraft.world.level.ExplosionDamageCalculator;
 import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.EntityBlock;
 import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.dimension.DimensionType;
+import net.minecraft.world.level.block.entity.FuelValues;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.chunk.ChunkSource;
@@ -72,7 +79,8 @@ final class SceneLevel extends Level {
 
     private final Scene scene;
     private final ClientPacketListener connection;
-    private final DimensionSpecialEffects effects;
+    private final DimensionType.CardinalLightType cardinalLight;
+    private final EnvironmentAttributeSystem environmentAttributes;
     private final Long2ObjectOpenHashMap<BlockEntity> blockEntities = new Long2ObjectOpenHashMap<>();
     /** 场景里还原出来的实体,网络编号到实体;只有这些答得到。 */
     private final Map<Integer, Entity> entities = new LinkedHashMap<>();
@@ -82,10 +90,19 @@ final class SceneLevel extends Level {
 
     SceneLevel(Scene scene, ClientPacketListener connection) {
         super(new ClientLevel.ClientLevelData(Difficulty.PEACEFUL, false, false), scene.dimension(),
-                connection.registryAccess(), scene.dimensionType(), () -> InactiveProfiler.INSTANCE, true, false, 0L, 1000000);
+                connection.registryAccess(), scene.dimensionType(), true, false, 0L, 1000000);
         this.scene = scene;
         this.connection = connection;
-        this.effects = DimensionSpecialEffects.forType(scene.dimensionType().value());
+        this.cardinalLight = scene.dimensionType().value().cardinalLightType();
+        this.environmentAttributes = EnvironmentAttributeSystem.builder().addDefaultLayers(this).build();
+    }
+
+    /** 假世界没有世界边界:默认的那一个大到够不着。 */
+    private final WorldBorder worldBorder = new WorldBorder();
+
+    @Override
+    public WorldBorder getWorldBorder() {
+        return worldBorder;
     }
 
     // ---- 方块与流体 ----
@@ -230,6 +247,13 @@ final class SceneLevel extends Level {
         };
     }
 
+    // NeoForge 给 Level 加了一个抽象方法(龙的分身部件),它的返回类型是 NeoForge 的类;别的加载器上它是没人调的普通方法。
+    // 原始类型的返回值两边都合法,所以不写 @Override、不引 NeoForge 的类。场景里没有龙的分身部件。
+    @SuppressWarnings("rawtypes")
+    public Collection dragonParts() {
+        return List.of();
+    }
+
     @Override
     public List<? extends Player> players() {
         List<Player> players = new ArrayList<>();
@@ -243,10 +267,10 @@ final class SceneLevel extends Level {
 
     // ---- 光与颜色:全亮,群系取场景里每一列的 ----
 
-    /** 照 {@code ClientLevel#getShade} 写,"恒定环境光"取自这一层维度类型的特效。 */
+    /** 照 {@code ClientLevel#getShade} 写,"恒定环境光"(下界那种)取自这一层维度类型的方向光种类。 */
     @Override
     public float getShade(Direction direction, boolean shade) {
-        boolean constantAmbient = effects.constantAmbientLight();
+        boolean constantAmbient = cardinalLight == DimensionType.CardinalLightType.NETHER;
         if (!shade) {
             return constantAmbient ? 0.9F : 1.0F;
         }
@@ -258,9 +282,14 @@ final class SceneLevel extends Level {
         };
     }
 
-    /** 这一层维度是不是恒定环境光(下界那种):画实体时的灯光要跟它一致。 */
-    boolean constantAmbientLight() {
-        return effects.constantAmbientLight();
+    /** 这一层维度的方向光种类(下界那种是恒定环境光):画实体时的灯光要跟它一致。 */
+    DimensionType.CardinalLightType cardinalLightType() {
+        return cardinalLight;
+    }
+
+    @Override
+    public EnvironmentAttributeSystem environmentAttributes() {
+        return environmentAttributes;
     }
 
     @Override
@@ -276,6 +305,12 @@ final class SceneLevel extends Level {
     @Override
     public boolean canSeeSky(BlockPos pos) {
         return true;
+    }
+
+    /** 场景不带海平面;取原版主世界的 63,渲染器只拿它判断水下的天光,而这里的光本来就全亮。 */
+    @Override
+    public int getSeaLevel() {
+        return 63;
     }
 
     @Override
@@ -363,8 +398,13 @@ final class SceneLevel extends Level {
     }
 
     @Override
-    public RecipeManager getRecipeManager() {
-        return connection.getRecipeManager();
+    public RecipeAccess recipeAccess() {
+        return connection.recipes();
+    }
+
+    @Override
+    public FuelValues fuelValues() {
+        return connection.fuelValues();
     }
 
     @Override
@@ -397,17 +437,17 @@ final class SceneLevel extends Level {
     }
 
     @Override
-    public void playSeededSound(@Nullable Player player, double x, double y, double z, Holder<SoundEvent> sound,
+    public void playSeededSound(@Nullable Entity player, double x, double y, double z, Holder<SoundEvent> sound,
                                 SoundSource source, float volume, float pitch, long seed) {
     }
 
     @Override
-    public void playSeededSound(@Nullable Player player, Entity entity, Holder<SoundEvent> sound, SoundSource source,
+    public void playSeededSound(@Nullable Entity player, Entity entity, Holder<SoundEvent> sound, SoundSource source,
                                 float volume, float pitch, long seed) {
     }
 
     @Override
-    public void levelEvent(@Nullable Player player, int type, BlockPos pos, int data) {
+    public void levelEvent(@Nullable Entity player, int type, BlockPos pos, int data) {
     }
 
     @Override
@@ -415,7 +455,24 @@ final class SceneLevel extends Level {
     }
 
     @Override
+    public void explode(@Nullable Entity source, @Nullable DamageSource damageSource, @Nullable ExplosionDamageCalculator calculator,
+                        double x, double y, double z, float radius, boolean fire, Level.ExplosionInteraction interaction,
+                        ParticleOptions smallParticle, ParticleOptions largeParticle,
+                        WeightedList<ExplosionParticleInfo> blockParticles, Holder<SoundEvent> sound) {
+    }
+
+    @Override
     public void destroyBlockProgress(int breakerId, BlockPos pos, int progress) {
+    }
+
+    @Override
+    public void setRespawnData(net.minecraft.world.level.storage.LevelData.RespawnData data) {
+        levelData.setSpawn(data);
+    }
+
+    @Override
+    public net.minecraft.world.level.storage.LevelData.RespawnData getRespawnData() {
+        return levelData.getRespawnData();
     }
 
     @Override
@@ -427,15 +484,6 @@ final class SceneLevel extends Level {
     @Override
     public MapItemSavedData getMapData(MapId id) {
         return null;
-    }
-
-    @Override
-    public void setMapData(MapId id, MapItemSavedData data) {
-    }
-
-    @Override
-    public MapId getFreeMapId() {
-        return new MapId(0);
     }
 
     // NeoForge 给 Level 加了四个抽象方法(可变的昼夜速度);别的加载器上它们是没人调的普通方法,所以不写 @Override。

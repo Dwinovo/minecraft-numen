@@ -204,8 +204,8 @@ public class EditedView implements WorldView, Recall.Source {
     }
 
     @Override
-    public int getMinBuildHeight() {
-        return base.getMinBuildHeight();
+    public int getMinY() {
+        return base.getMinY();
     }
 
     @Override
@@ -214,8 +214,8 @@ public class EditedView implements WorldView, Recall.Source {
     }
 
     @Override
-    public boolean ultraWarm() {
-        return base.ultraWarm();
+    public boolean waterEvaporates(BlockPos pos) {
+        return base.waterEvaporates(pos);
     }
 
     /**

@@ -3,8 +3,8 @@ package com.dwinovo.numen.plugins.minecraft.gametest;
 import com.dwinovo.numen.api.entity.Controls;
 import com.dwinovo.numen.api.entity.NumenPlayer;
 import net.minecraft.core.BlockPos;
-import net.minecraft.gametest.framework.BeforeBatch;
-import net.minecraft.gametest.framework.GameTest;
+import com.dwinovo.numen.api.gametest.BeforeBatch;
+import com.dwinovo.numen.api.gametest.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.Difficulty;
@@ -30,7 +30,7 @@ public class YsmGameTests {
     }
 
     /** 放了动作、她走起来:停一次;走回来再走,不再重复停。 */
-    @GameTest(template = "floor16", timeoutTicks = 400, batch = BATCH)
+    @GameTest(template = "numen:floor16", timeoutTicks = 400, batch = BATCH)
     public static void walking_stops_the_emote_once(GameTestHelper helper) {
         String label = "gametest_ysm_walker";
         NumenPlayer her = spawnAt(helper, label, new BlockPos(3, 2, 3), false);
@@ -63,7 +63,7 @@ public class YsmGameTests {
     }
 
     /** 蹲下也算动:按着潜行键,动作停了。 */
-    @GameTest(template = "floor16", timeoutTicks = 200, batch = BATCH)
+    @GameTest(template = "numen:floor16", timeoutTicks = 200, batch = BATCH)
     public static void sneaking_stops_the_emote(GameTestHelper helper) {
         String label = "gametest_ysm_sneaker";
         NumenPlayer her = spawnAt(helper, label, new BlockPos(3, 2, 3), false);
@@ -79,7 +79,7 @@ public class YsmGameTests {
     }
 
     /** 站着不动,动作不被收走。 */
-    @GameTest(template = "floor16", timeoutTicks = 200, batch = BATCH)
+    @GameTest(template = "numen:floor16", timeoutTicks = 200, batch = BATCH)
     public static void standing_still_keeps_the_emote(GameTestHelper helper) {
         String label = "gametest_ysm_stander";
         NumenPlayer her = spawnAt(helper, label, new BlockPos(3, 2, 3), false);
@@ -97,7 +97,7 @@ public class YsmGameTests {
     }
 
     /** 放着动作换模型:换好的同时动作停了,回执里说了。 */
-    @GameTest(template = "floor16", timeoutTicks = 200, batch = BATCH)
+    @GameTest(template = "numen:floor16", timeoutTicks = 200, batch = BATCH)
     public static void switching_model_stops_the_emote_and_says_so(GameTestHelper helper) {
         String label = "gametest_ysm_switcher";
         NumenPlayer her = spawnAt(helper, label, new BlockPos(3, 2, 3), false);
@@ -117,7 +117,7 @@ public class YsmGameTests {
     }
 
     /** 没有动作在放时换模型:不多发 stop,回执也不提动作。 */
-    @GameTest(template = "floor16", timeoutTicks = 200, batch = BATCH)
+    @GameTest(template = "numen:floor16", timeoutTicks = 200, batch = BATCH)
     public static void switching_model_without_an_emote_sends_no_stop(GameTestHelper helper) {
         String label = "gametest_ysm_plain";
         NumenPlayer her = spawnAt(helper, label, new BlockPos(3, 2, 3), false);

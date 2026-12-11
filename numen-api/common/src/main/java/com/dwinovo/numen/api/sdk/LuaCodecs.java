@@ -4,7 +4,7 @@ import com.dwinovo.numen.api.agent.scope.Handle;
 import com.dwinovo.numen.script.ScriptEngine;
 import com.dwinovo.numen.script.ScriptType;
 import net.minecraft.core.BlockPos;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.phys.Vec3;
 
 import java.lang.reflect.ParameterizedType;
@@ -24,7 +24,7 @@ import java.util.concurrent.ConcurrentHashMap;
  *
  * <h2>有哪些</h2>
  * <ul>
- *   <li>字符串、整数、小数、布尔、{@code void};枚举是它的几个小写名字之一;{@link ResourceLocation} 是 id,不写命名空间就是
+ *   <li>字符串、整数、小数、布尔、{@code void};枚举是它的几个小写名字之一;{@link Identifier} 是 id,不写命名空间就是
  *       {@code minecraft:};一种物品、一种方块({@code Item}、{@code Block} 的 Java 类型)是它的 id,认不出的读不成。</li>
  *   <li>位置只有一种写法 {@code Pos}:{@link BlockPos} 是一格(读到小数按所在的一格算,任何带 {@code pos} 的表——方块、实体、掉落物——
  *       放在一格的地方就是它的 {@code pos}),{@link Vec3} 是身体与实体的位置(两位小数)。{@link EntityRef}、{@link StackRef}、
@@ -121,7 +121,7 @@ public final class LuaCodecs {
         BY_CLASS.put(boolean.class, Builtin.BOOLEAN);
         BY_CLASS.put(Void.class, Builtin.NOTHING);
         BY_CLASS.put(void.class, Builtin.NOTHING);
-        BY_CLASS.put(ResourceLocation.class, Builtin.ID);
+        BY_CLASS.put(Identifier.class, Builtin.ID);
         BY_CLASS.put(net.minecraft.world.item.Item.class, Builtin.ITEM);
         BY_CLASS.put(net.minecraft.world.level.block.Block.class, Builtin.BLOCK);
         BY_CLASS.put(BlockPos.class, Positions.CELL);

@@ -1,6 +1,6 @@
 package com.dwinovo.numen.plugins.minecraft.task;
 
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 
 import java.util.Comparator;
 import java.util.List;
@@ -21,11 +21,11 @@ public final class IdSuggest {
      * nothing is plausibly close (threshold scales with input length, plus a
      * containment shortcut so {@code ocean_monument} finds {@code monument}).
      */
-    public static String closest(Stream<ResourceLocation> candidates, String input) {
+    public static String closest(Stream<Identifier> candidates, String input) {
         String want = pathOf(input);
-        ResourceLocation best = null;
+        Identifier best = null;
         int bestDist = Integer.MAX_VALUE;
-        for (ResourceLocation id : (Iterable<ResourceLocation>) candidates::iterator) {
+        for (Identifier id : (Iterable<Identifier>) candidates::iterator) {
             String path = id.getPath();
             int dist;
             if (want.contains(path) || path.contains(want)) {
@@ -53,14 +53,14 @@ public final class IdSuggest {
      * so the nearest spelling leads — what to try instead when a word the model wrote names nothing
      * ({@code bed} → {@code beds}, {@code red_bed}).
      */
-    public static List<ResourceLocation> containing(Stream<ResourceLocation> candidates, String input, int limit) {
+    public static List<Identifier> containing(Stream<Identifier> candidates, String input, int limit) {
         String want = pathOf(input);
         if (want.isEmpty()) {
             return List.of();
         }
         return candidates.filter(id -> id.getPath().contains(want))
-                .sorted(Comparator.comparingInt((ResourceLocation id) -> id.getPath().length())
-                        .thenComparing(ResourceLocation::toString))
+                .sorted(Comparator.comparingInt((Identifier id) -> id.getPath().length())
+                        .thenComparing(Identifier::toString))
                 .limit(limit).toList();
     }
 

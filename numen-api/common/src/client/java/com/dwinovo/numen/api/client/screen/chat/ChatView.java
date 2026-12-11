@@ -141,9 +141,15 @@ public final class ChatView implements CenterView {
                     openRoom.accept(url.substring(ROOM_LINK.length()));
                     return;
                 }
-                Minecraft.getInstance().screen.handleComponentClicked(net.minecraft.network.chat.Style.EMPTY
-                        .withClickEvent(new net.minecraft.network.chat.ClickEvent(
-                                net.minecraft.network.chat.ClickEvent.Action.OPEN_URL, url)));
+                // 链接先过原版对不可信网址的那道校验(只认 http/https),过不了的和原版一样记一条错误、不打开
+                java.net.URI uri;
+                try {
+                    uri = net.minecraft.util.Util.parseAndValidateUntrustedUri(url);
+                } catch (java.net.URISyntaxException e) {
+                    com.dwinovo.numen.api.Constants.LOG.error("Can't open url for {}", url, e);
+                    return;
+                }
+                ChatView.openLink(uri);
             }
 
             @Override
@@ -715,6 +721,22 @@ public final class ChatView implements CenterView {
      */
     private List<Entry> transcript() {
         return ClientCompanions.transcript(conv.get().id());
+    }
+
+    /**
+     * 点链接走原版聊天那一套({@code Screen.clickUrlAction} 的规则,它是 protected 的):看"聊天链接"选项、按需先弹确认框,
+     * 确认完回到这个面板。
+     */
+    static void openLink(java.net.URI uri) {
+        Minecraft mc = Minecraft.getInstance();
+        if (!mc.options.chatLinks().get()) {
+            return;
+        }
+        if (mc.options.chatLinksPrompt().get()) {
+            net.minecraft.client.gui.screens.ConfirmLinkScreen.confirmLinkNow(mc.screen, uri, false);
+        } else {
+            net.minecraft.util.Util.getPlatform().openUri(uri);
+        }
     }
 
     /** 这次调用还在她那条循环的派发器手里没有——"还在跑"只问派发器,不从历史长什么样去猜。 */

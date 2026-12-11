@@ -1,5 +1,7 @@
 package com.dwinovo.numen.api.client.screen;
 
+import com.dwinovo.numen.api.client.ui.mc.GuiAlpha;
+
 import com.dwinovo.numen.api.client.ui.Anim;
 import com.dwinovo.numen.api.client.ui.IDrawSurface;
 import com.dwinovo.numen.api.client.ui.NumenStyle;
@@ -91,7 +93,7 @@ public final class PopupMenu implements UiRoot.Overlay {
         draw(((McDrawSurface) s).graphics(), mouseX, mouseY, System.currentTimeMillis(), true);
     }
 
-    private void draw(GuiGraphics g, int mouseX, int mouseY, long now, boolean live) {
+    private void draw(GuiGraphicsExtractor g, int mouseX, int mouseY, long now, boolean live) {
         float alpha;
         int cw = w, ch = h;
         if (live) {
@@ -105,7 +107,7 @@ public final class PopupMenu implements UiRoot.Overlay {
         NumenTheme.Colors c = com.dwinovo.numen.api.client.screen.settings.HostThemeColors.current();
         McDrawSurface s = new McDrawSurface(g, font);
         int x = growRight ? anchor : anchor - cw;
-        g.setColor(1f, 1f, 1f, Math.max(0.05f, alpha));
+        GuiAlpha.set(Math.max(0.05f, alpha));
         NumenStyle.surface(s, x, top, cw, ch, c.panelBg(), c.divider());
         com.dwinovo.numen.api.client.ui.mc.Scissors.enable(g, x + 1, top + 1, x + cw - 1, top + ch - 1);
         int left = left();
@@ -124,7 +126,7 @@ public final class PopupMenu implements UiRoot.Overlay {
             y += ROW_H;
         }
         g.disableScissor();
-        g.setColor(1f, 1f, 1f, 1f);
+        GuiAlpha.set(1f);
     }
 
     /** 长满时的左缘。 */

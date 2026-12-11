@@ -1,7 +1,6 @@
 package com.dwinovo.numen.plugins.minecraft.describe;
 
 import com.dwinovo.numen.api.describe.AnswerText;
-import com.mojang.authlib.properties.PropertyMap;
 import com.mojang.brigadier.exceptions.BuiltInExceptionProvider;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import net.minecraft.core.Holder;
@@ -18,8 +17,8 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.alchemy.PotionContents;
 import net.minecraft.world.item.alchemy.Potions;
+import net.minecraft.world.item.component.Bees;
 import net.minecraft.world.item.component.BundleContents;
-import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.item.component.ItemContainerContents;
 import net.minecraft.world.item.component.ItemLore;
 import net.minecraft.world.item.component.ResolvableProfile;
@@ -148,7 +147,7 @@ class VanillaItemDescribersTest {
     void aPotionWithOnlyAddedEffectsListsThem() {
         ItemStack brewed = new ItemStack(Items.POTION);
         brewed.set(DataComponents.POTION_CONTENTS, new PotionContents(Optional.empty(), Optional.empty(),
-                List.of(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, 200))));
+                List.of(new MobEffectInstance(MobEffects.SPEED, 200)), Optional.empty()));
         assertEquals(Map.of("effects", List.of("minecraft:speed")), VanillaDescribers.potion(null, brewed));
     }
 
@@ -188,14 +187,14 @@ class VanillaItemDescribersTest {
     @Test
     void aHeadSaysWhoseItIsAndAHiveHowManyBees() {
         ItemStack head = new ItemStack(Items.PLAYER_HEAD);
-        head.set(DataComponents.PROFILE, new ResolvableProfile(Optional.of("Notch"), Optional.empty(), new PropertyMap()));
+        head.set(DataComponents.PROFILE, ResolvableProfile.createUnresolved("Notch"));
         Map<String, Object> whose = VanillaDescribers.head(null, head);
         assertEquals(Map.of("owner", "Notch"), whose);
         assertEquals("minecraft:player_head[head={owner=\"Notch\"}]", label(head, "head", whose));
 
         ItemStack nest = new ItemStack(Items.BEE_NEST);
-        nest.set(DataComponents.BEES, List.of(new BeehiveBlockEntity.Occupant(CustomData.EMPTY, 0, 0),
-                new BeehiveBlockEntity.Occupant(CustomData.EMPTY, 0, 0)));
+        nest.set(DataComponents.BEES, new Bees(List.of(BeehiveBlockEntity.Occupant.create(0),
+                BeehiveBlockEntity.Occupant.create(0))));
         Map<String, Object> bees = VanillaDescribers.bees(null, nest);
         assertEquals(Map.of("count", 2), bees);
         assertEquals("minecraft:bee_nest[bees={count=2}]", label(nest, "bees", bees));

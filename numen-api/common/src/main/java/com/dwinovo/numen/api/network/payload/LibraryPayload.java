@@ -6,7 +6,7 @@ import com.dwinovo.numen.api.network.Wire;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 
 /**
  * Server → Client: 一种库此刻对这位玩家的整表(JSON 数组),答他的请求,或别人改了之后推给他。{@code problem} 非空是他的
@@ -23,7 +23,7 @@ public record LibraryPayload(String kind, String entries, String problem, long r
     }
 
     public static final Type<LibraryPayload> TYPE = new Type<>(
-            ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "library"));
+            Identifier.fromNamespaceAndPath(Constants.MOD_ID, "library"));
 
     public static final StreamCodec<ByteBuf, LibraryPayload> STREAM_CODEC =
             StreamCodec.composite(

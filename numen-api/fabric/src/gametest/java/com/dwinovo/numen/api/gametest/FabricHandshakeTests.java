@@ -6,7 +6,6 @@ import com.mojang.authlib.GameProfile;
 import net.fabricmc.fabric.api.networking.v1.ServerConfigurationConnectionEvents;
 import net.fabricmc.fabric.impl.networking.CommonRegisterPayload;
 import net.fabricmc.fabric.impl.networking.server.ServerNetworkingImpl;
-import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.server.network.CommonListenerCookie;
@@ -25,13 +24,13 @@ public final class FabricHandshakeTests {
     private static final int COMMON_PACKET_VERSION = 1;
 
     @GameTest(template = "numen:floor16", batch = "numen_client_required")
-    public void a_client_without_numen_is_refused_while_configuring(GameTestHelper helper) {
+    public static void a_client_without_numen_is_refused_while_configuring(GameTestHelper helper) {
         OwnerLine vanilla = new OwnerLine(false);
         var listener = configuring(helper, vanilla, "gametest_vanilla_joiner");
 
         ServerConfigurationConnectionEvents.CONFIGURE.invoker().onSendConfiguration(listener, helper.getLevel().getServer());
 
-        helper.assertTrue(vanilla.disconnects.size() == 1
+        Checks.assertTrue(helper, vanilla.disconnects.size() == 1
                         && vanilla.disconnects.peek().getContents() instanceof TranslatableContents said
                         && said.getKey().equals(Keys.CLIENT_REQUIRED),
                 "a client without Numen was not refused with the reason: " + vanilla.disconnects);
@@ -39,7 +38,7 @@ public final class FabricHandshakeTests {
     }
 
     @GameTest(template = "numen:floor16", batch = "numen_client_required")
-    public void a_client_with_numen_is_let_in(GameTestHelper helper) {
+    public static void a_client_with_numen_is_let_in(GameTestHelper helper) {
         OwnerLine installed = new OwnerLine(false);
         var listener = configuring(helper, installed, "gametest_numen_joiner");
         var addon = ServerNetworkingImpl.getAddon(listener);
@@ -49,7 +48,7 @@ public final class FabricHandshakeTests {
 
         ServerConfigurationConnectionEvents.CONFIGURE.invoker().onSendConfiguration(listener, helper.getLevel().getServer());
 
-        helper.assertTrue(installed.disconnects.isEmpty(), "a client with Numen was refused: " + installed.disconnects);
+        Checks.assertTrue(helper, installed.disconnects.isEmpty(), "a client with Numen was refused: " + installed.disconnects);
         helper.succeed();
     }
 

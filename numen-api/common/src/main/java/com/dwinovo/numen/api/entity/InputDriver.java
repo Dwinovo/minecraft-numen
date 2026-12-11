@@ -4,7 +4,7 @@ import com.dwinovo.numen.api.platform.Services;
 
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.vehicle.Boat;
+import net.minecraft.world.entity.vehicle.boat.AbstractBoat;
 import net.minecraft.world.phys.Vec3;
 
 /**
@@ -23,14 +23,14 @@ public final class InputDriver {
      *
      * <p>船走原版桨物理:按差角给左右键、恒按前进,然后调原版 {@code controlBoat}
      * (经 {@link Services#BOATS})——输入语义和真玩家按 WASD 完全一致,推进常数零复制,
-     * 划桨动画照常同步。服务端能动船的前提是原版把她当本机玩家(见 {@code NumenPlayer.isLocalPlayer})。
+     * 划桨动画照常同步。服务端能动船的前提是原版认她的移动由服务端说了算(见 {@code NumenPlayer.isClientAuthoritative})。
      *
      * <p>马这类生物载具由原版 {@code travelRidden} 读<b>骑手</b>的朝向与前进键,
      * 转过去、按住她的前进键即可,不用碰载具。
      */
     public static void steerVehicle(NumenPlayer p, Vec3 target) {
         Entity vehicle = p.getVehicle();
-        if (vehicle instanceof Boat boat) {
+        if (vehicle instanceof AbstractBoat boat) {
             double dx = target.x - boat.getX();
             double dz = target.z - boat.getZ();
             float want = (float) (Math.toDegrees(Math.atan2(dz, dx)) - 90.0);
@@ -46,7 +46,7 @@ public final class InputDriver {
 
     /** 松舵:船停桨,她的走路键松开。离开驾驶状态的每刻收尾。 */
     public static void haltVehicle(NumenPlayer p) {
-        if (p.getVehicle() instanceof Boat boat) {
+        if (p.getVehicle() instanceof AbstractBoat boat) {
             boat.setInput(false, false, false, false);
         }
         p.controls().stop();

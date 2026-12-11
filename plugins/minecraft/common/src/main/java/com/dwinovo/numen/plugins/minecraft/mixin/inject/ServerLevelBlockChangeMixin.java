@@ -13,7 +13,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  * Feed every successful server-side block state change into the block search's shared index
  * ({@link BlockSearch#onBlockChange}).
  *
- * <p>{@code ServerLevel.onBlockStateChange} is the exact hook vanilla's own POI index consumes:
+ * <p>{@code ServerLevel.updatePOIOnBlockStateChange} is the exact hook vanilla's own POI index consumes:
  * it fires for every change routed through {@code Level.setBlock} (players, pistons, explosions,
  * commands, growth, fluids) and for worldgen writes via {@code WorldGenRegion.setBlock}. The
  * handler is O(1) for irrelevant blocks and a single volatile read when no search or task has any
@@ -22,7 +22,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(ServerLevel.class)
 public abstract class ServerLevelBlockChangeMixin {
 
-    @Inject(method = "onBlockStateChange", at = @At("HEAD"))
+    @Inject(method = "updatePOIOnBlockStateChange", at = @At("HEAD"))
     private void numen$feedTargetIndex(BlockPos pos, BlockState oldState, BlockState newState, CallbackInfo ci) {
         BlockSearch.onBlockChange((ServerLevel) (Object) this, pos, oldState, newState);
     }

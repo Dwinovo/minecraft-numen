@@ -296,8 +296,8 @@ public final class ContactActions {
                     var connection = Minecraft.getInstance().getConnection();
                     if (connection != null) {
                         for (var info : connection.getOnlinePlayers()) {
-                            UUID id = info.getProfile().getId();
-                            String name = info.getProfile().getName();
+                            UUID id = info.getProfile().id();
+                            String name = info.getProfile().name();
                             if (id.equals(ContactLook.myId()) || id.equals(except) || !name.toLowerCase(Locale.ROOT).contains(lq)) continue;
                             boolean own = NumenRoster.instance().entry(id) != null;
                             if (own && !withMine) continue;

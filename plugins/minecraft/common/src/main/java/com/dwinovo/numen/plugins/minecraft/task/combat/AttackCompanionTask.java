@@ -138,7 +138,7 @@ public final class AttackCompanionTask extends AbstractCompanionTask<AttackTaskR
             if (e == null) {
                 continue;   // 找不到的照旧交给任务记成丢失
             }
-            Verdict verdict = gate.judgeLive(Action.attack(e), player.serverLevel());
+            Verdict verdict = gate.judgeLive(Action.attack(e), player.level());
             if (verdict.tier() != Tier.DENY) {
                 return Preparation.READY;
             }
@@ -485,7 +485,7 @@ public final class AttackCompanionTask extends AbstractCompanionTask<AttackTaskR
         }
         ItemStack shield = player.getOffhandItem().is(Items.SHIELD)
                 ? player.getOffhandItem() : equipShield();
-        if (shield.isEmpty() || player.getCooldowns().isOnCooldown(shield.getItem())) {
+        if (shield.isEmpty() || player.getCooldowns().isOnCooldown(shield)) {
             return;   // 没盾,或者被斧子破了还在冷却 —— 正常跑
         }
         player.startUsingItem(InteractionHand.OFF_HAND);

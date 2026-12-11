@@ -49,7 +49,8 @@ class VanillaCommandTreeTest {
 
     /** 她的来源;没有服务器,补全里的在线玩家名是空的(选择器照常补)。 */
     private static CommandSourceStack her(int level) {
-        return new CommandSourceStack(CommandSource.NULL, Vec3.ZERO, Vec2.ZERO, null, level, "her",
+        return new CommandSourceStack(CommandSource.NULL, Vec3.ZERO, Vec2.ZERO, null,
+                net.minecraft.server.permissions.LevelBasedPermissionSet.forLevel(net.minecraft.server.permissions.PermissionLevel.byId(level)), "her",
                 Component.literal("her"), null, null) {
             @Override
             public java.util.Collection<String> getOnlinePlayerNames() {

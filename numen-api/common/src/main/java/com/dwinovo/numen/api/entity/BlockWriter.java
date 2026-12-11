@@ -62,7 +62,7 @@ public final class BlockWriter {
      * @param placing 写下去的是这一叠物品放出来的:权限层问的是它的物品,方块实体读它的数据
      */
     public Write write(BlockPos pos, BlockState desired, ItemStack placing) {
-        ServerLevel level = body.serverLevel();
+        ServerLevel level = body.level();
         BlockState standing = level.getBlockState(pos);
         if (body instanceof NumenPlayer companion) {
             Gate gate = Permission.gateFor(companion);
@@ -93,7 +93,7 @@ public final class BlockWriter {
 
     /** 把这一格写成空气:立着的东西先问"能不能挖"。这一格本来就是空气,什么也不做、算写了。 */
     public Write clear(BlockPos pos) {
-        ServerLevel level = body.serverLevel();
+        ServerLevel level = body.level();
         BlockState standing = level.getBlockState(pos);
         if (standing.isAir()) {
             return Write.WRITTEN;
@@ -113,7 +113,7 @@ public final class BlockWriter {
         Block.updateOrDestroy(written, Block.updateFromNeighbourShapes(written, level, pos), level, pos, Block.UPDATE_ALL);
         BlockState now = level.getBlockState(pos);
         if (now.is(written.getBlock())) {
-            level.neighborChanged(pos, now.getBlock(), pos);
+            level.neighborChanged(pos, now.getBlock(), null);
         }
     }
 }

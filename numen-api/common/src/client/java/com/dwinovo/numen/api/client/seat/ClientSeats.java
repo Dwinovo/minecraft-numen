@@ -95,7 +95,7 @@ public final class ClientSeats {
             return game.getUser().getName();
         }
         var listed = game.getConnection() == null ? null : game.getConnection().getPlayerInfo(who);
-        return listed == null ? "" : listed.getProfile().getName();
+        return listed == null ? "" : listed.getProfile().name();
     }
 
     /** 主人名下此刻在世界里的同伴:名册上没有被留在外面的。 */

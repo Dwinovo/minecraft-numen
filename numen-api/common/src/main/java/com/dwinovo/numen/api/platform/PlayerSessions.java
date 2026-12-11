@@ -56,9 +56,9 @@ public final class PlayerSessions {
         Companions.scheduleReconcile(player.getUUID());
         // 他的名字记进"见过的人":界面、通知与按名字找人都从那里取;没有谁在服务器线程上同步地读它,所以没有内存里的副本
         String person = player.getUUID().toString();
-        String name = player.getGameProfile().getName();
+        String name = player.getGameProfile().name();
         long now = System.currentTimeMillis();
-        WorldDatabase.keep(WorldDatabase.of(player.server), "remember the person " + person,
+        WorldDatabase.keep(WorldDatabase.of(player.level().getServer()), "remember the person " + person,
                 tx -> PeopleBook.put(tx, person, name, now));
         channelReady(player);
     }
@@ -70,7 +70,7 @@ public final class PlayerSessions {
      * 登入和频道登记各调一次;一次会话里只开一次场(重复调用无害)。
      */
     public static void channelReady(ServerPlayer player) {
-        if (player instanceof NumenPlayer || !player.server.getPlayerList().getPlayers().contains(player)
+        if (player instanceof NumenPlayer || !player.level().getServer().getPlayerList().getPlayers().contains(player)
                 || !Services.network().canSend(player, ServerHelloPayload.TYPE)
                 || !ANNOUNCED.add(player.getUUID())) {
             return;
@@ -84,7 +84,7 @@ public final class PlayerSessions {
      */
     public static void left(ServerPlayer player) {
         if (!(player instanceof NumenPlayer)) {
-            OwnerPresence.playerLeft(player.server, player.getUUID());
+            OwnerPresence.playerLeft(player.level().getServer(), player.getUUID());
             Companions.scheduleReconcile(player.getUUID());
             ANNOUNCED.remove(player.getUUID());
         }

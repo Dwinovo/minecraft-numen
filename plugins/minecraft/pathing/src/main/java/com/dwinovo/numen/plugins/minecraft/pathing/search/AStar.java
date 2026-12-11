@@ -733,8 +733,8 @@ public final class AStar {
         }
 
         @Override
-        public int getMinBuildHeight() {
-            return view.getMinBuildHeight();
+        public int getMinY() {
+            return view.getMinY();
         }
 
         @Override
@@ -743,8 +743,8 @@ public final class AStar {
         }
 
         @Override
-        public boolean ultraWarm() {
-            return view.ultraWarm();
+        public boolean waterEvaporates(BlockPos pos) {
+            return view.waterEvaporates(pos);
         }
     }
 }

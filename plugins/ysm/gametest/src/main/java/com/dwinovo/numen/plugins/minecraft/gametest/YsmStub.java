@@ -6,16 +6,17 @@ import com.dwinovo.numen.plugins.ysm.YsmHost;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.arguments.EntityArgument;
-import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.attachment.AttachmentType;
 import net.neoforged.neoforge.common.NeoForge;
-import net.neoforged.neoforge.common.util.INBTSerializable;
+import net.neoforged.neoforge.common.util.ValueIOSerializable;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import net.neoforged.neoforge.registries.NeoForgeRegistries;
 import net.neoforged.neoforge.registries.RegisterEvent;
@@ -36,17 +37,23 @@ final class YsmStub {
     static final List<String> COMMANDS = new CopyOnWriteArrayList<>();
 
     /** 玩家身上的 {@code model_id} 附件:{@code model_id} 与 {@code select_texture} 两个键,和 YSM 存的一样。 */
-    private static final class ModelInfo implements INBTSerializable<CompoundTag> {
+    private static final class ModelInfo implements ValueIOSerializable {
+        private static final List<String> KEYS = List.of("model_id", "select_texture");
         private final CompoundTag tag = new CompoundTag();
 
         @Override
-        public CompoundTag serializeNBT(HolderLookup.Provider provider) {
-            return tag.copy();
+        public void serialize(ValueOutput output) {
+            KEYS.forEach(key -> tag.getString(key).ifPresent(value -> output.putString(key, value)));
         }
 
         @Override
-        public void deserializeNBT(HolderLookup.Provider provider, CompoundTag nbt) {
-            tag.merge(nbt);
+        public void deserialize(ValueInput input) {
+            KEYS.forEach(key -> input.getString(key).ifPresent(value -> tag.putString(key, value)));
+        }
+
+        void set(String model, String texture) {
+            tag.putString("model_id", model);
+            tag.putString("select_texture", texture);
         }
     }
 
@@ -57,7 +64,7 @@ final class YsmStub {
     @SubscribeEvent
     static void register(RegisterEvent event) {
         event.register(NeoForgeRegistries.Keys.ATTACHMENT_TYPES,
-                ResourceLocation.fromNamespaceAndPath("yes_steve_model", "model_id"), () -> MODEL_ID);
+                Identifier.fromNamespaceAndPath("yes_steve_model", "model_id"), () -> MODEL_ID);
     }
 
     /** 在服务器上放好命令并装上联动;一次跑批只做一回。 */
@@ -83,10 +90,7 @@ final class YsmStub {
                                                     for (ServerPlayer p : EntityArgument.getPlayers(ctx, "targets")) {
                                                         COMMANDS.add("model " + p.getName().getString() + " " + model
                                                                 + " " + texture);
-                                                        CompoundTag info = new CompoundTag();
-                                                        info.putString("model_id", model);
-                                                        info.putString("select_texture", texture);
-                                                        p.getData(MODEL_ID).deserializeNBT(p.registryAccess(), info);
+                                                        p.getData(MODEL_ID).set(model, texture);
                                                     }
                                                     return 1;
                                                 })))))));

@@ -1,5 +1,6 @@
 package com.dwinovo.numen.plugins.minecraft.platform;
 
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.FishingHook;
@@ -8,7 +9,7 @@ import net.minecraft.world.inventory.CraftingContainer;
 import net.minecraft.world.inventory.ResultContainer;
 import net.minecraft.world.item.crafting.CraftingRecipe;
 import net.minecraft.world.item.crafting.RecipeHolder;
-import net.minecraft.world.level.Level;
+import net.minecraft.server.level.ServerLevel;
 
 /**
  * 内容要读、要调的几处原版私有成员。私有成员怎么够得着是平台的事(模组用 Mixin 访问器,Fabric 生产环境是中间名,
@@ -26,6 +27,6 @@ public interface IVanillaAccess {
      * 按当前格局重算合成结果槽,当场生效。它是结果槽唯一的写入处;原版的 {@code slotsChanged} 只是触发器,
      * 可被覆写成之后再算(FastWorkbench 一类),所以摆完格子要直接要这趟计算。{@code hint} 是已知的那条配方,省一次全表扫。
      */
-    void recomputeCraftingResult(AbstractContainerMenu menu, Level level, Player player, CraftingContainer grid,
+    void recomputeCraftingResult(AbstractContainerMenu menu, ServerLevel level, Player player, CraftingContainer grid,
                                  ResultContainer result, RecipeHolder<CraftingRecipe> hint);
 }

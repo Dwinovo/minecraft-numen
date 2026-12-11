@@ -10,7 +10,7 @@ import net.minecraft.core.UUIDUtil;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 
 import java.util.UUID;
@@ -33,7 +33,7 @@ public record ConsentReplyPayload(UUID companion, long id, ConsentAnswer.Decisio
     public static final int MAX_NOTE_LENGTH = 512;
 
     public static final Type<ConsentReplyPayload> TYPE = new Type<>(
-            ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "consent_reply"));
+            Identifier.fromNamespaceAndPath(Constants.MOD_ID, "consent_reply"));
 
     public static final StreamCodec<ByteBuf, ConsentReplyPayload> STREAM_CODEC =
             StreamCodec.composite(

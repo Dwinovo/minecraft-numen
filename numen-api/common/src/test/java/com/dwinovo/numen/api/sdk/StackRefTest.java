@@ -105,7 +105,7 @@ class StackRefTest {
 
     @Test
     void anEntryResolvesToItsKindWhereverItLiesAndAStaleOneSaysToReadTheListAgain() {
-        Inventory inventory = new Inventory(null);
+        Inventory inventory = new Inventory(null, new net.minecraft.world.entity.EntityEquipment());
         inventory.setItem(2, new ItemStack(Items.SHULKER_BOX));
         inventory.setItem(4, boxHolding(3));
 

@@ -9,7 +9,7 @@ import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 
 import java.io.IOException;
 
@@ -25,9 +25,9 @@ import java.io.IOException;
 public record SeatPayload(Type<SeatPayload> type, String json) implements CustomPacketPayload, Wire.Fragmentable {
 
     public static final Type<SeatPayload> TO_SERVER = new Type<>(
-            ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "seat_to_server"));
+            Identifier.fromNamespaceAndPath(Constants.MOD_ID, "seat_to_server"));
     public static final Type<SeatPayload> TO_CLIENT = new Type<>(
-            ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "seat_to_client"));
+            Identifier.fromNamespaceAndPath(Constants.MOD_ID, "seat_to_client"));
 
     public static final StreamCodec<ByteBuf, SeatPayload> TO_SERVER_CODEC = codec(TO_SERVER, Wire.TO_SERVER);
     public static final StreamCodec<ByteBuf, SeatPayload> TO_CLIENT_CODEC = codec(TO_CLIENT, Wire.TO_CLIENT);

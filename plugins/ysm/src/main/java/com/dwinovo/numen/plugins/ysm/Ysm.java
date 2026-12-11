@@ -4,8 +4,6 @@ import com.dwinovo.numen.api.sdk.OnHer;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import net.minecraft.ChatFormatting;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.ListTag;
-import net.minecraft.nbt.Tag;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 
@@ -96,27 +94,45 @@ public final class Ysm {
 
     // ---- 读:玩家现在穿什么(NBT) ----
 
-    /** 一个玩家的 NBT 里 YSM 那一块;YSM 没给这个玩家写过时是空的。 */
-    private CompoundTag data(ServerPlayer player) {
-        CompoundTag all = new CompoundTag();
-        player.saveWithoutId(all);
-        return all.getCompound(storage.root);
-    }
-
-    /** 一个玩家当前的模型与贴图;YSM 没给这个玩家写过时返回 null。 */
+    /**
+     * 一个玩家当前的模型与贴图;YSM 没给这个玩家写过时返回 null。
+     *
+     * <p>26.x 起实体存档换成了 {@code ValueOutput},而且 {@code CompoundTag} 的取值
+     * 一律返回 {@code Optional}——所以这段和低版本分支长得不一样,不是抄漏了。
+     */
     public Look readLook(ServerPlayer player) {
-        CompoundTag info = data(player).getCompound(storage.prefix + MODEL_INFO);
+        CompoundTag all = snapshot(player);
+        if (all == null) return null;
+        var info = all.getCompound(storage.root).flatMap(a -> a.getCompound(storage.prefix + MODEL_INFO));
         if (info.isEmpty()) return null;
-        String model = info.getString(KEY_MODEL);
-        return model.isEmpty() ? null : new Look(model, info.getString(KEY_TEXTURE));
+        String model = info.get().getString(KEY_MODEL).orElse("");
+        return model.isEmpty() ? null
+                : new Look(model, info.get().getString(KEY_TEXTURE).orElse(""));
     }
 
     /** 一个玩家被授权的模型集合。读不到就是空集——空集意味着"什么都不镜像",不是"放行一切"。 */
     public Set<String> readAuthorized(ServerPlayer player) {
-        ListTag list = data(player).getList(storage.prefix + AUTH_MODELS, Tag.TAG_STRING);
         Set<String> out = new LinkedHashSet<>();
-        for (int i = 0; i < list.size(); i++) out.add(list.getString(i));
+        CompoundTag all = snapshot(player);
+        if (all == null) return out;
+        all.getCompound(storage.root)
+           .flatMap(a -> a.getList(storage.prefix + AUTH_MODELS))
+           .ifPresent(list -> {
+               for (int i = 0; i < list.size(); i++) list.getString(i).ifPresent(out::add);
+           });
         return out;
+    }
+
+    /** 把玩家存成一份 CompoundTag 来读它的 YSM 数据。26.x 起要经 ValueOutput 中转。 */
+    private static CompoundTag snapshot(ServerPlayer player) {
+        try {
+            var out = net.minecraft.world.level.storage.TagValueOutput.createWithContext(
+                    net.minecraft.util.ProblemReporter.DISCARDING, player.registryAccess());
+            player.saveWithoutId(out);
+            return out.buildResult();
+        } catch (Throwable ignored) {
+            return null;   // YSM 没装/存档形状变了:当作没穿,不报错
+        }
     }
 
     // ---- 读:YSM 认哪些 id(命令补全) ----

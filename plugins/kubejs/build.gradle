@@ -79,8 +79,10 @@ dependencies {
     gametestCompileOnly sourceSets.main.output
     // 整个 Numen API(不是瘦 api jar):用例拉起同伴、调工具,和 Numen 的用例一样;运行时它就是 numen 那个模组
     gametestImplementation project(':numen-api:neoforge')
-    // KubeJS 本体与 Rhino 在运行时类路径上当模组加载;KubeJS 运行期的几个库(小型 web 服务、动图)已经嵌套在它的 jar 里
+    // KubeJS 本体与 Rhino 在运行时类路径上当模组加载;KubeJS 运行期的几个库(小型 web 服务、动图)已经嵌套在它的 jar 里,
+    // 它要的另一个模组(Better Advanced Tooltips)也一起当模组加载
     kubejs.each { gametestImplementation(it) { transitive = false } }
+    gametestRuntimeOnly("dev.latvian.mods:better-advanced-tooltips:${better_advanced_tooltips_version}") { transitive = false }
 }
 
 tasks.named('compileGametestJava') {

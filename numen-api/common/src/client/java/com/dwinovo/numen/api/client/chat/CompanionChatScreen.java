@@ -31,8 +31,11 @@ import com.dwinovo.numen.api.client.ui.part.Reveal;
 import com.dwinovo.numen.api.data.ModLanguageData.Keys;
 
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.CharacterEvent;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.resources.language.I18n;
 import net.minecraft.network.chat.Component;
@@ -201,8 +204,8 @@ public class CompanionChatScreen extends Screen {
     }
 
     @Override
-    public void renderBackground(GuiGraphics g, int mouseX, int mouseY, float partialTicks) {
-        // 刻意留空:super.render 默认会画菜单模糊+压暗遮罩,面对面说话
+    public void extractBackground(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTicks) {
+        // 刻意留空:super.extractRenderState 默认会画菜单模糊+压暗遮罩,面对面说话
         // 不该把世界糊掉——她就站在你面前
     }
 
@@ -254,8 +257,9 @@ public class CompanionChatScreen extends Screen {
     }
 
     @Override
-    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
-        keyCode = KeyCodes.canonical(keyCode);   // 小键盘回车并成回车
+    public boolean keyPressed(KeyEvent event) {
+        int keyCode = KeyCodes.canonical(event.key());   // 小键盘回车并成回车
+        int modifiers = event.modifiers();
         // 卡里在写理由时键归它;然后是输入行:弹层的上下/Tab/回车、面板的整个键盘、回车发送。
         // 都不要的才落到屏幕:Tab 换人,Esc 关屏
         if (cards.keyPressed(keyCode, modifiers, inputBar.text().isEmpty())) return true;
@@ -264,20 +268,22 @@ public class CompanionChatScreen extends Screen {
             cycle();
             return true;
         }
-        return super.keyPressed(keyCode, scanCode, modifiers);
+        return super.keyPressed(event);
     }
 
     @Override
-    public boolean charTyped(char ch, int modifiers) {
+    public boolean charTyped(CharacterEvent event) {
+        char ch = (char) event.codepoint();
         if (cards.charTyped(ch) || inputBar.charTyped(ch)) return true;
-        return super.charTyped(ch, modifiers);
+        return super.charTyped(event);
     }
 
     @Override
-    public boolean mouseClicked(double mouseX, double mouseY, int button) {
-        double vx = space.virtual(mouseX), vy = space.virtual(mouseY);
+    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        int button = event.button();
+        double vx = space.virtual(event.x()), vy = space.virtual(event.y());
         if (cards.clickField(vx, vy) || button == 0 && frame.click(vx, vy)) return true;
-        boolean handled = inputBar.mouseClicked(vx, vy, button) || super.mouseClicked(vx, vy, button);
+        boolean handled = inputBar.mouseClicked(vx, vy, button) || super.mouseClicked(event, doubleClick);
         // 这一屏只是一行输入:点到哪儿输入框都不失焦(卡里在写理由时除外)。失了焦字打不进、回车也没反应
         if (!cards.typing()) inputBar.setFocused(true);
         return handled;

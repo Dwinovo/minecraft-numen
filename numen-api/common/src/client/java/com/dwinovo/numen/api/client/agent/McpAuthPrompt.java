@@ -1,6 +1,6 @@
 package com.dwinovo.numen.api.client.agent;
 
-import net.minecraft.Util;
+import net.minecraft.util.Util;
 
 import java.net.URI;
 import java.util.HashSet;

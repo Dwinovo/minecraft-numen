@@ -3,8 +3,10 @@ package com.dwinovo.numen.api.entity;
 import com.dwinovo.numen.api.event.NumenEvents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.protocol.game.ClientboundGameEventPacket;
 import net.minecraft.network.protocol.game.ClientboundPlayerPositionPacket;
 import net.minecraft.network.protocol.game.ClientboundSystemChatPacket;
+import net.minecraft.network.protocol.game.ServerboundPlayerLoadedPacket;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
 
 import java.util.function.Consumer;
@@ -14,7 +16,7 @@ import java.util.function.Consumer;
  * 这里代替客户端把回话送回去。服务端对她说的话(系统聊天与动作栏)真客户端会显示给玩家看,这里交给模型。
  *
  * <h2>边界:只回握手、只传话,不报物理</h2>
- * 这里只认两类下行包:<b>服务端会等回执</b>的握手和<b>服务端对她说的话</b>。走路、视角这些"客户端本地算、
+ * 这里只认两类下行包:<b>服务端会等回执</b>的握手(传送编号、区块加载完毕)和<b>服务端对她说的话</b>。走路、视角这些"客户端本地算、
  * 再上报给服务端"的东西不归这儿——那是 {@link NumenPlayer#tick()} 里自己跑的物理:服务端算出来就是结果,
  * 没有谁在等一个回复。所以这个类不会长成一个客户端实现,它的面就是原版那几处握手加上聊天栏与动作栏。
  *
@@ -73,6 +75,14 @@ public final class FakeClient {
      */
     private int awaitingTeleport = -1;
 
+    /**
+     * 服务端说了"开始加载区块",在等客户端报"加载好了"。{@code ServerPlayer.hasClientLoaded()} 为假时服务端不收她的任何动作包
+     * (挖、放、用、玩家指令),她也不受伤;真客户端加载完世界就发 {@code ServerboundPlayerLoadedPacket},没人替她发就要等原版 60 刻的
+     * 兜底计时。她没有世界要加载:加入与重生这两条原版流程一走完就报({@link #arrived}、{@link #respawn}),她一到就能动手、也能挨打,
+     * 和没有这道门的版本一样;换维度这类流程中途发来的,和传送编号一样晚一刻回({@link #answer})。
+     */
+    private boolean awaitingLoaded;
+
     /** 服务端对她说的话,折叠后交成事件。 */
     private final ServerMessages messages;
 
@@ -107,6 +117,8 @@ public final class FakeClient {
     NumenPlayer respawn() {
         ServerGamePacketListenerImpl connection = player.connection;
         player.packets().respawn();
+        // 重生流程走完、连接已换上新身体,这时报"加载好了"落在新身体上
+        answerLoaded();
         return (NumenPlayer) connection.getPlayer();
     }
 
@@ -117,7 +129,10 @@ public final class FakeClient {
      */
     public void onOutbound(Packet<?> packet) {
         if (packet instanceof ClientboundPlayerPositionPacket teleport) {
-            awaitingTeleport = teleport.getId();
+            awaitingTeleport = teleport.id();
+        } else if (packet instanceof ClientboundGameEventPacket event
+                && event.getEvent() == ClientboundGameEventPacket.LEVEL_CHUNKS_LOAD_START) {
+            awaitingLoaded = true;
         } else if (packet instanceof ClientboundSystemChatPacket said) {
             heard(said.content(), said.overlay());
         } else if (arrived && packet instanceof net.minecraft.network.protocol.game.ClientboundPlayerChatPacket chat
@@ -132,6 +147,7 @@ public final class FakeClient {
     /** 她到达了:从这一刻起,服务端对她说的话才交给大脑。{@link CompanionFactory} 在到达的加入步骤做完时调。 */
     void arrived() {
         arrived = true;
+        answerLoaded();
     }
 
     /**
@@ -160,12 +176,21 @@ public final class FakeClient {
         if (player.isDeadOrDying() && text.equals(player.deathMessage())) {
             return;
         }
-        messages.heard(text, overlay, player.server.getTickCount());
+        messages.heard(text, overlay, player.level().getServer().getTickCount());
+    }
+
+    /** 服务端在等"加载好了"就报。 */
+    private void answerLoaded() {
+        if (awaitingLoaded) {
+            awaitingLoaded = false;
+            player.packets().playerLoaded();
+        }
     }
 
     /** 每刻一次:把攒下的回执交还服务端,剩下的全由原版自己做;折叠窗口到了的话交出去。 */
     public void answer() {
-        messages.tick(player.server.getTickCount());
+        messages.tick(player.level().getServer().getTickCount());
+        answerLoaded();
         if (awaitingTeleport < 0) {
             return;
         }
@@ -174,6 +199,6 @@ public final class FakeClient {
         player.packets().acceptTeleport(id);
         // 真客户端落地后紧接着报一个移动包,原版收到它时把玩家的区块位置挪到新地方(票据、加载、刷怪都随之过去)。
         // 她被传到别处(召唤、指令、换维度)时没人替她走这一步,区块还留在原地,新地方的实体不走刻。
-        player.serverLevel().getChunkSource().move(player);
+        player.level().getChunkSource().move(player);
     }
 }

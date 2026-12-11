@@ -11,8 +11,8 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.concurrent.atomic.AtomicReference;
 import net.minecraft.core.BlockPos;
-import net.minecraft.gametest.framework.BeforeBatch;
-import net.minecraft.gametest.framework.GameTest;
+import com.dwinovo.numen.api.gametest.BeforeBatch;
+import com.dwinovo.numen.api.gametest.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -105,7 +105,7 @@ public class KubeJsGameTests {
         return NumenPlugins.roster().plugins().stream().filter(p -> p.id().equals(id)).findFirst().orElse(null);
     }
 
-    @GameTest(template = "floor16", timeoutTicks = 200, batch = BATCH)
+    @GameTest(template = "numen:floor16", timeoutTicks = 200, batch = BATCH)
     public static void a_script_declares_a_plugin_and_a_reload_replaces_it(GameTestHelper helper) {
         MinecraftServer server = helper.getLevel().getServer();
         NumenPlayer her = spawnAt(helper, "gametest_kubejs_user", new BlockPos(3, 2, 3), false);
@@ -173,7 +173,7 @@ public class KubeJsGameTests {
                   .hitscan(30)
                   .standoff(3, 14)
                   .fire((body, stack, target) => {
-                    target.kill()
+                    target.kill(target.level)
                     return true
                   }))
               })
@@ -189,16 +189,16 @@ public class KubeJsGameTests {
      * 脚本里声明的远程武器:没有脚本时一根烈焰棒什么也不是(她挑不到远程武器);脚本声明了、{@code /reload} 之后,攻击任务挑它、站进它
      * 的环、用它的命中扫描瞄准,调脚本写的 fire 把目标放倒;删掉脚本再 {@code /reload},它又不在了。
      */
-    @GameTest(template = "floor16", timeoutTicks = 200, batch = BATCH_RANGED)
+    @GameTest(template = "numen:floor16", timeoutTicks = 200, batch = BATCH_RANGED)
     public static void a_script_declared_ranged_weapon_is_used_by_the_attack_task(GameTestHelper helper) {
         MinecraftServer server = helper.getLevel().getServer();
         ServerLevel level = helper.getLevel();
         NumenPlayer her = spawnAt(helper, "gametest_kubejs_shooter", new BlockPos(2, 2, 8), false);
         her.getInventory().clearContent();
         her.getInventory().add(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.BLAZE_ROD));
-        var zombie = net.minecraft.world.entity.EntityType.ZOMBIE.create(level);
+        var zombie = net.minecraft.world.entity.EntityType.ZOMBIE.create(level, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
         BlockPos at = helper.absolutePos(new BlockPos(11, 2, 8));
-        zombie.moveTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0.0f, 0.0f);
+        zombie.snapTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0.0f, 0.0f);
         zombie.setNoAi(true);
         level.addFreshEntity(zombie);
         helper.assertTrue(com.dwinovo.numen.plugins.minecraft.combat.Loadout.forTarget(her, zombie).ranged() == null,
@@ -263,7 +263,7 @@ public class KubeJsGameTests {
      * 整合包作者在脚本里用普通的函数组登记物品查询:她调 {@code gt_pack.lookup.info}、{@code gt_pack.lookup.machine} 得到脚本写的答复;
      * 删了脚本、重载,函数撤回。从入口调(她的 Lua 程序、真的 {@code /reload})。
      */
-    @GameTest(template = "floor16", timeoutTicks = 200, batch = KNOWLEDGE_BATCH)
+    @GameTest(template = "numen:floor16", timeoutTicks = 200, batch = KNOWLEDGE_BATCH)
     public static void a_script_registers_item_lookups_as_ordinary_functions(GameTestHelper helper) {
         MinecraftServer server = helper.getLevel().getServer();
         NumenPlayer her = spawnAt(helper, "gametest_kubejs_reader", new BlockPos(3, 2, 3), false);

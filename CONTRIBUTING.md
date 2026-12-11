@@ -23,7 +23,6 @@ On `1.20.1`, `1.20.2` and `1.20.4`, replace `neoforge` with `forge`.
 ./gradlew :plugins:minecraft:neoforge:runGameTestServer
 ./gradlew :plugins:minecraft:fabric:runGameTestServer
 ./gradlew :plugins:minecraft:neoforge:runGameTestServer -Pgametest=numen_slow,numen_pathing_slow   # 慢批:时限超过 600 刻的用例,含寻路可靠性矩阵(两分多钟);只在改了寻路的执行或走法前提时跑 / the slow batch: cases whose time limit is over 600 ticks, including the pathing reliability matrix (2+ minutes); run it only when you change pathing execution or move preconditions
-./gradlew :plugins:tlm:runGameTestServer      # 车万女仆联动的那一批,单开一次跑批 / the Touhou Little Maid integration cases, a run of their own
 ./gradlew :plugins:ysm:gametest:runGameTestServer  # YSM 联动的那一批,同样单开一次跑批 / the Yes Steve Model integration cases, also a run of their own
 ./gradlew :plugins:ftbquests:runGameTestServer  # FTB Quests 联动的那一批,同样单开一次跑批 / the FTB Quests integration cases, also a run of their own
 ./gradlew :plugins:kubejs:runGameTestServer  # KubeJS 联动的那一批(脚本里声明的插件,/reload 换掉),同样单开一次跑批 / the KubeJS integration cases (plugins declared in scripts, replaced on /reload), also a run of their own

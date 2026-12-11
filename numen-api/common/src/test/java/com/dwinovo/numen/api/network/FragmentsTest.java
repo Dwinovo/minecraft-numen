@@ -6,7 +6,7 @@ import com.dwinovo.numen.api.network.payload.SeatPayload;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
@@ -27,7 +27,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 @Tag("mc")
 class FragmentsTest {
 
-    private static final ResourceLocation KIND = ResourceLocation.fromNamespaceAndPath("numen", "seat_to_server");
+    private static final Identifier KIND = Identifier.fromNamespaceAndPath("numen", "seat_to_server");
 
     private static byte[] bytes(int n) {
         byte[] out = new byte[n];
@@ -89,7 +89,7 @@ class FragmentsTest {
     /** 最坏的头(负数 id 的 VarInt 占 5 字节、很长的种类)加满一片,仍是一个包。 */
     @Test
     void aFullFragmentWithTheWorstHeaderStillFitsOnePacket() {
-        ResourceLocation longest = ResourceLocation.fromNamespaceAndPath("n".repeat(20), "p".repeat(43));
+        Identifier longest = Identifier.fromNamespaceAndPath("n".repeat(20), "p".repeat(43));
         for (Wire wire : Wire.values()) {
             FragmentPayload worst = new FragmentPayload(FragmentPayload.typeOf(wire), Integer.MIN_VALUE, 0,
                     Fragments.maxCount(wire), Optional.of(longest), bytes(Fragments.chunkBytes(wire)));

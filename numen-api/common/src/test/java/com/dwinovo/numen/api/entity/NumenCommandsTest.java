@@ -61,7 +61,7 @@ class NumenCommandsTest {
     }
 
     private static CommandSourceStack source(NumenPlayer entity) {
-        return new CommandSourceStack(CommandSource.NULL, Vec3.ZERO, Vec2.ZERO, null, 4, "test",
+        return new CommandSourceStack(CommandSource.NULL, Vec3.ZERO, Vec2.ZERO, null, net.minecraft.server.permissions.LevelBasedPermissionSet.OWNER, "test",
                 Component.literal("test"), null, entity);
     }
 
@@ -141,7 +141,7 @@ class NumenCommandsTest {
         assertEquals("plugin.command.run(\"give @s minecraft:diamond 2\")",
                 runs("numen drive Aria plugin.command.run(\"give @s minecraft:diamond 2\")").get("program").getResult());
         assertTrue(fails("numen drive Aria"), "a program is required");
-        assertTrue(fails("numen drive Aria numen.task.status()", source(null).withPermission(0)), "drive is for ops");
+        assertTrue(fails("numen drive Aria numen.task.status()", source(null).withPermission(net.minecraft.server.permissions.LevelBasedPermissionSet.ALL)), "drive is for ops");
     }
 
     /** 管理同伴的指令只给玩家:她召唤不了同伴、改不了权限、答不了征询、drive 不了别人。 */

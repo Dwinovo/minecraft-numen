@@ -1,12 +1,13 @@
 package com.dwinovo.numen.plugins.minecraft.pathing.gametest;
 
+import com.dwinovo.numen.api.gametest.Checks;
 import com.dwinovo.numen.plugins.minecraft.pathing.api.NavRequest;
 import com.dwinovo.numen.plugins.minecraft.pathing.api.Outcome;
 import com.dwinovo.numen.plugins.minecraft.pathing.api.Trace;
 import com.dwinovo.numen.plugins.minecraft.pathing.search.Goals;
 import com.dwinovo.numen.plugins.minecraft.pathing.spec.RouteSpec;
 
-import net.minecraft.gametest.framework.GameTest;
+import com.dwinovo.numen.api.gametest.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.world.level.block.Blocks;
 
@@ -43,13 +44,13 @@ public class PathTraceGameTests {
         t.go(body, NavRequest.to(Goals.at(t.at(15, 1, 15)), RouteSpec.defaults())).within(400)
                 .fails(Outcome.NoRoute.class)
                 .then(run -> {
-                    helper.assertTrue(trace.events.size() == 1, "一趟报一条,却报了 " + trace.events.size());
+                    Checks.assertTrue(helper, trace.events.size() == 1, "一趟报一条,却报了 " + trace.events.size());
                     Trace.PathEvent e = trace.events.get(0);
-                    helper.assertTrue("NoRoute".equals(e.outcome()),
+                    Checks.assertTrue(helper, "NoRoute".equals(e.outcome()),
                             "收场那条该说诊断出的是哪一类: " + e);
-                    helper.assertTrue(e.cell() != null, "没有路却说不出卡在哪一格: " + e);
-                    helper.assertTrue(e.at() != null, "收场那条没有身体的坐标: " + e);
-                    helper.assertTrue(e.ticks() > 0, "收场那条没记用了几刻: " + e);
+                    Checks.assertTrue(helper, e.cell() != null, "没有路却说不出卡在哪一格: " + e);
+                    Checks.assertTrue(helper, e.at() != null, "收场那条没有身体的坐标: " + e);
+                    Checks.assertTrue(helper, e.ticks() > 0, "收场那条没记用了几刻: " + e);
                 });
     }
 
@@ -64,10 +65,10 @@ public class PathTraceGameTests {
         t.go(body, NavRequest.to(Goals.at(t.at(10, 1, 12)), RouteSpec.defaults())).within(400)
                 .arrives()
                 .then(run -> {
-                    helper.assertTrue(trace.events.size() == 1, "一趟报一条,却报了 " + trace.events.size());
+                    Checks.assertTrue(helper, trace.events.size() == 1, "一趟报一条,却报了 " + trace.events.size());
                     Trace.PathEvent e = trace.events.get(0);
-                    helper.assertTrue("Arrived".equals(e.outcome()), "走到了却报 " + e.outcome() + ": " + e);
-                    helper.assertTrue(e.steps() > 0, "走到了却说一步没走: " + e);
+                    Checks.assertTrue(helper, "Arrived".equals(e.outcome()), "走到了却报 " + e.outcome() + ": " + e);
+                    Checks.assertTrue(helper, e.steps() > 0, "走到了却说一步没走: " + e);
                 });
     }
 

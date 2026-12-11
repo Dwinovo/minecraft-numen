@@ -1,5 +1,7 @@
 package com.dwinovo.numen.plugins.minecraft.gametest;
 
+import net.minecraft.world.entity.EntitySpawnReason;
+import com.dwinovo.numen.api.gametest.Checks;
 import com.dwinovo.numen.api.gametest.Bodies;
 import com.dwinovo.numen.plugins.minecraft.combat.Menace;
 import com.dwinovo.numen.plugins.minecraft.combat.Swing;
@@ -9,14 +11,14 @@ import com.dwinovo.numen.api.entity.NumenPlayer;
 import com.dwinovo.numen.api.task.TaskRecord;
 import java.util.List;
 import net.minecraft.core.BlockPos;
-import net.minecraft.gametest.framework.BeforeBatch;
-import net.minecraft.gametest.framework.GameTest;
+import com.dwinovo.numen.api.gametest.BeforeBatch;
+import com.dwinovo.numen.api.gametest.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.Difficulty;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.ai.attributes.Attributes;
-import net.minecraft.world.entity.monster.Zombie;
+import net.minecraft.world.entity.monster.zombie.Zombie;
 import net.minecraft.world.phys.Vec3;
 
 import static com.dwinovo.numen.plugins.minecraft.gametest.GameTestKit.*;
@@ -51,19 +53,19 @@ public class CombatGameTests {
 
         int[] insideBand = {0};
         succeedWhen(helper, () -> {
-            helper.assertTrue(companion.isAlive(), "companion died to a single zombie");
+            Checks.assertTrue(helper, companion.isAlive(), "companion died to a single zombie");
             double d = companion.distanceTo(zombie);
             if (d >= inner && d <= outer) {
                 insideBand[0]++;
             }
             // 砍掉血就说明外沿确实在够得着的范围内 —— 站在打不到的地方是这条最先抓的病。
-            helper.assertTrue(zombie.getHealth() < startHealth || !zombie.isAlive()
+            Checks.assertTrue(helper, zombie.getHealth() < startHealth || !zombie.isAlive()
                             || insideBand[0] < 200,
                     "companion never landed a hit: distance " + String.format("%.2f", d)
                             + " band [" + String.format("%.2f", inner) + ", "
                             + String.format("%.2f", outer) + "]");
             // 倒下、而且最后伤它的是她:被收走或被别的东西弄死的僵尸也"不在了",那不算她打赢
-            helper.assertTrue(zombie.isDeadOrDying() && zombie.getLastHurtByMob() == companion,
+            Checks.assertTrue(helper, zombie.isDeadOrDying() && zombie.getLastHurtByMob() == companion,
                     "zombie still up, or it did not fall to her");
             CompanionFactory.despawn(level.getServer(), companion);
         });
@@ -78,23 +80,23 @@ public class CombatGameTests {
     public static void attack_walks_in_on_a_creature_that_outreaches_her(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         NumenPlayer companion = armedCompanion(helper, new BlockPos(2, 2, 2));
-        var slime = EntityType.SLIME.create(level);
-        helper.assertTrue(slime != null, "slime did not spawn");
+        var slime = EntityType.SLIME.create(level, EntitySpawnReason.STRUCTURE);
+        Checks.assertTrue(helper, slime != null, "slime did not spawn");
         slime.setSize(14, true);
         BlockPos at = helper.absolutePos(new BlockPos(11, 2, 11));
-        slime.moveTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0.0f, 0.0f);
+        slime.snapTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0.0f, 0.0f);
         slime.setNoAi(true);
         level.addFreshEntity(slime);
-        helper.assertTrue(Menace.rawDangerRadius(slime, companion) >= Swing.reachTo(
+        Checks.assertTrue(helper, Menace.rawDangerRadius(slime, companion) >= Swing.reachTo(
                         companion.getAttributeValue(Attributes.ENTITY_INTERACTION_RANGE), slime.getBbWidth()),
                 "this slime does not outreach her, the scene tests nothing");
         float startHealth = slime.getHealth();
         TaskRecord<?> record = lua(companion, "minecraft.fight.attack(" + ref(slime) + ")").task();
 
         succeedWhen(helper, () -> {
-            helper.assertTrue(record.getResult() == null || !record.getResult().message().contains("internal error"),
+            Checks.assertTrue(helper, record.getResult() == null || !record.getResult().message().contains("internal error"),
                     "the attack broke down: " + record.getResult());
-            helper.assertTrue(slime.getHealth() < startHealth && slime.getLastHurtByMob() == companion,
+            Checks.assertTrue(helper, slime.getHealth() < startHealth && slime.getLastHurtByMob() == companion,
                     "she never walked in to hit the slime");
             slime.discard();
             CompanionFactory.despawn(level.getServer(), companion);
@@ -110,18 +112,18 @@ public class CombatGameTests {
     public static void attack_steps_in_on_a_target_at_the_far_edge_of_its_cell(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         NumenPlayer companion = armedCompanion(helper, new BlockPos(5, 2, 8));
-        Zombie zombie = EntityType.ZOMBIE.create(level);
-        helper.assertTrue(zombie != null, "zombie did not spawn");
+        Zombie zombie = EntityType.ZOMBIE.create(level, EntitySpawnReason.STRUCTURE);
+        Checks.assertTrue(helper, zombie != null, "zombie did not spawn");
         BlockPos at = helper.absolutePos(new BlockPos(8, 2, 8));
-        zombie.moveTo(at.getX() + 0.95, at.getY(), at.getZ() + 0.5, 0.0f, 0.0f);
+        zombie.snapTo(at.getX() + 0.95, at.getY(), at.getZ() + 0.5, 0.0f, 0.0f);
         zombie.setNoAi(true);
         level.addFreshEntity(zombie);
         float startHealth = zombie.getHealth();
         ToolRun attack = lua(companion, "minecraft.fight.attack(" + ref(zombie) + ")");
 
         succeedWhen(helper, () -> {
-            helper.assertTrue(attack.task() != null, "the attack was not accepted: " + attack.reply());
-            helper.assertTrue(zombie.getHealth() < startHealth && zombie.getLastHurtByMob() == companion,
+            Checks.assertTrue(helper, attack.task() != null, "the attack was not accepted: " + attack.reply());
+            Checks.assertTrue(helper, zombie.getHealth() < startHealth && zombie.getLastHurtByMob() == companion,
                     "she stood " + String.format("%.2f", companion.distanceTo(zombie))
                             + " away and never hit the zombie: " + attack.task().getResult());
             zombie.discard();
@@ -137,10 +139,10 @@ public class CombatGameTests {
     public static void attack_closes_in_on_a_target_that_never_stands_still(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         NumenPlayer companion = armedCompanion(helper, new BlockPos(2, 2, 8));
-        Zombie zombie = EntityType.ZOMBIE.create(level);
-        helper.assertTrue(zombie != null, "zombie did not spawn");
+        Zombie zombie = EntityType.ZOMBIE.create(level, EntitySpawnReason.STRUCTURE);
+        Checks.assertTrue(helper, zombie != null, "zombie did not spawn");
         BlockPos at = helper.absolutePos(new BlockPos(12, 2, 8));
-        zombie.moveTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0.0f, 0.0f);
+        zombie.snapTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0.0f, 0.0f);
         zombie.setNoAi(true);
         level.addFreshEntity(zombie);
         float startHealth = zombie.getHealth();
@@ -150,8 +152,8 @@ public class CombatGameTests {
         ToolRun attack = lua(companion, "minecraft.fight.attack(" + ref(zombie) + ")");
 
         succeedWhen(helper, () -> {
-            helper.assertTrue(attack.task() != null, "the attack was not accepted: " + attack.reply());
-            helper.assertTrue(zombie.getHealth() < startHealth && zombie.getLastHurtByMob() == companion,
+            Checks.assertTrue(helper, attack.task() != null, "the attack was not accepted: " + attack.reply());
+            Checks.assertTrue(helper, zombie.getHealth() < startHealth && zombie.getLastHurtByMob() == companion,
                     "she is still " + String.format("%.2f", companion.distanceTo(zombie))
                             + " away and never hit the jittering zombie: " + attack.task().getResult());
             zombie.discard();
@@ -167,10 +169,10 @@ public class CombatGameTests {
     public static void attack_in_place_opens_no_trip(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         NumenPlayer companion = armedCompanion(helper, new BlockPos(3, 2, 8));
-        Zombie zombie = EntityType.ZOMBIE.create(level);
-        helper.assertTrue(zombie != null, "zombie did not spawn");
+        Zombie zombie = EntityType.ZOMBIE.create(level, EntitySpawnReason.STRUCTURE);
+        Checks.assertTrue(helper, zombie != null, "zombie did not spawn");
         BlockPos at = helper.absolutePos(new BlockPos(5, 2, 8));
-        zombie.moveTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0.0f, 0.0f);
+        zombie.snapTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0.0f, 0.0f);
         zombie.setNoAi(true);
         zombie.getAttribute(Attributes.MAX_HEALTH).setBaseValue(2000.0);
         zombie.setHealth(2000.0f);
@@ -181,14 +183,14 @@ public class CombatGameTests {
         int[] idleTicks = {0};
         float[] healthWhenIdleBegan = {0};
         succeedWhen(helper, () -> {
-            helper.assertTrue(attack.task() != null, "the attack was not accepted: " + attack.reply());
+            Checks.assertTrue(helper, attack.task() != null, "the attack was not accepted: " + attack.reply());
             boolean hit = zombie.getHealth() < startHealth;
             if (!hit || Trip.current(companion) != null) {
                 idleTicks[0] = 0;
             } else if (idleTicks[0]++ == 0) {
                 healthWhenIdleBegan[0] = zombie.getHealth();
             }
-            helper.assertTrue(idleTicks[0] >= 40 && zombie.getHealth() < healthWhenIdleBegan[0],
+            Checks.assertTrue(helper, idleTicks[0] >= 40 && zombie.getHealth() < healthWhenIdleBegan[0],
                     "she never settled into place and kept hitting without a trip in hand (idle ticks "
                             + idleTicks[0] + ")");
             zombie.discard();
@@ -220,30 +222,30 @@ public class CombatGameTests {
                 "gametest_far_fighter", java.util.UUID.randomUUID(), level,
                 new net.minecraft.world.phys.Vec3(cx * 16 + 13.5, y, z + 0.5));
         companion.getInventory().add(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.IRON_SWORD));
-        Zombie zombie = EntityType.ZOMBIE.create(level);
-        helper.assertTrue(zombie != null, "zombie did not spawn");
+        Zombie zombie = EntityType.ZOMBIE.create(level, EntitySpawnReason.STRUCTURE);
+        Checks.assertTrue(helper, zombie != null, "zombie did not spawn");
         ToolRun[] attack = new ToolRun[1];
 
         // 等她带起来的区块把两块都立起来、跑上实体刻,放下僵尸;世界里找得到它了再下命令
         steps(helper)
                 .thenWaitUntil(() -> {
-                    helper.assertTrue(level.isPositionEntityTicking(companion.blockPosition()),
+                    Checks.assertTrue(helper, level.isPositionEntityTicking(companion.blockPosition()),
                             "her own chunk is not entity-ticking yet");
-                    helper.assertTrue(level.isPositionEntityTicking(new BlockPos(cx * 16 + 16, y, z)),
+                    Checks.assertTrue(helper, level.isPositionEntityTicking(new BlockPos(cx * 16 + 16, y, z)),
                             "the chunk across the border is not entity-ticking yet");
                 })
                 .thenExecute(() -> {
-                    zombie.moveTo(cx * 16 + 16.5, y, z + 0.5, 0.0f, 0.0f);
+                    zombie.snapTo(cx * 16 + 16.5, y, z + 0.5, 0.0f, 0.0f);
                     zombie.setNoAi(true);
                     level.addFreshEntity(zombie);
                 })
-                .thenWaitUntil(() -> helper.assertTrue(level.getEntity(zombie.getId()) == zombie,
+                .thenWaitUntil(() -> Checks.assertTrue(helper, level.getEntity(zombie.getId()) == zombie,
                         "the zombie never showed up in the world; she is at " + companion.blockPosition()
                                 + " in chunk " + companion.chunkPosition()))
                 .thenExecute(() -> attack[0] = lua(companion, "minecraft.fight.attack(" + ref(zombie) + ")"))
                 .thenWaitUntil(() -> {
-                    helper.assertTrue(attack[0].task() != null, "the attack was not accepted: " + attack[0].reply());
-                    helper.assertTrue(zombie.isDeadOrDying() && zombie.getLastHurtByMob() == companion,
+                    Checks.assertTrue(helper, attack[0].task() != null, "the attack was not accepted: " + attack[0].reply());
+                    Checks.assertTrue(helper, zombie.isDeadOrDying() && zombie.getLastHurtByMob() == companion,
                             "the zombie across the chunk border is still up (health " + zombie.getHealth()
                                     + ", hurt time " + zombie.hurtTime + "): " + attack[0].task().getResult());
                 })
@@ -262,16 +264,16 @@ public class CombatGameTests {
     public static void attack_hunts_a_named_passive_target(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         NumenPlayer companion = armedCompanion(helper, new BlockPos(2, 2, 2));
-        var pig = EntityType.PIG.create(level);
-        helper.assertTrue(pig != null, "pig did not spawn");
+        var pig = EntityType.PIG.create(level, EntitySpawnReason.STRUCTURE);
+        Checks.assertTrue(helper, pig != null, "pig did not spawn");
         BlockPos at = helper.absolutePos(new BlockPos(13, 2, 13));
-        pig.moveTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0.0f, 0.0f);
+        pig.snapTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0.0f, 0.0f);
         pig.setNoAi(true);   // 站着别跑,这条测的是她走不走过去,不是追逐
         level.addFreshEntity(pig);
         TaskRecord<?> record = lua(companion, "minecraft.fight.attack(" + ref(pig) + ")").task();
 
         succeedWhen(helper, () -> {
-            helper.assertTrue(pig.isDeadOrDying() && pig.getLastHurtByMob() == companion,
+            Checks.assertTrue(helper, pig.isDeadOrDying() && pig.getLastHurtByMob() == companion,
                     "the pig is still alive — she never walked over to hit it");
             CompanionFactory.despawn(level.getServer(), companion);
         });
@@ -282,10 +284,10 @@ public class CombatGameTests {
     public static void attack_finds_its_target_by_id_or_fails_at_once(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         var server = level.getServer();
-        var pig = EntityType.PIG.create(level);
-        helper.assertTrue(pig != null, "pig did not spawn");
+        var pig = EntityType.PIG.create(level, EntitySpawnReason.STRUCTURE);
+        Checks.assertTrue(helper, pig != null, "pig did not spawn");
         BlockPos at = helper.absolutePos(new BlockPos(13, 2, 13));
-        pig.moveTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0.0f, 0.0f);
+        pig.snapTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0.0f, 0.0f);
         pig.setNoAi(true);
         level.addFreshEntity(pig);
         BlockPos spawn = helper.absolutePos(new BlockPos(2, 2, 2));
@@ -296,9 +298,9 @@ public class CombatGameTests {
         ToolRun attack = lua(companion, "minecraft.fight.attack(" + ref(pig) + ")");
 
         succeedWhen(helper, () -> {
-            helper.assertTrue(nobody.done() && !nobody.succeeded() && nobody.outcome().contains("999998"),
+            Checks.assertTrue(helper, nobody.done() && !nobody.succeeded() && nobody.outcome().contains("999998"),
                     "naming only missing entities did not fail on the spot: " + nobody.reply());
-            helper.assertTrue(attack.task() != null, "the attack was not accepted: " + attack.reply());
+            Checks.assertTrue(helper, attack.task() != null, "the attack was not accepted: " + attack.reply());
             com.dwinovo.numen.api.entity.Companions.dismiss(server, companion);
             pig.discard();
         });
@@ -308,21 +310,21 @@ public class CombatGameTests {
     @GameTest(template = "floor16", timeoutTicks = 100, batch = "numen_combat")
     public static void two_mobs_with_the_same_code_are_refused_naming_both(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
-        var first = EntityType.PIG.create(level);
-        var second = EntityType.COW.create(level);
-        helper.assertTrue(first != null && second != null, "the mobs did not spawn");
+        var first = EntityType.PIG.create(level, EntitySpawnReason.STRUCTURE);
+        var second = EntityType.COW.create(level, EntitySpawnReason.STRUCTURE);
+        Checks.assertTrue(helper, first != null && second != null, "the mobs did not spawn");
         second.setUUID(new java.util.UUID(first.getUUID().getMostSignificantBits() ^ 1L,
                 first.getUUID().getLeastSignificantBits()));
         BlockPos at = helper.absolutePos(new BlockPos(13, 2, 13));
-        first.moveTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0.0f, 0.0f);
-        second.moveTo(at.getX() - 2.5, at.getY(), at.getZ() + 0.5, 0.0f, 0.0f);
+        first.snapTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0.0f, 0.0f);
+        second.snapTo(at.getX() - 2.5, at.getY(), at.getZ() + 0.5, 0.0f, 0.0f);
         level.addFreshEntity(first);
         level.addFreshEntity(second);
         NumenPlayer companion = spawnAt(helper, "gametest_same_code", new BlockPos(3, 2, 3), false);
         ToolRun attack = lua(companion, "minecraft.fight.attack(" + ref(first) + ")");
 
         succeedWhen(helper, () -> {
-            helper.assertTrue(attack.done() && !attack.succeeded() && attack.task() == null
+            Checks.assertTrue(helper, attack.done() && !attack.succeeded() && attack.task() == null
                             && attack.outcome().contains("names 2 entities")
                             && attack.outcome().contains(com.dwinovo.numen.api.sdk.EntityLabel.of(first))
                             && attack.outcome().contains(com.dwinovo.numen.api.sdk.EntityLabel.of(second)),
@@ -345,13 +347,13 @@ public class CombatGameTests {
         ToolRun clear = lua(companion, "return minecraft.fight.clear(7)");
 
         succeedWhen(helper, () -> {
-            helper.assertTrue(clear.receipt() != null, "minecraft.fight.clear has not finished");
-            helper.assertTrue(clear.ranToTheEnd() && clear.receipt().contains("\\nreturned: 2"),
+            Checks.assertTrue(helper, clear.receipt() != null, "minecraft.fight.clear has not finished");
+            Checks.assertTrue(helper, clear.ranToTheEnd() && clear.receipt().contains("\\nreturned: 2"),
                     "minecraft.fight.clear did not end after two fights: " + clear.receipt());
-            helper.assertTrue(clear.tasks("minecraft.fight.attack").size() == 2,
+            Checks.assertTrue(helper, clear.tasks("minecraft.fight.attack").size() == 2,
                     "not one minecraft.fight.attack per zombie: " + clear.receipt());
             for (Zombie zombie : zombies) {
-                helper.assertTrue(zombie.isDeadOrDying() && zombie.getLastHurtByMob() == companion,
+                Checks.assertTrue(helper, zombie.isDeadOrDying() && zombie.getLastHurtByMob() == companion,
                         "a zombie is still up, or it did not fall to her");
             }
             CompanionFactory.despawn(level.getServer(), companion);
@@ -387,11 +389,11 @@ public class CombatGameTests {
         companion.getRandom().setSeed(ENTITY_SEED);
         companion.getInventory().add(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.IRON_SWORD));
         companion.getFoodData().setFoodLevel(20);
-        Zombie zombie = EntityType.ZOMBIE.create(level);
-        helper.assertTrue(zombie != null, "zombie did not spawn");
+        Zombie zombie = EntityType.ZOMBIE.create(level, EntitySpawnReason.STRUCTURE);
+        Checks.assertTrue(helper, zombie != null, "zombie did not spawn");
 
         steps(helper)
-                .thenWaitUntil(() -> helper.assertTrue(level.isPositionEntityTicking(companion.blockPosition()),
+                .thenWaitUntil(() -> Checks.assertTrue(helper, level.isPositionEntityTicking(companion.blockPosition()),
                         "the chunk she stands in is not entity-ticking yet"))
                 .thenIdle(40)
                 .thenExecute(() -> {
@@ -402,7 +404,7 @@ public class CombatGameTests {
                     companion.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.KNOCKBACK_RESISTANCE)
                             .setBaseValue(1.0);
                     zombie.getRandom().setSeed(ENTITY_SEED);
-                    zombie.moveTo(x0 + 0.5, y, z0 + 2.5, 0.0f, 0.0f);
+                    zombie.snapTo(x0 + 0.5, y, z0 + 2.5, 0.0f, 0.0f);
                     zombie.setTarget(companion);
                     level.addFreshEntity(zombie);
                 })
@@ -411,10 +413,10 @@ public class CombatGameTests {
                             .filter(e -> e.type().equals(com.dwinovo.numen.api.agent.inbox.EventTypes.REFLEX)
                                     && e.text().contains("reflex=\"flee\""))
                             .toList();
-                    helper.assertTrue(!flee.isEmpty() && flee.get(0).text().contains("no way out"),
+                    Checks.assertTrue(helper, !flee.isEmpty() && flee.get(0).text().contains("no way out"),
                             "the flee instinct did not report that there was nowhere to run: "
                                     + GameTestKit.events(companion));
-                    helper.assertTrue(zombie.getLastHurtByMob() == companion,
+                    Checks.assertTrue(helper, zombie.getLastHurtByMob() == companion,
                             "cornered, she did not fight back (zombie health " + zombie.getHealth() + ")");
                 })
                 .thenExecute(() -> {
@@ -435,9 +437,9 @@ public class CombatGameTests {
     /** 等她落地、水平速度归零,再断言她向东退开的距离在 {@link #KNOCKBACK_MIN} 到 {@link #KNOCKBACK_MAX} 之间。 */
     private static void assertKnockedBackAndSettled(GameTestHelper helper, NumenPlayer companion, Vec3 start) {
         Vec3 v = companion.getDeltaMovement();
-        helper.assertTrue(companion.onGround() && v.x == 0 && v.z == 0, "she has not settled yet: velocity=" + v);
+        Checks.assertTrue(helper, companion.onGround() && v.x == 0 && v.z == 0, "she has not settled yet: velocity=" + v);
         double dx = companion.getX() - start.x;
-        helper.assertTrue(dx >= KNOCKBACK_MIN && dx <= KNOCKBACK_MAX,
+        Checks.assertTrue(helper, dx >= KNOCKBACK_MIN && dx <= KNOCKBACK_MAX,
                 "knockback distance out of range: dx=" + dx + ", expected " + KNOCKBACK_MIN + ".." + KNOCKBACK_MAX);
     }
 
@@ -452,16 +454,16 @@ public class CombatGameTests {
         NumenPlayer companion = spawnAt(helper, "knocked_by_player", new BlockPos(8, 2, 8), false);
         var attacker = presentPlayer(helper, null, "gametest_puncher");
         Vec3 start = companion.position();
-        attacker.teleportTo(level, start.x - 1.0, start.y, start.z, 270.0f, 0.0f);
+        attacker.teleportTo(level, start.x - 1.0, start.y, start.z, java.util.Set.of(), 270.0f, 0.0f, true);
         // 测试服务器默认不许玩家互相伤害(专用服务器读 server.properties 的 pvp)
-        boolean pvp = level.getServer().isPvpAllowed();
-        level.getServer().setPvpAllowed(true);
+        boolean pvp = level.getGameRules().get(net.minecraft.world.level.gamerules.GameRules.PVP);
+        com.dwinovo.numen.api.gametest.GameTestWorld.setRule(level, net.minecraft.world.level.gamerules.GameRules.PVP, true);
         // 全服的开关:不论这条成败都放回去,后面的用例不继承
-        com.dwinovo.numen.api.gametest.TestCleanup.whenFinished(helper, () -> level.getServer().setPvpAllowed(pvp));
+        com.dwinovo.numen.api.gametest.TestCleanup.whenFinished(helper, () -> com.dwinovo.numen.api.gametest.GameTestWorld.setRule(level, net.minecraft.world.level.gamerules.GameRules.PVP, pvp));
         boolean[] hit = {false};
         long ready = level.getGameTime() + SPAWN_PROTECTION_TICKS;
         succeedWhen(helper, () -> {
-            helper.assertTrue(level.getGameTime() >= ready, "she is still under spawn protection");
+            Checks.assertTrue(helper, level.getGameTime() >= ready, "she is still under spawn protection");
             if (!hit[0]) {
                 hit[0] = true;
                 attacker.attack(companion);
@@ -482,10 +484,10 @@ public class CombatGameTests {
         boolean[] hit = {false};
         long ready = level.getGameTime() + SPAWN_PROTECTION_TICKS;
         succeedWhen(helper, () -> {
-            helper.assertTrue(level.getGameTime() >= ready, "she is still under spawn protection");
+            Checks.assertTrue(helper, level.getGameTime() >= ready, "she is still under spawn protection");
             if (!hit[0]) {
                 hit[0] = true;
-                zombie.doHurtTarget(companion);
+                zombie.doHurtTarget(level, companion);
             }
             assertKnockedBackAndSettled(helper, companion, start);
             zombie.discard();
@@ -511,21 +513,21 @@ public class CombatGameTests {
         Zombie hunter = still(helper, new BlockPos(11, 2, 8));
         hunter.setTarget(companion);
         Zombie idle = still(helper, new BlockPos(8, 2, 13));
-        var wolf = EntityType.WOLF.create(level);
+        var wolf = EntityType.WOLF.create(level, EntitySpawnReason.STRUCTURE);
         BlockPos wolfAt = helper.absolutePos(new BlockPos(6, 2, 8));
-        wolf.moveTo(wolfAt.getX() + 0.5, wolfAt.getY(), wolfAt.getZ() + 0.5, 0.0f, 0.0f);
+        wolf.snapTo(wolfAt.getX() + 0.5, wolfAt.getY(), wolfAt.getZ() + 0.5, 0.0f, 0.0f);
         wolf.setNoAi(true);
         wolf.tame(companion);
         level.addFreshEntity(wolf);
         // 她主人的狗,起了名字:不是她的、不敌对,叫得出名字又有主,所以逐个列出
         var buddy = InteractGameTests.wolfAt(helper, new BlockPos(8, 2, 4));
         buddy.setTame(true, true);
-        buddy.setOwnerUUID(companion.getOwnerUuid());
+        buddy.setOwnerReference(net.minecraft.world.entity.EntityReference.of(companion.getOwnerUuid()));
         buddy.setCustomName(net.minecraft.network.chat.Component.literal("Buddy"));
         for (int i = 0; i < 5; i++) {
-            var cow = EntityType.COW.create(level);
+            var cow = EntityType.COW.create(level, EntitySpawnReason.STRUCTURE);
             BlockPos at = helper.absolutePos(new BlockPos(2 + i, 2, 2));
-            cow.moveTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0.0f, 0.0f);
+            cow.snapTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0.0f, 0.0f);
             cow.setNoAi(true);
             level.addFreshEntity(cow);
         }
@@ -541,22 +543,22 @@ public class CombatGameTests {
             String wolfId = com.dwinovo.numen.api.sdk.EntityLabel.of(wolf);
             String hunterId = com.dwinovo.numen.api.sdk.EntityLabel.of(hunter);
             String idleId = com.dwinovo.numen.api.sdk.EntityLabel.of(idle);
-            helper.assertTrue(nearby.startsWith("<nearby radius=\"16\">"), "no nearby block: " + nearby);
-            helper.assertTrue(nearby.contains(hunterId + " 20/20 HP, 3 blocks east, targeting you"),
+            Checks.assertTrue(helper, nearby.startsWith("<nearby radius=\"16\">"), "no nearby block: " + nearby);
+            Checks.assertTrue(helper, nearby.contains(hunterId + " 20/20 HP, 3 blocks east, targeting you"),
                     "the mob after her is not listed as such: " + nearby);
             String wolfLine = nearby.lines().filter(line -> line.startsWith(wolfId)).findFirst().orElse("");
-            helper.assertTrue(wolfLine.endsWith(" HP, 2 blocks west, owned by you"), "her wolf is not listed as hers: " + nearby);
+            Checks.assertTrue(helper, wolfLine.endsWith(" HP, 2 blocks west, owned by you"), "her wolf is not listed as hers: " + nearby);
             String buddyLine = nearby.lines().filter(line -> line.startsWith(
                     com.dwinovo.numen.api.sdk.EntityLabel.of(buddy) + " (Buddy) ")).findFirst().orElse("");
-            helper.assertTrue(buddyLine.endsWith(" HP, 4 blocks north, owned by your owner"),
+            Checks.assertTrue(helper, buddyLine.endsWith(" HP, 4 blocks north, owned by your owner"),
                     "her owner's named dog is not listed with its name and whose it is: " + nearby);
-            helper.assertTrue(nearby.indexOf(idleId) < nearby.indexOf(com.dwinovo.numen.api.sdk.EntityLabel.of(buddy)),
+            Checks.assertTrue(helper, nearby.indexOf(idleId) < nearby.indexOf(com.dwinovo.numen.api.sdk.EntityLabel.of(buddy)),
                     "the named one does not come after the hostile ones: " + nearby);
-            helper.assertTrue(nearby.contains(idleId + " 20/20 HP, 5 blocks south\n"),
+            Checks.assertTrue(helper, nearby.contains(idleId + " 20/20 HP, 5 blocks south\n"),
                     "the idle hostile is not listed plain: " + nearby);
-            helper.assertTrue(nearby.indexOf(wolfId) < nearby.indexOf(hunterId) && nearby.indexOf(hunterId) < nearby.indexOf(idleId),
+            Checks.assertTrue(helper, nearby.indexOf(wolfId) < nearby.indexOf(hunterId) && nearby.indexOf(hunterId) < nearby.indexOf(idleId),
                     "related first, then hostile, each nearest first: " + nearby);
-            helper.assertTrue(nearby.contains("cow×5") && nearby.contains("item×2") && !nearby.contains("cow@"),
+            Checks.assertTrue(helper, nearby.contains("cow×5") && nearby.contains("item×2") && !nearby.contains("cow@"),
                     "the rest is not counted by kind: " + nearby);
             hunter.discard();
             idle.discard();
@@ -568,10 +570,10 @@ public class CombatGameTests {
 
     /** 一只不动不还手的僵尸。 */
     private static Zombie still(GameTestHelper helper, BlockPos rel) {
-        Zombie zombie = EntityType.ZOMBIE.create(helper.getLevel());
-        helper.assertTrue(zombie != null, "zombie did not spawn");
+        Zombie zombie = EntityType.ZOMBIE.create(helper.getLevel(), EntitySpawnReason.STRUCTURE);
+        Checks.assertTrue(helper, zombie != null, "zombie did not spawn");
         BlockPos at = helper.absolutePos(rel);
-        zombie.moveTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0.0f, 0.0f);
+        zombie.snapTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0.0f, 0.0f);
         zombie.setNoAi(true);
         helper.getLevel().addFreshEntity(zombie);
         return zombie;
@@ -579,11 +581,11 @@ public class CombatGameTests {
 
     private static Zombie spawnZombie(GameTestHelper helper, BlockPos rel, NumenPlayer target) {
         ServerLevel level = helper.getLevel();
-        Zombie zombie = EntityType.ZOMBIE.create(level);
-        helper.assertTrue(zombie != null, "zombie did not spawn");
+        Zombie zombie = EntityType.ZOMBIE.create(level, EntitySpawnReason.STRUCTURE);
+        Checks.assertTrue(helper, zombie != null, "zombie did not spawn");
         BlockPos at = helper.absolutePos(rel);
         zombie.getRandom().setSeed(ENTITY_SEED);
-        zombie.moveTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0.0f, 0.0f);
+        zombie.snapTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0.0f, 0.0f);
         zombie.setTarget(target);
         level.addFreshEntity(zombie);
         return zombie;
@@ -605,13 +607,13 @@ public class CombatGameTests {
 
         steps(helper)
                 .thenIdle(5)
-                .thenExecute(() -> helper.assertTrue(eventsOf(companion, com.dwinovo.numen.api.agent.inbox.EventTypes.TARGETED)
+                .thenExecute(() -> Checks.assertTrue(helper, eventsOf(companion, com.dwinovo.numen.api.agent.inbox.EventTypes.TARGETED)
                         .isEmpty(), "announced before anything targeted her"))
                 .thenExecute(() -> zombie.setTarget(companion))
                 .thenIdle(10)
                 .thenExecute(() -> {
                     var told = eventsOf(companion, com.dwinovo.numen.api.agent.inbox.EventTypes.TARGETED);
-                    helper.assertTrue(told.size() == 1 && told.get(0).urgent()
+                    Checks.assertTrue(helper, told.size() == 1 && told.get(0).urgent()
                                     && told.get(0).text().contains("mob=\"" + id + "\"")
                                     && told.get(0).text().contains("distance=\"3\"")
                                     && told.get(0).text().contains("bearing=\"east\"")
@@ -623,7 +625,7 @@ public class CombatGameTests {
                 .thenExecute(() -> zombie.setTarget(companion))
                 .thenIdle(10)
                 .thenExecute(() -> {
-                    helper.assertTrue(eventsOf(companion, com.dwinovo.numen.api.agent.inbox.EventTypes.TARGETED).size() == 1,
+                    Checks.assertTrue(helper, eventsOf(companion, com.dwinovo.numen.api.agent.inbox.EventTypes.TARGETED).size() == 1,
                             "it was announced again for the jitter: " + events(companion));
                     zombie.discard();
                     CompanionFactory.despawn(helper.getLevel().getServer(), companion);
@@ -647,7 +649,7 @@ public class CombatGameTests {
                 .thenIdle(40)
                 .thenExecute(() -> {
                     var gone = eventsOf(companion, com.dwinovo.numen.api.agent.inbox.EventTypes.GONE);
-                    helper.assertTrue(gone.size() == 1 && !gone.get(0).urgent()
+                    Checks.assertTrue(helper, gone.size() == 1 && !gone.get(0).urgent()
                                     && gone.get(0).text().contains("mob=\"" + id + "\"")
                                     && gone.get(0).text().contains("reason=\"killed\"")
                                     && gone.get(0).text().contains("by=\"you\""),
@@ -674,14 +676,14 @@ public class CombatGameTests {
                 })
                 .thenIdle(10)
                 .thenExecute(() -> {
-                    helper.assertTrue(eventsOf(companion, com.dwinovo.numen.api.agent.inbox.EventTypes.GONE).isEmpty(),
+                    Checks.assertTrue(helper, eventsOf(companion, com.dwinovo.numen.api.agent.inbox.EventTypes.GONE).isEmpty(),
                             "walking out of the radius was announced as gone: " + events(companion));
                     zombie.discard();
                 })
                 .thenIdle(5)
                 .thenExecute(() -> {
                     var gone = eventsOf(companion, com.dwinovo.numen.api.agent.inbox.EventTypes.GONE);
-                    helper.assertTrue(gone.size() == 1 && gone.get(0).text().contains("reason=\"vanished\""),
+                    Checks.assertTrue(helper, gone.size() == 1 && gone.get(0).text().contains("reason=\"vanished\""),
                             "no vanished event: " + gone);
                     CompanionFactory.despawn(helper.getLevel().getServer(), companion);
                 })
@@ -701,7 +703,7 @@ public class CombatGameTests {
                 .thenIdle(5)
                 .thenExecute(() -> {
                     var hurt = eventsOf(companion, com.dwinovo.numen.api.agent.inbox.EventTypes.COMPANION_HURT);
-                    helper.assertTrue(hurt.size() == 1 && hurt.get(0).urgent()
+                    Checks.assertTrue(helper, hurt.size() == 1 && hurt.get(0).urgent()
                                     && hurt.get(0).text().contains("by=\"" + id + "\"")
                                     && hurt.get(0).text().contains("bearing=\"north\"")
                                     && hurt.get(0).text().contains(id + " hit you for 3"),
@@ -731,7 +733,7 @@ public class CombatGameTests {
                 .thenIdle(25)
                 .thenExecute(() -> {
                     double carried = Math.hypot(companion.getX() - stood.x, companion.getZ() - stood.z);
-                    helper.assertTrue(carried >= 1.0, "the knock did not carry her: she moved " + carried);
+                    Checks.assertTrue(helper, carried >= 1.0, "the knock did not carry her: she moved " + carried);
                     zombie.discard();
                     CompanionFactory.despawn(helper.getLevel().getServer(), companion);
                 })
@@ -761,7 +763,7 @@ public class CombatGameTests {
         lua(companion, "minecraft.fight.attack(" + ref(zombie) + ")");
 
         succeedWhen(helper, () -> {
-            helper.assertTrue(zombie.isDeadOrDying() && zombie.getLastHurtByMob() == companion,
+            Checks.assertTrue(helper, zombie.isDeadOrDying() && zombie.getLastHurtByMob() == companion,
                     "the zombie is still up — her bow never brought it down");
             CompanionFactory.despawn(level.getServer(), companion);
         });
@@ -849,19 +851,19 @@ public class CombatGameTests {
         NumenPlayer companion = shooter(helper, new BlockPos(2, 2, 8),
                 new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.BLAZE_ROD));
         Zombie zombie = still(helper, new BlockPos(11, 2, 8));
-        helper.assertTrue(com.dwinovo.numen.plugins.minecraft.combat.Loadout.forTarget(companion, zombie).ranged() == null,
+        Checks.assertTrue(helper, com.dwinovo.numen.plugins.minecraft.combat.Loadout.forTarget(companion, zombie).ranged() == null,
                 "she found a ranged weapon in a blaze rod before any plugin provided one");
         TestGun gun = new TestGun();
         com.dwinovo.numen.api.NumenPlugins.register("gt_gun", numen -> numen.rangedWeapon(gun));
         // 插件给的武器全服的同伴都看得见:不论这条成败都撤掉
         com.dwinovo.numen.api.gametest.TestCleanup.whenFinished(helper,
                 () -> com.dwinovo.numen.api.NumenPlugins.roster().withdraw("gt_gun"));
-        helper.assertTrue(com.dwinovo.numen.plugins.minecraft.combat.Loadout.forTarget(companion, zombie).ranged() != null,
+        Checks.assertTrue(helper, com.dwinovo.numen.plugins.minecraft.combat.Loadout.forTarget(companion, zombie).ranged() != null,
                 "she did not pick the plugin's weapon once it was provided");
         lua(companion, "minecraft.fight.attack(" + ref(zombie) + ")");
 
         succeedWhen(helper, () -> {
-            helper.assertTrue(zombie.isDeadOrDying() && zombie.getLastHurtByMob() == companion && gun.shots.get() >= 1,
+            Checks.assertTrue(helper, zombie.isDeadOrDying() && zombie.getLastHurtByMob() == companion && gun.shots.get() >= 1,
                     "the plugin's weapon did not bring the zombie down (shots " + gun.shots.get() + ")");
             CompanionFactory.despawn(level.getServer(), companion);
         });
