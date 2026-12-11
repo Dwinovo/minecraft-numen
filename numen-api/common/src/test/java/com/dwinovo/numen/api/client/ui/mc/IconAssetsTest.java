@@ -62,7 +62,7 @@ class IconAssetsTest {
     @Test
     void everyBundledProviderLogoDrawsAMark() {
         int seen = 0;
-        for (String id : BundledSnapshot.INSTANCE.providers().keySet()) {
+        for (String id : BundledSnapshot.providers().keySet()) {
             String svg = ProviderLogos.of(id);
             if (svg == null) continue;
             int px = covered(SvgRaster.rasterize(SvgIcon.parse(svg), 32));

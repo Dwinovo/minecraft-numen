@@ -24,7 +24,7 @@ class ProviderLogosTest {
     @Test
     void everyBundledProviderWithALogoShipsOnlyDrawableMarks() {
         int found = 0;
-        for (String id : BundledSnapshot.INSTANCE.providers().keySet()) {
+        for (String id : BundledSnapshot.providers().keySet()) {
             String svg = ProviderLogos.of(id);
             if (svg == null) continue;
             found++;

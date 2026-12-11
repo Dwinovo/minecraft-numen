@@ -82,9 +82,7 @@ public final class ClientMachine {
         this.prefs = new ClientPrefs(home);
         this.hub = libraries(library, prefs);
         this.keychain = new Keychain(home);
-        this.models = new ModelCatalog(root.resolve("cache").resolve("models-dev.json"),
-                () -> Services.config().getProxy());
-        this.models.refresh();
+        this.models = new ModelCatalog(() -> Services.config().getProxy());
         this.providers = new ProviderLibrary(hub.library(ProviderLibrary.KIND), new Keys(keychain), models);
         this.desk = new LibraryDesk(new LibraryDesk.Sources() {
             @Override

@@ -110,7 +110,7 @@ final class HeadlessOwner implements AutoCloseable {
         LibraryHub hub = com.dwinovo.numen.api.mind.ClientMachine.libraries(library, Switches.inMemory());
         Keychain keychain = new Keychain(new Home(home.resolve("keys"), io));
         keychain.put("custom", spec.modelKey());
-        ModelCatalog models = new ModelCatalog(home.resolve("models.json"), () -> "");
+        ModelCatalog models = new ModelCatalog(() -> "");
         ProviderLibrary providers = new ProviderLibrary(hub.library(ProviderLibrary.KIND), new Keys(keychain), models);
         ConnectionProfile profile = ProviderLibrary.read("{\"provider\":\"custom\",\"protocol\":\"chat\","
                 + "\"model\":\"e2e-fake\",\"base_url\":\"http://" + spec.host() + ":" + spec.modelPort() + "/v1\"}");

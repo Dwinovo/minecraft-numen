@@ -53,7 +53,7 @@ class LibraryDeskRenameTest {
         hub = LibraryHub.local(new Home(dir.resolve("library"), io), Switches.inMemory(), List.of(), java.util.Set.of());
         ProviderLibrary providers = new ProviderLibrary(hub.library(ProviderLibrary.KIND),
                 new Keys(new Keychain(new Home(dir.resolve("keys"), io))),
-                new ModelCatalog(dir.resolve("cache").resolve("models-dev.json"), () -> ""));
+                new ModelCatalog(() -> ""));
         desk = new LibraryDesk(new LibraryDesk.Sources() {
             @Override
             public Library library(LibraryKind kind) {

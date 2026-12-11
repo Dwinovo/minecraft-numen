@@ -15,7 +15,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /** 档案 + 目录 → 端点:玩家填的盖过目录、目录查不到的型号不猜能力、密钥去空白、出处戳。 */
 class EndpointResolverTest {
 
-    private static final Catalog CATALOG = new Catalog(() -> ModelsDev.parse("""
+    private static final Catalog CATALOG = new Catalog(ModelsDev.parse("""
             {"deepseek":{"name":"DeepSeek","npm":"@ai-sdk/openai-compatible","api":"https://api.deepseek.com",
               "models":{"deepseek-v4-flash":{"name":"V4 Flash","reasoning":true,"tool_call":true,
                 "reasoning_options":[{"type":"toggle"},{"type":"effort","values":["low","high","max"]}],

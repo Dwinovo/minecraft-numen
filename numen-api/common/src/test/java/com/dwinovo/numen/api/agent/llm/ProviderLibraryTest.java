@@ -44,7 +44,7 @@ class ProviderLibraryTest {
                 java.util.List.of(), java.util.Set.of());
         keys = new Keychain(new Home(dir.resolve("client").resolve("keys"), io));
         return new ProviderLibrary(hub.library(ProviderLibrary.KIND), new Keys(keys),
-                new ModelCatalog(dir.resolve("client").resolve("cache").resolve("models-dev.json"), () -> ""));
+                new ModelCatalog(() -> ""));
     }
 
     @Test

@@ -8,7 +8,7 @@ import java.net.http.HttpResponse;
 import java.time.Duration;
 import java.util.concurrent.CompletableFuture;
 
-/** 从 models.dev 拉 {@code api.json} 并裁成快照格式。运行时缓存和手动更新快照共用。 */
+/** 从 models.dev 拉 {@code api.json} 并裁成快照格式,只给手动更新快照的工具用。 */
 final class ModelsDevDownload {
 
     static final URI API = URI.create("https://models.dev/api.json");
@@ -27,7 +27,7 @@ final class ModelsDevDownload {
                     if (response.statusCode() != 200) {
                         throw new IllegalStateException("HTTP " + response.statusCode() + " from " + source);
                     }
-                    String slim = ModelsDev.slim(response.body());
+                    String slim = ModelsDevSlim.slim(response.body());
                     ModelsDev.parse(slim);   // 落盘前先确认读得回来
                     return slim;
                 });

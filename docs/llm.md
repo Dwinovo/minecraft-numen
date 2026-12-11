@@ -35,7 +35,7 @@ pi-mono 的 `packages/ai`(本地 `D:\01_Projects\pi-mono`)与我们要的几乎�
 
 ```
 型号目录(数据)          协议(代码,三种)              兼容项(极少的代码知识)
-models.dev 快照/缓存  →  Chat Completions            按协议各一组,缺省按厂家/地址认出,
+models.dev 快照  →  Chat Completions            按协议各一组,缺省按厂家/地址认出,
 + 玩家手填               Responses                   自定义厂家可以覆盖
                         Anthropic Messages
 ```
@@ -47,9 +47,8 @@ models.dev 快照/缓存  →  Chat Completions            按协议各一组,�
 
 - **协议:** 按 `npm` 推(同 pi)。models.dev 里 OpenAI、Anthropic、xAI、Google 没写 `api` 地址(由 SDK 内置),我们补一张这几家的缺省地址;
   Google 原生协议我们不做,照旧走它的 OpenAI 兼容端点(`generativelanguage.googleapis.com/v1beta/openai`)。
-- **来源与优先级(llm 0012):** 玩家手填 > 厂家自己的 `/models` 接口 > models.dev 缓存 > 随包快照。**按字段取最高的那一个,不合并、不猜。**
-  - 随包快照:构建时从 `models.dev/api.json` 生成一份精简的 JSON(只留我们用到的字段)打进 `ai` 模块。
-  - 运行时:客户端启动后后台拉一次 `api.json`,存 `config/numen/cache/models-dev.json`,一天最多刷一次;拉不到就用缓存或快照,不报错。
+- **来源与优先级(llm 0012):** 玩家手填 > 厂家自己的 `/models` 接口 > 随包快照。**按字段取最高的那一个,不合并、不猜。**
+  - 随包快照:发版前由维护者从 `models.dev/api.json` 生成一份精简的 JSON(只留我们用到的字段)打进 `ai` 模块。游戏运行时不联网更新目录。
   - 厂家 `/models`:只用来列出 models.dev 没有的型号 id(例如本地的 Ollama、LM Studio、vLLM);能力仍按"不知道"处理。
 - **列哪些厂家:** models.dev 有 228 家。界面上先列常用的一组(OpenAI、Anthropic、DeepSeek、OpenRouter、Kimi、智谱、通义、豆包、硅基流动、
   MiniMax、Google、xAI,国内外两个端点分开),其余可搜;本地部署(Ollama、LM Studio、vLLM)作为"自定义厂家"的模板。
@@ -138,7 +137,7 @@ models.dev 里 OpenAI 的 `npm` 是 `@ai-sdk/openai`,按 pi 的规则走 Respons
 ## 九、已定(10-14 用户)
 
 1. **厂家:** 界面先列常用的十几家(国内外端点分开),其余可搜。
-2. **运行时拉 models.dev:** 默认开;拉不到静默用缓存或随包快照。
+2. **models.dev 只在随包快照里:** 游戏运行时不联网拉,发版前手动更新快照。
 3. **预算型的档位映射:** 低 2048、中 8192、高 16384、最高 32768 token,不低于型号的下限。
 4. **温度与输出上限:** 改到档案上设,不再按型号写在目录里。
 
@@ -156,10 +155,9 @@ models.dev 里 OpenAI 的 `npm` 是 `@ai-sdk/openai`,按 pi 的规则走 Respons
 
 **目录**(`ai` 的 `agent.catalog`)
 - 随包快照 `ai/src/main/resources/numen_models_snapshot.json`:models.dev 全部 228 家的裁剪版(2.6 MB,一家一行),没有再按“常用”裁——
-  常用只是 `Catalog.popular()` 的一份标记,界面第 3 步用。手动更新:`./gradlew :ai:updateModelsSnapshot`(可 `-PmodelsProxy=host:port`),普通构建不联网。
-- 运行时缓存 `config/numen/cache/models-dev.json`:`ProviderLibrary.refreshCatalog()` 在客户端启动时后台刷新,一天最多一次,拉不到静默。
-- 来源是 `CatalogSource`(缓存 `DownloadCache`、快照 `BundledSnapshot`),只读自己那份;优先级只在 `Catalog` 的构造顺序里,整条记录取最高来源的。
-  厂家 `/models` 这一级还没做:以后作为一个 `CatalogSource` 插在缓存之前。玩家手填的值在档案里,由 `EndpointResolver` 盖在目录结果之上。
+  常用只是 `Catalog.popular()` 的一份标记,界面第 3 步用。发版前手动更新:`./gradlew :ai:updateModelsSnapshot`(可 `-PmodelsProxy=host:port`),普通构建不联网。
+- 目录只有一个数据来源 `BundledSnapshot`,`Catalog` 按厂家与型号查它。更新快照的工具(`SnapshotUpdate`、`ModelsDevDownload`、`ModelsDevSlim`)在 `ai` 的 `snapshotTool` 源码集里,不随 jar 发出。
+  玩家手填的值在档案里,由 `EndpointResolver` 盖在目录结果之上。
 - 档案 `ConnectionProfile` + 目录 → `LlmEndpoint`,只在 `EndpointResolver` 一处。请求、压缩阈值、界面都取这个结果。
 
 **协议与兼容项**(`agent.provider`)
