@@ -20,7 +20,7 @@
     "EntityLevelInvoker",
     "MixinGuiCrosshair",
     "MixinKeyboardInput",
-    "MixinPlayerRenderer"
+    "MixinLivingEntityRenderer"
   ],
   "server": [],
   "injectors": {

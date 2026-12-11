@@ -8,8 +8,8 @@ import com.dwinovo.numen.plugins.minecraft.pathing.search.Goals;
 import com.dwinovo.numen.plugins.minecraft.pathing.spec.RouteSpec;
 
 import net.minecraft.core.Direction;
-import net.minecraft.gametest.framework.BeforeBatch;
-import net.minecraft.gametest.framework.GameTest;
+import com.dwinovo.numen.api.gametest.BeforeBatch;
+import com.dwinovo.numen.api.gametest.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.BedBlock;
@@ -98,7 +98,7 @@ public class StairGameTests {
             // 每一级朝着走进它的方向,拐角那一级也从正面踏上去
             int[] here = ring[i % ring.length];
             int[] prev = ring[(i + ring.length - 1) % ring.length];
-            Direction facing = Direction.getNearest(here[0] - prev[0], 0, here[1] - prev[1]);
+            Direction facing = Direction.getNearest(here[0] - prev[0], 0, here[1] - prev[1], Direction.NORTH);
             t.set(cx + here[0], 1 + i, cz + here[1], stair(facing));
         }
         int[] last = ring[steps % ring.length];

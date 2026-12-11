@@ -45,7 +45,7 @@ public class NumenNeoForgeClient {
 
     static void onRenderLevel(net.neoforged.neoforge.client.event.RenderLevelStageEvent event) {
         // 世界空间的覆盖层(半透明方块阶段之后)。
-        // 头顶气泡不在这里——它走玩家实体渲染尾部(MixinPlayerRenderer),
+        // 头顶气泡不在这里——它走生物实体渲染开头(MixinLivingEntityRenderer),
         // 与名牌同管线,光影下才正常。
         if (event.getStage() == net.neoforged.neoforge.client.event.RenderLevelStageEvent.Stage
                 .AFTER_TRANSLUCENT_BLOCKS) {

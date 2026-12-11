@@ -1,5 +1,6 @@
 package com.dwinovo.numen.plugins.minecraft.pathing.gametest;
 
+import net.minecraft.network.protocol.game.ServerboundPlayerLoadedPacket;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.UUID;
@@ -68,8 +69,10 @@ final class TestBody extends ServerPlayer implements Body {
         ServerGamePacketListenerImpl listener = new ServerGamePacketListenerImpl(server, body.wire, body, CommonListenerCookie.createInitial(profile, false));
         // 连接认得这个监听器(原版放玩家进来时也这么设):断开时才会通知它,挂在连接上的东西才跟着收场
         body.wire.setupInboundProtocol(
-                GameProtocols.SERVERBOUND_TEMPLATE.bind(RegistryFriendlyByteBuf.decorator(server.registryAccess())), listener);
-        body.moveTo(x, y, z, 0, 0);
+                GameProtocols.SERVERBOUND_TEMPLATE.bind(RegistryFriendlyByteBuf.decorator(server.registryAccess()), listener), listener);
+        // 没有客户端要加载世界:当场报"加载好了"(1.21.2 起服务端在这之前不收动作包、玩家也不受伤)
+        listener.handleAcceptPlayerLoad(new ServerboundPlayerLoadedPacket());
+        body.snapTo(x, y, z, 0, 0);
         server.getPlayerList().broadcastAll(
                 new ClientboundPlayerInfoUpdatePacket(EnumSet.of(ClientboundPlayerInfoUpdatePacket.Action.ADD_PLAYER), List.of(body)));
         level.addNewPlayer(body);
@@ -131,9 +134,10 @@ final class TestBody extends ServerPlayer implements Body {
     }
 
     @Override
-    public boolean hurt(net.minecraft.world.damagesource.DamageSource source, float amount) {
+    public boolean hurtServer(net.minecraft.server.level.ServerLevel level, net.minecraft.world.damagesource.DamageSource source,
+                              float amount) {
         incoming += amount;
-        return super.hurt(source, amount);
+        return super.hurtServer(level, source, amount);
     }
 
     /** 到此刻为止受到的伤害合计。 */

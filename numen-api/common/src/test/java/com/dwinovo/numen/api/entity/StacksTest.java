@@ -91,14 +91,15 @@ class StacksTest {
     /** 拿哪一叠:主手那一格是它就用它,否则按格号最靠前的那一叠;同一种的各叠都列上,件数合计。 */
     @Test
     void theStackTakenIsTheOneInHandElseTheEarliestSlot() {
-        net.minecraft.world.entity.player.Inventory inventory = new net.minecraft.world.entity.player.Inventory(null);
+        net.minecraft.world.entity.player.Inventory inventory = new net.minecraft.world.entity.player.Inventory(null,
+                new net.minecraft.world.entity.EntityEquipment());
         inventory.setItem(1, new ItemStack(Items.COBBLESTONE, 16));
         inventory.setItem(4, new ItemStack(Items.COBBLESTONE, 16));
         Stacks.Pick pick = Stacks.pick(inventory, Stacks.Which.of(Items.COBBLESTONE)).orElseThrow();
         assertEquals(1, pick.slot(), "主手空着:取靠前的第 1 格,不动第 4 格");
         assertEquals(List.of(1, 4), pick.slots());
         assertEquals(32, pick.count());
-        inventory.selected = 4;
+        inventory.setSelectedSlot(4);
         assertEquals(4, Stacks.pick(inventory, Stacks.Which.of(Items.COBBLESTONE)).orElseThrow().slot(),
                 "主手那一格就是它");
     }

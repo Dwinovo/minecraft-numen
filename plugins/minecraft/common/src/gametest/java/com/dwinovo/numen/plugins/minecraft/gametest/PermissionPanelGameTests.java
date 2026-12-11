@@ -15,8 +15,8 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import net.minecraft.core.BlockPos;
-import net.minecraft.gametest.framework.BeforeBatch;
-import net.minecraft.gametest.framework.GameTest;
+import com.dwinovo.numen.api.gametest.BeforeBatch;
+import com.dwinovo.numen.api.gametest.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.server.level.ServerLevel;
@@ -97,14 +97,16 @@ public class PermissionPanelGameTests {
         Replies.library(owner, Libraries.PERMISSION, "tier",
                 "{\"companion\":\"" + who + "\",\"verb\":\"dig\",\"tier\":\"deny\"}", 7);
         LibraryPayload refused = lastTable(received(owner));
-        helper.assertTrue(refused != null && refused.request() == 7 && !refused.problem().isEmpty()
+import com.dwinovo.numen.api.gametest.Checks;
+        Checks.assertTrue(helper, refused != null && refused.request() == 7 && !refused.problem().isEmpty()
                         && store.settingsOf(companion.getUUID()).equals(Settings.FACTORY),
                 "a mistyped verb was not refused: " + refused);
 
+import com.dwinovo.numen.api.gametest.Checks;
         Replies.library(owner, Libraries.PERMISSION, "tier",
                 "{\"companion\":\"" + who + "\",\"verb\":\"break\",\"tier\":\"deny\"}", 0);
         LibraryPayload set = lastTable(received(owner));
-        helper.assertTrue(set != null && set.problem().isEmpty() && tierRow(set, companion, "break") != null
+        Checks.assertTrue(helper, set != null && set.problem().isEmpty() && tierRow(set, companion, "break") != null
                         && "deny".equals(tierRow(set, companion, "break").get("tier").getAsString()),
                 "the answer does not carry the new tier: " + set);
 
@@ -116,12 +118,14 @@ public class PermissionPanelGameTests {
         });
         helper.onEachTick(() -> {
             if (step[0] == 1 && calls[0].done()) {
-                helper.assertTrue(!calls[0].succeeded() && calls[0].outcome().contains("setting for break is deny")
+import com.dwinovo.numen.api.gametest.Checks;
+                Checks.assertTrue(helper, !calls[0].succeeded() && calls[0].outcome().contains("setting for break is deny")
                                 && level.getBlockState(helper.absolutePos(stoneRel)).is(Blocks.STONE),
+import com.dwinovo.numen.api.gametest.Checks;
                         "the panel's tier did not hold: " + calls[0].outcome());
                 Replies.library(owner, Libraries.PERMISSION, "tier",
                         "{\"companion\":\"" + who + "\",\"verb\":\"break\",\"tier\":\"allow\"}", 0);
-                helper.assertTrue(store.settingsOf(companion.getUUID()).tier(Verb.BREAK) == Tier.ALLOW,
+                Checks.assertTrue(helper, store.settingsOf(companion.getUUID()).tier(Verb.BREAK) == Tier.ALLOW,
                         "the tier was not set back");
                 calls[1] = click(helper, companion, "left", stoneRel);
                 step[0] = 2;
@@ -129,8 +133,9 @@ public class PermissionPanelGameTests {
         });
 
         succeedWhen(helper, () -> {
-            helper.assertTrue(step[0] == 2 && calls[1].done(), "the clicks have not finished");
-            helper.assertTrue(calls[1].succeeded() && level.getBlockState(helper.absolutePos(stoneRel)).isAir(),
+import com.dwinovo.numen.api.gametest.Checks;
+            Checks.assertTrue(helper, step[0] == 2 && calls[1].done(), "the clicks have not finished");
+            Checks.assertTrue(helper, calls[1].succeeded() && level.getBlockState(helper.absolutePos(stoneRel)).isAir(),
                     "the stone could not be dug after the tier was set back: " + calls[1].outcome());
             finish(owner, companion);
         });
@@ -146,11 +151,13 @@ public class PermissionPanelGameTests {
 
         succeedWhen(helper, () -> {
             got.addAll(received(owner));
-            helper.assertTrue(tighten.done() && tighten.succeeded(), "the tightening has not been written: " + tighten.outcome());
+import com.dwinovo.numen.api.gametest.Checks;
+            Checks.assertTrue(helper, tighten.done() && tighten.succeeded(), "the tightening has not been written: " + tighten.outcome());
             LibraryPayload pushed = lastTable(got);
-            helper.assertTrue(pushed != null && pushed.request() == 0, "nothing was pushed to the owner's panel");
+import com.dwinovo.numen.api.gametest.Checks;
+            Checks.assertTrue(helper, pushed != null && pushed.request() == 0, "nothing was pushed to the owner's panel");
             JsonObject row = tierRow(pushed, companion, "attack");
-            helper.assertTrue(row != null && "ask".equals(row.get("tier").getAsString()),
+            Checks.assertTrue(helper, row != null && "ask".equals(row.get("tier").getAsString()),
                     "the pushed table does not carry the tier she set: " + pushed.entries());
             finish(owner, companion);
         });

@@ -11,28 +11,31 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.core.RegistryAccess;
+import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.AbortableIterationConsumer;
 import net.minecraft.util.Mth;
-import net.minecraft.util.profiling.InactiveProfiler;
 import net.minecraft.world.Difficulty;
 import net.minecraft.world.TickRateManager;
+import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.flag.FeatureFlagSet;
 import net.minecraft.world.item.alchemy.PotionBrewing;
-import net.minecraft.world.item.crafting.RecipeManager;
+import net.minecraft.world.item.crafting.RecipeAccess;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.ColorResolver;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.ExplosionDamageCalculator;
 import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.EntityBlock;
 import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.entity.FuelValues;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.chunk.ChunkSource;
@@ -82,7 +85,7 @@ final class SceneLevel extends Level {
 
     SceneLevel(Scene scene, ClientPacketListener connection) {
         super(new ClientLevel.ClientLevelData(Difficulty.PEACEFUL, false, false), scene.dimension(),
-                connection.registryAccess(), scene.dimensionType(), () -> InactiveProfiler.INSTANCE, true, false, 0L, 1000000);
+                connection.registryAccess(), scene.dimensionType(), true, false, 0L, 1000000);
         this.scene = scene;
         this.connection = connection;
         this.effects = DimensionSpecialEffects.forType(scene.dimensionType().value());
@@ -230,6 +233,13 @@ final class SceneLevel extends Level {
         };
     }
 
+    // NeoForge 给 Level 加了一个抽象方法(龙的分身部件),它的返回类型是 NeoForge 的类;别的加载器上它是没人调的普通方法。
+    // 原始类型的返回值两边都合法,所以不写 @Override、不引 NeoForge 的类。场景里没有龙的分身部件。
+    @SuppressWarnings("rawtypes")
+    public Collection dragonParts() {
+        return List.of();
+    }
+
     @Override
     public List<? extends Player> players() {
         List<Player> players = new ArrayList<>();
@@ -276,6 +286,12 @@ final class SceneLevel extends Level {
     @Override
     public boolean canSeeSky(BlockPos pos) {
         return true;
+    }
+
+    /** 场景不带海平面;取原版主世界的 63,渲染器只拿它判断水下的天光,而这里的光本来就全亮。 */
+    @Override
+    public int getSeaLevel() {
+        return 63;
     }
 
     @Override
@@ -363,8 +379,13 @@ final class SceneLevel extends Level {
     }
 
     @Override
-    public RecipeManager getRecipeManager() {
-        return connection.getRecipeManager();
+    public RecipeAccess recipeAccess() {
+        return connection.recipes();
+    }
+
+    @Override
+    public FuelValues fuelValues() {
+        return connection.fuelValues();
     }
 
     @Override
@@ -412,6 +433,12 @@ final class SceneLevel extends Level {
 
     @Override
     public void gameEvent(Holder<GameEvent> event, Vec3 position, GameEvent.Context context) {
+    }
+
+    @Override
+    public void explode(@Nullable Entity source, @Nullable DamageSource damageSource, @Nullable ExplosionDamageCalculator calculator,
+                        double x, double y, double z, float radius, boolean fire, Level.ExplosionInteraction interaction,
+                        ParticleOptions smallParticle, ParticleOptions largeParticle, Holder<SoundEvent> sound) {
     }
 
     @Override

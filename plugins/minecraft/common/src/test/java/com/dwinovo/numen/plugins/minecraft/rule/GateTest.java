@@ -82,7 +82,7 @@ class GateTest {
         }
         @Override public FluidState getFluidState(BlockPos pos) { return getBlockState(pos).getFluidState(); }
         @Override public int getHeight() { return 384; }
-        @Override public int getMinBuildHeight() { return -64; }
+        @Override public int getMinY() { return -64; }
     }
 
     /** 一份归属:{@code cells} 里写着哪一格是谁的,此后往里加的也读得到。 */

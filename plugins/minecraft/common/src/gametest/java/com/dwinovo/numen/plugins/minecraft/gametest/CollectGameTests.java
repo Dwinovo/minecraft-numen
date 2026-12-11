@@ -1,10 +1,11 @@
 package com.dwinovo.numen.plugins.minecraft.gametest;
 
+import com.dwinovo.numen.api.gametest.Checks;
 import com.dwinovo.numen.api.entity.CompanionFactory;
 import com.dwinovo.numen.api.entity.NumenPlayer;
 import net.minecraft.core.BlockPos;
-import net.minecraft.gametest.framework.BeforeBatch;
-import net.minecraft.gametest.framework.GameTest;
+import com.dwinovo.numen.api.gametest.BeforeBatch;
+import com.dwinovo.numen.api.gametest.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.Difficulty;
@@ -43,12 +44,13 @@ public class CollectGameTests {
                 + "minecraft.move.walk(item) end");
 
         succeedWhen(helper, () -> {
-            helper.assertTrue(sweep.receipt() != null, "the program has not finished");
-            helper.assertTrue(sweep.ranToTheEnd(), "a walk to an item failed: " + sweep.receipt());
-            helper.assertTrue(companion.getInventory().countItem(Items.IRON_INGOT) == 3
+import com.dwinovo.numen.api.gametest.Checks;
+            Checks.assertTrue(helper, sweep.receipt() != null, "the program has not finished");
+            Checks.assertTrue(helper, sweep.ranToTheEnd(), "a walk to an item failed: " + sweep.receipt());
+            Checks.assertTrue(helper, companion.getInventory().countItem(Items.IRON_INGOT) == 3
                             && companion.getInventory().countItem(Items.COBBLESTONE) == 4,
                     "not everything was picked up");
-            helper.assertTrue(onFloor(helper, Items.IRON_INGOT) + onFloor(helper, Items.COBBLESTONE) == 0,
+            Checks.assertTrue(helper, onFloor(helper, Items.IRON_INGOT) + onFloor(helper, Items.COBBLESTONE) == 0,
                     "something is still on the floor");
             CompanionFactory.despawn(helper.getLevel().getServer(), companion);
         });
@@ -85,10 +87,11 @@ public class CollectGameTests {
         ToolRun walk = lua(companion, WALK_TO_NEAREST);
 
         succeedWhen(helper, () -> {
-            helper.assertTrue(walk.receipt() != null, "the walk has not finished");
-            helper.assertTrue(walk.ranToTheEnd() && companion.getInventory().countItem(Items.IRON_INGOT) == 3,
+import com.dwinovo.numen.api.gametest.Checks;
+            Checks.assertTrue(helper, walk.receipt() != null, "the walk has not finished");
+            Checks.assertTrue(helper, walk.ranToTheEnd() && companion.getInventory().countItem(Items.IRON_INGOT) == 3,
                     "the ingots in the pocket were not picked up: " + walk.receipt());
-            helper.assertTrue(level.getBlockState(helper.absolutePos(new BlockPos(8, 3, 8))).is(Blocks.STONE),
+            Checks.assertTrue(helper, level.getBlockState(helper.absolutePos(new BlockPos(8, 3, 8))).is(Blocks.STONE),
                     "she dug the roof of the pocket instead of reaching in from beside it");
             CompanionFactory.despawn(level.getServer(), companion);
         });
@@ -124,10 +127,11 @@ public class CollectGameTests {
         ToolRun walk = lua(companion, WALK_TO_NEAREST);
 
         succeedWhen(helper, () -> {
-            helper.assertTrue(walk.receipt() != null, "the walk has not finished");
-            helper.assertTrue(!walk.ranToTheEnd() && walk.receipt().contains("minecraft.move.walk: "),
+import com.dwinovo.numen.api.gametest.Checks;
+            Checks.assertTrue(helper, walk.receipt() != null, "the walk has not finished");
+            Checks.assertTrue(helper, !walk.ranToTheEnd() && walk.receipt().contains("minecraft.move.walk: "),
                     "a walk to an item with no way to it did not fail: " + walk.receipt());
-            helper.assertTrue(companion.getInventory().countItem(Items.IRON_INGOT) == 0
+            Checks.assertTrue(helper, companion.getInventory().countItem(Items.IRON_INGOT) == 0
                             && onFloor(helper, Items.IRON_INGOT) == 3,
                     "the ingots on the pillar were somehow taken: she holds "
                             + companion.getInventory().countItem(Items.IRON_INGOT) + ", the floor has "
@@ -151,8 +155,9 @@ public class CollectGameTests {
         ToolRun walk = lua(companion, WALK_TO_NEAREST);
 
         succeedWhen(helper, () -> {
-            helper.assertTrue(walk.receipt() != null, "the walk has not finished");
-            helper.assertTrue(walk.ranToTheEnd() && companion.getInventory().countItem(Items.IRON_INGOT) == 3,
+import com.dwinovo.numen.api.gametest.Checks;
+            Checks.assertTrue(helper, walk.receipt() != null, "the walk has not finished");
+            Checks.assertTrue(helper, walk.ranToTheEnd() && companion.getInventory().countItem(Items.IRON_INGOT) == 3,
                     "the fresh drop at her feet was not picked up: " + walk.receipt());
             CompanionFactory.despawn(helper.getLevel().getServer(), companion);
         });

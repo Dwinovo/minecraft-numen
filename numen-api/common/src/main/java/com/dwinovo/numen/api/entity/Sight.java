@@ -167,7 +167,7 @@ public final class Sight {
                 return null;
             }
             if (within(eye.x + dx * 0.001 - px) && within(eye.y + dy * 0.001 - py) && within(eye.z + dz * 0.001 - pz)) {
-                return Direction.getNearest(dx, dy, dz).getOpposite();
+                return Direction.getApproximateNearest(dx, dy, dz).getOpposite();
             }
             Direction face = null;
             double nearest = 1.0;

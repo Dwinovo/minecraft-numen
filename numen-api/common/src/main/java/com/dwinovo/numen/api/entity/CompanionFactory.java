@@ -90,7 +90,7 @@ public final class CompanionFactory {
         // 生存/创造两档,其余一律归生存。placeNewPlayer 之后强制,保证胜出。
         GameType mode = GameType.SURVIVAL;
         if (savedTag != null && savedTag.contains("playerGameType")
-                && GameType.byId(savedTag.getInt("playerGameType")) == GameType.CREATIVE) {
+                && GameType.byId(savedTag.getIntOr("playerGameType", 0)) == GameType.CREATIVE) {
             mode = GameType.CREATIVE;
         }
         player.setGameMode(mode);

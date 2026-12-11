@@ -78,7 +78,7 @@ class SnapshotAndDispatchTest {
         live[heights.getSectionIndex(Y)].setBlockState(2, (Y + 1) & 15, 2, Blocks.OAK_STAIRS.defaultBlockState());
         WorldSnapshot snapshot = WorldSnapshot.capture(heights, new WorldBorder(), false, (cx, cz) -> cx == 0 && cz == 0 ? live : null, 0, 0, 1);
         java.util.List<Integer> levels = new java.util.ArrayList<>();
-        snapshot.forEachBlock(snapshot.getMinBuildHeight(), snapshot.getMinBuildHeight() + snapshot.getHeight(), state -> state.is(Blocks.OAK_STAIRS), (state, y) -> levels.add(y));
+        snapshot.forEachBlock(snapshot.getMinY(), snapshot.getMinY() + snapshot.getHeight(), state -> state.is(Blocks.OAK_STAIRS), (state, y) -> levels.add(y));
         assertEquals(java.util.List.of(Y + 1), levels);
         java.util.List<Integer> inRange = new java.util.ArrayList<>();
         snapshot.forEachBlock(Y + 1, Y + 2, state -> state.is(Blocks.OAK_STAIRS), (state, y) -> inRange.add(y));
@@ -88,7 +88,7 @@ class SnapshotAndDispatchTest {
         snapshot.forEachBlock(Y - 40, Y + 1, state -> state.is(Blocks.OAK_STAIRS), (state, y) -> outside.add(y));
         assertTrue(outside.isEmpty(), "范围之外的层不找");
         java.util.List<Integer> none = new java.util.ArrayList<>();
-        snapshot.forEachBlock(snapshot.getMinBuildHeight(), snapshot.getMinBuildHeight() + snapshot.getHeight(), state -> state.is(Blocks.WATER), (state, y) -> none.add(y));
+        snapshot.forEachBlock(snapshot.getMinY(), snapshot.getMinY() + snapshot.getHeight(), state -> state.is(Blocks.WATER), (state, y) -> none.add(y));
         assertTrue(none.isEmpty());
     }
 
@@ -106,7 +106,7 @@ class SnapshotAndDispatchTest {
         WorldSnapshot snapshot = WorldSnapshot.capture(heights, new WorldBorder(), false, (cx, cz) -> cx == 0 && cz == 0 ? live : null, 0, 0, 1);
         BlockState air = Blocks.AIR.defaultBlockState();
         for (int pass = 0; pass < 2; pass++) {
-            for (int y = heights.getMinBuildHeight(); y < heights.getMinBuildHeight() + heights.getHeight(); y++) {
+            for (int y = heights.getMinY(); y < heights.getMinY() + heights.getHeight(); y++) {
                 LevelChunkSection section = live[heights.getSectionIndex(y)];
                 for (int x = 0; x < 16; x++) {
                     for (int z = 0; z < 16; z++) {
@@ -116,8 +116,8 @@ class SnapshotAndDispatchTest {
                 }
             }
         }
-        assertTrue(snapshot.getBlockState(new BlockPos(3, heights.getMinBuildHeight() - 1, 3)).isAir());
-        assertTrue(snapshot.getBlockState(new BlockPos(3, heights.getMinBuildHeight() + heights.getHeight(), 3)).isAir());
+        assertTrue(snapshot.getBlockState(new BlockPos(3, heights.getMinY() - 1, 3)).isAir());
+        assertTrue(snapshot.getBlockState(new BlockPos(3, heights.getMinY() + heights.getHeight(), 3)).isAir());
         assertTrue(snapshot.getBlockState(new BlockPos(-1, Y, 3)).isAir(), "没加载的区块");
     }
 
@@ -138,7 +138,7 @@ class SnapshotAndDispatchTest {
             for (int z = 0; z < 16; z++) {
                 for (int x = 0; x < 16; x++) {
                     if (section.getBlockState(x, y, z).getBlock() instanceof net.minecraft.world.level.block.StairBlock) {
-                        expected.add(((heights.getSectionIndex(Y) + heights.getMinSection()) << 4) + y);
+                        expected.add(((heights.getSectionIndex(Y) + heights.getMinSectionY()) << 4) + y);
                     }
                 }
             }
@@ -146,7 +146,7 @@ class SnapshotAndDispatchTest {
         assertTrue(expected.size() > 20, "场景里有这种方块");
         WorldSnapshot snapshot = WorldSnapshot.capture(heights, new WorldBorder(), false, (cx, cz) -> cx == 0 && cz == 0 ? live : null, 0, 0, 1);
         List<Integer> levels = new ArrayList<>();
-        snapshot.forEachBlock(snapshot.getMinBuildHeight(), snapshot.getMinBuildHeight() + snapshot.getHeight(), state -> state.getBlock() instanceof net.minecraft.world.level.block.StairBlock, (state, y) -> levels.add(y));
+        snapshot.forEachBlock(snapshot.getMinY(), snapshot.getMinY() + snapshot.getHeight(), state -> state.getBlock() instanceof net.minecraft.world.level.block.StairBlock, (state, y) -> levels.add(y));
         assertEquals(expected, levels);
     }
 

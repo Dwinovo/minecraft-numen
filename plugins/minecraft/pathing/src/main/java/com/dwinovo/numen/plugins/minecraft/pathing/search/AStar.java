@@ -733,8 +733,8 @@ public final class AStar {
         }
 
         @Override
-        public int getMinBuildHeight() {
-            return view.getMinBuildHeight();
+        public int getMinY() {
+            return view.getMinY();
         }
 
         @Override

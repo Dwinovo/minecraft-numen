@@ -35,12 +35,12 @@ public final class Layer {
         if (main.width <= 0 || main.height <= 0) return;   // 窗口最小化:没有可画的地方
         g.flush();
         if (target == null) {
-            target = new TextureTarget(main.width, main.height, true, Minecraft.ON_OSX);
+            target = new TextureTarget(main.width, main.height, true);
         } else if (target.width != main.width || target.height != main.height) {
-            target.resize(main.width, main.height, Minecraft.ON_OSX);
+            target.resize(main.width, main.height);
         }
         target.setClearColor(0f, 0f, 0f, 0f);
-        target.clear(Minecraft.ON_OSX);
+        target.clear();
         target.bindWrite(false);
         open = true;
     }

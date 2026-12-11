@@ -125,7 +125,7 @@ public final class ShapeApi {
     @Note("Instant and read-only. Region:expand_vert reaches exactly this far.")
     public static Heights yRange(ServerCall call) {
         var level = call.her().serverLevel();
-        return new Heights(level.getMinBuildHeight(), level.getMaxBuildHeight() - 1);
+        return new Heights(level.getMinY(), level.getMaxY());
     }
 
     // ---- 读世界:读已加载的方块,交回"要写什么"的一串格,不写世界 ----

@@ -40,8 +40,8 @@ final class SceneReader {
      * 以 {@code center} 为心、水平与竖直半径都是 {@code range} 的盒子,竖直夹在这一层世界的建造高度里;整个盒子都在高度之外是空。
      */
     static Optional<BoundingBox> box(ServerLevel level, BlockPos center, int range) {
-        int minY = Math.max(level.getMinBuildHeight(), center.getY() - range);
-        int maxY = Math.min(level.getMaxBuildHeight() - 1, center.getY() + range);
+        int minY = Math.max(level.getMinY(), center.getY() - range);
+        int maxY = Math.min(level.getMaxY(), center.getY() + range);
         if (minY > maxY) {
             return Optional.empty();
         }

@@ -22,6 +22,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.player.AbstractClientPlayer;
+import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.resources.language.I18n;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
@@ -552,10 +553,10 @@ final class ProfilePage {
         int units = Math.max(1, (int) Math.ceil(max / 2f));
         for (int i = 0; i < units; i++) {
             int ix = x + i * ICON;
-            g.blitSprite(empty, ix, y, ICON, ICON);
+            g.blitSprite(RenderType::guiTextured, empty, ix, y, ICON, ICON);
             float v = value - i * 2f;
-            if (v >= 2f) g.blitSprite(full, ix, y, ICON, ICON);
-            else if (v >= 1f) g.blitSprite(half, ix, y, ICON, ICON);
+            if (v >= 2f) g.blitSprite(RenderType::guiTextured, full, ix, y, ICON, ICON);
+            else if (v >= 1f) g.blitSprite(RenderType::guiTextured, half, ix, y, ICON, ICON);
         }
     }
 
