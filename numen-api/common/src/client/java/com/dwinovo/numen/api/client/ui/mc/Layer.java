@@ -1,10 +1,10 @@
 package com.dwinovo.numen.api.client.ui.mc;
 
+import com.dwinovo.numen.api.client.render.OutputTarget;
 import com.dwinovo.numen.api.client.ui.svg.PixelGrid;
 import com.dwinovo.numen.api.client.ui.svg.RoundRectRaster;
 import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.pipeline.TextureTarget;
-import com.mojang.blaze3d.platform.GlStateManager;
 import com.mojang.blaze3d.systems.RenderSystem;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
@@ -35,13 +35,13 @@ public final class Layer {
         if (main.width <= 0 || main.height <= 0) return;   // 窗口最小化:没有可画的地方
         g.flush();
         if (target == null) {
-            target = new TextureTarget(main.width, main.height, true);
+            target = new TextureTarget("numen_layer", main.width, main.height, true);
         } else if (target.width != main.width || target.height != main.height) {
             target.resize(main.width, main.height);
         }
-        target.setClearColor(0f, 0f, 0f, 0f);
-        target.clear();
-        target.bindWrite(false);
+        RenderSystem.getDevice().createCommandEncoder()
+                .clearColorAndDepthTextures(target.getColorTexture(), 0, target.getDepthTexture(), 1.0);
+        OutputTarget.set(target);
         open = true;
     }
 
@@ -67,17 +67,12 @@ public final class Layer {
             wPx = grid.widthPx();
             hPx = grid.heightPx();
         }
-        RenderSystem.disableDepthTest();
         // 矩形内的不透明度写成 1:里面叠加的半透明层按原版的混合方式会把画布的不透明度写乱,而这一块本来就铺满了不透明的底
         VectorTextures.Baked solid = VectorTextures.slice(1, 0);
         float mid = (RoundRectRaster.PAD + 1 + 0.5f) / solid.side();
-        RenderSystem.colorMask(false, false, false, true);
-        RenderSystem.blendFuncSeparate(GlStateManager.SourceFactor.ONE, GlStateManager.DestFactor.ZERO,
-                GlStateManager.SourceFactor.ONE, GlStateManager.DestFactor.ZERO);
-        quads.begin(pose, solid.texture(), 0xFFFFFFFF);
+        quads.begin(pose, textureOf(solid), 0xFFFFFFFF, Quads.ALPHA_ONLY);
         quads.rect(x, y, x + w, y + h, mid, mid, mid, mid);
         quads.end();
-        RenderSystem.colorMask(true, true, true, true);
         // 四个角的外面擦掉:颜色与不透明度都乘上"不在圆角外"的那一份
         RoundRectRaster.cornerPixels(wPx, hPx, radius * unit, radius * unit, radius * unit, radius * unit, radii);
         int r = radii[0];
@@ -85,17 +80,14 @@ public final class Layer {
             VectorTextures.Baked cut = VectorTextures.cutout(r);
             float side = cut.side(), pad = RoundRectRaster.PAD, c = r / unit;
             float lo0 = pad / side, lo1 = (pad + r) / side, hi0 = (pad + r + 1) / side, hi1 = (pad + 2 * r + 1) / side;
-            RenderSystem.blendFuncSeparate(GlStateManager.SourceFactor.ZERO, GlStateManager.DestFactor.ONE_MINUS_SRC_ALPHA,
-                    GlStateManager.SourceFactor.ZERO, GlStateManager.DestFactor.ONE_MINUS_SRC_ALPHA);
-            quads.begin(pose, cut.texture(), 0xFFFFFFFF);
+            quads.begin(pose, textureOf(cut), 0xFFFFFFFF, Quads.ERASE);
             quads.rect(x, y, x + c, y + c, lo0, lo0, lo1, lo1);
             quads.rect(x + w - c, y, x + w, y + c, hi0, lo0, hi1, lo1);
             quads.rect(x + w - c, y + h - c, x + w, y + h, hi0, hi0, hi1, hi1);
             quads.rect(x, y + h - c, x + c, y + h, lo0, hi0, lo1, hi1);
             quads.end();
         }
-        Minecraft mc = Minecraft.getInstance();
-        mc.getMainRenderTarget().bindWrite(false);
+        OutputTarget.set(null);
         open = false;
         // 贴回屏幕:画布上的颜色已经乘过不透明度,整块再乘 alpha
         float sx = pose.m00() * k / target.width, tx = pose.m30() * k / target.width;
@@ -103,19 +95,20 @@ public final class Layer {
         float u0 = x * sx + tx, u1 = (x + w) * sx + tx;
         float v0 = 1f - (y * sy + ty), v1 = 1f - ((y + h) * sy + ty);
         int a = Math.round(255 * Math.max(0f, Math.min(1f, alpha)));
-        RenderSystem.blendFuncSeparate(GlStateManager.SourceFactor.ONE, GlStateManager.DestFactor.ONE_MINUS_SRC_ALPHA,
-                GlStateManager.SourceFactor.ONE, GlStateManager.DestFactor.ONE_MINUS_SRC_ALPHA);
-        quads.begin(pose, target.getColorTextureId(), a << 24 | a << 16 | a << 8 | a);
+        quads.begin(pose, target.getColorTexture(), a << 24 | a << 16 | a << 8 | a, Quads.PREMULTIPLIED);
         quads.rect(x, y, x + w, y + h, u0, v0, u1, v1);
         quads.end();
-        RenderSystem.defaultBlendFunc();
+    }
+
+    private static com.mojang.blaze3d.textures.GpuTexture textureOf(VectorTextures.Baked baked) {
+        return Minecraft.getInstance().getTextureManager().getTexture(baked.texture()).getTexture();
     }
 
     /** 画到一半出了错:画布上的东西不要了,之后画的回到屏幕上。 */
     public void cancel(GuiGraphics g) {
         if (!open) return;
         g.flush();
-        Minecraft.getInstance().getMainRenderTarget().bindWrite(false);
+        OutputTarget.set(null);
         open = false;
     }
 

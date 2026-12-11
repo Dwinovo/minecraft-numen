@@ -418,17 +418,17 @@ final class SceneLevel extends Level {
     }
 
     @Override
-    public void playSeededSound(@Nullable Player player, double x, double y, double z, Holder<SoundEvent> sound,
+    public void playSeededSound(@Nullable Entity player, double x, double y, double z, Holder<SoundEvent> sound,
                                 SoundSource source, float volume, float pitch, long seed) {
     }
 
     @Override
-    public void playSeededSound(@Nullable Player player, Entity entity, Holder<SoundEvent> sound, SoundSource source,
+    public void playSeededSound(@Nullable Entity player, Entity entity, Holder<SoundEvent> sound, SoundSource source,
                                 float volume, float pitch, long seed) {
     }
 
     @Override
-    public void levelEvent(@Nullable Player player, int type, BlockPos pos, int data) {
+    public void levelEvent(@Nullable Entity player, int type, BlockPos pos, int data) {
     }
 
     @Override
@@ -454,15 +454,6 @@ final class SceneLevel extends Level {
     @Override
     public MapItemSavedData getMapData(MapId id) {
         return null;
-    }
-
-    @Override
-    public void setMapData(MapId id, MapItemSavedData data) {
-    }
-
-    @Override
-    public MapId getFreeMapId() {
-        return new MapId(0);
     }
 
     // NeoForge 给 Level 加了四个抽象方法(可变的昼夜速度);别的加载器上它们是没人调的普通方法,所以不写 @Override。

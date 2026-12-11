@@ -2,6 +2,7 @@ package com.dwinovo.numen.api.client.scene;
 
 import com.dwinovo.numen.api.Constants;
 import com.dwinovo.numen.api.client.platform.ClientServices;
+import com.dwinovo.numen.api.client.render.OutputTarget;
 import com.dwinovo.numen.api.platform.services.IBlockMeshing;
 import com.dwinovo.numen.api.scene.Scene;
 import com.dwinovo.numen.api.scene.SceneCamera;
@@ -36,6 +37,7 @@ import net.minecraft.client.renderer.blockentity.BlockEntityRenderDispatcher;
 import net.minecraft.client.renderer.entity.EntityRenderDispatcher;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.util.ARGB;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.block.RenderShape;
@@ -60,6 +62,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.function.Function;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.atomic.AtomicReference;
 
 /**
  * 照一份场景在主人的客户端画一张图(body 0015、0016):方块与流体用方块渲染器逐格出网格,方块实体与实体各用自己的渲染器,
@@ -278,7 +281,7 @@ public final class ClientScenePainter implements ScenePainter {
 
     /**
      * 画到一张新的画布上并读回。画不透明的方块层,再画方块实体与实体(各用自己的渲染器,画进游戏自己的缓冲,亮度全满,一个一个画,
-     * 抛异常的跳过并记下),当场把游戏的缓冲收掉,最后画半透明层,标上代号,读回像素。动过的全局状态(投影、模型视图栈、渲染目标、
+     * 抛异常的跳过并记下),当场把游戏的缓冲收掉,最后画半透明层,标上代号,读回像素。动过的全局状态(投影、模型视图栈、输出画布、
      * 两个渲染分发器、{@code hideGui})都在 {@code finally} 里还原成主画面的;画布与自己的缓冲都放掉。
      */
     private static Drawn draw(Minecraft game, Prepared prepared, Meshed meshed) {
@@ -299,11 +302,11 @@ public final class ClientScenePainter implements ScenePainter {
         EntityRenderDispatcher entityDispatcher = game.getEntityRenderDispatcher();
         MultiBufferSource.BufferSource buffers = game.renderBuffers().bufferSource();
 
-        TextureTarget target = new TextureTarget(view.width(), view.height(), true);
+        TextureTarget target = new TextureTarget("numen_look", view.width(), view.height(), true);
         float[] background = hasOpenSky(prepared.scene().dimensionType().value()) ? SKY_BACKGROUND : DARK_BACKGROUND;
-        target.setClearColor(background[0], background[1], background[2], 1f);
-        target.clear();
-        target.bindWrite(true);
+        RenderSystem.getDevice().createCommandEncoder().clearColorAndDepthTextures(target.getColorTexture(),
+                ARGB.colorFromFloat(1f, background[0], background[1], background[2]), target.getDepthTexture(), 1.0);
+        OutputTarget.set(target);
         RenderSystem.backupProjectionMatrix();
         Matrix4f projection = projection(view);
         RenderSystem.setProjectionMatrix(projection, projectionType(view));
@@ -343,7 +346,12 @@ public final class ClientScenePainter implements ScenePainter {
             meshed.draw(RenderType.translucent());
             meshed.draw(RenderType.tripwire());
             SceneLabels.Marks marks = SceneLabels.mark(game, projection, rotation, view, level, drawn);
-            NativeImage image = Screenshot.takeScreenshot(target);
+            AtomicReference<NativeImage> read = new AtomicReference<>();
+            Screenshot.takeScreenshot(target, read::set);
+            NativeImage image = read.get();
+            if (image == null) {
+                throw new IllegalStateException("the picture could not be read back from the canvas");
+            }
             return new Drawn(image, marks, entitiesNotDrawn, blockEntitiesNotDrawn, meshed.took(),
                     System.nanoTime() - start);
         } finally {
@@ -352,8 +360,8 @@ public final class ClientScenePainter implements ScenePainter {
             blockEntityDispatcher.prepare(game.level, game.gameRenderer.getMainCamera(), game.hitResult);
             modelView.popMatrix();
             RenderSystem.restoreProjectionMatrix();
+            OutputTarget.set(null);
             target.destroyBuffers();
-            game.getMainRenderTarget().bindWrite(true);
         }
     }
 

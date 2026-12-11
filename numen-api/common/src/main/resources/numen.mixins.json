@@ -20,7 +20,8 @@
     "EntityLevelInvoker",
     "MixinGuiCrosshair",
     "MixinKeyboardInput",
-    "MixinLivingEntityRenderer"
+    "MixinLivingEntityRenderer",
+    "MixinOutputStateShard"
   ],
   "server": [],
   "injectors": {

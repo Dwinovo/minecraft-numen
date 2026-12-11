@@ -130,11 +130,11 @@ public final class VectorTextures {
                 image.setPixel(x, y, p);
             }
         }
-        DynamicTexture texture = new DynamicTexture(image);
+        ResourceLocation id = ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "vector/" + (serial++));
+        DynamicTexture texture = new DynamicTexture(id::toString, image);
         texture.setFilter(true, false);
         // 线性采样不许在贴图边缘读到对面:夹在边上
         texture.setClamp(true);
-        ResourceLocation id = ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "vector/" + (serial++));
         tm.register(id, texture);
         Baked baked = new Baked(id, r.w());
         BAKED.put(key, baked);
