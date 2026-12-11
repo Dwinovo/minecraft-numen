@@ -20,6 +20,14 @@ class NumenToastsTest {
         final List<int[]> rects = new ArrayList<>();
         final List<String> texts = new ArrayList<>();
 
+        @Override public void fillGradient(int x, int y, int w, int h, int topArgb, int bottomArgb) {}
+        @Override public void pushPose() {}
+        @Override public void translate(float dx, float dy) {}
+        @Override public void scale(float k) {}
+        @Override public void popPose() {}
+        @Override public void pushAlpha(float factor) {}
+        @Override public void popAlpha() {}
+        @Override public float hairline() { return 1f; }
         @Override public void fillRect(int x, int y, int w, int h, int argb) {
             rects.add(new int[]{x, y, w, h});
         }
@@ -30,6 +38,10 @@ class NumenToastsTest {
         @Override public int lineHeight() { return 10; }
         @Override public void pushScissor(int x, int y, int w, int h) {}
         @Override public void popScissor() {}
+        @Override public void roundRect(float x, float y, float w, float h, float tl, float tr, float br, float bl, int fillArgb, int strokeArgb, float strokeWidth) { }
+        @Override public void drawIcon(String icon, float x, float y, float size, int argb, float degrees) { }
+        @Override public void drawHead(com.dwinovo.numen.api.client.ui.HeadSkin skin, float x, float y, float size, com.dwinovo.numen.api.client.ui.HeadPose pose, int argb) { }
+        @Override public void ring(float cx, float cy, float inner, float outer, float startDeg, float sweepDeg, int argb) { }
 
         void resetFrame() { rects.clear(); texts.clear(); }
     }

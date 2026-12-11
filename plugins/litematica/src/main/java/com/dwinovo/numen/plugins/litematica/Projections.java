@@ -56,7 +56,7 @@ final class Projections {
         int[] count = {0};
         forEachCell(placement, (pos, state) -> count[0]++);
         return new LitematicaApi.Placement(placement.getName(),
-                Optional.ofNullable(placement.getSchematicFile()).map(file -> file.getFileName().toString()),
+                Optional.ofNullable(placement.getSchematicFile()).map(java.io.File::getName),
                 placement.getOrigin().immutable(),
                 bounds(placement),
                 degrees(placement.getRotation()),

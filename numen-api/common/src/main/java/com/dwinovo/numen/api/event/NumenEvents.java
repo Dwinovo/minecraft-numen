@@ -8,12 +8,12 @@ import com.dwinovo.numen.api.agent.inbox.EventTypes;
 import com.dwinovo.numen.script.ScriptCall;
 import com.dwinovo.numen.api.entity.CompanionEvents;
 import com.dwinovo.numen.api.entity.NumenPlayer;
-import com.dwinovo.numen.api.brain.CompanionLoops;
 import com.dwinovo.numen.api.sdk.CompassUtil;
 import com.dwinovo.numen.api.sdk.EntityLabel;
 import com.dwinovo.numen.api.task.TaskResult;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
@@ -43,7 +43,7 @@ import java.util.regex.Pattern;
  * <ol>
  *   <li><b>盖时间戳</b>——每条事件都带游戏内日期与时刻。模型能自己判断哪些信息
  *       过期了(死前捡的铁矿在死亡地点掉了),我们就不必替它清箱;</li>
- *   <li><b>主人离线不丢</b>——她的大脑在服务端,事件直接进她的收件箱,收件箱跟着她的家落盘,主人在不在线都一样
+ *   <li><b>主人离线不丢</b>——事件先进服务端的收件箱,收件箱跟着她的家落盘,主人在不在线都一样
  *       (离线只是攒着,他回来再处理)。每一种事件都享受这条,没有例外。</li>
  * </ol>
  *
@@ -66,7 +66,7 @@ public final class NumenEvents {
     public static void gotHungry(NumenPlayer companion, int foodLevel) {
         emit(companion, EventTypes.HUNGRY, null,
                 "you are hungry (" + foodLevel + "/20) and you do not eat on your own — "
-                        + "numen.inv.eat something from your inventory, or go get food",
+                        + "eat something from your inventory, or go get food",
                 true);
     }
 
@@ -80,8 +80,7 @@ public final class NumenEvents {
                 "your backpack is full: " + item + " x" + left.stack().getCount() + " at "
                         + com.dwinovo.numen.api.sdk.Positions.literal(left.pos()) + " did not fit and stayed on the ground, "
                         + "and anything else that does not stack onto what you carry stays on the ground too. Make room "
-                        + "with numen.inv.drop (what you can spare) or by putting things into a chest (numen.use.block "
-                        + "opens it, w:put fills it); then numen.work.collect picks up what is still on the ground.",
+                        + "by dropping what you can spare or by putting things into a chest; then pick up what is still on the ground.",
                 true);
     }
 
@@ -89,8 +88,7 @@ public final class NumenEvents {
      * 她达成了一个进度,奖励进了她的身上。不急:东西已经在她背包里,她下次开口自然带上。{@code change} 是同一刻里她背包与经验实际的变化
      * ({@code Belongings}),不是从进度配置推算的——战利品表每次抽的不一样。
      *
-     * <p><b>平台挂点。</b>模组上由 {@code PlayerAdvancementsRewardMixin} 包住 {@code PlayerAdvancements.award} 调;Paper 上由
-     * {@code PlayerAdvancementDoneEvent} 调(它在发奖励之前触发,所以平台要在事件里拍背包与经验的快照,下一刻再比)。
+     * <p><b>平台挂点。</b>由 {@code PlayerAdvancementsRewardMixin} 包住 {@code PlayerAdvancements.award} 调。
      * 调用方保证:主线程,奖励已经发到她身上,{@code change} 非空(没变的不调),{@code title} 是进度的显示名(没有就用 id)。
      */
     public static void advancementReward(NumenPlayer companion, String id, String title, String change) {
@@ -99,24 +97,56 @@ public final class NumenEvents {
     }
 
     /**
-     * 主人挨打了。急不急按血线分档:安全区只是消息(攒着搭车,她下次开口自然带一句);
+     * 她的主人挨打了。急不急按血线分档:安全区只是消息(攒着搭车,她下次开口自然带一句);
      * 跌进危险区(与饥饿同一条"原版跑不动"的线)才是急件。这条事件<b>不碰身体</b>——
-     * 去不去救永远是她的决定。检测与去抖在 {@code OwnerHurtWatch}。
+     * 去不去救永远是她的决定。检测与去抖在 {@code OwnerHurtWatch}。她不止一位主人时写明是哪一位({@code owner});
+     * 只有一位时不写,没人要区分。
      */
-    public static void ownerHurt(NumenPlayer companion, String attacker,
-                                 float hp, float maxHp, double distance, boolean urgent) {
+    public static void ownerHurt(NumenPlayer companion, ServerPlayer owner, String attacker,
+                                 float hp, float maxHp, boolean urgent) {
+        long distance = Math.round(companion.distanceTo(owner));
         Map<String, String> attrs = new LinkedHashMap<>();
         attrs.put("by", attacker);
         attrs.put("owner_hp", Math.round(hp) + "/" + Math.round(maxHp));
-        attrs.put("distance", String.valueOf(Math.round(distance)));
+        attrs.put("distance", String.valueOf(distance));
         String text = urgent
                 ? "your owner is in DANGER: " + attacker + " has them down to " + Math.round(hp)
-                        + "/" + Math.round(maxHp) + " HP, about " + Math.round(distance)
+                        + "/" + Math.round(maxHp) + " HP, about " + distance
                         + " blocks from you — decide now whether to go help"
                 : "your owner just took a hit from " + attacker + " (" + Math.round(hp) + "/"
-                        + Math.round(maxHp) + " HP, about " + Math.round(distance)
+                        + Math.round(maxHp) + " HP, about " + distance
                         + " blocks from you) — they can likely handle it; your call";
         emit(companion, EventTypes.OWNER_HURT, attrs, text, urgent);
+    }
+
+    /**
+     * 她死了。她关于自己处境的认知几乎每一条都作废了(手上的任务没了、血量装备全变了),不分任务中死还是空闲死,所以恒为急件;
+     * 客户端的循环按这个种类停牌,再把这条交给她。
+     *
+     * @param cause 死因(原版死亡消息的原文)
+     * @param where 死在哪、身上的东西怎么处置了,说给她听
+     */
+    public static void died(NumenPlayer companion, String cause, String where) {
+        emit(companion, EventTypes.DEATH, null, "You just died (" + cause.replace('<', '(').replace('>', ')') + "). "
+                + where, true);
+    }
+
+    /**
+     * 她被外面的人或插件请出了服务器。恒为急件;客户端的循环按这个种类停牌,她再回来时第一眼看到这条事实。
+     */
+    public static void removed(NumenPlayer companion, String reason) {
+        emit(companion, EventTypes.REMOVED, null,
+                "Your body was removed from the server by an admin or a plugin (" + reason.replace('<', '(').replace('>', ')')
+                        + "). This was not your owner's decision and not something you did wrong; since then you have not been in the world, "
+                        + "and you only come back when your owner summons you again. Your inventory and position are as they were.",
+                true);
+    }
+
+    /** 主人让她下线:她离开世界,回来时由 {@link EventTypes#RETURNED} 说离开了多久。客户端的循环按这个种类停牌。 */
+    public static void orderedOffline(NumenPlayer companion) {
+        emit(companion, EventTypes.OFFLINE, null,
+                "Your owner sent you offline: you leave the world, with your inventory and position as they are, until your owner summons you again.",
+                false);
     }
 
     /**
@@ -261,6 +291,15 @@ public final class NumenEvents {
         WATCHERS.add(watcher);
     }
 
+    /** 送到她手里的每一条事件(没有归在跑的程序的)也交给它们:座位把同样的条目送给主人的客户端。 */
+    private static final List<java.util.function.BiConsumer<UUID, EventQueue.Entry>> DELIVERED =
+            new java.util.concurrent.CopyOnWriteArrayList<>();
+
+    /** 听送到她手里的每一条事件,按同伴。 */
+    public static void onDelivered(java.util.function.BiConsumer<UUID, EventQueue.Entry> sink) {
+        DELIVERED.add(sink);
+    }
+
     /** task_finished 里写着是哪件活、收尾成什么样的属性:{@link #taskFinished} 按它写,{@link #finishOf} 按它读。 */
     private static final String TASK_ID = "id";
     private static final String STATUS = "status";
@@ -314,7 +353,7 @@ public final class NumenEvents {
     private static void emit(NumenPlayer companion, String type, Map<String, String> attrs,
                              String text, boolean urgent, com.google.gson.JsonObject result) {
         MinecraftServer server = companion.level().getServer();
-        EventQueue.Entry plain = entry(server.overworld().getOverworldClockTime(), type, attrs, text,
+        EventQueue.Entry plain = entry(server.overworld().getDayTime(), type, attrs, text,
                 System.currentTimeMillis(), urgent);
         EventQueue.Entry entry = new EventQueue.Entry(plain.type(), plain.text(), plain.ts(), plain.urgent(), result);
         UUID uuid = companion.getUUID();
@@ -328,18 +367,13 @@ public final class NumenEvents {
     }
 
     /**
-     * 一条造好的事件送进她的收件箱:她的大脑在服务端,主人在不在线都一样(离线只是攒着)。归了在跑的程序、之后程序却没能用上的
-     * 收尾也经这里。没有大脑的身体(还没配上大脑、已经遣散)没有收件箱,留一行日志。
+     * 一条造好的事件送去她的座位(存进她的队列,留到她的大脑消化进记录):她的大脑在创建者的客户端上,座位上没人时事件照样存着,他回来随快照补上。归了在跑的
+     * 程序、之后程序却没能用上的收尾也经这里。
      */
     public static void deliver(NumenPlayer companion, EventQueue.Entry entry) {
         UUID uuid = companion.getUUID();
-        var brain = CompanionLoops.get(uuid);
-        if (brain.isEmpty()) {
-            Constants.LOG.warn("[numen-event] {} kind={} 没有大脑,这条事件没人收", uuid, entry.type());
-            return;
-        }
-        brain.get().push(List.of(entry));
-        Constants.LOG.info("[numen-event] {} kind={}{} → 大脑", uuid, entry.type(), entry.urgent() ? " URGENT" : "");
+        DELIVERED.forEach(sink -> sink.accept(uuid, entry));
+        Constants.LOG.info("[numen-event] {} kind={}{}", uuid, entry.type(), entry.urgent() ? " URGENT" : "");
     }
 
     /**
@@ -366,10 +400,10 @@ public final class NumenEvents {
      */
     public static void requireWorldEvent(String type) {
         if (!EventTypes.isRegistered(type)) {
-            throw new IllegalArgumentException("事件种类没登记过:" + type);
+            throw new IllegalArgumentException("event kind is not registered: " + type);
         }
         if (EventTypes.get(type).fromOwner()) {
-            throw new IllegalArgumentException(type + " 不是世界上发生的事,不能当事件发");
+            throw new IllegalArgumentException(type + " is not something that happens in the world and cannot be sent as an event");
         }
     }
 
@@ -398,7 +432,7 @@ public final class NumenEvents {
     }
 
     /** {@link #escape} 的反方向。 */
-    private static String unescape(String s) {
+    public static String unescape(String s) {
         return s.replace("&quot;", "\"").replace("&gt;", ">").replace("&lt;", "<").replace("&amp;", "&");
     }
 

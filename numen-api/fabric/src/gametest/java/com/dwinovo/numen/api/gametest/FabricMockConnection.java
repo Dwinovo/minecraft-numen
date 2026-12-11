@@ -7,7 +7,7 @@ import net.fabricmc.fabric.impl.networking.CommonRegisterPayload;
 import net.fabricmc.fabric.impl.networking.server.ServerNetworkingImpl;
 import net.minecraft.network.Connection;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.ServerCommonPacketListenerImpl;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
@@ -56,7 +56,7 @@ public final class FabricMockConnection implements MockConnection, ModInitialize
         var addon = ServerNetworkingImpl.getAddon(player.connection);
         addon.onCommonVersionPacket(COMMON_PACKET_VERSION);
         addon.onCommonRegisterPacket(
-                new CommonRegisterPayload(COMMON_PACKET_VERSION, CommonRegisterPayload.PLAY_PROTOCOL, downlink()));
+                new CommonRegisterPayload(COMMON_PACKET_VERSION, CommonRegisterPayload.PLAY_PHASE, downlink()));
     }
 
     /** 监听器背后的连接:原版把它写成了受保护字段,开发期按名字取。 */
@@ -70,7 +70,7 @@ public final class FabricMockConnection implements MockConnection, ModInitialize
         }
     }
 
-    private static Set<Identifier> downlink() {
+    private static Set<ResourceLocation> downlink() {
         try {
             Field field = NumenNetwork.class.getDeclaredField("TO_CLIENT");
             field.setAccessible(true);

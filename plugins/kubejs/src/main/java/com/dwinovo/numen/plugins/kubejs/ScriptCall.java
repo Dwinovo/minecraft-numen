@@ -52,7 +52,7 @@ public final class ScriptCall {
     /**
      * 点名的那只实体,此刻在她这一层世界里。
      *
-     * @param ref 实体的身份,{@code numen.scan.entities} 交回的那种({@code zombie@3f9a1c})
+     * @param ref 实体的身份,{@code minecraft.scan.entities} 交回的那种({@code zombie@3f9a1c})
      */
     public Entity entity(String ref) {
         return call.entity(new EntityRef(ref));
@@ -95,12 +95,12 @@ public final class ScriptCall {
 
     /** 用一格方块:过权限层({@code use_block}),放行才跑 {@code deed}。走近是程序的事。 */
     public Pending<Object> useBlock(BlockPos pos, BlockDeed deed) {
-        return gated(Action.useBlock(pos, call.her().level().getBlockState(pos)), () -> deed.run(call.her(), pos));
+        return gated(Action.useBlock(pos, call.her().serverLevel().getBlockState(pos)), () -> deed.run(call.her(), pos));
     }
 
     /** 挖一格方块:过权限层({@code break}),放行才跑 {@code deed}。 */
     public Pending<Object> breakBlock(BlockPos pos, BlockDeed deed) {
-        return gated(Action.breakBlock(pos, call.her().level().getBlockState(pos)),
+        return gated(Action.breakBlock(pos, call.her().serverLevel().getBlockState(pos)),
                 () -> deed.run(call.her(), pos));
     }
 

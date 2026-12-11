@@ -22,11 +22,11 @@ import java.util.function.Consumer;
 import java.util.function.Supplier;
 
 /**
- * 回话的那一方:真实模型,或者两种基线。就是产品大脑({@code CompanionLoop})的模型口({@link com.dwinovo.numen.api.brain.Mind}),
+ * 回话的那一方:真实模型,或者两种基线。就是产品大脑({@code CompanionLoop})的模型口({@link com.dwinovo.numen.api.mind.Mind}),
  * 评测里换上它;请求怎么组装、什么时候调模型都是产品的代码,它只管"谁来答"。评测不分档案,所以档案 id 一概不看。
  * 加上一样评测才有的:最近一次失败的原话,和调模型的次数预算——用完了这次调用不发,运行器随即按超轮数收场。
  */
-interface Mind extends com.dwinovo.numen.api.brain.Mind {
+interface Mind extends com.dwinovo.numen.api.mind.Mind {
 
     /** 最近一次失败的 HTTP 状态与服务端原话;没失败过是 null。 */
     default Failure lastFailure() {
@@ -65,25 +65,26 @@ interface Mind extends com.dwinovo.numen.api.brain.Mind {
         }
 
         @Override
-        public Cause unavailable(String provider) {
+        public Cause unavailable(com.dwinovo.numen.api.library.EntryId provider) {
             return endpoint.hasApiKey() ? null : Cause.of(Cause.NO_KEY, "环境变量 " + Settings.KEY_ENV);
         }
 
         @Override
-        public LlmEndpoint endpoint(String provider) {
+        public LlmEndpoint endpoint(com.dwinovo.numen.api.library.EntryId provider) {
             return endpoint;
         }
 
         /** 不要流式增量:评测不落思考,正文等整条回复。 */
         @Override
-        public void ask(String provider, UUID companion, ModelRequest request, CancelToken cancel,
+        public void ask(com.dwinovo.numen.api.library.EntryId provider, UUID companion, ModelRequest request, CancelToken cancel,
                         Consumer<ModelPort.Delta> onDelta, Consumer<ModelOutcome> done) {
             if (!mayCall.getAsBoolean()) {
                 return;
             }
             CompletableFuture<NumenLlmClient.ChatResult> result;
             try {
-                result = NumenLlmClient.forEndpoint(endpoint).chatStreaming(request.messages(), request.tools(),
+                result = NumenLlmClient.forEndpoint(endpoint).chatStreaming(request.messages(),
+                        request.pictures(), request.tools(),
                         request.systemPrompt(), null, cancel, null);
             } catch (RuntimeException ex) {
                 result = CompletableFuture.failedFuture(ex);
@@ -139,17 +140,17 @@ interface Mind extends com.dwinovo.numen.api.brain.Mind {
         }
 
         @Override
-        public Cause unavailable(String provider) {
+        public Cause unavailable(com.dwinovo.numen.api.library.EntryId provider) {
             return null;
         }
 
         @Override
-        public LlmEndpoint endpoint(String provider) {
+        public LlmEndpoint endpoint(com.dwinovo.numen.api.library.EntryId provider) {
             return endpoint;
         }
 
         @Override
-        public void ask(String provider, UUID companion, ModelRequest request, CancelToken cancel,
+        public void ask(com.dwinovo.numen.api.library.EntryId provider, UUID companion, ModelRequest request, CancelToken cancel,
                         Consumer<ModelPort.Delta> onDelta, Consumer<ModelOutcome> done) {
             if (!mayCall.getAsBoolean()) {
                 return;
@@ -159,7 +160,7 @@ interface Mind extends com.dwinovo.numen.api.brain.Mind {
             if (code != null) {
                 acted = true;
                 turn = new AssistantTurn("", List.of(new LlmToolCall("bench-" + UUID.randomUUID(), ScriptEngine.IN_USE.toolName(),
-                        ScriptTool.args(code).toString())), null);
+                        ScriptTool.args(code, "Run the scenario program").toString())), null);
             } else {
                 turn = new AssistantTurn(words, List.of(), null);
             }

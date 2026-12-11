@@ -15,24 +15,11 @@ public class NumenMod implements ModInitializer {
                 (dispatcher, registry, env) ->
                         com.dwinovo.numen.api.entity.NumenCommands.register(dispatcher));
 
-        net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents.JOIN.register(
-                (handler, sender, server) -> PlayerSessions.joined(handler.getPlayer()));
-        // JOIN 发在原版把玩家登记进玩家表之前,channelReady 要的"在世界里"那一刻还没到;玩家实体进世界(登记之后)再调一次。
-        // 同一次会话里只开一次场,重复调用无害(换维度时实体再次进世界也是这样)。
-        net.fabricmc.fabric.api.event.lifecycle.v1.ServerEntityEvents.ENTITY_LOAD.register((entity, level) -> {
-            if (entity instanceof net.minecraft.server.level.ServerPlayer player) {
-                PlayerSessions.channelReady(player);
-            }
-        });
+        // 登入不挂 ServerPlayConnectionEvents.JOIN:它发在玩家登记进玩家表之前,见 MixinPlayerList
         net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents.DISCONNECT.register(
                 (handler, server) -> PlayerSessions.left(handler.getPlayer()));
 
-        // 聊天栏切进了会话的玩家,他打的字进会话、不广播到公屏(见 ChatRoutes)
-        net.fabricmc.fabric.api.message.v1.ServerMessageEvents.ALLOW_CHAT_MESSAGE.register(
-                (message, sender, params) -> !com.dwinovo.numen.api.brain.ChatRoutes.take(sender,
-                        message.signedContent()));
-
-        net.fabricmc.fabric.api.entity.event.v1.ServerEntityLevelChangeEvents.AFTER_PLAYER_CHANGE_LEVEL.register(
+        net.fabricmc.fabric.api.entity.event.v1.ServerEntityWorldChangeEvents.AFTER_PLAYER_CHANGE_WORLD.register(
                 (player, origin, destination) -> PlayerSessions.changedDimension(player));
 
         // 排程机器的心跳:每 tick 驱动全部同伴的竞价/任务/收尾。
@@ -42,6 +29,9 @@ public class NumenMod implements ModInitializer {
         net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents.START_SERVER_TICK.register(
                 com.dwinovo.numen.api.task.CompanionTickDispatcher::tick);
 
+        // 世界加载之前:世界的数据库在这里开,失败就让服务器起不来(NeoForge 对应 ServerAboutToStartEvent)
+        net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents.SERVER_STARTING.register(
+                com.dwinovo.numen.api.platform.ServerLifecycle::fireStarting);
         // 服务器停了：属于那个世界的进程内状态一起作废。单人「退出存档」不结束进程，
         // 静态表会原封不动活到下一个存档——谁持有谁在自己那边报到，见 ServerLifecycle。
         net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents.SERVER_STARTED.register(

@@ -1,18 +1,11 @@
 package com.dwinovo.numen.api.entity;
 
-import com.dwinovo.numen.api.brain.Whispers;
 import com.dwinovo.numen.api.event.NumenEvents;
-import net.minecraft.network.chat.ChatType;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.Packet;
-import net.minecraft.network.protocol.game.ClientboundGameEventPacket;
-import net.minecraft.network.protocol.game.ClientboundPlayerChatPacket;
 import net.minecraft.network.protocol.game.ClientboundPlayerPositionPacket;
-import net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket;
 import net.minecraft.network.protocol.game.ClientboundSystemChatPacket;
-import net.minecraft.network.protocol.game.ServerboundPlayerLoadedPacket;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
-import net.minecraft.world.phys.Vec3;
 
 import java.util.function.Consumer;
 
@@ -21,17 +14,15 @@ import java.util.function.Consumer;
  * 这里代替客户端把回话送回去。服务端对她说的话(系统聊天与动作栏)真客户端会显示给玩家看,这里交给模型。
  *
  * <h2>边界:只回握手、只传话,不报物理</h2>
- * 这里只认三类下行包:<b>服务端会等回执</b>的握手(传送编号、区块加载完毕)、<b>服务端对她说的话</b>,和<b>本该由客户端应用的击退</b>。走路、视角这些"客户端本地算、
+ * 这里只认两类下行包:<b>服务端会等回执</b>的握手和<b>服务端对她说的话</b>。走路、视角这些"客户端本地算、
  * 再上报给服务端"的东西不归这儿——那是 {@link NumenPlayer#tick()} 里自己跑的物理:服务端算出来就是结果,
- * 没有谁在等一个回复。所以这个类不会长成一个客户端实现,它的面就是原版那几处握手加上聊天栏与动作栏、玩家打她的击退。
+ * 没有谁在等一个回复。所以这个类不会长成一个客户端实现,它的面就是原版那几处握手加上聊天栏与动作栏。
  *
  * <h2>对她说的话,各有一个出处</h2>
  * <ul>
  *   <li>她自己执行的指令说的话(指令回给来源的、指令直接对她说的)是那条指令的回执,执行期间由
  *       {@link #runCommand} 收给那条指令,不再当事件交;</li>
  *   <li>她自己的死亡广播就是死亡事件里那句死因({@link NumenPlayer#deathMessage}),不再交一遍;</li>
- *   <li>别的玩家私聊她({@code /msg},聊天类型 {@code msg_command_incoming} 的玩家聊天包)是对她说的话,交给 {@link Whispers}:
- *       主人的进她的单聊会话,别人的按旁听档进收件箱;公屏上的聊天(别的类型)不是对她说的,不读;</li>
  *   <li>其余的交成 {@code server_message} 事件:聊天栏同一句刷屏折叠,动作栏当一格、最新的为准,见
  *       {@link ServerMessages}。这种事件捎带投递,不单独叫醒她。</li>
  * </ul>
@@ -49,18 +40,11 @@ import java.util.function.Consumer;
  * {@code addDuringTeleport}。真客户端本来也要一个来回才答,晚一刻既更像真的,也不必赌
  * 原版中途的状态是自洽的。
  *
- * <h2>玩家打她的击退:客户端本该应用的那个速度包</h2>
- * 原版玩家攻击另一名玩家时,把击退算进目标的速度、给目标发一个速度包,随即把服务端上的速度清回原值——击退是由目标的客户端
- * 收到包后应用的。她没有客户端,所以不接的话玩家打她纹丝不动。这里只接这一种:发给她自己的速度包、而且发的当时
- * {@code hurtMarked} 为真(原版清它在发包之后)。别的速度包不归这里:怪打她的击退由服务端实体追踪发出,那时 {@code hurtMarked}
- * 已经清了,而且服务端上的速度本来就是对的。
- *
  * <h2>死了以后点"重生"</h2>
  * 真客户端死后看到死亡画面,玩家点"重生"就发一个 {@code PERFORM_RESPAWN},由原版的 {@code PlayerList.respawn} 把玩家按重生点规则放回世界。
  * {@link #respawn} 代她点这个按钮,重生本身全是原版做的:没有加入广播(不经 {@code placeNewPlayer}),落点、床与重生锚的消耗、
- * 掉落与经验、{@code keepInventory} 都照原版。原版重生会换一个新的 {@code ServerPlayer} 对象(模组上 {@code PlayerListRespawnMixin}
+ * 掉落与经验、{@code keepInventory} 都照原版。原版重生会换一个新的 {@code ServerPlayer} 对象({@code PlayerListRespawnMixin}
  * 让它仍是 {@link NumenPlayer}),所以这一份"客户端"跟着她换身体({@link #movedTo}),等着回的传送回执不会丢给旧身体。
- * Paper 上重生沿用原来的对象,{@code movedTo} 是原地不动。
  *
  * <h2>答话挂在服务端 tick 上,不挂实体 tick</h2>
  * {@link #answer()} 由 {@code CompanionTickDispatcher} 每刻遍历玩家列表时调用。挂
@@ -89,17 +73,6 @@ public final class FakeClient {
      */
     private int awaitingTeleport = -1;
 
-    /**
-     * 服务端说了"开始加载区块",在等客户端报"加载好了"。{@code ServerPlayer.hasClientLoaded()} 为假时服务端不收她的任何动作包
-     * (挖、放、用、玩家指令),她也不受伤;真客户端加载完世界就发 {@code ServerboundPlayerLoadedPacket},没人替她发就要等原版 60 刻的
-     * 兜底计时。她没有世界要加载:加入与重生这两条原版流程一走完就报({@link #arrived}、{@link #respawn}),她一到就能动手、也能挨打,
-     * 和没有这道门的版本一样;换维度这类流程中途发来的,和传送编号一样晚一刻回({@link #answer})。
-     */
-    private boolean awaitingLoaded;
-
-    /** 待应用的击退速度(原版交给目标客户端的那个),下一刻应用;没有是 null。 */
-    private Vec3 knockback;
-
     /** 服务端对她说的话,折叠后交成事件。 */
     private final ServerMessages messages;
 
@@ -107,8 +80,8 @@ public final class FakeClient {
     private Consumer<Component> commandOutput;
 
     /**
-     * 她到达了(加入并做完平台的加入后步骤,见 {@link Arrivals})。到达之前发给她的聊天(例如 Paper 在她加入列表之后才广播的、她自己的
-     * 加入消息)不算"听到的话"(她自己执行的指令的回执除外):大脑此时还没建好,模组上本来也听不到,两个平台同一个行为。
+     * 她到达了(加入完成,见 {@link CompanionFactory#spawn})。到达之前发给她的聊天(例如她自己的加入消息)不算"听到的话"
+     * (她自己执行的指令的回执除外):大脑此时还没建好。
      */
     private boolean arrived;
 
@@ -129,38 +102,29 @@ public final class FakeClient {
 
     /**
      * 代她点"重生"(她的身体已经死了):原版的 {@code PlayerList.respawn} 把她放回世界,返回重生后的身体
-     * (模组上是新对象,Paper 上还是原来那个)。重生期间原版发给她的包照常经 {@link #onOutbound},落点的传送编号随后由 {@link #answer} 回执。
+     * (是新对象)。重生期间原版发给她的包照常经 {@link #onOutbound},落点的传送编号随后由 {@link #answer} 回执。
      */
     NumenPlayer respawn() {
         ServerGamePacketListenerImpl connection = player.connection;
         player.packets().respawn();
-        // 重生流程走完、连接已换上新身体,这时报"加载好了"落在新身体上
-        answerLoaded();
         return (NumenPlayer) connection.getPlayer();
     }
 
     /**
-     * 服务端刚往"客户端"发了一个包。<b>平台挂点。</b>模组上由 {@code MixinServerCommonPacketListener} 在
-     * {@code ServerCommonPacketListenerImpl.send} 开头调(NeoForge 的频道检查在 {@code Connection.send} 之前就会抛异常,只能在这里截);
-     * Paper 上由 {@code FakeConnection.send} 调(Paper 的发送最终落在这里)。调用方保证:主线程,她这一条连接发出的每个下行包
+     * 服务端刚往"客户端"发了一个包。<b>平台挂点。</b>由 {@code MixinServerCommonPacketListener} 在
+     * {@code ServerCommonPacketListenerImpl.send} 开头调(NeoForge 的频道检查在 {@code Connection.send} 之前就会抛异常,只能在这里截)。调用方保证:主线程,她这一条连接发出的每个下行包
      * 在被丢弃之前都交来一次,且只交她的连接的。
      */
     public void onOutbound(Packet<?> packet) {
         if (packet instanceof ClientboundPlayerPositionPacket teleport) {
-            awaitingTeleport = teleport.id();
-        } else if (packet instanceof ClientboundGameEventPacket event
-                && event.getEvent() == ClientboundGameEventPacket.LEVEL_CHUNKS_LOAD_START) {
-            awaitingLoaded = true;
-        } else if (packet instanceof ClientboundSetEntityMotionPacket motion
-                && motion.id() == player.getId() && player.hurtMarked) {
-            knockback = motion.movement();
+            awaitingTeleport = teleport.getId();
         } else if (packet instanceof ClientboundSystemChatPacket said) {
             heard(said.content(), said.overlay());
-        } else if (arrived && packet instanceof ClientboundPlayerChatPacket chat
-                && chat.chatType().chatType().is(ChatType.MSG_COMMAND_INCOMING)) {
+        } else if (arrived && packet instanceof net.minecraft.network.protocol.game.ClientboundPlayerChatPacket chat
+                && chat.chatType().chatType().is(net.minecraft.network.chat.ChatType.MSG_COMMAND_INCOMING)) {
             // 签了名的私聊带着发话人的 uuid;正文是服务端加工过的那一版,没有就是原文
             Component text = chat.unsignedContent();
-            Whispers.heard(player, chat.sender(), chat.chatType().name().getString(),
+            com.dwinovo.numen.api.talk.Hearing.whisper(player, chat.sender(), chat.chatType().name().getString(),
                     text != null ? text.getString() : chat.body().content());
         }
     }
@@ -168,7 +132,6 @@ public final class FakeClient {
     /** 她到达了:从这一刻起,服务端对她说的话才交给大脑。{@link CompanionFactory} 在到达的加入步骤做完时调。 */
     void arrived() {
         arrived = true;
-        answerLoaded();
     }
 
     /**
@@ -197,25 +160,12 @@ public final class FakeClient {
         if (player.isDeadOrDying() && text.equals(player.deathMessage())) {
             return;
         }
-        messages.heard(text, overlay, player.level().getServer().getTickCount());
+        messages.heard(text, overlay, player.server.getTickCount());
     }
 
-    /** 服务端在等"加载好了"就报。 */
-    private void answerLoaded() {
-        if (awaitingLoaded) {
-            awaitingLoaded = false;
-            player.packets().playerLoaded();
-        }
-    }
-
-    /** 每刻一次:把攒下的回执交还服务端、应用待应用的击退,剩下的全由原版自己做;折叠窗口到了的话交出去。 */
+    /** 每刻一次:把攒下的回执交还服务端,剩下的全由原版自己做;折叠窗口到了的话交出去。 */
     public void answer() {
-        messages.tick(player.level().getServer().getTickCount());
-        if (knockback != null) {
-            player.setDeltaMovement(knockback);
-            knockback = null;
-        }
-        answerLoaded();
+        messages.tick(player.server.getTickCount());
         if (awaitingTeleport < 0) {
             return;
         }
@@ -224,6 +174,6 @@ public final class FakeClient {
         player.packets().acceptTeleport(id);
         // 真客户端落地后紧接着报一个移动包,原版收到它时把玩家的区块位置挪到新地方(票据、加载、刷怪都随之过去)。
         // 她被传到别处(召唤、指令、换维度)时没人替她走这一步,区块还留在原地,新地方的实体不走刻。
-        player.level().getChunkSource().move(player);
+        player.serverLevel().getChunkSource().move(player);
     }
 }

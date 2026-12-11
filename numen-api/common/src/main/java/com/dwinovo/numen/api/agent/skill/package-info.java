@@ -1,9 +1,9 @@
 /**
- * <strong>Public API:</strong> {@link SkillRegistry} — the entry a mod calls to
- * declare the {@code /skills} directory bundled in its jar (one call in a client
- * entry point and players' companions learn the mod) — and {@link SkillInfo},
+ * <strong>Public API:</strong> {@link SkillRegistry} — one companion's skills: the entries of her owner's skill
+ * library she has mounted (a mod ships skills in the {@code numen/skills/} folder it hands to
+ * {@code NumenApi#bundleContent}; they are synced into the owner's library) — and {@link SkillInfo},
  * the read surface the {@code skill} tool consumes.
  *
- * <p>{@link SkillMarkdown} (frontmatter parsing) is internal.
+ * <p>The frontmatter of {@code SKILL.md} is parsed by {@code com.dwinovo.numen.api.library.FrontMatter}.
  */
 package com.dwinovo.numen.api.agent.skill;

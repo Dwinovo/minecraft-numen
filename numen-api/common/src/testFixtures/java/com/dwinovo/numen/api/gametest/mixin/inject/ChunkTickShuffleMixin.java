@@ -1,7 +1,7 @@
 package com.dwinovo.numen.api.gametest.mixin.inject;
 
 import java.util.List;
-import net.minecraft.util.Util;
+import net.minecraft.Util;
 import net.minecraft.server.level.ServerChunkCache;
 import net.minecraft.util.RandomSource;
 import org.spongepowered.asm.mixin.Mixin;
@@ -20,8 +20,8 @@ public abstract class ChunkTickShuffleMixin {
     @Unique
     private final RandomSource numen$shuffle = RandomSource.create(0);
 
-    @Redirect(method = "tickChunks(Lnet/minecraft/util/profiling/ProfilerFiller;J)V",
-            at = @At(value = "INVOKE", target = "Lnet/minecraft/util/Util;shuffle(Ljava/util/List;Lnet/minecraft/util/RandomSource;)V"))
+    @Redirect(method = "tickChunks",
+            at = @At(value = "INVOKE", target = "Lnet/minecraft/Util;shuffle(Ljava/util/List;Lnet/minecraft/util/RandomSource;)V"))
     private void numen$ownShuffle(List<?> chunks, RandomSource levelRandom) {
         Util.shuffle(chunks, numen$shuffle);
     }

@@ -240,7 +240,7 @@ class CellsTest {
         assertEquals(164L * 164 * 164, buffer.size());
         assertEquals(new BoundingBox(-82, -42, -82, 81, 121, 81), buffer.bounds());
         assertEquals(shell, shell.union(shell.intersect(base)));
-        assertEquals(base, Cells.load(base.save(), BuiltInRegistries.BLOCK));
+        assertEquals(base, Cells.load(base.save(), BuiltInRegistries.BLOCK.asLookup()));
         List<BlockPos> corner = base.nearest(new BlockPos(500, 200, 500), 64);
         assertEquals(64, corner.size());
         assertEquals(new BlockPos(79, 119, 79), corner.get(0), "四百万格里最近的几格只翻离那一点近的几节");
@@ -257,11 +257,11 @@ class CellsTest {
         Cells cells = Cells.seen(seen, 1234L)
                 .union(Cells.box(new BlockPos(0, 0, 0), new BlockPos(17, 3, 4)))
                 .union(Cells.seen(Map.of(new BlockPos(2, 2, 2), Blocks.GOLD_ORE.defaultBlockState()), 99L));
-        Cells back = Cells.load(cells.save(), BuiltInRegistries.BLOCK);
+        Cells back = Cells.load(cells.save(), BuiltInRegistries.BLOCK.asLookup());
         assertEquals(cells, back);
         assertEquals(new Cells.Seen(seen.get(new BlockPos(-20, 2, 3)), 1234L), back.seenAt(new BlockPos(-20, 2, 3)),
                 "方块状态连属性一起存");
         assertNull(back.seenAt(new BlockPos(17, 3, 4)));
-        assertEquals(Cells.EMPTY, Cells.load(Cells.EMPTY.save(), BuiltInRegistries.BLOCK));
+        assertEquals(Cells.EMPTY, Cells.load(Cells.EMPTY.save(), BuiltInRegistries.BLOCK.asLookup()));
     }
 }

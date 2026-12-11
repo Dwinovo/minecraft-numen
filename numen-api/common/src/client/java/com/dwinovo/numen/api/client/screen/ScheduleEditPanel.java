@@ -1,7 +1,7 @@
 package com.dwinovo.numen.api.client.screen;
 
-import com.dwinovo.numen.api.brain.OwnerSchedules;
-import com.dwinovo.numen.api.client.agent.ServerLibraries;
+import com.dwinovo.numen.api.task.Schedule;
+import com.dwinovo.numen.api.client.agent.ClientLibraries;
 import com.dwinovo.numen.api.client.ui.widget.Button;
 import com.dwinovo.numen.api.client.ui.widget.DialogBox;
 import com.dwinovo.numen.api.client.ui.widget.MultilineTextField;
@@ -23,7 +23,7 @@ public final class ScheduleEditPanel extends ModalCard {
     public interface Host {
         UUID companion();
 
-        ServerLibraries.Schedule schedule();
+        ClientLibraries.Schedule schedule();
 
         void onSave(String id, String text, long everyTicks);
 
@@ -34,7 +34,7 @@ public final class ScheduleEditPanel extends ModalCard {
 
     /** 一个游戏小时、一个游戏日各多少刻。 */
     private static final long HOUR_TICKS = 1000L;
-    private static final long DAY_TICKS = OwnerSchedules.DAY_TICKS;
+    private static final long DAY_TICKS = Schedule.DAY_TICKS;
     private static final int BODY_H = 44;
     private static final int GAP = 4;
 
@@ -57,7 +57,7 @@ public final class ScheduleEditPanel extends ModalCard {
         text = "";
         amount = "1";
         days = true;
-        ServerLibraries.Schedule s = host.schedule();
+        ClientLibraries.Schedule s = host.schedule();
         if (s != null) {
             text = s.text();
             days = s.every() % DAY_TICKS == 0;
@@ -82,7 +82,7 @@ public final class ScheduleEditPanel extends ModalCard {
                 new MultilineTextField(text, v -> {
                     text = v;
                     refresh();
-                }).maxLength(OwnerSchedules.MAX_TEXT));
+                }).maxLength(Schedule.MAX_TEXT));
         ry += 10 + BODY_H + GAP;
 
         field(fx, ry, fw, I18n.get(ModLanguageData.Keys.SCHEDULE_EVERY), new TextField(amount, v -> {
@@ -99,7 +99,7 @@ public final class ScheduleEditPanel extends ModalCard {
                 I18n.get(ModLanguageData.Keys.GUI_SETTINGS_SAVE), this::save);
         refresh();
         if (host.schedule() != null) {
-            Button delete = ui.add(new Button(I18n.get(ModLanguageData.Keys.SCHEDULE_DELETE), Button.Style.LINK_DANGER,
+            Button delete = ui.add(new Button(I18n.get(ModLanguageData.Keys.SCHEDULE_DELETE), Button.Style.DANGER,
                     () -> host.onDelete(host.schedule().id())));
             delete.setBounds(x + DialogBox.BUTTON_RIGHT, DialogBox.buttonTop(y, h),
                     DialogBox.buttonW(Minecraft.getInstance().font.width(delete.label())), DialogBox.BUTTON_H);

@@ -1,6 +1,6 @@
 package com.dwinovo.numen.bench;
 
-import com.dwinovo.numen.api.gametest.TestFunction;
+import net.minecraft.gametest.framework.TestFunction;
 import net.minecraft.world.level.block.Rotation;
 
 import java.util.Collection;
@@ -8,7 +8,7 @@ import java.util.List;
 import java.util.function.Consumer;
 
 /**
- * 真模型评测的入口:登记一组场景,得到跑这组场景的 GameTest 用例。考题跟着被测的模块走(Numen 的在 numen/common 的评测源码集,
+ * 真模型评测的入口:登记一组场景,得到跑这组场景的 GameTest 用例。考题跟着被测的模块走(Numen 的在 plugins/minecraft/common 的评测源码集,
  * 每个联动在自己的评测源码集),每组是一个 GameTest 套件({@code GameTestSuite},按名字报到、由运行配置选,和别的 GameTest 同一个
  * 机制),套件类里一个生成器,{@link #suite} 登记一组:
  *
@@ -33,9 +33,9 @@ public final class Bench {
 
     /**
      * 用例的结构模板。场地由代码现搭({@link Arena}),模板只是 GameTest 要的一个落脚点,借用运行配置经
-     * {@code numen.gametest.structures} 指过来的模板目录里的一块地板。目录是资源包的布局,那块地板在 Numen 的命名空间下。
+     * {@code numen.gametest.structures} 指过来的模板目录里的一块地板。
      */
-    private static final String ANCHOR = "numen:floor16";
+    private static final String ANCHOR = NumenBench.MOD_ID + ":floor16";
 
     private Bench() {}
 

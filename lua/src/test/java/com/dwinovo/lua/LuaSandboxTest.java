@@ -489,6 +489,83 @@ class LuaSandboxTest {
         assertFalse(shelf.asked.contains("unused"));
     }
 
+    /**
+     * 模块函数按声明的形参核对实参:先数个数,再按顺序看每个实参的 Lua 基本类型在不在形参收的几种里(没给的是 nil);空的不核对;
+     * 方法的 self 不核对也不数;有 {@code ...} 的前面的形参照查、个数不限;对不上的函数体不开始跑,错说是第几个形参、给了什么。
+     */
+    @Test
+    void aModuleFunctionIsCheckedAgainstTheTypesItsParametersAcceptBeforeItsBodyRuns() throws InterruptedException {
+        String module = """
+                local M = {}
+                M.Box = {}
+                M.Box.__index = M.Box
+                function M.pair(a, b) print("ran pair") return a end
+                function M.free(a) print("ran free") return a end
+                function M.rest(a, ...) print("ran rest") return a end
+                function M.Box:put(k) print("ran put") return k end
+                function M.new() return setmetatable({}, M.Box) end
+                return M
+                """;
+        LuaSandbox.Param text = new LuaSandbox.Param("a", "string", java.util.Set.of("string"));
+        LuaSandbox.Param maybeNumber = new LuaSandbox.Param("b", "integer?", java.util.Set.of("number", "nil"));
+        LuaSandbox.ModuleSource source = new LuaSandbox.ModuleSource() {
+            @Override
+            public String code(String name) {
+                return name.equals("api") ? module : null;
+            }
+
+            @Override
+            public List<String> names() {
+                return List.of("api");
+            }
+
+            @Override
+            public List<LuaSandbox.Signature> signatures(String name) {
+                return List.of(
+                        new LuaSandbox.Signature(null, "pair", List.of(text, maybeNumber)),
+                        new LuaSandbox.Signature(null, "free", List.of(new LuaSandbox.Param("a", null, java.util.Set.of()))),
+                        new LuaSandbox.Signature(null, "rest", List.of(text, new LuaSandbox.Param("...", null,
+                                java.util.Set.of()))),
+                        new LuaSandbox.Signature("Box", "put", List.of(new LuaSandbox.Param("k", "table",
+                                java.util.Set.of("table")))));
+            }
+        };
+        List<LuaSandbox.Mismatch> seen = Collections.synchronizedList(new ArrayList<>());
+        LuaSandbox sandbox = LuaSandbox.builder(ROOMY).modules(source).print(printed::add)
+                .mismatched((m, fn, what) -> {
+                    seen.add(what);
+                    return new LuaSandbox.ScriptError(m + "." + fn.name() + " " + what);
+                }).build();
+
+        assertTrue(run(sandbox, "api.pair('x', 1) api.pair('x') api.pair('x', nil) api.free(print) api.rest('x', 1, 2)")
+                .finished());
+        assertEquals(List.of("ran pair", "ran pair", "ran pair", "ran free", "ran rest"), printed);
+        assertTrue(seen.isEmpty());
+
+        printed.clear();
+        LuaSandbox.Outcome wrongKind = run(sandbox, "api.pair({}, 1)");
+        assertEquals(LuaSandbox.Ending.ERROR, wrongKind.ending());
+        assertEquals(List.of(new LuaSandbox.Mismatch.WrongKind(1, "table")), seen);
+        assertEquals(1, wrongKind.line(), "the error stops at the calling line");
+        assertTrue(printed.isEmpty(), "the body never started");
+
+        seen.clear();
+        assertEquals(LuaSandbox.Ending.ERROR, run(sandbox, "api.pair('x', 'y')").ending());
+        assertEquals(LuaSandbox.Ending.ERROR, run(sandbox, "api.pair()").ending(), "a missing argument is nil");
+        assertEquals(LuaSandbox.Ending.ERROR, run(sandbox, "api.rest(1)").ending(), "the leading parameter of a ... function");
+        assertEquals(LuaSandbox.Ending.ERROR, run(sandbox, "api.pair('x', 1, 2)").ending());
+        assertEquals(List.of(new LuaSandbox.Mismatch.WrongKind(2, "string"), new LuaSandbox.Mismatch.WrongKind(1, "nil"),
+                new LuaSandbox.Mismatch.WrongKind(1, "number"), new LuaSandbox.Mismatch.TooMany(3)), seen);
+
+        seen.clear();
+        printed.clear();
+        assertTrue(run(sandbox, "local b = api.new() b:put({}) b.put(b, {})").finished());
+        assertEquals(List.of("ran put", "ran put"), printed, "self is neither checked nor counted");
+        assertEquals(LuaSandbox.Ending.ERROR, run(sandbox, "api.new():put('x')").ending());
+        assertEquals(LuaSandbox.Ending.ERROR, run(sandbox, "api.new():put({}, {})").ending());
+        assertEquals(List.of(new LuaSandbox.Mismatch.WrongKind(1, "string"), new LuaSandbox.Mismatch.TooMany(2)), seen);
+    }
+
     @Test
     void eachRunReadsTheModuleAsItIsNow() throws InterruptedException {
         Shelf shelf = new Shelf().with("greet", "return {hi = function() return 'one' end}");
@@ -544,25 +621,25 @@ class LuaSandboxTest {
 
     @Test
     void hostFunctionsLiveOnTablePathsAndAModuleOnTheSamePathAddsToThem() throws InterruptedException {
-        Shelf shelf = new Shelf().with("numen.work", "return {twice = function() return numen.work.dig() * 2 end}")
-                .with("numen.shape", "return {box = function() return 'a box' end}");
+        Shelf shelf = new Shelf().with("minecraft.work", "return {twice = function() return minecraft.work.dig() * 2 end}")
+                .with("minecraft.shape", "return {box = function() return 'a box' end}");
         LuaSandbox sandbox = LuaSandbox.builder(ROOMY)
-                .function("numen.work", "dig", args -> 2L)
-                .function("numen.scan", "blocks", args -> 3L)
+                .function("minecraft.work", "dig", args -> 2L)
+                .function("minecraft.scan", "blocks", args -> 3L)
                 .modules(shelf)
                 .missing((table, key, present) -> new LuaSandbox.ScriptError("no " + table + "." + key + "; there are: "
                         + String.join(", ", present)))
                 .redefined((table, key) -> new LuaSandbox.ScriptError((table == null ? "" : table + ".") + key
                         + " is fixed"))
                 .build();
-        assertEquals(4L, run(sandbox, "return numen.work.twice()").value());
-        assertEquals("a box", run(sandbox, "return numen.shape.box()").value());
-        assertEquals(3L, run(sandbox, "return numen.scan.blocks()").value());
-        assertTrue(run(sandbox, "return numen.wrok").message().contains("no numen.wrok; there are: scan, shape, work"));
-        assertTrue(run(sandbox, "return numen.work.dgi").message().contains("no numen.work.dgi; there are: dig"));
-        assertTrue(run(sandbox, "numen.work = {}").message().contains("numen.work is fixed"));
-        assertTrue(run(sandbox, "numen = {}").message().contains("numen is fixed"));
-        assertTrue(run(sandbox, "function numen.work.dig() end").message().contains("numen.work.dig is fixed"));
+        assertEquals(4L, run(sandbox, "return minecraft.work.twice()").value());
+        assertEquals("a box", run(sandbox, "return minecraft.shape.box()").value());
+        assertEquals(3L, run(sandbox, "return minecraft.scan.blocks()").value());
+        assertTrue(run(sandbox, "return minecraft.wrok").message().contains("no minecraft.wrok; there are: scan, shape, work"));
+        assertTrue(run(sandbox, "return minecraft.work.dgi").message().contains("no minecraft.work.dgi; there are: dig"));
+        assertTrue(run(sandbox, "minecraft.work = {}").message().contains("minecraft.work is fixed"));
+        assertTrue(run(sandbox, "minecraft = {}").message().contains("minecraft is fixed"));
+        assertTrue(run(sandbox, "function minecraft.work.dig() end").message().contains("minecraft.work.dig is fixed"));
     }
 
     @Test
@@ -604,6 +681,59 @@ class LuaSandboxTest {
                 assert(move.go() == "went" and move.twice() == "wentwent" and move.extra() == "extra")
                 """);
         assertTrue(o.finished(), String.valueOf(o));
+    }
+
+    /**
+     * 宿主交来的每一串(顶层的、嵌在记录里的)读下标以外的字段是错:说明它是几项的一串、怎么读、各项有哪些字段;整数键、{@code #}、
+     * {@code ipairs}、{@code pairs}、脚本自己写进去的键照常;记录(带名字的表)读不存在的字段还是 nil;串交回宿主时原样换回。
+     */
+    @Test
+    void aListFromTheHostRefusesNamedFieldsButKeepsItsItems() throws InterruptedException {
+        AtomicReference<List<Object>> got = new AtomicReference<>();
+        LuaSandbox sandbox = LuaSandbox.builder(ROOMY)
+                .function("scan", "blocks", args -> List.of(Map.of("name", "iron_ore", "pos", Map.of("x", 1L)),
+                        Map.of("name", "iron_ore", "pos", Map.of("x", 2L))))
+                .function("scan", "nested", args -> Map.of("rows", List.of(List.of(7L, 8L))))
+                .function("scan", "none", args -> List.of())
+                .function("scan", "echo", args -> {
+                    got.set(args);
+                    return null;
+                })
+                .print(printed::add).build();
+        LuaSandbox.Outcome o = run(sandbox, """
+                local found = scan.blocks()
+                local ok, err = pcall(function() return found.count end)
+                print(ok, err)
+                print(#found, found[1].name, found[3], found[0], found[2.0].pos.x)
+                local n = 0
+                for _, b in ipairs(found) do n = n + 1 end
+                for _ in pairs(found) do n = n + 1 end
+                print(n, found[1].count, rawget(found, "count"))
+                found.mine = "kept"
+                print(found.mine)
+                table.insert(found, {name = "x"})
+                print(#found, table.concat({"a", "b"}, ","))
+                local ok2, err2 = pcall(function() return scan.nested().rows[1].x end)
+                print(ok2, err2)
+                print(pcall(function() return scan.none().first end))
+                print(pcall(function() return scan.nested().rows.n end))
+                scan.echo(scan.blocks(), scan.nested())
+                """);
+        assertTrue(o.finished(), String.valueOf(o));
+        assertEquals("false	t:2: this is a list of 2 items (use #list, list[1], ipairs(list)); it has no field "
+                + "'count'. Each item has: name, pos", printed.get(0));
+        assertEquals("2	iron_ore	nil	nil	2", printed.get(1));
+        assertEquals("4	nil	nil", printed.get(2));
+        assertEquals("kept", printed.get(3));
+        assertEquals("3	a,b", printed.get(4));
+        assertTrue(printed.get(5).startsWith("false	t:") && printed.get(5).contains(
+                "this is a list of 2 items (use #list, list[1], ipairs(list)); it has no field 'x'"), printed.get(5));
+        assertEquals("false	t:15: this is a list of 0 items (use #list, list[1], ipairs(list)); it has no field "
+                + "'first'", printed.get(6));
+        assertTrue(printed.get(7).contains("this is a list of 1 item (use #list"), printed.get(7));
+        assertEquals(List.of(Map.of("name", "iron_ore", "pos", Map.of("x", 1L)),
+                Map.of("name", "iron_ore", "pos", Map.of("x", 2L))), got.get().get(0));
+        assertEquals(Map.of("rows", List.of(List.of(7L, 8L))), got.get().get(1));
     }
 
     /** 中文的字符串字面量原样进出:print 的、error 的一句话、错误值表里的、return 的,都不截成乱码。 */

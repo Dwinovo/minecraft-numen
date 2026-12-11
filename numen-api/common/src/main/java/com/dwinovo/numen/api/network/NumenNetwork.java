@@ -77,14 +77,14 @@ public final class NumenNetwork {
 
     /**
      * 发给一位玩家的客户端:量过、装得下一个包的才交给加载器,超过的可分片的包分成片(见 {@link Fragments#packets})。
-     * 我们的频道是可选的(原版客户端不装我们也进得来),收不收得到只看一件事:他的客户端报到过、协议对得上
-     * ({@link com.dwinovo.numen.api.brain.Presence})。频道同名不说明读得懂——不同版本的客户端登记着同名的频道,格式却不一样,
-     * 发过去它解不开就断线。唯一的例外是开场的 {@link ServerHelloPayload}:它的格式永远不变,正是用来对版本的。
+     * 收不收得到只看一件事:他的客户端报到齐了、协议对得上({@link com.dwinovo.numen.api.owner.Presence})——进服到报到齐之间的
+     * 那几刻什么也不发。频道同名不说明读得懂——不同版本的客户端登记着同名的频道,格式却不一样,发过去它解不开就断线。
+     * 唯一的例外是开场的 {@link ServerHelloPayload}:它的格式永远不变,正是用来对版本的。
      * 连接上没有这个频道(平台的 {@code canSend})只是传输层的事,照样不发。
      */
     public static void sendToPlayer(ServerPlayer player, CustomPacketPayload payload) {
         if (payload.type() != ServerHelloPayload.TYPE
-                && !com.dwinovo.numen.api.brain.Presence.hasClient(player.getUUID())) {
+                && !com.dwinovo.numen.api.owner.Presence.hasClient(player.getUUID())) {
             return;
         }
         if (!Services.network().canSend(player, payload.type())) {
@@ -135,8 +135,8 @@ public final class NumenNetwork {
             return;
         }
         Route<BiConsumer<CustomPacketPayload, ServerPlayer>> route = route(TO_SERVER, whole);
-        if (route.execution() == Execution.MAIN && !from.level().getServer().isSameThread()) {
-            from.level().getServer().execute(() -> route.handler().accept(whole, from));
+        if (route.execution() == Execution.MAIN && !from.server.isSameThread()) {
+            from.server.execute(() -> route.handler().accept(whole, from));
         } else {
             route.handler().accept(whole, from);
         }
@@ -219,12 +219,17 @@ public final class NumenNetwork {
     }
 
     public static void register() {
+        // 客户端必装:拿不出凭据的客户端在配置阶段就被拒绝,理由见 PlayerSessions.clientRequired。
+        Services.network().requireOnClient(com.dwinovo.numen.api.network.payload.InstalledPayload.TYPE,
+                com.dwinovo.numen.api.network.payload.InstalledPayload.STREAM_CODEC,
+                com.dwinovo.numen.api.platform.PlayerSessions::clientRequired);
+
         // 两个方向上一条超过单包上限的消息的片(见 Fragments):对端收齐拼回,交给原来的处理器。
         toServer(FragmentPayload.TO_SERVER, FragmentPayload.TO_SERVER_CODEC, NumenNetwork::fragmentFromClient,
                 Execution.NETWORK);
         toClient(FragmentPayload.TO_CLIENT, FragmentPayload.TO_CLIENT_CODEC, NumenNetwork::fragmentFromServer);
 
-        // 服务端大脑与主人的客户端之间:握手、主人做的事、一刻的事件、历史分页、会话列表(见 brain 包)。
+        // 服务端与主人的客户端之间:握手、库、座位(见 seat 包)。
         toClient(com.dwinovo.numen.api.network.payload.ServerHelloPayload.TYPE,
                 com.dwinovo.numen.api.network.payload.ServerHelloPayload.STREAM_CODEC,
                 com.dwinovo.numen.api.network.payload.ServerHelloPayload::handle);
@@ -237,44 +242,23 @@ public final class NumenNetwork {
         toClient(com.dwinovo.numen.api.network.payload.HelloAckPayload.TYPE,
                 com.dwinovo.numen.api.network.payload.HelloAckPayload.STREAM_CODEC,
                 com.dwinovo.numen.api.network.payload.HelloAckPayload::handle);
-        // 主人做的事在网络线程上读懂、投进信箱,不等服务器刻
-        toServer(com.dwinovo.numen.api.network.payload.OwnerInputPayload.TYPE,
-                com.dwinovo.numen.api.network.payload.OwnerInputPayload.STREAM_CODEC,
-                com.dwinovo.numen.api.network.payload.OwnerInputPayload::handle, Execution.NETWORK);
-        toClient(com.dwinovo.numen.api.network.payload.FeedPayload.TYPE,
-                com.dwinovo.numen.api.network.payload.FeedPayload.STREAM_CODEC,
-                com.dwinovo.numen.api.network.payload.FeedPayload::handle);
-        toServer(com.dwinovo.numen.api.network.payload.HistoryRequestPayload.TYPE,
-                com.dwinovo.numen.api.network.payload.HistoryRequestPayload.STREAM_CODEC,
-                com.dwinovo.numen.api.network.payload.HistoryRequestPayload::handle);
-        toClient(com.dwinovo.numen.api.network.payload.HistoryPagePayload.TYPE,
-                com.dwinovo.numen.api.network.payload.HistoryPagePayload.STREAM_CODEC,
-                com.dwinovo.numen.api.network.payload.HistoryPagePayload::handle);
         toServer(com.dwinovo.numen.api.network.payload.LibraryRequestPayload.TYPE,
                 com.dwinovo.numen.api.network.payload.LibraryRequestPayload.STREAM_CODEC,
                 com.dwinovo.numen.api.network.payload.LibraryRequestPayload::handle);
         toClient(com.dwinovo.numen.api.network.payload.LibraryPayload.TYPE,
                 com.dwinovo.numen.api.network.payload.LibraryPayload.STREAM_CODEC,
                 com.dwinovo.numen.api.network.payload.LibraryPayload::handle);
-        toClient(com.dwinovo.numen.api.network.payload.ExportChunkPayload.TYPE,
-                com.dwinovo.numen.api.network.payload.ExportChunkPayload.STREAM_CODEC,
-                com.dwinovo.numen.api.network.payload.ExportChunkPayload::handle);
-        toClient(com.dwinovo.numen.api.network.payload.SkinHandoverPayload.TYPE,
-                com.dwinovo.numen.api.network.payload.SkinHandoverPayload.STREAM_CODEC,
-                com.dwinovo.numen.api.network.payload.SkinHandoverPayload::handle);
-        toClient(com.dwinovo.numen.api.network.payload.ConversationsPayload.TYPE,
-                com.dwinovo.numen.api.network.payload.ConversationsPayload.STREAM_CODEC,
-                com.dwinovo.numen.api.network.payload.ConversationsPayload::handle);
 
-        // S→C: a running program calls a function only the owner's client can answer; C→S: the answer.
-        toClient(
-                com.dwinovo.numen.api.network.payload.ClientCallPayload.TYPE,
-                com.dwinovo.numen.api.network.payload.ClientCallPayload.STREAM_CODEC,
-                com.dwinovo.numen.api.network.payload.ClientCallPayload::handle);
+        // 座位:主人客户端上的大脑与服务端上的身体之间唯一的通道,JSON-RPC 装在这一种包里,两个方向各一个种类(见 seat 包)。
+        // 上行在网络线程上处理:解码在那里做,请求交给座位自己的处理线程,不等服务器刻。
         toServer(
-                com.dwinovo.numen.api.network.payload.ClientCallResultPayload.TYPE,
-                com.dwinovo.numen.api.network.payload.ClientCallResultPayload.STREAM_CODEC,
-                com.dwinovo.numen.api.network.payload.ClientCallResultPayload::handle);
+                com.dwinovo.numen.api.network.payload.SeatPayload.TO_SERVER,
+                com.dwinovo.numen.api.network.payload.SeatPayload.TO_SERVER_CODEC,
+                com.dwinovo.numen.api.seat.ServerSeats::received, Execution.NETWORK);
+        toClient(
+                com.dwinovo.numen.api.network.payload.SeatPayload.TO_CLIENT,
+                com.dwinovo.numen.api.network.payload.SeatPayload.TO_CLIENT_CODEC,
+                com.dwinovo.numen.api.network.payload.SeatPayload::handle);
 
         // S→C: 同伴在等主人点头的那条征询(或撤回)——答复框与轮廓只照它画(见 ConsentDesk)。
         toClient(
@@ -334,11 +318,17 @@ public final class NumenNetwork {
                 com.dwinovo.numen.api.network.payload.SummonRequestPayload.STREAM_CODEC,
                 com.dwinovo.numen.api.network.payload.SummonRequestPayload::handle);
 
-        // C→S: the edit card's dismiss → confirm asks to permanently delete a companion (drops its inventory, armor and accessories first).
+        // C→S: the profile page's delete → confirm asks to permanently delete a companion (drops its inventory, armor and accessories first).
         toServer(
                 com.dwinovo.numen.api.network.payload.DismissRequestPayload.TYPE,
                 com.dwinovo.numen.api.network.payload.DismissRequestPayload.STREAM_CODEC,
                 com.dwinovo.numen.api.network.payload.DismissRequestPayload::handle);
+
+        // C→S: the panel's menu asks a companion to go offline (logs her out; her things stay in her .dat).
+        toServer(
+                com.dwinovo.numen.api.network.payload.OfflineRequestPayload.TYPE,
+                com.dwinovo.numen.api.network.payload.OfflineRequestPayload.STREAM_CODEC,
+                com.dwinovo.numen.api.network.payload.OfflineRequestPayload::handle);
 
         // C→S: the edit card flips an existing companion between survival/creative.
         toServer(

@@ -71,18 +71,41 @@ public final class AnthropicProvider implements LlmProvider {
         return m;
     }
 
+    /** 一轮的所有结果是同一条 user 消息里的若干 {@code tool_result} 块;图是结果内容里的 {@code image} 块。 */
     @Override
-    public JsonObject buildToolResultMessage(String toolCallId, String content) {
-        JsonObject block = new JsonObject();
-        block.addProperty("type", "tool_result");
-        block.addProperty("tool_use_id", toolCallId);
-        block.addProperty("content", content == null ? "" : content);
+    public List<JsonObject> buildToolResultMessages(List<ToolResult> results) {
         JsonArray blocks = new JsonArray();
-        blocks.add(block);
+        for (ToolResult result : results) {
+            JsonObject block = new JsonObject();
+            block.addProperty("type", "tool_result");
+            block.addProperty("tool_use_id", result.toolCallId());
+            String text = result.text() == null ? "" : result.text();
+            if (result.pictures().isEmpty()) {
+                block.addProperty("content", text);
+            } else {
+                JsonArray content = new JsonArray();
+                JsonObject textBlock = new JsonObject();
+                textBlock.addProperty("type", "text");
+                textBlock.addProperty("text", text);
+                content.add(textBlock);
+                for (Picture picture : result.pictures()) {
+                    JsonObject source = new JsonObject();
+                    source.addProperty("type", "base64");
+                    source.addProperty("media_type", picture.mediaType());
+                    source.addProperty("data", java.util.Base64.getEncoder().encodeToString(picture.data()));
+                    JsonObject image = new JsonObject();
+                    image.addProperty("type", "image");
+                    image.add("source", source);
+                    content.add(image);
+                }
+                block.add("content", content);
+            }
+            blocks.add(block);
+        }
         JsonObject m = new JsonObject();
         m.addProperty("role", "user");
         m.add("content", blocks);
-        return m;
+        return List.of(m);
     }
 
     @Override
@@ -200,7 +223,7 @@ public final class AnthropicProvider implements LlmProvider {
                 maxTokens += wire.tokens();
                 thinking = true;
             }
-            case ON -> throw new IllegalStateException("ThinkingPlan 不会给 Anthropic 排出 " + wire.kind());
+            case ON -> throw new IllegalStateException("ThinkingPlan does not produce this for Anthropic: " + wire.kind());
         }
         body.addProperty("max_tokens", maxTokens);
 

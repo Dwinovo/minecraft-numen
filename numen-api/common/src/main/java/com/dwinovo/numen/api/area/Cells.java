@@ -8,6 +8,7 @@ import net.minecraft.core.SectionPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.NbtUtils;
+import net.minecraft.nbt.Tag;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
@@ -477,24 +478,24 @@ public final class Cells {
      */
     public static Cells load(CompoundTag tag, HolderGetter<Block> blocks) {
         Long2ObjectOpenHashMap<Section> out = new Long2ObjectOpenHashMap<>();
-        ListTag list = tag.getListOrEmpty("sections");
+        ListTag list = tag.getList("sections", Tag.TAG_COMPOUND);
         for (int k = 0; k < list.size(); k++) {
-            CompoundTag t = list.getCompoundOrEmpty(k);
-            long[] bits = t.getLongArray("bits").orElse(new long[0]);
+            CompoundTag t = list.getCompound(k);
+            long[] bits = t.getLongArray("bits");
             if (bits.length != LONGS) {
                 throw new IllegalArgumentException("a section holds " + LONGS + " longs, this one " + bits.length);
             }
             Seen[] palette = null;
             short[] seen = null;
             int count = count(bits);
-            if (t.getList("palette").isPresent()) {
-                ListTag p = t.getListOrEmpty("palette");
+            if (t.contains("palette", Tag.TAG_LIST)) {
+                ListTag p = t.getList("palette", Tag.TAG_COMPOUND);
                 palette = new Seen[p.size()];
                 for (int n = 0; n < palette.length; n++) {
-                    CompoundTag e = p.getCompoundOrEmpty(n);
-                    palette[n] = new Seen(NbtUtils.readBlockState(blocks, e.getCompoundOrEmpty("state")), e.getLongOr("tick", 0L));
+                    CompoundTag e = p.getCompound(n);
+                    palette[n] = new Seen(NbtUtils.readBlockState(blocks, e.getCompound("state")), e.getLong("tick"));
                 }
-                int[] seenIdx = t.getIntArray("seen").orElse(new int[0]);
+                int[] seenIdx = t.getIntArray("seen");
                 if (seenIdx.length != count) {
                     throw new IllegalArgumentException("a section has " + count + " cells but " + seenIdx.length
                             + " palette entries");
@@ -512,7 +513,7 @@ public final class Cells {
                 }
             }
             if (count > 0) {
-                out.put(t.getLongOr("pos", 0L), new Section(bits, palette, seen, count));
+                out.put(t.getLong("pos"), new Section(bits, palette, seen, count));
             }
         }
         return new Cells(out);

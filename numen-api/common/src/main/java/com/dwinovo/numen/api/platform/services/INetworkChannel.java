@@ -1,12 +1,15 @@
 package com.dwinovo.numen.api.platform.services;
 
+import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.chat.Component;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.server.level.ServerPlayer;
 
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
 
 /**
  * Cross-loader networking surface. Wraps Fabric's
@@ -101,8 +104,18 @@ public interface INetworkChannel {
     void sendToPlayer(ServerPlayer player, CustomPacketPayload payload);
 
     /**
-     * 这位玩家的连接上有没有这种包的频道。我们的频道都是可选的(原版客户端没装我们也进得来),发给没有频道的连接:
-     * NeoForge 在发送时就抛异常,Fabric 的客户端收到不认识的包也无从处理——所以发之前先问。
+     * 这位玩家的连接上有没有这种包的频道。发给没有频道的连接,NeoForge 在发送时就抛异常,Fabric 的客户端收到不认识的包也无从处理
+     * ——所以发之前先问。
      */
     boolean canSend(ServerPlayer player, CustomPacketPayload.Type<?> type);
+
+    /**
+     * 客户端必装:{@code proof} 是配置阶段(进世界之前)的一个下行频道,从不发包,只当凭据。装着我们的客户端登记着它;服务端在配置阶段
+     * 看连上来的客户端有没有它,没有就断开,断开时说的话是 {@code refusal}。每个加载器用自己配置阶段的办法问。
+     *
+     * <p>这只是服务端对客户端的要求。装着我们的客户端照样进得了没装我们的服务器:我们的频道在协商里都是可选的。
+     */
+    <T extends CustomPacketPayload> void requireOnClient(CustomPacketPayload.Type<T> proof,
+                                                         StreamCodec<? super FriendlyByteBuf, T> codec,
+                                                         Supplier<Component> refusal);
 }

@@ -3,7 +3,7 @@ package com.dwinovo.numen.plugins.kubejs;
 import com.dwinovo.numen.api.sdk.Codec;
 import com.dwinovo.numen.api.sdk.LuaCodecs;
 import net.minecraft.core.BlockPos;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.level.block.Block;
 
@@ -46,7 +46,7 @@ record ValueType(String name, Codec<Object> codec, UnaryOperator<Object> coerce)
             case "boolean" -> of(text, Boolean.class, namespace, value -> value);
             case "block" -> of(text, Block.class, namespace, value -> value);
             case "item" -> of(text, Item.class, namespace, value -> value);
-            case "id" -> of(text, Identifier.class, namespace, value -> value);
+            case "id" -> of(text, ResourceLocation.class, namespace, value -> value);
             case "pos" -> of(text, BlockPos.class, namespace, value -> value);
             default -> throw new IllegalArgumentException("'" + text + "' is not a type a script function can use; the "
                     + "types are " + String.join(", ", NAMES) + ", each also as a list (string[])");
