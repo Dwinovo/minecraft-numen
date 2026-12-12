@@ -83,9 +83,6 @@ minecraft.runs.configureEach { run ->
     run.source sourceSets.devRun
 }
 
-sourceSets.main.resources.srcDir 'src/generated/resources'
-sourceSets.main.resources.exclude '.cache/**'
-
 dependencies {
     minecraft "net.minecraftforge:forge:${minecraft_version}-${forge_version}"
     // refmap 由 mixin 注解处理器在编译期生成——AP 必须显式挂上,否则 mixin 照样编译
