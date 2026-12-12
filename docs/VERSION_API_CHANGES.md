@@ -95,6 +95,7 @@ registryAccess().registryOrThrow(Registries.STRUCTURE)  → registryAccess().loo
 移植到新架构的 `client/` 时按编译错误对照补：
 `NumenScreen`(老 `TulpaScreen`)、`Dropdown`、`ProviderDropdown`、`FlatEditBox`、
 `SimpleButton`、`PathVizRenderer`、`NumenToasts`。
+- 🔁 `GuiGraphics.enableScissor` 自己把矩形经位姿换成界面像素,而且宽高朝下取整(位姿带小数缩放时右、下两条边少一个像素):`Scissors.enable` 自己换算并朝外取整,交给它时位姿先归一。
 <!-- TODO: 实际移植时把每个渲染 API 变动写到这里 -->
 
 ### 其它
@@ -132,7 +133,7 @@ registryAccess().registryOrThrow(Registries.STRUCTURE)  → registryAccess().loo
 1.21.5 的渲染换成 GPU 抽象:没有 `GlStateManager`、`BufferUploader.drawWithShader`、`CoreShaders`、`setShader`,着色器、混合与顶点格式都收进代码里定义的 `RenderPipeline`,画一批是"上传顶点 → 开一趟 `RenderPass` → 画",混合方式与"只写不透明度"这类状态是管线的属性。
 - `Quads`(`ui/mc`):自己的四边形走原版 `RenderType.draw` 的同一条路——`DefaultVertexFormat.POSITION_TEX_COLOR`、着色器 `core/position_tex_color`(只丢弃全透明的像素)、`getSequentialBuffer` 的索引、`RenderSystem.getDevice().createCommandEncoder().createRenderPass(...)`;着色写在顶点色上(原来是整体着色器颜色),四种混合各一条管线:`OVER`(盖上去)、`PREMULTIPLIED`(`ONE, ONE_MINUS_SRC_ALPHA`,贴回离屏画布)、`ALPHA_ONLY`(`withColorWrite(false, true)`,把矩形内的不透明度写成 1)、`ERASE`(`ZERO, ONE_MINUS_SRC_ALPHA`,擦圆角外面)。贴图是 `GpuTexture`:资源取 `getTextureManager().getTexture(id).getTexture()`,`DynamicTexture(() -> 调试名, NativeImage)`,`setFilter`/`setClamp` 照旧。`RenderSystem.getShaderColor()`(整块画面的淡入淡出,`GuiAlpha`)仍由 `ColorModulator` 乘进去,顶点色里不再乘第二遍。
 - 离屏画布:`TextureTarget(名字, w, h, useDepth)`;清屏是命令编码器的 `clearColorAndDepthTextures(颜色纹理, argb, 深度纹理, 1.0)`,没有 `bindWrite`。原版没有"当前画布"这个全局状态,每次绘制都问输出状态要画布(`RenderStateShard.OutputStateShard.getRenderTarget`),所以 `OutputTarget`(`client/render`)记着"此刻离屏画着哪一张",`MixinOutputStateShard` 在那一个口子上换;我们自己的 `Quads` 直接问 `OutputTarget.current()`。`Layer`(整块界面的离屏合成)与看一眼的画布(`ClientScenePainter`)都经它。
-- 看一眼:画布清成背景色用 `ARGB.colorFromFloat`;读回是 `Screenshot.takeScreenshot(画布, 回调)`(回调里拿 `NativeImage`);`SceneLabels` 清深度是 `clearDepthTexture`;区块层仍是 `RenderType.draw(MeshData)`,画进 `OutputTarget`。
+- 看一眼:画布清成背景色用 `ARGB.colorFromFloat`;读回是 `Screenshot.takeScreenshot(画布, 回调)`(回调里拿 `NativeImage`;回调排在显卡那头,之后某一帧才到,所以画这一段交回的是一个 future,画布留到像素到手再放);`SceneLabels` 清深度是 `clearDepthTexture`;区块层仍是 `RenderType.draw(MeshData)`,画进 `OutputTarget`。
 - 方块出网格:`BlockStateModel.collectParts(随机, 部件表)` + `BlockRenderDispatcher.renderBatched(状态, 位置, 视图, 位姿, 缓冲, 是否剔面, 部件表)`,层由 `ItemBlockRenderTypes.getChunkRenderType(状态)` 定(Fabric,`FabricBlockMeshing`);NeoForge 的模型数据类搬到 `net.neoforged.neoforge.model.data.ModelData`,部件按模型数据收集 `collectParts(视图, 位置, 状态, 随机, 部件表)`,每个部件自报画在哪一层,`renderBatched` 吃一个"层 → 缓冲"的函数(`NeoForgeBlockMeshing`;模型数据取方块实体的快照,经一个只改 `getModelData` 的视图交给模型)。
 - `SceneLevel` 继承 `Level`:`playSeededSound` / `levelEvent` 的"谁发的"参数是 `Entity`(不再是 `Player`);`setMapData`、`getFreeMapId` 没了。
 - `DynamicTexture` 带调试名;`ClientInput` 的移动意图是受保护的 `moveVector`:转盘算出(左右、前后各 ±1/0 再 `normalized()`),`MixinKeyboardInput` 写回。
@@ -211,7 +212,7 @@ mixin 的写法教训(Fabric datagen 的客户端运行是唯一能暴露的地�
 离屏画布不再靠 `OutputTarget` + `MixinOutputStateShard`(都删了):`RenderSystem.outputColorTextureOverride` / `outputDepthTextureOverride` 设成场景的 `TextureTarget` 的两张图,画完在 finally 里清掉;`RenderType.draw` 遵守这两个覆盖。
 - 区块层:`RenderType.chunkBufferLayers` 没了,成了 `ChunkSectionLayer`(`pipeline()`、`textureView()`、`label()`);`SectionBufferBuilderPack.buffer(ChunkSectionLayer)`;`ItemBlockRenderTypes.getRenderLayer(fluid)` / `getChunkRenderType(state)` 返回它。`ClientScenePainter` 的 `Meshed.draw(ChunkSectionLayer, TextureTarget)` 自开 `RenderPass`:管线、`Sampler0` 取 `layer.textureView()`、`Sampler2` 取光照贴图、`DynamicTransforms`,`drawIndexed(0, 0, 数量, 1)`。
 - 投影、雾、光:`RenderSystem.setProjectionMatrix(GpuBufferSlice, ProjectionType)`,缓冲由 `PerspectiveProjectionMatrixBuffer(名字).getBuffer(Matrix4f)` 给(用完 `close`);雾与光是 `RenderSystem.setShaderFog / setShaderLights(GpuBufferSlice)`,先存主画面的、画完在 finally 里放回;光照 `game.gameRenderer.getLighting().updateLevel(...)` + `setupFor(Lighting.Entry.LEVEL)`;空雾 `new FogRenderer().getBuffer(FogMode.NONE)`。
-- `SceneLabels`(标代号)不再借 `GuiGraphics`:色块与引线写进 `BufferBuilder`(`POSITION_COLOR`)走 `RenderType.debugQuads().draw(mesh)`,字用 `font.drawInBatch` 写进游戏的 `bufferSource`,正交投影同样来自 `PerspectiveProjectionMatrixBuffer`,清深度用 `outputDepthTextureOverride`。
+- `SceneLabels`(标代号)不再借 `GuiGraphics`:色块与引线写进 `BufferBuilder`(`POSITION_COLOR`)走 `RenderType.debugQuads().draw(mesh)`,字用 `font.drawInBatch` 写进游戏的 `bufferSource`,正交投影同样来自 `PerspectiveProjectionMatrixBuffer`,清深度用 `outputDepthTextureOverride`。字那一批要趁这份投影还在就 `endBatch` 画出去:留到投影放回之后才画,底板上没有字。
 - `IBlockMeshing` / `NeoForgeBlockMeshing` 收 `Function<ChunkSectionLayer, VertexConsumer>`(NeoForge 的 `renderBatched` 有这个重载);`Screenshot.takeScreenshot(target, 回调)`;`DynamicUniforms.writeTransform(...)`。
 
 ### 其余
