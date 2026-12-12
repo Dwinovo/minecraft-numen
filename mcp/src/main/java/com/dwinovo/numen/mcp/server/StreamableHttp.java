@@ -30,6 +30,9 @@ import java.util.function.LongSupplier;
  *
  * <p>线程:每个 HTTP 请求一条线程,它是这条流唯一的写者;请求的处理在 {@link com.dwinovo.numen.mcp.rpc.RpcPeer} 给的另一条线程上,
  * 结果经 {@link Stream} 交回来写。占着线程的只有在等的请求与开着的流。
+ *
+ * <p>次序:先记账,再交答复。一个请求在场记录上的那一笔({@link McpPresence}),在它最后一段答复写给对方之前收掉;
+ * 对方收到答复时,"谁连着"已经是这个请求做完之后的样子。
  */
 final class StreamableHttp implements Stage.Next {
 
@@ -111,9 +114,7 @@ final class StreamableHttp implements Stage.Next {
                     + session.version.wire());
             return;
         }
-        presence.begin(session.token);
-        session.requestStarted(clock.getAsLong());
-        try {
+        try (InFlight inFlight = new InFlight(session)) {
             Stream reply = new Stream();
             Set<JsonPrimitive> awaiting = new HashSet<>();
             for (RpcMessage message : messages) {
@@ -123,44 +124,47 @@ final class StreamableHttp implements Stage.Next {
                 session.peer.receive(message, reply);
             }
             if (awaiting.isEmpty()) {
+                inFlight.settle();
                 call.respond(202);
             } else {
-                reply(call, reply, awaiting);
+                reply(call, reply, awaiting, inFlight);
             }
-        } finally {
-            session.requestFinished(clock.getAsLong());
-            presence.end(session.token);
         }
     }
 
     private void initialize(HttpCall call, RpcMessage.Request request) throws IOException {
         McpToken token = call.token;
+        SessionRegistry.Opened opened = null;
+        ServerMethods.Busy busy = null;
+        RpcException failed = null;
         presence.opening(token);
         try {
-            SessionRegistry.Opened opened;
-            try {
-                opened = sessions.open(token, request);
-            } catch (ServerMethods.Busy busy) {
-                call.setHeader("Retry-After", "5");
-                call.refuse(429, -32000, busy.getMessage());
-                return;
-            } catch (RpcException failed) {
-                call.respond(200, RpcMessage.Response.failed(request.id(), failed.error()));
-                return;
-            }
+            opened = sessions.open(token, request);
+        } catch (ServerMethods.Busy refused) {
+            busy = refused;
+        } catch (RpcException refused) {
+            failed = refused;
+        } finally {
+            presence.end(token);
+        }
+        if (busy != null) {
+            call.setHeader("Retry-After", "5");
+            call.refuse(429, -32000, busy.getMessage());
+        } else if (failed != null) {
+            call.respond(200, RpcMessage.Response.failed(request.id(), failed.error()));
+        } else {
             call.setHeader(SESSION_HEADER, opened.session().id);
             call.respond(200, opened.response());
             audit.connected(opened.session().id, token, opened.session().client);
-        } finally {
-            presence.end(token);
         }
     }
 
     /**
      * 写这个 POST 的答复:等着的请求只有一个、且第一条要写的就是它的答复,写成一个 JSON;否则开 SSE 流,把与这些请求相关的消息和
      * 它们的答复依次写出去,都答完(或被撤回)就收场。对方中途走了不算撤回:请求照常做完,答复没处可交。
+     * 最后一条答复写出去之前、流收场之前,{@code inFlight} 先收掉。
      */
-    private void reply(HttpCall call, Stream reply, Set<JsonPrimitive> awaiting) throws IOException {
+    private void reply(HttpCall call, Stream reply, Set<JsonPrimitive> awaiting, InFlight inFlight) throws IOException {
         boolean single = awaiting.size() == 1;
         boolean sse = false;
         try {
@@ -181,6 +185,9 @@ final class StreamableHttp implements Stage.Next {
                 }
                 RpcMessage message = (RpcMessage) next;
                 boolean answer = message instanceof RpcMessage.Response r && awaiting.remove(r.id());
+                if (awaiting.isEmpty()) {
+                    inFlight.settle();
+                }
                 if (!sse && single && answer) {
                     call.respond(200, message);
                     return;
@@ -200,6 +207,7 @@ final class StreamableHttp implements Stage.Next {
             // 对方走了:照规范断开不等于撤回,处理照常做完,答复没处可交
         } finally {
             reply.close();
+            inFlight.settle();
             call.close();
         }
     }
@@ -220,8 +228,7 @@ final class StreamableHttp implements Stage.Next {
             call.refuse(409, -32000, "Conflict: this session already has a stream open");
             return;
         }
-        presence.begin(session.token);
-        session.requestStarted(clock.getAsLong());
+        InFlight inFlight = new InFlight(session);
         try {
             call.openEventStream();
             while (true) {
@@ -238,8 +245,7 @@ final class StreamableHttp implements Stage.Next {
         } finally {
             stream.close();
             session.unlisten(stream);
-            session.requestFinished(clock.getAsLong());
-            presence.end(session.token);
+            inFlight.settle();
             call.close();
         }
     }
@@ -274,6 +280,34 @@ final class StreamableHttp implements Stage.Next {
             return null;
         }
         return session;
+    }
+
+    /**
+     * 一个开着的会话上在飞的请求(或 GET 流)在会话与在场记录上的那一笔:造出来就记上,{@link #settle} 收掉,只收一次。
+     * 答复交给对方之前先收;半路抛了异常没走到那一步的,{@link #close} 收。
+     */
+    private final class InFlight implements AutoCloseable {
+        private final ServerSession session;
+        private boolean settled;
+
+        InFlight(ServerSession session) {
+            this.session = session;
+            presence.begin(session.token);
+            session.requestStarted(clock.getAsLong());
+        }
+
+        void settle() {
+            if (!settled) {
+                settled = true;
+                session.requestFinished(clock.getAsLong());
+                presence.end(session.token);
+            }
+        }
+
+        @Override
+        public void close() {
+            settle();
+        }
     }
 
     private static boolean accepts(String accept, String type) {
