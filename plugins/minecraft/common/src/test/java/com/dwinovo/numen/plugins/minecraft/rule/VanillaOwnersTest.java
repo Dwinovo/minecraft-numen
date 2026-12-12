@@ -13,6 +13,10 @@ import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.EntityReference;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.OwnableEntity;
+import net.minecraft.world.level.Level;
+import net.minecraft.client.multiplayer.ClientLevel;
+
+import java.lang.reflect.Field;
 
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Tag;
@@ -37,10 +41,21 @@ class VanillaOwnersTest {
         NumenApiFixture.install();
     }
 
-    /** 一只不在任何世界里的实体,只有"是哪一类"这一件事。 */
+    /** 实体的构造要向世界领一个编号;这里的世界是一个没构造过的空壳,编号恒为 0,别的什么也不问。 */
+    private static Level shell() {
+        try {
+            Field theUnsafe = sun.misc.Unsafe.class.getDeclaredField("theUnsafe");
+            theUnsafe.setAccessible(true);
+            return (Level) ((sun.misc.Unsafe) theUnsafe.get(null)).allocateInstance(ClientLevel.class);
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    /** 一只只有"是哪一类"这一件事的实体,世界是上面那个空壳。 */
     private static class Wild extends Entity {
         Wild() {
-            super(EntityTypes.PIG, null);
+            super(EntityTypes.PIG, shell());
         }
 
         @Override public boolean hurtServer(ServerLevel level, DamageSource source, float amount) { return false; }
