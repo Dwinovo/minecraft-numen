@@ -42,7 +42,7 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: slow-e2e-neoforge
+          name: slow-e2e-forge
           path: |
             **/runs/e2e/logs/
             **/runs/e2e/*.log
