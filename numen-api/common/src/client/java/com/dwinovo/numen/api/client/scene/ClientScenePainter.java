@@ -35,6 +35,7 @@ import net.minecraft.client.renderer.blockentity.BlockEntityRenderDispatcher;
 import net.minecraft.client.renderer.entity.EntityRenderDispatcher;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.block.RenderShape;
@@ -44,7 +45,6 @@ import net.minecraft.world.level.dimension.DimensionType;
 import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
-import org.joml.Quaternionf;
 import org.lwjgl.stb.STBIWriteCallback;
 import org.lwjgl.stb.STBImageWrite;
 import org.lwjgl.system.MemoryUtil;
@@ -330,7 +330,9 @@ public final class ClientScenePainter implements ScenePainter {
         PoseStack modelView = RenderSystem.getModelViewStack();
         modelView.pushPose();
         modelView.setIdentity();
-        Matrix4f rotation = new Matrix4f().rotation(camera.rotation().conjugate(new Quaternionf()));
+        // 视图旋转照原版 GameRenderer.renderLevel 的算法:先俯仰后偏航,偏航多转半圈
+        Matrix4f rotation = new Matrix4f().rotationXYZ(camera.getXRot() * Mth.DEG_TO_RAD,
+                camera.getYRot() * Mth.DEG_TO_RAD + Mth.PI, 0f);
         modelView.mulPoseMatrix(rotation);
         RenderSystem.applyModelViewMatrix();
         if (level.constantAmbientLight()) {
