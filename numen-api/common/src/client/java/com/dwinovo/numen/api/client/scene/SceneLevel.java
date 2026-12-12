@@ -23,7 +23,6 @@ import net.minecraft.world.TickRateManager;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.flag.FeatureFlagSet;
-import net.minecraft.world.item.alchemy.PotionBrewing;
 import net.minecraft.world.item.crafting.RecipeManager;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.ColorResolver;
@@ -36,14 +35,13 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.chunk.ChunkSource;
-import net.minecraft.world.level.chunk.status.ChunkStatus;
+import net.minecraft.world.level.chunk.ChunkStatus;
 import net.minecraft.world.level.entity.EntityTypeTest;
 import net.minecraft.world.level.entity.LevelEntityGetter;
 import net.minecraft.world.level.gameevent.GameEvent;
 import net.minecraft.world.level.lighting.LevelLightEngine;
 import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.level.material.FluidState;
-import net.minecraft.world.level.saveddata.maps.MapId;
 import net.minecraft.world.level.saveddata.maps.MapItemSavedData;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -368,11 +366,6 @@ final class SceneLevel extends Level {
     }
 
     @Override
-    public PotionBrewing potionBrewing() {
-        return connection.potionBrewing();
-    }
-
-    @Override
     public Scoreboard getScoreboard() {
         return scoreboard;
     }
@@ -411,7 +404,7 @@ final class SceneLevel extends Level {
     }
 
     @Override
-    public void gameEvent(Holder<GameEvent> event, Vec3 position, GameEvent.Context context) {
+    public void gameEvent(GameEvent event, Vec3 position, GameEvent.Context context) {
     }
 
     @Override
@@ -425,33 +418,16 @@ final class SceneLevel extends Level {
 
     @Nullable
     @Override
-    public MapItemSavedData getMapData(MapId id) {
+    public MapItemSavedData getMapData(String id) {
         return null;
     }
 
     @Override
-    public void setMapData(MapId id, MapItemSavedData data) {
+    public void setMapData(String id, MapItemSavedData data) {
     }
 
     @Override
-    public MapId getFreeMapId() {
-        return new MapId(0);
-    }
-
-    // NeoForge 给 Level 加了四个抽象方法(可变的昼夜速度);别的加载器上它们是没人调的普通方法,所以不写 @Override。
-    // 这里没有昼夜在走:速度记 -1 就是原版的一刻一刻。
-
-    public void setDayTimeFraction(float fraction) {
-    }
-
-    public float getDayTimeFraction() {
-        return 0f;
-    }
-
-    public float getDayTimePerTick() {
-        return -1f;
-    }
-
-    public void setDayTimePerTick(float perTick) {
+    public int getFreeMapId() {
+        return 0;
     }
 }

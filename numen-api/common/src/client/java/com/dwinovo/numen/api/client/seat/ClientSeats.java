@@ -29,7 +29,6 @@ import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.Executors;
 
 /**
  * 这台客户端到服务器的座位({@link SeatClient})接在 MC 的连接上,和她的大脑要用的一切({@link ClientServices},一个连接一份):
@@ -56,7 +55,7 @@ public final class ClientSeats {
         if (services != null) {
             return;
         }
-        client = new SeatClient(Minecraft.getInstance(), Executors.newVirtualThreadPerTaskExecutor(),
+        client = new SeatClient(Minecraft.getInstance(), com.dwinovo.numen.api.NumenIo.executor(),
                 message -> NumenNetwork.sendToServer(SeatPayload.frame(Wire.TO_SERVER, message)));
         Minecraft game = Minecraft.getInstance();
         contacts = new ClientContacts(me, client, game);

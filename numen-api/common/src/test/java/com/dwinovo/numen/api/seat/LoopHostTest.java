@@ -183,7 +183,7 @@ class LoopHostTest {
     @TempDir
     Path dir;
 
-    private static final java.util.concurrent.Executor THREADS = java.util.concurrent.Executors.newVirtualThreadPerTaskExecutor();
+    private static final java.util.concurrent.Executor THREADS = java.util.concurrent.Executors.newCachedThreadPool();
 
     /** 大脑的线程(客户端主线程):座位上来的回调都排在这里,用例在 {@link #until} 里一刻一刻地做。 */
     private final java.util.Queue<Runnable> clientMain = new java.util.concurrent.ConcurrentLinkedQueue<>();

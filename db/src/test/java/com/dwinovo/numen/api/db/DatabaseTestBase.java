@@ -30,7 +30,7 @@ abstract class DatabaseTestBase {
     @TempDir
     Path dir;
 
-    private final ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor();
+    private final ExecutorService executor = Executors.newCachedThreadPool();
     private final List<Database> opened = new ArrayList<>();
 
     abstract Backend backend(Path dir);

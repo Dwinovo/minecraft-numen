@@ -182,7 +182,7 @@ public final class ConsentCards {
         for (ConsentRequestPayload.Remember one : p.remember()) {
             remembers.add(one.kind().word() + " " + one.what().getString());
         }
-        return new ConsentVenues.Offer(p.id(), p.companion(), name(p.companion()), String.join("; ", doing), remembers);
+        return new ConsentVenues.Offer(p.requestId(), p.companion(), name(p.companion()), String.join("; ", doing), remembers);
     }
 
     /** 花名册里的名字;不在花名册里是 "?"。 */

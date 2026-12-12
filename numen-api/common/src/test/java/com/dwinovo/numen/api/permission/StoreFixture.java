@@ -19,7 +19,7 @@ public final class StoreFixture implements AutoCloseable {
     private static final Schema SCHEMA = PermissionBook.schema(tx -> {
     });
 
-    private final ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor();
+    private final ExecutorService executor = Executors.newCachedThreadPool();
     private final Database database;
 
     public StoreFixture(Path dir) throws Exception {

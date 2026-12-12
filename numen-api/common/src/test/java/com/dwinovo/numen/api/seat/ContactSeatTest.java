@@ -44,7 +44,7 @@ class ContactSeatTest {
     private static final UUID ALEX = UUID.fromString("b1b1b1b1-0000-0000-0000-000000000002");
     private static final UUID HANA = UUID.fromString("d3d3d3d3-0000-0000-0000-000000000003");
     private static final UUID MOMO = UUID.fromString("c4c4c4c4-0000-0000-0000-000000000004");
-    private static final Executor THREADS = Executors.newVirtualThreadPerTaskExecutor();
+    private static final Executor THREADS = Executors.newCachedThreadPool();
 
     private StubSeatWorld world;
     private Seats seats;

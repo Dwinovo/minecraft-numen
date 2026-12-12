@@ -2,6 +2,8 @@ package com.dwinovo.numen.api.entity;
 
 import org.junit.jupiter.api.Test;
 
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.UUID;
 
@@ -69,7 +71,7 @@ class CompanionRosterTest {
                 new CompanionRoster.Row(B, "QaNumenBody"),
                 new CompanionRoster.Row(A, "qanumenbody"));
         assertEquals(A, CompanionRoster.findByName(rows, "QANUMENBODY"));
-        assertEquals(A, CompanionRoster.findByName(rows.reversed(), "QaNumenBody"));
+        assertEquals(A, CompanionRoster.findByName(reversedCopy(rows), "QaNumenBody"));
         assertEquals(2, rows.size(), "查找不删除或合并已有身份");
     }
 
@@ -94,5 +96,11 @@ class CompanionRosterTest {
         assertNull(CompanionRoster.findByName(rows, "小焰 "));
         assertNull(CompanionRoster.findByName(rows, null));
         assertNull(CompanionRoster.findByName(List.of(), "小焰"));
+    }
+
+    private static <T> List<T> reversedCopy(List<T> list) {
+        List<T> copy = new ArrayList<>(list);
+        Collections.reverse(copy);
+        return copy;
     }
 }

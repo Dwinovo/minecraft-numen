@@ -42,7 +42,7 @@ class PeopleSeatTest {
     private static final UUID HANA = UUID.fromString("d3d3d3d3-0000-0000-0000-000000000003");
     private static final UUID MOMO = UUID.fromString("c4c4c4c4-0000-0000-0000-000000000004");
     private static final UUID CLEO = UUID.fromString("f6f6f6f6-0000-0000-0000-000000000006");
-    private static final Executor THREADS = Executors.newVirtualThreadPerTaskExecutor();
+    private static final Executor THREADS = Executors.newCachedThreadPool();
 
     /** 一条推来的通知。 */
     private record Pushed(String method, JsonObject params) {

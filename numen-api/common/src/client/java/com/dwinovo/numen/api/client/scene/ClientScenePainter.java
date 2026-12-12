@@ -44,7 +44,6 @@ import net.minecraft.world.level.dimension.DimensionType;
 import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
-import org.joml.Matrix4fStack;
 import org.joml.Quaternionf;
 import org.lwjgl.stb.STBIWriteCallback;
 import org.lwjgl.stb.STBImageWrite;
@@ -328,16 +327,16 @@ public final class ClientScenePainter implements ScenePainter {
         RenderSystem.backupProjectionMatrix();
         Matrix4f projection = projection(view);
         RenderSystem.setProjectionMatrix(projection, VertexSorting.DISTANCE_TO_ORIGIN);
-        Matrix4fStack modelView = RenderSystem.getModelViewStack();
-        modelView.pushMatrix();
-        modelView.identity();
+        PoseStack modelView = RenderSystem.getModelViewStack();
+        modelView.pushPose();
+        modelView.setIdentity();
         Matrix4f rotation = new Matrix4f().rotation(camera.rotation().conjugate(new Quaternionf()));
-        modelView.mul(rotation);
+        modelView.mulPoseMatrix(rotation);
         RenderSystem.applyModelViewMatrix();
         if (level.constantAmbientLight()) {
-            Lighting.setupNetherLevel();
+            Lighting.setupNetherLevel(modelView.last().pose());
         } else {
-            Lighting.setupLevel();
+            Lighting.setupLevel(modelView.last().pose());
         }
         FogRenderer.setupNoFog();
         boolean hideGui = game.options.hideGui;
@@ -372,7 +371,7 @@ public final class ClientScenePainter implements ScenePainter {
             game.options.hideGui = hideGui;
             entityDispatcher.prepare(game.level, game.gameRenderer.getMainCamera(), game.crosshairPickEntity);
             blockEntityDispatcher.prepare(game.level, game.gameRenderer.getMainCamera(), game.hitResult);
-            modelView.popMatrix();
+            modelView.popPose();
             RenderSystem.applyModelViewMatrix();
             RenderSystem.restoreProjectionMatrix();
             target.destroyBuffers();

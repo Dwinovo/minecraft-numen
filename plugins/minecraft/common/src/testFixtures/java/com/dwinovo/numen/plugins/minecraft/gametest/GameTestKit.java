@@ -886,7 +886,7 @@ public final class GameTestKit {
         OwnerSeat(net.minecraft.server.level.ServerPlayer owner) {
             this.owner = owner;
             this.client = new com.dwinovo.numen.api.seat.SeatClient(main::add,
-                    java.util.concurrent.Executors.newVirtualThreadPerTaskExecutor(), message ->
+                    java.util.concurrent.Executors.newCachedThreadPool(), message ->
                     com.dwinovo.numen.api.seat.ServerSeats.received(com.dwinovo.numen.api.network.Fragments.crossed(
                             com.dwinovo.numen.api.network.Wire.TO_SERVER,
                             com.dwinovo.numen.api.network.payload.SeatPayload.TO_SERVER_CODEC,

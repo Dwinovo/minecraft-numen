@@ -163,7 +163,7 @@ final class SceneEntities {
     private static void equipment(Entity entity, ClientboundSetEquipmentPacket packet) {
         if (entity instanceof LivingEntity living) {
             for (Pair<EquipmentSlot, ItemStack> slot : packet.getSlots()) {
-                living.setItemSlot(slot.get(0), slot.getSecond());
+                living.setItemSlot(slot.getFirst(), slot.getSecond());
             }
         }
     }
@@ -175,14 +175,14 @@ final class SceneEntities {
         }
         AttributeMap map = living.getAttributes();
         for (ClientboundUpdateAttributesPacket.AttributeSnapshot snapshot : packet.getValues()) {
-            AttributeInstance instance = map.getInstance(snapshot.attribute());
+            AttributeInstance instance = map.getInstance(snapshot.getAttribute());
             if (instance == null) {
-                Constants.LOG.warn("[numen-look] entity {} does not have attribute {}", entity, snapshot.attribute().getRegisteredName());
+                Constants.LOG.warn("[numen-look] entity {} does not have attribute {}", entity, BuiltInRegistries.ATTRIBUTE.getKey(snapshot.getAttribute()));
                 continue;
             }
-            instance.setBaseValue(snapshot.base());
+            instance.setBaseValue(snapshot.getBase());
             instance.removeModifiers();
-            snapshot.modifiers().forEach(instance::addTransientModifier);
+            snapshot.getModifiers().forEach(instance::addTransientModifier);
         }
     }
 

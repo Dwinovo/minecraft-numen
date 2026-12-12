@@ -115,7 +115,7 @@ final class HeadlessOwner implements AutoCloseable {
         ConnectionProfile profile = ProviderLibrary.read("{\"provider\":\"custom\",\"protocol\":\"chat\","
                 + "\"model\":\"e2e-fake\",\"base_url\":\"http://" + spec.host() + ":" + spec.modelPort() + "/v1\"}");
         EntryId profileId = EntryId.parse(providers.create("e2e", profile).id());
-        this.seat = new SeatClient(main, Executors.newVirtualThreadPerTaskExecutor(), this::send);
+        this.seat = new SeatClient(main, Executors.newCachedThreadPool(), this::send);
         this.brains = new ClientBrains(seat, main, companion -> {
             LoopHost made = new LoopHost(new LoopHost.Parts(companion, me, new Home(home.resolve(companion.toString()), io),
                     main, seat, new LlmMind(() -> providers, models), SCRIPT_ONLY, () -> false,

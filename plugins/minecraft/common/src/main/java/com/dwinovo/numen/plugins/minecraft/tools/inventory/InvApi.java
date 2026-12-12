@@ -238,7 +238,7 @@ public final class InvApi {
         Stacks.Which which = args.item().in(call.her().getInventory(), call.her().registryAccess());
         int carried = Stacks.pick(call.her().getInventory(), which).map(Stacks.Pick::count).orElse(0);
         int n = args.count().orElse(Math.max(1, carried));
-        return call.sync(new DropItemsTaskRecord(call, which, Math.clamp(n, 1, DROP_MAX_COUNT),
+        return call.sync(new DropItemsTaskRecord(call, which, Mth.clamp(n, 1, DROP_MAX_COUNT),
                 BuiltInRegistries.ITEM.getKey(which.item()).getPath()));
     }
 

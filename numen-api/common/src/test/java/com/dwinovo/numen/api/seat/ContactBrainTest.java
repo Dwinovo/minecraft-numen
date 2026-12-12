@@ -60,7 +60,7 @@ class ContactBrainTest {
     private static final UUID STEVE = UUID.fromString("a0a0a0a0-0000-0000-0000-000000000001");
     private static final UUID HANA = UUID.fromString("d3d3d3d3-0000-0000-0000-000000000003");
     private static final UUID MOMO = UUID.fromString("c4c4c4c4-0000-0000-0000-000000000004");
-    private static final java.util.concurrent.Executor THREADS = java.util.concurrent.Executors.newVirtualThreadPerTaskExecutor();
+    private static final java.util.concurrent.Executor THREADS = java.util.concurrent.Executors.newCachedThreadPool();
 
     /** 按事先排好的回复答的"模型":记下每次收到的请求。 */
     private static final class Scripted implements Mind {

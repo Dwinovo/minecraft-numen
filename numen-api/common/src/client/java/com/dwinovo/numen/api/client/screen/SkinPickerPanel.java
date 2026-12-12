@@ -24,6 +24,7 @@ import com.dwinovo.numen.api.skin.SkinFolder;
 import com.dwinovo.numen.api.skin.SkinProfile;
 import com.dwinovo.numen.api.skin.SkinRef;
 import com.dwinovo.numen.api.skin.SkinSigning;
+import net.minecraft.util.Mth;
 import net.minecraft.client.gui.components.PlayerFaceRenderer;
 import net.minecraft.client.resources.DefaultPlayerSkin;
 import net.minecraft.client.resources.language.I18n;

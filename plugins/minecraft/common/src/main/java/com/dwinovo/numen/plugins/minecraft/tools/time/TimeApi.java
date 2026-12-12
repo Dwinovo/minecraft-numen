@@ -1,5 +1,6 @@
 package com.dwinovo.numen.plugins.minecraft.tools.time;
 
+import net.minecraft.util.Mth;
 import com.dwinovo.numen.api.NumenApi;
 import com.dwinovo.numen.plugins.minecraft.task.wait.WaitTaskRecord;
 import com.dwinovo.numen.plugins.minecraft.task.wait.WatchTaskRecord;
@@ -74,7 +75,7 @@ public final class TimeApi {
             + "this sees it where checking in a loop would miss it.")
     @SeeAlso({"minecraft.scan.entity", "minecraft.time.wait"})
     public static Job<Seen> watch(ServerCall call, Watch args) {
-        double seconds = Math.clamp(args.timeout().orElse(DEFAULT_WATCH_SECONDS), MIN_SECONDS, MAX_SECONDS);
+        double seconds = Mth.clamp(args.timeout().orElse(DEFAULT_WATCH_SECONDS), MIN_SECONDS, MAX_SECONDS);
         if (args.details().values().stream().allMatch(Map::isEmpty)) {
             throw new ApiError(ErrorKind.BAD_ARGUMENT, "the details to wait for name no value",
                     "name at least one, as minecraft.scan.entity shows it: {tame = {sitting = true}}");

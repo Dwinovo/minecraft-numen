@@ -24,7 +24,7 @@ class SceneSeatTest {
 
     private static final UUID OWNER = UUID.fromString("00000000-0000-0000-0000-00000000000a");
     private static final UUID HER = UUID.fromString("00000000-0000-0000-0000-0000000000c1");
-    private static final Executor THREADS = Executors.newVirtualThreadPerTaskExecutor();
+    private static final Executor THREADS = Executors.newCachedThreadPool();
 
     private StubSeatWorld world;
     private Seats seats;

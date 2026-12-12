@@ -68,7 +68,7 @@ class ContactsTest {
     }
 
     private void open(Engine engine, Path dir) throws Exception {
-        database = Database.open(engine.backend(dir), List.of(Social.SCHEMA), Executors.newVirtualThreadPerTaskExecutor())
+        database = Database.open(engine.backend(dir), List.of(Social.SCHEMA), Executors.newCachedThreadPool())
                 .get(10, TimeUnit.SECONDS);
     }
 
