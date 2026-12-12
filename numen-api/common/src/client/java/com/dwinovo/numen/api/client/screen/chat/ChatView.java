@@ -4,10 +4,12 @@ import com.dwinovo.numen.api.agent.conversation.Conversation;
 import com.dwinovo.numen.api.agent.conversation.Quote;
 import com.dwinovo.numen.api.agent.conversation.Transcript.Entry;
 import com.dwinovo.numen.api.agent.llm.ConvoState;
+import com.dwinovo.numen.api.agent.llm.PictureRef;
 import com.dwinovo.numen.api.agent.llm.QueryMarkup;
 import com.dwinovo.numen.api.agent.llm.Rows;
 import com.dwinovo.numen.api.agent.provider.AssistantTurn;
 import com.dwinovo.numen.api.agent.provider.LlmToolCall;
+import com.dwinovo.numen.api.agent.provider.Picture;
 import com.dwinovo.numen.api.agent.tool.Asking;
 import com.dwinovo.numen.api.agent.tool.NumenTool;
 import com.dwinovo.numen.api.agent.tool.TodoTool;
@@ -25,19 +27,24 @@ import com.dwinovo.numen.api.client.agent.ToolWords;
 import com.dwinovo.numen.api.client.chat.ChatDisplayModes;
 import com.dwinovo.numen.api.client.consent.ConsentCards;
 import com.dwinovo.numen.api.client.data.ClientPrefs;
+import com.dwinovo.numen.api.client.picture.PictureTextures;
 import com.dwinovo.numen.api.client.screen.UiTheme;
 import com.dwinovo.numen.api.client.screen.settings.HostThemeColors;
+import com.dwinovo.numen.api.client.seat.ClientSeats;
 import com.dwinovo.numen.api.client.skin.CompanionFace;
 import com.dwinovo.numen.api.client.ui.PanelPalette;
 import com.dwinovo.numen.api.client.ui.frame.Frame;
 import com.dwinovo.numen.api.client.ui.markdown.Markdown;
 import com.dwinovo.numen.api.client.ui.mc.McDrawSurface;
 import com.dwinovo.numen.api.client.ui.mc.McTextInput;
+import com.dwinovo.numen.api.client.ui.mc.Scissors;
 import com.dwinovo.numen.api.client.ui.part.transcript.Transcript;
 import com.dwinovo.numen.api.client.ui.richtext.Doc;
 import com.dwinovo.numen.api.data.ModLanguageData;
 import com.dwinovo.numen.api.contact.ChatBlock;
+import com.dwinovo.numen.api.mind.LoopHost;
 import com.dwinovo.numen.api.mind.TurnOrigin;
+import com.dwinovo.numen.api.seat.SeatClient;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
@@ -47,7 +54,6 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -85,6 +91,21 @@ public final class ChatView implements CenterView {
     /** 她此刻挂着的提问(卡上的键号走它);没有 = null。 */
     private Asking asking;
     private long lastFrameMs;
+
+    /** 对话流的可见区(这一帧画的),缩略图裁在这里。 */
+    private int viewX, viewY, viewW, viewH;
+    /** 点开放大的那张图;null = 没在放大。 */
+    private String enlarged;
+    /** 向座位要来、还没进大脑缓存的图字节;访问序 LRU。 */
+    private final Map<String, Picture> pictureBytes = new LinkedHashMap<>(64, 0.75f, true) {
+        @Override
+        protected boolean removeEldestEntry(Map.Entry<String, Picture> e) {
+            return size() > 256;
+        }
+    };
+    /** 正问座位要的、座位说没有的图:每张只问一次。 */
+    private final Set<String> pictureAsking = new HashSet<>();
+    private final Set<String> pictureGone = new HashSet<>();
 
     /** 打字机:她在飞的回复露出多少、这一帧显示成什么(正文,与要不要接一个闪烁的光标)。 */
     private final Map<UUID, Live> live = new LinkedHashMap<>();
@@ -168,6 +189,10 @@ public final class ChatView implements CenterView {
         live.clear();
         lastFrameMs = 0;
         asking = null;
+        enlarged = null;
+        pictureBytes.clear();
+        pictureAsking.clear();
+        pictureGone.clear();
     }
 
     // ---- 宿主转发面 ----
@@ -206,7 +231,23 @@ public final class ChatView implements CenterView {
     }
 
     public boolean mouseClicked(double mx, double my) {
+        if (enlarged != null) {
+            enlarged = null;
+            return true;
+        }
+        Transcript.PictureSlot slot = part.pictureAt(mx, my);
+        if (slot != null) {
+            enlarged = slot.id();
+            return true;
+        }
         return part.click(frame, mx, my);
+    }
+
+    /** 放大看的那张图收起;没在放大返回 false(Esc 用)。 */
+    public boolean closeOverlay() {
+        if (enlarged == null) return false;
+        enlarged = null;
+        return true;
     }
 
     public boolean mouseDragged(double mx, double my) {
@@ -263,6 +304,66 @@ public final class ChatView implements CenterView {
         var latest = ConversationPreview.last(c);
         if (part.pinned() && latest != null) Conversations.instance().markSeen(c, latest.ts());
         part.render(frame, model(c, now), x, y, w, h, topInset);
+        viewX = x;
+        viewY = y;
+        viewW = w;
+        viewH = h;
+        drawPictures(g);
+        drawEnlarged(g);
+    }
+
+    /** 气泡里预留的缩略图格子:按编号取图、贴纹理;还没取到、解不开的留着气泡里画的空框。 */
+    private void drawPictures(GuiGraphics g) {
+        List<Transcript.PictureSlot> slots = part.pictureSlots();
+        if (slots.isEmpty()) return;
+        Scissors.enable(g, viewX, viewY, viewX + viewW, viewY + viewH);
+        for (Transcript.PictureSlot slot : slots) {
+            Picture picture = picture(slot.id());
+            PictureTextures.Loaded texture = picture == null ? null : PictureTextures.thumbnail(slot.id(), picture);
+            if (texture != null) {
+                g.blit(texture.texture(), slot.x(), slot.y(), 0, 0, slot.size(), slot.size(), slot.size(), slot.size());
+            }
+        }
+        g.disableScissor();
+    }
+
+    /** 放大看:把对话流压暗,图按比例尽量大地摆在正中;点一下或 Esc 收起。 */
+    private void drawEnlarged(GuiGraphics g) {
+        if (enlarged == null) return;
+        g.fill(viewX, viewY, viewX + viewW, viewY + viewH, 0xA0000000);
+        Picture picture = picture(enlarged);
+        PictureTextures.Loaded texture = picture == null ? null : PictureTextures.full(enlarged, picture);
+        if (texture == null) return;
+        float scale = Math.min((viewW - 24f) / texture.width(), (viewH - 24f) / texture.height());
+        int w = Math.max(1, Math.round(texture.width() * scale));
+        int h = Math.max(1, Math.round(texture.height() * scale));
+        g.blit(texture.texture(), viewX + (viewW - w) / 2, viewY + (viewH - h) / 2, w, h, 0, 0,
+                texture.width(), texture.height(), texture.width(), texture.height());
+    }
+
+    /** 一张图的字节:大脑手里有就用那份;没有就向座位要一次,要到的也交给大脑。还没到是 null。 */
+    private Picture picture(String id) {
+        UUID her = solo();
+        LoopHost brain = ClientSeats.brain(her);
+        if (brain != null) {
+            Picture kept = brain.pictures().get(id);
+            if (kept != null) return kept;
+        }
+        Picture cached = pictureBytes.get(id);
+        if (cached != null || pictureAsking.contains(id) || pictureGone.contains(id)) return cached;
+        SeatClient seat = ClientSeats.client();
+        if (seat == null) return null;
+        pictureAsking.add(id);
+        seat.picture(her, id).whenComplete((picture, failed) -> Minecraft.getInstance().execute(() -> {
+            pictureAsking.remove(id);
+            if (picture == null) {
+                pictureGone.add(id);
+                return;
+            }
+            pictureBytes.put(id, picture);
+            if (brain != null) brain.pictures().put(id, picture);
+        }));
+        return null;
     }
 
     // ---- 翻译 ----
@@ -360,14 +461,16 @@ public final class ChatView implements CenterView {
                     // 联系人的话随这一条进了她的记录(叫醒她的那几句):各画成一块"进来的话"
                     for (ChatBlock.Heard heard : ChatBlock.heard(u.content())) out.add(heardBubble(heard, msgIndex));
                     String shown = ownerText(u.content());   // 只取主人的话,不带注入的内容
-                    if (shown.isEmpty()) continue;
+                    List<String> pics = u.pictures().stream().map(PictureRef::id).toList();
+                    if (shown.isEmpty() && pics.isEmpty()) continue;
                     if (QueryMarkup.scheduled(u.content())) {
                         // 主人定的定时到点说的,不是他此刻开的口
                         out.add(new Transcript.Notice(I18n.get(ModLanguageData.Keys.CHAT_SCHEDULED)));
                     }
                     Quote q = Quote.parse(shown);   // 引用回复:第一行画成气泡顶上的引用条
                     Transcript.Quote quote = q.quoted() ? new Transcript.Quote(q.who(), q.snippet()) : null;
-                    out.add(ownBubble(rich(q.body()), Transcript.Ink.ON_ACCENT, Transcript.Fill.OWN, msgIndex, q.body(), quote));
+                    Doc doc = shown.isEmpty() ? new Doc(List.of()) : rich(q.body());
+                    out.add(ownBubble(doc, Transcript.Ink.ON_ACCENT, Transcript.Fill.OWN, msgIndex, q.body(), quote, pics));
                 }
                 case ConvoState.Msg.Assistant a -> {
                     UUID who = entry.companion();
@@ -417,7 +520,7 @@ public final class ChatView implements CenterView {
         }
         // 最后一段过程先不收口:她正在想的那段接在它后面,并成同一行。
         // 排着的话
-        Set<String> queued = new LinkedHashSet<>();
+        Map<String, List<String>> queued = new LinkedHashMap<>();
         boolean compacting = false;
         UUID her = solo();
         CompanionView lp = ClientCompanions.get(her).orElse(null);
@@ -447,7 +550,13 @@ public final class ChatView implements CenterView {
                 boolean control = com.dwinovo.numen.api.agent.inbox.EventTypes.COMPACT.equals(preview.type())
                         || com.dwinovo.numen.api.agent.inbox.EventTypes.CLEAR.equals(preview.type());
                 String shown = control ? controlShown(preview.text()) : ownerText(preview.text());
-                if (!shown.isEmpty()) queued.add(shown);
+                List<String> pics = preview.pictures().stream().map(PictureRef::id).toList();
+                if (shown.isEmpty() && pics.isEmpty()) continue;
+                queued.merge(shown, pics, (a, b) -> {
+                    List<String> all = new ArrayList<>(a);
+                    all.addAll(b);
+                    return all;
+                });
             }
             compacting |= status.phase() == com.dwinovo.numen.api.agent.loop.Phase.COMPACT;
         }
@@ -460,10 +569,12 @@ public final class ChatView implements CenterView {
         // 她此刻挂着的提问:排在她这段过程后面
         if (asking != null) card(f, new ChatCards.Ask(asking), solo(), 0L);
         // 还在等一个合规的接入点的话:立刻看得见,排着的话不会像被吞了
-        for (String waiting : queued) {
+        queued.forEach((waiting, pics) -> {
             String body = Quote.parse(waiting).body();
-            out.add(ownBubble(Doc.plain("⌛ " + body), Transcript.Ink.FAINT, Transcript.Fill.QUEUED, -1, body, null));
-        }
+            Doc doc = waiting.isEmpty() ? new Doc(List.of()) : Doc.plain("⌛ " + body);
+            out.add(ownBubble(doc, Transcript.Ink.FAINT, Transcript.Fill.QUEUED, -1,
+                    body.isEmpty() ? null : body, null, pics));
+        });
         if (compacting) out.add(new Transcript.Notice(I18n.get("numen.chat.compacting")));
 
         return new Transcript.Model(out, false, false, source.size(), source.isEmpty() ? null : source.get(0).id(),
@@ -513,9 +624,9 @@ public final class ChatView implements CenterView {
     }
 
     private static Transcript.Bubble ownBubble(Doc body, Transcript.Ink ink, Transcript.Fill fill, int entry, String raw,
-                                              Transcript.Quote quote) {
+                                              Transcript.Quote quote, List<String> pictures) {
         return new Transcript.Bubble(true, ME, body, ink, fill, entry, raw, quote, Minecraft.getInstance().getUser().getName(),
-                List.of());
+                List.of(), pictures);
     }
 
     private Transcript.Bubble herBubble(Feed f, UUID her, Doc body, int entry, String raw) {

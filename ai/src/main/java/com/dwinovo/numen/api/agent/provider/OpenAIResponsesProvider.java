@@ -59,12 +59,15 @@ public final class OpenAIResponsesProvider implements LlmProvider {
     // ==================== 请求侧:消息 → input 条目 ====================
 
     @Override
-    public JsonObject buildUserMessage(String content) {
+    public JsonObject buildUserMessage(String content, List<Picture> pictures) {
+        JsonArray parts = new JsonArray();
         JsonObject part = new JsonObject();
         part.addProperty("type", "input_text");
         part.addProperty("text", content == null ? "" : content);
-        JsonArray parts = new JsonArray();
         parts.add(part);
+        for (Picture picture : pictures) {
+            parts.add(WireImages.responses(picture));
+        }
         JsonObject m = new JsonObject();
         m.addProperty("role", "user");
         m.add("content", parts);
@@ -98,11 +101,7 @@ public final class OpenAIResponsesProvider implements LlmProvider {
                 textPart.addProperty("text", text);
                 parts.add(textPart);
                 for (Picture picture : result.pictures()) {
-                    JsonObject image = new JsonObject();
-                    image.addProperty("type", "input_image");
-                    image.addProperty("detail", "auto");
-                    image.addProperty("image_url", picture.dataUrl());
-                    parts.add(image);
+                    parts.add(WireImages.responses(picture));
                 }
                 item.add("output", parts);
             }

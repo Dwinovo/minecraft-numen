@@ -63,17 +63,27 @@ public final class Transcript {
      * @param raw    原文(搜索、引用、右键用);没有是 null
      * @param saidBy 说这句话的人给人读的名字
      * @param seen   读到这句为止的各位(只在标已读的对话流里有)
+     * @param pictures 这句话附的图(编号);屏幕层按编号取图贴成缩略图
      */
     public record Bubble(boolean own, Speaker speaker, Doc body, Ink ink, Fill fill, int entry, String raw, Quote quote,
-                         String saidBy, List<Seen> seen) implements Block {
+                         String saidBy, List<Seen> seen, List<String> pictures) implements Block {
 
         public Bubble {
             seen = List.copyOf(seen);
+            pictures = pictures == null ? List.of() : List.copyOf(pictures);
+        }
+
+        public Bubble(boolean own, Speaker speaker, Doc body, Ink ink, Fill fill, int entry, String raw, Quote quote,
+                      String saidBy, List<Seen> seen) {
+            this(own, speaker, body, ink, fill, entry, raw, quote, saidBy, seen, List.of());
         }
     }
 
     /** 清单里一项到了哪一步。 */
     public enum Check { PENDING, IN_PROGRESS, DONE, CANCELLED }
+
+    /** 对话流里一张缩略图画在哪(绝对坐标):屏幕层按编号贴纹理、点开看大图按它认。 */
+    public record PictureSlot(String id, int x, int y, int size) {}
 
     public record CheckItem(String text, Check state) {}
 
@@ -209,6 +219,8 @@ public final class Transcript {
     /** 这一帧画出来的气泡,连同它是第几块:点中、引用、搜索按画出来的认。 */
     private final List<BubbleBlock.Box> drawn = new ArrayList<>();
     private final List<Integer> drawnIndex = new ArrayList<>();
+    /** 这一帧画出来的缩略图格子(绝对坐标):屏幕层贴纹理、点开看大图按它们认。 */
+    private final List<PictureSlot> pictureSlots = new ArrayList<>();
 
     /** 滚动条只在滚动时和指针在对话流上时出现,淡入淡出走 {@link Ease#T2}。 */
     private final Tween barT = new Tween(0f);
@@ -260,6 +272,7 @@ public final class Transcript {
         placed = List.of();
         drawn.clear();
         drawnIndex.clear();
+        pictureSlots.clear();
         lastMaxScroll = 0;
         jumpT.snap(0f);
         barT.snap(0f);
@@ -449,6 +462,7 @@ public final class Transcript {
         int x = lane.x(), w = lane.w();
         drawn.clear();
         drawnIndex.clear();
+        pictureSlots.clear();
         int max = Math.max(0, totalHeight() - h);
         if (reflow) keepViewOnReflow(max);
         lastMaxScroll = max;
@@ -473,6 +487,7 @@ public final class Transcript {
             if (cy + b.height > y && cy < y + h && drawBlock(f, m, lane, b, i, cy) && b instanceof BubbleBlock.Box bubble) {
                 drawn.add(bubble);
                 drawnIndex.add(i);
+                pictureSlots.addAll(bubble.pictureSlots);
                 long since = now - flashAt;
                 if (i == flashIndex && since < FLASH_MS) {
                     // 刚跳到的那句:盖一层强调色,先亮后退
@@ -663,6 +678,20 @@ public final class Transcript {
         if (mx < gx || mx >= gx + gw || my < gy || my >= gy + gh) return null;
         for (BubbleBlock.Box b : drawn) {
             if (b.b.raw() != null && mx >= b.x && mx < b.x + b.w && my >= b.y && my < b.y + b.h) return b.b;
+        }
+        return null;
+    }
+
+    /** 这一帧画出来的缩略图格子;完全在可见区外的气泡没有。 */
+    public List<PictureSlot> pictureSlots() {
+        return List.copyOf(pictureSlots);
+    }
+
+    /** 指针下那张缩略图;不在哪张上是 null。只认对话流可见区里的。 */
+    public PictureSlot pictureAt(double mx, double my) {
+        if (mx < gx || mx >= gx + gw || my < gy || my >= gy + gh) return null;
+        for (PictureSlot p : pictureSlots) {
+            if (mx >= p.x() && mx < p.x() + p.size() && my >= p.y() && my < p.y() + p.size()) return p;
         }
         return null;
     }

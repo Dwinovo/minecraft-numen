@@ -17,6 +17,7 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** 对话流:给它块,它排成一列、合并连发、接点击与滚轮;不验像素。 */
@@ -250,5 +251,22 @@ class TranscriptTest {
         // 卡从左缘 2 起、宽 292:三颗按钮一排,最右一颗是"允许"
         assertTrue(transcript.click(frame, 280, TOP + 2 + 7 + 14 + 10 + 7 + 9));
         assertEquals(List.of("once perm"), events);
+    }
+
+    @Test
+    void picturesInABubbleWrapIntoSlotsThatOpenByClick() {
+        Transcript.Speaker ember = speaker("c:ember", null);
+        List<String> pics = List.of("p1", "p2", "p3", "p4", "p5", "p6", "p7", "p8");
+        Transcript.Bubble only = new Transcript.Bubble(true, ember, new Doc(List.of()), Transcript.Ink.ON_ACCENT,
+                Transcript.Fill.OWN, 0, null, null, "Ember", List.of(), pics);
+        draw(model(List.of(only), false, 1, null), 0);
+        List<Transcript.PictureSlot> slots = transcript.pictureSlots();
+        assertEquals(pics.size(), slots.size());
+        // 气泡里一行放得下三张(内宽 200,一张 48、缝 3):第四张换到下一行,纵向隔一张加一道缝
+        Transcript.PictureSlot first = slots.get(0), fourth = slots.get(3);
+        assertEquals(3, slots.stream().filter(s -> s.y() == first.y()).count());
+        assertEquals(first.y() + 48 + 3, fourth.y());
+        assertEquals("p1", transcript.pictureAt(first.x() + 1, first.y() + 1).id());
+        assertNull(transcript.pictureAt(first.x() + 49, first.y() + 1), "两张之间的缝不认");
     }
 }

@@ -236,6 +236,25 @@ public final class Conversations {
         return true;
     }
 
+    /**
+     * 在这个私聊里带图说一句话:图先一张张存进她的会话,都存好了才排进队列。文字可以为空(只发图)。
+     * 返回图的编号;字与图都空、或她的大脑不在这台客户端上时,返回的 future 以异常完成。
+     */
+    public java.util.concurrent.CompletableFuture<List<String>> say(Conversation conv, String text,
+                                                                    List<com.dwinovo.numen.api.agent.provider.Picture> pictures) {
+        boolean noWords = text == null || text.isBlank();
+        if (noWords && pictures.isEmpty()) {
+            return java.util.concurrent.CompletableFuture.failedFuture(
+                    new IllegalArgumentException("the message has neither words nor pictures"));
+        }
+        LoopHost brain = ClientSeats.brain(soloOf(conv));
+        if (brain == null) {
+            return java.util.concurrent.CompletableFuture.failedFuture(
+                    new IllegalStateException("her brain is not on this client"));
+        }
+        return brain.submitPrompt(noWords ? "" : text, pictures);
+    }
+
     /** 她此刻在向主人提问的提问;没有是 null。 */
     public static com.dwinovo.numen.api.agent.tool.Asking asking(Conversation conv) {
         LoopHost brain = ClientSeats.brain(instance().soloOf(conv));

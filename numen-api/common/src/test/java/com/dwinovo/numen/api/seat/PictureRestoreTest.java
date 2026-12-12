@@ -158,4 +158,24 @@ class PictureRestoreTest {
         assertArrayEquals(kept.data(), host.pictures().get("kept").data(), "it was in the cache by the time she was seated");
         assertNull(host.pictures().get("lost"), "the server does not have it, so it is not in the cache");
     }
+
+    @Test
+    void thePicturesAttachedToTheOwnersWordsAreFetchedBeforeSheIsSeated() throws Exception {
+        SeatClient client = pipe.client();
+        UUID session = client.open(HER).get(5, TimeUnit.SECONDS).conversation().conversation();
+        Picture kept = new Picture("image/jpeg", new byte[] {9, 8, 7});
+        client.putPicture(HER, "owner-kept", kept).get(5, TimeUnit.SECONDS);
+        Rows.Writer writer = new Rows.Writer("t");
+        List<JsonObject> rows = new ArrayList<>();
+        rows.addAll(writer.write(new ConvoState.Msg.User("<query>look</query>", false, "player@ab12cd",
+                List.of(new PictureRef("owner-kept", "image/jpeg"), new PictureRef("owner-lost", "image/jpeg")))));
+        client.appendRows(HER, session, rows, List.of());
+
+        brains.sit(Set.of(HER));
+        until("she is seated", () -> brains.get(HER) != null && brains.get(HER).catalog() != Catalog.EMPTY);
+
+        LoopHost host = brains.get(HER);
+        assertArrayEquals(kept.data(), host.pictures().get("owner-kept").data());
+        assertNull(host.pictures().get("owner-lost"), "the server does not have it, so it is not in the cache");
+    }
 }

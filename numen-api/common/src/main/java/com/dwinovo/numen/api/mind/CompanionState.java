@@ -201,11 +201,15 @@ public record CompanionState(Phase phase, Hold hold, Cause holdReason, boolean b
         o.addProperty("type", p.type());
         o.addProperty("text", p.text());
         put(o, "speaker", p.speaker());
+        if (!p.pictures().isEmpty()) {
+            o.add("pictures", com.dwinovo.numen.api.agent.llm.PictureRefs.write(p.pictures()));
+        }
         return o;
     }
 
     static EventQueue.Preview preview(JsonObject o) {
-        return new EventQueue.Preview(o.get("seq").getAsLong(), string(o, "type"), string(o, "text"), string(o, "speaker"));
+        return new EventQueue.Preview(o.get("seq").getAsLong(), string(o, "type"), string(o, "text"),
+                string(o, "speaker"), com.dwinovo.numen.api.agent.llm.PictureRefs.read(o.get("pictures")));
     }
 
     private static JsonObject usage(Usage u) {

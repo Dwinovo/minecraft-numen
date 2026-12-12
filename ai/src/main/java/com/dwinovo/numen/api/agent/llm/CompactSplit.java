@@ -91,8 +91,13 @@ public final class CompactSplit {
                 yield sb.toString();
             }
         };
-        int pictures = msg instanceof ConvoState.Msg.Tool t && endpoint.model().images()
-                ? ToolOutcome.pictures(t.content()).size() * PICTURE_TOKENS : 0;
+        int pictures = endpoint.model().images()
+                ? switch (msg) {
+                    case ConvoState.Msg.Tool t -> ToolOutcome.pictures(t.content()).size() * PICTURE_TOKENS;
+                    case ConvoState.Msg.User u -> u.pictures().size() * PICTURE_TOKENS;
+                    default -> 0;
+                }
+                : 0;
         return estimateText(text) + pictures + 8;
     }
 

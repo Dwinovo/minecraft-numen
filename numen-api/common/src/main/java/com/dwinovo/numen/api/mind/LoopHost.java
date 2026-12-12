@@ -60,6 +60,7 @@ import com.dwinovo.numen.api.home.Home;
 import com.dwinovo.numen.api.library.EntryId;
 import com.dwinovo.numen.api.library.Library;
 import com.dwinovo.numen.api.library.LibraryKind;
+import com.dwinovo.numen.api.network.Wire;
 import com.dwinovo.numen.api.seat.Catalog;
 import com.dwinovo.numen.api.seat.ConversationOpened;
 import com.dwinovo.numen.api.seat.Opened;
@@ -72,11 +73,13 @@ import com.dwinovo.numen.api.store.JsonDoc;
 import com.dwinovo.numen.api.task.Schedule;
 import com.google.gson.JsonObject;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executor;
+import java.util.concurrent.TimeUnit;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.function.Function;
@@ -287,18 +290,7 @@ public final class LoopHost implements ClientContext {
 
             @Override
             public CompletableFuture<KeptPicture> keepPicture(Picture picture) {
-                return CompletableFuture.supplyAsync(() -> PictureGate.admit(picture), PICTURE_THREADS).thenCompose(admission -> {
-                    if (admission instanceof PictureGate.Admission.Refused refused) {
-                        return CompletableFuture.failedFuture(new IllegalArgumentException(refused.why()));
-                    }
-                    PictureGate.Admission.Admitted admitted = (PictureGate.Admission.Admitted) admission;
-                    Picture kept = admitted.picture();
-                    String id = UUID.randomUUID().toString();
-                    return parts.seat().putPicture(companion, id, kept).thenApply(stored -> {
-                        pictures.put(id, kept);
-                        return new KeptPicture(new PictureRef(id, kept.mediaType()), admitted.note());
-                    });
-                });
+                return LoopHost.this.keepPicture(picture);
             }
 
             @Override
@@ -399,14 +391,14 @@ public final class LoopHost implements ClientContext {
     // ---- 座位 ----
 
     /**
-     * 把要重放的上下文里工具结果引用的图从服务端取回来,放进手边的图;取齐了(或各自失败了)才完成,{@link #attach} 在它之后调。
+     * 把要重放的上下文里工具结果与主人消息引用的图从服务端取回来,放进手边的图;取齐了(或各自失败了)才完成,{@link #attach} 在它之后调。
      * 服务端说没有或取失败的那一张记一行警告、不放进来,发给模型时那里是一句占位的字。
      */
     public CompletableFuture<Void> restorePictures(Opened opened) {
         ConversationOpened record = opened.conversation();
         List<CompletableFuture<Void>> fetches = Rows.replay(record.opening().rows(), record.opening().last()).context().stream()
-                .filter(ConvoState.Msg.Tool.class::isInstance)
-                .flatMap(msg -> ToolOutcome.pictures(((ConvoState.Msg.Tool) msg).content()).stream())
+                .flatMap(msg -> picturesOf(msg).stream())
+                .distinct()
                 .map(ref -> parts.seat().picture(companion, ref.id()).handle((picture, failed) -> {
                     if (failed != null || picture == null) {
                         Constants.LOG.warn("[numen-mind#{}] picture {} of the conversation is not available: {}", companion,
@@ -418,6 +410,15 @@ public final class LoopHost implements ClientContext {
                 }))
                 .toList();
         return CompletableFuture.allOf(fetches.toArray(CompletableFuture[]::new));
+    }
+
+    /** 这条消息引用的图:工具结果信封里的,或主人这句话附的。 */
+    private static List<PictureRef> picturesOf(ConvoState.Msg msg) {
+        return switch (msg) {
+            case ConvoState.Msg.Tool t -> ToolOutcome.pictures(t.content());
+            case ConvoState.Msg.User u -> u.pictures();
+            default -> List.of();
+        };
     }
 
     /**
@@ -709,7 +710,72 @@ public final class LoopHost implements ClientContext {
         return tokens.latest();
     }
 
+    /** 她此刻绑的模型收不收图;没绑、目录里查不到都按不收(control 0036 决定 6)。 */
+    public boolean modelSeesImages() {
+        return parts.mind().endpoint(bound(Slot.PROVIDER)).model().images();
+    }
+
     // ---- 输入 ----
+
+    /**
+     * 图留下的唯一入口:过收图的门 → 编号 → 上传进她此刻的会话 → 放进手边的图。工具结果与主人发的图都走这里。
+     */
+    private CompletableFuture<KeptPicture> keepPicture(Picture picture) {
+        return CompletableFuture.supplyAsync(() -> PictureGate.admit(picture), PICTURE_THREADS).thenCompose(admission -> {
+            if (admission instanceof PictureGate.Admission.Refused refused) {
+                return CompletableFuture.failedFuture(new IllegalArgumentException(refused.why()));
+            }
+            PictureGate.Admission.Admitted admitted = (PictureGate.Admission.Admitted) admission;
+            Picture kept = admitted.picture();
+            String id = UUID.randomUUID().toString();
+            return parts.seat().putPicture(companion, id, kept).thenApply(stored -> {
+                pictures.put(id, kept);
+                return new KeptPicture(new PictureRef(id, kept.mediaType()), admitted.note());
+            });
+        });
+    }
+
+    /**
+     * 主人的话带图:每张先过门、存进她此刻的会话,一张一张来(上行预算按 {@link Wire#uploadSpacingMillis} 隔开),
+     * 都存好了才把这句话排进队列。文字可以为空(只发图);返回图的编号,顺序与给的一致。
+     */
+    public CompletableFuture<List<String>> submitPrompt(String text, List<Picture> pictures) {
+        String words = text == null ? "" : text;
+        if (words.isBlank() && pictures.isEmpty()) {
+            return CompletableFuture.failedFuture(new IllegalArgumentException("the message has neither words nor pictures"));
+        }
+        if (pictures.isEmpty()) {
+            submitPrompt(words);
+            return CompletableFuture.completedFuture(List.of());
+        }
+        List<PictureRef> refs = new ArrayList<>(pictures.size());
+        CompletableFuture<Void> chain = CompletableFuture.completedFuture(null);
+        for (int i = 0; i < pictures.size(); i++) {
+            Picture picture = pictures.get(i);
+            boolean last = i == pictures.size() - 1;
+            chain = chain
+                    .thenCompose(ignored -> keepPicture(picture))
+                    .thenCompose(kept -> {
+                        refs.add(kept.ref());
+                        return last ? CompletableFuture.completedFuture(null)
+                                : CompletableFuture.runAsync(() -> { }, CompletableFuture.delayedExecutor(
+                                        Wire.uploadSpacingMillis(picture.data().length), TimeUnit.MILLISECONDS));
+                    });
+        }
+        return chain.thenCompose(ignored -> {
+            CompletableFuture<List<String>> queued = new CompletableFuture<>();
+            parts.main().execute(() -> {
+                try {
+                    deliver(EventQueue.said(words, clock.dayTime, owner(), null, System.currentTimeMillis(),
+                            List.copyOf(refs)));
+                    queued.complete(refs.stream().map(PictureRef::id).toList());
+                } catch (RuntimeException failed) {
+                    queued.completeExceptionally(failed);
+                }
+            });
+            return queued;
+        });
+    }
 
     /**
      * 主人说话。死着、座位上没人也照收:话安安静静躺在收件箱里,她回来时随其余攒着的一起处理。

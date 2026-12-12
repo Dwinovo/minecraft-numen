@@ -1,5 +1,10 @@
 package com.dwinovo.numen.api.client.screen.chat;
 
+import com.dwinovo.numen.api.Constants;
+import com.dwinovo.numen.api.agent.llm.PictureGate;
+import com.dwinovo.numen.api.agent.provider.Picture;
+import com.dwinovo.numen.api.client.picture.MacPasteboard;
+import com.dwinovo.numen.api.client.picture.PictureTextures;
 import com.dwinovo.numen.api.client.ui.NumenStyle;
 import com.dwinovo.numen.api.client.command.Completion;
 import com.dwinovo.numen.api.client.consent.ConsentCards;
@@ -17,13 +22,27 @@ import com.dwinovo.numen.api.client.ui.mc.McDrawSurface;
 import com.dwinovo.numen.api.client.ui.widget.TextField;
 import com.dwinovo.numen.api.client.ui.widget.UiRoot;
 import com.dwinovo.numen.api.client.screen.Nb;
+import com.dwinovo.numen.api.data.ModLanguageData.Keys;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.resources.language.I18n;
 import net.minecraft.network.chat.Component;
+import org.lwjgl.system.MemoryStack;
 
+import javax.imageio.ImageIO;
+import java.awt.Graphics2D;
+import java.awt.datatransfer.DataFlavor;
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
 
 /**
  * 聊天输入行——NumenUI 版的瓤,照原型:一条单行的圆角输入框,左边输入框,右边一格图标。
@@ -92,6 +111,23 @@ public final class ChatInputBar {
         /** 这个会话里主人上一句说的话(输入框空着时按 ↑ 取回来改);没有是 null。 */
         default String lastSent() { return null; }
 
+        /** 左边那一格附件按钮此刻是什么。 */
+        enum Attach { HIDDEN, DISABLED, ENABLED }
+
+        /** 这一条输入行能不能附图;快捷输入、房间聊天默认没有。 */
+        default Attach attach() { return Attach.HIDDEN; }
+
+        /**
+         * 带图说出去:图先一张张存好,再排进她的队列。文字可以为空(只发图)。
+         * 返回图的编号;失败时 future 以异常完成,输入行把字与图都留着。
+         */
+        default CompletableFuture<List<String>> onSendWithPictures(String text, List<Picture> pictures) {
+            return CompletableFuture.failedFuture(new UnsupportedOperationException("this composer does not send pictures"));
+        }
+
+        /** 附图失败(选的文件读不成、上传失败):说一句给主人。 */
+        default void onAttachRejected(String reason) {}
+
     }
 
     /** 输入框里 {@code /命令} 那一截的颜色。定死不跟主题走——它标的是"这是命令不是话"
@@ -106,6 +142,17 @@ public final class ChatInputBar {
     private TextField field;
     private String draft = "";
     private boolean recording;
+    /** 缩略图边长、间距与四周留白。 */
+    private static final int THUMB = 44, THUMB_GAP = 4, STRIP_PAD = 4, REMOVE = 12;
+    /** 一个文件读进内存之前的上限:再大就不是聊天里发的图,过门之前先拦下。 */
+    private static final long MAX_FILE_BYTES = 32L << 20;
+    /** 已经过门、等着跟这句话一起发出去的图。 */
+    private final List<DraftPicture> attached = new ArrayList<>();
+    private record DraftPicture(String key, Picture picture) {}
+    /** 带图的那次发送还在上传:发送键不再接第二次。 */
+    private boolean sending;
+    /** 剪贴板够不着只警告一次,不在每次粘贴时刷日志。 */
+    private boolean clipboardWarned;
     /**
      * 引用回复:在回谁的哪一句;null = 没在回。输入行上面长出一条引用栏(Telegram 的回复栏),
      * 发出去时拼进正文(见 {@link com.dwinovo.numen.api.agent.conversation.Quote})。
@@ -177,7 +224,7 @@ public final class ChatInputBar {
      * 宿主按它排上面的东西。
      */
     public int height() {
-        return fieldH + Math.round(barShown());
+        return fieldH + stripH() + Math.round(barShown());
     }
 
     /** 这条输入行对着的那位挂着的征询;没有是 null。 */
@@ -212,6 +259,210 @@ public final class ChatInputBar {
     private void cancelQuote() {
         quoteWho = null;
         quoteText = null;
+    }
+
+    // ---- 附件 ----
+
+    /** 等着一起发出去的图;重建输入行时宿主取走暂存。 */
+    public List<Picture> attachments() {
+        return attached.stream().map(DraftPicture::picture).toList();
+    }
+
+    public void restoreAttachments(List<Picture> pictures) {
+        attached.clear();
+        for (Picture picture : pictures) {
+            attached.add(new DraftPicture(UUID.randomUUID().toString(), picture));
+        }
+    }
+
+    private Host.Attach attachState() {
+        return look.leftActW() == 0 ? Host.Attach.HIDDEN : host.attach();
+    }
+
+    private boolean attachEnabled() {
+        return attachState() == Host.Attach.ENABLED && !sending;
+    }
+
+    private int stripColumns() {
+        int usable = fieldW - STRIP_PAD * 2 + THUMB_GAP;
+        return Math.max(1, usable / (THUMB + THUMB_GAP));
+    }
+
+    private int stripRows() {
+        int columns = stripColumns();
+        return attached.isEmpty() ? 0 : (attached.size() + columns - 1) / columns;
+    }
+
+    /** 输入框上方附件条占多高;没有附件是 0。 */
+    private int stripH() {
+        int rows = stripRows();
+        return rows == 0 ? 0 : rows * (THUMB + THUMB_GAP) + STRIP_PAD;
+    }
+
+    private boolean overAttach(double mx, double my) {
+        if (attachState() == Host.Attach.HIDDEN) return false;
+        int ax = look.leftActX(fieldX);
+        return mx >= ax && mx < ax + look.leftActW() && my >= fieldY && my < fieldY + fieldH;
+    }
+
+    private int attachedAt(double mx, double my) {
+        int columns = stripColumns();
+        int top = fieldY - stripH();
+        for (int i = 0; i < attached.size(); i++) {
+            int x = fieldX + STRIP_PAD + (i % columns) * (THUMB + THUMB_GAP);
+            int y = top + STRIP_PAD + (i / columns) * (THUMB + THUMB_GAP);
+            if (mx >= x + THUMB - REMOVE && mx < x + THUMB && my >= y && my < y + REMOVE) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    /** 开系统的多选文件框(后台线程),选好的文件一张张过门。 */
+    private void pickFiles() {
+        new Thread(() -> {
+            String chosen;
+            try (MemoryStack stack = MemoryStack.stackPush()) {
+                var filters = stack.mallocPointer(4);
+                filters.put(stack.UTF8("*.png")).put(stack.UTF8("*.jpg")).put(stack.UTF8("*.jpeg"))
+                        .put(stack.UTF8("*.gif")).flip();
+                chosen = org.lwjgl.util.tinyfd.TinyFileDialogs.tinyfd_openFileDialog(
+                        I18n.get(Keys.CHAT_ATTACH_PICKER), "", filters, "Images", true);
+            } catch (Throwable unavailable) {
+                Constants.LOG.warn("[numen-chat] native file dialog unavailable", unavailable);
+                return;
+            }
+            if (chosen == null || chosen.isBlank()) return;
+            for (String path : chosen.split("\\|")) {
+                if (path.isBlank()) continue;
+                try {
+                    Path file = Path.of(path);
+                    if (Files.size(file) > MAX_FILE_BYTES) {
+                        reject(I18n.get(Keys.CHAT_ATTACH_TOO_BIG));
+                        continue;
+                    }
+                    admit(Files.readAllBytes(file), mediaOf(path));
+                } catch (Exception unreadable) {
+                    reject(unreadable.getMessage() == null ? path : unreadable.getMessage());
+                }
+            }
+        }, "numen-picture-picker").start();
+    }
+
+    /** 按扩展名说媒体类型;不认识的按 PNG 交给门,门读不出来会拒。 */
+    private static String mediaOf(String path) {
+        String lower = path.toLowerCase(java.util.Locale.ROOT);
+        if (lower.endsWith(".jpg") || lower.endsWith(".jpeg")) return "image/jpeg";
+        if (lower.endsWith(".gif")) return "image/gif";
+        return "image/png";
+    }
+
+    /**
+     * 粘贴:剪贴板里有图就附加,这次按键就此消费;没有图返回 false,让原来的文字粘贴照旧。
+     * macOS 走 NSPasteboard(见 {@link MacPasteboard});别的平台走 AWT,取图必须在主/渲染线程上做,
+     * 拿到像素之后再在后台编码、过门。
+     */
+    private boolean pasteImage() {
+        return MacPasteboard.supported() ? pasteImageFromPasteboard() : pasteImageFromAwt();
+    }
+
+    /** macOS:剪贴板上的 PNG 直接用;TIFF 在后台转成 PNG,再跟别的图一样过门。 */
+    private boolean pasteImageFromPasteboard() {
+        Picture picture;
+        try {
+            picture = MacPasteboard.image();
+        } catch (Throwable unavailable) {
+            warnClipboard(unavailable);
+            return false;
+        }
+        if (picture == null) return false;
+        CompletableFuture.runAsync(() -> {
+            try {
+                byte[] bytes = picture.data();
+                if (!"image/png".equals(picture.mediaType())) {
+                    BufferedImage decoded = ImageIO.read(new ByteArrayInputStream(bytes));
+                    if (decoded == null) {
+                        reject("the clipboard image could not be read");
+                        return;
+                    }
+                    ByteArrayOutputStream png = new ByteArrayOutputStream();
+                    ImageIO.write(decoded, "png", png);
+                    bytes = png.toByteArray();
+                }
+                admit(bytes, "image/png");
+            } catch (Exception unreadable) {
+                reject(unreadable.getMessage() == null ? "the clipboard image could not be read" : unreadable.getMessage());
+            }
+        });
+        return true;
+    }
+
+    /**
+     * Windows/Linux:原版把 {@code java.awt.headless} 定成 true,AWT 的剪贴板只在非 headless 下可用;
+     * 这两个平台的 AWT 不与 GLFW 抢主线程,可以拉起来。
+     */
+    private boolean pasteImageFromAwt() {
+        System.setProperty("java.awt.headless", "false");
+        java.awt.datatransfer.Clipboard clipboard;
+        try {
+            clipboard = java.awt.Toolkit.getDefaultToolkit().getSystemClipboard();
+            if (!clipboard.isDataFlavorAvailable(DataFlavor.imageFlavor)) return false;
+        } catch (Throwable unavailable) {
+            warnClipboard(unavailable);
+            return false;
+        }
+        BufferedImage buffered;
+        try {
+            java.awt.Image image = (java.awt.Image) clipboard.getData(DataFlavor.imageFlavor);
+            int width = image.getWidth(null), height = image.getHeight(null);
+            if (width <= 0 || height <= 0) return false;
+            buffered = new BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB);
+            Graphics2D g = buffered.createGraphics();
+            try {
+                g.drawImage(image, 0, 0, null);
+            } finally {
+                g.dispose();
+            }
+        } catch (Exception unreadable) {
+            reject(unreadable.getMessage() == null ? "the clipboard image could not be read" : unreadable.getMessage());
+            return true;
+        }
+        CompletableFuture.runAsync(() -> {
+            try {
+                ByteArrayOutputStream png = new ByteArrayOutputStream();
+                ImageIO.write(buffered, "png", png);
+                admit(png.toByteArray(), "image/png");
+            } catch (Exception unreadable) {
+                reject(unreadable.getMessage() == null ? "the clipboard image could not be read" : unreadable.getMessage());
+            }
+        });
+        return true;
+    }
+
+    private void warnClipboard(Throwable unavailable) {
+        if (clipboardWarned) return;
+        clipboardWarned = true;
+        Constants.LOG.warn("[numen-chat] the system clipboard is not reachable; pasting an image is unavailable",
+                unavailable);
+    }
+
+    /** 一张图过收图的门,过了就放进附件条;过不了说一句。 */
+    private void admit(byte[] bytes, String media) {
+        CompletableFuture.supplyAsync(() -> PictureGate.admit(new Picture(media, bytes)))
+                .thenAccept(admission -> Minecraft.getInstance().execute(() -> {
+                    if (admission instanceof PictureGate.Admission.Refused refused) {
+                        reject(refused.why());
+                    } else if (admission instanceof PictureGate.Admission.Admitted admitted) {
+                        attached.add(new DraftPicture(UUID.randomUUID().toString(), admitted.picture()));
+                    }
+                })).exceptionally(failed -> {
+                    reject(failed.getMessage());
+                    return null;
+                });
+    }
+
+    private void reject(String reason) {
+        Minecraft.getInstance().execute(() -> host.onAttachRejected(reason == null ? "" : reason));
     }
 
     /** 录音中:右边那一格是停止录音。 */
@@ -313,17 +564,20 @@ public final class ChatInputBar {
         refreshEnablement();
         long now = System.currentTimeMillis();
         IDrawSurface s = new McDrawSurface(g, Minecraft.getInstance().font);
+        renderAttachments(g, mouseX, mouseY, c);
         renderBar(g, mouseX, mouseY, c, now);
         frame.begin(s, PanelPalette.of(com.dwinovo.numen.api.client.screen.UiTheme.current().isDark(), PanelPalette.DEFAULT_ACCENT),
                 mouseX, mouseY, now);
         Composer.Act act = currentAct();
         composer.render(frame, new Composer.Model(field.isFocused(), act, enabledActs(), tipOf(act), note), fieldX, fieldY, fieldW, fieldH,
                 () -> ui.render(s, c, mouseX, mouseY, nowMs), () -> run(act));
+        renderAttachButton(g, mouseX, mouseY, c);
         // 面板与弹层都最后画:它俩要压在对话流上面。同时只会有一个。
         if (panel != null) {
             panel.render(s, c, mouseX, mouseY, nowMs);
         } else {
-            menu.render(frame, menuRows(), selected, popupOpen(), fieldX, fieldY - 2 - Math.round(barShown()), fieldW);
+            menu.render(frame, menuRows(), selected, popupOpen(), fieldX,
+                    fieldY - 2 - stripH() - Math.round(barShown()), fieldW);
         }
     }
 
@@ -336,10 +590,26 @@ public final class ChatInputBar {
 
     /** 悬停的那一格的提示文案(宿主自行绘制 tooltip:定位与样式是宿主的事)。 */
     public String tooltipAt(double mx, double my) {
+        if (overAttach(mx, my)) {
+            return switch (attachState()) {
+                case ENABLED -> I18n.get(Keys.CHAT_ATTACH_TIP);
+                case DISABLED -> I18n.get(Keys.CHAT_ATTACH_NO_VISION);
+                case HIDDEN -> null;
+            };
+        }
         return frame.tipAt(mx, my);
     }
 
     public boolean mouseClicked(double mx, double my, int button) {
+        if (overAttach(mx, my)) {
+            if (attachEnabled()) pickFiles();
+            return true;
+        }
+        int removing = attachedAt(mx, my);
+        if (button == 0 && removing >= 0) {
+            attached.remove(removing);
+            return true;
+        }
         if (barOpen() && overBarClose(mx, my)) {
             closeBar();
             return true;
@@ -356,6 +626,11 @@ public final class ChatInputBar {
                 return true;
             }
             panel.keyPressed(keyCode, modifiers);
+            return true;
+        }
+        // 剪贴板里有图:这次粘贴是附图,不是贴字。查格式在输入线程上,读图在后台。
+        if (keyCode == KeyCodes.KEY_V && (KeyCodes.ctrl(modifiers) || KeyCodes.superKey(modifiers))
+                && attachEnabled() && pasteImage()) {
             return true;
         }
         // 弹层在场时先归它:↑↓ 选、Tab 补/循环、Esc 收、回车先补再谈发送。
@@ -489,9 +764,9 @@ public final class ChatInputBar {
     // ---- 内部 ----
 
     private void send() {
-        if (field == null || panel != null) return;
+        if (field == null || panel != null || sending) return;
         String text = field.value() == null ? "" : field.value().trim();
-        if (text.isEmpty()) return;
+        if (text.isEmpty() && attached.isEmpty()) return;
         // 斜杠命令是主人对客户端说的话:在本地跑完就结束,不往下走。所以它不过宿主的
         // 发言闸门——查技能、看清单这些事没有理由要求先配好 API key。
         if (commandMode(text)) {
@@ -517,11 +792,80 @@ public final class ChatInputBar {
         if (quoteWho != null) {
             text = com.dwinovo.numen.api.agent.conversation.Quote.compose(quoteWho, quoteText, text);
         }
+        if (!attached.isEmpty()) {
+            sendWithPictures(text);
+            return;
+        }
         // 送出去了:输入行清空、引用收起;没送出去的原样留着,宿主自己说明原因
         if (host.onSend(text)) {
             setText("");
             if (quoteWho != null) cancelQuote();
         }
+    }
+
+    /** 带图的那一次发送:图一张张存好才清草稿;失败把字与图都留着。 */
+    private void sendWithPictures(String text) {
+        sending = true;
+        List<Picture> pictures = attachments();
+        host.onSendWithPictures(text, pictures).whenComplete((ids, failed) -> Minecraft.getInstance().execute(() -> {
+            sending = false;
+            if (failed == null) {
+                setText("");
+                attached.clear();
+                if (quoteWho != null) cancelQuote();
+            } else {
+                host.onAttachRejected(causeOf(failed));
+            }
+        }));
+    }
+
+    private static String causeOf(Throwable failed) {
+        Throwable cause = failed instanceof CompletionException && failed.getCause() != null ? failed.getCause() : failed;
+        return cause.getMessage() == null ? cause.toString() : cause.getMessage();
+    }
+
+    /** 输入框上方的附件条:一排缩略图、右上角 ×,按宽度换行。 */
+    private void renderAttachments(GuiGraphics g, int mouseX, int mouseY, NumenTheme.Colors c) {
+        int h = stripH();
+        if (h <= 0) return;
+        int right = actX + look.actW();
+        int top = fieldY - h;
+        g.fill(fieldX, top, right, fieldY, c.inputBg());
+        com.dwinovo.numen.api.client.ui.mc.Scissors.enable(g, fieldX, top, right, fieldY);
+        int columns = stripColumns();
+        var font = Minecraft.getInstance().font;
+        for (int i = 0; i < attached.size(); i++) {
+            int x = fieldX + STRIP_PAD + (i % columns) * (THUMB + THUMB_GAP);
+            int y = top + STRIP_PAD + (i / columns) * (THUMB + THUMB_GAP);
+            DraftPicture draft = attached.get(i);
+            var texture = PictureTextures.thumbnail(draft.key(), draft.picture());
+            if (texture != null) {
+                g.blit(texture.texture(), x, y, 0, 0, THUMB, THUMB, THUMB, THUMB);
+            } else {
+                g.fill(x, y, x + THUMB, y + THUMB, c.inputBg());
+                g.fill(x, y, x + THUMB, y + 1, c.inputBorder());
+                g.fill(x, y + THUMB - 1, x + THUMB, y + THUMB, c.inputBorder());
+                g.fill(x, y, x + 1, y + THUMB, c.inputBorder());
+                g.fill(x + THUMB - 1, y, x + THUMB, y + THUMB, c.inputBorder());
+            }
+            boolean hot = mouseX >= x + THUMB - REMOVE && mouseX < x + THUMB && mouseY >= y && mouseY < y + REMOVE;
+            g.fill(x + THUMB - REMOVE, y, x + THUMB, y + REMOVE, 0x90000000);
+            Nb.text(g, font, "×", x + THUMB - 8, y + 2, hot ? c.textPrimary() : c.textSecondary());
+        }
+        g.disableScissor();
+    }
+
+    /** 输入行左边那一格:能看图时一枚附件图标,灰着时说明原因。 */
+    private void renderAttachButton(GuiGraphics g, int mouseX, int mouseY, NumenTheme.Colors c) {
+        Host.Attach state = attachState();
+        if (state == Host.Attach.HIDDEN) return;
+        int x = look.leftActX(fieldX);
+        int w = look.leftActW();
+        boolean hover = mouseX >= x && mouseX < x + w && mouseY >= fieldY && mouseY < fieldY + fieldH;
+        int color = state == Host.Attach.ENABLED ? (hover ? c.accent() : c.textSecondary()) : c.textMuted();
+        int size = com.dwinovo.numen.api.client.ui.mc.Sprites.SIZE;
+        com.dwinovo.numen.api.client.ui.mc.Sprites.draw(g, com.dwinovo.numen.api.client.ui.mc.Sprites.IMAGE,
+                x + (w - size) / 2, fieldY + (fieldH - size) / 2, size, color);
     }
 
     /**
@@ -535,9 +879,10 @@ public final class ChatInputBar {
         if (barShown < 0.5f) return;
         var font = Minecraft.getInstance().font;
         int right = actX + look.actW();
-        int y0 = fieldY - BAR_H;
-        com.dwinovo.numen.api.client.ui.mc.Scissors.enable(g, fieldX, fieldY - Math.round(barShown()), right, fieldY);
-        g.fill(fieldX, y0, right, fieldY, c.inputBg());
+        int strip = stripH();
+        int y0 = fieldY - strip - BAR_H;
+        com.dwinovo.numen.api.client.ui.mc.Scissors.enable(g, fieldX, fieldY - strip - Math.round(barShown()), right, fieldY);
+        g.fill(fieldX, y0, right, fieldY - strip, c.inputBg());
         int size = com.dwinovo.numen.api.client.ui.mc.Sprites.SIZE;
         com.dwinovo.numen.api.client.ui.mc.Sprites.draw(g, shownIcon, fieldX + 5, y0 + (BAR_H - size) / 2, size, c.accent());
         int lx = fieldX + 24;
@@ -553,7 +898,8 @@ public final class ChatInputBar {
     }
 
     private boolean overBarClose(double mx, double my) {
-        return mx >= actX && mx < actX + look.actW() && my >= fieldY - BAR_H && my < fieldY;
+        int bottom = fieldY - stripH();
+        return mx >= actX && mx < actX + look.actW() && my >= bottom - BAR_H && my < bottom;
     }
 
     /**
@@ -563,7 +909,7 @@ public final class ChatInputBar {
     private Composer.Act currentAct() {
         boolean paged = panel != null;
         if (wanted.contains(Key.MIC) && recording) return Composer.Act.RECORDING;
-        if (!paged && !field.value().isBlank()) return Composer.Act.SEND;
+        if (!paged && (!field.value().isBlank() || !attached.isEmpty())) return Composer.Act.SEND;
         if (wanted.contains(Key.STOP) && host.canAbort()) return Composer.Act.STOP;
         if (!paged && wanted.contains(Key.MIC)) return Composer.Act.MIC;
         return Composer.Act.SEND;
@@ -571,7 +917,7 @@ public final class ChatInputBar {
 
     private boolean actEnabled(Composer.Act a) {
         return switch (a) {
-            case SEND -> panel == null && !field.value().isBlank();
+            case SEND -> panel == null && !sending && (!field.value().isBlank() || !attached.isEmpty());
             case MIC -> panel == null;
             case RECORDING -> true;
             case STOP -> host.canAbort();

@@ -1,5 +1,6 @@
 package com.dwinovo.numen.api.agent.inbox;
 
+import com.dwinovo.numen.api.agent.llm.PictureRef;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
@@ -33,9 +34,27 @@ class EventQueueTest {
         return q;
     }
 
-    // ---- 三条排空理由 ----
+    @Test
+    void aQueuedMessageCarriesItsPictureReferencesThroughJson() {
+        EventQueue.Entry entry = EventQueue.said("看", T0, "player@ab12cd", null, T0,
+                List.of(new PictureRef("p1", "image/png")));
+
+        EventQueue.Entry back = EventQueue.Entry.fromJson(entry.toJson());
+
+        assertEquals(List.of(new PictureRef("p1", "image/png")), back.pictures());
+        assertEquals(entry.text(), back.text());
+    }
 
     @Test
+    void theChatPreviewOfAQueuedMessageCarriesItsPictures() {
+        EventQueue q = fresh();
+        q.accept(EventQueue.said("看", T0, "player@ab12cd", null, T0,
+                List.of(new PictureRef("p1", "image/png"))));
+
+        assertEquals(List.of(new PictureRef("p1", "image/png")), q.chatPreview().getFirst().pictures());
+    }
+
+    // ---- 三条排空理由 ----    @Test
     void urgentDrainsAtAnyLevel() {
         EventQueue q = fresh();
         Queues.push(q, EventTypes.TASK_FINISHED, "<event>任务失败了</event>", T0, true);
