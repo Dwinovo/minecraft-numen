@@ -56,7 +56,7 @@ class McpConnectionsTest {
     }
 
     private static McpServerSpec http(String name, String url, boolean enabled) {
-        return new McpServerSpec(name, "http", url, Map.of(), "", List.of(), Map.of(), "", "", enabled, 1, 1);
+        return new McpServerSpec(name, url, Map.of(), "", "", enabled, 1, 1);
     }
 
     @Test
@@ -115,16 +115,12 @@ class McpConnectionsTest {
 
     @Test
     void anEntryFileReadsAndWritesBackTheSameServerWithoutItsNameInTheFile() {
-        McpServerSpec stdio = new McpServerSpec("files", "stdio", "", Map.of(), "npx", List.of("-y", "x"),
-                Map.of("K", "v"), "", "", true, 20, 120);
-        McpServerSpec remote = new McpServerSpec("docs", "http", "http://x/mcp", Map.of("H", "v"), "", List.of(),
-                Map.of(), "docs-service", "my-client", false, 5, 6);
+        McpServerSpec spec = new McpServerSpec("docs", "http://x/mcp", Map.of("H", "v"), "docs-service", "my-client",
+                false, 5, 6);
 
-        for (McpServerSpec spec : List.of(stdio, remote)) {
-            String text = spec.write();
-            JsonObject json = JsonParser.parseString(text).getAsJsonObject();
-            assertTrue(!json.has("name"), "名字是文件名");
-            assertEquals(spec, McpServerSpec.read(spec.name(), text));
-        }
+        String text = spec.write();
+        JsonObject json = JsonParser.parseString(text).getAsJsonObject();
+        assertTrue(!json.has("name"), "名字是文件名");
+        assertEquals(spec, McpServerSpec.read(spec.name(), text));
     }
 }

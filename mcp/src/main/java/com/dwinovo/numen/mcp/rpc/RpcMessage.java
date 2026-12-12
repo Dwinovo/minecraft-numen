@@ -52,35 +52,37 @@ public sealed interface RpcMessage {
     default JsonObject toJson() {
         JsonObject o = new JsonObject();
         o.addProperty("jsonrpc", VERSION);
-        // Java 17 没有 switch 的类型模式:按密封的三种逐个判断,剩下的只能是答复
-        if (this instanceof Request r) {
-            o.add("id", r.id());
-            o.addProperty("method", r.method());
-            o.add("params", r.params());
-        } else if (this instanceof Notification n) {
-            o.addProperty("method", n.method());
-            if (!n.params().isEmpty()) {
-                o.add("params", n.params());
+        switch (this) {
+            case Request r -> {
+                o.add("id", r.id());
+                o.addProperty("method", r.method());
+                o.add("params", r.params());
             }
-        } else {
-            Response r = (Response) this;
-            o.add("id", r.id() == null ? JsonNull.INSTANCE : r.id());
-            if (r.error() != null) {
-                JsonObject e = new JsonObject();
-                e.addProperty("code", r.error().code());
-                e.addProperty("message", r.error().message());
-                if (r.error().data() != null) {
-                    e.add("data", r.error().data());
+            case Notification n -> {
+                o.addProperty("method", n.method());
+                if (!n.params().isEmpty()) {
+                    o.add("params", n.params());
                 }
-                o.add("error", e);
-            } else {
-                o.add("result", r.result() == null ? new JsonObject() : r.result());
+            }
+            case Response r -> {
+                o.add("id", r.id() == null ? JsonNull.INSTANCE : r.id());
+                if (r.error() != null) {
+                    JsonObject e = new JsonObject();
+                    e.addProperty("code", r.error().code());
+                    e.addProperty("message", r.error().message());
+                    if (r.error().data() != null) {
+                        e.add("data", r.error().data());
+                    }
+                    o.add("error", e);
+                } else {
+                    o.add("result", r.result() == null ? new JsonObject() : r.result());
+                }
             }
         }
         return o;
     }
 
-    /** 写成一行 JSON 文本(不含换行,stdio 与 SSE 的 data 都要求如此)。 */
+    /** 写成一行 JSON 文本(不含换行:SSE 里一条消息写成一行 data)。 */
     default String encode() {
         return toJson().toString();
     }

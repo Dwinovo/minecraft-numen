@@ -165,7 +165,9 @@ final class ServerMethods {
     }
 
     private static JsonObject encode(McpHost.Result r) {
-        List<Content> content = r.texts().stream().<Content>map(Content.Text::new).toList();
+        List<Content> content = new java.util.ArrayList<>();
+        r.texts().forEach(text -> content.add(new Content.Text(text)));
+        content.addAll(r.images());
         return McpCodec.callToolResult(new CallToolResult(content, null, r.error()));
     }
 

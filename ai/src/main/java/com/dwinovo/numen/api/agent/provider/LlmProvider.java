@@ -26,21 +26,22 @@ public interface LlmProvider {
 
     /** The protocol implementation for a set of compat items. */
     static LlmProvider of(Compat compat) {
-        if (compat instanceof ChatCompat c) {
-            return new OpenAIProvider(c);
-        } else if (compat instanceof ResponsesCompat c) {
-            return new OpenAIResponsesProvider(c);
-        } else {
-            AnthropicCompat c = (AnthropicCompat) compat;
-            return new AnthropicProvider(c);
-        }
+        return switch (compat) {
+            case ChatCompat c -> new OpenAIProvider(c);
+            case ResponsesCompat c -> new OpenAIResponsesProvider(c);
+            case AnthropicCompat c -> new AnthropicProvider(c);
+        };
     }
 
     /** Build the user-role wire message for {@code content}. */
     JsonObject buildUserMessage(String content);
 
-    /** Build the tool-role wire message echoing {@code toolCallId}'s result. */
-    JsonObject buildToolResultMessage(String toolCallId, String content);
+    /**
+     * Build the wire messages for one run of consecutive tool results (the results to one assistant reply's
+     * calls). Where a picture goes is the protocol's rule: inside the result (Anthropic, Responses), or in a user
+     * message after the run (Chat Completions, whose tool messages carry text only).
+     */
+    List<JsonObject> buildToolResultMessages(List<ToolResult> results);
 
     /**
      * Convert a stored {@link AssistantTurn} back into the wire-format

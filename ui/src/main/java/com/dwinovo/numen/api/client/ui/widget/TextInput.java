@@ -26,6 +26,14 @@ public interface TextInput {
     /** 光标在第几个字符前。画光标竖线与算视窗要用。 */
     int cursor();
 
+    /**
+     * 选区的另一头:选中的是它与 {@link #cursor} 之间的那一段(哪头在前都可能);等于光标 = 什么都没选中。
+     * 选区由宿主的真控件管(全选、Shift 加方向键、双击、拖选),{@link TextField} 只照它画那一层底。
+     */
+    default int selectionAnchor() {
+        return cursor();
+    }
+
     /** 把光标放到 {@code pos}(夹在文本范围内),不选中任何东西。 */
     void setCursor(int pos);
 

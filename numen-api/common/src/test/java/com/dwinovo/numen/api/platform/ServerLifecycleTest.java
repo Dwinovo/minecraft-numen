@@ -6,6 +6,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -79,5 +80,25 @@ class ServerLifecycleTest {
         ServerLifecycle.fireStarted(null);
 
         assertTrue(ran.indexOf("start") < ran.indexOf("after"), "afterStarted 跑在了 onStarted 前面: " + ran);
+    }
+
+    @Test
+    void afterStoppedRunsAfterEveryOnStoppedWhateverTheRegistrationOrder() {
+        List<String> ran = new ArrayList<>();
+        ServerLifecycle.afterStopped(() -> ran.add("last"));
+        ServerLifecycle.onStopped(() -> ran.add("drop"));
+
+        ServerLifecycle.fireStopped();
+
+        assertTrue(ran.indexOf("drop") < ran.indexOf("last"), "afterStopped 跑在了 onStopped 前面: " + ran);
+    }
+
+    @Test
+    void aFailingStartingStepFailsTheStartInsteadOfBeingSwallowed() {
+        ServerLifecycle.onStarting(server -> {
+            throw new IllegalStateException("开库失败");
+        });
+
+        assertThrows(IllegalStateException.class, () -> ServerLifecycle.fireStarting(null));
     }
 }

@@ -15,7 +15,7 @@ public final class ProgramLimits {
     public static final int PER_OWNER = 8;
 
     /**
-     * 整个服务器同时跑几段程序。每段占两条守护线程(等结果时各占着自己的线程栈)和一个 Lua 虚拟机的堆(几兆以内),CPU 由下面两条每刻
+     * 整个服务器同时跑几段程序。每段占两条虚拟线程(停在等结果上不占平台线程)和一个 Lua 虚拟机的堆(几兆以内),CPU 由下面两条每刻
      * 预算和沙箱的指令数管着,所以这里管的是内存与线程数:六十四段,够一台开给十来位玩家的服务器各养几只。
      */
     public static final int SERVER_WIDE = 64;

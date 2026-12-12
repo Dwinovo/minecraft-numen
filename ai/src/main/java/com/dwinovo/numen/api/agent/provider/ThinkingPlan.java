@@ -2,6 +2,7 @@ package com.dwinovo.numen.api.agent.provider;
 
 import com.dwinovo.numen.api.agent.catalog.ThinkingLevel;
 import com.dwinovo.numen.api.agent.catalog.ThinkingTable;
+import com.google.gson.JsonObject;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -37,7 +38,29 @@ public final class ThinkingPlan {
     }
 
     /** 可选的一档与它的写法,按展示顺序。 */
-    public record Step(ThinkingLevel level, Wire wire) {}
+    public record Step(ThinkingLevel level, Wire wire) {
+
+        /** 自动:什么都不发。 */
+        public static final Step AUTO = new Step(ThinkingLevel.AUTO, Wire.AUTO);
+
+        /** 交给界面的写法;读回来是 {@link #fromJson}(编解码只这一对)。 */
+        public JsonObject toJson() {
+            JsonObject o = new JsonObject();
+            o.addProperty("level", level.id());
+            o.addProperty("wire", wire.kind().name());
+            if (wire.effort() != null) {
+                o.addProperty("effort", wire.effort());
+            }
+            o.addProperty("tokens", wire.tokens());
+            return o;
+        }
+
+        public static Step fromJson(JsonObject o) {
+            return new Step(ThinkingLevel.byId(o.get("level").getAsString()), new Wire(
+                    Wire.Kind.valueOf(o.get("wire").getAsString()),
+                    o.has("effort") ? o.get("effort").getAsString() : null, o.get("tokens").getAsInt()));
+        }
+    }
 
     private final List<Step> steps;
 
@@ -45,18 +68,27 @@ public final class ThinkingPlan {
         this.steps = List.copyOf(steps);
     }
 
+    /**
+     * 按已经算好的各档重建计划(界面拿到的是服务端算好的档位表):第一档永远是自动,传进来的里没有它就补上。
+     */
+    public static ThinkingPlan ofSteps(List<Step> given) {
+        List<Step> steps = new ArrayList<>();
+        if (given.isEmpty() || given.get(0).level() != ThinkingLevel.AUTO) {
+            steps.add(Step.AUTO);
+        }
+        steps.addAll(given);
+        return new ThinkingPlan(steps);
+    }
+
     /** 这个型号在这套兼容项下的思考计划。 */
     public static ThinkingPlan of(ThinkingTable table, Compat compat) {
         List<Step> steps = new ArrayList<>();
-        steps.add(new Step(ThinkingLevel.AUTO, Wire.AUTO));
+        steps.add(Step.AUTO);
         if (table.levels().size() > 1) {
-            if (compat instanceof ChatCompat chat) {
-                chat(table, chat.thinkingFormat(), steps);
-            } else if (compat instanceof ResponsesCompat responses) {
-                effortStyle(table, steps);
-            } else {
-                AnthropicCompat anthropic = (AnthropicCompat) compat;
-                anthropic(table, anthropic.adaptiveThinking(), steps);
+            switch (compat) {
+                case ChatCompat chat -> chat(table, chat.thinkingFormat(), steps);
+                case ResponsesCompat responses -> effortStyle(table, steps);
+                case AnthropicCompat anthropic -> anthropic(table, anthropic.adaptiveThinking(), steps);
             }
         }
         return new ThinkingPlan(steps);
@@ -147,19 +179,21 @@ public final class ThinkingPlan {
         return steps.size() == 1;
     }
 
-    /** 玩家选的档位在这个计划里生效的那一档:列表里没有的(型号换了、端点换了)按 AUTO。 */
-    public ThinkingLevel effective(ThinkingLevel requested) {
+    /** 玩家选的档位在这个计划里是哪一档:列表里没有的(型号换了、端点换了)是自动。"选的档位算不算数"只在这里判。 */
+    public Step stepFor(ThinkingLevel requested) {
         for (Step s : steps) {
-            if (s.level() == requested) return requested;
+            if (s.level() == requested) return s;
         }
-        return ThinkingLevel.AUTO;
+        return Step.AUTO;
     }
 
-    /** 玩家选的档位真要写成什么;列表里没有的按 AUTO(什么都不发)。 */
+    /** 玩家选的档位在这个计划里生效的那一档。 */
+    public ThinkingLevel effective(ThinkingLevel requested) {
+        return stepFor(requested).level();
+    }
+
+    /** 玩家选的档位真要写成什么。 */
     public Wire wireFor(ThinkingLevel requested) {
-        for (Step s : steps) {
-            if (s.level() == requested) return s.wire();
-        }
-        return Wire.AUTO;
+        return stepFor(requested).wire();
     }
 }

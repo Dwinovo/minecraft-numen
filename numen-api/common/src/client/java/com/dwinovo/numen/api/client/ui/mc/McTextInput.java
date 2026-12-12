@@ -119,6 +119,11 @@ public final class McTextInput implements TextInput {
     }
 
     @Override
+    public int selectionAnchor() {
+        return ((com.dwinovo.numen.api.mixin.inject.EditBoxAccessor) box).numen$highlightPos();
+    }
+
+    @Override
     public void setCursor(int pos) {
         int at = Math.max(0, Math.min(pos, box.getValue().length()));
         box.setCursorPosition(at);

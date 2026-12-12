@@ -88,13 +88,82 @@ public final class OpenAIProvider implements LlmProvider {
         return m;
     }
 
+    /**
+     * 每条结果一条 {@code tool} 消息,只有文字;这一轮里有图就在所有 tool 消息之后跟一条 user 消息,
+     * 一句说明加各张图的 {@code image_url}。后面紧跟着历史里的 user 消息时,两条在 {@link #buildRequestBody} 里并成一条。
+     */
     @Override
-    public JsonObject buildToolResultMessage(String toolCallId, String content) {
-        JsonObject m = new JsonObject();
-        m.addProperty("role", "tool");
-        m.addProperty("tool_call_id", toolCallId);
-        m.addProperty("content", content == null ? "" : content);
-        return m;
+    public List<JsonObject> buildToolResultMessages(List<ToolResult> results) {
+        List<JsonObject> out = new ArrayList<>(results.size() + 1);
+        JsonArray attached = new JsonArray();
+        for (ToolResult result : results) {
+            JsonObject m = new JsonObject();
+            m.addProperty("role", "tool");
+            m.addProperty("tool_call_id", result.toolCallId());
+            m.addProperty("content", result.text() == null ? "" : result.text());
+            out.add(m);
+            for (Picture picture : result.pictures()) {
+                JsonObject url = new JsonObject();
+                url.addProperty("url", picture.dataUrl());
+                JsonObject image = new JsonObject();
+                image.addProperty("type", "image_url");
+                image.add("image_url", url);
+                attached.add(image);
+            }
+        }
+        if (!attached.isEmpty()) {
+            JsonObject caption = new JsonObject();
+            caption.addProperty("type", "text");
+            caption.addProperty("text", "Attached image(s) from tool result:");
+            JsonArray parts = new JsonArray();
+            parts.add(caption);
+            parts.addAll(attached);
+            JsonObject user = new JsonObject();
+            user.addProperty("role", "user");
+            user.add("content", parts);
+            out.add(user);
+        }
+        return out;
+    }
+
+    /**
+     * 带图的结果后面紧跟历史里的 user 消息时,两条并成一条(有的厂家直接拒相邻的 user):图的说明与图在前,历史里的话在后。
+     * 纯文字的相邻 user 在到这里之前已由 {@code ProtocolView} 合过,所以只有前一条是图的载体(内容是数组)才会合。
+     */
+    private static List<JsonObject> mergeAdjacentUsers(List<JsonObject> messages) {
+        List<JsonObject> out = new ArrayList<>(messages.size());
+        for (JsonObject m : messages) {
+            JsonObject previous = out.isEmpty() ? null : out.get(out.size() - 1);
+            if (previous != null && isUser(previous) && previous.get("content").isJsonArray() && isUser(m)) {
+                JsonArray parts = userParts(previous);
+                parts.addAll(userParts(m));
+                JsonObject merged = new JsonObject();
+                merged.addProperty("role", "user");
+                merged.add("content", parts);
+                out.set(out.size() - 1, merged);
+            } else {
+                out.add(m);
+            }
+        }
+        return out;
+    }
+
+    private static boolean isUser(JsonObject m) {
+        return "user".equals(m.get("role").getAsString());
+    }
+
+    /** user 消息的内容写成部件数组:字符串内容是一个 text 部件。返回的数组是新的。 */
+    private static JsonArray userParts(JsonObject m) {
+        JsonElement content = m.get("content");
+        if (content.isJsonArray()) {
+            return content.getAsJsonArray().deepCopy();
+        }
+        JsonObject text = new JsonObject();
+        text.addProperty("type", "text");
+        text.addProperty("text", content.getAsString());
+        JsonArray parts = new JsonArray();
+        parts.add(text);
+        return parts;
     }
 
     @Override
@@ -154,7 +223,7 @@ public final class OpenAIProvider implements LlmProvider {
         if (systemPrompt != null && !systemPrompt.isBlank()) {
             msgs.add(buildSystemMessage(systemPrompt));
         }
-        for (JsonObject m : messages) msgs.add(m);
+        for (JsonObject m : mergeAdjacentUsers(messages)) msgs.add(m);
         body.add("messages", compat.anthropicCacheControl() ? ChatCacheControl.markMessages(msgs) : msgs);
 
         if (tools != null && !tools.isEmpty()) {
@@ -397,6 +466,7 @@ public final class OpenAIProvider implements LlmProvider {
                 b.arguments.append(fn.get("arguments").getAsString());
             }
         }
+        LlmToolCall.copyExtras(tc, b.extras);
     }
 
     @Override
@@ -408,7 +478,7 @@ public final class OpenAIProvider implements LlmProvider {
             if (b.id == null && b.name == null && b.arguments.length() == 0) continue;
             String id = b.id == null ? "" : b.id;
             String name = b.name == null ? "" : b.name;
-            calls.add(new LlmToolCall(id, name, b.arguments.toString()));
+            calls.add(new LlmToolCall(id, name, b.arguments.toString(), b.extras));
         }
 
         JsonObject extras = new JsonObject();

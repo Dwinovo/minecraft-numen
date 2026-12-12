@@ -18,7 +18,7 @@ import java.util.Map;
 public final class TodoTool implements NumenTool {
 
     /** 工具名。 */
-    public static final String NAME = "todo";
+    public static final String NAME = "TodoWrite";
 
     /** 一项到了哪一步,写在这一项开头的记号。 */
     public enum Status {
@@ -67,11 +67,12 @@ public final class TodoTool implements NumenTool {
     @Override
     public String description() {
         // 照 Claude Code 的 TodoWrite 写:动词起头,说清什么时候用、什么时候不用、怎么标
-        return "Writes down your plan for work of several physical phases; your owner sees it as a checklist. Each "
+        return "Writes down your plan for work that goes through several phases; your owner sees it as a checklist. Each "
                 + "call gives the whole plan and replaces the one before.\n"
+                + "- Use it for work that goes through several phases; skip it for work that is done in one step, and "
+                + "for chat.\n"
                 + "- Write it before the first physical step, and again right after each verified result to mark the "
                 + "finished step [x] and move exactly one step to [>]. While work remains exactly one step is [>].\n"
-                + "- Skip it for single actions and chat.\n"
                 + "- Never mark a step [x] on intent or dispatch, only on a result. When blocked, keep the step [>] "
                 + "and add a concrete recovery step.";
     }
@@ -86,6 +87,21 @@ public final class TodoTool implements NumenTool {
     public Map<String, Object> parameterSchema() {
         return Schema.object().stringArray(ITEMS, "The whole plan, one string per step in order, each starting with "
                 + "its mark: [ ] to do, [>] doing now, [x] done, [-] dropped.", 1).build();
+    }
+
+    /** 在做的那一步({@code [>]});整份计划里没有在做的就没有可说的。 */
+    @Override
+    public String summary(JsonObject args) {
+        try {
+            for (Item item : items(args)) {
+                if (item.status() == Status.IN_PROGRESS) {
+                    return item.content();
+                }
+            }
+        } catch (IllegalArgumentException notAPlan) {
+            // 参数读不成计划:这次调用没有可说的
+        }
+        return "";
     }
 
     @Override

@@ -1,7 +1,7 @@
 package com.dwinovo.numen.api.client.screen;
 
 import com.dwinovo.numen.api.agent.memory.NoteBook;
-import com.dwinovo.numen.api.client.agent.ServerLibraries;
+import com.dwinovo.numen.api.client.agent.ClientLibraries;
 import com.dwinovo.numen.api.client.ui.widget.Button;
 import com.dwinovo.numen.api.client.ui.widget.DialogBox;
 import com.dwinovo.numen.api.client.ui.widget.MultilineTextField;
@@ -56,7 +56,7 @@ public final class NoteEditPanel extends ModalCard {
         type = NoteBook.DEFAULT_TYPE;
         content = "";
         if (host.note() != null) {
-            ServerLibraries.NoteText text = ServerLibraries.noteText(host.companion(), host.note());
+            ClientLibraries.NoteText text = ClientLibraries.noteText(host.companion(), host.note());
             if (text != null) {
                 description = text.description();
                 type = text.type();
@@ -98,7 +98,7 @@ public final class NoteEditPanel extends ModalCard {
         save.setEnabled(!description.isBlank());
         if (host.note() != null) {
             // 删除在左下,红字;右下是取消/保存
-            Button delete = ui.add(new Button(I18n.get(ModLanguageData.Keys.NOTE_DELETE), Button.Style.LINK_DANGER,
+            Button delete = ui.add(new Button(I18n.get(ModLanguageData.Keys.NOTE_DELETE), Button.Style.DANGER,
                     () -> host.onDelete(host.note())));
             delete.setBounds(x + DialogBox.BUTTON_RIGHT, DialogBox.buttonTop(y, h),
                     DialogBox.buttonW(Minecraft.getInstance().font.width(delete.label())), DialogBox.BUTTON_H);

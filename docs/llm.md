@@ -35,7 +35,7 @@ pi-mono 的 `packages/ai`(本地 `D:\01_Projects\pi-mono`)与我们要的几乎�
 
 ```
 型号目录(数据)          协议(代码,三种)              兼容项(极少的代码知识)
-models.dev 快照/缓存  →  Chat Completions            按协议各一组,缺省按厂家/地址认出,
+models.dev 快照  →  Chat Completions            按协议各一组,缺省按厂家/地址认出,
 + 玩家手填               Responses                   自定义厂家可以覆盖
                         Anthropic Messages
 ```
@@ -47,9 +47,8 @@ models.dev 快照/缓存  →  Chat Completions            按协议各一组,�
 
 - **协议:** 按 `npm` 推(同 pi)。models.dev 里 OpenAI、Anthropic、xAI、Google 没写 `api` 地址(由 SDK 内置),我们补一张这几家的缺省地址;
   Google 原生协议我们不做,照旧走它的 OpenAI 兼容端点(`generativelanguage.googleapis.com/v1beta/openai`)。
-- **来源与优先级(llm 0012):** 玩家手填 > 厂家自己的 `/models` 接口 > models.dev 缓存 > 随包快照。**按字段取最高的那一个,不合并、不猜。**
-  - 随包快照:构建时从 `models.dev/api.json` 生成一份精简的 JSON(只留我们用到的字段)打进 `ai` 模块。
-  - 运行时:客户端启动后后台拉一次 `api.json`,存 `config/numen/cache/models-dev.json`,一天最多刷一次;拉不到就用缓存或快照,不报错。
+- **来源与优先级(llm 0012):** 玩家手填 > 厂家自己的 `/models` 接口 > 随包快照。**按字段取最高的那一个,不合并、不猜。**
+  - 随包快照:发版前由维护者从 `models.dev/api.json` 生成一份精简的 JSON(只留我们用到的字段)打进 `ai` 模块。游戏运行时不联网更新目录。
   - 厂家 `/models`:只用来列出 models.dev 没有的型号 id(例如本地的 Ollama、LM Studio、vLLM);能力仍按"不知道"处理。
 - **列哪些厂家:** models.dev 有 228 家。界面上先列常用的一组(OpenAI、Anthropic、DeepSeek、OpenRouter、Kimi、智谱、通义、豆包、硅基流动、
   MiniMax、Google、xAI,国内外两个端点分开),其余可搜;本地部署(Ollama、LM Studio、vLLM)作为"自定义厂家"的模板。
@@ -138,7 +137,7 @@ models.dev 里 OpenAI 的 `npm` 是 `@ai-sdk/openai`,按 pi 的规则走 Respons
 ## 九、已定(10-14 用户)
 
 1. **厂家:** 界面先列常用的十几家(国内外端点分开),其余可搜。
-2. **运行时拉 models.dev:** 默认开;拉不到静默用缓存或随包快照。
+2. **models.dev 只在随包快照里:** 游戏运行时不联网拉,发版前手动更新快照。
 3. **预算型的档位映射:** 低 2048、中 8192、高 16384、最高 32768 token,不低于型号的下限。
 4. **温度与输出上限:** 改到档案上设,不再按型号写在目录里。
 
@@ -156,10 +155,9 @@ models.dev 里 OpenAI 的 `npm` 是 `@ai-sdk/openai`,按 pi 的规则走 Respons
 
 **目录**(`ai` 的 `agent.catalog`)
 - 随包快照 `ai/src/main/resources/numen_models_snapshot.json`:models.dev 全部 228 家的裁剪版(2.6 MB,一家一行),没有再按“常用”裁——
-  常用只是 `Catalog.popular()` 的一份标记,界面第 3 步用。手动更新:`./gradlew :ai:updateModelsSnapshot`(可 `-PmodelsProxy=host:port`),普通构建不联网。
-- 运行时缓存 `config/numen/cache/models-dev.json`:`ProviderLibrary.refreshCatalog()` 在客户端启动时后台刷新,一天最多一次,拉不到静默。
-- 来源是 `CatalogSource`(缓存 `DownloadCache`、快照 `BundledSnapshot`),只读自己那份;优先级只在 `Catalog` 的构造顺序里,整条记录取最高来源的。
-  厂家 `/models` 这一级还没做:以后作为一个 `CatalogSource` 插在缓存之前。玩家手填的值在档案里,由 `EndpointResolver` 盖在目录结果之上。
+  常用只是 `Catalog.popular()` 的一份标记,界面第 3 步用。发版前手动更新:`./gradlew :ai:updateModelsSnapshot`(可 `-PmodelsProxy=host:port`),普通构建不联网。
+- 目录只有一个数据来源 `BundledSnapshot`,`Catalog` 按厂家与型号查它。更新快照的工具(`SnapshotUpdate`、`ModelsDevDownload`、`ModelsDevSlim`)在 `ai` 的 `snapshotTool` 源码集里,不随 jar 发出。
+  玩家手填的值在档案里,由 `EndpointResolver` 盖在目录结果之上。
 - 档案 `ConnectionProfile` + 目录 → `LlmEndpoint`,只在 `EndpointResolver` 一处。请求、压缩阈值、界面都取这个结果。
 
 **协议与兼容项**(`agent.provider`)
@@ -244,7 +242,7 @@ models.dev 里 OpenAI 的 `npm` 是 `@ai-sdk/openai`,按 pi 的规则走 Respons
 *前缀缓存*
 - 前缀稳定性:每轮请求里在历史之前的东西——工具表(`ToolRegistry` 是 `LinkedHashMap`,四个工具的描述与 schema 都是静态文字)、系统提示(各层都是登记序或排好序的稳定内容,时间、坐标、背包等会变的东西都在每轮挂的 `<runtime_state>` 里,不在前缀里)——没有发现每轮都变、却排在前面的内容。`CachePrefixTest` 对三种协议断言:同一段对话多走一步,工具表、系统提示、已有消息逐字不变(忽略断点标记)。
 - Anthropic:pi 在 system(一个,OAuth 时两个)、最后一个工具、最后一条用户消息的末块各放一个断点;`cacheRetention` 缺省 `short`(5 分钟,`cache_control` 不带 ttl),`long` 时写 `ttl:"1h"`,没有额外报头;`none` 不放断点。我们放四个:最后一个工具、system、消息里最后两个可放的块(跳过思考块)。出入只在消息里多放一个——每轮请求末尾都会再追加一条现算、不进历史的 `<runtime_state>`,pi 的"最后一块"下一轮就变了、白写一次缓存;倒数第二块是历史末尾,下一轮回看时命中。这个理由写进 `CacheBreakpoints`,Anthropic 与下面的 Chat 共用。我们没有 `cacheRetention`:没有人提出需求,不加选项,一律 5 分钟;若要加,1h 的缓存写是 2 倍价,值得先看真实间隔再定。思考块进历史后是否影响缓存是服务端行为(换思考参数会让消息段缓存失效),pi 与我们都是原样回传。
-- Responses:pi 传 `prompt_cache_key`(会话 id,最长 64 字符),`long` 时再传 `prompt_cache_retention:"24h"`,并按 `sessionAffinityFormat` 写 `session_id`/`x-client-request-id`(OpenRouter 是 `x-session-id`)报头;`supportsExplicitPromptCacheMode` 是 `none` 时关隐式缓存。我们有稳定的会话标识——同伴 UUID(也是对话日志的归属),所以 `chatStreaming` 多收一个 `sessionId`(服务端大脑的 `LlmMind` 传同伴的 UUID,设置页探测与评测传 null),经 `buildRequestBody` 到 Responses 写成 `prompt_cache_key`;Chat 与 Anthropic 不用它(靠前缀缓存)。没有做:24h 保留与显式缓存模式(没有对应需求)、会话报头(传输层的报头是整个端点共用的,按请求改要动传输层,而 OpenAI 官方只认 `prompt_cache_key`)。
+- Responses:pi 传 `prompt_cache_key`(会话 id,最长 64 字符),`long` 时再传 `prompt_cache_retention:"24h"`,并按 `sessionAffinityFormat` 写 `session_id`/`x-client-request-id`(OpenRouter 是 `x-session-id`)报头;`supportsExplicitPromptCacheMode` 是 `none` 时关隐式缓存。我们有稳定的会话标识——同伴 UUID(也是对话日志的归属),所以 `chatStreaming` 多收一个 `sessionId`(主人客户端上大脑的 `LlmMind` 传同伴的 UUID,设置页探测与评测传 null),经 `buildRequestBody` 到 Responses 写成 `prompt_cache_key`;Chat 与 Anthropic 不用它(靠前缀缓存)。没有做:24h 保留与显式缓存模式(没有对应需求)、会话报头(传输层的报头是整个端点共用的,按请求改要动传输层,而 OpenAI 官方只认 `prompt_cache_key`)。
 - Chat:pi 对 OpenRouter 上 `anthropic/*` 型号(`cacheControlFormat:"anthropic"`)在 system、最后一个工具、最后一条会话消息的末个文字块放 `cache_control`;DeepSeek、Kimi 等自动缓存家什么也不放。原来我们两样都没有,OpenRouter 上的 Claude 完全没有缓存。现在 `ChatCompat.anthropicCacheControl`(`Compats.resolve` 一处认出:OpenRouter 且型号以 `anthropic/` 开头,档案可覆盖)为真时放断点,位置与 Anthropic 一致(`ChatCacheControl`)。pi 只在 `api.openai.com` 上给 Chat 传 `prompt_cache_key`;OpenAI 官方现在走 Responses,Chat 不再到那里,没有照做。
 - 用量:
   - Chat:pi 取 `prompt_tokens_details.cached_tokens ?? prompt_cache_hit_tokens` 为读、`cache_write_tokens` 为写、`input = prompt − 读 − 写`,并认 Moonshot 放在 `choice.usage` 里的用量。我们的读写字段本来就认(另认 DeepSeek 的未命中字段、顶层 `cached_tokens`);原来不认 `choice.usage`,Moonshot 整轮用量丢失,现在认。`cache_creation_tokens` 是 Anthropic 归一化的私货,不再有人写,删掉。

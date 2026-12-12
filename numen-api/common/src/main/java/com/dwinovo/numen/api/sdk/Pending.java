@@ -16,7 +16,7 @@ import java.util.function.Function;
  *
  * <pre>{@code
  * Pending<Found> p = Pending.create();
- * BlockScan.start(her, radius, targets, found -> p.complete(Found.of(found)));
+ * search.start(her, radius, targets, found -> p.complete(Found.of(found)));
  * return p;
  * }</pre>
  *
