@@ -42,7 +42,7 @@ class PermissionLegacyTest {
         CompoundTag wrapper = new CompoundTag();
         wrapper.put("data", content);
         wrapper.putInt("DataVersion", 3955);
-        NbtIo.writeCompressed(wrapper, dataDir.resolve(name + ".dat"));
+        NbtIo.writeCompressed(wrapper, dataDir.resolve(name + ".dat").toFile());
     }
 
     private CompoundTag save() {

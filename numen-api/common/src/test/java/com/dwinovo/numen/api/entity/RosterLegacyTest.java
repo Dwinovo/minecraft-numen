@@ -92,7 +92,7 @@ class RosterLegacyTest {
         wrapper.put("data", content);
         wrapper.putInt("DataVersion", 3955);
         Path file = dataDir.resolve(RosterLegacy.DATA_NAME + ".dat");
-        NbtIo.writeCompressed(wrapper, file);
+        NbtIo.writeCompressed(wrapper, file.toFile());
         return file;
     }
 

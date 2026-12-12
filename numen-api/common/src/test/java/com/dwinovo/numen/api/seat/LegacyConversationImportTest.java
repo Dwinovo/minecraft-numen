@@ -57,7 +57,7 @@ class LegacyConversationImportTest {
         CompoundTag root = new CompoundTag();
         root.put("data", data);
         Files.createDirectories(dataFolder);
-        NbtIo.writeCompressed(root, dataFolder.resolve("numen_companions.dat"));
+        NbtIo.writeCompressed(root, dataFolder.resolve("numen_companions.dat").toFile());
     }
 
     private static List<JsonObject> rowsOf(ConvoState.Msg... messages) {

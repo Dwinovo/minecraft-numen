@@ -3,7 +3,7 @@ package com.dwinovo.numen.api.skin;
 import com.dwinovo.numen.api.entity.MojangSkins;
 import com.mojang.authlib.GameProfile;
 import com.mojang.authlib.minecraft.InsecurePublicKeyException;
-import com.mojang.authlib.minecraft.MinecraftProfileTextures;
+import com.mojang.authlib.minecraft.MinecraftProfileTexture;
 import com.mojang.authlib.minecraft.MinecraftSessionService;
 import com.mojang.authlib.properties.Property;
 import com.mojang.authlib.yggdrasil.ProfileResult;
@@ -19,6 +19,7 @@ import java.security.Signature;
 import java.util.ArrayList;
 import java.util.Base64;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -67,7 +68,7 @@ class SkinDresserTest {
             @Override
             public String getSecurePropertyValue(Property property) {
                 if (!property.hasSignature()) {
-                    throw new InsecurePublicKeyException.MissingException("Property is not signed");
+                    throw new InsecurePublicKeyException.MissingException();
                 }
                 for (PublicKey key : keys) {
                     if (property.isSignatureValid(key)) {
@@ -88,12 +89,7 @@ class SkinDresserTest {
             }
 
             @Override
-            public Property getPackedTextures(GameProfile profile) {
-                throw new UnsupportedOperationException();
-            }
-
-            @Override
-            public MinecraftProfileTextures unpackTextures(Property packedTextures) {
+            public Map<MinecraftProfileTexture.Type, MinecraftProfileTexture> getTextures(GameProfile profile, boolean requireSecure) {
                 throw new UnsupportedOperationException();
             }
 

@@ -1,7 +1,6 @@
 package com.dwinovo.numen.api.database;
 
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.NbtAccounter;
 import net.minecraft.nbt.NbtIo;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.level.storage.LevelResource;
@@ -71,7 +70,7 @@ public final class LegacySavedData {
             return Optional.empty();
         }
         try {
-            return Optional.of(NbtIo.readCompressed(file, NbtAccounter.unlimitedHeap()).getCompound(PAYLOAD));
+            return Optional.of(NbtIo.readCompressed(file.toFile()).getCompound(PAYLOAD));
         } catch (IOException e) {
             throw new UncheckedIOException("Cannot read the saved data " + file, e);
         }
