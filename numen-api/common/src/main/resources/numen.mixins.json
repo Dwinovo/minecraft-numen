@@ -8,6 +8,7 @@
     "ItemEntityTouchMixin",
     "PlayerAdvancementsRewardMixin",
     "PlayerListRespawnMixin",
+    "ServerPlayerMenuAccessor",
     "ServerPlayerGameModeHarvestMixin",
     "ServerLevelHarvestMixin",
     "PlayerProfileAccessor",

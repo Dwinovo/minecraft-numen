@@ -101,6 +101,12 @@ public final class EventTypes {
      * <p>走 {@link Delivery#AMBIENT}——不叫醒她:东西已经在她身上,不知道也不会做错事,随下一次调模型捎上就够。不进聊天流。
      */
     public static final String ADVANCEMENT_REWARD = "advancement_reward";
+    /**
+     * 有人翻开她的背包、挪了东西又关上:她身上多了少了什么。不是她哪次调用动的,所以发事件。
+     *
+     * <p>走 {@link Delivery#AMBIENT}——不叫醒她:她带着什么每一轮都读得到,这一条只补上"是谁动的"。不进聊天流。
+     */
+    public static final String BACKPACK_HANDLED = "backpack_handled";
     /** 主人挨打了(只报实体攻击)。急不急由发送方按主人血线分档。 */
     public static final String OWNER_HURT = "owner_hurt";
     /**
@@ -371,6 +377,7 @@ public final class EventTypes {
         register(event(HUNGRY, true));
         register(event(INVENTORY_FULL, true));
         register(new Type(ADVANCEMENT_REWARD, s -> s, s -> null, false, false, Delivery.AMBIENT, false));
+        register(new Type(BACKPACK_HANDLED, s -> s, s -> null, false, false, Delivery.AMBIENT, false));
         register(event(OWNER_HURT, false));
         register(event(COMPANION_HURT, true));
         register(event(TARGETED, true));
