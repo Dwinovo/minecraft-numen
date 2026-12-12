@@ -351,7 +351,7 @@ vc.addVertex(pose,…).setColor(c).setNormal(pose,…)
   - `NetworkContext.get(connection).getRemoteChannels()` 是对端的频道表，由对端发来的 `minecraft:register` 经 `ChannelListManager`（`ForgeHooks.onCustomPayload` 在配置阶段也派发，不分 Forge 客户端还是原版协议）逐条填进去；
   - 凭据 = 一条普通频道（`requireOnClient` 里建，两端都建）：装着我们的 Forge 客户端在 Forge 自己的 `RegisterChannelsTask` 里把它报上来；原版协议客户端自己 `minecraft:register`；
   - **时序**：`GatherLoginConfigurationTasksEvent` 在 `startConfiguration` 开头收任务，排在原版的品牌那一步之前；原版协议客户端收到品牌才登记频道，那时问还早。所以任务排在 `addOptionalTasks` 末尾（`ConfigurationProofMixin`，TAIL 追加，别的任务不动）；
-  - 那一步（`ClientProofTask`）给对端发一个 `ClientboundPingPacket`，等 `ServerboundPongPacket`（`ConfigurationPongMixin` 挂 `ServerCommonPacketListenerImpl.handlePong` HEAD，原版此处是空方法）：对端按序处理，pong 回来时它此前发的 register 都已到，这时才看频道表，不靠等多久；
+  - 那一步（`ClientProofTask`）给对端发一个 `ClientboundPingPacket`，等 `ServerboundPongPacket`（`ConfigurationPongMixin` 挂 `ServerCommonPacketListenerImpl.handlePong` HEAD，原版此处是空方法）：对端按序处理，pong 回来时它此前发的 register 都已到，这时才看频道表，不靠等多久；mixin 里先 `PacketUtils.ensureRunningOnSameThread(pong, listener, server)`（`server` 是 `ServerCommonPacketListenerImpl.server`），照原版配置阶段其他包的惯用法：不在主线程就把这个包排到主线程重新处理，抛出的 `RunningOnDifferentThreadException` 由 `Connection` 接住；放行（`finish` 会启动下一个任务）与断开都在主线程做；
   - 缺凭据就 `listener.disconnect(refusal)`（我们自己的语言键），齐了就 `ConfigurationTaskContext.finish`。没有必装要求时不排这一步。
   - GameTest：`ForgeHandshakeTests` 驱动这一步（发 ping、回 pong），无 Numen 的连接被断开且话里是 `numen.disconnect.client_required`，装着的放行；e2e 的 `JoinTest`/`HandshakeTest` 与 1.21.1 同一份。
 

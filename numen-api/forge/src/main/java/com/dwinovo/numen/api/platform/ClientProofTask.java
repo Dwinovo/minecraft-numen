@@ -60,7 +60,7 @@ public final class ClientProofTask implements ConfigurationTask {
         return TYPE;
     }
 
-    /** 客户端的 pong 到了(网络线程):频道表齐了,有凭据就放行下一步,没有就断开。 */
+    /** 客户端的 pong 到了(服务端主线程):频道表齐了,有凭据就放行下一步,没有就断开。 */
     public static void answered(ServerCommonPacketListenerImpl listener, Connection connection, ServerboundPongPacket pong) {
         if (pong.getId() != PING_ID) {
             return;
