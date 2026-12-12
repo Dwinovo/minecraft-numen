@@ -1,6 +1,6 @@
 # Minecraft 版本间 API 变动记录（移植手册）
 
-Numen 采用**分支即版本**模型：每个受支持的 MC 版本一条分支（`1.21.1`、`1.21.4`、…、`26.1.2`、`26.2`），
+Numen 采用**分支即版本**模型：每个受支持的 MC 版本一条分支（`1.21.1`、`1.21.4`、…、`26.1.2`、`26.2`、`26.3`），
 Fabric + NeoForge 同源。向上移植（把低版本分支的代码搬到高版本）时，绝大多数改动是
 **机械的映射/签名替换**——本文件逐版本记录这些 MC/loader API 变动，作为移植配方。
 
@@ -15,7 +15,7 @@ Fabric + NeoForge 同源。向上移植（把低版本分支的代码搬到高�
 
 ## 版本阶梯
 
-`1.20.1 → 1.20.2 → 1.20.4 → 1.20.6 → 1.21.1 → 1.21.4 → 1.21.5 → 1.21.8 → 1.21.10 → 1.21.11 → 26.1.2 → 26.2`
+`1.20.1 → 1.20.2 → 1.20.4 → 1.20.6 → 1.21.1 → 1.21.4 → 1.21.5 → 1.21.8 → 1.21.10 → 1.21.11 → 26.1.2 → 26.2 → 26.3`
 
 新架构（Numen API 拆分 + 调度器 + raw `NumenTool` + skill 体系）当前基线在 **`1.21.1`**，正逐档向上移植。
 
@@ -520,3 +520,60 @@ Entity 的构造向 level.getNextEntityId() 领编号:ServerLevel 发,计数在 
 
 ### 只在真机客户端才能目视验证的部分
 看一眼的画图(`ClientScenePainter`:反向深度下的方块层、`ChunkSection` UBO、全局设置缓冲、实体与方块实体的提交)、标代号(`SceneLabels` 的底板、连线与字)、`Layer` 的离屏合成、`Quads` 的自建管线、头顶气泡、世界里的 gizmo 线(同意卡描边、寻路调试线)、聊天链接的确认框、HUD 层(含 F1 隐藏)、准星让开轮盘。编译、datagen、GameTest、端到端都覆盖不到,要开客户端看。
+
+## 26.2 → 26.3
+
+本分支(`26.3`)整树以 1.21.1 为底,只在 MC / 加载器 / Java 版本的接口差异与插件取舍上不同。路径都是当前代码里的:`numen-api/`(引擎)、`plugins/minecraft/`(内置的 Minecraft 插件)。26.2 那一档的适配在本档原样成立,下面只记 26.3 新碰到的。
+构建旋钮:MC `26.3`、范围 `[26.3, 26.4)`、NeoForm `26.3-1`、Fabric API `0.165.2+26.3`、Fabric loader `0.20.1`、NeoForge `26.3.0.101`、Java 25、Gradle 9.7.1、ModDevGradle `2.0.148`、Fabric Loom `1.17.21`、FML 12。
+运行时库照 `nfrt_artifact_manifest.properties` 的库表:gson `2.14.0`(`ai/` 与 `mcp/` 仍排除 `com.google.errorprone`)、netty `4.2.16.Final`(端到端的钉版随之)、slf4j-api `2.0.17`、fastutil `8.5.18`;端到端的 MCProtocolLib `26.3-3`。
+
+### 输入:GLFW → SDL3(客户端)❗
+- 客户端 classpath 上没有 `org.lwjgl.glfw` 与 tinyfd,窗口与键鼠都走 `org.lwjgl.sdl`。键是 SDL 扫描码(`InputConstants.KEY_*`),`InputConstants.Type` 只剩 `KEYBOARD`/`MOUSE`(`KEYSYM` 没了,`new KeyMapping(…, Type.KEYBOARD, InputConstants.KEY_N, …)`),`isKeyDown(int)` 不再收窗口;鼠标键左 1、中 2、右 3;修饰键分左右两位。
+- NumenUI 的编号不变(`KeyCodes` 用 GLFW 的数,鼠标左 0、右 1、中 2),由 `ui.mc.McInput` 在屏幕把事件交给 NumenUI 之前换成这套编号(`key(event)`、`modifiers(event)`、`button(int)`),`ui/` 模块与 1.21.1 一字不差。转盘按住移动读物理键:键盘 `InputConstants.isKeyDown`,鼠标 `SDLMouse.SDL_GetMouseState` 的位掩码。
+- 打开网址/文件夹:`Util.getPlatform().openUri/openFile` 删了 → `Blaze3D.openUri/openPath`。
+- 记忆导出的保存对话框(`MemoryFiles`)从 tinyfd 换成 `SDL_ShowFileDialogWithProperties`:异步,回调可能在别的线程,凭随对话框交出去的编号认出是给谁问的,答复回主线程再向大脑要 zip。
+
+### 渲染:管线类型搬进 `com.mojang.renderpearl.api` ❗
+```java
+com.mojang.blaze3d.{GpuFormat, buffers.*, pipeline.{RenderPipeline,BlendFunction,ColorTargetState}, platform.BlendFactor,
+  systems.{GpuDevice,RenderPass}, textures.*}  → com.mojang.renderpearl.api.{GpuFormat, buffers, pipeline, device, commands, textures}
+DynamicUniforms → DynamicGpuData;ChunkSectionInfo(x, y, z, visibility);模型视图与图集尺寸改进 writeTerrainTransform(modelView, w, h)
+ChunkSectionLayer.pipeline() → pipeline(boolean multiDraw);pass.setPipeline(RenderSystem.getCompiledPipeline(pipeline))
+RenderPass.bindTexture(name, view, sampler) → setUniform(name, view, sampler);区块层多一块 "TerrainUniform"
+TextureTarget(label, w, h, useDepth, colorFormat) → (label, w, h, colorFormat, depthFormat)   // Layer 与看一眼的画布用 RGBA8_UNORM + D32_FLOAT
+BindGroupLayouts.MATRICES_PROJECTION → PROJECTION + DYNAMIC_TRANSFORMS
+RenderSystem.outputColorTextureOverride / outputDepthTextureOverride 没了 → 开一个对着自己画布的 RenderPass
+FeatureRenderDispatcher.renderAllFeatures(storage) → try (frame = dispatcher.prepareFrame(storage); pass = encoder.createRenderPass(…)) { RenderSystem.bindDefaultUniforms(pass); FeatureRenderDispatcher.renderAllFeatures(pass, frame); }
+VertexConsumer 多一个 setUv3(float, float)(ClientScenePainter.Shifted 转手)
+GlobalSettingsUniform.update 的 DeltaTracker 参数 → float 的局部 tick
+```
+`MixinGuiGraphics` 的 `innerBlit` 描述符跟着换成 `com/mojang/renderpearl/api/pipeline|textures/…`。`SceneLabels.mark` 要带上画布(`TextureTarget`):清深度与画代号的 pass 都对着它。
+
+### 服务端与实体 ❗
+- 挥手带动作:`LivingEntity.swing(hand, SwingAnimation, sendToSelf)`;`InteractionResult.SwingSource` 是 `NONE/PREDICTED/SERVER_ONLY`,原版服务端对 `shouldSwing()` 的结果都挥(`swingAndResetAttackStrength`,取自用之前那一叠的 `getInteractAnimation()`,用完可能就没了)。左键的挥手包改名 `ServerboundPunchPacket`,`handlePunch` 按主手的攻击动作挥手并把攻击蓄力清零:她打、挖的每一下走 `ClientPackets.punch()`;右键照原版服务端挥(`Mouse.swing`)。
+- 传送回执带位置:`ServerboundAcceptTeleportationPacket(id, x, y, z, yRot, xRot)`,服务端拿它走一遍 `handlePlayerPositionChange`,起点是 `resetPosition()` 记下的位置。她的一刻不走 `tickPlayer`,回执前先 `resetPosition()`。
+- `Entity.hurtMarked` → `syncVelocity`;`ClientboundPlayerChatPacket.unsignedContent()` 返回 `Optional`;`ServerboundChatPacket` 的签名是 `Optional<MessageSignature>`。
+- `ServerEntity` 的更新间隔是 `UpdateInterval`:`type.hasUpdateInterval() ? UpdateInterval.periodic(type.updateInterval()) : UpdateInterval.NEVER`(与 `ChunkMap` 同一写法)。
+- `Level` 不再有 `fuelValues()`、`potionBrewing()`(`SceneLevel` 删了对应覆写)。
+- `drop(stack, thrownFromHand, Prediction)`;`Inventory.dropAll` 改成 `createItemStackToDrop(stack, true, false)` 加世界,摘下的饰品照它掉;`onEquippedItemBroken(ItemStack, slot)`;`BundleContents.itemCopies()`;`DataComponentPatch` 没有 `entrySet`,取 `split().added()`;`DisplayInfo` 是记录(`title()`);`FriendlyByteBuf` 的 `writeCollection/readList` 删了。
+- 告示牌分面成 `SignTextSlot`(`getText(slot)`、`updateText(fn, slot)`),`SignText` 不可变、改字走 `asMutable().setLine(…).asImmutable()`;告示牌包是 `(pos, lines, slot)`。
+- `BlockState.blocksMotion()` 删除,换成标签 `#minecraft:blocks_motion`;床减半落差变成方块属性 `fallDistanceReduction`,寻路的摔伤读它。床:新增 `AbstractBedBlock`,`startSleepInBed(bed, state, rule, pos)`,规则来自 `bed.getBedRule(level, pos)`。
+- `DirtPathBlock` → `PathBlock`、`RedStoneWireBlock` → `RedstoneWireBlock`。
+- 世界生成:`ConfiguredFeature` 并进 `Feature`(注册表 `Registries.FEATURE`,条目自己会 `place`),`PlacedFeature.feature()` 直接是 `Holder<Feature>`;`Structure.generate` 多一个 `Climate.Sampler`(`randomState.createClimateSampler(SamplerContext.EMPTY_UNCACHED)`);`getStructureManager()` → `getStructureTemplateManager()`。
+- 配方展示上下文:`ContextMap.builder().set(SlotDisplayContext.REGISTRIES, RegistryAccess).buildAndValidate(…)`,`RecipeProbe.resultOf` 收 `RegistryAccess`。
+- authlib:`MinecraftSessionService` → `SessionService`,`yggdrasil.ProfileResult` → `services.ProfileResult`。
+- NeoForge(FML 12):`ModConfig.Type.COMMON` 没了,改用 `LOCAL`,文件名显式给 `numen-common.toml`(不给就丢了玩家填的值);`GatherDataEvent.getLookupProvider()` → `getWorldLookupProvider()`。
+- `StreamCodec.composite` 上限 14 个字段。
+
+### 测试侧
+- 原版 GameTest 服务器的主世界从 `WorldPresets.FLAT` 换成 `FLAT_ALL_DIMENSIONS`(沙漠、67 层砂岩):`GameTestServerWorldMixin` 换回经典超平坦。
+- `ServerChunkCache.tickChunks(ProfilerFiller)` 没有 long 参数了(`ChunkTickShuffleMixin`);`TestData` 的全参构造多了维度;`VanillaRegistries.createLookup()` → `createWorldLookup()`;`ServerPacksSource.createVanillaPackSource()` 返回 `VanillaPackResources`,取 `fullResources()`;`RegistryDataLoader.WORLDGEN_REGISTRIES` → `WORLD_REGISTRIES`;`CommandSourceStack` 的名字构造只收一个 `Component`。
+
+### 插件
+本分支带 Curios `17.0.0+26.3`(API 重排:模组 id 在 `CuriosResources.MOD_ID`,槽类型在 `CuriosSlotTypes.getSlotTypes/getItemSlotTypes(…, isClient)`)、JEI `31.17.0.109`(`IRecipeType`)、Litematica `0.29.1`(MaLiLib `0.30.2`,Fabric 版,普通 `compileOnly`)。不带 YSM、KubeJS、车万女仆、森罗物语厨房,也不带 FTB Quests。
+
+### 验证
+双 loader 编译 + 出包 + datagen + 单测(零跳过)+ 默认 GameTest 两个加载器各 434 条 + 慢批 32 条 + 端到端。
+
+### 只在真机客户端才能目视验证的部分
+沿用 26.2 一档的清单;本档另加:区块层改成 `TerrainUniform` + `ChunkSection` 两块 UBO 之后的看一眼方块层、提交特征改成显式 `PreparedFrame` + 自己的 `RenderPass` 之后的实体与代号、SDL 的保存对话框(记忆导出)、转盘按住移动读 SDL 物理键。
