@@ -14,10 +14,10 @@ import com.dwinovo.numen.api.client.ui.widget.Toggle;
 import java.util.List;
 
 /**
- * 聊天页右边滑出来的资料面板,照原型的 {@code .pane}:大头像、名字、一行状态,下面一组行——人设、模型、声线、权限,各是标题加一行省略的值。
- * 点"模型"在原地展开她能用的模型档案(换模型只在这里;思考档位是档案的一项,在档案里选)。
- * 再往下是若干组一样的行({@link Group}):她的联系人、群的成员与设置,都是"前面一张脸或一枚图标、两行字、行尾一样东西"——
- * 这块面板不知道一行是什么,点了哪一行只把它的标识报出去。
+ * 聊天页右边滑出来的资料面板,照原型的 {@code .pane}:大头像、名字、一行状态,下面是一节一节的内容({@link Section}),照给的顺序排。
+ * 一节有两种:她自己的那几行({@link Details}:人设、模型、声线、权限,各是标题加一行省略的值;点"模型"在原地展开她能用的模型档案,
+ * 换模型只在这里,思考档位是档案的一项,在档案里选),和一组一样的行({@link Group}):她的身体、她的联系人、群的成员与设置,
+ * 都是"前面一张脸或一枚图标、两行字、行尾一样东西"——这块面板不知道一行是什么,点了哪一行只把它的标识报出去。
  *
  * <p>开没开、宽度走到哪由拼页的那一边管({@link #width});模型列表展没展开是这块面板自己的事。
  */
@@ -35,13 +35,16 @@ public final class ProfilePane {
      */
     public record Choice(String id, String name, String detail, String logo, boolean current) {}
 
+    /** 面板里的一节。 */
+    public sealed interface Section permits Details, Group {}
+
     /**
-     * 她自己的那几行;群没有这一组。
+     * 她自己的那几行;群没有这一节。
      *
      * @param model "模型"那行的值(她用的档案,带着它的思考档位)
      */
     public record Details(String personaLabel, String persona, String modelLabel, String model, String voiceLabel, String voice,
-                          String permissionsLabel, String permissions, List<Choice> choices) {}
+                          String permissionsLabel, String permissions, List<Choice> choices) implements Section {}
 
     /** 一行的样子:平常、淡的(还没成的)、新增的入口(次级色,指着变亮)、危险的(失败色)。 */
     public enum Tone { NORMAL, FAINT, ADD, DANGER }
@@ -56,45 +59,55 @@ public final class ProfilePane {
      * @param toggle 行尾的开关,开没开;没有开关是 null
      * @param more   行尾有一枚"更多"钮
      * @param tail   行尾的一截淡字(一个读出来的值);没有是 null
+     * @param folded 这一行收起来了:不占高度、点不了;收与展之间有过渡,所以收起的行也留在组里
      */
     public record Item(String id, Avatar.Face face, String icon, Boolean radio, String title, String value, String badge,
-                       Boolean toggle, boolean more, String tail, Tone tone) {
+                       Boolean toggle, boolean more, String tail, Tone tone, boolean folded) {
 
         /** 前面一张脸的一行。 */
         public static Item face(String id, Avatar.Face face, String title, String value) {
-            return new Item(id, face, null, null, title, value, null, null, false, null, Tone.NORMAL);
+            return new Item(id, face, null, null, title, value, null, null, false, null, Tone.NORMAL, false);
         }
 
         /** 前面一枚图标的一行。 */
         public static Item icon(String id, String icon, String title, String value, Tone tone) {
-            return new Item(id, null, icon, null, title, value, null, null, false, null, tone);
+            return new Item(id, null, icon, null, title, value, null, null, false, null, tone, false);
         }
 
         /** 前面一个单选的圈的一行。 */
         public static Item radio(String id, boolean on, String title, String value) {
-            return new Item(id, null, null, on, title, value, null, null, false, null, Tone.NORMAL);
+            return new Item(id, null, null, on, title, value, null, null, false, null, Tone.NORMAL, false);
         }
 
         /** 行尾一个开关的一行。 */
         public static Item toggle(String id, boolean on, String title, String value) {
-            return new Item(id, null, null, null, title, value, null, on, false, null, Tone.NORMAL);
+            return new Item(id, null, null, null, title, value, null, on, false, null, Tone.NORMAL, false);
         }
 
         /** 只是读出一个值的一行:点不了,行尾一截字。 */
         public static Item readout(String title, String value, String tail) {
-            return new Item(null, null, null, null, title, value, null, null, false, tail, Tone.NORMAL);
+            return new Item(null, null, null, null, title, value, null, null, false, tail, Tone.NORMAL, false);
         }
 
         public Item withBadge(String count) {
-            return new Item(id, face, icon, radio, title, value, count, toggle, more, tail, tone);
+            return new Item(id, face, icon, radio, title, value, count, toggle, more, tail, tone, folded);
         }
 
         public Item withMore() {
-            return new Item(id, face, icon, radio, title, value, badge, toggle, true, tail, tone);
+            return new Item(id, face, icon, radio, title, value, badge, toggle, true, tail, tone, folded);
         }
 
         public Item withTone(Tone as) {
-            return new Item(id, face, icon, radio, title, value, badge, toggle, more, tail, as);
+            return new Item(id, face, icon, radio, title, value, badge, toggle, more, tail, as, folded);
+        }
+
+        /** 行尾再带一个开关。 */
+        public Item withToggle(boolean on) {
+            return new Item(id, face, icon, radio, title, value, badge, on, more, tail, tone, folded);
+        }
+
+        public Item withFolded(boolean away) {
+            return new Item(id, face, icon, radio, title, value, badge, toggle, more, tail, tone, away);
         }
     }
 
@@ -104,15 +117,14 @@ public final class ProfilePane {
      * @param title 这一组上面的名字;没有是 null
      * @param note  这一组下面一段淡字的说明;没有是 null
      */
-    public record Group(String title, List<Item> items, String note) {}
+    public record Group(String title, List<Item> items, String note) implements Section {}
 
     /**
-     * @param key     这是谁的面板:头的动作、"模型"那行的换字过渡按它记
-     * @param details 她自己的那几行;不是她(群、别人的同伴)是 null
-     * @param groups  下面的各组行
-     * @param editTip 左上角那枚"改"的钮的提示;没有这枚钮是 null
+     * @param key      这是谁的面板:头的动作、"模型"那行的换字过渡按它记
+     * @param sections 头像下面的各节,从上到下
+     * @param editTip  左上角那枚"改"的钮的提示;没有这枚钮是 null
      */
-    public record Model(String key, Avatar.Model avatar, String name, String status, Details details, List<Group> groups,
+    public record Model(String key, Avatar.Model avatar, String name, String status, List<? extends Section> sections,
                         String closeTip, String editTip) {}
 
     public interface Listener {
@@ -183,17 +195,19 @@ public final class ProfilePane {
             f.icon("edit", ex + 4, ey + 4, ICON, NumenStyle.mixColor(pal.text2(), pal.text(), eH), 0f);
             f.hit(ex, ey, 18, 18, on::edit, m.editTip());
         }
-        if (m.details() != null) y = rows(f, m, x, y, w, on);
-        for (int i = 0; i < m.groups().size(); i++) y = group(f, m.key() + ":" + i, m.groups().get(i), x, y, w, on);
+        for (int i = 0; i < m.sections().size(); i++) {
+            Section section = m.sections().get(i);
+            y = section instanceof Details d ? rows(f, m.key(), d, x, y, w, on)
+                    : group(f, m.key() + ":" + i, (Group) section, x, y, w, on);
+        }
         content = (y + Math.round(scroll)) - py;
         f.popClip();
     }
 
     /** 一组行:人设、模型(点开是模型列表)、声线、权限。返回这一组下面的纵坐标。 */
-    private int rows(Frame f, Model m, int x, int y, int w, Listener on) {
+    private int rows(Frame f, String key, Details d, int x, int y, int w, Listener on) {
         IDrawSurface s = f.surface();
         PanelPalette pal = f.pal();
-        Details d = m.details();
         float hp = f.hairline();
         // 展开的那一截:高度走 480,里面的东西的不透明度走 320(原型的 .coll)
         float models = f.anim("pane:models", modelsOpen ? 1f : 0f, Ease.T3, Tween.Curve.SHEET);
@@ -210,7 +224,7 @@ public final class ProfilePane {
         row(f, "set", "person", d.personaLabel(), d.persona(), 1f, x, y, w, 0f, null);
         y += ROW_H;
 
-        TextSwap swap = modelLineSwap.computeIfAbsent(m.key(), k -> new TextSwap(d.model()));
+        TextSwap swap = modelLineSwap.computeIfAbsent(key, k -> new TextSwap(d.model()));
         String modelLine = swap.text(d.model(), f.now(), f.reducedMotion());
         s.roundRect(x + 26, y, w - 26, hp, 0f, pal.hair(), 0, 0f);
         row(f, "model", "spark", d.modelLabel(), modelLine, swap.alpha(f.now()), x, y, w, models, () -> modelsOpen = !modelsOpen);
@@ -238,7 +252,10 @@ public final class ProfilePane {
         return y + 8;
     }
 
-    /** 一组行:上面的名字、一块淡底里的各行(行间一道发丝线)、下面的说明。返回这一组下面的纵坐标。 */
+    /**
+     * 一组行:上面的名字、一块淡底里的各行(行间一道发丝线)、下面的说明。收起的行不占高度:收与展之间高度走 480、
+     * 里面的东西的不透明度走 320(原型的 .coll)。返回这一组下面的纵坐标。
+     */
     private static int group(Frame f, String key, Group g, int x, int y, int w, Listener on) {
         IDrawSurface s = f.surface();
         PanelPalette pal = f.pal();
@@ -247,13 +264,27 @@ public final class ProfilePane {
             y += 11 + 3;
         }
         if (!g.items().isEmpty()) {
-            int total = ROW_H * g.items().size();
+            int[] heights = new int[g.items().size()];
+            int total = 0;
+            for (int i = 0; i < heights.length; i++) {
+                float open = f.anim("pane:item:open:" + key + ":" + i, g.items().get(i).folded() ? 0f : 1f, Ease.T3, Tween.Curve.SHEET);
+                heights[i] = Math.round(ROW_H * open);
+                total += heights[i];
+            }
             s.roundRect(x, y, w, total, 4f, pal.s1(), 0, 0f);
             f.pushClip(x, y, w, total);
-            for (int i = 0; i < g.items().size(); i++) {
-                if (i > 0) s.roundRect(x + 26, y, w - 26, f.hairline(), 0f, pal.hair(), 0, 0f);
-                item(f, key + ":" + i, g.items().get(i), x, y, w, on);
-                y += ROW_H;
+            for (int i = 0; i < heights.length; i++) {
+                Item it = g.items().get(i);
+                float shown = f.anim("pane:item:shown:" + key + ":" + i, it.folded() ? 0f : 1f, Ease.T2, Tween.Curve.SHEET);
+                if (heights[i] > 0) {
+                    f.pushClip(x, y, w, heights[i]);
+                    s.pushAlpha(shown);
+                    if (i > 0) s.roundRect(x + 26, y, w - 26, f.hairline(), 0f, pal.hair(), 0, 0f);
+                    item(f, key + ":" + i, it, x, y, w, on);
+                    s.popAlpha();
+                    f.popClip();
+                }
+                y += heights[i];
             }
             f.popClip();
         }
@@ -266,7 +297,7 @@ public final class ProfilePane {
         IDrawSurface s = f.surface();
         PanelPalette pal = f.pal();
         int h = ROW_H;
-        boolean can = it.id() != null;
+        boolean can = it.id() != null && !it.folded();
         float hv = f.hover("pane:item:" + key, can && f.over(x, y, w, h));
         if (can) s.roundRect(x, y, w, h, 0f, PanelPalette.fade(pal.s1(), hv), 0, 0f);
         int ink = switch (it.tone()) {

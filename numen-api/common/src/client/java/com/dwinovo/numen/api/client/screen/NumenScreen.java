@@ -903,20 +903,6 @@ public final class NumenScreen extends Screen {
     private int modalCardY() { return top + Math.max(10, (panelH - modalCardH()) / 2); }
     private int modalCardBottom() { return modalCardY() + Math.min(modalCardH(), panelH - 20); }
 
-    /** 让她下线:服务端把她像真玩家那样登出,背包与位置随存档留着;名册与对话都不变,这一边没有什么要收拾的。 */
-    private void sendOffline(UUID target) {
-        NumenNetwork.sendToServer(new com.dwinovo.numen.api.network.payload.OfflineRequestPayload(target));
-    }
-
-    /** 让留在外面的她上线:就是按她的名字再召唤一次,服务端把她带回她下线时的位置。 */
-    private void sendOnline(UUID target) {
-        String name = NumenRoster.instance().name(target);
-        if (name != null) {
-            NumenNetwork.sendToServer(new com.dwinovo.numen.api.network.payload.SummonRequestPayload(name,
-                    com.dwinovo.numen.api.entity.SummonSetup.NONE));
-        }
-    }
-
     /** 删除确认:危险操作的最后一道闸——卡外点击吞掉、Esc 取消、删除钮红色。 */
     private void openDismissConfirm(UUID target) {
         dismissDialog.open(overlayUi, railX, top, panelW, panelH,
