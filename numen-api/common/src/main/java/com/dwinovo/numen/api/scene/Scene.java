@@ -12,6 +12,8 @@ import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.network.protocol.game.ClientboundAddEntityPacket;
+import net.minecraft.network.protocol.game.ClientboundAddPlayerPacket;
+import net.minecraft.network.protocol.game.ClientboundRotateHeadPacket;
 import net.minecraft.network.protocol.game.ClientboundSetEntityDataPacket;
 import net.minecraft.network.protocol.game.ClientboundSetEquipmentPacket;
 import net.minecraft.network.protocol.game.ClientboundSetPassengersPacket;
@@ -126,9 +128,11 @@ public record Scene(ResourceKey<Level> dimension, Holder<DimensionType> dimensio
         }
     }
 
-    /** 这一版带的种类:出场、同步数据、装备、属性、乘客。顺序就是写下去的种类字节。 */
+    /** 这一版带的种类:出场(本版玩家有自己的出场包)、头的朝向、同步数据、装备、属性、乘客。顺序就是写下去的种类字节。 */
     private static final List<PacketKind<?>> KINDS = List.of(
             new PacketKind<>(ClientboundAddEntityPacket.class, ClientboundAddEntityPacket::new),
+            new PacketKind<>(ClientboundAddPlayerPacket.class, ClientboundAddPlayerPacket::new),
+            new PacketKind<>(ClientboundRotateHeadPacket.class, ClientboundRotateHeadPacket::new),
             new PacketKind<>(ClientboundSetEntityDataPacket.class, ClientboundSetEntityDataPacket::new),
             new PacketKind<>(ClientboundSetEquipmentPacket.class, ClientboundSetEquipmentPacket::new),
             new PacketKind<>(ClientboundUpdateAttributesPacket.class, ClientboundUpdateAttributesPacket::new),

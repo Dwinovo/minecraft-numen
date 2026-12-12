@@ -12,6 +12,8 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.network.protocol.game.ClientboundAddEntityPacket;
+import net.minecraft.network.protocol.game.ClientboundAddPlayerPacket;
+import net.minecraft.network.protocol.game.ClientboundRotateHeadPacket;
 import net.minecraft.network.protocol.game.ClientboundSetEntityDataPacket;
 import net.minecraft.network.protocol.game.ClientboundSetEquipmentPacket;
 import net.minecraft.network.protocol.game.ClientboundSetPassengersPacket;
@@ -96,27 +98,35 @@ final class SceneEntities {
             if (packet instanceof ClientboundAddEntityPacket add) {
                 return BuiltInRegistries.ENTITY_TYPE.getKey(add.getType()).toString();
             }
+            if (packet instanceof ClientboundAddPlayerPacket) {
+                return BuiltInRegistries.ENTITY_TYPE.getKey(EntityType.PLAYER).toString();
+            }
         }
         return "unknown";
     }
 
     /** 建一只、放进假世界、套上同步数据、装备与属性;建不出来(玩家不在玩家列表里、模组实体不肯建)是 null。 */
     private static Entity add(SceneLevel level, ClientPacketListener connection, Scene.Entity data) {
-        ClientboundAddEntityPacket add = null;
+        Entity entity = null;
+        boolean spawned = false;
         for (Packet<? super ClientGamePacketListener> packet : data.packets()) {
-            if (packet instanceof ClientboundAddEntityPacket first) {
-                add = first;
+            if (packet instanceof ClientboundAddEntityPacket add) {
+                entity = spawn(level, add);
+                spawned = true;
+                break;
+            }
+            if (packet instanceof ClientboundAddPlayerPacket add) {
+                entity = spawn(level, connection, add);
+                spawned = true;
                 break;
             }
         }
-        if (add == null) {
+        if (!spawned) {
             throw new IllegalStateException("the scene has no spawn packet for " + data.id());
         }
-        Entity entity = create(level, connection, add);
         if (entity == null) {
             return null;
         }
-        entity.recreateFromPacket(add);
         // 不 tick,"上一刻"就是这一刻,免得插值出错位
         entity.setOldPosAndRot();
         // 这是我们自己的副本,代号由我们标,不画原版的名字牌
@@ -128,6 +138,8 @@ final class SceneEntities {
                 equipment(entity, equipment);
             } else if (packet instanceof ClientboundUpdateAttributesPacket attributes) {
                 attributes(entity, attributes);
+            } else if (packet instanceof ClientboundRotateHeadPacket head) {
+                head(entity, head);
             } else {
 
             }
@@ -136,22 +148,41 @@ final class SceneEntities {
         return entity;
     }
 
-    /**
-     * 对 {@code ClientPacketListener#createEntityFromPacket}:玩家用玩家列表里的档案造 {@code RemotePlayer}(它只收客户端的真世界,
-     * 造出来后换到假世界),不在列表里造不了;别的类型 {@code type.create}。
-     */
-    private static Entity create(SceneLevel level, ClientPacketListener connection, ClientboundAddEntityPacket add) {
-        EntityType<?> type = add.getType();
-        if (type != EntityType.PLAYER) {
-            return type.create(level);
+    /** 对 {@code handleAddEntity}:按类型造一只,套上出场包里的位置与朝向;这个类型造不出来是 null。 */
+    private static Entity spawn(SceneLevel level, ClientboundAddEntityPacket add) {
+        Entity entity = add.getType().create(level);
+        if (entity != null) {
+            entity.recreateFromPacket(add);
         }
-        PlayerInfo info = connection.getPlayerInfo(add.getUUID());
+        return entity;
+    }
+
+    /**
+     * 对 {@code handleAddPlayer}(本版玩家有自己的出场包):用玩家列表里的档案造 {@code RemotePlayer}(它只收客户端的真世界,
+     * 造出来后换到假世界),套上包里的位置与朝向;不在列表里造不了,是 null。
+     */
+    private static Entity spawn(SceneLevel level, ClientPacketListener connection, ClientboundAddPlayerPacket add) {
+        PlayerInfo info = connection.getPlayerInfo(add.getPlayerId());
         if (info == null) {
             return null;
         }
         RemotePlayer player = new RemotePlayer(Minecraft.getInstance().level, info.getProfile());
         ((EntityLevelInvoker) player).numen$setLevel(level);
+        player.setId(add.getEntityId());
+        player.syncPacketPositionCodec(add.getX(), add.getY(), add.getZ());
+        player.absMoveTo(add.getX(), add.getY(), add.getZ(), add.getyRot() * 360 / 256.0F, add.getxRot() * 360 / 256.0F);
         return player;
+    }
+
+    /** 对 {@code handleRotateHead}:原版分几刻转过去、身体随后跟上,这里不 tick,头与身体都直接到位。 */
+    private static void head(Entity entity, ClientboundRotateHeadPacket packet) {
+        if (entity instanceof LivingEntity living) {
+            float yaw = packet.getYHeadRot() * 360 / 256.0F;
+            living.yHeadRot = yaw;
+            living.yHeadRotO = yaw;
+            living.yBodyRot = yaw;
+            living.yBodyRotO = yaw;
+        }
     }
 
     /** 对 {@code handleSetEntityData}。 */

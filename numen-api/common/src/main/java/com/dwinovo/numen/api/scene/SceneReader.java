@@ -8,10 +8,13 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientGamePacketListener;
+import net.minecraft.network.protocol.game.ClientboundRotateHeadPacket;
 import net.minecraft.server.level.ServerEntity;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -165,6 +168,10 @@ final class SceneReader {
                 packets.add(packet);
             }
         });
+        // 本版玩家的出场包不带头的朝向(别的实体的出场包带),原版等他转头时才发;场景只有这一刻,把此刻的补上
+        if (entity instanceof Player && packets.size() < Scene.MAX_PACKETS) {
+            packets.add(new ClientboundRotateHeadPacket(entity, (byte) Mth.floor(entity.getYHeadRot() * 256.0F / 360.0F)));
+        }
         return new Scene.Entity(EntityLabel.of(entity), EntityLabel.name(entity), packets);
     }
 }
