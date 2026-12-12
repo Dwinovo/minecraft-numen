@@ -15,6 +15,7 @@ import com.dwinovo.numen.api.client.agent.ConversationStatuses;
 import com.dwinovo.numen.api.client.agent.Conversations;
 import com.dwinovo.numen.api.client.agent.ThinkingWords;
 import com.dwinovo.numen.api.client.agent.NumenRoster;
+import com.dwinovo.numen.api.client.data.ClientNumenState;
 import com.dwinovo.numen.api.client.data.ClientPrefs;
 import com.dwinovo.numen.api.client.screen.UiTheme;
 import com.dwinovo.numen.api.client.seat.ClientSeats;
@@ -29,10 +30,12 @@ import com.dwinovo.numen.api.client.ui.part.ProfilePane;
 import com.dwinovo.numen.api.client.ui.part.Rail;
 import com.dwinovo.numen.api.data.ModLanguageData;
 import com.dwinovo.numen.api.data.ModLanguageData.Keys;
+import com.dwinovo.numen.api.entity.BackpackMenu;
 import com.dwinovo.numen.api.mind.LibraryDesk;
 import com.dwinovo.numen.api.owner.Libraries;
 import com.dwinovo.numen.api.mind.Slot;
 import com.dwinovo.numen.api.social.Party;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.resources.language.I18n;
@@ -407,7 +410,30 @@ public final class ChatPage {
     private ProfilePane.Model paneModel(Conversation c, long now) {
         UUID her = Conversations.instance().soloOf(c);
         return new ProfilePane.Model(c.id(), ContactLook.avatar(c, ConversationStatuses.of(c, isCurrent(c))), name(c), host.statusLine(c, now),
-                details(her), List.of(herContacts(her)), I18n.get(ModLanguageData.Keys.PANE_CLOSE), null);
+                List.of(body(her), details(her), herContacts(her)), I18n.get(ModLanguageData.Keys.PANE_CLOSE), null);
+    }
+
+    private static final String ITEM_ONLINE = "online", ITEM_BACKPACK = "backpack";
+
+    /**
+     * 她的身体那一组:在不在线的开关,和她的背包。她不在世界里时背包那一行收起;在世界里但主人够不着她({@link BackpackMenu#reachable})时,
+     * 那一行是淡的、点不了,写着为什么。
+     */
+    private ProfilePane.Group body(UUID her) {
+        boolean online = ConversationStatuses.online(her);
+        var me = Minecraft.getInstance().player;
+        var there = me == null ? null : me.level().getPlayerByUUID(her);
+        boolean far = online && !(there != null && BackpackMenu.reachable(me, there));
+        long stacks = ClientNumenState.get(her).map(body -> body.items().stream().filter(stack -> !stack.isEmpty()).count()
+                + (body.offhand().isEmpty() ? 0 : 1)).orElse(0L);
+        ProfilePane.Item backpack = far
+                ? ProfilePane.Item.icon(null, "chest", I18n.get(Keys.PANE_BACKPACK), I18n.get(Keys.PANE_BACKPACK_FAR),
+                        ProfilePane.Tone.FAINT)
+                : ProfilePane.Item.icon(ITEM_BACKPACK, "chest", I18n.get(Keys.PANE_BACKPACK), I18n.get(Keys.PANE_BACKPACK_STACKS, stacks),
+                        ProfilePane.Tone.NORMAL);
+        return new ProfilePane.Group(null, List.of(
+                ProfilePane.Item.icon(ITEM_ONLINE, "power", I18n.get(Keys.PANE_ONLINE), null, ProfilePane.Tone.NORMAL).withToggle(online),
+                backpack.withFolded(!online)), null);
     }
 
     /** 她自己的那几行:人设、模型(连同她能用的模型档案,各带着自己的思考档位)、声线、权限。 */
@@ -498,6 +524,11 @@ public final class ChatPage {
             public void item(String id, int x, int y) {
                 if (id.equals(ITEM_ADD)) actions.addContact(her);
                 else if (id.startsWith(ITEM_OPEN)) host.openRoom(id.substring(ITEM_OPEN.length()));
+                else if (id.equals(ITEM_BACKPACK)) BodyActions.backpack(her);
+                else if (id.equals(ITEM_ONLINE)) {
+                    if (ConversationStatuses.online(her)) BodyActions.offline(her);
+                    else BodyActions.online(her);
+                }
             }
         };
     }
@@ -513,7 +544,7 @@ public final class ChatPage {
         String close = I18n.get(ModLanguageData.Keys.PANE_CLOSE);
         if (room.group()) {
             boolean owner = ContactLook.isMe(room.owner());
-            return new ProfilePane.Model(room.id(), avatar, room.name(), I18n.get(Keys.CONTACTS_MEMBERS, room.members().size()), null,
+            return new ProfilePane.Model(room.id(), avatar, room.name(), I18n.get(Keys.CONTACTS_MEMBERS, room.members().size()),
                     groupGroups(contacts, room, owner), close, owner ? I18n.get(Keys.CONTACTS_RENAME_TITLE) : null);
         }
         ProfilePane.Group leave = new ProfilePane.Group(null, List.of(ProfilePane.Item.icon(ITEM_REMOVE, "x",
@@ -522,14 +553,14 @@ public final class ChatPage {
             Who peer = ContactLook.peer(room);
             String note = peer.ownerName().isBlank() ? I18n.get(Keys.CONTACTS_DIRECT_NOTE_NO_OWNER, ContactLook.name(peer))
                     : I18n.get(Keys.CONTACTS_DIRECT_NOTE, ContactLook.name(peer), peer.ownerName());
-            return new ProfilePane.Model(room.id(), avatar, ContactLook.name(peer), ContactLook.caption(peer), null,
+            return new ProfilePane.Model(room.id(), avatar, ContactLook.name(peer), ContactLook.caption(peer),
                     List.of(new ProfilePane.Group(null, List.of(), note), leave), close, null);
         }
         // 只是看着的两方聊天:两位各一行,说明为什么看得到
         List<ProfilePane.Item> two = new ArrayList<>();
         for (Who who : room.members()) two.add(ProfilePane.Item.face(null, ContactLook.face(who), ContactLook.name(who), ContactLook.caption(who)));
         Who ours = room.members().stream().filter(ContactLook::mine).findFirst().orElse(room.members().get(0));
-        return new ProfilePane.Model(room.id(), avatar, ContactLook.title(room), I18n.get(Keys.CONTACTS_SECTION_CONTACTS), null,
+        return new ProfilePane.Model(room.id(), avatar, ContactLook.title(room), I18n.get(Keys.CONTACTS_SECTION_CONTACTS),
                 List.of(new ProfilePane.Group(null, two, I18n.get(Keys.CONTACTS_WATCHING_NOTE, ContactLook.name(ours))), leave),
                 close, null);
     }
@@ -543,8 +574,8 @@ public final class ChatPage {
                     chief ? I18n.get(Keys.CONTACTS_GROUP_OWNER) : ContactLook.caption(who));
             // 能对他做点什么的才有"更多":自己的同伴(带她出去),或者自己是群主时的别人
             boolean can = !ContactLook.isMe(who) && (owner || ContactLook.mine(who));
-            members.add(can ? new ProfilePane.Item(ITEM_MEMBER + who.party().id(), item.face(), null, null, item.title(), item.value(),
-                    null, null, true, null, ProfilePane.Tone.NORMAL) : item);
+            members.add(can ? ProfilePane.Item.face(ITEM_MEMBER + who.party().id(), item.face(), item.title(), item.value()).withMore()
+                    : item);
         }
         for (Request request : contacts.started()) {
             if (!room.id().equals(request.chat())) continue;
