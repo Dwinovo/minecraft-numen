@@ -1,6 +1,6 @@
 package com.dwinovo.numen.plugins.minecraft.tools.station;
 
-import net.minecraft.core.Holder;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.level.block.entity.BeaconBlockEntity;
 
@@ -20,26 +20,27 @@ public final class BeaconEffects {
     private BeaconEffects() {}
 
     /** 这个层数下能选的主效果,按原版的先后。 */
-    public static List<Holder<MobEffect>> primaries(int levels) {
-        List<Holder<MobEffect>> out = new ArrayList<>();
-        for (int tier = 0; tier < Math.min(levels, BeaconBlockEntity.BEACON_EFFECTS.size() - 1); tier++) {
-            out.addAll(BeaconBlockEntity.BEACON_EFFECTS.get(tier));
+    public static List<MobEffect> primaries(int levels) {
+        List<MobEffect> out = new ArrayList<>();
+        for (int tier = 0; tier < Math.min(levels, BeaconBlockEntity.BEACON_EFFECTS.length - 1); tier++) {
+            out.addAll(List.of(BeaconBlockEntity.BEACON_EFFECTS[tier]));
         }
         return out;
     }
 
     /** 这个层数下除了"和主效果一样"之外能选的副效果。 */
-    public static List<Holder<MobEffect>> secondaries(int levels) {
-        return levels >= SECONDARY_LEVELS ? BeaconBlockEntity.BEACON_EFFECTS.get(BeaconBlockEntity.BEACON_EFFECTS.size() - 1)
+    public static List<MobEffect> secondaries(int levels) {
+        return levels >= SECONDARY_LEVELS ? List.of(BeaconBlockEntity.BEACON_EFFECTS[BeaconBlockEntity.BEACON_EFFECTS.length - 1])
                 : List.of();
     }
 
     /** 效果的名字:注册表里的路径,{@code haste}。 */
-    public static String name(Holder<MobEffect> effect) {
-        return effect.unwrapKey().map(key -> key.location().getPath()).orElse("?");
+    public static String name(MobEffect effect) {
+        var key = BuiltInRegistries.MOB_EFFECT.getKey(effect);
+        return key == null ? "?" : key.getPath();
     }
 
-    public static List<String> names(List<Holder<MobEffect>> effects) {
+    public static List<String> names(List<MobEffect> effects) {
         return effects.stream().map(BeaconEffects::name).toList();
     }
 }

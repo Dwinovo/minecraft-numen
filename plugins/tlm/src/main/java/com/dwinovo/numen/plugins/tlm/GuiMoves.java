@@ -111,7 +111,7 @@ final class GuiMoves {
         if (in.isEmpty()) {
             return slot.getMaxStackSize(stack);
         }
-        return ItemStack.isSameItemSameComponents(in, stack) ? Math.max(0, slot.getMaxStackSize(in) - in.getCount()) : 0;
+        return ItemStack.isSameItemSameTags(in, stack) ? Math.max(0, slot.getMaxStackSize(in) - in.getCount()) : 0;
     }
 
     /** 放着东西的格在前、空格在后,各自保持原来的先后。 */

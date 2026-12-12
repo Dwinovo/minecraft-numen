@@ -5,10 +5,10 @@ import com.dwinovo.numen.api.NumenPlugins;
 import com.dwinovo.numen.api.plugin.PluginRoster;
 import dev.ftb.mods.ftbquests.events.ObjectCompletedEvent;
 import dev.ftb.mods.ftbteams.api.event.TeamEvent;
-import net.neoforged.neoforge.common.NeoForge;
-import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
-import net.neoforged.neoforge.event.server.ServerStoppedEvent;
-import net.neoforged.neoforge.event.tick.ServerTickEvent;
+import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.event.entity.EntityJoinLevelEvent;
+import net.minecraftforge.event.server.ServerStoppedEvent;
 
 import java.nio.file.Path;
 
@@ -30,7 +30,7 @@ public final class NumenFtbQuests {
 
     /** 由 {@code Builtin} 在确认 FTB Quests 在场后调用。 */
     public static void install(Path content) {
-        // FTB 的事件与 NeoForge 总线上的监听、对 Architectury 的 Mixin 都在门外,撤不回:卸下要重启
+        // FTB 的事件与 Forge 总线上的监听、对 Architectury 的 Mixin 都在门外,撤不回:卸下要重启
         NumenPlugins.register(FtbqApi.NAMESPACE, PluginRoster.Unloading.NEEDS_RESTART, numen -> {
             // 事件两侧都要登记(服务端的发出口靠它挡,主人客户端的队列靠它投递),所以直接调,不放进 onClient
             FtbqEvents.bind(numen);
@@ -40,17 +40,20 @@ public final class NumenFtbQuests {
             ObjectCompletedEvent.QUEST.register(QuestWatch::onCompleted);
             ObjectCompletedEvent.CHAPTER.register(QuestWatch::onCompleted);
             TeamEvent.PLAYER_CHANGED.register(QuestWatch::onTeamChanged);
-            NeoForge.EVENT_BUS.addListener((EntityJoinLevelEvent e) -> QuestWatch.onJoinLevel(e.getEntity()));
-            NeoForge.EVENT_BUS.addListener((ServerTickEvent.Post e) -> {
-                QuestWatch.onTickEnd(e.getServer());
-                InviteWatch.onTickEnd(e.getServer());
+            MinecraftForge.EVENT_BUS.addListener((EntityJoinLevelEvent e) -> QuestWatch.onJoinLevel(e.getEntity()));
+            MinecraftForge.EVENT_BUS.addListener((TickEvent.ServerTickEvent e) -> {
+                // Forge 的 tick 事件一 tick 发两次(START/END),不判 phase 会跑两遍
+                if (e.phase == TickEvent.Phase.END) {
+                    QuestWatch.onTickEnd(e.getServer());
+                    InviteWatch.onTickEnd(e.getServer());
+                }
             });
             numen.on(CompanionEvent.REMOVE, body -> {
                 QuestWatch.forget(body.getUUID());
                 InviteWatch.forget(body.getUUID());
             });
             // 两本账都是这个世界的,不作废会跟着进下一个存档
-            NeoForge.EVENT_BUS.addListener((ServerStoppedEvent e) -> {
+            MinecraftForge.EVENT_BUS.addListener((ServerStoppedEvent e) -> {
                 QuestWatch.clear();
                 InviteWatch.clear();
             });

@@ -35,10 +35,12 @@ record GateTerrain(Gate gate) implements TerrainPolicy {
 
     /** 对 {@code pos}(此刻是 {@code state})做 {@code change} 是权限层的哪个动作:挖是拆这一格,放是往里放那块方块的物品。 */
     static Action action(Change change, BlockPos pos, BlockState state) {
-        return switch (change) {
-            case Change.Dig dig -> Action.breakBlock(pos, state);
-            case Change.Place place -> Action.place(pos, state, itemOf(place));
-        };
+        if (change instanceof Change.Dig) {
+            return Action.breakBlock(pos, state);
+        } else {
+            Change.Place place = (Change.Place) change;
+            return Action.place(pos, state, itemOf(place));
+        }
     }
 
     /** 放的是什么物品:水方块没有物品形态,倒水用的是水桶。 */

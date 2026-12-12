@@ -41,7 +41,7 @@ class HerQueueTest {
             assertEquals(List.of(1L, 2L), queued.stream().map(e -> e.entry().seq()).toList());
             assertEquals(List.of(false, true), queued.stream().map(e -> e.entry().urgent()).toList(),
                     "overheard talk never wakes her, the owner's words always do");
-            assertEquals(queued.get(0), overheard.stored().getFirst());
+            assertEquals(queued.get(0), overheard.stored().get(0));
         }
     }
 
@@ -75,11 +75,11 @@ class HerQueueTest {
             assertEquals(EventQueue.DEFAULT_CAP, queued.size());
             List<SeatEvent> notes = queued.stream().filter(e -> EventTypes.DROPPED.equals(e.type())).toList();
             assertEquals(1, notes.size(), "one entry says what was lost, not one per eviction");
-            assertEquals(6, EventQueue.droppedCount(notes.getFirst().text()));
+            assertEquals(6, EventQueue.droppedCount(notes.get(0).text()));
             assertTrue(queued.stream().noneMatch(e -> e.text().contains("broadcast 0<") || e.text().contains("broadcast 5<")),
                     "the oldest went first");
             assertTrue(queued.stream().anyMatch(e -> e.text().contains("broadcast 204<")), "the newest stayed");
-            assertEquals(EventTypes.DROPPED, last.stored().getLast().type(), "the push told what it stored, the note last");
+            assertEquals(EventTypes.DROPPED, last.stored().get(last.stored().size() - 1).type(), "the push told what it stored, the note last");
             assertFalse(last.evicted().isEmpty());
 
             db.reopen();

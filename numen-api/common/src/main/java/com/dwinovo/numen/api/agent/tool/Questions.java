@@ -155,10 +155,11 @@ public final class Questions {
      * 不想答也是主人的一种回复:问到了、回复拿到了,这次调用是成了的,不是失败。
      */
     public static String result(Reply reply) {
-        return switch (reply) {
-            case Reply.Answered answered -> answered(answered.answers());
-            case Reply.Declined declined -> ToolOutcome.success(DECLINED);
-        };
+        if (reply instanceof Reply.Answered answered) {
+            return answered(answered.answers());
+        } else {
+            return ToolOutcome.success(DECLINED);
+        }
     }
 
     private static String answered(List<Answer> answers) {

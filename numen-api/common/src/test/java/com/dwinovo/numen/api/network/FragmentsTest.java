@@ -3,9 +3,9 @@ package com.dwinovo.numen.api.network;
 import com.dwinovo.numen.api.network.payload.CompanionListPayload;
 import com.dwinovo.numen.api.network.payload.FragmentPayload;
 import com.dwinovo.numen.api.network.payload.SeatPayload;
-import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
-import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.network.FriendlyByteBuf;
+import com.dwinovo.numen.api.network.NumenPayload;
 import net.minecraft.resources.ResourceLocation;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
@@ -27,7 +27,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 @Tag("mc")
 class FragmentsTest {
 
-    private static final ResourceLocation KIND = ResourceLocation.fromNamespaceAndPath("numen", "seat_to_server");
+    private static final ResourceLocation KIND = new ResourceLocation("numen", "seat_to_server");
 
     private static byte[] bytes(int n) {
         byte[] out = new byte[n];
@@ -38,7 +38,7 @@ class FragmentsTest {
     }
 
     private static FragmentPayload fragment(Wire wire, int id, int index, int count, byte[] chunk) {
-        return new FragmentPayload(FragmentPayload.typeOf(wire), id, index, count,
+        return new FragmentPayload(FragmentPayload.idOf(wire), id, index, count,
                 index == 0 ? Optional.of(KIND) : Optional.empty(), chunk);
     }
 
@@ -46,11 +46,11 @@ class FragmentsTest {
     private static byte[] sentAndAssembled(Wire wire, byte[] message) {
         Fragments.Inbox inbox = new Fragments.Inbox(wire);
         Fragments.Outcome last = null;
-        for (CustomPacketPayload packet : Fragments.split(wire, 7, KIND, message)) {
-            ByteBuf buf = Unpooled.buffer();
-            FragmentPayload.codecOf(wire).encode(buf, (FragmentPayload) packet);
+        for (NumenPayload packet : Fragments.split(wire, 7, KIND, message)) {
+            FriendlyByteBuf buf = new FriendlyByteBuf(Unpooled.buffer());
+            packet.write(buf);
             assertTrue(wire.holds(buf.readableBytes()), "a fragment is one packet: " + buf.readableBytes());
-            last = inbox.accept(FragmentPayload.codecOf(wire).decode(buf));
+            last = inbox.accept(FragmentPayload.decoderOf(wire).apply(buf));
         }
         Fragments.Complete whole = assertInstanceOf(Fragments.Complete.class, last);
         assertEquals(KIND, whole.kind());
@@ -74,11 +74,11 @@ class FragmentsTest {
     @Test
     void everyFragmentButTheLastIsFullAndOnlyTheFirstNamesTheKind() {
         int chunk = Fragments.chunkBytes(Wire.TO_SERVER);
-        List<CustomPacketPayload> cut = Fragments.split(Wire.TO_SERVER, 3, KIND, bytes(2 * chunk + 5));
+        List<NumenPayload> cut = Fragments.split(Wire.TO_SERVER, 3, KIND, bytes(2 * chunk + 5));
         assertEquals(3, cut.size());
         for (int i = 0; i < 3; i++) {
             FragmentPayload f = (FragmentPayload) cut.get(i);
-            assertEquals(3, f.id());
+            assertEquals(3, f.message());
             assertEquals(i, f.index());
             assertEquals(3, f.count());
             assertEquals(i == 0, f.inner().isPresent());
@@ -89,14 +89,14 @@ class FragmentsTest {
     /** 最坏的头(负数 id 的 VarInt 占 5 字节、很长的种类)加满一片,仍是一个包。 */
     @Test
     void aFullFragmentWithTheWorstHeaderStillFitsOnePacket() {
-        ResourceLocation longest = ResourceLocation.fromNamespaceAndPath("n".repeat(20), "p".repeat(43));
+        ResourceLocation longest = new ResourceLocation("n".repeat(20), "p".repeat(43));
         for (Wire wire : Wire.values()) {
-            FragmentPayload worst = new FragmentPayload(FragmentPayload.typeOf(wire), Integer.MIN_VALUE, 0,
+            FragmentPayload worst = new FragmentPayload(FragmentPayload.idOf(wire), Integer.MIN_VALUE, 0,
                     Fragments.maxCount(wire), Optional.of(longest), bytes(Fragments.chunkBytes(wire)));
-            ByteBuf buf = Unpooled.buffer();
-            FragmentPayload.codecOf(wire).encode(buf, worst);
+            FriendlyByteBuf buf = new FriendlyByteBuf(Unpooled.buffer());
+            worst.write(buf);
             assertTrue(wire.holds(buf.readableBytes()), wire + " " + buf.readableBytes());
-            FragmentPayload back = FragmentPayload.codecOf(wire).decode(buf);
+            FragmentPayload back = FragmentPayload.decoderOf(wire).apply(buf);
             assertEquals(longest, back.inner().orElseThrow());
             assertArrayEquals(worst.chunk(), back.chunk());
         }
@@ -108,24 +108,24 @@ class FragmentsTest {
         return new SeatPayload(SeatPayload.TO_SERVER, "-".repeat(replyChars));
     }
 
-    private static List<CustomPacketPayload> sent(SeatPayload p) {
-        return Fragments.packets(Wire.TO_SERVER, SeatPayload.TO_SERVER_CODEC, p, Unpooled::buffer);
+    private static List<NumenPayload> sent(SeatPayload p) {
+        return Fragments.packets(Wire.TO_SERVER, p);
     }
 
     @Test
     void aMessageThatFitsOnePacketGoesAsItselfWithNoFragmentAtAll() {
         SeatPayload small = answer(100);
-        List<CustomPacketPayload> packets = sent(small);
+        List<NumenPayload> packets = sent(small);
         assertEquals(1, packets.size());
         assertSame(small, packets.get(0));
 
         // 正好装满一个包的边界:还是它自己;多一个字节才分片
         int fill = Wire.TO_SERVER.bytes() - 200;
-        while (Wire.size(SeatPayload.TO_SERVER_CODEC, answer(fill), Unpooled::buffer) < Wire.TO_SERVER.bytes()) {
+        while (Wire.size(answer(fill)) < Wire.TO_SERVER.bytes()) {
             fill++;
         }
         SeatPayload exact = answer(fill);
-        assertEquals(Wire.TO_SERVER.bytes(), Wire.size(SeatPayload.TO_SERVER_CODEC, exact, Unpooled::buffer));
+        assertEquals(Wire.TO_SERVER.bytes(), Wire.size(exact));
         assertSame(exact, sent(exact).get(0));
         SeatPayload over = answer(fill + 1);
         assertTrue(sent(over).get(0) instanceof FragmentPayload, "one byte over the packet is cut");
@@ -134,8 +134,8 @@ class FragmentsTest {
     @Test
     void aBigAnswerGoesUpAsFragmentsAndComesBackEqual() {
         SeatPayload big = answer(400_000);
-        assertEquals(big, Fragments.crossed(Wire.TO_SERVER, SeatPayload.TO_SERVER_CODEC, big));
-        List<CustomPacketPayload> packets = sent(big);
+        assertEquals(big, Fragments.crossed(Wire.TO_SERVER, SeatPayload.decoderOf(Wire.TO_SERVER), big));
+        List<NumenPayload> packets = sent(big);
         assertTrue(packets.size() > 10, "" + packets.size());
         assertTrue(packets.stream().allMatch(p -> p instanceof FragmentPayload));
     }
@@ -144,21 +144,19 @@ class FragmentsTest {
     void aBigRequestGoesDownAsFragmentsWhenItIsOverTheDownwardPacketAndNotBefore() {
         String code = "x".repeat(Wire.TO_CLIENT.bytes() + 10);
         SeatPayload big = new SeatPayload(SeatPayload.TO_CLIENT, code);
-        assertEquals(big, Fragments.crossed(Wire.TO_CLIENT, SeatPayload.TO_CLIENT_CODEC, big));
-        assertTrue(Fragments.packets(Wire.TO_CLIENT, SeatPayload.TO_CLIENT_CODEC, big, Unpooled::buffer).size() > 1);
+        assertEquals(big, Fragments.crossed(Wire.TO_CLIENT, SeatPayload.decoderOf(Wire.TO_CLIENT), big));
+        assertTrue(Fragments.packets(Wire.TO_CLIENT, big).size() > 1);
 
         SeatPayload fits = new SeatPayload(SeatPayload.TO_CLIENT, "x");
         assertEquals(List.of(fits),
-                Fragments.packets(Wire.TO_CLIENT, SeatPayload.TO_CLIENT_CODEC, fits, Unpooled::buffer));
+                Fragments.packets(Wire.TO_CLIENT, fits));
     }
 
     /** 内容有界的包不分片:装不下是填它的代码错了,仍然当场抛(见 WireTest)。 */
     @Test
     void aPayloadThatDoesNotDeclareFragmentableIsStillOnePacketOrAnError() {
         CompanionListPayload wrong = new CompanionListPayload("w".repeat(Wire.TO_CLIENT.bytes()), List.of());
-        assertThrows(IllegalStateException.class, () -> Fragments.packets(Wire.TO_CLIENT,
-                CompanionListPayload.STREAM_CODEC, wrong, () -> new net.minecraft.network.RegistryFriendlyByteBuf(
-                        Unpooled.buffer(), net.minecraft.core.RegistryAccess.EMPTY)));
+        assertThrows(IllegalStateException.class, () -> Fragments.packets(Wire.TO_CLIENT, wrong));
     }
 
     // ---- 总上限 ----
@@ -267,12 +265,12 @@ class FragmentsTest {
         Wire wire = Wire.TO_SERVER;
         byte[] one = bytes(3 * Fragments.chunkBytes(wire) + 1);
         byte[] two = bytes(2 * Fragments.chunkBytes(wire) + 9);
-        List<CustomPacketPayload> a = Fragments.split(wire, 1, KIND, one);
-        List<CustomPacketPayload> b = Fragments.split(wire, 2, KIND, two);
+        List<NumenPayload> a = Fragments.split(wire, 1, KIND, one);
+        List<NumenPayload> b = Fragments.split(wire, 2, KIND, two);
         Fragments.Inbox inbox = new Fragments.Inbox(wire);
         List<Fragments.Complete> done = new ArrayList<>();
         for (int i = 0; i < Math.max(a.size(), b.size()); i++) {
-            for (List<CustomPacketPayload> side : List.of(a, b)) {
+            for (List<NumenPayload> side : List.of(a, b)) {
                 if (i < side.size() && inbox.accept((FragmentPayload) side.get(i)) instanceof Fragments.Complete c) {
                     done.add(c);
                 }

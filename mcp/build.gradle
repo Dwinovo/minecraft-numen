@@ -48,8 +48,8 @@ repositories {
 dependencies {
     // 落盘的基础件(令牌库、审计日志):api 让消费方透视得到 Io 等类型。
     api project(':store')
-    api 'org.slf4j:slf4j-api:2.0.9'
-    api 'com.google.code.gson:gson:2.10.1'
+    api 'org.slf4j:slf4j-api:2.0.1'
+    api 'com.google.code.gson:gson:2.10'
 
     testImplementation platform('org.junit:junit-bom:5.11.4')
     testImplementation 'org.junit.jupiter:junit-jupiter'

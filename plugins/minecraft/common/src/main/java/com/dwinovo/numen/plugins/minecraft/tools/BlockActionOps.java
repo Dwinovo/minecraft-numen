@@ -26,6 +26,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import net.minecraft.util.Mth;
 
 /**
  * 按键与挖的活:{@code minecraft.work.dig} 与 {@code minecraft.use.block/item/entity/hit} 各自认参数、造一件活,活的名字、调用 id 与期限的起点
@@ -78,7 +79,7 @@ public final class BlockActionOps {
             throw new ApiError(ErrorKind.NOT_FOUND, "the " + cells.size() + " cell(s) given hold nothing to dig — air "
                     + "or fluid — so I did not start", null);
         }
-        int until = count == null ? DigTaskRecord.ALL : Math.clamp(count, 1, MAX_DIG_COUNT);
+        int until = count == null ? DigTaskRecord.ALL : Mth.clamp(count, 1, MAX_DIG_COUNT);
         return new DigTaskRecord(src, level.getGameTime(), cells, kinds, until, labelFor(kinds), what);
     }
 

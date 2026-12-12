@@ -40,7 +40,7 @@ final class QuestSubmit {
             throw new ApiError(ErrorKind.NOT_FOUND, "No quest has the id \"" + asked + "\"; use the id that "
                     + "ftbquests.quest.list or ftbquests.quest.show prints.", Call.of("ftbquests.quest.list"));
         }
-        Optional<TeamData> maybe = file.getTeamData(her);
+        Optional<TeamData> maybe = TeamProgress.of(file, her);
         if (maybe.isEmpty()) {
             throw new ApiError(ErrorKind.FAILED, "FTB Quests has no team progress for you, so nothing can be handed in.",
                     null);

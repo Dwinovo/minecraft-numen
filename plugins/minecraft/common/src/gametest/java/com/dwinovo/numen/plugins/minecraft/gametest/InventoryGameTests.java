@@ -4,7 +4,6 @@ import com.dwinovo.numen.api.entity.CompanionFactory;
 import com.dwinovo.numen.api.entity.NumenPlayer;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.component.DataComponents;
 import net.minecraft.gametest.framework.BeforeBatch;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -12,7 +11,6 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.Difficulty;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.item.component.ItemContainerContents;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 
@@ -68,10 +66,7 @@ public class InventoryGameTests {
         ServerLevel level = helper.getLevel();
         NumenPlayer companion = spawnAt(helper, "gametest_courier", new BlockPos(4, 2, 4), false);
         ItemStack pick = new ItemStack(Items.DIAMOND_PICKAXE);
-        var efficiency = level.registryAccess()
-                .registryOrThrow(net.minecraft.core.registries.Registries.ENCHANTMENT)
-                .getHolderOrThrow(net.minecraft.world.item.enchantment.Enchantments.EFFICIENCY);
-        pick.enchant(efficiency, 3);
+        pick.enchant(net.minecraft.world.item.enchantment.Enchantments.BLOCK_EFFICIENCY, 3);
         companion.getInventory().add(pick);
         // 这条测的是丢出去的是不是原物;丢东西要不要问主人另有用例,这里让主人选"全放行"
         com.dwinovo.numen.api.permission.PermissionStore.of(companion.getServer(), companion.getOwnerUuid())
@@ -84,9 +79,10 @@ public class InventoryGameTests {
             helper.assertTrue(!drops.isEmpty(), "nothing was dropped");
             ItemStack landed = drops.get(0).getItem();
             helper.assertTrue(landed.is(Items.DIAMOND_PICKAXE), "wrong item dropped: " + landed);
-            var enchants = net.minecraft.world.item.enchantment.EnchantmentHelper.getEnchantmentsForCrafting(landed);
-            helper.assertTrue(enchants.getLevel(efficiency) == 3,
-                    "the enchantment did not survive the toss: " + enchants);
+            int efficiency = net.minecraft.world.item.enchantment.EnchantmentHelper.getItemEnchantmentLevel(
+                    net.minecraft.world.item.enchantment.Enchantments.BLOCK_EFFICIENCY, landed);
+            helper.assertTrue(efficiency == 3,
+                    "the enchantment did not survive the toss: " + landed.getEnchantmentTags());
             CompanionFactory.despawn(level.getServer(), companion);
         });
     }
@@ -420,9 +416,7 @@ public class InventoryGameTests {
         ServerLevel level = helper.getLevel();
         NumenPlayer companion = spawnAt(helper, "gametest_cursed", new BlockPos(4, 2, 4), false);
         ItemStack helmet = new ItemStack(Items.IRON_HELMET);
-        helmet.enchant(level.registryAccess()
-                .registryOrThrow(net.minecraft.core.registries.Registries.ENCHANTMENT)
-                .getHolderOrThrow(net.minecraft.world.item.enchantment.Enchantments.BINDING_CURSE), 1);
+        helmet.enchant(net.minecraft.world.item.enchantment.Enchantments.BINDING_CURSE, 1);
         companion.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, helmet);
         ToolRun unequip = lua(companion, "minecraft.gear.remove({slot = \"head\"})");
 
@@ -463,8 +457,9 @@ public class InventoryGameTests {
     public static void holding_an_entry_of_the_list_takes_that_kind(GameTestHelper helper) {
         NumenPlayer companion = spawnAt(helper, "gametest_boxpicker", new BlockPos(4, 2, 4), false);
         ItemStack full = new ItemStack(Items.SHULKER_BOX);
-        full.set(DataComponents.CONTAINER,
-                ItemContainerContents.fromItems(java.util.List.of(new ItemStack(Items.DIAMOND, 3))));
+        net.minecraft.nbt.ListTag stored = new net.minecraft.nbt.ListTag();
+        stored.add(new ItemStack(Items.DIAMOND, 3).save(new net.minecraft.nbt.CompoundTag()));
+        full.getOrCreateTagElement("BlockEntityTag").put("Items", stored);
         companion.getInventory().selected = 5;   // 主手是空的那格
         companion.getInventory().setItem(0, new ItemStack(Items.SHULKER_BOX));
         companion.getInventory().setItem(1, full);
@@ -476,8 +471,9 @@ public class InventoryGameTests {
             helper.assertTrue(hold.succeeded(), "holding the entry failed: " + hold.outcome());
             ItemStack held = companion.getMainHandItem();
             helper.assertTrue(held.is(Items.SHULKER_BOX)
-                            && held.getOrDefault(DataComponents.CONTAINER, ItemContainerContents.EMPTY).stream()
-                                    .anyMatch(s -> s.is(Items.DIAMOND)),
+                            && held.getTagElement("BlockEntityTag") != null
+                                    && held.getTagElement("BlockEntityTag").getList("Items",
+                                            net.minecraft.nbt.Tag.TAG_COMPOUND).size() == 1,
                     "the box in her main hand is not the one holding diamonds: " + held + " " + hold.outcome());
             helper.assertTrue(companion.getInventory().countItem(Items.SHULKER_BOX) == 2, "a box left her backpack");
             CompanionFactory.despawn(helper.getLevel().getServer(), companion);

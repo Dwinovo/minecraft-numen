@@ -4,11 +4,10 @@ import com.dwinovo.numen.api.Questions;
 import com.dwinovo.numen.api.agent.scope.Handle;
 import com.mojang.brigadier.exceptions.BuiltInExceptionProvider;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
-import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.item.component.ItemContainerContents;
+
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.BeforeAll;
@@ -49,8 +48,13 @@ class StacksTest {
         Assumptions.assumeTrue(booted, "Minecraft could not be bootstrapped headless");
         holds = Questions.ITEM.register("gt_holds", (her, stack) -> {
             Map<String, Object> held = new LinkedHashMap<>();
-            stack.getOrDefault(DataComponents.CONTAINER, ItemContainerContents.EMPTY).nonEmptyItems().forEach(
-                    inside -> held.put(BuiltInRegistries.ITEM.getKey(inside.getItem()).toString(), inside.getCount()));
+            net.minecraft.nbt.CompoundTag entity = stack.getTagElement("BlockEntityTag");
+            if (entity != null) {
+                for (net.minecraft.nbt.Tag inside : entity.getList("Items", 10)) {
+                    ItemStack content = ItemStack.of((net.minecraft.nbt.CompoundTag) inside);
+                    held.put(BuiltInRegistries.ITEM.getKey(content.getItem()).toString(), content.getCount());
+                }
+            }
             return held;
         });
     }
@@ -65,8 +69,11 @@ class StacksTest {
 
     private static ItemStack boxHolding(int diamonds) {
         ItemStack box = new ItemStack(Items.SHULKER_BOX);
-        box.set(DataComponents.CONTAINER,
-                ItemContainerContents.fromItems(List.of(new ItemStack(Items.DIAMOND, diamonds))));
+        net.minecraft.nbt.ListTag items = new net.minecraft.nbt.ListTag();
+        net.minecraft.nbt.CompoundTag held = new ItemStack(Items.DIAMOND, diamonds).save(new net.minecraft.nbt.CompoundTag());
+        held.putByte("Slot", (byte) 0);
+        items.add(held);
+        box.getOrCreateTagElement("BlockEntityTag").put("Items", items);
         return box;
     }
 
@@ -125,9 +132,9 @@ class StacksTest {
     @Test
     void kindsNobodyTellsApartAreStillTwoKindsAndReadTheSame() {
         ItemStack a = new ItemStack(Items.STICK);
-        a.set(DataComponents.CUSTOM_DATA, net.minecraft.world.item.component.CustomData.of(tag("a")));
+        a.getOrCreateTag().put("custom", tag("a"));
         ItemStack b = new ItemStack(Items.STICK);
-        b.set(DataComponents.CUSTOM_DATA, net.minecraft.world.item.component.CustomData.of(tag("b")));
+        b.getOrCreateTag().put("custom", tag("b"));
         List<Stacks.Kind> kinds = Stacks.kinds(List.of(a, b, a.copy()));
         assertEquals(2, kinds.size());
         assertEquals(2, kinds.get(0).count());

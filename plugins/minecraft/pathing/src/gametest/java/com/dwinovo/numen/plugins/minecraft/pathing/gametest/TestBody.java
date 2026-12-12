@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.UUID;
 
 import com.dwinovo.numen.plugins.minecraft.pathing.body.Body;
+import com.dwinovo.numen.api.entity.BodyCompat;
 import com.dwinovo.numen.api.entity.Controls;
 import com.dwinovo.numen.api.entity.Hotbar;
 import com.dwinovo.numen.api.entity.Look;
@@ -14,21 +15,16 @@ import com.dwinovo.numen.api.entity.Physics;
 import com.mojang.authlib.GameProfile;
 import io.netty.channel.embedded.EmbeddedChannel;
 import net.minecraft.network.Connection;
-import net.minecraft.network.DisconnectionDetails;
 import net.minecraft.network.PacketSendListener;
-import net.minecraft.network.RegistryFriendlyByteBuf;
-import net.minecraft.network.protocol.game.GameProtocols;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.PacketFlow;
 import net.minecraft.network.protocol.game.ClientboundPlayerInfoUpdatePacket;
 import net.minecraft.server.MinecraftServer;
-import net.minecraft.server.level.ClientInformation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.network.CommonListenerCookie;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
-import net.minecraft.util.StringUtil;
+import net.minecraft.server.network.ServerLoginPacketListenerImpl;
 import net.minecraft.world.level.GameType;
 
 /**
@@ -53,22 +49,21 @@ final class TestBody extends ServerPlayer implements Body {
     private Wire wire;
 
     private TestBody(MinecraftServer server, ServerLevel level, GameProfile profile) {
-        super(server, level, profile, ClientInformation.createDefault());
+        super(server, level, profile);
+        BodyCompat.walkLikeAPlayer(this);
     }
 
     /** 在 {@code level} 里 {@code (x, y, z)} 处拉起一具。{@code name} 是玩家档案的名字,照原版的规矩(至多 16 个字符):它要随档案发给客户端。 */
     static TestBody spawn(ServerLevel level, String name, double x, double y, double z) {
-        if (!StringUtil.isValidPlayerName(name)) {
+        if (!ServerLoginPacketListenerImpl.isValidUsername(name)) {
             throw new IllegalArgumentException("not a valid player name (at most 16 characters): " + name);
         }
         MinecraftServer server = level.getServer();
         GameProfile profile = new GameProfile(UUID.randomUUID(), name);
         TestBody body = new TestBody(server, level, profile);
         body.wire = new Wire();
-        ServerGamePacketListenerImpl listener = new ServerGamePacketListenerImpl(server, body.wire, body, CommonListenerCookie.createInitial(profile, false));
-        // 连接认得这个监听器(原版放玩家进来时也这么设):断开时才会通知它,挂在连接上的东西才跟着收场
-        body.wire.setupInboundProtocol(
-                GameProtocols.SERVERBOUND_TEMPLATE.bind(RegistryFriendlyByteBuf.decorator(server.registryAccess())), listener);
+        // 监听器构造时把自己挂到连接上:断开时连接才会通知它,挂在连接上的东西才跟着收场
+        new ServerGamePacketListenerImpl(server, body.wire, body);
         body.moveTo(x, y, z, 0, 0);
         server.getPlayerList().broadcastAll(
                 new ClientboundPlayerInfoUpdatePacket(EnumSet.of(ClientboundPlayerInfoUpdatePacket.Action.ADD_PLAYER), List.of(body)));
@@ -156,7 +151,7 @@ final class TestBody extends ServerPlayer implements Body {
         }
 
         @Override
-        public void send(Packet<?> packet, PacketSendListener listener, boolean flush) {}
+        public void send(Packet<?> packet, PacketSendListener listener) {}
 
         /** 本机回环:生态里常有代码把远端地址直接当成 IP 地址用。 */
         @Override
@@ -176,24 +171,15 @@ final class TestBody extends ServerPlayer implements Body {
         public void disconnect(Component message) {}
 
         @Override
-        public void disconnect(DisconnectionDetails details) {}
-
-        @Override
         public void handleDisconnection() {}
 
         /** 真的断开一次:平时的断开都是空操作(没有对端可通知),离开世界时才走原版的断开与收场。 */
         void hangUp() {
-            super.disconnect(new DisconnectionDetails(Component.empty()));
+            super.disconnect(Component.empty());
             super.handleDisconnection();
         }
 
         @Override
-        public void flushChannel() {}
-
-        @Override
         public void setReadOnly() {}
-
-        @Override
-        public void runOnceConnected(java.util.function.Consumer<Connection> action) {}
     }
 }

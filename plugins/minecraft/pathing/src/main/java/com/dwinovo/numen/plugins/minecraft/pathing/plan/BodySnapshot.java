@@ -107,18 +107,18 @@ public record BodySnapshot(BodyStats stats, GameType gameMode, float health, dou
         }
         float distance = (float) height;
         float multiplier = 1.0F;
-        switch (onto.getBlock()) {
-            case PointedDripstoneBlock dripstone when onto.getValue(PointedDripstoneBlock.TIP_DIRECTION) == Direction.UP
-                    && onto.getValue(PointedDripstoneBlock.THICKNESS) == DripstoneThickness.TIP -> {
-                distance += 2.0F;
-                multiplier = 2.0F;
-            }
-            case HayBlock hay -> multiplier = 0.2F;
-            case HoneyBlock honey -> multiplier = 0.2F;
-            case SlimeBlock slime -> multiplier = 0.0F;
-            case BedBlock bed -> distance *= 0.5F;
-            default -> {
-            }
+        if (onto.getBlock() instanceof PointedDripstoneBlock dripstone && (onto.getValue(PointedDripstoneBlock.TIP_DIRECTION) == Direction.UP
+                    && onto.getValue(PointedDripstoneBlock.THICKNESS) == DripstoneThickness.TIP)) {
+            distance += 2.0F;
+            multiplier = 2.0F;
+        } else if (onto.getBlock() instanceof HayBlock hay) {
+            multiplier = 0.2F;
+        } else if (onto.getBlock() instanceof HoneyBlock honey) {
+            multiplier = 0.2F;
+        } else if (onto.getBlock() instanceof SlimeBlock slime) {
+            multiplier = 0.0F;
+        } else if (onto.getBlock() instanceof BedBlock bed) {
+            distance *= 0.5F;
         }
         float over = distance - (float) safeFallDistance;
         return Math.max(0, Mth.ceil((double) (over * multiplier) * fallDamageMultiplier));

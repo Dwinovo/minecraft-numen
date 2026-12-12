@@ -46,7 +46,7 @@ import java.util.concurrent.Executors;
  */
 public final class GameBrain {
 
-    private static final java.util.concurrent.Executor THREADS = Executors.newVirtualThreadPerTaskExecutor();
+    private static final java.util.concurrent.Executor THREADS = Executors.newCachedThreadPool();
     /** 每位主人一条连接。 */
     private static final Map<UUID, Link> LINKS = new ConcurrentHashMap<>();
 

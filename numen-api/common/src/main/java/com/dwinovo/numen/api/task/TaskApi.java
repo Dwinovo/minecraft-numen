@@ -151,7 +151,7 @@ public final class TaskApi {
             List<Timer> pending = timers(companion, now);
             throw new ApiError(ErrorKind.FAILED, Timers.MAX_PER_COMPANION + " timers are pending already; "
                     + "stop one first: " + summarize(pending),
-                    Call.of("numen.task.stop", Map.of("task_id", pending.getFirst().timerId())),
+                    Call.of("numen.task.stop", Map.of("task_id", pending.get(0).timerId())),
                     Map.of("timers", pending));
         }
         announceToOwner(companion, seconds, reason);

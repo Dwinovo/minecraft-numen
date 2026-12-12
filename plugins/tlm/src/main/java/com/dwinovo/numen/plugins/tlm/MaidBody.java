@@ -4,8 +4,8 @@ import com.github.tartaricacid.touhoulittlemaid.client.renderer.entity.EntityMai
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
-import net.neoforged.neoforge.client.event.EntityRenderersEvent;
-import net.neoforged.neoforge.client.event.RenderPlayerEvent;
+import net.minecraftforge.client.event.EntityRenderersEvent;
+import net.minecraftforge.client.event.RenderPlayerEvent;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -32,7 +32,7 @@ import java.util.UUID;
  * 轮不到。脱下女仆模型就把身体还回去,YSM 照旧生效——不需要两个插件互相认识。
  *
  * <h2>代价:原生渲染被取消,气泡跟着没了</h2>
- * NeoForge 把 {@code RenderPlayerEvent.Pre} 编译成
+ * Forge 把 {@code RenderPlayerEvent.Pre} 编译成
  * {@code if (post(pre)) return;}——取消等于整个 {@code PlayerRenderer.render} 提前
  * 返回,Numen API 挂在它尾部的说话气泡也一起不画。见 {@link #render} 里的处理。
  */
@@ -93,7 +93,15 @@ public final class MaidBody {
         puppet.mirror(player, modelId);
 
         event.setCanceled(true);
-        renderer.render(puppet, player.getYRot(), event.getPartialTick(),
+        // 经原版类型调用,不要直接 renderer.render(...)。
+        //
+        // EntityMaidRenderer.render 是车万女仆<b>覆写原版 MobRenderer.render</b> 的方法,
+        // 在它的发行 jar 里叫 SRG 名(m_7392_)。而 Forge 的重映射按「拥有者类 + 方法名」
+        // 查表:拥有者写成 EntityMaidRenderer 的话它不在原版映射表里,工具看不出这是个
+        // 继承来的原版方法,调用点就原样留着官方名——运行期 NoSuchMethodError。
+        // 声明成原版类型之后拥有者是 EntityRenderer,查得到,虚分派照样落到车万女仆的实现上。
+        net.minecraft.client.renderer.entity.EntityRenderer<net.minecraft.world.entity.Mob> r = renderer;
+        r.render(puppet, player.getYRot(), event.getPartialTick(),
                 event.getPoseStack(), event.getMultiBufferSource(), event.getPackedLight());
     }
 }

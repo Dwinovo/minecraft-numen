@@ -3,7 +3,6 @@ package com.dwinovo.numen.api.entity;
 import net.minecraft.network.PacketSendListener;
 import io.netty.channel.embedded.EmbeddedChannel;
 import net.minecraft.network.Connection;
-import net.minecraft.network.DisconnectionDetails;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.PacketFlow;
@@ -11,7 +10,6 @@ import net.minecraft.network.protocol.PacketFlow;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.net.SocketAddress;
-import java.util.function.Consumer;
 
 /**
  * A channel-less {@link Connection} for a companion fake {@code ServerPlayer}.
@@ -76,16 +74,10 @@ public final class FakeConnection extends Connection {
         return LOOPBACK;
     }
 
-    /** Discard every outbound packet — there is no client to receive it. The 1-arg and 2-arg {@code send} overloads route through this one. */
+    /** Discard every outbound packet — there is no client to receive it. The 1-arg {@code send} overload routes through this one. */
     @Override
-    public void send(Packet<?> packet, PacketSendListener listener, boolean flush) {
+    public void send(Packet<?> packet, PacketSendListener listener) {
         // drop it on the floor (no channel, no pendingActions growth)
-    }
-
-    /** Vanilla queues these until "connected"; we never connect, so run nothing. */
-    @Override
-    public void runOnceConnected(Consumer<Connection> action) {
-        // no-op
     }
 
     /**
@@ -112,17 +104,7 @@ public final class FakeConnection extends Connection {
     }
 
     @Override
-    public void disconnect(DisconnectionDetails details) {
-        // no-op
-    }
-
-    @Override
     public void handleDisconnection() {
-        // no-op
-    }
-
-    @Override
-    public void flushChannel() {
         // no-op
     }
 

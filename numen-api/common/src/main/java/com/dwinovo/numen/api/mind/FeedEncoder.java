@@ -39,50 +39,40 @@ public final class FeedEncoder {
     }
 
     private void on(LoopEvent event) {
-        switch (event) {
-            case LoopEvent.TurnStarted turn -> {
-                clearPartial();
-                inFlight = true;
-                events.add(new Feed.TurnStart(turn.ownerSpoke()));
+        if (event instanceof LoopEvent.TurnStarted turn) {
+            clearPartial();
+            inFlight = true;
+            events.add(new Feed.TurnStart(turn.ownerSpoke()));
+        } else if (event instanceof LoopEvent.ModelDelta delta) {
+            partial.append(delta.content());
+            reasoning.append(delta.reasoning());
+            if (!events.isEmpty() && events.get(events.size() - 1) instanceof Feed.Delta last) {
+                events.set(events.size() - 1,
+                        new Feed.Delta(last.content() + delta.content(), last.reasoning() + delta.reasoning()));
+            } else {
+                events.add(new Feed.Delta(delta.content(), delta.reasoning()));
             }
-            case LoopEvent.ModelDelta delta -> {
-                partial.append(delta.content());
-                reasoning.append(delta.reasoning());
-                if (!events.isEmpty() && events.get(events.size() - 1) instanceof Feed.Delta last) {
-                    events.set(events.size() - 1,
-                            new Feed.Delta(last.content() + delta.content(), last.reasoning() + delta.reasoning()));
-                } else {
-                    events.add(new Feed.Delta(delta.content(), delta.reasoning()));
-                }
-            }
-            case LoopEvent.AssistantMessage message -> {
+        } else if (event instanceof LoopEvent.AssistantMessage message) {
+            clearPartial();
+            inFlight = false;
+            events.add(new Feed.Replied(message.turn().content(), message.turn().hasToolCalls()));
+        } else if (event instanceof LoopEvent.RunEnded) {
+            // run 收了,那次调用的回复却没落库(失败、被切断,或她这一轮没有要说的):半截文字作废、语音收尾
+            if (inFlight) {
                 clearPartial();
                 inFlight = false;
-                events.add(new Feed.Replied(message.turn().content(), message.turn().hasToolCalls()));
+                events.add(new Feed.TurnCut());
             }
-            case LoopEvent.RunEnded ended -> {
-                // run 收了,那次调用的回复却没落库(失败、被切断,或她这一轮没有要说的):半截文字作废、语音收尾
-                if (inFlight) {
-                    clearPartial();
-                    inFlight = false;
-                    events.add(new Feed.TurnCut());
-                }
+        } else if (event instanceof LoopEvent.TurnFailed failed) {
+            events.add(new Feed.Failed(failed.cause()));
+        } else if (event instanceof LoopEvent.HoldChanged changed) {
+            if (changed.hold() == Hold.BLOCKED) {
+                events.add(new Feed.Blocked(changed.cause()));
             }
-            case LoopEvent.TurnFailed failed -> events.add(new Feed.Failed(failed.cause()));
-            case LoopEvent.HoldChanged changed -> {
-                if (changed.hold() == Hold.BLOCKED) {
-                    events.add(new Feed.Blocked(changed.cause()));
-                }
-            }
-            case LoopEvent.Halted halted -> events.add(new Feed.Halted());
-            case LoopEvent.RunStarted ignored -> { }
-            case LoopEvent.ToolStarted ignored -> { }
-            case LoopEvent.ToolFinished ignored -> { }
-            case LoopEvent.ApiCalled ignored -> { }
-            case LoopEvent.ProgramEnded ignored -> { }
-            case LoopEvent.ModelUsed ignored -> { }
-            case LoopEvent.TranscriptBoundary ignored -> { }
+        } else if (event instanceof LoopEvent.Halted) {
+            events.add(new Feed.Halted());
         }
+        // 其余的事件(RunStarted、ToolStarted、ToolFinished、ApiCalled、ProgramEnded、ModelUsed、TranscriptBoundary)不上行
     }
 
     private void clearPartial() {

@@ -2,7 +2,8 @@
   "required": true,
   "minVersion": "0.8",
   "package": "com.dwinovo.numen.api.mixin.inject",
-  "compatibilityLevel": "JAVA_21",
+  "compatibilityLevel": "JAVA_17",
+  "refmap": "numen_api.refmap.json",
   "mixins": [
     "BoatAccessor",
     "ItemEntityTouchMixin",
@@ -10,12 +11,14 @@
     "PlayerListRespawnMixin",
     "ServerPlayerGameModeHarvestMixin",
     "ServerLevelHarvestMixin",
-    "MixinServerCommonPacketListener",
+    "ServerPlayerLanguageMixin",
+    "MixinServerGamePacketListener",
     "MinecraftServerSaveMixin"
   ],
   "client": [
     "ChatComponentAccessor",
     "EditBoxAccessor",
+    "GuiIconsAccessor",
     "ToastComponentAccessor",
     "EntityLevelInvoker",
     "MixinGuiCrosshair",

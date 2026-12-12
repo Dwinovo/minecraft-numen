@@ -18,7 +18,7 @@ public final class ServerLang {
      * 这位玩家的客户端选的语言,原版的写法({@code zh_cn}、{@code en_us})。客户端进服时报上来,中途改了会再报。
      */
     public static String localeOf(ServerPlayer player) {
-        return player.clientInformation().language();
+        return com.dwinovo.numen.api.platform.Services.clientLanguage().of(player);
     }
 
     /**

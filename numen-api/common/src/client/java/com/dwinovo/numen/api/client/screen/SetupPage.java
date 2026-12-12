@@ -32,7 +32,6 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.PlayerFaceRenderer;
 import net.minecraft.client.resources.DefaultPlayerSkin;
-import net.minecraft.client.resources.PlayerSkin;
 import net.minecraft.client.resources.language.I18n;
 import net.minecraft.resources.ResourceLocation;
 
@@ -252,12 +251,11 @@ public final class SetupPage {
         boolean slim;
         if (editing != null) {
             // 改已有的她:她此刻穿着的那张
-            PlayerSkin worn = KnownSkins.of(editing);
-            skin = worn.texture();
-            slim = worn.model() == PlayerSkin.Model.SLIM;
+            skin = KnownSkins.of(editing);
+            slim = KnownSkins.slim(editing);
         } else {
             SkinChoices.Pick pick = rows.draft().skin();
-            skin = pick == null ? DefaultPlayerSkin.getDefaultTexture()
+            skin = pick == null ? DefaultPlayerSkin.getDefaultSkin()
                     : SkinTextures.faceOf(pick.choice().where() + ":" + pick.choice().name(), pick.choice().png());
             slim = pick != null && "slim".equals(pick.variant());
         }
@@ -320,8 +318,8 @@ public final class SetupPage {
                 s.roundRect(cx, cy, CHIP, CHIP, 4f, pal.s1(), 0, 0f);
                 frame.icon("plus", cx + 3, cy + 3, 10, pal.text2(), 0f);
             } else {
-                ResourceLocation face = editing != null ? KnownSkins.of(editing).texture()
-                        : def ? DefaultPlayerSkin.getDefaultTexture()
+                ResourceLocation face = editing != null ? KnownSkins.of(editing)
+                        : def ? DefaultPlayerSkin.getDefaultSkin()
                         : SkinTextures.faceOf(choice.where() + ":" + choice.name(), choice.png());
                 if (face != null) PlayerFaceRenderer.draw(g, face, cx, cy, CHIP);
             }

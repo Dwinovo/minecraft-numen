@@ -82,11 +82,14 @@ public final class ChatCards {
     // ---- 翻译 ----
 
     static AskCards.Model model(Source src) {
-        return switch (src) {
-            case Perm p -> permission(p.card());
-            case Ask a -> question(a.asking());
-            case Done d -> new AskCards.Settled(d.key(), new AskCards.Summary("right", AskCards.Tone.OK, d.text(), ""));
-        };
+        if (src instanceof Perm p) {
+            return permission(p.card());
+        } else if (src instanceof Ask a) {
+            return question(a.asking());
+        } else {
+            Done d = (Done) src;
+            return new AskCards.Settled(d.key(), new AskCards.Summary("right", AskCards.Tone.OK, d.text(), ""));
+        }
     }
 
     /** 一张许可读成零件要的记录。 */

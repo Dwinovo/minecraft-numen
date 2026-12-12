@@ -9,6 +9,7 @@ import com.dwinovo.numen.api.task.Preparation;
 import com.dwinovo.numen.api.task.Task;
 import com.dwinovo.numen.api.task.TaskResult;
 import com.dwinovo.numen.api.task.TaskState;
+import com.dwinovo.numen.api.entity.BodyCompat;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.Vec3;
@@ -89,7 +90,7 @@ final class PotActTask implements Task {
                 return bad;
             }
         }
-        if (!cook.canInteractWithBlock(r.pos, 0.0)) {
+        if (!BodyCompat.canReachBlock(cook, r.pos, 0.0)) {
             double away = Math.sqrt(cook.distanceToSqr(r.pos.getX() + 0.5, r.pos.getY() + 0.5, r.pos.getZ() + 0.5));
             return TaskResult.fail(ErrorKind.OUT_OF_REACH, "the " + cooker.kind().id() + " at "
                     + Cooker.where(r.pos) + " is " + String.format("%.1f", away) + " blocks away — out of working "

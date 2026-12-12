@@ -67,9 +67,16 @@ public final class GameTestSuites {
     private static final Logger LOG = LogUtils.getLogger();
     /** 已经登记给原版的批前批后方法。 */
     private static final java.util.Set<Method> HOOKS = new java.util.HashSet<>();
+    /** 场地不封顶的用例名(标了 {@link SkyAccess} 的,含铺开的每一份)。 */
+    private static final java.util.Set<String> SKY = new java.util.HashSet<>();
 
     /** 公开的无参构造:原版调生成器方法前先实例化声明它的类,各加载器登记入口也要实例化它。 */
     public GameTestSuites() {}
+
+    /** 名叫 {@code testName} 的用例场地不封顶({@link SkyAccess})。 */
+    public static boolean skyAccess(String testName) {
+        return SKY.contains(testName);
+    }
 
     /** 套件 {@code suite}(或它的慢批)这一次被明确选中了;夹具在类加载时用它判断要不要登记只给这个套件用的东西。 */
     public static boolean selected(String suite) {
@@ -137,8 +144,8 @@ public final class GameTestSuites {
     private static boolean admits(GameTestSuite.Pace pace, TestFunction f) {
         return switch (pace) {
             case ANY -> true;
-            case FAST -> f.maxTicks() <= FAST_TICKS;
-            case SLOW -> f.maxTicks() > FAST_TICKS;
+            case FAST -> f.getMaxTicks() <= FAST_TICKS;
+            case SLOW -> f.getMaxTicks() > FAST_TICKS;
         };
     }
 
@@ -148,11 +155,15 @@ public final class GameTestSuites {
         int copies = Integer.getInteger(COPIES, 1);
         List<TestFunction> out = new ArrayList<>();
         for (TestFunction function : functions) {
-            if (only != null && !function.testName().matches(only)) {
+            if (only != null && !function.getTestName().matches(only)) {
                 continue;
             }
             for (int copy = 1; copy <= copies; copy++) {
-                out.add(timed(function, copy == 1 ? function.testName() : function.testName() + "#" + copy));
+                String name = copy == 1 ? function.getTestName() : function.getTestName() + "#" + copy;
+                if (SKY.contains(function.getTestName())) {
+                    SKY.add(name);
+                }
+                out.add(timed(function, name));
             }
         }
         return out;
@@ -162,10 +173,10 @@ public final class GameTestSuites {
         Consumer<GameTestHelper> body = helper -> {
             TestTicks.started(name, helper.getLevel().getGameTime());
             TestCleanup.started(helper, name);
-            f.function().accept(helper);
+            f.run(helper);
         };
-        return new TestFunction(f.batchName(), name, f.structureName(), f.rotation(), f.maxTicks(), f.setupTicks(),
-                f.required(), f.manualOnly(), f.maxAttempts(), f.requiredSuccesses(), f.skyAccess(), body);
+        return new TestFunction(f.getBatchName(), name, f.getStructureName(), f.getRotation(), f.getMaxTicks(),
+                f.getSetupTicks(), f.isRequired(), f.getRequiredSuccesses(), f.getMaxAttempts(), body);
     }
 
     /** 名字对应的套件:资源 {@code META-INF/numen/gametest/名字} 里写着套件类的全名;没有这个资源是 null。 */
@@ -218,10 +229,13 @@ public final class GameTestSuites {
         String name = owner + "." + method.getName().toLowerCase();
         String template = test.template().isEmpty() ? suite + ":" + name
                 : test.template().contains(":") ? test.template() : suite + ":" + test.template();
+        if (method.isAnnotationPresent(SkyAccess.class)) {
+            SKY.add(suite + "." + name);
+        }
         Consumer<GameTestHelper> body = helper -> invoke(method, helper);
         return new TestFunction(test.batch(), suite + "." + name, template,
                 StructureUtils.getRotationForRotationSteps(test.rotationSteps()), test.timeoutTicks(), test.setupTicks(),
-                test.required(), test.manualOnly(), test.attempts(), test.requiredSuccesses(), test.skyAccess(), body);
+                test.required(), test.requiredSuccesses(), test.attempts(), body);
     }
 
     private static void requireStatic(Method method) {

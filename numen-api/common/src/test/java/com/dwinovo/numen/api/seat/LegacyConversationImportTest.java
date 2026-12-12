@@ -57,7 +57,7 @@ class LegacyConversationImportTest {
         CompoundTag root = new CompoundTag();
         root.put("data", data);
         Files.createDirectories(dataFolder);
-        NbtIo.writeCompressed(root, dataFolder.resolve("numen_companions.dat"));
+        NbtIo.writeCompressed(root, dataFolder.resolve("numen_companions.dat").toFile());
     }
 
     private static List<JsonObject> rowsOf(ConvoState.Msg... messages) {
@@ -104,7 +104,7 @@ class LegacyConversationImportTest {
             List<StreamBook.Row> imported = db.read(r -> HerRecord.drain(r, HERS.toString(), 1));
             assertEquals(hers.stream().map(JsonObject::toString).toList(), imported.stream().map(StreamBook.Row::body).toList(),
                     "the lines that read as JSON objects came in verbatim and in order; the two bad ones were skipped");
-            assertEquals(Rows.MARK_GOAL_SET, imported.getLast().mark());
+            assertEquals(Rows.MARK_GOAL_SET, imported.get(imported.size() - 1).mark());
             assertEquals(1, db.read(r -> r.query("SELECT id FROM stream_sessions WHERE companion = ?",
                     row -> row.getString("id"), HER.toString())).size(), "the session from before her last clear is not hers to claim");
             assertEquals(1, db.read(r -> HerRecord.drain(r, OTHERS.toString(), 1)).size());

@@ -4,7 +4,7 @@ import com.dwinovo.numen.api.client.ui.mc.McDrawSurface;
 import com.dwinovo.numen.api.CompanionPortrait;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.PlayerFaceRenderer;
-import net.minecraft.client.resources.PlayerSkin;
+import net.minecraft.resources.ResourceLocation;
 
 import java.util.List;
 import java.util.UUID;
@@ -40,7 +40,7 @@ public final class CompanionFace {
      *
      * @param skin 回退用的皮肤(Numen API 一直拿得到,所以回退永远可用)
      */
-    public static void draw(GuiGraphics g, UUID companion, PlayerSkin skin,
+    public static void draw(GuiGraphics g, UUID companion, ResourceLocation skin,
                             int x, int y, int size) {
         if (drawnByPlugin(g, companion, x, y, size)) return;
         PlayerFaceRenderer.draw(g, skin, x, y, size);
@@ -61,10 +61,10 @@ public final class CompanionFace {
      * @param tint 整颗头的着色与透明度(不在线的发灰)
      */
     public static void drawHead(GuiGraphics g, com.dwinovo.numen.api.client.ui.IDrawSurface s, UUID companion,
-                                PlayerSkin skin, com.dwinovo.numen.api.client.ui.HeadMotion motion,
+                                ResourceLocation skin, com.dwinovo.numen.api.client.ui.HeadMotion motion,
                                 float x, float y, float size, int tint) {
         if (drawnByPlugin(g, companion, Math.round(x), Math.round(y), Math.round(size))) return;
-        com.dwinovo.numen.api.client.ui.HeadPainter.draw(s, new com.dwinovo.numen.api.client.ui.mc.McHeadSkin(skin.texture()),
+        com.dwinovo.numen.api.client.ui.HeadPainter.draw(s, new com.dwinovo.numen.api.client.ui.mc.McHeadSkin(skin),
                 motion, x, y, size, tint);
     }
 
@@ -72,7 +72,7 @@ public final class CompanionFace {
      * 给界面零件的一张脸:零件只说画在哪、多大、忙不忙、朝哪看,"插件还是皮肤"仍在本类判断。
      * 插件画头像要的原生画布从零件给的画布背后取({@link McDrawSurface#unwrap})。
      */
-    public static com.dwinovo.numen.api.client.ui.part.Avatar.Face face(UUID companion, PlayerSkin skin) {
+    public static com.dwinovo.numen.api.client.ui.part.Avatar.Face face(UUID companion, ResourceLocation skin) {
         return new com.dwinovo.numen.api.client.ui.part.Avatar.Face() {
             @Override
             public void head(com.dwinovo.numen.api.client.ui.IDrawSurface s, String place, boolean busy,

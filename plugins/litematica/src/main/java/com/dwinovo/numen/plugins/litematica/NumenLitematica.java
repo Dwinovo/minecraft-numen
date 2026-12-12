@@ -17,14 +17,14 @@ import java.nio.file.Path;
  */
 public final class NumenLitematica {
 
-    /** 目标模组的 id:Litematica(Fabric)与 Forgematica(NeoForge,它登记的模组 id 也叫 litematica)。 */
-    private static final String TARGET_MOD = "litematica";
-
     private NumenLitematica() {}
 
-    /** 由 {@code Builtin} 的闸门({@code Gate#openClientMod})放行后调用,不问 Litematica 在不在。 */
-    public static void install(Path content) {
-        NumenPlugins.registerForClientMod(LitematicaApi.NAMESPACE, TARGET_MOD, numen -> {
+    /**
+     * 由 {@code Builtin} 的闸门({@code Gate#openClientMod})放行后调用,不问 Litematica 在不在。{@code targetMod} 是目标模组在这个加载器上
+     * 登记的 id(Fabric 上 Litematica 是 {@code litematica},这一代 Forge 上的 Forgematica 是 {@code forgematica}),由宿主给。
+     */
+    public static void install(String targetMod, Path content) {
+        NumenPlugins.registerForClientMod(LitematicaApi.NAMESPACE, targetMod, numen -> {
             LitematicaApi.install(numen);
             if (content != null) {
                 numen.bundleContent(content);

@@ -1,39 +1,40 @@
 package com.dwinovo.numen.plugins.minecraft.e2e;
 
 import net.kyori.adventure.text.Component;
-import org.geysermc.mcprotocollib.network.Session;
-import org.geysermc.mcprotocollib.network.event.session.DisconnectedEvent;
-import org.geysermc.mcprotocollib.network.event.session.SessionAdapter;
-import org.geysermc.mcprotocollib.network.packet.Packet;
-import org.geysermc.mcprotocollib.network.tcp.TcpClientSession;
-import org.geysermc.mcprotocollib.protocol.MinecraftProtocol;
-import org.geysermc.mcprotocollib.protocol.data.game.chat.ChatCompletionAction;
-import org.geysermc.mcprotocollib.protocol.data.game.entity.player.HandPreference;
-import org.geysermc.mcprotocollib.protocol.data.game.setting.ChatVisibility;
-import org.geysermc.mcprotocollib.protocol.data.game.setting.SkinPart;
-import org.geysermc.mcprotocollib.protocol.packet.common.clientbound.ClientboundCustomPayloadPacket;
-import org.geysermc.mcprotocollib.protocol.packet.common.clientbound.ClientboundDisconnectPacket;
-import org.geysermc.mcprotocollib.protocol.packet.common.clientbound.ClientboundPingPacket;
-import org.geysermc.mcprotocollib.protocol.packet.common.serverbound.ServerboundClientInformationPacket;
-import org.geysermc.mcprotocollib.protocol.packet.common.serverbound.ServerboundCustomPayloadPacket;
-import org.geysermc.mcprotocollib.protocol.packet.common.serverbound.ServerboundPongPacket;
-import org.geysermc.mcprotocollib.protocol.packet.ingame.clientbound.ClientboundCommandSuggestionsPacket;
-import org.geysermc.mcprotocollib.protocol.packet.ingame.clientbound.ClientboundCustomChatCompletionsPacket;
-import org.geysermc.mcprotocollib.protocol.packet.ingame.clientbound.ClientboundDisguisedChatPacket;
-import org.geysermc.mcprotocollib.protocol.packet.ingame.clientbound.ClientboundLoginPacket;
-import org.geysermc.mcprotocollib.protocol.packet.ingame.clientbound.ClientboundPlayerChatPacket;
-import org.geysermc.mcprotocollib.protocol.packet.ingame.clientbound.ClientboundSystemChatPacket;
-import org.geysermc.mcprotocollib.protocol.packet.ingame.serverbound.ServerboundChatCommandPacket;
-import org.geysermc.mcprotocollib.protocol.packet.ingame.serverbound.ServerboundChatCommandSignedPacket;
-import org.geysermc.mcprotocollib.protocol.packet.ingame.serverbound.ServerboundChatPacket;
-import org.geysermc.mcprotocollib.protocol.packet.ingame.serverbound.ServerboundCommandSuggestionPacket;
+import com.github.steveice10.mc.protocol.MinecraftProtocol;
+import com.github.steveice10.mc.protocol.data.game.chat.ChatCompletionAction;
+import com.github.steveice10.mc.protocol.data.game.entity.player.HandPreference;
+import com.github.steveice10.mc.protocol.data.game.setting.ChatVisibility;
+import com.github.steveice10.mc.protocol.data.game.setting.SkinPart;
+import com.github.steveice10.mc.protocol.packet.ingame.clientbound.ClientboundCommandSuggestionsPacket;
+import com.github.steveice10.mc.protocol.packet.ingame.clientbound.ClientboundCustomChatCompletionsPacket;
+import com.github.steveice10.mc.protocol.packet.ingame.clientbound.ClientboundCustomPayloadPacket;
+import com.github.steveice10.mc.protocol.packet.ingame.clientbound.ClientboundDisconnectPacket;
+import com.github.steveice10.mc.protocol.packet.ingame.clientbound.ClientboundDisguisedChatPacket;
+import com.github.steveice10.mc.protocol.packet.ingame.clientbound.ClientboundLoginPacket;
+import com.github.steveice10.mc.protocol.packet.ingame.clientbound.ClientboundPlayerChatPacket;
+import com.github.steveice10.mc.protocol.packet.ingame.clientbound.ClientboundSystemChatPacket;
+import com.github.steveice10.mc.protocol.packet.ingame.serverbound.ServerboundChatCommandPacket;
+import com.github.steveice10.mc.protocol.packet.ingame.serverbound.ServerboundChatPacket;
+import com.github.steveice10.mc.protocol.packet.ingame.serverbound.ServerboundClientInformationPacket;
+import com.github.steveice10.mc.protocol.packet.ingame.serverbound.ServerboundCommandSuggestionPacket;
+import com.github.steveice10.mc.protocol.packet.ingame.serverbound.ServerboundCustomPayloadPacket;
+import com.github.steveice10.mc.protocol.packet.login.clientbound.ClientboundCustomQueryPacket;
+import com.github.steveice10.mc.protocol.packet.login.serverbound.ServerboundCustomQueryPacket;
+import com.github.steveice10.packetlib.Session;
+import com.github.steveice10.packetlib.event.session.DisconnectedEvent;
+import com.github.steveice10.mc.protocol.packet.handshake.serverbound.ClientIntentionPacket;
+import com.github.steveice10.packetlib.event.session.PacketErrorEvent;
+import com.github.steveice10.packetlib.event.session.PacketSendingEvent;
+import com.github.steveice10.packetlib.event.session.SessionAdapter;
+import com.github.steveice10.packetlib.packet.Packet;
+import com.github.steveice10.packetlib.tcp.TcpClientSession;
 
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.BitSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -69,9 +70,6 @@ final class Bot implements AutoCloseable {
     /** 服务端对一次补全请求的回答。 */
     record Suggestions(int start, int length, List<String> matches) {}
 
-    /** 指令里带 {@code message} 参数、原版客户端要签名发送的那几条。其余发不签名的包。 */
-    private static final Set<String> SIGNED_COMMANDS = Set.of("msg", "tell", "w", "say", "me", "teammsg", "tm");
-
     /** 环境变量 E2E_TRACE 非空时把收发的包名打出来——协议对不上时的排查口。 */
     private static final boolean TRACE = System.getenv("E2E_TRACE") != null;
 
@@ -86,7 +84,6 @@ final class Bot implements AutoCloseable {
     private volatile String disconnected;
     /** 服务端断开这条连接时说的话。 */
     private volatile Component refusal;
-    private boolean informed;
     private final List<String> packetErrors = new CopyOnWriteArrayList<>();
     private final List<String> payloadChannels = new CopyOnWriteArrayList<>();
     /** 服务端发来的自定义载荷交给谁(无头的主人客户端读它)。 */
@@ -94,14 +91,23 @@ final class Bot implements AutoCloseable {
     /** 进服之后、还没人接之前到的载荷(服务端在登入那一刻就发开场包),按到达的顺序等着交给第一个来接的。 */
     private final List<Map.Entry<String, byte[]>> unclaimed = new ArrayList<>();
 
-    /** 配置阶段就登记的自定义载荷频道:装着模组的客户端在进入游戏之前就登记好,服务端在登入那一刻才认得出它收得了。 */
+    /** 装着模组的客户端收得了的自定义载荷频道:登录阶段怎么向服务端表明有它们见 {@link LoginHandshake};进了游戏之后用 {@code minecraft:register} 报给服务端。 */
     private final List<String> channels;
+    private final LoginHandshake handshake;
 
     private Bot(String name, String locale, Spec server, List<String> channels) {
         this.name = name;
         this.channels = channels;
+        this.handshake = LoginHandshake.of(server.platform(), channels);
         this.session = new TcpClientSession(server.host(), server.port(), new MinecraftProtocol(name));
         session.addListener(new SessionAdapter() {
+            @Override
+            public void packetSending(PacketSendingEvent event) {
+                if (event.getPacket() instanceof ClientIntentionPacket intention) {
+                    event.setPacket(handshake.intention(intention));
+                }
+            }
+
             @Override
             public void packetReceived(Session from, Packet packet) {
                 if (TRACE) {
@@ -118,16 +124,21 @@ final class Bot implements AutoCloseable {
             }
 
             @Override
-            public void packetError(org.geysermc.mcprotocollib.network.event.session.PacketErrorEvent event) {
+            public void packetError(PacketErrorEvent event) {
                 // 收到的包读不通,是协议对不上(或服务端发了原版客户端读不了的东西):场景收场时报出来
-                packetErrors.add(event.getCause().toString());
+                if (TRACE) {
+                    event.getCause().printStackTrace(System.out);
+                }
+                if (!handshake.tolerates(event.getCause())) {
+                    packetErrors.add(event.getCause().toString());
+                }
                 event.setSuppress(true);
             }
 
             @Override
             public void disconnected(DisconnectedEvent event) {
                 if (refusal == null) {
-                    refusal = event.getReason();
+                    refusal = handshake.refusal() != null ? handshake.refusal() : event.getReason();
                 }
                 String reason = Text.plain(event.getReason());
                 disconnected = reason.isEmpty() ? "(no reason)" : reason;
@@ -140,7 +151,7 @@ final class Bot implements AutoCloseable {
     }
 
     /**
-     * 以这个名字、这个客户端语言进服,配置阶段先登记这些频道(一个装着模组的客户端的样子);等到进了游戏才返回,
+     * 以这个名字、这个客户端语言进服,带着这些频道(一个装着模组的客户端的样子);等到进了游戏才返回,
      * 被拒就抛出服务端给的原因。
      */
     static Bot join(Spec server, String name, String locale, List<String> channels) throws Exception {
@@ -170,27 +181,27 @@ final class Bot implements AutoCloseable {
 
     private void received(Packet packet, String locale) {
         if (packet instanceof ClientboundCustomPayloadPacket payload) {
-            payloadChannels.add(payload.getChannel().asString());
+            payloadChannels.add(payload.getChannel());
             synchronized (unclaimed) {
                 if (payloadListener == null) {
-                    unclaimed.add(Map.entry(payload.getChannel().asString(), payload.getData()));
+                    unclaimed.add(Map.entry(payload.getChannel(), payload.getData()));
                 } else {
-                    payloadListener.accept(payload.getChannel().asString(), payload.getData());
+                    payloadListener.accept(payload.getChannel(), payload.getData());
                 }
             }
         }
-        if (packet instanceof ClientboundCustomPayloadPacket && !informed) {
-            // 配置阶段的第一个包(服务端品牌)到了:原版客户端在这个阶段把自己的语言报上去
-            informed = true;
+        if (packet instanceof ClientboundCustomQueryPacket query) {
+            ServerboundCustomQueryPacket answer = handshake.answer(query);
+            if (answer != null) {
+                session.send(answer);
+            }
+        } else if (packet instanceof ClientboundLoginPacket) {
+            // 这一代没有配置阶段:原版客户端进了游戏(收到登录包)才把自己的设置(语言在其中)与收得了的频道报上去
             session.send(new ServerboundClientInformationPacket(locale, 8, ChatVisibility.FULL, true,
                     List.of(SkinPart.values()), HandPreference.RIGHT_HAND, false, true));
             if (!channels.isEmpty()) {
-                payload("minecraft:register", String.join(" ", channels).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                payload("minecraft:register", String.join("\0", channels).getBytes(java.nio.charset.StandardCharsets.UTF_8));
             }
-        } else if (packet instanceof ClientboundPingPacket ping) {
-            // 配置阶段服务端用 ping 探客户端处理到哪了;原版客户端立刻原样回 pong
-            session.send(new ServerboundPongPacket(ping.getId()));
-        } else if (packet instanceof ClientboundLoginPacket) {
             joined.complete(null);
         } else if (packet instanceof ClientboundSystemChatPacket chat) {
             record(new Message(Message.Kind.SYSTEM, chat.getContent(), chat.isOverlay()));
@@ -240,15 +251,9 @@ final class Bot implements AutoCloseable {
 
     // ---- 玩家做的事 ----
 
-    /** 敲一条指令(不带斜杠,和聊天栏里输入 {@code /…} 发出去的一样)。 */
+    /** 敲一条指令(不带斜杠,和聊天栏里输入 {@code /…} 发出去的一样)。这一代指令只有一种包,没登录正版的客户端不带参数签名。 */
     void command(String command) {
-        String verb = command.split(" ", 2)[0];
-        if (SIGNED_COMMANDS.contains(verb)) {
-            session.send(new ServerboundChatCommandSignedPacket(command, System.currentTimeMillis(), 0L, List.of(),
-                    0, new BitSet(20)));
-        } else {
-            session.send(new ServerboundChatCommandPacket(command));
-        }
+        session.send(new ServerboundChatCommandPacket(command, System.currentTimeMillis(), 0L, List.of(), 0, new BitSet(20)));
     }
 
     /** 在聊天栏打一句话发出去。 */
@@ -376,7 +381,12 @@ final class Bot implements AutoCloseable {
 
     /** 发一个自定义载荷。 */
     void payload(String channel, byte[] data) {
-        session.send(new ServerboundCustomPayloadPacket(net.kyori.adventure.key.Key.key(channel), data));
+        session.send(new ServerboundCustomPayloadPacket(channel, data));
+    }
+
+    /** 服务端在登录阶段点名说"对不上"的频道。 */
+    java.util.Set<String> rejectedChannels() {
+        return handshake.rejectedChannels();
     }
 
     /** 服务端断开这条连接时说的话;没被断开是 {@code null}。 */

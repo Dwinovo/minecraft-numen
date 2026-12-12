@@ -1,7 +1,6 @@
 package com.dwinovo.numen.plugins.minecraft.tools;
 
 import com.dwinovo.numen.api.knowledge.RecipePage;
-import net.minecraft.core.HolderLookup;
 import net.minecraft.core.NonNullList;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.resources.ResourceLocation;
@@ -9,11 +8,10 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraft.world.item.crafting.Recipe;
-import net.minecraft.world.item.crafting.RecipeHolder;
 import net.minecraft.world.item.crafting.RecipeSerializer;
 import net.minecraft.world.item.crafting.RecipeType;
-import net.minecraft.world.item.crafting.SingleRecipeInput;
 import net.minecraft.world.item.crafting.SmithingTransformRecipe;
+import net.minecraft.world.Container;
 import net.minecraft.world.level.Level;
 
 import org.junit.jupiter.api.BeforeAll;
@@ -49,27 +47,28 @@ class RecipeBookTest {
         }
     }
 
-    /** 没人为合成格造过的配方:一个类别、几样料、一件产物。 */
-    private record Machine(NonNullList<Ingredient> ings, ItemStack result) implements Recipe<SingleRecipeInput> {
-        @Override public boolean matches(SingleRecipeInput input, Level level) { return false; }
-        @Override public ItemStack assemble(SingleRecipeInput input, HolderLookup.Provider registries) { return result; }
+    /** 没人为合成格造过的配方:一个 id、一个类别、几样料、一件产物(这一代配方的 id 记在配方自己身上)。 */
+    private record Machine(ResourceLocation id, NonNullList<Ingredient> ings, ItemStack result) implements Recipe<Container> {
+        @Override public boolean matches(Container input, Level level) { return false; }
+        @Override public ItemStack assemble(Container input, RegistryAccess registries) { return result; }
         @Override public boolean canCraftInDimensions(int width, int height) { return true; }
-        @Override public ItemStack getResultItem(HolderLookup.Provider registries) { return result; }
+        @Override public ItemStack getResultItem(RegistryAccess registries) { return result; }
+        @Override public ResourceLocation getId() { return id; }
         @Override public NonNullList<Ingredient> getIngredients() { return ings; }
         @Override public RecipeSerializer<?> getSerializer() { return null; }
         @Override public RecipeType<?> getType() { return RecipeType.STONECUTTING; }
     }
 
-    private static RecipeHolder<?> holder(String id, Recipe<?> recipe) {
-        return new RecipeHolder<>(ResourceLocation.parse("gametest:" + id), recipe);
+    private static ResourceLocation id(String id) {
+        return new ResourceLocation("gametest:" + id);
     }
 
-    private static Machine machine(ItemStack result, Ingredient... in) {
-        return new Machine(NonNullList.of(Ingredient.EMPTY, in), result);
+    private static Machine machine(String id, ItemStack result, Ingredient... in) {
+        return new Machine(id(id), NonNullList.of(Ingredient.EMPTY, in), result);
     }
 
-    private static RecipePage collect(List<RecipeHolder<?>> holders, java.util.function.BiPredicate<Recipe<?>, ItemStack> wanted) {
-        return RecipeBook.collect(holders, RegistryAccess.EMPTY, wanted, (h, r, res) -> {
+    private static RecipePage collect(List<Recipe<?>> recipes, java.util.function.BiPredicate<Recipe<?>, ItemStack> wanted) {
+        return RecipeBook.collect(recipes, RegistryAccess.EMPTY, wanted, (r, res) -> {
             throw new AssertionError("no crafting recipe in this list");
         });
     }
@@ -78,9 +77,9 @@ class RecipeBookTest {
     @Test
     void anUnknownKindOfRecipeGivesTypeInputsAndProduct() {
         assumeTrue(booted, "Minecraft 引导不可用,跳过配方书钉桩");
-        List<RecipeHolder<?>> all = List.of(
-                holder("press", machine(new ItemStack(Items.IRON_NUGGET, 9), Ingredient.of(Items.IRON_INGOT))),
-                holder("other", machine(new ItemStack(Items.GOLD_NUGGET), Ingredient.of(Items.GOLD_INGOT))));
+        List<Recipe<?>> all = List.of(
+                machine("press", new ItemStack(Items.IRON_NUGGET, 9), Ingredient.of(Items.IRON_INGOT)),
+                machine("other", new ItemStack(Items.GOLD_NUGGET), Ingredient.of(Items.GOLD_INGOT)));
 
         RecipePage found = collect(all, (r, result) -> result.getItem() == Items.IRON_NUGGET);
 
@@ -98,9 +97,9 @@ class RecipeBookTest {
     @Test
     void usesFindsTheRecipesThatTakeTheItem() {
         assumeTrue(booted, "Minecraft 引导不可用,跳过配方书钉桩");
-        List<RecipeHolder<?>> all = List.of(
-                holder("a", machine(new ItemStack(Items.STICK), Ingredient.of(Items.COAL), Ingredient.of(Items.IRON_INGOT))),
-                holder("b", machine(new ItemStack(Items.STICK), Ingredient.of(Items.GOLD_INGOT))));
+        List<Recipe<?>> all = List.of(
+                machine("a", new ItemStack(Items.STICK), Ingredient.of(Items.COAL), Ingredient.of(Items.IRON_INGOT)),
+                machine("b", new ItemStack(Items.STICK), Ingredient.of(Items.GOLD_INGOT)));
         ItemStack iron = new ItemStack(Items.IRON_INGOT);
 
         RecipePage found = collect(all, (r, result) -> RecipeBook.takes(r, iron));
@@ -113,10 +112,10 @@ class RecipeBookTest {
     @Test
     void aBrokenRecipeOnlyDropsItself() {
         assumeTrue(booted, "Minecraft 引导不可用,跳过配方书钉桩");
-        List<RecipeHolder<?>> all = List.of(
-                holder("no_inputs", new Machine(null, new ItemStack(Items.STICK))),
-                holder("no_result", new Machine(NonNullList.of(Ingredient.EMPTY, Ingredient.of(Items.COAL)), null)),
-                holder("fine", machine(new ItemStack(Items.STICK), Ingredient.of(Items.COAL))));
+        List<Recipe<?>> all = List.of(
+                new Machine(id("no_inputs"), null, new ItemStack(Items.STICK)),
+                new Machine(id("no_result"), NonNullList.of(Ingredient.EMPTY, Ingredient.of(Items.COAL)), null),
+                machine("fine", new ItemStack(Items.STICK), Ingredient.of(Items.COAL)));
 
         RecipePage found = collect(all, (r, result) -> true);
 
@@ -127,9 +126,9 @@ class RecipeBookTest {
     @Test
     void theListIsCappedAndSaysHowManyMore() {
         assumeTrue(booted, "Minecraft 引导不可用,跳过配方书钉桩");
-        List<RecipeHolder<?>> all = new ArrayList<>();
+        List<Recipe<?>> all = new ArrayList<>();
         for (int i = 0; i < RecipeBook.MAX_RECIPES + 5; i++) {
-            all.add(holder("r" + i, machine(new ItemStack(Items.STICK), Ingredient.of(Items.COAL))));
+            all.add(machine("r" + i, new ItemStack(Items.STICK), Ingredient.of(Items.COAL)));
         }
 
         RecipePage found = collect(all, (r, result) -> true);
@@ -154,9 +153,9 @@ class RecipeBookTest {
     @Test
     void aSmithingRecipeIsFoundByItsInputSlotsAndByItsProduct() {
         assumeTrue(booted, "Minecraft 引导不可用,跳过配方书钉桩");
-        List<RecipeHolder<?>> all = List.of(holder("upgrade", new SmithingTransformRecipe(
+        List<Recipe<?>> all = List.of(new SmithingTransformRecipe(id("upgrade"),
                 Ingredient.of(Items.NETHERITE_UPGRADE_SMITHING_TEMPLATE), Ingredient.of(Items.DIAMOND_PICKAXE),
-                Ingredient.of(Items.NETHERITE_INGOT), new ItemStack(Items.NETHERITE_PICKAXE))));
+                Ingredient.of(Items.NETHERITE_INGOT), new ItemStack(Items.NETHERITE_PICKAXE)));
         ItemStack ingot = new ItemStack(Items.NETHERITE_INGOT);
 
         RecipePage byInput = collect(all, (r, result) -> RecipeBook.takes(r, ingot));

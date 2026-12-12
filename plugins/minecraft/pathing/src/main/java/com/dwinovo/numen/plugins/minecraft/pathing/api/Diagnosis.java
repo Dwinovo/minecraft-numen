@@ -126,14 +126,18 @@ final class Diagnosis {
         }), cancelled);
         if (route != null) {
             for (Edit edit : route.edits()) {
-                Permit permit = switch (edit) {
-                    case Edit.Dig dig -> original.judge(TerrainPolicy.Change.DIG, dig.pos(), dig.state(), failed.view());
-                    case Edit.Place place -> original.judge(new TerrainPolicy.Change.Place(place.block()), place.pos(),
+                Permit permit;
+                if (edit instanceof Edit.Dig dig) {
+                    permit = original.judge(TerrainPolicy.Change.DIG, dig.pos(), dig.state(), failed.view());
+                } else if (edit instanceof Edit.Place place) {
+                    permit = original.judge(new TerrainPolicy.Change.Place(place.block()), place.pos(),
                             place.replaced(), failed.view());
-                    case Edit.Catch caught -> original.judge(new TerrainPolicy.Change.Place(Blocks.WATER), caught.pos(),
+                } else if (edit instanceof Edit.Catch caught) {
+                    permit = original.judge(new TerrainPolicy.Change.Place(Blocks.WATER), caught.pos(),
                             caught.replaced(), failed.view());
-                    case Edit.Door door -> Permit.ALLOW;
-                };
+                } else {
+                    permit = Permit.ALLOW;
+                }
                 if (permit instanceof Permit.Deny deny) {
                     return new Outcome.Denied(edit.pos(), deny.reason());
                 }

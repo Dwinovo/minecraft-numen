@@ -19,7 +19,7 @@ import java.util.Set;
 /**
  * 原版的四件甲,作为第一个 {@link GearSource} 经 {@code NumenApi.registerGear} 登记——和模组的饰品栏同一扇门。
  *
- * <p>判据全部取自身体物品栏菜单里真实的 {@code ArmorSlot}:放入问 {@link Slot#mayPlace}(NeoForge 改写成
+ * <p>判据全部取自身体物品栏菜单里真实的 {@code ArmorSlot}:放入问 {@link Slot#mayPlace}(Forge 改写成
  * {@code stack.canEquip},Fabric 是原版判据,各加载器用各自的原版规则),取出问 {@link Slot#mayPickup}
  * (绑定诅咒),写入走 {@link Slot#setByPlayer}(触发 {@code onEquipItem},有穿戴音效)。
  * 和玩家在背包界面里拖动盔甲是同一条路径,这里不另写一份规则。
@@ -79,7 +79,7 @@ public final class VanillaArmor implements GearSource {
         @Override
         public ItemStack swap(ItemStack in) {
             ItemStack old = slot.getItem();
-            slot.setByPlayer(in, old);
+            slot.set(in);
             return old;
         }
 

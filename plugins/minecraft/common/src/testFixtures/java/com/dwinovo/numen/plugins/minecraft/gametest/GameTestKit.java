@@ -1,6 +1,7 @@
 package com.dwinovo.numen.plugins.minecraft.gametest;
 
 import com.dwinovo.numen.api.gametest.Bodies;
+import com.dwinovo.numen.api.gametest.LightEngineQueue;
 import com.dwinovo.numen.api.agent.inbox.EventQueue;
 import com.dwinovo.numen.api.agent.provider.LlmToolCall;
 import com.dwinovo.numen.script.ApiReply;
@@ -38,7 +39,7 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * 同伴行为的游戏内自动化用例的共用件。用例在无头 gameTestServer 里跑({@code gradlew :neoforge:runGameTestServer}):
+ * 同伴行为的游戏内自动化用例的共用件。用例在无头 gameTestServer 里跑({@code gradlew :plugins:minecraft:forge:runGameTestServer}):
  * 在结构模板圈出的场地里,用真实的生成路径拉起同伴、经真实任务队列下发指令,按 tick 轮询断言
  * 世界状态——退出码 = 失败用例数,可直接进 CI。
  *
@@ -218,24 +219,18 @@ public final class GameTestKit {
     }
 
     /**
-     * 阻塞到光照线程把 {@code min}~{@code max} 这个长方体的光照算完。光照由独立的线程算,放方块、清场地只把更新排给它,什么时候算完看
+     * 阻塞到光照线程把排给它的光照都算完。光照由独立的线程算,放方块、清场地只把更新排给它,什么时候算完看
      * 墙钟;按刻数等的话负载一高就先超时。
      *
      * <p>"算完"不能看某一格的亮度:那一格可能凑巧已经是要的值(上一条用例在同一格放过不透光的方块),而更新还排着;更新按区块的优先级
-     * 出队,后排的也可能先算。所以在体积本身与外面一圈区块(光最远照 15 格,一圈区块够宽)各排一个哨兵({@code waitForPendingTasks}):
-     * 同一个区块的任务按先后出队,哨兵到了就是它前面排的都算完了。哨兵到之前一边催光照线程开工(平时由每刻的区块更新催)一边等;
-     * 等的时候服务器线程不排新的更新。
+     * 出队,后排的也可能先算。这一代的光照引擎没有按区块排哨兵的接口,看的是整个引擎:排进去的任务都跑完、线程没有在算也没有待算的光
+     * ({@link LightEngineQueue})。等的时候一边催光照线程开工(平时由每刻的区块更新催)一边等;等的时候服务器线程不排新的更新。
+     * {@code min}~{@code max} 是调用方要的长方体,引擎算完它自然也算完了。
      */
     static void awaitLightSettled(ServerLevel level, BlockPos min, BlockPos max) {
         var engine = (net.minecraft.server.level.ThreadedLevelLightEngine) level.getChunkSource().getLightEngine();
-        List<java.util.concurrent.CompletableFuture<?>> sentinels = new ArrayList<>();
-        for (int cx = (min.getX() >> 4) - 1; cx <= (max.getX() >> 4) + 1; cx++) {
-            for (int cz = (min.getZ() >> 4) - 1; cz <= (max.getZ() >> 4) + 1; cz++) {
-                sentinels.add(engine.waitForPendingTasks(cx, cz));
-            }
-        }
         long deadline = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(60);
-        while (!sentinels.stream().allMatch(java.util.concurrent.CompletableFuture::isDone)) {
+        while (!((LightEngineQueue) engine).numen$settled()) {
             if (System.nanoTime() > deadline) {
                 throw new net.minecraft.gametest.framework.GameTestAssertException("the light engine did not settle within 60 s");
             }
@@ -688,15 +683,14 @@ public final class GameTestKit {
         ServerLevel level = helper.getLevel();
         var server = level.getServer();
         com.mojang.authlib.GameProfile profile = new com.mojang.authlib.GameProfile(id, name);
-        var info = net.minecraft.server.level.ClientInformation.createDefault();
-        var player = new net.minecraft.server.level.ServerPlayer(server, level, profile,
-                new net.minecraft.server.level.ClientInformation(language, info.viewDistance(), info.chatVisibility(),
-                        info.chatColors(), info.modelCustomisation(), info.mainHand(), info.textFilteringEnabled(),
-                        info.allowsListing()));
+        var player = new net.minecraft.server.level.ServerPlayer(server, level, profile);
         OwnerLine line = new OwnerLine(true);
         LINES.put(profile.getId(), line);
-        server.getPlayerList().placeNewPlayer(line, player,
-                net.minecraft.server.network.CommonListenerCookie.createInitial(profile, false));
+        server.getPlayerList().placeNewPlayer(line, player);
+        // 这一代客户端进了游戏才报它的设置(语言在其中),照真客户端的先后,进服之后交上去
+        player.connection.handleClientInformation(new net.minecraft.network.protocol.game.ServerboundClientInformationPacket(
+                language, 2, net.minecraft.world.entity.player.ChatVisiblity.FULL, true, 0,
+                net.minecraft.world.entity.HumanoidArm.RIGHT, false, false));
         com.dwinovo.numen.api.gametest.MockConnection.INSTANCE.installed(player);
         if (companion != null) {
             companion.setOwnerUuid(player.getUUID());
@@ -717,11 +711,10 @@ public final class GameTestKit {
      * 服务端发给这位在场主人的 Numen 包,按先后,取走就清空:用例扮这位主人的客户端,把它们交给客户端的部件,答复再直接交给服务端的
      * 处理函数——服务端从包进包出的整条路(量大小、认身体、反向请求、答复)都真走一遍,只是没有网线。
      */
-    static List<net.minecraft.network.protocol.common.custom.CustomPacketPayload> received(
-            net.minecraft.server.level.ServerPlayer owner) {
+    static List<com.dwinovo.numen.api.network.NumenPayload> received(net.minecraft.server.level.ServerPlayer owner) {
         OwnerLine line = LINES.get(owner.getUUID());
-        List<net.minecraft.network.protocol.common.custom.CustomPacketPayload> out = new ArrayList<>();
-        for (net.minecraft.network.protocol.common.custom.CustomPacketPayload p; (p = line.sent.poll()) != null; ) {
+        List<com.dwinovo.numen.api.network.NumenPayload> out = new ArrayList<>();
+        for (com.dwinovo.numen.api.network.NumenPayload p; (p = line.sent.poll()) != null; ) {
             out.add(p);
         }
         return out;
@@ -886,23 +879,23 @@ public final class GameTestKit {
         OwnerSeat(net.minecraft.server.level.ServerPlayer owner) {
             this.owner = owner;
             this.client = new com.dwinovo.numen.api.seat.SeatClient(main::add,
-                    java.util.concurrent.Executors.newVirtualThreadPerTaskExecutor(), message ->
+                    java.util.concurrent.Executors.newCachedThreadPool(), message ->
                     com.dwinovo.numen.api.seat.ServerSeats.received(com.dwinovo.numen.api.network.Fragments.crossed(
                             com.dwinovo.numen.api.network.Wire.TO_SERVER,
-                            com.dwinovo.numen.api.network.payload.SeatPayload.TO_SERVER_CODEC,
+                            com.dwinovo.numen.api.network.payload.SeatPayload.decoderOf(com.dwinovo.numen.api.network.Wire.TO_SERVER),
                             com.dwinovo.numen.api.network.payload.SeatPayload.frame(
                                     com.dwinovo.numen.api.network.Wire.TO_SERVER, message)), owner));
         }
 
         /** 这一刻服务端发来的座位消息交给客户端,客户端主线程上排着的活做掉。 */
         void pump() {
-            for (net.minecraft.network.protocol.common.custom.CustomPacketPayload payload : received(owner)) {
+            for (com.dwinovo.numen.api.network.NumenPayload payload : received(owner)) {
                 if (payload instanceof com.dwinovo.numen.api.network.payload.FragmentPayload piece) {
                     fragments++;
-                    io.netty.buffer.ByteBuf wire = io.netty.buffer.Unpooled.buffer();
-                    com.dwinovo.numen.api.network.payload.FragmentPayload.TO_CLIENT_CODEC.encode(wire, piece);
+                    net.minecraft.network.FriendlyByteBuf wire = new net.minecraft.network.FriendlyByteBuf(io.netty.buffer.Unpooled.buffer());
+                    piece.write(wire);
                     payload = com.dwinovo.numen.api.network.NumenNetwork.assembled(inbox,
-                            com.dwinovo.numen.api.network.payload.FragmentPayload.TO_CLIENT_CODEC.decode(wire));
+                            com.dwinovo.numen.api.network.payload.FragmentPayload.decoderOf(com.dwinovo.numen.api.network.Wire.TO_CLIENT).apply(wire));
                 }
                 if (payload instanceof com.dwinovo.numen.api.network.payload.SeatPayload seat) {
                     com.dwinovo.numen.mcp.rpc.RpcMessage message;

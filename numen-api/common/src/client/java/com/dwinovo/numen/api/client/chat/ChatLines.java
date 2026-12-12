@@ -53,7 +53,7 @@ public final class ChatLines {
      */
     public static void owner(String companionName, String text, boolean voice) {
         add(Component.translatable(voice ? Keys.CHAT_OWNER_VOICE : Keys.CHAT_OWNER, companionName, text)
-                .withColor(OWN));
+                .withStyle(s -> s.withColor(OWN)));
     }
 
     /** 同伴的回复定格行:加粗着色名字 + 近白正文,全文显示不折叠。 */
@@ -62,14 +62,14 @@ public final class ChatLines {
         if (flat.isEmpty()) {
             return;
         }
-        add(name(companionName).append(Component.literal(flat).withColor(TEXT)));
+        add(name(companionName).append(Component.literal(flat).withStyle(s -> s.withColor(TEXT))));
     }
 
     /** 系统性提醒(连接失败/配置问题):琥珀警示行——玩家必须知道发生了什么,
      *  不能让失败沉进日志里变成"已读不回"。 */
     public static void notice(String companionName, String text) {
-        add(Component.literal("⚠ " + companionName + ":").withColor(0xE0A53A)
-                .append(Component.literal(text).withColor(OWN)));
+        add(Component.literal("⚠ " + companionName + ":").withStyle(s -> s.withColor(0xE0A53A))
+                .append(Component.literal(text).withStyle(s -> s.withColor(OWN))));
     }
 
     /**
@@ -83,16 +83,14 @@ public final class ChatLines {
             ChatComponentAccessor acc = (ChatComponentAccessor) chat;
             removeLive(acc, companion);
             MutableComponent line = name(companionName)
-                    .append(Component.literal(partial).withColor(TEXT))
-                    .append(Component.literal("▌").withColor(OWN));
+                    .append(Component.literal(partial).withStyle(s -> s.withColor(TEXT)))
+                    .append(Component.literal("▌").withStyle(s -> s.withColor(OWN)));
             // 同原版 addMessage(Component) 的标签与入栏顺序,只是不记日志:
             // 日志里只留定格行,不留打字机的每一帧
             Minecraft mc = Minecraft.getInstance();
-            GuiMessage message = new GuiMessage(mc.gui.getGuiTicks(), line, null,
-                    mc.isSingleplayer() ? GuiMessageTag.systemSinglePlayer() : GuiMessageTag.system());
-            acc.numen$addMessageToDisplayQueue(message);
-            acc.numen$addMessageToQueue(message);
-            LIVE.put(companion, message);
+            acc.numen$addMessageUnlogged(line, null, mc.gui.getGuiTicks(),
+                    mc.isSingleplayer() ? GuiMessageTag.systemSinglePlayer() : GuiMessageTag.system(), false);
+            LIVE.put(companion, acc.numen$allMessages().get(0));   // 新行放在消息表的 0 位
         });
     }
 
@@ -119,7 +117,7 @@ public final class ChatLines {
     /** 加粗的主题色名字前缀——同伴行的视觉锚点。 */
     private static MutableComponent name(String companionName) {
         return Component.literal(companionName + ":")
-                .withColor(UiTheme.current().reply() & 0xFFFFFF)
+                .withStyle(s -> s.withColor(UiTheme.current().reply() & 0xFFFFFF))
                 .withStyle(s -> s.withBold(true));
     }
 

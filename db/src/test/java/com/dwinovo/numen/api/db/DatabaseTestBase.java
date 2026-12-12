@@ -30,7 +30,7 @@ abstract class DatabaseTestBase {
     @TempDir
     Path dir;
 
-    private final ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor();
+    private final ExecutorService executor = Executors.newCachedThreadPool();
     private final List<Database> opened = new ArrayList<>();
 
     abstract Backend backend(Path dir);
@@ -254,7 +254,7 @@ abstract class DatabaseTestBase {
         List<Thread> submitters = new ArrayList<>();
         for (int t = 0; t < threads; t++) {
             long base = t * 1000L;
-            Thread submitter = Thread.ofPlatform().start(() -> {
+            Thread submitter = new Thread(() -> {
                 try {
                     start.await();
                 } catch (InterruptedException e) {
@@ -273,6 +273,7 @@ abstract class DatabaseTestBase {
                     all.addAll(mine);
                 }
             });
+            submitter.start();
             submitters.add(submitter);
         }
         start.countDown();

@@ -2,16 +2,11 @@ import com.dwinovo.numen.build.Modules
 
 plugins {
     id 'numen-common'
-    id 'net.neoforged.moddev'
+    id 'org.spongepowered.gradle.vanilla'
 }
 
-neoForge {
-    neoFormVersion = neo_form_version
-    // Automatically enable AccessTransformers if the file exists
-    def at = file('src/main/resources/META-INF/accesstransformer.cfg')
-    if (at.exists()) {
-        accessTransformers.from(at.absolutePath)
-    }
+minecraft {
+    version(minecraft_version)
 }
 
 // 要读 Numen API 的 apiJar 任务,它得先配置好
@@ -33,9 +28,6 @@ dependencies {
     testImplementation rootProject.project(':plugins:minecraft:pathing').sourceSets.fixtures.output
 
     compileOnly group: 'org.spongepowered', name: 'mixin', version: '0.8.5'
-    // fabric and neoforge both bundle mixinextras, so it is safe to use it in common
-    compileOnly group: 'io.github.llamalad7', name: 'mixinextras-common', version: '0.5.3'
-    annotationProcessor group: 'io.github.llamalad7', name: 'mixinextras-common', version: '0.5.3'
 
     testImplementation platform('org.junit:junit-bom:5.11.4')
     testImplementation 'org.junit.jupiter:junit-jupiter'
@@ -50,13 +42,12 @@ sourceSets {
         compileClasspath += sourceSets.main.output
     }
 }
-neoForge.addModdingDependenciesTo(sourceSets.client)
 
 /*
  * Numen 的 GameTest:用例在 src/gametest(套件 numen,见 NumenGameTestSuite),共用件(GameTestKit、Steps)在 src/testFixtures,
  * Numen 自己的用例与联动的用例都用它。它们拉起同伴、直接摸 Numen API 的内部类(CompanionFactory、程序的回环客户端),所以看得见完整的
  * Numen API,不是瘦 api jar。用例与夹具不进发行 jar,只是源码集(理由同 numen-api/common 的夹具);加载器的开发期运行把它们的输出声明进
- * 模组 numen_minecraft(见 plugins/minecraft/neoforge/build.gradle),联动的 GameTest 只带夹具、不带用例。模板在 src/gametest/structures。
+ * 模组 numen_minecraft(见 plugins/minecraft/forge/build.gradle),联动的 GameTest 只带夹具、不带用例。模板在 src/gametest/structures。
  */
 sourceSets {
     testFixtures {
@@ -68,24 +59,26 @@ sourceSets {
         runtimeClasspath += sourceSets.main.output + sourceSets.main.runtimeClasspath + sourceSets.testFixtures.output
     }
 }
-neoForge.addModdingDependenciesTo(sourceSets.testFixtures)
 
 /*
  * 端到端测试(src/e2e):一台真服务端 + 按原版客户端协议(MCProtocolLib)连进去的无头客户端。一种是没装 Numen 的原版玩家;一种是
  * 无头的主人客户端:同一条连接上跑 Numen API 里真的座位、大脑与包的编解码,模型是场景里的假端点。场景只认一份规格(地址、RCON 口、
- * 假模型的端口),所以只是个独立编的源码集,不进发行 jar;跑在平台项目上:`:plugins:minecraft:neoforge:e2eTest`(任务与起服层见 buildSrc 的 numen-e2e)。
+ * 假模型的端口),所以只是个独立编的源码集,不进发行 jar;跑在平台项目上:`:plugins:minecraft:forge:e2eTest`(任务与起服层见 buildSrc 的 numen-e2e)。
  */
 sourceSets {
-    e2e
+    e2e {
+        // 无头的主人客户端在同一条类路径上跑 Numen API 的包编解码,要原版的包类与引导
+        compileClasspath += sourceSets.main.compileClasspath
+        runtimeClasspath += sourceSets.main.runtimeClasspath
+    }
 }
-neoForge.addModdingDependenciesTo(sourceSets.e2e)
 // 原版钉死了几个库的版本(netty、gson、slf4j);MCProtocolLib 要的比它们新,同一条类路径上只能用原版这一份
 configurations.matching { it.name.startsWith('e2e') }.configureEach {
     resolutionStrategy.eachDependency { details ->
         def pinned = [
                 'io.netty'        : '4.1.97.Final',
                 'com.google.code.gson': '2.10.1',
-                'org.slf4j'       : '2.0.9',
+                'org.slf4j'       : '2.0.7',
         ]
         def version = pinned[details.requested.group]
         if (version != null) {
@@ -95,16 +88,17 @@ configurations.matching { it.name.startsWith('e2e') }.configureEach {
 }
 
 repositories {
-    // MCProtocolLib 不发到 Maven Central。1.21.1 与 1.21 同一个协议号,用的是 1.21 线上最后一个构建(固定到时间戳,不随快照漂移)
-    maven { url = 'https://repo.opencollab.dev/maven-snapshots' }
-    // MCProtocolLib 依赖的 cloudburstmc 库发在这一个
+    // MCProtocolLib 不发到 Maven Central。1.20.1 与 1.20 同一个协议号,用的是 1.20 线上最后一个发行版
     maven { url = 'https://repo.opencollab.dev/maven-releases' }
+    // 它依赖的认证库与 NBT 库(GeyserMC 的分叉)只在 JitPack 上
+    maven { url = 'https://jitpack.io' }
 }
 
 dependencies {
     e2eImplementation project(':numen-api:common')
-    e2eImplementation 'org.geysermc.mcprotocollib:protocol:1.21-20241010.155958-24'
-    e2eImplementation 'com.google.code.gson:gson:2.10.1'
+    e2eImplementation 'com.github.steveice10:mcprotocollib:1.20-2'
+    e2eImplementation platform('net.kyori:adventure-bom:4.15.0')
+    e2eImplementation 'com.google.code.gson:gson:2.10'
     e2eImplementation platform('org.junit:junit-bom:5.11.4')
     e2eImplementation 'org.junit.jupiter:junit-jupiter'
     e2eRuntimeOnly 'org.junit.platform:junit-platform-launcher'
@@ -115,24 +109,6 @@ dependencies {
 tasks.register('syncGameTestStructures', Sync) {
     rootProject.ext.numenGameTestModules.each { from project(it).file('src/gametest/structures') }
     into layout.buildDirectory.dir('gameteststructures')
-}
-
-/*
- * Numen 的评测考题(套件 vanilla):src/bench,考题跟着被测的模块走。只对着评测的考场(:bench:game,模组 numen_bench)与 Numen API 写;
- * 考场不认识 Numen,考题依赖考场。:plugins:minecraft:neoforge:runBench 把它的输出声明进模组 numen_bench(见 buildSrc 的 numen-bench.gradle)。
- */
-sourceSets {
-    bench {
-        compileClasspath += sourceSets.main.compileClasspath
-    }
-}
-neoForge.addModdingDependenciesTo(sourceSets.bench)
-dependencies {
-    benchCompileOnly project(':bench')
-    // 考场是对着 NeoForge 编的(它的模组入口),这里只要它的评测接口,不要它传递进来的加载器
-    benchCompileOnly(project(':bench:game')) { transitive = false }
-    benchCompileOnly project(':numen-api:common')
-    benchCompileOnly rootProject.project(':numen-api:common').sourceSets.testFixtures.output
 }
 
 dependencies {

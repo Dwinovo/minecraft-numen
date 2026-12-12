@@ -40,7 +40,7 @@ class GeneratorsTest {
         List<BlockAt> flora = Generators.flora(grass(0, 9), columns(0, 9), -5, 5, 1.0);
         assertEquals(100, flora.size(), "grass takes a plant every time");
         assertTrue(flora.stream().allMatch(b -> b.pos().getY() == 0
-                && Set.of("minecraft:short_grass", "minecraft:poppy", "minecraft:dandelion").contains(b.name())),
+                && Set.of("minecraft:grass", "minecraft:poppy", "minecraft:dandelion").contains(b.name())),
                 flora.toString());
         assertTrue(Generators.flora(grass(0, 9), columns(0, 9), -5, 5, 0.0).isEmpty());
         // stone ground grows nothing

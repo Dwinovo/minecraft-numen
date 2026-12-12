@@ -36,25 +36,42 @@ enum TaskRole {
     COUNTS, SUBMIT, CRAFTED, OBSERVE, SCREEN, EXTERNAL;
 
     static TaskRole of(Task task) {
-        return switch (task) {
-            case ObservationTask ignored -> OBSERVE;
-            case CheckmarkTask ignored -> SUBMIT;
-            case XPTask ignored -> SUBMIT;
-            case ItemTask item when item.isTaskScreenOnly() -> SCREEN;
-            case ItemTask item when item.consumesResources() -> SUBMIT;
-            case ItemTask item when item.isOnlyFromCrafting() -> CRAFTED;
-            case ItemTask ignored -> COUNTS;
-            case FluidTask ignored -> SCREEN;
-            case EnergyTask ignored -> SCREEN;
-            case KillTask ignored -> COUNTS;
-            case LocationTask ignored -> COUNTS;
-            case BiomeTask ignored -> COUNTS;
-            case DimensionTask ignored -> COUNTS;
-            case StructureTask ignored -> COUNTS;
-            case StatTask ignored -> COUNTS;
-            case AdvancementTask ignored -> COUNTS;
-            case StageTask ignored -> COUNTS;
-            default -> EXTERNAL;
-        };
+        if (task instanceof ObservationTask) {
+            return OBSERVE;
+        } else if (task instanceof CheckmarkTask) {
+            return SUBMIT;
+        } else if (task instanceof XPTask) {
+            return SUBMIT;
+        } else if (task instanceof ItemTask item && (item.isTaskScreenOnly())) {
+            return SCREEN;
+        } else if (task instanceof ItemTask item && (item.consumesResources())) {
+            return SUBMIT;
+        } else if (task instanceof ItemTask item && (item.isOnlyFromCrafting())) {
+            return CRAFTED;
+        } else if (task instanceof ItemTask) {
+            return COUNTS;
+        } else if (task instanceof FluidTask) {
+            return SCREEN;
+        } else if (task instanceof EnergyTask) {
+            return SCREEN;
+        } else if (task instanceof KillTask) {
+            return COUNTS;
+        } else if (task instanceof LocationTask) {
+            return COUNTS;
+        } else if (task instanceof BiomeTask) {
+            return COUNTS;
+        } else if (task instanceof DimensionTask) {
+            return COUNTS;
+        } else if (task instanceof StructureTask) {
+            return COUNTS;
+        } else if (task instanceof StatTask) {
+            return COUNTS;
+        } else if (task instanceof AdvancementTask) {
+            return COUNTS;
+        } else if (task instanceof StageTask) {
+            return COUNTS;
+        } else {
+            return EXTERNAL;
+        }
     }
 }

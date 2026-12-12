@@ -2,10 +2,8 @@ package com.dwinovo.numen.api.network.payload;
 
 import com.dwinovo.numen.api.Constants;
 import com.dwinovo.numen.api.entity.Companions;
-import io.netty.buffer.ByteBuf;
-import net.minecraft.core.UUIDUtil;
-import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.network.FriendlyByteBuf;
+import com.dwinovo.numen.api.network.NumenPayload;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -18,17 +16,22 @@ import java.util.UUID;
  * Client → Server: the owner asked to permanently delete a companion from the panel (profile page → confirm).
  * This side only checks the companion is the caller's; what dismissal does is {@link Companions#dismiss}.
  */
-public record DismissRequestPayload(UUID uuid) implements CustomPacketPayload {
+public record DismissRequestPayload(UUID uuid) implements NumenPayload {
 
-    public static final Type<DismissRequestPayload> TYPE = new Type<>(
-            ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "dismiss_request"));
-
-    public static final StreamCodec<ByteBuf, DismissRequestPayload> STREAM_CODEC =
-            StreamCodec.composite(UUIDUtil.STREAM_CODEC, DismissRequestPayload::uuid, DismissRequestPayload::new);
+    public static final ResourceLocation ID = new ResourceLocation(Constants.MOD_ID, "dismiss_request");
 
     @Override
-    public Type<? extends CustomPacketPayload> type() {
-        return TYPE;
+    public ResourceLocation id() {
+        return ID;
+    }
+
+    @Override
+    public void write(FriendlyByteBuf buf) {
+        buf.writeUUID(uuid);
+    }
+
+    public static DismissRequestPayload read(FriendlyByteBuf buf) {
+        return new DismissRequestPayload(buf.readUUID());
     }
 
     /** Server main thread. */

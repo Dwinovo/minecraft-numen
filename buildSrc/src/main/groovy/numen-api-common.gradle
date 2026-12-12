@@ -13,6 +13,11 @@ java {
     withJavadocJar()
 }
 
+// 开发运行(游戏、数据生成、GameTest)也用这一代的 Java:Loom 的运行任务不跟着工具链走,不设就落到构建所在的 JDK 上
+tasks.withType(JavaExec).configureEach {
+    javaLauncher = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(java_version) }
+}
+
 // Javadoc comments here are written for source readers; strict doclint
 // (HTML-escaping every & and <, mandatory @param) fights that without
 // adding value to a mod jar. Standard practice: turn it off.
@@ -94,8 +99,9 @@ processResources {
             'mod_id'                       : mod_id,
             'license'                      : license,
             'description'                  : project.description,
-            'neoforge_version'             : neoforge_version,
-            'neoforge_loader_version_range': neoforge_loader_version_range,
+            'forge_version'                : forge_version,
+            'forge_version_range'          : forge_version_range,
+            'forge_loader_version_range'   : forge_loader_version_range,
             'credits'                      : credits,
             'java_version'                 : java_version
     ]
@@ -104,7 +110,7 @@ processResources {
         key, value -> [(key): value instanceof String ? value.replace("\n", "\\\\n") : value]
     }
 
-    filesMatching(['META-INF/mods.toml', 'META-INF/neoforge.mods.toml']) {
+    filesMatching(['META-INF/mods.toml']) {
         expand expandProps
     }
 
@@ -183,6 +189,7 @@ tasks.register('apiJar', Jar) {
     include 'com/dwinovo/numen/api/entity/StackLabel*.class'    // 以及模型眼里区分同名几叠的那一句描述——清单、回执同一个写法
     include 'com/dwinovo/numen/api/entity/DigTime*.class'       // 原版的挖掘时间,
     include 'com/dwinovo/numen/api/entity/Reach*.class'         // 够得着、
+    include 'com/dwinovo/numen/api/entity/BodyCompat*.class'    // 这一代原版没有属性的那几项身体事实(交互距离、重力、潜行、起跳)
     include 'com/dwinovo/numen/api/entity/Sight*.class'         // 看得见、
     include 'com/dwinovo/numen/api/entity/Faces*.class'         // 点一格的哪一面、
     include 'com/dwinovo/numen/api/entity/Replaceable*.class'   // 放下去落在哪一格——身体与寻路规划共用的那一组原版事实
@@ -192,10 +199,11 @@ tasks.register('apiJar', Jar) {
     include 'com/dwinovo/numen/api/platform/Services*.class'          // cross-loader SPI locator
     include 'com/dwinovo/numen/api/platform/ServerLifecycle*.class'   // 世界作用域的状态在关服时作废:持有者自己在静态块里报到
     include 'com/dwinovo/numen/api/platform/services/**'              // (block caps for storage inspection)
+    include 'com/dwinovo/numen/api/network/NumenPayload*.class'       // 这一代的载荷接口(原版还没有 CustomPacketPayload):插件自己的包实现它,经平台的网络服务收发
     // Loom 只给"认得出是 mod"的 jar 做重映射,判据就是 fabric.mod.json。瘦 jar 不带
     // 它,消费者的 modCompileOnly 会原样透传:jar 里是 intermediary、消费者环境里是
     // yarn,撞在 class_3222 找不到上。无条件写——其余加载器的成品 jar 里没有这个
-    // 文件(它们用 META-INF/neoforge.mods.toml),匹配不到就是空操作。这样不必认识
+    // 文件(它们用 META-INF/mods.toml),匹配不到就是空操作。这样不必认识
     // 任何 loom 插件 id:各分支上它叫 fabric-loom / fabric-loom-remap /
     // net.fabricmc.fabric-loom 三种名字,盯 id 必然漏。
     include 'fabric.mod.json'

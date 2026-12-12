@@ -38,9 +38,12 @@ public final class LookReceipt {
 
     /** 图的中心写成什么:没有目标是 {@code you},实体是它的代号,一格是 {@link Positions} 的写法。 */
     private static String centre(SceneRequest request) {
-        return request.target().map(target -> switch (target) {
-            case SceneRequest.Target.Entity entity -> entity.label();
-            case SceneRequest.Target.Cell cell -> Positions.literal(new BlockPos(cell.x(), cell.y(), cell.z()));
+        return request.target().map(target -> {
+            if (target instanceof SceneRequest.Target.Entity entity) {
+                return entity.label();
+            }
+            SceneRequest.Target.Cell cell = (SceneRequest.Target.Cell) target;
+            return Positions.literal(new BlockPos(cell.x(), cell.y(), cell.z()));
         }).orElse("you");
     }
 

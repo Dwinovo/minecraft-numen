@@ -9,6 +9,7 @@ import com.dwinovo.numen.plugins.minecraft.scan.BlockScanner;
 import com.dwinovo.numen.plugins.minecraft.scan.BlockSearch;
 import com.dwinovo.numen.plugins.minecraft.scan.Coverage;
 import com.dwinovo.numen.plugins.minecraft.scan.VeinFlood;
+import net.minecraft.util.Mth;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.Block;
@@ -49,7 +50,7 @@ public final class ScanOps {
     public static Pending<List<BlockAt>> blocks(NumenPlayer self, int radius, Set<Block> targets, Integer count) {
         Pending<List<BlockAt>> out = Pending.create();
         ServerLevel level = self.serverLevel();
-        int want = count == null ? BlockSearch.MAX_COLLECT : Math.clamp(count, 1, BlockSearch.MAX_COLLECT);
+        int want = count == null ? BlockSearch.MAX_COLLECT : Mth.clamp(count, 1, BlockSearch.MAX_COLLECT);
         BlockSearch.start(self.getUUID(), level, self.blockPosition(), clamp(radius), want, targets, result -> {
             report(out, result.coverage());
             out.complete(live(level, targets, result.matches(), want));
@@ -88,7 +89,7 @@ public final class ScanOps {
      */
     public static Pending<List<BlockAt>> vein(NumenPlayer self, BlockPos start, Block kind, int radius, int wanted) {
         ServerLevel level = self.serverLevel();
-        int count = Math.clamp(wanted, 1, BlockSearch.MAX_COLLECT);
+        int count = Mth.clamp(wanted, 1, BlockSearch.MAX_COLLECT);
         Pending<List<BlockAt>> out = Pending.create();
         BlockState first = state(level, start);
         if (first == null || first.isAir() || kind != null && first.getBlock() != kind) {
@@ -145,7 +146,7 @@ public final class ScanOps {
     }
 
     private static int clamp(int radius) {
-        return Math.clamp(radius, MIN_RADIUS, MAX_RADIUS);
+        return Mth.clamp(radius, MIN_RADIUS, MAX_RADIUS);
     }
 
     private static void report(Pending<?> out, Coverage coverage) {

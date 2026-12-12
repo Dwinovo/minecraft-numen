@@ -9,9 +9,6 @@
         "numen_gametest.mixins.json"
     ],
     "entrypoints": {
-        "main": [
-            "com.dwinovo.numen.api.gametest.FabricMockConnection"
-        ],
         "fabric-gametest": [
             "com.dwinovo.numen.api.gametest.GameTestSuites",
             "com.dwinovo.numen.api.gametest.FabricHandshakeTests"

@@ -13,6 +13,11 @@ java {
     withJavadocJar()
 }
 
+// 开发运行(游戏、数据生成、GameTest)也用这一代的 Java:Loom 的运行任务不跟着工具链走,不设就落到构建所在的 JDK 上
+tasks.withType(JavaExec).configureEach {
+    javaLauncher = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(java_version) }
+}
+
 // Javadoc comments here are written for source readers; strict doclint
 // (HTML-escaping every & and <, mandatory @param) fights that without
 // adding value to a mod jar. Standard practice: turn it off.
@@ -93,8 +98,9 @@ processResources {
             'mod_id'                       : mod_id,
             'license'                      : license,
             'description'                  : project.description,
-            'neoforge_version'             : neoforge_version,
-            'neoforge_loader_version_range': neoforge_loader_version_range,
+            'forge_version'                : forge_version,
+            'forge_version_range'          : forge_version_range,
+            'forge_loader_version_range'   : forge_loader_version_range,
             'credits'                      : credits,
             'java_version'                 : java_version
     ]
@@ -103,7 +109,7 @@ processResources {
         key, value -> [(key): value instanceof String ? value.replace("\n", "\\\\n") : value]
     }
 
-    filesMatching(['META-INF/mods.toml', 'META-INF/neoforge.mods.toml']) {
+    filesMatching(['META-INF/mods.toml']) {
         expand expandProps
     }
 

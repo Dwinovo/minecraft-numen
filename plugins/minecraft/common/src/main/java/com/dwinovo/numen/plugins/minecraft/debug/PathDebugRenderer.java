@@ -44,7 +44,7 @@ public final class PathDebugRenderer {
             List<ServerPlayer> viewers = new ArrayList<>();
             for (ServerPlayer p : server.getPlayerList().getPlayers()) {
                 if (PathDebug.isEnabled(p.getUUID()) && p.level() == level
-                        && Services.network().canSend(p, PathDebugPayload.TYPE)) {
+                        && Services.network().canSend(p, PathDebugPayload.ID)) {
                     viewers.add(p);
                 }
             }
@@ -70,10 +70,10 @@ public final class PathDebugRenderer {
         for (Route.Leg leg : legs) {
             path.add(leg.maneuver().to().asLong());
             for (Edit edit : leg.maneuver().edits()) {
-                switch (edit) {
-                    case Edit.Dig dig -> toBreak.add(dig.pos().asLong());
-                    case Edit.Place place -> toPlace.add(place.pos().asLong());
-                    default -> { }
+                if (edit instanceof Edit.Dig dig) {
+                    toBreak.add(dig.pos().asLong());
+                } else if (edit instanceof Edit.Place place) {
+                    toPlace.add(place.pos().asLong());
                 }
             }
         }

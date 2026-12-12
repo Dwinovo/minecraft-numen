@@ -130,7 +130,7 @@ class LoadedBlocks {
             where.append(where.isEmpty() ? "" : "; ").append("x ").append(c[0] * 16).append(" to ").append(c[0] * 16 + 15)
                     .append(", z ").append(c[1] * 16).append(" to ").append(c[1] * 16 + 15);
         }
-        int[] first = chunks.getFirst();
+        int[] first = chunks.get(0);
         BlockPos middle = new BlockPos(first[0] * 16 + 8, her.getY(), first[1] * 16 + 8);
         return new ApiError(ErrorKind.NOT_FOUND, "the world there is not loaded, so it cannot be read: " + where
                 + (count > chunks.size() ? " and " + (count - chunks.size()) + " more chunk(s)" : ""),

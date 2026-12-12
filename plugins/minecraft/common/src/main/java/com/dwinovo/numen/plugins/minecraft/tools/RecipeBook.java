@@ -2,7 +2,7 @@ package com.dwinovo.numen.plugins.minecraft.tools;
 
 import com.dwinovo.numen.api.entity.NumenPlayer;
 import com.dwinovo.numen.api.knowledge.RecipePage;
-import net.minecraft.core.HolderLookup;
+import net.minecraft.core.RegistryAccess;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.Item;
@@ -11,7 +11,7 @@ import net.minecraft.world.item.crafting.AbstractCookingRecipe;
 import net.minecraft.world.item.crafting.CraftingRecipe;
 import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraft.world.item.crafting.Recipe;
-import net.minecraft.world.item.crafting.RecipeHolder;
+
 import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.item.crafting.SmithingRecipe;
 import net.minecraft.world.item.crafting.StonecutterRecipe;
@@ -79,23 +79,22 @@ public final class RecipeBook {
     private static RecipePage collect(NumenPlayer self, BiPredicate<Recipe<?>, ItemStack> wanted) {
         ServerLevel level = self.serverLevel();
         return collect(level.getRecipeManager().getRecipes(), level.registryAccess(), wanted,
-                (holder, recipe, result) -> CraftOps.recipe(holder, recipe, result, self));
+                (recipe, result) -> CraftOps.recipe(recipe, result, self));
     }
 
     /** 合成配方的那一行:装得下的格、还缺什么要看她背着什么,所以由调用方给。 */
     interface CraftingRow {
-        com.dwinovo.numen.api.knowledge.Recipe of(RecipeHolder<?> holder, CraftingRecipe recipe, ItemStack result);
+        com.dwinovo.numen.api.knowledge.Recipe of(CraftingRecipe recipe, ItemStack result);
     }
 
     /** 从这些配方里挑出 {@code wanted} 要的,每条描述成一行;一条坏配方只丢它自己。 */
-    static RecipePage collect(Iterable<? extends RecipeHolder<?>> holders, HolderLookup.Provider registries,
+    static RecipePage collect(Iterable<? extends Recipe<?>> recipes, RegistryAccess registries,
                          BiPredicate<Recipe<?>, ItemStack> wanted, CraftingRow crafting) {
         List<com.dwinovo.numen.api.knowledge.Recipe> described = new ArrayList<>();
         List<com.dwinovo.numen.api.knowledge.Recipe> skeletons = new ArrayList<>();
-        for (RecipeHolder<?> holder : holders) {
+        for (Recipe<?> r : recipes) {
             // 每条配方自成一格:整合包里一条坏配方(产出为 null、输入表为 null)只丢它自己,绝不让它杀掉整个查询。见 RecipeProbe。
             try {
-                Recipe<?> r = holder.value();
                 ItemStack result = RecipeProbe.resultOf(r, registries);
                 // 合成里产出依赖输入的配方(烟花、镶零件的装备)静态描述答不了;锻造配方在原版里一律标 special,不是这个意思
                 if ((isCrafting(r) && r.isSpecial()) || result.isEmpty()
@@ -103,26 +102,26 @@ public final class RecipeBook {
                     continue;
                 }
                 if (r instanceof CraftingRecipe cr && isCrafting(r)) {
-                    // 1.21.1 没有 PlacementInfo,空输入表的老启发式保留
+                    // 1.20.2 没有 PlacementInfo,空输入表的老启发式保留
                     if (cr.getIngredients().stream().allMatch(Ingredient::isEmpty)) {
                         continue;
                     }
-                    described.add(crafting.of(holder, cr, result));
+                    described.add(crafting.of(cr, result));
                 } else if (r instanceof AbstractCookingRecipe cook) {
-                    described.add(row(holder, r, result, List.of(describeIngredient(cook.getIngredients().get(0))),
+                    described.add(row(r, result, List.of(describeIngredient(cook.getIngredients().get(0))),
                             Optional.of(cook.getCookingTime())));
                 } else if (r instanceof StonecutterRecipe sc) {
-                    described.add(row(holder, r, result, List.of(describeIngredient(sc.getIngredients().get(0))),
+                    described.add(row(r, result, List.of(describeIngredient(sc.getIngredients().get(0))),
                             Optional.empty()));
                 } else if (r instanceof SmithingRecipe) {
-                    described.add(row(holder, r, result, List.of(), Optional.empty()));
+                    described.add(row(r, result, List.of(), Optional.empty()));
                 } else {
-                    skeletons.add(row(holder, r, result, r.getIngredients().stream().filter(i -> !i.isEmpty())
+                    skeletons.add(row(r, result, r.getIngredients().stream().filter(i -> !i.isEmpty())
                             .map(RecipeBook::describeIngredient).toList(), Optional.empty()));
                 }
             } catch (RuntimeException broken) {
                 com.dwinovo.numen.plugins.minecraft.Constants.LOG.debug(
-                        "[numen-recipe] recipe {} is broken, skipped: {}", holder.id(), broken.toString());
+                        "[numen-recipe] recipe {} is broken, skipped: {}", r.getId(), broken.toString());
             }
         }
         described.addAll(skeletons);
@@ -132,9 +131,9 @@ public final class RecipeBook {
     }
 
     /** 不在合成格里做的一条配方(合成配方的那一行由 {@link CraftOps#recipe} 出)。 */
-    private static com.dwinovo.numen.api.knowledge.Recipe row(RecipeHolder<?> holder, Recipe<?> recipe, ItemStack result,
+    private static com.dwinovo.numen.api.knowledge.Recipe row(Recipe<?> recipe, ItemStack result,
                                                           List<String> ingredients, Optional<Integer> ticks) {
-        return new com.dwinovo.numen.api.knowledge.Recipe(Optional.of(holder.id().toString()), categoryOf(recipe),
+        return new com.dwinovo.numen.api.knowledge.Recipe(Optional.of(recipe.getId().toString()), categoryOf(recipe),
                 Optional.empty(), BuiltInRegistries.ITEM.getKey(result.getItem()).toString(), result.getCount(),
                 List.of(), ingredients, List.of(), Optional.empty(), Optional.empty(), ticks);
     }
@@ -144,7 +143,7 @@ public final class RecipeBook {
      * 种只列前几种、记下还有几种)——免得一类料把模型引到某一种具体的东西上。合成缺料时说缺什么用的是同一套叫法。
      */
     static String describeIngredient(Ingredient ing) {
-        List<String> paths = java.util.Arrays.stream(ing.getItems())   // 1.21.1: getItems() -> ItemStack[]
+        List<String> paths = java.util.Arrays.stream(ing.getItems())   // 1.20.2: getItems() -> ItemStack[]
                 .map(s -> BuiltInRegistries.ITEM.getKey(s.getItem()).getPath())
                 .distinct()
                 .toList();

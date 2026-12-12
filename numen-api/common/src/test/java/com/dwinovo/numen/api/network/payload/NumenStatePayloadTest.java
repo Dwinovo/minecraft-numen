@@ -1,8 +1,7 @@
 package com.dwinovo.numen.api.network.payload;
 
 import io.netty.buffer.Unpooled;
-import net.minecraft.core.RegistryAccess;
-import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.world.item.ItemStack;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Tag;
@@ -38,9 +37,9 @@ class NumenStatePayloadTest {
     }
 
     private static NumenStatePayload roundTrip(NumenStatePayload p) {
-        RegistryFriendlyByteBuf buf = new RegistryFriendlyByteBuf(Unpooled.buffer(), RegistryAccess.EMPTY);
-        NumenStatePayload.STREAM_CODEC.encode(buf, p);
-        return NumenStatePayload.STREAM_CODEC.decode(buf);
+        FriendlyByteBuf buf = new FriendlyByteBuf(Unpooled.buffer());
+        p.write(buf);
+        return NumenStatePayload.read(buf);
     }
 
     @Test

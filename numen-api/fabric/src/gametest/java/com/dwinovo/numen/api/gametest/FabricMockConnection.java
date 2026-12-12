@@ -1,82 +1,80 @@
 package com.dwinovo.numen.api.gametest;
 
 import com.dwinovo.numen.api.network.NumenNetwork;
-import net.fabricmc.api.ModInitializer;
-import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
-import net.fabricmc.fabric.impl.networking.CommonRegisterPayload;
-import net.fabricmc.fabric.impl.networking.server.ServerNetworkingImpl;
+import com.dwinovo.numen.api.network.NumenPayload;
+import io.netty.buffer.Unpooled;
 import net.minecraft.network.Connection;
-import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.protocol.game.ClientboundCustomPayloadPacket;
+import net.minecraft.network.protocol.game.ServerboundCustomPayloadPacket;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.network.ServerCommonPacketListenerImpl;
-import net.minecraft.server.network.ServerGamePacketListenerImpl;
 
 import java.lang.reflect.Field;
-import java.util.Collections;
+import java.lang.reflect.Method;
+import java.nio.charset.StandardCharsets;
 import java.util.Map;
-import java.util.Set;
-import java.util.WeakHashMap;
-import java.util.stream.Collectors;
+import java.util.function.Function;
 
 /**
  * Fabric 的模拟连接配法。发送本身没有频道协商检查({@code ServerPlayNetworking.send} 只是把载荷包成下行包交给
  * {@code connection.send}),连接上不用配什么;但 Numen API 发之前先问 {@code ServerPlayNetworking.canSend},那查的是客户端登记过的
- * 频道。装着我们客户端的主人进服之后要替他登记我们的全部下行频道,就是真客户端进入游戏阶段时报上来的那一步
- * (先商定通用包的版本,再报频道)。下行频道表是 {@link NumenNetwork} 私有的,开发期按名字取。
+ * 频道。这一代的 Fabric 客户端进入游戏之后才发一个 {@code minecraft:register} 包报它的频道;装着我们客户端的主人进服之后,这里替他
+ * 发同一个包(我们的全部下行频道),服务端照收真客户端的那一路处理它,平台的开场也就照样在频道登记的那一刻发出。
+ *
+ * <p>收到的包按通道 id 找回登记时的解码器读回载荷,和客户端收包是同一张表。下行表是 {@link NumenNetwork} 私有的,开发期按名字取。
  */
-public final class FabricMockConnection implements MockConnection, ModInitializer {
+public final class FabricMockConnection implements MockConnection {
 
-    /** Fabric 通用包协议目前只有这一个版本。 */
-    private static final int COMMON_PACKET_VERSION = 1;
-
-    /** 配成"装着我们客户端"的连接:真客户端的频道在进入游戏阶段、登入事件之前就报上来了,进服时按这张表替它登记。 */
-    private static final Set<Connection> CONFIGURED = Collections.synchronizedSet(Collections.newSetFromMap(new WeakHashMap<>()));
+    private static final ResourceLocation REGISTER = new ResourceLocation("minecraft", "register");
 
     @Override
     public void configure(Connection connection) {
-        CONFIGURED.add(connection);
-    }
-
-    /**
-     * 进服时的登记要赶在 {@code ServerPlayConnectionEvents.JOIN} 之前(INIT 是游戏阶段的连接监听器刚建好),这样平台的登入响应看到的和真客户端
-     * 进服时一样:频道已经能发。进服之后才登记的话,登入那一刻问"能不能发"得到否,用例就测不到平台自己的开场。
-     */
-    @Override
-    public void onInitialize() {
-        ServerPlayConnectionEvents.INIT.register((handler, server) -> {
-            if (CONFIGURED.contains(connectionOf(handler))) {
-                installed(handler.getPlayer());
-            }
-        });
+        // 频道在进服之后由 installed 报上去,连接本身不用配
     }
 
     @Override
     public void installed(ServerPlayer player) {
-        var addon = ServerNetworkingImpl.getAddon(player.connection);
-        addon.onCommonVersionPacket(COMMON_PACKET_VERSION);
-        addon.onCommonRegisterPacket(
-                new CommonRegisterPayload(COMMON_PACKET_VERSION, CommonRegisterPayload.PLAY_PHASE, downlink()));
+        FriendlyByteBuf channels = new FriendlyByteBuf(Unpooled.buffer());
+        boolean first = true;
+        for (ResourceLocation id : downlink().keySet()) {
+            if (!first) {
+                channels.writeByte(0);
+            }
+            channels.writeBytes(id.toString().getBytes(StandardCharsets.US_ASCII));
+            first = false;
+        }
+        player.connection.handleCustomPayload(new ServerboundCustomPayloadPacket(REGISTER, channels));
     }
 
-    /** 监听器背后的连接:原版把它写成了受保护字段,开发期按名字取。 */
-    private static Connection connectionOf(ServerGamePacketListenerImpl handler) {
+    @Override
+    public NumenPayload received(ClientboundCustomPayloadPacket packet) {
+        Function<FriendlyByteBuf, NumenPayload> decoder = decoder(packet.getIdentifier());
+        return decoder == null ? null : decoder.apply(new FriendlyByteBuf(packet.getData().copy()));
+    }
+
+    /** 下行这一种包登记的解码器;不是我们的下行包是 null。 */
+    @SuppressWarnings("unchecked")
+    private static Function<FriendlyByteBuf, NumenPayload> decoder(ResourceLocation id) {
+        Object route = downlink().get(id);
+        if (route == null) {
+            return null;
+        }
         try {
-            Field field = ServerCommonPacketListenerImpl.class.getDeclaredField("connection");
-            field.setAccessible(true);
-            return (Connection) field.get(handler);
+            Method decoder = route.getClass().getDeclaredMethod("decoder");
+            decoder.setAccessible(true);
+            return (Function<FriendlyByteBuf, NumenPayload>) decoder.invoke(route);
         } catch (ReflectiveOperationException e) {
-            throw new IllegalStateException("取不到游戏阶段监听器的连接", e);
+            throw new IllegalStateException("取不到下行包 " + id + " 的解码器", e);
         }
     }
 
-    private static Set<ResourceLocation> downlink() {
+    @SuppressWarnings("unchecked")
+    private static Map<ResourceLocation, ?> downlink() {
         try {
             Field field = NumenNetwork.class.getDeclaredField("TO_CLIENT");
             field.setAccessible(true);
-            return ((Map<?, ?>) field.get(null)).keySet().stream()
-                    .map(type -> ((CustomPacketPayload.Type<?>) type).id())
-                    .collect(Collectors.toSet());
+            return (Map<ResourceLocation, ?>) field.get(null);
         } catch (ReflectiveOperationException e) {
             throw new IllegalStateException("取不到 Numen API 网络层的下行包表", e);
         }

@@ -1,5 +1,6 @@
 package com.dwinovo.numen.plugins.minecraft.pathing;
 
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
@@ -10,16 +11,17 @@ import net.minecraft.core.Holder;
 import net.minecraft.core.MappedRegistry;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.Bootstrap;
+import net.minecraft.server.packs.PackResources;
 import net.minecraft.server.packs.PackType;
 import net.minecraft.server.packs.repository.ServerPacksSource;
 import net.minecraft.server.packs.resources.MultiPackResourceManager;
 import net.minecraft.server.packs.resources.ResourceManager;
 import net.minecraft.tags.TagKey;
 import net.minecraft.tags.TagLoader;
+import net.minecraft.tags.TagManager;
 import net.minecraft.world.entity.EntityDimensions;
 
 import com.dwinovo.numen.api.Questions;
@@ -46,18 +48,24 @@ public final class Vanilla {
     static {
         SharedConstants.tryDetectVersion();
         Bootstrap.bootStrap();
-        try (MultiPackResourceManager data = new MultiPackResourceManager(PackType.SERVER_DATA,
-                List.of(ServerPacksSource.createVanillaPackSource()))) {
+        // 只取原版那一包:这一代 ServerPacksSource 还带着几个实验功能的内置包,它们的标签不是默认世界里的样子
+        List<PackResources> vanilla = new ArrayList<>();
+        new ServerPacksSource().loadPacks(pack -> {
+            if (pack.getId().equals("vanilla")) {
+                vanilla.add(pack.open());
+            }
+        });
+        try (MultiPackResourceManager data = new MultiPackResourceManager(PackType.SERVER_DATA, vanilla)) {
             bindTags(BuiltInRegistries.BLOCK, data);
             bindTags(BuiltInRegistries.FLUID, data);
         }
         // 寻路问"碰了会怎样"问的是登记着的回答者:单测与规划评测里没有插件的门,原版那一份直接登记在题上,和 Minecraft 插件登记的是同一个类
         touch = Questions.BLOCK_TOUCH.register("vanilla", new VanillaTouch());
-        EntityDimensions standing = EntityDimensions.scalable(0.6F, 1.8F).withEyeHeight(1.62F);
-        SURVIVAL = new BodyStats(standing, 0.6, 0.42F, 0.08, 0.1, 4.5, false, false);
-        CREATIVE = new BodyStats(standing, 0.6, 0.42F, 0.08, 0.1, 5.0, false, false);
-        LEATHER_BOOTS = new BodyStats(standing, 0.6, 0.42F, 0.08, 0.1, 4.5, true, false);
-        FROST_WALKER = new BodyStats(standing, 0.6, 0.42F, 0.08, 0.1, 4.5, false, true);
+        EntityDimensions standing = EntityDimensions.scalable(0.6F, 1.8F);
+        SURVIVAL = new BodyStats(standing, 1.62F, 0.6, 0.42F, 0.08, 0.1, 4.5, false, false);
+        CREATIVE = new BodyStats(standing, 1.62F, 0.6, 0.42F, 0.08, 0.1, 5.0, false, false);
+        LEATHER_BOOTS = new BodyStats(standing, 1.62F, 0.6, 0.42F, 0.08, 0.1, 4.5, true, false);
+        FROST_WALKER = new BodyStats(standing, 1.62F, 0.6, 0.42F, 0.08, 0.1, 4.5, false, true);
     }
 
     /** 这里登记的原版"碰了会怎样"回答者的句柄;交给了插件的门({@link #yieldTouchToPlugin})之后为 null。 */
@@ -85,7 +93,7 @@ public final class Vanilla {
     private static <T> void bindTags(Registry<T> registry, ResourceManager data) {
         TagLoader<Holder<T>> loader = new TagLoader<>(
                 id -> registry.getHolder(ResourceKey.create(registry.key(), id)),
-                Registries.tagsDirPath(registry.key()));
+                TagManager.getTagDir(registry.key()));
         Map<ResourceLocation, Collection<Holder<T>>> loaded = loader.loadAndBuild(data);
         if (loaded.isEmpty()) {
             throw new IllegalStateException("no tags were read from the vanilla data pack for " + registry.key());

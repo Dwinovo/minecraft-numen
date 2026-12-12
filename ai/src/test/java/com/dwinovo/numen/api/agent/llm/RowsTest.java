@@ -160,7 +160,7 @@ class RowsTest {
 
         assertEquals(List.of(new ConvoState.Msg.User("[摘要]"), USER, REPLY, later),
                 Rows.replay(opening.rows(), opening.last()).context(), "summary, the kept tail, then the new rows");
-        assertEquals(rows.getLast().get("uuid").getAsString(), opening.last());
+        assertEquals(rows.get(rows.size() - 1).get("uuid").getAsString(), opening.last());
         assertEquals(List.of(old, oldReply, USER, REPLY, new ConvoState.Msg.User(Rows.COMPACT_DIVIDER), later),
                 shown(rows), "the panel sees every row once, the compaction as a divider");
         JsonObject boundary = rows.get(4);
@@ -178,9 +178,9 @@ class RowsTest {
         second.adopt(Rows.replay(opening.rows(), opening.last()));
         List<JsonObject> more = second.write(REPLY);
 
-        assertEquals(rows.getLast().get("uuid"), more.getFirst().get("parentUuid"));
+        assertEquals(rows.get(rows.size() - 1).get("uuid"), more.get(0).get("parentUuid"));
         List<JsonObject> boundary = second.compact("[摘要]", 1, null);
-        assertEquals(more.getFirst().get("uuid"), boundary.getFirst().getAsJsonObject("compactMetadata")
+        assertEquals(more.get(0).get("uuid"), boundary.get(0).getAsJsonObject("compactMetadata")
                 .getAsJsonObject("preservedSegment").get("headUuid"));
     }
 
@@ -199,7 +199,7 @@ class RowsTest {
         assertEquals("挖铁", goal.condition());
         assertEquals(2, goal.rounds());
         assertEquals("还差 30 个", goal.reason());
-        assertEquals(new ConvoState.Msg.User(Rows.PERSONA_DIVIDER), Rows.lines(rows).getLast().msg());
+        assertEquals(new ConvoState.Msg.User(Rows.PERSONA_DIVIDER), Rows.lines(rows).get(Rows.lines(rows).size() - 1).msg());
 
         rows.add(writer.attach(Rows.GOAL_STATUS, goal("挖铁", true, null, true)));
         assertNull(Rows.goal(open(rows).goal()), "a cleared goal is no goal");
@@ -240,8 +240,8 @@ class RowsTest {
         assertFalse(rows.get(0).has("conv"), "rows no longer carry a conversation stamp");
         assertEquals("player@ab12cd", rows.get(0).get("from").getAsString());
         assertFalse(rows.get(1).has("from"));
-        assertEquals(said, context(rows).getFirst(), "who said it comes back with the words");
-        assertTrue(Rows.lines(rows).getFirst().ts() > 0);
+        assertEquals(said, context(rows).get(0), "who said it comes back with the words");
+        assertTrue(Rows.lines(rows).get(0).ts() > 0);
     }
 
     /** Rows written before the stamp was dropped keep it inside the stored JSON; reading ignores it. */

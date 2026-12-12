@@ -33,6 +33,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 import java.util.function.Function;
+import net.minecraft.util.Mth;
 
 /**
  * 同伴资料页,照 Telegram 资料页的想法排:先是"这个人",再是"你们之间的东西",配置收在后面。整页可滚。
@@ -79,12 +80,14 @@ final class ProfilePage {
     private static final EquipmentSlot[] ARMOR = {
             EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET};
 
-    private static final ResourceLocation HEART_BG = ResourceLocation.withDefaultNamespace("hud/heart/container");
-    private static final ResourceLocation HEART_FULL = ResourceLocation.withDefaultNamespace("hud/heart/full");
-    private static final ResourceLocation HEART_HALF = ResourceLocation.withDefaultNamespace("hud/heart/half");
-    private static final ResourceLocation FOOD_BG = ResourceLocation.withDefaultNamespace("hud/food_empty");
-    private static final ResourceLocation FOOD_FULL = ResourceLocation.withDefaultNamespace("hud/food_full");
-    private static final ResourceLocation FOOD_HALF = ResourceLocation.withDefaultNamespace("hud/food_half");
+    // 心与鸡腿:这一代的 HUD 图标没有各自的 sprite id,还整片拼在原版 HUD 图集上,
+    // 原版自己也是按 UV 从图集里取格子画的——照抄它的 UV,不往 mod 资源里复制贴图。
+    // 同一行里空/满/半三格的横坐标是固定的三档,心在第 0 行、鸡腿在第 27 行。
+    private static final int U_EMPTY = 16;
+    private static final int U_FULL = 52;
+    private static final int U_HALF = 61;
+    private static final int V_HEART = 0;
+    private static final int V_FOOD = 27;
 
     private final Font font;
     /** 滚到哪了(像素,按趋近走)、要滚到哪、整页多高、看得见多高。 */
@@ -130,7 +133,7 @@ final class ProfilePage {
     }
 
     boolean scroll(double sy) {
-        scrollTarget = Math.clamp((float) (scrollTarget - sy * 20), 0f, Math.max(0, contentH - viewH));
+        scrollTarget = Mth.clamp((float) (scrollTarget - sy * 20), 0f, Math.max(0, contentH - viewH));
         return true;
     }
 
@@ -176,7 +179,7 @@ final class ProfilePage {
         viewY = y;
         viewW = w;
         viewH = h;
-        scrollTarget = Math.clamp(scrollTarget, 0f, Math.max(0, contentH - viewH));
+        scrollTarget = Mth.clamp(scrollTarget, 0f, Math.max(0, contentH - viewH));
         scroll = Anim.approach(scroll, scrollTarget, 16f, dt);
         rects.clear();
         if (!live) {
@@ -211,8 +214,8 @@ final class ProfilePage {
         if (e != null) {
             int food = snap != null && snap.loaded() ? snap.foodLevel() : 0;
             int vx = cx - (10 * ICON * 2 + 8) / 2;
-            statRow(g, vx, cy, e.getHealth(), e.getMaxHealth(), HEART_FULL, HEART_HALF, HEART_BG);
-            statRow(g, vx + 10 * ICON + 8, cy, food, 20, FOOD_FULL, FOOD_HALF, FOOD_BG);
+            statRow(g, vx, cy, e.getHealth(), e.getMaxHealth(), V_HEART);
+            statRow(g, vx + 10 * ICON + 8, cy, food, 20, V_FOOD);
             cy += ICON + 8;
         }
         int tileW = (iw - 6) / 2;
@@ -251,7 +254,7 @@ final class ProfilePage {
         cy = gap(g, t, x, w, cy);
         memoryTop = cy + Math.round(scroll) - y;
         if (memoryPending && contentH > 0) {
-            scrollTarget = Math.clamp((float) (memoryTop - 4), 0f, Math.max(0, contentH - viewH));
+            scrollTarget = Mth.clamp((float) (memoryTop - 4), 0f, Math.max(0, contentH - viewH));
             memoryPending = false;
         }
         refreshTables();
@@ -352,7 +355,7 @@ final class ProfilePage {
         if (loop != null) {
             int rowTop = cy;
             cy = settingRow(g, t, I18n.get("numen.profile.context"),
-                    I18n.get("numen.profile.context_value", Math.clamp(loop.contextPercent(), 0, 100),
+                    I18n.get("numen.profile.context_value", Mth.clamp(loop.contextPercent(), 0, 100),
                             loop.messageCount()), x, cy, w, mouseX, mouseY);
             if (mouseX >= x && mouseX < x + w && mouseY >= rowTop && mouseY < cy) tip = usageDetail(loop);
         }
@@ -546,16 +549,15 @@ final class ProfilePage {
         g.fill(x + 1, y + 1, x + SLOT - 1, y + SLOT - 1, UiTheme.mix(th.band(), th.border(), 0.34f));
     }
 
-    /** 一排 0..max 的体征图标(一格两点),原版 HUD 贴图。 */
-    private static void statRow(GuiGraphics g, int x, int y, float value, float max,
-                                ResourceLocation full, ResourceLocation half, ResourceLocation empty) {
+    /** 一排 0..max 的体征图标(一格两点),取自原版 HUD 图集;{@code vRow} 选图标那一行(心 / 鸡腿)。 */
+    private static void statRow(GuiGraphics g, int x, int y, float value, float max, int vRow) {
         int units = Math.max(1, (int) Math.ceil(max / 2f));
         for (int i = 0; i < units; i++) {
             int ix = x + i * ICON;
-            g.blitSprite(empty, ix, y, ICON, ICON);
+            GuiCompat.blitHudIcon(g, ix, y, U_EMPTY, vRow, ICON, ICON);
             float v = value - i * 2f;
-            if (v >= 2f) g.blitSprite(full, ix, y, ICON, ICON);
-            else if (v >= 1f) g.blitSprite(half, ix, y, ICON, ICON);
+            if (v >= 2f) GuiCompat.blitHudIcon(g, ix, y, U_FULL, vRow, ICON, ICON);
+            else if (v >= 1f) GuiCompat.blitHudIcon(g, ix, y, U_HALF, vRow, ICON, ICON);
         }
     }
 

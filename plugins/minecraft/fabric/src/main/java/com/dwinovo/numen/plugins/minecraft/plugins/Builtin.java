@@ -33,7 +33,7 @@ public final class Builtin {
     public static void registerAll() {
         Gate gate = new Gate(FabricLoader.getInstance()::isModLoaded, inJar -> Services.platform().modResource(Constants.MOD_ID, inJar));
         gate.open("yes_steve_model", "ysm", content -> () -> YsmOnFabric.install(content));
-        gate.openClientMod("litematica", "litematica", content -> () -> LitematicaOnFabric.install(content));
+        gate.openClientMod(LitematicaOnFabric.TARGET_MOD, "litematica", content -> () -> LitematicaOnFabric.install(content));
         gate.openClientMod("jei", "jei", () -> JeiOnFabric::install);
     }
 
@@ -69,8 +69,10 @@ public final class Builtin {
 
     /** Litematica 联动不需要加载器替它做什么事:函数都在主人的客户端上跑,经 Numen API 的同一条反向请求。 */
     private static final class LitematicaOnFabric {
+        static final String TARGET_MOD = "litematica";
+
         static void install(Path content) {
-            com.dwinovo.numen.plugins.litematica.NumenLitematica.install(content);
+            com.dwinovo.numen.plugins.litematica.NumenLitematica.install(TARGET_MOD, content);
         }
     }
 }

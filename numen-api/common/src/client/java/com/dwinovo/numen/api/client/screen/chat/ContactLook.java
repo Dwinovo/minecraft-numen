@@ -124,7 +124,7 @@ public final class ContactLook {
             @Override
             public void head(IDrawSurface s, String place, boolean busy, HeadMotion.Look look, long nowMs, float x, float y,
                              float size, int tint) {
-                HeadPainter.draw(s, new McHeadSkin(KnownSkins.of(player).texture()), CompanionFace.motion(place, busy, look, nowMs),
+                HeadPainter.draw(s, new McHeadSkin(KnownSkins.of(player)), CompanionFace.motion(place, busy, look, nowMs),
                         x, y, size, tint);
             }
 

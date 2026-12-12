@@ -65,7 +65,7 @@ public final class SeatPipe {
     private static RpcMessage crossed(Wire direction, RpcMessage message) throws IOException {
         SeatPayload sent = SeatPayload.frame(direction, message);
         try {
-            return Fragments.crossed(direction, SeatPayload.codecOf(direction), sent).message();
+            return Fragments.crossed(direction, SeatPayload.decoderOf(direction), sent).message();
         } catch (RpcException unreadable) {
             throw new IOException("the message did not survive the wire: " + unreadable.getMessage(), unreadable);
         }

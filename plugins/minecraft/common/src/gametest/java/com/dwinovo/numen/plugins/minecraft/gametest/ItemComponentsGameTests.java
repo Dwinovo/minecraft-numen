@@ -3,14 +3,17 @@ package com.dwinovo.numen.plugins.minecraft.gametest;
 import com.dwinovo.numen.api.entity.CompanionFactory;
 import com.dwinovo.numen.api.entity.NumenPlayer;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.NonNullList;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.Container;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.item.component.ItemContainerContents;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.world.ContainerHelper;
+import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.Blocks;
 
 import static com.dwinovo.numen.plugins.minecraft.gametest.GameTestKit.*;
@@ -25,8 +28,10 @@ public class ItemComponentsGameTests {
 
     private static ItemStack fullBox() {
         ItemStack box = new ItemStack(Items.SHULKER_BOX);
-        box.set(DataComponents.CONTAINER, ItemContainerContents.fromItems(
-                java.util.List.of(new ItemStack(Items.DIAMOND, DIAMONDS))));
+        // 这一代潜影盒物品里的东西记在 BlockEntityTag 的 Items 里
+        CompoundTag contents = new CompoundTag();
+        ContainerHelper.saveAllItems(contents, NonNullList.of(ItemStack.EMPTY, new ItemStack(Items.DIAMOND, DIAMONDS)));
+        BlockItem.setBlockEntityData(box, BlockEntityType.SHULKER_BOX, contents);
         return box;
     }
 
@@ -35,8 +40,12 @@ public class ItemComponentsGameTests {
         int n = 0;
         for (ItemStack stack : companion.getInventory().items) {
             if (stack.is(Items.SHULKER_BOX)) {
-                n += stack.getOrDefault(DataComponents.CONTAINER, ItemContainerContents.EMPTY).stream()
-                        .filter(s -> s.is(Items.DIAMOND)).mapToInt(ItemStack::getCount).sum();
+                NonNullList<ItemStack> contents = NonNullList.withSize(27, ItemStack.EMPTY);
+                CompoundTag saved = BlockItem.getBlockEntityData(stack);
+                if (saved != null) {
+                    ContainerHelper.loadAllItems(saved, contents);
+                }
+                n += contents.stream().filter(s -> s.is(Items.DIAMOND)).mapToInt(ItemStack::getCount).sum();
             }
         }
         return n;

@@ -1,8 +1,10 @@
 package com.dwinovo.numen.api.mc;
 
 import com.dwinovo.numen.api.entity.NumenPlayer;
-import net.minecraft.commands.CommandResultCallback;
+import com.mojang.brigadier.ResultConsumer;
+import com.mojang.brigadier.context.CommandContext;
 import net.minecraft.commands.CommandSource;
+import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
 
@@ -20,7 +22,7 @@ import java.util.List;
  * 回执不是聊天栏。要不要知会别的管理员照执行它的那一方来(她这具身体,或服务器)——那是服务器的审计,不因为换了去处
  * 而变。
  */
-public final class Echo implements CommandResultCallback {
+public final class Echo implements ResultConsumer<CommandSourceStack> {
 
     private final boolean informAdmins;
     private final CommandSource source;
@@ -101,7 +103,7 @@ public final class Echo implements CommandResultCallback {
     }
 
     @Override
-    public void onResult(boolean success, int value) {
+    public void onCommandComplete(CommandContext<CommandSourceStack> context, boolean success, int value) {
         ran = true;
         anySuccess |= success;
         result += value;

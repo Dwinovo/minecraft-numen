@@ -36,7 +36,7 @@ public final class PlayerSessions {
     private PlayerSessions() {}
 
     /**
-     * 拒绝一条连接时说的话:这台服务器装的是哪一版 Numen,客户端要装同一版。两种情况说的是同一句——配置阶段客户端拿不出凭据
+     * 拒绝一条连接时说的话:这台服务器装的是哪一版 Numen,客户端要装同一版。两种情况说的是同一句——登录阶段客户端拿不出凭据
      * ({@code INetworkChannel#requireOnClient}),进来之后它报的协议版本对不上({@code Replies#reported})。
      * 带着语言键,有这个键的客户端照自己的语言翻;没有的(没装 Numen,或装的那一版里还没有它)显示服务端语言表里的这一句。任何线程。
      */
@@ -71,7 +71,7 @@ public final class PlayerSessions {
      */
     public static void channelReady(ServerPlayer player) {
         if (player instanceof NumenPlayer || !player.server.getPlayerList().getPlayers().contains(player)
-                || !Services.network().canSend(player, ServerHelloPayload.TYPE)
+                || !Services.network().canSend(player, ServerHelloPayload.ID)
                 || !ANNOUNCED.add(player.getUUID())) {
             return;
         }

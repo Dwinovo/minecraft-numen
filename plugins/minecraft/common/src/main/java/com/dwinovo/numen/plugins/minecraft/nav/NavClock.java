@@ -2,7 +2,6 @@ package com.dwinovo.numen.plugins.minecraft.nav;
 
 import com.dwinovo.numen.plugins.minecraft.pathing.search.SearchClock;
 
-import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.level.saveddata.SavedData;
@@ -17,15 +16,14 @@ import net.minecraft.world.level.saveddata.SavedData;
 public final class NavClock extends SavedData {
 
     private static final String NAME = "numen_nav_clock";
-    private static final SavedData.Factory<NavClock> FACTORY = new SavedData.Factory<>(NavClock::new,
-            (tag, registries) -> new NavClock(), net.minecraft.util.datafix.DataFixTypes.SAVED_DATA_RANDOM_SEQUENCES);
 
     private SearchClock clock = SearchClock.WALL;
 
     private NavClock() {}
 
     private static NavClock get(MinecraftServer server) {
-        return server.overworld().getDataStorage().computeIfAbsent(FACTORY, NAME);
+        // 这一代没有 SavedData.Factory:老式的 computeIfAbsent(读, 新建, 名字)
+        return server.overworld().getDataStorage().computeIfAbsent(tag -> new NavClock(), NavClock::new, NAME);
     }
 
     /** 这台服务器上同伴的寻路看的表。 */
@@ -39,7 +37,7 @@ public final class NavClock extends SavedData {
     }
 
     @Override
-    public CompoundTag save(CompoundTag tag, HolderLookup.Provider registries) {
+    public CompoundTag save(CompoundTag tag) {
         return tag;
     }
 }

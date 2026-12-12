@@ -27,9 +27,10 @@ public sealed interface SceneReply {
 
     default JsonObject toJson() {
         JsonObject json = new JsonObject();
-        switch (this) {
-            case Delivered delivered -> json.addProperty("scene", delivered.scene());
-            case Refused refused -> json.addProperty("refused", refused.why());
+        if (this instanceof Delivered delivered) {
+            json.addProperty("scene", delivered.scene());
+        } else if (this instanceof Refused refused) {
+            json.addProperty("refused", refused.why());
         }
         return json;
     }

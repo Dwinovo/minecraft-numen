@@ -190,31 +190,32 @@ public class FtbQuestsGameTests {
         void itemReward(Quest quest, String title, ItemStack stack, int count, boolean autoClaim) {
             ItemReward reward = new ItemReward(file.newID(), quest, stack, count);
             CompoundTag nbt = new CompoundTag();
-            reward.writeData(nbt, file.holderLookup());
+            reward.writeData(nbt);
+            if (title != null) {
+                nbt.putString("title", title);
+            }
             if (autoClaim) {
                 nbt.putString("auto", "enabled");
             }
-            reward.readData(nbt, file.holderLookup());
-            if (title != null) {
-                reward.setRawTitle(title);
-            }
+            reward.readData(nbt);
             reward.onCreated();
-            file.clearCachedData();
+            file.refreshIDMap();
         }
 
         private QuestObjectBase create(QuestObjectType type, long parent, CompoundTag extra, String title) {
             QuestObjectBase object = file.create(file.newID(), type, parent, extra);
-            object.readData(new CompoundTag(), file.holderLookup());
+            CompoundTag nbt = new CompoundTag();
             if (title != null) {
-                object.setRawTitle(title);
+                nbt.putString("title", title);
             }
+            object.readData(nbt);
             object.onCreated();
-            file.clearCachedData();
+            file.refreshIDMap();
             return object;
         }
 
         void remove() {
-            file.deleteObjects(java.util.List.of(chapter.id));
+            file.deleteObject(chapter.id);
         }
     }
 }

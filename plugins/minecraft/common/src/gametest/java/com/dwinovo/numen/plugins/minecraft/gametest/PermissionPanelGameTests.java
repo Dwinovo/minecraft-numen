@@ -18,7 +18,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.BeforeBatch;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import com.dwinovo.numen.api.network.NumenPayload;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.Difficulty;
@@ -58,9 +58,9 @@ public class PermissionPanelGameTests {
     }
 
     /** 收到的包里最近一张"权限"表;没有为 null。 */
-    private static LibraryPayload lastTable(List<CustomPacketPayload> packets) {
+    private static LibraryPayload lastTable(List<NumenPayload> packets) {
         LibraryPayload last = null;
-        for (CustomPacketPayload p : packets) {
+        for (NumenPayload p : packets) {
             if (p instanceof LibraryPayload table && Libraries.PERMISSION.equals(table.kind())) {
                 last = table;
             }
@@ -142,7 +142,7 @@ public class PermissionPanelGameTests {
         NumenPlayer companion = spawnAt(helper, "gametest_scribbler", new BlockPos(4, 2, 5), false);
         ServerPlayer owner = clientOwner(helper, companion, "gametest_push_owner");
         ToolRun tighten = lua(companion, "return numen.permission.set(\"attack\", \"ask\")");
-        List<CustomPacketPayload> got = new ArrayList<>();
+        List<NumenPayload> got = new ArrayList<>();
 
         succeedWhen(helper, () -> {
             got.addAll(received(owner));

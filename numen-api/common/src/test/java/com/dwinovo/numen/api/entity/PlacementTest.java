@@ -61,7 +61,7 @@ class PlacementTest {
 
     @Test
     void aReplaceableNeighbourOffersNoFaceBecauseTheBlockWouldGoIntoIt() {
-        assertNull(face(Blocks.SHORT_GRASS.defaultBlockState()), "点矮草会放进矮草那一格");
+        assertNull(face(Blocks.GRASS.defaultBlockState()), "点矮草会放进矮草那一格");
         assertNull(face(Blocks.SNOW.defaultBlockState()), "点单层雪会放进雪那一格");
         assertEquals(TOP_OF_BELOW, face(Blocks.SNOW.defaultBlockState().setValue(SnowLayerBlock.LAYERS, 2)),
                 "两层雪不能被顶替,能贴");
@@ -151,7 +151,7 @@ class PlacementTest {
     void theCellInFrontMayHoldGrassOrWaterButNotASolidBlock() {
         FakeWorld world = new FakeWorld().set(TARGET, Blocks.STONE.defaultBlockState())
                 .set(TARGET.above(), Blocks.WATER.defaultBlockState())
-                .set(TARGET.east(), Blocks.SHORT_GRASS.defaultBlockState())
+                .set(TARGET.east(), Blocks.GRASS.defaultBlockState())
                 .set(TARGET.west(), Blocks.DIRT.defaultBlockState());
         assertEquals(TARGET.above(), Replaceable.landing(world, TARGET, Direction.UP, COBBLE));
         assertEquals(TARGET.east(), Replaceable.landing(world, TARGET, Direction.EAST, COBBLE));

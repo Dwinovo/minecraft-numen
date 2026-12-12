@@ -34,7 +34,6 @@ import com.dwinovo.numen.api.client.ui.part.PageKit;
 import net.minecraft.client.gui.components.PlayerFaceRenderer;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.resources.DefaultPlayerSkin;
-import net.minecraft.client.resources.PlayerSkin;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.world.entity.EquipmentSlot;
@@ -619,7 +618,7 @@ public final class NumenScreen extends Screen {
 
     /** 面板底不压暗世界、不模糊:打开面板时世界照常看得见。 */
     @Override
-    public void renderBackground(GuiGraphics g, int mouseX, int mouseY, float partial) {
+    public void renderBackground(GuiGraphics g) {
     }
 
     /** Rebuild the widgets for the active tab. */
@@ -1236,16 +1235,24 @@ public final class NumenScreen extends Screen {
         ProfilePage.Hit hit = profilePage.click(mx, my);
         if (hit == null) return eaten;
         UUID who = profileOf;
-        switch (hit) {
-            case ProfilePage.Hit.Message ignored -> openConversation(Conversations.instance().of(who));
-            case ProfilePage.Hit.Edit ignored -> editCompanion(who);
-            case ProfilePage.Hit.Dismiss ignored -> openDismissConfirm(who);
-            case ProfilePage.Hit.Export ignored -> com.dwinovo.numen.api.client.agent.MemoryFiles.ask(who, nameFor(who));
-            case ProfilePage.Hit.Wipe ignored -> openWipeConfirm(who);
-            case ProfilePage.Hit.Note note -> openNote(who, note.name());
-            case ProfilePage.Hit.NewNote ignored -> openNote(who, null);
-            case ProfilePage.Hit.Schedule schedule -> openSchedule(who, schedule.id());
-            case ProfilePage.Hit.NewSchedule ignored -> openSchedule(who, null);
+        if (hit instanceof ProfilePage.Hit.Message) {
+            openConversation(Conversations.instance().of(who));
+        } else if (hit instanceof ProfilePage.Hit.Edit) {
+            editCompanion(who);
+        } else if (hit instanceof ProfilePage.Hit.Dismiss) {
+            openDismissConfirm(who);
+        } else if (hit instanceof ProfilePage.Hit.Export) {
+            com.dwinovo.numen.api.client.agent.MemoryFiles.ask(who, nameFor(who));
+        } else if (hit instanceof ProfilePage.Hit.Wipe) {
+            openWipeConfirm(who);
+        } else if (hit instanceof ProfilePage.Hit.Note note) {
+            openNote(who, note.name());
+        } else if (hit instanceof ProfilePage.Hit.NewNote) {
+            openNote(who, null);
+        } else if (hit instanceof ProfilePage.Hit.Schedule schedule) {
+            openSchedule(who, schedule.id());
+        } else if (hit instanceof ProfilePage.Hit.NewSchedule) {
+            openSchedule(who, null);
         }
         return true;
     }
@@ -1523,7 +1530,7 @@ public final class NumenScreen extends Screen {
     }
 
     @Override
-    public boolean mouseScrolled(double screenX, double screenY, double sx, double sy) {
+    public boolean mouseScrolled(double screenX, double screenY, double sy) {
         double mx = virtual(screenX), my = virtual(screenY);
         // 浮层在场:滚轮归它(多选卡翻行),背景(侧栏名册/设置列表)不响应。
         if (overlayOpen()) {
@@ -1543,7 +1550,7 @@ public final class NumenScreen extends Screen {
         if (tab == Tab.ITEMS && sy != 0 && profilePage != null) {
             return profilePage.scroll(sy);
         }
-        return super.mouseScrolled(mx, my, sx, sy);
+        return super.mouseScrolled(mx, my, sy);
     }
 
     // ---- render ----

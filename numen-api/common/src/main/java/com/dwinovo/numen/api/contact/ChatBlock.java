@@ -146,23 +146,24 @@ public final class ChatBlock {
     }
 
     private static String line(Roster roster, Party viewer, Message message) {
-        return switch (message) {
-            case Message.Said said -> (said.author().equals(viewer) ? "[you]"
+        if (message instanceof Message.Said said) {
+            return (said.author().equals(viewer) ? "[you]"
                     : "[" + NumenEvents.escape(roster.shown(said.author())) + ", " + role(roster, viewer, said.author()) + "]")
                     + ' ' + NumenEvents.escape(said.text());
-            case Message.Event event -> {
-                List<String> who = new ArrayList<>();
-                for (Party party : event.parties()) {
-                    String name = roster.name(party);
-                    who.add(party.equals(viewer) ? "you" : NumenEvents.escape(name.isEmpty() ? Roster.id(party) : name));
-                }
-                yield "(" + String.join(", ", who) + ' ' + switch (event.code()) {
-                    case JOINED -> "joined";
-                    case LEFT -> "left";
-                    case REMOVED -> "was removed from the group";
-                    case OWNER_CHANGED -> "is now the owner of the group";
-                } + ')';
+        } else {
+            Message.Event event = (Message.Event) message;
+            List<String> who = new ArrayList<>();
+            for (Party party : event.parties()) {
+                String name = roster.name(party);
+                who.add(party.equals(viewer) ? "you" : NumenEvents.escape(name.isEmpty() ? Roster.id(party) : name));
             }
-        };
+            return "(" + String.join(", ", who) + ' ' + switch (event.code()) {
+                case JOINED -> "joined";
+                case LEFT -> "left";
+                case REMOVED -> "was removed from the group";
+                case OWNER_CHANGED -> "is now the owner of the group";
+            } + ')';
+        
+        }
     }
 }

@@ -6,19 +6,23 @@ import com.dwinovo.numen.plugins.ysm.YsmHost;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.arguments.EntityArgument;
-import net.minecraft.core.HolderLookup;
+import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
-import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.attachment.AttachmentType;
-import net.neoforged.neoforge.common.NeoForge;
-import net.neoforged.neoforge.common.util.INBTSerializable;
-import net.neoforged.neoforge.event.tick.ServerTickEvent;
-import net.neoforged.neoforge.registries.NeoForgeRegistries;
-import net.neoforged.neoforge.registries.RegisterEvent;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.common.capabilities.Capability;
+import net.minecraftforge.common.capabilities.CapabilityManager;
+import net.minecraftforge.common.capabilities.CapabilityToken;
+import net.minecraftforge.common.capabilities.ICapabilitySerializable;
+import net.minecraftforge.common.util.LazyOptional;
+import net.minecraftforge.event.AttachCapabilitiesEvent;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
 
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -26,38 +30,46 @@ import java.util.function.Consumer;
 
 /**
  * YSM 的替身:联动对 YSM 的全部依赖是两处,这里各放一个——命令({@code ysm play}、{@code ysm model set},收到的每一条都记下)
- * 与玩家 NBT 里的 {@code model_id}(NeoForge 上是名为 {@code yes_steve_model:model_id} 的数据附件)。联动经 {@link NumenYsm#install}
+ * 与玩家 NBT 里的 {@code model_id}(Forge 上是名为 {@code yes_steve_model:model_id} 的能力,存在 {@code ForgeCaps} 下)。联动经 {@link NumenYsm#install}
  * 装上,和真装了 YSM 时走同一个入口。为什么不挂真 YSM 见本模块的 build.gradle。
  */
-@EventBusSubscriber(modid = "numen_minecraft")
+@Mod.EventBusSubscriber(modid = "numen_minecraft")
 final class YsmStub {
 
     /** 收到的命令,{@code play <名字> <动作>} 或 {@code model <名字> <模型> <贴图>},按到达顺序。 */
     static final List<String> COMMANDS = new CopyOnWriteArrayList<>();
 
-    /** 玩家身上的 {@code model_id} 附件:{@code model_id} 与 {@code select_texture} 两个键,和 YSM 存的一样。 */
-    private static final class ModelInfo implements INBTSerializable<CompoundTag> {
+    /** 玩家身上的 {@code model_id} 能力:{@code model_id} 与 {@code select_texture} 两个键,和 YSM 存的一样。 */
+    private static final class ModelInfo implements ICapabilitySerializable<CompoundTag> {
         private final CompoundTag tag = new CompoundTag();
+        private final LazyOptional<ModelInfo> self = LazyOptional.of(() -> this);
 
         @Override
-        public CompoundTag serializeNBT(HolderLookup.Provider provider) {
+        public <T> LazyOptional<T> getCapability(Capability<T> capability, Direction side) {
+            return MODEL_ID.orEmpty(capability, self);
+        }
+
+        @Override
+        public CompoundTag serializeNBT() {
             return tag.copy();
         }
 
         @Override
-        public void deserializeNBT(HolderLookup.Provider provider, CompoundTag nbt) {
+        public void deserializeNBT(CompoundTag nbt) {
             tag.merge(nbt);
         }
     }
 
-    private static final AttachmentType<ModelInfo> MODEL_ID = AttachmentType.serializable(ModelInfo::new).build();
+    private static final Capability<ModelInfo> MODEL_ID = CapabilityManager.get(new CapabilityToken<>() {});
 
     private static boolean installed;
 
+    /** 每个玩家挂一份,存盘时 Forge 把它写进 {@code ForgeCaps} 下的 {@code yes_steve_model:model_id}。 */
     @SubscribeEvent
-    static void register(RegisterEvent event) {
-        event.register(NeoForgeRegistries.Keys.ATTACHMENT_TYPES,
-                ResourceLocation.fromNamespaceAndPath("yes_steve_model", "model_id"), () -> MODEL_ID);
+    public static void attach(AttachCapabilitiesEvent<Entity> event) {
+        if (event.getObject() instanceof Player) {
+            event.addCapability(new ResourceLocation("yes_steve_model", "model_id"), new ModelInfo());
+        }
     }
 
     /** 在服务器上放好命令并装上联动;一次跑批只做一回。 */
@@ -86,19 +98,23 @@ final class YsmStub {
                                                         CompoundTag info = new CompoundTag();
                                                         info.putString("model_id", model);
                                                         info.putString("select_texture", texture);
-                                                        p.getData(MODEL_ID).deserializeNBT(p.registryAccess(), info);
+                                                        p.getCapability(MODEL_ID).ifPresent(m -> m.deserializeNBT(info));
                                                     }
                                                     return 1;
                                                 })))))));
         NumenYsm.install(new YsmHost() {
             @Override
             public void onServerTick(Consumer<MinecraftServer> listener) {
-                NeoForge.EVENT_BUS.addListener((ServerTickEvent.Post e) -> listener.accept(e.getServer()));
+                MinecraftForge.EVENT_BUS.addListener((TickEvent.ServerTickEvent e) -> {
+                    if (e.phase == TickEvent.Phase.END) {
+                        listener.accept(e.getServer());
+                    }
+                });
             }
 
             @Override
             public Ysm.Storage storage() {
-                return Ysm.Storage.NEOFORGE;
+                return Ysm.Storage.FORGE;
             }
         }, null);
     }

@@ -104,8 +104,8 @@ public final class NumenContent {
      * 没有平台的网络服务。处理体由客户端入口挂上({@code PathDebugPayload.onClient})。
      */
     public static void registerNetwork() {
-        com.dwinovo.numen.api.platform.Services.network().registerServerToClient(PathDebugPayload.TYPE,
-                PathDebugPayload.STREAM_CODEC, PathDebugPayload::handle);
+        com.dwinovo.numen.api.platform.Services.network().registerServerToClient(PathDebugPayload.ID,
+                PathDebugPayload::read, PathDebugPayload::handle);
     }
 
     /**
@@ -167,7 +167,6 @@ public final class NumenContent {
             com.dwinovo.numen.plugins.minecraft.tools.station.TradeApi.install(numen);
             com.dwinovo.numen.plugins.minecraft.tools.station.BeaconApi.install(numen);
             com.dwinovo.numen.plugins.minecraft.tools.station.LecternApi.install(numen);
-            com.dwinovo.numen.plugins.minecraft.tools.station.CrafterApi.install(numen);
             com.dwinovo.numen.plugins.minecraft.tools.station.BrewingApi.install(numen);
             com.dwinovo.numen.plugins.minecraft.tools.station.SmithingApi.install(numen);
             com.dwinovo.numen.plugins.minecraft.tools.station.GrindstoneApi.install(numen);

@@ -9,7 +9,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import com.dwinovo.numen.api.mind.Feed;
 
 /**
- * 哪些在线玩家的客户端报到齐了(客户端必装,没装的在配置阶段就进不来,见 {@code INetworkChannel#requireOnClient}):服务端开场({@code ServerHelloPayload})之后,客户端报到,报两样东西——协议版本({@code HelloPayload})与
+ * 哪些在线玩家的客户端报到齐了(客户端必装,没装的在登录阶段就进不来,见 {@code INetworkChannel#requireOnClient}):服务端开场({@code ServerHelloPayload})之后,客户端报到,报两样东西——协议版本({@code HelloPayload})与
  * 它提供哪些目标模组只在客户端的联动({@code ClientCapsPayload},见 {@link com.dwinovo.numen.api.plugin.ClientMods})。<b>两样都到齐才算报到</b>:
  * 这是"发不发 Numen 包"的唯一判据({@code NumenNetwork#sendToPlayer}),也是"这位主人的客户端提供哪些联动"的唯一出处
  * ({@link #provides}:API 清单、技能表、客户端函数的放行都读它)。报到过的才推 {@link Feed} 等一切。版本对不上的客户端看不懂我们推的东西,报上来当场被断开({@code Replies})。

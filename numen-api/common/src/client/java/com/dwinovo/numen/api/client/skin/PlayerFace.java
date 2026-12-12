@@ -5,7 +5,7 @@ import com.dwinovo.numen.api.client.ui.IDrawSurface;
 import com.dwinovo.numen.api.client.ui.mc.McDrawSurface;
 import com.dwinovo.numen.api.client.ui.part.Avatar;
 import net.minecraft.client.gui.components.PlayerFaceRenderer;
-import net.minecraft.client.resources.PlayerSkin;
+import net.minecraft.resources.ResourceLocation;
 
 /**
  * 给界面零件的一张人的脸(玩家的皮肤脸):她的另一位主人在对话里说话时用。人不是同伴,改同伴外观的模组不接管这张脸,
@@ -15,7 +15,7 @@ public final class PlayerFace {
 
     private PlayerFace() {}
 
-    public static Avatar.Face of(PlayerSkin skin) {
+    public static Avatar.Face of(ResourceLocation skin) {
         return new Avatar.Face() {
             @Override
             public void head(IDrawSurface s, String place, boolean busy, HeadMotion.Look look, long nowMs, float x, float y,

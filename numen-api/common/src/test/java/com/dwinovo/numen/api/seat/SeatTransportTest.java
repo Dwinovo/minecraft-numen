@@ -35,7 +35,7 @@ class SeatTransportTest {
 
     private static final UUID OWNER = UUID.fromString("00000000-0000-0000-0000-00000000000a");
     private static final UUID HER = UUID.fromString("00000000-0000-0000-0000-0000000000c1");
-    private static final Executor THREADS = Executors.newVirtualThreadPerTaskExecutor();
+    private static final Executor THREADS = Executors.newCachedThreadPool();
 
     /** 夹具:只有主人客户端答得了的函数。 */
     public static final class Fns {

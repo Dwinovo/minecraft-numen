@@ -111,8 +111,8 @@ public final class FakeClient {
     }
 
     /**
-     * 服务端刚往"客户端"发了一个包。<b>平台挂点。</b>由 {@code MixinServerCommonPacketListener} 在
-     * {@code ServerCommonPacketListenerImpl.send} 开头调(NeoForge 的频道检查在 {@code Connection.send} 之前就会抛异常,只能在这里截)。调用方保证:主线程,她这一条连接发出的每个下行包
+     * 服务端刚往"客户端"发了一个包。<b>平台挂点。</b>由 {@code MixinServerGamePacketListener} 在
+     * {@code ServerGamePacketListenerImpl.send} 开头调(下行的包都从这一个出口出去)。调用方保证:主线程,她这一条连接发出的每个下行包
      * 在被丢弃之前都交来一次,且只交她的连接的。
      */
     public void onOutbound(Packet<?> packet) {
@@ -121,7 +121,11 @@ public final class FakeClient {
         } else if (packet instanceof ClientboundSystemChatPacket said) {
             heard(said.content(), said.overlay());
         } else if (arrived && packet instanceof net.minecraft.network.protocol.game.ClientboundPlayerChatPacket chat
-                && chat.chatType().chatType().is(net.minecraft.network.chat.ChatType.MSG_COMMAND_INCOMING)) {
+                && chat.chatType().resolve(player.server.registryAccess())
+                        .filter(bound -> bound.chatType() == player.server.registryAccess()
+                                .registryOrThrow(net.minecraft.core.registries.Registries.CHAT_TYPE)
+                                .get(net.minecraft.network.chat.ChatType.MSG_COMMAND_INCOMING))
+                        .isPresent()) {
             // 签了名的私聊带着发话人的 uuid;正文是服务端加工过的那一版,没有就是原文
             Component text = chat.unsignedContent();
             com.dwinovo.numen.api.talk.Hearing.whisper(player, chat.sender(), chat.chatType().name().getString(),

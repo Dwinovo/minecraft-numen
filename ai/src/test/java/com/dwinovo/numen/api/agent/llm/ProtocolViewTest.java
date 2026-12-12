@@ -198,17 +198,16 @@ class ProtocolViewTest {
         Set<String> waiting = new HashSet<>();
         ConvoState.Msg prev = null;
         for (ConvoState.Msg m : wire) {
-            switch (m) {
-                case ConvoState.Msg.Halt h -> fail("Halt 被发出去了:" + source);
-                case ConvoState.Msg.Tool t -> assertTrue(waiting.remove(t.toolCallId()), "没对上调用的结果:" + source);
-                case ConvoState.Msg.User u -> {
-                    assertTrue(waiting.isEmpty(), "调用还没结果就插进了 user:" + source);
-                    assertFalse(prev instanceof ConvoState.Msg.User, "相邻的 user:" + source);
-                }
-                case ConvoState.Msg.Assistant a -> {
-                    assertTrue(waiting.isEmpty(), "调用还没结果就来了下一条 assistant:" + source);
-                    for (LlmToolCall tc : a.turn().toolCalls()) waiting.add(tc.id());
-                }
+            if (m instanceof ConvoState.Msg.Halt) {
+                fail("Halt 被发出去了:" + source);
+            } else if (m instanceof ConvoState.Msg.Tool t) {
+                assertTrue(waiting.remove(t.toolCallId()), "没对上调用的结果:" + source);
+            } else if (m instanceof ConvoState.Msg.User) {
+                assertTrue(waiting.isEmpty(), "调用还没结果就插进了 user:" + source);
+                assertFalse(prev instanceof ConvoState.Msg.User, "相邻的 user:" + source);
+            } else if (m instanceof ConvoState.Msg.Assistant a) {
+                assertTrue(waiting.isEmpty(), "调用还没结果就来了下一条 assistant:" + source);
+                for (LlmToolCall tc : a.turn().toolCalls()) waiting.add(tc.id());
             }
             prev = m;
         }

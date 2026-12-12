@@ -37,7 +37,7 @@ class TimerLegacyTest {
         CompoundTag wrapper = new CompoundTag();
         wrapper.put("data", content);
         wrapper.putInt("DataVersion", 3955);
-        NbtIo.writeCompressed(wrapper, dataDir.resolve(name + ".dat"));
+        NbtIo.writeCompressed(wrapper, dataDir.resolve(name + ".dat").toFile());
     }
 
     private static CompoundTag timer(String id, String companion, long due, String reason) {
@@ -82,7 +82,7 @@ class TimerLegacyTest {
         TimerBook.Timer expectedAria = new TimerBook.Timer("tm3", 4_000, OptionalLong.empty(), "收铁", Timers.BY_HER);
         TimerBook.Timer expectedBea = new TimerBook.Timer("tm7", 9_000, OptionalLong.empty(), "看小麦", Timers.BY_HER);
 
-        ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor();
+        ExecutorService executor = Executors.newCachedThreadPool();
         Database database = Database.open(engine.backend(dir), List.of(TimerBook.schema(TimerLegacy.importFrom(files))), executor)
                 .get(10, TimeUnit.SECONDS);
         try {
@@ -109,7 +109,7 @@ class TimerLegacyTest {
     @ParameterizedTest
     @EnumSource(Engine.class)
     void withNoOldFileTheImportDoesNothing(Engine engine, @TempDir Path dir) throws Exception {
-        ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor();
+        ExecutorService executor = Executors.newCachedThreadPool();
         Database database = Database.open(engine.backend(dir),
                 List.of(TimerBook.schema(TimerLegacy.importFrom(new LegacySavedData(dir.resolve("nothing"))))), executor)
                 .get(10, TimeUnit.SECONDS);

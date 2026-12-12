@@ -30,6 +30,7 @@ import org.lwjgl.glfw.GLFW;
 
 import java.util.ArrayList;
 import java.util.List;
+import net.minecraft.util.Mth;
 
 /**
  * 同伴轮盘:按住轮盘键开,环上是跟每只同伴的私聊。一开指着的就是当前交互对象;指针朝哪个方向,那个方向上的她就被指着,
@@ -168,7 +169,7 @@ public class CompanionWheelScreen extends Screen {
     }
 
     @Override
-    public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+    public boolean mouseScrolled(double mouseX, double mouseY, double scrollY) {
         aim.scroll(scrollY, mouseX - centerX(), mouseY - centerY(), entries.size());
         return true;
     }
@@ -190,7 +191,7 @@ public class CompanionWheelScreen extends Screen {
     }
 
     @Override
-    public void renderBackground(GuiGraphics g, int mouseX, int mouseY, float partialTicks) {
+    public void renderBackground(GuiGraphics g) {
         // 刻意留空:轮盘不压暗、不模糊世界
     }
 

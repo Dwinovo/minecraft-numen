@@ -50,7 +50,7 @@ import static com.dwinovo.numen.plugins.minecraft.gametest.GameTestKit.*;
 public class TlmGameTests {
 
     private static final String BATCH = "numen_tlm";
-    private static final ResourceLocation FARM = ResourceLocation.fromNamespaceAndPath("touhou_little_maid", "farm");
+    private static final ResourceLocation FARM = new ResourceLocation("touhou_little_maid", "farm");
 
     @BeforeBatch(batch = BATCH)
     public static void prepareTlmBatch(ServerLevel level) {
@@ -172,7 +172,7 @@ public class TlmGameTests {
         NumenPlayer her = keeper(helper, "gametest_tlm_hunter", new BlockPos(3, 2, 3));
         EntityMaid maid = maidAt(helper, new BlockPos(5, 2, 3));
         maid.tame(her);
-        ResourceLocation creeper = ResourceLocation.withDefaultNamespace("creeper");
+        ResourceLocation creeper = new ResourceLocation("creeper");
         AtomicReference<ToolRun> read = new AtomicReference<>();
         AtomicReference<ToolRun> clear = new AtomicReference<>();
 
@@ -328,18 +328,18 @@ public class TlmGameTests {
 
     /**
      * 模组自己的配方类型(祭坛)也经通用的 {@code minecraft.inv.recipes} 读得到:一条做出物品的祭坛配方,照它的产物去查,
-     * 列出来的那一条带着祭坛的类别、同一个配方 id 与它的输入;祭坛的配方类是合成配方,但不在合成格里做,所以没有"装得下的格",合成函数也不认它。
+     * 列出来的那一条带着祭坛的类别(这一代车万女仆管它叫 altar_crafting,类型没进注册表)、同一个配方 id 与它的输入;祭坛的配方不在合成格里做(这一代它的配方类也不是合成配方),所以没有"装得下的格",合成函数也不认它。
      */
     @GameTest(template = "floor16", timeoutTicks = 100, batch = BATCH)
     public static void a_mods_recipe_type_is_listed_by_the_generic_recipe_verb(GameTestHelper helper) {
         NumenPlayer her = keeper(helper, "gametest_tlm_reader", new BlockPos(3, 2, 3));
-        var altar = helper.getLevel().getRecipeManager().getAllRecipesFor(InitRecipes.ALTAR_CRAFTING.get()).stream()
-                .filter(holder -> holder.value().isItemCraft()).findFirst().orElseThrow();
+        var altar = helper.getLevel().getRecipeManager().getAllRecipesFor(InitRecipes.ALTAR_CRAFTING).stream()
+                .filter(recipe -> recipe.isItemCraft()).findFirst().orElseThrow();
         String product = net.minecraft.core.registries.BuiltInRegistries.ITEM
-                .getKey(altar.value().getResult().getItem()).toString();
+                .getKey(altar.getResultItem(helper.getLevel().registryAccess()).getItem()).toString();
 
         ToolRun recipes = lua(her, "return minecraft.inv.recipes(\"" + product + "\")");
-        ToolRun crafted = lua(her, "minecraft.inv.craft(\"" + altar.id() + "\")");
+        ToolRun crafted = lua(her, "minecraft.inv.craft(\"" + altar.getId() + "\")");
 
         succeedWhen(helper, () -> {
             helper.assertTrue(recipes.receipt() != null && recipes.ranToTheEnd(),
@@ -347,12 +347,12 @@ public class TlmGameTests {
             boolean listed = false;
             for (JsonElement row : recipes.data().getAsJsonObject("returned").getAsJsonArray("recipes")) {
                 var recipe = row.getAsJsonObject();
-                listed |= recipe.get("id").getAsString().equals(altar.id().toString())
-                        && recipe.get("category").getAsString().equals("touhou_little_maid:altar_recipe")
+                listed |= recipe.get("id").getAsString().equals(altar.getId().toString())
+                        && recipe.get("category").getAsString().equals("touhou_little_maid:altar_crafting")
                         && recipe.getAsJsonArray("ingredients").size() > 0 && !recipe.has("grid");
             }
-            helper.assertTrue(listed, "the altar recipe " + altar.id() + " is not listed: " + recipes.receipt());
-            helper.assertTrue(!crafted.succeeded() && crafted.outcome().contains("touhou_little_maid:altar_recipe"),
+            helper.assertTrue(listed, "the altar recipe " + altar.getId() + " is not listed: " + recipes.receipt());
+            helper.assertTrue(!crafted.succeeded() && crafted.outcome().contains("touhou_little_maid:altar_crafting"),
                     "the crafting grid took an altar recipe: " + crafted.outcome());
             CompanionFactory.despawn(helper.getLevel().getServer(), her);
         });
@@ -414,7 +414,7 @@ public class TlmGameTests {
     public static void the_owners_maid_keeps_her_task(GameTestHelper helper) {
         NumenPlayer her = keeper(helper, "gametest_tlm_meddler", new BlockPos(3, 2, 3));
         EntityMaid maid = maidAt(helper, new BlockPos(5, 2, 3));
-        maid.setTame(true, false);
+        maid.setTame(true);
         maid.setOwnerUUID(her.getOwnerUuid());
         PermissionStore.of(her.getServer(), her.getOwnerUuid())
                 .edit(her.getUUID(), new Edit.Add(Verb.USE_ENTITY, maid.getUUID().toString()));

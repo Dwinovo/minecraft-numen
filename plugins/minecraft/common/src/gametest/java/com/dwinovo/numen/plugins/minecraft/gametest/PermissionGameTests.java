@@ -38,8 +38,7 @@ public class PermissionGameTests {
      */
     private static ServerPlayer barePlayer(GameTestHelper helper, String name) {
         ServerLevel level = helper.getLevel();
-        return new ServerPlayer(level.getServer(), level, new com.mojang.authlib.GameProfile(UUID.randomUUID(), name),
-                net.minecraft.server.level.ClientInformation.createDefault());
+        return new ServerPlayer(level.getServer(), level, new com.mojang.authlib.GameProfile(UUID.randomUUID(), name));
     }
 
     /** 请同伴认这位玩家作主人:他的东西对她来说就是主人的。 */
@@ -782,7 +781,7 @@ public class PermissionGameTests {
         var wolf = EntityType.WOLF.create(level);
         BlockPos at = helper.absolutePos(new BlockPos(7, 2, 4));
         wolf.moveTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0.0f, 0.0f);
-        wolf.setTame(true, false);
+        wolf.setTame(true);
         NumenPlayer companion = spawnAt(helper, "gametest_dogsitter", new BlockPos(3, 2, 4), false);
         wolf.setOwnerUUID(companion.getOwnerUuid());
         wolf.setNoAi(true);

@@ -49,20 +49,32 @@ public final class NavText {
 
     /** 这个结局归到哪一种失败。 */
     public static FailureType type(Outcome outcome) {
-        return switch (outcome) {
-            case Outcome.Arrived arrived -> FailureType.UNKNOWN;
-            case Outcome.NoRoute noRoute -> FailureType.NO_PATH;
-            case Outcome.OutOfBudget budget -> FailureType.NO_PATH;
-            case Outcome.Unloaded unloaded -> FailureType.NO_PATH;
-            case Outcome.OverAlterBudget over -> FailureType.NO_PATH;
-            case Outcome.Stranded stranded -> FailureType.BOXED_IN;
-            case Outcome.Blocked blocked -> FailureType.BOXED_IN;
-            case Outcome.NeedsChanges needs -> FailureType.TERRAIN_BLOCKED;
-            case Outcome.NoMaterials none -> FailureType.NO_MATERIAL;
-            case Outcome.Denied denied -> FailureType.REFUSED;
-            case Outcome.Breathless breathless -> FailureType.HAZARD;
-            case Outcome.Grounded grounded -> type(grounded.lack());
-        };
+        if (outcome instanceof Outcome.Arrived) {
+            return FailureType.UNKNOWN;
+        } else if (outcome instanceof Outcome.NoRoute) {
+            return FailureType.NO_PATH;
+        } else if (outcome instanceof Outcome.OutOfBudget) {
+            return FailureType.NO_PATH;
+        } else if (outcome instanceof Outcome.Unloaded) {
+            return FailureType.NO_PATH;
+        } else if (outcome instanceof Outcome.OverAlterBudget) {
+            return FailureType.NO_PATH;
+        } else if (outcome instanceof Outcome.Stranded) {
+            return FailureType.BOXED_IN;
+        } else if (outcome instanceof Outcome.Blocked) {
+            return FailureType.BOXED_IN;
+        } else if (outcome instanceof Outcome.NeedsChanges) {
+            return FailureType.TERRAIN_BLOCKED;
+        } else if (outcome instanceof Outcome.NoMaterials) {
+            return FailureType.NO_MATERIAL;
+        } else if (outcome instanceof Outcome.Denied) {
+            return FailureType.REFUSED;
+        } else if (outcome instanceof Outcome.Breathless) {
+            return FailureType.HAZARD;
+        } else {
+            Outcome.Grounded grounded = (Outcome.Grounded) outcome;
+            return type(grounded.lack());
+        }
     }
 
     /** 缺的是身上的东西(鞘翅、烟花、耐久),模型能补;别的是这一趟飞不起来。 */
@@ -84,38 +96,49 @@ public final class NavText {
     public static String failure(Outcome outcome, NumenPlayer player, BlockPos from, BlockPos toward, RouteSpec spec,
                                  List<Item> materials) {
         String where = where(from, toward);
-        return switch (outcome) {
-            case Outcome.Arrived arrived -> "arrived";
-            // 诊断在许挖许放、设想有料时也没搜出路才给这个结局:这条规格下从这里就是过不去
-            case Outcome.NoRoute noRoute -> "found no path to target (" + where + "; every reachable cell was searched"
+        if (outcome instanceof Outcome.Arrived arrived) {
+            return "arrived";
+        } else if (outcome instanceof Outcome.NoRoute noRoute) {
+            return "found no path to target (" + where + "; every reachable cell was searched"
                     + (spec.changes() ? ", digging, bridging and pillaring included" : "")
                     + ")" + heldUp(noRoute.cause()) + ": there is no way there from here, pick another destination";
-            case Outcome.OutOfBudget budget -> "found no path to target (" + where + "; the search used up its budget"
+        } else if (outcome instanceof Outcome.OutOfBudget budget) {
+            return "found no path to target (" + where + "; the search used up its budget"
                     + " before finding one, so this is not proof there is none" + heldUp(budget.cause()) + "; going to a"
                     + " nearer place in that direction first gets further)";
-            case Outcome.Unloaded unloaded -> "found no path to target (" + where + "; the search reached chunks that"
+        } else if (outcome instanceof Outcome.Unloaded) {
+            return "found no path to target (" + where + "; the search reached chunks that"
                     + " are not loaded, so what lies past them is unknown; walk toward it and try again)";
-            case Outcome.OverAlterBudget over -> "found no path to target (" + where + "; "
+        } else if (outcome instanceof Outcome.OverAlterBudget over) {
+            return "found no path to target (" + where + "; "
                     + overBudget(spec.alterBudget(), over.needed()) + ")";
-            case Outcome.NeedsChanges needs -> needsChanges(needs, where);
-            case Outcome.NoMaterials none -> "found no path to target (" + where + "; every way needs blocks to"
+        } else if (outcome instanceof Outcome.NeedsChanges needs) {
+            return needsChanges(needs, where);
+        } else if (outcome instanceof Outcome.NoMaterials none) {
+            return "found no path to target (" + where + "; every way needs blocks to"
                     + " pillar or bridge with, about " + none.needed() + " in all)."
                     + ThrowawayBlocks.shortageAdvice(player, materials);
-            case Outcome.Denied denied -> "had to stop: changing " + Listing.coords(denied.cell()) + " is refused ("
+        } else if (outcome instanceof Outcome.Denied denied) {
+            return "had to stop: changing " + Listing.coords(denied.cell()) + " is refused ("
                     + reason(denied.reason()) + ") and no way around it was found; pick another destination, or ask "
                     + "your owner to allow it";
-            case Outcome.Stranded stranded -> "can't set off: I can't stand where I am (" + name(stranded.block())
+        } else if (outcome instanceof Outcome.Stranded stranded) {
+            return "can't set off: I can't stand where I am (" + name(stranded.block())
                     + " at " + Listing.coords(stranded.cell()) + "); free me first (break that block: `minecraft.work.dig("
                     + com.dwinovo.numen.api.sdk.LuaCodecs.literal(stranded.cell()) + ")`) or wait until I land";
-            case Outcome.Blocked blocked -> "gave up: " + blockage(blocked.blockage())
+        } else if (outcome instanceof Outcome.Blocked blocked) {
+            return "gave up: " + blockage(blocked.blockage())
                     + "; try again, and pick another destination if it keeps failing";
-            case Outcome.Grounded grounded -> "stopped gliding " + where + ": " + lack(grounded.lack());
-            case Outcome.Breathless b -> "found no path to target (" + where + "; the way there swims under water"
+        } else if (outcome instanceof Outcome.Grounded grounded) {
+            return "stopped gliding " + where + ": " + lack(grounded.lack());
+        } else {
+            Outcome.Breathless b = (Outcome.Breathless) outcome;
+            return "found no path to target (" + where + "; the way there swims under water"
                     + " from " + Listing.coords(b.from()) + " to " + Listing.coords(b.to()) + " with no air on the way,"
                     + " about " + seconds(b.held()) + " without a breath, longer than I can safely hold mine now (about "
                     + seconds(b.spare()) + "): with water breathing (a potion of water breathing, or a turtle shell on"
                     + " my head) I could take it, otherwise pick another destination";
-        };
+        }
     }
 
     /**
@@ -172,11 +195,8 @@ public final class NavText {
 
     /** 许可或动手时被拒的理由:权限层的裁决说它自己的话,别的(服务端退回)照实说。 */
     static String reason(Object refusal) {
-        Verdict verdict = switch (refusal) {
-            case Verdict v -> v;
-            case Mouse.Refusal r -> r.verdict();
-            case null, default -> null;
-        };
+        Verdict verdict = refusal instanceof Verdict v ? v
+                : refusal instanceof Mouse.Refusal r ? r.verdict() : null;
         return verdict != null ? verdict.reason() : "the server would not let it happen";
     }
 
@@ -481,16 +501,17 @@ public final class NavText {
         Map<BlockPos, BlockState> doorsBefore = new LinkedHashMap<>();
         Map<BlockPos, BlockState> doorsAfter = new LinkedHashMap<>();
         for (EditLedger.Entry entry : entries) {
-            switch (entry) {
-                case EditLedger.Dug dug -> heap(broke, dug.before().getBlock(), dug.pos());
-                case EditLedger.Placed p when !p.after().getFluidState().isEmpty() ->
-                        heap(poured, p.after().getBlock(), p.pos());
-                case EditLedger.Placed p when p.after().isAir() -> heap(scooped, p.before().getBlock(), p.pos());
-                case EditLedger.Placed p -> heap(placed, p.after().getBlock(), p.pos());
-                case EditLedger.Toggled toggled -> {
-                    doorsBefore.putIfAbsent(toggled.pos(), toggled.before());
-                    doorsAfter.put(toggled.pos(), toggled.after());
-                }
+            if (entry instanceof EditLedger.Dug dug) {
+                heap(broke, dug.before().getBlock(), dug.pos());
+            } else if (entry instanceof EditLedger.Placed p && (!p.after().getFluidState().isEmpty())) {
+                heap(poured, p.after().getBlock(), p.pos());
+            } else if (entry instanceof EditLedger.Placed p && (p.after().isAir())) {
+                heap(scooped, p.before().getBlock(), p.pos());
+            } else if (entry instanceof EditLedger.Placed p) {
+                heap(placed, p.after().getBlock(), p.pos());
+            } else if (entry instanceof EditLedger.Toggled toggled) {
+                doorsBefore.putIfAbsent(toggled.pos(), toggled.before());
+                doorsAfter.put(toggled.pos(), toggled.after());
             }
         }
         Map<Block, List<BlockPos>> opened = new LinkedHashMap<>();
@@ -551,15 +572,20 @@ public final class NavText {
     }
 
     private static String action(NumenPlayer her, BodyAction action) {
-        return switch (action) {
-            case BodyAction.Held h when h.item() == Items.AIR -> "put away what was in my hand";
-            case BodyAction.Held h when h.from() == Hotbar.OFFHAND -> "swapped " + StackLabel.brief(her, h.stack())
+        if (action instanceof BodyAction.Held h && (h.item() == Items.AIR)) {
+            return "put away what was in my hand";
+        } else if (action instanceof BodyAction.Held h && (h.from() == Hotbar.OFFHAND)) {
+            return "swapped " + StackLabel.brief(her, h.stack())
                     + " from my offhand into my hand";
-            case BodyAction.Held h when h.from() == h.to() -> "switched to " + StackLabel.brief(her, h.stack())
+        } else if (action instanceof BodyAction.Held h && (h.from() == h.to())) {
+            return "switched to " + StackLabel.brief(her, h.stack())
                     + " in my hotbar";
-            case BodyAction.Held h -> "took " + StackLabel.brief(her, h.stack()) + " from my inventory into my hand";
-            case BodyAction.Conjured c -> "took a stack of " + item(c.item()) + " from the creative inventory";
-        };
+        } else if (action instanceof BodyAction.Held h) {
+            return "took " + StackLabel.brief(her, h.stack()) + " from my inventory into my hand";
+        } else {
+            BodyAction.Conjured c = (BodyAction.Conjured) action;
+            return "took a stack of " + item(c.item()) + " from the creative inventory";
+        }
     }
 
     // ==================== 预算账 ====================
@@ -599,11 +625,14 @@ public final class NavText {
             Map<BlockPos, Block> places = new LinkedHashMap<>();
             Map<BlockPos, String> asks = new LinkedHashMap<>();
             for (Edit edit : edits) {
-                switch (edit) {
-                    case Edit.Dig dig -> digs.put(dig.pos(), dig.state().getBlock());
-                    case Edit.Place place -> places.put(place.pos(), place.block());
-                    case Edit.Catch caught -> places.put(caught.pos(), net.minecraft.world.level.block.Blocks.WATER);
-                    case Edit.Door door -> { }
+                if (edit instanceof Edit.Dig dig) {
+                    digs.put(dig.pos(), dig.state().getBlock());
+                } else if (edit instanceof Edit.Place place) {
+                    places.put(place.pos(), place.block());
+                } else if (edit instanceof Edit.Catch caught) {
+                    places.put(caught.pos(), net.minecraft.world.level.block.Blocks.WATER);
+                } else if (edit instanceof Edit.Door) {
+
                 }
                 if (edit.permit() instanceof Permit.Ask ask && ask.credential() instanceof ConsentItem item) {
                     asks.put(edit.pos(), item.cause());

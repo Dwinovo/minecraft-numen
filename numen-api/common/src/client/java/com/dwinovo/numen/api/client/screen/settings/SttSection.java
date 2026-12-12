@@ -18,6 +18,7 @@ import com.dwinovo.numen.api.client.ui.widget.TextField;
 import com.dwinovo.numen.api.client.ui.widget.UiRoot;
 import com.dwinovo.numen.api.data.ModLanguageData;
 import com.dwinovo.numen.api.platform.services.ISttSettings;
+import net.minecraft.util.Mth;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.resources.language.I18n;
 
@@ -123,7 +124,7 @@ final class SttSection extends SectionPage {
             micNames.add(name);
         }
         micPick = ui.add(new Dropdown(micNames, Math.max(0, micIds.indexOf(mic)),
-                i -> mic = micIds.get(Math.clamp(i, 0, micIds.size() - 1))).row(t(ModLanguageData.Keys.STT_MICROPHONE), PageKit.ROW_PAD_X, RowPlace.ONLY));
+                i -> mic = micIds.get(Mth.clamp(i, 0, micIds.size() - 1))).row(t(ModLanguageData.Keys.STT_MICROPHONE), PageKit.ROW_PAD_X, RowPlace.ONLY));
     }
 
     @Override protected void drawContent(Frame f, NumenTheme.Colors c, int mouseX, int mouseY) {
@@ -199,7 +200,7 @@ final class SttSection extends SectionPage {
 
     /** 换服务商:模型与基址跟着换成该商预设(仍可改);没有预设的直接自由输入。 */
     private void onProviderPicked(int index) {
-        String id = providerIds.get(Math.clamp(index, 0, providerIds.size() - 1));
+        String id = providerIds.get(Mth.clamp(index, 0, providerIds.size() - 1));
         if (id.equals(provider)) return;
         provider = id;
         key = savedKey(id);   // 各家的 key 各存各的

@@ -123,7 +123,7 @@ final class QuestWatch {
     /** @return 领取时刻恰好是 {@code now} 这一毫秒、这次已经说过的奖励——下一刻的账从 now 开始,别再说一遍 */
     private static Set<Long> reportClaims(NumenPlayer her, Ledger ledger, long now) {
         BaseQuestFile file = FTBQuestsAPI.api().getQuestFile(false);
-        Optional<TeamData> maybe = file.getTeamData(her);
+        Optional<TeamData> maybe = TeamProgress.of(file, her);
         if (maybe.isEmpty()) {
             return Set.of();
         }

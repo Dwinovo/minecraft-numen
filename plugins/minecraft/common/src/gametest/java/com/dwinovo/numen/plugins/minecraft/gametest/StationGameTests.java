@@ -4,8 +4,6 @@ import com.dwinovo.numen.api.entity.CompanionFactory;
 import com.dwinovo.numen.api.entity.NumenPlayer;
 import java.util.concurrent.atomic.AtomicReference;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.component.DataComponents;
-import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.BeforeBatch;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -19,7 +17,7 @@ import static com.dwinovo.numen.plugins.minecraft.gametest.GameTestKit.*;
 
 /**
  * 对一个目标做一件事的那几组函数:{@code minecraft.enchant}、{@code anvil}、{@code stonecutter}、{@code loom}、{@code trade}、
- * {@code beacon}、{@code lectern}、{@code crafter}、{@code brewing}、{@code smithing}、{@code grindstone}、{@code cartography},和在
+ * {@code beacon}、{@code lectern}、{@code brewing}、{@code smithing}、{@code grindstone}、{@code cartography},和在
  * 工作台上合的 {@code minecraft.inv.craft}。每一条都照模型的样子从函数入口调一次:走过去、开、做、合全在那一次调用里,看世界里的结果、
  * 交回的值,和做完之后她面前没有开着的界面。
  */
@@ -156,10 +154,12 @@ public class StationGameTests {
             helper.assertTrue(weave.ranToTheEnd() && weave.receipt().contains("minecraft:stripe_bottom red"),
                     "weave did not hand back the banner with its pattern: " + weave.receipt());
             var banner = companion.getInventory().items.stream().filter(it -> it.is(Items.WHITE_BANNER)).findFirst();
-            var layers = banner.map(it -> it.getOrDefault(DataComponents.BANNER_PATTERNS,
-                    net.minecraft.world.level.block.entity.BannerPatternLayers.EMPTY).layers()).orElse(java.util.List.of());
-            helper.assertTrue(layers.size() == 1 && layers.get(0).pattern()
-                            .is(net.minecraft.world.level.block.entity.BannerPatterns.STRIPE_BOTTOM),
+            var layers = banner.map(it -> it.getTagElement("BlockEntityTag"))
+                    .map(entity -> entity.getList("Patterns", net.minecraft.nbt.Tag.TAG_COMPOUND))
+                    .orElse(new net.minecraft.nbt.ListTag());
+            helper.assertTrue(layers.size() == 1 && layers.getCompound(0).getString("Pattern")
+                            .equals(net.minecraft.core.registries.BuiltInRegistries.BANNER_PATTERN
+                                    .get(net.minecraft.world.level.block.entity.BannerPatterns.STRIPE_BOTTOM).getHashname()),
                     "she carries no banner with the bottom stripe woven on it");
             helper.assertTrue(companion.getInventory().countItem(Items.RED_DYE) == 0, "the dye was not used");
             helper.assertTrue(companion.containerMenu == companion.inventoryMenu, "the loom was left open");
@@ -182,7 +182,7 @@ public class StationGameTests {
         var offers = villager.getOffers();
         offers.clear();
         offers.add(new net.minecraft.world.item.trading.MerchantOffer(
-                new net.minecraft.world.item.trading.ItemCost(Items.EMERALD, 2), new ItemStack(Items.BREAD, 6), 5, 1, 0.0f));
+                new ItemStack(Items.EMERALD, 2), new ItemStack(Items.BREAD, 6), 5, 1, 0.0f));
         helper.getLevel().addFreshEntity(villager);
         NumenPlayer companion = spawnAt(helper, "gametest_buyer", new BlockPos(6, 2, 8), false);
         // 这条测的是交易本身;右键别人的村民要不要问主人另有用例,这里让主人选"全放行"
@@ -243,7 +243,7 @@ public class StationGameTests {
 
     /** 一座信标存下来的数据:层数({@code Levels})与主副效果。 */
     private static net.minecraft.nbt.CompoundTag beaconData(GameTestHelper helper, BlockPos beacon) {
-        return helper.getLevel().getBlockEntity(beacon).saveWithoutMetadata(helper.getLevel().registryAccess());
+        return helper.getLevel().getBlockEntity(beacon).saveWithoutMetadata();
     }
 
     /**
@@ -253,9 +253,14 @@ public class StationGameTests {
     public static void lectern_read_page_and_take_work_on_the_book(GameTestHelper helper) {
         BlockPos lectern = place(helper, new BlockPos(5, 2, 4), Blocks.LECTERN);
         ItemStack book = new ItemStack(Items.WRITTEN_BOOK);
-        book.set(DataComponents.WRITTEN_BOOK_CONTENT, new net.minecraft.world.item.component.WrittenBookContent(
-                net.minecraft.server.network.Filterable.passThrough("Tale"), "someone", 0,
-                java.util.List.of(page("one"), page("two"), page("three")), true));
+        net.minecraft.nbt.CompoundTag content = book.getOrCreateTag();
+        content.putString("title", "Tale");
+        content.putString("author", "someone");
+        net.minecraft.nbt.ListTag pages = new net.minecraft.nbt.ListTag();
+        pages.add(page("one"));
+        pages.add(page("two"));
+        pages.add(page("three"));
+        content.put("pages", pages);
         net.minecraft.world.level.block.LecternBlock.tryPlaceBook(null, helper.getLevel(), lectern,
                 helper.getLevel().getBlockState(lectern), book);
         NumenPlayer companion = spawnAt(helper, "gametest_reader", new BlockPos(3, 2, 4), false);
@@ -276,35 +281,9 @@ public class StationGameTests {
         });
     }
 
-    private static net.minecraft.server.network.Filterable<net.minecraft.network.chat.Component> page(String text) {
-        return net.minecraft.server.network.Filterable.passThrough(net.minecraft.network.chat.Component.literal(text));
-    }
-
-    /**
-     * 合成器:关上中间一格(再关一次交回 false:它已经关着),往第 0 格放两块铁锭。中间那格关着,第 0 格里是两块铁锭,界面合上。
-     */
-    @GameTest(template = "floor16", timeoutTicks = 300, batch = "numen_station")
-    public static void crafter_toggle_and_put_act_on_the_named_slot(GameTestHelper helper) {
-        BlockPos crafter = place(helper, new BlockPos(5, 2, 4), Blocks.CRAFTER);
-        NumenPlayer companion = spawnAt(helper, "gametest_crafter", new BlockPos(3, 2, 4), false);
-        companion.getInventory().add(new ItemStack(Items.IRON_INGOT, 5));
-        ToolRun run = lua(companion, "local c = " + xyz(crafter) + "\nlocal off = minecraft.crafter.toggle(c, 4, false)\n"
-                + "local again = minecraft.crafter.toggle(c, 4, false)\nlocal n = minecraft.crafter.put(c, 0, \"iron_ingot\", 2)\n"
-                + "return tostring(off) .. \"/\" .. tostring(again) .. \"/\" .. n");
-
-        succeedWhen(helper, () -> {
-            helper.assertTrue(run.done(), "the program has not finished");
-            helper.assertTrue(run.ranToTheEnd() && run.receipt().contains("true/false/2"),
-                    "toggle and put did not hand back true, false and 2: " + run.receipt());
-            var box = (net.minecraft.world.level.block.entity.CrafterBlockEntity) helper.getLevel().getBlockEntity(crafter);
-            helper.assertTrue(box.isSlotDisabled(4), "slot 4 of the crafter is still on");
-            helper.assertTrue(box.getItem(0).is(Items.IRON_INGOT) && box.getItem(0).getCount() == 2
-                            && companion.getInventory().countItem(Items.IRON_INGOT) == 3,
-                    "slot 0 holds " + box.getItem(0) + ", she carries "
-                            + companion.getInventory().countItem(Items.IRON_INGOT) + " ingots");
-            helper.assertTrue(companion.containerMenu == companion.inventoryMenu, "the crafter was left open");
-            CompanionFactory.despawn(helper.getLevel().getServer(), companion);
-        });
+    private static net.minecraft.nbt.StringTag page(String text) {
+        return net.minecraft.nbt.StringTag.valueOf(net.minecraft.network.chat.Component.Serializer.toJson(
+                net.minecraft.network.chat.Component.literal(text)));
     }
 
     /** 在点名的工作台上合:八块木板在那张台的 3x3 格里合出一口箱子(她自己的 2x2 装不下这条配方),界面合上。 */
@@ -336,7 +315,7 @@ public class StationGameTests {
         BlockPos stand = place(helper, new BlockPos(5, 2, 4), Blocks.BREWING_STAND);
         NumenPlayer companion = spawnAt(helper, "gametest_brewer", new BlockPos(3, 2, 4), false);
         for (int i = 0; i < 3; i++) {
-            companion.getInventory().add(net.minecraft.world.item.alchemy.PotionContents.createItemStack(Items.POTION,
+            companion.getInventory().add(net.minecraft.world.item.alchemy.PotionUtils.setPotion(new ItemStack(Items.POTION),
                     net.minecraft.world.item.alchemy.Potions.WATER));
         }
         companion.getInventory().add(new ItemStack(Items.NETHER_WART));
@@ -398,8 +377,7 @@ public class StationGameTests {
         BlockPos grindstone = place(helper, new BlockPos(5, 2, 4), Blocks.GRINDSTONE);
         NumenPlayer companion = spawnAt(helper, "gametest_grinder", new BlockPos(3, 2, 4), false);
         ItemStack sword = new ItemStack(Items.DIAMOND_SWORD);
-        sword.enchant(helper.getLevel().registryAccess().registryOrThrow(Registries.ENCHANTMENT)
-                .getHolderOrThrow(net.minecraft.world.item.enchantment.Enchantments.SHARPNESS), 3);
+        sword.enchant(net.minecraft.world.item.enchantment.Enchantments.SHARPNESS, 3);
         companion.getInventory().add(sword);
         for (int i = 0; i < 2; i++) {
             ItemStack worn = new ItemStack(Items.IRON_PICKAXE);

@@ -204,12 +204,12 @@ public class PerceptionGameTests {
         var hers = InteractGameTests.wolfAt(helper, new BlockPos(6, 2, 3));
         hers.tame(companion);
         var owners = InteractGameTests.wolfAt(helper, new BlockPos(3, 2, 6));
-        owners.setTame(true, true);
+        owners.setTame(true);
         owners.setOwnerUUID(companion.getOwnerUuid());
         owners.setCustomName(net.minecraft.network.chat.Component.literal("Buddy"));
         var strangers = InteractGameTests.wolfAt(helper, new BlockPos(6, 2, 6));
         java.util.UUID stranger = java.util.UUID.randomUUID();
-        strangers.setTame(true, true);
+        strangers.setTame(true);
         strangers.setOwnerUUID(stranger);
         var wild = InteractGameTests.wolfAt(helper, new BlockPos(1, 2, 1));
         ToolRun scan = lua(companion, "minecraft.scan.entities(\"passive\", {radius = 8})");

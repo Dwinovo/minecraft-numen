@@ -36,7 +36,7 @@ public record PcmAudio(int sampleRate, byte[] data) {
         byte[] out = new byte[data.length];
         for (int i = 0; i + 1 < data.length; i += 2) {
             int s = (short) ((data[i] & 0xFF) | (data[i + 1] << 8));
-            int v = Math.clamp(Math.round(s * scale), -32768, 32767);
+            int v = Math.max(-32768, Math.min(32767, Math.round(s * scale)));
             out[i] = (byte) v;
             out[i + 1] = (byte) (v >> 8);
         }

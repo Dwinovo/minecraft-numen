@@ -198,7 +198,7 @@ public final class BuildStates {
     public static String noItemReason(net.minecraft.world.level.block.Block block) {
         String id = net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(block).getPath();
         if (block instanceof net.minecraft.world.level.block.FlowerPotBlock pot) {
-            String plant = net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(pot.getPotted()).getPath();
+            String plant = net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(pot.getContent()).getPath();
             return id + " has no item of its own: it is a flower_pot with " + plant + " planted in it, so place the "
                     + "flower_pot first and put the " + plant + " in by hand";
         }

@@ -68,7 +68,7 @@ public final class History {
                 entry.getAsJsonArray("rows").forEach(r -> rows.add(r.getAsJsonObject()));
                 // 一条的行读出来是一条消息:翻页时服务端只会把整条消息的行放在一起
                 entries.add(new Transcript.Entry(entry.get("ts").getAsLong(), UUID.fromString(entry.get("companion").getAsString()),
-                        Rows.lines(rows).getFirst().msg(), entry.get("id").getAsString(), rows));
+                        Rows.lines(rows).get(0).msg(), entry.get("id").getAsString(), rows));
             }
             UUID now = o.has("conversation") ? UUID.fromString(o.get("conversation").getAsString()) : null;
             return new Page(List.copyOf(entries), o.get("cursor").getAsString(), o.get("more").getAsBoolean(), now);
@@ -93,7 +93,7 @@ public final class History {
             entries.add(new Transcript.Entry(line.ts(), companion, line.msg(), line.id(), line.rows()));
         }
         // 游标走到这一页里最老的那一行:比它新的都在这一页里了;这一页空,游标不动
-        Long next = chosen.isEmpty() ? readCursor(cursor) : read.seqs().get(chosen.getFirst().id());
+        Long next = chosen.isEmpty() ? readCursor(cursor) : read.seqs().get(chosen.get(0).id());
         boolean more = read.lines().stream().anyMatch(line -> next == null || read.seqs().get(line.id()) < next);
         return new Page(List.copyOf(entries), next == null ? "" : next.toString(), more, session);
     }
@@ -116,7 +116,7 @@ public final class History {
             whole = chunk.size() < CHUNK;
             rows.addAll(0, chunk);
             if (!chunk.isEmpty()) {
-                before = chunk.getFirst().seq();
+                before = chunk.get(0).seq();
             }
             Map<String, Long> byUuid = new HashMap<>();
             rows.forEach(row -> byUuid.putIfAbsent(Rows.uuidOf(HerRecord.body(row)), row.seq()));

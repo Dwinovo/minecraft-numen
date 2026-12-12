@@ -346,7 +346,7 @@ public final class Companions {
      * <b>她的身体被外面的人或插件移除了的唯一入口</b>:服主的 {@code /kick}、别的插件踢人。
      * Numen 自己造成的移除(删除、登出、关服)各有各的路,不要调这里。
      *
-     * <p>平台挂点契约:由 {@code MixinServerCommonPacketListener} 在断开落到她的假连接上那一步调(关服时不调)。调用时她的身体还在世界里;
+     * <p>平台挂点契约:由 {@code MixinServerGamePacketListener} 在断开落到她的假连接上那一步调(关服时不调)。调用时她的身体还在世界里;
      * <b>身体本身由平台移除</b>,这里只管之后的一切:
      * <ul>
      *   <li>她的大脑收到一条"被请出去了"的事实({@link com.dwinovo.numen.api.event.NumenEvents#removed}),她手上的活和程序经

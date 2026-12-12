@@ -38,7 +38,7 @@ final class Stderr {
             return;
         }
         String text = "line " + line + " " + function + ": " + bounded(said).replace("\n", "\n  ");
-        Record last = records.isEmpty() ? null : records.getLast();
+        Record last = records.isEmpty() ? null : records.get(records.size() - 1);
         if (last != null && last.text.equals(text)) {
             last.times++;
         } else {

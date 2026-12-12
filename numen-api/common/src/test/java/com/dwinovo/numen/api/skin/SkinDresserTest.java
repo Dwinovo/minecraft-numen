@@ -3,10 +3,9 @@ package com.dwinovo.numen.api.skin;
 import com.dwinovo.numen.api.entity.MojangSkins;
 import com.mojang.authlib.GameProfile;
 import com.mojang.authlib.minecraft.InsecurePublicKeyException;
-import com.mojang.authlib.minecraft.MinecraftProfileTextures;
+import com.mojang.authlib.minecraft.MinecraftProfileTexture;
 import com.mojang.authlib.minecraft.MinecraftSessionService;
 import com.mojang.authlib.properties.Property;
-import com.mojang.authlib.yggdrasil.ProfileResult;
 import org.junit.jupiter.api.Test;
 
 import java.net.InetAddress;
@@ -19,6 +18,7 @@ import java.security.Signature;
 import java.util.ArrayList;
 import java.util.Base64;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -67,38 +67,33 @@ class SkinDresserTest {
             @Override
             public String getSecurePropertyValue(Property property) {
                 if (!property.hasSignature()) {
-                    throw new InsecurePublicKeyException.MissingException("Property is not signed");
+                    throw new InsecurePublicKeyException.MissingException();
                 }
                 for (PublicKey key : keys) {
                     if (property.isSignatureValid(key)) {
-                        return property.value();
+                        return property.getValue();
                     }
                 }
                 throw new InsecurePublicKeyException.InvalidException("Property has invalid signature");
             }
 
             @Override
-            public void joinServer(UUID profileId, String authenticationToken, String serverId) {
+            public void joinServer(GameProfile profile, String authenticationToken, String serverId) {
                 throw new UnsupportedOperationException();
             }
 
             @Override
-            public ProfileResult hasJoinedServer(String profileName, String serverId, InetAddress address) {
+            public GameProfile hasJoinedServer(GameProfile profile, String serverId, InetAddress address) {
                 throw new UnsupportedOperationException();
             }
 
             @Override
-            public Property getPackedTextures(GameProfile profile) {
+            public Map<MinecraftProfileTexture.Type, MinecraftProfileTexture> getTextures(GameProfile profile, boolean requireSecure) {
                 throw new UnsupportedOperationException();
             }
 
             @Override
-            public MinecraftProfileTextures unpackTextures(Property packedTextures) {
-                throw new UnsupportedOperationException();
-            }
-
-            @Override
-            public ProfileResult fetchProfile(UUID profileId, boolean requireSecure) {
+            public GameProfile fillProfileProperties(GameProfile profile, boolean requireSecure) {
                 throw new UnsupportedOperationException();
             }
         };

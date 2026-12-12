@@ -89,8 +89,8 @@ public sealed interface ScriptType {
      * @param classes 按名字找类
      */
     static java.util.Optional<java.util.Set<Kind>> kinds(ScriptType type, java.util.function.Function<String, Class> classes) {
-        return switch (type) {
-            case Simple s -> switch (s.name()) {
+        if (type instanceof Simple s) {
+            return switch (s.name()) {
                 case "integer", "number" -> java.util.Optional.of(java.util.EnumSet.of(Kind.NUMBER));
                 case "string" -> java.util.Optional.of(java.util.EnumSet.of(Kind.STRING));
                 case "boolean" -> java.util.Optional.of(java.util.EnumSet.of(Kind.BOOLEAN));
@@ -98,26 +98,30 @@ public sealed interface ScriptType {
                 case "table" -> java.util.Optional.of(java.util.EnumSet.of(Kind.LIST, Kind.TABLE));
                 default -> java.util.Optional.empty();
             };
-            case Named n -> {
-                Class c = classes.apply(n.name());
-                yield java.util.Optional.of(java.util.EnumSet.of(c != null && c.items() != null ? Kind.LIST : Kind.TABLE));
-            }
-            case ListOf l -> java.util.Optional.of(java.util.EnumSet.of(Kind.LIST));
-            case MapOf m -> java.util.Optional.of(java.util.EnumSet.of(Kind.TABLE));
-            case Table t -> java.util.Optional.of(java.util.EnumSet.of(Kind.TABLE));
-            case Choice c -> java.util.Optional.of(java.util.EnumSet.of(Kind.STRING));
-            case Union u -> {
-                java.util.Set<Kind> all = java.util.EnumSet.noneOf(Kind.class);
-                for (ScriptType option : u.options()) {
-                    java.util.Optional<java.util.Set<Kind>> one = kinds(option, classes);
-                    if (one.isEmpty()) {
-                        yield java.util.Optional.empty();
-                    }
-                    all.addAll(one.get());
+        } else if (type instanceof Named n) {
+            Class c = classes.apply(n.name());
+            return java.util.Optional.of(java.util.EnumSet.of(c != null && c.items() != null ? Kind.LIST : Kind.TABLE));
+        } else if (type instanceof ListOf) {
+            return java.util.Optional.of(java.util.EnumSet.of(Kind.LIST));
+        } else if (type instanceof MapOf) {
+            return java.util.Optional.of(java.util.EnumSet.of(Kind.TABLE));
+        } else if (type instanceof Table) {
+            return java.util.Optional.of(java.util.EnumSet.of(Kind.TABLE));
+        } else if (type instanceof Choice) {
+            return java.util.Optional.of(java.util.EnumSet.of(Kind.STRING));
+        } else {
+            Union u = (Union) type;
+            java.util.Set<Kind> all = java.util.EnumSet.noneOf(Kind.class);
+            for (ScriptType option : u.options()) {
+                java.util.Optional<java.util.Set<Kind>> one = kinds(option, classes);
+                if (one.isEmpty()) {
+                    return java.util.Optional.empty();
                 }
-                yield java.util.Optional.of(all);
+                all.addAll(one.get());
             }
-        };
+            return java.util.Optional.of(all);
+        
+        }
     }
 
     /**
@@ -127,8 +131,8 @@ public sealed interface ScriptType {
      * @param classes 按名字找类;找不到的类造成空表
      */
     static Object sample(ScriptType type, java.util.function.Function<String, Class> classes) {
-        return switch (type) {
-            case Simple s -> switch (s.name()) {
+        if (type instanceof Simple s) {
+            return switch (s.name()) {
                 case "integer" -> 0L;
                 case "number" -> 0.0;
                 case "string" -> "";
@@ -136,34 +140,35 @@ public sealed interface ScriptType {
                 case "nil" -> null;
                 default -> new java.util.LinkedHashMap<String, Object>();
             };
-            case Named n -> {
-                Class c = classes.apply(n.name());
-                if (c != null && c.items() != null) {
-                    Object item = sample(c.items(), classes);
-                    yield item == null ? java.util.List.of() : java.util.List.of(item);
+        } else if (type instanceof Named n) {
+            Class c = classes.apply(n.name());
+            if (c != null && c.items() != null) {
+                Object item = sample(c.items(), classes);
+                return item == null ? java.util.List.of() : java.util.List.of(item);
+            }
+            java.util.Map<String, Object> out = new java.util.LinkedHashMap<>();
+            if (c != null) {
+                if (c.parent() != null && sample(new Named(c.parent()), classes) instanceof java.util.Map<?, ?> up) {
+                    up.forEach((k, v) -> out.put(String.valueOf(k), v));
                 }
-                java.util.Map<String, Object> out = new java.util.LinkedHashMap<>();
-                if (c != null) {
-                    if (c.parent() != null && sample(new Named(c.parent()), classes) instanceof java.util.Map<?, ?> up) {
-                        up.forEach((k, v) -> out.put(String.valueOf(k), v));
-                    }
-                    c.fields().forEach(f -> out.put(f.name(), sample(f.type(), classes)));
-                }
-                yield out;
+                c.fields().forEach(f -> out.put(f.name(), sample(f.type(), classes)));
             }
-            case ListOf l -> {
-                Object item = sample(l.item(), classes);
-                yield item == null ? java.util.List.of() : java.util.List.of(item);
-            }
-            case MapOf m -> new java.util.LinkedHashMap<String, Object>();
-            case Union u -> sample(u.options().get(0), classes);
-            case Choice c -> c.values().get(0);
-            case Table t -> {
-                java.util.Map<String, Object> out = new java.util.LinkedHashMap<>();
-                t.fields().forEach(f -> out.put(f.name(), sample(f.type(), classes)));
-                yield out;
-            }
-        };
+            return out;
+        } else if (type instanceof ListOf l) {
+            Object item = sample(l.item(), classes);
+            return item == null ? java.util.List.of() : java.util.List.of(item);
+        } else if (type instanceof MapOf m) {
+            return new java.util.LinkedHashMap<String, Object>();
+        } else if (type instanceof Union u) {
+            return sample(u.options().get(0), classes);
+        } else if (type instanceof Choice c) {
+            return c.values().get(0);
+        } else {
+            Table t = (Table) type;
+            java.util.Map<String, Object> out = new java.util.LinkedHashMap<>();
+            t.fields().forEach(f -> out.put(f.name(), sample(f.type(), classes)));
+            return out;
+        }
     }
 
     static ScriptType named(Class c) {

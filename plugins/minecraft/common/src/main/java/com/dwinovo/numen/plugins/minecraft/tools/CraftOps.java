@@ -21,7 +21,6 @@ import net.minecraft.world.item.ItemStack;
 import com.dwinovo.numen.api.knowledge.Recipe;
 import net.minecraft.world.item.crafting.CraftingRecipe;
 import net.minecraft.world.item.crafting.Ingredient;
-import net.minecraft.world.item.crafting.RecipeHolder;
 import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.item.crafting.ShapedRecipe;
 
@@ -74,8 +73,7 @@ public final class CraftOps {
      */
     public static Crafted craft(ResourceLocation id, int want, NumenPlayer self, AbstractContainerMenu menu) {
         ServerLevel level = self.serverLevel();
-        RecipeHolder<CraftingRecipe> holder = named(id, level);
-        CraftingRecipe recipe = holder.value();
+        CraftingRecipe recipe = named(id, level);
         ItemStack result = RecipeProbe.resultOf(recipe, level.registryAccess());
         Item target = result.getItem();
         String name = BuiltInRegistries.ITEM.getKey(target).getPath();
@@ -100,7 +98,7 @@ public final class CraftOps {
 
         Map<Item, Integer> before = poolOf(menu, self);
         int output = Math.max(1, result.getCount());
-        int batch = feasibleBatch(ings, before, Math.min(Math.ceilDiv(want, output), MAX_BATCH));
+        int batch = feasibleBatch(ings, before, Math.min((want + output - 1) / output, MAX_BATCH));
         // Lay out the batch: per cell, the matching inventory item with the deepest supply.
         Map<Item, Integer> sim = new HashMap<>(before);
         for (Placement pl : placements(recipe, grid.w())) {
@@ -116,7 +114,7 @@ public final class CraftOps {
         // 摆完就自己要一次重算,不等 slotsChanged。那是个可被覆写的触发器:把重算推迟到
         // 之后 server tick 的模组覆写的正是它,于是这一刻读到的结果槽还是空的(#110)。
         // 结果槽只有原版那一趟写,这里直接要它算,对原版和那类模组都成立。
-        recompute(menu, grid, self, holder);
+        recompute(menu, grid, self);
         if (menu.slots.get(grid.result()).getItem().isEmpty()) {
             sweepGrid(menu, self, grid);
             throw new ApiError(ErrorKind.FAILED, "the laid-out grid doesn't form " + name + " (another mod overrides "
@@ -154,27 +152,25 @@ public final class CraftOps {
      */
     public static void ready(ResourceLocation id, NumenPlayer self) {
         ServerLevel level = self.serverLevel();
-        CraftingRecipe recipe = named(id, level).value();
+        CraftingRecipe recipe = named(id, level);
         enough(ingredientsOf(recipe), BuiltInRegistries.ITEM.getKey(RecipeProbe.resultOf(recipe, level.registryAccess())
                 .getItem()).getPath(), poolOf(self.inventoryMenu, self));
     }
 
     /** {@code id} 那条合成配方;没有、或它不是在合成格里做的,当场失败。 */
-    private static RecipeHolder<CraftingRecipe> named(ResourceLocation id, ServerLevel level) {
-        RecipeHolder<?> found = level.getRecipeManager().byKey(id).orElse(null);
-        if (found != null && !RecipeBook.isCrafting(found.value())) {
+    private static CraftingRecipe named(ResourceLocation id, ServerLevel level) {
+        net.minecraft.world.item.crafting.Recipe<?> found = level.getRecipeManager().byKey(id).orElse(null);
+        if (found != null && !RecipeBook.isCrafting(found)) {
             throw new ApiError(ErrorKind.FAILED, "recipe " + id + " is not made in a crafting grid: its category is "
-                    + RecipeBook.categoryOf(found.value()),
+                    + RecipeBook.categoryOf(found),
                     "minecraft.inv.recipes(item) shows how it is made and at which station");
         }
-        if (found == null || !(found.value() instanceof CraftingRecipe recipe) || recipe.isSpecial()
+        if (found == null || !(found instanceof CraftingRecipe recipe) || recipe.isSpecial()
                 || ingredientsOf(recipe).isEmpty()) {
             throw new ApiError(ErrorKind.NOT_FOUND, "no crafting recipe " + id,
                     "minecraft.inv.recipes(item) lists every recipe that makes an item, each with its id");
         }
-        @SuppressWarnings("unchecked")
-        RecipeHolder<CraftingRecipe> holder = (RecipeHolder<CraftingRecipe>) found;
-        return holder;
+        return recipe;
     }
 
     /** {@code pool} 里的料够照这几样合一次;不够按缺料失败,数据里是缺的那几样。 */
@@ -190,20 +186,19 @@ public final class CraftOps {
         ServerLevel level = self.serverLevel();
         Map<Item, Integer> pool = poolOf(self.inventoryMenu, self);
         List<Recipe> recipes = new ArrayList<>();
-        for (RecipeHolder<CraftingRecipe> holder : level.getRecipeManager().getAllRecipesFor(RecipeType.CRAFTING)) {
+        for (CraftingRecipe recipe : level.getRecipeManager().getAllRecipesFor(RecipeType.CRAFTING)) {
             try {
-                CraftingRecipe recipe = holder.value();
                 ItemStack result = RecipeProbe.resultOf(recipe, level.registryAccess());
                 if (recipe.isSpecial() || result.isEmpty() || !RecipeProbe.usableIngredients(recipe)
                         || ingredientsOf(recipe).isEmpty() || gridOf(recipe) == 0
                         || feasibleBatch(ingredientsOf(recipe), pool, 1) == 0) {
                     continue;
                 }
-                recipes.add(recipe(holder, recipe, result, self));
+                recipes.add(recipe(recipe, result, self));
             } catch (RuntimeException broken) {
                 // 坏一条丢一条,记下 id 方便去上游反馈;绝不让它杀掉整个调用
                 com.dwinovo.numen.plugins.minecraft.Constants.LOG.debug(
-                        "[numen-craft] recipe {} is broken, skipped: {}", holder.id(), broken.toString());
+                        "[numen-craft] recipe {} is broken, skipped: {}", recipe.getId(), broken.toString());
             }
         }
         return recipes;
@@ -213,10 +208,10 @@ public final class CraftOps {
      * 一条合成配方:编号、合出几件、每格的料、装得下的最小的格,以及照她背着的合一次还缺什么(不缺时没有)。
      * {@code minecraft.inv.recipes} 与 {@code minecraft.inv.craftable} 共用这一份。
      */
-    static Recipe recipe(RecipeHolder<?> holder, CraftingRecipe recipe, ItemStack result, NumenPlayer self) {
+    static Recipe recipe(CraftingRecipe recipe, ItemStack result, NumenPlayer self) {
         List<Ingredient> ings = ingredientsOf(recipe);
         Map<Item, Integer> pool = poolOf(self.inventoryMenu, self);
-        return new Recipe(java.util.Optional.of(holder.id().toString()), RecipeBook.categoryOf(recipe),
+        return new Recipe(java.util.Optional.of(recipe.getId().toString()), RecipeBook.categoryOf(recipe),
                 java.util.Optional.empty(), BuiltInRegistries.ITEM.getKey(result.getItem()).toString(), result.getCount(),
                 List.of(), ings.stream().map(RecipeBook::describeIngredient).toList(), List.of(),
                 java.util.Optional.of(gridOf(recipe)),
@@ -242,15 +237,14 @@ public final class CraftOps {
      * 按当前格局重算结果槽。容器从菜单自己的槽位上取({@code Slot.container}),所以
      * 工作台和她自己的 2×2 走同一条;拿不到原版那两种容器的(模组自定义合成台)就不动。
      */
-    private static void recompute(AbstractContainerMenu menu, Grid grid, NumenPlayer self,
-                                  RecipeHolder<CraftingRecipe> hint) {
+    private static void recompute(AbstractContainerMenu menu, Grid grid, NumenPlayer self) {
         if (!(self.level() instanceof ServerLevel level)) {
             return;
         }
         Container cells = menu.slots.get(grid.cells()[0]).container;
         Container out = menu.slots.get(grid.result()).container;
         if (cells instanceof CraftingContainer craft && out instanceof ResultContainer result) {
-            NumenServices.VANILLA.recomputeCraftingResult(menu, level, self, craft, result, hint);
+            NumenServices.VANILLA.recomputeCraftingResult(menu, level, self, craft, result);
         }
     }
 

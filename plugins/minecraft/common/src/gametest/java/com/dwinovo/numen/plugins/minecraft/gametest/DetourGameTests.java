@@ -17,7 +17,6 @@ import java.lang.reflect.Field;
 import java.util.Locale;
 
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.BeforeBatch;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -142,8 +141,7 @@ public class DetourGameTests {
         if (stocked) {
             ItemStack pick = new ItemStack(Items.DIAMOND_PICKAXE);
             if (efficiency > 0) {
-                pick.enchant(helper.getLevel().registryAccess().registryOrThrow(Registries.ENCHANTMENT)
-                        .getHolderOrThrow(Enchantments.EFFICIENCY), efficiency);
+                pick.enchant(Enchantments.BLOCK_EFFICIENCY, efficiency);
             }
             her.getInventory().add(pick);
             her.getInventory().add(new ItemStack(Items.COBBLESTONE, 64));

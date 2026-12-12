@@ -15,7 +15,7 @@ final class TimersFixture implements AutoCloseable {
 
     private final Engine engine;
     private final Path dir;
-    private final ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor();
+    private final ExecutorService executor = Executors.newCachedThreadPool();
     private Database database;
     private Timers timers;
 

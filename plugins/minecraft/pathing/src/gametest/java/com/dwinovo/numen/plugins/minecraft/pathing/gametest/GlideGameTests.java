@@ -1,5 +1,6 @@
 package com.dwinovo.numen.plugins.minecraft.pathing.gametest;
 
+import com.dwinovo.numen.api.gametest.SkyAccess;
 import static com.dwinovo.numen.plugins.minecraft.pathing.gametest.Trial.ARENA;
 import static com.dwinovo.numen.plugins.minecraft.pathing.gametest.Trial.SKY;
 
@@ -61,7 +62,8 @@ public class GlideGameTests {
      * 平地四十五格外:起飞、爬升、巡航,进目标 16 格降落,落地就到了(不走最后一截);账上有一段滑翔、烟花用了几支、没掉血,落点离目标不超过 16 格加滑翔误差。
      * 长趟与真实地形的决策在纯 JVM 里跑({@code GlideScenarioTest}),这里只看从入口到身体的这一整条通得过。
      */
-    @GameTest(template = SKY, batch = BATCH, timeoutTicks = 600, skyAccess = true)
+    @SkyAccess
+    @GameTest(template = SKY, batch = BATCH, timeoutTicks = 600)
     public static void a_winged_body_takes_off_and_lands_on_flat_ground(GameTestHelper helper) {
         Trial t = new Trial(helper).floor();
         TestBody body = winged(t, 5, 16);
@@ -90,7 +92,8 @@ public class GlideGameTests {
     }
 
     /** 目标是"离某点三格以内"(范围里有一百多个终点格):照样飞,进目标 16 格降落,落地就到了。 */
-    @GameTest(template = SKY, batch = BATCH, timeoutTicks = 600, skyAccess = true)
+    @SkyAccess
+    @GameTest(template = SKY, batch = BATCH, timeoutTicks = 600)
     public static void a_range_goal_is_flown_to_like_a_cell(GameTestHelper helper) {
         Trial t = new Trial(helper).floor();
         TestBody body = winged(t, 5, 16);
@@ -106,7 +109,8 @@ public class GlideGameTests {
     }
 
     /** 目标是一整列(只给 x、z):朝那一列飞,进 16 格降落,落在近处的地面上。 */
-    @GameTest(template = SKY, batch = BATCH, timeoutTicks = 600, skyAccess = true)
+    @SkyAccess
+    @GameTest(template = SKY, batch = BATCH, timeoutTicks = 600)
     public static void a_column_goal_is_flown_to_like_a_cell(GameTestHelper helper) {
         Trial t = new Trial(helper).floor();
         TestBody body = winged(t, 5, 16);
@@ -122,7 +126,8 @@ public class GlideGameTests {
     }
 
     /** 烟花只有一支(又没有边沿可滑):受理时当场拒绝,说烟花不够(有 1 支、要 5 支);开出去的导航也以同一个原因收场,没飞。 */
-    @GameTest(template = SKY, batch = BATCH, timeoutTicks = 200, skyAccess = true)
+    @SkyAccess
+    @GameTest(template = SKY, batch = BATCH, timeoutTicks = 200)
     public static void too_few_rockets_refuses_the_flight(GameTestHelper helper) {
         Trial t = new Trial(helper).floor();
         TestBody body = winged(t, 5, 1);
@@ -145,7 +150,8 @@ public class GlideGameTests {
     }
 
     /** 没穿鞘翅(身上只有烟花)叫了飞:受理时当场拒绝,说没有可用的鞘翅;身体没动。 */
-    @GameTest(template = SKY, batch = BATCH, timeoutTicks = 200, skyAccess = true)
+    @SkyAccess
+    @GameTest(template = SKY, batch = BATCH, timeoutTicks = 200)
     public static void flying_without_an_elytra_is_refused(GameTestHelper helper) {
         Trial t = new Trial(helper).floor();
         TestBody body = t.body(5, 1, MID);
@@ -164,7 +170,8 @@ public class GlideGameTests {
     }
 
     /** 烟花低于下限(只剩 4 支)但边沿可滑:不靠烟花起飞,从边沿走出去滑下去(计划里没有烟花)。 */
-    @GameTest(template = SKY, batch = BATCH, timeoutTicks = 600, skyAccess = true)
+    @SkyAccess
+    @GameTest(template = SKY, batch = BATCH, timeoutTicks = 600)
     public static void rockets_below_the_floor_still_glide_off_a_ledge(GameTestHelper helper) {
         Trial t = new Trial(helper).floor();
         t.fill(4, 1, MID - 2, 6, 14, MID + 2, Blocks.STONE);
@@ -183,7 +190,8 @@ public class GlideGameTests {
     }
 
     /** 没有烟花,站在十五格高的石柱顶上:从边沿走出去展开,只靠高度滑到七十多格外落地(目标就在那一带),一支烟花也没放,没掉血。脚下没有路下去,只能飞。 */
-    @GameTest(template = SKY, batch = BATCH, timeoutTicks = 600, skyAccess = true)
+    @SkyAccess
+    @GameTest(template = SKY, batch = BATCH, timeoutTicks = 600)
     public static void without_rockets_a_body_glides_off_a_height(GameTestHelper helper) {
         Trial t = new Trial(helper).floor();
         t.fill(4, 1, MID - 2, 6, 14, MID + 2, Blocks.STONE);

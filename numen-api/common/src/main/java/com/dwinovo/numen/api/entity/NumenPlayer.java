@@ -9,7 +9,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.UUIDUtil;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.MinecraftServer;
-import net.minecraft.server.level.ClientInformation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.EquipmentSlot;
@@ -120,9 +119,9 @@ public final class NumenPlayer extends ServerPlayer {
      */
     private java.util.Set<String> pausedReflexes = java.util.Set.of();
 
-    public NumenPlayer(MinecraftServer server, ServerLevel level, GameProfile profile,
-                        ClientInformation clientInformation) {
-        super(server, level, profile, clientInformation);
+    public NumenPlayer(MinecraftServer server, ServerLevel level, GameProfile profile) {
+        super(server, level, profile);   // 1.20.1: no ClientInformation (pre-configuration-phase)
+        BodyCompat.walkLikeAPlayer(this);
     }
 
     /**
@@ -184,7 +183,7 @@ public final class NumenPlayer extends ServerPlayer {
      * 两个条件——拾取冷却已过、这件东西没指名给别人;这里只判背包放不放得下。
      */
     public void touchedItem(ItemEntity item) {
-        if (fullReported || leftBehind != null || hasInfiniteMaterials()) {
+        if (fullReported || leftBehind != null || getAbilities().instabuild) {
             return;
         }
         Inventory inventory = getInventory();
@@ -231,15 +230,16 @@ public final class NumenPlayer extends ServerPlayer {
 
     /**
      * 原版装备耐久耗尽、碎掉的那一刻(挖掘、打击、盾挡、鞘翅……都经 {@code ItemStack.hurtAndBreak} 到这里)。记下来,
-     * 干活的人事后用 {@link BodyDelta} 说给她听;这里只记流水,不替谁下结论。
+     * 干活的人事后用 {@link BodyDelta} 说给她听;这里只记流水,不替谁下结论。{@code hurtAndBreak} 先喊这一声、后收走那一件,
+     * 所以此刻那个装备位里还是坏掉的东西。
      */
     @Override
-    public void onEquippedItemBroken(Item item, EquipmentSlot slot) {
-        super.onEquippedItemBroken(item, slot);
+    public void broadcastBreakEvent(EquipmentSlot slot) {
+        super.broadcastBreakEvent(slot);
         if (brokenGear.size() == BROKEN_KEPT) {
             brokenGear.remove(0);
         }
-        brokenGear.add(new BrokenGear(item, slot));
+        brokenGear.add(new BrokenGear(getItemBySlot(slot).getItem(), slot));
         brokenGearTotal++;
     }
 
@@ -532,7 +532,7 @@ public final class NumenPlayer extends ServerPlayer {
         return deathMessage;
     }
 
-    /** 代她答话的那一半(她没有客户端);下行包由 {@code MixinServerCommonPacketListener} 交到这里。 */
+    /** 代她答话的那一半(她没有客户端);下行包由 {@code MixinServerGamePacketListener} 交到这里。 */
     @com.dwinovo.numen.api.Internal
     public FakeClient fakeClient() {
         return fakeClient;

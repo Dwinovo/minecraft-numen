@@ -1,34 +1,24 @@
 package com.dwinovo.numen.plugins.minecraft.describe;
 
 import com.dwinovo.numen.api.describe.AnswerText;
-import com.mojang.authlib.properties.PropertyMap;
 import com.mojang.brigadier.exceptions.BuiltInExceptionProvider;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
-import net.minecraft.core.Holder;
-import net.minecraft.core.HolderLookup;
-import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.core.registries.Registries;
-import net.minecraft.data.registries.VanillaRegistries;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.StringTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.item.DyeColor;
+import net.minecraft.world.item.EnchantedBookItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.item.alchemy.PotionContents;
+import net.minecraft.world.item.alchemy.PotionUtils;
 import net.minecraft.world.item.alchemy.Potions;
-import net.minecraft.world.item.component.BundleContents;
-import net.minecraft.world.item.component.CustomData;
-import net.minecraft.world.item.component.ItemContainerContents;
-import net.minecraft.world.item.component.ItemLore;
-import net.minecraft.world.item.component.ResolvableProfile;
-import net.minecraft.world.item.enchantment.Enchantment;
+import net.minecraft.world.item.enchantment.EnchantmentInstance;
 import net.minecraft.world.item.enchantment.Enchantments;
-import net.minecraft.world.item.enchantment.ItemEnchantments;
-import net.minecraft.world.level.block.entity.BannerPatternLayers;
 import net.minecraft.world.level.block.entity.BannerPatterns;
-import net.minecraft.world.level.block.entity.BeehiveBlockEntity;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.BeforeAll;
@@ -36,7 +26,6 @@ import org.junit.jupiter.api.Test;
 
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -49,9 +38,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class VanillaItemDescribersTest {
 
     private static BuiltInExceptionProvider brigadierWords;
-    /** 附魔与旗帜图案是数据包里的注册表:从原版的那一份里取。 */
-    private static HolderLookup.Provider vanilla;
-
     @BeforeAll
     static void boot() {
         brigadierWords = CommandSyntaxException.BUILT_IN_EXCEPTIONS;
@@ -64,7 +50,6 @@ class VanillaItemDescribersTest {
             booted = false;
         }
         Assumptions.assumeTrue(booted, "Minecraft could not be bootstrapped headless");
-        vanilla = VanillaRegistries.createLookup();
     }
 
     @AfterAll
@@ -77,8 +62,15 @@ class VanillaItemDescribersTest {
         return AnswerText.of(BuiltInRegistries.ITEM.getKey(stack.getItem()).toString(), Map.of(name, said));
     }
 
-    private static Holder<Enchantment> enchantment(net.minecraft.resources.ResourceKey<Enchantment> key) {
-        return vanilla.lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(key);
+    /** 一排物品存成 {@code Items} 那样的一列(每个带 {@code Slot})。 */
+    private static ListTag items(ItemStack... stacks) {
+        ListTag list = new ListTag();
+        for (int slot = 0; slot < stacks.length; slot++) {
+            CompoundTag saved = stacks[slot].save(new CompoundTag());
+            saved.putByte("Slot", (byte) slot);
+            list.add(saved);
+        }
+        return list;
     }
 
     /** 没人说话:null 或空表。 */
@@ -89,8 +81,8 @@ class VanillaItemDescribersTest {
     @Test
     void anEnchantedSwordSaysItsEnchantmentsByIdAndLevel() {
         ItemStack sword = new ItemStack(Items.DIAMOND_SWORD);
-        sword.enchant(enchantment(Enchantments.SHARPNESS), 5);
-        sword.enchant(enchantment(Enchantments.UNBREAKING), 3);
+        sword.enchant(Enchantments.SHARPNESS, 5);
+        sword.enchant(Enchantments.UNBREAKING, 3);
         Map<String, Object> said = VanillaDescribers.enchantments(null, sword);
         assertEquals(Map.of("minecraft:sharpness", 5, "minecraft:unbreaking", 3), said);
         assertEquals("minecraft:diamond_sword[enchantments={minecraft:sharpness=5, minecraft:unbreaking=3}]",
@@ -101,9 +93,7 @@ class VanillaItemDescribersTest {
     @Test
     void anEnchantedBookSaysWhatItStores() {
         ItemStack book = new ItemStack(Items.ENCHANTED_BOOK);
-        ItemEnchantments.Mutable stored = new ItemEnchantments.Mutable(ItemEnchantments.EMPTY);
-        stored.set(enchantment(Enchantments.MENDING), 1);
-        book.set(DataComponents.STORED_ENCHANTMENTS, stored.toImmutable());
+        EnchantedBookItem.addEnchantment(book, new EnchantmentInstance(Enchantments.MENDING, 1));
         Map<String, Object> said = VanillaDescribers.storedEnchantments(null, book);
         assertEquals(Map.of("minecraft:mending", 1), said);
         assertEquals("minecraft:enchanted_book[stored_enchantments={minecraft:mending=1}]",
@@ -114,8 +104,8 @@ class VanillaItemDescribersTest {
     @Test
     void aShulkerBoxSaysWhatItHoldsTotalledByItem() {
         ItemStack box = new ItemStack(Items.SHULKER_BOX);
-        box.set(DataComponents.CONTAINER, ItemContainerContents.fromItems(List.of(new ItemStack(Items.DIAMOND, 3),
-                new ItemStack(Items.DIRT), new ItemStack(Items.DIAMOND, 2))));
+        box.getOrCreateTagElement("BlockEntityTag").put("Items", items(new ItemStack(Items.DIAMOND, 3),
+                new ItemStack(Items.DIRT), new ItemStack(Items.DIAMOND, 2)));
         Map<String, Object> said = VanillaDescribers.contents(null, box);
         assertEquals(Map.of("minecraft:diamond", 5, "minecraft:dirt", 1), said);
         assertEquals(List.of("minecraft:diamond", "minecraft:dirt"), List.copyOf(said.keySet()), "先见先列");
@@ -126,20 +116,20 @@ class VanillaItemDescribersTest {
     @Test
     void aBundleSaysWhatItHoldsTheSameWay() {
         ItemStack bundle = new ItemStack(Items.BUNDLE);
-        bundle.set(DataComponents.BUNDLE_CONTENTS, new BundleContents(List.of(new ItemStack(Items.STICK, 4))));
+        bundle.getOrCreateTag().put("Items", items(new ItemStack(Items.STICK, 4)));
         assertEquals(Map.of("minecraft:stick", 4), VanillaDescribers.contents(null, bundle));
     }
 
     @Test
     void aPotionSaysWhichPotionItIsAndVariantsKeepTheirOwnIds() {
         ItemStack strong = new ItemStack(Items.POTION);
-        strong.set(DataComponents.POTION_CONTENTS, new PotionContents(Potions.STRONG_HEALING));
+        PotionUtils.setPotion(strong, Potions.STRONG_HEALING);
         Map<String, Object> said = VanillaDescribers.potion(null, strong);
         assertEquals(Map.of("id", "minecraft:strong_healing"), said);
         assertEquals("minecraft:potion[potion={id=\"minecraft:strong_healing\"}]", label(strong, "potion", said));
 
         ItemStack poison = new ItemStack(Items.POTION);
-        poison.set(DataComponents.POTION_CONTENTS, new PotionContents(Potions.POISON));
+        PotionUtils.setPotion(poison, Potions.POISON);
         assertEquals(Map.of("id", "minecraft:poison"), VanillaDescribers.potion(null, poison),
                 "物品 id 都是 minecraft:potion,靠这一项分开");
     }
@@ -147,8 +137,7 @@ class VanillaItemDescribersTest {
     @Test
     void aPotionWithOnlyAddedEffectsListsThem() {
         ItemStack brewed = new ItemStack(Items.POTION);
-        brewed.set(DataComponents.POTION_CONTENTS, new PotionContents(Optional.empty(), Optional.empty(),
-                List.of(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, 200))));
+        PotionUtils.setCustomEffects(brewed, List.of(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, 200)));
         assertEquals(Map.of("effects", List.of("minecraft:speed")), VanillaDescribers.potion(null, brewed));
     }
 
@@ -165,9 +154,12 @@ class VanillaItemDescribersTest {
     @Test
     void aNameAndLoreAreSaidAsTheyRead() {
         ItemStack named = new ItemStack(Items.DIAMOND_PICKAXE);
-        named.set(DataComponents.CUSTOM_NAME, Component.literal("Dig"));
+        named.setHoverName(Component.literal("Dig"));
         assertEquals(Map.of("name", "Dig"), VanillaDescribers.display(null, named));
-        named.set(DataComponents.LORE, new ItemLore(List.of(Component.literal("old"), Component.literal("sharp"))));
+        ListTag lore = new ListTag();
+        lore.add(StringTag.valueOf(Component.Serializer.toJson(Component.literal("old"))));
+        lore.add(StringTag.valueOf(Component.Serializer.toJson(Component.literal("sharp"))));
+        named.getOrCreateTagElement("display").put("Lore", lore);
         Map<String, Object> said = VanillaDescribers.display(null, named);
         assertEquals(Map.of("name", "Dig", "lore", List.of("old", "sharp")), said);
         assertEquals("minecraft:diamond_pickaxe[display={name=\"Dig\", lore={\"old\", \"sharp\"}}]",
@@ -177,8 +169,12 @@ class VanillaItemDescribersTest {
     @Test
     void aBannerListsItsLayersFromTheBottom() {
         ItemStack banner = new ItemStack(Items.WHITE_BANNER);
-        banner.set(DataComponents.BANNER_PATTERNS, new BannerPatternLayers(List.of(new BannerPatternLayers.Layer(
-                vanilla.lookupOrThrow(Registries.BANNER_PATTERN).getOrThrow(BannerPatterns.STRIPE_BOTTOM), DyeColor.RED))));
+        CompoundTag layer = new CompoundTag();
+        layer.putString("Pattern", BuiltInRegistries.BANNER_PATTERN.get(BannerPatterns.STRIPE_BOTTOM).getHashname());
+        layer.putInt("Color", DyeColor.RED.getId());
+        ListTag layers = new ListTag();
+        layers.add(layer);
+        banner.getOrCreateTagElement("BlockEntityTag").put("Patterns", layers);
         Map<String, Object> said = VanillaDescribers.banner(null, banner);
         assertEquals(Map.of("layers", List.of(Map.of("pattern", "minecraft:stripe_bottom", "color", "red"))), said);
         assertEquals("minecraft:white_banner[banner={layers={{pattern=\"minecraft:stripe_bottom\", color=\"red\"}}}]",
@@ -188,20 +184,22 @@ class VanillaItemDescribersTest {
     @Test
     void aHeadSaysWhoseItIsAndAHiveHowManyBees() {
         ItemStack head = new ItemStack(Items.PLAYER_HEAD);
-        head.set(DataComponents.PROFILE, new ResolvableProfile(Optional.of("Notch"), Optional.empty(), new PropertyMap()));
+        head.getOrCreateTag().putString("SkullOwner", "Notch");
         Map<String, Object> whose = VanillaDescribers.head(null, head);
         assertEquals(Map.of("owner", "Notch"), whose);
         assertEquals("minecraft:player_head[head={owner=\"Notch\"}]", label(head, "head", whose));
 
         ItemStack nest = new ItemStack(Items.BEE_NEST);
-        nest.set(DataComponents.BEES, List.of(new BeehiveBlockEntity.Occupant(CustomData.EMPTY, 0, 0),
-                new BeehiveBlockEntity.Occupant(CustomData.EMPTY, 0, 0)));
-        Map<String, Object> bees = VanillaDescribers.bees(null, nest);
-        assertEquals(Map.of("count", 2), bees);
-        assertEquals("minecraft:bee_nest[bees={count=2}]", label(nest, "bees", bees));
+        ListTag bees = new ListTag();
+        bees.add(new CompoundTag());
+        bees.add(new CompoundTag());
+        nest.getOrCreateTagElement("BlockEntityTag").put("Bees", bees);
+        Map<String, Object> counted = VanillaDescribers.bees(null, nest);
+        assertEquals(Map.of("count", 2), counted);
+        assertEquals("minecraft:bee_nest[bees={count=2}]", label(nest, "bees", counted));
     }
 
-    /** 和一件新物品没有区别的一叠,九个回答者都不说话:物品自带的默认组件(潜影盒的空容器、药水瓶的空内容)不算区别。 */
+    /** 和一件新物品没有区别的一叠,九个回答者都不说话:没有物品数据的就是白货。 */
     @Test
     void aPlainItemGetsNoAnswerFromAnyOfThem() {
         for (ItemStack plain : List.of(new ItemStack(Items.DIRT, 5), new ItemStack(Items.SHULKER_BOX),

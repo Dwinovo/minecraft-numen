@@ -121,13 +121,13 @@ public record SceneCamera(Vec3 centre, Vec3 position, float yaw, float pitch, Pr
      * 这张图里看向某一点的那条视线从哪出发:透视是相机的位置;正交的视线都与相机的朝向平行,从这一点沿朝向退回到相机所在的那个平面。
      */
     public Vec3 sightFrom(Vec3 point) {
-        return switch (projection) {
-            case Projection.Perspective perspective -> position;
-            case Projection.Orthographic orthographic -> {
-                Vec3 forward = Vec3.directionFromRotation(pitch, yaw);
-                yield point.subtract(forward.scale(point.subtract(position).dot(forward)));
-            }
-        };
+        if (projection instanceof Projection.Perspective) {
+            return position;
+        } else {
+            Vec3 forward = Vec3.directionFromRotation(pitch, yaw);
+            return point.subtract(forward.scale(point.subtract(position).dot(forward)));
+        
+        }
     }
 
     /** 水平的"前":看她自己是她的朝向;看别的是从她指向目标的水平方向,水平距离太近用她的朝向。 */

@@ -19,6 +19,7 @@ import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.HitResult;
 
 import java.util.List;
+import com.dwinovo.numen.api.entity.BodyCompat;
 
 /**
  * {@code minecraft.use.entity} on the player body: the entity-aimed native interaction. The entity must be within reach and in
@@ -162,7 +163,7 @@ public final class InteractEntityCompanionTask extends InReachTask<InteractEntit
 
     private boolean withinReach() {
         return bodySettled() && entity != null
-                && player.canInteractWithEntity(entity, 0.0);
+                && BodyCompat.canReachEntity(player, entity, 0.0);
     }
 
     private String targetName() {

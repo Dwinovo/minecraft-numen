@@ -321,22 +321,24 @@ public final class Interaction {
         if (player.level().getBlockState(block).isAir()) return Status.DONE;
         player.controls().stop();
         player.look().at(lookAt);
-        return switch (player.mouse().dig(block)) {
-            case Mouse.Strike.Swinging swinging -> timing.hold ? Status.RUNNING : Status.DONE;
-            case Mouse.Strike.Broke done -> {
-                broke = true;
-                yield Status.DONE;
-            }
-            case Mouse.Strike.Missed missed -> Status.RUNNING;
-            case Mouse.Strike.Refused refused -> {
-                Verdict verdict = refused.reason().verdict();
-                failReason = "cannot break that block: " + (verdict != null ? verdict.reason()
-                        : BlockDigger.SERVER_REFUSED);
-                failType = FailureType.REFUSED;
-                hardFail = true;
-                yield Status.FAILED;
-            }
-        };
+        var selected = player.mouse().dig(block);
+        if (selected instanceof Mouse.Strike.Swinging) {
+            return timing.hold ? Status.RUNNING : Status.DONE;
+        } else if (selected instanceof Mouse.Strike.Broke) {
+            broke = true;
+            return Status.DONE;
+        } else if (selected instanceof Mouse.Strike.Missed) {
+            return Status.RUNNING;
+        } else {
+            Mouse.Strike.Refused refused = (Mouse.Strike.Refused) selected;
+            Verdict verdict = refused.reason().verdict();
+            failReason = "cannot break that block: " + (verdict != null ? verdict.reason()
+                    : BlockDigger.SERVER_REFUSED);
+            failType = FailureType.REFUSED;
+            hardFail = true;
+            return Status.FAILED;
+        
+        }
     }
 
     // ---- USE + air: tap or hold (food / bow) ----
@@ -398,17 +400,20 @@ public final class Interaction {
             return false;
         }
         // 打指名的这一只:原版的伤害、冷却、横扫、击退;宠物、有名字的、村民,主人没点头鼠标就不出手
-        return switch (player.mouse().attack(entity)) {
-            case Mouse.Blow.Landed landed -> true;
-            case Mouse.Blow.Missed missed -> false;       // 它够不着了,下一刻再来
-            case Mouse.Blow.Refused refused -> {
-                Verdict verdict = refused.reason().verdict();
-                failReason = "cannot attack " + refused.target().getName().getString() + ": " + verdict.reason();
-                failType = FailureType.REFUSED;
-                hardFail = true;
-                yield false;
-            }
-        };
+        var selected = player.mouse().attack(entity);
+        if (selected instanceof Mouse.Blow.Landed) {
+            return true;
+        } else if (selected instanceof Mouse.Blow.Missed) {
+            return false;
+        } else {
+            Mouse.Blow.Refused refused = (Mouse.Blow.Refused) selected;
+            Verdict verdict = refused.reason().verdict();
+            failReason = "cannot attack " + refused.target().getName().getString() + ": " + verdict.reason();
+            failType = FailureType.REFUSED;
+            hardFail = true;
+            return false;
+        
+        }
     }
 
     /** 右键方块或实体:朝它转过去,按在指名的那一格那一面、那一只上(够得着就按得中)。 */
@@ -425,21 +430,22 @@ public final class Interaction {
         } else {
             player.look().at(lookAt);
         }
-        return switch (entity != null ? player.mouse().use(entity, itemFallthrough, at)
-                : player.mouse().use(block, face, itemFallthrough)) {
-            case Mouse.Use.Waiting waiting -> false;
-            case Mouse.Use.Refused refused -> {
-                Verdict verdict = refused.reason().verdict();
-                failReason = "cannot use that: " + (verdict != null ? verdict.reason() : "the server would not let it happen");
-                failType = FailureType.REFUSED;
-                hardFail = true;
-                yield false;
-            }
-            case Mouse.Use.Pressed pressed -> {
-                landed(pressed);
-                yield true;                            // a press with no effect is still a press
-            }
-        };
+        var selected = entity != null ? player.mouse().use(entity, itemFallthrough, at)
+                : player.mouse().use(block, face, itemFallthrough);
+        if (selected instanceof Mouse.Use.Waiting) {
+            return false;
+        } else if (selected instanceof Mouse.Use.Refused refused) {
+            Verdict verdict = refused.reason().verdict();
+            failReason = "cannot use that: " + (verdict != null ? verdict.reason() : "the server would not let it happen");
+            failType = FailureType.REFUSED;
+            hardFail = true;
+            return false;
+        } else {
+            Mouse.Use.Pressed pressed = (Mouse.Use.Pressed) selected;
+            landed(pressed);
+            return true;                            // a press with no effect is still a press
+        
+        }
     }
 
     /**

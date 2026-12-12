@@ -189,28 +189,27 @@ final class FakeModel implements AutoCloseable {
         JsonObject delta = new JsonObject();
         delta.addProperty("role", "assistant");
         String finish;
-        switch (chosen.reply()) {
-            case Reply.Say say -> {
-                delta.addProperty("content", say.text());
-                finish = "stop";
-            }
-            case Reply.Lua lua -> {
-                JsonObject arguments = new JsonObject();
-                arguments.addProperty("code", lua.code());
-                arguments.addProperty("description", "Run the e2e program");
-                JsonObject function = new JsonObject();
-                function.addProperty("name", "Lua");
-                function.addProperty("arguments", arguments.toString());
-                JsonObject call = new JsonObject();
-                call.addProperty("index", 0);
-                call.addProperty("id", chosen.callId());
-                call.addProperty("type", "function");
-                call.add("function", function);
-                JsonArray calls = new JsonArray();
-                calls.add(call);
-                delta.add("tool_calls", calls);
-                finish = "tool_calls";
-            }
+        var selected = chosen.reply();
+        if (selected instanceof Reply.Say say) {
+            delta.addProperty("content", say.text());
+            finish = "stop";
+        } else {
+            Reply.Lua lua = (Reply.Lua) selected;
+            JsonObject arguments = new JsonObject();
+            arguments.addProperty("code", lua.code());
+            arguments.addProperty("description", "Run the e2e program");
+            JsonObject function = new JsonObject();
+            function.addProperty("name", "Lua");
+            function.addProperty("arguments", arguments.toString());
+            JsonObject call = new JsonObject();
+            call.addProperty("index", 0);
+            call.addProperty("id", chosen.callId());
+            call.addProperty("type", "function");
+            call.add("function", function);
+            JsonArray calls = new JsonArray();
+            calls.add(call);
+            delta.add("tool_calls", calls);
+            finish = "tool_calls";
         }
         JsonObject usage = new JsonObject();
         usage.addProperty("prompt_tokens", 10);

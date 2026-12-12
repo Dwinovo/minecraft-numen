@@ -76,7 +76,7 @@ public final class HerRecord {
                         segment.head(), segment.tail(), session);
                 return List.of();
             }
-            before = chunk.getFirst().seq();
+            before = chunk.get(0).seq();
         }
     }
 
@@ -139,7 +139,7 @@ public final class HerRecord {
             if (chunk.size() < CHUNK) {
                 return all;
             }
-            next = chunk.getLast().seq() + 1;
+            next = chunk.get(chunk.size() - 1).seq() + 1;
         }
     }
 

@@ -1,12 +1,11 @@
 plugins {
     id 'numen-plugin-base'
-    id 'net.fabricmc.fabric-loom-remap'
+    id 'fabric-loom'
 }
 
-// 只接 Fabric:Litematica 与 MaLiLib 的发布物是 Yarn 名(运行在 intermediary 上),moddev 编译不了它们。
-// 本联动用 Loom 加官方 Mojang 映射,与 Numen 的 Fabric 端同一套:modCompileOnly 的 jar 由 Loom 重映射成 Mojang 名,
-// 编译出来的类与 Numen 本体同命名,随后由 plugins:minecraft:fabric 的 remapJar 一起换成 intermediary。
-// 1.21.1 的 NeoForge 只有非官方移植 Forgematica,这个联动不接(调研见任务报告)。
+// Litematica 与 MaLiLib 的发布物是 Yarn 名(运行在 intermediary 上)。本联动用 Loom 加官方 Mojang 映射,与 Numen 的 Fabric 端
+// 同一套:modCompileOnly 的 jar 由 Loom 重映射成 Mojang 名,编译出来的类与 Numen 本体同命名,随后由 plugins:minecraft:fabric 的 remapJar
+// 一起换成 intermediary;Forge 上的目标模组是 Forgematica(同样的包与类),由 plugins:minecraft:forge 的 reobfJar 换成 SRG 名。
 dependencies {
     minecraft "com.mojang:minecraft:${minecraft_version}"
     mappings loom.officialMojangMappings()
@@ -15,16 +14,20 @@ dependencies {
 }
 
 repositories {
-    // Litematica 与 MaLiLib 只从 masa 的 maven(sakura-ryoko 维护 1.21 这条线)取
+    // MaLiLib 从 masa 的 maven 取;Litematica 的 1.20.1 版只发在 Modrinth,经它的 maven 按版本 id 取
     exclusiveContent {
-        forRepository { maven { name = 'Masa'; url = 'https://masa.dy.fi/maven/sakura-ryoko' } }
+        forRepository { maven { name = 'Masa'; url = 'https://masa.dy.fi/maven' } }
         filter { includeGroupAndSubgroups 'fi.dy.masa' }
+    }
+    exclusiveContent {
+        forRepository { maven { name = 'Modrinth'; url = 'https://api.modrinth.com/maven' } }
+        filter { includeGroup 'maven.modrinth' }
     }
 }
 
 // Litematica 是 LGPL-3.0:只在编译期引用,运行时由玩家自己装的那份提供,本模块不携带它们一个字节。
 // 不要传递依赖:它们的 pom 把 fabric-loader 与 MaLiLib 写成运行期依赖,编译不需要。
 dependencies {
-    modCompileOnly("fi.dy.masa.malilib:malilib-fabric-1.21:${malilib_version}") { transitive = false }
-    modCompileOnly("fi.dy.masa.litematica:litematica-fabric-1.21:${litematica_version}") { transitive = false }
+    modCompileOnly("fi.dy.masa.malilib:malilib-fabric-${minecraft_version}:${malilib_version}") { transitive = false }
+    modCompileOnly("maven.modrinth:litematica:${litematica_version}") { transitive = false }
 }

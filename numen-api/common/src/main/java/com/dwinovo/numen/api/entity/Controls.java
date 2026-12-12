@@ -8,7 +8,6 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.network.protocol.game.ServerboundPlayerCommandPacket;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.EquipmentSlot;
-import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.player.Abilities;
 import net.minecraft.world.item.ElytraItem;
 import net.minecraft.world.item.Items;
@@ -135,7 +134,7 @@ public final class Controls {
         float forward = axis(Key.FORWARD, Key.BACK);
         float left = axis(Key.LEFT, Key.RIGHT);
         if (body.isCrouching() || body.isVisuallyCrawling()) {
-            float slow = (float) body.getAttributeValue(Attributes.SNEAKING_SPEED);
+            float slow = BodyCompat.sneakFactor(body);
             forward *= slow;
             left *= slow;
         }

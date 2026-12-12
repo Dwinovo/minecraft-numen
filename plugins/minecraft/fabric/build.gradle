@@ -1,6 +1,6 @@
 plugins {
     id 'numen-loader'
-    id 'net.fabricmc.fabric-loom-remap'
+    id 'fabric-loom'
 }
 
 // 要读 Numen API 的开发期 gametest 源码集,它得先配置好
@@ -15,7 +15,7 @@ repositories {
 
 dependencies {
     minecraft "com.mojang:minecraft:${minecraft_version}"
-    // Obfuscated MC (1.21.1) → loom remaps to Mojang names to match the common source set.
+    // Obfuscated MC (1.20.1) → loom remaps to Mojang names to match the common source set.
     mappings loom.officialMojangMappings()
     modImplementation "net.fabricmc:fabric-loader:${fabric_loader_version}"
     modImplementation "net.fabricmc.fabric-api:fabric-api:${fabric_version}"
@@ -32,7 +32,7 @@ dependencies {
     compileOnly project(path: ':plugins:litematica', configuration: 'namedElements')
     // JEI 联动只写原版与 JEI 的公共 API,Mojang 名,同一份类原样可用;它要加载器答的流体数量,Fabric 的答案对着 JEI 的 Fabric API 编译(只编译期;它是用更新的 Loom 构建的,不能走 modCompileOnly 的重映射,只读它的一个接口,按普通 jar 引用)
     compileOnly project(':plugins:jei')
-    compileOnly "mezz.jei:jei-${minecraft_version}-fabric-api:${jei_version}"
+    compileOnly("mezz.jei:jei-${minecraft_version}-fabric-api:${jei_version}") { transitive = false }
     localRuntime project(':plugins:minecraft:pathing')
 }
 
@@ -45,7 +45,7 @@ dependencies {
  * numen_gametest 里。用例、夹具与小模组的输出以普通类路径进开发运行(localRuntime),编译时对着 Numen 本体的类,运行时解析到
  * 本模块 main 的那一份。
  */
-// 结构模板:原版只在 IDE 里才从磁盘目录加载,Fabric 的 GameTest API 改从数据包的 data/<命名空间>/gametest/structure/ 加载。
+// 结构模板:原版只在 IDE 里才从磁盘目录加载,Fabric 的 GameTest API 改从数据包的 data/<命名空间>/gametest/structures/ 加载(本代是复数)。
 // 把各模块的模板按它的套件名(也是它的结构命名空间)放到那里,当作小模组 numen_gametest 的资源(下面的 loom.mods 把它们并进同一个模组)
 sourceSets {
     gametestData {}
@@ -56,7 +56,7 @@ def syncFabricStructures = tasks.register('syncFabricGameTestStructures', Sync) 
     rootProject.ext.numenGameTestModules.each { path ->
         from(project(path).file('src/gametest/structures')) {
             include '*.snbt'
-            into "data/${rootProject.ext.numenSuites[path].gametest}/gametest/structure"
+            into "data/${rootProject.ext.numenSuites[path].gametest}/gametest/structures"
         }
     }
 }
@@ -84,6 +84,11 @@ def gameTestSelection = providers.gradleProperty('gametest')
         .orElse(rootProject.ext.numenGameTestModules.collect { rootProject.ext.numenSuites[it].gametest }.join(','))
 
 loom {
+    mixin {
+        // mixins.json 声明的 refmap 名是 ${mod_id}.refmap.json,loom 默认按归档名生成
+        // ${mod_id}-fabric-1.20.1-refmap.json,运行期按声明的名字读不到,这里显式对齐。
+        defaultRefmapName = "${mod_id}.refmap.json"
+    }
     mods {
         "${mod_id}" {
             sourceSet sourceSets.main
@@ -118,7 +123,7 @@ loom {
             ideConfigGenerated(false)
             runDir('runs/gametestserver')
             vmArg('-Dfabric-api.gametest')
-            // 结构模板目录(只有 GameTestKit 要读磁盘上的图纸夹具)与跑哪些套件:同 NeoForge 的运行配置(模板见 plugins/minecraft/common 的 syncGameTestStructures)
+            // 结构模板目录(只有 GameTestKit 要读磁盘上的图纸夹具)与跑哪些套件:同 Forge 的运行配置(模板见 plugins/minecraft/common 的 syncGameTestStructures)
             vmArg("-Dnumen.gametest.structures=${gameTestStructures.get().asFile}")
             vmArg("-Dnumen.gametest.suites=${gameTestSelection.get()}")
             // 真实地形维度的种子(-PgametestSeed=…):没给就是原版 GameTest 服务器写死的 0
@@ -134,7 +139,7 @@ loom {
             if (gameTestOrigin.present) {
                 vmArg("-Dnumen.gametest.origin=${gameTestOrigin.get()}")
             }
-            rootProject.ext.numenTerrainProperties().each { key, value -> vmArg("-D${key}=${value}") }
+            project.rootProject.ext.numenTerrainProperties().each { key, value -> vmArg("-D${key}=${value}") }
         }
         datagen {
             inherit client
@@ -176,7 +181,8 @@ tasks.named('check') {
 // Implement mcgradleconventions loader attribute
 def loaderAttribute = Attribute.of('io.github.mcgradleconventions.loader', String)
 ['apiElements', 'runtimeElements', 'sourcesElements', 'javadocElements', 'includeInternal', 'modCompileClasspath'].each { variant ->
-    configurations.named("$variant") {
+    // loom 1.6 没有的配置名(如 includeInternal)直接跳过——matching 不触发未知名报错
+    configurations.matching { it.name == variant }.configureEach {
         attributes {
             attribute(loaderAttribute, 'fabric')
         }

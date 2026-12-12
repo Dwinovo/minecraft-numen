@@ -254,7 +254,7 @@ class TerrainReadsTest {
             }
         }
         assertEquals(expected, keys(TerrainReads.fill(world, at(0, 0, 0), 3, 3, false)));
-        assertEquals(at(0, 0, 0), TerrainReads.fill(world, at(0, 0, 0), 3, 3, false).getFirst(), "the start comes first");
+        assertEquals(at(0, 0, 0), TerrainReads.fill(world, at(0, 0, 0), 3, 3, false).get(0), "the start comes first");
     }
 
     @Test

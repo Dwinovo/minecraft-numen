@@ -26,11 +26,14 @@ public interface LlmProvider {
 
     /** The protocol implementation for a set of compat items. */
     static LlmProvider of(Compat compat) {
-        return switch (compat) {
-            case ChatCompat c -> new OpenAIProvider(c);
-            case ResponsesCompat c -> new OpenAIResponsesProvider(c);
-            case AnthropicCompat c -> new AnthropicProvider(c);
-        };
+        if (compat instanceof ChatCompat c) {
+            return new OpenAIProvider(c);
+        } else if (compat instanceof ResponsesCompat c) {
+            return new OpenAIResponsesProvider(c);
+        } else {
+            AnthropicCompat c = (AnthropicCompat) compat;
+            return new AnthropicProvider(c);
+        }
     }
 
     /** Build the user-role wire message for {@code content}. */

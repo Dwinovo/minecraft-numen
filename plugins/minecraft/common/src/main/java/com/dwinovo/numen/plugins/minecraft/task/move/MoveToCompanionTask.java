@@ -311,12 +311,10 @@ public final class MoveToCompanionTask extends AbstractCompanionTask<MoveToTaskR
                     + "; `minecraft.move.walk` goes the rest.";
         }
         String reached = switch (a.how()) {
-            case AT -> switch (a.to()) {
-                case Where.Height h -> "reached elevation y=" + gy;
-                case Where.Column c -> "arrived at location x=" + c.x() + " z=" + c.z() + ", standing on the ground at y="
-                        + gy;
-                default -> "reached " + here(gy);
-            };
+            case AT -> a.to() instanceof Where.Height ? "reached elevation y=" + gy
+                    : a.to() instanceof Where.Column c ? "arrived at location x=" + c.x() + " z=" + c.z()
+                            + ", standing on the ground at y=" + gy
+                    : "reached " + here(gy);
             case NEAR, BESIDE -> "arrived within " + a.range() + " blocks of " + where + ", standing at " + here(gy);
             case AWAY -> "got at least " + a.range() + " blocks away from " + where + ", standing at " + here(gy);
             case USE, DIG -> "standing at " + here(gy) + ", within reach of " + where;

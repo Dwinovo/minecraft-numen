@@ -214,7 +214,7 @@ public final class Conversations {
 
     /** 这个私聊的那一只:背包、用量、目标、人设、遣散这些同伴专属的东西都落在她身上。 */
     public UUID soloOf(Conversation conv) {
-        return conv.members().getFirst();
+        return conv.members().get(0);
     }
 
     // ---- 说 ----

@@ -48,7 +48,7 @@ class SeatLostTest {
 
     private static final UUID OWNER = UUID.fromString("00000000-0000-0000-0000-00000000000a");
     private static final UUID HER = UUID.fromString("00000000-0000-0000-0000-0000000000c1");
-    private static final Executor THREADS = Executors.newVirtualThreadPerTaskExecutor();
+    private static final Executor THREADS = Executors.newCachedThreadPool();
 
     /** 每次都答一句固定的话的"模型"。 */
     private static final class Echo implements Mind {

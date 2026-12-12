@@ -1,28 +1,31 @@
 package com.dwinovo.numen.api.platform.services;
 
 import net.minecraft.network.FriendlyByteBuf;
-import net.minecraft.network.RegistryFriendlyByteBuf;
+import com.dwinovo.numen.api.network.NumenPayload;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
+import java.util.function.Function;
 import java.util.function.Supplier;
 
 /**
  * Cross-loader networking surface. Wraps Fabric's
- * {@code PayloadTypeRegistry} / {@code ServerPlayNetworking} /
- * {@code ClientPlayNetworking} and NeoForge's
- * {@code RegisterPayloadHandlersEvent} / {@code PacketDistributor} so feature
- * code in {@code common} can declare a payload, its codec, and its handler
- * once and have it work on both loaders.
+ * {@code ServerPlayNetworking} / {@code ClientPlayNetworking} and Forge's
+ * {@code EventNetworkChannel}s so feature code in {@code common} can declare a payload,
+ * its decoder, and its handler once and have it work on both loaders.
+ *
+ * <h2>Payload definition (MC 1.20.1)</h2>
+ * A payload is a record implementing {@link NumenPayload}: a {@code void write(FriendlyByteBuf)} that serialises the
+ * record and a {@code ResourceLocation id()} identifying the channel. Its reverse (a static
+ * {@code read(FriendlyByteBuf)}) is passed to {@code register*} as the decoder.
+ * (1.20.1 has neither {@code NumenPayload} nor the 1.20.5 {@code StreamCodec} machinery, so each payload
+ * hand-rolls {@code write}/{@code read}.)
  *
  * <h2>Payload lifecycle (C→S)</h2>
  * <ol>
- *   <li>Define a record implementing {@link CustomPacketPayload} with a
- *       public {@code Type<T>} and {@code StreamCodec}.</li>
  *   <li>Call {@link #registerClientToServer} once from {@code NumenNetwork.register}.</li>
  *   <li>Client sends via {@code NumenNetwork.sendToServer}, which measures the
  *       payload ({@code Wire}) and then calls {@link #sendToServer}; the handler
@@ -31,7 +34,6 @@ import java.util.function.Supplier;
  *
  * <h2>Payload lifecycle (S→C)</h2>
  * <ol>
- *   <li>Same payload definition.</li>
  *   <li>Call {@link #registerServerToClient} once from {@code NumenNetwork.register}.</li>
  *   <li>Server sends via {@code NumenNetwork.sendToPlayer}, which measures the
  *       payload ({@code Wire}) and then calls {@link #sendToPlayer}; handler
@@ -63,14 +65,14 @@ public interface INetworkChannel {
      * Register a payload the client can send to the server. Idempotent per
      * type id — duplicate registrations are loader-defined error behaviour.
      *
-     * @param type    payload type with a stable identifier
-     * @param codec   stream codec for {@code RegistryFriendlyByteBuf}
+     * @param id        channel identifier (the payload's {@code id()})
+     * @param decoder   reconstructs the payload from the received buffer
      * @param handler   invoked for each received payload, on the thread {@code execution} names
      * @param execution the thread the handler runs on
      */
-    <T extends CustomPacketPayload> void registerClientToServer(
-            CustomPacketPayload.Type<T> type,
-            StreamCodec<? super RegistryFriendlyByteBuf, T> codec,
+    <T extends NumenPayload> void registerClientToServer(
+            ResourceLocation id,
+            Function<FriendlyByteBuf, T> decoder,
             BiConsumer<T, ServerPlayer> handler,
             Execution execution);
 
@@ -78,44 +80,41 @@ public interface INetworkChannel {
      * Send a registered payload from the client to the server. Client-only —
      * calling on the dedicated server throws.
      */
-    void sendToServer(CustomPacketPayload payload);
+    void sendToServer(NumenPayload payload);
 
     /**
      * Register a payload the server can send to clients. The {@code handler}
-     * is invoked only on the client side — on a dedicated server JVM it is
-     * never called, but the payload type still must be registered so the
-     * server can serialise outbound packets. Implementations guard the
+     * is invoked only on the client side. Implementations guard the
      * client-side handler hookup behind a side check, so the handler
      * lambda may reference client-only classes safely (they are lazy-loaded).
      *
-     * @param type    payload type with a stable identifier
-     * @param codec   stream codec for {@code RegistryFriendlyByteBuf}
+     * @param id      channel identifier (the payload's {@code id()})
+     * @param decoder reconstructs the payload from the received buffer
      * @param handler invoked on the client main thread for each received payload
      */
-    <T extends CustomPacketPayload> void registerServerToClient(
-            CustomPacketPayload.Type<T> type,
-            StreamCodec<? super RegistryFriendlyByteBuf, T> codec,
+    <T extends NumenPayload> void registerServerToClient(
+            ResourceLocation id,
+            Function<FriendlyByteBuf, T> decoder,
             Consumer<T> handler);
 
     /**
      * Send a registered payload from the server to a specific player.
      * Server-only — call from server-thread code.
      */
-    void sendToPlayer(ServerPlayer player, CustomPacketPayload payload);
+    void sendToPlayer(ServerPlayer player, NumenPayload payload);
 
     /**
-     * 这位玩家的连接上有没有这种包的频道。发给没有频道的连接,NeoForge 在发送时就抛异常,Fabric 的客户端收到不认识的包也无从处理
-     * ——所以发之前先问。
+     * 这位玩家的连接上有没有这种包的频道。我们的频道在协商里对服务端是可选的(没装我们的服务器,装着我们的客户端照样进得去),
+     * 发给没有频道的连接:对端不认识的包无从处理——所以发之前先问。
      */
-    boolean canSend(ServerPlayer player, CustomPacketPayload.Type<?> type);
+    boolean canSend(ServerPlayer player, ResourceLocation id);
 
     /**
-     * 客户端必装:{@code proof} 是配置阶段(进世界之前)的一个下行频道,从不发包,只当凭据。装着我们的客户端登记着它;服务端在配置阶段
-     * 看连上来的客户端有没有它,没有就断开,断开时说的话是 {@code refusal}。每个加载器用自己配置阶段的办法问。
+     * 客户端必装:服务端不接受没有 Numen 的客户端。{@code proof} 是一个从不发包的频道,只当凭据。这一代没有配置阶段,各加载器用自己在
+     * 进世界之前的办法问:Forge 把凭据频道声明成服务端只认我们的版本(拒绝时说话的是 Forge 的登录握手,{@code refusal} 用不上);
+     * Fabric 在登录阶段就这个频道向连上来的客户端发一条登录查询,客户端回"不理解"就用 {@code refusal} 断开。
      *
-     * <p>这只是服务端对客户端的要求。装着我们的客户端照样进得了没装我们的服务器:我们的频道在协商里都是可选的。
+     * <p>这只是服务端对客户端的要求。装着我们的客户端照样进得了没装我们的服务器。
      */
-    <T extends CustomPacketPayload> void requireOnClient(CustomPacketPayload.Type<T> proof,
-                                                         StreamCodec<? super FriendlyByteBuf, T> codec,
-                                                         Supplier<Component> refusal);
+    void requireOnClient(ResourceLocation proof, Supplier<Component> refusal);
 }

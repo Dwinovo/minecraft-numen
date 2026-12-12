@@ -69,7 +69,7 @@ public final class GearApi {
                     Wardrobe.OFFHAND.equals(slot) ? Call.of("minecraft.gear.hold", id, Map.of("hand", "off"))
                             : Call.of("minecraft.gear.hold", id));
         }
-        Stacks.Which which = args.item().in(call.her().getInventory(), call.her().registryAccess());
+        Stacks.Which which = args.item().in(call.her().getInventory(), call.her().level().registryAccess());
         return call.sync(new EquipTaskRecord(call, which, slot, BuiltInRegistries.ITEM.getKey(which.item()).getPath()));
     }
 
@@ -94,7 +94,7 @@ public final class GearApi {
             + "into your backpack, and with no room for it nothing changes.")
     @SeeAlso({"minecraft.gear.wear", "minecraft.gear.remove"})
     public static Pending<Wardrobe.Change> hold(ServerCall call, Hold args) {
-        Stacks.Which which = args.item().in(call.her().getInventory(), call.her().registryAccess());
+        Stacks.Which which = args.item().in(call.her().getInventory(), call.her().level().registryAccess());
         String slot = args.hand().map(h -> h == Hand.OFF ? Wardrobe.OFFHAND : Wardrobe.MAINHAND)
                 .orElseGet(() -> Wardrobe.handFor(call.her(), new ItemStack(which.item())));
         return call.sync(new EquipTaskRecord(call, which, slot, BuiltInRegistries.ITEM.getKey(which.item()).getPath()));

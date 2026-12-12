@@ -85,10 +85,13 @@ public final class ThinkingPlan {
         List<Step> steps = new ArrayList<>();
         steps.add(Step.AUTO);
         if (table.levels().size() > 1) {
-            switch (compat) {
-                case ChatCompat chat -> chat(table, chat.thinkingFormat(), steps);
-                case ResponsesCompat responses -> effortStyle(table, steps);
-                case AnthropicCompat anthropic -> anthropic(table, anthropic.adaptiveThinking(), steps);
+            if (compat instanceof ChatCompat chat) {
+                chat(table, chat.thinkingFormat(), steps);
+            } else if (compat instanceof ResponsesCompat responses) {
+                effortStyle(table, steps);
+            } else {
+                AnthropicCompat anthropic = (AnthropicCompat) compat;
+                anthropic(table, anthropic.adaptiveThinking(), steps);
             }
         }
         return new ThinkingPlan(steps);

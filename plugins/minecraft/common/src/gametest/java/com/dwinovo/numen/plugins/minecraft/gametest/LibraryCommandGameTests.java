@@ -18,10 +18,9 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.mojang.authlib.GameProfile;
 import com.mojang.authlib.minecraft.InsecurePublicKeyException;
-import com.mojang.authlib.minecraft.MinecraftProfileTextures;
+import com.mojang.authlib.minecraft.MinecraftProfileTexture;
 import com.mojang.authlib.minecraft.MinecraftSessionService;
 import com.mojang.authlib.properties.Property;
-import com.mojang.authlib.yggdrasil.ProfileResult;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -36,6 +35,7 @@ import java.security.KeyPairGenerator;
 import java.security.PublicKey;
 import java.security.Signature;
 import java.util.Base64;
+import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
@@ -89,38 +89,33 @@ public class LibraryCommandGameTests {
             @Override
             public String getSecurePropertyValue(Property property) {
                 if (!property.hasSignature()) {
-                    throw new InsecurePublicKeyException.MissingException("Property is not signed");
+                    throw new InsecurePublicKeyException.MissingException();
                 }
                 for (PublicKey key : keys) {
                     if (property.isSignatureValid(key)) {
-                        return property.value();
+                        return property.getValue();
                     }
                 }
                 throw new InsecurePublicKeyException.InvalidException("Property has invalid signature");
             }
 
             @Override
-            public void joinServer(UUID profileId, String authenticationToken, String serverId) {
+            public void joinServer(GameProfile profile, String authenticationToken, String serverId) {
                 throw new UnsupportedOperationException();
             }
 
             @Override
-            public ProfileResult hasJoinedServer(String profileName, String serverId, InetAddress address) {
+            public GameProfile hasJoinedServer(GameProfile profile, String serverId, InetAddress address) {
                 throw new UnsupportedOperationException();
             }
 
             @Override
-            public Property getPackedTextures(GameProfile profile) {
+            public Map<MinecraftProfileTexture.Type, MinecraftProfileTexture> getTextures(GameProfile profile, boolean requireSecure) {
                 throw new UnsupportedOperationException();
             }
 
             @Override
-            public MinecraftProfileTextures unpackTextures(Property packedTextures) {
-                throw new UnsupportedOperationException();
-            }
-
-            @Override
-            public ProfileResult fetchProfile(UUID profileId, boolean requireSecure) {
+            public GameProfile fillProfileProperties(GameProfile profile, boolean requireSecure) {
                 throw new UnsupportedOperationException();
             }
         };
@@ -254,7 +249,7 @@ public class LibraryCommandGameTests {
                     helper.assertTrue(value.equals(registry.find(id).skinValue()),
                             "the roster does not hold the signed data (透明的区域说明是细手臂)");
                     helper.assertTrue(live != null && live.getGameProfile().getProperties().containsKey("textures")
-                                    && value.equals(live.getGameProfile().getProperties().get("textures").iterator().next().value()),
+                                    && value.equals(live.getGameProfile().getProperties().get("textures").iterator().next().getValue()),
                             "the body does not carry the signed data");
                     helper.assertTrue(slim.toString().equals(registry.find(id).skinRef()),
                             "the roster does not say which skin she wears: " + registry.find(id).skinRef());

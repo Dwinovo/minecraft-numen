@@ -1,16 +1,15 @@
 package com.dwinovo.numen.plugins.minecraft.tools;
 
+import net.minecraft.core.NonNullList;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.crafting.CraftingBookCategory;
 import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraft.world.item.crafting.ShapedRecipe;
-import net.minecraft.world.item.crafting.ShapedRecipePattern;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
-
-import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -27,9 +26,9 @@ class CraftOpsTest {
 
     /** 箱子那样的 3×3 有形配方。 */
     private static ShapedRecipe chest() {
-        return new ShapedRecipe("", CraftingBookCategory.MISC,
-                ShapedRecipePattern.of(Map.of('#', Ingredient.of(Items.OAK_PLANKS)), "###", "# #", "###"),
-                new ItemStack(Items.CHEST));
+        Ingredient p = Ingredient.of(Items.OAK_PLANKS);
+        return new ShapedRecipe(new ResourceLocation("chest"), "", CraftingBookCategory.MISC, 3, 3,
+                NonNullList.of(Ingredient.EMPTY, p, p, p, p, Ingredient.EMPTY, p, p, p, p), new ItemStack(Items.CHEST));
     }
 
     /** 不给工作台时用的是她自己的 2×2:箱子要 3×3,说去一张工作台合。 */

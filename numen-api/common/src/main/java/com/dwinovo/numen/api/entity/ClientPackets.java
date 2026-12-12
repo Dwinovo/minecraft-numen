@@ -5,12 +5,10 @@ import java.util.List;
 import java.util.Optional;
 
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Holder;
 import net.minecraft.core.Direction;
 import net.minecraft.network.protocol.game.ServerboundAcceptTeleportationPacket;
 import net.minecraft.network.protocol.game.ServerboundClientCommandPacket;
 import net.minecraft.network.protocol.game.ServerboundContainerButtonClickPacket;
-import net.minecraft.network.protocol.game.ServerboundContainerSlotStateChangedPacket;
 import net.minecraft.network.protocol.game.ServerboundEditBookPacket;
 import net.minecraft.network.protocol.game.ServerboundInteractPacket;
 import net.minecraft.network.protocol.game.ServerboundPickItemPacket;
@@ -110,7 +108,7 @@ public final class ClientPackets {
     }
 
     /** 信标界面里定主、副效果。 */
-    public void setBeacon(Optional<Holder<MobEffect>> primary, Optional<Holder<MobEffect>> secondary) {
+    public void setBeacon(Optional<MobEffect> primary, Optional<MobEffect> secondary) {
         body.connection.handleSetBeaconPacket(new ServerboundSetBeaconPacket(primary, secondary));
     }
 
@@ -118,12 +116,6 @@ public final class ClientPackets {
     public void menuButton(int button) {
         body.connection.handleContainerButtonClick(
                 new ServerboundContainerButtonClickPacket(body.containerMenu.containerId, button));
-    }
-
-    /** 合成器界面里开关第 {@code slot} 格:{@code enabled} 为真是开着、能放东西。 */
-    public void slotState(int slot, boolean enabled) {
-        body.connection.handleContainerSlotStateChanged(
-                new ServerboundContainerSlotStateChangedPacket(slot, body.containerMenu.containerId, enabled));
     }
 
     /** 玩家能力:客户端切换创造飞行时发的包({@code LocalPlayer.onUpdateAbilities})。{@code flying} 是想要的状态,服务端只在身体许飞({@code mayfly})时认。 */

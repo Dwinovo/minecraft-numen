@@ -80,17 +80,19 @@ public final class Navigation {
     }
 
     private void conclude(Halt halt) {
-        switch (halt) {
-            case Halt.Searched searched -> {
-                PathLog.info("{} the search gave no walkable route (stop {}); diagnosing why on the same snapshot", who, searched.stop());
-                diagnosis = Searches.submit(cancelled -> Diagnosis.of(searched.stop(), searched.breathless(), searched.search(),
-                        searched.blocking(), cancelled));
-                return;
-            }
-            case Halt.Blocked blocked -> status = NavStatus.failed(new Outcome.Blocked(blocked.blockage()));
-            case Halt.Denied denied -> status = NavStatus.failed(new Outcome.Denied(denied.cell(), denied.reason()));
-            case Halt.Grounded grounded -> status = NavStatus.failed(new Outcome.Grounded(grounded.lack()));
-            case Halt.Stranded stranded -> status = NavStatus.failed(
+        if (halt instanceof Halt.Searched searched) {
+            PathLog.info("{} the search gave no walkable route (stop {}); diagnosing why on the same snapshot", who, searched.stop());
+            diagnosis = Searches.submit(cancelled -> Diagnosis.of(searched.stop(), searched.breathless(), searched.search(),
+                    searched.blocking(), cancelled));
+            return;
+        } else if (halt instanceof Halt.Blocked blocked) {
+            status = NavStatus.failed(new Outcome.Blocked(blocked.blockage()));
+        } else if (halt instanceof Halt.Denied denied) {
+            status = NavStatus.failed(new Outcome.Denied(denied.cell(), denied.reason()));
+        } else if (halt instanceof Halt.Grounded grounded) {
+            status = NavStatus.failed(new Outcome.Grounded(grounded.lack()));
+        } else if (halt instanceof Halt.Stranded stranded) {
+            status = NavStatus.failed(
                     new Outcome.Stranded(stranded.cell(), stranded.block()));
         }
         log("outcome", "");
@@ -106,16 +108,18 @@ public final class Navigation {
         int placed = 0;
         int toggled = 0;
         for (EditLedger.Entry e : ledger.entries()) {
-            switch (e) {
-                case EditLedger.Dug d -> dug++;
-                case EditLedger.Placed p -> placed++;
-                case EditLedger.Toggled t -> toggled++;
+            if (e instanceof EditLedger.Dug d) {
+                dug++;
+            } else if (e instanceof EditLedger.Placed p) {
+                placed++;
+            } else if (e instanceof EditLedger.Toggled t) {
+                toggled++;
             }
         }
-        PathLog.info("{} {} {} walked {} steps dug {} placed {} doors {} body actions {} replans {} took {} ticks wall {} tps {}{} {}", who, event,
+        PathLog.info("{} {} {} walked {} steps dug {} placed {} doors {} body actions {} replans {} took {} ticks wall {}{} {}", who, event,
                 status.running() ? driver : describe(status.outcome()), ledger.steps(), dug, placed, toggled,
                 driver.actions().size(), PathLog.replans(driver.journal()), ticks(),
-                PathLog.seconds(System.nanoTime() - startNanos), PathLog.num(entity.level().tickRateManager().tickrate()),
+                PathLog.seconds(System.nanoTime() - startNanos),
                 extra, PathLog.body(entity));
         trace();
     }
@@ -125,12 +129,15 @@ public final class Navigation {
      * ({@link Journal})的就是门面,段状态机那一侧只有"搜不出来了",说不出诊断成了哪一类。
      */
     private void trace() {
-        Blockage cause = switch (status.outcome()) {
-            case Outcome.Blocked blocked -> blocked.blockage();
-            case Outcome.NoRoute noRoute -> noRoute.cause();
-            case Outcome.OutOfBudget budget -> budget.cause();
-            case null, default -> null;
-        };
+        Outcome outcome = status.outcome();
+        Blockage cause = null;
+        if (outcome instanceof Outcome.Blocked blocked) {
+            cause = blocked.blockage();
+        } else if (outcome instanceof Outcome.NoRoute noRoute) {
+            cause = noRoute.cause();
+        } else if (outcome instanceof Outcome.OutOfBudget budget) {
+            cause = budget.cause();
+        }
         Map<String, Integer> replans = new LinkedHashMap<>();
         driver.journal().replans().forEach((why, n) -> replans.put(why.name(), n));
         trace.path(new Trace.PathEvent(
@@ -144,12 +151,15 @@ public final class Navigation {
 
     /** 日志里的结局:几种带格子与方块的写齐坐标与方块 id,其余照它自己的样子。 */
     static String describe(Outcome outcome) {
-        return switch (outcome) {
-            case Outcome.Blocked b -> "Blocked " + PathLog.blockage(b.blockage());
-            case Outcome.Denied d -> "Denied " + PathLog.pos(d.cell()) + " " + d.reason();
-            case Outcome.Stranded s -> "Stranded " + PathLog.pos(s.cell()) + " " + PathLog.block(s.block());
-            default -> outcome.toString();
-        };
+        if (outcome instanceof Outcome.Blocked b) {
+            return "Blocked " + PathLog.blockage(b.blockage());
+        } else if (outcome instanceof Outcome.Denied d) {
+            return "Denied " + PathLog.pos(d.cell()) + " " + d.reason();
+        } else if (outcome instanceof Outcome.Stranded s) {
+            return "Stranded " + PathLog.pos(s.cell()) + " " + PathLog.block(s.block());
+        } else {
+            return outcome.toString();
+        }
     }
 
     /** 叫停:在飞的搜索作废,松开所有键(包括潜行),交出实际账。 */

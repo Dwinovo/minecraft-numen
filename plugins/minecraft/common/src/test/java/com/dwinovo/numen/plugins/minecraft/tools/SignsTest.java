@@ -30,11 +30,11 @@ class SignsTest {
         net.minecraft.nbt.CompoundTag saved = new net.minecraft.nbt.CompoundTag();
         saved.put("front_text", net.minecraft.world.level.block.entity.SignText.DIRECT_CODEC.encodeStart(
                 net.minecraft.nbt.NbtOps.INSTANCE, new net.minecraft.world.level.block.entity.SignText()
-                        .setMessage(0, Component.literal("front words"))).getOrThrow());
+                        .setMessage(0, Component.literal("front words"))).getOrThrow(false, error -> { throw new IllegalStateException(error); }));
         saved.put("back_text", net.minecraft.world.level.block.entity.SignText.DIRECT_CODEC.encodeStart(
                 net.minecraft.nbt.NbtOps.INSTANCE, new net.minecraft.world.level.block.entity.SignText()
-                        .setMessage(1, Component.literal("back words"))).getOrThrow());
-        sign.loadWithComponents(saved, net.minecraft.data.registries.VanillaRegistries.createLookup());
+                        .setMessage(1, Component.literal("back words"))).getOrThrow(false, error -> { throw new IllegalStateException(error); }));
+        sign.load(saved);
         Signs.Text text = Signs.read(sign);
         assertEquals(List.of("front words", "", "", ""), text.front());
         assertEquals(List.of("", "back words", "", ""), text.back());

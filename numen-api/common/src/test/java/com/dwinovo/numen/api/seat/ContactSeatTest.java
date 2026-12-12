@@ -44,7 +44,7 @@ class ContactSeatTest {
     private static final UUID ALEX = UUID.fromString("b1b1b1b1-0000-0000-0000-000000000002");
     private static final UUID HANA = UUID.fromString("d3d3d3d3-0000-0000-0000-000000000003");
     private static final UUID MOMO = UUID.fromString("c4c4c4c4-0000-0000-0000-000000000004");
-    private static final Executor THREADS = Executors.newVirtualThreadPerTaskExecutor();
+    private static final Executor THREADS = Executors.newCachedThreadPool();
 
     private StubSeatWorld world;
     private Seats seats;
@@ -104,7 +104,7 @@ class ContactSeatTest {
         var request = get(Contacts.request(world.database(), roster(), seats.notices(), STEVE.toString(),
                 new Action.MakeContacts(Party.companion(HANA.toString()), Party.companion(MOMO.toString())))).orElseThrow();
         get(Contacts.accept(world.database(), roster(), seats.notices(), request.id(), STEVE.toString()));
-        return world.read(reads -> Chats.summaries(reads, Party.companion(HANA.toString())).getFirst().chat().id());
+        return world.read(reads -> Chats.summaries(reads, Party.companion(HANA.toString())).get(0).chat().id());
     }
 
     /** Steve 的群,Alex、Hana、Momo 在里面。 */
@@ -141,18 +141,18 @@ class ContactSeatTest {
         assertFalse(sent.refused());
         List<SeatEvent> queued = world.read(reads -> HerQueue.snapshot(reads, MOMO));
         assertEquals(1, queued.size());
-        assertEquals(EventTypes.MESSAGE, queued.getFirst().type());
-        assertEquals("", queued.getFirst().text(), "the queue holds a pointer, not the words");
-        assertEquals(new MessageRef(chat, 1), queued.getFirst().message().ref());
-        assertTrue(queued.getFirst().entry().urgent(), "the sender marks a message that wakes her urgent");
+        assertEquals(EventTypes.MESSAGE, queued.get(0).type());
+        assertEquals("", queued.get(0).text(), "the queue holds a pointer, not the words");
+        assertEquals(new MessageRef(chat, 1), queued.get(0).message().ref());
+        assertTrue(queued.get(0).entry().urgent(), "the sender marks a message that wakes her urgent");
         assertEquals(List.of("found <iron>"), world.read(reads -> Messages.from(reads, chat, 1, 5).stream()
                 .map(message -> ((Message.Said) message).text()).toList()));
         await(() -> arrivedAtMomo.size() == 1);
         assertEquals("<chat id=\"player@d3d3d3\" name=\"Hana\">\n[player@d3d3d3 (Hana), a companion] found &lt;iron&gt;\n</chat>\n"
                 + "Only SendMessage reaches this chat; what you say directly is seen by your owner alone.",
-                arrivedAtMomo.getFirst().text());
-        assertEquals("Hana", arrivedAtMomo.getFirst().message().author());
-        assertEquals("Hana", arrivedAtMomo.getFirst().message().chatName());
+                arrivedAtMomo.get(0).text());
+        assertEquals("Hana", arrivedAtMomo.get(0).message().author());
+        assertEquals("Hana", arrivedAtMomo.get(0).message().chatName());
         assertEquals(List.of(0), unreadAtMomo, "the chat that has a pointer waiting is not counted as one with unread messages");
     }
 

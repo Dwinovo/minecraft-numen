@@ -16,7 +16,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.Ingredient;
-import net.minecraft.world.item.crafting.RecipeHolder;
+import net.minecraft.world.item.crafting.Recipe;
 import net.minecraft.world.item.crafting.RecipeManager;
 import net.minecraft.world.level.Level;
 
@@ -63,28 +63,31 @@ public record Dish(ResourceLocation id, Cookware cookware, ItemStack result, Lis
 
     /** 按 id 点一道菜;这个 id 不是炒锅/汤锅的配方时返回 null。 */
     public static Dish byId(Level level, ResourceLocation id) {
-        RecipeHolder<?> holder = level.getRecipeManager().byKey(id).orElse(null);
-        if (holder == null) {
+        Recipe<?> recipe = level.getRecipeManager().byKey(id).orElse(null);
+        if (recipe == null) {
             return null;
         }
-        Object recipe = holder.value();
         boolean mine = recipe instanceof PotRecipe || recipe instanceof FlexPotRecipe
                 || recipe instanceof StockpotRecipe || recipe instanceof FlexStockpotRecipe;
-        return mine ? of(holder) : null;
+        return mine ? of(recipe) : null;
     }
 
-    private static Dish of(RecipeHolder<?> holder) {
-        return switch (holder.value()) {
-            case PotRecipe r -> new Dish(holder.id(), Cookware.POT, r.result(), filled(r.ingredients()),
+    private static Dish of(Recipe<?> recipe) {
+        if (recipe instanceof PotRecipe r) {
+            return new Dish(recipe.getId(), Cookware.POT, r.result(), filled(r.ingredients()),
                     r.carrier(), null, r.time(), r.stirFryCount(), false);
-            case FlexPotRecipe r -> new Dish(holder.id(), Cookware.POT, r.result(), filled(r.ingredients()),
+        } else if (recipe instanceof FlexPotRecipe r) {
+            return new Dish(recipe.getId(), Cookware.POT, r.result(), filled(r.ingredients()),
                     r.carrier(), null, r.time(), r.stirFryCount(), true);
-            case StockpotRecipe r -> new Dish(holder.id(), Cookware.STOCKPOT, r.result(), filled(r.ingredients()),
+        } else if (recipe instanceof StockpotRecipe r) {
+            return new Dish(recipe.getId(), Cookware.STOCKPOT, r.result(), filled(r.ingredients()),
                     r.carrier(), r.soupBase(), r.time(), 0, false);
-            case FlexStockpotRecipe r -> new Dish(holder.id(), Cookware.STOCKPOT, r.result(), filled(r.ingredients()),
+        } else if (recipe instanceof FlexStockpotRecipe r) {
+            return new Dish(recipe.getId(), Cookware.STOCKPOT, r.result(), filled(r.ingredients()),
                     r.carrier(), r.soupBase(), r.time(), 0, true);
-            default -> throw new IllegalArgumentException("not a kaleidoscope cookware recipe: " + holder.id());
-        };
+        } else {
+            throw new IllegalArgumentException("not a kaleidoscope cookware recipe: " + recipe.getId());
+        }
     }
 
     /** 配方表按 9 格存,后面是空位;真正要的料只有前面那几味。 */

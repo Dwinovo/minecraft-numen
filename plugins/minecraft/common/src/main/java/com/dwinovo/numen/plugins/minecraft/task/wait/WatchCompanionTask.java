@@ -62,14 +62,17 @@ public final class WatchCompanionTask extends AbstractCompanionTask<WatchTaskRec
      * 数按大小比(脚本里的 1 与 1.0 是同一个数);其余要相等。
      */
     static boolean holds(Object wanted, Object actual) {
-        return switch (wanted) {
-            case Map<?, ?> table -> actual instanceof Map<?, ?> has
+        if (wanted instanceof Map<?, ?> table) {
+            return actual instanceof Map<?, ?> has
                     && table.entrySet().stream().allMatch(e -> holds(e.getValue(), has.get(e.getKey())));
-            case List<?> list -> actual instanceof List<?> has && has.size() == list.size()
+        } else if (wanted instanceof List<?> list) {
+            return actual instanceof List<?> has && has.size() == list.size()
                     && java.util.stream.IntStream.range(0, list.size()).allMatch(i -> holds(list.get(i), has.get(i)));
-            case Number number -> actual instanceof Number has && has.doubleValue() == number.doubleValue();
-            default -> wanted.equals(actual);
-        };
+        } else if (wanted instanceof Number number) {
+            return actual instanceof Number has && has.doubleValue() == number.doubleValue();
+        } else {
+            return wanted.equals(actual);
+        }
     }
 
     private boolean gone() {

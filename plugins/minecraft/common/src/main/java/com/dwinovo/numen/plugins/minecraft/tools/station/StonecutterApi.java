@@ -19,12 +19,11 @@ import com.dwinovo.numen.plugins.minecraft.task.station.StationTaskRecord.Move;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.inventory.StonecutterMenu;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.crafting.RecipeHolder;
 import net.minecraft.world.item.crafting.RecipeType;
-import net.minecraft.world.item.crafting.SingleRecipeInput;
 import net.minecraft.world.item.crafting.StonecutterRecipe;
 
 import java.util.ArrayList;
@@ -68,10 +67,10 @@ public final class StonecutterApi {
         ServerLevel level = call.her().serverLevel();
         // 这种东西切不切得出要的那一样,配方表里就有:不走到切石机跟前、不放料就能说
         recipe(level.getRecipeManager().getRecipesFor(RecipeType.STONECUTTING,
-                new SingleRecipeInput(new ItemStack(args.item().item())), level), args, level.registryAccess());
+                new SimpleContainer(new ItemStack(args.item().item())), level), args, level.registryAccess());
         Move take = Move.take(args.result(), null, RESULT, "the result", false);
         return Stations.at(call, args.stonecutter(), StonecutterMenu.class, KIND, List.of(
-                Move.put(args.item().in(call.her().getInventory(), call.her().registryAccess()), count, INPUT, "the input"),
+                Move.put(args.item().in(call.her().getInventory(), call.her().level().registryAccess()), count, INPUT, "the input"),
                 new Deed((menu, her) -> {
                     StonecutterMenu cutter = (StonecutterMenu) menu;
                     int n = recipe(cutter.getRecipes(), args, her.level().registryAccess());
@@ -92,10 +91,10 @@ public final class StonecutterApi {
      *
      * @throws ApiError 没有这样一条:说这种料能切成哪些
      */
-    private static int recipe(List<RecipeHolder<StonecutterRecipe>> recipes, Cut args, RegistryAccess registries) {
+    private static int recipe(List<StonecutterRecipe> recipes, Cut args, RegistryAccess registries) {
         List<String> makes = new ArrayList<>();
         for (int i = 0; i < recipes.size(); i++) {
-            ItemStack made = recipes.get(i).value().getResultItem(registries);
+            ItemStack made = recipes.get(i).getResultItem(registries);
             if (made.is(args.result())) {
                 return i;
             }
