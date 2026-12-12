@@ -27,7 +27,7 @@ import java.util.Set;
  * </ul>
  * 服务端对每条频道各有"接受对端什么版本"的谓词,没列出来的当对端没有这条频道;所以带不带 Numen 的频道,就是频道表里列不列它们。
  */
-final class ForgeLoginHandshake implements LoginHandshake {
+final class ForgeLoginHandshake {
 
     private static final String MARKER = "\0FML3\0";
     private static final String WRAPPER = "fml:loginwrapper";
@@ -52,7 +52,6 @@ final class ForgeLoginHandshake implements LoginHandshake {
         this.channels = channels;
     }
 
-    @Override
     public ClientIntentionPacket intention(ClientIntentionPacket vanilla) {
         if (vanilla.getIntent() != HandshakeIntent.LOGIN) {
             return vanilla;
@@ -60,7 +59,6 @@ final class ForgeLoginHandshake implements LoginHandshake {
         return vanilla.withHostname(vanilla.getHostname() + MARKER);
     }
 
-    @Override
     public ServerboundCustomQueryPacket answer(ClientboundCustomQueryPacket query) {
         if (!query.getChannel().equals(WRAPPER)) {
             return new ServerboundCustomQueryPacket(query.getMessageId(), null);
@@ -87,7 +85,6 @@ final class ForgeLoginHandshake implements LoginHandshake {
      * 模组客户端的连接上服务端不剥掉模组的东西:指令树里带着 Forge 自己的参数类型(编号排在原版那些之后),原版协议的库读到它就越界。
      * 这个客户端不用指令树,只认出自 {@code CommandParser.from} 的这一种错。
      */
-    @Override
     public boolean tolerates(Throwable cause) {
         return cause instanceof ArrayIndexOutOfBoundsException
                 && cause.getStackTrace().length > 0
@@ -95,12 +92,10 @@ final class ForgeLoginHandshake implements LoginHandshake {
                 && cause.getStackTrace()[0].getMethodName().equals("from");
     }
 
-    @Override
     public Component refusal() {
         return refusal;
     }
 
-    @Override
     public Set<String> rejectedChannels() {
         return rejected;
     }

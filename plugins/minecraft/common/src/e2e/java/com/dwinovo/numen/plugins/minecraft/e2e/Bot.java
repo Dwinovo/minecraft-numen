@@ -91,14 +91,14 @@ final class Bot implements AutoCloseable {
     /** 进服之后、还没人接之前到的载荷(服务端在登入那一刻就发开场包),按到达的顺序等着交给第一个来接的。 */
     private final List<Map.Entry<String, byte[]>> unclaimed = new ArrayList<>();
 
-    /** 装着模组的客户端收得了的自定义载荷频道:登录阶段怎么向服务端表明有它们见 {@link LoginHandshake};进了游戏之后用 {@code minecraft:register} 报给服务端。 */
+    /** 装着模组的客户端收得了的自定义载荷频道:登录阶段怎么向服务端表明有它们见 {@link ForgeLoginHandshake};进了游戏之后用 {@code minecraft:register} 报给服务端。 */
     private final List<String> channels;
-    private final LoginHandshake handshake;
+    private final ForgeLoginHandshake handshake;
 
     private Bot(String name, String locale, Spec server, List<String> channels) {
         this.name = name;
         this.channels = channels;
-        this.handshake = LoginHandshake.of(server.platform(), channels);
+        this.handshake = new ForgeLoginHandshake(channels);
         this.session = new TcpClientSession(server.host(), server.port(), new MinecraftProtocol(name));
         session.addListener(new SessionAdapter() {
             @Override
