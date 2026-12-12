@@ -25,6 +25,7 @@
     "GuiGraphicsAccessor",
     "GameRendererAccessor",
     "GuiRendererAccessor",
+    "ScissorStackAccessor",
     "MixinGuiRenderer",
     "MixinLivingEntityRenderer"
   ],

@@ -2,17 +2,15 @@ package com.dwinovo.numen.api.mixin.inject;
 
 import com.dwinovo.numen.api.client.ui.mc.GuiAlpha;
 import com.dwinovo.numen.api.client.ui.mc.GuiScissor;
-import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
-
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
-
-import java.util.ArrayDeque;
-import java.util.Deque;
 
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Coerce;
 import org.spongepowered.asm.mixin.injection.ModifyVariable;
 
 /**
@@ -20,32 +18,25 @@ import org.spongepowered.asm.mixin.injection.ModifyVariable;
  * 玩家脸也是)。三处都是"带颜色的元素入队"的那一步,于是整块界面的淡入淡出不必改任何一处绘制调用。
  * 不淡的时候({@code alpha == 1})原样返回,无开销。
  *
- * <p>另外照原版裁剪栈的进出记下它的栈顶(原版那个栈的类型是包内私有的,读不到它本身,但开与关时它返回的矩形是公开的),
- * 给自己的四边形带上提交那一刻的裁剪框。
+ * <p>另外读原版裁剪栈的栈顶(栈的类型是私有的,经访问器取到),给自己的四边形带上提交那一刻的裁剪框。
  */
 @Mixin(GuiGraphicsExtractor.class)
 public abstract class MixinGuiGraphics implements GuiScissor {
 
+    /** 原版的裁剪栈(类型私有,只能当 {@code Object} 拿着):第一次开裁剪时从它自己的 push 调用拿到,之后栈顶经 {@link ScissorStackAccessor} 读。 */
     @Unique
-    private final Deque<ScreenRectangle> numen$scissors = new ArrayDeque<>();
+    private Object numen$scissorStack;
 
-    @ModifyExpressionValue(method = "enableScissor",
-            at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/GuiGraphicsExtractor$ScissorStack;push(Lnet/minecraft/client/gui/navigation/ScreenRectangle;)Lnet/minecraft/client/gui/navigation/ScreenRectangle;"))
-    private ScreenRectangle numen$pushed(ScreenRectangle top) {
-        numen$scissors.addLast(top);
-        return top;
-    }
-
-    @ModifyExpressionValue(method = "disableScissor",
-            at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/GuiGraphicsExtractor$ScissorStack;pop()Lnet/minecraft/client/gui/navigation/ScreenRectangle;"))
-    private ScreenRectangle numen$popped(ScreenRectangle top) {
-        numen$scissors.pollLast();
-        return top;
+    @WrapOperation(method = "enableScissor",
+            at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/GuiGraphicsExtractor$ScissorStack;push(Lnet/minecraft/client/gui/navigation/ScreenRectangle;)V"))
+    private void numen$scissorStack(@Coerce Object stack, ScreenRectangle rectangle, Operation<Void> push) {
+        numen$scissorStack = stack;
+        push.call(stack, rectangle);
     }
 
     @Override
     public ScreenRectangle numen$scissor() {
-        return numen$scissors.peekLast();
+        return numen$scissorStack == null ? null : ((ScissorStackAccessor) numen$scissorStack).numen$peek();
     }
 
     @ModifyVariable(method = "innerFill", at = @At("HEAD"), argsOnly = true, ordinal = 4)
