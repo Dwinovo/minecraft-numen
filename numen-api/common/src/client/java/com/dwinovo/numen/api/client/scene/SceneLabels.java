@@ -13,7 +13,6 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
-import net.minecraft.world.phys.shapes.CollisionContext;
 import org.joml.Matrix4f;
 import org.joml.Vector4f;
 import org.lwjgl.opengl.GL11;
@@ -103,7 +102,7 @@ final class SceneLabels {
         for (double share : SIGHTED_HEIGHTS) {
             Vec3 at = entity.position().add(0, entity.getBbHeight() * share, 0);
             ClipContext line = new ClipContext(view.sightFrom(at), at, ClipContext.Block.VISUAL, ClipContext.Fluid.NONE,
-                    CollisionContext.empty());
+                    null);   // 没有实体:不按谁的碰撞上下文
             if (level.clip(line).getType() == HitResult.Type.MISS) {
                 return true;
             }

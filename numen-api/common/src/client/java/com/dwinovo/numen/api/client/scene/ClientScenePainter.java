@@ -101,7 +101,7 @@ public final class ClientScenePainter implements ScenePainter {
 
         void close() {
             layers.values().forEach(BufferBuilder.RenderedBuffer::release);
-            pack.close();
+            pack.discardAll();
         }
     }
 
@@ -225,7 +225,7 @@ public final class ClientScenePainter implements ScenePainter {
         } finally {
             if (meshed == null) {
                 layers.values().forEach(BufferBuilder.RenderedBuffer::release);
-                pack.close();
+                pack.discardAll();
             }
         }
     }

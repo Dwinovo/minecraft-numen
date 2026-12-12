@@ -19,7 +19,6 @@ import net.minecraft.util.AbortableIterationConsumer;
 import net.minecraft.util.Mth;
 import net.minecraft.util.profiling.InactiveProfiler;
 import net.minecraft.world.Difficulty;
-import net.minecraft.world.TickRateManager;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.flag.FeatureFlagSet;
@@ -75,7 +74,6 @@ final class SceneLevel extends Level {
     /** 场景里还原出来的实体,网络编号到实体;只有这些答得到。 */
     private final Map<Integer, Entity> entities = new LinkedHashMap<>();
     private final Scoreboard scoreboard = new Scoreboard();
-    private final TickRateManager tickRateManager = new TickRateManager();
     private final SceneChunks chunks = new SceneChunks(this);
 
     SceneLevel(Scene scene, ClientPacketListener connection) {
@@ -368,11 +366,6 @@ final class SceneLevel extends Level {
     @Override
     public Scoreboard getScoreboard() {
         return scoreboard;
-    }
-
-    @Override
-    public TickRateManager tickRateManager() {
-        return tickRateManager;
     }
 
     @Override
