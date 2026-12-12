@@ -181,15 +181,15 @@ public final class ProfilePane {
         String status = TextClip.fit(s, m.status(), w);
         f.text(status, left + (WIDTH - s.textWidth(status)) / 2, NumenStyle.textTop(headTop + 40 + 3 + 11 + 3, 11), pal.text2());
         y = headTop + 40 + 3 + 11 + 3 + 11 + 8 + 6;
-        // 关闭
-        int cx = left + WIDTH - 5 - 18, cy = py + 5;
+        // 关闭、改:钉在面板内容的两个上角,跟着内容一起滚(原型的 .px、.pe 在 .pane-in 里面)
+        int cx = left + WIDTH - 5 - 18, cy = py + 5 - Math.round(scroll);
         float cH = f.hover("pane:close", f.over(cx, cy, 18, 18));
         s.roundRect(cx, cy, 18, 18, 3f, PanelPalette.fade(pal.s1(), cH), 0, 0f);
         f.icon("x", cx + 4, cy + 4, ICON, NumenStyle.mixColor(pal.text2(), pal.text(), cH), 0f);
         f.hit(cx, cy, 18, 18, on::close, m.closeTip());
 
         if (m.editTip() != null) {
-            int ex = left + 5, ey = py + 5;
+            int ex = left + 5, ey = cy;
             float eH = f.hover("pane:edit", f.over(ex, ey, 18, 18));
             s.roundRect(ex, ey, 18, 18, 3f, PanelPalette.fade(pal.s1(), eH), 0, 0f);
             f.icon("edit", ex + 4, ey + 4, ICON, NumenStyle.mixColor(pal.text2(), pal.text(), eH), 0f);
