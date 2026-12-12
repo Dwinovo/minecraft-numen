@@ -18,13 +18,12 @@ import com.dwinovo.numen.plugins.minecraft.task.station.StationTaskRecord.Move;
 import com.dwinovo.numen.plugins.minecraft.task.station.StationTaskRecord.Step;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
-import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.inventory.LoomMenu;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.entity.BannerPattern;
-import net.minecraft.world.level.block.entity.BannerPatternLayers;
+import net.minecraft.world.level.block.entity.BannerBlockEntity;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -70,14 +69,14 @@ public final class LoomApi {
             + "patterns it offers, and what was put in comes back to you.")
     public static Pending<Stations.Product> weave(ServerCall call, Weave args) {
         ResourceLocation pattern = args.pattern();
-        if (!call.her().registryAccess().registryOrThrow(Registries.BANNER_PATTERN).containsKey(pattern)) {
+        if (!call.her().level().registryAccess().registryOrThrow(Registries.BANNER_PATTERN).containsKey(pattern)) {
             throw new ApiError(ErrorKind.BAD_ARGUMENT, "no banner pattern is called " + pattern, null);
         }
         AtomicReference<Stations.Product> made = new AtomicReference<>();
         List<Step> steps = new ArrayList<>();
-        steps.add(Move.put(args.banner().in(call.her().getInventory(), call.her().registryAccess()), 1, BANNER, "the banner"));
-        steps.add(Move.put(args.dye().in(call.her().getInventory(), call.her().registryAccess()), 1, DYE, "the dye"));
-        args.item().ifPresent(item -> steps.add(Move.put(item.in(call.her().getInventory(), call.her().registryAccess()), 1, PATTERN,
+        steps.add(Move.put(args.banner().in(call.her().getInventory(), call.her().level().registryAccess()), 1, BANNER, "the banner"));
+        steps.add(Move.put(args.dye().in(call.her().getInventory(), call.her().level().registryAccess()), 1, DYE, "the dye"));
+        args.item().ifPresent(item -> steps.add(Move.put(item.in(call.her().getInventory(), call.her().level().registryAccess()), 1, PATTERN,
                 "the pattern item")));
         steps.add(new Deed((menu, her) -> {
             ItemStack woven = weave((LoomMenu) menu, her, pattern, args.item().isPresent());
@@ -96,8 +95,7 @@ public final class LoomApi {
      * @throws ApiError 旗帜已经满层,或这个图案此刻不在能织的里面:说能织哪些
      */
     private static ItemStack weave(LoomMenu menu, NumenPlayer her, ResourceLocation pattern, boolean withItem) {
-        int layers = menu.getSlot(BANNER[0]).getItem()
-                .getOrDefault(DataComponents.BANNER_PATTERNS, BannerPatternLayers.EMPTY).layers().size();
+        int layers = BannerBlockEntity.getPatternCount(menu.getSlot(BANNER[0]).getItem());
         if (layers >= MAX_LAYERS) {
             throw new ApiError(ErrorKind.FAILED, "the banner already has " + layers + " patterns, and a loom adds no "
                     + "more to it", null);

@@ -106,7 +106,7 @@ public final class NavText {
             return "found no path to target (" + where + "; the search used up its budget"
                     + " before finding one, so this is not proof there is none" + heldUp(budget.cause()) + "; going to a"
                     + " nearer place in that direction first gets further)";
-        } else if (outcome instanceof Outcome.Unloaded unloaded) {
+        } else if (outcome instanceof Outcome.Unloaded) {
             return "found no path to target (" + where + "; the search reached chunks that"
                     + " are not loaded, so what lies past them is unknown; walk toward it and try again)";
         } else if (outcome instanceof Outcome.OverAlterBudget over) {
@@ -122,14 +122,18 @@ public final class NavText {
             return "had to stop: changing " + Listing.coords(denied.cell()) + " is refused ("
                     + reason(denied.reason()) + ") and no way around it was found; pick another destination, or ask "
                     + "your owner to allow it";
-            case Outcome.Stranded stranded -> "can't set off: I can't stand where I am (" + name(stranded.block())
+        } else if (outcome instanceof Outcome.Stranded stranded) {
+            return "can't set off: I can't stand where I am (" + name(stranded.block())
                     + " at " + Listing.coords(stranded.cell()) + "); free me first (break that block: `minecraft.work.dig("
                     + com.dwinovo.numen.api.sdk.LuaCodecs.literal(stranded.cell()) + ")`) or wait until I land";
         } else if (outcome instanceof Outcome.Blocked blocked) {
             return "gave up: " + blockage(blocked.blockage())
                     + "; try again, and pick another destination if it keeps failing";
-            case Outcome.Grounded grounded -> "stopped gliding " + where + ": " + lack(grounded.lack());
-            case Outcome.Breathless b -> "found no path to target (" + where + "; the way there swims under water"
+        } else if (outcome instanceof Outcome.Grounded grounded) {
+            return "stopped gliding " + where + ": " + lack(grounded.lack());
+        } else {
+            Outcome.Breathless b = (Outcome.Breathless) outcome;
+            return "found no path to target (" + where + "; the way there swims under water"
                     + " from " + Listing.coords(b.from()) + " to " + Listing.coords(b.to()) + " with no air on the way,"
                     + " about " + seconds(b.held()) + " without a breath, longer than I can safely hold mine now (about "
                     + seconds(b.spare()) + "): with water breathing (a potion of water breathing, or a turtle shell on"
@@ -508,7 +512,6 @@ public final class NavText {
             } else if (entry instanceof EditLedger.Toggled toggled) {
                 doorsBefore.putIfAbsent(toggled.pos(), toggled.before());
                 doorsAfter.put(toggled.pos(), toggled.after());
-            
             }
         }
         Map<Block, List<BlockPos>> opened = new LinkedHashMap<>();
@@ -628,8 +631,9 @@ public final class NavText {
                     places.put(place.pos(), place.block());
                 } else if (edit instanceof Edit.Catch caught) {
                     places.put(caught.pos(), net.minecraft.world.level.block.Blocks.WATER);
-                } else {
-                    Edit.Door door = (Edit.Door) edit; }
+                } else if (edit instanceof Edit.Door) {
+
+                }
                 if (edit.permit() instanceof Permit.Ask ask && ask.credential() instanceof ConsentItem item) {
                     asks.put(edit.pos(), item.cause());
                 }

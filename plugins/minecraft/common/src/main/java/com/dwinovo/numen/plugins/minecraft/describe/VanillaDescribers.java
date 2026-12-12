@@ -9,11 +9,14 @@ import com.dwinovo.numen.api.sdk.EntityLabel;
 import com.dwinovo.numen.plugins.minecraft.platform.NumenServices;
 import com.dwinovo.numen.plugins.minecraft.tools.Signs;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.component.DataComponentType;
-import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.Holder;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.NbtUtils;
+import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
+import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EquipmentSlot;
@@ -23,23 +26,22 @@ import net.minecraft.world.entity.animal.horse.AbstractHorse;
 import net.minecraft.world.entity.npc.VillagerData;
 import net.minecraft.world.entity.npc.VillagerDataHolder;
 import net.minecraft.world.entity.projectile.FishingHook;
+import net.minecraft.world.item.DyeColor;
+import net.minecraft.world.item.EnchantedBookItem;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.alchemy.PotionContents;
-import net.minecraft.world.item.component.BundleContents;
-import net.minecraft.world.item.component.ItemContainerContents;
-import net.minecraft.world.item.component.ItemLore;
-import net.minecraft.world.item.component.ResolvableProfile;
-import net.minecraft.world.item.enchantment.ItemEnchantments;
+import net.minecraft.world.item.alchemy.Potion;
+import net.minecraft.world.item.alchemy.PotionUtils;
+import net.minecraft.world.item.alchemy.Potions;
+import net.minecraft.world.item.enchantment.Enchantment;
+import net.minecraft.world.item.enchantment.EnchantmentHelper;
 import net.minecraft.world.level.block.entity.AbstractFurnaceBlockEntity;
-import net.minecraft.world.level.block.entity.BannerPatternLayers;
-import net.minecraft.world.level.block.entity.BeehiveBlockEntity;
+import net.minecraft.world.level.block.entity.BannerPattern;
 import net.minecraft.world.level.block.entity.SignBlockEntity;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import java.util.TreeMap;
 
 /**
@@ -176,7 +178,7 @@ public final class VanillaDescribers {
         if (!(her.level().getBlockEntity(pos) instanceof AbstractFurnaceBlockEntity furnace)) {
             return null;
         }
-        CompoundTag saved = furnace.saveWithoutMetadata(her.level().registryAccess());
+        CompoundTag saved = furnace.saveWithoutMetadata();
         return furnaceFields(saved.getInt("BurnTime"), saved.getInt("CookTime"), saved.getInt("CookTimeTotal"));
     }
 
@@ -282,65 +284,72 @@ public final class VanillaDescribers {
 
     // ---- 物品 ----
 
-    /**
-     * 这一叠上和一件新物品不一样的那个组件的值;没有这个组件、或和新物品的一样(物品自带的默认值:潜影盒带着一个空的容器组件),是 null。
-     * 物品的回答者都从这里读,所以一件白货谁也不说话。
-     */
-    private static <T> T changed(ItemStack stack, DataComponentType<T> type) {
-        Optional<? extends T> value = stack.getComponentsPatch().get(type);
-        return value == null ? null : value.orElse(null);
-    }
+    /** 这一代的物品数据是一棵 NBT:容器里装的、旗帜图案、蜂这些在 {@code BlockEntityTag} 里,附魔、名字说明、头颅的主人在物品自己的那一层。 */
+    private static final String BLOCK_ENTITY = "BlockEntityTag";
 
     /** 起的名字与写在物品上的说明:{@code name} 是起的名字,{@code lore} 是说明的每一行;没有的那一项不写。 */
     static Map<String, Object> display(NumenPlayer her, ItemStack stack) {
         Map<String, Object> out = new LinkedHashMap<>();
-        Component name = changed(stack, DataComponents.CUSTOM_NAME);
-        if (name != null) {
-            out.put("name", name.getString());
+        if (stack.hasCustomHoverName()) {
+            out.put("name", stack.getHoverName().getString());
         }
-        ItemLore lore = changed(stack, DataComponents.LORE);
-        if (lore != null && !lore.lines().isEmpty()) {
-            out.put("lore", lore.lines().stream().map(Component::getString).toList());
+        CompoundTag display = stack.getTagElement("display");
+        if (display != null) {
+            ListTag lore = display.getList("Lore", Tag.TAG_STRING);
+            if (!lore.isEmpty()) {
+                List<String> lines = new ArrayList<>();
+                for (int i = 0; i < lore.size(); i++) {
+                    Component line = Component.Serializer.fromJson(lore.getString(i));
+                    lines.add(line == null ? "" : line.getString());
+                }
+                out.put("lore", lines);
+            }
         }
         return out;
     }
 
     /** 物品上的附魔:附魔的 id 到等级。 */
     static Map<String, Object> enchantments(NumenPlayer her, ItemStack stack) {
-        return levels(changed(stack, DataComponents.ENCHANTMENTS));
+        return levels(stack.getEnchantmentTags());
     }
 
     /** 存在物品里、还没附到哪件东西上的附魔(附魔书):附魔的 id 到等级。 */
     static Map<String, Object> storedEnchantments(NumenPlayer her, ItemStack stack) {
-        return levels(changed(stack, DataComponents.STORED_ENCHANTMENTS));
+        return levels(EnchantedBookItem.getEnchantments(stack));
     }
 
     /** 一组附魔写成"附魔的 id → 等级",按 id 排;没有是 null。 */
-    private static Map<String, Object> levels(ItemEnchantments enchantments) {
-        if (enchantments == null) {
+    private static Map<String, Object> levels(ListTag enchantments) {
+        Map<Enchantment, Integer> entries = EnchantmentHelper.deserializeEnchantments(enchantments);
+        if (entries.isEmpty()) {
             return null;
         }
         Map<String, Object> out = new TreeMap<>();
-        enchantments.entrySet().forEach(entry -> out.put(entry.getKey().getRegisteredName(), entry.getIntValue()));
+        entries.forEach((enchantment, level) -> out.put(String.valueOf(BuiltInRegistries.ENCHANTMENT.getKey(enchantment)), level));
         return out;
     }
 
     /** 物品里装着的东西(潜影盒这类容器物品、收纳袋):物品的 id 到件数,同一种物品的几叠合计,先见先列。 */
     static Map<String, Object> contents(NumenPlayer her, ItemStack stack) {
         Map<String, Integer> totals = new LinkedHashMap<>();
-        ItemContainerContents container = changed(stack, DataComponents.CONTAINER);
+        CompoundTag container = stack.getTagElement(BLOCK_ENTITY);
         if (container != null) {
-            container.nonEmptyItems().forEach(held -> count(totals, held));
+            held(container.getList("Items", Tag.TAG_COMPOUND), totals);
         }
-        BundleContents bundle = changed(stack, DataComponents.BUNDLE_CONTENTS);
-        if (bundle != null) {
-            bundle.items().forEach(held -> count(totals, held));
+        CompoundTag tag = stack.getTag();
+        if (tag != null) {
+            held(tag.getList("Items", Tag.TAG_COMPOUND), totals);
         }
         return new LinkedHashMap<>(totals);
     }
 
-    private static void count(Map<String, Integer> totals, ItemStack held) {
-        totals.merge(BuiltInRegistries.ITEM.getKey(held.getItem()).toString(), held.getCount(), Integer::sum);
+    private static void held(ListTag items, Map<String, Integer> totals) {
+        for (int i = 0; i < items.size(); i++) {
+            ItemStack held = ItemStack.of(items.getCompound(i));
+            if (!held.isEmpty()) {
+                totals.merge(BuiltInRegistries.ITEM.getKey(held.getItem()).toString(), held.getCount(), Integer::sum);
+            }
+        }
     }
 
     /**
@@ -348,30 +357,38 @@ public final class VanillaDescribers {
      * ({@code minecraft:strong_healing}),{@code effects} 是另外加上的效果的 id(没有预设药水、只带效果的也在这里);没有的那一项不写。
      */
     static Map<String, Object> potion(NumenPlayer her, ItemStack stack) {
-        PotionContents contents = changed(stack, DataComponents.POTION_CONTENTS);
-        if (contents == null) {
+        CompoundTag tag = stack.getTag();
+        if (tag == null || !tag.contains("Potion") && !tag.contains("CustomPotionEffects")) {
             return null;
         }
         Map<String, Object> out = new LinkedHashMap<>();
-        contents.potion().ifPresent(potion -> out.put("id", potion.getRegisteredName()));
-        if (!contents.customEffects().isEmpty()) {
-            out.put("effects", contents.customEffects().stream()
-                    .map(effect -> effect.getEffect().getRegisteredName()).toList());
+        Potion potion = PotionUtils.getPotion(stack);
+        if (potion != Potions.EMPTY) {
+            out.put("id", BuiltInRegistries.POTION.getKey(potion).toString());
+        }
+        List<MobEffectInstance> custom = PotionUtils.getCustomEffects(stack);
+        if (!custom.isEmpty()) {
+            out.put("effects", custom.stream()
+                    .map(effect -> String.valueOf(BuiltInRegistries.MOB_EFFECT.getKey(effect.getEffect()))).toList());
         }
         return out;
     }
 
     /** 旗帜上的图案:{@code layers} 从最底下一层起,每层是 {@code pattern}(图案的 id)与 {@code color}(染料的颜色)。 */
     static Map<String, Object> banner(NumenPlayer her, ItemStack stack) {
-        BannerPatternLayers patterns = changed(stack, DataComponents.BANNER_PATTERNS);
-        if (patterns == null || patterns.layers().isEmpty()) {
+        CompoundTag entity = stack.getTagElement(BLOCK_ENTITY);
+        ListTag patterns = entity == null ? new ListTag() : entity.getList("Patterns", Tag.TAG_COMPOUND);
+        if (patterns.isEmpty()) {
             return null;
         }
         List<Object> layers = new ArrayList<>();
-        for (BannerPatternLayers.Layer layer : patterns.layers()) {
+        for (int i = 0; i < patterns.size(); i++) {
+            CompoundTag layer = patterns.getCompound(i);
+            Holder<BannerPattern> pattern = BannerPattern.byHash(layer.getString("Pattern"));
             Map<String, Object> one = new LinkedHashMap<>();
-            one.put("pattern", layer.pattern().getRegisteredName());
-            one.put("color", layer.color().getName());
+            one.put("pattern", pattern == null ? "unknown"
+                    : pattern.unwrapKey().map(key -> key.location().toString()).orElse("unknown"));
+            one.put("color", DyeColor.byId(layer.getInt("Color")).getName());
             layers.add(one);
         }
         return Map.of("layers", layers);
@@ -379,20 +396,30 @@ public final class VanillaDescribers {
 
     /** 头颅是谁的:{@code owner} 是那位玩家的名字,{@code uuid} 是他的 UUID;头颅上没记的那一项不写。 */
     static Map<String, Object> head(NumenPlayer her, ItemStack stack) {
-        ResolvableProfile profile = changed(stack, DataComponents.PROFILE);
-        if (profile == null) {
+        CompoundTag tag = stack.getTag();
+        if (tag == null || !tag.contains("SkullOwner")) {
             return null;
         }
         Map<String, Object> out = new LinkedHashMap<>();
-        profile.name().ifPresent(name -> out.put("owner", name));
-        profile.id().ifPresent(id -> out.put("uuid", id.toString()));
+        if (tag.contains("SkullOwner", Tag.TAG_STRING)) {
+            out.put("owner", tag.getString("SkullOwner"));
+            return out;
+        }
+        CompoundTag profile = tag.getCompound("SkullOwner");
+        if (profile.contains("Name", Tag.TAG_STRING)) {
+            out.put("owner", profile.getString("Name"));
+        }
+        if (profile.contains("Id", Tag.TAG_INT_ARRAY)) {
+            out.put("uuid", NbtUtils.loadUUID(profile.get("Id")).toString());
+        }
         return out;
     }
 
     /** 蜂巢、蜂箱里住着几只蜜蜂:{@code count}。 */
     static Map<String, Object> bees(NumenPlayer her, ItemStack stack) {
-        List<BeehiveBlockEntity.Occupant> bees = changed(stack, DataComponents.BEES);
-        return bees == null || bees.isEmpty() ? null : Map.of("count", bees.size());
+        CompoundTag entity = stack.getTagElement(BLOCK_ENTITY);
+        ListTag bees = entity == null ? new ListTag() : entity.getList("Bees", Tag.TAG_COMPOUND);
+        return bees.isEmpty() ? null : Map.of("count", bees.size());
     }
 
     /** 用掉的耐久:{@code used} 是已经用掉的,{@code max} 是全新时的;没用过的不说。 */

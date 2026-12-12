@@ -119,7 +119,7 @@ public final class Navigation {
         PathLog.info("{} {} {} walked {} steps dug {} placed {} doors {} body actions {} replans {} took {} ticks wall {} tps {}{} {}", who, event,
                 status.running() ? driver : describe(status.outcome()), ledger.steps(), dug, placed, toggled,
                 driver.actions().size(), PathLog.replans(driver.journal()), ticks(),
-                PathLog.seconds(System.nanoTime() - startNanos), PathLog.num(SharedConstants.TICKS_PER_SECOND),
+                PathLog.seconds(System.nanoTime() - startNanos), PathLog.num(entity.level().tickRateManager().tickrate()),
                 extra, PathLog.body(entity));
         trace();
     }

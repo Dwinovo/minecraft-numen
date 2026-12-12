@@ -13,7 +13,7 @@ import net.minecraft.world.level.block.FarmBlock;
 import net.minecraft.world.level.block.TripWireBlock;
 import net.minecraft.world.level.block.TurtleEggBlock;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.pathfinder.NodeEvaluator;
+import net.minecraft.world.level.pathfinder.WalkNodeEvaluator;
 
 /**
  * 原版里"身体碰到这种方块会怎样"的回答者:原版那一张名单,和模组的回答者从同一扇门登记
@@ -30,7 +30,7 @@ public final class VanillaTouch implements BlockTouch {
         EnumSet<Touch> said = EnumSet.noneOf(Touch.class);
         // 着火的方块沿用原版寻路的同一个判据(火、营火、岩浆、岩浆块、岩浆炼药锅)。朝上的滴水石锥不在其列:原版它没有碰了就伤身的机制,
         // 站上去、走过去都不疼,只在落上去时加重摔伤({@code PointedDripstoneBlock.fallOn}),那归摔伤算({@code BodySnapshot.fallDamage})
-        if (NodeEvaluator.isBurningBlock(state) || block == Blocks.CACTUS || block == Blocks.SWEET_BERRY_BUSH
+        if (WalkNodeEvaluator.isBurningBlock(state) || block == Blocks.CACTUS || block == Blocks.SWEET_BERRY_BUSH
                 || block == Blocks.WITHER_ROSE || block == Blocks.POWDER_SNOW || block == Blocks.COBWEB
                 || block == Blocks.END_PORTAL || block == Blocks.END_GATEWAY) {
             said.add(Touch.HURTS);

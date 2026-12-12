@@ -232,7 +232,7 @@ public final class TradeApi {
             ItemStack there = slot.getItem();
             if (there.isEmpty()) {
                 room += slot.getMaxStackSize(stack);
-            } else if (ItemStack.isSameItemSameComponents(there, stack)) {
+            } else if (ItemStack.isSameItemSameTags(there, stack)) {
                 room += slot.getMaxStackSize(there) - there.getCount();
             }
         }
@@ -251,7 +251,7 @@ public final class TradeApi {
                     continue;
                 }
                 ItemStack there = slot.getItem();
-                boolean fits = merging ? ItemStack.isSameItemSameComponents(there, held)
+                boolean fits = merging ? ItemStack.isSameItemSameTags(there, held)
                         && there.getCount() < slot.getMaxStackSize(there) : there.isEmpty();
                 if (fits) {
                     menu.clicked(slot.index, 0, ClickType.PICKUP, her);

@@ -69,6 +69,11 @@ public final class BodyCompat {
         return Mth.clamp(0.3F + EnchantmentHelper.getSneakingSpeedBonus(body), 0.0F, 1.0F);
     }
 
+    /** 水下移动效率,0 到 1:深海探索者的等级(最高 3)占 3 的几分,后来的属性 {@code water_movement_efficiency} 的值(原版 {@code LivingEntity.travel})。 */
+    public static double waterMovementEfficiency(ServerPlayer body) {
+        return Math.min(EnchantmentHelper.getDepthStrider(body), 3) / 3.0;
+    }
+
     /** 每刻的重力加速度:0.08,缓降效果下落时 0.01,无重力为 0(原版 {@code LivingEntity.travel})。 */
     public static double gravity(ServerPlayer body) {
         if (body.isNoGravity()) {

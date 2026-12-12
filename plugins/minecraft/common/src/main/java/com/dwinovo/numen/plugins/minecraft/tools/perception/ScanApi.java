@@ -8,7 +8,9 @@ import com.dwinovo.numen.api.describe.Descriptions;
 import com.dwinovo.numen.api.sdk.NearbyEntities;
 import com.dwinovo.numen.plugins.minecraft.tools.ScanOps;
 import com.dwinovo.numen.plugins.minecraft.tools.ToolParse;
+import com.dwinovo.numen.api.entity.BodyCompat;
 import com.dwinovo.numen.api.entity.NumenPlayer;
+import net.minecraft.util.Mth;
 import com.dwinovo.numen.api.permission.Owners;
 import com.dwinovo.numen.api.sdk.BlockAt;
 import com.dwinovo.numen.api.sdk.Call;
@@ -394,7 +396,7 @@ public final class ScanApi {
         double distance = Math.sqrt(self.distanceToSqr(Vec3.atCenterOf(pos)));
         return new BlockInfo(BlockAt.of(pos, state), properties, state.isAir(), state.isSolid(),
                 !state.getFluidState().isEmpty(), hardness, hardness < 0, needsTool, handIsRightTool,
-                Math.round(distance * 10.0) / 10.0, self.canInteractWithBlock(pos, 0.0),
+                Math.round(distance * 10.0) / 10.0, BodyCompat.canReachBlock(self, pos, 0.0),
                 Descriptions.of(Questions.BLOCK, self, pos));
     }
 

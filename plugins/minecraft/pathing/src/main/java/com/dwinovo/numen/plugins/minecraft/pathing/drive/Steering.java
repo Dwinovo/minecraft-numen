@@ -1,6 +1,6 @@
 package com.dwinovo.numen.plugins.minecraft.pathing.drive;
 
-import com.dwinovo.numen.api.entity.BodyEnchantments;
+import com.dwinovo.numen.api.entity.BodyCompat;
 import com.dwinovo.numen.api.entity.Controls;
 import com.dwinovo.numen.api.entity.Controls.Key;
 import com.dwinovo.numen.plugins.minecraft.pathing.world.Kinematics;
@@ -126,7 +126,7 @@ final class Steering {
     private static double acceleration(ServerPlayer body) {
         if (body.isInWater()) {
             // 原版:脚不沾地时水下移动效率减半
-            double efficiency = BodyEnchantments.waterMovementEfficiency(body) * (body.onGround() ? 1 : 0.5);
+            double efficiency = BodyCompat.waterMovementEfficiency(body) * (body.onGround() ? 1 : 0.5);
             return Kinematics.waterAcceleration(body.getSpeed(), efficiency);
         }
         return body.onGround() ? groundAcceleration(body) : Kinematics.airAcceleration(body.isSprinting());

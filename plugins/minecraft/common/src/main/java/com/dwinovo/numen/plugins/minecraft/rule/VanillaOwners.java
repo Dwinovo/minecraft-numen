@@ -43,8 +43,8 @@ public final class VanillaOwners {
             return null;
         }
         UUID recorded = tamed.getOwnerUUID();
-        boolean heldByMob = entity.level() instanceof ServerLevel level
-                && level.getEntity(recorded) instanceof Entity holder && !(holder instanceof Player);
+        Entity holder = entity.level() instanceof ServerLevel level ? level.getEntity(recorded) : null;
+        boolean heldByMob = holder != null && !(holder instanceof Player);
         return heldByMob ? null : recorded;
     }
 }

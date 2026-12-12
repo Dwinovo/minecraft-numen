@@ -1,7 +1,6 @@
 package com.dwinovo.numen.plugins.minecraft.tools.inventory;
 
 import com.dwinovo.numen.api.knowledge.ItemFacts;
-import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.food.FoodProperties;
 import net.minecraft.world.item.BlockItem;

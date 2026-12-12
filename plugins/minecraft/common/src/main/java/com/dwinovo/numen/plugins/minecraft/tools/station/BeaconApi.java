@@ -16,7 +16,6 @@ import com.dwinovo.numen.script.ErrorKind;
 import com.dwinovo.numen.plugins.minecraft.task.station.StationTaskRecord.Deed;
 import com.dwinovo.numen.plugins.minecraft.task.station.StationTaskRecord.Move;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Holder;
 import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.inventory.BeaconMenu;
 
@@ -67,9 +66,9 @@ public final class BeaconApi {
             + "saying how many levels it has and which effects those allow.")
     @SeeAlso("minecraft.scan.block")
     public static Pending<BeaconPowers> set(ServerCall call, Set args) {
-        Holder<MobEffect> primary = named(args.primary(), BeaconEffects.primaries(BeaconEffects.SECONDARY_LEVELS),
+        MobEffect primary = named(args.primary(), BeaconEffects.primaries(BeaconEffects.SECONDARY_LEVELS),
                 "primary");
-        Holder<MobEffect> secondary = args.secondary().isEmpty() ? null
+        MobEffect secondary = args.secondary().isEmpty() ? null
                 : named(args.secondary().get(), secondaries(BeaconEffects.SECONDARY_LEVELS, primary), "secondary");
         AtomicReference<BeaconPowers> set = new AtomicReference<>();
         return Stations.at(call, args.beacon(), BeaconMenu.class, KIND, List.of(
@@ -77,7 +76,7 @@ public final class BeaconApi {
                     allowed((BeaconMenu) menu, primary, secondary);
                     return null;
                 }),
-                Move.put(args.pay().in(call.her().getInventory(), call.her().registryAccess()), 1, PAYMENT, "payment"),
+                Move.put(args.pay().in(call.her().getInventory(), call.her().level().registryAccess()), 1, PAYMENT, "payment"),
                 new Deed((menu, her) -> {
                     BeaconMenu beacon = (BeaconMenu) menu;
                     her.packets().setBeacon(Optional.of(primary), Optional.ofNullable(secondary));
@@ -94,7 +93,7 @@ public final class BeaconApi {
     }
 
     /** 这座信标的层数许不许这两个效果;不许就说它有几层、这几层许哪些。 */
-    private static void allowed(BeaconMenu menu, Holder<MobEffect> primary, Holder<MobEffect> secondary) {
+    private static void allowed(BeaconMenu menu, MobEffect primary, MobEffect secondary) {
         int levels = menu.getLevels();
         if (levels <= 0) {
             throw new ApiError(ErrorKind.FAILED, "this beacon has no pyramid under it (0 levels), so it gives no effect",
@@ -113,9 +112,9 @@ public final class BeaconApi {
     }
 
     /** 名字得是这些效果里的一个({@code minecraft:} 可写可不写);不是当场说有哪些。 */
-    private static Holder<MobEffect> named(String name, List<Holder<MobEffect>> among, String which) {
+    private static MobEffect named(String name, List<MobEffect> among, String which) {
         String wanted = name.startsWith("minecraft:") ? name.substring("minecraft:".length()) : name;
-        for (Holder<MobEffect> each : among) {
+        for (MobEffect each : among) {
             if (BeaconEffects.name(each).equals(wanted)) {
                 return each;
             }
@@ -125,8 +124,8 @@ public final class BeaconApi {
     }
 
     /** 这个层数下能选的副效果:表里最后一组,加上和主效果一样的那一个;层数不够是空表。 */
-    private static List<Holder<MobEffect>> secondaries(int levels, Holder<MobEffect> primary) {
-        List<Holder<MobEffect>> out = new ArrayList<>(BeaconEffects.secondaries(levels));
+    private static List<MobEffect> secondaries(int levels, MobEffect primary) {
+        List<MobEffect> out = new ArrayList<>(BeaconEffects.secondaries(levels));
         if (levels >= BeaconEffects.SECONDARY_LEVELS) {
             out.add(primary);
         }

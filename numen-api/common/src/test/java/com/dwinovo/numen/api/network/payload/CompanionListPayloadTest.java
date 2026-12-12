@@ -2,8 +2,7 @@ package com.dwinovo.numen.api.network.payload;
 
 import com.dwinovo.numen.api.entity.Attendance;
 import io.netty.buffer.Unpooled;
-import net.minecraft.core.RegistryAccess;
-import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.FriendlyByteBuf;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
@@ -24,9 +23,9 @@ class CompanionListPayloadTest {
                 new CompanionListPayload.Entry(HER, "小焰", true, Attendance.Outside.byServer("挂机"), "skin:steve"),
                 new CompanionListPayload.Entry(UUID.randomUUID(), "阿岩", false, Attendance.Outside.NONE, "")));
 
-        RegistryFriendlyByteBuf wire = new RegistryFriendlyByteBuf(Unpooled.buffer(), RegistryAccess.EMPTY);
-        CompanionListPayload.STREAM_CODEC.encode(wire, sent);
-        CompanionListPayload read = CompanionListPayload.STREAM_CODEC.decode(wire);
+        FriendlyByteBuf wire = new FriendlyByteBuf(Unpooled.buffer());
+        sent.write(wire);
+        CompanionListPayload read = CompanionListPayload.read(wire);
 
         assertEquals(sent, read);
         assertEquals(0, wire.readableBytes(), "读完不该剩字节");
