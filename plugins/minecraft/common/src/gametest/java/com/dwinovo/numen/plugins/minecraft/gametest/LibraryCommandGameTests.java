@@ -18,7 +18,7 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.mojang.authlib.GameProfile;
 import com.mojang.authlib.minecraft.InsecurePublicKeyException;
-import com.mojang.authlib.minecraft.MinecraftProfileTextures;
+import com.mojang.authlib.minecraft.MinecraftProfileTexture;
 import com.mojang.authlib.minecraft.MinecraftSessionService;
 import com.mojang.authlib.properties.Property;
 import com.mojang.authlib.yggdrasil.ProfileResult;
@@ -36,6 +36,7 @@ import java.security.KeyPairGenerator;
 import java.security.PublicKey;
 import java.security.Signature;
 import java.util.Base64;
+import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
@@ -89,7 +90,7 @@ public class LibraryCommandGameTests {
             @Override
             public String getSecurePropertyValue(Property property) {
                 if (!property.hasSignature()) {
-                    throw new InsecurePublicKeyException.MissingException("Property is not signed");
+                    throw new InsecurePublicKeyException.MissingException();
                 }
                 for (PublicKey key : keys) {
                     if (property.isSignatureValid(key)) {
@@ -110,12 +111,7 @@ public class LibraryCommandGameTests {
             }
 
             @Override
-            public Property getPackedTextures(GameProfile profile) {
-                throw new UnsupportedOperationException();
-            }
-
-            @Override
-            public MinecraftProfileTextures unpackTextures(Property packedTextures) {
+            public Map<MinecraftProfileTexture.Type, MinecraftProfileTexture> getTextures(GameProfile profile, boolean requireSecure) {
                 throw new UnsupportedOperationException();
             }
 
