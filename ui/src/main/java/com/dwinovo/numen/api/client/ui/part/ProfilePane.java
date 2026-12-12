@@ -149,6 +149,16 @@ public final class ProfilePane {
     private boolean modelsOpen;
     private float scroll;
     private int content;
+    /** 要滚到眼前的那一节(在 {@link Model#sections} 里的下标);没有是 -1。排过一帧、知道它在哪之后才动身。 */
+    private int reveal = -1;
+    /** 滚向那一节的一程:走着的时候滚动位置跟着它,滚轮一转就交还给滚轮。 */
+    private final Tween glide = new Tween(0f);
+    private boolean gliding;
+
+    /** 把第 {@code section} 节滚到面板顶上,走 480 毫秒。 */
+    public void reveal(int section) {
+        reveal = section;
+    }
     /** "模型"那行的值换了:换字过渡(原型的 swapText)。按面板是谁的各记一份。 */
     private final java.util.Map<String, TextSwap> modelLineSwap = new java.util.HashMap<>();
 
@@ -167,7 +177,16 @@ public final class ProfilePane {
         s.roundRect(left, py, hp, ph, 0f, pal.hair(), 0, 0f);
         f.pushClip(left, py, shown, ph);
         f.hit(left, py, shown, ph, () -> { });   // 空白处也吞掉点击,不落到后面
-        f.wheel(left, py, shown, ph, turns -> scroll = Math.max(0f, Math.min(Math.max(0, content - ph), scroll - (float) turns * 20f)));
+        if (gliding) {
+            scroll = glide.at(f.now());
+            gliding = glide.running(f.now());
+        }
+        // 内容矮了(收起了几行、换了一位)之后,滚动位置跟着退回来
+        scroll = Math.min(scroll, Math.max(0, content - ph));
+        f.wheel(left, py, shown, ph, turns -> {
+            gliding = false;
+            scroll = Math.max(0f, Math.min(Math.max(0, content - ph), scroll - (float) turns * 20f));
+        });
         int x = left + 7, w = WIDTH - 14;
         int y = py + 6 - Math.round(scroll);
 
@@ -195,12 +214,20 @@ public final class ProfilePane {
             f.icon("edit", ex + 4, ey + 4, ICON, NumenStyle.mixColor(pal.text2(), pal.text(), eH), 0f);
             f.hit(ex, ey, 18, 18, on::edit, m.editTip());
         }
+        int revealTop = -1;
         for (int i = 0; i < m.sections().size(); i++) {
             Section section = m.sections().get(i);
+            if (i == reveal) revealTop = y + Math.round(scroll) - py - 6;
             y = section instanceof Details d ? rows(f, m.key(), d, x, y, w, on)
                     : group(f, m.key() + ":" + i, (Group) section, x, y, w, on);
         }
         content = (y + Math.round(scroll)) - py;
+        if (revealTop >= 0) {
+            glide.snap(scroll);
+            glide.to(Math.min(revealTop, Math.max(0, content - ph)), f.ms(Ease.T3), f.now());
+            gliding = true;
+        }
+        reveal = -1;
         f.popClip();
     }
 
