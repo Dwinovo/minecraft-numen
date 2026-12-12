@@ -72,6 +72,7 @@ configurations.named('gameTestRunRuntimeOnly') {
 
 dependencies {
     // 运行里引擎是开发期打的 jar,不读 jarJar:它的内嵌库在这里进运行类路径
+    minecraftLibrary "io.github.llamalad7:mixinextras-forge:${mixinextras_version}"
     minecraftLibrary "org.commonmark:commonmark:${commonmark_version}"
     minecraftLibrary "org.commonmark:commonmark-ext-gfm-strikethrough:${commonmark_version}"
     minecraftLibrary "org.xerial:sqlite-jdbc:${sqlite_jdbc_version}"
