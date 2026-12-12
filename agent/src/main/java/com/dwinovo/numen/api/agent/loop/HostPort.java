@@ -26,6 +26,12 @@ public interface HostPort {
         return true;
     }
 
+    /**
+     * 给她的输入交去存进队列(队列在服务端):存下之后它们和服务端自己发来的事一样到宿主手里,宿主再交给 {@link AgentLoop#arrived}。
+     * 存不进去的话怎么办是宿主的事(记日志);这里不等。
+     */
+    void send(java.util.List<com.dwinovo.numen.api.agent.inbox.EventQueue.Entry> entries);
+
     /** 注入输入时垫在最前面、随这条 user 消息一起进历史的现场块;没有返回空串。 */
     String injectionPreamble();
 

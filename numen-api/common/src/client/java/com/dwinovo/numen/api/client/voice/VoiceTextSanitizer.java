@@ -38,8 +38,6 @@ public final class VoiceTextSanitizer {
     private static final Pattern MD_MARKS = Pattern.compile("(\\*\\*|__|~~|[*_`#])");
     /** 行首引用符。 */
     private static final Pattern QUOTE_MARK = Pattern.compile("(?m)^\\s*>+\\s?");
-    /** 方括号记号标签:清掉 [thinking] 这类模型自造记号,别让 TTS 念出来。 */
-    private static final Pattern BRACKET_TAG = Pattern.compile("\\[[A-Za-z]{2,12}\\]");
     private static final Pattern WHITESPACE = Pattern.compile("\\s+");
 
     /**
@@ -54,7 +52,6 @@ public final class VoiceTextSanitizer {
         s = s.replace("**", "");             // 先剥粗体记号,免得被星号动作规则整段吃掉
         s = STAR_ACTION.matcher(s).replaceAll(" ");
         s = QUOTE_MARK.matcher(s).replaceAll("");
-        s = BRACKET_TAG.matcher(s).replaceAll(" ");
         s = MD_MARKS.matcher(s).replaceAll("");
         s = WHITESPACE.matcher(s).replaceAll(" ").strip();
         return hasSpeakable(s) ? s : "";

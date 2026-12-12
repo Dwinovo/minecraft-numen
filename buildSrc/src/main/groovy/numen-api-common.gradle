@@ -13,11 +13,6 @@ java {
     withJavadocJar()
 }
 
-// 开发运行(游戏、数据生成、GameTest)也用这一代的 Java:Loom 的运行任务不跟着工具链走,不设就落到构建所在的 JDK 上
-tasks.withType(JavaExec).configureEach {
-    javaLauncher = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(java_version) }
-}
-
 // Javadoc comments here are written for source readers; strict doclint
 // (HTML-escaping every & and <, mandatory @param) fights that without
 // adding value to a mod jar. Standard practice: turn it off.
@@ -69,8 +64,7 @@ sourcesJar {
 
 jar {
     with licenseTexts
-    // mcp 模块的第三方库随这个 jar 发出:清单、各许可全文与它们的 NOTICE(嵌套 jar 自带 META-INF;
-    // Paper 平铺时不收各库的同名协议文件,以这里为准)
+    // mcp 模块的第三方库随这个 jar 发出:清单、各许可全文与它们的 NOTICE
     from(rootProject.file('licenses/THIRD-PARTY.txt')) { into 'META-INF/third-party' }
     from(rootProject.file('licenses/third-party')) { into 'META-INF/third-party' }
 
@@ -100,9 +94,8 @@ processResources {
             'mod_id'                       : mod_id,
             'license'                      : license,
             'description'                  : project.description,
-            'forge_version'                : forge_version,
-            'forge_version_range'          : forge_version_range,
-            'forge_loader_version_range'   : forge_loader_version_range,
+            'neoforge_version'             : neoforge_version,
+            'neoforge_loader_version_range': neoforge_loader_version_range,
             'credits'                      : credits,
             'java_version'                 : java_version
     ]
@@ -111,7 +104,7 @@ processResources {
         key, value -> [(key): value instanceof String ? value.replace("\n", "\\\\n") : value]
     }
 
-    filesMatching(['META-INF/mods.toml']) {
+    filesMatching(['META-INF/mods.toml', 'META-INF/neoforge.mods.toml']) {
         expand expandProps
     }
 
@@ -154,38 +147,44 @@ tasks.register('apiJar', Jar) {
     include 'com/dwinovo/numen/api/NumenApi*.class'
     include 'com/dwinovo/numen/api/NumenGateway*.class'
     include 'com/dwinovo/numen/api/NumenPlugin*.class'  // NumenPlugin 与 NumenPlugins
+    include 'com/dwinovo/numen/api/Question*.class'     // Question 与 Questions:扩展点是一个问题常量,回答者经 NumenApi.answer 登记
+    include 'com/dwinovo/numen/api/block/**'            // 碰了会怎样的回答者(BlockTouch)与问一圈的那一处——寻路模块与插件里登记、问同一处
+    include 'com/dwinovo/numen/api/describe/**'         // "这是什么"的回答者(方块、实体、物品同一个样子)、问一圈的那一处与回答写成一行短话的那一处——插件自己写的"看"问同一处
     include 'com/dwinovo/numen/api/gear/**'
     include 'com/dwinovo/numen/api/plugin/PluginRoster*.class'  // NumenPlugins.admit 的参数类型 Source;联动型插件(含 Numen 的闸门)用它报到
-    include 'com/dwinovo/numen/api/PluginTags*.class'  // Paper 端:插件在引导阶段把自带的标签文件装进服务端(只有 Paper 的成品里有它)
     include 'com/dwinovo/numen/api/NumenPaths*.class'  // config/numen/ 的唯一答案(NumenApi.configDir 背后那个)
     include 'com/dwinovo/numen/api/agent/tool/api/**'  // per-call tool context
-    include 'com/dwinovo/numen/api/agent/tool/**'      // tool contract + registration + Schema/ToolArgs
+    include 'com/dwinovo/numen/api/agent/tool/**'      // tool contract + registration + Schema
     include 'com/dwinovo/numen/api/combat/**'          // 远程武器的提供者:攻击任务问它们怎么射,插件经 NumenApi.rangedWeapon 登记
     include 'com/dwinovo/numen/api/agent/scope/**'     // Handle:登记交回的句柄(TaskFactory 等公开登记点的返回类型)
     include 'com/dwinovo/numen/api/area/**'            // 一块地方(格、团、区域)——API 函数的值类型,Lua 值转换也认它
     include 'com/dwinovo/numen/api/task/**'            // task contract + the registration points a pack drives
-    include 'com/dwinovo/numen/api/knowledge/**'       // 配方与物品知识的来源(NumenApi.knowledgeSource)交回的页与配方的值类型
+    include 'com/dwinovo/numen/api/mc/**'              // 以她的身份跑指令的两样现成件:回话去处(Echo)与补全引擎(Completions);插件里跑指令的函数与别的插件(OnHer)共用
+    include 'com/dwinovo/numen/api/knowledge/**'       // 配方与物品说明的值类型:插件里查配方、用途、物品说明的函数交回的页
     include 'com/dwinovo/numen/api/sdk/**'             // API 函数的写法:@Fn、值转换、调用的原语——插件经 NumenApi.api 登记
     include 'com/dwinovo/numen/api/permission/**'      // 唯一判定"身体可不可以动世界"的地方 —— 插件自己的任务同样得过它
     include 'com/dwinovo/numen/api/entity/NumenPlayer*.class'   // the body a tool acts on
     include 'com/dwinovo/numen/api/entity/InputDriver*.class'   // ...its own facing, looking and boat steering
-    include 'com/dwinovo/numen/api/entity/BodyDelta*.class'     // what an action changed on the body: carried items, health, riding, broken gear
-    include 'com/dwinovo/numen/api/entity/Belongings*.class'    // ...and the carried-items/experience snapshot it is made of
+    include 'com/dwinovo/numen/api/entity/BodyTrace*.class'      // 身体的旁路轨迹:寻路把"为什么放弃"写进她身体的那一本
+    include 'com/dwinovo/numen/api/entity/BodyDelta*.class'     // the gear that broke during a task
+    include 'com/dwinovo/numen/api/entity/Belongings*.class'    // the carried-items/experience snapshot: what she gained and lost in between
     include 'com/dwinovo/numen/api/entity/Controls*.class'      // 她缺的那半个客户端:键盘、
     include 'com/dwinovo/numen/api/entity/Look*.class'          // 视角、
     include 'com/dwinovo/numen/api/entity/Neck*.class'          // ...转头的颈部模型(控制器往前推演时复制它)、
-    include 'com/dwinovo/numen/api/entity/Mouse*.class'         // 鼠标(准星、左键挖、右键用,动手之前过权限层)、
+    include 'com/dwinovo/numen/api/entity/Mouse*.class'         // 鼠标(指名哪一格、哪只实体,左键挖、右键用,动手之前过权限层)、
+    include 'com/dwinovo/numen/api/entity/BlockWriter*.class'   // 直接往一格里写方块状态的手(建造用),和鼠标并列,写之前过权限层、
+    include 'com/dwinovo/numen/api/entity/ClickActions*.class'  // "这一下右键会对世界做什么"的回答者(Questions.CLICK):模组的放置类物品登记在这里,鼠标按之前照它问权限层、
     include 'com/dwinovo/numen/api/entity/Physics*.class'       // 每刻的物理步进、
     include 'com/dwinovo/numen/api/entity/Hotbar*.class'        // 换手(数字键/中键/F 键),
     include 'com/dwinovo/numen/api/entity/ClientPackets*.class' // 客户端会发的那些包(界面里的钮、写字、交易、起床),
     include 'com/dwinovo/numen/api/entity/BodyAction*.class'    // 以及换手留下的记录——自己写寻路的插件按它们让她走
+    include 'com/dwinovo/numen/api/entity/Harvest*.class'       // 她的手挖出来的东西当场进背包:干活的人在这里开一本账
     include 'com/dwinovo/numen/api/entity/Stacks*.class'        // 背包里"哪一叠":把物品 id 落到具体一叠的唯一一处(换手、放、丢、穿都问它),
     include 'com/dwinovo/numen/api/entity/StackLabel*.class'    // 以及模型眼里区分同名几叠的那一句描述——清单、回执同一个写法
-    include 'com/dwinovo/numen/api/entity/DigTime*.class'       // 原版的挖掘时间与缓手,
+    include 'com/dwinovo/numen/api/entity/DigTime*.class'       // 原版的挖掘时间,
     include 'com/dwinovo/numen/api/entity/Reach*.class'         // 够得着、
-    include 'com/dwinovo/numen/api/entity/BodyCompat*.class'    // 这一代原版没有属性的那几项身体事实(交互距离、重力、潜行、起跳)
     include 'com/dwinovo/numen/api/entity/Sight*.class'         // 看得见、
-    include 'com/dwinovo/numen/api/entity/Faces*.class'         // 点得中哪一面、
+    include 'com/dwinovo/numen/api/entity/Faces*.class'         // 点一格的哪一面、
     include 'com/dwinovo/numen/api/entity/Replaceable*.class'   // 放下去落在哪一格——身体与寻路规划共用的那一组原版事实
     include 'com/dwinovo/numen/api/entity/package-info.class'
     include 'com/dwinovo/numen/api/agent/skill/SkillRegistry*.class' // ship-skills-with-your-jar entry
@@ -193,7 +192,6 @@ tasks.register('apiJar', Jar) {
     include 'com/dwinovo/numen/api/platform/Services*.class'          // cross-loader SPI locator
     include 'com/dwinovo/numen/api/platform/ServerLifecycle*.class'   // 世界作用域的状态在关服时作废:持有者自己在静态块里报到
     include 'com/dwinovo/numen/api/platform/services/**'              // (block caps for storage inspection)
-    include 'com/dwinovo/numen/api/network/NumenPayload*.class'          // 这一代的载荷接口(原版还没有 CustomPacketPayload):插件自己的包实现它,经平台的网络服务收发
     // Loom 只给"认得出是 mod"的 jar 做重映射,判据就是 fabric.mod.json。瘦 jar 不带
     // 它,消费者的 modCompileOnly 会原样透传:jar 里是 intermediary、消费者环境里是
     // yarn,撞在 class_3222 找不到上。无条件写——其余加载器的成品 jar 里没有这个

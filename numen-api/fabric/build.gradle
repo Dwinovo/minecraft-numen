@@ -1,26 +1,31 @@
 plugins {
     id 'numen-api-loader'
-    id 'fabric-loom'
+    id 'net.fabricmc.fabric-loom-remap'
 }
 
 dependencies {
     minecraft "com.mojang:minecraft:${minecraft_version}"
-    // Obfuscated MC (1.20.4) → loom remaps to Mojang names to match the common source set.
+    // Obfuscated MC (1.21.1) → loom remaps to Mojang names to match the common source set.
     mappings loom.officialMojangMappings()
     modImplementation "net.fabricmc:fabric-loader:${fabric_loader_version}"
     modImplementation "net.fabricmc.fabric-api:fabric-api:${fabric_version}"
     // 聊天气泡的 Markdown 解析库(ui 模块用它)是内嵌的库,不是平铺进来的类:include 随发行 jar 带上,玩家不用另装。
     include "org.commonmark:commonmark:${commonmark_version}"
     include "org.commonmark:commonmark-ext-gfm-strikethrough:${commonmark_version}"
+    // 世界数据库的 SQLite 驱动(db/sqlite 模块用它)同样是内嵌的官方 jar,原生库在它里面;别的模组也嵌了就由加载器挑一份。
+    include "org.xerial:sqlite-jdbc:${sqlite_jdbc_version}"
+    // 内置的 Minecraft 插件:作为内嵌模组(Jar-in-Jar)带进发行 jar,玩家装一个 Numen 就有原版的内容。引擎不认识它的任何类型,
+    // 这里只是把它的 jar 装进去,和装一个别的内嵌库没有两样。
+    include project(':plugins:minecraft:fabric')
 }
 
 // 要读 Numen API 的测试夹具源码集,它得先配置好
 evaluationDependsOn(':numen-api:common')
 
 /*
- * GameTest 在加载器这一层的支持(src/gametest,开发期的小模组 numen_api_gametest,不进发行 jar):用它的 fabric.mod.json 把套件入口
+ * GameTest 在加载器这一层的支持(src/gametest,开发期的小模组 numen_gametest,不进发行 jar):用它的 fabric.mod.json 把套件入口
  * GameTestSuites 登记成 `fabric-gametest` 入口,和给模拟主人连接用的 MockConnection 实现。用 Numen API 的都用得上(Numen、
- * 第三方插件),所以归 Numen API;各运行配置把它的输出放进开发运行的类路径(见 numen/fabric/build.gradle)。
+ * 第三方插件),所以归 Numen API;各运行配置把它的输出放进开发运行的类路径(见各插件的构建脚本)。
  */
 sourceSets {
     gametest {
@@ -29,15 +34,10 @@ sourceSets {
     }
 }
 dependencies {
-    gametestCompileOnly project(':numen-api:common').sourceSets.testFixtures.output
+    gametestCompileOnly rootProject.project(':numen-api:common').sourceSets.testFixtures.output
 }
 
 loom {
-    mixin {
-        // mixins.json 声明的 refmap 名是 ${mod_id}.refmap.json,loom 默认按归档名生成
-        // ${mod_id}-fabric-1.20.4-refmap.json,运行期按声明的名字读不到,这里显式对齐。
-        defaultRefmapName = "${mod_id}.refmap.json"
-    }
     def aw = project(':numen-api:common').file("src/main/resources/${mod_id}.accesswidener")
     if (aw.exists()) {
         accessWidenerPath.set(aw)
@@ -67,13 +67,10 @@ loom {
     }
 }
 
-sourceSets.main.resources { srcDir 'src/generated/resources' }
-
 // Implement mcgradleconventions loader attribute
 def loaderAttribute = Attribute.of('io.github.mcgradleconventions.loader', String)
 ['apiElements', 'runtimeElements', 'sourcesElements', 'javadocElements', 'includeInternal', 'modCompileClasspath'].each { variant ->
-    // loom 1.6 没有的配置名(如 includeInternal)直接跳过——matching 不触发未知名报错
-    configurations.matching { it.name == variant }.configureEach {
+    configurations.named("$variant") {
         attributes {
             attribute(loaderAttribute, 'fabric')
         }

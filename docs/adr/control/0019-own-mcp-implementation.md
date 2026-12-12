@@ -1,6 +1,6 @@
 # 0019 MCP 自己实现、自己维护:主版本 2025-11-25,只实现用到的协议面
 
-- 状态:已接受,已落地
+- 状态:已接受,已落地;客户端的 stdio 被 [0037](0037-mcp-client-http-only.md) 去掉
 - 日期:2026-11-09
 - 取代:[0013](0013-mcp-on-upstream-libraries.md)
 - 另见:`docs/input-pipeline.md` §五,`mcp/build.gradle` 头注,`licenses/THIRD-PARTY.txt`;先例 llm [0001](../llm/0001-zero-dependency-stack.md)(模型接入零依赖自写)
@@ -60,7 +60,7 @@ MCP 规范本身不大,我们用到的面更小,而且已有自写 `ai` 传输�
    游戏主线程报进度、问人只入队不碰套接字。HTTP 分派线程从守护线程上起(随之是守护线程)。停服先结束所有会话(流收场),再关监听,最后打断
    还在等宿主的处理线程并等它们散完。客户端请求各在一条线程上送出与读答复,GET 流一条线程读,对方的请求各在一条线程上答。GameTest 每刻的等待点
    照旧是确定性的计数:在场记录里收尾中的会话(`McpPresence.closing`)、在等游戏的请求(`GameWaits`)、问出去未答的问题(`asking`),外加用例客户端
-   自己在等答复的请求数(`McpClient.pending`)。线程种类只在 `McpThreads` 一处决定(这一代是 Java 17,没有虚拟线程,用守护的平台线程,执行器是缓存线程池;长时间占着线程的工具调用由 `McpLimits` 限着并发),别处只说起一条带名字的线程
+   自己在等答复的请求数(`McpClient.pending`)。线程种类只在 `McpThreads` 一处决定(用虚拟线程,都是守护的),别处只说起一条带名字的线程
    或每个任务一条线程。
 6. **打包**:第三方只剩客户端 OAuth 用的 Nimbus 一族(1.21.4–1.21.10 的游戏经微软登录库 msal4j 自带旧版,别的版本上整合包里的模组、Paper 插件也可能带别的版本),仍改包名合成一份 jar(`relocatedNimbus`)平铺进三平台的 jar;
    不再有嵌套的库。
@@ -74,3 +74,19 @@ MCP 规范本身不大,我们用到的面更小,而且已有自写 `ai` 传输�
   (`@modelcontextprotocol/conformance` 的 server 与 client 场景)、官方 Inspector 与 everything 服务器互通、以及本模块的单测守住;
   不实现的协议面在一致性测试里是"不适用",实现了的必须全过。
 - 将来要做 2026-07-28 无状态版,加一个传输与会话的实现,协议核心不动。
+
+## 修订(2026-11-25)
+
+实现本身(协议、`RpcPeer`、传输、限流与审计)不变,位置变了:[runtime 0008](../runtime/0008-brain-on-owners-client.md) 把端点与接进来的 MCP 连接搬到主人的客户端上,
+`McpMode` 是 `ClientServices` 持有的实例(不再是静态单例,`GameWaits`、`brainConnected` 一类只为服务端宿主存在的账随之删除),驾驶席由客户端 `McpMode.driving(companion)` 一处定,
+经座位开她;服务器不再开端口,`/numen token` 改为客户端的会话命令 `/token`。上面"服务端""在场记录"里的服务端宿主说法,读作"端点这一端(主人的客户端)"。
+
+## 修订(2026-12-11)
+
+OAuth 的通用部分(授权服务器元数据、动态注册、PKCE、授权请求、令牌端点)也改成自己实现,Nimbus 去掉,发行 jar 里不再有第三方 OAuth 库;上文打包一条的 `relocatedNimbus` 与许可清单里的 Nimbus 随之不存在。
+原因:改包名后平铺进发行 jar(shading)被发布平台的审核卡住,而且 1.21.4–1.21.10 的游戏自带旧版 Nimbus,原样嵌入会冲突。
+
+## 修订(2026-12-11,stdio)
+
+客户端去掉 stdio,接进来的服务器只走 Streamable HTTP,见 [0037](0037-mcp-client-http-only.md)。上文决定 3 客户端的"与 stdio 子进程"、决定 4 的
+`StdioClientTransport` 与 `McpLink` 里 Windows 的 `cmd /c` 都已不存在。

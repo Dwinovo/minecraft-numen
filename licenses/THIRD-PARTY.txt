@@ -1,28 +1,36 @@
-Numen — third-party libraries of the `mcp` module
-=================================================
+Numen — third-party libraries in the Numen API jars
+===================================================
 
-The `mcp` module implements the MCP server and client itself. Its OAuth client
-(used when Numen connects to an MCP server that requires a login) is built on the
-Nimbus libraries below: oauth2-oidc-sdk, nimbus-jose-jwt, content-type, lang-tag,
-json-smart, accessors-smart and jcip-annotations. They are merged into the Numen API
-jars on both loaders, with the packages `com.nimbusds`, `net.minidev` and `net.jcip`
-relocated under `com.dwinovo.numen.mcp.shaded`, so that they cannot clash with other
-copies of these libraries: Minecraft 1.21.4 to 1.21.10 ship older ones (through msal4j),
-and other mods may ship their own. The code is otherwise unchanged.
+The jars embed three kinds of third-party code besides Numen's own.
+
+The `db/sqlite` module embeds the SQLite JDBC driver org.xerial:sqlite-jdbc (which contains SQLite itself, in the public
+domain, as native libraries). It is embedded as the official jar, unmodified, inside the Numen API jars (jar-in-jar on
+NeoForge, `include` on Fabric); the native libraries stay in that jar, and the loader picks one copy if another mod
+embeds the driver too. Numen has no class loader of its own for it. Besides Apache-2.0 it carries the BSD-2-Clause notice of the sqlitejdbc code it descends from
+(David Crawshaw, 2006).
+
+The `ui` module's Markdown rendering uses CommonMark for Java (org.commonmark:commonmark and its GFM strikethrough extension,
+by Atlassian and contributors). Both are embedded as the official jars, unmodified (jar-in-jar on NeoForge, `include` on
+Fabric); each jar carries its own `META-INF/LICENSE.txt`.
+
+The `lua` module (`com.dwinovo.lua`, the sandboxed Lua 5.2 interpreter that runs the scripts a companion writes) is a
+maintained fork of LuaJ (https://github.com/luaj/luaj, MIT, upstream commit daf3da94e3cd, with a few fixes taken from
+FiguraMC/luaj, also MIT). Its classes are flattened into the Numen API jars under the package `com.dwinovo.lua`; the
+license text travels as `LICENSE_numen-lua` at the root of the jar, and the origin is described in `lua/README.md`.
+
 The texts below travel in every Numen API jar under `META-INF/third-party/` (this file
 and the `third-party/` folder of `licenses/`).
 
 License texts (in `licenses/third-party/`):
   Apache-2.0.txt                    Apache License 2.0, full text
+  BSD-2-Clause-Zentus.txt           BSD 2-Clause license of the sqlitejdbc code (David Crawshaw), as shipped by sqlite-jdbc
+  BSD-2-Clause-commonmark.txt       BSD 2-Clause license of CommonMark for Java (Atlassian Pty Ltd), as shipped by commonmark
 
 None of these libraries ships a NOTICE file in its jar.
 
 Library                                                       Version   License       NOTICE
 -----------------------------------------------------------   -------   -----------   ------------------------------
-com.nimbusds:oauth2-oidc-sdk                                  11.38.2   Apache-2.0    -
-com.nimbusds:nimbus-jose-jwt                                  10.9.1    Apache-2.0    -
-com.nimbusds:content-type                                     2.3       Apache-2.0    -
-com.nimbusds:lang-tag                                         1.7       Apache-2.0    -
-net.minidev:json-smart                                        2.6.0     Apache-2.0    -
-net.minidev:accessors-smart                                   2.6.0     Apache-2.0    -
-com.github.stephenc.jcip:jcip-annotations                     1.0-1     Apache-2.0    -
+org.xerial:sqlite-jdbc                                        3.54.1.0  Apache-2.0 + BSD-2-Clause  -
+org.commonmark:commonmark                                     0.30.1    BSD-2-Clause  -
+org.commonmark:commonmark-ext-gfm-strikethrough               0.30.1    BSD-2-Clause  -
+LuaJ fork (com.dwinovo.lua, source in `lua/`)                 daf3da9   MIT           -

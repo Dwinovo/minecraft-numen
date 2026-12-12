@@ -41,6 +41,15 @@ class TurnOriginTest {
         assertEquals("", stripped.reasoning(), "别家的思考也不许带过去");
     }
 
+    @Test
+    void aToolCallsPrivateFieldsDoNotGoToAnotherModelEither() {
+        JsonObject extras = new JsonObject();
+        extras.addProperty("extra_content", "sig");
+        AssistantTurn turn = new AssistantTurn("", List.of(new LlmToolCall("c1", "look", "{}", extras)), null);
+
+        assertEquals(List.of(new LlmToolCall("c1", "look", "{}")), turn.withoutProviderPrivateFields().toolCalls());
+    }
+
     /** 老存档没有出处戳:当对不上处理,宁可少带一份思考,也不要递一份会被拒的请求。 */
     @Test
     void anUnstampedTurnIsTreatedAsForeign() {

@@ -31,7 +31,7 @@ final class CuriosGear implements GearSource {
     /** 界面里看得见的槽类型,按 Curios 自己的顺序({@link ISlotType#getOrder})逐格展开。 */
     @Override
     public List<GearSlot> slots(NumenPlayer body) {
-        Optional<ICuriosItemHandler> found = CuriosApi.getCuriosInventory(body).resolve();
+        Optional<ICuriosItemHandler> found = CuriosApi.getCuriosInventory(body);
         if (found.isEmpty()) {
             return List.of();
         }
@@ -45,7 +45,7 @@ final class CuriosGear implements GearSource {
         List<GearSlot> out = new ArrayList<>();
         for (ICurioStacksHandler h : handlers) {
             for (int i = 0; i < h.getSlots(); i++) {
-                out.add(new CurioGearSlot(body, h, i));
+                out.add(new CurioGearSlot(body, inv, h, i));
             }
         }
         return out;

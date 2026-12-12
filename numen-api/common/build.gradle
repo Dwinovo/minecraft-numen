@@ -2,15 +2,15 @@ import com.dwinovo.numen.build.Modules
 
 plugins {
     id 'numen-api-common'
-    id 'org.spongepowered.gradle.vanilla'
+    id 'net.neoforged.moddev'
 }
 
-minecraft {
-    version(minecraft_version)
-    // Automatically enable AccessWideners if the file exists
-    def aw = file("src/main/resources/${mod_id}.accesswidener")
-    if (aw.exists()) {
-        accessWideners(aw)
+neoForge {
+    neoFormVersion = neo_form_version
+    // Automatically enable AccessTransformers if the file exists
+    def at = file('src/main/resources/META-INF/accesstransformer.cfg')
+    if (at.exists()) {
+        accessTransformers.from(at.absolutePath)
     }
 }
 
@@ -23,6 +23,7 @@ sourceSets {
         compileClasspath += sourceSets.main.output
     }
 }
+neoForge.addModdingDependenciesTo(sourceSets.client)
 
 // 测试夹具(src/testFixtures):各模块的 GameTest 共用的套件机制,只对着原版写,见 com.dwinovo.numen.api.gametest。
 // 只是一份源码集,不是发布的变体(java-test-fixtures 会把主源码的 jar 连同夹具塞进单测的类路径,资源按目录找的单测会找到 jar 里去);
@@ -33,6 +34,7 @@ sourceSets {
         runtimeClasspath += sourceSets.main.output + sourceSets.main.runtimeClasspath
     }
 }
+neoForge.addModdingDependenciesTo(sourceSets.testFixtures)
 
 dependencies {
     // 纯 JVM 模块(清单在 buildSrc 的 Modules):落盘的基础件、LLM 连接层、她写的程序、大脑、权限规则、沙箱 Lua、界面组件库。
@@ -40,15 +42,22 @@ dependencies {
     Modules.ALL.each { api project(it) }
 
     compileOnly group: 'org.spongepowered', name: 'mixin', version: '0.8.5'
+    // fabric and neoforge both bundle mixinextras, so it is safe to use it in common
+    compileOnly group: 'io.github.llamalad7', name: 'mixinextras-common', version: '0.5.3'
+    annotationProcessor group: 'io.github.llamalad7', name: 'mixinextras-common', version: '0.5.3'
     // 客户端 mixin 迁到 client 源码集,注解在编译它时也要在场
     clientCompileOnly group: 'org.spongepowered', name: 'mixin', version: '0.8.5'
+    clientCompileOnly group: 'io.github.llamalad7', name: 'mixinextras-common', version: '0.5.3'
 
     // 夹具里的 mixin(GameTest 世界并入数据包维度、可指定种子)编译时,注解要在场
     testFixturesCompileOnly group: 'org.spongepowered', name: 'mixin', version: '0.8.5'
+    testFixturesCompileOnly group: 'io.github.llamalad7', name: 'mixinextras-common', version: '0.5.3'
 
     testImplementation platform('org.junit:junit-bom:5.11.4')
     testImplementation 'org.junit.jupiter:junit-jupiter'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+    // 要真库的单测(对话记录、权限设置)开的是 db 的测试夹具里那一份:引擎与开库的写法只在那里定义一次
+    testImplementation testFixtures(project(':db'))
 }
 
 configurations {

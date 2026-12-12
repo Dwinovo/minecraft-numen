@@ -1,6 +1,5 @@
 package com.dwinovo.numen.api.network;
 
-import com.dwinovo.numen.api.entity.CompanionFactory;
 import com.dwinovo.numen.api.entity.CompanionRegistry;
 import com.dwinovo.numen.api.entity.Companions;
 import com.dwinovo.numen.api.entity.NumenPlayer;
@@ -31,26 +30,22 @@ public final class OwnedBody {
         return of(sender.level().getServer(), sender.getUUID(), entityUuid, refuse);
     }
 
-    /** 同上,不是玩家发的包而是服务端大脑替这位主人办事:{@code ownerUuid} 是该是她主人的那一位。 */
+    /** 同上,不是玩家发的包而是座位替这位主人办事:{@code ownerUuid} 是该是她主人的那一位。 */
     public static NumenPlayer of(MinecraftServer server, UUID ownerUuid, UUID entityUuid, Consumer<String> refuse) {
         NumenPlayer companion = NumenPlayer.findByUuid(server, entityUuid);
         if (companion == null) {
-            // 被外面请出去的:回来只能是主人再召唤(Companions.summon),不是一个包把她拉起来
-            CompanionRegistry.Entry reg = CompanionRegistry.get(server).find(entityUuid);
-            if (reg != null && reg.removed()) {
-                refuse.accept("她被请出了服务器(" + reg.removedFor() + "),要主人再召唤她才能回来");
-                return null;
-            }
-            Companions.bringBack(server, entityUuid);
+            // 该在线的她由对账带回来(登入的那一刻还没轮到推迟的对账时,这一问就是它的时机);留在外面的回来只能是主人再召唤
+            // (Companions.summon),不是一个包把她拉起来
+            Companions.reconcileCompanion(server, entityUuid);
             companion = NumenPlayer.findByUuid(server, entityUuid);
+            CompanionRegistry.Entry reg = CompanionRegistry.get(server).find(entityUuid);
             if (companion == null && reg != null) {
-                CompanionRegistry.Entry after = CompanionRegistry.get(server).find(entityUuid);
-                if (after != null && after.removed()) {
-                    refuse.accept("服务器没让她进来(" + after.removedFor() + "),要主人再召唤她才能回来");
+                if (reg.outside().server()) {
+                    refuse.accept("she was removed from the server (" + reg.removedFor() + "); she only comes back when her owner summons her again");
                     return null;
                 }
-                if (CompanionFactory.isArriving(entityUuid)) {
-                    refuse.accept("她正在回到世界里(平台还在接纳她)——稍等一下再派");
+                if (reg.outside().isOutside()) {
+                    refuse.accept("she is offline (her owner sent her offline); she only comes back when her owner summons her again");
                     return null;
                 }
             }
@@ -60,7 +55,7 @@ public final class OwnedBody {
             return null;
         }
         if (!companion.isOwnedByPlayer(ownerUuid)) {
-            refuse.accept("not the owner");
+            refuse.accept("not her owner");
             return null;
         }
         return companion;

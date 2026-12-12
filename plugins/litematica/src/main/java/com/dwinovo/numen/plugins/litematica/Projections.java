@@ -194,7 +194,7 @@ final class Projections {
         Mirror mirrored = placement.getMirror();
         for (SubRegionPlacement sub : placement.getAllSubRegionsPlacements()) {
             LitematicaBlockStateContainer container = schematic.getSubRegionContainer(sub.getName());
-            var regionSize = schematic.getAreaSize(sub.getName());   // 0.17 这一线还没有 getAreaSizeAsVec3i
+            var regionSize = schematic.getAreaSizeAsVec3i(sub.getName());
             if (!sub.isEnabled() || container == null || regionSize == null) {
                 continue;
             }

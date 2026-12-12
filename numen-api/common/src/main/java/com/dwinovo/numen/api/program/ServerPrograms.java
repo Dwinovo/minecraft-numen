@@ -8,7 +8,6 @@ import com.dwinovo.numen.api.store.SerialExecutor;
 import com.dwinovo.numen.api.Internal;
 import com.dwinovo.numen.api.entity.NumenPlayer;
 import com.dwinovo.numen.api.event.NumenEvents;
-import com.dwinovo.numen.api.network.NumenNetwork;
 import com.dwinovo.numen.api.platform.ServerLifecycle;
 import com.dwinovo.numen.api.script.Modules;
 
@@ -18,20 +17,18 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executor;
 import java.util.concurrent.Executors;
-import java.util.concurrent.ThreadFactory;
-import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
 
 /**
- * 在服务端跑她的 Lua 程序的<b>唯一入口</b>:她的大脑({@link LocalPrograms})、管理员的
- * {@code /numen drive <同伴> <程序>}、重启后接回她手上那件活(记下的那一行 Lua 再跑一遍)、GameTest 与单测都经它。
+ * 在服务端跑她的 Lua 程序的<b>唯一入口</b>:座位送来的她的程序({@link LocalPrograms})、管理员的
+ * {@code /numen drive <同伴> <程序>}、GameTest 与单测都经它。
  *
  * <h2>谁做什么</h2>
  * <ul>
  *   <li>{@link Program}(agent):一段程序从头到回执,在它自己的执行体上;</li>
  *   <li>{@link ProgramCalls}:一次调用在哪一端执行——{@link ServerCalls} 排进主线程的车道({@link MainQueue}),
  *       {@link ClientCalls} 向主人客户端发反向请求({@link ClientTransport}),{@link RoutedCalls} 按函数的端分流;</li>
- *   <li>{@link Modules}:她的模块,服务器上主人目录里的文件,程序用到一个才去读那个文件;</li>
+ *   <li>{@link Modules}:这段程序能用的模块(随模组与插件发布的内置模块),程序用到一个才去读那个模块;</li>
  *   <li>这里:登记在跑的程序、准入(每只同伴一段,每位主人、全服各有上限)、把服务端发出的事件交给程序、停、清理。</li>
  * </ul>
  *
@@ -74,9 +71,9 @@ public final class ServerPrograms {
     /**
      * 一次跑程序的请求。
      *
-     * @param modules        她的模块;程序结束时用到的每个模块在这里记一次战绩
+     * @param modules        这段程序能用的模块
      * @param reportsToModel 回执是给模型看的(她的大脑、GameTest 与单测里扮大脑的):程序等着的那件活的收尾就写进回执,
-     *                       不再作为事件另送。管理员的 drive、重启后再跑的那一行没有模型读回执,它们派的活的收尾照常作为事件送到她手里
+     *                       不再作为事件另送。管理员的 drive 没有模型读回执,它派的活的收尾照常作为事件送到她手里
      */
     public record Request(String programId, String code, Modules modules, boolean reportsToModel) {}
 
@@ -85,20 +82,8 @@ public final class ServerPrograms {
     private static final Map<UUID, Running> RUNNING = new ConcurrentHashMap<>();
     /** 每只同伴最近一段程序的车道:程序摘了登记之后,它的回执还在车道里排着,{@link #pump(UUID)} 从这里找到它。 */
     private static final Map<UUID, MainQueue.Lane> LANES = new ConcurrentHashMap<>();
-    /**
-     * 每段程序的执行体各占一条守护线程(这一代没有虚拟线程):停在等结果上只占它自己那一条,主线程永远不等它;
-     * 空闲的线程回收,不拦着进程退出。
-     */
-    private static final Executor THREADS = Executors.newCachedThreadPool(new java.util.concurrent.ThreadFactory() {
-        private final java.util.concurrent.atomic.AtomicInteger next = new java.util.concurrent.atomic.AtomicInteger();
-
-        @Override
-        public Thread newThread(Runnable task) {
-            Thread thread = new Thread(task, "numen-program-" + next.incrementAndGet());
-            thread.setDaemon(true);
-            return thread;
-        }
-    });
+    /** 每段程序的执行体各用虚拟线程:停在等结果上不占平台线程。 */
+    private static final Executor THREADS = Executors.newVirtualThreadPerTaskExecutor();
     /** 服务器刻数,{@link #tick} 每刻加一:反向请求的期限({@link ProgramLimits#CLIENT_ANSWER_TICKS})按它量。 */
     private static volatile long ticks;
 
@@ -122,7 +107,7 @@ public final class ServerPrograms {
     public static void run(NumenPlayer her, UUID companion, UUID owner, Request request, ClientTransport transport,
                            CallObserver observer, Consumer<Program.Outcome> done) {
         MainQueue.Lane lane = QUEUE.lane();
-        ClientCalls client = new ClientCalls(her, companion, lane, transport, () -> ticks);
+        ClientCalls client = new ClientCalls(companion, lane, transport, () -> ticks);
         Running running = new Running(companion, owner, request.programId(), lane, client);
         String refused;
         synchronized (RUNNING) {
@@ -141,8 +126,8 @@ public final class ServerPrograms {
                 new ServerCalls(her, companion, running.lane,
                         job -> running.claimed = request.reportsToModel() ? job : null),
                 client), observer);
-        Constants.LOG.info("[numen-program] {} runs {} on the server ({} chars)", companion, request.programId(),
-                request.code().length());
+        Constants.LOG.info("[numen-program] {} runs {} on the server for {} ({} chars)", companion, request.programId(),
+                owner, request.code().length());
         running.program = new Program(request.programId(), request.code(),
                 new ProgramPort(her, request.modules(), calls), new SerialExecutor(THREADS), outcome -> {
                     // 程序以任何方式结束(跑完、出错、打断、切断、主人断线)都经这里:它等着的反向请求在这一处撤掉
@@ -152,7 +137,6 @@ public final class ServerPrograms {
                     synchronized (RUNNING) {
                         running.lane.post(() -> {
                             observer.ended(outcome);
-                            tally(request.modules(), outcome);
                             done.accept(outcome);
                         });
                         running.lane.close();
@@ -162,25 +146,18 @@ public final class ServerPrograms {
         running.program.start();
     }
 
-    /** 用到的每个模块记一次战绩:战绩记在模块账本里,和模块的文件在一处。 */
-    private static void tally(Modules modules, Program.Outcome outcome) {
-        for (Program.Used used : outcome.used()) {
-            modules.tally(used.module(), used.tally().ok(), used.tally().line(), used.tally().error(),
-                    System.currentTimeMillis());
-        }
-    }
-
     /**
-     * 服务端自己起的一段程序(管理员的 {@code /numen drive}、重启后再跑的那一行):用她的模块;
+     * 服务端自己起的一段程序(管理员的 {@code /numen drive}):用她能用的模块;
      * 它调的客户端函数照样向她的主人的客户端发反向请求(主人不在线就是一条失败)。整张回执经 {@code receipt} 交回一次。
      *
-     * @param tag 程序编号的前缀,日志里认它
+     * @param tag       程序编号的前缀,日志里认它
+     * @param transport 反向请求怎么到主人的客户端
      */
-    public static void launch(NumenPlayer her, String tag, String code, CallObserver observer,
+    public static void launch(NumenPlayer her, String tag, String code, ClientTransport transport,
                               Consumer<String> receipt) {
         UUID owner = her.getOwnerUuid() != null ? her.getOwnerUuid() : her.getUUID();
         run(her, her.getUUID(), owner, new Request(tag + "-" + UUID.randomUUID(), code, Modules.of(her.getUUID()),
-                false), NetworkTransport.INSTANCE, observer, outcome -> receipt.accept(outcome.receipt()));
+                false), transport, CallObserver.NONE, outcome -> receipt.accept(outcome.receipt()));
     }
 
     /** 能不能再开一段:不能就是给模型的那句话。 */
@@ -305,11 +282,12 @@ public final class ServerPrograms {
         }
     }
 
-    /** 这位主人断线了:他名下的程序收掉,等他答复的反向请求都失败,没收完的分片消息丢掉。 */
-    public static void ownerLeft(UUID owner) {
-        RUNNING.values().stream().filter(r -> r.owner.equals(owner)).forEach(r -> r.program.cancel(false));
-        NetworkTransport.INSTANCE.ownerLeft(owner);
-        NumenNetwork.disconnected(owner);
+    /** 她的主人不在场了({@code OwnerPresence}):她在跑的那段程序收掉。 */
+    public static void ownerGone(UUID companion) {
+        Running running = RUNNING.get(companion);
+        if (running != null) {
+            running.program.cancel(false);
+        }
     }
 
     /** 服务器停了:所有程序收掉,排着的调用作废。 */
@@ -318,6 +296,5 @@ public final class ServerPrograms {
         RUNNING.clear();
         LANES.clear();
         QUEUE.clear();
-        NetworkTransport.INSTANCE.clear();
     }
 }

@@ -22,10 +22,11 @@ class VoiceProfileTest {
     }
 
     @Test
-    void unknownBackendsAreOpenAiAndTheVolumeIsClamped() {
-        VoiceProfile odd = VoiceProfile.read("{\"backend\":\"mystery\",\"volume\":9}");
+    void theBackendIsKeptAsWrittenAndTheVolumeIsClamped() {
+        VoiceProfile odd = VoiceProfile.read("{\"backend\":\" Mystery \",\"volume\":9}");
 
-        assertEquals(VoiceProfile.BACKEND_OPENAI, odd.backend());
+        assertEquals("mystery", odd.backend(), "有哪几家是合成那一侧的事,条目只存标识");
+        assertEquals(VoiceProfile.DEFAULT_BACKEND, VoiceProfile.read("{}").backend(), "没写是缺省那一家");
         assertEquals(2f, odd.volume());
         assertEquals(1f, VoiceProfile.read("{}").volume(), "没写音量是 1");
         assertEquals(0f, VoiceProfile.clampVolume(-3f));

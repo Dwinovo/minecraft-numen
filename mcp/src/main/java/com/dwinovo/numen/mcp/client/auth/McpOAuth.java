@@ -4,25 +4,6 @@ import com.dwinovo.numen.mcp.client.McpServerSpec;
 import com.google.gson.Gson;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
-import com.dwinovo.numen.mcp.shaded.com.nimbusds.oauth2.sdk.AccessTokenResponse;
-import com.dwinovo.numen.mcp.shaded.com.nimbusds.oauth2.sdk.AuthorizationCode;
-import com.dwinovo.numen.mcp.shaded.com.nimbusds.oauth2.sdk.AuthorizationCodeGrant;
-import com.dwinovo.numen.mcp.shaded.com.nimbusds.oauth2.sdk.AuthorizationGrant;
-import com.dwinovo.numen.mcp.shaded.com.nimbusds.oauth2.sdk.AuthorizationRequest;
-import com.dwinovo.numen.mcp.shaded.com.nimbusds.oauth2.sdk.AuthorizationResponse;
-import com.dwinovo.numen.mcp.shaded.com.nimbusds.oauth2.sdk.AuthorizationSuccessResponse;
-import com.dwinovo.numen.mcp.shaded.com.nimbusds.oauth2.sdk.RefreshTokenGrant;
-import com.dwinovo.numen.mcp.shaded.com.nimbusds.oauth2.sdk.ResponseType;
-import com.dwinovo.numen.mcp.shaded.com.nimbusds.oauth2.sdk.Scope;
-import com.dwinovo.numen.mcp.shaded.com.nimbusds.oauth2.sdk.TokenRequest;
-import com.dwinovo.numen.mcp.shaded.com.nimbusds.oauth2.sdk.TokenResponse;
-import com.dwinovo.numen.mcp.shaded.com.nimbusds.oauth2.sdk.as.AuthorizationServerMetadata;
-import com.dwinovo.numen.mcp.shaded.com.nimbusds.oauth2.sdk.id.ClientID;
-import com.dwinovo.numen.mcp.shaded.com.nimbusds.oauth2.sdk.id.State;
-import com.dwinovo.numen.mcp.shaded.com.nimbusds.oauth2.sdk.pkce.CodeChallengeMethod;
-import com.dwinovo.numen.mcp.shaded.com.nimbusds.oauth2.sdk.pkce.CodeVerifier;
-import com.dwinovo.numen.mcp.shaded.com.nimbusds.oauth2.sdk.token.RefreshToken;
-import com.dwinovo.numen.mcp.shaded.com.nimbusds.oauth2.sdk.token.Tokens;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
 import org.slf4j.Logger;
@@ -32,6 +13,7 @@ import java.net.InetSocketAddress;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -42,8 +24,8 @@ import java.util.function.Consumer;
 import java.util.function.LongSupplier;
 
 /**
- * 接入要登录的 MCP 服务器(OAuth 2.1,MCP 2025-11-25 授权规范)。通用部分(授权请求与 PKCE、令牌端点、授权服务器元数据、动态注册、
- * 回调参数的解析)是 Nimbus 的;MCP 特有的几步在这里与同包的几个类里:
+ * 接入要登录的 MCP 服务器(OAuth 2.1,MCP 2025-11-25 授权规范)。授权请求与 PKCE、令牌端点、授权服务器元数据、动态注册、
+ * 回调参数的解析都是自己实现的(同包的 {@link OAuthHttp}、{@link FormCodec}、{@link Pkce}、{@link AuthorizationServer}、{@link TokenResponse});MCP 特有的几步在这里与同包的几个类里:
  * <ol>
  *   <li>资源元数据发现({@link Discovery}):401 的 {@code resource_metadata},没有就按规范探 well-known;</li>
  *   <li>客户端注册按规范的优先顺序({@link ClientRegistration});</li>
@@ -70,7 +52,7 @@ public final class McpOAuth {
     private static final String KEY_PREFIX = "mcp-oauth.";
 
     /** 等着回调网址的授权,按 {@code state}。 */
-    private static final Map<String, CompletableFuture<URI>> WAITING = new ConcurrentHashMap<>();
+    private static final Map<String, CompletableFuture<Map<String, String>>> WAITING = new ConcurrentHashMap<>();
 
     /** 一个服务器存下的令牌。 */
     private record Stored(String accessToken, String refreshToken, long expiresAt, String tokenEndpoint, String issuer,
@@ -121,8 +103,8 @@ public final class McpOAuth {
             return false;
         }
         try {
-            Tokens tokens = tokenRequest(URI.create(s.tokenEndpoint()), new ClientID(s.clientId()),
-                    new RefreshTokenGrant(new RefreshToken(s.refreshToken())), s.resource());
+            TokenResponse tokens = TokenResponse.request(s.tokenEndpoint(),
+                    Map.of("grant_type", "refresh_token", "refresh_token", s.refreshToken()), s.clientId(), s.resource());
             save(spec, tokens, s.tokenEndpoint(), s.issuer(), s.clientId(), s.resource(), s.scope(), s.refreshToken());
             return true;
         } catch (Exception failed) {
@@ -174,12 +156,12 @@ public final class McpOAuth {
      */
     public void authorize(McpServerSpec spec, Challenge challenge, Consumer<String> urlSink) throws Exception {
         Discovery.Resource resource = Discovery.resource(spec.url(), challenge.resourceMetadata());
-        AuthorizationServerMetadata as = Discovery.authorizationServer(resource.issuer());
-        if (as.getCodeChallengeMethods() == null || !as.getCodeChallengeMethods().contains(CodeChallengeMethod.S256)) {
+        AuthorizationServer as = Discovery.authorizationServer(resource.issuer());
+        if (!as.codeChallengeMethods().contains("S256")) {
             throw new IllegalStateException("the authorization server does not support PKCE (S256): MCP requires it");
         }
         Stored previous = load(spec);
-        boolean sameServer = previous != null && previous.issuer().equals(as.getIssuer().getValue());
+        boolean sameServer = previous != null && previous.issuer().equals(as.issuer());
         if (previous != null && !sameServer) {
             forget(spec);   // 换了授权服务器:旧令牌不是它发的,作废
         }
@@ -191,40 +173,45 @@ public final class McpOAuth {
         Callback callback = startCallbackServer();
         try {
             URI redirect = callback.uri();
-            ClientID clientId = ClientRegistration.choose(spec, as, redirect);
-            CodeVerifier verifier = new CodeVerifier();
-            State state = new State();
-            AuthorizationRequest.Builder request = new AuthorizationRequest.Builder(ResponseType.CODE, clientId)
-                    .endpointURI(as.getAuthorizationEndpointURI())
-                    .redirectionURI(redirect)
-                    .state(state)
-                    .codeChallenge(verifier, CodeChallengeMethod.S256)
-                    .resources(URI.create(resource.uri()));
+            String clientId = ClientRegistration.choose(spec, as, redirect);
+            String verifier = Pkce.randomValue();
+            String state = Pkce.randomValue();
+            Map<String, String> query = new LinkedHashMap<>();
+            query.put("response_type", "code");
+            query.put("client_id", clientId);
+            query.put("redirect_uri", redirect.toString());
+            query.put("state", state);
+            query.put("code_challenge", Pkce.challenge(verifier));
+            query.put("code_challenge_method", "S256");
+            query.put("resource", resource.uri());
             if (!scopes.isEmpty()) {
-                request.scope(new Scope(scopes.toArray(String[]::new)));
+                query.put("scope", String.join(" ", scopes));
             }
-            CompletableFuture<URI> arrival = new CompletableFuture<>();
-            WAITING.put(state.getValue(), arrival);
+            CompletableFuture<Map<String, String>> arrival = new CompletableFuture<>();
+            WAITING.put(state, arrival);
             LOG.info("[numen-mcp-oauth] '{}' waits for authorization", spec.name());
-            urlSink.accept(request.build().toURI().toString());
+            urlSink.accept(FormCodec.appendQuery(as.authorizationEndpoint(), query));
 
-            URI answer;
+            Map<String, String> answer;
             try {
                 answer = arrival.get(AUTH_TIMEOUT_MS, TimeUnit.MILLISECONDS);
             } finally {
-                WAITING.remove(state.getValue());
+                WAITING.remove(state);
             }
-            AuthorizationResponse response = AuthorizationResponse.parse(answer);
-            if (!response.indicatesSuccess()) {
-                throw new IllegalStateException("authorization denied: " + response.toErrorResponse().getErrorObject());
+            if (answer.containsKey("error")) {
+                String description = answer.get("error_description");
+                throw new IllegalStateException("authorization denied: " + answer.get("error")
+                        + (description == null ? "" : ": " + description));
             }
-            checkIssuer(response, as);
-            AuthorizationSuccessResponse success = response.toSuccessResponse();
-            AuthorizationCode code = success.getAuthorizationCode();
-            Tokens tokens = tokenRequest(as.getTokenEndpointURI(), clientId,
-                    new AuthorizationCodeGrant(code, redirect, verifier), resource.uri());
-            save(spec, tokens, as.getTokenEndpointURI().toString(), as.getIssuer().getValue(), clientId.getValue(),
-                    resource.uri(), scopes, null);
+            checkIssuer(answer.get("iss"), as);
+            String code = answer.get("code");
+            if (code == null) {
+                throw new IllegalStateException("the authorization response carries no code");
+            }
+            TokenResponse tokens = TokenResponse.request(as.tokenEndpoint(),
+                    Map.of("grant_type", "authorization_code", "code", code, "redirect_uri", redirect.toString(),
+                            "code_verifier", verifier), clientId, resource.uri());
+            save(spec, tokens, as.tokenEndpoint(), as.issuer(), clientId, resource.uri(), scopes, null);
             LOG.info("[numen-mcp-oauth] '{}' authorized", spec.name());
         } finally {
             callback.server().stop(0);
@@ -235,30 +222,16 @@ public final class McpOAuth {
      * 回调里的 {@code iss}(RFC 9207)必须就是这台授权服务器的 issuer;授权服务器声明了会带 {@code iss} 的,没带就拒绝——
      * 不然混淆攻击者能把别家的授权码塞进来。
      */
-    private static void checkIssuer(AuthorizationResponse response, AuthorizationServerMetadata as) {
-        if (response.getIssuer() != null) {
-            if (!response.getIssuer().equals(as.getIssuer())) {
-                throw new IllegalStateException("the authorization response comes from " + response.getIssuer()
-                        + ", not from " + as.getIssuer());
+    private static void checkIssuer(String responseIssuer, AuthorizationServer as) {
+        if (responseIssuer != null) {
+            if (!responseIssuer.equals(as.issuer())) {
+                throw new IllegalStateException("the authorization response comes from " + responseIssuer
+                        + ", not from " + as.issuer());
             }
-        } else if (as.supportsAuthorizationResponseIssuerParam()) {
+        } else if (as.issuerInResponses()) {
             throw new IllegalStateException("the authorization server promises an issuer on its responses but this one "
                     + "carries none");
         }
-    }
-
-    private static Tokens tokenRequest(URI endpoint, ClientID clientId, AuthorizationGrant grant, String resource)
-            throws Exception {
-        TokenRequest.Builder request = new TokenRequest.Builder(endpoint, clientId, grant);
-        if (resource != null) {
-            request.resources(URI.create(resource));
-        }
-        TokenResponse response = TokenResponse.parse(request.build().toHTTPRequest().send());
-        if (!response.indicatesSuccess()) {
-            throw new IllegalStateException("token endpoint refused: " + response.toErrorResponse().getErrorObject());
-        }
-        AccessTokenResponse ok = response.toSuccessResponse();
-        return ok.getTokens();
     }
 
     /**
@@ -275,14 +248,13 @@ public final class McpOAuth {
      */
     public static String complete(String callbackUrl) {
         try {
-            URI uri = URI.create("http://127.0.0.1/callback?" + queryOf(callbackUrl));
-            Map<String, List<String>> params = AuthorizationResponse.parseResponseParameters(uri);
-            List<String> state = params.get("state");
-            CompletableFuture<URI> waiting = state == null || state.isEmpty() ? null : WAITING.get(state.get(0));
+            Map<String, String> params = FormCodec.decode(queryOf(callbackUrl));
+            String state = params.get("state");
+            CompletableFuture<Map<String, String>> waiting = state == null ? null : WAITING.get(state);
             if (waiting == null) {
                 return "no pending authorization matches this address";
             }
-            waiting.complete(uri);
+            waiting.complete(params);
             return null;
         } catch (Exception unreadable) {
             return "this is not an authorization address";
@@ -328,11 +300,11 @@ public final class McpOAuth {
 
     // ---- 令牌存取 ----
 
-    private void save(McpServerSpec spec, Tokens tokens, String tokenEndpoint, String issuer, String clientId,
+    private void save(McpServerSpec spec, TokenResponse tokens, String tokenEndpoint, String issuer, String clientId,
                       String resource, List<String> scope, String previousRefresh) {
-        long lifetime = tokens.getAccessToken().getLifetime();
-        String refresh = tokens.getRefreshToken() != null ? tokens.getRefreshToken().getValue() : previousRefresh;
-        Stored stored = new Stored(tokens.getAccessToken().getValue(), refresh,
+        long lifetime = tokens.expiresIn();
+        String refresh = tokens.refreshToken() != null ? tokens.refreshToken() : previousRefresh;
+        Stored stored = new Stored(tokens.accessToken(), refresh,
                 clock.getAsLong() + (lifetime > 0 ? lifetime : 3600) * 1000, tokenEndpoint, issuer, clientId, resource,
                 scope);
         JsonObject o = new JsonObject();

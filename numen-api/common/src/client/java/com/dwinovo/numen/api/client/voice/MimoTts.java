@@ -56,8 +56,13 @@ public final class MimoTts implements TtsBackend {
     public MimoTts(String baseUrl, String apiKey, String model, String voice) {
         this.url = composeUrl(baseUrl);
         this.apiKey = apiKey == null ? "" : apiKey;
-        this.model = (model == null || model.isBlank()) ? DEFAULT_MODEL : model;
+        this.model = modelOf(model);
         this.voice = (voice == null || voice.isBlank()) ? DEFAULT_VOICE : voice;
+    }
+
+    /** 条目里写的模型实际用的是哪个:空着是 {@value #DEFAULT_MODEL}。 */
+    public static String modelOf(String written) {
+        return (written == null || written.isBlank()) ? DEFAULT_MODEL : written;
     }
 
     /**

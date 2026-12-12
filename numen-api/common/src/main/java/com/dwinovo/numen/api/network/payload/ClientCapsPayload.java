@@ -1,10 +1,11 @@
 package com.dwinovo.numen.api.network.payload;
 
-import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.network.FriendlyByteBuf;
-
 import com.dwinovo.numen.api.Constants;
-import com.dwinovo.numen.api.brain.Replies;
+import com.dwinovo.numen.api.owner.Replies;
+import io.netty.buffer.ByteBuf;
+import net.minecraft.network.codec.ByteBufCodecs;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 
@@ -20,20 +21,16 @@ import java.util.Set;
  */
 public record ClientCapsPayload(List<String> provided) implements CustomPacketPayload {
 
-    public static final ResourceLocation ID = new ResourceLocation(Constants.MOD_ID, "client_caps");
+    public static final Type<ClientCapsPayload> TYPE = new Type<>(
+            ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "client_caps"));
+
+    public static final StreamCodec<ByteBuf, ClientCapsPayload> STREAM_CODEC =
+            StreamCodec.composite(ByteBufCodecs.STRING_UTF8.apply(ByteBufCodecs.list()), ClientCapsPayload::provided,
+                    ClientCapsPayload::new);
 
     @Override
-    public ResourceLocation id() {
-        return ID;
-    }
-
-    @Override
-    public void write(FriendlyByteBuf buf) {
-        buf.writeCollection(provided, FriendlyByteBuf::writeUtf);
-    }
-
-    public static ClientCapsPayload read(FriendlyByteBuf buf) {
-        return new ClientCapsPayload(buf.readList(FriendlyByteBuf::readUtf));
+    public Type<? extends CustomPacketPayload> type() {
+        return TYPE;
     }
 
     /** Handler invoked on the server main thread. */

@@ -1,5 +1,6 @@
 package com.dwinovo.numen.api.agent.llm;
 
+import com.dwinovo.numen.api.agent.catalog.ThinkingLevel;
 import com.dwinovo.numen.api.home.Home;
 import com.dwinovo.numen.api.keys.Keychain;
 import com.dwinovo.numen.api.keys.Keys;
@@ -33,25 +34,24 @@ class ProviderLibraryTest {
     Path dir;
 
     private LibraryHub hub;
-    private Keychain ownerKeys;
-    private Keychain serverKeys;
+    private Keychain keys;
 
     private ProviderLibrary fresh() {
-        hub = LibraryHub.headless(dir);
         Io io = Io.direct(e -> {
             throw e;
         });
-        ownerKeys = new Keychain(new Home(dir.resolve("players").resolve(OWNER.toString()), io));
-        serverKeys = new Keychain(new Home(dir.resolve("server"), io));
-        return new ProviderLibrary(hub.library(ProviderLibrary.KIND, OWNER), new Keys(ownerKeys, serverKeys),
-                new ModelCatalog(dir.resolve("server").resolve("cache").resolve("models-dev.json"), () -> ""));
+        hub = LibraryHub.local(new Home(dir.resolve("client"), io), com.dwinovo.numen.api.library.Switches.inMemory(),
+                java.util.List.of(), java.util.Set.of());
+        keys = new Keychain(new Home(dir.resolve("client").resolve("keys"), io));
+        return new ProviderLibrary(hub.library(ProviderLibrary.KIND), new Keys(keys),
+                new ModelCatalog(() -> ""));
     }
 
     @Test
     void everyProfileFieldSurvivesAReloadAndTheKeyIsNotAmongThem() throws IOException {
         JsonObject compat = JsonParser.parseString("{\"thinking_format\":\"none\"}").getAsJsonObject();
         ConnectionProfile profile = new ConnectionProfile("deepseek", "chat", "deepseek-v4-flash", "sk-1",
-                "https://x.example/v1", "127.0.0.1:7890", "high", 32_000, 0.4, 2048, compat, 30_000, 5_000);
+                "https://x.example/v1", "127.0.0.1:7890", ThinkingLevel.HIGH, 32_000, 0.4, 2048, compat, 30_000, 5_000);
         ProviderLibrary.Entry e = fresh().create("我的 DeepSeek", profile);
 
         assertEquals("my:我的 DeepSeek", e.id());
@@ -63,36 +63,36 @@ class ProviderLibraryTest {
         assertNull(back.profile().apiKey(), "key 不在档案里");
         assertEquals(profile.baseUrl(), back.profile().baseUrl());
         assertEquals(profile.proxy(), back.profile().proxy());
-        assertEquals(profile.reasoningEffort(), back.profile().reasoningEffort());
+        assertEquals(ThinkingLevel.HIGH, back.profile().thinking(), "思考档位是档案的一项");
         assertEquals(32_000, back.profile().ctx());
         assertEquals(0.4, back.profile().temperature());
         assertEquals(2048, back.profile().maxTokens());
         assertEquals(compat, back.profile().compat());
         assertEquals(30_000, back.profile().reserveTokens());
         assertEquals(5_000, back.profile().keepRecentTokens());
-        Path file = dir.resolve("players").resolve(OWNER.toString()).resolve("provider").resolve("my")
+        Path file = dir.resolve("client").resolve("provider").resolve("my")
                 .resolve("我的 DeepSeek.json");
         assertFalse(Files.readString(file).contains("sk-1"), "磁盘上的档案文件里没有 key");
     }
 
     @Test
     void anOldStyleEntryFileReadsWithTheNewFieldsUnset() throws IOException {
-        Path file = dir.resolve("server").resolve("provider").resolve("server").resolve("旧档案.json");
+        Path file = dir.resolve("client").resolve("provider").resolve("server").resolve("旧档案.json");
         Files.createDirectories(file.getParent());
         Files.writeString(file, """
                 {"provider":"deepseek","model":"deepseek-chat","reasoning_effort":"off","ctx":64000}""");
         ConnectionProfile p = fresh().get("server:旧档案").profile();
         assertEquals("deepseek", p.provider());
-        assertEquals("off", p.reasoningEffort());
         assertEquals(64_000, p.ctx());
         assertNull(p.protocol());
         assertNull(p.temperature());
         assertEquals(0, p.maxTokens());
         assertNull(p.compat());
+        assertEquals(ThinkingLevel.AUTO, p.thinking(), "档位的键是 thinking;更早的写法不认,没选过就是自动");
     }
 
     @Test
-    void theRequestUsesHisOwnKeyFirstThenTheServersAndNoKeyMeansNoKey() {
+    void theRequestUsesTheKeyInTheKeychainAndNoKeyMeansNoKey() {
         ProviderLibrary library = fresh();
         ProviderLibrary.Entry e = library.create("x", new ConnectionProfile("deepseek", null, "deepseek-chat", null,
                 null, null, null, 0, null, 0, null, 0, 0));
@@ -100,12 +100,9 @@ class ProviderLibraryTest {
         assertFalse(library.resolve(e.id()).hasApiKey());
         assertNull(library.key(e.id()));
 
-        serverKeys.put("deepseek", "sk-server");
-        assertEquals(new Keys.Found("sk-server", Keys.Source.SERVER), library.key(e.id()));
+        keys.put("deepseek", "sk-mine");
+        assertEquals("sk-mine", library.key(e.id()));
         assertTrue(library.resolve(e.id()).hasApiKey());
-
-        ownerKeys.put("deepseek", "sk-mine");
-        assertEquals(new Keys.Found("sk-mine", Keys.Source.OWNER), library.key(e.id()), "主人自己的先");
     }
 
     @Test
@@ -125,7 +122,7 @@ class ProviderLibraryTest {
 
     @Test
     void aFileThatCannotBeReadIsSkippedAndTheOthersStay() throws IOException {
-        Path bad = dir.resolve("server").resolve("provider").resolve("server").resolve("坏的.json");
+        Path bad = dir.resolve("client").resolve("provider").resolve("server").resolve("坏的.json");
         Files.createDirectories(bad.getParent());
         Files.writeString(bad, "{not json");
         Files.writeString(bad.resolveSibling("好的.json"), "{\"provider\":\"openai\"}");
@@ -139,12 +136,12 @@ class ProviderLibraryTest {
 
     @Test
     void aSwitchedOffBuiltinProfileIsNotOfferedButStillThere() throws IOException {
-        Path file = dir.resolve("server").resolve("provider").resolve("server").resolve("推荐.json");
+        Path file = dir.resolve("client").resolve("provider").resolve("server").resolve("推荐.json");
         Files.createDirectories(file.getParent());
         Files.writeString(file, "{\"provider\":\"openai\"}");
         ProviderLibrary library = fresh();
 
-        hub.library(ProviderLibrary.KIND, OWNER).setEnabled(new EntryId("server", "推荐"), false);
+        hub.library(ProviderLibrary.KIND).setEnabled(new EntryId("server", "推荐"), false);
 
         assertNull(library.get("server:推荐"));
         assertTrue(library.list().isEmpty());

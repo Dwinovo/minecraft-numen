@@ -88,9 +88,11 @@ public final class ChatLines {
             // 同原版 addMessage(Component) 的标签与入栏顺序,只是不记日志:
             // 日志里只留定格行,不留打字机的每一帧
             Minecraft mc = Minecraft.getInstance();
-            acc.numen$addMessageUnlogged(line, null, mc.gui.getGuiTicks(),
-                    mc.isSingleplayer() ? GuiMessageTag.systemSinglePlayer() : GuiMessageTag.system(), false);
-            LIVE.put(companion, acc.numen$allMessages().get(0));   // 新行放在消息表的 0 位
+            GuiMessage message = new GuiMessage(mc.gui.getGuiTicks(), line, null,
+                    mc.isSingleplayer() ? GuiMessageTag.systemSinglePlayer() : GuiMessageTag.system());
+            acc.numen$addMessageToDisplayQueue(message);
+            acc.numen$addMessageToQueue(message);
+            LIVE.put(companion, message);
         });
     }
 
@@ -117,7 +119,7 @@ public final class ChatLines {
     /** 加粗的主题色名字前缀——同伴行的视觉锚点。 */
     private static MutableComponent name(String companionName) {
         return Component.literal(companionName + ":")
-                .withStyle(s -> s.withColor(UiTheme.current().reply() & 0xFFFFFF))
+                .withColor(UiTheme.current().reply() & 0xFFFFFF)
                 .withStyle(s -> s.withBold(true));
     }
 

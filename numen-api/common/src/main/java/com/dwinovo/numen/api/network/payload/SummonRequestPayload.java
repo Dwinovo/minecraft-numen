@@ -1,12 +1,13 @@
 package com.dwinovo.numen.api.network.payload;
 
-import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.network.FriendlyByteBuf;
-
 import com.dwinovo.numen.api.Constants;
 import com.dwinovo.numen.api.entity.Companions;
 import com.dwinovo.numen.api.entity.SummonSetup;
 import com.dwinovo.numen.api.network.Wire;
+import io.netty.buffer.ByteBuf;
+import net.minecraft.network.codec.ByteBufCodecs;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 
@@ -21,29 +22,25 @@ public record SummonRequestPayload(String name, SummonSetup setup) implements Cu
 
     public static final int MAX_NAME = 16;
 
-    public static final ResourceLocation ID = new ResourceLocation(Constants.MOD_ID, "summon_request");
+    public static final Type<SummonRequestPayload> TYPE = new Type<>(
+            ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "summon_request"));
+
+    public static final StreamCodec<ByteBuf, SummonRequestPayload> STREAM_CODEC =
+            StreamCodec.composite(
+                    ByteBufCodecs.stringUtf8(MAX_NAME), SummonRequestPayload::name,
+                    SummonSetup.STREAM_CODEC, SummonRequestPayload::setup,
+                    SummonRequestPayload::new);
 
     @Override
-    public ResourceLocation id() {
-        return ID;
-    }
-
-    @Override
-    public void write(FriendlyByteBuf buf) {
-        buf.writeUtf(name, MAX_NAME);
-        setup.write(buf);
-    }
-
-    public static SummonRequestPayload read(FriendlyByteBuf buf) {
-        return new SummonRequestPayload(buf.readUtf(MAX_NAME), SummonSetup.read(buf));
+    public Type<? extends CustomPacketPayload> type() {
+        return TYPE;
     }
 
     /** Server main thread. */
     public static void handle(SummonRequestPayload p, ServerPlayer owner) {
-        Companions.summonFor(owner, p.name() == null ? "" : p.name().trim(), p.setup(), summoned -> {
-            if (summoned.problem() != null) {
-                owner.sendSystemMessage(summoned.problem());
-            }
-        });
+        Companions.Summoned summoned = Companions.summonFor(owner, p.name() == null ? "" : p.name().trim(), p.setup());
+        if (summoned.problem() != null) {
+            owner.sendSystemMessage(summoned.problem());
+        }
     }
 }

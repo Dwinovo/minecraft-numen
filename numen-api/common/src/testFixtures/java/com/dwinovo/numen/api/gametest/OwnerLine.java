@@ -8,6 +8,7 @@ import java.util.Queue;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.function.Consumer;
 import net.minecraft.network.Connection;
+import net.minecraft.network.DisconnectionDetails;
 import net.minecraft.network.PacketSendListener;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.Packet;
@@ -24,7 +25,7 @@ import net.minecraft.network.protocol.game.ClientboundSystemChatPacket;
  * {@link #chat},聊天补全记在 {@link #completions},别的包丢掉。内存通道、回环地址、不跑心跳、不断线。
  *
  * <p>装了我们的客户端的({@code installed})载荷过得了频道检查,靠 {@link MockConnection} 给它配的频道表;
- * 没装的是原版客户端的样子,频道表是空的。
+ * 没配的连接频道表是空的(配置阶段的用例拿它扮没装我们的客户端)。
  */
 public final class OwnerLine extends Connection {
 
@@ -44,16 +45,11 @@ public final class OwnerLine extends Connection {
     /** 服务端对这条连接说的断开理由。 */
     public final Queue<Component> disconnects = new ConcurrentLinkedQueue<>();
 
-    /** @param installed 他装着我们的客户端(频道协商好了);否则是原版客户端 */
+    /** @param installed 他装着我们的客户端(频道协商好了);否则连接上没有我们的频道 */
     public OwnerLine(boolean installed) {
         super(PacketFlow.SERVERBOUND);
         // 把自己挂成内存通道的处理器:channelActive 给连接设上通道,placeNewPlayer 配置管线时要它
-        EmbeddedChannel channel = new EmbeddedChannel(this);
-        // 这一代的协议编解码挂在连接的 channel 属性上,玩家进服时一构造 ServerGamePacketListenerImpl 就读(同 FakeConnection)
-        channel.attr(Connection.ATTRIBUTE_SERVERBOUND_PROTOCOL)
-                .set(net.minecraft.network.ConnectionProtocol.PLAY.codec(PacketFlow.SERVERBOUND));
-        channel.attr(Connection.ATTRIBUTE_CLIENTBOUND_PROTOCOL)
-                .set(net.minecraft.network.ConnectionProtocol.PLAY.codec(PacketFlow.CLIENTBOUND));
+        new EmbeddedChannel(this);
         if (installed) {
             MockConnection.INSTANCE.configure(this);
         }
@@ -67,10 +63,9 @@ public final class OwnerLine extends Connection {
     @Override
     public void send(Packet<?> packet, PacketSendListener listener, boolean flush) {
         if (packet instanceof ClientboundCustomPayloadPacket custom) {
-            // 原版自己的载荷(加入时发的服务端品牌)与加载器自己的频道不是服务端发的"我们的包",不记
-            CustomPacketPayload payload = MockConnection.INSTANCE.received(custom);
-            if (payload != null) {
-                sent.add(payload);
+            // 原版自己的载荷(加入时发的服务端品牌)不是服务端发的"我们的包",不记
+            if (!"minecraft".equals(custom.payload().type().id().getNamespace())) {
+                sent.add(custom.payload());
             }
         } else if (packet instanceof ClientboundSystemChatPacket chat) {
             said.add(new Said(chat.content(), chat.overlay()));
@@ -79,7 +74,7 @@ public final class OwnerLine extends Connection {
         } else if (packet instanceof ClientboundCustomChatCompletionsPacket completion) {
             completions.add(completion);
         } else if (packet instanceof ClientboundDisconnectPacket disconnect) {
-            disconnects.add(disconnect.getReason());
+            disconnects.add(disconnect.reason());
         }
     }
 
@@ -99,6 +94,11 @@ public final class OwnerLine extends Connection {
     @Override
     public void disconnect(Component message) {
         disconnects.add(message);
+    }
+
+    @Override
+    public void disconnect(DisconnectionDetails details) {
+        disconnects.add(details.reason());
     }
 
     @Override

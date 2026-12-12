@@ -1,6 +1,7 @@
 package com.dwinovo.numen.api.agent.request;
 
 import com.dwinovo.numen.api.agent.llm.ConvoState;
+import com.dwinovo.numen.api.agent.llm.Pictures;
 import com.dwinovo.numen.api.agent.loop.ModelRequest;
 import com.dwinovo.numen.api.agent.tool.NumenTool;
 
@@ -26,15 +27,16 @@ public final class AgentRequestContext {
      * @param history     会话历史的快照
      * @param runtimeXml  这一刻的运行期状态({@link RuntimeState#xml})
      * @param personaText 人设正文;没有为 {@code null}(见 {@link SystemPromptComposer#compose})
-     * @param modules     她能用的模块(见 {@link SystemPromptComposer#compose})
-     * @param skills      她能用的技能(见 {@link SystemPromptComposer#compose})
+     * @param catalog     服务端的目录(见 {@link SystemPromptComposer#compose})
+     * @param skillList   她能用的技能的表
      * @param tools       她这一轮看得到的工具({@code ToolBook#all})
+     * @param pictures    历史里工具结果引用的图从哪取字节
      */
     public static ModelRequest turn(List<ConvoState.Msg> history, String runtimeXml, String personaText,
-                                    com.dwinovo.numen.api.script.Modules modules,
-                                    com.dwinovo.numen.api.agent.skill.SkillRegistry skills,
-                                    List<NumenTool> tools) {
-        return new ModelRequest(attach(history, runtimeXml), tools, SystemPromptComposer.compose(personaText, modules, skills));
+                                    com.dwinovo.numen.api.seat.Catalog catalog,
+                                    String skillList, List<NumenTool> tools, Pictures pictures) {
+        return new ModelRequest(attach(history, runtimeXml), tools,
+                SystemPromptComposer.compose(personaText, catalog, skillList), pictures);
     }
 
     /**

@@ -7,7 +7,6 @@ import com.dwinovo.numen.api.agent.skill.SkillRegistry;
 import com.dwinovo.numen.api.entity.NumenPlayer;
 import com.dwinovo.numen.api.gear.GearSource;
 import com.dwinovo.numen.api.library.LibraryKind;
-import com.dwinovo.numen.api.script.Modules;
 import com.dwinovo.numen.api.sdk.Codec;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import net.minecraft.commands.CommandSourceStack;
@@ -61,9 +60,20 @@ final class CountingApi implements NumenApi {
     }
 
     @Override
+    public void guide(String markdown) {
+        door.guide(markdown);
+    }
+
+    @Override
     public <R extends com.dwinovo.numen.api.task.TaskRecord<?>> void taskRunner(Class<R> record,
             com.dwinovo.numen.api.task.TaskFactory.Runner<R> runner) {
         door.taskRunner(record, runner);
+    }
+
+    @Override
+    public <T> void answer(com.dwinovo.numen.api.Question<T> question, String name, T answerer) {
+        door.answer(question, name, answerer);
+        one(PluginRoster.Kind.ANSWER);
     }
 
     @Override
@@ -82,22 +92,8 @@ final class CountingApi implements NumenApi {
         door.bundleContent(root);
         if (root != null) {
             ledger.accept(PluginRoster.Kind.SKILL, entries(root, SkillRegistry.KIND));
-            ledger.accept(PluginRoster.Kind.MODULE, entries(root, Modules.KIND));
+            ledger.accept(PluginRoster.Kind.MODULE, entries(root, com.dwinovo.numen.api.script.BuiltinModules.KIND));
         }
-    }
-
-    @Override
-    public void knowledgeSource(com.dwinovo.numen.api.knowledge.KnowledgeKind kind, String provides,
-                                java.util.List<String> notProvided, Class<?> function) {
-        door.knowledgeSource(kind, provides, notProvided, function);
-        one(PluginRoster.Kind.KNOWLEDGE_SOURCE);
-    }
-
-    @Override
-    public void knowledgeSource(com.dwinovo.numen.api.knowledge.KnowledgeKind kind, String provides,
-                                java.util.List<String> notProvided, com.dwinovo.numen.api.sdk.ApiFunction function) {
-        door.knowledgeSource(kind, provides, notProvided, function);
-        one(PluginRoster.Kind.KNOWLEDGE_SOURCE);
     }
 
     @Override

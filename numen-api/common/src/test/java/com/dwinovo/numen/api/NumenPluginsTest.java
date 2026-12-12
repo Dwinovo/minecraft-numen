@@ -20,6 +20,12 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 class NumenPluginsTest {
 
+    /** 往队列里放一条:像服务端那样给它盖上下一个编号。 */
+    private static boolean push(EventQueue q, String type, String text, long now, boolean urgent) {
+        long next = q.entries().stream().mapToLong(EventQueue.Entry::seq).max().orElse(0L) + 1;
+        return q.accept(new EventQueue.Entry(type, text, now, urgent, null, next, null));
+    }
+
     static {
         com.dwinovo.numen.api.plugin.PluginRosterFixture.install();
     }
@@ -48,8 +54,8 @@ class NumenPluginsTest {
         assertFalse(EventTypes.get("gametest_accessory_changed").alwaysUrgent());
         assertTrue(EventTypes.get("gametest_accessory_broke").alwaysUrgent());
 
-        EventQueue q = new EventQueue(EventQueue.Journal.NONE);
-        assertTrue(q.push("gametest_accessory_broke", "<event kind=\"gametest_accessory_broke\">碎了</event>", 0L, false),
+        EventQueue q = new EventQueue();
+        assertTrue(push(q, "gametest_accessory_broke", "<event kind=\"gametest_accessory_broke\">碎了</event>", 0L, false),
                 "登记成恒急的,发送方没标也是急件");
     }
 

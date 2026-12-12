@@ -104,8 +104,7 @@ public final class ApiReply {
 
     /** 同 {@link #parse(String)},已经是 JSON 对象的。 */
     public static Parsed parse(JsonObject o) {
-        JsonElement ok = o.get(OK);
-        if (ok == null || !ok.isJsonPrimitive()) {
+        if (!(o.get(OK) instanceof JsonElement ok) || !ok.isJsonPrimitive()) {
             throw new IllegalArgumentException("not an API reply: " + o);
         }
         String stderr = o.has(STDERR) ? o.get(STDERR).getAsString() : null;

@@ -17,14 +17,14 @@ import java.util.function.Function;
 
 /**
  * 一处接进来的 MCP 服务器的连接:给定"该连着哪几台"({@link #reconcile}),它让实际连着的和这个一致——新的连上、没了的撤掉
- * (关掉子进程)、改了的重连、关着的不连——并把它们的工具交给 {@link Registry},同伴的大脑下一轮就看得到。
+ * (结束会话)、改了的重连、关着的不连——并把它们的工具交给 {@link Registry},同伴的大脑下一轮就看得到。
  * 配置不在这里:谁改了库谁调 {@code reconcile}。
  *
  * <p>它跑在 {@code main}(大脑所在的线程)上:登记表只在那里动,工具的结果也回到那里。
  *
  * <p>需要登录的服务器显示为 {@link Status#AUTHORIZING},带着浏览器要打开的 {@link ServerHandle#authUrl()};授权回调的网址经
  * {@link McpOAuth#complete} 回来。谁在看状态(管理员的页面)靠构造时给的 {@code changed} 回调知道每一次变化。
- * 连不上的记日志、标 {@link Status#FAILED},不会让 reconcile 抛出。JVM 关闭时关掉所有连接,免得 stdio 子进程成孤儿。
+ * 连不上的记日志、标 {@link Status#FAILED},不会让 reconcile 抛出。JVM 关闭时关掉所有连接(照规范告诉服务端结束会话)。
  */
 public final class McpConnections {
 
@@ -50,7 +50,6 @@ public final class McpConnections {
     public static final class ServerHandle {
         private final String id;
         private final String name;
-        private final String type;                 // "http" | "stdio" — for the panel badge
         private volatile Status status;
         private volatile McpLink link;             // set once connected; closed on disable
         private volatile List<String> toolNames = List.of();
@@ -58,17 +57,15 @@ public final class McpConnections {
         private volatile String authUrl;           // set while AUTHORIZING
         private volatile boolean authAttempted;
 
-        ServerHandle(String id, String name, String type, Status status) {
+        ServerHandle(String id, String name, Status status) {
             this.id = id;
             this.name = name;
-            this.type = type;
             this.status = status;
         }
 
         /** 库里的名字({@code 命名空间:名字})。 */
         public String id() { return id; }
         public String name() { return name; }
-        public String type() { return type; }
         public Status status() { return status; }
         public int toolCount() { return toolNames.size(); }
         public List<String> toolNames() { return toolNames; }
@@ -144,8 +141,7 @@ public final class McpConnections {
                 teardown(id);   // 改了:撤掉旧的,按新的再来
             }
             boolean on = spec.enabled();
-            handles.put(id, new ServerHandle(id, spec.name(), spec.isStdio() ? "stdio" : "http",
-                    on ? Status.CONNECTING : Status.DISABLED));
+            handles.put(id, new ServerHandle(id, spec.name(), on ? Status.CONNECTING : Status.DISABLED));
             if (on) {
                 spawnConnect(id, spec);
                 connecting++;
@@ -180,7 +176,7 @@ public final class McpConnections {
 
     // ---- connect / teardown ----
 
-    /** 撤掉一台:工具退出登记,连接关掉(杀子进程),句柄忘掉。 */
+    /** 撤掉一台:工具退出登记,连接关掉,句柄忘掉。 */
     private void teardown(String id) {
         ServerHandle handle = handles.remove(id);
         if (handle == null) return;
@@ -274,7 +270,7 @@ public final class McpConnections {
     }
 
     /**
-     * 关掉所有连接(杀 stdio 子进程)、把工具撤出登记表、忘掉每台服务器,下一次 {@link #reconcile} 从头来
+     * 关掉所有连接、把工具撤出登记表、忘掉每台服务器,下一次 {@link #reconcile} 从头来
      * (下一个世界,或下一个测试)。可以多次调用。
      */
     public synchronized void shutdown() {

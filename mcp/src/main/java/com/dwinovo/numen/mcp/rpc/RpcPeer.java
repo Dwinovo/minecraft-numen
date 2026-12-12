@@ -27,10 +27,10 @@ import java.util.concurrent.atomic.AtomicLong;
  *       {@code notifications/cancelled}。</li>
  *   <li><b>对方发来的请求</b>({@link #receive}):交给按方法名登记的处理,在构造时给的 {@code executor} 上跑,可以阻塞;答复写回请求来时的
  *       那条路。对方撤回的,跑着的那条线程被打断,不再答复。没登记的方法答 {@link RpcError#METHOD_NOT_FOUND}。</li>
- *   <li><b>对方发来的通知</b>:在收到它的线程上当场处理,处理不许阻塞(stdio 只有一条读线程,堵住它就收不到答复了)。</li>
+ *   <li><b>对方发来的通知</b>:在收到它的线程上当场处理,处理不许阻塞(一条流只有一条线程在读,堵住它就收不到这条流上后面的答复了)。</li>
  * </ul>
  *
- * <p>消息走哪条路由调用方给({@link Outbound}):HTTP 上一个请求的答复与它相关的通知走这个请求自己的流,无关的走 GET 流;stdio 只有一条。
+ * <p>消息走哪条路由调用方给({@link Outbound}):HTTP 上一个请求的答复与它相关的通知走这个请求自己的流,无关的走 GET 流。
  *
  * <p>线程:任何线程。
  */
@@ -40,7 +40,7 @@ public final class RpcPeer {
 
     public static final String CANCELLED = "notifications/cancelled";
 
-    /** 往对方发消息的一条路:一条 HTTP 流、一个子进程的标准输入。 */
+    /** 往对方发消息的一条路:一条 HTTP 流。 */
     public interface Outbound {
 
         void send(RpcMessage message) throws IOException;
@@ -130,28 +130,28 @@ public final class RpcPeer {
      * 多半是已经撤回或等过期的)。
      */
     public void receive(RpcMessage message, Outbound replyTo) {
-        // Java 17 没有 switch 的类型模式:按密封的三种逐个判断,剩下的只能是答复
-        if (message instanceof RpcMessage.Request request) {
-            executor.execute(() -> run(request, replyTo));
-        } else if (message instanceof RpcMessage.Notification notification) {
-            if (notification.method().equals(CANCELLED)) {
-                cancelled(notification.params());
-            } else {
-                NotificationHandler handler = notificationHandlers.get(notification.method());
-                if (handler != null) {
-                    handler.handle(notification.params());
+        switch (message) {
+            case RpcMessage.Request request -> executor.execute(() -> run(request, replyTo));
+            case RpcMessage.Notification notification -> {
+                if (notification.method().equals(CANCELLED)) {
+                    cancelled(notification.params());
+                } else {
+                    NotificationHandler handler = notificationHandlers.get(notification.method());
+                    if (handler != null) {
+                        handler.handle(notification.params());
+                    }
                 }
             }
-        } else {
-            RpcMessage.Response response = (RpcMessage.Response) message;
-            Outgoing waiting = response.id() == null ? null : pending.remove(response.id());
-            if (waiting == null) {
-                return;
-            }
-            if (response.error() != null) {
-                waiting.result().completeExceptionally(new RpcException(response.error()));
-            } else {
-                waiting.result().complete(response.result());
+            case RpcMessage.Response response -> {
+                Outgoing waiting = response.id() == null ? null : pending.remove(response.id());
+                if (waiting == null) {
+                    return;
+                }
+                if (response.error() != null) {
+                    waiting.result().completeExceptionally(new RpcException(response.error()));
+                } else {
+                    waiting.result().complete(response.result());
+                }
             }
         }
     }
@@ -188,9 +188,20 @@ public final class RpcPeer {
         }
         try {
             replyTo.send(response);
+        } catch (MessageTooBig tooBig) {
+            // 路通着、这份答复装不下:换成一条说明原因的错误,请求方马上知道该少要一些
+            answerFailed(request, replyTo, new RpcError(RpcError.INTERNAL_ERROR, tooBig.getMessage(), null));
         } catch (IOException gone) {
             // 请求来时的那条路已经断了(对方走了):答复没处可交,照规范断开不等于撤回,处理已经做完
             LOG.debug("[numen-mcp] reply to {} {} not delivered: {}", request.method(), request.id(), gone.toString());
+        }
+    }
+
+    private void answerFailed(RpcMessage.Request request, Outbound replyTo, RpcError error) {
+        try {
+            replyTo.send(RpcMessage.Response.failed(request.id(), error));
+        } catch (IOException gone) {
+            LOG.debug("[numen-mcp] error reply to {} {} not delivered: {}", request.method(), request.id(), gone.toString());
         }
     }
 
@@ -244,16 +255,11 @@ public final class RpcPeer {
             cancel(outgoing, "the caller stopped waiting", via);
             throw interrupted;
         } catch (ExecutionException failed) {
-            // Java 17 没有 switch 的类型模式:逐个判断
-            Throwable cause = failed.getCause();
-            if (cause instanceof RpcException e) {
-                throw e;
-            } else if (cause instanceof IOException e) {
-                throw e;
-            } else if (cause instanceof CancellationException e) {
-                throw new IOException(method + " was withdrawn", e);
-            } else {
-                throw new IOException(method + " failed: " + cause, cause);
+            switch (failed.getCause()) {
+                case RpcException e -> throw e;
+                case IOException e -> throw e;
+                case CancellationException e -> throw new IOException(method + " was withdrawn", e);
+                case Throwable other -> throw new IOException(method + " failed: " + other, other);
             }
         }
     }
