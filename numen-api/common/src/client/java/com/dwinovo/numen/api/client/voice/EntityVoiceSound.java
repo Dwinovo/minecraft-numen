@@ -36,9 +36,11 @@ import java.util.concurrent.CompletableFuture;
  *   <li><b>Forge</b> — 其补丁把 {@code SoundEngine.play} 的取数改成调
  *       {@code SoundInstance.getStream(SoundBufferLibrary, Sound, boolean)} 钩子。
  *       工厂返回覆写了该钩子的 {@code ForgeEntityVoiceSound},零 mixin;</li>
- *   <li><b>Fabric</b> — Fabric API 的 sound-api 已把取数重定向到接口注入的
- *       {@code FabricSoundInstance.getAudioStream}。工厂返回覆写了它的
- *       {@code FabricEntityVoiceSound},零自有 mixin。</li>
+ *   <li><b>Fabric</b> — 运行 vanilla 字节码,取数仍是
+ *       {@code SoundBufferLibrary.getStream(ResourceLocation, boolean)} 调用,
+ *       由 fabric 模块的 {@code MixinSoundEngine} 包住,换成
+ *       {@link #openStream()},工厂返回本类。vanilla 正式引入官方钩子的
+ *       版本再删该 mixin 改覆写。</li>
  * </ul>
  * 代价是每句话一个 SoundInstance（句间有 ≤1 tick 的接缝,语音上不可闻）,
  * 换来全部基础设施免费——值。
@@ -94,8 +96,9 @@ public class EntityVoiceSound extends AbstractTickableSoundInstance implements V
 
     /**
      * 本句语音的数据源——数据就在手里,完全绕过 ogg 资源加载。
-     * Forge 由 {@code ForgeEntityVoiceSound} 覆写的 {@code getStream} 补丁钩子调用;
-     * Fabric 由 {@code FabricEntityVoiceSound} 覆写的 {@code getAudioStream} 钩子调用。
+     * Fabric 由 fabric 模块的 {@code MixinSoundEngine} 在取数处调用;
+     * Forge 由 {@code ForgeEntityVoiceSound} 覆写的 {@code getStream}
+     * 补丁钩子调用。
      */
     @Override
     public CompletableFuture<AudioStream> openStream() {

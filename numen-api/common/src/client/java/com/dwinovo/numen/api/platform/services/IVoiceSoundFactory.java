@@ -15,9 +15,10 @@ import java.util.UUID;
  *       {@code SoundInstance.getStream(SoundBufferLibrary, Sound, boolean)} 钩子。
  *       该侧返回覆写了这个钩子的子类
  *       ({@code ForgeEntityVoiceSound} / {@code ForgeVoicePreviewSound}),零 mixin;</li>
- *   <li><b>Fabric</b> — Fabric API 的 sound-api 把取数重定向到接口注入的
- *       {@code FabricSoundInstance.getAudioStream}。该侧返回覆写了它的子类
- *       ({@code FabricEntityVoiceSound} / {@code FabricVoicePreviewSound}),零自有 mixin。</li>
+ *   <li><b>Fabric</b> — 运行 vanilla 字节码,取数仍是
+ *       {@code SoundBufferLibrary.getStream(ResourceLocation, boolean)} 调用,
+ *       由 fabric 侧的 {@code MixinSoundEngine} 包住,换成
+ *       {@code VoicePcmSource.openStream()}。该侧直接返回 common 原类。</li>
  * </ul>
  * 客户端专用(声音引擎只存在于客户端);服务端永远不该调这两个方法。
  */
