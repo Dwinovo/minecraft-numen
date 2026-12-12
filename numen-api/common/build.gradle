@@ -40,11 +40,16 @@ dependencies {
     Modules.ALL.each { api project(it) }
 
     compileOnly group: 'org.spongepowered', name: 'mixin', version: '0.8.5'
+    // Fabric 的加载器自带 MixinExtras,Forge 由 numen-api/forge 把它内嵌进发行 jar,所以公共代码可以用它
+    compileOnly group: 'io.github.llamalad7', name: 'mixinextras-common', version: mixinextras_version
+    annotationProcessor group: 'io.github.llamalad7', name: 'mixinextras-common', version: mixinextras_version
     // 客户端 mixin 迁到 client 源码集,注解在编译它时也要在场
     clientCompileOnly group: 'org.spongepowered', name: 'mixin', version: '0.8.5'
+    clientCompileOnly group: 'io.github.llamalad7', name: 'mixinextras-common', version: mixinextras_version
 
     // 夹具里的 mixin(GameTest 世界并入数据包维度、可指定种子)编译时,注解要在场
     testFixturesCompileOnly group: 'org.spongepowered', name: 'mixin', version: '0.8.5'
+    testFixturesCompileOnly group: 'io.github.llamalad7', name: 'mixinextras-common', version: mixinextras_version
 
     testImplementation platform('org.junit:junit-bom:5.11.4')
     testImplementation 'org.junit.jupiter:junit-jupiter'

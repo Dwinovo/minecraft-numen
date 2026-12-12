@@ -620,9 +620,14 @@ Thread.ofVirtual().name(n).start(r)    →  守护平台线程(缓存线程池)
 - 聊天栏流式行:私有 `addMessage(内容, 签名, 刻, 标签, 只重排)` 不记日志地入栏(没有 `addMessageToDisplayQueue`)。
 
 ### mixin
-- Forge 47 不带 MixinExtras(开发运行实测缺 `Operation` 类;Fabric 的加载器带)。1.21.1 上用到它的地方在这一代都只用 Mixin 自己的注入:
-  `@WrapMethod` 改成 `@Inject` HEAD/RETURN 成对写法,测试夹具 `GameTestServerWorldMixin` 的 `@WrapOperation`/`@ModifyExpressionValue`
-  改成带被注入方法参数的 `@Redirect`。编译期也不放 MixinExtras,用到它就编译不过;成品不内嵌它。
+- Forge 47 不带 MixinExtras(开发运行实测缺 `Operation` 类),Fabric 的加载器(0.16.10 起)带。1.21.1 上用到它的地方这一代照写
+  (`@WrapOperation`、`@WrapMethod`、`@ModifyExpressionValue`、`@Local`),只改签名:Forge 上由 `numen-api/forge` 把 `mixinextras-forge` 0.5.3 经 `jarJar`
+  内嵌进发行 jar(别的模组也内嵌了就由加载器挑高的一份;开发运行里是 `minecraftLibrary`),编译期 common 与联动按 `mixinextras-common` 0.5.3 编译;
+  Fabric 的加载器定在 0.18.1。Forge 的 `ServerPlayer` 构造没有 `ClientInformation`,`PlayerListRespawnMixin` 包的是三参那一处;
+  `PlayerAdvancementsRewardMixin` 包的是 `award(Advancement, String)`;车万女仆的 `TaskFeedOwnerMixin` 仍是 `@Pseudo`(Forge 上 mixin 配置
+  不能按目标模组在场与否挂,没装车万女仆时目标类不存在、这份 mixin 静默跳过)。
+- 同伴语音的取数:Forge 的补丁把 `SoundEngine.play` 的取数改成调 `SoundInstance.getStream` 钩子,由子类覆写(`ForgeEntityVoiceSound`);Fabric 与 1.21.1
+  相同,fabric 模块的 `MixinSoundEngine` 用 `@WrapOperation` 包住 `SoundBufferLibrary.getStream` 那一处(不独占,fabric-sound-api 也在这里换取数)。
 - 玩家连接唯一的下行出口是 `ServerGamePacketListenerImpl.send(Packet, PacketSendListener)`(`MixinServerGamePacketListener`)。
 
 ### 数据与目录

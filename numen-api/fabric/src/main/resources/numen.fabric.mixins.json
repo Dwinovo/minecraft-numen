@@ -6,7 +6,9 @@
   "mixins": [
     "MixinPlayerList"
   ],
-  "client": [],
+  "client": [
+    "MixinSoundEngine"
+  ],
   "server": [],
   "injectors": {
     "defaultRequire": 1
