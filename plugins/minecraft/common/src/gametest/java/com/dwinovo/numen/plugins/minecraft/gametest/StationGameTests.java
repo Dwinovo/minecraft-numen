@@ -9,6 +9,8 @@ import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.Difficulty;
+import net.minecraft.world.effect.MobEffect;
+import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
@@ -231,8 +233,9 @@ public class StationGameTests {
                     helper.assertTrue(set.get().done(), "the program has not finished");
                     helper.assertTrue(set.get().ranToTheEnd() && set.get().receipt().contains("haste/1"),
                             "set did not hand back haste on one level: " + set.get().receipt());
-                    helper.assertTrue("minecraft:haste".equals(beaconData(helper, beacon).getString("primary_effect")),
-                            "the beacon's primary effect is " + beaconData(helper, beacon).getString("primary_effect"));
+                    // 这一代信标存的主效果是效果的数字编号("Primary")
+                    helper.assertTrue(beaconData(helper, beacon).getInt("Primary") == MobEffect.getId(MobEffects.DIG_SPEED),
+                            "the beacon's primary effect is " + beaconData(helper, beacon).getInt("Primary"));
                     helper.assertTrue(companion.getInventory().countItem(Items.IRON_INGOT) == 1,
                             "she carries " + companion.getInventory().countItem(Items.IRON_INGOT) + " ingots, not 1");
                     helper.assertTrue(companion.containerMenu == companion.inventoryMenu, "the beacon was left open");
