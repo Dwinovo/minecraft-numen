@@ -26,7 +26,6 @@ import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.flag.FeatureFlagSet;
-import net.minecraft.world.item.alchemy.PotionBrewing;
 import net.minecraft.world.item.crafting.RecipeAccess;
 import net.minecraft.world.attribute.EnvironmentAttributeSystem;
 import net.minecraft.world.level.BlockGetter;
@@ -40,7 +39,6 @@ import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.EntityBlock;
 import net.minecraft.world.level.block.entity.BlockEntity;
-import net.minecraft.world.level.block.entity.FuelValues;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.chunk.ChunkSource;
@@ -393,16 +391,6 @@ final class SceneLevel extends Level implements BlockAndTintGetter {
     @Override
     public RecipeAccess recipeAccess() {
         return connection.recipes();
-    }
-
-    @Override
-    public FuelValues fuelValues() {
-        return connection.fuelValues();
-    }
-
-    @Override
-    public PotionBrewing potionBrewing() {
-        return connection.potionBrewing();
     }
 
     @Override

@@ -4,13 +4,13 @@ import com.dwinovo.numen.api.client.ui.svg.PixelGrid;
 import com.dwinovo.numen.api.client.ui.svg.RoundRectRaster;
 import com.dwinovo.numen.api.mixin.inject.GameRendererAccessor;
 import com.dwinovo.numen.api.mixin.inject.GuiRendererAccessor;
-import com.mojang.blaze3d.GpuFormat;
+import com.mojang.renderpearl.api.GpuFormat;
 import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.pipeline.TextureTarget;
 import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.textures.FilterMode;
-import com.mojang.blaze3d.textures.GpuSampler;
-import com.mojang.blaze3d.textures.GpuTextureView;
+import com.mojang.renderpearl.api.textures.FilterMode;
+import com.mojang.renderpearl.api.textures.GpuSampler;
+import com.mojang.renderpearl.api.textures.GpuTextureView;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.render.GuiRenderer;
@@ -53,7 +53,7 @@ public final class Layer {
         RenderTarget main = Minecraft.getInstance().gameRenderer.mainRenderTarget();
         if (main.width <= 0 || main.height <= 0) return;   // 窗口最小化:没有可画的地方
         if (target == null) {
-            target = new TextureTarget("numen_layer", main.width, main.height, true, GpuFormat.RGBA8_UNORM);
+            target = new TextureTarget("numen_layer", main.width, main.height, GpuFormat.RGBA8_UNORM, GpuFormat.D32_FLOAT);
         } else if (target.width != main.width || target.height != main.height) {
             target.resize(main.width, main.height);
         }

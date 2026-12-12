@@ -3,7 +3,9 @@ package com.dwinovo.numen.api.client.scene;
 import com.dwinovo.numen.api.scene.SceneCamera;
 import com.dwinovo.numen.api.scene.Shot;
 import com.mojang.blaze3d.ProjectionType;
+import com.mojang.blaze3d.pipeline.TextureTarget;
 import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.renderpearl.api.commands.RenderPass;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.Minecraft;
@@ -12,6 +14,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.util.LightCoordsUtil;
 import net.minecraft.client.renderer.ProjectionMatrixBuffer;
 import net.minecraft.client.renderer.SubmitNodeStorage;
+import net.minecraft.client.renderer.feature.FeatureRenderDispatcher;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
@@ -26,6 +29,8 @@ import org.joml.Vector4f;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Optional;
+import java.util.OptionalDouble;
 import java.util.OptionalInt;
 
 /**
@@ -75,7 +80,7 @@ final class SceneLabels {
      * @param level      这张图的假世界
      * @param drawn      画出来了的实体
      */
-    static Marks mark(Minecraft game, Matrix4f projection, Matrix4f rotation, SceneCamera view, SceneLevel level,
+    static Marks mark(Minecraft game, TextureTarget target, Matrix4f projection, Matrix4f rotation, SceneCamera view, SceneLevel level,
                       List<SceneEntities.Restored> drawn) {
         int width = view.width();
         int height = view.height();
@@ -97,7 +102,7 @@ final class SceneLabels {
         }
         inFrame.sort(Comparator.comparingDouble(
                 placed -> placed.restored().entity().getBoundingBox().getCenter().distanceToSqr(view.centre())));
-        List<Placed> labelled = draw(game, width, height, inFrame);
+        List<Placed> labelled = draw(game, target, width, height, inFrame);
         return new Marks(labelled.stream().map(placed -> seen(placed.restored())).toList(),
                 inFrame.stream().filter(placed -> !labelled.contains(placed)).map(placed -> seen(placed.restored())).toList(),
                 hidden);
@@ -182,12 +187,12 @@ final class SceneLabels {
      *
      * @return 标上了代号的那些
      */
-    private static List<Placed> draw(Minecraft game, int width, int height, List<Placed> placed) {
+    private static List<Placed> draw(Minecraft game, TextureTarget target, int width, int height, List<Placed> placed) {
         List<Placed> labelled = new ArrayList<>();
         if (placed.isEmpty()) {
             return labelled;
         }
-        RenderSystem.getDevice().createCommandEncoder().clearDepthTexture(RenderSystem.outputDepthTextureOverride.texture(),
+        RenderSystem.getDevice().createCommandEncoder().clearDepthTexture(target.getDepthTexture(),
                 RenderSystem.DEFAULT_DEPTH_CLEAR_VALUE);
         Matrix4fStack modelView = RenderSystem.getModelViewStack();
         modelView.pushMatrix();
@@ -230,7 +235,13 @@ final class SceneLabels {
                 storage.order(1).submitText(pose, PLATE_PADDING, PLATE_PADDING, Component.literal(plate.text()).getVisualOrderText(),
                         false, Font.DisplayMode.NORMAL, LightCoordsUtil.FULL_BRIGHT, TEXT_COLOUR, 0, 0);
             }
-            game.gameRenderer.featureRenderDispatcher().renderAllFeatures(storage);
+            try (FeatureRenderDispatcher.PreparedFrame frame = game.gameRenderer.featureRenderDispatcher().prepareFrame(storage);
+                 RenderPass pass = RenderSystem.getDevice().createCommandEncoder().createRenderPass(
+                         () -> "numen look labels", target.getColorTextureView(), Optional.empty(),
+                         target.getDepthTextureView(), OptionalDouble.empty())) {
+                RenderSystem.bindDefaultUniforms(pass);
+                FeatureRenderDispatcher.renderAllFeatures(pass, frame);
+            }
             return labelled;
         } finally {
             modelView.popMatrix();

@@ -8,18 +8,18 @@ import com.dwinovo.numen.api.scene.SceneCamera;
 import com.dwinovo.numen.api.scene.ScenePainter;
 import com.dwinovo.numen.api.scene.SceneRequest;
 import com.dwinovo.numen.api.scene.Shot;
-import com.mojang.blaze3d.GpuFormat;
-import com.mojang.blaze3d.IndexType;
-import com.mojang.blaze3d.PrimitiveTopology;
+import com.mojang.renderpearl.api.GpuFormat;
+import com.mojang.renderpearl.api.pipeline.IndexType;
+import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
 import com.mojang.blaze3d.ProjectionType;
-import com.mojang.blaze3d.buffers.GpuBuffer;
-import com.mojang.blaze3d.buffers.GpuBufferSlice;
-import com.mojang.blaze3d.pipeline.RenderPipeline;
+import com.mojang.renderpearl.api.buffers.GpuBuffer;
+import com.mojang.renderpearl.api.buffers.GpuBufferSlice;
+import com.mojang.renderpearl.api.pipeline.RenderPipeline;
 import com.mojang.blaze3d.pipeline.TextureTarget;
 import com.mojang.blaze3d.platform.Lighting;
 import com.mojang.blaze3d.platform.NativeImage;
-import com.mojang.blaze3d.systems.GpuDevice;
-import com.mojang.blaze3d.systems.RenderPass;
+import com.mojang.renderpearl.api.device.GpuDevice;
+import com.mojang.renderpearl.api.commands.RenderPass;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.MeshData;
@@ -36,9 +36,10 @@ import net.minecraft.client.renderer.fog.FogRenderer;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.entity.state.EntityRenderState;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
-import net.minecraft.client.renderer.DynamicUniforms;
+import net.minecraft.client.renderer.DynamicGpuData;
 import net.minecraft.client.renderer.GlobalSettingsUniform;
 import net.minecraft.client.renderer.SubmitNodeStorage;
+import net.minecraft.client.renderer.feature.FeatureRenderDispatcher;
 import net.minecraft.client.renderer.ProjectionMatrixBuffer;
 import net.minecraft.client.renderer.SectionBufferBuilderPack;
 import net.minecraft.client.renderer.block.BlockAndTintGetter;
@@ -57,7 +58,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.dimension.DimensionType;
 import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.phys.Vec3;
-import com.mojang.blaze3d.textures.FilterMode;
+import com.mojang.renderpearl.api.textures.FilterMode;
 import net.minecraft.client.renderer.texture.AbstractTexture;
 import net.minecraft.client.renderer.texture.TextureAtlas;
 import org.joml.Matrix4f;
@@ -122,7 +123,7 @@ public final class ClientScenePainter implements ScenePainter {
                 return;
             }
             try (mesh) {
-                RenderPipeline pipeline = layer.pipeline();
+                RenderPipeline pipeline = layer.pipeline(false);
                 GpuDevice device = RenderSystem.getDevice();
                 GpuBuffer vertices = device.createBuffer(() -> "numen look vertices", GpuBuffer.USAGE_VERTEX, mesh.vertexBuffer());
                 GpuBuffer indices;
@@ -137,16 +138,18 @@ public final class ClientScenePainter implements ScenePainter {
                 }
                 AbstractTexture blocks = Minecraft.getInstance().getTextureManager().getTexture(TextureAtlas.LOCATION_BLOCKS);
                 // 网格里的坐标已是相机相对的:区块原点是零,模型视图是此刻栈顶的旋转
+                GpuBufferSlice terrain = RenderSystem.getDynamicUniforms().writeTerrainTransform(
+                        RenderSystem.getModelViewMatrixCopy(), blocks.getTextureView().getWidth(0), blocks.getTextureView().getHeight(0));
                 GpuBufferSlice section = RenderSystem.getDynamicUniforms().writeChunkSections(
-                        new DynamicUniforms.ChunkSectionInfo(RenderSystem.getModelViewMatrixCopy(), 0, 0, 0, 1f,
-                                blocks.getTextureView().getWidth(0), blocks.getTextureView().getHeight(0)))[0];
+                        new DynamicGpuData.ChunkSectionInfo(0, 0, 0, 1f))[0];
                 try (RenderPass pass = device.createCommandEncoder().createRenderPass(
                         () -> "numen " + layer.label(), target.getColorTextureView(), Optional.empty(),
                         target.getDepthTextureView(), OptionalDouble.empty())) {
                     RenderSystem.bindDefaultUniforms(pass);
-                    pass.setPipeline(pipeline);
-                    pass.bindTexture("Sampler0", blocks.getTextureView(), blocks.getSampler());
-                    pass.bindTexture("Sampler2", Minecraft.getInstance().gameRenderer.lightmap(),
+                    pass.setPipeline(RenderSystem.getCompiledPipeline(pipeline));
+                    pass.setUniform("TerrainUniform", terrain);
+                    pass.setUniform("Sampler0", blocks.getTextureView(), blocks.getSampler());
+                    pass.setUniform("Sampler2", Minecraft.getInstance().gameRenderer.lightmap(),
                             RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR));
                     pass.setUniform("ChunkSection", section);
                     pass.setVertexBuffer(0, vertices.slice());
@@ -335,6 +338,12 @@ public final class ClientScenePainter implements ScenePainter {
         }
 
         @Override
+        public VertexConsumer setUv3(float u, float v) {
+            to.setUv3(u, v);
+            return this;
+        }
+
+        @Override
         public VertexConsumer setNormal(float x, float y, float z) {
             to.setNormal(x, y, z);
             return this;
@@ -386,13 +395,11 @@ public final class ClientScenePainter implements ScenePainter {
         cameraState.blockPos = BlockPos.containing(position);
         cameraState.orientation = new Quaternionf(camera.rotation());
 
-        TextureTarget target = new TextureTarget("numen_look", view.width(), view.height(), true, GpuFormat.RGBA8_UNORM);
+        TextureTarget target = new TextureTarget("numen_look", view.width(), view.height(), GpuFormat.RGBA8_UNORM, GpuFormat.D32_FLOAT);
         float[] background = hasOpenSky(prepared.scene().dimensionType().value()) ? SKY_BACKGROUND : DARK_BACKGROUND;
         RenderSystem.getDevice().createCommandEncoder().clearColorAndDepthTextures(target.getColorTexture(),
                 new Vector4f(background[0], background[1], background[2], 1f), target.getDepthTexture(),
                 RenderSystem.DEFAULT_DEPTH_CLEAR_VALUE);
-        RenderSystem.outputColorTextureOverride = target.getColorTextureView();
-        RenderSystem.outputDepthTextureOverride = target.getDepthTextureView();
         RenderSystem.backupProjectionMatrix();
         Matrix4f projection = projection(view, false);
         ProjectionMatrixBuffer projectionBuffer = new ProjectionMatrixBuffer("numen_look");
@@ -405,7 +412,7 @@ public final class ClientScenePainter implements ScenePainter {
         // 网格的坐标已是相机相对的,全局设置里的相机位置就得是零,不能用主画面的
         GpuBuffer mainGlobals = RenderSystem.getGlobalSettingsUniform();
         GlobalSettingsUniform globals = new GlobalSettingsUniform();
-        globals.update(view.width(), view.height(), game.options.glintStrength().get(), 0L, game.getDeltaTracker(), 0, Vec3.ZERO,
+        globals.update(view.width(), view.height(), game.options.glintStrength().get(), 0L, 0f, 0, Vec3.ZERO,
                 false);
         GpuBufferSlice mainLights = RenderSystem.getShaderLights();
         GpuBufferSlice mainFog = RenderSystem.getShaderFog();
@@ -434,10 +441,16 @@ public final class ClientScenePainter implements ScenePainter {
                 setHudHidden(game, hideGui);
             } finally {
                 // 提交的东西此刻画在我们的画布上
-                game.gameRenderer.featureRenderDispatcher().renderAllFeatures(collector);
+                try (FeatureRenderDispatcher.PreparedFrame frame = game.gameRenderer.featureRenderDispatcher().prepareFrame(collector);
+                     RenderPass pass = RenderSystem.getDevice().createCommandEncoder().createRenderPass(
+                             () -> "numen look features", target.getColorTextureView(), Optional.empty(),
+                             target.getDepthTextureView(), OptionalDouble.empty())) {
+                    RenderSystem.bindDefaultUniforms(pass);
+                    FeatureRenderDispatcher.renderAllFeatures(pass, frame);
+                }
             }
             meshed.draw(ChunkSectionLayer.TRANSLUCENT, target);
-            SceneLabels.Marks marks = SceneLabels.mark(game, projection, rotation, view, level, drawn);
+            SceneLabels.Marks marks = SceneLabels.mark(game, target, projection, rotation, view, level, drawn);
             AtomicReference<NativeImage> read = new AtomicReference<>();
             Screenshot.takeScreenshot(target, read::set);
             NativeImage image = read.get();
@@ -452,8 +465,6 @@ public final class ClientScenePainter implements ScenePainter {
             blockEntityDispatcher.prepare(game.gameRenderer.mainCamera().position());
             modelView.popMatrix();
             RenderSystem.restoreProjectionMatrix();
-            RenderSystem.outputColorTextureOverride = null;
-            RenderSystem.outputDepthTextureOverride = null;
             projectionBuffer.close();
             RenderSystem.setGlobalSettingsUniform(mainGlobals);
             globals.close();
