@@ -115,10 +115,13 @@ public final class StationCompanionTask<V> extends AbstractCompanionTask<Station
             fail(where + " closed before the work was done" + soFar(), FailureType.UNKNOWN);
             return TaskState.FAILED;
         }
-        return switch (r.steps.get(at)) {
-            case Move move -> move(move);
-            case Deed deed -> perform(deed);
-        };
+        var selected = r.steps.get(at);
+        if (selected instanceof Move move) {
+            return move(move);
+        } else {
+            Deed deed = (Deed) selected;
+            return perform(deed);
+        }
     }
 
     /** 右键目标,等它的界面打开;开的不是这件活要的那一种就收场。点开的界面要留着(这件活接着在里面做事),所以点击带着"不合"。 */

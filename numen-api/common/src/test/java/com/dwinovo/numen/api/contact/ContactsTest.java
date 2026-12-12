@@ -131,7 +131,7 @@ class ContactsTest {
         // 面板读回来的:哪段聊天、最后那句是谁说的什么(原样,不带转义)、它前面还有几句别人的话
         assertEquals(List.of(new ChatBlock.Heard(id, "Mining crew", "Momo", "I join", 2)), ChatBlock.heard(unfolded.text()));
         assertEquals("@Hana mine <b>coal</b> & iron", ChatBlock.heard(unfolded.text().replace(
-                "[player@c4c4c4 (Momo), a companion] I join\n", "")).getFirst().text());
+                "[player@c4c4c4 (Momo), a companion] I join\n", "")).get(0).text());
     }
 
     private static long lastSeq(com.dwinovo.numen.api.db.Reads reads, String chat) {
@@ -145,7 +145,7 @@ class ContactsTest {
         contacts();
         say(HER_FRIEND, "player@d3d3d3", "Found <diamonds>");
 
-        String chat = get(database.read(reads -> Chats.summaries(reads, SHE).getFirst().chat().id()));
+        String chat = get(database.read(reads -> Chats.summaries(reads, SHE).get(0).chat().id()));
         Contacts.Unfolded unfolded = get(database.read(reads ->
                 Contacts.unfold(reads, ROSTER, SHE, new MessageRef(chat, lastSeq(reads, chat)), null)));
 
@@ -193,7 +193,7 @@ class ContactsTest {
             say(HER_FRIEND, "player@d3d3d3", "word " + i);
         }
         get(Contacts.read(database, ROSTER, sink, SHE, "player@c4c4c4", null, 3));   // 读到第 3 条
-        String chat = get(database.read(reads -> Chats.summaries(reads, SHE).getFirst().chat().id()));
+        String chat = get(database.read(reads -> Chats.summaries(reads, SHE).get(0).chat().id()));
 
         // 前一条指针指着第 1 条:起点取它与她读到的地方里大的,所以只剩第 4 条
         String text = get(database.read(reads -> Contacts.unfold(reads, ROSTER, SHE, new MessageRef(chat, 4), 1L))).text();
@@ -224,7 +224,7 @@ class ContactsTest {
         assertTrue(second.contains("#4 [") && second.contains("#5 [") && !second.contains("more message"), second);
         assertEquals("No unread messages in player@c4c4c4.", nothing);
         assertTrue(earlier.contains("#1 [") && earlier.contains("#2 [") && !earlier.contains("#3"), earlier);
-        long unread = get(database.read(reads -> Chats.summaries(reads, SHE).getFirst().unread()));
+        long unread = get(database.read(reads -> Chats.summaries(reads, SHE).get(0).unread()));
         assertEquals(0, unread);
     }
 
@@ -274,7 +274,7 @@ class ContactsTest {
         assertThrows(ExecutionException.class,
                 () -> get(Contacts.send(database, ROSTER, sink, SHE, null, "player@c4c4c4", "never stored", false, failing)));
 
-        String chat = get(database.read(reads -> Chats.summaries(reads, SHE).getFirst().chat().id()));
+        String chat = get(database.read(reads -> Chats.summaries(reads, SHE).get(0).chat().id()));
         assertEquals(0, lastSeqOf(chat));
     }
 
@@ -301,13 +301,13 @@ class ContactsTest {
                 break;
             }
             get(turn);
-            Pointed woke = pointed.getLast();
+            Pointed woke = pointed.get(pointed.size() - 1);
             origin = woke.message();
             speaker = Party.companion(woke.companion().toString());
             sent++;
         }
 
-        String chat = get(database.read(reads -> Chats.summaries(reads, SHE).getFirst().chat().id()));
+        String chat = get(database.read(reads -> Chats.summaries(reads, SHE).get(0).chat().id()));
         List<Integer> relays = get(database.read(reads -> Messages.from(reads, chat, 1, 20).stream()
                 .map(message -> ((Message.Said) message).relay()).toList()));
         assertEquals(List.of(0, 1, 2, 3, 4, 5), relays, "every message of the exchange carries one more than the one that woke her");
@@ -318,7 +318,7 @@ class ContactsTest {
     void theUnreadChatCountLeavesOutTheChatsWithAPointerWaiting(Engine engine, @TempDir Path dir) throws Exception {
         open(engine, dir);
         contacts();
-        String direct = get(database.read(reads -> Chats.summaries(reads, SHE).getFirst().chat().id()));
+        String direct = get(database.read(reads -> Chats.summaries(reads, SHE).get(0).chat().id()));
         String group = group();
         say(HER_FRIEND, "player@d3d3d3", "to her directly");
         say(ALEX_P, Roster.groupId(group), "to the group");
@@ -371,8 +371,8 @@ class ContactsTest {
         var invite = get(Contacts.request(database, ROSTER, sink, STEVE.toString(), new Action.InviteToGroup(chat, UUID.randomUUID().toString())));
         assertTrue(invite.isPresent());
         assertEquals(1, notices.size());
-        assertTrue(notices.getFirst() instanceof Notice.RequestsChanged);
-        assertEquals(java.util.Set.of(STEVE_P, Party.person(invite.get().action().subject().id())), notices.getFirst().concerned());
+        assertTrue(notices.get(0) instanceof Notice.RequestsChanged);
+        assertEquals(java.util.Set.of(STEVE_P, Party.person(invite.get().action().subject().id())), notices.get(0).concerned());
     }
 
     @ParameterizedTest
@@ -390,8 +390,8 @@ class ContactsTest {
         List<Notice.Posted> posted = notices.stream().skip(1).map(Notice.Posted.class::cast).toList();
         assertEquals(List.of(Message.Code.LEFT, Message.Code.LEFT), posted.stream()
                 .map(notice -> ((Message.Event) notice.message()).code()).toList(), "Momo goes with Alex");
-        assertFalse(posted.getFirst().concerned().contains(ALEX_P), "he does not hear that he is gone");
-        assertTrue(posted.getFirst().concerned().contains(STEVE_P));
+        assertFalse(posted.get(0).concerned().contains(ALEX_P), "he does not hear that he is gone");
+        assertTrue(posted.get(0).concerned().contains(STEVE_P));
     }
 
     @ParameterizedTest
@@ -413,7 +413,7 @@ class ContactsTest {
         get(Contacts.read(database, ROSTER, sink, HER_FRIEND, "player@d3d3d3", null, 5));
 
         assertEquals(1, notices.size(), "the second read moved nothing");
-        Notice.ReadMoved moved = (Notice.ReadMoved) notices.getFirst();
+        Notice.ReadMoved moved = (Notice.ReadMoved) notices.get(0);
         assertEquals(HER_FRIEND, moved.party());
         assertEquals(2, moved.seq());
     }

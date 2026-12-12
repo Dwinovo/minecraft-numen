@@ -122,11 +122,14 @@ final class SceneEntities {
         // 这是我们自己的副本,代号由我们标,不画原版的名字牌
         entity.setCustomNameVisible(false);
         for (Packet<? super ClientGamePacketListener> packet : data.packets()) {
-            switch (packet) {
-                case ClientboundSetEntityDataPacket values -> entityData(entity, values);
-                case ClientboundSetEquipmentPacket equipment -> equipment(entity, equipment);
-                case ClientboundUpdateAttributesPacket attributes -> attributes(entity, attributes);
-                default -> { }
+            if (packet instanceof ClientboundSetEntityDataPacket values) {
+                entityData(entity, values);
+            } else if (packet instanceof ClientboundSetEquipmentPacket equipment) {
+                equipment(entity, equipment);
+            } else if (packet instanceof ClientboundUpdateAttributesPacket attributes) {
+                attributes(entity, attributes);
+            } else {
+
             }
         }
         level.addEntity(entity);
@@ -160,7 +163,7 @@ final class SceneEntities {
     private static void equipment(Entity entity, ClientboundSetEquipmentPacket packet) {
         if (entity instanceof LivingEntity living) {
             for (Pair<EquipmentSlot, ItemStack> slot : packet.getSlots()) {
-                living.setItemSlot(slot.getFirst(), slot.getSecond());
+                living.setItemSlot(slot.get(0), slot.getSecond());
             }
         }
     }

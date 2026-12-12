@@ -42,14 +42,14 @@ public final class SceneService {
         SceneRequest.Target target = request.target().orElse(null);
         if (target instanceof SceneRequest.Target.Entity named) {
             what = named.label();
-            switch (EntityLabel.find(level, named.label())) {
-                case EntityLabel.Match.Found<Entity> found -> targetEntity = found.entity();
-                case EntityLabel.Match.None<Entity> none -> {
-                    return new SceneReply.Refused("no " + named.label() + " nearby");
-                }
-                case EntityLabel.Match.Ambiguous<Entity> clash -> {
-                    return new SceneReply.Refused(EntityRef.clashed(named.label(), clash.candidates()));
-                }
+            var selected = EntityLabel.find(level, named.label());
+            if (selected instanceof EntityLabel.Match.Found<Entity> found) {
+                targetEntity = found.entity();
+            } else if (selected instanceof EntityLabel.Match.None<Entity>) {
+                return new SceneReply.Refused("no " + named.label() + " nearby");
+            } else if (selected instanceof EntityLabel.Match.Ambiguous<Entity> clash) {
+                return new SceneReply.Refused(EntityRef.clashed(named.label(), clash.candidates()));
+            
             }
         } else if (target instanceof SceneRequest.Target.Cell cell) {
             targetCell = new BlockPos(cell.x(), cell.y(), cell.z());

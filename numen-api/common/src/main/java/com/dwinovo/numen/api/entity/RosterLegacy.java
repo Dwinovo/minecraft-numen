@@ -6,6 +6,7 @@ import com.dwinovo.numen.api.entity.Attendance.Outside;
 import com.dwinovo.numen.api.entity.Attendance.Why;
 import com.dwinovo.numen.api.records.RosterBook;
 import com.mojang.serialization.Codec;
+import com.mojang.serialization.DataResult;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.UUIDUtil;
@@ -45,16 +46,16 @@ public final class RosterLegacy {
     }
 
     private static final Codec<Outside> OUTSIDE = RecordCodecBuilder.create(i -> i.group(
-            Codec.stringResolver(w -> w.name().toLowerCase(Locale.ROOT), RosterLegacy::whyOf)
+            Codec.STRING.comapFlatMap(RosterLegacy::whyOf, w -> w.name().toLowerCase(Locale.ROOT))
                     .fieldOf("why").forGetter(Outside::why),
             Codec.STRING.optionalFieldOf("reason", "").forGetter(Outside::reason)
     ).apply(i, Outside::new));
 
-    private static Why whyOf(String name) {
+    private static DataResult<Why> whyOf(String name) {
         for (Why why : Why.values()) {
-            if (why.name().equalsIgnoreCase(name)) return why;
+            if (why.name().equalsIgnoreCase(name)) return DataResult.success(why);
         }
-        return null;
+        return DataResult.error(() -> "Unknown element name:" + name);
     }
 
     private static final Codec<Old> OLD = RecordCodecBuilder.create(i -> i.group(
@@ -99,6 +100,6 @@ public final class RosterLegacy {
     /** 一份存档数据里存的那段名册;解不出来抛出。 */
     public static Saved decode(CompoundTag saved) {
         return SAVED.parse(NbtOps.INSTANCE, saved)
-                .getOrThrow(error -> new IllegalStateException("Cannot read the saved companion registry: " + error));
+                .getOrThrow(false, error -> { throw new IllegalStateException("Cannot read the saved companion registry: " + error); });
     }
 }

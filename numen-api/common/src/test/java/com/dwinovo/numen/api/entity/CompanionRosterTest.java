@@ -60,7 +60,7 @@ class CompanionRosterTest {
         assertEquals(A, CompanionRoster.findByName(rows, "qAnUmEnBoDy"));
         assertNull(CompanionRoster.findByName(rows, "QaNumenBody_2"));
         assertNull(CompanionRoster.findByName(rows, "QaNumenBody "));
-        assertEquals("QaNumenBody", rows.getFirst().name(), "查找不改写名册中的原名");
+        assertEquals("QaNumenBody", rows.get(0).name(), "查找不改写名册中的原名");
     }
 
     @Test

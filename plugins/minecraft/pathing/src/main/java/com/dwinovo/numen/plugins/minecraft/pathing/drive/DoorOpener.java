@@ -29,17 +29,18 @@ final class DoorOpener {
         rig.entity.setShiftKeyDown(false);
         Mouse.Use use = rig.use(pos, null);
         rig.entity.setShiftKeyDown(sneaking);
-        return switch (use) {
-            case Mouse.Use.Pressed pressed when !pressed.changes().isEmpty() -> {
-                rig.ledger.used(pressed.changes());
-                if (PathLog.debugging()) {
-                    PathLog.debug("{} door {}", rig.who, Work.changes(pressed));
-                }
-                yield Beat.WORKED;
+        if (use instanceof Mouse.Use.Pressed pressed && (!pressed.changes().isEmpty())) {
+            rig.ledger.used(pressed.changes());
+            if (PathLog.debugging()) {
+                PathLog.debug("{} door {}", rig.who, Work.changes(pressed));
             }
-            case Mouse.Use.Refused refused -> Work.refused(rig, "door", refused.pos(), refused.reason());
-            case Mouse.Use.Pressed pressed -> Beat.IDLE;
-            case Mouse.Use.Waiting waiting -> Beat.IDLE;
-        };
+            return Beat.WORKED;
+        } else if (use instanceof Mouse.Use.Refused refused) {
+            return Work.refused(rig, "door", refused.pos(), refused.reason());
+        } else if (use instanceof Mouse.Use.Pressed) {
+            return Beat.IDLE;
+        } else {
+            return Beat.IDLE;
+        }
     }
 }

@@ -252,11 +252,15 @@ public final class PathLog {
 
     /** 一件改动:做什么、哪一格、原来是什么。 */
     private static String edit(Edit edit) {
-        return switch (edit) {
-            case Edit.Dig dig -> "dig " + pos(dig.pos()) + " " + block(dig.state());
-            case Edit.Place place -> "place " + pos(place.pos()) + " " + BuiltInRegistries.BLOCK.getKey(place.block());
-            case Edit.Door door -> "door " + pos(door.pos()) + " " + block(door.state());
-            case Edit.Catch caught -> "pour water " + pos(caught.pos());
-        };
+        if (edit instanceof Edit.Dig dig) {
+            return "dig " + pos(dig.pos()) + " " + block(dig.state());
+        } else if (edit instanceof Edit.Place place) {
+            return "place " + pos(place.pos()) + " " + BuiltInRegistries.BLOCK.getKey(place.block());
+        } else if (edit instanceof Edit.Door door) {
+            return "door " + pos(door.pos()) + " " + block(door.state());
+        } else {
+            Edit.Catch caught = (Edit.Catch) edit;
+            return "pour water " + pos(caught.pos());
+        }
     }
 }

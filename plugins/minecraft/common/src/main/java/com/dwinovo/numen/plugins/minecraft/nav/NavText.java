@@ -49,20 +49,32 @@ public final class NavText {
 
     /** 这个结局归到哪一种失败。 */
     public static FailureType type(Outcome outcome) {
-        return switch (outcome) {
-            case Outcome.Arrived arrived -> FailureType.UNKNOWN;
-            case Outcome.NoRoute noRoute -> FailureType.NO_PATH;
-            case Outcome.OutOfBudget budget -> FailureType.NO_PATH;
-            case Outcome.Unloaded unloaded -> FailureType.NO_PATH;
-            case Outcome.OverAlterBudget over -> FailureType.NO_PATH;
-            case Outcome.Stranded stranded -> FailureType.BOXED_IN;
-            case Outcome.Blocked blocked -> FailureType.BOXED_IN;
-            case Outcome.NeedsChanges needs -> FailureType.TERRAIN_BLOCKED;
-            case Outcome.NoMaterials none -> FailureType.NO_MATERIAL;
-            case Outcome.Denied denied -> FailureType.REFUSED;
-            case Outcome.Breathless breathless -> FailureType.HAZARD;
-            case Outcome.Grounded grounded -> type(grounded.lack());
-        };
+        if (outcome instanceof Outcome.Arrived) {
+            return FailureType.UNKNOWN;
+        } else if (outcome instanceof Outcome.NoRoute) {
+            return FailureType.NO_PATH;
+        } else if (outcome instanceof Outcome.OutOfBudget) {
+            return FailureType.NO_PATH;
+        } else if (outcome instanceof Outcome.Unloaded) {
+            return FailureType.NO_PATH;
+        } else if (outcome instanceof Outcome.OverAlterBudget) {
+            return FailureType.NO_PATH;
+        } else if (outcome instanceof Outcome.Stranded) {
+            return FailureType.BOXED_IN;
+        } else if (outcome instanceof Outcome.Blocked) {
+            return FailureType.BOXED_IN;
+        } else if (outcome instanceof Outcome.NeedsChanges) {
+            return FailureType.TERRAIN_BLOCKED;
+        } else if (outcome instanceof Outcome.NoMaterials) {
+            return FailureType.NO_MATERIAL;
+        } else if (outcome instanceof Outcome.Denied) {
+            return FailureType.REFUSED;
+        } else if (outcome instanceof Outcome.Breathless) {
+            return FailureType.HAZARD;
+        } else {
+            Outcome.Grounded grounded = (Outcome.Grounded) outcome;
+            return type(grounded.lack());
+        }
     }
 
     /** 缺的是身上的东西(鞘翅、烟花、耐久),模型能补;别的是这一趟飞不起来。 */
@@ -485,16 +497,18 @@ public final class NavText {
         Map<BlockPos, BlockState> doorsBefore = new LinkedHashMap<>();
         Map<BlockPos, BlockState> doorsAfter = new LinkedHashMap<>();
         for (EditLedger.Entry entry : entries) {
-            switch (entry) {
-                case EditLedger.Dug dug -> heap(broke, dug.before().getBlock(), dug.pos());
-                case EditLedger.Placed p when !p.after().getFluidState().isEmpty() ->
-                        heap(poured, p.after().getBlock(), p.pos());
-                case EditLedger.Placed p when p.after().isAir() -> heap(scooped, p.before().getBlock(), p.pos());
-                case EditLedger.Placed p -> heap(placed, p.after().getBlock(), p.pos());
-                case EditLedger.Toggled toggled -> {
-                    doorsBefore.putIfAbsent(toggled.pos(), toggled.before());
-                    doorsAfter.put(toggled.pos(), toggled.after());
-                }
+            if (entry instanceof EditLedger.Dug dug) {
+                heap(broke, dug.before().getBlock(), dug.pos());
+            } else if (entry instanceof EditLedger.Placed p && (!p.after().getFluidState().isEmpty())) {
+                heap(poured, p.after().getBlock(), p.pos());
+            } else if (entry instanceof EditLedger.Placed p && (p.after().isAir())) {
+                heap(scooped, p.before().getBlock(), p.pos());
+            } else if (entry instanceof EditLedger.Placed p) {
+                heap(placed, p.after().getBlock(), p.pos());
+            } else if (entry instanceof EditLedger.Toggled toggled) {
+                doorsBefore.putIfAbsent(toggled.pos(), toggled.before());
+                doorsAfter.put(toggled.pos(), toggled.after());
+            
             }
         }
         Map<Block, List<BlockPos>> opened = new LinkedHashMap<>();
@@ -555,15 +569,20 @@ public final class NavText {
     }
 
     private static String action(NumenPlayer her, BodyAction action) {
-        return switch (action) {
-            case BodyAction.Held h when h.item() == Items.AIR -> "put away what was in my hand";
-            case BodyAction.Held h when h.from() == Hotbar.OFFHAND -> "swapped " + StackLabel.brief(her, h.stack())
+        if (action instanceof BodyAction.Held h && (h.item() == Items.AIR)) {
+            return "put away what was in my hand";
+        } else if (action instanceof BodyAction.Held h && (h.from() == Hotbar.OFFHAND)) {
+            return "swapped " + StackLabel.brief(her, h.stack())
                     + " from my offhand into my hand";
-            case BodyAction.Held h when h.from() == h.to() -> "switched to " + StackLabel.brief(her, h.stack())
+        } else if (action instanceof BodyAction.Held h && (h.from() == h.to())) {
+            return "switched to " + StackLabel.brief(her, h.stack())
                     + " in my hotbar";
-            case BodyAction.Held h -> "took " + StackLabel.brief(her, h.stack()) + " from my inventory into my hand";
-            case BodyAction.Conjured c -> "took a stack of " + item(c.item()) + " from the creative inventory";
-        };
+        } else if (action instanceof BodyAction.Held h) {
+            return "took " + StackLabel.brief(her, h.stack()) + " from my inventory into my hand";
+        } else {
+            BodyAction.Conjured c = (BodyAction.Conjured) action;
+            return "took a stack of " + item(c.item()) + " from the creative inventory";
+        }
     }
 
     // ==================== 预算账 ====================

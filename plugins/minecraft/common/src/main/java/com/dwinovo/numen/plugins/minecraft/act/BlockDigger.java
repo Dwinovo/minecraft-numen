@@ -65,16 +65,20 @@ public final class BlockDigger {
         if (!target.equals(player.mouse().pressing())) {
             new ToolChoice(Snapshots.of(player)).take(player.level().getBlockState(target), player.hotbar()).ifPresent(told);
         }
-        return switch (player.mouse().dig(target)) {
-            case Strike.Swinging swinging -> DigResult.PROGRESSING;
-            case Strike.Missed missed -> DigResult.OUT_OF_REACH;
-            case Strike.Broke broke -> DigResult.BROKE;
-            case Strike.Refused refused -> {
-                Verdict verdict = refused.reason().verdict();
-                refusal = verdict != null ? verdict : Verdict.deny(SERVER_REFUSED);
-                yield DigResult.REFUSED;
-            }
-        };
+        var selected = player.mouse().dig(target);
+        if (selected instanceof Strike.Swinging) {
+            return DigResult.PROGRESSING;
+        } else if (selected instanceof Strike.Missed) {
+            return DigResult.OUT_OF_REACH;
+        } else if (selected instanceof Strike.Broke) {
+            return DigResult.BROKE;
+        } else {
+            Strike.Refused refused = (Strike.Refused) selected;
+            Verdict verdict = refused.reason().verdict();
+            refusal = verdict != null ? verdict : Verdict.deny(SERVER_REFUSED);
+            return DigResult.REFUSED;
+        
+        }
     }
 
     /** 正在挖的那一格送过一次 STOP、方块还在({@link com.dwinovo.numen.api.entity.Mouse#stopSent})。 */

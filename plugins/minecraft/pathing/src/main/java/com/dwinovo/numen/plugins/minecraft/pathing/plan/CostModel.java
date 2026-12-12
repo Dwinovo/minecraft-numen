@@ -424,12 +424,15 @@ public final class CostModel {
     public double workTicks(Maneuver m) {
         double ticks = 0;
         for (Edit edit : m.edits()) {
-            ticks += switch (edit) {
-                case Edit.Dig dig -> tools.ticks(dig.state(), dig.eyeInWater(), dig.grounded());
-                case Edit.Catch caught -> ActionCosts.SCOOP_WATER;
-                case Edit.Place place -> 0;
-                case Edit.Door door -> 0;
-            };
+            if (edit instanceof Edit.Dig dig) {
+                ticks += tools.ticks(dig.state(), dig.eyeInWater(), dig.grounded());
+            } else if (edit instanceof Edit.Catch) {
+                ticks += ActionCosts.SCOOP_WATER;
+            } else if (edit instanceof Edit.Place) {
+                ticks += 0;
+            } else {
+                ticks += 0;
+            }
         }
         return ticks;
     }

@@ -177,7 +177,7 @@ public final class SkinSigning implements AutoCloseable {
                 if (closed) {
                     return;
                 }
-                job = queue.getFirst();
+                job = queue.get(0);
                 job.state = State.SIGNING;
             }
             Signed signed = null;

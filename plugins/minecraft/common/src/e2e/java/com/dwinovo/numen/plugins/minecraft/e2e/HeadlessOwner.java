@@ -260,13 +260,18 @@ final class HeadlessOwner implements AutoCloseable {
 
     @SuppressWarnings("unchecked")
     private static void encode(CustomPacketPayload payload, ByteBuf buf) {
-        switch (payload) {
-            case HelloPayload p -> HelloPayload.STREAM_CODEC.encode(buf, p);
-            case ClientCapsPayload p -> ClientCapsPayload.STREAM_CODEC.encode(buf, p);
-            case SeatPayload p -> SeatPayload.TO_SERVER_CODEC.encode(buf, p);
-            case FragmentPayload p -> FragmentPayload.TO_SERVER_CODEC.encode(buf, p);
-            case ConsentReplyPayload p -> ConsentReplyPayload.STREAM_CODEC.encode(buf, p);
-            default -> throw new IllegalArgumentException("the headless owner does not send " + payload.type().id());
+        if (payload instanceof HelloPayload p) {
+            HelloPayload.STREAM_CODEC.encode(buf, p);
+        } else if (payload instanceof ClientCapsPayload p) {
+            ClientCapsPayload.STREAM_CODEC.encode(buf, p);
+        } else if (payload instanceof SeatPayload p) {
+            SeatPayload.TO_SERVER_CODEC.encode(buf, p);
+        } else if (payload instanceof FragmentPayload p) {
+            FragmentPayload.TO_SERVER_CODEC.encode(buf, p);
+        } else if (payload instanceof ConsentReplyPayload p) {
+            ConsentReplyPayload.STREAM_CODEC.encode(buf, p);
+        } else {
+            throw new IllegalArgumentException("the headless owner does not send " + payload.type().id());
         }
     }
 

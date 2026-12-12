@@ -57,30 +57,27 @@ public record Destination(Arrival arrival, Goal goal, BlockPos toward) {
      * @param from 从哪儿去:坐标缺的那一截照它补("朝哪儿"那一格),一堆格子按离它的远近挑成员
      */
     public static Destination of(NumenPlayer her, Arrival arrival, BlockPos from) {
-        return switch (arrival.to()) {
-            case Where.Cells cells -> cells(her, arrival, cells.cells(), from);
-            case Where.Cell cell -> cell(her, arrival, cell.pos());
-            case Where.Mob mob -> {
-                Entity entity = mob.ref().in(her.serverLevel());
-                if (entity == null || entity == her) {
-                    throw new Gone(mob.ref() + " is not near you — it died, left, or is in an unloaded chunk or another "
-                            + "dimension; minecraft.scan.entities() lists who is around");
-                }
-                if (arrival.how() == Arrival.How.BESIDE && entity instanceof ItemEntity item) {
-                    yield new Destination(arrival, new ItemReach(item.getBoundingBox()), item.blockPosition());
-                }
-                yield cell(her, arrival, entity.blockPosition());
+        var selected = arrival.to();
+        if (selected instanceof Where.Cells cells) {
+            return cells(her, arrival, cells.cells(), from);
+        } else if (selected instanceof Where.Cell cell) {
+            return cell(her, arrival, cell.pos());
+        } else if (selected instanceof Where.Mob mob) {
+            Entity entity = mob.ref().in(her.serverLevel());
+            if (entity == null || entity == her) {
+                throw new Gone(mob.ref() + " is not near you — it died, left, or is in an unloaded chunk or another "
+                        + "dimension; minecraft.scan.entities() lists who is around");
             }
             if (arrival.how() == Arrival.How.BESIDE && entity instanceof ItemEntity item) {
                 return new Destination(arrival, new ItemReach(item.getBoundingBox()), item.blockPosition());
             }
             return cell(her, arrival, entity.blockPosition());
-        } else if (where instanceof Where.Column column) {
+        } else if (selected instanceof Where.Column column) {
             Goals.Position position = Goals.column(column.x(), column.z());
             return new Destination(arrival, ranged(arrival, position),
                     new BlockPos(column.x(), from.getY(), column.z()));
         } else {
-            Where.Height height = (Where.Height) where;
+            Where.Height height = (Where.Height) selected;
             return new Destination(arrival, Goals.level(height.y()),
                     new BlockPos(from.getX(), height.y(), from.getZ()));
         }

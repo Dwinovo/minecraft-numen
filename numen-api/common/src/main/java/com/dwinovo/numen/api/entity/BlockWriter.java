@@ -11,7 +11,6 @@ import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 
 /**
@@ -81,11 +80,6 @@ public final class BlockWriter {
             return Write.UNCHANGED;
         }
         BlockItem.updateCustomBlockEntityTag(level, body, pos, placing);
-        BlockEntity entity = level.getBlockEntity(pos);
-        if (entity != null) {
-            entity.applyComponentsFromItemStack(placing);
-            entity.setChanged();
-        }
         desired.getBlock().setPlacedBy(level, pos, desired, body, placing);
         hearFromNeighbours(level, pos);
         return Write.WRITTEN;

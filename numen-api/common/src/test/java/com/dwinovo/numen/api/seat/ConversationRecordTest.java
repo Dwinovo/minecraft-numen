@@ -235,8 +235,8 @@ class ConversationRecordTest {
 
         assertEquals(3, pages, "130 rows, 60 a page");
         assertEquals(130, whole.size());
-        assertEquals(said("第0句"), whole.getFirst());
-        assertEquals(said("第129句"), whole.getLast());
+        assertEquals(said("第0句"), whole.get(0));
+        assertEquals(said("第129句"), whole.get(whole.size() - 1));
     }
 
     @ParameterizedTest

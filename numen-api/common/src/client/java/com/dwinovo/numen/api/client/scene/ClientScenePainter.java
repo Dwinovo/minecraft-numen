@@ -140,22 +140,25 @@ public final class ClientScenePainter implements ScenePainter {
 
     /** 图的中心要放在她以外的什么上:一格的中心,或那只实体还原出来的包围盒中心;看她自己是空。 */
     private static Optional<Vec3> otherCentre(Scene scene, SceneEntities.Result entities) {
-        return switch (scene.focus()) {
-            case Scene.Focus.None none -> Optional.empty();
-            case Scene.Focus.OnCell cell -> Optional.of(Vec3.atCenterOf(cell.pos()));
-            case Scene.Focus.OnEntity target -> {
-                if (target.entityId() == scene.her().entityId()) {
-                    yield Optional.empty();
-                }
-                for (SceneEntities.Restored one : entities.restored()) {
-                    if (one.entity().getId() == target.entityId()) {
-                        yield Optional.of(one.entity().getBoundingBox().getCenter());
-                    }
-                }
-                throw new IllegalStateException("the entity to look at could not be drawn here ("
-                        + String.join(", ", entities.failed()) + "), so there is nothing to centre the picture on");
+        var selected = scene.focus();
+        if (selected instanceof Scene.Focus.None) {
+            return Optional.empty();
+        } else if (selected instanceof Scene.Focus.OnCell cell) {
+            return Optional.of(Vec3.atCenterOf(cell.pos()));
+        } else {
+            Scene.Focus.OnEntity target = (Scene.Focus.OnEntity) selected;
+            if (target.entityId() == scene.her().entityId()) {
+                return Optional.empty();
             }
-        };
+            for (SceneEntities.Restored one : entities.restored()) {
+                if (one.entity().getId() == target.entityId()) {
+                    return Optional.of(one.entity().getBoundingBox().getCenter());
+                }
+            }
+            throw new IllegalStateException("the entity to look at could not be drawn here ("
+                    + String.join(", ", entities.failed()) + "), so there is nothing to centre the picture on");
+        
+        }
     }
 
     // ---- 第二段:工作线程。方块与流体出网格 ----
@@ -384,15 +387,16 @@ public final class ClientScenePainter implements ScenePainter {
 
     private static Matrix4f projection(SceneCamera view) {
         float aspect = view.width() / (float) view.height();
-        return switch (view.projection()) {
-            case SceneCamera.Projection.Perspective perspective ->
-                    new Matrix4f().perspective((float) Math.toRadians(perspective.fovDegrees()), aspect, NEAR_PLANE, FAR_PLANE);
-            case SceneCamera.Projection.Orthographic orthographic -> {
-                float halfWidth = orthographic.halfWidth();
-                float halfHeight = halfWidth / aspect;
-                yield new Matrix4f().setOrtho(-halfWidth, halfWidth, -halfHeight, halfHeight, NEAR_PLANE, FAR_PLANE);
-            }
-        };
+        var selected = view.projection();
+        if (selected instanceof SceneCamera.Projection.Perspective perspective) {
+            return new Matrix4f().perspective((float) Math.toRadians(perspective.fovDegrees()), aspect, NEAR_PLANE, FAR_PLANE);
+        } else {
+            SceneCamera.Projection.Orthographic orthographic = (SceneCamera.Projection.Orthographic) selected;
+            float halfWidth = orthographic.halfWidth();
+            float halfHeight = halfWidth / aspect;
+            return new Matrix4f().setOrtho(-halfWidth, halfWidth, -halfHeight, halfHeight, NEAR_PLANE, FAR_PLANE);
+        
+        }
     }
 
     /**

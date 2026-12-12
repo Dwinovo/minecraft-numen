@@ -109,7 +109,7 @@ class TimersTest {
             fixture.reopen();
 
             // 世界跑到 1900 刻(已过 45 秒),剩下的该是 15 秒,不是重新的 60 秒
-            assertEquals(15L, Timers.remainingSeconds(fixture.timers().list(SHE).getFirst(), 1_900L));
+            assertEquals(15L, Timers.remainingSeconds(fixture.timers().list(SHE).get(0), 1_900L));
         }
     }
 
@@ -180,7 +180,7 @@ class TimersTest {
             fixture.timers().set(SHE, 0L, 600, "晚的");
             fixture.timers().set(SHE, 0L, 30, "早的");
 
-            assertEquals("早的", fixture.timers().list(SHE).getFirst().words());
+            assertEquals("早的", fixture.timers().list(SHE).get(0).words());
         }
     }
 
@@ -201,7 +201,7 @@ class TimersTest {
             hands.seated.add(SHE);
             timers.sweep(100 + 2 * HOUR + 40, hands);
             assertEquals(List.of(made.words()), hands.said.stream().map(Schedule::words).toList(), "有人坐之后的第一次扫描响一次");
-            assertEquals(100 + 2 * HOUR + 40 + 2 * HOUR, timers.schedules(SHE).getFirst().due(), "下次从响的那一刻起算");
+            assertEquals(100 + 2 * HOUR + 40 + 2 * HOUR, timers.schedules(SHE).get(0).due(), "下次从响的那一刻起算");
 
             timers.sweep(100 + 2 * HOUR + 80, hands);
             assertEquals(1, hands.said.size(), "同一个间隔里不响第二次");
@@ -244,7 +244,7 @@ class TimersTest {
             fixture.timers().sweep(HOUR + 20, hands);
 
             assertEquals(1, hands.said.size());
-            assertEquals(2 * HOUR, fixture.timers().schedules(SHE).getFirst().due());
+            assertEquals(2 * HOUR, fixture.timers().schedules(SHE).get(0).due());
         }
     }
 
@@ -289,7 +289,7 @@ class TimersTest {
                     assertThrows(IllegalArgumentException.class, () -> timers.putSchedule(SHE, null, "多出来的", HOUR, 0)).getMessage());
             timers.putSchedule(OTHER, null, "别的同伴的上限另算", HOUR, 0);
             assertFalse(timers.deleteSchedule(SHE, "00000000"));
-            assertTrue(timers.deleteSchedule(SHE, timers.schedules(SHE).getFirst().id()));
+            assertTrue(timers.deleteSchedule(SHE, timers.schedules(SHE).get(0).id()));
         }
     }
 

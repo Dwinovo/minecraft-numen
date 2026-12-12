@@ -127,12 +127,17 @@ class PeopleSeatTest {
         JsonObject o = new JsonObject();
         for (int i = 0; i < pairs.length; i += 2) {
             String name = (String) pairs[i];
-            switch (pairs[i + 1]) {
-                case JsonObject value -> o.add(name, value);
-                case JsonArray value -> o.add(name, value);
-                case Boolean value -> o.addProperty(name, value);
-                case Number value -> o.addProperty(name, value);
-                default -> o.addProperty(name, pairs[i + 1].toString());
+            var selected = pairs[i + 1];
+            if (selected instanceof JsonObject value) {
+                o.add(name, value);
+            } else if (selected instanceof JsonArray value) {
+                o.add(name, value);
+            } else if (selected instanceof Boolean value) {
+                o.addProperty(name, value);
+            } else if (selected instanceof Number value) {
+                o.addProperty(name, value);
+            } else {
+                o.addProperty(name, pairs[i + 1].toString());
             }
         }
         return o;
@@ -239,7 +244,7 @@ class PeopleSeatTest {
         assertEquals(1, seq);
         assertEquals(1, world.read(reads -> HerQueue.snapshot(reads, HANA)).size());
         await(() -> arrived.size() == 1);
-        assertTrue(arrived.getFirst().text().contains("found iron"));
+        assertTrue(arrived.get(0).text().contains("found iron"));
 
         // 双方(成员 Alex、Hana 的主人 Steve)都收到这条消息,Bob 没有
         await(() -> alex.messageTexts().size() == 1 && steve.messageTexts().size() == 1);
@@ -249,7 +254,7 @@ class PeopleSeatTest {
         // 她的大脑消化了这条指针:她的已读往前走,两边都收到 chats/read
         steve.pipe.client().appendRows(HANA, conversation, row("woke"), List.of(1L));
         await(() -> !alex.pushed(SeatMethods.CHATS_READ).isEmpty() && !steve.pushed(SeatMethods.CHATS_READ).isEmpty());
-        JsonObject moved = alex.pushed(SeatMethods.CHATS_READ).getFirst();
+        JsonObject moved = alex.pushed(SeatMethods.CHATS_READ).get(0);
         assertEquals(chat, moved.get("chat").getAsString());
         assertEquals(HANA.toString(), moved.getAsJsonObject("party").get("id").getAsString());
         assertEquals("companion", moved.getAsJsonObject("party").get("kind").getAsString());

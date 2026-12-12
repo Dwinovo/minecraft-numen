@@ -4,12 +4,11 @@ import io.netty.buffer.Unpooled;
 import io.netty.handler.codec.DecoderException;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
+import net.minecraft.core.IdMap;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.network.RegistryFriendlyByteBuf;
-import net.minecraft.network.codec.ByteBufCodecs;
-import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.network.protocol.game.ClientboundAddEntityPacket;
@@ -31,6 +30,7 @@ import java.io.UncheckedIOException;
 import java.util.ArrayList;
 import java.util.Base64;
 import java.util.List;
+import java.util.function.Function;
 import java.util.zip.Deflater;
 import java.util.zip.DeflaterOutputStream;
 import java.util.zip.Inflater;
@@ -115,24 +115,24 @@ public record Scene(ResourceKey<Level> dimension, Holder<DimensionType> dimensio
 
     /** 一种带的包:它的类与它自己的编码。 */
     private record PacketKind<T extends Packet<? super ClientGamePacketListener>>(
-            Class<T> type, StreamCodec<? super RegistryFriendlyByteBuf, T> codec) {
+            Class<T> type, Function<FriendlyByteBuf, T> reader) {
 
-        void write(RegistryFriendlyByteBuf buf, Packet<?> packet) {
-            codec.encode(buf, type.cast(packet));
+        void write(FriendlyByteBuf buf, Packet<?> packet) {
+            type.cast(packet).write(buf);
         }
 
-        Packet<? super ClientGamePacketListener> read(RegistryFriendlyByteBuf buf) {
-            return codec.decode(buf);
+        Packet<? super ClientGamePacketListener> read(FriendlyByteBuf buf) {
+            return reader.apply(buf);
         }
     }
 
     /** 这一版带的种类:出场、同步数据、装备、属性、乘客。顺序就是写下去的种类字节。 */
     private static final List<PacketKind<?>> KINDS = List.of(
-            new PacketKind<>(ClientboundAddEntityPacket.class, ClientboundAddEntityPacket.STREAM_CODEC),
-            new PacketKind<>(ClientboundSetEntityDataPacket.class, ClientboundSetEntityDataPacket.STREAM_CODEC),
-            new PacketKind<>(ClientboundSetEquipmentPacket.class, ClientboundSetEquipmentPacket.STREAM_CODEC),
-            new PacketKind<>(ClientboundUpdateAttributesPacket.class, ClientboundUpdateAttributesPacket.STREAM_CODEC),
-            new PacketKind<>(ClientboundSetPassengersPacket.class, ClientboundSetPassengersPacket.STREAM_CODEC));
+            new PacketKind<>(ClientboundAddEntityPacket.class, ClientboundAddEntityPacket::new),
+            new PacketKind<>(ClientboundSetEntityDataPacket.class, ClientboundSetEntityDataPacket::new),
+            new PacketKind<>(ClientboundSetEquipmentPacket.class, ClientboundSetEquipmentPacket::new),
+            new PacketKind<>(ClientboundUpdateAttributesPacket.class, ClientboundUpdateAttributesPacket::new),
+            new PacketKind<>(ClientboundSetPassengersPacket.class, ClientboundSetPassengersPacket::new));
 
     /** 这一包是不是这一版带的种类。 */
     public static boolean carried(Packet<?> packet) {
@@ -150,17 +150,18 @@ public record Scene(ResourceKey<Level> dimension, Holder<DimensionType> dimensio
 
     // ---- 编码 ----
 
-    private static final StreamCodec<RegistryFriendlyByteBuf, Holder<Biome>> BIOME = ByteBufCodecs.holderRegistry(Registries.BIOME);
+    /** 群系在注册表里的编号:写的是编号,两端注册表相同才读得回(原版的包也是这样)。 */
+    private static IdMap<Holder<Biome>> biomeIds(RegistryAccess registries) {
+        return registries.registryOrThrow(Registries.BIOME).asHolderIdMap();
+    }
 
-    private static final StreamCodec<RegistryFriendlyByteBuf, Holder<DimensionType>> DIMENSION_TYPE =
-            ByteBufCodecs.holderRegistry(Registries.DIMENSION_TYPE);
+    private static IdMap<Holder<DimensionType>> dimensionTypeIds(RegistryAccess registries) {
+        return registries.registryOrThrow(Registries.DIMENSION_TYPE).asHolderIdMap();
+    }
 
-    /** 场景的字节写法。 */
-    public static final StreamCodec<RegistryFriendlyByteBuf, Scene> STREAM_CODEC = StreamCodec.of(Scene::write, Scene::read);
-
-    private static void write(RegistryFriendlyByteBuf buf, Scene scene) {
-        ResourceKey.streamCodec(Registries.DIMENSION).encode(buf, scene.dimension);
-        DIMENSION_TYPE.encode(buf, scene.dimensionType);
+    private static void write(FriendlyByteBuf buf, Scene scene, RegistryAccess registries) {
+        buf.writeResourceKey(scene.dimension);
+        buf.writeId(dimensionTypeIds(registries), scene.dimensionType);
         buf.writeBlockPos(scene.min);
         buf.writeVarInt(scene.sizeX);
         buf.writeVarInt(scene.sizeY);
@@ -174,7 +175,7 @@ public record Scene(ResourceKey<Level> dimension, Holder<DimensionType> dimensio
         }
         buf.writeVarInt(scene.biomes.size());
         for (Holder<Biome> biome : scene.biomes) {
-            BIOME.encode(buf, biome);
+            buf.writeId(biomeIds(registries), biome);
         }
         for (int index : scene.columns) {
             buf.writeVarInt(index);
@@ -182,7 +183,7 @@ public record Scene(ResourceKey<Level> dimension, Holder<DimensionType> dimensio
         buf.writeVarInt(scene.blockEntities.size());
         for (BlockEntry entry : scene.blockEntities) {
             buf.writeBlockPos(entry.pos);
-            ByteBufCodecs.COMPOUND_TAG.encode(buf, entry.tag);
+            buf.writeNbt(entry.tag);
         }
         buf.writeVarInt(scene.entities.size());
         for (Entity entity : scene.entities) {
@@ -203,23 +204,21 @@ public record Scene(ResourceKey<Level> dimension, Holder<DimensionType> dimensio
         buf.writeDouble(her.z);
         buf.writeFloat(her.yaw);
         buf.writeFloat(her.pitch);
-        switch (scene.focus) {
-            case Focus.None none -> buf.writeByte(0);
-            case Focus.OnEntity entity -> {
-                buf.writeByte(1);
-                buf.writeVarInt(entity.entityId);
-            }
-            case Focus.OnCell cell -> {
-                buf.writeByte(2);
-                buf.writeBlockPos(cell.pos);
-            }
+        if (scene.focus instanceof Focus.None) {
+            buf.writeByte(0);
+        } else if (scene.focus instanceof Focus.OnEntity entity) {
+            buf.writeByte(1);
+            buf.writeVarInt(entity.entityId);
+        } else if (scene.focus instanceof Focus.OnCell cell) {
+            buf.writeByte(2);
+            buf.writeBlockPos(cell.pos);
         }
         buf.writeBoolean(scene.partlyUnloaded);
     }
 
-    private static Scene read(RegistryFriendlyByteBuf buf) {
-        ResourceKey<Level> dimension = ResourceKey.streamCodec(Registries.DIMENSION).decode(buf);
-        Holder<DimensionType> dimensionType = DIMENSION_TYPE.decode(buf);
+    private static Scene read(FriendlyByteBuf buf, RegistryAccess registries) {
+        ResourceKey<Level> dimension = buf.readResourceKey(Registries.DIMENSION);
+        Holder<DimensionType> dimensionType = buf.readById(dimensionTypeIds(registries));
         BlockPos min = buf.readBlockPos();
         int sizeX = readSize(buf);
         int sizeY = readSize(buf);
@@ -240,13 +239,13 @@ public record Scene(ResourceKey<Level> dimension, Holder<DimensionType> dimensio
         int biomeCount = readCount(buf, columnCount);
         List<Holder<Biome>> biomes = new ArrayList<>(biomeCount);
         for (int i = 0; i < biomeCount; i++) {
-            biomes.add(BIOME.decode(buf));
+            biomes.add(buf.readById(biomeIds(registries)));
         }
         int[] columns = readIndices(buf, columnCount, biomeCount);
         int blockEntityCount = readCount(buf, cellCount);
         List<BlockEntry> blockEntities = new ArrayList<>(blockEntityCount);
         for (int i = 0; i < blockEntityCount; i++) {
-            blockEntities.add(new BlockEntry(buf.readBlockPos(), ByteBufCodecs.COMPOUND_TAG.decode(buf)));
+            blockEntities.add(new BlockEntry(buf.readBlockPos(), buf.readNbt()));
         }
         int entityCount = readCount(buf, MAX_ENTITIES);
         List<Entity> entities = new ArrayList<>(entityCount);
@@ -277,7 +276,7 @@ public record Scene(ResourceKey<Level> dimension, Holder<DimensionType> dimensio
                 omitted, her, focus, buf.readBoolean());
     }
 
-    private static int readSize(RegistryFriendlyByteBuf buf) {
+    private static int readSize(FriendlyByteBuf buf) {
         int size = buf.readVarInt();
         if (size < 1 || size > MAX_SIDE) {
             throw new DecoderException("the scene has a box side of " + size + " blocks, outside 1 to " + MAX_SIDE);
@@ -286,7 +285,7 @@ public record Scene(ResourceKey<Level> dimension, Holder<DimensionType> dimensio
     }
 
     /** 一个至多 {@code limit} 的个数。 */
-    private static int readCount(RegistryFriendlyByteBuf buf, int limit) {
+    private static int readCount(FriendlyByteBuf buf, int limit) {
         int count = buf.readVarInt();
         if (count < 0 || count > limit) {
             throw new DecoderException("the scene has a count of " + count + ", outside 0 to " + limit);
@@ -295,7 +294,7 @@ public record Scene(ResourceKey<Level> dimension, Holder<DimensionType> dimensio
     }
 
     /** {@code count} 个下标,每个小于 {@code palette}(调色板的大小)。 */
-    private static int[] readIndices(RegistryFriendlyByteBuf buf, int count, int palette) {
+    private static int[] readIndices(FriendlyByteBuf buf, int count, int palette) {
         int[] indices = new int[count];
         for (int i = 0; i < count; i++) {
             int index = buf.readVarInt();
@@ -316,10 +315,10 @@ public record Scene(ResourceKey<Level> dimension, Holder<DimensionType> dimensio
      * @param registries 写群系、实体的包用的注册表(服务器的)
      */
     public static String encode(Scene scene, RegistryAccess registries) {
-        RegistryFriendlyByteBuf buf = new RegistryFriendlyByteBuf(Unpooled.buffer(), registries);
+        FriendlyByteBuf buf = new FriendlyByteBuf(Unpooled.buffer());
         Deflater deflater = new Deflater(Deflater.BEST_SPEED);
         try {
-            STREAM_CODEC.encode(buf, scene);
+            write(buf, scene, registries);
             ByteArrayOutputStream packed = new ByteArrayOutputStream(buf.readableBytes() / 4 + 64);
             try (DeflaterOutputStream out = new DeflaterOutputStream(packed, deflater)) {
                 buf.readBytes(out, buf.readableBytes());
@@ -353,6 +352,6 @@ public record Scene(ResourceKey<Level> dimension, Holder<DimensionType> dimensio
         if (raw.length > MAX_RAW_BYTES) {
             throw new IllegalArgumentException("the scene is over " + MAX_RAW_BYTES + " bytes once unpacked");
         }
-        return STREAM_CODEC.decode(new RegistryFriendlyByteBuf(Unpooled.wrappedBuffer(raw), registries));
+        return read(new FriendlyByteBuf(Unpooled.wrappedBuffer(raw)), registries);
     }
 }

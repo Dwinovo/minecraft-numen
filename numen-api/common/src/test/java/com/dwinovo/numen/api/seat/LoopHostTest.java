@@ -237,10 +237,10 @@ class LoopHostTest {
         host.submitPrompt("你好");
         until("the model was asked", () -> !model.asked.isEmpty());
 
-        List<com.dwinovo.numen.api.agent.llm.ConvoState.Msg> messages = model.asked.getFirst().messages();
-        assertTrue(messages.getLast().toString().contains("she stands by the lake"),
-                "the request ends with the state the seat gave at the start of the run: " + messages.getLast());
-        assertTrue(model.asked.getFirst().systemPrompt().contains("# Persona"), "the prompt is composed on the client");
+        List<com.dwinovo.numen.api.agent.llm.ConvoState.Msg> messages = model.asked.get(0).messages();
+        assertTrue(messages.get(messages.size() - 1).toString().contains("she stands by the lake"),
+                "the request ends with the state the seat gave at the start of the run: " + messages.get(messages.size() - 1));
+        assertTrue(model.asked.get(0).systemPrompt().contains("# Persona"), "the prompt is composed on the client");
     }
 
     @Test
@@ -251,7 +251,7 @@ class LoopHostTest {
         until("the model was asked", () -> !model.asked.isEmpty());
 
         assertEquals(List.of(new ScriptTool().name(), AskUserQuestionTool.NAME),
-                model.asked.getFirst().tools().stream().map(t -> t.name()).toList());
+                model.asked.get(0).tools().stream().map(t -> t.name()).toList());
     }
 
     @Test
@@ -268,7 +268,7 @@ class LoopHostTest {
         host.submitPrompt("你好");
         until("the model was asked", () -> !model.asked.isEmpty());
 
-        ModelRequest request = model.asked.getFirst();
+        ModelRequest request = model.asked.get(0);
         assertEquals(List.of(new ScriptTool().name(), AskUserQuestionTool.NAME, "Camera"),
                 request.tools().stream().map(t -> t.name()).toList());
         assertEquals(picture, request.pictures().get("p1"));
@@ -297,9 +297,9 @@ class LoopHostTest {
 
         var refs = com.dwinovo.numen.api.agent.llm.ToolOutcome.pictures(result);
         assertEquals(1, refs.size(), result);
-        assertEquals("image/jpeg", refs.getFirst().mediaType());
-        assertArrayEquals(SHOT.data(), host.pictures().get(refs.getFirst().id()).data());
-        var stored = world.read(reads -> HerRecord.picture(reads, HER, refs.getFirst().id())).orElseThrow();
+        assertEquals("image/jpeg", refs.get(0).mediaType());
+        assertArrayEquals(SHOT.data(), host.pictures().get(refs.get(0).id()).data());
+        var stored = world.read(reads -> HerRecord.picture(reads, HER, refs.get(0).id())).orElseThrow();
         assertArrayEquals(SHOT.data(), stored.data());
         assertEquals(world.conversation(HER).toString(), stored.session(), "stored into the conversation she is writing");
         assertEquals("shot", com.dwinovo.numen.api.agent.llm.ToolOutcome.modelText(result), "within the limits: nothing to add");
@@ -313,12 +313,12 @@ class LoopHostTest {
 
         var refs = com.dwinovo.numen.api.agent.llm.ToolOutcome.pictures(result);
         assertEquals(1, refs.size(), result);
-        byte[] stored = world.read(reads -> HerRecord.picture(reads, HER, refs.getFirst().id())).orElseThrow().data();
+        byte[] stored = world.read(reads -> HerRecord.picture(reads, HER, refs.get(0).id())).orElseThrow().data();
         java.awt.image.BufferedImage sent = javax.imageio.ImageIO.read(new java.io.ByteArrayInputStream(stored));
         assertEquals(com.dwinovo.numen.api.agent.llm.PictureGate.MAX_EDGE, sent.getWidth());
         assertEquals(100, sent.getHeight());
-        assertArrayEquals(stored, host.pictures().get(refs.getFirst().id()).data(), "what she sends is what was stored");
-        assertEquals(refs.getFirst().mediaType(), host.pictures().get(refs.getFirst().id()).mediaType());
+        assertArrayEquals(stored, host.pictures().get(refs.get(0).id()).data(), "what she sends is what was stored");
+        assertEquals(refs.get(0).mediaType(), host.pictures().get(refs.get(0).id()).mediaType());
         assertEquals("shot\n[Picture: original 2400x120, shown at 2000x100.]",
                 com.dwinovo.numen.api.agent.llm.ToolOutcome.modelText(result));
     }
@@ -503,10 +503,10 @@ class LoopHostTest {
         host.submitPrompt("你好呀");
         until("the first turn is recorded on the server", () -> world.rows(HER).size() >= 2);
 
-        com.google.gson.JsonObject row = world.rows(HER).getFirst();
+        com.google.gson.JsonObject row = world.rows(HER).get(0);
 
         assertEquals("player@000000", row.get("from").getAsString());
-        assertTrue(model.asked.getFirst().messages().stream().anyMatch(m -> m.toString().contains("from=\"player@000000 (主人)\"")),
+        assertTrue(model.asked.get(0).messages().stream().anyMatch(m -> m.toString().contains("from=\"player@000000 (主人)\"")),
                 "the model is told who is speaking");
     }
 
@@ -569,12 +569,12 @@ class LoopHostTest {
 
         assertEquals(List.of("masonry"), host.skills().available().stream().map(s -> s.name()).toList(),
                 "a mounted skill the library does not have is not on her list");
-        String told = host.inbox().entries().getLast().text();
+        String told = host.inbox().entries().get(host.inbox().entries().size() - 1).text();
         assertTrue(told.contains("You now also have: masonry, gt:gone."), told);
 
         host.mount(Mount.SKILLS, List.of(gone));
         until("the second notice reached her queue", () -> host.inbox().size() == 2);
-        told = host.inbox().entries().getLast().text();
+        told = host.inbox().entries().get(host.inbox().entries().size() - 1).text();
         assertTrue(told.contains("You no longer have: masonry.") && !told.contains("You now also have"), told);
         assertEquals(List.of(gone), host.mounted(Mount.SKILLS), "the missing one stays on her list");
     }
