@@ -16,7 +16,7 @@ import java.util.function.Supplier;
  * {@code plugins/} 下每一个都是独立的联动模组,只是被内嵌进这个 jar 一起发,省得玩家
  * 为了让同伴有张脸再去装第三个文件。登记方式和第三方插件<b>一字不差</b>——全部经
  * {@code NumenPlugins.register} 那扇门;编译期看得见的东西也一样,它们的类路径上
- * 只有瘦 api jar,Numen API 内部类够不着(见 buildSrc 的 numen-plugin.gradle)。
+ * 只有瘦 api jar,Numen API 内部类够不着(见 buildSrc 的 numen-plugin-base.gradle)。
  *
  * <h2>分工</h2>
  * 目标模组在不在、jar 里的一条路径对应哪个 {@link Path},只有加载器答得上,两样都由
