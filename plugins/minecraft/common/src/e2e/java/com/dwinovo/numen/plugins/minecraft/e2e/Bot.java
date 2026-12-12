@@ -138,7 +138,7 @@ final class Bot implements AutoCloseable {
             @Override
             public void disconnected(DisconnectedEvent event) {
                 if (refusal == null) {
-                    refusal = handshake.refusal() != null ? handshake.refusal() : event.getReason();
+                    refusal = event.getReason();
                 }
                 String reason = Text.plain(event.getReason());
                 disconnected = reason.isEmpty() ? "(no reason)" : reason;
