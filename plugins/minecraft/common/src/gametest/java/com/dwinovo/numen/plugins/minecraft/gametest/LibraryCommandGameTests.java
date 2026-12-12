@@ -21,9 +21,9 @@ import com.google.gson.JsonParser;
 import com.mojang.authlib.GameProfile;
 import com.mojang.authlib.minecraft.InsecurePublicKeyException;
 import com.mojang.authlib.minecraft.MinecraftProfileTextures;
-import com.mojang.authlib.minecraft.MinecraftSessionService;
+import com.mojang.authlib.minecraft.SessionService;
 import com.mojang.authlib.properties.Property;
-import com.mojang.authlib.yggdrasil.ProfileResult;
+import com.mojang.authlib.services.ProfileResult;
 import net.minecraft.core.BlockPos;
 import com.dwinovo.numen.api.gametest.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -86,8 +86,8 @@ public class LibraryCommandGameTests {
     }
 
     /** 原版会话服务验属性签名的样子:只认给定的公钥;没有公钥就什么都验不过。 */
-    private static MinecraftSessionService sessionsWith(PublicKey... keys) {
-        return new MinecraftSessionService() {
+    private static SessionService sessionsWith(PublicKey... keys) {
+        return new SessionService() {
             @Override
             public String getSecurePropertyValue(Property property) {
                 if (!property.hasSignature()) {

@@ -40,7 +40,7 @@ class StackRefTest {
         try {
             net.minecraft.SharedConstants.tryDetectVersion();
             net.minecraft.server.Bootstrap.bootStrap();
-            REGISTRIES = net.minecraft.data.registries.VanillaRegistries.createLookup();
+            REGISTRIES = net.minecraft.data.registries.VanillaRegistries.createWorldLookup();
             booted = true;
         } catch (Throwable t) {
             booted = false;

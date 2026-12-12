@@ -4,9 +4,9 @@ import com.dwinovo.numen.api.entity.MojangSkins;
 import com.mojang.authlib.GameProfile;
 import com.mojang.authlib.minecraft.InsecurePublicKeyException;
 import com.mojang.authlib.minecraft.MinecraftProfileTextures;
-import com.mojang.authlib.minecraft.MinecraftSessionService;
+import com.mojang.authlib.minecraft.SessionService;
 import com.mojang.authlib.properties.Property;
-import com.mojang.authlib.yggdrasil.ProfileResult;
+import com.mojang.authlib.services.ProfileResult;
 import org.junit.jupiter.api.Test;
 
 import java.net.InetAddress;
@@ -62,8 +62,8 @@ class SkinDresserTest {
     }
 
     /** 原版会话服务验属性签名的行为:没有签名是缺,公钥一把都对不上是无效(没有公钥也是一把都对不上)。 */
-    private static MinecraftSessionService sessionsWith(PublicKey... keys) {
-        return new MinecraftSessionService() {
+    private static SessionService sessionsWith(PublicKey... keys) {
+        return new SessionService() {
             @Override
             public String getSecurePropertyValue(Property property) {
                 if (!property.hasSignature()) {
@@ -104,7 +104,7 @@ class SkinDresserTest {
         };
     }
 
-    private SkinDresser dresser(MinecraftSessionService sessions) {
+    private SkinDresser dresser(SessionService sessions) {
         return new SkinDresser(sessions, new SkinFolder(Path.of("none")), new SkinDresser.Dress() {
             @Override
             public boolean wear(UUID companion, SkinRef ref, MojangSkins.Skin skin) {

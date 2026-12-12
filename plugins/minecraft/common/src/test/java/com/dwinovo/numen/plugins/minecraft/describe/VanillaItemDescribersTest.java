@@ -64,7 +64,7 @@ class VanillaItemDescribersTest {
             booted = false;
         }
         Assumptions.assumeTrue(booted, "Minecraft could not be bootstrapped headless");
-        vanilla = VanillaRegistries.createLookup();
+        vanilla = VanillaRegistries.createWorldLookup();
     }
 
     @AfterAll

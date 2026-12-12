@@ -446,7 +446,7 @@ public class CombatGameTests {
 
     /**
      * 玩家打她一下,她被击退。原版玩家打玩家时把击退发包给目标客户端、再把服务端速度撤回;她没有客户端,
-     * 挨打时 {@code NumenPlayer.hurt} 清掉 {@code hurtMarked},原版不走那一支,击退留在她身上(ADR body 0013)。
+     * 挨打时 {@code NumenPlayer.hurt} 清掉 {@code syncVelocity},原版不走那一支,击退留在她身上(ADR body 0013)。
      * 攻击者站在她西边,她该被推向东,停稳后退开的距离在原版一次普通击退的范围里。
      */
     @GameTest(template = "floor16", timeoutTicks = 200, batch = "numen_combat")
