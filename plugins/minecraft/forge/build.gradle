@@ -178,6 +178,7 @@ dependencies {
     // 运行里 Numen API 是开发期打的 jar,不读 jarJar:它的内嵌库在这里进运行类路径
     minecraftLibrary "org.commonmark:commonmark:${commonmark_version}"
     minecraftLibrary "org.commonmark:commonmark-ext-gfm-strikethrough:${commonmark_version}"
+    minecraftLibrary "org.xerial:sqlite-jdbc:${sqlite_jdbc_version}"
 }
 
 // 运行任务在动作里才读类路径,不认上面 files(...) 带的任务依赖
