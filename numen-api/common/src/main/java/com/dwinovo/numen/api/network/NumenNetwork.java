@@ -308,6 +308,18 @@ public final class NumenNetwork {
                 com.dwinovo.numen.api.network.payload.OfflineRequestPayload::read,
                 com.dwinovo.numen.api.network.payload.OfflineRequestPayload::handle);
 
+        // C→S: her pane asks to open a companion's backpack.
+        toServer(
+                com.dwinovo.numen.api.network.payload.BackpackRequestPayload.ID,
+                com.dwinovo.numen.api.network.payload.BackpackRequestPayload::read,
+                com.dwinovo.numen.api.network.payload.BackpackRequestPayload::handle);
+
+        // S→C: her backpack is open for this player under a container id.
+        toClient(
+                com.dwinovo.numen.api.network.payload.BackpackOpenPayload.ID,
+                com.dwinovo.numen.api.network.payload.BackpackOpenPayload::read,
+                com.dwinovo.numen.api.network.payload.BackpackOpenPayload::handle);
+
         // C→S: the edit card flips an existing companion between survival/creative.
         toServer(
                 com.dwinovo.numen.api.network.payload.SetGameModePayload.ID,
