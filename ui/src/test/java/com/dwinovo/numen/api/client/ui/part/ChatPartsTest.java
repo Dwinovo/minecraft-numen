@@ -160,7 +160,7 @@ class ChatPartsTest {
         ProfilePane.Group members = new ProfilePane.Group("Members", List.of(
                 ProfilePane.Item.face("m:alex", face, "Alex", "Player").withMore(),
                 ProfilePane.Item.icon("invite", "plus", "Invite", null, ProfilePane.Tone.ADD)), "Only the owner can remove.");
-        ProfilePane.Model model = new ProfilePane.Model("g", her(), "Barn crew", "2 members", null, List.of(members), "Close",
+        ProfilePane.Model model = new ProfilePane.Model("g", her(), "Barn crew", "2 members", List.of(members), "Close",
                 "Rename");
         frame.begin(surface, PAL, 0, 0, 0);
         pane.render(frame, model, 0, 0, PW, PH, ProfilePane.WIDTH, paneEvents);
@@ -184,11 +184,11 @@ class ChatPartsTest {
     };
 
     private ProfilePane.Model pane() {
-        return new ProfilePane.Model("a", her(), "Ember", "Online", new ProfilePane.Details(
+        return new ProfilePane.Model("a", her(), "Ember", "Online", List.of(new ProfilePane.Details(
                 "Persona", "None", "Model", "haiku", "Voice", "None", "Permissions", "6 allow",
                 List.of(new ProfilePane.Choice("p1", "haiku", "", null, true),
-                        new ProfilePane.Choice("p2", "sonnet", "High", null, false))),
-                List.of(), "Close", null);
+                        new ProfilePane.Choice("p2", "sonnet", "High", null, false)))),
+                "Close", null);
     }
 
     @Test
@@ -215,7 +215,7 @@ class ChatPartsTest {
         ProfilePane pane = new ProfilePane();
         Avatar.Model group = new Avatar.Model(List.of(face, face), true, true, false, false, Avatar.Dot.NONE);
         frame.begin(surface, PAL, 0, 0, 0);
-        pane.render(frame, new ProfilePane.Model("g", group, "Barn crew", "3 members", null, List.of(), "Close", null), 0, 0, PW, PH,
+        pane.render(frame, new ProfilePane.Model("g", group, "Barn crew", "3 members", List.of(), "Close", null), 0, 0, PW, PH,
                 ProfilePane.WIDTH, paneEvents);
         assertEquals(List.of("flat", "flat"), heads);
         assertFalse(surface.texts.contains("Model"));
