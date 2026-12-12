@@ -229,6 +229,9 @@ public final class GameTestSuites {
         String name = owner + "." + method.getName().toLowerCase();
         String template = test.template().isEmpty() ? suite + ":" + name
                 : test.template().contains(":") ? test.template() : suite + ":" + test.template();
+        if (method.isAnnotationPresent(SkyAccess.class)) {
+            SKY.add(suite + "." + name);
+        }
         Consumer<GameTestHelper> body = helper -> invoke(method, helper);
         return new TestFunction(test.batch(), suite + "." + name, template,
                 StructureUtils.getRotationForRotationSteps(test.rotationSteps()), test.timeoutTicks(), test.setupTicks(),
