@@ -17,8 +17,8 @@ import net.minecraft.client.resources.language.I18n;
 import java.util.List;
 
 /**
- * 外观分区,照原型成组:第一组是日间夜间(分段钮,点了当场切换并记下,屏幕重读调色板);第二组是快捷对话提醒的开关与主动性的滑条,
- * 组下面一段灰字说主动性是什么。
+ * 外观分区,照原型成组:第一组是日间夜间(分段钮,点了当场切换并记下,屏幕重读调色板)与减少动效的开关;第二组是快捷对话提醒的开关与
+ * 主动性的滑条,组下面一段灰字说主动性是什么。
  */
 final class ThemeSection extends SectionPage {
 
@@ -51,10 +51,13 @@ final class ThemeSection extends SectionPage {
         List<String> names = UiTheme.ALL.stream().map(t -> I18n.get(t.isDark() ? "numen.menu.night" : "numen.menu.day")).toList();
         int top = cy;
         cy += PageKit.segmentRow(f, "theme:mode", gx, cy, gw, I18n.get(ModLanguageData.Keys.THEME_MODE), names, null,
-                UiTheme.ALL.indexOf(UiTheme.current()), RowPlace.ONLY, null, pick -> {
+                UiTheme.ALL.indexOf(UiTheme.current()), RowPlace.FIRST, null, pick -> {
                     UiTheme.select(UiTheme.ALL.get(pick).id());
                     host.repaintPalette();   // 屏幕的调色板重读新主题
                 });
+        cy += PageKit.toggleRow(f, "theme:motion", gx, cy, gw, 0, I18n.get(ModLanguageData.Keys.THEME_REDUCED_MOTION),
+                I18n.get(ModLanguageData.Keys.THEME_REDUCED_MOTION_ABOUT), ClientPrefs.reducedMotion(), RowPlace.LAST, null,
+                () -> ClientPrefs.setReducedMotion(!ClientPrefs.reducedMotion()));
         PageKit.groupFrame(f, gx, top, gw, cy - top);
 
         cy += PageKit.GROUP_GAP;
