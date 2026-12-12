@@ -17,7 +17,7 @@ import static com.dwinovo.numen.plugins.minecraft.gametest.GameTestKit.*;
 
 /**
  * 对一个目标做一件事的那几组函数:{@code minecraft.enchant}、{@code anvil}、{@code stonecutter}、{@code loom}、{@code trade}、
- * {@code beacon}、{@code lectern}、{@code crafter}、{@code brewing}、{@code smithing}、{@code grindstone}、{@code cartography},和在
+ * {@code beacon}、{@code lectern}、{@code brewing}、{@code smithing}、{@code grindstone}、{@code cartography},和在
  * 工作台上合的 {@code minecraft.inv.craft}。每一条都照模型的样子从函数入口调一次:走过去、开、做、合全在那一次调用里,看世界里的结果、
  * 交回的值,和做完之后她面前没有开着的界面。
  */
@@ -284,33 +284,6 @@ public class StationGameTests {
     private static net.minecraft.nbt.StringTag page(String text) {
         return net.minecraft.nbt.StringTag.valueOf(net.minecraft.network.chat.Component.Serializer.toJson(
                 net.minecraft.network.chat.Component.literal(text)));
-    }
-
-    /**
-     * 合成器:关上中间一格(再关一次交回 false:它已经关着),往第 0 格放两块铁锭。中间那格关着,第 0 格里是两块铁锭,界面合上。
-     */
-    @GameTest(template = "floor16", timeoutTicks = 300, batch = "numen_station")
-    public static void crafter_toggle_and_put_act_on_the_named_slot(GameTestHelper helper) {
-        BlockPos crafter = place(helper, new BlockPos(5, 2, 4), Blocks.CRAFTER);
-        NumenPlayer companion = spawnAt(helper, "gametest_crafter", new BlockPos(3, 2, 4), false);
-        companion.getInventory().add(new ItemStack(Items.IRON_INGOT, 5));
-        ToolRun run = lua(companion, "local c = " + xyz(crafter) + "\nlocal off = minecraft.crafter.toggle(c, 4, false)\n"
-                + "local again = minecraft.crafter.toggle(c, 4, false)\nlocal n = minecraft.crafter.put(c, 0, \"iron_ingot\", 2)\n"
-                + "return tostring(off) .. \"/\" .. tostring(again) .. \"/\" .. n");
-
-        succeedWhen(helper, () -> {
-            helper.assertTrue(run.done(), "the program has not finished");
-            helper.assertTrue(run.ranToTheEnd() && run.receipt().contains("true/false/2"),
-                    "toggle and put did not hand back true, false and 2: " + run.receipt());
-            var box = (net.minecraft.world.level.block.entity.CrafterBlockEntity) helper.getLevel().getBlockEntity(crafter);
-            helper.assertTrue(box.isSlotDisabled(4), "slot 4 of the crafter is still on");
-            helper.assertTrue(box.getItem(0).is(Items.IRON_INGOT) && box.getItem(0).getCount() == 2
-                            && companion.getInventory().countItem(Items.IRON_INGOT) == 3,
-                    "slot 0 holds " + box.getItem(0) + ", she carries "
-                            + companion.getInventory().countItem(Items.IRON_INGOT) + " ingots");
-            helper.assertTrue(companion.containerMenu == companion.inventoryMenu, "the crafter was left open");
-            CompanionFactory.despawn(helper.getLevel().getServer(), companion);
-        });
     }
 
     /** 在点名的工作台上合:八块木板在那张台的 3x3 格里合出一口箱子(她自己的 2x2 装不下这条配方),界面合上。 */

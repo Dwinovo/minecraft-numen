@@ -71,14 +71,6 @@ class RefusedArgumentsTest {
                 error.get("hint").getAsString());
     }
 
-    /** 合成器的格只有 0 到 8:第 9 格按参数错误退回。 */
-    @Test
-    void aCrafterSlotOutsideItsGridIsRefused() {
-        JsonObject error = error(run("minecraft.crafter.toggle({x = 1, y = 64, z = 2}, 9, false)"));
-        assertEquals("bad_argument", error.get("kind").getAsString());
-        assertTrue(error.get("message").getAsString().contains("slots are 0 to 8"), error.toString());
-    }
-
     /** 信标没有"飞行"这个效果:按参数错误退回,说主效果有哪些。 */
     @Test
     void aBeaconEffectThatIsNoBeaconEffectIsRefusedWithTheOnesThereAre() {

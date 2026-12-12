@@ -167,7 +167,6 @@ public final class NumenContent {
             com.dwinovo.numen.plugins.minecraft.tools.station.TradeApi.install(numen);
             com.dwinovo.numen.plugins.minecraft.tools.station.BeaconApi.install(numen);
             com.dwinovo.numen.plugins.minecraft.tools.station.LecternApi.install(numen);
-            com.dwinovo.numen.plugins.minecraft.tools.station.CrafterApi.install(numen);
             com.dwinovo.numen.plugins.minecraft.tools.station.BrewingApi.install(numen);
             com.dwinovo.numen.plugins.minecraft.tools.station.SmithingApi.install(numen);
             com.dwinovo.numen.plugins.minecraft.tools.station.GrindstoneApi.install(numen);
