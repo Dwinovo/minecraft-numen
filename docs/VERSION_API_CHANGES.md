@@ -95,6 +95,7 @@ registryAccess().registryOrThrow(Registries.STRUCTURE)  → registryAccess().loo
 移植到新架构的 `client/` 时按编译错误对照补：
 `NumenScreen`(老 `TulpaScreen`)、`Dropdown`、`ProviderDropdown`、`FlatEditBox`、
 `SimpleButton`、`PathVizRenderer`、`NumenToasts`。
+- 🔁 `GuiGraphics.enableScissor` 自己把矩形经位姿换成界面像素,而且宽高朝下取整(位姿带小数缩放时右、下两条边少一个像素):`Scissors.enable` 自己换算并朝外取整,交给它时位姿先归一。
 <!-- TODO: 实际移植时把每个渲染 API 变动写到这里 -->
 
 ### 其它
