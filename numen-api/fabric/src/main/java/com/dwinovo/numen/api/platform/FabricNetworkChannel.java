@@ -86,8 +86,15 @@ public final class FabricNetworkChannel implements INetworkChannel {
             CustomPacketPayload.Type<T> type, Consumer<T> handler) {
         net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking.registerGlobalReceiver(
                 type, (payload, context) -> {
+                    // 接收器已经在客户端主线程上、按包到达的次序被调(见 Fabric 的 ClientPlayNetworkAddon.receive)时直接处理:
+                    // 这时再 execute 一次会排到队尾,落在紧跟着发来的原版包后面(开容器的包后面跟着的格子内容就对不上容器了)。
+                    // 别的版本的 API 若在网络线程上调,才切回主线程。
                     var client = context.client();
-                    client.execute(() -> handler.accept(payload));
+                    if (client.isSameThread()) {
+                        handler.accept(payload);
+                    } else {
+                        client.execute(() -> handler.accept(payload));
+                    }
                 });
     }
 
