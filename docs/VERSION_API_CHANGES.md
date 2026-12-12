@@ -111,6 +111,8 @@ Gui.renderCrosshair(GuiGraphics, DeltaTracker) → renderCrosshair(GuiGraphics, 
 （`Shifted`）实现本代的 `VertexConsumer`（`vertex/color/uv/overlayCoords/uv2/normal/endVertex/defaultColor/unsetDefaultColor`）。
 头顶气泡的手性跟本代名牌走：`renderNameTag` 是 `scale(-0.025F, -0.025F, 0.025F)`，气泡 `poseStack.scale(-SCALE, -SCALE, SCALE)`，层次的 z 随之翻成负。
 只翻 Y 会镜像整个空间、面被背面剔除，结果是"有框没字"。
+场景出图的视图旋转照本代 `GameRenderer.renderLevel` 的算法:先俯仰后偏航,偏航多转半圈(`new Matrix4f().rotationXYZ(xRot, yRot + π, 0)`)。
+拿 `Camera.rotation()` 的共轭当视图旋转是 1.21 的约定,在本代出的图朝反方向。
 
 **连接断开收 `Component`**❗——`ServerCommonPacketListenerImpl` 只有 `disconnect(Component)`，`ServerGamePacketListenerImpl.onDisconnect(Component)`
 （没有 `DisconnectionDetails`）：`MixinServerCommonPacketListener` 挂这一个，`CompanionFactory` 退出时传 `Component.translatable("multiplayer.disconnect.quitting")`，
@@ -189,7 +191,7 @@ CONTRIBUTING 与 `gametest.yml` 只留 `plugins:minecraft` 的命令。
 编译：两个加载器的 `classes testClasses gametestClasses testFixturesClasses`，及 `e2eClasses benchClasses benchmarkClasses fixturesClasses clientClasses` 全过。
 单测 3718 个、0 跳过、0 失败。`datagenAll` 后默认整套 GameTest：NeoForge 与 Fabric 各 `All 434 required tests passed`，慢批（NeoForge）32 条全过，
 `e2eTest` 4 个类 5 个用例全过；`releaseJars` 的外层 jar 只有 `com/dwinovo/**` 的类、没有 `java/lang/ProcessBuilder`，内嵌的是 commonmark、sqlite-jdbc 与 `numen_minecraft`。
-渲染那几处（场景出图、四边形、准星）只验过编译与无头 GameTest，需要真客户端看一眼。
+渲染那几处（场景出图、四边形、准星）编译与无头 GameTest 照不到，要开真客户端看。
 
 ---
 
