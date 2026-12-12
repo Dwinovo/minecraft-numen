@@ -97,6 +97,17 @@ public final class NumenEvents {
     }
 
     /**
+     * 有人翻开她的背包、挪了东西又关上。不急:她带着什么每一轮都读得到,这一条说的是谁动的。{@code change} 是开着的这段时间里她背包
+     * 实际的变化({@code Belongings}),调用方保证非空(没变的不调)。
+     */
+    public static void backpackHandled(NumenPlayer companion, ServerPlayer by, String change) {
+        String who = EntityLabel.shown(by);
+        emit(companion, EventTypes.BACKPACK_HANDLED, Map.of("by", who),
+                who + " opened your backpack and moved things between it and their own inventory; what you carry changed by "
+                        + change, false);
+    }
+
+    /**
      * 她的主人挨打了。急不急按血线分档:安全区只是消息(攒着搭车,她下次开口自然带一句);
      * 跌进危险区(与饥饿同一条"原版跑不动"的线)才是急件。这条事件<b>不碰身体</b>——
      * 去不去救永远是她的决定。检测与去抖在 {@code OwnerHurtWatch}。她不止一位主人时写明是哪一位({@code owner});
