@@ -41,6 +41,7 @@ public final class ClientPayloadHandlers {
         ClientPayloadSink.locations = ClientPayloadHandlers::handleLocations;
         ClientPayloadSink.uiAction = ClientPayloadHandlers::handleUiAction;
         ClientPayloadSink.seat = com.dwinovo.numen.api.client.seat.ClientSeats::received;
+        ClientPayloadSink.backpack = com.dwinovo.numen.api.client.screen.BackpackScreen::open;
         com.dwinovo.numen.api.client.agent.ClientCompanions.install();
         // 看图要渲染器,只有客户端有:Look 在这里登记,专用服务器、单测与评测里没有它
         com.dwinovo.numen.api.agent.tool.ToolRegistry.register(
