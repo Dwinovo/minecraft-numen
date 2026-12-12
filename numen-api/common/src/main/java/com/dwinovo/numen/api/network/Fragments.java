@@ -1,10 +1,14 @@
 package com.dwinovo.numen.api.network;
 
 import com.dwinovo.numen.api.network.payload.FragmentPayload;
+import io.netty.buffer.ByteBuf;
 import io.netty.buffer.ByteBufUtil;
 import io.netty.buffer.Unpooled;
 import io.netty.handler.codec.DecoderException;
-import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.core.RegistryAccess;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
 
 import java.util.ArrayList;
@@ -14,7 +18,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicInteger;
-import java.util.function.Function;
+import java.util.function.Supplier;
 
 /**
  * 超过单包上限的消息怎么切、怎么拼({@link Wire} 说了为什么在自己的载荷层做、各个数从哪来)。
@@ -58,19 +62,20 @@ public final class Fragments {
      * @throws IllegalStateException 可分片的包连整条消息的上限都装不下(发送方应当先用 {@link Wire#carries} 量,装不下不送);
      *                               别的包的情形见 {@link Wire#fit}
      */
-    public static <T extends NumenPayload> List<NumenPayload> packets(Wire direction, T payload) {
+    public static <B extends ByteBuf, T extends CustomPacketPayload> List<CustomPacketPayload> packets(
+            Wire direction, StreamCodec<? super B, T> codec, T payload, Supplier<B> buffers) {
         if (!(payload instanceof Wire.Fragmentable)) {
-            return List.of(direction.fit(payload));
+            return List.of(direction.fit(codec, payload, buffers));
         }
-        byte[] encoded = encode(payload);
+        byte[] encoded = encode(codec, payload, buffers);
         if (direction.holds(encoded.length)) {
             return List.of(payload);
         }
-        return split(direction, NEXT_ID.getAndIncrement(), payload.id(), encoded);
+        return split(direction, NEXT_ID.getAndIncrement(), payload.type().id(), encoded);
     }
 
     /** 把编码后的字节切成片。 */
-    static List<NumenPayload> split(Wire direction, int id, ResourceLocation kind, byte[] encoded) {
+    static List<CustomPacketPayload> split(Wire direction, int id, ResourceLocation kind, byte[] encoded) {
         if (!direction.carries(encoded.length)) {
             throw new IllegalStateException(kind + " came to " + encoded.length + " bytes, over the "
                     + Wire.MESSAGE_BYTES + " bytes one message " + direction + " carries; whoever sends it checks "
@@ -78,10 +83,10 @@ public final class Fragments {
         }
         int chunk = chunkBytes(direction);
         int count = (encoded.length + chunk - 1) / chunk;
-        List<NumenPayload> out = new ArrayList<>(count);
+        List<CustomPacketPayload> out = new ArrayList<>(count);
         for (int index = 0; index < count; index++) {
             byte[] piece = Arrays.copyOfRange(encoded, index * chunk, Math.min(encoded.length, (index + 1) * chunk));
-            out.add(new FragmentPayload(FragmentPayload.idOf(direction), id, index, count,
+            out.add(new FragmentPayload(FragmentPayload.typeOf(direction), id, index, count,
                     index == 0 ? Optional.of(kind) : Optional.empty(), piece));
         }
         return out;
@@ -91,30 +96,32 @@ public final class Fragments {
      * 一个包经过这个方向的线之后对端拿到的样子:切、每个包编一遍再解一遍、对端的收件箱拼回、解码——收发两头用的部件
      * 都是产品里的,只是不出进程。没有真网线的地方(GameTest、评测、回环的客户端)用它。
      */
-    public static <T extends NumenPayload> T crossed(Wire direction, Function<FriendlyByteBuf, T> decoder, T payload) {
+    public static <T extends CustomPacketPayload> T crossed(Wire direction, StreamCodec<ByteBuf, T> codec, T payload) {
         Inbox inbox = new Inbox(direction);
-        for (NumenPayload packet : packets(direction, payload)) {
+        for (CustomPacketPayload packet : packets(direction, codec, payload, Unpooled::buffer)) {
             if (!(packet instanceof FragmentPayload fragment)) {
                 @SuppressWarnings("unchecked") // 不是片的就是 payload 自己,或它缩成的样子
                 T single = (T) packet;
-                return decode(decoder, encode(single));
+                return decode(codec, encode(codec, single, Unpooled::buffer));
             }
-            FragmentPayload arrived = decode(FragmentPayload.decoderOf(direction), encode(fragment));
-            Outcome outcome = inbox.accept(arrived);
-            if (outcome instanceof Complete whole) {
-                return decode(decoder, whole.bytes());
-            }
-            if (outcome instanceof Rejected rejected) {
-                throw new IllegalStateException(rejected.why());
+            FragmentPayload arrived = decode(FragmentPayload.codecOf(direction),
+                    encode(FragmentPayload.codecOf(direction), fragment, Unpooled::buffer));
+            switch (inbox.accept(arrived)) {
+                case Complete whole -> {
+                    return decode(codec, whole.bytes());
+                }
+                case Rejected rejected -> throw new IllegalStateException(rejected.why());
+                case Pending pending -> { }
             }
         }
-        throw new IllegalStateException(payload.id() + " was cut into fragments that never completed");
+        throw new IllegalStateException(payload.type().id() + " was cut into fragments that never completed");
     }
 
-    private static byte[] encode(NumenPayload payload) {
-        FriendlyByteBuf buf = new FriendlyByteBuf(Unpooled.buffer());
+    private static <B extends ByteBuf, T> byte[] encode(StreamCodec<? super B, T> codec, T payload,
+                                                        Supplier<B> buffers) {
+        B buf = buffers.get();
         try {
-            payload.write(buf);
+            codec.encode(buf, payload);
             return ByteBufUtil.getBytes(buf);
         } finally {
             buf.release();
@@ -122,14 +129,14 @@ public final class Fragments {
     }
 
     /**
-     * 拼回的字节解成原包。
+     * 拼回的字节解成原包。原包的编解码器不碰注册表(见 {@link Wire.Fragmentable}),所以用空的注册表就够。
      *
      * @throws DecoderException 字节读不成这种包,或读完还剩字节
      */
-    public static <T> T decode(Function<FriendlyByteBuf, T> decoder, byte[] bytes) {
-        FriendlyByteBuf buf = new FriendlyByteBuf(Unpooled.wrappedBuffer(bytes));
+    public static <T> T decode(StreamCodec<? super RegistryFriendlyByteBuf, T> codec, byte[] bytes) {
+        RegistryFriendlyByteBuf buf = new RegistryFriendlyByteBuf(Unpooled.wrappedBuffer(bytes), RegistryAccess.EMPTY);
         try {
-            T payload = decoder.apply(buf);
+            T payload = codec.decode(buf);
             if (buf.isReadable()) {
                 throw new DecoderException("a fragmented message had " + buf.readableBytes() + " bytes left over");
             }
@@ -189,7 +196,7 @@ public final class Fragments {
 
         public synchronized Outcome accept(FragmentPayload fragment) {
             int chunk = chunkBytes(direction);
-            int id = fragment.message();
+            int id = fragment.id();
             int size = fragment.chunk().length;
             if (fragment.count() < 1 || fragment.count() > maxCount(direction) || fragment.index() < 0
                     || fragment.index() >= fragment.count() || size < 1 || size > chunk) {

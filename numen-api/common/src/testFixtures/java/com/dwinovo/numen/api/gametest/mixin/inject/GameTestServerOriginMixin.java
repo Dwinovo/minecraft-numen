@@ -5,19 +5,17 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestServer;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.ModifyArg;
+import org.spongepowered.asm.mixin.injection.ModifyVariable;
 
 /**
- * 场地起点用 {@link GameTestOrigin} 给的那一处(默认固定,{@code -PgametestOrigin} 可换,失败日志里写着它)。这一代原版把起点写死成
- * {@code (0, -60, 0)} 交给 {@code GameTestRunner.runTestBatches},这里换掉的就是这个参数。
+ * 原版取场地起点用的是不定种子的世界随机数,每次开服一处。这里把那个局部变量换成 {@link GameTestOrigin} 给的固定一处:
+ * 铺场地的和"tests are now running at position"那行日志用的都是它。
  */
 @Mixin(GameTestServer.class)
 public abstract class GameTestServerOriginMixin {
 
-    @ModifyArg(method = "startTests", at = @At(value = "INVOKE",
-            target = "Lnet/minecraft/gametest/framework/GameTestRunner;runTestBatches(Ljava/util/Collection;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/Rotation;Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/gametest/framework/GameTestTicker;I)Ljava/util/Collection;"),
-            index = 1)
-    private BlockPos numen$fixedOrigin(BlockPos vanilla) {
+    @ModifyVariable(method = "startTests", at = @At("STORE"), ordinal = 0)
+    private BlockPos numen$fixedOrigin(BlockPos random) {
         return GameTestOrigin.get();
     }
 }

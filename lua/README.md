@@ -60,16 +60,16 @@ debug、os、io 库的修复(这些库我们不带)、`b121b65151e4` 与 `661309
 | `LuaSandbox`、`ReadOnlyTable` | string 库表与字符串元表全 JVM 只造一份、锁成只读,每个沙箱拿的都是它 | 虚拟机的字符串元表是 JVM 级的静态对象,一个沙箱改了 `string.rep` 或 `getmetatable("").__index`,别的沙箱跟着变 |
 | `LuaSandbox.Limits` 与钩子、计量器 | 两次调宿主函数之间的指令数、总指令数、字符串字节数、墙钟 | 见下 |
 | `LuaSandbox` 与 `FixedKeysTable` | 宿主登记的全局函数、函数表与表里的宿主函数定死,话由宿主给 | 宿主登记的函数是同伴的第 ① 层,程序与模块换不掉、遮不住 |
-| `LuaSandbox` | 脚本线程、打断、宿主函数与表的路径、模块、值互转 | 见下 |
+| `LuaSandbox` | 虚拟线程、打断、宿主函数与表的路径、模块、值互转 | 见下 |
 
 ## 沙箱与预算
 
 - **全局**:基本函数(不装上面那几个)、`string`、`table`、`math`,加上宿主登记的函数与 `print`。没有协程:LuaJ 的协程每个都起
   一个平台线程,脚本要并发以后再说。
-- **表的路径**:宿主函数登记在一条表的路径下(`function("numen.work", "dig", f)`),路径上每一段是一张表,外层装着里层,脚本里写全
-  路径 `numen.work.dig(…)`。
-- **宿主的名字定死**:宿主登记的全局函数、路径上的每一张表与表里的每个宿主函数换不掉也遮不住(`numen = {}`、`numen.move = {}`、
-  `function numen.move.go() end`、`rawset(numen.move, "go", f)` 都在那一行报错,话由 `Builder.redefined` 给);往宿主的表里加别的
+- **表的路径**:宿主函数登记在一条表的路径下(`function("minecraft.work", "dig", f)`),路径上每一段是一张表,外层装着里层,脚本里写全
+  路径 `minecraft.work.dig(…)`。
+- **宿主的名字定死**:宿主登记的全局函数、路径上的每一张表与表里的每个宿主函数换不掉也遮不住(`minecraft = {}`、`minecraft.move = {}`、
+  `function minecraft.move.go() end`、`rawset(minecraft.move, "go", f)` 都在那一行报错,话由 `Builder.redefined` 给);往宿主的表里加别的
   名字照常。
 - **字符串只读**:`string` 表与字符串元表是全 JVM 共用的一份只读表,改它报错。要字符串工具就写成局部函数。
 - **预算**(`LuaSandbox.Limits`,每段脚本一份):
@@ -81,7 +81,7 @@ debug、os、io 库的修复(这些库我们不带)、`b121b65151e4` 与 `661309
 
 ## 运行方式
 
-每段脚本在自己的守护线程上跑。宿主函数在这个线程上被调,可以阻塞(等一件慢事做完),不碰调用方的线程;调用方拿到
+每段脚本在自己的虚拟线程上跑。宿主函数在这个线程上被调,可以阻塞(等一件慢事做完),不碰调用方的线程;调用方拿到
 `Running`,可以随时 `interrupt()`:脚本在下一条指令、或正在阻塞的宿主函数处停下,结局是 `INTERRUPTED`,带停下的那一行。
 
 ## 模块
@@ -98,14 +98,14 @@ debug、os、io 库的修复(这些库我们不带)、`b121b65151e4` 与 `661309
 
 ```java
 LuaSandbox sandbox = LuaSandbox.builder(new LuaSandbox.Limits(1_000_000, 10_000_000, 64 << 20, Duration.ofMinutes(20)))
-        .function("numen.work", "dig", args -> {     // 脚本里是 numen.work.dig(...)
+        .function("minecraft.work", "dig", args -> {     // 脚本里是 minecraft.work.dig(...)
             if (!dug(args.get(0))) {
                 // 脚本在调用处得到一个错误值:这张表,带沙箱的错误元表
                 throw new LuaSandbox.ScriptError(Map.of("kind", "out_of_reach", "message", "too far"));
             }
             return Map.of("dug", 4L);                // 交回脚本的值:null、布尔、数、字符串、列表、名字到值的表
         })
-        .errors(error -> "numen.work.dig: " + error.get("kind") + " — " + error.get("message"))  // 错误表写成字的样子
+        .errors(error -> "minecraft.work.dig: " + error.get("kind") + " — " + error.get("message"))  // 错误表写成字的样子
         .show(value -> render(value))                // print 一张普通表时写成什么样子
         .print(line -> log.info(line))
         .build();
@@ -125,4 +125,4 @@ Object returned = outcome.value();                   // 跑完时 return 的第�
 ## 测试
 
 `src/test`:语义(表、闭包、元表、字符串库、错误与 pcall)、沙箱删干净、共享的字符串元表锁住、四种预算、外部打断(忙着与阻塞
-在宿主函数里)、宿主函数在脚本线程上阻塞不碰调用方、值互转、保留字、返回值、模块按名字懒加载且行号记在脚本那一段、坏模块只坏用它的那一段、中文字面量原样进出。
+在宿主函数里)、宿主函数在虚拟线程上阻塞不碰调用方、值互转、保留字、返回值、模块按名字懒加载且行号记在脚本那一段、坏模块只坏用它的那一段、中文字面量原样进出。

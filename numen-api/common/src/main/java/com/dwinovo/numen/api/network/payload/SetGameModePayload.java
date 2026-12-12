@@ -3,9 +3,12 @@ package com.dwinovo.numen.api.network.payload;
 import com.dwinovo.numen.api.Constants;
 import com.dwinovo.numen.api.entity.Companions;
 import com.dwinovo.numen.api.entity.NumenPlayer;
-import com.dwinovo.numen.api.network.NumenPayload;
 
-import net.minecraft.network.FriendlyByteBuf;
+import io.netty.buffer.ByteBuf;
+import net.minecraft.core.UUIDUtil;
+import net.minecraft.network.codec.ByteBufCodecs;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -18,23 +21,20 @@ import java.util.UUID;
  * 权限门与召唤同一道({@link Companions#applyGameMode}):创造要主人有
  * gamemode 权限或本人在创造。改完立刻重推名册,编辑卡的模式格按新真相显示。
  */
-public record SetGameModePayload(UUID uuid, boolean creative) implements NumenPayload {
+public record SetGameModePayload(UUID uuid, boolean creative) implements CustomPacketPayload {
 
-    public static final ResourceLocation ID = new ResourceLocation(Constants.MOD_ID, "set_game_mode");
+    public static final Type<SetGameModePayload> TYPE = new Type<>(
+            ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "set_game_mode"));
+
+    public static final StreamCodec<ByteBuf, SetGameModePayload> STREAM_CODEC =
+            StreamCodec.composite(
+                    UUIDUtil.STREAM_CODEC, SetGameModePayload::uuid,
+                    ByteBufCodecs.BOOL, SetGameModePayload::creative,
+                    SetGameModePayload::new);
 
     @Override
-    public ResourceLocation id() {
-        return ID;
-    }
-
-    @Override
-    public void write(FriendlyByteBuf buf) {
-        buf.writeUUID(uuid);
-        buf.writeBoolean(creative);
-    }
-
-    public static SetGameModePayload read(FriendlyByteBuf buf) {
-        return new SetGameModePayload(buf.readUUID(), buf.readBoolean());
+    public Type<? extends CustomPacketPayload> type() {
+        return TYPE;
     }
 
     public static void handle(SetGameModePayload p, ServerPlayer owner) {

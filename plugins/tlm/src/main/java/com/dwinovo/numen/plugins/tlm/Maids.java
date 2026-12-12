@@ -3,12 +3,15 @@ package com.dwinovo.numen.plugins.tlm;
 import com.dwinovo.numen.script.ApiError;
 import com.dwinovo.numen.script.ErrorKind;
 import com.dwinovo.numen.api.entity.NumenPlayer;
+import com.dwinovo.numen.api.entity.Stacks;
+import com.dwinovo.numen.api.sdk.Call;
 import com.dwinovo.numen.api.sdk.EntityInfo;
 import com.dwinovo.numen.api.sdk.EntityLabel;
 import com.github.tartaricacid.touhoulittlemaid.api.event.MaidTamedEvent;
 import com.github.tartaricacid.touhoulittlemaid.api.event.MaidTaskEnableEvent;
 import com.github.tartaricacid.touhoulittlemaid.api.event.MaidTombstoneEvent;
 import com.github.tartaricacid.touhoulittlemaid.api.task.IMaidTask;
+import com.github.tartaricacid.touhoulittlemaid.data.MaidNumAttachment;
 import com.github.tartaricacid.touhoulittlemaid.client.resource.pojo.MaidModelInfo;
 import com.github.tartaricacid.touhoulittlemaid.crafting.AltarRecipe;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.brain.MaidSchedule;
@@ -21,25 +24,23 @@ import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.SchedulePos;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.TabIndex;
 import com.github.tartaricacid.touhoulittlemaid.entity.task.TaskManager;
-import com.github.tartaricacid.touhoulittlemaid.capability.MaidNumCapabilityProvider;
-import com.github.tartaricacid.touhoulittlemaid.capability.PowerCapabilityProvider;
+import com.github.tartaricacid.touhoulittlemaid.init.InitDataAttachment;
 import com.github.tartaricacid.touhoulittlemaid.init.InitRecipes;
 import com.github.tartaricacid.touhoulittlemaid.init.InitTaskData;
 import com.github.tartaricacid.touhoulittlemaid.inventory.container.AbstractMaidContainer;
-import com.github.tartaricacid.touhoulittlemaid.network.NetworkHandler;
-import com.github.tartaricacid.touhoulittlemaid.network.message.MaidConfigMessage;
-import com.github.tartaricacid.touhoulittlemaid.network.message.MaidModelMessage;
-import com.github.tartaricacid.touhoulittlemaid.network.message.MaidSubConfigMessage;
-import com.github.tartaricacid.touhoulittlemaid.network.message.SendNameTagMessage;
-import com.github.tartaricacid.touhoulittlemaid.network.message.SetAttackListMessage;
-import com.github.tartaricacid.touhoulittlemaid.network.message.MaidTaskMessage;
-import com.github.tartaricacid.touhoulittlemaid.network.message.ToggleTabMessage;
+import com.github.tartaricacid.touhoulittlemaid.network.message.MaidConfigPackage;
+import com.github.tartaricacid.touhoulittlemaid.network.message.MaidModelPackage;
+import com.github.tartaricacid.touhoulittlemaid.network.message.MaidSubConfigPackage;
+import com.github.tartaricacid.touhoulittlemaid.network.message.SendNameTagPackage;
+import com.github.tartaricacid.touhoulittlemaid.network.message.SetAttackListPackage;
+import com.github.tartaricacid.touhoulittlemaid.network.message.MaidTaskPackage;
+import com.github.tartaricacid.touhoulittlemaid.network.message.ToggleTabPackage;
 import com.github.tartaricacid.touhoulittlemaid.world.data.MaidInfo;
 import com.github.tartaricacid.touhoulittlemaid.world.data.MaidWorldData;
 import com.mojang.datafixers.util.Pair;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.network.protocol.game.ServerboundCustomPayloadPacket;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -48,12 +49,18 @@ import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.inventory.Slot;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.crafting.Ingredient;
-import net.minecraftforge.common.MinecraftForge;
-import net.minecraftforge.eventbus.api.EventPriority;
-import net.minecraftforge.network.NetworkDirection;
+import net.minecraft.world.item.crafting.RecipeHolder;
+import net.neoforged.bus.api.EventPriority;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.items.IItemHandler;
+import net.neoforged.neoforge.items.SlotItemHandler;
+import net.neoforged.neoforge.network.handling.IPayloadContext;
+import net.neoforged.neoforge.network.handling.ServerPayloadContext;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -78,32 +85,26 @@ import java.util.function.Predicate;
  * 女仆那一处;调完读回女仆的状态,是什么就报什么。包被判据挡下时 {@code handle} 什么都不说(给人的提示走下行包,她收不到),
  * 所以回执以读回为准。
  *
- * <p>包经她自己的连接走原版收包的那个入口({@code ServerGamePacketListenerImpl.handleCustomPayload}),由 Forge 按频道
- * 找到车万女仆的 {@code SimpleChannel}、造出上下文再交给 {@code handle}:{@code NetworkEvent.Context} 的构造函数不对外,
- * 自己造不出来;而 Forge 的这个入口不看连接有没有协商过频道,她的连接可以直接走。{@code handle} 看到的就是真包看到的:发送者是她、
+ * <p>不从她的连接把包注进去:她的连接没有协商过车万女仆的频道,NeoForge 收到这种包会把连接断开
+ * ({@code NetworkRegistry.handleModdedPayload})。
+ *
+ * <p>上下文用 NeoForge 为一次真实的上行包构造的那个 {@link ServerPayloadContext},不自己实现 {@link IPayloadContext}:
+ * 那个接口标着 {@code @ApiStatus.NonExtendable},NeoForge 随时可以往里加方法;{@code ServerPayloadContext} 标着
+ * {@code @ApiStatus.Internal},构造参数变了编译当场就过不去。用它,{@code handle} 看到的就是真包看到的:发送者是她、
  * 方向是上行、{@code enqueueWork} 在主线程上当场执行(命令本来就在主线程上跑)。
  */
 final class Maids {
 
     /**
-     * 女仆界面还开不开着,车万女仆每刻用 {@code canReach(maid, 3.0)} 判({@code AbstractMaidContainer.stillValid});
+     * 女仆界面还开不开着,车万女仆每刻用 {@code canInteractWithEntity(maid, 4.0)} 判({@code AbstractMaidContainer.stillValid});
      * 界面上的按钮也就只有离这么近才按得到。插件的动作照同一个距离判够不够得着。
      */
-    private static final double GUI_REACH_BUFFER = 3.0;
+    private static final double GUI_REACH_BUFFER = 4.0;
 
     /** 车万女仆的名牌界面把名字截到这么长(它的 {@code SendNameTagPackage} 里的同一个数)。 */
     static final int NAME_MAX = 32;
 
     private Maids() {}
-
-    /** 界面的一页在车万女仆界面边上的页签编号({@link TabIndex})。 */
-    private static int tabIndex(MaidApi.Tab tab) {
-        return switch (tab) {
-            case BACKPACK -> TabIndex.MAIN;
-            case BAUBLE -> TabIndex.BAUBLE;
-            case CURIOS -> TabIndex.CURIOS;
-        };
-    }
 
     /** 一只女仆在设置页上的四样:家模式、拾取、骑乘、日程。日程的三种就是 {@link MaidSchedule} 的名字。 */
     record Settings(boolean home, boolean pickup, boolean ride, MaidApi.Schedule schedule) {}
@@ -114,7 +115,7 @@ final class Maids {
 
     /** 她现在够不够得着这只女仆的界面,见 {@link #GUI_REACH_BUFFER}。 */
     static boolean inReach(ServerPlayer her, Entity maid) {
-        return her.canReach(maid, GUI_REACH_BUFFER);
+        return her.canInteractWithEntity(maid, GUI_REACH_BUFFER);
     }
 
     /** 车万女仆认不认她是这只女仆的主人——包的判据用的就是这一句,这里只在说明它为什么没照做时读。 */
@@ -174,7 +175,7 @@ final class Maids {
     }
 
     /**
-     * 一只加载着的女仆此刻的样子:一只实体(主人照 {@code numen.scan.entities} 的说法),加上她的模型、工作、设置与好感等级。
+     * 一只加载着的女仆此刻的样子:一只实体(主人照 {@code minecraft.scan.entities} 的说法),加上她的模型、工作、设置与好感等级。
      */
     static MaidApi.Maid row(Entity entity, NumenPlayer her) {
         EntityMaid maid = (EntityMaid) entity;
@@ -192,7 +193,8 @@ final class Maids {
     }
 
     /**
-     * 一只女仆的详情({@code tlm.maid.info}):清单里的她({@link #row}),加上设置页的其余几样、好感、背包、日程点与每一个工作模式。
+     * 一只女仆的详情({@code tlm.maid.info}):清单里的她({@link #row}),加上设置页的其余几样、好感、背包、带着的东西、日程点与
+     * 每一个工作模式。
      */
     static MaidApi.Detail detail(Entity entity, NumenPlayer her) {
         EntityMaid maid = (EntityMaid) entity;
@@ -205,7 +207,8 @@ final class Maids {
                 points.isConfigured() ? Optional.of(new MaidApi.SchedulePoints(points.getWorkPos().immutable(),
                         points.getIdlePos().immutable(), points.getSleepPos().immutable(),
                         points.getDimension().toString())) : Optional.empty(),
-                preferences(maid), equipment(maid), effects(maid), maid.getExperience(), maid.getIsInvulnerable(),
+                preferences(maid), equipment(maid), kinds(maid.getAvailableBackpackInv()), kinds(maid.getMaidBauble()),
+                effects(maid), maid.getExperience(), maid.getIsInvulnerable(),
                 BuiltInRegistries.ACTIVITY.getKey(maid.getScheduleDetail()).toString(), maid.isSleeping(),
                 Optional.ofNullable(maid.getTarget()).map(EntityInfo::of), tasks(maid));
     }
@@ -223,6 +226,32 @@ final class Maids {
         return worn;
     }
 
+    /** 一处存着的东西,按种类合计,先见的在前。 */
+    private static List<MaidApi.Held> kinds(IItemHandler handler) {
+        Map<Item, Integer> counts = new LinkedHashMap<>();
+        for (int i = 0; i < handler.getSlots(); i++) {
+            ItemStack stack = handler.getStackInSlot(i);
+            if (!stack.isEmpty()) {
+                counts.merge(stack.getItem(), stack.getCount(), Integer::sum);
+            }
+        }
+        List<MaidApi.Held> rows = new ArrayList<>();
+        counts.forEach((item, n) -> rows.add(new MaidApi.Held(BuiltInRegistries.ITEM.getKey(item).toString(), n)));
+        return rows;
+    }
+
+    /** 这一处存着几件 {@code item}。 */
+    private static int count(IItemHandler handler, Item item) {
+        int n = 0;
+        for (int i = 0; i < handler.getSlots(); i++) {
+            ItemStack stack = handler.getStackInSlot(i);
+            if (stack.is(item)) {
+                n += stack.getCount();
+            }
+        }
+        return n;
+    }
+
     private static MaidApi.Held held(ItemStack stack) {
         return new MaidApi.Held(BuiltInRegistries.ITEM.getKey(stack.getItem()).toString(), stack.getCount());
     }
@@ -230,7 +259,7 @@ final class Maids {
     private static List<MaidApi.Effect> effects(EntityMaid maid) {
         List<MaidApi.Effect> out = new ArrayList<>();
         for (MobEffectInstance effect : maid.getActiveEffects()) {
-            out.add(new MaidApi.Effect(BuiltInRegistries.MOB_EFFECT.getKey(effect.getEffect()).toString(),
+            out.add(new MaidApi.Effect(BuiltInRegistries.MOB_EFFECT.getKey(effect.getEffect().value()).toString(),
                     effect.getAmplifier(), effect.isInfiniteDuration() ? -1 : effect.getDuration()));
         }
         return out;
@@ -263,7 +292,7 @@ final class Maids {
         if (task == TaskManager.getIdleTask()) {
             return true;
         }
-        if (MinecraftForge.EVENT_BUS.post(new MaidTaskEnableEvent(task, maid, toEnable))) {
+        if (NeoForge.EVENT_BUS.post(new MaidTaskEnableEvent(task, maid, toEnable)).isCanceled()) {
             return false;
         }
         if (!task.isEnable(maid)) {
@@ -368,68 +397,155 @@ final class Maids {
         return ((EntityMaid) maid).isSleeping();
     }
 
-    /** 她此刻开着的是不是这只女仆的界面,开着的话是哪一种菜单;没开是 null。 */
-    static String showing(ServerPlayer her, Entity maid) {
-        if (her.containerMenu instanceof AbstractMaidContainer menu && menu.getMaid() == maid) {
-            return BuiltInRegistries.MENU.getKey(menu.getType()).toString();
-        }
-        return null;
-    }
-
     // ---- 做:和界面上按下那个按钮同一个包 ----
 
     /** 切工作模式,和任务列表上点一个按钮一样。 */
     static void switchTask(ServerPlayer her, Entity maid, ResourceLocation task) {
-        send(her, new MaidTaskMessage(maid.getId(), task));
+        MaidTaskPackage.handle(new MaidTaskPackage(maid.getId(), task), from(her, MaidTaskPackage.TYPE));
     }
 
     /** 改设置页上的四样,和在设置页上点了"完成"一样:包里是整份设置,没改的照现在的填。 */
     static void configure(ServerPlayer her, Entity maid, Settings wanted) {
-        send(her, new MaidConfigMessage(maid.getId(), wanted.home(), wanted.pickup(), wanted.ride(),
-                MaidSchedule.valueOf(wanted.schedule().name())));
+        MaidConfigPackage.handle(new MaidConfigPackage(maid.getId(), wanted.home(), wanted.pickup(), wanted.ride(),
+                MaidSchedule.valueOf(wanted.schedule().name())), from(her, MaidConfigPackage.TYPE));
     }
 
     /** 改「女仆配置」那一页上的八样,和在那一页上点按钮一样:包里是整份,没改的照现在的填。 */
     static void configure(ServerPlayer her, Entity maid, MaidApi.Preferences wanted) {
-        send(her, new MaidSubConfigMessage(maid.getId(), new MaidConfigManager.SyncNetwork(
+        MaidSubConfigPackage.handle(new MaidSubConfigPackage(maid.getId(), new MaidConfigManager.SyncNetwork(
                 wanted.showBackpack(), wanted.showBackItem(), wanted.chatBubble(), (float) wanted.soundFrequency(),
-                pickType(wanted.pickupKind()), wanted.openDoor(), wanted.openFenceGate(), wanted.activeClimbing())));
+                pickType(wanted.pickupKind()), wanted.openDoor(), wanted.openFenceGate(), wanted.activeClimbing())),
+                from(her, MaidSubConfigPackage.TYPE));
     }
 
     /** 写攻击名单,和攻击模式的设置页关闭时发的包一样:整份名单。 */
     static void aim(ServerPlayer her, Entity maid, Map<String, MaidApi.Stance> stances) {
         Map<ResourceLocation, MonsterType> groups = new java.util.HashMap<>();
-        stances.forEach((type, stance) -> groups.put(new ResourceLocation(type), monsterType(stance)));
-        send(her, new SetAttackListMessage(maid.getId(), groups));
+        stances.forEach((type, stance) -> groups.put(ResourceLocation.parse(type), monsterType(stance)));
+        SetAttackListPackage.handle(new SetAttackListPackage(maid.getId(), groups),
+                from(her, SetAttackListPackage.TYPE));
     }
 
     /** 改名,和在名牌界面里点完成一样。 */
     static void name(ServerPlayer her, Entity maid, String name, boolean alwaysShow) {
-        send(her, new SendNameTagMessage(maid.getId(), name, alwaysShow));
+        SendNameTagPackage.handle(new SendNameTagPackage(maid.getId(), name, alwaysShow),
+                from(her, SendNameTagPackage.TYPE));
     }
 
     /** 换模型,和在女仆的模型界面里选一个一样。 */
     static void model(ServerPlayer her, Entity maid, String model) {
-        send(her, new MaidModelMessage(maid.getId(), new ResourceLocation(model)));
+        MaidModelPackage.handle(new MaidModelPackage(maid.getId(), ResourceLocation.parse(model)),
+                from(her, MaidModelPackage.TYPE));
     }
 
-    /** 打开界面的一页,和点边上的页签一样。 */
-    static void open(ServerPlayer her, Entity maid, MaidApi.Tab tab) {
-        send(her, new ToggleTabMessage(maid.getId(), tabIndex(tab)));
+    // ---- 递东西:开她界面的一页,在里面点格子 ----
+
+    /**
+     * 打开界面的一页,和点边上的页签一样:主页(穿的、拿的、她自己的格子与背包)或饰品页。车万女仆开没开,读她此刻开着的界面说。
+     */
+    static boolean open(ServerPlayer her, Entity maid, boolean baubles) {
+        ToggleTabPackage.handle(new ToggleTabPackage(maid.getId(), baubles ? TabIndex.BAUBLE : TabIndex.MAIN),
+                from(her, ToggleTabPackage.TYPE));
+        return her.containerMenu instanceof AbstractMaidContainer menu && menu.getMaid() == maid;
     }
 
-    /** 把这个包当作她发来的上行包交给车万女仆的频道,理由见类注释。 */
-    private static void send(ServerPlayer her, Object message) {
-        her.connection.handleCustomPayload(
-                (ServerboundCustomPayloadPacket) NetworkHandler.CHANNEL.toVanillaPacket(message, NetworkDirection.PLAY_TO_SERVER));
+    /**
+     * 把她背包里 {@code which} 要的那一种递到女仆的 {@code place} 那一处,至多 {@code count} 件。那一页得开着({@link #open})。
+     * 那一处一件都收不下时不动手,带着读到的事实失败:车万女仆的格子不收这种东西、那一格放着别的、没有空位。
+     */
+    static void give(ServerPlayer her, Entity maid, Stacks.Which which, int count, MaidApi.Place place) {
+        List<Slot> into = slots(her, maid, place);
+        ItemStack stack = GuiMoves.carriedStack(her, which);
+        if (GuiMoves.room(into, stack) == 0) {
+            String id = BuiltInRegistries.ITEM.getKey(which.item()).toString();
+            String where = EntityLabel.shown(maid) + "'s " + word(place);
+            if (into.stream().noneMatch(slot -> slot.mayPlace(stack))) {
+                throw new ApiError(ErrorKind.FAILED, "TLM does not let " + id + " into " + where + ".", null);
+            }
+            ItemStack inTheWay = into.size() == 1 ? into.get(0).getItem() : ItemStack.EMPTY;
+            if (!inTheWay.isEmpty() && !inTheWay.is(which.item())) {
+                String other = BuiltInRegistries.ITEM.getKey(inTheWay.getItem()).toString();
+                throw new ApiError(ErrorKind.FAILED, where + " holds " + other + "; take that out first.",
+                        Call.of("tlm.maid.take", EntityLabel.of(maid), other));
+            }
+            throw new ApiError(ErrorKind.FAILED, where + " has no room for " + id + ".", null);
+        }
+        GuiMoves.give(her, which, count, into);
+    }
+
+    /**
+     * 把女仆身上的 {@code item} 拿进她的背包,至多 {@code count} 件。开着主页时先拿她自己的格子与背包里的,再是手里的、穿着的;
+     * 开着饰品页时拿饰品。
+     */
+    static void take(ServerPlayer her, Entity maid, Item item, int count, boolean baubles) {
+        List<Slot> from = new ArrayList<>();
+        for (MaidApi.Place place : MaidApi.Place.values()) {
+            if ((place == MaidApi.Place.BAUBLE) == baubles) {
+                from.addAll(slots(her, maid, place));
+            }
+        }
+        GuiMoves.take(her, item, count, from);
+    }
+
+    /** 女仆身上一共有几件 {@code item}:她自己的格子与背包、手里的、穿着的、饰品。 */
+    static int carries(Entity entity, Item item) {
+        EntityMaid maid = (EntityMaid) entity;
+        return count(maid.getAvailableBackpackInv(), item) + count(maid.getHandsInvWrapper(), item)
+                + count(maid.getArmorInvWrapper(), item) + count(maid.getMaidBauble(), item);
+    }
+
+    /** 她的饰品里有没有 {@code item}。 */
+    static boolean wearsBauble(Entity maid, Item item) {
+        return count(((EntityMaid) maid).getMaidBauble(), item) > 0;
+    }
+
+    /**
+     * 她开着的这只女仆的界面里属于 {@code place} 这一处的格子,按界面里的先后。认的是那一格背后是女仆的哪一份存储:界面的格子
+     * 就是照这几份建的。
+     */
+    private static List<Slot> slots(ServerPlayer her, Entity entity, MaidApi.Place place) {
+        EntityMaid maid = (EntityMaid) entity;
+        IItemHandler of = switch (place) {
+            case BACKPACK -> maid.getMaidInv();
+            case MAINHAND, OFFHAND -> maid.getHandsInvWrapper();
+            case HEAD, CHEST, LEGS, FEET -> maid.getArmorInvWrapper();
+            case BAUBLE -> maid.getMaidBauble();
+        };
+        // 手与盔甲那两份里一格一个装备位,编号就是装备位在它那一类里的编号
+        int index = switch (place) {
+            case BACKPACK, BAUBLE -> -1;
+            default -> EquipmentSlot.valueOf(place.name()).getIndex();
+        };
+        List<Slot> found = new ArrayList<>();
+        for (Slot slot : her.containerMenu.slots) {
+            if (slot instanceof SlotItemHandler shown && shown.getItemHandler() == of
+                    && (index < 0 || slot.getContainerSlot() == index)) {
+                found.add(slot);
+            }
+        }
+        return found;
+    }
+
+    /** 这一处在回执里的叫法。 */
+    private static String word(MaidApi.Place place) {
+        return switch (place) {
+            case BACKPACK -> "backpack";
+            case BAUBLE -> "bauble slots";
+            default -> place.name().toLowerCase(Locale.ROOT) + " slot";
+        };
+    }
+
+    /** 这个包由她发来时 NeoForge 会交给 {@code handle} 的那个上下文,理由见类注释。 */
+    private static IPayloadContext from(ServerPlayer her, CustomPacketPayload.Type<?> type) {
+        return new ServerPayloadContext(her.connection, type.id());
     }
 
     // ---- 她身上的:P 点与女仆数 ----
 
     /** 每轮身体状态里的那一段:她身上的 P 点,车万女仆给她记的女仆数与上限。 */
     static String bodyState(NumenPlayer her) {
-        float power = her.getCapability(PowerCapabilityProvider.POWER_CAP).resolve().orElseThrow().get();
-        var maids = her.getCapability(MaidNumCapabilityProvider.MAID_NUM_CAP).resolve().orElseThrow();
+        float power = her.getData(InitDataAttachment.POWER_NUM).get();
+        MaidNumAttachment maids = her.getData(InitDataAttachment.MAID_NUM);
         String limit = maids.getMaxNum() == Integer.MAX_VALUE ? "no limit" : "a limit of " + maids.getMaxNum();
         return "<touhou_little_maid>power points " + String.format(Locale.ROOT, "%.2f", power) + " of 5; "
                 + maids.get() + " maid(s) counted as yours, " + limit + "</touhou_little_maid>";
@@ -437,7 +553,7 @@ final class Maids {
 
     /** 车万女仆给她记的女仆数。 */
     static int counted(Player her) {
-        return her.getCapability(MaidNumCapabilityProvider.MAID_NUM_CAP).resolve().orElseThrow().get();
+        return her.getData(InitDataAttachment.MAID_NUM).get();
     }
 
     // ---- 车万女仆那边发生的、她该知道的事 ----
@@ -449,12 +565,12 @@ final class Maids {
      * ({@code EntityMaid.dropEquipment}),这个事件带着女仆与墓碑,两样一起报。
      */
     static void listen() {
-        MinecraftForge.EVENT_BUS.addListener(EventPriority.LOWEST, false, MaidTamedEvent.class, event -> {
+        NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, false, MaidTamedEvent.class, event -> {
             if (event.getPlayer() instanceof NumenPlayer her) {
                 MaidEvents.tamed(her, event.getMaid());
             }
         });
-        MinecraftForge.EVENT_BUS.addListener(EventPriority.LOWEST, false, MaidTombstoneEvent.class, event -> {
+        NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, false, MaidTombstoneEvent.class, event -> {
             if (event.getMaid().getOwner() instanceof NumenPlayer her) {
                 MaidEvents.died(her, event.getMaid(), event.getTombstone());
             }
@@ -466,7 +582,9 @@ final class Maids {
     /** 祭坛的每一条配方:产物、需要的材料、要的 P 点。 */
     static List<AltarApi.Recipe> altarRecipes(NumenPlayer her) {
         List<AltarApi.Recipe> out = new ArrayList<>();
-        for (AltarRecipe recipe : her.serverLevel().getRecipeManager().getAllRecipesFor(InitRecipes.ALTAR_CRAFTING)) {
+        for (RecipeHolder<AltarRecipe> holder : her.serverLevel().getRecipeManager()
+                .getAllRecipesFor(InitRecipes.ALTAR_CRAFTING.get())) {
+            AltarRecipe recipe = holder.value();
             List<AltarApi.Need> needs = new ArrayList<>();
             for (Ingredient ingredient : recipe.getIngredients()) {
                 List<String> items = new ArrayList<>();
@@ -476,20 +594,15 @@ final class Maids {
                 needs.add(new AltarApi.Need(items));
             }
             boolean item = recipe.isItemCraft();
-            out.add(new AltarApi.Recipe(recipe.getId().toString(),
-                    item ? Optional.of(held(recipe.getResultItem(her.level().registryAccess()))) : Optional.empty(),
-                    item ? Optional.empty() : Optional.of(BuiltInRegistries.ENTITY_TYPE.getKey(recipe.getEntityType()).toString()),
-                    needs, tenth(recipe.getPowerCost())));
+            out.add(new AltarApi.Recipe(holder.id().toString(),
+                    item ? Optional.of(held(recipe.getResult())) : Optional.empty(),
+                    item ? Optional.empty() : Optional.of(recipe.getEntityType().toString()),
+                    needs, tenth(recipe.getPower())));
         }
         return out;
     }
 
     // ---- 写法 ----
-
-    /** 一只女仆在回执与事件里的称呼:身份,起过名字的带上名字。 */
-    static String label(Entity maid) {
-        return EntityLabel.of(maid) + (maid.hasCustomName() ? " (" + maid.getCustomName().getString() + ")" : "");
-    }
 
     static String where(BlockPos pos) {
         return pos.getX() + "," + pos.getY() + "," + pos.getZ();

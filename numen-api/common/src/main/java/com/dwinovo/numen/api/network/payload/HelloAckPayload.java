@@ -1,34 +1,26 @@
 package com.dwinovo.numen.api.network.payload;
 
-import com.dwinovo.numen.api.network.NumenPayload;
-import net.minecraft.network.FriendlyByteBuf;
-
 import com.dwinovo.numen.api.Constants;
 import com.dwinovo.numen.api.network.ClientPayloadSink;
+import io.netty.buffer.ByteBuf;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
 
 /**
- * Server → Client: 收下了 {@link HelloPayload}(协议对得上)——这位玩家能不能改服务器上的配置(模型档案与 key、外部大脑……,
- * 见 {@code Authority}),以及他是不是这台服务器的房主(他的"我的"就是服务器目录那一份,见 {@code Homes#isHost})。
- * 只发给协议对得上的客户端,格式随协议走。
+ * Server → Client: 收下了 {@link HelloPayload}(协议对得上),这位玩家报到齐了;随后到的是名册与会话。只发给协议对得上的客户端。
  */
-public record HelloAckPayload(boolean admin, boolean host) implements NumenPayload {
+public record HelloAckPayload() implements CustomPacketPayload {
 
-    public static final ResourceLocation ID = new ResourceLocation(Constants.MOD_ID, "hello_ack");
+    public static final Type<HelloAckPayload> TYPE = new Type<>(
+            ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "hello_ack"));
+
+    public static final StreamCodec<ByteBuf, HelloAckPayload> STREAM_CODEC =
+            StreamCodec.unit(new HelloAckPayload());
 
     @Override
-    public ResourceLocation id() {
-        return ID;
-    }
-
-    @Override
-    public void write(FriendlyByteBuf buf) {
-        buf.writeBoolean(admin);
-        buf.writeBoolean(host);
-    }
-
-    public static HelloAckPayload read(FriendlyByteBuf buf) {
-        return new HelloAckPayload(buf.readBoolean(), buf.readBoolean());
+    public Type<? extends CustomPacketPayload> type() {
+        return TYPE;
     }
 
     /** Client main thread. */

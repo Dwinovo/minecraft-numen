@@ -1,20 +1,22 @@
 package com.dwinovo.numen.api.gametest;
 
-import com.dwinovo.numen.api.network.NumenPayload;
 import io.netty.channel.embedded.EmbeddedChannel;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.net.SocketAddress;
 import java.util.Queue;
 import java.util.concurrent.ConcurrentLinkedQueue;
+import java.util.function.Consumer;
 import net.minecraft.network.Connection;
+import net.minecraft.network.DisconnectionDetails;
 import net.minecraft.network.PacketSendListener;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.PacketFlow;
+import net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket;
+import net.minecraft.network.protocol.common.ClientboundDisconnectPacket;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.network.protocol.game.ClientboundCustomChatCompletionsPacket;
-import net.minecraft.network.protocol.game.ClientboundCustomPayloadPacket;
-import net.minecraft.network.protocol.game.ClientboundDisconnectPacket;
 import net.minecraft.network.protocol.game.ClientboundPlayerChatPacket;
 import net.minecraft.network.protocol.game.ClientboundSystemChatPacket;
 
@@ -23,14 +25,14 @@ import net.minecraft.network.protocol.game.ClientboundSystemChatPacket;
  * {@link #chat},聊天补全记在 {@link #completions},别的包丢掉。内存通道、回环地址、不跑心跳、不断线。
  *
  * <p>装了我们的客户端的({@code installed})载荷过得了频道检查,靠 {@link MockConnection} 给它配的频道表;
- * 没装的是原版客户端的样子,频道表是空的。
+ * 没配的连接频道表是空的(配置阶段的用例拿它扮没装我们的客户端)。
  */
 public final class OwnerLine extends Connection {
 
     private static final InetSocketAddress LOOPBACK = new InetSocketAddress(InetAddress.getLoopbackAddress(), 0);
 
     /** 服务端发给这位主人的模组载荷,按先后。 */
-    public final Queue<NumenPayload> sent = new ConcurrentLinkedQueue<>();
+    public final Queue<CustomPacketPayload> sent = new ConcurrentLinkedQueue<>();
 
     /** 服务端发给这位主人的系统聊天与动作栏,按先后。 */
     public record Said(Component text, boolean overlay) {}
@@ -43,7 +45,7 @@ public final class OwnerLine extends Connection {
     /** 服务端对这条连接说的断开理由。 */
     public final Queue<Component> disconnects = new ConcurrentLinkedQueue<>();
 
-    /** @param installed 他装着我们的客户端(频道协商好了);否则是原版客户端 */
+    /** @param installed 他装着我们的客户端(频道协商好了);否则连接上没有我们的频道 */
     public OwnerLine(boolean installed) {
         super(PacketFlow.SERVERBOUND);
         // 把自己挂成内存通道的处理器:channelActive 给连接设上通道,placeNewPlayer 配置管线时要它
@@ -59,12 +61,11 @@ public final class OwnerLine extends Connection {
     }
 
     @Override
-    public void send(Packet<?> packet, PacketSendListener listener) {
+    public void send(Packet<?> packet, PacketSendListener listener, boolean flush) {
         if (packet instanceof ClientboundCustomPayloadPacket custom) {
-            // 原版自己的载荷(加入时发的服务端品牌)与加载器自己的频道不是服务端发的"我们的包",不记
-            NumenPayload payload = MockConnection.INSTANCE.received(custom);
-            if (payload != null) {
-                sent.add(payload);
+            // 原版自己的载荷(加入时发的服务端品牌)不是服务端发的"我们的包",不记
+            if (!"minecraft".equals(custom.payload().type().id().getNamespace())) {
+                sent.add(custom.payload());
             }
         } else if (packet instanceof ClientboundSystemChatPacket chat) {
             said.add(new Said(chat.content(), chat.overlay()));
@@ -73,8 +74,12 @@ public final class OwnerLine extends Connection {
         } else if (packet instanceof ClientboundCustomChatCompletionsPacket completion) {
             completions.add(completion);
         } else if (packet instanceof ClientboundDisconnectPacket disconnect) {
-            disconnects.add(disconnect.getReason());
+            disconnects.add(disconnect.reason());
         }
+    }
+
+    @Override
+    public void runOnceConnected(Consumer<Connection> action) {
     }
 
     @Override
@@ -92,7 +97,16 @@ public final class OwnerLine extends Connection {
     }
 
     @Override
+    public void disconnect(DisconnectionDetails details) {
+        disconnects.add(details.reason());
+    }
+
+    @Override
     public void handleDisconnection() {
+    }
+
+    @Override
+    public void flushChannel() {
     }
 
     @Override

@@ -54,8 +54,9 @@ final class VoiceHttp {
     }
 
     /**
-     * HTTP 错误 → {@link VoiceError#HTTP}:响应是 JSON 时挖出 {@code message}/{@code msg}/{@code detail}/
-     * {@code error(.message)} 字段当厂家的原话(如 Fish 402 的 "Insufficient API credit…"),
+     * HTTP 错误 → {@link VoiceError#HTTP}:响应是 JSON 时挖出厂家的原话(如 Fish 402 的 "Insufficient API credit…")——
+     * 顶层的 {@code message}/{@code msg}/{@code detail}/{@code error_msg},或者包在 {@code error}、{@code header}
+     * 里的同名字段(豆包 401/403 是 {@code {"header":{"code":…,"message":…}}}),{@code error} 本身是一句话也算;
      * 挖不到才退回截断的原文——界面放不下一坨 JSON。
      */
     static VoiceError httpError(String service, int status, String body) {
@@ -68,25 +69,42 @@ final class VoiceHttp {
             var el = com.google.gson.JsonParser.parseString(raw);
             if (el.isJsonObject()) {
                 var o = el.getAsJsonObject();
-                for (String k : new String[]{"message", "msg", "detail", "error_msg"}) {
-                    if (o.has(k) && o.get(k).isJsonPrimitive()) {
-                        return o.get(k).getAsString();
+                String said = messageIn(o);
+                if (said != null) {
+                    return said;
+                }
+                for (String wrapper : MESSAGE_WRAPPERS) {
+                    var inner = o.get(wrapper);
+                    if (inner != null && inner.isJsonObject()) {
+                        said = messageIn(inner.getAsJsonObject());
+                        if (said != null) {
+                            return said;
+                        }
                     }
                 }
-                if (o.has("error")) {
-                    var err = o.get("error");
-                    if (err.isJsonObject() && err.getAsJsonObject().has("message")) {
-                        return err.getAsJsonObject().get("message").getAsString();
-                    }
-                    if (err.isJsonPrimitive()) {
-                        return err.getAsString();
-                    }
+                var err = o.get("error");
+                if (err != null && err.isJsonPrimitive()) {
+                    return err.getAsString();
                 }
             }
         } catch (RuntimeException ignored) {
             // 不是 JSON——用原文
         }
         return raw.length() > 300 ? raw.substring(0, 300) + "..." : raw;
+    }
+
+    /** 厂家把那句原话放在哪个字段,各家叫法不同。 */
+    private static final String[] MESSAGE_KEYS = {"message", "msg", "detail", "error_msg"};
+    /** 有的厂家把它再包一层。 */
+    private static final String[] MESSAGE_WRAPPERS = {"error", "header"};
+
+    private static String messageIn(com.google.gson.JsonObject o) {
+        for (String k : MESSAGE_KEYS) {
+            if (o.has(k) && o.get(k).isJsonPrimitive()) {
+                return o.get(k).getAsString();
+            }
+        }
+        return null;
     }
 
     private VoiceHttp() {}

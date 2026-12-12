@@ -114,7 +114,7 @@ final class QuestBook {
 
     /** 一个任务摊开:书把详情藏到能开始的,只给到前置任务为止。 */
     private FtbqApi.Quest detail(Quest quest) {
-        String subtitle = QuestNames.parse(quest.getRawSubtitle());
+        String subtitle = QuestNames.parse(quest, quest.getRawSubtitle());
         boolean canStart = team.canStartTasks(quest);
         FtbqApi.Status status = team.isCompleted(quest) ? FtbqApi.Status.COMPLETED
                 : canStart ? FtbqApi.Status.WORKABLE : FtbqApi.Status.CANNOT_START;
@@ -191,14 +191,14 @@ final class QuestBook {
      * 设了"完成前隐藏正文"的照做,没有正文。
      */
     private Optional<String> description(Quest quest) {
-        boolean hidden = quest.getHideTextUntilComplete().get(false)
+        boolean hidden = quest.getHideTextUntilComplete().get(quest.getChapter().isHideTextUntilComplete())
                 && !team.isCompleted(quest);
         if (hidden) {
             return Optional.empty();
         }
         List<String> kept = new ArrayList<>();
         for (String raw : quest.getRawDescription()) {
-            String line = raw.equals(Quest.PAGEBREAK_CODE) ? "" : QuestNames.parse(raw).strip();
+            String line = raw.equals(Quest.PAGEBREAK_CODE) ? "" : QuestNames.parse(quest, raw).strip();
             if (!line.isEmpty()) {
                 kept.add(line);
             }

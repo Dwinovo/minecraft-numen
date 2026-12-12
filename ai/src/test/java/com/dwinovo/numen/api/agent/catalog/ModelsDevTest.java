@@ -9,7 +9,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/** models.dev 格式的读取与裁剪:协议由 npm 推出、缺省地址、型号字段、裁剪后读得回来。 */
+/** models.dev 格式的读取:协议由 npm 推出、缺省地址、型号字段。 */
 class ModelsDevTest {
 
     /** 手写的小样本,字段形状与 models.dev 一致(含我们不用的字段,用来验证裁剪)。 */
@@ -92,9 +92,6 @@ class ModelsDevTest {
         assertTrue(ds.model("deepseek-beta") != null, "只有 deprecated 被丢,其它状态照常列");
         assertEquals("2026-04-24", ds.model("deepseek-v4").releaseDate());
         assertEquals("", ds.model("deepseek-beta").releaseDate());
-        // 裁剪后的快照/缓存要留着 status,读的时候才丢得掉
-        assertTrue(ModelsDev.slim(SAMPLE).contains("deprecated"));
-        assertNull(ModelsDev.parse(ModelsDev.slim(SAMPLE)).get("deepseek").model("deepseek-old"));
     }
 
     @Test
@@ -121,16 +118,5 @@ class ModelsDevTest {
     void openRouterCarriesItsAttributionHeaders() {
         assertTrue(ModelsDev.parse(SAMPLE).get("openrouter").headers().containsKey("X-Title"));
         assertTrue(ModelsDev.parse(SAMPLE).get("deepseek").headers().isEmpty());
-    }
-
-    @Test
-    void slimKeepsOnlyUsedFieldsAndReadsBackTheSame() {
-        String slim = ModelsDev.slim(SAMPLE);
-        assertFalse(slim.contains("description"));
-        assertFalse(slim.contains("OPENAI_API_KEY"));
-        assertFalse(slim.contains("\"input\":272000"), "limit.input 不用");
-        assertFalse(slim.contains("shape"));
-        assertEquals(ModelsDev.parse(SAMPLE), ModelsDev.parse(slim));
-        assertEquals(8, slim.lines().filter(l -> l.startsWith("\"")).count(), "一个厂家一行");
     }
 }

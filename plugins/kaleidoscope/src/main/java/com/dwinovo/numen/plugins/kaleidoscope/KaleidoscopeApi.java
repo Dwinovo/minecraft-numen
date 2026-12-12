@@ -38,6 +38,7 @@ public final class KaleidoscopeApi {
     static void install(NumenApi numen) {
         numen.api("pot", "Kaleidoscope Cookery pots and stockpots: recipes, reading one, cooking a dish.",
                 KaleidoscopeApi.class);
+        numen.guide(KaleidoscopeGuide.TEXT);
     }
 
     /** 一道菜的做法。 */
@@ -202,9 +203,9 @@ public final class KaleidoscopeApi {
         return call.sync(new PotActRecord(call, args.cell(), PotAct.PLATE, args.recipe()));
     }
 
-    private static final String STAND = "It does not walk: stand within reach of the cookware first (`numen.move.walk(pot, "
+    private static final String STAND = "It does not walk: stand within reach of the cookware first (`minecraft.move.walk(pot, "
             + "2)`); out of reach, no pot or stockpot there, or an unknown recipe fails at once "
             + "with the reason.";
     private static final String ASKS = "Uses what you carry. Asks your owner first when their rules say so, for using "
-            + "the cookware and for taking the dish.";
+            + "the cookware.";
 }

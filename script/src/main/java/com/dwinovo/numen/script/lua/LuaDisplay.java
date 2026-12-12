@@ -32,23 +32,16 @@ final class LuaDisplay {
     }
 
     private static String write(Object value, int depth, Cuts cuts) {
-        if (value == null) {
-            return "nil";
-        } else if (value instanceof String s) {
-            return text(s);
-        } else if (value instanceof Double d) {
-            return LuaSandbox.number(d);
-        } else if (value instanceof Number n) {
-            return String.valueOf(n);
-        } else if (value instanceof Boolean b) {
-            return String.valueOf(b);
-        } else if (value instanceof List<?> list) {
-            return depth >= ScriptLimits.DISPLAY_DEPTH ? deep(cuts) : list(list, depth, cuts);
-        } else if (value instanceof Map<?, ?> map) {
-            return depth >= ScriptLimits.DISPLAY_DEPTH ? deep(cuts) : map(map, depth, cuts);
-        } else {
-            throw new IllegalArgumentException("cannot write " + value + " in Lua");
-        }
+        return switch (value) {
+            case null -> "nil";
+            case String s -> text(s);
+            case Double d -> LuaSandbox.number(d);
+            case Number n -> String.valueOf(n);
+            case Boolean b -> String.valueOf(b);
+            case List<?> list -> depth >= ScriptLimits.DISPLAY_DEPTH ? deep(cuts) : list(list, depth, cuts);
+            case Map<?, ?> map -> depth >= ScriptLimits.DISPLAY_DEPTH ? deep(cuts) : map(map, depth, cuts);
+            default -> throw new IllegalArgumentException("cannot write " + value + " in Lua");
+        };
     }
 
     private static String deep(Cuts cuts) {

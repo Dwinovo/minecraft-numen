@@ -1,6 +1,5 @@
 package com.dwinovo.numen.build;
 
-import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -9,23 +8,11 @@ import java.util.List;
  */
 public final class Modules {
 
-    /** 服务端也要的:落盘、LLM 连接、程序、大脑、权限规则、沙箱 Lua。 */
-    public static final List<String> SERVER = List.of(":store", ":ai", ":script", ":agent", ":permission", ":lua", ":mcp");
-
-    /** 只给客户端的:界面组件库。 */
-    public static final List<String> CLIENT = List.of(":ui");
-
-    /** 平铺进模组加载器的发行 jar 的全部。 */
-    public static final List<String> ALL = all();
+    /** 平铺进模组加载器的发行 jar 的全部:落盘、数据库基础件与它的 SQLite 后端、她的四本账、联系人与群、LLM 连接、程序、大脑、权限规则、沙箱 Lua、MCP、界面组件库。 */
+    public static final List<String> ALL = List.of(":store", ":db", ":db:sqlite", ":records", ":social", ":ai", ":script", ":agent", ":permission", ":lua", ":mcp", ":ui");
 
     /** 插件(Numen、联动、第三方)经 POM 传递依赖拿到的:Numen API 公开签名里出现的类型所在的模块。 */
     public static final List<String> PLUGIN_VISIBLE = List.of(":ai", ":script", ":agent", ":permission", ":ui");
 
     private Modules() {}
-
-    private static List<String> all() {
-        List<String> all = new ArrayList<>(SERVER);
-        all.addAll(CLIENT);
-        return List.copyOf(all);
-    }
 }

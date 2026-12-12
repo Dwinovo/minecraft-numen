@@ -1,23 +1,21 @@
 package com.dwinovo.numen.api.client.command;
 
+import com.dwinovo.numen.api.library.EntryId;
+import com.dwinovo.numen.api.mind.Mount;
 import net.minecraft.client.resources.language.I18n;
 import com.dwinovo.numen.api.data.ModLanguageData.Keys;
-import com.dwinovo.numen.api.brain.Libraries;
-import com.dwinovo.numen.api.client.agent.RemoteCompanion;
-import com.dwinovo.numen.api.client.agent.RemoteCompanions;
-import com.dwinovo.numen.api.client.agent.ServerLibraries;
+import com.dwinovo.numen.api.client.agent.CompanionView;
+import com.dwinovo.numen.api.client.agent.ClientLibraries;
 import com.dwinovo.numen.api.client.ui.widget.SelectPanel;
-
-import com.google.gson.JsonObject;
 
 import java.util.ArrayList;
 import java.util.List;
 
 /**
- * {@code /skills} —— 技能面板:一行一个,回车开关可见性。
+ * {@code /skills} —— 技能面板:这台电脑技能库里的一行一个,开关是"挂没挂在这只同伴身上",回车拨它;她挂着、库里却没有的排在后面标缺失。
  *
- * <p>与设置页的技能管理<b>同源</b>:两边读的都是服务器上的技能表(库协议 {@code skill}),开关由服务端判——
- * 只有管理员拨得动。没有第二份状态,也就没有要对齐的东西。
+ * <p>与设置页的技能页<b>同源</b>:两边读的都是这台电脑上的技能表(库协议 {@code skill})与她的名单({@link CompanionView#mounted})。
+ * 没有第二份状态,也就没有要对齐的东西。没对着哪一只(会话没有单一的主)时只列不拨。
  */
 final class SkillsCommand implements PopupCommand {
 
@@ -32,12 +30,16 @@ final class SkillsCommand implements PopupCommand {
     }
 
     @Override
-    public com.dwinovo.numen.api.client.ui.widget.Popup popup(RemoteCompanion loop) {
-        return new SelectPanel(new SkillsPage());
+    public com.dwinovo.numen.api.client.ui.widget.Popup popup(CompanionView loop) {
+        return new SelectPanel(new SkillsPage(loop != null && loop.hasBrain() ? loop : null));
     }
 
-    /** 面板内容。每次 {@link #rows} 都现问库——设置页那边改了,这边下一帧就对。 */
-    private static final class SkillsPage implements SelectPanel.Page {
+    /** 面板内容。每次 {@link #rows} 都现问库与她的名单——回车拨了、设置页那边改了,这边下一帧就对。 */
+    private record SkillsPage(CompanionView her) implements SelectPanel.Page {
+
+        private List<ClientLibraries.Skill> skills() {
+            return her == null ? ClientLibraries.skills() : ClientLibraries.skills(her.mounted(Mount.SKILLS));
+        }
 
         @Override
         public String title() {
@@ -47,10 +49,11 @@ final class SkillsCommand implements PopupCommand {
         @Override
         public List<SelectPanel.Row> rows() {
             List<SelectPanel.Row> out = new ArrayList<>();
-            for (ServerLibraries.Skill skill : ServerLibraries.skillsEffective()) {
-                String desc = skill.description() == null || skill.description().isBlank()
-                        ? "" : skill.description();
-                out.add(new SelectPanel.Row(skill.name(), desc, skill.enabled()));
+            for (ClientLibraries.Skill skill : skills()) {
+                String desc = skill.missing() ? I18n.get(Keys.LIBRARY_MISSING)
+                        : skill.description() == null || skill.description().isBlank() ? "" : skill.description();
+                out.add(new SelectPanel.Row(skill.name(), desc,
+                        her == null ? null : her.mounted(Mount.SKILLS).contains(skill.id())));
             }
             if (out.isEmpty()) {
                 out.add(new SelectPanel.Row(I18n.get(Keys.CMD_SKILLS_EMPTY), I18n.get(Keys.CMD_SKILLS_EMPTY_HINT), null));
@@ -59,16 +62,13 @@ final class SkillsCommand implements PopupCommand {
         }
 
         @Override
-        public boolean activate(int index) {
-            List<ServerLibraries.Skill> all = ServerLibraries.skillsEffective();
-            if (index < 0 || index >= all.size()) {
-                return false;   // 空库时那条占位行:按了也没有东西可开关
+        public void activate(int index) {
+            List<ClientLibraries.Skill> all = skills();
+            if (her == null || index < 0 || index >= all.size()) {
+                return;   // 没对着哪一只,或空库时那条占位行:按了也没有东西可拨
             }
-            ServerLibraries.Skill skill = all.get(index);
-            JsonObject body = new JsonObject();
-            body.addProperty("id", skill.base().id());
-            RemoteCompanions.library().request(Libraries.SKILL, skill.enabled() ? Libraries.DISABLE : Libraries.ENABLE, body);
-            return true;
+            EntryId id = all.get(index).id();
+            her.mount(Mount.SKILLS, id, !her.mounted(Mount.SKILLS).contains(id));
         }
     }
 }

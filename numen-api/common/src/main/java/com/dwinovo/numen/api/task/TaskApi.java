@@ -4,6 +4,7 @@ import com.dwinovo.numen.script.ApiError;
 import com.dwinovo.numen.script.ErrorKind;
 import com.dwinovo.numen.api.data.ModLanguageData;
 import com.dwinovo.numen.api.entity.NumenPlayer;
+import com.dwinovo.numen.api.records.TimerBook;
 import com.dwinovo.numen.api.sdk.Call;
 import com.dwinovo.numen.api.sdk.Doc;
 import com.dwinovo.numen.api.sdk.Example;
@@ -21,7 +22,7 @@ import java.util.Map;
 import java.util.Optional;
 
 /**
- * {@code numen.task}:她派出去的东西——身体上那件活({@link TaskDispatch#setTask})和挂着的表({@link TimerRegistry})。
+ * {@code numen.task}:她派出去的东西——身体上那件活({@link TaskDispatch#setTask})和挂着的表({@link Timers})。
  *
  * <p>三个函数都当场返回、不占身体:{@code status} 查、{@code stop} 撤、{@code timer} 定。两条道共用这一组:"我有什么在跑""停掉它"
  * 各只有一个问法,模型不必记哪一种去哪问。
@@ -41,7 +42,7 @@ public final class TaskApi {
 
     /** 她有什么在跑。 */
     public record Status(@Doc("The background task, when there is one.") Optional<String> taskId,
-                         @Doc("Its function, numen.move.walk.") Optional<String> task,
+                         @Doc("Its full name, plugin.group.action.") Optional<String> task,
                          Optional<State> state,
                          Optional<Long> elapsedS,
                          Optional<Long> budgetLeftS,
@@ -73,7 +74,7 @@ public final class TaskApi {
     }
 
     /** 撤什么。 */
-    public record Stop(@Doc("What to cancel: a task id (e.g. t42) or a timer id (e.g. tm3).")
+    public record Stop(@Doc("What to cancel: a task id (e.g. t42) or a timer id (e.g. tm3f9a1c).")
                        @Omitted("stop the background task, whatever it is") Optional<String> taskId) {}
 
     /** 撤掉了什么。 */
@@ -82,7 +83,7 @@ public final class TaskApi {
 
     @Fn("Cancel the background task, or a task or timer by its id.")
     @Example("numen.task.stop()")
-    @Example("numen.task.stop({task_id = \"tm3\"})")
+    @Example("numen.task.stop({task_id = \"tm3f9a1c\"})")
     @Note("Instant; does not ask your owner. With no id it stops the background task (the one <current_task> "
             + "shows) so the body frees up; a stopped task winds down and reports as a task_finished event with "
             + "status=stopped.")
@@ -95,7 +96,7 @@ public final class TaskApi {
         long now = companion.level().getGameTime();
         TaskRecord<?> active = CompanionTickDispatcher.currentTaskFor(companion.getUUID());
         // 指名道姓的表:先在表里找,找到就撤
-        if (wanted != null && server != null && TimerRegistry.get(server).cancel(companion.getUUID(), wanted)) {
+        if (wanted != null && server != null && Timers.of(server).cancel(companion.getUUID(), wanted)) {
             return new Stopped(Optional.empty(), Optional.of(wanted));
         }
         if (active == null || (wanted != null && !wanted.equals(active.publicId()))) {
@@ -113,8 +114,8 @@ public final class TaskApi {
     /** 定一个表。 */
     public record SetTimer(@Doc("What to look at or decide when it fires. The owner sees this too, so name the "
             + "thing: \"collect the iron from the furnace\" beats \"check back\".") String reason,
-                           @Doc("Delay in world-time seconds (" + TimerRegistry.MIN_SECONDS + "-"
-                                   + TimerRegistry.MAX_SECONDS + "; out-of-range values are clamped).")
+                           @Doc("Delay in world-time seconds (" + Timers.MIN_SECONDS + "-"
+                                   + Timers.MAX_SECONDS + "; out-of-range values are clamped).")
                            @Omitted("remind you in " + DEFAULT_AFTER_S + " seconds") Optional<Integer> after) {}
 
     /**
@@ -128,7 +129,7 @@ public final class TaskApi {
             + "fires, look: the reminder is not proof the thing happened.")
     @Note("It only reminds you. Work you dispatched reports its own end (to the program waiting for it, or as a "
             + "task_finished event); don't set a timer to watch it.")
-    @Note("At most " + TimerRegistry.MAX_PER_COMPANION + " pending. World time stops while a single-player world "
+    @Note("At most " + Timers.MAX_PER_COMPANION + " pending. World time stops while a single-player world "
             + "is paused.")
     @SeeAlso({"numen.task.status", "numen.task.stop"})
     public static Timer timer(ServerCall call, SetTimer args) {
@@ -142,22 +143,22 @@ public final class TaskApi {
             reason = reason.substring(0, MAX_REASON_LENGTH);
         }
         MinecraftServer server = companion.level().getServer();
-        int seconds = TimerRegistry.clampSeconds(args.after().orElse(DEFAULT_AFTER_S));
-        TimerRegistry registry = TimerRegistry.get(server);
+        int seconds = Timers.clampSeconds(args.after().orElse(DEFAULT_AFTER_S));
+        Timers registry = Timers.of(server);
         long now = server.overworld().getGameTime();
-        TimerRegistry.Timer timer = registry.set(companion.getUUID(), now, seconds, reason);
+        TimerBook.Timer timer = registry.set(companion.getUUID(), now, seconds, reason);
         if (timer == null) {
             List<Timer> pending = timers(companion, now);
-            throw new ApiError(ErrorKind.FAILED, TimerRegistry.MAX_PER_COMPANION + " timers are pending already; "
+            throw new ApiError(ErrorKind.FAILED, Timers.MAX_PER_COMPANION + " timers are pending already; "
                     + "stop one first: " + summarize(pending),
-                    Call.of("numen.task.stop", Map.of("task_id", pending.get(0).timerId())),
+                    Call.of("numen.task.stop", Map.of("task_id", pending.getFirst().timerId())),
                     Map.of("timers", pending));
         }
         announceToOwner(companion, seconds, reason);
         return new Timer(timer.id(), seconds, reason);
     }
 
-    /** 她的日程也是主人的信息:表定在什么时候、为什么定,当场说一句;发的是语言键,主人按他自己的语言看。 */
+    /** 她的日程也是主人的信息:表定在什么时候、为什么定,主人在游戏里就当场对他说一句;发的是语言键,按他自己的语言看。 */
     private static void announceToOwner(NumenPlayer companion, int seconds, String reason) {
         ServerPlayer owner = companion.resolveOwnerPlayer();
         if (owner != null) {
@@ -171,8 +172,8 @@ public final class TaskApi {
         if (server == null) {
             return List.of();
         }
-        return TimerRegistry.get(server).list(companion.getUUID()).stream()
-                .map(t -> new Timer(t.id(), (int) TimerRegistry.remainingSeconds(t, now), t.reason())).toList();
+        return Timers.of(server).list(companion.getUUID()).stream()
+                .map(t -> new Timer(t.id(), (int) Timers.remainingSeconds(t, now), t.words())).toList();
     }
 
     /** 报错里的一行摘要。 */

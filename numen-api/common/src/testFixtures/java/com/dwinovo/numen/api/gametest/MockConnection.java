@@ -1,9 +1,7 @@
 package com.dwinovo.numen.api.gametest;
 
-import com.dwinovo.numen.api.network.NumenPayload;
 import java.util.ServiceLoader;
 import net.minecraft.network.Connection;
-import net.minecraft.network.protocol.game.ClientboundCustomPayloadPacket;
 import net.minecraft.server.level.ServerPlayer;
 
 /**
@@ -23,10 +21,4 @@ public interface MockConnection {
     /** 装着我们客户端的主人进服之后,平台还要为这位玩家做的事(模组上频道表在连接上,配过就够了,默认什么也不用做)。 */
     default void installed(ServerPlayer player) {
     }
-
-    /**
-     * 服务端发出的一个自定义载荷包,在这条连接的对端读出来的 Numen 载荷;不是我们的包是 null。这一代没有载荷类型,线上只有
-     * 频道 id 与字节,怎么从加载器的频道里读回载荷是平台的事。
-     */
-    NumenPayload received(ClientboundCustomPayloadPacket packet);
 }

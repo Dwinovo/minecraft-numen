@@ -53,8 +53,8 @@ public final class ConfirmDialog implements UiRoot.Overlay {
         this.dimW = dimW;
         this.dimH = dimH;
         this.message = message == null ? "" : message;
-        this.cancel = new Button(cancelLabel, Button.Style.LINK, this::closeAndDetach);
-        this.confirm = new Button(confirmLabel, Button.Style.LINK_DANGER, () -> {
+        this.cancel = new Button(cancelLabel, Button.Style.NORMAL, this::closeAndDetach);
+        this.confirm = new Button(confirmLabel, Button.Style.DANGER, () -> {
             closeAndDetach();
             if (onConfirm != null) onConfirm.run();
         });

@@ -20,7 +20,7 @@ public final class ScriptLimits {
     public static final long WALL_MILLIS = 20L * 60L * 1000L;
 
     /**
-     * 两次 API 调用之间最多执行多少条脚本指令。脚本跑在自己的线程上,两次调用之间驱动它的那条线程(服务端上这段程序自己的执行体,
+     * 两次 API 调用之间最多执行多少条脚本指令。脚本跑在自己的虚拟线程上,两次调用之间驱动它的那条线程(服务端上这段程序自己的执行体,
      * 不是主线程)等它算完;正常的脚本在两次调用之间只做几十上百条指令的判断与拼接,一百万条约是几十毫秒,
      * 再多就是死循环,中断它。
      */
@@ -39,8 +39,7 @@ public final class ScriptLimits {
     public static final long STRING_BYTES = 64L << 20;
 
     /**
-     * {@code print} 写进回执 stdout 一栏的文字最多多少字;超出的截掉,写明截了多少。API 返回的是数据,要看就得 print:一组函数的类型签名
-     * ({@code numen.api.help("numen.build")})与一页查询结果要装得下,再多就该在脚本里筛过再打。
+     * {@code print} 写进回执 stdout 一栏的文字最多多少字;超出的截掉,写明截了多少。API 返回的是数据,要看就得 print:一页查询结果要装得下,再多就该在脚本里筛过再打。
      */
     public static final int PRINTED_CHARS = 6_000;
 

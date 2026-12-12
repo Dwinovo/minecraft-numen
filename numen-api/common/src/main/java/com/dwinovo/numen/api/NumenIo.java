@@ -4,6 +4,7 @@ import com.dwinovo.numen.api.platform.ServerLifecycle;
 import com.dwinovo.numen.api.store.Io;
 import com.dwinovo.numen.api.store.Lanes;
 
+import java.util.concurrent.Executor;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 
@@ -18,14 +19,11 @@ import java.util.concurrent.TimeUnit;
 public final class NumenIo {
 
     /** 停机时等车道排空至多多久;到点还没排空就记一条警告,有写没落下去。 */
-    private static final long DRAIN_SECONDS = 10;
+    public static final long DRAIN_SECONDS = 10;
 
-    /** 车道的执行体:按需起守护线程,空闲的回收(这一代没有虚拟线程),不拦着进程退出。 */
-    private static final Lanes LANES = new Lanes(Executors.newCachedThreadPool(task -> {
-        Thread thread = new Thread(task, "numen-io");
-        thread.setDaemon(true);
-        return thread;
-    }), e -> Constants.LOG.warn("[numen-io] {}", e.getMessage()));
+    private static final Executor EXECUTOR = Executors.newVirtualThreadPerTaskExecutor();
+    private static final Lanes LANES = new Lanes(EXECUTOR,
+            e -> Constants.LOG.warn("[numen-io] {}", e.getMessage()));
 
     static {
         ServerLifecycle.onStopped(NumenIo::drain);
@@ -38,6 +36,11 @@ public final class NumenIo {
         return LANES;
     }
 
+    /** 车道跑在这个执行器上;要自己带车道的存储(世界的数据库)借它,后台线程只有这一处。 */
+    public static Executor executor() {
+        return EXECUTOR;
+    }
+
     /** @param tag 日志标签,如 {@code numen-voice} */
     public static Io inline(String tag) {
         return Io.direct(e -> Constants.LOG.warn("[{}] {}", tag, e.getMessage()));
@@ -46,11 +49,11 @@ public final class NumenIo {
     private static void drain() {
         try {
             if (!LANES.drain(DRAIN_SECONDS, TimeUnit.SECONDS)) {
-                Constants.LOG.warn("[numen-io] {} 秒内没有排空写盘的车道,最后几笔可能没落下去", DRAIN_SECONDS);
+                Constants.LOG.warn("[numen-io] the write lanes did not drain within {} seconds; the last few writes may not have landed", DRAIN_SECONDS);
             }
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
-            Constants.LOG.warn("[numen-io] 停机时等写盘被打断,最后几笔可能没落下去");
+            Constants.LOG.warn("[numen-io] waiting for writes at shutdown was interrupted; the last few writes may not have landed");
         }
     }
 }

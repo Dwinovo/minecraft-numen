@@ -9,13 +9,10 @@ import com.dwinovo.numen.api.task.Preparation;
 import com.dwinovo.numen.api.task.Task;
 import com.dwinovo.numen.api.task.TaskResult;
 import com.dwinovo.numen.api.task.TaskState;
-import com.dwinovo.numen.api.entity.BodyCompat;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 
-import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
@@ -23,7 +20,7 @@ import java.util.Optional;
  * 在一格锅上做一步({@link PotAct})。
  *
  * <h2>它不走路</h2>
- * 身体必须<b>已经</b>在够得着的距离内,否则受理之前就当场拒绝、教她先 {@code numen.move.walk}——和 {@code numen.use.block}
+ * 身体必须<b>已经</b>在够得着的距离内,否则受理之前就当场拒绝、教她先 {@code minecraft.move.walk}——和 {@code minecraft.use.block}
  * 同一条规矩。这一格不是锅、配方不成,也在受理之前判({@link #prepare})。
  *
  * <h2>能不能动这口锅,权限层说</h2>
@@ -92,12 +89,12 @@ final class PotActTask implements Task {
                 return bad;
             }
         }
-        if (!BodyCompat.canReachBlock(cook, r.pos, 0.0)) {
+        if (!cook.canInteractWithBlock(r.pos, 0.0)) {
             double away = Math.sqrt(cook.distanceToSqr(r.pos.getX() + 0.5, r.pos.getY() + 0.5, r.pos.getZ() + 0.5));
             return TaskResult.fail(ErrorKind.OUT_OF_REACH, "the " + cooker.kind().id() + " at "
                     + Cooker.where(r.pos) + " is " + String.format("%.1f", away) + " blocks away — out of working "
                     + "reach; walk there first, then call " + r.getToolName() + " again",
-                    Call.of("numen.move.walk", r.pos, 2), Map.of("pos", r.pos));
+                    Call.of("minecraft.move.walk", r.pos, 2), Map.of("pos", r.pos));
         }
         return null;
     }
@@ -143,7 +140,7 @@ final class PotActTask implements Task {
                 return pending;
             }
         }
-        // 动锅之前先看着它:这些动作直接走方块实体,没有准星射线替身体转头,不看的话她会背对着锅做
+        // 动锅之前先看着它:这些动作直接走方块实体,没有哪一下按键替身体转头,不看的话她会背对着锅做
         cook.look().at(Vec3.atCenterOf(r.pos));
         Cooker cooker = Cooker.at(level, r.pos);
         Cooker.Step step = r.act.on(cooker, cook, dish, portions);
@@ -170,23 +167,17 @@ final class PotActTask implements Task {
     }
 
     /**
-     * 动手之前过权限层:动这口锅,装盘时还有把成品拿走。
+     * 动手之前过权限层:动这口锅。装盘把成品拿走也在这一问里,和右键打开一个容器再往外拿一样。
      *
      * @return null = 可以动手;{@code RUNNING} = 在等主人答复;{@code FAILED} = 不许
      */
     private TaskState permit(NumenPlayer cook, ServerLevel level) {
-        BlockState state = level.getBlockState(r.pos);
-        List<Action> proposed = r.act == PotAct.PLATE
-                ? List.of(Action.useBlock(r.pos, state), Action.take(r.pos, state, dish.result().getItem()))
-                : List.of(Action.useBlock(r.pos, state));
-        List<GatedAct.Permit> permits = gate.permitAll(proposed);
-        for (int i = 0; i < proposed.size(); i++) {
-            if (permits.get(i).state() == GatedAct.PermitState.REFUSED) {
-                return failed(ErrorKind.DENIED, "cannot " + proposed.get(i).describe() + ": " + permits.get(i).refusal(),
-                        null);
-            }
+        Action use = Action.useBlock(r.pos, level.getBlockState(r.pos));
+        GatedAct.Permit permit = gate.permit(use);
+        if (permit.state() == GatedAct.PermitState.REFUSED) {
+            return failed(ErrorKind.DENIED, "cannot " + use.describe() + ": " + permit.refusal(), null);
         }
-        if (permits.stream().anyMatch(p -> p.state() == GatedAct.PermitState.WAITING)) {
+        if (permit.state() == GatedAct.PermitState.WAITING) {
             cook.controls().stop();
             return TaskState.RUNNING;
         }

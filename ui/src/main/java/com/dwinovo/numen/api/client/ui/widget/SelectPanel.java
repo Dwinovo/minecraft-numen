@@ -16,14 +16,16 @@ import java.util.List;
  * <p>比输入行高:它要一次显示好几行。宽度跟输入框一样,底边对齐——视线不用挪。
  *
  * <h2>它不知道行里是什么</h2>
- * 行是 {@link Row},{@code on} 只决定那个圆点画绿还是画红;回车干什么由
+ * 行是 {@link Row},{@code on} 只决定行尾那个开关({@link Toggle})拨在哪边;回车干什么由
  * {@link Page#activate} 说了算。面板只管几何、选中、滚动窗和画。
+ *
+ * <p>样子和输入框上方的命令补全菜单是一套:不透明的面板色、一圈发丝线,行高 18,选中的那行一层淡底。
  *
  * <p>纯 JVM,不碰 Minecraft。
  */
 public final class SelectPanel extends Popup {
 
-    /** 一行。{@code on} 为 {@code null} = 这行没有开关态,不画圆点。 */
+    /** 一行。{@code on} 为 {@code null} = 这行没有开关态,不画开关。 */
     public record Row(String label, String note, Boolean on) {
 
         public Row {
@@ -38,24 +40,30 @@ public final class SelectPanel extends Popup {
         /** 标题行;{@code null} = 不画。 */
         String title();
 
+        /** 此刻的行。面板每帧来取一次:行背后的东西什么时候变、是谁改的,面板都不用知道。 */
         List<Row> rows();
 
-        /** 回车落在第 {@code index} 行。返回 {@code true} = 内容变了,下一帧重取行。 */
-        boolean activate(int index);
+        /** 回车落在第 {@code index} 行。 */
+        void activate(int index);
 
     }
 
-    private static final int ROW_H = 12;
-    private static final int TITLE_H = 11;
-    private static final int PAD = 4;
-    /** 开关圆点。绿 = 开着,红 = 关掉了。 */
-    private static final String DOT = "●";
+    private static final int ROW_H = 18;
+    private static final int TITLE_H = 13;
+    private static final int PAD = 3;
+    /** 行里的字离行两端。 */
+    private static final int ROW_PAD = 4;
+    /** 行尾开关拨过去的时长。 */
+    private static final long KNOB_MS = 160;
 
     private final Page page;
     private List<Row> rows;
     private int selected;
     /** 滚动窗的第一行下标。选中项走出窗口时才动,不跟着每次移动重算。 */
     private int windowStart;
+    /** 各行开关钮此刻的位置(按行的标签记),朝 {@link Row#on} 走;不在的行从里面去掉。 */
+    private final java.util.Map<String, Float> knobs = new java.util.HashMap<>();
+    private long lastMs = -1;
 
     public SelectPanel(Page page) {
         this.page = page;
@@ -77,7 +85,7 @@ public final class SelectPanel extends Popup {
         return selected;
     }
 
-    /** 重新向 page 取行(内容变了之后)。选中项尽量留在原位。 */
+    /** 重新向 page 取行。选中项尽量留在原位。 */
     public void refresh() {
         rows = page.rows();
         selected = Math.max(0, Math.min(selected, rows.size() - 1));
@@ -100,8 +108,8 @@ public final class SelectPanel extends Popup {
                 return true;
             }
             case com.dwinovo.numen.api.client.ui.KeyCodes.ENTER -> {
-                if (!rows.isEmpty() && page.activate(selected)) {
-                    refresh();
+                if (!rows.isEmpty()) {
+                    page.activate(selected);
                 }
                 return true;
             }
@@ -131,35 +139,44 @@ public final class SelectPanel extends Popup {
 
     @Override
     public void render(IDrawSurface s, NumenTheme.Colors c, int mouseX, int mouseY, long nowMs) {
-        NumenStyle.box(s, x, y, w, h, c.panelBg(), c.accent());
+        refresh();
+        float step = lastMs < 0 ? 1f : Math.max(0, nowMs - lastMs) / (float) KNOB_MS;
+        lastMs = nowMs;
+        NumenStyle.surface(s, x, y, w, h, c.panelBg(), c.hover());
 
         int iy = y + PAD;
         String title = page.title();
         if (title != null) {
-            s.drawText(title, x + PAD, iy, c.textSecondary(), false);
+            s.drawText(title, x + PAD + ROW_PAD, NumenStyle.textTop(iy, TITLE_H), c.textMuted(), false);
             iy += TITLE_H;
         }
 
         int shown = visibleRows();
         windowStart = Math.max(0, Math.min(windowStart, Math.max(0, rows.size() - shown)));
+        knobs.keySet().retainAll(rows.stream().map(Row::label).toList());
         for (int i = 0; i < shown; i++) {
-            drawRow(s, c, rows.get(windowStart + i), windowStart + i == selected,
+            drawRow(s, c, rows.get(windowStart + i), windowStart + i == selected, step,
                     x + PAD, iy + i * ROW_H, w - PAD * 2);
         }
     }
 
-    private void drawRow(IDrawSurface s, NumenTheme.Colors c, Row row, boolean picked,
+    private void drawRow(IDrawSurface s, NumenTheme.Colors c, Row row, boolean picked, float step,
                          int rx, int ry, int rw) {
         if (picked) {
-            s.fillRect(rx - 2, ry - 1, rw + 4, ROW_H, c.selected());
+            s.roundRect(rx, ry, rw, ROW_H, NumenStyle.R_BUTTON, c.sectionBg(), 0, 0f);
         }
-        int textY = ry + (ROW_H - s.lineHeight()) / 2;
-        int left = rx;
+        int textY = NumenStyle.textTop(ry, ROW_H);
+        int left = rx + ROW_PAD;
+        int right = rx + rw - ROW_PAD;
         if (row.on() != null) {
-            s.drawText(DOT, left, textY, row.on() ? c.success() : c.danger(), false);
-            left += s.textWidth(DOT) + 4;
+            float target = row.on() ? 1f : 0f;
+            float knob = knobs.getOrDefault(row.label(), target);
+            knob = target > knob ? Math.min(target, knob + step) : Math.max(target, knob - step);
+            knobs.put(row.label(), knob);
+            Toggle.paint(s, c, right - Toggle.W, ry + (ROW_H - Toggle.H) / 2, knob, true);
+            right -= Toggle.W + 6;
         }
-        // 关掉的技能整行压暗:一眼看出它现在不参与,而不是只有那个点变了色。
+        // 关掉的那行压暗:一眼看出它现在不参与,而不是只有开关变了样。
         boolean off = Boolean.FALSE.equals(row.on());
         s.drawText(row.label(), left, textY,
                 off ? c.textMuted() : picked ? c.textPrimary() : c.textSecondary(), false);
@@ -168,12 +185,12 @@ public final class SelectPanel extends Popup {
             return;
         }
         int used = left + s.textWidth(row.label()) + 6;
-        int room = rx + rw - used;
+        int room = right - used;
         if (room <= 0) {
             return;
         }
         String note = clip(s, row.note(), room);
-        s.drawText(note, rx + rw - s.textWidth(note), textY, c.textSecondary(), false);
+        s.drawText(note, right - s.textWidth(note), textY, c.textMuted(), false);
     }
 
     private static String clip(IDrawSurface s, String text, int maxW) {

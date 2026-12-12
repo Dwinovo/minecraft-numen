@@ -27,10 +27,12 @@ import java.util.concurrent.ConcurrentHashMap;
  *   <li>字符串、整数、小数、布尔、{@code void};枚举是它的几个小写名字之一;{@link ResourceLocation} 是 id,不写命名空间就是
  *       {@code minecraft:};一种物品、一种方块({@code Item}、{@code Block} 的 Java 类型)是它的 id,认不出的读不成。</li>
  *   <li>位置只有一种写法 {@code Pos}:{@link BlockPos} 是一格(读到小数按所在的一格算,任何带 {@code pos} 的表——方块、实体、掉落物——
- *       放在一格的地方就是它的 {@code pos}),{@link Vec3} 是身体与实体的位置(两位小数)。{@link EntityRef}、{@link Place}、
- *       {@link Target} 各有一种写法,见它们自己。</li>
+ *       放在一格的地方就是它的 {@code pos}),{@link Vec3} 是身体与实体的位置(两位小数)。{@link EntityRef}、{@link StackRef}、
+ *       {@link Place}、{@link Target} 各有一种写法,见它们自己。</li>
  *   <li>{@code List<T>}、{@code Map<String, T>};record 是一张表,组件名从驼峰换成下划线就是字段名,{@code Optional} 组件可以没有,
  *       类名是 {@code <名字空间>.<类名>}(第一个用到它的函数的名字空间;{@link #SHARED} 里共用的几种没有名字空间)。</li>
+ *   <li>{@code Map<String, Object>} 是一张字段不固定的表({@code table}):值是脚本的普通值——字符串、数、布尔、列表、名字到值的表,
+ *       可以套着,照 {@link #encode(Object)} 写。</li>
  *   <li>插件自己的类型:{@code numen.codec(MyThing.class, codec)}。</li>
  * </ul>
  */
@@ -45,64 +47,69 @@ public final class LuaCodecs {
     /** 类名归谁(一个 Java 类型);同一个名字给了两个类型是硬错误。 */
     private static final Map<String, Class<?>> NAMED = new TreeMap<>();
 
+    /** 一张字段不固定的表在签名里的写法。 */
+    private static final ScriptType TABLE = new ScriptType.Simple("table");
+
+    /**
+     * 一张字段不固定的表,值是脚本的普通值(一个回答者说的那几个字段):写回去照 {@link #encode(Object)},里面有写不成脚本的值的东西就抛出。
+     * 写在下面的静态块之前:静态块里现造的 record 有字段用它。
+     */
+    private static final Codec<Map<String, Object>> PLAIN_TABLE = new Codec<>() {
+        @Override
+        public ScriptType type() {
+            return TABLE;
+        }
+
+        @Override
+        public Map<String, Object> decode(Object given) {
+            Map<String, Object> table = table(given);
+            if (table == null) {
+                throw new BadValue("expected a table; got " + BadValue.given(given));
+            }
+            return table;
+        }
+
+        @Override
+        public Object encode(Map<String, Object> map) {
+            return LuaCodecs.encode(map);
+        }
+    };
+
     // ---- 共用的类 ----
 
-    /** 一个位置;方法与运算写在内置模块 {@code numen.shape} 里。 */
+    /** 一个位置(x、y、z),引擎和各插件共用;加减比较与挪动是引擎自带的模块 {@code numen.geometry},每个位置都一样。 */
     public static final ScriptType.Class POS = new ScriptType.Class("Pos",
             "A position. A cell's x, y, z are whole numbers; a body's or an entity's are decimals. Wherever a Pos is "
                     + "taken, anything with a pos field (a Block, an Entity, an Item) goes too, and decimals mean the "
                     + "cell they fall in (rounded down, as Minecraft does). p + q and p - q add and subtract, p == q "
-                    + "compares; numen.shape.pos(x, y, z) makes one.",
+                    + "compares, p:offset(dx, dy, dz) moves it and p:dist(q) measures the distance; numen.geometry.pos(x, y, z) "
+                    + "makes one.",
             null, List.of(ScriptType.field("x", ScriptType.NUMBER, null), ScriptType.field("y", ScriptType.NUMBER, null),
-                    ScriptType.field("z", ScriptType.NUMBER, null))).methodsIn("numen.shape");
+                    ScriptType.field("z", ScriptType.NUMBER, null))).methodsIn("numen.geometry");
 
     /** 失败的调用抛出的错误值。 */
     public static final ScriptType.Class ERROR = new ScriptType.Class("Error",
-            "What a failed call raises. local ok, err = pcall(numen.work.dig, b) catches it; tostring(err) reads it. "
+            "What a failed call raises. local ok, err = pcall(plugin.work.dig, b) catches it; tostring(err) reads it. "
                     + "raise(kind, message, hint) raises one of your own.",
             null, List.of(
                     ScriptType.field("kind", ScriptType.STRING, "bad_argument, no_function, not_found, out_of_reach, "
                             + "no_path, no_material, needs_consent, denied, interrupted, timeout or failed."),
                     ScriptType.field("message", ScriptType.STRING, "What went wrong."),
                     ScriptType.optional("hint", ScriptType.STRING, "A next line to run."),
-                    ScriptType.optional("fn", ScriptType.STRING, "The function that failed, numen.work.dig."),
-                    ScriptType.optional("data", new ScriptType.Simple("table"), "What the call knew when it failed (the "
+                    ScriptType.optional("fn", ScriptType.STRING, "The function that failed, such as plugin.work.dig."),
+                    ScriptType.optional("data", TABLE, "What the call knew when it failed (the "
                             + "nearest cell out of reach …).")));
 
     /**
-     * 一串格至多几格——{@link #CELLS} 这个值本身的性质:收一串格的函数(建造)一次最多收这么多,交回一串格的函数一次最多交回这么多,
+     * 一串格至多几格——一串格(每一格是一个 Block 或 Pos)这个值本身的性质:收一串格的函数(建造)一次最多收这么多,交回一串格的函数一次最多交回这么多,
      * 交回的值才能原样传给收它的函数。一栋正常房子五千到八千格;建造的盘料只盘交来的这一串,拆成几串交就是墙砌好了才发现屋顶的料不够,
      * 所以一栋房子要装得下。
      */
     public static final int MAX_CELLS = 16384;
 
-    /**
-     * 一串格:每一格是一个 Block(那一格要放的方块)或一个 Pos(只是那一格);方法写在内置模块 {@code numen.shape} 里。它可以带一个原点(形状函数
-     * 画在哪、粘贴落在哪;转向、翻转、粘贴围着它),原点不在这串格的数据里,在值自己带的元表上。它也收 Region 的每个方法,当作正好有这些格的
-     * 任意形状的选区。
-     */
-    public static final ScriptType.Class CELLS = ScriptType.Class.listOf("Cells",
-            "A list of cells, each a Block (the block for that cell, written as /setblock takes it) or a Pos (just the "
-                    + "cell). numen.shape draws them; numen.shape.cells(list) makes Cells of any such list. Every Region "
-                    + "method works on Cells too (cells:set(\"stone\"), cells:faces(\"glass\")), taking them as the "
-                    + "selection of exactly these cells.",
-            ScriptType.union(new ScriptType.Named("Block"), new ScriptType.Named("Pos"))).methodsIn("numen.shape");
-
-    /** 一块带形状的选区:记着自己的形状参数,所以能照形状放大缩小;方法写在内置模块 {@code numen.shape} 里。 */
-    public static final ScriptType.Class REGION = new ScriptType.Class("Region",
-            "A selection that knows its shape (WorldEdit's regions): numen.shape.cuboid, cyl, sphere, ellipsoid, poly and "
-                    + "convex make one, and so do the shape functions called without a pattern. :set, :walls, :faces and "
-                    + ":center draw it as Cells, :expand, :contract, :shift, :outset and :inset change it by its shape "
-                    + "(each returns the changed Region), :cells lists its cells.",
-            null, List.of(ScriptType.field("kind", ScriptType.choice(List.of("cuboid", "cyl", "ellipsoid", "poly",
-                    "convex", "cells")), "What shape it is; cells is any shape given by its cells only, which cannot be "
-                    + "expanded or contracted."))).methodsIn("numen.shape");
-
     static {
         declare(POS, LuaCodecs.class);
         declare(ERROR, LuaCodecs.class);
-        declare(CELLS, LuaCodecs.class);
-        declare(REGION, LuaCodecs.class);
         BY_CLASS.put(String.class, Builtin.STRING);
         BY_CLASS.put(Integer.class, Builtin.INTEGER);
         BY_CLASS.put(int.class, Builtin.INTEGER);
@@ -120,16 +127,18 @@ public final class LuaCodecs {
         BY_CLASS.put(BlockPos.class, Positions.CELL);
         BY_CLASS.put(Vec3.class, Positions.EXACT);
         BY_CLASS.put(EntityRef.class, EntityRef.CODEC);
+        BY_CLASS.put(StackRef.class, StackRef.CODEC);
         BY_CLASS.put(Place.class, Place.CODEC);
         BY_CLASS.put(Target.class, Target.CODEC);
         BY_CLASS.put(CellOrEntity.class, CellOrEntity.CODEC);
         BY_CLASS.put(BlockAt.class, record(BlockAt.class, "Block"));
         BY_CLASS.put(EntityInfo.class, record(EntityInfo.class, "Entity"));
         BY_CLASS.put(ItemInfo.class, record(ItemInfo.class, "Item"));
+        BY_CLASS.put(StackInfo.class, record(StackInfo.class, "Stack"));
     }
 
     /** 帮助与系统提示里列出的共用类,按这个顺序:索引里有它们,一组的帮助不再重复。 */
-    public static final List<String> SHARED = List.of("Pos", "Block", "Entity", "Item", "Cells", "Region", "Error");
+    public static final List<String> SHARED = List.of("Pos", "Block", "Entity", "Item", "Stack", "Error");
 
     /**
      * 登记一种类型的值转换(插件经 {@code NumenApi.codec} 来)。它声明的类一并登记。
@@ -217,7 +226,7 @@ public final class LuaCodecs {
                 return new ListCodec<>(of(args[0], namespace));
             }
             if (raw == Map.class && args[0] == String.class) {
-                return new MapCodec<>(of(args[1], namespace));
+                return args[1] == Object.class ? PLAIN_TABLE : new MapCodec<>(of(args[1], namespace));
             }
             if (raw == Optional.class) {
                 throw new IllegalArgumentException("Optional is only for a record component (an option, or a field "
@@ -253,44 +262,40 @@ public final class LuaCodecs {
      */
     @SuppressWarnings({"unchecked", "rawtypes"})
     public static Object encode(Object value) {
-        if (value == null) {
-            return null;
-        } else if (value instanceof String s) {
-            return s;
-        } else if (value instanceof Boolean b) {
-            return b;
-        } else if (value instanceof Double d) {
-            return d;
-        } else if (value instanceof Float f) {
-            return (double) f;
-        } else if (value instanceof Number n) {
-            return n.longValue();
-        } else if (value instanceof Enum<?> e) {
-            return e.name().toLowerCase(Locale.ROOT);
-        } else if (value instanceof com.dwinovo.numen.script.JsonValues.Folded f) {
-            return f;
-        } else if (value instanceof List<?> list) {
-            List<Object> out = new ArrayList<>(list.size());
-            list.forEach(v -> out.add(encode(v)));
-            return out;
-        } else if (value instanceof Map<?, ?> map) {
-            // 自己有先后的表(LinkedHashMap、SortedMap)照它的先后;没有的(Map.of、HashMap)按键排:同一个值每次写成同一行字
-            Map<String, Object> out = map instanceof LinkedHashMap<?, ?> || map instanceof java.util.SortedMap<?, ?>
-                    ? new LinkedHashMap<>() : new java.util.TreeMap<>();
-            map.forEach((k, v) -> out.put(String.valueOf(k), encode(v)));
-            return out;
-        } else {
-            // 按它的类往上找:一格的可变子类(BlockPos.MutableBlockPos)写起来和一格一样
-            Codec codec = null;
-            for (Class<?> c = value.getClass(); codec == null && c != null; c = c.getSuperclass()) {
-                codec = BY_CLASS.get(c);
+        return switch (value) {
+            case null -> null;
+            case String s -> s;
+            case Boolean b -> b;
+            case Double d -> d;
+            case Float f -> (double) f;
+            case Number n -> n.longValue();
+            case Enum<?> e -> e.name().toLowerCase(Locale.ROOT);
+            case com.dwinovo.numen.script.JsonValues.Folded f -> f;
+            case List<?> list -> {
+                List<Object> out = new ArrayList<>(list.size());
+                list.forEach(v -> out.add(encode(v)));
+                yield out;
             }
-            if (codec == null) {
-                throw new IllegalStateException(value.getClass().getName() + " has no codec yet: return it from "
-                        + "an API function or register one with numen.codec");
+            case Map<?, ?> map -> {
+                // 自己有先后的表(LinkedHashMap、SortedMap)照它的先后;没有的(Map.of、HashMap)按键排:同一个值每次写成同一行字
+                Map<String, Object> out = map instanceof LinkedHashMap<?, ?> || map instanceof java.util.SortedMap<?, ?>
+                        ? new LinkedHashMap<>() : new java.util.TreeMap<>();
+                map.forEach((k, v) -> out.put(String.valueOf(k), encode(v)));
+                yield out;
             }
-            return codec.encode(value);
-        }
+            default -> {
+                // 按它的类往上找:一格的可变子类(BlockPos.MutableBlockPos)写起来和一格一样
+                Codec codec = null;
+                for (Class<?> c = value.getClass(); codec == null && c != null; c = c.getSuperclass()) {
+                    codec = BY_CLASS.get(c);
+                }
+                if (codec == null) {
+                    throw new IllegalStateException(value.getClass().getName() + " has no codec yet: return it from "
+                            + "an API function or register one with numen.codec");
+                }
+                yield codec.encode(value);
+            }
+        };
     }
 
     /** 一个 Java 值写成的字面量({@code {x = 1, y = 2, z = 3}}):报错、提示里写一个值经这里。 */

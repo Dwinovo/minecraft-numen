@@ -1,13 +1,14 @@
 package com.dwinovo.numen.api.client.screen;
 
-import com.dwinovo.numen.api.agent.conversation.Conversation;
-import com.dwinovo.numen.api.brain.Libraries;
-import com.dwinovo.numen.api.brain.OwnerSchedules;
-import com.dwinovo.numen.api.client.agent.RemoteCompanions;
+import com.dwinovo.numen.api.client.ui.NumenStyle;
+import com.dwinovo.numen.api.mind.LibraryDesk;
+import com.dwinovo.numen.api.library.EntryId;
+import com.dwinovo.numen.api.owner.Libraries;
+import com.dwinovo.numen.api.mind.Slot;
+import com.dwinovo.numen.api.client.agent.ClientCompanions;
 import com.dwinovo.numen.api.client.agent.ActivityWords;
 import com.dwinovo.numen.api.client.agent.ClientNumenLookup;
-import com.dwinovo.numen.api.client.agent.Conversations;
-import com.dwinovo.numen.api.client.agent.RemoteCompanion;
+import com.dwinovo.numen.api.client.agent.CompanionView;
 import com.dwinovo.numen.api.client.agent.KnownSkins;
 import com.dwinovo.numen.api.client.agent.NumenRoster;
 import com.dwinovo.numen.api.client.data.ClientNumenState;
@@ -15,7 +16,7 @@ import com.dwinovo.numen.api.client.skin.CompanionFace;
 import com.dwinovo.numen.api.client.ui.Anim;
 import com.dwinovo.numen.api.client.ui.mc.Sprites;
 import com.dwinovo.numen.api.data.ModLanguageData;
-import com.dwinovo.numen.api.client.agent.ServerLibraries;
+import com.dwinovo.numen.api.client.agent.ClientLibraries;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
@@ -32,7 +33,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 import java.util.function.Function;
-import net.minecraft.util.Mth;
 
 /**
  * 同伴资料页,照 Telegram 资料页的想法排:先是"这个人",再是"你们之间的东西",配置收在后面。整页可滚。
@@ -41,16 +41,15 @@ import net.minecraft.util.Mth;
  *   <li>资料:简介(她人设的开头一段)、在你哪边多远;</li>
  *   <li>记忆:最新几条札记(Telegram 的共享媒体那一节,我们这里最有意思的是她记住了什么);</li>
  *   <li>定时:主人给她定的话(每隔多久对她说一句),点开编辑,最后一行新增;</li>
- *   <li>共同群聊:她在哪几个群里,点了进去;</li>
  *   <li>背包:收成一行"背包 · N 件",点开往下展开格子;</li>
- *   <li>设置:人设、模型、声线、游戏模式、上下文,一行一项、左名右值,点了开编辑卡;</li>
- *   <li>页底红字:遣散。</li>
+ *   <li>设置:人设、模型、声线、游戏模式、上下文,一行一项、左名右值,点了开编辑页;</li>
+ *   <li>页底红字:删除。</li>
  * </ol>
  * 节与节之间隔一道深色宽缝(Telegram 的分节),节头是强调色小字。
  */
 final class ProfilePage {
 
-    /** 点中了什么:发消息、编辑、遣散、进某个群。 */
+    /** 点中了什么:发消息、编辑、遣散。 */
     sealed interface Hit {
         record Message() implements Hit {}
         record Edit() implements Hit {}
@@ -65,7 +64,6 @@ final class ProfilePage {
         record Schedule(String id) implements Hit {}
         /** 新增一条定时。 */
         record NewSchedule() implements Hit {}
-        record Open(Conversation conversation) implements Hit {}
     }
 
     /** 大头像的边长:脸是 8×8 像素,取整数倍放大才不糊。 */
@@ -81,14 +79,12 @@ final class ProfilePage {
     private static final EquipmentSlot[] ARMOR = {
             EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET};
 
-    // 心与鸡腿:这一代的 HUD 图标没有各自的 sprite id,还整片拼在原版 HUD 图集上,
-    // 原版自己也是按 UV 从图集里取格子画的——照抄它的 UV,不往 mod 资源里复制贴图。
-    // 同一行里空/满/半三格的横坐标是固定的三档,心在第 0 行、鸡腿在第 27 行。
-    private static final int U_EMPTY = 16;
-    private static final int U_FULL = 52;
-    private static final int U_HALF = 61;
-    private static final int V_HEART = 0;
-    private static final int V_FOOD = 27;
+    private static final ResourceLocation HEART_BG = ResourceLocation.withDefaultNamespace("hud/heart/container");
+    private static final ResourceLocation HEART_FULL = ResourceLocation.withDefaultNamespace("hud/heart/full");
+    private static final ResourceLocation HEART_HALF = ResourceLocation.withDefaultNamespace("hud/heart/half");
+    private static final ResourceLocation FOOD_BG = ResourceLocation.withDefaultNamespace("hud/food_empty");
+    private static final ResourceLocation FOOD_FULL = ResourceLocation.withDefaultNamespace("hud/food_full");
+    private static final ResourceLocation FOOD_HALF = ResourceLocation.withDefaultNamespace("hud/food_half");
 
     private final Font font;
     /** 滚到哪了(像素,按趋近走)、要滚到哪、整页多高、看得见多高。 */
@@ -104,6 +100,8 @@ final class ProfilePage {
     private int viewX, viewY, viewW;
     /** 背包那一行这一帧的顶边;点它是页内开合。 */
     private int itemsRowY = Integer.MIN_VALUE;
+    /** 这一帧指针下那处要说的一句(上下文那一行);没有是 null。 */
+    private String tip;
     /** 上次向服务端要她的札记与定时的时刻:面板开着时隔几秒要一次最新的。 */
     private long askedMs;
     private static final long REFRESH_MS = 5_000L;
@@ -132,7 +130,7 @@ final class ProfilePage {
     }
 
     boolean scroll(double sy) {
-        scrollTarget = Mth.clamp((float) (scrollTarget - sy * 20), 0f, Math.max(0, contentH - viewH));
+        scrollTarget = Math.clamp((float) (scrollTarget - sy * 20), 0f, Math.max(0, contentH - viewH));
         return true;
     }
 
@@ -178,7 +176,7 @@ final class ProfilePage {
         viewY = y;
         viewW = w;
         viewH = h;
-        scrollTarget = Mth.clamp(scrollTarget, 0f, Math.max(0, contentH - viewH));
+        scrollTarget = Math.clamp(scrollTarget, 0f, Math.max(0, contentH - viewH));
         scroll = Anim.approach(scroll, scrollTarget, 16f, dt);
         rects.clear();
         if (!live) {
@@ -187,19 +185,21 @@ final class ProfilePage {
         }
         var snap = ClientNumenState.get(who).orElse(null);
         AbstractClientPlayer e = ClientNumenLookup.resolve(who);
-        RemoteCompanion loop = RemoteCompanions.get(who).orElse(null);
+        CompanionView loop = ClientCompanions.get(who).orElse(null);
         ItemStack[] hover = {ItemStack.EMPTY};
-        String tip = null;
+        tip = null;
+        NumenRoster.Entry entry = NumenRoster.instance().entry(who);
         int cx = x + w / 2;
         int iw = w - PAD * 2;
 
-        g.enableScissor(x, y, x + w, y + h);
+        com.dwinovo.numen.api.client.ui.mc.Scissors.enable(g, x, y, x + w, y + h);
         int cy = y + 10 - Math.round(scroll);
 
         // ---- 顶部:大头像、名字、此刻在干什么、体征、操作块 ----
         CompanionFace.draw(g, who, KnownSkins.of(who), cx - AVATAR / 2, cy, AVATAR);
         cy += AVATAR + 7;
-        Component name = Component.literal(NumenRoster.instance().name(who)).withStyle(ChatFormatting.BOLD);
+        // 她刚从名册上没了(被删了)的那几帧,这一页还在滑出去:名字空着,别的照画
+        Component name = Component.literal(entry == null ? "" : entry.name()).withStyle(ChatFormatting.BOLD);
         Nb.text(g, font, name, cx - font.width(name) / 2, cy, t.text());
         cy += 12;
         // 手上有活就说她在干什么(强调色,这是她此刻最要紧的一句),没有才是在线/忙碌
@@ -211,8 +211,8 @@ final class ProfilePage {
         if (e != null) {
             int food = snap != null && snap.loaded() ? snap.foodLevel() : 0;
             int vx = cx - (10 * ICON * 2 + 8) / 2;
-            statRow(g, vx, cy, e.getHealth(), e.getMaxHealth(), V_HEART);
-            statRow(g, vx + 10 * ICON + 8, cy, food, 20, V_FOOD);
+            statRow(g, vx, cy, e.getHealth(), e.getMaxHealth(), HEART_FULL, HEART_HALF, HEART_BG);
+            statRow(g, vx + 10 * ICON + 8, cy, food, 20, FOOD_FULL, FOOD_HALF, FOOD_BG);
             cy += ICON + 8;
         }
         int tileW = (iw - 6) / 2;
@@ -251,18 +251,18 @@ final class ProfilePage {
         cy = gap(g, t, x, w, cy);
         memoryTop = cy + Math.round(scroll) - y;
         if (memoryPending && contentH > 0) {
-            scrollTarget = Mth.clamp((float) (memoryTop - 4), 0f, Math.max(0, contentH - viewH));
+            scrollTarget = Math.clamp((float) (memoryTop - 4), 0f, Math.max(0, contentH - viewH));
             memoryPending = false;
         }
         refreshTables();
-        List<ServerLibraries.Note> all = ServerLibraries.notes(who);
+        List<ClientLibraries.Note> all = ClientLibraries.notes(who);
         cy = sectionHead(g, t, I18n.get("numen.profile.memories"), all.isEmpty() ? "" : String.valueOf(all.size()),
                 x + PAD, cy, iw);
         if (all.isEmpty()) {
             Nb.text(g, font, I18n.get("numen.profile.memories_none"), x + PAD, cy, t.textDim());
             cy += 14;
         } else {
-            for (ServerLibraries.Note n : all) {
+            for (ClientLibraries.Note n : all) {
                 boolean hot = mouseX >= x && mouseX < x + w && mouseY >= cy - 2 && mouseY < cy + ROW_H - 2;
                 if (hot) g.fill(x, cy - 2, x + w, cy + ROW_H - 2, t.over());
                 infoRow(g, t, Sprites.BOOK, n.description(),
@@ -277,7 +277,7 @@ final class ProfilePage {
 
         // ---- 定时:到点她听到主人的这句话;点开编辑,最后一行新增 ----
         cy = gap(g, t, x, w, cy);
-        List<ServerLibraries.Schedule> timed = ServerLibraries.schedules(who);
+        List<ClientLibraries.Schedule> timed = ClientLibraries.schedules(who);
         cy = sectionHead(g, t, I18n.get(ModLanguageData.Keys.SCHEDULE_SECTION),
                 timed.isEmpty() ? "" : String.valueOf(timed.size()), x + PAD, cy, iw);
         if (timed.isEmpty()) {
@@ -287,7 +287,7 @@ final class ProfilePage {
             }
             cy += 3;
         } else {
-            for (ServerLibraries.Schedule s : timed) {
+            for (ClientLibraries.Schedule s : timed) {
                 boolean hot = mouseX >= x && mouseX < x + w && mouseY >= cy - 2 && mouseY < cy + ROW_H - 2;
                 if (hot) g.fill(x, cy - 2, x + w, cy + ROW_H - 2, t.over());
                 infoRow(g, t, Sprites.MESSAGE, s.text(), every(s.every()), x + PAD, cy, iw);
@@ -299,26 +299,6 @@ final class ProfilePage {
         cy = actionRow(g, t, new Hit.NewSchedule(), Sprites.EDIT, I18n.get(ModLanguageData.Keys.SCHEDULE_ADD),
                 t.accent(), x, cy, w, mouseX, mouseY);
 
-        // ---- 共同群聊:她在的那几个群,点了进去 ----
-        List<Conversation> groups = new ArrayList<>();
-        for (Conversation c : Conversations.instance().all()) {
-            if (Conversations.instance().soloOf(c) == null && c.has(who)) groups.add(c);
-        }
-        if (!groups.isEmpty()) {
-            cy = gap(g, t, x, w, cy);
-            cy = sectionHead(g, t, I18n.get("numen.profile.groups"), String.valueOf(groups.size()), x + PAD, cy, iw);
-            for (Conversation c : groups) {
-                boolean hot = mouseX >= x && mouseX < x + w && mouseY >= cy - 2 && mouseY < cy + 18;
-                if (hot) g.fill(x, cy - 2, x + w, cy + 18, t.over());
-                com.dwinovo.numen.api.client.skin.ConversationFaces.draw(g, c, x + PAD - 3, cy - 1, 18);
-                Nb.text(g, font, Nb.clip(font, c.displayName(NumenRoster.instance()::name), iw - TEXT_DX),
-                        x + PAD + TEXT_DX, cy + 4, t.text());
-                rects.add(new Rect(new Hit.Open(c), x, cy - 2, w, 20));
-                cy += 20;
-            }
-            cy += 2;
-        }
-
         // ---- 背包:一行,点开往下展开 ----
         cy = gap(g, t, x, w, cy);
         int count = 0;
@@ -329,37 +309,39 @@ final class ProfilePage {
         boolean hotItems = mouseX >= x && mouseX < x + w && overItemsRow(mouseY);
         if (hotItems) g.fill(x, cy - 2, x + w, cy + LINE_ROW_H + 2, t.over());
         Sprites.draw(g, Sprites.BACKPACK, x + PAD, cy + (LINE_ROW_H - Sprites.SIZE) / 2, Sprites.SIZE, t.textDim());
-        Nb.text(g, font, I18n.get("numen.profile.backpack", count), x + PAD + TEXT_DX, cy + 4, t.text());
+        Nb.text(g, font, I18n.get("numen.profile.backpack", count), x + PAD + TEXT_DX, NumenStyle.textTop(cy, LINE_ROW_H), t.text());
         String arrow = itemsOpen ? "▾" : "▸";
-        Nb.text(g, font, arrow, x + w - PAD - font.width(arrow), cy + 4, t.textDim());
+        Nb.text(g, font, arrow, x + w - PAD - font.width(arrow), NumenStyle.textTop(cy, LINE_ROW_H), t.textDim());
         cy += LINE_ROW_H + 4;
         int gridH = 2 * SLOT + 6 + 3 * SLOT + 4 + SLOT + 8;
         itemsShown = Anim.approach(itemsShown, itemsOpen ? gridH : 0f, 16f, dt);
         if (itemsShown > 0.5f) {
             int shown = Math.round(itemsShown);
-            g.enableScissor(x, Math.max(y, cy), x + w, Math.min(y + h, cy + shown));
+            com.dwinovo.numen.api.client.ui.mc.Scissors.enable(g, x, Math.max(y, cy), x + w, Math.min(y + h, cy + shown));
             drawItems(g, t, snap, e, cx, cy, mouseX, mouseY, hover);
             g.disableScissor();
             cy += shown;
         }
 
-        // ---- 设置:一行一项,左名右值,点了开编辑卡 ----
+        // ---- 设置:一行一项,左名右值,点了开编辑页 ----
         cy = gap(g, t, x, w, cy);
         cy = sectionHead(g, t, I18n.get("numen.profile.settings"), "", x + PAD, cy, iw);
-        String persona = loop != null && loop.personaName() != null && !loop.personaName().isBlank()
-                ? loop.personaName() : I18n.get("numen.profile.persona_default");
+        // 三项绑定各写它是哪一条:库里那一条给人看的名字
+        String persona = loop == null || loop.binding(Slot.PERSONA) == null ? I18n.get("numen.profile.persona_default")
+                : loop.personaName();
         cy = settingRow(g, t, I18n.get("numen.profile.persona"), persona, x, cy, w, mouseX, mouseY);
+        EntryId modelBound = loop == null ? null : loop.binding(Slot.PROVIDER);
         String model = I18n.get("numen.profile.model_none");
-        if (loop != null && loop.providerEntryId() != null && !loop.providerEntryId().isBlank()) {
-            var entry = ServerLibraries.providersInUse().stream()
-                    .filter(p -> p.id().equals(loop.providerEntryId())).findFirst().orElse(null);
-            model = entry == null ? I18n.get("numen.profile.model_deleted")
-                    : entry.model() == null || entry.model().isBlank() ? entry.name() : entry.model();
+        if (modelBound != null) {
+            var seen = ClientLibraries.provider(modelBound);
+            model = seen == null ? I18n.get("numen.profile.model_deleted")
+                    : seen.model() == null || seen.model().isBlank() ? seen.name() : seen.model();
         }
         cy = settingRow(g, t, I18n.get("numen.profile.model"), model, x, cy, w, mouseX, mouseY);
-        var voice = loop == null ? null : ServerLibraries.voice(loop.voiceId());
-        cy = settingRow(g, t, I18n.get("numen.profile.voice"),
-                voice != null ? voice.name() : I18n.get("numen.profile.voice_none"), x, cy, w, mouseX, mouseY);
+        EntryId voiceBound = loop == null ? null : loop.binding(Slot.VOICE);
+        var seenVoice = voiceBound == null ? null : ClientLibraries.voice(voiceBound);
+        String voice = seenVoice == null ? I18n.get("numen.profile.voice_none") : seenVoice.name();
+        cy = settingRow(g, t, I18n.get("numen.profile.voice"), voice, x, cy, w, mouseX, mouseY);
         var conn = mc.getConnection();
         var info = conn == null ? null : conn.getPlayerInfo(who);
         if (info != null) {
@@ -370,7 +352,7 @@ final class ProfilePage {
         if (loop != null) {
             int rowTop = cy;
             cy = settingRow(g, t, I18n.get("numen.profile.context"),
-                    I18n.get("numen.profile.context_value", Mth.clamp(loop.contextPercent(), 0, 100),
+                    I18n.get("numen.profile.context_value", Math.clamp(loop.contextPercent(), 0, 100),
                             loop.messageCount()), x, cy, w, mouseX, mouseY);
             if (mouseX >= x && mouseX < x + w && mouseY >= rowTop && mouseY < cy) tip = usageDetail(loop);
         }
@@ -386,13 +368,18 @@ final class ProfilePage {
         cy += 3;
         cy = actionRow(g, t, new Hit.Export(), Sprites.COPY, I18n.get(ModLanguageData.Keys.PROFILE_EXPORT), t.accent(),
                 x, cy, w, mouseX, mouseY);
-        cy = actionRow(g, t, new Hit.Wipe(), Sprites.DELETE, I18n.get(ModLanguageData.Keys.PROFILE_WIPE), t.fail(),
-                x, cy, w, mouseX, mouseY);
+        if (entry != null) {
+            cy = actionRow(g, t, new Hit.Wipe(), Sprites.DELETE, I18n.get(ModLanguageData.Keys.PROFILE_WIPE), t.fail(),
+                    x, cy, w, mouseX, mouseY);
+        }
 
-        // ---- 页底:遣散(红字,点了还要过确认卡) ----
-        cy = gap(g, t, x, w, cy);
-        cy = actionRow(g, t, new Hit.Dismiss(), Sprites.DELETE, I18n.get(ModLanguageData.Keys.EDIT_DISMISS), t.fail(),
-                x, cy, w, mouseX, mouseY) + 8;
+        // ---- 页底(红字,点了还要过确认卡):删除她 ----
+        if (entry != null) {
+            cy = gap(g, t, x, w, cy);
+            cy = actionRow(g, t, new Hit.Dismiss(), Sprites.DELETE, I18n.get(ModLanguageData.Keys.EDIT_DELETE),
+                    t.fail(), x, cy, w, mouseX, mouseY);
+        }
+        cy += 8;
 
         contentH = cy + Math.round(scroll) - y;
         // 滚动条:只有滑块,内容超出一屏才画
@@ -426,7 +413,7 @@ final class ProfilePage {
             slot(g, t, sx, sy);
             collect(g, i < craft.size() ? craft.get(i) : ItemStack.EMPTY, sx + 1, sy + 1, mouseX, mouseY, hover);
         }
-        Nb.text(g, font, "→", crx + 2 * SLOT + 3, midY + 5, t.textDim());
+        Nb.text(g, font, "→", crx + 2 * SLOT + 3, NumenStyle.textTop(midY, SLOT), t.textDim());
         slot(g, t, resX, midY);
         collect(g, craft.size() > 4 ? craft.get(4) : ItemStack.EMPTY, resX + 1, midY + 1, mouseX, mouseY, hover);
         int sy0 = cy + 2 * SLOT + 6;
@@ -450,8 +437,8 @@ final class ProfilePage {
 
     /** 间隔用玩家看得懂的单位写:整日的按游戏日,否则按游戏小时(1000 刻)。 */
     private static String every(long ticks) {
-        return ticks % OwnerSchedules.DAY_TICKS == 0
-                ? I18n.get(ModLanguageData.Keys.SCHEDULE_EVERY_DAYS, ticks / OwnerSchedules.DAY_TICKS)
+        return ticks % com.dwinovo.numen.api.task.Schedule.DAY_TICKS == 0
+                ? I18n.get(ModLanguageData.Keys.SCHEDULE_EVERY_DAYS, ticks / com.dwinovo.numen.api.task.Schedule.DAY_TICKS)
                 : I18n.get(ModLanguageData.Keys.SCHEDULE_EVERY_HOURS, Math.max(1, Math.round(ticks / 1000f)));
     }
 
@@ -460,15 +447,16 @@ final class ProfilePage {
         long now = System.currentTimeMillis();
         if (now - askedMs > REFRESH_MS) {
             askedMs = now;
-            RemoteCompanions.library().ask(Libraries.NOTES);
-            RemoteCompanions.library().ask(Libraries.SCHEDULES);
+            ClientCompanions.library().ask(LibraryDesk.NOTES);
+            ClientCompanions.library().ask(LibraryDesk.SCHEDULES);
         }
     }
 
     /** 简介:她人设的开头一段(跳过标题行),最多两行,再长截短。没有人设正文是空。 */
-    private List<FormattedCharSequence> bio(RemoteCompanion loop, int width) {
-        if (loop == null || loop.personaId() == null) return List.of();
-        var persona = ServerLibraries.persona(loop.personaId());
+    private List<FormattedCharSequence> bio(CompanionView loop, int width) {
+        EntryId bound = loop == null ? null : loop.binding(Slot.PERSONA);
+        if (bound == null) return List.of();
+        var persona = ClientLibraries.persona(bound);
         if (persona == null || persona.text() == null) return List.of();
         StringBuilder para = new StringBuilder();
         for (String line : persona.text().split("\n")) {
@@ -502,12 +490,12 @@ final class ProfilePage {
         return y + 14;
     }
 
-    /** 一行设置:左边名字,右边值(淡字);整行点了开编辑卡。返回下一行的顶边。 */
+    /** 一行设置:左边名字,右边值(淡字);整行点了开编辑页。返回下一行的顶边。 */
     private int settingRow(GuiGraphics g, UiTheme t, String label, String value, int x, int y, int w,
                            int mouseX, int mouseY) {
         boolean hot = mouseX >= x && mouseX < x + w && mouseY >= y && mouseY < y + LINE_ROW_H;
         if (hot) g.fill(x, y, x + w, y + LINE_ROW_H, t.over());
-        int ty = y + (LINE_ROW_H - 8) / 2;
+        int ty = NumenStyle.textTop(y, LINE_ROW_H);
         Nb.text(g, font, label, x + PAD, ty, t.text());
         String v = Nb.clip(font, value, w - PAD * 2 - font.width(label) - 12);
         Nb.text(g, font, v, x + w - PAD - font.width(v), ty, t.textDim());
@@ -516,18 +504,18 @@ final class ProfilePage {
     }
 
     /** 页里一行可点的操作:图标加字,悬停浅底;返回下一行的顶边。 */
-    private int actionRow(GuiGraphics g, UiTheme t, Hit hit, ResourceLocation icon, String label, int color,
+    private int actionRow(GuiGraphics g, UiTheme t, Hit hit, String icon, String label, int color,
                           int x, int y, int w, int mouseX, int mouseY) {
         boolean hot = mouseX >= x && mouseX < x + w && mouseY >= y - 2 && mouseY < y + LINE_ROW_H + 2;
         if (hot) g.fill(x, y - 2, x + w, y + LINE_ROW_H + 2, t.over());
         Sprites.draw(g, icon, x + PAD, y + (LINE_ROW_H - Sprites.SIZE) / 2, Sprites.SIZE, color);
-        Nb.text(g, font, label, x + PAD + TEXT_DX, y + 4, color);
+        Nb.text(g, font, label, x + PAD + TEXT_DX, NumenStyle.textTop(y, LINE_ROW_H), color);
         rects.add(new Rect(hit, x, y - 2, w, LINE_ROW_H + 4));
         return y + LINE_ROW_H + 4;
     }
 
     /** 操作块(Telegram 名字下面那排):上图标、下字,浅底,悬停深一档。 */
-    private void tile(GuiGraphics g, UiTheme t, Hit hit, ResourceLocation icon, String label,
+    private void tile(GuiGraphics g, UiTheme t, Hit hit, String icon, String label,
                       int x, int y, int w, int mouseX, int mouseY) {
         boolean hot = mouseX >= x && mouseX < x + w && mouseY >= y && mouseY < y + TILE_H;
         g.fill(x, y, x + w, y + TILE_H, hot ? UiTheme.mix(t.over(), t.text(), 0.06f) : t.over());
@@ -543,12 +531,13 @@ final class ProfilePage {
     }
 
     /** 一行资料:左一枚图标,值在上、它是什么在下;放不下就截短。 */
-    private void infoRow(GuiGraphics g, UiTheme t, ResourceLocation icon, String value, String caption,
+    private void infoRow(GuiGraphics g, UiTheme t, String icon, String value, String caption,
                          int x, int y, int w) {
         Sprites.draw(g, icon, x, y + (ROW_H - Sprites.SIZE) / 2 - 1, Sprites.SIZE, t.textDim());
         int tx = x + TEXT_DX, room = w - TEXT_DX;
-        Nb.text(g, font, Nb.clip(font, value, room), tx, y + 1, t.text());
-        Nb.text(g, font, Nb.clip(font, caption, room), tx, y + 11, t.textDim());
+        int ty = NumenStyle.textTop(y, ROW_H, 2, 10);
+        Nb.text(g, font, Nb.clip(font, value, room), tx, ty, t.text());
+        Nb.text(g, font, Nb.clip(font, caption, room), tx, ty + 10, t.textDim());
     }
 
     /** 统一凹槽:从窗口底色向边框色压暗两档(边更深、内浅一档),跟着主题换。 */
@@ -557,15 +546,16 @@ final class ProfilePage {
         g.fill(x + 1, y + 1, x + SLOT - 1, y + SLOT - 1, UiTheme.mix(th.band(), th.border(), 0.34f));
     }
 
-    /** 一排 0..max 的体征图标(一格两点),取自原版 HUD 图集;{@code vRow} 选图标那一行(心 / 鸡腿)。 */
-    private static void statRow(GuiGraphics g, int x, int y, float value, float max, int vRow) {
+    /** 一排 0..max 的体征图标(一格两点),原版 HUD 贴图。 */
+    private static void statRow(GuiGraphics g, int x, int y, float value, float max,
+                                ResourceLocation full, ResourceLocation half, ResourceLocation empty) {
         int units = Math.max(1, (int) Math.ceil(max / 2f));
         for (int i = 0; i < units; i++) {
             int ix = x + i * ICON;
-            GuiCompat.blitHudIcon(g, ix, y, U_EMPTY, vRow, ICON, ICON);
+            g.blitSprite(empty, ix, y, ICON, ICON);
             float v = value - i * 2f;
-            if (v >= 2f) GuiCompat.blitHudIcon(g, ix, y, U_FULL, vRow, ICON, ICON);
-            else if (v >= 1f) GuiCompat.blitHudIcon(g, ix, y, U_HALF, vRow, ICON, ICON);
+            if (v >= 2f) g.blitSprite(full, ix, y, ICON, ICON);
+            else if (v >= 1f) g.blitSprite(half, ix, y, ICON, ICON);
         }
     }
 
@@ -592,7 +582,7 @@ final class ProfilePage {
      * 的话那三段自然消失。它是给想知道的人看的,住在上下文那一行的悬停提示里,不常驻。
      * 命中率只看<b>最近一轮</b>:累计命中率会被历史稀释,看不出"刚才那轮把缓存打穿了"。
      */
-    private static String usageDetail(RemoteCompanion lp) {
+    private static String usageDetail(CompanionView lp) {
         var sum = lp.usageTotals();
         List<String> parts = new ArrayList<>();
         if (sum.input() > 0) parts.add("↑" + com.dwinovo.numen.api.client.ui.TokenFormat.tokens(sum.input()));

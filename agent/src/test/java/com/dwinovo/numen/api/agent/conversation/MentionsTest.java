@@ -8,59 +8,17 @@ import java.util.UUID;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/**
- * 群里说一句话,谁醒。
- *
- * <p>这套测试守的是群聊唯一的那条不变量能落到实处:<b>唤醒只能由主人产生</b>。
- * 路由只回答"这一句叫醒谁",它不认识同伴说的话——同伴的话根本不走这条路。
- */
+/** 话里的 {@code @名字}:认得准、区间对、补全词和匹配是同一个拼法。 */
 class MentionsTest {
 
     private static final UUID YOU = UUID.randomUUID();     // 小柚
     private static final UUID LAN = UUID.randomUUID();     // 阿岚
     private static final UUID MEI = UUID.randomUUID();     // 小梅
 
-    private static final List<Mentions.Member> GROUP = List.of(
+    private static final List<Mentions.Member> CREW = List.of(
             new Mentions.Member(YOU, "小柚"),
             new Mentions.Member(LAN, "阿岚"),
             new Mentions.Member(MEI, "小梅"));
-
-    // ---- @ 谁谁回,不 @ 全体回 ----
-
-    @Test
-    void mentioningSomeoneWakesOnlyHer() {
-        Mentions.Routing r = Mentions.route("@小柚 去挖点铁", GROUP);
-        assertEquals(List.of(YOU), r.awake());
-    }
-
-    /** 点名只是那一句的事:下一句没点名就是说给大家的,她也在其中。 */
-    @Test
-    void theNextLineWithoutAMentionGoesToEveryoneAgain() {
-        Mentions.route("@小柚 去挖点铁", GROUP);
-        Mentions.Routing second = Mentions.route("多挖点", GROUP);
-        assertEquals(List.of(YOU, LAN, MEI), second.awake(), "上一句点了谁不粘住");
-    }
-
-    @Test
-    void mentioningTwoWakesBoth() {
-        Mentions.Routing r = Mentions.route("@小柚 @阿岚 一起去挖铁", GROUP);
-        assertEquals(List.of(YOU, LAN), r.awake());
-    }
-
-    @Test
-    void mentionsComeBackInTheOrderTheyAppear() {
-        Mentions.Routing r = Mentions.route("@小梅 和 @小柚 一起来", GROUP);
-        assertEquals(List.of(MEI, YOU), r.awake());
-    }
-
-    // ---- 没点名 ----
-
-    /** 没点名的话,通常本来就是说给全体的。 */
-    @Test
-    void withNoMentionEveryoneWakes() {
-        Mentions.Routing r = Mentions.route("我回来了", GROUP);
-        assertEquals(List.of(YOU, LAN, MEI), r.awake());
-    }
 
     // ---- 名字怎么认 ----
 
@@ -80,7 +38,7 @@ class MentionsTest {
 
     @Test
     void anAtInTheMiddleOfASentenceStillCounts() {
-        assertEquals(List.of(LAN), Mentions.mentioned("那件事 @阿岚 你怎么看", GROUP));
+        assertEquals(List.of(LAN), Mentions.mentioned("那件事 @阿岚 你怎么看", CREW));
     }
 
     @Test
@@ -92,7 +50,7 @@ class MentionsTest {
 
     @Test
     void aNameWithoutTheAtIsNotAMention() {
-        assertEquals(List.of(), Mentions.mentioned("阿岚今天挖了不少", GROUP),
+        assertEquals(List.of(), Mentions.mentioned("阿岚今天挖了不少", CREW),
                 "说到她不等于喊她");
     }
 
@@ -101,7 +59,7 @@ class MentionsTest {
     @Test
     void spansCoverExactlyTheMentionedNames() {
         String line = "@小柚 和 @阿岚 一起去";
-        List<Mentions.Span> spans = Mentions.spans(line, GROUP);
+        List<Mentions.Span> spans = Mentions.spans(line, CREW);
         assertEquals(2, spans.size());
         assertEquals("@小柚", line.substring(spans.get(0).start(), spans.get(0).end()));
         assertEquals(List.of(YOU), spans.get(0).whom());
@@ -111,7 +69,7 @@ class MentionsTest {
 
     @Test
     void spansComeInOrderOfAppearance() {
-        List<Mentions.Span> spans = Mentions.spans("@阿岚 先,@小柚 后", GROUP);
+        List<Mentions.Span> spans = Mentions.spans("@阿岚 先,@小柚 后", CREW);
         assertTrue(spans.get(0).start() < spans.get(1).start());
         assertEquals(List.of(LAN), spans.get(0).whom());
         assertEquals(List.of(YOU), spans.get(1).whom());
@@ -119,12 +77,12 @@ class MentionsTest {
 
     @Test
     void anUnknownNameMentionsNobody() {
-        assertEquals(List.of(), Mentions.mentioned("@谁啊 在吗", GROUP));
+        assertEquals(List.of(), Mentions.mentioned("@谁啊 在吗", CREW));
     }
 
     @Test
     void sayingTheSameNameTwiceStillWakesHerOnce() {
-        assertEquals(List.of(YOU), Mentions.mentioned("@小柚 你听见没 @小柚", GROUP));
+        assertEquals(List.of(YOU), Mentions.mentioned("@小柚 你听见没 @小柚", CREW));
     }
 
     /**
@@ -143,12 +101,12 @@ class MentionsTest {
         assertEquals(List.of(one, two), Mentions.mentioned("@小柚 过来", twins));
     }
 
-    /** 补全词只从成员表来,而且正是路由认的那个拼法:补出来的 @名字,话里一写就喊得到。 */
+    /** 补全词只从名单来,而且正是匹配认的那个拼法:补出来的 @名字,话里一写就喊得到。 */
     @Test
     void completionWordsAreTheMembersNamesAndEachOneCallsHerBack() {
-        assertEquals(List.of("@小柚", "@阿岚", "@小梅"), Mentions.words(GROUP));
-        for (Mentions.Member member : GROUP) {
-            assertEquals(List.of(member.uuid()), Mentions.mentioned(Mentions.word(member.name()), GROUP));
+        assertEquals(List.of("@小柚", "@阿岚", "@小梅"), Mentions.words(CREW));
+        for (Mentions.Member member : CREW) {
+            assertEquals(List.of(member.uuid()), Mentions.mentioned(Mentions.word(member.name()), CREW));
         }
     }
 

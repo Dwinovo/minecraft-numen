@@ -3,6 +3,7 @@ package com.dwinovo.numen.api.entity;
 import net.minecraft.network.PacketSendListener;
 import io.netty.channel.embedded.EmbeddedChannel;
 import net.minecraft.network.Connection;
+import net.minecraft.network.DisconnectionDetails;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.PacketFlow;
@@ -10,6 +11,7 @@ import net.minecraft.network.protocol.PacketFlow;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.net.SocketAddress;
+import java.util.function.Consumer;
 
 /**
  * A channel-less {@link Connection} for a companion fake {@code ServerPlayer}.
@@ -74,24 +76,16 @@ public final class FakeConnection extends Connection {
         return LOOPBACK;
     }
 
-    /** 发出去的包先交给谁看一眼(默认谁也不给);见 {@link #deliverOutboundTo}。 */
-    private java.util.function.Consumer<Packet<?>> outbound = packet -> { };
-
-    /**
-     * 让平台把发给这条连接的每个包在丢弃之前交给 {@code sink}(她的 {@code FakeClient})。模组上这一步在更上一层做
-     * ({@code MixinServerGamePacketListener},玩家连接唯一的下行出口),不用这里;
-     * Paper 的发送最终落在 {@link #send},由 {@code IBodyAdmission} 接上。
-     */
-    public void deliverOutboundTo(java.util.function.Consumer<Packet<?>> sink) {
-        this.outbound = sink;
+    /** Discard every outbound packet — there is no client to receive it. The 1-arg and 2-arg {@code send} overloads route through this one. */
+    @Override
+    public void send(Packet<?> packet, PacketSendListener listener, boolean flush) {
+        // drop it on the floor (no channel, no pendingActions growth)
     }
 
-    /** Discard every outbound packet — there is no client to receive it (after offering it to {@link #deliverOutboundTo}).
-     *  The 1-arg {@code send} overload routes through this one. */
+    /** Vanilla queues these until "connected"; we never connect, so run nothing. */
     @Override
-    public void send(Packet<?> packet, PacketSendListener listener) {
-        outbound.accept(packet);
-        // then drop it on the floor (no channel, no pendingActions growth)
+    public void runOnceConnected(Consumer<Connection> action) {
+        // no-op
     }
 
     /**
@@ -118,7 +112,17 @@ public final class FakeConnection extends Connection {
     }
 
     @Override
+    public void disconnect(DisconnectionDetails details) {
+        // no-op
+    }
+
+    @Override
     public void handleDisconnection() {
+        // no-op
+    }
+
+    @Override
+    public void flushChannel() {
         // no-op
     }
 

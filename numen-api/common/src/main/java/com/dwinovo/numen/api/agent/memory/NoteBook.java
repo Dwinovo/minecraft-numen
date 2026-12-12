@@ -1,39 +1,24 @@
 package com.dwinovo.numen.api.agent.memory;
 
-import com.dwinovo.numen.api.Constants;
-import com.dwinovo.numen.api.home.Home;
-import com.dwinovo.numen.api.store.Io;
-import com.dwinovo.numen.api.store.Atomic;
-import com.dwinovo.numen.api.store.StoreException;
-import com.dwinovo.numen.api.agent.skill.SkillMarkdown;
-
-import java.io.IOException;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
-import java.util.UUID;
-import java.util.function.Function;
+import java.util.Map;
+import java.util.concurrent.CompletableFuture;
 import java.util.function.IntSupplier;
-import java.util.stream.Stream;
 
 /**
- * 同伴自己写的札记:一条记忆一个文件,跨重进游戏活着。她想记什么记什么——
- * 这里不替她判断什么值得记,也不替她收割任何东西。
+ * 同伴自己写的札记:她想记什么记什么——这里不替她判断什么值得记,也不替她收割任何东西。
  *
- * <pre>
- * companions/&lt;uuid&gt;/memory/
- *   main-base.md
- *   swamp-impassable.md
- * </pre>
+ * <p>札记存在服务端的数据库里(跟着存档走,换一台电脑登录她也还记得);大脑手里是它的<b>索引</b>:每条的名字、一句话的钩子、种类、
+ * 写的那天,不带正文。坐上座位时服务端交来整份索引({@link #load}),之后她写、忘、清都先改这里的索引、再经 {@link Shelf} 在背景里发给服务端,
+ * 不让她等。正文要才取({@link #read}),所以读正文是异步的。
  *
  * <h2>索引是算出来的,不另存一份</h2>
- * 进模型的只有索引({@link #formatXml}),它由各文件 frontmatter 的 {@code description}
- * 现算。另存一个索引文件就是第二个真源:改了正文忘了索引,她读到的就是过时的钩子,
- * 而这种错对不上账——正文和索引都"看起来是对的"。
+ * 进模型的只有索引({@link #formatXml}),它由各条的 {@code description} 现算,不另存一个索引:另存就是第二个真源,
+ * 改了正文忘了索引,她读到的就是过时的钩子,而这种错对不上账——正文和索引都"看起来是对的"。
  *
  * <h2>为什么正文不进上下文</h2>
  * 索引一行就是一条记忆的全部钩子。短记忆(一个坐标、一句话)的 {@code description}
@@ -45,7 +30,7 @@ import java.util.stream.Stream;
  * 她走一趟就知道了,回执会告诉她——这是循环本来就在干的事,不必另起一套机制。
  * 条数到顶不拒绝写入,只在索引上把余量摆给她看,由她自己合并或删。
  *
- * <p>纯 JVM:不碰 Minecraft。落点与游戏天数由客户端在启动时注入(见 {@link #init})。
+ * <p>纯 JVM:不碰 Minecraft。游戏天数由持有她大脑的一方注入。
  */
 public final class NoteBook {
 
@@ -61,91 +46,89 @@ public final class NoteBook {
     /** 不点名的札记用的名字的前缀:{@code note-1}、{@code note-2}…… */
     private static final String UNNAMED = "note-";
 
-    /** 一条记忆。{@code description} 是索引里那一行,{@code content} 要 recall 才读得到。 */
-    public record Note(String name, String description, String type, int day, String content) {}
+    /** 一条记忆的索引:{@code description} 是索引里那一行。 */
+    public record Header(String name, String description, String type, int day) {}
 
-    /** 每只同伴的记忆目录;由客户端注入,见 {@link #init}。 */
-    private static Function<UUID, Home> homes;
+    /** 一条记忆:索引加上要 {@link #read} 才读得到的正文。 */
+    public record Note(String name, String description, String type, int day, String content) {
 
-    /** 现在是游戏第几天;由客户端注入,见 {@link #init}。 */
-    private static IntSupplier today;
+        public Header header() {
+            return new Header(name, description, type, day);
+        }
+    }
 
-    /**
-     * 一只同伴一本,认 UUID。<b>必须是同一本</b>:{@code remember} 工具和注入那侧各拿各的实例的话,
-     * 工具写完只把自己那份的 {@link #revision} 加一,注入那侧永远看不见变化,索引就再也不重贴了。
-     */
-    private static final java.util.Map<UUID, NoteBook> OPEN = new java.util.concurrent.ConcurrentHashMap<>();
+    /** 札记放在哪儿(服务端)。写是背景里的事,不等答复;正文要才取。 */
+    public interface Shelf {
 
-    private final Path dir;
-    private final Io io;
-    /**
-     * 全部札记(按名字)。第一次要用时从目录读进来,之后读写都在这里——写落盘是异步的(车道),读不能指望文件已经更新;
-     * 所以进程运行期间目录里被人手改的文件要到下次启动才读到。
-     */
-    private java.util.Map<String, Note> notes;
+        /** 放进一条;同名的整条换掉。 */
+        void put(Note note);
+
+        /** 忘掉一条。 */
+        void forget(String name);
+
+        /** 全忘了。 */
+        void clear();
+
+        /** 一条的正文;没有这一条是 {@code null}。 */
+        CompletableFuture<Note> get(String name);
+    }
+
+    private final Shelf shelf;
+    /** 索引(按名字)。 */
+    private final Map<String, Header> headers = new HashMap<>();
 
     /** 写一次加一;注入那侧靠它判断"变过没有",不必比对正文。 */
     private int revision;
 
-    private NoteBook(Home home) {
-        this.dir = home.dir();
-        this.io = home.io();
-    }
+    /** 现在是游戏第几天。 */
+    private final IntSupplier today;
 
     /**
-     * 安家的位置与当前天数——{@code Homes} 独占目录布局的知识,这里只接受它给的落点,
-     * 不自己拼 {@code companions/<uuid>/}:布局写在两处,改一处就开始对不上。
+     * 一只同伴一本,由持有她大脑的一方造一次、一直用同一本:{@code remember} 工具和注入那侧各拿各的实例的话,工具写完只把自己那份的
+     * {@link #revision} 加一,注入那侧永远看不见变化,索引就再也不重贴了。
+     *
+     * @param shelf 札记放在哪儿
+     * @param today 现在是游戏第几天(札记盖的日子)
      */
-    public static void init(Function<UUID, Home> companionMemoryHomes, IntSupplier gameDay) {
-        homes = companionMemoryHomes;
-        today = gameDay;
-        OPEN.clear();   // 换了落点,开着的那些本子指向的是上一处
+    public NoteBook(Shelf shelf, IntSupplier today) {
+        this.shelf = shelf;
+        this.today = today;
     }
 
-    /** 这只同伴的札记本,同一只同伴永远是同一本。{@link #init} 之前调用是编程错误。 */
-    public static NoteBook of(UUID entityUuid) {
-        if (homes == null || today == null) {
-            throw new IllegalStateException(
-                    "NoteBook.init(...) 还没被调用——loader 的客户端入口该在启动时注入落点与天数");
-        }
-        return OPEN.computeIfAbsent(entityUuid, uuid -> new NoteBook(homes.apply(uuid)));
+    // ---- 坐上座位 ----
+
+    /** 坐上座位:索引换成服务端此刻的那一份。 */
+    public synchronized void load(List<Header> served) {
+        headers.clear();
+        served.forEach(h -> headers.put(h.name(), h));
+        revision++;
+    }
+
+    /** 旧文件里的札记交给服务端之后,把它们并进索引;索引里已经有的名字不动。 */
+    public synchronized void adopt(List<Header> taken) {
+        taken.forEach(h -> headers.putIfAbsent(h.name(), h));
+        revision++;
     }
 
     // ---- 读 ----
 
-    /** 全部记忆,按天数倒序(新的在前),同天按名字——顺序稳定,注入的字节才稳定。 */
-    public synchronized List<Note> index() {
-        List<Note> out = new ArrayList<>(notes().values());
-        out.sort(Comparator.comparingInt(Note::day).reversed().thenComparing(Note::name));
+    /** 全部记忆的索引,按天数倒序(新的在前),同天按名字——顺序稳定,注入的字节才稳定。 */
+    public synchronized List<Header> index() {
+        List<Header> out = new ArrayList<>(headers.values());
+        out.sort(Comparator.comparingInt(Header::day).reversed().thenComparing(Header::name));
         return out;
     }
 
-    private java.util.Map<String, Note> notes() {
-        if (notes == null) {
-            notes = new java.util.HashMap<>();
-            if (Files.isDirectory(dir)) {
-                try (Stream<Path> list = Files.list(dir)) {
-                    for (Path p : list.toList()) {
-                        if (!p.getFileName().toString().endsWith(".md")) {
-                            continue;   // 别人放进来的东西,不碰
-                        }
-                        Note n = parse(p);
-                        if (n != null) {
-                            notes.put(n.name(), n);
-                        }
-                    }
-                } catch (IOException e) {
-                    Constants.LOG.warn("[numen-memory] 札记目录读不了 {}: {}", dir, e.toString());
-                }
-            }
-        }
-        return notes;
+    /** 一条的索引;没有这条则 null。 */
+    public synchronized Header find(String name) {
+        String slug = slug(name);
+        return slug.isEmpty() ? null : headers.get(slug);
     }
 
-    /** 读一条的正文;没有这条则 null。 */
-    public synchronized Note read(String name) {
-        String slug = slug(name);
-        return slug.isEmpty() ? null : notes().get(slug);
+    /** 一条的正文,向服务端取;没有这条则完成成 null(索引里没有的不去问)。 */
+    public CompletableFuture<Note> read(String name) {
+        Header found = find(name);
+        return found == null ? CompletableFuture.completedFuture(null) : shelf.get(found.name());
     }
 
     /**
@@ -153,13 +136,13 @@ public final class NoteBook {
      * 不靠一个空块去说。
      */
     public synchronized String formatXml() {
-        List<Note> notes = index();
+        List<Header> notes = index();
         if (notes.isEmpty()) {
             return "";
         }
         StringBuilder sb = new StringBuilder();
         sb.append("<memory count=\"").append(notes.size()).append('/').append(SOFT_MAX).append("\">\n");
-        for (Note n : notes) {
+        for (Header n : notes) {
             sb.append(n.name()).append(" | D").append(n.day()).append(' ').append(n.type())
                     .append(" | ").append(n.description()).append('\n');
         }
@@ -193,7 +176,7 @@ public final class NoteBook {
      * 过两周就没人知道那是哪天了。
      *
      * @param name 没点名({@code null})时用还没用过的 {@code note-N} 里最小的那个
-     * @return 落盘后的这一条
+     * @return 记下的这一条
      */
     public synchronized Note write(String name, String description, String type, String content) {
         String slug = name == null ? freeName() : slug(name);
@@ -203,22 +186,19 @@ public final class NoteBook {
         if (description == null || description.isBlank()) {
             throw new IllegalArgumentException("description is required — it is the whole index line");
         }
-        // 索引行按定义就是一行:她写成多行的话,换行会把 frontmatter 截断,整条记忆就读不回来了。
+        // 索引行按定义就是一行:她写成多行的话,换行会把索引弄乱。
         String line = description.strip().replaceAll("\\s*\\R\\s*", " ");
-        Note note = new Note(slug, line, type, today.getAsInt(),
-                content == null ? "" : content.strip());
-        notes().put(slug, note);
+        Note note = new Note(slug, line, type, today.getAsInt(), content == null ? "" : content.strip());
+        headers.put(slug, note.header());
         revision++;
-        Path file = dir.resolve(slug + ".md");
-        String text = render(note);
-        io.write(() -> Atomic.write(file, text));
+        shelf.put(note);
         return note;
     }
 
     /** 还没用过的 {@code note-N} 里 N 最小的那个名字。 */
     private String freeName() {
         int k = 1;
-        while (notes().containsKey(UNNAMED + k)) {
+        while (headers.containsKey(UNNAMED + k)) {
             k++;
         }
         return UNNAMED + k;
@@ -227,62 +207,23 @@ public final class NoteBook {
     /** 忘掉一条;没有这条返回 false。 */
     public synchronized boolean forget(String name) {
         String slug = slug(name);
-        if (slug.isEmpty() || notes().remove(slug) == null) {
+        if (slug.isEmpty() || headers.remove(slug) == null) {
             return false;
         }
         revision++;
-        Path file = dir.resolve(slug + ".md");
-        io.write(() -> {
-            try {
-                Files.deleteIfExists(file);
-            } catch (IOException e) {
-                throw new StoreException("删不掉 " + file + ": " + e, e);
-            }
-        });
+        shelf.forget(slug);
         return true;
     }
 
-    // ---- 文件 ----
-
-    private static String render(Note n) {
-        return "---\n"
-                + "name: " + n.name() + "\n"
-                + "description: " + n.description() + "\n"
-                + "type: " + n.type() + "\n"
-                + "day: " + n.day() + "\n"
-                + "---\n\n"
-                + n.content() + "\n";
-    }
-
-    /** 读一个文件;缺 description 的读不出索引行,跳过并说清楚是哪个文件。 */
-    private static Note parse(Path p) {
-        String stem = p.getFileName().toString();
-        stem = stem.substring(0, stem.length() - ".md".length());
-        try {
-            SkillMarkdown.Parsed parsed = SkillMarkdown.parse(
-                    Files.readString(p, StandardCharsets.UTF_8));
-            String description = parsed.frontmatter().get("description");
-            if (description == null || description.isBlank()) {
-                Constants.LOG.warn("[numen-memory] {} 没有 description:,不进索引", p);
-                return null;
-            }
-            String type = parsed.frontmatter().getOrDefault("type", "world");
-            int day = 0;
-            try {
-                day = Integer.parseInt(parsed.frontmatter().getOrDefault("day", "0").trim());
-            } catch (NumberFormatException notANumber) {
-                // 手改过的文件:天数读不出就当第 0 天,排到最后,不影响她读到内容
-            }
-            return new Note(stem, description.strip(), type, day, parsed.content().strip());
-        } catch (IOException e) {
-            Constants.LOG.warn("[numen-memory] 读不了 {}: {}", p, e.toString());
-            return null;
-        }
+    /** 全忘了(主人清空她的记忆)。 */
+    public synchronized void clear() {
+        headers.clear();
+        revision++;
+        shelf.clear();
     }
 
     /**
-     * 名字 → 文件名:只留小写字母、数字和连字符。这同时是<b>唯一</b>一道路径闸——
-     * 模型写的名字直接当路径用,{@code ../} 就能把文件落到目录外面去。
+     * 名字 → 记忆的键:只留小写字母、数字和连字符。模型写的名字不论怎么写,同一件事得到同一个键。
      */
     private static String slug(String name) {
         if (name == null) {

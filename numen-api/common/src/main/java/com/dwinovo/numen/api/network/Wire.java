@@ -1,13 +1,12 @@
 package com.dwinovo.numen.api.network;
 
-import io.netty.buffer.Unpooled;
-import io.netty.handler.codec.DecoderException;
-import net.minecraft.network.FriendlyByteBuf;
+import io.netty.buffer.ByteBuf;
+import net.minecraft.network.Utf8String;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 
-import java.util.ArrayList;
-import java.util.List;
-import java.util.function.Function;
 import java.util.function.Predicate;
+import java.util.function.Supplier;
 
 /**
  * 一个 Numen 包在线上最多多大,一条消息最多多大,按方向。Numen 每个包的大小只看这里:送出去之前都按它量({@link NumenNetwork}),
@@ -15,15 +14,11 @@ import java.util.function.Predicate;
  *
  * <h2>单包上限:各方向的安全线</h2>
  * 上行 {@value #TO_SERVER_PACKET} 字节,下行 {@value #TO_CLIENT_PACKET} 字节。
- * 下行的数是原版 {@code ClientboundCustomPayloadPacket.MAX_PAYLOAD_SIZE}(1048576),上行的数是 32767:1.20.1 的原版对客户端发来的
+ * 下行的数就是原版 {@code ClientboundCustomPayloadPacket.MAX_PAYLOAD_SIZE}。上行的数是 32767:1.20.1 的原版对客户端发来的
  * <em>所有</em>自定义载荷都硬卡这个数;1.20.2 起原版只卡认不出的载荷,但 NeoForge({@code GenericPacketSplitter})、Fabric
  * ({@code registerLarge},上行分片阈值同为 32767)与 CC: Tweaked(上传文件按 30 KB 切片)都把它当成客户端到服务端一个包的
  * 安全线,超过就分片。这个数在哪个加载器、哪个版本、直连还是经代理都送得出去,所以判据不随环境变。再加上包头仍远在一帧
  * ({@link #FRAME_BYTES},三字节长度前缀能写的最大帧)以内。
- *
- * <p>这一代(1.20.1)没有载荷类型的原生登记,加载器的通道把包连同它的 id 一起放进原版的一条自定义载荷里(Forge 的信封:
- * 判别字节、id、长度前缀),所以两个数都从原版的上限里扣掉 {@link #FRAMING} 字节:包自己的字节数量出来不超过它,
- * 连上通道的包头也不会超过原版的上限。
  *
  * <h2>超过单包上限:分成片,在对端拼回</h2>
  * 她的一整段程序(带上这个连接还没送过的模块原文)、反向请求的答复、反向请求本身,长度随数据长,一个包装不下。它们实现
@@ -53,13 +48,10 @@ public enum Wire {
     /** 客户端 → 服务端。 */
     TO_SERVER(Wire.TO_SERVER_PACKET, "the server");
 
-    /** 通道给包加的包头至多多少字节:Forge 信封的判别字节、id(至多 56 个字符)与长度前缀。 */
-    public static final int FRAMING = 64;
-
-    /** 下行一个包的字节上限:原版的 {@code MAX_PAYLOAD_SIZE} 扣去通道的包头。 */
-    public static final int TO_CLIENT_PACKET = 1_048_576 - FRAMING;
-    /** 上行一个包的字节上限:各加载器与 CC: Tweaked 共同的安全线,扣去通道的包头。 */
-    public static final int TO_SERVER_PACKET = 32_767 - FRAMING;
+    /** 下行一个包的字节上限:原版的 {@code MAX_PAYLOAD_SIZE}。 */
+    public static final int TO_CLIENT_PACKET = 1_048_576;
+    /** 上行一个包的字节上限:各加载器与 CC: Tweaked 共同的安全线。 */
+    public static final int TO_SERVER_PACKET = 32_767;
 
     /**
      * 一条消息(分片的包拼回之后)最多多少字节,两个方向相同:8 MiB。比正当消息的最大值大——模块缓存一位主人至多
@@ -75,27 +67,30 @@ public enum Wire {
     public static final int ASSEMBLING = 8;
 
     /**
-     * 每位玩家上行分片的持续带宽:256 KiB/s,桶的容量是一条最大的消息({@link #MESSAGE_BYTES})。正当的大消息(几 MB 的上传)
-     * 几十秒内送完、不挤游戏;超出的分片丢弃,见 {@link UplinkBudget}。
+     * 每位玩家上行分片的持续带宽:3 MiB/s,桶的容量是一条最大的消息({@link #MESSAGE_BYTES})。正当的上传里最密的是她一轮存一张
+     * 最大的图(收图的门放行的上限 {@code PictureGate.MAX_BYTES},编成 base64 是 4.5 MiB),一轮最快约两秒;超出的分片丢弃,见 {@link UplinkBudget}。
      */
-    public static final int UPLINK_BYTES_PER_SECOND = 256 * 1024;
+    public static final int UPLINK_BYTES_PER_SECOND = 3 << 20;
 
     /** 三字节长度前缀能写的最大帧:2^21 - 1。 */
     public static final int FRAME_BYTES = (1 << 21) - 1;
 
     /**
      * 文字字段编码时不设字符上限:一整个包装不装得下由 {@link #fit} 量,字段自己不再另拦——另拦就是第二个判据,
-     * 而且在量的那一刻抛出。{@link FriendlyByteBuf#writeUtf} 按字符数的三倍算字节上限,这里取不溢出 int 的最大值。
+     * 而且在量的那一刻抛出。{@link Utf8String#write} 按字符数的三倍算字节上限,这里取不溢出 int 的最大值。
      */
     private static final int UNCAPPED = Integer.MAX_VALUE / 3;
 
     private final int bytes;
     /** 模型读的话里怎么说这个方向的收件方。 */
     private final String to;
+    private final StreamCodec<ByteBuf, String> text;
 
     Wire(int bytes, String to) {
         this.bytes = bytes;
         this.to = to;
+        this.text = StreamCodec.of((buf, value) -> Utf8String.write(buf, value, UNCAPPED),
+                buf -> Utf8String.read(buf, MESSAGE_BYTES));
     }
 
     /** 这个方向上一个包最多多少字节。 */
@@ -104,28 +99,12 @@ public enum Wire {
     }
 
     /**
-     * 写长度不由包自己定的文字字段(模型写的、世界里长出来的、插件给的)。编码不另拦(见 {@link #UNCAPPED})。
+     * 长度不由包自己定的文字字段(模型写的、世界里长出来的、插件给的)的编解码器。编码不另拦(见 {@link #UNCAPPED}),
+     * 解码以整条消息的上限为防线({@link #MESSAGE_BYTES}):可分片的包整条拼回之后才解码,字段可以比一个包长;收到的字段比整条
+     * 消息还长,那一定不是 Numen 发的。
      */
-    public static void writeText(FriendlyByteBuf buf, String value) {
-        buf.writeUtf(value, UNCAPPED);
-    }
-
-    /**
-     * 读 {@link #writeText} 写的字段。解码以整条消息的上限为防线({@link #MESSAGE_BYTES}):可分片的包整条拼回之后才解码,字段可以比一个包长;
-     * 收到的字段比整条消息还长,那一定不是 Numen 发的。
-     */
-    public static String readText(FriendlyByteBuf buf) {
-        return buf.readUtf(MESSAGE_BYTES);
-    }
-
-    /** 读一个最多 {@code max} 项的列表:声明的项数超过上限就当场拒收,不替发来的人预留那么多。 */
-    public static <T> List<T> readList(FriendlyByteBuf buf, int max, Function<FriendlyByteBuf, T> element) {
-        return buf.readCollection(n -> {
-            if (n > max) {
-                throw new DecoderException("a list of " + n + " items, more than the " + max + " this field carries");
-            }
-            return new ArrayList<>(n);
-        }, element::apply);
+    public StreamCodec<ByteBuf, String> text() {
+        return text;
     }
 
     /**
@@ -156,11 +135,11 @@ public enum Wire {
         return size <= MESSAGE_BYTES;
     }
 
-    /** 这个包自己编一遍有多少字节:量的就是真正要上线的那些字节。 */
-    public static int size(NumenPayload payload) {
-        FriendlyByteBuf buf = new FriendlyByteBuf(Unpooled.buffer());
+    /** 这个包用它自己的编解码器编一遍有多少字节:量的就是真正要上线的那些字节。 */
+    public static <B extends ByteBuf, T> int size(StreamCodec<? super B, T> codec, T payload, Supplier<B> buffers) {
+        B buf = buffers.get();
         try {
-            payload.write(buf);
+            codec.encode(buf, payload);
             return buf.readableBytes();
         } finally {
             buf.release();
@@ -173,30 +152,32 @@ public enum Wire {
      *
      * @throws IllegalStateException 内容有界的包装不下,或者缩出来的仍装不下:填它或缩它的代码错了
      */
-    public <T extends NumenPayload> T fit(T payload) {
-        int size = size(payload);
+    public <B extends ByteBuf, T extends CustomPacketPayload> T fit(StreamCodec<? super B, T> codec, T payload,
+                                                                    Supplier<B> buffers) {
+        int size = size(codec, payload, buffers);
         if (holds(size)) {
             return payload;
         }
         if (!(payload instanceof Oversized<?> oversized)) {
-            throw new IllegalStateException(payload.id() + " came to " + size + " bytes, over the " + bytes
+            throw new IllegalStateException(payload.type().id() + " came to " + size + " bytes, over the " + bytes
                     + " bytes one payload " + name() + " carries; its content is bounded, so whatever filled it is "
                     + "wrong");
         }
         @SuppressWarnings("unchecked") // 一个包实现的总是它自己那一种的 Oversized
-        T shrunk = ((Oversized<T>) oversized).shrunk(p -> holds(size(p)), size, bytes);
-        int after = size(shrunk);
+        T shrunk = ((Oversized<T>) oversized).shrunk(p -> holds(size(codec, p, buffers)), size, bytes);
+        int after = size(codec, shrunk, buffers);
         if (!holds(after)) {
-            throw new IllegalStateException(payload.id() + " shrunk from " + size + " to " + after
+            throw new IllegalStateException(payload.type().id() + " shrunk from " + size + " to " + after
                     + " bytes, still over the " + bytes + " bytes one payload " + name() + " carries");
         }
         com.dwinovo.numen.api.Constants.LOG.warn("[numen-net] {} came to {} bytes, over the {} bytes one payload {} "
-                + "carries; sent its shrunk form ({} bytes)", payload.id(), size, bytes, name(), after);
+                + "carries; sent its shrunk form ({} bytes)", payload.type().id(), size, bytes, name(), after);
         return shrunk;
     }
 
     /**
-     * 内容随数据长、一个包装不下就分成片送的包:拼回后至多 {@link #MESSAGE_BYTES}。哪些包可分片只由这个接口声明,发送与接收都看它。
+     * 内容随数据长、一个包装不下就分成片送的包:拼回后至多 {@link #MESSAGE_BYTES}。编解码器必须写在 {@code ByteBuf} 上,不碰
+     * 注册表(对端拼回时没有这位玩家的注册表)。哪些包可分片只由这个接口声明,发送与接收都看它。
      */
     public interface Fragmentable {
     }
@@ -207,7 +188,7 @@ public enum Wire {
      *
      * @param <P> 实现它的那个包自己
      */
-    public interface Oversized<P extends NumenPayload> {
+    public interface Oversized<P extends CustomPacketPayload> {
 
         /**
          * @param fits   一个候选装不装得下,和 {@link #fit} 同一个量法;要逐步缩的包拿它试

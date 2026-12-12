@@ -1,8 +1,10 @@
 package com.dwinovo.numen.api.network.payload;
 
 import com.dwinovo.numen.api.Constants;
-import com.dwinovo.numen.api.network.NumenPayload;
-import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.codec.ByteBufCodecs;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
 
 /**
@@ -13,24 +15,22 @@ import net.minecraft.resources.ResourceLocation;
  * inherently client-local. The server command just fires this packet at the
  * caller and their client does the rest.
  */
-public record ClientUiActionPayload(Action action) implements NumenPayload {
+public record ClientUiActionPayload(Action action) implements CustomPacketPayload {
 
     public enum Action { OPEN_SETTINGS, DEBUG_TEXT_ON, DEBUG_TEXT_OFF }
 
-    public static final ResourceLocation ID = new ResourceLocation(Constants.MOD_ID, "client_ui_action");
+    public static final Type<ClientUiActionPayload> TYPE = new Type<>(
+            ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "client_ui_action"));
+
+    public static final StreamCodec<RegistryFriendlyByteBuf, ClientUiActionPayload> STREAM_CODEC =
+            StreamCodec.composite(
+                    ByteBufCodecs.VAR_INT.map(i -> Action.values()[i], a -> a.ordinal()),
+                    ClientUiActionPayload::action,
+                    ClientUiActionPayload::new);
 
     @Override
-    public ResourceLocation id() {
-        return ID;
-    }
-
-    @Override
-    public void write(FriendlyByteBuf buf) {
-        buf.writeEnum(action);
-    }
-
-    public static ClientUiActionPayload read(FriendlyByteBuf buf) {
-        return new ClientUiActionPayload(buf.readEnum(Action.class));
+    public Type<? extends CustomPacketPayload> type() {
+        return TYPE;
     }
 
     /** Client-side handler. Runs on the client main thread (network layer arranges that). */

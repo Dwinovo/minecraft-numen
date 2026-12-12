@@ -12,7 +12,6 @@ import org.slf4j.LoggerFactory;
 
 import java.net.URI;
 import java.time.Duration;
-import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -20,14 +19,13 @@ import java.util.function.Consumer;
 import java.util.function.Supplier;
 
 /**
- * 到一台接进来的 MCP 服务器的一条连接:按条目({@link McpServerSpec})配好传输(Streamable HTTP 或 stdio 子进程),在上面开一个
+ * 到一台接进来的 MCP 服务器的一条连接:按条目({@link McpServerSpec})配好传输(Streamable HTTP),在上面开一个
  * {@link McpClient}。这里补的是"接进来的服务器"这一层的事:
  * <ul>
  *   <li>请求头:条目里写的盖过一切;其次是钥匙串里它用的服务的 key(作为 Bearer);再其次是 OAuth 存下的令牌;</li>
  *   <li>登录:401/403 经 {@link McpOAuth} 补救再重发(传输的 {@link HttpClientTransport.Authorization});调用前令牌快过期先刷新;</li>
  *   <li>对方说工具表变了,重列一次全量交给宿主;</li>
- *   <li>结果的各种内容块变成给模型的一段文字;</li>
- *   <li>Windows 上 npx、uvx 这类 .cmd 垫片起不来,套一层 {@code cmd /c}。</li>
+ *   <li>结果的各种内容块变成给模型的一段文字。</li>
  * </ul>
  * 不声明 elicitation 等客户端能力:服务器发来的这类请求答"没有这个方法"。
  */
@@ -51,16 +49,15 @@ public final class McpLink implements McpCaller, AutoCloseable {
      * 连上并握手(阻塞)。
      *
      * @param serviceKey 钥匙串里这台服务器用的服务的 key;没有是 {@code null}(现取,换了 key 下一个请求就用新的)
-     * @param oauth      登录;stdio 用不上
+     * @param oauth      登录
      */
     public static McpLink open(McpServerSpec spec, Supplier<String> serviceKey, McpOAuth oauth, String clientVersion,
                                Hooks hooks) throws Exception {
         Duration connect = Duration.ofSeconds(spec.connectTimeoutSeconds());
-        ClientTransport transport = spec.isStdio()
-                ? new StdioClientTransport(stdioCommand(spec), spec.env())
-                : new HttpClientTransport(URI.create(spec.url()), connect, authorization(spec, serviceKey, oauth, hooks));
+        ClientTransport transport = new HttpClientTransport(URI.create(spec.url()), connect,
+                authorization(spec, serviceKey, oauth, hooks));
         // 要登录的服务器握手时会被 401 拦下,等人授权的时间也算在握手里
-        Duration initialization = spec.isStdio() ? connect : connect.plusMillis(McpOAuth.AUTH_TIMEOUT_MS);
+        Duration initialization = connect.plusMillis(McpOAuth.AUTH_TIMEOUT_MS);
         McpLink link = new McpLink(spec, oauth);
         link.client = McpClient.connect(transport, new Implementation("numen", "Numen", clientVersion, null, List.of()), null,
                 () -> link.relist(hooks.toolsChanged()), Duration.ofSeconds(spec.callTimeoutSeconds()), initialization);
@@ -127,9 +124,7 @@ public final class McpLink implements McpCaller, AutoCloseable {
     /** 调一次工具(阻塞,最久 {@code call_timeout_seconds})。令牌快过期先刷新。 */
     @Override
     public Reply call(String tool, JsonObject arguments) throws Exception {
-        if (spec.isHttp()) {
-            oauth.refreshIfDue(spec);
-        }
+        oauth.refreshIfDue(spec);
         return render(client.callTool(tool, arguments));
     }
 
@@ -137,20 +132,14 @@ public final class McpLink implements McpCaller, AutoCloseable {
     static Reply render(CallToolResult result) {
         StringBuilder sb = new StringBuilder();
         for (Content block : result.content()) {
-            // Java 17 没有 switch 的类型模式:按密封的五种逐个判断,剩下的只能是音频
-            if (block instanceof Content.Text text) {
-                sb.append(text.text());
-            } else if (block instanceof Content.Resource resource) {
+            switch (block) {
+                case Content.Text text -> sb.append(text.text());
                 // 内嵌的资源常带着文本(一个文件的内容):交给模型的是文本本身,不是一个占位;二进制的退回网址与类型
-                sb.append(resource.text() != null ? resource.text()
+                case Content.Resource resource -> sb.append(resource.text() != null ? resource.text()
                         : "[resource " + resource.uri() + (resource.mimeType() == null ? "" : " " + resource.mimeType()) + "]");
-            } else if (block instanceof Content.ResourceLink link) {
-                sb.append("[resource ").append(link.uri()).append(']');
-            } else if (block instanceof Content.Image image) {
-                sb.append("[image ").append(image.mimeType()).append(']');
-            } else {
-                Content.Audio audio = (Content.Audio) block;
-                sb.append("[audio ").append(audio.mimeType()).append(']');
+                case Content.ResourceLink link -> sb.append("[resource ").append(link.uri()).append(']');
+                case Content.Image image -> sb.append("[image ").append(image.mimeType()).append(']');
+                case Content.Audio audio -> sb.append("[audio ").append(audio.mimeType()).append(']');
             }
             sb.append('\n');
         }
@@ -165,38 +154,5 @@ public final class McpLink implements McpCaller, AutoCloseable {
     @Override
     public void close() {
         client.close();
-    }
-
-    /** 起 stdio 子进程的命令行;Windows 上 npx、uvx 这类 .cmd 垫片要套 {@code cmd /c}。 */
-    static List<String> stdioCommand(McpServerSpec spec) {
-        List<String> cmd = new ArrayList<>();
-        cmd.add(spec.command());
-        cmd.addAll(spec.args());
-        // On Windows npx/uvx/npm/… are .cmd scripts, not .exe — ProcessBuilder can't launch them
-        // directly (CreateProcess needs an executable), so wrap the whole line in `cmd /c`. Skip
-        // when the user already wrapped it, or is launching a real executable / interpreter path.
-        if (isWindows() && needsCmdWrap(spec.command())) {
-            List<String> wrapped = new ArrayList<>(cmd.size() + 2);
-            wrapped.add("cmd");
-            wrapped.add("/c");
-            wrapped.addAll(cmd);
-            return wrapped;
-        }
-        return cmd;
-    }
-
-    private static boolean isWindows() {
-        return System.getProperty("os.name", "").toLowerCase().contains("win");
-    }
-
-    /** True for the common Node/Python launchers that ship as .cmd shims on Windows. */
-    private static boolean needsCmdWrap(String command) {
-        if (command == null) return false;
-        String c = command.toLowerCase();
-        if (c.equals("cmd") || c.endsWith(".exe") || c.contains("\\") || c.contains("/")) return false;
-        return switch (c) {
-            case "npx", "npm", "node", "uvx", "uv", "pnpm", "yarn", "bunx", "bun", "deno", "python", "python3" -> true;
-            default -> false;
-        };
     }
 }

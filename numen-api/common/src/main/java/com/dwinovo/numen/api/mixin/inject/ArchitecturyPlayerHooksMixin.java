@@ -11,12 +11,15 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 /**
  * 基于 Architectury 的模组问"这是不是假玩家"时,同伴答"不是"。
  *
- * <p>Architectury(9.x)的 {@code PlayerHooks.isFake} 在 Fabric 上先问 {@code FakePlayers.EVENT}、没结论就把凡是 {@code ServerPlayer} 子类
- * 的玩家都判成假的;同伴是 {@code ServerPlayer} 的子类,于是被 FTB 全家这类模组当成机械手、海龟那种自动化机器整个排除:她击杀、持物、
- * 到场都不计进度。她是一个在世界里活动的玩家,由那些模组自己的规则(队伍、领地)决定她做的算不算,所以在这里答"不是"。Forge 上它只判
- * {@code instanceof FakePlayer},同伴不是,不需要这条 mixin,所以 Forge 不挂它。
+ * <p>Architectury 的 {@code PlayerHooks.isFake} 在 NeoForge 上把凡是 {@code ServerPlayer} 子类的玩家都判成假的
+ * (不看 NeoForge 自己的 {@code isFakePlayer()},也没有事件或配置能改),Fabric 上先问 {@code FakePlayers.EVENT}、
+ * 没结论再用同一条判断。同伴是 {@code ServerPlayer} 的子类,于是被 FTB 全家这类模组当成机械手、海龟那种
+ * 自动化机器整个排除:她击杀、持物、到场都不计进度。她是一个在世界里活动的玩家,由那些模组自己的规则
+ * (队伍、领地)决定她做的算不算,所以在这里答"不是"。
  *
- * <p>注入公共类 {@code PlayerHooks}。它单独一份 mixin 配置,只在 Architectury 在场时挂(Fabric 是那份配置的插件
+ * <p>注入公共类 {@code PlayerHooks}:两个加载器、各个版本都是这个名字,平台实现类
+ * ({@code …forge.PlayerHooksImpl})的包名是历史遗留,不作依据。它单独一份 mixin 配置,只在 Architectury 在场时挂上
+ * (NeoForge 是 {@code neoforge.mods.toml} 里的 {@code requiredMods},Fabric 是那份配置的插件
  * {@code ArchitecturyMixins}),不在场就不去找它的类;{@link Pseudo} 让编译期不依赖 Architectury。在场而
  * {@code isFake} 没了或签名变了,{@code defaultRequire: 1} 与处理器签名校验让启动当场报错,不会悄悄失效。
  *

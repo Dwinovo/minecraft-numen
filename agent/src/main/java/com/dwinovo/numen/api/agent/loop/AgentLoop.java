@@ -4,6 +4,7 @@ import com.dwinovo.numen.api.agent.http.CancelToken;
 import com.dwinovo.numen.api.agent.inbox.EventQueue;
 import com.dwinovo.numen.api.agent.inbox.EventTypes;
 import com.dwinovo.numen.api.agent.llm.ConvoState;
+import com.dwinovo.numen.api.agent.llm.PassMarkup;
 import com.dwinovo.numen.api.agent.llm.ToolOutcome;
 import com.dwinovo.numen.api.agent.provider.AssistantTurn;
 import com.dwinovo.numen.api.agent.provider.LlmToolCall;
@@ -109,8 +110,18 @@ public final class AgentLoop {
     // ---- 输入 ----
 
     /**
-     * 收一批输入。整批先入队、再推进一次:离线补发的条目一次到达,逐条推进的话第一条急件就开了 run,
-     * 只带走已经到的那几条。
+     * 给她一批输入:交给宿主存进服务端的队列({@link HostPort#send}),存下之后它们和服务端自己发来的事一样从 {@link #arrived} 回来。
+     * 没有时间戳的盖上此刻。
+     */
+    public void produce(List<EventQueue.Entry> entries) {
+        long now = host.now();
+        host.send(entries.stream().map(e -> e.ts() > 0 ? e : new EventQueue.Entry(e.type(), e.text(), now, e.urgent(),
+                e.result(), e.seq(), e.speaker())).toList());
+    }
+
+    /**
+     * 服务端队列里的一批输入到了(世界上的事、别人的话,或她自己交给 {@link #produce} 的)。整批先入队、再推进一次:离线补发的条目一次到达,
+     * 逐条推进的话第一条急件就开了 run,只带走已经到的那几条。
      *
      * <p>一批工具调用还没结算时,入了队的每一条都转给工具口({@link ToolPort#arrived}),带着队列的急件规则算出的急不急:
      * 一段程序在服务端跑着,急件让它停在调用之间。她派的活的收尾在服务端就交给了等它的程序(写进回执),不会作为一条输入到这里。
@@ -118,7 +129,7 @@ public final class AgentLoop {
      * <p>来自主人的插话解开 {@link Hold.Release#OWNER_SPOKE} 那几种停牌,急件解开 FAILED。死着、外接驾驶时也照收:
      * 条目盖着真实时间戳,之后模型看得出哪些是那期间发生的。
      */
-    public void push(List<EventQueue.Entry> entries) {
+    public void arrived(List<EventQueue.Entry> entries) {
         long now = host.now();
         boolean ownerSpoke = false;
         boolean urgent = false;
@@ -127,7 +138,8 @@ public final class AgentLoop {
             if (e.text() == null || e.text().isBlank()) {
                 continue;
             }
-            boolean asUrgent = inbox.push(e.type(), e.text(), e.ts() > 0 ? e.ts() : now, e.urgent());
+            boolean asUrgent = inbox.accept(e.ts() > 0 ? e : new EventQueue.Entry(e.type(), e.text(), now, e.urgent(),
+                    e.result(), e.seq(), e.speaker()));
             AiLog.LOG.info("[numen-entity#{}] queued {}{} ({} chars)", name, e.type(), asUrgent ? " URGENT" : "",
                     e.text().length());
             queued.add(new Queued(e, asUrgent));
@@ -277,12 +289,12 @@ public final class AgentLoop {
         int level = host.initiativeLevel();
         EventQueue.Ripeness ripeness = inbox.ripeness(host.now(), level);
         if (hold == null && ripeness.ripe()) {
-            AiLog.LOG.info("[numen-queue#{}] 主动开轮:{}(攒了 {} 条/阈值 {},最老 {}s/上限 {}s,档位 {})",
+            AiLog.LOG.info("[numen-queue#{}] opening a turn on her own: {} ({} queued / threshold {}, oldest {}s / limit {}s, initiative {})",
                     name,
                     switch (ripeness.why()) {
-                        case URGENT -> "有急件";
-                        case ENOUGH -> "攒够了";
-                        case LONG_ENOUGH -> "攒久了";
+                        case URGENT -> "something urgent";
+                        case ENOUGH -> "enough queued";
+                        case LONG_ENOUGH -> "queued long enough";
                     },
                     ripeness.waiting(), EventQueue.thresholdOf(level),
                     ripeness.oldestAge() / 1000L, EventQueue.maxWaitMsOf(level) / 1000L, level);
@@ -304,8 +316,13 @@ public final class AgentLoop {
         }
         run = new Run(++lastRunId, false, retried, ownerSpoke);
         emit(new LoopEvent.RunStarted(run.id));
-        // 重试接着回应失败那次的输入;闲时开的 run 是队里要她回应的条目引起的
-        turn(retried);
+        // 重试接着回应失败那次的输入;闲时开的 run 是队里要她回应的条目引起的。开头先取这一轮要用的外部事实,取到才往下走
+        long id = run.id;
+        model.prepare(id, run.cancel, () -> {
+            if (current(id)) {
+                turn(retried);
+            }
+        });
     }
 
     /**
@@ -337,39 +354,73 @@ public final class AgentLoop {
             compact(true, "", () -> callModel(answerDue));
             return;
         }
-        inject(inbox.takeForCall(answerDue, host.now(), host.dayTime()));
+        inject(inbox.takeForCall(answerDue));
         run.phase = Phase.MODEL;
-        ModelRequest request = model.turnRequest();
+        ModelRequest request = model.turnRequest(run.id, ++run.turnNo);
         transcript.incrementTurn();
         long id = run.id;
         AiLog.LOG.info("[numen-entity#{}] turn {}: convo={} msgs, tools={}",
                 name, transcript.turnCount(), request.messages().size(), request.tools().size());
         emit(new LoopEvent.TurnStarted(id, run.ownerSpoke));
+        // 回复还可能是"不开口"那个词时先扣着,免得面板和头顶闪一下它
+        PassMarkup.Gate gate = new PassMarkup.Gate();
         model.call(request, run.cancel,
                 delta -> {
                     if (current(id)) {
-                        emit(new LoopEvent.ModelDelta(id, delta.content(), delta.reasoning()));
+                        String content = gate.feed(delta.content());
+                        if (!content.isEmpty() || !delta.reasoning().isEmpty()) {
+                            emit(new LoopEvent.ModelDelta(id, content, delta.reasoning()));
+                        }
                     }
                 },
                 outcome -> onModel(id, request, outcome));
     }
 
     /**
-     * 取出来的条目拼成一条 user 消息:现场块在前,世界的事按时间排进 {@code <events>},主人的话垫底
-     * (排版规则在 {@link EventQueue#render})。
+     * 取出来的条目拼成 user 消息:现场块在前,世界的事按时间排进 {@code <events>},主人的话垫底(排版规则在 {@link EventQueue#render});
+     * 一条消息只放一个人的话:几个人的话各自一条,按各人第一次出现的先后相接,不是谁说的话(世界的事)并进第一条。
+     * 元信息的条目({@link EventTypes.Type#meta})各自一条元信息的 user 消息,排在它们后面。
      */
     private void inject(List<EventQueue.Entry> batch) {
-        List<String> rendered = EventQueue.render(batch);
-        if (rendered.isEmpty()) {
+        // 取走的条目随这几行一起交回队列所在的地方:行写进了记录,条目才算消化;一行也没写(渲染出来是空的)条目照样离开队列
+        transcript.consuming(EventQueue.seqsOf(batch), () -> write(batch));
+    }
+
+    private void write(List<EventQueue.Entry> batch) {
+        List<EventQueue.Entry> told = batch.stream().filter(e -> !EventTypes.get(e.type()).meta()).toList();
+        List<EventQueue.Entry> meta = batch.stream().filter(e -> EventTypes.get(e.type()).meta())
+                .sorted(java.util.Comparator.comparingLong(EventQueue.Entry::ts)).toList();
+        List<String> speakers = told.stream().map(EventQueue.Entry::speakerId).filter(java.util.Objects::nonNull).distinct().toList();
+        List<List<EventQueue.Entry>> messages = new ArrayList<>();
+        if (speakers.size() <= 1) {
+            messages.add(told);
+        } else {
+            for (String speaker : speakers) {
+                messages.add(told.stream().filter(e -> e.speakerId() == null ? speaker.equals(speakers.get(0))
+                        : speaker.equals(e.speakerId())).toList());
+            }
+        }
+        List<String> notes = meta.stream().map(e -> EventTypes.get(e.type()).toModel().apply(e.text()))
+                .filter(text -> text != null && !text.isBlank()).toList();
+        List<List<String>> rendered = messages.stream().map(EventQueue::render).filter(r -> !r.isEmpty()).toList();
+        if (rendered.isEmpty() && notes.isEmpty()) {
             return;
         }
-        List<String> parts = new ArrayList<>();
         String preamble = host.injectionPreamble();
-        if (!preamble.isEmpty()) {
-            parts.add(preamble);
+        if (rendered.isEmpty()) {
+            if (!preamble.isEmpty()) {
+                transcript.addMeta(preamble);
+            }
         }
-        parts.addAll(rendered);
-        transcript.addUser(String.join("\n", parts));
+        for (int i = 0; i < rendered.size(); i++) {
+            List<String> parts = new ArrayList<>();
+            if (i == 0 && !preamble.isEmpty()) {
+                parts.add(preamble);
+            }
+            parts.addAll(rendered.get(i));
+            transcript.addUser(String.join("\n", parts), speakers.isEmpty() ? null : speakers.get(Math.min(i, speakers.size() - 1)));
+        }
+        notes.forEach(transcript::addMeta);
         transcript.resetTurnCount();   // 新输入开始一条新链:只是日志编号
         if (batch.stream().anyMatch(e -> EventTypes.get(e.type()).ownerWords())) {
             run.ownerSpoke = true;
@@ -380,37 +431,40 @@ public final class AgentLoop {
         if (!current(id)) {
             return;
         }
-        if (outcome instanceof ModelOutcome.Failed failed) {
-            boolean overflow = Cause.CONTEXT_OVERFLOW.equals(failed.cause().code());
-            if (overflow && !run.overflowRecovered) {
-                // 服务商说上下文超长:整理一次再原样重试一次(照 pi 的 overflow recovery)
-                run.overflowRecovered = true;
-                AiLog.LOG.info("[numen-entity#{}] context overflow reported by the provider: compacting and retrying once", name);
-                compact(true, "", () -> callModel(true));
-            } else {
-                // 整理过重试了仍然超长就停下告诉主人,不再循环——也不让失败重试再开一轮去重蹈覆辙
-                end(new RunEnd.Failed(failed.cause(), !overflow));
+        switch (outcome) {
+            case ModelOutcome.Failed failed -> {
+                boolean overflow = Cause.CONTEXT_OVERFLOW.equals(failed.cause().code());
+                if (overflow && !run.overflowRecovered) {
+                    // 服务商说上下文超长:整理一次再原样重试一次(照 pi 的 overflow recovery)
+                    run.overflowRecovered = true;
+                    AiLog.LOG.info("[numen-entity#{}] context overflow reported by the provider: compacting and retrying once", name);
+                    compact(true, "", () -> callModel(true));
+                } else {
+                    // 整理过重试了仍然超长就停下告诉主人,不再循环——也不让失败重试再开一轮去重蹈覆辙
+                    end(new RunEnd.Failed(failed.cause(), !overflow));
+                }
             }
-        } else {
-            ModelOutcome.Answered answered = (ModelOutcome.Answered) outcome;
-            emit(new LoopEvent.ModelUsed(answered.usage(), LoopEvent.Purpose.TURN));
-            AssistantTurn reply = answered.turn();
-            if (!reply.hasToolCalls() && reply.content().isEmpty()) {
-                AiLog.LOG.warn("[numen-entity#{}] LLM returned an empty turn (no content, no tool calls)", name);
-                end(new RunEnd.Failed(Cause.of(Cause.EMPTY_REPLY), false));
-                return;
-            }
-            run.retried = false;
-            run.overflowRecovered = false;
-            run.ownerSpoke = false;
-            transcript.addAssistant(reply);
-            emit(new LoopEvent.AssistantMessage(id, reply));
-            if (reply.hasToolCalls()) {
-                run.phase = Phase.TOOLS;
-                tools.run(reply.toolCalls(), toolSink(id));
-            } else {
-                transcript.resetTurnCount();
-                turn(false);   // 本来要停了:队里还有要她回应的就接着走,没有才收尾
+            case ModelOutcome.Answered answered -> {
+                emit(new LoopEvent.ModelUsed(answered.usage(), LoopEvent.Purpose.TURN));
+                AssistantTurn reply = answered.turn();
+                run.retried = false;
+                run.overflowRecovered = false;
+                run.ownerSpoke = false;
+                if (!reply.hasToolCalls() && (reply.content().isEmpty() || PassMarkup.is(reply.content()))) {
+                    // 没有调用,话也没有(空的,或只有"不开口"那个词):她这一轮没有要说的,照常收尾,不算出错。这样的回复不进历史——
+                    // 服务商不收没有内容的 assistant 消息,那个词也不是说给谁听的
+                    AiLog.LOG.info("[numen-entity#{}] the turn ended with nothing said", name);
+                } else {
+                    transcript.addAssistant(reply);
+                    emit(new LoopEvent.AssistantMessage(id, reply));
+                }
+                if (reply.hasToolCalls()) {
+                    run.phase = Phase.TOOLS;
+                    tools.run(reply.toolCalls(), toolSink(id));
+                } else {
+                    transcript.resetTurnCount();
+                    turn(false);   // 本来要停了:队里还有要她回应的就接着走,没有才收尾
+                }
             }
         }
     }
@@ -462,7 +516,7 @@ public final class AgentLoop {
         run = null;
         if (end instanceof RunEnd.Failed failed) {
             // 失败的回应不进历史;记一条切断点,之后的请求里模型知道上一轮没连上
-            writeHalt("这一轮没连上(" + failed.cause().forModel() + ")", failed.cause());
+            writeHalt("this turn did not reach the model (" + failed.cause().forModel() + ")", failed.cause());
         }
         emit(new LoopEvent.RunEnded(finished.id, end));
         if (end instanceof RunEnd.Failed failed) {
@@ -510,13 +564,18 @@ public final class AgentLoop {
         if (clears) {
             // 排在清空前面、没叫醒她的旁听是她在清空之前听见的,属于被清掉的那段上下文,一并清掉;要她回应的条目
             // 留着,清完进新的上下文。整理不丢:它只把历史换成摘要,排着的条目还没进历史,照旧跟下一次调用走。
-            int heard = inbox.discardQuietAhead();
-            AiLog.LOG.info("[numen-entity#{}] 清空上下文:排到了(之前听见、还没交给她的 {} 条一并清掉)", name, heard);
-            memory.clear();
+            List<EventQueue.Entry> heard = inbox.discardQuietAhead();
+            AiLog.LOG.info("[numen-entity#{}] clearing the context: its turn came ({} heard but not yet delivered are cleared with it)", name, heard.size());
+            // 清空命令与被清掉的旁听随换新会话那一下一起离开队列
+            transcript.consuming(EventQueue.seqsOf(java.util.stream.Stream.concat(controls.stream(), heard.stream()).toList()),
+                    memory::clear);
             emit(new LoopEvent.TranscriptBoundary(LoopEvent.Boundary.CLEAR));
             return true;   // 排在清空后面的话,推进的下一步里进全新的上下文
         }
-        AiLog.LOG.info("[numen-entity#{}] 整理记忆:排到了,开始", name);
+        // 整理的命令在这里就离开队列,边界与摘要两行要等一次模型调用之后才写:两者不在同一次落库里。
+        // 整理没成(调用失败、被切断)命令也不留着:自动整理在上下文满了时还会再来,按了没成的话主人再按一次。
+        transcript.consumed(EventQueue.seqsOf(controls));
+        AiLog.LOG.info("[numen-entity#{}] compacting memory: its turn came, starting", name);
         run = new Run(++lastRunId, true, false, false);
         // 连着按的几次整理算一次,各次附的关注点都留着
         String focus = controls.stream().filter(e -> EventTypes.COMPACT.equals(e.type()))
@@ -552,7 +611,7 @@ public final class AgentLoop {
             if (compaction.apply(answers)) {
                 emit(new LoopEvent.TranscriptBoundary(LoopEvent.Boundary.COMPACT));
             } else {
-                compaction.failed("摘要是空的");
+                compaction.failed("the summary is empty");
             }
             then.run();
             return;
@@ -567,14 +626,16 @@ public final class AgentLoop {
                     if (!current(id)) {
                         return;
                     }
-                    if (outcome instanceof ModelOutcome.Failed failed) {
-                        compaction.failed(failed.cause().forModel());
-                        then.run();
-                    } else {
-                        ModelOutcome.Answered answered = (ModelOutcome.Answered) outcome;
-                        emit(new LoopEvent.ModelUsed(answered.usage(), LoopEvent.Purpose.COMPACT));
-                        answers.add(answered);
-                        summarize(compaction, requests, next + 1, answers, id, then);
+                    switch (outcome) {
+                        case ModelOutcome.Failed failed -> {
+                            compaction.failed(failed.cause().forModel());
+                            then.run();
+                        }
+                        case ModelOutcome.Answered answered -> {
+                            emit(new LoopEvent.ModelUsed(answered.usage(), LoopEvent.Purpose.COMPACT));
+                            answers.add(answered);
+                            summarize(compaction, requests, next + 1, answers, id, then);
+                        }
                     }
                 });
     }
@@ -639,7 +700,8 @@ public final class AgentLoop {
                 emit(new LoopEvent.RunEnded(cut.id, new RunEnd.Halted(reason)));
             }
         }
-        int cleared = reason.clearsInterrupted() ? inbox.clearInterrupted() : 0;
+        List<EventQueue.Entry> cleared = reason.clearsInterrupted() ? inbox.clearInterrupted() : List.of();
+        transcript.consumed(EventQueue.seqsOf(cleared));
         if (reason.enters() == Hold.DEAD) {
             dead = true;
         } else if (reason.enters() != null) {
@@ -648,7 +710,7 @@ public final class AgentLoop {
         }
         AiLog.LOG.info("[numen-entity#{}] halt {}{} (phase={}, abandoned calls={}, cleared queued={}, left={})",
                 name, reason, detail == null ? "" : " (" + detail + ")",
-                cut == null ? "idle" : cut.phase, abandoned.size(), cleared, inbox.size());
+                cut == null ? "idle" : cut.phase, abandoned.size(), cleared.size(), inbox.size());
         emit(new LoopEvent.Halted(reason));
         announceHold();
         if (cutAside != null) {
@@ -725,7 +787,7 @@ public final class AgentLoop {
             dead = false;
         }
         if (stopped != null && stopped.releasedBy(release)) {
-            AiLog.LOG.info("[numen-entity#{}] {} 解开停牌 {}", name, release, stopped);
+            AiLog.LOG.info("[numen-entity#{}] {} lifts the hold {}", name, release, stopped);
             stopped = null;
             stoppedReason = null;
         }
@@ -772,7 +834,7 @@ public final class AgentLoop {
                 failing = false;
             } catch (RuntimeException e) {
                 if (!failing) {
-                    AiLog.LOG.error("[numen-entity#{}] 事件订阅者处理 {} 时出错,其余订阅者照常收(它连续出错不再重复记)", name,
+                    AiLog.LOG.error("[numen-entity#{}] an event subscriber failed on {}; the others still get it (its repeated failures are not logged again)", name,
                             event.getClass().getSimpleName(), e);
                 }
                 failing = true;

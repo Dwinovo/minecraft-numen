@@ -5,7 +5,7 @@ import com.dwinovo.numen.api.data.ModLanguageData.Keys;
 import com.dwinovo.numen.api.Constants;
 import com.dwinovo.numen.api.agent.loop.LoopStatus;
 import com.dwinovo.numen.api.agent.loop.Phase;
-import com.dwinovo.numen.api.brain.Feed;
+import com.dwinovo.numen.api.mind.Feed;
 import com.dwinovo.numen.api.client.chat.ChatDisplayModes;
 import com.dwinovo.numen.api.client.chat.ChatLines;
 import com.dwinovo.numen.api.client.hud.NumenHudToasts;
@@ -23,7 +23,7 @@ import java.util.function.Supplier;
  * 一只同伴的<b>表现层</b>:聊天框打字机、头顶气泡、聊天栏的话与提示、错误 toast、说话状态上报、
  * 流式语音(TTS)的接线与在飞文本缓冲。
  *
- * <p>吃服务端大脑推来的 {@link Feed}({@link #on}):大脑只管什么时候调模型、派工具、停下来,不碰界面;这里只管
+ * <p>吃她的大脑(在主人的客户端上)交来的 {@link Feed}({@link #on}):大脑只管什么时候调模型、派工具、停下来,不碰界面;这里只管
  * "她看/听起来在干什么",不碰会话与队列。删掉这一层,对话照常进行,只是又聋又哑。
  */
 final class TurnPresenter {
@@ -72,27 +72,22 @@ final class TurnPresenter {
         this.speakingSink = speakingSink;
     }
 
-    /** 服务端大脑推来的事件在这里变成主人看得见、听得见的东西。 */
+    /** 大脑交来的事件在这里变成主人看得见、听得见的东西。 */
     void on(Feed event) {
-        if (event instanceof Feed.TurnStart turn) {
-            beginTurn(turn.ownerSpoke());
-        } else if (event instanceof Feed.Delta delta) {
-            delta(delta.content(), delta.reasoning());
-        } else if (event instanceof Feed.Replied replied) {
-            showReply(replied.content(), replied.hasToolCalls());
-        } else if (event instanceof Feed.TurnCut cut) {
-            endTurn();
-        } else if (event instanceof Feed.Failed failed) {
-            showFailure(CauseWords.text(failed.cause()));
-        } else if (event instanceof Feed.Blocked blocked) {
-            showBlocked(CauseWords.text(blocked.cause()));
-        } else if (event instanceof Feed.Halted halted) {
-            interruptVoice();
-            SpeechBubbles.clear(entityUuid);
-        } else if (event instanceof Feed.Wiped wiped) {
-            endTurn();
-        } else if (event instanceof Feed.Line line) { } else if (event instanceof Feed.Pending pending) { } else {
-            Feed.Status status = (Feed.Status) event; }
+        switch (event) {
+            case Feed.TurnStart turn -> beginTurn(turn.ownerSpoke());
+            case Feed.Delta delta -> delta(delta.content(), delta.reasoning());
+            case Feed.Replied replied -> showReply(replied.content(), replied.hasToolCalls());
+            case Feed.TurnCut cut -> endTurn();
+            case Feed.Failed failed -> showFailure(CauseWords.text(failed.cause()));
+            case Feed.Blocked blocked -> showBlocked(CauseWords.text(blocked.cause()));
+            case Feed.Halted halted -> {
+                interruptVoice();
+                SpeechBubbles.clear(entityUuid);
+            }
+            case Feed.Pending pending -> { }
+            case Feed.Status status -> { }
+        }
     }
 
     /** Live partial of the in-flight assistant reply ("" when idle) — GUI typewriter source. */
@@ -184,17 +179,24 @@ final class TurnPresenter {
     }
 
     /**
-     * 她说出口了——<b>唯一的一处</b>。头顶气泡是主显示,聊天框回显一份当日志;同一个会话里的其他同伴旁听是服务端做的。
+     * 她说出口了——<b>唯一的一处</b>。头顶气泡是主显示,聊天框回显一份当日志。
      */
     private void spoke(String said) {
         String shown = compact(said);
         SpeechBubbles.say(entityUuid, shown);
         ChatLines.companion(speakerName(), shown);
-        com.dwinovo.numen.api.client.notify.MessageNotices.spoke(entityUuid, shown);
     }
 
     /**
-     * 头顶气泡、聊天框、通知这些寸土寸金的地方:段落间的空行折成单换行(空行只是模型的排版习惯)。
+     * 她向主人提了问题:主人不一定盯着这个会话,所以在聊天框留一行,文字是她的问句。不另造提醒。
+     */
+    void asked(com.dwinovo.numen.api.agent.tool.Asking asking) {
+        String question = asking.questions().stream().map(q -> q.question()).collect(java.util.stream.Collectors.joining(" "));
+        ChatLines.companion(speakerName(), question);
+    }
+
+    /**
+     * 头顶气泡、聊天框这些寸土寸金的地方:段落间的空行折成单换行(空行只是模型的排版习惯)。
      * 对话面板不折——它要靠空行认出 Markdown 的块。
      */
     private static String compact(String text) {

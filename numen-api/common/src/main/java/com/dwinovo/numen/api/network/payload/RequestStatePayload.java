@@ -3,9 +3,10 @@ package com.dwinovo.numen.api.network.payload;
 import com.dwinovo.numen.api.Constants;
 import com.dwinovo.numen.api.entity.NumenPlayer;
 import com.dwinovo.numen.api.network.NumenNetwork;
+import io.netty.buffer.ByteBuf;
 import net.minecraft.core.UUIDUtil;
-import com.dwinovo.numen.api.network.NumenPayload;
-import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Inventory;
@@ -23,25 +24,21 @@ import java.util.UUID;
  * <p>Only the owner of a LOADED companion gets the contents; otherwise the reply
  * is {@code loaded=false} (asleep / not yours — no inventory oracle).
  */
-public record RequestStatePayload(UUID uuid) implements NumenPayload {
+public record RequestStatePayload(UUID uuid) implements CustomPacketPayload {
 
     /** The 36 main backpack slots (hotbar + storage); equipment is already client-synced. */
     public static final int MAIN_SLOTS = 36;
 
-    public static final ResourceLocation ID = new ResourceLocation(Constants.MOD_ID, "request_state");
+    public static final Type<RequestStatePayload> TYPE = new Type<>(
+            ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "request_state"));
+
+    public static final StreamCodec<ByteBuf, RequestStatePayload> STREAM_CODEC =
+            StreamCodec.composite(UUIDUtil.STREAM_CODEC, RequestStatePayload::uuid,
+                    RequestStatePayload::new);
 
     @Override
-    public ResourceLocation id() {
-        return ID;
-    }
-
-    @Override
-    public void write(FriendlyByteBuf buf) {
-        buf.writeUUID(uuid);
-    }
-
-    public static RequestStatePayload read(FriendlyByteBuf buf) {
-        return new RequestStatePayload(buf.readUUID());
+    public Type<? extends CustomPacketPayload> type() {
+        return TYPE;
     }
 
     /** Server main thread. */

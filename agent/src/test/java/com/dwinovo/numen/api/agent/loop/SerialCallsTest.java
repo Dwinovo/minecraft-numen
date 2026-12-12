@@ -42,7 +42,7 @@ class SerialCallsTest {
 
         @Override
         public boolean isProgram(LlmToolCall call) {
-            return "lua".equals(call.name());
+            return "Lua".equals(call.name());
         }
 
         @Override
@@ -80,11 +80,11 @@ class SerialCallsTest {
     };
 
     private static LlmToolCall tool(String id) {
-        return new LlmToolCall(id, "skill", "{}");
+        return new LlmToolCall(id, "Skill", "{}");
     }
 
     private static LlmToolCall program(String id) {
-        return new LlmToolCall(id, "lua", "{\"code\":\"x\"}");
+        return new LlmToolCall(id, "Lua", "{\"code\":\"x\"}");
     }
 
     private void answer(String id, String result) {
@@ -92,7 +92,7 @@ class SerialCallsTest {
     }
 
     private static EventQueue.Entry ownerWords(String words) {
-        return new EventQueue.Entry(EventTypes.QUERY, EventQueue.query(words, 0L), 0, false);
+        return new EventQueue.Entry(EventTypes.QUERY, EventQueue.query(words, 0L, "player@000001 (Owner)"), 0, false);
     }
 
     @Test
@@ -132,10 +132,10 @@ class SerialCallsTest {
         assertTrue(results.isEmpty(), "程序是服务端在停,这里等它交回结局");
 
         pending.remove("p").accept(new SerialCalls.Settled("{\"success\":false}", null, List.of(
-                new ScriptCall.Called("numen.move.go", "numen.move.go()", null, null)),
+                new ScriptCall.Called("minecraft.move.go", "minecraft.move.go()", null, null)),
                 "an urgent owner_hurt event arrived; t3 keeps running"));
 
-        assertEquals(List.of("p numen.move.go"), reported, "每次调用的结局随回执送到");
+        assertEquals(List.of("p minecraft.move.go"), reported, "每次调用的结局随回执送到");
         for (String skipped : List.of("after", "later")) {
             assertTrue(ToolOutcome.failed(results.get(skipped)), results.get(skipped));
             assertTrue(results.get(skipped).contains("Not run") && results.get(skipped)

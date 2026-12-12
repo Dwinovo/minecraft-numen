@@ -35,7 +35,7 @@ import java.util.stream.Collectors;
  * 输入与产出(物品、流体与数量),催化剂查询读"哪台机器做",类别标题由客户端语言解析,说明页是 JEI 的信息类别。概率、耗时、热量、能量是各模组
  * 画在界面上的,没有结构化的口子,不读。
  *
- * <p>线程:客户端调用通道把请求投回客户端主线程执行(Forge 的 {@code enqueueWork},Fabric 的接收器 {@code client.execute}),
+ * <p>线程:客户端调用通道把请求投回客户端主线程执行(NeoForge 的 {@code playToClient} 默认主线程,Fabric 的接收器 {@code client.execute}),
  * JEI 的查询在这里同一线程上做。答复要装进客户端答复的大小上限,所以配方封顶、每条配方的输入列表封顶。
  */
 final class JeiLookups {
@@ -147,7 +147,7 @@ final class JeiLookups {
         ResourceLocation id = category.getRegistryName(recipe);
         return new Recipe(Optional.ofNullable(id).map(ResourceLocation::toString), category.getRecipeType().getUid().toString(),
                 Optional.of(categoryName), main == null ? "nothing listed" : main.name(), main == null ? 0 : (int) Math.min(main.amount(), Integer.MAX_VALUE),
-                listed(also), listed(taken), catalysts, Optional.empty(), Optional.empty(), Optional.empty(), List.of());
+                listed(also), listed(taken), catalysts, Optional.empty(), Optional.empty(), Optional.empty());
     }
 
     /** 最多列 {@link #MAX_LISTED} 项,其余记一个数。 */

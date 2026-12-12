@@ -130,10 +130,10 @@ public final class MaidPuppet extends Mob implements IMaid {
     // 当场 NPE,setupAnim 每帧抛出、渲染中断,同伴整个消失——它的 default 本来
     // 就是 TaskManager.getIdleTask()。
 
-    /** 1.20.1 上 {@code getDimensions} 本身就可覆写(高版本它变成 final,要换 getDefaultDimensions)。 */
+    /** {@code getDimensions} 是 final(它 = getDefaultDimensions × getScale),换这一个就够。 */
     @Override
-    public EntityDimensions getDimensions(Pose pose) {
-        return body == null ? super.getDimensions(pose) : body.getDimensions(pose);
+    protected EntityDimensions getDefaultDimensions(Pose pose) {
+        return body == null ? super.getDefaultDimensions(pose) : body.getDimensions(pose);
     }
 
     // ── LivingEntity 的四个抽象方法：装备直接透传本尊 ────────────────
