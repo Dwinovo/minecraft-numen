@@ -23,10 +23,6 @@ import java.util.function.Predicate;
  * 安全线,超过就分片。这个数在哪个加载器、哪个版本、直连还是经代理都送得出去,所以判据不随环境变。再加上包头仍远在一帧
  * ({@link #FRAME_BYTES},三字节长度前缀能写的最大帧)以内。
  *
- * <p>这一代没有载荷类型的原生登记,加载器的通道把包连同它的 id 一起放进原版的一条自定义载荷里(Forge 的信封:
- * 判别字节、id、长度前缀),所以两个数都从原版的上限里扣掉 {@link #FRAMING} 字节:包自己的字节数量出来不超过它,
- * 连上通道的包头也不会超过原版的上限。
- *
  * <h2>超过单包上限:分成片,在对端拼回</h2>
  * 她的一整段程序(带上这个连接还没送过的模块原文)、反向请求的答复、反向请求本身,长度随数据长,一个包装不下。它们实现
  * {@link Fragmentable},{@link Fragments} 把编码后的字节切成带编号的片({@code FragmentPayload}:消息 id、第几片、共几片)连续发出,
@@ -55,13 +51,10 @@ public enum Wire {
     /** 客户端 → 服务端。 */
     TO_SERVER(Wire.TO_SERVER_PACKET, "the server");
 
-    /** 通道给包加的包头至多多少字节:Forge 信封的判别字节、id(至多 56 个字符)与长度前缀。 */
-    public static final int FRAMING = 64;
-
-    /** 下行一个包的字节上限:原版的 {@code MAX_PAYLOAD_SIZE} 扣去通道的包头。 */
-    public static final int TO_CLIENT_PACKET = 1_048_576 - FRAMING;
-    /** 上行一个包的字节上限:各加载器与 CC: Tweaked 共同的安全线,扣去通道的包头。 */
-    public static final int TO_SERVER_PACKET = 32_767 - FRAMING;
+    /** 下行一个包的字节上限:原版的 {@code MAX_PAYLOAD_SIZE}。 */
+    public static final int TO_CLIENT_PACKET = 1_048_576;
+    /** 上行一个包的字节上限:各加载器与 CC: Tweaked 共同的安全线。 */
+    public static final int TO_SERVER_PACKET = 32_767;
 
     /**
      * 一条消息(分片的包拼回之后)最多多少字节,两个方向相同:8 MiB。比正当消息的最大值大——模块缓存一位主人至多

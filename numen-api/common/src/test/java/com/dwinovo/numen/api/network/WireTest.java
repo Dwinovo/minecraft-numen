@@ -5,7 +5,6 @@ import io.netty.buffer.Unpooled;
 import io.netty.handler.codec.DecoderException;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket;
-import net.minecraft.network.protocol.common.ServerboundCustomPayloadPacket;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Tag;
@@ -46,21 +45,18 @@ class WireTest {
         com.mojang.brigadier.exceptions.CommandSyntaxException.BUILT_IN_EXCEPTIONS = brigadierWords;
     }
 
-    /** 下行一个包的数加上通道的包头,就是原版给自定义载荷定的那个;改了版本这里先红。 */
+    /** 下行一个包的数就是原版给自定义载荷定的那个;改了版本这里先红。 */
     @Test
-    void theDownlinkBudgetPlusTheChannelsHeaderIsVanillasCustomPayloadLimit() throws ReflectiveOperationException {
+    void theDownlinkBudgetIsVanillasCustomPayloadLimit() throws ReflectiveOperationException {
         Field field = ClientboundCustomPayloadPacket.class.getDeclaredField("MAX_PAYLOAD_SIZE");
         field.setAccessible(true);
-        assertEquals(field.getInt(null), Wire.TO_CLIENT.bytes() + Wire.FRAMING);
+        assertEquals(field.getInt(null), Wire.TO_CLIENT.bytes());
     }
 
-    /** 上行的数加上通道的包头是各加载器与 CC: Tweaked 共同的安全线 32767,1.20.1 的原版对所有上行自定义载荷就卡它。 */
+    /** 上行的数是各加载器与 CC: Tweaked 共同的安全线 32767,1.20.1 的原版对所有上行自定义载荷就卡它。 */
     @Test
-    void theUplinkBudgetPlusTheChannelsHeaderIsTheSafeLineEveryLoaderSplitsAt() throws ReflectiveOperationException {
-        assertEquals(32767, Wire.TO_SERVER.bytes() + Wire.FRAMING);
-        Field field = ServerboundCustomPayloadPacket.class.getDeclaredField("MAX_PAYLOAD_SIZE");
-        field.setAccessible(true);
-        assertEquals(field.getInt(null), Wire.TO_SERVER.bytes() + Wire.FRAMING);
+    void theUplinkBudgetIsTheSafeLineEveryLoaderSplitsAt() {
+        assertEquals(32767, Wire.TO_SERVER.bytes());
     }
 
     /** 一条消息的总上限:整条装得下的才分片送,多一个字节就当场失败;比一个包大一个字节的整包装不下。 */

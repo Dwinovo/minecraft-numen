@@ -343,9 +343,17 @@ vc.addVertex(pose,…).setColor(c).setNormal(pose,…)
 ### Forge 平台层（numen-api/forge）
 `ForgePlatformHelper`（`ModList`/`FMLPaths`/`FMLEnvironment`）、`ForgeNumenConfig`（`ForgeConfigSpec`）、`ForgeBlockCapabilityReader`（`ForgeCapabilities`，null + 6 面）、
 `ForgeBlockMeshing`、`ForgeEntityPairing`、`ForgeNetworkChannel`、客户端 `NumenForgeClient`、`ForgeVoicePreviewSound`、datagen；入口、`META-INF/mods.toml`、`META-INF/services`、`numen.forge.mixins.json`。
-- **网络：Forge 49 没有配置期自定义通道**，`ForgeNetworkChannel` 是单个 `SimpleChannel`，所有载荷走一个 `(id, bytes)` 信封，靠 `payload.id()` 路由。
-  `requireOnClient` 靠 Forge 自己的通道协商：置位后服务端拒掉没有这条通道的客户端（原版客户端也在内），显示 Forge 自己的不匹配界面，而不是 Numen 的语言键拒绝文案。
-  因此 e2e 的无头机器人（原版协议客户端）在 Forge 服上进不来，见 MIG-NOTES 的待定项。
+- **网络：一条载荷一条 Forge 频道，全部可选。** 每个载荷 id 是一条 `EventNetworkChannel`（`ChannelBuilder.named(id).networkProtocolVersion(1).optional().eventNetworkChannel()`），
+  线上和另两个加载器一样：频道名是载荷 id，内容是 `payload.write` 的字节；非 Forge 的原版协议客户端（e2e 的机器人）用 `minecraft:register` 登记同名频道就能收发。
+  频道在模组构造时建好（Forge 在配置阶段按那时存在的频道报给对端）。`optional()` 让装着我们的客户端照样进没装的服务器，也让没装我们的客户端过得了 Forge 自己的握手，
+  与 1.21.1 的语义一致（对端没有这条频道就放行，有就要同版）。
+- **客户端必装：配置阶段问，配方（1.20.2 照用；1.20.1 没有配置阶段，另说）。** Forge 49 没有配置阶段的自定义频道，但有可挂的对应物，源码证据（forge-1.20.4-49.0.31）：
+  - `NetworkContext.get(connection).getRemoteChannels()` 是对端的频道表，由对端发来的 `minecraft:register` 经 `ChannelListManager`（`ForgeHooks.onCustomPayload` 在配置阶段也派发，不分 Forge 客户端还是原版协议）逐条填进去；
+  - 凭据 = 一条普通频道（`requireOnClient` 里建，两端都建）：装着我们的 Forge 客户端在 Forge 自己的 `RegisterChannelsTask` 里把它报上来；原版协议客户端自己 `minecraft:register`；
+  - **时序**：`GatherLoginConfigurationTasksEvent` 在 `startConfiguration` 开头收任务，排在原版的品牌那一步之前；原版协议客户端收到品牌才登记频道，那时问还早。所以任务排在 `addOptionalTasks` 末尾（`ConfigurationProofMixin`，TAIL 追加，别的任务不动）；
+  - 那一步（`ClientProofTask`）给对端发一个 `ClientboundPingPacket`，等 `ServerboundPongPacket`（`ConfigurationPongMixin` 挂 `ServerCommonPacketListenerImpl.handlePong` HEAD，原版此处是空方法）：对端按序处理，pong 回来时它此前发的 register 都已到，这时才看频道表，不靠等多久；
+  - 缺凭据就 `listener.disconnect(refusal)`（我们自己的语言键），齐了就 `ConfigurationTaskContext.finish`。没有必装要求时不排这一步。
+  - GameTest：`ForgeHandshakeTests` 驱动这一步（发 ping、回 pong），无 Numen 的连接被断开且话里是 `numen.disconnect.client_required`，装着的放行；e2e 的 `JoinTest`/`HandshakeTest` 与 1.21.1 同一份。
 
 ### 网络层降级 ❗（最大的一块）
 1.20.4 没有 `StreamCodec`/`RegistryFriendlyByteBuf`/`CustomPacketPayload.Type`/`ByteBufCodecs`。所有载荷与通道换成这一代的形状：

@@ -5,19 +5,23 @@ import com.dwinovo.numen.api.platform.services.INetworkChannel;
 import io.netty.buffer.Unpooled;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.network.protocol.common.custom.DiscardedPayload;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraftforge.event.network.CustomPayloadEvent;
-import net.minecraftforge.network.Channel;
 import net.minecraftforge.network.ChannelBuilder;
+import net.minecraftforge.network.EventNetworkChannel;
+import net.minecraftforge.network.NetworkContext;
 import net.minecraftforge.network.PacketDistributor;
-import net.minecraftforge.network.SimpleChannel;
 
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import java.util.function.Function;
@@ -26,80 +30,48 @@ import java.util.function.Supplier;
 /**
  * Forge 1.20.4 implementation of {@link INetworkChannel}.
  *
- * <h2>Why an envelope instead of one Forge message per payload</h2>
- * Forge 1.20.4 routes on a {@link SimpleChannel} keyed by the message's
- * runtime {@code Class}. The cross-loader interface registers payloads by
- * {@code ResourceLocation}, so this channel registers a <em>single</em> Forge
- * message — an {@link Envelope} carrying {@code (payload id, serialised bytes)} —
- * and multiplexes every payload through it, looking the decoder/handler up by id
- * on both the send and receive sides.
+ * <h2>One Forge channel per payload</h2>
+ * Every payload id is its own {@link EventNetworkChannel}, so what goes on the wire is the same as on the other loaders: a custom
+ * payload packet on the channel named by the payload's id, carrying the bytes {@code payload.write} produced. A client that is
+ * not Forge (the end-to-end test's vanilla-protocol client) can therefore talk to it by registering the same channel names with
+ * {@code minecraft:register}.
  *
- * <p>Registration is eager (Forge's {@code SimpleChannel} accepts message
- * registration during construction); the single envelope class is registered without a direction so it
- * travels both ways.
+ * <p>Channels are created when a payload is registered, which happens eagerly while the mod is constructed — Forge builds the
+ * list of channels it announces to the other end from what exists by then.
  *
  * <h2>Threading</h2>
- * The consumer runs on the network thread. Downlink payloads and uplink payloads registered
- * {@link Execution#MAIN} hop to the receiving side's main thread with {@link CustomPayloadEvent.Context#enqueueWork}
- * (server-main for C→S, client-main for S→C); uplink payloads registered {@link Execution#NETWORK} run right there.
+ * The listener runs on the network thread. Downlink payloads and uplink payloads registered {@link Execution#MAIN} hop to the
+ * receiving side's main thread with {@link CustomPayloadEvent.Context#enqueueWork} (server-main for C→S, client-main for S→C);
+ * uplink payloads registered {@link Execution#NETWORK} run right there.
  *
  * <h2>Who may connect</h2>
- * Forge's channel negotiation does the work of {@link #requireOnClient}: once required, a server rejects a client that does
- * not have this channel at the same protocol version (vanilla clients included) and Forge shows its own mismatch screen.
- * The other direction stays open: a client with Numen joins a server without it. {@link #canSend} asks whether the other
- * end has the channel before anything goes out.
+ * Every channel is optional in Forge's negotiation, both ways: a client with Numen joins a server without it, and a client
+ * without it (vanilla included) is let through Forge's handshake. That the server needs Numen on the client is asked in the
+ * configuration phase instead ({@link #requireOnClient}), where the refusal can say what to install.
  */
 public final class ForgeNetworkChannel implements INetworkChannel {
 
     private static final int PROTOCOL_VERSION = 1;
-
-    private static final ResourceLocation CHANNEL_ID = new ResourceLocation(Constants.MOD_ID, "main");
-
-    /** 服务端是否要求客户端有这条频道,见 {@link #requireOnClient}。 */
-    private volatile boolean requiredOnClient;
-
-    /**
-     * 对端的版本测试。{@code clientAcceptedVersions} 是服务端拿来判连上来的客户端的:有这条频道就要同版;没有(没装我们的、原版的)
-     * 只在没要求客户端必装时放行。{@code serverAcceptedVersions} 是客户端拿来判服务端的:服务端没有这条频道照样进。
-     */
-    private final SimpleChannel channel = ChannelBuilder.named(CHANNEL_ID)
-            .networkProtocolVersion(PROTOCOL_VERSION)
-            .clientAcceptedVersions((status, version) ->
-                    status == Channel.VersionTest.Status.PRESENT ? version == PROTOCOL_VERSION : !requiredOnClient)
-            .serverAcceptedVersions((status, version) ->
-                    status != Channel.VersionTest.Status.PRESENT || version == PROTOCOL_VERSION)
-            .simpleChannel();
-
-    /** A single opaque message multiplexing every payload: id + serialised bytes. */
-    private record Envelope(ResourceLocation id, byte[] data) {}
 
     private record C2S<T extends CustomPacketPayload>(
             Function<FriendlyByteBuf, T> decoder,
             BiConsumer<T, ServerPlayer> handler,
             Execution execution) {}
 
-    private record S2C<T extends CustomPacketPayload>(
-            Function<FriendlyByteBuf, T> decoder,
-            Consumer<T> handler) {}
+    private record Requirement(ResourceLocation proof, Supplier<Component> refusal) {}
 
-    private final Map<ResourceLocation, C2S<?>> c2s = new HashMap<>();
-    private final Map<ResourceLocation, S2C<?>> s2c = new HashMap<>();
+    private final Map<ResourceLocation, EventNetworkChannel> channels = new HashMap<>();
+    /** 下行的解码表:没有真网线的地方(GameTest 里扮主人客户端的连接)用它读下行的包,与客户端收包走同一张表。 */
+    private final Map<ResourceLocation, Function<FriendlyByteBuf, ? extends CustomPacketPayload>> downlinkDecoders = new HashMap<>();
+    /** 客户端必装的凭据,见 {@link #requireOnClient}。 */
+    private final List<Requirement> requirements = new ArrayList<>();
 
-    /** Default constructor used by {@code ServiceLoader}; wires the single envelope message. */
-    public ForgeNetworkChannel() {
-        channel.messageBuilder(Envelope.class, 0)
-                .encoder(ForgeNetworkChannel::encodeEnvelope)
-                .decoder(ForgeNetworkChannel::decodeEnvelope)
-                .consumerNetworkThread((env, ctx) -> {
-                    ServerPlayer sender = ctx.getSender();
-                    if (sender != null) {
-                        receiveC2S(env, sender, ctx);   // a C→S packet arrived on the server
-                    } else {
-                        ctx.enqueueWork(() -> receiveS2C(env));   // an S→C packet arrived on the client
-                    }
-                    ctx.setPacketHandled(true);
-                })
-                .add();
+    /** 全部可选:装着我们的客户端照样进得了没装的服务器,没装我们的客户端在 Forge 自己的握手里也不被拒(要不要在配置阶段问)。 */
+    private EventNetworkChannel channel(ResourceLocation id) {
+        return channels.computeIfAbsent(id, name -> ChannelBuilder.named(name)
+                .networkProtocolVersion(PROTOCOL_VERSION)
+                .optional()
+                .eventNetworkChannel());
     }
 
     // ---- registration ----
@@ -110,7 +82,15 @@ public final class ForgeNetworkChannel implements INetworkChannel {
             Function<FriendlyByteBuf, T> decoder,
             BiConsumer<T, ServerPlayer> handler,
             Execution execution) {
-        c2s.put(id, new C2S<>(decoder, handler, execution));
+        C2S<T> reg = new C2S<>(decoder, handler, execution);
+        channel(id).addListener((CustomPayloadEvent event) -> {
+            ServerPlayer sender = event.getSource().getSender();
+            if (sender == null) {
+                return;   // not from a player in the game: not ours
+            }
+            receiveC2S(reg, event, sender);
+            event.getSource().setPacketHandled(true);
+        });
     }
 
     @Override
@@ -118,7 +98,21 @@ public final class ForgeNetworkChannel implements INetworkChannel {
             ResourceLocation id,
             Function<FriendlyByteBuf, T> decoder,
             Consumer<T> handler) {
-        s2c.put(id, new S2C<>(decoder, handler));
+        downlinkDecoders.put(id, decoder);
+        channel(id).addListener((CustomPayloadEvent event) -> {
+            T payload = decoder.apply(event.getPayload());
+            event.getSource().enqueueWork(() -> handler.accept(payload));
+            event.getSource().setPacketHandled(true);
+        });
+    }
+
+    private static <T extends CustomPacketPayload> void receiveC2S(C2S<T> reg, CustomPayloadEvent event, ServerPlayer sender) {
+        T payload = reg.decoder().apply(event.getPayload());
+        if (reg.execution() == Execution.NETWORK) {
+            reg.handler().accept(payload, sender);
+        } else {
+            event.getSource().enqueueWork(() -> reg.handler().accept(payload, sender));
+        }
     }
 
     // ---- sending ----
@@ -133,98 +127,69 @@ public final class ForgeNetworkChannel implements INetworkChannel {
             Constants.LOG.warn("[numen] no connection; dropped C2S packet {}", payload.id());
             return;
         }
-        channel.send(new Envelope(payload.id(), serialise(payload)), PacketDistributor.SERVER.noArg());
+        channelOf(payload).send(serialise(payload), PacketDistributor.SERVER.noArg());
     }
 
     @Override
     public void sendToPlayer(ServerPlayer player, CustomPacketPayload payload) {
-        channel.send(new Envelope(payload.id(), serialise(payload)), PacketDistributor.PLAYER.with(player));
+        channelOf(payload).send(serialise(payload), PacketDistributor.PLAYER.with(player));
+    }
+
+    private EventNetworkChannel channelOf(CustomPacketPayload payload) {
+        EventNetworkChannel channel = channels.get(payload.id());
+        if (channel == null) {
+            throw new IllegalArgumentException(payload.id() + " is not registered");
+        }
+        return channel;
     }
 
     @Override
     public boolean canSend(ServerPlayer player, ResourceLocation id) {
-        // 所有载荷走同一条频道:对端有这条频道,就收得下其中任何一种
-        return channel.isRemotePresent(player.connection.getConnection());
+        return NetworkContext.get(player.connection.getConnection()).getRemoteChannels().contains(id);
     }
 
+    // ---- the client must have Numen ----
+
     /**
-     * 服务端要求客户端有这条频道:此后没有它(或版本不同)的客户端,包括原版客户端,在 Forge 的频道协商里就被拒绝。凭据与拒绝时说的话
-     * 用不上——协商没有配置阶段的自定义频道可借,拒绝时显示的是 Forge 自己的不匹配界面。
+     * 凭据登记成一条 Forge 频道(两端都建),装着我们的客户端在配置阶段把自己的频道表报给服务端时,表里就有它;
+     * 服务端在配置阶段问对端的频道表({@link #refusalFor},由 {@code ConfigurationProofMixin} 排的那一步调),没有就断开。
      */
     @Override
     public void requireOnClient(ResourceLocation proof, Supplier<Component> refusal) {
-        requiredOnClient = true;
+        channel(proof);
+        requirements.add(new Requirement(proof, refusal));
+    }
+
+    /** 对端报来的频道表里缺了凭据,拒绝时说的话;齐了是 null。 */
+    Component refusalFor(Set<ResourceLocation> remoteChannels) {
+        for (Requirement r : requirements) {
+            if (!remoteChannels.contains(r.proof())) {
+                return r.refusal().get();
+            }
+        }
+        return null;
+    }
+
+    boolean requiresClient() {
+        return !requirements.isEmpty();
     }
 
     /**
-     * 下行的一个包里装的 Numen 载荷;不是这条通道发的就是 null。没有真网线的地方(GameTest 里扮主人客户端的连接)用它读下行的包,
-     * 与客户端收包走同一张解码表。
+     * 下行的一个包里装的 Numen 载荷;不是我们的频道发的就是 null。没有真网线的地方(GameTest 里扮主人客户端的连接)用它读下行的包。
      */
-    public CustomPacketPayload payloadOf(net.minecraft.network.protocol.Packet<?> packet) {
-        if (!(packet instanceof ClientboundCustomPayloadPacket custom)
-                || !(custom.payload() instanceof DiscardedPayload raw) || !raw.id().equals(CHANNEL_ID)) {
+    public CustomPacketPayload payloadOf(Packet<?> packet) {
+        if (!(packet instanceof ClientboundCustomPayloadPacket custom) || !(custom.payload() instanceof DiscardedPayload raw)) {
             return null;
         }
-        FriendlyByteBuf data = new FriendlyByteBuf(raw.data().duplicate());
-        data.readVarInt();   // SimpleChannel 的消息序号
-        Envelope env = decodeEnvelope(data);
-        S2C<?> reg = s2c.get(env.id());
-        return reg == null ? null : reg.decoder().apply(reader(env.data()));
-    }
-
-    // ---- receiving ----
-
-    private void receiveC2S(Envelope env, ServerPlayer sender, CustomPayloadEvent.Context ctx) {
-        C2S<?> reg = c2s.get(env.id());
-        if (reg == null) {
-            Constants.LOG.warn("[numen-net] dropped unknown C→S payload {}", env.id());
-            return;
-        }
-        if (reg.execution() == Execution.NETWORK) {
-            dispatchC2S(reg, env.data(), sender);
-        } else {
-            ctx.enqueueWork(() -> dispatchC2S(reg, env.data(), sender));
-        }
-    }
-
-    private void receiveS2C(Envelope env) {
-        S2C<?> reg = s2c.get(env.id());
-        if (reg == null) {
-            Constants.LOG.warn("[numen-net] dropped unknown S→C payload {}", env.id());
-            return;
-        }
-        dispatchS2C(reg, env.data());
-    }
-
-    // Wildcard-capture helpers: decoder.apply(buf) yields exactly the captured payload type the handler wants.
-    private static <T extends CustomPacketPayload> void dispatchC2S(C2S<T> reg, byte[] data, ServerPlayer sender) {
-        reg.handler().accept(reg.decoder().apply(reader(data)), sender);
-    }
-
-    private static <T extends CustomPacketPayload> void dispatchS2C(S2C<T> reg, byte[] data) {
-        reg.handler().accept(reg.decoder().apply(reader(data)));
+        Function<FriendlyByteBuf, ? extends CustomPacketPayload> decoder = downlinkDecoders.get(raw.id());
+        return decoder == null ? null : decoder.apply(new FriendlyByteBuf(raw.data().duplicate()));
     }
 
     // ---- (de)serialisation ----
 
-    private static byte[] serialise(CustomPacketPayload payload) {
+    private static FriendlyByteBuf serialise(CustomPacketPayload payload) {
         FriendlyByteBuf buf = new FriendlyByteBuf(Unpooled.buffer());
         payload.write(buf);
-        byte[] data = new byte[buf.readableBytes()];
-        buf.readBytes(data);
-        return data;
-    }
-
-    private static FriendlyByteBuf reader(byte[] data) {
-        return new FriendlyByteBuf(Unpooled.wrappedBuffer(data));
-    }
-
-    private static void encodeEnvelope(Envelope env, FriendlyByteBuf buf) {
-        buf.writeResourceLocation(env.id());
-        buf.writeByteArray(env.data());
-    }
-
-    private static Envelope decodeEnvelope(FriendlyByteBuf buf) {
-        return new Envelope(buf.readResourceLocation(), buf.readByteArray());
+        return buf;
     }
 }

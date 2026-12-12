@@ -17,8 +17,8 @@ import net.minecraftforge.fml.loading.FMLEnvironment;
  * Forge mod entry for 1.20.4. Forge keeps separate mod and game event buses: registration-type events go on the mod bus
  * (from the constructor here), the per-tick / world lifecycle events go on {@link MinecraftForge#EVENT_BUS}.
  *
- * <p>Networking is registered eagerly via {@code NumenNetwork.register()} — the Forge {@code SimpleChannel} accepts message
- * registration during construction, so nothing waits for a later registration event.
+ * <p>Networking is registered eagerly via {@code NumenNetwork.register()} — Forge's channels are created while the mod is
+ * constructed, before any connection announces its channel list, so nothing waits for a later registration event.
  */
 @Mod(Constants.MOD_ID)
 public class NumenMod {
@@ -28,7 +28,7 @@ public class NumenMod {
         // ForgeNumenConfig static initialiser (just data, no I/O), so referencing it now is safe.
         ModLoadingContext.get().registerConfig(ModConfig.Type.COMMON, ForgeNumenConfig.SPEC);
 
-        // Build the SimpleChannel and register every payload eagerly.
+        // Create the channels and register every payload eagerly.
         NumenNetwork.register();
 
         // Dev: /numen_summon — create a companion fake player at the caller.

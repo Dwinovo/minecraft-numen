@@ -14,7 +14,7 @@ import java.util.function.Supplier;
 /**
  * Cross-loader networking surface. Wraps Fabric's
  * {@code ServerPlayNetworking} / {@code ClientPlayNetworking} and Forge's
- * {@code SimpleChannel} so feature code in {@code common} can declare a payload,
+ * {@code EventNetworkChannel}s so feature code in {@code common} can declare a payload,
  * its decoder, and its handler once and have it work on both loaders.
  *
  * <h2>Payload definition (MC 1.20.4)</h2>
@@ -110,9 +110,9 @@ public interface INetworkChannel {
     boolean canSend(ServerPlayer player, ResourceLocation id);
 
     /**
-     * 客户端必装:服务端不接受没有 Numen 的客户端。{@code proof} 是配置阶段(进世界之前)的一个下行频道,从不发包,只当凭据:装着我们的
-     * 客户端登记着它,服务端在配置阶段看连上来的客户端有没有它,没有就断开,断开时说的话是 {@code refusal}。加载器没有配置阶段的自定义频道时
-     * (Forge 49),由它自己的频道协商拒绝这样的客户端并显示它自己的不匹配界面,{@code proof} 与 {@code refusal} 用不上。
+     * 客户端必装:服务端不接受没有 Numen 的客户端。{@code proof} 是配置阶段(进世界之前)的一个频道,从不发包,只当凭据:装着我们的
+     * 客户端登记着它,服务端在配置阶段看连上来的客户端有没有它,没有就断开,断开时说的话是 {@code refusal}。每个加载器用自己配置阶段的办法问
+     * (Forge 49 没有配置阶段的自定义频道:凭据是一条普通频道,服务端在原版的配置步骤之后排一步,对端的频道表齐了再看)。
      *
      * <p>这只是服务端对客户端的要求。装着我们的客户端照样进得了没装我们的服务器。
      */
