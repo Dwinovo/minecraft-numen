@@ -222,7 +222,6 @@ public final class ModLanguageData {
         public static final String HEADER_BUSY            = "numen.header.busy";
         public static final String HEADER_COMPACTING      = "numen.header.compacting";
         /** 点抬头名字打开的资料页(Telegram 的个人信息),和左栏 ☰ 的设置。 */
-        public static final String HEADER_PROFILE         = "numen.header.profile";
         public static final String HEADER_MORE            = "numen.header.more";
         public static final String CHAT_DATE_MD           = "numen.chat.date_md";
         /** 左栏最后一句里"你说的"那个前缀。 */
@@ -386,6 +385,9 @@ public final class ModLanguageData {
         public static final String PANE_BACKPACK          = "numen.pane.backpack";
         public static final String PANE_BACKPACK_STACKS   = "numen.pane.backpack.stacks";
         public static final String PANE_BACKPACK_FAR      = "numen.pane.backpack.far";
+        public static final String PANE_NOTES_ALL         = "numen.pane.notes.all";
+        public static final String PANE_NOTE_META         = "numen.pane.note.meta";
+        public static final String PANE_DISMISS           = "numen.pane.dismiss";
         public static final String BACKPACK_YOU           = "numen.backpack.you";
 
         // Skin library tab (upload png → MineSkin-signed textures).
@@ -839,9 +841,6 @@ public final class ModLanguageData {
         adder.add("numen.chat.plan", "Plan %s/%s");
         // Tool-chip labels (convention: numen.tool.<tool name>; unknown/MCP tools fall back to the raw name).
         // 档案页上下文行的悬停:缓存读 / 缓存写 / 最近一轮命中率的前缀
-        adder.add("numen.profile.usage_read", "R");
-        adder.add("numen.profile.usage_write", "W");
-        adder.add("numen.profile.usage_hit", "CH");
         adder.add("numen.tool.Lua", "Run");
         adder.add("numen.tool.Skill", "Skill");
         adder.add("numen.tool.TodoWrite", "To-do");
@@ -880,8 +879,6 @@ public final class ModLanguageData {
         adder.add("numen.dismiss.title", "Delete companion \"%s\"?");
         adder.add("numen.dismiss.warning", "Permanent · backpack, armor and accessories drop in place · cannot be undone");
         adder.add("numen.empty.no_companions", "No companions yet");
-        adder.add("numen.status.loading", "loading…");
-        adder.add("numen.status.asleep", "asleep — chat to wake it.");
 
         // Model-config section
         adder.add(Keys.PROVIDER_TITLE,          "Model Configs");
@@ -918,7 +915,6 @@ public final class ModLanguageData {
         adder.add(Keys.HEADER_TYPING,          "typing");
         adder.add(Keys.HEADER_BUSY,            "busy");
         adder.add(Keys.HEADER_COMPACTING,      "tidying memory");
-        adder.add(Keys.HEADER_PROFILE,         "Profile");
         adder.add(Keys.HEADER_MORE,            "More");
         adder.add(Keys.CHAT_DATE_MD,           "%s/%s");
         adder.add(Keys.RAIL_YOU,               "You");
@@ -1081,6 +1077,9 @@ public final class ModLanguageData {
         adder.add(Keys.PANE_BACKPACK,          "Backpack");
         adder.add(Keys.PANE_BACKPACK_STACKS,   "%s stacks");
         adder.add(Keys.PANE_BACKPACK_FAR,      "Too far away");
+        adder.add(Keys.PANE_NOTES_ALL,         "All notes");
+        adder.add(Keys.PANE_NOTE_META,         "Day %s · %s");
+        adder.add(Keys.PANE_DISMISS,           "Delete her");
         adder.add(Keys.BACKPACK_YOU,           "You");
         adder.add(Keys.RAIL_DRAFT,             "Draft");
         adder.add(Keys.RAIL_NO_MATCH,          "No matches");
@@ -1130,30 +1129,6 @@ public final class ModLanguageData {
         adder.add("numen.chat.reply_to", "Reply to %s");
         adder.add("numen.chat.find", "Search this chat");
         adder.add("numen.chat.find_none", "No results");
-        adder.add("numen.profile.persona", "Persona");
-        adder.add("numen.profile.persona_default", "Default persona");
-        adder.add("numen.profile.model", "Model");
-        adder.add("numen.profile.model_none", "Not set");
-        adder.add("numen.profile.model_deleted", "Entry deleted");
-        adder.add("numen.profile.voice", "Voice");
-        adder.add("numen.profile.voice_none", "None");
-        adder.add("numen.profile.context", "Context");
-        adder.add("numen.profile.context_value", "%s%% · %s lines");
-        adder.add("numen.profile.doing", "%s");
-        adder.add("numen.profile.bio", "Bio");
-        adder.add("numen.profile.memories", "Memory");
-        adder.add("numen.profile.memories_none", "Nothing remembered yet");
-        adder.add("numen.profile.note_meta", "Day %s · %s");
-        adder.add("numen.profile.backpack", "Backpack · %s items");
-        adder.add("numen.profile.settings", "Settings");
-        adder.add("numen.profile.distance", "Distance");
-        adder.add("numen.profile.here", "Right here");
-        adder.add("numen.profile.meters", "%s m %s");
-        adder.add("numen.profile.away", "Not nearby");
-        adder.add("numen.profile.mode", "Game mode");
-        adder.add("numen.profile.message", "Message");
-        adder.add("numen.profile.creative", "Creative");
-        adder.add("numen.profile.survival", "Survival");
         adder.add("numen.skin.name_placeholder", "3-16 letters, digits or _");
         adder.add("numen.bubble.doing",      "▸ %s");
         adder.add("numen.gui.list.deleted",  "Deleted \"%s\"");
@@ -1415,8 +1390,8 @@ public final class ModLanguageData {
         adder.add(Keys.EXPORT_PICKER_TITLE,    "Save her memory");
         adder.add(Keys.PROFILE_MEMORY,         "Memory");
         adder.add(Keys.PROFILE_MEMORY_HERE,    "Her memory is kept on this server; the server owner can see it");
-        adder.add(Keys.PROFILE_EXPORT,         "Export her memory");
-        adder.add(Keys.PROFILE_WIPE,           "Clear her memory");
+        adder.add(Keys.PROFILE_EXPORT,         "Export");
+        adder.add(Keys.PROFILE_WIPE,           "Clear");
         adder.add(Keys.WIPE_TITLE,             "Clear %s's memory?");
         adder.add(Keys.WIPE_WARNING,           "Her notes and long-term goal are deleted, her conversation starts over in a new record (the old one stays on the server), and she is told so. She stays on your roster and keeps her body. This cannot be undone");
         adder.add(Keys.WIPE_CONFIRM,           "Clear");
@@ -1515,7 +1490,7 @@ public final class ModLanguageData {
         adder.add(Keys.NOTE_DELETE_WARNING, "She is told you deleted it and will not write it back.");
         adder.add(Keys.SCHEDULE_SECTION, "Schedules");
         adder.add(Keys.SCHEDULE_NONE, "On a schedule, she hears your words at the set time, as if you had said them");
-        adder.add(Keys.SCHEDULE_ADD, "Add a schedule");
+        adder.add(Keys.SCHEDULE_ADD, "Add schedule");
         adder.add(Keys.SCHEDULE_EVERY_HOURS, "Every %s game hours");
         adder.add(Keys.SCHEDULE_EVERY_DAYS, "Every %s game days");
         adder.add(Keys.SCHEDULE_TITLE_NEW, "New schedule");
@@ -1710,9 +1685,6 @@ public final class ModLanguageData {
         adder.add("numen.chat.plan", "计划 %s/%s");
         // 工具 chip 标签(约定键 numen.tool.<工具名>;未知/MCP 工具回落原名)。
         // 档案页上下文行的悬停:缓存读 / 缓存写 / 最近一轮命中率的前缀
-        adder.add("numen.profile.usage_read", "读");
-        adder.add("numen.profile.usage_write", "写");
-        adder.add("numen.profile.usage_hit", "命中");
         adder.add("numen.tool.Lua", "执行");
         adder.add("numen.tool.Skill", "技能");
         adder.add("numen.tool.TodoWrite", "待办");
@@ -1751,8 +1723,6 @@ public final class ModLanguageData {
         adder.add("numen.dismiss.title", "删除同伴 \"%s\"？");
         adder.add("numen.dismiss.warning", "永久删除 · 背包与身上的装备、饰品会掉落在原地 · 无法撤销");
         adder.add("numen.empty.no_companions", "还没有同伴");
-        adder.add("numen.status.loading", "加载中…");
-        adder.add("numen.status.asleep", "休眠中 —— 对它说话唤醒。");
 
         // Model-config section
         adder.add(Keys.PROVIDER_TITLE,          "模型配置");
@@ -1789,7 +1759,6 @@ public final class ModLanguageData {
         adder.add(Keys.HEADER_TYPING,          "正在输入");
         adder.add(Keys.HEADER_BUSY,            "正在忙");
         adder.add(Keys.HEADER_COMPACTING,      "整理记忆");
-        adder.add(Keys.HEADER_PROFILE,         "资料");
         adder.add(Keys.HEADER_MORE,            "更多");
         adder.add(Keys.CHAT_DATE_MD,           "%s月%s日");
         adder.add(Keys.RAIL_YOU,               "你");
@@ -1952,6 +1921,9 @@ public final class ModLanguageData {
         adder.add(Keys.PANE_BACKPACK,          "背包");
         adder.add(Keys.PANE_BACKPACK_STACKS,   "%s 组");
         adder.add(Keys.PANE_BACKPACK_FAR,      "离得太远");
+        adder.add(Keys.PANE_NOTES_ALL,         "全部记忆");
+        adder.add(Keys.PANE_NOTE_META,         "第 %s 天 · %s");
+        adder.add(Keys.PANE_DISMISS,           "删除她");
         adder.add(Keys.BACKPACK_YOU,           "你");
         adder.add(Keys.RAIL_DRAFT,             "草稿");
         adder.add(Keys.RAIL_NO_MATCH,          "没有对得上的会话");
@@ -2001,30 +1973,6 @@ public final class ModLanguageData {
         adder.add("numen.chat.reply_to", "回复 %s");
         adder.add("numen.chat.find", "在对话里搜索");
         adder.add("numen.chat.find_none", "没有结果");
-        adder.add("numen.profile.persona", "人设");
-        adder.add("numen.profile.persona_default", "默认人设");
-        adder.add("numen.profile.model", "模型");
-        adder.add("numen.profile.model_none", "未绑定");
-        adder.add("numen.profile.model_deleted", "条目已删除");
-        adder.add("numen.profile.voice", "声线");
-        adder.add("numen.profile.voice_none", "无");
-        adder.add("numen.profile.context", "上下文");
-        adder.add("numen.profile.context_value", "%s%% · %s 条");
-        adder.add("numen.profile.doing", "正在%s");
-        adder.add("numen.profile.bio", "简介");
-        adder.add("numen.profile.memories", "记忆");
-        adder.add("numen.profile.memories_none", "还没记下什么");
-        adder.add("numen.profile.note_meta", "第 %s 天 · %s");
-        adder.add("numen.profile.backpack", "背包 · %s 件");
-        adder.add("numen.profile.settings", "设置");
-        adder.add("numen.profile.distance", "距离");
-        adder.add("numen.profile.here", "就在身边");
-        adder.add("numen.profile.meters", "%s 米 %s");
-        adder.add("numen.profile.away", "不在附近");
-        adder.add("numen.profile.mode", "游戏模式");
-        adder.add("numen.profile.message", "发消息");
-        adder.add("numen.profile.creative", "创造");
-        adder.add("numen.profile.survival", "生存");
         adder.add("numen.skin.name_placeholder", "3~16 位英文/数字/下划线");
         adder.add("numen.bubble.doing",      "▸ 正在%s");
         adder.add("numen.gui.list.deleted",  "已删除「%s」");
@@ -2287,8 +2235,8 @@ public final class ModLanguageData {
         adder.add(Keys.EXPORT_PICKER_TITLE,    "保存她的记忆");
         adder.add(Keys.PROFILE_MEMORY,         "记忆");
         adder.add(Keys.PROFILE_MEMORY_HERE,    "她的记忆存在这个服务器上,服主看得到");
-        adder.add(Keys.PROFILE_EXPORT,         "导出她的记忆");
-        adder.add(Keys.PROFILE_WIPE,           "清空她的记忆");
+        adder.add(Keys.PROFILE_EXPORT,         "导出");
+        adder.add(Keys.PROFILE_WIPE,           "清空");
         adder.add(Keys.WIPE_TITLE,             "清空「%s」的记忆?");
         adder.add(Keys.WIPE_WARNING,           "她的札记和长期目标会被删掉,对话从一份新的记录重新开始(旧的一份留在服务器上),并且告诉她。她还在你的名册里、身体不动。无法撤销");
         adder.add(Keys.WIPE_CONFIRM,           "清空");
