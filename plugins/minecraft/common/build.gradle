@@ -83,7 +83,7 @@ neoForge.addModdingDependenciesTo(sourceSets.e2e)
 configurations.matching { it.name.startsWith('e2e') }.configureEach {
     resolutionStrategy.eachDependency { details ->
         def pinned = [
-                'io.netty'        : '4.2.15.Final',
+                'io.netty'        : '4.2.16.Final',
                 'com.google.code.gson': '2.14.0',
                 'org.slf4j'       : '2.0.17',
         ]
