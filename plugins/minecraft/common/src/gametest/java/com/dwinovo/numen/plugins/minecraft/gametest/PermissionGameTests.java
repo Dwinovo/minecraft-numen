@@ -630,7 +630,8 @@ public class PermissionGameTests {
     public static void only_a_player_owner_makes_an_entity_someones(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         BlockPos at = helper.absolutePos(new BlockPos(6, 2, 9));
-        var evoker = EntityTypes.EVOKER.create(level, EntitySpawnReason.STRUCTURE);
+        // 场地按结构摆实体,不看刷怪检查:26.2 起双参的 create 带检查,和平难度下怪物直接回 null
+        var evoker = EntityTypes.EVOKER.create(level, new net.minecraft.world.entity.EntitySpawnRequest(EntitySpawnReason.STRUCTURE, true));
         var minion = EntityTypes.WOLF.create(level, EntitySpawnReason.STRUCTURE);
         var pet = EntityTypes.WOLF.create(level, EntitySpawnReason.STRUCTURE);
         Checks.assertTrue(helper, evoker != null && minion != null && pet != null, "entities did not spawn");
