@@ -1,6 +1,6 @@
 # Minecraft 版本间 API 变动记录（移植手册）
 
-Numen 采用**分支即版本**模型：每个受支持的 MC 版本一条分支（`1.21.1`、`1.21.4`、…、`26.1.2`），
+Numen 采用**分支即版本**模型：每个受支持的 MC 版本一条分支（`1.21.1`、`1.21.4`、…、`26.1.2`、`26.2`），
 Fabric + NeoForge 同源。向上移植（把低版本分支的代码搬到高版本）时，绝大多数改动是
 **机械的映射/签名替换**——本文件逐版本记录这些 MC/loader API 变动，作为移植配方。
 
@@ -15,7 +15,7 @@ Fabric + NeoForge 同源。向上移植（把低版本分支的代码搬到高�
 
 ## 版本阶梯
 
-`1.20.1 → 1.20.2 → 1.20.4 → 1.20.6 → 1.21.1 → 1.21.4 → 1.21.5 → 1.21.8 → 1.21.10 → 1.21.11 → 26.1.2`
+`1.20.1 → 1.20.2 → 1.20.4 → 1.20.6 → 1.21.1 → 1.21.4 → 1.21.5 → 1.21.8 → 1.21.10 → 1.21.11 → 26.1.2 → 26.2`
 
 新架构（Numen API 拆分 + 调度器 + raw `NumenTool` + skill 体系）当前基线在 **`1.21.1`**，正逐档向上移植。
 
@@ -449,3 +449,74 @@ FTB Quests 在 26.1 要一个 mixin(`FtbFakePlayerMixin`,`numen_ftbquests.mixins
 
 ### 只在真机客户端才能目视验证的部分
 看一眼的画图(方块图集与光照的采样、方块与流体的写法、实体与方块实体的提交、标代号)、`Layer` 的离屏合成与画中画借表、`Quads` 的自建管线、`VectorTextures` 的线性夹边采样、头顶气泡、世界里的 gizmo 线(同意卡描边、寻路调试线)、聊天链接的确认框、HUD 层。编译、datagen、GameTest、端到端都覆盖不到,要开客户端看。
+
+---
+
+## 26.1.2 → 26.2
+
+本分支(`26.2`)整树以 1.21.1 为底,只在 MC / 加载器 / Java 版本的接口差异与插件取舍上不同。路径都是当前代码里的:`numen-api/`(引擎)、`plugins/minecraft/`(内置的 Minecraft 插件)。26.1.2 那一档的适配在本档原样成立(提取式界面、Fabric 原生 loom、数据驱动的 GameTest 框架、世界时钟、数据组件绑定的单测引导),下面只记 26.2 新碰到的。
+构建旋钮:MC `26.2`、范围 `[26.2, 26.3)`、NeoForm `26.2-2`、Fabric API `0.161.0+26.2`、Fabric loader `0.20.1`、NeoForge `26.2.0.93`、Java 25、Gradle 9.7.1、ModDevGradle `2.0.148`、**Fabric Loom `1.17.21`**。
+- ModDevGradle `2.0.141` 自带的 NFRT 重编不过 NeoForge `26.2.0.93` 的补丁源码(`HolderSet` 匿名类的 `contents()` 降了可见性),`2.0.148` 的编得过。
+- Loom `1.14.10` 解析不了 26.2:原版库表里的 `org.lwjgl:lwjgl-freetype:3.4.1-mojang-2.15.0.3` 只在 Mojang 的库仓库里有,而 1.14.10 给那个仓库的内容过滤把 `org.lwjgl` 排掉了。`1.17.21` 修了这一点(插件 id 仍是 `net.fabricmc.fabric-loom`)。
+运行时库:gson `2.14.0`(带 `error_prone_annotations`,NeoForge 自己带着另一版,同名模块进模块层就起不来,所以 `ai/` 与 `mcp/` 的依赖都排除 `com.google.errorprone`)、netty `4.2.15.Final`、slf4j-api `2.0.17`、fastutil `8.5.18` 是 26.2 原版自带的版本(对着 `nfrt_artifact_manifest.properties` 的库表核过);端到端的 MCProtocolLib 用 `26.2`,这几个库钉成原版那一份。
+
+### 屏幕与 HUD 拆家 ❗
+```java
+Minecraft.screen / setScreen → mc.gui.screen() / mc.gui.setScreen(…)
+Options.hideGui → mc.gui.hud.isHidden();只能翻转:Hud.toggle()    // 想设成某个值要先比一下,见 ClientScenePainter.setHudHidden
+Gui.getChat() / getGuiTicks() → mc.gui.hud.getChat() / getGuiTicks()
+mc.getToastManager() → mc.gui.toastManager()
+I18n.exists → Language.getInstance().has(key)               // 单测的英文只 Language.inject(NumenTestLanguage 在 com.dwinovo.numen.api.testutil)
+Gui.extractCrosshair → Hud.extractCrosshair                  // MixinHudCrosshair 的靶点
+```
+
+### 渲染:管线 Vulkan 化,立即模式终结 ❗
+`RenderPipeline.Builder` 改成 bind group 的写法:
+```java
+withUniform / withSampler → withBindGroupLayout(BindGroupLayouts.GLOBALS / MATRICES_PROJECTION / SAMPLER0 / FOG / CHUNK_SECTION …)
+withVertexFormat(format, Mode) → withVertexBinding(0, format) + withPrimitiveTopology(PrimitiveTopology.QUADS)   // Mode 枚举没了
+SourceFactor / DestFactor → BlendFactor;ColorTargetState(Optional<BlendFunction>, GpuFormat, writeMask)
+TextureTarget(label, w, h, useDepth) → (label, w, h, useDepth, GpuFormat.RGBA8_UNORM)
+clearColorAndDepthTextures(color int, …, depth) → (color, Vector4fc, depth, double)
+```
+- **深度是反的**:近处为 1,清成 `RenderSystem.DEFAULT_DEPTH_CLEAR_VALUE`(0.0),深度测试 `GREATER_THAN_OR_EQUAL`,投影的近远平面对调、深度范围按 `device.getDeviceInfo().isZZeroToOne()`(`Projection.getMatrix` 的写法)。界面管线(`Quads`)不设深度状态。自己造的投影矩阵要照这个来:`ClientScenePainter.projection(view, forGpu)`、`SceneLabels` 的界面正交投影。
+- `Quads`(自建的界面四边形管线):`GLOBALS + MATRICES_PROJECTION + SAMPLER0`,着色器 `core/position_tex_color`。
+- `Layer`(离屏合成):主画布取 `gameRenderer.mainRenderTarget()`;嵌套的 `GuiRenderer(state, gameRenderer.featureRenderDispatcher(), List.of())`,画完 `render()` 与 `endFrame()`,清色用 `GuiRenderer.CLEAR_COLOR`;不再有 `FogRenderer`。`MixinGuiRenderer` 的靶点是 `GuiRenderer.draw` 里对 `GameRenderer.mainRenderTarget()` 的调用。
+- `MultiBufferSource` / `RenderBuffers.bufferSource` / `Tesselator` / `font.drawInBatch` 都没了,"拿缓冲逐帧画"的通道不存在。方块实体与实体、头顶代号一律提交给 `SubmitNodeStorage`(`SubmitNodeCollector`),再由 `gameRenderer.featureRenderDispatcher().renderAllFeatures(storage)` 画出来;`SceneLabels` 的底板走 `order(0).submitCustomGeometry(…, RenderTypes.debugQuads(), …)`,字走 `order(1).submitText(…)`(带混合的几何排在同一序的文字之后,所以底板与字分两序)。
+- `ClientScenePainter` 画方块层:顶点与索引用 `device.createBuffer(label, usage, ByteBuffer)` 上传,画完经 `RenderSystem.queueFencedTask` 放掉;区块层管线要 `ChunkSection` 的 UBO(`DynamicUniforms.writeChunkSections(new ChunkSectionInfo(modelView, 0, 0, 0, 1f, 图集宽, 图集高))`),网格坐标已是相机相对的,所以区块原点是零;全局设置缓冲(`GlobalSettingsUniform`)换成相机在零点的一份,画完还回主画面的。`BlockEntityRenderDispatcher.tryExtractRenderState` 多一个 `isGloballyRendered`,必须等于渲染器自己的 `shouldRenderOffScreen()`,否则它认为不是这一批而不画。
+- 世界里的线:`Gizmos` 取代调试线(26.1 起),`ConsentOutlines` 与 `PathDebugRenderer` 同一条 `emit()` 通道;Fabric 挂 `LevelRenderEvents.BEFORE_GIZMOS`,NeoForge 挂 `RegisterDebugRenderersEvent`。
+
+### Mixin 靶点
+- `MixinHudCrosshair`:靶点从 `Gui` 改成 `Hud.extractCrosshair`。
+- `MixinGuiGraphics`:`GuiGraphicsExtractor$ScissorStack.push/pop` 不再返回矩形(都是 `void`),不能再在返回值上记栈顶。现在用 `@WrapOperation` 包住 `enableScissor` 里的 `push`,用 `@Coerce Object` 拿到那个私有类型的栈,栈顶经 `ScissorStackAccessor`(`@Invoker("peek")`)去问。`@Accessor` 取私有类型字段、`@ModifyExpressionValue` 改私有类型的值,Mixin 都按精确描述符匹配,走不通。
+- 其余的(`innerFill`、`text(Font, FormattedCharSequence, …)`、`innerBlit(RenderPipeline, GpuTextureView, GpuSampler, …)`、`LivingEntityRenderer.submit`、`KeyboardInput.tick`、`ChatComponent` 的字段与调用、`SoundEngine.play` 里的 `getStream`)靶点原位。
+
+### 实体与世界 ❗
+```java
+EntityType.PIG 等常量 → EntityTypes.PIG;染色方块与物品 → ColorCollection(Blocks.BED.red()、Items.BANNER.white())
+BlockPos.getCenter() → Vec3.atCenterOf(pos)
+DripstoneThickness → SpeleothemThickness;CriteriaTriggers 在 advancements.triggers
+ChatFormatting.getColor() → TextColor.fromLegacyFormat(fmt)
+EntityType.create(level, reason) 带刷怪检查 → 要无条件造出来用 create(level, new EntitySpawnRequest(reason, true))
+Entity 的构造向 level.getNextEntityId() 领编号:ServerLevel 发,计数在 ServerLevel.ENTITY_COUNTER;Level 本身恒回 0
+```
+- `EntityType.create(level, reason)` 带 `featureflag 启用 && (allowedInPeaceful || 非和平)` 的检查,和平难度下怪物回 `null`。场地摆怪的用例用 `EntitySpawnRequest(reason, true)`;蓝图放实体与结构模板同款(`STRUCTURE`,带检查),所以和平难度下的小屋不生成女巫,用例改认猫。
+- 单测里没有世界的实体:构造器要一个 `Level`,用 `Unsafe` 分配一个没构造过的 `ClientLevel`(编号恒为 0,别的什么也不问)。`BatchStart` 对齐实体编号读 `ServerLevel` 的计数。
+- NeoForge 26.2 判"能不能展开鞘翅"看滑翔属性(`neoforge:gliding_flight`),它来自装备的属性修饰,在身体走下一刻时才挂上;刚穿上就起飞会被拒(真玩家也一样)。用例等她真在往下掉再起飞。
+- Tag 的 appender 全是键基:Fabric `valueLookupBuilder(key)` → `builder(key)`;NeoForge 的 `ItemTagsProvider` 只有 `tag(key)`,值→键在 loader 包装层查 `BuiltInRegistries.ITEM.getResourceKey(v)`,common 的值基清单不动。
+
+### 其它
+- MaLiLib `0.29` 的 `LayerRange` 在 `util.position`,有效上下界是 `getMinLayerBoundary/getMaxLayerBoundary`。
+- 端到端的 MCProtocolLib `26.2` 用 Adventure 5:点击事件的命令在 `payload()` 的 `Payload.Text` 里。
+- 按键分类 `KeyMapping.Category` 的语言键由注册 id 推导,所以 1.21.1 的 `key.categories.numen` 在这里是 `key.category.numen_api.companions`;语言文件其余键与 1.21.1 逐个相同(838 个)。
+- `StreamCodec.composite` 上限仍是 12 个字段。
+- 声音:NeoForge `26.2.0.93` 仍带 `SoundInstance.getStream(SoundBufferLibrary, Sound, boolean)` 钩子,原版没有;Fabric 侧 `MixinSoundEngine` 包住 `SoundBufferLibrary.getStream(Identifier, boolean)`(26.2 原版字节码里仍是这个调用)。
+
+### 插件
+本分支带 Curios `16.0.0+26.2`、JEI `30.48.0.244`、Litematica `0.28.8`(MaLiLib `0.29.6`,Fabric 版,普通 `compileOnly`)。不带 YSM、KubeJS、车万女仆、森罗物语厨房,也不带 FTB Quests:这些在 26.2 上都没有可用构建(FTB 的 maven 里只有 26.1.2 与更早的版本)。它们的目录、`settings.gradle` 与 `buildSrc` 的登记、CI 与 CONTRIBUTING 里的跑批命令都已删掉。
+
+### 验证
+双 loader 编译 + 出包 + datagen + 单测(零跳过)+ 默认 GameTest 两个加载器各 434 条 + 慢批 32 条 + 端到端。
+
+### 只在真机客户端才能目视验证的部分
+看一眼的画图(`ClientScenePainter`:反向深度下的方块层、`ChunkSection` UBO、全局设置缓冲、实体与方块实体的提交)、标代号(`SceneLabels` 的底板、连线与字)、`Layer` 的离屏合成、`Quads` 的自建管线、头顶气泡、世界里的 gizmo 线(同意卡描边、寻路调试线)、聊天链接的确认框、HUD 层(含 F1 隐藏)、准星让开轮盘。编译、datagen、GameTest、端到端都覆盖不到,要开客户端看。
