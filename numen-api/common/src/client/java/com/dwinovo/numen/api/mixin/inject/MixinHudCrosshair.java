@@ -4,7 +4,7 @@ import com.dwinovo.numen.api.client.chat.CompanionWheelScreen;
 
 import com.dwinovo.numen.api.client.ui.mc.GuiAlpha;
 import net.minecraft.client.DeltaTracker;
-import net.minecraft.client.gui.Gui;
+import net.minecraft.client.gui.Hud;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 
 import org.spongepowered.asm.mixin.Mixin;
@@ -20,8 +20,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  * <p>准星是反色混合画的(结果 = 准星×(1−底) + 底×(1−准星)),把它的颜色整体乘上几成,结果就在"底"与"反色"之间按几成过渡,
  * 所以这里调的是颜色的三个分量,不是透明度。
  */
-@Mixin(Gui.class)
-public abstract class MixinGuiCrosshair {
+@Mixin(Hud.class)
+public abstract class MixinHudCrosshair {
 
     /** 这一次画准星时颜色是这里调暗的,画完要还。 */
     @Unique

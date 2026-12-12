@@ -72,7 +72,7 @@ public class CompanionWheelScreen extends Screen {
         return -1;
     }
 
-    /** 准星此刻画几成:画准星的那一处每帧来问({@code MixinGuiCrosshair})。 */
+    /** 准星此刻画几成:画准星的那一处每帧来问({@code MixinHudCrosshair})。 */
     public static float crosshairAlpha() {
         if (!(Minecraft.getInstance().gui.screen() instanceof CompanionWheelScreen)) {
             CROSSHAIR.snap(1f);

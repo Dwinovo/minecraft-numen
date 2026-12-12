@@ -19,7 +19,7 @@
     "EditBoxAccessor",
     "ToastManagerAccessor",
     "EntityLevelInvoker",
-    "MixinGuiCrosshair",
+    "MixinHudCrosshair",
     "MixinKeyboardInput",
     "MixinGuiGraphics",
     "GuiGraphicsAccessor",
