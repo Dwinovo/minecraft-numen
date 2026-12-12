@@ -116,10 +116,10 @@ public final class Navigation {
                 toggled++;
             }
         }
-        PathLog.info("{} {} {} walked {} steps dug {} placed {} doors {} body actions {} replans {} took {} ticks wall {} tps {}{} {}", who, event,
+        PathLog.info("{} {} {} walked {} steps dug {} placed {} doors {} body actions {} replans {} took {} ticks wall {}{} {}", who, event,
                 status.running() ? driver : describe(status.outcome()), ledger.steps(), dug, placed, toggled,
                 driver.actions().size(), PathLog.replans(driver.journal()), ticks(),
-                PathLog.seconds(System.nanoTime() - startNanos), PathLog.num(entity.level().tickRateManager().tickrate()),
+                PathLog.seconds(System.nanoTime() - startNanos),
                 extra, PathLog.body(entity));
         trace();
     }

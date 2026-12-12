@@ -85,10 +85,10 @@ public final class Navigator {
     /** 去:交出一次在走的导航,宿主每刻 {@link Navigation#tick} 一次。 */
     public Navigation drive(NavRequest request) {
         ServerPlayer entity = body.entity();
-        PathLog.debug("{} setting out to {} {} budget {}{} tps {} {}", PathLog.who(entity), request.goal(),
+        PathLog.debug("{} setting out to {} {} budget {}{} {}", PathLog.who(entity), request.goal(),
                 PathLog.spec(request.spec()), request.budget(),
                 request.route() != null ? " first along " + PathLog.route(request.route()) : "",
-                PathLog.num(entity.level().tickRateManager().tickrate()), PathLog.body(entity));
+                PathLog.body(entity));
         return new Navigation(new Voyage(body, request.travel(), request.admission(), ports.terrain(), ports.materials(), ports.threats(),
                 request.goal(), request.spec(), request.budget(), request.route(), request.through(), ports.clock()),
                 entity, ports.trace());
