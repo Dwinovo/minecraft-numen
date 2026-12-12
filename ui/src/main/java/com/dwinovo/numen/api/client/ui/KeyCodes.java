@@ -1,8 +1,8 @@
 package com.dwinovo.numen.api.client.ui;
 
 /**
- * NumenUI 用到的键码常量——数值即 GLFW 键码(稳定跨版本),适配层({@code McInput})把原版的输入换成这套编号再交来,
- * 只有小键盘回车先过 {@link #canonical} 并成回车;组件库因此不需要 import 任何 MC/GLFW 类。
+ * NumenUI 用到的键码常量——数值即 GLFW 键码(稳定跨版本),适配层原样透传,只有小键盘回车
+ * 先过 {@link #canonical} 并成回车;组件库因此不需要 import 任何 MC/GLFW 类。
  */
 public final class KeyCodes {
 
@@ -38,6 +38,17 @@ public final class KeyCodes {
      */
     public static int canonical(int keyCode) {
         return keyCode == KP_ENTER ? ENTER : keyCode;
+    }
+
+    /** 数字键(主键盘与小键盘)对应的 1-9;不是数字键是 -1。 */
+    public static int digit(int keyCode) {
+        if (keyCode >= 49 && keyCode <= 57) {
+            return keyCode - 48;
+        }
+        if (keyCode >= 321 && keyCode <= 329) {
+            return keyCode - 320;
+        }
+        return -1;
     }
 
     public static boolean ctrl(int modifiers) {

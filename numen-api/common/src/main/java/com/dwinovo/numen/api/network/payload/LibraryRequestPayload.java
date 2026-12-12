@@ -1,12 +1,12 @@
 package com.dwinovo.numen.api.network.payload;
 
 import com.dwinovo.numen.api.Constants;
-import com.dwinovo.numen.api.brain.Replies;
+import com.dwinovo.numen.api.owner.Replies;
 import com.dwinovo.numen.api.network.Wire;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 
 /**
@@ -21,7 +21,7 @@ public record LibraryRequestPayload(String kind, String op, String json, long re
     }
 
     public static final Type<LibraryRequestPayload> TYPE = new Type<>(
-            Identifier.fromNamespaceAndPath(Constants.MOD_ID, "library_request"));
+            ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "library_request"));
 
     public static final StreamCodec<ByteBuf, LibraryRequestPayload> STREAM_CODEC =
             StreamCodec.composite(

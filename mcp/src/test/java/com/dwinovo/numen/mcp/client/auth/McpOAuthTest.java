@@ -98,7 +98,7 @@ class McpOAuthTest {
     }
 
     private McpServerSpec spec(String clientId) {
-        return new McpServerSpec("files", "http", base + "/mcp", Map.of(), "", List.of(), Map.of(), "", clientId, true, 5, 5);
+        return new McpServerSpec("files", base + "/mcp", Map.of(), "", clientId, true, 5, 5);
     }
 
     // ---- 假服务器 ----

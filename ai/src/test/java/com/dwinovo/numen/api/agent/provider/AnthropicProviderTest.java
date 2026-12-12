@@ -53,7 +53,7 @@ class AnthropicProviderTest {
                 P.buildUserMessage("去挖矿"),
                 P.assistantToRequestItems(new AssistantTurn("",
                         List.of(new LlmToolCall("tu1", "dig", "{}")), extras, "想一想")).get(0),
-                P.buildToolResultMessage("tu1", "挖到了"),
+                Wire.toolResult(P, "tu1", "挖到了"),
                 P.buildUserMessage("<runtime_state/>"));
         JsonObject body = build("你是同伴", messages, P.buildToolList(List.of(look, dig)));
 
@@ -92,7 +92,7 @@ class AnthropicProviderTest {
     @Test
     void markingDoesNotTouchCallerObjects() {
         JsonArray tools = P.buildToolList(List.of(tool("look")));
-        JsonObject user = P.buildToolResultMessage("t1", "结果");
+        JsonObject user = Wire.toolResult(P, "t1", "结果");
         build(null, List.of(user), tools);
         assertFalse(tools.get(0).getAsJsonObject().has("cache_control"));
         assertFalse(user.getAsJsonArray("content").get(0).getAsJsonObject().has("cache_control"));
@@ -116,8 +116,8 @@ class AnthropicProviderTest {
     void consecutiveUserMessagesMergeIntoOne() {
         // 并行工具结果 = 连续多条 user 消息,必须并成一条多块消息,否则 400。
         JsonObject body = build(null, List.of(
-                P.buildToolResultMessage("t1", "结果一"),
-                P.buildToolResultMessage("t2", "结果二"),
+                Wire.toolResult(P, "t1", "结果一"),
+                Wire.toolResult(P, "t2", "结果二"),
                 P.buildUserMessage("继续")), new JsonArray());
         JsonArray msgs = body.getAsJsonArray("messages");
         assertEquals(1, msgs.size());
@@ -252,7 +252,7 @@ class AnthropicProviderTest {
         assertFalse(new AnthropicProvider(new AnthropicCompat(false, false)).buildRequestBody(m, null, List.of(),
                 new JsonArray(), new RequestOptions(0.7, 0, com.dwinovo.numen.api.agent.catalog.ThinkingLevel.AUTO), null)
                 .has("temperature"));
-        ModelSpec noTemp = new ModelSpec("m", m.thinking(), false);
+        ModelSpec noTemp = new ModelSpec("m", m.thinking(), false, false);
         assertFalse(P.buildRequestBody(noTemp, null, List.of(), new JsonArray(),
                 new RequestOptions(0.7, 0, com.dwinovo.numen.api.agent.catalog.ThinkingLevel.AUTO), null)
                 .has("temperature"));

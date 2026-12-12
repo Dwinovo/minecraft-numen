@@ -16,7 +16,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
 
 /**
- * 历史发给模型前的三条规则。
+ * 历史发给模型前的规则。
  *
  * <p>历史如实记录发生过什么(包括切断点),合法序列只在 {@link ProtocolView#forWire} 现算。每条规则
  * 各测一遍,再拿一个协议校验器把所有形状过一遍——服务商拒的正是这三种:没结果的调用、
@@ -50,16 +50,16 @@ class ProtocolViewTest {
         return assertInstanceOf(ConvoState.Msg.Tool.class, msg).content();
     }
 
-    // ---- 规则四:工具结果只发文字 ----
+    // ---- 规则四:工具结果的内容原样往下传(交给模型什么由 WireHistory 算,见 WireHistoryTest) ----
 
     @Test
-    void aToolResultGoesOutAsItsMessageAndNeverCarriesItsStructuredData() {
+    void aToolResultPassesThroughAsTheEnvelopeItIs() {
         String receipt = "{\"success\":true,\"message\":\"ok · 1 call · 0 s\\nreturned: 36\",\"data\":{\"status\":\"ok\","
                 + "\"returned\":[1,2,3,4,5,6,7,8,9]}}";
         List<ConvoState.Msg> wire = ProtocolView.forWire(List.of(user("数一数"), calls("c1", "c2"),
                 new ConvoState.Msg.Tool("c1", receipt), new ConvoState.Msg.Tool("c2", "技能正文,不是信封")));
-        assertEquals("ok · 1 call · 0 s\nreturned: 36", text(wire.get(2)));
-        assertEquals("技能正文,不是信封", text(wire.get(3)), "不是信封的原样");
+        assertEquals(receipt, text(wire.get(2)));
+        assertEquals("技能正文,不是信封", text(wire.get(3)));
     }
 
     // ---- 规则一:悬空调用补结果 ----
@@ -112,7 +112,7 @@ class ProtocolViewTest {
                 user("去挖铁"), calls("c1"), result("c1"), halt("被主人打断"), user("<query>算了</query>")));
 
         assertEquals(4, wire.size(), "Halt 本身不发");
-        assertEquals("（上一轮被打断：被主人打断）\n<query>算了</query>",
+        assertEquals("(the previous turn was cut short: 被主人打断)\n<query>算了</query>",
                 ((ConvoState.Msg.User) wire.get(3)).content());
     }
 
@@ -146,7 +146,7 @@ class ProtocolViewTest {
         List<ConvoState.Msg> wire = ProtocolView.forWire(List.of(
                 user("去挖铁"), halt("被主人打断"), user("算了回来")));
 
-        assertEquals(List.of(user("去挖铁\n\n（上一轮被打断：被主人打断）\n算了回来")), wire);
+        assertEquals(List.of(user("去挖铁\n\n(the previous turn was cut short: 被主人打断)\n算了回来")), wire);
     }
 
     // ---- 正常序列 ----

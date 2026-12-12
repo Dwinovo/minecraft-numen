@@ -1,8 +1,7 @@
 package com.dwinovo.numen.api;
 
 import net.fabricmc.api.ClientModInitializer;
-import net.fabricmc.loader.api.FabricLoader;
-import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
+import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
 import net.minecraft.client.Minecraft;
 
 
@@ -12,9 +11,6 @@ public class NumenFabricClient implements ClientModInitializer {
     public void onInitializeClient() {
         // 下行 payload 的处理体住在客户端源码集,先挂进主源码集的挂点
         com.dwinovo.numen.api.client.ClientPayloadHandlers.install();
-        // 早先用 MOD_ID 当配置根,技能与 mcp_clients 落在了 config/numen_api/。
-        // 先把它们接过来,再让下面各个 init 去读——否则老玩家的配置会凭空消失。
-        com.dwinovo.numen.api.client.ConfigRootMigration.run(FabricLoader.getInstance().getConfigDir());
         // 这台电脑自己的文件住在 config/numen/client/;旧版散放在 config/numen/ 根下的先接过来。
         // 根从 loader 拿,不问 Minecraft
         // (datagen 里模组照样构造,那时没有 Minecraft 实例)。
@@ -28,43 +24,26 @@ public class NumenFabricClient implements ClientModInitializer {
         // 读回上次选择的 GUI 主题(config/numen/client/ui.json)。
         com.dwinovo.numen.api.client.screen.UiTheme.init(com.dwinovo.numen.api.home.Homes.clientDir());
 
-        // N → companion roster panel (chat entry + settings/reset live in there).
-        KeyMappingHelper.registerKeyMapping(com.dwinovo.numen.api.client.NumenKeys.OPEN_ROSTER);
+        // G → companion roster panel (chat entry + settings/reset live in there).
+        KeyBindingHelper.registerKeyBinding(com.dwinovo.numen.api.client.NumenKeys.OPEN_ROSTER);
         // R(hold) → companion wheel; Y → quick chat; V(hold) → quick voice.
-        KeyMappingHelper.registerKeyMapping(com.dwinovo.numen.api.client.NumenKeys.COMPANION_WHEEL);
-        KeyMappingHelper.registerKeyMapping(com.dwinovo.numen.api.client.NumenKeys.TALK_COMPANION);
-        KeyMappingHelper.registerKeyMapping(com.dwinovo.numen.api.client.NumenKeys.QUICK_VOICE);
+        KeyBindingHelper.registerKeyBinding(com.dwinovo.numen.api.client.NumenKeys.COMPANION_WHEEL);
+        KeyBindingHelper.registerKeyBinding(com.dwinovo.numen.api.client.NumenKeys.TALK_COMPANION);
+        KeyBindingHelper.registerKeyBinding(com.dwinovo.numen.api.client.NumenKeys.QUICK_VOICE);
 
-        // HUD: 快捷对话提醒——准星指着同伴时浮「按 [键] 对话」;
-        // toast 横幅同层(错误分类话术等,玩家不开面板也看得见)。
-        // HUD 是 HudElementRegistry 的图层:一层带这三个绘制体。
-        net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry.addLast(
-                net.minecraft.resources.Identifier.fromNamespaceAndPath(Constants.MOD_ID, "talk_hint"),
-                (g, delta) -> {
-                    com.dwinovo.numen.api.client.hud.TalkHint.render(g);
-                    com.dwinovo.numen.api.client.hud.NumenHudToasts.render(g);
-                    com.dwinovo.numen.api.client.notify.MessageNotices.renderHud(g);
-                });
-        // 消息通知开着界面时画在界面上面、接点击(界面的事件每次 init 重置,所以在 init 之后挂)
-        net.fabricmc.fabric.api.client.screen.v1.ScreenEvents.AFTER_INIT.register((client, screen, w, h) -> {
-            net.fabricmc.fabric.api.client.screen.v1.ScreenEvents.afterExtract(screen).register(
-                    (s, g, mouseX, mouseY, delta) ->
-                            com.dwinovo.numen.api.client.notify.MessageNotices.renderOver(g, mouseX, mouseY));
-            net.fabricmc.fabric.api.client.screen.v1.ScreenMouseEvents.allowMouseClick(screen).register(
-                    (s, click) ->
-                            !com.dwinovo.numen.api.client.notify.MessageNotices.click(click.x(), click.y(),
-                                    com.dwinovo.numen.api.client.ui.mc.McInput.button(click.button())));
-        });
+        // HUD:画哪几样、谁压着谁在 NumenHud 里排
+        net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback.EVENT.register(
+                (g, delta) -> com.dwinovo.numen.api.client.hud.NumenHud.render(g));
         net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.END_CLIENT_TICK
                 .register(client -> {
                     com.dwinovo.numen.api.client.NumenKeys.tick();
-                    com.dwinovo.numen.api.client.agent.RemoteCompanions.tick();
+                    com.dwinovo.numen.api.client.agent.ClientCompanions.tick();
                 });
 
         net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents.DISCONNECT
                 .register((handler, client) -> {
                     // 服务端推来的一切都不算了:别让上一个存档的东西漂进下一个存档
-                    com.dwinovo.numen.api.client.agent.RemoteCompanions.disconnected();
+                    com.dwinovo.numen.api.client.agent.ClientCompanions.disconnected();
                     com.dwinovo.numen.api.network.NumenNetwork.disconnectedFromServer();
                     com.dwinovo.numen.api.client.data.ClientNumenState.clear();
                     com.dwinovo.numen.api.client.agent.KnownSkins.clear();
@@ -75,10 +54,15 @@ public class NumenFabricClient implements ClientModInitializer {
                     com.dwinovo.numen.api.client.consent.ConsentCards.clear();
                 });
 
-        // 世界空间的覆盖层走原版 gizmo 通道:BEFORE_GIZMOS 在 LevelRenderer.finalizeGizmoCollection() 之前触发,
-        // 渲染帧的 gizmo 收集器在位,回调里直接 Gizmos.* 提交、当帧出画。
-        // 头顶气泡不在这里——它走实体渲染尾部(MixinLivingEntityRenderer),与名牌同管线,光影下才正常。
-        net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents.BEFORE_GIZMOS
-                .register(context -> com.dwinovo.numen.api.client.consent.ConsentOutlines.emit());
+        // 世界空间的覆盖层(半透明方块阶段之后)。
+        // 头顶气泡不在这里——它走玩家实体渲染尾部(MixinPlayerRenderer),
+        // 与名牌同管线,光影下才正常。
+        net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents.AFTER_TRANSLUCENT
+                .register(context -> {
+                    if (context.matrixStack() != null) {
+                        com.dwinovo.numen.api.client.consent.ConsentOutlines.render(
+                                context.matrixStack(), context.camera());
+                    }
+                });
     }
 }

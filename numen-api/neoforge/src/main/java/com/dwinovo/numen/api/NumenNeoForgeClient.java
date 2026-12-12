@@ -1,22 +1,19 @@
 package com.dwinovo.numen.api;
 
 import net.minecraft.client.Minecraft;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.common.Mod;
-import net.minecraft.resources.Identifier;
-import net.minecraft.server.packs.resources.ResourceManagerReloadListener;
-import net.neoforged.neoforge.client.event.AddClientReloadListenersEvent;
 import net.neoforged.neoforge.common.NeoForge;
 
 
 /**
- * Client entry point. 1.21.5 merged the mod and game event buses; registering
- * registration events (key mappings / GUI layers / reload listeners) on the mod bus
- * and the tick / world-render / disconnect hooks on {@code NeoForge.EVENT_BUS} from
- * the mod constructor still compiles and behaves identically (1.21.8 removed the
- * {@code @EventBusSubscriber(bus=…)} attribute outright), mirroring {@link NumenMod}.
+ * Client entry point. NeoForge has SEPARATE mod and game event buses, so a single
+ * {@code @EventBusSubscriber} can't carry both
+ * — registration events (key mappings / GUI layers / reload listeners) are mod-bus,
+ * the tick / world-render / disconnect hooks are game-bus. We register each on its
+ * own bus from the mod constructor, mirroring {@link NumenMod}.
  */
 @Mod(value = Constants.MOD_ID, dist = Dist.CLIENT)
 public class NumenNeoForgeClient {
@@ -24,10 +21,6 @@ public class NumenNeoForgeClient {
     public NumenNeoForgeClient(IEventBus modBus) {
         // 下行 payload 的处理体住在客户端源码集,先挂进主源码集的挂点
         com.dwinovo.numen.api.client.ClientPayloadHandlers.install();
-        // 早先用 MOD_ID 当配置根,技能与 mcp_clients 落在了 config/numen_api/。
-        // 先把它们接过来,再让下面各个 init 去读——否则老玩家的配置会凭空消失。
-        com.dwinovo.numen.api.client.ConfigRootMigration.run(net.neoforged.fml.loading.FMLPaths.CONFIGDIR.get());
-
         // 这台电脑自己的文件住在 config/numen/client/;旧版散放在 config/numen/ 根下的先接过来。
         // 根从 FML 拿,不问 Minecraft
         // (datagen 里模组照样构造,那时没有 Minecraft 实例)。
@@ -44,24 +37,25 @@ public class NumenNeoForgeClient {
         // Mod bus — registration events.
         modBus.addListener(NumenNeoForgeClient::registerKeyMappings);
         modBus.addListener(NumenNeoForgeClient::registerGuiLayers);
-        modBus.addListener(NumenNeoForgeClient::registerDebugRenderers);
-        // Game bus — per-tick / disconnect / screen.
+        // Game bus — per-tick / world-render / disconnect.
         NeoForge.EVENT_BUS.addListener(NumenNeoForgeClient::onClientTick);
         NeoForge.EVENT_BUS.addListener(NumenNeoForgeClient::onLoggingOut);
-        NeoForge.EVENT_BUS.addListener(NumenNeoForgeClient::onScreenRendered);
-        NeoForge.EVENT_BUS.addListener(NumenNeoForgeClient::onScreenMousePressed);
+        NeoForge.EVENT_BUS.addListener(NumenNeoForgeClient::onRenderLevel);
     }
 
-    static void registerDebugRenderers(net.neoforged.neoforge.client.event.RegisterDebugRenderersEvent event) {
-        // 世界空间的覆盖层走原版 gizmo 通道:注册进 DebugRenderer 的渲染器列表(NeoForge 注册的不受 F3 调试项门控,常驻),
-        // 每帧提取期在 gizmo 收集器作用域内被调用。
-        // 头顶气泡不在这里——它走实体渲染尾部(MixinLivingEntityRenderer),与名牌同管线,光影下才正常。
-        event.register((camX, camY, camZ, debugValues, frustum, partialTick) ->
-                com.dwinovo.numen.api.client.consent.ConsentOutlines.emit());
+    static void onRenderLevel(net.neoforged.neoforge.client.event.RenderLevelStageEvent event) {
+        // 世界空间的覆盖层(半透明方块阶段之后)。
+        // 头顶气泡不在这里——它走玩家实体渲染尾部(MixinPlayerRenderer),
+        // 与名牌同管线,光影下才正常。
+        if (event.getStage() == net.neoforged.neoforge.client.event.RenderLevelStageEvent.Stage
+                .AFTER_TRANSLUCENT_BLOCKS) {
+            com.dwinovo.numen.api.client.consent.ConsentOutlines.render(
+                    event.getPoseStack(), event.getCamera());
+        }
     }
 
     static void registerKeyMappings(net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent event) {
-        // N → companion roster panel (chat entry + settings/reset live in there).
+        // G → companion roster panel (chat entry + settings/reset live in there).
         event.register(com.dwinovo.numen.api.client.NumenKeys.OPEN_ROSTER);
         // R(hold) → companion wheel; Y → quick chat; V(hold) → quick voice.
         event.register(com.dwinovo.numen.api.client.NumenKeys.COMPANION_WHEEL);
@@ -70,42 +64,20 @@ public class NumenNeoForgeClient {
     }
 
     static void registerGuiLayers(net.neoforged.neoforge.client.event.RegisterGuiLayersEvent event) {
-        // HUD: 快捷对话提醒——准星指着同伴时浮「按 [键] 对话」;
-        // toast 横幅同层(错误分类话术等,玩家不开面板也看得见)。
+        // HUD:画哪几样、谁压着谁在 NumenHud 里排
         event.registerAboveAll(
-                Identifier.fromNamespaceAndPath(Constants.MOD_ID, "talk_hint"),
-                (g, delta) -> com.dwinovo.numen.api.client.hud.TalkHint.render(g));
-        event.registerAboveAll(
-                Identifier.fromNamespaceAndPath(Constants.MOD_ID, "numen_toasts"),
-                (g, delta) -> com.dwinovo.numen.api.client.hud.NumenHudToasts.render(g));
-        event.registerAboveAll(
-                Identifier.fromNamespaceAndPath(Constants.MOD_ID, "message_notices"),
-                (g, delta) -> com.dwinovo.numen.api.client.notify.MessageNotices.renderHud(g));
-    }
-
-    /** 消息通知开着界面时画在界面上面。 */
-    static void onScreenRendered(net.neoforged.neoforge.client.event.ScreenEvent.Render.Post event) {
-        com.dwinovo.numen.api.client.notify.MessageNotices.renderOver(
-                event.getGuiGraphics(), event.getMouseX(), event.getMouseY());
-    }
-
-    /** 点在消息通知上的那一下归通知,界面不再处理。 */
-    static void onScreenMousePressed(net.neoforged.neoforge.client.event.ScreenEvent.MouseButtonPressed.Pre event) {
-        if (com.dwinovo.numen.api.client.notify.MessageNotices.click(
-                event.getMouseX(), event.getMouseY(),
-                com.dwinovo.numen.api.client.ui.mc.McInput.button(event.getButton()))) {
-            event.setCanceled(true);
-        }
+                ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "hud"),
+                (g, delta) -> com.dwinovo.numen.api.client.hud.NumenHud.render(g));
     }
 
     static void onClientTick(net.neoforged.neoforge.client.event.ClientTickEvent.Post event) {
         com.dwinovo.numen.api.client.NumenKeys.tick();
-        com.dwinovo.numen.api.client.agent.RemoteCompanions.tick();
+        com.dwinovo.numen.api.client.agent.ClientCompanions.tick();
     }
 
     static void onLoggingOut(net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent.LoggingOut event) {
         // 服务端推来的一切都不算了:别让上一个存档的东西漂进下一个存档
-        com.dwinovo.numen.api.client.agent.RemoteCompanions.disconnected();
+        com.dwinovo.numen.api.client.agent.ClientCompanions.disconnected();
         com.dwinovo.numen.api.network.NumenNetwork.disconnectedFromServer();
         com.dwinovo.numen.api.client.data.ClientNumenState.clear();
         com.dwinovo.numen.api.client.agent.KnownSkins.clear();

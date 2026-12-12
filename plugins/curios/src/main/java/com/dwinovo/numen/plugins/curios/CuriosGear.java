@@ -1,15 +1,11 @@
 package com.dwinovo.numen.plugins.curios;
 
-import net.minecraft.world.entity.EntityTypes;
-
 import com.dwinovo.numen.api.gear.GearSlot;
 import com.dwinovo.numen.api.gear.GearSource;
 import com.dwinovo.numen.api.entity.NumenPlayer;
 
 import net.minecraft.world.item.ItemStack;
 import top.theillusivec4.curios.api.CuriosApi;
-import top.theillusivec4.curios.api.CuriosResources;
-import top.theillusivec4.curios.api.CuriosSlotTypes;
 import top.theillusivec4.curios.api.type.ISlotType;
 import top.theillusivec4.curios.api.type.capability.ICuriosItemHandler;
 import top.theillusivec4.curios.api.type.inventory.ICurioStacksHandler;
@@ -25,12 +21,12 @@ import java.util.TreeSet;
 /**
  * 饰品栏这一处穿戴来源。槽名是 {@code curios:<槽类型>}({@code curios:ring}),同类多格同名。
  *
- * <p>假玩家按 {@code EntityTypes.PLAYER} 拿到和真玩家同一套槽;整合包没给玩家分槽时饰品栏能力不会挂上,
+ * <p>假玩家按 {@code EntityType.PLAYER} 拿到和真玩家同一套槽;整合包没给玩家分槽时饰品栏能力不会挂上,
  * 这里就一格都没有。
  */
 final class CuriosGear implements GearSource {
 
-    static final String PREFIX = CuriosResources.MOD_ID + ":";
+    static final String PREFIX = CuriosApi.MODID + ":";
 
     /** 界面里看得见的槽类型,按 Curios 自己的顺序({@link ISlotType#getOrder})逐格展开。 */
     @Override
@@ -40,7 +36,7 @@ final class CuriosGear implements GearSource {
             return List.of();
         }
         ICuriosItemHandler inv = found.get();
-        Map<String, ISlotType> types = CuriosSlotTypes.getSlotTypes(body.level().isClientSide());
+        Map<String, ISlotType> types = CuriosApi.getSlots(body.level());
         List<ICurioStacksHandler> handlers = new ArrayList<>();
         for (ICurioStacksHandler h : inv.getCurios().values()) {
             if (h.isVisible()) handlers.add(h);
@@ -62,12 +58,12 @@ final class CuriosGear implements GearSource {
     @Override
     public Set<String> kindsOf(NumenPlayer body, ItemStack stack) {
         boolean curio = CuriosApi.getCurio(stack).isPresent()
-                || stack.typeHolder().tags().anyMatch(tag -> tag.location().getNamespace().equals(CuriosResources.MOD_ID));
+                || stack.getTags().anyMatch(tag -> tag.location().getNamespace().equals(CuriosApi.MODID));
         if (!curio) {
             return Set.of();
         }
         Set<String> kinds = new TreeSet<>();
-        for (String id : CuriosSlotTypes.getItemSlotTypes(stack, body.level().isClientSide()).keySet()) {
+        for (String id : CuriosApi.getItemStackSlots(stack, body.level()).keySet()) {
             kinds.add(PREFIX + id);
         }
         return kinds;

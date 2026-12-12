@@ -1,12 +1,12 @@
 package com.dwinovo.numen.api.network.payload;
 
 import com.dwinovo.numen.api.Constants;
-import com.dwinovo.numen.api.brain.Replies;
+import com.dwinovo.numen.api.owner.Replies;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 
 import java.util.List;
@@ -22,7 +22,7 @@ import java.util.Set;
 public record ClientCapsPayload(List<String> provided) implements CustomPacketPayload {
 
     public static final Type<ClientCapsPayload> TYPE = new Type<>(
-            Identifier.fromNamespaceAndPath(Constants.MOD_ID, "client_caps"));
+            ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "client_caps"));
 
     public static final StreamCodec<ByteBuf, ClientCapsPayload> STREAM_CODEC =
             StreamCodec.composite(ByteBufCodecs.STRING_UTF8.apply(ByteBufCodecs.list()), ClientCapsPayload::provided,

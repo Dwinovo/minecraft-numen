@@ -7,7 +7,7 @@ import io.netty.buffer.ByteBuf;
 import net.minecraft.core.UUIDUtil;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
@@ -30,7 +30,7 @@ public record RequestStatePayload(UUID uuid) implements CustomPacketPayload {
     public static final int MAIN_SLOTS = 36;
 
     public static final Type<RequestStatePayload> TYPE = new Type<>(
-            Identifier.fromNamespaceAndPath(Constants.MOD_ID, "request_state"));
+            ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "request_state"));
 
     public static final StreamCodec<ByteBuf, RequestStatePayload> STREAM_CODEC =
             StreamCodec.composite(UUIDUtil.STREAM_CODEC, RequestStatePayload::uuid,
@@ -82,7 +82,7 @@ public record RequestStatePayload(UUID uuid) implements CustomPacketPayload {
         net.minecraft.world.entity.Entity vehicle = numen.getVehicle();
         return new NumenStatePayload(numen.getUUID(), true, items, craft,
                 numen.getFoodData().getFoodLevel(), numen.getFoodData().getSaturationLevel(),
-                inv.getSelectedSlot(), numen.getOffhandItem().copy(), effects,
+                inv.selected, numen.getOffhandItem().copy(), effects,
                 vehicle == null ? "" : com.dwinovo.numen.api.sdk.EntityLabel.of(vehicle),
                 com.dwinovo.numen.api.NumenPlugins.bodyStateFragments(numen));
     }

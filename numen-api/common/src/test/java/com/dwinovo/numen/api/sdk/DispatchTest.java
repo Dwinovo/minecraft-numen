@@ -185,7 +185,9 @@ class DispatchTest {
     }
 
     private static ApiTester.Run run(String code) {
-        return ApiTester.run(null, UUID.randomUUID(), code);
+        UUID companion = UUID.randomUUID();
+        return ApiTester.run(null, companion, code, com.dwinovo.numen.api.script.Modules.factory(),
+                new com.dwinovo.numen.api.seat.SeatedClient());
     }
 
     @Test
@@ -247,7 +249,7 @@ class DispatchTest {
         assertEquals("bad_argument", error.get("kind").getAsString());
         assertTrue(error.get("message").getAsString().startsWith("cake is not a thing to doubt\nusage: "),
                 error.toString());
-        assertEquals("print(numen.api.help(\"gt.gt_echo.doubt\"))", error.get("hint").getAsString());
+        assertEquals("ApiSearch with query \"select:gt.gt_echo.doubt\"", error.get("hint").getAsString());
     }
 
     @Test

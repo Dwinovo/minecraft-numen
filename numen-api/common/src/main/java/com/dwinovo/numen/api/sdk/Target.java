@@ -3,7 +3,7 @@ package com.dwinovo.numen.api.sdk;
 import com.dwinovo.numen.script.ScriptType;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.block.Block;
 
 import java.util.LinkedHashMap;
@@ -41,11 +41,11 @@ public record Target(BlockPos cell, Block block) {
             if (t == null || t.containsKey("id") || !(t.get("name") instanceof String name)) {
                 return new Target(cell, null);
             }
-            Identifier id = Identifier.tryParse(name);
+            ResourceLocation id = ResourceLocation.tryParse(name);
             if (id == null || !BuiltInRegistries.BLOCK.containsKey(id)) {
                 throw new BadValue("expected a Block's name to be a block id; got " + BadValue.given(value));
             }
-            return new Target(cell, BuiltInRegistries.BLOCK.getValue(id));
+            return new Target(cell, BuiltInRegistries.BLOCK.get(id));
         }
 
         @Override
