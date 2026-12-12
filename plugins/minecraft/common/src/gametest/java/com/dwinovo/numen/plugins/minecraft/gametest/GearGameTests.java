@@ -1,5 +1,6 @@
 package com.dwinovo.numen.plugins.minecraft.gametest;
 
+import com.dwinovo.numen.api.gametest.TestBounds;
 import com.dwinovo.numen.api.NumenPlugins;
 import com.dwinovo.numen.api.gear.GearSlot;
 import com.dwinovo.numen.api.gear.GearSource;
@@ -301,7 +302,7 @@ public class GearGameTests {
 
         succeedWhen(helper, () -> {
             // 原版扔出来的掉落物带随机的初速,落在哪不定;场地四周有屏障墙挡着,整块场地圈得住每一种落法
-            var drops = level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, helper.getBounds());
+            var drops = level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, TestBounds.of(helper));
             int shards = drops.stream().filter(e -> e.getItem().is(Items.AMETHYST_SHARD))
                     .mapToInt(e -> e.getItem().getCount()).sum();
             int helmets = drops.stream().filter(e -> e.getItem().is(Items.IRON_HELMET))

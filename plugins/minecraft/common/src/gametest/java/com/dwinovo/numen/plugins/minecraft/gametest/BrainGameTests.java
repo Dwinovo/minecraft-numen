@@ -502,7 +502,7 @@ public class BrainGameTests {
         com.dwinovo.numen.api.entity.Companions.syncRosterToOwner(owner.server, owner);
 
         var before = GameTestKit.received(owner).stream()
-                .filter(p -> p.type().id().getNamespace().equals(com.dwinovo.numen.api.Constants.MOD_ID)).toList();
+                .filter(p -> p.id().getNamespace().equals(com.dwinovo.numen.api.Constants.MOD_ID)).toList();
         helper.assertTrue(before.size() == 1
                         && before.get(0) instanceof com.dwinovo.numen.api.network.payload.ServerHelloPayload opener
                         && opener.protocol() == com.dwinovo.numen.api.owner.Presence.PROTOCOL,

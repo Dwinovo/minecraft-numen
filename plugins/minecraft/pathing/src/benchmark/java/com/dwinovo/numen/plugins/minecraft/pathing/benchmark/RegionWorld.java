@@ -26,13 +26,11 @@ import net.minecraft.nbt.NbtIo;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.Tag;
 import net.minecraft.resources.RegistryDataLoader;
-import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.packs.PackType;
 import net.minecraft.server.packs.repository.ServerPacksSource;
 import net.minecraft.server.packs.resources.MultiPackResourceManager;
 import net.minecraft.world.level.ChunkPos;
-import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelHeightAccessor;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.biome.Biomes;
@@ -44,7 +42,6 @@ import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.level.chunk.PalettedContainer;
 import net.minecraft.world.level.chunk.PalettedContainerRO;
 import net.minecraft.world.level.chunk.storage.RegionFile;
-import net.minecraft.world.level.chunk.storage.RegionStorageInfo;
 
 /**
  * 一块固定存档读进内存:区域文件({@code r.X.Z.mca},32×32 个区块)用原版自己的 {@link RegionFile} 与 {@link NbtIo} 读,
@@ -102,8 +99,7 @@ final class RegionWorld implements WorldSnapshot.Sections {
         }
         RegionWorld world = new RegionWorld(name, props);
         Path file = saveDir.resolve("region").resolve("r." + world.regionX + "." + world.regionZ + ".mca");
-        ResourceKey<Level> dimension = ResourceKey.create(Registries.DIMENSION, ResourceLocation.parse(world.dimension));
-        try (RegionFile region = new RegionFile(new RegionStorageInfo("benchmark", dimension, "chunk"), file, file.getParent(), false)) {
+        try (RegionFile region = new RegionFile(file, file.getParent(), false)) {
             // 区域文件一次只给一个线程读;解方块段是大头,按区块并行
             List<CompoundTag> tags = new java.util.ArrayList<>(REGION * REGION);
             for (int i = 0; i < REGION * REGION; i++) {
@@ -141,10 +137,10 @@ final class RegionWorld implements WorldSnapshot.Sections {
                 continue;
             }
             PalettedContainer<BlockState> states = tag.contains("block_states", Tag.TAG_COMPOUND)
-                    ? BLOCK_STATES.parse(NbtOps.INSTANCE, tag.getCompound("block_states")).getOrThrow(IllegalStateException::new)
+                    ? BLOCK_STATES.parse(NbtOps.INSTANCE, tag.getCompound("block_states")).getOrThrow(false, error -> { throw new IllegalStateException(error); })
                     : new PalettedContainer<>(Block.BLOCK_STATE_REGISTRY, Blocks.AIR.defaultBlockState(), PalettedContainer.Strategy.SECTION_STATES);
             PalettedContainerRO<Holder<Biome>> biomes = tag.contains("biomes", Tag.TAG_COMPOUND)
-                    ? BIOME_CODEC.parse(NbtOps.INSTANCE, tag.getCompound("biomes")).getOrThrow(IllegalStateException::new)
+                    ? BIOME_CODEC.parse(NbtOps.INSTANCE, tag.getCompound("biomes")).getOrThrow(false, error -> { throw new IllegalStateException(error); })
                     : new PalettedContainer<>(BIOMES.asHolderIdMap(), BIOMES.getHolderOrThrow(Biomes.PLAINS), PalettedContainer.Strategy.SECTION_BIOMES);
             sections[index] = new LevelChunkSection(states, biomes);
         }
@@ -156,7 +152,7 @@ final class RegionWorld implements WorldSnapshot.Sections {
         for (int i = 0; props.containsKey("sentinel." + i); i++) {
             String[] f = props.getProperty("sentinel." + i).split(",");
             BlockPos pos = new BlockPos(Integer.parseInt(f[0]), Integer.parseInt(f[1]), Integer.parseInt(f[2]));
-            Block block = BuiltInRegistries.BLOCK.get(ResourceLocation.parse(f[3]));
+            Block block = BuiltInRegistries.BLOCK.get(new ResourceLocation(f[3]));
             if (!view.getBlockState(pos).is(block)) {
                 throw new IllegalStateException("读到的不是固定存档 " + name + ":" + pos.toShortString() + " 应是 " + f[3] + ",却是 " + view.getBlockState(pos));
             }

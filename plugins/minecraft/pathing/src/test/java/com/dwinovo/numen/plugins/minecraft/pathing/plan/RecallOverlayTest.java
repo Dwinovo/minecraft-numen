@@ -320,19 +320,20 @@ class RecallOverlayTest {
     }
 
     private static String describe(Premise premise) {
-        return switch (premise) {
-            case Premise.Fails f -> "fails " + f.cell() + " " + f.reason() + " " + f.detail();
-            case Premise.Holds h -> {
-                Maneuver m = h.maneuver();
-                List<String> parts = new ArrayList<>();
-                parts.add(m.kind() + " " + m.heading() + " " + m.from() + "->" + m.to());
-                parts.add(m.start() + " " + m.landing());
-                parts.add(m.jump() + " " + m.runUp() + " " + m.wading() + " " + m.submerged());
-                parts.add(m.speedFactor() + " " + m.drop() + " " + m.fallDamage() + " " + m.span());
-                parts.add(m.edits().toString());
-                parts.add(Arrays.toString(m.cells()) + " " + m.exposure() + " " + m.support() + " " + m.reversible());
-                yield "holds " + String.join(" | ", parts);
-            }
-        };
+        if (premise instanceof Premise.Fails f) {
+            return "fails " + f.cell() + " " + f.reason() + " " + f.detail();
+        } else {
+            Premise.Holds h = (Premise.Holds) premise;
+            Maneuver m = h.maneuver();
+            List<String> parts = new ArrayList<>();
+            parts.add(m.kind() + " " + m.heading() + " " + m.from() + "->" + m.to());
+            parts.add(m.start() + " " + m.landing());
+            parts.add(m.jump() + " " + m.runUp() + " " + m.wading() + " " + m.submerged());
+            parts.add(m.speedFactor() + " " + m.drop() + " " + m.fallDamage() + " " + m.span());
+            parts.add(m.edits().toString());
+            parts.add(Arrays.toString(m.cells()) + " " + m.exposure() + " " + m.support() + " " + m.reversible());
+            return "holds " + String.join(" | ", parts);
+        
+        }
     }
 }

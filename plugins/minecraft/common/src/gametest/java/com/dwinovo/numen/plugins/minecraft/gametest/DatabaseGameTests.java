@@ -12,7 +12,6 @@ import com.dwinovo.numen.permission.Settings;
 import com.dwinovo.numen.permission.Tier;
 import com.dwinovo.numen.permission.Verb;
 import net.minecraft.gametest.framework.GameTest;
-import net.minecraft.core.HolderLookup;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.level.saveddata.SavedData;
@@ -115,7 +114,7 @@ public class DatabaseGameTests {
         LegacySavedData files = LegacySavedData.of(server);
         SavedData saved = new SavedData() {
             @Override
-            public CompoundTag save(CompoundTag tag, HolderLookup.Provider registries) {
+            public CompoundTag save(CompoundTag tag) {
                 tag.putString("kept", "yes");
                 return tag;
             }

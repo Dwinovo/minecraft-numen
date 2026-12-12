@@ -29,7 +29,7 @@ final class Text {
         } else if (component instanceof TranslatableComponent translatable) {
             out.append(translatable.key());
             List<String> args = new ArrayList<>();
-            translatable.arguments().forEach(arg -> args.add(plain(arg.asComponent())));
+            translatable.args().forEach(arg -> args.add(plain(arg.asComponent())));
             out.append(args);
         }
         component.children().forEach(child -> append(child, out));
@@ -44,7 +44,7 @@ final class Text {
     static List<String> arguments(Component component) {
         List<String> out = new ArrayList<>();
         if (component instanceof TranslatableComponent translatable) {
-            translatable.arguments().forEach(arg -> out.add(plain(arg.asComponent())));
+            translatable.args().forEach(arg -> out.add(plain(arg.asComponent())));
         }
         return out;
     }

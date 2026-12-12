@@ -49,12 +49,15 @@ final class Work {
     /** 这件改动做完了:挖的那一格原来的方块没了,放的那一格已经是那种方块,门已经翻过来,接坠落的水倒了又收回了。 */
     boolean done(Edit edit) {
         BlockState now = rig.world().getBlockState(edit.pos());
-        return switch (edit) {
-            case Edit.Dig dig -> now.getBlock() != dig.state().getBlock();
-            case Edit.Place place -> now.is(place.block());
-            case Edit.Door door -> DoorOpener.opened(door, now);
-            case Edit.Catch caught -> scooped;
-        };
+        if (edit instanceof Edit.Dig dig) {
+            return now.getBlock() != dig.state().getBlock();
+        } else if (edit instanceof Edit.Place place) {
+            return now.is(place.block());
+        } else if (edit instanceof Edit.Door door) {
+            return DoorOpener.opened(door, now);
+        } else {
+            return scooped;
+        }
     }
 
     /** 接坠落的水已经倒下了。 */
@@ -72,12 +75,16 @@ final class Work {
                 rig.act(new ToolChoice(rig.snapshot()).take(state, rig.hotbar).orElse(null));
             }
         }
-        return switch (edit) {
-            case Edit.Dig dig -> dig(dig);
-            case Edit.Place place -> place(place);
-            case Edit.Door door -> DoorOpener.tick(rig, door);
-            case Edit.Catch caught -> poured ? scoop(caught) : pour(caught);
-        };
+        if (edit instanceof Edit.Dig dig) {
+            return dig(dig);
+        } else if (edit instanceof Edit.Place place) {
+            return place(place);
+        } else if (edit instanceof Edit.Door door) {
+            return DoorOpener.tick(rig, door);
+        } else {
+            Edit.Catch caught = (Edit.Catch) edit;
+            return poured ? scoop(caught) : pour(caught);
+        }
     }
 
     // ==================== 挖 ====================
@@ -85,19 +92,22 @@ final class Work {
     private Beat dig(Edit.Dig edit) {
         BlockPos pos = edit.pos();
         rig.look.at(Vec3.atCenterOf(pos));
-        return switch (rig.dig(pos)) {
-            case Mouse.Strike.Swinging s -> Beat.WORKED;
-            case Mouse.Strike.Missed m -> Beat.IDLE;
-            case Mouse.Strike.Broke broke -> {
-                rig.ledger.dug(broke.pos(), broke.before());
-                if (PathLog.debugging()) {
-                    PathLog.debug("{} dug {} {}{}", rig.who, PathLog.pos(broke.pos()), PathLog.block(broke.before()),
-                            broke.pos().equals(pos) ? "" : " (meant to dig " + PathLog.pos(pos) + ")");
-                }
-                yield Beat.WORKED;
+        var selected = rig.dig(pos);
+        if (selected instanceof Mouse.Strike.Swinging) {
+            return Beat.WORKED;
+        } else if (selected instanceof Mouse.Strike.Missed) {
+            return Beat.IDLE;
+        } else if (selected instanceof Mouse.Strike.Broke broke) {
+            rig.ledger.dug(broke.pos(), broke.before());
+            if (PathLog.debugging()) {
+                PathLog.debug("{} dug {} {}{}", rig.who, PathLog.pos(broke.pos()), PathLog.block(broke.before()),
+                        broke.pos().equals(pos) ? "" : " (meant to dig " + PathLog.pos(pos) + ")");
             }
-            case Mouse.Strike.Refused refused -> refused(rig, "dig", refused.pos(), refused.reason());
-        };
+            return Beat.WORKED;
+        } else {
+            Mouse.Strike.Refused refused = (Mouse.Strike.Refused) selected;
+            return refused(rig, "dig", refused.pos(), refused.reason());
+        }
     }
 
     // ==================== 放 ====================
@@ -121,18 +131,19 @@ final class Work {
         body.setShiftKeyDown(true);
         Mouse.Use use = rig.use(face.clicked(), face.side());
         body.setShiftKeyDown(sneaking);
-        return switch (use) {
-            case Mouse.Use.Pressed pressed when !pressed.changes().isEmpty() -> {
-                rig.ledger.used(pressed.changes());
-                if (PathLog.debugging()) {
-                    PathLog.debug("{} placed {} {}", rig.who, PathLog.pos(pos), changes(pressed));
-                }
-                yield Beat.WORKED;
+        if (use instanceof Mouse.Use.Pressed pressed && (!pressed.changes().isEmpty())) {
+            rig.ledger.used(pressed.changes());
+            if (PathLog.debugging()) {
+                PathLog.debug("{} placed {} {}", rig.who, PathLog.pos(pos), changes(pressed));
             }
-            case Mouse.Use.Refused refused -> refused(rig, "place", refused.pos(), refused.reason());
-            case Mouse.Use.Pressed pressed -> Beat.IDLE;
-            case Mouse.Use.Waiting waiting -> Beat.IDLE;
-        };
+            return Beat.WORKED;
+        } else if (use instanceof Mouse.Use.Refused refused) {
+            return refused(rig, "place", refused.pos(), refused.reason());
+        } else if (use instanceof Mouse.Use.Pressed) {
+            return Beat.IDLE;
+        } else {
+            return Beat.IDLE;
+        }
     }
 
     // ==================== 接坠落的水 ====================
@@ -158,17 +169,18 @@ final class Work {
         if (ray == null || ray.getDirection() != face.side()) {
             return Beat.IDLE;
         }
-        return switch (rig.use(face.clicked(), face.side())) {
-            case Mouse.Use.Pressed pressed when !pressed.changes().isEmpty() -> {
-                rig.ledger.used(pressed.changes());
-                poured = rig.world().getBlockState(caught.pos()).is(Blocks.WATER);
-                PathLog.info("{} poured water to break the fall {} feet {} blocks above the landing{}", rig.who, changes(pressed),
-                        PathLog.num(body.getY() - caught.pos().getY()), poured ? "" : ", the water did not land on the landing " + PathLog.pos(caught.pos()));
-                yield Beat.WORKED;
-            }
-            case Mouse.Use.Refused refused -> refused(rig, "pour water", refused.pos(), refused.reason());
-            default -> Beat.IDLE;
-        };
+        var selected = rig.use(face.clicked(), face.side());
+        if (selected instanceof Mouse.Use.Pressed pressed && (!pressed.changes().isEmpty())) {
+            rig.ledger.used(pressed.changes());
+            poured = rig.world().getBlockState(caught.pos()).is(Blocks.WATER);
+            PathLog.info("{} poured water to break the fall {} feet {} blocks above the landing{}", rig.who, changes(pressed),
+                    PathLog.num(body.getY() - caught.pos().getY()), poured ? "" : ", the water did not land on the landing " + PathLog.pos(caught.pos()));
+            return Beat.WORKED;
+        } else if (selected instanceof Mouse.Use.Refused refused) {
+            return refused(rig, "pour water", refused.pos(), refused.reason());
+        } else {
+            return Beat.IDLE;
+        }
     }
 
     /**
@@ -192,16 +204,17 @@ final class Work {
             return Beat.IDLE;
         }
         // 这一下点的是水底下那一块的顶面(水倒下去时贴的那一面),空桶沿视线舀的是它前面这一格水
-        return switch (rig.use(pos.below(), Direction.UP)) {
-            case Mouse.Use.Pressed pressed when !pressed.changes().isEmpty() -> {
-                rig.ledger.used(pressed.changes());
-                scooped = !rig.world().getBlockState(pos).is(Blocks.WATER);
-                PathLog.info("{} took the water back {}{}", rig.who, changes(pressed), scooped ? "" : ", " + PathLog.pos(pos) + " is still water");
-                yield Beat.WORKED;
-            }
-            case Mouse.Use.Refused refused -> refused(rig, "take water back", refused.pos(), refused.reason());
-            default -> Beat.IDLE;
-        };
+        var selected = rig.use(pos.below(), Direction.UP);
+        if (selected instanceof Mouse.Use.Pressed pressed && (!pressed.changes().isEmpty())) {
+            rig.ledger.used(pressed.changes());
+            scooped = !rig.world().getBlockState(pos).is(Blocks.WATER);
+            PathLog.info("{} took the water back {}{}", rig.who, changes(pressed), scooped ? "" : ", " + PathLog.pos(pos) + " is still water");
+            return Beat.WORKED;
+        } else if (selected instanceof Mouse.Use.Refused refused) {
+            return refused(rig, "take water back", refused.pos(), refused.reason());
+        } else {
+            return Beat.IDLE;
+        }
     }
 
     /** 动手被拒:记一行,交出拒绝方自己的理由。 */

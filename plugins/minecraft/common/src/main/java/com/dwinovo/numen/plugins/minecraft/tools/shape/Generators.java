@@ -280,7 +280,7 @@ final class Generators {
         eachColumn(recorded, columns, minY, maxY, density, (rec, pos) -> {
             BlockState ground = rec.at(pos);
             if (ground.is(Blocks.GRASS_BLOCK)) {
-                rec.set(pos.above(), weighted(rec.random(), new Block[]{Blocks.SHORT_GRASS, Blocks.POPPY, Blocks.DANDELION},
+                rec.set(pos.above(), weighted(rec.random(), new Block[]{Blocks.GRASS, Blocks.POPPY, Blocks.DANDELION},
                         new int[]{300, 5, 5}));
             } else if (ground.is(Blocks.SAND)) {
                 rec.set(pos.above(), weighted(rec.random(), new Block[]{Blocks.DEAD_BUSH, Blocks.CACTUS, Blocks.AIR},

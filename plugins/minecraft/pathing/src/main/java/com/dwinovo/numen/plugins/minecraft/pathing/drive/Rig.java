@@ -1,5 +1,6 @@
 package com.dwinovo.numen.plugins.minecraft.pathing.drive;
 
+import com.dwinovo.numen.api.entity.BodyCompat;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -177,7 +178,7 @@ final class Rig implements Craft {
 
     @Override
     public double gravity() {
-        return entity.getGravity();
+        return BodyCompat.gravity(entity);
     }
 
     @Override

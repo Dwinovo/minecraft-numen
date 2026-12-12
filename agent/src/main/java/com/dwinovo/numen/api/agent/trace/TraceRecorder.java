@@ -123,33 +123,29 @@ public final class TraceRecorder {
      * 但它们不在这条链上,不算。
      */
     public void on(LoopEvent event) {
-        switch (event) {
-            case LoopEvent.TurnStarted started -> {
-                inTurn = true;
-                turnRun = started.runId();
-                turnStartedAt = System.currentTimeMillis();
+        if (event instanceof LoopEvent.TurnStarted started) {
+            inTurn = true;
+            turnRun = started.runId();
+            turnStartedAt = System.currentTimeMillis();
+        } else if (event instanceof LoopEvent.ModelUsed used) {
+            if (inTurn && used.purpose() == LoopEvent.Purpose.TURN) {
+                lastBill = new Bill();
+                lastBill.run = turnRun;
+                lastBill.ms = Math.max(0, System.currentTimeMillis() - turnStartedAt);
+                lastBill.in = used.usage().promptTokens();
+                lastBill.out = used.usage().output();
             }
-            case LoopEvent.ModelUsed used -> {
-                if (inTurn && used.purpose() == LoopEvent.Purpose.TURN) {
-                    lastBill = new Bill();
-                    lastBill.run = turnRun;
-                    lastBill.ms = Math.max(0, System.currentTimeMillis() - turnStartedAt);
-                    lastBill.in = used.usage().promptTokens();
-                    lastBill.out = used.usage().output();
-                }
+        } else if (event instanceof LoopEvent.AssistantMessage message) {
+            if (inTurn && lastBill != null && message.runId() == lastBill.run) {
+                lastBill.calls = message.turn().toolCalls().size();
             }
-            case LoopEvent.AssistantMessage message -> {
-                if (inTurn && lastBill != null && message.runId() == lastBill.run) {
-                    lastBill.calls = message.turn().toolCalls().size();
-                }
+        } else if (event instanceof LoopEvent.RunEnded ended) {
+            inTurn = false;
+            if (lastBill != null && lastBill.run != ended.runId()) {
+                lastBill = null;
             }
-            case LoopEvent.RunEnded ended -> {
-                inTurn = false;
-                if (lastBill != null && lastBill.run != ended.runId()) {
-                    lastBill = null;
-                }
-            }
-            default -> { }
+        } else {
+
         }
     }
 

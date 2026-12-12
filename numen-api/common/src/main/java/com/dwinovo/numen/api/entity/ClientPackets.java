@@ -5,7 +5,6 @@ import java.util.List;
 import java.util.Optional;
 
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Holder;
 import net.minecraft.core.Direction;
 import net.minecraft.network.protocol.game.ServerboundAcceptTeleportationPacket;
 import net.minecraft.network.protocol.game.ServerboundClientCommandPacket;
@@ -110,7 +109,7 @@ public final class ClientPackets {
     }
 
     /** 信标界面里定主、副效果。 */
-    public void setBeacon(Optional<Holder<MobEffect>> primary, Optional<Holder<MobEffect>> secondary) {
+    public void setBeacon(Optional<MobEffect> primary, Optional<MobEffect> secondary) {
         body.connection.handleSetBeaconPacket(new ServerboundSetBeaconPacket(primary, secondary));
     }
 

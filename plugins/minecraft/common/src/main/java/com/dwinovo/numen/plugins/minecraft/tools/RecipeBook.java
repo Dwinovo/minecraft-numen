@@ -2,7 +2,7 @@ package com.dwinovo.numen.plugins.minecraft.tools;
 
 import com.dwinovo.numen.api.entity.NumenPlayer;
 import com.dwinovo.numen.api.knowledge.RecipePage;
-import net.minecraft.core.HolderLookup;
+import net.minecraft.core.RegistryAccess;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.Item;
@@ -88,7 +88,7 @@ public final class RecipeBook {
     }
 
     /** 从这些配方里挑出 {@code wanted} 要的,每条描述成一行;一条坏配方只丢它自己。 */
-    static RecipePage collect(Iterable<? extends RecipeHolder<?>> holders, HolderLookup.Provider registries,
+    static RecipePage collect(Iterable<? extends RecipeHolder<?>> holders, RegistryAccess registries,
                          BiPredicate<Recipe<?>, ItemStack> wanted, CraftingRow crafting) {
         List<com.dwinovo.numen.api.knowledge.Recipe> described = new ArrayList<>();
         List<com.dwinovo.numen.api.knowledge.Recipe> skeletons = new ArrayList<>();
@@ -103,7 +103,7 @@ public final class RecipeBook {
                     continue;
                 }
                 if (r instanceof CraftingRecipe cr && isCrafting(r)) {
-                    // 1.21.1 没有 PlacementInfo,空输入表的老启发式保留
+                    // 1.20.4 没有 PlacementInfo,空输入表的老启发式保留
                     if (cr.getIngredients().stream().allMatch(Ingredient::isEmpty)) {
                         continue;
                     }
@@ -144,7 +144,7 @@ public final class RecipeBook {
      * 种只列前几种、记下还有几种)——免得一类料把模型引到某一种具体的东西上。合成缺料时说缺什么用的是同一套叫法。
      */
     static String describeIngredient(Ingredient ing) {
-        List<String> paths = java.util.Arrays.stream(ing.getItems())   // 1.21.1: getItems() -> ItemStack[]
+        List<String> paths = java.util.Arrays.stream(ing.getItems())   // 1.20.4: getItems() -> ItemStack[]
                 .map(s -> BuiltInRegistries.ITEM.getKey(s.getItem()).getPath())
                 .distinct()
                 .toList();

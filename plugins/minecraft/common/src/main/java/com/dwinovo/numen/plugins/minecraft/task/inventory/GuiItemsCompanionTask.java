@@ -130,7 +130,7 @@ public final class GuiItemsCompanionTask extends AbstractCompanionTask<GuiItemsT
                 continue;
             }
             ItemStack there = slot.getItem();
-            if (there.isEmpty() || ItemStack.isSameItemSameComponents(there, stack)
+            if (there.isEmpty() || ItemStack.isSameItemSameTags(there, stack)
                     && there.getCount() < slot.getMaxStackSize(there)) {
                 return slot;
             }

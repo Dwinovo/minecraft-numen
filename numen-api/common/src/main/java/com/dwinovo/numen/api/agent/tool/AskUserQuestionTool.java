@@ -3,7 +3,6 @@ package com.dwinovo.numen.api.agent.tool;
 import com.dwinovo.numen.api.agent.llm.ToolOutcome;
 import com.dwinovo.numen.api.agent.tool.Questions.Question;
 import com.google.gson.JsonArray;
-import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 
 import java.util.LinkedHashMap;
@@ -99,9 +98,9 @@ public final class AskUserQuestionTool implements NumenTool {
     @Override
     public String summary(JsonObject args) {
         if (args.get("questions") instanceof JsonArray list && !list.isEmpty()
-                && list.get(0) instanceof JsonObject first && first.get("header") instanceof JsonElement header
-                && header.isJsonPrimitive()) {
-            return header.getAsString();
+                && list.get(0) instanceof JsonObject first && first.has("header")
+                && first.get("header").isJsonPrimitive()) {
+            return first.get("header").getAsString();
         }
         return "";
     }

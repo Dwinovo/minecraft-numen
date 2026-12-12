@@ -189,24 +189,20 @@ public final class Compactor implements MemoryPort {
      * 历史换了(整理、清空)之后旧回复的用量不再作数——它量的是换掉之前的、更大的上下文——熔断也从头计。
      */
     public void on(LoopEvent event) {
-        switch (event) {
-            case LoopEvent.ModelUsed used -> {
-                if (used.purpose() == LoopEvent.Purpose.TURN) {
-                    responseUnchecked = true;
-                    responseMeasured = used.usage().promptTokens() > 0;
-                    if (responseMeasured) {
-                        lastPromptTokens = used.usage().promptTokens();
-                    }
+        if (event instanceof LoopEvent.ModelUsed used) {
+            if (used.purpose() == LoopEvent.Purpose.TURN) {
+                responseUnchecked = true;
+                responseMeasured = used.usage().promptTokens() > 0;
+                if (responseMeasured) {
+                    lastPromptTokens = used.usage().promptTokens();
                 }
             }
-            case LoopEvent.TranscriptBoundary boundary -> {
-                if (boundary.kind() != LoopEvent.Boundary.HALT) {
-                    lastPromptTokens = 0;
-                    responseUnchecked = false;
-                    failures = 0;
-                }
+        } else if (event instanceof LoopEvent.TranscriptBoundary boundary) {
+            if (boundary.kind() != LoopEvent.Boundary.HALT) {
+                lastPromptTokens = 0;
+                responseUnchecked = false;
+                failures = 0;
             }
-            default -> { }
         }
     }
 

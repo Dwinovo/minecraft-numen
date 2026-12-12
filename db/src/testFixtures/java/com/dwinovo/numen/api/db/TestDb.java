@@ -18,7 +18,7 @@ public final class TestDb implements AutoCloseable {
     private final Engine engine;
     private final Path dir;
     private final Schema[] schemas;
-    private final ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor();
+    private final ExecutorService executor = Executors.newCachedThreadPool();
     private Database database;
 
     public TestDb(Engine engine, Path dir, Schema... schemas) throws Exception {

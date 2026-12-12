@@ -196,7 +196,7 @@ public class InteractGameTests {
             helper.assertTrue(click.done(), "use hit has not finished");
             helper.assertTrue(click.succeeded() && click.outcome().startsWith("left-clicked"),
                     "she did not walk up and hit it: " + click.outcome());
-            helper.assertTrue(companion.canInteractWithBlock(stone, 0.0), "she hit it from out of reach");
+            helper.assertTrue(com.dwinovo.numen.api.entity.BodyCompat.canReachBlock(companion, stone, 0.0), "she hit it from out of reach");
             helper.assertTrue(helper.getLevel().getBlockState(stone).is(Blocks.STONE), "one hit broke the stone");
             CompanionFactory.despawn(helper.getLevel().getServer(), companion);
         });

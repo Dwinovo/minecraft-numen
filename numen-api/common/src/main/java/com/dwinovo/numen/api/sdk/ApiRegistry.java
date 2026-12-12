@@ -113,7 +113,7 @@ public final class ApiRegistry {
         }
         List<ApiFunction> owned = new ArrayList<>();
         for (ApiFunction fn : functions.stream().sorted(java.util.Comparator.comparing(ApiFunction::name)).toList()) {
-            if (!owned.isEmpty() && owned.getLast().name().equals(fn.name())) {
+            if (!owned.isEmpty() && owned.get(owned.size() - 1).name().equals(fn.name())) {
                 throw new IllegalArgumentException("the group " + full + " has the function " + fn.name() + " twice");
             }
             owned.add(fn.in(namespace, group));

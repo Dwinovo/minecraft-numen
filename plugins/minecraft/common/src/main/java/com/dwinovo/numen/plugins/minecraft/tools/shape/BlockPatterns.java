@@ -39,7 +39,7 @@ final class BlockPatterns {
     static List<ShapeApi.PatternChoice> parse(String text) {
         List<String> parts = split(text);
         if (parts.size() == 1) {
-            return List.of(new ShapeApi.PatternChoice(1, blocks(parts.getFirst())));
+            return List.of(new ShapeApi.PatternChoice(1, blocks(parts.get(0))));
         }
         List<ShapeApi.PatternChoice> out = new ArrayList<>();
         for (String part : parts) {

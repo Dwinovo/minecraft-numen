@@ -65,8 +65,8 @@ public final class CompanionFactory {
         if (player.getOwnerUuid() == null) {
             player.setOwnerUuid(ownerUuid);
         }
-        server.getPlayerList().placeNewPlayer(connection, player,
-                CommonListenerCookie.createInitial(profile, false));
+        // 这一代的 createInitial 只收档案(1.20.5 才多一个"转服而来"的布尔)
+        server.getPlayerList().placeNewPlayer(connection, player, CommonListenerCookie.createInitial(profile));
         // An explicit pos (fresh summon, or respawn-at-owner) must WIN over whatever the .dat restored, so
         // apply it AFTER the join: placeNewPlayer internally re-applies the saved .dat, which would otherwise
         // clobber the spawn pos and send a died-then-revived companion back to its death location instead of
@@ -111,11 +111,15 @@ public final class CompanionFactory {
      */
     /** @return 载入的 .dat(供上层读 playerGameType 等玩家级字段);首次召唤无档返回 null */
     private static net.minecraft.nbt.CompoundTag loadPlayerData(MinecraftServer server, NumenPlayer player) {
-        // 1.21.5: PlayerList.load(player) returns Optional<CompoundTag> (predates the
-        // ValueInput IO refactor); Entity.load(CompoundTag) consumes it directly.
-        var maybe = server.getPlayerList().load(player);
-        maybe.ifPresent(player::load);
-        return maybe.orElse(null);
+        // 1.20.2: PlayerList.load(player) returns a nullable CompoundTag (predates both the
+        // Optional wrapper and the ValueInput IO refactor). It already applies the tag to the
+        // player internally and returns it; re-applying via Entity.load(CompoundTag) is a no-op-safe
+        // belt-and-braces restore of position/inventory for a hand-built fake player.
+        net.minecraft.nbt.CompoundTag tag = server.getPlayerList().load(player);
+        if (tag != null) {
+            player.load(tag);
+        }
+        return tag;
     }
 
     /** 正由 Numen 自己移出世界的身体(主线程)。有的平台移除玩家时会发"玩家退出"事件,靠这个分得清是 Numen 收的还是外面请出去的。 */
@@ -142,8 +146,7 @@ public final class CompanionFactory {
         LEAVING.add(player);
         try {
             // 真玩家退出时连接层回调的那一步:公屏"退出了游戏"、存档、移出玩家表,都由原版自己做。她的假连接不会回调,这里替它调
-            player.connection.onDisconnect(new net.minecraft.network.DisconnectionDetails(
-                    net.minecraft.network.chat.Component.translatable("multiplayer.disconnect.quitting")));
+            player.connection.onDisconnect(net.minecraft.network.chat.Component.translatable("multiplayer.disconnect.quitting"));
         } finally {
             LEAVING.remove(player);
         }

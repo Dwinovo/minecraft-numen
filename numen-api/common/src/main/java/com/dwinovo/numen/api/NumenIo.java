@@ -21,7 +21,12 @@ public final class NumenIo {
     /** 停机时等车道排空至多多久;到点还没排空就记一条警告,有写没落下去。 */
     public static final long DRAIN_SECONDS = 10;
 
-    private static final Executor EXECUTOR = Executors.newVirtualThreadPerTaskExecutor();
+    /** 车道的执行体:按需起守护线程,空闲的回收(这一代没有虚拟线程),不拦着进程退出。 */
+    private static final Executor EXECUTOR = Executors.newCachedThreadPool(task -> {
+        Thread thread = new Thread(task, "numen-io");
+        thread.setDaemon(true);
+        return thread;
+    });
     private static final Lanes LANES = new Lanes(EXECUTOR,
             e -> Constants.LOG.warn("[numen-io] {}", e.getMessage()));
 

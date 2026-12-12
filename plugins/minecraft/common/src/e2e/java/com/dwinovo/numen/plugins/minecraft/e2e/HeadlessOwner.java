@@ -37,9 +37,7 @@ import com.dwinovo.numen.api.seat.SeatClient;
 import com.dwinovo.numen.mcp.rpc.RpcException;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
-import net.minecraft.core.RegistryAccess;
-import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 
 import java.io.IOException;
@@ -115,7 +113,7 @@ final class HeadlessOwner implements AutoCloseable {
         ConnectionProfile profile = ProviderLibrary.read("{\"provider\":\"custom\",\"protocol\":\"chat\","
                 + "\"model\":\"e2e-fake\",\"base_url\":\"http://" + spec.host() + ":" + spec.modelPort() + "/v1\"}");
         EntryId profileId = EntryId.parse(providers.create("e2e", profile).id());
-        this.seat = new SeatClient(main, Executors.newVirtualThreadPerTaskExecutor(), this::send);
+        this.seat = new SeatClient(main, Executors.newCachedThreadPool(), this::send);
         this.brains = new ClientBrains(seat, main, companion -> {
             LoopHost made = new LoopHost(new LoopHost.Parts(companion, me, new Home(home.resolve(companion.toString()), io),
                     main, seat, new LlmMind(() -> providers, models), SCRIPT_ONLY, () -> false,
@@ -169,36 +167,36 @@ final class HeadlessOwner implements AutoCloseable {
     // ---- 线上 ----
 
     private static List<String> channels() {
-        return List.of(com.dwinovo.numen.api.network.payload.InstalledPayload.TYPE.id().toString(),
-                FragmentPayload.TO_CLIENT.id().toString(), ServerHelloPayload.TYPE.id().toString(),
-                HelloAckPayload.TYPE.id().toString(), CompanionListPayload.TYPE.id().toString(),
-                SeatPayload.TO_CLIENT.id().toString(), ConsentRequestPayload.TYPE.id().toString(),
-                com.dwinovo.numen.api.network.payload.LibraryPayload.TYPE.id().toString(),
-                com.dwinovo.numen.api.network.payload.ClientUiActionPayload.TYPE.id().toString(),
-                com.dwinovo.numen.api.network.payload.NumenLocationsPayload.TYPE.id().toString(),
-                com.dwinovo.numen.api.network.payload.NumenStatePayload.TYPE.id().toString());
+        return List.of(com.dwinovo.numen.api.network.payload.InstalledPayload.ID.toString(),
+                FragmentPayload.TO_CLIENT_ID.toString(), ServerHelloPayload.ID.toString(),
+                HelloAckPayload.ID.toString(), CompanionListPayload.ID.toString(),
+                SeatPayload.TO_CLIENT.toString(), ConsentRequestPayload.ID.toString(),
+                com.dwinovo.numen.api.network.payload.LibraryPayload.ID.toString(),
+                com.dwinovo.numen.api.network.payload.ClientUiActionPayload.ID.toString(),
+                com.dwinovo.numen.api.network.payload.NumenLocationsPayload.ID.toString(),
+                com.dwinovo.numen.api.network.payload.NumenStatePayload.ID.toString());
     }
 
     private void received(String channel, byte[] data) {
         try {
             ByteBuf buf = Unpooled.wrappedBuffer(data);
-            if (channel.equals(ServerHelloPayload.TYPE.id().toString())) {
-                ServerHelloPayload hello = ServerHelloPayload.STREAM_CODEC.decode(buf);
+            if (channel.equals(ServerHelloPayload.ID.toString())) {
+                ServerHelloPayload hello = ServerHelloPayload.read(new FriendlyByteBuf(buf));
                 if (hello.protocol() == Presence.PROTOCOL) {
                     sendPayload(new HelloPayload(Presence.PROTOCOL));
                     sendPayload(new ClientCapsPayload(List.of()));
                 }
-            } else if (channel.equals(HelloAckPayload.TYPE.id().toString())) {
+            } else if (channel.equals(HelloAckPayload.ID.toString())) {
                 acknowledged.complete(null);
-            } else if (channel.equals(CompanionListPayload.TYPE.id().toString())) {
-                roster(CompanionListPayload.STREAM_CODEC.decode(registryBuf(buf)));
-            } else if (channel.equals(ConsentRequestPayload.TYPE.id().toString())) {
-                ConsentRequestPayload request = ConsentRequestPayload.STREAM_CODEC.decode(registryBuf(buf));
+            } else if (channel.equals(CompanionListPayload.ID.toString())) {
+                roster(CompanionListPayload.read(new FriendlyByteBuf(buf)));
+            } else if (channel.equals(ConsentRequestPayload.ID.toString())) {
+                ConsentRequestPayload request = ConsentRequestPayload.read(new FriendlyByteBuf(buf));
                 if (!request.withdrawn()) {
                     consents.add(request);
                 }
-            } else if (channel.equals(FragmentPayload.TO_CLIENT.id().toString())) {
-                FragmentPayload piece = FragmentPayload.TO_CLIENT_CODEC.decode(buf);
+            } else if (channel.equals(FragmentPayload.TO_CLIENT_ID.toString())) {
+                FragmentPayload piece = FragmentPayload.decoderOf(Wire.TO_CLIENT).apply(new FriendlyByteBuf(buf));
                 CustomPacketPayload whole = NumenNetwork.assembled(inbox, piece);
                 if (whole instanceof CompanionListPayload list) {
                     roster(list);
@@ -209,16 +207,12 @@ final class HeadlessOwner implements AutoCloseable {
                 } else if (whole != null) {
                     seatMessage(whole);
                 }
-            } else if (channel.equals(SeatPayload.TO_CLIENT.id().toString())) {
-                seatMessage(SeatPayload.TO_CLIENT_CODEC.decode(buf));
+            } else if (channel.equals(SeatPayload.TO_CLIENT.toString())) {
+                seatMessage(SeatPayload.decoderOf(Wire.TO_CLIENT).apply(new FriendlyByteBuf(buf)));
             }
         } catch (RuntimeException unreadable) {
             System.out.println("[e2e-owner] could not read a payload on " + channel + ": " + unreadable);
         }
-    }
-
-    private static RegistryFriendlyByteBuf registryBuf(ByteBuf buf) {
-        return new RegistryFriendlyByteBuf(buf, RegistryAccess.fromRegistryOfRegistries(BuiltInRegistries.REGISTRY));
     }
 
     private void seatMessage(CustomPacketPayload payload) {
@@ -244,30 +238,17 @@ final class HeadlessOwner implements AutoCloseable {
     /** 座位上的一条消息送出去:包装、分片、逐片发。 */
     private void send(com.dwinovo.numen.mcp.rpc.RpcMessage message) throws IOException {
         SeatPayload framed = SeatPayload.frame(Wire.TO_SERVER, message);
-        for (CustomPacketPayload packet : Fragments.packets(Wire.TO_SERVER, SeatPayload.TO_SERVER_CODEC, framed,
-                Unpooled::buffer)) {
+        for (CustomPacketPayload packet : Fragments.packets(Wire.TO_SERVER, framed)) {
             sendPayload(packet);
         }
     }
 
     private void sendPayload(CustomPacketPayload payload) {
         ByteBuf buf = Unpooled.buffer();
-        encode(payload, buf);
+        payload.write(new FriendlyByteBuf(buf));
         byte[] bytes = new byte[buf.readableBytes()];
         buf.readBytes(bytes);
-        bot.payload(payload.type().id().toString(), bytes);
-    }
-
-    @SuppressWarnings("unchecked")
-    private static void encode(CustomPacketPayload payload, ByteBuf buf) {
-        switch (payload) {
-            case HelloPayload p -> HelloPayload.STREAM_CODEC.encode(buf, p);
-            case ClientCapsPayload p -> ClientCapsPayload.STREAM_CODEC.encode(buf, p);
-            case SeatPayload p -> SeatPayload.TO_SERVER_CODEC.encode(buf, p);
-            case FragmentPayload p -> FragmentPayload.TO_SERVER_CODEC.encode(buf, p);
-            case ConsentReplyPayload p -> ConsentReplyPayload.STREAM_CODEC.encode(buf, p);
-            default -> throw new IllegalArgumentException("the headless owner does not send " + payload.type().id());
-        }
+        bot.payload(payload.id().toString(), bytes);
     }
 
     // ---- 场景做的事 ----
@@ -313,7 +294,7 @@ final class HeadlessOwner implements AutoCloseable {
 
     /** 答一条征询,和答复框同一个包。 */
     void answer(ConsentRequestPayload request, ConsentAnswer.Decision decision) {
-        sendPayload(new ConsentReplyPayload(request.companion(), request.id(), decision, ""));
+        sendPayload(new ConsentReplyPayload(request.companion(), request.requestId(), decision, ""));
     }
 
     /** 等一个条件成立(别的线程在推进它);到点没有就失败。 */

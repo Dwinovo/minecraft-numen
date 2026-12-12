@@ -2,6 +2,7 @@ package com.dwinovo.numen.api.seat;
 
 import com.dwinovo.numen.api.CompanionEvent;
 import com.dwinovo.numen.api.Constants;
+import com.dwinovo.numen.api.NumenIo;
 import com.dwinovo.numen.api.entity.CompanionEvents;
 import com.dwinovo.numen.api.agent.inbox.EventQueue;
 import com.dwinovo.numen.api.event.NumenEvents;
@@ -17,7 +18,6 @@ import com.dwinovo.numen.mcp.rpc.RpcMessage;
 import net.minecraft.server.level.ServerPlayer;
 
 import java.util.UUID;
-import java.util.concurrent.Executors;
 
 /**
  * 这个服务器上的座位({@link Seats})接到服务端的各处:网络来的包、玩家断线、身体进世界、发给她的事件、注册表的变化、服务器的起停。
@@ -26,8 +26,8 @@ import java.util.concurrent.Executors;
 public final class ServerSeats {
 
     private static final ServerSeatWorld WORLD = new ServerSeatWorld();
-    /** 客户端的请求在虚拟线程上处理:停在等程序结局、等主线程上不占平台线程。 */
-    private static final Seats SEATS = new Seats(WORLD, Executors.newVirtualThreadPerTaskExecutor());
+    /** 客户端的请求在后台线程上处理,不占主线程(这一代没有虚拟线程,停着等程序结局的请求占一条线程)。 */
+    private static final Seats SEATS = new Seats(WORLD, NumenIo.executor());
 
     private ServerSeats() {}
 

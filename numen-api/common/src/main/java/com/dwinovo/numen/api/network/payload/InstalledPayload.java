@@ -1,8 +1,7 @@
 package com.dwinovo.numen.api.network.payload;
 
 import com.dwinovo.numen.api.Constants;
-import io.netty.buffer.ByteBuf;
-import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
 
@@ -13,14 +12,18 @@ import net.minecraft.resources.ResourceLocation;
  */
 public record InstalledPayload() implements CustomPacketPayload {
 
-    public static final Type<InstalledPayload> TYPE = new Type<>(
-            ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "installed"));
-
-    public static final StreamCodec<ByteBuf, InstalledPayload> STREAM_CODEC =
-            StreamCodec.unit(new InstalledPayload());
+    public static final ResourceLocation ID = new ResourceLocation(Constants.MOD_ID, "installed");
 
     @Override
-    public Type<? extends CustomPacketPayload> type() {
-        return TYPE;
+    public ResourceLocation id() {
+        return ID;
+    }
+
+    @Override
+    public void write(FriendlyByteBuf buf) {
+    }
+
+    public static InstalledPayload read(FriendlyByteBuf buf) {
+        return new InstalledPayload();
     }
 }

@@ -90,35 +90,38 @@ public record ScriptCatalog(Map<String, Map<String, Function>> groups, ModuleSou
         if (value == null || type == null) {
             return value;
         }
-        return switch (type) {
-            case ScriptType.Named n -> {
-                ScriptType.Class c = classes.get(n.name());
-                if (c == null) {
-                    yield value;
-                }
-                Object inner = value;
-                if (c.items() != null && value instanceof java.util.List<?> list) {
-                    inner = list.stream().map(v -> mark(v, c.items(), wrap)).toList();
-                } else if (value instanceof Map<?, ?> map) {
-                    inner = fields(map, c, wrap);
-                }
-                yield c.home() == null ? inner : wrap.apply(c, inner);
+        if (type instanceof ScriptType.Named n) {
+            ScriptType.Class c = classes.get(n.name());
+            if (c == null) {
+                return value;
             }
-            case ScriptType.ListOf l -> value instanceof java.util.List<?> list
+            Object inner = value;
+            if (c.items() != null && value instanceof java.util.List<?> list) {
+                inner = list.stream().map(v -> mark(v, c.items(), wrap)).toList();
+            } else if (value instanceof Map<?, ?> map) {
+                inner = fields(map, c, wrap);
+            }
+            return c.home() == null ? inner : wrap.apply(c, inner);
+        } else if (type instanceof ScriptType.ListOf l) {
+            return value instanceof java.util.List<?> list
                     ? list.stream().map(v -> mark(v, l.item(), wrap)).toList() : value;
-            case ScriptType.MapOf m -> value instanceof Map<?, ?> map ? values(map, m.value(), wrap) : value;
-            case ScriptType.Table t -> value instanceof Map<?, ?> map ? fields(map, t.fields(), wrap) : value;
-            case ScriptType.Union u -> {
-                for (ScriptType option : u.options()) {
-                    if (fits(value, option)) {
-                        yield mark(value, option, wrap);
-                    }
+        } else if (type instanceof ScriptType.MapOf m) {
+            return value instanceof Map<?, ?> map ? values(map, m.value(), wrap) : value;
+        } else if (type instanceof ScriptType.Table t) {
+            return value instanceof Map<?, ?> map ? fields(map, t.fields(), wrap) : value;
+        } else if (type instanceof ScriptType.Union u) {
+            for (ScriptType option : u.options()) {
+                if (fits(value, option)) {
+                    return mark(value, option, wrap);
                 }
-                yield value;
             }
-            case ScriptType.Simple s -> value;
-            case ScriptType.Choice c -> value;
-        };
+            return value;
+        } else if (type instanceof ScriptType.Simple s) {
+            return value;
+        } else {
+            ScriptType.Choice c = (ScriptType.Choice) type;
+            return value;
+        }
     }
 
     /** 一个类的字段(连同继承来的)按各自的类型标。 */
@@ -169,15 +172,21 @@ public record ScriptCatalog(Map<String, Map<String, Function>> groups, ModuleSou
 
     /** 一个值是哪种基本值;不是脚本里会有的值是 null。 */
     private static ScriptType.Kind kindOf(Object value) {
-        return switch (value) {
-            case null -> ScriptType.Kind.NIL;
-            case Boolean b -> ScriptType.Kind.BOOLEAN;
-            case Number n -> ScriptType.Kind.NUMBER;
-            case String s -> ScriptType.Kind.STRING;
-            case java.util.List<?> l -> ScriptType.Kind.LIST;
-            case Map<?, ?> m -> ScriptType.Kind.TABLE;
-            default -> null;
-        };
+        if (value == null) {
+            return ScriptType.Kind.NIL;
+        } else if (value instanceof Boolean) {
+            return ScriptType.Kind.BOOLEAN;
+        } else if (value instanceof Number) {
+            return ScriptType.Kind.NUMBER;
+        } else if (value instanceof String) {
+            return ScriptType.Kind.STRING;
+        } else if (value instanceof java.util.List<?>) {
+            return ScriptType.Kind.LIST;
+        } else if (value instanceof Map<?, ?>) {
+            return ScriptType.Kind.TABLE;
+        } else {
+            return null;
+        }
     }
 
     /** 这个函数;没有是 null。 */

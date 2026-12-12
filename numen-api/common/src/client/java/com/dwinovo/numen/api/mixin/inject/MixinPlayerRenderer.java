@@ -19,7 +19,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  *
  * <h2>为什么挂在 HEAD 而不是 TAIL</h2>
  * 替换同伴身体的插件(如车万女仆插件)靠取消 {@code RenderPlayerEvent.Pre} 来接管
- * 渲染,而 NeoForge 把那个事件编译成 {@code if (post(pre)) return;}——取消等于本方法
+ * 渲染,而 Forge 把那个事件编译成 {@code if (post(pre)) return;}——取消等于本方法
  * 整个提前返回,挂在尾部的东西一个都不跑。气泡是同伴的核心表达,不能因为换了个
  * 模型就没了。挂在头部则先于那次判断执行,谁接管身体都不影响。
  *

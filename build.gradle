@@ -1,10 +1,13 @@
 plugins {
-    // see https://fabricmc.net/develop/ for new versions
-    // 1.21.1 is an obfuscated MC version → use the -remap loom variant (the plain
-    // net.fabricmc.fabric-loom is the unobf path used on 26.1+). Same 1.14.x line.
-    id 'net.fabricmc.fabric-loom-remap' version '1.14.10' apply false
-    // see https://projects.neoforged.net/neoforged/moddevgradle for new versions
-    id 'net.neoforged.moddev' version '2.0.141' apply false
+    // 1.20.2 的工具链是 Java 17;Loom 1.14 那一线要 Java 21,这里钉 1.6 那一线(Java 17 可用)。
+    // 1.20.2 用官方 Mojang 映射,所以是普通的 fabric-loom,不是 -remap 那个。
+    id 'fabric-loom' version '1.6-SNAPSHOT' apply false
+    // Forge(ForgeGradle、MixinGradle)与 common(VanillaGradle)在各自的 build.gradle 里应用。版本只在这里写:子项目继承父项目的
+    // 构建脚本类路径,两个插件共用的库(srgutils)要在同一处解析成一份,各写各的话父子项目里一个用 VanillaGradle、一个用 ForgeGradle
+    // 时,子项目里 ForgeGradle 会读到 VanillaGradle 带的那一版。
+    id 'net.minecraftforge.gradle' version '[6.0,6.2)' apply false
+    id 'org.spongepowered.mixin' version '0.7-SNAPSHOT' apply false
+    id 'org.spongepowered.gradle.vanilla' version '0.2.1-SNAPSHOT' apply false
 }
 
 // mod_id 与 mod_name 因模组而异(numen=Numen API 引擎,numen_minecraft=内置的 Minecraft 插件),不能放全树共享的 gradle.properties,
@@ -20,15 +23,11 @@ allprojects { ext.mod_id = 'numen' }
 // dependencies {} 里要取别的项目的源码集或任务,写 rootProject.project(路径):那里的 project(路径) 是依赖处理器的方法,
 // 返回的是项目依赖,不是项目本身。
 
-// 各模块的套件名,GameTest 与评测各一个(没有就不写)。套件按名字报到(资源 META-INF/numen/gametest/套件名)、由运行配置选;
-// 模块与套件名的对应只在这里定义,各加载器的 GameTest 运行配置与评测的运行配置都从这张表取默认值。
+// 各模块的 GameTest 套件名(没有就不写)。套件按名字报到(资源 META-INF/numen/gametest/套件名)、由运行配置选;
+// 模块与套件名的对应只在这里定义,各加载器的 GameTest 运行配置都从这张表取默认值。
 ext.numenSuites = [
-        ':plugins:minecraft:common'  : [gametest: 'numen', bench: 'vanilla'],
+        ':plugins:minecraft:common'  : [gametest: 'numen'],
         ':plugins:minecraft:pathing' : [gametest: 'numen_pathing'],
-        ':plugins:tlm'   : [gametest: 'numen_tlm', bench: 'tlm'],
-        ':plugins:ysm:gametest': [gametest: 'numen_ysm'],
-        ':plugins:ftbquests': [gametest: 'numen_ftbquests'],
-        ':plugins:kubejs': [gametest: 'numen_kubejs'],
 ]
 // Numen 本体的 GameTest 跑批(两个加载器上都是这一份)带哪些模块的用例;联动的 GameTest 另开一次,不在里面。
 ext.numenGameTestModules = [':plugins:minecraft:common', ':plugins:minecraft:pathing']
@@ -54,9 +53,9 @@ subprojects {
     }
 }
 
-['numen-api:common', 'numen-api:fabric', 'numen-api:neoforge'].each { path ->
+['numen-api:common', 'numen-api:fabric', 'numen-api:forge'].each { path ->
     project(path) {
-        // 内部模块身份必须与内置的 Minecraft 插件区分:两个模组的子项目同名(common/fabric/neoforge),
+        // 内部模块身份必须与内置的 Minecraft 插件区分:两个模组的子项目同名(common/fabric/forge),
         // 若 group 也相同,Gradle 会把 project(':numen-api:common') 依赖按"同一模块"做版本
         // 冲突解析,直接指回插件自己形成任务自环。发布坐标不受影响——numen-api-common.gradle
         // 的 publication 显式写 groupId。
@@ -65,7 +64,7 @@ subprojects {
 }
 
 // 内置的 Minecraft 插件:原版内容,和别的插件并排,随引擎一起发(内嵌进引擎的 jar)。
-['plugins:minecraft:common', 'plugins:minecraft:fabric', 'plugins:minecraft:neoforge', 'plugins:minecraft:pathing'].each { path ->
+['plugins:minecraft:common', 'plugins:minecraft:fabric', 'plugins:minecraft:forge', 'plugins:minecraft:pathing'].each { path ->
     project(path) {
         ext.mod_id = 'numen_minecraft'
         ext.mod_name = 'Numen Minecraft'

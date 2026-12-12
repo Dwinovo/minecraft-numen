@@ -61,7 +61,7 @@ class BoxesTest {
         assertEquals(Boxes.Fill.WHOLE, fill(Blocks.STONE.defaultBlockState()));
         assertEquals(Boxes.Fill.WHOLE, fill(Blocks.OAK_LEAVES.defaultBlockState()));
         assertEquals(Boxes.Fill.EMPTY, fill(Blocks.AIR.defaultBlockState()));
-        assertEquals(Boxes.Fill.EMPTY, fill(Blocks.SHORT_GRASS.defaultBlockState()));
+        assertEquals(Boxes.Fill.EMPTY, fill(Blocks.GRASS.defaultBlockState()));
         assertEquals(Boxes.Fill.EMPTY, fill(Blocks.WATER.defaultBlockState()));
         assertEquals(Boxes.Fill.PARTIAL, fill(Blocks.OAK_SLAB.defaultBlockState()));
         assertEquals(Boxes.Fill.PARTIAL, fill(Blocks.OAK_STAIRS.defaultBlockState()));

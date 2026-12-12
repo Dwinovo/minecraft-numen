@@ -182,7 +182,7 @@ public final class ConsentCards {
         for (ConsentRequestPayload.Remember one : p.remember()) {
             remembers.add(one.kind().word() + " " + one.what().getString());
         }
-        return new ConsentVenues.Offer(p.id(), p.companion(), name(p.companion()), String.join("; ", doing), remembers);
+        return new ConsentVenues.Offer(p.requestId(), p.companion(), name(p.companion()), String.join("; ", doing), remembers);
     }
 
     /** 花名册里的名字;不在花名册里是 "?"。 */
@@ -218,7 +218,7 @@ public final class ConsentCards {
             said = said.substring(0, ConsentReplyPayload.MAX_NOTE_LENGTH);
         }
         ConsentAnswer.Decision decision = DECISIONS[key];
-        NumenNetwork.sendToServer(new ConsentReplyPayload(card.companion(), card.request.id(), decision, said));
+        NumenNetwork.sendToServer(new ConsentReplyPayload(card.companion(), card.request.requestId(), decision, said));
         ClientSeats.services().venues().clear(card.companion(), null);
         card.chosen = key;
         card.note = said;

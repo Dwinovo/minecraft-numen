@@ -1,7 +1,6 @@
 package com.dwinovo.numen.api.platform;
 
 import com.dwinovo.numen.api.platform.services.IBlockEntityUpdateTag;
-import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.level.block.entity.BlockEntity;
 
@@ -9,7 +8,7 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 public final class FabricBlockEntityUpdateTag implements IBlockEntityUpdateTag {
 
     @Override
-    public void apply(BlockEntity blockEntity, CompoundTag updateTag, HolderLookup.Provider registries) {
-        blockEntity.loadWithComponents(updateTag, registries);
+    public void apply(BlockEntity blockEntity, CompoundTag updateTag) {
+        blockEntity.load(updateTag);
     }
 }

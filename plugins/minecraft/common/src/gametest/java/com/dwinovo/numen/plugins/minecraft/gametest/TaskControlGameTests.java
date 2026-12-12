@@ -1,5 +1,6 @@
 package com.dwinovo.numen.plugins.minecraft.gametest;
 
+import net.minecraft.util.Mth;
 import com.dwinovo.numen.api.gametest.Bodies;
 import com.dwinovo.numen.api.agent.provider.LlmToolCall;
 import com.dwinovo.numen.api.agent.tool.ToolRegistry;
@@ -67,7 +68,7 @@ public class TaskControlGameTests {
         @Fn("Stand still for a while, as background work.")
         @Example("gt.gt_long.linger(40)")
         public static Job<Void> linger(ServerCall call, Ticks args) {
-            return Job.of(new LingerRecord(call, Math.clamp(args.ticks(), 1, 1200)));
+            return Job.of(new LingerRecord(call, Mth.clamp(args.ticks(), 1, 1200)));
         }
     }
 

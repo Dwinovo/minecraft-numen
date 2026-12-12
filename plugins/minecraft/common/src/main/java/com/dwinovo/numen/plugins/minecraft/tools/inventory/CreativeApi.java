@@ -16,6 +16,7 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 
 import java.util.Optional;
+import net.minecraft.util.Mth;
 
 /**
  * {@code minecraft.creative}:创造模式才有的事——凭空取东西,原版创造物品栏的假体。
@@ -54,11 +55,11 @@ public final class CreativeApi {
         if (refused != null) {
             throw refused;
         }
-        int want = Math.clamp(args.count().orElse(1), 1, GIVE_MAX);
+        int want = Mth.clamp(args.count().orElse(1), 1, GIVE_MAX);
         // 按满栈分批塞;背包塞不下的原版 add 会留在栈里,掉在脚下
         int remaining = want;
         while (remaining > 0) {
-            int n = Math.min(remaining, item.getDefaultMaxStackSize());
+            int n = Math.min(remaining, item.getMaxStackSize());
             ItemStack stack = new ItemStack(item, n);
             if (!companion.getInventory().add(stack) && !stack.isEmpty()) {
                 companion.drop(stack, false);

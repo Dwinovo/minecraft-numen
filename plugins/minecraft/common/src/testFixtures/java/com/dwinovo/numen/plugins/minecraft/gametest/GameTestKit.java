@@ -38,7 +38,7 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * 同伴行为的游戏内自动化用例的共用件。用例在无头 gameTestServer 里跑({@code gradlew :neoforge:runGameTestServer}):
+ * 同伴行为的游戏内自动化用例的共用件。用例在无头 gameTestServer 里跑({@code gradlew :plugins:minecraft:forge:runGameTestServer}):
  * 在结构模板圈出的场地里,用真实的生成路径拉起同伴、经真实任务队列下发指令,按 tick 轮询断言
  * 世界状态——退出码 = 失败用例数,可直接进 CI。
  *
@@ -696,7 +696,7 @@ public final class GameTestKit {
         OwnerLine line = new OwnerLine(true);
         LINES.put(profile.getId(), line);
         server.getPlayerList().placeNewPlayer(line, player,
-                net.minecraft.server.network.CommonListenerCookie.createInitial(profile, false));
+                net.minecraft.server.network.CommonListenerCookie.createInitial(profile));
         com.dwinovo.numen.api.gametest.MockConnection.INSTANCE.installed(player);
         if (companion != null) {
             companion.setOwnerUuid(player.getUUID());
@@ -886,10 +886,10 @@ public final class GameTestKit {
         OwnerSeat(net.minecraft.server.level.ServerPlayer owner) {
             this.owner = owner;
             this.client = new com.dwinovo.numen.api.seat.SeatClient(main::add,
-                    java.util.concurrent.Executors.newVirtualThreadPerTaskExecutor(), message ->
+                    java.util.concurrent.Executors.newCachedThreadPool(), message ->
                     com.dwinovo.numen.api.seat.ServerSeats.received(com.dwinovo.numen.api.network.Fragments.crossed(
                             com.dwinovo.numen.api.network.Wire.TO_SERVER,
-                            com.dwinovo.numen.api.network.payload.SeatPayload.TO_SERVER_CODEC,
+                            com.dwinovo.numen.api.network.payload.SeatPayload.decoderOf(com.dwinovo.numen.api.network.Wire.TO_SERVER),
                             com.dwinovo.numen.api.network.payload.SeatPayload.frame(
                                     com.dwinovo.numen.api.network.Wire.TO_SERVER, message)), owner));
         }
@@ -899,10 +899,10 @@ public final class GameTestKit {
             for (net.minecraft.network.protocol.common.custom.CustomPacketPayload payload : received(owner)) {
                 if (payload instanceof com.dwinovo.numen.api.network.payload.FragmentPayload piece) {
                     fragments++;
-                    io.netty.buffer.ByteBuf wire = io.netty.buffer.Unpooled.buffer();
-                    com.dwinovo.numen.api.network.payload.FragmentPayload.TO_CLIENT_CODEC.encode(wire, piece);
+                    net.minecraft.network.FriendlyByteBuf wire = new net.minecraft.network.FriendlyByteBuf(io.netty.buffer.Unpooled.buffer());
+                    piece.write(wire);
                     payload = com.dwinovo.numen.api.network.NumenNetwork.assembled(inbox,
-                            com.dwinovo.numen.api.network.payload.FragmentPayload.TO_CLIENT_CODEC.decode(wire));
+                            com.dwinovo.numen.api.network.payload.FragmentPayload.decoderOf(com.dwinovo.numen.api.network.Wire.TO_CLIENT).apply(wire));
                 }
                 if (payload instanceof com.dwinovo.numen.api.network.payload.SeatPayload seat) {
                     com.dwinovo.numen.mcp.rpc.RpcMessage message;

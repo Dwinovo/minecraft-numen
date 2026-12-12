@@ -45,33 +45,28 @@ public final class ProtocolView {
         // 被切断的模型回复,等着写进下一条 user 的开头
         List<String> cutReplies = new ArrayList<>();
         for (ConvoState.Msg msg : history) {
-            switch (msg) {
-                case ConvoState.Msg.Assistant a -> {
-                    answer(out, open, CLOSED_BEFORE_RESULT);
-                    cutReplies.clear();
-                    out.add(a);
-                    open.addAll(a.turn().toolCalls());
+            if (msg instanceof ConvoState.Msg.Assistant a) {
+                answer(out, open, CLOSED_BEFORE_RESULT);
+                cutReplies.clear();
+                out.add(a);
+                open.addAll(a.turn().toolCalls());
+            } else if (msg instanceof ConvoState.Msg.Tool t) {
+                open.removeIf(call -> call.id().equals(t.toolCallId()));
+                out.add(t);
+            } else if (msg instanceof ConvoState.Msg.Halt h) {
+                if (open.isEmpty()) {
+                    cutReplies.add(h.reason());
+                } else {
+                    answer(out, open, h.reason());
                 }
-                case ConvoState.Msg.Tool t -> {
-                    open.removeIf(call -> call.id().equals(t.toolCallId()));
-                    out.add(t);
+            } else if (msg instanceof ConvoState.Msg.User u) {
+                answer(out, open, CLOSED_BEFORE_RESULT);
+                StringBuilder content = new StringBuilder();
+                for (String reason : cutReplies) {
+                    content.append("(the previous turn was cut short: ").append(reason).append(")\n");
                 }
-                case ConvoState.Msg.Halt h -> {
-                    if (open.isEmpty()) {
-                        cutReplies.add(h.reason());
-                    } else {
-                        answer(out, open, h.reason());
-                    }
-                }
-                case ConvoState.Msg.User u -> {
-                    answer(out, open, CLOSED_BEFORE_RESULT);
-                    StringBuilder content = new StringBuilder();
-                    for (String reason : cutReplies) {
-                        content.append("(the previous turn was cut short: ").append(reason).append(")\n");
-                    }
-                    cutReplies.clear();
-                    appendUser(out, content.append(u.content()).toString());
-                }
+                cutReplies.clear();
+                appendUser(out, content.append(u.content()).toString());
             }
         }
         answer(out, open, CLOSED_BEFORE_RESULT);

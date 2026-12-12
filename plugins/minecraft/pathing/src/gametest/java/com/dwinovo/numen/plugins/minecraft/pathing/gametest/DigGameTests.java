@@ -19,9 +19,6 @@ import com.dwinovo.numen.plugins.minecraft.pathing.search.Route;
 import com.dwinovo.numen.plugins.minecraft.pathing.spec.RouteSpec;
 
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Holder;
-import net.minecraft.core.component.DataComponents;
-import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.BeforeBatch;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestAssertException;
@@ -32,7 +29,6 @@ import net.minecraft.world.entity.ExperienceOrb;
 import net.minecraft.world.entity.animal.Chicken;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Block;
@@ -238,10 +234,8 @@ public class DigGameTests {
         wall(t, 8, 3, Blocks.OBSIDIAN);
         TestBody body = t.body(4, 1, 5);
         ItemStack pickaxe = new ItemStack(Items.DIAMOND_PICKAXE);
-        Holder<Enchantment> mending = t.level.registryAccess().registryOrThrow(Registries.ENCHANTMENT)
-                .getHolderOrThrow(Enchantments.MENDING);
-        pickaxe.enchant(mending, 1);
-        pickaxe.set(DataComponents.DAMAGE, 1000);
+        pickaxe.enchant(Enchantments.MENDING, 1);
+        pickaxe.setDamageValue(1000);
         body.getInventory().setItem(0, pickaxe);
         DigWatch watch = new DigWatch(body);
         watch.install();

@@ -8,7 +8,9 @@ import com.dwinovo.numen.api.describe.Descriptions;
 import com.dwinovo.numen.api.sdk.NearbyEntities;
 import com.dwinovo.numen.plugins.minecraft.tools.ScanOps;
 import com.dwinovo.numen.plugins.minecraft.tools.ToolParse;
+import com.dwinovo.numen.api.entity.BodyCompat;
 import com.dwinovo.numen.api.entity.NumenPlayer;
+import net.minecraft.util.Mth;
 import com.dwinovo.numen.api.permission.Owners;
 import com.dwinovo.numen.api.sdk.BlockAt;
 import com.dwinovo.numen.api.sdk.Call;
@@ -240,7 +242,7 @@ public final class ScanApi {
     @SeeAlso({"minecraft.scan.entity", "minecraft.scan.map", "minecraft.fight.attack", "minecraft.use.entity"})
     public static List<Seen> entities(ServerCall call, Entities args) {
         NumenPlayer self = call.her();
-        double radius = Math.clamp(args.radius().orElse((double) DEFAULT_ENTITY_RADIUS), MIN_ENTITY_RADIUS,
+        double radius = Mth.clamp(args.radius().orElse((double) DEFAULT_ENTITY_RADIUS), MIN_ENTITY_RADIUS,
                 MAX_ENTITY_RADIUS);
         Kind filter = args.typeFilter().orElse(Kind.ALL);
         List<Entity> raw = NearbyEntities.within(self, radius, Entity.class, Entity::isAlive);
@@ -394,7 +396,7 @@ public final class ScanApi {
         double distance = Math.sqrt(self.distanceToSqr(Vec3.atCenterOf(pos)));
         return new BlockInfo(BlockAt.of(pos, state), properties, state.isAir(), state.isSolid(),
                 !state.getFluidState().isEmpty(), hardness, hardness < 0, needsTool, handIsRightTool,
-                Math.round(distance * 10.0) / 10.0, self.canInteractWithBlock(pos, 0.0),
+                Math.round(distance * 10.0) / 10.0, BodyCompat.canReachBlock(self, pos, 0.0),
                 Descriptions.of(Questions.BLOCK, self, pos));
     }
 

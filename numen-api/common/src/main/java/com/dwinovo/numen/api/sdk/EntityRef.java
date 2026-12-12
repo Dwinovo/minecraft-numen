@@ -34,12 +34,15 @@ public record EntityRef(String label) {
      * @throws ApiError {@link ErrorKind#BAD_ARGUMENT}:撞码,同一个短码对着好几只,列出是哪几只
      */
     public Entity in(ServerLevel level) {
-        return switch (EntityLabel.find(level, label)) {
-            case EntityLabel.Match.Found<Entity> found -> found.entity();
-            case EntityLabel.Match.None<Entity> none -> null;
-            case EntityLabel.Match.Ambiguous<Entity> clash ->
-                    throw new ApiError(ErrorKind.BAD_ARGUMENT, clashed(label, clash.candidates()), null);
-        };
+        EntityLabel.Match<Entity> match = EntityLabel.find(level, label);
+        if (match instanceof EntityLabel.Match.Found<Entity> found) {
+            return found.entity();
+        } else if (match instanceof EntityLabel.Match.None) {
+            return null;
+        } else {
+            throw new ApiError(ErrorKind.BAD_ARGUMENT,
+                    clashed(label, ((EntityLabel.Match.Ambiguous<Entity>) match).candidates()), null);
+        }
     }
 
     /** 同一个短码对着好几只时怎么说:列出是哪几只、各在哪。认实体的地方撞码都这样说,只写在这里。 */

@@ -11,8 +11,6 @@ import net.minecraft.world.entity.projectile.FishingHook;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.CraftingContainer;
 import net.minecraft.world.inventory.ResultContainer;
-import net.minecraft.world.item.crafting.CraftingRecipe;
-import net.minecraft.world.item.crafting.RecipeHolder;
 import net.minecraft.world.level.Level;
 
 /**
@@ -33,8 +31,7 @@ public final class VanillaAccessImpl implements IVanillaAccess {
 
     @Override
     public void recomputeCraftingResult(AbstractContainerMenu menu, Level level, Player player,
-                                        CraftingContainer grid, ResultContainer result,
-                                        RecipeHolder<CraftingRecipe> hint) {
-        CraftingMenuAccessor.numen$recompute(menu, level, player, grid, result, hint);
+                                        CraftingContainer grid, ResultContainer result) {
+        CraftingMenuAccessor.numen$recompute(menu, level, player, grid, result);
     }
 }

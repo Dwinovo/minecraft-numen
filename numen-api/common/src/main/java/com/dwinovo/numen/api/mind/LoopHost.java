@@ -128,7 +128,7 @@ public final class LoopHost implements ClientContext {
 
     private static final String STATS = "stats.json";
     /** 图过收图的门在这上面做:超线的图要解码再编码,几百毫秒,不占叫的那个线程。 */
-    private static final Executor PICTURE_THREADS = java.util.concurrent.Executors.newVirtualThreadPerTaskExecutor();
+    private static final Executor PICTURE_THREADS = com.dwinovo.numen.api.NumenIo.executor();
 
     private final Parts parts;
     private final UUID companion;
@@ -1068,10 +1068,13 @@ public final class LoopHost implements ClientContext {
         if (event instanceof LoopEvent.RunStarted started) {
             parts.seat().runStarted(companion, started.runId());
         } else if (event instanceof LoopEvent.RunEnded ended) {
-            switch (ended.end()) {
-                case RunEnd.Done done -> parts.seat().runEnded(companion, ended.runId(), "DONE", "");
-                case RunEnd.Failed failed -> parts.seat().runEnded(companion, ended.runId(), "FAILED", failed.cause().code());
-                case RunEnd.Halted halted -> parts.seat().runEnded(companion, ended.runId(), "HALTED", halted.reason().code());
+            var selected = ended.end();
+            if (selected instanceof RunEnd.Done) {
+                parts.seat().runEnded(companion, ended.runId(), "DONE", "");
+            } else if (selected instanceof RunEnd.Failed failed) {
+                parts.seat().runEnded(companion, ended.runId(), "FAILED", failed.cause().code());
+            } else if (selected instanceof RunEnd.Halted halted) {
+                parts.seat().runEnded(companion, ended.runId(), "HALTED", halted.reason().code());
             }
         }
     }

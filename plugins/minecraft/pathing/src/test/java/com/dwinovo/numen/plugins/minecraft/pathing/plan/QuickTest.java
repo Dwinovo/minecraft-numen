@@ -81,7 +81,7 @@ class QuickTest {
                 Blocks.COBWEB.defaultBlockState(), Blocks.MAGMA_BLOCK.defaultBlockState(), Blocks.CAMPFIRE.defaultBlockState(),
                 Blocks.SWEET_BERRY_BUSH.defaultBlockState(), Blocks.POWDER_SNOW.defaultBlockState(), Blocks.SCAFFOLDING.defaultBlockState(),
                 Blocks.WHITE_CARPET.defaultBlockState(), Blocks.OAK_PRESSURE_PLATE.defaultBlockState(), Blocks.TRIPWIRE.defaultBlockState(),
-                Blocks.SHORT_GRASS.defaultBlockState(), Blocks.SHORT_GRASS.defaultBlockState(), Blocks.DANDELION.defaultBlockState(),
+                Blocks.GRASS.defaultBlockState(), Blocks.GRASS.defaultBlockState(), Blocks.DANDELION.defaultBlockState(),
                 Blocks.TORCH.defaultBlockState(), Blocks.LILY_PAD.defaultBlockState(), Blocks.OAK_FENCE_GATE.defaultBlockState(),
                 Blocks.COBBLESTONE_WALL.defaultBlockState(), Blocks.GLASS_PANE.defaultBlockState(), Blocks.CAULDRON.defaultBlockState(),
                 Blocks.BAMBOO.defaultBlockState(), Blocks.POINTED_DRIPSTONE.defaultBlockState(), Blocks.BUBBLE_COLUMN.defaultBlockState(),
@@ -408,14 +408,14 @@ class QuickTest {
     void anOddBodyStaysWithTheExactPremise() {
         // 不是原版玩家的身体:矮一点、窄一点、跳得高一点的,快判断要么照样与精确判断一致,要么答"可能"且不高估
         Random random = new Random(7L);
-        EntityDimensions slim = EntityDimensions.scalable(0.4F, 1.5F).withEyeHeight(1.3F);
+        EntityDimensions slim = EntityDimensions.scalable(0.4F, 1.5F);
         BodyStats[] bodies = {
-                new BodyStats(slim, 0.6, 0.42F, 0.08, 0.1, 4.5, false, false),
-                new BodyStats(EntityDimensions.scalable(0.6F, 1.8F).withEyeHeight(1.62F), 1.0, 0.42F, 0.08, 0.1, 4.5, false, false),
-                new BodyStats(EntityDimensions.scalable(0.6F, 1.8F).withEyeHeight(1.62F), 0.6, 0.6F, 0.08, 0.1, 4.5, false, false),
-                new BodyStats(EntityDimensions.scalable(0.6F, 2.5F).withEyeHeight(2.2F), 0.6, 0.42F, 0.08, 0.1, 4.5, false, false),
-                new BodyStats(EntityDimensions.scalable(0.6F, 1.8F).withEyeHeight(1.62F), 0.6, 0.42F, 0.08, 0.1, 4.5, true, false),
-                new BodyStats(EntityDimensions.scalable(0.6F, 1.8F).withEyeHeight(1.62F), 0.6, 0.42F, 0.08, 0.1, 4.5, false, true),
+                new BodyStats(slim, 1.3F, 0.6, 0.42F, 0.08, 0.1, 4.5, false, false),
+                new BodyStats(EntityDimensions.scalable(0.6F, 1.8F), 1.62F, 1.0, 0.42F, 0.08, 0.1, 4.5, false, false),
+                new BodyStats(EntityDimensions.scalable(0.6F, 1.8F), 1.62F, 0.6, 0.6F, 0.08, 0.1, 4.5, false, false),
+                new BodyStats(EntityDimensions.scalable(0.6F, 2.5F), 2.2F, 0.6, 0.42F, 0.08, 0.1, 4.5, false, false),
+                new BodyStats(EntityDimensions.scalable(0.6F, 1.8F), 1.62F, 0.6, 0.42F, 0.08, 0.1, 4.5, true, false),
+                new BodyStats(EntityDimensions.scalable(0.6F, 1.8F), 1.62F, 0.6, 0.42F, 0.08, 0.1, 4.5, false, true),
         };
         Tally tally = new Tally();
         for (BodyStats stats : bodies) {

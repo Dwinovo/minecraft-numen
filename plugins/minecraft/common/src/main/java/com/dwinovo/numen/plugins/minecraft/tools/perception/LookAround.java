@@ -10,6 +10,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.world.level.block.LiquidBlock;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.util.Mth;
 
 /**
  * Egocentric spatial view: renders the blocks around the companion as an
@@ -61,7 +62,7 @@ final class LookAround {
      * by row (north first), the cell it is centred on, her facing and the legend.
      */
     static ScanApi.GroundMap render(NumenPlayer self, int asked) {
-        int radius = Math.clamp(asked, MIN_RADIUS, MAX_RADIUS);
+        int radius = Mth.clamp(asked, MIN_RADIUS, MAX_RADIUS);
         Terrain view = Terrain.of(self);
         BlockPos center = Feet.cell(self);
         int cx = center.getX();

@@ -12,6 +12,7 @@ import com.dwinovo.numen.api.data.ModLanguageData;
 import com.dwinovo.numen.api.mind.LibraryDesk;
 import com.dwinovo.numen.api.mind.Slot;
 import com.google.gson.JsonObject;
+import net.minecraft.util.Mth;
 import net.minecraft.client.resources.language.I18n;
 import net.minecraft.network.chat.Component;
 
@@ -85,7 +86,7 @@ final class VoiceSection extends LibrarySection<ClientLibraries.Voice> {
         d.promptText = voice.promptText();
         d.textLang = voice.textLang();
         // 存的是增益(0.2~2.0),表单显示 1~10 档
-        d.volume = Math.round(Math.clamp(voice.volume(), 0.2f, 2.0f) * 5.0f);
+        d.volume = Math.round(Mth.clamp(voice.volume(), 0.2f, 2.0f) * 5.0f);
         open(e.id(), d);
     }
 

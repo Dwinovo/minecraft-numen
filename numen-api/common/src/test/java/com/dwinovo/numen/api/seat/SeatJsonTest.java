@@ -87,11 +87,10 @@ class SeatJsonTest {
         for (Wire direction : Wire.values()) {
             for (RpcMessage message : List.of(small, big)) {
                 SeatPayload sent = SeatPayload.frame(direction, message);
-                assertEquals(message, Fragments.crossed(direction, SeatPayload.codecOf(direction), sent).message());
+                assertEquals(message, Fragments.crossed(direction, SeatPayload.decoderOf(direction), sent).message());
             }
         }
-        assertTrue(Fragments.packets(Wire.TO_SERVER, SeatPayload.TO_SERVER_CODEC, SeatPayload.frame(Wire.TO_SERVER, big),
-                io.netty.buffer.Unpooled::buffer).size() > 1, "the long one went up in fragments");
+        assertTrue(Fragments.packets(Wire.TO_SERVER, SeatPayload.frame(Wire.TO_SERVER, big)).size() > 1, "the long one went up in fragments");
     }
 
     @Test

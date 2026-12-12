@@ -45,7 +45,7 @@ public final class FabricHandshakeTests {
         var addon = ServerNetworkingImpl.getAddon(listener);
         addon.onCommonVersionPacket(COMMON_PACKET_VERSION);
         addon.onCommonRegisterPacket(new CommonRegisterPayload(COMMON_PACKET_VERSION, CommonRegisterPayload.CONFIGURATION_PHASE,
-                Set.of(InstalledPayload.TYPE.id())));
+                Set.of(InstalledPayload.ID)));
 
         ServerConfigurationConnectionEvents.CONFIGURE.invoker().onSendConfiguration(listener, helper.getLevel().getServer());
 
@@ -55,6 +55,6 @@ public final class FabricHandshakeTests {
 
     private static ServerConfigurationPacketListenerImpl configuring(GameTestHelper helper, OwnerLine line, String name) {
         return new ServerConfigurationPacketListenerImpl(helper.getLevel().getServer(), line,
-                CommonListenerCookie.createInitial(new GameProfile(UUID.randomUUID(), name), false));
+                CommonListenerCookie.createInitial(new GameProfile(UUID.randomUUID(), name)));
     }
 }

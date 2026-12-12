@@ -13,8 +13,8 @@ import com.mojang.blaze3d.platform.Lighting;
 import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.BufferBuilder;
+import com.mojang.blaze3d.vertex.BufferUploader;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
-import com.mojang.blaze3d.vertex.MeshData;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.blaze3d.vertex.VertexFormat;
@@ -44,7 +44,6 @@ import net.minecraft.world.level.dimension.DimensionType;
 import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
-import org.joml.Matrix4fStack;
 import org.joml.Quaternionf;
 import org.lwjgl.stb.STBIWriteCallback;
 import org.lwjgl.stb.STBImageWrite;
@@ -88,18 +87,20 @@ public final class ClientScenePainter implements ScenePainter {
                             SceneCamera camera, IBlockMeshing.Mesher mesher, long took) {}
 
     /** 第二段出的网格:每个有内容的区块层一份,还没画出来;画完(或画失败)由第三段放掉没画的与缓冲。 */
-    private record Meshed(SectionBufferBuilderPack pack, Map<RenderType, MeshData> layers, long took) {
+    private record Meshed(SectionBufferBuilderPack pack, Map<RenderType, BufferBuilder.RenderedBuffer> layers, long took) {
 
         /** 画这一层并放掉它的网格;这一层没有内容就什么也不画。 */
         void draw(RenderType layer) {
-            MeshData mesh = layers.remove(layer);
+            BufferBuilder.RenderedBuffer mesh = layers.remove(layer);
             if (mesh != null) {
-                layer.draw(mesh);
+                layer.setupRenderState();
+                BufferUploader.drawWithShader(mesh);
+                layer.clearRenderState();
             }
         }
 
         void close() {
-            layers.values().forEach(MeshData::close);
+            layers.values().forEach(BufferBuilder.RenderedBuffer::release);
             pack.close();
         }
     }
@@ -138,22 +139,25 @@ public final class ClientScenePainter implements ScenePainter {
 
     /** 图的中心要放在她以外的什么上:一格的中心,或那只实体还原出来的包围盒中心;看她自己是空。 */
     private static Optional<Vec3> otherCentre(Scene scene, SceneEntities.Result entities) {
-        return switch (scene.focus()) {
-            case Scene.Focus.None none -> Optional.empty();
-            case Scene.Focus.OnCell cell -> Optional.of(Vec3.atCenterOf(cell.pos()));
-            case Scene.Focus.OnEntity target -> {
-                if (target.entityId() == scene.her().entityId()) {
-                    yield Optional.empty();
-                }
-                for (SceneEntities.Restored one : entities.restored()) {
-                    if (one.entity().getId() == target.entityId()) {
-                        yield Optional.of(one.entity().getBoundingBox().getCenter());
-                    }
-                }
-                throw new IllegalStateException("the entity to look at could not be drawn here ("
-                        + String.join(", ", entities.failed()) + "), so there is nothing to centre the picture on");
+        var selected = scene.focus();
+        if (selected instanceof Scene.Focus.None) {
+            return Optional.empty();
+        } else if (selected instanceof Scene.Focus.OnCell cell) {
+            return Optional.of(Vec3.atCenterOf(cell.pos()));
+        } else {
+            Scene.Focus.OnEntity target = (Scene.Focus.OnEntity) selected;
+            if (target.entityId() == scene.her().entityId()) {
+                return Optional.empty();
             }
-        };
+            for (SceneEntities.Restored one : entities.restored()) {
+                if (one.entity().getId() == target.entityId()) {
+                    return Optional.of(one.entity().getBoundingBox().getCenter());
+                }
+            }
+            throw new IllegalStateException("the entity to look at could not be drawn here ("
+                    + String.join(", ", entities.failed()) + "), so there is nothing to centre the picture on");
+        
+        }
     }
 
     // ---- 第二段:工作线程。方块与流体出网格 ----
@@ -170,9 +174,12 @@ public final class ClientScenePainter implements ScenePainter {
         Vec3 camera = prepared.camera().position();
         SectionBufferBuilderPack pack = new SectionBufferBuilderPack();
         Map<RenderType, BufferBuilder> builders = new LinkedHashMap<>();
-        Function<RenderType, BufferBuilder> layerOf = layer -> builders.computeIfAbsent(layer,
-                key -> new BufferBuilder(pack.buffer(key), VertexFormat.Mode.QUADS, DefaultVertexFormat.BLOCK));
-        Map<RenderType, MeshData> layers = new LinkedHashMap<>();
+        Function<RenderType, BufferBuilder> layerOf = layer -> builders.computeIfAbsent(layer, key -> {
+            BufferBuilder builder = pack.builder(key);
+            builder.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.BLOCK);
+            return builder;
+        });
+        Map<RenderType, BufferBuilder.RenderedBuffer> layers = new LinkedHashMap<>();
         Meshed meshed = null;
         try {
             BlockRenderDispatcher dispatcher = Minecraft.getInstance().getBlockRenderer();
@@ -204,21 +211,20 @@ public final class ClientScenePainter implements ScenePainter {
                 }
             }
             for (Map.Entry<RenderType, BufferBuilder> one : builders.entrySet()) {
-                MeshData mesh = one.getValue().build();
-                if (mesh == null) {
-                    continue;
-                }
-                layers.put(one.getKey(), mesh);
                 if (one.getKey() == RenderType.translucent()) {
                     // 网格已是相机相对坐标:按到原点的距离排,和画的时候设的排序一致
-                    mesh.sortQuads(pack.buffer(RenderType.translucent()), VertexSorting.DISTANCE_TO_ORIGIN);
+                    one.getValue().setQuadSorting(VertexSorting.DISTANCE_TO_ORIGIN);
+                }
+                BufferBuilder.RenderedBuffer mesh = one.getValue().endOrDiscardIfEmpty();
+                if (mesh != null) {
+                    layers.put(one.getKey(), mesh);
                 }
             }
             meshed = new Meshed(pack, layers, System.nanoTime() - start);
             return meshed;
         } finally {
             if (meshed == null) {
-                layers.values().forEach(MeshData::close);
+                layers.values().forEach(BufferBuilder.RenderedBuffer::release);
                 pack.close();
             }
         }
@@ -228,39 +234,54 @@ public final class ClientScenePainter implements ScenePainter {
     private record Shifted(VertexConsumer to, float dx, float dy, float dz) implements VertexConsumer {
 
         @Override
-        public VertexConsumer addVertex(float x, float y, float z) {
-            to.addVertex(x + dx, y + dy, z + dz);
+        public VertexConsumer vertex(double x, double y, double z) {
+            to.vertex(x + dx, y + dy, z + dz);
             return this;
         }
 
         @Override
-        public VertexConsumer setColor(int red, int green, int blue, int alpha) {
-            to.setColor(red, green, blue, alpha);
+        public VertexConsumer color(int red, int green, int blue, int alpha) {
+            to.color(red, green, blue, alpha);
             return this;
         }
 
         @Override
-        public VertexConsumer setUv(float u, float v) {
-            to.setUv(u, v);
+        public VertexConsumer uv(float u, float v) {
+            to.uv(u, v);
             return this;
         }
 
         @Override
-        public VertexConsumer setUv1(int u, int v) {
-            to.setUv1(u, v);
+        public VertexConsumer overlayCoords(int u, int v) {
+            to.overlayCoords(u, v);
             return this;
         }
 
         @Override
-        public VertexConsumer setUv2(int u, int v) {
-            to.setUv2(u, v);
+        public VertexConsumer uv2(int u, int v) {
+            to.uv2(u, v);
             return this;
         }
 
         @Override
-        public VertexConsumer setNormal(float x, float y, float z) {
-            to.setNormal(x, y, z);
+        public VertexConsumer normal(float x, float y, float z) {
+            to.normal(x, y, z);
             return this;
+        }
+
+        @Override
+        public void endVertex() {
+            to.endVertex();
+        }
+
+        @Override
+        public void defaultColor(int red, int green, int blue, int alpha) {
+            to.defaultColor(red, green, blue, alpha);
+        }
+
+        @Override
+        public void unsetDefaultColor() {
+            to.unsetDefaultColor();
         }
     }
 
@@ -306,16 +327,16 @@ public final class ClientScenePainter implements ScenePainter {
         RenderSystem.backupProjectionMatrix();
         Matrix4f projection = projection(view);
         RenderSystem.setProjectionMatrix(projection, VertexSorting.DISTANCE_TO_ORIGIN);
-        Matrix4fStack modelView = RenderSystem.getModelViewStack();
-        modelView.pushMatrix();
-        modelView.identity();
+        PoseStack modelView = RenderSystem.getModelViewStack();
+        modelView.pushPose();
+        modelView.setIdentity();
         Matrix4f rotation = new Matrix4f().rotation(camera.rotation().conjugate(new Quaternionf()));
-        modelView.mul(rotation);
+        modelView.mulPoseMatrix(rotation);
         RenderSystem.applyModelViewMatrix();
         if (level.constantAmbientLight()) {
-            Lighting.setupNetherLevel();
+            Lighting.setupNetherLevel(modelView.last().pose());
         } else {
-            Lighting.setupLevel();
+            Lighting.setupLevel(modelView.last().pose());
         }
         FogRenderer.setupNoFog();
         boolean hideGui = game.options.hideGui;
@@ -350,7 +371,7 @@ public final class ClientScenePainter implements ScenePainter {
             game.options.hideGui = hideGui;
             entityDispatcher.prepare(game.level, game.gameRenderer.getMainCamera(), game.crosshairPickEntity);
             blockEntityDispatcher.prepare(game.level, game.gameRenderer.getMainCamera(), game.hitResult);
-            modelView.popMatrix();
+            modelView.popPose();
             RenderSystem.applyModelViewMatrix();
             RenderSystem.restoreProjectionMatrix();
             target.destroyBuffers();
@@ -365,15 +386,16 @@ public final class ClientScenePainter implements ScenePainter {
 
     private static Matrix4f projection(SceneCamera view) {
         float aspect = view.width() / (float) view.height();
-        return switch (view.projection()) {
-            case SceneCamera.Projection.Perspective perspective ->
-                    new Matrix4f().perspective((float) Math.toRadians(perspective.fovDegrees()), aspect, NEAR_PLANE, FAR_PLANE);
-            case SceneCamera.Projection.Orthographic orthographic -> {
-                float halfWidth = orthographic.halfWidth();
-                float halfHeight = halfWidth / aspect;
-                yield new Matrix4f().setOrtho(-halfWidth, halfWidth, -halfHeight, halfHeight, NEAR_PLANE, FAR_PLANE);
-            }
-        };
+        var selected = view.projection();
+        if (selected instanceof SceneCamera.Projection.Perspective perspective) {
+            return new Matrix4f().perspective((float) Math.toRadians(perspective.fovDegrees()), aspect, NEAR_PLANE, FAR_PLANE);
+        } else {
+            SceneCamera.Projection.Orthographic orthographic = (SceneCamera.Projection.Orthographic) selected;
+            float halfWidth = orthographic.halfWidth();
+            float halfHeight = halfWidth / aspect;
+            return new Matrix4f().setOrtho(-halfWidth, halfWidth, -halfHeight, halfHeight, NEAR_PLANE, FAR_PLANE);
+        
+        }
     }
 
     /**

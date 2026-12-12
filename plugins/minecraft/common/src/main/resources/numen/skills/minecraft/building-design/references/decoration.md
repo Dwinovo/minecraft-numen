@@ -39,7 +39,7 @@ solid blocks), so one source covers far more floor than it seems to.
   into the wall so the opening has depth; a bay window pushed one cell out is its own small room
 - **doorstep** — one stone step, two lanterns flanking, and a path of `dirt_path` / `gravel` / `coarse_dirt` leading
   away, wandering rather than ruler-straight, edged with slabs or stairs where it is formal
-- **garden** — `short_grass` with two or three flower types mixed in, roughly one cell in four; shrubs as one or two
+- **garden** — `grass` with two or three flower types mixed in, roughly one cell in four; shrubs as one or two
   leaf blocks on a log; a single tree off-axis beats a symmetrical pair; a large garden has one focal point (a tree,
   a pool, a fountain). Grass and dirt belong outdoors, not as an indoor floor.
 - **chimney** — a 1x1 column past the ridge with a `campfire` on top for smoke

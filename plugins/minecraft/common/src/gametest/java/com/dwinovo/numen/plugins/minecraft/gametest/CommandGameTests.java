@@ -1,5 +1,6 @@
 package com.dwinovo.numen.plugins.minecraft.gametest;
 
+import net.minecraft.util.Mth;
 import com.dwinovo.numen.permission.Verb;
 import com.dwinovo.numen.api.NumenPlugins;
 import com.dwinovo.numen.plugins.minecraft.Constants;
@@ -45,7 +46,6 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.players.ServerOpListEntry;
 import net.minecraft.world.Difficulty;
-import net.minecraft.world.level.GameType;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
 
@@ -90,7 +90,7 @@ public class CommandGameTests {
         @Fn("Hold still for a few ticks while the caller waits.")
         @Example("gt.gt_sync.hold(5)")
         public static Pending<Void> hold(ServerCall call, Ticks args) {
-            return call.sync(new HoldRecord(call, Math.clamp(args.ticks(), 1, 100)));
+            return call.sync(new HoldRecord(call, Mth.clamp(args.ticks(), 1, 100)));
         }
     }
 
@@ -526,7 +526,7 @@ public class CommandGameTests {
         CommandNode<CommandSourceStack> root = server.getCommands().getDispatcher().getRoot();
         CommandNode<CommandSourceStack> numen = root.getChild(NumenCommands.ROOT);
         CommandSourceStack player = server.createCommandSourceStack()
-                .withEntity(helper.makeMockPlayer(GameType.SURVIVAL)).withPermission(4);
+                .withEntity(helper.makeMockPlayer()).withPermission(4);
 
         Set<String> verbs = usable(numen, player);
         helper.assertTrue(verbs.containsAll(List.of("player", "settings", "permission", "consent", "drive"))

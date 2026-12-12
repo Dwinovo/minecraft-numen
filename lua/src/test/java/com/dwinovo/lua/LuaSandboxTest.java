@@ -242,7 +242,7 @@ class LuaSandboxTest {
     // ---- 宿主函数 ----
 
     @Test
-    void aBlockingHostFunctionRunsOnTheScriptsOwnVirtualThread() throws Exception {
+    void aBlockingHostFunctionRunsOnTheScriptsOwnThread() throws Exception {
         AtomicReference<Thread> seen = new AtomicReference<>();
         CountDownLatch release = new CountDownLatch(1);
         LuaSandbox sandbox = LuaSandbox.builder(ROOMY)
@@ -257,7 +257,7 @@ class LuaSandboxTest {
         assertNull(done.get());
         release.countDown();
         assertTrue(running.await().finished());
-        assertTrue(seen.get().isVirtual() && seen.get() != Thread.currentThread());
+        assertTrue(seen.get().isDaemon() && seen.get() != Thread.currentThread());
         assertEquals(List.of("arrived"), printed);
     }
 

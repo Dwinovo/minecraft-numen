@@ -33,11 +33,14 @@ final class WireHistory {
             if (!(m instanceof ConvoState.Msg.Tool)) {
                 flush(wire, run, provider);
             }
-            switch (m) {
-                case ConvoState.Msg.Tool t -> run.add(toolResult(t, endpoint.model().images(), pictures));
-                case ConvoState.Msg.User u -> wire.add(provider.buildUserMessage(u.content()));
-                case ConvoState.Msg.Assistant a -> wire.addAll(endpoint.assistantWireItems(a.turn()));
-                case ConvoState.Msg.Halt h -> throw new IllegalStateException(
+            if (m instanceof ConvoState.Msg.Tool t) {
+                run.add(toolResult(t, endpoint.model().images(), pictures));
+            } else if (m instanceof ConvoState.Msg.User u) {
+                wire.add(provider.buildUserMessage(u.content()));
+            } else if (m instanceof ConvoState.Msg.Assistant a) {
+                wire.addAll(endpoint.assistantWireItems(a.turn()));
+            } else if (m instanceof ConvoState.Msg.Halt h) {
+                throw new IllegalStateException(
                         "ProtocolView.forWire never emits Halt: " + h.reason());
             }
         }

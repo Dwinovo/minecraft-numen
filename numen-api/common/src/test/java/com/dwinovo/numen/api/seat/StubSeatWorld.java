@@ -68,7 +68,7 @@ final class StubSeatWorld implements SeatWorld {
         try {
             database = Database.open(engine.backend(dir), List.of(StreamBook.schema(tx -> { }), QueueBook.SCHEMA, MemoryBook.SCHEMA, TimerBook.schema(tx -> { }), Social.SCHEMA, PeopleBook.SCHEMA,
                     RosterBook.schema(tx -> { }), PermissionBook.schema(tx -> { })),
-                    Executors.newVirtualThreadPerTaskExecutor()).get(10, TimeUnit.SECONDS);
+                    Executors.newCachedThreadPool()).get(10, TimeUnit.SECONDS);
             timers = Timers.load(database);
         } catch (Exception e) {
             throw new IllegalStateException("cannot open the test database", e);

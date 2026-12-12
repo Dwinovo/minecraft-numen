@@ -1,39 +1,38 @@
 package com.dwinovo.numen.plugins.minecraft.e2e;
 
 import net.kyori.adventure.text.Component;
-import org.geysermc.mcprotocollib.network.Session;
-import org.geysermc.mcprotocollib.network.event.session.DisconnectedEvent;
-import org.geysermc.mcprotocollib.network.event.session.SessionAdapter;
-import org.geysermc.mcprotocollib.network.packet.Packet;
-import org.geysermc.mcprotocollib.network.tcp.TcpClientSession;
-import org.geysermc.mcprotocollib.protocol.MinecraftProtocol;
-import org.geysermc.mcprotocollib.protocol.data.game.chat.ChatCompletionAction;
-import org.geysermc.mcprotocollib.protocol.data.game.entity.player.HandPreference;
-import org.geysermc.mcprotocollib.protocol.data.game.setting.ChatVisibility;
-import org.geysermc.mcprotocollib.protocol.data.game.setting.SkinPart;
-import org.geysermc.mcprotocollib.protocol.packet.common.clientbound.ClientboundCustomPayloadPacket;
-import org.geysermc.mcprotocollib.protocol.packet.common.clientbound.ClientboundDisconnectPacket;
-import org.geysermc.mcprotocollib.protocol.packet.common.clientbound.ClientboundPingPacket;
-import org.geysermc.mcprotocollib.protocol.packet.common.serverbound.ServerboundClientInformationPacket;
-import org.geysermc.mcprotocollib.protocol.packet.common.serverbound.ServerboundCustomPayloadPacket;
-import org.geysermc.mcprotocollib.protocol.packet.common.serverbound.ServerboundPongPacket;
-import org.geysermc.mcprotocollib.protocol.packet.ingame.clientbound.ClientboundCommandSuggestionsPacket;
-import org.geysermc.mcprotocollib.protocol.packet.ingame.clientbound.ClientboundCustomChatCompletionsPacket;
-import org.geysermc.mcprotocollib.protocol.packet.ingame.clientbound.ClientboundDisguisedChatPacket;
-import org.geysermc.mcprotocollib.protocol.packet.ingame.clientbound.ClientboundLoginPacket;
-import org.geysermc.mcprotocollib.protocol.packet.ingame.clientbound.ClientboundPlayerChatPacket;
-import org.geysermc.mcprotocollib.protocol.packet.ingame.clientbound.ClientboundSystemChatPacket;
-import org.geysermc.mcprotocollib.protocol.packet.ingame.serverbound.ServerboundChatCommandPacket;
-import org.geysermc.mcprotocollib.protocol.packet.ingame.serverbound.ServerboundChatCommandSignedPacket;
-import org.geysermc.mcprotocollib.protocol.packet.ingame.serverbound.ServerboundChatPacket;
-import org.geysermc.mcprotocollib.protocol.packet.ingame.serverbound.ServerboundCommandSuggestionPacket;
+import com.github.steveice10.mc.protocol.MinecraftProtocol;
+import com.github.steveice10.mc.protocol.data.game.chat.ChatCompletionAction;
+import com.github.steveice10.mc.protocol.data.game.entity.player.HandPreference;
+import com.github.steveice10.mc.protocol.data.game.setting.ChatVisibility;
+import com.github.steveice10.mc.protocol.data.game.setting.SkinPart;
+import com.github.steveice10.mc.protocol.packet.ingame.clientbound.ClientboundCommandSuggestionsPacket;
+import com.github.steveice10.mc.protocol.packet.common.clientbound.ClientboundCustomPayloadPacket;
+import com.github.steveice10.mc.protocol.packet.common.clientbound.ClientboundDisconnectPacket;
+import com.github.steveice10.mc.protocol.packet.common.clientbound.ClientboundPingPacket;
+import com.github.steveice10.mc.protocol.packet.common.serverbound.ServerboundClientInformationPacket;
+import com.github.steveice10.mc.protocol.packet.common.serverbound.ServerboundCustomPayloadPacket;
+import com.github.steveice10.mc.protocol.packet.common.serverbound.ServerboundPongPacket;
+import com.github.steveice10.mc.protocol.packet.ingame.clientbound.ClientboundCustomChatCompletionsPacket;
+import com.github.steveice10.mc.protocol.packet.ingame.clientbound.ClientboundDisguisedChatPacket;
+import com.github.steveice10.mc.protocol.packet.ingame.clientbound.ClientboundLoginPacket;
+import com.github.steveice10.mc.protocol.packet.ingame.clientbound.ClientboundPlayerChatPacket;
+import com.github.steveice10.mc.protocol.packet.ingame.clientbound.ClientboundSystemChatPacket;
+import com.github.steveice10.mc.protocol.packet.ingame.serverbound.ServerboundChatCommandPacket;
+import com.github.steveice10.mc.protocol.packet.ingame.serverbound.ServerboundChatPacket;
+import com.github.steveice10.mc.protocol.packet.ingame.serverbound.ServerboundCommandSuggestionPacket;
+import com.github.steveice10.packetlib.Session;
+import com.github.steveice10.packetlib.event.session.DisconnectedEvent;
+import com.github.steveice10.packetlib.event.session.PacketErrorEvent;
+import com.github.steveice10.packetlib.event.session.SessionAdapter;
+import com.github.steveice10.packetlib.packet.Packet;
+import com.github.steveice10.packetlib.tcp.TcpClientSession;
 
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.BitSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -68,9 +67,6 @@ final class Bot implements AutoCloseable {
 
     /** 服务端对一次补全请求的回答。 */
     record Suggestions(int start, int length, List<String> matches) {}
-
-    /** 指令里带 {@code message} 参数、原版客户端要签名发送的那几条。其余发不签名的包。 */
-    private static final Set<String> SIGNED_COMMANDS = Set.of("msg", "tell", "w", "say", "me", "teammsg", "tm");
 
     /** 环境变量 E2E_TRACE 非空时把收发的包名打出来——协议对不上时的排查口。 */
     private static final boolean TRACE = System.getenv("E2E_TRACE") != null;
@@ -118,7 +114,7 @@ final class Bot implements AutoCloseable {
             }
 
             @Override
-            public void packetError(org.geysermc.mcprotocollib.network.event.session.PacketErrorEvent event) {
+            public void packetError(PacketErrorEvent event) {
                 // 收到的包读不通,是协议对不上(或服务端发了原版客户端读不了的东西):场景收场时报出来
                 packetErrors.add(event.getCause().toString());
                 event.setSuppress(true);
@@ -170,12 +166,12 @@ final class Bot implements AutoCloseable {
 
     private void received(Packet packet, String locale) {
         if (packet instanceof ClientboundCustomPayloadPacket payload) {
-            payloadChannels.add(payload.getChannel().asString());
+            payloadChannels.add(payload.getChannel());
             synchronized (unclaimed) {
                 if (payloadListener == null) {
-                    unclaimed.add(Map.entry(payload.getChannel().asString(), payload.getData()));
+                    unclaimed.add(Map.entry(payload.getChannel(), payload.getData()));
                 } else {
-                    payloadListener.accept(payload.getChannel().asString(), payload.getData());
+                    payloadListener.accept(payload.getChannel(), payload.getData());
                 }
             }
         }
@@ -240,15 +236,9 @@ final class Bot implements AutoCloseable {
 
     // ---- 玩家做的事 ----
 
-    /** 敲一条指令(不带斜杠,和聊天栏里输入 {@code /…} 发出去的一样)。 */
+    /** 敲一条指令(不带斜杠,和聊天栏里输入 {@code /…} 发出去的一样)。这一代指令只有一种包,没登录正版的客户端不带参数签名。 */
     void command(String command) {
-        String verb = command.split(" ", 2)[0];
-        if (SIGNED_COMMANDS.contains(verb)) {
-            session.send(new ServerboundChatCommandSignedPacket(command, System.currentTimeMillis(), 0L, List.of(),
-                    0, new BitSet(20)));
-        } else {
-            session.send(new ServerboundChatCommandPacket(command));
-        }
+        session.send(new ServerboundChatCommandPacket(command, System.currentTimeMillis(), 0L, List.of(), 0, new BitSet(20)));
     }
 
     /** 在聊天栏打一句话发出去。 */
@@ -376,7 +366,7 @@ final class Bot implements AutoCloseable {
 
     /** 发一个自定义载荷。 */
     void payload(String channel, byte[] data) {
-        session.send(new ServerboundCustomPayloadPacket(net.kyori.adventure.key.Key.key(channel), data));
+        session.send(new ServerboundCustomPayloadPacket(channel, data));
     }
 
     /** 服务端断开这条连接时说的话;没被断开是 {@code null}。 */

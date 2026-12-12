@@ -60,13 +60,14 @@ public class EditedView implements WorldView, Recall.Source {
 
     private void apply(List<Edit> edits) {
         for (Edit edit : edits) {
-            switch (edit) {
-                case Edit.Dig dig -> dig(dig.pos());
-                case Edit.Place place -> place(place.pos(), place.block());
-                case Edit.Door door -> toggle(door.pos(), door.state());
+            if (edit instanceof Edit.Dig dig) {
+                dig(dig.pos());
+            } else if (edit instanceof Edit.Place place) {
+                place(place.pos(), place.block());
+            } else if (edit instanceof Edit.Door door) {
+                toggle(door.pos(), door.state());
+            } else {
                 // 倒下的水在这一步里就收回了
-                case Edit.Catch caught -> {
-                }
             }
         }
     }

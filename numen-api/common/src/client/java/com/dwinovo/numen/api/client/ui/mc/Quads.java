@@ -48,27 +48,28 @@ final class Quads {
         RenderSystem.setShaderColor(outer[0] * (argb >> 16 & 0xFF) / 255f, outer[1] * (argb >> 8 & 0xFF) / 255f,
                 outer[2] * (argb & 0xFF) / 255f, outer[3] * (argb >>> 24) / 255f * UiAlpha.get());
         RenderSystem.enableBlend();
-        this.buffer = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX);
+        this.buffer = Tesselator.getInstance().getBuilder();
+        buffer.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX);
     }
 
     /** 水平竖直的矩形:{@code (x0, y0)} 到 {@code (x1, y1)},贴图坐标 {@code (u0, v0)} 到 {@code (u1, v1)}。 */
     void rect(float x0, float y0, float x1, float y1, float u0, float v0, float u1, float v1) {
-        buffer.addVertex(pose, x0, y1, 0f).setUv(u0, v1);
-        buffer.addVertex(pose, x1, y1, 0f).setUv(u1, v1);
-        buffer.addVertex(pose, x1, y0, 0f).setUv(u1, v0);
-        buffer.addVertex(pose, x0, y0, 0f).setUv(u0, v0);
+        buffer.vertex(pose, x0, y1, 0f).uv(u0, v1).endVertex();
+        buffer.vertex(pose, x1, y1, 0f).uv(u1, v1).endVertex();
+        buffer.vertex(pose, x1, y0, 0f).uv(u1, v0).endVertex();
+        buffer.vertex(pose, x0, y0, 0f).uv(u0, v0).endVertex();
     }
 
     /** 任意四边形:四个角依次是左下、右下、右上、左上,贴图坐标同序。 */
     void quad(float[] xy, int xyAt, float[] uv, int uvAt) {
         for (int c = 0; c < 4; c++) {
-            buffer.addVertex(pose, xy[xyAt + c * 2], xy[xyAt + c * 2 + 1], 0f)
-                    .setUv(uv[uvAt + c * 2], uv[uvAt + c * 2 + 1]);
+            buffer.vertex(pose, xy[xyAt + c * 2], xy[xyAt + c * 2 + 1], 0f)
+                    .uv(uv[uvAt + c * 2], uv[uvAt + c * 2 + 1]).endVertex();
         }
     }
 
     void end() {
-        BufferUploader.drawWithShader(buffer.buildOrThrow());
+        BufferUploader.drawWithShader(buffer.end());
         RenderSystem.setShaderColor(outer[0], outer[1], outer[2], outer[3]);
         RenderSystem.disableBlend();
         buffer = null;

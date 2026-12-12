@@ -122,11 +122,14 @@ final class SceneEntities {
         // 这是我们自己的副本,代号由我们标,不画原版的名字牌
         entity.setCustomNameVisible(false);
         for (Packet<? super ClientGamePacketListener> packet : data.packets()) {
-            switch (packet) {
-                case ClientboundSetEntityDataPacket values -> entityData(entity, values);
-                case ClientboundSetEquipmentPacket equipment -> equipment(entity, equipment);
-                case ClientboundUpdateAttributesPacket attributes -> attributes(entity, attributes);
-                default -> { }
+            if (packet instanceof ClientboundSetEntityDataPacket values) {
+                entityData(entity, values);
+            } else if (packet instanceof ClientboundSetEquipmentPacket equipment) {
+                equipment(entity, equipment);
+            } else if (packet instanceof ClientboundUpdateAttributesPacket attributes) {
+                attributes(entity, attributes);
+            } else {
+
             }
         }
         level.addEntity(entity);
@@ -172,14 +175,14 @@ final class SceneEntities {
         }
         AttributeMap map = living.getAttributes();
         for (ClientboundUpdateAttributesPacket.AttributeSnapshot snapshot : packet.getValues()) {
-            AttributeInstance instance = map.getInstance(snapshot.attribute());
+            AttributeInstance instance = map.getInstance(snapshot.getAttribute());
             if (instance == null) {
-                Constants.LOG.warn("[numen-look] entity {} does not have attribute {}", entity, snapshot.attribute().getRegisteredName());
+                Constants.LOG.warn("[numen-look] entity {} does not have attribute {}", entity, BuiltInRegistries.ATTRIBUTE.getKey(snapshot.getAttribute()));
                 continue;
             }
-            instance.setBaseValue(snapshot.base());
+            instance.setBaseValue(snapshot.getBase());
             instance.removeModifiers();
-            snapshot.modifiers().forEach(instance::addTransientModifier);
+            snapshot.getModifiers().forEach(instance::addTransientModifier);
         }
     }
 

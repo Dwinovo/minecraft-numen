@@ -31,12 +31,12 @@ final class CuriosGear implements GearSource {
     /** 界面里看得见的槽类型,按 Curios 自己的顺序({@link ISlotType#getOrder})逐格展开。 */
     @Override
     public List<GearSlot> slots(NumenPlayer body) {
-        Optional<ICuriosItemHandler> found = CuriosApi.getCuriosInventory(body);
+        Optional<ICuriosItemHandler> found = CuriosApi.getCuriosInventory(body).resolve();
         if (found.isEmpty()) {
             return List.of();
         }
         ICuriosItemHandler inv = found.get();
-        Map<String, ISlotType> types = CuriosApi.getSlots(body.level());
+        Map<String, ISlotType> types = CuriosApi.getSlots();
         List<ICurioStacksHandler> handlers = new ArrayList<>();
         for (ICurioStacksHandler h : inv.getCurios().values()) {
             if (h.isVisible()) handlers.add(h);
@@ -45,7 +45,7 @@ final class CuriosGear implements GearSource {
         List<GearSlot> out = new ArrayList<>();
         for (ICurioStacksHandler h : handlers) {
             for (int i = 0; i < h.getSlots(); i++) {
-                out.add(new CurioGearSlot(body, inv, h, i));
+                out.add(new CurioGearSlot(body, h, i));
             }
         }
         return out;
@@ -63,7 +63,7 @@ final class CuriosGear implements GearSource {
             return Set.of();
         }
         Set<String> kinds = new TreeSet<>();
-        for (String id : CuriosApi.getItemStackSlots(stack, body.level()).keySet()) {
+        for (String id : CuriosApi.getItemStackSlots(stack, body).keySet()) {
             kinds.add(PREFIX + id);
         }
         return kinds;

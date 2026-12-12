@@ -142,19 +142,25 @@ public final class PermissionApi {
     }
 
     private static String describe(Edit edit) {
-        return switch (edit) {
-            case Edit.SetTier t -> t.tier().word();
-            case Edit.Add a -> "+ " + a.name();
-            case Edit.Remove r -> "- " + r.name();
-        };
+        if (edit instanceof Edit.SetTier t) {
+            return t.tier().word();
+        } else if (edit instanceof Edit.Add a) {
+            return "+ " + a.name();
+        } else {
+            Edit.Remove r = (Edit.Remove) edit;
+            return "- " + r.name();
+        }
     }
 
     private static String describeNow(Edit edit) {
-        return switch (edit) {
-            case Edit.SetTier t -> t.verb().word() + " " + t.tier().word();
-            case Edit.Add a -> a.verb().word() + " never asks about " + a.name();
-            case Edit.Remove r -> r.verb().word() + " asks about " + r.name() + " again";
-        };
+        if (edit instanceof Edit.SetTier t) {
+            return t.verb().word() + " " + t.tier().word();
+        } else if (edit instanceof Edit.Add a) {
+            return a.verb().word() + " never asks about " + a.name();
+        } else {
+            Edit.Remove r = (Edit.Remove) edit;
+            return r.verb().word() + " asks about " + r.name() + " again";
+        }
     }
 
     private static String name(NumenPlayer her) {

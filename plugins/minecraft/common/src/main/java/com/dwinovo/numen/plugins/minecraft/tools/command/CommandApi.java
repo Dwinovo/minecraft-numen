@@ -16,7 +16,7 @@ import com.dwinovo.numen.api.sdk.Pending;
 import com.dwinovo.numen.api.sdk.ServerCall;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.ParseResults;
-import com.mojang.brigadier.context.ContextChain;
+import com.mojang.brigadier.context.CommandContextBuilder;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.brigadier.tree.CommandNode;
 import net.minecraft.commands.CommandSourceStack;
@@ -97,11 +97,7 @@ public final class CommandApi {
     public static String problem(CommandDispatcher<CommandSourceStack> dispatcher, String line, CommandSourceStack her) {
         ParseResults<CommandSourceStack> parse = dispatcher.parse(line, her);
         try {
-            Commands.validateParseResults(parse);
-            if (ContextChain.tryFlatten(parse.getContext().build(line)).isEmpty()) {
-                throw CommandSyntaxException.BUILT_IN_EXCEPTIONS.dispatcherUnknownCommand()
-                        .createWithContext(parse.getReader());
-            }
+            validate(parse);
             return null;
         } catch (CommandSyntaxException e) {
             String helpHint = "`" + Call.of("minecraft.command.run", HELP) + "` lists the commands you can run.";
@@ -118,6 +114,28 @@ public final class CommandApi {
             return Problem.of(e.getMessage(), Call.of("minecraft.command.run",
                     dispatcher.getSmartUsage(dispatcher.getRoot(), her).get(node)), hint);
         }
+    }
+
+    /**
+     * 这一代的原版把解析结果交给 {@code CommandDispatcher.execute} 才查,这里照它的查法先查一遍:没读完的输入、解析时抛的错、
+     * 一条能执行的指令都没有。
+     */
+    private static void validate(ParseResults<CommandSourceStack> parse) throws CommandSyntaxException {
+        if (parse.getReader().canRead()) {
+            if (parse.getExceptions().size() == 1) {
+                throw parse.getExceptions().values().iterator().next();
+            }
+            throw parse.getContext().getRange().isEmpty()
+                    ? CommandSyntaxException.BUILT_IN_EXCEPTIONS.dispatcherUnknownCommand().createWithContext(parse.getReader())
+                    : CommandSyntaxException.BUILT_IN_EXCEPTIONS.dispatcherUnknownArgument().createWithContext(parse.getReader());
+        }
+        for (CommandContextBuilder<CommandSourceStack> context = parse.getContext(); context != null;
+             context = context.getChild()) {
+            if (context.getCommand() != null) {
+                return;
+            }
+        }
+        throw CommandSyntaxException.BUILT_IN_EXCEPTIONS.dispatcherUnknownCommand().createWithContext(parse.getReader());
     }
 
     /**

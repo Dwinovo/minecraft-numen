@@ -6,7 +6,6 @@ import com.dwinovo.numen.api.entity.NumenPlayer;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.BeforeBatch;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -63,8 +62,7 @@ public class FishGameTests {
         hole(helper);
         NumenPlayer companion = spawnAt(helper, "gametest_angler", WATER.west().above(), false);
         ItemStack rod = new ItemStack(Items.FISHING_ROD);
-        rod.enchant(helper.getLevel().registryAccess().registryOrThrow(Registries.ENCHANTMENT)
-                .getHolderOrThrow(Enchantments.LURE), 3);
+        rod.enchant(Enchantments.FISHING_SPEED, 3);
         companion.getInventory().add(rod);
         ToolRun fish = lua(companion, "return minecraft.work.fish(" + at(helper, WATER) + ")");
 
@@ -98,8 +96,7 @@ public class FishGameTests {
         basin(helper, middle, 1);
         NumenPlayer companion = spawnAt(helper, "gametest_pool_angler", WATER.west().above(), false);
         ItemStack rod = new ItemStack(Items.FISHING_ROD);
-        rod.enchant(helper.getLevel().registryAccess().registryOrThrow(Registries.ENCHANTMENT)
-                .getHolderOrThrow(Enchantments.LURE), 3);
+        rod.enchant(Enchantments.FISHING_SPEED, 3);
         companion.getInventory().add(rod);
         ToolRun fish = lua(companion, "return minecraft.work.fish(" + at(helper, middle) + ")");
 

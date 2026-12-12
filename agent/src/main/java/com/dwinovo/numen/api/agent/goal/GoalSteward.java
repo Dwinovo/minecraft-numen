@@ -127,31 +127,28 @@ public final class GoalSteward {
 
     /** 内核的事件里目标这一侧要接的。 */
     public void on(LoopEvent event) {
-        switch (event) {
+        if (event instanceof LoopEvent.RunStarted ignored) {
             // 评估期间开了新 run,它判的已经不是眼前的局面
-            case LoopEvent.RunStarted ignored -> cancelJudging();
+            cancelJudging();
+        } else if (event instanceof LoopEvent.RunEnded ended) {
             // 链条收尾了——这正是长期目标该接上的时刻:"还没做完就接着做"要等这一轮真的说完才判断得了
-            case LoopEvent.RunEnded ended -> {
-                if (ended.end() instanceof RunEnd.Done) {
-                    steer();
-                }
+            if (ended.end() instanceof RunEnd.Done) {
+                steer();
             }
+        } else if (event instanceof LoopEvent.TranscriptBoundary boundary) {
             // 清空上下文是换了一个新的会话,目标是旧会话里的行,不跟过去
-            case LoopEvent.TranscriptBoundary boundary -> {
-                if (boundary.kind() == LoopEvent.Boundary.CLEAR) {
-                    cancelJudging();
-                    goal = null;
-                }
+            if (boundary.kind() == LoopEvent.Boundary.CLEAR) {
+                cancelJudging();
+                goal = null;
             }
+        } else if (event instanceof LoopEvent.Halted halted) {
             // 切断作废在飞的评估;目标还在:主人按停止不清它(Claude Code 的打断不清),下一次她停下来照常判
-            case LoopEvent.Halted halted -> cancelJudging();
+            cancelJudging();
+        } else if (event instanceof LoopEvent.ModelUsed used) {
             // 目标的账单:主人得看得见这个目标到现在烧了多少。评估自己的用量在判完那一刻记给被判的那个目标
-            case LoopEvent.ModelUsed used -> {
-                if (used.purpose() == LoopEvent.Purpose.TURN && goal != null) {
-                    goal.addTokens(used.usage().fresh());
-                }
+            if (used.purpose() == LoopEvent.Purpose.TURN && goal != null) {
+                goal.addTokens(used.usage().fresh());
             }
-            default -> { }
         }
     }
 
@@ -254,13 +251,18 @@ public final class GoalSteward {
         int budget = JUDGE_WINDOW_CHARS;
         for (int i = all.size() - 1; i >= 0 && budget > 0; i--) {
             ConvoState.Msg msg = all.get(i);
-            String line = switch (msg) {
-                case ConvoState.Msg.User u -> "owner/system: " + u.content();
-                case ConvoState.Msg.Assistant a -> "companion: " + a.turn().content();
-                case ConvoState.Msg.Tool t -> "tool result: " + t.content();
+            String line;
+            if (msg instanceof ConvoState.Msg.User u) {
+                line = "owner/system: " + u.content();
+            } else if (msg instanceof ConvoState.Msg.Assistant a) {
+                line = "companion: " + a.turn().content();
+            } else if (msg instanceof ConvoState.Msg.Tool t) {
+                line = "tool result: " + t.content();
+            } else {
                 // 切断也是证据:一轮没做完是被打断/死亡掐掉的,不是她放弃了
-                case ConvoState.Msg.Halt h -> "interrupted: " + h.reason();
-            };
+                ConvoState.Msg.Halt h = (ConvoState.Msg.Halt) msg;
+                line = "interrupted: " + h.reason();
+            }
             line = truncate(line, JUDGE_LINE_CHARS);
             lines.addFirst(line);
             budget -= line.length();

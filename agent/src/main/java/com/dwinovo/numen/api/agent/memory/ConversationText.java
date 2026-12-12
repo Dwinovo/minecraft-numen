@@ -28,32 +28,30 @@ final class ConversationText {
     static String of(List<ConvoState.Msg> messages) {
         List<String> parts = new ArrayList<>();
         for (ConvoState.Msg msg : messages) {
-            switch (msg) {
-                case ConvoState.Msg.User u -> {
-                    if (u.content() != null && !u.content().isEmpty()) {
-                        parts.add("[User]: " + u.content());
-                    }
+            if (msg instanceof ConvoState.Msg.User u) {
+                if (u.content() != null && !u.content().isEmpty()) {
+                    parts.add("[User]: " + u.content());
                 }
-                case ConvoState.Msg.Assistant a -> {
-                    if (!a.turn().content().isEmpty()) {
-                        parts.add("[Assistant]: " + a.turn().content());
-                    }
-                    if (a.turn().hasToolCalls()) {
-                        parts.add("[Assistant tool calls]: "
-                                + String.join("; ", a.turn().toolCalls().stream().map(ConversationText::call).toList()));
-                    }
+            } else if (msg instanceof ConvoState.Msg.Assistant a) {
+                if (!a.turn().content().isEmpty()) {
+                    parts.add("[Assistant]: " + a.turn().content());
                 }
-                case ConvoState.Msg.Tool t -> {
-                    String text = ToolOutcome.modelText(t.content());
-                    int pictures = ToolOutcome.pictures(t.content()).size();
-                    if (text != null && !text.isEmpty() || pictures > 0) {
-                        parts.add("[Tool result]: " + truncate(text == null ? "" : text)
-                                + (pictures == 0 ? "" : "\n(" + pictures + (pictures == 1 ? " picture" : " pictures")
-                                + " attached)"));
-                    }
+                if (a.turn().hasToolCalls()) {
+                    parts.add("[Assistant tool calls]: "
+                            + String.join("; ", a.turn().toolCalls().stream().map(ConversationText::call).toList()));
                 }
+            } else if (msg instanceof ConvoState.Msg.Tool t) {
+                String text = ToolOutcome.modelText(t.content());
+                int pictures = ToolOutcome.pictures(t.content()).size();
+                if (text != null && !text.isEmpty() || pictures > 0) {
+                    parts.add("[Tool result]: " + truncate(text == null ? "" : text)
+                            + (pictures == 0 ? "" : "\n(" + pictures + (pictures == 1 ? " picture" : " pictures")
+                            + " attached)"));
+                }
+            } else {
                 // 切断点:这一轮被打断或没连上。下一次请求里模型读得到,摘要也得留着
-                case ConvoState.Msg.Halt h -> parts.add("[Interrupted]: " + h.reason());
+                ConvoState.Msg.Halt h = (ConvoState.Msg.Halt) msg;
+                parts.add("[Interrupted]: " + h.reason());
             }
         }
         return String.join("\n\n", parts);

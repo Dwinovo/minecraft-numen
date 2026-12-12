@@ -27,7 +27,7 @@ class PictureSeatTest {
     private static final UUID STRANGER = UUID.fromString("00000000-0000-0000-0000-00000000000b");
     private static final UUID HER = UUID.fromString("00000000-0000-0000-0000-0000000000c1");
     private static final UUID OTHER = UUID.fromString("00000000-0000-0000-0000-0000000000c2");
-    private static final Executor THREADS = Executors.newVirtualThreadPerTaskExecutor();
+    private static final Executor THREADS = Executors.newCachedThreadPool();
 
     private StubSeatWorld world;
     private Seats seats;

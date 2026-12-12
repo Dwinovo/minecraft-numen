@@ -64,14 +64,14 @@ class ClientContactsTest {
 
     /** 答复最早一个还没答复的这种请求,返回那个请求。 */
     private RpcMessage.Request answer(String method, JsonObject result) {
-        RpcMessage.Request request = waiting(method).getFirst();
+        RpcMessage.Request request = waiting(method).get(0);
         answered.add(request);
         client.receive(RpcMessage.Response.ok(request.id(), result));
         return request;
     }
 
     private RpcMessage.Request refuse(String method, String reason) {
-        RpcMessage.Request request = waiting(method).getFirst();
+        RpcMessage.Request request = waiting(method).get(0);
         answered.add(request);
         client.receive(RpcMessage.Response.failed(request.id(), new RpcError(-32004, reason)));
         return request;
@@ -85,12 +85,17 @@ class ClientContactsTest {
         JsonObject o = new JsonObject();
         for (int i = 0; i < pairs.length; i += 2) {
             String name = (String) pairs[i];
-            switch (pairs[i + 1]) {
-                case JsonObject value -> o.add(name, value);
-                case JsonArray value -> o.add(name, value);
-                case Boolean value -> o.addProperty(name, value);
-                case Number value -> o.addProperty(name, value);
-                default -> o.addProperty(name, pairs[i + 1].toString());
+            var selected = pairs[i + 1];
+            if (selected instanceof JsonObject value) {
+                o.add(name, value);
+            } else if (selected instanceof JsonArray value) {
+                o.add(name, value);
+            } else if (selected instanceof Boolean value) {
+                o.addProperty(name, value);
+            } else if (selected instanceof Number value) {
+                o.addProperty(name, value);
+            } else {
+                o.addProperty(name, pairs[i + 1].toString());
             }
         }
         return o;
@@ -321,14 +326,14 @@ class ClientContactsTest {
         answer(SeatMethods.REQUESTS_LIST, json("awaiting", array(), "started", array(request)));
 
         assertEquals(1, contacts.started().size());
-        ContactData.Request got = contacts.started().getFirst();
+        ContactData.Request got = contacts.started().get(0);
         assertEquals("r1", got.id());
         assertEquals("invite", got.code());
         assertEquals("g1", got.chat());
         assertEquals("Friend", got.subject().name());
         assertEquals(null, got.object());
         assertEquals("Me", got.initiator().name());
-        assertEquals("person", got.remaining().getFirst().type());
+        assertEquals("person", got.remaining().get(0).type());
         assertEquals(List.of(), contacts.awaiting());
 
         push(SeatMethods.REQUESTS_CHANGED, new JsonObject());
@@ -360,7 +365,7 @@ class ClientContactsTest {
         int before = changes.get();
 
         CompletableFuture<Long> sending = contacts.send("g1", "hi there", false, List.of(Party.companion(HER.toString())));
-        RpcMessage.Request asked = waiting(SeatMethods.CHATS_SEND).getFirst();
+        RpcMessage.Request asked = waiting(SeatMethods.CHATS_SEND).get(0);
 
         assertEquals("hi there", asked.params().get("text").getAsString());
         assertEquals("companion", asked.params().getAsJsonArray("mentions").get(0).getAsJsonObject().get("kind").getAsString());
@@ -401,12 +406,12 @@ class ClientContactsTest {
                 SeatMethods.REQUESTS_DECLINE, SeatMethods.REQUESTS_CANCEL, SeatMethods.GROUPS_CREATE, SeatMethods.GROUPS_INVITE,
                 SeatMethods.GROUPS_BRING, SeatMethods.GROUPS_LEAVE, SeatMethods.GROUPS_REMOVE, SeatMethods.GROUPS_TRANSFER,
                 SeatMethods.GROUPS_SETTINGS, SeatMethods.GROUPS_DISSOLVE, SeatMethods.PEOPLE_FIND), methods);
-        JsonObject settings = waiting(SeatMethods.GROUPS_SETTINGS).getFirst().params();
+        JsonObject settings = waiting(SeatMethods.GROUPS_SETTINGS).get(0).params();
         assertEquals("Renamed", settings.get("name").getAsString());
         assertEquals("lead", settings.getAsJsonObject("responder").get("mode").getAsString());
         assertEquals(HER.toString(), settings.getAsJsonObject("responder").get("lead").getAsString());
         assertTrue(settings.get("approval").getAsBoolean());
-        JsonObject contact = waiting(SeatMethods.REQUESTS_CONTACT).getFirst().params();
+        JsonObject contact = waiting(SeatMethods.REQUESTS_CONTACT).get(0).params();
         assertEquals(HER.toString(), contact.get("companion").getAsString());
         assertEquals("person", contact.getAsJsonObject("other").get("kind").getAsString());
     }
@@ -435,8 +440,8 @@ class ClientContactsTest {
         CompletableFuture<List<ContactData.Who>> found = contacts.find("friend");
         answer(SeatMethods.PEOPLE_FIND, json("people", array(party("person", FRIEND, "Friend"))));
 
-        assertEquals("Friend", found.join().getFirst().name());
-        assertEquals(FRIEND, found.join().getFirst().id());
+        assertEquals("Friend", found.join().get(0).name());
+        assertEquals(FRIEND, found.join().get(0).id());
     }
 
     @Test

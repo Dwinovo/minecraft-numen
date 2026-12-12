@@ -3,6 +3,7 @@ package com.dwinovo.numen.api.client.scene;
 import com.dwinovo.numen.api.scene.SceneCamera;
 import com.dwinovo.numen.api.scene.Shot;
 import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexSorting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
@@ -14,7 +15,6 @@ import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import org.joml.Matrix4f;
-import org.joml.Matrix4fStack;
 import org.joml.Vector4f;
 import org.lwjgl.opengl.GL11;
 
@@ -184,9 +184,10 @@ final class SceneLabels {
         RenderSystem.clear(GL11.GL_DEPTH_BUFFER_BIT, Minecraft.ON_OSX);
         RenderSystem.setProjectionMatrix(new Matrix4f().setOrtho(0f, width, height, 0f, GUI_NEAR, GUI_FAR),
                 VertexSorting.ORTHOGRAPHIC_Z);
-        Matrix4fStack modelView = RenderSystem.getModelViewStack();
-        modelView.pushMatrix();
-        modelView.translation(0f, 0f, GUI_DEPTH_SHIFT);
+        PoseStack modelView = RenderSystem.getModelViewStack();
+        modelView.pushPose();
+        modelView.setIdentity();
+        modelView.translate(0f, 0f, GUI_DEPTH_SHIFT);
         RenderSystem.applyModelViewMatrix();
         // 字画进游戏自己的缓冲(游戏自己的界面也是这样建的)
         GuiGraphics graphics = new GuiGraphics(game, game.renderBuffers().bufferSource());
@@ -222,7 +223,7 @@ final class SceneLabels {
         } finally {
             // 游戏自己的缓冲里不留我们的东西:此刻画在我们的画布上
             graphics.flush();
-            modelView.popMatrix();
+            modelView.popPose();
             RenderSystem.applyModelViewMatrix();
         }
     }

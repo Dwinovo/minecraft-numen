@@ -76,7 +76,7 @@ class SightTest {
     /** 软遮挡的判据是放一块别种方块时原版会不会直接顶掉它:草与单层雪会,两层雪、花、石头不会。 */
     @Test
     void softMeansDisplacedByPlacingAnotherBlock() {
-        assertTrue(Sight.soft(Blocks.SHORT_GRASS.defaultBlockState()));
+        assertTrue(Sight.soft(Blocks.GRASS.defaultBlockState()));
         assertTrue(Sight.soft(Blocks.SNOW.defaultBlockState().setValue(SnowLayerBlock.LAYERS, 1)));
         assertFalse(Sight.soft(Blocks.SNOW.defaultBlockState().setValue(SnowLayerBlock.LAYERS, 2)));
         assertFalse(Sight.soft(Blocks.POPPY.defaultBlockState()));

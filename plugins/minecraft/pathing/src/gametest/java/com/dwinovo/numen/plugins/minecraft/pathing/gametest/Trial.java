@@ -90,8 +90,14 @@ final class Trial {
         this.helper = helper;
         this.level = helper.getLevel();
         this.origin = helper.absolutePos(BlockPos.ZERO).above();
-        var bounds = helper.getBounds();
-        this.extent = new BlockPos((int) bounds.getXsize(), (int) bounds.getYsize(), (int) bounds.getZsize());
+        // 这一代的 GameTestHelper 不给场地大小:遍历场地里的每一格,量出最大的相对坐标
+        int[] last = new int[3];
+        helper.forEveryBlockInStructure(rel -> {
+            last[0] = Math.max(last[0], rel.getX());
+            last[1] = Math.max(last[1], rel.getY());
+            last[2] = Math.max(last[2], rel.getZ());
+        });
+        this.extent = new BlockPos(last[0] + 1, last[1] + 1, last[2] + 1);
         // 只在这里向 GameTest 登记一次:原版在刻里遍历它的登记表,刻里再登记会撞上那次遍历
         helper.onEachTick(() -> List.copyOf(tickers).forEach(Runnable::run));
     }
@@ -297,11 +303,15 @@ final class Trial {
             if (!spec.changes() && !(e instanceof EditLedger.Toggled)) {
                 throw new GameTestAssertException("不许挖也不许放,却在 " + rel(e.pos()) + " 改了地形:" + e);
             }
-            last.put(e.pos(), switch (e) {
-                case EditLedger.Dug d -> null;
-                case EditLedger.Placed p -> p.after();
-                case EditLedger.Toggled t -> t.after();
-            });
+            BlockState after;
+            if (e instanceof EditLedger.Dug) {
+                after = null;
+            } else if (e instanceof EditLedger.Placed p) {
+                after = p.after();
+            } else {
+                after = ((EditLedger.Toggled) e).after();
+            }
+            last.put(e.pos(), after);
         }
         List<String> problems = new ArrayList<>();
         baseline.forEach((pos, before) -> {

@@ -11,7 +11,6 @@ import com.dwinovo.numen.api.permission.Gate;
 import com.dwinovo.numen.api.permission.Permission;
 import com.dwinovo.numen.api.permission.Verdict;
 
-import net.minecraft.advancements.CriteriaTriggers;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.protocol.game.ServerboundPlayerActionPacket;
@@ -100,11 +99,14 @@ public class Mouse {
 
         /** 权限层的裁决;服务端退回的不是权限层的话,为 null。 */
         default Verdict verdict() {
-            return switch (this) {
-                case Denied denied -> denied.verdict();
-                case Asks asks -> asks.verdict();
-                case Server server -> null;
-            };
+            if (this instanceof Denied denied) {
+                return denied.verdict();
+            } else if (this instanceof Asks asks) {
+                return asks.verdict();
+            } else {
+                Server server = (Server) this;
+                return null;
+            }
         }
     }
 
@@ -193,7 +195,7 @@ public class Mouse {
      * {@code ServerGamePacketListenerImpl.handleUseItemOn}:眼睛到这一格的距离在方块交互距离加一格之内),不查朝向、不查中间隔着什么。
      */
     public boolean reaches(BlockPos pos) {
-        return body.canInteractWithBlock(pos, 1.0);
+        return BodyCompat.canReachBlock(body, pos, 1.0);
     }
 
     /**
@@ -201,7 +203,7 @@ public class Mouse {
      * 距离在交互距离加一格之内),不查准星、不查中间隔着什么。点哪一只由驱动者指名,和按协议发交互包的客户端一样。
      */
     public boolean reaches(Entity target) {
-        return target.isAlive() && body.canInteractWithEntity(target.getBoundingBox(), 1.0);
+        return target.isAlive() && BodyCompat.canReachEntity(body, target, 1.0);
     }
 
     /**
@@ -219,7 +221,7 @@ public class Mouse {
      */
     public static BlockHitResult itemRay(ServerPlayer body, ClipContext.Fluid fluid) {
         Vec3 eye = body.getEyePosition();
-        Vec3 end = eye.add(body.calculateViewVector(body.getXRot(), body.getYRot()).scale(body.blockInteractionRange()));
+        Vec3 end = eye.add(body.getViewVector(1.0F).scale(BodyCompat.blockReach(body)));
         return body.level().clip(new ClipContext(eye, end, ClipContext.Block.OUTLINE, fluid, body));
     }
 
@@ -288,7 +290,7 @@ public class Mouse {
             return landed(level, pos, state);
         }
         if (destroying == null || !destroying.equals(pos)
-                || !ItemStack.isSameItemSameComponents(body.getMainHandItem(), destroyingItem)) {
+                || !ItemStack.isSameItemSameTags(body.getMainHandItem(), destroyingItem)) {
             return start(level, pos, face, state);
         }
         if (state.isAir()) {
@@ -530,9 +532,6 @@ public class Mouse {
             return InteractionResult.PASS;
         }
         InteractionResult result = body.gameMode.useItemOn(body, level, stack, hand, hit);
-        if (result.consumesAction()) {
-            CriteriaTriggers.ANY_BLOCK_USE.trigger(body, pos, stack.copy());
-        }
         if (result.shouldSwing()) {
             body.swing(hand, true);
         }

@@ -1,9 +1,9 @@
 package com.dwinovo.numen.api.network;
 
 import com.dwinovo.numen.api.network.payload.CompanionListPayload;
-import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
 import io.netty.handler.codec.DecoderException;
+import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
@@ -77,11 +77,11 @@ class WireTest {
         for (Wire wire : Wire.values()) {
             assertTrue(wire.bytes() + header <= Wire.FRAME_BYTES, wire + " " + wire.bytes());
         }
-        ByteBuf length = Unpooled.buffer();
-        net.minecraft.network.VarInt.write(length, Wire.FRAME_BYTES);
+        FriendlyByteBuf length = new FriendlyByteBuf(Unpooled.buffer());
+        length.writeVarInt(Wire.FRAME_BYTES);
         assertEquals(3, length.readableBytes(), "一帧的最大长度正好写满三字节的前缀");
-        ByteBuf over = Unpooled.buffer();
-        net.minecraft.network.VarInt.write(over, Wire.FRAME_BYTES + 1);
+        FriendlyByteBuf over = new FriendlyByteBuf(Unpooled.buffer());
+        over.writeVarInt(Wire.FRAME_BYTES + 1);
         assertEquals(4, over.readableBytes());
     }
 
@@ -90,20 +90,18 @@ class WireTest {
     void aBoundedPayloadThatDoesNotFitFailsLoudlyInsteadOfReachingTheWire() {
         CompanionListPayload wrong = new CompanionListPayload("w".repeat(Wire.TO_CLIENT.bytes()), List.of());
         IllegalStateException e = assertThrows(IllegalStateException.class,
-                () -> Wire.TO_CLIENT.fit(CompanionListPayload.STREAM_CODEC, wrong,
-                        () -> new net.minecraft.network.RegistryFriendlyByteBuf(Unpooled.buffer(),
-                                net.minecraft.core.RegistryAccess.EMPTY)));
+                () -> Wire.TO_CLIENT.fit(wrong));
         assertTrue(e.getMessage().startsWith("numen:companion_list came to "), e.getMessage());
     }
 
     /** 收的一方以整条消息的上限为防线:一个字段比整条消息还长,那不是 Numen 发的;比一个包长的字段(分片的消息里)读得下。 */
     @Test
     void aReceivedTextLongerThanTheWholeMessageIsRejectedButOneLongerThanAPacketIsRead() {
-        ByteBuf buf = Unpooled.buffer();
-        Wire.TO_SERVER.text().encode(buf, "q".repeat(Wire.TO_SERVER.bytes() + 1));
-        assertEquals(Wire.TO_SERVER.bytes() + 1, Wire.TO_SERVER.text().decode(buf).length());
-        ByteBuf over = Unpooled.buffer();
-        Wire.TO_SERVER.text().encode(over, "q".repeat(Wire.MESSAGE_BYTES + 1));
-        assertThrows(DecoderException.class, () -> Wire.TO_SERVER.text().decode(over));
+        FriendlyByteBuf buf = new FriendlyByteBuf(Unpooled.buffer());
+        Wire.writeText(buf, "q".repeat(Wire.TO_SERVER.bytes() + 1));
+        assertEquals(Wire.TO_SERVER.bytes() + 1, Wire.readText(buf).length());
+        FriendlyByteBuf over = new FriendlyByteBuf(Unpooled.buffer());
+        Wire.writeText(over, "q".repeat(Wire.MESSAGE_BYTES + 1));
+        assertThrows(DecoderException.class, () -> Wire.readText(over));
     }
 }

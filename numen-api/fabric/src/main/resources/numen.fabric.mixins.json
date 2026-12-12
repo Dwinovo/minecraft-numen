@@ -2,13 +2,11 @@
   "required": true,
   "minVersion": "0.8",
   "package": "com.dwinovo.numen.api.mixin.inject",
-  "compatibilityLevel": "JAVA_21",
+  "compatibilityLevel": "JAVA_17",
   "mixins": [
     "MixinPlayerList"
   ],
-  "client": [
-    "MixinSoundEngine"
-  ],
+  "client": [],
   "server": [],
   "injectors": {
     "defaultRequire": 1

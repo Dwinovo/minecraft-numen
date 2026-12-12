@@ -132,7 +132,7 @@ class ExternalBrainOnClientTest {
     @TempDir
     Path dir;
 
-    private static final java.util.concurrent.Executor THREADS = java.util.concurrent.Executors.newVirtualThreadPerTaskExecutor();
+    private static final java.util.concurrent.Executor THREADS = java.util.concurrent.Executors.newCachedThreadPool();
 
     private final java.util.Queue<Runnable> clientMain = new java.util.concurrent.ConcurrentLinkedQueue<>();
     private final Thread testThread = Thread.currentThread();

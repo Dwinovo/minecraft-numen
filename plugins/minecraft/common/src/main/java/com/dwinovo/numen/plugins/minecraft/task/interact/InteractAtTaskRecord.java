@@ -6,7 +6,6 @@ import com.dwinovo.numen.api.entity.Stacks;
 import com.dwinovo.numen.api.sdk.ServerCall;
 import com.dwinovo.numen.api.task.TaskRecord;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
@@ -65,7 +64,7 @@ public final class InteractAtTaskRecord extends TaskRecord<com.dwinovo.numen.plu
         if (item == null) {
             return null;
         }
-        if (item.components().has(DataComponents.FOOD)) {
+        if (item.getFoodProperties() != null) {   // 这一代:食物属性在 Item 上,不是组件
             return BuiltInRegistries.ITEM.getKey(item).getPath()
                     + " is a consumable — use minecraft.inv.eat (using it through the world body wouldn't heal you).";
         }

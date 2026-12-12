@@ -53,49 +53,44 @@ public sealed interface Feed {
     // ---- 上线的样子 ----
 
     default JsonObject toJson() {
-        return switch (this) {
-            case TurnStart t -> {
-                JsonObject o = tagged("turn_start");
-                o.addProperty("ownerSpoke", t.ownerSpoke());
-                yield o;
-            }
-            case Delta d -> {
-                JsonObject o = tagged("delta");
-                o.addProperty("content", d.content());
-                o.addProperty("reasoning", d.reasoning());
-                yield o;
-            }
-            case Replied r -> {
-                JsonObject o = tagged("replied");
-                o.addProperty("content", r.content());
-                o.addProperty("hasToolCalls", r.hasToolCalls());
-                yield o;
-            }
-            case TurnCut t -> tagged("turn_cut");
-            case Halted h -> tagged("halted");
-            case Failed f -> {
-                JsonObject o = tagged("failed");
-                o.add("cause", CompanionState.cause(f.cause()));
-                yield o;
-            }
-            case Blocked b -> {
-                JsonObject o = tagged("blocked");
-                o.add("cause", CompanionState.cause(b.cause()));
-                yield o;
-            }
-            case Pending p -> {
-                JsonObject o = tagged("pending");
-                JsonArray items = new JsonArray();
-                p.items().forEach(i -> items.add(CompanionState.preview(i)));
-                o.add("items", items);
-                yield o;
-            }
-            case Status s -> {
-                JsonObject o = tagged("status");
-                o.add("state", s.state().toJson());
-                yield o;
-            }
-        };
+        if (this instanceof TurnStart t) {
+            JsonObject o = tagged("turn_start");
+            o.addProperty("ownerSpoke", t.ownerSpoke());
+            return o;
+        } else if (this instanceof Delta d) {
+            JsonObject o = tagged("delta");
+            o.addProperty("content", d.content());
+            o.addProperty("reasoning", d.reasoning());
+            return o;
+        } else if (this instanceof Replied r) {
+            JsonObject o = tagged("replied");
+            o.addProperty("content", r.content());
+            o.addProperty("hasToolCalls", r.hasToolCalls());
+            return o;
+        } else if (this instanceof TurnCut) {
+            return tagged("turn_cut");
+        } else if (this instanceof Halted) {
+            return tagged("halted");
+        } else if (this instanceof Failed f) {
+            JsonObject o = tagged("failed");
+            o.add("cause", CompanionState.cause(f.cause()));
+            return o;
+        } else if (this instanceof Blocked b) {
+            JsonObject o = tagged("blocked");
+            o.add("cause", CompanionState.cause(b.cause()));
+            return o;
+        } else if (this instanceof Pending p) {
+            JsonObject o = tagged("pending");
+            JsonArray items = new JsonArray();
+            p.items().forEach(i -> items.add(CompanionState.preview(i)));
+            o.add("items", items);
+            return o;
+        } else {
+            Status s = (Status) this;
+            JsonObject o = tagged("status");
+            o.add("state", s.state().toJson());
+            return o;
+        }
     }
 
     static JsonArray toJson(List<Feed> events) {

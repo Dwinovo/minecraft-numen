@@ -1,7 +1,6 @@
 package com.dwinovo.numen.plugins.minecraft.tools;
 
 import com.dwinovo.numen.api.knowledge.RecipePage;
-import net.minecraft.core.HolderLookup;
 import net.minecraft.core.NonNullList;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.resources.ResourceLocation;
@@ -12,7 +11,7 @@ import net.minecraft.world.item.crafting.Recipe;
 import net.minecraft.world.item.crafting.RecipeHolder;
 import net.minecraft.world.item.crafting.RecipeSerializer;
 import net.minecraft.world.item.crafting.RecipeType;
-import net.minecraft.world.item.crafting.SingleRecipeInput;
+import net.minecraft.world.Container;
 import net.minecraft.world.item.crafting.SmithingTransformRecipe;
 import net.minecraft.world.level.Level;
 
@@ -50,18 +49,18 @@ class RecipeBookTest {
     }
 
     /** 没人为合成格造过的配方:一个类别、几样料、一件产物。 */
-    private record Machine(NonNullList<Ingredient> ings, ItemStack result) implements Recipe<SingleRecipeInput> {
-        @Override public boolean matches(SingleRecipeInput input, Level level) { return false; }
-        @Override public ItemStack assemble(SingleRecipeInput input, HolderLookup.Provider registries) { return result; }
+    private record Machine(NonNullList<Ingredient> ings, ItemStack result) implements Recipe<Container> {
+        @Override public boolean matches(Container input, Level level) { return false; }
+        @Override public ItemStack assemble(Container input, RegistryAccess registries) { return result; }
         @Override public boolean canCraftInDimensions(int width, int height) { return true; }
-        @Override public ItemStack getResultItem(HolderLookup.Provider registries) { return result; }
+        @Override public ItemStack getResultItem(RegistryAccess registries) { return result; }
         @Override public NonNullList<Ingredient> getIngredients() { return ings; }
         @Override public RecipeSerializer<?> getSerializer() { return null; }
         @Override public RecipeType<?> getType() { return RecipeType.STONECUTTING; }
     }
 
     private static RecipeHolder<?> holder(String id, Recipe<?> recipe) {
-        return new RecipeHolder<>(ResourceLocation.parse("gametest:" + id), recipe);
+        return new RecipeHolder<>(new ResourceLocation("gametest:" + id), recipe);
     }
 
     private static Machine machine(ItemStack result, Ingredient... in) {

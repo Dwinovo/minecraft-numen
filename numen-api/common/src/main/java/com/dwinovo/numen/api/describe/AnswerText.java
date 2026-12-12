@@ -34,27 +34,24 @@ public final class AnswerText {
     }
 
     private static String value(Object value) {
-        return switch (value) {
-            case Map<?, ?> table -> {
-                List<String> shown = new ArrayList<>();
-                for (Map.Entry<?, ?> field : table.entrySet()) {
-                    if (shown.size() == SHOWN) {
-                        break;
-                    }
-                    shown.add(field.getKey() + "=" + value(field.getValue()));
+        if (value instanceof Map<?, ?> table) {
+            List<String> shown = new ArrayList<>();
+            for (Map.Entry<?, ?> field : table.entrySet()) {
+                if (shown.size() == SHOWN) {
+                    break;
                 }
-                yield braces(shown, table.size());
+                shown.add(field.getKey() + "=" + value(field.getValue()));
             }
-            case List<?> list -> {
-                List<String> shown = new ArrayList<>();
-                for (Object item : list.subList(0, Math.min(SHOWN, list.size()))) {
-                    shown.add(value(item));
-                }
-                yield braces(shown, list.size());
+            return braces(shown, table.size());
+        } else if (value instanceof List<?> list) {
+            List<String> shown = new ArrayList<>();
+            for (Object item : list.subList(0, Math.min(SHOWN, list.size()))) {
+                shown.add(value(item));
             }
-            // 字符串、数、布尔照脚本的字面量写:字符串带双引号、里面的引号与换行转义,一个值不会断成两行
-            case null, default -> ScriptEngine.IN_USE.value(value);
-        };
+            return braces(shown, list.size());
+        }
+        // 字符串、数、布尔照脚本的字面量写:字符串带双引号、里面的引号与换行转义,一个值不会断成两行
+        return ScriptEngine.IN_USE.value(value);
     }
 
     /** 写出来的几项放进花括号;一共 {@code total} 项,没写出来的记个数。 */

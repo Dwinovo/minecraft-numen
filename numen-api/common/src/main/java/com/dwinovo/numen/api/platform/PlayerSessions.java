@@ -71,7 +71,7 @@ public final class PlayerSessions {
      */
     public static void channelReady(ServerPlayer player) {
         if (player instanceof NumenPlayer || !player.server.getPlayerList().getPlayers().contains(player)
-                || !Services.network().canSend(player, ServerHelloPayload.TYPE)
+                || !Services.network().canSend(player, ServerHelloPayload.ID)
                 || !ANNOUNCED.add(player.getUUID())) {
             return;
         }

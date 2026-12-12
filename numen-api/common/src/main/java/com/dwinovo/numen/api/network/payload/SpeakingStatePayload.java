@@ -2,11 +2,8 @@ package com.dwinovo.numen.api.network.payload;
 
 import com.dwinovo.numen.api.Constants;
 import com.dwinovo.numen.api.entity.CompanionSpeech;
-import io.netty.buffer.ByteBuf;
-import net.minecraft.core.UUIDUtil;
-import net.minecraft.network.codec.ByteBufCodecs;
-import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 
@@ -19,18 +16,21 @@ import java.util.UUID;
  */
 public record SpeakingStatePayload(UUID entityUuid, boolean speaking) implements CustomPacketPayload {
 
-    public static final Type<SpeakingStatePayload> TYPE = new Type<>(
-            ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "speaking_state"));
-
-    public static final StreamCodec<ByteBuf, SpeakingStatePayload> STREAM_CODEC =
-            StreamCodec.composite(
-                    UUIDUtil.STREAM_CODEC, SpeakingStatePayload::entityUuid,
-                    ByteBufCodecs.BOOL, SpeakingStatePayload::speaking,
-                    SpeakingStatePayload::new);
+    public static final ResourceLocation ID = new ResourceLocation(Constants.MOD_ID, "speaking_state");
 
     @Override
-    public Type<? extends CustomPacketPayload> type() {
-        return TYPE;
+    public ResourceLocation id() {
+        return ID;
+    }
+
+    @Override
+    public void write(FriendlyByteBuf buf) {
+        buf.writeUUID(entityUuid);
+        buf.writeBoolean(speaking);
+    }
+
+    public static SpeakingStatePayload read(FriendlyByteBuf buf) {
+        return new SpeakingStatePayload(buf.readUUID(), buf.readBoolean());
     }
 
     /** Server main thread. 只认她的主人发来的状态。 */

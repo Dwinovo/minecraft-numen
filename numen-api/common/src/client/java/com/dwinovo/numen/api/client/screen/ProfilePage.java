@@ -18,6 +18,7 @@ import com.dwinovo.numen.api.client.ui.mc.Sprites;
 import com.dwinovo.numen.api.data.ModLanguageData;
 import com.dwinovo.numen.api.client.agent.ClientLibraries;
 import net.minecraft.ChatFormatting;
+import net.minecraft.util.Mth;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
@@ -79,12 +80,12 @@ final class ProfilePage {
     private static final EquipmentSlot[] ARMOR = {
             EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET};
 
-    private static final ResourceLocation HEART_BG = ResourceLocation.withDefaultNamespace("hud/heart/container");
-    private static final ResourceLocation HEART_FULL = ResourceLocation.withDefaultNamespace("hud/heart/full");
-    private static final ResourceLocation HEART_HALF = ResourceLocation.withDefaultNamespace("hud/heart/half");
-    private static final ResourceLocation FOOD_BG = ResourceLocation.withDefaultNamespace("hud/food_empty");
-    private static final ResourceLocation FOOD_FULL = ResourceLocation.withDefaultNamespace("hud/food_full");
-    private static final ResourceLocation FOOD_HALF = ResourceLocation.withDefaultNamespace("hud/food_half");
+    private static final ResourceLocation HEART_BG = new ResourceLocation("hud/heart/container");
+    private static final ResourceLocation HEART_FULL = new ResourceLocation("hud/heart/full");
+    private static final ResourceLocation HEART_HALF = new ResourceLocation("hud/heart/half");
+    private static final ResourceLocation FOOD_BG = new ResourceLocation("hud/food_empty");
+    private static final ResourceLocation FOOD_FULL = new ResourceLocation("hud/food_full");
+    private static final ResourceLocation FOOD_HALF = new ResourceLocation("hud/food_half");
 
     private final Font font;
     /** 滚到哪了(像素,按趋近走)、要滚到哪、整页多高、看得见多高。 */
@@ -130,7 +131,7 @@ final class ProfilePage {
     }
 
     boolean scroll(double sy) {
-        scrollTarget = Math.clamp((float) (scrollTarget - sy * 20), 0f, Math.max(0, contentH - viewH));
+        scrollTarget = Mth.clamp((float) (scrollTarget - sy * 20), 0f, Math.max(0, contentH - viewH));
         return true;
     }
 
@@ -176,7 +177,7 @@ final class ProfilePage {
         viewY = y;
         viewW = w;
         viewH = h;
-        scrollTarget = Math.clamp(scrollTarget, 0f, Math.max(0, contentH - viewH));
+        scrollTarget = Mth.clamp(scrollTarget, 0f, Math.max(0, contentH - viewH));
         scroll = Anim.approach(scroll, scrollTarget, 16f, dt);
         rects.clear();
         if (!live) {
@@ -251,7 +252,7 @@ final class ProfilePage {
         cy = gap(g, t, x, w, cy);
         memoryTop = cy + Math.round(scroll) - y;
         if (memoryPending && contentH > 0) {
-            scrollTarget = Math.clamp((float) (memoryTop - 4), 0f, Math.max(0, contentH - viewH));
+            scrollTarget = Mth.clamp((float) (memoryTop - 4), 0f, Math.max(0, contentH - viewH));
             memoryPending = false;
         }
         refreshTables();
@@ -352,7 +353,7 @@ final class ProfilePage {
         if (loop != null) {
             int rowTop = cy;
             cy = settingRow(g, t, I18n.get("numen.profile.context"),
-                    I18n.get("numen.profile.context_value", Math.clamp(loop.contextPercent(), 0, 100),
+                    I18n.get("numen.profile.context_value", Mth.clamp(loop.contextPercent(), 0, 100),
                             loop.messageCount()), x, cy, w, mouseX, mouseY);
             if (mouseX >= x && mouseX < x + w && mouseY >= rowTop && mouseY < cy) tip = usageDetail(loop);
         }

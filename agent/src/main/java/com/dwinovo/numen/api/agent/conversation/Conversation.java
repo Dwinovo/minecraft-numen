@@ -21,7 +21,7 @@ public record Conversation(String id, List<UUID> members) {
 
     /** 界面上叫什么:她的名字;查不到是空串。 */
     public String displayName(Function<UUID, String> nameOf) {
-        String name = nameOf.apply(members.getFirst());
+        String name = nameOf.apply(members.get(0));
         return name == null ? "" : name;
     }
 }

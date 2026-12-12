@@ -163,7 +163,7 @@ final class MatrixCatalog {
             out.add(one("thin", "snow_" + layers,
                     Blocks.SNOW.defaultBlockState().setValue(net.minecraft.world.level.block.SnowLayerBlock.LAYERS, layers)));
         }
-        out.add(one("thin", "short_grass", Blocks.SHORT_GRASS));
+        out.add(one("thin", "short_grass", Blocks.GRASS));
         out.add(one("thin", "poppy", Blocks.POPPY));
         out.add(one("thin", "pressure_plate_stone", Blocks.STONE_PRESSURE_PLATE));
         out.add(one("thin", "pressure_plate_oak", Blocks.OAK_PRESSURE_PLATE));

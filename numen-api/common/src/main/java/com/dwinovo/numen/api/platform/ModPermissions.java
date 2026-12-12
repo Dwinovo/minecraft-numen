@@ -6,7 +6,7 @@ import net.minecraft.server.level.ServerPlayer;
 
 import java.util.function.IntPredicate;
 
-/** {@link IPermissions} 的模组实现(Fabric、NeoForge 共用):房主,或 op 等级。 */
+/** {@link IPermissions} 的模组实现(Fabric、Forge 共用):房主,或 op 等级。 */
 public final class ModPermissions implements IPermissions {
 
     /** 管理员要的 op 等级:最高一级。key 花服主的钱,所以不放到 2、3 级。 */

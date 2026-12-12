@@ -29,7 +29,7 @@ import java.util.regex.Pattern;
  * 每个动作是一个宿主函数 {@code 名字空间.组.动作}({@code minecraft.work.dig};名字撞上 Lua 的保留字或沙箱自带的全局时加后缀
  * {@code _},{@link #functionName})。模块按名字直接用,第一次用到才装(和组同名的给那一组加函数,{@code minecraft.move.walk}),它们的
  * 函数照常调宿主函数;没有 {@code require}。
- * 脚本跑在它自己的虚拟线程上;调一个
+ * 脚本跑在它自己的线程上;调一个
  * API 函数,那个线程把这次调用交给驱动方({@link ScriptRun#start}/{@link ScriptRun#resume} 的返回值),然后停在那儿等结局。驱动方
  * (大脑的派发器)把它派出去、等身体收尾,再把结局交回来,脚本从调用处接着跑。驱动方只在脚本两次调用之间等它算完(指令预算管着,
  * 几十毫秒以内),等身体干活的时候它不等,谁都不阻塞。
@@ -160,15 +160,17 @@ public final class LuaEngine implements ScriptEngine {
     static LuaSandbox.ScriptError mismatched(String module, LuaSandbox.Signature fn, LuaSandbox.Mismatch what) {
         String name = module + "." + (fn.type() == null ? "" : fn.type() + ":") + fn.name();
         List<String> names = fn.params().stream().map(LuaSandbox.Param::name).toList();
-        String problem = switch (what) {
-            case LuaSandbox.Mismatch.TooMany t -> "takes " + (names.isEmpty() ? "no arguments" : names.size()
+        String problem;
+        if (what instanceof LuaSandbox.Mismatch.TooMany t) {
+            problem = "takes " + (names.isEmpty() ? "no arguments" : names.size()
                     + " argument(s)") + ", got " + t.given();
-            case LuaSandbox.Mismatch.WrongKind w -> {
-                LuaSandbox.Param param = fn.params().get(w.position() - 1);
-                yield "bad argument #" + w.position() + " '" + param.name() + "' (" + param.declared() + " expected, got "
-                        + w.got() + ")";
-            }
-        };
+        } else {
+            LuaSandbox.Mismatch.WrongKind w = (LuaSandbox.Mismatch.WrongKind) what;
+            LuaSandbox.Param param = fn.params().get(w.position() - 1);
+            problem = "bad argument #" + w.position() + " '" + param.name() + "' (" + param.declared() + " expected, got "
+                    + w.got() + ")";
+        
+        }
         return new LuaSandbox.ScriptError(ScriptRun.failure(ErrorKind.BAD_ARGUMENT.wire(),
                 problem + "\nusage: " + name + "(" + String.join(", ", names) + ")",
                 ScriptEngine.lookUp(fn.type() == null ? name : module), name, null));
@@ -260,20 +262,25 @@ public final class LuaEngine implements ScriptEngine {
 
     /** 一个值写成 Lua 的字面量;名字到值的表按迭代顺序写,键不是合法名字的写成 {@code ["键"] = 值}。 */
     private static String literal(Object value) {
-        return switch (value) {
-            case null -> "nil";
-            case String s -> quote(s);
-            case Double d -> LuaSandbox.number(d);
-            case Number n -> String.valueOf(n);
-            case Boolean b -> String.valueOf(b);
-            case List<?> list -> "{" + String.join(", ", list.stream().map(LuaEngine::literal).toList()) + "}";
-            case Map<?, ?> map -> {
-                List<String> named = new ArrayList<>();
-                map.forEach((k, v) -> named.add(key(String.valueOf(k)) + " = " + literal(v)));
-                yield "{" + String.join(", ", named) + "}";
-            }
-            default -> throw new IllegalArgumentException("cannot write " + value + " in Lua");
-        };
+        if (value == null) {
+            return "nil";
+        } else if (value instanceof String s) {
+            return quote(s);
+        } else if (value instanceof Double d) {
+            return LuaSandbox.number(d);
+        } else if (value instanceof Number n) {
+            return String.valueOf(n);
+        } else if (value instanceof Boolean b) {
+            return String.valueOf(b);
+        } else if (value instanceof List<?> list) {
+            return "{" + String.join(", ", list.stream().map(LuaEngine::literal).toList()) + "}";
+        } else if (value instanceof Map<?, ?> map) {
+            List<String> named = new ArrayList<>();
+            map.forEach((k, v) -> named.add(key(String.valueOf(k)) + " = " + literal(v)));
+            return "{" + String.join(", ", named) + "}";
+        } else {
+            throw new IllegalArgumentException("cannot write " + value + " in Lua");
+        }
     }
 
     /** 表的一个键:合法的名字原样,别的写成 {@code ["键"]}。 */
@@ -414,17 +421,24 @@ public final class LuaEngine implements ScriptEngine {
 
     @Override
     public String typeText(ScriptType type) {
-        return switch (type) {
-            case ScriptType.Simple s -> s.name();
-            case ScriptType.Named n -> n.name();
-            case ScriptType.ListOf l -> (l.item() instanceof ScriptType.Union ? "(" + typeText(l.item()) + ")"
+        if (type instanceof ScriptType.Simple s) {
+            return s.name();
+        } else if (type instanceof ScriptType.Named n) {
+            return n.name();
+        } else if (type instanceof ScriptType.ListOf l) {
+            return (l.item() instanceof ScriptType.Union ? "(" + typeText(l.item()) + ")"
                     : typeText(l.item())) + "[]";
-            case ScriptType.MapOf m -> "table<string, " + typeText(m.value()) + ">";
-            case ScriptType.Union u -> String.join("|", u.options().stream().map(this::typeText).toList());
-            case ScriptType.Choice c -> String.join("|", c.values().stream().map(LuaEngine::literal).toList());
-            case ScriptType.Table t -> "{" + String.join(", ", t.fields().stream()
+        } else if (type instanceof ScriptType.MapOf m) {
+            return "table<string, " + typeText(m.value()) + ">";
+        } else if (type instanceof ScriptType.Union u) {
+            return String.join("|", u.options().stream().map(this::typeText).toList());
+        } else if (type instanceof ScriptType.Choice c) {
+            return String.join("|", c.values().stream().map(LuaEngine::literal).toList());
+        } else {
+            ScriptType.Table t = (ScriptType.Table) type;
+            return "{" + String.join(", ", t.fields().stream()
                     .map(f -> f.name() + (f.optional() ? "?" : "") + ": " + typeText(f.type())).toList()) + "}";
-        };
+        }
     }
 
     @Override
@@ -1019,13 +1033,17 @@ public final class LuaEngine implements ScriptEngine {
          * 其余原样。
          */
         private static Object lua(Object value) {
-            return switch (value) {
-                case JsonValues.Folded f -> new LuaSandbox.Folded(luaMap(f), luaMap(f.folded()));
-                case LuaSandbox.Instance i -> new LuaSandbox.Instance(i.type(), i.home(), lua(i.value()));
-                case java.util.Map<?, ?> m -> luaMap(m);
-                case java.util.List<?> l -> l.stream().map(Run::lua).toList();
-                case null, default -> value;
-            };
+            if (value instanceof JsonValues.Folded f) {
+                return new LuaSandbox.Folded(luaMap(f), luaMap(f.folded()));
+            } else if (value instanceof LuaSandbox.Instance i) {
+                return new LuaSandbox.Instance(i.type(), i.home(), lua(i.value()));
+            } else if (value instanceof java.util.Map<?, ?> m) {
+                return luaMap(m);
+            } else if (value instanceof java.util.List<?> l) {
+                return l.stream().map(Run::lua).toList();
+            } else {
+                return value;
+            }
         }
 
         private static java.util.Map<String, Object> luaMap(java.util.Map<?, ?> map) {
@@ -1068,13 +1086,13 @@ public final class LuaEngine implements ScriptEngine {
                 Thread.currentThread().interrupt();
                 throw new IllegalStateException("interrupted while waiting for the script", e);
             }
-            return switch (event) {
-                case Asked asked -> {
-                    pending = asked.call();
-                    yield asked.call();
-                }
-                case Ended ended -> done(ended.outcome());
-            };
+            if (event instanceof Asked asked) {
+                pending = asked.call();
+                return asked.call();
+            } else {
+                Ended ended = (Ended) event;
+                return done(ended.outcome());
+            }
         }
 
         private Done done(LuaSandbox.Outcome outcome) {

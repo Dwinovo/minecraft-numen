@@ -10,8 +10,8 @@ import mezz.jei.api.constants.RecipeTypes;
 import mezz.jei.api.constants.VanillaTypes;
 import mezz.jei.api.helpers.IJeiHelpers;
 import mezz.jei.api.ingredients.IIngredientHelper;
-import mezz.jei.api.ingredients.IIngredientSupplier;
 import mezz.jei.api.ingredients.ITypedIngredient;
+import mezz.jei.api.gui.ingredient.IRecipeSlotsView;
 import mezz.jei.api.recipe.IFocus;
 import mezz.jei.api.recipe.IRecipeManager;
 import mezz.jei.api.recipe.RecipeIngredientRole;
@@ -31,11 +31,11 @@ import java.util.Optional;
 import java.util.stream.Collectors;
 
 /**
- * 向主人客户端上的 JEI 问配方与说明页。只走 JEI 的公共查询口:按焦点(产出、输入)找类别与配方,{@code getRecipeIngredients} 按角色读
- * 输入与产出(物品、流体与数量),催化剂查询读"哪台机器做",类别标题由客户端语言解析,说明页是 JEI 的信息类别。概率、耗时、热量、能量是各模组
+ * 向主人客户端上的 JEI 问配方与说明页。只走 JEI 的公共查询口:按焦点(产出、输入)找类别与配方,按类别排好的配方的格位按角色读
+ * 输入与产出(物品、流体与数量;这一代的 JEI 没有 {@code getRecipeIngredients},格位由 {@code createRecipeLayoutDrawable} 排出,不画),催化剂查询读"哪台机器做",类别标题由客户端语言解析,说明页是 JEI 的信息类别。概率、耗时、热量、能量是各模组
  * 画在界面上的,没有结构化的口子,不读。
  *
- * <p>线程:客户端调用通道把请求投回客户端主线程执行(NeoForge 的 {@code playToClient} 默认主线程,Fabric 的接收器 {@code client.execute}),
+ * <p>线程:客户端调用通道把请求投回客户端主线程执行(Forge 的 {@code enqueueWork},Fabric 的接收器 {@code client.execute}),
  * JEI 的查询在这里同一线程上做。答复要装进客户端答复的大小上限,所以配方封顶、每条配方的输入列表封顶。
  */
 final class JeiLookups {
@@ -137,17 +137,25 @@ final class JeiLookups {
 
     private static <T> Recipe row(IRecipeManager manager, IJeiHelpers helpers, IRecipeCategory<T> category, T recipe,
                                   String categoryName, List<String> catalysts) {
-        IIngredientSupplier supplier = manager.getRecipeIngredients(category, recipe);
-        List<Entry> made = supplier.getIngredients(RecipeIngredientRole.OUTPUT).stream()
+        IRecipeSlotsView slots = manager.createRecipeLayoutDrawable(category, recipe,
+                        helpers.getFocusFactory().getEmptyFocusGroup())
+                .orElseThrow(() -> new IllegalStateException("JEI could not lay out the recipe"))
+                .getRecipeSlotsView();
+        List<Entry> made = ingredients(slots, RecipeIngredientRole.OUTPUT)
                 .map(typed -> describe(helpers, typed, true)).distinct().toList();
         Entry main = made.stream().filter(Entry::item).findFirst().orElse(made.isEmpty() ? null : made.get(0));
         List<String> also = made.stream().filter(entry -> entry != main).map(Entry::text).toList();
-        List<String> taken = supplier.getIngredients(RecipeIngredientRole.INPUT).stream()
+        List<String> taken = ingredients(slots, RecipeIngredientRole.INPUT)
                 .map(typed -> describe(helpers, typed, false).text()).distinct().toList();
         ResourceLocation id = category.getRegistryName(recipe);
         return new Recipe(Optional.ofNullable(id).map(ResourceLocation::toString), category.getRecipeType().getUid().toString(),
                 Optional.of(categoryName), main == null ? "nothing listed" : main.name(), main == null ? 0 : (int) Math.min(main.amount(), Integer.MAX_VALUE),
                 listed(also), listed(taken), catalysts, Optional.empty(), Optional.empty(), Optional.empty());
+    }
+
+    /** 这个角色的格位里能放的每一样成分。 */
+    private static java.util.stream.Stream<ITypedIngredient<?>> ingredients(IRecipeSlotsView slots, RecipeIngredientRole role) {
+        return slots.getSlotViews(role).stream().flatMap(slot -> slot.getAllIngredients());
     }
 
     /** 最多列 {@link #MAX_LISTED} 项,其余记一个数。 */

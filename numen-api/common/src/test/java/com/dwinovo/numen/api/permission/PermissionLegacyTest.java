@@ -125,7 +125,7 @@ class PermissionLegacyTest {
                 owner.toString(), Map.of(aria.toString(), expectedAria, bea.toString(), expectedBea),
                 second.toString(), Map.of(aria.toString(), expectedAria, bea.toString(), expectedBea));
 
-        ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor();
+        ExecutorService executor = Executors.newCachedThreadPool();
         Database database = Database.open(Engine.SQLITE.backend(dir),
                 List.of(PermissionBook.schema(PermissionLegacy.importFrom(files))), executor).get(10, TimeUnit.SECONDS);
         try {
@@ -145,7 +145,7 @@ class PermissionLegacyTest {
 
     @Test
     void withNoOldFilesTheImportDoesNothing(@TempDir Path dir) throws Exception {
-        ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor();
+        ExecutorService executor = Executors.newCachedThreadPool();
         Database database = Database.open(Engine.SQLITE.backend(dir),
                 List.of(PermissionBook.schema(PermissionLegacy.importFrom(new LegacySavedData(dir.resolve("nothing"))))),
                 executor).get(10, TimeUnit.SECONDS);

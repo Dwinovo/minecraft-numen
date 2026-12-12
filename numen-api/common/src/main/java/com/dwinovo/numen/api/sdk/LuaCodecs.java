@@ -262,40 +262,44 @@ public final class LuaCodecs {
      */
     @SuppressWarnings({"unchecked", "rawtypes"})
     public static Object encode(Object value) {
-        return switch (value) {
-            case null -> null;
-            case String s -> s;
-            case Boolean b -> b;
-            case Double d -> d;
-            case Float f -> (double) f;
-            case Number n -> n.longValue();
-            case Enum<?> e -> e.name().toLowerCase(Locale.ROOT);
-            case com.dwinovo.numen.script.JsonValues.Folded f -> f;
-            case List<?> list -> {
-                List<Object> out = new ArrayList<>(list.size());
-                list.forEach(v -> out.add(encode(v)));
-                yield out;
+        if (value == null) {
+            return null;
+        } else if (value instanceof String s) {
+            return s;
+        } else if (value instanceof Boolean b) {
+            return b;
+        } else if (value instanceof Double d) {
+            return d;
+        } else if (value instanceof Float f) {
+            return (double) f;
+        } else if (value instanceof Number n) {
+            return n.longValue();
+        } else if (value instanceof Enum<?> e) {
+            return e.name().toLowerCase(Locale.ROOT);
+        } else if (value instanceof com.dwinovo.numen.script.JsonValues.Folded f) {
+            return f;
+        } else if (value instanceof List<?> list) {
+            List<Object> out = new ArrayList<>(list.size());
+            list.forEach(v -> out.add(encode(v)));
+            return out;
+        } else if (value instanceof Map<?, ?> map) {
+            // 自己有先后的表(LinkedHashMap、SortedMap)照它的先后;没有的(Map.of、HashMap)按键排:同一个值每次写成同一行字
+            Map<String, Object> out = map instanceof LinkedHashMap<?, ?> || map instanceof java.util.SortedMap<?, ?>
+                    ? new LinkedHashMap<>() : new java.util.TreeMap<>();
+            map.forEach((k, v) -> out.put(String.valueOf(k), encode(v)));
+            return out;
+        } else {
+            // 按它的类往上找:一格的可变子类(BlockPos.MutableBlockPos)写起来和一格一样
+            Codec codec = null;
+            for (Class<?> c = value.getClass(); codec == null && c != null; c = c.getSuperclass()) {
+                codec = BY_CLASS.get(c);
             }
-            case Map<?, ?> map -> {
-                // 自己有先后的表(LinkedHashMap、SortedMap)照它的先后;没有的(Map.of、HashMap)按键排:同一个值每次写成同一行字
-                Map<String, Object> out = map instanceof LinkedHashMap<?, ?> || map instanceof java.util.SortedMap<?, ?>
-                        ? new LinkedHashMap<>() : new java.util.TreeMap<>();
-                map.forEach((k, v) -> out.put(String.valueOf(k), encode(v)));
-                yield out;
+            if (codec == null) {
+                throw new IllegalStateException(value.getClass().getName() + " has no codec yet: return it from "
+                        + "an API function or register one with numen.codec");
             }
-            default -> {
-                // 按它的类往上找:一格的可变子类(BlockPos.MutableBlockPos)写起来和一格一样
-                Codec codec = null;
-                for (Class<?> c = value.getClass(); codec == null && c != null; c = c.getSuperclass()) {
-                    codec = BY_CLASS.get(c);
-                }
-                if (codec == null) {
-                    throw new IllegalStateException(value.getClass().getName() + " has no codec yet: return it from "
-                            + "an API function or register one with numen.codec");
-                }
-                yield codec.encode(value);
-            }
-        };
+            return codec.encode(value);
+        }
     }
 
     /** 一个 Java 值写成的字面量({@code {x = 1, y = 2, z = 3}}):报错、提示里写一个值经这里。 */

@@ -126,35 +126,33 @@ final class PeopleJson {
     // ---- 消息 ----
 
     static List<Party> parties(Message message) {
-        return switch (message) {
-            case Message.Said said -> {
-                List<Party> out = new ArrayList<>(List.of(said.author()));
-                out.addAll(said.addressing().mentions());
-                yield out;
-            }
-            case Message.Event event -> event.parties();
-        };
+        if (message instanceof Message.Said said) {
+            List<Party> out = new ArrayList<>(List.of(said.author()));
+            out.addAll(said.addressing().mentions());
+            return out;
+        } else {
+            Message.Event event = (Message.Event) message;
+            return event.parties();
+        }
     }
 
     static JsonObject message(Roster roster, Message message) {
         JsonObject o = new JsonObject();
         o.addProperty("seq", message.seq());
         o.addProperty("ts", message.ts());
-        switch (message) {
-            case Message.Said said -> {
-                JsonObject body = new JsonObject();
-                body.add("author", party(roster, said.author()));
-                body.addProperty("text", said.text());
-                body.addProperty("everyone", said.addressing().everyone());
-                body.add("mentions", parties(roster, said.addressing().mentions()));
-                o.add("said", body);
-            }
-            case Message.Event event -> {
-                JsonObject body = new JsonObject();
-                body.addProperty("code", event.code().name().toLowerCase(Locale.ROOT));
-                body.add("parties", parties(roster, event.parties()));
-                o.add("event", body);
-            }
+        if (message instanceof Message.Said said) {
+            JsonObject body = new JsonObject();
+            body.add("author", party(roster, said.author()));
+            body.addProperty("text", said.text());
+            body.addProperty("everyone", said.addressing().everyone());
+            body.add("mentions", parties(roster, said.addressing().mentions()));
+            o.add("said", body);
+        } else if (message instanceof Message.Event event) {
+            JsonObject body = new JsonObject();
+            body.addProperty("code", event.code().name().toLowerCase(Locale.ROOT));
+            body.add("parties", parties(roster, event.parties()));
+            o.add("event", body);
+        
         }
         return o;
     }
@@ -214,35 +212,35 @@ final class PeopleJson {
     /** 名册要知道这条通知里提到的各方的名字。 */
     static List<UUID> ids(Roster owners, Notice notice) {
         List<Party> mentioned = new ArrayList<>(notice.concerned());
-        switch (notice) {
-            case Notice.Posted posted -> mentioned.addAll(parties(posted.message()));
-            case Notice.ReadMoved moved -> mentioned.add(moved.party());
-            case Notice.ChatChanged ignored -> { }
-            case Notice.RequestsChanged ignored -> { }
+        if (notice instanceof Notice.Posted posted) {
+            mentioned.addAll(parties(posted.message()));
+        } else if (notice instanceof Notice.ReadMoved moved) {
+            mentioned.add(moved.party());
+        } else if (notice instanceof Notice.ChatChanged) {
+
+        } else if (notice instanceof Notice.RequestsChanged) {
+
         }
         return ids(owners, mentioned);
     }
 
     static Wire wire(Roster roster, Notice notice) {
         JsonObject o = new JsonObject();
-        return switch (notice) {
-            case Notice.Posted posted -> {
-                o.addProperty("chat", posted.chat());
-                o.add("message", message(roster, posted.message()));
-                yield new Wire(SeatMethods.CHATS_MESSAGE, o);
-            }
-            case Notice.ChatChanged changed -> {
-                o.addProperty("chat", changed.chat());
-                yield new Wire(SeatMethods.CHATS_CHANGED, o);
-            }
-            case Notice.ReadMoved moved -> {
-                o.addProperty("chat", moved.chat());
-                o.add("party", party(roster, moved.party()));
-                o.addProperty("seq", moved.seq());
-                yield new Wire(SeatMethods.CHATS_READ, o);
-            }
-            case Notice.RequestsChanged ignored -> new Wire(SeatMethods.REQUESTS_CHANGED, o);
-        };
+        if (notice instanceof Notice.Posted posted) {
+            o.addProperty("chat", posted.chat());
+            o.add("message", message(roster, posted.message()));
+            return new Wire(SeatMethods.CHATS_MESSAGE, o);
+        } else if (notice instanceof Notice.ChatChanged changed) {
+            o.addProperty("chat", changed.chat());
+            return new Wire(SeatMethods.CHATS_CHANGED, o);
+        } else if (notice instanceof Notice.ReadMoved moved) {
+            o.addProperty("chat", moved.chat());
+            o.add("party", party(roster, moved.party()));
+            o.addProperty("seq", moved.seq());
+            return new Wire(SeatMethods.CHATS_READ, o);
+        } else {
+            return new Wire(SeatMethods.REQUESTS_CHANGED, o);
+        }
     }
 
     static JsonArray requests(Roster roster, List<Requests.Request> requests, java.util.Map<String, String> groups) {

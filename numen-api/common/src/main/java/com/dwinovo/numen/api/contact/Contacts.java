@@ -99,7 +99,7 @@ public final class Contacts {
             if (lines.isEmpty()) {
                 return before == null ? "No unread messages in " + id + "." : "No messages before #" + before + " in " + id + ".";
             }
-            long last = lines.getLast().seq();
+            long last = lines.get(lines.size() - 1).seq();
             markRead(tx, notices, chat.id(), actor, last);
             long more = before == null ? chat.lastSeq() - last : 0;
             return ChatBlock.render(roster, actor, chat, target.members(), lines, true, null,
@@ -592,7 +592,7 @@ public final class Contacts {
         if (hits.size() > 1) {
             throw new Refusal(Reason.INVALID_TARGET, "'" + typed + "' matches " + hits.size() + " contacts of " + actor.id());
         }
-        return hits.getFirst();
+        return hits.get(0);
     }
 
     private static Addressing addressing(Roster roster, Party actor, List<Member> members, String text, boolean everyone) {

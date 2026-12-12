@@ -1,5 +1,7 @@
 package com.dwinovo.numen.plugins.minecraft.gametest;
 
+import com.dwinovo.numen.api.gametest.SkyAccess;
+import com.dwinovo.numen.api.gametest.TestBounds;
 import static com.dwinovo.numen.plugins.minecraft.gametest.GameTestKit.*;
 
 import com.dwinovo.numen.api.entity.CompanionFactory;
@@ -30,7 +32,7 @@ public class ElytraGameTests {
     private static final String BATCH = "numen_elytra";
     /**
      * 又长又宽的空场地(200 × 64 × 64):滑翔要爬到巡航高度、再飞一百多格,降落点上空盘旋的圈半径十四格。GameTest 默认给场地盖一层屏障的屋顶,
-     * 巡航高度读的是沿线最高的碰撞面,会被屋顶顶住,所以每条用例都开 {@code skyAccess}(去掉屋顶);四周的屏障墙还在,场地要比圈宽。
+     * 巡航高度读的是沿线最高的碰撞面,会被屋顶顶住,所以每条用例都标 {@link SkyAccess}(去掉屋顶);四周的屏障墙还在,场地要比圈宽。
      */
     private static final String FIELD = "fly_field";
     /** 飞行的中线:场地的正中。 */
@@ -65,7 +67,7 @@ public class ElytraGameTests {
     /** 地面:{@code thickness} 层,下面是石头,最上一层是草(站在上面脚在 rel y = thickness + 1)。 */
     private static void ground(GameTestHelper helper, int thickness) {
         ServerLevel level = helper.getLevel();
-        var box = helper.getBounds();
+        var box = TestBounds.of(helper);
         for (int x = 0; x < (int) box.getXsize(); x++) {
             for (int z = 0; z < (int) box.getZsize(); z++) {
                 for (int y = 1; y <= thickness; y++) {
@@ -119,7 +121,8 @@ public class ElytraGameTests {
     }
 
     /** 只收一列:给了带 y 的格子,按它所在的那一列处理(y 不参与);只给高度没有列,当场拒绝并说要一列。 */
-    @GameTest(template = FIELD, timeoutTicks = 600, batch = BATCH, skyAccess = true)
+    @SkyAccess
+    @GameTest(template = FIELD, timeoutTicks = 600, batch = BATCH)
     public static void a_glide_takes_a_column_and_ignores_the_height_of_a_cell(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         ground(helper, 2);
@@ -146,7 +149,8 @@ public class ElytraGameTests {
     // ==================== 拒绝与创造模式 ====================
 
     /** 烟花低于下限(只有 4 支)、平地上没有边沿可滑:当场拒绝,说烟花不够(有 4 支,要 5 支)与怎么补,不受理、她没动。 */
-    @GameTest(template = FIELD, timeoutTicks = 200, batch = BATCH, skyAccess = true)
+    @SkyAccess
+    @GameTest(template = FIELD, timeoutTicks = 200, batch = BATCH)
     public static void too_few_rockets_are_refused_at_once(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         ground(helper, 2);
@@ -165,7 +169,8 @@ public class ElytraGameTests {
     }
 
     /** 没穿鞘翅(身上有烟花)也不是许飞的身体:当场拒绝,说没有可用的鞘翅,教她穿上。 */
-    @GameTest(template = FIELD, timeoutTicks = 200, batch = BATCH, skyAccess = true)
+    @SkyAccess
+    @GameTest(template = FIELD, timeoutTicks = 200, batch = BATCH)
     public static void gliding_without_an_elytra_is_refused_at_once(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         ground(helper, 2);
@@ -182,7 +187,8 @@ public class ElytraGameTests {
     }
 
     /** 目标就在 16 格里:当场拒绝,说滑翔已经在降落的范围里,走过去就是。 */
-    @GameTest(template = FIELD, timeoutTicks = 200, batch = BATCH, skyAccess = true)
+    @SkyAccess
+    @GameTest(template = FIELD, timeoutTicks = 200, batch = BATCH)
     public static void a_place_inside_the_descent_range_is_refused_at_once(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         ground(helper, 2);
@@ -197,7 +203,8 @@ public class ElytraGameTests {
     }
 
     /** 创造模式下叫滑翔,照样滑翔(不是创造飞行):账上有一段滑翔,收场时不在飞。 */
-    @GameTest(template = FIELD, timeoutTicks = 600, batch = BATCH, skyAccess = true)
+    @SkyAccess
+    @GameTest(template = FIELD, timeoutTicks = 600, batch = BATCH)
     public static void a_creative_body_glides_when_told_to_glide(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         ground(helper, 2);

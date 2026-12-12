@@ -102,13 +102,13 @@ class LibraryTablesTest {
 
     @Test
     void theRequestNumberSurvivesTheWireBothWays() {
-        io.netty.buffer.ByteBuf buf = io.netty.buffer.Unpooled.buffer();
-        LibraryRequestPayload.STREAM_CODEC.encode(buf, new LibraryRequestPayload("permission", "put", "{}", 42));
-        assertEquals(42, LibraryRequestPayload.STREAM_CODEC.decode(buf).request());
-        LibraryPayload.STREAM_CODEC.encode(buf, new LibraryPayload("permission", "[]", "no", 42));
-        assertEquals(42, LibraryPayload.STREAM_CODEC.decode(buf).request());
-        LibraryPayload.STREAM_CODEC.encode(buf, new LibraryPayload("permission", "[]", ""));
-        assertEquals(0, LibraryPayload.STREAM_CODEC.decode(buf).request(), "推送不带号");
+        net.minecraft.network.FriendlyByteBuf buf = new net.minecraft.network.FriendlyByteBuf(io.netty.buffer.Unpooled.buffer());
+        new LibraryRequestPayload("permission", "put", "{}", 42).write(buf);
+        assertEquals(42, LibraryRequestPayload.read(buf).request());
+        new LibraryPayload("permission", "[]", "no", 42).write(buf);
+        assertEquals(42, LibraryPayload.read(buf).request());
+        new LibraryPayload("permission", "[]", "").write(buf);
+        assertEquals(0, LibraryPayload.read(buf).request(), "推送不带号");
     }
 
     @Test

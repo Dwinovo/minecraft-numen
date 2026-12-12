@@ -127,7 +127,7 @@ final class SceneReader {
 
                 for (Map.Entry<BlockPos, BlockEntity> entry : chunk.getBlockEntities().entrySet()) {
                     if (box.isInside(entry.getKey())) {
-                        var tag = entry.getValue().getUpdateTag(level.registryAccess());
+                        var tag = entry.getValue().getUpdateTag();
                         if (!tag.isEmpty()) {
                             blockEntities.add(new Scene.BlockEntry(entry.getKey().immutable(), tag));
                         }

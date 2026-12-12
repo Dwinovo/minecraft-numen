@@ -1,5 +1,6 @@
 package com.dwinovo.numen.plugins.minecraft.gametest;
 
+import net.minecraft.world.entity.ai.attributes.Attributes;
 import com.dwinovo.numen.api.gametest.Bodies;
 import com.dwinovo.numen.plugins.minecraft.combat.Menace;
 import com.dwinovo.numen.plugins.minecraft.combat.Swing;
@@ -15,7 +16,6 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.Difficulty;
 import net.minecraft.world.entity.EntityType;
-import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.monster.Zombie;
 import net.minecraft.world.phys.Vec3;
 
@@ -45,7 +45,7 @@ public class CombatGameTests {
 
         double inner = Menace.rawDangerRadius(zombie, companion);
         double outer = Swing.reachTo(
-                companion.getAttributeValue(Attributes.ENTITY_INTERACTION_RANGE),
+                com.dwinovo.numen.api.entity.BodyCompat.entityReach(companion),
                 zombie.getBbWidth());
         float startHealth = zombie.getHealth();
 
@@ -86,7 +86,7 @@ public class CombatGameTests {
         slime.setNoAi(true);
         level.addFreshEntity(slime);
         helper.assertTrue(Menace.rawDangerRadius(slime, companion) >= Swing.reachTo(
-                        companion.getAttributeValue(Attributes.ENTITY_INTERACTION_RANGE), slime.getBbWidth()),
+                        com.dwinovo.numen.api.entity.BodyCompat.entityReach(companion), slime.getBbWidth()),
                 "this slime does not outreach her, the scene tests nothing");
         float startHealth = slime.getHealth();
         TaskRecord<?> record = lua(companion, "minecraft.fight.attack(" + ref(slime) + ")").task();
@@ -519,7 +519,7 @@ public class CombatGameTests {
         level.addFreshEntity(wolf);
         // 她主人的狗,起了名字:不是她的、不敌对,叫得出名字又有主,所以逐个列出
         var buddy = InteractGameTests.wolfAt(helper, new BlockPos(8, 2, 4));
-        buddy.setTame(true, true);
+        buddy.setTame(true);
         buddy.setOwnerUUID(companion.getOwnerUuid());
         buddy.setCustomName(net.minecraft.network.chat.Component.literal("Buddy"));
         for (int i = 0; i < 5; i++) {

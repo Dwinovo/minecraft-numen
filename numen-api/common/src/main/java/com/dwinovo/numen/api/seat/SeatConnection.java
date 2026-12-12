@@ -337,7 +337,7 @@ final class SeatConnection {
         try {
             request = SceneRequest.parse(Params.optionalString(params, "target"), Params.optionalString(params, "view"),
                     params.has("range") && !params.get("range").isJsonNull()
-                            ? Math.clamp(Params.requiredInteger(params, "range"), Integer.MIN_VALUE, Integer.MAX_VALUE) : null);
+                            ? (int) Math.max(Integer.MIN_VALUE, Math.min(Integer.MAX_VALUE, Params.requiredInteger(params, "range"))) : null);
         } catch (IllegalArgumentException invalid) {
             return new SceneReply.Refused(invalid.getMessage()).toJson();
         }

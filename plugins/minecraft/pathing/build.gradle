@@ -2,20 +2,20 @@ import com.dwinovo.numen.build.Modules
 
 // numen-pathing:寻路模块,设计稿见 docs/pathing.md。
 //
-// 对着原版编译(NeoForm),不含加载器代码。它是 Numen API 的一个插件的内容(寻路),和别的插件走同一扇门:
+// 对着原版编译(VanillaGradle),不含加载器代码。它是 Numen API 的一个插件的内容(寻路),和别的插件走同一扇门:
 // classpath 上只有 Minecraft 与它自带的库(fastutil、slf4j),再加 Numen API 的瘦 api jar——看得见的只有 Numen API
 // 公开的那部分(键盘、物理步进、换手),不引用 Numen 与 ai / agent,边界由编译器守。
 // Numen 经端口接入;成品随 Numen 的两个加载器 jar 平铺发出,见 numen-loader.gradle。
 plugins {
     id 'numen-common'
-    id 'net.neoforged.moddev'
+    id 'org.spongepowered.gradle.vanilla'
 }
 
 // 要读 Numen API 的 apiJar 任务,它得先配置好(别的模块的配置会先把本模块拉起来)
 evaluationDependsOn(':numen-api:common')
 
-neoForge {
-    neoFormVersion = neo_form_version
+minecraft {
+    version(minecraft_version)
 }
 
 sourceSets {
@@ -35,7 +35,7 @@ sourceSets {
         runtimeClasspath += sourceSets.main.runtimeClasspath + sourceSets.fixtures.output + sourceSets.benchmark.output
     }
     // 模块自己的 GameTest:用一个不是同伴的普通假玩家真走,只看模块与原版,用例只写原版的注解。套件 numen_pathing 经
-    // META-INF/services 报到,由 plugins:minecraft:neoforge 的 GameTest 服务器一起跑(见 plugins/minecraft/neoforge/build.gradle),所以不进发行 jar;
+    // META-INF/services 报到,由 plugins:minecraft:forge 的 GameTest 服务器一起跑(见 plugins/minecraft/forge/build.gradle),所以不进发行 jar;
     // 模板在 src/gametest/structures。
     gametest {
         compileClasspath += sourceSets.main.output + sourceSets.main.compileClasspath

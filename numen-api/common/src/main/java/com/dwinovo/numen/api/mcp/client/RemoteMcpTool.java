@@ -115,8 +115,8 @@ public final class RemoteMcpTool implements NumenTool {
             call.complete(ToolOutcome.failure(ex.getMessage()));
             return;
         }
-        // 调用阻塞到对方答复(或到点);另起一条虚拟线程等,别占着大脑的线程
-        Thread.ofVirtual().name("numen-mcp-call-" + qualifiedName).start(() -> {
+        // 调用阻塞到对方答复(或到点);另起一条线程等,别占着大脑的线程
+        Thread waiter = new Thread(() -> {
             String out;
             try {
                 McpCaller.Reply reply = link.call(remoteName, args);
@@ -128,7 +128,9 @@ public final class RemoteMcpTool implements NumenTool {
             // Hop to the main thread: completing the call records the result and may
             // start the next LLM turn, which is not safe off the brain's thread.
             main.execute(() -> call.complete(result));
-        });
+        }, "numen-mcp-call-" + qualifiedName);
+        waiter.setDaemon(true);
+        waiter.start();
     }
 
     private static String buildDescription(Tool tool) {

@@ -60,7 +60,7 @@ class ContactBrainTest {
     private static final UUID STEVE = UUID.fromString("a0a0a0a0-0000-0000-0000-000000000001");
     private static final UUID HANA = UUID.fromString("d3d3d3d3-0000-0000-0000-000000000003");
     private static final UUID MOMO = UUID.fromString("c4c4c4c4-0000-0000-0000-000000000004");
-    private static final java.util.concurrent.Executor THREADS = java.util.concurrent.Executors.newVirtualThreadPerTaskExecutor();
+    private static final java.util.concurrent.Executor THREADS = java.util.concurrent.Executors.newCachedThreadPool();
 
     /** 按事先排好的回复答的"模型":记下每次收到的请求。 */
     private static final class Scripted implements Mind {
@@ -141,7 +141,7 @@ class ContactBrainTest {
                 new Action.MakeContacts(Party.companion(HANA.toString()), Party.companion(MOMO.toString()))).get(5, TimeUnit.SECONDS)
                 .orElseThrow();
         Contacts.accept(world.database(), world.roster(java.util.Map.of()), seats.notices(), request.id(), STEVE.toString()).get(5, TimeUnit.SECONDS);
-        chat = world.read(reads -> Chats.summaries(reads, Party.companion(HANA.toString())).getFirst().chat().id());
+        chat = world.read(reads -> Chats.summaries(reads, Party.companion(HANA.toString())).get(0).chat().id());
         seats.bodyEntered(HANA);
         host.attach(pipe.client().open(HANA).get(5, TimeUnit.SECONDS),
                 Catalog.fromJson(pipe.client().catalog(HANA).get(5, TimeUnit.SECONDS)));
@@ -188,7 +188,7 @@ class ContactBrainTest {
         pipe.client().sendMessage(MOMO, "player@d3d3d3", "found <iron>", false).get(5, TimeUnit.SECONDS);
         until("she was asked", () -> !model.asked.isEmpty());
 
-        String told = everythingIn(model.asked.getFirst());
+        String told = everythingIn(model.asked.get(0));
         assertTrue(told.contains("<chat id=\"player@c4c4c4\" name=\"Momo\">"), told);
         assertTrue(told.contains("[player@c4c4c4 (Momo), a companion] found &lt;iron&gt;"), told);
         until("the entry was consumed with her row", () -> readSeq() == 1);
@@ -211,7 +211,7 @@ class ContactBrainTest {
         assertEquals("\"player@ffffff\" is not one of your contacts. ListContacts shows them.", ToolOutcome.modelText(results.get(2)));
         List<SeatEvent> queued = world.read(reads -> HerQueue.snapshot(reads, MOMO));
         assertEquals(1, queued.size());
-        assertEquals(EventTypes.MESSAGE, queued.getFirst().type());
+        assertEquals(EventTypes.MESSAGE, queued.get(0).type());
     }
 
     @Test
@@ -227,7 +227,7 @@ class ContactBrainTest {
         seats.publish(HANA, new EventQueue.Entry(EventTypes.TASK_FINISHED, "<event kind=\"task_finished\">done</event>", 5L, true));
         until("she was asked", () -> !model.asked.isEmpty());
 
-        String told = everythingIn(model.asked.getFirst());
+        String told = everythingIn(model.asked.get(0));
         assertTrue(told.contains("1 contact has unread messages; ListContacts shows which."), told);
     }
 
@@ -259,7 +259,7 @@ class ContactBrainTest {
         seats.publish(HANA, new EventQueue.Entry(EventTypes.TASK_FINISHED, "<event kind=\"task_finished\">done</event>", 5L, true));
         until("she was asked", () -> !model.asked.isEmpty());
 
-        assertFalse(everythingIn(model.asked.getFirst()).contains("unread messages"));
+        assertFalse(everythingIn(model.asked.get(0)).contains("unread messages"));
         until("her turn was consumed", () -> host.state().origin() != null);
         assertEquals(TurnOrigin.world(), host.state().origin(), "a world event is what started this turn");
     }

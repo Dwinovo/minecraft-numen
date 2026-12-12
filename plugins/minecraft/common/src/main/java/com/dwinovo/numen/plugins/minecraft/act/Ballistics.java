@@ -35,11 +35,13 @@ public final class Ballistics {
      * @return 瞄准;这一刻打不到是 null
      */
     public static Aim findShot(Level level, Entity shooter, Entity target, Flight flight, double maxRange) {
-        return switch (flight) {
-            case Flight.Arc arc -> findArrowShot(level, shooter, target, arc.velocity(), arc.gravity(), arc.drag(),
+        if (flight instanceof Flight.Arc arc) {
+            return findArrowShot(level, shooter, target, arc.velocity(), arc.gravity(), arc.drag(),
                     arc.hitboxRadius(), maxRange, arc.copiesShooterVelocity());
-            case Flight.Hitscan scan -> findHitscan(level, shooter, target, maxRange);
-        };
+        } else {
+            Flight.Hitscan scan = (Flight.Hitscan) flight;
+            return findHitscan(level, shooter, target, maxRange);
+        }
     }
 
     /**

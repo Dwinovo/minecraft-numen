@@ -157,13 +157,15 @@ class InventoryBlockTest {
     void sameItemWithDifferentContentsIsListedApart() {
         assumeTrue(booted);
         ItemStack full = new ItemStack(Items.SHULKER_BOX);
-        full.set(net.minecraft.core.component.DataComponents.CONTAINER,
-                net.minecraft.world.item.component.ItemContainerContents.fromItems(
-                        List.of(new ItemStack(Items.DIAMOND, 3))));
+        net.minecraft.nbt.ListTag items = new net.minecraft.nbt.ListTag();
+        net.minecraft.nbt.CompoundTag diamonds = new ItemStack(Items.DIAMOND, 3).save(new net.minecraft.nbt.CompoundTag());
+        diamonds.putByte("Slot", (byte) 0);
+        items.add(diamonds);
+        full.getOrCreateTagElement("BlockEntityTag").put("Items", items);
         // 这张表是全进程共用的:登记的回答者不论成败都撤掉
         Handle answerer = Questions.ITEM.register("gt_holds", (her, stack) -> {
-            long stacks = stack.getOrDefault(net.minecraft.core.component.DataComponents.CONTAINER,
-                    net.minecraft.world.item.component.ItemContainerContents.EMPTY).nonEmptyStream().count();
+            net.minecraft.nbt.CompoundTag entity = stack.getTagElement("BlockEntityTag");
+            long stacks = entity == null ? 0 : entity.getList("Items", 10).size();
             return stacks == 0 ? null : Map.of("stacks", stacks);
         });
         try {
@@ -181,12 +183,11 @@ class InventoryBlockTest {
     void kindsNobodyTellsApartAreOneLineWithTheirCountsTogether() {
         assumeTrue(booted);
         ItemStack a = new ItemStack(Items.STICK);
-        a.set(net.minecraft.core.component.DataComponents.CUSTOM_DATA, net.minecraft.world.item.component.CustomData
-                .of(new net.minecraft.nbt.CompoundTag()));
+        a.getOrCreateTag().put("custom", new net.minecraft.nbt.CompoundTag());
         net.minecraft.nbt.CompoundTag tag = new net.minecraft.nbt.CompoundTag();
         tag.putString("k", "b");
         ItemStack b = new ItemStack(Items.STICK, 2);
-        b.set(net.minecraft.core.component.DataComponents.CUSTOM_DATA, net.minecraft.world.item.component.CustomData.of(tag));
+        b.getOrCreateTag().put("custom", tag);
         String block = inventory(snapshot(0, ItemStack.EMPTY, a, b));
         assertTrue(block.contains("carrying=minecraft:stick x3\n"), block);
     }
