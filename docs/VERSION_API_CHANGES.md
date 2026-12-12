@@ -305,51 +305,113 @@ vc.addVertex(pose,…).setColor(c).setNormal(pose,…)
 > ⚠ **NeoForge publish 需在线**:1.20.6 的 NeoForm runtime 依赖 `log4j:2.11.+`(动态版本),
 > `--offline` 解析不了 → publish 用**在线**(非 MC 下载,只拉 maven 制品)。
 
-## 1.20.6 → 1.20.4 ✓（分水岭：NeoForge → **Forge** + Java 21 → **17**；双 loader 编译 + 出包通过）
+## 1.21.1 → 1.20.4（向下，本分支的那一档）
 
-**这不是机械档,是加载器 + 工具链切换。** `1.20.4` 及以下用 **Forge**(不是 NeoForge)、**Java 17**。
-构建旋钮:MC `1.20.4` / range `[1.20.4, 1.21)` / Fabric `0.92.1+1.20.4` / **loader `0.15.3`** /
-`forge_version=49.0.19`(去掉 neoforge/neoform);`java_version=17`。
+**分水岭：NeoForge → Forge、Java 21 → 17。** 本分支以 1.21.1 为基线，只留 MC 1.20.4 / Forge 49 / Java 17 逼出来的差异。
+`neoforge` 子项目对应这里的 `forge`（`numen-api/forge`、`plugins/minecraft/forge`），Fabric 照旧。
 
-### 构建机制（整套换掉）❗
-- **Gradle wrapper 9.2 → 8.7**(9.2 与 loom 1.14 都要 Java 21,和 1.20.4 的 Java 17 冲突)。
-- `common`:NeoForge moddev → **Sponge VanillaGradle**(`org.spongepowered.gradle.vanilla`);mixin 0.8.5 / mixinextras 0.3.5。
-- Fabric:`fabric-loom-remap` → 普通 **`fabric-loom` 1.6-SNAPSHOT** + `officialMojangMappings()`。
-- `forge/` 子项目:**ForgeGradle 6** (`net.minecraftforge.gradle [6.0,6.2)`) + Sponge mixin + `reobfJar`。
-- `settings.gradle` 加 Forge + Sponge 仓库、`include('forge')`;buildSrc expandProps neoforge→forge(`META-INF/mods.toml`)。api 那边额外保留 `apiJar`/`numen-api-*` 发布。
-- 删 `neoforge/` 子项目。**三个 build.gradle 的 api 坐标都要 → 1.20.4。**
+构建旋钮 📦：
 
-### Forge 平台层（api）❗
-NeoForge 的 4 个平台实现要重写成 Forge 版(在 api):
-- `ForgePlatformHelper`(`ModList`/`FMLPaths`/`FMLEnvironment`)、`ForgeNumenConfig`(`ForgeConfigSpec`)、
-  `ForgeBlockCapabilityReader`(`ForgeCapabilities` item/fluid/energy,null + 6 面)、
-  `ForgeNetworkChannel`(单 `SimpleChannel`,所有 payload 走一个 `(id,bytes)` 信封,靠 `payload.id()` 路由)。
-- Forge `@Mod` 入口 + client + datagen + `META-INF/mods.toml` + 4 个 `META-INF/services` provider 文件 + `*.forge.mixins.json`。
+| 键 | 1.21.1 | 1.20.4 |
+|---|---|---|
+| `java_version` | `21` | `17` |
+| `minecraft_version` / `_range` | `1.21.1` / `[1.21.1, 1.21.2)` | `1.20.4` / `[1.20.4, 1.21)` |
+| `fabric_version` / `fabric_loader_version` | `0.116.7+1.21.1` / `0.18.1` | `0.92.1+1.20.4` / `0.15.3` |
+| `neo_form_version`、`neoforge_*` | 有 | 删；换成 `forge_version=49.0.31`、`forge_version_range`、`forge_loader_version_range` 均 `[49,)` |
+| `curios_version` | `9.5.1+1.21.1` | `7.4.3+1.20.4` |
+| `ftb_quests_version` / `ftb_library_version` / `ftb_teams_version` | `2101.1.36` / `2101.1.36` / `2101.1.9` | `2004.2.3` / `2004.2.5` / `2004.1.2`（另需 `architectury_version=11.1.17`） |
+| `jei_version` | `19.70.0.468` | `17.3.1.5` |
+| `litematica_version` / `malilib_version` | `0.19.61` / `0.21.10` | `RfB4COWa`（Modrinth 版本号）/ `0.18.1`，只 Fabric |
 
-### 网络层降级（api common）❗**最大的坑**
-1.20.4 **没有** `StreamCodec`/`RegistryFriendlyByteBuf`/`CustomPacketPayload.Type`/`ByteBufCodecs`。
-所有 payload(12 个)+ `INetworkChannel` + `NumenNetwork` + 两端通道重写成 1.20.4 形状:
-`ID` 常量 + `id()` + `write(FriendlyByteBuf)` + 静态 `read(FriendlyByteBuf)` 当 decoder;`ItemStack` 用 `writeItem/readItem`。
-> ⚠ 反向 delta 会漏掉这个(它是 1.20.5 引入的,不在 1.20.6↔1.20.4 老 tag diff 里,因为老 tag 本身是 1.20.4 老写法)。
+另有 `build.yml` 与 `.github/workflows` 的触发分支、两份 `numen-api` README 的版本号与 maven 坐标、
+`e2e` 的 MCProtocolLib（协议号按版本分线）随分支名。`version` 不动。
+联动插件只带 curios、ftbquests、jei、litematica（Fabric）；tlm、ysm、kubejs、kaleidoscope 没有 1.20.4 构建，整目录不带，`bench/game` 也不带（它依赖 NeoForge 的无头服务器）。
 
-### Java 17 / 1.20.4 语言 + MC 降级
+### 构建机制 ❗
+- **Gradle wrapper 9.2 → 8.7**：loom 与 ForgeGradle 6 要在 Java 17 上跑。
+- `common` 类模块：NeoForge moddev（NeoForm）→ **Sponge VanillaGradle**（`org.spongepowered.gradle.vanilla`）；`buildSrc/numen-common.gradle` 加 Sponge 仓库。
+  Mixin 编译期按官方名写，平台层的 mixin AP 在 Forge 侧显式挂（`mixin 0.8.5`），**Forge 49 没有 MixinExtras**：只用普通 Mixin（成对的 HEAD/RETURN `@Inject`、带注入方法参数的 `@Redirect`），不用 `@WrapOperation`/`@Local`。
+- Fabric：`fabric-loom-remap` → `fabric-loom` + `officialMojangMappings()`。
+- Forge：**ForgeGradle 6** + `org.spongepowered.mixin`；`buildSrc` 的 `numen-loader`/`numen-e2e-forge`/`numen-plugin-gametest-forge` 取代 neoforge 那几份。
+  - 生成资源目录 `src/generated/resources` 由 `numen-api-loader.gradle`/`numen-loader.gradle` 统一加，Forge 的 build.gradle 不再重复登记（否则 processResources 报重名）。
+  - Forge 的开发运行靠每个模组一份 dev jar（`devJar`/`gametestDevJar`）拼类路径；commonmark、gfm-strikethrough、sqlite-jdbc 走 `minecraftLibrary`（GameTest 运行脚本里也要挂 sqlite）。
+  - mixin refmap 与增量编译不相容：Forge 模块 `compileJava` 关增量，jar 加绞索（有 `*.mixins.json` 而没有 refmap 就判死）。
+  - **每条碰 Forge 模块的 gradle 命令要加 `-Dnet.minecraftforge.gradle.check.certs=false`**（否则校验 libraries.minecraft.net 证书失败）。
+- 发行物：`releaseJars` 的 Forge 产物是 jarJar 的 `numen-forge-1.20.4-<version>-all.jar`；内嵌只有 commonmark、gfm-strikethrough、sqlite-jdbc 与 `numen_minecraft`，`jarJar` 要 `transitive = false`（否则把整个 Forge/MC 依赖图打进去）。
+- e2e 的 `e2e` 源码集要把 `main` 的编译与运行类路径并进来（它用到 Minecraft 的类）。
+
+### Forge 平台层（numen-api/forge）
+`ForgePlatformHelper`（`ModList`/`FMLPaths`/`FMLEnvironment`）、`ForgeNumenConfig`（`ForgeConfigSpec`）、`ForgeBlockCapabilityReader`（`ForgeCapabilities`，null + 6 面）、
+`ForgeBlockMeshing`、`ForgeEntityPairing`、`ForgeNetworkChannel`、客户端 `NumenForgeClient`、`ForgeVoicePreviewSound`、datagen；入口、`META-INF/mods.toml`、`META-INF/services`、`numen.forge.mixins.json`。
+- **网络：Forge 49 没有配置期自定义通道**，`ForgeNetworkChannel` 是单个 `SimpleChannel`，所有载荷走一个 `(id, bytes)` 信封，靠 `payload.id()` 路由。
+  `requireOnClient` 靠 Forge 自己的通道协商：置位后服务端拒掉没有这条通道的客户端（原版客户端也在内），显示 Forge 自己的不匹配界面，而不是 Numen 的语言键拒绝文案。
+  因此 e2e 的无头机器人（原版协议客户端）在 Forge 服上进不来，见 MIG-NOTES 的待定项。
+
+### 网络层降级 ❗（最大的一块）
+1.20.4 没有 `StreamCodec`/`RegistryFriendlyByteBuf`/`CustomPacketPayload.Type`/`ByteBufCodecs`。所有载荷与通道换成这一代的形状：
+```java
+record Xxx(...) implements CustomPacketPayload {
+    static final ResourceLocation ID = ...;
+    public ResourceLocation id() { return ID; }
+    public void write(FriendlyByteBuf buf) { ... }
+    static Xxx read(FriendlyByteBuf buf) { ... }       // 当解码器
+}
+FragmentPayload.idOf(Wire) / decoderOf(Wire)           // 取代 TYPE/STREAM_CODEC
+SeatPayload.TO_SERVER / TO_CLIENT 是 ResourceLocation；idOf / decoderOf
+Fragments.packets(wire, payload) / Fragments.crossed(wire, decoder, payload)
+ConsentRequestPayload / ConsentReplyPayload 暴露 requestId()
 ```
-sealed switch(类型模式) → if/else instanceof（ConvoLog、NumenLlmClient、NumenScreen）
-Math.clamp(v,lo,hi) → Math.max(lo, Math.min(hi, v))；Mth.clamp 保留
-VertexConsumer.setColor/setNormal(pose) → color/normal(pose.normal(), …).endVertex()（Matrix3f 重载）
-CommonListenerCookie.createInitial(profile, false) → createInitial(profile)
-PlayerList.load 返回 nullable CompoundTag（不是 Optional）；SavedData save/load 去掉 HolderLookup.Provider 参
-new ResourceLocation(ns,path)（公开构造器）；recipe.getResultItem(registryAccess())
-chunk.status.ChunkStatus → chunk.ChunkStatus；player.blockInteractionRange() → 4.5D
-HuntCompanionTask getAttributeModifiers(slot) Multimap；food：getFoodProperties()/isEdible()
-ItemStack.isSameItemSameComponents → isSameItemSameTags；FakeConnection 只有 disconnect(Component)
-```
+`ItemStack` 用 `writeItem/readItem`；`Scene` 的场景快照自己写在 `FriendlyByteBuf` 上（生物群系与维度类型用 `registryOrThrow(...).asHolderIdMap()` 的 `writeId/readById`，NBT 用 `writeNbt/readNbt`，维度键用 `writeResourceKey`）。
 
-### ⚠ Forge JiJ + 产物文件名
-core 内嵌 api 用 **ForgeGradle jarJar**:`jarJar.enable()` + `jarJar(group,name,version){ transitive=false; jarJar.ranged(it,'[0.0.0,)') }`。
-`transitive=false` 必须(否则把整个 Forge/MC 依赖图打进去,94MB)。
-**FG6 的 jarJar 产物带 `-all` classifier** → 可分发的 Forge 单文件是 `numen-forge-1.20.4-0.0.3-all.jar`(内嵌 api),
-plain `numen-forge-1.20.4-0.0.3.jar` 是不含 api 的 reobf jar。**发布/CI 要发 `-all.jar`。**
+### 物品没有数据组件，是 NBT ❗
+```java
+DataComponents.X / stack.get(...)           → stack.getTag() / getTagElement("BlockEntityTag") / getOrCreateTag()
+ItemStack.isSameItemSameComponents          → isSameItemSameTags
+Stacks.code：SHA-256 哈希 item id + String.valueOf(stack.getTag())（registries 参数留着，不用，调用面与 1.21.1 一致）
+物品描述（VanillaDescribers）：display/lore、Enchantments、StoredEnchantments、容器 BlockEntityTag.Items 与 tag.Items、
+  药水 PotionUtils.TAG_POTION / TAG_CUSTOM_POTION_EFFECTS（值是 "custom_potion_effects"，不是 "CustomPotionEffects"）、旗帜 Patterns、头颅 SkullOwner、蜂箱 Bees
+炉子的内容：saveWithoutMetadata()
+旗帜花纹：BannerBlockEntity.getPatternCount(stack)；GameTest 夹具里是 Patterns 短哈希 + 染料序数
+```
+### MC API 降级
+```
+ResourceLocation 工厂（fromNamespaceAndPath/parse/withDefaultNamespace）→ new ResourceLocation(ns, path)
+附魔不是数据驱动：Enchantments.* 是 Enchantment 本体；等级用 EnchantmentHelper 查
+药水/信标：MobEffect 本体（不是 Holder<MobEffect>），BeaconApi/ClientPackets.setBeacon(Optional<MobEffect>, Optional<MobEffect>)
+her().registryAccess() → her().level().registryAccess()；HolderLookup.Provider → RegistryAccess（RecipeBook.collect 等）
+chunk.status.ChunkStatus → chunk.ChunkStatus；MapId → String id，getFreeMapId 返回 int
+GameEvent：gameEvent(GameEvent, …)；Level 没有 potionBrewing；NeoForge 的四个日夜方法不存在
+tickRateManager().tickrate()（Navigation）；WalkNodeEvaluator.isBurningBlock（VanillaTouch）
+CommonListenerCookie.createInitial(profile)（没有"转服而来"的布尔）；ServerCommonPacketListenerImpl 存在，disconnect 只有 Component 一种
+PlayerList.load 返回可空 CompoundTag；SavedData save/load 不带 HolderLookup.Provider
+chat.chatType().resolve(registryAccess)（FakeClient）；RosterLegacy 的 DataResult.error(Supplier)、getOrThrow(false, 回调)
+MerchantOffer 是这一代的构造；TradeApi 用 ItemStack.isSameItemSameTags；AnvilApi 用 her.getAbilities().instabuild
+BlockWriter 去掉 applyComponentsFromItemStack；寻路 Steering 的水下移动效率走 BodyCompat.waterMovementEfficiency（min(depthStrider,3)/3.0）
+getAttribute()/getBase()/getModifiers()（SceneEntities）；Mth.clamp 取代 Math.clamp
+```
+渲染（客户端）：区块层与场景出图用旧顶点链，`vc.vertex(pose.pose(),…).color(c).normal(pose,…).endVertex()`；
+`ClientScenePainter`/`SceneLabels` 用 `RenderSystem.getModelViewStack()` 的 `PoseStack`（pushPose/setIdentity/mulPoseMatrix/translate/popPose），
+光照用 `Lighting.setupLevel/setupNetherLevel(modelView.last().pose())`。
+
+### Java 17 ❗
+- 模式匹配 `switch`（类型模式）→ `if/else instanceof` 链，覆盖 agent、ai、lua、script 与 numen-api 各处；`sealed` 仍可用。
+- `Math.clamp` → `Math.max/min` 或 `Mth.clamp`；`List.getFirst()/getLast()` → `get(0)`/`get(size-1)`（`Pair.getFirst()` 是 Mojang 的 `Pair`，不动）。
+- **没有虚拟线程**：`Executors.newVirtualThreadPerTaskExecutor()` → 守护的平台线程 / `NumenIo.executor()` / 缓存线程池（`LoopHost`、`ServerSeats`、`ClientSeats`、Lua 的脚本线程、测试与夹具里的执行器）。
+  语义不变：主线程不等脚本、一次一个任务、阻塞的宿主函数就在脚本自己的线程上等。
+- `lua/build.gradle`、`ui/build.gradle` 等纯 JVM 模块 `options.release = 17`。
+
+### 联动插件
+- `curios`（`curios_version=7.4.3+1.20.4`）、`ftbquests`（2004.x，maven.ftb.dev）、`jei`（17.3.1.5，没有 `IIngredientSupplier` 之类 18+ 才有的接口；用 VanillaGradle 编译，`evaluationDependsOn(':numen-api:common')` 读 `apiJar`）、`litematica`（只 Fabric）。
+- `plugins/minecraft/forge` 的 `Builtin` 只开 curios、ftbquests、jei；Fabric 开 litematica 与 jei。
+
+### 测试与 GameTest
+- `SkyAccess`：标这个注解的 GameTest 不放屏障顶（`GameTestSuites.function(...)` 登记到 `SKY` 集，`StructureFenceMixin` 读），飞行/滑翔类用例需要。
+- 结构模板 `.snbt` 的 `DataVersion` 取 1.20.4 的（3700 一档）。
+- 夹具里的 MC 形态一律按本代：NBT 物品、旗帜短哈希、`Enchantments.FISHING_SPEED`、`Mth`。
+- e2e：`HeadlessOwner`、`HandshakeTest` 用 `FriendlyByteBuf`/`ID`/`decoderOf`；MCProtocolLib 取 1.20.4 那条线。
+
+### 产物
+`releaseJars` 之后外层 jar 只有 `com/dwinovo/**` 的类，内嵌库只有原样的第三方库与 `numen_minecraft`，无重定位、无 `ProcessBuilder`；语言文件与 1.21.1 键集一致。
 
 ## 1.20.4 → 1.20.2 ✓（纯旋钮档）
 
