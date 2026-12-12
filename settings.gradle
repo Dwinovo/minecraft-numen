@@ -82,7 +82,7 @@ include('plugins:minecraft:pathing')
 // numen-bench:真模型评测的记录与统计(docs/bench.md),纯 JVM;不发布、不进发行 jar。游戏里那一半(:bench:game)只在 NeoForge 分支上有。
 include('bench')
 
-// 联动模块:一个联动一个,各自独立,内嵌发布不单独发坐标。见 buildSrc 的 numen-plugin-base.gradle(用到 Forge 跑批的再加 numen-plugin-gametest-forge.gradle)
+// 联动模块:一个联动一个,各自独立,内嵌发布不单独发坐标。见 buildSrc 的 numen-plugin-base.gradle
 // YSM、车万女仆、森罗厨房、FTB Quests 没有 1.20.2 的构建,不带它们的联动
 include('plugins:curios')
 // Litematica 联动:纯客户端模组,对着 Fabric 版用 Loom 编译;Forgematica 没有 Forge 1.20.2 的构建,只在 Fabric 上接(见 plugins/litematica/build.gradle)
