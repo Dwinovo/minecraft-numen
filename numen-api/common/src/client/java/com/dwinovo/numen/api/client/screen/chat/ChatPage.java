@@ -110,6 +110,8 @@ public final class ChatPage {
     private final Host host;
     private final Font font;
     private final ContactActions actions;
+    private final HerActions herActions;
+    private final HerRecords records;
     /** 这一页的交互上下文:侧栏、胶囊、资料面板登记的可点处、可滚处与它们的过渡。 */
     private final Frame frame = new Frame(ClientPrefs::motion);
     private final Rail rail = new Rail();
@@ -126,10 +128,12 @@ public final class ChatPage {
     private float sideW;
     private float paneW;
 
-    public ChatPage(Host host, Font font, ContactActions actions) {
+    public ChatPage(Host host, Font font, ContactActions actions, HerActions herActions) {
         this.host = host;
         this.font = font;
         this.actions = actions;
+        this.herActions = herActions;
+        this.records = new HerRecords(herActions);
         if (paneOpen) askPaneData();
     }
 
@@ -162,6 +166,19 @@ public final class ChatPage {
     private void askPaneData() {
         ClientCompanions.library().ask(LibraryDesk.PROVIDER);
         ClientCompanions.library().ask(Libraries.PERMISSION);
+    }
+
+    /** 她的各节在资料面板里的次序;{@link #paneModel} 照它排,{@link #showMemory} 按它找记忆那一节。 */
+    private enum HerSection { BODY, DETAILS, CONTACTS, MEMORY, SCHEDULES, FAREWELL }
+
+    /** 翻到她的记忆:资料面板开着、记忆那一组整个展开、滚到眼前。面板对着的不是她的记录(空面板、聊天、申请页)时给不了,返回 false。 */
+    public boolean showMemory() {
+        Conversation c = host.current();
+        if (c == null || host.room() != null) return false;
+        if (!paneOpen) setPane(true);
+        records.unfold(Conversations.instance().soloOf(c));
+        pane.reveal(HerSection.MEMORY.ordinal());
+        return true;
     }
 
     private void setMini(boolean collapsed) {
@@ -224,6 +241,7 @@ public final class ChatPage {
         if (room != null) {
             pane.render(frame, roomPane(room), px, py, pw, ph, paneW, roomEvents(room));
         } else if (host.room() == null && c != null) {
+            records.refresh(now);
             pane.render(frame, paneModel(c, now), px, py, pw, ph, paneW, paneEvents(c));
         }
     }
@@ -409,8 +427,19 @@ public final class ChatPage {
 
     private ProfilePane.Model paneModel(Conversation c, long now) {
         UUID her = Conversations.instance().soloOf(c);
+        List<ProfilePane.Section> sections = new ArrayList<>();
+        for (HerSection section : HerSection.values()) {
+            sections.add(switch (section) {
+                case BODY -> body(her);
+                case DETAILS -> details(her);
+                case CONTACTS -> herContacts(her);
+                case MEMORY -> records.memory(her);
+                case SCHEDULES -> records.schedules(her);
+                case FAREWELL -> records.farewell();
+            });
+        }
         return new ProfilePane.Model(c.id(), ContactLook.avatar(c, ConversationStatuses.of(c, isCurrent(c))), name(c), host.statusLine(c, now),
-                List.of(body(her), details(her), herContacts(her)), I18n.get(ModLanguageData.Keys.PANE_CLOSE), null);
+                sections, I18n.get(ModLanguageData.Keys.PANE_CLOSE), I18n.get(ModLanguageData.Keys.EDIT_TITLE));
     }
 
     private static final String ITEM_ONLINE = "online", ITEM_BACKPACK = "backpack";
@@ -506,6 +535,11 @@ public final class ChatPage {
             }
 
             @Override
+            public void edit() {
+                herActions.edit(her);
+            }
+
+            @Override
             public void pickModel(String choiceId) {
                 ClientCompanions.getOrCreate(her).bind(Slot.PROVIDER, choiceId);
             }
@@ -522,6 +556,7 @@ public final class ChatPage {
 
             @Override
             public void item(String id, int x, int y) {
+                if (records.click(her, id)) return;
                 if (id.equals(ITEM_ADD)) actions.addContact(her);
                 else if (id.startsWith(ITEM_OPEN)) host.openRoom(id.substring(ITEM_OPEN.length()));
                 else if (id.equals(ITEM_BACKPACK)) BodyActions.backpack(her);
