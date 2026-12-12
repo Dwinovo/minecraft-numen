@@ -10,9 +10,12 @@ import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.ClipContext;
-import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.shapes.CollisionContext;
 import org.joml.Matrix4f;
 import org.joml.Vector4f;
 import org.lwjgl.opengl.GL11;
@@ -101,9 +104,14 @@ final class SceneLabels {
     private static boolean sighted(SceneCamera view, SceneLevel level, Entity entity) {
         for (double share : SIGHTED_HEIGHTS) {
             Vec3 at = entity.position().add(0, entity.getBbHeight() * share, 0);
-            ClipContext line = new ClipContext(view.sightFrom(at), at, ClipContext.Block.VISUAL, ClipContext.Fluid.NONE,
-                    null);   // 没有实体:不按谁的碰撞上下文
-            if (level.clip(line).getType() == HitResult.Type.MISS) {
+            Vec3 from = view.sightFrom(at);
+            // 本版的 ClipContext 只能从一只实体取碰撞上下文,这条视线不属于谁:照 BlockGetter.clip 的走法一格格问,上下文用空的
+            BlockHitResult hit = BlockGetter.traverseBlocks(from, at, level, (scene, pos) -> {
+                BlockState state = scene.getBlockState(pos);
+                return scene.clipWithInteractionOverride(from, at, pos,
+                        ClipContext.Block.VISUAL.get(state, scene, pos, CollisionContext.empty()), state);
+            }, scene -> null);
+            if (hit == null) {
                 return true;
             }
         }
