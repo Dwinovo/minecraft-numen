@@ -41,7 +41,7 @@ minecraft {
             property 'mixin.env.disableRefMap', 'true'
             // 引擎、插件与联动在运行里是开发期打的 jar(不带清单),它们的 mixin 配置没人替它们声明:
             // 发行物里由 jar 的 MixinConfigs 清单项接手,开发运行在这里显式挂。
-            (['numen.mixins.json', 'numen.forge.mixins.json', 'numen_minecraft.mixins.json', 'numen_gametest.mixins.json',
+            (['numen.mixins.json', 'numen_minecraft.mixins.json', 'numen_gametest.mixins.json',
               'numen_gametest.forge.mixins.json']
                     + spec.mixins).each { args '--mixin.config', it }
             source sourceSets.gameTestRun

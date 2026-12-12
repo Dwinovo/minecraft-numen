@@ -6,6 +6,7 @@ import com.github.steveice10.mc.protocol.data.game.chat.ChatCompletionAction;
 import com.github.steveice10.mc.protocol.data.game.entity.player.HandPreference;
 import com.github.steveice10.mc.protocol.data.game.setting.ChatVisibility;
 import com.github.steveice10.mc.protocol.data.game.setting.SkinPart;
+import com.github.steveice10.mc.protocol.packet.handshake.serverbound.ClientIntentionPacket;
 import com.github.steveice10.mc.protocol.packet.ingame.clientbound.ClientboundCommandSuggestionsPacket;
 import com.github.steveice10.mc.protocol.packet.common.clientbound.ClientboundCustomPayloadPacket;
 import com.github.steveice10.mc.protocol.packet.common.clientbound.ClientboundDisconnectPacket;
@@ -24,6 +25,7 @@ import com.github.steveice10.mc.protocol.packet.ingame.serverbound.ServerboundCo
 import com.github.steveice10.packetlib.Session;
 import com.github.steveice10.packetlib.event.session.DisconnectedEvent;
 import com.github.steveice10.packetlib.event.session.PacketErrorEvent;
+import com.github.steveice10.packetlib.event.session.PacketSendingEvent;
 import com.github.steveice10.packetlib.event.session.SessionAdapter;
 import com.github.steveice10.packetlib.packet.Packet;
 import com.github.steveice10.packetlib.tcp.TcpClientSession;
@@ -42,8 +44,8 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Predicate;
 
 /**
- * 无头的原版客户端:用 MCProtocolLib 按原版协议连进服务端,不装任何模组,做玩家在原版客户端里能做的事——敲指令、打字、
- * 点聊天里的按钮(就是把那个按钮的命令敲出去)、请求补全。收到的聊天、动作栏、补全词都记下来,场景据此断言。
+ * 无头的客户端:用 MCProtocolLib 按原版协议连进服务端,握手时扮成装着 Forge 与若干频道的模组客户端({@link ForgeConfigurationHandshake}),
+ * 做玩家能做的事——敲指令、打字、点聊天里的按钮(就是把那个按钮的命令敲出去)、请求补全。收到的聊天、动作栏、补全词都记下来,场景据此断言。
  *
  * <p>线程:网络线程写、场景线程读,记录都在同一把锁里。
  */
@@ -92,12 +94,21 @@ final class Bot implements AutoCloseable {
 
     /** 配置阶段就登记的自定义载荷频道:装着模组的客户端在进入游戏之前就登记好,服务端在登入那一刻才认得出它收得了。 */
     private final List<String> channels;
+    private final ForgeConfigurationHandshake handshake;
 
     private Bot(String name, String locale, Spec server, List<String> channels) {
         this.name = name;
         this.channels = channels;
+        this.handshake = new ForgeConfigurationHandshake(channels);
         this.session = new TcpClientSession(server.host(), server.port(), new MinecraftProtocol(name));
         session.addListener(new SessionAdapter() {
+            @Override
+            public void packetSending(PacketSendingEvent event) {
+                if (event.getPacket() instanceof ClientIntentionPacket intention) {
+                    event.setPacket(handshake.intention(intention));
+                }
+            }
+
             @Override
             public void packetReceived(Session from, Packet packet) {
                 if (TRACE) {
@@ -116,7 +127,12 @@ final class Bot implements AutoCloseable {
             @Override
             public void packetError(PacketErrorEvent event) {
                 // 收到的包读不通,是协议对不上(或服务端发了原版客户端读不了的东西):场景收场时报出来
-                packetErrors.add(event.getCause().toString());
+                if (TRACE) {
+                    event.getCause().printStackTrace(System.out);
+                }
+                if (!handshake.tolerates(event.getCause())) {
+                    packetErrors.add(event.getCause().toString());
+                }
                 event.setSuppress(true);
             }
 
@@ -165,6 +181,13 @@ final class Bot implements AutoCloseable {
     }
 
     private void received(Packet packet, String locale) {
+        if (packet instanceof ClientboundCustomPayloadPacket payload && payload.getChannel().equals(ForgeConfigurationHandshake.CHANNEL)) {
+            byte[] reply = handshake.answer(payload.getData());
+            if (reply != null) {
+                payload(ForgeConfigurationHandshake.CHANNEL, reply);
+            }
+            return;
+        }
         if (packet instanceof ClientboundCustomPayloadPacket payload) {
             payloadChannels.add(payload.getChannel());
             synchronized (unclaimed) {
@@ -367,6 +390,11 @@ final class Bot implements AutoCloseable {
     /** 发一个自定义载荷。 */
     void payload(String channel, byte[] data) {
         session.send(new ServerboundCustomPayloadPacket(channel, data));
+    }
+
+    /** 服务端在握手里点名说"对不上"的频道。 */
+    java.util.Set<String> rejectedChannels() {
+        return handshake.rejectedChannels();
     }
 
     /** 服务端断开这条连接时说的话;没被断开是 {@code null}。 */

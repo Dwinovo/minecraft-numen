@@ -128,7 +128,6 @@ minecraft.runs.configureEach { run ->
     // 运行里的模组是开发期打的 jar(不带 MANIFEST),它们的 mixin 配置没人替它们声明——发行物里由 mods.toml 的 mixins 项接手,
     // 开发运行在这里显式挂。
     run.args '--mixin.config', 'numen.mixins.json'
-    run.args '--mixin.config', 'numen.forge.mixins.json'
     run.args '--mixin.config', 'numen_minecraft.mixins.json'
     // 端到端测试的服务端是玩家服务器的样子:只有 Numen 与 Numen Minecraft,GameTest 的用例、夹具与支持模组都不在里面
     boolean withGameTests = run.name != 'e2e'
