@@ -224,9 +224,10 @@ public class GeneratorGameTests {
         Checks.assertTrue(helper, noLiquid(cells), "the hut holds no liquid");
         Checks.assertTrue(helper, snapshot(level, min, max).equals(before), "the real world changed under the recorded one");
         JsonArray lost = returned(run).getAsJsonArray("lost");
-        boolean witch = lost.asList().stream().anyMatch(l -> l.getAsJsonObject().get("kind").getAsString().equals("entity")
-                && l.getAsJsonObject().get("name").getAsString().equals("minecraft:witch"));
-        Checks.assertTrue(helper, witch, "the witch it spawned is reported, not spawned: " + lost);
+        // 这一批是和平难度:26.2 起小屋生成女巫走带刷怪检查的 create,和平下原版不生女巫;猫照常生成,看它进没进 lost
+        boolean cat = lost.asList().stream().anyMatch(l -> l.getAsJsonObject().get("kind").getAsString().equals("entity")
+                && l.getAsJsonObject().get("name").getAsString().equals("minecraft:cat"));
+        Checks.assertTrue(helper, cat, "the cat it spawned is reported, not spawned: " + lost);
         ToolRun build = lua(her, "minecraft.build.place(" + literal(cells) + ")");
         succeedWhen(helper, () -> {
             Checks.assertTrue(helper, build.done() && build.succeeded(), "place failed: " + build.outcome());
