@@ -477,7 +477,7 @@ NbtIo.readCompressed(Path, NbtAccounter) → readCompressed(File)；writeCompres
 ServerCommonPacketListenerImpl 存在；CommandContext 的回执是 ResultConsumer（Echo.onCommandComplete）
 没有 Commands.validateParseResults 与 ContextChain：CommandApi.validate 照原版 CommandDispatcher.execute 的查法自己查（没读完的输入、解析抛的错、没有可执行的指令）
 Blocks.SHORT_GRASS → Blocks.GRASS；FlowerPotBlock.getPotted() → getContent()
-SectionBufferBuilderPack.close() → discardAll()；ClipContext 不带实体时第五个参数传 null（Forge 48 把 null 换成 CollisionContext.empty()）
+SectionBufferBuilderPack.close() → discardAll()；ClipContext 只能从实体取碰撞上下文，不带实体时不能传 null（原版空指针，只有 Forge 的补丁把 null 换成 CollisionContext.empty()）：SceneLabels.sighted 照 BlockGetter.clip 用 traverseBlocks 自己走
 authlib 5.0.47：MinecraftSessionService.getTextures(GameProfile, boolean)；MissingException() 不带参数；没有 MinecraftProfileTextures
 Curios 6.1.0：CuriosApi.getSlots()、getItemStackSlots(stack, body)
 ```
@@ -602,7 +602,8 @@ Thread.ofVirtual().name(n).start(r)    →  守护平台线程(缓存线程池)
 ### 网络(没有 `CustomPacketPayload` 与配置阶段)
 - 载荷实现 `NumenPayload`(`id()` + `write(FriendlyByteBuf)`,静态 `read`);`INetworkChannel` 按 `ResourceLocation` 登记解码器。
 - Forge 47 只有一条 `SimpleChannel`(`numen_api:main`),所有载荷装进 `Envelope(id, bytes)` 多路复用,包头开销记在 `Wire.FRAMING = 64`;
-  `canSend` 问 `isRemotePresent`。Fabric 一种载荷一条频道,客户端进游戏后才发 `minecraft:register`,开场在频道登记那一刻发。
+  `canSend` 问 `isRemotePresent`。Fabric 一种载荷一条频道,客户端进游戏后才发 `minecraft:register`,开场在频道登记那一刻发(Fabric 的 `NumenMod`:`S2CPlayChannelEvents.REGISTER` → `PlayerSessions.channelReady`)。
+  登入那一刻 `canSend` 还是假;漏了这一处,客户端进服后收不到开场,同伴召出来了它也不知道。
 - 客户端报语言(`ServerboundClientInformationPacket`)在进游戏之后,原版服务端不记它:平台服务 `IClientLanguage`,模组上由
   `ServerPlayerLanguageMixin` 在 `updateOptions` 记下。
 - GameTest 里扮主人客户端的连接:Forge 用 `NetworkHooks.appendConnectionData` 挂上与服务端同一张频道表(`ForgeMockConnection`),
@@ -629,6 +630,11 @@ Thread.ofVirtual().name(n).start(r)    →  守护平台线程(缓存线程池)
 - 同伴语音的取数:Forge 的补丁把 `SoundEngine.play` 的取数改成调 `SoundInstance.getStream` 钩子,由子类覆写(`ForgeEntityVoiceSound`);Fabric 与 1.21.1
   相同,fabric 模块的 `MixinSoundEngine` 用 `@WrapOperation` 包住 `SoundBufferLibrary.getStream` 那一处(不独占,fabric-sound-api 也在这里换取数)。
 - 玩家连接唯一的下行出口是 `ServerGamePacketListenerImpl.send(Packet, PacketSendListener)`(`MixinServerGamePacketListener`)。
+
+### 客户端画面(编译与无头测试都照不到,要开真客户端看)
+- 准星:`Gui.renderCrosshair(GuiGraphics)` 只有一个参数(1.20.6 才多一个 `float`)。`MixinGuiCrosshair` 的注入签名多写一个参数,编译与 GameTest 都过,Fabric 客户端启动即崩。
+- 看一眼的视图旋转照这一代 `GameRenderer.renderLevel` 的算法:先俯仰后偏航,偏航多转半圈(`new Matrix4f().rotationXYZ(xRot, yRot + π, 0)`)。拿 `Camera.rotation()` 的共轭当视图旋转是 1.21 的约定,在这一代出的图朝反方向。
+- 不属于谁的视线(`SceneLabels.sighted`):`ClipContext` 只能从一只实体取碰撞上下文,给 `null` 原版空指针(Forge 的补丁把 `null` 换成空上下文,所以只在 Fabric 上抛)。照 `BlockGetter.clip` 的走法用 `BlockGetter.traverseBlocks` 自己一格格问,上下文给 `CollisionContext.empty()`。
 
 ### 数据与目录
 - 这一代数据包的目录是复数:标签 `tags/blocks`、`tags/items`;Fabric 的 GameTest 结构模板放在 `data/<命名空间>/gametest/structures/`。
