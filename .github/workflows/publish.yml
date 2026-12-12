@@ -1,7 +1,7 @@
 name: Publish
 
 # 发版:Actions → Publish → Run workflow,选分支(就是 MC 版本)和渠道。命令行等价于
-#   gh workflow run publish.yml --ref 1.20.1 -f channel=beta
+#   gh workflow run publish.yml --ref <分支> -f channel=beta
 #
 # 发什么全由那条分支自己说了算,这里不做任何探测:
 #   版本号  gradle.properties 的 version
