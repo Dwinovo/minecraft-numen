@@ -36,7 +36,7 @@ tasks.withType(Javadoc).configureEach {
 tasks.withType(JavaCompile).configureEach {
     options.encoding = 'UTF-8'
     options.compilerArgs.add('-parameters')
-    // 低版本分支(1.20.1 一代)跑 Java 17:按 17 编译,21 独有的 API 在这里就会编译失败。
+    // 低版本分支(1.20.x 一代)跑 Java 17:按 17 编译,21 独有的 API 在这里就会编译失败。
     // 每段脚本跑在一条守护的平台线程上(Java 21 的分支上是虚拟线程)。
     options.release = 17
 }
