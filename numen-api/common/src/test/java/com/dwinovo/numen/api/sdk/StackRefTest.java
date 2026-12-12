@@ -6,11 +6,9 @@ import com.dwinovo.numen.script.ErrorKind;
 import com.dwinovo.numen.script.ScriptEngine;
 import com.mojang.brigadier.exceptions.BuiltInExceptionProvider;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
-import net.minecraft.core.component.DataComponents;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.item.component.ItemContainerContents;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.BeforeAll;
@@ -60,8 +58,11 @@ class StackRefTest {
 
     private static ItemStack boxHolding(int diamonds) {
         ItemStack box = new ItemStack(Items.SHULKER_BOX);
-        box.set(DataComponents.CONTAINER,
-                ItemContainerContents.fromItems(List.of(new ItemStack(Items.DIAMOND, diamonds))));
+        net.minecraft.nbt.ListTag items = new net.minecraft.nbt.ListTag();
+        net.minecraft.nbt.CompoundTag held = new ItemStack(Items.DIAMOND, diamonds).save(new net.minecraft.nbt.CompoundTag());
+        held.putByte("Slot", (byte) 0);
+        items.add(held);
+        box.getOrCreateTagElement("BlockEntityTag").put("Items", items);
         return box;
     }
 

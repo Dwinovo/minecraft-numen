@@ -10,14 +10,17 @@ import com.dwinovo.numen.api.sdk.Pending;
 import com.dwinovo.numen.plugins.minecraft.nav.NavText;
 import com.dwinovo.numen.script.ApiError;
 import com.dwinovo.numen.script.ErrorKind;
-import net.minecraft.core.component.DataComponents;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.Tag;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.item.WrittenBookItem;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.server.network.Filterable;
+
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.item.component.WritableBookContent;
-import net.minecraft.world.item.component.WrittenBookContent;
+
 
 import java.util.List;
 import java.util.Optional;
@@ -38,18 +41,28 @@ public final class Books {
                        @Doc("The text of each page, in order.") List<String> pages,
                        @Doc("Signed: it can no longer be edited.") boolean signed) {}
 
-    /** 一叠东西若是书与笔或成书,读出它的字;不是书是空。 */
+    /**
+     * 一叠东西若是书与笔或成书,读出它的字;不是书是空。这一代书的字在物品 NBT 里:书与笔的每页是原文,成书的每页是一段文字组件的
+     * JSON,标题与作者各一个字符串。
+     */
     public static Optional<Book> read(ItemStack stack) {
         String id = BuiltInRegistries.ITEM.getKey(stack.getItem()).toString();
+        CompoundTag tag = stack.getTag();
+        ListTag pages = tag == null ? new ListTag() : tag.getList(WrittenBookItem.TAG_PAGES, Tag.TAG_STRING);
+        List<String> text = new java.util.ArrayList<>();
         if (stack.is(Items.WRITABLE_BOOK)) {
-            WritableBookContent content = stack.getOrDefault(DataComponents.WRITABLE_BOOK_CONTENT, WritableBookContent.EMPTY);
-            return Optional.of(new Book(id, Optional.empty(), Optional.empty(),
-                    content.pages().stream().map(Filterable::raw).toList(), false));
+            for (int i = 0; i < pages.size(); i++) {
+                text.add(pages.getString(i));
+            }
+            return Optional.of(new Book(id, Optional.empty(), Optional.empty(), text, false));
         }
         if (stack.is(Items.WRITTEN_BOOK)) {
-            WrittenBookContent content = stack.getOrDefault(DataComponents.WRITTEN_BOOK_CONTENT, WrittenBookContent.EMPTY);
-            return Optional.of(new Book(id, Optional.of(content.title().raw()), Optional.of(content.author()),
-                    content.pages().stream().map(page -> page.raw().getString()).toList(), true));
+            for (int i = 0; i < pages.size(); i++) {
+                Component page = Component.Serializer.fromJson(pages.getString(i));
+                text.add(page == null ? "" : page.getString());
+            }
+            return Optional.of(new Book(id, Optional.of(tag == null ? "" : tag.getString(WrittenBookItem.TAG_TITLE)),
+                    Optional.of(tag == null ? "" : tag.getString(WrittenBookItem.TAG_AUTHOR)), text, true));
         }
         return Optional.empty();
     }
@@ -77,13 +90,13 @@ public final class Books {
      * @param title 署名的书名;不署名为 null
      */
     public static Pending<Book> write(NumenPlayer her, List<String> pages, String title) {
-        if (pages.size() > WritableBookContent.MAX_PAGES
-                || pages.stream().anyMatch(page -> page.length() > WritableBookContent.PAGE_EDIT_LENGTH)) {
-            throw new ApiError(ErrorKind.BAD_ARGUMENT, "a book holds at most " + WritableBookContent.MAX_PAGES
-                    + " pages of " + WritableBookContent.PAGE_EDIT_LENGTH + " characters", null);
+        if (pages.size() > WrittenBookItem.MAX_PAGES
+                || pages.stream().anyMatch(page -> page.length() > WrittenBookItem.PAGE_EDIT_LENGTH)) {
+            throw new ApiError(ErrorKind.BAD_ARGUMENT, "a book holds at most " + WrittenBookItem.MAX_PAGES
+                    + " pages of " + WrittenBookItem.PAGE_EDIT_LENGTH + " characters", null);
         }
-        if (title != null && (title.isBlank() || title.length() > WrittenBookContent.TITLE_MAX_LENGTH)) {
-            throw new ApiError(ErrorKind.BAD_ARGUMENT, "a title is 1 to " + WrittenBookContent.TITLE_MAX_LENGTH
+        if (title != null && (title.isBlank() || title.length() > WrittenBookItem.TITLE_MAX_LENGTH)) {
+            throw new ApiError(ErrorKind.BAD_ARGUMENT, "a title is 1 to " + WrittenBookItem.TITLE_MAX_LENGTH
                     + " characters", null);
         }
         Hotbar.Grip grip = her.hotbar().grip(Stacks.Which.of(Items.WRITABLE_BOOK));

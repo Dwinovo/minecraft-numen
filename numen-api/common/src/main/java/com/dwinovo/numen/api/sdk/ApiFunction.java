@@ -250,7 +250,7 @@ public final class ApiFunction {
     /** 脚本那一侧要知道的:按顺序的对象最多几个、选项名、怎么交回、返回类型与它的样子。 */
     public ScriptCatalog.Function script() {
         List<Param> positionals = positionals();
-        boolean rest = !positionals.isEmpty() && positionals.getLast().role() == Role.REST;
+        boolean rest = !positionals.isEmpty() && positionals.get(positionals.size() - 1).role() == Role.REST;
         return new ScriptCatalog.Function(rest ? Integer.MAX_VALUE : positionals.size(), options(), kind,
                 returns.type(), ScriptType.sample(returns.type(), LuaCodecs::classNamed));
     }
@@ -268,13 +268,13 @@ public final class ApiFunction {
             Param p = positionals.get(i);
             if (p.role() == Role.REST) {
                 List<Object> rest = objects.subList(i, objects.size());
-                out.put(p.name(), rest.size() == 1 && rest.getFirst() instanceof List<?> list
+                out.put(p.name(), rest.size() == 1 && rest.get(0) instanceof List<?> list
                         && Positions.coordinates(list) == null ? list : new ArrayList<>(rest));
                 break;
             }
             out.put(p.name(), objects.get(i));
         }
-        boolean rest = !positionals.isEmpty() && positionals.getLast().role() == Role.REST;
+        boolean rest = !positionals.isEmpty() && positionals.get(positionals.size() - 1).role() == Role.REST;
         if (!rest && objects.size() > positionals.size()) {
             throw new BadArgument(null, "takes " + (positionals.isEmpty() ? "no objects"
                     : positionals.size() + " object(s)") + ", got " + objects.size()

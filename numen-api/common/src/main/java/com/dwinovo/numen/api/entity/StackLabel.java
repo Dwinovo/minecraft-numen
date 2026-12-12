@@ -1,12 +1,19 @@
 package com.dwinovo.numen.api.entity;
 
 import java.util.Map;
+import java.util.Set;
 
 import com.dwinovo.numen.api.Questions;
 import com.dwinovo.numen.api.describe.AnswerText;
 import com.dwinovo.numen.api.describe.Descriptions;
 
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.Tag;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.item.DyeColor;
+import net.minecraft.world.item.EnchantedBookItem;
 import net.minecraft.world.item.ItemStack;
 
 /**

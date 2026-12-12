@@ -17,6 +17,8 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executor;
 import java.util.concurrent.Executors;
+import java.util.concurrent.ThreadFactory;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
 
 /**
@@ -82,8 +84,20 @@ public final class ServerPrograms {
     private static final Map<UUID, Running> RUNNING = new ConcurrentHashMap<>();
     /** 每只同伴最近一段程序的车道:程序摘了登记之后,它的回执还在车道里排着,{@link #pump(UUID)} 从这里找到它。 */
     private static final Map<UUID, MainQueue.Lane> LANES = new ConcurrentHashMap<>();
-    /** 每段程序的执行体各用虚拟线程:停在等结果上不占平台线程。 */
-    private static final Executor THREADS = Executors.newVirtualThreadPerTaskExecutor();
+    /**
+     * 每段程序的执行体各占一条守护线程(这一代没有虚拟线程):停在等结果上只占它自己那一条,主线程永远不等它;
+     * 空闲的线程回收,不拦着进程退出。
+     */
+    private static final Executor THREADS = Executors.newCachedThreadPool(new java.util.concurrent.ThreadFactory() {
+        private final java.util.concurrent.atomic.AtomicInteger next = new java.util.concurrent.atomic.AtomicInteger();
+
+        @Override
+        public Thread newThread(Runnable task) {
+            Thread thread = new Thread(task, "numen-program-" + next.incrementAndGet());
+            thread.setDaemon(true);
+            return thread;
+        }
+    });
     /** 服务器刻数,{@link #tick} 每刻加一:反向请求的期限({@link ProgramLimits#CLIENT_ANSWER_TICKS})按它量。 */
     private static volatile long ticks;
 

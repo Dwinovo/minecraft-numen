@@ -11,7 +11,6 @@ import dev.ftb.mods.ftbquests.quest.reward.Reward;
 import dev.ftb.mods.ftbquests.quest.reward.RewardAutoClaim;
 import dev.ftb.mods.ftbquests.quest.task.Task;
 import it.unimi.dsi.fastutil.longs.LongSet;
-import net.minecraft.network.chat.Component;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -28,8 +27,7 @@ import java.util.UUID;
  * 进度是主人所在队伍的。这里只认 {@link BaseQuestFile} 与 {@link TeamData},不碰任何客户端类——
  * 同一套判断对服务端那本书一样成立。
  *
- * <p>每个判断都用 FTB 自己的:看不看得见是 {@link Quest#isSearchable}(章节不是永久隐藏、任务本身可见,
- * 也就是任务书里找得到),能不能开始是 {@link TeamData#canStartTasks},进度与格式是 {@link Task} 自己的。
+ * <p>每个判断都用 FTB 自己的:看不看得见是 {@link Quest#isVisible}(任务书里看得见这个任务),能不能开始是 {@link TeamData#canStartTasks},进度与格式是 {@link Task} 自己的。
  * 任务书界面藏起来的东西这里也不说:依次完成的条件只露到第一个没完成的,"开始前隐藏详情""完成前隐藏正文"
  * 照做,被封锁或设成不可见的奖励不列。
  */
@@ -61,7 +59,7 @@ final class QuestBook {
     /** 此刻能做的任务:书里找得到、没完成、能开始。按章节、章节内的顺序。 */
     List<Quest> workable() {
         return quests().stream()
-                .filter(quest -> quest.isSearchable(team) && !team.isCompleted(quest) && team.canStartTasks(quest))
+                .filter(quest -> quest.isVisible(team) && !team.isCompleted(quest) && team.canStartTasks(quest))
                 .toList();
     }
 
@@ -102,24 +100,24 @@ final class QuestBook {
     /** 编号认 FTB 的十六进制编号;不是编号的按标题整句比(不分大小写)。只在书里找得到的任务里找。 */
     private List<Quest> named(String wanted) {
         Quest byId = file.getQuest(QuestObjectBase.parseCodeString(wanted));
-        if (byId != null && byId.isSearchable(team)) {
+        if (byId != null && byId.isVisible(team)) {
             return List.of(byId);
         }
         String title = wanted.toLowerCase(Locale.ROOT);
         return quests().stream()
-                .filter(quest -> quest.isSearchable(team)
+                .filter(quest -> quest.isVisible(team)
                         && QuestNames.of(quest).toLowerCase(Locale.ROOT).equals(title))
                 .toList();
     }
 
     /** 一个任务摊开:书把详情藏到能开始的,只给到前置任务为止。 */
     private FtbqApi.Quest detail(Quest quest) {
-        String subtitle = QuestNames.parse(quest, quest.getRawSubtitle());
+        String subtitle = QuestNames.parse(quest.getRawSubtitle());
         boolean canStart = team.canStartTasks(quest);
         FtbqApi.Status status = team.isCompleted(quest) ? FtbqApi.Status.COMPLETED
                 : canStart ? FtbqApi.Status.WORKABLE : FtbqApi.Status.CANNOT_START;
         Optional<String> cannotStart = status == FtbqApi.Status.CANNOT_START
-                ? Optional.of(text(team.getCannotStartReason(quest))) : Optional.empty();
+                ? Optional.of(cannotStartReason(team, quest)) : Optional.empty();
         List<FtbqApi.Dependency> dependencies = new ArrayList<>();
         if (quest.hasDependencies()) {
             quest.streamDependencies().forEach(dep -> dependencies.add(new FtbqApi.Dependency(dep.getCodeString(),
@@ -191,14 +189,14 @@ final class QuestBook {
      * 设了"完成前隐藏正文"的照做,没有正文。
      */
     private Optional<String> description(Quest quest) {
-        boolean hidden = quest.getHideTextUntilComplete().get(quest.getChapter().isHideTextUntilComplete())
+        boolean hidden = quest.getHideTextUntilComplete().get(false)
                 && !team.isCompleted(quest);
         if (hidden) {
             return Optional.empty();
         }
         List<String> kept = new ArrayList<>();
         for (String raw : quest.getRawDescription()) {
-            String line = raw.equals(Quest.PAGEBREAK_CODE) ? "" : QuestNames.parse(quest, raw).strip();
+            String line = raw.equals(Quest.PAGEBREAK_CODE) ? "" : QuestNames.parse(raw).strip();
             if (!line.isEmpty()) {
                 kept.add(line);
             }
@@ -241,7 +239,11 @@ final class QuestBook {
         return out;
     }
 
-    private static String text(Component component) {
-        return component.getString();
+    /** 这一版的 FTB Quests 不给"为什么还不能开始":能开始只看前置任务,所以把还没完成的前置任务点名说出来。 */
+    static String cannotStartReason(TeamData team, Quest quest) {
+        List<String> missing = quest.streamDependencies().filter(dep -> !team.isCompleted(dep))
+                .map(QuestNames::of).toList();
+        return missing.isEmpty() ? "its prerequisites are not met"
+                : "complete these first: " + String.join(", ", missing);
     }
 }

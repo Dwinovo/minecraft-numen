@@ -18,7 +18,7 @@ public final class NavClock extends SavedData {
 
     private static final String NAME = "numen_nav_clock";
     private static final SavedData.Factory<NavClock> FACTORY = new SavedData.Factory<>(NavClock::new,
-            (tag, registries) -> new NavClock(), net.minecraft.util.datafix.DataFixTypes.SAVED_DATA_RANDOM_SEQUENCES);
+            tag -> new NavClock(), net.minecraft.util.datafix.DataFixTypes.SAVED_DATA_RANDOM_SEQUENCES);
 
     private SearchClock clock = SearchClock.WALL;
 
@@ -39,7 +39,7 @@ public final class NavClock extends SavedData {
     }
 
     @Override
-    public CompoundTag save(CompoundTag tag, HolderLookup.Provider registries) {
+    public CompoundTag save(CompoundTag tag) {
         return tag;
     }
 }

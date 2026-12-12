@@ -31,7 +31,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * 沙箱里的 Lua 5.2:一段脚本在它自己的虚拟线程上跑,宿主登记的函数可以阻塞(等一件慢事做完),不碰调用方的线程。
+ * 沙箱里的 Lua 5.2:一段脚本在它自己的守护线程上跑,宿主登记的函数可以阻塞(等一件慢事做完),不碰调用方的线程。
  *
  * <h2>沙箱</h2>
  * 虚拟机({@code com.dwinovo.lua.vm})是一份完整的 Lua 5.2 解释器,只带中立的挂点(逐条指令的钩子、字符串分配记账、定死几个键的表),
@@ -603,7 +603,7 @@ public final class LuaSandbox {
     }
 
     /**
-     * 开跑:新起一个虚拟线程跑这段脚本,当场返回。
+     * 开跑:新起一条守护线程跑这段脚本,当场返回。
      *
      * @param chunkName 报错开头的那个名字({@code mine:3: ...})
      * @param args      运行参数:脚本里的 {@code ...} 与 {@code arg[1]}…
@@ -611,7 +611,8 @@ public final class LuaSandbox {
      */
     public Running start(String chunkName, String code, List<String> args, Consumer<Outcome> done) {
         Run run = new Run(chunkName, code, args, done);
-        Thread thread = Thread.ofVirtual().name("lua-" + chunkName).unstarted(run);
+        Thread thread = new Thread(run, "lua-" + chunkName);
+        thread.setDaemon(true);
         run.thread = thread;
         thread.start();
         return run;

@@ -51,28 +51,29 @@ public final class JsonValues {
      * @throws IllegalArgumentException 不是脚本的值(Java 对象、函数)
      */
     public static JsonElement toJson(Object value) {
-        return switch (value) {
-            case null -> com.google.gson.JsonNull.INSTANCE;
-            case String s -> new JsonPrimitive(s);
-            case Boolean b -> new JsonPrimitive(b);
-            case Number n -> new JsonPrimitive(n);
-            case List<?> list -> {
-                JsonArray array = new JsonArray();
-                list.forEach(v -> array.add(toJson(v)));
-                yield array;
-            }
-            case Folded folded -> {
-                JsonObject o = (JsonObject) toJson(new LinkedHashMap<>(folded));
-                o.add(FOLDED, toJson(folded.folded()));
-                yield o;
-            }
-            case Map<?, ?> map -> {
-                JsonObject o = new JsonObject();
-                map.forEach((k, v) -> o.add(String.valueOf(k), toJson(v)));
-                yield o;
-            }
-            default -> throw new IllegalArgumentException("not a script value: " + value.getClass().getName());
-        };
+        if (value == null) {
+            return com.google.gson.JsonNull.INSTANCE;
+        } else if (value instanceof String s) {
+            return new JsonPrimitive(s);
+        } else if (value instanceof Boolean b) {
+            return new JsonPrimitive(b);
+        } else if (value instanceof Number n) {
+            return new JsonPrimitive(n);
+        } else if (value instanceof List<?> list) {
+            JsonArray array = new JsonArray();
+            list.forEach(v -> array.add(toJson(v)));
+            return array;
+        } else if (value instanceof Folded folded) {
+            JsonObject o = (JsonObject) toJson(new LinkedHashMap<>(folded));
+            o.add(FOLDED, toJson(folded.folded()));
+            return o;
+        } else if (value instanceof Map<?, ?> map) {
+            JsonObject o = new JsonObject();
+            map.forEach((k, v) -> o.add(String.valueOf(k), toJson(v)));
+            return o;
+        } else {
+            throw new IllegalArgumentException("not a script value: " + value.getClass().getName());
+        }
     }
 
     public static Object toJava(JsonElement e) {

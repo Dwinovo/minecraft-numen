@@ -246,7 +246,7 @@ public final class CompanionRegistry {
     private static Entry entry(RosterBook.Row row) {
         Outside outside = row.outsideWhy().map(why -> new Outside(whyOf(why), row.outsideReason())).orElse(Outside.NONE);
         return new Entry(row.name(), UUID.fromString(row.owner()),
-                ResourceKey.create(Registries.DIMENSION, ResourceLocation.parse(row.dimension())),
+                ResourceKey.create(Registries.DIMENSION, new ResourceLocation(row.dimension())),
                 new BlockPos(row.x(), row.y(), row.z()), row.skinValue(), row.skinSig(), row.skinRef(),
                 outside, row.leftAt().orElse(-1L));
     }

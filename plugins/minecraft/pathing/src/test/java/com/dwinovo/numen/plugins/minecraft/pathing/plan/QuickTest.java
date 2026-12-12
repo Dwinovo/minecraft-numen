@@ -408,14 +408,14 @@ class QuickTest {
     void anOddBodyStaysWithTheExactPremise() {
         // 不是原版玩家的身体:矮一点、窄一点、跳得高一点的,快判断要么照样与精确判断一致,要么答"可能"且不高估
         Random random = new Random(7L);
-        EntityDimensions slim = EntityDimensions.scalable(0.4F, 1.5F).withEyeHeight(1.3F);
+        EntityDimensions slim = EntityDimensions.scalable(0.4F, 1.5F);
         BodyStats[] bodies = {
-                new BodyStats(slim, 0.6, 0.42F, 0.08, 0.1, 4.5, false, false),
-                new BodyStats(EntityDimensions.scalable(0.6F, 1.8F).withEyeHeight(1.62F), 1.0, 0.42F, 0.08, 0.1, 4.5, false, false),
-                new BodyStats(EntityDimensions.scalable(0.6F, 1.8F).withEyeHeight(1.62F), 0.6, 0.6F, 0.08, 0.1, 4.5, false, false),
-                new BodyStats(EntityDimensions.scalable(0.6F, 2.5F).withEyeHeight(2.2F), 0.6, 0.42F, 0.08, 0.1, 4.5, false, false),
-                new BodyStats(EntityDimensions.scalable(0.6F, 1.8F).withEyeHeight(1.62F), 0.6, 0.42F, 0.08, 0.1, 4.5, true, false),
-                new BodyStats(EntityDimensions.scalable(0.6F, 1.8F).withEyeHeight(1.62F), 0.6, 0.42F, 0.08, 0.1, 4.5, false, true),
+                new BodyStats(slim, 1.3F, 0.6, 0.42F, 0.08, 0.1, 4.5, false, false),
+                new BodyStats(EntityDimensions.scalable(0.6F, 1.8F), 1.62F, 1.0, 0.42F, 0.08, 0.1, 4.5, false, false),
+                new BodyStats(EntityDimensions.scalable(0.6F, 1.8F), 1.62F, 0.6, 0.6F, 0.08, 0.1, 4.5, false, false),
+                new BodyStats(EntityDimensions.scalable(0.6F, 2.5F), 2.2F, 0.6, 0.42F, 0.08, 0.1, 4.5, false, false),
+                new BodyStats(EntityDimensions.scalable(0.6F, 1.8F), 1.62F, 0.6, 0.42F, 0.08, 0.1, 4.5, true, false),
+                new BodyStats(EntityDimensions.scalable(0.6F, 1.8F), 1.62F, 0.6, 0.42F, 0.08, 0.1, 4.5, false, true),
         };
         Tally tally = new Tally();
         for (BodyStats stats : bodies) {

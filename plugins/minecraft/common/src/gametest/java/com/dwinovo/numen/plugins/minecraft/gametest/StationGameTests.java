@@ -5,7 +5,6 @@ import com.dwinovo.numen.api.entity.NumenPlayer;
 import java.util.concurrent.atomic.AtomicReference;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponents;
-import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.BeforeBatch;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -398,8 +397,7 @@ public class StationGameTests {
         BlockPos grindstone = place(helper, new BlockPos(5, 2, 4), Blocks.GRINDSTONE);
         NumenPlayer companion = spawnAt(helper, "gametest_grinder", new BlockPos(3, 2, 4), false);
         ItemStack sword = new ItemStack(Items.DIAMOND_SWORD);
-        sword.enchant(helper.getLevel().registryAccess().registryOrThrow(Registries.ENCHANTMENT)
-                .getHolderOrThrow(net.minecraft.world.item.enchantment.Enchantments.SHARPNESS), 3);
+        sword.enchant(net.minecraft.world.item.enchantment.Enchantments.SHARPNESS, 3);
         companion.getInventory().add(sword);
         for (int i = 0; i < 2; i++) {
             ItemStack worn = new ItemStack(Items.IRON_PICKAXE);

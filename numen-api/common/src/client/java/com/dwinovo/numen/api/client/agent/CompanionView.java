@@ -48,19 +48,17 @@ public final class CompanionView {
     /** 服务端推来一包:照序放进模型,再交给画的和听的。 */
     public void apply(List<Feed> events) {
         for (Feed event : events) {
-            switch (event) {
-                case Feed.TurnStart start -> clearPartial();
-                case Feed.Delta delta -> {
-                    partial.append(delta.content());
-                    reasoning.append(delta.reasoning());
-                }
-                case Feed.Replied replied -> clearPartial();
-                case Feed.TurnCut cut -> clearPartial();
-                case Feed.Status status -> state = status.state();
-                case Feed.Halted halted -> { }
-                case Feed.Failed failed -> { }
-                case Feed.Blocked blocked -> { }
-                case Feed.Pending pending -> { }
+            if (event instanceof Feed.TurnStart start) {
+                clearPartial();
+            } else if (event instanceof Feed.Delta delta) {
+                partial.append(delta.content());
+                reasoning.append(delta.reasoning());
+            } else if (event instanceof Feed.Replied replied) {
+                clearPartial();
+            } else if (event instanceof Feed.TurnCut cut) {
+                clearPartial();
+            } else if (event instanceof Feed.Status status) {
+                state = status.state();
             }
             effects.accept(event);
         }

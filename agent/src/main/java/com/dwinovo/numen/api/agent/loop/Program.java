@@ -20,7 +20,7 @@ import java.util.function.Consumer;
 /**
  * 一段程序从头跑到回执,整个过程在它自己的执行体上({@code serial}),不占任何别的线程:{@link ScriptCall} 把程序换成一次次 API 调用,
  * 这里把每次调用交给 {@link Port} 去执行、等它的结果,留下身体活就等那件活收尾,再让程序从调用处接着跑,直到 {@link ScriptCall}
- * 交出回执。两次调用之间脚本在它自己的虚拟线程上算,这个执行体等它算完(指令预算管着);执行调用的那一边(服务端主线程)永远不等脚本。
+ * 交出回执。两次调用之间脚本在它自己的线程上算,这个执行体等它算完(指令预算管着);执行调用的那一边(服务端主线程)永远不等脚本。
  *
  * <h2>谁在哪个线程</h2>
  * 状态只在 {@code serial} 上读写。{@link #arrived}、{@link #taskFinished}、{@link #interrupt}、{@link #cancel} 与调用的结果回调
@@ -240,14 +240,14 @@ public final class Program {
             while (!done && inFlight == null && awaiting == null) {
                 ScriptCall.Next step = next;
                 next = null;
-                switch (step) {
-                    case ScriptCall.Next.Dispatch d -> {
-                        String callId = id + "#" + (++callSeq);
-                        inFlight = callId;
-                        port.dispatch(callId, d.invocation(), json -> confined(() -> lineResult(callId, json)));
-                    }
-                    case ScriptCall.Next.Await a -> awaiting = a.task();
-                    case ScriptCall.Next.Done d -> end(d.end());
+                if (step instanceof ScriptCall.Next.Dispatch d) {
+                    String callId = id + "#" + (++callSeq);
+                    inFlight = callId;
+                    port.dispatch(callId, d.invocation(), json -> confined(() -> lineResult(callId, json)));
+                } else if (step instanceof ScriptCall.Next.Await a) {
+                    awaiting = a.task();
+                } else if (step instanceof ScriptCall.Next.Done d) {
+                    end(d.end());
                 }
             }
         } finally {

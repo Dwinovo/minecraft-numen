@@ -1,5 +1,5 @@
 /**
- * 端到端测试在平台项目这一侧的共用部分(plugins/minecraft/neoforge 应用它,起服层 numen-e2e-neoforge 再应用它):
+ * 端到端测试在平台项目这一侧的共用部分(plugins/minecraft/forge 应用它,起服层 numen-e2e-forge 再应用它):
  * 一台真服务端 + 一个按原版客户端协议(MCProtocolLib)连进去的无头客户端,把玩家能做的事从头走一遍:
  * 进服、翻译、召唤、私聊、会话指令、补全、征询。场景是 plugins/minecraft/common 的 e2e 源码集(和 GameTest 用例同处),
  * 不发布、不进发行 jar。
@@ -7,10 +7,10 @@
  * <p>分两层:
  * <ul>
  *   <li>场景:只认下面 {@code ext.e2e} 这份规格——一个地址、一个 RCON 口、一个本地的假模型端点,不知道服务端是怎么起的;</li>
- *   <li>起服:提供 {@code e2eServerStart}/{@code e2eServerStop} 两个任务、满足这份规格(buildSrc 的 numen-e2e-neoforge)。</li>
+ *   <li>起服:提供 {@code e2eServerStart}/{@code e2eServerStop} 两个任务、满足这份规格(buildSrc 的 numen-e2e-forge)。</li>
  * </ul>
  * 这里提供规格、现取端口、种子和 {@code e2eTest}(起服、跑场景、关服,一条命令):
- * {@code ./gradlew :plugins:minecraft:neoforge:e2eTest --no-daemon}。
+ * {@code ./gradlew :plugins:minecraft:forge:e2eTest --no-daemon}。
  */
 evaluationDependsOn(':plugins:minecraft:common')
 
@@ -54,6 +54,7 @@ tasks.register('e2eTest', Test) {
     testClassesDirs = scenes.output.classesDirs
     classpath = scenes.runtimeClasspath
     useJUnitPlatform()
+    systemProperty 'e2e.platform', project.name
     dependsOn 'e2eServerStart'
     finalizedBy 'e2eServerStop'
     // 一次起服只跑一遍,不借 Gradle 的最新检查跳过

@@ -17,7 +17,7 @@ import org.lwjgl.glfw.GLFW;
 
 /**
  * Shared key mappings: defined once here, registered by each loader's client
- * init (Fabric {@code KeyMappingHelper} / NeoForge {@code RegisterKeyMappingsEvent}),
+ * init (Fabric {@code KeyMappingHelper} / Forge {@code RegisterKeyMappingsEvent}),
  * polled once per client tick via {@link #tick()}.
  *
  * <p>快捷交互三件套围绕「当前交互对象」({@link SelectedCompanion}):

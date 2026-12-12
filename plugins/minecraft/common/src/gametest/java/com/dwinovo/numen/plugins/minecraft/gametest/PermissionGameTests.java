@@ -479,7 +479,7 @@ public class PermissionGameTests {
     private static List<String> runAs(ServerPlayer who, String command) {
         List<String> said = new ArrayList<>();
         net.minecraft.commands.CommandSource capture =
-                com.dwinovo.numen.api.gametest.GameTestWorld.hearing(message -> said.add(message.getString()));
+                com.dwinovo.numen.api.gametest.GameTestWorld.hearing(message -> said.add(com.dwinovo.numen.api.gametest.GameTestWorld.text(message)));
         who.getServer().getCommands().performPrefixedCommand(who.createCommandSourceStack().withSource(capture),
                 command);
         return said;
@@ -782,7 +782,7 @@ public class PermissionGameTests {
         var wolf = EntityType.WOLF.create(level);
         BlockPos at = helper.absolutePos(new BlockPos(7, 2, 4));
         wolf.moveTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0.0f, 0.0f);
-        wolf.setTame(true, false);
+        wolf.setTame(true);
         NumenPlayer companion = spawnAt(helper, "gametest_dogsitter", new BlockPos(3, 2, 4), false);
         wolf.setOwnerUUID(companion.getOwnerUuid());
         wolf.setNoAi(true);

@@ -74,19 +74,21 @@ final class TurnPresenter {
 
     /** 大脑交来的事件在这里变成主人看得见、听得见的东西。 */
     void on(Feed event) {
-        switch (event) {
-            case Feed.TurnStart turn -> beginTurn(turn.ownerSpoke());
-            case Feed.Delta delta -> delta(delta.content(), delta.reasoning());
-            case Feed.Replied replied -> showReply(replied.content(), replied.hasToolCalls());
-            case Feed.TurnCut cut -> endTurn();
-            case Feed.Failed failed -> showFailure(CauseWords.text(failed.cause()));
-            case Feed.Blocked blocked -> showBlocked(CauseWords.text(blocked.cause()));
-            case Feed.Halted halted -> {
-                interruptVoice();
-                SpeechBubbles.clear(entityUuid);
-            }
-            case Feed.Pending pending -> { }
-            case Feed.Status status -> { }
+        if (event instanceof Feed.TurnStart turn) {
+            beginTurn(turn.ownerSpoke());
+        } else if (event instanceof Feed.Delta delta) {
+            delta(delta.content(), delta.reasoning());
+        } else if (event instanceof Feed.Replied replied) {
+            showReply(replied.content(), replied.hasToolCalls());
+        } else if (event instanceof Feed.TurnCut) {
+            endTurn();
+        } else if (event instanceof Feed.Failed failed) {
+            showFailure(CauseWords.text(failed.cause()));
+        } else if (event instanceof Feed.Blocked blocked) {
+            showBlocked(CauseWords.text(blocked.cause()));
+        } else if (event instanceof Feed.Halted) {
+            interruptVoice();
+            SpeechBubbles.clear(entityUuid);
         }
     }
 

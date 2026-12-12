@@ -71,14 +71,12 @@ public final class TokenLedger {
      * 以及历史换了之后缓存诊断清零——前缀本来就换了,下一轮的未命中不算"白付"。
      */
     public void on(com.dwinovo.numen.api.agent.loop.LoopEvent event) {
-        switch (event) {
-            case com.dwinovo.numen.api.agent.loop.LoopEvent.ModelUsed used -> add(used.usage());
-            case com.dwinovo.numen.api.agent.loop.LoopEvent.TranscriptBoundary boundary -> {
-                if (boundary.kind() != com.dwinovo.numen.api.agent.loop.LoopEvent.Boundary.HALT) {
-                    waste.reset();
-                }
+        if (event instanceof com.dwinovo.numen.api.agent.loop.LoopEvent.ModelUsed used) {
+            add(used.usage());
+        } else if (event instanceof com.dwinovo.numen.api.agent.loop.LoopEvent.TranscriptBoundary boundary) {
+            if (boundary.kind() != com.dwinovo.numen.api.agent.loop.LoopEvent.Boundary.HALT) {
+                waste.reset();
             }
-            default -> { }
         }
     }
 

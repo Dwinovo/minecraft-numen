@@ -15,7 +15,6 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.Difficulty;
 import net.minecraft.world.entity.EntityType;
-import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.monster.Zombie;
 import net.minecraft.world.phys.Vec3;
 
@@ -45,7 +44,7 @@ public class CombatGameTests {
 
         double inner = Menace.rawDangerRadius(zombie, companion);
         double outer = Swing.reachTo(
-                companion.getAttributeValue(Attributes.ENTITY_INTERACTION_RANGE),
+                com.dwinovo.numen.api.entity.BodyCompat.entityReach(companion),
                 zombie.getBbWidth());
         float startHealth = zombie.getHealth();
 
@@ -86,7 +85,7 @@ public class CombatGameTests {
         slime.setNoAi(true);
         level.addFreshEntity(slime);
         helper.assertTrue(Menace.rawDangerRadius(slime, companion) >= Swing.reachTo(
-                        companion.getAttributeValue(Attributes.ENTITY_INTERACTION_RANGE), slime.getBbWidth()),
+                        com.dwinovo.numen.api.entity.BodyCompat.entityReach(companion), slime.getBbWidth()),
                 "this slime does not outreach her, the scene tests nothing");
         float startHealth = slime.getHealth();
         TaskRecord<?> record = lua(companion, "minecraft.fight.attack(" + ref(slime) + ")").task();

@@ -431,40 +431,38 @@ public final class AgentLoop {
         if (!current(id)) {
             return;
         }
-        switch (outcome) {
-            case ModelOutcome.Failed failed -> {
-                boolean overflow = Cause.CONTEXT_OVERFLOW.equals(failed.cause().code());
-                if (overflow && !run.overflowRecovered) {
-                    // 服务商说上下文超长:整理一次再原样重试一次(照 pi 的 overflow recovery)
-                    run.overflowRecovered = true;
-                    AiLog.LOG.info("[numen-entity#{}] context overflow reported by the provider: compacting and retrying once", name);
-                    compact(true, "", () -> callModel(true));
-                } else {
-                    // 整理过重试了仍然超长就停下告诉主人,不再循环——也不让失败重试再开一轮去重蹈覆辙
-                    end(new RunEnd.Failed(failed.cause(), !overflow));
-                }
+        if (outcome instanceof ModelOutcome.Failed failed) {
+            boolean overflow = Cause.CONTEXT_OVERFLOW.equals(failed.cause().code());
+            if (overflow && !run.overflowRecovered) {
+                // 服务商说上下文超长:整理一次再原样重试一次(照 pi 的 overflow recovery)
+                run.overflowRecovered = true;
+                AiLog.LOG.info("[numen-entity#{}] context overflow reported by the provider: compacting and retrying once", name);
+                compact(true, "", () -> callModel(true));
+            } else {
+                // 整理过重试了仍然超长就停下告诉主人,不再循环——也不让失败重试再开一轮去重蹈覆辙
+                end(new RunEnd.Failed(failed.cause(), !overflow));
             }
-            case ModelOutcome.Answered answered -> {
-                emit(new LoopEvent.ModelUsed(answered.usage(), LoopEvent.Purpose.TURN));
-                AssistantTurn reply = answered.turn();
-                run.retried = false;
-                run.overflowRecovered = false;
-                run.ownerSpoke = false;
-                if (!reply.hasToolCalls() && (reply.content().isEmpty() || PassMarkup.is(reply.content()))) {
-                    // 没有调用,话也没有(空的,或只有"不开口"那个词):她这一轮没有要说的,照常收尾,不算出错。这样的回复不进历史——
-                    // 服务商不收没有内容的 assistant 消息,那个词也不是说给谁听的
-                    AiLog.LOG.info("[numen-entity#{}] the turn ended with nothing said", name);
-                } else {
-                    transcript.addAssistant(reply);
-                    emit(new LoopEvent.AssistantMessage(id, reply));
-                }
-                if (reply.hasToolCalls()) {
-                    run.phase = Phase.TOOLS;
-                    tools.run(reply.toolCalls(), toolSink(id));
-                } else {
-                    transcript.resetTurnCount();
-                    turn(false);   // 本来要停了:队里还有要她回应的就接着走,没有才收尾
-                }
+        } else {
+            ModelOutcome.Answered answered = (ModelOutcome.Answered) outcome;
+            emit(new LoopEvent.ModelUsed(answered.usage(), LoopEvent.Purpose.TURN));
+            AssistantTurn reply = answered.turn();
+            run.retried = false;
+            run.overflowRecovered = false;
+            run.ownerSpoke = false;
+            if (!reply.hasToolCalls() && (reply.content().isEmpty() || PassMarkup.is(reply.content()))) {
+                // 没有调用,话也没有(空的,或只有"不开口"那个词):她这一轮没有要说的,照常收尾,不算出错。这样的回复不进历史——
+                // 服务商不收没有内容的 assistant 消息,那个词也不是说给谁听的
+                AiLog.LOG.info("[numen-entity#{}] the turn ended with nothing said", name);
+            } else {
+                transcript.addAssistant(reply);
+                emit(new LoopEvent.AssistantMessage(id, reply));
+            }
+            if (reply.hasToolCalls()) {
+                run.phase = Phase.TOOLS;
+                tools.run(reply.toolCalls(), toolSink(id));
+            } else {
+                transcript.resetTurnCount();
+                turn(false);   // 本来要停了:队里还有要她回应的就接着走,没有才收尾
             }
         }
     }
@@ -626,16 +624,14 @@ public final class AgentLoop {
                     if (!current(id)) {
                         return;
                     }
-                    switch (outcome) {
-                        case ModelOutcome.Failed failed -> {
-                            compaction.failed(failed.cause().forModel());
-                            then.run();
-                        }
-                        case ModelOutcome.Answered answered -> {
-                            emit(new LoopEvent.ModelUsed(answered.usage(), LoopEvent.Purpose.COMPACT));
-                            answers.add(answered);
-                            summarize(compaction, requests, next + 1, answers, id, then);
-                        }
+                    if (outcome instanceof ModelOutcome.Failed failed) {
+                        compaction.failed(failed.cause().forModel());
+                        then.run();
+                    } else {
+                        ModelOutcome.Answered answered = (ModelOutcome.Answered) outcome;
+                        emit(new LoopEvent.ModelUsed(answered.usage(), LoopEvent.Purpose.COMPACT));
+                        answers.add(answered);
+                        summarize(compaction, requests, next + 1, answers, id, then);
                     }
                 });
     }

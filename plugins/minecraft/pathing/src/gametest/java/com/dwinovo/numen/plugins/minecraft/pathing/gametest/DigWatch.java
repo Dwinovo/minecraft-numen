@@ -135,7 +135,7 @@ final class DigWatch {
                 BlockPos pressing = pressing();
                 boolean instant = strike instanceof Strike.Broke broke && broke.pos().equals(pos) && !pos.equals(current);
                 boolean restarted = ongoing != null && pos.equals(pressing)
-                        && !ItemStack.isSameItemSameComponents(hand, ongoing.hand);
+                        && !ItemStack.isSameItemSameTags(hand, ongoing.hand);
                 boolean started = instant || restarted || pos.equals(pressing) && !pos.equals(current);
                 current = pressing;
                 if (started) {

@@ -4,7 +4,6 @@ import com.dwinovo.numen.api.describe.AnswerText;
 import com.mojang.authlib.properties.PropertyMap;
 import com.mojang.brigadier.exceptions.BuiltInExceptionProvider;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
-import net.minecraft.core.Holder;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -23,7 +22,6 @@ import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.item.component.ItemContainerContents;
 import net.minecraft.world.item.component.ItemLore;
 import net.minecraft.world.item.component.ResolvableProfile;
-import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.item.enchantment.ItemEnchantments;
 import net.minecraft.world.level.block.entity.BannerPatternLayers;
@@ -77,10 +75,6 @@ class VanillaItemDescribersTest {
         return AnswerText.of(BuiltInRegistries.ITEM.getKey(stack.getItem()).toString(), Map.of(name, said));
     }
 
-    private static Holder<Enchantment> enchantment(net.minecraft.resources.ResourceKey<Enchantment> key) {
-        return vanilla.lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(key);
-    }
-
     /** 没人说话:null 或空表。 */
     private static boolean silent(Map<String, Object> said) {
         return said == null || said.isEmpty();
@@ -89,8 +83,8 @@ class VanillaItemDescribersTest {
     @Test
     void anEnchantedSwordSaysItsEnchantmentsByIdAndLevel() {
         ItemStack sword = new ItemStack(Items.DIAMOND_SWORD);
-        sword.enchant(enchantment(Enchantments.SHARPNESS), 5);
-        sword.enchant(enchantment(Enchantments.UNBREAKING), 3);
+        sword.enchant(Enchantments.SHARPNESS, 5);
+        sword.enchant(Enchantments.UNBREAKING, 3);
         Map<String, Object> said = VanillaDescribers.enchantments(null, sword);
         assertEquals(Map.of("minecraft:sharpness", 5, "minecraft:unbreaking", 3), said);
         assertEquals("minecraft:diamond_sword[enchantments={minecraft:sharpness=5, minecraft:unbreaking=3}]",
@@ -102,7 +96,7 @@ class VanillaItemDescribersTest {
     void anEnchantedBookSaysWhatItStores() {
         ItemStack book = new ItemStack(Items.ENCHANTED_BOOK);
         ItemEnchantments.Mutable stored = new ItemEnchantments.Mutable(ItemEnchantments.EMPTY);
-        stored.set(enchantment(Enchantments.MENDING), 1);
+        stored.set(Enchantments.MENDING, 1);
         book.set(DataComponents.STORED_ENCHANTMENTS, stored.toImmutable());
         Map<String, Object> said = VanillaDescribers.storedEnchantments(null, book);
         assertEquals(Map.of("minecraft:mending", 1), said);

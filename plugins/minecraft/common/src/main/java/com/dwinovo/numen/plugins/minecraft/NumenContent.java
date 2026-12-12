@@ -104,8 +104,8 @@ public final class NumenContent {
      * 没有平台的网络服务。处理体由客户端入口挂上({@code PathDebugPayload.onClient})。
      */
     public static void registerNetwork() {
-        com.dwinovo.numen.api.platform.Services.network().registerServerToClient(PathDebugPayload.TYPE,
-                PathDebugPayload.STREAM_CODEC, PathDebugPayload::handle);
+        com.dwinovo.numen.api.platform.Services.network().registerServerToClient(PathDebugPayload.ID,
+                PathDebugPayload::read, PathDebugPayload::handle);
     }
 
     /**

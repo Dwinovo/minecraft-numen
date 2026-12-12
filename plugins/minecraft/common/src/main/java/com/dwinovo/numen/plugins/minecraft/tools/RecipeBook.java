@@ -2,7 +2,7 @@ package com.dwinovo.numen.plugins.minecraft.tools;
 
 import com.dwinovo.numen.api.entity.NumenPlayer;
 import com.dwinovo.numen.api.knowledge.RecipePage;
-import net.minecraft.core.HolderLookup;
+import net.minecraft.core.RegistryAccess;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.Item;
@@ -49,7 +49,8 @@ public final class RecipeBook {
 
     /**
      * 配方类型的名字,即 {@link com.dwinovo.numen.api.knowledge.Recipe#category}:登记了的是它在注册表里的名字;模组也可以不登记
-     * (比如用 {@code RecipeType.simple} 造出、没进注册表),那就是类型自己报的名字,{@code simple} 造的类型报的就是它的 id。
+     * (车万女仆 1.20.1 的祭坛配方类型就是由 {@code RecipeType.simple} 造出、没进注册表的),那就是类型自己报的名字,
+     * {@code simple} 造的类型报的就是它的 id。
      */
     public static String categoryOf(Recipe<?> recipe) {
         net.minecraft.resources.ResourceLocation key = BuiltInRegistries.RECIPE_TYPE.getKey(recipe.getType());
@@ -88,7 +89,7 @@ public final class RecipeBook {
     }
 
     /** 从这些配方里挑出 {@code wanted} 要的,每条描述成一行;一条坏配方只丢它自己。 */
-    static RecipePage collect(Iterable<? extends RecipeHolder<?>> holders, HolderLookup.Provider registries,
+    static RecipePage collect(Iterable<? extends RecipeHolder<?>> holders, RegistryAccess registries,
                          BiPredicate<Recipe<?>, ItemStack> wanted, CraftingRow crafting) {
         List<com.dwinovo.numen.api.knowledge.Recipe> described = new ArrayList<>();
         List<com.dwinovo.numen.api.knowledge.Recipe> skeletons = new ArrayList<>();
@@ -103,7 +104,7 @@ public final class RecipeBook {
                     continue;
                 }
                 if (r instanceof CraftingRecipe cr && isCrafting(r)) {
-                    // 1.21.1 没有 PlacementInfo,空输入表的老启发式保留
+                    // 1.20.6 没有 PlacementInfo,空输入表的老启发式保留
                     if (cr.getIngredients().stream().allMatch(Ingredient::isEmpty)) {
                         continue;
                     }
@@ -144,7 +145,7 @@ public final class RecipeBook {
      * 种只列前几种、记下还有几种)——免得一类料把模型引到某一种具体的东西上。合成缺料时说缺什么用的是同一套叫法。
      */
     static String describeIngredient(Ingredient ing) {
-        List<String> paths = java.util.Arrays.stream(ing.getItems())   // 1.21.1: getItems() -> ItemStack[]
+        List<String> paths = java.util.Arrays.stream(ing.getItems())   // 1.20.6: getItems() -> ItemStack[]
                 .map(s -> BuiltInRegistries.ITEM.getKey(s.getItem()).getPath())
                 .distinct()
                 .toList();

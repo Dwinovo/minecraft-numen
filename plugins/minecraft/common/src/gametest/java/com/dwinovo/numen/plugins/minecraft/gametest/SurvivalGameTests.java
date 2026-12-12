@@ -141,26 +141,26 @@ public class SurvivalGameTests {
      * {@code ServerPlayer.processPortalCooldown} 只在标记为假时才递减冷却(过一次传送门
      * 冷却卡在 10,她再也进不去第二次),{@code ServerPlayer.isInvulnerableTo} 在标记为真时
      * 恒真(她从此无敌)。回执由 {@code FakeClient} 代答。
+     *
+     * <p>这一代原版换维度只有 {@code changeDimension} 一条路(落点由目的维度定)。去下界会落在传送门里,站在门里冷却每刻重置,
+     * 冷却递不递减就看不出来;去末地落在固定的黑曜石平台上(原版 {@code ServerLevel.END_SPAWN_POINT}),不在门里。
      */
     @GameTest(template = "floor16", timeoutTicks = 200, batch = "numen_survival")
     public static void a_dimension_change_is_acknowledged(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
-        ServerLevel nether = level.getServer().getLevel(net.minecraft.world.level.Level.NETHER);
-        helper.assertTrue(nether != null, "this server has no nether to travel to");
+        ServerLevel end = level.getServer().getLevel(net.minecraft.world.level.Level.END);
+        helper.assertTrue(end != null, "this server has no end to travel to");
         NumenPlayer companion = plainCompanion(helper, new BlockPos(6, 2, 6));
         companion.setPortalCooldown();
         int cooldown = companion.getPortalCooldown();
         helper.assertTrue(cooldown > 0, "portal cooldown did not start");
         // 落点的区块先阻塞着生成完(见 GameTestKit#generateChunks):冷却只在她走刻时减,她走不走刻要等落脚的区块起来,
         // 区块按墙钟生成,只按刻数等的话负载一高剩下的时限就不够
-        generateChunks(nether, new BlockPos(0, 70, 0), 2);
+        generateChunks(end, ServerLevel.END_SPAWN_POINT, 2);
 
         steps(helper)
-                .thenExecute(() -> companion.changeDimension(
-                        new net.minecraft.world.level.portal.DimensionTransition(
-                                nether, new Vec3(0.5, 70.0, 0.5), Vec3.ZERO, 0.0f, 0.0f,
-                                net.minecraft.world.level.portal.DimensionTransition.DO_NOTHING)))
-                .thenWaitUntil(() -> helper.assertTrue(nether.isPositionEntityTicking(companion.blockPosition()),
+                .thenExecute(() -> companion.changeDimension(end))
+                .thenWaitUntil(() -> helper.assertTrue(end.isPositionEntityTicking(companion.blockPosition()),
                         "the chunk she arrived in is not entity-ticking yet"))
                 .thenIdle(25)
                 .thenWaitUntil(() -> {
@@ -200,9 +200,8 @@ public class SurvivalGameTests {
             nether.setBlockAndUpdate(cell, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
         }
         NumenPlayer companion = plainCompanion(helper, new BlockPos(6, 2, 6));
-        companion.changeDimension(new net.minecraft.world.level.portal.DimensionTransition(
-                nether, new Vec3(floor.getX() + 0.5, floor.getY() + 1, floor.getZ() + 0.5), Vec3.ZERO, 0.0f, 0.0f,
-                net.minecraft.world.level.portal.DimensionTransition.DO_NOTHING));
+        // 这一代指定落点的跨维度移动是原版 /tp 走的那条
+        companion.teleportTo(nether, floor.getX() + 0.5, floor.getY() + 1, floor.getZ() + 0.5, 0.0f, 0.0f);
         int[] ticksAtStart = new int[1];
         Vec3[] start = new Vec3[1];
         ToolRun[] walk = new ToolRun[1];

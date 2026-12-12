@@ -325,13 +325,16 @@ public final class CostModel {
                 && !source.changed(pos.getX(), pos.getY(), pos.getY(), pos.getZ())
                 ? permits.judge(terrain, change, pos, state, view)
                 : terrain.judge(change, pos.immutable(), state, view);
-        return switch (permit) {
-            case Permit.Allow allow -> new Admission(permit, null, null);
-            case Permit.Ask ask -> spec.consent()
+        if (permit instanceof Permit.Allow allow) {
+            return new Admission(permit, null, null);
+        } else if (permit instanceof Permit.Ask ask) {
+            return spec.consent()
                     ? new Admission(permit, null, null)
                     : Admission.refuse(Reason.NEEDS_CONSENT);
-            case Permit.Deny deny -> new Admission(null, Reason.DENIED, deny.reason());
-        };
+        } else {
+            Permit.Deny deny = (Permit.Deny) permit;
+            return new Admission(null, Reason.DENIED, deny.reason());
+        }
     }
 
     /**
@@ -438,12 +441,13 @@ public final class CostModel {
     public double overhead(Maneuver m) {
         double cost = 0;
         for (Edit edit : m.edits()) {
-            cost += switch (edit) {
-                case Edit.Dig dig -> digCost(dig);
-                case Edit.Place place -> placeCost(place);
-                case Edit.Door door -> 0;
-                case Edit.Catch caught -> catchCost(caught);
-            };
+            if (edit instanceof Edit.Dig dig) {
+                cost += digCost(dig);
+            } else if (edit instanceof Edit.Place place) {
+                cost += placeCost(place);
+            } else if (edit instanceof Edit.Catch caught) {
+                cost += catchCost(caught);
+            }
         }
         return passing(cost, m.cells(), m.cells().length, m.exposure(), m.support() != null, m.support() == null ? 0 : m.support().asLong(),
                 m.wading());

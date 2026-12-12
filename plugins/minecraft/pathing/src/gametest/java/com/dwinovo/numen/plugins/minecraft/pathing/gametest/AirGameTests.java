@@ -4,6 +4,7 @@ import static com.dwinovo.numen.plugins.minecraft.pathing.gametest.Trial.ARENA;
 
 import java.util.function.IntFunction;
 
+import com.dwinovo.numen.api.entity.BodyCompat;
 import com.dwinovo.numen.api.entity.Controls.Key;
 import com.dwinovo.numen.plugins.minecraft.pathing.world.Kinematics;
 import com.dwinovo.numen.plugins.minecraft.pathing.world.Kinematics.Keys;
@@ -178,7 +179,7 @@ public class AirGameTests {
             body.controls().set(Key.SNEAK, keys.sneak());
             body.controls().set(Key.SPRINT, keys.sprint());
             Motion now = new Motion(body.position(), body.getDeltaMovement());
-            predicted = gliding ? Kinematics.glide(now, keys, body.getGravity())
+            predicted = gliding ? Kinematics.glide(now, keys, BodyCompat.gravity(body))
                     : Kinematics.fly(now, keys, body.getAbilities().getFlyingSpeed());
         }
 

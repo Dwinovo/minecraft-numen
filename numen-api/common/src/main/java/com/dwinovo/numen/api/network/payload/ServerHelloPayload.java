@@ -1,11 +1,10 @@
 package com.dwinovo.numen.api.network.payload;
 
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.network.FriendlyByteBuf;
+
 import com.dwinovo.numen.api.Constants;
 import com.dwinovo.numen.api.network.ClientPayloadSink;
-import io.netty.buffer.ByteBuf;
-import net.minecraft.network.codec.ByteBufCodecs;
-import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
 
 /**
@@ -17,15 +16,20 @@ import net.minecraft.resources.ResourceLocation;
  */
 public record ServerHelloPayload(int protocol) implements CustomPacketPayload {
 
-    public static final Type<ServerHelloPayload> TYPE = new Type<>(
-            ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "server_hello"));
-
-    public static final StreamCodec<ByteBuf, ServerHelloPayload> STREAM_CODEC =
-            StreamCodec.composite(ByteBufCodecs.VAR_INT, ServerHelloPayload::protocol, ServerHelloPayload::new);
+    public static final ResourceLocation ID = new ResourceLocation(Constants.MOD_ID, "server_hello");
 
     @Override
-    public Type<? extends CustomPacketPayload> type() {
-        return TYPE;
+    public ResourceLocation id() {
+        return ID;
+    }
+
+    @Override
+    public void write(FriendlyByteBuf buf) {
+        buf.writeVarInt(protocol);
+    }
+
+    public static ServerHelloPayload read(FriendlyByteBuf buf) {
+        return new ServerHelloPayload(buf.readVarInt());
     }
 
     /** Client main thread. */

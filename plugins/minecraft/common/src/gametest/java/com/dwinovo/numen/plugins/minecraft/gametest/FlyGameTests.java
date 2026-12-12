@@ -24,7 +24,7 @@ public class FlyGameTests {
     private static final String BATCH = "numen_fly";
     /**
      * 又长又宽的空场地(200 × 64 × 64):滑翔要爬到巡航高度、再飞一百多格,降落点上空盘旋的圈半径十四格。GameTest 默认给场地盖一层屏障的屋顶,
-     * 巡航高度读的是沿线最高的碰撞面,会被屋顶顶住,所以每条用例都开 {@code skyAccess}(去掉屋顶);四周的屏障墙还在,场地要比圈宽。
+     * 巡航高度读的是沿线最高的碰撞面,会被屋顶顶住,所以每条用例都标 {@link SkyAccess}(去掉屋顶);四周的屏障墙还在,场地要比圈宽。
      */
     private static final String FIELD = "fly_field";
     /** 飞行的中线:场地的正中。 */
@@ -55,7 +55,8 @@ public class FlyGameTests {
     }
 
     /** 创造模式:飞到半空的一格,悬停在那里(不落地、没有滑翔):回执说了她还在飞,位置就在那一格里。 */
-    @GameTest(template = FIELD, timeoutTicks = 600, batch = BATCH, skyAccess = true)
+    @SkyAccess
+    @GameTest(template = FIELD, timeoutTicks = 600, batch = BATCH)
     public static void a_fly_to_a_cell_in_mid_air_hovers_there(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         floor(helper, 1);
@@ -73,7 +74,8 @@ public class FlyGameTests {
     }
 
     /** 在飞时走:创造飞行悬在半空的她叫了走,先降到地上(回执说了),再走到目标,收场时不在飞。 */
-    @GameTest(template = FIELD, timeoutTicks = 600, batch = BATCH, skyAccess = true)
+    @SkyAccess
+    @GameTest(template = FIELD, timeoutTicks = 600, batch = BATCH)
     public static void a_walk_that_starts_in_the_air_comes_down_first(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         floor(helper, 1);

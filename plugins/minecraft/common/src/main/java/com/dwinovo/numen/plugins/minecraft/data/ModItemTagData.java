@@ -9,7 +9,7 @@ import java.util.function.Consumer;
 
 /**
  * Single source of truth for every item tag Numen emits. A
- * {@link TagAppenderProvider} abstraction lets the Fabric and NeoForge data
+ * {@link TagAppenderProvider} abstraction lets the Fabric and Forge data
  * providers feed their own native builder here, so adding a new tag entry edits
  * one place and both loaders pick it up.
  *
@@ -18,7 +18,7 @@ import java.util.function.Consumer;
  *   <li>Declare the {@link TagKey} in {@link InitTag}.</li>
  *   <li>Add a {@code tags.tag(InitTag.X).add(Items.Y)} block in
  *       {@link #addItemTags}.</li>
- *   <li>Re-run {@code ./gradlew :fabric:runDatagen :neoforge:runData}.</li>
+ *   <li>Re-run {@code ./gradlew :numen:fabric:runDatagen :numen:forge:Data}.</li>
  * </ol>
  */
 public final class ModItemTagData {

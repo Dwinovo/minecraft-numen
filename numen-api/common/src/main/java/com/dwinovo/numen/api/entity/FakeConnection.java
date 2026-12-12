@@ -3,7 +3,6 @@ package com.dwinovo.numen.api.entity;
 import net.minecraft.network.PacketSendListener;
 import io.netty.channel.embedded.EmbeddedChannel;
 import net.minecraft.network.Connection;
-import net.minecraft.network.DisconnectionDetails;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.PacketFlow;
@@ -48,7 +47,12 @@ public final class FakeConnection extends Connection {
         // Registering this Connection (a netty inbound handler) as the embedded
         // channel's handler fires channelActive → sets this.channel, so the
         // pipeline setup inside placeNewPlayer has a channel to work on.
-        new EmbeddedChannel(this);
+        EmbeddedChannel channel = new EmbeddedChannel(this);
+        // 这一代的协议编解码挂在连接的 channel 属性上,placeNewPlayer 里 ServerGamePacketListenerImpl 一构造就读它,不种就是空指针
+        channel.attr(Connection.ATTRIBUTE_SERVERBOUND_PROTOCOL)
+                .set(net.minecraft.network.ConnectionProtocol.PLAY.codec(PacketFlow.SERVERBOUND));
+        channel.attr(Connection.ATTRIBUTE_CLIENTBOUND_PROTOCOL)
+                .set(net.minecraft.network.ConnectionProtocol.PLAY.codec(PacketFlow.CLIENTBOUND));
     }
 
     /** 同伴连接对外报的地址。见 {@link #getRemoteAddress}。 */
@@ -109,11 +113,6 @@ public final class FakeConnection extends Connection {
     @Override
     public void disconnect(Component message) {
         // no-op: the companion is removed via CompanionLifecycle, never by the wire
-    }
-
-    @Override
-    public void disconnect(DisconnectionDetails details) {
-        // no-op
     }
 
     @Override

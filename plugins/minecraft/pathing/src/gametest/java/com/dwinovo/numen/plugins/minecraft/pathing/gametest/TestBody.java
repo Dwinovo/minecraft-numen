@@ -14,10 +14,8 @@ import com.dwinovo.numen.api.entity.Physics;
 import com.mojang.authlib.GameProfile;
 import io.netty.channel.embedded.EmbeddedChannel;
 import net.minecraft.network.Connection;
-import net.minecraft.network.DisconnectionDetails;
+import net.minecraft.network.ConnectionProtocol;
 import net.minecraft.network.PacketSendListener;
-import net.minecraft.network.RegistryFriendlyByteBuf;
-import net.minecraft.network.protocol.game.GameProtocols;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.PacketFlow;
@@ -28,7 +26,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.CommonListenerCookie;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
-import net.minecraft.util.StringUtil;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.GameType;
 
 /**
@@ -54,21 +52,20 @@ final class TestBody extends ServerPlayer implements Body {
 
     private TestBody(MinecraftServer server, ServerLevel level, GameProfile profile) {
         super(server, level, profile, ClientInformation.createDefault());
+        BodyCompat.walkLikeAPlayer(this);
     }
 
     /** 在 {@code level} 里 {@code (x, y, z)} 处拉起一具。{@code name} 是玩家档案的名字,照原版的规矩(至多 16 个字符):它要随档案发给客户端。 */
     static TestBody spawn(ServerLevel level, String name, double x, double y, double z) {
-        if (!StringUtil.isValidPlayerName(name)) {
+        if (!Player.isValidUsername(name)) {
             throw new IllegalArgumentException("not a valid player name (at most 16 characters): " + name);
         }
         MinecraftServer server = level.getServer();
         GameProfile profile = new GameProfile(UUID.randomUUID(), name);
         TestBody body = new TestBody(server, level, profile);
         body.wire = new Wire();
-        ServerGamePacketListenerImpl listener = new ServerGamePacketListenerImpl(server, body.wire, body, CommonListenerCookie.createInitial(profile, false));
-        // 连接认得这个监听器(原版放玩家进来时也这么设):断开时才会通知它,挂在连接上的东西才跟着收场
-        body.wire.setupInboundProtocol(
-                GameProtocols.SERVERBOUND_TEMPLATE.bind(RegistryFriendlyByteBuf.decorator(server.registryAccess())), listener);
+        // 监听器构造时把自己挂到连接上:断开时连接才会通知它,挂在连接上的东西才跟着收场
+        new ServerGamePacketListenerImpl(server, body.wire, body, CommonListenerCookie.createInitial(profile));
         body.moveTo(x, y, z, 0, 0);
         server.getPlayerList().broadcastAll(
                 new ClientboundPlayerInfoUpdatePacket(EnumSet.of(ClientboundPlayerInfoUpdatePacket.Action.ADD_PLAYER), List.of(body)));
@@ -152,7 +149,10 @@ final class TestBody extends ServerPlayer implements Body {
 
         Wire() {
             super(PacketFlow.SERVERBOUND);
-            new EmbeddedChannel(this);
+            EmbeddedChannel channel = new EmbeddedChannel(this);
+            // 这一代的协议编解码挂在连接的 channel 属性上,监听器一构造就读它,不种就是空指针
+            channel.attr(Connection.ATTRIBUTE_SERVERBOUND_PROTOCOL).set(ConnectionProtocol.PLAY.codec(PacketFlow.SERVERBOUND));
+            channel.attr(Connection.ATTRIBUTE_CLIENTBOUND_PROTOCOL).set(ConnectionProtocol.PLAY.codec(PacketFlow.CLIENTBOUND));
         }
 
         @Override
@@ -176,14 +176,11 @@ final class TestBody extends ServerPlayer implements Body {
         public void disconnect(Component message) {}
 
         @Override
-        public void disconnect(DisconnectionDetails details) {}
-
-        @Override
         public void handleDisconnection() {}
 
         /** 真的断开一次:平时的断开都是空操作(没有对端可通知),离开世界时才走原版的断开与收场。 */
         void hangUp() {
-            super.disconnect(new DisconnectionDetails(Component.empty()));
+            super.disconnect(Component.empty());
             super.handleDisconnection();
         }
 

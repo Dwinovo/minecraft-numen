@@ -3,11 +3,11 @@ package com.dwinovo.numen.api.platform.services;
 /**
  * Cross-loader surface for the user-editable server configuration. Each loader
  * ships its own implementation hooked into its native config system —
- * NeoForge wraps a {@code ModConfigSpec} (TOML), Fabric reads a Gson JSON
+ * Forge wraps a {@code ForgeConfigSpec} (TOML), Fabric reads a Gson JSON
  * file under {@code <gameDir>/config/numen.json}.
  *
  * <h2>Read freshness</h2>
- * Values are read on every call. NeoForge's {@code ConfigValue.get()} is
+ * Values are read on every call. Forge's {@code ConfigValue.get()} is
  * already lazy + cached at the framework level; Fabric's JSON impl caches
  * the parsed values in memory. Editing the config file therefore takes effect
  * on the next server restart, not immediately.
@@ -28,9 +28,9 @@ public interface INumenConfig {
      * errors are logged but never thrown — settings GUI shouldn't crash the
      * client because of a write failure.
      *
-     * <p>Fabric impl rewrites {@code config/numen.json} directly. NeoForge
-     * impl writes through {@code ModConfigSpec.ConfigValue.set()}, which
-     * NeoForge persists to {@code numen-common.toml} on its own schedule
+     * <p>Fabric impl rewrites {@code config/numen.json} directly. Forge
+     * impl writes through {@code ForgeConfigSpec.ConfigValue.set()}, which
+     * Forge persists to {@code numen-common.toml} on its own schedule
      * (this method nudges that schedule when possible).
      */
     void save();

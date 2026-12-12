@@ -8,7 +8,6 @@ import java.util.Queue;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.function.Consumer;
 import net.minecraft.network.Connection;
-import net.minecraft.network.DisconnectionDetails;
 import net.minecraft.network.PacketSendListener;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.Packet;
@@ -49,7 +48,12 @@ public final class OwnerLine extends Connection {
     public OwnerLine(boolean installed) {
         super(PacketFlow.SERVERBOUND);
         // 把自己挂成内存通道的处理器:channelActive 给连接设上通道,placeNewPlayer 配置管线时要它
-        new EmbeddedChannel(this);
+        EmbeddedChannel channel = new EmbeddedChannel(this);
+        // 这一代的协议编解码挂在连接的 channel 属性上,玩家进服时一构造 ServerGamePacketListenerImpl 就读(同 FakeConnection)
+        channel.attr(Connection.ATTRIBUTE_SERVERBOUND_PROTOCOL)
+                .set(net.minecraft.network.ConnectionProtocol.PLAY.codec(PacketFlow.SERVERBOUND));
+        channel.attr(Connection.ATTRIBUTE_CLIENTBOUND_PROTOCOL)
+                .set(net.minecraft.network.ConnectionProtocol.PLAY.codec(PacketFlow.CLIENTBOUND));
         if (installed) {
             MockConnection.INSTANCE.configure(this);
         }
@@ -63,9 +67,10 @@ public final class OwnerLine extends Connection {
     @Override
     public void send(Packet<?> packet, PacketSendListener listener, boolean flush) {
         if (packet instanceof ClientboundCustomPayloadPacket custom) {
-            // 原版自己的载荷(加入时发的服务端品牌)不是服务端发的"我们的包",不记
-            if (!"minecraft".equals(custom.payload().type().id().getNamespace())) {
-                sent.add(custom.payload());
+            // 原版自己的载荷(加入时发的服务端品牌)与加载器自己的频道不是服务端发的"我们的包",不记
+            CustomPacketPayload payload = MockConnection.INSTANCE.received(custom);
+            if (payload != null) {
+                sent.add(payload);
             }
         } else if (packet instanceof ClientboundSystemChatPacket chat) {
             said.add(new Said(chat.content(), chat.overlay()));
@@ -74,7 +79,7 @@ public final class OwnerLine extends Connection {
         } else if (packet instanceof ClientboundCustomChatCompletionsPacket completion) {
             completions.add(completion);
         } else if (packet instanceof ClientboundDisconnectPacket disconnect) {
-            disconnects.add(disconnect.reason());
+            disconnects.add(disconnect.getReason());
         }
     }
 
@@ -94,11 +99,6 @@ public final class OwnerLine extends Connection {
     @Override
     public void disconnect(Component message) {
         disconnects.add(message);
-    }
-
-    @Override
-    public void disconnect(DisconnectionDetails details) {
-        disconnects.add(details.reason());
     }
 
     @Override

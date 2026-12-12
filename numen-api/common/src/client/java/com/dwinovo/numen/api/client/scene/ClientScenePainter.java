@@ -13,8 +13,8 @@ import com.mojang.blaze3d.platform.Lighting;
 import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.BufferBuilder;
+import com.mojang.blaze3d.vertex.BufferUploader;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
-import com.mojang.blaze3d.vertex.MeshData;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.blaze3d.vertex.VertexFormat;
@@ -88,18 +88,20 @@ public final class ClientScenePainter implements ScenePainter {
                             SceneCamera camera, IBlockMeshing.Mesher mesher, long took) {}
 
     /** 第二段出的网格:每个有内容的区块层一份,还没画出来;画完(或画失败)由第三段放掉没画的与缓冲。 */
-    private record Meshed(SectionBufferBuilderPack pack, Map<RenderType, MeshData> layers, long took) {
+    private record Meshed(SectionBufferBuilderPack pack, Map<RenderType, BufferBuilder.RenderedBuffer> layers, long took) {
 
         /** 画这一层并放掉它的网格;这一层没有内容就什么也不画。 */
         void draw(RenderType layer) {
-            MeshData mesh = layers.remove(layer);
+            BufferBuilder.RenderedBuffer mesh = layers.remove(layer);
             if (mesh != null) {
-                layer.draw(mesh);
+                layer.setupRenderState();
+                BufferUploader.drawWithShader(mesh);
+                layer.clearRenderState();
             }
         }
 
         void close() {
-            layers.values().forEach(MeshData::close);
+            layers.values().forEach(BufferBuilder.RenderedBuffer::release);
             pack.close();
         }
     }
@@ -170,9 +172,12 @@ public final class ClientScenePainter implements ScenePainter {
         Vec3 camera = prepared.camera().position();
         SectionBufferBuilderPack pack = new SectionBufferBuilderPack();
         Map<RenderType, BufferBuilder> builders = new LinkedHashMap<>();
-        Function<RenderType, BufferBuilder> layerOf = layer -> builders.computeIfAbsent(layer,
-                key -> new BufferBuilder(pack.buffer(key), VertexFormat.Mode.QUADS, DefaultVertexFormat.BLOCK));
-        Map<RenderType, MeshData> layers = new LinkedHashMap<>();
+        Function<RenderType, BufferBuilder> layerOf = layer -> builders.computeIfAbsent(layer, key -> {
+            BufferBuilder builder = pack.builder(key);
+            builder.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.BLOCK);
+            return builder;
+        });
+        Map<RenderType, BufferBuilder.RenderedBuffer> layers = new LinkedHashMap<>();
         Meshed meshed = null;
         try {
             BlockRenderDispatcher dispatcher = Minecraft.getInstance().getBlockRenderer();
@@ -204,21 +209,20 @@ public final class ClientScenePainter implements ScenePainter {
                 }
             }
             for (Map.Entry<RenderType, BufferBuilder> one : builders.entrySet()) {
-                MeshData mesh = one.getValue().build();
-                if (mesh == null) {
-                    continue;
-                }
-                layers.put(one.getKey(), mesh);
                 if (one.getKey() == RenderType.translucent()) {
                     // 网格已是相机相对坐标:按到原点的距离排,和画的时候设的排序一致
-                    mesh.sortQuads(pack.buffer(RenderType.translucent()), VertexSorting.DISTANCE_TO_ORIGIN);
+                    one.getValue().setQuadSorting(VertexSorting.DISTANCE_TO_ORIGIN);
+                }
+                BufferBuilder.RenderedBuffer mesh = one.getValue().endOrDiscardIfEmpty();
+                if (mesh != null) {
+                    layers.put(one.getKey(), mesh);
                 }
             }
             meshed = new Meshed(pack, layers, System.nanoTime() - start);
             return meshed;
         } finally {
             if (meshed == null) {
-                layers.values().forEach(MeshData::close);
+                layers.values().forEach(BufferBuilder.RenderedBuffer::release);
                 pack.close();
             }
         }
@@ -228,39 +232,54 @@ public final class ClientScenePainter implements ScenePainter {
     private record Shifted(VertexConsumer to, float dx, float dy, float dz) implements VertexConsumer {
 
         @Override
-        public VertexConsumer addVertex(float x, float y, float z) {
-            to.addVertex(x + dx, y + dy, z + dz);
+        public VertexConsumer vertex(double x, double y, double z) {
+            to.vertex(x + dx, y + dy, z + dz);
             return this;
         }
 
         @Override
-        public VertexConsumer setColor(int red, int green, int blue, int alpha) {
-            to.setColor(red, green, blue, alpha);
+        public VertexConsumer color(int red, int green, int blue, int alpha) {
+            to.color(red, green, blue, alpha);
             return this;
         }
 
         @Override
-        public VertexConsumer setUv(float u, float v) {
-            to.setUv(u, v);
+        public VertexConsumer uv(float u, float v) {
+            to.uv(u, v);
             return this;
         }
 
         @Override
-        public VertexConsumer setUv1(int u, int v) {
-            to.setUv1(u, v);
+        public VertexConsumer overlayCoords(int u, int v) {
+            to.overlayCoords(u, v);
             return this;
         }
 
         @Override
-        public VertexConsumer setUv2(int u, int v) {
-            to.setUv2(u, v);
+        public VertexConsumer uv2(int u, int v) {
+            to.uv2(u, v);
             return this;
         }
 
         @Override
-        public VertexConsumer setNormal(float x, float y, float z) {
-            to.setNormal(x, y, z);
+        public VertexConsumer normal(float x, float y, float z) {
+            to.normal(x, y, z);
             return this;
+        }
+
+        @Override
+        public void endVertex() {
+            to.endVertex();
+        }
+
+        @Override
+        public void defaultColor(int red, int green, int blue, int alpha) {
+            to.defaultColor(red, green, blue, alpha);
+        }
+
+        @Override
+        public void unsetDefaultColor() {
+            to.unsetDefaultColor();
         }
     }
 

@@ -7,10 +7,8 @@ import java.util.List;
 import java.util.UUID;
 import java.util.function.Consumer;
 
-import net.minecraft.network.RegistryFriendlyByteBuf;
-import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.network.codec.StreamCodec;
 
 /**
  * Server → Client: one companion's live pathing state for debug overlay
@@ -29,50 +27,47 @@ public record PathDebugPayload(UUID companionId,
                                List<Long> goalBoxes, List<Long> goalColumns)
         implements CustomPacketPayload {
 
-    public static final Type<PathDebugPayload> TYPE = new Type<>(
-            ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "path_debug"));
+    public static final ResourceLocation ID = new ResourceLocation(Constants.MOD_ID, "path_debug");
 
-    public static final StreamCodec<RegistryFriendlyByteBuf, PathDebugPayload> STREAM_CODEC =
-            StreamCodec.of(PathDebugPayload::write, PathDebugPayload::read);
-
-    private static void write(RegistryFriendlyByteBuf buf, PathDebugPayload p) {
-        buf.writeUUID(p.companionId);
-        writeLongs(buf, p.currentPath);
-        writeLongs(buf, p.nextPath);
-        writeLongs(buf, p.bestPath);
-        writeLongs(buf, p.toBreak);
-        writeLongs(buf, p.toPlace);
-        writeLongs(buf, p.toWalkInto);
-        writeLongs(buf, p.goalBoxes);
-        writeLongs(buf, p.goalColumns);
+    @Override
+    public ResourceLocation id() {
+        return ID;
     }
 
-    private static PathDebugPayload read(RegistryFriendlyByteBuf buf) {
+    @Override
+    public void write(FriendlyByteBuf buf) {
+        buf.writeUUID(companionId);
+        writeLongs(buf, currentPath);
+        writeLongs(buf, nextPath);
+        writeLongs(buf, bestPath);
+        writeLongs(buf, toBreak);
+        writeLongs(buf, toPlace);
+        writeLongs(buf, toWalkInto);
+        writeLongs(buf, goalBoxes);
+        writeLongs(buf, goalColumns);
+    }
+
+    public static PathDebugPayload read(FriendlyByteBuf buf) {
         return new PathDebugPayload(buf.readUUID(),
                 readLongs(buf), readLongs(buf), readLongs(buf),
                 readLongs(buf), readLongs(buf), readLongs(buf),
                 readLongs(buf), readLongs(buf));
     }
 
-    private static void writeLongs(RegistryFriendlyByteBuf buf, List<Long> list) {
+    private static void writeLongs(FriendlyByteBuf buf, List<Long> list) {
         buf.writeVarInt(list.size());
         for (long v : list) {
             buf.writeLong(v);
         }
     }
 
-    private static List<Long> readLongs(RegistryFriendlyByteBuf buf) {
+    private static List<Long> readLongs(FriendlyByteBuf buf) {
         int n = buf.readVarInt();
         List<Long> list = new ArrayList<>(n);
         for (int i = 0; i < n; i++) {
             list.add(buf.readLong());
         }
         return list;
-    }
-
-    @Override
-    public Type<? extends CustomPacketPayload> type() {
-        return TYPE;
     }
 
     /**

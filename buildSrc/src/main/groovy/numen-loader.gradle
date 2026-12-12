@@ -35,7 +35,7 @@ dependencies {
     // 源码里又在类路径上,Gradle 的增量编译认不出——Numen API 的公开签名变了(返回类型之类),本模块里调用它的 common 类(NumenContent)
     // 不会重编,留着旧字节码,运行时 NoSuchMethodError。
     // 寻路(只依赖原版)是 Numen 的内容,不是 Numen API 的:编译期看得见,发行 jar 里由下方 jar 块平铺进来、不作为依赖进 POM
-    // (它不发布)。Loom 的开发运行类路径上另外补一份(localRuntime 不进 POM);NeoForge 的开发运行靠模组的 sourceSet。
+    // (它不发布)。Loom 的开发运行类路径上另外补一份(localRuntime 不进 POM);Forge 的开发运行靠开发期的 jar(见 plugins/minecraft/forge/build.gradle)。
     compileOnly project(':plugins:minecraft:pathing')
     commonJava project(path: ':plugins:minecraft:common', configuration: 'commonJava')
     commonClientJava project(path: ':plugins:minecraft:common', configuration: 'commonClientJava')
@@ -74,7 +74,7 @@ tasks.named('sourcesJar', Jar) {
 }
 
 // 寻路模块对着原版的 Mojang 名编译,与本模块同一套命名:Fabric 上随后由 remapJar 连同本模块的类一起换成
-// intermediary 名,NeoForge 上原样发出。
+// intermediary 名,Forge 上随后由 reobfJar 换成 SRG 名。
 tasks.named('jar', Jar) {
     from({ project(':plugins:minecraft:pathing').sourceSets.main.output })
 }

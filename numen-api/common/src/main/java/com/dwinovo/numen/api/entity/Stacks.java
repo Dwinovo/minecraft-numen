@@ -36,7 +36,7 @@ public final class Stacks {
 
     /** 两叠是不是同一种:物品与全部组件都相同。选叠、合种、丢、穿戴比的都是它,"什么算一种"只此一处。 */
     public static boolean sameKind(ItemStack a, ItemStack b) {
-        return ItemStack.isSameItemSameComponents(a, b);
+        return ItemStack.isSameItemSameTags(a, b);
     }
 
     /**

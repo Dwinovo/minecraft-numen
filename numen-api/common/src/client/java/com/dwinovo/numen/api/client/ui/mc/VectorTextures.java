@@ -150,7 +150,7 @@ public final class VectorTextures {
         texture.bind();
         GlStateManager._texParameter(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
         GlStateManager._texParameter(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-        ResourceLocation id = ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "vector/" + (serial++));
+        ResourceLocation id = new ResourceLocation(Constants.MOD_ID, "vector/" + (serial++));
         tm.register(id, texture);
         Entry entry = new Entry(new Baked(id, r.w()), texture);
         BAKED.put(key, entry);
@@ -182,6 +182,6 @@ public final class VectorTextures {
     }
 
     private static ResourceLocation location(String name) {
-        return ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "icons/" + name + ".svg");
+        return new ResourceLocation(Constants.MOD_ID, "icons/" + name + ".svg");
     }
 }

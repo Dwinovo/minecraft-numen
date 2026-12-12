@@ -20,6 +20,7 @@ import net.minecraft.network.chat.Component;
 
 import java.util.List;
 import java.util.function.Consumer;
+import net.minecraft.util.Mth;
 
 /**
  * 声线的编辑表单——NumenUI 版的瓤:后端下拉切换字段行(有哪几家、各填哪几栏读 {@link TtsBackends};行多了
@@ -84,7 +85,7 @@ public final class VoiceFormPanel {
     /** 草稿 → 声线(档位换算增益;试听与保存共用同一转换,试出来的就是存进去的)。 */
     public static VoiceProfile profileOf(Draft d) {
         return new VoiceProfile(d.service, d.backend, d.url, d.groupId, d.model, d.voice, d.refAudio, d.promptText,
-                d.textLang, Math.clamp(d.volume, 1, 10) / 5.0f);
+                d.textLang, Mth.clamp(d.volume, 1, 10) / 5.0f);
     }
 
     /** 滚动根:表单行(进裁剪区,可上下滚);固定根:结果胶囊/按钮行(不动)。 */
@@ -255,7 +256,7 @@ public final class VoiceFormPanel {
     /** 选型变了:行随之换(草稿字段全保);URL 只覆盖"空或还是旧默认"的值。 */
     private void onBackendPicked(int index) {
         TtsBackends.Entry was = TtsBackends.of(draft.backend);
-        TtsBackends.Entry sel = TtsBackends.all().get(Math.clamp(index, 0, TtsBackends.all().size() - 1));
+        TtsBackends.Entry sel = TtsBackends.all().get(Mth.clamp(index, 0, TtsBackends.all().size() - 1));
         if (sel == was) return;
         if (draft.url.isBlank() || draft.url.equals(was.defaultUrl())) {
             draft.url = sel.defaultUrl();

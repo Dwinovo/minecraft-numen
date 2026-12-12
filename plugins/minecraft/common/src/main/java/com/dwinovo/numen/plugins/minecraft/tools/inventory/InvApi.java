@@ -1,5 +1,6 @@
 package com.dwinovo.numen.plugins.minecraft.tools.inventory;
 
+import net.minecraft.util.Mth;
 import com.dwinovo.numen.api.NumenApi;
 import com.dwinovo.numen.api.entity.StackLabel;
 import com.dwinovo.numen.api.entity.Stacks;

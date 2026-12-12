@@ -79,18 +79,21 @@ public final class CompactSplit {
      * 或下一条 user 的说明行,所以按原因的字数算。
      */
     public static int estimateTokens(ConvoState.Msg msg, LlmEndpoint endpoint) {
-        String text = switch (msg) {
-            case ConvoState.Msg.User u -> u.content();
-            case ConvoState.Msg.Tool t -> ToolOutcome.modelText(t.content());
-            case ConvoState.Msg.Halt h -> h.reason();
-            case ConvoState.Msg.Assistant a -> {
-                StringBuilder sb = new StringBuilder();
-                for (JsonObject item : endpoint.assistantWireItems(a.turn())) {
-                    sb.append(item);
-                }
-                yield sb.toString();
+        String text;
+        if (msg instanceof ConvoState.Msg.User u) {
+            text = u.content();
+        } else if (msg instanceof ConvoState.Msg.Tool t) {
+            text = ToolOutcome.modelText(t.content());
+        } else if (msg instanceof ConvoState.Msg.Halt h) {
+            text = h.reason();
+        } else {
+            ConvoState.Msg.Assistant a = (ConvoState.Msg.Assistant) msg;
+            StringBuilder sb = new StringBuilder();
+            for (JsonObject item : endpoint.assistantWireItems(a.turn())) {
+                sb.append(item);
             }
-        };
+            text = sb.toString();
+        }
         int pictures = msg instanceof ConvoState.Msg.Tool t && endpoint.model().images()
                 ? ToolOutcome.pictures(t.content()).size() * PICTURE_TOKENS : 0;
         return estimateText(text) + pictures + 8;

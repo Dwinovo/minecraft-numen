@@ -234,11 +234,11 @@ public final class SkinPickerPanel extends ModalCard {
         listW = pw;
         // 卡的高由屏幕封顶(面板不够高时比 height() 矮):列表是唯一能伸缩的,让出来的高度各行才都在框里
         int fixed = DialogBox.TITLE_H + headH() + belowList() + BODY_BOTTOM + DialogBox.FOOTER_H;
-        listH = Math.clamp(h - fixed, ROW_H * 2, LIST_H);
+        listH = Mth.clamp(h - fixed, ROW_H * 2, LIST_H);
         ry += listH + 4;
         armPick = select(ry, t(ModLanguageData.Keys.SKIN_ARM), List.of(t(ModLanguageData.Keys.SKIN_VARIANT_CLASSIC),
                 t(ModLanguageData.Keys.SKIN_VARIANT_SLIM)), Math.max(0, ARMS.indexOf(arm)),
-                i -> arm = ARMS.get(Math.clamp(i, 0, ARMS.size() - 1)));
+                i -> arm = ARMS.get(Mth.clamp(i, 0, ARMS.size() - 1)));
         ry += ROW_H;
         field(px, ry, pw, t(ModLanguageData.Keys.SKIN_MINESKIN_KEY), new TextField(mineSkinKey, v -> mineSkinKey = v)
                 .masked(true).placeholder(t(ModLanguageData.Keys.SKIN_MINESKIN_KEY_HINT)));
@@ -379,7 +379,7 @@ public final class SkinPickerPanel extends ModalCard {
         wear.setEnabled(selected >= 0 && !waiting());
         armPick.setEnabled(selected >= 0 && rows.get(selected) instanceof Row.Item && !waiting());
         int max = Math.max(0, contentH() - listH);
-        scrollPx = Math.clamp(scrollPx, 0, max);
+        scrollPx = Mth.clamp(scrollPx, 0, max);
         s.pushScissor(listX, listY, listW, listH);
         int hot = rowAt(mouseX, mouseY);
         int at = listY - scrollPx;
@@ -406,50 +406,48 @@ public final class SkinPickerPanel extends ModalCard {
 
     private void paintRow(McDrawSurface s, NumenTheme.Colors c, Row row, int index, int at, int h, boolean hot, SkinRef worn) {
         int tx = listX + 4;
-        switch (row) {
-            case Row.Heading heading -> s.drawText(heading.text(), tx, at + 3, c.accent(), false);
-            case Row.Note note -> {
-                List<String> lines = noteLines(note);
-                for (int i = 0; i < lines.size(); i++) {
-                    s.drawText(lines.get(i), tx, at + 3 + i * NOTE_LINE, c.textSecondary(), false);
-                }
+        if (row instanceof Row.Heading heading) {
+            s.drawText(heading.text(), tx, at + 3, c.accent(), false);
+        } else if (row instanceof Row.Note note) {
+            List<String> lines = noteLines(note);
+            for (int i = 0; i < lines.size(); i++) {
+                s.drawText(lines.get(i), tx, at + 3 + i * NOTE_LINE, c.textSecondary(), false);
             }
-            case Row.Default ignored -> {
-                paintBase(s, c, index, at, h, hot);
-                if (host.uuid() != null) {
-                    PlayerFaceRenderer.draw(s.graphics(), DefaultPlayerSkin.get(host.uuid()), tx, at + (h - FACE) / 2, FACE);
-                } else {   // 还没召唤:默认皮肤按她的 UUID 挑,此刻不知道是哪一张,摆人形占位
-                    Sprites.draw(s.graphics(), Sprites.USER, tx + (FACE - Sprites.SIZE) / 2, at + (h - Sprites.SIZE) / 2,
-                            Sprites.SIZE, c.textSecondary());
-                }
-                s.drawText(t(ModLanguageData.Keys.SUMMON_SKIN_DEFAULT), tx + FACE + 6, NumenStyle.textTop(at, h),
-                        c.textPrimary(), false);
-                if (worn == null) {
-                    s.drawText("✓", listX + listW - 14, NumenStyle.textTop(at, h), c.accent(), false);
-                }
+        } else if (row instanceof Row.Default ignored) {
+            paintBase(s, c, index, at, h, hot);
+            if (host.uuid() != null) {
+                PlayerFaceRenderer.draw(s.graphics(), DefaultPlayerSkin.get(host.uuid()), tx, at + (h - FACE) / 2, FACE);
+            } else {   // 还没召唤:默认皮肤按她的 UUID 挑,此刻不知道是哪一张,摆人形占位
+                Sprites.draw(s.graphics(), Sprites.USER, tx + (FACE - Sprites.SIZE) / 2, at + (h - Sprites.SIZE) / 2,
+                        Sprites.SIZE, c.textSecondary());
             }
-            case Row.Item item -> {
-                SkinChoices.Choice choice = item.choice();
-                paintBase(s, c, index, at, h, hot && choice.usable());
-                ResourceLocation face = choice.usable() ? SkinTextures.faceOf(choice.where() + ":" + choice.name(), choice.png())
-                        : null;
-                if (face != null) {
-                    PlayerFaceRenderer.draw(s.graphics(), face, tx, at + (h - FACE) / 2, FACE);
-                }
-                int right = listX + listW - 6;
-                String tag = choice.usable() ? t(SkinProfile.VARIANT_SLIM.equals(choice.variant())
-                        ? ModLanguageData.Keys.SKIN_VARIANT_SLIM : ModLanguageData.Keys.SKIN_VARIANT_CLASSIC)
-                        : choice.problem().message().getString();
-                int tagW = Math.min(s.textWidth(tag), listW / 2);
-                boolean current = worn != null && choice.usable() && worn.hash().equals(choice.hash());
-                int checkW = current ? 12 : 0;
-                s.drawText(TextClip.fit(s, tag, tagW), right - tagW - checkW, NumenStyle.textTop(at, h),
-                        choice.usable() ? c.textMuted() : c.danger(), false);
-                s.drawText(TextClip.fit(s, choice.name(), right - tagW - checkW - (tx + FACE + 6) - 6),
-                        tx + FACE + 6, NumenStyle.textTop(at, h), choice.usable() ? c.textPrimary() : c.textMuted(), false);
-                if (current) {
-                    s.drawText("✓", right - 8, NumenStyle.textTop(at, h), c.accent(), false);
-                }
+            s.drawText(t(ModLanguageData.Keys.SUMMON_SKIN_DEFAULT), tx + FACE + 6, NumenStyle.textTop(at, h),
+                    c.textPrimary(), false);
+            if (worn == null) {
+                s.drawText("✓", listX + listW - 14, NumenStyle.textTop(at, h), c.accent(), false);
+            }
+        } else {
+            Row.Item item = (Row.Item) row;
+            SkinChoices.Choice choice = item.choice();
+            paintBase(s, c, index, at, h, hot && choice.usable());
+            ResourceLocation face = choice.usable() ? SkinTextures.faceOf(choice.where() + ":" + choice.name(), choice.png())
+                    : null;
+            if (face != null) {
+                PlayerFaceRenderer.draw(s.graphics(), face, tx, at + (h - FACE) / 2, FACE);
+            }
+            int right = listX + listW - 6;
+            String tag = choice.usable() ? t(SkinProfile.VARIANT_SLIM.equals(choice.variant())
+                    ? ModLanguageData.Keys.SKIN_VARIANT_SLIM : ModLanguageData.Keys.SKIN_VARIANT_CLASSIC)
+                    : choice.problem().message().getString();
+            int tagW = Math.min(s.textWidth(tag), listW / 2);
+            boolean current = worn != null && choice.usable() && worn.hash().equals(choice.hash());
+            int checkW = current ? 12 : 0;
+            s.drawText(TextClip.fit(s, tag, tagW), right - tagW - checkW, NumenStyle.textTop(at, h),
+                    choice.usable() ? c.textMuted() : c.danger(), false);
+            s.drawText(TextClip.fit(s, choice.name(), right - tagW - checkW - (tx + FACE + 6) - 6),
+                    tx + FACE + 6, NumenStyle.textTop(at, h), choice.usable() ? c.textPrimary() : c.textMuted(), false);
+            if (current) {
+                s.drawText("✓", right - 8, NumenStyle.textTop(at, h), c.accent(), false);
             }
         }
     }

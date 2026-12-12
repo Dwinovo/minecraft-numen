@@ -1,5 +1,6 @@
 package com.dwinovo.numen.plugins.minecraft.pathing.drive;
 
+import com.dwinovo.numen.api.entity.BodyCompat;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -306,30 +307,30 @@ public final class Driver implements Segment {
                 watchdog.waiting(body.position());
                 return;
             }
-            switch (Lookahead.verify(rig, trip.goal(), spec, course)) {
-                case Lookahead.Broken broken -> {
-                    fail(Journal.Replan.AHEAD, broken.step(), broken.blockage());
-                    return;
+            Lookahead.Verdict ahead = Lookahead.verify(rig, trip.goal(), spec, course);
+            if (ahead instanceof Lookahead.Broken broken) {
+                fail(Journal.Replan.AHEAD, broken.step(), broken.blockage());
+                return;
+            } else {
+                Lookahead.Clear clear = (Lookahead.Clear) ahead;
+                Maneuver planned = course.current();
+                List<Maneuver> diving = new ArrayList<>();
+                for (int i = course.cur() + 1; planned.submerged() && i < course.size() && course.at(i).submerged(); i++) {
+                    diving.add(course.at(i));
                 }
-                case Lookahead.Clear clear -> {
-                    Maneuver planned = course.current();
-                    List<Maneuver> diving = new ArrayList<>();
-                    for (int i = course.cur() + 1; planned.submerged() && i < course.size() && course.at(i).submerged(); i++) {
-                        diving.add(course.at(i));
-                    }
-                    step = new Step(rig, course.cur() > 0 ? course.at(course.cur() - 1) : null, clear.fresh(), clear.model(),
-                            course.ahead(Continuation.TAIL - 1), diving, watchdog);
-                }
+                step = new Step(rig, course.cur() > 0 ? course.at(course.cur() - 1) : null, clear.fresh(), clear.model(),
+                        course.ahead(Continuation.TAIL - 1), diving, watchdog);
             }
         }
         Beat beat = step.tick();
-        switch (beat) {
-            case Beat.Going going -> trip.continueAhead();
-            case Beat.Blocked blocked -> failed(blocked);
-            case Beat.Denied denied -> {
-                rig.mouse.release();
-                halt(new Halt.Denied(denied.cell(), denied.reason()));
-            }
+        if (beat instanceof Beat.Going going) {
+            trip.continueAhead();
+        } else if (beat instanceof Beat.Blocked blocked) {
+            failed(blocked);
+        } else {
+            Beat.Denied denied = (Beat.Denied) beat;
+            rig.mouse.release();
+            halt(new Halt.Denied(denied.cell(), denied.reason()));
         }
     }
 
@@ -441,21 +442,25 @@ public final class Driver implements Segment {
         if (node == null || step != null && step.holds()) {
             return false;
         }
-        switch (tracker.locate(course, node, this::settled)) {
-            case Tracker.Fix.Advanced advanced -> {
-                if (step != null) {
-                    step.finish(node);
-                }
-                finishLegs(advanced.to(), step != null ? watchdog.stepTicks() : -1);
-                step = null;
-                return false;
+        Tracker.Fix fix = tracker.locate(course, node, this::settled);
+        if (fix instanceof Tracker.Fix.Advanced advanced) {
+            if (step != null) {
+                step.finish(node);
             }
-            case Tracker.Fix.FellBack fellBack -> {
-                // 落回了前面一步的起点:正在走的这一步没走成,和走不下去一样记一次、从这里重搜。悄悄退回去重走的话,同一处一圈圈地退,
-                // 每一步的期限都从头算,永远等不到"卡住"
-                Maneuver current = course.current();
-                fail(Journal.Replan.FAILED, current, new Blockage(current.to(), rig.world().getBlockState(current.to()), current.kind(),
-                        null, Blockage.Hitch.FELL_BACK));
+            finishLegs(advanced.to(), step != null ? watchdog.stepTicks() : -1);
+            step = null;
+            return false;
+        } else if (fix instanceof Tracker.Fix.FellBack fellBack) {
+            // 落回了前面一步的起点:正在走的这一步没走成,和走不下去一样记一次、从这里重搜。悄悄退回去重走的话,同一处一圈圈地退,
+            // 每一步的期限都从头算,永远等不到"卡住"
+            Maneuver current = course.current();
+            fail(Journal.Replan.FAILED, current, new Blockage(current.to(), rig.world().getBlockState(current.to()), current.kind(),
+                    null, Blockage.Hitch.FELL_BACK));
+            return true;
+        } else if (fix instanceof Tracker.Fix.Lost lost) {
+            if (step == null) {
+                // 还没开始走这一步(上一步的冲劲把身子带出了路线):不怪它,从这里重新搜
+                replan(Journal.Replan.OFF_ROUTE, "落在 " + PathLog.pos(node) + ",该在 " + PathLog.step(course.current()));
                 return true;
             }
             case Tracker.Fix.Lost lost -> {

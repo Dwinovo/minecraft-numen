@@ -23,7 +23,7 @@ import java.time.format.DateTimeFormatter;
  * missing it's created with built-in defaults so users get a discoverable
  * template on first launch.
  *
- * <p>Fabric has no first-party config system the way NeoForge does, so the
+ * <p>Fabric has no first-party config system the way Forge does, so the
  * format is intentionally minimal: plain Gson reflection over a public-field
  * POJO, JSON spec only (no comments — the {@code _readme} field stands in).
  *

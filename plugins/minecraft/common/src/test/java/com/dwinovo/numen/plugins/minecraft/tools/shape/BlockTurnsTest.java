@@ -41,7 +41,7 @@ class BlockTurnsTest {
             "rail[shape=north_south]", "rail[shape=south_east]", "rail[shape=north_west]", "rail[shape=ascending_east]",
             "powered_rail[shape=ascending_south,powered=true]", "detector_rail[shape=east_west]",
             "oak_door[facing=east,half=lower,hinge=left,open=true]", "oak_door[facing=north,half=upper,hinge=right,open=false]",
-            "crafter[orientation=north_up]", "crafter[orientation=up_east]", "crafter[orientation=west_up]",
+            "jigsaw[orientation=north_up]", "jigsaw[orientation=up_east]", "jigsaw[orientation=west_up]",
             "oak_sign[rotation=0]", "oak_sign[rotation=3]", "oak_sign[rotation=13]", "oak_wall_sign[facing=south]",
             "oak_log[axis=x]", "oak_log[axis=y]", "oak_log[axis=z]", "oak_fence[north=true,east=true,south=false,west=false]",
             "glass_pane[north=false,east=true,south=true,west=false]", "vine[north=true,west=true,up=true]",
@@ -104,8 +104,8 @@ class BlockTurnsTest {
         assertEquals("rail[shape=north_south]", BlockTurns.turn(List.of("rail[shape=north_south]"), FLIP_UP_DOWN).get(0));
         // a log standing up stays standing up
         assertEquals("oak_log[axis=y]", BlockTurns.turn(List.of("oak_log[axis=y]"), FLIP_UP_DOWN).get(0));
-        // a crafter's orientation: facing up becomes facing down, its top is never down
-        assertEquals("crafter[orientation=down_east]", BlockTurns.turn(List.of("crafter[orientation=up_east]"), FLIP_UP_DOWN).get(0));
+        // a jigsaw's orientation: facing up becomes facing down, its top is never down
+        assertEquals("jigsaw[orientation=down_east]", BlockTurns.turn(List.of("jigsaw[orientation=up_east]"), FLIP_UP_DOWN).get(0));
     }
 
     @Test

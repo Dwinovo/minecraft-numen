@@ -240,7 +240,7 @@ public final class ScanApi {
     @SeeAlso({"minecraft.scan.entity", "minecraft.scan.map", "minecraft.fight.attack", "minecraft.use.entity"})
     public static List<Seen> entities(ServerCall call, Entities args) {
         NumenPlayer self = call.her();
-        double radius = Math.clamp(args.radius().orElse((double) DEFAULT_ENTITY_RADIUS), MIN_ENTITY_RADIUS,
+        double radius = Mth.clamp(args.radius().orElse((double) DEFAULT_ENTITY_RADIUS), MIN_ENTITY_RADIUS,
                 MAX_ENTITY_RADIUS);
         Kind filter = args.typeFilter().orElse(Kind.ALL);
         List<Entity> raw = NearbyEntities.within(self, radius, Entity.class, Entity::isAlive);

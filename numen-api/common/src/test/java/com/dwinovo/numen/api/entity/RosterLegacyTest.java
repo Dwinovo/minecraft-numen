@@ -105,7 +105,7 @@ class RosterLegacyTest {
         RosterLegacy.Old a = saved.companions().get(A);
         assertEquals(CONVERSATION, a.conversation());
         assertEquals(new CompanionRegistry.Entry("小焰", OWNER, net.minecraft.resources.ResourceKey.create(
-                net.minecraft.core.registries.Registries.DIMENSION, net.minecraft.resources.ResourceLocation.parse("minecraft:the_nether")),
+                net.minecraft.core.registries.Registries.DIMENSION, new net.minecraft.resources.ResourceLocation("minecraft:the_nether")),
                 new BlockPos(1, 2, 3), "val", "sig", "skin:blue",
                 Attendance.Outside.byOwner(), 4200L), a.entry(),
                 "the task she had, sharedWith, diedAt and deathCause are not carried");

@@ -255,7 +255,7 @@ public final class ApiTester {
 
         /** 最后一次调用的结果;一次都没派出是 null。 */
         public JsonObject lastReply() {
-            return replies.isEmpty() ? null : JsonParser.parseString(replies.getLast()).getAsJsonObject();
+            return replies.isEmpty() ? null : JsonParser.parseString(replies.get(replies.size() - 1)).getAsJsonObject();
         }
     }
 

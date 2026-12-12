@@ -1,5 +1,6 @@
 package com.dwinovo.numen.plugins.minecraft.pathing.api;
 
+import net.minecraft.SharedConstants;
 import java.util.List;
 import java.util.Optional;
 

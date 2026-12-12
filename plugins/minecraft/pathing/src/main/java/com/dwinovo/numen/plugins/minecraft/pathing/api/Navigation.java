@@ -106,16 +106,18 @@ public final class Navigation {
         int placed = 0;
         int toggled = 0;
         for (EditLedger.Entry e : ledger.entries()) {
-            switch (e) {
-                case EditLedger.Dug d -> dug++;
-                case EditLedger.Placed p -> placed++;
-                case EditLedger.Toggled t -> toggled++;
+            if (e instanceof EditLedger.Dug d) {
+                dug++;
+            } else if (e instanceof EditLedger.Placed p) {
+                placed++;
+            } else if (e instanceof EditLedger.Toggled t) {
+                toggled++;
             }
         }
         PathLog.info("{} {} {} walked {} steps dug {} placed {} doors {} body actions {} replans {} took {} ticks wall {} tps {}{} {}", who, event,
                 status.running() ? driver : describe(status.outcome()), ledger.steps(), dug, placed, toggled,
                 driver.actions().size(), PathLog.replans(driver.journal()), ticks(),
-                PathLog.seconds(System.nanoTime() - startNanos), PathLog.num(entity.level().tickRateManager().tickrate()),
+                PathLog.seconds(System.nanoTime() - startNanos), PathLog.num(SharedConstants.TICKS_PER_SECOND),
                 extra, PathLog.body(entity));
         trace();
     }

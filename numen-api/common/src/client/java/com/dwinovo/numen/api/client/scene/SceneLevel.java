@@ -133,7 +133,7 @@ final class SceneLevel extends Level {
                         blockEntity.setLevel(this);
                         CompoundTag update = updates.get(pos.asLong());
                         if (update != null) {
-                            ClientServices.BLOCK_ENTITY_UPDATE_TAG.apply(blockEntity, update, registryAccess());
+                            ClientServices.BLOCK_ENTITY_UPDATE_TAG.apply(blockEntity, update);
                         }
                         blockEntities.put(pos.asLong(), blockEntity);
                     } catch (Throwable broken) {

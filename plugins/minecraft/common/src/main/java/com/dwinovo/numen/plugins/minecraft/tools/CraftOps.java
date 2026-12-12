@@ -100,7 +100,7 @@ public final class CraftOps {
 
         Map<Item, Integer> before = poolOf(menu, self);
         int output = Math.max(1, result.getCount());
-        int batch = feasibleBatch(ings, before, Math.min(Math.ceilDiv(want, output), MAX_BATCH));
+        int batch = feasibleBatch(ings, before, Math.min((want + output - 1) / output, MAX_BATCH));
         // Lay out the batch: per cell, the matching inventory item with the deepest supply.
         Map<Item, Integer> sim = new HashMap<>(before);
         for (Placement pl : placements(recipe, grid.w())) {
@@ -116,7 +116,7 @@ public final class CraftOps {
         // 摆完就自己要一次重算,不等 slotsChanged。那是个可被覆写的触发器:把重算推迟到
         // 之后 server tick 的模组覆写的正是它,于是这一刻读到的结果槽还是空的(#110)。
         // 结果槽只有原版那一趟写,这里直接要它算,对原版和那类模组都成立。
-        recompute(menu, grid, self, holder);
+        recompute(menu, grid, self);
         if (menu.slots.get(grid.result()).getItem().isEmpty()) {
             sweepGrid(menu, self, grid);
             throw new ApiError(ErrorKind.FAILED, "the laid-out grid doesn't form " + name + " (another mod overrides "
@@ -242,15 +242,14 @@ public final class CraftOps {
      * 按当前格局重算结果槽。容器从菜单自己的槽位上取({@code Slot.container}),所以
      * 工作台和她自己的 2×2 走同一条;拿不到原版那两种容器的(模组自定义合成台)就不动。
      */
-    private static void recompute(AbstractContainerMenu menu, Grid grid, NumenPlayer self,
-                                  RecipeHolder<CraftingRecipe> hint) {
+    private static void recompute(AbstractContainerMenu menu, Grid grid, NumenPlayer self) {
         if (!(self.level() instanceof ServerLevel level)) {
             return;
         }
         Container cells = menu.slots.get(grid.cells()[0]).container;
         Container out = menu.slots.get(grid.result()).container;
         if (cells instanceof CraftingContainer craft && out instanceof ResultContainer result) {
-            NumenServices.VANILLA.recomputeCraftingResult(menu, level, self, craft, result, hint);
+            NumenServices.VANILLA.recomputeCraftingResult(menu, level, self, craft, result);
         }
     }
 

@@ -346,73 +346,70 @@ public final class ChatView implements CenterView {
                 ConsentCards.Card ask = asks.get(asked++);
                 card(f, new ChatCards.Perm(ask), ask.companion(), ask.arrivedAt());
             }
-            switch (msg) {
-                case ConvoState.Msg.User u -> {
-                    flushProcess(f, now);
-                    if (Rows.PERSONA_DIVIDER.equals(u.content())) {
-                        out.add(new Transcript.Notice(I18n.get("numen.chat.persona_changed")));
-                        continue;
-                    }
-                    if (Rows.COMPACT_DIVIDER.equals(u.content())) {
-                        out.add(new Transcript.Notice(I18n.get("numen.chat.compacted")));
-                        continue;
-                    }
-                    // 联系人的话随这一条进了她的记录(叫醒她的那几句):各画成一块"进来的话"
-                    for (ChatBlock.Heard heard : ChatBlock.heard(u.content())) out.add(heardBubble(heard, msgIndex));
-                    String shown = ownerText(u.content());   // 只取主人的话,不带注入的内容
-                    if (shown.isEmpty()) continue;
-                    if (QueryMarkup.scheduled(u.content())) {
-                        // 主人定的定时到点说的,不是他此刻开的口
-                        out.add(new Transcript.Notice(I18n.get(ModLanguageData.Keys.CHAT_SCHEDULED)));
-                    }
-                    Quote q = Quote.parse(shown);   // 引用回复:第一行画成气泡顶上的引用条
-                    Transcript.Quote quote = q.quoted() ? new Transcript.Quote(q.who(), q.snippet()) : null;
-                    out.add(ownBubble(rich(q.body()), Transcript.Ink.ON_ACCENT, Transcript.Fill.OWN, msgIndex, q.body(), quote));
+            if (msg instanceof ConvoState.Msg.User u) {
+                flushProcess(f, now);
+                if (Rows.PERSONA_DIVIDER.equals(u.content())) {
+                    out.add(new Transcript.Notice(I18n.get("numen.chat.persona_changed")));
+                    continue;
                 }
-                case ConvoState.Msg.Assistant a -> {
-                    UUID who = entry.companion();
-                    // 换了一只:前一只攒着的过程先收口,两只的活不折进同一行
-                    if (!who.equals(f.processWho)) flushProcess(f, now);
-                    AssistantTurn turn = a.turn();
-                    // 这一轮起头的过程接在上一条记录后面(她等模型时那一行已经摆在那里了,是同一块);
-                    // 这一轮自己先出了东西(她的话、卡)之后才起头的,接在这一条后面
-                    int outBefore = out.size();
-                    // 思考在说话之前;它和前后的工具调用同属"她在干活",并进同一段过程
-                    String reasoned = turn.reasoning();
-                    if (reasoned != null && !reasoned.isBlank()) {
-                        addStep(f, who, msgIndex - 1, prevTs, ProcessLine.Step.thought(reasoned, prevTs, entry.ts()));
-                    }
-                    String spoken = ChatDisplayModes.current().assistantText(turn.content());
-                    if (!spoken.isBlank()) {
-                        flushProcess(f, now);   // 开口说话把过程收口
-                        out.add(herBubble(f, who, rich(spoken), msgIndex, spoken));
-                    }
-                    for (LlmToolCall tc : turn.toolCalls()) {
-                        boolean fresh = out.size() > outBefore;
-                        ProcessLine.Step step = ProcessLine.Step.call(tc, entry.ts(), resultAt.getOrDefault(tc.id(), 0L),
-                                !done.contains(tc.id()), failed.contains(tc.id()), results.get(tc.id()));
-                        addStep(f, who, fresh ? msgIndex : msgIndex - 1, fresh ? entry.ts() : prevTs, step);
-                        if (read(tc).waitsForOwner()) f.waits.add(ProcessLine.Wait.during(step));
-                        // 这次调用写下的计划是她的一条清单消息,画在这次调用之后
-                        List<TodoTool.Item> plan = PlanChecklist.of(tc, results.get(tc.id()));
-                        if (plan != null) checklist(f, who, msgIndex, plan, now);
-                        // 主人答了她的提问:对话流里留一张收成一行的卡,说他答了什么
-                        var answered = com.dwinovo.numen.api.agent.tool.Questions.answersIn(results.get(tc.id()));
-                        if (!answered.isEmpty()) {
-                            flushProcess(f, now);
-                            String said = answered.stream().map(x -> x.answer()).collect(java.util.stream.Collectors.joining(", "));
-                            card(f, new ChatCards.Done(tc.id(), said), who, 0L);
-                        }
+                if (Rows.COMPACT_DIVIDER.equals(u.content())) {
+                    out.add(new Transcript.Notice(I18n.get("numen.chat.compacted")));
+                    continue;
+                }
+                // 联系人的话随这一条进了她的记录(叫醒她的那几句):各画成一块"进来的话"
+                for (ChatBlock.Heard heard : ChatBlock.heard(u.content())) out.add(heardBubble(heard, msgIndex));
+                String shown = ownerText(u.content());   // 只取主人的话,不带注入的内容
+                if (shown.isEmpty()) continue;
+                if (QueryMarkup.scheduled(u.content())) {
+                    // 主人定的定时到点说的,不是他此刻开的口
+                    out.add(new Transcript.Notice(I18n.get(ModLanguageData.Keys.CHAT_SCHEDULED)));
+                }
+                Quote q = Quote.parse(shown);   // 引用回复:第一行画成气泡顶上的引用条
+                Transcript.Quote quote = q.quoted() ? new Transcript.Quote(q.who(), q.snippet()) : null;
+                out.add(ownBubble(rich(q.body()), Transcript.Ink.ON_ACCENT, Transcript.Fill.OWN, msgIndex, q.body(), quote));
+            } else if (msg instanceof ConvoState.Msg.Assistant a) {
+                UUID who = entry.companion();
+                // 换了一只:前一只攒着的过程先收口,两只的活不折进同一行
+                if (!who.equals(f.processWho)) flushProcess(f, now);
+                AssistantTurn turn = a.turn();
+                // 这一轮起头的过程接在上一条记录后面(她等模型时那一行已经摆在那里了,是同一块);
+                // 这一轮自己先出了东西(她的话、卡)之后才起头的,接在这一条后面
+                int outBefore = out.size();
+                // 思考在说话之前;它和前后的工具调用同属"她在干活",并进同一段过程
+                String reasoned = turn.reasoning();
+                if (reasoned != null && !reasoned.isBlank()) {
+                    addStep(f, who, msgIndex - 1, prevTs, ProcessLine.Step.thought(reasoned, prevTs, entry.ts()));
+                }
+                String spoken = ChatDisplayModes.current().assistantText(turn.content());
+                if (!spoken.isBlank()) {
+                    flushProcess(f, now);   // 开口说话把过程收口
+                    out.add(herBubble(f, who, rich(spoken), msgIndex, spoken));
+                }
+                for (LlmToolCall tc : turn.toolCalls()) {
+                    boolean fresh = out.size() > outBefore;
+                    ProcessLine.Step step = ProcessLine.Step.call(tc, entry.ts(), resultAt.getOrDefault(tc.id(), 0L),
+                            !done.contains(tc.id()), failed.contains(tc.id()), results.get(tc.id()));
+                    addStep(f, who, fresh ? msgIndex : msgIndex - 1, fresh ? entry.ts() : prevTs, step);
+                    if (read(tc).waitsForOwner()) f.waits.add(ProcessLine.Wait.during(step));
+                    // 这次调用写下的计划是她的一条清单消息,画在这次调用之后
+                    List<TodoTool.Item> plan = PlanChecklist.of(tc, results.get(tc.id()));
+                    if (plan != null) checklist(f, who, msgIndex, plan, now);
+                    // 主人答了她的提问:对话流里留一张收成一行的卡,说他答了什么
+                    var answered = com.dwinovo.numen.api.agent.tool.Questions.answersIn(results.get(tc.id()));
+                    if (!answered.isEmpty()) {
+                        flushProcess(f, now);
+                        String said = answered.stream().map(x -> x.answer()).collect(java.util.stream.Collectors.joining(", "));
+                        card(f, new ChatCards.Done(tc.id(), said), who, 0L);
                     }
                 }
-                case ConvoState.Msg.Tool ignored -> { /* 结果只定调用成没成,自己不是一块 */ }
-                case ConvoState.Msg.Halt h -> {
-                    flushProcess(f, now);
-                    // 有结构化原因就按当前语言说;老日志只有当时存下的那句
-                    String why = h.code() == null ? h.reason()
-                            : CauseWords.text(new com.dwinovo.numen.api.agent.loop.Cause(h.code(), h.args()));
-                    out.add(new Transcript.Failure(I18n.get("numen.chat.halted", why)));
-                }
+            } else if (msg instanceof ConvoState.Msg.Tool) {
+                // 结果只定调用成没成,自己不是一块
+            } else if (msg instanceof ConvoState.Msg.Halt h) {
+                flushProcess(f, now);
+                // 有结构化原因就按当前语言说;老日志只有当时存下的那句
+                String why = h.code() == null ? h.reason()
+                        : CauseWords.text(new com.dwinovo.numen.api.agent.loop.Cause(h.code(), h.args()));
+                out.add(new Transcript.Failure(I18n.get("numen.chat.halted", why)));
             }
         }
         // 最后一段过程先不收口:她正在想的那段接在它后面,并成同一行。

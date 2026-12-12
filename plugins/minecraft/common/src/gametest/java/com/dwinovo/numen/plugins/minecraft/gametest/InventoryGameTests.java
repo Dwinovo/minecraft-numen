@@ -68,10 +68,7 @@ public class InventoryGameTests {
         ServerLevel level = helper.getLevel();
         NumenPlayer companion = spawnAt(helper, "gametest_courier", new BlockPos(4, 2, 4), false);
         ItemStack pick = new ItemStack(Items.DIAMOND_PICKAXE);
-        var efficiency = level.registryAccess()
-                .registryOrThrow(net.minecraft.core.registries.Registries.ENCHANTMENT)
-                .getHolderOrThrow(net.minecraft.world.item.enchantment.Enchantments.EFFICIENCY);
-        pick.enchant(efficiency, 3);
+        pick.enchant(net.minecraft.world.item.enchantment.Enchantments.BLOCK_EFFICIENCY, 3);
         companion.getInventory().add(pick);
         // 这条测的是丢出去的是不是原物;丢东西要不要问主人另有用例,这里让主人选"全放行"
         com.dwinovo.numen.api.permission.PermissionStore.of(companion.getServer(), companion.getOwnerUuid())
@@ -84,9 +81,10 @@ public class InventoryGameTests {
             helper.assertTrue(!drops.isEmpty(), "nothing was dropped");
             ItemStack landed = drops.get(0).getItem();
             helper.assertTrue(landed.is(Items.DIAMOND_PICKAXE), "wrong item dropped: " + landed);
-            var enchants = net.minecraft.world.item.enchantment.EnchantmentHelper.getEnchantmentsForCrafting(landed);
-            helper.assertTrue(enchants.getLevel(efficiency) == 3,
-                    "the enchantment did not survive the toss: " + enchants);
+            int efficiency = net.minecraft.world.item.enchantment.EnchantmentHelper.getItemEnchantmentLevel(
+                    net.minecraft.world.item.enchantment.Enchantments.BLOCK_EFFICIENCY, landed);
+            helper.assertTrue(efficiency == 3,
+                    "the enchantment did not survive the toss: " + landed.getEnchantmentTags());
             CompanionFactory.despawn(level.getServer(), companion);
         });
     }
@@ -420,9 +418,7 @@ public class InventoryGameTests {
         ServerLevel level = helper.getLevel();
         NumenPlayer companion = spawnAt(helper, "gametest_cursed", new BlockPos(4, 2, 4), false);
         ItemStack helmet = new ItemStack(Items.IRON_HELMET);
-        helmet.enchant(level.registryAccess()
-                .registryOrThrow(net.minecraft.core.registries.Registries.ENCHANTMENT)
-                .getHolderOrThrow(net.minecraft.world.item.enchantment.Enchantments.BINDING_CURSE), 1);
+        helmet.enchant(net.minecraft.world.item.enchantment.Enchantments.BINDING_CURSE, 1);
         companion.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, helmet);
         ToolRun unequip = lua(companion, "minecraft.gear.remove({slot = \"head\"})");
 

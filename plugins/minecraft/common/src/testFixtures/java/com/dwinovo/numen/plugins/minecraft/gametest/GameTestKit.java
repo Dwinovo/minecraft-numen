@@ -38,7 +38,7 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * 同伴行为的游戏内自动化用例的共用件。用例在无头 gameTestServer 里跑({@code gradlew :neoforge:runGameTestServer}):
+ * 同伴行为的游戏内自动化用例的共用件。用例在无头 gameTestServer 里跑({@code gradlew :plugins:minecraft:forge:runGameTestServer}):
  * 在结构模板圈出的场地里,用真实的生成路径拉起同伴、经真实任务队列下发指令,按 tick 轮询断言
  * 世界状态——退出码 = 失败用例数,可直接进 CI。
  *
@@ -696,7 +696,7 @@ public final class GameTestKit {
         OwnerLine line = new OwnerLine(true);
         LINES.put(profile.getId(), line);
         server.getPlayerList().placeNewPlayer(line, player,
-                net.minecraft.server.network.CommonListenerCookie.createInitial(profile, false));
+                net.minecraft.server.network.CommonListenerCookie.createInitial(profile));
         com.dwinovo.numen.api.gametest.MockConnection.INSTANCE.installed(player);
         if (companion != null) {
             companion.setOwnerUuid(player.getUUID());

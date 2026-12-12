@@ -135,7 +135,7 @@ public final class Controls {
         float forward = axis(Key.FORWARD, Key.BACK);
         float left = axis(Key.LEFT, Key.RIGHT);
         if (body.isCrouching() || body.isVisuallyCrawling()) {
-            float slow = (float) body.getAttributeValue(Attributes.SNEAKING_SPEED);
+            float slow = BodyCompat.sneakFactor(body);
             forward *= slow;
             left *= slow;
         }

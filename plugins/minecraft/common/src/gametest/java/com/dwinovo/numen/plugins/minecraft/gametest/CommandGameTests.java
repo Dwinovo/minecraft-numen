@@ -90,7 +90,7 @@ public class CommandGameTests {
         @Fn("Hold still for a few ticks while the caller waits.")
         @Example("gt.gt_sync.hold(5)")
         public static Pending<Void> hold(ServerCall call, Ticks args) {
-            return call.sync(new HoldRecord(call, Math.clamp(args.ticks(), 1, 100)));
+            return call.sync(new HoldRecord(call, Mth.clamp(args.ticks(), 1, 100)));
         }
     }
 
@@ -526,7 +526,7 @@ public class CommandGameTests {
         CommandNode<CommandSourceStack> root = server.getCommands().getDispatcher().getRoot();
         CommandNode<CommandSourceStack> numen = root.getChild(NumenCommands.ROOT);
         CommandSourceStack player = server.createCommandSourceStack()
-                .withEntity(helper.makeMockPlayer(GameType.SURVIVAL)).withPermission(4);
+                .withEntity(helper.makeMockPlayer()).withPermission(4);
 
         Set<String> verbs = usable(numen, player);
         helper.assertTrue(verbs.containsAll(List.of("player", "settings", "permission", "consent", "drive"))
@@ -656,7 +656,7 @@ public class CommandGameTests {
 
     /** 控制台那样的发令人:她那一段的回执说给它听,一句一条记进 {@code heard}。 */
     private static CommandSourceStack console(net.minecraft.server.MinecraftServer server, List<String> heard) {
-        return server.createCommandSourceStack().withSource(GameTestWorld.hearing(message -> heard.add(message.getString())));
+        return server.createCommandSourceStack().withSource(GameTestWorld.hearing(message -> heard.add(GameTestWorld.text(message))));
     }
 
     /**

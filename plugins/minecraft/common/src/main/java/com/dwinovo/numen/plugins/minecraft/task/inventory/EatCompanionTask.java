@@ -58,7 +58,7 @@ public final class EatCompanionTask extends AbstractCompanionTask<EatItemTaskRec
             return new Precondition.Failure("no " + label + " in inventory to eat", FailureType.NO_MATERIAL);
         }
         // Native "is this consumable?" — covers food, potions, milk, and modded consumables alike.
-        if (new ItemStack(item).get(DataComponents.FOOD) == null) {
+        if (!item.isEdible()) {
             return new Precondition.Failure(label + " can't be eaten or drunk", FailureType.UNKNOWN);
         }
         return null;

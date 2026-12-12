@@ -3,16 +3,14 @@ package com.dwinovo.numen.api.network.payload;
 import com.dwinovo.numen.api.Constants;
 import com.dwinovo.numen.api.entity.Attendance;
 import com.dwinovo.numen.api.network.Wire;
-import net.minecraft.core.UUIDUtil;
-import net.minecraft.network.RegistryFriendlyByteBuf;
-import net.minecraft.network.codec.ByteBufCodecs;
-import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.ByIdMap;
 
 import java.util.List;
 import java.util.UUID;
+import java.util.function.IntFunction;
 
 /**
  * Server → Client: 这位主人名下<b>存在的</b>同伴,以及这份名册属于哪个世界。
@@ -36,43 +34,44 @@ public record CompanionListPayload(String worldId, List<Entry> companions) imple
      *  编辑卡的模式格用它显示当前值。{@code skinRef} 是她穿的是签名缓存里的哪一张(没有是空串)。{@code outside} 是她被留在外面的状态与原因(主人让她下线、服务器把她请出去,见
      *  {@link Attendance.Outside}):留在外面的不在世界里,等主人再召唤。 */
     public record Entry(UUID uuid, String name, boolean creative, Attendance.Outside outside, String skinRef) {
-        private static final StreamCodec<io.netty.buffer.ByteBuf, Attendance.Why> WHY = ByteBufCodecs.idMapper(
-                ByIdMap.continuous(Attendance.Why::ordinal, Attendance.Why.values(), ByIdMap.OutOfBoundsStrategy.ZERO),
-                Attendance.Why::ordinal);
-        static final StreamCodec<RegistryFriendlyByteBuf, Entry> CODEC = StreamCodec.of(Entry::write, Entry::read);
+        private static final IntFunction<Attendance.Why> WHY = ByIdMap.continuous(Attendance.Why::ordinal,
+                Attendance.Why.values(), ByIdMap.OutOfBoundsStrategy.ZERO);
 
-        private static void write(RegistryFriendlyByteBuf buf, Entry e) {
-            UUIDUtil.STREAM_CODEC.encode(buf, e.uuid);
-            Wire.TO_CLIENT.text().encode(buf, e.name);
-            buf.writeBoolean(e.creative);
-            WHY.encode(buf, e.outside.why());
-            Wire.TO_CLIENT.text().encode(buf, e.outside.reason());
-            Wire.TO_CLIENT.text().encode(buf, e.skinRef);
+        void write(FriendlyByteBuf buf) {
+            buf.writeUUID(uuid);
+            Wire.writeText(buf, name);
+            buf.writeBoolean(creative);
+            buf.writeVarInt(outside.why().ordinal());
+            Wire.writeText(buf, outside.reason());
+            Wire.writeText(buf, skinRef);
         }
 
-        private static Entry read(RegistryFriendlyByteBuf buf) {
-            UUID uuid = UUIDUtil.STREAM_CODEC.decode(buf);
-            String name = Wire.TO_CLIENT.text().decode(buf);
+        static Entry read(FriendlyByteBuf buf) {
+            UUID uuid = buf.readUUID();
+            String name = Wire.readText(buf);
             boolean creative = buf.readBoolean();
-            Attendance.Why why = WHY.decode(buf);
-            String reason = Wire.TO_CLIENT.text().decode(buf);
-            String skinRef = Wire.TO_CLIENT.text().decode(buf);
+            Attendance.Why why = WHY.apply(buf.readVarInt());
+            String reason = Wire.readText(buf);
+            String skinRef = Wire.readText(buf);
             return new Entry(uuid, name, creative, new Attendance.Outside(why, reason), skinRef);
         }
     }
 
-    public static final Type<CompanionListPayload> TYPE = new Type<>(
-            ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "companion_list"));
-
-    public static final StreamCodec<RegistryFriendlyByteBuf, CompanionListPayload> STREAM_CODEC =
-            StreamCodec.composite(
-                    Wire.TO_CLIENT.text(), CompanionListPayload::worldId,
-                    Entry.CODEC.apply(ByteBufCodecs.list(MAX)), CompanionListPayload::companions,
-                    CompanionListPayload::new);
+    public static final ResourceLocation ID = new ResourceLocation(Constants.MOD_ID, "companion_list");
 
     @Override
-    public Type<? extends CustomPacketPayload> type() {
-        return TYPE;
+    public ResourceLocation id() {
+        return ID;
+    }
+
+    @Override
+    public void write(FriendlyByteBuf buf) {
+        Wire.writeText(buf, worldId);
+        buf.writeCollection(companions, (b, entry) -> entry.write(b));
+    }
+
+    public static CompanionListPayload read(FriendlyByteBuf buf) {
+        return new CompanionListPayload(Wire.readText(buf), Wire.readList(buf, MAX, Entry::read));
     }
 
     /** Client-side handler. Runs on the client main thread (network layer arranges that). */

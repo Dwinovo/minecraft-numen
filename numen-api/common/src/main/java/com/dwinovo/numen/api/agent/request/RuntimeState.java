@@ -265,8 +265,7 @@ public final class RuntimeState {
             if (out.length() > 0) {
                 out.append(", ");
             }
-            out.append(effect.getEffect().unwrapKey()
-                    .map(key -> key.location().getPath()).orElse("unknown"));
+            out.append(effectName(effect));
             if (effect.getAmplifier() > 0) {
                 out.append(" ").append(effect.getAmplifier() + 1);   // 原版 UI 的口径:0 级显示 I
             }
@@ -311,6 +310,13 @@ public final class RuntimeState {
     /** 手上拿的<b>是什么</b>,不含数量——数量归 {@code carrying} 一处管。 */
     private static String describe(NumenPlayer her, net.minecraft.world.item.ItemStack stack) {
         return stack.isEmpty() ? "(empty)" : text(StackLabel.of(her, stack));
+    }
+
+    /** 效果的注册名(不带命名空间)。 */
+    private static String effectName(net.minecraft.world.effect.MobEffectInstance effect) {
+        net.minecraft.resources.ResourceLocation key =
+                net.minecraft.core.registries.BuiltInRegistries.MOB_EFFECT.getKey(effect.getEffect());
+        return key == null ? "unknown" : key.getPath();
     }
 
     private static String truncate(String s, int max) {

@@ -49,12 +49,15 @@ final class Work {
     /** 这件改动做完了:挖的那一格原来的方块没了,放的那一格已经是那种方块,门已经翻过来,接坠落的水倒了又收回了。 */
     boolean done(Edit edit) {
         BlockState now = rig.world().getBlockState(edit.pos());
-        return switch (edit) {
-            case Edit.Dig dig -> now.getBlock() != dig.state().getBlock();
-            case Edit.Place place -> now.is(place.block());
-            case Edit.Door door -> DoorOpener.opened(door, now);
-            case Edit.Catch caught -> scooped;
-        };
+        if (edit instanceof Edit.Dig dig) {
+            return now.getBlock() != dig.state().getBlock();
+        } else if (edit instanceof Edit.Place place) {
+            return now.is(place.block());
+        } else if (edit instanceof Edit.Door door) {
+            return DoorOpener.opened(door, now);
+        } else {
+            return scooped;
+        }
     }
 
     /** 接坠落的水已经倒下了。 */

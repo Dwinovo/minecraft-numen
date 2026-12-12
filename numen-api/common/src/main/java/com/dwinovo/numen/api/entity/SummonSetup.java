@@ -1,13 +1,9 @@
 package com.dwinovo.numen.api.entity;
 
 import com.dwinovo.numen.api.data.ModLanguageData.Keys;
-import io.netty.buffer.ByteBuf;
+import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.codec.ByteBufCodecs;
-import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.server.level.ServerPlayer;
-
-import java.util.Optional;
 
 /**
  * 召唤卡上一并定下的、服务端要办的一项,可以不写:模式。没写的服务端照不指定时的规矩办——第一次出生是生存({@code CompanionFactory} 加入时定的)。
@@ -24,11 +20,16 @@ public record SummonSetup(Boolean creative) {
     public static final SummonSetup NONE = new SummonSetup(null);
 
     // ---- 线上的样子 ----
+    // 这一代没有 StreamCodec,包自己写读 FriendlyByteBuf;线上的字段与次序同别的版本。
 
-    /** 上行的编解码:什么都没写只占一个"没有"的标记。不碰注册表,可以分片送。 */
-    public static final StreamCodec<ByteBuf, SummonSetup> STREAM_CODEC = StreamCodec.composite(
-            ByteBufCodecs.optional(ByteBufCodecs.BOOL), s -> Optional.ofNullable(s.creative()),
-            creative -> new SummonSetup(creative.orElse(null)));
+    /** 上行的编码:什么都没写只占一个"没有"的标记。不碰注册表,可以分片送。 */
+    public void write(FriendlyByteBuf buf) {
+        buf.writeNullable(creative, FriendlyByteBuf::writeBoolean);
+    }
+
+    public static SummonSetup read(FriendlyByteBuf buf) {
+        return new SummonSetup(buf.readNullable(FriendlyByteBuf::readBoolean));
+    }
 
     // ---- 检查与落下 ----
 

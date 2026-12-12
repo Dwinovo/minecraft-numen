@@ -77,13 +77,18 @@ public sealed interface Where {
 
     /** 没说距离时走到旁边:点名的是方块或实体;位置、一列、一个高度能站进去就站进去。 */
     default boolean beside() {
-        return switch (this) {
-            case Cell c -> c.block != null;
-            case Mob m -> true;
-            case Cells c -> c.blocks();
-            case Column c -> false;
-            case Height h -> false;
-        };
+        if (this instanceof Cell c) {
+            return c.block != null;
+        } else if (this instanceof Mob m) {
+            return true;
+        } else if (this instanceof Cells c) {
+            return c.blocks();
+        } else if (this instanceof Column c) {
+            return false;
+        } else {
+            Height h = (Height) this;
+            return false;
+        }
     }
 
     /** 一串表是一堆格子;带 {@code id} 没有坐标的表或一段实体身份的文字是一只实体;别的是一处(一格、一列、一个高度)。写回去照原样。 */
@@ -130,33 +135,39 @@ public sealed interface Where {
 
         @Override
         public Object encode(Where value) {
-            return switch (value) {
-                case Cell c -> target.encode(new Target(c.pos(), c.block()));
-                case Column c -> {
-                    Map<String, Object> o = new LinkedHashMap<>();
-                    o.put("x", (long) c.x());
-                    o.put("z", (long) c.z());
-                    yield o;
-                }
-                case Height h -> Map.of("y", (long) h.y());
-                case Mob m -> entity.encode(m.ref());
-                case Cells c -> {
-                    List<Object> out = new ArrayList<>();
-                    c.items().forEach(item -> out.add(target.encode(new Target(item.pos(), item.block()))));
-                    yield out;
-                }
-            };
+            if (value instanceof Cell c) {
+                return target.encode(new Target(c.pos(), c.block()));
+            } else if (value instanceof Column c) {
+                Map<String, Object> o = new LinkedHashMap<>();
+                o.put("x", (long) c.x());
+                o.put("z", (long) c.z());
+                return o;
+            } else if (value instanceof Height h) {
+                return Map.of("y", (long) h.y());
+            } else if (value instanceof Mob m) {
+                return entity.encode(m.ref());
+            } else {
+                Cells c = (Cells) value;
+                List<Object> out = new ArrayList<>();
+                c.items().forEach(item -> out.add(target.encode(new Target(item.pos(), item.block()))));
+                return out;
+            }
         }
     };
 
     /** 给模型看的一截:{@code 120,64,-35}、{@code x=120 z=-35}、{@code y=64}、{@code zombie@3f9a1c}、{@code 12 cells}。 */
     default String words() {
-        return switch (this) {
-            case Cell c -> Listing.coords(c.pos());
-            case Column c -> "x=" + c.x() + " z=" + c.z();
-            case Height h -> "y=" + h.y();
-            case Mob m -> m.ref().label();
-            case Cells c -> c.items().size() == 1 ? Listing.coords(c.items().get(0).pos()) : c.items().size() + " cells";
-        };
+        if (this instanceof Cell c) {
+            return Listing.coords(c.pos());
+        } else if (this instanceof Column c) {
+            return "x=" + c.x() + " z=" + c.z();
+        } else if (this instanceof Height h) {
+            return "y=" + h.y();
+        } else if (this instanceof Mob m) {
+            return m.ref().label();
+        } else {
+            Cells c = (Cells) this;
+            return c.items().size() == 1 ? Listing.coords(c.items().get(0).pos()) : c.items().size() + " cells";
+        }
     }
 }

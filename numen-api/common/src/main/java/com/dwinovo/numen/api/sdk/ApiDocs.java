@@ -179,27 +179,29 @@ public final class ApiDocs {
     }
 
     private static void collect(ScriptType type, Set<String> out) {
-        switch (type) {
-            case ScriptType.Named n -> {
-                if (out.add(n.name())) {
-                    ScriptType.Class c = LuaCodecs.classNamed(n.name());
-                    if (c != null) {
-                        if (c.parent() != null) {
-                            collect(new ScriptType.Named(c.parent()), out);
-                        }
-                        c.fields().forEach(f -> collect(f.type(), out));
-                        if (c.items() != null) {
-                            collect(c.items(), out);
-                        }
+        if (type instanceof ScriptType.Named n) {
+            if (out.add(n.name())) {
+                ScriptType.Class c = LuaCodecs.classNamed(n.name());
+                if (c != null) {
+                    if (c.parent() != null) {
+                        collect(new ScriptType.Named(c.parent()), out);
+                    }
+                    c.fields().forEach(f -> collect(f.type(), out));
+                    if (c.items() != null) {
+                        collect(c.items(), out);
                     }
                 }
             }
-            case ScriptType.ListOf l -> collect(l.item(), out);
-            case ScriptType.MapOf m -> collect(m.value(), out);
-            case ScriptType.Union u -> u.options().forEach(o -> collect(o, out));
-            case ScriptType.Table t -> t.fields().forEach(f -> collect(f.type(), out));
-            case ScriptType.Simple s -> { }
-            case ScriptType.Choice c -> { }
+        } else if (type instanceof ScriptType.ListOf l) {
+            collect(l.item(), out);
+        } else if (type instanceof ScriptType.MapOf m) {
+            collect(m.value(), out);
+        } else if (type instanceof ScriptType.Union u) {
+            u.options().forEach(o -> collect(o, out));
+        } else if (type instanceof ScriptType.Table t) {
+            t.fields().forEach(f -> collect(f.type(), out));
+        } else if (type instanceof ScriptType.Simple) {
+        } else if (type instanceof ScriptType.Choice) {
         }
     }
 

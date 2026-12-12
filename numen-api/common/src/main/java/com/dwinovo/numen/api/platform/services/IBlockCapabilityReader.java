@@ -5,7 +5,7 @@ import net.minecraft.world.level.Level;
 
 /**
  * Reads the item / fluid / energy a block <em>holds</em>, through the loader's
- * standard storage system — NeoForge's {@code IItemHandler} /
+ * standard storage system — Forge's {@code IItemHandler} /
  * {@code IFluidHandler} / {@code IEnergyStorage} block capabilities, or Fabric's
  * Transfer API.
  *

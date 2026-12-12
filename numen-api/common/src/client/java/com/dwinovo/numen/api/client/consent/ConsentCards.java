@@ -218,7 +218,7 @@ public final class ConsentCards {
             said = said.substring(0, ConsentReplyPayload.MAX_NOTE_LENGTH);
         }
         ConsentAnswer.Decision decision = DECISIONS[key];
-        NumenNetwork.sendToServer(new ConsentReplyPayload(card.companion(), card.request.id(), decision, said));
+        NumenNetwork.sendToServer(new ConsentReplyPayload(card.companion(), card.request.requestId(), decision, said));
         ClientSeats.services().venues().clear(card.companion(), null);
         card.chosen = key;
         card.note = said;

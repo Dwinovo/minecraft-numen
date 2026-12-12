@@ -46,6 +46,7 @@ import net.minecraft.world.phys.Vec3;
 
 import java.util.ArrayList;
 import java.util.List;
+import com.dwinovo.numen.api.entity.BodyCompat;
 
 /**
  * {@code attack}:打掉指定的实体,<b>近战还是远程由身体判,不由模型判</b>。
@@ -679,7 +680,7 @@ public final class AttackCompanionTask extends AbstractCompanionTask<AttackTaskR
      */
     private Goal reachOf(Entity e) {
         return Goals.touch(e.getBoundingBox(), Snapshots.stats(player),
-                Swing.reachOf(player.getAttributeValue(Attributes.ENTITY_INTERACTION_RANGE)));
+                Swing.reachOf(BodyCompat.entityReach(player)));
     }
 
     /** 剑的走位环:够得着它,而且出了它够得着她的距离(内沿为零时只要够得着)。 */
@@ -694,7 +695,7 @@ public final class AttackCompanionTask extends AbstractCompanionTask<AttackTaskR
     }
 
     private double reachToTarget() {
-        double native0 = player.getAttributeValue(Attributes.ENTITY_INTERACTION_RANGE);
+        double native0 = BodyCompat.entityReach(player);
         return target == null || target.isRemoved()
                 ? Swing.reachOf(native0)
                 : Swing.reachTo(native0, target.getBbWidth());

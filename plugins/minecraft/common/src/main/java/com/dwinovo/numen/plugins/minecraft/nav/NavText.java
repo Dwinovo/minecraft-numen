@@ -84,30 +84,37 @@ public final class NavText {
     public static String failure(Outcome outcome, NumenPlayer player, BlockPos from, BlockPos toward, RouteSpec spec,
                                  List<Item> materials) {
         String where = where(from, toward);
-        return switch (outcome) {
-            case Outcome.Arrived arrived -> "arrived";
-            // 诊断在许挖许放、设想有料时也没搜出路才给这个结局:这条规格下从这里就是过不去
-            case Outcome.NoRoute noRoute -> "found no path to target (" + where + "; every reachable cell was searched"
+        if (outcome instanceof Outcome.Arrived arrived) {
+            return "arrived";
+        } else if (outcome instanceof Outcome.NoRoute noRoute) {
+            return "found no path to target (" + where + "; every reachable cell was searched"
                     + (spec.changes() ? ", digging, bridging and pillaring included" : "")
                     + ")" + heldUp(noRoute.cause()) + ": there is no way there from here, pick another destination";
-            case Outcome.OutOfBudget budget -> "found no path to target (" + where + "; the search used up its budget"
+        } else if (outcome instanceof Outcome.OutOfBudget budget) {
+            return "found no path to target (" + where + "; the search used up its budget"
                     + " before finding one, so this is not proof there is none" + heldUp(budget.cause()) + "; going to a"
                     + " nearer place in that direction first gets further)";
-            case Outcome.Unloaded unloaded -> "found no path to target (" + where + "; the search reached chunks that"
+        } else if (outcome instanceof Outcome.Unloaded unloaded) {
+            return "found no path to target (" + where + "; the search reached chunks that"
                     + " are not loaded, so what lies past them is unknown; walk toward it and try again)";
-            case Outcome.OverAlterBudget over -> "found no path to target (" + where + "; "
+        } else if (outcome instanceof Outcome.OverAlterBudget over) {
+            return "found no path to target (" + where + "; "
                     + overBudget(spec.alterBudget(), over.needed()) + ")";
-            case Outcome.NeedsChanges needs -> needsChanges(needs, where);
-            case Outcome.NoMaterials none -> "found no path to target (" + where + "; every way needs blocks to"
+        } else if (outcome instanceof Outcome.NeedsChanges needs) {
+            return needsChanges(needs, where);
+        } else if (outcome instanceof Outcome.NoMaterials none) {
+            return "found no path to target (" + where + "; every way needs blocks to"
                     + " pillar or bridge with, about " + none.needed() + " in all)."
                     + ThrowawayBlocks.shortageAdvice(player, materials);
-            case Outcome.Denied denied -> "had to stop: changing " + Listing.coords(denied.cell()) + " is refused ("
+        } else if (outcome instanceof Outcome.Denied denied) {
+            return "had to stop: changing " + Listing.coords(denied.cell()) + " is refused ("
                     + reason(denied.reason()) + ") and no way around it was found; pick another destination, or ask "
                     + "your owner to allow it";
             case Outcome.Stranded stranded -> "can't set off: I can't stand where I am (" + name(stranded.block())
                     + " at " + Listing.coords(stranded.cell()) + "); free me first (break that block: `minecraft.work.dig("
                     + com.dwinovo.numen.api.sdk.LuaCodecs.literal(stranded.cell()) + ")`) or wait until I land";
-            case Outcome.Blocked blocked -> "gave up: " + blockage(blocked.blockage())
+        } else if (outcome instanceof Outcome.Blocked blocked) {
+            return "gave up: " + blockage(blocked.blockage())
                     + "; try again, and pick another destination if it keeps failing";
             case Outcome.Grounded grounded -> "stopped gliding " + where + ": " + lack(grounded.lack());
             case Outcome.Breathless b -> "found no path to target (" + where + "; the way there swims under water"
@@ -115,7 +122,7 @@ public final class NavText {
                     + " about " + seconds(b.held()) + " without a breath, longer than I can safely hold mine now (about "
                     + seconds(b.spare()) + "): with water breathing (a potion of water breathing, or a turtle shell on"
                     + " my head) I could take it, otherwise pick another destination";
-        };
+        }
     }
 
     /**
@@ -172,11 +179,8 @@ public final class NavText {
 
     /** 许可或动手时被拒的理由:权限层的裁决说它自己的话,别的(服务端退回)照实说。 */
     static String reason(Object refusal) {
-        Verdict verdict = switch (refusal) {
-            case Verdict v -> v;
-            case Mouse.Refusal r -> r.verdict();
-            case null, default -> null;
-        };
+        Verdict verdict = refusal instanceof Verdict v ? v
+                : refusal instanceof Mouse.Refusal r ? r.verdict() : null;
         return verdict != null ? verdict.reason() : "the server would not let it happen";
     }
 
@@ -599,12 +603,14 @@ public final class NavText {
             Map<BlockPos, Block> places = new LinkedHashMap<>();
             Map<BlockPos, String> asks = new LinkedHashMap<>();
             for (Edit edit : edits) {
-                switch (edit) {
-                    case Edit.Dig dig -> digs.put(dig.pos(), dig.state().getBlock());
-                    case Edit.Place place -> places.put(place.pos(), place.block());
-                    case Edit.Catch caught -> places.put(caught.pos(), net.minecraft.world.level.block.Blocks.WATER);
-                    case Edit.Door door -> { }
-                }
+                if (edit instanceof Edit.Dig dig) {
+                    digs.put(dig.pos(), dig.state().getBlock());
+                } else if (edit instanceof Edit.Place place) {
+                    places.put(place.pos(), place.block());
+                } else if (edit instanceof Edit.Catch caught) {
+                    places.put(caught.pos(), net.minecraft.world.level.block.Blocks.WATER);
+                } else {
+                    Edit.Door door = (Edit.Door) edit; }
                 if (edit.permit() instanceof Permit.Ask ask && ask.credential() instanceof ConsentItem item) {
                     asks.put(edit.pos(), item.cause());
                 }

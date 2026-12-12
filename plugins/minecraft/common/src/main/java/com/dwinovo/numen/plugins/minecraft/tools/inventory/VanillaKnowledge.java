@@ -22,11 +22,13 @@ public final class VanillaKnowledge {
     /** 读一样物品的事实。 */
     public static ItemFacts facts(Item item) {
         ItemStack stack = item.getDefaultInstance();
-        FoodProperties food = stack.get(DataComponents.FOOD);
+        FoodProperties food = item.getFoodProperties();
         return new ItemFacts(BuiltInRegistries.ITEM.getKey(item).toString(), stack.getMaxStackSize(),
                 stack.isDamageableItem() ? Optional.of(stack.getMaxDamage()) : Optional.empty(),
                 food == null ? Optional.empty()
-                        : Optional.of(new ItemFacts.Food(food.nutrition(), Math.round(food.saturation() * 100) / 100.0,
+                        // 这一代记的是饱和度系数:一口给的饱和度是营养 × 系数 × 2(原版 FoodData.eat)
+                        : Optional.of(new ItemFacts.Food(food.getNutrition(),
+                                Math.round(food.getNutrition() * food.getSaturationModifier() * 2.0f * 100) / 100.0,
                                 food.canAlwaysEat())),
                 item instanceof BlockItem block
                         ? Optional.of(BuiltInRegistries.BLOCK.getKey(block.getBlock()).toString()) : Optional.empty(),

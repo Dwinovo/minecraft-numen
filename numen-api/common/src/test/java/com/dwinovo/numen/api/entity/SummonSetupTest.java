@@ -4,6 +4,7 @@ import com.dwinovo.numen.api.data.ModLanguageData.Keys;
 import com.dwinovo.numen.api.network.payload.SummonRequestPayload;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
+import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import org.junit.jupiter.api.Test;
@@ -20,9 +21,9 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 class SummonSetupTest {
 
     private static SummonRequestPayload roundTrip(SummonRequestPayload sent) {
-        ByteBuf buf = Unpooled.buffer();
-        SummonRequestPayload.STREAM_CODEC.encode(buf, sent);
-        SummonRequestPayload back = SummonRequestPayload.STREAM_CODEC.decode(buf);
+        FriendlyByteBuf buf = new FriendlyByteBuf(Unpooled.buffer());
+        sent.write(buf);
+        SummonRequestPayload back = SummonRequestPayload.read(buf);
         assertFalse(buf.isReadable(), "读完不剩字节");
         return back;
     }

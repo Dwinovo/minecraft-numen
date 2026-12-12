@@ -1,11 +1,11 @@
 package com.dwinovo.numen.api.network.payload;
 
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.network.FriendlyByteBuf;
+
 import com.dwinovo.numen.api.Constants;
 import com.dwinovo.numen.api.network.ClientPayloadSink;
 import com.dwinovo.numen.api.network.Wire;
-import io.netty.buffer.ByteBuf;
-import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
 
 /**
@@ -22,20 +22,23 @@ public record LibraryPayload(String kind, String entries, String problem, long r
         this(kind, entries, problem, 0);
     }
 
-    public static final Type<LibraryPayload> TYPE = new Type<>(
-            ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "library"));
-
-    public static final StreamCodec<ByteBuf, LibraryPayload> STREAM_CODEC =
-            StreamCodec.composite(
-                    Wire.TO_CLIENT.text(), LibraryPayload::kind,
-                    Wire.TO_CLIENT.text(), LibraryPayload::entries,
-                    Wire.TO_CLIENT.text(), LibraryPayload::problem,
-                    net.minecraft.network.codec.ByteBufCodecs.VAR_LONG, LibraryPayload::request,
-                    LibraryPayload::new);
+    public static final ResourceLocation ID = new ResourceLocation(Constants.MOD_ID, "library");
 
     @Override
-    public Type<? extends CustomPacketPayload> type() {
-        return TYPE;
+    public ResourceLocation id() {
+        return ID;
+    }
+
+    @Override
+    public void write(FriendlyByteBuf buf) {
+        Wire.writeText(buf, kind);
+        Wire.writeText(buf, entries);
+        Wire.writeText(buf, problem);
+        buf.writeVarLong(request);
+    }
+
+    public static LibraryPayload read(FriendlyByteBuf buf) {
+        return new LibraryPayload(Wire.readText(buf), Wire.readText(buf), Wire.readText(buf), buf.readVarLong());
     }
 
     /** Client main thread. */

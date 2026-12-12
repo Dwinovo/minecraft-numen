@@ -1,5 +1,6 @@
 package com.dwinovo.numen.plugins.minecraft.tools.work;
 
+import net.minecraft.util.Mth;
 import com.dwinovo.numen.api.NumenApi;
 import com.dwinovo.numen.plugins.minecraft.nav.Walked;
 import com.dwinovo.numen.plugins.minecraft.pathing.api.Travel;
@@ -143,21 +144,22 @@ public final class MoveApi {
 
     /** 滑翔去的那一列:一列就是它;格、方块、实体取它所在的那一列;一堆格子取离她最近的那一格所在的列;只有高度没有列,拒绝。 */
     private static Where.Column column(ServerCall call, Where where) {
-        return switch (where) {
-            case Where.Column column -> column;
-            case Where.Cell cell -> new Where.Column(cell.pos().getX(), cell.pos().getZ());
-            case Where.Mob mob -> {
-                Entity entity = call.entity(mob.ref());
-                yield new Where.Column(entity.getBlockX(), entity.getBlockZ());
-            }
-            case Where.Cells cells -> {
-                BlockPos nearest = cells.cells().stream()
-                        .min(Comparator.comparingDouble(cell -> cell.distSqr(call.her().blockPosition()))).orElseThrow();
-                yield new Where.Column(nearest.getX(), nearest.getZ());
-            }
-            case Where.Height height -> throw new IllegalArgumentException("gliding goes to a column: a height {y = …} alone has "
+        if (where instanceof Where.Column column) {
+            return column;
+        } else if (where instanceof Where.Cell cell) {
+            return new Where.Column(cell.pos().getX(), cell.pos().getZ());
+        } else if (where instanceof Where.Mob mob) {
+            Entity entity = call.entity(mob.ref());
+            return new Where.Column(entity.getBlockX(), entity.getBlockZ());
+        } else if (where instanceof Where.Cells cells) {
+            BlockPos nearest = cells.cells().stream()
+                    .min(Comparator.comparingDouble(cell -> cell.distSqr(call.her().blockPosition()))).orElseThrow();
+            return new Where.Column(nearest.getX(), nearest.getZ());
+        } else {
+            Where.Height height = (Where.Height) where;
+            throw new IllegalArgumentException("gliding goes to a column: a height {y = …} alone has "
                     + "no x and z; give a column {x = …, z = …}, a Pos, a Block or an Entity");
-        };
+        }
     }
 
     /** 离开什么、多远。 */
@@ -202,8 +204,8 @@ public final class MoveApi {
             + "no way on foot, within what your owner's rules allow, and says so in the account.")
     @SeeAlso({"minecraft.scan.entities", "minecraft.move.walk", "numen.task.stop"})
     public static Job<Walked> follow(ServerCall call, Follow args) {
-        int distance = Math.clamp(args.distance().orElse(DEFAULT_DISTANCE), MIN_DISTANCE, MAX_DISTANCE);
-        long ticks = Math.clamp(args.seconds().orElse(DEFAULT_FOLLOW_SECONDS), 1, MAX_FOLLOW_SECONDS) * 20L;
+        int distance = Mth.clamp(args.distance().orElse(DEFAULT_DISTANCE), MIN_DISTANCE, MAX_DISTANCE);
+        long ticks = Mth.clamp(args.seconds().orElse(DEFAULT_FOLLOW_SECONDS), 1, MAX_FOLLOW_SECONDS) * 20L;
         if (args.entity().isEmpty()) {
             return Job.of(new FollowTaskRecord(call, distance, null, null, ticks));
         }
