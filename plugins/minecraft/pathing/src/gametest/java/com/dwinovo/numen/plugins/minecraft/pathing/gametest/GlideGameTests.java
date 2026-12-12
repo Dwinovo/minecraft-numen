@@ -1,5 +1,6 @@
 package com.dwinovo.numen.plugins.minecraft.pathing.gametest;
 
+import com.dwinovo.numen.api.gametest.SkyAccess;
 import static com.dwinovo.numen.plugins.minecraft.pathing.gametest.Trial.ARENA;
 import static com.dwinovo.numen.plugins.minecraft.pathing.gametest.Trial.SKY;
 

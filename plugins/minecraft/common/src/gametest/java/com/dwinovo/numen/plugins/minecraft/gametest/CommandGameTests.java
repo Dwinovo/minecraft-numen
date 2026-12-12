@@ -1,5 +1,6 @@
 package com.dwinovo.numen.plugins.minecraft.gametest;
 
+import net.minecraft.util.Mth;
 import com.dwinovo.numen.permission.Verb;
 import com.dwinovo.numen.api.NumenPlugins;
 import com.dwinovo.numen.plugins.minecraft.Constants;
@@ -656,7 +657,7 @@ public class CommandGameTests {
 
     /** 控制台那样的发令人:她那一段的回执说给它听,一句一条记进 {@code heard}。 */
     private static CommandSourceStack console(net.minecraft.server.MinecraftServer server, List<String> heard) {
-        return server.createCommandSourceStack().withSource(GameTestWorld.hearing(message -> heard.add(GameTestWorld.text(message))));
+        return server.createCommandSourceStack().withSource(GameTestWorld.hearing(message -> heard.add(message.getString())));
     }
 
     /**

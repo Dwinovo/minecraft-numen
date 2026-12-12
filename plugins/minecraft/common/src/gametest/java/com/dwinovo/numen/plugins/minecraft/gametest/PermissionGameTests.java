@@ -479,7 +479,7 @@ public class PermissionGameTests {
     private static List<String> runAs(ServerPlayer who, String command) {
         List<String> said = new ArrayList<>();
         net.minecraft.commands.CommandSource capture =
-                com.dwinovo.numen.api.gametest.GameTestWorld.hearing(message -> said.add(com.dwinovo.numen.api.gametest.GameTestWorld.text(message)));
+                com.dwinovo.numen.api.gametest.GameTestWorld.hearing(message -> said.add(message.getString()));
         who.getServer().getCommands().performPrefixedCommand(who.createCommandSourceStack().withSource(capture),
                 command);
         return said;

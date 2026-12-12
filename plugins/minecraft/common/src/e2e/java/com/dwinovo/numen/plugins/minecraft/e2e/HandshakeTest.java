@@ -6,6 +6,7 @@ import com.dwinovo.numen.api.network.payload.ServerHelloPayload;
 import com.dwinovo.numen.api.owner.Presence;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
+import net.minecraft.network.FriendlyByteBuf;
 import net.kyori.adventure.text.TranslatableComponent;
 import org.junit.jupiter.api.Test;
 
@@ -24,13 +25,13 @@ class HandshakeTest extends Scenario {
     @Test
     void a_client_of_another_protocol_is_disconnected_and_told_which_version_to_install() throws Exception {
         Bot other = Bot.join(SPEC, "e2e_other_proto", "en_us",
-                List.of(InstalledPayload.TYPE.id().toString(), ServerHelloPayload.TYPE.id().toString()));
+                List.of(InstalledPayload.ID.toString(), ServerHelloPayload.ID.toString()));
 
         ByteBuf buf = Unpooled.buffer();
-        HelloPayload.STREAM_CODEC.encode(buf, new HelloPayload(Presence.PROTOCOL + 1));
+        new HelloPayload(Presence.PROTOCOL + 1).write(new FriendlyByteBuf(buf));
         byte[] hello = new byte[buf.readableBytes()];
         buf.readBytes(hello);
-        other.payload(HelloPayload.TYPE.id().toString(), hello);
+        other.payload(HelloPayload.ID.toString(), hello);
 
         long until = System.nanoTime() + WAIT.toNanos();
         while (other.refusal() == null) {

@@ -4,7 +4,6 @@ import com.dwinovo.numen.api.entity.CompanionFactory;
 import com.dwinovo.numen.api.entity.NumenPlayer;
 import java.util.concurrent.atomic.AtomicReference;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.component.DataComponents;
 import net.minecraft.gametest.framework.BeforeBatch;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -155,10 +154,12 @@ public class StationGameTests {
             helper.assertTrue(weave.ranToTheEnd() && weave.receipt().contains("minecraft:stripe_bottom red"),
                     "weave did not hand back the banner with its pattern: " + weave.receipt());
             var banner = companion.getInventory().items.stream().filter(it -> it.is(Items.WHITE_BANNER)).findFirst();
-            var layers = banner.map(it -> it.getOrDefault(DataComponents.BANNER_PATTERNS,
-                    net.minecraft.world.level.block.entity.BannerPatternLayers.EMPTY).layers()).orElse(java.util.List.of());
-            helper.assertTrue(layers.size() == 1 && layers.get(0).pattern()
-                            .is(net.minecraft.world.level.block.entity.BannerPatterns.STRIPE_BOTTOM),
+            var layers = banner.map(it -> it.getTagElement("BlockEntityTag"))
+                    .map(entity -> entity.getList("Patterns", net.minecraft.nbt.Tag.TAG_COMPOUND))
+                    .orElse(new net.minecraft.nbt.ListTag());
+            helper.assertTrue(layers.size() == 1 && layers.getCompound(0).getString("Pattern")
+                            .equals(net.minecraft.core.registries.BuiltInRegistries.BANNER_PATTERN
+                                    .get(net.minecraft.world.level.block.entity.BannerPatterns.STRIPE_BOTTOM).getHashname()),
                     "she carries no banner with the bottom stripe woven on it");
             helper.assertTrue(companion.getInventory().countItem(Items.RED_DYE) == 0, "the dye was not used");
             helper.assertTrue(companion.containerMenu == companion.inventoryMenu, "the loom was left open");
@@ -181,7 +182,7 @@ public class StationGameTests {
         var offers = villager.getOffers();
         offers.clear();
         offers.add(new net.minecraft.world.item.trading.MerchantOffer(
-                new net.minecraft.world.item.trading.ItemCost(Items.EMERALD, 2), new ItemStack(Items.BREAD, 6), 5, 1, 0.0f));
+                new ItemStack(Items.EMERALD, 2), new ItemStack(Items.BREAD, 6), 5, 1, 0.0f));
         helper.getLevel().addFreshEntity(villager);
         NumenPlayer companion = spawnAt(helper, "gametest_buyer", new BlockPos(6, 2, 8), false);
         // 这条测的是交易本身;右键别人的村民要不要问主人另有用例,这里让主人选"全放行"
@@ -242,7 +243,7 @@ public class StationGameTests {
 
     /** 一座信标存下来的数据:层数({@code Levels})与主副效果。 */
     private static net.minecraft.nbt.CompoundTag beaconData(GameTestHelper helper, BlockPos beacon) {
-        return helper.getLevel().getBlockEntity(beacon).saveWithoutMetadata(helper.getLevel().registryAccess());
+        return helper.getLevel().getBlockEntity(beacon).saveWithoutMetadata();
     }
 
     /**
@@ -252,9 +253,14 @@ public class StationGameTests {
     public static void lectern_read_page_and_take_work_on_the_book(GameTestHelper helper) {
         BlockPos lectern = place(helper, new BlockPos(5, 2, 4), Blocks.LECTERN);
         ItemStack book = new ItemStack(Items.WRITTEN_BOOK);
-        book.set(DataComponents.WRITTEN_BOOK_CONTENT, new net.minecraft.world.item.component.WrittenBookContent(
-                net.minecraft.server.network.Filterable.passThrough("Tale"), "someone", 0,
-                java.util.List.of(page("one"), page("two"), page("three")), true));
+        net.minecraft.nbt.CompoundTag content = book.getOrCreateTag();
+        content.putString("title", "Tale");
+        content.putString("author", "someone");
+        net.minecraft.nbt.ListTag pages = new net.minecraft.nbt.ListTag();
+        pages.add(page("one"));
+        pages.add(page("two"));
+        pages.add(page("three"));
+        content.put("pages", pages);
         net.minecraft.world.level.block.LecternBlock.tryPlaceBook(null, helper.getLevel(), lectern,
                 helper.getLevel().getBlockState(lectern), book);
         NumenPlayer companion = spawnAt(helper, "gametest_reader", new BlockPos(3, 2, 4), false);
@@ -275,8 +281,9 @@ public class StationGameTests {
         });
     }
 
-    private static net.minecraft.server.network.Filterable<net.minecraft.network.chat.Component> page(String text) {
-        return net.minecraft.server.network.Filterable.passThrough(net.minecraft.network.chat.Component.literal(text));
+    private static net.minecraft.nbt.StringTag page(String text) {
+        return net.minecraft.nbt.StringTag.valueOf(net.minecraft.network.chat.Component.Serializer.toJson(
+                net.minecraft.network.chat.Component.literal(text)));
     }
 
     /**
@@ -335,7 +342,7 @@ public class StationGameTests {
         BlockPos stand = place(helper, new BlockPos(5, 2, 4), Blocks.BREWING_STAND);
         NumenPlayer companion = spawnAt(helper, "gametest_brewer", new BlockPos(3, 2, 4), false);
         for (int i = 0; i < 3; i++) {
-            companion.getInventory().add(net.minecraft.world.item.alchemy.PotionContents.createItemStack(Items.POTION,
+            companion.getInventory().add(net.minecraft.world.item.alchemy.PotionUtils.setPotion(new ItemStack(Items.POTION),
                     net.minecraft.world.item.alchemy.Potions.WATER));
         }
         companion.getInventory().add(new ItemStack(Items.NETHER_WART));

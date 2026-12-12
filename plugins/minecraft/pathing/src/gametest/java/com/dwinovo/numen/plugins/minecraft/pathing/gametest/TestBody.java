@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.UUID;
 
 import com.dwinovo.numen.plugins.minecraft.pathing.body.Body;
+import com.dwinovo.numen.api.entity.BodyCompat;
 import com.dwinovo.numen.api.entity.Controls;
 import com.dwinovo.numen.api.entity.Hotbar;
 import com.dwinovo.numen.api.entity.Look;

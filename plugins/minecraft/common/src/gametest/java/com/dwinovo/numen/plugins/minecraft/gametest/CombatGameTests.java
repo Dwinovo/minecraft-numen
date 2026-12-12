@@ -1,5 +1,6 @@
 package com.dwinovo.numen.plugins.minecraft.gametest;
 
+import net.minecraft.world.entity.ai.attributes.Attributes;
 import com.dwinovo.numen.api.gametest.Bodies;
 import com.dwinovo.numen.plugins.minecraft.combat.Menace;
 import com.dwinovo.numen.plugins.minecraft.combat.Swing;
@@ -518,7 +519,7 @@ public class CombatGameTests {
         level.addFreshEntity(wolf);
         // 她主人的狗,起了名字:不是她的、不敌对,叫得出名字又有主,所以逐个列出
         var buddy = InteractGameTests.wolfAt(helper, new BlockPos(8, 2, 4));
-        buddy.setTame(true, true);
+        buddy.setTame(true);
         buddy.setOwnerUUID(companion.getOwnerUuid());
         buddy.setCustomName(net.minecraft.network.chat.Component.literal("Buddy"));
         for (int i = 0; i < 5; i++) {

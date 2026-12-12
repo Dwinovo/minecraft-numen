@@ -889,7 +889,7 @@ public final class GameTestKit {
                     java.util.concurrent.Executors.newCachedThreadPool(), message ->
                     com.dwinovo.numen.api.seat.ServerSeats.received(com.dwinovo.numen.api.network.Fragments.crossed(
                             com.dwinovo.numen.api.network.Wire.TO_SERVER,
-                            com.dwinovo.numen.api.network.payload.SeatPayload.TO_SERVER_CODEC,
+                            com.dwinovo.numen.api.network.payload.SeatPayload.decoderOf(com.dwinovo.numen.api.network.Wire.TO_SERVER),
                             com.dwinovo.numen.api.network.payload.SeatPayload.frame(
                                     com.dwinovo.numen.api.network.Wire.TO_SERVER, message)), owner));
         }
@@ -899,10 +899,10 @@ public final class GameTestKit {
             for (net.minecraft.network.protocol.common.custom.CustomPacketPayload payload : received(owner)) {
                 if (payload instanceof com.dwinovo.numen.api.network.payload.FragmentPayload piece) {
                     fragments++;
-                    io.netty.buffer.ByteBuf wire = io.netty.buffer.Unpooled.buffer();
-                    com.dwinovo.numen.api.network.payload.FragmentPayload.TO_CLIENT_CODEC.encode(wire, piece);
+                    net.minecraft.network.FriendlyByteBuf wire = new net.minecraft.network.FriendlyByteBuf(io.netty.buffer.Unpooled.buffer());
+                    piece.write(wire);
                     payload = com.dwinovo.numen.api.network.NumenNetwork.assembled(inbox,
-                            com.dwinovo.numen.api.network.payload.FragmentPayload.TO_CLIENT_CODEC.decode(wire));
+                            com.dwinovo.numen.api.network.payload.FragmentPayload.decoderOf(com.dwinovo.numen.api.network.Wire.TO_CLIENT).apply(wire));
                 }
                 if (payload instanceof com.dwinovo.numen.api.network.payload.SeatPayload seat) {
                     com.dwinovo.numen.mcp.rpc.RpcMessage message;

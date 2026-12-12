@@ -1,5 +1,6 @@
 package com.dwinovo.numen.plugins.minecraft.gametest;
 
+import com.dwinovo.numen.api.gametest.SkyAccess;
 import static com.dwinovo.numen.plugins.minecraft.gametest.GameTestKit.*;
 
 import com.dwinovo.numen.api.entity.CompanionFactory;

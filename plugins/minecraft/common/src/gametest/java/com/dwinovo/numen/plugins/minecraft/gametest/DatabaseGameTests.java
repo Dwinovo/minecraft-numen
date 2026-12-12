@@ -115,7 +115,7 @@ public class DatabaseGameTests {
         LegacySavedData files = LegacySavedData.of(server);
         SavedData saved = new SavedData() {
             @Override
-            public CompoundTag save(CompoundTag tag, HolderLookup.Provider registries) {
+            public CompoundTag save(CompoundTag tag) {
                 tag.putString("kept", "yes");
                 return tag;
             }
