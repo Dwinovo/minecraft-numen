@@ -76,7 +76,6 @@ import java.util.OptionalDouble;
 import java.util.OptionalInt;
 import java.util.function.Function;
 import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.atomic.AtomicReference;
 
 /**
  * 照一份场景在主人的客户端画一张图(body 0015、0016):方块与流体用方块渲染器逐格出网格,方块实体与实体各用自己的渲染器,
@@ -166,6 +165,7 @@ public final class ClientScenePainter implements ScenePainter {
                 .thenCompose(prepared -> CompletableFuture
                         .supplyAsync(() -> meshBlocks(prepared), Util.backgroundExecutor())
                         .thenCompose(meshed -> CompletableFuture.supplyAsync(() -> draw(game, prepared, meshed), game))
+                        .thenCompose(read -> read)
                         .thenCompose(drawn -> CompletableFuture
                                 .supplyAsync(() -> encode(prepared, drawn), Util.backgroundExecutor())));
     }
@@ -343,7 +343,7 @@ public final class ClientScenePainter implements ScenePainter {
      * 抛异常的跳过并记下),当场把游戏的缓冲收掉,最后画半透明层,标上代号,读回像素。动过的全局状态(投影、模型视图栈、输出画布、
      * 两个渲染分发器、{@code hideGui})都在 {@code finally} 里还原成主画面的;画布与自己的缓冲都放掉。
      */
-    private static Drawn draw(Minecraft game, Prepared prepared, Meshed meshed) {
+    private static CompletableFuture<Drawn> draw(Minecraft game, Prepared prepared, Meshed meshed) {
         try {
             return drawWith(game, prepared, meshed);
         } finally {
@@ -351,7 +351,7 @@ public final class ClientScenePainter implements ScenePainter {
         }
     }
 
-    private static Drawn drawWith(Minecraft game, Prepared prepared, Meshed meshed) {
+    private static CompletableFuture<Drawn> drawWith(Minecraft game, Prepared prepared, Meshed meshed) {
         long start = System.nanoTime();
         SceneCamera view = prepared.camera();
         SceneLevel level = prepared.level();
@@ -393,6 +393,7 @@ public final class ClientScenePainter implements ScenePainter {
         boolean hideGui = game.options.hideGui;
         List<String> entitiesNotDrawn = new ArrayList<>(prepared.entities().failed());
         List<String> blockEntitiesNotDrawn = new ArrayList<>(prepared.blockEntitiesNotRebuilt());
+        boolean readingBack = false;
         try {
             for (ChunkSectionLayer layer : ChunkSectionLayer.values()) {
                 if (layer != ChunkSectionLayer.TRANSLUCENT && layer != ChunkSectionLayer.TRIPWIRE) {
@@ -416,14 +417,14 @@ public final class ClientScenePainter implements ScenePainter {
             meshed.draw(ChunkSectionLayer.TRANSLUCENT, target);
             meshed.draw(ChunkSectionLayer.TRIPWIRE, target);
             SceneLabels.Marks marks = SceneLabels.mark(game, projection, rotation, view, level, drawn);
-            AtomicReference<NativeImage> read = new AtomicReference<>();
-            Screenshot.takeScreenshot(target, read::set);
-            NativeImage image = read.get();
-            if (image == null) {
-                throw new IllegalStateException("the picture could not be read back from the canvas");
-            }
-            return new Drawn(image, marks, entitiesNotDrawn, blockEntitiesNotDrawn, meshed.took(),
-                    System.nanoTime() - start);
+            // 读回排在显卡那头,像素到手是之后某一帧的事:画布留到那时再放
+            CompletableFuture<NativeImage> read = new CompletableFuture<>();
+            Screenshot.takeScreenshot(target, read::complete);
+            readingBack = true;
+            long meshTook = meshed.took();
+            return read.whenComplete((image, failed) -> target.destroyBuffers())
+                    .thenApply(image -> new Drawn(image, marks, entitiesNotDrawn, blockEntitiesNotDrawn, meshTook,
+                            System.nanoTime() - start));
         } finally {
             game.options.hideGui = hideGui;
             entityDispatcher.prepare(game.gameRenderer.getMainCamera(), game.crosshairPickEntity);
@@ -436,7 +437,9 @@ public final class ClientScenePainter implements ScenePainter {
             RenderSystem.setShaderFog(mainFog);
             noFog.close();
             RenderSystem.setShaderLights(mainLights);
-            target.destroyBuffers();
+            if (!readingBack) {
+                target.destroyBuffers();
+            }
         }
     }
 
