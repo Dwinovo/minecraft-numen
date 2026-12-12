@@ -7,6 +7,7 @@ import com.dwinovo.numen.api.client.agent.Conversations;
 import com.dwinovo.numen.api.client.agent.NumenRoster;
 import com.dwinovo.numen.api.client.agent.StatusLine;
 import com.dwinovo.numen.api.client.data.ClientPrefs;
+import com.dwinovo.numen.api.client.screen.CrosshairCover;
 import com.dwinovo.numen.api.client.screen.UiTheme;
 import com.dwinovo.numen.api.client.screen.chat.ContactLook;
 import com.dwinovo.numen.api.client.ui.PanelPalette;
@@ -41,10 +42,10 @@ import net.minecraft.util.Mth;
  * 与准星、快捷栏一个尺度)。关没有过渡:屏幕一关轮盘就没了,主人立刻拿回视角、按键与干净的画面。
  * 轮盘开着的时候准星让开({@link #crosshairAlpha}):它正好压在圆盘底下。
  */
-public class CompanionWheelScreen extends Screen {
+public class CompanionWheelScreen extends Screen implements CrosshairCover {
 
     /** 准星还剩几成:轮盘开着时它让开,跟着轮盘的淡入淡掉;轮盘一关它立刻回来。 */
-    private static final Tween CROSSHAIR = new Tween(1f);
+    private final Tween crosshair = new Tween(1f);
 
     private final List<Conversation> entries;
     private final Wheel wheel = new Wheel();
@@ -68,15 +69,11 @@ public class CompanionWheelScreen extends Screen {
         return -1;
     }
 
-    /** 准星此刻画几成:画准星的那一处每帧来问({@code MixinGuiCrosshair})。 */
-    public static float crosshairAlpha() {
-        if (!(Minecraft.getInstance().screen instanceof CompanionWheelScreen)) {
-            CROSSHAIR.snap(1f);
-            return 1f;
-        }
+    @Override
+    public float crosshairAlpha() {
         long now = System.currentTimeMillis();
-        CROSSHAIR.to(0f, ClientPrefs.motion(Ease.T2), now);
-        return CROSSHAIR.at(now);
+        crosshair.to(0f, ClientPrefs.motion(Ease.T2), now);
+        return crosshair.at(now);
     }
 
     private static boolean physicallyDown(long window, KeyMapping k) {
