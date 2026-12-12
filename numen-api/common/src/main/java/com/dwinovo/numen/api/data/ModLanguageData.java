@@ -382,6 +382,8 @@ public final class ModLanguageData {
         public static final String PANE_PERMISSIONS       = "numen.pane.permissions";
         public static final String PANE_NONE              = "numen.pane.none";
         public static final String PANE_PERMISSION_COUNTS = "numen.pane.permission_counts";
+        public static final String PANE_BACKPACK          = "numen.pane.backpack";
+        public static final String BACKPACK_YOU           = "numen.backpack.you";
 
         // Skin library tab (upload png → MineSkin-signed textures).
         public static final String SKIN_VARIANT_CLASSIC = "numen.skin.variant_classic";
@@ -1070,6 +1072,8 @@ public final class ModLanguageData {
         adder.add(Keys.PANE_PERMISSIONS,       "Permissions");
         adder.add(Keys.PANE_NONE,              "None");
         adder.add(Keys.PANE_PERMISSION_COUNTS, "%s allow · %s ask · %s deny");
+        adder.add(Keys.PANE_BACKPACK,          "Backpack");
+        adder.add(Keys.BACKPACK_YOU,           "You");
         adder.add(Keys.RAIL_DRAFT,             "Draft");
         adder.add(Keys.RAIL_NO_MATCH,          "No matches");
         adder.add(Keys.RAIL_WHEN_NOW,          "now");
@@ -1934,6 +1938,8 @@ public final class ModLanguageData {
         adder.add(Keys.PANE_PERMISSIONS,       "权限");
         adder.add(Keys.PANE_NONE,              "无");
         adder.add(Keys.PANE_PERMISSION_COUNTS, "%s 允许 · %s 询问 · %s 禁止");
+        adder.add(Keys.PANE_BACKPACK,          "背包");
+        adder.add(Keys.BACKPACK_YOU,           "你");
         adder.add(Keys.RAIL_DRAFT,             "草稿");
         adder.add(Keys.RAIL_NO_MATCH,          "没有对得上的会话");
         adder.add(Keys.RAIL_WHEN_NOW,          "刚刚");
