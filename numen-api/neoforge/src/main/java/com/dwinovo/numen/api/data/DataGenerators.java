@@ -9,7 +9,7 @@ import net.neoforged.neoforge.data.event.GatherDataEvent;
 /**
  * NeoForge data-generation entry point. Auto-registered via
  * {@link EventBusSubscriber}; runs through
- * {@code ./gradlew :neoforge:runData}. Outputs land in
+ * {@code ./gradlew datagenAll}. Outputs land in
  * {@code neoforge/src/generated/resources/}, already wired into the main
  * resource source set by the subproject's {@code build.gradle}.
  */

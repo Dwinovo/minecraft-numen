@@ -14,7 +14,7 @@ import com.dwinovo.numen.api.plugin.PluginRoster;
  *   <li>Add a constant under {@link Keys}.</li>
  *   <li>Add an {@code adder.add(Keys.MY_KEY, "...")} call inside
  *       {@link #addEn} and {@link #addZh}.</li>
- *   <li>Re-run {@code ./gradlew :fabric:runDatagen :neoforge:runData}.</li>
+ *   <li>Re-run {@code ./gradlew datagenAll}.</li>
  * </ol>
  */
 public final class ModLanguageData {

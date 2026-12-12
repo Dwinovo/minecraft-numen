@@ -44,7 +44,8 @@ public record NumenLocationsPayload(List<Snapshot> snapshots) implements CustomP
             return new Snapshot(uuid, true, false, x, y, z, dimension, 0, 0);
         }
 
-        // 1.21.4: StreamCodec.composite caps at 8 fields; this record has 9, so encode by hand.
+        // Nine fields written by hand: StreamCodec.composite does not take that many on every
+        // Minecraft version this code is built for.
         static final StreamCodec<RegistryFriendlyByteBuf, Snapshot> CODEC =
                 StreamCodec.of(
                         (buf, s) -> {
