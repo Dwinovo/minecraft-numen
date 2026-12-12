@@ -491,101 +491,41 @@ Curios 6.1.0：CuriosApi.getSlots()、getItemStackSlots(stack, body)
 ### 产物
 `releaseJars` 之后外层 jar 只有 `com/dwinovo/**` 的类，内嵌库只有原样的第三方库与 `numen_minecraft`，无重定位、无 `ProcessBuilder`；语言文件与 1.21.1 键集一致。
 
-## 1.20.2 → 1.20.1 ✓（最老支持版；Forge/Java17;双 loader 编译 + 出包通过）
+## 1.21.1 → 1.20.1(最老支持版;Forge 47 / Java 17)
 
-构建旋钮:MC `1.20.1` / range `[1.20.1, 1.21)` / Fabric `0.92.1+1.20.1` / loader `0.15.11` / Forge `47.2.30`。
-1.20.1 **早于 1.20.2 的 configuration phase 和 sprite GuiGraphics**,所以多处 API 回退(基本全在 api,core 少量)。
-
-### api ❗
-```java
-// GuiCompat shim（新文件）：1.20.1 的 GuiGraphics 没有 blitSprite(ResourceLocation,…)（sprite blit 是 1.20.2+）。
-//   自己按 PNG 头读尺寸 + mcmeta nine_slice 拼 blit。所有 g.blitSprite(sprite,…) → GuiCompat.blitSprite(g, sprite,…)（24 处/6 屏）。
-//   附带 1.20.1 屏幕回退：skin 用 ResourceLocation、mouseScrolled 3 参、renderEntityInInventory 锚点式。
-// config-phase 回退：
-new NumenPlayer(server, level, profile, ClientInformation.createDefault()) → new NumenPlayer(server, level, profile)
-placeNewPlayer(conn, player, CommonListenerCookie.createInitial(profile)) → placeNewPlayer(conn, player)   // 2 参
-CompanionRegistry: 去 SavedData.Factory → getDataStorage().computeIfAbsent(::load, ::new, "numen_companions")
-FakeConnection: 换 1.20.1 版本体（send(Packet, PacketSendListener) 两参,无 runOnceConnected/flushChannel）
-// mixin 换目标：ServerCommonPacketListenerImpl（config-phase 类，1.20.1 没有）→ ServerGamePacketListenerImpl；改 mixins.json
-// Forge 网络：Forge 47.x classic —— NetworkRegistry.newSimpleChannel（不是 ChannelBuilder）+ registerMessage + NetworkEvent.Context
-```
-
-### ❗ 最大的坑:`CustomPacketPayload` 1.20.1 不存在
-`net.minecraft.network.protocol.common.custom.CustomPacketPayload` 是 1.20.2 configuration-phase 引入的,1.20.1 没有。
-api 引入 mod-local 接口 `com.dwinovo.numen.network.NumenPayload`(`ResourceLocation id()` + `write(FriendlyByteBuf)`),
-把 api 的 13 个 payload + `INetworkChannel` + 两端通道 + **core 的 3 个 net payload**(ExecuteTool/TaskResult/CancelTasks)
-的 `implements CustomPacketPayload` 全换成 `implements NumenPayload`(`id()/write()/static read()` 不变)。
-
-### core ❗
-```java
-// 除上面的 payload → NumenPayload 外：
-// RecipeHolder 1.20.1 不存在,getRecipes() 直接返回 Recipe<?>（QueryExtraTools）：
-for (RecipeHolder<?> h : mgr.getRecipes()) { Recipe<?> r = h.value(); … }
-   → for (Recipe<?> r : mgr.getRecipes()) { … }   // 去掉 import RecipeHolder
-```
-
-### 1.20.1 落地实录(2026-08 并仓迁移新踩的坑,1.20.2/1.20.4 分支照抄)❗
-```groovy
-// ① 同仓 api 的 mixin 在 Forge 开发运行里不会自动注册：api 以源码集进运行,
-//    没有 mod jar 的 MixinConfigs MANIFEST 项 → BoatAccessor 等运行期根本没打进去
-//    （表现为 Boat cannot be cast to BoatAccessor,载具/穿门两条 GameTest 挂）。
-//    core/forge 每个 run 显式挂（发行物不受影响,api jar MANIFEST 已带 MixinConfigs,jarJar 进 core）：
-minecraft.runs.configureEach {
-    args '--mixin.config', 'numen_api.mixins.json'
-    args '--mixin.config', 'numen_api.forge.mixins.json'
-}
-```
-```groovy
-// ①c mixin AP 与增量编译不相容：增量轮次不重跑 AP，refmap 丢失且 jar 静默不带；开发期全程 disableRefMap 照不出，生产 SRG 直接拒启。修法：api/forge、core/forge 两处 compileJava options.incremental=false + jar doLast 绞索（有 mixins.json 必有 refmap，缺了判死）。
-// ①b FG6 双输出共目录的任务竞态：api/forge 把 classes+resources 重定向进同一个
-//    build/sourcesSets/main，跨项目 classpath 的 builtBy 只挂 compileJava →
-//    :core:forge:compileJava 与 :api:forge:processResources 写/读同目录无依赖边，
-//    Gradle 8 验证器看调度顺序间歇性报 implicit_dependency 把构建直接判死。
-//    产出侧一行治好所有消费方（api/forge/build.gradle 重定向块之后）：
-tasks.named('compileJava') { dependsOn tasks.named('processResources') }
-```
-```java
-// ② GameTest 夹具的三个 1.20.1 数据形态（1.21 形态写进去就是静默空数据）：
-//    旗帜花纹：Patterns 短哈希 + 染料序数（不是 patterns + 注册名/颜色名）
-layer.putString("Pattern", "ts"); layer.putInt("Color", 14);   // stripe_top / 红
-//    物品 NBT 的数量是 byte "Count"（int "count" 读出来是空叠）：
-stack.putByte("Count", (byte) 1);
-//    潜影盒内容在 tag.BlockEntityTag.Items（不是 components.minecraft:container）,
-//    自定义名在 tag.display.Name。
-// ③ 1.20.1 空花纹也会写出 Patterns:[] —— 断言"花纹存活"必须查列表非空,光查键名会假绿：
-!saved.getList("Patterns", Tag.TAG_COMPOUND).isEmpty()
-```
-
----
-
-## 对齐 1.21.1 之后的 Java 17 一代(1.20.1 先做,1.20.4 / 1.20.2 同一套写法)
-
-0.1.5 这一轮对齐到 1.21.1 的 19c8710b0:整树换成 1.21.1(模块按模组 id 分:`numen-api/`、`numen/`、`numen/pathing`、纯 JVM 模块、
-`plugins/`),再把这一代的平台差异逐处回放。每处 API 差异只在一个地方适配。1.20.1 上要改的东西,按类别:
+构建旋钮:MC `1.20.1` / range `[1.20.1, 1.21)` / Fabric API `0.92.1+1.20.1` / Fabric 加载器 `0.18.1`(自带 MixinExtras) / Forge `47.4.10` / Java 17。
+整树与 1.21.1 同构(引擎 `numen-api/`、内置的 Minecraft 插件 `plugins/minecraft/`、纯 JVM 模块、其余联动),每处 MC、加载器或 Java 版本迫使的差异只在一个地方适配。
+1.20.1 早于 1.20.2 的配置阶段与 GUI 精灵,没有数据组件、`CustomPacketPayload`、`RecipeHolder`、`PlayerSkin`。
 
 ### 构建
-- 加载器是 Forge 47(ForgeGradle 6,`numen-api/forge`、`numen/forge`)与 Fabric(Loom 1.6,官方映射);common 与只写原版的联动(ysm、jei)用
-  VanillaGradle。Forge 的成品是 SRG 名:`compileJava` 关增量(mixin 注解处理器在增量轮次不重跑,refmap 会静默丢掉),jar 里查 refmap。
-- Numen API 在 Forge 上随 Numen 的 `jarJar` 发;它与内嵌库(commonmark、mcp 的第三方库)都挂在 `numen/forge` 的 jarJar 上(ForgeGradle 的 jarJar
-  只认坐标,嵌不进别的项目的 -all)。
+- 加载器是 Forge 47(ForgeGradle 6)与 Fabric(Loom 1.6,官方映射);common 与只写原版的联动(ysm、jei)用 VanillaGradle。
+  Forge 的成品是 SRG 名:`compileJava` 关增量(mixin 注解处理器在增量轮次不重跑,refmap 会静默丢掉),jar 里查 refmap。
+- 成品是引擎(`numen-api/forge`、`numen-api/fabric`)的 jar,内置的 Minecraft 插件内嵌在里面。Forge 上经 `jarJar` 内嵌 commonmark、sqlite-jdbc、
+  `mixinextras-forge` 与插件(`:plugins:minecraft:forge`,先 `reobfJar` 成 SRG 名);ForgeGradle 的 jarJar 只认坐标,嵌不进别的项目的 -all。
+  Fabric 的加载器 0.16.10 起自带 MixinExtras,版本下限写 0.18.1。
+- Forge 47 不带 MixinExtras。1.21.1 上用到它的地方这一代照写(`@WrapOperation`、`@WrapMethod`、`@ModifyExpressionValue`、`@Local`),
+  common 与联动按 `mixinextras-common` 0.5.3 编译;Forge 开发运行里它是 `minecraftLibrary`,成品里经 `jarJar` 内嵌(别的模组也内嵌了就由加载器挑高的一份)。
+  `PlayerListRespawnMixin` 包的是三参的 `ServerPlayer` 构造(没有 `ClientInformation`),`PlayerAdvancementsRewardMixin` 包的是 `award(Advancement, String)`。
+  车万女仆的 `TaskFeedOwnerMixin` 仍是 `@Pseudo`:Forge 上 mixin 配置不能按目标模组在场与否挂,没装车万女仆时目标类不存在、这份 mixin 静默跳过。
 - 联动的 GameTest 跑批共用 `buildSrc/numen-plugin-gametest-forge.gradle`:运行类路径同本体一样带上 mcp 的重定位 jar;
   `forge.enabledGameTestNamespaces` 设成套件名(我们用例的模板命名空间),目标模组自带的 GameTest(车万女仆有一条)不跑。
 - 端到端起服层是 `numen-e2e-forge.gradle`(ForgeGradle 的 `e2e` 运行配置)。ForgeGradle 6 在自己的 afterEvaluate 里把 userdev 的
   server 配置挂成 `server` 的父配置并当场按名字顺序只并一层,`e2e` 挂 `server` 当父配置拿不到主类(还会带上 GameTest 的东西),
   所以在那之后把 userdev 那份直接并进 `e2e`;运行任务的参数、类路径在任务动作里才拼,起服任务用 `RunConfigGenerator` 的同几个方法拼出同一条命令放到后台。
-- 这一代没有的:`:bench:game`(只在 NeoForge 分支)、KubeJS 联动(KubeJS 6 没有 1.21 那套插件接口)、Paper 端(Paper 1.20.x 没有
-  插件引导阶段装标签的接口)。
+- 这一代没有的:`:bench:game`(只在 NeoForge 分支)、KubeJS 联动(KubeJS 6 没有 1.21 那套插件接口)。
 - mcp 的重定位 jar 用 Shadow 8.3.9(Shadow 9 要 Gradle 9,ForgeGradle 6 与 Loom 1.6 只到 Gradle 8),任务写法与 1.21.1 相同;8.3 这一线
   合成的清单不加 `Multi-Release`,不需要 `addMultiReleaseAttribute`。Forge 47 读声明了 Multi-Release 却没有多版本目录的 jar 直接起不来
   (snakeyaml-engine 就是这样),所以它也打进重定位 jar。
 - Gson、slf4j 对着这一代游戏自带的版本编译与单测(1.20.1:Gson 2.10、slf4j 2.0.1)。
-- 开发运行(游戏、数据生成、GameTest)也用 Java 17:Loom 的运行任务不跟着工具链走,`numen-common`/`numen-api-common` 给所有
-  `JavaExec` 指定这一代的工具链。
+- 开发运行(游戏、数据生成、GameTest)也用 Java 17:Loom 的运行任务不跟着工具链走,`numen-common`/`numen-api-common` 给所有 `JavaExec` 指定这一代的工具链。
 - 根项目一处写齐 ForgeGradle、MixinGradle、VanillaGradle 的版本:子项目继承父项目的构建脚本类路径(`:plugins:ysm` 用 VanillaGradle、
   它的子项目 `:plugins:ysm:gametest` 用 ForgeGradle),各写各的话 srgutils 有两份,子项目里 ForgeGradle 初始化就崩。
 - Forge 47 的事件总线变换器给每个新加载的类按线程上下文加载器查父类。外接大脑端点的内嵌 Tomcat 默认另建一个上级是系统加载器的
   应用类加载器、处理请求时换成线程上下文加载器,在模组加载器下它找不到类,专用服一起端点就刷几十行 EVENTBUS 错误;端点停了
   Reactor 的工作线程还带着作废的它。`McpEndpoint` 给上下文的加载器就是加载端点的那个(各版本同一写法)。
+- 同仓源码集进开发运行时没有带 MANIFEST 的模组 jar,mixin 配置没人替它们声明:各运行配置显式挂(`--mixin.config`),发行物由 jar 清单的 `MixinConfigs` 与 `mods.toml` 接手。
+- FG6 的双输出共目录(classes 与 resources 同在 `build/sourcesSets/main`),跨项目 classpath 的 builtBy 只挂 `compileJava`:`compileJava` 依赖 `processResources`,
+  否则 Gradle 8 的验证器看调度顺序间歇性报隐式依赖。
 
 ### 语言 / 线程(Java 17)
 ```java
@@ -598,37 +538,40 @@ Thread.ofVirtual().name(n).start(r)    →  守护平台线程(缓存线程池)
 没有虚拟线程时语义不变:服务端主线程永远不等 Lua;一段程序的执行体占一条守护线程(`ServerPrograms`),阻塞的宿主函数就在脚本自己的线程上等。
 
 ### 网络(没有 `CustomPacketPayload` 与配置阶段)
-- 载荷实现 `NumenPayload`(`id()` + `write(FriendlyByteBuf)`,静态 `read`);`INetworkChannel` 按 `ResourceLocation` 登记解码器。
-- Forge 47 只有一条 `SimpleChannel`(`numen_api:main`),所有载荷装进 `Envelope(id, bytes)` 多路复用,包头开销记在 `Wire.FRAMING = 64`;
-  `canSend` 问 `isRemotePresent`。Fabric 一种载荷一条频道,客户端进游戏后才发 `minecraft:register`,开场在频道登记那一刻发。
-- 客户端报语言(`ServerboundClientInformationPacket`)在进游戏之后,原版服务端不记它:平台服务 `IClientLanguage`,模组上由
-  `ServerPlayerLanguageMixin` 在 `updateOptions` 记下。
+- 载荷实现 `NumenPayload`(`id()` + `write(FriendlyByteBuf)`,静态 `read`;`apiJar` 把它放进插件看得见的那一份);`INetworkChannel` 按 `ResourceLocation` 登记解码器。
+- Forge 47 一种载荷一条 `EventNetworkChannel`(`NetworkRegistry.newEventChannel`),线上和别的加载器一样:频道名是载荷的 id,载荷字节是 `write` 写的;
+  频道在载荷登记时建,Forge 通告给对端的频道表取的是那时已有的。`canSend` 问频道的 `isRemotePresent`(握手里的频道表,或对端经 `minecraft:register` 报的)。
+  Fabric 一种载荷一条频道,客户端进游戏后才发 `minecraft:register`,`S2CPlayChannelEvents.REGISTER` 一到就补发开场(`PlayerSessions.channelReady`)。
+- 客户端必装(`INetworkChannel#requireOnClient`)两个加载器各用自己在进世界之前的办法问:
+  - Forge:凭据频道 `numen:installed` 的 `serverAcceptedVersions` 只认我们的版本串(拒绝 `ABSENT` 与 `ACCEPTVANILLA`),`clientAcceptedVersions` 什么都收,
+    其余载荷的频道两个谓词都什么都收(保持可选)。拒绝的是 Forge 自己的登录握手(`S2CChannelMismatchData`,断开的话是 Forge 的),`refusal` 用不上。
+  - Fabric:`ServerLoginConnectionEvents.QUERY_START` 向连上来的客户端发一条登录查询,客户端的登录应答(`ClientLoginNetworking`)回空载荷,
+    "不理解"就以 `PlayerSessions::clientRequired` 断开;Fabric 在所有已发的查询都有回复之前不放玩家进世界。
+  - 已知限制:登录阶段的查询过不了 Velocity 这类代理,代理会自己回"不理解";代理后面的 1.20.1 Fabric 服要在代理上装转发登录阶段消息的插件。Forge 这一版自己的握手也在登录阶段,同样如此。
+  - 协议版本对不对不在这里判,进世界之后由 `HelloPayload` 的协议号定(一处来源)。
+- 客户端报语言(`ServerboundClientInformationPacket`)在进游戏之后,原版服务端不记它:平台服务 `IClientLanguage`,模组上由 `ServerPlayerLanguageMixin` 在 `updateOptions` 记下。
 - GameTest 里扮主人客户端的连接:Forge 用 `NetworkHooks.appendConnectionData` 挂上与服务端同一张频道表(`ForgeMockConnection`),
   Fabric 替他发 `minecraft:register`(`FabricMockConnection`);下行的包经各自通道的解码表读回。
+- 玩家连接唯一的下行出口是 `ServerGamePacketListenerImpl.send(Packet, PacketSendListener)`(`MixinServerGamePacketListener`)。
+- 同伴语音的取数:Forge 的补丁把 `SoundEngine.play` 的取数改成调 `SoundInstance.getStream` 钩子,由子类覆写(`ForgeEntityVoiceSound`);Fabric 与 1.21.1
+  相同,`MixinSoundEngine` 用 `@WrapOperation` 包住 `SoundBufferLibrary.getStream` 那一处(不独占,fabric-sound-api 也在这里换取数)。
 
 ### 身体与世界 API
 - 没有属性的:方块/实体交互距离、潜行速度、重力 → `numen-api` 的 `BodyCompat`(数值与后来的属性默认值一致,算法照这一代原版);
   `EntityDimensions` 没有眼高 → `BodyStats` 带 `standingEye`。迈步高度:身体构造后 `BodyCompat.walkLikeAPlayer` 设回 0.6。
+- 构造与入场:`new NumenPlayer(server, level, profile)`(没有 `ClientInformation`)、`placeNewPlayer(connection, player)`(没有 `CommonListenerCookie`);
+  玩家登入钩在 `placeNewPlayer` 末尾(Fabric 的 `MixinPlayerList`,Forge 的 `PlayerLoggedInEvent`)。`CompanionRegistry` 用 `getDataStorage().computeIfAbsent`,没有 `SavedData.Factory`。
+- 客户端:皮肤是 `ResourceLocation`(`KnownSkins.of/slim`,手臂模型取 `PlayerInfo.getModelName`),`mouseScrolled` 三参,`ChunkBufferBuilderPack`;
+  GUI 精灵只在 `GuiCompat.blitHudIcon`(心与鸡腿)。认证库是 4.x:`GameProfile` 作 `joinServer`/`hasJoinedServer`/`fillProfileProperties` 的参数,`Property.getValue()`。
 - 物品 NBT 而不是组件:成书的字(`WrittenBookItem.TAG_*`)、潜影盒里的东西(`BlockEntityTag.Items`)、旗帜花纹(`BannerBlockEntity.getPatternCount`)、
   附魔表(`EnchantmentHelper.deserializeEnchantments`)、自定义名(`hasCustomHoverName`)。放置时物品带给方块实体的只有 `BlockEntityTag`
-  (`BlockItem.updateCustomBlockEntityTag`),自定义名由方块的 `setPlacedBy` 接。
-- 配方:`Recipe<?>.getId()`,没有 `RecipeHolder`;食物 `Item.getFoodProperties()`,一口的饱和度 = 营养 × 系数 × 2。
-- 信标:`BEACON_EFFECTS` 是 `MobEffect[][]`,效果是 `MobEffect` 不是 `Holder`。
+  (`BlockItem.updateCustomBlockEntityTag`),自定义名由方块的 `setPlacedBy` 接。物品比较 `ItemStack.isSameItemSameTags`。
+- 配方:`Recipe<?>.getId()`,没有 `RecipeHolder`(与引擎自己的 `knowledge.Recipe` 重名时写全名);食物 `Item.getFoodProperties()`,一口的饱和度 = 营养 × 系数 × 2。
+- 信标:`BEACON_EFFECTS` 是 `MobEffect[][]`,效果是 `MobEffect` 不是 `Holder`;方块实体存的主效果是数字编号 `Primary`。
 - 盔甲架:`getScale()` 已含小号的 0.5,没有 `getAgeScale`。
 - 跨维度:`changeDimension(ServerLevel)`(落点由目的维度定)与 `/tp` 走的 `teleportTo(ServerLevel, …)`,没有 `DimensionTransition`。
 - 合成器(crafter)这一代没有:它的窗口与 `numen.gui.toggle` 不在。
 - 聊天栏流式行:私有 `addMessage(内容, 签名, 刻, 标签, 只重排)` 不记日志地入栏(没有 `addMessageToDisplayQueue`)。
-
-### mixin
-- Forge 47 不带 MixinExtras(开发运行实测缺 `Operation` 类),Fabric 的加载器(0.16.10 起)带。1.21.1 上用到它的地方这一代照写
-  (`@WrapOperation`、`@WrapMethod`、`@ModifyExpressionValue`、`@Local`),只改签名:Forge 上由 `numen-api/forge` 把 `mixinextras-forge` 0.5.3 经 `jarJar`
-  内嵌进发行 jar(别的模组也内嵌了就由加载器挑高的一份;开发运行里是 `minecraftLibrary`),编译期 common 与联动按 `mixinextras-common` 0.5.3 编译;
-  Fabric 的加载器定在 0.18.1。Forge 的 `ServerPlayer` 构造没有 `ClientInformation`,`PlayerListRespawnMixin` 包的是三参那一处;
-  `PlayerAdvancementsRewardMixin` 包的是 `award(Advancement, String)`;车万女仆的 `TaskFeedOwnerMixin` 仍是 `@Pseudo`(Forge 上 mixin 配置
-  不能按目标模组在场与否挂,没装车万女仆时目标类不存在、这份 mixin 静默跳过)。
-- 同伴语音的取数:Forge 的补丁把 `SoundEngine.play` 的取数改成调 `SoundInstance.getStream` 钩子,由子类覆写(`ForgeEntityVoiceSound`);Fabric 与 1.21.1
-  相同,fabric 模块的 `MixinSoundEngine` 用 `@WrapOperation` 包住 `SoundBufferLibrary.getStream` 那一处(不独占,fabric-sound-api 也在这里换取数)。
-- 玩家连接唯一的下行出口是 `ServerGamePacketListenerImpl.send(Packet, PacketSendListener)`(`MixinServerGamePacketListener`)。
 
 ### 数据与目录
 - 这一代数据包的目录是复数:标签 `tags/blocks`、`tags/items`;Fabric 的 GameTest 结构模板放在 `data/<命名空间>/gametest/structures/`。
@@ -642,29 +585,41 @@ Thread.ofVirtual().name(n).start(r)    →  守护平台线程(缓存线程池)
 - 原版写死的不同:场地起点写死 `(0, -60, 0)`(改的是交给 `runTestBatches` 的参数);区块刻洗牌用的是 `Collections.shuffle(List)`(进程级、
   种子不定的随机数);开批是 `GameTestBatchRunner.runBatch`;测试服的固定规则只关了刷怪与天气,`GameTestServerRulesMixin` 补上随机刻 0
   与关火刻(1.21.1 原版自带)。
+- 光照:这一代的 `ThreadedLevelLightEngine` 没有"等这个区块前面排的任务都算完"的接口,`GameTestKit.awaitLightSettled` 看整个引擎:
+  测试夹具的 `LightEngineQueueMixin` 在 `addTask` 入口数还没跑的任务,和线程自己的"已排、有待跑的任务、有待算的光"合起来就是算完。
 - Forge 47 的服务端入口在 GameTest 模式下拿 `server.properties` 建好的世界直接 `new GameTestServer(...)`,不经 `GameTestServer.create`:
-  测试世界成了普通地形,夹具挂在 `create` 上的清空世界目录、数据包维度、种子都不生效。numen-api/forge 的开发期小模组里
-  `ForgeGameTestWorldMixin`(只在 Forge 跑批的运行配置里挂)把那一处换回 `create`。
+  测试世界成了普通地形,夹具挂在 `create` 上的清空世界目录、数据包维度、种子都不生效。`numen-api/forge` 的开发期小模组里
+  `ForgeGameTestWorldMixin`(只在 Forge 跑批的运行配置里挂,测试代码,用 `@Redirect` 把那一处换回 `create`)。
 - 这一代原版给新玩家挑出生点(`ServerPlayer.fudgeSpawnLocation`)用当场新建、种子不定的随机数,扮主人的玩家每次开服落脚不同,
   身边走刻的区块跟着变、世界随机数就错开:测试夹具 `ServerPlayerSpawnMixin` 按玩家在这一批里的编号定种子。
 - 这一代原版的 `GameTestInfo` 每次按坐标去世界里取场地的结构方块(它就在场地原点那一格),用例在原点铺地面后范围成了 null,
   收场时清场空指针、服务器崩;`GameTestStructureBlockMixin` 照 1.21.1 用 `spawnStructure` 记下的那个。
 - Forge 的 `StructureUtils` 补丁按模板名的路径(不带命名空间)在模板目录里找 SNBT;原版与 Fabric 开发期找不到时拿整个名字(带冒号)
   拼路径,Windows 上直接抛 `InvalidPathException`,所以 Fabric 的模板一定要放进数据包。
+- 数据形态(1.21 的写法进去就是静默空数据):旗帜花纹是 `Pattern` 短哈希加 `Color` 染料序数;物品 NBT 的数量是 byte `Count`;潜影盒内容在
+  `tag.BlockEntityTag.Items`,自定义名在 `tag.display.Name`;空花纹也会写出 `Patterns:[]`,断言"花纹存活"要查列表非空。
 - 因这一代的差异改过的用例场景:`an_advancement_reward_arrives_as_an_event` 用 bullseye(这一代没有 blowback,奖励 50 点经验);
   `a_dimension_change_is_acknowledged` 去末地(去下界会落在传送门里,站在门里冷却每刻重置);
   `a_body_alone_in_a_dimension_keeps_ticking_and_moving` 用 `teleportTo` 去下界的指定落点;成书、潜影盒、旗帜、信标、村民交易的场景数据换成 NBT 写法;
   `a_rotated_shape_is_built_as_vanilla_rotates_it` 的六向朝向格用发射器(这一代没有合成器,唯一带 `orientation` 的拼图方块不可建造)。
+- 客户端必装的用例:Fabric 的 `FabricHandshakeTests`(登录查询发出、"不理解"断开、空载荷放行)。Forge 的拒绝是 Forge 自己的握手,功能由 e2e 覆盖。
+
+### 端到端
+- 协议客户端是 MCProtocolLib 1.20-2(1.20.1 的协议;它依赖的认证库与 NBT 库在 JitPack;Adventure 用 BOM 钉到 4.15.0,`TranslatableComponent.fallback()`/`arguments()` 才在)。
+- 登录阶段怎么表现成装着模组的客户端由平台的 e2e 配置给(`e2e.platform`),握手相关的在 `LoginHandshake` 一族里:
+  Fabric 对登录查询按有没有这条频道回空载荷或"不理解";Forge 扮 FML3 客户端——握手包主机名带 `\0FML3\0`,`fml:loginwrapper` 里的消息(模组清单回
+  `C2SModListReply`:非 `numen:` 频道照抄服务端的、`numen:` 只列登记了的;注册表与配置回 `C2SAcknowledge`;模组数据不回)。
+  没带凭据频道的 Bot 在 Forge 上被握手拒绝,断开的话是 Forge 的 `Connection closed - mismatched mod channel list`。
+- Forge 的模组客户端连接上服务端不剥掉模组的东西:指令树里带着 Forge 自己的参数类型,原版协议的库读到就越界(`CommandParser.from`),`LoginHandshake#tolerates` 只放过这一种。
 
 ### 联动
-- tlm、curios、kaleidoscope、ftbquests:只在 Forge 上接(同前)。jei:Forge 与 Fabric 都接(JEI 15)。litematica:Fabric 上对着
-  Litematica 0.15.4(只发在 Modrinth)编译,Forge 上的目标模组是 Forgematica(模组 id `forgematica`,包与类同 Litematica),
-  目标模组 id 由宿主交给联动。
+- tlm、curios、kaleidoscope、ftbquests:只在 Forge 上接。jei:Forge 与 Fabric 都接(JEI 15)。ysm:对着原版编译。
+  litematica:Fabric 上对着 Litematica 0.15.4(只发在 Modrinth)编译,Forge 上的目标模组是 Forgematica(模组 id `forgematica`,包与类同 Litematica),目标模组 id 由宿主交给联动。
 - ftbquests(FTB Quests 2001):书没有 `getTeamData(玩家)`,队伍进度经 `TeamProgress` 问 FTB Teams;Forge 的专用服务器把 FTB 标了
   `OnlyIn` 的取名方法删掉,服务端那本书的名字由 `QuestNames` 照 FTB 的规则自己算(物品任务项、物品奖励、类型显示名)。
 - tlm:这一代车万女仆没有按坐标播语音的口,不做模型语音(没有 `MaidVoice`);外观同步走自己的 `SimpleChannel`(`Outfit`/`OutfitClient`)。
   它的祭坛配方类型叫 `altar_crafting`,由 `RecipeType.simple` 造出、没进注册表:配方书的类别取注册表名,没登记的取类型自己报的名字(`RecipeBook.categoryOf`)。
-- 端到端的协议客户端是 MCProtocolLib 1.20-2(1.20.1 的协议;它依赖的认证库与 NBT 库在 JitPack)。
+  盔甲格经 `ForgeCapabilities.ITEM_HANDLER`(方向 `DOWN` 是盔甲,`EAST` 是手)取,这一代没有 `getArmorInvWrapper`。
 
 ### 1.20.4(Forge 49 / Fabric 0.15.3):在 1.20.1 一代写法之上,这一代自己的差异
 以对齐好的 1.20.1 为底,只改这一代与 1.20.1 不同的地方;1.20.1 那些差异里 1.20.2/1.20.3 起已经消失的,照回 1.21.1 的写法。
