@@ -211,6 +211,23 @@ class ChatPartsTest {
     }
 
     @Test
+    void revealingASectionGlidesItToTheTopOfThePane() {
+        ProfilePane pane = new ProfilePane();
+        List<ProfilePane.Item> many = new ArrayList<>();
+        for (int i = 0; i < 12; i++) many.add(ProfilePane.Item.icon("n" + i, "book", "Note " + i, null, ProfilePane.Tone.NORMAL));
+        ProfilePane.Model model = new ProfilePane.Model("a", her(), "Ember", "Online", List.of(
+                new ProfilePane.Group("Body", List.of(ProfilePane.Item.toggle("online", true, "Online", null)), null),
+                new ProfilePane.Group("Memory", many, null)), "Close", null);
+        pane.reveal(1);
+        for (long now : new long[] {0, 16, 16 + Ease.T3}) {   // 排一帧知道它在哪,再走完那一程
+            frame.begin(surface, PAL, 0, 0, now);
+            pane.render(frame, model, 0, 0, PW, PH, ProfilePane.WIDTH, paneEvents);
+        }
+        assertTrue(frame.click(PW - ProfilePane.WIDTH + 40, 30));   // 记忆那一组的名字下面第一行,已经在面板顶上
+        assertEquals(List.of("item n0"), events);
+    }
+
+    @Test
     void aGroupsPaneHasNoRowsOfItsOwn() {
         ProfilePane pane = new ProfilePane();
         Avatar.Model group = new Avatar.Model(List.of(face, face), true, true, false, false, Avatar.Dot.NONE);
