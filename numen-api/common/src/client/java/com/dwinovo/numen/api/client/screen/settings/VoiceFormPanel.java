@@ -342,7 +342,7 @@ public final class VoiceFormPanel {
 
     /** 占位示例:写的是语言键就翻,否则原样。 */
     private static String shown(String placeholderOrKey) {
-        return I18n.exists(placeholderOrKey) ? I18n.get(placeholderOrKey) : placeholderOrKey;
+        return net.minecraft.locale.Language.getInstance().has(placeholderOrKey) ? I18n.get(placeholderOrKey) : placeholderOrKey;
     }
 
     private static String t2(String key, Object arg) {

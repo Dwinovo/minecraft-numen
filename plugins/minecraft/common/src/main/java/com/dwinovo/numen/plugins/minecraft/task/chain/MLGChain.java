@@ -9,6 +9,7 @@ import com.dwinovo.numen.plugins.minecraft.task.survival.SurvivalDecisions;
 import com.dwinovo.numen.api.entity.NumenPlayer;
 import com.dwinovo.numen.api.entity.Stacks;
 import net.minecraft.core.BlockPos;
+import net.minecraft.world.attribute.EnvironmentAttributes;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -132,7 +133,9 @@ public final class MLGChain implements Task, com.dwinovo.numen.api.task.reflex.R
         }
 
         // 下界的水一倒就蒸发,倒下去只是白扔一个桶。
-        if (!companion.level().dimensionType().ultraWarm() && carries(companion, Items.WATER_BUCKET)) {
+        if (!companion.level().environmentAttributes().getValue(
+                        net.minecraft.world.attribute.EnvironmentAttributes.WATER_EVAPORATES, companion.blockPosition())
+                && carries(companion, Items.WATER_BUCKET)) {
             companion.hotbar().grip(Stacks.Which.of(Items.WATER_BUCKET));
             placed = waterLandsAt(companion, aim);
             reclaimTicks = RECLAIM_TICKS;

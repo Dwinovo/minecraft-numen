@@ -105,7 +105,7 @@ public final class GameBrain {
         Presence.ready(owner, Set.of());
         CompanionRegistry registry = CompanionRegistry.get(server);
         if (registry.find(her.getUUID()) == null) {
-            registry.put(her.getUUID(), new CompanionRegistry.Entry(her.getGameProfile().getName(), owner,
+            registry.put(her.getUUID(), new CompanionRegistry.Entry(her.getGameProfile().name(), owner,
                     Level.OVERWORLD, her.blockPosition()));
         }
         this.link = LINKS.computeIfAbsent(owner, id -> new Link(id, dir));

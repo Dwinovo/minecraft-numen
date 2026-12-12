@@ -42,7 +42,7 @@ public final class FabricNetworkChannel implements INetworkChannel {
             StreamCodec<? super RegistryFriendlyByteBuf, T> codec,
             BiConsumer<T, ServerPlayer> handler,
             Execution execution) {
-        PayloadTypeRegistry.playC2S().register(type, codec);
+        PayloadTypeRegistry.serverboundPlay().register(type, codec);
         // Fabric 的网络 API 在服务端主线程上调接收器(见其 ServerPlayNetworkAddon.receive),拿不到连接自己的线程:
         // NETWORK 就是直接调;MAIN 在当前不是主线程时才切回去(别的版本的 API 若在网络线程上调)。
         ServerPlayNetworking.registerGlobalReceiver(type, (payload, context) -> {
@@ -75,7 +75,7 @@ public final class FabricNetworkChannel implements INetworkChannel {
             CustomPacketPayload.Type<T> type,
             StreamCodec<? super RegistryFriendlyByteBuf, T> codec,
             Consumer<T> handler) {
-        PayloadTypeRegistry.playS2C().register(type, codec);
+        PayloadTypeRegistry.clientboundPlay().register(type, codec);
         if (FabricLoader.getInstance().getEnvironmentType() == EnvType.CLIENT) {
             registerClientReceiverImpl(type, handler);
         }
@@ -110,7 +110,7 @@ public final class FabricNetworkChannel implements INetworkChannel {
     public <T extends CustomPacketPayload> void requireOnClient(CustomPacketPayload.Type<T> proof,
                                                                 StreamCodec<? super FriendlyByteBuf, T> codec,
                                                                 Supplier<Component> refusal) {
-        PayloadTypeRegistry.configurationS2C().register(proof, codec);
+        PayloadTypeRegistry.clientboundConfiguration().register(proof, codec);
         if (FabricLoader.getInstance().getEnvironmentType() == EnvType.CLIENT) {
             registerClientProofImpl(proof);
         }

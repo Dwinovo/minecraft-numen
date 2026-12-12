@@ -184,6 +184,6 @@ public final class PermissionApi {
         if (owner == null) {
             throw new ApiError(ErrorKind.FAILED, "you have no owner whose settings these could be", null);
         }
-        return PermissionStore.of(her.getServer(), owner);
+        return PermissionStore.of(her.level().getServer(), owner);
     }
 }

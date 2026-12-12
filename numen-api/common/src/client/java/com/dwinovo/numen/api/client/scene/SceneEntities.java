@@ -17,7 +17,9 @@ import net.minecraft.network.protocol.game.ClientboundSetEquipmentPacket;
 import net.minecraft.network.protocol.game.ClientboundSetPassengersPacket;
 import net.minecraft.network.protocol.game.ClientboundUpdateAttributesPacket;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
@@ -139,8 +141,8 @@ final class SceneEntities {
      */
     private static Entity create(SceneLevel level, ClientPacketListener connection, ClientboundAddEntityPacket add) {
         EntityType<?> type = add.getType();
-        if (type != EntityType.PLAYER) {
-            return type.create(level);
+        if (type != EntityTypes.PLAYER) {
+            return type.create(level, EntitySpawnReason.LOAD);
         }
         PlayerInfo info = connection.getPlayerInfo(add.getUUID());
         if (info == null) {
@@ -193,7 +195,7 @@ final class SceneEntities {
         for (int id : packet.getPassengers()) {
             Entity passenger = level.getEntity(id);
             if (passenger != null) {
-                passenger.startRiding(vehicle, true);
+                passenger.startRiding(vehicle, true, true);
             }
         }
     }

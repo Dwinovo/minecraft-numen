@@ -40,4 +40,16 @@ final class BuildFixtures {
                 .forEach(pos -> level.scheduleTick(pos.immutable(), Fluids.WATER,
                         Fluids.WATER.getTickDelay(level)));
     }
+
+    /**
+     * 手里的 NBT 包成一次性只读视图。1.21.6+ 的存档 IO 重构把实体与方块实体的读取入口
+     * 从 {@code CompoundTag} 换成了 {@code ValueInput},这里做的只是形状适配:
+     * 问题上报丢弃(旧代同样是读坏了就当没读到),内容与旧代直接喂 NBT 完全一致。
+     */
+    static net.minecraft.world.level.storage.ValueInput asInput(
+            net.minecraft.nbt.CompoundTag tag,
+            net.minecraft.core.HolderLookup.Provider registries) {
+        return net.minecraft.world.level.storage.TagValueInput.create(
+                net.minecraft.util.ProblemReporter.DISCARDING, registries, tag);
+    }
 }

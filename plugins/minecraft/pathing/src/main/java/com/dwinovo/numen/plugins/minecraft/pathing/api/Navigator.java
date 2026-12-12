@@ -54,7 +54,7 @@ public final class Navigator {
         if (query.after() != null) {
             from = query.after().end();
         } else {
-            LiveWorld world = new LiveWorld(entity.serverLevel());
+            LiveWorld world = new LiveWorld(entity.level());
             Optional<BlockPos> start = Snapshots.flying(entity)
                     ? Origin.alighting(world, snapshot.stats(), entity.getX(), entity.getY(), entity.getZ())
                     : Origin.of(world, snapshot.stats(), entity.getX(), entity.getY(), entity.getZ());
@@ -67,7 +67,7 @@ public final class Navigator {
             from = start.get();
         }
         long t0 = System.nanoTime();
-        WorldSnapshot view = WorldSnapshot.around(entity.serverLevel(), from, WorldSnapshot.SEARCH_RADIUS);
+        WorldSnapshot view = WorldSnapshot.around(entity.level(), from, WorldSnapshot.SEARCH_RADIUS);
         CostModel model = CostModel.of(query.spec(), snapshot, ports.terrain(), ports.materials(), ports.threats());
         PathLog.mainThread(who, "copying the snapshot and building the cost model for planning", System.nanoTime() - t0);
         Search search = new Search(view, model, from, query.goal(), query.budget(), Favoring.NONE).after(query.after(), 0);

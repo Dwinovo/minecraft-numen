@@ -34,7 +34,7 @@ public final class SceneService {
         if (owner == null) {
             return new SceneReply.Refused("your owner is not in the world, so the picture would have nobody to show it to");
         }
-        ServerLevel level = her.serverLevel();
+        ServerLevel level = her.level();
 
         Entity targetEntity = null;
         BlockPos targetCell = null;
@@ -85,7 +85,7 @@ public final class SceneService {
         String encoded = Scene.encode(scene, level.registryAccess());
         // 这两段都占着服务端主线程;客户端画图的耗时在它那边的 [numen-look] 一行里
         Constants.LOG.info("[numen-scene] box {}x{}x{} for {}: reading {} ms, encoding {} ms, {} characters", scene.sizeX(),
-                scene.sizeY(), scene.sizeZ(), her.getGameProfile().getName(), (read - start) / 1_000_000,
+                scene.sizeY(), scene.sizeZ(), her.getGameProfile().name(), (read - start) / 1_000_000,
                 (System.nanoTime() - read) / 1_000_000, encoded.length());
 
         SceneReply reply = SceneReply.fitting(encoded);

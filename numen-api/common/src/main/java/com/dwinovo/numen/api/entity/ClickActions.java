@@ -21,14 +21,14 @@ import java.util.List;
  *         return List.of();                               // 不是我的东西
  *     }
  *     BlockPos at = hit.getBlockPos().relative(hit.getDirection());
- *     return List.of(Action.place(at, body.serverLevel().getBlockState(at), stack.getItem()));
+ *     return List.of(Action.place(at, body.level().getBlockState(at), stack.getItem()));
  * });
  * }</pre>
  *
  * <p>规矩:只说会做什么,不判能不能做(那是权限层的事,说出来的每个动作它都裁决一次);不改世界、不动身体、不改这一叠。别的回答者说了
  * 什么你看不到,回答之间不讲先后,各人说的合在一起。抛了异常只丢你这一条、记进日志,那一下照别人说的问。
  *
- * <p>线程与世界:在服务端主线程上被叫,世界是这具身体所在的活世界({@code body.serverLevel()}),可以读方块实体。问的时机有两个,
+ * <p>线程与世界:在服务端主线程上被叫,世界是这具身体所在的活世界({@code body.level()}),可以读方块实体。问的时机有两个,
  * 问的是同一圈:鼠标右键一格方块按下去之前({@link Mouse#use(net.minecraft.core.BlockPos, net.minecraft.core.Direction, boolean)}),和驱动者在受理一次点击前预问时({@link Mouse#intents});两只手各问一次,
  * 空手也问({@code stack} 是空的)。寻路规划不问这一圈:搜索线程给垫路定价时直接提出放置动作。右键实体、只用手里的东西不问。
  */

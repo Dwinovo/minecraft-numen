@@ -15,7 +15,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.ComponentSerialization;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.Item;
 
 import java.util.ArrayList;
@@ -64,7 +64,7 @@ public record ConsentRequestPayload(UUID companion, long id, List<ConsentRequest
     public static final int MAX_OUTLINED_ENTITIES = 32;
 
     public static final Type<ConsentRequestPayload> TYPE = new Type<>(
-            ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "consent_request"));
+            Identifier.fromNamespaceAndPath(Constants.MOD_ID, "consent_request"));
 
     public static final StreamCodec<RegistryFriendlyByteBuf, ConsentRequestPayload> STREAM_CODEC =
             StreamCodec.of(ConsentRequestPayload::write, ConsentRequestPayload::read);

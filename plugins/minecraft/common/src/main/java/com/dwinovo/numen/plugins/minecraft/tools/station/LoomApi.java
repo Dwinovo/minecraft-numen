@@ -20,7 +20,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.inventory.LoomMenu;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.entity.BannerPattern;
@@ -56,7 +56,7 @@ public final class LoomApi {
     public record Weave(@Doc("The loom's cell.") BlockPos loom,
                         @Doc("The banner, minecraft:white_banner: one you carry.") StackRef banner,
                         @Doc("The dye the pattern is woven in, minecraft:red_dye.") StackRef dye,
-                        @Doc("The pattern's id, minecraft:stripe_bottom.") ResourceLocation pattern,
+                        @Doc("The pattern's id, minecraft:stripe_bottom.") Identifier pattern,
                         @Doc("The banner pattern item a pattern is woven from, minecraft:creeper_banner_pattern.")
                         @Omitted("weave a pattern that needs no such item") Optional<StackRef> item) {}
 
@@ -69,8 +69,8 @@ public final class LoomApi {
     @Note("Returns the banner as it is now. When the loom does not offer that pattern it fails listing the "
             + "patterns it offers, and what was put in comes back to you.")
     public static Pending<Stations.Product> weave(ServerCall call, Weave args) {
-        ResourceLocation pattern = args.pattern();
-        if (!call.her().registryAccess().registryOrThrow(Registries.BANNER_PATTERN).containsKey(pattern)) {
+        Identifier pattern = args.pattern();
+        if (!call.her().registryAccess().lookupOrThrow(Registries.BANNER_PATTERN).containsKey(pattern)) {
             throw new ApiError(ErrorKind.BAD_ARGUMENT, "no banner pattern is called " + pattern, null);
         }
         AtomicReference<Stations.Product> made = new AtomicReference<>();
@@ -95,7 +95,7 @@ public final class LoomApi {
      * @param withItem 她放了图案物品
      * @throws ApiError 旗帜已经满层,或这个图案此刻不在能织的里面:说能织哪些
      */
-    private static ItemStack weave(LoomMenu menu, NumenPlayer her, ResourceLocation pattern, boolean withItem) {
+    private static ItemStack weave(LoomMenu menu, NumenPlayer her, Identifier pattern, boolean withItem) {
         int layers = menu.getSlot(BANNER[0]).getItem()
                 .getOrDefault(DataComponents.BANNER_PATTERNS, BannerPatternLayers.EMPTY).layers().size();
         if (layers >= MAX_LAYERS) {
@@ -106,7 +106,7 @@ public final class LoomApi {
         List<String> names = new ArrayList<>();
         int n = -1;
         for (int i = 0; i < offered.size(); i++) {
-            ResourceLocation id = offered.get(i).unwrapKey().map(key -> key.location()).orElse(null);
+            Identifier id = offered.get(i).unwrapKey().map(key -> key.identifier()).orElse(null);
             if (pattern.equals(id)) {
                 n = i;
             }

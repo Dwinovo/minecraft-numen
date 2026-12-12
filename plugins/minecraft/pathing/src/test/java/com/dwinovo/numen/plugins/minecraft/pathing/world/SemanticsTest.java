@@ -163,15 +163,15 @@ class SemanticsTest {
      */
     @Test
     void anAnswererAddedOrWithdrawnChangesWhatABlockIsEverywhereItIsRemembered() {
-        BlockState wool = Blocks.MAGENTA_WOOL.defaultBlockState();
+        BlockState wool = Blocks.WOOL.magenta().defaultBlockState();
         assertTrue(kinds(wool).isEmpty());
         assertEquals(0, CellFlags.of(wool) & CellFlags.HARMFUL);
         Handle spikes = Questions.BLOCK_TOUCH.register("gt_spiky_wool",
-                state -> state.is(Blocks.MAGENTA_WOOL) ? EnumSet.of(Touch.HURTS) : null);
+                state -> state.is(Blocks.WOOL.magenta()) ? EnumSet.of(Touch.HURTS) : null);
         try {
             assertEquals(Set.of(Kind.HAZARD), kinds(wool));
             assertEquals(CellFlags.HARMFUL, CellFlags.of(wool) & CellFlags.HARMFUL);
-            assertTrue(kinds(Blocks.WHITE_WOOL.defaultBlockState()).isEmpty(), "只说了那一种");
+            assertTrue(kinds(Blocks.WOOL.white().defaultBlockState()).isEmpty(), "只说了那一种");
         } finally {
             spikes.close();
         }

@@ -13,7 +13,7 @@ import com.dwinovo.numen.plugins.minecraft.task.base.AbstractCompanionTask;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.TagKey;
@@ -153,8 +153,8 @@ public final class LocateStructureCompanionTask extends AbstractCompanionTask<Lo
             if (job.placement instanceof RandomSpreadStructurePlacement spread) {
                 job.spread = spread;
                 job.seed = state.getLevelSeed();
-                job.centerRegX = Math.floorDiv(here.x, spread.spacing());
-                job.centerRegZ = Math.floorDiv(here.z, spread.spacing());
+                job.centerRegX = Math.floorDiv(here.x(), spread.spacing());
+                job.centerRegZ = Math.floorDiv(here.z(), spread.spacing());
                 job.maxRing = SEARCH_RADIUS_RINGS;
                 jobs.add(job);
             } else if (job.placement instanceof ConcentricRingsStructurePlacement rings) {
@@ -178,7 +178,7 @@ public final class LocateStructureCompanionTask extends AbstractCompanionTask<Lo
         var registry = sl.registryAccess().lookupOrThrow(Registries.STRUCTURE);
         List<Holder<Structure>> out = new ArrayList<>();
         if (arg.startsWith("#")) {
-            ResourceLocation tagId = ResourceLocation.tryParse(arg.substring(1));
+            Identifier tagId = Identifier.tryParse(arg.substring(1));
             if (tagId == null) {
                 failReason = "invalid structure tag: " + arg;
                 return null;
@@ -195,7 +195,7 @@ public final class LocateStructureCompanionTask extends AbstractCompanionTask<Lo
             set.get().forEach(out::add);
             return out;
         }
-        ResourceLocation id = ResourceLocation.tryParse(arg);
+        Identifier id = Identifier.tryParse(arg);
         Optional<? extends Holder<Structure>> holder = id == null ? Optional.empty()
                 : registry.get(ResourceKey.create(Registries.STRUCTURE, id));
         if (holder.isEmpty()) {
@@ -205,7 +205,7 @@ public final class LocateStructureCompanionTask extends AbstractCompanionTask<Lo
                 return null;
             }
             String suggestion = IdSuggest.closest(
-                    registry.listElements().map(ref -> ref.key().location()), arg);
+                    registry.listElements().map(ref -> ref.key().identifier()), arg);
             failReason = "unknown structure: " + arg
                     + (suggestion != null
                             ? " — did you mean " + suggestion + "?"
@@ -218,12 +218,12 @@ public final class LocateStructureCompanionTask extends AbstractCompanionTask<Lo
         return out;
     }
 
-    private static boolean isBiomeId(ServerLevel sl, ResourceLocation id) {
+    private static boolean isBiomeId(ServerLevel sl, Identifier id) {
         return sl.registryAccess().lookupOrThrow(Registries.BIOME)
                 .get(ResourceKey.create(Registries.BIOME, id)).isPresent();
     }
 
-    private static boolean isBiomeTag(ServerLevel sl, ResourceLocation tagId) {
+    private static boolean isBiomeTag(ServerLevel sl, Identifier tagId) {
         return sl.registryAccess().lookupOrThrow(Registries.BIOME)
                 .get(TagKey.create(Registries.BIOME, tagId)).isPresent();
     }
@@ -288,7 +288,7 @@ public final class LocateStructureCompanionTask extends AbstractCompanionTask<Lo
             if (res == StructureCheckResult.START_PRESENT) return true;
             // CHUNK_LOAD_NEEDED:生成判据已经点头了,只差排除区这一项。
             if (job.placement.isStructureChunk(
-                    sl.getChunkSource().getGeneratorState(), candidate.x, candidate.z)) {
+                    sl.getChunkSource().getGeneratorState(), candidate.x(), candidate.z())) {
                 return true;
             }
         }
@@ -309,7 +309,7 @@ public final class LocateStructureCompanionTask extends AbstractCompanionTask<Lo
 
     @Override
     protected Located value() {
-        String dim = player.level().dimension().location().toString();
+        String dim = player.level().dimension().identifier().toString();
         return best != null ? Located.at(best, player.blockPosition(), dim) : Located.none(searchedRadiusBlocks(), dim);
     }
 
@@ -327,7 +327,7 @@ public final class LocateStructureCompanionTask extends AbstractCompanionTask<Lo
                     best.getZ())) + " goes there (it finds the "
                     + "height on its own), then `minecraft.scan.blocks` finds its actual blocks.";
         }
-        String dim = player.level().dimension().location().getPath();
+        String dim = player.level().dimension().identifier().getPath();
         int searched = searchedRadiusBlocks();
         return searched == 0
                 ? r.structure + " does not generate IN THIS DIMENSION ("

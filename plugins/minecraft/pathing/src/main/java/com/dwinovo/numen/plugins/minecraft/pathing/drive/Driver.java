@@ -666,7 +666,7 @@ public final class Driver implements Segment {
 
         @Override
         public WorldSnapshot snapshot(BlockPos from) {
-            return WorldSnapshot.around(rig.entity.serverLevel(), from, WorldSnapshot.SEARCH_RADIUS);
+            return WorldSnapshot.around(rig.entity.level(), from, WorldSnapshot.SEARCH_RADIUS);
         }
 
         @Override

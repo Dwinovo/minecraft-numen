@@ -5,7 +5,7 @@ import com.dwinovo.numen.api.network.ClientPayloadSink;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 
 /**
  * Server → Client: 收下了 {@link HelloPayload}(协议对得上),这位玩家报到齐了;随后到的是名册与会话。只发给协议对得上的客户端。
@@ -13,7 +13,7 @@ import net.minecraft.resources.ResourceLocation;
 public record HelloAckPayload() implements CustomPacketPayload {
 
     public static final Type<HelloAckPayload> TYPE = new Type<>(
-            ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "hello_ack"));
+            Identifier.fromNamespaceAndPath(Constants.MOD_ID, "hello_ack"));
 
     public static final StreamCodec<ByteBuf, HelloAckPayload> STREAM_CODEC =
             StreamCodec.unit(new HelloAckPayload());

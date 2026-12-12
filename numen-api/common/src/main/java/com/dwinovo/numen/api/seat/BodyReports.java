@@ -59,7 +59,7 @@ final class BodyReports {
         BodyTask doing = task.isIdle() ? null : new BodyTask(task.taskId(), task.tool(), task.standing(),
                 task.activity().key(), task.activity().args());
         return new SeatState(mine.runtime.xml(), doing, server.overworld().getGameTime(),
-                server.overworld().getDayTime());
+                server.overworld().getOverworldClockTime());
     }
 
     private Report of(UUID companion) {
@@ -76,6 +76,6 @@ final class BodyReports {
                     ServerPlayer owner = body == null ? null : body.resolveOwnerPlayer();
                     return owner == null ? null : ServerLang.languageName(ServerLang.localeOf(owner));
                 },
-                () -> server.overworld().getDayTime())));
+                () -> server.overworld().getOverworldClockTime())));
     }
 }

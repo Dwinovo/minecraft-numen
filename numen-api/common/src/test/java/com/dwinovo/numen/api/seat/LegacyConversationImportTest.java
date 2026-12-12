@@ -56,8 +56,9 @@ class LegacyConversationImportTest {
         data.put("companions", companions);
         CompoundTag root = new CompoundTag();
         root.put("data", data);
-        Files.createDirectories(dataFolder);
-        NbtIo.writeCompressed(root, dataFolder.resolve("numen_companions.dat"));
+        Path file = new LegacySavedData(dataFolder).file("numen_companions");
+        Files.createDirectories(file.getParent());
+        NbtIo.writeCompressed(root, file);
     }
 
     private static List<JsonObject> rowsOf(ConvoState.Msg... messages) {

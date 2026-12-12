@@ -92,7 +92,7 @@ final class ServerSeatWorld implements SeatWorld {
 
     @Override
     public long dayTime() {
-        return running().overworld().getDayTime();
+        return running().overworld().getOverworldClockTime();
     }
 
     @Override

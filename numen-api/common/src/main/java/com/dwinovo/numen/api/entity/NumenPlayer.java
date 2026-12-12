@@ -7,7 +7,8 @@ import com.dwinovo.numen.api.sdk.EntityLabel;
 import com.mojang.authlib.GameProfile;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.UUIDUtil;
-import net.minecraft.nbt.CompoundTag;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ClientInformation;
 import net.minecraft.server.level.ServerLevel;
@@ -393,7 +394,7 @@ public final class NumenPlayer extends ServerPlayer {
      * The owner's name for people to read ({@link #playerName}); empty when there is no owner or the name is unknown.
      */
     public String ownerName() {
-        return ownerUuid == null ? "" : playerName(getServer(), ownerUuid);
+        return ownerUuid == null ? "" : playerName(level().getServer(), ownerUuid);
     }
 
     /**
@@ -401,20 +402,20 @@ public final class NumenPlayer extends ServerPlayer {
      * cache; empty when the name is unknown.
      */
     public static String playerName(net.minecraft.server.MinecraftServer server, UUID player) {
-        return profileOf(server, player).getName();
+        return profileOf(server, player).name();
     }
 
     /**
-     * A player's profile: the online player's (a companion is one too), else the server's profile cache, else what is
+     * A player's id and name: the online player's (a companion is one too), else the server's name cache, else what is
      * known of him without it — his id and no name (op lists are keyed by id).
      */
-    public static com.mojang.authlib.GameProfile profileOf(net.minecraft.server.MinecraftServer server, UUID player) {
+    public static net.minecraft.server.players.NameAndId profileOf(net.minecraft.server.MinecraftServer server, UUID player) {
         ServerPlayer online = server.getPlayerList().getPlayer(player);
         if (online != null) {
-            return online.getGameProfile();
+            return new net.minecraft.server.players.NameAndId(online.getGameProfile());
         }
-        return java.util.Optional.ofNullable(server.getProfileCache()).flatMap(cache -> cache.get(player))
-                .orElseGet(() -> new com.mojang.authlib.GameProfile(player, ""));
+        return server.services().nameToIdCache().get(player)
+                .orElseGet(() -> new net.minecraft.server.players.NameAndId(player, ""));
     }
 
     /** True if {@code item} sits anywhere in the inventory (hotbar/main/offhand all count). */
@@ -432,11 +433,11 @@ public final class NumenPlayer extends ServerPlayer {
      * 她"现在朝哪"没有任何约束,画面立刻穿帮。
      */
     @Override
-    public boolean startRiding(net.minecraft.world.entity.Entity vehicle, boolean force) {
-        if (!super.startRiding(vehicle, force)) {
+    public boolean startRiding(net.minecraft.world.entity.Entity vehicle, boolean force, boolean emitEvents) {
+        if (!super.startRiding(vehicle, force, emitEvents)) {
             return false;
         }
-        if (vehicle instanceof net.minecraft.world.entity.vehicle.Boat) {
+        if (vehicle instanceof net.minecraft.world.entity.vehicle.boat.AbstractBoat) {
             yRotO = vehicle.getYRot();
             setYRot(vehicle.getYRot());
             setYHeadRot(vehicle.getYRot());
@@ -445,36 +446,43 @@ public final class NumenPlayer extends ServerPlayer {
     }
 
     /**
-     * 载具的服务端权威开关。原版把"谁驱动这个载具"交给控制乘客的客户端:{@code Entity.isControlledByLocalInstance}
-     * 对玩家骑手看的就是 {@code isLocalPlayer()},不是本机驱动时,船的 {@code tick} 每刻把速度清零、等一个客户端移动包,
-     * 骑乘生物(马)的 {@code travelRidden} 同理——而她没有客户端,那个包永远不来,载具就冻死在原地。
-     * 她的身体就在服务端、由服务端驱动,所以对原版声明自己是本机玩家,载具的浮力、摩擦、移动整条物理链在服务端照常跑
-     * (原版 GameTest 的模拟玩家同此做法)。服务端只有这一处读它,各平台一致,不需要任何注入。
+     * 载具的服务端权威开关。原版把"谁驱动这个载具"交给控制乘客的客户端:服务端问 {@code Entity.isLocalInstanceAuthoritative},
+     * 在服务端就是这一问取反,玩家一律答"客户端说了算"。不是本机驱动时,船的 {@code tick} 每刻把速度清零、等一个客户端移动包,
+     * 骑乘生物(马)的 {@code travelRidden} 同理,她自己的移动结算(落地、摔伤)也一样——而她没有客户端,那个包永远不来,
+     * 载具就冻死在原地。她的身体就在服务端、由服务端驱动,所以答否,载具的浮力、摩擦、移动整条物理链在服务端照常跑
+     * (原版 GameTest 的模拟玩家同此做法)。各平台一致,不需要任何注入。
      */
     @Override
-    public boolean isLocalPlayer() {
-        return true;
+    public boolean isClientAuthoritative() {
+        return false;
     }
 
     /**
-     * 她跑命令的权限等级(指令源、指令解析与补全都取它):只取主人的,她自己在不在 op 名单里不起作用,
-     * 判据见 {@link com.dwinovo.numen.api.config.Authority#commandLevel}。
+     * 她跑命令的权限(指令源、指令解析与补全都取它):只取主人的,她自己在不在 op 名单里不起作用,
+     * 判据见 {@link com.dwinovo.numen.api.config.Authority#commandPermissions}。
      */
     @Override
-    protected int getPermissionLevel() {
-        return com.dwinovo.numen.api.config.Authority.commandLevel(this);
+    public net.minecraft.server.permissions.PermissionSet permissions() {
+        return com.dwinovo.numen.api.config.Authority.commandPermissions(this);
     }
 
     /**
      * 挨打。交给父类结算,清掉结算立起的 {@code hurtMarked}(见方法体),只在真的掉了血之后广播一条 {@code HURT}。
      *
+     * <p>1.21.2 起原版把带返回值的那个口挪到了 {@code hurtServer}——{@code hurt} 变成
+     * 返回 void,判断不了这一下有没有真的落上。挂在这里反而更贴切:同伴的身体本来
+     * 就活在服务端。
+     *
      * <p>发在这里而不是 tick 里扫 {@code hurtTime}:扫的话拿不到来源和伤害量
      * (下一次伤害会盖掉 {@code getLastDamageSource}),而监听者要靠这两样分情况。
      * 返回 false 表示这次伤害被挡下/免疫了,那不是"受伤",不发。
+     *
+     * <p>1.21.2 起带结算结果的是服务端那一半 {@code hurtServer}({@code hurt} 成了不可覆写的分派入口)。
      */
     @Override
-    public boolean hurt(net.minecraft.world.damagesource.DamageSource source, float amount) {
-        boolean took = super.hurt(source, amount);
+    public boolean hurtServer(net.minecraft.server.level.ServerLevel level,
+                              net.minecraft.world.damagesource.DamageSource source, float amount) {
+        boolean took = super.hurtServer(level, source, amount);
         // 原版 Player.attack 在 hurt 返回之后,看到目标是玩家且 hurtMarked 立着,就发一个速度包、把服务端速度放回挨打前,
         // 等目标的客户端自己动。她没有客户端,清掉标记原版就不走那一支,击退留在她身上,和怪物挨打一样;见 ADR body 0013。
         if (hurtMarked) {
@@ -577,6 +585,13 @@ public final class NumenPlayer extends ServerPlayer {
 
     @Override
     public void tick() {
+        // 脚下的区块还没加载好就整刻不动,等玩家票据把它载进来(她进世界、跨区块时票据已经跟着她挪了,见 Physics)。
+        // 26.x 原版 tick 里读方块(isInWall 等)碰到未加载的区块会同步加载,那张票不等区块载完就过期:站在未加载区块里每刻
+        // tick 的身体会"同步加载、票过期、卸载、再加载"地每刻抽一轮,任务队列只涨不落,直到内存耗尽。
+        if (level() instanceof ServerLevel serverLevel
+                && serverLevel.getChunkSource().getChunkNow(chunkPosition().x(), chunkPosition().z()) == null) {
+            return;
+        }
         // 死了的身体不再走物理、不再收拾背包:它在等 Companions.respawnDead 代她点"重生",重生以后是原版换上来的新身体
         if (isDeadOrDying()) {
             return;
@@ -629,16 +644,16 @@ public final class NumenPlayer extends ServerPlayer {
     }
 
     @Override
-    public void addAdditionalSaveData(CompoundTag output) {
+    protected void addAdditionalSaveData(ValueOutput output) {
         super.addAdditionalSaveData(output);
         if (ownerUuid != null) {
-            output.putUUID(NBT_KEY_OWNER, ownerUuid);   // 1.21.4: no CompoundTag.store(Codec)
+            output.store(NBT_KEY_OWNER, UUIDUtil.CODEC, ownerUuid);   // codec 化的 NBT 读写(1.21.6+ 走 ValueOutput)
         }
     }
 
     @Override
-    public void readAdditionalSaveData(CompoundTag input) {
+    protected void readAdditionalSaveData(ValueInput input) {
         super.readAdditionalSaveData(input);
-        if (input.hasUUID(NBT_KEY_OWNER)) this.ownerUuid = input.getUUID(NBT_KEY_OWNER);
+        input.read(NBT_KEY_OWNER, UUIDUtil.CODEC).ifPresent(uuid -> this.ownerUuid = uuid);
     }
 }

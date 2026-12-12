@@ -9,7 +9,7 @@ import com.dwinovo.numen.api.records.RosterBook;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.level.Level;
 
@@ -237,7 +237,7 @@ public final class CompanionRegistry {
 
     /** 名册条目在账里的那一行;旧名册的导入({@link RosterLegacy})也用它。 */
     static RosterBook.Row row(UUID companion, Entry e) {
-        return new RosterBook.Row(companion.toString(), e.owner().toString(), e.name(), e.dimension().location().toString(),
+        return new RosterBook.Row(companion.toString(), e.owner().toString(), e.name(), e.dimension().identifier().toString(),
                 e.pos().getX(), e.pos().getY(), e.pos().getZ(), e.skinValue(), e.skinSig(), e.skinRef(),
                 e.outside().isOutside() ? Optional.of(e.outside().why().name().toLowerCase(Locale.ROOT)) : Optional.empty(),
                 e.outside().reason(), e.leftAt() < 0 ? OptionalLong.empty() : OptionalLong.of(e.leftAt()));
@@ -246,7 +246,7 @@ public final class CompanionRegistry {
     private static Entry entry(RosterBook.Row row) {
         Outside outside = row.outsideWhy().map(why -> new Outside(whyOf(why), row.outsideReason())).orElse(Outside.NONE);
         return new Entry(row.name(), UUID.fromString(row.owner()),
-                ResourceKey.create(Registries.DIMENSION, ResourceLocation.parse(row.dimension())),
+                ResourceKey.create(Registries.DIMENSION, Identifier.parse(row.dimension())),
                 new BlockPos(row.x(), row.y(), row.z()), row.skinValue(), row.skinSig(), row.skinRef(),
                 outside, row.leftAt().orElse(-1L));
     }

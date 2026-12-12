@@ -4,7 +4,7 @@ import com.dwinovo.numen.plugins.minecraft.ApiLintReport;
 import com.dwinovo.numen.plugins.minecraft.NumenApiFixture;
 import com.dwinovo.numen.api.sdk.ApiTester;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
@@ -88,7 +88,7 @@ class SkillDocsTest {
                     continue;
                 }
                 checked++;
-                var id = ResourceLocation.tryParse("minecraft:" + word);
+                var id = Identifier.tryParse("minecraft:" + word);
                 boolean known = id != null
                         && (BuiltInRegistries.BLOCK.containsKey(id) || BuiltInRegistries.ITEM.containsKey(id));
                 if (!known) {

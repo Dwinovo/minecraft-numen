@@ -2,9 +2,10 @@ package com.dwinovo.numen.api.mixin.inject;
 
 import com.dwinovo.numen.api.client.chat.CompanionWheelScreen;
 
+import com.dwinovo.numen.api.client.ui.mc.GuiAlpha;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.gui.Gui;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
@@ -26,22 +27,22 @@ public abstract class MixinGuiCrosshair {
     @Unique
     private boolean numen$dimmed;
 
-    @Inject(method = "renderCrosshair", at = @At("HEAD"), cancellable = true)
-    private void numen$yieldToWheel(GuiGraphics g, DeltaTracker delta, CallbackInfo ci) {
+    @Inject(method = "extractCrosshair", at = @At("HEAD"), cancellable = true)
+    private void numen$yieldToWheel(GuiGraphicsExtractor g, DeltaTracker delta, CallbackInfo ci) {
         float a = CompanionWheelScreen.crosshairAlpha();
         if (a <= 0.01f) {
             ci.cancel();
         } else if (a < 1f) {
-            g.setColor(a, a, a, 1f);
+            GuiAlpha.setDim(a);
             numen$dimmed = true;
         }
     }
 
-    @Inject(method = "renderCrosshair", at = @At("RETURN"))
-    private void numen$restoreColor(GuiGraphics g, DeltaTracker delta, CallbackInfo ci) {
+    @Inject(method = "extractCrosshair", at = @At("RETURN"))
+    private void numen$restoreColor(GuiGraphicsExtractor g, DeltaTracker delta, CallbackInfo ci) {
         if (numen$dimmed) {
             numen$dimmed = false;
-            g.setColor(1f, 1f, 1f, 1f);
+            GuiAlpha.setDim(1f);
         }
     }
 }

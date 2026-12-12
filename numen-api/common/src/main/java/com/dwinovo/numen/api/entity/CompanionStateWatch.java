@@ -150,8 +150,8 @@ public final class CompanionStateWatch {
             }
         }
         // 换手不动任何格子的内容,但块里的 holding 会变——所以选中槽自成一处状态。
-        if (inv.selected != lastSelected) {
-            lastSelected = inv.selected;
+        if (inv.getSelectedSlot() != lastSelected) {
+            lastSelected = inv.getSelectedSlot();
             changed = true;
         }
         return changed;
@@ -163,7 +163,7 @@ public final class CompanionStateWatch {
         java.util.Set<String> now = new java.util.HashSet<>();
         for (var effect : companion.getActiveEffects()) {
             now.add(effect.getEffect().unwrapKey()
-                    .map(key -> key.location().toString()).orElse("unknown")
+                    .map(key -> key.identifier().toString()).orElse("unknown")
                     + '@' + effect.getAmplifier());
         }
         if (now.equals(lastEffects)) {

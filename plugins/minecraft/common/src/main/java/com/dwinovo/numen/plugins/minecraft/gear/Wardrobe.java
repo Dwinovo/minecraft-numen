@@ -287,14 +287,14 @@ public final class Wardrobe {
     private static Outcome freeMainHand(NumenPlayer body) {
         Inventory inv = body.getInventory();
         Sheet data = new Sheet();
-        ItemStack held = inv.getItem(inv.selected);
+        ItemStack held = inv.getItem(inv.getSelectedSlot());
         if (held.isEmpty()) {
             return Outcome.done("nothing to take off — " + MAINHAND + " already empty", data);
         }
         String name = label(held.getItem());
         for (int i = 0; i < Inventory.getSelectionSize(); i++) {
             if (inv.getItem(i).isEmpty()) {
-                inv.selected = i;
+                inv.setSelectedSlot(i);
                 String freed = "main hand freed (switched to an empty hotbar slot, still carrying " + name + ")";
                 data.removed = List.of(freed);
                 return Outcome.done("took off " + freed, data);
@@ -306,7 +306,7 @@ public final class Wardrobe {
             return Outcome.failed("inventory is full — no room to stow " + MAINHAND, FailureType.NO_SPACE, data);
         }
         inv.setItem(free, held.copy());
-        inv.setItem(inv.selected, ItemStack.EMPTY);
+        inv.setItem(inv.getSelectedSlot(), ItemStack.EMPTY);
         inv.setChanged();
         String freed = "main hand freed (stowed " + name + ")";
         data.removed = List.of(freed);

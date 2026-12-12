@@ -23,7 +23,7 @@ import com.dwinovo.numen.plugins.minecraft.task.base.Precondition;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.vehicle.Boat;
+import net.minecraft.world.entity.vehicle.boat.AbstractBoat;
 import net.minecraft.world.phys.Vec3;
 
 /**
@@ -88,13 +88,13 @@ public final class MoveToCompanionTask extends AbstractCompanionTask<MoveToTaskR
     protected List<Precondition> preconditions() {
         return List.of(() -> {
             Entity vehicle = player.getVehicle();
-            if (vehicle == null || vehicle instanceof Boat && r.sailing && r.travel == Travel.WALK && sails()) {
+            if (vehicle == null || vehicle instanceof AbstractBoat && r.sailing && r.travel == Travel.WALK && sails()) {
                 return null;
             }
             if (r.travel != Travel.WALK) {
                 return Precondition.sitting(player, "and a flight starts from the ground");
             }
-            return Precondition.sitting(player, vehicle instanceof Boat && r.sailing
+            return Precondition.sitting(player, vehicle instanceof AbstractBoat && r.sailing
                     ? "which can only be sailed to a place (a Pos or a column {x = …, z = …}), not " + r.arrival.words()
                     : null);
         });
@@ -141,7 +141,7 @@ public final class MoveToCompanionTask extends AbstractCompanionTask<MoveToTaskR
             }
         }
         extendDeadline();
-        if (player.getVehicle() instanceof Boat) {
+        if (player.getVehicle() instanceof AbstractBoat) {
             sail();
             return;
         }
@@ -321,7 +321,7 @@ public final class MoveToCompanionTask extends AbstractCompanionTask<MoveToTaskR
             case AWAY -> "got at least " + a.range() + " blocks away from " + where + ", standing at " + here(gy);
             case USE, DIG -> "standing at " + here(gy) + ", within reach of " + where;
         };
-        return reached + (player.getVehicle() instanceof Boat ? " in the boat" : "") + ".";
+        return reached + (player.getVehicle() instanceof AbstractBoat ? " in the boat" : "") + ".";
     }
 
     @Override

@@ -308,7 +308,7 @@ class BuildTaskRecordTest {
         assertEquals(null, com.dwinovo.numen.plugins.minecraft.build.BuildStates.otherHalfOf(a, door.setValue(
                 BlockStateProperties.DOUBLE_BLOCK_HALF,
                 net.minecraft.world.level.block.state.properties.DoubleBlockHalf.UPPER)));
-        BlockState bed = Blocks.RED_BED.defaultBlockState().setValue(BlockStateProperties.HORIZONTAL_FACING, Direction.EAST);
+        BlockState bed = Blocks.BED.red().defaultBlockState().setValue(BlockStateProperties.HORIZONTAL_FACING, Direction.EAST);
         assertEquals(a.east(), com.dwinovo.numen.plugins.minecraft.build.BuildStates.otherHalfOf(a, bed));
         assertEquals(null, com.dwinovo.numen.plugins.minecraft.build.BuildStates.otherHalfOf(a, Blocks.STONE.defaultBlockState()));
     }

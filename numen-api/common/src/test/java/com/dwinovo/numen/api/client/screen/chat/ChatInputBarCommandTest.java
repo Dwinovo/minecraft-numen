@@ -3,7 +3,7 @@ package com.dwinovo.numen.api.client.screen.chat;
 import com.dwinovo.numen.api.client.agent.CompanionView;
 import com.dwinovo.numen.api.client.ui.KeyCodes;
 import com.dwinovo.numen.api.client.ui.part.Composer;
-import net.minecraft.client.resources.language.NumenTestLanguage;
+import com.dwinovo.numen.api.testutil.NumenTestLanguage;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 

@@ -1,5 +1,6 @@
 package com.dwinovo.numen.plugins.minecraft.pathing.gametest;
 
+import com.dwinovo.numen.api.gametest.Checks;
 import static com.dwinovo.numen.plugins.minecraft.pathing.gametest.Scenes.slab;
 import static com.dwinovo.numen.plugins.minecraft.pathing.gametest.Scenes.stair;
 import static com.dwinovo.numen.plugins.minecraft.pathing.gametest.Trial.ARENA;
@@ -8,13 +9,13 @@ import com.dwinovo.numen.plugins.minecraft.pathing.search.Goals;
 import com.dwinovo.numen.plugins.minecraft.pathing.spec.RouteSpec;
 
 import net.minecraft.core.Direction;
-import net.minecraft.gametest.framework.BeforeBatch;
-import net.minecraft.gametest.framework.GameTest;
+import com.dwinovo.numen.api.gametest.BeforeBatch;
+import com.dwinovo.numen.api.gametest.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.BedBlock;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.FarmBlock;
+import net.minecraft.world.level.block.FarmlandBlock;
 import net.minecraft.world.level.block.SnowLayerBlock;
 import net.minecraft.world.level.block.state.properties.BedPart;
 import net.minecraft.world.level.block.state.properties.SlabType;
@@ -98,7 +99,7 @@ public class StairGameTests {
             // 每一级朝着走进它的方向,拐角那一级也从正面踏上去
             int[] here = ring[i % ring.length];
             int[] prev = ring[(i + ring.length - 1) % ring.length];
-            Direction facing = Direction.getNearest(here[0] - prev[0], 0, here[1] - prev[1]);
+            Direction facing = Direction.getNearest(here[0] - prev[0], 0, here[1] - prev[1], Direction.NORTH);
             t.set(cx + here[0], 1 + i, cz + here[1], stair(facing));
         }
         int[] last = ring[steps % ring.length];
@@ -115,7 +116,7 @@ public class StairGameTests {
     public static void walks_and_jumps_on_soul_sand_farmland_and_paths(GameTestHelper helper) {
         Trial t = new Trial(helper).floor();
         t.fill(5, 0, 4, 7, 0, 6, Blocks.SOUL_SAND);
-        t.fill(8, 0, 4, 10, 0, 6, Blocks.FARMLAND.defaultBlockState().setValue(FarmBlock.MOISTURE, FarmBlock.MAX_MOISTURE));
+        t.fill(8, 0, 4, 10, 0, 6, Blocks.FARMLAND.defaultBlockState().setValue(FarmlandBlock.MOISTURE, FarmlandBlock.MAX_MOISTURE));
         t.fill(11, 0, 4, 13, 0, 6, Blocks.DIRT_PATH);
         t.fill(14, 1, 4, 16, 1, 6, Blocks.STONE);
         TestBody body = t.body(2, 1, 5);
@@ -123,7 +124,7 @@ public class StairGameTests {
             for (int x = 8; x <= 10; x++) {
                 for (int z = 4; z <= 6; z++) {
                     if (!t.state(x, 0, z).is(Blocks.FARMLAND)) {
-                        throw new net.minecraft.gametest.framework.GameTestAssertException("耕地被踩坏了:" + x + "," + z + " 是 " + t.state(x, 0, z));
+                        throw Checks.failure("耕地被踩坏了:" + x + "," + z + " 是 " + t.state(x, 0, z));
                     }
                 }
             }
@@ -146,7 +147,7 @@ public class StairGameTests {
     @GameTest(template = ARENA, batch = BATCH, timeoutTicks = 276)
     public static void walks_over_carpets(GameTestHelper helper) {
         Trial t = new Trial(helper).floor();
-        t.fill(5, 1, 4, 12, 1, 6, Blocks.WHITE_CARPET);
+        t.fill(5, 1, 4, 12, 1, 6, Blocks.CARPET.white());
         TestBody body = t.body(2, 1, 5);
         t.go(body, Goals.at(t.at(10, 1, 5)), RouteSpec.defaults()).arrives().then(Scenes::noJump);
     }
@@ -165,9 +166,9 @@ public class StairGameTests {
     @GameTest(template = ARENA, batch = BATCH, timeoutTicks = 282)
     public static void stands_on_beds_tables_cauldrons_lanterns_fences_and_snow(GameTestHelper helper) {
         Trial t = new Trial(helper).floor();
-        t.set(4, 1, 4, Blocks.RED_BED.defaultBlockState().setValue(BedBlock.PART, BedPart.FOOT)
+        t.set(4, 1, 4, Blocks.BED.red().defaultBlockState().setValue(BedBlock.PART, BedPart.FOOT)
                 .setValue(BedBlock.FACING, Direction.NORTH));
-        t.set(4, 1, 3, Blocks.RED_BED.defaultBlockState().setValue(BedBlock.PART, BedPart.HEAD)
+        t.set(4, 1, 3, Blocks.BED.red().defaultBlockState().setValue(BedBlock.PART, BedPart.HEAD)
                 .setValue(BedBlock.FACING, Direction.NORTH));
         t.set(10, 1, 4, Blocks.ENCHANTING_TABLE);
         t.set(16, 1, 4, Blocks.CAULDRON);

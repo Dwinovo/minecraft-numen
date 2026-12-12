@@ -1,5 +1,7 @@
 package com.dwinovo.numen.plugins.minecraft.gametest;
 
+import com.dwinovo.numen.api.gametest.Checks;
+import net.minecraft.world.entity.EntitySpawnReason;
 import com.dwinovo.numen.api.entity.CompanionFactory;
 import com.dwinovo.numen.api.gametest.Bodies;
 import com.dwinovo.numen.api.entity.Look;
@@ -11,8 +13,8 @@ import com.dwinovo.numen.api.scene.SceneService;
 import com.dwinovo.numen.api.sdk.EntityLabel;
 import com.dwinovo.numen.plugins.minecraft.Constants;
 import net.minecraft.core.BlockPos;
-import net.minecraft.gametest.framework.BeforeBatch;
-import net.minecraft.gametest.framework.GameTest;
+import com.dwinovo.numen.api.gametest.BeforeBatch;
+import com.dwinovo.numen.api.gametest.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.game.ClientboundAddEntityPacket;
@@ -20,8 +22,8 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Mth;
 import net.minecraft.world.Difficulty;
-import net.minecraft.world.entity.EntityType;
-import net.minecraft.world.entity.animal.Cow;
+import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.animal.cow.Cow;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.SignBlockEntity;
@@ -56,7 +58,7 @@ public class SceneGameTests {
         /** 座位上有人了才算数:每刻把服务端发来的消息交给客户端,等座位坐上。 */
         void awaitSeat(GameTestHelper helper) {
             seat.pump();
-            helper.assertTrue(seat.seated(), "her seat is not open");
+            Checks.assertTrue(helper, seat.seated(), "her seat is not open");
         }
 
         /** 向她的座位要一份场景;答复到了就写进 {@code into}。 */
@@ -85,19 +87,19 @@ public class SceneGameTests {
 
     /** 答复到了的场景,解码回来;拒绝是失败,带着原因。 */
     private static Scene decoded(GameTestHelper helper, AtomicReference<SceneReply> reply) {
-        helper.assertTrue(reply.get() instanceof SceneReply.Delivered, "no scene came back: " + reply.get());
+        Checks.assertTrue(helper, reply.get() instanceof SceneReply.Delivered, "no scene came back: " + reply.get());
         return Scene.decode(((SceneReply.Delivered) reply.get()).scene(), helper.getLevel().registryAccess());
     }
 
     private static String refusedWith(GameTestHelper helper, AtomicReference<SceneReply> reply) {
-        helper.assertTrue(reply.get() instanceof SceneReply.Refused, "the request was not refused: " + reply.get());
+        Checks.assertTrue(helper, reply.get() instanceof SceneReply.Refused, "the request was not refused: " + reply.get());
         return ((SceneReply.Refused) reply.get()).why();
     }
 
     private static Cow cow(GameTestHelper helper, BlockPos rel) {
-        Cow cow = EntityType.COW.create(helper.getLevel());
+        Cow cow = EntityTypes.COW.create(helper.getLevel(), EntitySpawnReason.STRUCTURE);
         BlockPos at = helper.absolutePos(rel);
-        cow.moveTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0.0F, 0.0F);
+        cow.snapTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0.0F, 0.0F);
         cow.setNoAi(true);
         helper.getLevel().addFreshEntity(cow);
         return cow;
@@ -105,7 +107,7 @@ public class SceneGameTests {
 
     /** 盒子在世界高度里夹过之后的竖直边长。 */
     private static int heightOf(ServerLevel level, int centerY, int range) {
-        return Math.min(level.getMaxBuildHeight() - 1, centerY + range) - Math.max(level.getMinBuildHeight(), centerY - range) + 1;
+        return Math.min(level.getMaxY(), centerY + range) - Math.max(level.getMinY(), centerY - range) + 1;
     }
 
     // ---- 场景的内容 ----
@@ -141,46 +143,46 @@ public class SceneGameTests {
                 })
                 .thenWaitUntil(() -> {
                     owner.seat().pump();
-                    helper.assertTrue(reply.get() != null, "the scene has not come back");
+                    Checks.assertTrue(helper, reply.get() != null, "the scene has not come back");
                 })
                 .thenExecute(() -> {
                     Scene scene = decoded(helper, reply);
                     BlockPos at = owner.her().blockPosition();
                     int height = heightOf(level, at.getY(), 6);
-                    helper.assertTrue(scene.dimension().equals(level.dimension()), "wrong dimension " + scene.dimension());
-                    helper.assertTrue(scene.dimensionType().equals(level.dimensionTypeRegistration()),
+                    Checks.assertTrue(helper, scene.dimension().equals(level.dimension()), "wrong dimension " + scene.dimension());
+                    Checks.assertTrue(helper, scene.dimensionType().equals(level.dimensionTypeRegistration()),
                             "wrong dimension type " + scene.dimensionType());
-                    helper.assertTrue(scene.sizeX() == 13 && scene.sizeZ() == 13 && scene.sizeY() == height,
+                    Checks.assertTrue(helper, scene.sizeX() == 13 && scene.sizeZ() == 13 && scene.sizeY() == height,
                             "wrong box size " + scene.sizeX() + "x" + scene.sizeY() + "x" + scene.sizeZ() + ", wanted 13x" + height + "x13");
-                    helper.assertTrue(scene.min().getX() == at.getX() - 6 && scene.min().getZ() == at.getZ() - 6
-                                    && scene.min().getY() == Math.max(level.getMinBuildHeight(), at.getY() - 6),
+                    Checks.assertTrue(helper, scene.min().getX() == at.getX() - 6 && scene.min().getZ() == at.getZ() - 6
+                                    && scene.min().getY() == Math.max(level.getMinY(), at.getY() - 6),
                             "wrong box corner " + scene.min() + " around " + at);
-                    helper.assertTrue(scene.blockAt(stone).is(Blocks.STONE), "the stone is " + scene.blockAt(stone));
-                    helper.assertTrue(scene.blockAt(planks).is(Blocks.OAK_PLANKS), "the planks are " + scene.blockAt(planks));
-                    helper.assertTrue(scene.blockAt(sign).is(Blocks.OAK_SIGN), "the sign is " + scene.blockAt(sign));
-                    helper.assertTrue(scene.blockAt(at.above()).isAir(), "the air at her head is " + scene.blockAt(at.above()));
-                    helper.assertTrue(scene.blockAt(at.east(50)).isAir(), "outside the box is not air");
-                    helper.assertTrue(scene.blockEntities().stream().anyMatch(entry -> entry.pos().equals(sign)
+                    Checks.assertTrue(helper, scene.blockAt(stone).is(Blocks.STONE), "the stone is " + scene.blockAt(stone));
+                    Checks.assertTrue(helper, scene.blockAt(planks).is(Blocks.OAK_PLANKS), "the planks are " + scene.blockAt(planks));
+                    Checks.assertTrue(helper, scene.blockAt(sign).is(Blocks.OAK_SIGN), "the sign is " + scene.blockAt(sign));
+                    Checks.assertTrue(helper, scene.blockAt(at.above()).isAir(), "the air at her head is " + scene.blockAt(at.above()));
+                    Checks.assertTrue(helper, scene.blockAt(at.east(50)).isAir(), "outside the box is not air");
+                    Checks.assertTrue(helper, scene.blockEntities().stream().anyMatch(entry -> entry.pos().equals(sign)
                                     && entry.tag().toString().contains("hello numen")),
                             "the sign's label does not carry its words: " + scene.blockEntities());
                     String label = EntityLabel.of(cow);
                     Scene.Entity seen = scene.entities().stream().filter(entity -> entity.id().equals(label)).findFirst().orElse(null);
-                    helper.assertTrue(seen != null, "the cow " + label + " is not among the entities: "
+                    Checks.assertTrue(helper, seen != null, "the cow " + label + " is not among the entities: "
                             + scene.entities().stream().map(Scene.Entity::id).toList());
-                    helper.assertTrue(seen.name().equals(EntityLabel.name(cow)), "the cow is called '" + seen.name()
+                    Checks.assertTrue(helper, seen.name().equals(EntityLabel.name(cow)), "the cow is called '" + seen.name()
                             + "', not '" + EntityLabel.name(cow) + "'");
-                    helper.assertTrue(seen.packets().stream().anyMatch(packet -> packet instanceof ClientboundAddEntityPacket add
+                    Checks.assertTrue(helper, seen.packets().stream().anyMatch(packet -> packet instanceof ClientboundAddEntityPacket add
                             && add.getId() == cow.getId()), "the cow's entry does not carry its appearing packet");
-                    helper.assertTrue(scene.entities().stream().anyMatch(entity -> entity.id().equals(EntityLabel.of(owner.her()))),
+                    Checks.assertTrue(helper, scene.entities().stream().anyMatch(entity -> entity.id().equals(EntityLabel.of(owner.her()))),
                             "she is not among the entities");
-                    helper.assertTrue(scene.omitted() == 0, scene.omitted() + " entities were left out");
+                    Checks.assertTrue(helper, scene.omitted() == 0, scene.omitted() + " entities were left out");
                     Scene.Viewpoint her = scene.her();
-                    helper.assertTrue(her.entityId() == owner.her().getId() && her.x() == eyes[0].x && her.y() == eyes[0].y
+                    Checks.assertTrue(helper, her.entityId() == owner.her().getId() && her.x() == eyes[0].x && her.y() == eyes[0].y
                                     && her.z() == eyes[0].z && her.yaw() == facing[0] && her.pitch() == facing[1],
                             "the one looking is not her, with her eyes and her facing: " + her);
-                    helper.assertTrue(scene.focus() instanceof Scene.Focus.None, "a target was recorded: " + scene.focus());
-                    helper.assertFalse(scene.partlyUnloaded(), "the box was said to reach unloaded chunks");
-                    helper.assertTrue(!scene.biomes().isEmpty() && scene.columns().length == 13 * 13, "the biomes are missing");
+                    Checks.assertTrue(helper, scene.focus() instanceof Scene.Focus.None, "a target was recorded: " + scene.focus());
+                    Checks.assertFalse(helper, scene.partlyUnloaded(), "the box was said to reach unloaded chunks");
+                    Checks.assertTrue(helper, !scene.biomes().isEmpty() && scene.columns().length == 13 * 13, "the biomes are missing");
                     Constants.LOG.info("[numen-sample] scene around her: {} blocks in palette, {} block entities, {} entities",
                             scene.blocks().size(), scene.blockEntities().size(), scene.entities().size());
                     owner.leave(helper);
@@ -212,30 +214,30 @@ public class SceneGameTests {
                 })
                 .thenWaitUntil(() -> {
                     owner.seat().pump();
-                    helper.assertTrue(replies.stream().allMatch(reply -> reply.get() != null), "not every scene has come back");
+                    Checks.assertTrue(helper, replies.stream().allMatch(reply -> reply.get() != null), "not every scene has come back");
                 })
                 .thenExecute(() -> {
                     Scene onCow = decoded(helper, replies.get(0));
                     BlockPos cowAt = cow.blockPosition();
-                    helper.assertTrue(onCow.min().getX() == cowAt.getX() - 5 && onCow.min().getZ() == cowAt.getZ() - 5
+                    Checks.assertTrue(helper, onCow.min().getX() == cowAt.getX() - 5 && onCow.min().getZ() == cowAt.getZ() - 5
                                     && onCow.sizeX() == 11 && onCow.sizeY() == heightOf(level, cowAt.getY(), 5),
                             "the box is not centred on the cow at " + cowAt + ": " + onCow.min() + " " + onCow.sizeX() + "x" + onCow.sizeY());
-                    helper.assertTrue(onCow.focus() instanceof Scene.Focus.OnEntity entity && entity.entityId() == cow.getId(),
+                    Checks.assertTrue(helper, onCow.focus() instanceof Scene.Focus.OnEntity entity && entity.entityId() == cow.getId(),
                             "the focus is not the cow: " + onCow.focus());
 
                     Scene onCell = decoded(helper, replies.get(1));
-                    helper.assertTrue(onCell.min().getX() == cell.getX() - 4 && onCell.min().getZ() == cell.getZ() - 4
+                    Checks.assertTrue(helper, onCell.min().getX() == cell.getX() - 4 && onCell.min().getZ() == cell.getZ() - 4
                                     && onCell.sizeX() == 9 && onCell.sizeY() == heightOf(level, cell.getY(), 4),
                             "the box is not centred on " + cell + ": " + onCell.min() + " " + onCell.sizeX() + "x" + onCell.sizeY());
-                    helper.assertTrue(onCell.focus() instanceof Scene.Focus.OnCell at && at.pos().equals(cell),
+                    Checks.assertTrue(helper, onCell.focus() instanceof Scene.Focus.OnCell at && at.pos().equals(cell),
                             "the focus is not the cell: " + onCell.focus());
 
                     Scene fromEyes = decoded(helper, replies.get(2));
                     BlockPos herAt = owner.her().blockPosition();
-                    helper.assertTrue(fromEyes.min().getX() == herAt.getX() - 8 && fromEyes.min().getZ() == herAt.getZ() - 8
+                    Checks.assertTrue(helper, fromEyes.min().getX() == herAt.getX() - 8 && fromEyes.min().getZ() == herAt.getZ() - 8
                                     && fromEyes.sizeX() == 17,
                             "the box is not centred on her: " + fromEyes.min() + " " + fromEyes.sizeX());
-                    helper.assertTrue(fromEyes.focus() instanceof Scene.Focus.OnEntity entity && entity.entityId() == near.getId(),
+                    Checks.assertTrue(helper, fromEyes.focus() instanceof Scene.Focus.OnEntity entity && entity.entityId() == near.getId(),
                             "the eyes view lost the cow it looks at: " + fromEyes.focus());
                     owner.leave(helper);
                 })
@@ -256,11 +258,11 @@ public class SceneGameTests {
         UUID first = UUID.fromString("abcdef01-0000-0000-0000-000000000001");
         UUID second = UUID.fromString("abcdef02-0000-0000-0000-000000000002");
         for (UUID uuid : new UUID[] {first, second}) {
-            Cow twin = EntityType.COW.create(level);
+            Cow twin = EntityTypes.COW.create(level, EntitySpawnReason.STRUCTURE);
             twin.setUUID(uuid);
             twin.setNoAi(true);
             BlockPos at = helper.absolutePos(new BlockPos(3, 2, 3));
-            twin.moveTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0.0F, 0.0F);
+            twin.snapTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0.0F, 0.0F);
             level.addFreshEntity(twin);
         }
         List<AtomicReference<SceneReply>> replies = new java.util.ArrayList<>();
@@ -275,18 +277,18 @@ public class SceneGameTests {
                 })
                 .thenWaitUntil(() -> {
                     owner.seat().pump();
-                    helper.assertTrue(replies.stream().allMatch(reply -> reply.get() != null), "not every answer has come back");
+                    Checks.assertTrue(helper, replies.stream().allMatch(reply -> reply.get() != null), "not every answer has come back");
                 })
                 .thenExecute(() -> {
-                    helper.assertTrue(refusedWith(helper, replies.get(0)).equals("no cow@000000 nearby"),
+                    Checks.assertTrue(helper, refusedWith(helper, replies.get(0)).equals("no cow@000000 nearby"),
                             "a code nobody has: " + replies.get(0).get());
                     String clash = refusedWith(helper, replies.get(1));
-                    helper.assertTrue(clash.contains("cow@abcdef names 2 entities at once"), "a code two share: " + clash);
+                    Checks.assertTrue(helper, clash.contains("cow@abcdef names 2 entities at once"), "a code two share: " + clash);
                     String unloaded = refusedWith(helper, replies.get(2));
-                    helper.assertTrue(unloaded.contains("30000000 64 0") && unloaded.contains("is not loaded"), "an unloaded cell: " + unloaded);
+                    Checks.assertTrue(helper, unloaded.contains("30000000 64 0") && unloaded.contains("is not loaded"), "an unloaded cell: " + unloaded);
                     String tooFar = refusedWith(helper, replies.get(3));
                     int away = Math.abs(far.blockPosition().getZ() - owner.her().blockPosition().getZ());
-                    helper.assertTrue(tooFar.contains(EntityLabel.of(far) + " is " + away + " blocks away")
+                    Checks.assertTrue(helper, tooFar.contains(EntityLabel.of(far) + " is " + away + " blocks away")
                                     && tooFar.contains("range 6") && tooFar.contains("behind or above"),
                             "an eyes view of a target out of range: " + tooFar);
                     owner.leave(helper);
@@ -328,14 +330,14 @@ public class SceneGameTests {
                     if (first[0] == 0 && Math.abs(turned) > 1) {
                         first[0] = turned;
                     }
-                    helper.assertTrue(reply.get() instanceof SceneReply.Delivered, "the scene has not come back");
-                    helper.assertTrue(seen[0] <= -59.9F && seen[1] >= 59.9F,
+                    Checks.assertTrue(helper, reply.get() instanceof SceneReply.Delivered, "the scene has not come back");
+                    Checks.assertTrue(helper, seen[0] <= -59.9F && seen[1] >= 59.9F,
                             "she has not looked both ways yet: from " + seen[0] + " to " + seen[1] + " degrees");
-                    helper.assertTrue(Math.abs(turned) < 0.05F && Math.abs(owner.her().getXRot() - home[1]) < 0.05F,
+                    Checks.assertTrue(helper, Math.abs(turned) < 0.05F && Math.abs(owner.her().getXRot() - home[1]) < 0.05F,
                             "she has not turned back to where she was facing: " + turned + " degrees off");
                 })
                 .thenExecute(() -> {
-                    helper.assertTrue(first[0] < 0, "she did not look left first");
+                    Checks.assertTrue(helper, first[0] < 0, "she did not look left first");
                     owner.leave(helper);
                 })
                 .thenSucceed();
@@ -370,14 +372,14 @@ public class SceneGameTests {
                         arrived[0] = true;
                         facing[0]++;
                     }
-                    helper.assertTrue(reply.get() instanceof SceneReply.Delivered, "the scene has not come back");
-                    helper.assertTrue(arrived[0], "she has not turned to the cow yet: she faces " + owner.her().getYRot()
+                    Checks.assertTrue(helper, reply.get() instanceof SceneReply.Delivered, "the scene has not come back");
+                    Checks.assertTrue(helper, arrived[0], "she has not turned to the cow yet: she faces " + owner.her().getYRot()
                             + ", the cow is at " + toward[0]);
-                    helper.assertTrue(Math.abs(offset(owner.her(), home[0])) < 0.05F && Math.abs(owner.her().getXRot() - home[1]) < 0.05F,
+                    Checks.assertTrue(helper, Math.abs(offset(owner.her(), home[0])) < 0.05F && Math.abs(owner.her().getXRot() - home[1]) < 0.05F,
                             "she has not turned back to where she was facing");
                 })
                 .thenExecute(() -> {
-                    helper.assertTrue(facing[0] >= 8 && facing[0] <= 16, "she looked at the cow for " + facing[0] + " ticks, not about half a second");
+                    Checks.assertTrue(helper, facing[0] >= 8 && facing[0] <= 16, "she looked at the cow for " + facing[0] + " ticks, not about half a second");
                     owner.leave(helper);
                 })
                 .thenSucceed();
@@ -404,11 +406,11 @@ public class SceneGameTests {
                 .thenWaitUntil(() -> {
                     owner.seat().pump();
                     moved[0] |= Math.abs(offset(owner.her(), home[0])) > 0.01F || Math.abs(owner.her().getXRot() - home[1]) > 0.01F;
-                    helper.assertTrue(reply.get() instanceof SceneReply.Delivered, "the scene has not come back");
-                    helper.assertTrue(helper.getTick() >= since[0] + 60, "still watching her head");
+                    Checks.assertTrue(helper, reply.get() instanceof SceneReply.Delivered, "the scene has not come back");
+                    Checks.assertTrue(helper, helper.getTick() >= since[0] + 60, "still watching her head");
                 })
                 .thenExecute(() -> {
-                    helper.assertFalse(moved[0], "her head turned while a job held her body");
+                    Checks.assertFalse(helper, moved[0], "her head turned while a job held her body");
                     owner.leave(helper);
                 })
                 .thenSucceed();
@@ -432,7 +434,7 @@ public class SceneGameTests {
                 })
                 .thenWaitUntil(() -> {
                     owner.seat().pump();
-                    helper.assertTrue(Math.abs(offset(owner.her(), home[0])) > 20.0F, "she has not started to look yet");
+                    Checks.assertTrue(helper, Math.abs(offset(owner.her(), home[0])) > 20.0F, "she has not started to look yet");
                 })
                 .thenExecute(() -> {
                     lua(owner.her(), "minecraft.time.wait(10)");
@@ -442,12 +444,12 @@ public class SceneGameTests {
                 .thenWaitUntil(() -> {
                     owner.seat().pump();
                     drifted[0] |= Math.abs(Mth.wrapDegrees(owner.her().getYRot() - frozen[0])) > 4.0F;
-                    helper.assertTrue(helper.getTick() >= since[0] + 60, "still watching her head");
+                    Checks.assertTrue(helper, helper.getTick() >= since[0] + 60, "still watching her head");
                 })
                 .thenExecute(() -> {
                     // 顶掉它的那一刻颈部还带着角速度,最多再滑过一小段;之后头就不再动,也没有回到原来的朝向
-                    helper.assertFalse(drifted[0], "her head kept turning after the job took her body");
-                    helper.assertTrue(Math.abs(offset(owner.her(), home[0])) > 20.0F, "she turned back although the job held her body");
+                    Checks.assertFalse(helper, drifted[0], "her head kept turning after the job took her body");
+                    Checks.assertTrue(helper, Math.abs(offset(owner.her(), home[0])) > 20.0F, "she turned back although the job held her body");
                     owner.leave(helper);
                 })
                 .thenSucceed();
@@ -502,7 +504,7 @@ public class SceneGameTests {
                             long began = System.nanoTime();
                             SceneReply reply = SceneService.answer(level.getServer(), her.getUUID(), SceneRequest.parse(null, null, range));
                             double millis = (System.nanoTime() - began) / 1.0e6;
-                            helper.assertTrue(reply instanceof SceneReply.Delivered, "no scene: " + reply);
+                            Checks.assertTrue(helper, reply instanceof SceneReply.Delivered, "no scene: " + reply);
                             String encoded = ((SceneReply.Delivered) reply).scene();
                             scene = Scene.decode(encoded, level.registryAccess());
                             String line = String.format("%.1f ms, %d characters", millis, encoded.length());
@@ -512,9 +514,9 @@ public class SceneGameTests {
                                 warm = line;
                             }
                         }
-                        helper.assertTrue(scene.sizeX() == 2 * range + 1 && scene.sizeZ() == 2 * range + 1
+                        Checks.assertTrue(helper, scene.sizeX() == 2 * range + 1 && scene.sizeZ() == 2 * range + 1
                                         && scene.sizeY() == 2 * range + 1, "the box is " + scene.sizeX() + "x" + scene.sizeY() + "x" + scene.sizeZ());
-                        helper.assertFalse(scene.partlyUnloaded(), "part of the box was not loaded");
+                        Checks.assertFalse(helper, scene.partlyUnloaded(), "part of the box was not loaded");
                         Constants.LOG.info("[numen-scene] range={} box={}x{}x{} palette={} entities={} first: {}; second: {}",
                                 range, scene.sizeX(), scene.sizeY(), scene.sizeZ(), scene.blocks().size(), scene.entities().size(), cold, warm);
                     }

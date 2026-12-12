@@ -87,11 +87,11 @@ class RosterLegacyTest {
 
     /** 原版存档数据的包装:gzip 的 NBT,内容在 data 一项里。 */
     private static Path write(Path dataDir, CompoundTag content) throws IOException {
-        Files.createDirectories(dataDir);
+        Path file = new LegacySavedData(dataDir).file(RosterLegacy.DATA_NAME);
+        Files.createDirectories(file.getParent());
         CompoundTag wrapper = new CompoundTag();
         wrapper.put("data", content);
         wrapper.putInt("DataVersion", 3955);
-        Path file = dataDir.resolve(RosterLegacy.DATA_NAME + ".dat");
         NbtIo.writeCompressed(wrapper, file);
         return file;
     }
@@ -105,7 +105,7 @@ class RosterLegacyTest {
         RosterLegacy.Old a = saved.companions().get(A);
         assertEquals(CONVERSATION, a.conversation());
         assertEquals(new CompanionRegistry.Entry("小焰", OWNER, net.minecraft.resources.ResourceKey.create(
-                net.minecraft.core.registries.Registries.DIMENSION, net.minecraft.resources.ResourceLocation.parse("minecraft:the_nether")),
+                net.minecraft.core.registries.Registries.DIMENSION, net.minecraft.resources.Identifier.parse("minecraft:the_nether")),
                 new BlockPos(1, 2, 3), "val", "sig", "skin:blue",
                 Attendance.Outside.byOwner(), 4200L), a.entry(),
                 "the task she had, sharedWith, diedAt and deathCause are not carried");
@@ -129,7 +129,7 @@ class RosterLegacyTest {
     void aRosterThatCannotBeReadFailsLoudlyRatherThanReadingAsEmpty() {
         CompoundTag broken = new CompoundTag();
         broken.put("companions", new CompoundTag());
-        broken.getCompound("companions").put(A.toString(), new CompoundTag());
+        broken.getCompoundOrEmpty("companions").put(A.toString(), new CompoundTag());
 
         assertThrows(IllegalStateException.class, () -> RosterLegacy.decode(broken));
     }

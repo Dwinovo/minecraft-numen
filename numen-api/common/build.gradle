@@ -58,6 +58,8 @@ dependencies {
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
     // 要真库的单测(对话记录、权限设置)开的是 db 的测试夹具里那一份:引擎与开库的写法只在那里定义一次
     testImplementation testFixtures(project(':db'))
+    // 单测会话开头引导原版的那个监听(McTestComponents)对着 JUnit 的启动器接口写
+    testCompileOnly 'org.junit.platform:junit-platform-launcher'
 }
 
 configurations {

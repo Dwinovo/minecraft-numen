@@ -11,7 +11,7 @@ import com.dwinovo.numen.api.permission.Gate;
 import com.dwinovo.numen.api.permission.Permission;
 import com.dwinovo.numen.api.permission.Verdict;
 
-import net.minecraft.advancements.CriteriaTriggers;
+import net.minecraft.advancements.triggers.CriteriaTriggers;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.protocol.game.ServerboundPlayerActionPacket;
@@ -193,7 +193,7 @@ public class Mouse {
      * {@code ServerGamePacketListenerImpl.handleUseItemOn}:眼睛到这一格的距离在方块交互距离加一格之内),不查朝向、不查中间隔着什么。
      */
     public boolean reaches(BlockPos pos) {
-        return body.canInteractWithBlock(pos, 1.0);
+        return body.isWithinBlockInteractionRange(pos, 1.0);
     }
 
     /**
@@ -201,7 +201,7 @@ public class Mouse {
      * 距离在交互距离加一格之内),不查准星、不查中间隔着什么。点哪一只由驱动者指名,和按协议发交互包的客户端一样。
      */
     public boolean reaches(Entity target) {
-        return target.isAlive() && body.canInteractWithEntity(target.getBoundingBox(), 1.0);
+        return target.isAlive() && body.isWithinEntityInteractionRange(target.getBoundingBox(), 1.0);
     }
 
     /**
@@ -259,7 +259,7 @@ public class Mouse {
      * 够不着({@link #reaches(BlockPos)})这一下不按({@link Strike.Missed})。
      */
     public Strike dig(BlockPos target) {
-        ServerLevel level = body.serverLevel();
+        ServerLevel level = body.level();
         if (stopped != null && level.getBlockState(stopped) != stoppedState) {
             // 送过 STOP 的那一格没了:挖掉了
             BlockPos pos = stopped;
@@ -466,7 +466,7 @@ public class Mouse {
     }
 
     private Use press(HitResult hit, boolean itemFallthrough, Vec3 at) {
-        ServerLevel level = body.serverLevel();
+        ServerLevel level = body.level();
         AbstractContainerMenu menuBefore = body.containerMenu;
         BlockHitResult block = hit instanceof BlockHitResult b && hit.getType() == HitResult.Type.BLOCK ? b : null;
         Entity entity = hit instanceof EntityHitResult e ? e.getEntity() : null;
@@ -487,7 +487,7 @@ public class Mouse {
                     answer = Use.Answer.FAILED;
                     break;
                 }
-            } else if (entity != null && useOnEntity(entity, hand, at)) {
+            } else if (entity != null && useOnEntity(entity, hand, at != null ? at : hit.getLocation().subtract(entity.position()))) {
                 answer = Use.Answer.TAKEN;
                 break;
             }
@@ -526,38 +526,43 @@ public class Mouse {
     private InteractionResult useItemOn(ServerLevel level, ItemStack stack, InteractionHand hand, BlockHitResult hit) {
         BlockPos pos = hit.getBlockPos();
         body.resetLastActionTime();
-        if (pos.getY() >= level.getMaxBuildHeight() || !level.mayInteract(body, pos)) {
+        if (pos.getY() > level.getMaxY() || !level.mayInteract(body, pos)) {
             return InteractionResult.PASS;
         }
         InteractionResult result = body.gameMode.useItemOn(body, level, stack, hand, hit);
         if (result.consumesAction()) {
             CriteriaTriggers.ANY_BLOCK_USE.trigger(body, pos, stack.copy());
         }
-        if (result.shouldSwing()) {
+        if (swingsOnServer(result)) {
             body.swing(hand, true);
         }
         return result;
     }
 
     /**
-     * 右键一只实体(动物、村民、物品展示框、拴绳):它吃掉了这一下为 true。带了点({@code at})就先发 {@code INTERACT_AT}
-     * ({@link ClientPackets#interactAt}),起了作用就是它吃掉了,不再按下面的。
+     * 右键一只实体(动物、村民、盔甲架、物品展示框、拴绳):它吃掉了这一下为 true。{@code at} 是点中的那一点(相对实体的位置):
+     * 原版客户端只发一个带着这一点的交互,服务端的 {@code interactOn} 先问实体自己(盔甲架按点中的高度取放装备),没吃掉再问手里的东西。
      */
     private boolean useOnEntity(Entity entity, InteractionHand hand, Vec3 at) {
-        if (at != null && packets.interactAt(entity, hand, at)) {
-            return true;
-        }
-        return entity.interact(body, hand).consumesAction()           // 动物、村民
-                || body.interactOn(entity, hand).consumesAction();    // 物品展示框、拴绳
+        return body.interactOn(entity, hand, at).consumesAction();
     }
 
     /** 用手里的东西({@code useItem}),交回它的答复。 */
     private InteractionResult useItem(ServerLevel level, ItemStack stack, InteractionHand hand) {
         InteractionResult result = body.gameMode.useItem(body, level, stack, hand);
-        if (result.shouldSwing()) {
+        if (swingsOnServer(result)) {
             body.swing(hand);
         }
         return result;
+    }
+
+    /**
+     * 服务端该不该替这一下挥手:与原版服务端收包时同一个判据({@code ServerGamePacketListenerImpl.handleUseItemOn/handleUseItem}),
+     * 1.21.2 起是成功且挥手的一方是服务端。
+     */
+    private static boolean swingsOnServer(InteractionResult result) {
+        return result instanceof InteractionResult.Success success
+                && success.swingSource() == InteractionResult.SwingSource.SERVER;
     }
 
     /** 右键可能改到的几格:点中的那一格、它面前那一格,各连同上下一格。 */
@@ -627,6 +632,6 @@ public class Mouse {
         if (!(body instanceof NumenPlayer companion)) {
             return null;
         }
-        return Refusal.of(Permission.gateFor(companion), companion.serverLevel(), action);
+        return Refusal.of(Permission.gateFor(companion), companion.level(), action);
     }
 }

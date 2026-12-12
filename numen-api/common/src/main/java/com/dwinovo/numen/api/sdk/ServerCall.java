@@ -30,12 +30,12 @@ public final class ServerCall {
 
         /** 她伸手够得着、看得见:和玩家能交互的距离一样。 */
         static Reach hand() {
-            return (her, target) -> her.canInteractWithEntity(target, 0.0);
+            return (her, target) -> her.isWithinEntityInteractionRange(target, 0.0);
         }
 
         /** 比伸手多 {@code extra} 格:界面开着时能离多远这类。 */
         static Reach hand(double extra) {
-            return (her, target) -> her.canInteractWithEntity(target, extra);
+            return (her, target) -> her.isWithinEntityInteractionRange(target, extra);
         }
     }
 
@@ -114,7 +114,7 @@ public final class ServerCall {
      *                  {@link ErrorKind#BAD_ARGUMENT},见 {@link EntityRef#in}
      */
     public Entity entity(EntityRef ref) {
-        Entity e = ref.in(her.serverLevel());
+        Entity e = ref.in(her.level());
         if (e == null || e == her) {
             throw notNear(ref);
         }

@@ -15,6 +15,6 @@ public final class ActivityWords {
 
     public static String text(LoopStatus.Doing doing) {
         // 工具那一句里写给模型的身份,给人看时读成名字(和面板里的步骤同一个口径)
-        return ChatDisplayModes.current().toolText(DoingText.of(doing, I18n::exists).getString());
+        return ChatDisplayModes.current().toolText(DoingText.of(doing, net.minecraft.locale.Language.getInstance()::has).getString());
     }
 }

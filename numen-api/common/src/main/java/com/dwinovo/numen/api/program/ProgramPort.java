@@ -54,7 +54,7 @@ final class ProgramPort implements Program.Port {
     /** 程序已经结束,它等的那件活的收尾才到:送给主人的大脑,在服务端主线程上。 */
     @Override
     public void forward(EventQueue.Entry entry) {
-        her.getServer().execute(() -> NumenEvents.deliver(her, entry));
+        her.level().getServer().execute(() -> NumenEvents.deliver(her, entry));
     }
 
     @Override

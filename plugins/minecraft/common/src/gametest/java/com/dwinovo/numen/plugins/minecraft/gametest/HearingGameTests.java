@@ -1,5 +1,6 @@
 package com.dwinovo.numen.plugins.minecraft.gametest;
 
+import com.dwinovo.numen.api.gametest.Checks;
 import com.dwinovo.numen.api.agent.llm.ConvoState;
 import com.dwinovo.numen.api.agent.inbox.EventTypes;
 import com.dwinovo.numen.api.entity.Companions;
@@ -7,8 +8,8 @@ import com.dwinovo.numen.api.entity.NumenPlayer;
 import com.dwinovo.numen.api.gametest.Bodies;
 import com.dwinovo.numen.api.gametest.GameBrain;
 import net.minecraft.core.BlockPos;
-import net.minecraft.gametest.framework.BeforeBatch;
-import net.minecraft.gametest.framework.GameTest;
+import com.dwinovo.numen.api.gametest.BeforeBatch;
+import com.dwinovo.numen.api.gametest.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.chat.ChatType;
 import net.minecraft.network.chat.OutgoingChatMessage;
@@ -64,12 +65,12 @@ public class HearingGameTests {
         boolean[] spoken = {false};
 
         succeedWhen(helper, () -> {
-            helper.assertTrue(brain.ready(), "her brain has not taken the seat");
+            Checks.assertTrue(helper, brain.ready(), "her brain has not taken the seat");
             if (!spoken[0]) {
                 whisper(owner, her, "你好");
                 spoken[0] = true;
             }
-            helper.assertTrue(sawOwnerQuery(mind, "你好"),
+            Checks.assertTrue(helper, sawOwnerQuery(mind, "你好"),
                     "her request does not carry the owner's words as the panel's entry: " + mind.asked);
             brain.close();
             Companions.dismiss(server, owner.getUUID(), List.of(her.getUUID()));
@@ -89,15 +90,15 @@ public class HearingGameTests {
         boolean[] spoken = {false};
 
         succeedWhen(helper, () -> {
-            helper.assertTrue(brain.ready(), "her brain has not taken the seat");
+            Checks.assertTrue(helper, brain.ready(), "her brain has not taken the seat");
             if (!spoken[0]) {
                 whisper(stranger, her, "喂");
                 spoken[0] = true;
             }
-            helper.assertTrue(brain.host().inbox().entries().stream().anyMatch(e -> e.type().equals(EventTypes.TALK)
+            Checks.assertTrue(helper, brain.host().inbox().entries().stream().anyMatch(e -> e.type().equals(EventTypes.TALK)
                             && e.text().contains("喂") && e.text().contains("player@")),
                     "she did not overhear the stranger: " + brain.host().inbox().entries());
-            helper.assertTrue(mind.asked.isEmpty(), "an overheard line woke her");
+            Checks.assertTrue(helper, mind.asked.isEmpty(), "an overheard line woke her");
             brain.close();
             Companions.dismiss(server, creator.getUUID(), List.of(her.getUUID()));
             GameTestKit.leave(stranger);

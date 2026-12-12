@@ -36,7 +36,7 @@ public final class BeaconEffects {
 
     /** 效果的名字:注册表里的路径,{@code haste}。 */
     public static String name(Holder<MobEffect> effect) {
-        return effect.unwrapKey().map(key -> key.location().getPath()).orElse("?");
+        return effect.unwrapKey().map(key -> key.identifier().getPath()).orElse("?");
     }
 
     public static List<String> names(List<Holder<MobEffect>> effects) {

@@ -8,15 +8,15 @@ import com.dwinovo.numen.api.client.ui.svg.PixelGrid;
 import com.dwinovo.numen.api.client.ui.svg.RingRaster;
 import com.dwinovo.numen.api.client.ui.svg.RoundRectRaster;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 
 /**
- * IDrawSurface 的 1.21.1 实现——本类是 NumenUI 在每个版本分支上唯一需要
+ * IDrawSurface 的 26.2 实现——本类是 NumenUI 在每个版本分支上唯一需要
  * 重写的文件。保持薄:只做坐标与 API 形态的转译,不藏任何布局/状态逻辑。
  */
 public final class McDrawSurface implements IDrawSurface {
 
-    private final GuiGraphics g;
+    private final GuiGraphicsExtractor g;
     private final Font font;
     /** 一个绘制单位占多少物理像素:矢量图标与圆角按它烘,才在物理像素上是平滑的。 */
     private final float unit;
@@ -33,15 +33,15 @@ public final class McDrawSurface implements IDrawSurface {
     private int alphaDepth;
 
     /** 逃生口:屏幕层的行渲染回调偶需原生画布(皮肤脸预览等 MC 专属绘制)。 */
-    public GuiGraphics graphics() { return g; }
+    public GuiGraphicsExtractor graphics() { return g; }
 
     /** 一张画布背后的原生画布:这台客户端上零件拿到的画布就是本类。画布画不了的东西(皮肤脸、别的模组的头像)从这里取。 */
-    public static GuiGraphics unwrap(IDrawSurface s) {
+    public static GuiGraphicsExtractor unwrap(IDrawSurface s) {
         return ((McDrawSurface) s).g;
     }
 
     /** 一个单位占多少物理像素取 {@link VectorTextures#unit()}:Numen 自己的屏幕里是它的缩放,别处是游戏的界面尺寸。 */
-    public McDrawSurface(GuiGraphics g, Font font) {
+    public McDrawSurface(GuiGraphicsExtractor g, Font font) {
         this.g = g;
         this.font = font;
         this.unit = VectorTextures.unit();
@@ -50,8 +50,8 @@ public final class McDrawSurface implements IDrawSurface {
 
     /** 把此刻的位姿交给 {@link #grid};返回此刻归不归整。 */
     private boolean onGrid() {
-        org.joml.Matrix4f m = g.pose().last().pose();
-        grid.pose((double) m.m00() * gamePx, (double) m.m11() * gamePx, (double) m.m30() * gamePx, (double) m.m31() * gamePx,
+        org.joml.Matrix3x2f m = g.pose();
+        grid.pose((double) m.m00() * gamePx, (double) m.m11() * gamePx, (double) m.m20() * gamePx, (double) m.m21() * gamePx,
                 m.m01() == 0f && m.m10() == 0f, unit);
         return grid.aligned();
     }
@@ -63,14 +63,14 @@ public final class McDrawSurface implements IDrawSurface {
     private boolean fillPose(int x, int y, int w, int h) {
         if (w <= 0 || h <= 0) return false;
         if (!onGrid()) {
-            g.pose().pushPose();
-            g.pose().translate(x, y, 0);
+            g.pose().pushMatrix();
+            g.pose().translate(x, y);
             return true;
         }
         if (!grid.rect(x, y, w, h)) return false;
-        g.pose().pushPose();
-        g.pose().translate(grid.left(), grid.top(), 0);
-        g.pose().scale((grid.right() - grid.left()) / w, (grid.bottom() - grid.top()) / h, 1f);
+        g.pose().pushMatrix();
+        g.pose().translate(grid.left(), grid.top());
+        g.pose().scale((grid.right() - grid.left()) / w, (grid.bottom() - grid.top()) / h);
         return true;
     }
 
@@ -78,14 +78,14 @@ public final class McDrawSurface implements IDrawSurface {
     public void fillRect(int x, int y, int w, int h, int argb) {
         if (!fillPose(x, y, w, h)) return;
         g.fill(0, 0, w, h, UiAlpha.apply(argb));
-        g.pose().popPose();
+        g.pose().popMatrix();
     }
 
     @Override
     public void fillGradient(int x, int y, int w, int h, int topArgb, int bottomArgb) {
         if (!fillPose(x, y, w, h)) return;
         g.fillGradient(0, 0, w, h, UiAlpha.apply(topArgb), UiAlpha.apply(bottomArgb));
-        g.pose().popPose();
+        g.pose().popMatrix();
     }
 
     @Override
@@ -104,7 +104,6 @@ public final class McDrawSurface implements IDrawSurface {
         } else {
             RoundRectRaster.cornerPixels(w * unit, h * unit, topLeft * unit, topRight * unit, bottomRight * unit, bottomLeft * unit, radii);
         }
-        g.flush();   // 先画的文字还攒在 GuiGraphics 的批里;我们的四边形直接上传,不先冲掉它们顺序就反了
         if ((fillArgb >>> 24) != 0) {
             shape(false, x, y, w, h, 0, fillArgb);
         }
@@ -123,7 +122,7 @@ public final class McDrawSurface implements IDrawSurface {
             int r = radii[i];
             if (r == 0 || seenBefore(i)) continue;
             VectorTextures.Baked baked = VectorTextures.slice(r, ring ? strokePx : 0);
-            quads.begin(g.pose().last().pose(), baked.texture(), argb);
+            quads.begin(g, baked.texture(), argb);
             for (int j = i; j < 4; j++) {
                 if (radii[j] == r) corner(baked, j, r, x, y, w, h, argb);
             }
@@ -134,7 +133,7 @@ public final class McDrawSurface implements IDrawSurface {
         if (first) {
             // 四个角都是直角
             VectorTextures.Baked baked = VectorTextures.slice(1, ring ? strokePx : 0);
-            quads.begin(g.pose().last().pose(), baked.texture(), argb);
+            quads.begin(g, baked.texture(), argb);
             solid(baked, 1, ring, x, y, w, h, strokePx, argb);
             quads.end();
         }
@@ -216,9 +215,9 @@ public final class McDrawSurface implements IDrawSurface {
         float x0 = cx - half, y0 = cy - half, x1 = cx + half, y1 = cy + half;
         boolean turned = !full;
         if (turned) {
-            g.pose().pushPose();
-            g.pose().translate(cx, cy, 0);
-            g.pose().mulPose(com.mojang.math.Axis.ZP.rotationDegrees(startDeg));
+            g.pose().pushMatrix();
+            g.pose().translate(cx, cy);
+            g.pose().rotate((float) Math.toRadians(startDeg));
             x0 = -half;
             y0 = -half;
             x1 = half;
@@ -232,12 +231,11 @@ public final class McDrawSurface implements IDrawSurface {
             x1 = grid.right();
             y1 = grid.bottom();
         }
-        g.flush();
         VectorTextures.Baked baked = VectorTextures.ring(innerPx, outerPx, full ? 3600 : Math.max(1, Math.round(sweepDeg * 10f)));
-        quads.begin(g.pose().last().pose(), baked.texture(), argb);
+        quads.begin(g, baked.texture(), argb);
         quads.rect(x0, y0, x1, y1, 0f, 0f, 1f, 1f);
         quads.end();
-        if (turned) g.pose().popPose();
+        if (turned) g.pose().popMatrix();
     }
 
     @Override
@@ -254,36 +252,34 @@ public final class McDrawSurface implements IDrawSurface {
         }
         if (degrees != 0f) {
             float hw = (x1 - x0) / 2f, hh = (y1 - y0) / 2f;
-            g.pose().pushPose();
-            g.pose().translate(x0 + hw, y0 + hh, 0);
-            g.pose().mulPose(com.mojang.math.Axis.ZP.rotationDegrees(degrees));
+            g.pose().pushMatrix();
+            g.pose().translate(x0 + hw, y0 + hh);
+            g.pose().rotate((float) Math.toRadians(degrees));
             x0 = -hw;
             y0 = -hh;
             x1 = hw;
             y1 = hh;
         }
-        g.flush();
         VectorTextures.Baked baked = VectorTextures.icon(icon, px);
-        quads.begin(g.pose().last().pose(), baked.texture(), argb);
+        quads.begin(g, baked.texture(), argb);
         quads.rect(x0, y0, x1, y1, 0f, 0f, 1f, 1f);
         quads.end();
-        if (degrees != 0f) g.pose().popPose();
+        if (degrees != 0f) g.pose().popMatrix();
     }
 
     @Override
     public void drawHead(HeadSkin skin, float x, float y, float size, HeadPose pose, int argb) {
-        g.flush();
         var texture = ((McHeadSkin) skin).texture();
         // 先头、后帽子层:帽子层外扩一圈,同一个面上盖在头上
         layer(texture, pose, x, y, size, false, argb);
         layer(texture, pose, x, y, size, true, argb);
     }
 
-    private void layer(net.minecraft.resources.ResourceLocation texture, HeadPose pose, float x, float y, float size,
+    private void layer(net.minecraft.resources.Identifier texture, HeadPose pose, float x, float y, float size,
                        boolean hat, int argb) {
         int n = CubeHead.faces(pose, x, y, size, hat, faces);
         if (n == 0) return;
-        quads.begin(g.pose().last().pose(), texture, argb);
+        quads.begin(g, texture, argb);
         for (int i = 0; i < n; i++) {
             int at = i * CubeHead.FLOATS_PER_FACE;
             quads.quad(faces, at, faces, at + 8);
@@ -296,7 +292,7 @@ public final class McDrawSurface implements IDrawSurface {
         int color = UiAlpha.apply(argb);
         // 淡到这么淡的字不落笔:原版字体把接近 0 的不透明度当不透明画,成组淡入的头几帧字会突然变实
         if (!UiAlpha.textVisible(color)) return;
-        g.drawString(font, text, x, y, color, shadow);
+        g.text(font, text, x, y, color, shadow);
     }
 
     @Override
@@ -311,22 +307,22 @@ public final class McDrawSurface implements IDrawSurface {
 
     @Override
     public void pushPose() {
-        g.pose().pushPose();
+        g.pose().pushMatrix();
     }
 
     @Override
     public void translate(float dx, float dy) {
-        g.pose().translate(dx, dy, 0);
+        g.pose().translate(dx, dy);
     }
 
     @Override
     public void scale(float k) {
-        g.pose().scale(k, k, 1f);
+        g.pose().scale(k, k);
     }
 
     @Override
     public void popPose() {
-        g.pose().popPose();
+        g.pose().popMatrix();
     }
 
     @Override

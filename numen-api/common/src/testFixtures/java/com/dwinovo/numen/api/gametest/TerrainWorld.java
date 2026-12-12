@@ -9,7 +9,7 @@ import java.util.Set;
 import java.util.stream.Stream;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.dimension.DimensionType;
@@ -24,11 +24,11 @@ public final class TerrainWorld {
     /** 真实地形维度的 id(数据包 {@code data/numen_test/dimension/terrain.json} 定义)。 */
     public static final String DIMENSION_ID = "numen_test:terrain";
     public static final ResourceKey<Level> DIMENSION =
-            ResourceKey.create(Registries.DIMENSION, ResourceLocation.parse(DIMENSION_ID));
+            ResourceKey.create(Registries.DIMENSION, Identifier.parse(DIMENSION_ID));
     /** 下界地形维度的 id(数据包 {@code data/numen_test/dimension/terrain_nether.json}):原版下界的生成器与群系,制作下界的存档用。 */
     public static final String NETHER_ID = "numen_test:terrain_nether";
     public static final ResourceKey<Level> NETHER =
-            ResourceKey.create(Registries.DIMENSION, ResourceLocation.parse(NETHER_ID));
+            ResourceKey.create(Registries.DIMENSION, Identifier.parse(NETHER_ID));
     /** 世界目录里不是世界内容的东西:会话锁(已被服务器持有)和加载器给这个世界放的配置、用户数据包。 */
     private static final Set<String> KEEP = Set.of("session.lock", "serverconfig", "datapacks");
 

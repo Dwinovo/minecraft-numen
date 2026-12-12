@@ -4,7 +4,7 @@ import com.dwinovo.numen.api.client.ui.IDrawSurface;
 import com.dwinovo.numen.api.client.ui.NumenStyle;
 import com.dwinovo.numen.api.client.ui.NumenTheme;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.FormattedCharSequence;
 
@@ -29,7 +29,7 @@ public final class HoverTip {
     private HoverTip() {}
 
     /** @param screenW,screenH 能画的范围(与指针同一套单位) */
-    public static void draw(GuiGraphics g, IDrawSurface s, NumenTheme.Colors c, Font font, List<Component> lines,
+    public static void draw(GuiGraphicsExtractor g, IDrawSurface s, NumenTheme.Colors c, Font font, List<Component> lines,
                      int mouseX, int mouseY, int screenW, int screenH) {
         List<FormattedCharSequence> rows = new ArrayList<>();
         int titleRows = 0;
@@ -47,7 +47,7 @@ public final class HoverTip {
         if (y + h > screenH - 4) y = Math.max(4, mouseY - h - 6);
         NumenStyle.box(s, x, y, w, h, c.panelBg(), c.divider());
         for (int i = 0; i < rows.size(); i++) {
-            g.drawString(font, rows.get(i), x + PAD_X, y + PAD_TOP + i * LINE_H, i < titleRows ? c.textPrimary() : c.textSecondary(), false);
+            g.text(font, rows.get(i), x + PAD_X, y + PAD_TOP + i * LINE_H, i < titleRows ? c.textPrimary() : c.textSecondary(), false);
         }
     }
 }

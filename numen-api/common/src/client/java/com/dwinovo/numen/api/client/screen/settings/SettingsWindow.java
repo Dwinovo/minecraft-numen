@@ -12,7 +12,7 @@ import com.dwinovo.numen.api.client.ui.part.PageKit;
 import com.dwinovo.numen.api.client.ui.part.SideNav;
 import com.dwinovo.numen.api.client.ui.widget.DialogBox;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
 
 import java.util.ArrayList;
@@ -223,7 +223,7 @@ public final class SettingsWindow {
     // ---- 画 ----
 
     /** @param live 这一帧窗口接不接指针(上面盖着卡时不接) */
-    public void render(GuiGraphics g, int mouseX, int mouseY, boolean live) {
+    public void render(GuiGraphicsExtractor g, int mouseX, int mouseY, boolean live) {
         long now = System.currentTimeMillis();
         IDrawSurface s = new McDrawSurface(g, screen.font());
         box.paint(s, HostThemeColors.current(), screen.left(), screen.top(), screen.panelW(), screen.panelH(), x(), y(), w(), h());

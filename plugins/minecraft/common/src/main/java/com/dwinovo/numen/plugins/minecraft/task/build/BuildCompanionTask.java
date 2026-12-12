@@ -205,7 +205,7 @@ public final class BuildCompanionTask extends AbstractCompanionTask<BuildTaskRec
                 continue;
             }
             for (com.dwinovo.numen.api.permission.Action action : rules.actionsFor(target)) {
-                var verdict = gate.judgeLive(action, player.serverLevel());
+                var verdict = gate.judgeLive(action, player.level());
                 if (verdict.asks()) {
                     items.add(gate.consentItem(action, verdict));
                 }

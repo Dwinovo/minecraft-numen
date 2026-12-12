@@ -117,12 +117,12 @@ public final class EnchantApi {
     }
 
     private static EnchantOptions read(EnchantmentMenu menu, NumenPlayer her) {
-        var ids = her.level().registryAccess().registryOrThrow(Registries.ENCHANTMENT).asHolderIdMap();
+        var ids = her.level().registryAccess().lookupOrThrow(Registries.ENCHANTMENT).asHolderIdMap();
         List<EnchantChoice> options = new ArrayList<>();
         for (int i = 0; i < menu.costs.length; i++) {
             Holder<Enchantment> clue = menu.enchantClue[i] < 0 ? null : ids.byId(menu.enchantClue[i]);
             options.add(new EnchantChoice(i + 1, menu.costs[i], menu.costs[i] > 0,
-                    clue == null ? Optional.empty() : clue.unwrapKey().map(key -> key.location().toString()),
+                    clue == null ? Optional.empty() : clue.unwrapKey().map(key -> key.identifier().toString()),
                     clue == null ? Optional.empty() : Optional.of(menu.levelClue[i])));
         }
         return new EnchantOptions(options, her.experienceLevel);

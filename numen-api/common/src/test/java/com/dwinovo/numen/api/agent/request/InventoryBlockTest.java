@@ -112,7 +112,7 @@ class InventoryBlockTest {
                 new net.minecraft.world.effect.MobEffectInstance(
                         net.minecraft.world.effect.MobEffects.POISON, 200, 0),
                 new net.minecraft.world.effect.MobEffectInstance(
-                        net.minecraft.world.effect.MobEffects.DAMAGE_RESISTANCE, 400, 1)), 0L);
+                        net.minecraft.world.effect.MobEffects.RESISTANCE, 400, 1)), 0L);
         assertTrue(block.contains("poison (10s left)"), block);
         assertTrue(block.contains("resistance 2 (20s left)"), block);
     }
@@ -163,7 +163,7 @@ class InventoryBlockTest {
         // 这张表是全进程共用的:登记的回答者不论成败都撤掉
         Handle answerer = Questions.ITEM.register("gt_holds", (her, stack) -> {
             long stacks = stack.getOrDefault(net.minecraft.core.component.DataComponents.CONTAINER,
-                    net.minecraft.world.item.component.ItemContainerContents.EMPTY).nonEmptyStream().count();
+                    net.minecraft.world.item.component.ItemContainerContents.EMPTY).nonEmptyItemCopyStream().count();
             return stacks == 0 ? null : Map.of("stacks", stacks);
         });
         try {
