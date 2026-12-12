@@ -1,5 +1,6 @@
 package com.dwinovo.numen.api.client.ui.mc;
 
+import com.dwinovo.numen.api.client.render.OutputTarget;
 import com.dwinovo.numen.api.client.ui.svg.PixelGrid;
 import com.dwinovo.numen.api.client.ui.svg.RoundRectRaster;
 import com.mojang.blaze3d.pipeline.RenderTarget;
@@ -42,6 +43,7 @@ public final class Layer {
         target.setClearColor(0f, 0f, 0f, 0f);
         target.clear();
         target.bindWrite(false);
+        OutputTarget.set(target);
         open = true;
     }
 
@@ -94,6 +96,7 @@ public final class Layer {
             quads.rect(x, y + h - c, x + c, y + h, lo0, hi0, lo1, hi1);
             quads.end();
         }
+        OutputTarget.set(null);
         Minecraft mc = Minecraft.getInstance();
         mc.getMainRenderTarget().bindWrite(false);
         open = false;
@@ -115,6 +118,7 @@ public final class Layer {
     public void cancel(GuiGraphics g) {
         if (!open) return;
         g.flush();
+        OutputTarget.set(null);
         Minecraft.getInstance().getMainRenderTarget().bindWrite(false);
         open = false;
     }

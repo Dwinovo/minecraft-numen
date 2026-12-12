@@ -2,6 +2,7 @@ package com.dwinovo.numen.api.client.scene;
 
 import com.dwinovo.numen.api.Constants;
 import com.dwinovo.numen.api.client.platform.ClientServices;
+import com.dwinovo.numen.api.client.render.OutputTarget;
 import com.dwinovo.numen.api.platform.services.IBlockMeshing;
 import com.dwinovo.numen.api.scene.Scene;
 import com.dwinovo.numen.api.scene.SceneCamera;
@@ -304,6 +305,7 @@ public final class ClientScenePainter implements ScenePainter {
         target.setClearColor(background[0], background[1], background[2], 1f);
         target.clear();
         target.bindWrite(true);
+        OutputTarget.set(target);
         RenderSystem.backupProjectionMatrix();
         Matrix4f projection = projection(view);
         RenderSystem.setProjectionMatrix(projection, projectionType(view));
@@ -352,6 +354,7 @@ public final class ClientScenePainter implements ScenePainter {
             blockEntityDispatcher.prepare(game.level, game.gameRenderer.getMainCamera(), game.hitResult);
             modelView.popMatrix();
             RenderSystem.restoreProjectionMatrix();
+            OutputTarget.set(null);
             target.destroyBuffers();
             game.getMainRenderTarget().bindWrite(true);
         }
