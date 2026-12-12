@@ -202,7 +202,7 @@ g.renderTooltip(…)                → g.setTooltipForNextFrame(…)
 对外接口不变:`begin(g)`、`end(g, x, y, w, h, radius, alpha)`、`cancel(g)`,`NumenScreen` 的调用方式不变。新实现是真离屏、与 1.21.1 逐像素一致:
 1. `begin`:清空自己的 `TextureTarget("numen_layer")`,把 `g` 的 `guiRenderState` 换成 Layer 私有的一份(`GuiGraphicsAccessor`:`numen$state()` 取、`@Mutable` 的 `numen$setState` 换;字段是 `final`)。层里画的所有东西就收进私有状态。
 2. `end`:按 `PixelGrid` 对齐,往私有状态里再加圆角的 `ALPHA_ONLY` 与 `ERASE` 四边形(切角),然后用 Layer 自己的嵌套 `GuiRenderer` 画私有状态到离屏贴图:`LayerTarget.set(target)` → `renderer.render(fog NONE)` → finally `LayerTarget.set(null)`;嵌套渲染器的画布靠 `MixinGuiRenderer`(`@ModifyExpressionValue` 挂在 `GuiRenderer.draw` 里 `Minecraft.getMainRenderTarget` 的调用上,`LayerTarget.current()` 有就用它)。画完恢复原状态,再把离屏贴图以 `PREMULTIPLIED` 四边形(v 翻转)提交回主状态,不透明度乘在颜色上。
-3. 嵌套的 `GuiRenderer` 构造器是 `(GuiRenderState, MultiBufferSource.BufferSource, List<PictureInPictureRenderer<?>>)`;画体内的画中画(物品、实体、皮肤预览)要借主渲染器的那张表:先给空列表,再用 `GuiRendererAccessor`(`pictureInPictureRenderers` 是 `ImmutableMap`,加 `@Mutable` 才能换)设成主渲染器的(`GameRendererAccessor.numen$guiRenderer()` 取主渲染器)。`release` 时先把表设回 `Map.of()` 再 `close`,免得关掉主渲染器的东西。
+3. 嵌套的 `GuiRenderer` 构造器的最后一个参数是画中画渲染器的列表:原版是 `List<PictureInPictureRenderer<?>>`、字段 `pictureInPictureRenderers`,NeoForge 换成 `List<PictureInPictureRendererRegistration<?>>`、字段 `pictureInPictureRendererPools`。面板里不画画中画,给空列表,两个加载器都认;公共代码里的访问器不能指这个字段,NeoForge 上找不到会在启动时崩。
 4. `GuiRenderer.render(GpuBufferSlice fog)` 末尾会重置它的状态;雾用一份私有的 `FogRenderer` 取 `FogMode.NONE`。
 
 mixin 的写法教训(Fabric datagen 的客户端运行是唯一能暴露的地方):`@Accessor` 的返回类型必须与字段描述符**逐字相同**(包内可见的类型不能用 `Object` 代);MixinExtras 的 `@ModifyExpressionValue` / `@WrapOperation` 的签名同样要精确。都用能与别的模组共存的挂法,不用 `@Redirect` / `@Overwrite`。
@@ -222,7 +222,7 @@ mixin 的写法教训(Fabric datagen 的客户端运行是唯一能暴露的地�
 本分支带 Curios(NeoForge)、Litematica(Fabric;NeoForge 上是 Forgematica,没接)、JEI(只有 NeoForge 构建,只接 NeoForge)。车万女仆、YSM、森罗物语、FTB Quests、KubeJS 没有 1.21.8 的构建,都不带。
 
 ### 只在真机客户端才能目视验证的部分
-`Layer` 的离屏合成(圆角、不透明度、画中画借表)、`MixinGuiRenderer` 与三个访问器在真实 GUI 帧里的生效、`Quads` 的四条自建管线、淡入淡出与准星压暗、看一眼的画图与标代号。编译、datagen、GameTest、端到端都覆盖不到,要开客户端看。
+`Layer` 的离屏合成(圆角、不透明度)、`MixinGuiRenderer` 与 `GuiGraphicsAccessor`在真实 GUI 帧里的生效、`Quads` 的四条自建管线、淡入淡出与准星压暗、看一眼的画图与标代号。编译、datagen、GameTest、端到端都覆盖不到,要开客户端看。
 
 
 ## 1.21.8 → 1.21.10
@@ -285,7 +285,7 @@ Gson 2.11.0、netty 4.1.118、slf4j-api 2.0.16 是本版原版自带的版本;�
 本分支带 Curios(NeoForge)、Litematica(Fabric)、JEI(NeoForge)。车万女仆、YSM、FTB Quests、KubeJS、Kaleidoscope 不带。
 
 ### 只在真机客户端才能目视验证的部分
-头顶气泡在提交式管线下的层次与位置、`Layer` 的离屏合成与画中画借表、`Quads` 的自建管线、看一眼的画图(实体与方块实体的提交、标代号)。编译、datagen、GameTest、端到端都覆盖不到,要开客户端看。
+头顶气泡在提交式管线下的层次与位置、`Layer` 的离屏合成、`Quads` 的自建管线、看一眼的画图(实体与方块实体的提交、标代号)。编译、datagen、GameTest、端到端都覆盖不到,要开客户端看。
 
 ## 1.21.10 → 1.21.11
 
