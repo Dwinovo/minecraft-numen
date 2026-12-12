@@ -46,22 +46,22 @@ import java.util.regex.Pattern;
  * 指令或正在阻塞的宿主函数处停下。
  *
  * <h2>表的路径</h2>
- * 宿主函数登记在一张表的路径下({@code numen.work} 的 {@code dig}):路径上的每一段是一张表,外层一张装着里层一张({@code numen} 装着
- * {@code work}),脚本里写全路径 {@code numen.work.dig(…)}。
+ * 宿主函数登记在一张表的路径下({@code minecraft.work} 的 {@code dig}):路径上的每一段是一张表,外层一张装着里层一张({@code minecraft} 装着
+ * {@code work}),脚本里写全路径 {@code minecraft.work.dig(…)}。
  *
  * <h2>模块</h2>
- * 宿主可以给一个模块来源({@link Builder#modules}):模块是一段返回一张函数表的正文,名字也是一条路径({@code numen.work}、
+ * 宿主可以给一个模块来源({@link Builder#modules}):模块是一段返回一张函数表的正文,名字也是一条路径({@code minecraft.work}、
  * {@code my.lumber}),脚本里就按这条路径用({@code my.lumber.chop(…)})。第一次用到时才向来源要正文、在同一个全局环境里跑一遍,所以
- * 每次运行拿到的都是来源此刻的那一份。路径上已经有一张宿主函数表的模块不另占名字,它的函数加进那张表({@code numen.move.walk} 就是
- * 这样进 {@code numen.move} 的)。没用到的模块不读;一个模块读不通、跑出错、没返回表,出错的是用到它的那一行。读一张表里没有的名字、
+ * 每次运行拿到的都是来源此刻的那一份。路径上已经有一张宿主函数表的模块不另占名字,它的函数加进那张表({@code minecraft.move.walk} 就是
+ * 这样进 {@code minecraft.move} 的)。没用到的模块不读;一个模块读不通、跑出错、没返回表,出错的是用到它的那一行。读一张表里没有的名字、
  * 或一个既不是全局也不是模块的名字就是错({@link Builder#missing}、{@link Builder#unknown} 给那句话,写错的名字当场说有哪些)。
  * 行号只记脚本自己那一段:模块里的函数调宿主函数时,{@link #currentLine} 说的是脚本里调这个模块函数的那一行,结局停在的也是脚本里的
  * 那一行。
  *
  * <h2>宿主登记的名字钉死</h2>
- * 宿主登记的全局函数、路径上的每一张表,以及表里的每个宿主函数,脚本都换不掉、遮不住:{@code numen = {}}、
- * {@code numen.move = {}}、{@code function numen.move.go() end}、{@code rawset(numen.move, "go", f)} 一律在那一行报错(那句话由
- * {@link Builder#redefined} 给)。往宿主的表里加别的名字照常(模块就是这样往 {@code numen.move} 里加 {@code to} 的)。
+ * 宿主登记的全局函数、路径上的每一张表,以及表里的每个宿主函数,脚本都换不掉、遮不住:{@code minecraft = {}}、
+ * {@code minecraft.move = {}}、{@code function minecraft.move.go() end}、{@code rawset(minecraft.move, "go", f)} 一律在那一行报错(那句话由
+ * {@link Builder#redefined} 给)。往宿主的表里加别的名字照常(模块就是这样往 {@code minecraft.move} 里加 {@code to} 的)。
  *
  * <h2>桥接</h2>
  * 宿主函数按 {@code 表的路径.函数名}(或全局名)登记,收按顺序的参数、交回一个值;值在两边按 {@link #toJava}/{@link #toLua} 换:nil 是
@@ -71,7 +71,7 @@ import java.util.regex.Pattern;
  *
  * <h2>带方法的值</h2>
  * 宿主交回的值里可以有 {@link Instance}:一个值,加上它是哪个类、类的方法写在哪个模块里。换成 Lua 值时,那个模块里与类同名的表
- * 是它的元表({@code numen.shape} 里的 {@code Pos}:{@code p:offset(1, 0, 0)}、{@code p + q})。模块此刻不在,它就是一张普通的表。
+ * 是它的元表({@code minecraft.shape} 里的 {@code Pos}:{@code p:offset(1, 0, 0)}、{@code p + q})。模块此刻不在,它就是一张普通的表。
  * 交回宿主时元表不算数据({@link #toJava} 只读表里存的东西)。
  *
  * <h2>错误值</h2>
@@ -133,7 +133,7 @@ public final class LuaSandbox {
      * 宿主交回的一个带方法的值:换成 Lua 值时,模块 {@code home} 里叫 {@code type} 的那张表是它的元表。
      *
      * @param type  类名,也是模块里那张元表的名字({@code Pos})
-     * @param home  方法写在哪个模块里({@code numen.shape})
+     * @param home  方法写在哪个模块里({@code minecraft.shape})
      * @param value 值本身(Java 值,见类注释"桥接";里面还可以有 Instance)
      */
     public record Instance(String type, String home, Object value) {}
@@ -216,6 +216,54 @@ public final class LuaSandbox {
         LuaString.s_metatable = STRING_META.lock();
     }
 
+    /**
+     * 宿主交给脚本的每一串(列表)共用的元表:读一个表里没有的、不是整数的键(下标以外的字段名)是错而不是 nil。列表只有下标;
+     * 在列表上读 {@code .count} 几乎总是把一串当成了一个值,读成 nil 会让脚本带着错的结论往下走。整数键(越界得 nil)、{@code #}、
+     * {@code ipairs}、{@code pairs}、脚本自己写进去的键都照常;一条记录(Block、Entity)是另一种表,不挂它。全 JVM 一份、锁住。
+     */
+    private static final ReadOnlyTable LIST_META = new ReadOnlyTable("the list metatable");
+
+    static {
+        LIST_META.rawset(LuaValue.INDEX, new VarArgFunction() {
+            @Override
+            public Varargs invoke(Varargs in) {
+                LuaValue key = in.arg(2);
+                if (key.isnumber() && key.todouble() == Math.rint(key.todouble())) {
+                    return LuaValue.NIL;
+                }
+                throw new LuaError(noField(in.arg1(), key));
+            }
+        });
+        LIST_META.lock();
+    }
+
+    /** 一串被当成一条记录读时说的话:它是几项的一串、怎么读它、各项有哪些字段(取第一项)。 */
+    private static String noField(LuaValue list, LuaValue key) {
+        int n = list.rawlen();
+        StringBuilder text = new StringBuilder("this is a list of ").append(n).append(n == 1 ? " item" : " items")
+                .append(" (use #list, list[1], ipairs(list)); it has no field '").append(key.tojstring()).append("'");
+        LuaValue first = list.rawget(1);
+        if (first.istable()) {
+            Set<String> fields = new TreeSet<>();
+            for (Varargs kv = first.next(LuaValue.NIL); !kv.arg1().isnil(); kv = first.next(kv.arg1())) {
+                if (kv.arg1().isstring()) {
+                    fields.add(kv.arg1().tojstring());
+                }
+            }
+            if (!fields.isEmpty()) {
+                text.append(". Each item has: ").append(String.join(", ", fields));
+            }
+        }
+        return text.toString();
+    }
+
+    /** 宿主的一串换成的 Lua 表(项由调用方从 1 起填):挂上 {@link #LIST_META}。 */
+    private static LuaTable newList(int size) {
+        LuaTable t = new LuaTable(size, 0);
+        t.setmetatable(LIST_META);
+        return t;
+    }
+
     static {
         Globals g = standardGlobals();
         Set<String> names = new TreeSet<>();
@@ -235,7 +283,7 @@ public final class LuaSandbox {
     private final Limits limits;
     private final Consumer<String> print;
     private final Map<String, HostFunction> globals;
-    /** 表的路径({@code numen.work})→ 表里的宿主函数。 */
+    /** 表的路径({@code minecraft.work})→ 表里的宿主函数。 */
     private final Map<String, Map<String, HostFunction>> tables;
     /** 模块从哪来;没给是 null(读不认得的全局名照 Lua 的老样子是 nil)。 */
     private final ModuleSource modules;
@@ -249,13 +297,13 @@ public final class LuaSandbox {
     private final Missing missing;
     /** 脚本给宿主登记的名字赋值时报的那句话。 */
     private final Redefined redefined;
-    private final Excess excess;
+    private final Mismatched mismatched;
     /** 错误值的表写成文字:错误元表的 {@code __tostring},没接住时结局的那句话。 */
     private final java.util.function.Function<Map<String, Object>, String> errors;
     /** {@code print} 一张没有 {@code __tostring} 的表时怎么写它(换成 Java 值之后)。 */
     private final java.util.function.Function<Object, String> show;
 
-    /** 脚本读路径上一张表里没有的名字({@code numen.work.dgi}、{@code numen.wrok}):报什么错。 */
+    /** 脚本读路径上一张表里没有的名字({@code minecraft.work.dgi}、{@code minecraft.wrok}):报什么错。 */
     @FunctionalInterface
     public interface Missing {
 
@@ -278,7 +326,7 @@ public final class LuaSandbox {
         List<String> names();
 
         /**
-         * 模块里声明了形参的函数与类的方法:模块一装上,它们就换成多给实参当场报错({@link Builder#excess})的那一种。没声明的
+         * 模块里声明了形参的函数与类的方法:模块一装上,它们就换成多给实参、实参种类不对当场报错({@link Builder#mismatched})的那一种。没声明的
          * 不查。
          */
         default List<Signature> signatures(String module) {
@@ -291,9 +339,9 @@ public final class LuaSandbox {
      *
      * @param type   它是哪个类的方法(模块里那张同名的表,{@code Pos}),方法的第一个实参是 self、不在 {@code params} 里;模块自己的函数是 null
      * @param name   函数名
-     * @param params 形参名,按声明的顺序;有 {@code ...} 的收下余下全部,不查个数
+     * @param params 形参,按声明的顺序;有 {@code ...} 的收下余下全部,不查个数
      */
-    public record Signature(String type, String name, List<String> params) {
+    public record Signature(String type, String name, List<Param> params) {
 
         public Signature {
             params = List.copyOf(params);
@@ -301,21 +349,55 @@ public final class LuaSandbox {
 
         /** 最多收几个实参(算上 self);收下余下全部的没有上限。 */
         int max() {
-            return params.contains("...") ? Integer.MAX_VALUE : params.size() + (type == null ? 0 : 1);
+            return params.stream().anyMatch(p -> p.name().equals("...")) ? Integer.MAX_VALUE
+                    : params.size() + (type == null ? 0 : 1);
+        }
+
+        /** 有没有哪个形参要核对实参的种类。 */
+        boolean checksKinds() {
+            return params.stream().anyMatch(p -> !p.accepts().isEmpty());
         }
     }
 
-    /** 模块函数收到比声明的形参多的实参:报什么错。 */
+    /**
+     * 一个形参。沙箱只认 {@code accepts} 里 {@code type()} 给的那几个名字,{@code declared} 原样还给报错的人。
+     *
+     * @param name     形参名
+     * @param declared 声明里写的类型原文,不透明;没写是 null
+     * @param accepts  收哪几种 Lua 基本类型({@code "nil"}、{@code "boolean"}、{@code "number"}、{@code "string"}、{@code "table"});
+     *                 空是不核对
+     */
+    public record Param(String name, String declared, java.util.Set<String> accepts) {
+
+        public Param {
+            accepts = java.util.Set.copyOf(accepts);
+        }
+    }
+
+    /** 模块函数的调用和它声明的对不上:多给了实参,或一个实参的种类不对。 */
+    public sealed interface Mismatch {
+
+        /** @param given 给了几个实参(不算方法的 self,显式给的 nil 也算) */
+        record TooMany(int given) implements Mismatch {}
+
+        /**
+         * @param position 是第几个形参(从 1 起,不算方法的 self)
+         * @param got      给的实参的 Lua 基本类型名,没给是 {@code "nil"}
+         */
+        record WrongKind(int position, String got) implements Mismatch {}
+    }
+
+    /** 模块函数的调用对不上它的声明:报什么错。 */
     @FunctionalInterface
-    public interface Excess {
+    public interface Mismatched {
 
         /**
          * @param module 函数所在的模块
          * @param fn     声明的形参
-         * @param given  给了几个实参(不算方法的 self,显式给的 nil 也算)
+         * @param what   哪里对不上
          * @return 停在调用那一行的错误:一句话,或一张错误值的表
          */
-        ScriptError error(String module, Signature fn, int given);
+        ScriptError error(String module, Signature fn, Mismatch what);
     }
 
     /** 脚本读一个既不是全局、也不是模块的名字:报什么错。 */
@@ -352,7 +434,7 @@ public final class LuaSandbox {
         this.unknown = b.unknown;
         this.missing = b.missing;
         this.redefined = b.redefined;
-        this.excess = b.excess;
+        this.mismatched = b.mismatched;
         this.errors = b.errors;
         this.show = b.show;
         Map<String, Map<String, HostFunction>> t = new LinkedHashMap<>();
@@ -377,8 +459,11 @@ public final class LuaSandbox {
         private Missing missing = (table, key, present) -> new ScriptError("there is no function " + table + "." + key);
         private Redefined redefined = (table, key) -> new ScriptError((table == null ? "" : table + ".") + key
                 + " is a host function and cannot be replaced");
-        private Excess excess = (module, fn, given) -> new ScriptError(module + "." + fn.name() + " takes "
-                + fn.params().size() + " argument(s), got " + given);
+        private Mismatched mismatched = (module, fn, what) -> new ScriptError(module + "." + fn.name() + switch (what) {
+            case Mismatch.TooMany t -> " takes " + fn.params().size() + " argument(s), got " + t.given();
+            case Mismatch.WrongKind w -> " bad argument #" + w.position() + " (" + fn.params().get(w.position() - 1)
+                    .declared() + " expected, got " + w.got() + ")";
+        });
         private java.util.function.Function<Map<String, Object>, String> errors = String::valueOf;
         private java.util.function.Function<Object, String> show = String::valueOf;
 
@@ -404,9 +489,9 @@ public final class LuaSandbox {
             return this;
         }
 
-        /** 模块函数收到多余的实参时报的错:按它给的那句话停在调用那一行。 */
-        public Builder excess(Excess excess) {
-            this.excess = excess;
+        /** 模块函数的调用对不上它声明的形参(多给了实参、实参的种类不对)时报的错:按它给的那句话停在调用那一行。 */
+        public Builder mismatched(Mismatched mismatched) {
+            this.mismatched = mismatched;
             return this;
         }
 
@@ -429,22 +514,22 @@ public final class LuaSandbox {
         public Builder function(String name, HostFunction fn) {
             checkName(name);
             if (tables.keySet().stream().anyMatch(t -> head(t).equals(name)) || globals.put(name, fn) != null) {
-                throw new IllegalArgumentException("全局名 " + name + " 登记了两次");
+                throw new IllegalArgumentException("global " + name + " is registered twice");
             }
             return this;
         }
 
-        /** 登记 {@code table.name} 这个函数:{@code table} 是表的路径({@code numen.work}),路径上的表没有就新建。 */
+        /** 登记 {@code table.name} 这个函数:{@code table} 是表的路径({@code minecraft.work}),路径上的表没有就新建。 */
         public Builder function(String table, String name, HostFunction fn) {
             for (String segment : table.split("\\.", -1)) {
                 checkName(segment);
             }
             checkName(name);
             if (globals.containsKey(head(table))) {
-                throw new IllegalArgumentException("全局名 " + head(table) + " 已经是一个函数");
+                throw new IllegalArgumentException("global " + head(table) + " is already a function");
             }
             if (tables.computeIfAbsent(table, t -> new LinkedHashMap<>()).put(name, fn) != null) {
-                throw new IllegalArgumentException(table + "." + name + " 登记了两次");
+                throw new IllegalArgumentException(table + "." + name + " is registered twice");
             }
             return this;
         }
@@ -478,10 +563,10 @@ public final class LuaSandbox {
 
         private static void checkName(String name) {
             if (!name.matches("[A-Za-z_][A-Za-z0-9_]*") || KEYWORDS.contains(name)) {
-                throw new IllegalArgumentException("在 Lua 里点不出来的名字: " + name);
+                throw new IllegalArgumentException("a name Lua cannot reach with a dot: " + name);
             }
             if (STANDARD_GLOBALS.contains(name)) {
-                throw new IllegalArgumentException("名字 " + name + " 是沙箱自带的全局");
+                throw new IllegalArgumentException("name " + name + " is a global the sandbox already has");
             }
         }
 
@@ -846,13 +931,14 @@ public final class LuaSandbox {
         }
 
         /**
-         * 表 {@code owner} 里叫 {@code fn.name()} 的函数换成先数实参的那一个:多于声明的形参就是 {@link Builder#excess} 那个错,
-         * 恰好或少给照常。数的是实参个数(显式给的 nil 也算),Lua 自己会悄悄丢掉多出来的。
+         * 表 {@code owner} 里叫 {@code fn.name()} 的函数换成先核对实参的那一个:先数个数,多于声明的形参就是 {@link Builder#mismatched}
+         * 那个错(显式给的 nil 也算一个,Lua 自己会悄悄丢掉多出来的);再按声明的顺序逐个看实参的 Lua 基本类型在不在形参收的几种里
+         * (没给的是 nil)。都对上才进函数体。没有上限也没有要核对的形参的,不换。
          */
         private void limit(String module, Signature fn, LuaValue owner) {
             LuaValue target = owner.istable() ? owner.rawget(fn.name()) : LuaValue.NIL;
             int max = fn.max();
-            if (!target.isfunction() || max == Integer.MAX_VALUE) {
+            if (!target.isfunction() || max == Integer.MAX_VALUE && !fn.checksKinds()) {
                 return;
             }
             int self = fn.type() == null ? 0 : 1;
@@ -860,7 +946,14 @@ public final class LuaSandbox {
                 @Override
                 public Varargs invoke(Varargs in) {
                     if (in.narg() > max) {
-                        throw luaError(excess.error(module, fn, in.narg() - self));
+                        throw luaError(mismatched.error(module, fn, new Mismatch.TooMany(in.narg() - self)));
+                    }
+                    for (int i = 0; i < fn.params().size(); i++) {
+                        Param param = fn.params().get(i);
+                        String got = in.arg(self + i + 1).typename();
+                        if (!param.accepts().isEmpty() && !param.accepts().contains(got)) {
+                            throw luaError(mismatched.error(module, fn, new Mismatch.WrongKind(i + 1, got)));
+                        }
                     }
                     return target.invoke(in);
                 }
@@ -915,7 +1008,7 @@ public final class LuaSandbox {
                 return value;
             }
             if (o instanceof List<?> list) {
-                LuaTable t = new LuaTable(list.size(), 0);
+                LuaTable t = newList(list.size());
                 for (int i = 0; i < list.size(); i++) {
                     t.rawset(i + 1, lua(list.get(i)));
                 }
@@ -939,7 +1032,7 @@ public final class LuaSandbox {
         private final Map<String, LuaValue> classMetas = new java.util.HashMap<>();
 
         /**
-         * 一个类的元表:模块 {@code home} 里叫 {@code type} 的表。跑的时候就是路径上那个模块(和程序里 {@code numen.shape.Pos} 是同一张,
+         * 一个类的元表:模块 {@code home} 里叫 {@code type} 的表。跑的时候就是路径上那个模块(和程序里 {@code minecraft.shape.Pos} 是同一张,
          * 比较、运算对得上);只读不跑时从 {@link Builder#classes} 另装一份。模块不在、或模块里没有这张表,是 null。
          * 向来源要模块、装模块、沿路径找表都只在第一次做:来源每问一次都要过库,一份答复有多少个值就问多少次。实测(她真实的模块库,
          * 一次读 5844 格再读 16384 格,共约 4.4 万个带方法的值)不记下要 10.6 秒,记下 1.1 秒。
@@ -1041,13 +1134,13 @@ public final class LuaSandbox {
 
     // ---- 路径 ----
 
-    /** 路径的第一段:{@code numen.work} 是 {@code numen}。 */
+    /** 路径的第一段:{@code minecraft.work} 是 {@code minecraft}。 */
     private static String head(String path) {
         int dot = path.indexOf('.');
         return dot < 0 ? path : path.substring(0, dot);
     }
 
-    /** 路径的外层:{@code numen.work} 是 {@code numen},只有一段的是空串。 */
+    /** 路径的外层:{@code minecraft.work} 是 {@code minecraft},只有一段的是空串。 */
     private static String parent(String path) {
         int dot = path.lastIndexOf('.');
         return dot < 0 ? "" : path.substring(0, dot);
@@ -1158,7 +1251,7 @@ public final class LuaSandbox {
             return LuaValue.valueOf(s);
         }
         if (o instanceof List<?> list) {
-            LuaTable t = new LuaTable(list.size(), 0);
+            LuaTable t = newList(list.size());
             for (int i = 0; i < list.size(); i++) {
                 t.rawset(i + 1, toLua(list.get(i)));
             }

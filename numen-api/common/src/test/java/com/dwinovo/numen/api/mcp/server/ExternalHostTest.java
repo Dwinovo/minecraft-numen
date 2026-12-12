@@ -1,13 +1,16 @@
 package com.dwinovo.numen.api.mcp.server;
 
 import com.dwinovo.numen.api.agent.inbox.ExternalWait;
+import com.dwinovo.numen.api.agent.llm.KeptPicture;
+import com.dwinovo.numen.api.agent.llm.PictureRef;
+import com.dwinovo.numen.api.agent.llm.Pictures;
 import com.dwinovo.numen.api.agent.llm.ToolOutcome;
+import com.dwinovo.numen.api.agent.provider.Picture;
 import com.dwinovo.numen.api.agent.tool.NumenTool;
 import com.dwinovo.numen.api.agent.tool.ToolCall;
 import com.dwinovo.numen.api.agent.tool.ToolHints;
-import com.dwinovo.numen.api.brain.Visits;
 import com.dwinovo.numen.api.permission.ConsentAnswer;
-import com.dwinovo.numen.api.permission.ConsentDesk;
+import com.dwinovo.numen.mcp.protocol.Content;
 import com.dwinovo.numen.mcp.server.McpHost;
 import com.dwinovo.numen.mcp.server.McpToken;
 import com.google.gson.JsonObject;
@@ -19,10 +22,10 @@ import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
-import java.util.function.Consumer;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -41,6 +44,14 @@ class ExternalHostTest {
         final List<String> answers = new ArrayList<>();
         final List<String> heard = new ArrayList<>();
         volatile String events;
+        volatile boolean onMain;
+        volatile String result;
+        volatile Pictures pictures = Pictures.NONE;
+
+        @Override
+        public boolean onMainThread() {
+            return onMain;
+        }
 
         @Override
         public CompletableFuture<String> guide(UUID companion) {
@@ -50,7 +61,7 @@ class ExternalHostTest {
         @Override
         public CompletableFuture<List<NumenTool>> tools() {
             return CompletableFuture.completedFuture(List.of(new Probe("zeta", ToolHints.UNKNOWN),
-                    new Probe("lua", new ToolHints("Run Lua program", false, true, false, true))));
+                    new Probe("Lua", new ToolHints("Run Lua program", false, true, false, true))));
         }
 
         @Override
@@ -90,25 +101,28 @@ class ExternalHostTest {
         }
 
         @Override
-        public CompletableFuture<Boolean> hear(UUID companion, String text, Visits.Channel channel) {
+        public CompletableFuture<Boolean> hear(UUID companion, String text, McpChannels.Channel channel) {
             heard.add(companion + ":" + text);
             channel.said(companion, "heard: " + text);
             return CompletableFuture.completedFuture(true);
         }
 
         @Override
-        public CompletableFuture<ConsentDesk.Reply> answer(UUID companion, long id, ConsentAnswer.Decision decision,
-                                                           String note) {
+        public CompletableFuture<Boolean> answer(UUID companion, long id, ConsentAnswer.Decision decision,
+                                                 String note) {
             answers.add(companion + "#" + id + ":" + decision + ":" + note);
-            return CompletableFuture.completedFuture(ConsentDesk.Reply.ANSWERED);
+            return CompletableFuture.completedFuture(true);
         }
 
         @Override
-        public CompletableFuture<String> invoke(UUID companion, String toolName, String argsJson,
-                                                Consumer<String> progress) {
-            progress.accept("step 1");
-            progress.accept("step 2");
-            return CompletableFuture.completedFuture(ToolOutcome.success("ran " + toolName + " " + argsJson));
+        public CompletableFuture<String> invoke(UUID companion, String toolName, String argsJson) {
+            return CompletableFuture.completedFuture(
+                    result != null ? result : ToolOutcome.success("ran " + toolName + " " + argsJson));
+        }
+
+        @Override
+        public CompletableFuture<Pictures> pictures(UUID companion) {
+            return CompletableFuture.completedFuture(pictures);
         }
     }
 
@@ -132,7 +146,7 @@ class ExternalHostTest {
 
     private final Hands hands = new Hands();
     private final McpChannels channels = new McpChannels();
-    private final ExternalHost host = new ExternalHost(owner -> hands, channels, "9.9.9");
+    private final ExternalHost host = new ExternalHost(hands, channels, "9.9.9");
 
     private static McpToken token(McpToken.Role role, McpToken.Scope scope) {
         return new McpToken(UUID.randomUUID().toString().substring(0, 8), UUID.randomUUID().toString(), OWNER, role, scope,
@@ -161,7 +175,7 @@ class ExternalHostTest {
     void aBrainSeesTheControlToolsThenHerToolBookSortedByName() throws Exception {
         List<McpHost.ToolInfo> tools = host.tools(BRAIN);
 
-        assertEquals(List.of("list_companions", "create_companion", "delete_companion", "get_events", "guide", "say", "lua",
+        assertEquals(List.of("list_companions", "create_companion", "delete_companion", "get_events", "guide", "say", "Lua",
                         "zeta"),
                 names(tools));
         McpHost.ToolInfo getEvents = tools.get(3);
@@ -212,19 +226,39 @@ class ExternalHostTest {
     // ---- 回执 ----
 
     @Test
-    void aProgramsReceiptCarriesItsEventsThenHerRuntimeStateAndTheBodysProgressIsForwarded() throws Exception {
+    void aProgramsReceiptCarriesItsEventsThenHerRuntimeState() throws Exception {
         hands.events = "<events>x</events>";
-        List<String> progress = new ArrayList<>();
         JsonObject lua = args("companion", "alice");
         lua.addProperty("code", "return 1");
+        lua.addProperty("description", "Return one");
 
-        McpHost.Result result = host.call(BRAIN, "lua", lua.toString(), 5, progress::add);
+        McpHost.Result result = host.call(BRAIN, "Lua", lua.toString(), 5, McpHost.Progress.NONE);
 
-        assertEquals(List.of("ran lua {\"code\":\"return 1\"}", "<events>x</events>",
+        assertEquals(List.of("ran Lua {\"code\":\"return 1\",\"description\":\"Return one\"}", "<events>x</events>",
                 "<runtime_state>of " + ALICE + "</runtime_state>"), result.texts());
         assertFalse(result.error());
         assertEquals(ALICE, result.subject());
-        assertEquals(List.of("step 1", "step 2"), progress);
+    }
+
+    @Test
+    void aReceiptWhosePicturesAreOnHandCarriesThemAsMcpImagesAfterTheText() throws Exception {
+        hands.result = ToolOutcome.success("saw a tree", List.of(new KeptPicture(new PictureRef("p1", "image/png"), "")));
+        hands.pictures = id -> id.equals("p1") ? new Picture("image/png", new byte[] {1, 2, 3}) : null;
+
+        McpHost.Result result = host.call(BRAIN, "Lua", args("companion", "alice").toString(), 5, McpHost.Progress.NONE);
+
+        assertEquals("saw a tree", result.texts().get(0));
+        assertEquals(List.of(new Content.Image("AQID", "image/png")), result.images());
+    }
+
+    @Test
+    void aPictureWhoseBytesAreNotOnHandIsLeftOutAndTheTextIsUnchanged() throws Exception {
+        hands.result = ToolOutcome.success("saw a tree", List.of(new KeptPicture(new PictureRef("gone", "image/png"), "")));
+
+        McpHost.Result result = host.call(BRAIN, "Lua", args("companion", "alice").toString(), 5, McpHost.Progress.NONE);
+
+        assertEquals("saw a tree", result.texts().get(0));
+        assertEquals(List.of(), result.images());
     }
 
     @Test
@@ -307,5 +341,15 @@ class ExternalHostTest {
         allowWithNote.addProperty("note", "sneaky");
         assertTrue(call(channel, "answer_consent", allowWithNote).error(), "附言只随拒绝");
         assertEquals(1, hands.answers.size());
+    }
+
+    // ---- 线程 ----
+
+    @Test
+    void aBlockingWaitOnTheClientMainThreadIsRefusedBeforeItCanWaitForItself() {
+        hands.onMain = true;
+
+        assertThrows(IllegalStateException.class,
+                () -> ExternalBrain.await(hands, new CompletableFuture<String>()));
     }
 }

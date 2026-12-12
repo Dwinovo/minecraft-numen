@@ -3,7 +3,7 @@ package com.dwinovo.numen.plugins.jei;
 import mezz.jei.api.IModPlugin;
 import mezz.jei.api.JeiPlugin;
 import mezz.jei.api.runtime.IJeiRuntime;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 
 /**
  * 向 JEI 报到,拿它的运行时。JEI 自己找这个类(NeoForge 扫 {@code @JeiPlugin},Fabric 读 {@code fabric.mod.json} 的
@@ -12,13 +12,13 @@ import net.minecraft.resources.Identifier;
 @JeiPlugin
 public final class NumenJeiPlugin implements IModPlugin {
 
-    private static final Identifier UID = Identifier.fromNamespaceAndPath("numen", "jei");
+    private static final ResourceLocation UID = ResourceLocation.fromNamespaceAndPath("numen", "jei");
 
     /** 此刻的运行时;JEI 还没载完或已退出是 null。 */
     private static volatile IJeiRuntime runtime;
 
     @Override
-    public Identifier getPluginUid() {
+    public ResourceLocation getPluginUid() {
         return UID;
     }
 

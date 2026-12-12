@@ -13,7 +13,6 @@ import com.dwinovo.numen.api.client.screen.NumenScreen;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
-import net.minecraft.resources.Identifier;
 import org.lwjgl.glfw.GLFW;
 
 /**
@@ -28,18 +27,12 @@ import org.lwjgl.glfw.GLFW;
 public final class NumenKeys {
 
     /** Dedicated vanilla Controls category so the binding is easy to find and rebind (Options → Controls → Numen). */
-    public static final KeyMapping.Category CATEGORY =
-            KeyMapping.Category.register(Identifier.fromNamespaceAndPath("numen_api", "companions"));
+    public static final String CATEGORY = com.dwinovo.numen.api.data.ModLanguageData.Keys.KEY_CATEGORY_NUMEN;
 
-    /**
-     * N — open the companion roster panel (or straight into chat with a single pet).
-     * 1.21.6+ vanilla binds Quick Actions to G by default, and vanilla's key lookup
-     * is one-mapping-per-key (Fabric keeps it; only NeoForge patches in multi-dispatch),
-     * so a G default would never receive clicks on Fabric.
-     */
+    /** G — open the companion roster panel (or straight into chat with a single pet). */
     public static final KeyMapping OPEN_ROSTER = new KeyMapping(
             com.dwinovo.numen.api.data.ModLanguageData.Keys.KEY_OPEN_ROSTER,
-            InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_N,
+            InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_G,
             CATEGORY);
 
     /** R(按住)— 同伴轮盘:滚轮/指向选中当前交互对象,松开确认。 */
@@ -68,28 +61,28 @@ public final class NumenKeys {
     public static void tick() {
         Minecraft mc = Minecraft.getInstance();
         while (OPEN_ROSTER.consumeClick()) {
-            if (mc.player != null && mc.gui.screen() == null) {
+            if (mc.player != null && mc.screen == null) {
                 NumenScreen.openWorkspace();
             }
         }
         while (COMPANION_WHEEL.consumeClick()) {
-            if (mc.player == null || mc.gui.screen() != null) {
+            if (mc.player == null || mc.screen != null) {
                 continue;
             }
             if (NumenRoster.instance().entries().isEmpty()) {
                 com.dwinovo.numen.api.client.hud.TalkHint.flash(I18n.get(Keys.KEYS_NO_COMPANION), 3000);
                 continue;
             }
-            mc.gui.setScreen(new CompanionWheelScreen());
+            mc.setScreen(new CompanionWheelScreen());
         }
         while (TALK_COMPANION.consumeClick()) {
-            if (mc.player == null || mc.gui.screen() != null) {
+            if (mc.player == null || mc.screen != null) {
                 continue;
             }
             // 有征询挂着先答征询:对象是最早在等的那位,不看准星——右上角弹出来说按这个键答的就是她
             var asking = com.dwinovo.numen.api.client.consent.ConsentCards.first();
             if (asking != null) {
-                mc.gui.setScreen(new CompanionChatScreen(Conversations.instance().of(asking.companion())));
+                mc.setScreen(new CompanionChatScreen(Conversations.instance().of(asking.companion())));
                 continue;
             }
             Conversation target = SelectedCompanion.resolveTarget();
@@ -98,10 +91,10 @@ public final class NumenKeys {
                         COMPANION_WHEEL.getTranslatedKeyMessage().getString()), 3000);
                 continue;
             }
-            mc.gui.setScreen(new CompanionChatScreen(target));
+            mc.setScreen(new CompanionChatScreen(target));
         }
         // 快捷语音:按下沿开录,抬起沿(或任何界面弹开)收音发送
-        boolean voiceDown = QUICK_VOICE.isDown() && mc.player != null && mc.gui.screen() == null;
+        boolean voiceDown = QUICK_VOICE.isDown() && mc.player != null && mc.screen == null;
         if (voiceDown && !voiceWasDown) {
             QuickVoice.press();
         } else if (!voiceDown && voiceWasDown) {

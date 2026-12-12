@@ -79,14 +79,16 @@ class TextFieldTest {
     }
 
     @Test
-    void anUnderlinedFieldDrawsOnlyItsBottomLine() {
+    void aFieldDrawsOneHairlineFrameAndNoFill() {
         UiRoot root = new UiRoot();
         TextField f = root.add(new TextField("", s -> {}).placeholder("告诉她该怎么做"));
         f.setBounds(10, 20, 100, 14);
         WidgetTestSupport.FakeSurface s = new WidgetTestSupport.FakeSurface();
         f.render(s, WidgetTestSupport.C, 0, 0, 0);
-        assertEquals(1, s.rects.size(), "不画卡壳,只有一道线");
-        assertArrayEquals(new int[]{10, 33, 100, 1}, s.rects.get(0), "线贴着底边、横跨整宽");
+        assertEquals(0, s.rects.size(), "没有底线,也没有别的直角笔");
+        assertEquals(1, s.rounds.size(), "只有一个框");
+        assertArrayEquals(new int[]{10, 20, 100, 14, 0, WidgetTestSupport.C.inputBorder()}, s.rounds.get(0),
+                "框就是字段的矩形:没有底,描边是输入框的那一档");
         assertTrue(s.texts.contains("告诉她该怎么做"), "占位照常");
     }
 
@@ -120,45 +122,39 @@ class TextFieldTest {
         assertTrue(s.texts.get(0).endsWith("…"));
     }
 
-    private static int[] accentLine(WidgetTestSupport.FakeSurface s) {
-        return s.rects.stream().filter(r -> r[3] == 2).findFirst().orElse(null);
-    }
-
     @Test
-    void theFocusLineGrowsFromTheClickAndRetractsWhenFocusIsLost() {
+    void focusAddsAnOuterRingAndDarkensTheFrameAndBothGoWhenFocusIsLost() {
         UiRoot root = new UiRoot();
         TextField f = root.add(new TextField("", s -> {}));
         f.setBounds(0, 0, 100, 14);
         WidgetTestSupport.FakeSurface s = new WidgetTestSupport.FakeSurface();
         f.render(s, WidgetTestSupport.C, -1, -1, 0);
-        assertEquals(null, accentLine(s), "没聚焦:只有一道细线");
+        assertEquals(1, s.rounds.size(), "没聚焦:只有框");
 
         root.mouseClicked(20, 5, 0);
         s.reset();
         f.render(s, WidgetTestSupport.C, 20, 5, 50);
-        int[] part = accentLine(s);
-        assertTrue(part != null && part[2] > 0 && part[2] < 100, "刚聚焦:强调色的线只展开了一截");
-        assertTrue(part[0] <= 20 && part[0] + part[2] > 20, "展开的那一截含着点击的位置");
+        assertEquals(2, s.rounds.size(), "刚聚焦:外面多出一圈,正在淡入");
 
         s.reset();
         f.render(s, WidgetTestSupport.C, 20, 5, 1000);
-        assertArrayEquals(new int[]{0, 12, 100, 2}, accentLine(s), "走满:整条");
+        assertEquals(WidgetTestSupport.C.textMuted(), s.rounds.get(1)[5], "走满:框的描边到了最淡的字色");
 
         root.mouseClicked(500, 500, 0);   // 点空白,失焦
         s.reset();
         f.render(s, WidgetTestSupport.C, -1, -1, 2000);
-        assertEquals(null, accentLine(s), "收回去了");
+        assertEquals(1, s.rounds.size(), "外面那一圈收回去了");
     }
 
     @Test
-    void anErrorShowsADangerLineInstead() {
+    void anErrorTurnsTheFrameDanger() {
         UiRoot root = new UiRoot();
         TextField f = root.add(new TextField("", s -> {}));
         f.setBounds(0, 0, 100, 14);
         f.setError("必填");
         WidgetTestSupport.FakeSurface s = new WidgetTestSupport.FakeSurface();
         f.render(s, WidgetTestSupport.C, -1, -1, 0);
-        assertArrayEquals(new int[]{0, 12, 100, 2}, accentLine(s), "出错:整条粗线,不等聚焦");
+        assertEquals(WidgetTestSupport.C.danger(), s.rounds.get(0)[5], "出错:框是危险色,不等聚焦");
     }
 
     @Test
@@ -192,6 +188,8 @@ class TextFieldTest {
         private boolean focused;
         /** -1 = 没人定位过,光标在末尾(香草 setValue 的行为)。 */
         private int cursor = -1;
+        /** 选区的另一头;-1 = 没有选中。 */
+        private int anchor = -1;
 
         FakeInput(String initial, Consumer<String> onChange) {
             this.text = initial;
@@ -208,6 +206,7 @@ class TextFieldTest {
         @Override public void setText(String s) { text = s; }
         @Override public int cursor() { return cursor < 0 ? text.length() : Math.min(cursor, text.length()); }
         @Override public void setCursor(int pos) { cursor = Math.max(0, Math.min(pos, text.length())); }
+        @Override public int selectionAnchor() { return anchor < 0 ? cursor() : anchor; }
         @Override public boolean focused() { return focused; }
         @Override public void setFocused(boolean f) { focused = f; }
         @Override public void moveTo(int x, int y, int w, int h) {}
@@ -222,6 +221,33 @@ class TextFieldTest {
         TextField f = root.add(new TextField(initial, s -> {}).numeric());
         assertNotNull(host.get(), "add 之后应当已经绑上宿主");
         return f;
+    }
+
+    @Test
+    void theHostsSelectionIsPaintedBehindTheText() {
+        UiRoot root = new UiRoot();
+        AtomicReference<FakeInput> host = new AtomicReference<>();
+        root.setInputFactory((initial0, onChange) -> {
+            FakeInput in = new FakeInput(initial0, onChange);
+            host.set(in);
+            return in;
+        });
+        TextField f = root.add(new TextField("hello world", s -> {}).bare(true));
+        f.setBounds(10, 20, 200, 14);
+        root.requestFocus(f);
+        WidgetTestSupport.FakeSurface s = new WidgetTestSupport.FakeSurface();
+        f.render(s, WidgetTestSupport.C, 0, 0, 500);   // 光标这一刻灭着
+        assertEquals(0, s.rects.size(), "nothing selected, nothing painted");
+
+        host.get().anchor = 0;   // 全选:另一头在开头,光标在末尾
+        f.render(s, WidgetTestSupport.C, 0, 0, 500);
+        assertEquals(1, s.rects.size());
+        assertArrayEquals(new int[]{10, 23, 11 * 6, 8}, s.rects.get(0), "from the first letter to the last");
+
+        s.rects.clear();
+        host.get().anchor = 6;   // 只选了 "world"
+        f.render(s, WidgetTestSupport.C, 0, 0, 500);
+        assertArrayEquals(new int[]{10 + 6 * 6, 23, 5 * 6, 8}, s.rects.get(0));
     }
 
     @Test
@@ -265,6 +291,14 @@ class TextFieldTest {
         final java.util.List<String> runs = new java.util.ArrayList<>();
         final java.util.List<Integer> colours = new java.util.ArrayList<>();
 
+        @Override public void fillGradient(int x, int y, int w, int h, int topArgb, int bottomArgb) {}
+        @Override public void pushPose() {}
+        @Override public void translate(float dx, float dy) {}
+        @Override public void scale(float k) {}
+        @Override public void popPose() {}
+        @Override public void pushAlpha(float factor) {}
+        @Override public void popAlpha() {}
+        @Override public float hairline() { return 1f; }
         @Override public void fillRect(int x, int y, int w, int h, int argb) {}
         @Override public void drawText(String t, int x, int y, int argb, boolean shadow) {
             runs.add(t);
@@ -274,6 +308,10 @@ class TextFieldTest {
         @Override public int lineHeight() { return 9; }
         @Override public void pushScissor(int x, int y, int w, int h) {}
         @Override public void popScissor() {}
+        @Override public void roundRect(float x, float y, float w, float h, float tl, float tr, float br, float bl, int fillArgb, int strokeArgb, float strokeWidth) {}
+        @Override public void drawIcon(String icon, float x, float y, float size, int argb, float degrees) {}
+        @Override public void drawHead(com.dwinovo.numen.api.client.ui.HeadSkin skin, float x, float y, float size, com.dwinovo.numen.api.client.ui.HeadPose pose, int argb) {}
+        @Override public void ring(float cx, float cy, float inner, float outer, float startDeg, float sweepDeg, int argb) {}
     }
 
     // ---- 多行(聊天输入框):假画布每字符 6px、行高 9 → 行距 10;宽 65 → 一行 9 字 ----

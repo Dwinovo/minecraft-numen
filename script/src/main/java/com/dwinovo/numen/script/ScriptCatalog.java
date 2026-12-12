@@ -5,11 +5,11 @@ import java.util.Map;
 import java.util.TreeMap;
 
 /**
- * 脚本里能调的:API 登记处的每个函数一个宿主函数 {@code 名字空间.组.函数}(第 ① 层,{@code numen.work.dig}),加上模块(用脚本语言写的
+ * 脚本里能调的:API 登记处的每个函数一个宿主函数 {@code 名字空间.组.函数}(第 ① 层,{@code minecraft.work.dig}),加上模块(用脚本语言写的
  * 库,按名字直接用:{@code my.lumber.chop(…)};和组同名的模块给那一组加函数)。目录由登记处现算交来(Numen API 的 {@code ApiRegistry}),
  * 这里不另记一份函数表。
  *
- * @param groups  组的全名({@code numen.work})→ 函数名 → 这个函数在脚本这一侧要知道的
+ * @param groups  组的全名({@code minecraft.work})→ 函数名 → 这个函数在脚本这一侧要知道的
  * @param modules 模块从哪来:用到时才问,所以每次运行读到的是此刻的正文
  * @param classes 声明了的类,按名字:返回值里哪些是带方法的值({@link ScriptType.Class#home})由它们说
  */
@@ -29,7 +29,7 @@ public record ScriptCatalog(Map<String, Map<String, Function>> groups, ModuleSou
     /** 模块从哪来。两个方法都可能在脚本的线程上被调。 */
     public interface ModuleSource {
 
-        /** 叫这个名字({@code numen.work}、{@code my.lumber})的模块此刻的正文;没有是 null。 */
+        /** 叫这个名字({@code minecraft.work}、{@code my.lumber})的模块此刻的正文;没有是 null。 */
         String code(String name);
 
         /** 有哪些模块,按名字排。 */
@@ -151,28 +151,32 @@ public record ScriptCatalog(Map<String, Map<String, Function>> groups, ModuleSou
         return out;
     }
 
-    /** 几种之一里这一种对不对得上这个值:列表对列表,表对表(类的必有字段都在),字符串、数、布尔对各自的。 */
+    /** 几种之一里这一种对不对得上这个值:基本值的种类对得上({@link ScriptType#kinds}),类的必有字段都在。说不出种类的都对得上。 */
     private boolean fits(Object value, ScriptType type) {
-        return switch (type) {
-            case ScriptType.Named n -> {
-                ScriptType.Class c = classes.get(n.name());
-                if (c != null && c.items() != null) {
-                    yield value instanceof java.util.List<?>;
-                }
-                yield value instanceof Map<?, ?> map && (c == null || c.fields().stream()
-                        .allMatch(f -> f.optional() || map.containsKey(f.name())));
-            }
-            case ScriptType.ListOf l -> value instanceof java.util.List<?>;
-            case ScriptType.MapOf m -> value instanceof Map<?, ?>;
-            case ScriptType.Table t -> value instanceof Map<?, ?>;
-            case ScriptType.Union u -> u.options().stream().anyMatch(o -> fits(value, o));
-            case ScriptType.Choice c -> value instanceof String;
-            case ScriptType.Simple s -> switch (s.name()) {
-                case "integer", "number" -> value instanceof Number;
-                case "string" -> value instanceof String;
-                case "boolean" -> value instanceof Boolean;
-                default -> true;
-            };
+        if (type instanceof ScriptType.Union u) {
+            return u.options().stream().anyMatch(o -> fits(value, o));
+        }
+        java.util.Optional<java.util.Set<ScriptType.Kind>> kinds = ScriptType.kinds(type, classes::get);
+        if (kinds.isPresent() && !kinds.get().contains(kindOf(value))) {
+            return false;
+        }
+        if (type instanceof ScriptType.Named n && value instanceof Map<?, ?> map) {
+            ScriptType.Class c = classes.get(n.name());
+            return c == null || c.fields().stream().allMatch(f -> f.optional() || map.containsKey(f.name()));
+        }
+        return true;
+    }
+
+    /** 一个值是哪种基本值;不是脚本里会有的值是 null。 */
+    private static ScriptType.Kind kindOf(Object value) {
+        return switch (value) {
+            case null -> ScriptType.Kind.NIL;
+            case Boolean b -> ScriptType.Kind.BOOLEAN;
+            case Number n -> ScriptType.Kind.NUMBER;
+            case String s -> ScriptType.Kind.STRING;
+            case java.util.List<?> l -> ScriptType.Kind.LIST;
+            case Map<?, ?> m -> ScriptType.Kind.TABLE;
+            default -> null;
         };
     }
 

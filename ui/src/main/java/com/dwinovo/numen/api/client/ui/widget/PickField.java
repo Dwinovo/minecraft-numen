@@ -6,7 +6,7 @@ import com.dwinovo.numen.api.client.ui.NumenTheme;
 import com.dwinovo.numen.api.client.ui.TextClip;
 
 /**
- * 按钮式字段:外观和输入框一样只有底线({@link FieldLine}),一行字——左边是当前值的名字、右边一小段次要文字
+ * 按钮式字段:外观和输入框一样是一个框({@link FieldFrame}),一行字——左边是当前值的名字、右边一小段次要文字
  * (id、主机名),最右一个 ›;点一下交给宿主去开{@link PickerBox}。它自己不存值,宿主换了值就 {@link #setText}。
  */
 public final class PickField extends Widget {
@@ -17,7 +17,9 @@ public final class PickField extends Widget {
     /** 悬停进度(0~1,HOVER_MS 走满),和下拉同一种收放。 */
     private float hoverT;
     private long lastFrameMs = -1;
-    private final FieldLine line = new FieldLine();
+    private final FieldFrame line = new FieldFrame();
+    /** 最右那枚 › 的边长。 */
+    private static final int CHEVRON = 10;
 
     public PickField(String main, String sub, Runnable onClick) {
         this.onClick = onClick;
@@ -44,13 +46,13 @@ public final class PickField extends Widget {
         hoverT = NumenStyle.hoverStep(hoverT, enabled && contains(mouseX, mouseY), dt);
         if (hoverT > 0.01f) {
             int overlay = ((int) (((c.hover() >>> 24) & 0xFF) * hoverT) << 24) | (c.hover() & 0xFFFFFF);
-            s.fillRect(x, y, w, h - 1, overlay);
+            s.roundRect(x, y, w, h, NumenStyle.R_CONTROL, overlay, 0, 0f);
         }
         line.draw(s, c, x, y, w, h, false, enabled && contains(mouseX, mouseY), false, nowMs);
-        int ty = y + (h - s.lineHeight()) / 2 + 1;
-        int caretX = x + w - 4 - s.textWidth("›");
-        s.drawText("›", caretX, ty, c.textSecondary(), false);
-        int right = caretX - 6;
+        int ty = NumenStyle.textTop(y, h);
+        int caretX = x + w - 4 - CHEVRON;
+        s.drawIcon("right", caretX, y + (h - CHEVRON) / 2f, CHEVRON, c.textMuted());
+        int right = caretX - 4;
         int left = x + NumenStyle.FIELD_PAD + 1;
         String subText = TextClip.fit(s, sub, Math.max(0, (right - left) * 2 / 5));
         int subW = s.textWidth(subText);

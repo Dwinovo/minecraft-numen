@@ -79,13 +79,35 @@ public final class OpenAIResponsesProvider implements LlmProvider {
         return m;
     }
 
+    /** 每条结果一个 {@code function_call_output};带图时 output 是 {@code input_text} 加 {@code input_image} 的数组。 */
     @Override
-    public JsonObject buildToolResultMessage(String toolCallId, String content) {
-        JsonObject out = new JsonObject();
-        out.addProperty("type", "function_call_output");
-        out.addProperty("call_id", toolCallId == null ? "" : toolCallId);
-        // 空输出接口不收
-        out.addProperty("output", content == null || content.isEmpty() ? "(no tool output)" : content);
+    public List<JsonObject> buildToolResultMessages(List<ToolResult> results) {
+        List<JsonObject> out = new ArrayList<>(results.size());
+        for (ToolResult result : results) {
+            JsonObject item = new JsonObject();
+            item.addProperty("type", "function_call_output");
+            item.addProperty("call_id", result.toolCallId() == null ? "" : result.toolCallId());
+            // 空输出接口不收
+            String text = result.text() == null || result.text().isEmpty() ? "(no tool output)" : result.text();
+            if (result.pictures().isEmpty()) {
+                item.addProperty("output", text);
+            } else {
+                JsonArray parts = new JsonArray();
+                JsonObject textPart = new JsonObject();
+                textPart.addProperty("type", "input_text");
+                textPart.addProperty("text", text);
+                parts.add(textPart);
+                for (Picture picture : result.pictures()) {
+                    JsonObject image = new JsonObject();
+                    image.addProperty("type", "input_image");
+                    image.addProperty("detail", "auto");
+                    image.addProperty("image_url", picture.dataUrl());
+                    parts.add(image);
+                }
+                item.add("output", parts);
+            }
+            out.add(item);
+        }
         return out;
     }
 
@@ -213,7 +235,7 @@ public final class OpenAIResponsesProvider implements LlmProvider {
                     includeEncryptedReasoning(body);
                 }
             }
-            case ON, BUDGET -> throw new IllegalStateException("ThinkingPlan 不会给 Responses 排出 " + wire.kind());
+            case ON, BUDGET -> throw new IllegalStateException("ThinkingPlan does not produce this for Responses: " + wire.kind());
         }
     }
 

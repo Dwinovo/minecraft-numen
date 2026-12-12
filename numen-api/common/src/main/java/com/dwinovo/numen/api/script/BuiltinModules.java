@@ -2,6 +2,7 @@ package com.dwinovo.numen.api.script;
 
 import com.dwinovo.numen.api.agent.scope.Handle;
 import com.dwinovo.numen.api.agent.scope.Scope;
+import com.dwinovo.numen.api.library.LibraryKind;
 import com.dwinovo.numen.script.ScriptEngine;
 
 import java.io.IOException;
@@ -16,8 +17,8 @@ import java.util.stream.Stream;
 
 /**
  * 随模组发布的 Lua 模块:Numen 与插件经 {@code NumenApi.bundleContent} 交来的 {@code numen/} 目录里的 {@code modules/<名字空间>/<组名><扩展名>}
- * (扩展名随脚本语言,{@link ScriptEngine#extension}),模块名是名字空间加组名({@code numen.work})。模块返回一张函数表,程序里
- * 以模块名直接用({@code numen.work.collect()});和第 ① 层的组同名的模块给那一组加函数。
+ * (扩展名随脚本语言,{@link ScriptEngine#extension}),模块名是名字空间加组名({@code plugin.work})。模块返回一张函数表,程序里
+ * 以模块名直接用({@code plugin.work.collect()});和第 ① 层的组同名的模块给那一组加函数。
  *
  * <p>它是 jar 里发的东西在进程里的一份登记:登记那一刻拦会坏事的,并给写法检查({@code ApiTester})与不带磁盘的文档读("只有出厂那一套"
  * 的 {@link Modules#factory})用。程序真正读的是服务器目录里同步出来的那一份,不是这里。
@@ -25,7 +26,7 @@ import java.util.stream.Stream;
  * <p>登记那一刻只拦会坏事的:名字合模块名的规矩(规矩只在 {@link Modules} 一处)、正文读得通(和运行时同一个编译器)、名字谁先
  * 登记归谁。不过当场抛出,模组起不来。开头那行说明、每个函数上面的注释是写法,缺了交给 {@code ApiTester} 的 lint 报告。
  *
- * <p>两侧都登记:大脑在服务端跑,公共代码在每个进程里各跑一遍。
+ * <p>两侧都登记:程序在服务端跑,模块清单在客户端备,公共代码在每个进程里各跑一遍。
  */
 public final class BuiltinModules {
 
@@ -36,6 +37,12 @@ public final class BuiltinModules {
      * @param summary 一句话说明(正文开头那行注释);没写是 null
      */
     public record Builtin(String code, String summary) {}
+
+    /** 一个根下放模块的目录名(模组与插件的资源)。 */
+    public static final String DIR = "modules";
+
+    /** 模块这种库:一条一个文件,{@code <根>/modules/<名字空间>/<组>.lua}。 */
+    public static final LibraryKind KIND = LibraryKind.files(DIR, ScriptEngine.IN_USE.extension());
 
     private static final SortedMap<String, Builtin> MODULES = new TreeMap<>();
 
@@ -65,7 +72,7 @@ public final class BuiltinModules {
             // 一批里有一个登记不了:已经登记的这几个一起撤回,不留半批
             registered.close();
             if (e instanceof IOException io) {
-                throw new UncheckedIOException("读不了目录 " + root, io);
+                throw new UncheckedIOException("cannot read the directory " + root, io);
             }
             throw (RuntimeException) e;
         }
@@ -80,17 +87,17 @@ public final class BuiltinModules {
      */
     public static synchronized Handle register(String name, String code) {
         ScriptEngine engine = ScriptEngine.IN_USE;
-        String what = "内置模块 " + name;
+        String what = "built-in module " + name;
         String badName = Modules.problem(name);
         if (badName != null) {
-            throw new IllegalArgumentException(what + " 的名字不行: " + badName);
+            throw new IllegalArgumentException(what + " has a bad name: " + badName);
         }
         if (MODULES.containsKey(name)) {
-            throw new IllegalArgumentException(what + " 登记了两次——名字谁先登记归谁");
+            throw new IllegalArgumentException(what + " is registered twice — a name belongs to whoever registers it first");
         }
         String problem = engine.check(name, code);
         if (problem != null) {
-            throw new IllegalArgumentException(what + " 读不通: " + problem);
+            throw new IllegalArgumentException(what + " cannot be parsed: " + problem);
         }
         Builtin made = new Builtin(code, engine.summary(code));
         MODULES.put(name, made);

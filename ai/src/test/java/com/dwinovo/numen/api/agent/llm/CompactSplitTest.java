@@ -29,7 +29,7 @@ class CompactSplitTest {
     private static final LlmEndpoint PLAIN = LlmEndpoint.unresolved("");
     /** 要求带工具调用的助手消息回传 reasoning_content 的端点(DeepSeek)。 */
     private static final LlmEndpoint DEEPSEEK = new LlmEndpoint("deepseek", "https://api.deepseek.com", Map.of(), "k", "",
-            new ModelSpec("deepseek-v4", ThinkingTable.AUTO_ONLY, true), 64_000,
+            new ModelSpec("deepseek-v4", ThinkingTable.AUTO_ONLY, true, false), 64_000,
             Compats.resolve(Api.CHAT, "deepseek", "https://api.deepseek.com", "deepseek-v4", ThinkingTable.AUTO_ONLY, null),
             RequestOptions.NONE, 16_384, 20_000);
 
@@ -178,5 +178,24 @@ class CompactSplitTest {
         var split = CompactSplit.byRecentBudget(h, 6_000, DEEPSEEK);
 
         assertTrue(split.kept().size() > 4 * 3, "kept=" + split.kept().size());
+    }
+
+    private static LlmEndpoint endpointTaking(boolean images) {
+        return new LlmEndpoint("p", "https://example.test", Map.of(), "k", "",
+                new ModelSpec("m", ThinkingTable.AUTO_ONLY, true, images), 64_000,
+                Compats.resolve(Api.CHAT, "p", "m", "https://example.test", ThinkingTable.AUTO_ONLY, null),
+                RequestOptions.NONE, 16_384, 20_000);
+    }
+
+    @Test
+    void aPictureCostsAFixedAmountNotItsBytesAndOnlyForAModelThatSeesIt() {
+        ConvoState.Msg plain = new ConvoState.Msg.Tool("c", ToolOutcome.success("saw"));
+        ConvoState.Msg withTwo = new ConvoState.Msg.Tool("c", ToolOutcome.success("saw",
+                List.of(new KeptPicture(new PictureRef("a", "image/png"), ""), new KeptPicture(new PictureRef("b", "image/png"), ""))));
+
+        assertEquals(CompactSplit.estimateTokens(plain, endpointTaking(true)) + 2 * CompactSplit.PICTURE_TOKENS,
+                CompactSplit.estimateTokens(withTwo, endpointTaking(true)));
+        assertEquals(CompactSplit.estimateTokens(plain, endpointTaking(false)),
+                CompactSplit.estimateTokens(withTwo, endpointTaking(false)), "不收图的型号发出去的只是一句字");
     }
 }

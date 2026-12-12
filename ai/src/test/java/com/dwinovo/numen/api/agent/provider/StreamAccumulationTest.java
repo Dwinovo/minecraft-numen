@@ -80,6 +80,23 @@ class StreamAccumulationTest {
         assertDoesNotThrow(() -> JsonParser.parseString(wire));
     }
 
+    /** Gemini 的思考签名挂在单个 tool_call 的 extra_content 里,少带一次下一轮就是 400。 */
+    @Test
+    void nonStandardFieldsOnAToolCallGoBackOnThatSameCall() {
+        OpenAIProvider p = Wire.chat();
+        StreamAccumulator acc = new StreamAccumulator();
+        p.accumulateChunk(chunk("{\"choices\":[{\"delta\":{\"tool_calls\":["
+                + "{\"index\":0,\"id\":\"c1\",\"type\":\"function\",\"function\":{\"name\":\"look\",\"arguments\":\"{}\"},"
+                + "\"extra_content\":{\"google\":{\"thought_signature\":\"sig\"}}},"
+                + "{\"index\":1,\"id\":\"c2\",\"type\":\"function\",\"function\":{\"name\":\"dig\",\"arguments\":\"{}\"}}"
+                + "]},\"finish_reason\":\"tool_calls\"}]}"), acc);
+
+        var sent = p.assistantToRequestItems(p.finalizeStream(acc)).get(0).getAsJsonArray("tool_calls");
+        assertEquals(chunk("{\"google\":{\"thought_signature\":\"sig\"}}"), sent.get(0).getAsJsonObject().get("extra_content"));
+        assertFalse(sent.get(0).getAsJsonObject().has("index"), "index 只属于流式增量,不回传");
+        assertEquals(java.util.Set.of("id", "type", "function"), sent.get(1).getAsJsonObject().keySet(), "没带的不编");
+    }
+
     @Test
     void usageAndFinishReasonCaptured() {
         OpenAIProvider p = Wire.chat();

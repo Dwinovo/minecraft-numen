@@ -38,7 +38,7 @@ public final class OnHer {
      * @param values  目标之后的值,各自需要时加引号
      */
     public List<String> run(String command, String... values) {
-        MinecraftServer server = her.level().getServer();
+        MinecraftServer server = her.getServer();
         Echo echo = new Echo(server.shouldInformAdmins());
         her.fakeClient().runCommand(echo::toHer, () -> server.getCommands().performPrefixedCommand(
                 server.createCommandSourceStack().withSource(echo.source()).withCallback(echo), line(name(), command, values)));
@@ -50,11 +50,11 @@ public final class OnHer {
      * 模组自己维护的清单(有哪些模型、一个模型有哪些贴图)从这里问。
      */
     public List<String> next(String command, String... values) {
-        CommandDispatcher<CommandSourceStack> dispatcher = her.level().getServer().getCommands().getDispatcher();
+        CommandDispatcher<CommandSourceStack> dispatcher = her.getServer().getCommands().getDispatcher();
         String typed = line(name(), command, values) + " ";
         List<String> out = new ArrayList<>();
         for (String text : Completions.texts(Completions.at(
-                dispatcher.parse(typed, her.level().getServer().createCommandSourceStack()), typed.length()))) {
+                dispatcher.parse(typed, her.getServer().createCommandSourceStack()), typed.length()))) {
             out.add(value(text));
         }
         return out;

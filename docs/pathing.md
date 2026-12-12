@@ -59,7 +59,7 @@ Numen 只经本模块寻路,旧的 `core/pathing` 已删除;下一步是合回 1
 
 ```
             ┌───────────────────────── Numen ───────────────────────────────┐
-            │ 任务 / 命令 / 感知    适配层 numen/nav:端口实现、路线簿、文案渲染 │
+            │ 任务 / 命令 / 感知    适配层 plugins/minecraft/nav:端口实现、路线簿、文案渲染 │
             └───────────────┬───────────────────────────────┬────────────────┘
                             │ 只经门面                        │ 实现端口
 ┌──────────────────────── pathing 模块(只依赖原版 MC)─────────────────────────┐
@@ -95,7 +95,7 @@ Numen 只经本模块寻路,旧的 `core/pathing` 已删除;下一步是合回 1
 含不含水、可不可能是可攀爬的、伤不伤身。推不出"什么都不用想"的状态既不是 `PASS` 也不是 `WHOLE`，搜索碰到就走精确的几何。
 快照里每个读到的层另解成一组按格的标志字(`WorldSnapshot.cellFlags`)，读一格是两次数组下标。
 
-够得着(`Reach`)、看得见(`Sight`)、放方块时点哪一面(`Faces`)、放下去落在哪一格(`Replaceable`)是身体自己的事实，规划与身体共用一份，在 Numen API 的 `com.dwinovo.numen.api.entity`(`Reach` 只认眼睛的位置与交互距离，站在某一列时眼睛在哪由 `BodyStats.eye` 算)。
+够得着(`Reach`)、放方块时贴着哪一面(`Faces`)、放下去落在哪一格(`Replaceable`)是身体自己的事实，规划与身体共用一份，在 Numen API 的 `com.dwinovo.numen.api.entity`(`Reach` 只认眼睛的位置与交互距离，站在某一列时眼睛在哪由 `BodyStats.eye` 算)。点一格、挖一格只看够不够得着,中间隔着什么不问(body 0011);看不看得见(`Sight`)只答感知 `minecraft.scan.sight`,寻路不用它。
 
 **空中**(`Kinematics` 里的一族逐刻步进,ADR 0042):`fly`(创造飞行)、`glide`(鞘翅滑翔)、`boost`(烟花推力)。状态是位置加速度,输入是这一刻的键(前后左右、
 跳、潜行、疾跑、偏航与俯仰、烟花在不在推),下一刻的状态出;公式只取自原版 1.21.1(`LocalPlayer.aiStep` 的升降、`LivingEntity.aiStep` 的小速度归零、`Player.travel`
@@ -162,6 +162,7 @@ A*、目标族、时钟端口与节点上限、异步派发与区块快照。
 有路伸进没加载的区块)时按 LSS-LRTA* 往边界推进:展开过的节点的估价抬高(`Learning`,从边界往里的一次 Dijkstra,只升不降,工作量随闭集与边数线性长)、记进这一趟的记忆(`TripMemory`),身体前进到边界上
 `g + 5·h` 最小的节点(`HandOver.TARGET_WEIGHT`,ADR 0032),走到那里的路线截到回得了头的地方。去哪、截到哪只在 `HandOver` 一处定,它只吃边界节点(走到它的价钱、估价、憋没憋着气),与搜索怎么组织无关。搜到能走到的地方都搜过了,就是真的到不了。接着一条路线往下搜时起点照上一步的落点与改动算
 (`Search.arrival`)。搜索读的节点面对的世界,是快照加上走到它的最近 8 步(`AStar.HISTORY`)做过的改动——斜着往山上凿台阶,下一级的脚下正是前几步挖开的格。
+改地形排在后面(ADR 0046):规格许挖或许放的搜索,派发口先按不改地形搜一遍(`ChangesLast`:至多 `NODES` = 2000 个节点、不限时,估价与原规格是同一份),到了目标或段终点就交这条路;没到才按原规格搜,第一遍的半程与学习都不留。价钱只管哪条路快,"为了快值不值得改世界"是先后次序,不折成价钱。
 快照以起点所在区块为中心、半径 `WorldSnapshot.SEARCH_RADIUS` 个区块。搜索经唯一的派发口(`Searches`)交给工作线程池,排队分两级:身体站着等的(从脚下搜、
 只搜不走的规划、诊断)先于身体边走边等的接续。
 
@@ -194,7 +195,7 @@ A*、目标族、时钟端口与节点上限、异步派发与区块快照。
     软代价:终点在折线上走到了哪(越远越好)、离折线多远(平方扣分)、折线末尾之外的重扣——所以远的时候一路疾飞,近了才松开,冲过头才按后退;离收处不到 4 格时只看
     滑停的点离收处那一点多远。换键有代价,一组至少按满 3 刻,推刹一旦按下按到停住(承诺锁存)。双击跳窗口里(`Controls.jumpWouldToggleFlight`)带跳的候选不挑。
   - 颈部 `Neck`(身体层,`Look.steer`):闭环二阶跟踪,角速度与角加速度都有上限,两轴一起到位,推演里复制同一个值,所以推演看到的朝向与真身体一致。
-    只接在飞行里;步行的转头(`Look.turn`、`faceToward`,按鼠标像素取整)没动,步行评测不变。
+    只接在飞行里;步行的转头(`Look.turn`、`faceToward`)直接转到位。
   到点悬停算到:落在落点那一格的飞行范围里(`Stance.HOVER_SPAN`)、水平在格子中心附近、速度小到停住。认步、起点都认飞着的格(`Origin`、`Stance.at(…, flying)`)。
 - 实际改动记在账里(真放下的、真挖掉的),随结局交出。
 
@@ -227,7 +228,7 @@ EditLedger edits = run.stop();              // 叫停也交出实际账
 
 身体快照 `BodySnapshot` 不是端口，是宿主派发时从真实身体上抄下来交进来的值;规划与执行复核读同一个形状。
 
-### Numen 适配层(`numen/.../nav/`)
+### Numen 适配层(`plugins/minecraft/.../nav/`)
 
 - 端口的实现:`CompanionPorts`(组端口、组成本模型)、`GateTerrain`
   (`TerrainPolicy`)、`ThrowawayBlocks`(`Materials`);`Threats` 由 `Menace.dangers` 答。
@@ -237,13 +238,13 @@ EditLedger edits = run.stop();              // 叫停也交出实际账
   `Walking.spec`,没路就照实收场。
 - 说给模型:结局、实际账、身体动作、路上被拒的格、不改地形的活要改的格渲染成英文、结局到 `FailureType` 的
   映射,只在 `NavText`;旅程账 `Journey`。
-- 给模型的寻路只有 `numen.move.walk`、`fly`、`glide`、`away`、`follow`(走、创造飞行与滑翔由调用方说,寻路不比价钱,ADR 0043、0044):去哪儿 `Where`、怎样算到 `Arrival`、编成目标 `Destination`,走路的任务
+- 给模型的寻路只有 `minecraft.move.walk`、`fly`、`glide`、`away`、`follow`(走、创造飞行与滑翔由调用方说,寻路不比价钱,ADR 0043、0044):去哪儿 `Where`、怎样算到 `Arrival`、编成目标 `Destination`,走路的任务
   `MoveToCompanionTask`,没有计划、承诺、途经点(见 `adr/pathing/0016-model-says-where-only.md`)。
 - 第 0 层按她的身体在活世界上答:她在哪个节点 `Feet`、她身边的地形 `Terrain`(待不待得住、能不能站、身体放不放得下、
   种类、托着她的格、迈不迈得进下一列;`scan_around`、钓鱼站位、建造表演、跟随落脚都问它)。
 - 挖一格的定价 `DigQuote`(挖矿挑目标),建造工地的位置代价 `BuildSite`,船 `BoatNav`(读 `Terrain`)。
 
-Numen 在适配层之外只 import 门面(`api`)、规格(`spec`)、目标族(在 `search` 包里)与身体机制(`body`:键盘、快捷栏、瞄准、准星);
+Numen 在适配层之外只 import 门面(`api`)、规格(`spec`)、目标族(在 `search` 包里)与身体机制(Numen API 的键盘、快捷栏、视角、鼠标);
 门面交出的数据里带的下层值类型(改动 `Edit`、实际账 `EditLedger`、生物 `Threat`、格子种类 `Semantics.Kind`)照读,
 地形几何、成本模型、执行层的机器只在适配层里接。
 
@@ -253,9 +254,9 @@ Numen 在适配层之外只 import 门面(`api`)、规格(`spec`)、目标族(�
 ## 五、模块与构建
 
 - Gradle 模块 `pathing` 对着原版编译(neoForm),不含加载器代码,随 Numen 的两个加载器 jar 平铺发出(`numen-loader.gradle`)。
-  包名 `com.dwinovo.numen.pathing`。
+  包名 `com.dwinovo.numen.plugins.minecraft.pathing`。
 - 依赖只有 Minecraft、fastutil、slf4j,加上 Numen API 的瘦 api jar(和插件同一扇门,编译期只看得见 Numen API 公开的那部分:
-  `Controls`、`Look`、`Mouse`、`Hotbar`、`Physics`、`BodyAction`、`DigTime`、`Reach`、`Sight`、`Faces`、`Replaceable`);不依赖 `ai`、`agent`、Numen。往外的依赖在编译期就过不去。
+  `Controls`、`Look`、`Mouse`、`Hotbar`、`Physics`、`BodyAction`、`DigTime`、`Reach`、`Faces`、`Replaceable`);不依赖 `ai`、`agent`、Numen。往外的依赖在编译期就过不去。
 - Numen API 不依赖也不平铺 `pathing`;Numen 编译期依赖它(`compileOnly`),发行 jar 里平铺进去,不进 POM。联动插件不用它。
   模块本身没有单独的 maven 坐标。
 - Numen 在适配层之外只经门面(`api`)、规格(`spec`)、`search` 包里的目标族与身体端口(`body` 里只有 `Body`)使用寻路(见第四节 Numen 适配层)。
@@ -290,32 +291,32 @@ Numen 在适配层之外只 import 门面(`api`)、规格(`spec`)、目标族(�
 | 18 | 卡没卡住 | 12 处:执行器 6 种、状态机 2 种、导航 2 种、各任务、脱困反射、建造表演、`GoToThenDoTask` | 第 3 层 `Watchdog`,对外交出"在推进"信号 |
 | 19 | 进度量尺 | 导航用估价，goto 用欧氏距离，挖矿用挪没挪 2 格 | 第 3 层 `Watchdog` |
 | 20 | 搜索预算 | 改动预算只在规划时核，A* 不知道，重算不再核 | 第 2 层 |
-| 21 | 实际改了什么 | 执行器的账;任务旅程账;挖矿自己一份;`PlacedBlocks` 另记真实落点;坠落放水桶不记账(推断) | 第 3 层 `EditLedger`,只收鼠标 `Mouse` 的结果 |
-| 22 | 液体与危险 | `CellClass` 名单;各动作自查岩浆;生物危险两套(固定半径的 `Avoidance` 与 `Menace.dangerRadius`);压力板默认会踩、绊线当墙 | 第 0 层 `Semantics`(只由方块状态定的种类按状态查表,`Semantics.stateMask`,伤身的格 `Contact.harmful` 问它,不读邻格),代价归第 1 层;生物危险半径经 `Threats` 端口 |
+| 21 | 实际改了什么 | 执行器的账;任务旅程账;挖矿自己一份;坠落放水桶不记账(推断) | 第 3 层 `EditLedger`,只收鼠标 `Mouse` 的结果 |
+| 22 | 液体与危险 | `CellClass` 名单;各动作自查岩浆;生物危险两套(固定半径的 `Avoidance` 与 `Menace.dangerRadius`);压力板默认会踩、绊线当墙 | 第 0 层 `Semantics`(只由方块状态定的种类按状态查表,`Semantics.stateMask`,伤身的格 `Contact.harmful` 问它,不读邻格;伤身、机关、易碎、易踩坏四种是问来的,见"默认禁踩"一条与 ADR 0047),代价归第 1 层;生物危险半径经 `Threats` 端口 |
 | 23 | 落沙与漏液 | 每个动作各开一个窗口判"头顶会不会塌",范围不同 | 第 1 层 `DigRules` |
 | 24 | 门能不能开 | 规划里门格对所有动作可穿，只有平移会开门;门板朝向不看;有红石的铁门当墙 | 第 0 层语义 + 第 1 层前提 + 第 3 层开门控制器 |
 | 25 | 疾跑与跳(疾不疾跑、在哪一步收脚) | 水里定价不给疾跑折扣，执行照样疾跑;脱困反射、建造表演各自按跳;规划里 `Walk`、`Diagonal` 各定一份 `sprint`、`Ascend`、`Drop` 写死 `false`,执行里 `SprintPolicy` 再加一道、`Control.flows` 另定停不停 | 第 3 层 `Gait`(第六节第 39 行)。`SprintPolicy`、`Control.flows`、`Maneuver.sprint` 与各走法里的疾跑判断已并入后删除 |
-| 26 | 视角瞄点 | 执行器和放置各有一个步进器实例、各有一份"是否对准";一个管实体遮挡一个不管 | 身体机制 `Aim`(执行层与宿主共用) |
+| 26 | 视角瞄点 | 执行器和放置各有一个步进器实例、各有一份"是否对准";一个管实体遮挡一个不管 | 没有瞄点:点哪一格、哪一面由驱动者指名(`Mouse.dig(格)`、`Mouse.use(格, 面)`),转头只是朝它转一下(`Look.at`) |
 | 27 | 摔落上限与水桶 | 规划按血量、备货按规格原值、`willPlaceBucket` 当刻重算、`MLGChain` 按下落速度;"有没有水桶"四份 | 摔伤 `BodySnapshot.fallDamage`(按落差与落点方块,照原版 `fallOn`),受不受得起 `BodySnapshot.bears`(按血量),规格只能收紧(`CostModel.bearsFall`);水桶只给要接的坠落备(`Edit.Catch`) |
 | 28 | 世界边界 | A* 整格在内，挖放内缩一格 | 第 0 层 |
 | 29 | 区块加载与搜索视图 | `CachedNavView` 在工作线程读活的区块调色板，不是注释说的冻结快照 | 第 2 层 `WorldSnapshot`:派发时拷一份方块段;读到的层(一个区段里 16×16 格)第一次读时整层解开,之后读一格是数组下标,没读过的层一格不解;估价问到的层也读这里,按高度范围读,调色板一个区段问一遍 |
 | 30 | 目标格保护(sacred)、目标移动与重根 | 分散在 `GoalCompiler`、`PlayerNav`、`Goal.keepsStop` | 第 2 层:`Goal.protection`、`Goal.keepsStop`、`Favoring` |
-| 31 | 载具 | 起步时静默下载具,没报给模型 | 走路的一趟从不自己下车:`Precondition.sitting` 受理就拒绝并指 `numen.use.dismount()`;坐在船上去一处位置是 `MoveToCompanionTask` 驾船(`BoatNav`)。模块的 `Driver` 不碰载具 |
-| 32 | 看不看得见一格(视线)★ | 09-29 补查:瞄点射线(`Aim.hits`)、到达复核(`Driver.sees`:瞄点加准星比对)、`use block` 的遮挡(瞄点加准星比对)各一份;"用一格方块"的到达只判几何,真机上一半结局是到了看不见 | 第 0 层 `Sight`:搜索在快照上、执行在活世界上调同一个函数;挖一格时瞄哪几点是 `Sight.digPoints`(执行转头 `Look.point` 与规划都读它),准星路上要先清掉的软遮挡(脚下格里的草、花、单层雪:没有碰撞、有轮廓)是 `Sight.cover`,规划里 `Draft.dig`(开关门同)把它们列成这一步的挖掘改动、排在要挖的那一格前面,执行照改动表做;够得着的每个瞄点都隔着软遮挡以外的东西(压力板、绊线:有轮廓、不是软遮挡)时 `Sight.cover` 交 null,`Draft.uncover` 记 `OUT_OF_REACH`,这一步不成立(执行 `Look.point` 要直接看得见才动手) |
+| 31 | 载具 | 起步时静默下载具,没报给模型 | 走路的一趟从不自己下车:`Precondition.sitting` 受理就拒绝并指 `minecraft.use.dismount()`;坐在船上去一处位置是 `MoveToCompanionTask` 驾船(`BoatNav`)。模块的 `Driver` 不碰载具 |
+| 32 | 看不看得见一格(视线)★ | 09-29 补查:瞄点射线(`Aim.hits`)、到达复核(`Driver.sees`:瞄点加准星比对)、`use block` 的遮挡(瞄点加准星比对)各一份;"用一格方块"的到达只判几何,真机上一半结局是到了看不见 | 寻路不判:点一格、挖一格只看够不够得着(挑站位是 `Reach`,按下去那一刻是 `Mouse.reaches`),中间隔着什么不问(body 0011)。`Sight` 只答感知 `minecraft.scan.sight` |
 | 33 | 能憋多久、一步憋不憋气 ★ | 09-30 真机:规划不知道要憋气,把她带进封顶的水下洞穴;Numen 的换气本能按"氧气不到 240"另判,计划内的水下三秒就被它接管;之后本能改成"游到最近能呼吸处要多久加余量"读同一份 `Breath`(见第十三节"憋气") | 规则第 1 层 `Breath`(身体快照),眼睛换不换得了气第 0 层 `Semantics.breathless`,一步憋不憋气 `Maneuver.submerged`;搜索、执行复核、诊断同一份,见第十三节"憋气" |
 | 34 | 身体怎么动(速度、起跳、下落、攀爬、每种走法几何上的最短耗时) ★ | 靶场量到:`ActionCosts` 写死原版玩家的速度常数,`JUMP_ONE_BLOCK` 是"升到一格高"的 3.2 刻、不是"落在高一格上"的 9 刻;`BodyStats.jumpHeight` 只判跳不跳得上;`Steering` 自己一份地面加速、摩擦、空中加速和几刻落地。上一格的估价实际/估价 1.74 | 第 0 层 `Kinematics`(读 `BodyStats` 的移动速度、起跳力度、重力与调用方给的脚下方块量,照原版逐刻推);已并入:`ActionCosts` 的物理耗时、`BodyStats.jumpHeight`、`Steering` 自算的那份。代价、估价、`Steering` 预判、`Gait` 的落地预判(`dropLanding`)、起跳点(`riseTicks`)、`Watchdog` 期限基数都读它 |
-| 35 | 身体此刻在路线的哪一步(往前认、往后退、离开路线) | 段状态机里一段 `track`,与到达判定各数一份"落在路线之外多久" | 第 3 层 `Tracker`(窗口、离开路线的刻数随它走);路线与进度只在 `Course`。到达一格是站在这一格上,不是站在它的中心:下一级落地后在这一列里停住即可(`DropControl`,`Steering.stop` 的容许范围),冲劲带过了落点中心也不回身走回去;要原地动手时才回中心(`Control.settle`)。平走进了落点这一列、脚却还踩在比落点高的薄板顶上(开着的活板门的板,宽 3/16,身子的另一侧离开板的内沿离中心只有 1/80 格)时不收脚,接着朝中心走下来(`StrideControl.perched`),收脚能停准的精度不到这个数。攀爬一步的落点是站着的(脚手架每格顶上的板)时,往上爬到落点的高度就松开跳、往下穿过起步那块板就松开潜行,让板托住身子(`ClimbControl`),认步等的仍是稳稳站在落点上 |
+| 35 | 身体此刻在路线的哪一步(往前认、往后退、离开路线) | 段状态机里一段 `track`,与到达判定各数一份"落在路线之外多久" | 第 3 层 `Tracker`(窗口、离开路线的刻数随它走);路线与进度只在 `Course`。到达一格是站在这一格上,不是站在它的中心:下一级落地后在这一列里停住即可(`DropControl`,`Steering.stop` 的容许范围),冲劲带过了落点中心也不回身走回去;要原地动手时才回中心(`Control.settle`)。平走进了落点这一列、脚却还踩在比落点高的薄板顶上(开着的活板门的板,宽 3/16,身子的另一侧离开板的内沿离中心只有 1/80 格)时照常收脚:停在正点上(`Steering.stop`),身子就离开了板的内沿,落下去。攀爬一步的落点是站着的(脚手架每格顶上的板)时,往上爬到落点的高度就松开跳、往下穿过起步那块板就松开潜行,让板托住身子(`ClimbControl`),认步等的仍是稳稳站在落点上 |
 | 36 | 何时接着搜、想多久、怎么拼、末尾几步何时能开始走 ★ | 提前搜按路线的**代价**(含罚分)估剩余时间;接续段在一步开始之后才到时,这一步当成"后面没有路"收脚——同一条路线跑出的刻数取决于搜索线程快慢 | 第 3 层 `Continuation`:半程一交出就从它的终点接着搜(Baritone 的 plan-ahead),想多久是走到要等接续的那几步之前按运动学最短要多久(`Continuation.aheadTicks`,`Allowance.next`);末尾 `TAIL` 步要等"后面接什么"定下来才开始,接续段先到后到只改变等不等,不改变每一步怎么走;等的位置一定是待得住的节点:末尾那几步的头一步起点是攀着的就往前退(攀着不按键会顺梯滑下去,脚手架上蹲着也往下穿,没有保持的办法);接续段没搜出路线,走到终点后从脚下再搜(那时这一趟的记忆里多了接续段学到的东西,不是同一次搜索);接续证明终点是死路(从那里能走到的都搜过了)就不走进去,从此刻的位置重搜;这一趟的总预算用完不再接 |
 | 37 | 一步走不通之后 | 段状态机里的计数与常数:同一步三次收场、半程路线连续三段不更近收场 | 第 3 层 `Driver.fail`:这一步在这一趟的记忆里记为不通(`TripMemory.block`,第 54 行),只扔掉在走的路、从身体此刻的位置重搜这一段(`Driver.replan`,按 `Journal.Replan` 记原因);不再有"几次收场"的数,收场只有第 55 行一个判据。"这一步走不通"的几种认法共用 `Driver.fail`:往前核不成立(`AHEAD`,可以是后面几步里的一步);看护判卡住(`TIMEOUT`);身体落回前一步的起点(`FELL_BACK`);走着这一步身体落在了路线之外、或路线走完停住了却不在终点那一格并等满 `SETTLE_TICKS` 仍回不去(`LOST`)。只重搜不记,规划看不见的东西前面就会一圈圈走、期限每圈从头算 |
-| 38 | 停稳之后到没到(目标自己的判定、世界变了没有、视线复核) | 段状态机里一段 `arrive`,按键与下结论搅在一起 | 第 3 层 `Arrival`(只下结论、不碰身体);怎么停稳(按键、转向)归 `Steering` 与段状态机 |
-| 39 | 步态:疾不疾跑、带不带着冲劲进下一步、在哪一步收脚 ★ | 见第 25 行:五处各定一部分,坡上走、上交替整段跑不起来;`Maneuver.sprint` 是规划替执行做的决定 | 第 3 层 `Gait`:拿这一步和路线上紧接着的几步(`Continuation.TAIL`),从后往前一步步定。疾跑 = 身体跑得动(`CostModel.maySprint`)且这一步物理上跑得起来(`Maneuver.runnable`:站着起步、不潜行、不泡水、不原地改地形)且路径两侧站得稳(`Stepping.flanked`:空着的一侧是落坑就不跑;前后两步和这一步朝同一个方向、都是平走/上一级/下一级接成的直线上不看两侧,实测一格宽两侧悬空的台阶疾跑上下行偏离中心线最大 0.000 格,转弯、斜走、头尾一步照旧),冲劲带得进下一步或落点格里余量(`Stepping.slideRoom`)够在这一步收脚时停下(`Kinematics.stopDistance`);跑酷要助跑(`Maneuver.runUp`)就跑;下落不跑;下一级只在冲劲带进下一步时疾跑,要在落点上收脚的下一级不带冲劲,走到再快就落过落点那一列为止才松开、滑出边沿(`Steering.approach`,落点按 `Kinematics.dropLanding` 预判)。带冲劲进下一步 = 两步都在地上、这一步有水平方向、下一步不原地改地形、下一步不贴落坑、不是自由下落,下一步要收脚时它的落点接得住带进来的速度(它自己也带着冲劲往下走、或落点前面是堵滑不过去的墙 `Gait.wallAhead`——连着的台阶——就不用停),离地的下一级与跑酷要下一步同向(下一级冲出去按 `Kinematics.dropLanding` 预判落在哪:身体中心要仍压着这一步落点那一列的支撑,下一步是平的再宽一格;落过了外沿,身子只擦着边沿落下一刻就滑出去,认步认不出落在了哪一步、冲劲又没人收,收脚——飘得再远也不算落在后面连着的下一级上,身子落到这一步的落点那一层时压着这一步的支撑就落在它上面,`Gait.landsOnFooting`;疾跑落一格中心在 1.821,外沿再加半个身宽是 1.8,一格宽一格深的台阶疾跑会擦边,改平走,平走 1.617 压着 0.18),转弯时用不上的那份速度(转角不到直角是侧向分量,过了直角是全部)的停下距离不超过这一步落点格里的余量,不然收脚。价钱按物理上能达到的最快步态定(`Strides.pace`,读同一个 `runnable`),两者只在起步、收脚处有偏差 |
+| 38 | 停稳之后到没到(目标自己的判定、世界变了没有) | 段状态机里一段 `arrive`,按键与下结论搅在一起 | 第 3 层 `Arrival`(只下结论、不碰身体);怎么停稳归 `Steering` 与段状态机 |
+| 39 | 步态:疾不疾跑、带不带着冲劲进下一步、在哪一步收脚 ★ | 见第 25 行:五处各定一部分,坡上走、上交替整段跑不起来;`Maneuver.sprint` 是规划替执行做的决定 | 第 3 层 `Gait`:拿这一步和路线上紧接着的两步定。疾跑 = 身体跑得动(`CostModel.maySprint`)且这一步物理上跑得起来(`Maneuver.runnable`:站着起步、不潜行、不泡水、不原地改地形)且路径两侧站得稳(`Stepping.flanked`:空着的一侧是落坑就不跑;前后两步和这一步朝同一个方向、都是平走/上一级/下一级接成的直线上不看两侧,实测一格宽两侧悬空的台阶疾跑上下行偏离中心线最大 0.000 格,转弯、斜走、头尾一步照旧);落点再窄也照跑——收脚停得准(`Steering`,body 0010),不会冲过头;跑酷要助跑(`Maneuver.runUp`)就跑;下落不跑;下一级只在冲劲带进下一步时疾跑,要在落点上收脚的下一级走出边沿之后直接停到落点上(`Steering.stop`,空中也对得准)。带冲劲进下一步 = 两步都在地上、这一步有水平方向、下一步不原地改地形、下一步不贴落坑、不是自由下落,离地的下一级与跑酷要下一步同向(下一级冲出去按 `Kinematics.dropLanding` 预判落在哪:身体中心要仍压着这一步落点那一列的支撑,下一步是平的再宽一格;落过了外沿,身子只擦着边沿落下一刻就滑出去,认步认不出落在了哪一步、冲劲又没人收,收脚——飘得再远也不算落在后面连着的下一级上,身子落到这一步的落点那一层时压着这一步的支撑就落在它上面,`Gait.landsOnFooting`;疾跑落一格中心在 1.821,外沿再加半个身宽是 1.8,一格宽一格深的台阶疾跑会擦边,改平走,平走 1.617 压着 0.18);地上拐弯不用收脚,转过身的那一刻不朝新方向的速度就去掉了(`Steering`)。价钱按物理上能达到的最快步态定(`Strides.pace`,读同一个 `runnable`),两者只在起步、收脚处有偏差 |
 | 40 | 回不回得了头(一步之后能不能不改地形原路回到起点) ★ | 靶场量到:交出半程路线只看离目标多近,一截里含着回不了头的坠落,身体走到终点才发现下面接不上,`ravine_floor` 因此困在半腰 | 第 1 层 `Maneuver.reversible`,由 `Strides.reversible` 在每种走法的前提里判一次,读第 0 层几何与运动学:这一步自己改过的格已让身体站不回起点那一列(垫柱放在脚刚离开的格里)就回不去;站着落在站着的地方,落差在迈步高度内或回去那一步 `Stepping.between` 走得通(起跳最高 `Kinematics.jumpHeight`);落在攀着、浮着的地方,梯子爬得回岸沿、水里游到水面后岸沿不高过迈步高度,再 `Stepping.fromHold` 挪回去;往下挖穿的回去是起跳上一格;跑酷跳回去不比去时难。规划、交出策略、诊断都读这一个 |
 | 41 | 没到目标时往哪推进、交哪一截 ★ | `Driver.HAND_OVER` 与 `AStar.partial`、`MIN_PARTIAL` 各管一半;展开够一万个节点就交半程 | 第 2 层 `HandOver`(`AStar.advance` 只把边界节点交给 `HandOver.choose`):通到边界上总价最小的节点(总价平手取离目标近的),憋着气的边界节点不去;`HandOver.cut` 截到最后一个 `reversible` 的节点、也不是憋着气的节点,离起点不到 `MIN_PARTIAL` 格的不交,第一步就回不了头的换下一个边界节点(最多 `HandOver.TRIES` 个);到了目标的路线是完整的,不截 |
 | 42 | 没加载的区块怎么看 | 搜索快照读不到的列读出来是空气,当不当墙由加载进度碰运气 | 第 2 层 `AStar` + `Recall`:一步的前提读到了没加载的列,它成不成立就不知道,这一步不走,停因记成"未加载"(与前提读没读到那些列无关的步子不算);没到目标时交的半程也是 `HandOver` 的一截,停在已加载区域边上回得了头的节点上,身体走过去、区块加载了从那里接着搜 |
 | 43 | 水里一步的落点:浮着还是踩在水底上 ★ | 靶场 `long_300` 游过湖时三次"卡住":深水游进水底顶面正好在节点脚高上的浅水格,规划里落点是 `GROUND`(踩着水底),`SwimControl` 却一直按跳托住、浮在水底之上老远(原版水里不按键每刻只沉 0.005 格),段状态机等的是脚着地,等不到 | 第 1 层 `Stance`(水底有托着脚的碰撞箱就是站着)定落点姿势,第 3 层 `SwimControl` 照做:落点是站着的,到了落点那一列的中心就按住潜行沉到踩上水底,不再按跳;落点是浮着的才按跳托在水面。规划的每步耗时是 `Kinematics.wadeTicksPerBlock`,实测水里一步约 10.2 刻与估价一致;Numen 的换气本能算"游上去要多久"读同一个数(`Snapshots.swimTicksPerBlock`) |
-| 44 | 走路默认能不能挖放 | 模型每次写 `costs`;计划承诺又守"只改计划里列的格";权限层在第三处 | `Walking.spec`(可挖可搭、只看价钱,垫路料用出厂 `numen:throwaway`);能不能动哪一格只归第 14 行 |
+| 44 | 走路默认能不能挖放 | 模型每次写 `costs`;计划承诺又守"只改计划里列的格";权限层在第三处 | `Walking.spec`(可挖可搭、不改地形走得到就不改(第 2 层 `ChangesLast`,ADR 0046),垫路料用出厂 `numen:throwaway`);能不能动哪一格只归第 14 行 |
 | 45 | 主人拒了的格 | 拒绝即收场,模型再写 `avoid` 重新规划 | `Trip.consentRefused`:那一格这一趟里当墙、从当时的位置重新规划;同一行规则问出来的同一种东西不再问;绕不开才以 `denied` 收场 |
-| 46 | 动手的活够不够得着、够不着怎么办 | 判据在动作里,走过去是模型的一步(`arrive`) | 判据只在动作那一处的到达目标(`Arrival.use/dig/place`);够不着时 `AbstractCompanionTask.walkTo` 起一个走路的子活,账归这件活 |
+| 46 | 动手的活够不够得着、够不着怎么办 | 判据在动作里,走过去是模型的一步(`arrive`) | 判据只在动作那一处的到达目标(`Arrival.use/dig`);够不着时 `AbstractCompanionTask.walkTo` 起一个走路的子活,账归这件活 |
 | 47 | 一趟路交代了什么 | `Journey` 的一句话、`Followed`、`Walked` 各说各的 | `Journey` 是唯一的账(挖放、身体动作、潜水、裁定);路程回执 `Walked` 只此一个类型,`move.walk`/`away`/`follow` 共用 |
 | 48 | 记事本里每种结论读哪几格(叠了改动的视图上哪些结论能照用) | 叠了改动的视图一概不用记事本,走到一个挖放过的节点,它每个前提的结论都从头算 | 第 0 层 `Recall.Reach`,声明在每种结论(`Footing.HEIGHT`、`Stance.STANCE`)的旁边:改动落在那一列那一段之外就照用快照上记的,之内现算。`RecallOverlayTest` 在随机世界与随机改动上,对着不带记事本的现算逐格比对结论、逐走法逐方向比对前提 |
 | 49 | 一格对搜索的快判断来说是不是"什么都不用想"(空的、整块的、含水的、可能可攀爬的、伤身的) | 搜索每个节点要读几百格的方块状态再逐格问碰撞箱与语义，没有一个现成的"这一格简不简单" | 第 0 层 `CellFlags`:每种状态一个标志字，由 `Boxes`(碰撞箱是空还是整块、会不会随世界变)与 `Semantics`(语义种类、含水、可攀爬、伤身)推出，不另立判据；快照每层现成一组(`WorldSnapshot.cellFlags`)。`CellFlagsTest` 对原版全部状态逐个核对:带 `PASS`、`WHOLE` 的状态，身体放进去、踩上去的几何必然如此 |
@@ -330,7 +331,7 @@ Numen 在适配层之外只 import 门面(`api`)、规格(`spec`)、目标族(�
 | 58 | 一步几何上最短要几刻(接续的时机、期限、行程账) | `Driver.minimum()` 在接续段到达那一刻用活的身体现组成本模型算,小数位随搜索线程快慢变 | 第 2 层 `Route.Leg.ticks`:搜索用它自己的成本模型,路线交出时按走法的 `Move.ticks` 算好带着,`Course` 装进来直接读 |
 | 59 | 同一格里憋气更紧、总价又更高的节点 | 节点按"位置、已改格数、憋气的档"区分,水里来回浮沉几下就是一个新档的节点,不去重:封顶水道前搜索在浮沉的各档上铺满预算,收场说成"预算用完"、往边界推进,她为此下过水 | 第 2 层 `AStar.dominated`:同一格(已改格数相同)里有憋气更宽裕的一档(0 档最宽裕,其余档越高越宽裕)、总价又不高于它的节点,弹出时不展开,记作展开过(不当边界) |
 | 60 | 水里的身体出水、转身、浮多高 ★ | 第 12 步矩阵扫出:`lake_cross` "水里上岸 ASCEND 卡住"——`Steering` 只在地上转身,水里按前进不转头,出水一步朝错的方向顶;岸沿比水面高多少算蹿得上去规划没有判据,`Swim` 浮到低顶板下撞头 | 转身条件只在 `Steering.supported`(脚踏实地、泡水、攀着);出水的高度上限只在第 1 层 `Strides.exitCeiling`(水面加迈步高度,原版水里顶着岸沿每刻蹿 0.3、蹿出水面再升约 0.6)与 `Stepping.WATER_EXIT_LIFT`(出水时头顶要留的净空),`Ascend`、`Swim` 读它;`SwimControl` 平挪时托住的高度线(`floatLine`)取落点那一格下半截与头顶放得下的最高脚高里低的一个(`Clearance.blockers`);落进水里的落点只能是水面那一格(`Drop`) |
-| 61 | 落点站得下:格里余量与能不能落上去 ★ | 第 12 步矩阵扫出:炼药锅、堆肥桶、漏斗里只比身体宽一点,落进去冲劲收不住弹出来;栅栏柱、铁栏杆细柱"能站"却落不上去;落点边上有薄板托着脚时 `DropControl` 朝列中心走来回掉头 | 第 0 层 `Stepping.slideRoom` 是余量的唯一来源,`Stepping.MIN_LANDING_ROOM` 是下限:`Strides.roomyLanding`(从高处落下)、`Strides.pit`(斜走)读它;直着走进去由 `Gait` 收脚,不在规划里拒。跑酷落点要有身宽 80% 以上的碰撞箱(`Footing.broad`),起跳点碰撞箱要铺到格边(`Footing.reachesEdge`)、摩擦是常规的。`DropControl` 身体离开起步块却还没落下去时,朝离开托着脚的碰撞箱的那边走(`awayFromSupport`),落点比脚高的邻格托着就往回退,门板托着就往前 |
+| 61 | 落点站得下:格里余量与能不能落上去 ★ | 第 12 步矩阵扫出:炼药锅、堆肥桶、漏斗里只比身体宽一点,落进去冲劲收不住弹出来;栅栏柱、铁栏杆细柱"能站"却落不上去;落点边上有薄板托着脚时 `DropControl` 朝列中心走来回掉头 | 第 0 层 `Stepping.slideRoom` 是余量的唯一来源,`Stepping.MIN_LANDING_ROOM` 是下限:`Strides.roomyLanding`(从高处落下)、`Strides.pit`(斜走)读它;直着走进去不在规划里拒。跑酷落点要有身宽 80% 以上的碰撞箱(`Footing.broad`),起跳点碰撞箱要铺到格边(`Footing.reachesEdge`)、摩擦是常规的。`DropControl` 身体离开起步块却还没落下去时(落点边上的门板顶、薄板顶托着脚),停到落点那一点上(`Steering.stop`):正在那一点上,贴着格边的薄板托不着身子 |
 | 62 | 斜走擦过的拐角列脚下 | 斜走只对落点和两个拐角列的身体盒做净空,脚底压着拐角列的格(岩浆、仙人掌)没人看,规格排除的种类被踩 | 第 1 层 `Contact.over`,`Diagonal` 与它的快判断(`Diagonal.quick`,与精确前提一致,`QuickTest` 比对)读同一个 `excludes` |
 | 63 | 开关门之后起步那一格还放不放得下身体 | `Draft.clear` 只看要穿过的格;开着的活板门关上,门板压到头顶,起点格容不下身体,执行里门一翻身体就卡在原地 | 第 1 层 `Draft.clear` 翻门之后再 `Clearance.fits` 起步位置,不成立记 `NO_CLEARANCE`;`Swim` 在门翻过之后再看一遍落点与交界处的挡板 |
 | 64 | 规划说能走、执行走不通的收场 | 看不见的障碍(实体、规划不读的东西)前面,执行里每一步都说"在推进"或每次重搜都是新路线,期限从头算,不收场 | 第 3 层 `Lookahead` 往前核与 `Watchdog` 判卡住 + `Driver.fail` 记不通(第 37 行)+ 第 55 行总预算:最坏时间是被记为不通的步数乘每步期限,有界。`TerminationGameTests` 验两件事:走廊被规划看不见的潜影贝堵死照实收场为受阻;一道谁也过不去的墙试的次数不超过墙上的格数 |
@@ -390,7 +391,7 @@ Numen 在适配层之外只 import 门面(`api`)、规格(`spec`)、目标族(�
 
 改寻路机制、调常数、比版本的唯一依据:纯 JVM 程序,读数据集(独立仓库 `Dwinovo/numen-pathfinding-benchmark`)里的固定存档与题库,每道题在两种规格下走一遍真实的 `Trip`
 加虚拟身体,出分档报表(成功率附 Wilson 区间、起步耗时、单次最长思考、展开数、次优比的分位数)与前后对比。标准答案是单独的、可分片的一步;没有答案文件时报表没有次优比一列。
-`./gradlew :numen:pathing:pathingBench -PpathingDataset=<目录>`。真走评测与变化世界评测要身体,仍在 GameTest 服务器里。
+`./gradlew :plugins:minecraft:pathing:pathingBench -PpathingDataset=<目录>`。真走评测与变化世界评测要身体,仍在 GameTest 服务器里。
 
 ### GameTest(生成一个普通假玩家，交给 `Navigator.drive` 真走)
 
@@ -438,10 +439,10 @@ Numen 在适配层之外只 import 门面(`api`)、规格(`spec`)、目标族(�
 | 危险 | 两只怪之间不直穿;绊线与压力板按规格一致处理 |
 | 改地形 | 能绕 6 格以内就不挖;桥位上有高草或单层雪时块放进那一格，账和权限落在那一格;不往自己身体占的格放块;不挖正托着自己的那一格;改动预算不够时报最便宜那条要改几格;世界边界旁不挖不放;建造规格的按种类禁挖仍生效;导航不挖自己要去用的工作台 |
 | 垫路料 | 不许放且身上有料时失败不提"没料";料只在背包深处且不许动背包时报"没有料";按清单优先级取料、副手回退;搭桥后原来手上的武器还在;路上垫的块托着她时先挪开再撤;创造模式按清单变料 |
-| 挖掘 | 空手挖原木耗时与原版一致;水下挖掘定价与执行一致;背包深处的更好工具被计价、被使用;红石矿不重复打;修补附魔工具不重开;准星贴棱线两格都能挖穿;挖掘中有实体挡住准星;破坏事件被取消时以拒绝收场;慢挖硬方块不被判卡死;创造模式 5 格交互距离 |
+| 挖掘 | 空手挖原木耗时与原版一致;水下挖掘定价与执行一致;背包深处的更好工具被计价、被使用;红石矿不重复打;修补附魔工具不重开;破坏事件被取消时以拒绝收场;慢挖硬方块不被判卡死;创造模式 5 格交互距离 |
 | 跑酷 | 落点是耕地时不跳;饱食度不够时不规划需疾跑的跳 |
 | 动态世界 | 重规划不无谓换道;被打飞后回到路上 |
-| 目标 | 起点在贵成员里仍能走到便宜成员;最后一步进入目标的同一刻搜索失败，报到达;垫柱或搭桥到目标格站稳后才报到达;够得着但没视线不报到达;不垫柱站到目标旁上方;目标格可站但到不了时报结局;目标 y 在半空或在方块里时落到那一列的地面 |
+| 目标 | 起点在贵成员里仍能走到便宜成员;最后一步进入目标的同一刻搜索失败，报到达;垫柱或搭桥到目标格站稳后才报到达;够得着就报到达(中间隔着什么不问);不垫柱站到目标旁上方;目标格可站但到不了时报结局;目标 y 在半空或在方块里时落到那一列的地面 |
 | 预算与长途 | 挖隧道的长路给出部分路线;按高度的目标爬 50 格不被判停滞;暂停后续走不冷启动搜索;未加载区块时停在边界、原因是"未加载";要一路搭桥过一百五十格宽的空隙时两秒内起步、边走边搜到对岸 |
 | 执行复核 | 规划与执行对不上时在有限次内收场，结局点出是哪一格、哪一条前提 |
 | tick 速率 | 破块冷却、放置视角步进在调高 tick 速率后结果不变 |
@@ -498,14 +499,13 @@ Numen 在适配层之外只 import 门面(`api`)、规格(`spec`)、目标族(�
 普查提出、09-27 定下的 14 件事:
 
 1. **"贴脸"目标的到达范围**:站在这里够得着目标方块,且身体不占目标格;用第 0 层的 `Reach` 判,和挖、放、交互读同一个
-   "够得着"。现有两族目标的说法都不留。(09-29 改定:"贴脸"拆成"用"与"挖"两种,见第十三节"到达整理成六种"。)攀着的站位不算挖与放的工位:导航收场松开键之后没人按着潜行,身子顺着梯子滑下去,下一次调用时已不在那一格(`GoalsTest.aClimbingStanceIsNotAWorkingPosition`)。
-2. **视线**:`STANCE_DUD` 和 10 刻宽限删除。(09-29 改定:"用一格方块"建目标时就在快照上按视线挑站位,到达后执行层用同一个
-   视线函数复核;"挖"不要求视线,挡着的由挖的一方挖开,挑站位时把挡着几格算进到达价。见第十三节。)
+   "够得着"。现有两族目标的说法都不留。(09-29 拆成"用"与"挖"两种;11-24 又合回一种"够着一格" `Goals.reach`,见第十三节"够得着就点得中"。)攀着的站位不算工位:导航收场松开键之后没人按着潜行,身子顺着梯子滑下去,下一次调用时已不在那一格(`GoalsTest.aClimbingStanceIsNotAWorkingPosition`)。
+2. **视线**:`STANCE_DUD` 和 10 刻宽限删除。(11-24 改定:到达不看视线,够得着就算到、就点得中,见第十三节"够得着就点得中"。)
    要"靠近就行"用 `near`。按高度放宽到 `|dy|≤1` 一并删除。
 4. **工具与挖掘时长**:看全背包;把工具换到手上是身体动作，记进结局。挖掘时长按原版 `getDestroyProgress` 的公式，
    含水下、离地减速，所需状态由身体快照提供。
-5. **能站的方块**:按物理放行(床、附魔台、炼药锅等都能站);规格默认禁踩只有会被踩坏或会触发的：耕地、海龟蛋、
-   压力板、绊线。
+5. **能站的方块**:按物理放行(床、附魔台、炼药锅等都能站);规格默认禁踩只有会被踩坏或会触发的：海龟蛋、
+   压力板、绊线。(12-06 改定:耕地平着走不坏,只在从半格以上落上去时坏,所以不在默认禁踩里,只是不往里跳、不从半格以上落进去,见 ADR 0047。)
 6. **放置贴面**:照原版，点得中的方块面都能贴;放下去的方块需不需要支撑由原版规则决定。
 7. **门**:开门是一个可复用的子控制器，任何一步穿过门都用它;规划按门的真实状态与朝向判断;有红石的铁门、活板门
    按真实状态算。
@@ -534,9 +534,16 @@ Numen 在适配层之外只 import 门面(`api`)、规格(`spec`)、目标族(�
   (乘脚下方块的起跳系数)和头顶净空判跳不跳得上:身体在起点那一列升到起跳真能到的顶(头顶撞上的为止),在比要越过的高度再高
   `JUMP_CLEARANCE`(0.2 格)处平移过去,头顶只够贴着坎沿的跳不过去;落到的脚高必须等于终点节点的脚高。所以 `BodyStats` 除迈步高度外
   还带起跳力度与重力。
-- **点得中的面**:往一格里放方块时从眼睛点得中哪一面只在 `Faces.inSight` 一处判,执行瞄准(`Aim.face`)与规划先站定再放的那一步
-  (上一级垫台阶,`Draft.placeInSight`)问的是它。
-- **默认禁踩**用语义种类表达：规格默认排除"机关""易碎"两类，哪些方块属于这两类只由 `Semantics` 回答，不在规格里抄方块名单。
+- **贴着哪一面放**:往一格里放方块时贴着哪个邻格的哪一面只在 `Faces.against` 一处定(先下面那一格的顶面,其余照方向的先后),
+  规划的准入(`CostModel.admitPlace` 问有没有面可贴)与执行(`Work.place` 指名点那一面)问的是它;够得着就点得中,不问看不看得见。
+- **默认禁踩**用语义种类表达：规格默认排除"机关""易碎"两类(易碎只有海龟蛋:踩着走就可能坏)，哪些方块属于这两类不在规格里抄方块名单,也不由寻路自己按类认:碰了会怎样是问出来的(ADR 0047),`Questions.BLOCK_TOUCH`
+  一道题,回答者经 `numen.answer` 登记,说的是四种事实(`Touch`:`HURTS`、`TRIGGERS`、`BREAKS_UNDERFOOT`、`BREAKS_ON_LANDING`),取并集;
+  原版那一张名单是寻路模块里的回答者 `VanillaTouch`,和模组的回答者从同一扇门登记。`Semantics` 把四种事实换成格子种类
+  (`HAZARD`、`TRIGGER`、`FRAGILE`、`TRAMPLED`),换算只在那一处;水、岩浆、可攀爬、门、会塌的方块不问,照原版的标签、流体与物理。
+  "落上去才坏"(耕地、海龟蛋)是 `TRAMPLED`,规格不排除,由 `Contact` 按落差判。
+- **问一次记住**:按状态缓存的表(`StateTable`)挂着题的登记版本(`Question.revision`),回答者登记或撤回之后下一次查整份内容换成空的、按需重算;
+  由语义表推出来的 `CellFlags` 读同一个版本。换的是整份引用,不就地清空,搜索线程查的时候不加锁。
+- **滑翔选落点**读同一份答案:`Landings.harmless` 对脚、头、脚下那一格问 `Semantics` 是不是 `HAZARD`,不再自带名单。
 - **真实落点**:原版 `canBeReplaced(BlockPlaceContext)` 需要 `Level`,只读视图给不出，所以 `Replaceable` 照原版 1.21.1 的规则写;
   与原版属性答案不同的雪层、藤蔓、发光地衣与幽匿脉络、瓶子草作物四种由单测逐一钉住。
 - **活板门能否用手开**只能按"不是铁活板门"判(原版方块组受保护);门用原版公开的 `canOpenByHand`。
@@ -561,7 +568,8 @@ Numen 在适配层之外只 import 门面(`api`)、规格(`spec`)、目标族(�
   先照原样问第 0 层的几何;过不去,才把身体途中与落定后挡着的格(第 0 层 `Clearance.blockers`,含走过格边时的扫掠)
   腾出来——能用手开的门就开关、其余挖开——再问一次。走楼梯不会把楼梯挖掉，门板贴在格边也找得到。
 - **碰到什么只在一处判**:`Contact` 数身体新进入的格与脚踩的那一格，统一查规格排除的语义种类、按位置与按种类的禁令，
-  以及从高处落上去会踩坏的格(耕地、海龟蛋,落差超过半格)。走法各自只管几何。
+  以及落地那一下落差超过半格会踩坏的格(耕地、海龟蛋;落差是各走法交来的:往下走与掉落是高差,起跳的走法是起跳的顶减落点,
+  爬、游、飞着降落是 0;半格这个数只在 `Contact`)。走法各自只管几何。
 - **成本模型**:`CostModel` 组合 `ActionCosts`、`RouteSpec`、`TerrainPolicy`、`Materials`(建模型时问一次 `next()`)、
   `BodySnapshot`(连同由它建的 `ToolChoice`)、`Threats`(建模型时折成按位置的代价),不许继承;换规格用 `withSpec`。
   挖与放的准入(`admitDig`/`admitPlace`)与定价(`digCost`/`placeCost`/`overhead`)只在这里。准入依次问：规格许不许挖(放)
@@ -597,7 +605,7 @@ Numen 在适配层之外只 import 门面(`api`)、规格(`spec`)、目标族(�
   `Contact` 里托得住它的细雪不算危险。
 - 摔落上限：见上。
 - 起跳近似与碰撞箱随身体变化的方块：没动，交给第三批的 GameTest。
-- 点中会被使用的方块要潜行才能贴着放：仍归执行层。规划里"只剩起步那块的侧面可贴、要潜行探出去搭桥"是 `Maneuver.sneak`。
+- 点中会被使用的方块要潜行才能贴着放：仍归执行层(按下的那一刻按着潜行)。搭桥站在起步那一格上放:贴着脚下那块的侧面点,不探出边沿。
 
 ### 留给第三批的
 
@@ -616,7 +624,7 @@ Numen 在适配层之外只 import 门面(`api`)、规格(`spec`)、目标族(�
   数字键、跳按住由原版 `aiStep` 分地面/水里/攀爬、潜行、疾跑照原版的开跑停跑条件、卡在方块里往外推);`Physics.step`
   补上网络层替真玩家做的那一趟(`doTick`、摔伤、移动统计、区块跟随),宿主的假玩家每刻在自己的实体刻里调;`PlayerHands`
   是端口 `Effector` 的原版实现(左键照 `MultiPlayerGameMode` 的挖掘循环经 `handlePlayerAction`,右键先主手后副手);
-  `Hotbar` 把工具或料拿到手上(数字键、中键、F 键、创造模式取料),每次都交回 `BodyAction`;`Crosshair` 准星拾取;
+  `Hotbar` 把工具或料拿到手上(数字键、中键、F 键、创造模式取料),每次都交回 `BodyAction`;`Mouse` 对指名的那一格左键挖、右键用;
   `Snapshots` 从身体上抄 `BodySnapshot`(挖掘效率扣掉手上那件自己的修饰符)。
 - **第 3 层**(`drive/`):一趟分两半(ADR 0030)。`Trip` 是不带身体的规划那一半:搜索的派发与收结论、路线与进度(`Course`)、接续、总预算、
   这一趟的记忆、换目标只问 `Goal.keepsStop`、收场的判断(`Halt`);身体与世界经 `Trip.Ground` 进来。`Driver` 是执行那一半:驱动正在走的一步、
@@ -625,14 +633,13 @@ Numen 在适配层之外只 import 门面(`api`)、规格(`spec`)、目标族(�
   `Step` 一步开始前在活世界(`LiveWorld`)上用同一个 `Moves.of(kind).premise`、同一个方向复核,不成立交出 `Fails`;
   每种走法一个 `Control`(`StrideControl` 管平走斜走上一级与背贴搭桥、`DropControl`、`ParkourControl`、`PillarControl`、
   `DownwardControl`、`ClimbControl`、`SwimControl`),改动由 `Work` 做(挖、放、倒水接坠落再收回),开关门是可复用的
-  `DoorOpener`;`Steering` 照原版移动与摩擦推算怎么停在一点、空中不回身;`Gait`(原 `SprintPolicy`)、`Aim`(瞄点与按鼠标像素转头,
-  与准星同一套射线)、`Watchdog`(按估价给一步期限、对外的"在推进"信号)各只一处;`EditLedger` 只收 `Effector` 真实
+  `DoorOpener`;`Steering` 管朝一点走(按前进键)与停在一点上、空中不回身——收脚的最后一刻、空中对准落点、拐弯时她自己改水平速度(`Controls.impulse`,body 0010);`Gait`(原 `SprintPolicy`)、`Watchdog`(按估价给一步期限、对外的"在推进"信号)各只一处;`EditLedger` 只收 `Effector` 真实
   交回的结果。
 - **第 4 层**(`api/`):`Navigator.of(body, ports)`;`plan(PlanQuery)` 交出 `Planning`(轮询出 `PlanResult`:一条路线,
   没有路线时带结局),`drive(NavRequest)` 交出 `Navigation`(`tick`/`stop`/`report`/`progressing`/`plannedFall`/
   `retarget`),`takeBack` 交出 `Teardown`;请求可带先照走的路线与展开预算。结局 `Outcome` 是数据:
   `Arrived`、`NoRoute`、`OutOfBudget`、`Unloaded`、`Stranded`、`NeedsChanges(要做的改动)`、`NoMaterials`、
-  `OverAlterBudget(要改几格)`、`Denied(格, 理由)`、`Blocked(格, 方块, 走法, 前提或执行里出的事)`、`NoLineOfSight`。
+  `OverAlterBudget(要改几格)`、`Denied(格, 理由)`、`Blocked(格, 方块, 走法, 前提或执行里出的事)`。
   搜索没交出路时,为什么没路由 `Diagnosis` 在同一份快照上换条件再搜得出(先问许挖许放够不够、再加上许征询,不许征询时问许征询够不够,
   再问料、改动预算、许可)。
 - **端口的最终形状**:身体 `Body`(`entity()` 加 `snapshot()`)另给;`Ports` 四个——`Effector`(`dig`/`release`/`use`,
@@ -641,7 +648,7 @@ Numen 在适配层之外只 import 门面(`api`)、规格(`spec`)、目标族(�
 - **对照第六节落定的**:#18、#19 卡没卡住与进度量尺只在 `Watchdog`;#21 实际改动只在 `EditLedger`,坠落倒的水也记账;
   #24 门只经 `DoorOpener`,任何走法穿门都用它;#25 疾跑与收脚只在 `Gait`;#26 瞄点只在 `Aim`;#27 水桶只给要接的
   坠落备(`Edit.Catch`),执行中的计划坠落经 `plannedFall` 对外声明;#31 下载具记进 `BodyAction`;#16 到达只看目标的
-  `contains`,视线由执行层到了之后复核(`NoLineOfSight`);#11 挖的时候照 `ToolChoice` 同一个选择拿工具;
+  `contains`;#11 挖的时候照 `ToolChoice` 同一个选择拿工具;
   执行复核与规划用同一个前提函数。
 - **GameTest**:夹具 `Trial`(每刻推导航、收场断言结局、不许挖不许放时不改地形、实际账与世界逐格对照)、`TestBody`
   (普通假玩家,不是 `NumenPlayer`)、`Scenes`、`Worlds`;第八节两张表的场景按类别分进 16 个用例类,共 18 批 170 条,全部通过。
@@ -686,7 +693,7 @@ Numen 在适配层之外只 import 门面(`api`)、规格(`spec`)、目标族(�
   `holdInHand` 删去,拿东西到手统一走 `Hotbar`(`hold` 认副手、`grip` 交回拿在哪只手);`Aim` 移进 `body` 包,执行层与
   宿主共用。每十刻一次的 `connection.resetPosition` 删去:它记下的位置只给移动包校验与连接自己的 tick 用,假玩家两样都
   没有;区块跟随改由 `Physics.step` 每刻做。`BlockDigger` 的逐刻挖掘循环换成她的手(`CompanionHands`:`PlayerHands` 外面
-  套权限),`destroyNow`、`DigResult`、挡路回退留下;看不见目标时朝它身上够得着的那一点看(`Aim.reachable`),准星指出挡着的
+  套权限),`destroyNow`、`DigResult`、挡路回退留下;(11-24:指名哪一格就挖哪一格,够得着就挖得动,不再先挖挡着的;下面这半句是当时的做法)看不见目标时朝它身上够得着的那一点看(`Aim.reachable`),准星指出挡着的
   那一格。`ToolSelect` 删去。
 - **第十二节在 Numen 侧**:`closeEnoughToSucceed`、近距重试、`STANCE_DUD` 与 10 刻宽限都删了;goto 给了 y 就是那一格,半空或
   地里的 y 以失败收场,回执教她省掉 y 或给 `near`;下载具、拿工具或料、凭空取料经旅程账(`Journey`)写进回执。
@@ -769,7 +776,7 @@ JVM 里成对交替跑、取每对耗时之比的中位数。这台机器上别�
 
 **追平旧实现不现实**:新实现每展开一个节点多做了旧实现不做的几件事——迈步按真实碰撞箱沿路取样推导(旧的查一张手写的
 分类表),每个落点都判身体在那里站不站得住、放不放得下(站姿与净空按身体的碰撞盒),身体新进入的每一格与脚下那格都查接触
-(规格排除的种类、按位置与按种类的禁令、从高处落上去踩坏的格)再数挨着的伤身格,改地形的步子在草稿上叠着改动再判一次。
+(规格排除的种类、按位置与按种类的禁令、落差超过半格会踩坏的格)再数挨着的伤身格,改地形的步子在草稿上叠着改动再判一次。
 旧实现每节点读 67–309 次方块,新的 500–900 次。这一批去掉了重复算的部分;余下的差距(这一轮里起伏不许改约五倍,许改与
 隧道两三倍)就是这些事实的价钱,再往下压只能把分类表或检查搬回来,那正是重写要去掉的多来源。
 
@@ -781,8 +788,8 @@ JVM 里成对交替跑、取每对耗时之比的中位数。这台机器上别�
   `SearchTest.standingOnACellNeverFillsItsOwnTwoCellsOnTheWay` 改为:有没有保护都倒水接在要站的那一格里,路上都不拿方块垫
   那两格(身上带着圆石)。GameTest `catches_a_high_fall_with_a_water_bucket` 里的一具身体:去处就是高落差的落点,水倒在那一格再收回。
 - **破块冷却**:原版客户端挖碎一格之后缓 5 刻(`destroyDelay`;累着进度挖碎的与创造模式缓,秒破的不缓)。`PlayerHands` 原本就
-  按第 6 刻才挖下一格,只是常数写在它自己里面,定价没算。现在规则只在 `DigTime.cooldown`,身体的手照它缓,挖一格的定价
-  (`ToolChoice.handTicks`:挖到碎加缓手)按它算。GameTest `waits_out_the_vanilla_cooldown_between_two_digs` 看两格之间真缓够了。
+  按第 6 刻才挖下一格,只是常数写在它自己里面,定价没算。(11-24 改定,body 0011:缓手是客户端的手感,服务端不计;身体的手不缓,
+  碎了下一刻就挖下一格,挖一格的定价只算挖到碎的刻数 `ToolChoice.ticks`,价钱与执行仍是同一个出处。)
 - **切换时留下的第二份**:
   - `Interaction` 右键方块自带射线的那一路没有调用方(准星由模块的 `Crosshair` 拾取后经 `forHit` 交进来,摆放与开工作台交
     指定的那一面),删去。它自己调 `useItemOn` 的那一段**没有**并进 `PlayerHands.use`:工具层要能关掉"方块不吃就落到物品自用"
@@ -836,7 +843,7 @@ goto 超时、跟随报没路,还有 17 次 "Can't keep up"。新模块一行日
   这一步摔掉几点血记进 `Maneuver.fallDamage`,定价(每点 `FALL_DAMAGE_PER_POINT`)与"摔不摔得起"都读它;下一级、下落、斜走、
   向下挖都算,其余走法落差不到一格,原版落在哪种方块上都不疼,恒为 0。
 - **朝上的滴水石锥不算"碰了就伤身"**:原版它没有 `entityInside`、`stepOn` 伤害,站上去、走过去都不疼,只在落上去时加重摔伤,归摔伤算;
-  `Semantics.Kind.HAZARD` 不收它。
+  原版的回答者 `VanillaTouch` 不说它 `HURTS`。
 - **测试**:`FallDamageTest` 对照原版逐项钉住石头、锥尖(连同锥身与朝下的锥)、干草块与蜂蜜块(`5 × 0.2F` 按 float 正好是 1,不进位成 2)、
   床、黏液块、细雪、创造模式与属性;`MovesTest` 同一道崖落在石头、锥尖、干草块上摔不摔得起;`CostModelTest` 的摔落上限改按
   `bearsFall` 钉同样的几个边界;`DiagnosisTest.aPillarRingedWithUpwardDripstoneNeedsChangesWhereStoneGroundIsJumpedTo`(九格高的石柱,
@@ -863,7 +870,7 @@ goto 超时、跟随报没路,还有 17 次 "Can't keep up"。新模块一行日
 `WorldSnapshot.SEARCH_RADIUS`(6 个区块)的快照、展开四万个节点——远处的矿要么伸出快照(`Unloaded`),要么预算用完(`OutOfBudget`),
 挖矿任务又把这些结局压成同一句"到不了",还要同一局面撞两次才收工。寻路模块这次不动,改的是用它的一方:
 
-- **工具边界画在一次规划看得清的地方**:挖矿只在工作区(`numen/nav/WorkArea`)里干——受理时她脚下为中心的球,半径上限由快照推出:
+- **工具边界画在一次规划看得清的地方**:挖矿只在工作区(`plugins/minecraft/nav/WorkArea`)里干——受理时她脚下为中心的球,半径上限由快照推出:
   从任何起点快照保证看得见水平 96 格,工作区直径取这么大(半径 48),区里任意两点在同一份快照里。竖直方向同一个半径;展开预算
   由第十三节切换记录里的量测估:实心石头挖 30 格隧道约一万一千个节点。区外的只报告,去不去归模型(`move_goto` 过去再挖)。
   `work collect` 的半径上限是同一个数,也改成以受理时的位置为中心。
@@ -927,6 +934,29 @@ goto 超时、跟随报没路,还有 17 次 "Can't keep up"。新模块一行日
 - **已知**:用的候选站位只按建目标那一刻已经站得住的格列,许改地形时也不会为了一个站位去垫柱搭桥;真要站到半空里去用,是先
   `arrive:at` 把自己垫上去,再用。
 
+### 够得着就点得中(11-24,body 0011)
+
+她是服务端的身体:服务端对挖掘与右键方块的包只查眼睛到那一格的距离(`canInteractWithBlock`),不查朝向、不查中间隔着什么。
+寻路里为"看得见"做的事全部拿掉,上一节"到达整理成六种"里"用""挖"两行与"视线函数只一处""软遮挡执行时先清掉再用""四面封死"
+几条不再成立:
+
+- **到达是五种**(都在 `search/Goals`):位置、距离范围、够着一格 `reach`(用它、挖它是同一种:`Reach.reaches`、身体不占着它、攀着的
+  站位不算工位;到达价恒为 0)、够着一个碰撞箱 `touch`、远离。挖几格里任意一格仍是 `dig(几格, 各自的挖价)`,成员就是 `reach`,到达价
+  只剩各格的挖价与"少够着一格"那一小份。`Goals.use`(按视线列站位)、`Goals.Clearing`、挖按遮挡加价(`SIGHT_BLOCKER_BLOCKS`)、
+  `Goal.sight`/`Sighting`、到达价无穷("停在这儿办不成")都删了。
+- **执行**:`Arrival` 只问"停稳的节点在不在目标里";`Halt.NoSight`、`Outcome.NoLineOfSight` 与它的回执没有了。`Work` 指名那一格经
+  `Mouse.dig(格)`、`Mouse.use(格, 面)` 动手,够不着(身体还在挪)这一下不按,一直够不着由这一步的期限(`Watchdog`)收场;
+  `Hitch.OCCLUDED` 与等"看得见"的 40 刻没有了。放一块贴着 `Faces.against` 给的那一面点(规划的 `NO_FACE` 问的是同一个)。
+- **规划**:`Draft.dig`、开关门只查准入与 `Reach`,不再先清"软遮挡"(`Sight.cover`);搭桥站在起步那一格上贴着脚下那块的侧面放,
+  潜行探出边沿的那一套(`Maneuver.sneak`、`Draft.bridging`、`Stepping.leanOut`、`StrideControl` 的背贴搭桥)删了;上一级垫台阶
+  不再另问点不点得中(`Draft.placeInSight`)。
+- **不缓手**:挖碎一格之后不等 5 刻(`DigTime.cooldown` 删了),两次右键之间不隔 4 刻;挖一格的定价是挖到碎的刻数(`ToolChoice.ticks`),
+  与执行同一个出处。
+- **留着的**:倒水接坠落与收水看的是桶自己在服务端沿视线打的那一条(`Mouse.itemRayOn`),要等它真落在那一面上才按——那是服务端
+  真做的事。`Sight` 留在 Numen API 里只答 `minecraft.scan.sight`。
+- **测试**:单测 `ArrivalTest.reachingABlockArrivesWhateverStandsInBetween`、`GoalsTest.reachingABlockDoesNotAskWhatStandsInBetween`;
+  Numen 侧 GameTest 隔着墙挖到矿(`DigGameTests`)、隔着墙扳拉杆(`InteractGameTests`)。
+
 ### 删掉撤垫块(09-29,1.21.1 之上)
 
 撤回路上垫下的块(`drive/TakeBack`、门面的 `Navigator.takeBack` 与 `Teardown`、规格的 `takeBack` 与它给放置的加价,建造的
@@ -968,7 +998,7 @@ goto 超时、跟随报没路,还有 17 次 "Can't keep up"。新模块一行日
 
 - **`PositionCosts.Region`**:一个函数式接口 `boolean contains(long cell)`(键是 `BlockPos.asLong`),只回答一格在不在里面。
   `Builder.forbid(Use, Region)` 把整片交进某一栏;`forbids` 先查逐格的禁令,再逐片问,再看"只许";合并时整片的禁令接在一起
-  (与逐格的一样取并集)。模块不认识区域怎么存,也不引用 Numen 的类型:宿主(`numen/nav/NamedAreas.region`)拿区域的小节位图实现它,
+  (与逐格的一样取并集)。模块不认识区域怎么存,也不引用 Numen 的类型:宿主(`plugins/minecraft/nav/NamedAreas.region`)拿区域的小节位图实现它,
   一次查表加一次取位;区域是不可变值,搜索线程逐格问。实现要不可变或线程安全、问一格要快——这是接口的约定。
 - 去一块区域不加到达:Numen 侧用 `Goals.anyOf` 组合现成的 `at`/`use`/`within`(成员有界,见已删的 `cli.md` 附录 G)。
 - 单测 `RouteSpecTest.aForbiddenRegionIsAskedCellByCellWithoutBeingSpelledOut`。
@@ -992,7 +1022,7 @@ goto 超时、跟随报没路,还有 17 次 "Can't keep up"。新模块一行日
   沿路推算的样子是 `Breath.Air`(肺里的氧气能撑几刻、效果还剩几刻、这一段已憋几刻);`after` 走一步,`lasts` 判憋不憋得住。
 - **一步憋不憋气**是那一步的事实 `Maneuver.submerged`,前提里判:起步或落定时眼睛(列中心、脚高加站立眼高)换不了气
   (第 0 层 `Semantics.breathless`:`eyeInWater` 且不是气泡柱),整步算憋着——半截在水里的那一步也算,宁可多算。
-- **一步几刻**是 `Move.ticks`:移动本身加手上的活(`CostModel.workTicks`:挖到碎连同缓手、倒水收水),不含罚分与加价。原来
+- **一步几刻**是 `Move.ticks`:移动本身加手上的活(`CostModel.workTicks`:挖到碎、倒水收水),不含罚分与加价。原来
   代价里刻数与罚分(跳、摔疼折价、挖与放的罚分、按位置加价、涉水罚分)混在一起,每种走法的移动刻数现在只写一遍,代价 = 它
   加罚分,数值不变。憋气按刻数算,不按价钱算:涉水罚分、生物危险的加价都不是时间。
 - **规划**:A* 的节点带着走到那里时的 `Breath.Air`,每一步 `after`,憋不住的步子不走,搜索结论记下 `breathless`(有步子因为
@@ -1169,19 +1199,19 @@ C* = 286、h ≈ 21,地面铺开半径约 37 格,11589 个节点。挖掘的代�
   执行时 `CompanionHands` 在活世界上再判同一格,答"要问"时不动手,交回 `Unasked`(裁决与那一格的征询项);Numen 的 `Trip` 停在
   那一格跟前、问主人,答应了接着走剩下的路,拒绝了那一格这一趟里当墙、从当时的位置重新规划,绕不开才以 `denied` 收场。
   开走前整条规划一次、把要问的格一次问完的那一步删了——它唯一的理由就是权限的时机。
-- **模块没加的**:模块不认识"一趟路的描述""计划""途经点";乘船、垫路料在 Numen 侧(`numen/nav`、`numen/task/move`)。
+- **模块没加的**:模块不认识"一趟路的描述""计划""途经点";乘船、垫路料在 Numen 侧(`plugins/minecraft/nav`、`plugins/minecraft/task/move`)。
 
 ### 她的输入层(10-07,1.21.1 之上,设计稿 `docs/input-pipeline.md` §七)
 
-- **公式与几何进 Numen API**:`DigTime`(挖掘时间与挖完的缓手;身体上的事实是 `DigTime.Mining`)、`Reach`、`Sight`、`Faces`、`Replaceable`
+- **公式与几何进 Numen API**:`DigTime`(挖掘时间;身体上的事实是 `DigTime.Mining`)、`Reach`、`Sight`、`Faces`、`Replaceable`
   搬进 `com.dwinovo.numen.api.entity`,pathing 与 Numen 都按它们用;`Reach` 只认眼睛的位置与交互距离,站在某一列时眼睛在哪由 `BodyStats.eye` 算。
   纯规划的 `Footing`、`Stepping`、`Clearance` 等留在 `world/`。
 - **视角**:`Aim` 删去,转头、瞄点(挖看哪一点、用点哪一面、放点哪个面)并进 Numen API 的 `Look`(`NumenPlayer.look()`);`InputDriver` 只剩驾船。
   `Hotbar` 由静态工具类改成挂在身体上的 `NumenPlayer.hotbar()`。
 - **鼠标**:`Crosshair`、`PlayerHands`、端口 `Effector`、Numen 的 `CompanionHands` 并成 Numen API 的 `Mouse`(`NumenPlayer.mouse()`):
-  准星拾取、左键挖、右键用(点格子、点空气、点实体是同一个右键,结果是同一种 `Use.Pressed`,带"打开了一个界面"),同伴的每一下动手之前先过权限层
+  对指名的那一格、那只实体左键挖、右键用(点格子、点实体、只用手里的东西是同一个右键,结果是同一种 `Use.Pressed`,带"打开了一个界面"),同伴的每一下动手之前先过权限层
   (被拒交回 `Mouse.Refusal`,要问交回 `Refusal.Asks`)。`Ports` 只剩 `TerrainPolicy`、`Materials`、`Threats`;`Body` 交出 `controls()`、`look()`、
-  `mouse()`、`hotbar()`;`Snapshots` 挪到 `pathing.api`;挑工具拿到手上是 `ToolChoice.take`。`numen.use.block`、`item`、`entity`、`hit` 从同一个结果写回执。
+  `mouse()`、`hotbar()`;`Snapshots` 挪到 `pathing.api`;挑工具拿到手上是 `ToolChoice.take`。`minecraft.use.block`、`item`、`entity`、`hit` 从同一个结果写回执。
 - **统一松手**:`CompanionBrain` 换驱动者时,旧驱动者 `stop(PREEMPTED)` 之后统一松开键盘与鼠标;被顶掉的任务与反射不再各自松键。
 - **测试**:`TestBody` 自带一份 `Mouse`、`Look`、`Hotbar`;`DigWatch` 与 `AlterGameTests` 不再包端口,派生一个 `Mouse` 换在身体上。
 
@@ -1189,7 +1219,7 @@ C* = 286、h ≈ 21,地面铺开半径约 37 格,11589 个节点。挖掘的代�
 
 - **身体层**(Numen API):`Controls` 补 `LocalPlayer.aiStep` 缺的几段——双击跳(7 刻窗口)切换创造飞行(`ClientPackets.flying` 发能力包,`mayfly` 由服务端判)、
   从地面切上去时起跳、飞着按跳升按潜行降(每刻 ±3 × 飞行速度)、飞着落地停飞(`Physics.step` 在身体这一刻之后调 `Controls.afterTick`)、空中按下跳展开鞘翅
-  (`Controls.unfurl`)。`numen.use.glide` 走 `unfurl`,不留第二份展开逻辑。
+  (`Controls.unfurl`)。`minecraft.use.glide` 走 `unfurl`,不留第二份展开逻辑。
 - **步进器**:`Kinematics.fly/glide/boost` 逐项对原版公式的单测(`AirKinematicsTest`),与真身体逐刻对照的 GameTest(`AirGameTests`:创造飞行、滑翔、滑翔加烟花,误差上限 1e-9)。
 - **快照与走法集**:`BodySnapshot.mobility`、`Moves.forBody`(取代全局 `Moves.ALL`);步行的规划评测 `results.jsonl` 与改前逐字节相同。
 - **走法与估价**:`Takeoff`、`Fly`、`Land`,飞着的站姿 `Stance.Kind.FLYING`;估价按身体取,`EstimateAdmissibilityTest`、`EstimateConsistencyTest` 加了许飞的身体。
@@ -1226,8 +1256,8 @@ C* = 286、h ≈ 21,地面铺开半径约 37 格,11589 个节点。挖掘的代�
   与生产里 `Rig` 包着的服务端玩家是同一个接口,同一份 `Dynamics` 步进器逐刻推,碰撞按身体盒逐轴挤、落地与撞墙按原版的伤血公式),地形是固定参数、固定种子摆出来的 `Land`(经 `Terrain` 这扇窄口,与生产里的 `LiveWorld` 同一个接口;
   树林边与树下、丘陵、山脊、池塘、平地一百一十五格与四百格、飞着多出高墙、迫降后再起飞与收工、落点被占、烟花被拿光、爬到一半撞上树冠、被树叶顶住),烟花每支多推几刻是随机的,每个场景换六个种子各跑一遍。
   GameTest 只留短的(每条不超过 600 刻、固定方块):`GlideGameTests`(经 `Navigator`:平地四十五格起飞降落、范围与整列目标、没烟花从边沿滑、烟花不够与没鞘翅当场拒绝、穿鞘翅走路不误展开,
-  和"原版滑翔每一刻的位置与速度与 `Kinematics.glide` 对得上")与 `ElytraGameTests`(经 Lua 的 `numen.move.glide`:平地一段、只收一列、创造下照样滑翔、当场拒绝、被树叶顶住收工并报)、
-  `FlyGameTests`(`numen.move.fly`/`walk`:创造下走不飞飞才飞、悬停、不许飞当场拒绝、在飞时走先落地);单测 `GlideLineTest`、`AirwayTest`、`WatchdogTest`。
+  和"原版滑翔每一刻的位置与速度与 `Kinematics.glide` 对得上")与 `ElytraGameTests`(经 Lua 的 `minecraft.move.glide`:平地一段、只收一列、创造下照样滑翔、当场拒绝、被树叶顶住收工并报)、
+  `FlyGameTests`(`minecraft.move.fly`/`walk`:创造下走不飞飞才飞、悬停、不许飞当场拒绝、在飞时走先落地);单测 `GlideLineTest`、`AirwayTest`、`WatchdogTest`。
 - **已知取舍**:搜索是加权 A*(`AStar.WEIGHT` = 4),交出的路线至多比最优贵 4 倍;疾飞比疾跑快近 4 倍,所以在能走通的开阔地上,走路的路线常因这个倍数先被搜到,
   飞行只在走不通(峡谷、半空的目标、高墙)或一路够长时才挑上。要在能走通的地方也按价钱挑飞,得给飞行的身体另调这个权重,等评测数据再定。
   这只说创造飞行的 A*(`move.fly`);`move.walk` 从不飞,`move.glide` 只用鞘翅。
