@@ -421,10 +421,75 @@ getAttribute()/getBase()/getModifiers()（SceneEntities）；Mth.clamp 取代 Ma
 ### 产物
 `releaseJars` 之后外层 jar 只有 `com/dwinovo/**` 的类，内嵌库只有原样的第三方库与 `numen_minecraft`，无重定位、无 `ProcessBuilder`；语言文件与 1.21.1 键集一致。
 
-## 1.20.4 → 1.20.2 ✓（纯旋钮档）
+## 1.21.1 → 1.20.2（向下，本分支的那一档）
 
-老 tag 之间 **零源码差异**,只有 `gradle.properties`:MC `1.20.2` / range `[1.20.2, 1.21)` /
-Fabric `0.91.0+1.20.2` / loader `0.15.0` / Forge `48.0.49`(+ core 三个 build.gradle 的 api 坐标 → 1.20.2)。
+**分水岭：NeoForge → Forge、Java 21 → 17。** 本分支以 1.21.1 为基线，只留 MC 1.20.2 / Forge 48 / Java 17 逼出来的差异。
+`neoforge` 子项目对应这里的 `forge`（`numen-api/forge`、`plugins/minecraft/forge`），Fabric 照旧。与 1.20.4 一档相比,载荷、配置阶段、物品 NBT、Java 17 的写法相同,下面只写这一代自己的东西。
+
+构建旋钮 📦：
+
+| 键 | 1.21.1 | 1.20.2 |
+|---|---|---|
+| `java_version` | `21` | `17` |
+| `minecraft_version` / `_range` | `1.21.1` / `[1.21.1, 1.21.2)` | `1.20.2` / `[1.20.2, 1.21)` |
+| `fabric_version` / `fabric_loader_version` | `0.116.7+1.21.1` / `0.18.1` | `0.91.0+1.20.2` / `0.15.0` |
+| `neo_form_version`、`neoforge_*` | 有 | 删；换成 `forge_version=48.0.49`、`forge_version_range`、`forge_loader_version_range` 均 `[48,)` |
+| `curios_version` | `9.5.1+1.21.1` | `6.1.0+1.20.2` |
+| `jei_version` | `19.70.0.468` | `16.0.0.2` |
+| `litematica_version` / `malilib_version` | `0.19.61` / `0.21.10` | `JkhAnNEE`（Modrinth 版本号）/ `0.17.0`，只 Fabric |
+
+另有 `.github/workflows` 的触发分支、两份 `numen-api` README 的版本号与 maven 坐标随分支名；e2e 的 MCProtocolLib 取 `1.20.2-1`。`version` 不动。
+联动插件只带 curios、jei、litematica（Fabric）；tlm、ysm、kubejs、kaleidoscope、ftbquests 没有 1.20.2 构建，整目录不带，`bench/game` 也不带（它依赖 NeoForge 的无头服务器），所以没有联动跑批。
+
+### 构建机制 ❗
+- **Gradle wrapper 8.7**（loom 与 ForgeGradle 6 要在 Java 17 上跑）；`common` 类模块用 Sponge VanillaGradle，Fabric 用 `fabric-loom` + `officialMojangMappings()`，Forge 用 ForgeGradle 6 + `org.spongepowered.mixin`（`buildSrc` 的 `numen-loader`/`numen-e2e-forge`）。
+- **Forge 48 没有 MixinExtras**：只用普通 Mixin，不用 `@WrapOperation`/`@Local`；`PlayerListRespawnMixin` 用 `@Redirect`（独占，javadoc 写明）。
+- **Forge 的开发运行仍认 `MOD_CLASSES`**：每个模组是一个源码集，在 `plugins/minecraft/forge` 的 `run.mods { }` 里登记（`${mod_id}`、`numen`、GameTest 的 `numen_gametest`），不做 dev jar；
+  同仓的源码集没有 MANIFEST，运行参数 `--mixin.config numen.mixins.json` 并关 refmap（`mixin.env.disableRefMap`）；commonmark、gfm-strikethrough、sqlite-jdbc 走 `minecraftLibrary`。
+  发行物的 mixin 配置由 `mods.toml` 的 mixins 项接手。
+- mixin refmap 与增量编译不相容：Forge 模块 `compileJava` 关增量，jar 加绞索（有 `*.mixins.json` 而没有 refmap 就判死）。
+- **每条碰 Forge 模块的 gradle 命令要加 `-Dnet.minecraftforge.gradle.check.certs=false`**（否则校验 libraries.minecraft.net 证书失败）。
+- 发行物：`releaseJars` 的 Forge 产物是 jarJar 的 `numen-forge-1.20.2-<version>-all.jar`；内嵌只有 commonmark、gfm-strikethrough、sqlite-jdbc 与 `numen_minecraft`，`jarJar` 要 `transitive = false`。
+- e2e：`e2e` 源码集并进 `main` 的编译与运行类路径；原版钉死的库取本版的（netty 4.1.97.Final、gson 2.10.1、slf4j-api 2.0.7），MCProtocolLib 要的更新，同一条类路径上只能用原版这一份。
+
+### Forge 平台层（numen-api/forge）
+- **网络：一条载荷一条 Forge 频道，全部可选。** 每个载荷 id 是一条 `EventNetworkChannel`（`ChannelBuilder.named(id).networkProtocolVersion(1).optional().eventNetworkChannel()`），
+  线上与另两个加载器一样：频道名是载荷 id，内容是 `payload.write` 的字节；原版协议客户端（e2e 的机器人）用 `minecraft:register` 登记同名频道就能收发。频道在模组构造时建好。
+- **客户端必装：配置阶段问。** Forge 48 的 jar 里有这些（核过）：`NetworkContext.getRemoteChannels()` 是对端的频道表（由对端的 `minecraft:register` 填，不分 Forge 客户端还是原版协议）、
+  `ConfigurationTaskContext`（`finish` 放行）、`ServerConfigurationPacketListenerImpl` 的私有 `addOptionalTasks` 与任务队列。
+  - 凭据 = 一条普通频道（两端都建）；任务排在 `addOptionalTasks` 末尾（`ConfigurationProofMixin`，TAIL 追加），那一步（`ClientProofTask`）发 `ClientboundPingPacket`，
+    等 `ServerboundPongPacket`（`ConfigurationPongMixin` 挂 `handlePong` HEAD）：对端按序处理，pong 回来时它此前的 register 都已到，才看频道表；mixin 里先 `PacketUtils.ensureRunningOnSameThread`。
+  - 缺凭据就 `listener.disconnect(refusal)`（语言键 `numen.disconnect.client_required`），齐了就 `finish`。没有必装要求时不排这一步。
+  - GameTest `ForgeHandshakeTests` 驱动这一步；e2e 的 `JoinTest`/`HandshakeTest` 与 1.21.1 同一份。
+- 其余平台类同 1.20.4 一档：`ForgePlatformHelper`、`ForgeNumenConfig`、`ForgeBlockCapabilityReader`、`ForgeBlockMeshing`、`ForgeEntityPairing`、`NumenForgeClient`、`ForgeVoicePreviewSound`、datagen、`META-INF/mods.toml`。
+
+### 网络层、物品、Java 17
+同 1.20.4 一档：载荷是 `ID + id() + write(FriendlyByteBuf) + 静态 read`（`FragmentPayload.idOf/decoderOf`、`SeatPayload`），物品是 NBT（`Stacks.code` 哈希 id + `getTag()`），
+模式匹配 `switch`、`Math.clamp`、`getFirst()`、虚拟线程在 Java 17 上换成等价写法（`Mth.clamp`、`get(0)`、`NumenIo.executor()`/守护平台线程）。
+
+### 这一代自己的 MC API 差异
+```
+合成器（Crafter 方块、CrafterMenu、ServerboundContainerSlotStateChangedPacket）这一代没有：没有 minecraft.crafter 函数，也没有它的用例
+Level.tickRateManager() 没有：Navigation/Navigator 的日志不写 tps；SceneLevel 不覆写 tickRateManager
+NbtIo.readCompressed(Path, NbtAccounter) → readCompressed(File)；writeCompressed(tag, Path) → writeCompressed(tag, File)（CompanionFactory、存档读写）
+ServerCommonPacketListenerImpl 存在；CommandContext 的回执是 ResultConsumer（Echo.onCommandComplete）
+没有 Commands.validateParseResults 与 ContextChain：CommandApi.validate 照原版 CommandDispatcher.execute 的查法自己查（没读完的输入、解析抛的错、没有可执行的指令）
+Blocks.SHORT_GRASS → Blocks.GRASS；FlowerPotBlock.getPotted() → getContent()
+SectionBufferBuilderPack.close() → discardAll()；ClipContext 不带实体时第五个参数传 null（Forge 48 把 null 换成 CollisionContext.empty()）
+authlib 5.0.47：MinecraftSessionService.getTextures(GameProfile, boolean)；MissingException() 不带参数；没有 MinecraftProfileTextures
+Curios 6.1.0：CuriosApi.getSlots()、getItemStackSlots(stack, body)
+```
+渲染（客户端）：旧顶点链（`vc.vertex(pose.pose(),…).color(c).normal(pose,…).endVertex()`），`ClientScenePainter`/`SceneLabels` 用 `RenderSystem.getModelViewStack()` 的 `PoseStack`。
+
+### GameTest
+- 场地起点：原版 `GameTestServer.startTests` 把它写死在 `(0, -60, 0)`，我们经 `GameTestServerOriginMixin` 钉在 `GameTestOrigin.DEFAULT`（`-PgametestOrigin` 可换）。
+- 区块刻的洗牌是进程级随机数的 `Collections.shuffle`，`ChunkTickShuffleMixin` 换成固定种子。
+- 原版只钉场地起点周围固定几格区块、不围栏：`StructureChunksMixin` 把整块场地的区块钉住并生成完，围一圈屏障（四面墙加顶，标了 `SkyAccess` 的不加顶；`GameTestSuites.function` 登记到 `SKY`）。
+- `GameTestHelper.getBounds()` 是私有的，用 `TestBounds`；结构模板 SNBT 的 `DataVersion` 是 3578。
+- 夹具里的 MC 形态按本代：NBT 物品、旗帜短哈希、`Enchantments.FISHING_SPEED`、`Mth`；皮肤会话桩按 authlib 5.0.47。
+
+### 产物
+`releaseJars` 之后外层 jar 只有 `com/dwinovo/**` 的类，内嵌库只有原样的第三方库与 `numen_minecraft`，无重定位、无 `ProcessBuilder`；语言文件与 1.21.1 键集一致。
 
 ## 1.20.2 → 1.20.1 ✓（最老支持版；Forge/Java17;双 loader 编译 + 出包通过）
 
@@ -629,18 +694,3 @@ Thread.ofVirtual().name(n).start(r)    →  守护平台线程(缓存线程池)
   用 Adventure 的 BOM 取同版正式发行);JEI 17 没有 `getRecipeIngredients`,配方的格位由 `createRecipeLayoutDrawable` 排出来读;
   Litematica 0.17 用 `getAreaSize`。FTB Quests 2004 没有 `Quest.isSearchable` 与 `TeamData.getCannotStartReason`(用 `isVisible`,
   `QuestBook.cannotStartReason` 点名还没完成的前置任务),服务端那本书的 JSON 标题按 FTB 的顺序先试 `Component.Serializer`(`QuestNames`)。
-
-### 1.20.2(Forge 48 / Fabric 0.15.0):在 1.20.4 写法之上退回去的地方
-以对齐好的 1.20.4 为底:1.20.2 起就有的(`CustomPacketPayload`、配置阶段、`SavedData.Factory`、`AdvancementHolder`/`RecipeHolder`、`blitSprite`、`PlayerSkin`、
-四参 `mouseScrolled`)照 1.20.4;1.20.3 才有的,照 1.20.1 的写法。
-- **构建**:Forge 48 的开发运行仍认 `MOD_CLASSES` 合并的源码集,`numen-api/forge`、`numen/forge` 的构建脚本照 1.20.1(没有 1.20.4 的 `devJar`)。
-  Gson 2.10.1、slf4j 2.0.7。插件:Curios 6.1.0(`CuriosApi.getSlots()` 不带参数,`getItemStackSlots(物品, 生物)`)、JEI 16.0.0.2、
-  Litematica 0.16.1(MaLiLib 0.17.0);车万女仆、森罗厨房、YSM、FTB Quests 没有 1.20.2 的构建,Forgematica 也没有 Forge 1.20.2 的版本:这几个联动不带,
-  也就没有联动跑批。
-- **1.20.3 才有、这里照 1.20.1 的**:回执是 `ResultConsumer`(`Echo`),解析结果自己查(`McApi.validate`,没有 `Commands.validateParseResults` 与
-  `ContextChain`);`NbtIo.readCompressed(File)`;`Blocks.GRASS`/`"minecraft:grass"`;`FlowerPotBlock.getContent()`;`withStyle` 上色(没有
-  `MutableComponent.withColor(int)`);`ServerLoginPacketListenerImpl.isValidUsername`;`ShapedRecipe` 的构造带宽高与格位表(没有 `ShapedRecipePattern`)。
-- **GameTest** 与 1.20.1 同一套原版:场地起点写死 `(0, -60, 0)`、`Collections.shuffle` 洗区块刻、`spawnStructure` 摆场地且只钉起点周围几格区块
-  (`GameTestOrigin`、`ChunkTickShuffleMixin`、`StructureChunksMixin`、`GameTestStructureBlockMixin` 照 1.20.1)、`getBounds()` 是私有的
-  (`TestBounds` 照 1.20.1)、模板由 `StructureUtils` 直接读测试模板目录(不要 `StructureTemplateTestDirMixin`)。结构模板 SNBT 的 `DataVersion` 是 3578。
-- 端到端的协议客户端是 MCProtocolLib 1.20.2-1。
