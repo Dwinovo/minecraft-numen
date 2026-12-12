@@ -78,7 +78,7 @@ configurations.matching { it.name.startsWith('e2e') }.configureEach {
         def pinned = [
                 'io.netty'        : '4.1.97.Final',
                 'com.google.code.gson': '2.10.1',
-                'org.slf4j'       : '2.0.9',
+                'org.slf4j'       : '2.0.7',
         ]
         def version = pinned[details.requested.group]
         if (version != null) {
