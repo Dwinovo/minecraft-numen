@@ -358,7 +358,7 @@ public final class VanillaDescribers {
      */
     static Map<String, Object> potion(NumenPlayer her, ItemStack stack) {
         CompoundTag tag = stack.getTag();
-        if (tag == null || !tag.contains("Potion") && !tag.contains("CustomPotionEffects")) {
+        if (tag == null || !tag.contains(PotionUtils.TAG_POTION) && !tag.contains(PotionUtils.TAG_CUSTOM_POTION_EFFECTS)) {
             return null;
         }
         Map<String, Object> out = new LinkedHashMap<>();
