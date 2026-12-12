@@ -1,5 +1,8 @@
 package com.dwinovo.numen.plugins.minecraft.gametest;
 
+import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.EntitySpawnReason;
+import com.dwinovo.numen.api.gametest.Checks;
 import com.dwinovo.numen.api.gametest.Bodies;
 import com.dwinovo.numen.api.entity.CompanionFactory;
 import com.dwinovo.numen.api.entity.NumenPlayer;
@@ -8,8 +11,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
-import net.minecraft.gametest.framework.BeforeBatch;
-import net.minecraft.gametest.framework.GameTest;
+import com.dwinovo.numen.api.gametest.BeforeBatch;
+import com.dwinovo.numen.api.gametest.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.Difficulty;
@@ -62,7 +65,7 @@ public class MovementGameTests {
         TaskRecord<?> record = lua(companion, "minecraft.move.walk(" + xyz(target) + ")").task();
 
         succeedWhen(helper, () -> {
-            helper.assertTrue(companion.blockPosition().distSqr(target) <= 2 * 2,
+            Checks.assertTrue(helper, companion.blockPosition().distSqr(target) <= 2 * 2,
                     "companion has not reached the goto target");
             CompanionFactory.despawn(level.getServer(), companion);
         });
@@ -102,10 +105,10 @@ public class MovementGameTests {
         BlockPos target = helper.absolutePos(new BlockPos(13, 2, 13));
         ToolRun walk = lua(companion, "minecraft.move.walk(" + xyz(target) + ")");
         succeedWhen(helper, () -> {
-            helper.assertTrue(companion.blockPosition().distSqr(target) <= 2 * 2,
+            Checks.assertTrue(helper, companion.blockPosition().distSqr(target) <= 2 * 2,
                     "companion has not escaped through the door");
             // 门是她的身体推开的:回执要告诉她开了哪一扇、现在还开着,关不关由她定
-            helper.assertTrue(walk.done() && walk.outcome().contains("open 1 oak_door (" + doorLow.getX() + ","
+            Checks.assertTrue(helper, walk.done() && walk.outcome().contains("open 1 oak_door (" + doorLow.getX() + ","
                             + doorLow.getY() + "," + doorLow.getZ() + "), still open"),
                     "the receipt does not say which door she left open: " + walk.outcome());
             CompanionFactory.despawn(level.getServer(), companion);
@@ -128,8 +131,8 @@ public class MovementGameTests {
         }
         // 船放在水面高度(rel y1 的水,面在 +0.9),别沉进水里被浮力弹上天
         BlockPos boatAt = helper.absolutePos(new BlockPos(6, 2, 8));
-        var boat = new net.minecraft.world.entity.vehicle.Boat(
-                level, boatAt.getX() + 0.5, boatAt.getY() - 1 + 0.9, boatAt.getZ() + 0.5);
+        var boat = EntityTypes.OAK_BOAT.create(level, EntitySpawnReason.STRUCTURE);
+        boat.snapTo(boatAt.getX() + 0.5, boatAt.getY() - 1 + 0.9, boatAt.getZ() + 0.5, 0, 0);
         level.addFreshEntity(boat);
 
         NumenPlayer companion = spawnAt(helper, "gametest_pilot", new BlockPos(3, 2, 8), false);
@@ -139,12 +142,12 @@ public class MovementGameTests {
                 + ")\nminecraft.use.dismount()\nminecraft.move.walk(" + xyz(target) + ")"));
 
         succeedWhen(helper, () -> {
-            helper.assertTrue(companion.blockPosition().distSqr(target) <= 2 * 2,
+            Checks.assertTrue(helper, companion.blockPosition().distSqr(target) <= 2 * 2,
                     "companion has not crossed the water to the target");
-            helper.assertTrue(!companion.isPassenger(), "companion is still in the boat");
+            Checks.assertTrue(helper, !companion.isPassenger(), "companion is still in the boat");
             // 结构可旋转,方向断言必须与坐标系无关:船开过就是离目标近了一大截
             double now = boat.position().distanceTo(Vec3.atCenterOf(target));
-            helper.assertTrue(now < boatStartDist - 3.0,
+            Checks.assertTrue(helper, now < boatStartDist - 3.0,
                     "the boat never drove toward the target (start " + boatStartDist
                             + ", now " + now + ")");
             CompanionFactory.despawn(level.getServer(), companion);
@@ -166,15 +169,15 @@ public class MovementGameTests {
             }
         }
         BlockPos boatAt = helper.absolutePos(new BlockPos(7, 2, 7));
-        var boat = new net.minecraft.world.entity.vehicle.Boat(
-                level, boatAt.getX() + 0.5, boatAt.getY() - 1, boatAt.getZ() + 0.5);
+        var boat = EntityTypes.OAK_BOAT.create(level, EntitySpawnReason.STRUCTURE);
+        boat.snapTo(boatAt.getX() + 0.5, boatAt.getY() - 1, boatAt.getZ() + 0.5, 0, 0);
         level.addFreshEntity(boat);
         BlockPos stone = helper.absolutePos(new BlockPos(7, 2, 5));
         level.setBlockAndUpdate(stone, Blocks.STONE.defaultBlockState());
 
         NumenPlayer companion = spawnAt(helper, "gametest_seated", new BlockPos(7, 2, 4), true);
         helper.runAfterDelay(2, () -> {
-            companion.startRiding(boat, true);
+            companion.startRiding(boat, true, true);
             lua(companion, "minecraft.use.entity(" + ref(boat) + ")");
         });
         helper.runAfterDelay(30, () -> {
@@ -182,7 +185,7 @@ public class MovementGameTests {
         });
 
         succeedWhen(helper, () -> {
-            helper.assertTrue(level.getBlockState(stone).isAir(),
+            Checks.assertTrue(helper, level.getBlockState(stone).isAir(),
                     "the follow-up dig never ran — the self-click press hung the sync slot");
             CompanionFactory.despawn(level.getServer(), companion);
         });
@@ -211,9 +214,9 @@ public class MovementGameTests {
         ToolRun follow = lua(companion, "minecraft.move.follow(" + ref(stand) + ", {distance = 3})");
 
         succeedWhen(helper, () -> {
-            helper.assertTrue(follow.done() && !follow.succeeded() && follow.task() == null,
+            Checks.assertTrue(helper, follow.done() && !follow.succeeded() && follow.task() == null,
                     "follow should be refused at once, got: " + follow.outcome());
-            helper.assertTrue(follow.outcome().contains("can't keep up") && follow.outcome().contains("blocks"),
+            Checks.assertTrue(helper, follow.outcome().contains("can't keep up") && follow.outcome().contains("blocks"),
                     "the reason must say she has no blocks to build with: " + follow.outcome());
             CompanionFactory.despawn(level.getServer(), companion);
         });
@@ -245,8 +248,8 @@ public class MovementGameTests {
         ToolRun walk = lua(companion, "minecraft.move.walk(" + xyz(top) + ")");
 
         succeedWhen(helper, () -> {
-            helper.assertTrue(walk.done(), "the walk has not finished");
-            helper.assertTrue(!walk.succeeded() && walk.outcome().contains("blocks this walk may spend"),
+            Checks.assertTrue(helper, walk.done(), "the walk has not finished");
+            Checks.assertTrue(helper, !walk.succeeded() && walk.outcome().contains("blocks this walk may spend"),
                     "the failure does not say she has nothing to pillar with: " + walk.outcome());
             CompanionFactory.despawn(helper.getLevel().getServer(), companion);
         });
@@ -275,10 +278,10 @@ public class MovementGameTests {
         helper.onEachTick(() -> burned[0] |= companion.isOnFire() || companion.getHealth() < companion.getMaxHealth());
 
         succeedWhen(helper, () -> {
-            helper.assertTrue(walk.done(), "goto has not finished");
-            helper.assertTrue(walk.succeeded() && companion.blockPosition().distSqr(target) <= 2,
+            Checks.assertTrue(helper, walk.done(), "goto has not finished");
+            Checks.assertTrue(helper, walk.succeeded() && companion.blockPosition().distSqr(target) <= 2,
                     "she did not get past the lava: " + walk.outcome());
-            helper.assertTrue(!burned[0], "she was burned on the way");
+            Checks.assertTrue(helper, !burned[0], "she was burned on the way");
             CompanionFactory.despawn(level.getServer(), companion);
         });
     }
@@ -296,10 +299,10 @@ public class MovementGameTests {
 
         steps(helper)
                 .thenIdle(20)
-                .thenExecute(() -> owner.moveTo(far.getX() + 0.5, far.getY(), far.getZ() + 0.5))
-                .thenWaitUntil(() -> helper.assertTrue(companion.distanceTo(owner) <= 4.5,
+                .thenExecute(() -> owner.snapTo(far.getX() + 0.5, far.getY(), far.getZ() + 0.5))
+                .thenWaitUntil(() -> Checks.assertTrue(helper, companion.distanceTo(owner) <= 4.5,
                         "she did not catch up with the owner: " + companion.distanceTo(owner)))
-                .thenExecute(() -> helper.assertTrue(!follow.ended(),
+                .thenExecute(() -> Checks.assertTrue(helper, !follow.ended(),
                         "follow ended before its time was up: " + follow.outcome()))
                 .thenExecute(() -> {
                     CompanionFactory.despawn(level.getServer(), companion);
@@ -312,19 +315,19 @@ public class MovementGameTests {
     @GameTest(template = "floor16", timeoutTicks = 200, batch = "numen_terrain")
     public static void follow_an_entity_ends_when_it_is_gone(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
-        var pig = net.minecraft.world.entity.EntityType.PIG.create(level);
+        var pig = net.minecraft.world.entity.EntityTypes.PIG.create(level, EntitySpawnReason.STRUCTURE);
         BlockPos at = helper.absolutePos(new BlockPos(11, 2, 11));
-        pig.moveTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0.0f, 0.0f);
+        pig.snapTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0.0f, 0.0f);
         pig.setNoAi(true);
         level.addFreshEntity(pig);
         NumenPlayer companion = spawnAt(helper, "gametest_swinefollower", new BlockPos(3, 2, 3), false);
         ToolRun follow = lua(companion, "minecraft.move.follow(" + ref(pig) + ")");
 
         steps(helper)
-                .thenWaitUntil(() -> helper.assertTrue(companion.distanceTo(pig) <= 4.5,
+                .thenWaitUntil(() -> Checks.assertTrue(helper, companion.distanceTo(pig) <= 4.5,
                         "she did not catch up with the pig: " + companion.distanceTo(pig)))
                 .thenExecute(pig::discard)
-                .thenWaitUntil(() -> helper.assertTrue(follow.ended() && !follow.succeeded()
+                .thenWaitUntil(() -> Checks.assertTrue(helper, follow.ended() && !follow.succeeded()
                                 && follow.outcome().contains("is gone"),
                         "follow did not end when the pig was gone: " + follow.outcome()))
                 .thenExecute(() -> CompanionFactory.despawn(level.getServer(), companion))

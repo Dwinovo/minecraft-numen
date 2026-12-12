@@ -78,10 +78,10 @@ public final class WorldSnapshot implements SearchView {
     private final int height;
     private final int minSection;
     private final WorldBorder border;
-    private final boolean ultraWarm;
+    private final boolean waterEvaporates;
 
     @SuppressWarnings("unchecked")
-    private WorldSnapshot(LevelHeightAccessor heights, WorldBorder border, boolean ultraWarm, Sections source,
+    private WorldSnapshot(LevelHeightAccessor heights, WorldBorder border, boolean waterEvaporates, Sections source,
                           int centerX, int centerZ, int radius) {
         this.minChunkX = centerX - radius;
         this.minChunkZ = centerZ - radius;
@@ -89,11 +89,11 @@ public final class WorldSnapshot implements SearchView {
         this.chunks = new PalettedContainer[side * side][];
         this.layers = new BlockState[side * side][][];
         this.flagLayers = new byte[side * side][][];
-        this.minBuildHeight = heights.getMinBuildHeight();
+        this.minBuildHeight = heights.getMinY();
         this.height = heights.getHeight();
-        this.minSection = heights.getMinSection();
+        this.minSection = heights.getMinSectionY();
         this.border = copy(border);
-        this.ultraWarm = ultraWarm;
+        this.waterEvaporates = waterEvaporates;
         for (int i = 0; i < side; i++) {
             for (int j = 0; j < side; j++) {
                 LevelChunkSection[] sections = source.of(minChunkX + i, minChunkZ + j);
@@ -130,19 +130,23 @@ public final class WorldSnapshot implements SearchView {
      * {@code level} 所在的线程上调用;不加载任何区块。
      */
     public static WorldSnapshot capture(Level level, int centerX, int centerZ, int radius) {
-        return capture(level, level.getWorldBorder(), level.dimensionType().ultraWarm(), (cx, cz) -> {
+        // 倒水蒸不蒸发是按位置的环境属性,工作线程上取不了:在这里(主线程)按快照中心问一次,整片共用(原版只有维度类型会把它设成真)
+        BlockPos center = new BlockPos(centerX * 16 + 8, level.getSeaLevel(), centerZ * 16 + 8);
+        boolean evaporates = level.environmentAttributes().getValue(
+                net.minecraft.world.attribute.EnvironmentAttributes.WATER_EVAPORATES, center);
+        return capture(level, level.getWorldBorder(), evaporates, (cx, cz) -> {
             LevelChunk chunk = level.getChunkSource().getChunkNow(cx, cz);
             return chunk == null ? null : chunk.getSections();
         }, centerX, centerZ, radius);
     }
 
-    /** 同上,方块段、建筑高度、世界边界与维度倒不倒得出水由调用方给出。 */
-    public static WorldSnapshot capture(LevelHeightAccessor heights, WorldBorder border, boolean ultraWarm,
+    /** 同上,方块段、建筑高度、世界边界与倒水蒸不蒸发由调用方给出。 */
+    public static WorldSnapshot capture(LevelHeightAccessor heights, WorldBorder border, boolean waterEvaporates,
                                         Sections source, int centerX, int centerZ, int radius) {
         if (radius < 0) {
             throw new IllegalArgumentException("the radius must not be negative: " + radius);
         }
-        return new WorldSnapshot(heights, border, ultraWarm, source, centerX, centerZ, radius);
+        return new WorldSnapshot(heights, border, waterEvaporates, source, centerX, centerZ, radius);
     }
 
     /** 世界边界抄一份静止的:正在缩放的边界按此刻的大小。 */
@@ -359,7 +363,7 @@ public final class WorldSnapshot implements SearchView {
     }
 
     @Override
-    public int getMinBuildHeight() {
+    public int getMinY() {
         return minBuildHeight;
     }
 
@@ -369,7 +373,7 @@ public final class WorldSnapshot implements SearchView {
     }
 
     @Override
-    public boolean ultraWarm() {
-        return ultraWarm;
+    public boolean waterEvaporates(BlockPos pos) {
+        return waterEvaporates;
     }
 }

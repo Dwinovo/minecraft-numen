@@ -9,6 +9,7 @@ import com.dwinovo.numen.api.network.NumenNetwork;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.Vec3;
 
@@ -88,7 +89,7 @@ public final class Companions {
      * @param setup 召唤卡上改过的那几项;没改的不在里面,服务端照不指定时的规矩办
      */
     public static Summoned summonFor(ServerPlayer owner, String name, SummonSetup setup) {
-        MinecraftServer server = owner.server;
+        MinecraftServer server = owner.level().getServer();
         if (!MojangSkins.validName(name)) {
             return new Summoned(null, net.minecraft.network.chat.Component.translatable(
                     com.dwinovo.numen.api.data.ModLanguageData.Keys.NOTICE_NAME_INVALID));
@@ -143,20 +144,27 @@ public final class Companions {
         }
     }
 
-    /** 改活体档案里的 textures,并让所有人的客户端重新认她:玩家信息先移除再加入,追踪她的客户端重新生成她的实体。 */
+    /**
+     * 换上带新 textures 的档案,并让所有人的客户端重新认她:玩家信息先移除再加入,追踪她的客户端重新生成她的实体。
+     * 档案是不可变的,属性只能在构造时给全:照原档案抄一份、换掉 textures,整份换到身体上({@code IPlayerProfiles})。
+     */
     private static void refreshSkin(MinecraftServer server, NumenPlayer body, String value, String signature) {
-        var properties = body.getGameProfile().getProperties();
+        com.mojang.authlib.GameProfile old = body.getGameProfile();
+        com.google.common.collect.Multimap<String, com.mojang.authlib.properties.Property> properties =
+                com.google.common.collect.LinkedHashMultimap.create(old.properties());
         properties.removeAll("textures");
         if (!value.isEmpty()) {
             properties.put("textures", new com.mojang.authlib.properties.Property("textures", value,
                     signature.isEmpty() ? null : signature));
         }
+        com.dwinovo.numen.api.platform.Services.profiles().replace(body, new com.mojang.authlib.GameProfile(old.id(), old.name(),
+                new com.mojang.authlib.properties.PropertyMap(properties)));
         var players = server.getPlayerList();
         players.broadcastAll(new net.minecraft.network.protocol.game.ClientboundPlayerInfoRemovePacket(
                 java.util.List.of(body.getUUID())));
         players.broadcastAll(net.minecraft.network.protocol.game.ClientboundPlayerInfoUpdatePacket
                 .createPlayerInitializing(java.util.List.of(body)));
-        var chunks = body.serverLevel().getChunkSource();
+        var chunks = body.level().getChunkSource();
         chunks.removeEntity(body);
         chunks.addEntity(body);
     }
@@ -218,7 +226,7 @@ public final class Companions {
     static String returnedText(NumenPlayer body, long awayTicks) {
         return "You are back in the world: your owner sent you offline and has summoned you again; about "
                 + awayWords(awayTicks) + " passed in the game. You are in "
-                + body.level().dimension().location() + " "
+                + body.level().dimension().identifier() + " "
                 + com.dwinovo.numen.api.sdk.Positions.literal(body.blockPosition())
                 + "; your inventory and position are as you left them, nobody moved you.";
     }
@@ -411,9 +419,9 @@ public final class Companions {
         //
         // 反过来的话,那条 urgent 收尾事件会在停牌之前到达、当场开一轮,而紧接着的
         // 停牌又把那一轮整个作废——白烧一次请求,还多一条没人看的对话。
-        String where = "You died in " + body.level().dimension().location() + " at "
+        String where = "You died in " + body.level().dimension().identifier() + " at "
                 + com.dwinovo.numen.api.sdk.Positions.literal(body.blockPosition()) + ". "
-                + (body.level().getGameRules().getBoolean(net.minecraft.world.level.GameRules.RULE_KEEPINVENTORY)
+                + (body.level().getGameRules().get(net.minecraft.world.level.gamerules.GameRules.KEEP_INVENTORY)
                 ? "This world has keepInventory on, so everything in your inventory is still on you."
                 : "What was in your inventory dropped where you died, by the vanilla rules.");
         String diedOf = cause;
@@ -452,33 +460,33 @@ public final class Companions {
         if (server.getPlayerList().getPlayer(dead.getUUID()) != dead) {
             return;   // 排队期间她被移出了世界(遣散、被请出去):没有身体可重生
         }
-        boolean hadRespawnPoint = dead.getRespawnPosition() != null;
+        boolean hadRespawnPoint = dead.getRespawnConfig() != null;
         CompanionEvents.fire(CompanionEvent.REMOVE, dead);   // 这一条命的身体到头了:手上的活收尾,键盘松开
         NumenPlayer body = dead.fakeClient().respawn();
         UUID uuid = body.getUUID();
         CompanionRegistry reg = CompanionRegistry.get(server);
         CompanionRegistry.Entry entry = reg.find(uuid);
         if (entry != null) {
-            reg.put(uuid, entry.movedTo(body.serverLevel().dimension(), body.blockPosition()));
+            reg.put(uuid, entry.movedTo(body.level().dimension(), body.blockPosition()));
         }
         CompanionEvents.fire(CompanionEvent.SPAWN, body);
         // 身体动了就得让她知道;事件先于解冻进收件箱,解冻后死亡与重生两条一起交给她
         com.dwinovo.numen.api.event.NumenEvents.emit(body, com.dwinovo.numen.api.agent.inbox.EventTypes.RESPAWNED,
-                java.util.Map.of("spawn", body.getRespawnPosition() != null ? "respawn_point" : "world_spawn"),
+                java.util.Map.of("spawn", body.getRespawnConfig() != null ? "respawn_point" : "world_spawn"),
                 respawnedText(body, hadRespawnPoint), true);
     }
 
     /** 重生那条事件的话:落在哪、凭什么落在这儿、离主人多远。 */
     private static String respawnedText(NumenPlayer body, boolean hadRespawnPoint) {
-        String how = body.getRespawnPosition() != null ? "you landed beside your respawn point (the bed you slept in or a charged respawn anchor)"
+        String how = body.getRespawnConfig() != null ? "you landed beside your respawn point (the bed you slept in or a charged respawn anchor)"
                 : hadRespawnPoint ? "your respawn point (bed or respawn anchor) is gone or blocked, so you landed at the world spawn"
                 : "you have no respawn point, so you landed at the world spawn";
         ServerPlayer owner = body.resolveOwnerPlayer();
         String ownerPart = owner == null ? "Your owner is not online. "
-                : owner.level() != body.level() ? "Your owner is in " + owner.level().dimension().location() + ", not the dimension you are in. "
+                : owner.level() != body.level() ? "Your owner is in " + owner.level().dimension().identifier() + ", not the dimension you are in. "
                 : "Your owner is to your " + com.dwinovo.numen.api.sdk.CompassUtil.compass(body, owner) + ", about "
                         + Math.round(body.distanceTo(owner)) + " blocks away. ";
-        return "You respawned: " + how + ", in " + body.level().dimension().location() + " at "
+        return "You respawned: " + how + ", in " + body.level().dimension().identifier() + " at "
                 + com.dwinovo.numen.api.sdk.Positions.literal(body.blockPosition()) + ". " + ownerPart
                 + "Nobody moved you; whether and how to go back to your owner is up to you.";
     }
@@ -527,7 +535,7 @@ public final class Companions {
                 : net.minecraft.world.level.GameType.SURVIVAL);
     }
 
-    /** 主人能不能让同伴进创造:有 /gamemode 权限(等级 2),或本人就在创造。客户端置灰模式那一行用的是同一判据。 */
+    /** 主人能不能让同伴进创造:有 /gamemode 权限(COMMANDS_GAMEMASTER),或本人就在创造。客户端置灰模式那一行用的是同一判据。 */
     public static boolean mayChooseCreative(ServerPlayer owner) {
         return com.dwinovo.numen.api.platform.Services.permissions().isGameMaster(owner.createCommandSourceStack())
                 || owner.isCreative();
@@ -539,7 +547,7 @@ public final class Companions {
      * spending a fresh LLM call just to note the move. Called from each loader's dimension-change hook.
      */
     public static void onDimensionChanged(NumenPlayer body) {
-        String dim = body.level().dimension().location().toString();
+        String dim = body.level().dimension().identifier().toString();
         com.dwinovo.numen.api.event.NumenEvents.emit(body,
                 com.dwinovo.numen.api.agent.inbox.EventTypes.DIMENSION_CHANGE,
                 java.util.Map.of("to", dim),
@@ -564,7 +572,7 @@ public final class Companions {
                     : source.getEntity() != null ? source.getEntity().getName().getString()
                     : source.type().msgId();
         }
-        boolean day = body.level().isDay();
+        boolean day = body.level().isBrightOutside();
         com.dwinovo.numen.api.event.NumenEvents.emit(body,
                 com.dwinovo.numen.api.agent.inbox.EventTypes.WOKE,
                 java.util.Map.of("cause", attacker != null ? "hurt" : day ? "daybreak" : "other"),
@@ -658,7 +666,9 @@ public final class Companions {
     private static void dropEverything(NumenPlayer body) {
         for (GearSlot slot : NumenPlugins.gearSlots(body)) {
             ItemStack worn = slot.swap(ItemStack.EMPTY);
-            if (!worn.isEmpty()) body.drop(worn, true, false);
+            // 和原版 Inventory.dropAll 掉物品栏里的东西一样:散落在身边,不算从手里扔出
+            ItemEntity dropped = worn.isEmpty() ? null : body.createItemStackToDrop(worn, true, false);
+            if (dropped != null) body.level().addFreshEntity(dropped);
         }
         body.getInventory().dropAll();
     }

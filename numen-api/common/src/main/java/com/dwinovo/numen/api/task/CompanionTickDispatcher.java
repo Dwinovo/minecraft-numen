@@ -192,7 +192,7 @@ public final class CompanionTickDispatcher {
         CompanionBrain brain = BRAINS.get(player.getUUID());
         if (brain != null) {
             for (TaskRecord<?> record : new TaskRecord<?>[] {brain.current.record(), brain.sync.record()}) {
-                Entity target = record == null ? null : record.engaged(player.serverLevel());
+                Entity target = record == null ? null : record.engaged(player.level());
                 if (target != null) {
                     out.add(target);
                 }

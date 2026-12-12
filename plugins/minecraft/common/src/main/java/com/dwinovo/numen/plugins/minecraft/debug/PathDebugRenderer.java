@@ -40,7 +40,7 @@ public final class PathDebugRenderer {
             if (trip == null) {
                 continue;
             }
-            ServerLevel level = companion.serverLevel();
+            ServerLevel level = companion.level();
             List<ServerPlayer> viewers = new ArrayList<>();
             for (ServerPlayer p : server.getPlayerList().getPlayers()) {
                 if (PathDebug.isEnabled(p.getUUID()) && p.level() == level

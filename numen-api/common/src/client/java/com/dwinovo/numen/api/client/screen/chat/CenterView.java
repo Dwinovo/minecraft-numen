@@ -1,6 +1,6 @@
 package com.dwinovo.numen.api.client.screen.chat;
 
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 
 /**
  * 聊天页中间那一块里的东西:她的记录({@link ChatView})、一段聊天({@link RoomView})、申请页({@link RequestsView}),
@@ -11,7 +11,7 @@ public interface CenterView {
     /**
      * @param topInset 顶上留的空:名字胶囊浮在这一块上面
      */
-    void render(GuiGraphics g, int x, int y, int w, int h, int mouseX, int mouseY, int topInset);
+    void render(GuiGraphicsExtractor g, int x, int y, int w, int h, int mouseX, int mouseY, int topInset);
 
     boolean mouseClicked(double mx, double my);
 

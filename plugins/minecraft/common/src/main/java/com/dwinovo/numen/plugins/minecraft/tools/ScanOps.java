@@ -48,7 +48,7 @@ public final class ScanOps {
      */
     public static Pending<List<BlockAt>> blocks(NumenPlayer self, int radius, Set<Block> targets, Integer count) {
         Pending<List<BlockAt>> out = Pending.create();
-        ServerLevel level = self.serverLevel();
+        ServerLevel level = self.level();
         int want = count == null ? BlockSearch.MAX_COLLECT : Math.clamp(count, 1, BlockSearch.MAX_COLLECT);
         BlockSearch.start(self.getUUID(), level, self.blockPosition(), clamp(radius), want, targets, result -> {
             report(out, result.coverage());
@@ -67,7 +67,7 @@ public final class ScanOps {
      */
     public static Pending<List<BlockType>> types(NumenPlayer self, int radius) {
         Pending<List<BlockType>> out = Pending.create();
-        BlockSearch.census(self.getUUID(), self.serverLevel(), self.blockPosition(), clamp(radius), result -> {
+        BlockSearch.census(self.getUUID(), self.level(), self.blockPosition(), clamp(radius), result -> {
             report(out, result.coverage());
             out.complete(result.kinds().stream().map(ScanOps::type).toList());
         });
@@ -87,7 +87,7 @@ public final class ScanOps {
      * @param kind 起点应有的方块;只给了位置是 null,里面是什么就是什么
      */
     public static Pending<List<BlockAt>> vein(NumenPlayer self, BlockPos start, Block kind, int radius, int wanted) {
-        ServerLevel level = self.serverLevel();
+        ServerLevel level = self.level();
         int count = Math.clamp(wanted, 1, BlockSearch.MAX_COLLECT);
         Pending<List<BlockAt>> out = Pending.create();
         BlockState first = state(level, start);

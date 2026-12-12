@@ -1,18 +1,17 @@
 package com.dwinovo.numen.plugins.minecraft.pathing;
 
-import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
 import net.minecraft.SharedConstants;
 import net.minecraft.core.Holder;
-import net.minecraft.core.MappedRegistry;
+import net.minecraft.core.component.DataComponentInitializers;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.data.registries.VanillaRegistries;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.Bootstrap;
 import net.minecraft.server.packs.PackType;
 import net.minecraft.server.packs.repository.ServerPacksSource;
@@ -47,10 +46,11 @@ public final class Vanilla {
         SharedConstants.tryDetectVersion();
         Bootstrap.bootStrap();
         try (MultiPackResourceManager data = new MultiPackResourceManager(PackType.SERVER_DATA,
-                List.of(ServerPacksSource.createVanillaPackSource()))) {
+                List.of(ServerPacksSource.createVanillaPackSource().fullResources()))) {
             bindTags(BuiltInRegistries.BLOCK, data);
             bindTags(BuiltInRegistries.FLUID, data);
         }
+        bindComponents();
         // 寻路问"碰了会怎样"问的是登记着的回答者:单测与规划评测里没有插件的门,原版那一份直接登记在题上,和 Minecraft 插件登记的是同一个类
         touch = Questions.BLOCK_TOUCH.register("vanilla", new VanillaTouch());
         EntityDimensions standing = EntityDimensions.scalable(0.6F, 1.8F).withEyeHeight(1.62F);
@@ -81,17 +81,34 @@ public final class Vanilla {
         // 类初始化即引导
     }
 
+    /**
+     * 26.1 起物品的 DataComponentMap 不再存在 Item 上,由数据包加载期的 DataComponentInitializers 绑定;只做 Bootstrap
+     * 的引导里没有这一步,构造 ItemStack 会抛 "Components not bound yet"。用原版自己的管线(与服务器加载数据包同源)在静态
+     * 注册表上补绑一遍;上下文取 {@link VanillaRegistries#createWorldLookup()}——静态加全部数据包注册表的引导内容,标签一律空集。
+     */
+    private static void bindComponents() {
+        var provider = VanillaRegistries.createWorldLookup();
+        for (DataComponentInitializers.PendingComponents<?> pending
+                : BuiltInRegistries.DATA_COMPONENT_INITIALIZERS.build(provider)) {
+            pending.apply();
+        }
+    }
+
+    /**
+     * 原版数据包里这个注册表的标签装上去。注册表引导完就冻结了,冻结的注册表拒绝直写标签;原版服务器装数据包走的是
+     * {@code prepareTagReload(...).apply()},这里走同一条路。
+     */
     @SuppressWarnings("unchecked")
     private static <T> void bindTags(Registry<T> registry, ResourceManager data) {
         TagLoader<Holder<T>> loader = new TagLoader<>(
-                id -> registry.getHolder(ResourceKey.create(registry.key(), id)),
+                (TagLoader.ElementLookup<Holder<T>>) TagLoader.ElementLookup.fromFrozenRegistry(registry),
                 Registries.tagsDirPath(registry.key()));
-        Map<ResourceLocation, Collection<Holder<T>>> loaded = loader.loadAndBuild(data);
+        Map<Identifier, List<Holder<T>>> loaded = loader.build(loader.load(data));
         if (loaded.isEmpty()) {
             throw new IllegalStateException("no tags were read from the vanilla data pack for " + registry.key());
         }
         Map<TagKey<T>, List<Holder<T>>> tags = new HashMap<>();
         loaded.forEach((id, members) -> tags.put(TagKey.create(registry.key(), id), List.copyOf(members)));
-        ((MappedRegistry<T>) registry).bindTags(tags);
+        registry.prepareTagReload(new TagLoader.LoadResult<>(registry.key(), tags)).apply();
     }
 }

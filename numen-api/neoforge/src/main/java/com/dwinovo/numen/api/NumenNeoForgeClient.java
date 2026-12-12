@@ -1,7 +1,7 @@
 package com.dwinovo.numen.api;
 
 import net.minecraft.client.Minecraft;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.common.Mod;
@@ -9,11 +9,11 @@ import net.neoforged.neoforge.common.NeoForge;
 
 
 /**
- * Client entry point. NeoForge has SEPARATE mod and game event buses, so a single
- * {@code @EventBusSubscriber} can't carry both
- * — registration events (key mappings / GUI layers / reload listeners) are mod-bus,
- * the tick / world-render / disconnect hooks are game-bus. We register each on its
- * own bus from the mod constructor, mirroring {@link NumenMod}.
+ * Client entry point. 1.21.5 merged the mod and game event buses; registering
+ * registration events (key mappings / GUI layers / reload listeners) on the mod bus
+ * and the tick / disconnect hooks on {@code NeoForge.EVENT_BUS} from
+ * the mod constructor still compiles and behaves identically (1.21.8 removed the
+ * {@code @EventBusSubscriber(bus=…)} attribute outright), mirroring {@link NumenMod}.
  */
 @Mod(value = Constants.MOD_ID, dist = Dist.CLIENT)
 public class NumenNeoForgeClient {
@@ -37,25 +37,22 @@ public class NumenNeoForgeClient {
         // Mod bus — registration events.
         modBus.addListener(NumenNeoForgeClient::registerKeyMappings);
         modBus.addListener(NumenNeoForgeClient::registerGuiLayers);
-        // Game bus — per-tick / world-render / disconnect.
+        modBus.addListener(NumenNeoForgeClient::registerDebugRenderers);
+        // Game bus — per-tick / disconnect.
         NeoForge.EVENT_BUS.addListener(NumenNeoForgeClient::onClientTick);
         NeoForge.EVENT_BUS.addListener(NumenNeoForgeClient::onLoggingOut);
-        NeoForge.EVENT_BUS.addListener(NumenNeoForgeClient::onRenderLevel);
     }
 
-    static void onRenderLevel(net.neoforged.neoforge.client.event.RenderLevelStageEvent event) {
-        // 世界空间的覆盖层(半透明方块阶段之后)。
-        // 头顶气泡不在这里——它走玩家实体渲染尾部(MixinPlayerRenderer),
-        // 与名牌同管线,光影下才正常。
-        if (event.getStage() == net.neoforged.neoforge.client.event.RenderLevelStageEvent.Stage
-                .AFTER_TRANSLUCENT_BLOCKS) {
-            com.dwinovo.numen.api.client.consent.ConsentOutlines.render(
-                    event.getPoseStack(), event.getCamera());
-        }
+    static void registerDebugRenderers(net.neoforged.neoforge.client.event.RegisterDebugRenderersEvent event) {
+        // 世界空间的覆盖层走原版 gizmo 通道:注册进 DebugRenderer 的渲染器列表(NeoForge 注册的不受 F3 调试项门控,常驻),
+        // 每帧提取期在 gizmo 收集器作用域内被调用。
+        // 头顶气泡不在这里——它走实体渲染尾部(MixinLivingEntityRenderer),与名牌同管线,光影下才正常。
+        event.register((camX, camY, camZ, debugValues, frustum, partialTick) ->
+                com.dwinovo.numen.api.client.consent.ConsentOutlines.emit());
     }
 
     static void registerKeyMappings(net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent event) {
-        // G → companion roster panel (chat entry + settings/reset live in there).
+        // N → companion roster panel (chat entry + settings/reset live in there).
         event.register(com.dwinovo.numen.api.client.NumenKeys.OPEN_ROSTER);
         // R(hold) → companion wheel; Y → quick chat; V(hold) → quick voice.
         event.register(com.dwinovo.numen.api.client.NumenKeys.COMPANION_WHEEL);
@@ -66,7 +63,7 @@ public class NumenNeoForgeClient {
     static void registerGuiLayers(net.neoforged.neoforge.client.event.RegisterGuiLayersEvent event) {
         // HUD:画哪几样、谁压着谁在 NumenHud 里排
         event.registerAboveAll(
-                ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "hud"),
+                Identifier.fromNamespaceAndPath(Constants.MOD_ID, "hud"),
                 (g, delta) -> com.dwinovo.numen.api.client.hud.NumenHud.render(g));
     }
 

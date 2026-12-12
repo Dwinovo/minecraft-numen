@@ -349,7 +349,7 @@ public final class Quick {
 
     /** 往下找落点的下限:建筑高度的底。 */
     int floorY() {
-        return view.getMinBuildHeight();
+        return view.getMinY();
     }
 
     int scan() {
@@ -454,7 +454,7 @@ public final class Quick {
 
     /** 站在 {@code y} 这一格的底上、踩着整块的站姿(同 {@link Stance#at} 对这样的格交出的):每个高度共用一个。 */
     public Stance ground(int y) {
-        int i = y - view.getMinBuildHeight();
+        int i = y - view.getMinY();
         if (i < 0 || i >= ground.length) {
             return new Stance(Stance.Kind.GROUND, y, y - 1);
         }

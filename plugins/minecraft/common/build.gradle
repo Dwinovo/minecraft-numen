@@ -83,9 +83,9 @@ neoForge.addModdingDependenciesTo(sourceSets.e2e)
 configurations.matching { it.name.startsWith('e2e') }.configureEach {
     resolutionStrategy.eachDependency { details ->
         def pinned = [
-                'io.netty'        : '4.1.97.Final',
-                'com.google.code.gson': '2.10.1',
-                'org.slf4j'       : '2.0.9',
+                'io.netty'        : '4.2.15.Final',
+                'com.google.code.gson': '2.14.0',
+                'org.slf4j'       : '2.0.17',
         ]
         def version = pinned[details.requested.group]
         if (version != null) {
@@ -95,7 +95,7 @@ configurations.matching { it.name.startsWith('e2e') }.configureEach {
 }
 
 repositories {
-    // MCProtocolLib 不发到 Maven Central。1.21.1 与 1.21 同一个协议号,用的是 1.21 线上最后一个构建(固定到时间戳,不随快照漂移)
+    // MCProtocolLib 不发到 Maven Central。这里用 26.3 线上的正式构建
     maven { url = 'https://repo.opencollab.dev/maven-snapshots' }
     // MCProtocolLib 依赖的 cloudburstmc 库发在这一个
     maven { url = 'https://repo.opencollab.dev/maven-releases' }
@@ -103,17 +103,27 @@ repositories {
 
 dependencies {
     e2eImplementation project(':numen-api:common')
-    e2eImplementation 'org.geysermc.mcprotocollib:protocol:1.21-20241010.155958-24'
-    e2eImplementation 'com.google.code.gson:gson:2.10.1'
+    // netty-all 把各平台的本地传输(含 riscv64,libraries.minecraft.net 没有这个 jar)一并列进依赖:netty 由原版一份份给了,不再另拉整包
+    e2eImplementation('org.geysermc.mcprotocollib:protocol:26.3-3') {
+        exclude group: 'io.netty', module: 'netty-all'
+        // cloudburst 的 fastutil 拆包版(8.5.3)与原版的 fastutil 同一个包名,类路径上两份会让原版找不到它要的新方法;用原版那一份
+        exclude group: 'com.nukkitx.fastutil'
+    }
+    e2eImplementation 'com.google.code.gson:gson:2.14.0'
     e2eImplementation platform('org.junit:junit-bom:5.11.4')
     e2eImplementation 'org.junit.jupiter:junit-jupiter'
     e2eRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 }
 
 // GameTest 的结构模板:各模块的在自己的 src/gametest/structures/。原版只认一个模板目录,运行前把 Numen 本体跑批带的各模块的同步进
-// 构建目录里的一处,各加载器的 GameTest 运行配置与联动、评测的运行配置都指向它(模板文件名各模块之间不重名)。
+// 构建目录里的一处,各加载器的 GameTest 运行配置与联动、评测的运行配置都指向它。26.x 的模板目录是资源包的布局,每个模块的模板放在
+// 它的套件名(也是结构模板的命名空间)下:data/<套件名>/structure/<模板>.snbt。
 tasks.register('syncGameTestStructures', Sync) {
-    rootProject.ext.numenGameTestModules.each { from project(it).file('src/gametest/structures') }
+    rootProject.ext.numenGameTestModules.each { path ->
+        from(project(path).file('src/gametest/structures')) {
+            into "data/${rootProject.ext.numenSuites[path].gametest}/structure"
+        }
+    }
     into layout.buildDirectory.dir('gameteststructures')
 }
 

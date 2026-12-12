@@ -2,7 +2,6 @@ package com.dwinovo.numen.plugins.minecraft;
 
 import com.dwinovo.numen.plugins.minecraft.init.InitTag;
 
-import net.minecraft.core.MappedRegistry;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
@@ -16,7 +15,7 @@ import java.util.List;
  * 不加载数据包。不绑的话标签是空的,于是"她一件 throwaway 方块都没有"——寻路里所有垫柱/搭桥判成
  * {@code COST_INF},成本测试和选料测试会以一个看不出原因的方式全挂。
  *
- * <p>用的是原版自己的 {@link MappedRegistry#bindTag}(数据包加载走的也是这条路),所以生产
+ * <p>用的是原版自己的 {@link MappedRegistry#prepareTagReload}(数据包加载走的也是这条路),所以生产
  * 代码不必为测试开任何口子。绑的内容是<b>测试自己声明的</b>一小撮,不去读 datagen 产物——
  * 那些文件不进版本库,测试不该依赖"你跑过 datagen"。
  */
@@ -30,10 +29,11 @@ public final class ThrowawayTagTestSupport {
     private ThrowawayTagTestSupport() {}
 
     /** 幂等:每个测试类的 {@code @BeforeAll} 都可以调。 */
-    @SuppressWarnings("unchecked")
+    // 冻结的注册表拒绝直写标签;原版装数据包走 prepareTagReload,这里走同一条路
     public static void bind() {
-        ((MappedRegistry<Item>) BuiltInRegistries.ITEM).bindTags(java.util.Map.of(
-                InitTag.THROWAWAY,
-                MATERIALS.stream().map(BuiltInRegistries.ITEM::wrapAsHolder).toList()));
+        BuiltInRegistries.ITEM.prepareTagReload(new net.minecraft.tags.TagLoader.LoadResult<>(
+                net.minecraft.core.registries.Registries.ITEM,
+                java.util.Map.of(InitTag.THROWAWAY, MATERIALS.stream().map(BuiltInRegistries.ITEM::wrapAsHolder).toList())))
+                .apply();
     }
 }

@@ -1,4 +1,5 @@
 package com.dwinovo.numen.plugins.minecraft.gametest;
+import com.dwinovo.numen.api.gametest.Checks;
 
 import com.dwinovo.numen.api.owner.Libraries;
 import com.dwinovo.numen.api.owner.Presence;
@@ -15,8 +16,8 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import net.minecraft.core.BlockPos;
-import net.minecraft.gametest.framework.BeforeBatch;
-import net.minecraft.gametest.framework.GameTest;
+import com.dwinovo.numen.api.gametest.BeforeBatch;
+import com.dwinovo.numen.api.gametest.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.server.level.ServerLevel;
@@ -44,7 +45,7 @@ public class PermissionPanelGameTests {
     /** 装着我们的客户端的主人认下这只同伴,同伴在名册上有一行(面板的同伴列表读名册)。 */
     private static ServerPlayer clientOwner(GameTestHelper helper, NumenPlayer companion, String name) {
         ServerPlayer owner = presentSeatedOwner(helper, companion, name);
-        CompanionRegistry.get(owner.getServer()).put(companion.getUUID(), new CompanionRegistry.Entry(
+        CompanionRegistry.get(owner.level().getServer()).put(companion.getUUID(), new CompanionRegistry.Entry(
                 companion.getName().getString(), owner.getUUID(), Level.OVERWORLD, companion.blockPosition()));
         Replies.hello(owner, Presence.PROTOCOL);
         received(owner);
@@ -52,8 +53,8 @@ public class PermissionPanelGameTests {
     }
 
     private static void finish(ServerPlayer owner, NumenPlayer companion) {
-        CompanionRegistry.get(owner.getServer()).remove(companion.getUUID());
-        CompanionFactory.despawn(owner.getServer(), companion);
+        CompanionRegistry.get(owner.level().getServer()).remove(companion.getUUID());
+        CompanionFactory.despawn(owner.level().getServer(), companion);
         leave(owner);
     }
 
@@ -91,20 +92,20 @@ public class PermissionPanelGameTests {
         level.setBlockAndUpdate(helper.absolutePos(stoneRel), Blocks.STONE.defaultBlockState());
         NumenPlayer companion = spawnAt(helper, "gametest_panelist", new BlockPos(4, 2, 5), true);
         ServerPlayer owner = clientOwner(helper, companion, "gametest_panel_owner");
-        PermissionStore store = PermissionStore.of(owner.getServer(), owner.getUUID());
+        PermissionStore store = PermissionStore.of(owner.level().getServer(), owner.getUUID());
         String who = companion.getUUID().toString();
 
         Replies.library(owner, Libraries.PERMISSION, "tier",
                 "{\"companion\":\"" + who + "\",\"verb\":\"dig\",\"tier\":\"deny\"}", 7);
         LibraryPayload refused = lastTable(received(owner));
-        helper.assertTrue(refused != null && refused.request() == 7 && !refused.problem().isEmpty()
+        Checks.assertTrue(helper, refused != null && refused.request() == 7 && !refused.problem().isEmpty()
                         && store.settingsOf(companion.getUUID()).equals(Settings.FACTORY),
                 "a mistyped verb was not refused: " + refused);
 
         Replies.library(owner, Libraries.PERMISSION, "tier",
                 "{\"companion\":\"" + who + "\",\"verb\":\"break\",\"tier\":\"deny\"}", 0);
         LibraryPayload set = lastTable(received(owner));
-        helper.assertTrue(set != null && set.problem().isEmpty() && tierRow(set, companion, "break") != null
+        Checks.assertTrue(helper, set != null && set.problem().isEmpty() && tierRow(set, companion, "break") != null
                         && "deny".equals(tierRow(set, companion, "break").get("tier").getAsString()),
                 "the answer does not carry the new tier: " + set);
 
@@ -116,12 +117,12 @@ public class PermissionPanelGameTests {
         });
         helper.onEachTick(() -> {
             if (step[0] == 1 && calls[0].done()) {
-                helper.assertTrue(!calls[0].succeeded() && calls[0].outcome().contains("setting for break is deny")
+                Checks.assertTrue(helper, !calls[0].succeeded() && calls[0].outcome().contains("setting for break is deny")
                                 && level.getBlockState(helper.absolutePos(stoneRel)).is(Blocks.STONE),
                         "the panel's tier did not hold: " + calls[0].outcome());
                 Replies.library(owner, Libraries.PERMISSION, "tier",
                         "{\"companion\":\"" + who + "\",\"verb\":\"break\",\"tier\":\"allow\"}", 0);
-                helper.assertTrue(store.settingsOf(companion.getUUID()).tier(Verb.BREAK) == Tier.ALLOW,
+                Checks.assertTrue(helper, store.settingsOf(companion.getUUID()).tier(Verb.BREAK) == Tier.ALLOW,
                         "the tier was not set back");
                 calls[1] = click(helper, companion, "left", stoneRel);
                 step[0] = 2;
@@ -129,8 +130,8 @@ public class PermissionPanelGameTests {
         });
 
         succeedWhen(helper, () -> {
-            helper.assertTrue(step[0] == 2 && calls[1].done(), "the clicks have not finished");
-            helper.assertTrue(calls[1].succeeded() && level.getBlockState(helper.absolutePos(stoneRel)).isAir(),
+            Checks.assertTrue(helper, step[0] == 2 && calls[1].done(), "the clicks have not finished");
+            Checks.assertTrue(helper, calls[1].succeeded() && level.getBlockState(helper.absolutePos(stoneRel)).isAir(),
                     "the stone could not be dug after the tier was set back: " + calls[1].outcome());
             finish(owner, companion);
         });
@@ -146,11 +147,11 @@ public class PermissionPanelGameTests {
 
         succeedWhen(helper, () -> {
             got.addAll(received(owner));
-            helper.assertTrue(tighten.done() && tighten.succeeded(), "the tightening has not been written: " + tighten.outcome());
+            Checks.assertTrue(helper, tighten.done() && tighten.succeeded(), "the tightening has not been written: " + tighten.outcome());
             LibraryPayload pushed = lastTable(got);
-            helper.assertTrue(pushed != null && pushed.request() == 0, "nothing was pushed to the owner's panel");
+            Checks.assertTrue(helper, pushed != null && pushed.request() == 0, "nothing was pushed to the owner's panel");
             JsonObject row = tierRow(pushed, companion, "attack");
-            helper.assertTrue(row != null && "ask".equals(row.get("tier").getAsString()),
+            Checks.assertTrue(helper, row != null && "ask".equals(row.get("tier").getAsString()),
                     "the pushed table does not carry the tier she set: " + pushed.entries());
             finish(owner, companion);
         });

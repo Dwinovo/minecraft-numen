@@ -266,7 +266,7 @@ public final class RuntimeState {
                 out.append(", ");
             }
             out.append(effect.getEffect().unwrapKey()
-                    .map(key -> key.location().getPath()).orElse("unknown"));
+                    .map(key -> key.identifier().getPath()).orElse("unknown"));
             if (effect.getAmplifier() > 0) {
                 out.append(" ").append(effect.getAmplifier() + 1);   // 原版 UI 的口径:0 级显示 I
             }

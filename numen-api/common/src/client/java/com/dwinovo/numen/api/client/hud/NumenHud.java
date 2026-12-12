@@ -1,7 +1,7 @@
 package com.dwinovo.numen.api.client.hud;
 
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 
 /**
  * Numen 画在 HUD 上的东西只从这里进:两个加载器的 HUD 层每帧各调一次 {@link #render},画哪几样、谁压着谁只在这里排。
@@ -10,9 +10,9 @@ public final class NumenHud {
 
     private NumenHud() {}
 
-    public static void render(GuiGraphics g) {
+    public static void render(GuiGraphicsExtractor g) {
         TalkHint.render(g);
-        if (!Minecraft.getInstance().options.hideGui) VoicePill.render(g);
+        if (!Minecraft.getInstance().gui.hud.isHidden()) VoicePill.render(g);
         NumenHudToasts.render(g);
     }
 }

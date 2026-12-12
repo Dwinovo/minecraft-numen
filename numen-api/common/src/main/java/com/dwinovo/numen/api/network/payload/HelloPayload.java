@@ -6,7 +6,7 @@ import io.netty.buffer.ByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 
 /**
@@ -19,7 +19,7 @@ import net.minecraft.server.level.ServerPlayer;
 public record HelloPayload(int protocol) implements CustomPacketPayload {
 
     public static final Type<HelloPayload> TYPE = new Type<>(
-            ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "hello"));
+            Identifier.fromNamespaceAndPath(Constants.MOD_ID, "hello"));
 
     public static final StreamCodec<ByteBuf, HelloPayload> STREAM_CODEC =
             StreamCodec.composite(ByteBufCodecs.VAR_INT, HelloPayload::protocol, HelloPayload::new);

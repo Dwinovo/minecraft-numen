@@ -1,5 +1,6 @@
 package com.dwinovo.numen.plugins.minecraft.gametest;
 
+import com.dwinovo.numen.api.gametest.Checks;
 import com.dwinovo.numen.api.agent.inbox.EventTypes;
 import com.dwinovo.numen.api.agent.loop.Hold;
 import com.dwinovo.numen.api.entity.CompanionFactory;
@@ -10,8 +11,8 @@ import java.util.List;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.gametest.framework.BeforeBatch;
-import net.minecraft.gametest.framework.GameTest;
+import com.dwinovo.numen.api.gametest.BeforeBatch;
+import com.dwinovo.numen.api.gametest.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -47,35 +48,35 @@ public class RespawnGameTests {
         NumenPlayer died = spawnAt(helper, "gametest_mortal", new BlockPos(4, 2, 4), false);
         UUID uuid = died.getUUID();
         UUID owner = died.getOwnerUuid();
-        String name = died.getGameProfile().getName();
+        String name = died.getGameProfile().name();
         ServerPlayer watcher = presentPlayer(helper, null, "gt_watcher");
         said(watcher);   // 观察者自己加入时听到的不算
 
-        died.kill();
+        died.kill(level);
 
         List<OwnerLine.Said> heard = new ArrayList<>();
         succeedWhen(helper, () -> {
             heard.addAll(said(watcher));
             NumenPlayer now = NumenPlayer.findByUuid(server, uuid);
-            helper.assertTrue(now != null && now.isAlive(), "she has not respawned");
-            helper.assertTrue(server.getPlayerList().getPlayers().stream().filter(p -> p.getUUID().equals(uuid)).count() == 1,
+            Checks.assertTrue(helper, now != null && now.isAlive(), "she has not respawned");
+            Checks.assertTrue(helper, server.getPlayerList().getPlayers().stream().filter(p -> p.getUUID().equals(uuid)).count() == 1,
                     "she is in the player list more than once");
-            helper.assertTrue(owner.equals(now.getOwnerUuid()), "the respawned body lost its owner");
+            Checks.assertTrue(helper, owner.equals(now.getOwnerUuid()), "the respawned body lost its owner");
 
-            BlockPos spawn = level.getSharedSpawnPos();
-            helper.assertTrue(now.level().dimension() == Level.OVERWORLD
+            BlockPos spawn = level.getRespawnData().pos();
+            Checks.assertTrue(helper, now.level().dimension() == Level.OVERWORLD
                             && Math.abs(now.getX() - spawn.getX()) <= 11 && Math.abs(now.getZ() - spawn.getZ()) <= 11,
                     "she did not land at the world spawn " + spawn + ": " + now.blockPosition());
 
-            helper.assertTrue(heard.stream().anyMatch(s -> s.text().getString().contains(name)),
+            Checks.assertTrue(helper, heard.stream().anyMatch(s -> s.text().getString().contains(name)),
                     "nobody heard how she died: " + heard);
-            helper.assertTrue(heard.stream().noneMatch(s -> s.text().getString().contains("joined the game")),
+            Checks.assertTrue(helper, heard.stream().noneMatch(s -> s.text().getString().contains("joined the game")),
                     "the server announced her joining: " + heard);
 
             var events = events(now);
-            helper.assertTrue(events.stream().anyMatch(e -> e.type().equals(EventTypes.DEATH)),
+            Checks.assertTrue(helper, events.stream().anyMatch(e -> e.type().equals(EventTypes.DEATH)),
                     "she was not told she died: " + events);
-            helper.assertTrue(events.stream().anyMatch(e -> e.type().equals(EventTypes.RESPAWNED)
+            Checks.assertTrue(helper, events.stream().anyMatch(e -> e.type().equals(EventTypes.RESPAWNED)
                             && e.text().contains("world spawn")),
                     "she was not told she landed at the world spawn: " + events);
             leave(watcher);
@@ -92,32 +93,33 @@ public class RespawnGameTests {
         ServerLevel level = helper.getLevel();
         var server = level.getServer();
         BlockPos bed = helper.absolutePos(new BlockPos(3, 2, 3));
-        BlockState foot = Blocks.RED_BED.defaultBlockState()
+        BlockState foot = Blocks.BED.red().defaultBlockState()
                 .setValue(BedBlock.FACING, Direction.EAST).setValue(BedBlock.PART, BedPart.FOOT);
         level.setBlock(bed, foot, 3);
         level.setBlock(bed.east(), foot.setValue(BedBlock.PART, BedPart.HEAD), 3);
         NumenPlayer died = spawnAt(helper, "gametest_sleeper", new BlockPos(9, 2, 9), false);
         UUID uuid = died.getUUID();
         ServerPlayer owner = presentPlayer(helper, died, "gt_bedowner");
-        died.setRespawnPosition(level.dimension(), bed, 0.0f, false, false);
+        died.setRespawnPosition(new net.minecraft.server.level.ServerPlayer.RespawnConfig(new net.minecraft.world.level.storage.LevelData.RespawnData(
+                net.minecraft.core.GlobalPos.of(level.dimension(), bed), 0.0f, 0.0f), false), false);
 
-        died.kill();
+        died.kill(level);
 
         BlockPos goal = helper.absolutePos(new BlockPos(12, 2, 12));
         steps(helper)
                 .thenWaitUntil(() -> {
                     NumenPlayer now = NumenPlayer.findByUuid(server, uuid);
-                    helper.assertTrue(now != null && now.isAlive(), "she has not respawned");
-                    helper.assertTrue(now.blockPosition().distSqr(bed) <= 3 * 3,
+                    Checks.assertTrue(helper, now != null && now.isAlive(), "she has not respawned");
+                    Checks.assertTrue(helper, now.blockPosition().distSqr(bed) <= 3 * 3,
                             "she did not land beside her bed " + bed + ": " + now.blockPosition());
-                    helper.assertTrue(owner.getUUID().equals(now.getOwnerUuid()), "the respawned body lost its owner");
+                    Checks.assertTrue(helper, owner.getUUID().equals(now.getOwnerUuid()), "the respawned body lost its owner");
                     var told = events(now).stream().filter(e -> e.type().equals(EventTypes.RESPAWNED)).toList();
-                    helper.assertTrue(told.size() == 1 && told.get(0).text().contains("respawn point")
+                    Checks.assertTrue(helper, told.size() == 1 && told.get(0).text().contains("respawn point")
                                     && told.get(0).text().contains("Your owner is to your") && told.get(0).text().contains("blocks away"),
                             "she was not told where she landed and where her owner is: " + told);
                 })
                 .thenExecute(() -> lua(NumenPlayer.findByUuid(server, uuid), "minecraft.move.walk(" + xyz(goal) + ")"))
-                .thenWaitUntil(() -> helper.assertTrue(
+                .thenWaitUntil(() -> Checks.assertTrue(helper, 
                         NumenPlayer.findByUuid(server, uuid).blockPosition().distSqr(goal) <= 2 * 2,
                         "she has not walked on after respawning"))
                 .thenExecute(() -> {

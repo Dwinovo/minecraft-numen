@@ -38,11 +38,12 @@ class PermissionLegacyTest {
 
     /** 原版存档数据的包装:gzip 的 NBT,内容在 data 一项里。 */
     private static void writeSavedData(Path dataDir, String name, CompoundTag content) throws IOException {
-        Files.createDirectories(dataDir);
+        Path file = new LegacySavedData(dataDir).file(name);
+        Files.createDirectories(file.getParent());
         CompoundTag wrapper = new CompoundTag();
         wrapper.put("data", content);
         wrapper.putInt("DataVersion", 3955);
-        NbtIo.writeCompressed(wrapper, dataDir.resolve(name + ".dat"));
+        NbtIo.writeCompressed(wrapper, file);
     }
 
     private CompoundTag save() {
@@ -140,7 +141,7 @@ class PermissionLegacyTest {
             database.close().get(10, TimeUnit.SECONDS);
             executor.shutdown();
         }
-        assertTrue(Files.exists(data.resolve("numen_permissions_" + owner + ".dat")), "旧文件原样留着");
+        assertTrue(Files.exists(new LegacySavedData(data).file("numen_permissions_" + owner)), "旧文件原样留着");
     }
 
     @Test

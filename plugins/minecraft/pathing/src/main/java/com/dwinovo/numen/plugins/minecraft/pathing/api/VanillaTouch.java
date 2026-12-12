@@ -9,7 +9,7 @@ import com.dwinovo.numen.api.block.Touch;
 import net.minecraft.world.level.block.BasePressurePlateBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.FarmBlock;
+import net.minecraft.world.level.block.FarmlandBlock;
 import net.minecraft.world.level.block.TripWireBlock;
 import net.minecraft.world.level.block.TurtleEggBlock;
 import net.minecraft.world.level.block.state.BlockState;
@@ -43,8 +43,8 @@ public final class VanillaTouch implements BlockTouch {
             said.add(Touch.BREAKS_UNDERFOOT);
             said.add(Touch.BREAKS_ON_LANDING);
         }
-        // 耕地:只在落上去时坏,概率是落差减 0.5(FarmBlock.fallOn),平着走永远不坏
-        if (block instanceof FarmBlock) {
+        // 耕地:只在落上去时坏,概率是落差减 0.5(FarmlandBlock.fallOn),平着走永远不坏
+        if (block instanceof FarmlandBlock) {
             said.add(Touch.BREAKS_ON_LANDING);
         }
         return said;

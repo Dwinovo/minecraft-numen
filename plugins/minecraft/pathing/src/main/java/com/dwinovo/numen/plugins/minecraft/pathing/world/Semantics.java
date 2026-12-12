@@ -34,6 +34,15 @@ import net.minecraft.world.level.material.FluidState;
  */
 public final class Semantics {
 
+    /**
+     * 这个维度倒出的水当场蒸发(下界)。原版倒桶读的是环境属性 {@code water_evaporates},按位置读;它在原版里只由维度类型
+     * 给定(生物群系不改它),所以这里直接读维度类型自带的那一份,搜索线程拿着快照里的这个布尔就够了,不必按格去问世界。
+     */
+    public static boolean waterEvaporates(net.minecraft.world.level.Level level) {
+        var attribute = net.minecraft.world.attribute.EnvironmentAttributes.WATER_EVAPORATES;
+        return level.dimensionType().attributes().applyModifier(attribute, attribute.defaultValue());
+    }
+
     /** 一格的语义种类。路线规格按种类排除格子,用的就是这张表。 */
     public enum Kind {
         /** 不流动的水:源头与静止的水体,身体泡在里面不被推走。 */

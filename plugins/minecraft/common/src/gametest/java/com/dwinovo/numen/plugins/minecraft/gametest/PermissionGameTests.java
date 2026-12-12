@@ -1,5 +1,7 @@
 package com.dwinovo.numen.plugins.minecraft.gametest;
 
+import com.dwinovo.numen.api.gametest.Checks;
+import net.minecraft.world.entity.EntitySpawnReason;
 import com.dwinovo.numen.api.entity.CompanionFactory;
 import com.dwinovo.numen.api.entity.NumenPlayer;
 import com.dwinovo.numen.api.task.TaskRecord;
@@ -7,13 +9,13 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
-import net.minecraft.gametest.framework.BeforeBatch;
-import net.minecraft.gametest.framework.GameTest;
+import com.dwinovo.numen.api.gametest.BeforeBatch;
+import com.dwinovo.numen.api.gametest.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.Difficulty;
-import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
@@ -117,15 +119,15 @@ public class PermissionGameTests {
         succeedWhen(helper, () -> {
             TaskRecord<?> record = walk.task();
             if (!answered[0]) {
-                helper.assertTrue(record != null, "the walk has not set off");
+                Checks.assertTrue(helper, record != null, "the walk has not set off");
                 var pending = desk(companion).pending();
-                helper.assertTrue(pending != null, "no consent request at the wall");
+                Checks.assertTrue(helper, pending != null, "no consent request at the wall");
                 // 开走前不问:请求挂上的时候她已经走过了屋里那两格,站在墙前
-                helper.assertTrue(companion.blockPosition().getX() - start.getX() >= 2,
+                Checks.assertTrue(helper, companion.blockPosition().getX() - start.getX() >= 2,
                         "she asked before getting to the wall, at " + companion.blockPosition().toShortString());
-                helper.assertTrue(record.getResult() == null, "the walk finished while waiting for the owner");
-                helper.assertTrue(plankCount(helper, 7, 7) == planksBefore, "a plank broke before the owner said yes");
-                helper.assertTrue(pending.items().stream().allMatch(i -> i.subject().equals("oak_planks")),
+                Checks.assertTrue(helper, record.getResult() == null, "the walk finished while waiting for the owner");
+                Checks.assertTrue(helper, plankCount(helper, 7, 7) == planksBefore, "a plank broke before the owner said yes");
+                Checks.assertTrue(helper, pending.items().stream().allMatch(i -> i.subject().equals("oak_planks")),
                         "the request does not name the wall: " + pending.items());
                 listed[0] = pending.items().size();
                 requests[0]++;
@@ -139,16 +141,16 @@ public class PermissionGameTests {
                         com.dwinovo.numen.api.permission.ConsentAnswer.Decision.ALLOW_ONCE, "");
             }
             String reply = record.getResult() == null ? null : record.getResult().message();
-            helper.assertTrue(reply != null, "the walk has not finished");
-            helper.assertTrue(record.getResult().success(), "the walk failed after the owner allowed it: " + reply);
-            helper.assertTrue(walk.receipt() != null, "the program has not handed in its receipt");
+            Checks.assertTrue(helper, reply != null, "the walk has not finished");
+            Checks.assertTrue(helper, record.getResult().success(), "the walk failed after the owner allowed it: " + reply);
+            Checks.assertTrue(helper, walk.receipt() != null, "the program has not handed in its receipt");
             com.google.gson.JsonArray rulings = walk.data().getAsJsonObject("returned").getAsJsonArray("rulings");
-            helper.assertTrue(listed[0] >= 2 && rulings.size() == listed[0]
+            Checks.assertTrue(helper, listed[0] >= 2 && rulings.size() == listed[0]
                             && rulings.toString().contains("\"allowed\":true"),
                     "the account does not list every cell the yes lets through (" + listed[0] + "): " + walk.receipt());
-            helper.assertTrue(requests[0] == 1, "the owner was asked " + requests[0] + " times");
-            helper.assertTrue(plankCount(helper, 7, 7) < planksBefore, "no plank was broken");
-            helper.assertTrue(reply.contains("the owner allowed"), "the reply does not say the owner allowed it: " + reply);
+            Checks.assertTrue(helper, requests[0] == 1, "the owner was asked " + requests[0] + " times");
+            Checks.assertTrue(helper, plankCount(helper, 7, 7) < planksBefore, "no plank was broken");
+            Checks.assertTrue(helper, reply.contains("the owner allowed"), "the reply does not say the owner allowed it: " + reply);
             CompanionFactory.despawn(level.getServer(), companion);
             leave(owner);
         });
@@ -180,13 +182,13 @@ public class PermissionGameTests {
                         com.dwinovo.numen.api.permission.ConsentAnswer.Decision.DENY, "别拆我的墙");
             }
             String reply = record == null || record.getResult() == null ? null : record.getResult().message();
-            helper.assertTrue(reply != null, "the walk has not finished");
-            helper.assertTrue(!record.getResult().success() && "denied".equals(walk.kind())
+            Checks.assertTrue(helper, reply != null, "the walk has not finished");
+            Checks.assertTrue(helper, !record.getResult().success() && "denied".equals(walk.kind())
                     && reply.contains("your owner: 别拆我的墙") && reply.contains("kept out of this walk"),
                     "the refusal does not quote the owner: " + reply);
-            helper.assertTrue(answered[0] && cards[0] == 1, "the owner was asked " + cards[0] + " times for the same kind of wall");
-            helper.assertTrue(plankCount(helper, 7, 7) == planksBefore, "the wall was damaged after a no");
-            helper.assertTrue(companion.blockPosition().distSqr(target) > 3 * 3,
+            Checks.assertTrue(helper, answered[0] && cards[0] == 1, "the owner was asked " + cards[0] + " times for the same kind of wall");
+            Checks.assertTrue(helper, plankCount(helper, 7, 7) == planksBefore, "the wall was damaged after a no");
+            Checks.assertTrue(helper, companion.blockPosition().distSqr(target) > 3 * 3,
                     "she got out through the wall though the owner refused: " + companion.blockPosition().toShortString());
             CompanionFactory.despawn(level.getServer(), companion);
             leave(owner);
@@ -215,10 +217,10 @@ public class PermissionGameTests {
         });
 
         succeedWhen(helper, () -> {
-            helper.assertTrue(mine.done(), "mine has not finished");
-            helper.assertTrue(mine.succeeded(), "mine failed after the owner allowed: " + mine.outcome());
-            helper.assertTrue(mine.dug() >= 2, "companion has not dug 2 logs: " + mine.outcome());
-            helper.assertTrue(requests.size() == 1, "asked " + requests.size() + " times for the same kind of log");
+            Checks.assertTrue(helper, mine.done(), "mine has not finished");
+            Checks.assertTrue(helper, mine.succeeded(), "mine failed after the owner allowed: " + mine.outcome());
+            Checks.assertTrue(helper, mine.dug() >= 2, "companion has not dug 2 logs: " + mine.outcome());
+            Checks.assertTrue(helper, requests.size() == 1, "asked " + requests.size() + " times for the same kind of log");
             CompanionFactory.despawn(level.getServer(), companion);
             leave(owner);
         });
@@ -245,13 +247,13 @@ public class PermissionGameTests {
         helper.onEachTick(() -> asked[0] |= desk(companion).pending() != null);
 
         succeedWhen(helper, () -> {
-            helper.assertTrue(mine.done(), "mine has not finished");
-            helper.assertTrue(mine.dug() >= 2, "companion has not dug 2 logs: " + mine.outcome());
+            Checks.assertTrue(helper, mine.done(), "mine has not finished");
+            Checks.assertTrue(helper, mine.dug() >= 2, "companion has not dug 2 logs: " + mine.outcome());
             for (BlockPos rel : owners) {
-                helper.assertTrue(level.getBlockState(helper.absolutePos(rel)).is(Blocks.ACACIA_LOG),
+                Checks.assertTrue(helper, level.getBlockState(helper.absolutePos(rel)).is(Blocks.ACACIA_LOG),
                         "one of the owner's logs was cut while wild ones stood nearby at " + rel.toShortString());
             }
-            helper.assertTrue(!asked[0], "asked the owner although wild logs were there");
+            Checks.assertTrue(helper, !asked[0], "asked the owner although wild logs were there");
             CompanionFactory.despawn(level.getServer(), companion);
             leave(owner);
         });
@@ -285,22 +287,22 @@ public class PermissionGameTests {
 
         succeedWhen(helper, () -> {
             if (mine[0] == null) {
-                helper.assertTrue(reply.reply() != null, "scan_blocks has not replied");
-                helper.assertTrue(found(reply.reply(), helper.absolutePos(stems.get(0)))
+                Checks.assertTrue(helper, reply.reply() != null, "scan_blocks has not replied");
+                Checks.assertTrue(helper, found(reply.reply(), helper.absolutePos(stems.get(0)))
                                 && !reply.reply().contains("denied"),
                         "the scan tells her what her owner allows: " + reply.reply());
                 mine[0] = mineFound(companion, reply.reply());
             }
             String result = mine[0].done() ? mine[0].outcome() : null;
-            helper.assertTrue(result != null, "mine has not finished");
-            helper.assertTrue(mine[0].task() == null, "a dig of a denied cluster was accepted: " + mine[0].reply());
-            helper.assertTrue(!mine[0].succeeded() && result.contains("setting for break is deny"),
+            Checks.assertTrue(helper, result != null, "mine has not finished");
+            Checks.assertTrue(helper, mine[0].task() == null, "a dig of a denied cluster was accepted: " + mine[0].reply());
+            Checks.assertTrue(helper, !mine[0].succeeded() && result.contains("setting for break is deny"),
                     "the refusal does not carry the owner's setting: " + result);
             for (BlockPos rel : stems) {
-                helper.assertTrue(level.getBlockState(helper.absolutePos(rel)).is(Blocks.CRIMSON_STEM),
+                Checks.assertTrue(helper, level.getBlockState(helper.absolutePos(rel)).is(Blocks.CRIMSON_STEM),
                         "a denied stem was cut at " + rel.toShortString());
             }
-            helper.assertTrue(!asked[0], "a denied cluster raised a consent card");
+            Checks.assertTrue(helper, !asked[0], "a denied cluster raised a consent card");
             CompanionFactory.despawn(level.getServer(), companion);
             leave(owner);
         });
@@ -339,19 +341,19 @@ public class PermissionGameTests {
 
         succeedWhen(helper, () -> {
             if (mine[0] == null) {
-                helper.assertTrue(reply.reply() != null, "scan_blocks has not replied");
-                helper.assertTrue(found(reply.reply(), helper.absolutePos(column.get(0)))
+                Checks.assertTrue(helper, reply.reply() != null, "scan_blocks has not replied");
+                Checks.assertTrue(helper, found(reply.reply(), helper.absolutePos(column.get(0)))
                                 && blocksFound(reply.reply()).size() == 4,
                         "the column is not four blocks: " + reply.reply());
                 mine[0] = mineFound(companion, reply.reply());
             }
             String result = mine[0].done() ? mine[0].outcome() : null;
-            helper.assertTrue(result != null, "mine has not finished");
+            Checks.assertTrue(helper, result != null, "mine has not finished");
             for (BlockPos rel : column) {
-                helper.assertTrue(level.getBlockState(helper.absolutePos(rel)).isAir(),
+                Checks.assertTrue(helper, level.getBlockState(helper.absolutePos(rel)).isAir(),
                         "a log of the column is still standing at " + rel.toShortString());
             }
-            helper.assertTrue(mine[0].succeeded() && mine[0].dug() == 4
+            Checks.assertTrue(helper, mine[0].succeeded() && mine[0].dug() == 4
                     && !result.contains("gone"), "the cells she broke on the way were not counted as hers: " + result);
             CompanionFactory.despawn(level.getServer(), companion);
         });
@@ -375,17 +377,17 @@ public class PermissionGameTests {
         });
 
         succeedWhen(helper, () -> {
-            helper.assertTrue(dig[0] != null, "use block not dispatched yet");
+            Checks.assertTrue(helper, dig[0] != null, "use block not dispatched yet");
             if (!answered[0]) {
                 var pending = desk(companion).pending();
-                helper.assertTrue(pending != null, "no consent request before hitting the owner's chest");
-                helper.assertTrue(!dig[0].done(), "the call did not wait for the owner");
-                helper.assertTrue(level.getBlockState(chest).is(Blocks.CHEST), "the chest broke before the owner said yes");
+                Checks.assertTrue(helper, pending != null, "no consent request before hitting the owner's chest");
+                Checks.assertTrue(helper, !dig[0].done(), "the call did not wait for the owner");
+                Checks.assertTrue(helper, level.getBlockState(chest).is(Blocks.CHEST), "the chest broke before the owner said yes");
                 answered[0] = desk(companion).answer(pending.id(),
                         com.dwinovo.numen.api.permission.ConsentAnswer.Decision.ALLOW_ONCE, "");
             }
-            helper.assertTrue(dig[0].done(), "use hit has not finished");
-            helper.assertTrue(level.getBlockState(chest).isAir(),
+            Checks.assertTrue(helper, dig[0].done(), "use hit has not finished");
+            Checks.assertTrue(helper, level.getBlockState(chest).isAir(),
                     "the chest is still there after the owner allowed: " + dig[0].outcome());
             CompanionFactory.despawn(level.getServer(), companion);
             leave(owner);
@@ -403,10 +405,10 @@ public class PermissionGameTests {
         net.minecraft.server.level.ServerPlayer owner = presentSeatedOwner(helper, companion, "gametest_swineherd");
         storeOf(owner).edit(companion.getUUID(), new com.dwinovo.numen.permission.Edit.SetTier(
                 com.dwinovo.numen.permission.Verb.ATTACK, com.dwinovo.numen.permission.Tier.ASK));
-        var pig = EntityType.PIG.create(level);
-        helper.assertTrue(pig != null, "pig did not spawn");
+        var pig = EntityTypes.PIG.create(level, EntitySpawnReason.STRUCTURE);
+        Checks.assertTrue(helper, pig != null, "pig did not spawn");
         BlockPos at = helper.absolutePos(new BlockPos(6, 2, 4));
-        pig.moveTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0.0f, 0.0f);
+        pig.snapTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0.0f, 0.0f);
         pig.setNoAi(true);
         pig.setCustomName(net.minecraft.network.chat.Component.literal("Wilbur"));
         level.addFreshEntity(pig);
@@ -425,7 +427,7 @@ public class PermissionGameTests {
                 }
                 return;
             }
-            helper.assertTrue(pending != null && pending.id() == asked[0],
+            Checks.assertTrue(helper, pending != null && pending.id() == asked[0],
                     "the pig moved and the request was raised again: " + pending);
             waited[0]++;
             if (waited[0] % 5 == 0) {
@@ -438,8 +440,8 @@ public class PermissionGameTests {
         });
 
         succeedWhen(helper, () -> {
-            helper.assertTrue(denied[0] && record.getResult() != null, "attack has not finished after the no");
-            helper.assertTrue(pig.isAlive(), "the pig was hit after the owner said no");
+            Checks.assertTrue(helper, denied[0] && record.getResult() != null, "attack has not finished after the no");
+            Checks.assertTrue(helper, pig.isAlive(), "the pig was hit after the owner said no");
             CompanionFactory.despawn(level.getServer(), companion);
             leave(owner);
         });
@@ -460,16 +462,16 @@ public class PermissionGameTests {
 
         succeedWhen(helper, () -> {
             if (!stopped[0]) {
-                helper.assertTrue(desk(companion).pending() != null, "inv drop did not ask");
+                Checks.assertTrue(helper, desk(companion).pending() != null, "inv drop did not ask");
                 com.dwinovo.numen.api.task.CompanionTickDispatcher.cancelFor(companion);
                 stopped[0] = true;
             }
             String reply = record.done() ? record.outcome() : null;
-            helper.assertTrue(reply != null, "the stopped drop has not settled");
-            helper.assertTrue(!record.succeeded() && reply.startsWith("the owner pressed Stop"),
+            Checks.assertTrue(helper, reply != null, "the stopped drop has not settled");
+            Checks.assertTrue(helper, !record.succeeded() && reply.startsWith("the owner pressed Stop"),
                     "the result does not say the owner stopped it: " + reply);
-            helper.assertTrue(desk(companion).pending() == null, "the card is still up after the stop");
-            helper.assertTrue(companion.getInventory().countItem(Items.GOLD_INGOT) == 4, "dropped after the stop");
+            Checks.assertTrue(helper, desk(companion).pending() == null, "the card is still up after the stop");
+            Checks.assertTrue(helper, companion.getInventory().countItem(Items.GOLD_INGOT) == 4, "dropped after the stop");
             CompanionFactory.despawn(level.getServer(), companion);
             leave(owner);
         });
@@ -480,13 +482,13 @@ public class PermissionGameTests {
         List<String> said = new ArrayList<>();
         net.minecraft.commands.CommandSource capture =
                 com.dwinovo.numen.api.gametest.GameTestWorld.hearing(message -> said.add(message.getString()));
-        who.getServer().getCommands().performPrefixedCommand(who.createCommandSourceStack().withSource(capture),
+        who.level().getServer().getCommands().performPrefixedCommand(who.createCommandSourceStack().withSource(capture),
                 command);
         return said;
     }
 
     private static com.dwinovo.numen.api.permission.PermissionStore storeOf(ServerPlayer owner) {
-        return com.dwinovo.numen.api.permission.PermissionStore.of(owner.getServer(), owner.getUUID());
+        return com.dwinovo.numen.api.permission.PermissionStore.of(owner.level().getServer(), owner.getUUID());
     }
 
     /**
@@ -511,9 +513,9 @@ public class PermissionGameTests {
                 case 0 -> {
                     if (pending != null) {
                         List<String> said = runAs(stranger, "numen consent allow " + pending.id());
-                        helper.assertTrue(said.stream().anyMatch(m -> m.contains("not yours")),
+                        Checks.assertTrue(helper, said.stream().anyMatch(m -> m.contains("not yours")),
                                 "a stranger's answer was not turned away: " + said);
-                        helper.assertTrue(desk(companion).pending() == pending, "a stranger's command settled it");
+                        Checks.assertTrue(helper, desk(companion).pending() == pending, "a stranger's command settled it");
                         com.dwinovo.numen.api.network.payload.ConsentReplyPayload.handle(
                                 new com.dwinovo.numen.api.network.payload.ConsentReplyPayload(companion.getUUID(),
                                         pending.id(), com.dwinovo.numen.api.permission.ConsentAnswer.Decision.ALLOW_ONCE,
@@ -523,7 +525,7 @@ public class PermissionGameTests {
                 }
                 case 1 -> {
                     if (calls[0].done()) {
-                        helper.assertTrue(calls[0].succeeded()
+                        Checks.assertTrue(helper, calls[0].succeeded()
                                         && calls[0].outcome().contains("the owner allowed")
                                         && calls[0].outcome().contains("小心点"),
                                 "the card answer did not go through, or lost the note: " + calls[0].outcome());
@@ -534,14 +536,14 @@ public class PermissionGameTests {
                 case 2 -> {
                     if (pending != null) {
                         List<String> said = runAs(owner, "numen consent remember " + pending.id());
-                        helper.assertTrue(said.stream().anyMatch(m -> m.contains("Answered consent request")),
+                        Checks.assertTrue(helper, said.stream().anyMatch(m -> m.contains("Answered consent request")),
                                 "the owner's command was not taken: " + said);
                         step[0] = 3;
                     }
                 }
                 case 3 -> {
                     if (calls[1].done()) {
-                        helper.assertTrue(calls[1].succeeded()
+                        Checks.assertTrue(helper, calls[1].succeeded()
                                         && calls[1].outcome().contains("remembered it"),
                                 "the command answer did not go through: " + calls[1].outcome());
                         calls[2] = lua(companion, "minecraft.inv.drop(\"minecraft:emerald\", {count = 2})");
@@ -549,7 +551,7 @@ public class PermissionGameTests {
                     }
                 }
                 case 4 -> {
-                    helper.assertTrue(pending == null, "asked again after remembering: " + pending);
+                    Checks.assertTrue(helper, pending == null, "asked again after remembering: " + pending);
                     if (calls[2].done()) {
                         step[0] = 5;
                     }
@@ -559,15 +561,15 @@ public class PermissionGameTests {
         });
 
         succeedWhen(helper, () -> {
-            helper.assertTrue(step[0] == 5, "the three drops have not finished");
-            helper.assertTrue(calls[2].succeeded(), "the remembered drop failed: " + calls[2].outcome());
-            helper.assertTrue(companion.getInventory().countItem(Items.DIAMOND) == 1
+            Checks.assertTrue(helper, step[0] == 5, "the three drops have not finished");
+            Checks.assertTrue(helper, calls[2].succeeded(), "the remembered drop failed: " + calls[2].outcome());
+            Checks.assertTrue(helper, companion.getInventory().countItem(Items.DIAMOND) == 1
                     && companion.getInventory().countItem(Items.EMERALD) == 0, "the drops did not all happen");
-            helper.assertTrue(storeOf(owner).settingsOf(companion.getUUID()).names(
+            Checks.assertTrue(helper, storeOf(owner).settingsOf(companion.getUUID()).names(
                             com.dwinovo.numen.permission.Verb.DROP).equals(List.of("minecraft:emerald")),
                     "the remembered name: " + storeOf(owner).settingsOf(companion.getUUID()).entries());
             List<String> stale = runAs(owner, "numen consent deny 987654321");
-            helper.assertTrue(stale.stream().anyMatch(m -> m.contains("No pending consent request")),
+            Checks.assertTrue(helper, stale.stream().anyMatch(m -> m.contains("No pending consent request")),
                     "answering a missing request did not say so: " + stale);
             CompanionFactory.despawn(level.getServer(), companion);
             leave(owner);
@@ -583,35 +585,35 @@ public class PermissionGameTests {
         ServerLevel level = helper.getLevel();
         BlockPos chest = helper.absolutePos(new BlockPos(6, 2, 5));
         level.setBlockAndUpdate(chest, Blocks.CHEST.defaultBlockState());
-        var wild = EntityType.WOLF.create(level);
-        var pet = EntityType.WOLF.create(level);
-        helper.assertTrue(wild != null && pet != null, "wolf did not spawn");
+        var wild = EntityTypes.WOLF.create(level, EntitySpawnReason.STRUCTURE);
+        var pet = EntityTypes.WOLF.create(level, EntitySpawnReason.STRUCTURE);
+        Checks.assertTrue(helper, wild != null && pet != null, "wolf did not spawn");
         BlockPos wolfAt = helper.absolutePos(new BlockPos(6, 2, 9));
-        wild.moveTo(wolfAt.getX() + 0.5, wolfAt.getY(), wolfAt.getZ() + 0.5, 0.0f, 0.0f);
+        wild.snapTo(wolfAt.getX() + 0.5, wolfAt.getY(), wolfAt.getZ() + 0.5, 0.0f, 0.0f);
         wild.setNoAi(true);
         wild.setCustomName(net.minecraft.network.chat.Component.literal("Rex"));
         level.addFreshEntity(wild);
-        pet.moveTo(wolfAt.getX() + 2.5, wolfAt.getY(), wolfAt.getZ() + 0.5, 0.0f, 0.0f);
+        pet.snapTo(wolfAt.getX() + 2.5, wolfAt.getY(), wolfAt.getZ() + 0.5, 0.0f, 0.0f);
         pet.setNoAi(true);
-        pet.setOwnerUUID(UUID.randomUUID());
+        pet.setOwnerReference(net.minecraft.world.entity.EntityReference.of(UUID.randomUUID()));
         level.addFreshEntity(pet);
         NumenPlayer companion = spawnAt(helper, "gametest_scribe", new BlockPos(3, 2, 5), false);
 
         var gate = com.dwinovo.numen.api.permission.Permission.gateFor(companion);
         var digChest = com.dwinovo.numen.api.permission.Action.breakBlock(chest, level.getBlockState(chest));
         var chestItem = gate.consentItem(digChest, gate.judgeLive(digChest, level));
-        helper.assertTrue(new com.dwinovo.numen.permission.Settings.Entry(com.dwinovo.numen.permission.Verb.BREAK,
+        Checks.assertTrue(helper, new com.dwinovo.numen.permission.Settings.Entry(com.dwinovo.numen.permission.Verb.BREAK,
                         "minecraft:chest").equals(chestItem.remembering()), "remembered " + chestItem.remembering());
 
         var hitWild = com.dwinovo.numen.api.permission.Action.attack(wild);
         var wildItem = gate.consentItem(hitWild, gate.judgeLive(hitWild, level));
-        helper.assertTrue(new com.dwinovo.numen.permission.Settings.Entry(com.dwinovo.numen.permission.Verb.ATTACK,
+        Checks.assertTrue(helper, new com.dwinovo.numen.permission.Settings.Entry(com.dwinovo.numen.permission.Verb.ATTACK,
                         "minecraft:wolf").equals(wildItem.remembering()),
                 "a wild wolf is remembered as a kind: " + wildItem.remembering());
 
         var hitPet = com.dwinovo.numen.api.permission.Action.attack(pet);
         var petItem = gate.consentItem(hitPet, gate.judgeLive(hitPet, level));
-        helper.assertTrue(new com.dwinovo.numen.permission.Settings.Entry(com.dwinovo.numen.permission.Verb.ATTACK,
+        Checks.assertTrue(helper, new com.dwinovo.numen.permission.Settings.Entry(com.dwinovo.numen.permission.Verb.ATTACK,
                         pet.getUUID().toString()).equals(petItem.remembering()),
                 "a tamed wolf is remembered as this one: " + petItem.remembering());
 
@@ -628,25 +630,26 @@ public class PermissionGameTests {
     public static void only_a_player_owner_makes_an_entity_someones(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         BlockPos at = helper.absolutePos(new BlockPos(6, 2, 9));
-        var evoker = EntityType.EVOKER.create(level);
-        var minion = EntityType.WOLF.create(level);
-        var pet = EntityType.WOLF.create(level);
-        helper.assertTrue(evoker != null && minion != null && pet != null, "entities did not spawn");
-        evoker.moveTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0.0f, 0.0f);
+        // 场地按结构摆实体,不看刷怪检查:26.2 起双参的 create 带检查,和平难度下怪物直接回 null
+        var evoker = EntityTypes.EVOKER.create(level, new net.minecraft.world.entity.EntitySpawnRequest(EntitySpawnReason.STRUCTURE, true));
+        var minion = EntityTypes.WOLF.create(level, EntitySpawnReason.STRUCTURE);
+        var pet = EntityTypes.WOLF.create(level, EntitySpawnReason.STRUCTURE);
+        Checks.assertTrue(helper, evoker != null && minion != null && pet != null, "entities did not spawn");
+        evoker.snapTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0.0f, 0.0f);
         evoker.setNoAi(true);
         level.addFreshEntity(evoker);
-        minion.moveTo(at.getX() + 2.5, at.getY(), at.getZ() + 0.5, 0.0f, 0.0f);
+        minion.snapTo(at.getX() + 2.5, at.getY(), at.getZ() + 0.5, 0.0f, 0.0f);
         minion.setNoAi(true);
-        minion.setOwnerUUID(evoker.getUUID());
+        minion.setOwnerReference(net.minecraft.world.entity.EntityReference.of(evoker.getUUID()));
         level.addFreshEntity(minion);
-        pet.moveTo(at.getX() + 4.5, at.getY(), at.getZ() + 0.5, 0.0f, 0.0f);
+        pet.snapTo(at.getX() + 4.5, at.getY(), at.getZ() + 0.5, 0.0f, 0.0f);
         pet.setNoAi(true);
         java.util.UUID absent = java.util.UUID.randomUUID();
-        pet.setOwnerUUID(absent);
+        pet.setOwnerReference(net.minecraft.world.entity.EntityReference.of(absent));
         level.addFreshEntity(pet);
-        helper.assertTrue(com.dwinovo.numen.api.permission.Owners.of(minion).isEmpty(),
+        Checks.assertTrue(helper, com.dwinovo.numen.api.permission.Owners.of(minion).isEmpty(),
                 "a wolf owned by an evoker is nobody's: " + com.dwinovo.numen.api.permission.Owners.of(minion));
-        helper.assertTrue(com.dwinovo.numen.api.permission.Owners.of(pet).equals(List.of(absent)),
+        Checks.assertTrue(helper, com.dwinovo.numen.api.permission.Owners.of(pet).equals(List.of(absent)),
                 "a wolf owned by an absent player is that player's: " + com.dwinovo.numen.api.permission.Owners.of(pet));
 
         evoker.discard();
@@ -666,19 +669,19 @@ public class PermissionGameTests {
         NumenPlayer companion = spawnAt(helper, "gametest_borrower", new BlockPos(4, 2, 5), false);
         ServerPlayer owner = presentSeatedPlayer(helper, companion, "gametest_lender");
         List<String> set = runAs(owner, "numen permission set " + companion.getName().getString() + " use_block ask");
-        helper.assertTrue(set.stream().anyMatch(m -> m.contains("use_block is now ask")), "the tier was not set: " + set);
+        Checks.assertTrue(helper, set.stream().anyMatch(m -> m.contains("use_block is now ask")), "the tier was not set: " + set);
         ToolRun take = lua(companion, "minecraft.container.take(" + xyz(chest) + ", \"minecraft:diamond\")");
         boolean[] asked = new boolean[1];
         helper.onEachTick(() -> {
             var pending = desk(companion).pending();
             if (pending != null && !asked[0]) {
-                helper.assertTrue(pending.items().size() == 1 && pending.items().get(0).kind() == com.dwinovo.numen.permission.Verb.USE_BLOCK
+                Checks.assertTrue(helper, pending.items().size() == 1 && pending.items().get(0).kind() == com.dwinovo.numen.permission.Verb.USE_BLOCK
                                 && pending.items().get(0).subject().equals("chest"),
                         "asked something else: " + pending.items());
-                helper.assertTrue(!take.done(), "the take did not wait for the owner");
-                helper.assertTrue(companion.containerMenu == companion.inventoryMenu,
+                Checks.assertTrue(helper, !take.done(), "the take did not wait for the owner");
+                Checks.assertTrue(helper, companion.containerMenu == companion.inventoryMenu,
                         "the chest was opened before the owner answered");
-                helper.assertTrue(companion.getInventory().countItem(Items.DIAMOND) == 0,
+                Checks.assertTrue(helper, companion.getInventory().countItem(Items.DIAMOND) == 0,
                         "took before the owner answered");
                 desk(companion).answer(pending.id(),
                         com.dwinovo.numen.api.permission.ConsentAnswer.Decision.ALLOW_ONCE, "");
@@ -687,11 +690,11 @@ public class PermissionGameTests {
         });
 
         succeedWhen(helper, () -> {
-            helper.assertTrue(asked[0] && take.done(), "the take has not finished");
-            helper.assertTrue(take.succeeded(), "the take failed after allow: " + take.outcome());
-            helper.assertTrue(companion.getInventory().countItem(Items.DIAMOND) == 3, "the diamonds did not arrive");
+            Checks.assertTrue(helper, asked[0] && take.done(), "the take has not finished");
+            Checks.assertTrue(helper, take.succeeded(), "the take failed after allow: " + take.outcome());
+            Checks.assertTrue(helper, companion.getInventory().countItem(Items.DIAMOND) == 3, "the diamonds did not arrive");
             var box = (net.minecraft.world.level.block.entity.ChestBlockEntity) level.getBlockEntity(chest);
-            helper.assertTrue(box.getItem(0).isEmpty(), "the chest still holds the diamonds");
+            Checks.assertTrue(helper, box.getItem(0).isEmpty(), "the chest still holds the diamonds");
             CompanionFactory.despawn(level.getServer(), companion);
             leave(owner);
         });
@@ -723,12 +726,12 @@ public class PermissionGameTests {
 
         succeedWhen(helper, () -> {
             for (ToolRun call : calls) {
-                helper.assertTrue(call != null && call.done(), "a dig has not finished");
-                helper.assertTrue(!call.succeeded()
+                Checks.assertTrue(helper, call != null && call.done(), "a dig has not finished");
+                Checks.assertTrue(helper, !call.succeeded()
                                 && call.outcome().contains(com.dwinovo.numen.plugins.minecraft.act.BlockDigger.SERVER_REFUSED),
                         "the bounced break is not reported as refused by the server: " + call.outcome());
             }
-            helper.assertTrue(level.getBlockState(helper.absolutePos(survivalRel)).is(Blocks.DIRT)
+            Checks.assertTrue(helper, level.getBlockState(helper.absolutePos(survivalRel)).is(Blocks.DIRT)
                     && level.getBlockState(helper.absolutePos(creativeRel)).is(Blocks.DIRT), "the protected dirt is gone");
             CompanionFactory.despawn(level.getServer(), digger);
             CompanionFactory.despawn(level.getServer(), builder);
@@ -741,9 +744,9 @@ public class PermissionGameTests {
     @GameTest(template = "floor16", timeoutTicks = 200, batch = "numen_permission")
     public static void attack_asks_when_the_tier_is_ask_then_hits_after_yes(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
-        var villager = EntityType.VILLAGER.create(level);
+        var villager = EntityTypes.VILLAGER.create(level, EntitySpawnReason.STRUCTURE);
         BlockPos at = helper.absolutePos(new BlockPos(7, 2, 4));
-        villager.moveTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0.0f, 0.0f);
+        villager.snapTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0.0f, 0.0f);
         villager.setNoAi(true);
         level.addFreshEntity(villager);
         NumenPlayer companion = spawnAt(helper, "gametest_enforcer", new BlockPos(3, 2, 4), false);
@@ -765,9 +768,9 @@ public class PermissionGameTests {
         });
 
         succeedWhen(helper, () -> {
-            helper.assertTrue(requests.size() == 1, "asked " + requests.size() + " times about the villager");
-            helper.assertTrue(!hitBeforeYes[0], "the villager was hit before the owner said yes");
-            helper.assertTrue(!villager.isAlive() || villager.getHealth() < villager.getMaxHealth(),
+            Checks.assertTrue(helper, requests.size() == 1, "asked " + requests.size() + " times about the villager");
+            Checks.assertTrue(helper, !hitBeforeYes[0], "the villager was hit before the owner said yes");
+            Checks.assertTrue(helper, !villager.isAlive() || villager.getHealth() < villager.getMaxHealth(),
                     "the villager was not hit after the owner said yes: " + attack.outcome());
             villager.discard();
             CompanionFactory.despawn(level.getServer(), companion);
@@ -779,22 +782,22 @@ public class PermissionGameTests {
     @GameTest(template = "floor16", timeoutTicks = 200, batch = "numen_permission")
     public static void attack_the_owners_tamed_wolf_is_refused_without_the_owner(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
-        var wolf = EntityType.WOLF.create(level);
+        var wolf = EntityTypes.WOLF.create(level, EntitySpawnReason.STRUCTURE);
         BlockPos at = helper.absolutePos(new BlockPos(7, 2, 4));
-        wolf.moveTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0.0f, 0.0f);
+        wolf.snapTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0.0f, 0.0f);
         wolf.setTame(true, false);
         NumenPlayer companion = spawnAt(helper, "gametest_dogsitter", new BlockPos(3, 2, 4), false);
-        wolf.setOwnerUUID(companion.getOwnerUuid());
+        wolf.setOwnerReference(net.minecraft.world.entity.EntityReference.of(companion.getOwnerUuid()));
         wolf.setNoAi(true);
         level.addFreshEntity(wolf);
         companion.getInventory().add(new ItemStack(Items.IRON_SWORD));
         ToolRun attack = lua(companion, "minecraft.fight.attack(" + ref(wolf) + ")");
 
         succeedWhen(helper, () -> {
-            helper.assertTrue(attack.done(), "attack has not finished");
-            helper.assertTrue(!attack.succeeded() && attack.outcome().contains("refused by the owner"),
+            Checks.assertTrue(helper, attack.done(), "attack has not finished");
+            Checks.assertTrue(helper, !attack.succeeded() && attack.outcome().contains("refused by the owner"),
                     "the refusal does not come from asking the owner: " + attack.outcome());
-            helper.assertTrue(wolf.getHealth() == wolf.getMaxHealth(), "the owner's wolf was hit");
+            Checks.assertTrue(helper, wolf.getHealth() == wolf.getMaxHealth(), "the owner's wolf was hit");
             wolf.discard();
             CompanionFactory.despawn(level.getServer(), companion);
         });
@@ -814,7 +817,7 @@ public class PermissionGameTests {
         String name = companion.getName().getString();
 
         List<String> set = runAs(owner, "numen permission set " + name + " break deny");
-        helper.assertTrue(set.stream().anyMatch(m -> m.contains("break is now deny")), "the tier was not set: " + set);
+        Checks.assertTrue(helper, set.stream().anyMatch(m -> m.contains("break is now deny")), "the tier was not set: " + set);
 
         ToolRun[] calls = new ToolRun[2];
         int[] step = {0};
@@ -827,7 +830,7 @@ public class PermissionGameTests {
             asked[0] |= desk(companion).pending() != null;
             if (step[0] == 1 && calls[0].done()) {
                 List<String> back = runAs(owner, "numen permission set " + name + " break allow");
-                helper.assertTrue(back.stream().anyMatch(m -> m.contains("break is now allow")),
+                Checks.assertTrue(helper, back.stream().anyMatch(m -> m.contains("break is now allow")),
                         "the tier was not set back: " + back);
                 calls[1] = click(helper, companion, "left", stoneRel);
                 step[0] = 2;
@@ -835,12 +838,12 @@ public class PermissionGameTests {
         });
 
         succeedWhen(helper, () -> {
-            helper.assertTrue(step[0] == 2 && calls[1].done(), "the two clicks have not finished");
-            helper.assertTrue(!calls[0].succeeded() && calls[0].outcome().contains("setting for break is deny"),
+            Checks.assertTrue(helper, step[0] == 2 && calls[1].done(), "the two clicks have not finished");
+            Checks.assertTrue(helper, !calls[0].succeeded() && calls[0].outcome().contains("setting for break is deny"),
                     "the dig was not refused by the tier: " + calls[0].outcome());
-            helper.assertTrue(calls[1].succeeded() && level.getBlockState(helper.absolutePos(stoneRel)).isAir(),
+            Checks.assertTrue(helper, calls[1].succeeded() && level.getBlockState(helper.absolutePos(stoneRel)).isAir(),
                     "the stone was not dug once the tier was allow again: " + calls[1].outcome());
-            helper.assertTrue(!asked[0], "a deny tier raised a consent card");
+            Checks.assertTrue(helper, !asked[0], "a deny tier raised a consent card");
             CompanionFactory.despawn(level.getServer(), companion);
             leave(owner);
         });
@@ -877,10 +880,10 @@ public class PermissionGameTests {
                 case 1 -> {
                     if (pending != null) {
                         var item = pending.items().get(0);
-                        helper.assertTrue(item.name().getString().equals(
+                        Checks.assertTrue(helper, item.name().getString().equals(
                                         "/numen permission set gametest_scribe drop allow") && item.remembering() == null,
                                 "the card is not the command she cannot run herself, or can be remembered: " + item);
-                        helper.assertTrue(storeOf(owner).settingsOf(companion.getUUID()).tier(
+                        Checks.assertTrue(helper, storeOf(owner).settingsOf(companion.getUUID()).tier(
                                         com.dwinovo.numen.permission.Verb.DROP) == com.dwinovo.numen.permission.Tier.ASK,
                                 "changed before the owner answered");
                         desk(companion).answer(pending.id(),
@@ -909,7 +912,7 @@ public class PermissionGameTests {
                 }
                 case 5 -> {
                     if (pending != null) {
-                        helper.assertTrue(pending.items().get(0).name().getString().equals(
+                        Checks.assertTrue(helper, pending.items().get(0).name().getString().equals(
                                         "/numen permission list add gametest_scribe break minecraft:wheat"),
                                 "the list card: " + pending.items());
                         desk(companion).answer(pending.id(),
@@ -928,22 +931,22 @@ public class PermissionGameTests {
         });
 
         succeedWhen(helper, () -> {
-            helper.assertTrue(step[0] == 7 && later[3].done(), "the card round trips have not finished");
-            helper.assertTrue(tighten.succeeded() && Boolean.TRUE.equals(tighten.field("changed"))
+            Checks.assertTrue(helper, step[0] == 7 && later[3].done(), "the card round trips have not finished");
+            Checks.assertTrue(helper, tighten.succeeded() && Boolean.TRUE.equals(tighten.field("changed"))
                             && Boolean.TRUE.equals(tighten.field("told")) && "break ask".equals(tighten.field("now")),
                     "the tightening did not report what it did and that the owner was told: " + tighten.reply());
-            helper.assertTrue(again.succeeded() && Boolean.FALSE.equals(again.field("changed")),
+            Checks.assertTrue(helper, again.succeeded() && Boolean.FALSE.equals(again.field("changed")),
                     "a tier already there was reported as new: " + again.reply());
-            helper.assertTrue(typo.refused() && typo.outcome().contains("'brek' is not a verb"),
+            Checks.assertTrue(helper, typo.refused() && typo.outcome().contains("'brek' is not a verb"),
                     "a mistyped verb was not taught: " + typo.outcome());
-            helper.assertTrue(!later[0].succeeded() && later[0].outcome().contains("还不行"),
+            Checks.assertTrue(helper, !later[0].succeeded() && later[0].outcome().contains("还不行"),
                     "a refused loosening did not quote the owner: " + later[0].outcome());
-            helper.assertTrue(later[1].succeeded() && later[2].succeeded(), "an allowed card did not go through: "
+            Checks.assertTrue(helper, later[1].succeeded() && later[2].succeeded(), "an allowed card did not go through: "
                     + later[1].outcome() + " / " + later[2].outcome());
-            helper.assertTrue(later[3].succeeded() && Boolean.TRUE.equals(later[3].field("changed")),
+            Checks.assertTrue(helper, later[3].succeeded() && Boolean.TRUE.equals(later[3].field("changed")),
                     "taking a name off the list was not done at once: " + later[3].outcome());
             var settings = storeOf(owner).settingsOf(companion.getUUID());
-            helper.assertTrue(settings.tier(com.dwinovo.numen.permission.Verb.BREAK) == com.dwinovo.numen.permission.Tier.ASK
+            Checks.assertTrue(helper, settings.tier(com.dwinovo.numen.permission.Verb.BREAK) == com.dwinovo.numen.permission.Tier.ASK
                             && settings.tier(com.dwinovo.numen.permission.Verb.DROP) == com.dwinovo.numen.permission.Tier.ALLOW
                             && settings.names(com.dwinovo.numen.permission.Verb.BREAK).isEmpty(),
                     "the settings are not what the answers left: " + settings);
@@ -967,16 +970,16 @@ public class PermissionGameTests {
         succeedWhen(helper, () -> {
             var pending = desk(companion).pending();
             if (!answered[0]) {
-                helper.assertTrue(pending != null, "no card for a verb that is asked by default");
-                helper.assertTrue(pending.items().get(0).kind() == com.dwinovo.numen.permission.Verb.DROP,
+                Checks.assertTrue(helper, pending != null, "no card for a verb that is asked by default");
+                Checks.assertTrue(helper, pending.items().get(0).kind() == com.dwinovo.numen.permission.Verb.DROP,
                         "the card is not about dropping: " + pending.items());
-                helper.assertTrue(!drop.done() && companion.getInventory().countItem(Items.DIAMOND) == 2,
+                Checks.assertTrue(helper, !drop.done() && companion.getInventory().countItem(Items.DIAMOND) == 2,
                         "dropped before the owner said yes");
                 answered[0] = desk(companion).answer(pending.id(),
                         com.dwinovo.numen.api.permission.ConsentAnswer.Decision.ALLOW_ONCE, "");
             }
-            helper.assertTrue(drop.done() && drop.succeeded(), "the drop has not finished after yes: " + drop.outcome());
-            helper.assertTrue(companion.getInventory().countItem(Items.DIAMOND) == 0, "the diamonds were not dropped");
+            Checks.assertTrue(helper, drop.done() && drop.succeeded(), "the drop has not finished after yes: " + drop.outcome());
+            Checks.assertTrue(helper, companion.getInventory().countItem(Items.DIAMOND) == 0, "the diamonds were not dropped");
             CompanionFactory.despawn(level.getServer(), companion);
             leave(owner);
         });
@@ -1008,7 +1011,7 @@ public class PermissionGameTests {
                 }
                 case 1 -> {
                     if (calls[0].done()) {
-                        helper.assertTrue(storeOf(owner).settingsOf(companion.getUUID()).listed(
+                        Checks.assertTrue(helper, storeOf(owner).settingsOf(companion.getUUID()).listed(
                                         com.dwinovo.numen.permission.Verb.DROP, "minecraft:diamond"),
                                 "the name is not on the list: " + storeOf(owner).settingsOf(companion.getUUID()).entries());
                         calls[1] = lua(companion, "minecraft.inv.drop(\"minecraft:diamond\", {count = 1})");
@@ -1034,11 +1037,11 @@ public class PermissionGameTests {
         });
 
         succeedWhen(helper, () -> {
-            helper.assertTrue(step[0] == 4 && calls[2].done(), "the three drops have not finished");
-            helper.assertTrue(!askedForTheSecond[0], "asked again about a name that is on the list");
-            helper.assertTrue(calls[1].succeeded() && companion.getInventory().countItem(Items.DIAMOND) == 0,
+            Checks.assertTrue(helper, step[0] == 4 && calls[2].done(), "the three drops have not finished");
+            Checks.assertTrue(helper, !askedForTheSecond[0], "asked again about a name that is on the list");
+            Checks.assertTrue(helper, calls[1].succeeded() && companion.getInventory().countItem(Items.DIAMOND) == 0,
                     "the listed drop did not go: " + calls[1].outcome());
-            helper.assertTrue(!calls[2].succeeded() && companion.getInventory().countItem(Items.EMERALD) == 2,
+            Checks.assertTrue(helper, !calls[2].succeeded() && companion.getInventory().countItem(Items.EMERALD) == 2,
                     "something else on the same verb was dropped without asking: " + calls[2].outcome());
             CompanionFactory.despawn(level.getServer(), companion);
             leave(owner);
@@ -1056,7 +1059,7 @@ public class PermissionGameTests {
         ServerPlayer owner = presentSeatedOwner(helper, companion, "gametest_thrower_owner");
         companion.getInventory().add(new ItemStack(Items.SNOWBALL, 4));
         List<String> set = runAs(owner, "numen permission set gametest_thrower use_item deny");
-        helper.assertTrue(set.stream().anyMatch(m -> m.contains("use_item is now deny")), "the tier was not set: " + set);
+        Checks.assertTrue(helper, set.stream().anyMatch(m -> m.contains("use_item is now deny")), "the tier was not set: " + set);
         ToolRun[] calls = new ToolRun[2];
         int[] step = {0};
         boolean[] asked = new boolean[1];
@@ -1067,10 +1070,10 @@ public class PermissionGameTests {
         helper.onEachTick(() -> {
             asked[0] |= desk(companion).pending() != null;
             if (step[0] == 1 && calls[0].done()) {
-                helper.assertTrue(!calls[0].succeeded() && calls[0].outcome().contains("setting for use_item is deny"),
+                Checks.assertTrue(helper, !calls[0].succeeded() && calls[0].outcome().contains("setting for use_item is deny"),
                         "the throw was not refused by the tier: " + calls[0].outcome());
-                helper.assertTrue(companion.getInventory().countItem(Items.SNOWBALL) == 4
-                                && level.getEntitiesOfClass(net.minecraft.world.entity.projectile.Snowball.class,
+                Checks.assertTrue(helper, companion.getInventory().countItem(Items.SNOWBALL) == 4
+                                && level.getEntitiesOfClass(net.minecraft.world.entity.projectile.throwableitemprojectile.Snowball.class,
                                         new net.minecraft.world.phys.AABB(helper.absolutePos(BlockPos.ZERO)).inflate(32)).isEmpty(),
                         "a snowball left her hand though the owner said no");
                 runAs(owner, "numen permission set gametest_thrower use_item allow");
@@ -1080,10 +1083,10 @@ public class PermissionGameTests {
         });
 
         succeedWhen(helper, () -> {
-            helper.assertTrue(step[0] == 2 && calls[1].done(), "the throws have not finished");
-            helper.assertTrue(calls[1].succeeded() && companion.getInventory().countItem(Items.SNOWBALL) == 3,
+            Checks.assertTrue(helper, step[0] == 2 && calls[1].done(), "the throws have not finished");
+            Checks.assertTrue(helper, calls[1].succeeded() && companion.getInventory().countItem(Items.SNOWBALL) == 3,
                     "the throw did not go once the tier was allow again: " + calls[1].outcome());
-            helper.assertTrue(!asked[0], "a deny tier raised a consent card");
+            Checks.assertTrue(helper, !asked[0], "a deny tier raised a consent card");
             CompanionFactory.despawn(level.getServer(), companion);
             leave(owner);
         });

@@ -1,13 +1,22 @@
 package com.dwinovo.numen.plugins.minecraft.rule;
 
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.server.level.ServerLevel;
 import com.dwinovo.numen.plugins.minecraft.NumenApiFixture;
 import com.dwinovo.numen.api.permission.Owners;
 
-import net.minecraft.nbt.CompoundTag;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.EntityReference;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.OwnableEntity;
+import net.minecraft.world.level.Level;
+import net.minecraft.client.multiplayer.ClientLevel;
+
+import java.lang.reflect.Field;
 
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Tag;
@@ -32,15 +41,27 @@ class VanillaOwnersTest {
         NumenApiFixture.install();
     }
 
-    /** 一只不在任何世界里的实体,只有"是哪一类"这一件事。 */
+    /** 实体的构造要向世界领一个编号;这里的世界是一个没构造过的空壳,编号恒为 0,别的什么也不问。 */
+    private static Level shell() {
+        try {
+            Field theUnsafe = sun.misc.Unsafe.class.getDeclaredField("theUnsafe");
+            theUnsafe.setAccessible(true);
+            return (Level) ((sun.misc.Unsafe) theUnsafe.get(null)).allocateInstance(ClientLevel.class);
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    /** 一只只有"是哪一类"这一件事的实体,世界是上面那个空壳。 */
     private static class Wild extends Entity {
         Wild() {
-            super(EntityType.PIG, null);
+            super(EntityTypes.PIG, shell());
         }
 
+        @Override public boolean hurtServer(ServerLevel level, DamageSource source, float amount) { return false; }
         @Override protected void defineSynchedData(SynchedEntityData.Builder builder) { }
-        @Override protected void readAdditionalSaveData(CompoundTag tag) { }
-        @Override protected void addAdditionalSaveData(CompoundTag tag) { }
+        @Override protected void readAdditionalSaveData(ValueInput input) { }
+        @Override protected void addAdditionalSaveData(ValueOutput output) { }
     }
 
     /** 同上,带一条原版的驯服记录。 */
@@ -51,8 +72,8 @@ class VanillaOwnersTest {
             this.owner = owner;
         }
 
-        @Override public UUID getOwnerUUID() {
-            return owner;
+        @Override public EntityReference<LivingEntity> getOwnerReference() {
+            return owner == null ? null : EntityReference.of(owner);
         }
     }
 

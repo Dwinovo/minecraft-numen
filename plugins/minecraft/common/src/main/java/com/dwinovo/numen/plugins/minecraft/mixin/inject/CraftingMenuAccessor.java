@@ -7,7 +7,7 @@ import net.minecraft.world.inventory.CraftingMenu;
 import net.minecraft.world.inventory.ResultContainer;
 import net.minecraft.world.item.crafting.CraftingRecipe;
 import net.minecraft.world.item.crafting.RecipeHolder;
-import net.minecraft.world.level.Level;
+import net.minecraft.server.level.ServerLevel;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.gen.Invoker;
 
@@ -26,7 +26,7 @@ import org.spongepowered.asm.mixin.gen.Invoker;
 public interface CraftingMenuAccessor {
 
     @Invoker("slotChangedCraftingGrid")
-    static void numen$recompute(AbstractContainerMenu menu, Level level, Player player,
+    static void numen$recompute(AbstractContainerMenu menu, ServerLevel level, Player player,
                                 CraftingContainer grid, ResultContainer result,
                                 RecipeHolder<CraftingRecipe> hint) {
         throw new AssertionError();

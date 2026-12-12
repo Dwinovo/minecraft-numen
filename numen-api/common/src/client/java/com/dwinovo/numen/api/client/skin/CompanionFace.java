@@ -2,9 +2,9 @@ package com.dwinovo.numen.api.client.skin;
 
 import com.dwinovo.numen.api.client.ui.mc.McDrawSurface;
 import com.dwinovo.numen.api.CompanionPortrait;
-import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.components.PlayerFaceRenderer;
-import net.minecraft.client.resources.PlayerSkin;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.PlayerFaceExtractor;
+import net.minecraft.world.entity.player.PlayerSkin;
 
 import java.util.List;
 import java.util.UUID;
@@ -40,10 +40,10 @@ public final class CompanionFace {
      *
      * @param skin 回退用的皮肤(Numen API 一直拿得到,所以回退永远可用)
      */
-    public static void draw(GuiGraphics g, UUID companion, PlayerSkin skin,
+    public static void draw(GuiGraphicsExtractor g, UUID companion, PlayerSkin skin,
                             int x, int y, int size) {
         if (drawnByPlugin(g, companion, x, y, size)) return;
-        PlayerFaceRenderer.draw(g, skin, x, y, size);
+        PlayerFaceExtractor.extractRenderState(g, skin, x, y, size, -1);
     }
 
     /**
@@ -60,11 +60,11 @@ public final class CompanionFace {
      *
      * @param tint 整颗头的着色与透明度(不在线的发灰)
      */
-    public static void drawHead(GuiGraphics g, com.dwinovo.numen.api.client.ui.IDrawSurface s, UUID companion,
+    public static void drawHead(GuiGraphicsExtractor g, com.dwinovo.numen.api.client.ui.IDrawSurface s, UUID companion,
                                 PlayerSkin skin, com.dwinovo.numen.api.client.ui.HeadMotion motion,
                                 float x, float y, float size, int tint) {
         if (drawnByPlugin(g, companion, Math.round(x), Math.round(y), Math.round(size))) return;
-        com.dwinovo.numen.api.client.ui.HeadPainter.draw(s, new com.dwinovo.numen.api.client.ui.mc.McHeadSkin(skin.texture()),
+        com.dwinovo.numen.api.client.ui.HeadPainter.draw(s, new com.dwinovo.numen.api.client.ui.mc.McHeadSkin(skin.body().texturePath()),
                 motion, x, y, size, tint);
     }
 
@@ -89,7 +89,7 @@ public final class CompanionFace {
     }
 
     /** 按注册顺序问,第一个认领的胜出。 */
-    private static boolean drawnByPlugin(GuiGraphics g, UUID companion, int x, int y, int size) {
+    private static boolean drawnByPlugin(GuiGraphicsExtractor g, UUID companion, int x, int y, int size) {
         for (CompanionPortrait p : PROVIDERS) {
             try {
                 if (p.draw(g, companion, x, y, size)) return true;

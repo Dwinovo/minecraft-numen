@@ -3,7 +3,7 @@ package com.dwinovo.numen.api.client.ui.mc;
 /**
  * 一整块东西一起淡入淡出(原型里整个元素的 {@code opacity}):调用方 {@link #push} 一个系数,之后画的字、四边形、图标、头
  * 的不透明度都乘上它,画完 {@link #pop} 还回去。嵌套时系数相乘。字走颜色里的 alpha、四边形走整体着色,所以不依赖
- * {@code GuiGraphics.setColor}(它对攒着还没冲的字不起作用)。
+ * {@code GuiGraphicsExtractor.setColor}(它对攒着还没冲的字不起作用)。
  */
 public final class UiAlpha {
 

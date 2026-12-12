@@ -14,6 +14,7 @@ import com.dwinovo.numen.api.agent.loop.RunEnd;
 import com.dwinovo.numen.api.owner.Presence;
 import com.dwinovo.numen.api.owner.Replies;
 import com.dwinovo.numen.api.entity.CompanionRegistry;
+import com.dwinovo.numen.api.gametest.GameTestWorld;
 import com.dwinovo.numen.api.home.Home;
 import com.dwinovo.numen.api.agent.tool.NumenTool;
 import com.dwinovo.numen.api.agent.tool.ToolBook;
@@ -58,7 +59,7 @@ import net.minecraft.server.network.CommonListenerCookie;
 import net.minecraft.world.Difficulty;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.gamerules.GameRules;
 import net.minecraft.world.phys.Vec3;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -185,7 +186,7 @@ final class Attempt {
         // 没报到的会当成"没装客户端"发聊天按钮,而这里没有人点得了——那一条就只能等到 120 秒超时按拒绝收尾
         Replies.hello(owner, Presence.PROTOCOL);
         Vec3 ownerAt = standOn(scenario.ownerAt());
-        owner.teleportTo(level, ownerAt.x, ownerAt.y, ownerAt.z, 0, 0);
+        owner.teleportTo(level, ownerAt.x, ownerAt.y, ownerAt.z, java.util.Set.of(), 0, 0, true);
         her = CompanionFactory.spawn(server, UUID.randomUUID(), HER_NAME, owner.getUUID(), level, standOn(scenario.start()));
         scene = new Scene(level, origin, her, owner);
         // 札记、会话日志、她的 Lua 模块与技能落在这次自己的临时目录里,收场整个删掉:每次都从白纸开始,模块与技能只用内置原版
@@ -593,11 +594,11 @@ final class Attempt {
      */
     private static void settleWorld(ServerLevel level) {
         level.getServer().setDifficulty(Difficulty.PEACEFUL, true);
-        level.setDayTime(6000);
-        level.getGameRules().getRule(GameRules.RULE_DAYLIGHT).set(false, level.getServer());
-        level.getGameRules().getRule(GameRules.RULE_DOMOBSPAWNING).set(false, level.getServer());
-        level.getGameRules().getRule(GameRules.RULE_WEATHER_CYCLE).set(false, level.getServer());
-        level.setWeatherParameters(24000, 0, false, false);
+        GameTestWorld.setDayTime(level, 6000);
+        level.getGameRules().set(GameRules.ADVANCE_TIME, false, level.getServer());
+        level.getGameRules().set(GameRules.SPAWN_MOBS, false, level.getServer());
+        level.getGameRules().set(GameRules.ADVANCE_WEATHER, false, level.getServer());
+        GameTestWorld.setWeather(level, 24000, 0, false, false);
     }
 
     /** 场地里一格的正中,站在它上面。 */

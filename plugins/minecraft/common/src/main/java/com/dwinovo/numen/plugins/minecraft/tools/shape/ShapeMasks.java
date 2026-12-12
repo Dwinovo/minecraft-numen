@@ -4,6 +4,7 @@ import com.dwinovo.numen.plugins.minecraft.build.BuildStates;
 import net.minecraft.commands.arguments.blocks.BlockStateParser;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderSet;
+import net.minecraft.tags.BlockTags;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.EmptyBlockGetter;
 import net.minecraft.world.level.block.Block;
@@ -75,7 +76,7 @@ final class ShapeMasks {
             case "#air":
                 return AIR;
             case "#solid":
-                return (w, x, y, z) -> w.at(x, y, z).blocksMotion();
+                return (w, x, y, z) -> w.at(x, y, z).is(BlockTags.BLOCKS_MOTION);
             case "#fullcube":
                 return (w, x, y, z) -> Block.isShapeFullBlock(w.at(x, y, z).getShape(EmptyBlockGetter.INSTANCE, BlockPos.ZERO));
             case "#exposed", "#surface":
@@ -118,7 +119,7 @@ final class ShapeMasks {
             HolderSet.Named<Block> tag = BlockPatterns.tag(c.substring(2));
             return (w, x, y, z) -> {
                 BlockState s = w.at(x, y, z);
-                return tag.contains(s.getBlockHolder());
+                return tag.contains(s.typeHolder());
             };
         }
         if (c.startsWith("^[") || c.startsWith("^=[")) {

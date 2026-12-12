@@ -1,27 +1,33 @@
 package com.dwinovo.numen.plugins.minecraft.tools;
 
-import net.minecraft.core.HolderLookup;
+import net.minecraft.core.RegistryAccess;
+import net.minecraft.util.context.ContextMap;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.Ingredient;
+import net.minecraft.world.item.crafting.PlacementInfo;
 import net.minecraft.world.item.crafting.Recipe;
+import net.minecraft.world.item.crafting.display.SlotDisplayContext;
 
 import java.util.List;
 import java.util.function.Supplier;
 
 /**
  * 读配方表的安全口。整合包里的配方什么都干得出来:空输入 {@code assemble} 返回
- * null 而不是抛异常、ingredient 列表或其 {@code getItems()} 返回 null(实测
+ * null 而不是抛异常、{@code placementInfo} 或其 ingredient 的 {@code items()} 返回 null(实测
  * ATM10 里的 gear 类配方)。判据对齐 JEI 的 {@code CategoryRecipeValidator}:
- * 枚举期只走 {@code getResultItem} 这条全生态踩实的展示路,产出的 null 与异常
- * 一律折成 EMPTY,坏一条丢一条——一条坏配方杀掉整个遍历才是事故。
+ * 枚举期只走展示路——1.21.2 起是配方的 {@code display()}(原版配方书也读它),不用空输入
+ * {@code assemble}(那是出合同的问法);产出的 null 与异常一律折成 EMPTY,坏一条丢一条——一条坏配方杀掉整个遍历才是事故。
  */
 public final class RecipeProbe {
 
     private RecipeProbe() {}
 
-    /** 展示产出——枚举配方表用它,不用空输入 assemble(那是出合同的问法)。 */
-    public static ItemStack resultOf(Recipe<?> recipe, HolderLookup.Provider registries) {
-        return probe(() -> recipe.getResultItem(registries));
+    /** 展示产出:配方展示里产出那一格解出的第一叠——枚举配方表用它。 */
+    public static ItemStack resultOf(Recipe<?> recipe, RegistryAccess registries) {
+        ContextMap context = ContextMap.builder().set(SlotDisplayContext.REGISTRIES, registries)
+                .buildAndValidate(SlotDisplayContext.CONTEXT);
+        return probe(() -> recipe.display().stream().map(display -> display.result().resolveForFirstStack(context))
+                .filter(stack -> !stack.isEmpty()).findFirst().orElse(ItemStack.EMPTY));
     }
 
     /** 探一次产出:null 与异常一律折成 EMPTY,调用方只看 {@code isEmpty()}。 */
@@ -35,18 +41,18 @@ public final class RecipeProbe {
     }
 
     /**
-     * 这条配方的输入表能不能安全交给下游:列表本身与每个 ingredient 的
-     * {@code getItems()} 都不为 null。craft 的摆料、盘点、缺料描述都在这道门
-     * 之后,过了门就不必层层判空。
+     * 这条配方的输入表能不能安全交给下游:{@code placementInfo} 本身、它的清单与每个 ingredient 的
+     * {@code items()} 都不为 null。craft 的摆料、盘点、缺料描述都在这道门之后,过了门就不必层层判空。
      */
     public static boolean usableIngredients(Recipe<?> recipe) {
         try {
-            List<Ingredient> ings = recipe.getIngredients();
+            PlacementInfo info = recipe.placementInfo();
+            List<Ingredient> ings = info == null ? null : info.ingredients();
             if (ings == null) {
                 return false;
             }
             for (Ingredient ing : ings) {
-                if (ing == null || ing.getItems() == null) {
+                if (ing == null || ing.items() == null) {
                     return false;
                 }
             }

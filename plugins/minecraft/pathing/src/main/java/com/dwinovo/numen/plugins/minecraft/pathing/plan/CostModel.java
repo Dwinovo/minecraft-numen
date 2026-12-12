@@ -186,11 +186,11 @@ public final class CostModel {
     }
 
     /**
-     * 摔不起时有没有可能倒水接住:背包里有水桶、这个维度倒得出水、规格许放、游戏模式放得了。答否,{@link #admitCatch}
-     * 对每一格都拒绝。
+     * 摔不起时在 {@code pos} 有没有可能倒水接住:背包里有水桶、在那儿倒得出水、规格许放、游戏模式放得了。答否,{@link #admitCatch}
+     * 对这一格拒绝。
      */
-    boolean mayCatch(WorldView view) {
-        return body.carriesWaterBucket() && !view.ultraWarm() && spec.place() && body.mayEdit();
+    boolean mayCatch(WorldView view, BlockPos pos) {
+        return body.carriesWaterBucket() && !view.waterEvaporates(pos) && spec.place() && body.mayEdit();
     }
 
     // ==================== 按种类与按位置 ====================
@@ -287,7 +287,7 @@ public final class CostModel {
     }
 
     /**
-     * 下落摔不起时在落点 {@code pos}(此刻是 {@code current})倒一桶水接住能不能进路线,依次问:身上有没有一桶水、这个维度倒不
+     * 下落摔不起时在落点 {@code pos}(此刻是 {@code current})倒一桶水接住能不能进路线,依次问:身上有没有一桶水、在那儿倒不
      * 倒得出水(没有就还是摔不起)、规格许不许改地形、按种类禁不禁(水冲掉的那一格原来的方块)、游戏模式与世界边界、这一格
      * 倒不倒得进水、有没有能点的面(落点脚下那块的顶面)、许可怎么答(按往这一格放东西问)。
      *
@@ -295,7 +295,7 @@ public final class CostModel {
      * 不许往要站的格里放方块,却不拦倒水接住落进那一格的自己。
      */
     public Admission admitCatch(WorldView view, BlockPos pos, BlockState current) {
-        if (!body.carriesWaterBucket() || view.ultraWarm()) {
+        if (!body.carriesWaterBucket() || view.waterEvaporates(pos)) {
             return Admission.refuse(Reason.TOO_FAR_TO_FALL);
         }
         if (!spec.place()) {

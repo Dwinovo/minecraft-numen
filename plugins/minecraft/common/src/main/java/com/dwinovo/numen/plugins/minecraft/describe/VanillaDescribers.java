@@ -8,7 +8,11 @@ import com.dwinovo.numen.api.platform.services.BlockStorageReading;
 import com.dwinovo.numen.api.sdk.EntityLabel;
 import com.dwinovo.numen.plugins.minecraft.platform.NumenServices;
 import com.dwinovo.numen.plugins.minecraft.tools.Signs;
+import com.mojang.authlib.GameProfile;
+import net.minecraft.util.Util;
+import net.minecraft.core.UUIDUtil;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.component.DataComponentMap;
 import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -19,12 +23,14 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.TamableAnimal;
-import net.minecraft.world.entity.animal.horse.AbstractHorse;
-import net.minecraft.world.entity.npc.VillagerData;
-import net.minecraft.world.entity.npc.VillagerDataHolder;
+import net.minecraft.world.entity.animal.equine.AbstractHorse;
+import net.minecraft.world.entity.npc.villager.VillagerData;
+import net.minecraft.world.entity.npc.villager.VillagerDataHolder;
 import net.minecraft.world.entity.projectile.FishingHook;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.alchemy.PotionContents;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.component.Bees;
 import net.minecraft.world.item.component.BundleContents;
 import net.minecraft.world.item.component.ItemContainerContents;
 import net.minecraft.world.item.component.ItemLore;
@@ -32,14 +38,12 @@ import net.minecraft.world.item.component.ResolvableProfile;
 import net.minecraft.world.item.enchantment.ItemEnchantments;
 import net.minecraft.world.level.block.entity.AbstractFurnaceBlockEntity;
 import net.minecraft.world.level.block.entity.BannerPatternLayers;
-import net.minecraft.world.level.block.entity.BeehiveBlockEntity;
 import net.minecraft.world.level.block.entity.SignBlockEntity;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import java.util.TreeMap;
 
 /**
@@ -177,7 +181,7 @@ public final class VanillaDescribers {
             return null;
         }
         CompoundTag saved = furnace.saveWithoutMetadata(her.level().registryAccess());
-        return furnaceFields(saved.getInt("BurnTime"), saved.getInt("CookTime"), saved.getInt("CookTimeTotal"));
+        return furnaceFields(saved.getIntOr("BurnTime", 0), saved.getIntOr("CookTime", 0), saved.getIntOr("CookTimeTotal", 0));
     }
 
     /**
@@ -216,8 +220,8 @@ public final class VanillaDescribers {
         }
         VillagerData data = holder.getVillagerData();
         Map<String, Object> out = new LinkedHashMap<>();
-        out.put("profession", BuiltInRegistries.VILLAGER_PROFESSION.getKey(data.getProfession()).toString());
-        out.put("level", data.getLevel());
+        out.put("profession", BuiltInRegistries.VILLAGER_PROFESSION.getKey(data.profession().value()).toString());
+        out.put("level", data.level());
         return out;
     }
 
@@ -232,7 +236,7 @@ public final class VanillaDescribers {
             out.put("sitting", pet.isOrderedToSit());
         } else if (entity instanceof AbstractHorse horse) {
             out.put("tamed", horse.isTamed());
-            if (horse.isSaddled() || horse.isSaddleable()) {
+            if (horse.isSaddled() || horse.isEquippableInSlot(new ItemStack(Items.SADDLE), EquipmentSlot.SADDLE)) {
                 out.put("saddled", horse.isSaddled());
             }
         }
@@ -287,8 +291,7 @@ public final class VanillaDescribers {
      * 物品的回答者都从这里读,所以一件白货谁也不说话。
      */
     private static <T> T changed(ItemStack stack, DataComponentType<T> type) {
-        Optional<? extends T> value = stack.getComponentsPatch().get(type);
-        return value == null ? null : value.orElse(null);
+        return stack.getComponentsPatch().get(DataComponentMap.EMPTY, type);
     }
 
     /** 起的名字与写在物品上的说明:{@code name} 是起的名字,{@code lore} 是说明的每一行;没有的那一项不写。 */
@@ -330,11 +333,11 @@ public final class VanillaDescribers {
         Map<String, Integer> totals = new LinkedHashMap<>();
         ItemContainerContents container = changed(stack, DataComponents.CONTAINER);
         if (container != null) {
-            container.nonEmptyItems().forEach(held -> count(totals, held));
+            container.nonEmptyItemCopyStream().forEach(held -> count(totals, held));
         }
         BundleContents bundle = changed(stack, DataComponents.BUNDLE_CONTENTS);
         if (bundle != null) {
-            bundle.items().forEach(held -> count(totals, held));
+            bundle.items().forEach(held -> count(totals, held.create()));
         }
         return new LinkedHashMap<>(totals);
     }
@@ -385,14 +388,18 @@ public final class VanillaDescribers {
         }
         Map<String, Object> out = new LinkedHashMap<>();
         profile.name().ifPresent(name -> out.put("owner", name));
-        profile.id().ifPresent(id -> out.put("uuid", id.toString()));
+        // 头颅上没记 UUID 时,原版补的是全零或由名字推出的离线 UUID:这两种不是头颅上记的,不写
+        GameProfile partial = profile.partialProfile();
+        if (!partial.id().equals(Util.NIL_UUID) && !partial.id().equals(UUIDUtil.createOfflinePlayerUUID(partial.name()))) {
+            out.put("uuid", partial.id().toString());
+        }
         return out;
     }
 
     /** 蜂巢、蜂箱里住着几只蜜蜂:{@code count}。 */
     static Map<String, Object> bees(NumenPlayer her, ItemStack stack) {
-        List<BeehiveBlockEntity.Occupant> bees = changed(stack, DataComponents.BEES);
-        return bees == null || bees.isEmpty() ? null : Map.of("count", bees.size());
+        Bees bees = changed(stack, DataComponents.BEES);
+        return bees == null || bees.bees().isEmpty() ? null : Map.of("count", bees.bees().size());
     }
 
     /** 用掉的耐久:{@code used} 是已经用掉的,{@code max} 是全新时的;没用过的不说。 */

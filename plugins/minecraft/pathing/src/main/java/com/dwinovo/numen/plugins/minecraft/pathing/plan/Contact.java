@@ -29,7 +29,7 @@ import net.minecraft.world.level.block.state.BlockState;
 final class Contact {
 
     /**
-     * 落上去才坏的方块({@link Kind#TRAMPLED})多高的落差算会坏(格):原版 {@code FarmBlock.fallOn} 以 {@code 落差 - 0.5} 为概率踩坏耕地,
+     * 落上去才坏的方块({@link Kind#TRAMPLED})多高的落差算会坏(格):原版 {@code FarmlandBlock.fallOn} 以 {@code 落差 - 0.5} 为概率踩坏耕地,
      * 落差不超过半格永远不坏。"多高算高"只在这一处。
      */
     private static final double TRAMPLE_FALL = 0.5;

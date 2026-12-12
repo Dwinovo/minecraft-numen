@@ -5,6 +5,7 @@ import com.dwinovo.numen.plugins.minecraft.mixin.inject.FishingHookAccessor;
 import com.dwinovo.numen.plugins.minecraft.mixin.inject.ItemEntityAccessor;
 import com.dwinovo.numen.plugins.minecraft.platform.IVanillaAccess;
 
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.FishingHook;
@@ -13,7 +14,7 @@ import net.minecraft.world.inventory.CraftingContainer;
 import net.minecraft.world.inventory.ResultContainer;
 import net.minecraft.world.item.crafting.CraftingRecipe;
 import net.minecraft.world.item.crafting.RecipeHolder;
-import net.minecraft.world.level.Level;
+import net.minecraft.server.level.ServerLevel;
 
 /**
  * {@link IVanillaAccess} 的模组实现,全部经 {@code mixin.inject} 包的 Mixin 访问器。
@@ -32,7 +33,7 @@ public final class VanillaAccessImpl implements IVanillaAccess {
     }
 
     @Override
-    public void recomputeCraftingResult(AbstractContainerMenu menu, Level level, Player player,
+    public void recomputeCraftingResult(AbstractContainerMenu menu, ServerLevel level, Player player,
                                         CraftingContainer grid, ResultContainer result,
                                         RecipeHolder<CraftingRecipe> hint) {
         CraftingMenuAccessor.numen$recompute(menu, level, player, grid, result, hint);

@@ -8,6 +8,7 @@ import java.util.function.IntBinaryOperator;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.SectionPos;
+import net.minecraft.tags.BlockTags;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.LeavesBlock;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -189,17 +190,17 @@ final class Land implements Terrain {
     @Override
     public int top(int x, int z) {
         if (!inside(x, z)) {
-            return getMinBuildHeight();
+            return getMinY();
         }
         TreeMap<Integer, BlockState> above = placed.get(column(x, z));
         int from = Math.max(ground(x, z), above == null || above.isEmpty() ? Integer.MIN_VALUE : above.lastKey());
-        for (int y = from; y >= getMinBuildHeight(); y--) {
+        for (int y = from; y >= getMinY(); y--) {
             BlockState state = getBlockState(new BlockPos(x, y, z));
-            if (state.blocksMotion() || !state.getFluidState().isEmpty()) {
+            if (state.is(BlockTags.BLOCKS_MOTION_IN_HEIGHTMAP) || !state.getFluidState().isEmpty()) {
                 return y + 1;
             }
         }
-        return getMinBuildHeight();
+        return getMinY();
     }
 
     @Override
@@ -214,7 +215,7 @@ final class Land implements Terrain {
 
     @Override
     public boolean airSection(int x, int y, int z) {
-        return !inside(x, z) || SectionPos.blockToSectionCoord(y) > SectionPos.blockToSectionCoord(getMinBuildHeight() + getHeight() - 1);
+        return !inside(x, z) || SectionPos.blockToSectionCoord(y) > SectionPos.blockToSectionCoord(getMinY() + getHeight() - 1);
     }
 
     @Override
@@ -223,7 +224,7 @@ final class Land implements Terrain {
     }
 
     @Override
-    public boolean ultraWarm() {
+    public boolean waterEvaporates(net.minecraft.core.BlockPos pos) {
         return false;
     }
 
@@ -233,7 +234,7 @@ final class Land implements Terrain {
     }
 
     @Override
-    public int getMinBuildHeight() {
+    public int getMinY() {
         return -64;
     }
 }

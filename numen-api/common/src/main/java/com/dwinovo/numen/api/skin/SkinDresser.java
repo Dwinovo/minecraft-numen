@@ -45,7 +45,7 @@ public final class SkinDresser {
 
     /** 这台服务器上的那一份:原版的会话服务验签,{@link Companions#applySkin} 换身体。 */
     public static SkinDresser of(MinecraftServer server) {
-        return of(server, server.getSessionService());
+        return of(server, server.services().sessionService());
     }
 
     /** 同上,验签的会话服务由调用方给(GameTest 换成认另一把公钥的)。 */

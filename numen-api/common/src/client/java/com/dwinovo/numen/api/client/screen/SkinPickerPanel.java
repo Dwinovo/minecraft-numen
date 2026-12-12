@@ -24,10 +24,10 @@ import com.dwinovo.numen.api.skin.SkinFolder;
 import com.dwinovo.numen.api.skin.SkinProfile;
 import com.dwinovo.numen.api.skin.SkinRef;
 import com.dwinovo.numen.api.skin.SkinSigning;
-import net.minecraft.client.gui.components.PlayerFaceRenderer;
+import net.minecraft.client.gui.components.PlayerFaceExtractor;
 import net.minecraft.client.resources.DefaultPlayerSkin;
 import net.minecraft.client.resources.language.I18n;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -417,7 +417,7 @@ public final class SkinPickerPanel extends ModalCard {
             case Row.Default ignored -> {
                 paintBase(s, c, index, at, h, hot);
                 if (host.uuid() != null) {
-                    PlayerFaceRenderer.draw(s.graphics(), DefaultPlayerSkin.get(host.uuid()), tx, at + (h - FACE) / 2, FACE);
+                    PlayerFaceExtractor.extractRenderState(s.graphics(), DefaultPlayerSkin.get(host.uuid()), tx, at + (h - FACE) / 2, FACE);
                 } else {   // 还没召唤:默认皮肤按她的 UUID 挑,此刻不知道是哪一张,摆人形占位
                     Sprites.draw(s.graphics(), Sprites.USER, tx + (FACE - Sprites.SIZE) / 2, at + (h - Sprites.SIZE) / 2,
                             Sprites.SIZE, c.textSecondary());
@@ -431,10 +431,10 @@ public final class SkinPickerPanel extends ModalCard {
             case Row.Item item -> {
                 SkinChoices.Choice choice = item.choice();
                 paintBase(s, c, index, at, h, hot && choice.usable());
-                ResourceLocation face = choice.usable() ? SkinTextures.faceOf(choice.where() + ":" + choice.name(), choice.png())
+                Identifier face = choice.usable() ? SkinTextures.faceOf(choice.where() + ":" + choice.name(), choice.png())
                         : null;
                 if (face != null) {
-                    PlayerFaceRenderer.draw(s.graphics(), face, tx, at + (h - FACE) / 2, FACE);
+                    PlayerFaceExtractor.extractRenderState(s.graphics(), face, tx, at + (h - FACE) / 2, FACE, true, false, -1);
                 }
                 int right = listX + listW - 6;
                 String tag = choice.usable() ? t(SkinProfile.VARIANT_SLIM.equals(choice.variant())

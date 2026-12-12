@@ -18,7 +18,7 @@ import com.dwinovo.numen.api.client.ui.widget.TextField;
 import com.dwinovo.numen.api.client.ui.widget.UiRoot;
 import com.dwinovo.numen.api.client.screen.Nb;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
 
 import java.util.ArrayList;
@@ -309,7 +309,7 @@ public final class ChatInputBar {
 
     // ---- 宿主转发面 ----
 
-    public void render(GuiGraphics g, int mouseX, int mouseY, long nowMs, NumenTheme.Colors c) {
+    public void render(GuiGraphicsExtractor g, int mouseX, int mouseY, long nowMs, NumenTheme.Colors c) {
         refreshEnablement();
         long now = System.currentTimeMillis();
         IDrawSurface s = new McDrawSurface(g, Minecraft.getInstance().font);
@@ -528,7 +528,7 @@ public final class ChatInputBar {
      * 输入行上面那条栏:从输入行上面长出来(和回到最新钮一样被裁着滑),一枚图标、一道竖线、抬头、那句,右端 × 收起。
      * 引用时是回复图标、"回复 谁"、被引的那句;"说一句再拒绝"时是拒绝图标、这个键的名字、她问的是什么。
      */
-    private void renderBar(GuiGraphics g, int mouseX, int mouseY, NumenTheme.Colors c, long now) {
+    private void renderBar(GuiGraphicsExtractor g, int mouseX, int mouseY, NumenTheme.Colors c, long now) {
         boolean open = barOpen();
         barT.to(open ? 1f : 0f, ClientPrefs.motion(Ease.T3), now);
         float barShown = barShown();

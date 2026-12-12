@@ -13,7 +13,7 @@ import com.dwinovo.numen.api.client.ui.mc.NumenSpace;
 import com.dwinovo.numen.api.client.ui.part.Reveal;
 import com.dwinovo.numen.api.client.ui.part.TalkPill;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 
 /**
  * 按住说话的那一条在 HUD 上:{@link QuickVoice} 说这一次说话走到哪了,这里照着画 {@link TalkPill}。没有在说的时候不画:
@@ -29,11 +29,11 @@ final class VoicePill {
 
     private VoicePill() {}
 
-    static void render(GuiGraphics g) {
+    static void render(GuiGraphicsExtractor g) {
         SafeUi.run("voice-pill", () -> renderInner(g));
     }
 
-    private static void renderInner(GuiGraphics g) {
+    private static void renderInner(GuiGraphicsExtractor g) {
         long now = System.currentTimeMillis();
         QuickVoice.View view = QuickVoice.view(now);
         if (view == null) {

@@ -12,7 +12,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.block.BedBlock;
+import net.minecraft.world.level.block.AbstractBedBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BedPart;
 
@@ -53,7 +53,10 @@ public final class SleepOps {
             throw noBed(self.getInventory(), given);
         }
 
-        Either<Player.BedSleepingProblem, Unit> result = self.startSleepInBed(bedHead);
+        BlockState bed = self.level().getBlockState(bedHead);
+        AbstractBedBlock bedBlock = (AbstractBedBlock) bed.getBlock();
+        Either<Player.BedSleepingProblem, Unit> result = self.startSleepInBed(bedBlock, bed,
+                bedBlock.getBedRule(self.level(), bedHead), bedHead);
         Player.BedSleepingProblem rejection = result.left().orElse(null);
 
         // 这三条的顺序就是判据本身:先看原版拒没拒,再看她是不是真躺下了。
@@ -74,15 +77,14 @@ public final class SleepOps {
      * "the bed is too far away"、"you can only sleep at night and during thunderstorms"),
      * 我们再翻一遍只会得到一份要跟着原版措辞走的硬编码。而且它跟着语言文件,主人也看得懂。
      *
-     * <p>{@code NOT_POSSIBLE_HERE} 与 {@code OTHER_PROBLEM} 原版没配文案({@code getMessage()}
-     * 是 {@code null},那两种它在别处另行处理),那时枚举名就是全部信息——不能因为 null 就炸,
-     * 那会把"她睡不着"变成"工具报错",而模型对后者无从下手。
+     * <p>{@code OTHER_PROBLEM} 原版没配文案({@code message()} 是 {@code null},它在别处另行处理),没有别的可说——
+     * 不能因为 null 就炸,那会把"她睡不着"变成"工具报错",而模型对后者无从下手。
      */
     static String explain(Player.BedSleepingProblem problem) {
-        var vanilla = problem.getMessage();
+        var vanilla = problem.message();
         return vanilla != null
                 ? vanilla.getString()
-                : "the bed refused you (" + problem.name().toLowerCase(java.util.Locale.ROOT) + ")";
+                : "the bed refused you (no reason given)";
     }
 
     /** 手边够得着的床(原版口径:床的任一半在 ±3/±2/±3 内),归一到床头。 */
@@ -115,14 +117,14 @@ public final class SleepOps {
      */
     private static BlockPos headOf(Level level, BlockPos pos) {
         BlockState state = level.getBlockState(pos);
-        if (!(state.getBlock() instanceof BedBlock)
-                || !state.hasProperty(BedBlock.PART)
-                || !state.hasProperty(BedBlock.FACING)) {
+        if (!(state.getBlock() instanceof AbstractBedBlock)
+                || !state.hasProperty(AbstractBedBlock.PART)
+                || !state.hasProperty(AbstractBedBlock.FACING)) {
             return null;   // 认床看类型不看 id:模组的床自动算数,不用列 16 种颜色
         }
-        return state.getValue(BedBlock.PART) == BedPart.HEAD
+        return state.getValue(AbstractBedBlock.PART) == BedPart.HEAD
                 ? pos.immutable()
-                : pos.relative(state.getValue(BedBlock.FACING)).immutable();
+                : pos.relative(state.getValue(AbstractBedBlock.FACING)).immutable();
     }
 
     /** 没床时把下一步递到她面前——包括"你自己身上就带着一张"({@code inventory} 是她的背包)。 */
@@ -143,7 +145,7 @@ public final class SleepOps {
         for (int i = 0; i < inv.getContainerSize(); i++) {
             ItemStack stack = inv.getItem(i);
             if (!stack.isEmpty() && stack.getItem() instanceof BlockItem block
-                    && block.getBlock() instanceof BedBlock) {
+                    && block.getBlock() instanceof AbstractBedBlock) {
                 return BuiltInRegistries.ITEM.getKey(stack.getItem()).toString()
                         + " x" + stack.getCount();
             }

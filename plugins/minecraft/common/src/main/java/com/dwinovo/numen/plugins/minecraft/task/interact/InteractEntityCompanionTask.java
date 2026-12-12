@@ -162,7 +162,7 @@ public final class InteractEntityCompanionTask extends InReachTask<InteractEntit
 
     private boolean withinReach() {
         return bodySettled() && entity != null
-                && player.canInteractWithEntity(entity, 0.0);
+                && player.isWithinEntityInteractionRange(entity, 0.0);
     }
 
     private String targetName() {

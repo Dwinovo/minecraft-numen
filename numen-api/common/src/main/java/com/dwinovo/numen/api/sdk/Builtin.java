@@ -1,7 +1,7 @@
 package com.dwinovo.numen.api.sdk;
 
 import com.dwinovo.numen.script.ScriptType;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 
 /** 语言自带的几种值的转换:字符串、整数、小数、布尔、不返回值、资源 id。登记在 {@link LuaCodecs}。 */
 final class Builtin {
@@ -131,22 +131,22 @@ final class Builtin {
     };
 
     /**
-     * 资源 id:配方、物品、方块、模组模型这类 {@code 命名空间:路径}。合法性用原版 {@link ResourceLocation} 自己的规则,不写命名空间就是
+     * 资源 id:配方、物品、方块、模组模型这类 {@code 命名空间:路径}。合法性用原版 {@link Identifier} 自己的规则,不写命名空间就是
      * {@code minecraft:},和原版指令一样。
      */
-    static final Codec<ResourceLocation> ID = new Codec<>() {
+    static final Codec<Identifier> ID = new Codec<>() {
         @Override
         public ScriptType type() {
             return ScriptType.STRING;
         }
 
         @Override
-        public ResourceLocation decode(Object value) {
+        public Identifier decode(Object value) {
             if (!(value instanceof String s)) {
                 throw new BadValue("expected an id like \"minecraft:oak_log\" (minecraft: may be left out); got "
                         + BadValue.given(value));
             }
-            ResourceLocation id = ResourceLocation.tryParse(s);
+            Identifier id = Identifier.tryParse(s);
             if (id == null) {
                 throw new BadValue("\"" + s + "\" is not a valid id: lowercase letters, digits, _ - . / and one :");
             }
@@ -154,7 +154,7 @@ final class Builtin {
         }
 
         @Override
-        public Object encode(ResourceLocation value) {
+        public Object encode(Identifier value) {
             return value.toString();
         }
     };
@@ -168,8 +168,8 @@ final class Builtin {
 
         @Override
         public net.minecraft.world.item.Item decode(Object value) {
-            ResourceLocation id = ID.decode(value);
-            net.minecraft.world.item.Item item = net.minecraft.core.registries.BuiltInRegistries.ITEM.get(id);
+            Identifier id = ID.decode(value);
+            net.minecraft.world.item.Item item = net.minecraft.core.registries.BuiltInRegistries.ITEM.getValue(id);
             if (item == null || item == net.minecraft.world.item.Items.AIR) {
                 throw new BadValue("there is no item " + id);
             }
@@ -191,11 +191,11 @@ final class Builtin {
 
         @Override
         public net.minecraft.world.level.block.Block decode(Object value) {
-            ResourceLocation id = ID.decode(value);
+            Identifier id = ID.decode(value);
             if (!net.minecraft.core.registries.BuiltInRegistries.BLOCK.containsKey(id)) {
                 throw new BadValue("there is no block " + id);
             }
-            return net.minecraft.core.registries.BuiltInRegistries.BLOCK.get(id);
+            return net.minecraft.core.registries.BuiltInRegistries.BLOCK.getValue(id);
         }
 
         @Override

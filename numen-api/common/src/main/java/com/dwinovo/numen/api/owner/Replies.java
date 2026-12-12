@@ -61,7 +61,7 @@ public final class Replies {
             return;
         }
         NumenNetwork.sendToPlayer(player, new HelloAckPayload());
-        Companions.syncRosterToOwner(player.server, player);
+        Companions.syncRosterToOwner(player.level().getServer(), player);
         ConsentDesk.resendTo(player);
     }
 
@@ -78,7 +78,7 @@ public final class Replies {
         } catch (RuntimeException unreadable) {
             // 读不懂的请求体当空:各库按"缺字段"拒绝
         }
-        MinecraftServer server = player.server;
+        MinecraftServer server = player.level().getServer();
         Libraries.Result result = Libraries.of(server).handle(player.getUUID(), Authority.isAdmin(player), kind, op, body);
         NumenNetwork.sendToPlayer(player, new LibraryPayload(kind, result.entries(),
                 result.problem() == null ? "" : result.problem(), request));

@@ -4,7 +4,7 @@ import java.util.HashSet;
 import java.util.Set;
 
 import net.minecraft.core.BlockPos;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.effect.MobEffectUtil;
 import net.minecraft.world.effect.MobEffects;
@@ -48,13 +48,13 @@ public final class DigTime {
                     body.getAttributeValue(Attributes.BLOCK_BREAK_SPEED),
                     body.getAttributeValue(Attributes.SUBMERGED_MINING_SPEED),
                     MobEffectUtil.hasDigSpeed(body) ? MobEffectUtil.getDigSpeedAmplification(body) : -1,
-                    body.hasEffect(MobEffects.DIG_SLOWDOWN) ? body.getEffect(MobEffects.DIG_SLOWDOWN).getAmplifier() : -1);
+                    body.hasEffect(MobEffects.MINING_FATIGUE) ? body.getEffect(MobEffects.MINING_FATIGUE).getAmplifier() : -1);
         }
 
         /** 挖掘效率属性去掉手上那件自己的修饰符之后的值。 */
         private static double efficiencyBesidesHand(ServerPlayer body) {
             AttributeInstance live = body.getAttribute(Attributes.MINING_EFFICIENCY);
-            Set<ResourceLocation> ofHand = new HashSet<>();
+            Set<Identifier> ofHand = new HashSet<>();
             body.getMainHandItem().forEachModifier(EquipmentSlot.MAINHAND, (holder, modifier) -> {
                 if (holder.is(Attributes.MINING_EFFICIENCY.unwrapKey().orElseThrow())) {
                     ofHand.add(modifier.id());

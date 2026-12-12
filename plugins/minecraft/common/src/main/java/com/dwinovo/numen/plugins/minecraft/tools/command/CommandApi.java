@@ -31,7 +31,7 @@ import java.util.List;
  *
  * <ol>
  *   <li><b>先解析</b>:以她的 {@code CommandSourceStack} 在服务器的指令树上解析。写不通(没有这条、服务器不让她用、参数写错)当场
- *       {@code bad_argument} 并附上用法,不打扰主人。能用哪些是服务器按她的权限等级定的,她的等级就是主人的({@link com.dwinovo.numen.api.config.Authority#commandLevel}),这里不放宽也不收紧。</li>
+ *       {@code bad_argument} 并附上用法,不打扰主人。能用哪些是服务器按她的权限等级定的,她的等级就是主人的({@link com.dwinovo.numen.api.config.Authority#commandPermissions}),这里不放宽也不收紧。</li>
  *   <li><b>过权限层</b>:执行一行指令是动作 {@code command(根名)},放行、问主人、拒绝由权限层裁决。</li>
  *   <li><b>执行</b>:{@link Commands#performPrefixedCommand},和玩家在聊天栏里敲的是同一条路,加载器的指令事件照常。来源是她自己的,
  *       只把回话去处换成 {@link Echo}。</li>
@@ -80,7 +80,7 @@ public final class CommandApi {
             throw new ApiError(ErrorKind.BAD_ARGUMENT, "there is no command to run.", Call.of("minecraft.command.run", HELP));
         }
         NumenPlayer her = call.her();
-        CommandDispatcher<CommandSourceStack> dispatcher = her.getServer().getCommands().getDispatcher();
+        CommandDispatcher<CommandSourceStack> dispatcher = her.level().getServer().getCommands().getDispatcher();
         String problem = problem(dispatcher, line, her.createCommandSourceStack());
         if (problem != null) {
             throw new ApiError(ErrorKind.BAD_ARGUMENT, problem, null);
@@ -126,7 +126,7 @@ public final class CommandApi {
      * @throws ApiError {@link ErrorKind#FAILED}:没跑成,说它说了什么
      */
     private static Ran perform(NumenPlayer her, String line) {
-        CommandDispatcher<CommandSourceStack> dispatcher = her.getServer().getCommands().getDispatcher();
+        CommandDispatcher<CommandSourceStack> dispatcher = her.level().getServer().getCommands().getDispatcher();
         String[] words = line.split(" ", 2);
         if (words[0].equals(HELP)) {
             return help(her, dispatcher, line, words.length == 2 ? words[1] : "");

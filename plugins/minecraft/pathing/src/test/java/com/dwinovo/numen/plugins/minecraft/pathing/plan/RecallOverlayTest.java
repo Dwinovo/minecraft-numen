@@ -92,7 +92,7 @@ class RecallOverlayTest {
         }
 
         @Override
-        public boolean ultraWarm() {
+        public boolean waterEvaporates(net.minecraft.core.BlockPos pos) {
             return false;
         }
 
@@ -122,8 +122,8 @@ class RecallOverlayTest {
         }
 
         @Override
-        public int getMinBuildHeight() {
-            return world.getMinBuildHeight();
+        public int getMinY() {
+            return world.getMinY();
         }
     }
 
@@ -135,8 +135,8 @@ class RecallOverlayTest {
         }
 
         @Override
-        public boolean ultraWarm() {
-            return under.ultraWarm();
+        public boolean waterEvaporates(net.minecraft.core.BlockPos pos) {
+            return under.waterEvaporates(pos);
         }
 
         @Override
@@ -165,8 +165,8 @@ class RecallOverlayTest {
         }
 
         @Override
-        public int getMinBuildHeight() {
-            return under.getMinBuildHeight();
+        public int getMinY() {
+            return under.getMinY();
         }
     }
 

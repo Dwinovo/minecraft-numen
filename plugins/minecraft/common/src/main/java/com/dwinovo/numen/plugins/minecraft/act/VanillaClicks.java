@@ -32,7 +32,7 @@ public final class VanillaClicks {
 
     public static void install(NumenApi numen) {
         numen.answer(Questions.CLICK, "block_item", (body, hit, stack) ->
-                stack.getItem() instanceof BlockItem block ? placing(body, Replaceable.landing(body.serverLevel(),
+                stack.getItem() instanceof BlockItem block ? placing(body, Replaceable.landing(body.level(),
                         hit.getBlockPos(), hit.getDirection(), block.getBlock()), stack) : List.of());
         numen.answer(Questions.CLICK, "bucket", (body, hit, stack) ->
                 stack.getItem() instanceof BucketItem ? placing(body, bucketTarget(body, stack), stack) : List.of());
@@ -62,6 +62,6 @@ public final class VanillaClicks {
 
     /** 把这一叠往 {@code at} 那一格放的那一个动作;{@code at} 为 null(放不下、没碰上)就没有。 */
     private static List<Action> placing(ServerPlayer body, BlockPos at, ItemStack stack) {
-        return at == null ? List.of() : List.of(Action.place(at, body.serverLevel().getBlockState(at), stack.getItem()));
+        return at == null ? List.of() : List.of(Action.place(at, body.level().getBlockState(at), stack.getItem()));
     }
 }

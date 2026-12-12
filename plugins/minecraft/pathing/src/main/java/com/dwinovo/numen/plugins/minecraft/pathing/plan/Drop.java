@@ -59,7 +59,7 @@ final class Drop implements Move {
         int tz = from.getZ() + heading.dz();
         double f0 = stance.feetY();
         // 落点是往下第一个待得住的节点;下一级只收低一个节点处,那里待不住,落点就更深或没有,不必再往下找
-        int lowest = kind == MoveKind.DESCEND ? from.getY() - 1 : draft.getMinBuildHeight();
+        int lowest = kind == MoveKind.DESCEND ? from.getY() - 1 : draft.getMinY();
         BlockPos to = null;
         Stance landing = null;
         BlockPos.MutableBlockPos cell = new BlockPos.MutableBlockPos(tx, from.getY() - 1, tz);
@@ -230,7 +230,8 @@ final class Drop implements Move {
         int damage = model.fallDamage(depth, q.state(dx, -depth - 1, dz));
         if (!model.bearsLanding(q.ground(q.y() - depth), false, damage)) {
             // 倒一桶水接住:落进水里不摔,只有走与落的工夫
-            return model.mayCatch(q.view()) ? q.likely(dx, -depth, dz, move + digs) : Quick.REJECT;
+            return model.mayCatch(q.view(), new BlockPos(q.x() + dx, q.y() - depth, q.z() + dz))
+                    ? q.likely(dx, -depth, dz, move + digs) : Quick.REJECT;
         }
         if (blocked || !q.calm() || !q.calmBelow(dx, dz, -depth - 1, -3)) {
             return q.likely(dx, -depth, dz, move + Strides.bruise(damage) + digs);

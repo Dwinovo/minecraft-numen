@@ -16,8 +16,8 @@ public interface WorldView extends BlockGetter {
 
     WorldBorder border();
 
-    /** 这个维度倒出的水当场蒸发(原版 {@code dimensionType().ultraWarm()},下界):用水桶接不住坠落。 */
-    boolean ultraWarm();
+    /** 在 {@code pos} 倒出的水当场蒸发(原版环境属性 {@code WATER_EVAPORATES},下界):用水桶接不住坠落。 */
+    boolean waterEvaporates(BlockPos pos);
 
     /**
      * {@code (x, y, z)} 所在的区段(区块里 16 格高的那一段)整段都是空气。只在确知时答是,答否不说明什么:往下找落点时

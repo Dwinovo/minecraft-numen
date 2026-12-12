@@ -5,6 +5,9 @@ import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.server.level.ServerPlayer;
 
 import java.util.function.IntPredicate;
+import net.minecraft.server.permissions.Permission;
+import net.minecraft.server.permissions.PermissionLevel;
+import net.minecraft.server.players.NameAndId;
 
 /** {@link IPermissions} 的模组实现(Fabric、NeoForge 共用):房主,或 op 等级。 */
 public final class ModPermissions implements IPermissions {
@@ -19,8 +22,8 @@ public final class ModPermissions implements IPermissions {
     @Override
     public boolean isAdmin(CommandSourceStack source) {
         ServerPlayer player = source.getPlayer();
-        boolean singleplayerOwner = player != null && source.getServer().isSingleplayerOwner(player.getGameProfile());
-        return isAdmin(singleplayerOwner, source::hasPermission);
+        boolean singleplayerOwner = player != null && source.getServer().isSingleplayerOwner(new net.minecraft.server.players.NameAndId(player.getGameProfile()));
+        return isAdmin(singleplayerOwner, levels(source));
     }
 
     /** 判据本身:房主,或 op 等级够({@code hasLevel} 问"有没有这一级")。 */
@@ -30,7 +33,13 @@ public final class ModPermissions implements IPermissions {
 
     @Override
     public boolean isGameMaster(CommandSourceStack source) {
-        return isGameMaster(source::hasPermission);
+        return isGameMaster(levels(source));
+    }
+
+    /** 这个来源的权限够不够某一档 op 等级。 */
+    private static IntPredicate levels(CommandSourceStack source) {
+        return level -> source.permissions().hasPermission(new net.minecraft.server.permissions.Permission.HasCommandLevel(
+                net.minecraft.server.permissions.PermissionLevel.byId(level)));
     }
 
     /** 判据本身:op 等级够原版"游戏管理"那一档。 */

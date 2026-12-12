@@ -2,11 +2,17 @@ package com.dwinovo.numen.api.client.scene;
 
 import com.dwinovo.numen.api.scene.SceneCamera;
 import com.dwinovo.numen.api.scene.Shot;
+import com.mojang.blaze3d.ProjectionType;
 import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.vertex.VertexSorting;
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.network.chat.Component;
+import net.minecraft.util.LightCoordsUtil;
+import net.minecraft.client.renderer.ProjectionMatrixBuffer;
+import net.minecraft.client.renderer.SubmitNodeStorage;
+import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.ClipContext;
@@ -16,7 +22,6 @@ import net.minecraft.world.phys.shapes.CollisionContext;
 import org.joml.Matrix4f;
 import org.joml.Matrix4fStack;
 import org.joml.Vector4f;
-import org.lwjgl.opengl.GL11;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -172,7 +177,8 @@ final class SceneLabels {
     }
 
     /**
-     * 把代号画在画布上:界面的正交投影,字放大,垫一块深色底。深度缓冲先清掉,字不被场景挡住。
+     * 把代号画在画布上:界面的正交投影,字放大,垫一块深色底。深度缓冲先清掉,字不被场景挡住。底板与连线攒成一批四边形、字一个个,
+     * 都交给游戏自己的提交队列画:底板在序 0、字在序 1,连线先于底板、底板先于字,与逐块底板互不重叠的摆法一致。
      *
      * @return 标上了代号的那些
      */
@@ -181,16 +187,17 @@ final class SceneLabels {
         if (placed.isEmpty()) {
             return labelled;
         }
-        RenderSystem.clear(GL11.GL_DEPTH_BUFFER_BIT, Minecraft.ON_OSX);
-        RenderSystem.setProjectionMatrix(new Matrix4f().setOrtho(0f, width, height, 0f, GUI_NEAR, GUI_FAR),
-                VertexSorting.ORTHOGRAPHIC_Z);
+        RenderSystem.getDevice().createCommandEncoder().clearDepthTexture(RenderSystem.outputDepthTextureOverride.texture(),
+                RenderSystem.DEFAULT_DEPTH_CLEAR_VALUE);
         Matrix4fStack modelView = RenderSystem.getModelViewStack();
         modelView.pushMatrix();
         modelView.translation(0f, 0f, GUI_DEPTH_SHIFT);
-        RenderSystem.applyModelViewMatrix();
-        // 字画进游戏自己的缓冲(游戏自己的界面也是这样建的)
-        GuiGraphics graphics = new GuiGraphics(game, game.renderBuffers().bufferSource());
-        try {
+        try (ProjectionMatrixBuffer projection = new ProjectionMatrixBuffer("numen_look_labels")) {
+            // 深度是反向的(近处为 1):近远平面对调,与原版界面的投影同一写法
+            RenderSystem.setProjectionMatrix(
+                    projection.getBuffer(new Matrix4f().setOrtho(0f, width, height, 0f, GUI_FAR, GUI_NEAR,
+                            RenderSystem.getDevice().getDeviceInfo().isZZeroToOne())),
+                    ProjectionType.ORTHOGRAPHIC);
             Font font = game.font;
             int textScale = textScale(height);
             int plateHeight = (font.lineHeight + 2 * PLATE_PADDING) * textScale;
@@ -206,37 +213,47 @@ final class SceneLabels {
                     labelled.add(one);
                 }
             }
-            // 连线先画,底板和字盖在上面:线不会划过别的代号
+            SubmitNodeStorage storage = new SubmitNodeStorage();
+            storage.order(0).submitCustomGeometry(new PoseStack(), RenderTypes.debugQuads(), (pose, fills) -> {
+                // 连线先画,底板和字盖在上面:线不会划过别的代号
+                for (Plate plate : plates) {
+                    leader(fills, plate, plateHeight, textScale / 2);
+                }
+                for (Plate plate : plates) {
+                    fill(fills, plate.left(), plate.top(), plate.left() + plate.width(), plate.top() + plateHeight, PLATE_COLOUR);
+                }
+            });
             for (Plate plate : plates) {
-                leader(graphics, plate, plateHeight, textScale / 2);
+                PoseStack pose = new PoseStack();
+                pose.translate(plate.left(), plate.top(), 0f);
+                pose.scale(textScale, textScale, 1f);
+                storage.order(1).submitText(pose, PLATE_PADDING, PLATE_PADDING, Component.literal(plate.text()).getVisualOrderText(),
+                        false, Font.DisplayMode.NORMAL, LightCoordsUtil.FULL_BRIGHT, TEXT_COLOUR, 0, 0);
             }
-            for (Plate plate : plates) {
-                graphics.pose().pushPose();
-                graphics.pose().translate(plate.left(), plate.top(), 0f);
-                graphics.pose().scale(textScale, textScale, 1f);
-                graphics.fill(0, 0, plate.width() / textScale, plateHeight / textScale, PLATE_COLOUR);
-                graphics.drawString(font, plate.text(), PLATE_PADDING, PLATE_PADDING, TEXT_COLOUR, false);
-                graphics.pose().popPose();
-            }
+            game.gameRenderer.featureRenderDispatcher().renderAllFeatures(storage);
             return labelled;
         } finally {
-            // 游戏自己的缓冲里不留我们的东西:此刻画在我们的画布上
-            graphics.flush();
             modelView.popMatrix();
-            RenderSystem.applyModelViewMatrix();
         }
     }
 
+    private static void fill(VertexConsumer into, int x0, int y0, int x1, int y1, int argb) {
+        into.addVertex(x0, y1, 0f).setColor(argb);
+        into.addVertex(x1, y1, 0f).setColor(argb);
+        into.addVertex(x1, y0, 0f).setColor(argb);
+        into.addVertex(x0, y0, 0f).setColor(argb);
+    }
+
     /** 底板没贴着标记点(被挤开了)时,从底板朝标记点的那条边竖着连一条线过去,看得出这块代号是谁的。 */
-    private static void leader(GuiGraphics graphics, Plate plate, int plateHeight, int half) {
+    private static void leader(VertexConsumer into, Plate plate, int plateHeight, int half) {
         int from = plate.anchorY() < plate.top() ? plate.anchorY() : plate.top() + plateHeight;
         int to = plate.anchorY() < plate.top() ? plate.top() : plate.anchorY();
         if (to <= from) {
             return;
         }
         int x = Mth.clamp(plate.anchorX(), plate.left() + 2 * half, plate.left() + plate.width() - 2 * half);
-        graphics.fill(x - 2 * half, from, x + 2 * half, to, LEADER_EDGE_COLOUR);
-        graphics.fill(x - half, from, x + half, to, LEADER_COLOUR);
+        fill(into, x - 2 * half, from, x + 2 * half, to, LEADER_EDGE_COLOUR);
+        fill(into, x - half, from, x + half, to, LEADER_COLOUR);
     }
 
     /** 标在图上的字:代号;玩家再带上名字;她自己写 {@code (you)}。 */

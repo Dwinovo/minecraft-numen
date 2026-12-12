@@ -102,8 +102,8 @@ final class Rig implements Craft {
     /** 身体此刻所在的活世界(换了维度就换一份)。 */
     @Override
     public LiveWorld world() {
-        if (world == null || world.level() != entity.serverLevel()) {
-            world = new LiveWorld(entity.serverLevel());
+        if (world == null || world.level() != entity.level()) {
+            world = new LiveWorld(entity.level());
         }
         return world;
     }

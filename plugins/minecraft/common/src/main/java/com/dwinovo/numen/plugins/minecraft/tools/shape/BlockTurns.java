@@ -1,11 +1,11 @@
 package com.dwinovo.numen.plugins.minecraft.tools.shape;
 
+import net.minecraft.world.level.block.state.properties.EnumProperty;
 import com.dwinovo.numen.plugins.minecraft.build.BuildStates;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.block.Mirror;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.block.state.properties.DirectionProperty;
 import net.minecraft.world.level.block.state.properties.IntegerProperty;
 import net.minecraft.world.level.block.state.properties.Property;
 
@@ -140,7 +140,10 @@ final class BlockTurns {
         BlockState turned = original;
         for (Property<?> p : original.getProperties()) {
             String value = name(p, turned.getValue(p));
-            if (p instanceof DirectionProperty facing) {
+            // 1.21.2 起朝向属性就是取值为 Direction 的 EnumProperty(没有单独的 DirectionProperty 了)
+            if (p instanceof EnumProperty<?> e && e.getValueClass() == Direction.class) {
+                @SuppressWarnings("unchecked")
+                EnumProperty<Direction> facing = (EnumProperty<Direction>) e;
                 Direction to = closest(m, turned.getValue(facing), List.copyOf(facing.getPossibleValues()), true);
                 if (to != null) {
                     turned = with(turned, p, to.getSerializedName());

@@ -9,10 +9,11 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.resources.language.I18n;
-import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.RenderType;
-import net.minecraft.resources.ResourceLocation;
-import org.joml.Matrix4f;
+import net.minecraft.client.renderer.rendertype.RenderTypes;
+import net.minecraft.client.renderer.SubmitNodeCollector;
+import net.minecraft.network.chat.Style;
+import net.minecraft.resources.Identifier;
+import net.minecraft.util.FormattedCharSequence;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -24,9 +25,9 @@ import java.util.UUID;
  * 头顶气泡的渲染:同伴说的话浮在它自己头上,而不是弹在屏幕角落——话
  * 从人身上冒出来,它才是这个世界的居民。
  *
- * <p>从玩家实体渲染尾部进入(mixin,与名牌同一条管线):实体通道是
+ * <p>从玩家实体渲染的提交入口进入(mixin,与名牌同一条管线):实体通道是
  * 光影/着色器正确处理的路径,世界渲染阶段的裸几何在 Iris 下会被管线
- * 吃掉只剩残影。几何一律挂在名牌同款的 {@code RenderType.text} 上
+ * 吃掉只剩残影。几何一律挂在名牌同款的 {@code RenderTypes.text} 上
  * (白色底图 + 顶点着色),文字全亮度——夜里也得看得清她在说什么。
  *
  * <p>配色与层次照 Telegram 她那一侧的气泡,形状是 MC 的方角:底色是她的气泡色({@code aiFill}),
@@ -41,8 +42,8 @@ import java.util.UUID;
  */
 public final class SpeechBubbleRenderer {
 
-    private static final ResourceLocation WHITE =
-            ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "textures/gui/white.png");
+    private static final Identifier WHITE =
+            Identifier.fromNamespaceAndPath(Constants.MOD_ID, "textures/gui/white.png");
 
     private static final float SCALE = 0.025f;
     private static final int MAX_WIDTH = 130;     // 文本换行宽(px)
@@ -75,18 +76,20 @@ public final class SpeechBubbleRenderer {
     private SpeechBubbleRenderer() {}
 
     /**
-     * 实体渲染尾部入口(poseStack 原点在实体脚下,交给我们时是干净的)。
+     * 实体渲染的提交入口(poseStack 原点在实体脚下,交给我们时是干净的)。
      * 没有气泡的实体(包括所有真人玩家)一次 map 查询即返回。
      */
     public static void render(AbstractClientPlayer body, PoseStack poseStack,
-                              MultiBufferSource buffers) {
+                              SubmitNodeCollector collector,
+                              net.minecraft.client.renderer.state.level.CameraRenderState camera) {
         // 崩溃护栏:实体渲染通道里的异常会带走整个渲染线程——这里绝不外抛
         com.dwinovo.numen.api.client.ui.SafeUi.run("speech-bubble",
-                () -> renderInner(body, poseStack, buffers));
+                () -> renderInner(body, poseStack, collector, camera));
     }
 
     private static void renderInner(AbstractClientPlayer body, PoseStack poseStack,
-                                    MultiBufferSource buffers) {
+                                    SubmitNodeCollector collector,
+                                    net.minecraft.client.renderer.state.level.CameraRenderState camera) {
         UUID uuid = body.getUUID();
         SpeechBubbles.View view = SpeechBubbles.view(uuid);
         Minecraft mc = Minecraft.getInstance();
@@ -124,9 +127,10 @@ public final class SpeechBubbleRenderer {
         poseStack.pushPose();
         // 锚点在名牌上方:小方尾的尖端落在这里,气泡向上生长
         poseStack.translate(0, body.getBbHeight() + 0.95, 0);
-        poseStack.mulPose(mc.getEntityRenderDispatcher().cameraOrientation());
+        // 1.21.9+ 相机朝向从渲染状态里取(与原版名牌同一个来源)。
+        poseStack.rotate(camera.orientation);
         poseStack.scale(SCALE, -SCALE, SCALE);
-        drawBubble(poseStack, buffers, mc.font, st, dtMs / 1000f);
+        drawBubble(poseStack, collector, mc.font, st, dtMs / 1000f);
         poseStack.popPose();
     }
 
@@ -135,7 +139,7 @@ public final class SpeechBubbleRenderer {
      * 底边中央伸到 (0,TAIL_H)。层次靠 z 拉开——名牌 billboard 空间里
      * <b>+z 朝观察者</b>:影垫底(0)、填充抬高,文字最前。
      */
-    private static void drawBubble(PoseStack poseStack, MultiBufferSource buffers,
+    private static void drawBubble(PoseStack poseStack, SubmitNodeCollector collector,
                                    Font font, Shown st, float dt) {
         SpeechBubbles.View bubble = st.last;
         UiTheme th = UiTheme.current();
@@ -178,26 +182,29 @@ public final class SpeechBubbleRenderer {
         if (alpha < 0.05f) {
             return;
         }
-        float x0 = -Math.round(st.w) / 2.0f;
-        float x1 = Math.round(st.w) / 2.0f;
-        float y0 = -Math.round(st.h);
-        float y1 = 0;
+        final float x0 = -Math.round(st.w) / 2.0f;
+        final float x1 = Math.round(st.w) / 2.0f;
+        final float y0 = -Math.round(st.h);
+        final float y1 = 0;
 
-        VertexConsumer vc = buffers.getBuffer(RenderType.text(WHITE));
-        Matrix4f m = poseStack.last().pose();
         // 有话说就是她的气泡色,纯状态退成纸面(退后一档);两者之间过渡,不跳
         if (st.leaving == 0f) {
             st.talking = Math.clamp(st.talking + (bubble.hasText() ? dt : -dt) * 1000f / FADE_MS, 0f, 1f);
         }
-        int fill = fade(UiTheme.mix(th.surface(), th.aiFill(), st.talking), alpha);
-        int shadow = fade(th.border(), alpha);
-        // 底下一道一像素的影(Telegram 的 msgInShadow),方尾跟着往下错一像素
-        quad(vc, m, x0, y1, x1, y1 + 1, 0.0f, shadow);
-        diamond(vc, m, 0, y1, 4, TAIL_H, 0.0f, shadow);
-        quad(vc, m, x0, y0, x1, y1, 0.04f, fill);
-        diamond(vc, m, 0, y1 - 1, 4, TAIL_H, 0.04f, fill);
+        final int fill = fade(UiTheme.mix(th.surface(), th.aiFill(), st.talking), alpha);
+        final int shadow = fade(th.border(), alpha);
+        // 1.21.9+ 提交式渲染:实体通道不再直取 VertexConsumer,几何交给 SubmitNodeCollector。
+        // 一次 submitCustomGeometry 把整个气泡(影/填充/小方尾)写进同一个节点,层次仍由 z 拉开;
+        // 回调延后执行,所以参与计算的局部量全是 final。
+        collector.submitCustomGeometry(poseStack, RenderTypes.text(WHITE), (pose, vc) -> {
+            // 底下一道一像素的影(Telegram 的 msgInShadow),方尾跟着往下错一像素
+            quad(vc, pose, x0, y1, x1, y1 + 1, 0.0f, shadow);
+            diamond(vc, pose, 0, y1, 4, TAIL_H, 0.0f, shadow);
+            quad(vc, pose, x0, y0, x1, y1, 0.04f, fill);
+            diamond(vc, pose, 0, y1 - 1, 4, TAIL_H, 0.04f, fill);
+        });
 
-        // 文字压最前(drawInBatch 没有 z 参,用矩阵抬)
+        // 文字压最前(submitText 没有 z 参,用矩阵抬)
         poseStack.pushPose();
         poseStack.translate(0, 0, 0.06f);
         float ty = y0 + PAD_Y + 1;
@@ -208,8 +215,9 @@ public final class SpeechBubbleRenderer {
                     ? fade(th.text(), base * bubble.textIn() * bubble.textOut())
                     : fade(bubble.asking() || bubble.activity() != null ? th.accent() : th.inMeta(), alpha);
             float tx = -font.width(line) / 2.0f;
-            font.drawInBatch(line, tx, ty, color, false, poseStack.last().pose(), buffers,
-                    Font.DisplayMode.NORMAL, 0, FULL_BRIGHT);
+            collector.submitText(poseStack, tx, ty,
+                    FormattedCharSequence.forward(line, Style.EMPTY), false,
+                    Font.DisplayMode.NORMAL, FULL_BRIGHT, color, 0, 0);
             ty += LINE_H;
         }
         poseStack.popPose();
@@ -230,7 +238,7 @@ public final class SpeechBubbleRenderer {
         };
     }
 
-    private static void quad(VertexConsumer vc, Matrix4f m,
+    private static void quad(VertexConsumer vc, PoseStack.Pose m,
                              float x0, float y0, float x1, float y1, float z, int argb) {
         vc.addVertex(m, x0, y0, z).setColor(argb).setUv(0f, 0f).setLight(FULL_BRIGHT);
         vc.addVertex(m, x0, y1, z).setColor(argb).setUv(0f, 1f).setLight(FULL_BRIGHT);
@@ -239,7 +247,7 @@ public final class SpeechBubbleRenderer {
     }
 
     /** 以 (cx, top) 为上顶点的下指菱形(方尾)。 */
-    private static void diamond(VertexConsumer vc, Matrix4f m,
+    private static void diamond(VertexConsumer vc, PoseStack.Pose m,
                                 float cx, float top, float halfW, float h, float z, int argb) {
         vc.addVertex(m, cx - halfW, top, z).setColor(argb).setUv(0f, 0f).setLight(FULL_BRIGHT);
         vc.addVertex(m, cx, top + h, z).setColor(argb).setUv(0f, 1f).setLight(FULL_BRIGHT);

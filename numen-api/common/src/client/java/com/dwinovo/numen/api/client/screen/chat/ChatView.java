@@ -40,7 +40,7 @@ import com.dwinovo.numen.api.contact.ChatBlock;
 import com.dwinovo.numen.api.mind.TurnOrigin;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.resources.language.I18n;
 
 import java.util.ArrayList;
@@ -141,9 +141,15 @@ public final class ChatView implements CenterView {
                     openRoom.accept(url.substring(ROOM_LINK.length()));
                     return;
                 }
-                Minecraft.getInstance().screen.handleComponentClicked(net.minecraft.network.chat.Style.EMPTY
-                        .withClickEvent(new net.minecraft.network.chat.ClickEvent(
-                                net.minecraft.network.chat.ClickEvent.Action.OPEN_URL, url)));
+                // 链接先过原版对不可信网址的那道校验(只认 http/https),过不了的和原版一样记一条错误、不打开
+                java.net.URI uri;
+                try {
+                    uri = net.minecraft.util.Util.parseAndValidateUntrustedUri(url);
+                } catch (java.net.URISyntaxException e) {
+                    com.dwinovo.numen.api.Constants.LOG.error("Can't open url for {}", url, e);
+                    return;
+                }
+                ChatView.openLink(uri);
             }
 
             @Override
@@ -250,7 +256,7 @@ public final class ChatView implements CenterView {
     /**
      * @param topInset 对话顶上留的空:名字胶囊浮在对话上面,最早的话从它下面开始排
      */
-    public void render(GuiGraphics g, int x, int y, int w, int h, int mouseX, int mouseY, int topInset) {
+    public void render(GuiGraphicsExtractor g, int x, int y, int w, int h, int mouseX, int mouseY, int topInset) {
         long now = System.currentTimeMillis();
         float dt = lastFrameMs == 0 ? 0.016f : Math.min(0.1f, (now - lastFrameMs) / 1000f);
         lastFrameMs = now;
@@ -715,6 +721,22 @@ public final class ChatView implements CenterView {
      */
     private List<Entry> transcript() {
         return ClientCompanions.transcript(conv.get().id());
+    }
+
+    /**
+     * 点链接走原版聊天那一套({@code Screen.clickUrlAction} 的规则,它是 protected 的):看"聊天链接"选项、按需先弹确认框,
+     * 确认完回到这个面板。
+     */
+    static void openLink(java.net.URI uri) {
+        Minecraft mc = Minecraft.getInstance();
+        if (!mc.options.chatLinks().get()) {
+            return;
+        }
+        if (mc.options.chatLinksPrompt().get()) {
+            net.minecraft.client.gui.screens.ConfirmLinkScreen.confirmLinkNow(mc.gui.screen(), uri, false);
+        } else {
+            com.mojang.blaze3d.Blaze3D.openUri(uri);
+        }
     }
 
     /** 这次调用还在她那条循环的派发器手里没有——"还在跑"只问派发器,不从历史长什么样去猜。 */

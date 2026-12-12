@@ -1,32 +1,36 @@
 package com.dwinovo.numen.plugins.minecraft.data;
 
+import com.dwinovo.numen.plugins.minecraft.Constants;
 import java.util.concurrent.CompletableFuture;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.data.PackOutput;
-import net.minecraft.data.tags.ItemTagsProvider;
-import net.minecraft.data.tags.TagsProvider;
+import net.neoforged.neoforge.common.data.ItemTagsProvider;
 
 /**
  * NeoForge-side item tag provider. Forwards to {@link ModItemTagData} so tag
  * content stays loader-agnostic in {@code common/}.
  *
- * <p>1.21.1 has no {@code net.neoforged.neoforge.common.data.ItemTagsProvider}
- * (only {@code BlockTagsProvider}), so we extend the vanilla
- * {@link net.minecraft.data.tags.ItemTagsProvider}. It can copy block tags into
- * item tags via a block-tag lookup; we copy none, so an empty lookup is fed.
+ * <p>26.2 exposes {@code net.neoforged.neoforge.common.data.ItemTagsProvider}
+ * (a simple 3-arg {@code output, lookup, modId} form), so we extend it directly
+ * instead of the vanilla provider + empty block-tag lookup the older targets needed.
  */
 public final class ModItemTagsProvider extends ItemTagsProvider {
 
     public ModItemTagsProvider(PackOutput output,
                                CompletableFuture<HolderLookup.Provider> lookupProvider) {
-        super(output, lookupProvider, CompletableFuture.completedFuture(TagsProvider.TagLookup.empty()));
+        super(output, lookupProvider, Constants.MOD_ID);
     }
 
     @Override
     protected void addTags(HolderLookup.Provider provider) {
         ModItemTagData.addItemTags(key -> {
+            // 26.2:值基 appender(IntrinsicHolderTagsProvider)删除,tag(key) 只收
+            // ResourceKey——值→键在这层查注册表,common 的值基清单不动。
             var b = tag(key);
-            return ModItemTagData.appender(v -> b.add(v), t -> b.addTag(t));
+            return ModItemTagData.appender(
+                    v -> b.add(net.minecraft.core.registries.BuiltInRegistries.ITEM
+                            .getResourceKey(v).orElseThrow()),
+                    t -> b.addTag(t));
         });
     }
 }

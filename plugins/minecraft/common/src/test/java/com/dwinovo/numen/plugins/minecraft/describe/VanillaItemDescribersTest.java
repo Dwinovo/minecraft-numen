@@ -1,7 +1,6 @@
 package com.dwinovo.numen.plugins.minecraft.describe;
 
 import com.dwinovo.numen.api.describe.AnswerText;
-import com.mojang.authlib.properties.PropertyMap;
 import com.mojang.brigadier.exceptions.BuiltInExceptionProvider;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import net.minecraft.core.Holder;
@@ -15,11 +14,12 @@ import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.ItemStackTemplate;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.alchemy.PotionContents;
 import net.minecraft.world.item.alchemy.Potions;
+import net.minecraft.world.item.component.Bees;
 import net.minecraft.world.item.component.BundleContents;
-import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.item.component.ItemContainerContents;
 import net.minecraft.world.item.component.ItemLore;
 import net.minecraft.world.item.component.ResolvableProfile;
@@ -126,7 +126,7 @@ class VanillaItemDescribersTest {
     @Test
     void aBundleSaysWhatItHoldsTheSameWay() {
         ItemStack bundle = new ItemStack(Items.BUNDLE);
-        bundle.set(DataComponents.BUNDLE_CONTENTS, new BundleContents(List.of(new ItemStack(Items.STICK, 4))));
+        bundle.set(DataComponents.BUNDLE_CONTENTS, new BundleContents(List.of(new ItemStackTemplate(Items.STICK, 4))));
         assertEquals(Map.of("minecraft:stick", 4), VanillaDescribers.contents(null, bundle));
     }
 
@@ -148,7 +148,7 @@ class VanillaItemDescribersTest {
     void aPotionWithOnlyAddedEffectsListsThem() {
         ItemStack brewed = new ItemStack(Items.POTION);
         brewed.set(DataComponents.POTION_CONTENTS, new PotionContents(Optional.empty(), Optional.empty(),
-                List.of(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, 200))));
+                List.of(new MobEffectInstance(MobEffects.SPEED, 200)), Optional.empty()));
         assertEquals(Map.of("effects", List.of("minecraft:speed")), VanillaDescribers.potion(null, brewed));
     }
 
@@ -176,7 +176,7 @@ class VanillaItemDescribersTest {
 
     @Test
     void aBannerListsItsLayersFromTheBottom() {
-        ItemStack banner = new ItemStack(Items.WHITE_BANNER);
+        ItemStack banner = new ItemStack(Items.BANNER.white());
         banner.set(DataComponents.BANNER_PATTERNS, new BannerPatternLayers(List.of(new BannerPatternLayers.Layer(
                 vanilla.lookupOrThrow(Registries.BANNER_PATTERN).getOrThrow(BannerPatterns.STRIPE_BOTTOM), DyeColor.RED))));
         Map<String, Object> said = VanillaDescribers.banner(null, banner);
@@ -188,14 +188,14 @@ class VanillaItemDescribersTest {
     @Test
     void aHeadSaysWhoseItIsAndAHiveHowManyBees() {
         ItemStack head = new ItemStack(Items.PLAYER_HEAD);
-        head.set(DataComponents.PROFILE, new ResolvableProfile(Optional.of("Notch"), Optional.empty(), new PropertyMap()));
+        head.set(DataComponents.PROFILE, ResolvableProfile.createUnresolved("Notch"));
         Map<String, Object> whose = VanillaDescribers.head(null, head);
         assertEquals(Map.of("owner", "Notch"), whose);
         assertEquals("minecraft:player_head[head={owner=\"Notch\"}]", label(head, "head", whose));
 
         ItemStack nest = new ItemStack(Items.BEE_NEST);
-        nest.set(DataComponents.BEES, List.of(new BeehiveBlockEntity.Occupant(CustomData.EMPTY, 0, 0),
-                new BeehiveBlockEntity.Occupant(CustomData.EMPTY, 0, 0)));
+        nest.set(DataComponents.BEES, new Bees(List.of(BeehiveBlockEntity.Occupant.create(0),
+                BeehiveBlockEntity.Occupant.create(0))));
         Map<String, Object> bees = VanillaDescribers.bees(null, nest);
         assertEquals(Map.of("count", 2), bees);
         assertEquals("minecraft:bee_nest[bees={count=2}]", label(nest, "bees", bees));
@@ -206,7 +206,7 @@ class VanillaItemDescribersTest {
     void aPlainItemGetsNoAnswerFromAnyOfThem() {
         for (ItemStack plain : List.of(new ItemStack(Items.DIRT, 5), new ItemStack(Items.SHULKER_BOX),
                 new ItemStack(Items.DIAMOND_PICKAXE), new ItemStack(Items.POTION), new ItemStack(Items.ENCHANTED_BOOK),
-                new ItemStack(Items.BUNDLE), new ItemStack(Items.WHITE_BANNER), new ItemStack(Items.PLAYER_HEAD),
+                new ItemStack(Items.BUNDLE), new ItemStack(Items.BANNER.white()), new ItemStack(Items.PLAYER_HEAD),
                 new ItemStack(Items.BEE_NEST))) {
             String which = plain.toString();
             assertTrue(silent(VanillaDescribers.display(null, plain)), which);

@@ -25,8 +25,10 @@ public class NumenMod {
         // Register the TOML config spec — NeoForge handles file creation +
         // hot-reload from this point on. SPEC is built lazily in the
         // NeoForgeNumenConfig static initialiser so referencing it here is
-        // safe (no I/O happens until the world loads).
-        container.registerConfig(ModConfig.Type.COMMON, NeoForgeNumenConfig.SPEC);
+        // safe (no I/O happens until the world loads). LOCAL is the per-install,
+        // never-synced type; the file keeps its numen-common.toml name so the
+        // values players already filled in are still read.
+        container.registerConfig(ModConfig.Type.LOCAL, NeoForgeNumenConfig.SPEC, "numen-common.toml");
 
         // Queue payload registrations into NeoForgeNetworkChannel; the queue
         // flushes when RegisterPayloadHandlersEvent fires (see below).
@@ -55,10 +57,12 @@ public class NumenMod {
                 com.dwinovo.numen.api.platform.ServerLifecycle.fireStarted(e.getServer()));
         NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.server.ServerStoppedEvent e) ->
                 com.dwinovo.numen.api.platform.ServerLifecycle.fireStopped());
-        // /reload:磁盘上手改的库、钥匙串、设置重新读(服务器起好之前的那次装载 fireReloaded 不理)
-        NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.AddReloadListenerEvent e) ->
-                e.addListener((net.minecraft.server.packs.resources.ResourceManagerReloadListener) manager ->
-                        com.dwinovo.numen.api.platform.ServerLifecycle.fireReloaded()));
+        // /reload:磁盘上手改的库、钥匙串、设置重新读(服务器起好之前的那次装载 fireReloaded 不理)。
+        // NeoForge 21.4 的服务端重载监听按键登记(AddServerReloadListenersEvent)
+        NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.AddServerReloadListenersEvent e) ->
+                e.addListener(net.minecraft.resources.Identifier.fromNamespaceAndPath(Constants.MOD_ID, "server_reload"),
+                        (net.minecraft.server.packs.resources.ResourceManagerReloadListener) manager ->
+                                com.dwinovo.numen.api.platform.ServerLifecycle.fireReloaded()));
 
         CommonClass.init();
         Constants.LOG.info("Numen mod initialised on NeoForge.");
