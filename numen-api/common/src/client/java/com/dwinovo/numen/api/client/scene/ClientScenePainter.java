@@ -29,6 +29,8 @@ import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
 import net.minecraft.client.multiplayer.ClientPacketListener;
+import net.minecraft.client.renderer.DynamicUniforms;
+import net.minecraft.client.renderer.GlobalSettingsUniform;
 import net.minecraft.client.renderer.ItemBlockRenderTypes;
 import net.minecraft.client.renderer.chunk.ChunkSectionLayer;
 import net.minecraft.client.renderer.fog.FogRenderer;
@@ -59,8 +61,6 @@ import net.minecraft.client.renderer.texture.TextureAtlas;
 import org.joml.Matrix4f;
 import org.joml.Matrix4fStack;
 import org.joml.Quaternionf;
-import org.joml.Vector3f;
-import org.joml.Vector4f;
 import org.lwjgl.stb.STBIWriteCallback;
 import org.lwjgl.stb.STBImageWrite;
 import org.lwjgl.system.MemoryUtil;
@@ -129,18 +129,20 @@ public final class ClientScenePainter implements ScenePainter {
                     indices = pipeline.getVertexFormat().uploadImmediateIndexBuffer(mesh.indexBuffer());
                     indexType = mesh.drawState().indexType();
                 }
-                GpuBufferSlice transform = RenderSystem.getDynamicUniforms().writeTransform(RenderSystem.getModelViewMatrix(),
-                        new Vector4f(1f, 1f, 1f, 1f), new Vector3f(), new Matrix4f());
+                AbstractTexture blocks = Minecraft.getInstance().getTextureManager().getTexture(TextureAtlas.LOCATION_BLOCKS);
+                // 网格里的坐标已是相机相对的:区块原点是零,模型视图是此刻栈顶的旋转
+                GpuBufferSlice section = RenderSystem.getDynamicUniforms().writeChunkSections(
+                        new DynamicUniforms.ChunkSectionInfo(new Matrix4f(RenderSystem.getModelViewMatrix()), 0, 0, 0, 1f,
+                                blocks.getTextureView().getWidth(0), blocks.getTextureView().getHeight(0)))[0];
                 try (RenderPass pass = RenderSystem.getDevice().createCommandEncoder().createRenderPass(
                         () -> "numen " + layer.label(), target.getColorTextureView(), OptionalInt.empty(),
                         target.getDepthTextureView(), OptionalDouble.empty())) {
                     RenderSystem.bindDefaultUniforms(pass);
                     pass.setPipeline(pipeline);
-                    AbstractTexture blocks = Minecraft.getInstance().getTextureManager().getTexture(TextureAtlas.LOCATION_BLOCKS);
                     pass.bindTexture("Sampler0", blocks.getTextureView(), blocks.getSampler());
                     pass.bindTexture("Sampler2", Minecraft.getInstance().gameRenderer.lightTexture().getTextureView(),
                             RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR));
-                    pass.setUniform("DynamicTransforms", transform);
+                    pass.setUniform("ChunkSection", section);
                     pass.setVertexBuffer(0, vertices);
                     pass.setIndexBuffer(indices, indexType);
                     pass.drawIndexed(0, 0, mesh.drawState().indexCount(), 1);
@@ -340,8 +342,9 @@ public final class ClientScenePainter implements ScenePainter {
 
     /**
      * 画到一张新的画布上并读回。画不透明的方块层,再画方块实体与实体(各用自己的渲染器,画进游戏自己的缓冲,亮度全满,一个一个画,
-     * 抛异常的跳过并记下),当场把游戏的缓冲收掉,最后画半透明层,标上代号,读回像素。动过的全局状态(投影、模型视图栈、输出画布、
-     * 两个渲染分发器、{@code hideGui})都在 {@code finally} 里还原成主画面的;画布与自己的缓冲都放掉。
+     * 抛异常的跳过并记下),当场把游戏的缓冲收掉,最后画半透明层,标上代号,发出读回。动过的全局状态(投影、模型视图栈、输出画布、
+     * 两个渲染分发器、{@code hideGui})都在 {@code finally} 里还原成主画面的;自己的缓冲当场放掉。读回由显卡排着队做,
+     * 像素到手时这一段才算完,画布留到那时再放。
      */
     private static CompletableFuture<Drawn> draw(Minecraft game, Prepared prepared, Meshed meshed) {
         try {
@@ -383,6 +386,11 @@ public final class ClientScenePainter implements ScenePainter {
         modelView.identity();
         Matrix4f rotation = new Matrix4f().rotation(camera.rotation().conjugate(new Quaternionf()));
         modelView.mul(rotation);
+        // 网格的坐标已是相机相对的,全局设置里的相机位置就得是零,不能用主画面的
+        GpuBuffer mainGlobals = RenderSystem.getGlobalSettingsUniform();
+        GlobalSettingsUniform globals = new GlobalSettingsUniform();
+        globals.update(view.width(), view.height(), game.options.glintStrength().get(), 0L, game.getDeltaTracker(), 0, new Camera(),
+                false);
         GpuBufferSlice mainLights = RenderSystem.getShaderLights();
         GpuBufferSlice mainFog = RenderSystem.getShaderFog();
         Lighting lighting = game.gameRenderer.getLighting();
@@ -431,6 +439,8 @@ public final class ClientScenePainter implements ScenePainter {
             blockEntityDispatcher.prepare(game.gameRenderer.getMainCamera());
             modelView.popMatrix();
             RenderSystem.restoreProjectionMatrix();
+            RenderSystem.setGlobalSettingsUniform(mainGlobals);
+            globals.close();
             RenderSystem.outputColorTextureOverride = null;
             RenderSystem.outputDepthTextureOverride = null;
             projectionBuffer.close();
