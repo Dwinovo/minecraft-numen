@@ -349,304 +349,103 @@ FTB Quests 2111 的差异:任务文件单例改走 `ServerQuestFile.getInstance(
 ### 只在真机客户端才能目视验证的部分
 看一眼的画图(方块图集的采样、光照、实体与方块实体的提交、标代号)、`Layer` 的离屏合成与 `Quads` 的采样器、`VectorTextures` 的线性夹边采样、头顶气泡、世界里的线框(同意卡描边、寻路调试线的线宽与颜色)、聊天链接的确认框。编译、datagen、GameTest、端到端都覆盖不到,要开客户端看。
 
-构建旋钮:MC `26.1.2` / range `[26.1.2, 26.2)` / NeoForm `26.1.2-1` / Fabric `0.148.2+26.1.2` /
-**Fabric loader `0.19.2`** / NeoForge `26.1.2.50-beta`。运行时库 gson `2.13.2` / slf4j-api
-`2.0.17` 与 1.21.11 完全同版(manifest 逐条核过),ai/build.gradle 数字不动只改口径。
+## 1.21.11 → 26.1.2
 
-### ⚠ Java 25 ❗（环境级）
-26.1 要求 **Gradle JVM 本身是 Java 25**(不是 toolchain)。`java_version=21 → 25`;构建时
-`JAVA_HOME` 指 JDK 25(本机可用 gradle 自供给的 `~/.gradle/jdks/eclipse_adoptium-25-*`)。
-CI 无需改:workflow 的 setup-java 动态读 gradle.properties 的 java_version。
-mixin 的 `compatibilityLevel` 保持 `JAVA_21` 即可(required:true 下 gametest 起得来即为实证)。
+本分支(`26.1.2`)整树以 1.21.1 为底,只在 MC / 加载器 / Java 版本的接口差异与插件取舍上不同。路径都是当前代码里的:`numen-api/`(引擎)、`plugins/minecraft/`(内置的 Minecraft 插件)。1.21.2 到 1.21.11 的差异见上面各节,在本档原样成立,下面只记 26.1 新碰到的。
+构建旋钮:MC `26.1.2`、范围 `[26.1.2, 26.2)`、NeoForm `26.1.2-1`、Fabric API `0.148.2+26.1.2`、Fabric loader `0.19.2`、NeoForge `26.1.2.126`、Java 25、Gradle 9.7.1、ModDevGradle `2.0.141`、Fabric Loom `1.14.10`。
+运行时库:gson `2.13.2`、netty `4.2.7.Final`、slf4j-api `2.0.17`、fastutil `8.5.18` 都是 26.1.2 原版自带的版本(对着 `mojang_minecraft_info.json` 的库表核过)。
 
-### 渲染第四震:GuiGraphics → GuiGraphicsExtractor（api,render-state 提取模型)
+### Java 25 ❗(环境级)
+26.1 要求 Gradle 的 JVM 本身是 Java 25(不是 toolchain):`java_version=25`,构建时 `JAVA_HOME` 指 JDK 25。CI 不用改,workflow 的 setup-java 读 `gradle.properties` 的 `java_version`。mixin 的 `compatibilityLevel` 保持 `JAVA_21`。
+
+### 渲染:`GuiGraphics` → `GuiGraphicsExtractor`(提取式模型) ❗
 ```java
-GuiGraphics → GuiGraphicsExtractor(类型+import,全量机械替换;并仓树 21 文件)
-Screen.render → extractRenderState(+super);renderBackground → extractBackground
-AbstractWidget: w.render(…) → w.extractRenderState(…);抽象 renderWidget → extractWidgetRenderState
-AbstractButton.renderContents → extractContents
-g.drawString → g.text;drawCenteredString → centeredText;renderItem → item;
-renderItemDecorations → itemDecorations(fill/blitSprite/setTooltipForNextFrame 不变)
-PlayerFaceRenderer → PlayerFaceExtractor(.draw → .extractRenderState,同参,三种重载都在)
+GuiGraphics → GuiGraphicsExtractor                      // 类型与 import 全量替换
+Screen.render → extractRenderState;renderBackground → extractBackground
+AbstractWidget.render → extractRenderState;renderWidget → extractWidgetRenderState;renderContents → extractContents
+g.drawString → g.text;drawCenteredString → centeredText;renderItem → item;renderFakeItem → fakeItem;renderItemDecorations → itemDecorations
+PlayerFaceRenderer.draw → PlayerFaceExtractor.extractRenderState   // 三种重载都在
 InventoryScreen.renderEntityInInventoryFollowsMouse → extractEntityInInventoryFollowsMouse
 net.minecraft.client.GuiMessage → net.minecraft.client.multiplayer.chat.GuiMessage
-ChatComponent.addMessage(Component) 删除 → addClientSystemMessage(Component)
-  // 加行链路 addClientSystemMessage → addMessage → addMessageToQueue,第一句仍是
-  // allMessages.addFirst(msg)——新行落 0 位,流式打字机"取 0 位句柄"的前提继续成立。
+ChatComponent.addMessage(Component) → addClientSystemMessage(Component)
+LocalPlayer.displayClientMessage(msg, false) → sendSystemMessage(msg)
+Gui.renderCrosshair → extractCrosshair                  // MixinGuiCrosshair 的靶点
 net.minecraft.client.renderer.state.CameraRenderState → …state.level.CameraRenderState
-  // SpeechBubbleRenderer 签名与 MixinLivingEntityRenderer 的 method 描述符都要跟
 ```
-自定义 render 方法(NumenUI 面板/视图层)**保名**,只有原版覆写与原版控件调用点改名。
-并仓树的覆写点收敛在三个 Screen(CompanionChatScreen/CompanionWheelScreen/NumenScreen)
-+ NumenScreen 的 w.render 循环——IDrawSurface 架构把其余 UI 隔在版本中立层。
-McDrawSurface(画布适配器)机械替换即可,enableScissor/disableScissor/pose() 均健在。
+自定义的 `render` 方法(NumenUI 面板与视图层)保名,只有原版覆写与原版控件调用点改名:覆写点只在 `CompanionChatScreen`、`CompanionWheelScreen`、`NumenScreen`。
+- 自建的界面元素(`Quads`):`GuiElementRenderState` 迁到 `client.renderer.state.gui`,提交用 `GuiRenderState.addGuiElement`(原 `submitGuiElement`);`GuiRenderState`、`PictureInPictureRenderState` 同迁 `client.renderer.state.gui[.pip]`。管线建造器 `withBlend(b)` → `withColorTargetState(new ColorTargetState(b))`,只写不透明度用 `new ColorTargetState(Optional.of(blend), ColorTargetState.WRITE_ALPHA)`;`DepthTestFunction` 删了,不设深度状态就是不测深度(界面管线本来就不测)。
+- `MixinGuiGraphics`(整块界面淡入淡出 + 裁剪栈)的靶点跟着改:`GuiGraphicsExtractor$ScissorStack.push/pop`、`innerFill`、`text(Font, FormattedCharSequence, …)`、`innerBlit(RenderPipeline, GpuTextureView, GpuSampler, …)`;字段 `guiRenderState`、`GuiRenderer.pictureInPictureRenderers` 的访问器名不变。`GuiRenderer` 没有 `incrementFrameNumber` 了,每帧收尾是 `endFrame()`(`Layer` 的嵌套渲染器画完调它)。
+- `Screen` 的叠层背景:`CompanionChatScreen` 的 `extractRenderState` 不调 `super`(自己整屏画)。
 
-RoundRect(自定义 GuiElementRenderState):接口迁包 `client.gui.render.state →
-client.renderer.state.gui`(buildVertices/pipeline/textureSetup/scissorArea 方法面不变,
-extends ScreenArea 供 bounds;addGuiElement 提交,原 submitGuiElement 改名);RenderPipeline 建造器
-`withBlend(BlendFunction) → withColorTargetState(new ColorTargetState(BlendFunction))`、
-`withDepthTestFunction(DepthTestFunction) → withDepthStencilState(new DepthStencilState(CompareOp.LESS_THAN_OR_EQUAL, true))`
-(BlendFunction 迁 blaze3d.pipeline;DepthTestFunction 类删除);顶点格式 `NEW_ENTITY → ENTITY`。
-顶点属性面(addVertexWith2DPose/setUv1/setUv2/setNormal)一字未动。
+### 看一眼的画图(`ClientScenePainter`)❗
+方块的写法换了:`BlockRenderDispatcher`、`ItemBlockRenderTypes`、`BlockModelPart` 都没了,区块编译(`SectionCompiler`)现在是 `ModelBlockRenderer.tesselateBlock(BlockQuadOutput, x, y, z, level, pos, state, model, seed)`:每个四边形自带层(`quad.materialInfo().layer()`),输出口按层取 `BufferBuilder.putBlockBakedQuad`;流体是 `FluidRenderer.tesselate(level, pos, layer -> VertexConsumer, state, fluid)`,仍写区段内坐标,所以包一层平移。模型取自 `ModelManager.getBlockStateModelSet()` / `getFluidStateModelSet()`,树叶是否不透明看 `options.cutoutLeaves()`。加载器相关的只剩 `IBlockMeshing`:NeoForge 的 `BlockGetter.getModelData` 由快照包装的 `BlockAndTintGetter` 给出,Fabric 原样跑原版。
+- `ChunkSectionLayer` 只剩 `SOLID / CUTOUT / TRANSLUCENT`(没有 `TRIPWIRE`),自带 `vertexFormat()`。
+- `BlockAndTintGetter` 迁到 `client.renderer.block`,`getShade` 换成 `cardinalLighting()`:`DimensionType.cardinalLightType()` 现在是 `CardinalLighting.Type`(`world.level`),`Lighting.updateLevel(CardinalLighting.Type)`;`SceneLevel` 要同时实现 `BlockAndTintGetter` 与抽象的 `clockManager()`(给一个 `ClientClockManager`)。
+- `LightTexture.FULL_BRIGHT` → `LightCoordsUtil.FULL_BRIGHT`;光照贴图取 `gameRenderer.levelLightmap()`;`PerspectiveProjectionMatrixBuffer` → `ProjectionMatrixBuffer`(`getBuffer(Matrix4f)` 仍在);`CameraRenderState` 没有 `entityPos`;`BlockEntityRenderDispatcher.prepare` 收相机位置(`Vec3`)而不是 `Camera`。
 
-**AW 命名空间 `named → official`**(原生 Mojang 映射下 official 即 Mojang 名,loom 会拒 named);
-AW/AT 目标类 GuiGraphics→GuiGraphicsExtractor,AW 里 guiRenderState 字段的描述符跟着
-GuiRenderState 迁包(`client/renderer/state/gui/GuiRenderState`);guiRenderState/scissorStack
-字段名不变,ScissorStack 内部类随迁。并仓树 AW 仍住 api/fabric 资源根(下游按声明就地找)。
-
-### Fabric 原生 loom + Fabric API 大迁移
-构建:根 build.gradle 插件声明 `fabric-loom-remap → fabric-loom`(同一 1.14.x 线),两个
-fabric/build.gradle 同步换插件、删 mappings 块、`modImplementation → implementation`;
-core 对 api 的 project 依赖不再走 `namedElements`(原生 loom 无 remap,普通 project 依赖
-即 Mojang 名),`include project(':api:fabric')` JiJ 不变;root/settings 其余不动。API:
+### Fabric 原生 loom + Fabric API ❗
+构建:插件 `fabric-loom-remap` → `fabric-loom`,删 `mappings` 块,`modImplementation` → `implementation`;26.1 的 Fabric 原生就是 Mojang 名,不重映射,联动模组(`plugins/litematica` 等)用普通 `compileOnly`。AW 的命名空间 `named` → `official`。API:
 ```java
-KeyBindingHelper(keybinding.v1) → KeyMappingHelper(keymapping.v1).registerKeyMapping
-HudRenderCallback.EVENT → hud.HudElementRegistry.addLast(Identifier, HudElement)
-  (HudElement.extractRenderState(GuiGraphicsExtractor, DeltaTracker),lambda 兼容;
-   talk_hint 一层带 TalkHint + NumenHudToasts 两个绘制体,与 neoforge 侧图层同名)
-rendering.v1.world.WorldRenderEvents → rendering.v1.level.LevelRenderEvents
-  (BEFORE_DEBUG_RENDER 没了 → BEFORE_GIZMOS,ctx.matrices() → ctx.poseStack(),相机仍走 gameRenderer)
+KeyBindingHelper → KeyMappingHelper.registerKeyMapping
+HudRenderCallback.EVENT → HudElementRegistry.addLast(Identifier, HudElement)
+WorldRenderEvents.BEFORE_DEBUG_RENDER → LevelRenderEvents.BEFORE_GIZMOS   // 世界里的线走 gizmo,见下
 ServerEntityWorldChangeEvents.AFTER_PLAYER_CHANGE_WORLD → ServerEntityLevelChangeEvents.AFTER_PLAYER_CHANGE_LEVEL
 PayloadTypeRegistry.playC2S/playS2C → serverboundPlay/clientboundPlay
-FabricDataOutput → FabricPackOutput;FabricTagProvider.BlockTagProvider → FabricTagsProvider.BlockTagsProvider
-  (ItemTagProvider → ItemTagsProvider 同理;FabricDataGenerators 的 createPack/addProvider 不变)
+PayloadTypeRegistry.configurationS2C → clientboundConfiguration   // FabricNetworkChannel.requireOnClient
+CommonRegisterPayload.CONFIGURATION_PHASE → CONFIGURATION_PROTOCOL  // 握手 GameTest 里造注册包
+FabricDataOutput → FabricPackOutput;FabricTagProvider → FabricTagsProvider
 ```
-NeoForge 侧本档零改动(FMLLoader.getCurrent() 健在,loader 9 静态化预警未兑现;
-moddev 2.0.141 原版本直吃 26.1.2-1)。fabric 侧 MixinSoundEngine 的 @Redirect 目标
-`SoundBufferLibrary.getStream(Identifier,Z)` 在 26.1.2 逐字节确认仍在,SoundInstance
-仍无可覆写的 getStream 钩子——双保险原样成立。
+NeoForge:世界里的线走 `RegisterDebugRenderersEvent`;`ItemTagsProvider` 用 `net.neoforged.neoforge.common.data.ItemTagsProvider`(三参)。
 
-### core/api 侧代差
+### 世界里的线(gizmo)
+`ShapeRenderer.renderLineBox` 及一批 `RenderType` 线条没了,征询轮廓与寻路调试线都走 `Gizmos.cuboid(…, GizmoStyle.stroke(argb))` 一类的 gizmo;`ConsentOutlines.emit()` 是两个加载器各自挂的入口。
+
+### 核心与 API 侧的代差 ❗
 ```java
-ClickType → ContainerInput(常量同名;ContainerOps/CraftOps/MenuOps)
-ChunkPos.asLong(x,z) → pack(x,z);.toLong() → .pack();.x/.z 私有化 → x()/z()
-Entity.interact / Player.interactOn 增加实体相对命中点 Vec3(中身高点为安全默认)
-Recipe.assemble 去掉 registryAccess 参数(crafting/single/smithing 全 family;RecipeProbe 跟着断参)
-Recipe.group()/showNotification() 由默认实现变抽象(单测的匿名假配方要补;按原版默认 ""/true)
-WaterlilyBlock → LilyPadBlock;FarmBlock → FarmlandBlock
-SavedDataType 名参 String → Identifier——并仓树三处:CompanionRegistry 沿用旧分支
-  numen:companions(保存档兼容),TimerRegistry → numen:timers、EventOutbox →
-  numen:event_outbox(两者 26.1.2 均首发,无兼容包袱,取同一命名法)
-ServerLevel.getDayTime() 整个删除 → 世界时钟读侧:Level.getOverworldClockTime()
-  (读 WorldClocks.OVERWORLD 时钟总刻,即旧 dayTime 的共享日历语义;NumenEvents 的
-   事件时间戳与 EntityAgentLoop 的时辰提示都走它;写侧见 gametest 环境一节)
+ClickType → ContainerInput(常量同名)                         // ContainerOps / CraftOps / TradeApi
+ChunkPos.asLong(x,z) → pack(x,z);.x/.z → x()/z()              // 字段私有
+Entity.interact / Player.interactOn 多一个实体相对命中点 Vec3
+Recipe.assemble 去掉 registryAccess 参数;Recipe.group()/showNotification() 变抽象(单测的匿名假配方要补)
+SingleItemRecipe.assemble(input) 单参                         // StonecutterApi
+ItemStackSlotDisplay 收 ItemStackTemplate;SmithingTransformRecipe 收 Recipe.CommonInfo 与 ItemStackTemplate
+ItemContainerContents.nonEmptyItems()/BundleContents.items() 给 ItemStackTemplate → 要 ItemStack 用 nonEmptyItemCopyStream()、template.create()
+ItemContainerContents.nonEmptyStream()/stream() → nonEmptyItemCopyStream()
+DataComponentPatch.get(type) → get(DataComponentGetter prototype, type)   // 只看补丁里的值用 DataComponentMap.EMPTY
+FarmBlock → FarmlandBlock;WaterlilyBlock → LilyPadBlock
+ServerLevel.getDayTime() 删除 → Level.getOverworldClockTime()  // 世界时钟的总刻;事件时间戳、身体上报、座位表都走它
+ServerLevel.setDayTime 删除 → level.clockManager().setTotalTicks(clock, ticks)   // 只在测试环境里写
+SavedDataType 的名字是 Identifier,文件落在维度目录下的 data/<命名空间>/<路径>.dat
+BlockTags.DIRT 拆了:原来的整族(草方块、灰化土、菌丝、泥巴、苔藓块)是 #minecraft:substrate_overworld
 ```
-BuildValidity 的对账仍是 AUTHORED_PROPERTIES 白名单(版本中立),getValues()/getProperties()
-两不碰,本档零触点。authlib 7.0.63:GameProfile 三参构造/name() 访问器与 1.21.11 同形,
-MojangSkinLookup/CompanionFactory/NumenPlayer 零改动。载具 mixin 的
-isLocalInstanceAuthoritative 在 26.1 变 final——@Inject 不受 final 影响,原样成立;
-#56 的 MixinServerCommonPacketListener(send 单参 + connection 字段)逐字健在。
+- 存档数据的位置:`SavedDataType` 的 `Identifier` 把文件放进 `<存档>/dimensions/minecraft/overworld/data/<命名空间>/<路径>.dat`(主世界)。`LegacySavedData` 读有数据库以前的旧存档,Numen 的名字是 `numen:<名字>`,所以按 `data/numen/<名字>.dat` 找,调用方说的名字仍是 `numen_<名字>`。1.21.x 世界升上来的 `data/numen_xxx.dat` 不会被读到。
+- `NumenPlayer` 的载具开关:`isLocalPlayer()` 不再是服务端权威的那一问,改答 `isClientAuthoritative() = false`(`isLocalInstanceAuthoritative` 在 26.1 是 final,`@Inject` 不受影响)。
+- 常驻 tick 的身体不许站在未加载区块里(见下节),`NumenPlayer.tick` 开头有休眠门。
 
-### ⚠ 测试环境:组件绑定迁数据包加载期 ❗
-26.1 的 Item 不再自持 DataComponentMap(Item.components() 反委托 holder),绑定发生在
-数据包加载(DataComponentInitializers)。headless 测试只跑 Bootstrap.bootStrap() 会在
-ItemStack 构造时抛 "Components not bound yet" —— 引导后调
-`McTestComponents.bindAll()`(官方 DATA_COMPONENT_INITIALIZERS.build(...).apply() 管线)。
-**上下文必须带数据包注册表**:`RegistryAccess.fromRegistryOfRegistries` 只有静态注册表,
-防火物品的初始化器查 damage_type 的 `minecraft:is_fire` 标签直接抛 Missing tag,被
-@BeforeAll 的 catch 吞掉后整类被 assumeTrue 静默跳过(报告不红,只是没跑)。用
-`VanillaRegistries.createLookup()`:静态+全部数据包注册表的引导内容合成一份 provider,
-任何标签一律空集(datagen 语义),组件照常绑定。并仓树 core/api 两个测试源码集各持一份
-夹具(跨模块不可见),全部 10 个引导点在 bootStrap() 后接 bindAll(),867 条全跑零跳过。
+### 测试环境:组件绑定迁到数据包加载期 ❗
+26.1 的 `Item` 不再自持 `DataComponentMap`,绑定发生在数据包加载(`DataComponentInitializers`)。单测只跑 `Bootstrap.bootStrap()` 会在 `ItemStack` 构造时抛 "Components not bound yet",所以会话开头要补一遍绑定:`McTestComponents`(numen-api 的测试源码集)与 `VanillaSession`(寻路夹具,同时绑原版方块与流体标签)都是 JUnit 的 `LauncherSessionListener`,经 `META-INF/services` 登记。绑定要带数据包注册表的上下文(`VanillaRegistries.createLookup()`),否则防火物品的初始化器找不到 `is_fire` 标签、整个测试类被 `assumeTrue` 静默跳过(报告不红,只是没跑)。改绑标签的测试(`GateTerrainTest`)收场时把原来的绑回去,不清空。`plugins/minecraft/common` 的 `Vanilla.bindComponents()` 给要用物品的单测同样的引导。
 
-### ⚠ gametest:测试环境泛型化 + 时刻迁世界时钟 ❗
-```java
-TestEnvironmentDefinition → TestEnvironmentDefinition<SavedDataType>
-  setup(ServerLevel) 由 void 改为返回 SavedDataType;新增 teardown(ServerLevel, SavedDataType)
-  // 注册面同步泛型化:DeferredRegister<MapCodec<? extends TestEnvironmentDefinition<?>>>、
-  //   Holder<TestEnvironmentDefinition<?>>、TestData<Holder<TestEnvironmentDefinition<?>>>
-ServerLevel.setDayTime(int) 整个删除 → 世界时钟(WorldClock / ServerClockManager):
-  level.dimensionTypeRegistration().value().defaultClock()
-       .ifPresent(clock -> level.clockManager().setTotalTicks(clock, 6000));
-```
-`teardown` **刻意留空**(存档类型取 `Unit`)。26.1 给的是"批次收尾还原现场"的能力,
-但这三样前置的本意就是整轮压住环境随机性——尤其随机刻:批间还原成 3,上一批留在
-世界里的草方块会在下一批的 setup 重新压住之前退化成泥土,正是这套前置要防的那个坑。
+### GameTest:框架换成数据驱动 ❗
+- 原版 1.21.5 起删了注解入口,用例是测试实例注册表里的条目:`numen-api` 的 `testFixtures` 自带一套(`@GameTest`、`@BeforeBatch`、`@AfterBatch`、`Checks`、`GameTestRegistration`、`NumenTestInstance`),用 mixin 把用例接进原版的注册(`GameTestRegistrationMixin` 钩 `RegistryLoadTask.freezeRegistry`)、批次排序、场地围栏与清地。`GameTestServer.create` 多一个 `repeatCount` 参数。
+- `TestEnvironmentDefinition` 泛型化:`setup(ServerLevel)` 返回存档类型、新增 `teardown`;`NumenTestEnvironment.teardown` 刻意留空(批间还原会让上一批的草方块在下一批压住环境之前退化)。`ServerLevel.setDayTime` 删了,改写世界时钟;游戏规则对象化:`GameTestWorld.setRule/setWeather/setDayTime/setDifficulty` 是用例夹具改世界的唯一入口。
+- 结构模板目录是资源包布局:`data/<套件>/structure/<名>.snbt`,模板名 `numen:floor16`(按 `<命名空间>:<名>` 引用)。`StructureUtils.testStructuresDir` 拆成读与写两个目录;`syncGameTestStructures` 把各模块的模板收进构建目录里的一处。Fabric 不再需要单独的 `gametestData` 源码集。
+- 一个已知的坑:26.1 的同步加载票据"未载先过期"。身体每刻必 tick,原版 tick 里读方块碰到未加载的区块会同步加载,那张票不等区块载完就过期,于是"加载、过期、卸载、再加载"每刻一轮,任务队列只涨不落直到内存耗尽。所以 `NumenPlayer.tick` 在所在区块未加载时整刻不动,等玩家票据把它载进来(生产上主人离线的同伴是同一颗雷);用例里 `spawn` 过的同伴收场前都要 `despawn`。
 
-### ⚠ gametest:测试结构目录由平铺改成资源包布局 ❗
-26.1 把 `StructureUtils.testStructuresDir` 拆成 `testStructuresSourceDir`(读)/
-`testStructuresTargetDir`(写),读侧走 `DirectoryTemplateSource(dir, PackType.SERVER_DATA,
-FileToIdConverter("structure", ".snbt"))`——即**当成资源包根目录**解析:
-```
-gameteststructures/data/numen/structure/floor20.snbt      ← 26.1 布局
-gameteststructures/floor20.snbt                            ← 1.21.11 平铺布局
-```
-不改布局的后果是全部用例 tick 0 即 `Failed to place test structure`。图纸夹具
-`japanese_cottage.litematic` 按路径直接读、不走模板系统,仍留在根下;
-copyCottageFixture 的读侧跟着走 `testStructuresSourceDir`。结构模板 DataVersion 4189
-原样保留,`readStructure` 的 DFU 正向修到 26.1.2,65 条全绿即为实证。
+### 端到端(`:plugins:minecraft:neoforge:e2eTest`)
+MCProtocolLib 用 `26.1-1`(26.1 与 26.1.2 同一个协议号);netty、gson、slf4j 钉成原版那一份;`netty-all` 与 cloudburst 的 `com.nukkitx.fastutil` 拆包版都要排除——后者与原版 fastutil 同一个包名,类路径上有两份时原版找不到它要的新方法(`NoSuchMethodError: Int2ObjectMap.ofEntries`)。
 
-### ⚠ gametest:26.1 的同步加载票据"未载先过期"——常驻 tick 身体不许站在未加载区块里 ❗
-本档最大的一坑,现象是**随机批次卡死 → 8G 堆 OOM**(堆里 345 万 ChunkHolder、5794 万条
-排队的 ChunkTaskDispatcher 任务,主线程整刻困在 DistanceManager.runAllUpdates 的等级传播)。
-逐层取证(临时 mixin 钉 TicketStorage.addTicket 计数+抽样调用栈)后的完整链条:
+### 声音(语音)
+NeoForge 26.1.2 的补丁里 `SoundInstance.getStream(SoundBufferLibrary, Sound, boolean)` 仍是补丁加的、原版没有,`NeoEntityVoiceSound` 覆写它;Fabric 侧 `MixinSoundEngine` 用 `@WrapOperation` 包住 `SoundBufferLibrary.getStream(Identifier, boolean)`(26.1.2 原版字节码里仍是这个调用)。核对钩子要看原版名,反编译源是补丁后的。
 
-1. **泄漏源**:四条用例(quote_and_gate / blueprint_second_run / blueprint_restock /
-   running_out_of_materials)只 spawn 不 despawn,通过后同伴永久留场;
-2. **暴露面**:gametest 同伴无主人,pad 按设计不发票(主人离线不占块);批次结束
-   runner 把 forceLoad 全撤,孤儿同伴站进未加载区块;
-3. **26.1 独有的引爆器**:玩家类身体不受区块门控、每刻必 tick,原版 tick 的方块读取
-   (Entity.isInWall 等)对未加载区块做**同步加载**(UNKNOWN 票,timeout 1 且
-   `FLAG_CAN_EXPIRE_IF_UNLOADED`——**区块没载完票也过期**,这个 flag 是 26.1 新引入);
-   于是"同步加载→票过期→卸载→再加载"每刻一轮,单个孤儿实测把同一格 chunk 抽了 36 万次,
-   任务队列只增不减直至 OOM;后续批次的结构区块永远到不了 entity-ticking,测试全部
-   卡在 GameTestInfo.tick 的区块门上(不超时、不失败、只冻结)。
-   1.21.11 同一泄漏是**良性**的:那代票据须等区块载毕才可过期,稳态收敛,故全绿。
+### 其它
+- 按键:1.21.6 起原版把快速动作绑在 G,所以名册键 `NumenKeys.OPEN_ROSTER` 默认 N;按键分类是 `KeyMapping.Category`,语言键由注册 id 推导(`key.category.numen_api.companions`)。
+- `StreamCodec.composite` 上限 12 个字段(`NumenLocationsPayload` 的 9 个装得下)。
+- `Player.gameProfile` 是私有 final:换皮肤整份换掉,经 `IPlayerProfiles`(`PlayerProfileAccessor` 写字段)。
+- `ServerPlayer.displayClientMessage(…, false)` → `sendSystemMessage`,动作栏 → `sendOverlayMessage`。
+- 聊天里的链接按 `Util.parseAndValidateUntrustedUri` 校验,再走 `ConfirmLinkScreen.confirmLinkNow`,见 `ChatView.openLink`。
 
-修法(两层,都是根治):**NumenPlayer.tick() 开头加休眠门**——所在区块未加载即整刻
-返回,把设计注释里"pad 失效她就闲置"落到实处(生产面同险:服务器上主人离线的同伴
-就是同一颗雷);四条用例补 despawn(全 65 条 spawn/despawn 配对审计过)。修后 66 条
-连过 5 轮(远/近坐标都覆盖),单轮 8–9 秒。
-
-**同构负结果**:pad 票据(关掉照炸)、skipPlayer 门(26.1 仍在且 mixin 命中)、
-玩家票 PlayerTicketTracker(同伴根本不进 playersPerChunk)、TicketType 位图
-(record 形参与 5 个 flag 与 1.21.11 逐字一致)、落位远近(26.1 的 GameTestServer
-随机落在 ±1500 万,1.21.11 也一样,远坐标只是批次顺序运气的错觉)——都排查过,均非因。
-**上一档手册"失败残留世界导致死亡螺旋、清目录即愈"的结论由此作废**:同一签名的雪崩
-在全新世界照样随机出现,病根是本节的泄漏+引爆器,清目录只是重掷了批次顺序的骰子。
-
-### 未发生的预警项
-- NeoForge loader 9 静态化没有兑现,neoforge 侧零改动;
-- Java 25 只是环境级,mixins.json 不动;
-- 权限集/游戏规则/TicketType/ClientInput.moveVector/TagValueInput 桥/CompoundTag
-  Optional 化/数据驱动 gametest 框架的注册面——前五档整套适配原样成立,一处未动;
-- BlockPos.asLong() 未删(过时的是别的 Stream 方法),WorkBlockMemory 零改动;
-- StreamCodec.composite 上限仍 12 字段,NumenLocationsPayload 只改注释口径。
-
-### 版本口径与不迁项
-- `skills/tier_progression/SKILL.md` 的 `## Where ores live` 口径 `1.21+ → 1.21+ / 26.x`
-  (26.1.2 的 OrePlacements 与 1.21 分布一致,旧分支逐条对过,同一 MC 版本结论直接沿用);
-- 注释里的 1.21.11 字样逐条按仍真/不真处理:ShapeRenderer 无 renderLineBox(仍真,改
-  本代口径)、vanilla 无 SoundInstance.getStream 钩子(仍真)、McDrawSurface 实现口径
-  改 26.1.2、MixinSoundEngine 的优先级实证改本代措辞。
+### 插件
+本分支带 Curios `15.0.0+26.1.2`、FTB Quests `26.1.2.10`(FTB Library `26.1.2.12`、FTB Teams `26.1.2.5`,这一代不再用 Architectury)、JEI `29.53.0.115`、KubeJS `26.1.2-8.0.8`(Rhino `2101.2.8-build.91`;KubeJS 的 GameTest 运行期还要 Better Advanced Tooltips `2601.1.0-build.11`)、Litematica `0.27.14`(MaLiLib `0.28.12`,Fabric 版,普通 `compileOnly`)、YSM 2.6.5。车万女仆、森罗物语厨房在 26.1.2 上没有可用构建,不带。
+FTB Quests 在 26.1 要一个 mixin(`FtbFakePlayerMixin`,`numen_ftbquests.mixins.json`)。ysm、ftbquests、kubejs 各有一批 GameTest,各单开一次跑批:`:plugins:ysm:gametest:runGameTestServer`、`:plugins:ftbquests:runGameTestServer`、`:plugins:kubejs:runGameTestServer`。
 
 ### 只在真机客户端才能目视验证的部分
-与上一档同一份清单,且本档在渲染语义上只做了签名/包名的机械替换,没有改绘制逻辑:
-头顶气泡的实际观感、转盘的物理按键接管、GUI 圆角 SDF 的渲染结果、快捷对话/语音三件套、
-编辑卡/绑定点/召唤卡/Y 输入行在提取模型下的形态。本档另加两项因为换了 API 才需要重看:
-HUD 图层换 `HudElementRegistry.addLast` 后快捷对话提醒的层级与位置;调试线换挂
-`LevelRenderEvents.BEFORE_GIZMOS` 后寻路调试覆盖层的深度关系。
-
-### 26.1.2 落地实录（并仓迁移）
-树落底 1.21.11 尖(d5364657)后单跳本档。提交序列:树落底 → build(旋钮/原生 loom/
-AW official/Java 25/CI 门)→ api(渲染第四震/Fabric API 迁移/世界时钟/SavedDataType)
-→ core(ContainerInput/ChunkPos/assemble/gametest 泛型化与资源包布局/单测补绑)→
-fix(未加载区块身体休眠 + 四条用例补 despawn)。双 loader 出包 + datagen 四路(生成物
-零漂移)+ 867 单测零跳过 + gametest "All 66 required tests passed" ×5。旧独立仓
-26.1.2 分支(api@c4a3c78 / core@59fd3fd8)的 GuiGraphicsExtractor 形态、loom 构建
-文件、AW/AT 全部照抄成立;本档并仓树**新**碰到的是:世界时钟的**读侧**
-(getOverworldClockTime,旧分支只趟过写侧)、SavedDataType 多出的两处(计时器/事件
-暂存箱,0.1.1 后新增)、Recipe.group()/showNotification() 抽象化咬到单测假配方、
-RecipeProbe 断参,以及上面整节的同步加载票据雪崩——前几样五分钟的事,最后一个吃掉
-了本档大半排障时间,也推翻了上一档的一条旧结论。
-
-## 26.1.2 对齐 1.21.1 @7a3d3e251（0.1.3 功能面：程序执行、网络包、FakeClient、外观、背包装备、bench）
-方法:整树落成 1.21.1 的树,再把本分支的平台差异按 B26(`ddc705e63`)补回去,编译器与 GameTest 点名。
-本档**新**碰到的(旧并仓树里没有这些代码):
-
-### 代码侧
-- **SavedData 的新代码全走 `SavedDataType`**:`PlacedBlocks`(`numen:placed`)、`PermissionStore`(`numen:permissions_<uuid>`)、
-  `Built`(`numen:built`)各带一份 `CODEC`;单测与 GameTest 的"往返"走它,不再 `save`/`load(CompoundTag)`。
-- **`Inventory` 主背包私有化、副手/盔甲迁进 `EntityEquipment`**:`items` → `getNonEquipmentItems()`、`offhand` →
-  `setItem(Inventory.SLOT_OFFHAND, …)`、`selected` → `getSelectedSlot()/setSelectedSlot()`。**机械替换会误伤 Lua 文本**:
-  `numen.inv.items()` 这类字符串里的 `.items` 也被换成 `getNonEquipmentItems()`,GameTest 才抓得到。
-  单测里自造 `Inventory` 要和实体共用同一个 `EntityEquipment`(反射写 `equipment` 字段)。
-- **权限换成权限集**(`CommandSourceStack` 构造、`hasPermission`):`LevelBasedPermissionSet.OWNER/ALL/forLevel(…)`、
-  `permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER)`。`OpList` 条目是 `NameAndId` + 权限集。
-- **环境属性**:`DimensionType.ultraWarm()` 没了,`WATER_EVAPORATES` 要位置才能查;"这个维度水会不会蒸发"读
-  `dimensionType().attributes().applyModifier(attribute, attribute.defaultValue())`(`pathing` 的 `Semantics.waterEvaporates`)。
-- **`ServerPlayer` 继承成员类型 `WaypointTransmitter.Connection`**:在 `ServerPlayer` 子类里写 `Connection` 解析到它,
-  不是 `net.minecraft.network.Connection`,要写全名。
-- **mixin 目标全部对着 26.1.2 反编译源核对过**:`ServerCommonPacketListenerImpl.send(Packet, ChannelFutureListener)`、
-  `ItemEntity.hurtServer`、`CraftingMenu` 的 `slotChangedCraftingGrid`(`ServerLevel` 参数)、`ToastManager` 访问器改名。
-- **`ConfigSync.syncPendingConfigs` 要求非内存连接有待同步登记**:没有客户端的模拟主人连接(GameTest 的 `OwnerLine`、bench 的
-  `OwnerConnection`)必须报 `isMemoryConnection() == true`。
-- **客户端没有全局着色器颜色**:界面淡入淡出走 `Fade`(环境 alpha),在 `McDrawSurface`/`Nb`/`Sprites` 与直接 `g.fill/text/blitSprite`
-  的几处收口;`Sprites.draw` 用完把 `Fade` 复位。聊天链接点击走 `clickUrlAction`,`ChatView` 用 `ClickableStyleFinder` 找链接。
-- **NeoForge FML 11**:内嵌资源根经 `IModFile.getContents().getContentRoots()` 找(`findFile` 不返回目录,`ModJar`);GameTest 登记
-  经 `RegisterGameTestsEvent`,只在 `GameTestHooks.isGametestEnabled()` 时挂。
-- **`Hotbar`**:`handlePickItem` 包没了,换成 `pickSlot` 一类的服务端入口。
-
-### 测试侧
-- **GameTest 数据化**(1.21.5 起):`@GameTest`/`@BeforeBatch`/`@GameTestHolder` 全删。用例类上自带三枚注解
-  (`NumenTest`/`NumenBeforeBatch`/`NumenAfterBatch`,住在寻路的 GameTest 源码集),`NumenGameTests` 经 FML 注解扫描登记成
-  `NumenTestInstance`,批次的开场收尾包成 `NumenTestEnvironment`;同批次仍同批跑。**自带 test_instance 类型,不用原版
-  `FunctionGameTestInstance`**(`TEST_FUNCTION` 注册表在引导时冻结)。用例名 `numen:<类名小写>.<方法名>`。
-- **结构模板**放 `data/<ns>/structure/` 资源包布局,而且 **helper 的原点在模板第 1 层**(模板在原点下一层):1.21.1 的地板模板要在底下
-  再垫一层(`size.y+1`、全部方块 y+1、原 y0 层再复制成新 y0),否则整个场地矮一格。
-- **批次开场钉住场地**:`RANDOM_TICK_SPEED=0`、`FIRE_SPREAD_RADIUS_AROUND_PLAYER=0`(26.1 的火在有玩家的区域里按刻变老,身体是玩家;
-  随机刻让草皮枯成泥土、耕地失水——用例对账看"除了她动过的一格都没变")。
-- **GameTest 服务器不限速**:26.1 的一刻只要几十微秒(实测每秒两万多刻,1.21.1 约 600),`setTickRate` 压不住(`GameTestServer.waitUntilNextTick` 直接跑任务,不等)。按刻写的时限与异步搜索(按墙钟)的快慢比不靠补刻节奏:寻路用例的夹具在导航等搜索时这一刻等它回来(`Trial.Run.awaitSearch`)。
-- **评测(bench)**同样数据化:`Bench.suite` 返回 `Optional<Bench.Run>`,场景类的方法标 `@BenchSuite`,`NumenBench` 在
-  `RegisterGameTestsEvent` 里扫出来、每组登记一条 `BenchTestInstance`(模板借核心的 `numen:floor16`);世界时间走世界时钟、
-  `GameRules.ADVANCE_TIME/ADVANCE_WEATHER/SPAWN_MOBS`。
-
-### 联动
-- **车万女仆、森罗物语:厨房**:NeoForge 版封顶 1.21.1,这条分支不建这两个联动模块。**Curios**:`15.0.0+26.1.2`(Curios 自家 maven),
-  只有 `ItemStack.getTags()` → `typeHolder().tags()` 一处要改。**FTB Quests**:`26.1.2.8` 存在(maven.ftb.dev),但 26.1 的事件 API
-  整个换了(`api/event/*Event` + `Data`,`events.ObjectCompletedEvent`/`TeamEvent` 没了,`ServerQuestFile.INSTANCE` 私有),联动要重写,
-  这一档没做。
-
-### MixinExtras
-1.21.1 有四处 mixin 用 `@WrapMethod`(要 MixinExtras ≥ 0.4,版本过旧时静默不生效)。26.1.2 上:NeoForge 的 GameTest 日志
-`MixinExtrasServiceImpl(version=0.5.4)`;Fabric loader 0.19.2 的 jar 内嵌 `mixinextras-fabric-0.5.4.jar`。两边都够,不用内嵌。
-
-
-## 26.1.2 对齐 1.21.1 @352c6fec8（0.1.5）
-方法:不再从 1.21.1 直接移,而是以 1.21.11 的对齐结果(`align-1.21.11`@76a05df2c,已含 352c6fec8 及之前的通用修复、1.21.2+ 的各项适配)为底,
-把 26.1.2 相对 1.21.x 的那一段差异三方合并进去(差异取自上一轮 26.1.2 的落地,基准是 1.21.1@19c8710b0),冲突一律先取 1.21.11 那边的写法,
-再由编译器与 GameTest 点名补 26.1 的差异。同一处 API 差异在 1.21.x 线上已经适配过的,这里不再另写一份。下面只记 1.21.11 → 26.1.2 这一段。
-
-**构建旋钮**:NeoForge 换成正式版 `26.1.2.126`(`26.1.2.50-beta` 太旧,KubeJS `26.1.2-8.0.8` 要求 `26.1.2.110` 以上);其余同上一节。
-Fabric 是原生 Loom(`net.fabricmc.fabric-loom`,不重映射,没有 `mappings`、`mod*` 配置);paperweight-userdev `2.0.0-beta.22` 认得
-`26.1.2.build.74-stable` 开发包。e2e 的 MCProtocolLib 用 `26.1-1`(与 26.1.2 同一个协议号)。
-
-**GameTest 夹具(1.21.11 的数据驱动框架之上)**
-- 测试环境带存档类型:`TestEnvironmentDefinition<SaveData>`,`setup` 返回存档、`teardown(level, 存档)`;`NumenTestEnvironment` 是 `<Unit>`。
-  测试实例的数据是 `TestData<Holder<TestEnvironmentDefinition<?>>>`,构造多一个 `padding`(给 0)。
-- 登记点:26.1 每个数据注册表一个装载任务,`GameTestRegistrationMixin` 挂 `RegistryLoadTask.freezeRegistry` 开头(读完、冻结前)。
-- `GameTestServer.create` 多一个 `int repeatCount`;`StructureUtils.testStructuresDir` 拆成 `testStructuresSourceDir`/`testStructuresTargetDir`。
-- 结构模板目录是资源包的布局:`syncGameTestStructures` 把各模块的模板放进 `data/<套件名>/structure/`,命名空间参与查找。借 Numen 地板的
-  联动用例与评测写全名 `numen:floor16`(YSM、KubeJS 的用例,`Bench.ANCHOR`)。Fabric 不再另做一份 `gametest/structure` 资源,两边读同一个目录。
-- 天气归服务器:`MinecraftServer.setWeatherParameters(4 参)`,用例夹具经 `GameTestWorld.setWeather`;
-  时刻是世界时钟(`GameTestWorld.setDayTime`:维度类型的默认时钟拨总刻数)。
-- 区块刻洗牌的 `tickChunks` 有两个重载,`ChunkTickShuffleMixin` 写全描述符 `(ProfilerFiller, long)`;`Util` 在 `net.minecraft.util`。
-- `ChunkPos` 是记录(`x()`/`z()`)。
-
-**单测**
-- 物品的数据组件在数据包加载期才绑:单测会话开头经 JUnit 的 `LauncherSessionListener` 引导一次(Numen API 的 `McTestComponents`、寻路夹具的
-  `VanillaSession`,后者也绑原版方块/流体标签)。因为原版标签在会话开头就绑好了,改绑标签的测试(`GateTerrainTest`)收场时原样绑回,不清空。
-
-**代码侧**
-- `BlockTags.DIRT` 拆了:现在只剩三种泥土,原来的整族(草方块、灰化土、菌丝、泥巴、苔藓块)是 `#minecraft:substrate_overworld`。
-  滑翔落点的"天然方块"(`Landings.natural`)与 `numen:natural` 标签都改认它。
-- `SavedDataType` 的名字是 `Identifier`:存档文件落在 `data/numen/<名>.dat`(`numen:companions`、`numen:placed`、`numen:permissions_<uuid>`、
-  `numen:nav_clock`、计时器),与本分支 0.1.4.x 的名字一样。从 1.21.x 的世界跨大版本升上来时,旧名字(`numen_xxx.dat`)的文件不会被读到(遗留)。
-  旧版服务端出箱的一次性迁移(`ServerBrains.legacyOutbox`)照同一条规则找 `numen:event_outbox` → `data/numen/event_outbox.dat`。
-- 界面:`GuiGraphics` → `GuiGraphicsExtractor`(`drawString` → `text`、`renderFakeItem` → `fakeItem`、`PlayerFaceRenderer.draw` →
-  `PlayerFaceExtractor.extractRenderState`);整块界面淡入淡出仍是 `GuiAlpha` + `MixinGuiGraphics`,三个提交口换成 `innerFill`、
-  `text(Font, FormattedCharSequence, …)`、`innerBlit(RenderPipeline, GpuTextureView, GpuSampler, …)`。`CameraRenderState` 在 `renderer.state.level`。
-- 世界里的线(寻路调试线、征询轮廓)走原版 gizmo:Fabric `LevelRenderEvents.BEFORE_GIZMOS`,NeoForge `RegisterDebugRenderersEvent`。
-- `Item.getName()` 要 `ItemStack`(取默认那一叠的 `getItemName()`);`Recipe.assemble` 不再要注册表;`Recipe.group()`/`showNotification()` 变抽象。
-- 本地玩家 `displayClientMessage(…, false)` → `sendSystemMessage`。
-
-**联动**:Curios `15.0.0+26.1.2`、YSM `2.6.5`(26.1)、KubeJS `26.1.2-8.0.8`(Rhino `2101.2.8-build.91`;运行期还要 Better Advanced Tooltips
-`2601.1.0-build.11`,`2601.1.1-build.12` 的 mods.toml 写的是 NeoForge 26.3 以上)、Litematica `0.27.14`/MaLiLib `0.28.12`(26.1 的发布物就是
-Mojang 名,普通 `compileOnly`)、JEI `29.53.0.115`。KubeJS 用例脚本里杀目标是 `target.kill(target.level)`(`Entity.kill` 要 `ServerLevel`)。
-不带:车万女仆、森罗物语厨房(没有 26.1 构建)。
-
-**FTB Quests 联动(只 NeoForge)**:FTB Quests `26.1.2.10`、FTB Library `26.1.2.12`、FTB Teams `26.1.2.5`(Quests 构建时声明的一组)。
-这一代 FTB 不再用 Architectury,联动照新接口重写,设计不变(她是真玩家、同队一起推进、奖励进她背包要报告):
-- "是不是假玩家"挪进 FTB Library 的 `NeoMiscImpl.isFakePlayer`(凡是 `ServerPlayer` 子类都判假,判据同 Architectury)。联动自带一份
-  窄 mixin(`numen_ftbquests.mixins.json`,`neoforge.mods.toml` 里 `requiredMods = ["ftblibrary"]`),对同伴答"不是"。
-- 完成事件:`ObjectCompletedEvent` 没了,换成进度事件 `QuestProgressEvent`/`ChapterProgressEvent`(类型 STARTED/COMPLETED,数据是
-  `ProgressEventData`:队伍、对象、在线成员);NeoForge 上由 FTB Library 转成 `FTBQuestsEvent.QuestProgress/ChapterProgress` 发到
-  NeoForge 总线。换队是 `FTBTeamsEvent.PlayerChangedTeam`(数据里 `player()` 不在线为 null)。
-- `ServerQuestFile.INSTANCE`/`ClientQuestFile.INSTANCE` 私有化 → `getInstance()`;客户端玩家取 FTB Library 的 `ClientUtils.getClientPlayer()`。
-- 任务书数据从 NBT 换成 JSON5(`de.marhali.json5.Json5Object`,FTB Library 内嵌的 json5-java `3.0.0`):`readData` 对必有的字段
-  `orElseThrow`。用例照编辑器的做法搭任务书:新对象先填好(物品任务的物品),写出自己的数据再读回。
-- 标题原文的解析照 FTB 的 `TextUtils.parseRawText`:先把 Unicode 转义还原(commons-lang3 的 `UnicodeUnescaper`),JSON 走
-  `ComponentSerialization.CODEC`。
-- 26.x 的 GameTest 登记不再看 `neoforge.enabledGameTestNamespaces`,NeoForge 自己的联网协商用例因此进了每一次跑批;装着 FTB 时
-  原版客户端被 FTB 的频道拒之门外,和这条用例要查的"我们的频道"无关。照 1.21.1 的口径,运行配置只开联动命名空间时不带这条用例。
-- 26.2、26.3 没有 FTB 的构建,这两档不带。
+看一眼的画图(方块图集与光照的采样、方块与流体的写法、实体与方块实体的提交、标代号)、`Layer` 的离屏合成与画中画借表、`Quads` 的自建管线、`VectorTextures` 的线性夹边采样、头顶气泡、世界里的 gizmo 线(同意卡描边、寻路调试线)、聊天链接的确认框、HUD 层。编译、datagen、GameTest、端到端都覆盖不到,要开客户端看。
