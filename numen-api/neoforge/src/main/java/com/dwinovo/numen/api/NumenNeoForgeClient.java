@@ -9,11 +9,10 @@ import net.neoforged.neoforge.common.NeoForge;
 
 
 /**
- * Client entry point. 1.21.5 merged the mod and game event buses; registering
- * registration events (key mappings / GUI layers / reload listeners) on the mod bus
- * and the tick / disconnect hooks on {@code NeoForge.EVENT_BUS} from
- * the mod constructor still compiles and behaves identically (1.21.8 removed the
- * {@code @EventBusSubscriber(bus=…)} attribute outright), mirroring {@link NumenMod}.
+ * Client entry point. NeoForge has SEPARATE mod and game event buses — registration
+ * events (key mappings / GUI layers / reload listeners) are mod-bus, the tick /
+ * disconnect hooks are game-bus. We register each on its own bus from the mod
+ * constructor, mirroring {@link NumenMod}.
  */
 @Mod(value = Constants.MOD_ID, dist = Dist.CLIENT)
 public class NumenNeoForgeClient {
