@@ -95,6 +95,7 @@ registryAccess().registryOrThrow(Registries.STRUCTURE)  → registryAccess().loo
 移植到新架构的 `client/` 时按编译错误对照补：
 `NumenScreen`(老 `TulpaScreen`)、`Dropdown`、`ProviderDropdown`、`FlatEditBox`、
 `SimpleButton`、`PathVizRenderer`、`NumenToasts`。
+- 🔁 `GuiGraphics.enableScissor` 自己把矩形经位姿换成界面像素,而且宽高朝下取整(位姿带小数缩放时右、下两条边少一个像素):`Scissors.enable` 自己换算并朝外取整,交给它时位姿先归一。
 <!-- TODO: 实际移植时把每个渲染 API 变动写到这里 -->
 
 ### 其它
@@ -132,7 +133,7 @@ registryAccess().registryOrThrow(Registries.STRUCTURE)  → registryAccess().loo
 1.21.5 的渲染换成 GPU 抽象:没有 `GlStateManager`、`BufferUploader.drawWithShader`、`CoreShaders`、`setShader`,着色器、混合与顶点格式都收进代码里定义的 `RenderPipeline`,画一批是"上传顶点 → 开一趟 `RenderPass` → 画",混合方式与"只写不透明度"这类状态是管线的属性。
 - `Quads`(`ui/mc`):自己的四边形走原版 `RenderType.draw` 的同一条路——`DefaultVertexFormat.POSITION_TEX_COLOR`、着色器 `core/position_tex_color`(只丢弃全透明的像素)、`getSequentialBuffer` 的索引、`RenderSystem.getDevice().createCommandEncoder().createRenderPass(...)`;着色写在顶点色上(原来是整体着色器颜色),四种混合各一条管线:`OVER`(盖上去)、`PREMULTIPLIED`(`ONE, ONE_MINUS_SRC_ALPHA`,贴回离屏画布)、`ALPHA_ONLY`(`withColorWrite(false, true)`,把矩形内的不透明度写成 1)、`ERASE`(`ZERO, ONE_MINUS_SRC_ALPHA`,擦圆角外面)。贴图是 `GpuTexture`:资源取 `getTextureManager().getTexture(id).getTexture()`,`DynamicTexture(() -> 调试名, NativeImage)`,`setFilter`/`setClamp` 照旧。`RenderSystem.getShaderColor()`(整块画面的淡入淡出,`GuiAlpha`)仍由 `ColorModulator` 乘进去,顶点色里不再乘第二遍。
 - 离屏画布:`TextureTarget(名字, w, h, useDepth)`;清屏是命令编码器的 `clearColorAndDepthTextures(颜色纹理, argb, 深度纹理, 1.0)`,没有 `bindWrite`。原版没有"当前画布"这个全局状态,每次绘制都问输出状态要画布(`RenderStateShard.OutputStateShard.getRenderTarget`),所以 `OutputTarget`(`client/render`)记着"此刻离屏画着哪一张",`MixinOutputStateShard` 在那一个口子上换;我们自己的 `Quads` 直接问 `OutputTarget.current()`。`Layer`(整块界面的离屏合成)与看一眼的画布(`ClientScenePainter`)都经它。
-- 看一眼:画布清成背景色用 `ARGB.colorFromFloat`;读回是 `Screenshot.takeScreenshot(画布, 回调)`(回调里拿 `NativeImage`);`SceneLabels` 清深度是 `clearDepthTexture`;区块层仍是 `RenderType.draw(MeshData)`,画进 `OutputTarget`。
+- 看一眼:画布清成背景色用 `ARGB.colorFromFloat`;读回是 `Screenshot.takeScreenshot(画布, 回调)`(回调里拿 `NativeImage`;回调排在显卡那头,之后某一帧才到,所以画这一段交回的是一个 future,画布留到像素到手再放);`SceneLabels` 清深度是 `clearDepthTexture`;区块层仍是 `RenderType.draw(MeshData)`,画进 `OutputTarget`。
 - 方块出网格:`BlockStateModel.collectParts(随机, 部件表)` + `BlockRenderDispatcher.renderBatched(状态, 位置, 视图, 位姿, 缓冲, 是否剔面, 部件表)`,层由 `ItemBlockRenderTypes.getChunkRenderType(状态)` 定(Fabric,`FabricBlockMeshing`);NeoForge 的模型数据类搬到 `net.neoforged.neoforge.model.data.ModelData`,部件按模型数据收集 `collectParts(视图, 位置, 状态, 随机, 部件表)`,每个部件自报画在哪一层,`renderBatched` 吃一个"层 → 缓冲"的函数(`NeoForgeBlockMeshing`;模型数据取方块实体的快照,经一个只改 `getModelData` 的视图交给模型)。
 - `SceneLevel` 继承 `Level`:`playSeededSound` / `levelEvent` 的"谁发的"参数是 `Entity`(不再是 `Player`);`setMapData`、`getFreeMapId` 没了。
 - `DynamicTexture` 带调试名;`ClientInput` 的移动意图是受保护的 `moveVector`:转盘算出(左右、前后各 ±1/0 再 `normalized()`),`MixinKeyboardInput` 写回。
@@ -211,7 +212,7 @@ mixin 的写法教训(Fabric datagen 的客户端运行是唯一能暴露的地�
 离屏画布不再靠 `OutputTarget` + `MixinOutputStateShard`(都删了):`RenderSystem.outputColorTextureOverride` / `outputDepthTextureOverride` 设成场景的 `TextureTarget` 的两张图,画完在 finally 里清掉;`RenderType.draw` 遵守这两个覆盖。
 - 区块层:`RenderType.chunkBufferLayers` 没了,成了 `ChunkSectionLayer`(`pipeline()`、`textureView()`、`label()`);`SectionBufferBuilderPack.buffer(ChunkSectionLayer)`;`ItemBlockRenderTypes.getRenderLayer(fluid)` / `getChunkRenderType(state)` 返回它。`ClientScenePainter` 的 `Meshed.draw(ChunkSectionLayer, TextureTarget)` 自开 `RenderPass`:管线、`Sampler0` 取 `layer.textureView()`、`Sampler2` 取光照贴图、`DynamicTransforms`,`drawIndexed(0, 0, 数量, 1)`。
 - 投影、雾、光:`RenderSystem.setProjectionMatrix(GpuBufferSlice, ProjectionType)`,缓冲由 `PerspectiveProjectionMatrixBuffer(名字).getBuffer(Matrix4f)` 给(用完 `close`);雾与光是 `RenderSystem.setShaderFog / setShaderLights(GpuBufferSlice)`,先存主画面的、画完在 finally 里放回;光照 `game.gameRenderer.getLighting().updateLevel(...)` + `setupFor(Lighting.Entry.LEVEL)`;空雾 `new FogRenderer().getBuffer(FogMode.NONE)`。
-- `SceneLabels`(标代号)不再借 `GuiGraphics`:色块与引线写进 `BufferBuilder`(`POSITION_COLOR`)走 `RenderType.debugQuads().draw(mesh)`,字用 `font.drawInBatch` 写进游戏的 `bufferSource`,正交投影同样来自 `PerspectiveProjectionMatrixBuffer`,清深度用 `outputDepthTextureOverride`。
+- `SceneLabels`(标代号)不再借 `GuiGraphics`:色块与引线写进 `BufferBuilder`(`POSITION_COLOR`)走 `RenderType.debugQuads().draw(mesh)`,字用 `font.drawInBatch` 写进游戏的 `bufferSource`,正交投影同样来自 `PerspectiveProjectionMatrixBuffer`,清深度用 `outputDepthTextureOverride`。字那一批要趁这份投影还在就 `endBatch` 画出去:留到投影放回之后才画,底板上没有字。
 - `IBlockMeshing` / `NeoForgeBlockMeshing` 收 `Function<ChunkSectionLayer, VertexConsumer>`(NeoForge 的 `renderBatched` 有这个重载);`Screenshot.takeScreenshot(target, 回调)`;`DynamicUniforms.writeTransform(...)`。
 
 ### 其余
@@ -255,6 +256,7 @@ KeyMapping.matches(int, int)          → KeyMapping.matches(KeyEvent)
 - 实体渲染:`LivingEntityRenderer.render(S, PoseStack, MultiBufferSource, int)` → `submit(S, PoseStack, SubmitNodeCollector, CameraRenderState)`;玩家状态类 `PlayerRenderState` → `AvatarRenderState`。头顶气泡(`MixinLivingEntityRenderer`)挂 `submit` 的 HEAD(插件取消渲染事件时尾部不跑)。
 - 几何经 `collector.submitCustomGeometry(poseStack, RenderType, (pose, vc) -> …)`,回调延后执行,参与计算的局部量必须是 final;文字经 `collector.submitText(…)`(字符串先转 `FormattedCharSequence`);广告牌朝向取 `CameraRenderState.orientation`(`SpeechBubbleRenderer`)。
 - 看一眼的场景画图(`ClientScenePainter`):方块实体与实体不再即时画。方块实体 `dispatcher.prepare(camera)` → `tryExtractRenderState(blockEntity, 1f, null)` → `submit(state, pose, collector, cameraState)`;实体 `prepare(camera, null)` → `extractEntity(entity, 1f)` → `submit(state, cameraState, dx, dy, dz, pose, collector)`。收集器用游戏自己的 `gameRenderer.getSubmitNodeStorage()`,画的时候 `getFeatureRenderDispatcher().renderAllFeatures()` 再 `buffers.endBatch()`,此刻输出画布是场景的 `TextureTarget`。`CameraRenderState` 手填(`pos`、`blockPos`、`entityPos`、`initialized`、`orientation`)。全亮改在提取出的状态上(`lightCoords = FULL_BRIGHT`),影子清掉 `shadowPieces`(`setRenderShadow` 没了)。画完把两个分发器的相机恢复成主画面的(`prepare(mainCamera, crosshairPickEntity)`、`prepare(mainCamera)`)。
+- 取实体的渲染状态(`extractEntity`)时原版按区块读脚下的方块(相机近处的实体要算影子):假世界 `SceneLevel` 的 `ChunkSource.getChunk` 得答得出,回一列自己不存东西、读什么都去问假世界的 `SceneChunk`(`EmptyLevelChunk` 的子类)。回 `null` 的话近处的实体抛异常,画不出来。
 - 假世界 `SceneLevel`:`Level.getWorldBorder()` 成了抽象方法,给一个默认的 `WorldBorder`;`explode` 的签名变成 `(…, ParticleOptions small, ParticleOptions large, WeightedList<ExplosionParticleInfo>, Holder<SoundEvent>)`;世界出生点是 `getRespawnData()` / `setRespawnData(RespawnData)`。
 - `SceneReader` 里为取实体追踪数据而建的 `ServerEntity`,构造器多了一个 `ServerEntity.Synchronizer`:给一个什么也不发的实现。
 
@@ -328,6 +330,7 @@ Player.canInteractWithBlock/Entity → isWithinBlockInteractionRange / isWithinE
 - 贴图的采样方式从贴图上挪到了绘制处:`TextureSetup.singleTexture(GpuTextureView, GpuSampler)`、`RenderPass.bindTexture(name, view, sampler)`(`bindSampler` 没了)。`AbstractTexture.getSampler()` 取这张贴图自己的;`DynamicTexture` 不再有 `setFilter` / `setClamp`,要线性采样、夹边就在子类初始化里把 `sampler` 设成 `RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR)`(`VectorTextures`)。`Quads.begin` 多收一个采样器;`Layer` 把离屏画布贴回屏幕用夹边的最近邻采样器(画布与屏幕同分辨率、一比一)。
 - `DynamicUniforms.writeTransform(modelView, color, offset, textureMatrix)` 四参(没有线宽与 `RenderSystem.getTextureMatrix`,纹理矩阵给单位阵)。
 - `ChunkSectionLayer` 不再带 `textureView()`:看一眼的画图(`ClientScenePainter`)自己取方块图集(`TextureAtlas.LOCATION_BLOCKS`)的视图与它的采样器,光照贴图用夹边线性采样。
+- 区块层的管线读的是 `ChunkSection` 这份 uniform(不是 `DynamicTransforms`):`RenderSystem.getDynamicUniforms().writeChunkSections(new DynamicUniforms.ChunkSectionInfo(模型视图, 0, 0, 0, 1f, 图集宽, 图集高))`,`pass.setUniform("ChunkSection", …)`。它的着色器还要用全局设置里的相机位置,而看一眼的网格已是相机相对的:画之前换上一份相机在零点的 `GlobalSettingsUniform`,画完放回主画面的。两样缺一样,方块层都画不出来。
 - `DimensionSpecialEffects` 没了,"恒定环境光"成了维度类型上的 `cardinalLightType()`(`DEFAULT` / `NETHER`):`Lighting.updateLevel(CardinalLightType)`,`SceneLevel.getShade` 照 `ClientLevel` 的写法按它判。`Level.environmentAttributes()` 成了抽象方法:`SceneLevel` 自己建一份 `EnvironmentAttributeSystem.builder().addDefaultLayers(this).build()`。
 - `VertexConsumer` 多了抽象的 `setLineWidth(float)` 与 `setColor(int)`:`ClientScenePainter.Shifted` 两个都透传。
 - Fabric:`FabricTagProvider.getOrCreateTagBuilder` → `valueLookupBuilder`;世界渲染事件仍是 `rendering.v1.world.WorldRenderEvents.BEFORE_DEBUG_RENDER`,相机取 `gameRenderer.getMainCamera()`。
@@ -374,7 +377,7 @@ net.minecraft.client.renderer.state.CameraRenderState → …state.level.CameraR
 ```
 自定义的 `render` 方法(NumenUI 面板与视图层)保名,只有原版覆写与原版控件调用点改名:覆写点只在 `CompanionChatScreen`、`CompanionWheelScreen`、`NumenScreen`。
 - 自建的界面元素(`Quads`):`GuiElementRenderState` 迁到 `client.renderer.state.gui`,提交用 `GuiRenderState.addGuiElement`(原 `submitGuiElement`);`GuiRenderState`、`PictureInPictureRenderState` 同迁 `client.renderer.state.gui[.pip]`。管线建造器 `withBlend(b)` → `withColorTargetState(new ColorTargetState(b))`,只写不透明度用 `new ColorTargetState(Optional.of(blend), ColorTargetState.WRITE_ALPHA)`;`DepthTestFunction` 删了,不设深度状态就是不测深度(界面管线本来就不测)。
-- `MixinGuiGraphics`(整块界面淡入淡出 + 裁剪栈)的靶点跟着改:`GuiGraphicsExtractor$ScissorStack.push/pop`、`innerFill`、`text(Font, FormattedCharSequence, …)`、`innerBlit(RenderPipeline, GpuTextureView, GpuSampler, …)`;字段 `guiRenderState`、`GuiRenderer.pictureInPictureRenderers` 的访问器名不变。`GuiRenderer` 没有 `incrementFrameNumber` 了,每帧收尾是 `endFrame()`(`Layer` 的嵌套渲染器画完调它)。
+- `MixinGuiGraphics`(整块界面淡入淡出 + 裁剪栈)的靶点跟着改:`GuiGraphicsExtractor$ScissorStack.push/pop`、`innerFill`、`text(Font, FormattedCharSequence, …)`、`innerBlit(RenderPipeline, GpuTextureView, GpuSampler, …)`;字段 `guiRenderState` 的访问器名不变。`GuiRenderer` 没有 `incrementFrameNumber` 了,每帧收尾是 `endFrame()`(`Layer` 的嵌套渲染器画完调它)。
 - `Screen` 的叠层背景:`CompanionChatScreen` 的 `extractRenderState` 不调 `super`(自己整屏画)。
 
 ### 看一眼的画图(`ClientScenePainter`)❗
@@ -425,7 +428,7 @@ BlockTags.DIRT 拆了:原来的整族(草方块、灰化土、菌丝、泥巴、
 26.1 的 `Item` 不再自持 `DataComponentMap`,绑定发生在数据包加载(`DataComponentInitializers`)。单测只跑 `Bootstrap.bootStrap()` 会在 `ItemStack` 构造时抛 "Components not bound yet",所以会话开头要补一遍绑定:`McTestComponents`(numen-api 的测试源码集)与 `VanillaSession`(寻路夹具,同时绑原版方块与流体标签)都是 JUnit 的 `LauncherSessionListener`,经 `META-INF/services` 登记。绑定要带数据包注册表的上下文(`VanillaRegistries.createLookup()`),否则防火物品的初始化器找不到 `is_fire` 标签、整个测试类被 `assumeTrue` 静默跳过(报告不红,只是没跑)。改绑标签的测试(`GateTerrainTest`)收场时把原来的绑回去,不清空。`plugins/minecraft/common` 的 `Vanilla.bindComponents()` 给要用物品的单测同样的引导。
 
 ### GameTest:框架换成数据驱动 ❗
-- 原版 1.21.5 起删了注解入口,用例是测试实例注册表里的条目:`numen-api` 的 `testFixtures` 自带一套(`@GameTest`、`@BeforeBatch`、`@AfterBatch`、`Checks`、`GameTestRegistration`、`NumenTestInstance`),用 mixin 把用例接进原版的注册(`GameTestRegistrationMixin` 钩 `RegistryLoadTask.freezeRegistry`)、批次排序、场地围栏与清地。`GameTestServer.create` 多一个 `repeatCount` 参数。
+- 原版 1.21.5 起删了注解入口,用例是测试实例注册表里的条目:`numen-api` 的 `testFixtures` 自带一套(`@GameTest`、`@BeforeBatch`、`@AfterBatch`、`Checks`、`GameTestRegistration`、`NumenTestInstance`),用 mixin 把用例接进原版的注册(`GameTestRegistrationMixin` 钩 `RegistryLoadTask.freezeRegistry`;装载任务有两种、共用这一步,只在从数据包读的 `ResourceManagerRegistryLoadTask` 上加。客户端照服务端同步内容装的那一种再加一遍会报重复键,开发端的客户端进不了世界)、批次排序、场地围栏与清地。`GameTestServer.create` 多一个 `repeatCount` 参数。
 - `TestEnvironmentDefinition` 泛型化:`setup(ServerLevel)` 返回存档类型、新增 `teardown`;`NumenTestEnvironment.teardown` 刻意留空(批间还原会让上一批的草方块在下一批压住环境之前退化)。`ServerLevel.setDayTime` 删了,改写世界时钟;游戏规则对象化:`GameTestWorld.setRule/setWeather/setDayTime/setDifficulty` 是用例夹具改世界的唯一入口。
 - 结构模板目录是资源包布局:`data/<套件>/structure/<名>.snbt`,模板名 `numen:floor16`(按 `<命名空间>:<名>` 引用)。`StructureUtils.testStructuresDir` 拆成读与写两个目录;`syncGameTestStructures` 把各模块的模板收进构建目录里的一处。Fabric 不再需要单独的 `gametestData` 源码集。
 - 一个已知的坑:26.1 的同步加载票据"未载先过期"。身体每刻必 tick,原版 tick 里读方块碰到未加载的区块会同步加载,那张票不等区块载完就过期,于是"加载、过期、卸载、再加载"每刻一轮,任务队列只涨不落直到内存耗尽。所以 `NumenPlayer.tick` 在所在区块未加载时整刻不动,等玩家票据把它载进来(生产上主人离线的同伴是同一颗雷);用例里 `spawn` 过的同伴收场前都要 `despawn`。
