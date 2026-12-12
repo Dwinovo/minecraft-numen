@@ -532,7 +532,8 @@ public class InteractGameTests {
 
         // 等她真在往下掉(身体走过了刻):刚穿上的鞘翅,装备的属性在身体的下一刻才挂上(NeoForge 的滑翔属性,服务端判能不能展开看它)
         Steps steps = steps(helper)
-                .thenWaitUntil(() -> Checks.assertTrue(helper, !companion.onGround(), "she has not left the ground"));
+                .thenWaitUntil(() -> Checks.assertTrue(helper, !companion.onGround() && companion.getDeltaMovement().y < 0,
+                        "she has not left the ground"));
         steps = call(helper, steps, companion, "minecraft.use.glide()");
         steps.thenWaitUntil(() -> Checks.assertTrue(helper, companion.isFallFlying(), "she is not gliding"))
                 .thenExecute(() -> CompanionFactory.despawn(helper.getLevel().getServer(), companion)).thenSucceed();
