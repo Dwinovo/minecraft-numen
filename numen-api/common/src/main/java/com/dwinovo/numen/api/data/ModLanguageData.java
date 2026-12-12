@@ -701,6 +701,8 @@ public final class ModLanguageData {
         public static final String PERSONA_NAME_PLACEHOLDER = "numen.persona.name_placeholder";
         public static final String STT_DOUBAO_KEY_PLACEHOLDER = "numen.stt.doubao_key_placeholder";
         public static final String THEME_MODE = "numen.theme.mode";
+        public static final String THEME_REDUCED_MOTION = "numen.theme.reduced_motion";
+        public static final String THEME_REDUCED_MOTION_ABOUT = "numen.theme.reduced_motion.about";
         public static final String THEME_TALK_HINT = "numen.theme.talk_hint";
         public static final String THEME_INITIATIVE = "numen.theme.initiative";
         public static final String THEME_INITIATIVE_HINT = "numen.theme.initiative_hint";
@@ -1567,6 +1569,8 @@ public final class ModLanguageData {
         adder.add(Keys.PERSONA_NAME_PLACEHOLDER, "Name (also the file name), e.g. Ember");
         adder.add(Keys.STT_DOUBAO_KEY_PLACEHOLDER, "API Key (old console: appid:access_token)");
         adder.add(Keys.THEME_MODE, "Theme");
+        adder.add(Keys.THEME_REDUCED_MOTION, "Reduce motion");
+        adder.add(Keys.THEME_REDUCED_MOTION_ABOUT, "Changes land at once, without transitions");
         adder.add(Keys.THEME_TALK_HINT, "Quick-talk hint (shows the key when your crosshair is on a companion)");
         adder.add(Keys.THEME_INITIATIVE, "Initiative");
         adder.add(Keys.THEME_INITIATIVE_HINT, "Low = hears of world changes sooner, spends more tokens; high = later, spends less");
@@ -2435,6 +2439,8 @@ public final class ModLanguageData {
         adder.add(Keys.PERSONA_NAME_PLACEHOLDER, "名称(即文件名),如 小焰");
         adder.add(Keys.STT_DOUBAO_KEY_PLACEHOLDER, "API Key(旧版控制台填 appid:access_token)");
         adder.add(Keys.THEME_MODE, "主题");
+        adder.add(Keys.THEME_REDUCED_MOTION, "减少动效");
+        adder.add(Keys.THEME_REDUCED_MOTION_ABOUT, "界面的变化直接到位,不走过渡");
         adder.add(Keys.THEME_TALK_HINT, "快捷对话提醒(准星指着同伴时提示按键)");
         adder.add(Keys.THEME_INITIATIVE, "主动性");
         adder.add(Keys.THEME_INITIATIVE_HINT, "小 = 世界变化知道得及时,更费 token;大 = 知道得晚,更省");
