@@ -4,7 +4,7 @@ import com.dwinovo.numen.api.entity.Companions;
 import com.dwinovo.numen.api.entity.CompanionRegistry;
 import com.dwinovo.numen.api.entity.MojangSkins;
 import com.mojang.authlib.minecraft.InsecurePublicKeyException;
-import com.mojang.authlib.minecraft.MinecraftSessionService;
+import com.mojang.authlib.minecraft.SessionService;
 import com.mojang.authlib.properties.Property;
 import net.minecraft.server.MinecraftServer;
 
@@ -13,7 +13,7 @@ import java.util.UUID;
 /**
  * 服务端给同伴穿皮肤的唯一入口:<b>(她, 引用, 签好的 textures 数据与签名) → 验签 → 换身体、名册里记数据与引用</b>。
  * 签名是挑皮肤的人的客户端签好交来的,服务端只信 Mojang:用原版服务器启动时就取好的服务公钥(authlib 的 profile property 公钥,
- * 经会话服务验 {@link MinecraftSessionService#getSecurePropertyValue})验过才穿;签名不对、或没有公钥可验,拒绝并说明原因,
+ * 经会话服务验 {@link SessionService#getSecurePropertyValue})验过才穿;签名不对、或没有公钥可验,拒绝并说明原因,
  * 不穿未签名的数据。脱掉走同一个入口。引用只给主人的界面对"她穿的是不是这一张",服务端不拿它找任何东西。
  * 谁能改她的皮肤由调用方按她的主人规则先判。
  *
@@ -33,11 +33,11 @@ public final class SkinDresser {
         void takeOff(UUID companion);
     }
 
-    private final MinecraftSessionService sessions;
+    private final SessionService sessions;
     private final SkinFolder folder;
     private final Dress dress;
 
-    public SkinDresser(MinecraftSessionService sessions, SkinFolder folder, Dress dress) {
+    public SkinDresser(SessionService sessions, SkinFolder folder, Dress dress) {
         this.sessions = sessions;
         this.folder = folder;
         this.dress = dress;
@@ -49,7 +49,7 @@ public final class SkinDresser {
     }
 
     /** 同上,验签的会话服务由调用方给(GameTest 换成认另一把公钥的)。 */
-    public static SkinDresser of(MinecraftServer server, MinecraftSessionService sessions) {
+    public static SkinDresser of(MinecraftServer server, SessionService sessions) {
         return new SkinDresser(sessions, SkinFolder.here(), new Dress() {
             @Override
             public boolean wear(UUID companion, SkinRef ref, MojangSkins.Skin skin) {

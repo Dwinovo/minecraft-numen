@@ -88,7 +88,7 @@ public final class NumenPlayer extends ServerPlayer {
     private boolean sleepingLastTick;
 
     /**
-     * 挨打改了她的速度、还没广播给看着她的客户端。{@link #hurt} 把原版的 {@code hurtMarked} 清掉,下一刻({@link #tick})立回去,
+     * 挨打改了她的速度、还没广播给看着她的客户端。{@link #hurt} 把原版的 {@code syncVelocity} 清掉,下一刻({@link #tick})立回去,
      * 由原版的实体追踪照常广播。
      */
     private boolean velocityUnannounced;
@@ -467,7 +467,7 @@ public final class NumenPlayer extends ServerPlayer {
     }
 
     /**
-     * 挨打。交给父类结算,清掉结算立起的 {@code hurtMarked}(见方法体),只在真的掉了血之后广播一条 {@code HURT}。
+     * 挨打。交给父类结算,清掉结算立起的 {@code syncVelocity}(见方法体),只在真的掉了血之后广播一条 {@code HURT}。
      *
      * <p>1.21.2 起原版把带返回值的那个口挪到了 {@code hurtServer}——{@code hurt} 变成
      * 返回 void,判断不了这一下有没有真的落上。挂在这里反而更贴切:同伴的身体本来
@@ -483,10 +483,10 @@ public final class NumenPlayer extends ServerPlayer {
     public boolean hurtServer(net.minecraft.server.level.ServerLevel level,
                               net.minecraft.world.damagesource.DamageSource source, float amount) {
         boolean took = super.hurtServer(level, source, amount);
-        // 原版 Player.attack 在 hurt 返回之后,看到目标是玩家且 hurtMarked 立着,就发一个速度包、把服务端速度放回挨打前,
+        // 原版 Player.attack 在 hurt 返回之后,看到目标是玩家且 syncVelocity 立着,就发一个速度包、把服务端速度放回挨打前,
         // 等目标的客户端自己动。她没有客户端,清掉标记原版就不走那一支,击退留在她身上,和怪物挨打一样;见 ADR body 0013。
-        if (hurtMarked) {
-            hurtMarked = false;
+        if (syncVelocity) {
+            syncVelocity = false;
             velocityUnannounced = true;
         }
         if (took) {
@@ -599,7 +599,7 @@ public final class NumenPlayer extends ServerPlayer {
         // 把挨打时清掉的标记立回去,原版的实体追踪下一次扫到她时把速度广播给看着她的客户端
         if (velocityUnannounced) {
             velocityUnannounced = false;
-            hurtMarked = true;
+            syncVelocity = true;
         }
         rearmInventoryFull();
         try {

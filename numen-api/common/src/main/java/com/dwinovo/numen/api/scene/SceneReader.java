@@ -12,6 +12,7 @@ import net.minecraft.server.level.ServerEntity;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.UpdateInterval;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -170,7 +171,8 @@ final class SceneReader {
      * 这里临时造一个只拿来取包:它的构造只读实体此刻的样子,取包不发给任何人。
      */
     private static Scene.Entity entry(ServerLevel level, ServerPlayer viewer, Entity entity) {
-        ServerEntity pairing = new ServerEntity(level, entity, entity.getType().updateInterval(),
+        ServerEntity pairing = new ServerEntity(level, entity,
+                entity.getType().hasUpdateInterval() ? UpdateInterval.periodic(entity.getType().updateInterval()) : UpdateInterval.NEVER,
                 entity.getType().trackDeltas(), NO_SYNC);
         List<Packet<? super ClientGamePacketListener>> packets = new ArrayList<>();
         Services.pairing().send(pairing, viewer, packet -> {
