@@ -224,15 +224,18 @@ final class SceneLabels {
             try (MeshData mesh = fills.buildOrThrow()) {
                 RenderTypes.debugQuads().draw(mesh);
             }
-            for (Plate plate : plates) {
-                Matrix4f pose = new Matrix4f().translate(plate.left(), plate.top(), 0f).scale(textScale, textScale, 1f);
-                font.drawInBatch(plate.text(), PLATE_PADDING, PLATE_PADDING, TEXT_COLOUR, false, pose, buffers,
-                        Font.DisplayMode.NORMAL, 0, LightTexture.FULL_BRIGHT);
+            try {
+                for (Plate plate : plates) {
+                    Matrix4f pose = new Matrix4f().translate(plate.left(), plate.top(), 0f).scale(textScale, textScale, 1f);
+                    font.drawInBatch(plate.text(), PLATE_PADDING, PLATE_PADDING, TEXT_COLOUR, false, pose, buffers,
+                            Font.DisplayMode.NORMAL, 0, LightTexture.FULL_BRIGHT);
+                }
+            } finally {
+                // 字排在游戏自己的缓冲里,趁这份投影还在就画出去:游戏的缓冲里不留我们的东西,此刻画在我们的画布上
+                buffers.endBatch();
             }
             return labelled;
         } finally {
-            // 游戏自己的缓冲里不留我们的东西:此刻画在我们的画布上
-            buffers.endBatch();
             modelView.popMatrix();
         }
     }
