@@ -4,7 +4,6 @@ import com.dwinovo.numen.api.Constants;
 import com.dwinovo.numen.api.entity.NumenPlayer;
 import com.dwinovo.numen.api.entity.CompanionRegistry;
 import com.dwinovo.numen.api.network.NumenNetwork;
-import net.minecraft.core.UUIDUtil;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import com.dwinovo.numen.api.network.Wire;
 import net.minecraft.network.FriendlyByteBuf;

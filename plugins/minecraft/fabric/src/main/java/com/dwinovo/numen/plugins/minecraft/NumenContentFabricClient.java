@@ -1,6 +1,5 @@
 package com.dwinovo.numen.plugins.minecraft;
 
-import com.dwinovo.numen.plugins.minecraft.debug.PathDebugPayload;
 import com.dwinovo.numen.plugins.minecraft.debug.client.PathDebugRenderer;
 import com.dwinovo.numen.plugins.minecraft.debug.client.PathDebugState;
 

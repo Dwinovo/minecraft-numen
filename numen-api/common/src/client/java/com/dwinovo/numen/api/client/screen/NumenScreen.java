@@ -45,7 +45,6 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
-import net.minecraft.util.Mth;
 
 /**
  * The owner-facing companion panel: one tabbed screen per Numen (Chat / Items /

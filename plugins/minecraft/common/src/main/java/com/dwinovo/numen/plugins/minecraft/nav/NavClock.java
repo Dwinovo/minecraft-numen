@@ -2,7 +2,6 @@ package com.dwinovo.numen.plugins.minecraft.nav;
 
 import com.dwinovo.numen.plugins.minecraft.pathing.search.SearchClock;
 
-import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.level.saveddata.SavedData;

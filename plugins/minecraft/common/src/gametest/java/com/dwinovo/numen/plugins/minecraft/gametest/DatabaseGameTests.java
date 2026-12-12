@@ -12,7 +12,6 @@ import com.dwinovo.numen.permission.Settings;
 import com.dwinovo.numen.permission.Tier;
 import com.dwinovo.numen.permission.Verb;
 import net.minecraft.gametest.framework.GameTest;
-import net.minecraft.core.HolderLookup;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.level.saveddata.SavedData;

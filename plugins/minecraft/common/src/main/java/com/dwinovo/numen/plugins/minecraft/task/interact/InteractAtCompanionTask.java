@@ -19,7 +19,6 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 
 import java.util.List;
-import com.dwinovo.numen.api.entity.BodyCompat;
 
 /**
  * {@code minecraft.use.block} / {@code minecraft.use.hit} / {@code use item} on the player body — the native click on a named cell

@@ -1,6 +1,5 @@
 package com.dwinovo.numen.plugins.minecraft.pathing.drive;
 
-import com.dwinovo.numen.api.entity.BodyCompat;
 import java.util.ArrayList;
 import java.util.List;
 
