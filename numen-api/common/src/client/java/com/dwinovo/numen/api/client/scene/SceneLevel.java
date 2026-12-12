@@ -3,6 +3,8 @@ package com.dwinovo.numen.api.client.scene;
 import com.dwinovo.numen.api.Constants;
 import com.dwinovo.numen.api.client.platform.ClientServices;
 import com.dwinovo.numen.api.scene.Scene;
+import it.unimi.dsi.fastutil.longs.Long2ObjectMap;
+import it.unimi.dsi.fastutil.longs.Long2ObjectMaps;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import net.minecraft.client.ClientClockManager;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -31,6 +33,7 @@ import net.minecraft.world.item.crafting.RecipeAccess;
 import net.minecraft.world.attribute.EnvironmentAttributeSystem;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.CardinalLighting;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.ColorResolver;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.border.WorldBorder;
@@ -44,6 +47,8 @@ import net.minecraft.world.level.block.entity.FuelValues;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.chunk.ChunkSource;
+import net.minecraft.world.level.chunk.EmptyLevelChunk;
+import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.status.ChunkStatus;
 import net.minecraft.world.level.entity.EntityTypeTest;
 import net.minecraft.world.level.entity.LevelEntityGetter;
@@ -335,10 +340,14 @@ final class SceneLevel extends Level implements BlockAndTintGetter {
         return chunks;
     }
 
-    /** 没有区块:场景是一盒数据,不是一片区块。 */
+    /**
+     * 场景是一盒数据,不是一片区块;按区块来问的调用方(原版取实体的渲染状态时按区块读脚下的方块)拿到的是 {@link SceneChunk},
+     * 读到的仍是这一盒。问到哪一列才建哪一列。
+     */
     private static final class SceneChunks extends ChunkSource {
 
         private final SceneLevel level;
+        private final Long2ObjectMap<LevelChunk> chunks = Long2ObjectMaps.synchronize(new Long2ObjectOpenHashMap<>());
         private LevelLightEngine lightEngine;
 
         SceneChunks(SceneLevel level) {
@@ -348,7 +357,7 @@ final class SceneLevel extends Level implements BlockAndTintGetter {
         @Nullable
         @Override
         public ChunkAccess getChunk(int x, int z, ChunkStatus status, boolean load) {
-            return null;
+            return chunks.computeIfAbsent(ChunkPos.pack(x, z), packed -> new SceneChunk(level, new ChunkPos(x, z)));
         }
 
         @Override
@@ -362,7 +371,7 @@ final class SceneLevel extends Level implements BlockAndTintGetter {
 
         @Override
         public int getLoadedChunksCount() {
-            return 0;
+            return chunks.size();
         }
 
         /** 光引擎没有任何数据(亮度的读都被世界直接答了 15),要用时才建。 */
@@ -377,6 +386,53 @@ final class SceneLevel extends Level implements BlockAndTintGetter {
         @Override
         public BlockGetter getLevel() {
             return level;
+        }
+    }
+
+    /** 场景里的一列区块:自己不存东西,方块、流体、方块实体、群系都去问这个假世界;不能改。 */
+    private static final class SceneChunk extends EmptyLevelChunk {
+
+        private final SceneLevel scene;
+
+        SceneChunk(SceneLevel scene, ChunkPos pos) {
+            super(scene, pos, scene.biomeOfColumn(pos.getMinBlockX(), pos.getMinBlockZ()));
+            this.scene = scene;
+        }
+
+        @Override
+        public BlockState getBlockState(BlockPos pos) {
+            return scene.getBlockState(pos);
+        }
+
+        @Override
+        public FluidState getFluidState(BlockPos pos) {
+            return scene.getFluidState(pos);
+        }
+
+        @Override
+        public FluidState getFluidState(int x, int y, int z) {
+            return scene.getFluidState(new BlockPos(x, y, z));
+        }
+
+        @Nullable
+        @Override
+        public BlockEntity getBlockEntity(BlockPos pos, LevelChunk.EntityCreationType creation) {
+            return scene.getBlockEntity(pos);
+        }
+
+        @Override
+        public Holder<Biome> getNoiseBiome(int quartX, int quartY, int quartZ) {
+            return scene.getUncachedNoiseBiome(quartX, quartY, quartZ);
+        }
+
+        @Override
+        public boolean isEmpty() {
+            return false;
+        }
+
+        @Override
+        public boolean isYSpaceEmpty(int minY, int maxY) {
+            return false;
         }
     }
 
