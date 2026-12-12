@@ -2,8 +2,6 @@ package com.dwinovo.numen.api.client.ui.mc;
 
 import com.dwinovo.numen.api.client.ui.svg.PixelGrid;
 import com.dwinovo.numen.api.client.ui.svg.RoundRectRaster;
-import com.dwinovo.numen.api.mixin.inject.GameRendererAccessor;
-import com.dwinovo.numen.api.mixin.inject.GuiRendererAccessor;
 import com.mojang.renderpearl.api.GpuFormat;
 import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.pipeline.TextureTarget;
@@ -17,8 +15,6 @@ import net.minecraft.client.gui.render.GuiRenderer;
 import net.minecraft.client.renderer.state.gui.GuiRenderState;
 import net.minecraft.client.renderer.GameRenderer;
 import org.joml.Matrix3x2f;
-
-import java.util.Map;
 
 /**
  * 一整块界面先画在自己的一张离屏画布上,再作为一个整体贴回屏幕。原型里 {@code #panel} 的三样东西都从这里来:
@@ -120,15 +116,12 @@ public final class Layer {
         quads.end();
     }
 
-    /** 这一块私有的渲染状态画进离屏画布:嵌套的渲染器与游戏的那一个共用画中画渲染器(面板里的实体预览)。 */
+    /** 这一块私有的渲染状态画进离屏画布,用这一块自己的嵌套渲染器。 */
     private void paintOwn() {
         if (renderer == null) {
-            // 特性渲染器借游戏的:画中画(物品、实体、皮肤预览)提交的节点在同一处收、同一处画
+            // 特性渲染器借游戏的:界面里的物品提交的节点在同一处收、同一处画
             renderer = new GuiRenderer(own, Minecraft.getInstance().gameRenderer.featureRenderDispatcher(), java.util.List.of());
         }
-        GuiRenderer main = ((GameRendererAccessor) Minecraft.getInstance().gameRenderer).numen$guiRenderer();
-        ((GuiRendererAccessor) renderer).numen$setPictureInPictureRenderers(
-                ((GuiRendererAccessor) main).numen$pictureInPictureRenderers());
         LayerTarget.set(target);
         try {
             renderer.render();
@@ -154,10 +147,9 @@ public final class Layer {
         open = false;
     }
 
-    /** 放掉离屏画布与嵌套的渲染器(屏幕关了)。画中画渲染器是游戏那一个的,先摘下来,不跟着嵌套渲染器一起关。 */
+    /** 放掉离屏画布与嵌套的渲染器(屏幕关了)。 */
     public void release() {
         if (renderer != null) {
-            ((GuiRendererAccessor) renderer).numen$setPictureInPictureRenderers(Map.of());
             renderer.close();
             renderer = null;
         }
