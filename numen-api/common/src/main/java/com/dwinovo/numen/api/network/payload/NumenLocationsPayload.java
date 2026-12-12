@@ -44,8 +44,8 @@ public record NumenLocationsPayload(List<Snapshot> snapshots) implements CustomP
             return new Snapshot(uuid, true, false, x, y, z, dimension, 0, 0);
         }
 
-        // StreamCodec.composite 上限 12 字段(26.1.2),装下本 record 的 9 个;线格式与
-        // 逐字段手写完全一致(同序同码,writeUtf(256) ≡ stringUtf8(256))。
+        // Nine fields written by hand: StreamCodec.composite does not take that many on every
+        // Minecraft version this code is built for.
         static final StreamCodec<RegistryFriendlyByteBuf, Snapshot> CODEC =
                 StreamCodec.of(
                         (buf, s) -> {

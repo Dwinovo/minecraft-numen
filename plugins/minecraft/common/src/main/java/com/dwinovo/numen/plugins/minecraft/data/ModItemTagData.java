@@ -18,7 +18,7 @@ import java.util.function.Consumer;
  *   <li>Declare the {@link TagKey} in {@link InitTag}.</li>
  *   <li>Add a {@code tags.tag(InitTag.X).add(Items.Y)} block in
  *       {@link #addItemTags}.</li>
- *   <li>Re-run {@code ./gradlew :fabric:runDatagen :neoforge:runData}.</li>
+ *   <li>Re-run {@code ./gradlew datagenAll}.</li>
  * </ol>
  */
 public final class ModItemTagData {
