@@ -32,7 +32,7 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v7
 
-      # 目标 JDK 逐分支不同(1.20.x -> 17,1.21.x -> 21,26.1.2 -> 25),从 gradle.properties
+      # 目标 JDK 逐分支不同(1.20.x -> 17,1.21.x -> 21,26.2 -> 25),从 gradle.properties
       # 读,以后放开别的分支时这一步不用改。
       - name: Read target JDK from gradle.properties
         id: props
