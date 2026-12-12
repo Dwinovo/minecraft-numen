@@ -23,8 +23,6 @@
     "MixinKeyboardInput",
     "MixinGuiGraphics",
     "GuiGraphicsAccessor",
-    "GameRendererAccessor",
-    "GuiRendererAccessor",
     "ScissorStackAccessor",
     "MixinGuiRenderer",
     "MixinLivingEntityRenderer"
