@@ -18,15 +18,14 @@ import java.util.concurrent.CompletableFuture;
  * 同伴语音的取数——<b>Fabric 专属</b>。Fabric 运行 vanilla 字节码,
  * {@code SoundEngine.play} 对流式声音固定调用
  * {@code SoundBufferLibrary.getStream(sound.getPath(), loop)} 去开 ogg
- * (vanilla 1.21.1 的 {@link SoundInstance} 还没有后续版本那个可覆写的
- * {@code getStream} default 钩子),所以在这里把带内存 PCM 的实例
+ * (原版的 {@link SoundInstance} 没有可覆写的取数钩子),所以在这里把带内存 PCM 的实例
  * ({@link VoicePcmSource}:同伴 3D 语音与设置界面 2D 试听)的取数换成
  * 它自带的流。
  *
  * <p>只管自己的声音,而且是包住这一处调用、不独占它:fabric-sound-api-v1 等别的模组也在这里换取数
  * (它用的是 {@code @Redirect},一处只容得下一个),不是我们的声音就原样交回去,由它们或原版来取。
  *
- * <p>NeoForge <b>不走这里</b>:其 1.21.1 补丁已提前引入官方钩子,那侧由
+ * <p>NeoForge <b>不走这里</b>:其补丁给声音实例加了取数钩子,那侧由
  * {@code NeoEntityVoiceSound}/{@code NeoVoicePreviewSound} 直接覆写,零 mixin
  * (vanilla 形状的 INVOKE 在其运行时不存在,本 mixin 若留在 common 会因
  * 0 目标掀桌——这正是分家的原因)。
