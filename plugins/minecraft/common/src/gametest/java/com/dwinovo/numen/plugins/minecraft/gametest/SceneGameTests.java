@@ -126,7 +126,7 @@ public class SceneGameTests {
         level.setBlockAndUpdate(stone, Blocks.STONE.defaultBlockState());
         level.setBlockAndUpdate(planks, Blocks.OAK_PLANKS.defaultBlockState());
         level.setBlockAndUpdate(sign, Blocks.OAK_SIGN.defaultBlockState());
-        ((SignBlockEntity) level.getBlockEntity(sign)).updateText(text -> text.setMessage(0, Component.literal("hello numen")), true);
+        ((SignBlockEntity) level.getBlockEntity(sign)).updateText(text -> text.asMutable().setLine(0, Component.literal("hello numen")).asImmutable(), net.minecraft.world.level.block.entity.SignTextSlot.FRONT);
         Cow cow = cow(helper, new BlockPos(8, 2, 4));
         cow.setCustomName(Component.literal("Bessie"));
         AtomicReference<SceneReply> reply = new AtomicReference<>();

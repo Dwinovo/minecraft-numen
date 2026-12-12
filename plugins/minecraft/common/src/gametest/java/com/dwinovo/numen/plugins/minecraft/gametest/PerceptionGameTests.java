@@ -517,7 +517,7 @@ public class PerceptionGameTests {
         BlockPos sign = helper.absolutePos(new BlockPos(5, 2, 3));
         helper.getLevel().setBlockAndUpdate(sign, Blocks.OAK_SIGN.defaultBlockState());
         var entity = (net.minecraft.world.level.block.entity.SignBlockEntity) helper.getLevel().getBlockEntity(sign);
-        entity.updateText(t -> t.setMessage(0, net.minecraft.network.chat.Component.literal("Keep")), true);
+        entity.updateText(t -> t.asMutable().setLine(0, net.minecraft.network.chat.Component.literal("Keep")).asImmutable(), net.minecraft.world.level.block.entity.SignTextSlot.FRONT);
         NumenPlayer companion = spawnAt(helper, "gametest_reader", new BlockPos(3, 2, 3), false);
         // 回答者全服的同伴都问得到:只认这一条用例的那一格,不论成败都撤掉
         com.dwinovo.numen.api.NumenPlugins.register("gt_describe", numen -> {
