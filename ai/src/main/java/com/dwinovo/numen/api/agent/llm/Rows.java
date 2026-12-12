@@ -125,13 +125,18 @@ public final class Rows {
 
         /** 一条消息写成的行(一条助手回复是好几行);它进上下文。 */
         public List<JsonObject> write(ConvoState.Msg msg) {
-            List<JsonObject> out = switch (msg) {
-                case ConvoState.Msg.User u -> List.of(userRow(u));
-                case ConvoState.Msg.Tool t -> List.of(toolRow(t));
-                case ConvoState.Msg.Assistant a -> assistantRows(a.turn());
-                case ConvoState.Msg.Halt h -> List.of(haltRow(h));
-            };
-            spans.add(new Span(out.getFirst().get("uuid").getAsString(), out.getLast().get("uuid").getAsString()));
+            List<JsonObject> out;
+            if (msg instanceof ConvoState.Msg.User u) {
+                out = List.of(userRow(u));
+            } else if (msg instanceof ConvoState.Msg.Tool t) {
+                out = List.of(toolRow(t));
+            } else if (msg instanceof ConvoState.Msg.Assistant a) {
+                out = assistantRows(a.turn());
+            } else {
+                ConvoState.Msg.Halt h = (ConvoState.Msg.Halt) msg;
+                out = List.of(haltRow(h));
+            }
+            spans.add(new Span(out.get(0).get("uuid").getAsString(), out.get(out.size() - 1).get("uuid").getAsString()));
             return out;
         }
 
@@ -160,8 +165,8 @@ public final class Rows {
             List<Span> kept = new ArrayList<>(spans.subList(spans.size() - keptTail, spans.size()));
             if (!kept.isEmpty()) {
                 JsonObject segment = new JsonObject();
-                segment.addProperty("headUuid", kept.getFirst().first());
-                segment.addProperty("tailUuid", kept.getLast().last());
+                segment.addProperty("headUuid", kept.get(0).first());
+                segment.addProperty("tailUuid", kept.get(kept.size() - 1).last());
                 metadata.add("preservedSegment", segment);
             }
             String before = last;
@@ -355,9 +360,9 @@ public final class Rows {
         if (goalRows.isEmpty()) {
             return null;
         }
-        JsonObject set = goalRows.getFirst().getAsJsonObject("attachment");
-        JsonObject last = goalRows.getLast().getAsJsonObject("attachment");
-        return new Goal(string(set, "condition"), millis(goalRows.getFirst()), goalRows.size(),
+        JsonObject set = goalRows.get(0).getAsJsonObject("attachment");
+        JsonObject last = goalRows.get(goalRows.size() - 1).getAsJsonObject("attachment");
+        return new Goal(string(set, "condition"), millis(goalRows.get(0)), goalRows.size(),
                 last.has("reason") ? string(last, "reason") : null);
     }
 
@@ -456,7 +461,7 @@ public final class Rows {
         if (!boundary) {
             rows.addAll(tail);
         } else {
-            rows.add(tail.getFirst());
+            rows.add(tail.get(0));
             List<JsonObject> after = tail.subList(1, tail.size());
             int summary = 0;
             while (summary < after.size() && !bool(after.get(summary), "isCompactSummary")) {
@@ -472,7 +477,7 @@ public final class Rows {
                 }
             }
         }
-        return new Opening(List.copyOf(rows), tail.isEmpty() ? null : string(tail.getLast(), "uuid"), List.copyOf(goal));
+        return new Opening(List.copyOf(rows), tail.isEmpty() ? null : string(tail.get(tail.size() - 1), "uuid"), List.copyOf(goal));
     }
 
     /** 读出来的一项:一条消息(或一个记号)和它占的行。 */
@@ -509,7 +514,7 @@ public final class Rows {
             }
             if (item.role() == Role.TALK || item.role() == Role.CONTEXT_ONLY) {
                 context.add(item.msg());
-                spans.add(new Span(string(item.rows().getFirst(), "uuid"), string(item.rows().getLast(), "uuid")));
+                spans.add(new Span(string(item.rows().get(0), "uuid"), string(item.rows().get(item.rows().size() - 1), "uuid")));
             }
         }
         return new Replay(List.copyOf(context), List.copyOf(spans), last, Map.copyOf(tools));
@@ -525,7 +530,7 @@ public final class Rows {
                 default -> null;
             };
             if (shown != null) {
-                JsonObject first = item.rows().getFirst();
+                JsonObject first = item.rows().get(0);
                 out.add(new Line(string(first, "uuid"), millis(first), shown, List.copyOf(item.rows())));
             }
         }
@@ -625,7 +630,7 @@ public final class Rows {
         List<LlmToolCall> calls = new ArrayList<>();
         JsonObject extras = new JsonObject();
         String origin = null;
-        JsonObject first = group.getFirst();
+        JsonObject first = group.get(0);
         if (first.get("extras") instanceof JsonObject e) {
             extras = e.deepCopy();
         }

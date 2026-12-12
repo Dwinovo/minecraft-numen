@@ -89,8 +89,8 @@ public sealed interface ScriptType {
      * @param classes 按名字找类
      */
     static java.util.Optional<java.util.Set<Kind>> kinds(ScriptType type, java.util.function.Function<String, Class> classes) {
-        return switch (type) {
-            case Simple s -> switch (s.name()) {
+        if (type instanceof Simple s) {
+            return switch (s.name()) {
                 case "integer", "number" -> java.util.Optional.of(java.util.EnumSet.of(Kind.NUMBER));
                 case "string" -> java.util.Optional.of(java.util.EnumSet.of(Kind.STRING));
                 case "boolean" -> java.util.Optional.of(java.util.EnumSet.of(Kind.BOOLEAN));
@@ -98,26 +98,30 @@ public sealed interface ScriptType {
                 case "table" -> java.util.Optional.of(java.util.EnumSet.of(Kind.LIST, Kind.TABLE));
                 default -> java.util.Optional.empty();
             };
-            case Named n -> {
-                Class c = classes.apply(n.name());
-                yield java.util.Optional.of(java.util.EnumSet.of(c != null && c.items() != null ? Kind.LIST : Kind.TABLE));
-            }
-            case ListOf l -> java.util.Optional.of(java.util.EnumSet.of(Kind.LIST));
-            case MapOf m -> java.util.Optional.of(java.util.EnumSet.of(Kind.TABLE));
-            case Table t -> java.util.Optional.of(java.util.EnumSet.of(Kind.TABLE));
-            case Choice c -> java.util.Optional.of(java.util.EnumSet.of(Kind.STRING));
-            case Union u -> {
-                java.util.Set<Kind> all = java.util.EnumSet.noneOf(Kind.class);
-                for (ScriptType option : u.options()) {
-                    java.util.Optional<java.util.Set<Kind>> one = kinds(option, classes);
-                    if (one.isEmpty()) {
-                        yield java.util.Optional.empty();
-                    }
-                    all.addAll(one.get());
+        } else if (type instanceof Named n) {
+            Class c = classes.apply(n.name());
+            return java.util.Optional.of(java.util.EnumSet.of(c != null && c.items() != null ? Kind.LIST : Kind.TABLE));
+        } else if (type instanceof ListOf) {
+            return java.util.Optional.of(java.util.EnumSet.of(Kind.LIST));
+        } else if (type instanceof MapOf) {
+            return java.util.Optional.of(java.util.EnumSet.of(Kind.TABLE));
+        } else if (type instanceof Table) {
+            return java.util.Optional.of(java.util.EnumSet.of(Kind.TABLE));
+        } else if (type instanceof Choice) {
+            return java.util.Optional.of(java.util.EnumSet.of(Kind.STRING));
+        } else {
+            Union u = (Union) type;
+            java.util.Set<Kind> all = java.util.EnumSet.noneOf(Kind.class);
+            for (ScriptType option : u.options()) {
+                java.util.Optional<java.util.Set<Kind>> one = kinds(option, classes);
+                if (one.isEmpty()) {
+                    return java.util.Optional.empty();
                 }
-                yield java.util.Optional.of(all);
+                all.addAll(one.get());
             }
-        };
+            return java.util.Optional.of(all);
+        
+        }
     }
 
     /**

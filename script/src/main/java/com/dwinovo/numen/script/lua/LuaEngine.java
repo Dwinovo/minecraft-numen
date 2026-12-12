@@ -160,15 +160,17 @@ public final class LuaEngine implements ScriptEngine {
     static LuaSandbox.ScriptError mismatched(String module, LuaSandbox.Signature fn, LuaSandbox.Mismatch what) {
         String name = module + "." + (fn.type() == null ? "" : fn.type() + ":") + fn.name();
         List<String> names = fn.params().stream().map(LuaSandbox.Param::name).toList();
-        String problem = switch (what) {
-            case LuaSandbox.Mismatch.TooMany t -> "takes " + (names.isEmpty() ? "no arguments" : names.size()
+        String problem;
+        if (what instanceof LuaSandbox.Mismatch.TooMany t) {
+            problem = "takes " + (names.isEmpty() ? "no arguments" : names.size()
                     + " argument(s)") + ", got " + t.given();
-            case LuaSandbox.Mismatch.WrongKind w -> {
-                LuaSandbox.Param param = fn.params().get(w.position() - 1);
-                yield "bad argument #" + w.position() + " '" + param.name() + "' (" + param.declared() + " expected, got "
-                        + w.got() + ")";
-            }
-        };
+        } else {
+            LuaSandbox.Mismatch.WrongKind w = (LuaSandbox.Mismatch.WrongKind) what;
+            LuaSandbox.Param param = fn.params().get(w.position() - 1);
+            problem = "bad argument #" + w.position() + " '" + param.name() + "' (" + param.declared() + " expected, got "
+                    + w.got() + ")";
+        
+        }
         return new LuaSandbox.ScriptError(ScriptRun.failure(ErrorKind.BAD_ARGUMENT.wire(),
                 problem + "\nusage: " + name + "(" + String.join(", ", names) + ")",
                 ScriptEngine.lookUp(fn.type() == null ? name : module), name, null));

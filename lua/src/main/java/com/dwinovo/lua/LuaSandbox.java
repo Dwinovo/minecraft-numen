@@ -459,11 +459,17 @@ public final class LuaSandbox {
         private Missing missing = (table, key, present) -> new ScriptError("there is no function " + table + "." + key);
         private Redefined redefined = (table, key) -> new ScriptError((table == null ? "" : table + ".") + key
                 + " is a host function and cannot be replaced");
-        private Mismatched mismatched = (module, fn, what) -> new ScriptError(module + "." + fn.name() + switch (what) {
-            case Mismatch.TooMany t -> " takes " + fn.params().size() + " argument(s), got " + t.given();
-            case Mismatch.WrongKind w -> " bad argument #" + w.position() + " (" + fn.params().get(w.position() - 1)
-                    .declared() + " expected, got " + w.got() + ")";
-        });
+        private Mismatched mismatched = (module, fn, what) -> {
+            String detail;
+            if (what instanceof Mismatch.TooMany t) {
+                detail = " takes " + fn.params().size() + " argument(s), got " + t.given();
+            } else {
+                Mismatch.WrongKind w = (Mismatch.WrongKind) what;
+                detail = " bad argument #" + w.position() + " (" + fn.params().get(w.position() - 1)
+                        .declared() + " expected, got " + w.got() + ")";
+            }
+            return new ScriptError(module + "." + fn.name() + detail);
+        };
         private java.util.function.Function<Map<String, Object>, String> errors = String::valueOf;
         private java.util.function.Function<Object, String> show = String::valueOf;
 

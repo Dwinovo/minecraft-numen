@@ -71,7 +71,7 @@ class CompactorTest {
 
         @Override
         public void rows(List<JsonObject> rows, List<Long> consumed) {
-            conversations.getLast().addAll(rows);
+            conversations.get(conversations.size() - 1).addAll(rows);
         }
 
         @Override
@@ -83,7 +83,7 @@ class CompactorTest {
         public void consumed(List<Long> seqs) { }
 
         List<JsonObject> current() {
-            return conversations.getLast();
+            return conversations.get(conversations.size() - 1);
         }
 
         /** 重进游戏读回的上下文。 */

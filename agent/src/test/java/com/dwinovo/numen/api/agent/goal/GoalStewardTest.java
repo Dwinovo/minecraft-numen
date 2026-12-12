@@ -76,8 +76,8 @@ class GoalStewardTest extends LoopHarness {
         assertEquals(2, goal.turnsExecuted());
         assertEquals(new ConvoState.Msg.User("Stop hook feedback:\n[挖 64 个铁]: 背包里只有 20 个铁", true),
                 transcript.snapshot().get(transcript.snapshot().size() - 1), "评估员的话是元信息的 user 行");
-        assertEquals("背包里只有 20 个铁", attached.getLast().get("reason").getAsString());
-        assertFalse(attached.getLast().get("met").getAsBoolean());
+        assertEquals("背包里只有 20 个铁", attached.get(attached.size() - 1).get("reason").getAsString());
+        assertFalse(attached.get(attached.size() - 1).get("met").getAsBoolean());
     }
 
     @Test
@@ -88,7 +88,7 @@ class GoalStewardTest extends LoopHarness {
         verdict(GoalPrompts.MET + ": 背包里有 64 个铁锭");
 
         assertNull(goals.goal());
-        assertTrue(attached.getLast().get("met").getAsBoolean(), "判定那一行就是做完了");
+        assertTrue(attached.get(attached.size() - 1).get("met").getAsBoolean(), "判定那一行就是做完了");
         assertEquals(2, attached.size(), "设定一条、判定一条,清除不再多写");
         assertEquals(callsBefore, model.calls.size(), "收工不再开 run");
     }
@@ -198,18 +198,18 @@ class GoalStewardTest extends LoopHarness {
         goals.clear(null);
 
         assertNull(goals.goal());
-        assertTrue(attached.getLast().get("sentinel").getAsBoolean());
-        assertTrue(attached.getLast().get("met").getAsBoolean());
+        assertTrue(attached.get(attached.size() - 1).get("sentinel").getAsBoolean());
+        assertTrue(attached.get(attached.size() - 1).get("met").getAsBoolean());
     }
 
     @Test
     void settingWritesTheSentinelRowWithTheCondition() {
         goalSetAndFirstRunDone("挖 64 个铁");
 
-        assertEquals("goal_status", attached.getFirst().get("type").getAsString());
-        assertEquals("挖 64 个铁", attached.getFirst().get("condition").getAsString());
-        assertTrue(attached.getFirst().get("sentinel").getAsBoolean());
-        assertFalse(attached.getFirst().get("met").getAsBoolean());
+        assertEquals("goal_status", attached.get(0).get("type").getAsString());
+        assertEquals("挖 64 个铁", attached.get(0).get("condition").getAsString());
+        assertTrue(attached.get(0).get("sentinel").getAsBoolean());
+        assertFalse(attached.get(0).get("met").getAsBoolean());
     }
 
     @Test
