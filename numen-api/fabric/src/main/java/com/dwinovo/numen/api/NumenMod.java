@@ -16,6 +16,10 @@ public class NumenMod implements ModInitializer {
                         com.dwinovo.numen.api.entity.NumenCommands.register(dispatcher));
 
         // 登入不挂 ServerPlayConnectionEvents.JOIN:它发在玩家登记进玩家表之前,见 MixinPlayerList
+        // 这一代的 Fabric 客户端进入游戏之后才报它的频道(minecraft:register),登入那一刻 canSend 还是假:报上来了再开场。
+        // 同一次会话里只开一次场,重复调用无害。
+        net.fabricmc.fabric.api.networking.v1.S2CPlayChannelEvents.REGISTER.register(
+                (handler, sender, server, channels) -> PlayerSessions.channelReady(handler.getPlayer()));
         net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents.DISCONNECT.register(
                 (handler, server) -> PlayerSessions.left(handler.getPlayer()));
 
