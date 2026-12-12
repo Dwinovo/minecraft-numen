@@ -25,8 +25,6 @@ public final class ForgeGameTestMod {
         }, "numen-gametest-loading-errors"));
         FMLJavaModLoadingContext.get().getModEventBus().addListener((RegisterGameTestsEvent event) -> {
             event.register(GameTestSuites.class);
-            // Forge 的频道协商只有 Forge 的类看得见,这条用例放在这里,不进模块的套件
-            event.register(ForgeHandshakeTests.class);
         });
     }
 }

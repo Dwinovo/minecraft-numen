@@ -17,11 +17,8 @@ import net.minecraftforge.network.EventNetworkChannel;
 import net.minecraftforge.network.NetworkContext;
 import net.minecraftforge.network.PacketDistributor;
 
-import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import java.util.function.Function;
@@ -45,9 +42,9 @@ import java.util.function.Supplier;
  * uplink payloads registered {@link Execution#NETWORK} run right there.
  *
  * <h2>Who may connect</h2>
- * Every channel is optional in Forge's negotiation, both ways: a client with Numen joins a server without it, and a client
- * without it (vanilla included) is let through Forge's handshake. That the server needs Numen on the client is asked in the
- * configuration phase instead ({@link #requireOnClient}), where the refusal can say what to install.
+ * Every payload channel is optional in Forge's negotiation, both ways: a client with Numen joins a server without it, and a
+ * client without it (vanilla included) is let through Forge's handshake. That the server needs Numen on the client is the one
+ * channel declared the other way ({@link #requireOnClient}), so the refusal is Forge's own handshake speaking.
  */
 public final class ForgeNetworkChannel implements INetworkChannel {
 
@@ -58,15 +55,10 @@ public final class ForgeNetworkChannel implements INetworkChannel {
             BiConsumer<T, ServerPlayer> handler,
             Execution execution) {}
 
-    private record Requirement(ResourceLocation proof, Supplier<Component> refusal) {}
-
     private final Map<ResourceLocation, EventNetworkChannel> channels = new HashMap<>();
     /** 下行的解码表:没有真网线的地方(GameTest 里扮主人客户端的连接)用它读下行的包,与客户端收包走同一张表。 */
     private final Map<ResourceLocation, Function<FriendlyByteBuf, ? extends CustomPacketPayload>> downlinkDecoders = new HashMap<>();
-    /** 客户端必装的凭据,见 {@link #requireOnClient}。 */
-    private final List<Requirement> requirements = new ArrayList<>();
-
-    /** 全部可选:装着我们的客户端照样进得了没装的服务器,没装我们的客户端在 Forge 自己的握手里也不被拒(要不要在配置阶段问)。 */
+    /** 全部可选:装着我们的客户端照样进得了没装的服务器,没装我们的客户端在 Forge 自己的握手里也不被拒(客户端必装的那一条另见 {@link #requireOnClient})。 */
     private EventNetworkChannel channel(ResourceLocation id) {
         return channels.computeIfAbsent(id, name -> ChannelBuilder.named(name)
                 .networkProtocolVersion(PROTOCOL_VERSION)
@@ -151,27 +143,18 @@ public final class ForgeNetworkChannel implements INetworkChannel {
     // ---- the client must have Numen ----
 
     /**
-     * 凭据登记成一条 Forge 频道(两端都建),装着我们的客户端在配置阶段把自己的频道表报给服务端时,表里就有它;
-     * 服务端在配置阶段问对端的频道表({@link #refusalFor},由 {@code ConfigurationProofMixin} 排的那一步调),没有就断开。
+     * 凭据登记成一条 Forge 频道,只在要求这一端声明成必装:服务端拿 {@code clientAcceptedVersions} 验客户端报来的频道表
+     * ({@code NetworkRegistry.validateChannels},fromClient 时用它),没有或版本不对就走 Forge 的握手拒绝(点名这条频道、
+     * 断开),连没有 Forge 标记的原版客户端也在登录时被挡({@code acceptsVanillaClientConnections});这一条保持默认的"只认本版本"。
+     * 客户端拿 {@code serverAcceptedVersions} 验服务端的频道表,所以装着我们的客户端进没装我们的服务器、进原版服务器照样放行——
+     * {@code optionalClient()} 设的正是这一条。拒绝时说话的是 Forge 的握手,{@code refusal} 在 Forge 上用不上。
      */
     @Override
     public void requireOnClient(ResourceLocation proof, Supplier<Component> refusal) {
-        channel(proof);
-        requirements.add(new Requirement(proof, refusal));
-    }
-
-    /** 对端报来的频道表里缺了凭据,拒绝时说的话;齐了是 null。 */
-    Component refusalFor(Set<ResourceLocation> remoteChannels) {
-        for (Requirement r : requirements) {
-            if (!remoteChannels.contains(r.proof())) {
-                return r.refusal().get();
-            }
-        }
-        return null;
-    }
-
-    boolean requiresClient() {
-        return !requirements.isEmpty();
+        channels.computeIfAbsent(proof, name -> ChannelBuilder.named(name)
+                .networkProtocolVersion(PROTOCOL_VERSION)
+                .optionalClient()
+                .eventNetworkChannel());
     }
 
     /**
