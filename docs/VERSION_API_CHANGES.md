@@ -457,7 +457,7 @@ FTB Quests 在 26.1 要一个 mixin(`FtbFakePlayerMixin`,`numen_ftbquests.mixins
 本分支(`26.2`)整树以 1.21.1 为底,只在 MC / 加载器 / Java 版本的接口差异与插件取舍上不同。路径都是当前代码里的:`numen-api/`(引擎)、`plugins/minecraft/`(内置的 Minecraft 插件)。26.1.2 那一档的适配在本档原样成立(提取式界面、Fabric 原生 loom、数据驱动的 GameTest 框架、世界时钟、数据组件绑定的单测引导),下面只记 26.2 新碰到的。
 构建旋钮:MC `26.2`、范围 `[26.2, 26.3)`、NeoForm `26.2-2`、Fabric API `0.161.0+26.2`、Fabric loader `0.20.1`、NeoForge `26.2.0.93`、Java 25、Gradle 9.7.1、ModDevGradle `2.0.148`、**Fabric Loom `1.17.21`**。
 - ModDevGradle `2.0.141` 自带的 NFRT 重编不过 NeoForge `26.2.0.93` 的补丁源码(`HolderSet` 匿名类的 `contents()` 降了可见性),`2.0.148` 的编得过。
-- Loom `1.14.10` 解析不了 26.2:原版库表里的 `org.lwjgl:lwjgl-freetype:3.4.1-mojang-2.15.0.3` 只在 Mojang 的库仓库里有,而 1.14.10 给那个仓库的内容过滤把 `org.lwjgl` 排掉了。`1.17.21` 修了这一点(插件 id 仍是 `net.fabricmc.fabric-loom`)。
+- Loom `1.14.10` 解析不了 26.2:原版库表里的 `org.lwjgl:lwjgl-freetype:3.4.1-mojang-2.15.0.3` 只在 Mojang 的库仓库里有,1.14.10 只去 Maven Central 找而失败(`Could not find org.lwjgl:lwjgl-freetype`);换成 `1.17.21` 就解析得到(插件 id 仍是 `net.fabricmc.fabric-loom`)。
 运行时库:gson `2.14.0`(带 `error_prone_annotations`,NeoForge 自己带着另一版,同名模块进模块层就起不来,所以 `ai/` 与 `mcp/` 的依赖都排除 `com.google.errorprone`)、netty `4.2.15.Final`、slf4j-api `2.0.17`、fastutil `8.5.18` 是 26.2 原版自带的版本(对着 `nfrt_artifact_manifest.properties` 的库表核过);端到端的 MCProtocolLib 用 `26.2`,这几个库钉成原版那一份。
 
 ### 屏幕与 HUD 拆家 ❗
@@ -500,7 +500,7 @@ ChatFormatting.getColor() → TextColor.fromLegacyFormat(fmt)
 EntityType.create(level, reason) 带刷怪检查 → 要无条件造出来用 create(level, new EntitySpawnRequest(reason, true))
 Entity 的构造向 level.getNextEntityId() 领编号:ServerLevel 发,计数在 ServerLevel.ENTITY_COUNTER;Level 本身恒回 0
 ```
-- `EntityType.create(level, reason)` 带 `featureflag 启用 && (allowedInPeaceful || 非和平)` 的检查,和平难度下怪物回 `null`。场地摆怪的用例用 `EntitySpawnRequest(reason, true)`;蓝图放实体与结构模板同款(`STRUCTURE`,带检查),所以和平难度下的小屋不生成女巫,用例改认猫。
+- `EntityType.create(level, reason)` 带 `featureflag 启用 && (allowedInPeaceful || 非和平)` 的检查,和平难度下怪物回 `null`。场地摆怪的用例用 `EntitySpawnRequest(reason, true)`;结构生成的女巫走带检查的那一个,所以和平难度下的小屋不生成女巫(同一个用例照样记下猫),用例改认猫。
 - 单测里没有世界的实体:构造器要一个 `Level`,用 `Unsafe` 分配一个没构造过的 `ClientLevel`(编号恒为 0,别的什么也不问)。`BatchStart` 对齐实体编号读 `ServerLevel` 的计数。
 - NeoForge 26.2 判"能不能展开鞘翅"看滑翔属性(`neoforge:gliding_flight`),它来自装备的属性修饰,在身体走下一刻时才挂上;刚穿上就起飞会被拒(真玩家也一样)。用例等她真在往下掉再起飞。
 - Tag 的 appender 全是键基:Fabric `valueLookupBuilder(key)` → `builder(key)`;NeoForge 的 `ItemTagsProvider` 只有 `tag(key)`,值→键在 loader 包装层查 `BuiltInRegistries.ITEM.getResourceKey(v)`,common 的值基清单不动。

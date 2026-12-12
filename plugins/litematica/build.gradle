@@ -8,7 +8,7 @@ plugins {
 // Litematica 与 MaLiLib 只发了 Fabric 版,联动对着它们编译。
 dependencies {
     minecraft "com.mojang:minecraft:${minecraft_version}"
-    // 瘦 api jar 取跨加载器那份(Mojang 名),与 plugins/ysm 一样
+    // 瘦 api jar 取跨加载器那份(Mojang 名)
     compileOnly files(rootProject.project(':numen-api:common').tasks.named('apiJar'))
 }
 
