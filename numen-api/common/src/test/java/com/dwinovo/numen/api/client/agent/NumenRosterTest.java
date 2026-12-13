@@ -40,7 +40,7 @@ class NumenRosterTest {
 
     @Test
     void theDeclaredOptionsAndEachCompanionsChoicesComeWithTheRoster() {
-        var option = new com.dwinovo.numen.api.entity.CompanionOption("minecraft.hostile_mobs", "k.name",
+        var option = new com.dwinovo.numen.api.entity.CompanionOption("minecraft.hostile_mobs", "k.name", "sword",
                 List.of(new com.dwinovo.numen.api.entity.CompanionOption.Choice("fight", "k.fight"),
                         new com.dwinovo.numen.api.entity.CompanionOption.Choice("flee", "k.flee")), "fight");
         NumenRoster.instance().replaceAll("w1", List.of(new NumenRoster.Entry(A, "小焰", false,
