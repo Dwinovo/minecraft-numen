@@ -51,6 +51,27 @@ class RosterBookTest {
 
     @ParameterizedTest
     @EnumSource(Engine.class)
+    void chosenOptionsAreKeptPerCompanionAndGoWithTheRow(Engine engine, @TempDir Path dir) throws Exception {
+        try (TestDb db = new TestDb(engine, dir, RosterBook.schema(tx -> { }))) {
+            db.run(tx -> {
+                RosterBook.put(tx, idle("a", "一"));
+                RosterBook.put(tx, idle("b", "二"));
+                RosterBook.setOption(tx, "a", "minecraft.hostile_mobs", "flee");
+                RosterBook.setOption(tx, "a", "minecraft.hostile_mobs", "nothing");
+                RosterBook.setOption(tx, "a", "other.thing", "x");
+                RosterBook.setOption(tx, "b", "minecraft.hostile_mobs", "fight");
+            });
+            assertEquals(java.util.Map.of("a", java.util.Map.of("minecraft.hostile_mobs", "nothing", "other.thing", "x"),
+                    "b", java.util.Map.of("minecraft.hostile_mobs", "fight")), db.read(RosterBook::options));
+
+            db.run(tx -> RosterBook.remove(tx, "a"));
+            assertEquals(java.util.Map.of("b", java.util.Map.of("minecraft.hostile_mobs", "fight")),
+                    db.read(RosterBook::options), "遣散她,她选的设置一并没了");
+        }
+    }
+
+    @ParameterizedTest
+    @EnumSource(Engine.class)
     void removeReportsExistenceAndOnlyHitsThatCompanion(Engine engine, @TempDir Path dir) throws Exception {
         try (TestDb db = new TestDb(engine, dir, RosterBook.schema(tx -> { }))) {
             db.run(tx -> {
