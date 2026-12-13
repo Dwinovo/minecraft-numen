@@ -2,6 +2,9 @@ package com.dwinovo.numen.plugins.minecraft.task.chain;
 
 import com.dwinovo.numen.api.entity.NumenPlayer;
 import com.dwinovo.numen.api.sdk.EntityLabel;
+import com.dwinovo.numen.api.task.Activity;
+import com.dwinovo.numen.api.task.Hold;
+import com.dwinovo.numen.api.task.ReflexAccount;
 import com.dwinovo.numen.api.task.Task;
 import com.dwinovo.numen.api.task.TaskState;
 import com.dwinovo.numen.api.task.reflex.Reflex;
@@ -10,12 +13,14 @@ import com.dwinovo.numen.plugins.minecraft.task.combat.AttackCompanionTask;
 import com.dwinovo.numen.plugins.minecraft.task.combat.AttackTaskRecord;
 import com.dwinovo.numen.plugins.minecraft.task.combat.Fleeing;
 
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.Mob;
 
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
 
 /**
  * 敌对生物逼上来时身体自己应对的那一条本能:触发 + 一场应对 + 按主人的设置({@link HostileResponse})选的应对方式。
@@ -145,24 +150,68 @@ public final class MobDefenseChain implements Task, Reflex {
         dangers = Danger.dangersAmong(companion, after);
     }
 
-    /** 收场:撤掉应对、放开按键,账记在这里(见 {@link #account}),下一次触发开新的一场。 */
+    /** 收场:撤掉应对、放开按键、记账,下一次触发开新的一场。 */
     private void end(NumenPlayer companion) {
         Episode done = episode;
+        Hold held = holdOf(done);
         episode = null;
         if (done.response != null) {
             done.response.result(TaskState.CANCELLED);
         }
         companion.controls().releaseAll();
-        account(companion, done);
+        account(companion, done, held);
     }
 
-    private void account(NumenPlayer companion, Episode done) {
-        List<String> down = done.seen.values().stream().filter(mob -> !mob.isAlive()).map(EntityLabel::shown).toList();
+    /** 整场只收一份账:按方式和结局挑那句话,主人读语言键、模型读英文。 */
+    private static void account(NumenPlayer companion, Episode done, Hold held) {
+        boolean flee = done.mode == Mode.FLEE;
+        String how = flee ? "ran from" : "fought";
+        if (companion.isDeadOrDying()) {
+            String killer = companion.killedBy();
+            ReflexAccount.finished(companion, held,
+                    Activity.of(flee ? "numen_minecraft.reflex.flee_died" : "numen_minecraft.reflex.fight_died", killer),
+                    "Your body " + how + " hostile mobs on its own and you were killed by " + killer + ".");
+            return;
+        }
+        long hp = Math.round(companion.getHealth());
+        long max = Math.round(companion.getMaxHealth());
+        List<Mob> down = done.seen.values().stream().filter(Mob::isDeadOrDying).toList();
+        if (flee) {
+            ReflexAccount.finished(companion, held, Activity.of("numen_minecraft.reflex.fled", hp, max),
+                    "Your body ran from hostile mobs on its own and got away.");
+        } else if (down.isEmpty()) {
+            ReflexAccount.finished(companion, held, Activity.of("numen_minecraft.reflex.fight_over", hp, max),
+                    "Your body fought hostile mobs on its own until they stopped coming at you; none went down.");
+        } else {
+            ReflexAccount.finished(companion, held,
+                    Activity.of("numen_minecraft.reflex.fight_won", kinds(down), hp, max),
+                    "Your body fought hostile mobs on its own; down: "
+                            + String.join(", ", down.stream().map(EntityLabel::shown).toList()) + ".");
+        }
         com.dwinovo.numen.plugins.minecraft.Constants.LOG.info("[numen-defense] done after {} ticks, {} down",
                 companion.level().getGameTime() - done.began, down.size());
-        com.dwinovo.numen.plugins.minecraft.task.reflex.NumenReflexes.report(companion, this,
-                "hostile mobs came at you and your body answered on instinct (" + done.mode.name().toLowerCase()
-                        + "), " + down.size() + " down", down);
+    }
+
+    /** 倒下的按种类数:{@code minecraft:zombie 3, minecraft:skeleton 1}。 */
+    private static String kinds(List<Mob> mobs) {
+        Map<String, Integer> counts = new LinkedHashMap<>();
+        for (Mob mob : mobs) {
+            counts.merge(BuiltInRegistries.ENTITY_TYPE.getKey(mob.getType()).toString(), 1, Integer::sum);
+        }
+        return counts.entrySet().stream().map(e -> e.getKey() + " " + e.getValue()).collect(Collectors.joining(", "));
+    }
+
+    private Hold holdOf(Episode e) {
+        return e.mode == Mode.FLEE
+                ? new Hold(ID, "Your body is running away from hostile mobs on its own.",
+                        Activity.of("numen_minecraft.activity.fleeing"), e.began)
+                : new Hold(ID, "Your body is fighting hostile mobs on its own.",
+                        Activity.of("numen_minecraft.activity.fighting"), e.began);
+    }
+
+    @Override
+    public Hold hold(NumenPlayer companion) {
+        return episode == null ? null : holdOf(episode);
     }
 
     @Override
@@ -172,6 +221,12 @@ public final class MobDefenseChain implements Task, Reflex {
 
     @Override
     public void stop(NumenPlayer companion, StopReason why) {
+        if (why == StopReason.BODY_GONE) {
+            if (episode != null) {
+                end(companion);   // 她死了:这一场就此收账,账里写被谁击杀
+            }
+            return;
+        }
         if (episode != null && episode.response != null) {
             // 被更急的链抢走(摔落、换气):应对的状态一个不动,回来接着来。
             episode.response.stop(companion, why);
