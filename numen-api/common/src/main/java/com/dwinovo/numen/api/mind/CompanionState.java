@@ -69,11 +69,6 @@ public record CompanionState(Phase phase, Hold hold, Cause holdReason, boolean b
                 Usage.ZERO, 0, 0, 0, 0, Map.of(), Map.of(), null, List.of(), 0, null);
     }
 
-    /** 停止键此刻有东西可停:在干活,或者排着主人的指令。 */
-    public boolean canInterrupt() {
-        return phase != null || bodyTaskRunning || !queued.isEmpty();
-    }
-
     /** 大脑或身体在干活:等模型、跑工具、整理记忆,或身体有后台任务。 */
     public boolean busy() {
         return phase != null || bodyTaskRunning;
