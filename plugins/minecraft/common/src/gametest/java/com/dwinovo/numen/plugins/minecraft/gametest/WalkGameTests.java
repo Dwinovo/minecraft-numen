@@ -120,6 +120,69 @@ public class WalkGameTests {
         });
     }
 
+    /**
+     * 压力板是普通的格:一条封死的基岩走廊(挖不动),中段一块石压力板。她从一头走到另一头,压力板还在原处。
+     */
+    @GameTest(template = "floor16", timeoutTicks = 300, batch = ON_FOOT)
+    public static void a_pressure_plate_in_a_sealed_corridor_is_walked_over(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        for (int x = 1; x <= 14; x++) {
+            for (int z = 6; z <= 8; z++) {
+                for (int y = 1; y <= 4; y++) {
+                    boolean hollow = z == 7 && x >= 2 && x <= 13 && y >= 2 && y <= 3;
+                    level.setBlockAndUpdate(helper.absolutePos(new BlockPos(x, y, z)),
+                            hollow ? Blocks.AIR.defaultBlockState() : Blocks.BEDROCK.defaultBlockState());
+                }
+            }
+        }
+        BlockPos plate = helper.absolutePos(new BlockPos(7, 2, 7));
+        level.setBlockAndUpdate(plate, Blocks.STONE_PRESSURE_PLATE.defaultBlockState());
+        NumenPlayer companion = spawnAt(helper, "gametest_plate_walker", new BlockPos(3, 2, 7), false);
+        BlockPos goal = helper.absolutePos(new BlockPos(12, 2, 7));
+        ToolRun walk = lua(companion, "return minecraft.move.walk(" + xyz(goal) + ")");
+
+        succeedWhen(helper, () -> {
+            Checks.assertTrue(helper, walk.done(), "the walk has not finished");
+            Checks.assertTrue(helper, walk.succeeded() && companion.blockPosition().distSqr(goal) <= 2,
+                    "she did not get to the far end: " + walk.outcome());
+            Checks.assertTrue(helper, level.getBlockState(plate).is(Blocks.STONE_PRESSURE_PLATE), "the pressure plate is gone");
+            CompanionFactory.despawn(level.getServer(), companion);
+        });
+    }
+
+    /**
+     * 门里面是一块压力板:木板屋南墙有一扇木门,门里一格的地上是一块石压力板。她开门走出去,屋子的墙一块不少,门和压力板还在。
+     */
+    @GameTest(template = "floor16", timeoutTicks = 300, batch = ON_FOOT)
+    public static void a_pressure_plate_inside_the_door_does_not_make_her_break_the_wall(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        plankRoomAround(helper, 7, 7);
+        BlockPos doorLow = helper.absolutePos(new BlockPos(7, 2, 9));
+        BlockPos doorHigh = doorLow.above();
+        var lower = Blocks.OAK_DOOR.defaultBlockState()
+                .setValue(net.minecraft.world.level.block.DoorBlock.FACING, net.minecraft.core.Direction.SOUTH);
+        level.setBlockAndUpdate(doorLow, lower);
+        level.setBlockAndUpdate(doorHigh, lower.setValue(net.minecraft.world.level.block.DoorBlock.HALF,
+                net.minecraft.world.level.block.state.properties.DoubleBlockHalf.UPPER));
+        BlockPos plate = helper.absolutePos(new BlockPos(7, 2, 8));
+        level.setBlockAndUpdate(plate, Blocks.STONE_PRESSURE_PLATE.defaultBlockState());
+        int wallBefore = roomCount(helper, 7, 7, Blocks.OAK_PLANKS);
+        NumenPlayer companion = spawnAt(helper, "gametest_plate_house", new BlockPos(7, 2, 6), false);
+        BlockPos target = helper.absolutePos(new BlockPos(7, 2, 12));
+        ToolRun walk = lua(companion, "return minecraft.move.walk(" + xyz(target) + ")");
+
+        succeedWhen(helper, () -> {
+            Checks.assertTrue(helper, walk.done(), "the walk has not finished");
+            Checks.assertTrue(helper, walk.succeeded() && companion.blockPosition().distSqr(target) <= 2,
+                    "she did not get outside: " + walk.outcome());
+            Checks.assertTrue(helper, roomCount(helper, 7, 7, Blocks.OAK_PLANKS) == wallBefore, "a plank of the house is missing");
+            Checks.assertTrue(helper, level.getBlockState(doorLow).is(Blocks.OAK_DOOR) && level.getBlockState(doorHigh).is(Blocks.OAK_DOOR),
+                    "the door is gone");
+            Checks.assertTrue(helper, level.getBlockState(plate).is(Blocks.STONE_PRESSURE_PLATE), "the pressure plate is gone");
+            CompanionFactory.despawn(level.getServer(), companion);
+        });
+    }
+
     /** {@code minecraft.move.away}:离开一处至少几格,停下时离它够远,回执说还差 0。 */
     @GameTest(template = "floor16", timeoutTicks = 200, batch = ON_FOOT)
     public static void away_gets_far_enough_from_a_place(GameTestHelper helper) {
