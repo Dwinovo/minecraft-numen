@@ -43,6 +43,11 @@ final class TaskSlot {
         return record != null && record.getState() == TaskState.RUNNING && task.canRun(companion);
     }
 
+    /** 槽里的活是不是正在应付这个攻击者,见 {@link Task#dealingWith}。 */
+    boolean dealingWith(NumenPlayer companion, net.minecraft.world.entity.Entity attacker) {
+        return task != null && task.dealingWith(companion, attacker);
+    }
+
     /**
      * 放一个新任务进来,{@code runner} 是跑它的那个任务。槽里原来那个按<b>被换掉</b>结算并送结果——不能让它悄悄
      * 消失:模型手上握着它的 tool_call,那条调用要么有结果要么永远悬着。
