@@ -9,4 +9,4 @@ package com.dwinovo.numen.api.task;
  * @param activity 给主人看的一句(语言键 + 现场的词)
  * @param since    这次独占开始的游戏刻;收场的账用同一个值({@code ReflexAccount})
  */
-public record Hold(String reflex, String sentence, Activity activity, long since) {}
+public record BodyHold(String reflex, String sentence, Activity activity, long since) {}
