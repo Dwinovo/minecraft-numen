@@ -93,6 +93,8 @@ public final class CompanionRegistry {
 
     private final Database database;
     private volatile Map<UUID, Entry> entries = Map.of();
+    /** 每只同伴主人选定的设置:设置的标识 → 选项的标识。和 {@link #entries} 一样整张换掉。 */
+    private volatile Map<UUID, Map<String, String>> options = Map.of();
     private final String worldId;
 
     private CompanionRegistry(Database database, String worldId) {
@@ -106,7 +108,7 @@ public final class CompanionRegistry {
         ServerLifecycle.onStopped(() -> current = null);
     }
 
-    private record Stored(List<RosterBook.Row> rows, Optional<String> worldId) {
+    private record Stored(List<RosterBook.Row> rows, Optional<String> worldId, Map<String, Map<String, String>> options) {
     }
 
     /**
@@ -117,7 +119,7 @@ public final class CompanionRegistry {
         Stored stored;
         String worldId;
         try {
-            stored = database.read(reads -> new Stored(RosterBook.all(reads), RosterBook.worldId(reads))).join();
+            stored = database.read(reads -> new Stored(RosterBook.all(reads), RosterBook.worldId(reads), RosterBook.options(reads))).join();
             worldId = stored.worldId().orElse(null);
             if (worldId == null) {
                 String minted = UUID.randomUUID().toString();
@@ -136,6 +138,9 @@ public final class CompanionRegistry {
             read.put(UUID.fromString(row.companion()), entry(row));
         }
         loaded.entries = Map.copyOf(read);
+        Map<UUID, Map<String, String>> picked = new HashMap<>();
+        stored.options().forEach((companion, byOption) -> picked.put(UUID.fromString(companion), Map.copyOf(byOption)));
+        loaded.options = Map.copyOf(picked);
         return loaded;
     }
 
@@ -197,7 +202,30 @@ public final class CompanionRegistry {
         Map<UUID, Entry> next = new HashMap<>(entries);
         next.remove(companionUuid);
         entries = Map.copyOf(next);
+        Map<UUID, Map<String, String>> nextOptions = new HashMap<>(options);
+        nextOptions.remove(companionUuid);
+        options = Map.copyOf(nextOptions);
         return true;
+    }
+
+    /** 她这项设置主人选的是哪一项;没选过是 null(默认值由 {@link CompanionOptions} 给)。 */
+    public String optionOf(UUID companionUuid, String optionId) {
+        Map<String, String> picked = options.get(companionUuid);
+        return picked == null ? null : picked.get(optionId);
+    }
+
+    /** 记下主人给她选的一项;和已有的相同就什么也不改、什么也不写。 */
+    public void setOption(UUID companionUuid, String optionId, String choiceId) {
+        if (choiceId.equals(optionOf(companionUuid, optionId))) {
+            return;
+        }
+        Map<String, String> byOption = new HashMap<>(options.getOrDefault(companionUuid, Map.of()));
+        byOption.put(optionId, choiceId);
+        Map<UUID, Map<String, String>> next = new HashMap<>(options);
+        next.put(companionUuid, Map.copyOf(byOption));
+        options = Map.copyOf(next);
+        WorldDatabase.keep(database, "saving the setting " + optionId + " of companion " + companionUuid,
+                tx -> RosterBook.setOption(tx, companionUuid.toString(), optionId, choiceId));
     }
 
     /** Every companion that exists, whoever owns it. */
