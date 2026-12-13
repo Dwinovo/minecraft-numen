@@ -31,7 +31,8 @@ import java.util.stream.Collectors;
  * 设置是「不动」时本能不跑,她挨打由 {@code companion_hurt} 叫醒模型。
  *
  * <h2>一场应对</h2>
- * 从第一个危险出现到危险离开又过了 {@link #CALM_GRACE_TICKS} 刻,或者她死了;整场只收一份账。应对方式:
+ * 从第一个危险出现,到应对做完(追她的都倒下了或再没有她够得着的、躲避时都甩开了)而且危险离开又过了 {@link #CALM_GRACE_TICKS} 刻,
+ * 或者她死了;整场只收一份账。应对还在跑就不收:一群怪先后走上来是同一场,不按"这一刻谁进了击打距离"切成几场。应对方式:
  * <ul>
  *   <li><b>还手</b>:一场无差别的 {@link AttackCompanionTask},和模型派的 {@code attack} 是同一段代码,挥击、走位、退避都在那里;</li>
  *   <li><b>躲避</b>:{@link Fleeing},跑到追她的都在 {@code Menace.FLEE_DISTANCE} 格外;退不掉就改成就地还手。</li>
@@ -48,7 +49,7 @@ public final class MobDefenseChain implements Task, Reflex {
     public static final String ID = "mob_defense";
 
     /**
-     * 危险离开后还盯这么久才算真的没事。
+     * 应对做完、危险也离开后还盯这么久才算真的没事。
      *
      * <p>没有它,一只跟她跑得几乎一样快的怪会在边界上一进一出,每进出一次就重开一场应对。
      */
@@ -60,11 +61,11 @@ public final class MobDefenseChain implements Task, Reflex {
     /** 一场应对的两种方式。 */
     private enum Mode { FIGHT, FLEE }
 
-    /** 一场应对的账:方式、开始与最后一次见到危险的游戏时间、当前的应对、整场见过的追兵。 */
+    /** 一场应对的账:方式、开始与最后一次还有事(有危险,或应对还在跑)的游戏时间、当前的应对、整场见过的追兵。 */
     private static final class Episode {
         Mode mode;
         final long began;
-        long dangerSeenAt;
+        long engagedAt;
         Task response;
         /** 整场见过的追兵,按实体 id:收场时看哪些倒下了。 */
         final Map<Integer, Mob> seen = new LinkedHashMap<>();
@@ -72,7 +73,7 @@ public final class MobDefenseChain implements Task, Reflex {
         Episode(Mode mode, long now) {
             this.mode = mode;
             this.began = now;
-            this.dangerSeenAt = now;
+            this.engagedAt = now;
         }
     }
 
@@ -92,12 +93,11 @@ public final class MobDefenseChain implements Task, Reflex {
         if (episode == null) {
             return HostileResponse.of(companion) != HostileResponse.NOTHING && !dangers.isEmpty();
         }
-        if (!dangers.isEmpty()) {
-            episode.dangerSeenAt = now;
+        // 应对还在跑就不收:她走位、跑开的过程里怪常常不在击打距离内,不再是"危险",却还在追;打完没有、甩开没有由应对自己说
+        if (!dangers.isEmpty() || episode.response != null) {
+            episode.engagedAt = now;
         }
-        // 躲避着的时候追兵没走远就不收:跑开的过程里怪早已不在击打距离内,不再是"危险",却还在追
-        boolean running = episode.mode == Mode.FLEE && episode.response != null;
-        if (!running && now - episode.dangerSeenAt >= CALM_GRACE_TICKS) {
+        if (now - episode.engagedAt >= CALM_GRACE_TICKS) {
             end(companion);
             return false;
         }

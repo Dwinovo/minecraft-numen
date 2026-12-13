@@ -766,7 +766,8 @@ public class CombatGameTests {
     }
 
     /**
-     * 她手上有一件长活(等 30 秒)时尸壳一只接一只来:身体接管、打完、放手,槽里的活还是那一件、没有收尾,过程里没有急件,整场一份账。
+     * 她手上有一件长活(等 30 秒)时尸壳一只接一只来:身体接管、打完、放手,槽里的活还是那一件、没有收尾,过程里没有急件;
+     * 先后走上来的三只是同一场,放手时只有一份账,账里是三只。
      */
     @GameTest(template = "floor16", timeoutTicks = 500, batch = "numen_combat")
     public static void husks_arriving_one_after_another_do_not_disturb_a_job_she_holds(GameTestHelper helper) {
@@ -794,7 +795,11 @@ public class CombatGameTests {
         succeedWhen(helper, () -> {
             Checks.assertTrue(helper, arrived[0] == 3 && husks.stream().allMatch(h -> h.isDeadOrDying()),
                     "not every husk is down yet");
-            helper.assertTrue(accountsOf(companion).size() == 1, "not exactly one account: " + events(companion));
+            Checks.assertTrue(helper, com.dwinovo.numen.api.task.CompanionTickDispatcher.holdOf(companion) == null,
+                    "her body has not let go yet");
+            var accounts = accountsOf(companion);
+            Checks.assertTrue(helper, accounts.size() == 1 && accounts.get(0).text().contains("shown_args=\"minecraft:husk 3|"),
+                    "not exactly one account naming the three husks: " + events(companion));
             Checks.assertTrue(helper, urgentOf(companion).isEmpty(), "an urgent event woke her: " + urgentOf(companion));
             Checks.assertTrue(helper, wait.task() == job && !job.getState().isTerminal(),
                     "the job she held was replaced or ended: " + job.getState());
