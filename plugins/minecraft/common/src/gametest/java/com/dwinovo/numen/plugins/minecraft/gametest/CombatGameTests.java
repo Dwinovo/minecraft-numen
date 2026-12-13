@@ -6,6 +6,7 @@ import com.dwinovo.numen.api.gametest.Bodies;
 import com.dwinovo.numen.plugins.minecraft.combat.Menace;
 import com.dwinovo.numen.plugins.minecraft.combat.Swing;
 import com.dwinovo.numen.plugins.minecraft.nav.Trip;
+import com.dwinovo.numen.plugins.minecraft.task.chain.HostileResponse;
 import com.dwinovo.numen.api.entity.CompanionFactory;
 import com.dwinovo.numen.api.entity.NumenPlayer;
 import com.dwinovo.numen.api.task.TaskRecord;
@@ -361,12 +362,12 @@ public class CombatGameTests {
     }
 
     /**
-     * 打不过就跑归逃跑本能,跑不掉就就地还手:她只剩四颗心、手里有剑,一只僵尸追着她,脚下是悬在半空的一块 5×5 石台——四下
-     * 三十二格内没有能站的落点。逃跑本能先接过身体,找不到落点就让出来,留下一条说"没有退路"的本能事件;自卫接着打,僵尸挨了她的剑。
+     * 主人选了"躲避",可跑不掉就就地还手:手里有剑,一只僵尸追着她,脚下是悬在半空的一块 5×5 石台——四下
+     * 三十二格内没有能站的落点。这一场应对先躲,找不到落点就改成还手,僵尸挨了她的剑、倒在她手下,整场只留一份账,账里写的是战斗的结局。
      * 石台搬到两千格外、高处一块没人钉的地方,和隔壁场地不沾边,所以四下确实无处可去;她周围的区块由她这个玩家自己带起来,等她脚下进了实体刻再开始。本能事件进她的收件箱,读得到。
      */
-    @GameTest(template = "floor16", timeoutTicks = 396, batch = "numen_combat")
-    public static void an_outmatched_body_with_no_way_out_fights_back(GameTestHelper helper) {
+    @GameTest(template = "floor16", timeoutTicks = 500, batch = "numen_combat")
+    public static void a_body_told_to_run_with_nowhere_to_go_fights_back(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         BlockPos near = helper.absolutePos(BlockPos.ZERO);
         // 石台在场地东面两千多格外,远在真玩家之外;再按场地在批里的位置拉开,相邻场地的石台隔着六十格以上(她要的是三十二格内没有别的落点,
@@ -389,6 +390,7 @@ public class CombatGameTests {
         companion.getRandom().setSeed(ENTITY_SEED);
         companion.getInventory().add(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.IRON_SWORD));
         companion.getFoodData().setFoodLevel(20);
+        chooseResponse(companion, HostileResponse.FLEE);
         Zombie zombie = EntityType.ZOMBIE.create(level, EntitySpawnReason.STRUCTURE);
         Checks.assertTrue(helper, zombie != null, "zombie did not spawn");
 
@@ -397,8 +399,7 @@ public class CombatGameTests {
                         "the chunk she stands in is not entity-ticking yet"))
                 .thenIdle(40)
                 .thenExecute(() -> {
-                    // 进世界时血是满的:站稳了再压到四颗心,僵尸这才来
-                    companion.setHealth(8.0f);
+                    // 进世界时血是满的:站稳了僵尸才来
                     // 她不吃击退(由用例摆):僵尸一击会把她推开两格多,石台只有 5×5,从两百格高处掉下去就不是这条要看的"跑不掉就还手"了;
                     // 僵尸照常追着打(随机数定了种子,见 GameTestKit#ENTITY_SEED)
                     companion.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.KNOCKBACK_RESISTANCE)
@@ -409,15 +410,11 @@ public class CombatGameTests {
                     level.addFreshEntity(zombie);
                 })
                 .thenWaitUntil(() -> {
-                    var flee = GameTestKit.events(companion).stream()
-                            .filter(e -> e.type().equals(com.dwinovo.numen.api.agent.inbox.EventTypes.REFLEX)
-                                    && e.text().contains("reflex=\"flee\""))
-                            .toList();
-                    Checks.assertTrue(helper, !flee.isEmpty() && flee.get(0).text().contains("no way out"),
-                            "the flee instinct did not report that there was nowhere to run: "
-                                    + GameTestKit.events(companion));
-                    Checks.assertTrue(helper, zombie.getLastHurtByMob() == companion,
-                            "cornered, she did not fight back (zombie health " + zombie.getHealth() + ")");
+                    Checks.assertTrue(helper, zombie.isDeadOrDying() && zombie.getLastHurtByMob() == companion,
+                            "cornered, she did not fight the zombie down (zombie health " + zombie.getHealth() + ")");
+                    var accounts = accountsOf(companion);
+                    Checks.assertTrue(helper, accounts.size() == 1 && accounts.get(0).text().contains("shown=\"numen_minecraft.reflex.fight_won\""),
+                            "not exactly one account saying she won the fight: " + events(companion));
                 })
                 .thenExecute(() -> {
                     zombie.discard();
@@ -591,6 +588,26 @@ public class CombatGameTests {
         return zombie;
     }
 
+    /** 主人替她选了遇到敌对生物时的做法。 */
+    private static void chooseResponse(NumenPlayer companion, HostileResponse response) {
+        boolean set = com.dwinovo.numen.api.entity.CompanionOptions.set(companion.level().getServer(),
+                companion.getUUID(), HostileResponse.OPTION, response.id());
+        if (!set) {
+            throw new AssertionError("the hostile-mobs option is not declared");
+        }
+    }
+
+    /** 身体应对敌对生物那一条本能交到她手里的账。 */
+    private static List<com.dwinovo.numen.api.agent.inbox.EventQueue.Entry> accountsOf(NumenPlayer companion) {
+        return eventsOf(companion, com.dwinovo.numen.api.agent.inbox.EventTypes.REFLEX).stream()
+                .filter(e -> e.text().contains("reflex=\"mob_defense\"")).toList();
+    }
+
+    /** 此刻送到她手里的急件。 */
+    private static List<com.dwinovo.numen.api.agent.inbox.EventQueue.Entry> urgentOf(NumenPlayer companion) {
+        return events(companion).stream().filter(com.dwinovo.numen.api.agent.inbox.EventQueue.Entry::urgent).toList();
+    }
+
     /** 她收件箱里此刻某种类型的事件。 */
     private static List<com.dwinovo.numen.api.agent.inbox.EventQueue.Entry> eventsOf(NumenPlayer companion, String type) {
         return events(companion).stream().filter(e -> e.type().equals(type)).toList();
@@ -657,6 +674,7 @@ public class CombatGameTests {
     @GameTest(template = "floor16", timeoutTicks = 200, batch = "numen_combat")
     public static void being_hit_names_the_attacker_by_its_id_and_says_which_way(GameTestHelper helper) {
         NumenPlayer companion = spawnAt(helper, "gametest_hurt_label", new BlockPos(8, 2, 8), false);
+        chooseResponse(companion, HostileResponse.NOTHING);
         Zombie zombie = still(helper, new BlockPos(8, 2, 3));
         String id = com.dwinovo.numen.api.sdk.EntityLabel.of(zombie);
 
@@ -683,6 +701,7 @@ public class CombatGameTests {
     @GameTest(template = "floor16", timeoutTicks = 200, batch = "numen_combat")
     public static void a_hit_carries_her_off_even_while_she_holds_herself_still(GameTestHelper helper) {
         NumenPlayer companion = spawnAt(helper, "gametest_knocked", new BlockPos(8, 2, 8), false);
+        chooseResponse(companion, HostileResponse.NOTHING);
         Zombie zombie = still(helper, new BlockPos(8, 2, 3));
         net.minecraft.world.phys.Vec3 stood = companion.position();
         helper.onEachTick(() -> {
@@ -699,6 +718,168 @@ public class CombatGameTests {
                     Checks.assertTrue(helper, carried >= 1.0, "the knock did not carry her: she moved " + carried);
                     zombie.discard();
                     CompanionFactory.despawn(helper.getLevel().getServer(), companion);
+                })
+                .thenSucceed();
+    }
+
+    /** 一只拿着弓、盯着她的骷髅。 */
+    private static net.minecraft.world.entity.monster.skeleton.Skeleton archer(GameTestHelper helper, BlockPos rel, NumenPlayer target) {
+        var skeleton = EntityType.SKELETON.create(helper.getLevel(), EntitySpawnReason.STRUCTURE);
+        Checks.assertTrue(helper, skeleton != null, "skeleton did not spawn");
+        BlockPos at = helper.absolutePos(rel);
+        skeleton.getRandom().setSeed(ENTITY_SEED);
+        skeleton.snapTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 90.0f, 0.0f);
+        skeleton.setItemSlot(net.minecraft.world.entity.EquipmentSlot.MAINHAND,
+                new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.BOW));
+        skeleton.setTarget(target);
+        helper.getLevel().addFreshEntity(skeleton);
+        return skeleton;
+    }
+
+    /**
+     * 十二格外的骷髅射她:它从没走进过击打距离,可它打了她,所以是危险。身体自己去打倒它,她挨的每一箭都有人应付,
+     * 不叫醒模型(没有 companion_hurt,也不再有"盯上她"的事件),整场只交一份账。
+     */
+    @GameTest(template = "floor16", timeoutTicks = 600, batch = "numen_combat")
+    public static void a_far_archer_is_fought_down_without_waking_her(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        NumenPlayer companion = armedCompanion(helper, new BlockPos(2, 2, 8));
+        var skeleton = archer(helper, new BlockPos(14, 2, 8), companion);
+
+        succeedWhen(helper, () -> {
+            Checks.assertTrue(helper, skeleton.isDeadOrDying() && skeleton.getLastHurtByMob() == companion,
+                    "the archer is still up, or it did not fall to her");
+            Checks.assertTrue(helper, accountsOf(companion).size() == 1, "no single account yet: " + events(companion));
+            Checks.assertTrue(helper, eventsOf(companion, com.dwinovo.numen.api.agent.inbox.EventTypes.COMPANION_HURT).isEmpty()
+                            && events(companion).stream().noneMatch(e -> e.type().equals("targeted")),
+                    "she was told about the arrows while her body dealt with them: " + events(companion));
+            Checks.assertTrue(helper, urgentOf(companion).isEmpty(), "an urgent event woke her: " + urgentOf(companion));
+            CompanionFactory.despawn(level.getServer(), companion);
+        });
+    }
+
+    /**
+     * 她手上有一件长活(等 30 秒)时尸壳一只接一只来:身体接管、打完、放手,槽里的活还是那一件、没有收尾,过程里没有急件,整场一份账。
+     */
+    @GameTest(template = "floor16", timeoutTicks = 500, batch = "numen_combat")
+    public static void husks_arriving_one_after_another_do_not_disturb_a_job_she_holds(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        NumenPlayer companion = armedCompanion(helper, new BlockPos(8, 2, 8));
+        ToolRun wait = lua(companion, "minecraft.time.wait(30)");
+        TaskRecord<?> job = wait.task();
+        Checks.assertTrue(helper, job != null, "the wait was not accepted: " + wait.reply());
+        List<net.minecraft.world.entity.monster.zombie.Husk> husks = new java.util.ArrayList<>();
+        int[] arrived = {0};
+        helper.onEachTick(() -> {
+            long tick = helper.getTick();
+            if (arrived[0] < 3 && tick >= 5 + 40L * arrived[0]) {
+                var husk = EntityType.HUSK.create(level, EntitySpawnReason.STRUCTURE);
+                BlockPos at = helper.absolutePos(new BlockPos(arrived[0] % 2 == 0 ? 2 : 14, 2, 8));
+                husk.getRandom().setSeed(ENTITY_SEED);
+                husk.snapTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0.0f, 0.0f);
+                husk.setTarget(companion);
+                level.addFreshEntity(husk);
+                husks.add(husk);
+                arrived[0]++;
+            }
+        });
+
+        succeedWhen(helper, () -> {
+            Checks.assertTrue(helper, arrived[0] == 3 && husks.stream().allMatch(h -> h.isDeadOrDying()),
+                    "not every husk is down yet");
+            helper.assertTrue(accountsOf(companion).size() == 1, "not exactly one account: " + events(companion));
+            Checks.assertTrue(helper, urgentOf(companion).isEmpty(), "an urgent event woke her: " + urgentOf(companion));
+            Checks.assertTrue(helper, wait.task() == job && !job.getState().isTerminal(),
+                    "the job she held was replaced or ended: " + job.getState());
+            CompanionFactory.despawn(level.getServer(), companion);
+        });
+    }
+
+    /**
+     * 主人选了"躲避":僵尸追她,她往远处跑、一剑不还;追她的东西没了(这里是被收走),整场只留一份账,说的是她躲开了。
+     */
+    @GameTest(template = "floor16", timeoutTicks = 400, batch = "numen_combat")
+    public static void told_to_run_she_runs_and_reports_that_she_got_away(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        NumenPlayer companion = armedCompanion(helper, new BlockPos(8, 2, 8));
+        chooseResponse(companion, HostileResponse.FLEE);
+        Zombie zombie = spawnZombie(helper, new BlockPos(11, 2, 8), companion);
+        Vec3 start = zombie.position();
+        float full = zombie.getHealth();
+
+        steps(helper)
+                .thenIdle(60)
+                .thenExecute(() -> {
+                    Checks.assertTrue(helper, zombie.getHealth() == full, "she hit the zombie instead of running");
+                    Checks.assertTrue(helper, companion.distanceTo(zombie) > 0 && accountsOf(companion).isEmpty(),
+                            "the account came before the chase was over: " + events(companion));
+                    Checks.assertTrue(helper, com.dwinovo.numen.api.task.CompanionTickDispatcher.holdOf(companion) != null,
+                            "her body does not say it is running");
+                    zombie.discard();
+                })
+                .thenWaitUntil(() -> {
+                    var accounts = accountsOf(companion);
+                    Checks.assertTrue(helper, accounts.size() == 1
+                                    && accounts.get(0).text().contains("shown=\"numen_minecraft.reflex.fled\""),
+                            "not exactly one account saying she got away: " + events(companion));
+                })
+                .thenExecute(() -> CompanionFactory.despawn(level.getServer(), companion))
+                .thenSucceed();
+    }
+
+    /**
+     * 主人选了"不动":僵尸打她,她不还手、身体不接管、没有本能的账;每一下挨打都照常叫醒模型。
+     */
+    @GameTest(template = "floor16", timeoutTicks = 300, batch = "numen_combat")
+    public static void told_to_do_nothing_she_stands_and_every_hit_reaches_her(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        NumenPlayer companion = armedCompanion(helper, new BlockPos(8, 2, 8));
+        chooseResponse(companion, HostileResponse.NOTHING);
+        Zombie zombie = spawnZombie(helper, new BlockPos(11, 2, 8), companion);
+        float full = zombie.getHealth();
+
+        steps(helper)
+                .thenIdle(70)   // 刚进世界的玩家有一小段出生保护
+                .thenWaitUntil(() -> Checks.assertTrue(helper, 
+                        !eventsOf(companion, com.dwinovo.numen.api.agent.inbox.EventTypes.COMPANION_HURT).isEmpty(),
+                        "the zombie's hit did not reach her"))
+                .thenExecute(() -> {
+                    Checks.assertTrue(helper, zombie.getHealth() == full, "she fought back although she was told not to");
+                    Checks.assertTrue(helper, eventsOf(companion, com.dwinovo.numen.api.agent.inbox.EventTypes.REFLEX).isEmpty()
+                                    && com.dwinovo.numen.api.task.CompanionTickDispatcher.holdOf(companion) == null,
+                            "her body took over although she was told to do nothing: " + events(companion));
+                    zombie.discard();
+                    CompanionFactory.despawn(level.getServer(), companion);
+                })
+                .thenSucceed();
+    }
+
+    /**
+     * 打她的怪是她不许打的(主人把"打实体"定成不许):不是危险,身体不接管;她站着被打,这一下照常叫醒模型。
+     */
+    @GameTest(template = "floor16", timeoutTicks = 200, batch = "numen_combat")
+    public static void a_mob_she_may_not_fight_hits_her_and_reaches_her(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        NumenPlayer companion = spawnAt(helper, "gametest_forbidden_foe", new BlockPos(8, 2, 8), false);
+        var owner = presentSeatedOwner(helper, companion, "gametest_pacifist");
+        com.dwinovo.numen.api.permission.PermissionStore.of(level.getServer(), owner.getUUID()).edit(companion.getUUID(),
+                new com.dwinovo.numen.permission.Edit.SetTier(com.dwinovo.numen.permission.Verb.ATTACK,
+                        com.dwinovo.numen.permission.Tier.DENY));
+        Zombie zombie = still(helper, new BlockPos(8, 2, 6));
+
+        steps(helper)
+                .thenIdle(70)   // 刚进世界的玩家有一小段出生保护
+                .thenExecute(() -> companion.hurt(zombie.damageSources().mobAttack(zombie), 3.0f))
+                .thenIdle(5)
+                .thenExecute(() -> {
+                    Checks.assertTrue(helper, eventsOf(companion, com.dwinovo.numen.api.agent.inbox.EventTypes.COMPANION_HURT).size() == 1,
+                            "the hit did not reach her: " + events(companion));
+                    Checks.assertTrue(helper, eventsOf(companion, com.dwinovo.numen.api.agent.inbox.EventTypes.REFLEX).isEmpty()
+                                    && com.dwinovo.numen.api.task.CompanionTickDispatcher.holdOf(companion) == null,
+                            "her body took over against a mob she may not fight: " + events(companion));
+                    zombie.discard();
+                    leave(owner);
+                    CompanionFactory.despawn(level.getServer(), companion);
                 })
                 .thenSucceed();
     }
