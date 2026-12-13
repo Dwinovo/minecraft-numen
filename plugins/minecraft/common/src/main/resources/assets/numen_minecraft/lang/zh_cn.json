@@ -13,6 +13,10 @@
   "numen_minecraft.activity.wait": "等待 %s 秒",
   "numen_minecraft.activity.watch": "盯着看,最多 %s 秒",
   "numen_minecraft.activity.fighting": "战斗中",
+  "numen_minecraft.activity.fleeing": "躲避中",
+  "numen_minecraft.activity.fall_save": "缓冲坠落中",
+  "numen_minecraft.activity.breathing": "换气中",
+  "numen_minecraft.activity.unsticking": "脱困中",
   "numen_minecraft.activity.build": "搭建 %1$s/%2$s",
   "numen_minecraft.activity.drop": "丢出 %1$s 个 %2$s",
   "numen_minecraft.activity.eat": "吃 %s",
@@ -29,5 +33,13 @@
   "numen_minecraft.option.hostile_mobs": "遇到敌对生物时",
   "numen_minecraft.option.hostile_mobs.fight": "还手",
   "numen_minecraft.option.hostile_mobs.nothing": "不动",
-  "numen_minecraft.option.hostile_mobs.flee": "躲避"
+  "numen_minecraft.option.hostile_mobs.flee": "躲避",
+  "numen_minecraft.reflex.fight_won": "战斗结束:击败 %1$s,生命值 %2$s/%3$s",
+  "numen_minecraft.reflex.fight_over": "战斗结束:生命值 %1$s/%2$s",
+  "numen_minecraft.reflex.fight_died": "战斗结束:被 %s 击杀",
+  "numen_minecraft.reflex.fled": "已脱离:生命值 %1$s/%2$s",
+  "numen_minecraft.reflex.flee_died": "躲避结束:被 %s 击杀",
+  "numen_minecraft.reflex.landed": "已落地",
+  "numen_minecraft.reflex.breathed": "已换气",
+  "numen_minecraft.reflex.freed": "已脱困"
 }

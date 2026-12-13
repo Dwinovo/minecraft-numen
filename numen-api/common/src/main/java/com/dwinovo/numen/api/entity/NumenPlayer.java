@@ -479,6 +479,7 @@ public final class NumenPlayer extends ServerPlayer {
     @Override
     public void die(net.minecraft.world.damagesource.DamageSource cause) {
         this.deathMessage = getCombatTracker().getDeathMessage().getString();
+        this.killedBy = killerOf(cause);
         super.die(cause);
         if (isDeadOrDying()) {
             Companions.onDeath(this);
@@ -498,9 +499,28 @@ public final class NumenPlayer extends ServerPlayer {
         }
     }
 
+    /**
+     * 上一次是被什么杀死的:有凶手实体就是它的种类注册名(如 {@code minecraft:zombie}),没有就是伤害种类的注册名
+     * (如 {@code minecraft:lava});还没死过则 null。本能的收场账用它说"被谁击杀"。
+     */
+    private String killedBy;
+
+    private static String killerOf(net.minecraft.world.damagesource.DamageSource cause) {
+        net.minecraft.world.entity.Entity killer = cause.getEntity();
+        if (killer != null) {
+            return net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getKey(killer.getType()).toString();
+        }
+        return cause.typeHolder().unwrapKey().map(key -> key.location().toString()).orElse("unknown");
+    }
+
     /** 上一次的死因(原版死亡消息原文);还没死过则 null。 */
     public String deathMessage() {
         return deathMessage;
+    }
+
+    /** 上一次是被什么杀死的,见 {@link #killedBy};还没死过则 null。 */
+    public String killedBy() {
+        return killedBy;
     }
 
     /** 代她答话的那一半(她没有客户端);下行包由 {@code MixinServerGamePacketListener} 交到这里。 */

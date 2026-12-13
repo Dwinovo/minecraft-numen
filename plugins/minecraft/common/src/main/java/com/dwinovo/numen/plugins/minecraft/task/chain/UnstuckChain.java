@@ -3,6 +3,9 @@ package com.dwinovo.numen.plugins.minecraft.task.chain;
 
 import com.dwinovo.numen.plugins.minecraft.nav.Trip;
 import com.dwinovo.numen.api.entity.Controls;
+import com.dwinovo.numen.api.task.Activity;
+import com.dwinovo.numen.api.task.Hold;
+import com.dwinovo.numen.api.task.ReflexAccount;
 import com.dwinovo.numen.api.task.Task;
 import com.dwinovo.numen.api.task.TaskState;
 import com.dwinovo.numen.api.entity.NumenPlayer;
@@ -27,6 +30,8 @@ public final class UnstuckChain implements Task, com.dwinovo.numen.api.task.refl
     /** 一阵挣脱之后,这么多刻不再醒:让路线从她挣到的地方接着走,走不动了它会再说。 */
     private static final int REARM_TICKS = 40;
 
+    /** 这一阵挣脱开始的游戏刻;{@code wanderTicksLeft > 0} 时有意义。 */
+    private long heldSince;
     private int wanderTicksLeft;
     private float wanderYaw;
     private int rearm;
@@ -48,14 +53,24 @@ public final class UnstuckChain implements Task, com.dwinovo.numen.api.task.refl
             // Begin a fresh break-out: pick a new heading (turn ~137° off current so
             // repeated attempts fan out).
             wanderTicksLeft = WANDER_TICKS;
+            heldSince = companion.level().getGameTime();
             wanderYaw = companion.getYRot() + 137.0f;
         }
         driveWander(companion);
         if (--wanderTicksLeft <= 0) {
+            Hold held = hold(companion);
             companion.controls().stop();
             rearm = REARM_TICKS;
+            ReflexAccount.finished(companion, held, Activity.of("numen_minecraft.reflex.freed"),
+                    "Your body worked itself free of the terrain on its own.");
         }
         return TaskState.RUNNING;
+    }
+
+    @Override
+    public Hold hold(NumenPlayer companion) {
+        return wanderTicksLeft > 0 ? new Hold(id(), "Your body is working itself free of the terrain on its own.",
+                Activity.of("numen_minecraft.activity.unsticking"), heldSince) : null;
     }
 
     @Override
