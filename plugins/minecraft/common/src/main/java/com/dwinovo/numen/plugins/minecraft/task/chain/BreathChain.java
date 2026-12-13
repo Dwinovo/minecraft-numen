@@ -231,7 +231,7 @@ public final class BreathChain implements Task, Reflex {
         BodyHold held = hold(companion);
         active = false;
         opening = null;
-        ReflexAccount.finished(companion, held, Activity.of("numen_minecraft.reflex.breathed"),
+        ReflexAccount.finished(companion, held, "up", Activity.of("numen_minecraft.reflex.breathed"),
                 "Your body swam up for air on its own and your lungs are full again.");
     }
 

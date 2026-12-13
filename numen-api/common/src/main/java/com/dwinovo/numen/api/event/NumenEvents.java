@@ -329,6 +329,31 @@ public final class NumenEvents {
         return m.find() ? unescape(m.group(1)) : null;
     }
 
+    /** 一段文字里写着的事件的开头那一截。 */
+    private static final Pattern WRITTEN = Pattern.compile("<event kind=\"([^\"]*)\"([^>]*)>");
+    private static final Pattern ATTRIBUTE = Pattern.compile(" ([A-Za-z_]+)=\"([^\"]*)\"");
+
+    /**
+     * 一段文字(交给模型的一条消息、收件箱里的一个条目)里写着的这一种事件,各自的属性,按出现的先后;属性名到值,值已还原。
+     * 主人的面板要把一种事件画出来时从这里读。
+     */
+    public static List<Map<String, String>> attributesOf(String text, String type) {
+        List<Map<String, String>> out = new java.util.ArrayList<>();
+        Matcher event = WRITTEN.matcher(text);
+        while (event.find()) {
+            if (!event.group(1).equals(type)) {
+                continue;
+            }
+            Map<String, String> attrs = new LinkedHashMap<>();
+            Matcher attr = ATTRIBUTE.matcher(event.group(2));
+            while (attr.find()) {
+                attrs.put(attr.group(1), unescape(attr.group(2)));
+            }
+            out.add(attrs);
+        }
+        return out;
+    }
+
     /**
      * 发一条世界事件,送进她的收件箱。
      *
