@@ -28,9 +28,7 @@ class ActivityAttrsTest {
                 + "<event kind=\"hurt\" since=\"1\" seconds=\"1\" icon=\"x\" shown=\"k\">ouch</event>\n"
                 + "</events>\n<query><event kind=\"reflex\" since=\"soon\" seconds=\"1\" icon=\"x\" shown=\"k\"></query>";
 
-        List<ReflexAccount.Told> told = com.dwinovo.numen.api.event.NumenEvents
-                .attributesOf(text, com.dwinovo.numen.api.agent.inbox.EventTypes.REFLEX).stream()
-                .map(ReflexAccount::read).filter(java.util.Objects::nonNull).toList();
+        List<ReflexAccount.Told> told = ReflexAccount.in(text);
 
         assertEquals(List.of(new ReflexAccount.Told("mob_defense", 1200, 14, "sword",
                 Activity.of("k.won", "minecraft:zombie 3", 14, 20), false)), told);

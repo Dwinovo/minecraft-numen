@@ -69,6 +69,8 @@ import com.dwinovo.numen.api.seat.SeatState;
 import com.dwinovo.numen.api.sdk.ClientContext;
 import com.dwinovo.numen.api.sdk.EntityLabel;
 import com.dwinovo.numen.api.store.JsonDoc;
+import com.dwinovo.numen.api.task.BodyHold;
+import com.dwinovo.numen.api.task.ReflexAccount;
 import com.dwinovo.numen.api.task.Schedule;
 import com.google.gson.JsonObject;
 
@@ -174,6 +176,10 @@ public final class LoopHost implements ClientContext {
     private volatile boolean seated;
     /** 她此刻在写的会话(对话记录的那一份);座位上开了对话记录之后才有。 */
     private UUID conversation;
+    /** 主人这台电脑此刻看到的、独占着她身体的那条本能;没有是 {@code null}。 */
+    private BodyHold held;
+    /** 已经记进这一份会话的独占(按开始的游戏刻):一次独占在对话流里只占一行,位置是这份记录头一回知道它的地方。 */
+    private final java.util.Set<Long> heldMarked = new java.util.HashSet<>();
     /** 上一刻驾驶席在不在外接大脑手里,只用来找翻转的那一下。 */
     private boolean wasDriving;
     /** 外接大脑正在跑的那个调用要收的进展;没有在跑的是 {@code null}。 */
@@ -214,6 +220,8 @@ public final class LoopHost implements ClientContext {
                 consumedNow(consumed);
                 conversation = UUID.randomUUID();
                 parts.seat().newConversation(companion, conversation, consumed);
+                heldMarked.clear();
+                markKnownHolds();
             }
 
             @Override
@@ -454,6 +462,47 @@ public final class LoopHost implements ClientContext {
         }
         seated = true;
         Constants.LOG.info("[numen-mind#{}] seated at generation {} with {} queued", companion, generation, queue.size());
+        heldMarked.clear();
+        for (JsonObject row : record.opening().rows()) {
+            JsonObject mark = Rows.attached(row, Rows.BODY_HELD);
+            if (mark != null) {
+                heldMarked.add(BodyHold.markedSince(mark));
+            }
+        }
+        markKnownHolds();
+    }
+
+    /**
+     * 这一份会话此刻该知道的独占都记上:还排着没交的账,和此刻独占着她身体的那一件。接上一份记录(坐上座位)、
+     * 换了一份新的(清空)时各做一次,此后的由 {@link #held} 与收到的条目接着记。
+     */
+    private void markKnownHolds() {
+        queue.entries().forEach(this::markAccounts);
+        held(held);
+    }
+
+    /**
+     * 主人这台电脑看到她的身体被一条本能独占着({@code null} = 没有):头一回见到的这一次记进她的记录,对话流里它的一行从这里起。
+     * 模型读的身体的样子不走这里(那是座位上 {@code state/get} 的事),这里只管记录里这一行什么时候落下。
+     */
+    public void held(BodyHold hold) {
+        held = hold;
+        if (hold != null) {
+            markHeld(hold.reflex(), hold.since());
+        }
+    }
+
+    /** 收到的条目里有本能交的账、而它那一次独占记录还不知道(开始时大脑不在、或短到主人这边没来得及看见):记在这里。 */
+    private void markAccounts(EventQueue.Entry entry) {
+        if (EventTypes.REFLEX.equals(entry.type())) {
+            ReflexAccount.in(entry.text()).forEach(told -> markHeld(told.reflex(), told.since()));
+        }
+    }
+
+    private void markHeld(String reflex, long since) {
+        if (seated && heldMarked.add(since)) {
+            convo.attach(Rows.BODY_HELD, BodyHold.mark(reflex, since));
+        }
     }
 
     /**
@@ -533,6 +582,7 @@ public final class LoopHost implements ClientContext {
         generation = Math.max(generation, event.generation());
         EventQueue.Entry entry = event.entry();
         rememberWaking(event);
+        markAccounts(entry);
         switch (event.type()) {
             case EventTypes.DEATH -> {
                 loop.halt(HaltReason.DEATH, entry.text());

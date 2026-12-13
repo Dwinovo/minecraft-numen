@@ -484,6 +484,42 @@ class LoopHostTest {
         assertTrue(context.contains("你好呀") && context.contains("好的"), "the earlier conversation came with the seat: " + context);
     }
 
+    /** 一份本能的账,照服务端发出来的样子。 */
+    private static EventQueue.Entry account(String reflex, long since, long ts) {
+        java.util.Map<String, String> attrs = new java.util.LinkedHashMap<>();
+        attrs.put("reflex", reflex);
+        attrs.put("since", String.valueOf(since));
+        attrs.put("seconds", "3");
+        attrs.put("icon", "sword");
+        com.dwinovo.numen.api.task.ActivityAttrs.put(attrs, com.dwinovo.numen.api.task.Activity.of("k.over"));
+        return com.dwinovo.numen.api.event.NumenEvents.entry(0L, EventTypes.REFLEX, attrs, "Your body fought.", ts, false);
+    }
+
+    /** 记录里记下的各次独占开始的游戏刻,按行的先后。 */
+    private List<Long> heldRows() {
+        return world.rows(HER).stream()
+                .map(row -> com.dwinovo.numen.api.agent.llm.Rows.attached(row, com.dwinovo.numen.api.agent.llm.Rows.BODY_HELD))
+                .filter(java.util.Objects::nonNull).map(com.dwinovo.numen.api.task.BodyHold::markedSince).toList();
+    }
+
+    @Test
+    void aHoldOfHerBodyTakesOneRowInTheRecordWhereTheRecordFirstLearnsOfIt() throws Exception {
+        com.dwinovo.numen.api.task.BodyHold fight = new com.dwinovo.numen.api.task.BodyHold("mob_defense",
+                "Your body is fighting.", com.dwinovo.numen.api.task.Activity.of("k.fighting"), 1200L);
+
+        host.held(fight);
+        host.held(fight);
+        seats.publish(HER, account("mob_defense", 1200L, 5L));   // 这一次开始时就记过了
+        seats.publish(HER, account("mlg", 1500L, 6L));           // 这一次短到这边没看见它开始:账到的时候记下
+        until("both accounts arrived", () -> host.inbox().entries().size() == 2);
+        until("the rows are on the server", () -> heldRows().size() >= 2);
+        assertEquals(List.of(1200L, 1500L), heldRows());
+
+        anotherComputer();   // 排着的两份账随座位又来一遍:记录里已经有它们的行
+
+        assertEquals(List.of(1200L, 1500L), heldRows());
+    }
+
     @Test
     void aGoalLivesInTheRecordSoTheNextBrainStillHasIt() throws Exception {
         host.setGoal(com.dwinovo.numen.api.agent.goal.GoalState.of("挖 64 个铁", 1_000L), "/goal 挖 64 个铁");
