@@ -2,6 +2,9 @@ package com.dwinovo.numen.plugins.minecraft.task.chain;
 
 import com.dwinovo.numen.api.entity.Controls;
 import com.dwinovo.numen.api.task.CompanionTickDispatcher;
+import com.dwinovo.numen.api.task.Activity;
+import com.dwinovo.numen.api.task.Hold;
+import com.dwinovo.numen.api.task.ReflexAccount;
 import com.dwinovo.numen.api.task.Task;
 import com.dwinovo.numen.api.task.TaskRecord;
 import com.dwinovo.numen.api.task.TaskState;
@@ -60,6 +63,8 @@ public final class BreathChain implements Task, Reflex {
 
     /** 正在接管。 */
     private boolean active;
+    /** 这一回接管开始的游戏刻;只在 {@link #active} 时有意义。 */
+    private long heldSince;
     private Opening opening;
     private long locatedAt;
 
@@ -80,8 +85,7 @@ public final class BreathChain implements Task, Reflex {
             if (stillSurfacing(companion)) {
                 return true;
             }
-            active = false;
-            opening = null;
+            finished(companion);
             return false;
         }
         if (!companion.isEyeInFluid(FluidTags.WATER)) {
@@ -113,6 +117,7 @@ public final class BreathChain implements Task, Reflex {
     public TaskState tick(NumenPlayer companion) {
         if (!active) {
             active = true;
+            heldSince = companion.level().getGameTime();
             tell(companion, locate(companion));
         }
         companion.controls().releaseAll();
@@ -203,24 +208,40 @@ public final class BreathChain implements Task, Reflex {
         return breathable(level, above, level.getBlockState(above));
     }
 
-    /** 这一次接管只告诉她一条:顶掉了什么、为什么;找不到开口是急件。 */
+    /** 找不到透气口是要她当场决定的险情,急件;别的情形不在开头说,收场时有账。 */
     private void tell(NumenPlayer companion, Opening toward) {
-        TaskRecord<?> paused = CompanionTickDispatcher.currentTaskFor(companion.getUUID());
-        String air = Math.max(0, companion.getAirSupply() / 20) + "s of air";
-        String interrupted = paused == null ? "I was idle under water" : "I paused \"" + paused.describe() + "\"";
         if (!toward.found()) {
+            TaskRecord<?> paused = CompanionTickDispatcher.currentTaskFor(companion.getUUID());
+            String air = Math.max(0, companion.getAirSupply() / 20) + "s of air";
+            String interrupted = paused == null ? "I was idle under water" : "I paused \"" + paused.describe() + "\"";
             NumenReflexes.alert(companion, this, interrupted + ": drowning under a sealed ceiling with " + air
                     + " left and no opening within " + AIR_SEARCH_RADIUS
                     + " blocks of connected water; I need an air hole dug or a way out");
-            return;
         }
-        NumenReflexes.report(companion, this, interrupted + " to swim up for a breath: " + air + " left, about "
-                + Math.round(toward.ticks() / 20) + "s from air" + (paused == null ? "" : "; it carries on once my air is back"));
+    }
+
+    @Override
+    public Hold hold(NumenPlayer companion) {
+        return active ? new Hold(id(), "Your body is swimming up for air on its own.",
+                Activity.of("numen_minecraft.activity.breathing"), heldSince) : null;
+    }
+
+    /** 换够气放手:这一回的账交出去。 */
+    private void finished(NumenPlayer companion) {
+        Hold held = hold(companion);
+        active = false;
+        opening = null;
+        ReflexAccount.finished(companion, held, Activity.of("numen_minecraft.reflex.breathed"),
+                "Your body swam up for air on its own and your lungs are full again.");
     }
 
     @Override
     public void stop(NumenPlayer companion, StopReason why) {
-        // 没有跨刻的身体状态要收;接管到换够气才算完,被更先的反射顶掉也只是暂停
+        // 接管到换够气才算完,被更先的反射顶掉也只是暂停;身体没了不记账,死讯里有
+        if (why == StopReason.BODY_GONE) {
+            active = false;
+            opening = null;
+        }
     }
 
     @Override
