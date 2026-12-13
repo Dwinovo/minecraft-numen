@@ -384,6 +384,8 @@ public final class NumenScreen extends Screen {
     private final class HerHost implements com.dwinovo.numen.api.client.screen.chat.HerActions {
         @Override public void edit(UUID her) { editCompanion(her); }
 
+        @Override public void option(UUID her, String option, int x, int y) { openOptionMenu(her, option, x, y); }
+
         @Override public void note(UUID her, String name) { openNote(her, name); }
 
         @Override public void schedule(UUID her, String id) { openSchedule(her, id); }
@@ -1132,6 +1134,25 @@ public final class NumenScreen extends Screen {
     private void openContextMenu(java.util.List<PopupMenu.Item> items, double mx, double my) {
         if (contextMenu == null) contextMenu = new PopupMenu(font);
         contextMenu.open(overlayUi, items, (int) mx, (int) my, mx + 120 < railX + panelW);
+    }
+
+    /**
+     * 她的一项设置的那几样,贴着资料面板上那一行的下边开出来、和那一行一样宽:此刻挑的那一样带勾,点哪样就请服务端记哪样
+     * (记在名册里,随后推来的名册里就是新挑的)。
+     */
+    private void openOptionMenu(UUID her, String optionId, int x, int y) {
+        NumenRoster.Entry entry = NumenRoster.instance().entry(her);
+        var option = NumenRoster.instance().options().stream().filter(o -> o.id().equals(optionId)).findFirst().orElse(null);
+        if (entry == null || option == null) return;
+        String picked = entry.options().get(optionId);
+        java.util.List<PopupMenu.Item> items = new java.util.ArrayList<>();
+        for (var choice : option.choices()) {
+            items.add(PopupMenu.Item.choice(I18n.get(choice.nameKey()), choice.id().equals(picked),
+                    () -> com.dwinovo.numen.api.network.NumenNetwork.sendToServer(
+                            new com.dwinovo.numen.api.network.payload.SetCompanionOptionPayload(her, optionId, choice.id()))));
+        }
+        if (contextMenu == null) contextMenu = new PopupMenu(font);
+        contextMenu.open(overlayUi, items, x, y + 2, true, com.dwinovo.numen.api.client.ui.part.ProfilePane.ROW_W);
     }
 
     /** 按左栏的顺序切到上一个或下一个会话,到头绕回去。 */
