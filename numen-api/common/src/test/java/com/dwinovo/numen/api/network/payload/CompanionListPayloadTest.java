@@ -25,7 +25,7 @@ class CompanionListPayloadTest {
                 new CompanionListPayload.Entry(HER, "小焰", true, Attendance.Outside.byServer("挂机"), "skin:steve",
                         Map.of("minecraft.hostile_mobs", "flee")),
                 new CompanionListPayload.Entry(UUID.randomUUID(), "阿岩", false, Attendance.Outside.NONE, "", Map.of())),
-                List.of(new CompanionOption("minecraft.hostile_mobs", "numen.option.name",
+                List.of(new CompanionOption("minecraft.hostile_mobs", "numen.option.name", "sword",
                         List.of(new CompanionOption.Choice("fight", "numen.option.fight"),
                                 new CompanionOption.Choice("flee", "numen.option.flee")), "fight")));
 
