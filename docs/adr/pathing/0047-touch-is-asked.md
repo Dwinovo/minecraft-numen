@@ -2,6 +2,7 @@
 
 - 状态:已接受
 - 日期:2026-12-06
+- 修订:2026-12-13(#193)删去 `TRIGGERS`:踩压力板、穿绊线不伤身也不坏,是普通的格,出厂规格不再排除它们
 - 起因:#168(主人站在麦田里叫她,她在田外垫方块、从麦子上方搭桥过来)
 - 另见:control [0020](../control/0020-questions-answered-by-whoever-knows.md)(扩展点是一个问题)、[0046](0046-changes-come-last.md)(改地形排在后面)
 
@@ -18,7 +19,7 @@
 2. **两条规则压在一起。** "从高处落上去会踩坏"这一条本来就有(`Contact` 里的 `TRAMPLES`,往下走、掉落、跑酷落点都问),上面又压着整类排除,
    精确的那条默认轮不到。"多高算高"在四种走法里各写了一遍 `> 0.5`;起跳的走法一律按"不是从高处"交,起跳后落差其实可以超过半格。
 3. **伤身方块的名单有两份。** 走路读 `Semantics`,滑翔选落点(`Landings.harmless`)自己又抄了十种,两份不一样(一份有没点着的营火,一份有末地传送门)。
-4. **名单是寻路自己认出来的。** 哪种方块伤身、会触发、会踩坏,由 `Semantics` 按方块的类与名字认;模组的方块不继承这几个类就认不出,
+4. **名单是寻路自己认出来的。** 哪种方块伤身、会踩坏,由 `Semantics` 按方块的类与名字认;模组的方块不继承这几个类就认不出,
    插件、整合包也没有地方说。这正是 control 0020 要改掉的做法:各家模组没有共同的父类,认类答不了,要改成问。
 
 ## 主流怎么做
@@ -38,12 +39,11 @@
    - 避不避开、多高算从高处:只在寻路这一边判(决定 5)。
    - 问一次记住:按方块状态问,不按位置(决定 4)。
 
-2. **答案是固定的四种事实**(`numen-api` 的 `Touch`),一个回答者可以说几种,不认得就不说:
+2. **答案是固定的三种事实**(`numen-api` 的 `Touch`),一个回答者可以说几种,不认得就不说:
 
    | 事实 | 含义 | 原版里是谁 |
    |---|---|---|
    | `HURTS` | 碰了掉血、被困住或被带走 | 着火的方块(原版寻路的同一个判据)、仙人掌、甜浆果丛、凋灵玫瑰、细雪、蜘蛛网、末地传送门与折跃门 |
-   | `TRIGGERS` | 碰了会触发 | 压力板、绊线 |
    | `BREAKS_UNDERFOOT` | 站着、踩着走就可能坏 | 海龟蛋 |
    | `BREAKS_ON_LANDING` | 从半格以上落上去可能坏,平着走不坏 | 耕地、海龟蛋 |
 
@@ -54,12 +54,12 @@
    - 一圈回答取并集:只能添,不能改别人说的。一个回答者出错只丢它那一条、记进日志点它的名字。
    - 没人答的方块就是普通方块。
 
-4. **原版也是提供者。** 原版那张名单是一个回答者,和插件从同一扇门登记,寻路里不再有按类按名字认"伤身、触发、踩坏"的代码。
+4. **原版也是提供者。** 原版那张名单是一个回答者,和插件从同一扇门登记,寻路里不再有按类按名字认"伤身、踩坏"的代码。
    这个回答者放在寻路模块里(寻路模块是 Minecraft 插件的一部分):寻路规划评测与寻路的单测看不到 `plugins/minecraft/common`,
    它们要的是同一份原版答案,不另抄一份。
 
 5. **寻路这一边只做三件事。**
-   - **换算**:四种事实各对应寻路自己的一个格子种类(`Kind`),换算只在 `Semantics` 一处。
+   - **换算**:三种事实各对应寻路自己的一个格子种类(`Kind`),换算只在 `Semantics` 一处。
    - **记住**:按状态缓存的表(`StateTable`)照旧;回答者登记或撤回之后(`Question` 的登记表变了)整张表作废重问,从它推出来的表
      (`CellFlags`)一起作废。作废的判断只在缓存这一处。
    - **判**:出厂规格排除哪几类照旧只在 `RouteSpec`;"从高处落上去会踩坏"只在 `Contact`,各种走法交给它的是落地那一下的落差
@@ -93,12 +93,12 @@
 
 ## 实现说明
 
-- 题与门:`Questions.BLOCK_TOUCH`(`Question<BlockTouch>`);`numen-api` 新包 `com.dwinovo.numen.api.block`:`Touch`(四种事实)、
+- 题与门:`Questions.BLOCK_TOUCH`(`Question<BlockTouch>`);`numen-api` 新包 `com.dwinovo.numen.api.block`:`Touch`(三种事实)、
   `BlockTouch`(回答者,只看方块状态)、`Touches`(问一圈:`of(state)` 取并集,一个回答者抛异常只丢它那一条、日志点它的名字与题;
   `revision()` 交出登记版本)。`Question.revision()` 是通用的登记版本,每登记、每撤回加一,`Question` 里没有题特有的东西。
   瘦 api jar(`apiJar`)放行 `block` 包。
 - 原版的回答者:`plugins/minecraft/pathing` 的 `api.VanillaTouch`,与原先 `Semantics.stateKinds` 认的一模一样(着火的方块、仙人掌、甜浆果丛、凋灵玫瑰、
-  细雪、蜘蛛网、末地传送门与折跃门 → `HURTS`;压力板、绊线 → `TRIGGERS`;海龟蛋 → `BREAKS_UNDERFOOT`、`BREAKS_ON_LANDING`;耕地 → `BREAKS_ON_LANDING`),
+  细雪、蜘蛛网、末地传送门与折跃门 → `HURTS`;海龟蛋 → `BREAKS_UNDERFOOT`、`BREAKS_ON_LANDING`;耕地 → `BREAKS_ON_LANDING`),
   按类认的仍按类。Minecraft 插件在 `NumenContent` 里与别的原版回答者一起经 `numen.answer(Questions.BLOCK_TOUCH, "vanilla", ...)` 登记;
   寻路的单测与规划评测经 fixtures 的 `Vanilla`(引导原版的那一处)直接登记同一个类。
 - 换算与记住:`Semantics.kindOf(Touch)` 是唯一的换算;`Semantics.Kind` 多一种 `TRAMPLED`,`FRAGILE` 只剩踩着走就坏的。`StateTable` 可挂版本来源
