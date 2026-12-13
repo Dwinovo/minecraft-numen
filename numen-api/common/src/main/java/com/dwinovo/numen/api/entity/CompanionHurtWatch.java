@@ -7,7 +7,8 @@ package com.dwinovo.numen.api.entity;
  * <h2>和主人那份的差别</h2>
  * 主人挨打是<b>要不要去救</b>的问题,可以按血线分档慢慢来;她自己挨打是<b>要不要立刻应对</b>的问题
  * ——远处的弓箭手她看不见,不叫醒她就一直挨着。所以这里不按血线分档:实体伤害一律报急件,
- * 只用一个冷却窗口压住连击的刷屏。环境伤(摔落、岩浆)不报。
+ * 只用一个冷却窗口压住连击的刷屏。环境伤(摔落、岩浆)不报;拿着身体的那件事正在应付的攻击者打来的也不报
+ * ({@code Task#dealingWith}):已经有人管了,叫醒模型只会切断她手上在跑的程序。
  */
 public final class CompanionHurtWatch {
 
@@ -27,10 +28,11 @@ public final class CompanionHurtWatch {
      * @param amount   结算前的伤害量
      * @param hp       她当前血量
      * @param maxHp    她的最大血量
+     * @param dealtWith 拿着身体的那件事正在应付这个攻击者;这一下不报,也不占冷却窗口
      * @param now      当前游戏刻
      */
-    public Report poll(String attacker, float amount, float hp, float maxHp, long now) {
-        if (attacker == null || !quiet.admit(true, now)) {
+    public Report poll(String attacker, float amount, float hp, float maxHp, boolean dealtWith, long now) {
+        if (attacker == null || dealtWith || !quiet.admit(true, now)) {
             return null;
         }
         return new Report(attacker, amount, hp, maxHp);
