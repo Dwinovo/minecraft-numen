@@ -35,11 +35,6 @@ public final class SurvivalDecisions {
      */
     public static final double MLG_FALL_SPEED = -0.7;
 
-    /** 有威胁就触发。 */
-    public static boolean mobDefenseTriggered(boolean threatPresent) {
-        return threatPresent;
-    }
-
     /**
      * 摔落缓冲触发条件:人正在快速下落、并且手上有救命的东西(水桶或软方块)。
      *
