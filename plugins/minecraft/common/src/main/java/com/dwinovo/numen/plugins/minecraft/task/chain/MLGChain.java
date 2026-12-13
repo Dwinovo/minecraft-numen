@@ -3,6 +3,9 @@ package com.dwinovo.numen.plugins.minecraft.task.chain;
 import com.dwinovo.numen.plugins.minecraft.act.Interaction;
 import com.dwinovo.numen.plugins.minecraft.WorkProfile;
 import com.dwinovo.numen.plugins.minecraft.nav.Trip;
+import com.dwinovo.numen.api.task.Activity;
+import com.dwinovo.numen.api.task.Hold;
+import com.dwinovo.numen.api.task.ReflexAccount;
 import com.dwinovo.numen.api.task.Task;
 import com.dwinovo.numen.api.task.TaskState;
 import com.dwinovo.numen.plugins.minecraft.task.survival.SurvivalDecisions;
@@ -60,8 +63,10 @@ public final class MLGChain implements Task, com.dwinovo.numen.api.task.reflex.R
     /** 收桶窗口的倒计时。 */
     private int reclaimTicks;
 
-    /** One diary line per fall episode (reset when the save ends). */
-    private boolean notedThisFall;
+    /** 这一回独占身体开始的游戏刻;-1 = 没在独占。 */
+    private long heldSince = -1;
+    /** 这一回救下自己用的是什么(说给模型的),还没用上则 null。 */
+    private String savedWith;
 
     public MLGChain() {
     }
@@ -71,7 +76,11 @@ public final class MLGChain implements Task, com.dwinovo.numen.api.task.reflex.R
         if (WorkProfile.of(companion).fearless()) {
             return false;
         }
-        return falling(companion) || reclaiming(companion);
+        boolean run = falling(companion) || reclaiming(companion);
+        if (!run && heldSince >= 0) {
+            finished(companion);
+        }
+        return run;
     }
 
     /**
@@ -105,6 +114,9 @@ public final class MLGChain implements Task, com.dwinovo.numen.api.task.reflex.R
 
     @Override
     public TaskState tick(NumenPlayer companion) {
+        if (heldSince < 0) {
+            heldSince = companion.level().getGameTime();
+        }
         if (falling(companion)) {
             return clutch(companion);
         }
@@ -140,14 +152,14 @@ public final class MLGChain implements Task, com.dwinovo.numen.api.task.reflex.R
             placed = waterLandsAt(companion, aim);
             reclaimTicks = RECLAIM_TICKS;
             Interaction.useInAir(companion, Interaction.Timing.once()).tick();
-            noteSave(companion, "a water bucket");
+            savedWith = "a water bucket";
             return TaskState.RUNNING;
         }
         net.minecraft.world.item.Item block = softBlock(companion);
         if (block != null) {
             companion.hotbar().grip(Stacks.Which.of(block));
             Interaction.useBlock(companion, aim).tick();
-            noteSave(companion, "a soft block");
+            savedWith = "a soft block";
         }
         return TaskState.RUNNING;
     }
@@ -169,19 +181,31 @@ public final class MLGChain implements Task, com.dwinovo.numen.api.task.reflex.R
         return TaskState.RUNNING;
     }
 
-    /** One diary line per fall episode, stamped with the height it survived. */
-    private void noteSave(NumenPlayer companion, String means) {
-        if (notedThisFall) return;
-        notedThisFall = true;
-        com.dwinovo.numen.plugins.minecraft.task.reflex.NumenReflexes.report(companion, this, "broke a fall with " + means);
+    @Override
+    public Hold hold(NumenPlayer companion) {
+        return heldSince < 0 ? null : new Hold(id(), "Your body is breaking a fall on its own.",
+                Activity.of("numen_minecraft.activity.fall_save"), heldSince);
+    }
+
+    /** 落地、水收完:这一回放手,把账交出去。 */
+    private void finished(NumenPlayer companion) {
+        Hold held = hold(companion);
+        String how = savedWith == null ? "" : " and broke it with " + savedWith;
+        heldSince = -1;
+        savedWith = null;
+        ReflexAccount.finished(companion, held, Activity.of("numen_minecraft.reflex.landed"),
+                "Your body braced for a fall on its own" + how + ".");
     }
 
     @Override
     public void stop(NumenPlayer companion, StopReason why) {
         companion.setXRot(0.0f);   // stop staring straight down; the resumed task re-aims as needed
-        notedThisFall = false;     // the fall episode is over — the next fall diaries anew
         placed = null;
         reclaimTicks = 0;
+        if (why == StopReason.BODY_GONE) {
+            heldSince = -1;   // 身体没了:这一回不记账,死讯里有
+            savedWith = null;
+        }
     }
 
     @Override
