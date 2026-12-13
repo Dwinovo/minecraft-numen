@@ -61,8 +61,6 @@ public final class Semantics {
         HAZARD,
         /** 下面空了会掉下来的方块:沙子、沙砾、混凝土粉末、铁砧等。 */
         FALLING,
-        /** 身体一碰就触发的机关:回答者说它 {@link Touch#TRIGGERS}(压力板、绊线)。 */
-        TRIGGER,
         /** 站着、踩着走就可能坏:回答者说它 {@link Touch#BREAKS_UNDERFOOT}(海龟蛋)。 */
         FRAGILE,
         /** 从半格以上落上去可能坏,平着走不坏:回答者说它 {@link Touch#BREAKS_ON_LANDING}(耕地、海龟蛋)。 */
@@ -70,7 +68,7 @@ public final class Semantics {
     }
 
     /**
-     * 只由方块状态决定的那几种,按状态缓存成位掩码。流水与活板门梯子要看邻格,不在其中。危险、机关、易碎、易踩坏四种是问来的
+     * 只由方块状态决定的那几种,按状态缓存成位掩码。流水与活板门梯子要看邻格,不在其中。危险、易碎、易踩坏三种是问来的
      * ({@link Touches}),回答者登记或撤回之后整张表作废重问。
      */
     private static final StateTable<Integer> STATE_KINDS = new StateTable<>(Semantics::stateKinds, Touches::revision);
@@ -109,7 +107,7 @@ public final class Semantics {
     }
 
     /**
-     * 只由方块状态决定的那几种(流水与"开着的活板门接在梯子上"要看邻格,不在其中)。岩浆、危险、机关、易碎、会塌这些种类都在里面,
+     * 只由方块状态决定的那几种(流水与"开着的活板门接在梯子上"要看邻格,不在其中)。岩浆、危险、易碎、会塌这些种类都在里面,
      * 只问它们的地方不必读邻格。
      */
     public static int stateMask(BlockState state) {
@@ -164,7 +162,6 @@ public final class Semantics {
     private static Kind kindOf(Touch touch) {
         return switch (touch) {
             case HURTS -> Kind.HAZARD;
-            case TRIGGERS -> Kind.TRIGGER;
             case BREAKS_UNDERFOOT -> Kind.FRAGILE;
             case BREAKS_ON_LANDING -> Kind.TRAMPLED;
         };

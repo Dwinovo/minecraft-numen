@@ -85,13 +85,13 @@ class TripTest {
     }
 
     /**
-     * 去处是一片压力板(出厂规格排除机关格,搜索永远走不进去),身体在搜索飞着的时候被推进了那一片:这次搜索回来说没路,可她已经站在
+     * 去处是一片火(出厂规格排除危险格,搜索永远走不进去),身体在搜索飞着的时候被推进了那一片:这次搜索回来说没路,可她已经站在
      * 去处里了——收下的是一条"已经到了"的空路线,不收场。同样的搜索回来时她不在去处里,就照实收场。
      */
     @Test
     void aFailingSearchThatReturnsAfterTheBodySlidInIsArrival() throws InterruptedException {
         TestWorld world = new TestWorld().floor(0, 0, 20, 10, Y - 1);
-        world.fill(10, Y, 3, 14, Y, 7, Blocks.STONE_PRESSURE_PLATE.defaultBlockState());
+        world.fill(10, Y, 3, 14, Y, 7, Blocks.FIRE.defaultBlockState());
         Goal goal = Goals.within(Goals.at(new BlockPos(12, Y, 5)), 0, 2);
         BlockPos start = new BlockPos(8, Y, 5);
 
