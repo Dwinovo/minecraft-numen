@@ -23,20 +23,6 @@ class SurvivalDecisionsTest {
 
 
 
-    // ---- 有没有威胁 ----
-    // 「打还是跑」不在这一层了:它按护甲折算的有效血量判,和"够不够得着""该不该贴近"
-    // 一起归 AttackPlan —— 战斗只有一份判据。这里只剩"要不要醒过来"。
-
-    @Test
-    void noThreatDoesNotWake() {
-        assertFalse(SurvivalDecisions.mobDefenseTriggered(false));
-    }
-
-    @Test
-    void aThreatWakesTheChain() {
-        assertTrue(SurvivalDecisions.mobDefenseTriggered(true));
-    }
-
     // ---- 摔落缓冲 ----
 
     @Test
