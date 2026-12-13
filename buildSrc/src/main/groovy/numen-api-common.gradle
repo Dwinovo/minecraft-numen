@@ -193,6 +193,7 @@ tasks.register('apiJar', Jar) {
     include 'com/dwinovo/numen/api/entity/Sight*.class'         // 看得见、
     include 'com/dwinovo/numen/api/entity/Faces*.class'         // 点一格的哪一面、
     include 'com/dwinovo/numen/api/entity/Replaceable*.class'   // 放下去落在哪一格——身体与寻路规划共用的那一组原版事实
+    include 'com/dwinovo/numen/api/entity/CompanionOption*.class' // 每只同伴的单选设置:插件声明、读主人选了哪个
     include 'com/dwinovo/numen/api/entity/package-info.class'
     include 'com/dwinovo/numen/api/agent/skill/SkillRegistry*.class' // ship-skills-with-your-jar entry
     include 'com/dwinovo/numen/api/agent/skill/SkillInfo*.class'

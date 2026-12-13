@@ -125,8 +125,6 @@ public final class NumenContent {
                 com.dwinovo.numen.plugins.minecraft.task.chain.MLGChain::new);
         com.dwinovo.numen.api.task.BrainChains.register(20,
                 com.dwinovo.numen.plugins.minecraft.task.chain.BreathChain::new);
-        com.dwinovo.numen.api.task.BrainChains.register(25,
-                com.dwinovo.numen.plugins.minecraft.task.chain.FleeChain::new);
         com.dwinovo.numen.api.task.BrainChains.register(30,
                 com.dwinovo.numen.plugins.minecraft.task.chain.MobDefenseChain::new);
         com.dwinovo.numen.api.task.BrainChains.register(50,
