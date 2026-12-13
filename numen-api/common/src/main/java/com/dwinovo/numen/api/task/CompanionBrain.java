@@ -158,11 +158,6 @@ final class CompanionBrain {
         // 卡到那一个结果送出——不能等这个槽下次赢了才结算。
         sync.settleIfTerminal(companion);
         current.settleIfTerminal(companion);
-        if (current.isEmpty() && sync.isEmpty()) {
-            // 她闲下来了:被任务按住的本能一律解除。按住是临时的,不该指望谁去显式还
-            // —— 任务可能被抢占、被换掉、身体可能没了,那些路径上没人有机会解锁。
-            companion.resumeAllReflexes();
-        }
         // 顺序有意义,别调回来:先让状态归位,再宣布结果。
         //
         // task_finished 一到客户端就<b>同步</b>开一轮(急件),而组装请求那一刻会读
@@ -227,9 +222,8 @@ final class CompanionBrain {
         sync.finalizeInline(companion);
         current.finalizeInline(companion);
         holder = null;
-        // 这具身体的这一段到头了:按着的键、按住的本能都不带进下一段
+        // 这具身体的这一段到头了:按着的键不带进下一段
         letGo(companion);
-        companion.resumeAllReflexes();
         // 同 tick():状态先归位再宣布结果 —— 结果一到就同步开轮,那一刻会读 <current_task>。
         syncCurrentTask(companion);
         shipResults(companion);

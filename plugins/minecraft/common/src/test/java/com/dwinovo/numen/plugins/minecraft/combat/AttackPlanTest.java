@@ -20,7 +20,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 class AttackPlanTest {
 
-    private static final double HEALTHY = 40.0;
     private static final double REACH = 4.0;
 
     private static Foe mob(int id, double distance) {
@@ -38,7 +37,7 @@ class AttackPlanTest {
     }
 
     private static Battlefield field(boolean melee, boolean ranged, Foe... foes) {
-        return new Battlefield(HEALTHY, REACH, melee, ranged, List.of(foes));
+        return new Battlefield(REACH, melee, ranged, List.of(foes));
     }
 
     // ==================== 够不够得着 ====================
@@ -104,8 +103,7 @@ class AttackPlanTest {
      * 挑不出目标但还有东西在追她 —— <b>照样走位,不是逃跑</b>。
      *
      * <p>场上只剩一只点着的爬行者(她没弓打不了)时,拿着下界合金剑的满血玩家退七格引信就倒退了,用不着跑三十二格。
-     * 跑只看「打不过」({@link AttackPlan#breakOff}):血量撑不住,或者手上没有任何武器 —— "眼前这只暂时不能打"
-     * 不属于那两条。
+     * 要不要跑不归判据。
      */
     @Test
     void nothingWorthHittingIsStillNotAReasonToRun() {
@@ -206,12 +204,6 @@ class AttackPlanTest {
                 AttackPlan.decide(field(false, true, mob(1, 12.0)), null).action());
     }
 
-    /** 两条路都没有,而对方会还手:退开。赤手对上僵尸不是一条出路。 */
-    @Test
-    void barehandedAgainstSomethingThatFightsBackMeansBreakingOff() {
-        assertTrue(AttackPlan.breakOff(HEALTHY, false, true));
-    }
-
     /** 但赤手打一只不还手的东西是正当的(模型点名让她去打一只鸡)。 */
     @Test
     void barehandedAgainstSomethingHarmlessIsFine() {
@@ -220,33 +212,13 @@ class AttackPlanTest {
                 AttackPlan.decide(field(false, false, chicken), null).action());
     }
 
-    // ==================== 扛不扛得住 ====================
-
     /**
-     * 比的是<b>按护甲折算后</b>的血。同样 8 点血,裸奔该退、下界合金该打——
-     * 折算本身由 {@code Menace.effectiveHealth} 用原版公式做,这里只钉判据吃的是折算值。
-     */
-    @Test
-    void theThresholdIsAboutEffectiveHealthNotRawHealth() {
-        assertTrue(AttackPlan.outmatched(8.0), "裸血 8 点:退");
-        assertFalse(AttackPlan.outmatched(8.0 * 5), "同样 8 点血,重甲折算后能扛五倍:打");
-    }
-
-    /** 扛不住就跑,不论对面是什么、手上有什么——满血有武器才谈得上怎么打。 */
-    @Test
-    void breakingOffOutranksEverything() {
-        assertTrue(AttackPlan.breakOff(4.0, true, true));
-        assertTrue(AttackPlan.breakOff(4.0, true, false), "扛不住与有没有东西在追无关");
-        assertFalse(AttackPlan.breakOff(HEALTHY, true, true));
-    }
-
-    /**
-     * <b>退不掉就打。</b>站着挨打是确定的死,背水一战至少有机会。判据自己从不跑:扛不住时跑的是逃跑本能,跑不掉它让出
-     * 身体,这里交出来的就是怎么打。
+     * <b>退不掉就打。</b>站着挨打是确定的死,背水一战至少有机会。判据自己从不跑:跑是躲避那一场应对的事,跑不掉它改成就地还手,
+     * 这里交出来的就是怎么打。
      */
     @Test
     void corneredMeansFightingInsteadOfStandingStill() {
-        Battlefield trapped = new Battlefield(4.0, REACH, true, true, List.of(mob(1, 3.0)));
+        Battlefield trapped = new Battlefield(REACH, true, true, List.of(mob(1, 3.0)));
         assertEquals(Action.SKIRMISH, AttackPlan.decide(trapped, null).action());
     }
 
@@ -294,7 +266,7 @@ class AttackPlanTest {
     /** 退无可退时不许再退 —— 站着挨打是确定的死,打至少有机会。 */
     @Test
     void corneredSheFightsAnyway() {
-        var boxedIn = new Battlefield(HEALTHY, REACH, true, true,
+        var boxedIn = new Battlefield(REACH, true, true,
                 List.of(mob(1, 2.0), mob(2, 2.0)));
         assertEquals(Action.SKIRMISH, AttackPlan.decide(boxedIn, null).action());
     }
@@ -307,12 +279,6 @@ class AttackPlanTest {
     }
 
     // ==================== 空手 ====================
-
-    /** 没有东西追她,空手也不用跑——赤手打一只鸡是正当的。 */
-    @Test
-    void barehandedWithNothingChasingHerNeedNotRun() {
-        assertFalse(AttackPlan.breakOff(HEALTHY, false, false));
-    }
 
     /** 有武器才谈得上"换个地方打"。 */
     @Test
