@@ -1,6 +1,7 @@
 package com.dwinovo.numen.api.task;
 
 import com.dwinovo.numen.api.entity.NumenPlayer;
+import net.minecraft.world.entity.Entity;
 
 /**
  * 一件想占用身体的事——<b>反射、同步动作、指令、常驻行为共用这一个接口</b>。
@@ -74,6 +75,14 @@ public interface Task {
      */
     default TaskResult result(TaskState terminal) {
         return null;
+    }
+
+    /**
+     * 这件事此刻是不是正在应付这个攻击者(正在打它、正从它那里跑)。是的话,她挨它这一下就不必叫醒模型——有人在管;
+     * 默认不是:没有谁在应付的伤害照常报给她。只有拿着身体的那件事被问到。
+     */
+    default boolean dealingWith(NumenPlayer companion, Entity attacker) {
+        return false;
     }
 
     /** 给日志和面板看的短名。 */
