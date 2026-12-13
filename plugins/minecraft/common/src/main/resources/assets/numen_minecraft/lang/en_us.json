@@ -13,6 +13,10 @@
   "numen_minecraft.activity.wait": "Waiting %s s",
   "numen_minecraft.activity.watch": "Watching, up to %s s",
   "numen_minecraft.activity.fighting": "Fighting",
+  "numen_minecraft.activity.fleeing": "Running away",
+  "numen_minecraft.activity.fall_save": "Breaking a fall",
+  "numen_minecraft.activity.breathing": "Coming up for air",
+  "numen_minecraft.activity.unsticking": "Getting free",
   "numen_minecraft.activity.build": "Building %1$s/%2$s",
   "numen_minecraft.activity.drop": "Dropping %1$s x %2$s",
   "numen_minecraft.activity.eat": "Eating %s",
@@ -29,5 +33,13 @@
   "numen_minecraft.option.hostile_mobs": "When hostile mobs come at her",
   "numen_minecraft.option.hostile_mobs.fight": "Fight back",
   "numen_minecraft.option.hostile_mobs.nothing": "Do nothing",
-  "numen_minecraft.option.hostile_mobs.flee": "Run away"
+  "numen_minecraft.option.hostile_mobs.flee": "Run away",
+  "numen_minecraft.reflex.fight_won": "Fight over: beat %1$s, health %2$s/%3$s",
+  "numen_minecraft.reflex.fight_over": "Fight over: health %1$s/%2$s",
+  "numen_minecraft.reflex.fight_died": "Fight over: killed by %s",
+  "numen_minecraft.reflex.fled": "Got away: health %1$s/%2$s",
+  "numen_minecraft.reflex.flee_died": "Fleeing over: killed by %s",
+  "numen_minecraft.reflex.landed": "Landed",
+  "numen_minecraft.reflex.breathed": "Got air",
+  "numen_minecraft.reflex.freed": "Got free"
 }
