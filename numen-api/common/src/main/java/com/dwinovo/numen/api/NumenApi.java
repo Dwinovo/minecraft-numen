@@ -1,6 +1,7 @@
 package com.dwinovo.numen.api;
 
 import com.dwinovo.numen.api.gear.GearSource;
+import com.dwinovo.numen.api.entity.CompanionOption;
 import com.dwinovo.numen.api.entity.NumenPlayer;
 import com.dwinovo.numen.api.sdk.Codec;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
@@ -205,6 +206,18 @@ public interface NumenApi {
      * <p>自己带一个标签;没什么好说的就返回空串。一个字都不入会话历史。抛异常不会打断别的贡献者,但会记进日志。
      */
     void contributeBodyState(Function<NumenPlayer, String> fragment);
+
+    /**
+     * 服务端:声明一项<b>每只同伴各自</b>的设置,主人在她的设置里单选一个选项。给"这件事她的身体怎么办"这类主人才定得了的事用:
+     * 身体照选定的那一项做,选定的值随名册落库(过重启、重生、下线),变了立刻随名册推给主人的客户端。
+     *
+     * <p>{@code option.id()} 以你的名字空间开头({@code <名字空间>.<名字>}),名字与选项名是<b>你自己语言文件里的键</b>。
+     * 读选定的值用 {@code CompanionOptions.choice(身体, id)}。登记在 {@code NumenPlugins.register} 的块里直接调;两侧都要登记
+     * (客户端要读声明才画得出界面),别放进 {@link #onClient}。
+     *
+     * @throws IllegalArgumentException id 不以你的名字空间开头,或这个 id 已经声明过
+     */
+    void companionOption(CompanionOption option);
 
     /**
      * 服务端:登记一处能把东西穿戴在身上的来源——比如一个饰品栏模组的那些槽。
