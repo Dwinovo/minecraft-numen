@@ -1,6 +1,7 @@
 package com.dwinovo.numen.api.client.agent;
 
 import com.dwinovo.numen.api.entity.Attendance;
+import com.dwinovo.numen.api.entity.CompanionOption;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -27,19 +28,26 @@ public final class NumenRoster {
 
     /**
      * 一只存在的同伴。{@code creative} 是服务端推来的此刻游戏模式,编辑页的模式格显示当前值用。{@code outside} 是她被留在外面的
-     * 状态与原因(主人让她下线、服务器把她请出去):留在外面的不在世界里,等主人再召唤。
+     * 状态与原因(主人让她下线、服务器把她请出去):留在外面的不在世界里,等主人再召唤。{@code options} 是她各项设置此刻生效的选项
+     * (设置的标识 → 选项的标识),设置本身的声明见 {@link NumenRoster#options}。
      */
-    public record Entry(UUID uuid, String name, boolean creative, Attendance.Outside outside) {
+    public record Entry(UUID uuid, String name, boolean creative, Attendance.Outside outside,
+                        Map<String, String> options) {
+
+        public Entry {
+            options = Map.copyOf(options);
+        }
 
         /** 在册的一行,没有被留在外面。 */
         public Entry(UUID uuid, String name) {
-            this(uuid, name, false, Attendance.Outside.NONE);
+            this(uuid, name, false, Attendance.Outside.NONE, Map.of());
         }
     }
 
     private static NumenRoster instance;
 
     private final Map<UUID, Entry> entries = new LinkedHashMap<>();
+    private List<CompanionOption> options = List.of();
     private String worldId;
 
     private NumenRoster() {}
@@ -51,13 +59,19 @@ public final class NumenRoster {
         return instance;
     }
 
-    /** 整份替换(服务端每次推的都是完整名册),并记下它属于哪个世界。 */
-    public void replaceAll(String worldId, List<Entry> snapshot) {
+    /** 整份替换(服务端每次推的都是完整名册),并记下它属于哪个世界与插件声明的同伴设置。 */
+    public void replaceAll(String worldId, List<Entry> snapshot, List<CompanionOption> options) {
         this.worldId = worldId == null || worldId.isBlank() ? null : worldId;
+        this.options = List.copyOf(options);
         entries.clear();
         for (Entry e : snapshot) {
             entries.put(e.uuid(), e);
         }
+    }
+
+    /** 插件声明的同伴设置,每只同伴都有这几项;还没收到过名册是空。 */
+    public List<CompanionOption> options() {
+        return options;
     }
 
     /** 当前名册属于哪个世界;还没收到过名册则 null。 */
@@ -68,6 +82,7 @@ public final class NumenRoster {
     /** 断开连接:名册连同世界身份一起作废。 */
     public void clear() {
         entries.clear();
+        options = List.of();
         worldId = null;
     }
 
