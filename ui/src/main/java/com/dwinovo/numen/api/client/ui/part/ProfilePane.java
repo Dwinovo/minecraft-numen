@@ -24,6 +24,8 @@ import java.util.List;
 public final class ProfilePane {
 
     public static final int WIDTH = 118;
+    /** 组里一行的宽:面板两边各让 7。贴着一行开的菜单和它一样宽。 */
+    public static final int ROW_W = WIDTH - 14;
     private static final int ICON = 10;
     private static final int ROW_H = 26;
 
@@ -50,7 +52,8 @@ public final class ProfilePane {
     public enum Tone { NORMAL, FAINT, ADD, DANGER }
 
     /**
-     * 一组里的一行。前面是一张脸、一枚图标或一个单选的圈(三选一,都没有就空着);行尾是一个开关、一个"更多"钮、一枚数字徽标或一截字。
+     * 一组里的一行。前面是一张脸、一枚图标或一个单选的圈(三选一,都没有就空着);行尾是一个开关、一个"更多"钮、一枚数字徽标、一截字
+     * 或一枚朝下的箭头。
      *
      * @param id     这一行的标识:点它、点它的"更多"时报出去的就是它;null = 点不了
      * @param radio  单选的圈,选没选中;不是单选是 null
@@ -60,54 +63,60 @@ public final class ProfilePane {
      * @param more   行尾有一枚"更多"钮
      * @param tail   行尾的一截淡字(一个读出来的值);没有是 null
      * @param folded 这一行收起来了:不占高度、点不了;收与展之间有过渡,所以收起的行也留在组里
+     * @param picks  行尾一枚朝下的箭头:点这一行是从几样里挑一样,标题下面那一行是此刻挑的
      */
     public record Item(String id, Avatar.Face face, String icon, Boolean radio, String title, String value, String badge,
-                       Boolean toggle, boolean more, String tail, Tone tone, boolean folded) {
+                       Boolean toggle, boolean more, String tail, Tone tone, boolean folded, boolean picks) {
 
         /** 前面一张脸的一行。 */
         public static Item face(String id, Avatar.Face face, String title, String value) {
-            return new Item(id, face, null, null, title, value, null, null, false, null, Tone.NORMAL, false);
+            return new Item(id, face, null, null, title, value, null, null, false, null, Tone.NORMAL, false, false);
         }
 
         /** 前面一枚图标的一行。 */
         public static Item icon(String id, String icon, String title, String value, Tone tone) {
-            return new Item(id, null, icon, null, title, value, null, null, false, null, tone, false);
+            return new Item(id, null, icon, null, title, value, null, null, false, null, tone, false, false);
         }
 
         /** 前面一个单选的圈的一行。 */
         public static Item radio(String id, boolean on, String title, String value) {
-            return new Item(id, null, null, on, title, value, null, null, false, null, Tone.NORMAL, false);
+            return new Item(id, null, null, on, title, value, null, null, false, null, Tone.NORMAL, false, false);
         }
 
         /** 行尾一个开关的一行。 */
         public static Item toggle(String id, boolean on, String title, String value) {
-            return new Item(id, null, null, null, title, value, null, on, false, null, Tone.NORMAL, false);
+            return new Item(id, null, null, null, title, value, null, on, false, null, Tone.NORMAL, false, false);
         }
 
         /** 只是读出一个值的一行:点不了,行尾一截字。 */
         public static Item readout(String title, String value, String tail) {
-            return new Item(null, null, null, null, title, value, null, null, false, tail, Tone.NORMAL, false);
+            return new Item(null, null, null, null, title, value, null, null, false, tail, Tone.NORMAL, false, false);
         }
 
         public Item withBadge(String count) {
-            return new Item(id, face, icon, radio, title, value, count, toggle, more, tail, tone, folded);
+            return new Item(id, face, icon, radio, title, value, count, toggle, more, tail, tone, folded, picks);
         }
 
         public Item withMore() {
-            return new Item(id, face, icon, radio, title, value, badge, toggle, true, tail, tone, folded);
+            return new Item(id, face, icon, radio, title, value, badge, toggle, true, tail, tone, folded, picks);
         }
 
         public Item withTone(Tone as) {
-            return new Item(id, face, icon, radio, title, value, badge, toggle, more, tail, as, folded);
+            return new Item(id, face, icon, radio, title, value, badge, toggle, more, tail, as, folded, picks);
         }
 
         /** 行尾再带一个开关。 */
         public Item withToggle(boolean on) {
-            return new Item(id, face, icon, radio, title, value, badge, on, more, tail, tone, folded);
+            return new Item(id, face, icon, radio, title, value, badge, on, more, tail, tone, folded, picks);
+        }
+
+        /** 行尾带一枚朝下的箭头。 */
+        public Item withPicks() {
+            return new Item(id, face, icon, radio, title, value, badge, toggle, more, tail, tone, folded, true);
         }
 
         public Item withFolded(boolean away) {
-            return new Item(id, face, icon, radio, title, value, badge, toggle, more, tail, tone, away);
+            return new Item(id, face, icon, radio, title, value, badge, toggle, more, tail, tone, away, picks);
         }
     }
 
@@ -187,7 +196,7 @@ public final class ProfilePane {
             gliding = false;
             scroll = Math.max(0f, Math.min(Math.max(0, content - ph), scroll - (float) turns * 20f));
         });
-        int x = left + 7, w = WIDTH - 14;
+        int x = left + 7, w = ROW_W;
         int y = py + 6 - Math.round(scroll);
 
         // 头像、名字、状态
@@ -367,6 +376,11 @@ public final class ProfilePane {
             right -= bw;
             s.roundRect(right, y + (h - 12) / 2, bw, 12, 6f, pal.s3(), 0, 0f);
             f.text(it.badge(), right + (bw - s.textWidth(it.badge())) / 2, NumenStyle.textTop(y + (h - 12) / 2, 12), pal.text());
+            right -= 4;
+        }
+        if (it.picks()) {
+            right -= ICON;
+            f.icon("down", right, y + (h - ICON) / 2, ICON, pal.text3(), 0f);
             right -= 4;
         }
         if (it.tail() != null) {
