@@ -85,6 +85,14 @@ public interface Task {
         return false;
     }
 
+    /**
+     * 这件事此刻独占身体的样子,说给模型和主人两个读者(见 {@link Hold});默认没有:只有本能这样的、会自己接管身体的事才说。
+     * 只有拿着身体的那件事被问到;内容不随每刻变,状态包按它变没变推送。
+     */
+    default Hold hold(NumenPlayer companion) {
+        return null;
+    }
+
     /** 给日志和面板看的短名。 */
     String name();
 

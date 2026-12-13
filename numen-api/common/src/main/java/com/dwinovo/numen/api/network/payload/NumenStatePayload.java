@@ -2,6 +2,8 @@ package com.dwinovo.numen.api.network.payload;
 
 import com.dwinovo.numen.api.Constants;
 import com.dwinovo.numen.api.network.Wire;
+import com.dwinovo.numen.api.task.Activity;
+import com.dwinovo.numen.api.task.Hold;
 import net.minecraft.core.UUIDUtil;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
@@ -36,6 +38,8 @@ import java.util.function.Predicate;
  * 身体状态片段({@code bodyState}:打头的 {@code <worn>} 与插件经 {@code NumenApi.contributeBodyState} 读的)同理:
  * 身体上的事实,同一份快照带过去;空串 = 没有插件要说什么。
  *
+ * 本能此刻独占着身体时({@code hold},见 {@link Hold}),同一份快照里带着它说给两个读者的话;没有就是 null。
+ *
  * <h2>装不下一个包时</h2>
  * 身体状态片段是插件给的,物品带着任意的组件(写满的书、装满的潜影盒),长短都不归这个包定。整包装不下时
  * ({@link #shrunk})先把身体状态换成一句说明;还装不下,背包也不带,说明里一并交代——她读到的是"这次没送到",
@@ -45,13 +49,13 @@ public record NumenStatePayload(UUID uuid, boolean loaded, List<ItemStack> items
                                 List<ItemStack> craft, int foodLevel, float saturation,
                                 int selectedSlot, ItemStack offhand,
                                 List<MobEffectInstance> effects,
-                                String vehicle, String bodyState)
+                                String vehicle, String bodyState, Hold hold)
         implements CustomPacketPayload, Wire.Oversized<NumenStatePayload> {
 
     public static final Type<NumenStatePayload> TYPE = new Type<>(
             ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "numen_state"));
 
-    /** 手写而不是 {@code composite}:后者最多拼 6 个分量,这里有十一个。 */
+    /** 手写而不是 {@code composite}:后者最多拼 6 个分量,这里有十二个。 */
     public static final StreamCodec<RegistryFriendlyByteBuf, NumenStatePayload> STREAM_CODEC =
             StreamCodec.of(NumenStatePayload::write, NumenStatePayload::read);
 
@@ -67,6 +71,14 @@ public record NumenStatePayload(UUID uuid, boolean loaded, List<ItemStack> items
         MobEffectInstance.STREAM_CODEC.apply(ByteBufCodecs.list()).encode(buf, p.effects());
         Wire.TO_CLIENT.text().encode(buf, p.vehicle());
         Wire.TO_CLIENT.text().encode(buf, p.bodyState());
+        ByteBufCodecs.BOOL.encode(buf, p.hold() != null);
+        if (p.hold() != null) {
+            Wire.TO_CLIENT.text().encode(buf, p.hold().reflex());
+            Wire.TO_CLIENT.text().encode(buf, p.hold().sentence());
+            Wire.TO_CLIENT.text().encode(buf, p.hold().activity().key());
+            Wire.TO_CLIENT.text().apply(ByteBufCodecs.list()).encode(buf, p.hold().activity().args());
+            ByteBufCodecs.VAR_LONG.encode(buf, p.hold().since());
+        }
     }
 
     private static NumenStatePayload read(RegistryFriendlyByteBuf buf) {
@@ -82,15 +94,23 @@ public record NumenStatePayload(UUID uuid, boolean loaded, List<ItemStack> items
                 MobEffectInstance.STREAM_CODEC.apply(ByteBufCodecs.list()).decode(buf);
         String vehicle = Wire.TO_CLIENT.text().decode(buf);
         String bodyState = Wire.TO_CLIENT.text().decode(buf);
+        Hold hold = null;
+        if (ByteBufCodecs.BOOL.decode(buf)) {
+            String reflex = Wire.TO_CLIENT.text().decode(buf);
+            String sentence = Wire.TO_CLIENT.text().decode(buf);
+            String key = Wire.TO_CLIENT.text().decode(buf);
+            List<String> args = Wire.TO_CLIENT.text().apply(ByteBufCodecs.list()).decode(buf);
+            hold = new Hold(reflex, sentence, new Activity(key, args), ByteBufCodecs.VAR_LONG.decode(buf));
+        }
         return new NumenStatePayload(uuid, loaded, items, craft, foodLevel, saturation,
-                selectedSlot, offhand, effects, vehicle, bodyState);
+                selectedSlot, offhand, effects, vehicle, bodyState, hold);
     }
 
     @Override
     public NumenStatePayload shrunk(Predicate<NumenStatePayload> fits, int bytes, int budget) {
         NumenStatePayload lighter = new NumenStatePayload(uuid, loaded, items, craft, foodLevel, saturation,
                 selectedSlot, offhand, effects, vehicle, "<not_delivered>"
-                + Wire.TO_CLIENT.tooBig("Your body state", bytes) + ", so it is left out this time.</not_delivered>");
+                + Wire.TO_CLIENT.tooBig("Your body state", bytes) + ", so it is left out this time.</not_delivered>", hold);
         if (fits.test(lighter)) {
             return lighter;
         }
@@ -99,7 +119,7 @@ public record NumenStatePayload(UUID uuid, boolean loaded, List<ItemStack> items
                 foodLevel, saturation, selectedSlot, ItemStack.EMPTY, effects, vehicle,
                 "<not_delivered>" + Wire.TO_CLIENT.tooBig("Your body state with your inventory", bytes)
                         + ", so both are left out this time: the empty slots here are not your inventory."
-                        + "</not_delivered>");
+                        + "</not_delivered>", hold);
     }
 
     @Override
