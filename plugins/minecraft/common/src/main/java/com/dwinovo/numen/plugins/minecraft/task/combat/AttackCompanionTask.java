@@ -104,6 +104,9 @@ public final class AttackCompanionTask extends AbstractCompanionTask<AttackTaskR
      */
     private final java.util.Set<Integer> touchedIds = new java.util.LinkedHashSet<>();
 
+    /** 上一刻局面里正在打的那几只(被授权的)的 id;{@link #dealingWith} 据此回答。 */
+    private java.util.Set<Integer> fighting = java.util.Set.of();
+
     /** 上一行站位日志。数字没变就不再打,免得每 tick 一行把别的全冲掉。 */
     private String lastStandoffLog;
 
@@ -156,13 +159,20 @@ public final class AttackCompanionTask extends AbstractCompanionTask<AttackTaskR
     }
 
     @Override
+    public boolean dealingWith(NumenPlayer companion, Entity attacker) {
+        return fighting.contains(attacker.getId());
+    }
+
+    @Override
     protected TaskState onTick() {
         if (player.isDeadOrDying()) return TaskState.CANCELLED;
 
         Battlefield field = surveyField();
+        fighting = new java.util.HashSet<>();
         for (var f : field.foes()) {
             if (f.authorized()) {
                 touchedIds.add(f.id());
+                fighting.add(f.id());
             }
         }
         settleFinishedTargets();
