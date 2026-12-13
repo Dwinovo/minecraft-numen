@@ -4,7 +4,7 @@ import com.dwinovo.numen.api.owner.Presence;
 import com.dwinovo.numen.api.network.payload.NumenStatePayload;
 import com.dwinovo.numen.api.network.payload.RequestStatePayload;
 import com.dwinovo.numen.api.network.NumenNetwork;
-import com.dwinovo.numen.api.task.Hold;
+import com.dwinovo.numen.api.task.BodyHold;
 import com.dwinovo.numen.api.task.CompanionTickDispatcher;
 
 import net.minecraft.server.level.ServerPlayer;
@@ -50,7 +50,7 @@ import java.util.UUID;
  * 在这里和背包一起检查:整段字符串和上次不同才推。所以片段里不能有每 tick 都在变的值。
  *
  * <h2>独占身体的本能一并算</h2>
- * 哪条本能此刻独占着身体({@link Hold})也在这里检查:本能、开始的那一刻、两句话任何一处和上次不同才推;
+ * 哪条本能此刻独占着身体({@link BodyHold})也在这里检查:本能、开始的那一刻、两句话任何一处和上次不同才推;
  * 它不含每 tick 都在变的值,所以独占期间不会有包。
  */
 public final class CompanionStateWatch {
@@ -79,7 +79,7 @@ public final class CompanionStateWatch {
     /** 上次见到的身体状态片段(拼好的整段);空串 = 一段都没有。 */
     private String lastBodyState = "";
     /** 上次见到的独占身体的本能;null = 没有。 */
-    private Hold lastHold;
+    private BodyHold lastHold;
     private long lastSentTick;
     private boolean everSent;
 
@@ -193,7 +193,7 @@ public final class CompanionStateWatch {
     }
 
     /** 独占身体的本能和上次比,顺便把镜像更新到最新。返回"有没有变"。 */
-    boolean holdChangedSince(Hold now) {
+    boolean holdChangedSince(BodyHold now) {
         if (java.util.Objects.equals(now, lastHold)) {
             return false;
         }
