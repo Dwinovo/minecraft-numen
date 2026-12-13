@@ -2,6 +2,7 @@ package com.dwinovo.numen.plugins.minecraft.task.combat;
 
 import com.dwinovo.numen.api.entity.NumenPlayer;
 import com.dwinovo.numen.api.task.Task;
+import com.dwinovo.numen.api.task.TaskResult;
 import com.dwinovo.numen.api.task.TaskState;
 import com.dwinovo.numen.plugins.minecraft.Constants;
 import com.dwinovo.numen.plugins.minecraft.combat.Danger;
@@ -125,6 +126,13 @@ public final class Fleeing implements Task {
     public void stop(NumenPlayer companion, StopReason why) {
         // 被更急的反射抢走(摔落、换气):落点留着,回来接着跑;收场与身体没了都由持有者撤掉整个对象
         stopNav();
+    }
+
+    /** 收场(跑开了、退不掉、整场应对被撤掉):把导航放下。它不是模型派的活,没有回执。 */
+    @Override
+    public TaskResult result(TaskState terminal) {
+        stopNav();
+        return null;
     }
 
     @Override

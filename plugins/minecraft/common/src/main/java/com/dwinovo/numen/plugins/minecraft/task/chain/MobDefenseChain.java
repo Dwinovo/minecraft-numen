@@ -8,6 +8,7 @@ import com.dwinovo.numen.api.task.ReflexAccount;
 import com.dwinovo.numen.api.task.Task;
 import com.dwinovo.numen.api.task.TaskState;
 import com.dwinovo.numen.api.task.reflex.Reflex;
+import com.dwinovo.numen.plugins.minecraft.Constants;
 import com.dwinovo.numen.plugins.minecraft.combat.Danger;
 import com.dwinovo.numen.plugins.minecraft.task.combat.AttackCompanionTask;
 import com.dwinovo.numen.plugins.minecraft.task.combat.AttackTaskRecord;
@@ -109,7 +110,7 @@ public final class MobDefenseChain implements Task, Reflex {
         scan(companion, now);
         if (episode == null) {
             episode = new Episode(HostileResponse.of(companion) == HostileResponse.FLEE ? Mode.FLEE : Mode.FIGHT, now);
-            com.dwinovo.numen.plugins.minecraft.Constants.LOG.info("[numen-defense] {} — {} hostile(s) after her",
+            Constants.LOG.info("[numen-defense] {} — {} hostile(s) after her",
                     episode.mode, after.size());
         }
         after.forEach(mob -> episode.seen.putIfAbsent(mob.getId(), mob));
@@ -189,7 +190,7 @@ public final class MobDefenseChain implements Task, Reflex {
                     "Your body fought hostile mobs on its own; down: "
                             + String.join(", ", down.stream().map(EntityLabel::shown).toList()) + ".");
         }
-        com.dwinovo.numen.plugins.minecraft.Constants.LOG.info("[numen-defense] done after {} ticks, {} down",
+        Constants.LOG.info("[numen-defense] done after {} ticks, {} down",
                 companion.level().getGameTime() - done.began, down.size());
     }
 
