@@ -144,13 +144,13 @@ class SemanticsTest {
     }
 
     @Test
-    void fallingTriggersAndFragile() {
+    void fallingAndFragileAndPlatesAreOrdinary() {
         assertTrue(kinds(Blocks.SAND.defaultBlockState()).contains(Kind.FALLING));
         assertTrue(kinds(Blocks.GRAVEL.defaultBlockState()).contains(Kind.FALLING));
-        assertTrue(kinds(Blocks.STONE_PRESSURE_PLATE.defaultBlockState()).contains(Kind.TRIGGER));
-        assertTrue(kinds(Blocks.OAK_PRESSURE_PLATE.defaultBlockState()).contains(Kind.TRIGGER));
-        assertTrue(kinds(Blocks.HEAVY_WEIGHTED_PRESSURE_PLATE.defaultBlockState()).contains(Kind.TRIGGER));
-        assertTrue(kinds(Blocks.TRIPWIRE.defaultBlockState()).contains(Kind.TRIGGER));
+        assertTrue(kinds(Blocks.STONE_PRESSURE_PLATE.defaultBlockState()).isEmpty());
+        assertTrue(kinds(Blocks.OAK_PRESSURE_PLATE.defaultBlockState()).isEmpty());
+        assertTrue(kinds(Blocks.HEAVY_WEIGHTED_PRESSURE_PLATE.defaultBlockState()).isEmpty());
+        assertTrue(kinds(Blocks.TRIPWIRE.defaultBlockState()).isEmpty());
         assertTrue(kinds(Blocks.FARMLAND.defaultBlockState()).contains(Kind.TRAMPLED));
         assertFalse(kinds(Blocks.FARMLAND.defaultBlockState()).contains(Kind.FRAGILE), "耕地平着走不坏");
         assertTrue(kinds(Blocks.TURTLE_EGG.defaultBlockState()).contains(Kind.FRAGILE));
@@ -180,7 +180,7 @@ class SemanticsTest {
     }
 
     /**
-     * 只问方块状态的掩码({@link Semantics#stateMask})是整格掩码的一部分:凡是不用看邻格的种类(岩浆、危险、机关、易碎、会塌、门……)两边一样,
+     * 只问方块状态的掩码({@link Semantics#stateMask})是整格掩码的一部分:凡是不用看邻格的种类(岩浆、危险、易碎、会塌、门……)两边一样,
      * 空气一律没有任何种类。对注册表里的每一种方块状态逐个核对。
      */
     @Test

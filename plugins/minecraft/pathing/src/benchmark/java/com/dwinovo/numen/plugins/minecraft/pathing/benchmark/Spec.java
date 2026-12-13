@@ -77,7 +77,7 @@ enum Spec {
         return CostModel.of(physicalRoute(), body(), ALLOW_ALL, COBBLE, Threats.NONE);
     }
 
-    /** 这一格是不是路线规格排除的种类(岩浆、火、粉雪、流水、机关、易碎):出题挑起终点与中立地形的"禁入"类别按的是同一个判据。 */
+    /** 这一格是不是路线规格排除的种类(岩浆、火、粉雪、流水、易碎):出题挑起终点与中立地形的"禁入"类别按的是同一个判据。 */
     static boolean excludes(BlockGetter level, BlockPos pos) {
         return RouteSpec.defaults().excludes(level, pos);
     }

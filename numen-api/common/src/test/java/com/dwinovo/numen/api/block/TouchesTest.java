@@ -74,13 +74,13 @@ class TouchesTest {
     void aThrowingAnswererLosesOnlyItsOwnPart() {
         BlockState state = stone();
         List<Handle> handles = List.of(
-                Questions.BLOCK_TOUCH.register("gt_before", s -> EnumSet.of(Touch.TRIGGERS)),
+                Questions.BLOCK_TOUCH.register("gt_before", s -> EnumSet.of(Touch.HURTS)),
                 Questions.BLOCK_TOUCH.register("gt_broken", s -> {
                     throw new IllegalStateException("a broken answerer");
                 }),
                 Questions.BLOCK_TOUCH.register("gt_after", s -> EnumSet.of(Touch.BREAKS_UNDERFOOT)));
         try {
-            assertEquals(Set.of(Touch.TRIGGERS, Touch.BREAKS_UNDERFOOT), Touches.of(state));
+            assertEquals(Set.of(Touch.HURTS, Touch.BREAKS_UNDERFOOT), Touches.of(state));
         } finally {
             handles.forEach(Handle::close);
         }
