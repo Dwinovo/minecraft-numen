@@ -115,8 +115,7 @@ public final class NumenContent {
      * 没有走插件那扇门({@code NumenApi});门上开出登记本能链的口子后,改成从门登记。
      */
     private static void registerReflexes() {
-        // 注册号小的先问 —— 与原版 addGoal(int priority, goal) 同一惯例:摔落缓冲 > 换气 > 逃跑 > 自卫 > 脱困。
-        // 逃跑压过自卫:扛不住时先跑,跑不掉它让出身体,自卫接着打。
+        // 注册号小的先问 —— 与原版 addGoal(int priority, goal) 同一惯例:摔落缓冲 > 换气 > 应对敌对生物 > 脱困。
         // 本能之间的先后是固定的,不随世界状态变,所以是一个序号,不是一个要现算的出价。
         //
         // 正在坠落是最迫近的死法,所以摔落缓冲压过一切;卡住只是烦人,绝不该压过
@@ -132,7 +131,7 @@ public final class NumenContent {
     }
 
     /**
-     * The reflex roster (constitution §6): enlist Numen's instincts — the five survival
+     * The reflex roster (constitution §6): enlist Numen's instincts — the four survival
      * chains — so their one-line self-descriptions reach the prompt. Runs on BOTH sides
      * like the rest of init.
      */
