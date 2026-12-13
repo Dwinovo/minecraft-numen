@@ -11,9 +11,7 @@ import net.minecraft.world.phys.Vec3;
  * 游:往上按住跳(原版在水里按住跳就往上浮),往下按住潜行(原版客户端潜行时往下沉),平挪时脚沉到这一格的下半截就按跳托住;
  * 水平方向朝落点那一列游。水里不疾跑:疾跑会变成游泳姿势,身子只剩 0.6 高。
  *
- * <p>落点是水底的浅水格(规划算它是站着,脚踩在水底上,{@link com.dwinovo.numen.plugins.minecraft.pathing.plan.Stance.Kind#GROUND}):
- * 原版水里不按键每刻只沉 0.005 格,身子浮在水底之上老远,永远落不到水底;所以平挪到了落点那一列的中心,就按住潜行沉下去,
- * 沉到踩上水底为止——不再按跳托住,段状态机才认得"站在了落点上"。
+ * <p>平挪的落点是水底在这一格里的浅水格(规划算它是站着)时照样浮着挪过去:身体泡在那一格的水里就是到了,不必沉到水底。
  */
 final class SwimControl extends Control {
 
@@ -61,19 +59,11 @@ final class SwimControl extends Control {
         int dy = m.to().getY() - m.from().getY();
         double feet = rig.entity.getY();
         Vec3 c = center(m.to());
-        if (m.landing().grounded()) {
-            boolean centered = horizontalDistance(c) < CENTERED;
-            boolean sinking = dy < 0 || dy == 0 && centered && !rig.entity.onGround();
-            // 落点踩在比起步高的东西上(水面那一格里的半砖):是顶着它出水,按住跳往上蹿,到了它上面的列中心才沉下去站稳
-            boolean climbing = dy == 0 && m.landing().feetY() > m.start().feetY() + Footing.EPSILON && !centered;
-            // 落点踩在这一格的水底、起步也在这一格里:没到落点那一列的中心之前不沉——沉到这一格的底以下,就撞上落点那一列水底的侧面了
-            boolean afloat = dy == 0 && !centered && feet < floatLine();
-            keys().set(Key.JUMP, dy > 0 || climbing || afloat);
-            keys().set(Key.SNEAK, sinking && !climbing && !afloat);
-        } else {
-            keys().set(Key.JUMP, dy > 0 || dy == 0 && feet < floatLine());
-            keys().set(Key.SNEAK, dy < 0);
-        }
+        // 落点踩在比起步高的东西上(水面那一格里的半砖):是顶着它出水,按住跳往上蹿,到了它上面的列中心才松开
+        boolean climbing = dy == 0 && m.landing().grounded() && m.landing().feetY() > m.start().feetY() + Footing.EPSILON
+                && horizontalDistance(c) >= CENTERED;
+        keys().set(Key.JUMP, dy > 0 || climbing || dy == 0 && feet < floatLine());
+        keys().set(Key.SNEAK, dy < 0);
         if (stride.flows()) {
             Steering.pass(rig, c.x, c.z);
         } else {

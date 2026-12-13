@@ -473,11 +473,14 @@ public final class Driver implements Segment {
         }
     }
 
-    /** 身体此刻稳稳地以 {@code kind} 的方式待着。 */
+    /**
+     * 身体此刻稳稳地以 {@code kind} 的方式待着。站着的节点:脚踩实了,或泡在水里——脚所在的格是水、水底在这一格里的节点规划算站着,
+     * 托住身体的却是水:身体在这一格里踩没踩到水底都是到了这个节点,也就不问宿主让不让闲着的身体浮起来。
+     */
     private boolean settled(Stance.Kind kind) {
         ServerPlayer body = rig.entity;
         return switch (kind) {
-            case GROUND -> body.onGround();
+            case GROUND -> body.onGround() || body.isInWater();
             case CLIMBING -> body.onClimbable();
             case SWIMMING -> body.isInWater();
             case FLYING -> Snapshots.flying(body);
@@ -517,9 +520,10 @@ public final class Driver implements Segment {
         // 等 SETTLE_TICKS 刻还没停稳,最后一步记为不通再重搜
         watchdog.waiting(body.position());
         if (!still || node == null || !settled(endStance.kind())) {
-            if (node != null && !node.equals(end) && (settled(Stance.Kind.GROUND) || endStance.kind() == Stance.Kind.FLYING && settled(Stance.Kind.FLYING))
+            if (node != null && !node.equals(end) && (body.onGround() || endStance.kind() == Stance.Kind.FLYING && settled(Stance.Kind.FLYING))
                     && tracker.strays()) {
-                // 最后一步没把身体停在它的落点上:记为不通。只重搜不记的话,同一处终点一圈圈地冲过头、重搜、再冲过头
+                // 最后一步没把身体停在它的落点上(脚踩实在了别的格上;落进水里还在沉浮的不算,等它回到终点):记为不通。只重搜不记的话,
+                // 同一处终点一圈圈地冲过头、重搜、再冲过头
                 missedEnd(rig.who + " did not stop at the end " + PathLog.pos(end) + ", landed at " + PathLog.pos(node));
             } else if (++unsettled > SETTLE_TICKS) {
                 missedEnd(rig.who + " " + SETTLE_TICKS + " ticks without settling at the end " + PathLog.pos(end) + " " + PathLog.body(body));
