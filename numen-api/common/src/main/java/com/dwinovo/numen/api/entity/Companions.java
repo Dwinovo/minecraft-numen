@@ -382,17 +382,26 @@ public final class Companions {
                 com.dwinovo.numen.api.data.ModLanguageData.Keys.NOTICE_COMPANION_REMOVED, name, why));
     }
 
-    /** 死了、等着代她点"重生"的身体(主线程)。世界作废时一并清掉——排的是上一个存档的账。 */
-    private static final java.util.Set<NumenPlayer> AWAITING_RESPAWN = new java.util.LinkedHashSet<>();
+    /**
+     * 原版在等"客户端点重生"的身体(主线程)。有两个入口:她死了({@link #onDeath}),或服务端让她的客户端去看通关字幕
+     * ({@link FakeClient#onOutbound} 看见通关的游戏事件包)。两种情形原版等的是同一个包 {@code PERFORM_RESPAWN},之后同一条路放回世界。
+     * 世界作废时一并清掉——排的是上一个存档的账。
+     */
+    private static final java.util.Set<NumenPlayer> AWAITING_RESPAWN_CLICK = new java.util.LinkedHashSet<>();
 
     static {
-        com.dwinovo.numen.api.platform.ServerLifecycle.onStopped(AWAITING_RESPAWN::clear);
+        com.dwinovo.numen.api.platform.ServerLifecycle.onStopped(AWAITING_RESPAWN_CLICK::clear);
+    }
+
+    /** 原版此刻在等她的客户端点"重生",排进队列,下一个服务端刻开头代她点({@link #answerRespawnClicks})。 */
+    static void awaitRespawnClick(NumenPlayer body) {
+        AWAITING_RESPAWN_CLICK.add(body);
     }
 
     /**
      * 一只同伴刚死了({@link NumenPlayer#die} 里,原版的死亡流程已经走完:掉落、经验、广播、{@code keepInventory} 都是原版的)。
-     * 这里只做三件事:大脑停牌并把死亡告诉她,生命周期钩子发 {@code DEATH},把这具尸体排进待重生。重生在下一个服务端刻开头
-     * ({@link #respawnDead}),不在实体刻里当场做——和真玩家一样,重生是网络阶段处理一个点击,不是死亡那一刻的事。
+     * 这里只做三件事:大脑停牌并把死亡告诉她,生命周期钩子发 {@code DEATH},把这具尸体排进等点重生的队列。重生在下一个服务端刻开头
+     * ({@link #answerRespawnClicks}),不在实体刻里当场做——和真玩家一样,重生是网络阶段处理一个点击,不是死亡那一刻的事。
      */
     public static void onDeath(NumenPlayer body) {
         MinecraftServer server = body.level().getServer();
@@ -419,20 +428,20 @@ public final class Companions {
         String diedOf = cause;
         com.dwinovo.numen.api.event.NumenEvents.died(body, diedOf, where);
         CompanionEvents.fire(CompanionEvent.DEATH, body);   // 不发工具结果:那条 tool_call 已由死因结算
-        AWAITING_RESPAWN.add(body);
+        awaitRespawnClick(body);
     }
 
     /**
-     * 每个服务端刻开头调一次:替排着的死者点"重生"({@link FakeClient#respawn}),由原版的 {@code PlayerList.respawn} 把她放回世界。
+     * 每个服务端刻开头调一次:替排着的身体点"重生"({@link FakeClient#respawn}),由原版的 {@code PlayerList.respawn} 把她放回世界。
      * 一只重生出错不牵连下一只。
      */
-    public static void respawnDead(MinecraftServer server) {
-        if (AWAITING_RESPAWN.isEmpty()) {
+    public static void answerRespawnClicks(MinecraftServer server) {
+        if (AWAITING_RESPAWN_CLICK.isEmpty()) {
             return;
         }
-        List<NumenPlayer> dead = new ArrayList<>(AWAITING_RESPAWN);
-        AWAITING_RESPAWN.clear();
-        for (NumenPlayer body : dead) {
+        List<NumenPlayer> waiting = new ArrayList<>(AWAITING_RESPAWN_CLICK);
+        AWAITING_RESPAWN_CLICK.clear();
+        for (NumenPlayer body : waiting) {
             try {
                 respawnBody(server, body);
             } catch (RuntimeException ex) {
@@ -442,19 +451,23 @@ public final class Companions {
     }
 
     /**
-     * 原版重生一具死着的身体,再把换上来的新身体接回 Numen 这一侧。原版决定一切:落在她自己的重生点(睡过的床、充能的重生锚),
+     * 原版放回一具在等"重生"点击的身体,再把换上来的新身体接回 Numen 这一侧。原版决定一切:落在她自己的重生点(睡过的床、充能的重生锚),
      * 没有或失效就是世界出生点,不经 {@code placeNewPlayer}(没有"加入了游戏"的广播),也不传送到主人身边。
      *
      * <p>模组上原版换一个新的身体对象:手上的活、任务槽、各种看护都绑着旧身体,所以按"一具身体离场、一具身体入场"走,
      * 和休眠再唤醒同一套生命周期钩子({@code REMOVE}、{@code SPAWN});大脑按 UUID 认身体,不用换。
+     *
+     * <p>这具身体是死了还是穿过了末地出口传送门,看原版自己的 {@code wonGame}:它为真,恰好是原版在等通关字幕之后的那一个点击。
+     * 两种情形放回世界的路相同,告诉她的话不同:死了是"重生了",穿过传送门她没死,是"换了维度"。
      */
-    private static void respawnBody(MinecraftServer server, NumenPlayer dead) {
-        if (server.getPlayerList().getPlayer(dead.getUUID()) != dead) {
+    private static void respawnBody(MinecraftServer server, NumenPlayer waiting) {
+        if (server.getPlayerList().getPlayer(waiting.getUUID()) != waiting) {
             return;   // 排队期间她被移出了世界(遣散、被请出去):没有身体可重生
         }
-        boolean hadRespawnPoint = dead.getRespawnConfig() != null;
-        CompanionEvents.fire(CompanionEvent.REMOVE, dead);   // 这一条命的身体到头了:手上的活收尾,键盘松开
-        NumenPlayer body = dead.fakeClient().respawn();
+        boolean hadRespawnPoint = waiting.getRespawnConfig() != null;
+        boolean throughExitPortal = waiting.wonGame;
+        CompanionEvents.fire(CompanionEvent.REMOVE, waiting);   // 这一具身体到头了:手上的活收尾,键盘松开
+        NumenPlayer body = waiting.fakeClient().respawn();
         UUID uuid = body.getUUID();
         CompanionRegistry reg = CompanionRegistry.get(server);
         CompanionRegistry.Entry entry = reg.find(uuid);
@@ -463,13 +476,23 @@ public final class Companions {
         }
         CompanionEvents.fire(CompanionEvent.SPAWN, body);
         // 身体动了就得让她知道;事件先于解冻进收件箱,解冻后死亡与重生两条一起交给她
+        String spawn = body.getRespawnConfig() != null ? "respawn_point" : "world_spawn";
+        String landed = landedText(body, hadRespawnPoint);
+        if (throughExitPortal) {
+            // 原版的两个平台钩子都只在 changeDimension 里发换维度事件,这条放回世界的路不经过它们,所以这是她唯一的一条
+            com.dwinovo.numen.api.event.NumenEvents.emit(body, com.dwinovo.numen.api.agent.inbox.EventTypes.DIMENSION_CHANGE,
+                    java.util.Map.of("to", body.level().dimension().location().toString(), "via", "end_exit_portal",
+                            "spawn", spawn),
+                    "You went through the End's exit portal: " + landed + "Everything you carry is still on you. "
+                            + "Nobody moved you beyond that; whether and how to go back to your owner is up to you.", true);
+            return;
+        }
         com.dwinovo.numen.api.event.NumenEvents.emit(body, com.dwinovo.numen.api.agent.inbox.EventTypes.RESPAWNED,
-                java.util.Map.of("spawn", body.getRespawnConfig() != null ? "respawn_point" : "world_spawn"),
-                respawnedText(body, hadRespawnPoint), true);
+                java.util.Map.of("spawn", spawn), "You respawned: " + landed + "Nobody moved you; whether and how to go back to your owner is up to you.", true);
     }
 
-    /** 重生那条事件的话:落在哪、凭什么落在这儿、离主人多远。 */
-    private static String respawnedText(NumenPlayer body, boolean hadRespawnPoint) {
+    /** 放回世界后那两条事件共用的话:凭什么落在这儿、落在哪、离主人多远。 */
+    private static String landedText(NumenPlayer body, boolean hadRespawnPoint) {
         String how = body.getRespawnConfig() != null ? "you landed beside your respawn point (the bed you slept in or a charged respawn anchor)"
                 : hadRespawnPoint ? "your respawn point (bed or respawn anchor) is gone or blocked, so you landed at the world spawn"
                 : "you have no respawn point, so you landed at the world spawn";
@@ -478,9 +501,8 @@ public final class Companions {
                 : owner.level() != body.level() ? "Your owner is in " + owner.level().dimension().location() + ", not the dimension you are in. "
                 : "Your owner is to your " + com.dwinovo.numen.api.sdk.CompassUtil.compass(body, owner) + ", about "
                         + Math.round(body.distanceTo(owner)) + " blocks away. ";
-        return "You respawned: " + how + ", in " + body.level().dimension().location() + " at "
-                + com.dwinovo.numen.api.sdk.Positions.literal(body.blockPosition()) + ". " + ownerPart
-                + "Nobody moved you; whether and how to go back to your owner is up to you.";
+        return how + ", in " + body.level().dimension().location() + " at "
+                + com.dwinovo.numen.api.sdk.Positions.literal(body.blockPosition()) + ". " + ownerPart;
     }
 
     /**
