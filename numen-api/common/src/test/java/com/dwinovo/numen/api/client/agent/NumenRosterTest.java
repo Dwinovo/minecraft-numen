@@ -30,17 +30,30 @@ class NumenRosterTest {
     @Test
     void replaceAllIsAFullSwapNotAMerge() {
         NumenRoster.instance().replaceAll("w1", List.of(
-                new NumenRoster.Entry(A, "小焰"), new NumenRoster.Entry(B, "阿岩")));
+                new NumenRoster.Entry(A, "小焰"), new NumenRoster.Entry(B, "阿岩")), List.of());
         assertEquals(2, NumenRoster.instance().size());
 
-        NumenRoster.instance().replaceAll("w1", List.of(new NumenRoster.Entry(A, "小焰")));
+        NumenRoster.instance().replaceAll("w1", List.of(new NumenRoster.Entry(A, "小焰")), List.of());
         assertEquals(1, NumenRoster.instance().size(), "服务端每次推的都是完整名册,旧的不许留");
         assertNull(NumenRoster.instance().name(B));
     }
 
     @Test
+    void theDeclaredOptionsAndEachCompanionsChoicesComeWithTheRoster() {
+        var option = new com.dwinovo.numen.api.entity.CompanionOption("minecraft.hostile_mobs", "k.name",
+                List.of(new com.dwinovo.numen.api.entity.CompanionOption.Choice("fight", "k.fight"),
+                        new com.dwinovo.numen.api.entity.CompanionOption.Choice("flee", "k.flee")), "fight");
+        NumenRoster.instance().replaceAll("w1", List.of(new NumenRoster.Entry(A, "小焰", false,
+                com.dwinovo.numen.api.entity.Attendance.Outside.NONE, java.util.Map.of(option.id(), "flee"))),
+                List.of(option));
+
+        assertEquals(List.of(option), NumenRoster.instance().options());
+        assertEquals("flee", NumenRoster.instance().entries().get(0).options().get(option.id()));
+    }
+
+    @Test
     void clearDropsTheWorldTooSoTheNextSaveStartsBlank() {
-        NumenRoster.instance().replaceAll("w1", List.of(new NumenRoster.Entry(A, "小焰")));
+        NumenRoster.instance().replaceAll("w1", List.of(new NumenRoster.Entry(A, "小焰")), List.of());
         assertEquals("w1", NumenRoster.instance().worldId());
 
         NumenRoster.instance().clear();
@@ -54,7 +67,8 @@ class NumenRosterTest {
     void aCompanionRemovedFromTheServerIsShownAsOut() {
         NumenRoster.instance().replaceAll("w1", List.of(
                 new NumenRoster.Entry(A, "小焰", false,
-                        com.dwinovo.numen.api.entity.Attendance.Outside.byServer("cheating at cards"))));
+                        com.dwinovo.numen.api.entity.Attendance.Outside.byServer("cheating at cards"), java.util.Map.of())),
+                List.of());
 
         assertTrue(NumenRoster.instance().outside(A).server());
         assertEquals("cheating at cards", NumenRoster.instance().outside(A).reason());
@@ -69,7 +83,7 @@ class NumenRosterTest {
     @Test
     void blankWorldIdReadsAsUnknown() {
         // 老版本服务端不发世界 id;这时候必须是 null,对账才会整段跳过
-        NumenRoster.instance().replaceAll("", List.of(new NumenRoster.Entry(A, "小焰")));
+        NumenRoster.instance().replaceAll("", List.of(new NumenRoster.Entry(A, "小焰")), List.of());
         assertNull(NumenRoster.instance().worldId());
     }
 }

@@ -7,7 +7,9 @@ import io.netty.handler.codec.DecoderException;
 import net.minecraft.network.FriendlyByteBuf;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.function.Function;
 import java.util.function.Predicate;
 
@@ -121,6 +123,17 @@ public enum Wire {
             }
             return new ArrayList<>(n);
         }, element::apply);
+    }
+
+    /** 读一个最多 {@code max} 项的映射,项的先后照写的时候;声明的项数超过上限同样当场拒收。 */
+    public static <K, V> Map<K, V> readMap(FriendlyByteBuf buf, int max, Function<FriendlyByteBuf, K> key,
+                                           Function<FriendlyByteBuf, V> value) {
+        return buf.readMap(n -> {
+            if (n > max) {
+                throw new DecoderException("a map of " + n + " entries, more than the " + max + " this field carries");
+            }
+            return new LinkedHashMap<>(n);
+        }, key::apply, value::apply);
     }
 
     /**
