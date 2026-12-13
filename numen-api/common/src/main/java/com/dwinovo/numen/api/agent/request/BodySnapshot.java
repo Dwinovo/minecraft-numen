@@ -1,6 +1,7 @@
 package com.dwinovo.numen.api.agent.request;
 
 import com.dwinovo.numen.api.network.payload.NumenStatePayload;
+import com.dwinovo.numen.api.task.Hold;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.item.ItemStack;
 
@@ -15,26 +16,27 @@ import java.util.List;
  * {@code selectedSlot} indexes {@code items} for the main hand.
  * {@code vehicle} 是座驾的身份({@code EntityLabel}),空串 = 没骑任何东西。
  * {@code bodyState} 是插件从身体上读的状态片段,服务端拼好的整段;空串 = 没有。
+ * {@code hold} 是此刻独占她身体的本能({@link Hold});没有就是 null。
  * {@code nearby} 是她四周此刻的样子({@link Nearby}):只有服务端为这一轮请求现取的那份带着它,
  * 主人客户端收到的状态包里没有这一项({@link Nearby#NONE})。
  */
 public record BodySnapshot(boolean loaded, List<ItemStack> items, List<ItemStack> craft,
                            int foodLevel, float saturation, int selectedSlot, ItemStack offhand,
                            List<MobEffectInstance> effects,
-                           String vehicle, String bodyState,
+                           String vehicle, String bodyState, Hold hold,
                            long receivedAtMs, Nearby nearby) {
 
     /** 收到的这一包,盖上收到的时刻。 */
     public static BodySnapshot of(NumenStatePayload p, long receivedAtMs) {
         return new BodySnapshot(p.loaded(), p.items(), p.craft(), p.foodLevel(), p.saturation(),
-                p.selectedSlot(), p.offhand(), p.effects(), p.vehicle(), p.bodyState(),
+                p.selectedSlot(), p.offhand(), p.effects(), p.vehicle(), p.bodyState(), p.hold(),
                 receivedAtMs, Nearby.NONE);
     }
 
     /** 同一份,带上她四周此刻的样子。 */
     public BodySnapshot withNearby(Nearby nearby) {
         return new BodySnapshot(loaded, items, craft, foodLevel, saturation, selectedSlot, offhand, effects, vehicle,
-                bodyState, receivedAtMs, nearby);
+                bodyState, hold, receivedAtMs, nearby);
     }
 
     /** 主手那一格;槽位越界(空快照)时给空栈。 */
