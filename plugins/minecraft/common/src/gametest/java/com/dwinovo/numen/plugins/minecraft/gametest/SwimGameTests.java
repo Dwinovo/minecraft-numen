@@ -120,7 +120,7 @@ public class SwimGameTests {
             var told = GameTestKit.events(companion).stream()
                     .filter(e -> e.type().equals(com.dwinovo.numen.api.agent.inbox.EventTypes.REFLEX))
                     .map(e -> e.text()).toList();
-            Checks.assertTrue(helper, told.stream().anyMatch(t -> t.contains("reflex=\"breath\"") && t.contains("to swim up for a breath")),
+            Checks.assertTrue(helper, told.stream().anyMatch(t -> t.contains("reflex=\"breath\"") && t.contains("shown=\"numen_minecraft.reflex.breathed\"")),
                     "no breath reflex event: " + told);
             Checks.assertTrue(helper, !walk.succeeded() && walk.outcome().contains("I went under water"),
                     "the reply does not tell the failed walk and the dive: " + walk.outcome());
