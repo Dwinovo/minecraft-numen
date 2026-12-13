@@ -31,7 +31,7 @@ public enum HostileResponse {
 
     /** 给插件那扇门的声明。 */
     public static CompanionOption declaration() {
-        return new CompanionOption(OPTION, KEY,
+        return new CompanionOption(OPTION, KEY, "sword",
                 List.of(FIGHT, NOTHING, FLEE).stream()
                         .map(response -> new CompanionOption.Choice(response.id(), KEY + "." + response.id())).toList(),
                 FIGHT.id());
