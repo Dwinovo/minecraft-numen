@@ -3,7 +3,7 @@ package com.dwinovo.numen.plugins.minecraft.task.chain;
 import com.dwinovo.numen.api.entity.Controls;
 import com.dwinovo.numen.api.task.CompanionTickDispatcher;
 import com.dwinovo.numen.api.task.Activity;
-import com.dwinovo.numen.api.task.Hold;
+import com.dwinovo.numen.api.task.BodyHold;
 import com.dwinovo.numen.api.task.ReflexAccount;
 import com.dwinovo.numen.api.task.Task;
 import com.dwinovo.numen.api.task.TaskRecord;
@@ -221,14 +221,14 @@ public final class BreathChain implements Task, Reflex {
     }
 
     @Override
-    public Hold hold(NumenPlayer companion) {
-        return active ? new Hold(id(), "Your body is swimming up for air on its own.",
+    public BodyHold hold(NumenPlayer companion) {
+        return active ? new BodyHold(id(), "Your body is swimming up for air on its own.",
                 Activity.of("numen_minecraft.activity.breathing"), heldSince) : null;
     }
 
     /** 换够气放手:这一回的账交出去。 */
     private void finished(NumenPlayer companion) {
-        Hold held = hold(companion);
+        BodyHold held = hold(companion);
         active = false;
         opening = null;
         ReflexAccount.finished(companion, held, Activity.of("numen_minecraft.reflex.breathed"),

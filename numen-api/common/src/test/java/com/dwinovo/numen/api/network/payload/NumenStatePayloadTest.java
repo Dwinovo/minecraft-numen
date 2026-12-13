@@ -68,7 +68,7 @@ class NumenStatePayloadTest {
     @Test
     void aHoldRidesAlongAndComesBackWhole() {
         assumeTrue(booted);
-        com.dwinovo.numen.api.task.Hold hold = new com.dwinovo.numen.api.task.Hold("mob_defense",
+        com.dwinovo.numen.api.task.BodyHold hold = new com.dwinovo.numen.api.task.BodyHold("mob_defense",
                 "Your body is fighting hostile mobs on its own.",
                 com.dwinovo.numen.api.task.Activity.of("numen_minecraft.activity.fighting"), 1234L);
         NumenStatePayload sent = new NumenStatePayload(A, true, List.of(), List.of(), 17, 2.5f,

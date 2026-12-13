@@ -6,7 +6,7 @@ import com.dwinovo.numen.api.network.NumenPayload;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.FriendlyByteBuf;
 import com.dwinovo.numen.api.task.Activity;
-import com.dwinovo.numen.api.task.Hold;
+import com.dwinovo.numen.api.task.BodyHold;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.item.ItemStack;
@@ -36,7 +36,7 @@ import java.util.function.Predicate;
  * 身体状态片段({@code bodyState}:打头的 {@code <worn>} 与插件经 {@code NumenApi.contributeBodyState} 读的)同理:
  * 身体上的事实,同一份快照带过去;空串 = 没有插件要说什么。
  *
- * 本能此刻独占着身体时({@code hold},见 {@link Hold}),同一份快照里带着它说给两个读者的话;没有就是 null。
+ * 本能此刻独占着身体时({@code hold},见 {@link BodyHold}),同一份快照里带着它说给两个读者的话;没有就是 null。
  *
  * <h2>装不下一个包时</h2>
  * 身体状态片段是插件给的,物品带着任意的组件(写满的书、装满的潜影盒),长短都不归这个包定。整包装不下时
@@ -47,7 +47,7 @@ public record NumenStatePayload(UUID uuid, boolean loaded, List<ItemStack> items
                                 List<ItemStack> craft, int foodLevel, float saturation,
                                 int selectedSlot, ItemStack offhand,
                                 List<MobEffectInstance> effects,
-                                String vehicle, String bodyState, Hold hold)
+                                String vehicle, String bodyState, BodyHold hold)
         implements NumenPayload, Wire.Oversized<NumenStatePayload> {
 
     public static final ResourceLocation ID = new ResourceLocation(Constants.MOD_ID, "numen_state");
@@ -93,13 +93,13 @@ public record NumenStatePayload(UUID uuid, boolean loaded, List<ItemStack> items
         List<MobEffectInstance> effects = buf.readList(b -> MobEffectInstance.load(b.readNbt()));
         String vehicle = Wire.readText(buf);
         String bodyState = Wire.readText(buf);
-        Hold hold = null;
+        BodyHold hold = null;
         if (buf.readBoolean()) {
             String reflex = Wire.readText(buf);
             String sentence = Wire.readText(buf);
             String key = Wire.readText(buf);
             List<String> args = buf.readList(Wire::readText);
-            hold = new Hold(reflex, sentence, new Activity(key, args), buf.readVarLong());
+            hold = new BodyHold(reflex, sentence, new Activity(key, args), buf.readVarLong());
         }
         return new NumenStatePayload(uuid, loaded, items, craft, foodLevel, saturation,
                 selectedSlot, offhand, effects, vehicle, bodyState, hold);
