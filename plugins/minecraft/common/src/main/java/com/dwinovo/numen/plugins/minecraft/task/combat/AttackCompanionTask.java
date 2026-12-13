@@ -12,6 +12,7 @@ import com.dwinovo.numen.api.combat.Handling;
 import com.dwinovo.numen.api.combat.RangedWeapon;
 import com.dwinovo.numen.plugins.minecraft.combat.AttackPlan;
 import com.dwinovo.numen.plugins.minecraft.combat.Battlefield;
+import com.dwinovo.numen.plugins.minecraft.combat.Danger;
 import com.dwinovo.numen.plugins.minecraft.combat.Loadout;
 import com.dwinovo.numen.plugins.minecraft.combat.Menace;
 import com.dwinovo.numen.plugins.minecraft.combat.Swing;
@@ -19,7 +20,6 @@ import com.dwinovo.numen.plugins.minecraft.nav.Feet;
 import com.dwinovo.numen.plugins.minecraft.nav.Pursuit;
 import com.dwinovo.numen.plugins.minecraft.nav.Trip;
 import com.dwinovo.numen.plugins.minecraft.task.base.AbstractCompanionTask;
-import com.dwinovo.numen.plugins.minecraft.task.chain.MobDefenseChain;
 import com.dwinovo.numen.api.entity.NumenPlayer;
 import com.dwinovo.numen.plugins.minecraft.pathing.api.Snapshots;
 import com.dwinovo.numen.plugins.minecraft.pathing.plan.Threat;
@@ -153,12 +153,6 @@ public final class AttackCompanionTask extends AbstractCompanionTask<AttackTaskR
     }
 
     @Override
-    protected void onStart() {
-        // 这场仗归我管了 —— 本能链别再为同一件事抢身体。空闲时自动解除,不必显式还。
-        player.pauseReflex(MobDefenseChain.ID);
-    }
-
-    @Override
     public boolean dealingWith(NumenPlayer companion, Entity attacker) {
         return fighting.contains(attacker.getId());
     }
@@ -176,17 +170,6 @@ public final class AttackCompanionTask extends AbstractCompanionTask<AttackTaskR
             }
         }
         settleFinishedTargets();
-        // 扛不住的时候跑是逃跑本能的事(FleeChain):它抢过身体跑开,跑开了把身体交还这里。回来时她还扛不住、也没有谁
-        // 在追她,就不再回去打——收工说清楚,下一步是程序的事
-        if (Menace.outmatched(player) && field.foes().stream().noneMatch(Battlefield.Foe::engaging)
-                && field.foes().stream().anyMatch(Battlefield.Foe::authorized)) {
-            stopNav();
-            abortShot();
-            fail("too hurt to go back to the fight (effective health "
-                    + Math.round(Menace.effectiveHealth(player)) + "); heal first (minecraft.inv.eat), then attack again",
-                    FailureType.HAZARD);
-            return TaskState.FAILED;
-        }
         AttackPlan.Move move = AttackPlan.decide(field, lastMove);
         lastMove = move;
         logMove(move, field);
@@ -235,11 +218,11 @@ public final class AttackCompanionTask extends AbstractCompanionTask<AttackTaskR
      * 为什么。自卫换目标时新冒出来的要问的,同样再问。
      */
     private Battlefield surveyField() {
-        hostiles = Menace.hostilesAround(player, FIELD_RADIUS);
+        hostiles = Danger.hostilesAndLastAttacker(player, FIELD_RADIUS);
         hostiles.forEach(this::noted);
         List<Entity> candidates = new ArrayList<>();
         for (var mob : hostiles) {
-            boolean engaging = mob.getTarget() == player || mob == player.getLastHurtByMob();
+            boolean engaging = Danger.afterHer(mob, player);
             boolean authorized = r.indiscriminate ? engaging : r.entityIds.contains(mob.getId());
             if (authorized && !r.terminal(mob.getId())) {
                 candidates.add(mob);
@@ -261,7 +244,7 @@ public final class AttackCompanionTask extends AbstractCompanionTask<AttackTaskR
             if (!r.indiscriminate && !r.entityIds.contains(mob.getId())) {
                 continue;
             }
-            boolean engaging = mob.getTarget() == player || mob == player.getLastHurtByMob();
+            boolean engaging = Danger.afterHer(mob, player);
             boolean authorized = r.indiscriminate ? engaging : r.entityIds.contains(mob.getId());
             if (authorized && !r.terminal(mob.getId()) && !cleared.contains(mob.getId())) {
                 authorized = false;   // 在等主人点头:在场,但这一刻不是目标
@@ -297,7 +280,6 @@ public final class AttackCompanionTask extends AbstractCompanionTask<AttackTaskR
         }
         Loadout loadout = Loadout.forTarget(player, player);
         return new Battlefield(
-                Menace.effectiveHealth(player),
                 reachToTarget(),
                 loadout.hasMelee(), loadout.hasRanged(), foes);
     }
@@ -439,13 +421,13 @@ public final class AttackCompanionTask extends AbstractCompanionTask<AttackTaskR
         if (move.action() == lastLoggedAction && player.tickCount - lastPlanLogTick < 40) return;
         lastLoggedAction = move.action();
         lastPlanLogTick = player.tickCount;
-        Constants.LOG.info("[numen-attack] {} foe={} dist={} melee={} ranged={} hp_eff={} field={}",
+        Constants.LOG.info("[numen-attack] {} foe={} dist={} melee={} ranged={} field={}",
                 move.action(),
                 move.foeId() == AttackPlan.NO_FOE ? "all" : move.foeId(),
                 move.foeId() == AttackPlan.NO_FOE ? "-"
                         : String.format("%.1f", distanceOf(field, move.foeId())),
                 field.hasMelee(), field.hasRanged(),
-                String.format("%.0f", field.effectiveHealth()), field.foes().size());
+                field.foes().size());
     }
 
     private static double distanceOf(Battlefield field, int id) {
@@ -894,11 +876,6 @@ public final class AttackCompanionTask extends AbstractCompanionTask<AttackTaskR
         touched.addAll(r.unreachable());
         touched.addAll(r.refused().keySet());
         return touched;
-    }
-
-    /** 这场仗经手过的每一只的身份:本能收场的事件带上它们。 */
-    public List<String> foes() {
-        return touched().stream().map(this::label).toList();
     }
 
     private String tally() {
