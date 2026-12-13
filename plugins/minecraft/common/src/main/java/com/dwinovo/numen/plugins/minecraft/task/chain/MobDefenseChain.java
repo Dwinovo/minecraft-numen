@@ -113,6 +113,10 @@ public final class MobDefenseChain implements Task, Reflex {
                     episode.mode, after.size());
         }
         after.forEach(mob -> episode.seen.putIfAbsent(mob.getId(), mob));
+        // 应对没了而场上还有危险就开一个新的,开了当刻就跑一刻:这一刻挨的打要由它认领(见 dealingWith)
+        if (episode.response == null && !dangers.isEmpty()) {
+            episode.response = begin(companion, episode.mode, now);
+        }
         if (episode.response != null) {
             TaskState state = episode.response.tick(companion);
             if (state != TaskState.RUNNING) {
@@ -123,9 +127,6 @@ public final class MobDefenseChain implements Task, Reflex {
                 episode.response = null;
                 companion.controls().releaseAll();
             }
-        }
-        if (episode.response == null && !dangers.isEmpty()) {
-            episode.response = begin(companion, episode.mode, now);
         }
         return TaskState.RUNNING;
     }

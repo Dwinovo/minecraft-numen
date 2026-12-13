@@ -57,8 +57,8 @@ public final class UnstuckChain implements Task, com.dwinovo.numen.api.task.refl
             wanderYaw = companion.getYRot() + 137.0f;
         }
         driveWander(companion);
+        Hold held = hold(companion);
         if (--wanderTicksLeft <= 0) {
-            Hold held = hold(companion);
             companion.controls().stop();
             rearm = REARM_TICKS;
             ReflexAccount.finished(companion, held, Activity.of("numen_minecraft.reflex.freed"),
