@@ -42,8 +42,10 @@ import java.util.function.Consumer;
  * {@code addDuringTeleport}。真客户端本来也要一个来回才答,晚一刻既更像真的,也不必赌
  * 原版中途的状态是自洽的。
  *
- * <h2>死了以后点"重生"</h2>
+ * <h2>点"重生":死了以后、看完通关字幕以后</h2>
  * 真客户端死后看到死亡画面,玩家点"重生"就发一个 {@code PERFORM_RESPAWN},由原版的 {@code PlayerList.respawn} 把玩家按重生点规则放回世界。
+ * 第一次踏进末地出口传送门时也一样:原版先把玩家移出世界、发通关的游戏事件包,等客户端放完字幕后发同一个 {@code PERFORM_RESPAWN},
+ * 再把他放回主世界。两处原版等的是同一个包,这里收到下行的通关包就和死亡一样排进 {@link Companions} 的队列,下一刻代她点。
  * {@link #respawn} 代她点这个按钮,重生本身全是原版做的:没有加入广播(不经 {@code placeNewPlayer}),落点、床与重生锚的消耗、
  * 掉落与经验、{@code keepInventory} 都照原版。原版重生会换一个新的 {@code ServerPlayer} 对象({@code PlayerListRespawnMixin}
  * 让它仍是 {@link NumenPlayer}),所以这一份"客户端"跟着她换身体({@link #movedTo}),等着回的传送回执不会丢给旧身体。
@@ -111,7 +113,7 @@ public final class FakeClient {
     }
 
     /**
-     * 代她点"重生"(她的身体已经死了):原版的 {@code PlayerList.respawn} 把她放回世界,返回重生后的身体
+     * 代她点"重生"(她的身体已经死了,或原版在等通关字幕后的点击):原版的 {@code PlayerList.respawn} 把她放回世界,返回重生后的身体
      * (是新对象)。重生期间原版发给她的包照常经 {@link #onOutbound},落点的传送编号随后由 {@link #answer} 回执。
      */
     NumenPlayer respawn() {
@@ -133,6 +135,8 @@ public final class FakeClient {
         } else if (packet instanceof ClientboundGameEventPacket event
                 && event.getEvent() == ClientboundGameEventPacket.LEVEL_CHUNKS_LOAD_START) {
             awaitingLoaded = true;
+        } else if (packet instanceof ClientboundGameEventPacket event && event.getEvent() == ClientboundGameEventPacket.WIN_GAME) {
+            Companions.awaitRespawnClick(player);   // 服务端叫她的客户端去看通关字幕,原版等看完后的"重生"点击
         } else if (packet instanceof ClientboundSystemChatPacket said) {
             heard(said.content(), said.overlay());
         } else if (arrived && packet instanceof net.minecraft.network.protocol.game.ClientboundPlayerChatPacket chat
