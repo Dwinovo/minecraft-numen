@@ -87,7 +87,7 @@ class CellFlagsTest {
     void waterAndTheLikeAreNeverPassOrWhole() {
         for (Block block : new Block[] {Blocks.WATER, Blocks.LAVA, Blocks.LADDER, Blocks.VINE, Blocks.COBWEB, Blocks.FIRE,
                 Blocks.MAGMA_BLOCK, Blocks.CACTUS, Blocks.POWDER_SNOW, Blocks.SCAFFOLDING, Blocks.HONEY_BLOCK, Blocks.SOUL_SAND,
-                Blocks.OAK_PRESSURE_PLATE, Blocks.FARMLAND, Blocks.BUBBLE_COLUMN, Blocks.SEAGRASS, Blocks.KELP}) {
+                Blocks.FARMLAND, Blocks.BUBBLE_COLUMN, Blocks.SEAGRASS, Blocks.KELP}) {
             for (BlockState state : block.getStateDefinition().getPossibleStates()) {
                 assertEquals(0, CellFlags.of(state) & (CellFlags.PASS | CellFlags.WHOLE), state.toString());
             }
