@@ -54,7 +54,7 @@ public record RequestStatePayload(UUID uuid) implements CustomPacketPayload {
     /** 身体不在(睡在未加载区块 / 不是你的):没有内容可给。 */
     public static NumenStatePayload absent(java.util.UUID uuid) {
         return new NumenStatePayload(uuid, false, List.of(), List.of(), 0, 0f,
-                0, ItemStack.EMPTY, List.of(), "", "");
+                0, ItemStack.EMPTY, List.of(), "", "", null);
     }
 
     /**
@@ -84,6 +84,7 @@ public record RequestStatePayload(UUID uuid) implements CustomPacketPayload {
                 numen.getFoodData().getFoodLevel(), numen.getFoodData().getSaturationLevel(),
                 inv.selected, numen.getOffhandItem().copy(), effects,
                 vehicle == null ? "" : com.dwinovo.numen.api.sdk.EntityLabel.of(vehicle),
-                com.dwinovo.numen.api.NumenPlugins.bodyStateFragments(numen));
+                com.dwinovo.numen.api.NumenPlugins.bodyStateFragments(numen),
+                com.dwinovo.numen.api.task.CompanionTickDispatcher.holdOf(numen));
     }
 }
