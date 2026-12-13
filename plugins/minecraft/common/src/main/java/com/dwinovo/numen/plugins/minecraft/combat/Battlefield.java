@@ -12,14 +12,12 @@ import java.util.List;
  *
  * <p>所以输入就是局面本身,{@link AttackPlan} 从局面里同时得出<b>做什么</b>和<b>对谁做</b>。
  *
- * @param effectiveHealth 按护甲折算后她还扛得住多少,见 {@link Menace#effectiveHealth}
  * @param meleeReach      她这一刻够得着多远
  * @param hasMelee        背包里有近战武器(拳头不算——赤手对上会还手的东西不是一条出路)
  * @param hasRanged       有能立刻用的弓弩(带箭,或已上弦的弩)
  * @param foes            场上的敌对生物,顺序不重要
  */
-public record Battlefield(double effectiveHealth,
-                          double meleeReach,
+public record Battlefield(double meleeReach,
                           boolean hasMelee,
                           boolean hasRanged,
                           List<Foe> foes) {
