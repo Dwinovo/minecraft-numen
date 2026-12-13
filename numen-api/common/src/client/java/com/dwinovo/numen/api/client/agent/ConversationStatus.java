@@ -23,7 +23,7 @@ public enum ConversationStatus {
      * @param waiting 有一条征询挂着,或她的提问还没答
      * @param error   循环停在需要主人处理的原因上(连不上模型、没绑模型档案这类)
      * @param unseen  她最后一句话比主人最后看到的时刻新
-     * @param working 她在想或在跑程序
+     * @param working 她在想或在跑程序,或者本能独占着她的身体
      */
     public record Facts(boolean online, boolean waiting, boolean error, boolean unseen, boolean working) {}
 
