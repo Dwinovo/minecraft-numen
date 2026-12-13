@@ -5,6 +5,8 @@ import com.dwinovo.numen.api.network.Wire;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.FriendlyByteBuf;
+import com.dwinovo.numen.api.task.Activity;
+import com.dwinovo.numen.api.task.Hold;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.item.ItemStack;
@@ -34,6 +36,8 @@ import java.util.function.Predicate;
  * 身体状态片段({@code bodyState}:打头的 {@code <worn>} 与插件经 {@code NumenApi.contributeBodyState} 读的)同理:
  * 身体上的事实,同一份快照带过去;空串 = 没有插件要说什么。
  *
+ * 本能此刻独占着身体时({@code hold},见 {@link Hold}),同一份快照里带着它说给两个读者的话;没有就是 null。
+ *
  * <h2>装不下一个包时</h2>
  * 身体状态片段是插件给的,物品带着任意的组件(写满的书、装满的潜影盒),长短都不归这个包定。整包装不下时
  * ({@link #shrunk})先把身体状态换成一句说明;还装不下,背包也不带,说明里一并交代——她读到的是"这次没送到",
@@ -43,7 +47,7 @@ public record NumenStatePayload(UUID uuid, boolean loaded, List<ItemStack> items
                                 List<ItemStack> craft, int foodLevel, float saturation,
                                 int selectedSlot, ItemStack offhand,
                                 List<MobEffectInstance> effects,
-                                String vehicle, String bodyState)
+                                String vehicle, String bodyState, Hold hold)
         implements CustomPacketPayload, Wire.Oversized<NumenStatePayload> {
 
     public static final ResourceLocation ID = new ResourceLocation(Constants.MOD_ID, "numen_state");
@@ -67,6 +71,14 @@ public record NumenStatePayload(UUID uuid, boolean loaded, List<ItemStack> items
         buf.writeCollection(effects, (b, effect) -> b.writeNbt(effect.save(new CompoundTag())));
         Wire.writeText(buf, vehicle);
         Wire.writeText(buf, bodyState);
+        buf.writeBoolean(hold != null);
+        if (hold != null) {
+            Wire.writeText(buf, hold.reflex());
+            Wire.writeText(buf, hold.sentence());
+            Wire.writeText(buf, hold.activity().key());
+            buf.writeCollection(hold.activity().args(), Wire::writeText);
+            buf.writeVarLong(hold.since());
+        }
     }
 
     public static NumenStatePayload read(FriendlyByteBuf buf) {
@@ -81,15 +93,23 @@ public record NumenStatePayload(UUID uuid, boolean loaded, List<ItemStack> items
         List<MobEffectInstance> effects = buf.readList(b -> MobEffectInstance.load(b.readNbt()));
         String vehicle = Wire.readText(buf);
         String bodyState = Wire.readText(buf);
+        Hold hold = null;
+        if (buf.readBoolean()) {
+            String reflex = Wire.readText(buf);
+            String sentence = Wire.readText(buf);
+            String key = Wire.readText(buf);
+            List<String> args = buf.readList(Wire::readText);
+            hold = new Hold(reflex, sentence, new Activity(key, args), buf.readVarLong());
+        }
         return new NumenStatePayload(uuid, loaded, items, craft, foodLevel, saturation,
-                selectedSlot, offhand, effects, vehicle, bodyState);
+                selectedSlot, offhand, effects, vehicle, bodyState, hold);
     }
 
     @Override
     public NumenStatePayload shrunk(Predicate<NumenStatePayload> fits, int bytes, int budget) {
         NumenStatePayload lighter = new NumenStatePayload(uuid, loaded, items, craft, foodLevel, saturation,
                 selectedSlot, offhand, effects, vehicle, "<not_delivered>"
-                + Wire.TO_CLIENT.tooBig("Your body state", bytes) + ", so it is left out this time.</not_delivered>");
+                + Wire.TO_CLIENT.tooBig("Your body state", bytes) + ", so it is left out this time.</not_delivered>", hold);
         if (fits.test(lighter)) {
             return lighter;
         }
@@ -98,7 +118,7 @@ public record NumenStatePayload(UUID uuid, boolean loaded, List<ItemStack> items
                 foodLevel, saturation, selectedSlot, ItemStack.EMPTY, effects, vehicle,
                 "<not_delivered>" + Wire.TO_CLIENT.tooBig("Your body state with your inventory", bytes)
                         + ", so both are left out this time: the empty slots here are not your inventory."
-                        + "</not_delivered>");
+                        + "</not_delivered>", hold);
     }
 
     /** Client main thread. */

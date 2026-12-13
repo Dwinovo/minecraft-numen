@@ -54,7 +54,7 @@ class InventoryBlockTest {
     private static BodySnapshot snapshot(int selected, ItemStack offhand,
                                                           ItemStack... items) {
         return new BodySnapshot(true, List.of(items), List.of(), 20, 5f,
-                selected, offhand, List.of(), "", "", 1L, Nearby.NONE);
+                selected, offhand, List.of(), "", "", null, 1L, Nearby.NONE);
     }
 
     /** 这份快照的背包块。问回答者时没有身体可给:这里登记的回答者都不读它。 */
@@ -88,11 +88,11 @@ class InventoryBlockTest {
         assumeTrue(booted);
         java.util.UUID her = java.util.UUID.randomUUID();
         BodySnapshot wet = new BodySnapshot(true, List.of(), List.of(), 20, 5f, 0, ItemStack.EMPTY, List.of(), "",
-                com.dwinovo.numen.api.entity.WaterState.render(true, true, 240, 300, ""), 1L, Nearby.NONE);
+                com.dwinovo.numen.api.entity.WaterState.render(true, true, 240, 300, ""), null, 1L, Nearby.NONE);
         assertTrue(new RuntimeState(her, () -> null, () -> wet, () -> null, () -> 0L).xml()
                 .contains("<water>In water, head under water; air left 12s.</water>"));
         BodySnapshot dry = new BodySnapshot(true, List.of(), List.of(), 20, 5f, 0, ItemStack.EMPTY, List.of(), "",
-                com.dwinovo.numen.api.entity.WaterState.render(false, false, 300, 300, ""), 1L, Nearby.NONE);
+                com.dwinovo.numen.api.entity.WaterState.render(false, false, 300, 300, ""), null, 1L, Nearby.NONE);
         assertFalse(new RuntimeState(her, () -> null, () -> dry, () -> null, () -> 0L).xml().contains("water"));
     }
 
@@ -101,7 +101,7 @@ class InventoryBlockTest {
     private static BodySnapshot withEffects(long receivedAtMs,
             net.minecraft.world.effect.MobEffectInstance... effects) {
         return new BodySnapshot(true, List.of(), List.of(), 20, 5f,
-                0, ItemStack.EMPTY, List.of(effects), "", "", receivedAtMs, Nearby.NONE);
+                0, ItemStack.EMPTY, List.of(effects), "", "", null, receivedAtMs, Nearby.NONE);
     }
 
     /** 原版 UI 的口径:内部 amplifier 0 显示为 I,所以一级不写数字、二级写 2。 */
@@ -298,9 +298,9 @@ class InventoryBlockTest {
         assumeTrue(booted);
         assertEquals(ItemStack.EMPTY,
                 new BodySnapshot(true, List.of(), List.of(), 20, 5f,
-                        3, ItemStack.EMPTY, List.of(), "", "", 1L, Nearby.NONE).mainHand());
+                        3, ItemStack.EMPTY, List.of(), "", "", null, 1L, Nearby.NONE).mainHand());
         assertEquals(ItemStack.EMPTY,
                 new BodySnapshot(true, List.of(), List.of(), 20, 5f,
-                        -1, ItemStack.EMPTY, List.of(), "", "", 1L, Nearby.NONE).mainHand());
+                        -1, ItemStack.EMPTY, List.of(), "", "", null, 1L, Nearby.NONE).mainHand());
     }
 }
