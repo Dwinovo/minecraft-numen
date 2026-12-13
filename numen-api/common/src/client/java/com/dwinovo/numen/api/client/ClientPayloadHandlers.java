@@ -34,10 +34,16 @@ public final class ClientPayloadHandlers {
     public static void install() {
         ClientPayloadSink.companionList = ClientPayloadHandlers::handleCompanionList;
         ClientPayloadSink.consent = com.dwinovo.numen.api.client.consent.ConsentCards::accept;
-        // 身体状态只给物品页画(ClientNumenState);大脑经座位向服务端要身体的样子,不吃这一包
-        ClientPayloadSink.state = p ->
-                ClientNumenState.update(p.uuid(), com.dwinovo.numen.api.agent.request.BodySnapshot.of(p,
-                        System.currentTimeMillis()));
+        // 身体状态给面板画(ClientNumenState);大脑给模型看的身体的样子经座位向服务端要,不读这一包。
+        // 只有"哪条本能独占着她的身体"这一件顺手告诉她这台电脑上的大脑:它把这一次独占记进她的记录,对话流里才有它的位置
+        ClientPayloadSink.state = p -> {
+            ClientNumenState.update(p.uuid(), com.dwinovo.numen.api.agent.request.BodySnapshot.of(p,
+                    System.currentTimeMillis()));
+            com.dwinovo.numen.api.mind.LoopHost brain = com.dwinovo.numen.api.client.seat.ClientSeats.brain(p.uuid());
+            if (brain != null) {
+                brain.held(p.hold());
+            }
+        };
         ClientPayloadSink.locations = ClientPayloadHandlers::handleLocations;
         ClientPayloadSink.uiAction = ClientPayloadHandlers::handleUiAction;
         ClientPayloadSink.seat = com.dwinovo.numen.api.client.seat.ClientSeats::received;
