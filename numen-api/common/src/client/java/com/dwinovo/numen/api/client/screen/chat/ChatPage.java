@@ -15,6 +15,7 @@ import com.dwinovo.numen.api.client.agent.ConversationStatuses;
 import com.dwinovo.numen.api.client.agent.Conversations;
 import com.dwinovo.numen.api.client.agent.ThinkingWords;
 import com.dwinovo.numen.api.client.agent.NumenRoster;
+import com.dwinovo.numen.api.entity.CompanionOption;
 import com.dwinovo.numen.api.client.data.ClientNumenState;
 import com.dwinovo.numen.api.client.data.ClientPrefs;
 import com.dwinovo.numen.api.client.screen.UiTheme;
@@ -442,11 +443,11 @@ public final class ChatPage {
                 sections, I18n.get(ModLanguageData.Keys.PANE_CLOSE), I18n.get(ModLanguageData.Keys.EDIT_TITLE));
     }
 
-    private static final String ITEM_ONLINE = "online", ITEM_BACKPACK = "backpack";
+    private static final String ITEM_ONLINE = "online", ITEM_BACKPACK = "backpack", ITEM_OPTION = "option:";
 
     /**
-     * 她的身体那一组:在不在线的开关,和她的背包。她不在世界里时背包那一行收起;在世界里但主人够不着她({@link BackpackMenu#reachable})时,
-     * 那一行是淡的、点不了,写着为什么。
+     * 她的身体那一组:在不在线的开关,她的背包,和插件声明的各项设置(每项一行,写着此刻挑的那一样,点开换)。她不在世界里时背包那一行收起;
+     * 在世界里但主人够不着她({@link BackpackMenu#reachable})时,那一行是淡的、点不了,写着为什么。设置记在名册里,她不在世界里也能改。
      */
     private ProfilePane.Group body(UUID her) {
         boolean online = ConversationStatuses.online(her);
@@ -460,9 +461,20 @@ public final class ChatPage {
                         ProfilePane.Tone.FAINT)
                 : ProfilePane.Item.icon(ITEM_BACKPACK, "chest", I18n.get(Keys.PANE_BACKPACK), I18n.get(Keys.PANE_BACKPACK_STACKS, stacks),
                         ProfilePane.Tone.NORMAL);
-        return new ProfilePane.Group(null, List.of(
-                ProfilePane.Item.icon(ITEM_ONLINE, "power", I18n.get(Keys.PANE_ONLINE), null, ProfilePane.Tone.NORMAL).withToggle(online),
-                backpack.withFolded(!online)), null);
+        List<ProfilePane.Item> items = new ArrayList<>();
+        items.add(ProfilePane.Item.icon(ITEM_ONLINE, "power", I18n.get(Keys.PANE_ONLINE), null, ProfilePane.Tone.NORMAL).withToggle(online));
+        items.add(backpack.withFolded(!online));
+        NumenRoster.Entry entry = NumenRoster.instance().entry(her);
+        if (entry != null) {
+            for (CompanionOption option : NumenRoster.instance().options()) {
+                String picked = entry.options().get(option.id());
+                String chosen = option.choices().stream().filter(choice -> choice.id().equals(picked))
+                        .map(choice -> I18n.get(choice.nameKey())).findFirst().orElse("");
+                items.add(ProfilePane.Item.icon(ITEM_OPTION + option.id(), option.icon(), I18n.get(option.nameKey()), chosen,
+                        ProfilePane.Tone.NORMAL).withPicks());
+            }
+        }
+        return new ProfilePane.Group(null, items, null);
     }
 
     /** 她自己的那几行:人设、模型(连同她能用的模型档案,各带着自己的思考档位)、声线、权限。 */
@@ -559,6 +571,7 @@ public final class ChatPage {
                 if (records.click(her, id)) return;
                 if (id.equals(ITEM_ADD)) actions.addContact(her);
                 else if (id.startsWith(ITEM_OPEN)) host.openRoom(id.substring(ITEM_OPEN.length()));
+                else if (id.startsWith(ITEM_OPTION)) herActions.option(her, id.substring(ITEM_OPTION.length()), x, y);
                 else if (id.equals(ITEM_BACKPACK)) BodyActions.backpack(her);
                 else if (id.equals(ITEM_ONLINE)) {
                     if (ConversationStatuses.online(her)) BodyActions.offline(her);
