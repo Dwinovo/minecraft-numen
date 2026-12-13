@@ -8,10 +8,11 @@ import java.util.List;
  *
  * @param id       设置的标识,{@code <插件的名字空间>.<名字>},小写字母、数字、下划线;存档里按它记
  * @param nameKey  设置名的语言键
+ * @param icon     她的设置里这一行前面的图标名(引擎图标集里的一枚)
  * @param choices  可选的几项,至少一项,顺序就是界面上的顺序
  * @param fallback 没选过时按哪一项,必须是 {@code choices} 里的一项的标识
  */
-public record CompanionOption(String id, String nameKey, List<Choice> choices, String fallback) {
+public record CompanionOption(String id, String nameKey, String icon, List<Choice> choices, String fallback) {
 
     /** 一个选项:标识(存档里记的)与选项名的语言键。 */
     public record Choice(String id, String nameKey) {}
