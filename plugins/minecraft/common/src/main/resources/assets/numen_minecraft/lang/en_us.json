@@ -26,5 +26,9 @@
   "numen_minecraft.activity.click_ahead_left": "Hitting what is ahead",
   "numen_minecraft.activity.click_ahead_right": "Using the item ahead",
   "numen_minecraft.activity.click_entity_left": "Hitting %s",
-  "numen_minecraft.activity.click_entity_right": "Using %s"
+  "numen_minecraft.activity.click_entity_right": "Using %s",
+  "numen_minecraft.option.hostile_mobs": "When hostile mobs come at her",
+  "numen_minecraft.option.hostile_mobs.fight": "Fight back",
+  "numen_minecraft.option.hostile_mobs.nothing": "Do nothing",
+  "numen_minecraft.option.hostile_mobs.flee": "Run away"
 }
