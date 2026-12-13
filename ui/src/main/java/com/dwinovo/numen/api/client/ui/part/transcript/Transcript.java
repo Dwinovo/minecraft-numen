@@ -88,10 +88,17 @@ public final class Transcript {
      * 过程收起的那一行。
      *
      * @param live   还在想、还在跑:前面是转圈,字上有高光扫过
-     * @param clock  后面走动的时间;没有是空串
-     * @param failed 最后一步败了:叉与失败色
+     * @param clock  后面的时间(在跑的是走动的);没有是空串
+     * @param failed 没成:图标与字是失败色
+     * @param icon   收了以后前面那枚图标的名字
      */
-    public record Head(String label, boolean live, String clock, boolean failed) {}
+    public record Head(String label, boolean live, String clock, boolean failed, String icon) {
+
+        /** 她的一段过程:收了是火花,最后一步败了是叉。 */
+        public Head(String label, boolean live, String clock, boolean failed) {
+            this(label, live, clock, failed, failed ? "x" : "spark");
+        }
+    }
 
     /**
      * 步骤线上的一步:一次思考({@code call} 为假,{@code text} 是保留换行的正文),或一次调用({@code text} 是它读作的那一句)。
@@ -103,11 +110,12 @@ public final class Transcript {
     public record Step(String id, boolean call, String text, String secs, boolean running, boolean failed, String receipt) {}
 
     /**
-     * 她连着的思考与调用:收起是一行,点开是每一步。她还在等模型、一步都没有时,只有那一行,点不开。
+     * 她连着的思考与调用:收起是一行,点开是每一步。一步都没有的只有那一行,点不开:她还在等模型,或者是她的身体自己做的一件事
+     * (在做什么、做完的结果都在这一行里读,结果放不下就折行)。
      *
      * @param key   这段过程的标识:开合与各层过渡按它记
      * @param head  收起的那一行
-     * @param entry 它接在会话记录的第几条后面:按那一条到的时刻飞入;不飞是 -1
+     * @param entry 它接在会话记录的第几条后面:按那一条到的时刻飞入;-1 = 不接在哪一条后面,按它头一次出现的时刻飞入
      */
     public record Process(Speaker speaker, String key, Head head, List<Step> steps, int entry) implements Block {}
 
@@ -361,7 +369,7 @@ public final class Transcript {
                 checklists.settle(c, opening, now);
                 out.add(checklists.place(text, s, c, lane));
             } else if (block instanceof Process p) {
-                out.add(processes.place(text, f, p, lane));
+                out.add(processes.place(text, f, p, lane, opening));
             } else if (block instanceof Notice n) {
                 out.add(NoteBlock.place(text, s, n, lane));
             } else if (block instanceof Failure e) {
@@ -512,7 +520,8 @@ public final class Transcript {
         IDrawSurface s = f.surface();
         int entry = b.entry();
         // 卡不是记录里的一条:按它到的时刻飞入
-        long bornAt = b instanceof CardBox c ? c.c.bornAt() : entry >= 0 && entry < born.size() ? born.get(entry) : 0L;
+        long bornAt = b instanceof CardBox c ? c.c.bornAt() : entry >= 0 && entry < born.size() ? born.get(entry)
+                : b instanceof ProcessBlock.Box p ? processes.bornAt(p.p.key()) : 0L;
         float e = 1f;
         if (bornAt > 0) {
             long age = now - Math.max(bornAt, holdUntil);
