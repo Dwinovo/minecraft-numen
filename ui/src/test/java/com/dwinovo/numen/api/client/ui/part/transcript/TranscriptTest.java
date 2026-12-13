@@ -160,6 +160,26 @@ class TranscriptTest {
         assertFalse(transcript.click(frame, 10, TOP + 5), "nothing to open");
     }
 
+    /** 点不开的一行原地收成结果:换上它自己的图标,结果放不下就折行、行高跟着长。 */
+    @Test
+    void aLineWithNoStepsSettlesInPlaceIntoItsResultAndWrapsIt() {
+        Transcript.Speaker ember = speaker("c:ember", null);
+        draw(model(List.of(new Transcript.Process(ember, "held", new Transcript.Head("Fighting", true, "0:08", false), List.of(), -1)),
+                false, 0, null), 0);
+        assertTrue(surface.icons.contains("spinner"));
+
+        String result = "Fight over: defeated Zombie 3, Skeleton 2, Creeper 1, Spider 4, health 14/20";
+        Transcript.Model done = model(List.of(new Transcript.Process(ember, "held",
+                new Transcript.Head(result, false, "0:14", false, "sword"), List.of(), -1), hers(ember, "after", -1)), false, 0, null);
+        surface.icons.clear();
+        draw(done, 16);
+        draw(done, 16 + Ease.T3);
+        assertTrue(surface.icons.contains("sword"));
+        assertEquals(result, String.join("", surface.texts.subList(0, surface.texts.indexOf("0:14"))), "all of it, over several rows");
+        assertTrue(surface.texts.indexOf("0:14") > 1, "more than one row");
+        assertFalse(transcript.click(frame, 10, TOP + 5), "nothing to open");
+    }
+
     /** 转圈图标按墙上钟的时刻转:一帧过去就转过一截,一圈 800 毫秒。 */
     @Test
     void theSpinnerTurnsFromOneFrameToTheNextOnTheWallClock() {
