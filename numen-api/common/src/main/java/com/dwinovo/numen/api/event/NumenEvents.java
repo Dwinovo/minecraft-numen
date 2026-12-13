@@ -8,7 +8,6 @@ import com.dwinovo.numen.api.agent.inbox.EventTypes;
 import com.dwinovo.numen.script.ScriptCall;
 import com.dwinovo.numen.api.entity.CompanionEvents;
 import com.dwinovo.numen.api.entity.NumenPlayer;
-import com.dwinovo.numen.api.sdk.CompassUtil;
 import com.dwinovo.numen.api.sdk.EntityLabel;
 import com.dwinovo.numen.api.task.TaskResult;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -16,7 +15,6 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.Mob;
 
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -162,7 +160,7 @@ public final class NumenEvents {
 
     /**
      * 她自己挨打了。<b>恒为急件</b>——远处的弓箭手她看不见,不叫醒她就会一直挨着;反击、退开、
-     * 找掩体都由她当场定。检测与去抖在 {@code CompanionHurtWatch}:一场连击每 5 秒至多叫醒一次。{@code bearing} 是攻击者在她的哪个方向。
+     * 找掩体都由她当场定。拿着身体的那件事正在应付的攻击者不报。检测与去抖在 {@code CompanionHurtWatch}:一场连击每 5 秒至多叫醒一次。{@code bearing} 是攻击者在她的哪个方向。
      */
     public static void companionHurt(NumenPlayer companion, String attacker, float amount,
                                      float hp, float maxHp, double distance, String bearing) {
@@ -176,22 +174,6 @@ public final class NumenEvents {
                 + "/" + Math.round(maxHp) + " HP, about " + Math.round(distance)
                 + " blocks away to the " + bearing + "; decide now whether to fight back, fall back, or break line of sight";
         emit(companion, EventTypes.COMPANION_HURT, attrs, text, true);
-    }
-
-    /**
-     * 半径内一只怪盯上了她。<b>恒为急件</b>——它还没动手,不叫醒她就是等着挨打。检测与去抖在 {@code Vigil}:盯着期间只发一次。
-     */
-    public static void targeted(NumenPlayer companion, Mob mob) {
-        String id = EntityLabel.shown(mob);
-        long distance = Math.round(companion.distanceTo(mob));
-        String bearing = CompassUtil.compass(companion, mob);
-        Map<String, String> attrs = new LinkedHashMap<>();
-        attrs.put("mob", id);
-        attrs.put("distance", String.valueOf(distance));
-        attrs.put("bearing", bearing);
-        emit(companion, EventTypes.TARGETED, attrs, id + " is now targeting you, about " + distance
-                + " blocks away to the " + bearing + " — decide whether to fight it, fall back, or break line of sight",
-                true);
     }
 
     /**

@@ -595,43 +595,6 @@ public class CombatGameTests {
     }
 
     /**
-     * 一只怪的攻击目标变成她:发一次急件,带短码、种类、距离、方位;它一直盯着不再发,放弃又盯上的抖动在去抖窗口里也不再发。
-     */
-    @GameTest(template = "floor16", timeoutTicks = 200, batch = "numen_combat")
-    public static void a_mob_that_targets_her_is_announced_once(GameTestHelper helper) {
-        NumenPlayer companion = spawnAt(helper, "gametest_targeted", new BlockPos(8, 2, 8), false);
-        Zombie zombie = still(helper, new BlockPos(11, 2, 8));
-        String id = com.dwinovo.numen.api.sdk.EntityLabel.of(zombie);
-
-        steps(helper)
-                .thenIdle(5)
-                .thenExecute(() -> helper.assertTrue(eventsOf(companion, com.dwinovo.numen.api.agent.inbox.EventTypes.TARGETED)
-                        .isEmpty(), "announced before anything targeted her"))
-                .thenExecute(() -> zombie.setTarget(companion))
-                .thenIdle(10)
-                .thenExecute(() -> {
-                    var told = eventsOf(companion, com.dwinovo.numen.api.agent.inbox.EventTypes.TARGETED);
-                    helper.assertTrue(told.size() == 1 && told.get(0).urgent()
-                                    && told.get(0).text().contains("mob=\"" + id + "\"")
-                                    && told.get(0).text().contains("distance=\"3\"")
-                                    && told.get(0).text().contains("bearing=\"east\"")
-                                    && told.get(0).text().contains(id + " is now targeting you"),
-                            "no urgent targeted event naming it: " + told);
-                    zombie.setTarget(null);
-                })
-                .thenIdle(5)
-                .thenExecute(() -> zombie.setTarget(companion))
-                .thenIdle(10)
-                .thenExecute(() -> {
-                    helper.assertTrue(eventsOf(companion, com.dwinovo.numen.api.agent.inbox.EventTypes.TARGETED).size() == 1,
-                            "it was announced again for the jitter: " + events(companion));
-                    zombie.discard();
-                    CompanionFactory.despawn(helper.getLevel().getServer(), companion);
-                })
-                .thenSucceed();
-    }
-
-    /**
      * 打她的怪倒下:关注集里的对象被移出世界,发一次不急的 gone,附原因(死了)和打倒它的是谁;她自己打倒的写 you。
      */
     @GameTest(template = "floor16", timeoutTicks = 200, batch = "numen_combat")
