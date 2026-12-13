@@ -70,8 +70,8 @@ public final class ConversationPreview {
             if (e.ts() <= 0) {
                 continue;
             }
-            if (e.msg() instanceof ConvoState.Msg.User) {
-                wokeAt = Math.max(wokeAt, e.ts());
+            if (e.msg() instanceof ConvoState.Msg.User u && !com.dwinovo.numen.api.agent.llm.Rows.isMark(u.content())) {
+                wokeAt = Math.max(wokeAt, e.ts());   // 记号(分隔线、身体自己做的事)不是递给她的东西
             }
             if (e.msg() instanceof ConvoState.Msg.Assistant a
                     && !ChatDisplayModes.current().assistantText(a.turn().content()).isBlank()) {
