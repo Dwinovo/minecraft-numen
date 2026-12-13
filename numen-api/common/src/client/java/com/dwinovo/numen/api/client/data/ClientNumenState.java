@@ -26,6 +26,18 @@ public final class ClientNumenState {
         return Optional.ofNullable(CACHE.get(uuid));
     }
 
+    /** 此刻独占着她身体的本能;没有、或还没收到过她的状态是 null。 */
+    public static com.dwinovo.numen.api.task.BodyHold hold(UUID uuid) {
+        BodySnapshot snapshot = CACHE.get(uuid);
+        return snapshot == null ? null : snapshot.hold();
+    }
+
+    /** 这件事已经独占着她的身体多久(毫秒):按这一侧世界的游戏时间离它开始过了几刻算。 */
+    public static long heldMs(com.dwinovo.numen.api.task.BodyHold held) {
+        var level = net.minecraft.client.Minecraft.getInstance().level;
+        return level == null ? 0L : Math.max(0L, level.getGameTime() - held.since()) * 50L;
+    }
+
     public static void clear() {
         CACHE.clear();
     }
