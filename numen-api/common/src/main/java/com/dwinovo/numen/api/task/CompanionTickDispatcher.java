@@ -187,6 +187,18 @@ public final class CompanionTickDispatcher {
         com.dwinovo.numen.api.sdk.Consents.drop(player);
     }
 
+    /** 此刻独占她身体的本能的样子({@link Task#hold});没有就是 null。读不建大脑。 */
+    public static Hold holdOf(NumenPlayer player) {
+        CompanionBrain brain = BRAINS.get(player.getUUID());
+        return brain == null ? null : brain.hold(player);
+    }
+
+    /** 她死了,在死亡事件之前调:拿着身体的本能收场并把账送进她的队列,这样账不晚于死讯。 */
+    public static void holderDied(NumenPlayer player) {
+        CompanionBrain brain = BRAINS.get(player.getUUID());
+        if (brain != null) brain.holderDied(player);
+    }
+
     /**
      * 她此刻正在打、在用的实体(手上的活与同步动作各自对着的那只)和骑着的座驾。附近栏列出它们,{@code Vigil} 盯着它们。
      */
