@@ -1,7 +1,7 @@
 package com.dwinovo.numen.api.agent.request;
 
 import com.dwinovo.numen.api.network.payload.NumenStatePayload;
-import com.dwinovo.numen.api.task.Hold;
+import com.dwinovo.numen.api.task.BodyHold;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.item.ItemStack;
 
@@ -16,14 +16,14 @@ import java.util.List;
  * {@code selectedSlot} indexes {@code items} for the main hand.
  * {@code vehicle} 是座驾的身份({@code EntityLabel}),空串 = 没骑任何东西。
  * {@code bodyState} 是插件从身体上读的状态片段,服务端拼好的整段;空串 = 没有。
- * {@code hold} 是此刻独占她身体的本能({@link Hold});没有就是 null。
+ * {@code hold} 是此刻独占她身体的本能({@link BodyHold});没有就是 null。
  * {@code nearby} 是她四周此刻的样子({@link Nearby}):只有服务端为这一轮请求现取的那份带着它,
  * 主人客户端收到的状态包里没有这一项({@link Nearby#NONE})。
  */
 public record BodySnapshot(boolean loaded, List<ItemStack> items, List<ItemStack> craft,
                            int foodLevel, float saturation, int selectedSlot, ItemStack offhand,
                            List<MobEffectInstance> effects,
-                           String vehicle, String bodyState, Hold hold,
+                           String vehicle, String bodyState, BodyHold hold,
                            long receivedAtMs, Nearby nearby) {
 
     /** 收到的这一包,盖上收到的时刻。 */

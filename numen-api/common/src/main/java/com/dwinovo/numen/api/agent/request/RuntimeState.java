@@ -6,7 +6,7 @@ import com.dwinovo.numen.api.entity.StackLabel;
 import com.dwinovo.numen.api.entity.Stacks;
 import com.dwinovo.numen.api.agent.inbox.EventClock;
 import com.dwinovo.numen.api.task.Activity;
-import com.dwinovo.numen.api.task.Hold;
+import com.dwinovo.numen.api.task.BodyHold;
 
 import java.util.UUID;
 import java.util.function.LongSupplier;
@@ -236,7 +236,7 @@ public final class RuntimeState {
 
     /**
      * 有本能此刻正独占她的身体:一句话说它在做什么,以及她手上的活要等它放手。与骑乘同一纪律:只能现挂,不能进历史。
-     * 句子来自同一份快照({@link Hold#sentence()}),主人那一侧读的是同一份的 {@link Hold#activity()}。
+     * 句子来自同一份快照({@link BodyHold#sentence()}),主人那一侧读的是同一份的 {@link BodyHold#activity()}。
      */
     private String heldXml(BodySnapshot snapshot) {
         if (snapshot == null || !snapshot.loaded() || snapshot.hold() == null) {
