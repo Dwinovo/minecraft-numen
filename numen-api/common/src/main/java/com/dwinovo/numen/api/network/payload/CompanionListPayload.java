@@ -49,6 +49,7 @@ public record CompanionListPayload(String worldId, List<Entry> companions, List<
     private static final StreamCodec<io.netty.buffer.ByteBuf, CompanionOption> OPTION = StreamCodec.composite(
             Wire.TO_CLIENT.text(), CompanionOption::id,
             Wire.TO_CLIENT.text(), CompanionOption::nameKey,
+            Wire.TO_CLIENT.text(), CompanionOption::icon,
             CHOICE.apply(ByteBufCodecs.list(MAX_OPTIONS)), CompanionOption::choices,
             Wire.TO_CLIENT.text(), CompanionOption::fallback,
             CompanionOption::new);
