@@ -28,7 +28,8 @@ import java.util.UUID;
  *       一个块({@code thinking}、{@code text}、{@code tool_use})一行,同一条回复共用 {@code message.id}。
  *       {@code isApiErrorMessage} 的一行是这一轮没能完成(模型调用失败、死亡、登出……),说明在文字块里,{@code code} 与
  *       {@code args} 是面板翻成玩家语言的结构化原因。</li>
- *   <li>{@code attachment}:往后追加的状态与提醒,{@code attachment.type} 分种类({@link #GOAL_STATUS}、{@link #PERSONA_CHANGED})。</li>
+ *   <li>{@code attachment}:往后追加的状态与提醒,{@code attachment.type} 分种类({@link #GOAL_STATUS}、{@link #PERSONA_CHANGED}、
+ *       {@link #BODY_HELD})。</li>
  *   <li>{@code system}:{@code subtype: compact_boundary} 是整理的边界({@code parentUuid} 为空,{@code logicalParentUuid} 指回整理前最后一行,
  *       {@code compactMetadata} 记触发方式与前后用量与原文保留的那一段),紧跟着的是摘要。</li>
  *   <li>认不得的 {@code type} 读时跳过,留在文件里;插件自己的记录
@@ -39,7 +40,7 @@ import java.util.UUID;
  *
  * <h2>两个视图</h2>
  * {@link #replay} 是模型的上下文:摘要与原文保留的近段、整理之后的行,按这个顺序重放;{@link #lines} 是面板看到的物理记录:
- * 整理与换人设画成分隔记号,元信息与状态不显示。
+ * 整理、换人设与身体被本能独占各画成一个记号,元信息与别的状态不显示。
  *
  * <p>纯 JVM。
  */
@@ -55,6 +56,11 @@ public final class Rows {
     public static final String GOAL_STATUS = "goal_status";
     /** 这里换过人设(只记何时,不记换成了什么:绑定的真源是 {@code binding.json})。 */
     public static final String PERSONA_CHANGED = "persona_changed";
+    /**
+     * 她的身体从这里起被一条本能独占着(字段由写它的一方定,这里不读)。这件事在对话流里的位置就是这一行的位置:
+     * 在做什么、做成了什么由读的一方按字段去认,不抄进这一行。
+     */
+    public static final String BODY_HELD = "body_held";
 
     /** 主人叫停一轮时那一行的文字,照 Claude Code。 */
     public static final String INTERRUPTED = "[Request interrupted by user]";
@@ -66,6 +72,11 @@ public final class Rows {
     public static final String COMPACT_DIVIDER = "[numen:compact-divider]";
     /** 换人设的分隔记号(面板画成"人设已切换",不发给模型)。 */
     public static final String PERSONA_DIVIDER = "[numen:persona-divider]";
+    /** 身体被本能独占的记号(面板在这里画那件事的一行,不发给模型);是哪一件读这一条的原始行({@link #attached})。 */
+    public static final String BODY_HELD_MARK = "[numen:body-held]";
+
+    /** 面板要画的几种状态行,各画成哪个记号。 */
+    private static final Map<String, String> SHOWN_ATTACHMENTS = Map.of(PERSONA_CHANGED, PERSONA_DIVIDER, BODY_HELD, BODY_HELD_MARK);
 
     private static final String SUMMARY_MODEL = "<synthetic>";
 
@@ -385,6 +396,17 @@ public final class Rows {
         return null;
     }
 
+    /** 面板视图里这一条的内容是不是一个记号(不是谁说的话,也不是递给她的东西)。 */
+    public static boolean isMark(String content) {
+        return COMPACT_DIVIDER.equals(content) || SHOWN_ATTACHMENTS.containsValue(content);
+    }
+
+    /** 这一行是 {@code type} 这一种状态行时它的字段;不是是 {@code null}。 */
+    public static JsonObject attached(JsonObject row, String type) {
+        return ATTACHMENT.equals(string(row, "type")) && row.get("attachment") instanceof JsonObject a
+                && type.equals(string(a, "type")) ? a : null;
+    }
+
     /** 这一行写下的时刻(毫秒);读不出是 0。 */
     public static long timeOf(JsonObject row) {
         return millis(row);
@@ -481,8 +503,8 @@ public final class Rows {
         TALK,
         /** 进上下文,面板不画:元信息、整理的摘要。 */
         CONTEXT_ONLY,
-        /** 面板画成分隔记号,不进上下文。 */
-        DIVIDER,
+        /** 面板画成一个记号(分隔线、身体自己做的一件事),不进上下文。 */
+        MARK,
         /** 都不进:状态、边界、认不得的行。 */
         NEITHER
     }
@@ -515,13 +537,13 @@ public final class Rows {
         return new Replay(List.copyOf(context), List.copyOf(spans), last, Map.copyOf(tools));
     }
 
-    /** 面板的视图:物理顺序,整理与换人设画成分隔记号,元信息与状态不显示。 */
+    /** 面板的视图:物理顺序,整理、换人设与身体被本能独占各画成一个记号({@link #isMark}),元信息与别的状态不显示。 */
     public static List<Line> lines(List<JsonObject> rows) {
         List<Line> out = new ArrayList<>();
         for (Item item : parse(rows)) {
             ConvoState.Msg shown = switch (item.role()) {
                 case TALK -> item.msg();
-                case DIVIDER -> item.msg();
+                case MARK -> item.msg();
                 default -> null;
             };
             if (shown != null) {
@@ -559,15 +581,15 @@ public final class Rows {
                 }
                 case ATTACHMENT -> {
                     JsonObject attachment = row.get("attachment") instanceof JsonObject a ? a : new JsonObject();
-                    boolean persona = PERSONA_CHANGED.equals(string(attachment, "type"));
-                    out.add(persona
-                            ? new Item(Role.DIVIDER, new ConvoState.Msg.User(PERSONA_DIVIDER), List.of(row))
+                    String mark = SHOWN_ATTACHMENTS.get(string(attachment, "type"));
+                    out.add(mark != null
+                            ? new Item(Role.MARK, new ConvoState.Msg.User(mark), List.of(row))
                             : new Item(Role.NEITHER, null, List.of(row)));
                     i++;
                 }
                 case SYSTEM -> {
                     out.add(COMPACT_BOUNDARY.equals(string(row, "subtype"))
-                            ? new Item(Role.DIVIDER, new ConvoState.Msg.User(COMPACT_DIVIDER), List.of(row))
+                            ? new Item(Role.MARK, new ConvoState.Msg.User(COMPACT_DIVIDER), List.of(row))
                             : new Item(Role.NEITHER, null, List.of(row)));
                     i++;
                 }
