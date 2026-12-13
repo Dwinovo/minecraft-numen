@@ -188,7 +188,7 @@ public final class CompanionTickDispatcher {
     }
 
     /** 此刻独占她身体的本能的样子({@link Task#hold});没有就是 null。读不建大脑。 */
-    public static Hold holdOf(NumenPlayer player) {
+    public static BodyHold holdOf(NumenPlayer player) {
         CompanionBrain brain = BRAINS.get(player.getUUID());
         return brain == null ? null : brain.hold(player);
     }
