@@ -67,7 +67,7 @@ public final class MobDefenseChain implements Task, Reflex {
         final long began;
         long engagedAt;
         Task response;
-        /** 整场见过的追兵,按实体 id:收场时看哪些倒下了。 */
+        /** 整场见过的追兵,按实体 id:收场时看哪些是她打倒的。 */
         final Map<Integer, Mob> seen = new LinkedHashMap<>();
 
         Episode(Mode mode, long now) {
@@ -178,24 +178,26 @@ public final class MobDefenseChain implements Task, Reflex {
         }
         long hp = Math.round(companion.getHealth());
         long max = Math.round(companion.getMaxHealth());
-        List<Mob> down = done.seen.values().stream().filter(Mob::isDeadOrDying).toList();
+        // 算在她头上的只有原版把击杀记给她的那些:别人打死的、自己摔死烧死的不算
+        List<Mob> down = done.seen.values().stream()
+                .filter(mob -> mob.isDeadOrDying() && mob.getKillCredit() == companion).toList();
         if (flee) {
             ReflexAccount.finished(companion, held, icon, Activity.of("numen_minecraft.reflex.fled", hp, max),
                     "Your body ran from hostile mobs on its own and got away.");
         } else if (down.isEmpty()) {
             ReflexAccount.finished(companion, held, icon, Activity.of("numen_minecraft.reflex.fight_over", hp, max),
-                    "Your body fought hostile mobs on its own until they stopped coming at you; none went down.");
+                    "Your body fought hostile mobs on its own until they stopped coming at you; it killed none.");
         } else {
             ReflexAccount.finished(companion, held, icon,
                     Activity.of("numen_minecraft.reflex.fight_won", kinds(down), hp, max),
-                    "Your body fought hostile mobs on its own; down: "
+                    "Your body fought hostile mobs on its own and killed: "
                             + String.join(", ", down.stream().map(EntityLabel::shown).toList()) + ".");
         }
         Constants.LOG.info("[numen-defense] done after {} ticks, {} down",
                 companion.level().getGameTime() - done.began, down.size());
     }
 
-    /** 倒下的按种类数:{@code minecraft:zombie 3, minecraft:skeleton 1}。 */
+    /** 她打倒的按种类数:{@code minecraft:zombie 3, minecraft:skeleton 1}。 */
     private static String kinds(List<Mob> mobs) {
         Map<String, Integer> counts = new LinkedHashMap<>();
         for (Mob mob : mobs) {
