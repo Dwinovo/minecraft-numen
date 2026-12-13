@@ -286,6 +286,7 @@ public final class NumenPlayer extends ServerPlayer {
 
     /** 待上报的一次实体伤害:攻击者标签、结算前的伤害量、与她当时的距离和方位。 */
     private String hurtAttacker;
+    private net.minecraft.world.entity.Entity hurtBy;
     private float hurtAmount;
     private double hurtDistance;
     private String hurtBearing;
@@ -296,10 +297,14 @@ public final class NumenPlayer extends ServerPlayer {
 
     /**
      * 她自己这一刻有没有挨打值得说。每服务端 tick 问一次(见 {@code CompanionTickDispatcher});
-     * 只报实体攻击,去抖在 {@link CompanionHurtWatch}。环境伤与没有新伤害都返回 null。
+     * 只报实体攻击,去抖在 {@link CompanionHurtWatch}。环境伤、没有新伤害、以及拿着身体的那件事正在应付的攻击者
+     * ({@code dealtWith})都返回 null。
      */
-    public CompanionHurt pollCompanionHurt(long now) {
+    public CompanionHurt pollCompanionHurt(long now,
+            java.util.function.Predicate<net.minecraft.world.entity.Entity> dealtWith) {
         String attacker = hurtAttacker;
+        boolean dealt = hurtBy != null && dealtWith.test(hurtBy);
+        hurtBy = null;
         float amount = hurtAmount;
         double distance = hurtDistance;
         String bearing = hurtBearing;
@@ -307,7 +312,7 @@ public final class NumenPlayer extends ServerPlayer {
         hurtAmount = 0.0f;
         hurtDistance = 0.0;
         CompanionHurtWatch.Report report =
-                selfHurtWatch.poll(attacker, amount, getHealth(), getMaxHealth(), now);
+                selfHurtWatch.poll(attacker, amount, getHealth(), getMaxHealth(), dealt, now);
         return report == null ? null
                 : new CompanionHurt(report.attacker(), report.amount(), report.hp(), report.maxHp(), distance,
                         bearing);
@@ -490,6 +495,7 @@ public final class NumenPlayer extends ServerPlayer {
             net.minecraft.world.entity.Entity attacker = source.getEntity();
             if (attacker != null) {
                 hurtAttacker = EntityLabel.shown(attacker);
+                hurtBy = attacker;
                 hurtAmount = amount;
                 hurtDistance = distanceTo(attacker);
                 hurtBearing = CompassUtil.compass(this, attacker);
