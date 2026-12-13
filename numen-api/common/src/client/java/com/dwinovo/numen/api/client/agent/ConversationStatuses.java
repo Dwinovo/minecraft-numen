@@ -23,8 +23,9 @@ public final class ConversationStatuses {
         LoopStatus loop = ClientCompanions.get(her).map(CompanionView::status).orElse(null);
         boolean waiting = ConsentCards.pending(her) != null || Conversations.asking(c) != null;
         boolean error = loop != null && (loop.hold() == Hold.BLOCKED || loop.hold() == Hold.FAILED);
-        return ConversationStatus.of(new ConversationStatus.Facts(online(her), waiting, error, unseen,
-                loop != null && loop.busy()));
+        // 在干活:循环在忙,或者本能独占着她的身体
+        boolean working = loop != null && loop.busy() || com.dwinovo.numen.api.client.data.ClientNumenState.hold(her) != null;
+        return ConversationStatus.of(new ConversationStatus.Facts(online(her), waiting, error, unseen, working));
     }
 
     /** 在世界里:没被留在外面,也没被请出服务器。 */
