@@ -1292,6 +1292,15 @@ class AgentLoopTest extends LoopHarness {
         assertEquals(new LoopStatus.Doing("numen_minecraft.activity.dig", List.of("64")), loop.status().activity());
     }
 
+    @Test
+    void aQueuedFactGivesTheStopKeyNothingToStop() {
+        loop.produce(List.of(new EventQueue.Entry(EventTypes.REFLEX, "<event kind=\"reflex\">fought</event>", 0, false)));
+        LoopStatus told = loop.status();
+        assertEquals(List.of(EventTypes.REFLEX), told.queuedPreview().stream().map(EventQueue.Preview::type).toList());
+        assertFalse(told.busy());
+        assertFalse(told.canInterrupt(), "排着的只有发生过的事:按了停止也清不掉");
+    }
+
     /** 一次 run 的第几次模型调用,由内核自己数;换 run 才从 1 重来。 */
     @Nested
     class TurnCoordinates {
