@@ -46,7 +46,7 @@ class NumenStatePayloadTest {
     void thePluginBodyStateRidesAlongWithEveryOtherField() {
         assumeTrue(booted);
         NumenStatePayload sent = new NumenStatePayload(A, true, List.of(), List.of(), 17, 2.5f,
-                3, ItemStack.EMPTY, List.of(), "boat@3f9a1c", "<curios>ring: gold_ring</curios>");
+                3, ItemStack.EMPTY, List.of(), "boat@3f9a1c", "<curios>ring: gold_ring</curios>", null);
 
         NumenStatePayload back = roundTrip(sent);
 
@@ -63,5 +63,18 @@ class NumenStatePayloadTest {
     void anAbsentBodyCarriesNoFragment() {
         assumeTrue(booted);
         assertEquals("", roundTrip(RequestStatePayload.absent(A)).bodyState());
+    }
+
+    @Test
+    void aHoldRidesAlongAndComesBackWhole() {
+        assumeTrue(booted);
+        com.dwinovo.numen.api.task.Hold hold = new com.dwinovo.numen.api.task.Hold("mob_defense",
+                "Your body is fighting hostile mobs on its own.",
+                com.dwinovo.numen.api.task.Activity.of("numen_minecraft.activity.fighting"), 1234L);
+        NumenStatePayload sent = new NumenStatePayload(A, true, List.of(), List.of(), 17, 2.5f,
+                3, ItemStack.EMPTY, List.of(), "", "", hold);
+
+        assertEquals(hold, roundTrip(sent).hold());
+        assertEquals(null, roundTrip(RequestStatePayload.absent(A)).hold());
     }
 }
