@@ -372,7 +372,8 @@ public final class ChatPage {
     }
 
     /**
-     * 行右端那一小块(原型的 metaHTML):有新话是未读数的徽标、等你是"?"、出错是"!"、在干活是干了多久、闲着的是离最后一句话多久。
+     * 行右端那一小块(原型的 metaHTML):有新话是未读数的徽标、等你是"?"、出错是"!"、在干活是干了多久(身体自己在做的事从它开始算)、
+     * 闲着的是离最后一句话多久。
      * 都从已有的数据来:会话记录的时间戳、她的状态。不在线的"离开多久"没有来源,留空。
      */
     private record Meta(String text, Rail.Badge badge) {
@@ -390,6 +391,8 @@ public final class ChatPage {
             case WAITING -> new Meta("?", Rail.Badge.WAITING);
             case ERROR -> new Meta("!", Rail.Badge.ERROR);
             case WORKING -> {
+                var held = ClientNumenState.hold(her);
+                if (held != null) yield new Meta(clock(ClientNumenState.heldMs(held)), Rail.Badge.NONE);
                 long woke = ConversationPreview.wokeAt(c);
                 yield woke <= 0 ? Meta.NONE : new Meta(clock(now - woke), Rail.Badge.NONE);
             }

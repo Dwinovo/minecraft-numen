@@ -121,14 +121,8 @@ public final class SpeechBubbles {
         // 第二条线:此刻在干什么。等主人点头压过一切——活正停着等他;工具优先于"在等回复"——
         // 具体的事比笼统的忙有信息量
         boolean asking = com.dwinovo.numen.api.client.consent.ConsentCards.pending(entityUuid) != null;
-        String activity = null;
-        boolean waiting = false;
-        var loop = ClientCompanions.get(entityUuid).orElse(null);
-        if (loop != null) {
-            var status = loop.status();
-            activity = status.activity() == null ? null : ActivityWords.text(status.activity());
-            waiting = activity == null && status.busy();
-        }
+        String activity = ActivityWords.now(entityUuid);
+        boolean waiting = activity == null && ClientCompanions.get(entityUuid).map(loop -> loop.status().busy()).orElse(false);
 
         if (text == null && !asking && activity == null && !waiting) {
             return null;   // 话说完了、活干完了:头顶就该干净
