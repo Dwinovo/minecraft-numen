@@ -20,11 +20,18 @@ class EventTypesTest {
 
     @Test
     void worldEventRowsReachTheModelVerbatimAndStayOutOfChat() {
-        EventTypes.Type t = EventTypes.get(EventTypes.REFLEX);
-        String wire = "<event kind=\"reflex\" reflex=\"mlg\">broke a fall with a water bucket</event>";
+        EventTypes.Type t = EventTypes.get(EventTypes.GONE);
+        String wire = "<event kind=\"gone\" what=\"zombie@3f9a1c\">it died</event>";
 
         assertEquals(wire, t.toModel().apply(wire), "文本在发出口就拼好了,查表只原样交出去");
         assertNull(t.chatPreview().apply(wire));
+    }
+
+    @Test
+    void aReflexAccountIsShownInTheChatStream() {
+        String wire = "<event kind=\"reflex\" reflex=\"mlg\">broke a fall with a water bucket</event>";
+
+        assertEquals(wire, EventTypes.get(EventTypes.REFLEX).chatPreview().apply(wire));
     }
 
     @Test

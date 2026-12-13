@@ -381,7 +381,7 @@ public final class EventTypes {
         register(event(WOKE, true));
         register(event(DIMENSION_CHANGE, false));
         // 本能做了事:常态只让她知情(知会),险情由发送方标急件
-        register(new Type(REFLEX, s -> s, s -> null, false, false, Delivery.NOTICE, false));
+        register(new Type(REFLEX, s -> s, s -> s, false, false, Delivery.NOTICE, false));
         register(event(DROPPED, false));
         register(event(MESSAGE, false));
         // 旁听到的私信:捎带投递、不进聊天流,其余与世界的事同一行(原文、打断不清、不是主人说的)。

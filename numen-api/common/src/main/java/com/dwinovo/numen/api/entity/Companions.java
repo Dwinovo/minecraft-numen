@@ -433,6 +433,7 @@ public final class Companions {
                 ? "This world has keepInventory on, so everything in your inventory is still on you."
                 : "What was in your inventory dropped where you died, by the vanilla rules.");
         String diedOf = cause;
+        com.dwinovo.numen.api.task.CompanionTickDispatcher.holderDied(body);
         com.dwinovo.numen.api.event.NumenEvents.died(body, diedOf, where);
         CompanionEvents.fire(CompanionEvent.DEATH, body);   // 不发工具结果:那条 tool_call 已由死因结算
         awaitRespawnClick(body);
