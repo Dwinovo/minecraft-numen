@@ -6,6 +6,8 @@ import com.dwinovo.numen.api.agent.scope.Scope;
 import com.dwinovo.numen.api.gear.GearSlot;
 import com.dwinovo.numen.api.gear.GearSource;
 import com.dwinovo.numen.api.entity.CompanionEvents;
+import com.dwinovo.numen.api.entity.CompanionOption;
+import com.dwinovo.numen.api.entity.CompanionOptions;
 import com.dwinovo.numen.api.entity.NumenPlayer;
 import com.dwinovo.numen.api.entity.WaterState;
 import com.dwinovo.numen.api.event.NumenEvents;
@@ -372,6 +374,15 @@ public final class NumenPlugins {
                 BODY_STATE.remove(fragment);
                 FAILING.remove(fragment);
             }));
+        }
+
+        @Override
+        public void companionOption(CompanionOption option) {
+            if (!option.id().startsWith(namespace + ".")) {
+                throw new IllegalArgumentException("companion option id " + option.id() + " must start with the plugin's namespace '"
+                        + namespace + ".'");
+            }
+            open().add(CompanionOptions.declare(option));
         }
 
         @Override
