@@ -105,21 +105,6 @@ public final class NumenPlayer extends ServerPlayer {
     /** 回到这个程度才重新武装 —— 留一大段迟滞,免得在阈值上一条接一条。 */
     private static final int FED_LEVEL = 14;
 
-    /**
-     * 她这一刻<b>主动按住</b>的本能(按 {@code Reflex.id()})。
-     *
-     * <p>一件正在做的事若自己就会处理某条本能管的局面,就把那条按住,别让两边为同一件事抢
-     * 身体——{@code attack} 任务按住 {@code mob_defense},因为它的判据比本能细(认得爬行者
-     * 该退多远、够不着该换弓),而本能抢过去只会让它拉到一半的弓作废。
-     *
-     * <p><b>按住的是"哪条本能",不是"哪些目标"。</b>按目标记的话,一群会分裂的史莱姆裂开
-     * 之后那份 id 清单当场作废。
-     *
-     * <p>跟着身体走,休眠回来天然是空的;{@code CompanionBrain} 在她闲下来时统一解除,
-     * 所以调用方不必显式还。
-     */
-    private java.util.Set<String> pausedReflexes = java.util.Set.of();
-
     public NumenPlayer(MinecraftServer server, ServerLevel level, GameProfile profile,
                         ClientInformation clientInformation) {
         super(server, level, profile, clientInformation);
@@ -337,30 +322,10 @@ public final class NumenPlayer extends ServerPlayer {
         return woke;
     }
 
-    /** 按住一条本能。见 {@link #pausedReflexes}。 */
-    public void pauseReflex(String reflexId) {
-        if (pausedReflexes.contains(reflexId)) {
-            return;
-        }
-        java.util.Set<String> next = new java.util.HashSet<>(pausedReflexes);
-        next.add(reflexId);
-        pausedReflexes = java.util.Set.copyOf(next);
-    }
-
-    /** 这条本能这一刻被按住了吗。 */
-    public boolean reflexPaused(String reflexId) {
-        return pausedReflexes.contains(reflexId);
-    }
-
-    /** 她闲下来了,全部解除——按住是临时的,不必谁去显式还。 */
-    public void resumeAllReflexes() {
-        pausedReflexes = java.util.Set.of();
-    }
-
     /**
      * 挂在这具身体上的同伴级状态,按类型各一份(征询登记处、等主人答复的调用之类)。
      *
-     * <p>与 {@link #pausedReflexes} 同一原则——<b>跟着身体走,不进静态表</b>:身体没了状态
+     * <p><b>跟着身体走,不进静态表</b>:身体没了状态
      * 就没了,休眠回来是新身体、新状态,不用给每一种状态各配一套离场清理;Numen API 不认识
      * 内容包的类型,所以按类型取、首次取时由调用方建。
      */
@@ -525,7 +490,7 @@ public final class NumenPlayer extends ServerPlayer {
 
     /**
      * 原版重生里新身体接上旧身体的那一处(新身体是个新对象,{@code PlayerList.respawn} 之后立刻调它)。原版把背包、经验、游戏模式、皮肤层这些玩家级的东西搬过来;这里搬 Numen 的:主人,和代答的那一份"客户端"。
-     * 其余跟着身体走的状态(键盘、本能的按住、同伴级状态)本来就是一条命的事,新身体从干净的开始。
+     * 其余跟着身体走的状态(键盘、同伴级状态)本来就是一条命的事,新身体从干净的开始。
      */
     @Override
     public void restoreFrom(ServerPlayer oldPlayer, boolean alive) {
