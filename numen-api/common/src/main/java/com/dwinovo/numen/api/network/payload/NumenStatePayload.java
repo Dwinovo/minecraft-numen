@@ -3,7 +3,7 @@ package com.dwinovo.numen.api.network.payload;
 import com.dwinovo.numen.api.Constants;
 import com.dwinovo.numen.api.network.Wire;
 import com.dwinovo.numen.api.task.Activity;
-import com.dwinovo.numen.api.task.Hold;
+import com.dwinovo.numen.api.task.BodyHold;
 import net.minecraft.core.UUIDUtil;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
@@ -38,7 +38,7 @@ import java.util.function.Predicate;
  * 身体状态片段({@code bodyState}:打头的 {@code <worn>} 与插件经 {@code NumenApi.contributeBodyState} 读的)同理:
  * 身体上的事实,同一份快照带过去;空串 = 没有插件要说什么。
  *
- * 本能此刻独占着身体时({@code hold},见 {@link Hold}),同一份快照里带着它说给两个读者的话;没有就是 null。
+ * 本能此刻独占着身体时({@code hold},见 {@link BodyHold}),同一份快照里带着它说给两个读者的话;没有就是 null。
  *
  * <h2>装不下一个包时</h2>
  * 身体状态片段是插件给的,物品带着任意的组件(写满的书、装满的潜影盒),长短都不归这个包定。整包装不下时
@@ -49,7 +49,7 @@ public record NumenStatePayload(UUID uuid, boolean loaded, List<ItemStack> items
                                 List<ItemStack> craft, int foodLevel, float saturation,
                                 int selectedSlot, ItemStack offhand,
                                 List<MobEffectInstance> effects,
-                                String vehicle, String bodyState, Hold hold)
+                                String vehicle, String bodyState, BodyHold hold)
         implements CustomPacketPayload, Wire.Oversized<NumenStatePayload> {
 
     public static final Type<NumenStatePayload> TYPE = new Type<>(
@@ -94,13 +94,13 @@ public record NumenStatePayload(UUID uuid, boolean loaded, List<ItemStack> items
                 MobEffectInstance.STREAM_CODEC.apply(ByteBufCodecs.list()).decode(buf);
         String vehicle = Wire.TO_CLIENT.text().decode(buf);
         String bodyState = Wire.TO_CLIENT.text().decode(buf);
-        Hold hold = null;
+        BodyHold hold = null;
         if (ByteBufCodecs.BOOL.decode(buf)) {
             String reflex = Wire.TO_CLIENT.text().decode(buf);
             String sentence = Wire.TO_CLIENT.text().decode(buf);
             String key = Wire.TO_CLIENT.text().decode(buf);
             List<String> args = Wire.TO_CLIENT.text().apply(ByteBufCodecs.list()).decode(buf);
-            hold = new Hold(reflex, sentence, new Activity(key, args), ByteBufCodecs.VAR_LONG.decode(buf));
+            hold = new BodyHold(reflex, sentence, new Activity(key, args), ByteBufCodecs.VAR_LONG.decode(buf));
         }
         return new NumenStatePayload(uuid, loaded, items, craft, foodLevel, saturation,
                 selectedSlot, offhand, effects, vehicle, bodyState, hold);
