@@ -117,6 +117,27 @@ class CompanionRegistryTest {
 
     @ParameterizedTest
     @EnumSource(Engine.class)
+    void aChosenOptionSurvivesAReopenIsPerCompanionAndGoesWhenSheIsDismissed(Engine engine, @TempDir Path dir) throws Exception {
+        try (TestDb db = open(engine, dir)) {
+            CompanionRegistry reg = CompanionRegistry.load(db.database());
+            reg.put(A, entry("小焰", OWNER));
+            reg.put(B, entry("阿岩", OWNER));
+            assertNull(reg.optionOf(A, "minecraft.hostile_mobs"), "没选过就是空,默认值由声明给");
+
+            reg.setOption(A, "minecraft.hostile_mobs", "flee");
+            reg.setOption(A, "minecraft.hostile_mobs", "nothing");   // 换掉已有的
+
+            CompanionRegistry back = reloaded(db);
+            assertEquals("nothing", back.optionOf(A, "minecraft.hostile_mobs"), "选的必须活过重开");
+            assertNull(back.optionOf(B, "minecraft.hostile_mobs"), "设置是每只同伴各自的");
+
+            back.dismissed(A);
+            assertNull(back.optionOf(A, "minecraft.hostile_mobs"), "遣散之后内存里不留她的设置");
+        }
+    }
+
+    @ParameterizedTest
+    @EnumSource(Engine.class)
     void removeIsPermanentAndOnlyHitsTheOne(Engine engine, @TempDir Path dir) throws Exception {
         try (TestDb db = open(engine, dir)) {
             CompanionRegistry reg = CompanionRegistry.load(db.database());

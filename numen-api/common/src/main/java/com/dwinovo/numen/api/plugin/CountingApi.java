@@ -119,6 +119,12 @@ final class CountingApi implements NumenApi {
     }
 
     @Override
+    public void companionOption(com.dwinovo.numen.api.entity.CompanionOption option) {
+        door.companionOption(option);
+        one(PluginRoster.Kind.COMPANION_OPTION);
+    }
+
+    @Override
     public void registerGear(GearSource source) {
         door.registerGear(source);
         if (source != null) one(PluginRoster.Kind.GEAR_SOURCE);
