@@ -21,7 +21,7 @@ import net.minecraft.world.level.block.state.BlockState;
  *   <li>{@link #HARMFUL}:碰了伤身(岩浆、火、仙人掌……,{@link Kind#LAVA}、{@link Kind#HAZARD}),不论碰撞箱怎么样;</li>
  *   <li>{@link #UNLOADED}:这一格所在的区块不在快照里,表里没有这一位,只由读世界的一方给出。</li>
  * </ul>
- * 其余(半砖、楼梯、栅栏、门、水、梯子、危险与机关……)既不是 PASS 也不是 WHOLE。
+ * 其余(半砖、楼梯、栅栏、门、水、梯子、危险……)既不是 PASS 也不是 WHOLE。
  */
 public final class CellFlags {
 

@@ -6,11 +6,9 @@ import java.util.Set;
 import com.dwinovo.numen.api.block.BlockTouch;
 import com.dwinovo.numen.api.block.Touch;
 
-import net.minecraft.world.level.block.BasePressurePlateBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.FarmBlock;
-import net.minecraft.world.level.block.TripWireBlock;
 import net.minecraft.world.level.block.TurtleEggBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.pathfinder.NodeEvaluator;
@@ -34,9 +32,6 @@ public final class VanillaTouch implements BlockTouch {
                 || block == Blocks.WITHER_ROSE || block == Blocks.POWDER_SNOW || block == Blocks.COBWEB
                 || block == Blocks.END_PORTAL || block == Blocks.END_GATEWAY) {
             said.add(Touch.HURTS);
-        }
-        if (block instanceof BasePressurePlateBlock || block instanceof TripWireBlock) {
-            said.add(Touch.TRIGGERS);
         }
         // 海龟蛋:踩着走每刻百分之一会碎(TurtleEggBlock.stepOn,潜行除外),任何一次落地(TurtleEggBlock.fallOn)也可能
         if (block instanceof TurtleEggBlock) {
