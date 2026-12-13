@@ -88,7 +88,7 @@ class WireTest {
     /** 内容本来有界的包装不下,是填它的代码错了:当场抛出、指名是哪一种包,不交给 netty。 */
     @Test
     void aBoundedPayloadThatDoesNotFitFailsLoudlyInsteadOfReachingTheWire() {
-        CompanionListPayload wrong = new CompanionListPayload("w".repeat(Wire.TO_CLIENT.bytes()), List.of());
+        CompanionListPayload wrong = new CompanionListPayload("w".repeat(Wire.TO_CLIENT.bytes()), List.of(), List.of());
         IllegalStateException e = assertThrows(IllegalStateException.class,
                 () -> Wire.TO_CLIENT.fit(wrong));
         assertTrue(e.getMessage().startsWith("numen:companion_list came to "), e.getMessage());
