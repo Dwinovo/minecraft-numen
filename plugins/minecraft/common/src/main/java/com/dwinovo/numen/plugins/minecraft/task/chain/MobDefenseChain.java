@@ -168,9 +168,10 @@ public final class MobDefenseChain implements Task, Reflex {
     private static void account(NumenPlayer companion, Episode done, BodyHold held) {
         boolean flee = done.mode == Mode.FLEE;
         String how = flee ? "ran from" : "fought";
+        String icon = flee ? "right" : "sword";
         if (companion.isDeadOrDying()) {
             String killer = companion.killedBy();
-            ReflexAccount.finished(companion, held,
+            ReflexAccount.finished(companion, held, icon,
                     Activity.of(flee ? "numen_minecraft.reflex.flee_died" : "numen_minecraft.reflex.fight_died", killer),
                     "Your body " + how + " hostile mobs on its own and you were killed by " + killer + ".");
             return;
@@ -179,13 +180,13 @@ public final class MobDefenseChain implements Task, Reflex {
         long max = Math.round(companion.getMaxHealth());
         List<Mob> down = done.seen.values().stream().filter(Mob::isDeadOrDying).toList();
         if (flee) {
-            ReflexAccount.finished(companion, held, Activity.of("numen_minecraft.reflex.fled", hp, max),
+            ReflexAccount.finished(companion, held, icon, Activity.of("numen_minecraft.reflex.fled", hp, max),
                     "Your body ran from hostile mobs on its own and got away.");
         } else if (down.isEmpty()) {
-            ReflexAccount.finished(companion, held, Activity.of("numen_minecraft.reflex.fight_over", hp, max),
+            ReflexAccount.finished(companion, held, icon, Activity.of("numen_minecraft.reflex.fight_over", hp, max),
                     "Your body fought hostile mobs on its own until they stopped coming at you; none went down.");
         } else {
-            ReflexAccount.finished(companion, held,
+            ReflexAccount.finished(companion, held, icon,
                     Activity.of("numen_minecraft.reflex.fight_won", kinds(down), hp, max),
                     "Your body fought hostile mobs on its own; down: "
                             + String.join(", ", down.stream().map(EntityLabel::shown).toList()) + ".");
