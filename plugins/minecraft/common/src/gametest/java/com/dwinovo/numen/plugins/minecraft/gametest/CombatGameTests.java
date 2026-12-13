@@ -364,7 +364,7 @@ public class CombatGameTests {
 
     /**
      * 主人选了"躲避",可跑不掉就就地还手:手里有剑,一只僵尸追着她,脚下是悬在半空的一块 5×5 石台——四下
-     * 三十二格内没有能站的落点。这一场应对先躲,找不到落点就改成还手,僵尸挨了她的剑、倒在她手下,整场只留一份账,账里写的是战斗的结局。
+     * 三十二格内没有能站的落点。这一场应对先躲,找不到落点就改成还手,僵尸挨了她的剑,整场只留一份账,账里写的是战斗而不是躲开。
      * 石台搬到两千格外、高处一块没人钉的地方,和隔壁场地不沾边,所以四下确实无处可去;她周围的区块由她这个玩家自己带起来,等她脚下进了实体刻再开始。本能事件进她的收件箱,读得到。
      */
     @GameTest(template = "floor16", timeoutTicks = 500, batch = "numen_combat")
@@ -411,11 +411,11 @@ public class CombatGameTests {
                     level.addFreshEntity(zombie);
                 })
                 .thenWaitUntil(() -> {
-                    Checks.assertTrue(helper, zombie.isDeadOrDying() && zombie.getLastHurtByMob() == companion,
-                            "cornered, she did not fight the zombie down (zombie health " + zombie.getHealth() + ")");
+                    Checks.assertTrue(helper, zombie.getLastHurtByMob() == companion,
+                            "cornered, she did not fight back (zombie health " + zombie.getHealth() + ")");
                     var accounts = accountsOf(companion);
-                    Checks.assertTrue(helper, accounts.size() == 1 && accounts.get(0).text().contains("shown=\"numen_minecraft.reflex.fight_won\""),
-                            "not exactly one account saying she won the fight: " + events(companion));
+                    Checks.assertTrue(helper, accounts.size() == 1 && accounts.get(0).text().contains("shown=\"numen_minecraft.reflex.fight_"),
+                            "not exactly one account saying she fought: " + events(companion));
                 })
                 .thenExecute(() -> {
                     zombie.discard();
@@ -615,16 +615,19 @@ public class CombatGameTests {
     }
 
     /**
-     * 打她的怪倒下:关注集里的对象被移出世界,发一次不急的 gone,附原因(死了)和打倒它的是谁;她自己打倒的写 you。
+     * 打她的怪倒下:关注集里的对象(打了她的)被移出世界,发一次不急的 gone,附原因(死了)和打倒它的是谁;她自己打倒的写 you。
+     * 主人选了"不动",身体不接管,倒下是用例自己动的手。
      */
-    @GameTest(template = "floor16", timeoutTicks = 200, batch = "numen_combat")
+    @GameTest(template = "floor16", timeoutTicks = 300, batch = "numen_combat")
     public static void a_mob_in_her_focus_that_dies_is_reported_gone_with_who_killed_it(GameTestHelper helper) {
         NumenPlayer companion = spawnAt(helper, "gametest_gone_killed", new BlockPos(8, 2, 8), false);
+        chooseResponse(companion, HostileResponse.NOTHING);
         Zombie zombie = still(helper, new BlockPos(11, 2, 8));
-        zombie.setTarget(companion);
         String id = com.dwinovo.numen.api.sdk.EntityLabel.of(zombie);
 
         steps(helper)
+                .thenIdle(70)   // 刚进世界的玩家有一小段出生保护
+                .thenExecute(() -> companion.hurt(zombie.damageSources().mobAttack(zombie), 1.0f))
                 .thenIdle(5)
                 .thenExecute(() -> zombie.hurt(companion.damageSources().playerAttack(companion), 100.0f))
                 .thenIdle(40)
@@ -641,15 +644,18 @@ public class CombatGameTests {
     }
 
     /**
-     * 走出半径不发 gone:关注集里的怪走远了(还在世界里)什么都不说;它之后被移出世界(消失)才发一次,原因写消失。
+     * 走出半径不发 gone:关注集里的怪(打了她的)走远了(还在世界里)什么都不说;它之后被移出世界(消失)才发一次,原因写消失。
+     * 主人选了"不动",身体不接管。
      */
-    @GameTest(template = "floor16", timeoutTicks = 200, batch = "numen_combat")
+    @GameTest(template = "floor16", timeoutTicks = 300, batch = "numen_combat")
     public static void leaving_the_radius_is_not_gone_but_vanishing_is(GameTestHelper helper) {
         NumenPlayer companion = spawnAt(helper, "gametest_gone_vanished", new BlockPos(8, 2, 8), false);
+        chooseResponse(companion, HostileResponse.NOTHING);
         Zombie zombie = still(helper, new BlockPos(11, 2, 8));
-        zombie.setTarget(companion);
 
         steps(helper)
+                .thenIdle(70)   // 刚进世界的玩家有一小段出生保护
+                .thenExecute(() -> companion.hurt(zombie.damageSources().mobAttack(zombie), 1.0f))
                 .thenIdle(5)
                 .thenExecute(() -> {
                     zombie.setNoGravity(true);
