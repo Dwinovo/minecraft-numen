@@ -23,8 +23,21 @@ import java.util.List;
  */
 public final class PopupMenu implements UiRoot.Overlay {
 
-    /** 一项;{@link #SEPARATOR} 是分隔线。{@code danger} = 红字红图标(删、遣散这类回不去的)。 */
-    public record Item(String icon, String label, boolean danger, Runnable action) {}
+    /**
+     * 一项;{@link #SEPARATOR} 是分隔线。{@code icon} 为 null 的没有图标:菜单里有别的项带图标时那一格空着、字对齐,一项都不带时字贴左。
+     * {@code danger} = 红字红图标(删、遣散这类回不去的);{@code picked} = 几选一里此刻选中的那一项,字是主色、右端一个勾。
+     */
+    public record Item(String icon, String label, boolean danger, boolean picked, Runnable action) {
+
+        public Item(String icon, String label, boolean danger, Runnable action) {
+            this(icon, label, danger, false, action);
+        }
+
+        /** 几选一里的一项。 */
+        public static Item choice(String label, boolean picked, Runnable action) {
+            return new Item(null, label, false, picked, action);
+        }
+    }
 
     public static final Item SEPARATOR = new Item(null, null, false, null);
 
@@ -42,6 +55,8 @@ public final class PopupMenu implements UiRoot.Overlay {
     private UiRoot root;
     private List<Item> items = List.of();
     private int anchor, top, w, h;
+    /** 这张菜单里有没有带图标的项、有没有选中的项:各决定左边留不留图标那一格、右边留不留勾那一格。 */
+    private boolean icons, marks;
     /** true = 挂在锚点往右下长(☰ 在左上角);false = 往左下长(⋮ 在右上角)。 */
     private boolean growRight;
     private boolean open;
@@ -53,6 +68,11 @@ public final class PopupMenu implements UiRoot.Overlay {
 
     /** 挂在 {@code (anchor, top)}:{@code growRight} 往右下长开,否则往左下。 */
     public void open(UiRoot root, List<Item> items, int anchor, int top, boolean growRight) {
+        open(root, items, anchor, top, growRight, MIN_W);
+    }
+
+    /** 同上,至少 {@code minWidth} 宽(贴着一行开的菜单和那一行一样宽)。 */
+    public void open(UiRoot root, List<Item> items, int anchor, int top, boolean growRight, int minWidth) {
         this.root = root;
         this.items = items;
         this.anchor = anchor;
@@ -60,15 +80,19 @@ public final class PopupMenu implements UiRoot.Overlay {
         this.growRight = growRight;
         int labelW = 0;
         int hh = PAD_V * 2;
+        icons = false;
+        marks = false;
         for (Item it : items) {
             if (it == SEPARATOR) {
                 hh += SEP_H;
             } else {
                 labelW = Math.max(labelW, font.width(it.label()));
                 hh += ROW_H;
+                icons |= it.icon() != null;
+                marks |= it.picked();
             }
         }
-        w = Math.max(MIN_W, PAD_L + Sprites.SIZE + ICON_GAP + labelW + PAD_R);
+        w = Math.max(minWidth, labelX() + labelW + (marks ? ICON_GAP + Sprites.SIZE + PAD_L : PAD_R));
         h = hh;
         open = true;
         openedAt = System.currentTimeMillis();
@@ -120,13 +144,20 @@ public final class PopupMenu implements UiRoot.Overlay {
             }
             boolean hot = live && alpha >= 1f && mouseX >= left && mouseX < left + w && mouseY >= y && mouseY < y + ROW_H;
             if (hot) s.roundRect(left + PAD_V, y, w - PAD_V * 2, ROW_H, NumenStyle.R_BUTTON, c.sectionBg(), 0, 0f);
-            int ink = it.danger() ? c.danger() : hot ? c.textPrimary() : c.textSecondary();
-            Sprites.draw(g, it.icon(), left + PAD_L, y + (ROW_H - Sprites.SIZE) / 2, Sprites.SIZE, ink);
-            Nb.text(g, font, it.label(), left + PAD_L + Sprites.SIZE + ICON_GAP, NumenStyle.textTop(y, ROW_H), ink);
+            int ink = it.danger() ? c.danger() : hot || it.picked() ? c.textPrimary() : c.textSecondary();
+            int iconY = y + (ROW_H - Sprites.SIZE) / 2;
+            if (it.icon() != null) Sprites.draw(g, it.icon(), left + PAD_L, iconY, Sprites.SIZE, ink);
+            Nb.text(g, font, it.label(), left + labelX(), NumenStyle.textTop(y, ROW_H), ink);
+            if (it.picked()) Sprites.draw(g, Sprites.CHECK, left + w - PAD_L - Sprites.SIZE, iconY, Sprites.SIZE, c.accent());
             y += ROW_H;
         }
         g.disableScissor();
         GuiAlpha.set(1f);
+    }
+
+    /** 字从菜单左缘往里多少开始:有带图标的项就让出图标那一格。 */
+    private int labelX() {
+        return PAD_L + (icons ? Sprites.SIZE + ICON_GAP : 0);
     }
 
     /** 长满时的左缘。 */
