@@ -112,6 +112,19 @@ final class CompanionBrain {
         return holder != null && holder.dealingWith(companion, attacker);
     }
 
+    /** 拿着身体的那件事此刻独占身体的样子,见 {@link Task#hold};没有(槽里的活、同步动作、站着)是 null。 */
+    Hold hold(NumenPlayer companion) {
+        return holder == null ? null : holder.hold(companion);
+    }
+
+    /** 她死了:拿着身体的那件事得知身体没了(它的收场账在这里记),大脑不再有拿着身体的。 */
+    void holderDied(NumenPlayer companion) {
+        if (holder != null) {
+            holder.stop(companion, Task.StopReason.BODY_GONE);
+            holder = null;
+        }
+    }
+
     /** 往当前任务槽派一件新活({@code runner} 是跑它的任务,准备过的就是准备它的那一个)——派活只有这一个入口。 */
     void assign(NumenPlayer companion, TaskRecord<?> record, Task runner) {
         current.put(companion, record, runner);
