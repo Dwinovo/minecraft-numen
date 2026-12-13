@@ -13,6 +13,8 @@ import com.dwinovo.numen.api.agent.tool.NumenTool;
 import com.dwinovo.numen.api.agent.tool.TodoTool;
 import com.dwinovo.numen.api.agent.tool.ToolLine;
 import com.dwinovo.numen.api.agent.tool.ToolRegistry;
+import com.dwinovo.numen.api.agent.inbox.EventTypes;
+import com.dwinovo.numen.api.client.agent.ActivityWords;
 import com.dwinovo.numen.api.client.agent.CauseWords;
 import com.dwinovo.numen.api.client.agent.ClientCompanions;
 import com.dwinovo.numen.api.client.agent.CompanionView;
@@ -24,6 +26,7 @@ import com.dwinovo.numen.api.client.agent.NumenRoster;
 import com.dwinovo.numen.api.client.agent.ToolWords;
 import com.dwinovo.numen.api.client.chat.ChatDisplayModes;
 import com.dwinovo.numen.api.client.consent.ConsentCards;
+import com.dwinovo.numen.api.client.data.ClientNumenState;
 import com.dwinovo.numen.api.client.data.ClientPrefs;
 import com.dwinovo.numen.api.client.screen.UiTheme;
 import com.dwinovo.numen.api.client.screen.settings.HostThemeColors;
@@ -37,7 +40,10 @@ import com.dwinovo.numen.api.client.ui.part.transcript.Transcript;
 import com.dwinovo.numen.api.client.ui.richtext.Doc;
 import com.dwinovo.numen.api.data.ModLanguageData;
 import com.dwinovo.numen.api.contact.ChatBlock;
+import com.dwinovo.numen.api.event.NumenEvents;
 import com.dwinovo.numen.api.mind.TurnOrigin;
+import com.dwinovo.numen.api.task.BodyHold;
+import com.dwinovo.numen.api.task.ReflexAccount;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
@@ -58,7 +64,7 @@ import java.util.function.Supplier;
 /**
  * 聊天页中间那一块对话。怎么画、怎么滚、哪里能点是零件 {@link Transcript} 的事;本类只做翻译:把这个会话的记录读成一块块要画的东西
  * (哪句话是谁说的、哪些调用成了败了还在跑、连着的思考与调用并成哪一段过程、同一份计划原地更新、许可卡排在时间线的哪里、
- * 在飞的回复露出了多少、排着还没送到的话),把零件报出来的事接回去。
+ * 在飞的回复露出了多少、排着还没送到的话、她的身体自己做的事),把零件报出来的事接回去。
  *
  * <p><b>来源恒定:物理对话史。</b>面板是消息记录的视图,画的必须是真的发生过的那些消息——压缩重写的是模型的上下文,
  * 不该连主人看得见的历史一起吃掉;请求里临时挂载、从未入过记录的东西也不会画出来。显示模式
@@ -111,6 +117,14 @@ public final class ChatView implements CenterView {
         @Override
         protected boolean removeEldestEntry(Map.Entry<String, CallRead> e) {
             return size() > 1024;
+        }
+    };
+
+    /** 一段文字里写着的本能的账,同一段字只读一次。访问序 LRU。 */
+    private final Map<String, List<ReflexAccount.Told>> accounts = new LinkedHashMap<>(256, 0.75f, true) {
+        @Override
+        protected boolean removeEldestEntry(Map.Entry<String, List<ReflexAccount.Told>> e) {
+            return size() > 512;
         }
     };
 
@@ -343,6 +357,8 @@ public final class ChatView implements CenterView {
         List<ConsentCards.Card> asks = ConsentCards.history(solo());
         for (ConsentCards.Card ask : asks) f.waits.add(new ProcessLine.Wait(ask.arrivedAt(), ask.settledAt()));
         int asked = 0;
+        // 她的身体自己做的事里,已经有账的那几场(按开始的那一刻认)
+        Set<Long> accounted = new HashSet<>();
         for (Entry entry : source) {
             msgIndex++;
             ConvoState.Msg msg = entry.msg();
@@ -363,6 +379,11 @@ public final class ChatView implements CenterView {
                     if (Rows.COMPACT_DIVIDER.equals(u.content())) {
                         out.add(new Transcript.Notice(I18n.get("numen.chat.compacted")));
                         continue;
+                    }
+                    // 她的身体自己做完的事,账随这一条交给了模型:各是一行
+                    for (ReflexAccount.Told told : accountsIn(u.content())) {
+                        out.add(heldLine(f, entry.companion(), told));
+                        accounted.add(told.since());
                     }
                     // 联系人的话随这一条进了她的记录(叫醒她的那几句):各画成一块"进来的话"
                     for (ChatBlock.Heard heard : ChatBlock.heard(u.content())) out.add(heardBubble(heard, msgIndex));
@@ -425,6 +446,7 @@ public final class ChatView implements CenterView {
         // 最后一段过程先不收口:她正在想的那段接在它后面,并成同一行。
         // 排着的话
         Set<String> queued = new LinkedHashSet<>();
+        List<ReflexAccount.Told> unread = new ArrayList<>();
         boolean compacting = false;
         UUID her = solo();
         CompanionView lp = ClientCompanions.get(her).orElse(null);
@@ -450,6 +472,10 @@ public final class ChatView implements CenterView {
             // 排着的话
             var status = lp.status();
             for (var preview : status.queuedPreview()) {
+                if (EventTypes.REFLEX.equals(preview.type())) {
+                    unread.addAll(accountsIn(preview.text()));
+                    continue;
+                }
                 // 整理、清空排着时,条目的字是语言键(整理后面可跟主人附的关注点):键按主人的语言翻;主人的话取 <query> 里的原话
                 boolean control = com.dwinovo.numen.api.agent.inbox.EventTypes.COMPACT.equals(preview.type())
                         || com.dwinovo.numen.api.agent.inbox.EventTypes.CLEAR.equals(preview.type());
@@ -459,6 +485,14 @@ public final class ChatView implements CenterView {
             compacting |= status.phase() == com.dwinovo.numen.api.agent.loop.Phase.COMPACT;
         }
         flushProcess(f, now);
+        // 她的身体自己做的事接在她这段过程后面:做完了、账还没交给模型的,和此刻还独占着身体的那一件。
+        // 那一件的账一到就由账接着画,两者按开始的那一刻认作同一行,在跑的原地收成结果
+        for (ReflexAccount.Told told : unread) {
+            out.add(heldLine(f, her, told));
+            accounted.add(told.since());
+        }
+        BodyHold held = ClientNumenState.hold(her);
+        if (held != null && !accounted.contains(held.since())) out.add(heldLine(f, her, held));
         // 挂着的那条(和记录里最后一条之后才到的)排在她这段过程后面
         while (asked < asks.size()) {
             ConsentCards.Card ask = asks.get(asked++);
@@ -566,6 +600,30 @@ public final class ChatView implements CenterView {
         }
         return new Transcript.Checklist(speaker(f, who), who + "#" + entry, I18n.get("numen.chat.plan", PlanChecklist.done(items),
                 items.size()), rows, entry);
+    }
+
+    /** 她的身体自己做的一件事在对话里那一行的标识:在做的与做完的账按开始的那一刻认作同一行。 */
+    private static String heldKey(UUID her, long since) {
+        return "held#" + her + "#" + since;
+    }
+
+    /** 本能此刻独占着她的身体:一行在跑的,说它在做什么、做了多久(按游戏里的时间走)。 */
+    private Transcript.Process heldLine(Feed f, UUID her, BodyHold held) {
+        return new Transcript.Process(speaker(f, her), heldKey(her, held.since()),
+                new Transcript.Head(ActivityWords.text(held.activity()), true, clock(ClientNumenState.heldMs(held)), false), List.of(), -1);
+    }
+
+    /** 本能放开身体时交的账:一行收了的,说结果与用了多久;她死在这一场里是失败色。 */
+    private Transcript.Process heldLine(Feed f, UUID her, ReflexAccount.Told told) {
+        return new Transcript.Process(speaker(f, her), heldKey(her, told.since()),
+                new Transcript.Head(ActivityWords.text(told.shown()), false, clock(told.seconds() * 1000), told.died(), told.icon()),
+                List.of(), -1);
+    }
+
+    /** 一段文字(交给模型的一条消息、排着的一个条目)里写着的本能的账。 */
+    private List<ReflexAccount.Told> accountsIn(String text) {
+        return accounts.computeIfAbsent(text, k -> NumenEvents.attributesOf(k, EventTypes.REFLEX).stream()
+                .map(ReflexAccount::read).filter(java.util.Objects::nonNull).toList());
     }
 
     /**
