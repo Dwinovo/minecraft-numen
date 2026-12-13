@@ -4,7 +4,7 @@ package com.dwinovo.numen.plugins.minecraft.task.chain;
 import com.dwinovo.numen.plugins.minecraft.nav.Trip;
 import com.dwinovo.numen.api.entity.Controls;
 import com.dwinovo.numen.api.task.Activity;
-import com.dwinovo.numen.api.task.Hold;
+import com.dwinovo.numen.api.task.BodyHold;
 import com.dwinovo.numen.api.task.ReflexAccount;
 import com.dwinovo.numen.api.task.Task;
 import com.dwinovo.numen.api.task.TaskState;
@@ -57,7 +57,7 @@ public final class UnstuckChain implements Task, com.dwinovo.numen.api.task.refl
             wanderYaw = companion.getYRot() + 137.0f;
         }
         driveWander(companion);
-        Hold held = hold(companion);
+        BodyHold held = hold(companion);
         if (--wanderTicksLeft <= 0) {
             companion.controls().stop();
             rearm = REARM_TICKS;
@@ -68,8 +68,8 @@ public final class UnstuckChain implements Task, com.dwinovo.numen.api.task.refl
     }
 
     @Override
-    public Hold hold(NumenPlayer companion) {
-        return wanderTicksLeft > 0 ? new Hold(id(), "Your body is working itself free of the terrain on its own.",
+    public BodyHold hold(NumenPlayer companion) {
+        return wanderTicksLeft > 0 ? new BodyHold(id(), "Your body is working itself free of the terrain on its own.",
                 Activity.of("numen_minecraft.activity.unsticking"), heldSince) : null;
     }
 

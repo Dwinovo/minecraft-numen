@@ -4,7 +4,7 @@ import com.dwinovo.numen.plugins.minecraft.act.Interaction;
 import com.dwinovo.numen.plugins.minecraft.WorkProfile;
 import com.dwinovo.numen.plugins.minecraft.nav.Trip;
 import com.dwinovo.numen.api.task.Activity;
-import com.dwinovo.numen.api.task.Hold;
+import com.dwinovo.numen.api.task.BodyHold;
 import com.dwinovo.numen.api.task.ReflexAccount;
 import com.dwinovo.numen.api.task.Task;
 import com.dwinovo.numen.api.task.TaskState;
@@ -179,14 +179,14 @@ public final class MLGChain implements Task, com.dwinovo.numen.api.task.reflex.R
     }
 
     @Override
-    public Hold hold(NumenPlayer companion) {
-        return heldSince < 0 ? null : new Hold(id(), "Your body is breaking a fall on its own.",
+    public BodyHold hold(NumenPlayer companion) {
+        return heldSince < 0 ? null : new BodyHold(id(), "Your body is breaking a fall on its own.",
                 Activity.of("numen_minecraft.activity.fall_save"), heldSince);
     }
 
     /** 落地、水收完:这一回放手,把账交出去。 */
     private void finished(NumenPlayer companion) {
-        Hold held = hold(companion);
+        BodyHold held = hold(companion);
         String how = savedWith == null ? "" : " and broke it with " + savedWith;
         heldSince = -1;
         savedWith = null;

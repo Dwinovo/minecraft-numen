@@ -113,7 +113,7 @@ final class CompanionBrain {
     }
 
     /** 拿着身体的那件事此刻独占身体的样子,见 {@link Task#hold};没有(槽里的活、同步动作、站着)是 null。 */
-    Hold hold(NumenPlayer companion) {
+    BodyHold hold(NumenPlayer companion) {
         return holder == null ? null : holder.hold(companion);
     }
 
