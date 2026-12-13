@@ -3,7 +3,7 @@ package com.dwinovo.numen.plugins.minecraft.task.chain;
 import com.dwinovo.numen.api.entity.NumenPlayer;
 import com.dwinovo.numen.api.sdk.EntityLabel;
 import com.dwinovo.numen.api.task.Activity;
-import com.dwinovo.numen.api.task.Hold;
+import com.dwinovo.numen.api.task.BodyHold;
 import com.dwinovo.numen.api.task.ReflexAccount;
 import com.dwinovo.numen.api.task.Task;
 import com.dwinovo.numen.api.task.TaskState;
@@ -155,7 +155,7 @@ public final class MobDefenseChain implements Task, Reflex {
     /** 收场:撤掉应对、放开按键、记账,下一次触发开新的一场。 */
     private void end(NumenPlayer companion) {
         Episode done = episode;
-        Hold held = holdOf(done);
+        BodyHold held = holdOf(done);
         episode = null;
         if (done.response != null) {
             done.response.result(TaskState.CANCELLED);
@@ -165,7 +165,7 @@ public final class MobDefenseChain implements Task, Reflex {
     }
 
     /** 整场只收一份账:按方式和结局挑那句话,主人读语言键、模型读英文。 */
-    private static void account(NumenPlayer companion, Episode done, Hold held) {
+    private static void account(NumenPlayer companion, Episode done, BodyHold held) {
         boolean flee = done.mode == Mode.FLEE;
         String how = flee ? "ran from" : "fought";
         if (companion.isDeadOrDying()) {
@@ -203,16 +203,16 @@ public final class MobDefenseChain implements Task, Reflex {
         return counts.entrySet().stream().map(e -> e.getKey() + " " + e.getValue()).collect(Collectors.joining(", "));
     }
 
-    private Hold holdOf(Episode e) {
+    private BodyHold holdOf(Episode e) {
         return e.mode == Mode.FLEE
-                ? new Hold(ID, "Your body is running away from hostile mobs on its own.",
+                ? new BodyHold(ID, "Your body is running away from hostile mobs on its own.",
                         Activity.of("numen_minecraft.activity.fleeing"), e.began)
-                : new Hold(ID, "Your body is fighting hostile mobs on its own.",
+                : new BodyHold(ID, "Your body is fighting hostile mobs on its own.",
                         Activity.of("numen_minecraft.activity.fighting"), e.began);
     }
 
     @Override
-    public Hold hold(NumenPlayer companion) {
+    public BodyHold hold(NumenPlayer companion) {
         return episode == null ? null : holdOf(episode);
     }
 
