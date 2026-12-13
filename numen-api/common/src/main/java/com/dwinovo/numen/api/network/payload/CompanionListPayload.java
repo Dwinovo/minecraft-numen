@@ -41,6 +41,7 @@ public record CompanionListPayload(String worldId, List<Entry> companions, List<
     private static void writeOption(FriendlyByteBuf buf, CompanionOption option) {
         Wire.writeText(buf, option.id());
         Wire.writeText(buf, option.nameKey());
+        Wire.writeText(buf, option.icon());
         buf.writeCollection(option.choices(), (b, choice) -> {
             Wire.writeText(b, choice.id());
             Wire.writeText(b, choice.nameKey());
@@ -49,7 +50,7 @@ public record CompanionListPayload(String worldId, List<Entry> companions, List<
     }
 
     private static CompanionOption readOption(FriendlyByteBuf buf) {
-        return new CompanionOption(Wire.readText(buf), Wire.readText(buf),
+        return new CompanionOption(Wire.readText(buf), Wire.readText(buf), Wire.readText(buf),
                 Wire.readList(buf, MAX_OPTIONS, b -> new CompanionOption.Choice(Wire.readText(b), Wire.readText(b))),
                 Wire.readText(buf));
     }
