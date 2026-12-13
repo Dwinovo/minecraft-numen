@@ -36,13 +36,11 @@ class RouteSpecTest {
     }
 
     @Test
-    void byDefaultTheRouteKeepsOffWhatWouldBeTrampledOrTriggered() {
+    void byDefaultTheRouteKeepsOffWhatWouldBeTrampled() {
         assertFalse(excludedByDefault(Blocks.FARMLAND.defaultBlockState()), "耕地平着走不坏");
         assertTrue(excludedByDefault(Blocks.TURTLE_EGG.defaultBlockState()), "海龟蛋");
-        assertTrue(excludedByDefault(Blocks.STONE_PRESSURE_PLATE.defaultBlockState()), "压力板");
-        assertTrue(excludedByDefault(Blocks.TRIPWIRE.defaultBlockState()), "绊线");
-        RouteSpec triggers = RouteSpec.defaults().edit().allow(com.dwinovo.numen.plugins.minecraft.pathing.world.Semantics.Kind.TRIGGER).build();
-        assertFalse(triggers.excludes(new TestWorld().set(AT, Blocks.TRIPWIRE.defaultBlockState()), AT), "放开机关就直接跨过绊线");
+        assertFalse(excludedByDefault(Blocks.STONE_PRESSURE_PLATE.defaultBlockState()), "踩压力板不伤身也不坏,是普通的格");
+        assertFalse(excludedByDefault(Blocks.TRIPWIRE.defaultBlockState()), "穿过绊线不伤身也不坏,是普通的格");
     }
 
     @Test
