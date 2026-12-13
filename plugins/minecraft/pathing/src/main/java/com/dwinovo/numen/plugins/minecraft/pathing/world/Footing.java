@@ -79,7 +79,7 @@ public final class Footing {
 
     /**
      * 身体站在节点 {@code (x, y, z)} 时踩的是哪一格:托住脚的那个碰撞箱所在的格,{@code y} 或 {@code y - 1}。
-     * 踩坏耕地、触发机关、起跳系数都看它。托不住时返回 {@link Integer#MIN_VALUE}。
+     * 踩坏耕地、起跳系数都看它。托不住时返回 {@link Integer#MIN_VALUE}。
      */
     public static int supportY(BlockGetter level, BodyStats body, int x, int y, int z) {
         BlockPos.MutableBlockPos cell = new BlockPos.MutableBlockPos();

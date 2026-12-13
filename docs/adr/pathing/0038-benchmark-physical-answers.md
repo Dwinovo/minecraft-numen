@@ -16,7 +16,7 @@
 ## 决定
 
 1. **起终点不碰排除格**(`Generate.clean`):起点、终点(含洞穴、空腔的地面)要求身体待得住,而且脚到头占的格与脚踩的那一格都不是
-   `RouteSpec.defaults().excludes` 认的种类(岩浆、危险方块、流水、机关、易碎);封闭在实心里的一格同样不能是这些种类。判据是搜索准入同一个
+   `RouteSpec.defaults().excludes` 认的种类(岩浆、危险方块、流水、易碎);封闭在实心里的一格同样不能是这些种类。判据是搜索准入同一个
    (`Spec.excludes` 就是 `RouteSpec.excludes`),没有另写名单。粉雪属于危险方块:不穿皮靴的身体会陷进去。
 2. **标准答案改物理口径**(`Spec.physicalRoute`、`Spec.physicalModel`、`Physical`):出题与重算答案用同一份规格,放、挖、起跳、涉水四项罚分与
    挨着伤身格走的加价(`RouteSpec.exposurePenalty`,从 `ActionCosts` 挪进规格,否则清不了零)全为 0,挖一格时隔着硬遮挡的加价
