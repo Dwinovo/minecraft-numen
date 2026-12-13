@@ -137,13 +137,7 @@ public final class CompanionTickDispatcher {
                     com.dwinovo.numen.api.event.NumenEvents.ownerHurt(ap, hurt.owner(), hurt.attacker(),
                             hurt.hp(), hurt.maxHp(), hurt.urgent());
                 }
-                // 她自己挨打了说一声——远处的弓箭手她看不见,不叫醒她就一直挨着。
-                NumenPlayer.CompanionHurt selfHurt = ap.pollCompanionHurt(server.getTickCount());
-                if (selfHurt != null) {
-                    com.dwinovo.numen.api.event.NumenEvents.companionHurt(ap, selfHurt.attacker(),
-                            selfHurt.amount(), selfHurt.hp(), selfHurt.maxHp(), selfHurt.distance(), selfHurt.bearing());
-                }
-                // 有东西盯上了她、她留意的对象被移出世界了说一声——前一件是急的,后一件捎带。
+                // 她留意的对象被移出世界了说一声。
                 ap.vigil().poll(ap, server.getTickCount());
                 // 等主人点头的那条征询:主人下线或到点就按拒绝收尾,发起的任务下一刻读到结论。
                 com.dwinovo.numen.api.permission.ConsentDesk.of(ap).tick();
@@ -169,6 +163,15 @@ public final class CompanionTickDispatcher {
                     brain = brainFor(ap.getUUID());
                 }
                 brain.tick(ap);
+                // 她自己挨打了说一声——远处的弓箭手她看不见,不叫醒她就一直挨着。放在 brain.tick 之后:这一刻谁拿着身体
+                // 才知道在应付谁,正在应付的攻击者不报(她已经在反击或躲着)。
+                CompanionBrain ticked = brain;
+                NumenPlayer.CompanionHurt selfHurt = ap.pollCompanionHurt(server.getTickCount(),
+                        attacker -> ticked.dealingWith(ap, attacker));
+                if (selfHurt != null) {
+                    com.dwinovo.numen.api.event.NumenEvents.companionHurt(ap, selfHurt.attacker(),
+                            selfHurt.amount(), selfHurt.hp(), selfHurt.maxHp(), selfHurt.distance(), selfHurt.bearing());
+                }
             }
         }
     }
