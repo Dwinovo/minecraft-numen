@@ -21,7 +21,8 @@ import java.util.Set;
 
 /**
  * 她干活的过程——刻意长得不像对话:没有气泡的底与描边。收起是一行安静的字(在想、在跑哪一步、已处理多久),点开是一根左边的
- * 竖线串起每一步,每步右边是它用的时间;点一次调用再展开它的回执。她还在等模型、一步都没有时只有收起的那一行,点不开。
+ * 竖线串起每一步,每步右边是它用的时间;点一次调用再展开它的回执。一步都没有的只有收起的那一行,点不开;这样的一行收了以后
+ * 结果就在行里读,放不下折成几行,行高跟着长。
  *
  * <p>哪几段过程、哪几次调用的回执点开着,是看的人的事,记在这里:开合只随点击变,按展开了几成裁出来,不是硬切。
  */
@@ -63,6 +64,9 @@ final class ProcessBlock {
         List<Row> rows = List.of();
         int bodyH;
         int width;
+        /** 收起那一行这一帧多高;点不开的一行收了以后折好的结果(别的行是 null,一行截断)。 */
+        int headH = HEAD_H;
+        RichLayout.Laid sum;
 
         @Override
         Transcript.Block block() {
@@ -93,6 +97,8 @@ final class ProcessBlock {
     /** 这一帧对话里有哪几段过程;上一帧画出来的各在哪、是哪一刻画的。上一帧画了、这一帧没有了的,在原地淡出({@link #drawGone})。 */
     private final Set<String> present = new HashSet<>();
     private final Map<String, Seen> seen = new HashMap<>();
+    /** 不接在哪条记录后面的过程行头一次出现的时刻;0 = 打开时就在,不飞入。 */
+    private final Map<String, Long> born = new HashMap<>();
 
     private record Seen(Box box, int y, long at) {}
 
@@ -112,6 +118,7 @@ final class ProcessBlock {
         liveSwaps.clear();
         present.clear();
         seen.clear();
+        born.clear();
     }
 
     /** 开合各按主人点开的状态往展开或收起走;收完的从表里去掉。每帧排版之前走一次。 */
@@ -140,11 +147,23 @@ final class ProcessBlock {
 
     // ---- 排版 ----
 
-    Box place(TextCache text, Frame f, Transcript.Process pr, Lane lane) {
+    /**
+     * @param opening 对话刚打开的那一帧:这时就在的行是历史,不飞入
+     */
+    Box place(TextCache text, Frame f, Transcript.Process pr, Lane lane, boolean opening) {
         Box p = new Box();
         p.p = pr;
         present.add(pr.key());
+        if (pr.entry() < 0) born.putIfAbsent(pr.key(), opening ? 0L : f.now());
         p.width = lane.processW();
+        Transcript.Head h = pr.head();
+        int headH = HEAD_H;
+        if (pr.steps().isEmpty() && !h.live()) {
+            p.sum = text.wrap(f.surface(), h.label(), 0, labelRoom(f.surface(), h, p.width));
+            headH += (p.sum.rows().size() - 1) * Lane.LINE_H;
+        }
+        // 这一行从在跑收成结果时,行高走过去,不跳
+        p.headH = Math.round(f.anim("process:head:h:" + pr.key(), headH, Ease.T3, Tween.Curve.SHEET));
         p.open = pr.steps().isEmpty() ? 0f : fold(pr.key(), f.now());
         if (p.open > 0f) p.rows = rows(text, f, pr, p.width);
         int rowsH = 0;
@@ -155,7 +174,18 @@ final class ProcessBlock {
 
     /** 过程块本身多高(不含上面的名字)。 */
     static int bodyH(Box p) {
-        return HEAD_H + p.bodyH;
+        return p.headH + p.bodyH;
+    }
+
+    /** 不接在哪条记录后面的这一行头一次出现的时刻;打开时就在的、按记录飞入的是 0。 */
+    long bornAt(String key) {
+        return born.getOrDefault(key, 0L);
+    }
+
+    /** 收起那一行的说明放得下多宽:图标、时间、箭头和两边的空之外。 */
+    private static int labelRoom(IDrawSurface s, Transcript.Head h, int width) {
+        int clockW = h.clock().isEmpty() ? 0 : s.textWidth(h.clock()) + 4;
+        return width - 3 - 10 - 4 - clockW - 4 - 10 - 5;
     }
 
     /** 一步占的宽:块宽去掉左边让给步骤线的和右边留的边。 */
@@ -235,13 +265,14 @@ final class ProcessBlock {
         int fade = f.ms(Ease.T1);
         // 还在对话里的:这一帧画了的留着(下一帧拿它比),没画的(滚出视野了)忘掉;不在对话里的:淡完了忘掉
         seen.entrySet().removeIf(e -> present.contains(e.getKey()) ? e.getValue().at() != now : now - e.getValue().at() >= fade);
+        born.keySet().retainAll(present);
         for (Map.Entry<String, Seen> e : seen.entrySet()) {
             if (present.contains(e.getKey())) continue;
             Seen gone = e.getValue();
-            int from = Math.max(lane.left(), coveredTo.applyAsInt(gone.y(), HEAD_H));
+            int from = Math.max(lane.left(), coveredTo.applyAsInt(gone.y(), gone.box().headH));
             int right = lane.left() + gone.box().width;
             if (from >= right) continue;
-            f.pushClip(from, gone.y(), right - from, HEAD_H);
+            f.pushClip(from, gone.y(), right - from, gone.box().headH);
             f.surface().pushAlpha(1f - (now - gone.at()) / (float) fade);
             head(f, gone.box(), lane.left(), gone.y());
             f.surface().popAlpha();
@@ -250,8 +281,9 @@ final class ProcessBlock {
     }
 
     /**
-     * 收起的那一行(原型的 tr-head):左边一枚状态图标(在跑是转圈、做完是火花),字(在跑的有高光扫过)、走动的时间,
-     * 右边一个箭头(收起朝右,点开朝下)。悬停时这一串一层淡底。一步都还没有时没有箭头,也没有悬停的底——没有可点开的。
+     * 收起的那一行(原型的 tr-head):左边一枚状态图标(在跑是转圈、收了是这一行自己的那枚),字(在跑的有高光扫过)、时间,
+     * 右边一个箭头(收起朝右,点开朝下)。悬停时这一串一层淡底。一步都没有的没有箭头,也没有悬停的底——没有可点开的;
+     * 它收了以后的结果折成几行({@link Box#sum}):一行放得下时间紧跟在字后面,折了行就占满放得下的宽、时间靠在右端。
      */
     private void head(Frame f, Box p, int cx, int y) {
         IDrawSurface s = f.surface();
@@ -265,19 +297,19 @@ final class ProcessBlock {
         if (h.live()) liveText = liveSwaps.computeIfAbsent(key, k -> new TextSwap(h.label())).text(h.label(), now, reduced);
         int tx = cx + 3 + 10 + 4;
         int clockW = h.clock().isEmpty() ? 0 : s.textWidth(h.clock()) + 4;
-        int room = p.width - 3 - 10 - 4 - clockW - 4 - 10 - 5;
-        String lab = TextClip.fit(s, h.live() ? liveText : h.label(), room);
-        int chevX = tx + s.textWidth(lab) + clockW + 4;
+        String lab = TextClip.fit(s, h.live() ? liveText : h.label(), labelRoom(s, h, p.width));
+        int labW = p.sum == null ? s.textWidth(lab) : p.sum.rows().size() > 1 ? labelRoom(s, h, p.width) : p.sum.width();
+        int chevX = tx + labW + clockW + 4;
         int contentW = chevX + 10 + 5 - cx;
         boolean foldable = !p.p.steps().isEmpty();
         float hv = f.anim("process:head:" + key, foldable && f.over(cx, y, contentW, HEAD_H) ? 1f : 0f, Ease.T1, Tween.Curve.SHEET);
         if (hv > 0.01f) s.roundRect(cx, y, contentW, HEAD_H, 3f, PanelPalette.fade(pal.text(), 0.06f * hv), 0, 0f);
         int iconY = y + (HEAD_H - 10) / 2;
         // 图标一枚枚轮流:进场淡入、弹簧放大,退场反着走(.tr-ic>*)
-        String icon = h.live() ? "spinner" : h.failed() ? "x" : "spark";
+        String icon = h.live() ? "spinner" : h.icon();
         for (FadeLayers.View v : layers.computeIfAbsent("head:" + key, k -> new FadeLayers()).update(icon, now, reduced)) {
             float d = 10 * v.scale();
-            int color = v.name().equals("x") ? pal.err() : pal.text2();
+            int color = h.failed() && !v.name().equals("spinner") ? pal.err() : pal.text2();
             s.drawIcon(v.name(), cx + 3 + (10 - d) / 2f, iconY + (10 - d) / 2f, d, PanelPalette.fade(color, v.opacity()),
                     v.name().equals("spinner") ? Ease.spin(now) : 0f);
         }
@@ -286,20 +318,29 @@ final class ProcessBlock {
         String layerName = h.live() ? "live" : "done";
         layerText.put(key + ":" + layerName, lab);
         layerText.putIfAbsent(key + ":" + (h.live() ? "done" : "live"), "");
+        f.pushClip(cx, y, p.width, p.headH);   // 行高还在长的那几帧,没露出来的行不画到下一块上
         for (FadeLayers.View v : layers.computeIfAbsent("sum:" + key, k -> new FadeLayers()).update(layerName, now, reduced)) {
             String text = layerText.getOrDefault(key + ":" + v.name(), "");
             if (text.isEmpty()) continue;
             s.pushAlpha(v.opacity());
+            int ink = h.failed() ? pal.err() : pal.text2();
             if (v.name().equals("live")) {
                 s.pushAlpha(liveSwaps.containsKey(key) ? liveSwaps.get(key).alpha(now) : 1f);
                 shimmer(s, text, tx, Math.round(ty + v.dy()), pal.text2(), pal.text(), now);
                 s.popAlpha();
+            } else if (p.sum != null) {
+                RichText.paint(s, p.sum, tx, Math.round(ty + v.dy()), Lane.LINE_H, ink, ink);
             } else {
-                s.drawText(text, tx, Math.round(ty + v.dy()), h.failed() ? pal.err() : pal.text2(), false);
+                s.drawText(text, tx, Math.round(ty + v.dy()), ink, false);
             }
             s.popAlpha();
         }
-        if (!h.clock().isEmpty()) s.drawText(h.clock(), tx + s.textWidth(lab) + 4, ty, pal.text3(), false);
+        f.popClip();
+        // 时间跟在说明后面;说明换了一句(在跑的收成结果)宽度变了,它滑过去
+        if (!h.clock().isEmpty()) {
+            float after = f.anim("process:head:clock:" + key, labW, Ease.T2, Tween.Curve.SHEET);
+            s.drawText(h.clock(), tx + Math.round(after) + 4, ty, pal.text3(), false);
+        }
         if (foldable) s.drawIcon("right", chevX, iconY, 10, pal.text3(), 90f * p.open);
     }
 
