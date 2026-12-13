@@ -579,7 +579,7 @@ public final class NumenPlayer extends ServerPlayer {
 
     @Override
     public void tick() {
-        // 死了的身体不再走物理、不再收拾背包:它在等 Companions.respawnDead 代她点"重生",重生以后是原版换上来的新身体
+        // 死了的身体不再走物理、不再收拾背包:它在等 Companions.answerRespawnClicks 代她点"重生",重生以后是原版换上来的新身体
         if (isDeadOrDying()) {
             return;
         }

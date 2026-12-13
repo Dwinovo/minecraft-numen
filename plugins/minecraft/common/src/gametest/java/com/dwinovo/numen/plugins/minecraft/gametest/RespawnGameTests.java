@@ -26,7 +26,7 @@ import static com.dwinovo.numen.plugins.minecraft.gametest.GameTestKit.*;
 
 /**
  * 死后重生:她死了,原版的重生流程把她放回世界(落点照原版规则,不经加入流程),还是同一个同伴,大脑接得上,
- * 死亡与重生都说给她听,之后照常干活。
+ * 死亡与重生都说给她听,之后照常干活。踏进末地出口传送门时原版把她移出世界等一个"重生"点击,同样由假客户端代点放回。
  */
 public class RespawnGameTests {
 
@@ -124,6 +124,46 @@ public class RespawnGameTests {
                     leave(owner);
                     CompanionFactory.despawn(server, NumenPlayer.findByUuid(server, uuid));
                 })
+                .thenSucceed();
+    }
+
+    /**
+     * 末地出口传送门:这一代原版从末地回主世界的 {@code changeDimension}(传送门方块对踏进来的玩家调的那一句)把第一次回来的她
+     * 移出世界、等客户端点"重生"。假客户端代点之后她回到世界里:同一个同伴、活着、不再处于等字幕的状态;穿过出口这件事她只听到
+     * 一条换了维度的事件,没有"重生了"。
+     */
+    @GameTest(template = "floor16", timeoutTicks = 200, batch = "numen_respawn")
+    public static void a_companion_who_walks_into_the_end_exit_portal_is_put_back_and_told_once(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        var server = level.getServer();
+        ServerLevel end = server.getLevel(Level.END);
+        helper.assertTrue(end != null, "this server has no end to come back from");
+        NumenPlayer inside = spawnAt(helper, "gametest_victor", new BlockPos(4, 2, 4), false);
+        UUID uuid = inside.getUUID();
+        // 落点的区块先阻塞着生成完(见 GameTestKit#generateChunks):她到没到要等落脚的区块起来,区块按墙钟生成
+        generateChunks(end, ServerLevel.END_SPAWN_POINT, 2);
+        long[] toldBefore = {0};
+
+        steps(helper)
+                .thenExecute(() -> inside.changeDimension(end))
+                .thenWaitUntil(() -> helper.assertTrue(inside.level() == end && !inside.isChangingDimension(),
+                        "she has not arrived in the end"))
+                .thenExecute(() -> {
+                    toldBefore[0] = events(inside).stream().filter(e -> e.type().equals(EventTypes.DIMENSION_CHANGE)).count();
+                    inside.changeDimension(server.overworld());
+                    helper.assertTrue(inside.wonGame && inside.isRemoved(), "the exit portal did not take her out of the world");
+                })
+                .thenWaitUntil(() -> {
+                    NumenPlayer now = NumenPlayer.findByUuid(server, uuid);
+                    helper.assertTrue(now != null && now != inside && now.isAlive() && !now.isRemoved() && !now.wonGame,
+                            "she is not back in the world");
+                    helper.assertTrue(now.level().getPlayerByUUID(uuid) == now, "she is not in any level");
+                    var events = events(now);
+                    helper.assertTrue(events.stream().filter(e -> e.type().equals(EventTypes.DIMENSION_CHANGE)).count() == toldBefore[0] + 1
+                                    && events.stream().noneMatch(e -> e.type().equals(EventTypes.RESPAWNED)),
+                            "she was not told exactly once that she went through the exit portal: " + events);
+                })
+                .thenExecute(() -> CompanionFactory.despawn(server, NumenPlayer.findByUuid(server, uuid)))
                 .thenSucceed();
     }
 }
