@@ -192,7 +192,7 @@ public final class MLGChain implements Task, com.dwinovo.numen.api.task.reflex.R
         String how = savedWith == null ? "" : " and broke it with " + savedWith;
         heldSince = -1;
         savedWith = null;
-        ReflexAccount.finished(companion, held, Activity.of("numen_minecraft.reflex.landed"),
+        ReflexAccount.finished(companion, held, "down", Activity.of("numen_minecraft.reflex.landed"),
                 "Your body braced for a fall on its own" + how + ".");
     }
 
