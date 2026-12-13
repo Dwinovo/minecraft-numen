@@ -5,12 +5,9 @@ import com.dwinovo.numen.plugins.minecraft.pathing.search.Goals;
 import com.dwinovo.numen.api.sdk.NearbyEntities;
 
 import net.minecraft.core.Holder;
-import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.damagesource.CombatRules;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.Attribute;
-import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.entity.boss.enderdragon.EndCrystal;
@@ -153,40 +150,6 @@ public final class Menace {
             return (creeper.isPowered() ? CREEPER_BLAST_RADIUS * 2.0 : CREEPER_BLAST_RADIUS) * 2.0;
         }
         return entity instanceof EndCrystal ? CRYSTAL_BLAST_RADIUS * 2.0 : 0.0;
-    }
-
-    /**
-     * 挨打时用来估算减伤的一记<b>代表性伤害</b>。原版的减伤率与来袭伤害有关(护甲韧性那一项),
-     * 所以"能扛多少"必须挑一个伤害档去评估;8 点约等于一只装备了武器的强怪一击。
-     */
-    private static final float NOMINAL_HIT = 8.0f;
-
-    /**
-     * 她还扛得住多少 —— <b>按护甲折算后的有效血量</b>。
-     *
-     * <p>光看血量会把"满血裸奔"和"满血下界合金"判成一样危险,而后者能多扛四五倍。
-     * 减伤不自己算:交给原版的 {@link CombatRules#getDamageAfterAbsorb},护甲、韧性、
-     * 一并跟着走。这一代的公式只收数值,没有伤害源参数,天然无副作用
-     * ({@code LivingEntity.getDamageAfterArmorAbsorb} 会磨损护甲,不能用)。
-     *
-     * @return 折算后的有效血量;没有护甲时就等于血量本身
-     */
-    public static double effectiveHealth(LivingEntity self) {
-        float health = self.getHealth();
-        if (!(self.level() instanceof ServerLevel level)) {
-            return health;
-        }
-        float afterArmor = CombatRules.getDamageAfterAbsorb(NOMINAL_HIT,
-                self.getArmorValue(), (float) self.getAttributeValue(Attributes.ARMOR_TOUGHNESS));
-        if (afterArmor <= 0.0f) {
-            return Double.MAX_VALUE;   // 伤害被吃干净了:这一档她无敌
-        }
-        return health * (NOMINAL_HIT / afterArmor);
-    }
-
-    /** 她扛不住了吗。阈值在 {@link AttackPlan} 那一处,这里只是把它问一遍。 */
-    public static boolean outmatched(LivingEntity self) {
-        return AttackPlan.outmatched(effectiveHealth(self));
     }
 
     /**
