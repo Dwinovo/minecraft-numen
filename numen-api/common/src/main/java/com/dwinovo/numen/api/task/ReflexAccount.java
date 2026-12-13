@@ -5,7 +5,9 @@ import com.dwinovo.numen.api.entity.NumenPlayer;
 import com.dwinovo.numen.api.event.NumenEvents;
 
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 /**
  * 一条本能放开身体时的账:一次独占一条 {@code reflex} 事件,不急(身体已经自己应对过了,她下次调模型时知情就够)。
@@ -56,6 +58,11 @@ public final class ReflexAccount {
                 : outcome + " You are at " + Math.round(companion.getHealth()) + "/"
                         + Math.round(companion.getMaxHealth()) + " HP.";
         NumenEvents.emit(companion, EventTypes.REFLEX, attrs, text, false);
+    }
+
+    /** 一段文字(交给模型的一条消息、排着的一个条目)里写着的账,按先后。 */
+    public static List<Told> in(String text) {
+        return NumenEvents.attributesOf(text, EventTypes.REFLEX).stream().map(ReflexAccount::read).filter(Objects::nonNull).toList();
     }
 
     /**
