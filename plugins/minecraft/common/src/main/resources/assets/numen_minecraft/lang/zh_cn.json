@@ -26,5 +26,9 @@
   "numen_minecraft.activity.click_ahead_left": "朝前打",
   "numen_minecraft.activity.click_ahead_right": "朝前使用",
   "numen_minecraft.activity.click_entity_left": "打 %s",
-  "numen_minecraft.activity.click_entity_right": "对 %s 使用"
+  "numen_minecraft.activity.click_entity_right": "对 %s 使用",
+  "numen_minecraft.option.hostile_mobs": "遇到敌对生物时",
+  "numen_minecraft.option.hostile_mobs.fight": "还手",
+  "numen_minecraft.option.hostile_mobs.nothing": "不动",
+  "numen_minecraft.option.hostile_mobs.flee": "躲避"
 }

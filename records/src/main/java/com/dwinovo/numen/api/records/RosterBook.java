@@ -7,13 +7,15 @@ import com.dwinovo.numen.api.db.Step;
 import com.dwinovo.numen.api.db.Tx;
 import com.dwinovo.numen.api.db.Upsert;
 
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalLong;
 
 /**
  * 同伴名册:这个世界里存在哪些同伴、各是谁的、名字、她上次在哪、穿什么皮肤、是否被留在外面。一只同伴一行,列都摊开;
- * 另有一张只有一行的表存这个世界的身份({@code worldId})。本账不认识游戏里的任何类型:维度是它的标识文本,位置是三个整数,
+ * 另有一张只有一行的表存这个世界的身份({@code worldId}),一张表存每只同伴选定的设置(同伴、设置的标识、选了哪一项,都是不透明的文本)。本账不认识游戏里的任何类型:维度是它的标识文本,位置是三个整数,
  * 皮肤是不透明的文本,"留在外面"的原因种类是个短文本({@code outside_why} 为空就是没被留在外面)。
  *
  * <p>同伴用一段不透明的文本标识(她的 UUID 的文本)。写操作都接 {@link Tx},读操作都接 {@link Reads}。
@@ -30,7 +32,7 @@ public final class RosterBook {
      * 本账的库结构:第 1 步建表,第 2 步是 {@code legacyImport}——表建好之后跑一次、把有数据库以前的名册带进来的那一步。
      * 本账不认识那些旧数据在哪、什么格式;步骤的位置固定在这里,所以已经发出去的库不会再跑它。第 3 步去掉 {@code task_name}、
      * {@code task_lua} 两列:已经发出去的库里,第 1 步建的表带着这两列。第 1 步建的是现在的列——第 2 步写进来的行是现在的样子,
-     * 表得先是这个样子;新建的库里第 3 步无事可做。
+     * 表得先是这个样子;新建的库里第 3 步无事可做。第 4 步建存设置的表。
      */
     public static Schema schema(Step legacyImport) {
         return new Schema(COMPONENT, List.of(Step.sql(
@@ -45,7 +47,10 @@ public final class RosterBook {
                 tx -> {
                     tx.dropColumn("roster_entries", "task_name");
                     tx.dropColumn("roster_entries", "task_lua");
-                }));
+                },
+                Step.sql("CREATE TABLE IF NOT EXISTS roster_options ("
+                        + "companion VARCHAR(64) NOT NULL, option_id VARCHAR(128) NOT NULL, picked VARCHAR(128) NOT NULL, "
+                        + "PRIMARY KEY (companion, option_id))")));
     }
 
     /**
@@ -75,9 +80,26 @@ public final class RosterBook {
                 .apply(tx);
     }
 
-    /** 把她从名册里去掉;真有这一行才返回 true。 */
+    /** 把她从名册里去掉,她选定的设置一并去掉;真有名册上的这一行才返回 true。 */
     public static boolean remove(Tx tx, String companion) {
+        tx.update("DELETE FROM roster_options WHERE companion = ?", companion);
         return tx.update("DELETE FROM roster_entries WHERE companion = ?", companion) > 0;
+    }
+
+    /** 她选定了这一项设置的这一个选项(换掉已有的)。 */
+    public static void setOption(Tx tx, String companion, String optionId, String picked) {
+        Upsert.into("roster_options").key("companion", companion).key("option_id", optionId)
+                .set("picked", picked).apply(tx);
+    }
+
+    /** 全部同伴选定的设置:同伴的标识 → (设置的标识 → 选项)。组装的一方开服时和名册一起整张读进内存。 */
+    public static Map<String, Map<String, String>> options(Reads reads) {
+        Map<String, Map<String, String>> out = new HashMap<>();
+        for (String[] row : reads.query("SELECT companion, option_id, picked FROM roster_options ORDER BY companion, option_id",
+                r -> new String[] {r.getString("companion"), r.getString("option_id"), r.getString("picked")})) {
+            out.computeIfAbsent(row[0], key -> new HashMap<>()).put(row[1], row[2]);
+        }
+        return out;
     }
 
     /** 全部同伴,按标识排:组装的一方开服时整张读进内存。 */
