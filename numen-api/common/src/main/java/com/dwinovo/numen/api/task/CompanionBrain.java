@@ -107,6 +107,11 @@ final class CompanionBrain {
         return body == null || body.isRemoved();
     }
 
+    /** 拿着身体的这件事(反射、同步动作、槽里的活)是不是正在应付这个攻击者,见 {@link Task#dealingWith}。 */
+    boolean dealingWith(NumenPlayer companion, net.minecraft.world.entity.Entity attacker) {
+        return holder != null && holder.dealingWith(companion, attacker);
+    }
+
     /** 往当前任务槽派一件新活({@code runner} 是跑它的任务,准备过的就是准备它的那一个)——派活只有这一个入口。 */
     void assign(NumenPlayer companion, TaskRecord<?> record, Task runner) {
         current.put(companion, record, runner);
@@ -262,6 +267,10 @@ final class CompanionBrain {
         @Override public TaskState tick(NumenPlayer companion) {
             slot.get().tick(companion);
             return TaskState.RUNNING;
+        }
+
+        @Override public boolean dealingWith(NumenPlayer companion, net.minecraft.world.entity.Entity attacker) {
+            return slot.get().dealingWith(companion, attacker);
         }
 
         @Override public void stop(NumenPlayer companion, StopReason why) {
