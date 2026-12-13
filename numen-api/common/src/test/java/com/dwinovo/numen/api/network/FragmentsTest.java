@@ -155,7 +155,7 @@ class FragmentsTest {
     /** 内容有界的包不分片:装不下是填它的代码错了,仍然当场抛(见 WireTest)。 */
     @Test
     void aPayloadThatDoesNotDeclareFragmentableIsStillOnePacketOrAnError() {
-        CompanionListPayload wrong = new CompanionListPayload("w".repeat(Wire.TO_CLIENT.bytes()), List.of());
+        CompanionListPayload wrong = new CompanionListPayload("w".repeat(Wire.TO_CLIENT.bytes()), List.of(), List.of());
         assertThrows(IllegalStateException.class, () -> Fragments.packets(Wire.TO_CLIENT, wrong));
     }
 

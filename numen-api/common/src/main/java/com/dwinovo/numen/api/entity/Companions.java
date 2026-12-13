@@ -517,13 +517,18 @@ public final class Companions {
     public static void syncRosterToOwner(MinecraftServer server, ServerPlayer owner) {
         CompanionRegistry reg = CompanionRegistry.get(server);
         List<CompanionListPayload.Entry> list = new ArrayList<>();
+        List<CompanionOption> declared = CompanionOptions.declared();
         for (CompanionRoster.Row row : CompanionRoster.build(rowsOf(server, owner.getUUID()))) {
             NumenPlayer body = NumenPlayer.findByUuid(server, row.uuid());
             CompanionRegistry.Entry entry = reg.find(row.uuid());
+            Map<String, String> chosen = new java.util.LinkedHashMap<>();
+            for (CompanionOption option : declared) {
+                chosen.put(option.id(), CompanionOptions.choice(server, row.uuid(), option.id()));
+            }
             list.add(new CompanionListPayload.Entry(row.uuid(), row.name(),
-                    body != null && body.isCreative(), entry.outside(), entry.skinRef()));
+                    body != null && body.isCreative(), entry.outside(), entry.skinRef(), chosen));
         }
-        NumenNetwork.sendToPlayer(owner, new CompanionListPayload(reg.worldId(), list));
+        NumenNetwork.sendToPlayer(owner, new CompanionListPayload(reg.worldId(), list, declared));
     }
 
     /** 一只同伴的"存在状态"变了:主人在线就把新名册推给他。 */

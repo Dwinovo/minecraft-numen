@@ -325,5 +325,10 @@ public final class NumenNetwork {
                 com.dwinovo.numen.api.network.payload.SetGameModePayload.ID,
                 com.dwinovo.numen.api.network.payload.SetGameModePayload::read,
                 com.dwinovo.numen.api.network.payload.SetGameModePayload::handle);
+        // C→S: the owner picks one choice of a per-companion option a plugin declared.
+        toServer(
+                com.dwinovo.numen.api.network.payload.SetCompanionOptionPayload.ID,
+                com.dwinovo.numen.api.network.payload.SetCompanionOptionPayload::read,
+                com.dwinovo.numen.api.network.payload.SetCompanionOptionPayload::handle);
     }
 }
