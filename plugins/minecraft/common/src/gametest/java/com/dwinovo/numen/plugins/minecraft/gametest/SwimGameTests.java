@@ -17,8 +17,8 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 
 /**
- * 水下的路,从 {@code minecraft.move.walk} 的入口:封顶的水道短到一口气游得完,她游过去,换气本能不在半路把她
- * 拽上去,回执说潜过一段水、憋了多久。
+ * 水里的路,从 {@code minecraft.move.walk} 的入口。水下:封顶的水道短到一口气游得完,她游过去,换气本能不在半路把她
+ * 拽上去,回执说潜过一段水、憋了多久。浅水:一格深的水塘,她闲着时身体自己浮着,下水、在水里挪、停在水里、上岸都不等她沉到水底。
  */
 public class SwimGameTests {
 
@@ -124,6 +124,61 @@ public class SwimGameTests {
                     "no breath reflex event: " + told);
             Checks.assertTrue(helper, !walk.succeeded() && walk.outcome().contains("I went under water"),
                     "the reply does not tell the failed walk and the dive: " + walk.outcome());
+            CompanionFactory.despawn(level.getServer(), companion);
+        });
+    }
+
+    /**
+     * 一格深的水塘:地板(y = 1)挖掉一片换成水,水底垫一层基岩。岸上脚在 y = 2,塘里脚所在的格是 y = 1。
+     * 沿 x 从 {@code a} 到 {@code b},z 在水道那一行两侧各两格。
+     */
+    private static void shallowPond(GameTestHelper helper, int a, int b) {
+        fill(helper, a - 1, 0, Z - 3, b + 1, 0, Z + 3, Blocks.BEDROCK.defaultBlockState());
+        fill(helper, a, 1, Z - 2, b, 1, Z + 2, Blocks.WATER.defaultBlockState());
+    }
+
+    /**
+     * 从岸上走进一格深的水塘,终点在塘里:下水那一步落进水里就接着走,到了终点那一格就收场,人泡在终点那一格的水里。
+     * 时限就是判据:下水那一步等她沉底要多等四秒,停在水里等她沉底永远等不到。
+     */
+    @GameTest(template = "floor52", timeoutTicks = 160, batch = ON_FOOT)
+    public static void goto_steps_down_into_shallow_water_and_stops_there(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        shallowPond(helper, 10, 20);
+        NumenPlayer companion = spawnAt(helper, "gametest_wader", new BlockPos(7, 2, Z), false);
+        BlockPos there = helper.absolutePos(new BlockPos(15, 1, Z));
+        ToolRun walk = lua(companion, "minecraft.move.walk(" + xyz(there) + ")");
+
+        succeedWhen(helper, () -> {
+            Checks.assertTrue(helper, walk.done(), "minecraft.move.walk has not finished");
+            Checks.assertTrue(helper, walk.succeeded() && companion.blockPosition().equals(there) && companion.isInWater(),
+                    "she did not stop in the pond at " + there + ": at " + companion.position() + ", " + walk.outcome());
+            CompanionFactory.despawn(level.getServer(), companion);
+        });
+    }
+
+    /**
+     * 她在一格深的水塘里闲着(身体自己浮着,脚不在水底)两秒之后斜着挪三格,终点还在塘里:水里的每一步泡在那一格的水里就认,
+     * 不停下来等她沉底。时限就是判据:每一步等她沉底要多等四秒多。
+     */
+    @GameTest(template = "floor52", timeoutTicks = 160, batch = ON_FOOT)
+    public static void goto_from_afloat_in_shallow_water_moves_on_without_sinking_first(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        shallowPond(helper, 10, 20);
+        NumenPlayer companion = spawnAt(helper, "gametest_bather", new BlockPos(13, 1, Z - 2), false);
+        BlockPos there = helper.absolutePos(new BlockPos(16, 1, Z + 1));
+        ToolRun[] walk = {null};
+        boolean[] afloat = {false};
+        helper.runAfterDelay(40, () -> {
+            afloat[0] = companion.isInWater() && !companion.onGround();
+            walk[0] = lua(companion, "minecraft.move.walk(" + xyz(there) + ")");
+        });
+
+        succeedWhen(helper, () -> {
+            Checks.assertTrue(helper, walk[0] != null && walk[0].done(), "minecraft.move.walk has not finished");
+            Checks.assertTrue(helper, afloat[0], "she was not afloat in the pond when the walk began");
+            Checks.assertTrue(helper, walk[0].succeeded() && companion.blockPosition().equals(there) && companion.isInWater(),
+                    "she did not stop in the pond at " + there + ": at " + companion.position() + ", " + walk[0].outcome());
             CompanionFactory.despawn(level.getServer(), companion);
         });
     }
