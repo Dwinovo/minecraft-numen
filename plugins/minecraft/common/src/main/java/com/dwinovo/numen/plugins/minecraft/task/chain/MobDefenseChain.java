@@ -1,159 +1,180 @@
 package com.dwinovo.numen.plugins.minecraft.task.chain;
 
-import com.dwinovo.numen.plugins.minecraft.combat.Menace;
-import com.dwinovo.numen.plugins.minecraft.task.combat.AttackCompanionTask;
-import com.dwinovo.numen.plugins.minecraft.task.combat.AttackTaskRecord;
-import com.dwinovo.numen.plugins.minecraft.task.survival.SurvivalDecisions;
 import com.dwinovo.numen.api.entity.NumenPlayer;
-import com.dwinovo.numen.api.sdk.NearbyEntities;
+import com.dwinovo.numen.api.sdk.EntityLabel;
 import com.dwinovo.numen.api.task.Task;
 import com.dwinovo.numen.api.task.TaskState;
 import com.dwinovo.numen.api.task.reflex.Reflex;
+import com.dwinovo.numen.plugins.minecraft.combat.Danger;
+import com.dwinovo.numen.plugins.minecraft.task.combat.AttackCompanionTask;
+import com.dwinovo.numen.plugins.minecraft.task.combat.AttackTaskRecord;
+import com.dwinovo.numen.plugins.minecraft.task.combat.Fleeing;
 
-import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.Mob;
 
-import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
- * 危险来了就<b>自动开一场战斗</b>——然后把打法完全交给 {@code attack}。
+ * 敌对生物逼上来时身体自己应对的那一条本能:触发 + 一场应对 + 按主人的设置({@link HostileResponse})选的应对方式。
  *
- * <h2>它不再自己打</h2>
- * 这条链曾经是一整套独立的战斗系统:自己选武器、自己追、自己退。于是同一件事有了两份实现,
- * 两层还会为身体互相抢——她在十格外射爬行者,链子把她拽开,拉到一半的弓作废;拉开又交还,
- * 弓刚拉起来链子又拽。
+ * <h2>触发</h2>
+ * 只有一个判据({@link Danger}):追她的、权限层许她动手的,而且已经进了自己的击打距离,或者就是刚打了她的那一只。
+ * 设置是「不动」时本能不跑,她挨打由 {@code companion_hurt} 叫醒模型。
  *
- * <p>现在它只做一件事:<b>判断该不该开打,然后派一场 {@link AttackCompanionTask}</b>。
- * 挥击、弹道、走位、退避、扛不扛得住,全归那一份判据,和模型自己派的 {@code attack} 走的是
- * 同一段代码。<b>走位也是战斗的一部分</b>,不该由另一个系统代管。
+ * <h2>一场应对</h2>
+ * 从第一个危险出现到危险离开又过了 {@link #CALM_GRACE_TICKS} 刻,或者她死了;整场只收一份账。应对方式:
+ * <ul>
+ *   <li><b>还手</b>:一场无差别的 {@link AttackCompanionTask},和模型派的 {@code attack} 是同一段代码,挥击、走位、退避都在那里;</li>
+ *   <li><b>躲避</b>:{@link Fleeing},跑到追她的都在 {@code Menace.FLEE_DISTANCE} 格外;退不掉就改成就地还手。</li>
+ * </ul>
+ * 应对在场上还有危险时没了(打完一轮、追兵走远)就重开一个,所以够不着的远处射手她会一直试着去打,直到它倒下或追不上。
  *
- * <h2>为什么仍然是一条反射链,而不是直接换掉她手上的活</h2>
+ * <h2>为什么是反射链,而不是直接换掉她手上的活</h2>
  * 反射链是<b>抢占 + 归还</b>:她挖着矿被打断,打完矿照样接着挖({@code stop(PREEMPTED)} 明确
- * 不动逻辑字段)。若改成顶掉当前任务槽,挖矿就真没了——持久化存的是那次工具调用而不是进度,
- * 重派等于从头挖一遍。
- *
- * <h2>什么算危险</h2>
- * 看的是<b>它已经逼到多近</b>:还远就有时间(模型看得见它,该由模型决定),近了就没有提前量,
- * 当场接管。这条线按威胁类型取自 {@link Menace}——爬行者 7.5(引信开始倒退的距离)、
- * 末影水晶 12(爆炸威力的两倍)、寻常怪 {@link #MELEE_DANGER}。
+ * 不动逻辑字段)。若改成顶掉当前任务槽,挖矿就真没了——持久化存的是那次工具调用而不是进度。
  */
 public final class MobDefenseChain implements Task, Reflex {
 
-    /** 本能名册里的 id。别处按住这条本能时用它,见 {@code NumenPlayer.pauseReflex}。 */
+    /** 本能名册里的 id。 */
     public static final String ID = "mob_defense";
-
-    /** 看多远。超出这个半径的不算"身边"。 */
-    private static final double SCAN_RADIUS = NearbyEntities.RADIUS;
-
-    /**
-     * 寻常近战怪逼到这么近就算危险。
-     *
-     * <p>爬行者与末影水晶那两条线是从原版推出来的(引信倒退距离、爆炸威力两倍),这一条不是
-     * ——它是"它下一步就能打到我"的经验值。要更硬该去读每种怪自己的攻击距离。
-     */
-    private static final double MELEE_DANGER = 4.0;
 
     /**
      * 危险离开后还盯这么久才算真的没事。
      *
-     * <p>没有它,一只跟她跑得几乎一样快的怪会在边界上一进一出,每进出一次就重开一场仗。
+     * <p>没有它,一只跟她跑得几乎一样快的怪会在边界上一进一出,每进出一次就重开一场应对。
      */
     private static final long CALM_GRACE_TICKS = 40;
 
-    /** {@link #dangerLastSeenTick} 的"从没见过"哨兵。不参与减法,免得负溢出。 */
-    private static final long NEVER = Long.MIN_VALUE;
+    /** 长到等同于没有截止时间;终点由"没有危险了"说了算。 */
+    private static final long NO_DEADLINE = 20L * 60L * 60L * 24L;
 
-    /** 自动开的这场仗。null = 这一刻没在打。 */
-    private AttackCompanionTask fight;
-    /** 最后一刻还看得见危险的游戏时间。 */
-    private long dangerLastSeenTick = NEVER;
+    /** 一场应对的两种方式。 */
+    private enum Mode { FIGHT, FLEE }
+
+    /** 一场应对的账:方式、开始与最后一次见到危险的游戏时间、当前的应对、整场见过的追兵。 */
+    private static final class Episode {
+        Mode mode;
+        final long began;
+        long dangerSeenAt;
+        Task response;
+        /** 整场见过的追兵,按实体 id:收场时看哪些倒下了。 */
+        final Map<Integer, Mob> seen = new LinkedHashMap<>();
+
+        Episode(Mode mode, long now) {
+            this.mode = mode;
+            this.began = now;
+            this.dangerSeenAt = now;
+        }
+    }
+
+    private Episode episode;
+    /** 这一游戏刻的扫描:触发与应对同一刻问多次,只扫一次。 */
+    private long scannedAt = Long.MIN_VALUE;
+    private List<Mob> after = List.of();
+    private List<Mob> dangers = List.of();
 
     public MobDefenseChain() {
     }
 
-    /**
-     * 危险来了就醒。<b>打完不设冷却</b>——没有危险时 {@link #dangersNear} 本来就是空的,
-     * 链子自然不会醒,冷却在这里没有作用,只有副作用:那几秒里新出现的危险她一动不动。
-     * 实测四次重伤都发生在这个窗口里。
-     *
-     * <p>冷却原本管的是"退无可退"(老注释:hands the body back to the LLM),但那件事的正解
-     * 不是等几秒再试一次,而是{@code cornered} 那一维——退不掉就打。
-     */
     @Override
     public boolean canRun(NumenPlayer companion) {
         long now = companion.level().getGameTime();
-        // 有人正在替这条本能干活(模型派的 attack),就别抢。按住的是本能不是目标,所以会分裂的怪不会让它失效。
-        // 扛不住时跑是逃跑本能的事(FleeChain,排在这条之前),跑不掉它让出身体,这里照常打。
-        if (fight == null && companion.reflexPaused(ID)) {
+        scan(companion, now);
+        if (episode == null) {
+            return HostileResponse.of(companion) != HostileResponse.NOTHING && !dangers.isEmpty();
+        }
+        if (!dangers.isEmpty()) {
+            episode.dangerSeenAt = now;
+        }
+        // 躲避着的时候追兵没走远就不收:跑开的过程里怪早已不在击打距离内,不再是"危险",却还在追
+        boolean running = episode.mode == Mode.FLEE && episode.response != null;
+        if (!running && now - episode.dangerSeenAt >= CALM_GRACE_TICKS) {
+            end(companion);
             return false;
         }
-        if (fight != null) {
-            return true;   // 打着呢,打完再说
-        }
-        if (SurvivalDecisions.mobDefenseTriggered(!dangersNear(companion).isEmpty())) {
-            return true;
-        }
-        // 宽限期内不撒手:怪刚出半径不代表没事了,这一刻放手下一刻就得重来。
-        return dangerLastSeenTick != NEVER && now - dangerLastSeenTick < CALM_GRACE_TICKS;
+        return true;
     }
 
     @Override
     public TaskState tick(NumenPlayer companion) {
-        if (!dangersNear(companion).isEmpty()) {
-            dangerLastSeenTick = companion.level().getGameTime();
+        long now = companion.level().getGameTime();
+        scan(companion, now);
+        if (episode == null) {
+            episode = new Episode(HostileResponse.of(companion) == HostileResponse.FLEE ? Mode.FLEE : Mode.FIGHT, now);
+            com.dwinovo.numen.plugins.minecraft.Constants.LOG.info("[numen-defense] {} — {} hostile(s) after her",
+                    episode.mode, after.size());
         }
-        if (fight == null) {
-            if (dangersNear(companion).isEmpty()) {
-                return TaskState.RUNNING;   // 宽限期里的空转,别开新的一场
+        after.forEach(mob -> episode.seen.putIfAbsent(mob.getId(), mob));
+        if (episode.response != null) {
+            TaskState state = episode.response.tick(companion);
+            if (state != TaskState.RUNNING) {
+                if (episode.mode == Mode.FLEE && state == TaskState.FAILED) {
+                    episode.mode = Mode.FIGHT;   // 退不掉:背水一战
+                }
+                episode.response.result(state);   // 收场清理(导航、手势)在回执里做
+                episode.response = null;
+                companion.controls().releaseAll();
             }
-            begin(companion);
-            return TaskState.RUNNING;
         }
-        TaskState state = fight.tick(companion);
-        if (state != TaskState.RUNNING) {
-            end(companion, state);
+        if (episode.response == null && !dangers.isEmpty()) {
+            episode.response = begin(companion, episode.mode, now);
         }
         return TaskState.RUNNING;
     }
 
-    /**
-     * 开打。<b>无差别</b>:身边的危险不是模型点名的,而且会分裂的怪一裂开,点名就作废了。
-     *
-     * <p>不设截止时间——它的终点是"没人再追我",由 {@code attack} 自己判;
-     * 给一个闹钟只会在打到一半时把她扔在原地。
-     */
-    private void begin(NumenPlayer companion) {
-        long now = companion.level().getGameTime();
-        AttackTaskRecord record = new AttackTaskRecord(
-                ID, "reflex-" + now, now + NO_DEADLINE, List.of(), true);
-        fight = new AttackCompanionTask(companion, record);
+    /** 开一个应对。还手是<b>无差别</b>的:身边的危险不是模型点名的,而且会分裂的怪一裂开,点名就作废了。 */
+    private static Task begin(NumenPlayer companion, Mode mode, long now) {
+        if (mode == Mode.FLEE) {
+            return new Fleeing();
+        }
+        AttackCompanionTask fight = new AttackCompanionTask(companion,
+                new AttackTaskRecord(ID, "reflex-" + now, now + NO_DEADLINE, List.of(), true));
         fight.start(companion);
-        com.dwinovo.numen.plugins.minecraft.Constants.LOG.info("[numen-defense] taking over — {} threat(s) nearby",
-                dangersNear(companion).size());
+        return fight;
     }
 
-    /** 长到等同于没有截止时间;终点由"没人再追我"说了算。 */
-    private static final long NO_DEADLINE = 20L * 60L * 60L * 24L;
+    private void scan(NumenPlayer companion, long now) {
+        if (scannedAt == now) {
+            return;
+        }
+        scannedAt = now;
+        after = Danger.after(companion, Danger.RADIUS);
+        dangers = Danger.dangersAmong(companion, after);
+    }
 
-    private void end(NumenPlayer companion, TaskState state) {
-        String line = fight.result(state).message();
-        List<String> foes = fight.foes();
-        fight = null;
-        dangerLastSeenTick = NEVER;
+    /** 收场:撤掉应对、放开按键,账记在这里(见 {@link #account}),下一次触发开新的一场。 */
+    private void end(NumenPlayer companion) {
+        Episode done = episode;
+        episode = null;
+        if (done.response != null) {
+            done.response.result(TaskState.CANCELLED);
+        }
         companion.controls().releaseAll();
-        com.dwinovo.numen.plugins.minecraft.Constants.LOG.info("[numen-defense] done {} — {}", state, line);
-        // <b>不急</b>:她的后台任务照跑,黄了自有 task_finished 报。这条只是让主人翻聊天流时
-        // 看得懂她刚才为什么打了一架、或者挪了二十格。攒着搭下一轮的车就够。
+        account(companion, done);
+    }
+
+    private void account(NumenPlayer companion, Episode done) {
+        List<String> down = done.seen.values().stream().filter(mob -> !mob.isAlive()).map(EntityLabel::shown).toList();
+        com.dwinovo.numen.plugins.minecraft.Constants.LOG.info("[numen-defense] done after {} ticks, {} down",
+                companion.level().getGameTime() - done.began, down.size());
         com.dwinovo.numen.plugins.minecraft.task.reflex.NumenReflexes.report(companion, this,
-                "hit danger and handled it on instinct — " + line, foes);
+                "hostile mobs came at you and your body answered on instinct (" + done.mode.name().toLowerCase()
+                        + "), " + down.size() + " down", down);
+    }
+
+    @Override
+    public boolean dealingWith(NumenPlayer companion, Entity attacker) {
+        return episode != null && episode.response != null && episode.response.dealingWith(companion, attacker);
     }
 
     @Override
     public void stop(NumenPlayer companion, StopReason why) {
-        if (fight != null) {
-            // 被更急的链抢走(摔落、换气):这场仗的状态一个不动,回来接着打。
-            fight.stop(companion, why);
+        if (episode != null && episode.response != null) {
+            // 被更急的链抢走(摔落、换气):应对的状态一个不动,回来接着来。
+            episode.response.stop(companion, why);
         }
     }
 
@@ -171,39 +192,7 @@ public final class MobDefenseChain implements Task, Reflex {
 
     @Override
     public String describe() {
-        return "with danger nearby you start fighting on your own, exactly the way a `minecraft.fight.attack` you start yourself would";
-    }
-
-    // ---- 什么算危险 ----
-
-    /**
-     * 身边<b>已经近到没有提前量</b>的威胁。
-     *
-     * <p>只算正在针对她的——防守不是挑衅,一只路过的僵尸猪灵不该被"防御"链招惹。还没逼近的
-     * 那些也不进来:模型看得见它们,该由它决定要不要动手。
-     *
-     * <p>模型自己派的 {@code attack} 已经认领的目标同样不算:那场仗有人管了。
-     */
-    private List<Mob> dangersNear(NumenPlayer companion) {
-        LivingEntity attacker = companion.getLastHurtByMob();
-        List<Mob> near = new ArrayList<>();
-        for (Mob m : Menace.hostilesAround(companion, SCAN_RADIUS)) {
-            if (m != attacker && m.getTarget() != companion) {
-                continue;
-            }
-            // 本能开打也要过权限层:一只有名字的僵尸追着她,没有主人点头就不是一场能打的仗
-            // ——开了也是 attack 在局面里把它剔掉、当场收场、下一刻再开,循环打转。
-            if (!com.dwinovo.numen.api.permission.Permission.judge(companion,
-                    com.dwinovo.numen.api.permission.Action.attack(m)).allowed()) {
-                continue;
-            }
-
-            // "够危险了没有"与站位、退避问的是<b>同一个函数</b>:它自己的危险半径。
-            // 用一条固定的线时每种怪都判错——爬行者要七格,僵尸两格就够。
-            if (Menace.tooClose(m, companion)) {
-                near.add(m);
-            }
-        }
-        return near;
+        return "when hostile mobs come at you, your body answers on its own the way the owner set it (fight back, do nothing, or run) "
+                + "and reports afterwards";
     }
 }

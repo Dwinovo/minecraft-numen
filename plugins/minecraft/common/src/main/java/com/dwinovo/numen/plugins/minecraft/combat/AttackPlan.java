@@ -6,9 +6,9 @@ import com.dwinovo.numen.plugins.minecraft.combat.Battlefield.Foe;
  * 这一刻该做什么、对谁做。<b>本能派的仗与模型派的 {@code attack} 问的是同一个函数</b>
  * ——爬行者该退多远,不该在反射里写一遍、在工具里再写一遍。
  *
- * <h2>打不过就跑,不归这里</h2>
- * 判据只回答<b>怎么打</b>:用弓还是走位、打谁。扛不住时脱离接触是逃跑本能({@code FleeChain})的事:它问
- * {@link #breakOff},抢过身体跑开;跑不掉时它让出身体,这场仗照样打——退不掉就打。
+ * <h2>跑不归这里</h2>
+ * 判据只回答<b>怎么打</b>:用弓还是走位、打谁。要不要跑是身体应对敌对生物的那一场应对按主人的设置定的
+ * ({@code MobDefenseChain}),跑起来的是 {@code Fleeing}。
  *
  * <h2>输入是整个局面,不是一个目标</h2>
  * 见 {@link Battlefield}。"该不该躲"是全场的事,"打谁"也要看全场(挑最近的、跳过打不了的、
@@ -55,31 +55,7 @@ public final class AttackPlan {
 
     public static final int NO_FOE = Integer.MIN_VALUE;
 
-    /**
-     * 低于这个有效血量就别打了。
-     *
-     * <p>比的是<b>折算后</b>的血:满血裸奔与满血下界合金曾经判得一模一样,而后者能多扛
-     * 四五倍。数值沿用一直以来的那条裸血线(八点,四颗心),只是喂进来的输入变实在了。
-     */
-    private static final double MIN_EFFECTIVE_HEALTH = 8.0;
-
     private AttackPlan() {}
-
-    /** 这点有效血量还够不够站着打。阈值只有这一处。 */
-    public static boolean outmatched(double effectiveHealth) {
-        return effectiveHealth <= MIN_EFFECTIVE_HEALTH;
-    }
-
-    /**
-     * 该不该脱离接触:扛不住了(有效血量见 {@link #outmatched}),或者手上没有能打的东西而有东西在追她——赤手对上会还手的
-     * 东西不是一条出路。逃跑本能只问这一处;空手就一路跑,不跟着距离线在跑和打之间换。
-     *
-     * @param armed  有近战武器或能立刻用的弓弩
-     * @param chased 有东西正在针对她
-     */
-    public static boolean breakOff(double effectiveHealth, boolean armed, boolean chased) {
-        return outmatched(effectiveHealth) || !armed && chased;
-    }
 
     /**
      * @param last 上一刻的决定;第一次传 {@code null}
@@ -93,7 +69,7 @@ public final class AttackPlan {
         // 够不着她,外沿是别跟丢,太近自然往外走、太远自然往回走。曾经它是一个独立动作
         // (AVOID),于是"拉开"和"走位"成了互斥的两个状态,而拉开那一支还不挥刀。
         //
-        // 判据只回答<b>用弓还是走位</b>、打谁;打不打得过是 {@link #breakOff} 的事。
+        // 判据只回答<b>用弓还是走位</b>、打谁。
         Foe foe = pick(b, last);
         if (foe != null) {
             return new Move(actionAgainst(b, foe), foe.id());

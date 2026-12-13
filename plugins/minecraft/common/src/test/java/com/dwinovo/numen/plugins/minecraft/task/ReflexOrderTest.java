@@ -1,7 +1,6 @@
 package com.dwinovo.numen.plugins.minecraft.task;
 
 import com.dwinovo.numen.plugins.minecraft.task.chain.BreathChain;
-import com.dwinovo.numen.plugins.minecraft.task.chain.FleeChain;
 import com.dwinovo.numen.plugins.minecraft.task.chain.MLGChain;
 import com.dwinovo.numen.plugins.minecraft.task.chain.MobDefenseChain;
 import com.dwinovo.numen.plugins.minecraft.task.chain.UnstuckChain;
@@ -27,7 +26,6 @@ class ReflexOrderTest {
     private static final List<Reflex> ORDER = List.of(
             new MLGChain(),          // 10 — 正在坠落是最迫近的死法
             new BreathChain(),       // 20 — 淹水是硬计时:先浮上去,打架等会儿
-            new FleeChain(),         // 25 — 扛不住先跑,跑不掉才打
             new MobDefenseChain(),   // 30
             new UnstuckChain());     // 50 — 卡住只是烦人,绝不该压过打架或吃饭
 
@@ -41,12 +39,6 @@ class ReflexOrderTest {
     void breathOutranksFighting() {
         // 淹水是一个走完就死的计时器,而打架可以边退边打
         assertTrue(indexOf("breath") < indexOf("mob_defense"));
-    }
-
-    @Test
-    void fleeingOutranksFighting() {
-        // 扛不住时先跑;跑不掉逃跑本能让出身体,自卫接着打
-        assertTrue(indexOf("breath") < indexOf("flee") && indexOf("flee") < indexOf("mob_defense"));
     }
 
     @Test
