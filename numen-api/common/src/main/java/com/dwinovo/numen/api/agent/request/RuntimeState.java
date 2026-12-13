@@ -6,6 +6,7 @@ import com.dwinovo.numen.api.entity.StackLabel;
 import com.dwinovo.numen.api.entity.Stacks;
 import com.dwinovo.numen.api.agent.inbox.EventClock;
 import com.dwinovo.numen.api.task.Activity;
+import com.dwinovo.numen.api.task.Hold;
 
 import java.util.UUID;
 import java.util.function.LongSupplier;
@@ -112,7 +113,7 @@ public final class RuntimeState {
         // 身体快照每次请求只取一份:各栏读的是同一刻的她,四周(nearby)也是这一刻现看的
         BodySnapshot snapshot = body.get();
         String content = nowXml() + selfXml() + ownerXml() + currentTaskXml() + inventoryXml(snapshot) + effectsXml(snapshot) + ridingXml(snapshot)
-                + bodyStateXml(snapshot) + nearbyXml(snapshot);
+                + heldXml(snapshot) + bodyStateXml(snapshot) + nearbyXml(snapshot);
         String xml = content.isEmpty() ? "" : "<runtime_state>" + content + "</runtime_state>";
         // 原样打出来。"她看到的世界"平时完全不可见,于是"她怎么会这么说"只能靠猜——
         // 而她说的数跟事件对不上时,分不清是她编的还是我们喂错了。开一次 debug 就有答案。
@@ -231,6 +232,18 @@ public final class RuntimeState {
         return "<riding>" + xml(snapshot.vehicle())
                 + ". Walking sails a boat over water; any other walk needs you to step off first "
                 + "— no need to click the vehicle again.</riding>";
+    }
+
+    /**
+     * 有本能此刻正独占她的身体:一句话说它在做什么,以及她手上的活要等它放手。与骑乘同一纪律:只能现挂,不能进历史。
+     * 句子来自同一份快照({@link Hold#sentence()}),主人那一侧读的是同一份的 {@link Hold#activity()}。
+     */
+    private String heldXml(BodySnapshot snapshot) {
+        if (snapshot == null || !snapshot.loaded() || snapshot.hold() == null) {
+            return "";
+        }
+        return "<body_held>" + xml(snapshot.hold().sentence())
+                + " Anything you start waits until your body is yours again.</body_held>";
     }
 
     /**
