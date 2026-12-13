@@ -61,7 +61,7 @@ public final class UnstuckChain implements Task, com.dwinovo.numen.api.task.refl
         if (--wanderTicksLeft <= 0) {
             companion.controls().stop();
             rearm = REARM_TICKS;
-            ReflexAccount.finished(companion, held, Activity.of("numen_minecraft.reflex.freed"),
+            ReflexAccount.finished(companion, held, "brk", Activity.of("numen_minecraft.reflex.freed"),
                     "Your body worked itself free of the terrain on its own.");
         }
         return TaskState.RUNNING;
