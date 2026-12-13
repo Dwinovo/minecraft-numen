@@ -206,6 +206,24 @@ class RowsTest {
     }
 
     @Test
+    void aHoldOfHerBodyIsAMarkInThePanelsViewAtItsOwnRowAndNotInTheContext() {
+        Rows.Writer writer = new Rows.Writer("1.0");
+        List<JsonObject> rows = write(writer, USER);
+        JsonObject fields = new JsonObject();
+        fields.addProperty("since", 1200L);
+        rows.add(writer.attach(Rows.BODY_HELD, fields));
+        rows.addAll(write(writer, REPLY));
+
+        List<Rows.Line> lines = Rows.lines(rows);
+
+        assertEquals(List.of(USER, new ConvoState.Msg.User(Rows.BODY_HELD_MARK), REPLY), lines.stream().map(Rows.Line::msg).toList());
+        assertTrue(Rows.isMark(Rows.BODY_HELD_MARK) && !Rows.isMark("[numen:body-held] 打完回来"));
+        assertEquals(1200L, Rows.attached(lines.get(1).rows().get(0), Rows.BODY_HELD).get("since").getAsLong());
+        assertNull(Rows.attached(lines.get(0).rows().get(0), Rows.BODY_HELD));
+        assertEquals(List.of(USER, REPLY), Rows.replay(open(rows).rows(), open(rows).last()).context());
+    }
+
+    @Test
     void theGoalOutlivesACompaction() {
         Rows.Writer writer = new Rows.Writer("1.0");
         List<JsonObject> rows = write(writer, USER, REPLY);
