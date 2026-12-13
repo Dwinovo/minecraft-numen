@@ -436,7 +436,7 @@ The script stopped at line 1 (move.walk) after 1 call: your owner spoke; t12 kee
 | `inv.craft` 找配方、找台 | `inv.craft` 在自己的格里或点名的工作台上合一次,`minecraft.inv.make` 挑配方与工作台 |
 | `inv.take`(创造取物) | `minecraft.creative.give` |
 | `work.fish` 找水、判站位、瞄准、等咬钩、收线 | 抛竿收线是右键(`use.block(水格, {item = 鱼竿})`、`use.item`),浮漂怎样了是 `scan.entity(浮漂).details.fishing`,等是 `time.watch(浮漂, {fishing = {bite = true}})`;模块 `minecraft.work.fish(水格)` 把这几样拼起来,一次一竿(control 0032) |
-| `fight.attack` 里的逃跑(DISENGAGE) | 逃跑本能 `FleeChain`(反射层):打不过且有东西在追就跑,跑不掉让出身体接着打 |
+| `fight.attack` 里的逃跑(DISENGAGE) | 躲避(`Fleeing`),由反射层 `MobDefenseChain` 按主人的设置选用:追她的东西进了击打距离就跑,跑不掉就地还手 |
 | 森罗 `kaleidoscope.pot.cook` 一口气做完 | 锅上的一步一个函数(`oil/base/fill/lid/stir/plate`),`kaleidoscope.pot.cook` 是模块;翻炒那段时间窗留在 Java |
 
 新增的原子:`scan.sight`、`use.hit`、`inv.recipes/items/count/craftable`、`gear.hold`、`time.wait`、`time.watch`、
