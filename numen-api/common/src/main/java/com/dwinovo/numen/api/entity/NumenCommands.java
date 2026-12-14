@@ -3,6 +3,7 @@ package com.dwinovo.numen.api.entity;
 import com.dwinovo.numen.api.agent.scope.Handle;
 import com.dwinovo.numen.api.data.ModLanguageData.Keys;
 import com.dwinovo.numen.api.network.payload.ClientUiActionPayload;
+import com.dwinovo.numen.api.network.payload.TokenOrderPayload;
 import com.dwinovo.numen.api.permission.ConsentAnswer;
 import com.dwinovo.numen.api.permission.ConsentDesk;
 import com.dwinovo.numen.api.permission.Permission;
@@ -12,11 +13,14 @@ import com.dwinovo.numen.permission.Preset;
 import com.dwinovo.numen.permission.Settings;
 import com.dwinovo.numen.permission.Tier;
 import com.dwinovo.numen.permission.Verb;
+import com.dwinovo.numen.mcp.server.McpToken;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.mojang.brigadier.CommandDispatcher;
+import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.LongArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
+import com.mojang.brigadier.builder.ArgumentBuilder;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.builder.RequiredArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
@@ -36,14 +40,16 @@ import net.minecraft.server.level.ServerPlayer;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
+import java.util.UUID;
 import java.util.function.Function;
 import java.util.function.Predicate;
 
 /**
  * The server-side {@code /numen} command tree: the players' verbs that manage companions. Her own functions are
- * not here — they are the Lua API ({@code sdk.ApiRegistry}), off the MC command tree. The two
- * inherently client-local player verbs ({@code settings}) act on the caller's own client by firing
- * a {@link ClientUiActionPayload} back at them.
+ * not here — they are the Lua API ({@code sdk.ApiRegistry}), off the MC command tree. The verbs whose work
+ * is on the caller's own computer ({@code settings}, {@code debug}, {@code token}) are parsed here and carried
+ * out there: the server fires a payload back at the caller ({@link ClientUiActionPayload},
+ * {@link TokenOrderPayload}).
  *
  * <pre>
  *   /numen player summon &lt;name&gt;    summon the named companion (idempotent — reuses an existing one)
@@ -51,6 +57,11 @@ import java.util.function.Predicate;
  *   /numen player delete &lt;name&gt;    permanently delete the named companion (gone for good)
  *   /numen settings                  open the settings GUI on the caller's client
  *   /numen debug                     toggle debug mode (the caller's chat UI shows text unfiltered)
+ *   /numen token create &lt;brain|channel&gt; [all|&lt;companion&gt;] [&lt;days&gt;]
+ *                                    issue an external brain token on the caller's computer: shown once, copied
+ *                                    to the clipboard; a name with spaces or non-ASCII letters goes in quotes
+ *   /numen token list                list the caller's tokens
+ *   /numen token revoke &lt;id&gt;         revoke one; sessions using it are disconnected
  *   /numen drive &lt;companion&gt; &lt;program&gt; (op) run a Lua program as her, through the same entry as her own;
  *                                    a name with spaces or non-ASCII letters goes in quotes
  *
@@ -191,6 +202,7 @@ public final class NumenCommands {
         graft(dispatcher, Commands.literal("settings")
                 .executes(ctx -> clientAction(ctx, ClientUiActionPayload.Action.OPEN_SETTINGS)));
         graft(dispatcher, Commands.literal("debug").executes(NumenCommands::toggleDebugText));
+        graft(dispatcher, tokenCommand());
         graft(dispatcher, permissionCommand());
         graft(dispatcher, consentCommand());
         graft(dispatcher, Commands.literal("drive").requires(source -> com.dwinovo.numen.api.platform.Services.permissions().isGameMaster(source))
@@ -337,6 +349,71 @@ public final class NumenCommands {
             throws CommandSyntaxException {
         ServerPlayer caller = ctx.getSource().getPlayerOrException();
         NumenNetwork.sendToPlayer(caller, new ClientUiActionPayload(action));
+        return 1;
+    }
+
+    // ==================== 外部大脑的令牌 ====================
+
+    /** 令牌管哪几只:名下全部。 */
+    private static final String ALL = "all";
+
+    /**
+     * {@code /numen token}:这里只解析——哪种身份({@link McpToken.Role} 的每一种一格)、管哪几只、几天——解析好的
+     * 结果送回发令人的客户端去做({@link TokenOrderPayload}):令牌库在他的电脑上,明文不经过服务器。
+     */
+    private static LiteralArgumentBuilder<CommandSourceStack> tokenCommand() {
+        LiteralArgumentBuilder<CommandSourceStack> create = Commands.literal("create");
+        for (McpToken.Role role : McpToken.Role.values()) {
+            create.then(Commands.literal(role.name().toLowerCase(Locale.ROOT))
+                    .executes(ctx -> issueToken(ctx, role, false, 0))
+                    .then(lasting(Commands.literal(ALL), role, false))
+                    .then(lasting(Commands.argument("companion", StringArgumentType.string())
+                            .suggests((ctx, builder) -> SharedSuggestionProvider.suggest(
+                                    companionsOf(ctx.getSource()).map(StringArgumentType::escapeIfRequired), builder)),
+                            role, true)));
+        }
+        return Commands.literal("token")
+                .then(create)
+                .then(Commands.literal("list").executes(ctx -> tokenOrder(ctx, new TokenOrderPayload.Order.Mine())))
+                .then(Commands.literal("revoke").then(Commands.argument("id", StringArgumentType.word())
+                        .executes(ctx -> tokenOrder(ctx,
+                                new TokenOrderPayload.Order.Revoke(StringArgumentType.getString(ctx, "id"))))));
+    }
+
+    /** 管哪几只的那一格:到这里为止是不过期的,后面可以跟天数。 */
+    private static <T extends ArgumentBuilder<CommandSourceStack, T>> T lasting(T scope, McpToken.Role role,
+                                                                                boolean named) {
+        return scope.executes(ctx -> issueToken(ctx, role, named, 0))
+                .then(Commands.argument("days", IntegerArgumentType.integer(1))
+                        .executes(ctx -> issueToken(ctx, role, named, IntegerArgumentType.getInteger(ctx, "days"))));
+    }
+
+    /** 发令人名下同伴的名字(登出着的也算);发令的不是玩家就没有。 */
+    private static java.util.stream.Stream<String> companionsOf(CommandSourceStack source) {
+        ServerPlayer owner = source.getPlayer();
+        return owner == null ? java.util.stream.Stream.empty()
+                : CompanionRegistry.get(source.getServer()).ownedBy(owner.getUUID()).stream()
+                        .map(entry -> entry.getValue().name());
+    }
+
+    private static int issueToken(CommandContext<CommandSourceStack> ctx, McpToken.Role role, boolean named, int days)
+            throws CommandSyntaxException {
+        ServerPlayer owner = ctx.getSource().getPlayerOrException();
+        List<UUID> only = List.of();
+        if (named) {
+            String name = StringArgumentType.getString(ctx, "companion");
+            only = Companions.idsByName(owner.level().getServer(), owner.getUUID(), name);
+            if (only.isEmpty()) {
+                ctx.getSource().sendFailure(Component.translatable(Keys.COMMAND_NO_SUCH_COMPANION, name));
+                return 0;
+            }
+        }
+        return tokenOrder(ctx, new TokenOrderPayload.Order.Create(role, only, days));
+    }
+
+    private static int tokenOrder(CommandContext<CommandSourceStack> ctx, TokenOrderPayload.Order order)
+            throws CommandSyntaxException {
+        NumenNetwork.sendToPlayer(ctx.getSource().getPlayerOrException(), new TokenOrderPayload(order));
         return 1;
     }
 
