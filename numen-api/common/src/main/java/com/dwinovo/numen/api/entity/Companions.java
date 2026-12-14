@@ -76,11 +76,11 @@ public final class Companions {
     }
 
     /**
-     * <b>玩家召唤的唯一入口</b>:召唤卡与 {@code /numen player summon} 都走这里,谁都能召唤,只要一个名字,不设任何前提。
+     * <b>玩家召唤的唯一入口</b>:召唤卡与外接大脑都走这里,谁都能召唤,只要一个名字,不设任何前提。
      * 名字要合 Minecraft 的命名规则、不能撞上在线的别人;每人最多养几只是服主在 {@code server.json} 里设的(缺省不限,
      * 只数他创建的)——再召唤他自己的同名同伴是叫醒她,不占名额。召唤成了把新名册推给她的主人。
      *
-     * <p>召唤卡可以一并带上服务端要办的配置({@link SummonSetup}:模式),不是必须的;命令与外接大脑只带名字
+     * <p>召唤卡可以一并带上服务端要办的配置({@link SummonSetup}:模式),不是必须的;外接大脑只带名字
      * ({@link SummonSetup#NONE})。带了的照编辑时的规矩当场检查,不行就整次不召唤、说明为什么;行的在她到达时落下。
      *
      * <p>能当场判断的当场拒绝:不合规矩的(名字、重名、名额、配置)返回带着原因的 {@link Summoned};都行就召唤,返回她的身体。
@@ -634,7 +634,7 @@ public final class Companions {
     }
 
     /**
-     * <b>下线的唯一入口</b>:面板的下线与 {@code /numen player despawn} 都走这里,调用方只管验她是不是他的
+     * <b>下线的唯一入口</b>:面板的下线走这里,调用方只管验她是不是他的
      * ({@link #owns})、挑出是哪几只。
      * 名册记下"主人让她留在外面"、大脑停牌(主人在场,不停牌它会照样开回合),再对一次账({@link #reconcileCompanion}):她像真玩家一样登出,
      * 东西随 {@code .dat} 留着,她的家(对话、札记)原样;她的主人再召唤她才回来。已经被服务器请出去的不改。
@@ -659,23 +659,13 @@ public final class Companions {
         }
     }
 
-    /** 这位主人名下叫这个名字的同伴(大小写不计,同名的都算)让她们下线,见 {@link #offline};返回有几只。 */
-    public static int offlineByName(MinecraftServer server, UUID ownerUuid, String name) {
-        List<UUID> ids = new ArrayList<>();
-        for (Map.Entry<UUID, CompanionRegistry.Entry> e : CompanionRegistry.get(server).ownedBy(ownerUuid)) {
-            if (e.getValue().name().equalsIgnoreCase(name)) ids.add(e.getKey());
-        }
-        offline(server, ids);
-        return ids.size();
-    }
-
     /** 删除这一只活体,见 {@link #dismiss(MinecraftServer, UUID, Collection)}。 */
     public static void dismiss(MinecraftServer server, NumenPlayer body) {
         dismiss(server, body.getOwnerUuid(), List.of(body.getUUID()));
     }
 
     /**
-     * <b>删除(销号)的唯一入口</b>:面板的删除与 {@code /numen player delete} 都走这里,调用方只管验归属、挑出是哪几只。
+     * <b>删除(销号)的唯一入口</b>:面板的删除与外接大脑都走这里,调用方只管验归属、挑出是哪几只。
      * 活着的身体像死亡一样把身上的一切掉在脚下再离场;登出着的没有身体可掉,{@code .dat} 留着东西但再没人重建它。
      * 最后一次除名、一次推送。
      */
@@ -728,20 +718,6 @@ public final class Companions {
         for (UUID owner : tell) {
             syncRosterToOwner(server, owner);
         }
-    }
-
-    /**
-     * Permanently dismiss every registry entry of {@code ownerUuid} named {@code name} — gone for good, it
-     * will NOT come back on login — through {@link #dismiss(MinecraftServer, UUID, Collection)}, which
-     * also pushes the roster. Returns how many it dismissed. The registry is the whole answer: every body
-     * is spawned from an entry and its entry is removed only after the body leaves ({@link #forget}), so a
-     * live body always has one. (The {@code .dat} files orphan harmlessly — with no registry entry nothing
-     * respawns them.)
-     */
-    public static int dismissByName(MinecraftServer server, UUID ownerUuid, String name) {
-        List<UUID> ids = idsByName(server, ownerUuid, name);
-        dismiss(server, ownerUuid, ids);
-        return ids.size();
     }
 
     /** 主人名下叫这个名字的同伴(大小写不计,同名的都算)。 */
