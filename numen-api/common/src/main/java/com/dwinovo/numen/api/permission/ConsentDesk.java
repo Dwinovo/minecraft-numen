@@ -7,7 +7,6 @@ import com.dwinovo.numen.api.entity.NumenPlayer;
 import com.dwinovo.numen.api.owner.Replies;
 import com.dwinovo.numen.api.network.payload.ConsentRequestPayload;
 
-import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 
 import java.util.ArrayList;
@@ -163,7 +162,7 @@ public final class ConsentDesk {
     }
 
     /**
-     * 答复从外面进来的唯一入口:答复框的网络载荷与 {@code /numen consent} 命令都落这里。只认她的主人;认下的交给
+     * 答复从外面进来的唯一入口:答复框的网络载荷、外部大脑与渠道上的答复都落这里。只认她的主人;认下的交给
      * 这只同伴的登记处 {@link #answer}。
      */
     public static Reply reply(ServerPlayer from, NumenPlayer companion, long requestId,
@@ -194,19 +193,6 @@ public final class ConsentDesk {
         if (pending != null) {
             Replies.consent(owner, line.name(), ConsentRequestPayload.of(pending.request));
         }
-    }
-
-    /** 挂着这个请求号的在场同伴;没有是 null。请求号全服唯一,命令只带号不带同伴。 */
-    public static NumenPlayer pendingAt(MinecraftServer server, long requestId) {
-        for (ServerPlayer player : server.getPlayerList().getPlayers()) {
-            if (player instanceof NumenPlayer companion) {
-                ConsentRequest pending = of(companion).pending();
-                if (pending != null && pending.id() == requestId) {
-                    return companion;
-                }
-            }
-        }
-        return null;
     }
 
     /**
