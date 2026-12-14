@@ -191,6 +191,37 @@ public final class ModLanguageData {
         public static final String PROVIDER_FORM_NAME      = "numen.provider.form_name";
         public static final String PROVIDER_FORM_PROVIDER  = "numen.provider.form_provider";
 
+        // 余额查询：列表行、表单开关与高级里的自定义请求/提取。
+        public static final String PROVIDER_BALANCE               = "numen.provider.balance";
+        public static final String PROVIDER_BALANCE_REFRESH       = "numen.provider.balance.refresh";
+        public static final String PROVIDER_BALANCE_TEST          = "numen.provider.balance.test";
+        public static final String PROVIDER_BALANCE_TESTING       = "numen.provider.balance.testing";
+        public static final String PROVIDER_BALANCE_CHECKING      = "numen.provider.balance.checking";
+        public static final String PROVIDER_BALANCE_FAILED        = "numen.provider.balance.failed";
+        public static final String PROVIDER_BALANCE_ERROR         = "numen.provider.balance.error";
+        public static final String PROVIDER_BALANCE_OK            = "numen.provider.balance.ok";
+        public static final String PROVIDER_BALANCE_NO_PRESET     = "numen.provider.balance.no_preset";
+        public static final String PROVIDER_BALANCE_HINT          = "numen.provider.balance.hint";
+        public static final String PROVIDER_BALANCE_TEMPLATE      = "numen.provider.balance.template";
+        public static final String PROVIDER_BALANCE_AUTO          = "numen.provider.balance.auto";
+        public static final String PROVIDER_BALANCE_CUSTOM        = "numen.provider.balance.custom";
+        public static final String PROVIDER_BALANCE_GENERAL       = "numen.provider.balance.general";
+        public static final String PROVIDER_BALANCE_URL           = "numen.provider.balance.url";
+        public static final String PROVIDER_BALANCE_METHOD        = "numen.provider.balance.method";
+        public static final String PROVIDER_BALANCE_HEADERS       = "numen.provider.balance.headers";
+        public static final String PROVIDER_BALANCE_BODY          = "numen.provider.balance.body";
+        public static final String PROVIDER_BALANCE_ROWS          = "numen.provider.balance.rows";
+        public static final String PROVIDER_BALANCE_REMAINING     = "numen.provider.balance.remaining";
+        public static final String PROVIDER_BALANCE_USED          = "numen.provider.balance.used";
+        public static final String PROVIDER_BALANCE_TOTAL         = "numen.provider.balance.total";
+        public static final String PROVIDER_BALANCE_UNIT          = "numen.provider.balance.unit";
+        public static final String PROVIDER_BALANCE_UNIT_PATH     = "numen.provider.balance.unit_path";
+        public static final String PROVIDER_BALANCE_PLAN          = "numen.provider.balance.plan";
+        public static final String PROVIDER_BALANCE_SCALE         = "numen.provider.balance.scale";
+        public static final String PROVIDER_BALANCE_SUCCESS       = "numen.provider.balance.success";
+        public static final String PROVIDER_BALANCE_MESSAGE       = "numen.provider.balance.message";
+        public static final String PROVIDER_BALANCE_RESTORE       = "numen.provider.balance.restore";
+
         // Summon page: field labels, placeholder, actions, click-time warnings.
         public static final String SUMMON_NAME             = "numen.summon.name";
         public static final String SUMMON_NAME_PLACEHOLDER = "numen.summon.name_placeholder";
@@ -876,6 +907,36 @@ public final class ModLanguageData {
         adder.add(Keys.PROVIDER_NO_KEY,         "no key");
         adder.add(Keys.PROVIDER_FORM_NAME,      "Name (required)");
         adder.add(Keys.PROVIDER_FORM_PROVIDER,  "API protocol");
+
+        adder.add(Keys.PROVIDER_BALANCE,           "Balance query");
+        adder.add(Keys.PROVIDER_BALANCE_REFRESH,   "Refresh balances");
+        adder.add(Keys.PROVIDER_BALANCE_TEST,      "Check balance");
+        adder.add(Keys.PROVIDER_BALANCE_TESTING,   "Checking balance…");
+        adder.add(Keys.PROVIDER_BALANCE_CHECKING,  "Checking…");
+        adder.add(Keys.PROVIDER_BALANCE_FAILED,    "Balance unavailable");
+        adder.add(Keys.PROVIDER_BALANCE_ERROR,     "Balance query failed: %s");
+        adder.add(Keys.PROVIDER_BALANCE_OK,        "Balance: %s");
+        adder.add(Keys.PROVIDER_BALANCE_NO_PRESET, "No balance endpoint is known for this provider; set one in Advanced.");
+        adder.add(Keys.PROVIDER_BALANCE_HINT,      "Paths use dots and [index]; | separates alternatives.");
+        adder.add(Keys.PROVIDER_BALANCE_TEMPLATE,  "Template");
+        adder.add(Keys.PROVIDER_BALANCE_AUTO,      "Auto (by address)");
+        adder.add(Keys.PROVIDER_BALANCE_CUSTOM,    "Custom");
+        adder.add(Keys.PROVIDER_BALANCE_GENERAL,   "General");
+        adder.add(Keys.PROVIDER_BALANCE_URL,       "Balance endpoint");
+        adder.add(Keys.PROVIDER_BALANCE_METHOD,    "Method");
+        adder.add(Keys.PROVIDER_BALANCE_HEADERS,   "Headers (Name: Value; …)");
+        adder.add(Keys.PROVIDER_BALANCE_BODY,      "Request body");
+        adder.add(Keys.PROVIDER_BALANCE_ROWS,      "Rows path");
+        adder.add(Keys.PROVIDER_BALANCE_REMAINING, "Remaining path");
+        adder.add(Keys.PROVIDER_BALANCE_USED,      "Used path");
+        adder.add(Keys.PROVIDER_BALANCE_TOTAL,     "Total path");
+        adder.add(Keys.PROVIDER_BALANCE_UNIT,      "Currency");
+        adder.add(Keys.PROVIDER_BALANCE_UNIT_PATH, "Currency field");
+        adder.add(Keys.PROVIDER_BALANCE_PLAN,      "Plan field");
+        adder.add(Keys.PROVIDER_BALANCE_SCALE,     "Scale");
+        adder.add(Keys.PROVIDER_BALANCE_SUCCESS,   "Success field");
+        adder.add(Keys.PROVIDER_BALANCE_MESSAGE,   "Message field");
+        adder.add(Keys.PROVIDER_BALANCE_RESTORE,   "Restore preset");
 
         // Summon page
         adder.add(Keys.SUMMON_NAME,             "Name");
@@ -1708,6 +1769,36 @@ public final class ModLanguageData {
         adder.add(Keys.PROVIDER_NO_KEY,         "未填Key");
         adder.add(Keys.PROVIDER_FORM_NAME,      "名称(必填)");
         adder.add(Keys.PROVIDER_FORM_PROVIDER,  "接口协议");
+
+        adder.add(Keys.PROVIDER_BALANCE,           "余额查询");
+        adder.add(Keys.PROVIDER_BALANCE_REFRESH,   "刷新余额");
+        adder.add(Keys.PROVIDER_BALANCE_TEST,      "查询余额");
+        adder.add(Keys.PROVIDER_BALANCE_TESTING,   "查询中…");
+        adder.add(Keys.PROVIDER_BALANCE_CHECKING,  "查询中…");
+        adder.add(Keys.PROVIDER_BALANCE_FAILED,    "余额查询失败");
+        adder.add(Keys.PROVIDER_BALANCE_ERROR,     "余额查询失败：%s");
+        adder.add(Keys.PROVIDER_BALANCE_OK,        "余额：%s");
+        adder.add(Keys.PROVIDER_BALANCE_NO_PRESET, "未识别到该厂家的余额接口，可在高级里自定义。");
+        adder.add(Keys.PROVIDER_BALANCE_HINT,      "路径用点与 [序号]，| 分隔备选。");
+        adder.add(Keys.PROVIDER_BALANCE_TEMPLATE,  "模板");
+        adder.add(Keys.PROVIDER_BALANCE_AUTO,      "自动（按地址）");
+        adder.add(Keys.PROVIDER_BALANCE_CUSTOM,    "自定义");
+        adder.add(Keys.PROVIDER_BALANCE_GENERAL,   "通用");
+        adder.add(Keys.PROVIDER_BALANCE_URL,       "余额接口地址");
+        adder.add(Keys.PROVIDER_BALANCE_METHOD,    "方法");
+        adder.add(Keys.PROVIDER_BALANCE_HEADERS,   "请求头（Name: Value; …）");
+        adder.add(Keys.PROVIDER_BALANCE_BODY,      "请求体");
+        adder.add(Keys.PROVIDER_BALANCE_ROWS,      "行数组路径");
+        adder.add(Keys.PROVIDER_BALANCE_REMAINING, "剩余金额路径");
+        adder.add(Keys.PROVIDER_BALANCE_USED,      "已用金额路径");
+        adder.add(Keys.PROVIDER_BALANCE_TOTAL,     "总额路径");
+        adder.add(Keys.PROVIDER_BALANCE_UNIT,      "币种");
+        adder.add(Keys.PROVIDER_BALANCE_UNIT_PATH, "币种字段");
+        adder.add(Keys.PROVIDER_BALANCE_PLAN,      "套餐字段");
+        adder.add(Keys.PROVIDER_BALANCE_SCALE,     "倍率");
+        adder.add(Keys.PROVIDER_BALANCE_SUCCESS,   "成功标志字段");
+        adder.add(Keys.PROVIDER_BALANCE_MESSAGE,   "错误消息字段");
+        adder.add(Keys.PROVIDER_BALANCE_RESTORE,   "恢复预设");
 
         // Summon page
         adder.add(Keys.SUMMON_NAME,             "名字");

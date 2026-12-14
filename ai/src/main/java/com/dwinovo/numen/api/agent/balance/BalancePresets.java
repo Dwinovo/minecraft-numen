@@ -35,7 +35,7 @@ public final class BalancePresets {
             preset("stepfun", "StepFun", List.of("api.stepfun.com", "api.stepfun.ai"),
                     bearer("{{origin}}/v1/accounts", null, "balance",
                             null, null, "CNY", null, 1)),
-            preset("siliconflow-cn", "SiliconFlow", List.of("api.siliconflow.cn"),
+            preset("siliconflow-cn", "SiliconFlow (CN)", List.of("api.siliconflow.cn"),
                     bearer("{{origin}}/v1/user/info", null, "data.totalBalance",
                             null, null, "CNY", null, 1)),
             preset("siliconflow", "SiliconFlow", List.of("api.siliconflow.com"),

@@ -1,6 +1,9 @@
 package com.dwinovo.numen.api.client.screen.settings;
 
 import com.dwinovo.numen.api.mind.LibraryDesk;
+import com.dwinovo.numen.api.agent.balance.BalancePresets;
+import com.dwinovo.numen.api.agent.balance.BalanceResult;
+import com.dwinovo.numen.api.agent.balance.BalanceSpec;
 import com.dwinovo.numen.api.agent.catalog.Api;
 import com.dwinovo.numen.api.agent.catalog.ThinkingLevel;
 import com.dwinovo.numen.api.agent.llm.ConnectionProfile;
@@ -23,6 +26,7 @@ import com.dwinovo.numen.api.client.ui.widget.Disclosure;
 import com.dwinovo.numen.api.client.ui.widget.Dropdown;
 import com.dwinovo.numen.api.client.ui.widget.InlineAlert;
 import com.dwinovo.numen.api.client.ui.widget.Label;
+import com.dwinovo.numen.api.client.ui.widget.MultilineTextField;
 import com.dwinovo.numen.api.client.ui.widget.PickField;
 import com.dwinovo.numen.api.client.ui.widget.PickerBox;
 import com.dwinovo.numen.api.client.ui.widget.Reveal;
@@ -30,6 +34,7 @@ import com.dwinovo.numen.api.client.ui.widget.ScrollBox;
 import com.dwinovo.numen.api.client.ui.widget.StepDots;
 import com.dwinovo.numen.api.client.ui.widget.TagRow;
 import com.dwinovo.numen.api.client.ui.widget.TextField;
+import com.dwinovo.numen.api.client.ui.widget.Toggle;
 import com.dwinovo.numen.api.client.ui.widget.UiRoot;
 import com.dwinovo.numen.api.data.ModLanguageData;
 import net.minecraft.client.Minecraft;
@@ -159,6 +164,14 @@ public final class ProfileFormPanel {
     /** 检测的答复按请求号交回,只认最近一次发的那个(表单重开后,旧的答复也不认)。 */
     private final LatestReply checkReply = new LatestReply();
 
+    /** 余额查询:开关、测试按钮、请求头编辑框;测试答复同样只认最近一次。 */
+    private Toggle balanceToggle;
+    private Button balanceTestButton;
+    private MultilineTextField balanceHeadersField;
+    private Dropdown balanceTemplate;
+    private boolean testingBalance;
+    private final LatestReply balanceReply = new LatestReply();
+
     /** 本表单自己问的目录问题的答案(厂家、草稿解析出的端点)。 */
     private ClientLibraries.CatalogAnswer answer = ClientLibraries.CatalogAnswer.EMPTY;
     /** 目录问题的答复按请求号交回,只认最近一次问的那个,更早的答复让位给它。 */
@@ -287,6 +300,8 @@ public final class ProfileFormPanel {
         keyField.setBounds(x, ry, w, NumenStyle.CONTROL_H);
         ry += NumenStyle.ROW_PITCH;
 
+        ry = buildBalanceRow(x, ry, w);
+
         Disclosure adv = ui.add(new Disclosure(t("numen.brain.advanced"), advanced));
         adv.setBounds(x, ry, w, NumenStyle.CONTROL_H);
         baseH = ry + NumenStyle.CONTROL_H - y;
@@ -335,6 +350,9 @@ public final class ProfileFormPanel {
         TextField keep = ui.add(new TextField(draft.keepRecentTokens, v -> draft.keepRecentTokens = v).numeric()
                 .placeholder(String.valueOf(EndpointResolver.DEFAULT_KEEP_RECENT_TOKENS)));
         keep.setBounds(x + half + 8, ry, half, NumenStyle.CONTROL_H);
+        ry += NumenStyle.ROW_PITCH;
+
+        ry = buildBalanceAdvanced(x, ry, w);
         fullH = ry + NumenStyle.CONTROL_H - y;
 
         // ---- 滚动记账:视口到收尾行上方为止,内容高随高级一节的开合在 baseH 与 fullH 之间走 ----
@@ -443,6 +461,343 @@ public final class ProfileFormPanel {
 
     public boolean hasOverlay() {
         return ui.hasOverlay() || fixedUi.hasOverlay();
+    }
+
+    // ---- 余额查询 ----
+
+    /** 主表单里的一行:开关 + 测试钮;没识别到预设时再给一句"去高级里自定义"。 */
+    private int buildBalanceRow(int bx, int by, int bw) {
+        BalanceSpec spec = effectiveBalance();
+        boolean on = balanceOn();
+        int ry = by;
+        labelWidgetAt(bx, ry, Math.max(40, bw - Toggle.W - 8), ModLanguageData.Keys.PROVIDER_BALANCE);
+        balanceToggle = ui.add(new Toggle(on, this::setBalanceEnabled));
+        balanceToggle.setBounds(bx + bw - Toggle.W, ry, Toggle.W, Toggle.H);
+        ry += NumenStyle.ROW_PITCH;
+
+        balanceTestButton = ui.add(new Button(t(ModLanguageData.Keys.PROVIDER_BALANCE_TEST),
+                Button.Style.GHOST, this::runBalanceTest));
+        balanceTestButton.setBounds(bx, ry, Math.min(bw, 96), NumenStyle.CONTROL_H);
+        ry += NumenStyle.ROW_PITCH;
+
+        if (spec == null) {
+            Label hint = ui.add(new Label(t(ModLanguageData.Keys.PROVIDER_BALANCE_NO_PRESET), Label.Role.SECONDARY));
+            hint.setBounds(bx, ry, bw, 9);
+            ry += NumenStyle.LABEL_PITCH;
+        }
+        return ry;
+    }
+
+    /** 高级里的查询模板:模板、地址、方法、请求头/体、提取路径、倍率、恢复预设。 */
+    private int buildBalanceAdvanced(int bx, int by, int bw) {
+        BalanceSpec spec = effectiveBalance();
+        if (spec == null) {
+            spec = BalanceSpec.EMPTY;
+        }
+        int ry = by;
+
+        Label balanceTitle = ui.add(new Label(t(ModLanguageData.Keys.PROVIDER_BALANCE), Label.Role.SECONDARY));
+        balanceTitle.setBounds(bx, ry, bw, 9);
+        ry += NumenStyle.LABEL_PITCH;
+
+        ry = label(bx, ry, ModLanguageData.Keys.PROVIDER_BALANCE_TEMPLATE);
+        balanceTemplate = ui.add(new Dropdown(templateLabels(), templateIndex(), this::chooseTemplate));
+        balanceTemplate.setBounds(bx, ry, bw, NumenStyle.CONTROL_H);
+        ry += NumenStyle.ROW_PITCH;
+
+        ry = label(bx, ry, ModLanguageData.Keys.PROVIDER_BALANCE_URL);
+        TextField url = ui.add(new TextField(nz(spec.url()), v -> setBalance("url", v))
+                .placeholder("{{origin}}/user/balance"));
+        url.setBounds(bx, ry, bw, NumenStyle.CONTROL_H);
+        ry += NumenStyle.ROW_PITCH;
+
+        ry = label(bx, ry, ModLanguageData.Keys.PROVIDER_BALANCE_METHOD);
+        Dropdown method = ui.add(new Dropdown(List.of(BalanceSpec.GET, BalanceSpec.POST),
+                BalanceSpec.POST.equalsIgnoreCase(spec.method()) ? 1 : 0,
+                i -> setBalance("method", i == 0 ? BalanceSpec.GET : BalanceSpec.POST)));
+        method.setBounds(bx, ry, bw, NumenStyle.CONTROL_H);
+        ry += NumenStyle.ROW_PITCH;
+
+        ry = label(bx, ry, ModLanguageData.Keys.PROVIDER_BALANCE_HEADERS);
+        balanceHeadersField = ui.add(new MultilineTextField(headersText(spec.headers()), this::applyHeaders)
+                .placeholder("Authorization: Bearer {{apiKey}}; Accept: application/json"));
+        balanceHeadersField.setBounds(bx, ry, bw, 34);
+        ry += 34 + 6;
+
+        ry = label(bx, ry, ModLanguageData.Keys.PROVIDER_BALANCE_BODY);
+        MultilineTextField body = ui.add(new MultilineTextField(nz(spec.body()), v -> setBalance("body", v))
+                .placeholder("{\"model\":\"{{model}}\"}"));
+        body.setBounds(bx, ry, bw, 34);
+        ry += 34 + 6;
+
+        int half = (bw - 8) / 2;
+        ry = balancePair(bx, ry, half,
+                ModLanguageData.Keys.PROVIDER_BALANCE_ROWS, nz(spec.rows()), "rows",
+                ModLanguageData.Keys.PROVIDER_BALANCE_REMAINING, nz(spec.remaining()), "remaining");
+        ry = balancePair(bx, ry, half,
+                ModLanguageData.Keys.PROVIDER_BALANCE_USED, nz(spec.used()), "used",
+                ModLanguageData.Keys.PROVIDER_BALANCE_TOTAL, nz(spec.total()), "total");
+        ry = balancePair(bx, ry, half,
+                ModLanguageData.Keys.PROVIDER_BALANCE_UNIT, nz(spec.unit()), "unit",
+                ModLanguageData.Keys.PROVIDER_BALANCE_UNIT_PATH, nz(spec.unitPath()), "unit_path");
+        ry = balancePair(bx, ry, half,
+                ModLanguageData.Keys.PROVIDER_BALANCE_PLAN, nz(spec.plan()), "plan",
+                ModLanguageData.Keys.PROVIDER_BALANCE_SCALE, scaleText(spec.scale()), "scale");
+        ry = balancePair(bx, ry, half,
+                ModLanguageData.Keys.PROVIDER_BALANCE_SUCCESS, nz(spec.success()), "success",
+                ModLanguageData.Keys.PROVIDER_BALANCE_MESSAGE, nz(spec.message()), "message");
+
+        Label hint = ui.add(new Label(t(ModLanguageData.Keys.PROVIDER_BALANCE_HINT), Label.Role.SECONDARY));
+        hint.setBounds(bx, ry, bw, 9);
+        ry += NumenStyle.LABEL_PITCH;
+
+        Button restore = ui.add(new Button(t(ModLanguageData.Keys.PROVIDER_BALANCE_RESTORE),
+                Button.Style.GHOST, () -> {
+                    draft.balance = null;
+                    relayout();
+                }));
+        restore.setBounds(bx, ry, Math.min(bw, 96), NumenStyle.CONTROL_H);
+        return ry + NumenStyle.ROW_PITCH;
+    }
+
+    private int balancePair(int bx, int ry, int half,
+                            String leftLabel, String leftValue, String leftKey,
+                            String rightLabel, String rightValue, String rightKey) {
+        labelWidgetAt(bx, ry, half, leftLabel);
+        labelWidgetAt(bx + half + 8, ry, half, rightLabel);
+        ry += NumenStyle.LABEL_PITCH;
+        TextField left = ui.add(new TextField(leftValue, v -> setBalance(leftKey, v)));
+        left.setBounds(bx, ry, half, NumenStyle.CONTROL_H);
+        TextField right = ui.add(new TextField(rightValue, v -> setBalance(rightKey, v)));
+        right.setBounds(bx + half + 8, ry, half, NumenStyle.CONTROL_H);
+        return ry + NumenStyle.ROW_PITCH;
+    }
+
+    /** 草稿此刻生效的查询配置(没开启也算):按地址找预设,档案里的字段盖上去。 */
+    private BalanceSpec effectiveBalance() {
+        String base = nz(draft.baseUrl);
+        if (base.isBlank() && answer.preview() != null) {
+            base = answer.preview().baseUrl();
+        }
+        return BalanceSpec.effective(BalancePresets.hostOf(base), base, draft.balance);
+    }
+
+    private boolean balanceOn() {
+        if (draft.balance != null && draft.balance.has("enabled")
+                && draft.balance.get("enabled").isJsonPrimitive()) {
+            try {
+                return draft.balance.get("enabled").getAsBoolean();
+            } catch (RuntimeException notABoolean) {
+                // 手写的值读不懂，按未开启
+            }
+        }
+        BalanceSpec spec = effectiveBalance();
+        return spec != null && spec.enabled();
+    }
+
+    private void setBalanceEnabled(boolean on) {
+        BalanceSpec spec = effectiveBalance();
+        if (spec == null) {
+            spec = BalanceSpec.EMPTY;
+        }
+        draft.balance = spec.withEnabled(on).toJson();
+        relayout();
+    }
+
+    private List<String> templateLabels() {
+        List<String> labels = new ArrayList<>();
+        labels.add(t(ModLanguageData.Keys.PROVIDER_BALANCE_AUTO));
+        for (BalancePresets.Preset preset : BalancePresets.all()) {
+            labels.add("general".equals(preset.id())
+                    ? t(ModLanguageData.Keys.PROVIDER_BALANCE_GENERAL) : preset.label());
+        }
+        labels.add(t(ModLanguageData.Keys.PROVIDER_BALANCE_CUSTOM));
+        return labels;
+    }
+
+    private int templateIndex() {
+        JsonObject balance = draft.balance;
+        if (balance != null && balance.has("preset") && balance.get("preset").isJsonPrimitive()) {
+            String id = balance.get("preset").getAsString();
+            List<BalancePresets.Preset> all = BalancePresets.all();
+            for (int i = 0; i < all.size(); i++) {
+                if (all.get(i).id().equals(id)) {
+                    return i + 1;
+                }
+            }
+        }
+        if (balance != null && balance.has("url") && balance.get("url").isJsonPrimitive()
+                && !balance.get("url").getAsString().isBlank()) {
+            return templateLabels().size() - 1;
+        }
+        return 0;
+    }
+
+    private void chooseTemplate(int index) {
+        boolean on = balanceOn();
+        List<BalancePresets.Preset> all = BalancePresets.all();
+        if (index == 0) {
+            JsonObject auto = new JsonObject();
+            if (on) {
+                auto.addProperty("enabled", true);
+            }
+            draft.balance = on ? auto : null;
+        } else if (index == all.size() + 1) {
+            draft.balance = balanceJson();
+        } else {
+            BalancePresets.Preset preset = all.get(index - 1);
+            JsonObject spec = preset.spec().withEnabled(on).toJson();
+            spec.addProperty("preset", preset.id());
+            draft.balance = spec;
+        }
+        relayout();
+    }
+
+    /** 正在编辑的完整配置:从生效的预设出发,改一项就把整份写进草稿。 */
+    private JsonObject balanceJson() {
+        BalanceSpec spec = effectiveBalance();
+        JsonObject balance = spec == null ? new JsonObject() : spec.toJson();
+        if (balanceOn()) {
+            balance.addProperty("enabled", true);
+        }
+        return balance;
+    }
+
+    private void setBalance(String key, String value) {
+        JsonObject balance = balanceJson();
+        balance.addProperty(key, value == null ? "" : value);
+        draft.balance = balance;
+        // 改了一项就不再是纯预设：下拉跟着变成"自定义"，但还没重建，避免输入框丢焦点。
+        selectCustomTemplate();
+    }
+
+    private void selectCustomTemplate() {
+        if (balanceTemplate != null) {
+            int custom = templateLabels().size() - 1;
+            if (balanceTemplate.selectedIndex() != custom) {
+                balanceTemplate.select(custom);
+            }
+        }
+    }
+
+    private static String headersText(JsonObject headers) {
+        if (headers == null || headers.size() == 0) {
+            return "";
+        }
+        StringBuilder out = new StringBuilder();
+        for (var entry : headers.entrySet()) {
+            if (!entry.getValue().isJsonPrimitive()) {
+                continue;
+            }
+            if (out.length() > 0) {
+                out.append("; ");
+            }
+            out.append(entry.getKey()).append(": ").append(entry.getValue().getAsString());
+        }
+        return out.toString();
+    }
+
+    private void applyHeaders(String text) {
+        JsonObject headers = new JsonObject();
+        boolean bad = false;
+        for (String part : text.split(";")) {
+            String segment = part.strip();
+            if (segment.isEmpty()) {
+                continue;
+            }
+            int colon = segment.indexOf(':');
+            if (colon <= 0) {
+                bad = true;
+                continue;
+            }
+            String name = segment.substring(0, colon).strip();
+            String value = segment.substring(colon + 1).strip();
+            if (name.isEmpty()) {
+                bad = true;
+                continue;
+            }
+            headers.addProperty(name, value);
+        }
+        if (balanceHeadersField != null) {
+            balanceHeadersField.setError(bad ? t(ModLanguageData.Keys.PROVIDER_BALANCE_HEADERS) : null);
+        }
+        if (!bad) {
+            JsonObject balance = balanceJson();
+            balance.add("headers", headers);
+            draft.balance = balance;
+            selectCustomTemplate();
+        }
+    }
+
+    private void runBalanceTest() {
+        if (testingBalance) {
+            return;
+        }
+        if (effectiveBalance() == null) {
+            resultAlert.show(InlineAlert.Severity.WARNING, t(ModLanguageData.Keys.PROVIDER_BALANCE_NO_PRESET));
+            return;
+        }
+        if (balanceHeadersField != null && balanceHeadersField.hasError()) {
+            resultAlert.show(InlineAlert.Severity.WARNING, t(ModLanguageData.Keys.PROVIDER_BALANCE_HEADERS));
+            return;
+        }
+        testingBalance = true;
+        if (balanceTestButton != null) {
+            balanceTestButton.setEnabled(false);
+            balanceTestButton.setLabel(t(ModLanguageData.Keys.PROVIDER_BALANCE_TESTING));
+        }
+        JsonObject body = new JsonObject();
+        body.add("draft", ProviderLibrary.profileToJson(draft.toProfile()));
+        body.addProperty("key", draft.apiKey);
+        ClientCompanions.library().request(LibraryDesk.PROVIDER_BALANCE_TEST, LibraryDesk.RUN, body,
+                balanceReply.take(this::settleBalanceTest));
+    }
+
+    private void settleBalanceTest(LibraryTables.Reply reply) {
+        testingBalance = false;
+        if (balanceTestButton != null) {
+            balanceTestButton.setEnabled(true);
+            balanceTestButton.setLabel(t(ModLanguageData.Keys.PROVIDER_BALANCE_TEST));
+        }
+        if (!reply.ok()) {
+            resultAlert.show(InlineAlert.Severity.ERROR, reply.problem());
+            return;
+        }
+        BalanceResult result = ClientLibraries.balanceTest();
+        if (result == null) {
+            resultAlert.show(InlineAlert.Severity.ERROR, t(ModLanguageData.Keys.PROVIDER_BALANCE_FAILED));
+            return;
+        }
+        switch (result.state()) {
+            case BalanceResult.NEED_KEY -> {
+                resultAlert.clear();
+                keyField.setError(t(ModLanguageData.Keys.GUI_INLINE_NEED_KEY));
+            }
+            case BalanceResult.NEED_URL -> {
+                resultAlert.clear();
+                advanced.setOpen(true);
+                baseUrlField.setError(t(ModLanguageData.Keys.GUI_INLINE_NEED_URL));
+            }
+            case BalanceResult.NO_PRESET -> resultAlert.show(InlineAlert.Severity.WARNING,
+                    t(ModLanguageData.Keys.PROVIDER_BALANCE_NO_PRESET));
+            case BalanceResult.OK -> resultAlert.show(InlineAlert.Severity.SUCCESS,
+                    t(ModLanguageData.Keys.PROVIDER_BALANCE_OK, rowsText(result)), 2_500);
+            default -> resultAlert.show(InlineAlert.Severity.ERROR,
+                    result.error() == null || result.error().isBlank()
+                            ? t(ModLanguageData.Keys.PROVIDER_BALANCE_FAILED)
+                            : t(ModLanguageData.Keys.PROVIDER_BALANCE_ERROR, result.error()));
+        }
+    }
+
+    private static String rowsText(BalanceResult result) {
+        return result.rows().stream()
+                .map(row -> (row.plan() == null || row.plan().isBlank() ? "" : row.plan() + " ") + row.display())
+                .filter(text -> !text.isBlank())
+                .collect(Collectors.joining(" · "));
+    }
+
+    private static String scaleText(double scale) {
+        return java.math.BigDecimal.valueOf(scale).stripTrailingZeros().toPlainString();
     }
 
     // ---- 版式件 ----
@@ -664,6 +1019,9 @@ public final class ProfileFormPanel {
     private void save() {
         if (draft.name == null || draft.name.isBlank()) {
             nameField.setError(t(ModLanguageData.Keys.GUI_INLINE_REQUIRED));   // 校验错误内联在错误发生处
+            return;
+        }
+        if (balanceHeadersField != null && balanceHeadersField.hasError()) {
             return;
         }
         onSave.accept(draft);
