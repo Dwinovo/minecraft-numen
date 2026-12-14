@@ -29,7 +29,7 @@ class EndpointResolverTest {
             """));
 
     private static ConnectionProfile profile(String provider, String model) {
-        return new ConnectionProfile(provider, null, model, "sk-1", null, null, null, 0, null, 0, null, 0, 0);
+        return new ConnectionProfile(provider, null, model, "sk-1", null, null, null, 0, null, 0, null, 0, 0, null);
     }
 
     private static LlmEndpoint resolve(ConnectionProfile p) {
@@ -56,7 +56,7 @@ class EndpointResolverTest {
         assertEquals(1_000_000 - 16_384, byDefault.compactionThreshold());
 
         LlmEndpoint overridden = resolve(new ConnectionProfile("deepseek", null, "deepseek-v4-flash", "k", null, null,
-                null, 0, null, 0, null, 30_000, 5_000));
+                null, 0, null, 0, null, 30_000, 5_000, null));
         assertEquals(30_000, overridden.reserveTokens());
         assertEquals(5_000, overridden.keepRecentTokens());
         assertEquals(1_000_000 - 30_000, overridden.compactionThreshold());
@@ -71,7 +71,7 @@ class EndpointResolverTest {
         assertEquals(1, e.optionsFor(2_000_000).maxTokens(), "再大也至少 1");
 
         LlmEndpoint capped = resolve(new ConnectionProfile("deepseek", null, "deepseek-v4-flash", "k", null, null,
-                null, 0, null, 2048, null, 0, 0));
+                null, 0, null, 2048, null, 0, 0, null));
         assertEquals(2048, capped.optionsFor(100_000).maxTokens(), "玩家设的更小就照玩家的");
 
         LlmEndpoint unknown = resolve(profile("anthropic", "claude-opus-5"));
@@ -81,7 +81,7 @@ class EndpointResolverTest {
     @Test
     void whatThePlayerFilledInBeatsTheCatalog() {
         LlmEndpoint e = resolve(new ConnectionProfile("deepseek", "anthropic", "deepseek-v4-flash", "k",
-                "https://proxy.example/v1", "127.0.0.1:1", ThinkingLevel.HIGH, 32_000, 0.3, 2048, null, 0, 0));
+                "https://proxy.example/v1", "127.0.0.1:1", ThinkingLevel.HIGH, 32_000, 0.3, 2048, null, 0, 0, null));
         assertEquals("https://proxy.example/v1", e.baseUrl());
         assertEquals(Api.ANTHROPIC, e.api());
         assertEquals(32_000, e.contextWindow());
@@ -117,7 +117,7 @@ class EndpointResolverTest {
     @Test
     void aCustomVendorTakesAddressAndProtocolFromTheProfile() {
         LlmEndpoint e = resolve(new ConnectionProfile(ConnectionProfile.CUSTOM, "chat", "qwen3", "",
-                "http://localhost:11434/v1", null, null, 0, null, 0, null, 0, 0));
+                "http://localhost:11434/v1", null, null, 0, null, 0, null, 0, 0, null));
         assertEquals("http://localhost:11434/v1", e.baseUrl());
         assertEquals(Api.CHAT, e.api());
         assertEquals("10.0.0.1:7890", e.proxy(), "没填代理就跟随全局");
@@ -148,7 +148,7 @@ class EndpointResolverTest {
     @Test
     void compatOverridesFromTheProfileReachTheEndpoint() {
         LlmEndpoint e = resolve(new ConnectionProfile("deepseek", null, "deepseek-v4-flash", "k", null, null,
-                null, 0, null, 0, JsonParser.parseString("{\"thinking_format\":\"none\"}").getAsJsonObject(), 0, 0));
+                null, 0, null, 0, JsonParser.parseString("{\"thinking_format\":\"none\"}").getAsJsonObject(), 0, 0, null));
         assertEquals(ChatCompat.ThinkingFormat.NONE, ((ChatCompat) e.compat()).thinkingFormat());
     }
 
@@ -156,11 +156,11 @@ class EndpointResolverTest {
     void theApiKeyIsStrippedOnceAtTheEndpoint() {
         // 复制来的 key 常带空格或换行,发出去就是一个错的 key
         assertEquals("sk-or-abc", resolve(new ConnectionProfile("openrouter", null, "x/y", " sk-or-abc \r\n",
-                null, null, null, 0, null, 0, null, 0, 0)).apiKey());
+                null, null, null, 0, null, 0, null, 0, 0, null)).apiKey());
         assertFalse(resolve(new ConnectionProfile("openrouter", null, "x/y", "  \n", null, null, null, 0, null, 0,
-                null, 0, 0)).hasApiKey());
+                null, 0, 0, null)).hasApiKey());
         assertEquals("", resolve(new ConnectionProfile("openrouter", null, "x/y", null, null, null, null, 0, null, 0,
-                null, 0, 0)).apiKey());
+                null, 0, 0, null)).apiKey());
     }
 
     @Test

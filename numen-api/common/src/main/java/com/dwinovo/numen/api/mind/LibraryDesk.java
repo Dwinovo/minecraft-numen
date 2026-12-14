@@ -57,6 +57,10 @@ public final class LibraryDesk {
     public static final String SCHEDULES = "schedules";
     public static final String CATALOG = "catalog";
     public static final String PROVIDER_CHECK = "provider-check";
+    /** 模型配置列表的余额查询：整表一次问，结果晚一会儿作为同一请求号的答复送出去。 */
+    public static final String PROVIDER_BALANCE = "provider-balance";
+    /** 档案表单里的余额测试：用草稿当前值查一次。 */
+    public static final String PROVIDER_BALANCE_TEST = "provider-balance-test";
     public static final String KEY = "key";
     public static final String VOICE = "voice";
 
@@ -146,6 +150,12 @@ public final class LibraryDesk {
         if (PROVIDER_CHECK.equals(kind)) {
             return check(owner, op, body);
         }
+        if (PROVIDER_BALANCE.equals(kind)) {
+            return balance(op, body, false);
+        }
+        if (PROVIDER_BALANCE_TEST.equals(kind)) {
+            return balance(op, body, true);
+        }
         if (NOTE.equals(kind) && LIST.equals(op)) {
             return note(owner, body);
         }
@@ -211,9 +221,33 @@ public final class LibraryDesk {
                 }));
     }
 
+    /**
+     * 余额查询：列表一次问多份档案（{@code ids}），表单测试问一份草稿。先答空表，结局到了作为同一请求号的
+     * 又一张表送出去——与连通性检测同一种"晚一会儿"。
+     */
+    private Result balance(String op, JsonObject body, boolean test) {
+        if (!RUN.equals(op)) {
+            return new Result("[]", "unknown operation");
+        }
+        java.util.concurrent.CompletableFuture<JsonArray> later;
+        if (test) {
+            if (!body.has("draft") || !body.get("draft").isJsonObject()) {
+                return new Result("[]", "a balance test needs the draft to test");
+            }
+            later = ProviderBalance.test(catalog, sources.providers().keys(), body)
+                    .thenApply(row -> {
+                        JsonArray out = new JsonArray();
+                        out.add(row);
+                        return out;
+                    });
+        } else {
+            later = ProviderBalance.queryAll(sources.providers(), catalog, body);
+        }
+        return new Result("[]", null, later.thenApply(rows -> new Result(rows.toString(), null)));
+    }
+
     /** 此刻的整表。 */
-    public String view(UUID owner, String kind) {
-        return view(owner, kind, new JsonObject());
+    public String view(UUID owner, String kind) {        return view(owner, kind, new JsonObject());
     }
 
     /** 同上;目录这种按问题答的库,{@code ask} 是问题(见 {@link ProviderForm#answer})。 */

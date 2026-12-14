@@ -80,6 +80,8 @@ public final class ProfileFormPanel {
         public String keepRecentTokens = "";
         private String protocol = "";
         private com.google.gson.JsonObject compat;
+        /** 余额查询配置;{@code null} = 没配置(按 Base URL 的 host 自动识别预设)。 */
+        public JsonObject balance;
 
         public static Draft of(String name, ConnectionProfile p) {
             Draft d = new Draft();
@@ -97,13 +99,14 @@ public final class ProfileFormPanel {
             d.compat = p.compat();
             d.reserveTokens = p.reserveTokens() > 0 ? String.valueOf(p.reserveTokens()) : "";
             d.keepRecentTokens = p.keepRecentTokens() > 0 ? String.valueOf(p.keepRecentTokens()) : "";
+            d.balance = p.balance() == null ? null : p.balance().deepCopy();
             return d;
         }
 
         public ConnectionProfile toProfile() {
             return new ConnectionProfile(provider, protocol, model, apiKey, baseUrl, proxy, thinking,
                     parseCount(ctx), parseTemperature(temperature), parseCount(maxTokens), compat,
-                    parseCount(reserveTokens), parseCount(keepRecentTokens));
+                    parseCount(reserveTokens), parseCount(keepRecentTokens), balance);
         }
 
         /** 个数输入:空/非数字/非正数一律 0(= 没填)。 */

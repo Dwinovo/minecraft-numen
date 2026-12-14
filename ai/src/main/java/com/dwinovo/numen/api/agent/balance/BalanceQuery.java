@@ -54,7 +54,7 @@ public final class BalanceQuery {
             return CompletableFuture.completedFuture(BalanceResult.of(BalanceResult.NEED_KEY));
         }
         String base = baseUrl == null ? "" : baseUrl.strip();
-        if (base.isEmpty()) {
+        if (base.isEmpty() && usesBase(spec.url())) {
             return CompletableFuture.completedFuture(BalanceResult.of(BalanceResult.NEED_URL));
         }
 
@@ -227,8 +227,12 @@ public final class BalanceQuery {
         return text.length() > 300 ? text.substring(0, 300) + "..." : text;
     }
 
-    private static String fill(String template, String key, String base, String provider, String model) {
-        if (template == null || template.isEmpty()) {
+    private static boolean usesBase(String urlTemplate) {
+        return urlTemplate != null
+                && (urlTemplate.contains("{{baseUrl}}") || urlTemplate.contains("{{origin}}"));
+    }
+
+    private static String fill(String template, String key, String base, String provider, String model) {        if (template == null || template.isEmpty()) {
             return "";
         }
         return template

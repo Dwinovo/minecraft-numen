@@ -3,6 +3,7 @@ package com.dwinovo.numen.api.client.agent;
 import com.dwinovo.numen.api.mind.LibraryDesk;
 import com.dwinovo.numen.mcp.client.McpServerSpec;
 import com.dwinovo.numen.api.agent.llm.ProviderLibrary;
+import com.dwinovo.numen.api.agent.balance.BalanceResult;
 import com.dwinovo.numen.api.agent.loop.Cause;
 import com.dwinovo.numen.api.agent.provider.ThinkingPlan;
 import com.dwinovo.numen.api.library.EntryId;
@@ -154,6 +155,30 @@ public final class ClientLibraries {
     /** 选模型档案时能选的:没被关掉的。 */
     public static List<Provider> providersInUse() {
         return providers().stream().filter(p -> p.base().enabled()).toList();
+    }
+
+    // ---- 余额查询(本机问服务商,列表与表单各一张表) ----
+
+    /** 一份档案的余额结局:档案 id + 查询结果。 */
+    public record Balance(String id, BalanceResult result) {}
+
+    /** 最近一次列表查询的结果(按档案 id)。没查过是空表。 */
+    public static List<Balance> balances() {
+        List<Balance> out = new ArrayList<>();
+        for (JsonElement e : entries(LibraryDesk.PROVIDER_BALANCE)) {
+            JsonObject o = e.getAsJsonObject();
+            String id = text(o, "id");
+            if (id != null) {
+                out.add(new Balance(id, BalanceResult.fromJson(o)));
+            }
+        }
+        return out;
+    }
+
+    /** 最近一次表单测试的结果;没试过是 {@code null}。 */
+    public static BalanceResult balanceTest() {
+        JsonArray rows = entries(LibraryDesk.PROVIDER_BALANCE_TEST);
+        return rows.isEmpty() ? null : BalanceResult.fromJson(rows.get(0).getAsJsonObject());
     }
 
     // ---- 钥匙串 ----
