@@ -1098,9 +1098,9 @@ class AgentLoopTest extends LoopHarness {
         void replyingWithJustThePassWordIsSayingNothing() {
             worldEvent("刮风了", true);
             Call call = model.last();
-            call.stream("(pa");
-            call.stream("ss)");
-            call.say("(pass)");
+            call.stream("PA");
+            call.stream("SS");
+            call.say("PASS");
 
             assertTrue(eventsOf(LoopEvent.ModelDelta.class).isEmpty(), "还可能是那个词的时候先扣着,不往外放");
             assertTrue(eventsOf(LoopEvent.AssistantMessage.class).isEmpty(), "没有一句她说的话");
