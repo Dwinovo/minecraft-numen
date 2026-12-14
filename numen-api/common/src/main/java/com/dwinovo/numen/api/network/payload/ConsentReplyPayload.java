@@ -20,7 +20,7 @@ import java.util.UUID;
  *
  * <h2>信任模型</h2>
  * 目标必须是同伴(跨维度查找),发送者必须是它的主人({@code OwnedBody})。
- * 认主人、对请求号都在 {@link ConsentDesk#reply}(与 {@code /numen consent} 命令同一个入口),这里只转交。
+ * 认主人、对请求号都在 {@link ConsentDesk#reply},这里只转交。
  *
  * @param companion 哪只同伴
  * @param id        答的是哪一条请求
