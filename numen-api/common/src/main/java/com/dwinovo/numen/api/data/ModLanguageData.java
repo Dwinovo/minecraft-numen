@@ -157,6 +157,10 @@ public final class ModLanguageData {
         public static final String PERMISSION_TIER_DENY   = "numen.permission.tier_deny";
         /** 征询卡上"她要改你的权限设置"的理由。 */
         public static final String PERMISSION_SETTINGS_EDIT = "numen.permission.settings_edit";
+        /** 一次改设置之后那种动作怎么办,写在动作词后面:整档改成 %s、%s 以后不用问、%s 以后又要问。 */
+        public static final String PERMISSION_EDIT_TIER   = "numen.permission.edit_tier";
+        public static final String PERMISSION_EDIT_ADD    = "numen.permission.edit_add";
+        public static final String PERMISSION_EDIT_REMOVE = "numen.permission.edit_remove";
         /** 她收紧了一项权限设置,直接告诉主人:哪个动作、改成了什么。 */
         public static final String PERMISSION_TIGHTENED   = "numen.permission.tightened";
         public static final String CONSENT_SECONDS        = "numen.consent.seconds";
@@ -550,21 +554,7 @@ public final class ModLanguageData {
         // /numen 指令回给执行它的玩家的话
         public static final String COMMAND_NO_COMPANION_HERE = "numen.command.no_companion_here";
         public static final String COMMAND_SEVERAL_NAMED     = "numen.command.several_named";
-        public static final String COMMAND_SUMMONED          = "numen.command.summoned";
         public static final String COMMAND_NO_SUCH_COMPANION = "numen.command.no_such_companion";
-        public static final String COMMAND_OFFLINED          = "numen.command.offlined";
-        public static final String COMMAND_DISMISSED         = "numen.command.dismissed";
-        public static final String COMMAND_DISMISSED_DUPLICATES = "numen.command.dismissed_duplicates";
-        public static final String COMMAND_YOURS_NOT_HERE    = "numen.command.yours_not_here";
-        public static final String COMMAND_SETTINGS_HEAD     = "numen.command.settings_head";
-        public static final String COMMAND_SETTINGS_NEVER    = "numen.command.settings_never";
-        public static final String COMMAND_SETTINGS_SET      = "numen.command.settings_set";
-        public static final String COMMAND_SETTINGS_PRESET   = "numen.command.settings_preset";
-        public static final String COMMAND_LIST_ADDED        = "numen.command.list_added";
-        public static final String COMMAND_LIST_REMOVED      = "numen.command.list_removed";
-        public static final String COMMAND_LIST_HAS          = "numen.command.list_has";
-        public static final String COMMAND_LIST_HAS_NOT      = "numen.command.list_has_not";
-        public static final String COMMAND_PERMISSION_BAD_WORD = "numen.command.permission_bad_word";
         // 设置里的"权限"页
         /** 一种动作的名字,后接动作词({@code break}、{@code use_item}……)。 */
         public static final String PERMISSION_VERB_PREFIX    = "numen.permission.panel.verb.";
@@ -576,9 +566,6 @@ public final class ModLanguageData {
         public static final String PERMISSION_NEVER_ASK      = "numen.permission.panel.never_ask";
         public static final String PERMISSION_DELETE_CONFIRM = "numen.permission.panel.delete_confirm";
         public static final String PERMISSION_NO_COMPANIONS  = "numen.permission.panel.no_companions";
-        public static final String COMMAND_CONSENT_ANSWERED  = "numen.command.consent_answered";
-        public static final String COMMAND_CONSENT_NOT_OWNER = "numen.command.consent_not_owner";
-        public static final String COMMAND_CONSENT_NOT_PENDING = "numen.command.consent_not_pending";
         public static final String CLIENT_REQUIRED           = "numen.disconnect.client_required";
         public static final String LOOP_WIPE_BUSY           = "numen.loop.wipe_busy";
         public static final String EXPORT_FAILED            = "numen.export.failed";
@@ -1317,15 +1304,9 @@ public final class ModLanguageData {
         adder.add(Keys.PERMISSION_TIER_ASK,    "you set it to ask");
         adder.add(Keys.PERMISSION_TIER_DENY,   "you set it to deny");
         adder.add(Keys.PERMISSION_SETTINGS_EDIT, "changes your permission settings");
-        adder.add(Keys.COMMAND_SETTINGS_HEAD,  "%s's permission settings (when nobody who knows the thing has a say, the verb's tier decides):");
-        adder.add(Keys.COMMAND_SETTINGS_NEVER, "never asked: %s");
-        adder.add(Keys.COMMAND_SETTINGS_SET,   "%1$s: %2$s is now %3$s");
-        adder.add(Keys.COMMAND_SETTINGS_PRESET, "%1$s: set to %2$s");
-        adder.add(Keys.COMMAND_LIST_ADDED,     "%1$s: %2$s no longer asks about %3$s");
-        adder.add(Keys.COMMAND_LIST_REMOVED,   "%1$s: %2$s asks about %3$s again");
-        adder.add(Keys.COMMAND_LIST_HAS,       "%1$s: %3$s is already on the never-ask list of %2$s");
-        adder.add(Keys.COMMAND_LIST_HAS_NOT,   "%1$s: %3$s is not on the never-ask list of %2$s");
-        adder.add(Keys.COMMAND_PERMISSION_BAD_WORD, "'%1$s' is not one of: %2$s");
+        adder.add(Keys.PERMISSION_EDIT_TIER,   "anything: %s from now on");
+        adder.add(Keys.PERMISSION_EDIT_ADD,    "%s without asking from now on");
+        adder.add(Keys.PERMISSION_EDIT_REMOVE, "%s only after asking from now on");
         adder.add(Keys.PERMISSION_VERB_PREFIX + "break",      "Break blocks");
         adder.add(Keys.PERMISSION_VERB_PREFIX + "place",      "Place blocks");
         adder.add(Keys.PERMISSION_VERB_PREFIX + "use_block",  "Use blocks");
@@ -1371,17 +1352,9 @@ public final class ModLanguageData {
         adder.add(Keys.NOTICE_NAME_TAKEN,      "[Numen] The name \"%s\" is taken by a player who is online; pick another");
         adder.add(Keys.COMMAND_NO_COMPANION_HERE, "No companion named '%s' is here");
         adder.add(Keys.COMMAND_SEVERAL_NAMED,     "%s companions here are named '%s'");
-        adder.add(Keys.COMMAND_SUMMONED,          "Summoned companion '%s' (%s)");
         adder.add(Keys.COMMAND_NO_SUCH_COMPANION, "No companion of yours named '%s'");
-        adder.add(Keys.COMMAND_OFFLINED,          "Companion '%s' went offline — summon her to bring her back");
-        adder.add(Keys.COMMAND_DISMISSED,         "Deleted companion '%s' — gone for good");
-        adder.add(Keys.COMMAND_DISMISSED_DUPLICATES, "Deleted companion '%s' — gone for good (cleaned up %s duplicates)");
-        adder.add(Keys.COMMAND_YOURS_NOT_HERE,    "No companion of yours named '%s' is here");
         adder.add(Keys.PERMISSION_DELETE_CONFIRM, "Take this off the never-ask list: %s");
         adder.add(Keys.PERMISSION_NO_COMPANIONS,  "No companions yet");
-        adder.add(Keys.COMMAND_CONSENT_ANSWERED,  "Answered consent request #%s for %s: %s");
-        adder.add(Keys.COMMAND_CONSENT_NOT_OWNER, "Consent request #%s belongs to a companion that is not yours");
-        adder.add(Keys.COMMAND_CONSENT_NOT_PENDING, "No pending consent request #%s (already answered, expired or replaced)");
         adder.add(Keys.CLIENT_REQUIRED,           "This server runs Numen %s. Install the same version of Numen on your client to join.");
         adder.add(Keys.LOOP_WIPE_BUSY,         "She is in the middle of thinking; wait until she stops, then clear her memory");
         adder.add(Keys.EXPORT_FAILED,          "Could not read %s's memory to export it");
@@ -2164,15 +2137,9 @@ public final class ModLanguageData {
         adder.add(Keys.PERMISSION_TIER_ASK,    "你定的是「询问」");
         adder.add(Keys.PERMISSION_TIER_DENY,   "你定的是「拒绝」");
         adder.add(Keys.PERMISSION_SETTINGS_EDIT, "要改你的权限设置");
-        adder.add(Keys.COMMAND_SETTINGS_HEAD,  "%s 的权限设置(没有谁对这件事说话时,按这个动作的档位办):");
-        adder.add(Keys.COMMAND_SETTINGS_NEVER, "不用问:%s");
-        adder.add(Keys.COMMAND_SETTINGS_SET,   "%1$s:%2$s 现在是 %3$s");
-        adder.add(Keys.COMMAND_SETTINGS_PRESET, "%1$s:已套用 %2$s");
-        adder.add(Keys.COMMAND_LIST_ADDED,     "%1$s:%2$s 以后不再就 %3$s 询问");
-        adder.add(Keys.COMMAND_LIST_REMOVED,   "%1$s:%2$s 又会就 %3$s 询问了");
-        adder.add(Keys.COMMAND_LIST_HAS,       "%1$s:%3$s 已经在 %2$s 的不用问名单里");
-        adder.add(Keys.COMMAND_LIST_HAS_NOT,   "%1$s:%3$s 不在 %2$s 的不用问名单里");
-        adder.add(Keys.COMMAND_PERMISSION_BAD_WORD, "'%1$s' 不对;可以写:%2$s");
+        adder.add(Keys.PERMISSION_EDIT_TIER,   "任何东西,以后一律%s");
+        adder.add(Keys.PERMISSION_EDIT_ADD,    "%s,以后不用问");
+        adder.add(Keys.PERMISSION_EDIT_REMOVE, "%s,以后又要问");
         adder.add(Keys.PERMISSION_VERB_PREFIX + "break",      "挖方块");
         adder.add(Keys.PERMISSION_VERB_PREFIX + "place",      "放方块");
         adder.add(Keys.PERMISSION_VERB_PREFIX + "use_block",  "交互方块");
@@ -2218,17 +2185,9 @@ public final class ModLanguageData {
         adder.add(Keys.NOTICE_NAME_TAKEN,      "[Numen] 名字「%s」已被在线玩家占用,换一个吧");
         adder.add(Keys.COMMAND_NO_COMPANION_HERE, "这里没有叫「%s」的同伴");
         adder.add(Keys.COMMAND_SEVERAL_NAMED,     "这里有 %s 个同伴都叫「%s」");
-        adder.add(Keys.COMMAND_SUMMONED,          "召唤了同伴「%s」(%s)");
         adder.add(Keys.COMMAND_NO_SUCH_COMPANION, "你没有叫「%s」的同伴");
-        adder.add(Keys.COMMAND_OFFLINED,          "同伴「%s」下线了,召唤她就能回来");
-        adder.add(Keys.COMMAND_DISMISSED,         "删除了同伴「%s」,她不会再回来");
-        adder.add(Keys.COMMAND_DISMISSED_DUPLICATES, "删除了同伴「%s」,她不会再回来(清掉了 %s 个重复的)");
-        adder.add(Keys.COMMAND_YOURS_NOT_HERE,    "你叫「%s」的同伴不在这里");
         adder.add(Keys.PERMISSION_DELETE_CONFIRM, "把这一项从不用问名单里删掉:%s");
         adder.add(Keys.PERMISSION_NO_COMPANIONS,  "还没有同伴");
-        adder.add(Keys.COMMAND_CONSENT_ANSWERED,  "已答复征询 #%s(%s):%s");
-        adder.add(Keys.COMMAND_CONSENT_NOT_OWNER, "征询 #%s 属于别人的同伴");
-        adder.add(Keys.COMMAND_CONSENT_NOT_PENDING, "没有待答复的征询 #%s(已答复、过期或被顶掉)");
         adder.add(Keys.CLIENT_REQUIRED,           "这个服务器装着 Numen %s,你的客户端也要装同一版本的 Numen 才能进来。");
         adder.add(Keys.LOOP_WIPE_BUSY,         "她正在想事情,等她停下来再清空她的记忆");
         adder.add(Keys.EXPORT_FAILED,          "读不出「%s」的记忆,导不了");
