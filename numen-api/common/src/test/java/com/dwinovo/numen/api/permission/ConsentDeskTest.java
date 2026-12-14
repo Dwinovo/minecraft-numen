@@ -130,9 +130,11 @@ class ConsentDeskTest {
 
     @Test
     void aSettingsEditCanBeAllowedButNeverRemembered() {
-        ConsentItem edit = ConsentItem.settingsEdit("numen permission set Aria break allow");
+        ConsentItem edit = ConsentItem.settingsEdit(Verb.BREAK, "tier change to allow",
+                Component.literal("anything: Allow from now on"));
         assertNull(edit.remembering(), "她不能给自己发许可:改设置的征询没有可记住的项");
-        assertEquals("/numen permission set Aria break allow", edit.name().getString());
+        assertEquals("break 1 tier change to allow: changes the owner's permission settings",
+                ConsentItem.listingText(List.of(edit)));
         assertTrue(ConsentItem.rememberedRows(List.of(edit)).isEmpty());
 
         ConsentDesk.Ticket ticket = desk.ask(new Task(), List.of(edit));
