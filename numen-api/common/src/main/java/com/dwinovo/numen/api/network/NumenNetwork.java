@@ -268,6 +268,13 @@ public final class NumenNetwork {
                 ClientUiActionPayload.ID, ClientUiActionPayload::read,
                 ClientUiActionPayload::handle);
 
+        // S→C: `/numen token …`, parsed on the server and carried out on the caller's own client,
+        // where the token store is.
+        toClient(
+                com.dwinovo.numen.api.network.payload.TokenOrderPayload.ID,
+                com.dwinovo.numen.api.network.payload.TokenOrderPayload::read,
+                com.dwinovo.numen.api.network.payload.TokenOrderPayload::handle);
+
         // C→S: roster panel asks where its (possibly far / cross-dimension) pets are.
         toServer(
                 LocateNumenPayload.ID, LocateNumenPayload::read,
