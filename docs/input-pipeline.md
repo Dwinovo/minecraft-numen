@@ -111,7 +111,7 @@ QQ、Discord、弹幕(渠道桥) ──┤ (每只一个,    └─ 外部大脑
 **端点开在主人的电脑上**(`McpMode` 是 `ClientServices` 持有的实例,绑 `127.0.0.1`;端点是纯 JVM 模块 `mcp` 里的 `McpEndpoint`,协议是我们自己实现、自己维护的,见 control 0019),
 配置、令牌、审计住在 `config/numen/client/mcp/`。服务器不用开端口;外部大脑经同一个客户端、同一个座位开她,谁在驾驶由客户端一处定。
 
-- **按令牌认人。** 主人在聊天栏里的会话命令(`/token create <brain|channel> [all|<同伴>] [<天数>]`、`list`、`revoke <编号>`)发令牌:明文只显示一次,创建时整把复制到剪贴板、界面只显示前缀。存档只存 SHA-256 哈希,令牌是 256 位随机数。每个请求带 `Authorization: Bearer`,令牌不进查询串。
+- **按令牌认人。** 主人用 `/numen token create <brain|channel> [all|<同伴>] [<天数>]`(以及 `list`、`revoke <编号>`)发令牌:这一行由服务端的 `/numen` 指令树解析,解析好的结果送回发令人的客户端去做(`TokenOrderPayload` → `ClientTokens`),令牌库在他的电脑上,明文不经过服务器。明文只显示一次,创建时整把复制到剪贴板、聊天栏只显示前缀。存档只存 SHA-256 哈希,令牌是 256 位随机数。每个请求带 `Authorization: Bearer`,令牌不进查询串。
 - **令牌带作用域与身份**:作用域是 `all` 或点名的几只;身份是**大脑**(`list_companions`、`create_companion`、`delete_companion`、`get_events`、`say`,加上和内置循环同一批工具)或**渠道**(`list_companions`、`send`、`get_replies`、`answer_consent`)。
 - **权限不会因令牌变大**:外部大脑的程序经座位送到服务端,同样过权限层,主体是那只同伴,替的是她的主人;渠道根本没有跑程序的口。
 - **限流与审计**:每张令牌限同时在飞的调用数与每分钟调用数,整个端点再限总并发与总频率(`mcp_server.json` 的 `limits`);每次接入、拒绝与工具调用在 `mcp_audit.jsonl` 记一条(不记程序源码、事件正文、她的话、令牌);同一来源认证失败过多就限流。
@@ -135,7 +135,7 @@ QQ、Discord、弹幕(渠道桥) ──┤ (每只一个,    └─ 外部大脑
 
 ### 与旧做法的出入
 
-- 旧版端点在服务端、令牌发在服务器上、外脑要服主开端口;现在在主人电脑上,`/numen token` 与服务端的 `TokenCommands` 已删,令牌命令是客户端会话命令。
+- 旧版端点在服务端、令牌发在服务器上、外脑要服主开端口;现在在主人电脑上,服务端的 `/numen token` 只解析这一行,发、列、作废都在发令人的客户端上做。
 - `mcp-server` 这种库已不在服务端,`LibraryDesk.MCP_SERVER` 由客户端自己的 `McpMode` 回答。
 - 授权是静态 Bearer 令牌,没做 OAuth 授权服务器那一套(我们作为客户端接别人的 MCP 服务器时的 OAuth 在 `mcp` 的 `client/auth`)。
 

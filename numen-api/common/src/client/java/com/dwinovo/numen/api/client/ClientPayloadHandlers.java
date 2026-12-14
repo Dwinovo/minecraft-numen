@@ -46,6 +46,7 @@ public final class ClientPayloadHandlers {
         };
         ClientPayloadSink.locations = ClientPayloadHandlers::handleLocations;
         ClientPayloadSink.uiAction = ClientPayloadHandlers::handleUiAction;
+        ClientPayloadSink.tokenOrder = ClientTokens::carryOut;
         ClientPayloadSink.seat = com.dwinovo.numen.api.client.seat.ClientSeats::received;
         ClientPayloadSink.backpack = com.dwinovo.numen.api.client.screen.BackpackScreen::open;
         com.dwinovo.numen.api.client.agent.ClientCompanions.install();
