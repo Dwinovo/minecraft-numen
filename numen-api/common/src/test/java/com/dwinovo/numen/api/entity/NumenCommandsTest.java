@@ -137,6 +137,21 @@ class NumenCommandsTest {
     }
 
     @Test
+    void aTokenTakesARoleThenWhichCompanionsThenHowManyDays() {
+        runs("numen token create brain");
+        runs("numen token create channel all");
+        assertEquals(30, runs("numen token create brain all 30").get("days").getResult());
+        assertEquals("Aria", runs("numen token create brain Aria").get("companion").getResult());
+        assertEquals("小 爱", runs("numen token create channel \"小 爱\" 7").get("companion").getResult());
+        runs("numen token list");
+        assertEquals("a1b2c3", runs("numen token revoke a1b2c3").get("id").getResult());
+        assertTrue(fails("numen token create"), "a role is required");
+        assertTrue(fails("numen token create owner"), "only the roles a token can have");
+        assertTrue(fails("numen token create brain all 0"), "a token lasts at least a day");
+        assertTrue(fails("numen token revoke"), "an id is required");
+    }
+
+    @Test
     void driveTakesACompanionAndTheRestOfTheLineAsAProgram() {
         assertEquals("plugin.command.run(\"give @s minecraft:diamond 2\")",
                 runs("numen drive Aria plugin.command.run(\"give @s minecraft:diamond 2\")").get("program").getResult());
@@ -148,7 +163,7 @@ class NumenCommandsTest {
     @Test
     void thePlayersVerbsAreNotHers() {
         for (String line : new String[]{"numen player summon Aria", "numen permission show Aria",
-                "numen consent allow 42", "numen settings", "numen drive Aria numen.task.status()"}) {
+                "numen consent allow 42", "numen settings", "numen token list", "numen drive Aria numen.task.status()"}) {
             runs(line, console);
             assertTrue(fails(line, her), "she can reach " + line);
         }
