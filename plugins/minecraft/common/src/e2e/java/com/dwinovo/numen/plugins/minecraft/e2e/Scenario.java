@@ -27,7 +27,7 @@ abstract class Scenario {
     private final List<HeadlessOwner> owners = new ArrayList<>();
     private final List<Companion> companions = new ArrayList<>();
 
-    private record Companion(Bot owner, String name) {}
+    private record Companion(HeadlessOwner owner, String name) {}
 
     private static FakeModel startModel() {
         try {
@@ -47,7 +47,7 @@ abstract class Scenario {
     @AfterEach
     void leave() throws Exception {
         for (Companion companion : companions) {
-            companion.owner.command("numen player delete " + companion.name);
+            companion.owner.dismisses(companion.name);
         }
         // 遣散不一定当场落地(Paper 上她走的是异步的离场):等她真离开玩家列表,下一个场景才能用同一个名字
         for (Companion companion : companions) {
@@ -72,20 +72,11 @@ abstract class Scenario {
         return owner;
     }
 
-    /** 这位玩家召唤她,等服务端回话召唤成了。 */
-    void summon(Bot owner, String her) {
-        int mark = owner.mark();
-        // 先记下再等回话:等不到回话的场景收场时也要把她遣散,否则同名的她留在服务端,拖累后面的场景
-        companions.add(new Companion(owner, her));
-        owner.command("numen player summon " + her);
-        // 收到的是带语言键的话,由客户端自己翻
-        owner.await(mark, m -> "numen.command.summoned".equals(Text.key(m.content()))
-                && Text.arguments(m.content()).contains(her), WAIT, "召唤的回话");
-    }
-
-    /** 主人召唤她,等她的大脑在主人的客户端上坐上座位;返回她的 UUID。 */
+    /** 主人召唤她,等她上了名册、她的大脑在主人的客户端上坐上座位;返回她的 UUID。 */
     UUID summon(HeadlessOwner owner, String her) {
-        summon(owner.bot(), her);
+        // 先记下再等:没等到的场景收场时也要把她遣散,否则同名的她留在服务端,拖累后面的场景
+        companions.add(new Companion(owner, her));
+        owner.summons(her);
         UUID uuid = owner.awaitCompanion(her);
         owner.awaitSeated(uuid);
         return uuid;

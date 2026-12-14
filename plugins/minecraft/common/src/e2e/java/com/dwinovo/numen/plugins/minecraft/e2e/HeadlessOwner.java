@@ -1,6 +1,7 @@
 package com.dwinovo.numen.plugins.minecraft.e2e;
 
 import com.dwinovo.numen.api.NumenIo;
+import com.dwinovo.numen.api.entity.SummonSetup;
 import com.dwinovo.numen.api.agent.inbox.EventQueue;
 import com.dwinovo.numen.api.agent.llm.ConnectionProfile;
 import com.dwinovo.numen.api.agent.llm.ModelCatalog;
@@ -26,11 +27,13 @@ import com.dwinovo.numen.api.network.payload.ClientCapsPayload;
 import com.dwinovo.numen.api.network.payload.CompanionListPayload;
 import com.dwinovo.numen.api.network.payload.ConsentReplyPayload;
 import com.dwinovo.numen.api.network.payload.ConsentRequestPayload;
+import com.dwinovo.numen.api.network.payload.DismissRequestPayload;
 import com.dwinovo.numen.api.network.payload.FragmentPayload;
 import com.dwinovo.numen.api.network.payload.HelloAckPayload;
 import com.dwinovo.numen.api.network.payload.HelloPayload;
 import com.dwinovo.numen.api.network.payload.SeatPayload;
 import com.dwinovo.numen.api.network.payload.ServerHelloPayload;
+import com.dwinovo.numen.api.network.payload.SummonRequestPayload;
 import com.dwinovo.numen.api.permission.ConsentAnswer;
 import com.dwinovo.numen.api.seat.Catalog;
 import com.dwinovo.numen.api.seat.SeatClient;
@@ -252,6 +255,19 @@ final class HeadlessOwner implements AutoCloseable {
     }
 
     // ---- 场景做的事 ----
+
+    /** 主人召唤她,和召唤卡同一个包。 */
+    void summons(String name) {
+        sendPayload(new SummonRequestPayload(name, SummonSetup.NONE));
+    }
+
+    /** 主人删除她,和资料页同一个包;她没上过名册(没召唤成)就没有可删的。 */
+    void dismisses(String name) {
+        UUID uuid = named.get(name);
+        if (uuid != null) {
+            sendPayload(new DismissRequestPayload(uuid));
+        }
+    }
 
     /** 等名册上有这只同伴。 */
     UUID awaitCompanion(String name) {

@@ -84,7 +84,7 @@ public final class PermissionApi {
     @SeeAlso({"numen.permission.settings", "numen.permission.add"})
     public static Pending<Changed> set(ServerCall call, SetTier args) {
         Edit edit = new Edit.SetTier(verb(args.verb()), tier(args.tier()));
-        return change(call, edit, "numen permission set " + name(call.her()) + " " + args.verb() + " " + args.tier());
+        return change(call, edit);
     }
 
     /** 定一个档位。 */
@@ -98,9 +98,7 @@ public final class PermissionApi {
             + "Anyone who knows the thing may still say no, and that always wins over the list.")
     @SeeAlso({"numen.permission.settings", "numen.permission.remove"})
     public static Pending<Changed> add(ServerCall call, Entry args) {
-        Verb verb = verb(args.verb());
-        return change(call, new Edit.Add(verb, args.name()),
-                "numen permission list add " + name(call.her()) + " " + verb.word() + " " + args.name());
+        return change(call, new Edit.Add(verb(args.verb()), args.name()));
     }
 
     @Fn("Take a name off a verb's never-ask list: acts of that verb on that name are asked about again, from now on.")
@@ -108,7 +106,7 @@ public final class PermissionApi {
     @Note("Takes effect at once and does not ask: tightening needs no consent. Your owner is told.")
     @SeeAlso({"numen.permission.settings", "numen.permission.add"})
     public static Pending<Changed> remove(ServerCall call, Entry args) {
-        return change(call, new Edit.Remove(verb(args.verb()), args.name()), "");
+        return change(call, new Edit.Remove(verb(args.verb()), args.name()));
     }
 
     /** 名单里的一项。 */
@@ -119,12 +117,13 @@ public final class PermissionApi {
     // ==================== 内部 ====================
 
     /** 往严了调的当场写、告诉主人;放宽的发卡,主人答应了才写。 */
-    private static Pending<Changed> change(ServerCall call, Edit edit, String command) {
+    private static Pending<Changed> change(ServerCall call, Edit edit) {
         NumenPlayer her = call.her();
         PermissionStore store = requiredStore(her);
         Settings now = store.settingsOf(her.getUUID());
         if (edit.loosens(now)) {
-            return call.consent(ConsentItem.settingsEdit(command)).then(allowed -> write(her, store, edit, false));
+            return call.consent(ConsentItem.settingsEdit(edit.verb(), asked(edit), shownAfter(edit)))
+                    .then(allowed -> write(her, store, edit, false));
         }
         return Pending.of(write(her, store, edit, true));
     }
@@ -136,20 +135,9 @@ public final class PermissionApi {
         boolean told = tightening && changed && owner != null;
         if (told) {
             owner.sendSystemMessage(Component.translatable(ModLanguageData.Keys.PERMISSION_TIGHTENED, her.getName(),
-                    edit.verb().word(), describe(edit)));
+                    edit.verb().word(), shownAfter(edit)));
         }
         return new Changed(describeNow(edit), changed, told);
-    }
-
-    private static String describe(Edit edit) {
-        if (edit instanceof Edit.SetTier t) {
-            return t.tier().word();
-        } else if (edit instanceof Edit.Add a) {
-            return "+ " + a.name();
-        } else {
-            Edit.Remove r = (Edit.Remove) edit;
-            return "- " + r.name();
-        }
     }
 
     private static String describeNow(Edit edit) {
@@ -163,8 +151,29 @@ public final class PermissionApi {
         }
     }
 
-    private static String name(NumenPlayer her) {
-        return her.getName().getString();
+    /** 征询清单上这一改叫什么,跟在动作词与数量后面:{@code break 1 tier change to allow}。 */
+    private static String asked(Edit edit) {
+        if (edit instanceof Edit.SetTier t) {
+            return "tier change to " + t.tier().word();
+        } else if (edit instanceof Edit.Add a) {
+            return "never-ask entry " + a.name();
+        } else {
+            Edit.Remove r = (Edit.Remove) edit;
+            return "removal of the never-ask entry " + r.name();
+        }
+    }
+
+    /** 这一改之后那种动作怎么办,给主人看的:写在征询卡上那种动作的后面,和她自己调严之后告诉主人的那句里。 */
+    private static Component shownAfter(Edit edit) {
+        if (edit instanceof Edit.SetTier t) {
+            return Component.translatable(ModLanguageData.Keys.PERMISSION_EDIT_TIER,
+                    Component.translatable(ModLanguageData.Keys.PERMISSION_TIER_PREFIX + t.tier().word()));
+        } else if (edit instanceof Edit.Add a) {
+            return Component.translatable(ModLanguageData.Keys.PERMISSION_EDIT_ADD, a.name());
+        } else {
+            Edit.Remove r = (Edit.Remove) edit;
+            return Component.translatable(ModLanguageData.Keys.PERMISSION_EDIT_REMOVE, r.name());
+        }
     }
 
     private static Verb verb(String word) {
