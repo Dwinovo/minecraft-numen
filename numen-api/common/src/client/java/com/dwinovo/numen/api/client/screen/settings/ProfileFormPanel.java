@@ -164,8 +164,7 @@ public final class ProfileFormPanel {
     /** 检测的答复按请求号交回,只认最近一次发的那个(表单重开后,旧的答复也不认)。 */
     private final LatestReply checkReply = new LatestReply();
 
-    /** 余额查询:开关、测试按钮、请求头编辑框;测试答复同样只认最近一次。 */
-    private Toggle balanceToggle;
+    /** 余额查询:测试按钮、请求头编辑框;测试答复同样只认最近一次。 */
     private Button balanceTestButton;
     private MultilineTextField balanceHeadersField;
     private Dropdown balanceTemplate;
@@ -471,8 +470,8 @@ public final class ProfileFormPanel {
         boolean on = balanceOn();
         int ry = by;
         labelWidgetAt(bx, ry, Math.max(40, bw - Toggle.W - 8), ModLanguageData.Keys.PROVIDER_BALANCE);
-        balanceToggle = ui.add(new Toggle(on, this::setBalanceEnabled));
-        balanceToggle.setBounds(bx + bw - Toggle.W, ry, Toggle.W, Toggle.H);
+        Toggle toggle = ui.add(new Toggle(on, this::setBalanceEnabled));
+        toggle.setBounds(bx + bw - Toggle.W, ry, Toggle.W, Toggle.H);
         ry += NumenStyle.ROW_PITCH;
 
         balanceTestButton = ui.add(new Button(t(ModLanguageData.Keys.PROVIDER_BALANCE_TEST),
@@ -575,11 +574,16 @@ public final class ProfileFormPanel {
 
     /** 草稿此刻生效的查询配置(没开启也算):按地址找预设,档案里的字段盖上去。 */
     private BalanceSpec effectiveBalance() {
+        String base = effectiveBase();
+        return BalanceSpec.effective(BalancePresets.hostOf(base), base, draft.balance);
+    }
+
+    private String effectiveBase() {
         String base = nz(draft.baseUrl);
         if (base.isBlank() && answer.preview() != null) {
             base = answer.preview().baseUrl();
         }
-        return BalanceSpec.effective(BalancePresets.hostOf(base), base, draft.balance);
+        return base;
     }
 
     private boolean balanceOn() {
@@ -600,7 +604,15 @@ public final class ProfileFormPanel {
         if (spec == null) {
             spec = BalanceSpec.EMPTY;
         }
-        draft.balance = spec.withEnabled(on).toJson();
+        JsonObject balance = spec.withEnabled(on).toJson();
+        if (draft.balance == null) {
+            // 第一次从"自动"打开：记住是哪个预设，下拉仍显示它的名字；改过字段后才算自定义。
+            String detected = BalancePresets.detectId(BalancePresets.hostOf(effectiveBase()));
+            if (detected != null) {
+                balance.addProperty("preset", detected);
+            }
+        }
+        draft.balance = balance;
         relayout();
     }
 
@@ -719,7 +731,7 @@ public final class ProfileFormPanel {
             headers.addProperty(name, value);
         }
         if (balanceHeadersField != null) {
-            balanceHeadersField.setError(bad ? t(ModLanguageData.Keys.PROVIDER_BALANCE_HEADERS) : null);
+            balanceHeadersField.setError(bad ? t(ModLanguageData.Keys.PROVIDER_BALANCE_HEADERS_BAD) : null);
         }
         if (!bad) {
             JsonObject balance = balanceJson();
@@ -738,7 +750,7 @@ public final class ProfileFormPanel {
             return;
         }
         if (balanceHeadersField != null && balanceHeadersField.hasError()) {
-            resultAlert.show(InlineAlert.Severity.WARNING, t(ModLanguageData.Keys.PROVIDER_BALANCE_HEADERS));
+            resultAlert.show(InlineAlert.Severity.WARNING, t(ModLanguageData.Keys.PROVIDER_BALANCE_HEADERS_BAD));
             return;
         }
         testingBalance = true;

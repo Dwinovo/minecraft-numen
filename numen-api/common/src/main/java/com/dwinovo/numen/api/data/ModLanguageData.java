@@ -209,6 +209,7 @@ public final class ModLanguageData {
         public static final String PROVIDER_BALANCE_URL           = "numen.provider.balance.url";
         public static final String PROVIDER_BALANCE_METHOD        = "numen.provider.balance.method";
         public static final String PROVIDER_BALANCE_HEADERS       = "numen.provider.balance.headers";
+        public static final String PROVIDER_BALANCE_HEADERS_BAD   = "numen.provider.balance.headers_bad";
         public static final String PROVIDER_BALANCE_BODY          = "numen.provider.balance.body";
         public static final String PROVIDER_BALANCE_ROWS          = "numen.provider.balance.rows";
         public static final String PROVIDER_BALANCE_REMAINING     = "numen.provider.balance.remaining";
@@ -925,6 +926,7 @@ public final class ModLanguageData {
         adder.add(Keys.PROVIDER_BALANCE_URL,       "Balance endpoint");
         adder.add(Keys.PROVIDER_BALANCE_METHOD,    "Method");
         adder.add(Keys.PROVIDER_BALANCE_HEADERS,   "Headers (Name: Value; …)");
+        adder.add(Keys.PROVIDER_BALANCE_HEADERS_BAD, "Headers must be Name: Value; Name2: Value2");
         adder.add(Keys.PROVIDER_BALANCE_BODY,      "Request body");
         adder.add(Keys.PROVIDER_BALANCE_ROWS,      "Rows path");
         adder.add(Keys.PROVIDER_BALANCE_REMAINING, "Remaining path");
@@ -1787,6 +1789,7 @@ public final class ModLanguageData {
         adder.add(Keys.PROVIDER_BALANCE_URL,       "余额接口地址");
         adder.add(Keys.PROVIDER_BALANCE_METHOD,    "方法");
         adder.add(Keys.PROVIDER_BALANCE_HEADERS,   "请求头（Name: Value; …）");
+        adder.add(Keys.PROVIDER_BALANCE_HEADERS_BAD, "请求头格式应为 Name: Value; Name2: Value2");
         adder.add(Keys.PROVIDER_BALANCE_BODY,      "请求体");
         adder.add(Keys.PROVIDER_BALANCE_ROWS,      "行数组路径");
         adder.add(Keys.PROVIDER_BALANCE_REMAINING, "剩余金额路径");
