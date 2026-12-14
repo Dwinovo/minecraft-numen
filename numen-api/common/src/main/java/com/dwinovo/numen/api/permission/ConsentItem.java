@@ -30,7 +30,7 @@ import java.util.Map;
  *                   它走一步清单就不该变,否则同一件事会被当成新的征询重发
  * @param entityId   实体动作的实体 id;其余为 {@link #NO_ENTITY}
  * @param subject    方块、实体种类或物品的 id 路径({@code oak_log}、{@code wolf}、{@code diamond});指令是带 {@code /}
- *                   的整行({@code /setblock 1 64 2 stone})
+ *                   的整行({@code /setblock 1 64 2 stone});改设置的征询是改的是什么({@code tier change to allow})
  * @param icon       给主人看的图标:方块的物品形态、物品本身;实体、指令与没有物品形态的方块为 null
  * @param name       给主人看的名字(没有图标时显示):方块、物品的名字,实体种类的名字(记的是那一只时是它的名字),指令的整行
  * @param key        "以后都允许"记进名单的名字,{@link Action#key} 那一个;也是任务期授权认的"同一个名字"。
@@ -49,14 +49,15 @@ public record ConsentItem(Verb kind, BlockPos pos, int entityId, String subject,
     }
 
     /**
-     * 她要放宽主人设置的一条征询(调松一个档位、往名单里加一项):她自己不能做,主人点头才写。卡上写成她没法自己跑的那条命令,
-     * 主人看得懂,也能自己敲。不能"以后都允许"。
+     * 她要放宽主人设置的一条征询(调松一个档位、往名单里加一项):她自己不能做,主人点头才写。问的是被改的那种动作,
+     * 对象的位置上写改的是什么。不能"以后都允许"。
      *
-     * @param line 不带前导 {@code /} 的整行命令,如 {@code numen permission set Aria break allow}
+     * @param verb   改的是哪种动作的设置
+     * @param change 改的是什么,给模型的英文({@code tier change to allow}、{@code never-ask entry minecraft:wheat})
+     * @param shown  给主人看的:这种动作以后怎么办
      */
-    public static ConsentItem settingsEdit(String line) {
-        String shown = "/" + line;
-        return new ConsentItem(Verb.COMMAND, null, NO_ENTITY, shown, null, Component.literal(shown), "",
+    public static ConsentItem settingsEdit(Verb verb, String change, Component shown) {
+        return new ConsentItem(verb, null, NO_ENTITY, change, null, shown, "",
                 "changes the owner's permission settings",
                 Component.translatable(ModLanguageData.Keys.PERMISSION_SETTINGS_EDIT), 1);
     }
