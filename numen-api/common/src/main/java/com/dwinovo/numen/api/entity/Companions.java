@@ -748,7 +748,7 @@ public final class Companions {
     }
 
     /** 主人名下叫这个名字的同伴(大小写不计,同名的都算)。 */
-    private static List<UUID> idsByName(MinecraftServer server, UUID ownerUuid, String name) {
+    static List<UUID> idsByName(MinecraftServer server, UUID ownerUuid, String name) {
         List<UUID> ids = new ArrayList<>();
         for (Map.Entry<UUID, CompanionRegistry.Entry> e : CompanionRegistry.get(server).ownedBy(ownerUuid)) {
             if (e.getValue().name().equalsIgnoreCase(name)) ids.add(e.getKey());

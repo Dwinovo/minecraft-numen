@@ -633,9 +633,12 @@ public final class ModLanguageData {
         public static final String COMMAND_TOKEN_ROW = "numen.command.token_row";
         public static final String COMMAND_TOKEN_REVOKED = "numen.command.token_revoked";
         public static final String COMMAND_TOKEN_NOT_FOUND = "numen.command.token_not_found";
-        public static final String COMMAND_TOKEN_NO_COMPANION = "numen.command.token_no_companion";
         public static final String COMMAND_TOKEN_COPIED = "numen.command.token_copied";
-        public static final String COMMAND_TOKEN_USAGE = "numen.command.token_usage";
+        public static final String COMMAND_TOKEN_SCOPE_ALL = "numen.command.token_scope_all";
+        public static final String COMMAND_TOKEN_SCOPE_SOME = "numen.command.token_scope_some";
+        public static final String COMMAND_TOKEN_NEVER_EXPIRES = "numen.command.token_never_expires";
+        public static final String COMMAND_TOKEN_EXPIRED = "numen.command.token_expired";
+        public static final String COMMAND_TOKEN_EXPIRES_IN = "numen.command.token_expires_in";
         public static final String DEBUG_ON          = "numen.debug.on";
         public static final String DEBUG_OFF         = "numen.debug.off";
 
@@ -671,8 +674,6 @@ public final class ModLanguageData {
         public static final String CMD_COMPACT_QUEUED = "numen.cmd.compact_queued";
         public static final String CMD_GOAL = "numen.cmd.goal";
         public static final String CMD_GOAL_ARGS = "numen.cmd.goal_args";
-        public static final String CMD_TOKEN = "numen.cmd.token";
-        public static final String CMD_TOKEN_ARGS = "numen.cmd.token_args";
         public static final String CMD_GOAL_NONE_TO_CLEAR = "numen.cmd.goal_none_to_clear";
         public static final String CMD_GOAL_CLEARED = "numen.cmd.goal_cleared";
         public static final String CMD_GOAL_REPLACED = "numen.cmd.goal_replaced";
@@ -753,7 +754,7 @@ public final class ModLanguageData {
         adder.add("numen.brain.start_failed", "Could not start the server: %s");
         adder.add("numen.brain.endpoint", "Endpoint");
         adder.add("numen.brain.token", "Access tokens");
-        adder.add("numen.brain.token_how", "Run /numen token create in game");
+        adder.add("numen.brain.token_how", "Run /numen token create brain in game");
         adder.add("numen.brain.copy", "Copy");
         adder.add("numen.brain.copy_prompt", "Copy setup prompt");
         adder.add("numen.brain.copied", "✔ Copied");
@@ -1445,9 +1446,12 @@ public final class ModLanguageData {
         adder.add(Keys.COMMAND_TOKEN_ROW, "%s — %s, %s, %s");
         adder.add(Keys.COMMAND_TOKEN_REVOKED, "Revoked token %s; sessions using it are disconnected.");
         adder.add(Keys.COMMAND_TOKEN_NOT_FOUND, "You have no token %s");
-        adder.add(Keys.COMMAND_TOKEN_NO_COMPANION, "You have no companion named '%s'");
         adder.add(Keys.COMMAND_TOKEN_COPIED, "%s… (copied to the clipboard)");
-        adder.add(Keys.COMMAND_TOKEN_USAGE, "/token create <brain|channel> [all|<companion>] [days] | list | revoke <id>");
+        adder.add(Keys.COMMAND_TOKEN_SCOPE_ALL, "all companions");
+        adder.add(Keys.COMMAND_TOKEN_SCOPE_SOME, "%s companion(s)");
+        adder.add(Keys.COMMAND_TOKEN_NEVER_EXPIRES, "never expires");
+        adder.add(Keys.COMMAND_TOKEN_EXPIRED, "expired");
+        adder.add(Keys.COMMAND_TOKEN_EXPIRES_IN, "expires in %s h");
         adder.add(Keys.DEBUG_ON,          "Debug mode on: UI text shown unfiltered");
         adder.add(Keys.DEBUG_OFF,         "Debug mode off");
         adder.add(Keys.LOOP_GONE, "She is gone");
@@ -1513,8 +1517,6 @@ public final class ModLanguageData {
         adder.add(Keys.CMD_COMPACT_QUEUED, "Compacting is queued; it starts when she finishes this turn");
         adder.add(Keys.CMD_GOAL, "Long-term goal: she keeps at it turn after turn");
         adder.add(Keys.CMD_GOAL_ARGS, "<what to do> | clear");
-        adder.add(Keys.CMD_TOKEN, "Tokens for the external brain endpoint: create, list, revoke");
-        adder.add(Keys.CMD_TOKEN_ARGS, "create <brain|channel> [all|<companion>] [days] | list | revoke <id>");
         adder.add(Keys.CMD_GOAL_NONE_TO_CLEAR, "There was no goal.");
         adder.add(Keys.CMD_GOAL_CLEARED, "Cleared: %s");
         adder.add(Keys.CMD_GOAL_REPLACED, "Replaced the old one: %s");
@@ -1599,7 +1601,7 @@ public final class ModLanguageData {
         adder.add("numen.brain.start_failed", "服务器启动失败:%s");
         adder.add("numen.brain.endpoint", "接入端点");
         adder.add("numen.brain.token", "访问令牌");
-        adder.add("numen.brain.token_how", "在游戏里用 /numen token create 发");
+        adder.add("numen.brain.token_how", "在游戏里用 /numen token create brain 发");
         adder.add("numen.brain.copy", "复制");
         adder.add("numen.brain.copy_prompt", "复制接入提示词");
         adder.add("numen.brain.copied", "✔ 已复制");
@@ -2289,9 +2291,12 @@ public final class ModLanguageData {
         adder.add(Keys.COMMAND_TOKEN_ROW, "%s — %s,%s,%s");
         adder.add(Keys.COMMAND_TOKEN_REVOKED, "已作废令牌 %s,用它的会话已断开。");
         adder.add(Keys.COMMAND_TOKEN_NOT_FOUND, "你没有令牌 %s");
-        adder.add(Keys.COMMAND_TOKEN_NO_COMPANION, "你没有叫「%s」的同伴");
         adder.add(Keys.COMMAND_TOKEN_COPIED, "%s…(已复制到剪贴板)");
-        adder.add(Keys.COMMAND_TOKEN_USAGE, "/token create <brain|channel> [all|<同伴>] [天数] | list | revoke <编号>");
+        adder.add(Keys.COMMAND_TOKEN_SCOPE_ALL, "全部同伴");
+        adder.add(Keys.COMMAND_TOKEN_SCOPE_SOME, "%s 只同伴");
+        adder.add(Keys.COMMAND_TOKEN_NEVER_EXPIRES, "不过期");
+        adder.add(Keys.COMMAND_TOKEN_EXPIRED, "已过期");
+        adder.add(Keys.COMMAND_TOKEN_EXPIRES_IN, "%s 小时后过期");
         adder.add(Keys.DEBUG_ON,          "调试模式已开:UI 文本不过滤直出");
         adder.add(Keys.DEBUG_OFF,         "调试模式已关");
         adder.add(Keys.LOOP_GONE, "她已经不在了");
@@ -2357,8 +2362,6 @@ public final class ModLanguageData {
         adder.add(Keys.CMD_COMPACT_QUEUED, "整理记忆已排上,她手上这轮完就走");
         adder.add(Keys.CMD_GOAL, "长期目标:她会一轮接一轮做下去");
         adder.add(Keys.CMD_GOAL_ARGS, "<要做什么> | clear");
-        adder.add(Keys.CMD_TOKEN, "外部大脑端点的令牌:发、列、作废");
-        adder.add(Keys.CMD_TOKEN_ARGS, "create <brain|channel> [all|<同伴>] [天数] | list | revoke <编号>");
         adder.add(Keys.CMD_GOAL_NONE_TO_CLEAR, "本来就没有目标。");
         adder.add(Keys.CMD_GOAL_CLEARED, "清掉了:%s");
         adder.add(Keys.CMD_GOAL_REPLACED, "换掉了原来的:%s");
