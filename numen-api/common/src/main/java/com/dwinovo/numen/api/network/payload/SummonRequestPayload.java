@@ -11,7 +11,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 
 /**
- * Client → Server: 主人在召唤卡上按名字召唤一只同伴。和 {@code /numen player summon} 同一个入口({@link Companions#summonFor}),
+ * Client → Server: 主人在召唤卡上按名字召唤一只同伴,入口是 {@link Companions#summonFor},
  * 召唤是按(主人,名字)幂等的:再召唤已有的名字就是叫醒她。
  *
  * <p>名字是唯一必填的,限定 Minecraft 官方命名规则(3~16 位英文/数字/下划线)。召唤卡上改过的配置({@link SummonSetup}:三项库绑定、
