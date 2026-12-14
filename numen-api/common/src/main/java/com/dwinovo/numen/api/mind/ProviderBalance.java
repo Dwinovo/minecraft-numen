@@ -109,6 +109,11 @@ final class ProviderBalance {
     }
 
     private static BalanceResult failed(Throwable error) {
-        return BalanceResult.failed(error == null ? "unknown error" : String.valueOf(error.getMessage()));
+        if (error == null) {
+            return BalanceResult.failed("unknown error");
+        }
+        String said = error.getMessage();
+        return BalanceResult.failed(said == null || said.isBlank()
+                ? error.getClass().getSimpleName() : said);
     }
 }

@@ -39,6 +39,17 @@ public record BalanceSpec(boolean enabled, String preset, String url, String met
         method = method == null || method.isBlank() ? GET : method.strip().toUpperCase(Locale.ROOT);
         headers = headers == null ? new JsonObject() : headers.deepCopy();
         scale = scale == 0 ? 1 : scale;
+        preset = blankToNull(preset);
+        body = blankToNull(body);
+        rows = blankToNull(rows);
+        remaining = blankToNull(remaining);
+        used = blankToNull(used);
+        total = blankToNull(total);
+        unit = blankToNull(unit);
+        unitPath = blankToNull(unitPath);
+        plan = blankToNull(plan);
+        success = blankToNull(success);
+        message = blankToNull(message);
     }
 
     public static final BalanceSpec EMPTY = new BalanceSpec(false, null, "", GET, new JsonObject(),
@@ -159,5 +170,9 @@ public record BalanceSpec(boolean enabled, String preset, String url, String met
 
     private static String nz(String s) {
         return s == null ? "" : s;
+    }
+
+    private static String blankToNull(String s) {
+        return s == null || s.isBlank() ? null : s;
     }
 }

@@ -68,7 +68,7 @@ public final class BalanceQuery {
             request = request(spec, key, base, provider, model, uri);
         } catch (RuntimeException badRequest) {
             return CompletableFuture.completedFuture(BalanceResult.failed(
-                    "Invalid balance request: " + causeText(badRequest)));
+                    redact("Invalid balance request: " + causeText(badRequest), key)));
         }
 
         HttpClient client = HttpLlmTransport.newClient(proxy);
@@ -77,12 +77,15 @@ public final class BalanceQuery {
         return client.sendAsync(request, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8))
                 .handle((response, error) -> {
                     if (error != null) {
-                        BalanceResult failed = BalanceResult.failed(causeText(unwrap(error)));
+                        BalanceResult failed = BalanceResult.failed(redact(causeText(unwrap(error)), key));
                         AiLog.LOG.debug("[numen-balance] {} {} -> {} {}", request.method(), origin,
                                 failed.state(), failed.error());
                         return failed;
                     }
                     BalanceResult result = parse(spec, response.statusCode(), response.body());
+                    if (result.error() != null && !result.error().isBlank()) {
+                        result = new BalanceResult(result.state(), result.rows(), redact(result.error(), key));
+                    }
                     AiLog.LOG.debug("[numen-balance] {} {} -> {} {}", request.method(), origin,
                             result.state(), result.error() == null ? "" : result.error());
                     return result;
@@ -286,5 +289,13 @@ public final class BalanceQuery {
         String said = error.getMessage();
         String text = said == null || said.isBlank() ? error.getClass().getSimpleName() : said;
         return text.length() > 300 ? text.substring(0, 300) + "..." : text;
+    }
+
+    /** 错误话里可能带着地址或厂家回显的 key，不要把它写进日志或界面。 */
+    private static String redact(String text, String key) {
+        if (text == null || key == null || key.isBlank()) {
+            return text;
+        }
+        return text.replace(key, "***");
     }
 }
