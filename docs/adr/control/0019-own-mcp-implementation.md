@@ -90,3 +90,8 @@ OAuth 的通用部分(授权服务器元数据、动态注册、PKCE、授权请
 
 客户端去掉 stdio,接进来的服务器只走 Streamable HTTP,见 [0037](0037-mcp-client-http-only.md)。上文决定 3 客户端的"与 stdio 子进程"、决定 4 的
 `StdioClientTransport` 与 `McpLink` 里 Windows 的 `cmd /c` 都已不存在。
+
+## 修订(2026-12-14)
+
+令牌命令回到 `/numen token`:这一行由服务端的指令树解析,发、列、作废由发令人的客户端做(令牌库在他的电脑上,明文不经过服务器);
+对话框里的会话命令 `/token` 已删。上一条修订里"改为客户端的会话命令 `/token`"不再成立。
