@@ -26,9 +26,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 /**
- * {@code /numen} 这棵树的形状与观众:玩家的管理指令(权限、征询、drive……)每条都解析到有执行体的节点、参数取得到,
- * 写错的解析不通;整个根只给不是她的来源,她一条都解析不通。执行与鉴权(只认主人)、真服务器发给玩家的指令树,在 GameTest
- * 里钉。
+ * {@code /numen} 这棵树的形状与观众:玩家的指令(令牌、设置、drive……)每条都解析到有执行体的节点、参数取得到,
+ * 写错的解析不通;整个根只给不是她的来源,她一条都解析不通。执行、真服务器发给玩家的指令树,在 GameTest 里钉。
  */
 @Tag("mc")
 class NumenCommandsTest {
@@ -101,42 +100,6 @@ class NumenCommandsTest {
     }
 
     @Test
-    void settingsAreShownSetAndPresetPerCompanion() {
-        assertEquals("Aria", runs("numen permission show Aria").get("name").getResult());
-        assertEquals("drop", runs("numen permission set Aria drop allow").get("verb").getResult());
-        runs("numen permission set Aria use_item deny");
-        assertEquals("observe", runs("numen permission preset Aria observe").get("preset").getResult());
-        runs("numen permission preset Aria bypass");
-        runs("numen permission preset Aria factory");
-        assertTrue(fails("numen permission set Aria drop"), "a tier is required");
-        assertTrue(fails("numen permission preset Aria"), "a preset is required");
-    }
-
-    @Test
-    void theNeverAskListTakesAVerbAndAnEntry() {
-        assertEquals("minecraft:stone",
-                runs("numen permission list add Aria break minecraft:stone").get("entry").getResult());
-        runs("numen permission list remove Aria break minecraft:stone");
-        assertEquals("setblock", runs("numen permission list add Aria command setblock").get("entry").getResult());
-        assertTrue(fails("numen permission list add Aria break"), "an entry is required");
-        assertTrue(fails("numen permission list clear Aria break x"), "only add and remove");
-    }
-
-    @Test
-    void consentTakesAnIdAndAnOptionalNote() {
-        Map<String, ParsedArgument<CommandSourceStack, ?>> bare = runs("numen consent allow 42");
-        assertEquals(42L, bare.get("id").getResult());
-        Map<String, ParsedArgument<CommandSourceStack, ?>> noted = runs("numen consent deny 7 那是我的柱子 别动");
-        assertEquals("那是我的柱子 别动", noted.get("note").getResult());
-        assertEquals("小心点", runs("numen consent allow 7 小心点").get("note").getResult(), "允许也能附一句话");
-        runs("numen consent remember 9");
-        runs("numen consent deny 9");
-        assertEquals("小心点", runs("numen consent remember 9 小心点").get("note").getResult());
-        assertTrue(fails("numen consent allow"), "a request id is required");
-        assertTrue(fails("numen consent maybe 3"));
-    }
-
-    @Test
     void aTokenTakesARoleThenWhichCompanionsThenHowManyDays() {
         runs("numen token create brain");
         runs("numen token create channel all");
@@ -159,11 +122,11 @@ class NumenCommandsTest {
         assertTrue(fails("numen drive Aria numen.task.status()", source(null).withPermission(net.minecraft.server.permissions.LevelBasedPermissionSet.ALL)), "drive is for ops");
     }
 
-    /** 管理同伴的指令只给玩家:她召唤不了同伴、改不了权限、答不了征询、drive 不了别人。 */
+    /** 这棵树只给玩家:她开不了设置、发不了令牌、drive 不了别人。 */
     @Test
     void thePlayersVerbsAreNotHers() {
-        for (String line : new String[]{"numen player summon Aria", "numen permission show Aria",
-                "numen consent allow 42", "numen settings", "numen token list", "numen drive Aria numen.task.status()"}) {
+        for (String line : new String[]{"numen settings", "numen debug", "numen token list",
+                "numen drive Aria numen.task.status()"}) {
             runs(line, console);
             assertTrue(fails(line, her), "she can reach " + line);
         }
@@ -182,19 +145,19 @@ class NumenCommandsTest {
         assertThrows(IllegalStateException.class,
                 () -> NumenCommands.plug(net.minecraft.commands.Commands.literal("gt_live")));
         assertThrows(IllegalStateException.class,
-                () -> NumenCommands.plug(net.minecraft.commands.Commands.literal("permission")));
+                () -> NumenCommands.plug(net.minecraft.commands.Commands.literal("settings")));
 
         handle.close();
         assertTrue(fails("numen gt_live"));
         assertTrue(dispatcher.getRoot().getChild(NumenCommands.ROOT).getChildren().stream()
                 .noneMatch(n -> n.getName().equals("gt_live")));
-        runs("numen permission show Aria");
+        runs("numen settings");
     }
 
     /** 同名的一格挂两次:Brigadier 会悄悄并成一格,留下先来那一格的观众,所以当场抛出。 */
     @Test
     void aNameUnderNumenIsGraftedOnce() {
         assertThrows(IllegalStateException.class, () -> NumenCommands.graft(dispatcher,
-                net.minecraft.commands.Commands.literal("permission")));
+                net.minecraft.commands.Commands.literal("settings")));
     }
 }

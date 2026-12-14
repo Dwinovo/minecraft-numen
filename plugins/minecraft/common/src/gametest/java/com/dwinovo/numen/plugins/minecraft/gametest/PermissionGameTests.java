@@ -477,14 +477,12 @@ public class PermissionGameTests {
         });
     }
 
-    /** 以玩家 {@code who} 的身份跑一条命令,和在聊天栏里敲的一样;回话(成功与失败的)收进返回的列表。 */
-    private static List<String> runAs(ServerPlayer who, String command) {
-        List<String> said = new ArrayList<>();
-        net.minecraft.commands.CommandSource capture =
-                com.dwinovo.numen.api.gametest.GameTestWorld.hearing(message -> said.add(message.getString()));
-        who.level().getServer().getCommands().performPrefixedCommand(who.createCommandSourceStack().withSource(capture),
-                command);
-        return said;
+    /** 玩家 {@code who} 在答复框上答一条征询:发来的就是这个包。 */
+    private static void cardAnswer(ServerPlayer who, NumenPlayer companion, long id,
+                                   com.dwinovo.numen.api.permission.ConsentAnswer.Decision decision, String note) {
+        com.dwinovo.numen.api.network.payload.ConsentReplyPayload.handle(
+                new com.dwinovo.numen.api.network.payload.ConsentReplyPayload(companion.getUUID(), id, decision, note),
+                who);
     }
 
     private static com.dwinovo.numen.api.permission.PermissionStore storeOf(ServerPlayer owner) {
@@ -492,12 +490,12 @@ public class PermissionGameTests {
     }
 
     /**
-     * {@code /numen consent} 与卡片是同一个入口:第一次丢钻石由卡片的网络载荷答复,第二次丢绿宝石由主人敲命令
-     * "以后都允许"答复——两次都丢了、回执都交代主人允许了(第一次带着附言原话,记住的那次还交代记下了哪一项);记住之后第三次丢绿宝石
-     * 不再问,名单里多了一项。别人敲命令答不了;答一个没挂着的号说清楚没有。
+     * 卡片的答复只认主人:第一次丢钻石,别人发来的答复不算数、卡还挂着,主人答"允许"并附一句话;第二次丢绿宝石主人答
+     * "以后都允许"——两次都丢了、回执都交代主人允许了(第一次带着附言原话,记住的那次还交代记下了哪一项);记住之后第三次丢绿宝石
+     * 不再问,名单里多了一项。答一个没挂着的号什么都不动。
      */
     @GameTest(template = "floor16", timeoutTicks = 200, batch = "numen_permission")
-    public static void consent_command_answers_like_the_card(GameTestHelper helper) {
+    public static void a_card_answer_counts_only_from_the_owner(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         NumenPlayer companion = spawnAt(helper, "gametest_almoner", new BlockPos(4, 2, 4), false);
         ServerPlayer owner = presentSeatedPlayer(helper, companion, "gametest_beggar");
@@ -512,14 +510,11 @@ public class PermissionGameTests {
             switch (step[0]) {
                 case 0 -> {
                     if (pending != null) {
-                        List<String> said = runAs(stranger, "numen consent allow " + pending.id());
-                        Checks.assertTrue(helper, said.stream().anyMatch(m -> m.contains("not yours")),
-                                "a stranger's answer was not turned away: " + said);
-                        Checks.assertTrue(helper, desk(companion).pending() == pending, "a stranger's command settled it");
-                        com.dwinovo.numen.api.network.payload.ConsentReplyPayload.handle(
-                                new com.dwinovo.numen.api.network.payload.ConsentReplyPayload(companion.getUUID(),
-                                        pending.id(), com.dwinovo.numen.api.permission.ConsentAnswer.Decision.ALLOW_ONCE,
-                                        "小心点"), owner);
+                        cardAnswer(stranger, companion, pending.id(),
+                                com.dwinovo.numen.api.permission.ConsentAnswer.Decision.ALLOW_ONCE, "");
+                        Checks.assertTrue(helper, desk(companion).pending() == pending, "a stranger's answer settled it");
+                        cardAnswer(owner, companion, pending.id(),
+                                com.dwinovo.numen.api.permission.ConsentAnswer.Decision.ALLOW_ONCE, "小心点");
                         step[0] = 1;
                     }
                 }
@@ -535,9 +530,8 @@ public class PermissionGameTests {
                 }
                 case 2 -> {
                     if (pending != null) {
-                        List<String> said = runAs(owner, "numen consent remember " + pending.id());
-                        Checks.assertTrue(helper, said.stream().anyMatch(m -> m.contains("Answered consent request")),
-                                "the owner's command was not taken: " + said);
+                        cardAnswer(owner, companion, pending.id(),
+                                com.dwinovo.numen.api.permission.ConsentAnswer.Decision.ALLOW_REMEMBER, "");
                         step[0] = 3;
                     }
                 }
@@ -545,7 +539,7 @@ public class PermissionGameTests {
                     if (calls[1].done()) {
                         Checks.assertTrue(helper, calls[1].succeeded()
                                         && calls[1].outcome().contains("remembered it"),
-                                "the command answer did not go through: " + calls[1].outcome());
+                                "the remembering answer did not go through: " + calls[1].outcome());
                         calls[2] = lua(companion, "minecraft.inv.drop(\"minecraft:emerald\", {count = 2})");
                         step[0] = 4;
                     }
@@ -568,9 +562,10 @@ public class PermissionGameTests {
             Checks.assertTrue(helper, storeOf(owner).settingsOf(companion.getUUID()).names(
                             com.dwinovo.numen.permission.Verb.DROP).equals(List.of("minecraft:emerald")),
                     "the remembered name: " + storeOf(owner).settingsOf(companion.getUUID()).entries());
-            List<String> stale = runAs(owner, "numen consent deny 987654321");
-            Checks.assertTrue(helper, stale.stream().anyMatch(m -> m.contains("No pending consent request")),
-                    "answering a missing request did not say so: " + stale);
+            Checks.assertTrue(helper, com.dwinovo.numen.api.permission.ConsentDesk.reply(owner, companion, 987654321L,
+                            com.dwinovo.numen.api.permission.ConsentAnswer.Decision.DENY, "")
+                            == com.dwinovo.numen.api.permission.ConsentDesk.Reply.NOT_PENDING,
+                    "answering a missing request was taken");
             CompanionFactory.despawn(level.getServer(), companion);
             leave(owner);
             leave(stranger);
@@ -668,8 +663,8 @@ public class PermissionGameTests {
         BlockPos chest = chestWithDiamonds(helper, new BlockPos(6, 2, 5), 3);
         NumenPlayer companion = spawnAt(helper, "gametest_borrower", new BlockPos(4, 2, 5), false);
         ServerPlayer owner = presentSeatedPlayer(helper, companion, "gametest_lender");
-        List<String> set = runAs(owner, "numen permission set " + companion.getName().getString() + " use_block ask");
-        Checks.assertTrue(helper, set.stream().anyMatch(m -> m.contains("use_block is now ask")), "the tier was not set: " + set);
+        storeOf(owner).edit(companion.getUUID(), new com.dwinovo.numen.permission.Edit.SetTier(
+                com.dwinovo.numen.permission.Verb.USE_BLOCK, com.dwinovo.numen.permission.Tier.ASK));
         ToolRun take = lua(companion, "minecraft.container.take(" + xyz(chest) + ", \"minecraft:diamond\")");
         boolean[] asked = new boolean[1];
         helper.onEachTick(() -> {
@@ -804,7 +799,7 @@ public class PermissionGameTests {
     }
 
     /**
-     * 主人用命令把"挖方块"定成不许:收下。她 minecraft.use.hit 左键打石头被拒、理由是主人的这一档,石头还在;主人再把它定回许,同一块石头
+     * 主人把"挖方块"定成不许。她 minecraft.use.hit 左键打石头被拒、理由是主人的这一档,石头还在;主人再把它定回许,同一块石头
      * 就挖掉了。从头到尾不弹卡。
      */
     @GameTest(template = "floor16", timeoutTicks = 200, batch = "numen_permission")
@@ -814,10 +809,8 @@ public class PermissionGameTests {
         level.setBlockAndUpdate(helper.absolutePos(stoneRel), Blocks.STONE.defaultBlockState());
         ServerPlayer owner = presentSeatedPlayer(helper, null, "gametest_house_owner");
         NumenPlayer companion = adopted(spawnAt(helper, "gametest_house_sitter", new BlockPos(4, 2, 5), true), owner);
-        String name = companion.getName().getString();
-
-        List<String> set = runAs(owner, "numen permission set " + name + " break deny");
-        Checks.assertTrue(helper, set.stream().anyMatch(m -> m.contains("break is now deny")), "the tier was not set: " + set);
+        storeOf(owner).edit(companion.getUUID(), new com.dwinovo.numen.permission.Edit.SetTier(
+                com.dwinovo.numen.permission.Verb.BREAK, com.dwinovo.numen.permission.Tier.DENY));
 
         ToolRun[] calls = new ToolRun[2];
         int[] step = {0};
@@ -829,9 +822,8 @@ public class PermissionGameTests {
         helper.onEachTick(() -> {
             asked[0] |= desk(companion).pending() != null;
             if (step[0] == 1 && calls[0].done()) {
-                List<String> back = runAs(owner, "numen permission set " + name + " break allow");
-                Checks.assertTrue(helper, back.stream().anyMatch(m -> m.contains("break is now allow")),
-                        "the tier was not set back: " + back);
+                storeOf(owner).edit(companion.getUUID(), new com.dwinovo.numen.permission.Edit.SetTier(
+                        com.dwinovo.numen.permission.Verb.BREAK, com.dwinovo.numen.permission.Tier.ALLOW));
                 calls[1] = click(helper, companion, "left", stoneRel);
                 step[0] = 2;
             }
@@ -880,9 +872,9 @@ public class PermissionGameTests {
                 case 1 -> {
                     if (pending != null) {
                         var item = pending.items().get(0);
-                        Checks.assertTrue(helper, item.name().getString().equals(
-                                        "/numen permission set gametest_scribe drop allow") && item.remembering() == null,
-                                "the card is not the command she cannot run herself, or can be remembered: " + item);
+                        Checks.assertTrue(helper, item.kind() == com.dwinovo.numen.permission.Verb.DROP
+                                        && item.subject().equals("tier change to allow") && item.remembering() == null,
+                                "the card does not say drop is to be allowed, or can be remembered: " + item);
                         Checks.assertTrue(helper, storeOf(owner).settingsOf(companion.getUUID()).tier(
                                         com.dwinovo.numen.permission.Verb.DROP) == com.dwinovo.numen.permission.Tier.ASK,
                                 "changed before the owner answered");
@@ -912,8 +904,8 @@ public class PermissionGameTests {
                 }
                 case 5 -> {
                     if (pending != null) {
-                        Checks.assertTrue(helper, pending.items().get(0).name().getString().equals(
-                                        "/numen permission list add gametest_scribe break minecraft:wheat"),
+                        Checks.assertTrue(helper, pending.items().get(0).kind() == com.dwinovo.numen.permission.Verb.BREAK
+                                        && pending.items().get(0).subject().equals("never-ask entry minecraft:wheat"),
                                 "the list card: " + pending.items());
                         desk(companion).answer(pending.id(),
                                 com.dwinovo.numen.api.permission.ConsentAnswer.Decision.ALLOW_ONCE, "");
@@ -1058,8 +1050,8 @@ public class PermissionGameTests {
         NumenPlayer companion = spawnAt(helper, "gametest_thrower", new BlockPos(4, 2, 4), false);
         ServerPlayer owner = presentSeatedOwner(helper, companion, "gametest_thrower_owner");
         companion.getInventory().add(new ItemStack(Items.SNOWBALL, 4));
-        List<String> set = runAs(owner, "numen permission set gametest_thrower use_item deny");
-        Checks.assertTrue(helper, set.stream().anyMatch(m -> m.contains("use_item is now deny")), "the tier was not set: " + set);
+        storeOf(owner).edit(companion.getUUID(), new com.dwinovo.numen.permission.Edit.SetTier(
+                com.dwinovo.numen.permission.Verb.USE_ITEM, com.dwinovo.numen.permission.Tier.DENY));
         ToolRun[] calls = new ToolRun[2];
         int[] step = {0};
         boolean[] asked = new boolean[1];
@@ -1076,7 +1068,8 @@ public class PermissionGameTests {
                                 && level.getEntitiesOfClass(net.minecraft.world.entity.projectile.throwableitemprojectile.Snowball.class,
                                         new net.minecraft.world.phys.AABB(helper.absolutePos(BlockPos.ZERO)).inflate(32)).isEmpty(),
                         "a snowball left her hand though the owner said no");
-                runAs(owner, "numen permission set gametest_thrower use_item allow");
+                storeOf(owner).edit(companion.getUUID(), new com.dwinovo.numen.permission.Edit.SetTier(
+                        com.dwinovo.numen.permission.Verb.USE_ITEM, com.dwinovo.numen.permission.Tier.ALLOW));
                 calls[1] = lua(companion, "minecraft.use.item({item = \"minecraft:snowball\"})");
                 step[0] = 2;
             }
