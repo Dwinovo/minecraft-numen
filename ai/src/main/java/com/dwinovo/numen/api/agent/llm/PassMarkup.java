@@ -1,5 +1,6 @@
 package com.dwinovo.numen.api.agent.llm;
 
+import java.text.Normalizer;
 import java.util.Locale;
 
 /**
@@ -9,7 +10,8 @@ import java.util.Locale;
  * "没什么要说的"的话,它就不用凑了。整句回复只有这个词才算不开口;夹在别的话里的照原样当话说,不替她删。
  *
  * <p>认的时候不计较大小写,也不计较两头裹着的空白与排版记号(星号、下划线、反引号、引号、句点、叹号):模型常把它写成
- * {@code (Pass)}、{@code **(pass)**}、{@code (pass).}。括号要有:单独一个 pass 可能就是她要说的话。
+ * {@code (Pass)}、{@code **(pass)**}、{@code (pass).}。全角与半角是同一个字:说中文时模型把它写成 {@code （pass）}。
+ * 括号要有:单独一个 pass 可能就是她要说的话。
  */
 public final class PassMarkup {
 
@@ -26,8 +28,9 @@ public final class PassMarkup {
         return content != null && WORD.equals(bare(content));
     }
 
-    /** 去掉两头的空白与裹着的记号,转成小写。 */
-    private static String bare(String text) {
+    /** 全角半角归成一种写法(NFKC),去掉两头的空白与裹着的记号,转成小写。 */
+    private static String bare(String content) {
+        String text = Normalizer.normalize(content, Normalizer.Form.NFKC);
         int from = 0, to = text.length();
         while (from < to && wraps(text.charAt(from))) {
             from++;

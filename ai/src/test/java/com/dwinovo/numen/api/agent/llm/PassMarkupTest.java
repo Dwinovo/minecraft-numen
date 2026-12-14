@@ -14,6 +14,7 @@ class PassMarkupTest {
         assertTrue(PassMarkup.is("(pass)"));
         assertTrue(PassMarkup.is(" (pass)\n"), "两头的空白不算话");
         assertTrue(PassMarkup.is("**(Pass)**."), "大小写与裹着的排版记号不计较");
+        assertTrue(PassMarkup.is("（pass）"), "全角括号是同一个词");
         assertFalse(PassMarkup.is("(pass) I answered Alex."), "夹着别的话的照原样当话说");
         assertFalse(PassMarkup.is("pass"));
         assertFalse(PassMarkup.is(""));
@@ -26,6 +27,10 @@ class PassMarkupTest {
         assertEquals("", quiet.feed("(pa"));
         assertEquals("", quiet.feed("ss)"));
         assertEquals("", quiet.feed("\n"), "那个词后面跟着的空白也扣着");
+
+        PassMarkup.Gate wide = new PassMarkup.Gate();
+        assertEquals("", wide.feed("（pa"), "全角写的也扣着");
+        assertEquals("", wide.feed("ss）"));
 
         PassMarkup.Gate spoken = new PassMarkup.Gate();
         assertEquals("", spoken.feed("("));
