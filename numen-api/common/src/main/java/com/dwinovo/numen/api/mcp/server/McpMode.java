@@ -223,7 +223,7 @@ public final class McpMode {
         endpoint = s;
         enabled = true;
         venues.register(elicitation);
-        Constants.LOG.info("[numen-mcp] the remote endpoint is on, {}; each token is issued with /token in the companion chat", endpoint());
+        Constants.LOG.info("[numen-mcp] the remote endpoint is on, {}; each token is issued with /numen token create in the game chat", endpoint());
         if (config.lanExposed()) {
             Constants.LOG.warn("[numen-mcp] the endpoint is bound to {} over plain HTTP: tokens travel the network in clear text. "
                     + "Put a reverse proxy with HTTPS in front of it and bind the endpoint itself to loopback only", config.host());
