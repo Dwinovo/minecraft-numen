@@ -552,7 +552,7 @@ public final class LibraryDesk {
         });
     }
 
-    /** 外部大脑端点的整份状态:配置、谁连着、起服失败的原因。令牌不在这里:它们是主人在聊天里用 /token 发的。 */
+    /** 外部大脑端点的整份状态:配置、谁连着、起服失败的原因。令牌不在这里:它们是主人在游戏聊天栏里用 /numen token create 发的。 */
     private JsonObject mcpServerView() {
         McpMode mode = sources.external();
         if (mode == null) {
