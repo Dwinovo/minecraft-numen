@@ -26,7 +26,7 @@ import java.util.UUID;
  * 权限分区——主人管自己名下每只同伴的权限设置,照原型:顶上一排同伴的格子选"在看谁的",行尾是三个预设(只看、全放行、恢复出厂);
  * 下面一组八行,每种动作一个档位(分段钮,三格各有各的状态色,点哪个设哪个);再下面是她每种动作"不用问"的名单
  * ({@link LibraryListPanel}:按动作分节,右键能删)。
- * 读的是服务端的同一份({@link ClientLibraries#permission},命令 {@code /numen permission show} 读的也是它),写的都是请求,
+ * 读的是服务端的那一份({@link ClientLibraries#permission}),写的都是请求,
  * 办不办由服务端判。
  */
 final class PermissionSection extends SectionPage {

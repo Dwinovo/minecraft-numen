@@ -111,8 +111,8 @@ numen.answer(Questions.BLOCK_OWNER, "my_claims", (level, center, chunkRadius) ->
 服主在权限里不占位置:没有服务器级的档位或开关。
 
 **她(模型)自己只能往严了调**(`Edit.loosens` 是唯一的判据):把一个档位调严、从名单里删一项,直接生效、回执说清、也告诉主人;把档位调松、
-往名单里加一项,发一张征询卡经主人——卡上写成她没法自己跑的那条命令(`/numen permission set …`、`/numen permission list add …`),主人看得懂
-也能自己敲,不提供"以后都允许"。
+往名单里加一项,发一张征询卡经主人——卡问的是被改的那种动作,对象的位置上写这种动作以后怎么办("任何东西,以后一律允许""小麦,以后不用问"),
+不提供"以后都允许"。
 
 ## 五、动作分类
 
@@ -159,7 +159,7 @@ numen.answer(Questions.BLOCK_OWNER, "my_claims", (level, center, chunkRadius) ->
    世界里给涉及的方块和实体描轮廓,请求结束就撤。
 3. 答复框取代这只同伴的输入行:**允许**、**允许并说一句**、**以后都允许**(按钮上写明记下的是什么,如"以后都允许:挖 橡木原木")、
    **拒绝**、**拒绝并说一句**。允许与拒绝都可以附一句话,原话交给模型。右上角 toast 提醒按键答复。
-4. 卡片与 `/numen consent` 命令落到同一个入口 `ConsentDesk.reply`,只认主人。
+4. 卡片的答复(以及外部大脑、渠道上的答复)落到同一个入口 `ConsentDesk.reply`,只认主人。
 5. 两分钟没答、主人离线,按拒绝,理由"主人不在场,无法征得同意"。
 6. 悬着期间不占模型,没有 LLM 开销;同步动作这次调用悬着,后台任务停在原地,期限不走表。
 
@@ -179,22 +179,13 @@ numen.answer(Questions.BLOCK_OWNER, "my_claims", (level, center, chunkRadius) ->
 - 寻路不依赖权限层,经 `TerrainPolicy` 问。
 - 插件经 `numen-api` 登记回答者(§二),不碰纯逻辑。
 
-## 八、存储、命令与面板
+## 八、存储与面板
 
 **存储。** `PermissionStore`,每主人一份存档:名下每只同伴的八个档位(只存与出厂不同的)与每个动作的名单。任务期授权不落盘。
 更早的存档里的规则行与模式读不通:记一条错误日志(`the permission save holds the older rules and modes`),不生效、不迁移;
 文件不因此重写,旧内容到这份存档下一次落盘时才没有。写着此刻不认得的动作或档位的项同样记日志、不进表,别的项照读。
 
-**命令**(主人专用,只调公开接口,不复制判断):
-
-```
-/numen permission show <同伴名>                          八个档位与每个动作的名单
-/numen permission set <同伴名> <动作> <allow|ask|deny>   设一个档位
-/numen permission preset <同伴名> <observe|bypass|factory>  套预设
-/numen permission list add <同伴名> <动作> <名字>          往名单里记一项
-/numen permission list remove <同伴名> <动作> <名字>       从名单里删一项
-/numen consent <allow|remember|deny> <请求 id> [附言]
-```
+主人改设置、答征询都在面板与卡片上,没有对应的指令。
 
 她读自己的设置用 `numen.permission.settings()`;调严用 `numen.permission.set`(往严的一头)与 `numen.permission.remove`,调松用
 `numen.permission.set`(往松的一头,发卡)与 `numen.permission.add`(发卡)。

@@ -673,8 +673,7 @@ public static Pending<Switched> task(ServerCall call, Task args) {
 
 ### `/numen drive`
 
-- `/numen drive <同伴> <程序>`(OP)是一段 Lua 程序,经同一个入口跑,整张回执说给发令人。`/numen permission …`、`/numen consent …`
-  照旧。
+- `/numen drive <同伴> <程序>`(OP)是一段 Lua 程序,经同一个入口跑,整张回执说给发令人。
 - `/help` 那一套挖 Brigadier 的帮助只留给 `minecraft.command.run("help give")`:原版与模组的指令在原版的指令树上解析、执行,写不通附用法与最接近
   的候选。
 
