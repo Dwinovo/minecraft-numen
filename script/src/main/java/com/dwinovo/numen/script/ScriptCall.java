@@ -298,12 +298,14 @@ public final class ScriptCall {
             msg.append("\nstderr:\n").append(stderr.text());
         }
         if (returned != null) {
-            // 一段文字原样写,别的值写成给模型读的样子(缩略的判据和 print 同一处);太长的截掉并说明
+            // 一段文字原样写,别的值写成给模型读的 JSON(和 print 同一处);太长的留开头并说明怎么只取要的那部分
             String shown = returned instanceof String text ? text : ScriptEngine.IN_USE.display(returned);
             int whole = shown.length();
             if (whole > ScriptLimits.RETURNED_CHARS) {
                 shown = shown.substring(0, ScriptLimits.RETURNED_CHARS) + "\n[returned value cut at "
-                        + ScriptLimits.RETURNED_CHARS + " characters; it was " + whole + "]";
+                        + ScriptLimits.RETURNED_CHARS + " of " + whole + " characters. To see the rest, run a program "
+                        + "that returns only the part you need: one field (t.effects), a range of a list "
+                        + "(for i = 201, 400), or only what passes a filter.]";
             }
             msg.append("\nreturned: ").append(shown);
         }
@@ -311,8 +313,8 @@ public final class ScriptCall {
             msg.append("\nstdout:\n").append(printed.toString().stripTrailing());
             if (printedCut > 0) {
                 msg.append("\n[stdout cut at ").append(ScriptLimits.PRINTED_CHARS).append(" characters; ")
-                        .append(printedCut).append(" more were not shown — print less, or filter in the program "
-                                + "before you print]");
+                        .append(printedCut).append(" more were not shown. Print a summary instead of every step: "
+                                + "count or collect in the program and print once at the end.]");
             }
         }
         String kind = failure == null ? null : String.valueOf(failure.getOrDefault(ScriptRun.KIND, ErrorKind.RUNTIME.wire()));
