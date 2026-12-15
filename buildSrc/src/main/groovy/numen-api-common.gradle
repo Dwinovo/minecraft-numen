@@ -67,7 +67,9 @@ sourcesJar {
     with licenseTexts
 }
 
-jar {
+// 发给玩家的 jar 由哪个任务打:Loom 与 moddev 是 jar 本身,ForgeGradle 的成品是 jarJar 另打的 -all。jarJar 只从 main 的输出打,
+// jar 上配的内容它一样也拿不到,所以发出去的内容在两个任务上配同一份(纯 JVM 模块见 numen-api-loader)
+tasks.matching { it.name == 'jar' || it.name == 'jarJar' }.configureEach {
     with licenseTexts
     // mcp 模块的第三方库随这个 jar 发出:清单、各许可全文与它们的 NOTICE
     from(rootProject.file('licenses/THIRD-PARTY.txt')) { into 'META-INF/third-party' }

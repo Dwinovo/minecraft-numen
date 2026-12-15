@@ -68,8 +68,8 @@ tasks.named('sourcesJar', Jar) {
 
 // numen-ai 的类平铺进加载器发行 jar——http/prompt 从 common 源码集迁去 ai
 // 模块后,加载器不再从源码把它们编进来,这里补回,发行 jar 内容与拆分前一致。
-// numen-agent 同理:队列与目标从 common 迁去 agent 模块,类在这里平铺回来。
-tasks.named('jar', Jar) {
+// numen-agent 同理:队列与目标从 common 迁去 agent 模块,类在这里平铺回来。Forge 的成品 -all 同样要(见 numen-api-common)。
+tasks.matching { it.name == 'jar' || it.name == 'jarJar' }.configureEach {
     Modules.ALL.each { path -> from({ project(path).sourceSets.main.output }) }
     // 沙箱 Lua 的底子是 LuaJ(MIT):它的许可证随平铺进来的类一起发
     from(project(':lua').file('LICENSE')) { rename { 'LICENSE_numen-lua' } }
