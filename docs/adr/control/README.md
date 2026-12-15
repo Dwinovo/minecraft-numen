@@ -43,7 +43,7 @@ AI 怎么操控一个服务端玩家。网站上的长文是《怎么让 AI 操�
 | [0037](0037-mcp-client-http-only.md) | 12-11 | 接进来的 MCP 服务器只走 Streamable HTTP:去掉 stdio,Numen 里没有启动外部进程的代码 | 已接受,已落地;修订 0019 |
 | [0038](0038-values-shown-as-json-cut-not-folded.md) | 12-15 | 给她看的值一律写成 JSON:不按项数、深度折叠,`print` 与返回值各 3 万字封顶(对齐 Claude Code 跑命令),截断处说怎么取要的那部分 | 已接受,已落地;修订 0010 |
 | [0039](0039-flat-lua-api.md) | 12-15 | Lua API 拍平:函数直接挂在名字空间下(`minecraft.walk`、`minecraft.find_block`),不再分组;工作方块是 `<方块>_<动词>`;只算东西的库是一张表(`minecraft.shape`) | 已接受,未落地;修订 0009、0014、0029 |
-| [0040](0040-body-state-is-the-entity-question.md) | 12-15 | 身体状态就是 `ENTITY` 这道题:回答者声明字段、一个字段一个主人、结果摊平(`minecraft.self().hp`);每一轮把标了的字段写成 `<state>` JSON;原版内容从引擎挪进 Minecraft 插件;问一圈只有一处 | 已接受,未落地;修订 0020、0024 |
+| [0040](0040-body-state-is-the-entity-question.md) | 12-15 | 身体状态就是 `ENTITY` 这道题:回答者声明字段、一个字段一个主人、结果摊平(`minecraft.self().hp`);每一轮把标了的字段写成 `<state>` JSON;原版内容从引擎挪进 Minecraft 插件;问一圈只有一处 | 已接受,已落地;修订 0020、0024 |
 
 ## 沿着一件事看
 

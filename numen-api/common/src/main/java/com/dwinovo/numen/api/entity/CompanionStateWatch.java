@@ -18,18 +18,16 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * 同伴身上的状态一变就推一份给主人的客户端,让 agent 循环不必花一整轮
- * {@code status_self} 去重新发现自己带着什么、身上有什么效果。
+ * 同伴的背包与独占身体的本能一变就推一份给主人的客户端,让主人的界面(物品页、背包屏、头顶的状态)画的是新鲜的。
  *
  * <h2>为什么非推不可</h2>
- * 渲染那块提示词的代码在<b>客户端</b>,而 companion 的 36 格从不同步给客户端——原版只同步
- * 装备槽,背包是每个玩家的私有数据。客户端手上根本没有背包可遍历,而构造请求是同步的,
- * 不能现场等一个网络往返。所以只能由服务端把它推过去,让客户端的缓存始终是新鲜的。
+ * 界面在<b>客户端</b>,而 companion 的 36 格从不同步给客户端——原版只同步装备槽,背包是每个玩家的私有数据。
+ * 客户端手上根本没有背包可遍历,所以只能由服务端把它推过去,让客户端的缓存始终是新鲜的。
+ * 给模型看的身体状态(血量、效果、骑乘……)不在这里:它在服务端每一轮现问现写({@code RuntimeState}),不经客户端。
  *
  * <h2>为什么要检测变化</h2>
- * 省的不是提示词 token(那块每次请求都得带,它从不进历史),是<b>包和序列化</b>。不检测就得
- * 每 tick 推一个,20 包/秒/同伴,每包 36 个 {@code ItemStack};而客户端只在发请求那一刻读一次,
- * 她十秒不说话,那 200 个包里 199 个白发。服务器上同伴一多就更明显。
+ * 省的是<b>包和序列化</b>。不检测就得每 tick 推一个,20 包/秒/同伴,每包 36 个 {@code ItemStack};
+ * 而界面只在画的那一刻读一次,她十秒不动,那 200 个包里 199 个白发。服务器上同伴一多就更明显。
  *
  * <h2>为什么是自己遍历,不挂原版监听器</h2>
  * 原版的 {@code ContainerListener} 确实白送一份算好的 diff,但它要跟着菜单换(广播的只有
@@ -38,16 +36,7 @@ import java.util.UUID;
  * 多读四十来次——在一个 50ms 的 tick 预算里看不见。
  *
  * <h2>只认"什么物品、几个"</h2>
- * 耐久、附魔、其它组件一概不进比较。否则她每挥一镐都算变了。模型读的是"我有什么、几个"。
- *
- * <h2>效果同理:只认"有哪些、几级"</h2>
- * <b>剩余时间不进比较</b> —— 它每 tick 都在减,拿它当变化判据就是每 tick 推一个包。
- * 时长照发,由客户端按收到的时刻自己往下扣:效果是确定性的倒计时,推算出来的秒数和真值
- * 一致,而重推只发生在"多了一种、少了一种、升了级"这三件真事上。
- *
- * <h2>身体状态片段一并算</h2>
- * 身体状态片段(打头的 {@code <worn>} 与插件经 {@code NumenApi.contributeBodyState} 读的那段)也是身体此刻的样子,
- * 在这里和背包一起检查:整段字符串和上次不同才推。所以片段里不能有每 tick 都在变的值。
+ * 耐久、附魔、其它组件一概不进比较。否则她每挥一镐都算变了。界面读的是"我有什么、几个"。
  *
  * <h2>独占身体的本能一并算</h2>
  * 哪条本能此刻独占着身体({@link BodyHold})也在这里检查:本能、开始的那一刻、两句话任何一处和上次不同才推;
@@ -72,12 +61,6 @@ public final class CompanionStateWatch {
     private Item[] lastItem = EMPTY_ITEMS;
     private int[] lastCount = EMPTY_COUNTS;
     private int lastSelected = -1;
-    /** 上次见到的效果:每条编码成"效果 + 等级",不含剩余时间。 */
-    private java.util.Set<String> lastEffects = java.util.Set.of();
-    /** 上次见到的载具实体 id;-1 = 没骑。上下船是模型必须实时知道的身体事实。 */
-    private int lastVehicleId = -1;
-    /** 上次见到的身体状态片段(拼好的整段);空串 = 一段都没有。 */
-    private String lastBodyState = "";
     /** 上次见到的独占身体的本能;null = 没有。 */
     private BodyHold lastHold;
     private long lastSentTick;
@@ -116,12 +99,8 @@ public final class CompanionStateWatch {
         }
         // 各趟都要走:短路的话背包变了就不再看别的,镜像会漏掉同一波里的其余变化。
         boolean invChanged = changedSince(companion.getInventory());
-        boolean effectsChanged = effectsChangedSince(companion);
-        boolean vehicleChanged = vehicleChangedSince(companion);
-        boolean bodyStateChanged = bodyStateChangedSince(
-                com.dwinovo.numen.api.NumenPlugins.bodyStateFragments(companion));
         boolean holdChanged = holdChangedSince(CompanionTickDispatcher.holdOf(companion));
-        if (!invChanged && !effectsChanged && !vehicleChanged && !bodyStateChanged && !holdChanged) {
+        if (!invChanged && !holdChanged) {
             return;
         }
         lastSentTick = serverTick;
@@ -132,12 +111,9 @@ public final class CompanionStateWatch {
         // 一次推送一行。链路是"服务端推 → 客户端缓存 → 渲染进请求",出问题时得能一眼看出
         // 断在哪一节;只记开始不记结果的日志已经害过我们一次。
         com.dwinovo.numen.api.Constants.LOG.info(
-                "[numen-state] {} → {} item kind(s) / {} slot(s), main hand {}, off hand {}, effects {}{}{}{}",
+                "[numen-state] {} → {} item kind(s) / {} slot(s), main hand {}, off hand {}{}",
                 companion.getName().getString(), kinds(payload), usedSlots(payload),
                 slotName(payload.selectedSlot(), payload.items()), name(payload.offhand()),
-                payload.effects().size(),
-                !payload.vehicle().isEmpty() ? ", riding " + payload.vehicle() : "",
-                payload.bodyState().isEmpty() ? "" : ", plugin segment " + payload.bodyState().length() + " chars",
                 first ? " (first)" : "");
     }
 
@@ -167,47 +143,12 @@ public final class CompanionStateWatch {
     }
 
 
-    /** 一趟遍历:更新效果镜像,返回"有没有多一种、少一种、或者升了级"。 */
-    private boolean effectsChangedSince(NumenPlayer companion) {
-        java.util.Set<String> now = new java.util.HashSet<>();
-        for (var effect : companion.getActiveEffects()) {
-            now.add(effect.getEffect().unwrapKey()
-                    .map(key -> key.location().toString()).orElse("unknown")
-                    + '@' + effect.getAmplifier());
-        }
-        if (now.equals(lastEffects)) {
-            return false;
-        }
-        lastEffects = now;
-        return true;
-    }
-
-    /** 插件片段这一趟拼出来的整段和上次比,顺便把镜像更新到最新。返回"有没有变"。 */
-    boolean bodyStateChangedSince(String now) {
-        if (now.equals(lastBodyState)) {
-            return false;
-        }
-        lastBodyState = now;
-        return true;
-    }
-
     /** 独占身体的本能和上次比,顺便把镜像更新到最新。返回"有没有变"。 */
     boolean holdChangedSince(BodyHold now) {
         if (java.util.Objects.equals(now, lastHold)) {
             return false;
         }
         lastHold = now;
-        return true;
-    }
-
-    /** 上没上/下没下载具。比实体 id 就够:换了一条船也是一次上下船。 */
-    private boolean vehicleChangedSince(NumenPlayer companion) {
-        var vehicle = companion.getVehicle();
-        int nowId = vehicle == null ? -1 : vehicle.getId();
-        if (nowId == lastVehicleId) {
-            return false;
-        }
-        lastVehicleId = nowId;
         return true;
     }
 
