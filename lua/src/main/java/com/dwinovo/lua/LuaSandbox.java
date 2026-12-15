@@ -46,22 +46,22 @@ import java.util.regex.Pattern;
  * 指令或正在阻塞的宿主函数处停下。
  *
  * <h2>表的路径</h2>
- * 宿主函数登记在一张表的路径下({@code minecraft.work} 的 {@code dig}):路径上的每一段是一张表,外层一张装着里层一张({@code minecraft} 装着
- * {@code work}),脚本里写全路径 {@code minecraft.work.dig(…)}。
+ * 宿主函数登记在一张表的路径下({@code minecraft} 的 {@code dig},{@code minecraft.shape} 的 {@code cyl}):路径上的每一段是一张表,外层一张装着
+ * 里层一张({@code minecraft} 装着 {@code shape}),脚本里写全路径 {@code minecraft.dig(…)}、{@code minecraft.shape.cyl(…)}。
  *
  * <h2>模块</h2>
- * 宿主可以给一个模块来源({@link Builder#modules}):模块是一段返回一张函数表的正文,名字也是一条路径({@code minecraft.work}、
- * {@code my.lumber}),脚本里就按这条路径用({@code my.lumber.chop(…)})。第一次用到时才向来源要正文、在同一个全局环境里跑一遍,所以
- * 每次运行拿到的都是来源此刻的那一份。路径上已经有一张宿主函数表的模块不另占名字,它的函数加进那张表({@code minecraft.move.walk} 就是
- * 这样进 {@code minecraft.move} 的)。没用到的模块不读;一个模块读不通、跑出错、没返回表,出错的是用到它的那一行。读一张表里没有的名字、
+ * 宿主可以给一个模块来源({@link Builder#modules}):模块是一段返回一张函数表的正文,名字也是一条路径({@code minecraft}、
+ * {@code minecraft.shape}、{@code my.lumber}),脚本里就按这条路径用({@code my.lumber.chop(…)})。第一次用到时才向来源要正文、在同一个
+ * 全局环境里跑一遍,所以每次运行拿到的都是来源此刻的那一份。路径上已经有一张宿主函数表的模块不另占名字,它的函数加进那张表
+ * ({@code minecraft.explore} 就是这样进 {@code minecraft} 的:读 {@code minecraft} 里没有的名字时先装它的模块再找)。没用到的模块不读;一个模块读不通、跑出错、没返回表,出错的是用到它的那一行。读一张表里没有的名字、
  * 或一个既不是全局也不是模块的名字就是错({@link Builder#missing}、{@link Builder#unknown} 给那句话,写错的名字当场说有哪些)。
  * 行号只记脚本自己那一段:模块里的函数调宿主函数时,{@link #currentLine} 说的是脚本里调这个模块函数的那一行,结局停在的也是脚本里的
  * 那一行。
  *
  * <h2>宿主登记的名字钉死</h2>
  * 宿主登记的全局函数、路径上的每一张表,以及表里的每个宿主函数,脚本都换不掉、遮不住:{@code minecraft = {}}、
- * {@code minecraft.move = {}}、{@code function minecraft.move.go() end}、{@code rawset(minecraft.move, "go", f)} 一律在那一行报错(那句话由
- * {@link Builder#redefined} 给)。往宿主的表里加别的名字照常(模块就是这样往 {@code minecraft.move} 里加 {@code to} 的)。
+ * {@code minecraft.shape = {}}、{@code function minecraft.walk() end}、{@code rawset(minecraft, "walk", f)} 一律在那一行报错(那句话由
+ * {@link Builder#redefined} 给)。往宿主的表里加别的名字照常(模块就是这样往 {@code minecraft} 里加 {@code explore} 的)。
  *
  * <h2>桥接</h2>
  * 宿主函数按 {@code 表的路径.函数名}(或全局名)登记,收按顺序的参数、交回一个值;值在两边按 {@link #toJava}/{@link #toLua} 换:nil 是
@@ -283,7 +283,7 @@ public final class LuaSandbox {
     private final Limits limits;
     private final Consumer<String> print;
     private final Map<String, HostFunction> globals;
-    /** 表的路径({@code minecraft.work})→ 表里的宿主函数。 */
+    /** 表的路径({@code minecraft}、{@code minecraft.shape})→ 表里的宿主函数。 */
     private final Map<String, Map<String, HostFunction>> tables;
     /** 模块从哪来;没给是 null(读不认得的全局名照 Lua 的老样子是 nil)。 */
     private final ModuleSource modules;
@@ -303,7 +303,7 @@ public final class LuaSandbox {
     /** {@code print} 一张没有 {@code __tostring} 的表时怎么写它(换成 Java 值之后)。 */
     private final java.util.function.Function<Object, String> show;
 
-    /** 脚本读路径上一张表里没有的名字({@code minecraft.work.dgi}、{@code minecraft.wrok}):报什么错。 */
+    /** 脚本读路径上一张表里没有的名字({@code minecraft.dgi}、{@code minecraft.shape.cly}):报什么错。 */
     @FunctionalInterface
     public interface Missing {
 
@@ -519,7 +519,7 @@ public final class LuaSandbox {
             return this;
         }
 
-        /** 登记 {@code table.name} 这个函数:{@code table} 是表的路径({@code minecraft.work}),路径上的表没有就新建。 */
+        /** 登记 {@code table.name} 这个函数:{@code table} 是表的路径({@code minecraft}、{@code minecraft.shape}),路径上的表没有就新建。 */
         public Builder function(String table, String name, HostFunction fn) {
             for (String segment : table.split("\\.", -1)) {
                 checkName(segment);
@@ -1134,13 +1134,13 @@ public final class LuaSandbox {
 
     // ---- 路径 ----
 
-    /** 路径的第一段:{@code minecraft.work} 是 {@code minecraft}。 */
+    /** 路径的第一段:{@code minecraft.shape} 是 {@code minecraft}。 */
     private static String head(String path) {
         int dot = path.indexOf('.');
         return dot < 0 ? path : path.substring(0, dot);
     }
 
-    /** 路径的外层:{@code minecraft.work} 是 {@code minecraft},只有一段的是空串。 */
+    /** 路径的外层:{@code minecraft.shape} 是 {@code minecraft},只有一段的是空串。 */
     private static String parent(String path) {
         int dot = path.lastIndexOf('.');
         return dot < 0 ? "" : path.substring(0, dot);

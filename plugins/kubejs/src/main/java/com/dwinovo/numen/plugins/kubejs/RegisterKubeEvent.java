@@ -18,7 +18,7 @@ public final class RegisterKubeEvent implements KubeEvent {
     private final Map<String, ScriptPlugin> declared = new LinkedHashMap<>();
 
     /**
-     * 声明一个插件:{@code namespace} 是它在她的程序里的名字空间(她调 {@code <namespace>.<组>.<函数>}),{@code declare} 里往它加东西。
+     * 声明一个插件:{@code namespace} 是它在她的程序里的名字空间(她调 {@code <namespace>.<函数>}),{@code declare} 里往它加东西。
      * 同一个名字空间再声明一次是往同一个插件里加。{@code declare} 抛了,这个插件记为失败、不登记,别的插件不受影响,错误写进 KubeJS 控制台。
      */
     public void plugin(String namespace, Consumer<ScriptPlugin> declare) {

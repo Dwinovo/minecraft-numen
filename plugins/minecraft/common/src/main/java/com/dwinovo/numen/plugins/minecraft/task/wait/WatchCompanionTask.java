@@ -13,7 +13,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * {@code time watch} 的身体活:站着不动,每刻把这一只实体完整的样子({@link ScanApi#full},和 {@code minecraft.scan.entity} 说的是同一份,
+ * {@code time watch} 的身体活:站着不动,每刻把这一只实体完整的样子({@link ScanApi#full},和 {@code minecraft.entity} 说的是同一份,
  * 里面有"这是什么"那道题的回答)取一遍,里面有了点名的那几个值就收工,看够了时长也收工;两种都交回那一刻的样子,等没等到由调用的人自己读。
  * 它认的只是"这几个字段有这几个值",不认哪一种实体、哪一个字段:浮漂咬钩、狼坐下、模组的回答者说的事,都是同一条路。
  *

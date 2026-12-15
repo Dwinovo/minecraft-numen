@@ -18,7 +18,7 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * {@code ysm.model}:现在穿什么、能换成什么;换一身;做一个动作。三个都在服务端,全走 YSM 自己的命令、命令补全与同伴的 NBT(见
+ * {@code ysm.models}、{@code ysm.switch_model}、{@code ysm.emote}:现在穿什么、能换成什么;换一身;做一个动作。三个都在服务端,全走 YSM 自己的命令、命令补全与同伴的 NBT(见
  * {@link Ysm})。
  *
  * <p>三个都经 {@link ServerCall#onHer} 以服务器的权威执行 YSM 的命令:这几条命令要权限等级 2,她自己多半没有;作用对象写死为她
@@ -42,8 +42,7 @@ public final class YsmApi {
     static void install(NumenApi numen, Ysm ysm, Emotes emotes) {
         YsmApi.ysm = ysm;
         YsmApi.emotes = emotes;
-        numen.api("model", "Yes Steve Model looks: what you wear and can switch to, switching, emotes.",
-                YsmApi.class);
+        numen.api(YsmApi.class);
         numen.guide(YsmGuide.TEXT);
     }
 
@@ -52,20 +51,20 @@ public final class YsmApi {
     public record Options(@Doc("The model you wear now; none when it cannot be read (YSM may be missing).")
                           Optional<String> currentModel,
                           Optional<String> currentTexture,
-                          @Doc("This model's textures: what ysm.model.switch takes as texture.") List<String> textures,
-                          @Doc("Every model you can switch to, by the id ysm.model.switch takes.") List<String> models) {}
+                          @Doc("This model's textures: what ysm.switch_model takes as texture.") List<String> textures,
+                          @Doc("Every model you can switch to, by the id ysm.switch_model takes.") List<String> models) {}
 
     /**
      * 现在穿什么、能换成什么、这身有哪几张贴图——一次问清:本来就是同一个问题的几面。清单不写进帮助里:帮助跟着玩家装的模型变,查询
      * 就该是查询。这身模型有哪些动作不在里面:YSM 不告诉服务器(见 {@link Ysm})。
      */
     @Fn("Your model and texture now, the models you can switch to, and this model's textures.")
-    @Example("ysm.model.options()")
-    @Example("for _, m in ipairs(ysm.model.options().models) do print(m) end")
+    @Example("ysm.models()")
+    @Example("for _, m in ipairs(ysm.models().models) do print(m) end")
     @Note("Read-only. Emotes are not listed: YSM does not tell the server which ones a model has.")
     @Note("It runs YSM's own commands with the server's authority, on you only.")
-    @SeeAlso({"ysm.model.switch", "ysm.model.emote"})
-    public static Options options(ServerCall call) {
+    @SeeAlso({"ysm.switch_model", "ysm.emote"})
+    public static Options models(ServerCall call) {
         OnHer her = call.onHer();
         Ysm.Look look = ysm.readLook(call.her());
         return new Options(Optional.ofNullable(look).map(Ysm.Look::model),
@@ -74,9 +73,9 @@ public final class YsmApi {
     }
 
     /** 换成哪身。 */
-    public record Switch(@Doc("The model to switch to: a model id exactly as ysm.model.options lists it.") String model,
+    public record Switch(@Doc("The model to switch to: a model id exactly as ysm.models lists it.") String model,
                          @Doc("Which of the model's textures to wear: a texture id from the textures "
-                                 + "ysm.model.options lists.") @Omitted("use the model's first texture")
+                                 + "ysm.models lists.") @Omitted("use the model's first texture")
                          Optional<String> texture) {}
 
     /**
@@ -87,16 +86,16 @@ public final class YsmApi {
      * 命令刻意不传 {@code ignore_auth},YSM 会按同伴自己的授权表检查;而那张表由 {@link OwnerSync} 持续镜像成主人的。所以"主人没有的
      * 模型同伴也要不到"是 YSM 在拦——这里不写这个 if,也就不会有"我们的判断和 YSM 的判断不一致"。
      */
-    @Fn(value = "Switch to another model.", name = "switch")
-    @Example("ysm.model.switch(\"misc/1_alex\")")
-    @Example("ysm.model.switch(\"抽象鸣潮 菲比.ysm\")")
+    @Fn("Switch to another model.")
+    @Example("ysm.switch_model(\"misc/1_alex\")")
+    @Example("ysm.switch_model(\"抽象鸣潮 菲比.ysm\")")
     @Note("You can have exactly the models your owner is authorized for. A refusal comes from YSM, so don't retry the "
             + "same model.")
     @Note("Short, not background work: it comes back once your body shows the new look, or with what YSM said. It "
             + "does not ask your owner.")
     @Note("An emote that is playing stops with the switch, and the result says so.")
-    @SeeAlso("ysm.model.options")
-    public static Pending<Void> switch_(ServerCall call, Switch args) {
+    @SeeAlso("ysm.models")
+    public static Pending<Void> switchModel(ServerCall call, Switch args) {
         String model = args.model();
         OnHer her = call.onHer();
         // 贴图不给就用 YSM 给这个模型列的第一张——问的是它自己的补全,不猜文件格式
@@ -104,7 +103,7 @@ public final class YsmApi {
         if (texture == null) {
             if (!ysm.models(her).contains(model)) {
                 throw new ApiError(ErrorKind.NOT_FOUND, "YSM does not know the model '" + model + "'; use an id from the list",
-                        Call.of("ysm.model.options"));
+                        Call.of("ysm.models"));
             }
             List<String> textures = ysm.textures(her, model);
             if (textures.isEmpty()) {
@@ -135,15 +134,15 @@ public final class YsmApi {
      */
     @Fn("Play one of this model's emotes, or stop the one playing. It keeps playing until you move, switch model, "
             + "play another or stop it; a looping one never ends by itself.")
-    @Example("ysm.model.emote(\"extra1\")")
-    @Example("ysm.model.emote(\"" + STOP + "\")")
+    @Example("ysm.emote(\"extra1\")")
+    @Example("ysm.emote(\"" + STOP + "\")")
     @Note("It only sends the command and returns nothing: YSM does not tell the server which animations a model has, "
             + "so whether this one exists cannot be checked, and a missing one does nothing.")
     @Note("Moving ends it, the way a player moving ends their own emote: forward, back, left, right, jump or sneak "
-            + "stops it, and so does ysm.model.switch. That stop is the rule, not an event; nothing more is reported.")
+            + "stops it, and so does ysm.switch_model. That stop is the rule, not an event; nothing more is reported.")
     @Note("A one-shot emote you leave standing still after it finishes still counts as playing: whoever walks away "
             + "and comes back sees it once more, until you move or send \"" + STOP + "\".")
-    @SeeAlso("ysm.model.options")
+    @SeeAlso("ysm.models")
     public static void emote(ServerCall call, Emote args) {
         String animation = args.animation();
         OnHer her = call.onHer();

@@ -90,7 +90,7 @@ public class CombatGameTests {
                         companion.getAttributeValue(Attributes.ENTITY_INTERACTION_RANGE), slime.getBbWidth()),
                 "this slime does not outreach her, the scene tests nothing");
         float startHealth = slime.getHealth();
-        TaskRecord<?> record = lua(companion, "minecraft.fight.attack(" + ref(slime) + ")").task();
+        TaskRecord<?> record = lua(companion, "minecraft.attack(" + ref(slime) + ")").task();
 
         succeedWhen(helper, () -> {
             helper.assertTrue(record.getResult() == null || !record.getResult().message().contains("internal error"),
@@ -118,7 +118,7 @@ public class CombatGameTests {
         zombie.setNoAi(true);
         level.addFreshEntity(zombie);
         float startHealth = zombie.getHealth();
-        ToolRun attack = lua(companion, "minecraft.fight.attack(" + ref(zombie) + ")");
+        ToolRun attack = lua(companion, "minecraft.attack(" + ref(zombie) + ")");
 
         succeedWhen(helper, () -> {
             helper.assertTrue(attack.task() != null, "the attack was not accepted: " + attack.reply());
@@ -148,7 +148,7 @@ public class CombatGameTests {
         // 每刻在它那一格里挪一点,不出格;按这条用例自己的刻数挪,不按全服的时间(那要看前面的用例跑了多久)
         helper.onEachTick(() -> zombie.setPos(at.getX() + 0.5 + 0.2 * Math.sin(helper.getTick() * 0.7),
                 zombie.getY(), at.getZ() + 0.5 + 0.2 * Math.cos(helper.getTick() * 0.7)));
-        ToolRun attack = lua(companion, "minecraft.fight.attack(" + ref(zombie) + ")");
+        ToolRun attack = lua(companion, "minecraft.attack(" + ref(zombie) + ")");
 
         succeedWhen(helper, () -> {
             helper.assertTrue(attack.task() != null, "the attack was not accepted: " + attack.reply());
@@ -177,7 +177,7 @@ public class CombatGameTests {
         zombie.setHealth(2000.0f);
         level.addFreshEntity(zombie);
         float startHealth = zombie.getHealth();
-        ToolRun attack = lua(companion, "minecraft.fight.attack(" + ref(zombie) + ")");
+        ToolRun attack = lua(companion, "minecraft.attack(" + ref(zombie) + ")");
 
         int[] idleTicks = {0};
         float[] healthWhenIdleBegan = {0};
@@ -241,7 +241,7 @@ public class CombatGameTests {
                 .thenWaitUntil(() -> helper.assertTrue(level.getEntity(zombie.getId()) == zombie,
                         "the zombie never showed up in the world; she is at " + companion.blockPosition()
                                 + " in chunk " + companion.chunkPosition()))
-                .thenExecute(() -> attack[0] = lua(companion, "minecraft.fight.attack(" + ref(zombie) + ")"))
+                .thenExecute(() -> attack[0] = lua(companion, "minecraft.attack(" + ref(zombie) + ")"))
                 .thenWaitUntil(() -> {
                     helper.assertTrue(attack[0].task() != null, "the attack was not accepted: " + attack[0].reply());
                     helper.assertTrue(zombie.isDeadOrDying() && zombie.getLastHurtByMob() == companion,
@@ -269,7 +269,7 @@ public class CombatGameTests {
         pig.moveTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0.0f, 0.0f);
         pig.setNoAi(true);   // 站着别跑,这条测的是她走不走过去,不是追逐
         level.addFreshEntity(pig);
-        TaskRecord<?> record = lua(companion, "minecraft.fight.attack(" + ref(pig) + ")").task();
+        TaskRecord<?> record = lua(companion, "minecraft.attack(" + ref(pig) + ")").task();
 
         succeedWhen(helper, () -> {
             helper.assertTrue(pig.isDeadOrDying() && pig.getLastHurtByMob() == companion,
@@ -293,8 +293,8 @@ public class CombatGameTests {
         NumenPlayer companion = com.dwinovo.numen.api.gametest.Bodies.summon(server, java.util.UUID.randomUUID(),
                 "gametest_uuid_hunter", level, new net.minecraft.world.phys.Vec3(spawn.getX() + 0.5, spawn.getY(),
                         spawn.getZ() + 0.5));
-        ToolRun nobody = lua(companion, "minecraft.fight.attack(\"pig@999998\")");
-        ToolRun attack = lua(companion, "minecraft.fight.attack(" + ref(pig) + ")");
+        ToolRun nobody = lua(companion, "minecraft.attack(\"pig@999998\")");
+        ToolRun attack = lua(companion, "minecraft.attack(" + ref(pig) + ")");
 
         succeedWhen(helper, () -> {
             helper.assertTrue(nobody.done() && !nobody.succeeded() && nobody.outcome().contains("999998"),
@@ -320,7 +320,7 @@ public class CombatGameTests {
         level.addFreshEntity(first);
         level.addFreshEntity(second);
         NumenPlayer companion = spawnAt(helper, "gametest_same_code", new BlockPos(3, 2, 3), false);
-        ToolRun attack = lua(companion, "minecraft.fight.attack(" + ref(first) + ")");
+        ToolRun attack = lua(companion, "minecraft.attack(" + ref(first) + ")");
 
         succeedWhen(helper, () -> {
             helper.assertTrue(attack.done() && !attack.succeeded() && attack.task() == null
@@ -335,22 +335,22 @@ public class CombatGameTests {
     }
 
     /**
-     * 库里的 {@code minecraft.fight.clear}:四周两只僵尸,一次 {@code minecraft.fight.attack} 打一只,打到范围里一只不剩,返回打了几场。两只都倒在
-     * 她手下,一场一个 minecraft.fight.attack。半径给小,不扫到隔壁场地。
+     * 库里的 {@code minecraft.clear_hostiles}:四周两只僵尸,一次 {@code minecraft.attack} 打一只,打到范围里一只不剩,返回打了几场。两只都倒在
+     * 她手下,一场一个 minecraft.attack。半径给小,不扫到隔壁场地。
      */
     @GameTest(template = "floor16", timeoutTicks = 315, batch = "numen_combat")
     public static void fight_clear_fights_every_hostile_around_her_one_at_a_time(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         NumenPlayer companion = armedCompanion(helper, new BlockPos(8, 2, 8));
         List<Zombie> zombies = List.of(still(helper, new BlockPos(4, 2, 8)), still(helper, new BlockPos(12, 2, 9)));
-        ToolRun clear = lua(companion, "return minecraft.fight.clear(7)");
+        ToolRun clear = lua(companion, "return minecraft.clear_hostiles(7)");
 
         succeedWhen(helper, () -> {
-            helper.assertTrue(clear.receipt() != null, "minecraft.fight.clear has not finished");
+            helper.assertTrue(clear.receipt() != null, "minecraft.clear_hostiles has not finished");
             helper.assertTrue(clear.ranToTheEnd() && clear.receipt().contains("\\nreturned: 2"),
-                    "minecraft.fight.clear did not end after two fights: " + clear.receipt());
-            helper.assertTrue(clear.tasks("minecraft.fight.attack").size() == 2,
-                    "not one minecraft.fight.attack per zombie: " + clear.receipt());
+                    "minecraft.clear_hostiles did not end after two fights: " + clear.receipt());
+            helper.assertTrue(clear.tasks("minecraft.attack").size() == 2,
+                    "not one minecraft.attack per zombie: " + clear.receipt());
             for (Zombie zombie : zombies) {
                 helper.assertTrue(zombie.isDeadOrDying() && zombie.getLastHurtByMob() == companion,
                         "a zombie is still up, or it did not fall to her");
@@ -770,7 +770,7 @@ public class CombatGameTests {
     public static void husks_arriving_one_after_another_do_not_disturb_a_job_she_holds(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         NumenPlayer companion = armedCompanion(helper, new BlockPos(8, 2, 8));
-        ToolRun wait = lua(companion, "minecraft.time.wait(30)");
+        ToolRun wait = lua(companion, "minecraft.wait(30)");
         TaskRecord<?> job = wait.task();
         helper.assertTrue(job != null, "the wait was not accepted: " + wait.reply());
         List<net.minecraft.world.entity.monster.Husk> husks = new java.util.ArrayList<>();
@@ -913,7 +913,7 @@ public class CombatGameTests {
         NumenPlayer companion = shooter(helper, new BlockPos(2, 2, 8), new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.BOW),
                 new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.ARROW, 64));
         Zombie zombie = still(helper, new BlockPos(11, 2, 8));
-        lua(companion, "minecraft.fight.attack(" + ref(zombie) + ")");
+        lua(companion, "minecraft.attack(" + ref(zombie) + ")");
 
         succeedWhen(helper, () -> {
             helper.assertTrue(zombie.isDeadOrDying() && zombie.getLastHurtByMob() == companion,
@@ -1013,7 +1013,7 @@ public class CombatGameTests {
                 () -> com.dwinovo.numen.api.NumenPlugins.roster().withdraw("gt_gun"));
         helper.assertTrue(com.dwinovo.numen.plugins.minecraft.combat.Loadout.forTarget(companion, zombie).ranged() != null,
                 "she did not pick the plugin's weapon once it was provided");
-        lua(companion, "minecraft.fight.attack(" + ref(zombie) + ")");
+        lua(companion, "minecraft.attack(" + ref(zombie) + ")");
 
         succeedWhen(helper, () -> {
             helper.assertTrue(zombie.isDeadOrDying() && zombie.getLastHurtByMob() == companion && gun.shots.get() >= 1,

@@ -117,7 +117,7 @@ final class StockpotCooker implements Cooker {
     /** 盖着盖子什么都放不进也盛不出。 */
     private Step lidOn(String what) {
         return stockpot.hasLid() ? Step.blocked("the lid is on the stockpot at " + Cooker.where(pos) + " — take it off "
-                + "with kaleidoscope.pot.lid " + what) : null;
+                + "with kaleidoscope.pot_lid " + what) : null;
     }
 
     @Override
@@ -162,7 +162,7 @@ final class StockpotCooker implements Cooker {
         if (stockpot.getStatus() != IStockpot.PUT_INGREDIENT) {
             return Step.blocked("the stockpot at " + Cooker.where(pos) + " is " + stage(stockpot.getStatus())
                     + (stockpot.getStatus() == IStockpot.PUT_SOUP_BASE ? " — pour the soup base in first ("
-                    + "kaleidoscope.pot.base)" : ""));
+                    + "kaleidoscope.pot_base)" : ""));
         }
         int[] need = dish.stillNeeded(stockpot.getInputs(), portions);
         for (int i = 0; i < need.length; i++) {

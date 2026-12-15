@@ -178,7 +178,7 @@ final class Maids {
     }
 
     /**
-     * 一只加载着的女仆此刻的样子:一只实体(主人照 {@code minecraft.scan.entities} 的说法,清单里只有指认的几项),加上她的模型、工作、
+     * 一只加载着的女仆此刻的样子:一只实体(主人照 {@code minecraft.entities} 的说法,清单里只有指认的几项),加上她的模型、工作、
      * 设置与好感等级。
      */
     static MaidApi.Maid row(Entity entity, NumenPlayer her) {
@@ -199,7 +199,7 @@ final class Maids {
     }
 
     /**
-     * 一只女仆的详情({@code tlm.maid.info}):她这只实体细看的样子(和任何实体一样问一圈,{@link Questions#ENTITY}),加上清单里的她
+     * 一只女仆的详情({@code tlm.maid}):她这只实体细看的样子(和任何实体一样问一圈,{@link Questions#ENTITY}),加上清单里的她
      * ({@link #row})、设置页的其余几样、好感、背包、带着的东西、日程点与每一个工作模式。
      */
     static MaidApi.Detail detail(Entity entity, NumenPlayer her) {
@@ -450,7 +450,7 @@ final class Maids {
             if (!inTheWay.isEmpty() && !inTheWay.is(which.item())) {
                 String other = BuiltInRegistries.ITEM.getKey(inTheWay.getItem()).toString();
                 throw new ApiError(ErrorKind.FAILED, where + " holds " + other + "; take that out first.",
-                        Call.of("tlm.maid.take", EntityLabel.of(maid), other));
+                        Call.of("tlm.take_from_maid", EntityLabel.of(maid), other));
             }
             throw new ApiError(ErrorKind.FAILED, where + " has no room for " + id + ".", null);
         }

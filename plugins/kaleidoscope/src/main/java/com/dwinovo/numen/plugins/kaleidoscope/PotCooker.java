@@ -174,7 +174,7 @@ final class PotCooker implements Cooker {
                     + " — ingredients go in before it starts cooking");
         }
         if (!hasOil()) {
-            return Step.blocked("the pot takes no ingredients before oil: " + "kaleidoscope.pot.oil it first");
+            return Step.blocked("the pot takes no ingredients before oil: " + "kaleidoscope.pot_oil it first");
         }
         int[] need = dish.stillNeeded(pot.getInputs(), portions);
         for (int i = 0; i < need.length; i++) {

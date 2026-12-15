@@ -389,7 +389,7 @@ final class Sortie implements Segment {
     }
 
     /**
-     * 滑翔着被方块顶住({@link Watchdog} 一秒没见身体挪动):松开所有键,收场,交出顶着身体的那一格。她能自己挖开({@code minecraft.work.dig}),
+     * 滑翔着被方块顶住({@link Watchdog} 一秒没见身体挪动):松开所有键,收场,交出顶着身体的那一格。她能自己挖开({@code minecraft.dig}),
      * 所以只报告,不替她挖;烟花放了几支、耐久耗了多少记在账上。
      */
     private void trap() {

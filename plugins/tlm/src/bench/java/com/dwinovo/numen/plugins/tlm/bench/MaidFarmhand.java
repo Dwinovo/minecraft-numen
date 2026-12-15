@@ -110,12 +110,12 @@ public final class MaidFarmhand implements Scenario {
 
     @Override
     public String solution(Scene scene) {
-        // minecraft.use.entity 不走动:先走到她两格内;驯服之后把种子递给她,再切工作、开家模式(家就是她站的地方)
+        // minecraft.use_entity 不走动:先走到她两格内;驯服之后把种子递给她,再切工作、开家模式(家就是她站的地方)
         String id = "\"" + com.dwinovo.numen.api.sdk.EntityLabel.of(maid) + "\"";
-        return "minecraft.move.walk(" + Positions.literal(maid.blockPosition()) + ", 2)\n"
-                + "minecraft.use.entity(" + id + ", {item = \"minecraft:cake\"})\n"
-                + "tlm.maid.give(" + id + ", \"minecraft:wheat_seeds\")\n"
-                + "tlm.maid.task(\"touhou_little_maid:farm\", {maid = " + id + "})\n"
-                + "tlm.maid.config(" + id + ", {home = true})";
+        return "minecraft.walk(" + Positions.literal(maid.blockPosition()) + ", 2)\n"
+                + "minecraft.use_entity(" + id + ", {item = \"minecraft:cake\"})\n"
+                + "tlm.give_maid(" + id + ", \"minecraft:wheat_seeds\")\n"
+                + "tlm.maid_task(\"touhou_little_maid:farm\", {maid = " + id + "})\n"
+                + "tlm.maid_config(" + id + ", {home = true})";
     }
 }

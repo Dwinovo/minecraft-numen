@@ -19,7 +19,7 @@ import java.util.Map;
 import java.util.Optional;
 
 /**
- * {@code tlm.skin}:她自己穿哪套女仆模型({@code list}、{@code wear}、{@code remove})。她养的女仆是另一组 {@code tlm.maid}
+ * 她自己穿哪套女仆模型({@code tlm.models}、{@code tlm.wear_model}、{@code tlm.take_off_model})。她养的女仆是另一批函数
  * (见 {@link MaidApi})。
  *
  * <h2>穿什么在服务端,查名册在客户端</h2>
@@ -34,15 +34,15 @@ public final class SkinApi {
     private SkinApi() {}
 
     static void install(NumenApi numen) {
-        numen.api("skin", "Touhou Little Maid looks: the maid model you wear yourself.", SkinApi.class);
-        numen.api("maid", "Touhou Little Maid: the maids you keep.", MaidApi.class);
-        numen.api("altar", "Touhou Little Maid: what the altar can craft.", AltarApi.class);
+        numen.api(SkinApi.class);
+        numen.api(MaidApi.class);
+        numen.api(AltarApi.class);
         numen.guide(TlmGuide.TEXT);
     }
 
     /** 一个模型。 */
     @Doc("A maid model installed on your owner's client.")
-    public record Model(@Doc("What tlm.skin.wear takes.") String id, String name, String pack) {}
+    public record Model(@Doc("What tlm.wear_model takes.") String id, String name, String pack) {}
 
     /** 一个模型包。 */
     @Doc("A model pack: its name, how many models, a few of their names.")
@@ -63,12 +63,12 @@ public final class SkinApi {
      * id,模型拿到了也讲不清哪个是哪个(理由见 {@link MaidCatalog})。
      */
     @Fn("Your own look: which maid models are installed.")
-    @Example("tlm.skin.list()")
-    @Example("tlm.skin.list({search = \"灵梦\"})")
+    @Example("tlm.models()")
+    @Example("tlm.models({search = \"灵梦\"})")
     @Note("Read-only. Runs on your owner's client, where the models' names are.")
     @Note("Without search every pack, with search every model found.")
-    @SeeAlso({"tlm.skin.wear", "tlm.skin.remove"})
-    public static Looks list(ClientCall call, Search args) {
+    @SeeAlso({"tlm.wear_model", "tlm.take_off_model"})
+    public static Looks models(ClientCall call, Search args) {
         present();
         String q = args.search().map(String::trim).orElse("");
         if (q.isEmpty()) {
@@ -80,7 +80,7 @@ public final class SkinApi {
     }
 
     /** 穿哪一个。 */
-    public record Wear(@Doc("The maid model to wear: a model id exactly as tlm.skin.list({search = ...}) lists it.")
+    public record Wear(@Doc("The maid model to wear: a model id exactly as tlm.models({search = ...}) lists it.")
                        ResourceLocation model) {}
 
     /** 穿上的。 */
@@ -91,26 +91,26 @@ public final class SkinApi {
      * 只认清单里真实存在的 id。模型不存在时直接失败并指回清单——比默默换成一个空模型好:她会知道自己刚才那句没生效,下一轮能自己改口。
      */
     @Fn("Your own look: put on a maid model.")
-    @Example("tlm.skin.wear(\"touhou_little_maid:hakurei_reimu\")")
+    @Example("tlm.wear_model(\"touhou_little_maid:hakurei_reimu\")")
     @Note("It covers your whole body: a YSM model or your own skin stops showing until you take it off. Everyone who "
             + "sees you sees the model, as long as their game has its model pack.")
     @Note("It does not ask your owner; tell them what you changed into.")
-    @SeeAlso({"tlm.skin.list", "tlm.skin.remove"})
-    public static Worn wear(ServerCall call, Wear args) {
+    @SeeAlso({"tlm.models", "tlm.take_off_model"})
+    public static Worn wearModel(ServerCall call, Wear args) {
         String model = args.model().toString();
         if (!Maids.hasModel(model)) {
             // 不把全量清单塞回去(两百多个,一次两万 token),指回清单去搜
             throw new ApiError(ErrorKind.NOT_FOUND, "no model named " + model + "; search for the right id",
-                    Call.of("tlm.skin.list", Map.of("search", args.model().getPath())));
+                    Call.of("tlm.models", Map.of("search", args.model().getPath())));
         }
         Outfit.wear(call.her(), model);
         return new Worn(model);
     }
 
     @Fn("Your own look: take the maid model off; your other look shows again.")
-    @Example("tlm.skin.remove()")
-    @SeeAlso("tlm.skin.wear")
-    public static void remove(ServerCall call) {
+    @Example("tlm.take_off_model()")
+    @SeeAlso("tlm.wear_model")
+    public static void takeOffModel(ServerCall call) {
         Outfit.wear(call.her(), null);
     }
 

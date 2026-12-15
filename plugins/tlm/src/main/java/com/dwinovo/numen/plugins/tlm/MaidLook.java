@@ -22,7 +22,7 @@ public final class MaidLook {
     private MaidLook() {}
 
     public record Look(@Doc("The id of the Touhou Little Maid model it wears. The model covers the whole body, so any other "
-            + "look (a YSM model, say) is hidden under it; tlm.skin.remove() takes it off.") String tlmModel,
+            + "look (a YSM model, say) is hidden under it; tlm.take_off_model() takes it off.") String tlmModel,
                        @Doc("The name of that model.") String tlmModelName,
                        @Doc("What the author of the model says about the character; not there when they say nothing.")
                        Optional<String> tlmModelAbout) {}

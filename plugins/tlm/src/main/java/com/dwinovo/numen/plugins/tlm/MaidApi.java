@@ -36,7 +36,7 @@ import java.util.Optional;
  *
  * <p>都在服务端:女仆是世界里的实体。读的(清单、详情、攻击名单、模型)当场回、不问主人;做的是人在女仆界面里按的按钮,每一个都是用这只女仆
  * ({@link ServerCall#use}:够不够得着、权限层的 {@code use_entity}、放行后再认一次),放行了才调车万女仆的包({@link Maids})。和
- * {@code minecraft.use.block} 同一条规矩:不走路,够不着就失败并给出照抄就能走过去的那一次调用。
+ * {@code minecraft.use_block} 同一条规矩:不走路,够不着就失败并给出照抄就能走过去的那一次调用。
  *
  * <p>本类不碰车万女仆的类,只经 {@link Maids}:登记这一组(联动的检查只跑这一段)时那里没有车万女仆。
  */
@@ -71,9 +71,9 @@ public final class MaidApi {
                               @Doc("Whether she climbs on her own.") boolean activeClimbing) {}
 
     /** 一只加载着的女仆。 */
-    @Doc("A maid of Touhou Little Maid, loaded in the world: an Entity with her work and settings. tlm.maid.info adds what "
+    @Doc("A maid of Touhou Little Maid, loaded in the world: an Entity with her work and settings. tlm.maid adds what "
             + "is known about her as an entity (health, effects, gear, whether she sits). Hand her on as she "
-            + "is: tlm.maid.info(m), minecraft.use.entity(m), minecraft.move.walk(m).")
+            + "is: tlm.maid(m), minecraft.use_entity(m), minecraft.walk(m).")
     public record Maid(@Flatten EntityInfo entity,
                        @Doc("The model she wears.") String model,
                        @Doc("Her work mode, touhou_little_maid:farm.") String task,
@@ -92,13 +92,13 @@ public final class MaidApi {
                             @Doc("Where each tombstone stands.") List<LastSeen> tombstones) {}
 
     @Fn("The maids you keep: the ones here, the ones in unloaded chunks, and tombstones.")
-    @Example("tlm.maid.list()")
-    @Example("for _, m in ipairs(tlm.maid.list().here) do print(m.id, m.task, m.distance) end")
-    @Note("Read-only. A wild maid is tamed with a cake: `minecraft.use.entity(\"maid@3f9a1c\", {item = \"minecraft:cake\"})`, with her "
-            + "id from `minecraft.scan.entities`.")
+    @Example("tlm.maids()")
+    @Example("for _, m in ipairs(tlm.maids().here) do print(m.id, m.task, m.distance) end")
+    @Note("Read-only. A wild maid is tamed with a cake: `minecraft.use_entity(\"maid@3f9a1c\", {item = \"minecraft:cake\"})`, with her "
+            + "id from `minecraft.entities`.")
     @Note("Your power points and how many maids TLM counts as yours are in <state> every turn (tlm_power, tlm_maids).")
-    @SeeAlso({"tlm.maid.info", "minecraft.scan.entities"})
-    public static Household list(ServerCall call) {
+    @SeeAlso({"tlm.maid", "minecraft.entities"})
+    public static Household maids(ServerCall call) {
         NumenPlayer her = call.her();
         List<Maid> here = new ArrayList<>();
         Maids.loaded(her).forEach(maid -> here.add(Maids.row(maid, her)));
@@ -124,7 +124,7 @@ public final class MaidApi {
 
     /** 一只女仆的详情。 */
     @Doc("One maid in full.")
-    public record Detail(@Doc("Her, as tlm.maid.list lists her, with what is known about her as an entity: health, effects, gear.") Maid maid,
+    public record Detail(@Doc("Her, as tlm.maids lists her, with what is known about her as an entity: health, effects, gear.") Maid maid,
                          boolean pickup,
                          boolean ride,
                          int favorability,
@@ -145,25 +145,25 @@ public final class MaidApi {
                          @Doc("Every work mode in her task list.") List<WorkMode> tasks) {}
 
     /** 哪一只。 */
-    public record Which(@Doc("The maid: her Maid or Entity, or her id as tlm.maid.list or minecraft.scan.entities "
+    public record Which(@Doc("The maid: her Maid or Entity, or her id as tlm.maids or minecraft.entities "
             + "lists it.") EntityRef maid) {}
 
     @Fn("One maid in full: settings, health, gear, what she carries, effects, what she is doing, and every work mode with "
             + "what it needs.")
-    @Example("tlm.maid.info(\"maid@3f9a1c\")")
-    @Example("for _, t in ipairs(tlm.maid.info(\"maid@3f9a1c\").tasks) do print(t.task, t.can_switch) end")
+    @Example("tlm.maid(\"maid@3f9a1c\")")
+    @Example("for _, t in ipairs(tlm.maid(\"maid@3f9a1c\").tasks) do print(t.task, t.can_switch) end")
     @Note("Read-only, from any distance, any maid (someone else's too).")
     @Note("Every work mode: can_switch says whether TLM lets her switch to it now; to_enable lists what it waits for "
             + "(true = met); works_with lists what the work uses (e.g. has_bow, has_arrow for ranged_attack), true = "
             + "she has it.")
-    @Note("Whom she attacks is tlm.maid.targets.")
-    @SeeAlso({"tlm.maid.task", "tlm.maid.config", "tlm.maid.targets"})
-    public static Detail info(ServerCall call, Which args) {
+    @Note("Whom she attacks is tlm.maid_targets.")
+    @SeeAlso({"tlm.maid_task", "tlm.maid_config", "tlm.maid_targets"})
+    public static Detail maid(ServerCall call, Which args) {
         return Maids.detail(maid(call, args.maid()), call.her());
     }
 
     /** 切到哪个工作模式、哪一只。 */
-    public record Task(@Doc("The work mode: a task id as tlm.maid.info lists it, e.g. touhou_little_maid:farm.")
+    public record Task(@Doc("The work mode: a task id as tlm.maid lists it, e.g. touhou_little_maid:farm.")
                        ResourceLocation task,
                        @Doc("The maid.") @Omitted("your maid within reach (the nearest one)") Optional<EntityRef> maid) {}
 
@@ -172,23 +172,23 @@ public final class MaidApi {
     public record Switched(@Doc("Her id.") String maid, String task) {}
 
     @Fn("Switch one of your maids to another work mode, like a click in her task list.")
-    @Example("tlm.maid.task(\"touhou_little_maid:farm\", {maid = \"maid@3f9a1c\"})")
-    @Example("tlm.maid.task(\"touhou_little_maid:idle\")")
+    @Example("tlm.maid_task(\"touhou_little_maid:farm\", {maid = \"maid@3f9a1c\"})")
+    @Example("tlm.maid_task(\"touhou_little_maid:idle\")")
     @Note("It does not travel: stand within about 7 blocks of her, the distance at which her GUI stays open. Farther "
-            + "away it fails with out_of_reach, and its hint is the minecraft.move.walk call to copy.")
+            + "away it fails with out_of_reach, and its hint is the minecraft.walk call to copy.")
     @Note("TLM decides: only the owner may switch, and a mode may wait for something first (see can_switch in "
-            + "tlm.maid.info). It reads her task back; when TLM did not take it, it fails and says what TLM's rules show.")
+            + "tlm.maid). It reads her task back; when TLM did not take it, it fails and says what TLM's rules show.")
     @Note("It is using your maid, so your owner's rules may ask them first; the call waits for the answer.")
-    @SeeAlso({"tlm.maid.info", "tlm.maid.config"})
-    public static Pending<Switched> task(ServerCall call, Task args) {
+    @SeeAlso({"tlm.maid", "tlm.maid_config"})
+    public static Pending<Switched> maidTask(ServerCall call, Task args) {
         ResourceLocation task = args.task();
         if (!Maids.taskExists(task)) {
             List<String> same = Maids.tasksNamed(task.getPath());
             Optional<String> named = args.maid().map(EntityRef::label);
             throw new ApiError(ErrorKind.NOT_FOUND, "TLM has no work mode " + task
                     + (same.isEmpty() ? "" : " — did you mean " + String.join(" or ", same) + "?")
-                    + (args.maid().isEmpty() ? "; tlm.maid.info lists a maid's work modes" : ""),
-                    named.map(id -> Call.of("tlm.maid.info", id)).orElse(null));
+                    + (args.maid().isEmpty() ? "; tlm.maid lists a maid's work modes" : ""),
+                    named.map(id -> Call.of("tlm.maid", id)).orElse(null));
         }
         Entity maid = args.maid().isPresent() ? maid(call, args.maid().get()) : yoursWithinReach(call);
         return call.use(maid, GUI, still -> {
@@ -244,20 +244,20 @@ public final class MaidApi {
                              Schedule schedule, Preferences preferences) {}
 
     @Fn("Change one of your maids' settings: home mode, picking up, riding, schedule, and the maid config page.")
-    @Example("tlm.maid.config(\"maid@3f9a1c\", {schedule = \"night\"})")
-    @Example("tlm.maid.config(\"maid@3f9a1c\", {home = true, pickup = false})")
-    @Example("tlm.maid.config(\"maid@3f9a1c\", {pickup_kind = \"xp\", open_door = false, sound_frequency = 0.3})")
-    @Note("Give only what you change; the rest stays. The same reach, owner rule and asking as tlm.maid.task.")
+    @Example("tlm.maid_config(\"maid@3f9a1c\", {schedule = \"night\"})")
+    @Example("tlm.maid_config(\"maid@3f9a1c\", {home = true, pickup = false})")
+    @Example("tlm.maid_config(\"maid@3f9a1c\", {pickup_kind = \"xp\", open_door = false, sound_frequency = 0.3})")
+    @Note("Give only what you change; the rest stays. The same reach, owner rule and asking as tlm.maid_task.")
     @Note("TLM keeps home mode off when her schedule points are in another dimension or more than 32 blocks from her; "
             + "turning it on with no points set makes where she stands her home.")
     @Note("It reads every setting back; when one of yours did not take, it fails and says which.")
-    @SeeAlso({"tlm.maid.info", "tlm.maid.task"})
-    public static Pending<Configured> config(ServerCall call, Config args) {
+    @SeeAlso({"tlm.maid", "tlm.maid_task"})
+    public static Pending<Configured> maidConfig(ServerCall call, Config args) {
         if (args.home().isEmpty() && args.pickup().isEmpty() && args.ride().isEmpty() && args.schedule().isEmpty()
                 && !args.touchesPreferences()) {
-            throw new ApiError(ErrorKind.BAD_ARGUMENT, "nothing to change: give one or more settings; tlm.maid.info "
+            throw new ApiError(ErrorKind.BAD_ARGUMENT, "nothing to change: give one or more settings; tlm.maid "
                     + "shows her settings now",
-                    Call.of("tlm.maid.info", args.maid().label()));
+                    Call.of("tlm.maid", args.maid().label()));
         }
         args.soundFrequency().filter(v -> v < 0 || v > 1).ifPresent(v -> {
             throw new ApiError(ErrorKind.BAD_ARGUMENT, "sound_frequency is 0 to 1, not " + v, null);
@@ -325,25 +325,25 @@ public final class MaidApi {
                        Map<String, Stance> stances) {}
 
     @Fn("Whom one maid attacks: her attack list.")
-    @Example("tlm.maid.targets(\"maid@3f9a1c\")")
+    @Example("tlm.maid_targets(\"maid@3f9a1c\")")
     @Note("Read-only, from any distance, any maid.")
     @Note("The list holds only the types given a stance; any other type is judged by TLM's default: monsters hostile, "
             + "tamed animals and villagers friendly, the rest neutral.")
-    @SeeAlso({"tlm.maid.set_targets", "tlm.maid.info"})
-    public static Aims targets(ServerCall call, Which args) {
+    @SeeAlso({"tlm.set_maid_targets", "tlm.maid"})
+    public static Aims maidTargets(ServerCall call, Which args) {
         return Maids.aims(maid(call, args.maid()));
     }
 
     @Fn("Change whom one maid attacks, like the attack mode's config page.")
-    @Example("tlm.maid.set_targets(\"maid@3f9a1c\", {set = {[\"minecraft:creeper\"] = \"friendly\"}})")
-    @Example("tlm.maid.set_targets(\"maid@3f9a1c\", {remove = {\"minecraft:creeper\"}})")
-    @Note("Give only what you change. The same reach, owner rule and asking as tlm.maid.task.")
+    @Example("tlm.set_maid_targets(\"maid@3f9a1c\", {set = {[\"minecraft:creeper\"] = \"friendly\"}})")
+    @Example("tlm.set_maid_targets(\"maid@3f9a1c\", {remove = {\"minecraft:creeper\"}})")
+    @Note("Give only what you change. The same reach, owner rule and asking as tlm.maid_task.")
     @Note("It reads the list back; when it did not take, it fails and says so.")
-    @SeeAlso({"tlm.maid.targets", "tlm.maid.task"})
-    public static Pending<Aims> setTargets(ServerCall call, SetTargets args) {
+    @SeeAlso({"tlm.maid_targets", "tlm.maid_task"})
+    public static Pending<Aims> setMaidTargets(ServerCall call, SetTargets args) {
         if (args.set().isEmpty() && args.remove().isEmpty()) {
-            throw new ApiError(ErrorKind.BAD_ARGUMENT, "nothing to change: give set or remove; tlm.maid.targets shows "
-                    + "her list now", Call.of("tlm.maid.targets", args.maid().label()));
+            throw new ApiError(ErrorKind.BAD_ARGUMENT, "nothing to change: give set or remove; tlm.maid_targets shows "
+                    + "her list now", Call.of("tlm.maid_targets", args.maid().label()));
         }
         Entity maid = maid(call, args.maid());
         Map<String, Stance> wanted = new java.util.TreeMap<>(Maids.aims(maid).stances());
@@ -371,13 +371,13 @@ public final class MaidApi {
                         @Doc("Whether TLM took the name tag from your hand.") boolean nameTagUsed) {}
 
     @Fn("Name one of your maids, like using a name tag on her.")
-    @Example("tlm.maid.name(\"maid@3f9a1c\", \"Reimu\")")
-    @Example("tlm.maid.name(\"maid@3f9a1c\", \"Reimu\", {always_show = true})")
+    @Example("tlm.name_maid(\"maid@3f9a1c\", \"Reimu\")")
+    @Example("tlm.name_maid(\"maid@3f9a1c\", \"Reimu\", {always_show = true})")
     @Note("TLM names a maid only while you hold a name tag in your main hand, and uses the tag up: "
-            + "`minecraft.gear.hold(\"minecraft:name_tag\")` first. The tag's own text does not matter.")
-    @Note("The same reach, owner rule and asking as tlm.maid.task. It reads her name back.")
-    @SeeAlso({"tlm.maid.info", "minecraft.gear.hold"})
-    public static Pending<Named> name(ServerCall call, Name args) {
+            + "`minecraft.hold(\"minecraft:name_tag\")` first. The tag's own text does not matter.")
+    @Note("The same reach, owner rule and asking as tlm.maid_task. It reads her name back.")
+    @SeeAlso({"tlm.maid", "minecraft.hold"})
+    public static Pending<Named> nameMaid(ServerCall call, Name args) {
         if (args.name().isBlank() || args.name().length() > Maids.NAME_MAX) {
             throw new ApiError(ErrorKind.BAD_ARGUMENT, "a maid's name is 1 to " + Maids.NAME_MAX + " characters", null);
         }
@@ -393,7 +393,7 @@ public final class MaidApi {
                 String said = EntityLabel.shown(still) + " was not named.";
                 if (Maids.ownedBy(still, her) && !tagged) {
                     throw new ApiError(ErrorKind.FAILED, said + " TLM names a maid only with a name tag in your main "
-                            + "hand.", Call.of("minecraft.gear.hold", "minecraft:name_tag"), read);
+                            + "hand.", Call.of("minecraft.hold", "minecraft:name_tag"), read);
                 }
                 throw refused(her, still, null, said, read);
             }
@@ -403,33 +403,33 @@ public final class MaidApi {
 
     /** 换哪一只的模型。 */
     public record SetModel(@Doc("The maid.") EntityRef maid,
-                           @Doc("A model id as tlm.skin.list lists it.") String model) {}
+                           @Doc("A model id as tlm.models lists it.") String model) {}
 
     /** 她穿的模型。 */
     @Doc("The model a maid wears.")
     public record Wearing(@Doc("Her id.") String maid, String model) {}
 
     @Fn("Which model one maid wears.")
-    @Example("tlm.maid.model(\"maid@3f9a1c\")")
+    @Example("tlm.maid_model(\"maid@3f9a1c\")")
     @Note("Read-only, from any distance, any maid.")
-    @SeeAlso({"tlm.maid.set_model", "tlm.skin.list"})
-    public static Wearing model(ServerCall call, Which args) {
+    @SeeAlso({"tlm.set_maid_model", "tlm.models"})
+    public static Wearing maidModel(ServerCall call, Which args) {
         Entity maid = maid(call, args.maid());
         return new Wearing(EntityLabel.of(maid), Maids.model(maid));
     }
 
     @Fn("Change the model one maid wears, like picking a model in her model screen.")
-    @Example("tlm.maid.set_model(\"maid@3f9a1c\", \"touhou_little_maid:hakurei_reimu\")")
-    @Note("The same reach, owner rule and asking as tlm.maid.task. The ids are the ones tlm.skin.list shows.")
+    @Example("tlm.set_maid_model(\"maid@3f9a1c\", \"touhou_little_maid:hakurei_reimu\")")
+    @Note("The same reach, owner rule and asking as tlm.maid_task. The ids are the ones tlm.models shows.")
     @Note("TLM's server setting may forbid changing a maid's model; it reads the model back and fails when it did "
             + "not change.")
-    @SeeAlso({"tlm.maid.model", "tlm.skin.list"})
-    public static Pending<Wearing> setModel(ServerCall call, SetModel args) {
+    @SeeAlso({"tlm.maid_model", "tlm.models"})
+    public static Pending<Wearing> setMaidModel(ServerCall call, SetModel args) {
         Entity maid = maid(call, args.maid());
         String model = args.model();
         if (!Maids.hasModel(model)) {
             throw new ApiError(ErrorKind.NOT_FOUND, "this server has no maid model " + model
-                    + "; tlm.skin.list shows the installed ones", Call.of("tlm.skin.list", Map.of("search", model)));
+                    + "; tlm.models shows the installed ones", Call.of("tlm.models", Map.of("search", model)));
         }
         return call.use(maid, GUI, still -> {
             Maids.model(call.her(), still, model);
@@ -451,16 +451,16 @@ public final class MaidApi {
                                + "legs, feet, or bauble.") @Omitted("backpack") Optional<Place> slot) {}
 
     @Fn("Hand items from your inventory to one of your maids: into her backpack, or onto a slot she holds or wears.")
-    @Example("tlm.maid.give(\"maid@3f9a1c\", \"minecraft:wheat_seeds\", 16)")
-    @Example("tlm.maid.give(\"maid@3f9a1c\", \"minecraft:bow\", 1, {slot = \"mainhand\"})")
-    @Note("The same reach, owner rule and asking as tlm.maid.task. A sleeping maid takes nothing.")
+    @Example("tlm.give_maid(\"maid@3f9a1c\", \"minecraft:wheat_seeds\", 16)")
+    @Example("tlm.give_maid(\"maid@3f9a1c\", \"minecraft:bow\", 1, {slot = \"mainhand\"})")
+    @Note("The same reach, owner rule and asking as tlm.maid_task. A sleeping maid takes nothing.")
     @Note("TLM decides what a slot takes: an armour slot only what fits it, the bauble slots only baubles. A hand or "
             + "armour slot that holds something else takes nothing; take that out first.")
     @Note("Returns how many went over; fewer than asked when she ran out of room. None at all fails and says why.")
     @Note("Naming only the item hands over any stack of it. To hand over one kind of it only (the enchanted bow, not "
-            + "the plain one), pass that kind's entry of minecraft.inv.items() as item.")
-    @SeeAlso({"tlm.maid.take", "tlm.maid.info"})
-    public static Pending<Integer> give(ServerCall call, Give args) {
+            + "the plain one), pass that kind's entry of minecraft.items() as item.")
+    @SeeAlso({"tlm.take_from_maid", "tlm.maid"})
+    public static Pending<Integer> giveMaid(ServerCall call, Give args) {
         Stacks.Which which = args.item().in(call.her().getInventory(), call.her().registryAccess());
         Item item = which.item();
         int count = atLeastOne(args.count());
@@ -481,15 +481,15 @@ public final class MaidApi {
                        @Doc("How many.") @Omitted("all she has of it") @Positional Optional<Integer> count) {}
 
     @Fn("Take items from one of your maids into your inventory.")
-    @Example("tlm.maid.take(\"maid@3f9a1c\", \"minecraft:wheat\")")
-    @Example("tlm.maid.take(\"maid@3f9a1c\", \"minecraft:arrow\", 16)")
+    @Example("tlm.take_from_maid(\"maid@3f9a1c\", \"minecraft:wheat\")")
+    @Example("tlm.take_from_maid(\"maid@3f9a1c\", \"minecraft:arrow\", 16)")
     @Note("It takes from her backpack first, then what she holds, what she wears, and her baubles. What she has is in "
-            + "tlm.maid.info: equipment, items, baubles.")
-    @Note("The same reach, owner rule and asking as tlm.maid.task. A sleeping maid gives nothing.")
+            + "tlm.maid: equipment, items, baubles.")
+    @Note("The same reach, owner rule and asking as tlm.maid_task. A sleeping maid gives nothing.")
     @Note("Returns how many came over; fewer than asked when she had no more or your inventory filled up. None at all "
             + "fails: not_found when she has none.")
-    @SeeAlso({"tlm.maid.give", "tlm.maid.info"})
-    public static Pending<Integer> take(ServerCall call, Take args) {
+    @SeeAlso({"tlm.give_maid", "tlm.maid"})
+    public static Pending<Integer> takeFromMaid(ServerCall call, Take args) {
         Item item = args.item();
         int count = atLeastOne(args.count());
         Entity maid = maid(call, args.maid());
@@ -563,7 +563,7 @@ public final class MaidApi {
     private static void mustHave(Entity maid, Item item) {
         if (Maids.carries(maid, item) == 0) {
             throw new ApiError(ErrorKind.NOT_FOUND, EntityLabel.shown(maid) + " has no " + id(item) + " on her; "
-                    + "tlm.maid.info lists what she has", Call.of("tlm.maid.info", EntityLabel.of(maid)));
+                    + "tlm.maid lists what she has", Call.of("tlm.maid", EntityLabel.of(maid)));
         }
     }
 
@@ -576,7 +576,7 @@ public final class MaidApi {
         Entity entity = call.entity(ref);
         if (!Maids.is(entity)) {
             throw new ApiError(ErrorKind.BAD_ARGUMENT, ref + " is "
-                    + BuiltInRegistries.ENTITY_TYPE.getKey(entity.getType()) + ", not a maid", Call.of("tlm.maid.list"));
+                    + BuiltInRegistries.ENTITY_TYPE.getKey(entity.getType()) + ", not a maid", Call.of("tlm.maids"));
         }
         return entity;
     }
@@ -597,7 +597,7 @@ public final class MaidApi {
         }
         if (nearest == null) {
             throw new ApiError(any ? ErrorKind.OUT_OF_REACH : ErrorKind.NOT_FOUND, "none of your maids is within reach "
-                    + "— name one with {maid = <id>}, or walk to her first", Call.of("tlm.maid.list"));
+                    + "— name one with {maid = <id>}, or walk to her first", Call.of("tlm.maids"));
         }
         return nearest;
     }
@@ -614,7 +614,7 @@ public final class MaidApi {
             String owner = Maids.owner(maid);
             if (owner == null) {
                 return new ApiError(ErrorKind.DENIED, said + " She is wild: tame her first with a cake.",
-                        Call.of("minecraft.use.entity", EntityLabel.of(maid), Map.of("item", "minecraft:cake")), read);
+                        Call.of("minecraft.use_entity", EntityLabel.of(maid), Map.of("item", "minecraft:cake")), read);
             }
             return new ApiError(ErrorKind.DENIED, said + " She is not yours: TLM lets only her owner (" + owner
                     + ") do this.", null, read);

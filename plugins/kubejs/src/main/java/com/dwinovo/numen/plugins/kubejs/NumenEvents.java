@@ -9,14 +9,12 @@ import dev.latvian.mods.kubejs.event.EventHandler;
  * <pre>{@code
  * NumenEvents.register(event => {
  *     event.plugin('mypack', plugin => {
- *         plugin.group('talk', 'Things she can say.', group => {
- *             group.fn('greet', fn => fn
- *                 .summary('Say hello to someone by name.')
- *                 .param('who', 'string', 'The name.')
- *                 .returns('string')
- *                 .example('mypack.talk.greet("Steve")')
- *                 .run(call => 'hello ' + call.arg('who')))
- *         })
+ *         plugin.fn('greet', fn => fn
+ *             .summary('Say hello to someone by name.')
+ *             .param('who', 'string', 'The name.')
+ *             .returns('string')
+ *             .example('mypack.greet("Steve")')
+ *             .run(call => 'hello ' + call.arg('who')))
  *     })
  * })
  * }</pre>

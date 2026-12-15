@@ -19,9 +19,9 @@ import net.minecraft.world.phys.Vec3;
 import static com.dwinovo.numen.plugins.minecraft.gametest.GameTestKit.*;
 
 /**
- * 穿戴与背包:{@code minecraft.gear.wear} / {@code minecraft.gear.hold} / {@code minecraft.gear.remove}、{@code minecraft.inv.drop} 带出的物品组件、
- * {@code minecraft.inv.craft} 与模块 {@code minecraft.inv.make/store/fetch/smelt}、{@code minecraft.inv.items/count}、{@code minecraft.time.wait}、
- * {@code minecraft.inv.eat}、换皮回收。
+ * 穿戴与背包:{@code minecraft.wear} / {@code minecraft.hold} / {@code minecraft.take_off}、{@code minecraft.drop} 带出的物品组件、
+ * {@code minecraft.craft} 与模块 {@code minecraft.make/store/fetch/smelt}、{@code minecraft.items/count}、{@code minecraft.wait}、
+ * {@code minecraft.eat}、换皮回收。
  */
 public class InventoryGameTests {
 
@@ -38,7 +38,7 @@ public class InventoryGameTests {
     }
 
     /**
-     * 穿盔甲的回执要说真话:不给 --slot 的 minecraft.gear.wear 自动选位,头盔确实到了头上,
+     * 穿盔甲的回执要说真话:不给 --slot 的 minecraft.wear 自动选位,头盔确实到了头上,
      * 回执必须说 "in head"。曾经用含盔甲槽的总数比对来确认"离开了背包",头盔从手里挪到
      * 头上数量不变,于是判没穿上、兜底报 "holding … in main hand"——穿对了话说错了。
      */
@@ -47,7 +47,7 @@ public class InventoryGameTests {
         ServerLevel level = helper.getLevel();
         NumenPlayer companion = spawnAt(helper, "gametest_dresser", new BlockPos(4, 2, 4), false);
         companion.getInventory().add(new ItemStack(Items.DIAMOND_HELMET));
-        ToolRun wear = lua(companion, "minecraft.gear.wear(\"minecraft:diamond_helmet\")");
+        ToolRun wear = lua(companion, "minecraft.wear(\"minecraft:diamond_helmet\")");
 
         succeedWhen(helper, () -> {
             helper.assertTrue(companion.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.HEAD)
@@ -60,7 +60,7 @@ public class InventoryGameTests {
     }
 
     /**
-     * 丢出去的是原物:附魔镐 minecraft.inv.drop 之后,地上的掉落物必须还带着那条附魔。
+     * 丢出去的是原物:附魔镐 minecraft.drop 之后,地上的掉落物必须还带着那条附魔。
      * 曾经按数量销毁再按种类重造,附魔/耐久/改名全部蒸发——主人递来的神器一进一出成白板。
      */
     @GameTest(template = "floor16", timeoutTicks = 200, batch = "numen_inventory")
@@ -76,7 +76,7 @@ public class InventoryGameTests {
         // 这条测的是丢出去的是不是原物;丢东西要不要问主人另有用例,这里让主人选"全放行"
         com.dwinovo.numen.api.permission.PermissionStore.of(companion.getServer(), companion.getOwnerUuid())
                 .preset(companion.getUUID(), com.dwinovo.numen.permission.Preset.BYPASS);
-        lua(companion, "minecraft.inv.drop(\"minecraft:diamond_pickaxe\", {count = 1})");
+        lua(companion, "minecraft.drop(\"minecraft:diamond_pickaxe\", {count = 1})");
 
         succeedWhen(helper, () -> {
             var drops = level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class,
@@ -106,7 +106,7 @@ public class InventoryGameTests {
         UUID uuid = first.getUUID();
         first.getInventory().add(new ItemStack(Items.DIAMOND));
         var watcher = GameTestKit.presentPlayer(helper, null, "gametest_reskin_watcher");
-        ToolRun wait = lua(first, "return minecraft.time.wait(30)");
+        ToolRun wait = lua(first, "return minecraft.wait(30)");
         GameTestKit.said(watcher);
 
         com.dwinovo.numen.api.entity.Companions.applySkin(server, uuid,
@@ -133,7 +133,7 @@ public class InventoryGameTests {
     public static void craft_planks_from_logs_in_hand(GameTestHelper helper) {
         NumenPlayer companion = spawnAt(helper, "gametest_joiner", new BlockPos(3, 2, 3), false);
         companion.getInventory().add(new ItemStack(Items.OAK_LOG, 2));
-        ToolRun craft = lua(companion, "minecraft.inv.craft(\"minecraft:oak_planks\", {count = 8})");
+        ToolRun craft = lua(companion, "minecraft.craft(\"minecraft:oak_planks\", {count = 8})");
 
         succeedWhen(helper, () -> {
             helper.assertTrue(craft.done(), "inv craft has not replied");
@@ -146,14 +146,14 @@ public class InventoryGameTests {
         });
     }
 
-    /** minecraft.inv.make 自己找台:够得着的地方没有,它走到 16 格内最近的那张,打开、合出一口箱子,木板用光,界面合上。 */
+    /** minecraft.make 自己找台:够得着的地方没有,它走到 16 格内最近的那张,打开、合出一口箱子,木板用光,界面合上。 */
     @GameTest(template = "floor16", timeoutTicks = 200, batch = "numen_inventory")
     public static void make_walks_to_the_nearest_table(GameTestHelper helper) {
         BlockPos table = helper.absolutePos(new BlockPos(13, 2, 13));
         helper.getLevel().setBlockAndUpdate(table, Blocks.CRAFTING_TABLE.defaultBlockState());
         NumenPlayer companion = spawnAt(helper, "gametest_seeker_walks", new BlockPos(2, 2, 2), false);
         companion.getInventory().add(new ItemStack(Items.OAK_PLANKS, 8));
-        ToolRun make = lua(companion, "return minecraft.inv.make(\"minecraft:chest\")");
+        ToolRun make = lua(companion, "return minecraft.make(\"minecraft:chest\")");
 
         succeedWhen(helper, () -> {
             helper.assertTrue(make.done(), "inv make has not finished");
@@ -168,13 +168,13 @@ public class InventoryGameTests {
         });
     }
 
-    /** 附近没有工作台,包里有一张:minecraft.inv.make 把它放在身边一格,打开、合出一口箱子,界面合上,那张台留在原地。 */
+    /** 附近没有工作台,包里有一张:minecraft.make 把它放在身边一格,打开、合出一口箱子,界面合上,那张台留在原地。 */
     @GameTest(template = "floor16", timeoutTicks = 200, batch = "numen_inventory")
     public static void make_puts_down_the_table_she_carries(GameTestHelper helper) {
         NumenPlayer companion = spawnAt(helper, "gametest_tablebearer", new BlockPos(7, 2, 7), false);
         companion.getInventory().add(new ItemStack(Items.OAK_PLANKS, 8));
         companion.getInventory().add(new ItemStack(Items.CRAFTING_TABLE));
-        ToolRun make = lua(companion, "return minecraft.inv.make(\"minecraft:chest\")");
+        ToolRun make = lua(companion, "return minecraft.make(\"minecraft:chest\")");
 
         succeedWhen(helper, () -> {
             helper.assertTrue(make.done(), "inv make has not finished");
@@ -198,7 +198,7 @@ public class InventoryGameTests {
     public static void craft_short_of_materials_names_the_shortfall(GameTestHelper helper) {
         NumenPlayer companion = spawnAt(helper, "gametest_skimper", new BlockPos(3, 2, 3), false);
         companion.getInventory().add(new ItemStack(Items.OAK_PLANKS, 3));
-        ToolRun craft = lua(companion, "minecraft.inv.craft(\"minecraft:chest\", {count = 1})");
+        ToolRun craft = lua(companion, "minecraft.craft(\"minecraft:chest\", {count = 1})");
 
         succeedWhen(helper, () -> {
             helper.assertTrue(craft.done(), "inv craft has not replied");
@@ -219,7 +219,7 @@ public class InventoryGameTests {
         NumenPlayer companion = spawnAt(helper, "gametest_eater", new BlockPos(3, 2, 3), false);
         companion.getFoodData().setFoodLevel(10);
         companion.getInventory().add(new ItemStack(Items.BREAD, 2));
-        ToolRun eat = lua(companion, "minecraft.inv.eat(\"minecraft:bread\")");
+        ToolRun eat = lua(companion, "minecraft.eat(\"minecraft:bread\")");
 
         succeedWhen(helper, () -> {
             helper.assertTrue(eat.done(), "inv eat has not finished");
@@ -239,7 +239,7 @@ public class InventoryGameTests {
         NumenPlayer companion = spawnAt(helper, "gametest_sated", new BlockPos(3, 2, 3), false);
         companion.getFoodData().setFoodLevel(20);
         companion.getInventory().add(new ItemStack(Items.BREAD, 2));
-        ToolRun eat = lua(companion, "minecraft.inv.eat(\"minecraft:bread\")");
+        ToolRun eat = lua(companion, "minecraft.eat(\"minecraft:bread\")");
 
         succeedWhen(helper, () -> {
             helper.assertTrue(eat.done(), "inv eat has not finished");
@@ -250,12 +250,12 @@ public class InventoryGameTests {
         });
     }
 
-    /** 没有这个物品的合成配方:minecraft.inv.make 以 not_found 收场、叫她去查配方,背包不动。 */
+    /** 没有这个物品的合成配方:minecraft.make 以 not_found 收场、叫她去查配方,背包不动。 */
     @GameTest(template = "floor16", timeoutTicks = 200, batch = "numen_inventory")
     public static void craft_something_without_a_recipe_says_so(GameTestHelper helper) {
         NumenPlayer companion = spawnAt(helper, "gametest_dreamer", new BlockPos(3, 2, 3), false);
         companion.getInventory().add(new ItemStack(Items.OAK_PLANKS, 8));
-        ToolRun craft = lua(companion, "minecraft.inv.make(\"minecraft:bedrock\")");
+        ToolRun craft = lua(companion, "minecraft.make(\"minecraft:bedrock\")");
 
         succeedWhen(helper, () -> {
             helper.assertTrue(craft.done(), "inv make has not finished");
@@ -271,7 +271,7 @@ public class InventoryGameTests {
     @GameTest(template = "floor16", timeoutTicks = 200, batch = "numen_inventory")
     public static void equip_something_not_carried_says_so(GameTestHelper helper) {
         NumenPlayer companion = spawnAt(helper, "gametest_unarmed", new BlockPos(3, 2, 3), false);
-        ToolRun equip = lua(companion, "minecraft.gear.wear(\"minecraft:iron_helmet\")");
+        ToolRun equip = lua(companion, "minecraft.wear(\"minecraft:iron_helmet\")");
 
         succeedWhen(helper, () -> {
             helper.assertTrue(equip.done(), "gear wear has not finished");
@@ -281,7 +281,7 @@ public class InventoryGameTests {
         });
     }
 
-    // ---- minecraft.gear.wear / minecraft.gear.remove:换下、卸甲、没地方放 ----
+    // ---- minecraft.wear / minecraft.take_off:换下、卸甲、没地方放 ----
 
     /** 头上已经戴着铁头盔,再戴钻石头盔:钻石的上了头,铁的回到背包里,不掉在地上。 */
     @GameTest(template = "floor16", timeoutTicks = 200, batch = "numen_inventory")
@@ -289,7 +289,7 @@ public class InventoryGameTests {
         NumenPlayer companion = spawnAt(helper, "gametest_milliner", new BlockPos(4, 2, 4), false);
         companion.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, new ItemStack(Items.IRON_HELMET));
         companion.getInventory().add(new ItemStack(Items.DIAMOND_HELMET));
-        ToolRun equip = lua(companion, "minecraft.gear.wear(\"minecraft:diamond_helmet\")");
+        ToolRun equip = lua(companion, "minecraft.wear(\"minecraft:diamond_helmet\")");
 
         succeedWhen(helper, () -> {
             helper.assertTrue(equip.done(), "gear wear has not finished");
@@ -312,11 +312,11 @@ public class InventoryGameTests {
         NumenPlayer companion = spawnAt(helper, "gametest_undresser", new BlockPos(4, 2, 4), false);
         companion.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, new ItemStack(Items.IRON_HELMET));
         companion.setItemSlot(net.minecraft.world.entity.EquipmentSlot.FEET, new ItemStack(Items.IRON_BOOTS));
-        ToolRun unequip = lua(companion, "minecraft.gear.remove({slot = \"armor\"})");
+        ToolRun unequip = lua(companion, "minecraft.take_off({slot = \"armor\"})");
         NumenPlayer vague = spawnAt(helper, "gametest_vague", new BlockPos(11, 2, 11), false);
         vague.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, new ItemStack(Items.IRON_HELMET));
         vague.setItemSlot(net.minecraft.world.entity.EquipmentSlot.MAINHAND, new ItemStack(Items.IRON_SWORD));
-        ToolRun noSlot = lua(vague, "minecraft.gear.remove()");
+        ToolRun noSlot = lua(vague, "minecraft.take_off()");
 
         succeedWhen(helper, () -> {
             helper.assertTrue(unequip.done(), "gear remove has not finished");
@@ -349,7 +349,7 @@ public class InventoryGameTests {
             companion.getInventory().setItem(i, new ItemStack(Items.COBBLESTONE, 64));
         }
         companion.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, new ItemStack(Items.IRON_HELMET));
-        ToolRun unequip = lua(companion, "minecraft.gear.remove({slot = \"head\"})");
+        ToolRun unequip = lua(companion, "minecraft.take_off({slot = \"head\"})");
 
         succeedWhen(helper, () -> {
             helper.assertTrue(unequip.done(), "gear remove has not finished");
@@ -367,7 +367,7 @@ public class InventoryGameTests {
     @GameTest(template = "floor16", timeoutTicks = 200, batch = "numen_inventory")
     public static void unequip_an_empty_slot_says_there_is_nothing(GameTestHelper helper) {
         NumenPlayer companion = spawnAt(helper, "gametest_bareheaded", new BlockPos(4, 2, 4), false);
-        ToolRun unequip = lua(companion, "minecraft.gear.remove({slot = \"head\"})");
+        ToolRun unequip = lua(companion, "minecraft.take_off({slot = \"head\"})");
 
         succeedWhen(helper, () -> {
             helper.assertTrue(unequip.done(), "gear remove has not finished");
@@ -378,7 +378,7 @@ public class InventoryGameTests {
     }
 
     /**
-     * 拿东西不等于用东西:她低头对着地面,minecraft.gear.hold water_bucket 只把桶拿到主手,地上没有水、桶里的水还在;minecraft.gear.hold snowball
+     * 拿东西不等于用东西:她低头对着地面,minecraft.hold water_bucket 只把桶拿到主手,地上没有水、桶里的水还在;minecraft.hold snowball
      * 之后四个雪球都还在,拿在主手,周围没有飞出去的雪球。倒水、扔雪球都是改世界的动作,只能经权限层裁决,装备这条路上不许有第二个入口。
      */
     @GameTest(template = "floor16", timeoutTicks = 200, batch = "numen_inventory")
@@ -386,10 +386,10 @@ public class InventoryGameTests {
         NumenPlayer companion = spawnAt(helper, "gametest_waterbearer", new BlockPos(4, 2, 4), false);
         companion.setXRot(90f);
         companion.getInventory().add(new ItemStack(Items.WATER_BUCKET));
-        ToolRun equip = lua(companion, "minecraft.gear.hold(\"minecraft:water_bucket\")");
+        ToolRun equip = lua(companion, "minecraft.hold(\"minecraft:water_bucket\")");
         NumenPlayer keeper = spawnAt(helper, "gametest_snowkeeper", new BlockPos(11, 2, 11), false);
         keeper.getInventory().add(new ItemStack(Items.SNOWBALL, 4));
-        ToolRun hold = lua(keeper, "minecraft.gear.hold(\"minecraft:snowball\")");
+        ToolRun hold = lua(keeper, "minecraft.hold(\"minecraft:snowball\")");
 
         succeedWhen(helper, () -> {
             helper.assertTrue(equip.done(), "gear hold has not finished");
@@ -424,7 +424,7 @@ public class InventoryGameTests {
                 .registryOrThrow(net.minecraft.core.registries.Registries.ENCHANTMENT)
                 .getHolderOrThrow(net.minecraft.world.item.enchantment.Enchantments.BINDING_CURSE), 1);
         companion.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, helmet);
-        ToolRun unequip = lua(companion, "minecraft.gear.remove({slot = \"head\"})");
+        ToolRun unequip = lua(companion, "minecraft.take_off({slot = \"head\"})");
 
         succeedWhen(helper, () -> {
             helper.assertTrue(unequip.done(), "gear remove has not finished");
@@ -438,12 +438,12 @@ public class InventoryGameTests {
         });
     }
 
-    /** 盾不是穿戴物:minecraft.gear.hold 不点名哪只手时照原版进副手,回执说在副手。 */
+    /** 盾不是穿戴物:minecraft.hold 不点名哪只手时照原版进副手,回执说在副手。 */
     @GameTest(template = "floor16", timeoutTicks = 200, batch = "numen_inventory")
     public static void equip_a_shield_goes_to_the_offhand(GameTestHelper helper) {
         NumenPlayer companion = spawnAt(helper, "gametest_shieldbearer", new BlockPos(4, 2, 4), false);
         companion.getInventory().add(new ItemStack(Items.SHIELD));
-        ToolRun equip = lua(companion, "minecraft.gear.hold(\"minecraft:shield\")");
+        ToolRun equip = lua(companion, "minecraft.hold(\"minecraft:shield\")");
 
         succeedWhen(helper, () -> {
             helper.assertTrue(equip.done(), "gear hold has not finished");
@@ -456,8 +456,8 @@ public class InventoryGameTests {
     }
 
     /**
-     * 同名的两叠里点名哪一叠:她背着一个空潜影盒(格号靠前,只写 id 取的是它)和一个装着钻石的,把 minecraft.inv.items() 里的字段说它
-     * 装着东西(contents)的那一项原样交给 minecraft.gear.hold,拿到主手的是装着钻石的那一个。
+     * 同名的两叠里点名哪一叠:她背着一个空潜影盒(格号靠前,只写 id 取的是它)和一个装着钻石的,把 minecraft.items() 里的字段说它
+     * 装着东西(contents)的那一项原样交给 minecraft.hold,拿到主手的是装着钻石的那一个。
      */
     @GameTest(template = "floor16", timeoutTicks = 200, batch = "numen_inventory")
     public static void holding_an_entry_of_the_list_takes_that_kind(GameTestHelper helper) {
@@ -468,8 +468,8 @@ public class InventoryGameTests {
         companion.getInventory().selected = 5;   // 主手是空的那格
         companion.getInventory().setItem(0, new ItemStack(Items.SHULKER_BOX));
         companion.getInventory().setItem(1, full);
-        ToolRun hold = lua(companion, "for _, s in ipairs(minecraft.inv.items()) do\n"
-                + "  if s.contents then minecraft.gear.hold(s) end\nend");
+        ToolRun hold = lua(companion, "for _, s in ipairs(minecraft.items()) do\n"
+                + "  if s.contents then minecraft.hold(s) end\nend");
 
         succeedWhen(helper, () -> {
             helper.assertTrue(hold.done(), "gear hold has not finished");
@@ -492,7 +492,7 @@ public class InventoryGameTests {
         NumenPlayer companion = spawnAt(helper, "gametest_interrupted", new BlockPos(3, 2, 3), false);
         companion.getFoodData().setFoodLevel(10);
         companion.getInventory().add(new ItemStack(Items.BREAD, 2));
-        ToolRun eat = lua(companion, "minecraft.inv.eat(\"minecraft:bread\")");
+        ToolRun eat = lua(companion, "minecraft.eat(\"minecraft:bread\")");
 
         steps(helper)
                 .thenIdle(10)
@@ -516,7 +516,7 @@ public class InventoryGameTests {
         NumenPlayer companion = spawnAt(helper, "gametest_patchworker", new BlockPos(3, 2, 3), false);
         companion.getInventory().add(new ItemStack(Items.OAK_PLANKS, 4));
         companion.getInventory().add(new ItemStack(Items.BIRCH_PLANKS, 4));
-        ToolRun craft = lua(companion, "return minecraft.inv.make(\"minecraft:chest\")");
+        ToolRun craft = lua(companion, "return minecraft.make(\"minecraft:chest\")");
 
         succeedWhen(helper, () -> {
             helper.assertTrue(craft.done(), "inv make has not finished");
@@ -529,16 +529,16 @@ public class InventoryGameTests {
         });
     }
 
-    /** 背包里有什么、有几件:minecraft.inv.items 按种类合起来列出,minecraft.inv.count 数一种,没有的是 0。 */
+    /** 背包里有什么、有几件:minecraft.items 按种类合起来列出,minecraft.count 数一种,没有的是 0。 */
     @GameTest(template = "floor16", timeoutTicks = 200, batch = "numen_inventory")
     public static void items_and_count_read_the_backpack(GameTestHelper helper) {
         NumenPlayer companion = spawnAt(helper, "gametest_counter", new BlockPos(3, 2, 3), false);
         companion.getInventory().add(new ItemStack(Items.COBBLESTONE, 64));
         companion.getInventory().add(new ItemStack(Items.COBBLESTONE, 6));
         companion.getInventory().add(new ItemStack(Items.TORCH, 3));
-        ToolRun read = lua(companion, "local n = 0\nfor _, s in ipairs(minecraft.inv.items()) do\n"
+        ToolRun read = lua(companion, "local n = 0\nfor _, s in ipairs(minecraft.items()) do\n"
                 + "  if s.item == \"minecraft:cobblestone\" then n = s.count end\nend\n"
-                + "return n .. \"/\" .. minecraft.inv.count(\"torch\") .. \"/\" .. minecraft.inv.count(\"minecraft:diamond\")");
+                + "return n .. \"/\" .. minecraft.count(\"torch\") .. \"/\" .. minecraft.count(\"minecraft:diamond\")");
 
         succeedWhen(helper, () -> {
             helper.assertTrue(read.done(), "the program has not finished");
@@ -548,15 +548,15 @@ public class InventoryGameTests {
         });
     }
 
-    /** 存进箱子再取出来:minecraft.container.put 走过去放进 20 块圆石,minecraft.container.take 取回 5 块;箱子里剩 15,界面合上。 */
+    /** 存进箱子再取出来:minecraft.put 走过去放进 20 块圆石,minecraft.take 取回 5 块;箱子里剩 15,界面合上。 */
     @GameTest(template = "floor16", timeoutTicks = 200, batch = "numen_inventory")
     public static void container_put_and_take_go_through_the_chest(GameTestHelper helper) {
         BlockPos chest = helper.absolutePos(new BlockPos(11, 2, 7));
         helper.getLevel().setBlockAndUpdate(chest, Blocks.CHEST.defaultBlockState());
         NumenPlayer companion = spawnAt(helper, "gametest_stocker", new BlockPos(3, 2, 7), false);
         companion.getInventory().add(new ItemStack(Items.COBBLESTONE, 20));
-        ToolRun run = lua(companion, "local chest = " + xyz(chest) + "\nlocal put = minecraft.container.put(chest, "
-                + "\"cobblestone\")\nlocal took = minecraft.container.take(chest, \"cobblestone\", 5)\nreturn put .. \"/\" .. took");
+        ToolRun run = lua(companion, "local chest = " + xyz(chest) + "\nlocal put = minecraft.put(chest, "
+                + "\"cobblestone\")\nlocal took = minecraft.take(chest, \"cobblestone\", 5)\nreturn put .. \"/\" .. took");
 
         succeedWhen(helper, () -> {
             helper.assertTrue(run.done(), "the program has not finished");
@@ -585,7 +585,7 @@ public class InventoryGameTests {
         }
         NumenPlayer companion = spawnAt(helper, "gametest_depositor", new BlockPos(3, 2, 7), false);
         companion.getInventory().add(new ItemStack(Items.DIAMOND, 5));
-        ToolRun put = lua(companion, "minecraft.container.put(" + xyz(chest) + ", \"diamond\")");
+        ToolRun put = lua(companion, "minecraft.put(" + xyz(chest) + ", \"diamond\")");
 
         succeedWhen(helper, () -> {
             helper.assertTrue(put.done(), "the call has not finished");
@@ -611,8 +611,8 @@ public class InventoryGameTests {
         NumenPlayer companion = spawnAt(helper, "gametest_stoker", new BlockPos(3, 2, 7), false);
         companion.getInventory().add(new ItemStack(Items.OAK_LOG, 4));
         companion.getInventory().add(new ItemStack(Items.RAW_IRON, 2));
-        ToolRun run = lua(companion, "local f = " + xyz(furnace) + "\nlocal out = minecraft.furnace.take(f)\n"
-                + "local fuel = minecraft.furnace.fuel(f, \"oak_log\", 3)\nlocal input = minecraft.furnace.input(f, \"raw_iron\")\n"
+        ToolRun run = lua(companion, "local f = " + xyz(furnace) + "\nlocal out = minecraft.furnace_take(f)\n"
+                + "local fuel = minecraft.furnace_fuel(f, \"oak_log\", 3)\nlocal input = minecraft.furnace_input(f, \"raw_iron\")\n"
                 + "return #out .. \"/\" .. fuel .. \"/\" .. input");
 
         succeedWhen(helper, () -> {
@@ -639,7 +639,7 @@ public class InventoryGameTests {
         helper.getLevel().setBlockAndUpdate(stone, Blocks.STONE.defaultBlockState());
         NumenPlayer companion = spawnAt(helper, "gametest_misplacer", new BlockPos(3, 2, 7), false);
         companion.getInventory().add(new ItemStack(Items.COBBLESTONE, 8));
-        ToolRun put = lua(companion, "minecraft.container.put(" + xyz(stone) + ", \"cobblestone\")");
+        ToolRun put = lua(companion, "minecraft.put(" + xyz(stone) + ", \"cobblestone\")");
 
         succeedWhen(helper, () -> {
             helper.assertTrue(put.done(), "the call has not finished");
@@ -653,7 +653,7 @@ public class InventoryGameTests {
         });
     }
 
-    /** 烧两块粗铁:minecraft.inv.smelt 放进粗铁和一块煤,站着等烧完,取出两块铁锭,界面合上。 */
+    /** 烧两块粗铁:minecraft.smelt 放进粗铁和一块煤,站着等烧完,取出两块铁锭,界面合上。 */
     @GameTest(template = "floor16", timeoutTicks = 1326, batch = "numen_inventory")
     public static void smelt_loads_waits_and_takes_the_output(GameTestHelper helper) {
         BlockPos furnace = helper.absolutePos(new BlockPos(5, 2, 7));
@@ -661,7 +661,7 @@ public class InventoryGameTests {
         NumenPlayer companion = spawnAt(helper, "gametest_smelter", new BlockPos(3, 2, 7), false);
         companion.getInventory().add(new ItemStack(Items.RAW_IRON, 2));
         companion.getInventory().add(new ItemStack(Items.COAL, 4));
-        ToolRun run = lua(companion, "return minecraft.inv.smelt(" + xyz(furnace) + ", \"raw_iron\")");
+        ToolRun run = lua(companion, "return minecraft.smelt(" + xyz(furnace) + ", \"raw_iron\")");
 
         succeedWhen(helper, () -> {
             helper.assertTrue(run.done(), "smelt has not finished");
@@ -675,13 +675,13 @@ public class InventoryGameTests {
         });
     }
 
-    /** 等一会儿:minecraft.time.wait(1) 站着等够一秒(至少 20 刻)才回,回的是等了几秒。 */
+    /** 等一会儿:minecraft.wait(1) 站着等够一秒(至少 20 刻)才回,回的是等了几秒。 */
     @GameTest(template = "floor16", timeoutTicks = 200, batch = "numen_inventory")
     public static void time_wait_stands_for_the_time_given(GameTestHelper helper) {
         NumenPlayer companion = spawnAt(helper, "gametest_patient", new BlockPos(3, 2, 3), false);
         long start = helper.getLevel().getGameTime();
         long[] ended = {-1};
-        ToolRun wait = lua(companion, "return minecraft.time.wait(1)");
+        ToolRun wait = lua(companion, "return minecraft.wait(1)");
         helper.onEachTick(() -> {
             if (ended[0] < 0 && wait.done()) {
                 ended[0] = helper.getLevel().getGameTime();
@@ -696,18 +696,18 @@ public class InventoryGameTests {
         });
     }
 
-    /** 木棍不是穿的东西:minecraft.gear.wear 如实失败、叫她用 minecraft.gear.hold,主手不变、木棍还在包里。 */
+    /** 木棍不是穿的东西:minecraft.wear 如实失败、叫她用 minecraft.hold,主手不变、木棍还在包里。 */
     @GameTest(template = "floor16", timeoutTicks = 200, batch = "numen_inventory")
     public static void wear_a_stick_says_to_hold_it(GameTestHelper helper) {
         NumenPlayer companion = spawnAt(helper, "gametest_stickler", new BlockPos(3, 2, 3), false);
         companion.getInventory().add(new ItemStack(Items.STICK));
         companion.getInventory().selected = 5;
-        ToolRun equip = lua(companion, "minecraft.gear.wear(\"minecraft:stick\")");
+        ToolRun equip = lua(companion, "minecraft.wear(\"minecraft:stick\")");
 
         succeedWhen(helper, () -> {
             helper.assertTrue(equip.done(), "gear wear has not finished");
             helper.assertTrue(!equip.succeeded() && equip.outcome().contains("not something you wear")
-                            && equip.outcome().contains("minecraft.gear.hold(\"minecraft:stick\")"),
+                            && equip.outcome().contains("minecraft.hold(\"minecraft:stick\")"),
                     "the failure does not send her to hold it: " + equip.outcome());
             helper.assertTrue(companion.getMainHandItem().isEmpty(), "her main hand changed");
             CompanionFactory.despawn(helper.getLevel().getServer(), companion);
@@ -765,8 +765,8 @@ public class InventoryGameTests {
 
         Steps steps = steps(helper);
         steps = call(helper, steps, companion,
-                "minecraft.inv.write({\"Day 1: iron.\", \"Day 2: a house.\"}, {title = \"Diary\"})");
-        steps = steps.thenExecute(() -> read.set(lua(companion, "minecraft.inv.read(\"minecraft:written_book\")")))
+                "minecraft.write_book({\"Day 1: iron.\", \"Day 2: a house.\"}, {title = \"Diary\"})");
+        steps = steps.thenExecute(() -> read.set(lua(companion, "minecraft.read_book(\"minecraft:written_book\")")))
                 .thenWaitUntil(() -> helper.assertTrue(read.get().succeeded() && read.get().reply().contains("\"title\":\"Diary\"")
                                 && read.get().reply().contains("Day 2: a house.")
                                 && read.get().reply().contains("\"author\":\"gametest_author\""),

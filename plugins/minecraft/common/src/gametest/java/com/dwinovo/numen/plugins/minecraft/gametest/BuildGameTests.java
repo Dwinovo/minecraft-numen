@@ -23,7 +23,7 @@ import net.minecraft.world.phys.Vec3;
 
 import static com.dwinovo.numen.plugins.minecraft.gametest.GameTestKit.*;
 
-/** 建造:{@code minecraft.build.place} 与 {@code minecraft.build.diff}、{@code minecraft.shape} 画的格、材料账、整栋房子。 */
+/** 建造:{@code minecraft.build} 与 {@code minecraft.build_diff}、{@code minecraft.shape} 画的格、材料账、整栋房子。 */
 public class BuildGameTests {
 
     /** 建造批次前置:和平难度 + 正午。 */
@@ -32,10 +32,10 @@ public class BuildGameTests {
         settleWorld(level, Difficulty.PEACEFUL, NOON);
     }
 
-    /** 一串交给 {@code minecraft.build.place} 的圆石格:她、那段程序、目标格。判据由用例自己定。 */
+    /** 一串交给 {@code minecraft.build} 的圆石格:她、那段程序、目标格。判据由用例自己定。 */
     private record Raised(NumenPlayer companion, ToolRun run, List<BlockPos> cells) {}
 
-    /** 把 {@code cells} 在 {@code anchorRel} 交给 {@code minecraft.build.place}:rel 出生、按需发圆石。 */
+    /** 把 {@code cells} 在 {@code anchorRel} 交给 {@code minecraft.build}:rel 出生、按需发圆石。 */
     private static Raised placeCells(GameTestHelper helper, String name, BlockPos spawnRel, BlockPos anchorRel,
                                 java.util.function.Function<BlockPos, String> cells, List<BlockPos> relCells,
                                 int cobbleStacks) {
@@ -43,7 +43,7 @@ public class BuildGameTests {
         for (int i = 0; i < cobbleStacks; i++) {
             companion.getInventory().add(new ItemStack(Items.COBBLESTONE, 64));
         }
-        ToolRun run = lua(companion, "minecraft.build.place(" + cells.apply(helper.absolutePos(anchorRel)) + ")");
+        ToolRun run = lua(companion, "minecraft.build(" + cells.apply(helper.absolutePos(anchorRel)) + ")");
         return new Raised(companion, run, relCells.stream().map(helper::absolutePos).toList());
     }
 
@@ -227,7 +227,7 @@ public class BuildGameTests {
 
     /**
      * 被外力挪进要盖的格里:一块 8×8 的圆石平台,头一刻放下三十格,她被推进还没放的一格里;那一格放不了,回执如实说是她自己站在里面;
-     * 施工不替她挪开,走出来({@code minecraft.move.walk})再放一遍,把它补上。
+     * 施工不替她挪开,走出来({@code minecraft.walk})再放一遍,把它补上。
      */
     @GameTest(template = "floor20", timeoutTicks = 600, batch = "numen_build")
     public static void build_finishes_the_cells_she_was_pushed_into(GameTestHelper helper) {
@@ -266,8 +266,8 @@ public class BuildGameTests {
                                 && unplaced.get(0).first().equals(List.of(shovedInto[0]))
                                 && unplaced.get(0).says().contains("you are standing in it"),
                         "the cell she stands in is not the one group left, said to be hers: " + unplaced);
-                again[0] = lua(build.companion(), "minecraft.move.walk(" + at(helper, new BlockPos(2, 2, 2)) + ")\n"
-                        + "minecraft.build.place(" + cobbleBox(8, 1, 8).apply(helper.absolutePos(new BlockPos(8, 2, 8))) + ")");
+                again[0] = lua(build.companion(), "minecraft.walk(" + at(helper, new BlockPos(2, 2, 2)) + ")\n"
+                        + "minecraft.build(" + cobbleBox(8, 1, 8).apply(helper.absolutePos(new BlockPos(8, 2, 8))) + ")");
                 helper.fail("the first pass is over; stepping out and going over what is left once more");
             }
             helper.assertTrue(again[0].done(), "the second pass has not finished");
@@ -283,8 +283,8 @@ public class BuildGameTests {
     // ---- 当场的一次放:小活不演、站着清与换、缺格清单 ----
 
     /**
-     * 生存模式下要放的格里立着别的方块:{@code minecraft.build.place} 只放不挖,一行三格的空气当场拒,说这三格要先挖开、
-     * 给出挖的那一行;照着用 {@code minecraft.work.dig} 挖掉——真挖(徒手挖一块泥土要十五刻),再走到掉下来的泥土跟前把它们捡回包里。
+     * 生存模式下要放的格里立着别的方块:{@code minecraft.build} 只放不挖,一行三格的空气当场拒,说这三格要先挖开、
+     * 给出挖的那一行;照着用 {@code minecraft.dig} 挖掉——真挖(徒手挖一块泥土要十五刻),再走到掉下来的泥土跟前把它们捡回包里。
      */
     @GameTest(template = "floor16", timeoutTicks = 276, batch = "numen_build")
     public static void survival_build_digs_out_what_must_go(GameTestHelper helper) {
@@ -298,18 +298,18 @@ public class BuildGameTests {
         long[] sentAt = {0};
         ToolRun[] runs = {null, null};
         steps(helper)
-                .thenExecute(() -> runs[0] = lua(companion, "minecraft.build.place(minecraft.shape.line({" + xyz(dirt.get(0)) + ", "
+                .thenExecute(() -> runs[0] = lua(companion, "minecraft.build(minecraft.shape.line({" + xyz(dirt.get(0)) + ", "
                         + xyz(dirt.get(2)) + "}, \"air\"))"))
                 .thenWaitUntil(() -> helper.assertTrue(runs[0].done(), "the build has not replied"))
                 .thenExecute(() -> {
                     helper.assertTrue(runs[0].refused() && runs[0].outcome().contains("3 cell(s) hold another block that "
-                                    + "must be dug out first") && runs[0].outcome().contains("minecraft.work.dig("),
-                            "the build did not refuse and point at minecraft.work.dig: " + runs[0].outcome());
+                                    + "must be dug out first") && runs[0].outcome().contains("minecraft.dig("),
+                            "the build did not refuse and point at minecraft.dig: " + runs[0].outcome());
                     helper.assertTrue(dirt.stream().allMatch(p -> level.getBlockState(p).is(Blocks.DIRT)),
                             "a refused build touched the dirt");
                     sentAt[0] = helper.getTick();
-                    runs[1] = lua(companion, "local r = minecraft.work.dig(" + xyz(dirt.get(0)) + ", " + xyz(dirt.get(1)) + ", "
-                            + xyz(dirt.get(2)) + ")\nfor _, item in ipairs(r.on_ground) do pcall(minecraft.move.walk, item) end");
+                    runs[1] = lua(companion, "local r = minecraft.dig(" + xyz(dirt.get(0)) + ", " + xyz(dirt.get(1)) + ", "
+                            + xyz(dirt.get(2)) + ")\nfor _, item in ipairs(r.on_ground) do pcall(minecraft.walk, item) end");
                 })
                 .thenWaitUntil(() -> helper.assertTrue(runs[1].receipt() != null, "the dig has not finished"))
                 .thenWaitUntil(() -> helper.assertTrue(companion.getInventory().countItem(Items.DIRT) == 3,
@@ -349,10 +349,10 @@ public class BuildGameTests {
         NumenPlayer companion = spawnAt(helper, "gametest_creator", new BlockPos(9, 2, 8), true);
         ToolRun[] runs = {null, null};
         steps(helper)
-                .thenExecute(() -> runs[0] = lua(companion, "minecraft.build.place(minecraft.shape.line({" + xyz(toStone.get(0)) + ", "
+                .thenExecute(() -> runs[0] = lua(companion, "minecraft.build(minecraft.shape.line({" + xyz(toStone.get(0)) + ", "
                         + xyz(toStone.get(2)) + "}, \"stone\"))"))
                 .thenWaitUntil(() -> helper.assertTrue(runs[0].done(), "the stone line has not finished"))
-                .thenExecute(() -> runs[1] = lua(companion, "minecraft.build.place(minecraft.shape.line({" + xyz(toAir.get(0)) + ", "
+                .thenExecute(() -> runs[1] = lua(companion, "minecraft.build(minecraft.shape.line({" + xyz(toAir.get(0)) + ", "
                         + xyz(toAir.get(2)) + "}, \"air\"))"))
                 .thenWaitUntil(() -> helper.assertTrue(runs[1].done(), "the air line has not finished"))
                 .thenExecute(() -> {
@@ -388,7 +388,7 @@ public class BuildGameTests {
         BlockPos o = helper.absolutePos(new BlockPos(8, 2, 8));
         BlockPos first = o.offset(0, 1, 0);
         BlockPos second = o.offset(2, 1, 0);
-        String place = "minecraft.build.place(minecraft.shape.line({" + xyz(o) + ", " + xyz(o.offset(2, 0, 0))
+        String place = "minecraft.build(minecraft.shape.line({" + xyz(o) + ", " + xyz(o.offset(2, 0, 0))
                 + "}, \"stone\"):union({{name = \"poppy\", pos = " + xyz(first) + "}, {name = \"poppy\", pos = "
                 + xyz(second) + "}}))";
         ToolRun build = lua(companion, place);
@@ -418,7 +418,7 @@ public class BuildGameTests {
         ServerLevel level = helper.getLevel();
         NumenPlayer companion = spawnAt(helper, "gametest_liquid", new BlockPos(9, 2, 6), true);
         BlockPos o = helper.absolutePos(new BlockPos(8, 2, 8));
-        String place = "minecraft.build.place({{name = \"stone\", pos = " + xyz(o) + "}, {name = \"stone\", pos = " + xyz(o.east())
+        String place = "minecraft.build({{name = \"stone\", pos = " + xyz(o) + "}, {name = \"stone\", pos = " + xyz(o.east())
                 + "}, {name = \"water\", pos = " + xyz(o.south()) + "}, {name = \"water\", pos = " + xyz(o.south().east())
                 + "}, {name = \"oak_stairs[waterlogged=true]\", pos = " + xyz(o.east(2)) + "}})";
         ToolRun build = lua(companion, place);
@@ -433,7 +433,7 @@ public class BuildGameTests {
             helper.assertTrue(says.contains("2 cell(s): the design wants water or lava there")
                             && says.contains("1 cell(s): the block was placed without the water it holds"),
                     "the sentence counts each kind: " + says);
-            helper.assertTrue(groups.get(0).hint().orElse("").contains("minecraft.use.block"), "the hint names the bucket");
+            helper.assertTrue(groups.get(0).hint().orElse("").contains("minecraft.use_block"), "the hint names the bucket");
             helper.assertTrue(level.getBlockState(o).is(Blocks.STONE) && level.getBlockState(o.east()).is(Blocks.STONE)
                             && level.getBlockState(o.east(2)).is(Blocks.OAK_STAIRS), "the rest of the design stands");
             helper.assertTrue(level.getBlockState(o.south()).isAir() && level.getBlockState(o.south().east()).isAir()
@@ -455,13 +455,13 @@ public class BuildGameTests {
             level.setBlock(o.east(i), Blocks.WATER.defaultBlockState(), 2);
         }
         String drained = "minecraft.shape.drain(" + xyz(o.east()) + ", 2)";
-        ToolRun diff = lua(companion, "return minecraft.build.diff(" + drained + ")");
+        ToolRun diff = lua(companion, "return minecraft.build_diff(" + drained + ")");
         helper.assertTrue(diff.ranToTheEnd(), "diff failed: " + diff.receipt());
         var got = diff.data().getAsJsonObject("returned");
         helper.assertTrue(got.get("liquid").getAsInt() == 3 && got.get("left").getAsInt() == 0 && got.get("skipped").getAsInt() == 0
                         && (got.get("materials").toString().equals("[]") || got.get("materials").toString().equals("{}")),
                 "diff lists the water on its own: " + got);
-        ToolRun build = lua(companion, "minecraft.build.place(" + drained + ")");
+        ToolRun build = lua(companion, "minecraft.build(" + drained + ")");
 
         succeedWhen(helper, () -> {
             helper.assertTrue(build.done() && build.succeeded(), "draining must not fail the call: " + build.outcome());
@@ -476,7 +476,7 @@ public class BuildGameTests {
 
     /**
      * 放下一格会让原版按邻居重算,把旁边一格原版托不住的(安山岩上的粉红花簇)带掉:这一次放下了石头,就是做成了——
-     * {@code minecraft.build.place} 不因为被带掉的花簇当失败收场;花簇的事回执另说。花簇先摆在场景里(原版的放置规则不让它放上去)。
+     * {@code minecraft.build} 不因为被带掉的花簇当失败收场;花簇的事回执另说。花簇先摆在场景里(原版的放置规则不让它放上去)。
      */
     @GameTest(template = "floor16", timeoutTicks = 200, batch = "numen_build")
     public static void a_pass_that_places_a_cell_is_not_failed_for_the_neighbour_it_knocks_out(GameTestHelper helper) {
@@ -493,7 +493,7 @@ public class BuildGameTests {
         AtomicReference<ToolRun> second = new AtomicReference<>();
 
         steps(helper)
-                .thenExecute(() -> second.set(lua(companion, "minecraft.build.place(" + cells + ")")))
+                .thenExecute(() -> second.set(lua(companion, "minecraft.build(" + cells + ")")))
                 .thenWaitUntil(() -> helper.assertTrue(second.get().receipt() != null, "the placement has not finished"))
                 .thenExecute(() -> {
                     helper.assertTrue(second.get().succeeded() && level.getBlockState(stone).is(Blocks.STONE),
@@ -503,7 +503,7 @@ public class BuildGameTests {
                 .thenSucceed();
     }
 
-    // ---- 从脚本入口:minecraft.build.place、diff 与建成的房子 ----
+    // ---- 从脚本入口:minecraft.build、diff 与建成的房子 ----
 
     /**
      * 放一格工作台:生存按格扣料;派下的活叫那个函数的名字。一格的放是一个动作:几刻之内放完收工,
@@ -522,12 +522,12 @@ public class BuildGameTests {
                 .thenExecute(() -> {
                     sentAt[0] = helper.getTick();
                     from[0] = companion.position();
-                    place[0] = lua(companion, "minecraft.build.place({{name = \"crafting_table\", pos = " + xyz(at) + "}})");
+                    place[0] = lua(companion, "minecraft.build({{name = \"crafting_table\", pos = " + xyz(at) + "}})");
                 })
                 .thenWaitUntil(() -> helper.assertTrue(place[0].done(), "the build place has not finished"))
                 .thenExecute(() -> {
                     long took = helper.getTick() - sentAt[0];
-                    helper.assertTrue(place[0].task() != null && place[0].task().getToolName().equals("minecraft.build.place"),
+                    helper.assertTrue(place[0].task() != null && place[0].task().getToolName().equals("minecraft.build"),
                             "the placement is not named after the command: " + place[0].reply());
                     helper.assertTrue(place[0].succeeded(), "place failed: " + place[0].outcome());
                     helper.assertTrue(level.getBlockState(at).is(Blocks.CRAFTING_TABLE), "no crafting table at the cell");
@@ -541,13 +541,13 @@ public class BuildGameTests {
                 .thenSucceed();
     }
 
-    /** 要盖的样子已经立在那儿就不是一件活:{@code minecraft.build.place} 不派活,当场交回一份全是零的账(要盖零格、还差零格)。 */
+    /** 要盖的样子已经立在那儿就不是一件活:{@code minecraft.build} 不派活,当场交回一份全是零的账(要盖零格、还差零格)。 */
     @GameTest(template = "floor16", timeoutTicks = 200, batch = "numen_build")
     public static void placing_what_already_stands_dispatches_nothing(GameTestHelper helper) {
         NumenPlayer companion = spawnAt(helper, "gametest_idle_builder", new BlockPos(2, 2, 2), false);
         BlockPos at = helper.absolutePos(new BlockPos(6, 2, 6));
         helper.getLevel().setBlockAndUpdate(at, Blocks.STONE.defaultBlockState());
-        ToolRun build = lua(companion, "minecraft.build.place({{name = \"stone\", pos = " + xyz(at) + "}})");
+        ToolRun build = lua(companion, "minecraft.build({{name = \"stone\", pos = " + xyz(at) + "}})");
 
         succeedWhen(helper, () -> {
             helper.assertTrue(build.done() && build.task() == null, "a building that already stands was dispatched");
@@ -568,11 +568,11 @@ public class BuildGameTests {
         companion.getInventory().add(new ItemStack(Items.COBBLESTONE, 9));
         BlockPos o = helper.absolutePos(new BlockPos(11, 2, 11));
         Vec3 stood = companion.position();
-        ToolRun build = lua(companion, "minecraft.build.place(minecraft.shape.cuboid(" + xyz(o) + ", " + xyz(o.offset(2, 0, 2))
+        ToolRun build = lua(companion, "minecraft.build(minecraft.shape.cuboid(" + xyz(o) + ", " + xyz(o.offset(2, 0, 2))
                 + "):set(\"cobblestone\"))");
 
         succeedWhen(helper, () -> {
-            helper.assertTrue(build.done(), "minecraft.build.place has not finished");
+            helper.assertTrue(build.done(), "minecraft.build has not finished");
             helper.assertTrue(build.succeeded(), "place from afar failed: " + build.outcome());
             var result = build.result(BuildCompanionTask.Placed.class);
             helper.assertTrue(BlockPos.betweenClosedStream(o, o.offset(2, 0, 2))
@@ -602,7 +602,7 @@ public class BuildGameTests {
         // 门只写下半格:另一半由原版的放置回调自己补,和图纸那条入口同一条纪律
         ToolRun build = lua(companion, "local walls = minecraft.shape.layer(" + xyz(min) + ", {\"###\", \"#.#\", \"###\"}, "
                 + "{[\"#\"] = \"cobblestone\"})\n"
-                + "minecraft.build.place(walls:union(walls:shift(0, 1, 0)):union({{name = \"oak_door[facing=south]\", pos = "
+                + "minecraft.build(walls:union(walls:shift(0, 1, 0)):union({{name = \"oak_door[facing=south]\", pos = "
                 + xyz(door) + "}}))");
 
         succeedWhen(helper, () -> {
@@ -642,7 +642,7 @@ public class BuildGameTests {
         NumenPlayer companion = spawnAt(helper, "gametest_skint", new BlockPos(2, 2, 2), false);
         companion.getInventory().add(new ItemStack(Items.COBBLESTONE, 3));
         BlockPos o = helper.absolutePos(new BlockPos(6, 2, 6));
-        ToolRun build = lua(companion, "minecraft.build.place(minecraft.shape.cuboid(" + xyz(o) + ", " + xyz(o.offset(2, 0, 2))
+        ToolRun build = lua(companion, "minecraft.build(minecraft.shape.cuboid(" + xyz(o) + ", " + xyz(o.offset(2, 0, 2))
                 + "):set(\"cobblestone\"))");
 
         succeedWhen(helper, () -> {
@@ -713,8 +713,8 @@ public class BuildGameTests {
     }
 
     /**
-     * 把她放的一格 A 换成 B:生存模式下先 {@code minecraft.work.dig} 拆那块石头(没主人的方块,出厂设置放行)、再
-     * {@code minecraft.build.place} 放玻璃({@code place(!hazard_item)}),主人在场,全程一张卡都不弹。
+     * 把她放的一格 A 换成 B:生存模式下先 {@code minecraft.dig} 拆那块石头(没主人的方块,出厂设置放行)、再
+     * {@code minecraft.build} 放玻璃({@code place(!hazard_item)}),主人在场,全程一张卡都不弹。
      */
     @GameTest(template = "floor16", timeoutTicks = 200, batch = "numen_build")
     public static void swapping_a_block_she_placed_asks_nobody(GameTestHelper helper) {
@@ -730,12 +730,12 @@ public class BuildGameTests {
         BlockPos o = helper.absolutePos(new BlockPos(7, 2, 7));
         String stone = "{{name = \"stone\", pos = " + xyz(o) + "}}";
         String glass = "{{name = \"glass\", pos = " + xyz(o) + "}}";
-        AtomicReference<ToolRun> run = new AtomicReference<>(lua(companion, "minecraft.build.place(" + stone + ")"));
+        AtomicReference<ToolRun> run = new AtomicReference<>(lua(companion, "minecraft.build(" + stone + ")"));
 
         steps(helper)
                 .thenWaitUntil(() -> helper.assertTrue(run.get().done() && run.get().succeeded(),
                         "the first build did not finish: " + run.get().outcome()))
-                .thenExecute(() -> run.set(lua(companion, "minecraft.work.dig(" + xyz(o) + ")\nminecraft.build.place(" + glass + ")")))
+                .thenExecute(() -> run.set(lua(companion, "minecraft.dig(" + xyz(o) + ")\nminecraft.build(" + glass + ")")))
                 .thenWaitUntil(() -> helper.assertTrue(run.get().done(), "the swap has not finished"))
                 .thenExecute(() -> {
                     helper.assertTrue(run.get().ranToTheEnd() && level.getBlockState(o).is(Blocks.GLASS),
@@ -806,7 +806,7 @@ public class BuildGameTests {
         }
         BlockPos min = helper.absolutePos(new BlockPos(2, 2, 3));
         BlockPos max = helper.absolutePos(new BlockPos(13, 2, 14));
-        ToolRun build = lua(companion, "minecraft.build.place(minecraft.shape.cuboid(" + xyz(min) + ", " + xyz(max)
+        ToolRun build = lua(companion, "minecraft.build(minecraft.shape.cuboid(" + xyz(min) + ", " + xyz(max)
                 + "):set(\"cobblestone\"))");
         java.util.function.IntSupplier placed = () -> (int) BlockPos.betweenClosedStream(min, max)
                 .filter(p -> level.getBlockState(p).is(Blocks.COBBLESTONE)).count();
@@ -839,7 +839,7 @@ public class BuildGameTests {
         ServerLevel level = helper.getLevel();
         NumenPlayer companion = spawnAt(helper, "gametest_copyist", new BlockPos(10, 2, 7), true);
         BlockPos at = helper.absolutePos(new BlockPos(9, 2, 5));
-        ToolRun build = lua(companion, "minecraft.build.place(minecraft.shape.cells({{name = \"stone_bricks\", pos = "
+        ToolRun build = lua(companion, "minecraft.build(minecraft.shape.cells({{name = \"stone_bricks\", pos = "
                 + xyz(at) + "}, {name = \"stone_brick_stairs[facing=east]\", pos = " + xyz(at.offset(1, 0, 0))
                 + "}}, " + xyz(at) + "):rotate(180))");
 
@@ -857,7 +857,7 @@ public class BuildGameTests {
 
     /**
      * 一排带朝向的方块(楼梯上下两种、原木、告示牌、合成器、门、一段铁轨)用 {@code layer} 画出来,{@code rotate(90)} 之后经
-     * {@code minecraft.build.place} 放下:每一格落在转过去的位置,方块状态逐格等于原版 {@code BlockState.rotate} 转出来的那一个。
+     * {@code minecraft.build} 放下:每一格落在转过去的位置,方块状态逐格等于原版 {@code BlockState.rotate} 转出来的那一个。
      * 判据取原版的结果、不取我们自己的算法;格与格之间留空,楼梯的内外角、铁轨的拐弯这类跟邻居走的属性不会被邻居改掉。
      */
     @GameTest(template = "floor16", timeoutTicks = 200, batch = "numen_build")
@@ -868,7 +868,7 @@ public class BuildGameTests {
         String legend = "{A = \"oak_stairs[facing=north,half=top]\", B = \"oak_stairs[facing=east,half=bottom]\", "
                 + "L = \"oak_log[axis=x]\", S = \"oak_sign[rotation=3]\", C = \"crafter[orientation=north_up]\", "
                 + "D = \"oak_door[facing=east,half=lower,hinge=left,open=false]\", R = \"rail[shape=east_west]\"}";
-        ToolRun build = lua(companion, "minecraft.build.place(minecraft.shape.layer(" + xyz(o) + ", {\"A.B.L.S.C.D.RRR\"}, " + legend
+        ToolRun build = lua(companion, "minecraft.build(minecraft.shape.layer(" + xyz(o) + ", {\"A.B.L.S.C.D.RRR\"}, " + legend
                 + "):rotate(90))");
         String row = "A.B.L.S.C.D.RRR";
         java.util.Map<Character, String> written = java.util.Map.of('A', "oak_stairs[facing=north,half=top]",
@@ -903,7 +903,7 @@ public class BuildGameTests {
         ServerLevel level = helper.getLevel();
         NumenPlayer companion = spawnAt(helper, "gametest_sparky", new BlockPos(7, 2, 10), true);
         BlockPos o = helper.absolutePos(new BlockPos(5, 2, 8));
-        ToolRun build = lua(companion, "minecraft.build.place(minecraft.shape.layer(" + xyz(o) + ", {\"B####L\"}, "
+        ToolRun build = lua(companion, "minecraft.build(minecraft.shape.layer(" + xyz(o) + ", {\"B####L\"}, "
                 + "{B = \"redstone_block\", [\"#\"] = \"redstone_wire\", L = \"redstone_lamp\"}))");
 
         // 只在"她报完工"那一刻判一次。用 succeedWhen 每刻重试的话,量到的是"最终有没有
@@ -940,7 +940,7 @@ public class BuildGameTests {
             cells.add("{name = \"redstone_wire\", pos = " + xyz(helper.absolutePos(new BlockPos(x, 2, 6))) + "}");
             cells.add("{name = \"glass_pane\", pos = " + xyz(helper.absolutePos(new BlockPos(x, 2, 10))) + "}");
         }
-        ToolRun build = lua(companion, "minecraft.build.place({" + String.join(", ", cells) + "})");
+        ToolRun build = lua(companion, "minecraft.build({" + String.join(", ", cells) + "})");
 
         succeedWhen(helper, () -> {
             helper.assertTrue(build.done() && build.succeeded(), "build failed: " + build.outcome());
@@ -973,7 +973,7 @@ public class BuildGameTests {
         companion.getInventory().add(new ItemStack(Items.STONE, 1));
         BlockPos wall = helper.absolutePos(new BlockPos(8, 2, 6));
         BlockPos torch = wall.south();
-        ToolRun build = lua(companion, "minecraft.build.place({{name = \"wall_torch[facing=south]\", pos = " + xyz(torch)
+        ToolRun build = lua(companion, "minecraft.build({{name = \"wall_torch[facing=south]\", pos = " + xyz(torch)
                 + "}, {name = \"stone\", pos = " + xyz(wall) + "}})");
 
         succeedWhen(helper, () -> {
@@ -1004,9 +1004,9 @@ public class BuildGameTests {
         BlockPos wall = helper.absolutePos(new BlockPos(8, 2, 5));
         ToolRun[] run = {null};
         steps(helper)
-                .thenExecute(() -> run[0] = lua(companion, "minecraft.build.place({{name = \"torch\", pos = " + xyz(air)
+                .thenExecute(() -> run[0] = lua(companion, "minecraft.build({{name = \"torch\", pos = " + xyz(air)
                         + "}, {name = \"wall_torch[facing=south]\", pos = " + xyz(wall) + "}})"))
-                .thenWaitUntil(() -> helper.assertTrue(run[0].done(), "minecraft.build.place has not finished"))
+                .thenWaitUntil(() -> helper.assertTrue(run[0].done(), "minecraft.build has not finished"))
                 .thenExecute(() -> {
                     helper.assertTrue(run[0].succeeded(), "a partial build is not a failure: " + run[0].outcome());
                     var result = run[0].result(BuildCompanionTask.Placed.class);
@@ -1041,9 +1041,9 @@ public class BuildGameTests {
         BlockPos free = helper.absolutePos(new BlockPos(10, 2, 8));
         ToolRun[] run = {null};
         steps(helper)
-                .thenExecute(() -> run[0] = lua(companion, "minecraft.build.place({{name = \"stone\", pos = " + xyz(free)
+                .thenExecute(() -> run[0] = lua(companion, "minecraft.build({{name = \"stone\", pos = " + xyz(free)
                         + "}, {name = \"stone\", pos = " + xyz(dirt) + "}})"))
-                .thenWaitUntil(() -> helper.assertTrue(run[0].done(), "minecraft.build.place has not finished"))
+                .thenWaitUntil(() -> helper.assertTrue(run[0].done(), "minecraft.build has not finished"))
                 .thenExecute(() -> {
                     helper.assertTrue(run[0].succeeded(), "a partial build is not a failure: " + run[0].outcome());
                     var result = run[0].result(BuildCompanionTask.Placed.class);
@@ -1057,7 +1057,7 @@ public class BuildGameTests {
                     helper.assertTrue(group.says().contains("dirt") && group.says().contains(
                                     dirt.getX() + "," + dirt.getY() + "," + dirt.getZ()),
                             "the sentence does not name the dirt and where it is: " + group.says());
-                    helper.assertTrue(group.hint().isPresent() && group.hint().get().contains("minecraft.work.dig("),
+                    helper.assertTrue(group.hint().isPresent() && group.hint().get().contains("minecraft.dig("),
                             "no dig hint: " + group.hint());
                     CompanionFactory.despawn(level.getServer(), companion);
                 })
@@ -1077,9 +1077,9 @@ public class BuildGameTests {
         BlockPos pot = helper.absolutePos(new BlockPos(10, 2, 6));
         ToolRun[] run = {null};
         steps(helper)
-                .thenExecute(() -> run[0] = lua(companion, "minecraft.build.place({{name = \"stone\", pos = " + xyz(stone)
+                .thenExecute(() -> run[0] = lua(companion, "minecraft.build({{name = \"stone\", pos = " + xyz(stone)
                         + "}, {name = \"potted_poppy\", pos = " + xyz(pot) + "}})"))
-                .thenWaitUntil(() -> helper.assertTrue(run[0].done(), "minecraft.build.place has not finished"))
+                .thenWaitUntil(() -> helper.assertTrue(run[0].done(), "minecraft.build has not finished"))
                 .thenExecute(() -> {
                     helper.assertTrue(run[0].succeeded(), "one cell no item can place failed the whole call: " + run[0].outcome());
                     helper.assertTrue(level.getBlockState(stone).is(Blocks.STONE), "the other cell was not placed");

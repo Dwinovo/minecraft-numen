@@ -30,23 +30,21 @@ class ScriptPluginTest {
 
     private static ScriptPlugin plugin(String namespace) {
         ScriptPlugin plugin = new ScriptPlugin(namespace);
-        plugin.group("calc", "Test fixture: small sums.", group -> {
-            group.fn("double", fn -> fn
-                    .summary("Double a whole number.")
-                    .param("n", "integer", "The number.")
-                    .option("extra", "integer", "Added after doubling.", "add nothing")
-                    .returns("integer")
-                    .example(namespace + ".calc.double(4)")
-                    // JavaScript 的数都是 double:交回 8.0,函数声明的是 integer
-                    .run(call -> ((Number) call.arg("n")).doubleValue() * 2
-                            + (call.option("extra") == null ? 0 : ((Number) call.option("extra")).doubleValue())));
-            group.fn("join", fn -> fn
-                    .summary("Join words with spaces.")
-                    .rest("words", "string", "The words.")
-                    .returns("string")
-                    .example(namespace + ".calc.join(\"a\", \"b\")")
-                    .run(call -> String.join(" ", ((List<?>) call.arg("words")).stream().map(String::valueOf).toList())));
-        });
+        plugin.fn("double", fn -> fn
+                .summary("Double a whole number.")
+                .param("n", "integer", "The number.")
+                .option("extra", "integer", "Added after doubling.", "add nothing")
+                .returns("integer")
+                .example(namespace + ".double(4)")
+                // JavaScript 的数都是 double:交回 8.0,函数声明的是 integer
+                .run(call -> ((Number) call.arg("n")).doubleValue() * 2
+                        + (call.option("extra") == null ? 0 : ((Number) call.option("extra")).doubleValue())));
+        plugin.fn("join", fn -> fn
+                .summary("Join words with spaces.")
+                .rest("words", "string", "The words.")
+                .returns("string")
+                .example(namespace + ".join(\"a\", \"b\")")
+                .run(call -> String.join(" ", ((List<?>) call.arg("words")).stream().map(String::valueOf).toList())));
         return plugin;
     }
 
@@ -56,17 +54,17 @@ class ScriptPluginTest {
 
     @Test
     void aFunctionWithoutItsDocsIsRejectedSayingWhatIsMissing() {
-        ScriptGroup group = new ScriptGroup("gt_kjs_docs", "calc");
+        ScriptPlugin plugin = new ScriptPlugin("gt_kjs_docs");
 
-        IllegalArgumentException missing = assertThrows(IllegalArgumentException.class, () -> group.fn("bare", fn -> fn
+        IllegalArgumentException missing = assertThrows(IllegalArgumentException.class, () -> plugin.fn("bare", fn -> fn
                 .param("n", "integer", "")
                 .run(call -> null)));
 
-        assertTrue(missing.getMessage().contains("gt_kjs_docs.calc.bare"), missing.getMessage());
+        assertTrue(missing.getMessage().contains("gt_kjs_docs.bare"), missing.getMessage());
         assertTrue(missing.getMessage().contains("a summary"), missing.getMessage());
         assertTrue(missing.getMessage().contains("a doc for the argument 'n'"), missing.getMessage());
-        assertThrows(IllegalArgumentException.class, () -> group.fn("mute", fn -> fn.summary("No body.")));
-        assertThrows(IllegalArgumentException.class, () -> group.fn("odd", fn -> fn
+        assertThrows(IllegalArgumentException.class, () -> plugin.fn("mute", fn -> fn.summary("No body.")));
+        assertThrows(IllegalArgumentException.class, () -> plugin.fn("odd", fn -> fn
                 .summary("Odd type.").param("n", "float", "A float.").run(call -> null)),
                 "a type name a script cannot use is named with the valid ones");
     }
@@ -75,10 +73,10 @@ class ScriptPluginTest {
     void aDeclaredPluginIsCalledWithTheArgumentsReadAndTheValueCoerced() {
         NumenPlugins.register("gt_kjs_call", plugin("gt_kjs_call")::setup);
 
-        assertEquals(8, run("return gt_kjs_call.calc.double(4)").returned().getAsInt());
-        assertEquals(9, run("return gt_kjs_call.calc.double(4, {extra = 1})").returned().getAsInt());
-        assertEquals("a b c", run("return gt_kjs_call.calc.join(\"a\", \"b\", \"c\")").returned().getAsString());
-        ApiTester.Run bad = run("gt_kjs_call.calc.double(\"four\")");
+        assertEquals(8, run("return gt_kjs_call.double(4)").returned().getAsInt());
+        assertEquals(9, run("return gt_kjs_call.double(4, {extra = 1})").returned().getAsInt());
+        assertEquals("a b c", run("return gt_kjs_call.join(\"a\", \"b\", \"c\")").returned().getAsString());
+        ApiTester.Run bad = run("gt_kjs_call.double(\"four\")");
         assertTrue(bad.message().contains("bad_argument"), bad.message());
     }
 
@@ -87,17 +85,17 @@ class ScriptPluginTest {
     void aScriptPluginIsWithdrawnAndRegisteredLikeAnyOther() {
         NumenPlugins.admit(PluginRoster.Source.SCRIPT, "gt_kjs_gone", "");
         NumenPlugins.register("gt_kjs_gone", plugin("gt_kjs_gone")::setup);
-        assertNotNull(ApiRegistry.function("gt_kjs_gone.calc.double"));
+        assertNotNull(ApiRegistry.function("gt_kjs_gone.double"));
         assertEquals(PluginRoster.Source.SCRIPT, NumenPlugins.roster().plugins().stream()
                 .filter(p -> p.id().equals("gt_kjs_gone")).findFirst().orElseThrow().source());
 
         NumenPlugins.roster().withdraw("gt_kjs_gone");
-        assertNull(ApiRegistry.function("gt_kjs_gone.calc.double"));
+        assertNull(ApiRegistry.function("gt_kjs_gone.double"));
         assertTrue(NumenPlugins.roster().plugins().stream().noneMatch(p -> p.id().equals("gt_kjs_gone")));
 
         NumenPlugins.admit(PluginRoster.Source.SCRIPT, "gt_kjs_gone", "");
         NumenPlugins.register("gt_kjs_gone", plugin("gt_kjs_gone")::setup);
-        assertNotNull(ApiRegistry.function("gt_kjs_gone.calc.double"));
+        assertNotNull(ApiRegistry.function("gt_kjs_gone.double"));
 
         NumenPlugins.register("gt_kjs_java", numen -> { });
         assertThrows(IllegalArgumentException.class,
