@@ -126,7 +126,7 @@ dependencies {
     devRunRuntimeOnly files({ tasks.named('devJar') })
 }
 
-// 发行物是 jarJar 产的 -all(它不继承 jar 的内容配置;本模块的类都在 jar 里,-all 以 jar 为底)
+// 发行物是 jarJar 产的 -all:它自己从 main 的输出打,jar 上配的内容(纯 JVM 模块、协议文本)由 numen-api-common 与 numen-api-loader 同样配给它
 jarJar.enable()
 
 processGametestResources {
