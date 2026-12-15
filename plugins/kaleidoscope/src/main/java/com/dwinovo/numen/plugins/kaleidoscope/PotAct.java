@@ -3,7 +3,7 @@ package com.dwinovo.numen.plugins.kaleidoscope;
 import com.dwinovo.numen.api.entity.NumenPlayer;
 
 /**
- * {@code kaleidoscope.pot} 在锅上的一步。一步一个函数,先做哪一步由 Lua 模块 {@code kaleidoscope.pot.cook} 排;每一步动手之前都过
+ * {@code kaleidoscope.pot} 在锅上的一步。一步一个函数,先做哪一步由 Lua 模块 {@code kaleidoscope.cook} 排;每一步动手之前都过
  * 权限层({@link PotActTask})。
  */
 enum PotAct {

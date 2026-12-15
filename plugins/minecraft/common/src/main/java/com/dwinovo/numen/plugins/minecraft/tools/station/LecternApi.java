@@ -21,7 +21,7 @@ import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
 
 /**
- * {@code minecraft.lectern}:讲台上的书。读它(标题、作者、每一页的字、翻到第几页),翻到某一页(按钮 100 起是跳页),把书取下来。
+ * 讲台上的书。读它(标题、作者、每一页的字、翻到第几页),翻到某一页(按钮 100 起是跳页),把书取下来。
  * 取书是从讲台里拿东西,和从别的容器里拿一样是搬东西的一步;书取下之后原版自己把讲台的界面合上。
  */
 public final class LecternApi {
@@ -32,8 +32,7 @@ public final class LecternApi {
     private LecternApi() {}
 
     public static void install(NumenApi numen) {
-        numen.api("lectern", "A lectern with a book on it: read the book, turn it to a page, take it off.",
-                LecternApi.class);
+        numen.api(LecternApi.class);
     }
 
     /** 讲台上的书和它翻到的那一页。 */
@@ -45,10 +44,10 @@ public final class LecternApi {
     public record Lectern(@Doc("The lectern's cell.") BlockPos lectern) {}
 
     @Fn("Read the book on a lectern: its title, author, the text of every page and the page it is open at.")
-    @Example("local r = minecraft.lectern.read({x = 120, y = 64, z = -35}) print(r.book.title, r.book.pages[r.page])")
+    @Example("local r = minecraft.lectern_read({x = 120, y = 64, z = -35}) print(r.book.title, r.book.pages[r.page])")
     @Note("Walks up to the lectern when it is out of reach and reads the book where it lies; nothing is taken.")
-    @SeeAlso({"minecraft.lectern.page", "minecraft.lectern.take", "minecraft.inv.read"})
-    public static Pending<OnLectern> read(ServerCall call, Lectern args) {
+    @SeeAlso({"minecraft.lectern_page", "minecraft.lectern_take", "minecraft.read_book"})
+    public static Pending<OnLectern> lecternRead(ServerCall call, Lectern args) {
         AtomicReference<OnLectern> read = new AtomicReference<>();
         return Stations.at(call, args.lectern(), LecternMenu.class, KIND, List.of(new Deed((menu, her) -> {
             read.set(read((LecternMenu) menu));
@@ -61,16 +60,16 @@ public final class LecternApi {
                        @Doc("The page to turn to, counted from 1.") int page) {}
 
     @Fn("Turn the book on a lectern to a page.")
-    @Example("minecraft.lectern.page({x = 120, y = 64, z = -35}, 3)")
+    @Example("minecraft.lectern_page({x = 120, y = 64, z = -35}, 3)")
     @Note("Walks up to the lectern when it is out of reach and turns the book; it stays on that page for whoever "
             + "reads it next. Returns the page it is open at now. A page the book does not have fails, saying how "
             + "many it has.")
-    @SeeAlso("minecraft.lectern.read")
-    public static Pending<Integer> page(ServerCall call, Page args) {
+    @SeeAlso("minecraft.lectern_read")
+    public static Pending<Integer> lecternPage(ServerCall call, Page args) {
         int n = args.page();
         if (n < 1) {
             throw new ApiError(ErrorKind.BAD_ARGUMENT, "pages are counted from 1; " + n + " is not one",
-                    Call.of("minecraft.lectern.page", args.lectern(), 1));
+                    Call.of("minecraft.lectern_page", args.lectern(), 1));
         }
         return Stations.at(call, args.lectern(), LecternMenu.class, KIND, List.of(new Deed((menu, her) -> {
             LecternMenu lectern = (LecternMenu) menu;
@@ -88,11 +87,11 @@ public final class LecternApi {
     }
 
     @Fn("Take the book off a lectern into your inventory.")
-    @Example("local book = minecraft.lectern.take({x = 120, y = 64, z = -35}) print(book.title)")
+    @Example("local book = minecraft.lectern_take({x = 120, y = 64, z = -35}) print(book.title)")
     @Note("Walks up to the lectern when it is out of reach and takes the book. Returns the book you took, as "
-            + "minecraft.inv.read reads it.")
-    @SeeAlso({"minecraft.lectern.read", "minecraft.inv.read"})
-    public static Pending<Books.Book> take(ServerCall call, Lectern args) {
+            + "minecraft.read_book reads it.")
+    @SeeAlso({"minecraft.lectern_read", "minecraft.read_book"})
+    public static Pending<Books.Book> lecternTake(ServerCall call, Lectern args) {
         AtomicReference<OnLectern> read = new AtomicReference<>();
         return Stations.at(call, args.lectern(), LecternMenu.class, KIND, List.of(
                 new Deed((menu, her) -> {

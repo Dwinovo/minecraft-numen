@@ -20,7 +20,7 @@ import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
 
 /**
- * {@code minecraft.grindstone}:砂轮。放一件,磨掉它的附魔;放两件同样的,并成一件修好的。结果格有东西就取走,没有就说这一件(这两件)磨不出
+ * 砂轮。放一件,磨掉它的附魔;放两件同样的,并成一件修好的。结果格有东西就取走,没有就说这一件(这两件)磨不出
  * 东西。
  */
 public final class GrindstoneApi {
@@ -34,8 +34,7 @@ public final class GrindstoneApi {
     private GrindstoneApi() {}
 
     public static void install(NumenApi numen) {
-        numen.api("grindstone", "A grindstone: take the enchantments off an item, or repair an item with another of "
-                + "the same kind.", GrindstoneApi.class);
+        numen.api(GrindstoneApi.class);
     }
 
     /** 哪座砂轮、哪件东西。 */
@@ -43,14 +42,14 @@ public final class GrindstoneApi {
                              @Doc("The enchanted item, minecraft:diamond_sword: one you carry.") StackRef item) {}
 
     @Fn("Take the enchantments off an item you carry at a grindstone.")
-    @Example("minecraft.grindstone.disenchant({x = 120, y = 64, z = -35}, \"minecraft:diamond_sword\")")
+    @Example("minecraft.grindstone_disenchant({x = 120, y = 64, z = -35}, \"minecraft:diamond_sword\")")
     @Note("Walks up to the grindstone when it is out of reach, puts the item in and takes the result. The item "
-            + "taken is the first of that item in your inventory; pass an entry of minecraft.inv.items() to name which "
+            + "taken is the first of that item in your inventory; pass an entry of minecraft.items() to name which "
             + "one.")
     @Note("Returns the item as it is now. When the grindstone makes nothing of it, it fails saying so, and the "
             + "item comes back to you.")
-    @SeeAlso("minecraft.grindstone.repair")
-    public static Pending<Stations.Product> disenchant(ServerCall call, Disenchant args) {
+    @SeeAlso("minecraft.grindstone_repair")
+    public static Pending<Stations.Product> grindstoneDisenchant(ServerCall call, Disenchant args) {
         return grind(call, args.grindstone(), args.item().in(call.her().getInventory(), call.her().level().registryAccess()), null);
     }
 
@@ -60,14 +59,14 @@ public final class GrindstoneApi {
                          @Doc("The item it is combined with: another of the same item.") StackRef other) {}
 
     @Fn("Repair an item you carry at a grindstone by combining it with another of the same item.")
-    @Example("minecraft.grindstone.repair({x = 120, y = 64, z = -35}, \"minecraft:iron_pickaxe\", \"minecraft:iron_pickaxe\")")
+    @Example("minecraft.grindstone_repair({x = 120, y = 64, z = -35}, \"minecraft:iron_pickaxe\", \"minecraft:iron_pickaxe\")")
     @Note("Walks up to the grindstone when it is out of reach, puts the two in and takes the one item they "
-            + "become. The two taken are the first of each in your inventory; pass entries of minecraft.inv.items() to "
+            + "become. The two taken are the first of each in your inventory; pass entries of minecraft.items() to "
             + "name which two.")
     @Note("Returns the item as it is now. When the two make nothing together it fails saying so, and they come "
             + "back to you.")
-    @SeeAlso({"minecraft.grindstone.disenchant", "minecraft.anvil.combine"})
-    public static Pending<Stations.Product> repair(ServerCall call, Repair args) {
+    @SeeAlso({"minecraft.grindstone_disenchant", "minecraft.anvil_combine"})
+    public static Pending<Stations.Product> grindstoneRepair(ServerCall call, Repair args) {
         return grind(call, args.grindstone(), args.item().in(call.her().getInventory(), call.her().level().registryAccess()),
                 args.other().in(call.her().getInventory(), call.her().level().registryAccess()));
     }

@@ -27,7 +27,7 @@ import java.nio.file.Path;
  */
 public final class NumenTlm {
 
-    /** 这个联动在她的 API 里的名字空间:{@code tlm.maid.*}、{@code tlm.skin.*}、{@code tlm.altar.*}。 */
+    /** 这个联动在她的 API 里的名字空间:{@code tlm.maids}、{@code tlm.wear_model}、{@code tlm.altar_recipes} 等。 */
     static final String NAMESPACE = "tlm";
 
     private NumenTlm() {}

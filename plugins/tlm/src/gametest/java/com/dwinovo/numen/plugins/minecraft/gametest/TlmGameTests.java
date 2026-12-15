@@ -64,13 +64,13 @@ public class TlmGameTests {
         NumenPlayer her = keeper(helper, "gametest_tlm_tamer", new BlockPos(3, 2, 3));
         her.getInventory().add(new ItemStack(Items.CAKE));
         EntityMaid maid = maidAt(helper, new BlockPos(5, 2, 4));
-        ToolRun tame = lua(her, "minecraft.use.entity(" + ref(maid) + ", {item = \"minecraft:cake\"})");
+        ToolRun tame = lua(her, "minecraft.use_entity(" + ref(maid) + ", {item = \"minecraft:cake\"})");
         AtomicReference<ToolRun> listed = new AtomicReference<>();
 
         steps(helper)
                 .thenWaitUntil(() -> helper.assertTrue(maid.isOwnedBy(her),
                         "the cake did not tame her — use entity said: " + tame.outcome()))
-                .thenExecute(() -> listed.set(lua(her, "tlm.maid.list()")))
+                .thenExecute(() -> listed.set(lua(her, "tlm.maids()")))
                 .thenWaitUntil(() -> {
                     String reply = listed.get().reply();
                     helper.assertTrue(reply != null && listed.get().succeeded()
@@ -92,9 +92,9 @@ public class TlmGameTests {
         EntityMaid maid = maidAt(helper, new BlockPos(5, 2, 3));
         maid.tame(her);
 
-        ToolRun detail = lua(her, "tlm.maid.info(" + ref(maid) + ")");
-        ToolRun task = lua(her, "tlm.maid.task(\"" + FARM + "\", {maid = " + ref(maid) + "})");
-        ToolRun config = lua(her, "tlm.maid.config(" + ref(maid) + ", {schedule = \"night\"})");
+        ToolRun detail = lua(her, "tlm.maid(" + ref(maid) + ")");
+        ToolRun task = lua(her, "tlm.maid_task(\"" + FARM + "\", {maid = " + ref(maid) + "})");
+        ToolRun config = lua(her, "tlm.maid_config(" + ref(maid) + ", {schedule = \"night\"})");
 
         succeedWhen(helper, () -> {
             helper.assertTrue(detail.succeeded() && detail.reply().contains("\"task\":\"" + FARM + "\""),
@@ -114,7 +114,7 @@ public class TlmGameTests {
         EntityMaid maid = maidAt(helper, new BlockPos(5, 2, 3));
         maid.tame(her);
 
-        ToolRun config = lua(her, "tlm.maid.config(" + ref(maid) + ", {show_backpack = false, "
+        ToolRun config = lua(her, "tlm.maid_config(" + ref(maid) + ", {show_backpack = false, "
                 + "show_back_item = false, chat_bubble = false, sound_frequency = 0.3, pickup_kind = \"xp\", "
                 + "open_door = false, open_fence_gate = false, active_climbing = false})");
 
@@ -145,7 +145,7 @@ public class TlmGameTests {
         maid.setExperience(42);
         maid.setEntityInvulnerable(true);
 
-        ToolRun info = lua(her, "tlm.maid.info(" + ref(maid) + ")");
+        ToolRun info = lua(her, "tlm.maid(" + ref(maid) + ")");
 
         succeedWhen(helper, () -> {
             helper.assertTrue(info.succeeded(), "tlm maid info failed: " + info.reply());
@@ -182,7 +182,7 @@ public class TlmGameTests {
         AtomicReference<ToolRun> read = new AtomicReference<>();
         AtomicReference<ToolRun> clear = new AtomicReference<>();
 
-        ToolRun set = lua(her, "tlm.maid.set_targets(" + ref(maid) + ", {set = {[\"minecraft:creeper\"] = \"friendly\"}})");
+        ToolRun set = lua(her, "tlm.set_maid_targets(" + ref(maid) + ", {set = {[\"minecraft:creeper\"] = \"friendly\"}})");
         steps(helper)
                 .thenWaitUntil(() -> {
                     helper.assertTrue(set.succeeded(), "tlm maid targets set failed: " + set.reply());
@@ -190,12 +190,12 @@ public class TlmGameTests {
                     helper.assertTrue(data != null && data.attackGroups().get(creeper) == MonsterType.FRIENDLY,
                             "the attack list on her has no friendly creeper: " + set.reply());
                 })
-                .thenExecute(() -> read.set(lua(her, "tlm.maid.targets(" + ref(maid) + ")")))
+                .thenExecute(() -> read.set(lua(her, "tlm.maid_targets(" + ref(maid) + ")")))
                 .thenWaitUntil(() -> helper.assertTrue(read.get().succeeded()
                                 && "friendly".equals(dataIn(read.get().reply()).getAsJsonObject("stances")
                                 .get("minecraft:creeper").getAsString()),
                         "targets does not read the list: " + read.get().reply()))
-                .thenExecute(() -> clear.set(lua(her, "tlm.maid.set_targets(" + ref(maid)
+                .thenExecute(() -> clear.set(lua(her, "tlm.set_maid_targets(" + ref(maid)
                         + ", {remove = {\"minecraft:creeper\"}})")))
                 .thenWaitUntil(() -> helper.assertTrue(clear.get().succeeded()
                                 && maid.getData(InitTaskData.ATTACK_LIST).attackGroups().isEmpty(),
@@ -212,7 +212,7 @@ public class TlmGameTests {
         maid.tame(her);
         her.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.NAME_TAG, 2));
 
-        ToolRun name = lua(her, "tlm.maid.name(" + ref(maid) + ", \"Reimu\", {always_show = true})");
+        ToolRun name = lua(her, "tlm.name_maid(" + ref(maid) + ", \"Reimu\", {always_show = true})");
 
         succeedWhen(helper, () -> {
             helper.assertTrue(name.succeeded(), "tlm maid name failed: " + name.reply());
@@ -234,13 +234,13 @@ public class TlmGameTests {
         String other = ServerCustomPackLoader.SERVER_MAID_MODELS.getModelIdSet().stream()
                 .filter(id -> !id.equals(maid.getModelId())).findFirst().orElseThrow();
 
-        ToolRun read = lua(her, "tlm.maid.model(" + ref(maid) + ")");
+        ToolRun read = lua(her, "tlm.maid_model(" + ref(maid) + ")");
         AtomicReference<ToolRun> change = new AtomicReference<>();
         steps(helper)
                 .thenWaitUntil(() -> helper.assertTrue(read.succeeded()
                                 && maid.getModelId().equals(dataIn(read.reply()).get("model").getAsString()),
                         "tlm maid model does not read her model: " + read.reply()))
-                .thenExecute(() -> change.set(lua(her, "tlm.maid.set_model(" + ref(maid) + ", \"" + other + "\")")))
+                .thenExecute(() -> change.set(lua(her, "tlm.set_maid_model(" + ref(maid) + ", \"" + other + "\")")))
                 .thenWaitUntil(() -> helper.assertTrue(change.get().succeeded() && other.equals(maid.getModelId()),
                         "her model did not change to " + other + ": " + change.get().reply()))
                 .thenExecute(() -> leave(helper, her, maid))
@@ -258,7 +258,7 @@ public class TlmGameTests {
         AtomicReference<ToolRun> missing = new AtomicReference<>();
         AtomicReference<ToolRun> off = new AtomicReference<>();
 
-        ToolRun wear = lua(her, "tlm.skin.wear(\"" + model + "\")");
+        ToolRun wear = lua(her, "tlm.wear_model(\"" + model + "\")");
         steps(helper)
                 .thenWaitUntil(() -> {
                     helper.assertTrue(wear.succeeded() && model.equals(Outfit.worn(her)),
@@ -266,15 +266,15 @@ public class TlmGameTests {
                     helper.assertTrue(model.equals(lookOf(her)),
                             "what she wears is not in what she is told every turn: " + lookOf(her));
                 })
-                .thenExecute(() -> missing.set(lua(her, "tlm.skin.wear(\"touhou_little_maid:no_such_model\")")))
+                .thenExecute(() -> missing.set(lua(her, "tlm.wear_model(\"touhou_little_maid:no_such_model\")")))
                 .thenWaitUntil(() -> {
                     ToolRun run = missing.get();
                     helper.assertTrue(run.refused() && "not_found".equals(run.kind())
-                                    && run.hint() != null && run.hint().startsWith("tlm.skin.list("),
+                                    && run.hint() != null && run.hint().startsWith("tlm.models("),
                             "an unknown model was not refused with the search to copy: " + run.reply());
                     helper.assertTrue(model.equals(Outfit.worn(her)), "the refused call changed what she wears");
                 })
-                .thenExecute(() -> off.set(lua(her, "tlm.skin.remove()")))
+                .thenExecute(() -> off.set(lua(her, "tlm.take_off_model()")))
                 .thenWaitUntil(() -> {
                     helper.assertTrue(off.get().succeeded() && Outfit.worn(her) == null,
                             "she still wears a model after remove: " + off.get().reply());
@@ -295,9 +295,9 @@ public class TlmGameTests {
         UUID uuid = first.getUUID();
         String model = ServerCustomPackLoader.SERVER_MAID_MODELS.getModelIdSet().stream().findFirst().orElseThrow();
 
-        ToolRun wear = lua(first, "tlm.skin.wear(\"" + model + "\")");
+        ToolRun wear = lua(first, "tlm.wear_model(\"" + model + "\")");
         steps(helper)
-                .thenWaitUntil(() -> helper.assertTrue(wear.succeeded(), "tlm.skin.wear failed: " + wear.reply()))
+                .thenWaitUntil(() -> helper.assertTrue(wear.succeeded(), "tlm.wear_model failed: " + wear.reply()))
                 .thenExecute(() -> {
                     Companions.dormant(server, first);
                     Bodies.respawn(server, uuid);
@@ -317,7 +317,7 @@ public class TlmGameTests {
     public static void the_altar_lists_its_recipes(GameTestHelper helper) {
         NumenPlayer her = keeper(helper, "gametest_tlm_priest", new BlockPos(3, 2, 3));
 
-        ToolRun recipes = lua(her, "tlm.altar.recipes()");
+        ToolRun recipes = lua(her, "tlm.altar_recipes()");
 
         succeedWhen(helper, () -> {
             helper.assertTrue(recipes.succeeded(), "tlm altar recipes failed: " + recipes.reply());
@@ -333,7 +333,7 @@ public class TlmGameTests {
     }
 
     /**
-     * 模组自己的配方类型(祭坛)也经通用的 {@code minecraft.inv.recipes} 读得到:一条做出物品的祭坛配方,照它的产物去查,
+     * 模组自己的配方类型(祭坛)也经通用的 {@code minecraft.recipes} 读得到:一条做出物品的祭坛配方,照它的产物去查,
      * 列出来的那一条带着祭坛的类别(这一代车万女仆管它叫 altar_crafting,类型没进注册表)、同一个配方 id 与它的输入;祭坛的配方不在合成格里做(这一代它的配方类也不是合成配方),所以没有"装得下的格",合成函数也不认它。
      */
     @GameTest(template = "floor16", timeoutTicks = 100, batch = BATCH)
@@ -344,8 +344,8 @@ public class TlmGameTests {
         String product = net.minecraft.core.registries.BuiltInRegistries.ITEM
                 .getKey(altar.getResultItem(helper.getLevel().registryAccess()).getItem()).toString();
 
-        ToolRun recipes = lua(her, "return minecraft.inv.recipes(\"" + product + "\")");
-        ToolRun crafted = lua(her, "minecraft.inv.craft(\"" + altar.getId() + "\")");
+        ToolRun recipes = lua(her, "return minecraft.recipes(\"" + product + "\")");
+        ToolRun crafted = lua(her, "minecraft.craft(\"" + altar.getId() + "\")");
 
         succeedWhen(helper, () -> {
             helper.assertTrue(recipes.receipt() != null && recipes.ranToTheEnd(),
@@ -374,9 +374,9 @@ public class TlmGameTests {
         maid.tame(her);
 
         ToolRun run = lua(her, "local m = " + ref(maid) + "\n"
-                + "tlm.maid.give(m, \"minecraft:wheat_seeds\")\n"
-                + "tlm.maid.give(m, \"minecraft:bow\", 1, {slot = \"mainhand\"})\n"
-                + "return tlm.maid.take(m, \"minecraft:wheat_seeds\", 3)");
+                + "tlm.give_maid(m, \"minecraft:wheat_seeds\")\n"
+                + "tlm.give_maid(m, \"minecraft:bow\", 1, {slot = \"mainhand\"})\n"
+                + "return tlm.take_from_maid(m, \"minecraft:wheat_seeds\", 3)");
 
         succeedWhen(helper, () -> {
             helper.assertTrue(run.receipt() != null && run.ranToTheEnd(), "give and take failed: " + run.receipt());
@@ -404,7 +404,7 @@ public class TlmGameTests {
         // 坐着:不跟过来,也不传送到她身边
         maid.setInSittingPose(true);
 
-        ToolRun task = lua(her, "tlm.maid.task(\"" + FARM + "\", {maid = " + ref(maid) + "})");
+        ToolRun task = lua(her, "tlm.maid_task(\"" + FARM + "\", {maid = " + ref(maid) + "})");
 
         succeedWhen(helper, () -> {
             helper.assertTrue(task.refused() && "out_of_reach".equals(task.kind())
@@ -425,7 +425,7 @@ public class TlmGameTests {
         PermissionStore.of(her.getServer(), her.getOwnerUuid())
                 .edit(her.getUUID(), new Edit.Add(Verb.USE_ENTITY, maid.getUUID().toString()));
 
-        ToolRun task = lua(her, "tlm.maid.task(\"" + FARM + "\", {maid = " + ref(maid) + "})");
+        ToolRun task = lua(her, "tlm.maid_task(\"" + FARM + "\", {maid = " + ref(maid) + "})");
 
         succeedWhen(helper, () -> {
             helper.assertTrue(task.reply() != null && !task.succeeded() && task.reply().contains("not yours"),
@@ -449,7 +449,7 @@ public class TlmGameTests {
                     .filter(e -> e.type().equals("maid_died") && e.text().contains("maid=\"" + id + "\"")).toList();
             helper.assertTrue(died.size() == 1 && died.get(0).urgent() && died.get(0).text().contains("tombstone=\""),
                     "no urgent maid_died event with a tombstone: " + GameTestKit.events(her));
-            ToolRun listed = lua(her, "tlm.maid.list()");
+            ToolRun listed = lua(her, "tlm.maids()");
             helper.assertTrue(listed.succeeded() && dataIn(listed.reply()).getAsJsonArray("tombstones").size() == 1,
                     "tlm maids does not list the tombstone: " + listed.reply());
             leave(helper, her, maid);
@@ -464,7 +464,7 @@ public class TlmGameTests {
         EntityMaid maid = maidAt(helper, new BlockPos(4, 2, 3));
         maid.tame(her);
         maid.getMaidInv().setStackInSlot(0, new ItemStack(Items.COOKED_BEEF, 4));
-        ToolRun task = lua(her, "tlm.maid.task(\"touhou_little_maid:feed\", {maid = " + ref(maid) + "})");
+        ToolRun task = lua(her, "tlm.maid_task(\"touhou_little_maid:feed\", {maid = " + ref(maid) + "})");
 
         succeedWhen(helper, () -> {
             helper.assertTrue(task.succeeded(), "tlm task feed failed: " + task.reply());

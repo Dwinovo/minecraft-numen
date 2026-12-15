@@ -18,8 +18,8 @@ import net.minecraft.world.Difficulty;
 import net.minecraft.world.level.block.Blocks;
 
 /**
- * 走与创造飞行:{@code minecraft.move.walk} 从不飞(创造飞行许飞也一样,身体在飞先落地),{@code minecraft.move.fly} 只用创造飞行(不许飞的当场拒绝,不碰鞘翅)。
- * 都从脚本的入口进:飞到半空一格悬停、在飞时走先落地;不许飞的受理在 {@code FlightAdmissionTest}。鞘翅的滑翔是 {@code minecraft.move.glide},用例在 {@code ElytraGameTests}。
+ * 走与创造飞行:{@code minecraft.walk} 从不飞(创造飞行许飞也一样,身体在飞先落地),{@code minecraft.fly} 只用创造飞行(不许飞的当场拒绝,不碰鞘翅)。
+ * 都从脚本的入口进:飞到半空一格悬停、在飞时走先落地;不许飞的受理在 {@code FlightAdmissionTest}。鞘翅的滑翔是 {@code minecraft.glide},用例在 {@code ElytraGameTests}。
  */
 public class FlyGameTests {
 
@@ -64,7 +64,7 @@ public class FlyGameTests {
         floor(helper, 1);
         NumenPlayer her = spawnAt(helper, "gametest_hover", new BlockPos(8, 2, MID), true);
         BlockPos hover = helper.absolutePos(new BlockPos(14, 7, MID));
-        ToolRun fly = lua(her, "return minecraft.move.fly(" + xyz(hover) + ")");
+        ToolRun fly = lua(her, "return minecraft.fly(" + xyz(hover) + ")");
 
         succeedWhen(helper, () -> {
             helper.assertTrue(fly.done() && fly.succeeded(), "the fly did not come back as a success: " + fly.outcome());
@@ -86,7 +86,7 @@ public class FlyGameTests {
         her.getAbilities().flying = true;
         her.onUpdateAbilities();
         BlockPos target = helper.absolutePos(new BlockPos(20, 2, MID));
-        ToolRun walk = lua(her, "return minecraft.move.walk(" + xyz(target) + ")");
+        ToolRun walk = lua(her, "return minecraft.walk(" + xyz(target) + ")");
 
         succeedWhen(helper, () -> {
             helper.assertTrue(walk.done(), "the walk has not finished");

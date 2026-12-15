@@ -18,7 +18,7 @@ import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
 
 /**
- * {@code minecraft.smithing}:锻造台。模板、底材、添加物各进各的格,三样做得出东西结果格就有,取走;做不出就说这三样不成。
+ * 锻造台。模板、底材、添加物各进各的格,三样做得出东西结果格就有,取走;做不出就说这三样不成。
  */
 public final class SmithingApi {
 
@@ -32,8 +32,7 @@ public final class SmithingApi {
     private SmithingApi() {}
 
     public static void install(NumenApi numen) {
-        numen.api("smithing", "A smithing table: make an item from a template, a base item and an addition.",
-                SmithingApi.class);
+        numen.api(SmithingApi.class);
     }
 
     /** 哪张锻造台、三样东西。 */
@@ -43,15 +42,15 @@ public final class SmithingApi {
                         @Doc("The material added, minecraft:netherite_ingot.") StackRef addition) {}
 
     @Fn("Make an item at a smithing table from a template, a base item and an addition you carry.")
-    @Example("minecraft.smithing.forge({x = 120, y = 64, z = -35}, \"minecraft:netherite_upgrade_smithing_template\", "
+    @Example("minecraft.smithing_forge({x = 120, y = 64, z = -35}, \"minecraft:netherite_upgrade_smithing_template\", "
             + "\"minecraft:diamond_sword\", \"minecraft:netherite_ingot\")")
     @Note("Walks up to the table when it is out of reach, puts one of each in and takes the result. The base "
-            + "taken is the first of that item in your inventory; pass an entry of minecraft.inv.items() to name which "
+            + "taken is the first of that item in your inventory; pass an entry of minecraft.items() to name which "
             + "one.")
     @Note("Returns the item made. When the three make nothing together it fails saying so, and they come back to "
             + "you.")
-    @SeeAlso("minecraft.inv.recipes")
-    public static Pending<Stations.Product> forge(ServerCall call, Forge args) {
+    @SeeAlso("minecraft.recipes")
+    public static Pending<Stations.Product> smithingForge(ServerCall call, Forge args) {
         Stacks.Which template = args.template().in(call.her().getInventory(), call.her().level().registryAccess());
         Stacks.Which base = args.base().in(call.her().getInventory(), call.her().level().registryAccess());
         Stacks.Which addition = args.addition().in(call.her().getInventory(), call.her().level().registryAccess());

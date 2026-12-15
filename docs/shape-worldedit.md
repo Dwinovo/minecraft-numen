@@ -4,12 +4,12 @@
 
 ## 一、定位
 
-- `minecraft.shape` 是她的"手":**叫法和操作对齐 WorldEdit**,但**只产出或变换一串格(Cells)**,从不改世界。落进世界只有一条路:`minecraft.build.place`(征询、报料、权限层、如实回执)。
+- `minecraft.shape` 是她的"手":**叫法和操作对齐 WorldEdit**,但**只产出或变换一串格(Cells)**,从不改世界。落进世界只有一条路:`minecraft.build`(征询、报料、权限层、如实回执)。
 - 两个名词照 WorldEdit 分:
   - **选区**(`Region`):带形状的选区(cuboid、cyl、ellipsoid、sphere、poly、convex),记得自己的形状参数,所以 `expand`、`contract` 这些能照 WE 按形状改;`r:cells()` 展开成只有位置的格。
   - **剪贴板**:每格带方块的 `Cells`,和现在一样。
   - 收"一片格"的操作两样都收:只有位置的 `Cells`(diff、扫描交回的)就当一块任意形状的选区。
-- **凡是 WE 的操作都对齐**。改世界的那些拆成"读世界 → 算出格",落进世界仍只走 `minecraft.build.place`。只有本质上不是"放方块"的才不做(见第二节末)。
+- **凡是 WE 的操作都对齐**。改世界的那些拆成"读世界 → 算出格",落进世界仍只走 `minecraft.build`。只有本质上不是"放方块"的才不做(见第二节末)。
 - 不做审查、不替模型判断好坏;要什么形状由模型组合。
 - WorldEdit 是 GPL-3.0,Numen 是 LGPL-3.0:**只对齐语义和名字,不搬代码**。
 
@@ -58,7 +58,7 @@
 | `r:trim(mask)` | `//trim` | 过蒙版的格的外包盒,交回长方体选区;一格都不过就报错 |
 | `r:deform(fn)` | `//deform` | WE 的表达式换成 Lua 函数:`fn(x, y, z)` 返回源格的 x, y, z;源格一次读完。不做 `-l`(剪贴板作源) |
 
-读世界只读已加载的区块;选区里有没加载的格就整个调用失败,并说出是哪一片(附 `minecraft.move.walk` 的提示)。
+读世界只读已加载的区块;选区里有没加载的格就整个调用失败,并说出是哪一片(附 `minecraft.walk` 的提示)。
 
 世界里一格是什么、挡不挡移动、一列多高,各只有一个读法:Java 的 `LoadedBlocks`(只经 `BlockScanner.loadedChunk` 读已加载区块)。WE 的材质判据对到原版:`#solid` 与"挡移动"是 `blocksMotion()`,`#fullcube` 是整格碰撞形状,空气是 `isAir()`,液体是 `LiquidBlock`;不手写方块名单。
 
@@ -128,7 +128,7 @@
 | `r:count(mask)` | `//count` | 过蒙版的格数 |
 | `r:distr(opts)` | `//distr` | `{name, count}` 的列表,多的在前;`opts.mask` 只数过蒙版的,`opts.separate` 按方块状态分 |
 
-扫描工具里没有同样的统计(`minecraft.scan` 数的是成团的方块),所以是新的一处;读世界走 `LoadedBlocks`,蒙版走 `ShapeMasks`。`-c`(剪贴板)与分页不做:Cells 是值,没有会话剪贴板;列表是完整的。
+扫描工具里没有同样的统计(扫描函数数的是成团的方块),所以是新的一处;读世界走 `LoadedBlocks`,蒙版走 `ShapeMasks`。`-c`(剪贴板)与分页不做:Cells 是值,没有会话剪贴板;列表是完整的。
 
 ### 不做的,及原因
 
@@ -152,7 +152,7 @@
 3. **转心照 WE 用剪贴板原点。** Cells 带一个 `origin`:
    - 生成函数记放置点 `at`(选区也记着,`:set`、`:cells()` 带给 Cells),`copy` 记她当时站的格(第二期);
    - `shift`、`paste`、`move` 跟着移动;没给原点的 Cells(扫描、`minecraft.shape.cells(list)` 的)原点是外包盒最小的那一角;`minecraft.shape.cells(list, origin)` 可以指定。
-   - 原点不在数据里:Lua 的表只要多一个字段,交给 Java 时就不是一串格了,所以它挂在这串格自己的元表上(`__origin`),`minecraft.build.place` 看到的仍是纯粹的一串格。
+   - 原点不在数据里:Lua 的表只要多一个字段,交给 Java 时就不是一串格了,所以它挂在这串格自己的元表上(`__origin`),`minecraft.build` 看到的仍是纯粹的一串格。
    原来缺省绕世界原点 (0,0,0) 转,结果离工地几十万格,已改掉。
 4. **改名一次改完,不留别名**:
    - `box` 改为 `cuboid(a, b):set(...)` 或 `:faces(...)`;
@@ -172,7 +172,7 @@
   每件只有一个实现,Lua 不再自己猜方块状态。
 - 上限仍是 `LuaCodecs.MAX_CELLS` = 16384,超了报错并说明怎么拆(Lua 向 `max_cells()` 问一次,不再抄一份数字)。一次运行两次宿主调用之间的指令预算是 100 万条:几千格的操作没事,一万五千格上下的转、翻、空心大球会撞上它,拆成几块各放一次即可。
 - 图案里 Cells 平铺(`#clipboard` 的位置):外包盒在世界里重复,格在盒里同一位置的方块;盒里没有格的地方这一格没有方块(那一格不在结果里)。
-- 选区的包围盒是它的格真正的外包盒(WE 的圆柱、椭球的包围盒在半径带 .5 时少一格,不照搬)。选区不按世界高度夹(`expand_vert` 除外),放不进世界的格由 `minecraft.build.place` 报。
+- 选区的包围盒是它的格真正的外包盒(WE 的圆柱、椭球的包围盒在半径带 .5 时少一格,不照搬)。选区不按世界高度夹(`expand_vert` 除外),放不进世界的格由 `minecraft.build` 报。
 
 ## 五、验证
 

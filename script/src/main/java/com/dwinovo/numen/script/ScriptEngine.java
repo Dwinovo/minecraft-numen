@@ -17,7 +17,7 @@ public interface ScriptEngine {
     /** 查 API 说明的那个工具的名字:引擎的工具,不随脚本语言。 */
     String DOCS_TOOL = "ApiSearch";
 
-    /** 怎么读一个名字(名字空间、组、函数)的说明:错误的 {@code hint} 里写的那一句。 */
+    /** 怎么读一个名字(名字空间、库、函数)的说明:错误的 {@code hint} 里写的那一句。 */
     static String lookUp(String name) {
         return DOCS_TOOL + " with query \"select:" + name + "\"";
     }
@@ -37,12 +37,12 @@ public interface ScriptEngine {
     String howToCall();
 
     /**
-     * 一个名字空间、组名或动作名在这种语言里写成什么:撞上语言自己用掉的名字(关键字、自带的全局)时改写的那一条规则只在这里。
+     * 一个名字空间、库名或函数名在这种语言里写成什么:撞上语言自己用掉的名字(关键字、自带的全局)时改写的那一条规则只在这里。
      * 帮助、提示与生成函数都经它,所以写法只有一种。
      */
     String functionName(String name);
 
-    /** 一条点隔开的名字({@code minecraft.move}、{@code minecraft.move.until})逐段经 {@link #functionName} 写:{@code minecraft.move.until_}。 */
+    /** 一条点隔开的名字({@code minecraft.shape}、{@code minecraft.until})逐段经 {@link #functionName} 写:{@code minecraft.until_}。 */
     default String pathName(String path) {
         return String.join(".", java.util.Arrays.stream(path.split("\\.", -1)).map(this::functionName).toList());
     }
@@ -50,13 +50,13 @@ public interface ScriptEngine {
     /** 一个名字能不能直接写成选项表的键({@code {type = "world"}}):不是语言的关键字就能。 */
     boolean isKey(String name);
 
-    /** 一个动作在这种语言里的函数全名:组的全名加动作名,{@code minecraft.move.go}。 */
-    default String function(String group, String verb) {
-        return pathName(group) + "." + functionName(verb);
+    /** 一个函数在这种语言里的全名:它挂的那张表的路径加函数名,{@code minecraft.walk}、{@code minecraft.shape.cyl}。 */
+    default String function(String table, String name) {
+        return pathName(table) + "." + functionName(name);
     }
 
     /**
-     * 一次调用写成这种语言里的样子:{@code minecraft.work.dig({x = 1, y = 2, z = 3}, {count = 2})}。对象是字符串、数、布尔或它们的列表,选项按名字。
+     * 一次调用写成这种语言里的样子:{@code minecraft.dig({x = 1, y = 2, z = 3}, {count = 2})}。对象是字符串、数、布尔或它们的列表,选项按名字。
      */
     String call(String function, List<Object> objects, java.util.Map<String, Object> options);
 
@@ -92,17 +92,20 @@ public interface ScriptEngine {
     /** 一个函数的全部说明:签名(参数逐个带说明、返回什么)、选项与结果的字段、例子、注意、相关。 */
     String functionText(FunctionDoc fn);
 
-    /** 一个函数在一组的清单里的一行:名字、参数与返回的类型、一句说明。 */
+    /** 一个函数在一张表的清单里的一行:名字、参数与返回的类型、一句说明。 */
     String functionLine(FunctionDoc fn);
 
-    /** 一组的清单:{@code group} 是组名,{@code lines} 是每个函数一行({@link #functionLine} 或 {@link #libraryLine})。 */
-    String groupText(String group, String summary, List<String> lines);
+    /** 一张表的清单:{@code summary} 是空的就不写这一行,{@code table} 是表的路径(名字空间或库),{@code lines} 是每个函数一行({@link #functionLine} 或 {@link #definedLine})。 */
+    String tableText(String table, String summary, List<String> lines);
 
-    /** 库里一个函数的全部说明:它上面那几行注释(带类型注解)原样,接着它的定义行。 */
-    String libraryText(Defined fn);
+    /** 一张表里的另一张表(名字空间里的一个库)的一行:{@code table} 是它的路径,{@code summary} 是它的说明。 */
+    String tableLine(String name, String table, String summary);
 
-    /** 库里一个函数在一组的清单里的一行:按它的类型注解写,和 {@link #functionLine} 同一种样子。 */
-    String libraryLine(Defined fn);
+    /** 模块里一个函数的全部说明:它上面那几行注释(带类型注解)原样,接着它的定义行。 */
+    String definedText(Defined fn);
+
+    /** 模块里一个函数在一张表的清单里的一行:按它的类型注解写,和 {@link #functionLine} 同一种样子。 */
+    String definedLine(Defined fn);
 
     /** 一行说明在这种语言里写成注释的样子(说明从正文开头那行注释读,见 {@link #summary}):{@code -- Dig out the given blocks.}。 */
     String comment(String text);
@@ -126,9 +129,9 @@ public interface ScriptEngine {
     List<Defined> methods(String type, String code);
 
     /**
-     * 一个名字在这种语言里能不能当模块名:两段 {@code 名字空间.组}({@code minecraft.work}、{@code my.lumber}),每段写得出来、不是关键字,
-     * 名字空间是一个全局名,还不能撞语言自带的全局与引擎自己的全局({@code raise}、{@code require})。和第 ① 层的组同名可以(那是给这一组
-     * 加函数)。能是 null,不能是那句话。模块文件放在哪的规矩在 Numen API 的 {@code Modules}。
+     * 一个名字在这种语言里能不能当模块名:一段({@code minecraft}:一个名字空间的函数表)或两段({@code minecraft.shape}、{@code my.lumber}:
+     * 名字空间下的一个库),每段写得出来、不是关键字,名字空间是一个全局名,还不能撞语言自带的全局与引擎自己的全局({@code raise}、
+     * {@code require})。和第 ① 层的表同名可以(那是给这张表加函数)。能是 null,不能是那句话。模块文件放在哪的规矩在 Numen API 的 {@code Modules}。
      */
     String moduleName(String name);
 
@@ -147,14 +150,14 @@ public interface ScriptEngine {
     /**
      * 只读一段正文调了哪些 API 函数,不执行:每个宿主函数与模块函数都换成只记下调用、返回 nil 的那一种,照常跑这段正文。
      * 给写在文字里的例子用(帮助里的例子、技能与提示里的写法),和真跑同一套从调用到参数的换法。模块函数的调用记成
-     * {@link ScriptRun.Call},组与动词是模块名与函数名。
+     * {@link ScriptRun.Call},表与函数名是模块名与函数名。
      *
      * @throws IllegalArgumentException 读不通(语法错);消息是语言自己的报错原话
      */
     Reading calls(String name, String code, ScriptCatalog catalog);
 
     /**
-     * 存一份模块之前读一遍,和运行时同一个解释器:读不通,或它给第 ① 层的名字(登记的 API 函数与它们的组)赋值,返回那句话(第一处);
+     * 存一份模块之前读一遍,和运行时同一个解释器:读不通,或它给第 ① 层的名字(登记的 API 函数与它们的表)赋值,返回那句话(第一处);
      * 都没有是 null。API 函数都换成只记下调用、返回声明的样子的那一种,照常跑一遍正文——赋值的那一行跑到了才查得出来,运行时同一条
      * 规则照样拦着。
      */

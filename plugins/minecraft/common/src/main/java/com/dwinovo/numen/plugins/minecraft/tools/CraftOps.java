@@ -42,8 +42,8 @@ import java.util.TreeSet;
  * normal player crafting — items never appear out of thin air.
  *
  * <p>The grid is the one of the menu the caller hands in: her own 2x2 ({@code inventoryMenu}), or the one a crafting
- * table opened inside the job that walks to it and closes it again ({@code minecraft.inv.craft} with {@code at}).
- * Which recipe to use and finding a crafting table are the Lua module {@code minecraft.inv.make}'s; the recipe facts it
+ * table opened inside the job that walks to it and closes it again ({@code minecraft.craft} with {@code at}).
+ * Which recipe to use and finding a crafting table are the Lua module {@code minecraft.make}'s; the recipe facts it
  * decides with (the smallest grid a recipe fits, what she is short of) are read here, the same as the craft checks
  * them.
  */
@@ -67,7 +67,7 @@ public final class CraftOps {
                           @Doc("Whether what you carry crafts more of it: call again for the rest.") boolean more) {}
 
     /**
-     * {@code minecraft.inv.craft}:在 {@code menu} 的合成格里照 {@code id} 那条配方合一次,至多合到 {@code want} 件。
+     * {@code minecraft.craft}:在 {@code menu} 的合成格里照 {@code id} 那条配方合一次,至多合到 {@code want} 件。
      *
      * @param menu 合成格在哪个界面里:她自己的背包界面(2x2),或这件活右键工作台打开的那个
      */
@@ -93,7 +93,7 @@ public final class CraftOps {
         }
         if (!settleCarried(menu, self)) {
             throw new ApiError(ErrorKind.FAILED, "the cursor is holding items and no inventory slot is free to put "
-                    + "them down — free a slot first (minecraft.inv.drop).", null);
+                    + "them down — free a slot first (minecraft.drop).", null);
         }
 
         Map<Item, Integer> before = poolOf(menu, self);
@@ -163,12 +163,12 @@ public final class CraftOps {
         if (found != null && !RecipeBook.isCrafting(found)) {
             throw new ApiError(ErrorKind.FAILED, "recipe " + id + " is not made in a crafting grid: its category is "
                     + RecipeBook.categoryOf(found),
-                    "minecraft.inv.recipes(item) shows how it is made and at which station");
+                    "minecraft.recipes(item) shows how it is made and at which station");
         }
         if (found == null || !(found instanceof CraftingRecipe recipe) || recipe.isSpecial()
                 || ingredientsOf(recipe).isEmpty()) {
             throw new ApiError(ErrorKind.NOT_FOUND, "no crafting recipe " + id,
-                    "minecraft.inv.recipes(item) lists every recipe that makes an item, each with its id");
+                    "minecraft.recipes(item) lists every recipe that makes an item, each with its id");
         }
         return recipe;
     }
@@ -181,7 +181,7 @@ public final class CraftOps {
         }
     }
 
-    /** {@code minecraft.inv.craftable}:她背着的料现在合得出的每一条合成配方。 */
+    /** {@code minecraft.craftable}:她背着的料现在合得出的每一条合成配方。 */
     public static List<Recipe> craftable(NumenPlayer self) {
         ServerLevel level = self.serverLevel();
         Map<Item, Integer> pool = poolOf(self.inventoryMenu, self);
@@ -206,7 +206,7 @@ public final class CraftOps {
 
     /**
      * 一条合成配方:编号、合出几件、每格的料、装得下的最小的格,以及照她背着的合一次还缺什么(不缺时没有)。
-     * {@code minecraft.inv.recipes} 与 {@code minecraft.inv.craftable} 共用这一份。
+     * {@code minecraft.recipes} 与 {@code minecraft.craftable} 共用这一份。
      */
     static Recipe recipe(CraftingRecipe recipe, ItemStack result, NumenPlayer self) {
         List<Ingredient> ings = ingredientsOf(recipe);
@@ -225,7 +225,7 @@ public final class CraftOps {
             return null;
         }
         return name + " needs a " + gridOf(recipe) + "x" + gridOf(recipe) + " grid; this one is " + w + "x" + h
-                + " — craft it at a crafting table: minecraft.inv.craft(id, {at = cell}) (minecraft.inv.make finds one)";
+                + " — craft it at a crafting table: minecraft.craft(id, {at = cell}) (minecraft.make finds one)";
     }
 
     /** 这条合成配方装得下的最小的格:2(她自己的)、3(工作台);更大的(模组工位)是 0。 */

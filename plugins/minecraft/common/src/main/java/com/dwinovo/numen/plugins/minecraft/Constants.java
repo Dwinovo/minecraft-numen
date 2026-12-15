@@ -12,7 +12,7 @@ public final class Constants {
 
     /** The plugin's mod id; also its namespace for resources and translation keys (the Lua namespace is {@link #PLUGIN}). */
     public static final String MOD_ID = "numen_minecraft";
-    /** The plugin's id and Lua namespace: {@code minecraft.move.walk}. */
+    /** The plugin's id and Lua namespace: {@code minecraft.walk}. */
     public static final String PLUGIN = "minecraft";
     public static final String MOD_NAME = "Numen Minecraft";
     public static final Logger LOG = LoggerFactory.getLogger("NumenContent");

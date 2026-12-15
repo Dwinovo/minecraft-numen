@@ -63,7 +63,7 @@ class NumenPluginsTest {
     @Test
     void aGroupThatCannotBindFailsTheRegistrationNamingIt() {
         IllegalArgumentException broken = assertThrows(IllegalArgumentException.class, () ->
-                NumenPlugins.register("gt", numen -> numen.api("gt_broken", "Test fixture.", Broken.class)));
+                NumenPlugins.register("gt", numen -> numen.library("gt_broken", "Test fixture.", Broken.class)));
         assertTrue(broken.getMessage().contains("gt.gt_broken.act"), broken.getMessage());
     }
 

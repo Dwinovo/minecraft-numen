@@ -26,7 +26,7 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * {@code numen.permission}:她看自己的权限设置,和改它。
+ * 她看自己的权限设置,和改它。
  *
  * <p>她只能往严了调:把一个档位调严、从"不用问"的名单里删一项,当场生效、回执说清,也直接告诉主人;放宽一律经主人——把一个档位
  * 调松、往名单里加一项都发一张征询卡,主人答应才写,拒绝了不写。否则就是她自己给自己发许可。严与松的判据在纯逻辑核心
@@ -48,7 +48,7 @@ public final class PermissionApi {
     public record Current(@Doc("One row per verb, eight in all.") List<Row> verbs) {}
 
     @Fn("What your owner lets you do to the world: a tier per kind of act, and the names he never wants to be asked about.")
-    @Example("numen.permission.settings()")
+    @Example("numen.permissions()")
     @Note("Read-only. Before you act, everyone who knows the thing is asked: anyone may say no (final), then a name your "
             + "owner never wants to be asked about goes ahead, then anyone may say ask, then anyone may say yes; if nobody "
             + "has a say, the verb's tier decides.")
@@ -57,8 +57,8 @@ public final class PermissionApi {
             + "(entity type id), a command's root name for command.")
     @Note("Taking things out of a container is not a verb of its own: it is decided by the use_block that opens "
             + "the container.")
-    @SeeAlso({"numen.permission.set", "numen.permission.add", "numen.permission.remove"})
-    public static Current settings(ServerCall call) {
+    @SeeAlso({"numen.set_permission", "numen.never_ask", "numen.ask_again"})
+    public static Current permissions(ServerCall call) {
         return current(Permission.settingsOf(call.her()));
     }
 
@@ -71,18 +71,18 @@ public final class PermissionApi {
     }
 
     /** 改了什么。 */
-    public record Changed(@Doc("What it is now, as numen.permission.settings() lists it: the verb and its tier, or the "
+    public record Changed(@Doc("What it is now, as numen.permissions() lists it: the verb and its tier, or the "
             + "verb and the name.") String now,
                           @Doc("false when it already was so.") boolean changed,
                           @Doc("true when your owner was in the game and has been told about a tightening you made "
                                   + "yourself; otherwise he sees it in his permission settings.") boolean told) {}
 
     @Fn("Set the tier of one verb: allow, ask or deny.")
-    @Example("numen.permission.set(\"break\", \"deny\")")
+    @Example("numen.set_permission(\"break\", \"deny\")")
     @Note("Tightening (toward deny) takes effect at once and does not ask; your owner is told. Loosening is your owner's "
             + "call: this puts a card in front of him and waits, and the tier changes only if he allows.")
-    @SeeAlso({"numen.permission.settings", "numen.permission.add"})
-    public static Pending<Changed> set(ServerCall call, SetTier args) {
+    @SeeAlso({"numen.permissions", "numen.never_ask"})
+    public static Pending<Changed> setPermission(ServerCall call, SetTier args) {
         Edit edit = new Edit.SetTier(verb(args.verb()), tier(args.tier()));
         return change(call, edit);
     }
@@ -93,26 +93,26 @@ public final class PermissionApi {
                           @Doc("allow, ask or deny.") String tier) {}
 
     @Fn("Ask your owner to put a name on a verb's never-ask list: acts of that verb on that name no longer need asking.")
-    @Example("numen.permission.add(\"break\", \"minecraft:wheat\")")
+    @Example("numen.never_ask(\"break\", \"minecraft:wheat\")")
     @Note("Loosening is your owner's call: this puts a card in front of him and waits. Written only if he allows. "
             + "Anyone who knows the thing may still say no, and that always wins over the list.")
-    @SeeAlso({"numen.permission.settings", "numen.permission.remove"})
-    public static Pending<Changed> add(ServerCall call, Entry args) {
+    @SeeAlso({"numen.permissions", "numen.ask_again"})
+    public static Pending<Changed> neverAsk(ServerCall call, Entry args) {
         return change(call, new Edit.Add(verb(args.verb()), args.name()));
     }
 
     @Fn("Take a name off a verb's never-ask list: acts of that verb on that name are asked about again, from now on.")
-    @Example("numen.permission.remove(\"break\", \"minecraft:chest\")")
+    @Example("numen.ask_again(\"break\", \"minecraft:chest\")")
     @Note("Takes effect at once and does not ask: tightening needs no consent. Your owner is told.")
-    @SeeAlso({"numen.permission.settings", "numen.permission.add"})
-    public static Pending<Changed> remove(ServerCall call, Entry args) {
+    @SeeAlso({"numen.permissions", "numen.never_ask"})
+    public static Pending<Changed> askAgain(ServerCall call, Entry args) {
         return change(call, new Edit.Remove(verb(args.verb()), args.name()));
     }
 
     /** 名单里的一项。 */
     public record Entry(@Doc("The verb: break, place, use_block, attack, use_entity, drop, use_item or command.")
                         String verb,
-                        @Doc("The name, as numen.permission.settings() lists it.") String name) {}
+                        @Doc("The name, as numen.permissions() lists it.") String name) {}
 
     // ==================== 内部 ====================
 
@@ -180,7 +180,7 @@ public final class PermissionApi {
         Verb verb = Verb.byWord(word);
         if (verb == null) {
             throw new ApiError(ErrorKind.BAD_ARGUMENT, "'" + word + "' is not a verb; the verbs are "
-                    + Arrays.stream(Verb.values()).map(Verb::word).toList(), Call.of("numen.permission.settings"));
+                    + Arrays.stream(Verb.values()).map(Verb::word).toList(), Call.of("numen.permissions"));
         }
         return verb;
     }
@@ -189,7 +189,7 @@ public final class PermissionApi {
         Tier tier = Tier.byWord(word);
         if (tier == null) {
             throw new ApiError(ErrorKind.BAD_ARGUMENT, "'" + word + "' is not a tier; the tiers are allow, ask, deny",
-                    Call.of("numen.permission.settings"));
+                    Call.of("numen.permissions"));
         }
         return tier;
     }

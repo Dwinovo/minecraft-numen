@@ -59,7 +59,7 @@ import net.minecraft.world.phys.Vec3;
  * 可走的地板之间立一圈到顶的屏障,站在原来包围墙的位置——可走的地板、墙、rel 坐标都和原来一样。任意两块
  * 场地可走部分之间因此至少隔 21 格,比上面这些半径都大。改模板或加新模板时守住这一条。
  *
- * <p>更远的感知({@code minecraft.scan.blocks} 按用例给的半径、逃跑找落点看 40 格内的怪)
+ * <p>更远的感知({@code minecraft.find_blocks} 按用例给的半径、逃跑找落点看 40 格内的怪)
  * 隔不开:这类用例靠场景用别的用例不会留下的东西(独一种方块、物品)来保证只看见自己的。
  *
  * <h2>步骤一律经 {@link #steps} 与 {@link #succeedWhen}</h2>
@@ -358,13 +358,13 @@ public final class GameTestKit {
         return n;
     }
 
-    /** {@code minecraft.scan.blocks} 在半径 {@code radius} 内找 {@code blockId}(回执稍后才到)。 */
+    /** {@code minecraft.find_blocks} 在半径 {@code radius} 内找 {@code blockId}(回执稍后才到)。 */
     static ToolRun scan(NumenPlayer companion, int radius, String blockId) {
-        return lua(companion, "minecraft.scan.blocks(\"" + blockId + "\", {radius = " + radius + "})");
+        return lua(companion, "minecraft.find_blocks(\"" + blockId + "\", {radius = " + radius + "})");
     }
 
     /**
-     * 照模型挖矿的写法走一遍:在半径 {@code radius} 内找 {@code blockId}({@code minecraft.scan.blocks}),扫的回执一到,就把找到的
+     * 照模型挖矿的写法走一遍:在半径 {@code radius} 内找 {@code blockId}({@code minecraft.find_blocks}),扫的回执一到,就把找到的
      * 全部方块原样写进程序({@link #blocksIn}){@linkplain #mine 挖}够 {@code count} 格。扫描失败时不挖,这次挖矿的结论就是扫描的回执。
      */
     static Mining mineScanned(GameTestHelper helper, NumenPlayer companion, int radius, String blockId, int count) {
@@ -374,7 +374,7 @@ public final class GameTestKit {
     }
 
     /**
-     * 当场就挖 {@code blocks}(一串 Block 或 Pos 的 Lua 写法),一轮一轮地调:{@code minecraft.work.dig(blocks, {count = 还差几格})}
+     * 当场就挖 {@code blocks}(一串 Block 或 Pos 的 Lua 写法),一轮一轮地调:{@code minecraft.dig(blocks, {count = 还差几格})}
      * 自己走到够得着最多格的地方挖,挖出来的东西落在地上;那一串还有没挖的格,就再来一轮。每一步是一段一行的程序,方块每次原样写进去;
      * 挖了几格读那件活的收尾数据,脚本里拿不到它。
      * 不另挂每刻的回调,每次问 {@link Mining#done} 时往下推一步。
@@ -465,7 +465,7 @@ public final class GameTestKit {
 
         /** 挖这些方块:够不着的先走到一次够得着最多格的地方。 */
         private void dig() {
-            run(Step.DIG, "minecraft.work.dig(" + blocks + (count > 0 ? ", {count = " + (count - dug) + "}" : "") + ")");
+            run(Step.DIG, "minecraft.dig(" + blocks + (count > 0 ? ", {count = " + (count - dug) + "}" : "") + ")");
         }
 
         /** 挖的那些方块的 Lua 写法:再挖同样的那些时照抄;先扫再挖的,扫的回执到之前是 null。 */
@@ -473,7 +473,7 @@ public final class GameTestKit {
             return blocks;
         }
 
-        /** 各次 {@code minecraft.work.dig} 一共挖掉的格。 */
+        /** 各次 {@code minecraft.dig} 一共挖掉的格。 */
         int dug() {
             return dug;
         }
@@ -508,7 +508,7 @@ public final class GameTestKit {
         }
     }
 
-    /** {@code minecraft.scan.blocks} 交回的一串 Block,近的在前。 */
+    /** {@code minecraft.find_blocks} 交回的一串 Block,近的在前。 */
     static com.google.gson.JsonArray blocksFound(String reply) {
         return valueIn(reply).getAsJsonArray();
     }
@@ -566,9 +566,9 @@ public final class GameTestKit {
         return false;
     }
 
-    /** 对着 {@code rel} 那一格按一下,同步调用:左键是 {@code minecraft.use.hit},右键是 {@code minecraft.use.block}。 */
+    /** 对着 {@code rel} 那一格按一下,同步调用:左键是 {@code minecraft.hit},右键是 {@code minecraft.use_block}。 */
     static ToolRun click(GameTestHelper helper, NumenPlayer companion, String button, BlockPos rel) {
-        return lua(companion, ("left".equals(button) ? "minecraft.use.hit(" : "minecraft.use.block(") + at(helper, rel) + ")");
+        return lua(companion, ("left".equals(button) ? "minecraft.hit(" : "minecraft.use_block(") + at(helper, rel) + ")");
     }
 
     /** {@code rel} 那一格的绝对坐标,写成脚本里的一格 Pos。 */
@@ -1345,7 +1345,7 @@ public final class GameTestKit {
         }
 
         /**
-         * 有结论了:整段程序跑完了。只看最后一次调用的回执不行:一段几次调用的程序(库函数 minecraft.move.walk 是两次)头一次回了执,
+         * 有结论了:整段程序跑完了。只看最后一次调用的回执不行:一段几次调用的程序(库函数 minecraft.walk 是两次)头一次回了执,
          * 后面的还没派。
          */
         boolean done() {

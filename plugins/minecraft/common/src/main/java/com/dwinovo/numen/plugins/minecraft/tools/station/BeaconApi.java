@@ -26,7 +26,7 @@ import java.util.Optional;
 import java.util.concurrent.atomic.AtomicReference;
 
 /**
- * {@code minecraft.beacon}:信标。定它的主效果(和副效果),付一件付款物品。效果用名字({@code haste}),定是 {@code SetBeacon}。
+ * 信标。定它的主效果(和副效果),付一件付款物品。效果用名字({@code haste}),定是 {@code SetBeacon}。
  *
  * <p>按金字塔层数能选哪些效果,和原版客户端信标界面里哪些按钮点得了是同一张表({@code BeaconBlockEntity.BEACON_EFFECTS}):前三组是
  * 主效果,第 {@code i} 组要 {@code i + 1} 层以上;最后一组(再生)是副效果,要 4 层,副效果也可以是和主效果一样的那一个。原版服务端收
@@ -41,7 +41,7 @@ public final class BeaconApi {
     private BeaconApi() {}
 
     public static void install(NumenApi numen) {
-        numen.api("beacon", "A beacon: set the effect it gives, paying one item.", BeaconApi.class);
+        numen.api(BeaconApi.class);
     }
 
     /** 信标定成了什么。 */
@@ -58,14 +58,14 @@ public final class BeaconApi {
                       @Omitted("set no secondary effect") @Positional Optional<String> secondary) {}
 
     @Fn("Set the effect a beacon gives, paying one item you carry.")
-    @Example("minecraft.beacon.set({x = 120, y = 64, z = -35}, \"minecraft:iron_ingot\", \"haste\")")
-    @Example("minecraft.beacon.set({x = 120, y = 64, z = -35}, \"minecraft:emerald\", \"strength\", \"regeneration\")")
+    @Example("minecraft.beacon_set({x = 120, y = 64, z = -35}, \"minecraft:iron_ingot\", \"haste\")")
+    @Example("minecraft.beacon_set({x = 120, y = 64, z = -35}, \"minecraft:emerald\", \"strength\", \"regeneration\")")
     @Note("Walks up to the beacon when it is out of reach, checks its pyramid allows the effects, puts the payment "
             + "in and sets them.")
     @Note("Returns what the beacon is set to. When its pyramid does not allow an effect it fails before paying, "
             + "saying how many levels it has and which effects those allow.")
-    @SeeAlso("minecraft.scan.block")
-    public static Pending<BeaconPowers> set(ServerCall call, Set args) {
+    @SeeAlso("minecraft.block")
+    public static Pending<BeaconPowers> beaconSet(ServerCall call, Set args) {
         MobEffect primary = named(args.primary(), BeaconEffects.primaries(BeaconEffects.SECONDARY_LEVELS),
                 "primary");
         MobEffect secondary = args.secondary().isEmpty() ? null

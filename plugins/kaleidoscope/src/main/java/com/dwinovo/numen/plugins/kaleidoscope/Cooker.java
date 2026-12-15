@@ -10,10 +10,10 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 
 
 /**
- * 世界上的一格炊具。{@code kaleidoscope.pot.inspect} 读它,{@code kaleidoscope.pot} 的几个动作各推它一步。
+ * 世界上的一格炊具。{@code kaleidoscope.pot} 读它,{@code kaleidoscope.pot} 的几个动作各推它一步。
  *
  * <p>炒锅和汤锅的<b>全部</b>差别只在这条线的两个实现里:一口锅不做的那一步(炒锅不放汤底、汤锅不翻炒)如实说不做。
- * 先做哪一步、做完一步做下一步是 Lua 模块 {@code kaleidoscope.pot.cook} 的事;锅自己走的那几段时间(下料窗口、
+ * 先做哪一步、做完一步做下一步是 Lua 模块 {@code kaleidoscope.cook} 的事;锅自己走的那几段时间(下料窗口、
  * 翻炒、出锅窗口、慢炖)由锅的方块实体走,翻炒那一段手要跟着,所以 {@link #stir} 一刻一刻地跟到炒好。
  */
 public interface Cooker {
@@ -22,7 +22,7 @@ public interface Cooker {
 
     BlockPos pos();
 
-    /** {@code kaleidoscope.pot.inspect} 的答案:这一格此刻是什么样子。 */
+    /** {@code kaleidoscope.pot} 的答案:这一格此刻是什么样子。 */
     KaleidoscopeApi.PotState report();
 
     /** 倒油(炒锅):开出下料窗口。 */

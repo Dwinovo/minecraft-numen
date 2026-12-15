@@ -39,15 +39,15 @@ public interface Precondition {
     }
 
     /**
-     * 坐着一件这一趟驾驭不了的载具:走路的一趟从不自己下车,下车是她的决定,下一步是 {@code minecraft.use.dismount()}。
+     * 坐着一件这一趟驾驭不了的载具:走路的一趟从不自己下车,下车是她的决定,下一步是 {@code minecraft.dismount()}。
      *
      * @param why 为什么驾驭不了,接在"我坐在 X 里"后面;null 是"走路驾驭不了它"
      */
     static Failure sitting(NumenPlayer player, String why) {
         String what = BuiltInRegistries.ENTITY_TYPE.getKey(player.getVehicle().getType()).getPath();
         return new Failure("I am sitting in the " + what + (why == null ? ", which a walk can't steer" : ", " + why)
-                + ": `minecraft.use.dismount()` steps off, then I go on from the ground", FailureType.UNKNOWN,
-                "minecraft.use.dismount()");
+                + ": `minecraft.dismount()` steps off, then I go on from the ground", FailureType.UNKNOWN,
+                "minecraft.dismount()");
     }
 
     /**

@@ -325,7 +325,7 @@ public final class LocateStructureCompanionTask extends AbstractCompanionTask<Lo
                     + best.getY() + "," + best.getZ() + " (" + dir + ", ~" + dist
                     + " blocks). " + com.dwinovo.numen.plugins.minecraft.nav.NavText.gotoCall(new com.dwinovo.numen.api.sdk.Place(best.getX(), null,
                     best.getZ())) + " goes there (it finds the "
-                    + "height on its own), then `minecraft.scan.blocks` finds its actual blocks.";
+                    + "height on its own), then `minecraft.find_blocks` finds its actual blocks.";
         }
         String dim = player.level().dimension().location().getPath();
         int searched = searchedRadiusBlocks();

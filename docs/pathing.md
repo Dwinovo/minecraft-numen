@@ -95,7 +95,7 @@ Numen 只经本模块寻路,旧的 `core/pathing` 已删除;下一步是合回 1
 含不含水、可不可能是可攀爬的、伤不伤身。推不出"什么都不用想"的状态既不是 `PASS` 也不是 `WHOLE`，搜索碰到就走精确的几何。
 快照里每个读到的层另解成一组按格的标志字(`WorldSnapshot.cellFlags`)，读一格是两次数组下标。
 
-够得着(`Reach`)、放方块时贴着哪一面(`Faces`)、放下去落在哪一格(`Replaceable`)是身体自己的事实，规划与身体共用一份，在 Numen API 的 `com.dwinovo.numen.api.entity`(`Reach` 只认眼睛的位置与交互距离，站在某一列时眼睛在哪由 `BodyStats.eye` 算)。点一格、挖一格只看够不够得着,中间隔着什么不问(body 0011);看不看得见(`Sight`)只答感知 `minecraft.scan.sight`,寻路不用它。
+够得着(`Reach`)、放方块时贴着哪一面(`Faces`)、放下去落在哪一格(`Replaceable`)是身体自己的事实，规划与身体共用一份，在 Numen API 的 `com.dwinovo.numen.api.entity`(`Reach` 只认眼睛的位置与交互距离，站在某一列时眼睛在哪由 `BodyStats.eye` 算)。点一格、挖一格只看够不够得着,中间隔着什么不问(body 0011);看不看得见(`Sight`)只答感知 `minecraft.sight`,寻路不用它。
 
 **空中**(`Kinematics` 里的一族逐刻步进,ADR 0042):`fly`(创造飞行)、`glide`(鞘翅滑翔)、`boost`(烟花推力)。状态是位置加速度,输入是这一刻的键(前后左右、
 跳、潜行、疾跑、偏航与俯仰、烟花在不在推),下一刻的状态出;公式只取自原版 1.21.1(`LocalPlayer.aiStep` 的升降、`LivingEntity.aiStep` 的小速度归零、`Player.travel`
@@ -238,7 +238,7 @@ EditLedger edits = run.stop();              // 叫停也交出实际账
   `Walking.spec`,没路就照实收场。
 - 说给模型:结局、实际账、身体动作、路上被拒的格、不改地形的活要改的格渲染成英文、结局到 `FailureType` 的
   映射,只在 `NavText`;旅程账 `Journey`。
-- 给模型的寻路只有 `minecraft.move.walk`、`fly`、`glide`、`away`、`follow`(走、创造飞行与滑翔由调用方说,寻路不比价钱,ADR 0043、0044):去哪儿 `Where`、怎样算到 `Arrival`、编成目标 `Destination`,走路的任务
+- 给模型的寻路只有 `minecraft.walk`、`fly`、`glide`、`away`、`follow`(走、创造飞行与滑翔由调用方说,寻路不比价钱,ADR 0043、0044):去哪儿 `Where`、怎样算到 `Arrival`、编成目标 `Destination`,走路的任务
   `MoveToCompanionTask`,没有计划、承诺、途经点(见 `adr/pathing/0016-model-says-where-only.md`)。
 - 第 0 层按她的身体在活世界上答:她在哪个节点 `Feet`、她身边的地形 `Terrain`(待不待得住、能不能站、身体放不放得下、
   种类、托着她的格、迈不迈得进下一列;`scan_around`、钓鱼站位、建造表演、跟随落脚都问它)。
@@ -301,8 +301,8 @@ Numen 在适配层之外只 import 门面(`api`)、规格(`spec`)、目标族(�
 | 28 | 世界边界 | A* 整格在内，挖放内缩一格 | 第 0 层 |
 | 29 | 区块加载与搜索视图 | `CachedNavView` 在工作线程读活的区块调色板，不是注释说的冻结快照 | 第 2 层 `WorldSnapshot`:派发时拷一份方块段;读到的层(一个区段里 16×16 格)第一次读时整层解开,之后读一格是数组下标,没读过的层一格不解;估价问到的层也读这里,按高度范围读,调色板一个区段问一遍 |
 | 30 | 目标格保护(sacred)、目标移动与重根 | 分散在 `GoalCompiler`、`PlayerNav`、`Goal.keepsStop` | 第 2 层:`Goal.protection`、`Goal.keepsStop`、`Favoring` |
-| 31 | 载具 | 起步时静默下载具,没报给模型 | 走路的一趟从不自己下车:`Precondition.sitting` 受理就拒绝并指 `minecraft.use.dismount()`;坐在船上去一处位置是 `MoveToCompanionTask` 驾船(`BoatNav`)。模块的 `Driver` 不碰载具 |
-| 32 | 看不看得见一格(视线)★ | 09-29 补查:瞄点射线(`Aim.hits`)、到达复核(`Driver.sees`:瞄点加准星比对)、`use block` 的遮挡(瞄点加准星比对)各一份;"用一格方块"的到达只判几何,真机上一半结局是到了看不见 | 寻路不判:点一格、挖一格只看够不够得着(挑站位是 `Reach`,按下去那一刻是 `Mouse.reaches`),中间隔着什么不问(body 0011)。`Sight` 只答感知 `minecraft.scan.sight` |
+| 31 | 载具 | 起步时静默下载具,没报给模型 | 走路的一趟从不自己下车:`Precondition.sitting` 受理就拒绝并指 `minecraft.dismount()`;坐在船上去一处位置是 `MoveToCompanionTask` 驾船(`BoatNav`)。模块的 `Driver` 不碰载具 |
+| 32 | 看不看得见一格(视线)★ | 09-29 补查:瞄点射线(`Aim.hits`)、到达复核(`Driver.sees`:瞄点加准星比对)、`use block` 的遮挡(瞄点加准星比对)各一份;"用一格方块"的到达只判几何,真机上一半结局是到了看不见 | 寻路不判:点一格、挖一格只看够不够得着(挑站位是 `Reach`,按下去那一刻是 `Mouse.reaches`),中间隔着什么不问(body 0011)。`Sight` 只答感知 `minecraft.sight` |
 | 33 | 能憋多久、一步憋不憋气 ★ | 09-30 真机:规划不知道要憋气,把她带进封顶的水下洞穴;Numen 的换气本能按"氧气不到 240"另判,计划内的水下三秒就被它接管;之后本能改成"游到最近能呼吸处要多久加余量"读同一份 `Breath`(见第十三节"憋气") | 规则第 1 层 `Breath`(身体快照),眼睛换不换得了气第 0 层 `Semantics.breathless`,一步憋不憋气 `Maneuver.submerged`;搜索、执行复核、诊断同一份,见第十三节"憋气" |
 | 34 | 身体怎么动(速度、起跳、下落、攀爬、每种走法几何上的最短耗时) ★ | 靶场量到:`ActionCosts` 写死原版玩家的速度常数,`JUMP_ONE_BLOCK` 是"升到一格高"的 3.2 刻、不是"落在高一格上"的 9 刻;`BodyStats.jumpHeight` 只判跳不跳得上;`Steering` 自己一份地面加速、摩擦、空中加速和几刻落地。上一格的估价实际/估价 1.74 | 第 0 层 `Kinematics`(读 `BodyStats` 的移动速度、起跳力度、重力与调用方给的脚下方块量,照原版逐刻推);已并入:`ActionCosts` 的物理耗时、`BodyStats.jumpHeight`、`Steering` 自算的那份。代价、估价、`Steering` 预判、`Gait` 的落地预判(`dropLanding`)、起跳点(`riseTicks`)、`Watchdog` 期限基数都读它 |
 | 35 | 身体此刻在路线的哪一步(往前认、往后退、离开路线) | 段状态机里一段 `track`,与到达判定各数一份"落在路线之外多久" | 第 3 层 `Tracker`(窗口、离开路线的刻数随它走);路线与进度只在 `Course`。到达一格是站在这一格上,不是站在它的中心:下一级落地后在这一列里停住即可(`DropControl`,`Steering.stop` 的容许范围),冲劲带过了落点中心也不回身走回去;要原地动手时才回中心(`Control.settle`)。平走进了落点这一列、脚却还踩在比落点高的薄板顶上(开着的活板门的板,宽 3/16,身子的另一侧离开板的内沿离中心只有 1/80 格)时照常收脚:停在正点上(`Steering.stop`),身子就离开了板的内沿,落下去。攀爬一步的落点是站着的(脚手架每格顶上的板)时,往上爬到落点的高度就松开跳、往下穿过起步那块板就松开潜行,让板托住身子(`ClimbControl`),认步等的仍是稳稳站在落点上 |
@@ -317,7 +317,7 @@ Numen 在适配层之外只 import 门面(`api`)、规格(`spec`)、目标族(�
 | 44 | 走路默认能不能挖放 | 模型每次写 `costs`;计划承诺又守"只改计划里列的格";权限层在第三处 | `Walking.spec`(可挖可搭、不改地形走得到就不改(第 2 层 `ChangesLast`,ADR 0046),垫路料用出厂 `numen:throwaway`);能不能动哪一格只归第 14 行 |
 | 45 | 主人拒了的格 | 拒绝即收场,模型再写 `avoid` 重新规划 | `Trip.consentRefused`:那一格这一趟里当墙、从当时的位置重新规划;同一行规则问出来的同一种东西不再问;绕不开才以 `denied` 收场 |
 | 46 | 动手的活够不够得着、够不着怎么办 | 判据在动作里,走过去是模型的一步(`arrive`) | 判据只在动作那一处的到达目标(`Arrival.use/dig`);够不着时 `AbstractCompanionTask.walkTo` 起一个走路的子活,账归这件活 |
-| 47 | 一趟路交代了什么 | `Journey` 的一句话、`Followed`、`Walked` 各说各的 | `Journey` 是唯一的账(挖放、身体动作、潜水、裁定);路程回执 `Walked` 只此一个类型,`move.walk`/`away`/`follow` 共用 |
+| 47 | 一趟路交代了什么 | `Journey` 的一句话、`Followed`、`Walked` 各说各的 | `Journey` 是唯一的账(挖放、身体动作、潜水、裁定);路程回执 `Walked` 只此一个类型,`walk`/`away`/`follow` 共用 |
 | 48 | 记事本里每种结论读哪几格(叠了改动的视图上哪些结论能照用) | 叠了改动的视图一概不用记事本,走到一个挖放过的节点,它每个前提的结论都从头算 | 第 0 层 `Recall.Reach`,声明在每种结论(`Footing.HEIGHT`、`Stance.STANCE`)的旁边:改动落在那一列那一段之外就照用快照上记的,之内现算。`RecallOverlayTest` 在随机世界与随机改动上,对着不带记事本的现算逐格比对结论、逐走法逐方向比对前提 |
 | 49 | 一格对搜索的快判断来说是不是"什么都不用想"(空的、整块的、含水的、可能可攀爬的、伤身的) | 搜索每个节点要读几百格的方块状态再逐格问碰撞箱与语义，没有一个现成的"这一格简不简单" | 第 0 层 `CellFlags`:每种状态一个标志字，由 `Boxes`(碰撞箱是空还是整块、会不会随世界变)与 `Semantics`(语义种类、含水、可攀爬、伤身)推出，不另立判据；快照每层现成一组(`WorldSnapshot.cellFlags`)。`CellFlagsTest` 对原版全部状态逐个核对:带 `PASS`、`WHOLE` 的状态，身体放进去、踩上去的几何必然如此 |
 | 50 | 走法的前提成不成立、落点与代价是多少的快判断(不成立、成立、可能) | 精确的前提每个节点每种走法每个方向都建一遍 `Maneuver`、叠一份草稿，几十次判断一个节点 | 第 1 层 `Move.quick`，每种走法旁边写它自己的；节点四周的标志字由 `Quick` 读好。价钱用各走法自己的同一个公式(`Walk.movement` 等)，步速、落差这些量已经给出。答"不成立"或"成立"的条件由精确几何在"四周全是 `PASS` 与 `WHOLE`"时的结果推出;其余答"可能",给一个不高于精确代价的乐观代价(同一份公式在最省的情形下:步速取最快的、不加按位置的价与罚分,标志字断定要挖的整块按 `CostModel.digFloor`、要垫的一块按 `CostModel.placeFloor`),落点随地形而定的(下落、跑酷)取最近的那个并标明是猜的(`Quick.guessed`);节点叠着改动时，改过的格的标志字由改完的世界(`EditedView`)上的方块状态推出，其余同上。`QuickTest` 在随机地形(含叠改动的节点)上逐节点逐走法逐方向核对:答不成立的精确判断一定不成立，答成立的精确判断一定成立且落点、站姿、代价、刻数按位相同，这两种都不读没加载的列；答可能的,精确成立时代价不低于乐观代价,落点不是猜的就相同 |
@@ -951,7 +951,7 @@ goto 超时、跟随报没路,还有 17 次 "Can't keep up"。新模块一行日
 - **不缓手**:挖碎一格之后不等 5 刻(`DigTime.cooldown` 删了),两次右键之间不隔 4 刻;挖一格的定价是挖到碎的刻数(`ToolChoice.ticks`),
   与执行同一个出处。
 - **留着的**:倒水接坠落与收水看的是桶自己在服务端沿视线打的那一条(`Mouse.itemRayOn`),要等它真落在那一面上才按——那是服务端
-  真做的事。`Sight` 留在 Numen API 里只答 `minecraft.scan.sight`。
+  真做的事。`Sight` 留在 Numen API 里只答 `minecraft.sight`。
 - **测试**:单测 `ArrivalTest.reachingABlockArrivesWhateverStandsInBetween`、`GoalsTest.reachingABlockDoesNotAskWhatStandsInBetween`;
   Numen 侧 GameTest 隔着墙挖到矿(`DigGameTests`)、隔着墙扳拉杆(`InteractGameTests`)。
 
@@ -1208,7 +1208,7 @@ C* = 286、h ≈ 21,地面铺开半径约 37 格,11589 个节点。挖掘的代�
 - **鼠标**:`Crosshair`、`PlayerHands`、端口 `Effector`、Numen 的 `CompanionHands` 并成 Numen API 的 `Mouse`(`NumenPlayer.mouse()`):
   对指名的那一格、那只实体左键挖、右键用(点格子、点实体、只用手里的东西是同一个右键,结果是同一种 `Use.Pressed`,带"打开了一个界面"),同伴的每一下动手之前先过权限层
   (被拒交回 `Mouse.Refusal`,要问交回 `Refusal.Asks`)。`Ports` 只剩 `TerrainPolicy`、`Materials`、`Threats`;`Body` 交出 `controls()`、`look()`、
-  `mouse()`、`hotbar()`;`Snapshots` 挪到 `pathing.api`;挑工具拿到手上是 `ToolChoice.take`。`minecraft.use.block`、`item`、`entity`、`hit` 从同一个结果写回执。
+  `mouse()`、`hotbar()`;`Snapshots` 挪到 `pathing.api`;挑工具拿到手上是 `ToolChoice.take`。`minecraft.use_block`、`item`、`entity`、`hit` 从同一个结果写回执。
 - **统一松手**:`CompanionBrain` 换驱动者时,旧驱动者 `stop(PREEMPTED)` 之后统一松开键盘与鼠标;被顶掉的任务与反射不再各自松键。
 - **测试**:`TestBody` 自带一份 `Mouse`、`Look`、`Hotbar`;`DigWatch` 与 `AlterGameTests` 不再包端口,派生一个 `Mouse` 换在身体上。
 
@@ -1216,7 +1216,7 @@ C* = 286、h ≈ 21,地面铺开半径约 37 格,11589 个节点。挖掘的代�
 
 - **身体层**(Numen API):`Controls` 补 `LocalPlayer.aiStep` 缺的几段——双击跳(7 刻窗口)切换创造飞行(`ClientPackets.flying` 发能力包,`mayfly` 由服务端判)、
   从地面切上去时起跳、飞着按跳升按潜行降(每刻 ±3 × 飞行速度)、飞着落地停飞(`Physics.step` 在身体这一刻之后调 `Controls.afterTick`)、空中按下跳展开鞘翅
-  (`Controls.unfurl`)。`minecraft.use.glide` 走 `unfurl`,不留第二份展开逻辑。
+  (`Controls.unfurl`)。`minecraft.open_elytra` 走 `unfurl`,不留第二份展开逻辑。
 - **步进器**:`Kinematics.fly/glide/boost` 逐项对原版公式的单测(`AirKinematicsTest`),与真身体逐刻对照的 GameTest(`AirGameTests`:创造飞行、滑翔、滑翔加烟花,误差上限 1e-9)。
 - **快照与走法集**:`BodySnapshot.mobility`、`Moves.forBody`(取代全局 `Moves.ALL`);步行的规划评测 `results.jsonl` 与改前逐字节相同。
 - **走法与估价**:`Takeoff`、`Fly`、`Land`,飞着的站姿 `Stance.Kind.FLYING`;估价按身体取,`EstimateAdmissibilityTest`、`EstimateConsistencyTest` 加了许飞的身体。
@@ -1253,11 +1253,11 @@ C* = 286、h ≈ 21,地面铺开半径约 37 格,11589 个节点。挖掘的代�
   与生产里 `Rig` 包着的服务端玩家是同一个接口,同一份 `Dynamics` 步进器逐刻推,碰撞按身体盒逐轴挤、落地与撞墙按原版的伤血公式),地形是固定参数、固定种子摆出来的 `Land`(经 `Terrain` 这扇窄口,与生产里的 `LiveWorld` 同一个接口;
   树林边与树下、丘陵、山脊、池塘、平地一百一十五格与四百格、飞着多出高墙、迫降后再起飞与收工、落点被占、烟花被拿光、爬到一半撞上树冠、被树叶顶住),烟花每支多推几刻是随机的,每个场景换六个种子各跑一遍。
   GameTest 只留短的(每条不超过 600 刻、固定方块):`GlideGameTests`(经 `Navigator`:平地四十五格起飞降落、范围与整列目标、没烟花从边沿滑、烟花不够与没鞘翅当场拒绝、穿鞘翅走路不误展开,
-  和"原版滑翔每一刻的位置与速度与 `Kinematics.glide` 对得上")与 `ElytraGameTests`(经 Lua 的 `minecraft.move.glide`:平地一段、只收一列、创造下照样滑翔、当场拒绝、被树叶顶住收工并报)、
-  `FlyGameTests`(`minecraft.move.fly`/`walk`:创造下走不飞飞才飞、悬停、不许飞当场拒绝、在飞时走先落地);单测 `GlideLineTest`、`AirwayTest`、`WatchdogTest`。
+  和"原版滑翔每一刻的位置与速度与 `Kinematics.glide` 对得上")与 `ElytraGameTests`(经 Lua 的 `minecraft.glide`:平地一段、只收一列、创造下照样滑翔、当场拒绝、被树叶顶住收工并报)、
+  `FlyGameTests`(`minecraft.fly`/`walk`:创造下走不飞飞才飞、悬停、不许飞当场拒绝、在飞时走先落地);单测 `GlideLineTest`、`AirwayTest`、`WatchdogTest`。
 - **已知取舍**:搜索是加权 A*(`AStar.WEIGHT` = 4),交出的路线至多比最优贵 4 倍;疾飞比疾跑快近 4 倍,所以在能走通的开阔地上,走路的路线常因这个倍数先被搜到,
   飞行只在走不通(峡谷、半空的目标、高墙)或一路够长时才挑上。要在能走通的地方也按价钱挑飞,得给飞行的身体另调这个权重,等评测数据再定。
-  这只说创造飞行的 A*(`move.fly`);`move.walk` 从不飞,`move.glide` 只用鞘翅。
+  这只说创造飞行的 A*(`fly`);`walk` 从不飞,`glide` 只用鞘翅。
 
 ## 参考
 

@@ -298,14 +298,14 @@ class PluginRosterTest {
         roster.run("p", numen -> {
             numen.on(CompanionEvent.SPAWN, body -> { });
             numen.on(CompanionEvent.REMOVE, body -> { });
-            numen.api("one", "x", Object.class);
-            numen.api("two", "x", Object.class);
+            numen.library("one", "x", Object.class);
+            numen.library("two", "x", Object.class);
             numen.command(LiteralArgumentBuilder.literal("verb"));
             numen.registerEventType("p_event", false);
             numen.bundleContent(numenDir);
         }, Unloading.LIVE, DOOR);
 
-        assertEquals(Map.of(Kind.EVENT_LISTENER, 2, Kind.API_GROUP, 2, Kind.COMMAND, 1, Kind.EVENT_TYPE, 1,
+        assertEquals(Map.of(Kind.EVENT_LISTENER, 2, Kind.API, 2, Kind.COMMAND, 1, Kind.EVENT_TYPE, 1,
                 Kind.SKILL, 2, Kind.MODULE, 1), row(roster, "p").adds());
     }
 
@@ -313,11 +313,11 @@ class PluginRosterTest {
     void oneIdRegisteredSeveralTimesIsOneRowThatAddsUp(@TempDir Path dir) {
         PluginRoster roster = roster(dir);
 
-        roster.run("same", numen -> numen.api("a", "x", Object.class), Unloading.LIVE, DOOR);
-        roster.run("same", numen -> numen.api("b", "x", Object.class), Unloading.LIVE, DOOR);
+        roster.run("same", numen -> numen.library("a", "x", Object.class), Unloading.LIVE, DOOR);
+        roster.run("same", numen -> numen.library("b", "x", Object.class), Unloading.LIVE, DOOR);
 
         assertEquals(1, roster.plugins().size());
-        assertEquals(2, row(roster, "same").adds().get(Kind.API_GROUP));
+        assertEquals(2, row(roster, "same").adds().get(Kind.API));
     }
 
     @Test

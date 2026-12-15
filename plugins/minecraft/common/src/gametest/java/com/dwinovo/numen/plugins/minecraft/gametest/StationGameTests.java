@@ -20,7 +20,7 @@ import static com.dwinovo.numen.plugins.minecraft.gametest.GameTestKit.*;
 /**
  * 对一个目标做一件事的那几组函数:{@code minecraft.enchant}、{@code anvil}、{@code stonecutter}、{@code loom}、{@code trade}、
  * {@code beacon}、{@code lectern}、{@code brewing}、{@code smithing}、{@code grindstone}、{@code cartography},和在
- * 工作台上合的 {@code minecraft.inv.craft}。每一条都照模型的样子从函数入口调一次:走过去、开、做、合全在那一次调用里,看世界里的结果、
+ * 工作台上合的 {@code minecraft.craft}。每一条都照模型的样子从函数入口调一次:走过去、开、做、合全在那一次调用里,看世界里的结果、
  * 交回的值,和做完之后她面前没有开着的界面。
  */
 public class StationGameTests {
@@ -39,8 +39,8 @@ public class StationGameTests {
         companion.getInventory().add(new ItemStack(Items.DIAMOND_SWORD));
         companion.getInventory().add(new ItemStack(Items.LAPIS_LAZULI, 3));
         companion.giveExperienceLevels(30);
-        ToolRun run = lua(companion, "local t = " + xyz(table) + "\nlocal o = minecraft.enchant.options(t, \"diamond_sword\")\n"
-                + "local r = minecraft.enchant.apply(t, \"diamond_sword\", 1)\n"
+        ToolRun run = lua(companion, "local t = " + xyz(table) + "\nlocal o = minecraft.enchant_options(t, \"diamond_sword\")\n"
+                + "local r = minecraft.enchant(t, \"diamond_sword\", 1)\n"
                 + "return #o.options .. \"/\" .. tostring(o.options[1].offered) .. \"/\" .. o.levels .. \"/\" .. r.item "
                 + ".. \"/\" .. tostring(r.enchantments ~= nil)");
 
@@ -66,7 +66,7 @@ public class StationGameTests {
         NumenPlayer companion = spawnAt(helper, "gametest_poor_enchanter", new BlockPos(3, 2, 4), false);
         companion.getInventory().add(new ItemStack(Items.DIAMOND_SWORD));
         companion.getInventory().add(new ItemStack(Items.LAPIS_LAZULI, 3));
-        ToolRun apply = lua(companion, "minecraft.enchant.apply(" + xyz(table) + ", \"diamond_sword\", 1)");
+        ToolRun apply = lua(companion, "minecraft.enchant(" + xyz(table) + ", \"diamond_sword\", 1)");
 
         succeedWhen(helper, () -> {
             helper.assertTrue(apply.done(), "the call has not finished");
@@ -97,8 +97,8 @@ public class StationGameTests {
         companion.getInventory().add(new ItemStack(Items.IRON_INGOT));
         companion.giveExperienceLevels(5);
         ToolRun run = lua(companion, "local a = " + xyz(anvil) + "\n"
-                + "local n = minecraft.anvil.rename(a, \"iron_sword\", \"Excalibur\")\n"
-                + "local c = minecraft.anvil.combine(a, \"iron_pickaxe\", \"iron_ingot\")\n"
+                + "local n = minecraft.anvil_rename(a, \"iron_sword\", \"Excalibur\")\n"
+                + "local c = minecraft.anvil_combine(a, \"iron_pickaxe\", \"iron_ingot\")\n"
                 + "return n.item.item .. \"/\" .. n.levels .. \"/\" .. c.item.item .. \"/\" .. c.levels");
 
         succeedWhen(helper, () -> {
@@ -125,7 +125,7 @@ public class StationGameTests {
         BlockPos cutter = place(helper, new BlockPos(5, 2, 4), Blocks.STONECUTTER);
         NumenPlayer companion = spawnAt(helper, "gametest_mason", new BlockPos(3, 2, 4), false);
         companion.getInventory().add(new ItemStack(Items.STONE, 4));
-        ToolRun cut = lua(companion, "return minecraft.stonecutter.cut(" + xyz(cutter) + ", \"stone\", \"stone_bricks\")");
+        ToolRun cut = lua(companion, "return minecraft.stonecutter_cut(" + xyz(cutter) + ", \"stone\", \"stone_bricks\")");
 
         succeedWhen(helper, () -> {
             helper.assertTrue(cut.done(), "the program has not finished");
@@ -147,7 +147,7 @@ public class StationGameTests {
         NumenPlayer companion = spawnAt(helper, "gametest_weaver", new BlockPos(3, 2, 4), false);
         companion.getInventory().add(new ItemStack(Items.WHITE_BANNER));
         companion.getInventory().add(new ItemStack(Items.RED_DYE));
-        ToolRun weave = lua(companion, "local layer = minecraft.loom.weave(" + xyz(loom)
+        ToolRun weave = lua(companion, "local layer = minecraft.loom_weave(" + xyz(loom)
                 + ", \"white_banner\", \"red_dye\", \"stripe_bottom\").banner_layers[1]\n"
                 + "return layer.pattern .. \" \" .. layer.color");
 
@@ -191,8 +191,8 @@ public class StationGameTests {
         com.dwinovo.numen.api.permission.PermissionStore.of(companion.getServer(), companion.getOwnerUuid())
                 .preset(companion.getUUID(), com.dwinovo.numen.permission.Preset.BYPASS);
         companion.getInventory().add(new ItemStack(Items.EMERALD, 7));
-        ToolRun run = lua(companion, "local v = " + ref(villager) + "\nlocal o = minecraft.trade.offers(v)\n"
-                + "local b = minecraft.trade.buy(v, 1, 2)\n"
+        ToolRun run = lua(companion, "local v = " + ref(villager) + "\nlocal o = minecraft.trade_offers(v)\n"
+                + "local b = minecraft.trade(v, 1, 2)\n"
                 + "return #o.offers .. \"/\" .. o.offers[1].gives.item .. \"/\" .. o.offers[1].asks[1].count .. \"/\" "
                 + ".. o.offers[1].max .. \"/\" .. b.trades .. \"/\" .. b.got.count");
 
@@ -227,7 +227,7 @@ public class StationGameTests {
                 // 金字塔有几层由信标自己每 80 刻数一次:等它数出来再叫她去定
                 .thenWaitUntil(() -> helper.assertTrue(beaconData(helper, beacon).getInt("Levels") == 1,
                         "the beacon has not counted its pyramid yet"))
-                .thenExecute(() -> set.set(lua(companion, "local b = minecraft.beacon.set(" + xyz(beacon)
+                .thenExecute(() -> set.set(lua(companion, "local b = minecraft.beacon_set(" + xyz(beacon)
                         + ", \"iron_ingot\", \"haste\")\nreturn b.primary .. \"/\" .. b.levels")))
                 .thenWaitUntil(() -> {
                     helper.assertTrue(set.get().done(), "the program has not finished");
@@ -267,8 +267,8 @@ public class StationGameTests {
         net.minecraft.world.level.block.LecternBlock.tryPlaceBook(null, helper.getLevel(), lectern,
                 helper.getLevel().getBlockState(lectern), book);
         NumenPlayer companion = spawnAt(helper, "gametest_reader", new BlockPos(3, 2, 4), false);
-        ToolRun run = lua(companion, "local l = " + xyz(lectern) + "\nlocal a = minecraft.lectern.read(l)\n"
-                + "local p = minecraft.lectern.page(l, 3)\nlocal b = minecraft.lectern.read(l)\nlocal t = minecraft.lectern.take(l)\n"
+        ToolRun run = lua(companion, "local l = " + xyz(lectern) + "\nlocal a = minecraft.lectern_read(l)\n"
+                + "local p = minecraft.lectern_page(l, 3)\nlocal b = minecraft.lectern_read(l)\nlocal t = minecraft.lectern_take(l)\n"
                 + "return #a.book.pages .. \"/\" .. a.page .. \"/\" .. a.book.pages[2] .. \"/\" .. p .. \"/\" .. b.page "
                 + ".. \"/\" .. t.title");
 
@@ -295,7 +295,7 @@ public class StationGameTests {
         BlockPos table = place(helper, new BlockPos(5, 2, 4), Blocks.CRAFTING_TABLE);
         NumenPlayer companion = spawnAt(helper, "gametest_carpenter", new BlockPos(3, 2, 4), false);
         companion.getInventory().add(new ItemStack(Items.OAK_PLANKS, 8));
-        ToolRun craft = lua(companion, "minecraft.inv.craft(\"minecraft:chest\", {at = " + xyz(table) + "})");
+        ToolRun craft = lua(companion, "minecraft.craft(\"minecraft:chest\", {at = " + xyz(table) + "})");
 
         succeedWhen(helper, () -> {
             helper.assertTrue(craft.done(), "inv craft has not finished");
@@ -323,9 +323,9 @@ public class StationGameTests {
         }
         companion.getInventory().add(new ItemStack(Items.NETHER_WART));
         companion.getInventory().add(new ItemStack(Items.BLAZE_POWDER, 2));
-        ToolRun run = lua(companion, "local s = " + xyz(stand) + "\nlocal b = minecraft.brewing.bottles(s, \"potion\")\n"
-                + "local i = minecraft.brewing.ingredient(s, \"nether_wart\")\nlocal f = minecraft.brewing.fuel(s, 1)\n"
-                + "local t = minecraft.brewing.take(s)\n"
+        ToolRun run = lua(companion, "local s = " + xyz(stand) + "\nlocal b = minecraft.brewing_bottles(s, \"potion\")\n"
+                + "local i = minecraft.brewing_ingredient(s, \"nether_wart\")\nlocal f = minecraft.brewing_fuel(s, 1)\n"
+                + "local t = minecraft.brewing_take(s)\n"
                 + "return b .. \"/\" .. i .. \"/\" .. f .. \"/\" .. #t .. \"/\" .. t[1].item .. \"/\" .. t[1].count");
 
         succeedWhen(helper, () -> {
@@ -355,7 +355,7 @@ public class StationGameTests {
         companion.getInventory().add(new ItemStack(Items.NETHERITE_UPGRADE_SMITHING_TEMPLATE));
         companion.getInventory().add(new ItemStack(Items.DIAMOND_SWORD));
         companion.getInventory().add(new ItemStack(Items.NETHERITE_INGOT));
-        ToolRun forge = lua(companion, "return minecraft.smithing.forge(" + xyz(table)
+        ToolRun forge = lua(companion, "return minecraft.smithing_forge(" + xyz(table)
                 + ", \"netherite_upgrade_smithing_template\", \"diamond_sword\", \"netherite_ingot\").item");
 
         succeedWhen(helper, () -> {
@@ -388,8 +388,8 @@ public class StationGameTests {
             companion.getInventory().add(worn);
         }
         ToolRun run = lua(companion, "local g = " + xyz(grindstone) + "\n"
-                + "local d = minecraft.grindstone.disenchant(g, \"diamond_sword\")\n"
-                + "local r = minecraft.grindstone.repair(g, \"iron_pickaxe\", \"iron_pickaxe\")\n"
+                + "local d = minecraft.grindstone_disenchant(g, \"diamond_sword\")\n"
+                + "local r = minecraft.grindstone_repair(g, \"iron_pickaxe\", \"iron_pickaxe\")\n"
                 + "return d.item .. \"/\" .. r.item .. \"/\" .. r.count");
 
         succeedWhen(helper, () -> {
@@ -414,7 +414,7 @@ public class StationGameTests {
         companion.getInventory().add(net.minecraft.world.item.MapItem.create(helper.getLevel(), table.getX(), table.getZ(),
                 (byte) 0, true, false));
         companion.getInventory().add(new ItemStack(Items.PAPER));
-        ToolRun extend = lua(companion, "local m = minecraft.cartography.extend(" + xyz(table)
+        ToolRun extend = lua(companion, "local m = minecraft.cartography_extend(" + xyz(table)
                 + ", \"filled_map\")\nreturn m.item .. \"/\" .. m.count");
 
         succeedWhen(helper, () -> {

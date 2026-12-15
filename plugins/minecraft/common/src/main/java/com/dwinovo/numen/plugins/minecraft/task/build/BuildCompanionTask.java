@@ -30,14 +30,14 @@ import java.util.Optional;
  * <p><b>不走、不看距离</b>——放一格不问她离它多远、中间隔着什么({@link BuildPlacer}),所以施工里没有走路:她站在哪儿开工就
  * 站在哪儿放完。受理之前看一眼:此刻放得进去的格一个都没有(都得先挖开、缺料)就当场拒绝,说清还差什么。
  *
- * <p><b>不挖</b>——生存模式下图纸要的格里立着别的方块,那一格由 {@code minecraft.work.dig} 挖开(挖的判据、工具、掉落、权限都是它的),
+ * <p><b>不挖</b>——生存模式下图纸要的格里立着别的方块,那一格由 {@code minecraft.dig} 挖开(挖的判据、工具、掉落、权限都是它的),
  * 这里不碰,回执里算进"要先挖开的";创造模式照原版一下就碎:图纸直接写上去顶掉原来的。
  *
  * <p><b>走一遍</b>——一次调用把整份设计走一遍({@link BuildQueue}):低层先、层内就近({@link BuildOrder#from}),每刻最多落
  * {@value BuildOrder#CELLS_PER_TICK} 格。每一格轮到时先问方块自己站不站得住;站不住的排到队尾、别的都放完再问,只重试这一次,
  * 第二次还站不住就放弃,回执说这一格留不住、周围是什么。没放好的不是失败,走完一遍照常交回回执,按原因分组
- * ({@link BuildOutstanding})说清是什么挡住了、下一步做什么。再来一轮是脚本的事({@code minecraft.build.diff} 再调
- * {@code minecraft.build.place})。
+ * ({@link BuildOutstanding})说清是什么挡住了、下一步做什么。再来一轮是脚本的事({@code minecraft.build_diff} 再调
+ * {@code minecraft.build})。
  *
  * <p><b>放下就更新,世界说了算</b>——每一格由 {@link BuildPlacer} 直接写进世界,邻居当场按各自的规则反应(红石线连好、玻璃板与
  * 栅栏连上、楼梯算好形状);放下之后原版弹掉的,收工对图纸时如实进回执。
@@ -137,7 +137,7 @@ public final class BuildCompanionTask extends AbstractCompanionTask<BuildTaskRec
         if (tally.count(BuildSurvey.State.READY) > 0 || tally.left() == 0) {
             return null;
         }
-        String hint = !tally.dig().isEmpty() ? Call.of("minecraft.work.dig", tally.dig().get(0)) : null;
+        String hint = !tally.dig().isEmpty() ? Call.of("minecraft.dig", tally.dig().get(0)) : null;
         return new Precondition.Failure("nothing of it to place yet. " + remaining(tally), FailureType.UNKNOWN, hint);
     }
 
@@ -147,7 +147,7 @@ public final class BuildCompanionTask extends AbstractCompanionTask<BuildTaskRec
         if (!tally.dig().isEmpty()) {
             BlockPos nearest = tally.dig().get(0);
             parts.add(tally.dig().size() + " cell(s) hold another block that must be dug out first — the nearest is "
-                    + nearest.getX() + " " + nearest.getY() + " " + nearest.getZ() + ": minecraft.work.dig("
+                    + nearest.getX() + " " + nearest.getY() + " " + nearest.getZ() + ": minecraft.dig("
                     + LuaCodecs.literal(nearest) + ")");
         }
         int shortCells = tally.count(BuildSurvey.State.SHORT);
@@ -216,7 +216,7 @@ public final class BuildCompanionTask extends AbstractCompanionTask<BuildTaskRec
 
     /**
      * 等主人答复:身体站住。答应了——那些格从此是放行,重扫后开工;拒绝了——这件活停在这里,回执是他的原话与问的是什么,
-     * 一格不放(与 {@code minecraft.work.dig} 被拒同一个收场)。
+     * 一格不放(与 {@code minecraft.dig} 被拒同一个收场)。
      */
     private TaskState tickConsent() {
         player.controls().stop();
@@ -331,7 +331,7 @@ public final class BuildCompanionTask extends AbstractCompanionTask<BuildTaskRec
         }
 
         if (occupied && !WorkProfile.of(player).instaBreak()) {
-            // 生存:立着的方块由 minecraft.work.dig 挖开,这里不挖,回执算进"要先挖开的"
+            // 生存:立着的方块由 minecraft.dig 挖开,这里不挖,回执算进"要先挖开的"
             return missed(pos, BuildOutstanding.Cause.DIG_FIRST, null);
         }
 
@@ -677,8 +677,8 @@ public final class BuildCompanionTask extends AbstractCompanionTask<BuildTaskRec
                 r.spentWithData().isEmpty() ? Optional.empty() : Optional.of(r.spentWithData()));
     }
 
-    /** {@code minecraft.build.place} 交回的值。 */
-    @com.dwinovo.numen.api.sdk.Doc("What one minecraft.build.place did.")
+    /** {@code minecraft.build} 交回的值。 */
+    @com.dwinovo.numen.api.sdk.Doc("What one minecraft.build did.")
     public record Placed(@com.dwinovo.numen.api.sdk.Doc("Cells it was given to do.") int requested,
                          @com.dwinovo.numen.api.sdk.Doc("Cells still to do.") int left,
                          @com.dwinovo.numen.api.sdk.Doc("Cells that now match.") int completed,

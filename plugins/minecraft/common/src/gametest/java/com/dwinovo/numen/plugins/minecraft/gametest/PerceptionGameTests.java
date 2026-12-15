@@ -20,9 +20,9 @@ import net.minecraft.world.level.block.Blocks;
 import static com.dwinovo.numen.plugins.minecraft.gametest.GameTestKit.*;
 
 /**
- * 感知:{@code scan} 组({@code minecraft.scan.block}、{@code minecraft.scan.map}、{@code minecraft.scan.entities}、
- * {@code minecraft.scan.blocks})、{@code status} 组({@code minecraft.status.self}、{@code minecraft.status.world}、{@code minecraft.status.owner}),以及
- * {@code minecraft.inv.recipes}。这些不动世界,测的是回执说的是不是眼前的真事;提升成快捷工具的
+ * 感知:{@code scan} 组({@code minecraft.block}、{@code minecraft.map}、{@code minecraft.entities}、
+ * {@code minecraft.find_blocks})、{@code status} 组({@code minecraft.self}、{@code minecraft.world}、{@code minecraft.owner}),以及
+ * {@code minecraft.recipes}。这些不动世界,测的是回执说的是不是眼前的真事;提升成快捷工具的
  * 动作,同一刻从工具与从 {@code command} 读到的一字不差(同源)。
  */
 public class PerceptionGameTests {
@@ -47,9 +47,9 @@ public class PerceptionGameTests {
         helper.getLevel().setBlockAndUpdate(near, Blocks.STONE.defaultBlockState());
         helper.getLevel().setBlockAndUpdate(far, Blocks.STONE.defaultBlockState());
         NumenPlayer companion = spawnAt(helper, "gametest_inspector", new BlockPos(3, 2, 3), false);
-        ToolRun atNear = lua(companion, "minecraft.scan.block(" + xyz(near) + ")");
-        ToolRun atFar = lua(companion, "minecraft.scan.block(" + xyz(far) + ")");
-        ToolRun viaCommand = lua(companion, "minecraft.scan.block({x = " + near.getX() + ", y = " + near.getY() + ", z = " + near.getZ() + "})");
+        ToolRun atNear = lua(companion, "minecraft.block(" + xyz(near) + ")");
+        ToolRun atFar = lua(companion, "minecraft.block(" + xyz(far) + ")");
+        ToolRun viaCommand = lua(companion, "minecraft.block({x = " + near.getX() + ", y = " + near.getY() + ", z = " + near.getZ() + "})");
 
         succeedWhen(helper, () -> {
             JsonObject n = json(atNear);
@@ -69,7 +69,7 @@ public class PerceptionGameTests {
     public static void inspect_block_storage_lists_a_chest_once_with_all_its_sides(GameTestHelper helper) {
         BlockPos chest = chestWithDiamonds(helper, new BlockPos(5, 2, 3), 5);
         NumenPlayer companion = spawnAt(helper, "gametest_auditor", new BlockPos(3, 2, 3), false);
-        ToolRun storage = lua(companion, "minecraft.scan.block(" + xyz(chest) + ")");
+        ToolRun storage = lua(companion, "minecraft.block(" + xyz(chest) + ")");
 
         succeedWhen(helper, () -> {
             helper.assertTrue(storage.succeeded(), "reading the chest failed: " + storage.reply());
@@ -106,8 +106,8 @@ public class PerceptionGameTests {
         steps(helper)
                 .thenWaitUntil(() -> helper.assertTrue(companion.onGround(), "she has not landed"))
                 .thenExecute(() -> {
-                    map.set(lua(companion, "minecraft.scan.map()"));
-                    viaCommand.set(lua(companion, "minecraft.scan.map()"));
+                    map.set(lua(companion, "minecraft.map()"));
+                    viaCommand.set(lua(companion, "minecraft.map()"));
                 })
                 .thenWaitUntil(() -> {
                     String m = rows(map.get());
@@ -115,7 +115,7 @@ public class PerceptionGameTests {
                     helper.assertTrue(cell(m, 0, -2) == '^', "the step two north is not ^: \n" + m);
                     helper.assertTrue(cell(m, -2, 0) == '~', "the water two west is not ~: \n" + m);
                     helper.assertTrue(m.equals(rows(viaCommand.get())),
-                            "two minecraft.scan.map calls draw differently: \n" + m + "\n" + viaCommand.get().reply());
+                            "two minecraft.map calls draw differently: \n" + m + "\n" + viaCommand.get().reply());
                 })
                 .thenExecute(() -> CompanionFactory.despawn(helper.getLevel().getServer(), companion))
                 .thenSucceed();
@@ -130,9 +130,9 @@ public class PerceptionGameTests {
         pig.setNoAi(true);
         helper.getLevel().addFreshEntity(pig);
         NumenPlayer companion = spawnAt(helper, "gametest_watcher", new BlockPos(3, 2, 3), false);
-        ToolRun all = lua(companion, "minecraft.scan.entities(\"all\", {radius = " + 12 + "})");
-        ToolRun hostile = lua(companion, "minecraft.scan.entities(\"hostile\", {radius = " + 12 + "})");
-        ToolRun viaCommand = lua(companion, "minecraft.scan.entities(\"all\", {radius = 12})");
+        ToolRun all = lua(companion, "minecraft.entities(\"all\", {radius = " + 12 + "})");
+        ToolRun hostile = lua(companion, "minecraft.entities(\"hostile\", {radius = " + 12 + "})");
+        ToolRun viaCommand = lua(companion, "minecraft.entities(\"all\", {radius = 12})");
 
         succeedWhen(helper, () -> {
             helper.assertTrue(listsEntity(all, pig) && all.reply().contains("pig"),
@@ -159,7 +159,7 @@ public class PerceptionGameTests {
                 .setProfession(net.minecraft.world.entity.npc.VillagerProfession.FARMER).setLevel(2));
         helper.getLevel().addFreshEntity(villager);
         NumenPlayer companion = spawnAt(helper, "gametest_census", new BlockPos(3, 2, 3), false);
-        ToolRun scan = lua(companion, "minecraft.scan.entity(" + ref(villager) + ")");
+        ToolRun scan = lua(companion, "minecraft.entity(" + ref(villager) + ")");
 
         succeedWhen(helper, () -> {
             helper.assertTrue(scan.succeeded() && "minecraft:villager".equals(scan.field("type"))
@@ -172,12 +172,12 @@ public class PerceptionGameTests {
         });
     }
 
-    /** {@code minecraft.scan.entities} 的这一页有没有列出这只实体(按它的身份)。 */
+    /** {@code minecraft.entities} 的这一页有没有列出这只实体(按它的身份)。 */
     private static boolean listsEntity(ToolRun scan, net.minecraft.world.entity.Entity entity) {
         return rowOf(scan, entity) != null;
     }
 
-    /** {@code minecraft.scan.entities} 的这一页里这只实体的那一行;没列出为 null。 */
+    /** {@code minecraft.entities} 的这一页里这只实体的那一行;没列出为 null。 */
     private static com.google.gson.JsonObject rowOf(ToolRun scan, net.minecraft.world.entity.Entity entity) {
         for (var row : valueIn(scan.reply()).getAsJsonArray()) {
             if (row.getAsJsonObject().get("id").getAsString().equals(com.dwinovo.numen.api.sdk.EntityLabel.of(entity))) {
@@ -205,7 +205,7 @@ public class PerceptionGameTests {
         strangers.setTame(true);
         strangers.setOwnerUUID(stranger);
         var wild = InteractGameTests.wolfAt(helper, new BlockPos(1, 2, 1));
-        ToolRun scan = lua(companion, "minecraft.scan.entities(\"passive\", {radius = 8})");
+        ToolRun scan = lua(companion, "minecraft.entities(\"passive\", {radius = 8})");
 
         succeedWhen(helper, () -> {
             var rows = java.util.stream.Stream.of(hers, owners, strangers, wild).map(w -> rowOf(scan, w)).toList();
@@ -229,7 +229,7 @@ public class PerceptionGameTests {
     }
 
     /**
-     * 盯着一只实体,等关于它知道的事里有点名的那个值({@code minecraft.time.watch}):她的狼站着,盯它最多 30 秒、等它坐下;十刻里它
+     * 盯着一只实体,等关于它知道的事里有点名的那个值({@code minecraft.watch}):她的狼站着,盯它最多 30 秒、等它坐下;十刻里它
      * 还站着,还在盯;狼一坐下就交回,交回的那一份里 {@code sitting} 是真——这条用例的时限远短于 30 秒,过得了就是没有等到头。
      */
     @GameTest(template = "floor16", timeoutTicks = 200, batch = "numen_perception")
@@ -237,7 +237,7 @@ public class PerceptionGameTests {
         NumenPlayer companion = spawnAt(helper, "gametest_dogwatcher", new BlockPos(3, 2, 3), false);
         var wolf = InteractGameTests.wolfAt(helper, new BlockPos(6, 2, 3));
         wolf.tame(companion);
-        ToolRun watch = lua(companion, "return minecraft.time.watch(" + ref(wolf)
+        ToolRun watch = lua(companion, "return minecraft.watch(" + ref(wolf)
                 + ", {sitting = true}, {timeout = 30}).sitting");
 
         steps(helper)
@@ -267,7 +267,7 @@ public class PerceptionGameTests {
         pig.setNoAi(true);
         helper.getLevel().addFreshEntity(pig);
         NumenPlayer companion = spawnAt(helper, "gametest_pigwatcher", new BlockPos(3, 2, 3), false);
-        ToolRun watch = lua(companion, "return minecraft.time.watch(" + ref(pig) + ", {tame = {sitting = true}}, {timeout = 1}).type");
+        ToolRun watch = lua(companion, "return minecraft.watch(" + ref(pig) + ", {tame = {sitting = true}}, {timeout = 1}).type");
 
         steps(helper)
                 .thenIdle(10)
@@ -297,8 +297,8 @@ public class PerceptionGameTests {
         // 朝西、略微低头:朝向这两个值她以前读不到,只能绕道 /data get entity @s Rotation,而那条路被权限层拦下
         companion.setYRot(90.0f);
         companion.setXRot(30.0f);
-        ToolRun status = lua(companion, "minecraft.status.self()");
-        ToolRun viaCommand = lua(companion, "minecraft.status.self()");
+        ToolRun status = lua(companion, "minecraft.self()");
+        ToolRun viaCommand = lua(companion, "minecraft.self()");
 
         succeedWhen(helper, () -> {
             JsonObject s = json(status);
@@ -373,7 +373,7 @@ public class PerceptionGameTests {
     @GameTest(template = "floor16", timeoutTicks = 200, batch = "numen_perception")
     public static void get_world_info_tells_day_and_clear_weather(GameTestHelper helper) {
         NumenPlayer companion = spawnAt(helper, "gametest_skywatcher", new BlockPos(3, 2, 3), false);
-        ToolRun info = lua(companion, "minecraft.status.world()");
+        ToolRun info = lua(companion, "minecraft.world()");
 
         succeedWhen(helper, () -> {
             JsonObject w = json(info);
@@ -391,9 +391,9 @@ public class PerceptionGameTests {
         NumenPlayer alone = spawnAt(helper, "gametest_orphan", new BlockPos(3, 2, 3), false);
         NumenPlayer companion = spawnAt(helper, "gametest_ward", new BlockPos(3, 2, 8), false);
         net.minecraft.server.level.ServerPlayer owner = presentOwner(helper, companion, "gametest_guardian");
-        ToolRun absent = lua(alone, "minecraft.status.owner()");
-        ToolRun present = lua(companion, "minecraft.status.owner()");
-        ToolRun viaCommand = lua(companion, "minecraft.status.owner()");
+        ToolRun absent = lua(alone, "minecraft.owner()");
+        ToolRun present = lua(companion, "minecraft.owner()");
+        ToolRun viaCommand = lua(companion, "minecraft.owner()");
 
         succeedWhen(helper, () -> {
             helper.assertTrue(!json(absent).get("online").getAsBoolean(),
@@ -429,15 +429,15 @@ public class PerceptionGameTests {
     public static void lookup_recipe_lists_every_category(GameTestHelper helper) {
         NumenPlayer companion = spawnAt(helper, "gametest_scholar", new BlockPos(3, 2, 3), false);
         ToolRun recipe = lua(companion, """
-                local pearl = minecraft.inv.recipes("minecraft:ender_pearl")
+                local pearl = minecraft.recipes("minecraft:ender_pearl")
                 if #pearl.recipes ~= 0 then error("ender pearls are given a recipe") end
                 local block, pickaxe = false, false
-                for _, x in ipairs(minecraft.inv.uses("minecraft:netherite_ingot").recipes) do
+                for _, x in ipairs(minecraft.uses("minecraft:netherite_ingot").recipes) do
                   block = block or (x.category == "minecraft:crafting" and x.item == "minecraft:netherite_block")
                   pickaxe = pickaxe or (x.category == "minecraft:smithing" and x.item == "minecraft:netherite_pickaxe")
                 end
                 if not (block and pickaxe) then error("the netherite ingot's uses are not both there") end
-                return minecraft.inv.recipes("minecraft:iron_ingot")
+                return minecraft.recipes("minecraft:iron_ingot")
                 """);
 
         succeedWhen(helper, () -> {
@@ -456,7 +456,7 @@ public class PerceptionGameTests {
     }
 
     /**
-     * 同源:找方块从 scan_blocks 与 minecraft.scan.blocks 读到同一份结果。标签照原版写法({@code #minecraft:logs})认,一个 id 一个标签
+     * 同源:找方块从 scan_blocks 与 minecraft.find_blocks 读到同一份结果。标签照原版写法({@code #minecraft:logs})认,一个 id 一个标签
      * 同一次找;只是看,不存、没有编号,两份回执一字不差。
      */
     @GameTest(template = "floor16", timeoutTicks = 200, batch = "numen_perception")
@@ -475,9 +475,9 @@ public class PerceptionGameTests {
         // 搜索的中心是她脚下那一格,落地之前那一格还没定
         steps(helper)
                 .thenWaitUntil(() -> helper.assertTrue(companion.onGround(), "she has not landed"))
-                .thenExecute(() -> viaTool.set(lua(companion, "minecraft.scan.blocks(\"minecraft:gold_block\", \"#minecraft:logs\", {radius = " + 8 + "})")))
+                .thenExecute(() -> viaTool.set(lua(companion, "minecraft.find_blocks(\"minecraft:gold_block\", \"#minecraft:logs\", {radius = " + 8 + "})")))
                 .thenWaitUntil(() -> helper.assertTrue(viaTool.get().reply() != null, "scan_blocks has not answered"))
-                .thenExecute(() -> viaCommand.set(lua(companion, "minecraft.scan.blocks(\"minecraft:gold_block\", \"#minecraft:logs\", {radius = 8})")))
+                .thenExecute(() -> viaCommand.set(lua(companion, "minecraft.find_blocks(\"minecraft:gold_block\", \"#minecraft:logs\", {radius = 8})")))
                 .thenWaitUntil(() -> {
                     String tool = viaTool.get().reply();
                     String line = viaCommand.get().reply();
@@ -500,7 +500,7 @@ public class PerceptionGameTests {
         return dataIn(run.reply());
     }
 
-    /** {@code minecraft.scan.map} 交回的图,一行一行。 */
+    /** {@code minecraft.map} 交回的图,一行一行。 */
     private static String rows(ToolRun map) {
         return map.field("rows") instanceof List<?> rows
                 ? String.join("\n", rows.stream().map(String::valueOf).toList()) : "";
@@ -532,8 +532,8 @@ public class PerceptionGameTests {
         helper.getLevel().setBlockAndUpdate(stone, Blocks.STONE.defaultBlockState());
         BlockPos air = helper.absolutePos(new BlockPos(5, 3, 3));
         NumenPlayer companion = spawnAt(helper, "gametest_prober", new BlockPos(3, 2, 3), false);
-        ToolRun onStone = lua(companion, "minecraft.scan.block(" + xyz(stone) + ")");
-        ToolRun onAir = lua(companion, "minecraft.scan.block(" + xyz(air) + ")");
+        ToolRun onStone = lua(companion, "minecraft.block(" + xyz(stone) + ")");
+        ToolRun onAir = lua(companion, "minecraft.block(" + xyz(air) + ")");
 
         succeedWhen(helper, () -> {
             helper.assertTrue(onStone.succeeded() && onStone.field("front") == null && onStone.field("inventories") == null
@@ -575,7 +575,7 @@ public class PerceptionGameTests {
         });
         com.dwinovo.numen.api.gametest.TestCleanup.whenFinished(helper,
                 () -> com.dwinovo.numen.api.NumenPlugins.roster().withdraw("gt_describe"));
-        ToolRun scan = lua(companion, "minecraft.scan.block(" + xyz(sign) + ")");
+        ToolRun scan = lua(companion, "minecraft.block(" + xyz(sign) + ")");
 
         succeedWhen(helper, () -> {
             helper.assertTrue(scan.succeeded() && "minecraft:oak_sign".equals(scan.field("name")),
@@ -591,7 +591,7 @@ public class PerceptionGameTests {
     }
 
     /**
-     * {@code minecraft.scan.sight}:她眼前一块金块,中间什么都没有,看得见;一堵石墙后面的金块与一头牛都看不见,挡着的是那堵墙的一格。
+     * {@code minecraft.sight}:她眼前一块金块,中间什么都没有,看得见;一堵石墙后面的金块与一头牛都看不见,挡着的是那堵墙的一格。
      * 只读:墙与金块原样。
      */
     @GameTest(template = "floor16", timeoutTicks = 200, batch = "numen_perception")
@@ -614,12 +614,12 @@ public class PerceptionGameTests {
         cow.setNoAi(true);
         level.addFreshEntity(cow);
         NumenPlayer companion = spawnAt(helper, "gametest_lookout", new BlockPos(3, 2, 7), false);
-        ToolRun seen = lua(companion, "return {open = minecraft.scan.sight(" + xyz(open) + "), hidden = minecraft.scan.sight("
-                + xyz(hidden) + "), cow = minecraft.scan.sight(" + ref(cow) + ")}");
+        ToolRun seen = lua(companion, "return {open = minecraft.sight(" + xyz(open) + "), hidden = minecraft.sight("
+                + xyz(hidden) + "), cow = minecraft.sight(" + ref(cow) + ")}");
 
         succeedWhen(helper, () -> {
-            helper.assertTrue(seen.receipt() != null, "minecraft.scan.sight has not answered");
-            helper.assertTrue(seen.ranToTheEnd(), "minecraft.scan.sight failed: " + seen.receipt());
+            helper.assertTrue(seen.receipt() != null, "minecraft.sight has not answered");
+            helper.assertTrue(seen.ranToTheEnd(), "minecraft.sight failed: " + seen.receipt());
             var got = seen.data().getAsJsonObject("returned");
             helper.assertTrue(got.getAsJsonObject("open").get("visible").getAsBoolean()
                             && !got.getAsJsonObject("open").has("blocked_by"),
@@ -642,7 +642,7 @@ public class PerceptionGameTests {
     @GameTest(template = "floor16", timeoutTicks = 200, batch = "numen_perception")
     public static void lookup_item_info_reports_what_the_game_knows(GameTestHelper helper) {
         NumenPlayer companion = spawnAt(helper, "gametest_inspector", new BlockPos(3, 2, 3), false);
-        ToolRun info = lua(companion, "return minecraft.inv.info(\"minecraft:golden_apple\")");
+        ToolRun info = lua(companion, "return minecraft.item_info(\"minecraft:golden_apple\")");
 
         succeedWhen(helper, () -> {
             JsonObject whole = returned(helper, info);
@@ -760,8 +760,8 @@ public class PerceptionGameTests {
         steps(helper)
                 .thenWaitUntil(() -> helper.assertTrue(companion.onGround(), "she has not landed"))
                 .thenExecute(() -> {
-                    some.set(lua(companion, "minecraft.scan.nearest_block(\"minecraft:gold_block\", {radius = 8})"));
-                    none.set(lua(companion, "minecraft.scan.nearest_block(\"minecraft:emerald_block\", {radius = 8})"));
+                    some.set(lua(companion, "minecraft.find_block(\"minecraft:gold_block\", {radius = 8})"));
+                    none.set(lua(companion, "minecraft.find_block(\"minecraft:emerald_block\", {radius = 8})"));
                 })
                 .thenWaitUntil(() -> {
                     helper.assertTrue(some.get().reply() != null && none.get().reply() != null, "no answer yet");
@@ -796,7 +796,7 @@ public class PerceptionGameTests {
 
         steps(helper)
                 .thenWaitUntil(() -> helper.assertTrue(companion.onGround(), "she has not landed"))
-                .thenExecute(() -> census.set(lua(companion, "minecraft.scan.block_types({radius = 6})")))
+                .thenExecute(() -> census.set(lua(companion, "minecraft.block_types({radius = 6})")))
                 .thenWaitUntil(() -> {
                     helper.assertTrue(census.get().reply() != null, "block_types has not answered");
                     var kinds = valueIn(census.get().reply()).getAsJsonArray();
@@ -849,9 +849,9 @@ public class PerceptionGameTests {
         steps(helper)
                 .thenWaitUntil(() -> helper.assertTrue(companion.onGround(), "she has not landed"))
                 .thenExecute(() -> {
-                    whole.set(lua(companion, "minecraft.scan.vein(" + start + ")"));
-                    cut.set(lua(companion, "minecraft.scan.vein(" + start + ", {count = 2})"));
-                    gone.set(lua(companion, "minecraft.scan.vein({name = \"minecraft:iron_ore\", pos = " + start + "})"));
+                    whole.set(lua(companion, "minecraft.vein(" + start + ")"));
+                    cut.set(lua(companion, "minecraft.vein(" + start + ", {count = 2})"));
+                    gone.set(lua(companion, "minecraft.vein({name = \"minecraft:iron_ore\", pos = " + start + "})"));
                 })
                 .thenWaitUntil(() -> {
                     helper.assertTrue(whole.get().reply() != null && cut.get().reply() != null

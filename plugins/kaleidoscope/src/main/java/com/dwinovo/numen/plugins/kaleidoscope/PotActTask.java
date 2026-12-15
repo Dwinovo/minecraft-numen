@@ -21,7 +21,7 @@ import java.util.Optional;
  * 在一格锅上做一步({@link PotAct})。
  *
  * <h2>它不走路</h2>
- * 身体必须<b>已经</b>在够得着的距离内,否则受理之前就当场拒绝、教她先 {@code minecraft.move.walk}——和 {@code minecraft.use.block}
+ * 身体必须<b>已经</b>在够得着的距离内,否则受理之前就当场拒绝、教她先 {@code minecraft.walk}——和 {@code minecraft.use_block}
  * 同一条规矩。这一格不是锅、配方不成,也在受理之前判({@link #prepare})。
  *
  * <h2>能不能动这口锅,权限层说</h2>
@@ -95,7 +95,7 @@ final class PotActTask implements Task {
             return TaskResult.fail(ErrorKind.OUT_OF_REACH, "the " + cooker.kind().id() + " at "
                     + Cooker.where(r.pos) + " is " + String.format("%.1f", away) + " blocks away — out of working "
                     + "reach; walk there first, then call " + r.getToolName() + " again",
-                    Call.of("minecraft.move.walk", r.pos, 2), Map.of("pos", r.pos));
+                    Call.of("minecraft.walk", r.pos, 2), Map.of("pos", r.pos));
         }
         return null;
     }
@@ -106,8 +106,8 @@ final class PotActTask implements Task {
         if (ordered == null) {
             String path = r.recipe.getPath();
             return TaskResult.fail(ErrorKind.NOT_FOUND, "no pot or stockpot recipe has id " + r.recipe
-                    + " — take the exact id from kaleidoscope.pot.recipes, do not guess it",
-                    Call.of("kaleidoscope.pot.recipes", cookware, Map.of("name", path.substring(path.lastIndexOf('/') + 1))));
+                    + " — take the exact id from kaleidoscope.pot_recipes, do not guess it",
+                    Call.of("kaleidoscope.pot_recipes", cookware, Map.of("name", path.substring(path.lastIndexOf('/') + 1))));
         }
         if (ordered.cookware() != cookware) {
             return TaskResult.fail(ErrorKind.BAD_ARGUMENT, r.recipe + " is a " + ordered.cookware().id()
@@ -117,7 +117,7 @@ final class PotActTask implements Task {
         if (want == null) {
             return TaskResult.fail(ErrorKind.FAILED, r.recipe + " is a flex recipe and no mix that fits the pot's "
                     + "9 slots grades SUPERB on this world, so there is no ratio to cook to — "
-                    + "kaleidoscope.pot.recipes says the same", null);
+                    + "kaleidoscope.pot_recipes says the same", null);
         }
         dish = ordered;
         portions = want;

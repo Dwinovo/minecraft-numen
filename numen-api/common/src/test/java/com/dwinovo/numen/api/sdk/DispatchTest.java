@@ -258,7 +258,7 @@ class DispatchTest {
     void aFunctionThatIsNotThereNamesTheNearestOne() {
         ApiTester.Run run = run("gt.gt_echo.counts(\"hi\")");
         assertFalse(run.ok());
-        assertTrue(run.message().contains("there is no API function gt.gt_echo.counts; did you mean "
+        assertTrue(run.message().contains("there is no API function or library gt.gt_echo.counts; did you mean "
                 + "gt.gt_echo.count?"), run.message());
     }
 

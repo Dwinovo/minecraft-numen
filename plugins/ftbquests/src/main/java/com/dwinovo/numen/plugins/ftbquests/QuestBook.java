@@ -80,8 +80,8 @@ final class QuestBook {
         List<Quest> found = named(wanted);
         if (found.isEmpty()) {
             throw new ApiError(ErrorKind.NOT_FOUND, "No quest in your owner's book has the id or title \""
-                    + wanted + "\"; ftbquests.quest.list shows the ones you can work on.",
-                    Call.of("ftbquests.quest.list"));
+                    + wanted + "\"; ftbquests.quests shows the ones you can work on.",
+                    Call.of("ftbquests.quests"));
         }
         if (found.size() > 1) {
             List<String> which = new ArrayList<>();
