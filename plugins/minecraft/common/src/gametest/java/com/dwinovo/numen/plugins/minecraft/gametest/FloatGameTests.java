@@ -72,9 +72,9 @@ public class FloatGameTests {
 
     /**
      * 深水水面上 30 秒不按键(闲着,或手上的活是站着等):漂浮让她一直浮着,头没进过水,没往下沉;身体没有做什么值得说的事,
-     * 一条事件都没有。创造模式同样(不扣氧气,浮着不靠换气)。{@code waiting} 时她手上是 {@code minecraft.time.wait},占着任务槽。
+     * 一条事件都没有。创造模式同样(不扣氧气,浮着不靠换气)。{@code waiting} 时她手上是 {@code minecraft.wait},占着任务槽。
      *
-     * <p>时限 600 刻:浮够 580 刻就判,{@code minecraft.time.wait(30)} 到第 600 刻才收,判在两者之间;沉不沉、头进没进水在头 580 刻里
+     * <p>时限 600 刻:浮够 580 刻就判,{@code minecraft.wait(30)} 到第 600 刻才收,判在两者之间;沉不沉、头进没进水在头 580 刻里
      * 早该看出来——原版不按键时身体在水里每刻往下 0.005 格,580 刻会沉近三格,漂浮不管就过不了"没沉"那一条。
      */
     private static void floatsAtTheSurface(GameTestHelper helper, boolean creative, boolean waiting) {
@@ -83,7 +83,7 @@ public class FloatGameTests {
         BlockPos top = new BlockPos(18, BED + 7, 18);
         NumenPlayer companion = spawnAt(helper, creative ? "gametest_floater_creative" : "gametest_floater", top, creative);
         double topY = helper.absolutePos(top).getY();
-        ToolRun wait = waiting ? lua(companion, "minecraft.time.wait(30)") : null;
+        ToolRun wait = waiting ? lua(companion, "minecraft.wait(30)") : null;
         int[] ticks = {0};
         double[] lowest = {Double.MAX_VALUE};
         boolean[] headUnder = {false};
@@ -143,8 +143,8 @@ public class FloatGameTests {
     }
 
     /**
-     * 水下的活:三格深的水箱,顶盖是一层黏土、角上留一格空气。{@code minecraft.work.dig} 从水里仰着徒手挖盖上的三块(水下慢,一口气挖不完;
-     * 水箱底的格挖不了——挖开会灌水,{@code minecraft.work.dig} 当场拒绝,所以挖的是头顶上的)。半途氧气不够游到最近的透气口换气,
+     * 水下的活:三格深的水箱,顶盖是一层黏土、角上留一格空气。{@code minecraft.dig} 从水里仰着徒手挖盖上的三块(水下慢,一口气挖不完;
+     * 水箱底的格挖不了——挖开会灌水,{@code minecraft.dig} 当场拒绝,所以挖的是头顶上的)。半途氧气不够游到最近的透气口换气,
      * 事件只报一条、说顶掉了这件活;换满气才松手,回来接着挖完,三块都挖掉、活的结论是成功。头一露出水面就松手的话,她带着没回几点的气
      * 回去接着挖,又触发,永远挖不完。
      */
@@ -159,7 +159,7 @@ public class FloatGameTests {
         ToolRun[] dig = new ToolRun[1];
         succeedWhen(helper, () -> {
             if (dig[0] == null) {
-                dig[0] = lua(companion, "minecraft.work.dig({" + String.join(", ",
+                dig[0] = lua(companion, "minecraft.dig({" + String.join(", ",
                         cells.stream().map(c -> xyz(helper.absolutePos(c))).toList()) + "})");
             }
             Checks.assertTrue(helper, dig[0].done(), "work dig has not finished");

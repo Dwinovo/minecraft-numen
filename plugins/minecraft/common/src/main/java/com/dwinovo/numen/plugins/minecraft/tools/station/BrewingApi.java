@@ -21,7 +21,7 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * {@code minecraft.brewing}:酿造台。四件事各说各的格:放瓶子(三格,一格一瓶)、放材料、放燃料(烈焰粉)、把三格里的瓶子取出来。都是放下或
+ * 酿造台。四件事各说各的格:放瓶子(三格,一格一瓶)、放材料、放燃料(烈焰粉)、把三格里的瓶子取出来。都是放下或
  * 取走就交回,不等酿完——等多久、站着等还是走开是她的事。
  */
 public final class BrewingApi {
@@ -34,8 +34,7 @@ public final class BrewingApi {
     private BrewingApi() {}
 
     public static void install(NumenApi numen) {
-        numen.api("brewing", "A brewing stand: put bottles in, put the ingredient in, put fuel in, take the bottles out.",
-                BrewingApi.class);
+        numen.api(BrewingApi.class);
     }
 
     /** 哪座酿造台、放什么、放几件。 */
@@ -44,24 +43,24 @@ public final class BrewingApi {
                        @Doc("How many.") @Omitted("all you carry of it that fit") @Positional Optional<Integer> count) {}
 
     @Fn("Put bottles into a brewing stand's three bottle slots, one bottle a slot.")
-    @Example("minecraft.brewing.bottles({x = 120, y = 64, z = -35}, \"minecraft:potion\")")
+    @Example("minecraft.brewing_bottles({x = 120, y = 64, z = -35}, \"minecraft:potion\")")
     @Note("Walks up to the stand when it is out of reach, puts the bottles in and closes it. It returns at once, "
             + "without waiting for the brewing. The bottles taken are the first of that item in your inventory; "
-            + "pass an entry of minecraft.inv.items() to put in one kind of potion only.")
+            + "pass an entry of minecraft.items() to put in one kind of potion only.")
     @Note("Returns how many went in: fewer than asked when the free slots ran out. None at all fails: no_material "
             + "when you carry none, failed when no slot is free or the item is no bottle.")
-    @SeeAlso({"minecraft.brewing.ingredient", "minecraft.brewing.fuel", "minecraft.brewing.take"})
-    public static Pending<Integer> bottles(ServerCall call, Load args) {
+    @SeeAlso({"minecraft.brewing_ingredient", "minecraft.brewing_fuel", "minecraft.brewing_take"})
+    public static Pending<Integer> brewingBottles(ServerCall call, Load args) {
         return load(call, args.stand(), args.item().in(call.her().getInventory(), call.her().registryAccess()), args.count(), BOTTLES, "bottles");
     }
 
     @Fn("Put items into a brewing stand's ingredient slot.")
-    @Example("minecraft.brewing.ingredient({x = 120, y = 64, z = -35}, \"minecraft:nether_wart\", 1)")
+    @Example("minecraft.brewing_ingredient({x = 120, y = 64, z = -35}, \"minecraft:nether_wart\", 1)")
     @Note("It returns at once, without waiting for the brewing. Returns how many went in. None at all fails: "
             + "no_material when you carry none, failed when the item is no brewing ingredient or the slot holds "
             + "another one.")
-    @SeeAlso({"minecraft.brewing.bottles", "minecraft.brewing.fuel", "minecraft.scan.block"})
-    public static Pending<Integer> ingredient(ServerCall call, Load args) {
+    @SeeAlso({"minecraft.brewing_bottles", "minecraft.brewing_fuel", "minecraft.block"})
+    public static Pending<Integer> brewingIngredient(ServerCall call, Load args) {
         return load(call, args.stand(), args.item().in(call.her().getInventory(), call.her().registryAccess()), args.count(), INGREDIENT,
                 "the ingredient");
     }
@@ -71,11 +70,11 @@ public final class BrewingApi {
                        @Doc("How many blaze powder.") @Omitted("all you carry") @Positional Optional<Integer> count) {}
 
     @Fn("Put blaze powder into a brewing stand's fuel slot.")
-    @Example("minecraft.brewing.fuel({x = 120, y = 64, z = -35}, 1)")
+    @Example("minecraft.brewing_fuel({x = 120, y = 64, z = -35}, 1)")
     @Note("Returns how many went in. None at all fails: no_material when you carry no blaze powder, failed when "
             + "the slot is full.")
-    @SeeAlso({"minecraft.brewing.bottles", "minecraft.brewing.ingredient"})
-    public static Pending<Integer> fuel(ServerCall call, Fuel args) {
+    @SeeAlso({"minecraft.brewing_bottles", "minecraft.brewing_ingredient"})
+    public static Pending<Integer> brewingFuel(ServerCall call, Fuel args) {
         return load(call, args.stand(), Stacks.Which.of(Items.BLAZE_POWDER), args.count(), FUEL, "fuel");
     }
 
@@ -89,14 +88,14 @@ public final class BrewingApi {
     public record Stand(@Doc("The brewing stand's cell.") BlockPos stand) {}
 
     @Fn("Take every bottle out of a brewing stand's three bottle slots.")
-    @Example("for _, s in ipairs(minecraft.brewing.take({x = 120, y = 64, z = -35})) do print(s.item, s.count) end")
+    @Example("for _, s in ipairs(minecraft.brewing_take({x = 120, y = 64, z = -35})) do print(s.item, s.count) end")
     @Note("Returns what came out, one entry per kind; an empty list when the slots hold no bottle. It takes them "
-            + "as they are, brewed or not: what the stand holds is read with minecraft.scan.block, and what the bottles "
-            + "you took are is in minecraft.inv.items.")
+            + "as they are, brewed or not: what the stand holds is read with minecraft.block, and what the bottles "
+            + "you took are is in minecraft.items.")
     @Note("Opening a brewing stand that holds things may ask your owner first when it is neither yours nor your "
             + "owner's; the call waits for the answer. Once it is open, taking out is not asked again.")
-    @SeeAlso({"minecraft.brewing.bottles", "minecraft.scan.block", "minecraft.inv.items"})
-    public static Pending<List<Stations.Taken>> take(ServerCall call, Stand args) {
+    @SeeAlso({"minecraft.brewing_bottles", "minecraft.block", "minecraft.items"})
+    public static Pending<List<Stations.Taken>> brewingTake(ServerCall call, Stand args) {
         Move take = Move.take(null, null, BOTTLES, "the bottle slots", true);
         return Stations.at(call, args.stand(), BrewingStandMenu.class, KIND, List.of(take),
                 () -> Stations.taken(take.moved()));

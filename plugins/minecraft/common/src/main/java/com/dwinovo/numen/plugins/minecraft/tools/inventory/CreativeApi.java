@@ -19,7 +19,7 @@ import net.minecraft.world.item.ItemStack;
 import java.util.Optional;
 
 /**
- * {@code minecraft.creative}:创造模式才有的事——凭空取东西,原版创造物品栏的假体。
+ * 创造模式才有的事——凭空取东西,原版创造物品栏的假体。
  *
  * <p>原版创造玩家有创造物品栏,假玩家没有界面,{@code give} 就是那个界面:补齐的是原版创造本来就有的能力(同伴能进创造已过主人的权限门)。
  * 生存画像如实拒绝,把她往采集、合成、交易的正道上引。当场完成,不占任务槽。
@@ -32,7 +32,7 @@ public final class CreativeApi {
     private CreativeApi() {}
 
     public static void install(NumenApi numen) {
-        numen.api("creative", "Creative mode only: conjuring items, like the creative menu.", CreativeApi.class);
+        numen.api(CreativeApi.class);
     }
 
     /** 取哪一样、取几件。 */
@@ -44,10 +44,10 @@ public final class CreativeApi {
     public record Took(int took, int carrying) {}
 
     @Fn("Conjure items into your inventory, like the creative menu.")
-    @Example("minecraft.creative.give(\"minecraft:diamond\", {count = 64})")
+    @Example("minecraft.conjure(\"minecraft:diamond\", {count = 64})")
     @Note("Fails in survival mode; there you mine, craft, loot or trade for items instead.")
     @Note("What doesn't fit in your inventory drops at your feet.")
-    public static Took give(ServerCall call, Give args) {
+    public static Took conjure(ServerCall call, Give args) {
         NumenPlayer companion = call.her();
         Item item = args.item();
         String id = BuiltInRegistries.ITEM.getKey(item).toString();
@@ -72,6 +72,6 @@ public final class CreativeApi {
     /** 凭空取物只在免耗材(创造)下成立:不成立时是当场拒绝的那条错误,成立是 {@code null}。 */
     static ApiError refusal(boolean freeMaterials, String id) {
         return freeMaterials ? null : new ApiError(ErrorKind.DENIED, "survival mode can't conjure items — mine, craft, "
-                + "loot or trade for " + id + " instead (minecraft.creative.give works only in creative mode)", null);
+                + "loot or trade for " + id + " instead (minecraft.conjure works only in creative mode)", null);
     }
 }

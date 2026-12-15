@@ -16,7 +16,7 @@ import net.minecraft.world.level.block.Blocks;
 
 import static com.dwinovo.numen.plugins.minecraft.gametest.GameTestKit.*;
 
-/** 交互:{@code minecraft.use.block} 对着水面舀水、放船;{@code minecraft.use.entity} 走到活物跟前右键、左键。 */
+/** 交互:{@code minecraft.use_block} 对着水面舀水、放船;{@code minecraft.use_entity} 走到活物跟前右键、左键。 */
 public class InteractGameTests {
 
     /** 交互批次前置:和平难度 + 正午。 */
@@ -39,7 +39,7 @@ public class InteractGameTests {
 
         NumenPlayer companion = spawnAt(helper, "gametest_scooper", new BlockPos(3, 2, 5), false);
         companion.getInventory().add(new ItemStack(Items.BUCKET));
-        ToolRun scoop = lua(companion, "minecraft.use.block(" + xyz(water) + ", {item = \"minecraft:bucket\"})");
+        ToolRun scoop = lua(companion, "minecraft.use_block(" + xyz(water) + ", {item = \"minecraft:bucket\"})");
 
         succeedWhen(helper, () -> {
             Checks.assertTrue(helper, companion.getInventory().countItem(Items.WATER_BUCKET) == 1,
@@ -71,7 +71,7 @@ public class InteractGameTests {
         // 点远列而不是池心:船自己沿视线打的那一条在下降途中提前碰到水面,落点比点的那一格近一截;
         // 点池心时船的碰撞箱(宽 1.375)会搭在石堤上被 noCollision 拒绝。
         BlockPos aim = helper.absolutePos(new BlockPos(9, 2, 8));
-        ToolRun place = lua(companion, "minecraft.use.block(" + xyz(aim) + ", {item = \"minecraft:oak_boat\"})");
+        ToolRun place = lua(companion, "minecraft.use_block(" + xyz(aim) + ", {item = \"minecraft:oak_boat\"})");
 
         succeedWhen(helper, () -> {
             var boats = level.getEntitiesOfClass(net.minecraft.world.entity.vehicle.boat.AbstractBoat.class,
@@ -93,7 +93,7 @@ public class InteractGameTests {
         pig.setNoAi(true);
         helper.getLevel().addFreshEntity(pig);
         NumenPlayer companion = spawnAt(helper, "gametest_poker_entity", new BlockPos(8, 2, 11), false);
-        ToolRun hit = lua(companion, "minecraft.use.hit(" + ref(pig) + ")");
+        ToolRun hit = lua(companion, "minecraft.hit(" + ref(pig) + ")");
 
         succeedWhen(helper, () -> {
             Checks.assertTrue(helper, hit.done(), "use entity has not finished");
@@ -110,7 +110,7 @@ public class InteractGameTests {
         NumenPlayer companion = spawnAt(helper, "gametest_pitcher", new BlockPos(4, 2, 8), false);
         companion.setXRot(-30f);
         companion.getInventory().add(new ItemStack(Items.SNOWBALL, 4));
-        ToolRun toss = lua(companion, "minecraft.use.item({item = \"minecraft:snowball\"})");
+        ToolRun toss = lua(companion, "minecraft.use_item({item = \"minecraft:snowball\"})");
 
         succeedWhen(helper, () -> {
             Checks.assertTrue(helper, toss.done(), "use item has not finished");
@@ -135,8 +135,8 @@ public class InteractGameTests {
         NumenPlayer lighter = spawnAt(helper, "gametest_lighter", new BlockPos(4, 2, 8), false);
         lighter.getInventory().add(new ItemStack(Items.FLINT_AND_STEEL));
         NumenPlayer idler = spawnAt(helper, "gametest_idler", new BlockPos(4, 2, 3), false);
-        ToolRun light = lua(lighter, "minecraft.use.block(" + xyz(campfire) + ", {item = \"minecraft:flint_and_steel\"})");
-        ToolRun poke = lua(idler, "minecraft.use.block(" + xyz(stone) + ")");
+        ToolRun light = lua(lighter, "minecraft.use_block(" + xyz(campfire) + ", {item = \"minecraft:flint_and_steel\"})");
+        ToolRun poke = lua(idler, "minecraft.use_block(" + xyz(stone) + ")");
 
         succeedWhen(helper, () -> {
             Checks.assertTrue(helper, light.done() && poke.done(), "the clicks have not finished");
@@ -186,13 +186,13 @@ public class InteractGameTests {
                 .thenSucceed();
     }
 
-    /** 目标在工作距离外:minecraft.use.hit 先自己走到看得见、够得着它的地方,再点一下;石头点一下碎不了,原样。 */
+    /** 目标在工作距离外:minecraft.hit 先自己走到看得见、够得着它的地方,再点一下;石头点一下碎不了,原样。 */
     @GameTest(template = "floor16", timeoutTicks = 200, batch = "numen_interact")
     public static void interact_at_out_of_reach_walks_up_first(GameTestHelper helper) {
         BlockPos stone = helper.absolutePos(new BlockPos(13, 2, 13));
         helper.getLevel().setBlockAndUpdate(stone, Blocks.STONE.defaultBlockState());
         NumenPlayer companion = spawnAt(helper, "gametest_shortarmed", new BlockPos(2, 2, 2), false);
-        ToolRun click = lua(companion, "minecraft.use.hit(" + xyz(stone) + ")");
+        ToolRun click = lua(companion, "minecraft.hit(" + xyz(stone) + ")");
 
         succeedWhen(helper, () -> {
             Checks.assertTrue(helper, click.done(), "use hit has not finished");
@@ -204,7 +204,7 @@ public class InteractGameTests {
         });
     }
 
-    // ---- minecraft.use.entity:挤奶;minecraft.use.block:门、放方块 ----
+    // ---- minecraft.use_entity:挤奶;minecraft.use_block:门、放方块 ----
 
     /** 拿空桶右键手边的一头牛:挤了奶,空桶换成了一桶牛奶;回执只说牛接了这一下,背包里变了什么她自己看。 */
     @GameTest(template = "floor16", timeoutTicks = 200, batch = "numen_interact")
@@ -216,7 +216,7 @@ public class InteractGameTests {
         helper.getLevel().addFreshEntity(cow);
         NumenPlayer companion = spawnAt(helper, "gametest_milkmaid", new BlockPos(8, 2, 7), false);
         companion.getInventory().add(new ItemStack(Items.BUCKET));
-        ToolRun milk = lua(companion, "minecraft.use.entity(" + ref(cow) + ", {item = \"minecraft:bucket\"})");
+        ToolRun milk = lua(companion, "minecraft.use_entity(" + ref(cow) + ", {item = \"minecraft:bucket\"})");
 
         succeedWhen(helper, () -> {
             Checks.assertTrue(helper, milk.done(), "use entity has not finished");
@@ -256,7 +256,7 @@ public class InteractGameTests {
                 .thenSucceed();
     }
 
-    // ---- minecraft.use.entity 对宠物:她自己的不问,别人的问;--sneak;对她说的话 ----
+    // ---- minecraft.use_entity 对宠物:她自己的不问,别人的问;--sneak;对她说的话 ----
 
     /** 一只不动的狼,放在 {@code rel} 那一格。 */
     static net.minecraft.world.entity.animal.wolf.Wolf wolfAt(GameTestHelper helper, BlockPos rel) {
@@ -274,7 +274,7 @@ public class InteractGameTests {
         var wolf = wolfAt(helper, new BlockPos(10, 2, 14));
         NumenPlayer companion = spawnAt(helper, "gametest_wolfkeeper", new BlockPos(8, 2, 14), false);
         wolf.tame(companion);
-        ToolRun sit = lua(companion, "minecraft.use.entity(" + ref(wolf) + ")");
+        ToolRun sit = lua(companion, "minecraft.use_entity(" + ref(wolf) + ")");
 
         succeedWhen(helper, () -> {
             Checks.assertTrue(helper, sit.done(), "use entity has not finished");
@@ -296,7 +296,7 @@ public class InteractGameTests {
         level.setBlockAndUpdate(chest, Blocks.CHEST.defaultBlockState());
         NumenPlayer companion = spawnAt(helper, "gametest_sneaker", new BlockPos(4, 2, 14), false);
         companion.getInventory().add(new ItemStack(Items.COBBLESTONE, 4));
-        String click = "minecraft.use.block(" + xyz(chest) + ", {item = \"minecraft:cobblestone\"";
+        String click = "minecraft.use_block(" + xyz(chest) + ", {item = \"minecraft:cobblestone\"";
         java.util.concurrent.atomic.AtomicReference<ToolRun> run = new java.util.concurrent.atomic.AtomicReference<>();
 
         steps(helper)
@@ -344,7 +344,7 @@ public class InteractGameTests {
         level.setBlock(foot.east(), bed.setValue(net.minecraft.world.level.block.BedBlock.PART,
                 net.minecraft.world.level.block.state.properties.BedPart.HEAD), 3);
         NumenPlayer companion = spawnAt(helper, "gametest_napper", new BlockPos(4, 2, 2), false);
-        ToolRun lie = lua(companion, "minecraft.use.block(" + xyz(foot) + ")");
+        ToolRun lie = lua(companion, "minecraft.use_block(" + xyz(foot) + ")");
         String onlyAtNight = net.minecraft.network.chat.Component.translatable("block.minecraft.bed.no_sleep")
                 .getString();
 
@@ -363,7 +363,7 @@ public class InteractGameTests {
     }
 
     /**
-     * 左键是一次纯按键:创造模式的她手里拿着一根木棍,包里有一把铁锹,{@code minecraft.use.hit} 对着一块泥土——她用木棍点掉它
+     * 左键是一次纯按键:创造模式的她手里拿着一根木棍,包里有一把铁锹,{@code minecraft.hit} 对着一块泥土——她用木棍点掉它
      * (创造里点一下就碎),不去换锹;锹原样躺在包里那一格,手里还是木棍,回执里没有换工具这一句。
      */
     @GameTest(template = "floor16", timeoutTicks = 200, batch = "numen_interact")
@@ -376,7 +376,7 @@ public class InteractGameTests {
         inventory.setSelectedSlot(0);
         inventory.setItem(0, new ItemStack(Items.STICK));
         inventory.setItem(5, new ItemStack(Items.IRON_SHOVEL));
-        ToolRun press = lua(companion, "minecraft.use.hit(" + xyz(dirt) + ")");
+        ToolRun press = lua(companion, "minecraft.hit(" + xyz(dirt) + ")");
 
         succeedWhen(helper, () -> {
             Checks.assertTrue(helper, press.done(), "use hit has not finished");
@@ -393,7 +393,7 @@ public class InteractGameTests {
 
     /**
      * 够得着就点得中,中间隔着什么不问:一根拉杆在一堵两格高的石墙后面,她在墙这边,手够得着拉杆、却看不见它。
-     * {@code minecraft.use.block} 点名那根拉杆:拉杆扳过去了,墙上一格没少,她一步没动,回执说游戏接了这一下。
+     * {@code minecraft.use_block} 点名那根拉杆:拉杆扳过去了,墙上一格没少,她一步没动,回执说游戏接了这一下。
      */
     @GameTest(template = "floor16", timeoutTicks = 200, batch = "numen_interact")
     public static void use_block_reaches_through_a_wall(GameTestHelper helper) {
@@ -411,7 +411,7 @@ public class InteractGameTests {
                 net.minecraft.world.level.block.state.properties.AttachFace.FLOOR));
         NumenPlayer companion = spawnAt(helper, "gametest_through_wall_click", new BlockPos(4, 2, 12), false);
         BlockPos stand = companion.blockPosition();
-        ToolRun press = lua(companion, "minecraft.use.block(" + xyz(lever) + ")");
+        ToolRun press = lua(companion, "minecraft.use_block(" + xyz(lever) + ")");
 
         succeedWhen(helper, () -> {
             Checks.assertTrue(helper, press.done(), "use block has not finished");
@@ -434,7 +434,7 @@ public class InteractGameTests {
         BlockPos floor = helper.absolutePos(new BlockPos(6, 1, 12));
         NumenPlayer companion = spawnAt(helper, "gametest_paver", new BlockPos(4, 2, 12), false);
         companion.getInventory().add(new ItemStack(Items.COBBLESTONE, 4));
-        ToolRun place = lua(companion, "minecraft.use.block(" + xyz(floor) + ", {item = \"minecraft:cobblestone\"})");
+        ToolRun place = lua(companion, "minecraft.use_block(" + xyz(floor) + ", {item = \"minecraft:cobblestone\"})");
 
         succeedWhen(helper, () -> {
             Checks.assertTrue(helper, place.done(), "use block has not finished");
@@ -457,16 +457,16 @@ public class InteractGameTests {
         companion.getInventory().add(new ItemStack(Items.OAK_SIGN, 2));
 
         Steps steps = steps(helper);
-        steps = call(helper, steps, companion, "minecraft.use.block(" + xyz(floor) + ", {item = \"minecraft:oak_sign\"})");
+        steps = call(helper, steps, companion, "minecraft.use_block(" + xyz(floor) + ", {item = \"minecraft:oak_sign\"})");
         steps = call(helper, steps, companion,
-                "minecraft.use.sign(" + xyz(sign) + ", {\"Hello\", \"World\"})");
+                "minecraft.write_sign(" + xyz(sign) + ", {\"Hello\", \"World\"})");
         steps = steps.thenWaitUntil(() -> {
             var text = (net.minecraft.world.level.block.entity.SignBlockEntity) helper.getLevel().getBlockEntity(sign);
             Checks.assertTrue(helper, text != null && com.dwinovo.numen.plugins.minecraft.tools.Signs.lines(text.getText(net.minecraft.world.level.block.entity.SignTextSlot.FRONT))
                             .equals(java.util.List.of("Hello", "World", "", "")), "the front of the sign is not written");
         });
         steps = call(helper, steps, companion,
-                "minecraft.use.sign(" + xyz(sign) + ", {\"Behind\"}, {back = true})");
+                "minecraft.write_sign(" + xyz(sign) + ", {\"Behind\"}, {back = true})");
         steps.thenWaitUntil(() -> {
             var text = (net.minecraft.world.level.block.entity.SignBlockEntity) helper.getLevel().getBlockEntity(sign);
             Checks.assertTrue(helper, com.dwinovo.numen.plugins.minecraft.tools.Signs.lines(text.getText(net.minecraft.world.level.block.entity.SignTextSlot.BACK))
@@ -486,7 +486,7 @@ public class InteractGameTests {
                 net.minecraft.world.level.block.entity.SignTextSlot.FRONT);
         entity.setWaxed(true);
         NumenPlayer companion = spawnAt(helper, "gametest_vandal", new BlockPos(3, 2, 4), false);
-        ToolRun write = lua(companion, "minecraft.use.sign(" + xyz(sign) + ", {\"Vandalised\"})");
+        ToolRun write = lua(companion, "minecraft.write_sign(" + xyz(sign) + ", {\"Vandalised\"})");
 
         succeedWhen(helper, () -> {
             Checks.assertTrue(helper, write.done() && !write.succeeded() && write.outcome().contains("waxed"),
@@ -509,13 +509,13 @@ public class InteractGameTests {
         companion.getInventory().add(new ItemStack(Items.IRON_LEGGINGS));
 
         Steps steps = steps(helper);
-        steps = call(helper, steps, companion, "minecraft.use.entity(" + ref(stand) + ", {item = \"minecraft:iron_helmet\", at = \"head\"})");
-        steps = call(helper, steps, companion, "minecraft.use.entity(" + ref(stand) + ", {item = \"minecraft:iron_leggings\", at = \"legs\"})");
+        steps = call(helper, steps, companion, "minecraft.use_entity(" + ref(stand) + ", {item = \"minecraft:iron_helmet\", at = \"head\"})");
+        steps = call(helper, steps, companion, "minecraft.use_entity(" + ref(stand) + ", {item = \"minecraft:iron_leggings\", at = \"legs\"})");
         steps = steps.thenWaitUntil(() -> Checks.assertTrue(helper, 
                 stand.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.HEAD).is(Items.IRON_HELMET)
                         && stand.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.LEGS).is(Items.IRON_LEGGINGS),
                 "the stand is not wearing the helmet and the leggings"));
-        steps = call(helper, steps, companion, "minecraft.use.entity(" + ref(stand) + ", {at = \"legs\"})");
+        steps = call(helper, steps, companion, "minecraft.use_entity(" + ref(stand) + ", {at = \"legs\"})");
         steps.thenWaitUntil(() -> {
             Checks.assertTrue(helper, stand.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.LEGS).isEmpty()
                             && stand.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.HEAD).is(Items.IRON_HELMET),
@@ -535,7 +535,7 @@ public class InteractGameTests {
         Steps steps = steps(helper)
                 .thenWaitUntil(() -> Checks.assertTrue(helper, !companion.onGround() && companion.getDeltaMovement().y < 0,
                         "she has not left the ground"));
-        steps = call(helper, steps, companion, "minecraft.use.glide()");
+        steps = call(helper, steps, companion, "minecraft.open_elytra()");
         steps.thenWaitUntil(() -> Checks.assertTrue(helper, companion.isFallFlying(), "she is not gliding"))
                 .thenExecute(() -> CompanionFactory.despawn(helper.getLevel().getServer(), companion)).thenSucceed();
     }

@@ -1384,7 +1384,7 @@ public final class ModLanguageData {
         adder.add(Keys.PLUGIN_VERSION,         "Version %s");
         adder.add(Keys.PLUGIN_AUTHORS,         "By %s");
         adder.add(Keys.PLUGIN_TARGET,          "Works with %s");
-        adder.add(Keys.pluginAdds(PluginRoster.Kind.API_GROUP),      "%s API group(s)");
+        adder.add(Keys.pluginAdds(PluginRoster.Kind.API),            "%s API set(s)");
         adder.add(Keys.pluginAdds(PluginRoster.Kind.MODULE),         "%s Lua module(s)");
         adder.add(Keys.pluginAdds(PluginRoster.Kind.SKILL),          "%s skill(s)");
         adder.add(Keys.pluginAdds(PluginRoster.Kind.COMMAND),        "%s command(s)");
@@ -2216,7 +2216,7 @@ public final class ModLanguageData {
         adder.add(Keys.PLUGIN_VERSION,         "版本 %s");
         adder.add(Keys.PLUGIN_AUTHORS,         "作者 %s");
         adder.add(Keys.PLUGIN_TARGET,          "联动 %s");
-        adder.add(Keys.pluginAdds(PluginRoster.Kind.API_GROUP),      "%s 组 API");
+        adder.add(Keys.pluginAdds(PluginRoster.Kind.API),            "%s 套 API");
         adder.add(Keys.pluginAdds(PluginRoster.Kind.MODULE),         "%s 个 Lua 模块");
         adder.add(Keys.pluginAdds(PluginRoster.Kind.SKILL),          "%s 个技能");
         adder.add(Keys.pluginAdds(PluginRoster.Kind.COMMAND),        "%s 条指令");

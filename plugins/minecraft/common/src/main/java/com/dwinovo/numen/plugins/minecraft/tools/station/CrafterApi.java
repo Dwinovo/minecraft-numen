@@ -25,7 +25,7 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * {@code minecraft.crafter}:合成器。它的 3x3 九格按行从 0 数到 8;往点名的一格里放东西,把一格开着或关上(关上的格不收东西)。开关一格是
+ * 合成器。它的 3x3 九格按行从 0 数到 8;往点名的一格里放东西,把一格开着或关上(关上的格不收东西)。开关一格是
  * {@code ContainerSlotStateChanged};原版只让关空着的格,读回来没变就如实说。
  */
 public final class CrafterApi {
@@ -36,8 +36,7 @@ public final class CrafterApi {
     private CrafterApi() {}
 
     public static void install(NumenApi numen) {
-        numen.api("crafter", "A crafter: put items into the slots of its 3x3 grid, switch a slot on or off.",
-                CrafterApi.class);
+        numen.api(CrafterApi.class);
     }
 
     /** 哪台合成器、哪一格、放什么、放几件。 */
@@ -47,12 +46,12 @@ public final class CrafterApi {
                       @Doc("How many.") @Omitted("all you carry of it, up to a stack") @Positional Optional<Integer> count) {}
 
     @Fn("Put items of one kind from your inventory into one slot of a crafter's grid.")
-    @Example("minecraft.crafter.put({x = 120, y = 64, z = -35}, 4, \"minecraft:iron_ingot\", 1)")
+    @Example("minecraft.crafter_put({x = 120, y = 64, z = -35}, 4, \"minecraft:iron_ingot\", 1)")
     @Note("Walks up to the crafter when it is out of reach, puts the items into that slot and closes it. Returns "
             + "how many went in. A slot that is switched off, or holds another item, takes none: that fails, and "
-            + "minecraft.crafter.toggle switches a slot on.")
-    @SeeAlso({"minecraft.crafter.toggle", "minecraft.scan.block"})
-    public static Pending<Integer> put(ServerCall call, Put args) {
+            + "minecraft.crafter_toggle switches a slot on.")
+    @SeeAlso({"minecraft.crafter_toggle", "minecraft.block"})
+    public static Pending<Integer> crafterPut(ServerCall call, Put args) {
         int slot = slot(args.slot());
         Move put = Move.put(args.item().in(call.her().getInventory(), call.her().registryAccess()), Stations.count("count", args.count()),
                 new int[] {slot}, "slot " + slot);
@@ -60,7 +59,7 @@ public final class CrafterApi {
                 new Deed((menu, her) -> {
                     if (((CrafterMenu) menu).isSlotDisabled(slot)) {
                         throw new ApiError(ErrorKind.FAILED, "slot " + slot + " of the crafter is switched off and "
-                                + "takes nothing", Call.of("minecraft.crafter.toggle", args.crafter(), slot, true));
+                                + "takes nothing", Call.of("minecraft.crafter_toggle", args.crafter(), slot, true));
                     }
                     return null;
                 }),
@@ -73,12 +72,12 @@ public final class CrafterApi {
                          @Doc("True to switch the slot on (it takes items), false to switch it off.") boolean on) {}
 
     @Fn("Switch one slot of a crafter's grid on or off.")
-    @Example("minecraft.crafter.toggle({x = 120, y = 64, z = -35}, 4, false)")
+    @Example("minecraft.crafter_toggle({x = 120, y = 64, z = -35}, 4, false)")
     @Note("Walks up to the crafter when it is out of reach and sets the slot. Returns true when the slot changed, "
             + "false when it already was that way. A slot that holds items stays on: switching it off fails, saying "
             + "what it holds.")
-    @SeeAlso("minecraft.crafter.put")
-    public static Pending<Boolean> toggle(ServerCall call, Toggle args) {
+    @SeeAlso("minecraft.crafter_put")
+    public static Pending<Boolean> crafterToggle(ServerCall call, Toggle args) {
         int slot = slot(args.slot());
         boolean on = args.on();
         boolean[] changed = new boolean[1];

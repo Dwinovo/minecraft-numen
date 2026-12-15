@@ -111,7 +111,7 @@ public class PermissionGameTests {
         NumenPlayer companion = adopted(spawnAt(helper, "gametest_tenant", WEST_INSIDE, false), owner);
         BlockPos start = companion.blockPosition();
         BlockPos target = helper.absolutePos(new BlockPos(13, 2, 7));
-        ToolRun walk = lua(companion, "return minecraft.move.walk(" + xyz(target) + ")");
+        ToolRun walk = lua(companion, "return minecraft.walk(" + xyz(target) + ")");
         boolean[] answered = new boolean[1];
         int[] listed = new int[1];
         int[] requests = new int[1];
@@ -169,7 +169,7 @@ public class PermissionGameTests {
         NumenPlayer companion = adopted(spawnAt(helper, "gametest_squatter", WEST_INSIDE, false), owner);
         BlockPos start = companion.blockPosition();
         BlockPos target = helper.absolutePos(new BlockPos(13, 2, 7));
-        ToolRun walk = lua(companion, "minecraft.move.walk(" + xyz(target) + ")");
+        ToolRun walk = lua(companion, "minecraft.walk(" + xyz(target) + ")");
         boolean[] answered = new boolean[1];
         int[] cards = new int[1];
 
@@ -360,7 +360,7 @@ public class PermissionGameTests {
     }
 
     /**
-     * minecraft.use.hit 左键打主人的箱子:动手之前挂一条征询,这次调用悬着;主人允许后箱子没了。
+     * minecraft.hit 左键打主人的箱子:动手之前挂一条征询,这次调用悬着;主人允许后箱子没了。
      */
     @GameTest(template = "floor16", timeoutTicks = 200, batch = "numen_permission")
     public static void interact_left_click_on_owners_chest_asks(GameTestHelper helper) {
@@ -373,7 +373,7 @@ public class PermissionGameTests {
         ToolRun[] dig = new ToolRun[1];
         boolean[] answered = new boolean[1];
         helper.runAfterDelay(5, () -> {
-            dig[0] = lua(companion, "minecraft.use.hit(" + xyz(chest) + ")");
+            dig[0] = lua(companion, "minecraft.hit(" + xyz(chest) + ")");
         });
 
         succeedWhen(helper, () -> {
@@ -412,7 +412,7 @@ public class PermissionGameTests {
         pig.setNoAi(true);
         pig.setCustomName(net.minecraft.network.chat.Component.literal("Wilbur"));
         level.addFreshEntity(pig);
-        TaskRecord<?> record = lua(companion, "minecraft.fight.attack(" + ref(pig) + ")").task();
+        TaskRecord<?> record = lua(companion, "minecraft.attack(" + ref(pig) + ")").task();
         long[] asked = {0L};
         int[] waited = {0};
         boolean[] denied = {false};
@@ -448,7 +448,7 @@ public class PermissionGameTests {
     }
 
     /**
-     * 卡片挂着时主人按停止:minecraft.inv.drop 悬着等答复,主人没点卡片而是按了停止(与停止键同一个入口)。
+     * 卡片挂着时主人按停止:minecraft.drop 悬着等答复,主人没点卡片而是按了停止(与停止键同一个入口)。
      * 这件活按主人停止收场、消息写明是主人停的,挂着的征询随之撤掉,东西一件没丢。
      */
     @GameTest(template = "floor16", timeoutTicks = 200, batch = "numen_permission")
@@ -457,7 +457,7 @@ public class PermissionGameTests {
         NumenPlayer companion = spawnAt(helper, "gametest_hesitant", new BlockPos(4, 2, 4), false);
         net.minecraft.server.level.ServerPlayer owner = presentSeatedOwner(helper, companion, "gametest_changed_mind");
         companion.getInventory().add(new ItemStack(Items.GOLD_INGOT, 4));
-        ToolRun record = lua(companion, "minecraft.inv.drop(\"minecraft:gold_ingot\", {count = 4})");
+        ToolRun record = lua(companion, "minecraft.drop(\"minecraft:gold_ingot\", {count = 4})");
         boolean[] stopped = new boolean[1];
 
         succeedWhen(helper, () -> {
@@ -504,7 +504,7 @@ public class PermissionGameTests {
         companion.getInventory().add(new ItemStack(Items.EMERALD, 4));
         ToolRun[] calls = new ToolRun[3];
         int[] step = {0};
-        calls[0] = lua(companion, "minecraft.inv.drop(\"minecraft:diamond\", {count = 1})");
+        calls[0] = lua(companion, "minecraft.drop(\"minecraft:diamond\", {count = 1})");
         helper.onEachTick(() -> {
             var pending = desk(companion).pending();
             switch (step[0]) {
@@ -524,7 +524,7 @@ public class PermissionGameTests {
                                         && calls[0].outcome().contains("the owner allowed")
                                         && calls[0].outcome().contains("小心点"),
                                 "the card answer did not go through, or lost the note: " + calls[0].outcome());
-                        calls[1] = lua(companion, "minecraft.inv.drop(\"minecraft:emerald\", {count = 2})");
+                        calls[1] = lua(companion, "minecraft.drop(\"minecraft:emerald\", {count = 2})");
                         step[0] = 2;
                     }
                 }
@@ -540,7 +540,7 @@ public class PermissionGameTests {
                         Checks.assertTrue(helper, calls[1].succeeded()
                                         && calls[1].outcome().contains("remembered it"),
                                 "the remembering answer did not go through: " + calls[1].outcome());
-                        calls[2] = lua(companion, "minecraft.inv.drop(\"minecraft:emerald\", {count = 2})");
+                        calls[2] = lua(companion, "minecraft.drop(\"minecraft:emerald\", {count = 2})");
                         step[0] = 4;
                     }
                 }
@@ -654,7 +654,7 @@ public class PermissionGameTests {
     }
 
     /**
-     * 主人把"交互方块"定成问之后,右键打开装着东西的箱子要问(出厂是放行的):minecraft.container.take
+     * 主人把"交互方块"定成问之后,右键打开装着东西的箱子要问(出厂是放行的):minecraft.take
      * 悬着、箱子没打开、钻石还在里面;主人允许后箱子打开,往外拿不再另问,钻石进了她的背包。
      */
     @GameTest(template = "floor16", timeoutTicks = 200, batch = "numen_permission")
@@ -665,7 +665,7 @@ public class PermissionGameTests {
         ServerPlayer owner = presentSeatedPlayer(helper, companion, "gametest_lender");
         storeOf(owner).edit(companion.getUUID(), new com.dwinovo.numen.permission.Edit.SetTier(
                 com.dwinovo.numen.permission.Verb.USE_BLOCK, com.dwinovo.numen.permission.Tier.ASK));
-        ToolRun take = lua(companion, "minecraft.container.take(" + xyz(chest) + ", \"minecraft:diamond\")");
+        ToolRun take = lua(companion, "minecraft.take(" + xyz(chest) + ", \"minecraft:diamond\")");
         boolean[] asked = new boolean[1];
         helper.onEachTick(() -> {
             var pending = desk(companion).pending();
@@ -697,8 +697,8 @@ public class PermissionGameTests {
 
     /**
      * 服务端退回了挖掘(快捷栏塞满调试棒,空不出手来;原版不许调试棒破坏方块,{@code Item.canAttackBlock}):权限层放行了(没主人的方块),挖掘落点照真客户端挖下去,
-     * 服务端退回来——以 refused 收场,理由写明服务器没让挖掉,方块一块不少。生存的身体用 minecraft.work.dig 挖:STOP 之后方块弹回,
-     * 照原版客户端同一格再挖一轮,第二次 STOP 之后还在才算没让挖;创造的用 minecraft.use.hit 点(START 那一下被退)。
+     * 服务端退回来——以 refused 收场,理由写明服务器没让挖掉,方块一块不少。生存的身体用 minecraft.dig 挖:STOP 之后方块弹回,
+     * 照原版客户端同一格再挖一轮,第二次 STOP 之后还在才算没让挖;创造的用 minecraft.hit 点(START 那一下被退)。
      */
     @GameTest(template = "floor16", timeoutTicks = 200, batch = "numen_permission")
     public static void a_bounced_dig_is_reported_as_refused(GameTestHelper helper) {
@@ -715,7 +715,7 @@ public class PermissionGameTests {
         }
         ToolRun[] calls = new ToolRun[2];
         helper.runAfterDelay(5, () -> {
-            calls[0] = lua(digger, "minecraft.work.dig(" + at(helper, survivalRel) + ")");
+            calls[0] = lua(digger, "minecraft.dig(" + at(helper, survivalRel) + ")");
             calls[1] = click(helper, builder, "left", creativeRel);
         });
 
@@ -749,7 +749,7 @@ public class PermissionGameTests {
         net.minecraft.server.level.ServerPlayer owner = presentSeatedOwner(helper, companion, "gametest_magistrate");
         storeOf(owner).edit(companion.getUUID(), new com.dwinovo.numen.permission.Edit.SetTier(
                 com.dwinovo.numen.permission.Verb.ATTACK, com.dwinovo.numen.permission.Tier.ASK));
-        ToolRun attack = lua(companion, "minecraft.fight.attack(" + ref(villager) + ")");
+        ToolRun attack = lua(companion, "minecraft.attack(" + ref(villager) + ")");
         java.util.Set<Long> requests = new java.util.HashSet<>();
         boolean[] hitBeforeYes = new boolean[1];
         helper.onEachTick(() -> {
@@ -786,7 +786,7 @@ public class PermissionGameTests {
         wolf.setNoAi(true);
         level.addFreshEntity(wolf);
         companion.getInventory().add(new ItemStack(Items.IRON_SWORD));
-        ToolRun attack = lua(companion, "minecraft.fight.attack(" + ref(wolf) + ")");
+        ToolRun attack = lua(companion, "minecraft.attack(" + ref(wolf) + ")");
 
         succeedWhen(helper, () -> {
             Checks.assertTrue(helper, attack.done(), "attack has not finished");
@@ -799,7 +799,7 @@ public class PermissionGameTests {
     }
 
     /**
-     * 主人把"挖方块"定成不许。她 minecraft.use.hit 左键打石头被拒、理由是主人的这一档,石头还在;主人再把它定回许,同一块石头
+     * 主人把"挖方块"定成不许。她 minecraft.hit 左键打石头被拒、理由是主人的这一档,石头还在;主人再把它定回许,同一块石头
      * 就挖掉了。从头到尾不弹卡。
      */
     @GameTest(template = "floor16", timeoutTicks = 200, batch = "numen_permission")
@@ -855,9 +855,9 @@ public class PermissionGameTests {
         ServerLevel level = helper.getLevel();
         NumenPlayer companion = spawnAt(helper, "gametest_scribe", new BlockPos(4, 2, 4), false);
         ServerPlayer owner = presentSeatedOwner(helper, companion, "gametest_scribe_owner");
-        var tighten = lua(companion, "return numen.permission.set(\"break\", \"ask\")");
-        var again = lua(companion, "return numen.permission.set(\"break\", \"ask\")");
-        var typo = lua(companion, "numen.permission.set(\"brek\", \"ask\")");
+        var tighten = lua(companion, "return numen.set_permission(\"break\", \"ask\")");
+        var again = lua(companion, "return numen.set_permission(\"break\", \"ask\")");
+        var typo = lua(companion, "numen.set_permission(\"brek\", \"ask\")");
         ToolRun[] later = new ToolRun[4];
         int[] step = {0};
         helper.onEachTick(() -> {
@@ -865,7 +865,7 @@ public class PermissionGameTests {
             switch (step[0]) {
                 case 0 -> {
                     if (tighten.done() && again.done() && typo.done()) {
-                        later[0] = lua(companion, "return numen.permission.set(\"drop\", \"allow\")");
+                        later[0] = lua(companion, "return numen.set_permission(\"drop\", \"allow\")");
                         step[0] = 1;
                     }
                 }
@@ -885,7 +885,7 @@ public class PermissionGameTests {
                 }
                 case 2 -> {
                     if (later[0].done()) {
-                        later[1] = lua(companion, "return numen.permission.set(\"drop\", \"allow\")");
+                        later[1] = lua(companion, "return numen.set_permission(\"drop\", \"allow\")");
                         step[0] = 3;
                     }
                 }
@@ -898,7 +898,7 @@ public class PermissionGameTests {
                 }
                 case 4 -> {
                     if (later[1].done()) {
-                        later[2] = lua(companion, "return numen.permission.add(\"break\", \"minecraft:wheat\")");
+                        later[2] = lua(companion, "return numen.never_ask(\"break\", \"minecraft:wheat\")");
                         step[0] = 5;
                     }
                 }
@@ -914,7 +914,7 @@ public class PermissionGameTests {
                 }
                 case 6 -> {
                     if (later[2].done()) {
-                        later[3] = lua(companion, "return numen.permission.remove(\"break\", \"minecraft:wheat\")");
+                        later[3] = lua(companion, "return numen.ask_again(\"break\", \"minecraft:wheat\")");
                         step[0] = 7;
                     }
                 }
@@ -956,7 +956,7 @@ public class PermissionGameTests {
         NumenPlayer companion = spawnAt(helper, "gametest_giver", new BlockPos(4, 2, 4), false);
         ServerPlayer owner = presentSeatedOwner(helper, companion, "gametest_giver_owner");
         companion.getInventory().add(new ItemStack(Items.DIAMOND, 2));
-        ToolRun drop = lua(companion, "minecraft.inv.drop(\"minecraft:diamond\", {count = 2})");
+        ToolRun drop = lua(companion, "minecraft.drop(\"minecraft:diamond\", {count = 2})");
         boolean[] answered = new boolean[1];
 
         succeedWhen(helper, () -> {
@@ -989,7 +989,7 @@ public class PermissionGameTests {
         companion.getInventory().add(new ItemStack(Items.EMERALD, 2));
         ToolRun[] calls = new ToolRun[3];
         int[] step = {0};
-        calls[0] = lua(companion, "minecraft.inv.drop(\"minecraft:diamond\", {count = 1})");
+        calls[0] = lua(companion, "minecraft.drop(\"minecraft:diamond\", {count = 1})");
         boolean[] askedForTheSecond = new boolean[1];
         helper.onEachTick(() -> {
             var pending = desk(companion).pending();
@@ -1006,14 +1006,14 @@ public class PermissionGameTests {
                         Checks.assertTrue(helper, storeOf(owner).settingsOf(companion.getUUID()).listed(
                                         com.dwinovo.numen.permission.Verb.DROP, "minecraft:diamond"),
                                 "the name is not on the list: " + storeOf(owner).settingsOf(companion.getUUID()).entries());
-                        calls[1] = lua(companion, "minecraft.inv.drop(\"minecraft:diamond\", {count = 1})");
+                        calls[1] = lua(companion, "minecraft.drop(\"minecraft:diamond\", {count = 1})");
                         step[0] = 2;
                     }
                 }
                 case 2 -> {
                     askedForTheSecond[0] |= pending != null;
                     if (calls[1].done()) {
-                        calls[2] = lua(companion, "minecraft.inv.drop(\"minecraft:emerald\", {count = 1})");
+                        calls[2] = lua(companion, "minecraft.drop(\"minecraft:emerald\", {count = 1})");
                         step[0] = 3;
                     }
                 }
@@ -1056,7 +1056,7 @@ public class PermissionGameTests {
         int[] step = {0};
         boolean[] asked = new boolean[1];
         helper.runAfterDelay(5, () -> {
-            calls[0] = lua(companion, "minecraft.use.item({item = \"minecraft:snowball\"})");
+            calls[0] = lua(companion, "minecraft.use_item({item = \"minecraft:snowball\"})");
             step[0] = 1;
         });
         helper.onEachTick(() -> {
@@ -1070,7 +1070,7 @@ public class PermissionGameTests {
                         "a snowball left her hand though the owner said no");
                 storeOf(owner).edit(companion.getUUID(), new com.dwinovo.numen.permission.Edit.SetTier(
                         com.dwinovo.numen.permission.Verb.USE_ITEM, com.dwinovo.numen.permission.Tier.ALLOW));
-                calls[1] = lua(companion, "minecraft.use.item({item = \"minecraft:snowball\"})");
+                calls[1] = lua(companion, "minecraft.use_item({item = \"minecraft:snowball\"})");
                 step[0] = 2;
             }
         });

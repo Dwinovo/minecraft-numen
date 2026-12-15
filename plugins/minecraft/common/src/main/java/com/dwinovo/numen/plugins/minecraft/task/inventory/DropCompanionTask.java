@@ -115,7 +115,7 @@ public final class DropCompanionTask extends AbstractCompanionTask<DropItemsTask
         return left.isEmpty() ? "" : "; other stacks of it stay: " + String.join(", ", left);
     }
 
-    /** 丢了几件、还剩几件:{@code minecraft.inv.drop} 交回的值。{@code item} 带描述,说的是丢的那一种;{@code remainingInInventory} 是这个物品背包里各叠加起来还剩几件。 */
+    /** 丢了几件、还剩几件:{@code minecraft.drop} 交回的值。{@code item} 带描述,说的是丢的那一种;{@code remainingInInventory} 是这个物品背包里各叠加起来还剩几件。 */
     public record Dropped(String item, int dropped, int remainingInInventory) {}
 
     @Override

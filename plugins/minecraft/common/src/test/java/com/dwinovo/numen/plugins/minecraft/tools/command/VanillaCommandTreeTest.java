@@ -59,7 +59,7 @@ class VanillaCommandTreeTest {
         };
     }
 
-    /** {@code minecraft.command.run("help …")} 交回的话:原版那几行用法,带了指令时接上挖出的几行。 */
+    /** {@code minecraft.run_command("help …")} 交回的话:原版那几行用法,带了指令时接上挖出的几行。 */
     private static String help(String command, int level) {
         List<String> out = new ArrayList<>(BrigadierHelp.usage(vanilla, command, her(level)));
         if (!command.isEmpty()) {

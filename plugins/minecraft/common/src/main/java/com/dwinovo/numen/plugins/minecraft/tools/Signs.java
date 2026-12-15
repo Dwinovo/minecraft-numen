@@ -14,7 +14,7 @@ import net.minecraft.world.level.block.entity.SignTextSlot;
 import java.util.ArrayList;
 import java.util.List;
 
-/** 告示牌上的字:{@code minecraft.scan.block} 读出来、{@code minecraft.use.sign} 写完读回来用的是同一份读法。 */
+/** 告示牌上的字:{@code minecraft.block} 读出来、{@code minecraft.write_sign} 写完读回来用的是同一份读法。 */
 public final class Signs {
 
     private Signs() {}
@@ -31,7 +31,7 @@ public final class Signs {
             return sign;
         }
         throw new ApiError(ErrorKind.NOT_FOUND, "there is no sign at " + pos.getX() + "," + pos.getY() + "," + pos.getZ(),
-                Call.of("minecraft.scan.blocks", "#minecraft:all_signs"));
+                Call.of("minecraft.find_blocks", "#minecraft:all_signs"));
     }
 
     public static Text read(SignBlockEntity sign) {

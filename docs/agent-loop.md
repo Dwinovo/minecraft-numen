@@ -385,7 +385,7 @@ record Type(String id,
   KubeJS 脚本都经 `numen.answer(Questions.ENTITY, …)` 登记;引擎里没有身体状态的内容,插件要让她看到什么,都是登记一个回答者。
 - **一处写成**:大脑的提示里这一段由服务端在 `state/get` 与程序结局里写成(`RuntimeState`):只问标了"每一轮"的回答者
   (`Descriptions.everyTurn`,她自己既是问的人也是被问的),字段写成一个 JSON 对象,包在 `<state>` 里,没有可说的字段不出现。
-  `minecraft.status.self()` 问的是同一圈(全部回答者),字段同名。倒计时的值(效果还剩几秒)由回答者交刻数、引擎写成整秒。
+  `minecraft.self()` 问的是同一圈(全部回答者),字段同名。倒计时的值(效果还剩几秒)由回答者交刻数、引擎写成整秒。
   不经状态包:状态包只给主人的界面画背包与本能。
 
 ---

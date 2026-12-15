@@ -19,7 +19,7 @@ import net.minecraft.world.phys.Vec3;
 import static com.dwinovo.numen.plugins.minecraft.gametest.GameTestKit.*;
 
 /**
- * 挖掘:{@code minecraft.work.dig} 挖点名的格(扫描来的一团、框出来的坑、一格坐标):手够得着的先挖(中间隔着什么不问),够不着的走到
+ * 挖掘:{@code minecraft.dig} 挖点名的格(扫描来的一团、框出来的坑、一格坐标):手够得着的先挖(中间隔着什么不问),够不着的走到
  * 够得着剩下最多格的地方再挖;挖出来的东西落在地上,这件活不捡。挖一块区域的整件事是这条原子命令一轮轮组合
  * ({@link GameTestKit#mine}):树冠上的原木与埋矿。
  */
@@ -193,7 +193,7 @@ public class DigGameTests {
         helper.getLevel().setBlockAndUpdate(ore, Blocks.DIAMOND_ORE.defaultBlockState());
         NumenPlayer companion = spawnAt(helper, "gametest_underequipped", new BlockPos(3, 2, 4), false);
         companion.getInventory().add(new ItemStack(Items.WOODEN_PICKAXE));
-        ToolRun dig = lua(companion, "local r = minecraft.work.dig(" + xyz(ore) + ")\n"
+        ToolRun dig = lua(companion, "local r = minecraft.dig(" + xyz(ore) + ")\n"
                 + "return {dug = r.dug, without_drops = r.without_drops, drops = #r.drops + #r.on_ground}");
 
         succeedWhen(helper, () -> {
@@ -223,15 +223,15 @@ public class DigGameTests {
         BlockPos start = helper.absolutePos(new BlockPos(3, 2, 4));
         BlockPos gone = helper.absolutePos(new BlockPos(5, 2, 4));
         BlockPos air = helper.absolutePos(new BlockPos(5, 3, 4));
-        ToolRun dig = lua(companion, "minecraft.work.dig({name = \"minecraft:emerald_ore\", pos = " + xyz(gone) + "})");
-        ToolRun dug = lua(companion, "minecraft.work.dig(" + xyz(air) + ")");
+        ToolRun dig = lua(companion, "minecraft.dig({name = \"minecraft:emerald_ore\", pos = " + xyz(gone) + "})");
+        ToolRun dug = lua(companion, "minecraft.dig(" + xyz(air) + ")");
 
         succeedWhen(helper, () -> {
             Checks.assertTrue(helper, dig.done() && dug.done(), "dig has not finished");
             Checks.assertTrue(helper, !dig.succeeded() && dig.task() == null && "not_found".equals(dig.kind())
                             && dig.outcome().contains("the blocks given are all gone or have changed since they were "
                                     + "seen, so I did not start")
-                            && "minecraft.scan.blocks(\"minecraft:emerald_ore\")".equals(dig.hint()),
+                            && "minecraft.find_blocks(\"minecraft:emerald_ore\")".equals(dig.hint()),
                     "the refusal does not say the blocks are gone and how to look again: " + dig.outcome() + " | "
                             + dig.hint());
             Checks.assertTrue(helper, !dug.succeeded() && dug.task() == null && "not_found".equals(dug.kind())
@@ -318,7 +318,7 @@ public class DigGameTests {
     // ==================== 挖点名的格 ====================
 
     /**
-     * 挖一格:点名它的坐标。一捆干草块在她手边,{@code minecraft.work.dig(pos)} 当场挖掉;挖只管挖,那一捆落在地上、没进背包,
+     * 挖一格:点名它的坐标。一捆干草块在她手边,{@code minecraft.dig(pos)} 当场挖掉;挖只管挖,那一捆落在地上、没进背包,
      * 收场说挖了 1 格、挖出了一捆、它还在地上——那段账与交回的 {@code drops}、{@code on_ground} 说的是同一件。她一步没动。
      * 只挖点名的那一格:旁边另一捆没点名的干草原样立着。
      */
@@ -331,7 +331,7 @@ public class DigGameTests {
         level.setBlockAndUpdate(spare, Blocks.HAY_BLOCK.defaultBlockState());
         NumenPlayer companion = spawnAt(helper, "gametest_one_cell", new BlockPos(6, 2, 5), false);
         BlockPos stand = companion.blockPosition();
-        ToolRun dig = lua(companion, "minecraft.work.dig(" + xyz(hay) + ")");
+        ToolRun dig = lua(companion, "minecraft.dig(" + xyz(hay) + ")");
 
         succeedWhen(helper, () -> {
             Checks.assertTrue(helper, dig.done(), "work dig has not finished");
@@ -413,7 +413,7 @@ public class DigGameTests {
         companion.getInventory().add(new ItemStack(Items.DIAMOND_PICKAXE));
         companion.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.HASTE,
                 100000, 4, false, false));
-        ToolRun dig = lua(companion, "minecraft.work.dig(" + xyz(obsidian) + ")");
+        ToolRun dig = lua(companion, "minecraft.dig(" + xyz(obsidian) + ")");
 
         succeedWhen(helper, () -> {
             if (companion.mouse().progress() >= 0.9f && companion.hasEffect(net.minecraft.world.effect.MobEffects.HASTE)) {
@@ -430,7 +430,7 @@ public class DigGameTests {
     }
 
     /**
-     * 够得着就挖得动,中间隔着什么不问:铁矿在一堵两格高的石墙后面,她在墙这边,手够得着矿、却看不见它。{@code minecraft.work.dig} 点名
+     * 够得着就挖得动,中间隔着什么不问:铁矿在一堵两格高的石墙后面,她在墙这边,手够得着矿、却看不见它。{@code minecraft.dig} 点名
      * 那块矿:矿挖掉了,墙上一格没少,她一步没动,挖出来的粗铁落在墙那边的地上——回执与交回的 {@code drops}、{@code on_ground}
      * 说的是同一件。
      */
@@ -450,7 +450,7 @@ public class DigGameTests {
         NumenPlayer companion = spawnAt(helper, "gametest_through_wall", new BlockPos(4, 2, 12), false);
         companion.getInventory().add(new ItemStack(Items.IRON_PICKAXE));
         BlockPos stand = companion.blockPosition();
-        ToolRun dig = lua(companion, "minecraft.work.dig(" + xyz(ore) + ")");
+        ToolRun dig = lua(companion, "minecraft.dig(" + xyz(ore) + ")");
 
         succeedWhen(helper, () -> {
             Checks.assertTrue(helper, dig.done(), "work dig has not finished");
@@ -471,7 +471,7 @@ public class DigGameTests {
     }
 
     /**
-     * 挖完去捡:她挖手边一捆干草,交回的 {@code on_ground} 里就是落在地上的那一捆,走到它跟前({@code minecraft.move.walk(item)})
+     * 挖完去捡:她挖手边一捆干草,交回的 {@code on_ground} 里就是落在地上的那一捆,走到它跟前({@code minecraft.walk(item)})
      * 就捡起来了。挖和捡是她的程序里的两步。
      */
     @GameTest(template = "floor16", timeoutTicks = 200, batch = ON_FOOT)
@@ -480,8 +480,8 @@ public class DigGameTests {
         BlockPos hay = helper.absolutePos(new BlockPos(9, 2, 13));
         level.setBlockAndUpdate(hay, Blocks.HAY_BLOCK.defaultBlockState());
         NumenPlayer companion = spawnAt(helper, "gametest_dig_then_pick", new BlockPos(6, 2, 13), false);
-        ToolRun dig = lua(companion, "local r = minecraft.work.dig(" + xyz(hay) + ")\n"
-                + "for _, item in ipairs(r.on_ground) do minecraft.move.walk(item) end\n"
+        ToolRun dig = lua(companion, "local r = minecraft.dig(" + xyz(hay) + ")\n"
+                + "for _, item in ipairs(r.on_ground) do minecraft.walk(item) end\n"
                 + "return #r.on_ground");
 
         succeedWhen(helper, () -> {
@@ -516,7 +516,7 @@ public class DigGameTests {
             if (dig[0] == null) {
                 Checks.assertTrue(helper, scanned.reply() != null, "the scan has not replied");
                 level.setBlockAndUpdate(changed, Blocks.STONE.defaultBlockState());
-                dig[0] = lua(companion, "minecraft.work.dig(" + blocksIn(scanned.reply()) + ")");
+                dig[0] = lua(companion, "minecraft.dig(" + blocksIn(scanned.reply()) + ")");
             }
             Checks.assertTrue(helper, dig[0].done(), "work dig has not finished");
             Checks.assertTrue(helper, dig[0].succeeded() && dig[0].outcome().startsWith("dug 3 cell(s) of copper_ore"),
@@ -532,7 +532,7 @@ public class DigGameTests {
     }
 
     /**
-     * 够不着就走过去:一排珠光蛙明灯从她跟前伸到十格外,一扫成一团,整团交给 {@code minecraft.work.dig}。她挖掉手够得着的那几块,
+     * 够不着就走过去:一排珠光蛙明灯从她跟前伸到十格外,一扫成一团,整团交给 {@code minecraft.dig}。她挖掉手够得着的那几块,
      * 走到够得着剩下最多块的地方接着挖,全挖掉才收场,回执说挖了几格、没有剩下够不着的。
      */
     @GameTest(template = "floor20", timeoutTicks = 600, batch = ON_FOOT)
@@ -552,7 +552,7 @@ public class DigGameTests {
         succeedWhen(helper, () -> {
             if (dig[0] == null) {
                 Checks.assertTrue(helper, scanned.done() && scanned.succeeded(), "the scan has not replied: " + scanned.reply());
-                dig[0] = lua(companion, "minecraft.work.dig(" + blocksIn(scanned.reply()) + ")");
+                dig[0] = lua(companion, "minecraft.dig(" + blocksIn(scanned.reply()) + ")");
             }
             Checks.assertTrue(helper, dig[0].done(), "work dig has not finished");
             String said = dig[0].outcome();

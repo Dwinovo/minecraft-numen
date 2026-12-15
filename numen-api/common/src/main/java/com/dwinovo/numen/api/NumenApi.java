@@ -18,7 +18,7 @@ import java.util.function.Consumer;
  *
  * <pre>{@code
  * NumenPlugins.register("mymod", numen -> {
- *     numen.api("machine", "What your mod lets her do.", MachineApi.class);
+ *     numen.api(MachineApi.class);
  *     numen.bundleContent(myJarNumenRoot());
  *     numen.on(CompanionEvent.SPAWN, body -> ...);
  * });
@@ -45,8 +45,8 @@ public interface NumenApi {
     <T> void on(CompanionEvent<T> event, Consumer<T> handler);
 
     /**
-     * 登记一组 API 函数:她的程序里的一张表 {@code <名字空间>.<组>.<函数>(...)}。名字空间由登记者给出——你在
-     * {@link NumenPlugins#register(String, NumenPlugin)} 时写的那个 id,Numen API 自己的是 {@code numen}——这里只写组名。{@code functions}
+     * 登记她的身体能做的、能读的函数:她的程序里你的名字空间那张表上的 {@code <名字空间>.<函数>(...)}。名字空间由登记者给出——你在
+     * {@link NumenPlugins#register(String, NumenPlugin)} 时写的那个 id,Numen API 自己的是 {@code numen}。{@code functions}
      * 里每个 {@link com.dwinovo.numen.api.sdk.Fn} 静态方法是一个函数,签名就是契约(见 {@code Fn}):第一个参数说在哪执行,参数 record 是它的
      * 参数,返回类型说它怎么交回。系统提示里的 API 索引与每个函数的帮助都由这份登记生成。
      *
@@ -56,36 +56,54 @@ public interface NumenApi {
      *     public record Started(@Doc("Its id.") String id, @Doc("Its state now.") String state) {}
      *
      *     @Fn("Start a machine by its id.")
-     *     @Example("mymod.machine.start(\"m1\")")
-     *     public static Started start(ServerCall call, Start args) { ... }
+     *     @Example("mymod.start_machine(\"m1\")")
+     *     public static Started startMachine(ServerCall call, Start args) { ... }
      * }
-     * numen.api("machine", "What your mod lets her do, in one sentence.", MachineApi.class);
+     * numen.api(MachineApi.class);
      * }</pre>
      *
-     * <p>一个组名在名字空间里只能登记一次,你只能往自己名字空间的组里加函数——Numen API 自带的组和别的插件的组都够不着。登记在两侧都跑,所以
-     * <b>在 {@code NumenPlugins.register} 的块里直接调</b>,别放进 {@link #onClient}。只拦会破坏系统的(见
-     * {@link com.dwinovo.numen.api.sdk.Binder});写法上的问题看 {@link com.dwinovo.numen.api.sdk.ApiTester#lint} 的报告。
+     * <p>起名:身体的动作是一个动词({@code walk}、{@code dig}),读一样东西是名词({@code self}、{@code items}),找东西是
+     * {@code find_<东西>},在一个工作方块上做事是 {@code <方块>_<动词>}。一个名字空间里函数名与库名不重,先登记的归谁;你只能往自己的名字空间里
+     * 登记——Numen API 自带的名字空间和别的插件的都够不着。登记在两侧都跑,所以<b>在 {@code NumenPlugins.register} 的块里直接调</b>,
+     * 别放进 {@link #onClient}。只拦会破坏系统的(见 {@link com.dwinovo.numen.api.sdk.Binder});写法上的问题看
+     * {@link com.dwinovo.numen.api.sdk.ApiTester#lint} 的报告。
      *
-     * @param group     组名,小写英文:领域名词({@code maid}、{@code quest})
-     * @param summary   一句话说明,进系统提示里的 API 索引和帮助
-     * @param functions 写着这一组函数的类
-     * @throws IllegalArgumentException 组名已被占、名字写不出来、有函数绑定不了
+     * @param functions 写着这些函数的类
+     * @throws IllegalArgumentException 有一个名字已被占、名字写不出来、有函数绑定不了
      */
-    void api(String group, String summary, Class<?> functions);
+    void api(Class<?> functions);
 
     /**
-     * 登记一组 API 函数,函数的描述用代码写({@link com.dwinovo.numen.api.sdk.ApiFunction#builder}),不读 Java 类:脚本里写的插件走这条。
-     * 和 {@link #api(String, String, Class)} 同一张登记表、同一套规矩,描述出自哪个生产者,登记、帮助、体检、派发都分不出来。
+     * 登记一批 API 函数,函数的描述用代码写({@link com.dwinovo.numen.api.sdk.ApiFunction#builder}),不读 Java 类:脚本里写的插件走这条。
+     * 和 {@link #api(Class)} 同一张登记表、同一套规矩,描述出自哪个生产者,登记、帮助、体检、派发都分不出来。
      *
-     * @param group     组名,小写英文
-     * @param summary   一句话说明
-     * @param functions 这一组各个函数的描述(还没有主人的,登记时盖上你的名字空间与这个组)
-     * @throws IllegalArgumentException 组名已被占、名字写不出来、没有函数、函数重名
+     * @param functions 各个函数的描述(还没有主人的,登记时盖上你的名字空间)
+     * @throws IllegalArgumentException 有一个名字已被占、名字写不出来、没有函数、函数重名
      */
-    void api(String group, String summary, java.util.List<com.dwinovo.numen.api.sdk.ApiFunction> functions);
+    void api(java.util.List<com.dwinovo.numen.api.sdk.ApiFunction> functions);
 
     /**
-     * 登记你的名字空间的说明(Markdown):你的插件是干什么的、几组函数怎么配合、一两个例子。她的上下文里只有一行名字空间,要用时
+     * 登记一个库:你的名字空间下的一张表 {@code <名字空间>.<库>.<函数>(...)},里面的函数<b>只算东西</b>——交回设计、读出的数——不动她的
+     * 身体也不改世界(她的身体能做的走 {@link #api(Class)} 直接挂在名字空间上)。库是{@code Math}、{@code string} 那样的一张表:函数拍到
+     * 名字空间的顶层会读成"让它做"。库在 {@code ApiSearch} 里是一种可查的东西。{@code functions} 的写法与 {@link #api(Class)} 一样。
+     *
+     * @param name      库名,小写英文:名词({@code shape})
+     * @param summary   一句话说明,进库的帮助与名字空间的一览
+     * @param functions 写着这个库函数的类
+     * @throws IllegalArgumentException 库名已被占(函数名也算)、名字写不出来、有函数绑定不了
+     */
+    void library(String name, String summary, Class<?> functions);
+
+    /**
+     * 登记一个库,函数的描述用代码写。和 {@link #library(String, String, Class)} 同一张登记表、同一套规矩。
+     *
+     * @param functions 库里各个函数的描述
+     * @throws IllegalArgumentException 库名已被占、名字写不出来、没有函数、函数重名
+     */
+    void library(String name, String summary, java.util.List<com.dwinovo.numen.api.sdk.ApiFunction> functions);
+
+    /**
+     * 登记你的名字空间的说明(Markdown):你的插件是干什么的、函数与库怎么配合、一两个例子。她的上下文里只有一行名字空间,要用时
      * 经 {@code ApiSearch} 读它;函数各自的签名与说明由 {@link #api} 的登记生成,这里写的是它们之外的:什么时候用这个插件、用法的顺序、
      * 不看函数说明就看不出来的关系。不强制写,不写她只能从函数说明里拼。在门里登记,插件撤回时一起撤。
      *
@@ -108,7 +126,7 @@ public interface NumenApi {
      *
      * <pre>{@code
      * numen.answer(Questions.BLOCK, "smelter", Describer.of("mymod", Smelter.class, (her, pos) -> ...));
-     * // 她看到的是 minecraft.scan.block(pos).running,字段是 Smelter 这个 record 声明的
+     * // 她看到的是 minecraft.block(pos).running,字段是 Smelter 这个 record 声明的
      * }</pre>
      *
      * <p>你也可以自己出题:在自己的类里放一个 {@code Question.of("mymod:…")} 常量,别的插件拿它登记回答者,你用
@@ -137,7 +155,7 @@ public interface NumenApi {
 
     /**
      * 把你 jar 里的内置内容交给 Numen API:一个 {@code numen/} 目录,里面是 {@code <库>/<命名空间>/<名字>}——技能
-     * ({@code skills/<命名空间>/<技能>/SKILL.md})、Lua 模块({@code modules/<命名空间>/<组名>.lua})、人设
+     * ({@code skills/<命名空间>/<技能>/SKILL.md})、Lua 模块({@code modules/<命名空间>/<命名空间>.lua} 是名字空间的函数,{@code modules/<命名空间>/<库名>.lua} 是一个库)、人设
      * ({@code persona/<命名空间>/<名字>.md})、模型档案({@code provider/…})、MCP 工具({@code mcp/…})。命名空间写你自己的 id。
      *
      * <p>Lua 模块在服务端,从这个目录直接读。别的(技能、人设、模型档案、声线、MCP 工具)在主人的客户端起来时同步进他电脑上的库
@@ -146,7 +164,7 @@ public interface NumenApi {
      * 主人的客户端没装那个模组,你带的内容就不同步进他的库。技能同步进库之后,挂在哪只同伴身上由主人定(新同伴挂着库里的全部)。
      *
      * <p>模块的说明、写法与登记那一刻拦什么:模块返回一张函数表({@code local M = {} … function M.harvest(field) … end … return M}),
-     * 她的程序以模块名直接用({@code mymod.farm.harvest("wheat")},第一次用到才装);和你的组同名的模块给那一组加函数。登记那一刻只拦
+     * 她的程序以模块名直接用({@code mymod.harvest("wheat")},第一次用到才装);名字空间的模块给名字空间那张表加函数,库的模块给那个库加函数。登记那一刻只拦
      * 名字不合规矩、撞名、读不通;没写说明、装出来不是一张表这类写法问题在 {@code ApiTester.lint} 的报告里。两侧都登记,所以
      * <b>在 {@code NumenPlugins.register} 的块里直接调</b>,别放进 {@link #onClient}。
      *
@@ -162,7 +180,7 @@ public interface NumenApi {
      * <p>{@code /numen} 这个根只给不是她的来源(她不能经指令召唤、改权限、改设置),挂在它下面的每一格都随之:
      * 不必也不该自己再 {@code register} 一个 {@code numen} 根——Brigadier 合并同名根时留下先来的那个的限制,谁先谁后
      * 取决于加载顺序。字面量与别人已挂的撞了,服务器建指令树时就抛出。
-     * 她自己的功能不走这里,是 {@link #api} 登记的 Lua 函数。
+     * 她自己的功能不走这里,是 {@link #api(Class)} 登记的 Lua 函数。
      */
     void command(LiteralArgumentBuilder<CommandSourceStack> verb);
 

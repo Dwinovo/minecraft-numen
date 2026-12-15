@@ -36,7 +36,7 @@ class CraftOpsTest {
     @Test
     void aThreeByThreeRecipeInHerOwnGridSaysToCraftAtATable() {
         assertEquals("chest needs a 3x3 grid; this one is 2x2 — craft it at a crafting table: "
-                + "minecraft.inv.craft(id, {at = cell}) (minecraft.inv.make finds one)",
+                + "minecraft.craft(id, {at = cell}) (minecraft.make finds one)",
                 CraftOps.gridTooSmall(chest(), "chest", 2, 2));
     }
 

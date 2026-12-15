@@ -117,7 +117,7 @@ class RosterBookTest {
             db.run(tx -> tx.update("INSERT INTO roster_entries (companion, owner, name, dimension, x, y, z, skin_value, skin_sig, "
                     + "skin_ref, task_name, task_lua, outside_why, outside_reason, left_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                     "a", "owner-2", "小焰", "minecraft:the_nether", -100, 64, 2_000_000, "textures-value", "textures-sig",
-                    "skin:blue", "minecraft.move.follow", "minecraft.move.follow(nil)", "server", "cheating at cards", 4200L));
+                    "skin:blue", "minecraft.follow", "minecraft.follow(nil)", "server", "cheating at cards", 4200L));
         }
         AtomicInteger imports = new AtomicInteger();
         try (TestDb db = new TestDb(engine, dir, RosterBook.schema(tx -> imports.incrementAndGet()))) {

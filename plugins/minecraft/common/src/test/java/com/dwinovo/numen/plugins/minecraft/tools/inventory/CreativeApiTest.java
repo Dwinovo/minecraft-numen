@@ -8,7 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/** {@code minecraft.creative.give} 凭空取物:生存画像下当场拒绝(取物之前就抛,背包不动),说该去挖、合、捡、换;创造下照取。 */
+/** {@code minecraft.conjure} 凭空取物:生存画像下当场拒绝(取物之前就抛,背包不动),说该去挖、合、捡、换;创造下照取。 */
 class CreativeApiTest {
 
     @Test
