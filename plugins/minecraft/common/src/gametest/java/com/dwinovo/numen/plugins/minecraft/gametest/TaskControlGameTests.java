@@ -332,7 +332,7 @@ public class TaskControlGameTests {
             Vec3 at = round.startedAt(look);
             double off = Math.hypot(at.x - (far.getX() + 0.5), at.z - (far.getZ() + 0.5));
             Checks.assertTrue(helper, off < 1.5, "status self ran " + off + " blocks from where the walk ends");
-            Checks.assertTrue(helper, round.result(look).contains("pos = {"), "status self did not answer: "
+            Checks.assertTrue(helper, round.result(look).contains("pos\\\":{"), "status self did not answer: "
                     + round.result(look));
             CompanionFactory.despawn(helper.getLevel().getServer(), companion);
         });
