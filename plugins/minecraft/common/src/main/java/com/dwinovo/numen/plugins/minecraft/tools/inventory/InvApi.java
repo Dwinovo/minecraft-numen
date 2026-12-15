@@ -101,7 +101,7 @@ public final class InvApi {
     @Example("for _, s in ipairs(minecraft.inv.items()) do\n  local e = s.enchantments\n  if e and "
             + "e[\"minecraft:silk_touch\"] then minecraft.gear.hold(s) end\nend")
     @Note("Instant and read-only. Only the backpack (hotbar included): what you wear and hold in the off hand is in "
-            + "<worn>. Empty means an empty table.")
+            + "`worn` and `hands` of <state>. Empty means an empty table.")
     @Note("Stacks of one item that differ — a shulker box with diamonds in it and an empty one, two different potions — "
             + "are separate entries, told apart by their fields. Naming only the item in a call picks the stack in "
             + "your main hand, else the first slot, and the result says which. To use another one, pass its entry "

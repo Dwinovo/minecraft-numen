@@ -29,7 +29,7 @@
 
 ```java
 /** 一处能把东西穿戴在身上的来源:原版四件甲是一处,Curios 饰品栏是一处。
- *  gear wear / gear remove 的穿、脱、自动选位,<worn> 状态,都只经这里。
+ *  gear wear / gear remove 的穿、脱、自动选位,<state> 里的 worn,都只经这里。
  *  来源只陈述游戏规则,不做许可裁决(穿戴不改世界、不伤实体)。只在服务端主线程调用。 */
 public interface GearSource {
     /** 这具身体此刻有的位置,顺序固定(自动选位按它)。句柄只在本次调用内有效。 */
@@ -60,7 +60,7 @@ public interface GearSlot {
   - 放入用 `mayPlace`(NeoForge 改写成 `stack.canEquip`,Fabric 用原版判据),取出用 `mayPickup`(绑定诅咒),写入用 `setByPlayer`(触发 `onEquipItem`,有音效)。
   - 各加载器用各自的原版规则,通用代码不按加载器分支。
 - `NumenContent.init` 先于 `Builtin.registerAll`,所以原版总是排在最前。
-- **主手、副手不是装备位。** 主手是在 36 格里选中一格,不是把东西搬出背包;手里拿的已经在 `<inventory>` 的 holding 行里报了,再算进 `<worn>` 就成了同一事实的两个来源。
+- **主手、副手不是装备位。** 主手是在 36 格里选中一格,不是把东西搬出背包;手里拿的已经在 `<inventory>` 的 holding 行里报了,再算进 `worn` 就成了同一事实的两个来源。
 
 ## 五、工具与任务
 
@@ -83,21 +83,21 @@ public interface GearSlot {
 - 顺带修掉绑定诅咒的问题。
 
 **参数与描述**
-- `slot` 从枚举改为 `optionalString`:可写 `mainhand`、`offhand`、`<worn>` 里列出的名字,卸下时还可写 `armor`。
-- 描述是固定文字,不随环境变,不打碎 prompt 缓存。槽名清单每轮随 `<worn>` 下发,不做成动态枚举。
+- `slot` 从枚举改为 `optionalString`:可写 `mainhand`、`offhand`、`<state>` 的 `worn` 里列出的名字,卸下时还可写 `armor`。
+- 描述是固定文字,不随环境变,不打碎 prompt 缓存。槽名清单每轮随 `<state>` 的 `worn` 下发,不做成动态枚举。
 
-## 六、状态:`<worn>`
+## 六、状态:`<state>` 里的 `worn`
 
 ```
-<worn>head: minecraft:iron_helmet; chest: empty; legs: empty; feet: empty; curios:ring: minecraft:gold_ring, empty; curios:necklace: empty</worn>
+<state>{…,"worn":{"head":"minecraft:iron_helmet","chest":"empty","legs":"empty","feet":"empty","curios:ring":["minecraft:gold_ring","empty"],"curios:necklace":"empty"}}</state>
 ```
 
-- 由 api 渲染,作为 `BODY_STATE` 的第一个片段,复用 `joinFragments` 的出错隔离。插件不需要各自再调 `contributeBodyState`。
+- 由 Minecraft 插件的"手上与身上"回答者(标了"每一轮")读所有登记的穿戴位置写成,出错隔离是问一圈那一处(`Question.askAround`)。插件不需要各自再报一遍。
 - **空位也列出**(用户已定):这是模型认识自己有哪些槽名的唯一来源,每轮大约多 20–60 token。
-- 只写物品 id,不写耐久和组件。`CompanionStateWatch` 按整段字符串做差分,所以耐久变化不会推包。
+- 只写物品 id,不写耐久和组件。
 - `status_self` 的 `equipment` 只保留两只手。
 
-**第一版不加饰品变化事件。** "戴着什么"是状态;自己穿脱有回执;外部变化下一轮 `<worn>` 会如实反映。以后真要加事件:
+**第一版不加饰品变化事件。** "戴着什么"是状态;自己穿脱有回执;外部变化下一轮 `worn` 会如实反映。以后真要加事件:
 - 在 Numen API 层对"槽名 → 物品 id"的快照做差分,不监听 `CurioChangeEvent`;
 - 出生第一份快照只记录、不发;
 - 自己装备任务那一刻产生的差分不发;
@@ -151,7 +151,7 @@ public interface GearSlot {
 - 按槽名卸下、按 `item_id` 卸下;
 - 满包时拒绝卸下;
 - `refuseRemove` 拒绝时如实失败;
-- `body_state` 含 `<worn>`。
+- 每一轮的 `<state>` 含 `worn`。
 
 **原版回归**:
 - 现有的头盔、南瓜、换旧头盔、卸甲、满包几条保持绿色;
@@ -164,7 +164,7 @@ public interface GearSlot {
 3. 旧代码跑一遍,复现假成功。
 4. 新代码跑一遍,检查:
    - 进了 `curios:ring`;
-   - `<worn>` 里有这一项;
+   - `worn` 里有这一项;
    - 卸下后回到背包;
    - 绿宝石失败;
    - 休眠唤醒后仍然戴着;

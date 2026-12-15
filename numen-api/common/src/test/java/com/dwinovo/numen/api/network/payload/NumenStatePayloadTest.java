@@ -15,8 +15,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 /**
- * 状态包带着插件从身体上读的那段一起过去。丢了它,她走远了、换了维度就不再知道自己戴着什么,
- * 而且不报错。需要 MC 注册表(物品栏的编解码)。
+ * 状态包的字段一个不错位地过去(背包、选中槽、副手、独占身体的本能)。需要 MC 注册表(物品栏的编解码)。
  */
 @Tag("mc")
 class NumenStatePayloadTest {
@@ -43,26 +42,16 @@ class NumenStatePayloadTest {
     }
 
     @Test
-    void thePluginBodyStateRidesAlongWithEveryOtherField() {
+    void theFieldsComeBackInTheOrderTheyWereWritten() {
         assumeTrue(booted);
-        NumenStatePayload sent = new NumenStatePayload(A, true, List.of(), List.of(), 17, 2.5f,
-                3, ItemStack.EMPTY, List.of(), "boat@3f9a1c", "<curios>ring: gold_ring</curios>", null);
+        NumenStatePayload sent = new NumenStatePayload(A, true, List.of(), List.of(), 3, ItemStack.EMPTY, null);
 
         NumenStatePayload back = roundTrip(sent);
 
-        assertEquals("<curios>ring: gold_ring</curios>", back.bodyState());
         assertEquals(A, back.uuid());
         assertTrue(back.loaded());
-        assertEquals(17, back.foodLevel());
-        assertEquals(2.5f, back.saturation());
         assertEquals(3, back.selectedSlot());
-        assertEquals("boat@3f9a1c", back.vehicle(), "片段排在最后,前面的字段一个不错位");
-    }
-
-    @Test
-    void anAbsentBodyCarriesNoFragment() {
-        assumeTrue(booted);
-        assertEquals("", roundTrip(RequestStatePayload.absent(A)).bodyState());
+        assertEquals(null, back.hold());
     }
 
     @Test
@@ -71,8 +60,7 @@ class NumenStatePayloadTest {
         com.dwinovo.numen.api.task.BodyHold hold = new com.dwinovo.numen.api.task.BodyHold("mob_defense",
                 "Your body is fighting hostile mobs on its own.",
                 com.dwinovo.numen.api.task.Activity.of("numen_minecraft.activity.fighting"), 1234L);
-        NumenStatePayload sent = new NumenStatePayload(A, true, List.of(), List.of(), 17, 2.5f,
-                3, ItemStack.EMPTY, List.of(), "", "", hold);
+        NumenStatePayload sent = new NumenStatePayload(A, true, List.of(), List.of(), 3, ItemStack.EMPTY, hold);
 
         assertEquals(hold, roundTrip(sent).hold());
         assertEquals(null, roundTrip(RequestStatePayload.absent(A)).hold());

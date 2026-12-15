@@ -1,24 +1,28 @@
 package com.dwinovo.numen.api.agent.request;
 
 import com.dwinovo.numen.api.Constants;
+import com.dwinovo.numen.api.Questions;
+import com.dwinovo.numen.api.describe.Descriptions;
 import com.dwinovo.numen.api.entity.NumenPlayer;
 import com.dwinovo.numen.api.entity.StackLabel;
 import com.dwinovo.numen.api.entity.Stacks;
 import com.dwinovo.numen.api.agent.inbox.EventClock;
 import com.dwinovo.numen.api.task.Activity;
 import com.dwinovo.numen.api.task.BodyHold;
+import com.dwinovo.numen.script.ScriptEngine;
 
+import java.util.Map;
 import java.util.UUID;
 import java.util.function.LongSupplier;
 import java.util.function.Supplier;
 
 /**
- * 每一轮临时挂在请求里的 {@code <runtime_state>}:她此刻在做的活、背包、身上的效果、骑没骑着东西、
- * 身上穿戴的({@code <worn>})、插件从身体上读的片段、她四周此刻的样子({@code <nearby>})。全部现算,一个字都不入会话历史——这些都会变,进了历史就是理直气壮的旧数。
+ * 每一轮临时挂在请求里的 {@code <runtime_state>}:她此刻在做的活、背包、身体此刻的状态({@code <state>}:血量、
+ * 效果、骑乘、穿戴……,各插件标了"每一轮"的回答)、她四周此刻的样子({@code <nearby>})。全部现算,一个字都不入会话历史——这些都会变,进了历史就是理直气壮的旧数。
  *
  * <p>她在做的那件活是<b>服务端推来的镜像</b>({@link #onCurrentTask}),头顶气泡的副文本、停止键亮不亮、
- * 目标续跑要不要让位也都读它,所以镜像只在这里存一份。背包、效果、骑乘与身体片段读的是收到的最新一份
- * {@link BodySnapshot},由持有它的一方给({@code body})。
+ * 目标续跑要不要让位也都读它,所以镜像只在这里存一份。背包读的是最新一份
+ * {@link BodySnapshot},由持有它的一方给({@code body});身体状态是这一轮现问她的回答者({@link #stateXml})。
  */
 public final class RuntimeState {
 
@@ -109,11 +113,11 @@ public final class RuntimeState {
      * {@code <runtime_state>} 里,模型只需认一个信封。
      */
     public String xml() {
-        // 插件身体上的片段(bodyStateXml)和背包、状态效果一样是"此刻的她",会变,所以不能进字节级稳定的系统提示。
+        // 身体状态(stateXml)和背包一样是"此刻的她",会变,所以不能进字节级稳定的系统提示。
         // 身体快照每次请求只取一份:各栏读的是同一刻的她,四周(nearby)也是这一刻现看的
         BodySnapshot snapshot = body.get();
-        String content = nowXml() + selfXml() + ownerXml() + currentTaskXml() + inventoryXml(snapshot) + effectsXml(snapshot) + ridingXml(snapshot)
-                + heldXml(snapshot) + bodyStateXml(snapshot) + nearbyXml(snapshot);
+        String content = nowXml() + selfXml() + ownerXml() + currentTaskXml() + inventoryXml(snapshot) + stateXml()
+                + heldXml(snapshot) + nearbyXml(snapshot);
         String xml = content.isEmpty() ? "" : "<runtime_state>" + content + "</runtime_state>";
         // 原样打出来。"她看到的世界"平时完全不可见,于是"她怎么会这么说"只能靠猜——
         // 而她说的数跟事件对不上时,分不清是她编的还是我们喂错了。开一次 debug 就有答案。
@@ -208,30 +212,20 @@ public final class RuntimeState {
     }
 
     /**
-     * 她身上这一刻在生效的东西。<b>只能现挂,不能进历史</b> —— 它带倒计时,沉进对话历史
-     * 之后十轮再读到的不只是过时,是一个理直气壮的错秒数。
+     * 她身体此刻的状态:{@code <state>} + 一个 JSON 对象({@link ScriptEngine#display},值在哪里都是同一种写法)+ {@code </state>}。
+     * 字段是各回答者声明的、标了"每一轮"的那几个({@link Descriptions#everyTurn},她自己既是问的人也是被问的):血量、饥饿、效果、
+     * 水与氧气、骑乘、手上与身上的,还有插件加的。没有可说的字段不出现,一个都没有就一个字都不发。程序里调
+     * {@code minecraft.self()} 问的是同一圈(全部回答者),所以这里的每个字段在那里叫同一个名字。
      *
-     * <p>没有效果就一个字都不发:空块也是要读的 token,而"没写"和"写了没有"对模型是一样的。
+     * <p>只能现问现挂,不能进历史——效果的秒数、骑没骑着东西,沉进历史之后十轮再读到的就是理直气壮的旧数。
      */
-    private String effectsXml(BodySnapshot snapshot) {
-        if (snapshot == null || !snapshot.loaded() || snapshot.effects().isEmpty()) {
+    private String stateXml() {
+        NumenPlayer self = her.get();
+        if (self == null) {
             return "";
         }
-        return "<effects>" + renderEffects(snapshot, System.currentTimeMillis()) + "</effects>";
-    }
-
-    /**
-     * 她这一刻骑没骑着东西。与效果同一纪律:<b>只能现挂,不能进历史</b>——上下船是
-     * 随时翻转的身体事实,沉进历史就成了理直气壮的错。没骑就一个字都不发。
-     * 有这一行,模型不会再对自己坐着的船发第二次点击,也知道坐在船上走路是驾船、别的走路要先下来。
-     */
-    private String ridingXml(BodySnapshot snapshot) {
-        if (snapshot == null || !snapshot.loaded() || snapshot.vehicle().isEmpty()) {
-            return "";
-        }
-        return "<riding>" + xml(snapshot.vehicle())
-                + ". Walking sails a boat over water; any other walk needs you to step off first "
-                + "— no need to click the vehicle again.</riding>";
+        Map<String, Object> state = Descriptions.everyTurn(Questions.ENTITY, self, self);
+        return state.isEmpty() ? "" : "<state>" + ScriptEngine.IN_USE.display(state) + "</state>";
     }
 
     /**
@@ -247,18 +241,7 @@ public final class RuntimeState {
     }
 
     /**
-     * 身体状态片段(打头的 {@code <worn>} 与插件从身体上读的)——服务端在身体变化检查时拼好、随状态包推来的整段,这里原样挂上。
-     * 和背包同一条路,所以她走远了、换了维度也在。
-     */
-    private String bodyStateXml(BodySnapshot snapshot) {
-        if (snapshot == null || !snapshot.loaded()) {
-            return "";
-        }
-        return snapshot.bodyState();
-    }
-
-    /**
-     * 她四周此刻的样子({@link Nearby})。与效果、骑乘同一纪律:<b>只能现挂,不能进历史</b>——谁在她身边每刻都在变,沉进历史就是
+     * 她四周此刻的样子({@link Nearby})。与身体状态同一纪律:<b>只能现挂,不能进历史</b>——谁在她身边每刻都在变,沉进历史就是
      * 理直气壮的旧数;发生过的事走 {@code <events>}。半径里什么都没有就一个字都不发。
      */
     private String nearbyXml(BodySnapshot snapshot) {
@@ -266,25 +249,6 @@ public final class RuntimeState {
             return "";
         }
         return snapshot.nearby().xml();
-    }
-
-    static String renderEffects(BodySnapshot snapshot, long nowMs) {
-        StringBuilder out = new StringBuilder();
-        for (var effect : snapshot.effects()) {
-            int left = snapshot.remainingTicks(effect, nowMs);
-            if (left == 0) {
-                continue;   // 收到之后已经走完了
-            }
-            if (out.length() > 0) {
-                out.append(", ");
-            }
-            out.append(effectName(effect));
-            if (effect.getAmplifier() > 0) {
-                out.append(" ").append(effect.getAmplifier() + 1);   // 原版 UI 的口径:0 级显示 I
-            }
-            out.append(left < 0 ? " (infinite)" : " (" + (left / 20) + "s left)");
-        }
-        return out.toString();
     }
 
     static String renderInventory(BodySnapshot snapshot, NumenPlayer her) {
