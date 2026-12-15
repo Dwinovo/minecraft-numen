@@ -598,7 +598,7 @@ public final class LocateApi {                         // 一组:一个公开类
 
 照主流的"登记即句柄、按作用域撤销"(VS Code 的 `Disposable`、Guava 的 `Closer`、IntelliJ 的动态插件;撤回之后旧的上下文再用就报错,照
 pi-mono 扩展运行时重载的做法)。每张登记表——函数组(`ApiRegistry`)、值转换(`LuaCodecs`)、同伴事件订阅(`CompanionEvents`)、事件类型
-(`EventTypes`)、身体状态片段与穿戴来源、随附的内容目录与 Lua 模块(`Shipped`、`BuiltinModules`)、`/numen` 下的指令(`NumenCommands`)、
+(`EventTypes`)、穿戴来源、随附的内容目录与 Lua 模块(`Shipped`、`BuiltinModules`)、`/numen` 下的指令(`NumenCommands`)、
 还没跑的客户端块——登记时交回一个 `Handle`,`close()` 只撤这一条;一个插件的门把拿到的全部句柄收进一个 `Scope`。
 
 - **撤回 = 关掉作用域,重登 = 撤回后再跑一遍 setup**(`PluginRoster.reload`);服主的开关、脚本重载、单测都是这同一对操作。
