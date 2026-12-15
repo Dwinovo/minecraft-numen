@@ -29,6 +29,18 @@ class BalanceSpecTest {
     }
 
     @Test
+    void blankFieldsStillComeFromThePreset() {
+        BalanceSpec base = BalancePresets.byId("deepseek").spec();
+        JsonObject override = JsonParser.parseString(
+                "{\"enabled\":true,\"url\":\"  \",\"rows\":\"\",\"headers\":{}}").getAsJsonObject();
+        BalanceSpec merged = BalanceSpec.fromJson(override, base);
+        assertTrue(merged.enabled());
+        assertEquals(base.url(), merged.url(), "清空的地址沿用预设");
+        assertEquals(base.rows(), merged.rows(), "清空的路径沿用预设");
+        assertEquals(base.headers(), merged.headers(), "清空的请求头沿用预设");
+    }
+
+    @Test
     void aBlankScaleFallsBackToOne() {
         BalanceSpec spec = BalanceSpec.fromJson(JsonParser.parseString("{\"scale\":0}").getAsJsonObject(), null);
         assertEquals(1, spec.scale());

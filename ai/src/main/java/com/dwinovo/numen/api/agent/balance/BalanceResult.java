@@ -9,9 +9,9 @@ import java.util.List;
 
 /**
  * 一次余额查询的结局。{@code state} 是给界面看的粗粒度状态，{@code error} 是厂家原话或传输失败的原因
- * （英文，给玩家看的标题由界面按 state 翻译）。
+ * （英文，给玩家看的标题由界面按 state 翻译）。{@code skipped} 是回包里读不出金额而略过的条目数（部分成功）。
  */
-public record BalanceResult(String state, List<BalanceRow> rows, String error) {
+public record BalanceResult(String state, List<BalanceRow> rows, String error, int skipped) {
 
     public static final String OK = "ok";
     public static final String FAILED = "failed";
@@ -28,6 +28,11 @@ public record BalanceResult(String state, List<BalanceRow> rows, String error) {
 
     public BalanceResult {
         rows = rows == null ? List.of() : List.copyOf(rows);
+        skipped = Math.max(0, skipped);
+    }
+
+    public BalanceResult(String state, List<BalanceRow> rows, String error) {
+        this(state, rows, error, 0);
     }
 
     public static BalanceResult of(String state) {
@@ -43,7 +48,11 @@ public record BalanceResult(String state, List<BalanceRow> rows, String error) {
     }
 
     public static BalanceResult ok(List<BalanceRow> rows) {
-        return new BalanceResult(OK, rows, null);
+        return new BalanceResult(OK, rows, null, 0);
+    }
+
+    public static BalanceResult ok(List<BalanceRow> rows, int skipped) {
+        return new BalanceResult(OK, rows, null, skipped);
     }
 
     public JsonObject toJson() {
@@ -58,6 +67,9 @@ public record BalanceResult(String state, List<BalanceRow> rows, String error) {
         }
         if (error != null && !error.isBlank()) {
             o.addProperty("error", error);
+        }
+        if (skipped > 0) {
+            o.addProperty("skipped", skipped);
         }
         return o;
     }
@@ -75,7 +87,15 @@ public record BalanceResult(String state, List<BalanceRow> rows, String error) {
         }
         String error = o.has("error") && o.get("error").isJsonPrimitive()
                 ? o.get("error").getAsString() : null;
-        return new BalanceResult(state, rows, error);
+        int skipped = 0;
+        if (o.has("skipped") && o.get("skipped").isJsonPrimitive()) {
+            try {
+                skipped = Math.max(0, o.get("skipped").getAsInt());
+            } catch (RuntimeException notANumber) {
+                skipped = 0;
+            }
+        }
+        return new BalanceResult(state, rows, error, skipped);
     }
 
     public boolean ok() {

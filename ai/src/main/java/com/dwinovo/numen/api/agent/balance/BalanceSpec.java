@@ -98,6 +98,7 @@ public record BalanceSpec(boolean enabled, String preset, String url, String met
                 str(o, "url", b.url),
                 str(o, "method", b.method),
                 o.has("headers") && o.get("headers").isJsonObject()
+                        && o.getAsJsonObject("headers").size() > 0
                         ? o.getAsJsonObject("headers").deepCopy() : b.headers,
                 str(o, "body", b.body),
                 str(o, "rows", b.rows),
@@ -135,14 +136,13 @@ public record BalanceSpec(boolean enabled, String preset, String url, String met
         return o.has(key) && o.get(key).isJsonPrimitive() && !o.get(key).getAsString().isBlank();
     }
 
+    /** 空串、JSON null、非标量都等于没写：沿用 {@code base} 的同名字段。 */
     private static String str(JsonObject o, String key, String fallback) {
-        if (!o.has(key)) {
+        if (!o.has(key) || !o.get(key).isJsonPrimitive()) {
             return fallback;
         }
-        if (o.get(key).isJsonNull()) {
-            return "";
-        }
-        return o.get(key).isJsonPrimitive() ? o.get(key).getAsString() : fallback;
+        String value = o.get(key).getAsString();
+        return value.isBlank() ? fallback : value;
     }
 
     private static boolean bool(JsonObject o, String key, boolean fallback) {

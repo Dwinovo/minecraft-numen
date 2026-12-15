@@ -177,6 +177,7 @@ public final class BalanceQuery {
         }
 
         List<BalanceRow> rows = new ArrayList<>();
+        int skipped = 0;
         for (JsonElement item : items) {
             Double remaining = JsonPaths.number(item, spec.remaining());
             Double used = JsonPaths.number(item, spec.used());
@@ -185,6 +186,7 @@ public final class BalanceQuery {
                 remaining = total - used;
             }
             if (remaining == null && used == null && total == null) {
+                skipped++;
                 continue;
             }
             if (spec.scale() != 1) {
@@ -206,7 +208,7 @@ public final class BalanceQuery {
         if (rows.size() > 1 && rows.stream().anyMatch(r -> r.remaining() != null && r.remaining() > 0)) {
             rows.removeIf(r -> r.remaining() != null && r.remaining() == 0);
         }
-        return BalanceResult.ok(rows);
+        return BalanceResult.ok(rows, skipped);
     }
 
     private static Double scale(Double value, double scale) {

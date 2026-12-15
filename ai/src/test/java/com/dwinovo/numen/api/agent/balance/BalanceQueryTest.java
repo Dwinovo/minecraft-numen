@@ -118,6 +118,20 @@ class BalanceQueryTest {
         assertNotNull(result.error());
     }
 
+    @Test
+    void rowsWithoutAnAmountAreCountedAsSkipped() throws Exception {
+        JsonObject json = JsonParser.parseString("""
+                {"enabled":true,"url":"{{baseUrl}}/partial","rows":"balance_infos",
+                 "remaining":"total_balance","unit_path":"currency"}
+                """).getAsJsonObject();
+        BalanceResult result = query(BalanceSpec.fromJson(json, BalanceSpec.EMPTY));
+        assertEquals(BalanceResult.OK, result.state());
+        assertEquals(1, result.rows().size());
+        assertEquals(1, result.skipped());
+        BalanceResult back = BalanceResult.fromJson(result.toJson());
+        assertEquals(1, back.skipped());
+    }
+
     private BalanceResult query(BalanceSpec spec) throws Exception {
         return BalanceQuery.query(spec, "sk-test", base, "", "test", "m")
                 .get(5, TimeUnit.SECONDS);
@@ -152,6 +166,11 @@ class BalanceQueryTest {
             }
             case "/refused" -> """
                     {"success":false,"msg":"no balance here"}
+                    """;
+            case "/partial" -> """
+                    {"balance_infos":[
+                      {"currency":"CNY","total_balance":"10"},
+                      {"currency":"USD"}]}
                     """;
             default -> """
                     {"unexpected":true}
