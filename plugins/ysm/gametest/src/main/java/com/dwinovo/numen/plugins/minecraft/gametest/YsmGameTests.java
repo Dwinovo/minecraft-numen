@@ -14,8 +14,8 @@ import java.util.List;
 import static com.dwinovo.numen.plugins.minecraft.gametest.GameTestKit.*;
 
 /**
- * YSM 动作的收尾:她放一个动作之后,动了就停、换模型就停、站着不动不停。都从 Lua 入口调({@code ysm.model.emote} 与
- * {@code ysm.model.switch}、{@code minecraft.move.walk}),断言看联动对 YSM 发出的命令(见 {@link YsmStub}),不读 YSM 的内部状态。
+ * YSM 动作的收尾:她放一个动作之后,动了就停、换模型就停、站着不动不停。都从 Lua 入口调({@code ysm.emote} 与
+ * {@code ysm.switch_model}、{@code minecraft.walk}),断言看联动对 YSM 发出的命令(见 {@link YsmStub}),不读 YSM 的内部状态。
  *
  * <p>只在本模块那一次跑批里跑({@code :plugins:ysm:gametest:runGameTestServer}),套件 {@code numen_ysm}(见 {@link YsmGameTestSuite})。
  */
@@ -37,7 +37,7 @@ public class YsmGameTests {
         String name = her.getName().getString();
         BlockPos far = helper.absolutePos(new BlockPos(10, 2, 3));
         BlockPos near = helper.absolutePos(new BlockPos(3, 2, 3));
-        ToolRun emote = lua(her, "ysm.model.emote(\"extra1\")");
+        ToolRun emote = lua(her, "ysm.emote(\"extra1\")");
         ToolRun[] walks = new ToolRun[2];
 
         steps(helper)
@@ -47,11 +47,11 @@ public class YsmGameTests {
                 .thenIdle(10)
                 .thenExecute(() -> helper.assertTrue(YsmStub.sentTo(name).size() == 1,
                         "she stopped while standing still: " + YsmStub.sentTo(name)))
-                .thenExecute(() -> walks[0] = lua(her, "minecraft.move.walk(" + xyz(far) + ")"))
+                .thenExecute(() -> walks[0] = lua(her, "minecraft.walk(" + xyz(far) + ")"))
                 .thenWaitUntil(() -> helper.assertTrue(YsmStub.sentTo(name).contains("play " + name + " stop"),
                         "walking did not stop the emote: " + YsmStub.sentTo(name)))
                 .thenWaitUntil(() -> helper.assertTrue(walks[0].done(), "walk has not finished: " + walks[0].reply()))
-                .thenExecute(() -> walks[1] = lua(her, "minecraft.move.walk(" + xyz(near) + ")"))
+                .thenExecute(() -> walks[1] = lua(her, "minecraft.walk(" + xyz(near) + ")"))
                 .thenWaitUntil(() -> helper.assertTrue(walks[1].done(), "walk back has not finished"))
                 .thenExecute(() -> {
                     helper.assertTrue(YsmStub.sentTo(name).equals(
@@ -68,7 +68,7 @@ public class YsmGameTests {
         String label = "gametest_ysm_sneaker";
         NumenPlayer her = spawnAt(helper, label, new BlockPos(3, 2, 3), false);
         String name = her.getName().getString();
-        lua(her, "ysm.model.emote(\"extra1\")");
+        lua(her, "ysm.emote(\"extra1\")");
 
         steps(helper)
                 .thenExecute(() -> her.controls().press(Controls.Key.SNEAK))
@@ -84,7 +84,7 @@ public class YsmGameTests {
         String label = "gametest_ysm_stander";
         NumenPlayer her = spawnAt(helper, label, new BlockPos(3, 2, 3), false);
         String name = her.getName().getString();
-        lua(her, "ysm.model.emote(\"extra1\")");
+        lua(her, "ysm.emote(\"extra1\")");
 
         steps(helper)
                 .thenIdle(60)
@@ -102,8 +102,8 @@ public class YsmGameTests {
         String label = "gametest_ysm_switcher";
         NumenPlayer her = spawnAt(helper, label, new BlockPos(3, 2, 3), false);
         String name = her.getName().getString();
-        lua(her, "ysm.model.emote(\"extra1\")");
-        ToolRun switched = lua(her, "ysm.model.switch(\"misc/1_alex\", {texture = \"alex\"})");
+        lua(her, "ysm.emote(\"extra1\")");
+        ToolRun switched = lua(her, "ysm.switch_model(\"misc/1_alex\", {texture = \"alex\"})");
 
         succeedWhen(helper, () -> {
             helper.assertTrue(switched.done() && switched.succeeded(), "switch did not finish: " + switched.reply());
@@ -122,7 +122,7 @@ public class YsmGameTests {
         String label = "gametest_ysm_plain";
         NumenPlayer her = spawnAt(helper, label, new BlockPos(3, 2, 3), false);
         String name = her.getName().getString();
-        ToolRun switched = lua(her, "ysm.model.switch(\"misc/1_alex\", {texture = \"alex\"})");
+        ToolRun switched = lua(her, "ysm.switch_model(\"misc/1_alex\", {texture = \"alex\"})");
 
         succeedWhen(helper, () -> {
             helper.assertTrue(switched.done() && switched.succeeded(), "switch did not finish: " + switched.reply());

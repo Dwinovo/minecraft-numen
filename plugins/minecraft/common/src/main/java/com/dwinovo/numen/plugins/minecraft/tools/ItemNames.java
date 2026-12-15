@@ -12,7 +12,7 @@ import java.util.Optional;
 import java.util.stream.Stream;
 
 /**
- * 按玩家语言里的名字找物品({@code minecraft.inv.lookup}):名字取自物品注册表加当前的语言文件,所以只有客户端知道玩家看到的是什么字;
+ * 按玩家语言里的名字找物品({@code minecraft.lookup_item}):名字取自物品注册表加当前的语言文件,所以只有客户端知道玩家看到的是什么字;
  * 这个函数在主人的客户端上执行,用的是那台客户端的语言。
  */
 public final class ItemNames {
@@ -24,7 +24,7 @@ public final class ItemNames {
 
     /** 一样名字对得上的物品。 */
     @Doc("An item whose name matches.")
-    public record Match(@Doc("The item id; every minecraft.inv function takes it.") String item,
+    public record Match(@Doc("The item id; every function that takes an item accepts it.") String item,
                         @Doc("Its name in your owner's language, as they read it in the game.") String name) {}
 
     /** 一次查询的结果。 */

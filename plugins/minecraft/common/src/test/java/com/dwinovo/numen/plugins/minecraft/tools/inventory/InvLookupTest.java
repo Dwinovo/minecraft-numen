@@ -15,7 +15,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 /**
- * 三个查询函数 {@code minecraft.inv.recipes|uses|info} 只答游戏自己知道的:{@code info} 交回物品事实、没有说明文字;物品写错是参数错误。
+ * 三个查询函数 {@code minecraft.recipes|uses|info} 只答游戏自己知道的:{@code info} 交回物品事实、没有说明文字;物品写错是参数错误。
  * 从她的入口跑;这里没有身体,配方要她的背包,所以只钉不要身体的那几条。
  */
 @Tag("mc")
@@ -40,7 +40,7 @@ class InvLookupTest {
     @Test
     void infoGivesTheGamesFactsAndNoNotes() {
         assumeTrue(booted, "Minecraft 引导不可用,跳过查询函数钉桩");
-        ApiTester.Run run = ApiTester.run(null, UUID.randomUUID(), "return minecraft.inv.info(\"minecraft:iron_pickaxe\")");
+        ApiTester.Run run = ApiTester.run(null, UUID.randomUUID(), "return minecraft.item_info(\"minecraft:iron_pickaxe\")");
         assertTrue(run.ok(), run.message());
         JsonObject result = run.returned().getAsJsonObject();
         assertEquals("minecraft:iron_pickaxe", result.getAsJsonObject("facts").get("item").getAsString());
@@ -50,7 +50,7 @@ class InvLookupTest {
     @Test
     void aWrongItemIsAnArgumentError() {
         assumeTrue(booted, "Minecraft 引导不可用,跳过查询函数钉桩");
-        ApiTester.Run run = ApiTester.run(null, UUID.randomUUID(), "return minecraft.inv.recipes(\"minecraft:no_such_item\")");
+        ApiTester.Run run = ApiTester.run(null, UUID.randomUUID(), "return minecraft.recipes(\"minecraft:no_such_item\")");
 
         assertFalse(run.ok());
         assertTrue(run.message().contains("bad_argument") && run.message().contains("there is no item minecraft:no_such_item"),

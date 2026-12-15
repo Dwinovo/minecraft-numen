@@ -161,7 +161,7 @@ class LuaEngineTest {
         assertEquals(2, calls.size());
         assertEquals("minecraft.work.dig", calls.get(0).function());
         assertEquals(Map.of("count", 2L), calls.get(0).options());
-        assertEquals("minecraft.move", calls.get(1).group(), "模块函数记成它自己的那一次调用,不进它的正文");
+        assertEquals("minecraft.move", calls.get(1).table(), "模块函数记成它自己的那一次调用,不进它的正文");
         assertEquals("to", calls.get(1).name());
         assertEquals(List.of(Map.of("x", 1L, "y", 2L, "z", 3L)), calls.get(1).args());
         assertThrows(IllegalArgumentException.class, () -> LUA.calls("example", "minecraft.work.dig(", CATALOG),
@@ -704,7 +704,7 @@ class LuaEngineTest {
         assertFalse(done.ok());
         assertEquals(2, done.line());
         assertEquals("runtime", done.failure().get("kind"));
-        assertTrue(done.error().startsWith("runtime — minecraft.move.go is an API function"), done.error());
+        assertTrue(done.error().startsWith("runtime — minecraft.move.go is built into the API"), done.error());
         ScriptRun.Done shadowed = assertInstanceOf(ScriptRun.Done.class, run("minecraft.move = {}").start());
         assertTrue(shadowed.error().contains("minecraft.move is built into the API"), shadowed.error());
     }
@@ -716,11 +716,11 @@ class LuaEngineTest {
         assertEquals(List.of("hi"), printed);
         ScriptRun.Done required = assertInstanceOf(ScriptRun.Done.class, run("local g = require('greet')").start());
         assertEquals("no_function", required.failure().get("kind"));
-        assertEquals("modules are used by name, like a group: plugin.group.verb()",
+        assertEquals("modules are used by name: plugin.function() or plugin.library.function()",
                 required.failure().get("hint"));
-        ScriptRun.Done typo = assertInstanceOf(ScriptRun.Done.class, run("my.grete.hi()").start());
+        ScriptRun.Done typo = assertInstanceOf(ScriptRun.Done.class, run("my.gret.hi()").start());
         assertEquals("no_function", typo.failure().get("kind"));
-        assertTrue(typo.error().contains("there is no group or module my.grete; my has: greet"),
+        assertTrue(typo.error().contains("there is no API function or library my.gret; did you mean my.greet?"),
                 typo.error());
         ScriptRun.Done space = assertInstanceOf(ScriptRun.Done.class, run("mine.greet.hi()").start());
         assertTrue(space.error().contains("there is no global, namespace or module named mine")
@@ -764,9 +764,9 @@ class LuaEngineTest {
         assertTrue(LUA.checkModule("my.lumber", "local M = {", CATALOG) != null);
         assertTrue(LUA.checkModule("my.lumber", "local x = 1", CATALOG).contains("not a table"));
         String redefines = LUA.checkModule("minecraft.move", "local M = {}\nfunction M.go() end\nreturn M", CATALOG);
-        assertTrue(redefines.contains("minecraft.move.go is an API function"), redefines);
+        assertTrue(redefines.contains("minecraft.move.go is built into the API"), redefines);
         String inside = LUA.checkModule("my.lumber", "function minecraft.work.dig() end\nreturn {}", CATALOG);
-        assertTrue(inside.contains("minecraft.work.dig is an API function"), inside);
+        assertTrue(inside.contains("minecraft.work.dig is built into the API"), inside);
         assertNull(LUA.moduleName("my.lumber"));
         assertNull(LUA.moduleName("minecraft.move"), "和组同名是给这一组加函数");
         assertNull(LUA.moduleName("my.string"), "组那一段只要写得出来");
@@ -774,7 +774,8 @@ class LuaEngineTest {
         assertTrue(LUA.moduleName("my.end") != null);
         assertTrue(LUA.moduleName("string.x") != null, "名字空间是一个全局名");
         assertTrue(LUA.moduleName("raise.x") != null);
-        assertTrue(LUA.moduleName("lumber") != null, "一段的不是模块名");
+        assertNull(LUA.moduleName("lumber"), "一段的是一个名字空间的函数");
+        assertTrue(LUA.moduleName("string") != null, "名字空间是一个全局名");
         assertTrue(LUA.moduleName("a.b.c") != null);
     }
 
@@ -786,7 +787,7 @@ class LuaEngineTest {
             assertTrue(assertInstanceOf(ScriptRun.Done.class, run("print(my.lumber.chop())").start()).ok());
             assertEquals(List.of("chopped"), printed);
             ScriptRun.Done typo = assertInstanceOf(ScriptRun.Done.class, run("my.lumbr.chop()").start());
-            assertTrue(typo.error().contains("there is no group or module my.lumbr"), typo.error());
+            assertTrue(typo.error().contains("there is no API function or library my.lumbr"), typo.error());
             ScriptRun.Done flat = assertInstanceOf(ScriptRun.Done.class, run("lumber.chop()").start());
             assertTrue(flat.error().contains("there is no global, namespace or module named lumber"), flat.error());
             assertNull(LUA.checkModule("my.lumber", MODULES.get("my.lumber"), CATALOG));

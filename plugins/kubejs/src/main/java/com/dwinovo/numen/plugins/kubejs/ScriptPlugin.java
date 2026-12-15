@@ -5,6 +5,7 @@ import com.dwinovo.numen.api.NumenApi;
 import com.dwinovo.numen.api.Questions;
 import com.dwinovo.numen.api.entity.NumenPlayer;
 import com.dwinovo.numen.api.gear.GearSource;
+import com.dwinovo.numen.api.sdk.ApiFunction;
 import dev.latvian.mods.rhino.util.HideFromJS;
 
 import java.util.ArrayList;
@@ -16,7 +17,7 @@ import java.util.function.Consumer;
  * 脚本里声明的一个插件:往门里登记什么,只是一串记录。登记({@link #setup})把它们按序交给{@code NumenPlugins.register}拿到的那扇门——
  * 和 Java 插件的 setup 一样;撤回之后重登(管理员关了再开)再交一遍,所以声明时就读好的东西(函数的描述)不依赖那扇门。
  *
- * <p>脚本能做的就是门能做的:函数组、插件的说明、同伴事件、事件类型与发事件、"这只实体怎么样"的回答者、穿戴来源。动世界的事只能经函数里的
+ * <p>脚本能做的就是门能做的:函数、插件的说明、同伴事件、事件类型与发事件、"这只实体怎么样"的回答者、穿戴来源。动世界的事只能经函数里的
  * {@link ScriptCall} 受权的几个动作,身体做了什么照常报告给模型。
  */
 public final class ScriptPlugin {
@@ -33,6 +34,8 @@ public final class ScriptPlugin {
 
     private final String namespace;
     private final List<Consumer<NumenApi>> registrations = new ArrayList<>();
+    /** 声明了的函数:登记({@link #setup})时一起交给门。 */
+    private final List<ApiFunction> functions = new ArrayList<>();
     /** 这一次登记拿到的门;发事件用它(撤回之后它过期,发事件就抛)。 */
     private volatile NumenApi door;
     private Throwable failure;
@@ -42,19 +45,25 @@ public final class ScriptPlugin {
     }
 
     /**
-     * 一组函数:{@code declare} 里一个个 {@code group.fn(名字, …)}。说明必填(模型读的就是它)。
+     * 一个函数:{@code declare} 里写它的描述和执行体({@link ScriptFn}),直接挂在这个插件的名字空间下。说明必填(模型读的就是它)。
      *
-     * @throws IllegalArgumentException 一个函数都没有、函数的描述不全
+     * @throws IllegalArgumentException 描述不全:没写说明、参数没写说明、没写执行体;名字已经声明过
      */
-    public void group(String name, String summary, Consumer<ScriptGroup> declare) {
-        ScriptGroup group = new ScriptGroup(namespace, name);
-        declare.accept(group);
-        var functions = group.functions();
-        registrations.add(numen -> numen.api(name, summary, functions));
+    public void fn(String name, Consumer<ScriptFn> declare) {
+        ScriptFn fn = new ScriptFn(namespace, name);
+        declare.accept(fn);
+        ApiFunction built = fn.build();
+        if (functions.stream().anyMatch(declared -> declared.name().equals(name))) {
+            throw new IllegalArgumentException("the plugin " + namespace + " declares the function " + name + " twice");
+        }
+        if (functions.isEmpty()) {
+            registrations.add(numen -> numen.api(List.copyOf(functions)));
+        }
+        functions.add(built);
     }
 
     /**
-     * 这个插件的说明(Markdown):它是干什么的、几组函数怎么配合、一两个例子。她的上下文里只有名字空间,要用时经 {@code ApiSearch} 读到它。
+     * 这个插件的说明(Markdown):它是干什么的、函数怎么配合、一两个例子。她的上下文里只有名字空间,要用时经 {@code ApiSearch} 读到它。
      * 不强制写。
      */
     public void guide(String markdown) {

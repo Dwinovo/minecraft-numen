@@ -12,7 +12,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * {@code ftbquests.quest.join}:替她点邀请消息里的"接受"。
+ * {@code ftbquests.join_party}:替她点邀请消息里的"接受"。
  *
  * <p>接受哪一个只看 {@link InviteWatch#pending}——告诉她"有人邀请你"的也是那一处。只挂着一个邀请时不必点名;
  * 挂着几个时用 {@code team} 点名那个队伍的短名(FTB 自己的写法,{@code team_invite} 事件的 {@code party}
@@ -43,7 +43,7 @@ final class PartyJoin {
         if (chosen.isEmpty()) {
             throw new ApiError(ErrorKind.NOT_FOUND, "No pending invitation for you is from the party " + wanted
                     + ". Your pending invitations: " + listed(invites) + ".",
-                    invites.size() == 1 ? Call.of("ftbquests.quest.join") : null, pending);
+                    invites.size() == 1 ? Call.of("ftbquests.join_party") : null, pending);
         }
         if (chosen.size() > 1) {
             throw new ApiError(ErrorKind.FAILED, "Several parties have invited you: " + listed(chosen)

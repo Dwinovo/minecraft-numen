@@ -92,7 +92,7 @@ class SleepOpsTest {
         assumeTrue(booted);
         String said = SleepOps.noBed(new net.minecraft.world.entity.player.Inventory(null, new net.minecraft.world.entity.EntityEquipment()), true).getMessage();
         assertTrue(said.startsWith("there is no bed at those coordinates")
-                && said.contains("`minecraft.scan.nearest_block(\"#minecraft:beds\")`"), said);
+                && said.contains("`minecraft.find_block(\"#minecraft:beds\")`"), said);
     }
 
 }

@@ -26,11 +26,11 @@ class ShippedModulesTest {
     @Test
     void smeltWithItsArgumentsInTheWrongPlacesSaysWhichParameter() {
         ScriptRun.Done done = assertInstanceOf(ScriptRun.Done.class, new LuaEngine().start("t",
-                "minecraft.inv.smelt(\"minecraft:raw_iron\", {fuel = \"minecraft:coal\"})",
+                "minecraft.smelt(\"minecraft:raw_iron\", {fuel = \"minecraft:coal\"})",
                 ApiRegistry.catalog(Modules.factory()), new ArrayList<String>()::add).start());
         assertFalse(done.ok());
         assertEquals("bad_argument", done.failure().get("kind"));
         assertEquals("bad argument #1 'furnace' (Pos|Block expected, got string)\n"
-                + "usage: minecraft.inv.smelt(furnace, item, count, opts)", done.failure().get("message"));
+                + "usage: minecraft.smelt(furnace, item, count, opts)", done.failure().get("message"));
     }
 }

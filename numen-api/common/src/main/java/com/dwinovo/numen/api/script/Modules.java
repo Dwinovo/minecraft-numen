@@ -12,7 +12,8 @@ import java.util.UUID;
 
 /**
  * 一段程序能用的 Lua 模块:随模组与插件发布的内置模块({@link BuiltinModules}),每个返回一张函数表,程序里以模块名直接用
- * ({@code plugin.work.collect()}),和第 ① 层的组同名的给那一组加函数。名字两段 {@code 名字空间.组}。目标模组只在客户端的联动带的模块,
+ * ({@code plugin.collect()}、{@code plugin.shape.box()}),和第 ① 层的表同名的给那张表加函数。名字是名字空间({@code plugin}),或名字空间
+ * 加库名({@code plugin.shape})。目标模组只在客户端的联动带的模块,
  * 主人的客户端没报它就不是她能用的({@link ClientMods})。
  *
  * <p>它就是程序的模块来源({@link ScriptCatalog.ModuleSource}):程序用到一个模块时才来读它。
@@ -50,7 +51,7 @@ public final class Modules implements ScriptCatalog.ModuleSource {
         return companion;
     }
 
-    /** 一个模块名合不合规矩:两段 {@code 名字空间.组},写得出来、不撞语言与引擎的全局。能是 null,不能是那句话。 */
+    /** 一个模块名合不合规矩:{@code 名字空间} 或 {@code 名字空间.库},写得出来、不撞语言与引擎的全局。能是 null,不能是那句话。 */
     public static String problem(String name) {
         return ScriptEngine.IN_USE.moduleName(name);
     }
@@ -72,7 +73,7 @@ public final class Modules implements ScriptCatalog.ModuleSource {
     public List<String> names() {
         // 目标模组只在客户端的联动带的模块:主人的客户端没报它就不是她能用的(见 ClientMods)
         return BuiltinModules.all().keySet().stream().filter(n -> problem(n) == null)
-                .filter(n -> companion == null || ClientMods.offered(companion, n.substring(0, n.indexOf('.')))).toList();
+                .filter(n -> companion == null || ClientMods.offered(companion, n.contains(".") ? n.substring(0, n.indexOf('.')) : n)).toList();
     }
 
     /** 全部的,按名字排。 */

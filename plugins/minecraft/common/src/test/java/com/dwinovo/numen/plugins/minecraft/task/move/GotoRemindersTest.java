@@ -7,7 +7,7 @@ import net.minecraft.core.BlockPos;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * 去处写错时的提醒怎么组成:说事实,再给能照抄的写法;每一句里的 {@code minecraft.move.walk} 都是完整的一次调用,坐标加距离。
+ * 去处写错时的提醒怎么组成:说事实,再给能照抄的写法;每一句里的 {@code minecraft.walk} 都是完整的一次调用,坐标加距离。
  */
 class GotoRemindersTest {
 

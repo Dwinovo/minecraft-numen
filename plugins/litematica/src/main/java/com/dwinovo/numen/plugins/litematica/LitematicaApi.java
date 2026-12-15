@@ -19,7 +19,7 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * {@code litematica.placement}:主人的 Litematica 里加载着的投影(placement)。三个函数都在主人的客户端上执行——Litematica 是纯客户端模组,
+ * {@code litematica.placements} 一类函数:主人的 Litematica 里加载着的投影(placement)。三个函数都在主人的客户端上执行——Litematica 是纯客户端模组,
  * 投影只活在那里;函数本身不碰 Litematica 的类,碰它的是 {@link Projections} 与 {@link Preview},专用服务器与没装 Litematica 的客户端上这两个类
  * 不会被加载。
  */
@@ -31,8 +31,7 @@ public final class LitematicaApi {
     private LitematicaApi() {}
 
     static void install(NumenApi numen) {
-        numen.api("placement", "Litematica: the schematic projections your owner has loaded, their cells layer by layer, "
-                + "and showing your own design to them as a projection.", LitematicaApi.class);
+        numen.api(LitematicaApi.class);
         numen.guide(LitematicaGuide.TEXT);
     }
 
@@ -48,14 +47,14 @@ public final class LitematicaApi {
 
     /** 一份投影。 */
     @Doc("One projection your owner has loaded in Litematica.")
-    public record Placement(@Doc("What litematica.placement.cells takes as its placement option.") String name,
+    public record Placement(@Doc("What litematica.placement_cells takes as its placement option.") String name,
                             @Doc("The schematic file it was loaded from, e.g. tower.litematic.") Optional<String> file,
                             @Doc("The cell the schematic's own origin lands on.") BlockPos origin,
                             @Doc("None when every sub-region is switched off.") Optional<Bounds> bounds,
                             @Doc("Turned clockwise seen from above, about its origin: 0, 90, 180 or 270.") int rotation,
                             @Doc("none; left_right flips north-south (z), front_back flips west-east (x).") Mirror mirror,
                             @Doc("Switched on in Litematica.") boolean enabled,
-                            @Doc("The one litematica.placement.cells reads when no placement is named.") boolean selected,
+                            @Doc("The one litematica.placement_cells reads when no placement is named.") boolean selected,
                             @Doc("Cells with a block in them, air left out, sub-regions switched off left out.") int cells) {}
 
     /** 主人当前的分层显示。 */
@@ -70,13 +69,13 @@ public final class LitematicaApi {
     public record Loaded(Layer layer, List<Placement> placements) {}
 
     @Fn("The projections your owner has loaded in Litematica, which one is selected, and the layer display they have set.")
-    @Example("litematica.placement.list()")
-    @Example("for _, p in ipairs(litematica.placement.list().placements) do print(p.name, p.cells) end")
+    @Example("litematica.placements()")
+    @Example("for _, p in ipairs(litematica.placements().placements) do print(p.name, p.cells) end")
     @Note("Reads your owner's Litematica on their client and changes nothing. An empty list means nothing is loaded "
             + "(or Litematica has no placements yet).")
-    @Note("layer is the display setting, not a limit: litematica.placement.cells reads whichever layers you ask for.")
-    @SeeAlso({"litematica.placement.cells", "litematica.placement.preview"})
-    public static Loaded list(ClientCall call) {
+    @Note("layer is the display setting, not a limit: litematica.placement_cells reads whichever layers you ask for.")
+    @SeeAlso({"litematica.placement_cells", "litematica.preview_placement"})
+    public static Loaded placements(ClientCall call) {
         return Projections.loaded();
     }
 
@@ -84,26 +83,26 @@ public final class LitematicaApi {
     public record Read(@Doc("The lowest layer to read: a world y.") int from,
                        @Doc("The highest layer to read: a world y.")
                        @Omitted("only the layer from") @Positional Optional<Integer> to,
-                       @Doc("Which projection: its name as litematica.placement.list prints it.")
+                       @Doc("Which projection: its name as litematica.placements prints it.")
                        @Omitted("the selected one") Optional<String> placement) {}
 
-    @Fn("The cells of one projection on a layer or a few layers, in world coordinates, as Cells that minecraft.build.place, "
-            + "minecraft.build.diff take as they are.")
-    @Example("litematica.placement.cells(64)")
-    @Example("litematica.placement.cells(64, 66)")
-    @Example("minecraft.build.place(litematica.placement.cells(64))")
-    @Example("litematica.placement.cells(64, {placement = \"tower\"})")
+    @Fn("The cells of one projection on a layer or a few layers, in world coordinates, as Cells that minecraft.build, "
+            + "minecraft.build_diff take as they are.")
+    @Example("litematica.placement_cells(64)")
+    @Example("litematica.placement_cells(64, 66)")
+    @Example("minecraft.build(litematica.placement_cells(64))")
+    @Example("litematica.placement_cells(64, {placement = \"tower\"})")
     @Note("Each cell is a Block: name is the block with its full state, written as /setblock takes it "
             + "(minecraft:oak_stairs[facing=east,half=bottom,shape=straight,waterlogged=false]), pos is the world cell. "
             + "Litematica's own placement is applied: origin, sub-regions, rotation and mirror.")
     @Note("Air is not returned. A layer the projection does not reach returns an empty list. Sub-regions switched off in "
             + "Litematica are left out.")
     @Note("At most " + LuaCodecs.MAX_CELLS + " cells come back in one call; asking for more fails with bad_argument and a hint "
-            + "that reads the layers that fit. litematica.placement.list says how many cells each projection has.")
+            + "that reads the layers that fit. litematica.placements says how many cells each projection has.")
     @Note("Reads your owner's Litematica on their client and changes nothing. A name that matches no projection fails with "
             + "not_found.")
-    @SeeAlso({"litematica.placement.list", "minecraft.build.place", "minecraft.build.diff"})
-    public static List<BlockAt> cells(ClientCall call, Read args) {
+    @SeeAlso({"litematica.placements", "minecraft.build", "minecraft.build_diff"})
+    public static List<BlockAt> placementCells(ClientCall call, Read args) {
         return Projections.cells(args.from(), args.to().orElse(args.from()), args.placement().orElse(null));
     }
 
@@ -114,16 +113,16 @@ public final class LitematicaApi {
                        String name) {}
 
     @Fn("Show a design to your owner as a Litematica projection, at the cells' own world coordinates.")
-    @Example("litematica.placement.preview({{name = \"cobblestone\", pos = {x = 100, y = 64, z = -20}}, "
+    @Example("litematica.preview_placement({{name = \"cobblestone\", pos = {x = 100, y = 64, z = -20}}, "
             + "{name = \"oak_stairs[facing=east]\", pos = {x = 101, y = 64, z = -20}}}, \"my_house\")")
-    @Example("litematica.placement.preview(litematica.placement.cells(64, 66), \"layers_64_to_66\")")
+    @Example("litematica.preview_placement(litematica.placement_cells(64, 66), \"layers_64_to_66\")")
     @Note("Changes only your owner's client display, not the world: the cells become a schematic saved as "
             + "<schematics folder>/numen/<name>.litematic, which your owner can load again, edit and share, and it is loaded "
             + "as a placement they see in the world. A projection already made with the same name is replaced, so calling it "
             + "again with a changed design updates what they see. Air cells are not shown.")
-    @Note("Returns the projection, as litematica.placement.list prints it.")
-    @SeeAlso({"litematica.placement.list", "minecraft.build.place"})
-    public static Placement preview(ClientCall call, Show args) {
+    @Note("Returns the projection, as litematica.placements prints it.")
+    @SeeAlso({"litematica.placements", "minecraft.build"})
+    public static Placement previewPlacement(ClientCall call, Show args) {
         return Preview.show(args.cells(), args.name());
     }
 }

@@ -34,20 +34,18 @@ public class KubeJsGameTests {
     private static final String BATCH = "numen_kubejs";
     private static final String SCRIPT = "numen_gametest.js";
 
-    /** 第一版:一个插件,一组一个函数,一种事件;另一个插件声明到一半抛了。 */
+    /** 第一版:一个插件,一个函数,一种事件;另一个插件声明到一半抛了。 */
     private static final String FIRST = """
             NumenEvents.register(event => {
               event.plugin('gt_script', plugin => {
                 plugin.eventType('gt_script_ping', false)
                 plugin.guide('Test fixture guide: it greets people.')
-                plugin.group('say', 'Test fixture: things she can say.', group => {
-                  group.fn('hello', fn => fn
-                    .summary('Greet someone by name.')
-                    .param('who', 'string', 'The name.')
-                    .returns('string')
-                    .example('gt_script.say.hello("Alex")')
-                    .run(call => 'hello ' + call.arg('who')))
-                })
+                plugin.fn('hello', fn => fn
+                  .summary('Greet someone by name.')
+                  .param('who', 'string', 'The name.')
+                  .returns('string')
+                  .example('gt_script.hello("Alex")')
+                  .run(call => 'hello ' + call.arg('who')))
                 plugin.describeEntity('mood', describer => describer
                   .field('gt_script_mood', 'string', 'How she feels, as a word.')
                   .countdownField('gt_script_cooldown', 'Seconds until she can act again.')
@@ -64,18 +62,16 @@ public class KubeJsGameTests {
     private static final String SECOND = """
             NumenEvents.register(event => {
               event.plugin('gt_script', plugin => {
-                plugin.group('say', 'Test fixture: things she can say.', group => {
-                  group.fn('shout', fn => fn
-                    .summary('Greet someone by name, loudly.')
-                    .param('who', 'string', 'The name.')
-                    .option('times', 'integer', 'How many times.', 'shout once')
-                    .returns('string')
-                    .example('gt_script.say.shout("Alex")')
-                    .run(call => {
-                      const times = call.option('times') == null ? 1 : call.option('times')
-                      return ('HELLO ' + call.arg('who').toUpperCase() + ' ').repeat(times).trim()
-                    }))
-                })
+                plugin.fn('shout', fn => fn
+                  .summary('Greet someone by name, loudly.')
+                  .param('who', 'string', 'The name.')
+                  .option('times', 'integer', 'How many times.', 'shout once')
+                  .returns('string')
+                  .example('gt_script.shout("Alex")')
+                  .run(call => {
+                    const times = call.option('times') == null ? 1 : call.option('times')
+                    return ('HELLO ' + call.arg('who').toUpperCase() + ' ').repeat(times).trim()
+                  }))
               })
             })
             """;
@@ -121,9 +117,9 @@ public class KubeJsGameTests {
         reload(server);
 
         steps(helper)
-                .thenWaitUntil(() -> helper.assertTrue(ApiRegistry.function("gt_script.say.hello") != null,
+                .thenWaitUntil(() -> helper.assertTrue(ApiRegistry.function("gt_script.hello") != null,
                         "the script's plugin was not registered after /reload"))
-                .thenExecute(() -> run.set(lua(her, "return gt_script.say.hello('Alex')")))
+                .thenExecute(() -> run.set(lua(her, "return gt_script.hello('Alex')")))
                 .thenWaitUntil(() -> helper.assertTrue(run.get().succeeded()
                                 && "hello Alex".equals(valueIn(run.get().reply()).getAsString()),
                         "she could not call the script's function: " + run.get().outcome()))
@@ -147,17 +143,17 @@ public class KubeJsGameTests {
                     script(SECOND);
                     reload(server);
                 })
-                .thenWaitUntil(() -> helper.assertTrue(ApiRegistry.function("gt_script.say.shout") != null,
+                .thenWaitUntil(() -> helper.assertTrue(ApiRegistry.function("gt_script.shout") != null,
                         "the new script's function did not appear after /reload"))
-                .thenExecute(() -> run.set(lua(her, "return gt_script.say.shout('Alex', {times = 2})")))
+                .thenExecute(() -> run.set(lua(her, "return gt_script.shout('Alex', {times = 2})")))
                 .thenWaitUntil(() -> helper.assertTrue(run.get().succeeded()
                                 && "HELLO ALEX HELLO ALEX".equals(valueIn(run.get().reply()).getAsString()),
                         "she could not call the new function: " + run.get().outcome()))
-                .thenExecute(() -> run.set(lua(her, "return gt_script.say.hello('Alex')")))
+                .thenExecute(() -> run.set(lua(her, "return gt_script.hello('Alex')")))
                 .thenWaitUntil(() -> helper.assertTrue(!run.get().succeeded() && "no_function".equals(run.get().kind()),
                         "the old function is still there after the script changed: " + run.get().outcome()))
                 .thenExecute(() -> {
-                    helper.assertTrue(ApiRegistry.function("gt_script.say.hello") == null, "the old function stayed registered");
+                    helper.assertTrue(ApiRegistry.function("gt_script.hello") == null, "the old function stayed registered");
                     helper.assertTrue(!com.dwinovo.numen.api.agent.inbox.EventTypes.isRegistered("gt_script_ping"),
                             "the old script's event type stayed registered");
                     helper.assertTrue(ApiRegistry.guide("gt_script") == null, "the old script's guide stayed registered");
@@ -167,7 +163,7 @@ public class KubeJsGameTests {
                     unscript();
                     reload(server);
                 })
-                .thenWaitUntil(() -> helper.assertTrue(row("gt_script") == null && ApiRegistry.function("gt_script.say.shout") == null,
+                .thenWaitUntil(() -> helper.assertTrue(row("gt_script") == null && ApiRegistry.function("gt_script.shout") == null,
                         "deleting the script did not withdraw its plugin"))
                 .thenExecute(() -> CompanionFactory.despawn(server, her))
                 .thenSucceed();
@@ -226,7 +222,7 @@ public class KubeJsGameTests {
         steps(helper)
                 .thenWaitUntil(() -> helper.assertTrue(com.dwinovo.numen.plugins.minecraft.combat.Loadout.forTarget(her, zombie).ranged() != null,
                         "the script's ranged weapon was not provided after /reload"))
-                .thenExecute(() -> lua(her, "minecraft.fight.attack(" + ref(zombie) + ")"))
+                .thenExecute(() -> lua(her, "minecraft.attack(" + ref(zombie) + ")"))
                 .thenWaitUntil(() -> helper.assertTrue(zombie.isRemoved() || zombie.isDeadOrDying(),
                         "the script's fire never brought the zombie down"))
                 .thenExecute(() -> {
@@ -247,22 +243,20 @@ public class KubeJsGameTests {
     private static final String KNOWLEDGE_BATCH = "numen_kubejs_knowledge";
     private static final String KNOWLEDGE_SCRIPT = "numen_gametest_knowledge.js";
 
-    /** 一个插件用普通的函数组登记两个物品查询:说明(字符串列表)与哪台机器做它(字符串)。 */
+    /** 一个插件用普通的函数登记两个物品查询:说明(字符串列表)与哪台机器做它(字符串)。 */
     private static final String KNOWLEDGE = """
             NumenEvents.register(event => {
               event.plugin('gt_pack', plugin => {
-                plugin.group('lookup', 'Test fixture: what the pack knows about items.', group => {
-                  group.fn('info', fn => fn
-                    .summary('How the pack wants the item used.')
-                    .param('item', 'item', 'The item.')
-                    .returns('string[]')
-                    .run(call => call.arg('item') == 'minecraft:stick' ? ['Feed sticks to the Flux Press.'] : []))
-                  group.fn('machine', fn => fn
-                    .summary('Which machine of the pack makes the item.')
-                    .param('item', 'item', 'The item.')
-                    .returns('string')
-                    .run(call => call.arg('item') == 'minecraft:stick' ? 'gt_pack:flux_press' : ''))
-                })
+                plugin.fn('info', fn => fn
+                  .summary('How the pack wants the item used.')
+                  .param('item', 'item', 'The item.')
+                  .returns('string[]')
+                  .run(call => call.arg('item') == 'minecraft:stick' ? ['Feed sticks to the Flux Press.'] : []))
+                plugin.fn('machine', fn => fn
+                  .summary('Which machine of the pack makes the item.')
+                  .param('item', 'item', 'The item.')
+                  .returns('string')
+                  .run(call => call.arg('item') == 'minecraft:stick' ? 'gt_pack:flux_press' : ''))
               })
             })
             """;
@@ -273,7 +267,7 @@ public class KubeJsGameTests {
     }
 
     /**
-     * 整合包作者在脚本里用普通的函数组登记物品查询:她调 {@code gt_pack.lookup.info}、{@code gt_pack.lookup.machine} 得到脚本写的答复;
+     * 整合包作者在脚本里用普通的函数登记物品查询:她调 {@code gt_pack.info}、{@code gt_pack.machine} 得到脚本写的答复;
      * 删了脚本、重载,函数撤回。从入口调(她的 Lua 程序、真的 {@code /reload})。
      */
     @GameTest(template = "numen:floor16", timeoutTicks = 200, batch = KNOWLEDGE_BATCH)
@@ -291,11 +285,11 @@ public class KubeJsGameTests {
         reload(server);
 
         steps(helper)
-                .thenWaitUntil(() -> helper.assertTrue(ApiRegistry.function("gt_pack.lookup.machine") != null,
+                .thenWaitUntil(() -> helper.assertTrue(ApiRegistry.function("gt_pack.machine") != null,
                         "the script's lookups were not registered after /reload"))
                 .thenExecute(() -> run.set(lua(her, """
-                        local notes = gt_pack.lookup.info('minecraft:stick')
-                        return notes[1] .. '|' .. gt_pack.lookup.machine('minecraft:stick')
+                        local notes = gt_pack.info('minecraft:stick')
+                        return notes[1] .. '|' .. gt_pack.machine('minecraft:stick')
                         """)))
                 .thenWaitUntil(() -> {
                     helper.assertTrue(run.get().receipt() != null && run.get().ranToTheEnd(),
@@ -314,8 +308,8 @@ public class KubeJsGameTests {
                     }
                     reload(server);
                 })
-                .thenWaitUntil(() -> helper.assertTrue(ApiRegistry.function("gt_pack.lookup.machine") == null
-                                && ApiRegistry.function("gt_pack.lookup.info") == null,
+                .thenWaitUntil(() -> helper.assertTrue(ApiRegistry.function("gt_pack.machine") == null
+                                && ApiRegistry.function("gt_pack.info") == null,
                         "deleting the script did not withdraw its lookups"))
                 .thenExecute(() -> CompanionFactory.despawn(server, her))
                 .thenSucceed();

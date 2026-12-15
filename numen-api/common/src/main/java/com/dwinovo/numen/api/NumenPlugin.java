@@ -6,7 +6,7 @@ package com.dwinovo.numen.api;
  * <pre>{@code
  * public MyMod() {
  *     NumenPlugins.register("mymod", numen -> {
- *         numen.registerCommands("machine", "What your mod lets her do.", group -> { ... });
+ *         numen.api(MachineApi.class);
  *         numen.bundleContent(myNumenRoot());
  *         numen.on(CompanionEvent.SPAWN, body -> ...);
  *     });
