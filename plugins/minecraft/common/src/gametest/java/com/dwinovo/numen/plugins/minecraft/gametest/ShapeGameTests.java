@@ -130,7 +130,7 @@ public class ShapeGameTests {
         }
         BlockPos standing = her.blockPosition();
         BlockPos to = helper.absolutePos(new BlockPos(12, 2, 6));
-        ToolRun build = lua(her, "minecraft.build.place(minecraft.shape.copy(minecraft.shape.cuboid(" + xyz(from) + ", " + xyz(from.east(4))
+        ToolRun build = lua(her, "minecraft.build(minecraft.shape.copy(minecraft.shape.cuboid(" + xyz(from) + ", " + xyz(from.east(4))
                 + ")):rotate(90):paste(" + xyz(to) + "))");
 
         succeedWhen(helper, () -> {

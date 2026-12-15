@@ -32,7 +32,7 @@ import java.util.Optional;
 import java.util.concurrent.atomic.AtomicReference;
 
 /**
- * {@code minecraft.loom}:织布机。往一面旗帜上织一层图案:旗帜、染料(和图案物品)各进各的格,按图案的 id 在此刻能织的图案里找到它
+ * 织布机。往一面旗帜上织一层图案:旗帜、染料(和图案物品)各进各的格,按图案的 id 在此刻能织的图案里找到它
  * (按钮 = 它在那张表里的序号),成品格出旗帜,取走。只按真客户端点得了的:旗帜满了六层,原版界面不给选。
  */
 public final class LoomApi {
@@ -49,7 +49,7 @@ public final class LoomApi {
     private LoomApi() {}
 
     public static void install(NumenApi numen) {
-        numen.api("loom", "A loom: weave a pattern onto a banner with a dye.", LoomApi.class);
+        numen.api(LoomApi.class);
     }
 
     /** 哪台织布机、哪面旗帜、什么染料、什么图案。 */
@@ -61,14 +61,14 @@ public final class LoomApi {
                         @Omitted("weave a pattern that needs no such item") Optional<StackRef> item) {}
 
     @Fn("Weave one pattern onto a banner you carry at a loom.")
-    @Example("minecraft.loom.weave({x = 120, y = 64, z = -35}, \"minecraft:white_banner\", \"minecraft:red_dye\", \"stripe_bottom\")")
-    @Example("minecraft.loom.weave({x = 120, y = 64, z = -35}, \"minecraft:white_banner\", \"minecraft:black_dye\", \"creeper\", "
+    @Example("minecraft.loom_weave({x = 120, y = 64, z = -35}, \"minecraft:white_banner\", \"minecraft:red_dye\", \"stripe_bottom\")")
+    @Example("minecraft.loom_weave({x = 120, y = 64, z = -35}, \"minecraft:white_banner\", \"minecraft:black_dye\", \"creeper\", "
             + "{item = \"minecraft:creeper_banner_pattern\"})")
     @Note("Walks up to the loom when it is out of reach, puts one banner and one dye in (and the pattern item), "
             + "weaves the pattern and takes the banner; the pattern item comes back with it.")
     @Note("Returns the banner as it is now. When the loom does not offer that pattern it fails listing the "
             + "patterns it offers, and what was put in comes back to you.")
-    public static Pending<Stations.Product> weave(ServerCall call, Weave args) {
+    public static Pending<Stations.Product> loomWeave(ServerCall call, Weave args) {
         ResourceLocation pattern = args.pattern();
         if (!call.her().registryAccess().lookupOrThrow(Registries.BANNER_PATTERN).containsKey(pattern)) {
             throw new ApiError(ErrorKind.BAD_ARGUMENT, "no banner pattern is called " + pattern, null);

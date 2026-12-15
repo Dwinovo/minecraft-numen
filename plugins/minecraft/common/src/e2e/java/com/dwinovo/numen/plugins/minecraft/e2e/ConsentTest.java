@@ -22,7 +22,7 @@ class ConsentTest extends Scenario {
         HeadlessOwner owner = joinOwner("e2e_approver", "en_us");
         UUID rin = summon(owner, "Rin");
         assertTrue(console("give Rin minecraft:gold_ingot 4").contains("Rin"), "the gold ingots were not given");
-        MODEL.whenHeard("drop the gold", lua("minecraft.inv.drop(\"minecraft:gold_ingot\", {count = 4})"),
+        MODEL.whenHeard("drop the gold", lua("minecraft.drop(\"minecraft:gold_ingot\", {count = 4})"),
                 say("Dropped the gold."));
 
         owner.says(rin, "drop the gold");

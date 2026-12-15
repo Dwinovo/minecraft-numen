@@ -39,12 +39,12 @@ public interface ScriptRun {
      * @param args    按顺序的对象(字符串、整数、小数、布尔、列表)
      * @param options 选项,名字到值;没有是空表
      */
-    record Call(int line, String group, String name, List<Object> args, Map<String, Object> options)
+    record Call(int line, String table, String name, List<Object> args, Map<String, Object> options)
             implements Step {
 
-        /** 脚本里写的函数名,{@code minecraft.work.dig}、{@code minecraft.move.go}(改写规则在 {@link ScriptEngine#functionName})。 */
+        /** 脚本里写的函数名,{@code minecraft.walk}、{@code minecraft.shape.cyl}(改写规则在 {@link ScriptEngine#functionName})。 */
         public String function() {
-            return ScriptEngine.IN_USE.function(group, name);
+            return ScriptEngine.IN_USE.function(table, name);
         }
     }
 

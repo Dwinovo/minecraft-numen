@@ -5,15 +5,15 @@ import java.util.Map;
 import java.util.TreeMap;
 
 /**
- * 脚本里能调的:API 登记处的每个函数一个宿主函数 {@code 名字空间.组.函数}(第 ① 层,{@code minecraft.work.dig}),加上模块(用脚本语言写的
- * 库,按名字直接用:{@code my.lumber.chop(…)};和组同名的模块给那一组加函数)。目录由登记处现算交来(Numen API 的 {@code ApiRegistry}),
- * 这里不另记一份函数表。
+ * 脚本里能调的:API 登记处的每个函数一个宿主函数,挂在一张表下(第 ① 层):名字空间的函数在名字空间那张表上({@code minecraft.walk}),库的函数
+ * 在库那张表上({@code minecraft.shape.cyl})。再加上模块(用脚本语言写的函数表,按名字直接用:{@code my.lumber.chop(…)};和宿主表同名的模块
+ * 给那张表加函数)。目录由登记处现算交来(Numen API 的 {@code ApiRegistry}),这里不另记一份函数表。
  *
- * @param groups  组的全名({@code minecraft.work})→ 函数名 → 这个函数在脚本这一侧要知道的
+ * @param tables  表的路径({@code minecraft}、{@code minecraft.shape})→ 函数名 → 这个函数在脚本这一侧要知道的
  * @param modules 模块从哪来:用到时才问,所以每次运行读到的是此刻的正文
  * @param classes 声明了的类,按名字:返回值里哪些是带方法的值({@link ScriptType.Class#home})由它们说
  */
-public record ScriptCatalog(Map<String, Map<String, Function>> groups, ModuleSource modules,
+public record ScriptCatalog(Map<String, Map<String, Function>> tables, ModuleSource modules,
                             Map<String, ScriptType.Class> classes) {
 
     /** 一次调用怎么交回:当场的值、等了一会儿的值、占身体的活收尾才交回的值。登记时由函数的返回类型定。 */
@@ -29,7 +29,7 @@ public record ScriptCatalog(Map<String, Map<String, Function>> groups, ModuleSou
     /** 模块从哪来。两个方法都可能在脚本的线程上被调。 */
     public interface ModuleSource {
 
-        /** 叫这个名字({@code minecraft.work}、{@code my.lumber})的模块此刻的正文;没有是 null。 */
+        /** 叫这个名字({@code minecraft}、{@code minecraft.shape}、{@code my.lumber})的模块此刻的正文;没有是 null。 */
         String code(String name);
 
         /** 有哪些模块,按名字排。 */
@@ -77,8 +77,8 @@ public record ScriptCatalog(Map<String, Map<String, Function>> groups, ModuleSou
 
     public ScriptCatalog {
         TreeMap<String, Map<String, Function>> copy = new TreeMap<>();
-        groups.forEach((group, functions) -> copy.put(group, Collections.unmodifiableMap(new TreeMap<>(functions))));
-        groups = Collections.unmodifiableMap(copy);
+        tables.forEach((path, functions) -> copy.put(path, Collections.unmodifiableMap(new TreeMap<>(functions))));
+        tables = Collections.unmodifiableMap(copy);
         classes = Map.copyOf(classes);
     }
 
@@ -181,8 +181,8 @@ public record ScriptCatalog(Map<String, Map<String, Function>> groups, ModuleSou
     }
 
     /** 这个函数;没有是 null。 */
-    public Function function(String group, String name) {
-        Map<String, Function> functions = groups.get(group);
+    public Function function(String table, String name) {
+        Map<String, Function> functions = tables.get(table);
         return functions == null ? null : functions.get(name);
     }
 }

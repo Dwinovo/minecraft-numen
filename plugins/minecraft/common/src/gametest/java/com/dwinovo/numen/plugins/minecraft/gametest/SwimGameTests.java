@@ -17,7 +17,7 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 
 /**
- * 水里的路,从 {@code minecraft.move.walk} 的入口。水下:封顶的水道短到一口气游得完,她游过去,换气本能不在半路把她
+ * 水里的路,从 {@code minecraft.walk} 的入口。水下:封顶的水道短到一口气游得完,她游过去,换气本能不在半路把她
  * 拽上去,回执说潜过一段水、憋了多久。浅水:一格深的水塘,她闲着时身体自己浮着,下水、在水里挪、停在水里、上岸都不等她沉到水底。
  */
 public class SwimGameTests {
@@ -48,7 +48,7 @@ public class SwimGameTests {
     }
 
     /**
-     * 8 格长的封顶水道(一口气约 110 刻):{@code minecraft.move.walk} 到对岸,她游过去,一口气到头——换气本能没有在计划内的水下把她拽上去;
+     * 8 格长的封顶水道(一口气约 110 刻):{@code minecraft.walk} 到对岸,她游过去,一口气到头——换气本能没有在计划内的水下把她拽上去;
      * 回执说潜过一段水、憋了多久、氧气最低到多少;一点血不掉。
      */
     @GameTest(template = "floor52", timeoutTicks = 453, batch = ON_FOOT)
@@ -57,12 +57,12 @@ public class SwimGameTests {
         sealedChannel(helper, 10, 18);
         NumenPlayer companion = spawnAt(helper, "gametest_diver", new BlockPos(7, 2, Z), false);
         BlockPos there = helper.absolutePos(new BlockPos(21, 2, Z));
-        ToolRun walk = lua(companion, "minecraft.move.walk(" + xyz(there) + ")");
+        ToolRun walk = lua(companion, "minecraft.walk(" + xyz(there) + ")");
         float[] lowest = {Float.MAX_VALUE};
         helper.onEachTick(() -> lowest[0] = Math.min(lowest[0], companion.getHealth()));
 
         succeedWhen(helper, () -> {
-            Checks.assertTrue(helper, walk.done(), "minecraft.move.walk has not finished");
+            Checks.assertTrue(helper, walk.done(), "minecraft.walk has not finished");
             Checks.assertTrue(helper, walk.succeeded() && companion.blockPosition().equals(there),
                     "she did not get through the channel: " + walk.outcome());
             Checks.assertTrue(helper, walk.outcome().contains("I went under water once:")
@@ -80,7 +80,7 @@ public class SwimGameTests {
      *   <li>导航说这一段是计划内的每一刻,她的氧气都还够游完剩下的水下再留出余量({@link Breath#RESERVE})——撑不到的那一刻导航
      *       就停下那一步,不等这一步的期限(期限按一步的估价给,够她把余量憋光);</li>
      *   <li>换气本能接手,把她带进气室换气,事件说她差点淹着、游上去换了气;一点血不掉;</li>
-     *   <li>唯一的路被挡死,{@code minecraft.move.walk} 没走到,回执说潜过一段水、憋了多久。</li>
+     *   <li>唯一的路被挡死,{@code minecraft.walk} 没走到,回执说潜过一段水、憋了多久。</li>
      * </ul>
      */
     @GameTest(template = "floor52", timeoutTicks = 600, batch = ON_FOOT)
@@ -93,7 +93,7 @@ public class SwimGameTests {
         fill(helper, 25, 2, Z, 25, 2, Z, Blocks.AIR.defaultBlockState());
         NumenPlayer companion = spawnAt(helper, "gametest_held_diver", new BlockPos(7, 2, Z), false);
         BlockPos there = helper.absolutePos(new BlockPos(30, 2, Z));
-        ToolRun walk = lua(companion, "minecraft.move.walk(" + xyz(there) + ")");
+        ToolRun walk = lua(companion, "minecraft.walk(" + xyz(there) + ")");
         double wallX = helper.absolutePos(new BlockPos(25, 0, Z)).getX() + 0.5;
         boolean[] walled = {false};
         int[] plannedAir = {Integer.MAX_VALUE};
@@ -113,7 +113,7 @@ public class SwimGameTests {
 
         succeedWhen(helper, () -> {
             Checks.assertTrue(helper, walled[0], "she never reached the air pocket under water");
-            Checks.assertTrue(helper, walk.done(), "minecraft.move.walk has not finished");
+            Checks.assertTrue(helper, walk.done(), "minecraft.walk has not finished");
             Checks.assertTrue(helper, plannedAir[0] >= Breath.RESERVE,
                     "the navigation still called the dive planned with only " + plannedAir[0] + " air left");
             Checks.assertTrue(helper, lowest[0] >= companion.getMaxHealth(), "she drowned a little: lowest health " + lowest[0]);
@@ -147,10 +147,10 @@ public class SwimGameTests {
         shallowPond(helper, 10, 20);
         NumenPlayer companion = spawnAt(helper, "gametest_wader", new BlockPos(7, 2, Z), false);
         BlockPos there = helper.absolutePos(new BlockPos(15, 1, Z));
-        ToolRun walk = lua(companion, "minecraft.move.walk(" + xyz(there) + ")");
+        ToolRun walk = lua(companion, "minecraft.walk(" + xyz(there) + ")");
 
         succeedWhen(helper, () -> {
-            Checks.assertTrue(helper, walk.done(), "minecraft.move.walk has not finished");
+            Checks.assertTrue(helper, walk.done(), "minecraft.walk has not finished");
             Checks.assertTrue(helper, walk.succeeded() && companion.blockPosition().equals(there) && companion.isInWater(),
                     "she did not stop in the pond at " + there + ": at " + companion.position() + ", " + walk.outcome());
             CompanionFactory.despawn(level.getServer(), companion);
@@ -171,11 +171,11 @@ public class SwimGameTests {
         boolean[] afloat = {false};
         helper.runAfterDelay(40, () -> {
             afloat[0] = companion.isInWater() && !companion.onGround();
-            walk[0] = lua(companion, "minecraft.move.walk(" + xyz(there) + ")");
+            walk[0] = lua(companion, "minecraft.walk(" + xyz(there) + ")");
         });
 
         succeedWhen(helper, () -> {
-            Checks.assertTrue(helper, walk[0] != null && walk[0].done(), "minecraft.move.walk has not finished");
+            Checks.assertTrue(helper, walk[0] != null && walk[0].done(), "minecraft.walk has not finished");
             Checks.assertTrue(helper, afloat[0], "she was not afloat in the pond when the walk began");
             Checks.assertTrue(helper, walk[0].succeeded() && companion.blockPosition().equals(there) && companion.isInWater(),
                     "she did not stop in the pond at " + there + ": at " + companion.position() + ", " + walk[0].outcome());

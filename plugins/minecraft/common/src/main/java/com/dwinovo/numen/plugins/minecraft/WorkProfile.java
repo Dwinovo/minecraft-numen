@@ -5,7 +5,7 @@ import net.minecraft.world.level.GameType;
 
 /**
  * 同伴此刻的工作能力画像——游戏模式(将来还可以叠药水/服主配置)到能力事实的唯一翻译点。铁律:算法不读模式,只读这里的能力位;
- * 她的游戏模式只从 {@link #mode} 读,{@code status.self} 报的与画像翻译的是同一份。
+ * 她的游戏模式只从 {@link #mode} 读,{@code self} 报的与画像翻译的是同一份。
  *
  * <p>真源是原版 {@code ServerPlayerGameMode} 记的那一份模式:{@code /gamemode}、存档、同步给客户端的都是它,挖掉一格秒不秒破、
  * 掉不掉东西原版也按它判({@code ServerPlayerGameMode.isCreative});能力位({@code Abilities.instabuild} 等)是原版按模式派生的,

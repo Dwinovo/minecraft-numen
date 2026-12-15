@@ -45,7 +45,7 @@ class FunctionBuilderTest {
 
     @Test
     void aBuiltFunctionIsRegisteredDocumentedAndCalledLikeAnyOther() {
-        Handle handle = ApiRegistry.register(SdkFixture.NAMESPACE, "gt_built", "Test fixture.", List.of(greet()));
+        Handle handle = ApiRegistry.registerLibrary(SdkFixture.NAMESPACE, "gt_built", "Test fixture.", List.of(greet()));
         try {
             ApiFunction fn = ApiRegistry.function("gt.gt_built.greet");
             assertNotNull(fn);
@@ -71,16 +71,16 @@ class FunctionBuilderTest {
     }
 
     @Test
-    void closingTheHandleTakesTheGroupOutOfEveryTableAndItCanComeBack() {
-        Handle first = ApiRegistry.register(SdkFixture.NAMESPACE, "gt_gone", "Test fixture.", List.of(greet()));
-        assertNotNull(ApiRegistry.group("gt.gt_gone"));
+    void closingTheHandleTakesTheLibraryOutOfEveryTableAndItCanComeBack() {
+        Handle first = ApiRegistry.registerLibrary(SdkFixture.NAMESPACE, "gt_gone", "Test fixture.", List.of(greet()));
+        assertNotNull(ApiRegistry.library("gt.gt_gone"));
         first.close();
-        assertNull(ApiRegistry.group("gt.gt_gone"));
+        assertNull(ApiRegistry.library("gt.gt_gone"));
         assertNull(ApiRegistry.function("gt.gt_gone.greet"));
-        assertTrue(ApiRegistry.functions().stream().noneMatch(f -> f.groupName().equals("gt.gt_gone")));
+        assertTrue(ApiRegistry.functions().stream().noneMatch(f -> f.fullName().startsWith("gt.gt_gone.")));
         first.close();
 
-        Handle again = ApiRegistry.register(SdkFixture.NAMESPACE, "gt_gone", "Test fixture.", List.of(greet()));
+        Handle again = ApiRegistry.registerLibrary(SdkFixture.NAMESPACE, "gt_gone", "Test fixture.", List.of(greet()));
         try {
             assertNotNull(ApiRegistry.function("gt.gt_gone.greet"));
         } finally {
@@ -109,10 +109,10 @@ class FunctionBuilderTest {
     @Test
     void aGroupNeedsFunctionsAndNoNameTwice() {
         assertThrows(IllegalArgumentException.class,
-                () -> ApiRegistry.register(SdkFixture.NAMESPACE, "gt_empty", "Test fixture.", List.<ApiFunction>of()));
+                () -> ApiRegistry.registerLibrary(SdkFixture.NAMESPACE, "gt_empty", "Test fixture.", List.<ApiFunction>of()));
         IllegalArgumentException twice = assertThrows(IllegalArgumentException.class,
-                () -> ApiRegistry.register(SdkFixture.NAMESPACE, "gt_twice", "Test fixture.", List.of(greet(), greet())));
+                () -> ApiRegistry.registerLibrary(SdkFixture.NAMESPACE, "gt_twice", "Test fixture.", List.of(greet(), greet())));
         assertTrue(twice.getMessage().contains("greet twice"), twice.getMessage());
-        assertNull(ApiRegistry.group("gt.gt_twice"));
+        assertNull(ApiRegistry.library("gt.gt_twice"));
     }
 }

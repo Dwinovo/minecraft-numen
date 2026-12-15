@@ -26,9 +26,10 @@ import java.util.regex.Pattern;
  * 脚本语言是 Lua 5.2,跑在 {@code numen-lua} 的沙箱里({@link LuaSandbox}):沙箱的类型只在这个类里出现。
  *
  * <h2>API 函数怎么接</h2>
- * 每个动作是一个宿主函数 {@code 名字空间.组.动作}({@code minecraft.work.dig};名字撞上 Lua 的保留字或沙箱自带的全局时加后缀
- * {@code _},{@link #functionName})。模块按名字直接用,第一次用到才装(和组同名的给那一组加函数,{@code minecraft.move.walk}),它们的
- * 函数照常调宿主函数;没有 {@code require}。
+ * 每个函数是一个宿主函数,挂在一张表下:名字空间的函数是 {@code 名字空间.函数}({@code minecraft.dig}),库的函数是
+ * {@code 名字空间.库.函数}({@code minecraft.shape.cyl});名字撞上 Lua 的保留字或沙箱自带的全局时加后缀 {@code _}({@link #functionName})。
+ * 模块按名字直接用,第一次用到才装(和宿主表同名的给那张表加函数:模块 {@code minecraft} 的函数加进 {@code minecraft},模块
+ * {@code minecraft.shape} 的加进 {@code minecraft.shape}),它们的函数照常调宿主函数;没有 {@code require}。
  * 脚本跑在它自己的虚拟线程上;调一个
  * API 函数,那个线程把这次调用交给驱动方({@link ScriptRun#start}/{@link ScriptRun#resume} 的返回值),然后停在那儿等结局。驱动方
  * (大脑的派发器)把它派出去、等身体收尾,再把结局交回来,脚本从调用处接着跑。驱动方只在脚本两次调用之间等它算完(指令预算管着,
@@ -67,7 +68,7 @@ public final class LuaEngine implements ScriptEngine {
 
     private static Object require(List<Object> in) {
         throw new LuaSandbox.ScriptError(ScriptRun.failure(ErrorKind.NO_FUNCTION.wire(), "there is no require in "
-                + "these programs", "modules are used by name, like a group: plugin.group.verb()", REQUIRE,
+                + "these programs", "modules are used by name: plugin.function() or plugin.library.function()", REQUIRE,
                 null));
     }
 
@@ -175,7 +176,7 @@ public final class LuaEngine implements ScriptEngine {
     }
 
     /**
-     * 一个错误值写成文字:{@code minecraft.work.dig: out_of_reach — 那句话},下一行 {@code hint: …}。{@code tostring(err)} 与没接住时整段回执里的
+     * 一个错误值写成文字:{@code minecraft.dig: out_of_reach — 那句话},下一行 {@code hint: …}。{@code tostring(err)} 与没接住时整段回执里的
      * 那句话都是它。
      */
     static String render(Map<String, Object> error) {
@@ -214,7 +215,7 @@ public final class LuaEngine implements ScriptEngine {
 
     @Override
     public String howToCall() {
-        return "Every API function is written in full, the plugin's namespace first: plugin.group.verb(objects..., "
+        return "Every API function is written in full, the plugin's namespace first: plugin.verb(objects..., "
                 + "{option = value}). A position is a table with named fields, `{x = 120, y = 64, z = -35}` (a Pos); "
                 + "anything a call returns that has a `pos` (a Block, an Entity, an Item) goes where a position goes, "
                 + "as it is. A switch is `{sneak = true}`; a "
@@ -225,7 +226,7 @@ public final class LuaEngine implements ScriptEngine {
                 + "(bad_argument, not_found, out_of_reach, no_path, denied, ...), `err.hint` is a line to run next; "
                 + "`raise(kind, message, hint)` raises your own. To read a value, `print(x)` (a table prints as "
                 + "JSON) or `return x`; the receipt shows what you printed (stdout) or returned, written whole as JSON and cut, with a note, only when it is very long; what your body did and any call that failed are in its stderr. A module "
-                + "is used by its name like a group, with no require.";
+                + "is used by its name, with no require.";
     }
 
     @Override
@@ -337,9 +338,10 @@ public final class LuaEngine implements ScriptEngine {
     @Override
     public String moduleName(String name) {
         String[] parts = name == null ? new String[0] : name.split("\\.", -1);
-        if (parts.length != 2 || !MODULE_NAME.matcher(parts[0]).matches() || !MODULE_NAME.matcher(parts[1]).matches()) {
-            return "a module name is two parts, namespace.group, each lowercase letters, digits and _, starting with a "
-                    + "letter (a program writes it as it is: my.lumber.chop()); got \"" + name + "\"";
+        if (parts.length > 2 || java.util.Arrays.stream(parts).anyMatch(part -> !MODULE_NAME.matcher(part).matches())) {
+            return "a module name is a namespace, or a namespace and a library (mymod, mymod.farm), each lowercase "
+                    + "letters, digits and _, starting with a letter (a program writes it as it is: my.lumber.chop()); "
+                    + "got \"" + name + "\"";
         }
         for (String part : parts) {
             if (LuaSandbox.KEYWORDS.contains(part)) {
@@ -451,7 +453,7 @@ public final class LuaEngine implements ScriptEngine {
 
     /** 类声明里一个方法的那一行:{@code ---@field offset fun(self: Pos, dx: number): Pos 说明},按它的类型注解写。 */
     private String methodLine(String type, Defined method) {
-        String line = libraryLine(method);
+        String line = definedLine(method);
         int open = line.indexOf("fun(") + "fun(".length();
         boolean none = line.charAt(open) == ')';
         return line.substring(0, open) + "self: " + type + (none ? "" : ", ") + line.substring(open);
@@ -540,7 +542,7 @@ public final class LuaEngine implements ScriptEngine {
         return line(fn.name(), String.join(", ", params), returns, fn.summary());
     }
 
-    /** 清单里的一行:{@code ---@field 名字 fun(参数): 返回 说明},写成这一组那张表的一个字段。 */
+    /** 清单里的一行:{@code ---@field 名字 fun(参数): 返回 说明},写成这张表的一个字段。 */
     private static String line(String name, String params, String returns, String summary) {
         String field = name.substring(name.lastIndexOf('.') + 1);
         return "---@field " + field + " fun(" + params + ")" + (returns == null ? "" : ": " + returns)
@@ -548,21 +550,27 @@ public final class LuaEngine implements ScriptEngine {
     }
 
     @Override
-    public String groupText(String group, String summary, List<String> lines) {
-        StringBuilder sb = new StringBuilder("---").append(summary).append("\n---@class ").append(group);
-        lines.forEach(l -> sb.append('\n').append(l));
-        return sb.append('\n').append(group).append(" = {}").toString();
+    public String tableLine(String name, String table, String summary) {
+        return "---@field " + name + " " + table + (summary.isEmpty() ? "" : " " + summary);
     }
 
     @Override
-    public String libraryText(Defined fn) {
+    public String tableText(String table, String summary, List<String> lines) {
+        StringBuilder sb = new StringBuilder(summary.isEmpty() ? "" : "---" + summary + "\n").append("---@class ")
+                .append(table);
+        lines.forEach(l -> sb.append('\n').append(l));
+        return sb.append('\n').append(table).append(" = {}").toString();
+    }
+
+    @Override
+    public String definedText(Defined fn) {
         StringBuilder sb = new StringBuilder();
         fn.doc().forEach(l -> sb.append(l).append('\n'));
         return sb.append("function ").append(fn.name()).append('(').append(String.join(", ", fn.params()))
                 .append(") end").toString();
     }
 
-    /** 库里注释的一行类型注解:{@code ---@param 名字? 类型 说明}、{@code ---@return 类型 说明}。 */
+    /** 模块函数注释里的一行类型注解:{@code ---@param 名字? 类型 说明}、{@code ---@return 类型 说明}。 */
     private static final Pattern PARAM_DOC = Pattern.compile("^---@param\\s+(\\S+)\\s+(.*)$");
     private static final Pattern RETURN_DOC = Pattern.compile("^---@return\\s+(.*)$");
 
@@ -585,7 +593,7 @@ public final class LuaEngine implements ScriptEngine {
     }
 
     @Override
-    public String libraryLine(Defined fn) {
+    public String definedLine(Defined fn) {
         List<String> params = new ArrayList<>();
         for (Annotated a : annotatedParams(fn)) {
             params.add(a.name() + (a.optional() ? "?" : "") + ": " + a.type());
@@ -798,8 +806,8 @@ public final class LuaEngine implements ScriptEngine {
     }
 
     /**
-     * 脚本读了一组里没有的函数({@code minecraft.work.dgi}),或一个名字空间里没有的组({@code numen.wrok}):说没有这个,名字差一两个字的
-     * 给出最近的那个,再说怎么列。停在读它的那一行,不让它成 nil 再在调用处报"调了一个 nil"。
+     * 脚本读了一张表里没有的名字({@code minecraft.dgi}、{@code minecraft.shape.cly}):说没有这个,名字差一两个字的给出最近的那个,
+     * 再说怎么查。停在读它的那一行,不让它成 nil 再在调用处报"调了一个 nil"。
      */
     static LuaSandbox.ScriptError missing(String table, String key, List<String> present) {
         String nearest = null;
@@ -812,25 +820,21 @@ public final class LuaEngine implements ScriptEngine {
             }
         }
         boolean close = nearest != null && best <= Math.max(1, Math.min(2, key.length() / 3));
-        boolean namespace = !table.contains(".");
         return new LuaSandbox.ScriptError(ScriptRun.failure(ErrorKind.NO_FUNCTION.wire(),
-                "there is no " + (namespace ? "group or module " : "API function ") + table + "." + key
-                        + (close ? "; did you mean " + table + "." + nearest + "?" : "")
-                        + (namespace ? "; " + table + " has: " + String.join(", ", present) : ""),
+                "there is no API function or library " + table + "." + key
+                        + (close ? "; did you mean " + table + "." + nearest + "?" : ""),
                 ScriptEngine.lookUp(table), null, null));
     }
 
     /**
-     * 程序或模块给第 ① 层的名字赋值({@code function minecraft.move.go() end}、{@code move = {}}、{@code raise = f}):登记的 API 函数与它们的表
-     * 谁都换不掉、遮不住,停在那一行。往组里加别的名字照常({@code function minecraft.move.walk(…)})。
+     * 程序或模块给第 ① 层的名字赋值({@code function minecraft.walk() end}、{@code minecraft = {}}、{@code raise = f}):登记的 API 函数与它们的表
+     * 谁都换不掉、遮不住,停在那一行。往表里加别的名字照常({@code function minecraft.mine(…)})。
      */
     static LuaSandbox.ScriptError redefined(String table, String key) {
         String name = table == null ? key : table + "." + key;
-        boolean function = table != null && table.contains(".");
-        return new LuaSandbox.ScriptError(ScriptRun.failure(ErrorKind.RUNTIME.wire(), name + " is "
-                + (function ? "an API function" : "built into the API") + "; a program or module cannot redefine "
-                + "or replace it", "give yours another name" + (function ? " (" + table + "." + key
-                + "_mine, or a function of your own module)" : ""), null, null));
+        return new LuaSandbox.ScriptError(ScriptRun.failure(ErrorKind.RUNTIME.wire(), name + " is built into the API; "
+                + "a program or module cannot redefine or replace it", "give yours another name" + (table == null ? ""
+                : " (" + name + "_mine, or a function of your own module)"), null, null));
     }
 
     /** 两个名字的编辑距离(增、删、改各算一步)。 */
@@ -908,9 +912,9 @@ public final class LuaEngine implements ScriptEngine {
         LuaSandbox.Builder sandbox = LuaSandbox.builder(LIMITS).missing(LuaEngine::missing).errors(LuaEngine::render)
                 .redefined(redefined).unknown(LuaEngine::unknown).function(RAISE, LuaEngine::raise)
                 .function(REQUIRE, LuaEngine::require);
-        catalog.groups().forEach((group, functions) -> functions.forEach((name, declared) ->
-                sandbox.function(pathName(group), functionName(name), in -> {
-                    seen.add(call(group, name, in, declared));
+        catalog.tables().forEach((table, functions) -> functions.forEach((name, declared) ->
+                sandbox.function(pathName(table), functionName(name), in -> {
+                    seen.add(call(table, name, in, declared));
                     return catalog.mark(declared.sample(), declared.returns(), LuaEngine::instance);
                 })));
         // 只读不跑时模块不放上路径(它们的函数只记下调用),带方法的值从各自的模块另装一份取元表
@@ -930,12 +934,12 @@ public final class LuaEngine implements ScriptEngine {
      * 一次调用的参数:按顺序的对象,最后一个是名字到值的表就是选项。选项表只能在最后。最后一个是空表 {@code {}} 时它是没写选项的
      * 选项表:空表分不出是列表还是名字表,而写在最后的那张表就是选项的位置。
      */
-    private static ScriptRun.Call call(String group, String name, List<Object> in, ScriptCatalog.Function declared) {
+    private static ScriptRun.Call call(String table, String name, List<Object> in, ScriptCatalog.Function declared) {
         List<Object> objects = new ArrayList<>(in);
         Map<String, Object> options = Map.of();
         Object last = objects.isEmpty() ? null : objects.get(objects.size() - 1);
-        boolean optionsTable = last instanceof Map<?, ?> table
-                && (declared == null || declared.optionsTable(table, objects.size() - 1));
+        boolean optionsTable = last instanceof Map<?, ?> written
+                && (declared == null || declared.optionsTable(written, objects.size() - 1));
         if (optionsTable && last instanceof Map<?, ?> map) {
             objects.remove(objects.size() - 1);
             Map<String, Object> named = new LinkedHashMap<>();
@@ -945,7 +949,7 @@ public final class LuaEngine implements ScriptEngine {
             objects.remove(objects.size() - 1);
         }
         // nil 照样交过去(位置要对得上),由读参数的那一处说是哪一个值是 nil
-        return new ScriptRun.Call(LuaSandbox.currentLine(), group, name, java.util.Collections.unmodifiableList(objects),
+        return new ScriptRun.Call(LuaSandbox.currentLine(), table, name, java.util.Collections.unmodifiableList(objects),
                 options);
     }
 
@@ -991,8 +995,8 @@ public final class LuaEngine implements ScriptEngine {
                     .redefined(LuaEngine::redefined).unknown(LuaEngine::unknown).errors(LuaEngine::render)
                     .show(LuaDisplay::of).function(RAISE, LuaEngine::raise).function(REQUIRE, LuaEngine::require)
                     .mismatched(LuaEngine::mismatched).modules(source(catalog.modules(), catalog));
-            catalog.groups().forEach((group, functions) -> functions.keySet().forEach(name ->
-                    sandbox.function(pathName(group), functionName(name), in -> ask(group, name, in))));
+            catalog.tables().forEach((table, functions) -> functions.keySet().forEach(name ->
+                    sandbox.function(pathName(table), functionName(name), in -> ask(table, name, in))));
             running = sandbox.build().start(name, code, List.of(), outcome -> events.add(new Ended(outcome)));
             return next();
         }
@@ -1009,7 +1013,7 @@ public final class LuaEngine implements ScriptEngine {
                 }
                 return answer(new Answer(null, error));
             }
-            ScriptCatalog.Function fn = catalog.function(call.group(), call.name());
+            ScriptCatalog.Function fn = catalog.function(call.table(), call.name());
             return answer(new Answer(lua(catalog.mark(result.value(), fn == null ? null : fn.returns(),
                     LuaEngine::instance)), null));
         }
@@ -1097,8 +1101,8 @@ public final class LuaEngine implements ScriptEngine {
         }
 
         /** 脚本线程上:一个 API 函数被调了。交给驱动方,等它交回结局。 */
-        private Object ask(String group, String name, List<Object> in) throws InterruptedException {
-            events.add(new Asked(call(group, name, in, catalog.function(group, name))));
+        private Object ask(String table, String name, List<Object> in) throws InterruptedException {
+            events.add(new Asked(call(table, name, in, catalog.function(table, name))));
             Answer answer = answers.take();
             if (answer.raise() != null) {
                 throw new LuaSandbox.ScriptError(answer.raise());

@@ -155,7 +155,7 @@ final class Projections {
         // 点名了投影才写进提示:没点名时那一行读的就是选中的那份,和这次一样
         Object[] args = named == null ? new Object[]{lowest, last} : new Object[]{lowest, last, Map.of("placement", named)};
         return new ApiError(ErrorKind.BAD_ARGUMENT, message + " Layers " + lowest + " to " + last + " fit.",
-                Call.of("litematica.placement.cells", args),
+                Call.of("litematica.placement_cells", args),
                 Map.of("cells", (long) total, "limit", (long) LuaCodecs.MAX_CELLS, "fits_to", (long) last));
     }
 
@@ -166,7 +166,7 @@ final class Projections {
             SchematicPlacement selected = manager.getSelectedSchematicPlacement();
             if (selected == null) {
                 throw new ApiError(ErrorKind.NOT_FOUND, "Your owner has no projection selected in Litematica.",
-                        "print(litematica.placement.list())");
+                        "print(litematica.placements())");
             }
             return selected;
         }
@@ -174,7 +174,7 @@ final class Projections {
                 .filter(p -> named.equals(p.getName())).toList();
         if (matches.isEmpty()) {
             throw new ApiError(ErrorKind.NOT_FOUND, "Your owner has no projection called " + named + " loaded.",
-                    "print(litematica.placement.list())");
+                    "print(litematica.placements())");
         }
         if (matches.size() > 1) {
             throw new ApiError(ErrorKind.BAD_ARGUMENT, matches.size() + " projections are called " + named

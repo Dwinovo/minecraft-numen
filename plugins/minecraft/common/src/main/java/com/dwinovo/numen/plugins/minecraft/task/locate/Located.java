@@ -8,11 +8,11 @@ import net.minecraft.core.BlockPos;
 import java.util.Optional;
 
 /**
- * 找一处结构或群系的结论:{@code minecraft.locate.structure/biome} 交回的值。找到了是那一列、方向与水平距离;没找到是搜了多远、在哪个维度。
+ * 找一处结构或群系的结论:{@code minecraft.find_structure/biome} 交回的值。找到了是那一列、方向与水平距离;没找到是搜了多远、在哪个维度。
  */
 @Doc("Where the nearest one is, or how far the search went without finding one.")
 public record Located(@Doc("Whether one was found.") boolean found,
-                      @Doc("The column it is in: minecraft.move.walk takes it and finds the height on its own.")
+                      @Doc("The column it is in: minecraft.walk takes it and finds the height on its own.")
                       Optional<Place> pos,
                       @Doc("Compass direction from where you stand.") Optional<String> direction,
                       @Doc("Blocks to it, horizontally.") Optional<Integer> horizontalDistance,

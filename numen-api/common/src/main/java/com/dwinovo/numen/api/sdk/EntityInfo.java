@@ -13,7 +13,7 @@ import java.util.Optional;
  * 脚下那一格。只有指认用的几项;细看一只时问一圈({@code Questions.ENTITY})得到的字段摊在同一层({@link #asked}),
  * 签名里多出的字段由登记着的回答者声明。
  */
-@Doc("An entity near you. A close look at one (minecraft.scan.entity, minecraft.status.self) adds what is known about it, "
+@Doc("An entity near you. A close look at one (minecraft.entity, minecraft.self) adds what is known about it, "
         + "as fields of the same table: health, effects, a villager's profession; each is there only when it applies.")
 public record EntityInfo(
         @Doc("Its id, kind@code like zombie@3f9a1c (player@ab12cd for a player, whose name is in name), which every function that takes "

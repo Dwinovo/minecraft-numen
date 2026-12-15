@@ -16,7 +16,7 @@ public final class MyNav {
 
     public MyNav() {
         NumenPlugins.register(ID, numen -> {
-            numen.api("nav", "A minimal pathfinder: walk straight at a block.", NavApi.class);
+            numen.api(NavApi.class);
             TaskFactory.register(GoRecord.class, (her, record) -> new GoTask(record));
         });
     }

@@ -85,7 +85,7 @@ class BuildOutstandingTest {
         String says = report.get(0).says();
         assertTrue(says.contains("1 cell(s): " + BuildOutstanding.LIQUID_PLACE) && says.contains("2 cell(s): " + BuildOutstanding.LIQUID_DRAIN)
                 && says.contains("1 cell(s): " + BuildOutstanding.LIQUID_HELD) && says.contains("1 water (0,64,0)"), says);
-        assertTrue(report.get(0).hint().orElse("").contains("minecraft.use.block"), report.get(0).hint().toString());
+        assertTrue(report.get(0).hint().orElse("").contains("minecraft.use_block"), report.get(0).hint().toString());
     }
 
     @Test

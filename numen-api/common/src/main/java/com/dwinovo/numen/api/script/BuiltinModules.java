@@ -16,9 +16,10 @@ import java.util.TreeMap;
 import java.util.stream.Stream;
 
 /**
- * 随模组发布的 Lua 模块:Numen 与插件经 {@code NumenApi.bundleContent} 交来的 {@code numen/} 目录里的 {@code modules/<名字空间>/<组名><扩展名>}
- * (扩展名随脚本语言,{@link ScriptEngine#extension}),模块名是名字空间加组名({@code plugin.work})。模块返回一张函数表,程序里
- * 以模块名直接用({@code plugin.work.collect()});和第 ① 层的组同名的模块给那一组加函数。
+ * 随模组发布的 Lua 模块:Numen 与插件经 {@code NumenApi.bundleContent} 交来的 {@code numen/} 目录里的 {@code modules/<名字空间>/<名字><扩展名>}
+ * (扩展名随脚本语言,{@link ScriptEngine#extension})。文件名与名字空间同名的({@code modules/plugin/plugin.lua})是名字空间的函数,模块名就是
+ * 名字空间({@code plugin});别的({@code modules/plugin/shape.lua})是名字空间下的一个库,模块名是名字空间加库名({@code plugin.shape})。
+ * 模块返回一张函数表,程序里以模块名直接用({@code plugin.collect()}、{@code plugin.shape.box()});和第 ① 层的表同名的模块给那张表加函数。
  *
  * <p>它是 jar 里发的东西在进程里的一份登记:登记那一刻拦会坏事的,并给写法检查({@code ApiTester})与不带磁盘的文档读("只有出厂那一套"
  * 的 {@link Modules#factory})用。程序真正读的是服务器目录里同步出来的那一份,不是这里。
@@ -41,7 +42,7 @@ public final class BuiltinModules {
     /** 一个根下放模块的目录名(模组与插件的资源)。 */
     public static final String DIR = "modules";
 
-    /** 模块这种库:一条一个文件,{@code <根>/modules/<名字空间>/<组>.lua}。 */
+    /** 模块这种库:一条一个文件,{@code <根>/modules/<名字空间>/<名字>.lua}。 */
     public static final LibraryKind KIND = LibraryKind.files(DIR, ScriptEngine.IN_USE.extension());
 
     private static final SortedMap<String, Builtin> MODULES = new TreeMap<>();
@@ -49,7 +50,7 @@ public final class BuiltinModules {
     private BuiltinModules() {}
 
     /**
-     * 登记一个 {@code modules/} 目录里的全部模块:每个 {@code <名字空间>/<组名><扩展名>} 是名字空间下的一个。
+     * 登记一个 {@code modules/} 目录里的全部模块:每个 {@code <名字空间>/<名字><扩展名>} 是名字空间的函数(名字与名字空间同名)或名字空间下的一个库。
      *
      * @return 撤回这一批的句柄
      * @throws IllegalArgumentException 见 {@link #register}
@@ -61,9 +62,10 @@ public final class BuiltinModules {
             for (Path space : spaces.filter(Files::isDirectory).sorted().toList()) {
                 try (Stream<Path> files = Files.list(space)) {
                     for (Path file : files.filter(p -> p.getFileName().toString().endsWith(ext)).sorted().toList()) {
-                        String group = file.getFileName().toString();
-                        group = group.substring(0, group.length() - ext.length());
-                        registered.add(register(space.getFileName() + "." + group,
+                        String name = file.getFileName().toString();
+                        name = name.substring(0, name.length() - ext.length());
+                        String namespace = space.getFileName().toString();
+                        registered.add(register(name.equals(namespace) ? namespace : namespace + "." + name,
                                 Files.readString(file, StandardCharsets.UTF_8)));
                     }
                 }
