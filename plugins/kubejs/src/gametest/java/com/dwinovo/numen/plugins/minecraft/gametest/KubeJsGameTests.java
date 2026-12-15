@@ -1,6 +1,8 @@
 package com.dwinovo.numen.plugins.minecraft.gametest;
 
 import com.dwinovo.numen.api.NumenPlugins;
+import com.dwinovo.numen.api.Questions;
+import com.dwinovo.numen.api.describe.Descriptions;
 import com.dwinovo.numen.api.entity.CompanionFactory;
 import com.dwinovo.numen.api.entity.NumenPlayer;
 import com.dwinovo.numen.api.plugin.PluginRoster;
@@ -46,6 +48,11 @@ public class KubeJsGameTests {
                     .example('gt_script.say.hello("Alex")')
                     .run(call => 'hello ' + call.arg('who')))
                 })
+                plugin.describeEntity('mood', describer => describer
+                  .field('gt_script_mood', 'string', 'How she feels, as a word.')
+                  .countdownField('gt_script_cooldown', 'Seconds until she can act again.')
+                  .everyTurn()
+                  .read((body, entity) => entity.isPlayer() ? {gt_script_mood: 'calm', gt_script_cooldown: 100} : null))
               })
               event.plugin('gt_script_broken', plugin => {
                 throw new Error('this plugin cannot be set up')
@@ -133,6 +140,10 @@ public class KubeJsGameTests {
                             "the script's event type was not registered");
                     helper.assertTrue("Test fixture guide: it greets people.".equals(ApiRegistry.guide("gt_script")),
                             "the script's guide was not registered");
+                    // 脚本声明的"这只实体怎么样":每一轮问到的字段里有它,倒计时是整秒
+                    var turn = Descriptions.everyTurn(Questions.ENTITY, her, her);
+                    helper.assertTrue("calm".equals(turn.get("gt_script_mood")) && Long.valueOf(5).equals(turn.get("gt_script_cooldown")),
+                            "the script's entity describer is not in what she is told every turn: " + turn);
                     script(SECOND);
                     reload(server);
                 })
@@ -150,6 +161,8 @@ public class KubeJsGameTests {
                     helper.assertTrue(!com.dwinovo.numen.api.agent.inbox.EventTypes.isRegistered("gt_script_ping"),
                             "the old script's event type stayed registered");
                     helper.assertTrue(ApiRegistry.guide("gt_script") == null, "the old script's guide stayed registered");
+                    helper.assertTrue(!Descriptions.everyTurn(Questions.ENTITY, her, her).containsKey("gt_script_mood"),
+                            "the old script's entity describer stayed registered");
                     helper.assertTrue(row("gt_script_broken") == null, "the plugin of the old script stayed on the roster");
                     unscript();
                     reload(server);

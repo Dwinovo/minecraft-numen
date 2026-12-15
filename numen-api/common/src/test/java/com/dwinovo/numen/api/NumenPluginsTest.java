@@ -16,7 +16,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * 插件那扇门:登记的种类就是类型表里和内置事件同一形状的一行,内置的行改不了;客户端那一侧只收主人的话和
- * 登记过的世界事件,没有主人客户端的地方如实说没送出去;某个插件的状态片段算炸了只丢它自己那段。
+ * 登记过的世界事件,没有主人客户端的地方如实说没送出去。
  */
 class NumenPluginsTest {
 
@@ -102,27 +102,6 @@ class NumenPluginsTest {
             assertThrows(IllegalArgumentException.class, () -> numen.emit(companion, control, "x"),
                     control + " 是引擎自己的输入,不从门外进");
         }
-    }
-
-    @Test
-    void aFailingFragmentIsSkippedUntilItComputesAgain() {
-        UUID self = UUID.randomUUID();
-        boolean[] broken = {true};
-        java.util.function.Function<UUID, String> flaky = id -> {
-            if (!id.equals(self)) return "";
-            if (broken[0]) throw new IllegalStateException("gametest: 读不到");
-            return "<gametest_broken>ok</gametest_broken>";
-        };
-        java.util.function.Function<UUID, String> fine = id -> id.equals(self) ? "<gametest_fine>ok</gametest_fine>" : "";
-        List<java.util.function.Function<UUID, String>> fragments = List.of(flaky, fine);
-
-        for (int tick = 0; tick < 3; tick++) {
-            assertEquals("<gametest_fine>ok</gametest_fine>", NumenPlugins.joinFragments(fragments, self),
-                    "算炸的那段丢掉,后面的照常挂上");
-        }
-        broken[0] = false;
-        assertEquals("<gametest_broken>ok</gametest_broken><gametest_fine>ok</gametest_fine>",
-                NumenPlugins.joinFragments(fragments, self), "恢复以后那段回来");
     }
 
     /**

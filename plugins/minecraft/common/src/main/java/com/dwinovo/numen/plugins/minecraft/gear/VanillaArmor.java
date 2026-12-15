@@ -26,7 +26,7 @@ import java.util.Set;
  */
 public final class VanillaArmor implements GearSource {
 
-    /** 物品栏菜单里 {@code ARMOR_SLOT_START + i} 对应的部位,顺序即 {@code <worn>} 与自动选位的顺序。 */
+    /** 物品栏菜单里 {@code ARMOR_SLOT_START + i} 对应的部位,顺序即 {@code <state>} 里 {@code worn} 与自动选位的顺序。 */
     private static final EquipmentSlot[] PIECES = {
             EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET};
 

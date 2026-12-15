@@ -143,8 +143,8 @@ public final class UseApi {
     @Example("minecraft.use.entity(\"armor_stand@3f9a1c\", {item = \"minecraft:iron_helmet\", at = \"head\"})")
     @Note("An entity farther than your reach is walked up to first, then clicked; the walk is told in "
             + "the result and a walk that can't get there fails with its reason.")
-    @Note("Right on a boat or rideable boards it: runtime_state then shows <riding>; `minecraft.move.walk` sails a boat "
-            + "across water, minecraft.use.dismount() steps off. Never click your own vehicle again.")
+    @Note("Right on a boat or rideable boards it: `riding` in <state> then names it, so there is no need to click the vehicle "
+            + "again. Walking sails a boat over water; any other walk needs you to step off first (minecraft.use.dismount()).")
     @Note("An armor stand takes its gear by where you click (`at`), like a real client's click on that spot: the click on the "
             + "spot goes first, a plain click after it. Minecraft decides what fits where; minecraft.inv.items shows what left "
             + "your hands or came back to them.")

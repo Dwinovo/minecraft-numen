@@ -20,7 +20,8 @@ final class TlmGuide {
 
             ## Things to know
             - A wild maid is tamed with a cake (`minecraft.use.entity` on her, with the cake), after which a `maid_tamed` event tells you she is yours. A maid's id comes from `minecraft.scan.entities` or `tlm.maid.list`, and changes after a server restart.
-            - Your power points and how many maids TLM counts as yours are in your body state every turn.
+            - Your power points and how many maids TLM counts as yours are in your `<state>` every turn (`tlm_power`, `tlm_maids`).
+            - While you wear a maid model, `tlm_model` (with its name and what its author says) is in `<state>`. You may let a little of that character into how you talk and act, but you are still yourself: do not swap your whole persona for it.
 
             ## Example
             ```lua

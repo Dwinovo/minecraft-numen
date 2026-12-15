@@ -12,7 +12,6 @@ import java.nio.file.Path;
 import java.util.Map;
 import java.util.UUID;
 import java.util.function.Consumer;
-import java.util.function.Function;
 
 /**
  * 插件手里的那个对象——<b>扩展 Numen 的唯一一扇门</b>。
@@ -194,21 +193,6 @@ public interface NumenApi {
     Path configDir();
 
     /**
-     * 服务端:从身体上读一段她此刻的状态,挂进 {@code <runtime_state>},也写进 {@code status self}。
-     *
-     * <p>给身体上的事实用——模组给她身上加的、背包和穿戴之外的东西。穿戴位置上戴着什么不走这里,
-     * 用 {@link #registerGear}:Numen API 把它渲染成 {@code <worn>},排在所有片段的最前面。它和背包、状态效果同一条路:
-     * Numen API 在检查身体有没有变化时一并算,和上次不同就随状态包推给主人的客户端,于是她走远了、
-     * 换了维度也照样在请求里。
-     *
-     * <p><b>别放每 tick 都在变的值</b>(剩余秒数、坐标、耐久):变化检测按字符串比,
-     * 每 tick 都不一样就每次都推一个包。要精确到那种程度的东西让她调工具去查。
-     *
-     * <p>自己带一个标签;没什么好说的就返回空串。一个字都不入会话历史。抛异常不会打断别的贡献者,但会记进日志。
-     */
-    void contributeBodyState(Function<NumenPlayer, String> fragment);
-
-    /**
      * 服务端:声明一项<b>每只同伴各自</b>的设置,主人在她的设置里单选一个选项。给"这件事她的身体怎么办"这类主人才定得了的事用:
      * 身体照选定的那一项做,选定的值随名册落库(过重启、重生、下线),变了立刻随名册推给主人的客户端。
      *
@@ -223,10 +207,9 @@ public interface NumenApi {
     /**
      * 服务端:登记一处能把东西穿戴在身上的来源——比如一个饰品栏模组的那些槽。
      *
-     * <p>登记之后,{@code gear wear} / {@code gear remove} 的穿、脱、自动选位就认得这些位置,每轮挂给模型的 {@code <worn>}
-     * 里也会列出它们(空位也列,那是她知道自己有哪些槽名的唯一来源)。原版四件甲也是这样登记的一处,
-     * 和你走同一扇门;登记顺序就是自动选位的优先级,原版在最前。穿戴的状态不必再用
-     * {@link #contributeBodyState} 报一遍——那就是同一个事实的两个来源。
+     * <p>登记之后,{@code gear wear} / {@code gear remove} 的穿、脱、自动选位就认得这些位置,每轮的 {@code <state>}
+     * 里 {@code worn} 也会列出它们(空位也列,那是她知道自己有哪些槽名的唯一来源)。原版四件甲也是这样登记的一处,
+     * 和你走同一扇门;登记顺序就是自动选位的优先级,原版在最前。穿戴的状态不必再用别的办法报一遍——那就是同一个事实的两个来源。
      *
      * <p>穿戴发生在服务端,所以在 {@code NumenPlugins.register} 的块里直接调,别放进 {@link #onClient}。
      */

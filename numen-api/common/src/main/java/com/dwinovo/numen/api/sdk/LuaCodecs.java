@@ -238,11 +238,6 @@ public final class LuaCodecs {
             return codec.declaredFields();
         }
 
-        /** 写了 {@link Countdown} 的字段名。 */
-        public java.util.Set<String> countdown() {
-            return codec.countdownNames();
-        }
-
         /** 这个值的各字段写成脚本的值,没有的字段不在表里。 */
         @SuppressWarnings("unchecked")
         public Map<String, Object> write(R value) {

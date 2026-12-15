@@ -9,27 +9,22 @@ import com.dwinovo.numen.api.entity.CompanionEvents;
 import com.dwinovo.numen.api.entity.CompanionOption;
 import com.dwinovo.numen.api.entity.CompanionOptions;
 import com.dwinovo.numen.api.entity.NumenPlayer;
-import com.dwinovo.numen.api.entity.WaterState;
 import com.dwinovo.numen.api.event.NumenEvents;
 import com.dwinovo.numen.api.plugin.PluginRoster;
 import com.dwinovo.numen.api.plugin.PluginRoster.Source;
 import com.dwinovo.numen.api.plugin.PluginRoster.Unloading;
 import com.dwinovo.numen.api.plugin.PluginSwitches;
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.item.ItemStack;
 
 import java.nio.file.Path;
 import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.UUID;
 import java.util.function.Consumer;
-import java.util.function.Function;
 
 /**
  * 插件的登记处:{@code NumenPlugins.register("mymod", numen -> …)}。
@@ -178,13 +173,6 @@ public final class NumenPlugins {
      */
     private static final List<GearSource> GEAR = new CopyOnWriteArrayList<>();
 
-    /**
-     * 身体状态片段。打头的是 Numen API 自己读的:穿戴来源渲染的 {@code <worn>}、碰着水时的 {@code <water>}
-     * ({@link WaterState});其后是插件经 {@link NumenApi#contributeBodyState} 登记的——同一条出错隔离、同一次变化检测。
-     */
-    private static final List<Function<NumenPlayer, String>> BODY_STATE =
-            new CopyOnWriteArrayList<>(List.of(NumenPlugins::worn, WaterState::describe));
-
     /** 这具身体此刻所有的穿戴位置:各来源按登记顺序接起来。<b>Numen API 内部调用</b>(服务端主线程)。 */
     public static List<GearSlot> gearSlots(NumenPlayer body) {
         List<GearSlot> out = new ArrayList<>();
@@ -201,66 +189,6 @@ public final class NumenPlugins {
             out.addAll(source.kindsOf(body, stack));
         }
         return out;
-    }
-
-    /**
-     * {@code <worn>head: minecraft:iron_helmet; chest: empty; …; curios:ring: minecraft:gold_ring, empty</worn>}
-     *
-     * <p>空位也列出:这是模型知道自己有哪些槽名的唯一来源。只写物品 id,不写耐久和组件——变化检测按整段
-     * 字符串比,耐久一掉就推包是噪声。一个位置都没有时不出这一段。
-     */
-    private static String worn(NumenPlayer body) {
-        return worn(gearSlots(body));
-    }
-
-    /** 同上,对着一串已经取出来的位置(原版的四件甲在前,别的来源的接着)写。 */
-    static String worn(List<GearSlot> slots) {
-        Map<String, List<String>> byName = new LinkedHashMap<>();
-        for (GearSlot slot : slots) {
-            ItemStack stack = slot.worn();
-            byName.computeIfAbsent(slot.name(), ignored -> new ArrayList<>()).add(stack.isEmpty() ? "empty"
-                    : BuiltInRegistries.ITEM.getKey(stack.getItem()).toString());
-        }
-        if (byName.isEmpty()) return "";
-        StringBuilder sb = new StringBuilder("<worn>");
-        byName.forEach((name, items) -> {
-            if (sb.length() > "<worn>".length()) sb.append("; ");
-            sb.append(name).append(": ").append(String.join(", ", items));
-        });
-        return sb.append("</worn>").toString();
-    }
-
-    /** 汇总所有插件从这具身体上读的状态片段。<b>Numen API 内部调用</b>(服务端)。 */
-    public static String bodyStateFragments(NumenPlayer body) {
-        return joinFragments(BODY_STATE, body);
-    }
-
-    /** 正算不出来的片段。身体片段每次状态检查都要算,一个坏插件不能每秒把日志刷二十条。 */
-    private static final Set<Function<?, String>> FAILING = ConcurrentHashMap.newKeySet();
-
-    /**
-     * 按登记顺序拼起来,空的不占位。
-     *
-     * <p>某个插件算炸了不能连累整条请求或整个身体检查——它自己那段丢掉,别人的照常挂上。同一个片段连着出错
-     * 只在第一次记日志,算出来一次就重新计。
-     */
-    static <T> String joinFragments(List<Function<T, String>> fragments, T subject) {
-        if (fragments.isEmpty()) return "";
-        StringBuilder sb = new StringBuilder();
-        for (Function<T, String> f : fragments) {
-            try {
-                String x = f.apply(subject);
-                if (FAILING.remove(f)) {
-                    Constants.LOG.info("[numen] plugin runtime state can be computed again");
-                }
-                if (x != null && !x.isBlank()) sb.append(x);
-            } catch (RuntimeException e) {
-                if (FAILING.add(f)) {
-                    Constants.LOG.error("[numen] plugin runtime state could not be computed; this segment is skipped (further failures are not logged again)", e);
-                }
-            }
-        }
-        return sb.toString();
     }
 
     private static final List<Runnable> PENDING = new CopyOnWriteArrayList<>();
@@ -364,16 +292,6 @@ public final class NumenPlugins {
                 PENDING.add(clientOnly);
                 scope.add(Handle.once(() -> PENDING.remove(clientOnly)));
             }
-        }
-
-        @Override
-        public void contributeBodyState(Function<NumenPlayer, String> fragment) {
-            if (fragment == null) return;
-            BODY_STATE.add(fragment);
-            open().add(Handle.once(() -> {
-                BODY_STATE.remove(fragment);
-                FAILING.remove(fragment);
-            }));
         }
 
         @Override
