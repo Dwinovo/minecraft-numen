@@ -28,19 +28,9 @@ public final class Owners {
      * 服务端主线程:这只实体各回答者说的主人,按登记先后;没人说是空表。
      */
     public static List<UUID> of(Entity entity) {
-        List<UUID> said = List.of();
-        for (var answerer : Questions.ENTITY_OWNER.answerers().entrySet()) {
-            try {
-                UUID owner = answerer.getValue().owner(entity);
-                if (owner != null) {
-                    said = added(said, owner);
-                }
-            } catch (RuntimeException e) {
-                Constants.LOG.error("[numen] answerer '{}' of question {} failed; what it knows is left out this time",
-                        answerer.getKey(), Questions.ENTITY_OWNER.id(), e);
-            }
-        }
-        return said;
+        List<UUID> said = new ArrayList<>(1);
+        Questions.ENTITY_OWNER.askAround(answerer -> answerer.owner(entity), (name, owner) -> said.add(owner));
+        return said.isEmpty() ? List.of() : said;
     }
 
     /**
@@ -73,17 +63,8 @@ public final class Owners {
      */
     public static Blocks around(ServerLevel level, BlockPos center, int chunkRadius) {
         List<BlockOwner.Claims> claims = new ArrayList<>();
-        for (var answerer : Questions.BLOCK_OWNER.answerers().entrySet()) {
-            try {
-                BlockOwner.Claims said = answerer.getValue().around(level, center, chunkRadius);
-                if (said != null) {
-                    claims.add(new Guarded(answerer.getKey(), said));
-                }
-            } catch (RuntimeException e) {
-                Constants.LOG.error("[numen] answerer '{}' of question {} failed; what it knows is left out this time",
-                        answerer.getKey(), Questions.BLOCK_OWNER.id(), e);
-            }
-        }
+        Questions.BLOCK_OWNER.askAround(answerer -> answerer.around(level, center, chunkRadius),
+                (name, said) -> claims.add(new Guarded(name, said)));
         return claims.isEmpty() ? Blocks.NONE : new Blocks(claims);
     }
 
