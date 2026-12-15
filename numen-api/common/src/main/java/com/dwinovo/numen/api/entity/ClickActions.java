@@ -1,6 +1,5 @@
 package com.dwinovo.numen.api.entity;
 
-import com.dwinovo.numen.api.Constants;
 import com.dwinovo.numen.api.Questions;
 import com.dwinovo.numen.api.permission.Action;
 
@@ -49,18 +48,11 @@ public interface ClickActions {
      */
     static List<Action> of(ServerPlayer body, BlockHitResult hit, ItemStack stack) {
         List<Action> out = new ArrayList<>();
-        Questions.CLICK.answerers().forEach((name, answerer) -> {
-            try {
-                List<Action> said = answerer.actions(body, hit, stack);
-                if (said != null) {
-                    // 表里夹着 null 是回答者的毛病,和它抛异常一样只丢它这一条
-                    out.addAll(List.copyOf(said));
-                }
-            } catch (RuntimeException e) {
-                Constants.LOG.error("[numen] answerer '{}' of question {} failed; what it would do is not asked this time",
-                        name, Questions.CLICK.id(), e);
-            }
-        });
+        // 表里夹着 null 是回答者的毛病,和它抛异常一样只丢它这一条:拷贝在问的这一步里做
+        Questions.CLICK.askAround(answerer -> {
+            List<Action> said = answerer.actions(body, hit, stack);
+            return said == null ? null : List.copyOf(said);
+        }, (name, said) -> out.addAll(said));
         return out;
     }
 }

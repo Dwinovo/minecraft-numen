@@ -181,7 +181,6 @@ final class Maids {
         UUID owner = maid.getOwnerUUID();
         EntityInfo seen = EntityInfo.of(maid).seen(Optional.empty(),
                 here ? Optional.of(tenth(her.distanceTo(maid))) : Optional.empty(),
-                Optional.of(tenth(maid.getHealth())), Optional.of(tenth(maid.getMaxHealth())),
                 owner == null ? Optional.empty() : Optional.of(owner.equals(her.getUUID()) ? "you"
                         : her.isOwnedByPlayer(owner) ? "your owner" : owner(entity)));
         return new MaidApi.Maid(seen, maid.getModelId(), maid.getTask().getUid().toString(),
