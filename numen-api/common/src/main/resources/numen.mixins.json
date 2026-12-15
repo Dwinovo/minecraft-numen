@@ -3,7 +3,7 @@
   "minVersion": "0.8",
   "package": "com.dwinovo.numen.api.mixin.inject",
   "compatibilityLevel": "JAVA_17",
-  "refmap": "numen_api.refmap.json",
+  "refmap": "numen.refmap.json",
   "mixins": [
     "BoatAccessor",
     "ItemEntityTouchMixin",

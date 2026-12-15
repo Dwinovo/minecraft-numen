@@ -152,4 +152,29 @@ tasks.register('releaseJars', Sync) {
     // 由 build 挂上、不是 jarJar 自己的一步。这里明确等它:只依赖 jarJar 的话,拷走的是
     // 改写前的开发 jar,线上一调 MC 的方法就 NoSuchMethodError。
     if (secondLoader == 'forge') dependsOn ':numen-api:forge:reobfJarJar'
+    // 运行期用的不是开发期的名字时(Forge 1.20.x 是 SRG,Fabric 1.20.x 的 Loom 走注解处理器),mixin 靠配置里声明的
+    // refmap 把名字翻过去:声明的文件不在同一个 jar 里,mixin 就按开发期的名字找目标,装上即崩,开发期的运行全照不出。
+    // 所以对收好的成品逐个看(内嵌的 jar 一并看):每个 mixin 配置声明的 refmap,都得真在它所在的 jar 里。
+    doLast {
+        def problems = []
+        def check
+        check = { String where, java.util.zip.ZipInputStream zip ->
+            def entries = [:]
+            for (def e = zip.nextEntry; e != null; e = zip.nextEntry) {
+                if (!e.directory) entries[e.name] = zip.readAllBytes()
+            }
+            entries.each { name, bytes ->
+                if (name.endsWith('.mixins.json')) {
+                    def refmap = new groovy.json.JsonSlurper().parse(bytes).refmap
+                    if (refmap && !entries.containsKey(refmap)) problems << "${where}!${name} 声明的 ${refmap} 不在包里"
+                } else if (name.endsWith('.jar') && (name.startsWith('META-INF/jarjar/') || name.startsWith('META-INF/jars/'))) {
+                    check("${where}!${name}", new java.util.zip.ZipInputStream(new ByteArrayInputStream(bytes)))
+                }
+            }
+        }
+        destinationDir.eachFileRecurse { f ->
+            if (f.name.endsWith('.jar')) f.withInputStream { check(f.name, new java.util.zip.ZipInputStream(it)) }
+        }
+        if (!problems.isEmpty()) throw new GradleException("成品里 mixin 的 refmap 对不上:\n" + problems.join('\n'))
+    }
 }
