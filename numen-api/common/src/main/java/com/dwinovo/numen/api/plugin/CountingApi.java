@@ -19,7 +19,6 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
-import java.util.function.Function;
 import java.util.stream.Stream;
 
 /**
@@ -110,12 +109,6 @@ final class CountingApi implements NumenApi {
     @Override
     public Path configDir() {
         return door.configDir();
-    }
-
-    @Override
-    public void contributeBodyState(Function<NumenPlayer, String> fragment) {
-        door.contributeBodyState(fragment);
-        if (fragment != null) one(PluginRoster.Kind.BODY_STATE);
     }
 
     @Override

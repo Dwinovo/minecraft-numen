@@ -2,6 +2,7 @@ package com.dwinovo.numen.plugins.kubejs;
 
 import com.dwinovo.numen.api.CompanionEvent;
 import com.dwinovo.numen.api.NumenApi;
+import com.dwinovo.numen.api.Questions;
 import com.dwinovo.numen.api.entity.NumenPlayer;
 import com.dwinovo.numen.api.gear.GearSource;
 import dev.latvian.mods.rhino.util.HideFromJS;
@@ -10,13 +11,12 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
-import java.util.function.Function;
 
 /**
  * 脚本里声明的一个插件:往门里登记什么,只是一串记录。登记({@link #setup})把它们按序交给{@code NumenPlugins.register}拿到的那扇门——
  * 和 Java 插件的 setup 一样;撤回之后重登(管理员关了再开)再交一遍,所以声明时就读好的东西(函数的描述)不依赖那扇门。
  *
- * <p>脚本能做的就是门能做的:函数组、插件的说明、同伴事件、事件类型与发事件、身体状态片段、穿戴来源。动世界的事只能经函数里的
+ * <p>脚本能做的就是门能做的:函数组、插件的说明、同伴事件、事件类型与发事件、"这只实体怎么样"的回答者、穿戴来源。动世界的事只能经函数里的
  * {@link ScriptCall} 受权的几个动作,身体做了什么照常报告给模型。
  */
 public final class ScriptPlugin {
@@ -90,9 +90,18 @@ public final class ScriptPlugin {
         current.emit(companion, type, attrs, text, urgent);
     }
 
-    /** 每轮从她身上读一段状态,拼进她看到的身体状态;空串是此刻没有话说。 */
-    public void bodyState(Function<NumenPlayer, String> fragment) {
-        registrations.add(numen -> numen.contributeBodyState(fragment));
+    /**
+     * "这只实体怎么样"的一个回答者:声明它负责的字段、怎么读({@link ScriptDescriber}),标了 {@code everyTurn()} 的每一轮都出现在她的
+     * {@code <state>} 里。一个字段只有一个主人,字段名带自己的前缀。
+     *
+     * @param name 回答者的名字:小写字母开头,小写字母、数字、下划线,一个问题里不重名
+     * @throws IllegalArgumentException 描述不全
+     */
+    public void describeEntity(String name, Consumer<ScriptDescriber> declare) {
+        ScriptDescriber describer = new ScriptDescriber(namespace);
+        declare.accept(describer);
+        var built = describer.build();
+        registrations.add(numen -> numen.answer(Questions.ENTITY, name, built));
     }
 
     /**
