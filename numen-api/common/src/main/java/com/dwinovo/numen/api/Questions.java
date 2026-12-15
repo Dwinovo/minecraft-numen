@@ -14,6 +14,8 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.item.ItemStack;
 
+import java.util.Set;
+
 /**
  * Numen API 自己出的题,都列在这里。回答者经 {@link NumenApi#answer} 登记;原版的回答由 Numen 从同一扇门登记,和插件一个写法。
  */
@@ -22,23 +24,30 @@ public final class Questions {
     private Questions() {}
 
     /**
-     * 这一格方块是什么:她细看一格时,每个回答者说它认得的那部分(告示牌上的字、里面存着什么、你的模组的机器在干什么),各归在自己的
-     * 名字下,拼进这次"看"的结果。见 {@link Describer}。
+     * 这一格方块是什么:她细看一格时,每个回答者说它认得的那部分(告示牌上的字、里面存着什么、硬度、你的模组的机器在干什么),字段摊在
+     * 结果里和指认用的几项同一层。见 {@link Describer}。指认用的 {@code name}(方块 id)、{@code pos}、{@code distance} 出题的一方占着,
+     * 回答者声明不了。
      */
-    public static final Question<Describer<BlockPos>> BLOCK = Question.of("block");
+    public static final Question<Describer<BlockPos>> BLOCK =
+            Question.of("block", Set.of("name", "pos", "distance"), Describer::names);
 
     /**
-     * 这只实体是什么:她细看一只实体时,每个回答者说它认得的那部分(村民的职业、身上穿的拿的、驯没驯服),各归在自己的名字下。
-     * 见 {@link Describer}。
+     * 这只实体是什么:她细看一只实体时,每个回答者说它认得的那部分(血量、效果、村民的职业、驯没驯服),字段摊在结果里和指认用的几项
+     * 同一层。她自己、主人、村民问的是同一道题。见 {@link Describer}。指认用的 {@code id}、{@code type}、{@code pos}、{@code name}、
+     * {@code category}、{@code distance}、{@code owner}(归属来自 {@link #ENTITY_OWNER}、名字来自 {@link #ENTITY_NAME})出题的一方占着,
+     * 回答者声明不了。
      */
-    public static final Question<Describer<Entity>> ENTITY = Question.of("entity");
+    public static final Question<Describer<Entity>> ENTITY = Question.of("entity",
+            Set.of("id", "type", "pos", "name", "category", "distance", "owner"), Describer::names);
 
     /**
-     * 这一叠物品和一件新物品有什么不一样:每个回答者说它认得的那部分(附魔、里面装着什么、你的模组存在物品上的数据),各归在自己的
-     * 名字下。和新物品没有区别的一叠没人说话。背包清单里的每一种、回执里写到的每一叠都问一圈
+     * 这一叠物品和一件新物品有什么不一样:每个回答者说它认得的那部分(附魔、里面装着什么、你的模组存在物品上的数据),字段摊在结果里和指认
+     * 用的几项同一层。和新物品没有区别的一叠没人说话。背包清单里的每一种、回执里写到的每一叠都问一圈
      * ({@link com.dwinovo.numen.api.entity.StackLabel}),比细看一格方块问得勤。回答者只读这一叠,不改它。见 {@link Describer}。
+     * 指认用的 {@code item}、{@code count}、{@code kind} 出题的一方占着,回答者声明不了。
      */
-    public static final Question<Describer<ItemStack>> ITEM = Question.of("item");
+    public static final Question<Describer<ItemStack>> ITEM = Question.of("item",
+            Set.of("item", "count", "kind"), Describer::names);
 
     /**
      * 手里拿着这一叠、右键按在方块的这一面上,会对世界做哪几件事:每个回答者说它认得的那种物品(方块物品放下一格、桶倒出液体、

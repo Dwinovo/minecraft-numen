@@ -77,8 +77,7 @@ public class PerceptionGameTests {
         succeedWhen(helper, () -> {
             Checks.assertTrue(helper, storage.succeeded(), "reading the chest failed: " + storage.reply());
             String reply = storage.reply();
-            java.util.Map<?, ?> held = said(storage, "storage");
-            List<?> inventories = held != null && held.get("inventories") instanceof List<?> listed ? listed : List.of();
+            List<?> inventories = storage.field("inventories") instanceof List<?> listed ? listed : List.of();
             Checks.assertTrue(helper, inventories.size() == 1 && inventories.get(0) instanceof java.util.Map<?, ?>,
                     "the chest is not listed as exactly one storage: " + reply);
             java.util.Map<?, ?> inventory = (java.util.Map<?, ?>) inventories.get(0);
@@ -150,14 +149,8 @@ public class PerceptionGameTests {
         });
     }
 
-    /** 细看一样东西({@code minecraft.scan.block}、{@code minecraft.scan.entity})交回的 {@code details} 里这个回答者说的字段;它没说话是 null。 */
-    private static java.util.Map<?, ?> said(ToolRun scan, String answerer) {
-        return scan.field("details") instanceof java.util.Map<?, ?> details
-                && details.get(answerer) instanceof java.util.Map<?, ?> fields ? fields : null;
-    }
-
     /**
-     * 细看一只实体:一个有职业、有等级的村民,{@code details.villager} 里读得出这两样;列一片时的那几样(编号、种类)照样在。
+     * 细看一只实体:一个有职业、有等级的村民,{@code profession} 与 {@code trade_level} 两个字段读得出这两样;列一片时的那几样(编号、种类)照样在。
      */
     @GameTest(template = "floor16", timeoutTicks = 200, batch = "numen_perception")
     public static void scan_entity_reads_a_villagers_profession_and_level(GameTestHelper helper) {
@@ -175,8 +168,8 @@ public class PerceptionGameTests {
             Checks.assertTrue(helper, scan.succeeded() && "minecraft:villager".equals(scan.field("type"))
                             && com.dwinovo.numen.api.sdk.EntityLabel.of(villager).equals(scan.field("id")),
                     "the villager itself was not read: " + scan.reply());
-            Checks.assertTrue(helper, java.util.Map.of("profession", "minecraft:farmer", "level", 2L).equals(said(scan, "villager")),
-                    "details.villager does not carry the profession and the level: " + scan.reply());
+            Checks.assertTrue(helper, "minecraft:farmer".equals(scan.field("profession")) && Long.valueOf(2L).equals(scan.field("trade_level")),
+                    "the scan does not carry the profession and the level: " + scan.reply());
             villager.discard();
             CompanionFactory.despawn(helper.getLevel().getServer(), companion);
         });
@@ -240,7 +233,7 @@ public class PerceptionGameTests {
 
     /**
      * 盯着一只实体,等关于它知道的事里有点名的那个值({@code minecraft.time.watch}):她的狼站着,盯它最多 30 秒、等它坐下;十刻里它
-     * 还站着,还在盯;狼一坐下就交回,交回的那一份里 {@code details.tame.sitting} 是真——这条用例的时限远短于 30 秒,过得了就是没有等到头。
+     * 还站着,还在盯;狼一坐下就交回,交回的那一份里 {@code sitting} 是真——这条用例的时限远短于 30 秒,过得了就是没有等到头。
      */
     @GameTest(template = "floor16", timeoutTicks = 200, batch = "numen_perception")
     public static void time_watch_returns_the_moment_an_entity_is_as_named(GameTestHelper helper) {
@@ -248,7 +241,7 @@ public class PerceptionGameTests {
         var wolf = InteractGameTests.wolfAt(helper, new BlockPos(6, 2, 3));
         wolf.tame(companion);
         ToolRun watch = lua(companion, "return minecraft.time.watch(" + ref(wolf)
-                + ", {tame = {sitting = true}}, {timeout = 30}).details.tame.sitting");
+                + ", {sitting = true}, {timeout = 30}).sitting");
 
         steps(helper)
                 .thenIdle(10)
@@ -488,7 +481,7 @@ public class PerceptionGameTests {
         return rows.get(row + dz).charAt(col + 2 * dx);
     }
 
-    /** 看一块石头和一格空气:没人认得更多,{@code details} 是空表;方块本身的事照常读得出来。 */
+    /** 看一块石头和一格空气:没人认得更多,没有告示牌的字、熔炉的进度、存储这些字段;方块本身的事照常读得出来。 */
     @GameTest(template = "floor16", timeoutTicks = 200, batch = "numen_perception")
     public static void inspect_block_storage_on_stone_and_on_air(GameTestHelper helper) {
         BlockPos stone = helper.absolutePos(new BlockPos(5, 2, 3));
@@ -499,18 +492,19 @@ public class PerceptionGameTests {
         ToolRun onAir = lua(companion, "minecraft.scan.block(" + xyz(air) + ")");
 
         succeedWhen(helper, () -> {
-            Checks.assertTrue(helper, onStone.succeeded() && java.util.Map.of().equals(onStone.field("details")),
+            Checks.assertTrue(helper, onStone.succeeded() && onStone.field("front") == null && onStone.field("inventories") == null
+                            && onStone.field("fuel_seconds") == null && onStone.field("details") == null,
                     "stone was not reported with nothing more known: " + onStone.reply());
             Checks.assertTrue(helper, onAir.succeeded() && Boolean.TRUE.equals(onAir.field("is_air"))
-                            && java.util.Map.of().equals(onAir.field("details")),
+                            && onAir.field("front") == null && onAir.field("details") == null,
                     "air was not reported as air with nothing more known: " + onAir.reply());
             CompanionFactory.despawn(helper.getLevel().getServer(), companion);
         });
     }
 
     /**
-     * "这是什么"问的是登记着的回答者(control 0021):一块写了字的告示牌,原版的回答者说出牌上的字,插件登记的回答者说的归在它自己的
-     * 名字下、排在后面;旁边一个抛异常的回答者只丢它自己那一条,这次看照常读出来。
+     * "这是什么"问的是登记着的回答者(control 0021):一块写了字的告示牌,原版的回答者说出牌上的字,插件登记的回答者说的字段和它们摊在
+     * 同一层;旁边一个抛异常的回答者只丢它自己那一条,这次看照常读出来。
      */
     @GameTest(template = "floor16", timeoutTicks = 200, batch = "numen_perception")
     public static void a_plugins_describer_adds_its_entry_to_what_a_block_scan_says(GameTestHelper helper) {
@@ -521,14 +515,19 @@ public class PerceptionGameTests {
         NumenPlayer companion = spawnAt(helper, "gametest_reader", new BlockPos(3, 2, 3), false);
         // 回答者全服的同伴都问得到:只认这一条用例的那一格,不论成败都撤掉
         com.dwinovo.numen.api.NumenPlugins.register("gt_describe", numen -> {
-            numen.answer(com.dwinovo.numen.api.Questions.BLOCK, "gt_broken", (her, pos) -> {
-                if (sign.equals(pos)) {
-                    throw new IllegalStateException("a broken describer");
-                }
-                return null;
-            });
-            numen.answer(com.dwinovo.numen.api.Questions.BLOCK, "gt_describe", (her, pos) -> sign.equals(pos)
-                    ? java.util.Map.of("note", "gt_describe knows this sign") : null);
+            var text = com.dwinovo.numen.api.sdk.LuaCodecs.of(String.class, "gt");
+            numen.answer(com.dwinovo.numen.api.Questions.BLOCK, "gt_broken",
+                    com.dwinovo.numen.api.describe.Describer.<BlockPos>builder().field("gt_broken", text, "Never said.")
+                            .read((her, pos) -> {
+                                if (sign.equals(pos)) {
+                                    throw new IllegalStateException("a broken describer");
+                                }
+                                return null;
+                            }));
+            numen.answer(com.dwinovo.numen.api.Questions.BLOCK, "gt_describe",
+                    com.dwinovo.numen.api.describe.Describer.<BlockPos>builder().field("gt_note", text, "A note.")
+                            .read((her, pos) -> sign.equals(pos)
+                                    ? java.util.Map.of("gt_note", "gt_describe knows this sign") : null));
         });
         com.dwinovo.numen.api.gametest.TestCleanup.whenFinished(helper,
                 () -> com.dwinovo.numen.api.NumenPlugins.roster().withdraw("gt_describe"));
@@ -537,14 +536,12 @@ public class PerceptionGameTests {
         succeedWhen(helper, () -> {
             Checks.assertTrue(helper, scan.succeeded() && "minecraft:oak_sign".equals(scan.field("name")),
                     "the sign itself was not read: " + scan.reply());
-            Checks.assertTrue(helper, java.util.Map.of("front", List.of("Keep", "", "", ""), "back", List.of("", "", "", ""),
-                            "waxed", false).equals(said(scan, "sign")),
-                    "details.sign does not carry the sign's text: " + scan.reply());
-            Checks.assertTrue(helper, java.util.Map.of("note", "gt_describe knows this sign").equals(said(scan, "gt_describe")),
-                    "details does not carry what the plugin's answerer said under its name: " + scan.reply());
-            Checks.assertTrue(helper, scan.field("details") instanceof java.util.Map<?, ?> details
-                            && List.of("sign", "gt_describe").equals(List.copyOf(details.keySet())),
-                    "details is not the sign's entry with the plugin's after it and nothing else: " + scan.reply());
+            Checks.assertTrue(helper, List.of("Keep", "", "", "").equals(scan.field("front"))
+                            && List.of("", "", "", "").equals(scan.field("back")) && Boolean.FALSE.equals(scan.field("waxed")),
+                    "the scan does not carry the sign's text: " + scan.reply());
+            Checks.assertTrue(helper, "gt_describe knows this sign".equals(scan.field("gt_note")) && scan.field("gt_broken") == null,
+                    "the scan does not carry what the plugin's answerer said, flat beside the others: " + scan.reply());
+            Checks.assertTrue(helper, scan.field("details") == null, "the scan still has a details level: " + scan.reply());
             CompanionFactory.despawn(helper.getLevel().getServer(), companion);
         });
     }
