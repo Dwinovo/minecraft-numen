@@ -1391,7 +1391,6 @@ public final class ModLanguageData {
         adder.add(Keys.pluginAdds(PluginRoster.Kind.EVENT_LISTENER), "%s event listener(s)");
         adder.add(Keys.pluginAdds(PluginRoster.Kind.EVENT_TYPE),     "%s event type(s)");
         adder.add(Keys.pluginAdds(PluginRoster.Kind.GEAR_SOURCE),    "%s gear source(s)");
-        adder.add(Keys.pluginAdds(PluginRoster.Kind.BODY_STATE),     "%s body-state fragment(s)");
         adder.add(Keys.pluginAdds(PluginRoster.Kind.RANGED_WEAPON),  "%s ranged weapon(s)");
         adder.add(Keys.pluginAdds(PluginRoster.Kind.ANSWER),         "%s answerer(s) to extension questions");
         adder.add(Keys.pluginAdds(PluginRoster.Kind.COMPANION_OPTION), "%s companion setting(s)");
@@ -2224,7 +2223,6 @@ public final class ModLanguageData {
         adder.add(Keys.pluginAdds(PluginRoster.Kind.EVENT_LISTENER), "%s 个事件监听");
         adder.add(Keys.pluginAdds(PluginRoster.Kind.EVENT_TYPE),     "%s 种事件");
         adder.add(Keys.pluginAdds(PluginRoster.Kind.GEAR_SOURCE),    "%s 处穿戴来源");
-        adder.add(Keys.pluginAdds(PluginRoster.Kind.BODY_STATE),     "%s 段身体状态");
         adder.add(Keys.pluginAdds(PluginRoster.Kind.RANGED_WEAPON),  "%s 种远程武器");
         adder.add(Keys.pluginAdds(PluginRoster.Kind.ANSWER),         "%s 个扩展问题的回答者");
         adder.add(Keys.pluginAdds(PluginRoster.Kind.COMPANION_OPTION), "%s 项同伴设置");

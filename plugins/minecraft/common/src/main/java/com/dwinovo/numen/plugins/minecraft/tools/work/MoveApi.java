@@ -85,7 +85,8 @@ public final class MoveApi {
             + "(the account says so) and goes on from there.")
     @Note("Sitting in a boat, it sails to the water nearest the place; a place on land ends at the shore, still sitting "
             + "in the boat. Any other vehicle, or a place that is not a Pos or a column, fails at once and names "
-            + "`minecraft.use.dismount()`: a trip never steps off by itself.")
+            + "`minecraft.use.dismount()`: a trip never steps off by itself. Walking sails a boat over water; any other walk "
+            + "needs you to step off first. While you ride something, `riding` in <state> names it.")
     @Note("A Pos, Block or list of Blocks that can't be stood in, used or reached as asked, or an Entity that is gone, fails "
             + "at once with the reason and nothing starts.")
     @SeeAlso({"minecraft.move.fly", "minecraft.move.glide", "minecraft.move.away", "minecraft.move.follow", "minecraft.use.dismount", "numen.task.stop"})
