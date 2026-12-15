@@ -30,8 +30,8 @@ import java.util.function.Consumer;
  * 插件的登记处:{@code NumenPlugins.register("mymod", numen -> …)}。
  *
  * <h2>名字空间由登记者给出</h2>
- * 插件登记时写自己的 id(一般就是 mod id 或它的简写:{@code tlm}、{@code ftbquests}),拿到的那扇门只往这个名字空间里登记:组
- * {@code maid} 就是 {@code tlm.maid},模块 {@code skin.lua} 就是 {@code tlm.skin}。引擎自己的组({@code numen.task} 之类)在 {@link #NUMEN} 下,插件不借用它。
+ * 插件登记时写自己的 id(一般就是 mod id 或它的简写:{@code tlm}、{@code ftbquests}),拿到的那扇门只往这个名字空间里登记:函数
+ * {@code maids} 就是 {@code tlm.maids},库 {@code shape} 就是 {@code tlm.shape},模块 {@code tlm.lua} 的函数也加进 {@code tlm}。引擎自己的函数({@code numen.tasks} 之类)在 {@link #NUMEN} 下,插件不借用它。
  *
  * <h2>时机不必你操心</h2>
  * 插件在自己模组的构造期登记就行。Numen API 内部该就绪的东西各有各的时机(工具注册表在
@@ -58,10 +58,10 @@ public final class NumenPlugins {
     /**
      * 登记一个插件。可在任何时候调用,通常在你模组的构造期。
      *
-     * <p>登记里有一处会破坏系统(名字写不出来、组已经有主、函数绑定不了……),异常原样抛出,启动就此失败;那句话写着是哪个函数、
+     * <p>登记里有一处会破坏系统(名字写不出来、名字已经有主、函数绑定不了……),异常原样抛出,启动就此失败;那句话写着是哪个函数、
      * 哪一条。写法上的问题不拦,看 {@code ApiTester.lint} 的报告。
      *
-     * @param namespace 你的名字空间:小写字母开头,只含 [a-z0-9_];她的程序里你的函数都写成 {@code <namespace>.<组>.<动作>}
+     * @param namespace 你的名字空间:小写字母开头,只含 [a-z0-9_];她的程序里你的函数都写成 {@code <namespace>.<函数>},库里的写成 {@code <namespace>.<库>.<函数>}
      */
     public static void register(String namespace, NumenPlugin plugin) {
         register(namespace, Unloading.LIVE, plugin);
@@ -105,7 +105,7 @@ public final class NumenPlugins {
     }
 
     /**
-     * 引擎自己的登记(帮助、原版指令、手上的活、模块那几组):引擎是宿主不是插件,不进花名册、停用名单也管不着。
+     * 引擎自己的登记(帮助、原版指令、手上的活、模块):引擎是宿主不是插件,不进花名册、停用名单也管不着。
      * <b>Numen API 内部调用</b>。
      */
     public static void registerHost(NumenPlugin plugin) {
@@ -229,13 +229,23 @@ public final class NumenPlugins {
         }
 
         @Override
-        public void api(String group, String summary, Class<?> functions) {
-            open().add(com.dwinovo.numen.api.sdk.ApiRegistry.register(namespace, group, summary, functions));
+        public void api(Class<?> functions) {
+            open().add(com.dwinovo.numen.api.sdk.ApiRegistry.register(namespace, functions));
         }
 
         @Override
-        public void api(String group, String summary, java.util.List<com.dwinovo.numen.api.sdk.ApiFunction> functions) {
-            open().add(com.dwinovo.numen.api.sdk.ApiRegistry.register(namespace, group, summary, functions));
+        public void api(java.util.List<com.dwinovo.numen.api.sdk.ApiFunction> functions) {
+            open().add(com.dwinovo.numen.api.sdk.ApiRegistry.register(namespace, functions));
+        }
+
+        @Override
+        public void library(String name, String summary, Class<?> functions) {
+            open().add(com.dwinovo.numen.api.sdk.ApiRegistry.registerLibrary(namespace, name, summary, functions));
+        }
+
+        @Override
+        public void library(String name, String summary, java.util.List<com.dwinovo.numen.api.sdk.ApiFunction> functions) {
+            open().add(com.dwinovo.numen.api.sdk.ApiRegistry.registerLibrary(namespace, name, summary, functions));
         }
 
         @Override

@@ -13,7 +13,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * 要盖成的样子({@code minecraft.build.place}、{@code minecraft.build.diff} 收的那一个参数):一串格(Cells,每一格是那一格要放的方块,照
+ * 要盖成的样子({@code minecraft.build}、{@code minecraft.build_diff} 收的那一个参数):一串格(Cells,每一格是那一格要放的方块,照
  * {@code /setblock} 的写法)。这里是它的值转换的落点:Lua 里的写法(一团、一串 Block 或 Pos、或一格)都读成同一串。
  *
  * @param cells 一串格,至少一格

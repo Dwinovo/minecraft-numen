@@ -55,7 +55,7 @@ public record Arrival(Where to, How how, int range) {
     }
 
     /**
-     * {@code minecraft.move.walk}:没说距离,能站进去的格就站进去,方块与实体站不进去,走到旁边({@link #BESIDE});说了距离,走到离它不超过
+     * {@code minecraft.walk}:没说距离,能站进去的格就站进去,方块与实体站不进去,走到旁边({@link #BESIDE});说了距离,走到离它不超过
      * 这么远。
      *
      * @param distance 没说为 null
@@ -68,7 +68,7 @@ public record Arrival(Where to, How how, int range) {
         return to.beside() ? new Arrival(to, How.BESIDE, BESIDE) : new Arrival(to, How.AT, 0);
     }
 
-    /** {@code minecraft.move.away}:离 {@code from} 至少 {@code distance} 格。 */
+    /** {@code minecraft.move_away}:离 {@code from} 至少 {@code distance} 格。 */
     public static Arrival away(Where from, int distance) {
         return new Arrival(from, How.AWAY, checked(distance));
     }

@@ -19,7 +19,7 @@ import net.minecraft.world.level.block.state.properties.BedPart;
 
 import static com.dwinovo.numen.plugins.minecraft.gametest.GameTestKit.*;
 
-/** 睡觉:{@code minecraft.use.sleep} 躺进够得着的床,睡没睡着以服务端为准,睡不了就把原版的理由递回去。 */
+/** 睡觉:{@code minecraft.sleep} 躺进够得着的床,睡没睡着以服务端为准,睡不了就把原版的理由递回去。 */
 public class SleepGameTests {
 
     /** 夜里的批次前置:和平难度(附近没怪)+ 半夜。 */
@@ -39,7 +39,7 @@ public class SleepGameTests {
     public static void sleep_in_a_bed_within_reach(GameTestHelper helper) {
         placeBed(helper, new BlockPos(5, 2, 5));
         NumenPlayer companion = spawnAt(helper, "gametest_sleeper", new BlockPos(4, 2, 5), false);
-        ToolRun sleep = lua(companion, "minecraft.use.sleep()");
+        ToolRun sleep = lua(companion, "minecraft.sleep()");
 
         succeedWhen(helper, () -> {
             helper.assertTrue(sleep.done(), "use sleep has not replied");
@@ -69,7 +69,7 @@ public class SleepGameTests {
         helper.getLevel().addFreshEntity(zombie);
         NumenPlayer companion = spawnAt(helper, "gametest_wary", new BlockPos(4, 2, 5), false);
         BlockPos start = companion.blockPosition();
-        ToolRun sleep = lua(companion, "minecraft.use.sleep()");
+        ToolRun sleep = lua(companion, "minecraft.sleep()");
 
         succeedWhen(helper, () -> {
             helper.assertTrue(sleep.done(), "use sleep has not replied");
@@ -82,16 +82,16 @@ public class SleepGameTests {
         });
     }
 
-    /** 躺下之后 use.wake 起床:服务端确认她不再睡着。 */
+    /** 躺下之后 wake 起床:服务端确认她不再睡着。 */
     @GameTest(template = "floor16", timeoutTicks = 300, batch = "numen_sleep_night")
     public static void wake_gets_her_out_of_bed(GameTestHelper helper) {
         placeBed(helper, new BlockPos(5, 2, 5));
         NumenPlayer companion = spawnAt(helper, "gametest_riser", new BlockPos(4, 2, 5), false);
 
         Steps steps = steps(helper);
-        steps = call(helper, steps, companion, "minecraft.use.sleep()");
+        steps = call(helper, steps, companion, "minecraft.sleep()");
         steps = steps.thenWaitUntil(() -> helper.assertTrue(companion.isSleeping(), "she is not asleep"));
-        steps = call(helper, steps, companion, "minecraft.use.wake()");
+        steps = call(helper, steps, companion, "minecraft.wake()");
         steps.thenWaitUntil(() -> helper.assertTrue(!companion.isSleeping(), "she is still asleep"))
                 .thenExecute(() -> CompanionFactory.despawn(helper.getLevel().getServer(), companion)).thenSucceed();
     }

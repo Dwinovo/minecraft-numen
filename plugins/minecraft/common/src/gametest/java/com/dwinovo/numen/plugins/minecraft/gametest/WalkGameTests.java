@@ -19,8 +19,8 @@ import net.minecraft.world.entity.vehicle.Boat;
 import net.minecraft.world.level.block.Blocks;
 
 /**
- * 走路:{@code minecraft.move.walk} 与 {@code minecraft.move.away} 默认可挖可搭——不改地形走得到就不改,没找到路才挖才垫;路上世界变了接着从当时的位置走,不比对
- * 什么承诺;回执交代这一路(停在哪、还差多远、挖了放了几格);{@code minecraft.use.dismount} 从船上下来;坐着驾驭不了的东西当场拒绝。都从脚本的入口进。
+ * 走路:{@code minecraft.walk} 与 {@code minecraft.move_away} 默认可挖可搭——不改地形走得到就不改,没找到路才挖才垫;路上世界变了接着从当时的位置走,不比对
+ * 什么承诺;回执交代这一路(停在哪、还差多远、挖了放了几格);{@code minecraft.dismount} 从船上下来;坐着驾驭不了的东西当场拒绝。都从脚本的入口进。
  */
 public class WalkGameTests {
 
@@ -49,7 +49,7 @@ public class WalkGameTests {
         int wallBefore = roomCount(helper, 7, 7, Blocks.STONE);
         NumenPlayer companion = spawnAt(helper, "gametest_keeper", new BlockPos(7, 2, 7), false);
         BlockPos target = helper.absolutePos(OUTSIDE);
-        ToolRun walk = lua(companion, "return minecraft.move.walk(" + xyz(target) + ")");
+        ToolRun walk = lua(companion, "return minecraft.walk(" + xyz(target) + ")");
 
         succeedWhen(helper, () -> {
             helper.assertTrue(walk.done(), "move to has not finished");
@@ -96,7 +96,7 @@ public class WalkGameTests {
         NumenPlayer companion = spawnAt(helper, "gametest_promiser", new BlockPos(3, 2, 7), false);
         BlockPos start = companion.blockPosition();
         BlockPos goal = helper.absolutePos(new BlockPos(12, 2, 7));
-        ToolRun walk = lua(companion, "return minecraft.move.walk(" + xyz(goal) + ")");
+        ToolRun walk = lua(companion, "return minecraft.walk(" + xyz(goal) + ")");
         BlockPos low = helper.absolutePos(new BlockPos(7, 2, 7));
         boolean[] walled = new boolean[1];
         helper.onEachTick(() -> {
@@ -138,7 +138,7 @@ public class WalkGameTests {
         level.setBlockAndUpdate(plate, Blocks.STONE_PRESSURE_PLATE.defaultBlockState());
         NumenPlayer companion = spawnAt(helper, "gametest_plate_walker", new BlockPos(3, 2, 7), false);
         BlockPos goal = helper.absolutePos(new BlockPos(12, 2, 7));
-        ToolRun walk = lua(companion, "return minecraft.move.walk(" + xyz(goal) + ")");
+        ToolRun walk = lua(companion, "return minecraft.walk(" + xyz(goal) + ")");
 
         succeedWhen(helper, () -> {
             helper.assertTrue(walk.done(), "the walk has not finished");
@@ -168,7 +168,7 @@ public class WalkGameTests {
         int wallBefore = roomCount(helper, 7, 7, Blocks.OAK_PLANKS);
         NumenPlayer companion = spawnAt(helper, "gametest_plate_house", new BlockPos(7, 2, 6), false);
         BlockPos target = helper.absolutePos(new BlockPos(7, 2, 12));
-        ToolRun walk = lua(companion, "return minecraft.move.walk(" + xyz(target) + ")");
+        ToolRun walk = lua(companion, "return minecraft.walk(" + xyz(target) + ")");
 
         succeedWhen(helper, () -> {
             helper.assertTrue(walk.done(), "the walk has not finished");
@@ -182,13 +182,13 @@ public class WalkGameTests {
         });
     }
 
-    /** {@code minecraft.move.away}:离开一处至少几格,停下时离它够远,回执说还差 0。 */
+    /** {@code minecraft.move_away}:离开一处至少几格,停下时离它够远,回执说还差 0。 */
     @GameTest(template = "floor16", timeoutTicks = 200, batch = ON_FOOT)
     public static void away_gets_far_enough_from_a_place(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         NumenPlayer companion = spawnAt(helper, "gametest_skittish", new BlockPos(7, 2, 7), false);
         BlockPos danger = helper.absolutePos(new BlockPos(8, 2, 8));
-        ToolRun away = lua(companion, "return minecraft.move.away(" + xyz(danger) + ", 6)");
+        ToolRun away = lua(companion, "return minecraft.move_away(" + xyz(danger) + ", 6)");
 
         succeedWhen(helper, () -> {
             helper.assertTrue(away.done(), "away has not finished");
@@ -204,7 +204,7 @@ public class WalkGameTests {
         });
     }
 
-    /** {@code minecraft.use.dismount}:坐在船上的她下来,交回下来了什么、站在哪;什么都没坐时是失败。 */
+    /** {@code minecraft.dismount}:坐在船上的她下来,交回下来了什么、站在哪;什么都没坐时是失败。 */
     @GameTest(template = "floor16", timeoutTicks = 200, batch = ON_FOOT)
     public static void dismount_steps_off_the_boat(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
@@ -220,7 +220,7 @@ public class WalkGameTests {
         steps(helper)
                 .thenExecute(() -> {
                     helper.assertTrue(companion.getVehicle() == boat, "she did not board the boat");
-                    off[0] = lua(companion, "return minecraft.use.dismount()");
+                    off[0] = lua(companion, "return minecraft.dismount()");
                 })
                 .thenWaitUntil(() -> helper.assertTrue(off[0].done(), "dismount has not replied"))
                 .thenExecute(() -> {
@@ -228,7 +228,7 @@ public class WalkGameTests {
                             "she is still in the boat: " + off[0].receipt());
                     helper.assertTrue(returned(off[0]).get("vehicle").getAsString().contains("boat"),
                             "the reply does not say what she stepped off: " + off[0].receipt());
-                    again[0] = lua(companion, "minecraft.use.dismount()");
+                    again[0] = lua(companion, "minecraft.dismount()");
                 })
                 .thenWaitUntil(() -> helper.assertTrue(again[0].done(), "the second dismount has not replied"))
                 .thenExecute(() -> {
@@ -241,7 +241,7 @@ public class WalkGameTests {
     }
 
     /**
-     * 坐着驾驭不了的东西:走路的一趟当场拒绝(没有任务编号、她还坐着),说清下一步是 {@code minecraft.use.dismount()};从不自己下车。
+     * 坐着驾驭不了的东西:走路的一趟当场拒绝(没有任务编号、她还坐着),说清下一步是 {@code minecraft.dismount()};从不自己下车。
      */
     @GameTest(template = "floor16", timeoutTicks = 200, batch = ON_FOOT)
     public static void a_walk_while_riding_a_minecart_is_refused_and_never_steps_off(GameTestHelper helper) {
@@ -252,15 +252,15 @@ public class WalkGameTests {
         cart.moveTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0, 0);
         level.addFreshEntity(cart);
         companion.startRiding(cart, true);
-        ToolRun walk = lua(companion, "minecraft.move.walk(" + xyz(helper.absolutePos(new BlockPos(12, 2, 12))) + ")");
-        ToolRun away = lua(companion, "minecraft.move.away(" + xyz(helper.absolutePos(new BlockPos(9, 2, 9))) + ", 5)");
+        ToolRun walk = lua(companion, "minecraft.walk(" + xyz(helper.absolutePos(new BlockPos(12, 2, 12))) + ")");
+        ToolRun away = lua(companion, "minecraft.move_away(" + xyz(helper.absolutePos(new BlockPos(9, 2, 9))) + ", 5)");
 
         succeedWhen(helper, () -> {
             helper.assertTrue(walk.done() && away.done(), "the refusals have not replied");
             for (ToolRun refused : new ToolRun[] {walk, away}) {
-                helper.assertTrue(!refused.ranToTheEnd() && refused.tasks("minecraft.move.walk").isEmpty()
-                                && refused.receipt().contains("minecraft.use.dismount()"),
-                        "riding should refuse the walk and name minecraft.use.dismount(): " + refused.receipt());
+                helper.assertTrue(!refused.ranToTheEnd() && refused.tasks("minecraft.walk").isEmpty()
+                                && refused.receipt().contains("minecraft.dismount()"),
+                        "riding should refuse the walk and name minecraft.dismount(): " + refused.receipt());
             }
             helper.assertTrue(companion.getVehicle() == cart, "the walk stepped off by itself");
             cart.discard();
@@ -297,7 +297,7 @@ public class WalkGameTests {
         longFloor(helper);
         NumenPlayer companion = spawnAt(helper, "gametest_wanderer2", new BlockPos(2, 1, 12), false);
         BlockPos far = helper.absolutePos(new BlockPos(210, 1, 12));
-        ToolRun walk = lua(companion, "return minecraft.move.walk({x = " + far.getX() + ", z = " + far.getZ() + "})");
+        ToolRun walk = lua(companion, "return minecraft.walk({x = " + far.getX() + ", z = " + far.getZ() + "})");
 
         succeedWhen(helper, () -> {
             helper.assertTrue(walk.done(), "the walk has not finished");
@@ -322,7 +322,7 @@ public class WalkGameTests {
         wallAcross(helper, 150, Blocks.STONE);
         NumenPlayer companion = spawnAt(helper, "gametest_pioneer", new BlockPos(2, 1, 12), false);
         BlockPos goal = helper.absolutePos(new BlockPos(210, 1, 12));
-        ToolRun walk = lua(companion, "return minecraft.move.walk(" + xyz(goal) + ")");
+        ToolRun walk = lua(companion, "return minecraft.walk(" + xyz(goal) + ")");
 
         succeedWhen(helper, () -> {
             helper.assertTrue(walk.done(), "the walk has not finished");
@@ -354,12 +354,12 @@ public class WalkGameTests {
         BlockPos home = companion.blockPosition();
         ToolRun[] runs = {null, null};
         steps(helper)
-                .thenExecute(() -> runs[0] = lua(companion, "return minecraft.move.walk(" + xyz(perch) + ")"))
+                .thenExecute(() -> runs[0] = lua(companion, "return minecraft.walk(" + xyz(perch) + ")"))
                 .thenWaitUntil(() -> helper.assertTrue(runs[0].done(), "the climb has not finished"))
                 .thenExecute(() -> {
                     helper.assertTrue(runs[0].succeeded() && companion.blockPosition().distSqr(perch) <= 2,
                             "she did not get up: " + runs[0].outcome());
-                    runs[1] = lua(companion, "return minecraft.move.walk(" + xyz(home) + ")");
+                    runs[1] = lua(companion, "return minecraft.walk(" + xyz(home) + ")");
                 })
                 .thenWaitUntil(() -> helper.assertTrue(runs[1].done(), "the way back has not finished"))
                 .thenExecute(() -> {
@@ -400,7 +400,7 @@ public class WalkGameTests {
         companion.getInventory().add(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.IRON_PICKAXE));
         companion.getInventory().add(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.COBBLESTONE, 32));
         BlockPos upstairs = helper.absolutePos(new BlockPos(21, 6, 23));
-        ToolRun walk = lua(companion, "return minecraft.move.walk(" + xyz(upstairs) + ")");
+        ToolRun walk = lua(companion, "return minecraft.walk(" + xyz(upstairs) + ")");
 
         succeedWhen(helper, () -> {
             helper.assertTrue(walk.done(), "the walk has not finished");
@@ -436,7 +436,7 @@ public class WalkGameTests {
         companion.getInventory().add(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.IRON_PICKAXE));
         companion.getInventory().add(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.COBBLESTONE, 32));
         BlockPos centre = helper.absolutePos(new BlockPos(24, 1, 24));
-        ToolRun walk = lua(companion, "return minecraft.move.walk(" + xyz(centre) + ")");
+        ToolRun walk = lua(companion, "return minecraft.walk(" + xyz(centre) + ")");
 
         succeedWhen(helper, () -> {
             helper.assertTrue(walk.done(), "the walk has not finished");
@@ -483,7 +483,7 @@ public class WalkGameTests {
         companion.getInventory().add(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.IRON_PICKAXE));
         companion.getInventory().add(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.COBBLESTONE, 32));
         BlockPos goal = helper.absolutePos(new BlockPos(28, 2, 24));
-        ToolRun walk = lua(companion, "return minecraft.move.walk(" + xyz(goal) + ")");
+        ToolRun walk = lua(companion, "return minecraft.walk(" + xyz(goal) + ")");
         boolean[] touched = {false};
 
         succeedWhen(helper, () -> {

@@ -50,13 +50,12 @@ public final class TradeApi {
     private TradeApi() {}
 
     public static void install(NumenApi numen) {
-        numen.api("trade", "Trading with a villager or a wandering trader: see what it offers, make one of its trades.",
-                TradeApi.class);
+        numen.api(TradeApi.class);
     }
 
     /** 一笔交易。 */
     @Doc("One trade a villager or wandering trader offers.")
-    public record TradeOffer(@Doc("Its number, from 1: what minecraft.trade.buy takes.") int offer,
+    public record TradeOffer(@Doc("Its number, from 1: what minecraft.trade takes.") int offer,
                              @Doc("What it asks for: one stack, or two.") List<Stations.Product> asks,
                              @Doc("What it gives.") Stations.Product gives,
                              @Doc("How many times it has been made since the last restock.") int uses,
@@ -78,15 +77,15 @@ public final class TradeApi {
                                  + "all.") Optional<String> stopped) {}
 
     /** 哪只商人。 */
-    public record Trader(@Doc("The villager or wandering trader: an Entity from minecraft.scan.entities, or its id "
+    public record Trader(@Doc("The villager or wandering trader: an Entity from minecraft.entities, or its id "
             + "(villager@3f9a1c).") EntityRef trader) {}
 
     @Fn("Every trade a villager or wandering trader offers.")
-    @Example("for _, o in ipairs(minecraft.trade.offers(\"villager@3f9a1c\").offers) do print(o.offer, o.gives.item, o.sold_out) end")
+    @Example("for _, o in ipairs(minecraft.trade_offers(\"villager@3f9a1c\").offers) do print(o.offer, o.gives.item, o.sold_out) end")
     @Note("Walks up to the trader when it is out of reach, reads its trades and steps back out of the trade; nothing "
             + "is bought.")
-    @SeeAlso("minecraft.trade.buy")
-    public static Pending<TradeOffers> offers(ServerCall call, Trader args) {
+    @SeeAlso("minecraft.trade")
+    public static Pending<TradeOffers> tradeOffers(ServerCall call, Trader args) {
         Entity trader = call.entity(args.trader());
         AtomicReference<TradeOffers> read = new AtomicReference<>();
         return Stations.at(call, args.trader(), MerchantMenu.class, KIND, List.of(new Deed((menu, her) -> {
@@ -96,31 +95,31 @@ public final class TradeApi {
     }
 
     /** 和谁、做哪一笔、做几次。 */
-    public record Buy(@Doc("The villager or wandering trader: an Entity from minecraft.scan.entities, or its id "
+    public record Buy(@Doc("The villager or wandering trader: an Entity from minecraft.entities, or its id "
             + "(villager@3f9a1c).") EntityRef trader,
-                      @Doc("Which trade, by its number in minecraft.trade.offers.") int offer,
+                      @Doc("Which trade, by its number in minecraft.trade_offers.") int offer,
                       @Doc("How many times to make it.") @Omitted("once") @Positional Optional<Integer> times) {}
 
     @Fn("Make one of a trader's trades, once or several times, paying from your inventory.")
-    @Example("minecraft.trade.buy(\"villager@3f9a1c\", 1)")
-    @Example("local b = minecraft.trade.buy(\"villager@3f9a1c\", 2, 4) print(b.trades, b.got.count)")
+    @Example("minecraft.trade(\"villager@3f9a1c\", 1)")
+    @Example("local b = minecraft.trade(\"villager@3f9a1c\", 2, 4) print(b.trades, b.got.count)")
     @Note("Walks up to the trader when it is out of reach and makes the trade times times; what you get goes into "
             + "your inventory.")
     @Note("Returns how many trades were made and what you got. It makes fewer than asked, and says why in stopped, "
             + "when the trade sells out or your payment runs out on the way. It fails when not even one can be made, "
             + "saying what the trade asks for and how many you carry, and when your inventory has no room for what "
             + "it gives.")
-    @SeeAlso("minecraft.trade.offers")
-    public static Pending<Bought> buy(ServerCall call, Buy args) {
+    @SeeAlso("minecraft.trade_offers")
+    public static Pending<Bought> trade(ServerCall call, Buy args) {
         int n = args.offer();
         if (n < 1) {
             throw new ApiError(ErrorKind.BAD_ARGUMENT, "trades are numbered from 1; " + n + " is not one",
-                    Call.of("minecraft.trade.offers", args.trader()));
+                    Call.of("minecraft.trade_offers", args.trader()));
         }
         Integer times = Stations.count("times", args.times());
         AtomicReference<Bought> bought = new AtomicReference<>();
         return Stations.at(call, args.trader(), MerchantMenu.class, KIND, List.of(new Deed((menu, her) ->
-                buy((MerchantMenu) menu, her, n, times == null ? 1 : times, Call.of("minecraft.trade.offers", args.trader()),
+                buy((MerchantMenu) menu, her, n, times == null ? 1 : times, Call.of("minecraft.trade_offers", args.trader()),
                         bought))), bought::get);
     }
 

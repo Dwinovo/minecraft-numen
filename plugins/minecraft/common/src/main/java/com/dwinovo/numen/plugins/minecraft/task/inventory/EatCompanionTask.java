@@ -117,7 +117,7 @@ public final class EatCompanionTask extends AbstractCompanionTask<EatItemTaskRec
         }
     }
 
-    /** 吃了什么、吃完血量与饥饿:{@code minecraft.inv.eat} 交回的值。 */
+    /** 吃了什么、吃完血量与饥饿:{@code minecraft.eat} 交回的值。 */
     public record Ate(String item, double hp, int hunger) {}
 
     @Override

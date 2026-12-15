@@ -40,7 +40,7 @@ import static com.dwinovo.numen.plugins.minecraft.gametest.GameTestKit.*;
 /**
  * 程序从入口跑:模型一次回复里的一段程序,经内脑派发的同一个顺序({@link GameTestKit#round})逐个派 API 调用——占身体的等它收尾
  * 再往下走;成功直接返回值、失败抛错,程序按它分支;主人停止或开口时停在调用之间,回执如实写停在哪一行;一段程序扫到
- * 埋在石头里的矿、交给 minecraft.work.dig 挖空;计划写进回执,对话流据此画清单。
+ * 埋在石头里的矿、交给 minecraft.dig 挖空;计划写进回执,对话流据此画清单。
  */
 public class ScriptGameTests {
 
@@ -58,7 +58,7 @@ public class ScriptGameTests {
         return receipt(round, call).get("message").getAsString();
     }
 
-    /** 两行 {@code minecraft.build.place}:一行做完(那件活收尾)才派下一行,两格都拆掉;回执按行各一句,点出那件活的收尾。 */
+    /** 两行 {@code minecraft.build}:一行做完(那件活收尾)才派下一行,两格都拆掉;回执按行各一句,点出那件活的收尾。 */
     @GameTest(template = "floor16", timeoutTicks = 200, batch = "numen_scripts")
     public static void a_program_runs_its_calls_in_order(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
@@ -68,8 +68,8 @@ public class ScriptGameTests {
         level.setBlockAndUpdate(first, Blocks.STONE.defaultBlockState());
         level.setBlockAndUpdate(second, Blocks.STONE.defaultBlockState());
         LlmToolCall script = programCall("""
-                minecraft.build.place({{name = "air", pos = %s}})
-                minecraft.build.place({{name = "air", pos = %s}})
+                minecraft.build({{name = "air", pos = %s}})
+                minecraft.build({{name = "air", pos = %s}})
                 """.formatted(xyz(first), xyz(second)));
         Round round = round(helper, her, script);
 
@@ -80,7 +80,7 @@ public class ScriptGameTests {
             helper.assertTrue(level.getBlockState(first).isAir() && level.getBlockState(second).isAir(),
                     "not both cells were cleared: " + msg);
             helper.assertTrue(msg.startsWith("ok · 2 calls"), msg);
-            helper.assertTrue(msg.matches("(?s).*\nstderr:\nline 1 minecraft\\.build\\.place: .*\nline 2 minecraft\\.build\\.place: .*"),
+            helper.assertTrue(msg.matches("(?s).*\nstderr:\nline 1 minecraft\\.build: .*\nline 2 minecraft\\.build: .*"),
                     "a line did not wait for its task to finish and report its account: " + msg);
             CompanionFactory.despawn(level.getServer(), her);
         });
@@ -95,8 +95,8 @@ public class ScriptGameTests {
         BlockPos kept = helper.absolutePos(new BlockPos(4, 2, 2));
         level.setBlockAndUpdate(kept, Blocks.STONE.defaultBlockState());
         LlmToolCall script = programCall("""
-                minecraft.move.walk({x = %d, z = %d})
-                minecraft.build.place({{name = "air", pos = %s}})
+                minecraft.walk({x = %d, z = %d})
+                minecraft.build({{name = "air", pos = %s}})
                 """.formatted(far.getX(), far.getZ(), xyz(kept)));
         Round round = round(helper, her, script);
 
@@ -116,7 +116,7 @@ public class ScriptGameTests {
                     helper.assertTrue(round.result(script) == null, "the cut-off turn was handed a result");
                     String msg = JsonParser.parseString(round.programReceipt()).getAsJsonObject().get("message")
                             .getAsString();
-                    helper.assertTrue(msg.matches("(?s)The script stopped at line 1 \\(minecraft\\.move\\.walk\\) after 1 call: "
+                    helper.assertTrue(msg.matches("(?s)The script stopped at line 1 \\(minecraft\\.walk\\) after 1 call: "
                             + "this turn was cut off; t\\d+ was stopped too\\. Nothing after that ran\\..*"), msg);
                     helper.assertTrue(level.getBlockState(kept).is(Blocks.STONE), "the line after the stop ran");
                     CompanionFactory.despawn(level.getServer(), her);
@@ -131,8 +131,8 @@ public class ScriptGameTests {
         NumenPlayer her = spawnAt(helper, "gametest_lua_spoken", new BlockPos(2, 2, 2), false);
         BlockPos far = helper.absolutePos(new BlockPos(13, 2, 13));
         LlmToolCall script = programCall("""
-                minecraft.move.walk({x = %d, z = %d})
-                minecraft.move.walk({x = %d, z = %d})
+                minecraft.walk({x = %d, z = %d})
+                minecraft.walk({x = %d, z = %d})
                 """.formatted(far.getX(), far.getZ(), far.getX() - 10, far.getZ()));
         Round round = round(helper, her, script);
 
@@ -143,10 +143,10 @@ public class ScriptGameTests {
                 .thenWaitUntil(() -> helper.assertTrue(round.hasSettled(), "the script did not stop when the owner spoke"))
                 .thenExecute(() -> {
                     String msg = message(round, script);
-                    helper.assertTrue(msg.matches("(?s)The script stopped at line 1 \\(minecraft\\.move\\.walk\\) after 1 call: "
+                    helper.assertTrue(msg.matches("(?s)The script stopped at line 1 \\(minecraft\\.walk\\) after 1 call: "
                             + "your owner spoke; t\\d+ keeps running\\..*"), msg);
                     TaskRecord<?> now = CompanionTickDispatcher.currentTaskFor(her.getUUID());
-                    helper.assertTrue(now != null && now.getToolName().equals("minecraft.move.walk"),
+                    helper.assertTrue(now != null && now.getToolName().equals("minecraft.walk"),
                             "the walk is no longer running: " + now);
                     CompanionFactory.despawn(level.getServer(), her);
                 })
@@ -154,7 +154,7 @@ public class ScriptGameTests {
     }
 
     /**
-     * 扫到的一团原样交给挖:四颗铁矿埋在一块石头里,一段程序扫到它们,把那一团交给 {@code minecraft.work.dig}——它自己走到够得着的
+     * 扫到的一团原样交给挖:四颗铁矿埋在一块石头里,一段程序扫到它们,把那一团交给 {@code minecraft.dig}——它自己走到够得着的
      * 地方,把交给它的挖到一格不剩,交回的 {@code dug} 是挖了几格;挖出来的落在地上,程序再一件件走过去,铁都进了包。
      */
     @GameTest(template = "floor20", timeoutTicks = 366, batch = "numen_scripts")
@@ -173,19 +173,19 @@ public class ScriptGameTests {
         NumenPlayer her = spawnAt(helper, "gametest_lua_mine", new BlockPos(9, 7, 9), false);
         her.getInventory().add(new ItemStack(Items.IRON_PICKAXE));
         LlmToolCall run = programCall("""
-                local r = minecraft.work.dig(minecraft.scan.vein(minecraft.scan.nearest_block("minecraft:iron_ore", {radius = 8})))
-                for _, item in ipairs(r.on_ground) do pcall(minecraft.move.walk, item) end
+                local r = minecraft.dig(minecraft.vein(minecraft.find_block("minecraft:iron_ore", {radius = 8})))
+                for _, item in ipairs(r.on_ground) do pcall(minecraft.walk, item) end
                 return r.dug""");
         Round[] round = new Round[1];
 
         steps(helper)
                 .thenExecute(() -> round[0] = round(helper, her, run))
                 .thenWaitUntil(() -> {
-                    helper.assertTrue(round[0].hasSettled(), "minecraft.work.dig has not finished");
+                    helper.assertTrue(round[0].hasSettled(), "minecraft.dig has not finished");
                     String msg = message(round[0], run);
                     helper.assertTrue(msg.startsWith("ok · "), msg);
                     helper.assertTrue(round[0].data().get("returned").getAsInt()
-                            >= ores.size(), "minecraft.work.dig did not return the cells it dug: " + msg);
+                            >= ores.size(), "minecraft.dig did not return the cells it dug: " + msg);
                     for (BlockPos ore : ores) {
                         helper.assertTrue(!level.getBlockState(ore).is(Blocks.IRON_ORE),
                                 "ore left at " + ore + ": " + msg);
@@ -229,7 +229,7 @@ public class ScriptGameTests {
         helper.succeed();
     }
 
-    /** 一只实体原样就是一处地方:{@code minecraft.scan.entities} 列出的那头牛交给 {@code minecraft.move.walk},她走到牛跟前。 */
+    /** 一只实体原样就是一处地方:{@code minecraft.entities} 列出的那头牛交给 {@code minecraft.walk},她走到牛跟前。 */
     @GameTest(template = "floor16", timeoutTicks = 200, batch = "numen_scripts")
     public static void an_entity_a_scan_found_is_a_place_to_walk_to(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
@@ -241,8 +241,8 @@ public class ScriptGameTests {
         cow.setNoAi(true);
         level.addFreshEntity(cow);
         LlmToolCall script = programCall("""
-                local cow = minecraft.scan.entities("passive", {radius = 20})[1]
-                minecraft.move.walk(cow)
+                local cow = minecraft.entities("passive", {radius = 20})[1]
+                minecraft.walk(cow)
                 return cow.id
                 """);
         Round round = round(helper, her, script);
@@ -281,7 +281,7 @@ public class ScriptGameTests {
 
     static {
         if (GameTestKit.numenTestsEnabled()) {
-            NumenPlugins.register("gt", numen -> numen.api("gt_client",
+            NumenPlugins.register("gt", numen -> numen.library("gt_client",
                     "Test fixture: functions only the owner's client answers.", ClientFns.class));
         }
     }
@@ -300,7 +300,7 @@ public class ScriptGameTests {
 
     static {
         if (GameTestKit.numenTestsEnabled()) {
-            NumenPlugins.registerForClientMod("gtcm", "gametest_pad_mod", numen -> numen.api("pad",
+            NumenPlugins.registerForClientMod("gtcm", "gametest_pad_mod", numen -> numen.library("pad",
                     "Test fixture: a client-only mod's functions.", PadFns.class));
         }
     }
@@ -325,7 +325,7 @@ public class ScriptGameTests {
                 })
                 .thenExecute(() -> ServerPrograms.run(her, her.getUUID(), owner.getUUID(),
                         new ServerPrograms.Request("wire-" + UUID.randomUUID(), """
-                        local me = minecraft.status.self()
+                        local me = minecraft.self()
                         local words = gt.gt_client.hello()
                         return me.name .. ":" .. words
                         """, Modules.of(her.getUUID()), true), ServerSeats.transport(), CallObserver.NONE, result::set))
@@ -377,9 +377,9 @@ public class ScriptGameTests {
         NumenPlayer her = spawnAt(helper, "gametest_sourced", new BlockPos(2, 2, 2), false);
         ServerPlayer owner = presentOwner(helper, her, "gametest_sourced_owner");
         OwnerSeat seat = OwnerSeat.sit(her, owner, "gametest_sourced");
-        NumenPlugins.register("gtk", numen -> numen.api("lookup", "Fixture lookups.", LookupClient.class));
+        NumenPlugins.register("gtk", numen -> numen.library("lookup", "Fixture lookups.", LookupClient.class));
         NumenPlugins.registerForClientMod("gtm", "gametest_machine_mod",
-                numen -> numen.api("lookup", "Fixture lookups of a mod the owner lacks.", LookupClient.class));
+                numen -> numen.library("lookup", "Fixture lookups of a mod the owner lacks.", LookupClient.class));
         AtomicReference<Program.Outcome> result = new AtomicReference<>();
         Runnable run = () -> ServerPrograms.run(her, her.getUUID(), owner.getUUID(),
                 new ServerPrograms.Request("sources-" + UUID.randomUUID(), """

@@ -24,7 +24,7 @@ import java.util.Comparator;
 import java.util.Optional;
 
 /**
- * {@code minecraft.move}:移动——走到一处({@code walk})、用创造飞行飞到一处({@code fly})、用鞘翅滑翔到一列附近({@code glide})、离开某物({@code away})、
+ * 移动——走到一处({@code walk})、用创造飞行飞到一处({@code fly})、用鞘翅滑翔到一列附近({@code glide})、离开某物({@code away})、
  * 跟着谁走一阵({@code follow})。走只走(默认可挖可搭,不改地形走得到就不改),从不飞,{@code away}、{@code follow} 同样;{@code fly} 只用创造飞行,{@code glide} 只用鞘翅。
  * 用哪种由调用方说,寻路不比价钱;能不能动哪一格由权限层在动手那一刻决定,不在这里判。模型只说去哪、多近算到,怎么走(怎么飞)归寻路。
  */
@@ -43,11 +43,7 @@ public final class MoveApi {
 
     public static void install(NumenApi numen) {
         numen.codec(Where.class, Where.CODEC);
-        numen.api("move", "Moving, one verb for each way of going. `walk` goes to a place on foot: walking and swimming, digging and "
-                + "building only where it finds no way on foot. `fly` goes to a place with creative flight, when you may fly, and "
-                + "hovers there. `glide` crosses a long way on the elytra you wear and lands near a column. `away` and `follow` "
-                + "go on foot. A trip ends with the account of how it went.",
-                MoveApi.class);
+        numen.api(MoveApi.class);
     }
 
     /** 去哪儿、多近算到:走与飞同一份。 */
@@ -58,13 +54,13 @@ public final class MoveApi {
                                + Arrival.BESIDE + " blocks)") @Positional Optional<Integer> distance) {}
 
     @Fn("Go to a place on foot: walk and swim, dig and build where it finds no way on foot. It never flies.")
-    @Example("minecraft.move.walk({x = 120, y = 64, z = -35})")
-    @Example("minecraft.move.walk(minecraft.scan.nearest_block(\"iron_ore\"))")
-    @Example("minecraft.move.walk(creeper, 6)")
-    @Example("minecraft.move.walk({x = 120, z = -35})")
-    @Example("minecraft.move.walk({y = 12})")
-    @Note("Use it for ordinary trips over ground you can reach. `minecraft.move.fly` (when you may fly) crosses what can't be "
-            + "walked; `minecraft.move.glide` crosses long open distances on an elytra.")
+    @Example("minecraft.walk({x = 120, y = 64, z = -35})")
+    @Example("minecraft.walk(minecraft.find_block(\"iron_ore\"))")
+    @Example("minecraft.walk(creeper, 6)")
+    @Example("minecraft.walk({x = 120, z = -35})")
+    @Example("minecraft.walk({y = 12})")
+    @Note("Use it for ordinary trips over ground you can reach. `minecraft.fly` (when you may fly) crosses what can't be "
+            + "walked; `minecraft.glide` crosses long open distances on an elytra.")
     @Note("Background work with an end: it returns when you are there or can't get further, and says how it went: where you "
             + "stand, how far you still were from where you were heading, how many blocks it broke and placed, what your "
             + "owner and the rules ruled about the cells it wanted to change. A trip that stops short fails with its "
@@ -78,35 +74,35 @@ public final class MoveApi {
             + "trip: it plans around it, and fails with kind denied when there is no way around. It never digs the block "
             + "under its feet or gravel overhead, never lets liquid in, and takes a drop only as high as your health "
             + "allows.")
-    @Note("Walking to a dropped item (an Item of `minecraft.scan.entities(\"item\")`, or its id) ends where you pick it up: "
+    @Note("Walking to a dropped item (an Item of `minecraft.entities(\"item\")`, or its id) ends where you pick it up: "
             + "it goes into your inventory as you get there, once its pickup_delay has run out and when you have room "
             + "for it.")
     @Note("With creative flight on it still walks: if you are flying when it starts it first comes down to the ground "
             + "(the account says so) and goes on from there.")
     @Note("Sitting in a boat, it sails to the water nearest the place; a place on land ends at the shore, still sitting "
             + "in the boat. Any other vehicle, or a place that is not a Pos or a column, fails at once and names "
-            + "`minecraft.use.dismount()`: a trip never steps off by itself. Walking sails a boat over water; any other walk "
+            + "`minecraft.dismount()`: a trip never steps off by itself. Walking sails a boat over water; any other walk "
             + "needs you to step off first. While you ride something, `riding` in <state> names it.")
     @Note("A Pos, Block or list of Blocks that can't be stood in, used or reached as asked, or an Entity that is gone, fails "
             + "at once with the reason and nothing starts.")
-    @SeeAlso({"minecraft.move.fly", "minecraft.move.glide", "minecraft.move.away", "minecraft.move.follow", "minecraft.use.dismount", "numen.task.stop"})
+    @SeeAlso({"minecraft.fly", "minecraft.glide", "minecraft.move_away", "minecraft.follow", "minecraft.dismount", "numen.stop"})
     public static Job<Walked> walk(ServerCall call, Walk args) {
         return Job.of(new MoveToTaskRecord(call, Arrival.to(args.where(), args.distance().orElse(null)), Travel.WALK));
     }
 
     @Fn("Fly to a place with creative flight and hover there. Only when you may fly (creative); it never uses an elytra.")
-    @Example("minecraft.move.fly({x = 120, y = 64, z = -35})")
-    @Example("minecraft.move.fly(minecraft.scan.nearest_block(\"iron_ore\"), 4)")
-    @Note("The same place and distance as `minecraft.move.walk`, and it may be at a height in mid-air. Use it to cross gaps, "
-            + "lava, water and mountains when you may fly; a place close by over open ground is `minecraft.move.walk`.")
-    @Note("Background work with an end, with the same account as `minecraft.move.walk`, plus how far you flew and where you "
+    @Example("minecraft.fly({x = 120, y = 64, z = -35})")
+    @Example("minecraft.fly(minecraft.find_block(\"iron_ore\"), 4)")
+    @Note("The same place and distance as `minecraft.walk`, and it may be at a height in mid-air. Use it to cross gaps, "
+            + "lava, water and mountains when you may fly; a place close by over open ground is `minecraft.walk`.")
+    @Note("Background work with an end, with the same account as `minecraft.walk`, plus how far you flew and where you "
             + "took off and landed. A trip that stops short fails with its reason and the same account in the error's data.")
     @Note("It flies there and lands, or hovers when the place is a Pos in mid-air. It stays on the ground when going on "
             + "foot costs less, and flies where walking can't go.")
-    @Note("When you may not fly, the call is refused at once, and says so: `minecraft.move.walk` goes on foot, and "
-            + "`minecraft.move.glide` crosses a long way if you wear an elytra.")
-    @Note("Sitting in a boat or on a mount, it fails at once and names `minecraft.use.dismount()`.")
-    @SeeAlso({"minecraft.move.walk", "minecraft.move.glide", "minecraft.use.dismount", "numen.task.stop"})
+    @Note("When you may not fly, the call is refused at once, and says so: `minecraft.walk` goes on foot, and "
+            + "`minecraft.glide` crosses a long way if you wear an elytra.")
+    @Note("Sitting in a boat or on a mount, it fails at once and names `minecraft.dismount()`.")
+    @SeeAlso({"minecraft.walk", "minecraft.glide", "minecraft.dismount", "numen.stop"})
     public static Job<Walked> fly(ServerCall call, Walk args) {
         return Job.of(new MoveToTaskRecord(call, Arrival.to(args.where(), args.distance().orElse(null)), Travel.FLY));
     }
@@ -117,18 +113,18 @@ public final class MoveApi {
             + "the ground's. A height {y = …} alone has no column and is refused.") Where where) {}
 
     @Fn("Cross a long way by gliding on the elytra you wear, and land near a column. It never uses creative flight.")
-    @Example("minecraft.move.glide({x = 400, z = -200})")
-    @Example("minecraft.move.glide(minecraft.scan.entities()[1])")
+    @Example("minecraft.glide({x = 400, z = -200})")
+    @Example("minecraft.glide(minecraft.entities()[1])")
     @Note("Use it for long open distances (a hundred blocks or more); within 16 blocks of the column it is refused, and "
-            + "`minecraft.move.walk` goes there.")
+            + "`minecraft.walk` goes there.")
     @Note("It walks to a spot nearby with open sky, takes off, climbs on firework rockets from your pack or offhand to a "
             + "height above the terrain on the way, glides toward the column, and starts coming down when it is within 16 "
             + "blocks of it. It lands on the nearest safe ground, not on the exact spot: natural solid ground with open "
             + "sky above, not at a ledge's edge, not in liquid. The ground decides which level you land on and how far "
             + "from the column, and the trip ends at touchdown: it does not walk the rest.")
-    @Note("Background work with an end, with the same account as `minecraft.move.walk`, plus the cell you landed on, how far "
-            + "that is from the column (horizontally), the rockets used and the elytra's wear. `minecraft.move.walk` goes the rest.")
-    @Note("It needs an unbroken elytra worn (`minecraft.gear.wear`), at least 5 firework rockets in your pack or offhand (with "
+    @Note("Background work with an end, with the same account as `minecraft.walk`, plus the cell you landed on, how far "
+            + "that is from the column (horizontally), the rockets used and the elytra's wear. `minecraft.walk` goes the rest.")
+    @Note("It needs an unbroken elytra worn (`minecraft.wear`), at least 5 firework rockets in your pack or offhand (with "
             + "fewer it can still step off a ledge nearby and glide down, using none) and at least 5 durability left on "
             + "the elytra. When one of these is missing, or there is no open spot to take off, no way past the terrain, or "
             + "no safe ground to land on near the column, the call is refused at once and says what is missing and what to do.")
@@ -136,8 +132,8 @@ public final class MoveApi {
             + "durability fall below 5, or something blocks the way), it takes off again from where it landed when the "
             + "column is still more than 96 blocks away and rockets and durability allow; otherwise the call ends there "
             + "and fails with the reason and how far from the column you are. It does not turn into a walk.")
-    @Note("It glides in creative mode too. Sitting in a boat or on a mount, it fails at once and names `minecraft.use.dismount()`.")
-    @SeeAlso({"minecraft.move.walk", "minecraft.move.fly", "minecraft.gear.wear", "minecraft.use.glide", "minecraft.use.dismount", "numen.task.stop"})
+    @Note("It glides in creative mode too. Sitting in a boat or on a mount, it fails at once and names `minecraft.dismount()`.")
+    @SeeAlso({"minecraft.walk", "minecraft.fly", "minecraft.wear", "minecraft.open_elytra", "minecraft.dismount", "numen.stop"})
     public static Job<Walked> glide(ServerCall call, Glide args) {
         return Job.of(new MoveToTaskRecord(call, Arrival.to(column(call, args.where()), null), Travel.GLIDE));
     }
@@ -167,18 +163,18 @@ public final class MoveApi {
                        @Doc("How far to get, in blocks (1-" + Arrival.MAX_RANGE + ").") int distance) {}
 
     @Fn("Get at least a distance away from something, on foot.")
-    @Example("minecraft.move.away(creeper, 12)")
-    @Example("minecraft.move.away({x = 120, y = 64, z = -35}, 8)")
-    @Note("The same trip as `minecraft.move.walk`, on foot, with the same account when it ends: it is done once you are that far from "
+    @Example("minecraft.move_away(creeper, 12)")
+    @Example("minecraft.move_away({x = 120, y = 64, z = -35}, 8)")
+    @Note("The same trip as `minecraft.walk`, on foot, with the same account when it ends: it is done once you are that far from "
             + "every cell of it, and ends there.")
-    @Note("Sitting in a boat or on a mount, it fails at once and names `minecraft.use.dismount()`.")
-    @SeeAlso({"minecraft.move.walk", "numen.task.stop"})
-    public static Job<Walked> away(ServerCall call, Away args) {
+    @Note("Sitting in a boat or on a mount, it fails at once and names `minecraft.dismount()`.")
+    @SeeAlso({"minecraft.walk", "numen.stop"})
+    public static Job<Walked> moveAway(ServerCall call, Away args) {
         return Job.of(new MoveToTaskRecord(call, Arrival.away(args.from(), args.distance()), Travel.WALK));
     }
 
     /** 跟谁、多近、多久。 */
-    public record Follow(@Doc("Who to follow: an Entity from minecraft.scan.entities, or its id (zombie@3f9a1c).")
+    public record Follow(@Doc("Who to follow: an Entity from minecraft.entities, or its id (zombie@3f9a1c).")
                          @Omitted("follow your owner") @Positional Optional<EntityRef> entity,
                          @Doc("How close to stay, in blocks (" + MIN_DISTANCE + "-" + MAX_DISTANCE + ").")
                          @Omitted("stay within " + DEFAULT_DISTANCE) Optional<Integer> distance,
@@ -191,17 +187,17 @@ public final class MoveApi {
      * 记录里存它,受理这一刻先认到它,认不到当场失败。总有期限:不给秒数就跟一分钟。
      */
     @Fn("Tag along with your owner, or with an entity you name, on foot for a while.")
-    @Example("minecraft.move.follow()")
-    @Example("minecraft.move.follow(\"player@ab12cd\", {distance = 5, seconds = 30})")
+    @Example("minecraft.follow()")
+    @Example("minecraft.follow(\"player@ab12cd\", {distance = 5, seconds = 30})")
     @Note("Background work with an end: it returns after seconds (default " + DEFAULT_FOLLOW_SECONDS + "), or when "
-            + "your owner stops it, with the same account of the trip as `minecraft.move.walk`. You go quiet while already "
+            + "your owner stops it, with the same account of the trip as `minecraft.walk`. You go quiet while already "
             + "beside them.")
     @Note("Following a named entity ends if it dies or leaves the loaded area; following your owner just waits while "
             + "they are offline. When they are already out of reach as you call it, the call is refused with the "
             + "reason and nothing starts.")
-    @Note("It travels the way `minecraft.move.walk` does, on foot: it digs, bridges or pillars to keep up only when it finds "
+    @Note("It travels the way `minecraft.walk` does, on foot: it digs, bridges or pillars to keep up only when it finds "
             + "no way on foot, within what your owner's rules allow, and says so in the account.")
-    @SeeAlso({"minecraft.scan.entities", "minecraft.move.walk", "numen.task.stop"})
+    @SeeAlso({"minecraft.entities", "minecraft.walk", "numen.stop"})
     public static Job<Walked> follow(ServerCall call, Follow args) {
         int distance = Math.clamp(args.distance().orElse(DEFAULT_DISTANCE), MIN_DISTANCE, MAX_DISTANCE);
         long ticks = Math.clamp(args.seconds().orElse(DEFAULT_FOLLOW_SECONDS), 1, MAX_FOLLOW_SECONDS) * 20L;
