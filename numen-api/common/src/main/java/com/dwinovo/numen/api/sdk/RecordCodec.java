@@ -24,9 +24,9 @@ import java.util.Optional;
  */
 final class RecordCodec<R extends Record> implements Codec<R> {
 
-    /** 一个组件:它的字段名、值转换、可不可以没有、收不收起来、摊不摊开(摊一个 record,或摊一张表)。 */
+    /** 一个组件:它的字段名、值转换、可不可以没有、收不收起来、摊不摊开(摊一个 record,或摊一张表)、是不是倒计时(值是剩下的刻数,写成整秒)。 */
     private record Field(RecordComponent component, String name, Codec<Object> codec, boolean optional,
-                         boolean folded, boolean flatten, boolean flatTable, String doc) {}
+                         boolean folded, boolean flatten, boolean flatTable, boolean countdown, String doc) {}
 
     private final Class<R> type;
     private final ScriptType.Class declared;
@@ -76,8 +76,13 @@ final class RecordCodec<R extends Record> implements Codec<R> {
                 }
                 parent = ((RecordCodec<?>) codec).declared.name();
             }
+            boolean countdown = c.isAnnotationPresent(Countdown.class);
+            if (countdown && inner != int.class && inner != Integer.class) {
+                throw new IllegalArgumentException(type.getName() + "." + c.getName() + ": a @Countdown is an int (or an "
+                        + "Optional<Integer>): the ticks left");
+            }
             Field f = new Field(c, LuaCodecs.snake(c.getName()), codec, optional, c.isAnnotationPresent(Folded.class),
-                    flatten, flatTable, doc == null ? null : doc.value());
+                    flatten, flatTable, countdown, doc == null ? null : doc.value());
             fields.add(f);
             if (!flatten) {
                 declaredFields.add(optional ? ScriptType.optional(f.name, codec.type(), f.doc)
@@ -114,17 +119,6 @@ final class RecordCodec<R extends Record> implements Codec<R> {
     /** 这个 record 自己的字段(摊平进来的不算):名字、类型、说明。 */
     List<ScriptType.Field> declaredFields() {
         return declared.fields();
-    }
-
-    /** 这个 record 里写了 {@link Countdown} 的字段名。 */
-    java.util.Set<String> countdownNames() {
-        java.util.Set<String> out = new java.util.LinkedHashSet<>();
-        for (Field f : fields) {
-            if (f.component.isAnnotationPresent(Countdown.class)) {
-                out.add(f.name);
-            }
-        }
-        return out;
     }
 
     @Override
@@ -256,7 +250,8 @@ final class RecordCodec<R extends Record> implements Codec<R> {
                 throw new IllegalStateException(type.getName() + "." + f.component.getName() + " is null; make it "
                         + "Optional if it may have nothing");
             }
-            (f.folded ? folded : shown).put(f.name, f.codec.encode(v));
+            Object written = f.countdown ? (Object) (long) Countdowns.seconds((Integer) v) : f.codec.encode(v);
+            (f.folded ? folded : shown).put(f.name, written);
         }
         return folded.isEmpty() ? shown : new JsonValues.Folded(shown, folded);
     }

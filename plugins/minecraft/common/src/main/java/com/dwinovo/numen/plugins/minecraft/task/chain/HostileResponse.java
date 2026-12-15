@@ -24,7 +24,7 @@ public enum HostileResponse {
 
     private static final String KEY = Constants.MOD_ID + ".option.hostile_mobs";
 
-    /** 选项的标识:枚举名小写,存档、网络与给模型的那一句都用它。 */
+    /** 选项的标识:枚举名小写,存档、网络与每一轮给模型的 {@code on_hostile_mobs} 都用它。 */
     public String id() {
         return name().toLowerCase(Locale.ROOT);
     }
@@ -35,18 +35,6 @@ public enum HostileResponse {
                 List.of(FIGHT, NOTHING, FLEE).stream()
                         .map(response -> new CompanionOption.Choice(response.id(), KEY + "." + response.id())).toList(),
                 FIGHT.id());
-    }
-
-    /** 给模型的一句:她的身体对敌对生物怎么办(跟着主人的设置变,所以不进系统提示,挂在身体状态里)。 */
-    public String told() {
-        return switch (this) {
-            case FIGHT -> "When hostile mobs come at you, your body fights back by itself and tells you once it is over; "
-                    + "you are not woken meanwhile.";
-            case NOTHING -> "When hostile mobs come at you, your body does nothing by itself (your owner set it so): "
-                    + "every hit on you is reported to you and what to do about it is up to you.";
-            case FLEE -> "When hostile mobs come at you, your body runs away by itself and tells you once it is over "
-                    + "(if it cannot get away it fights back); you are not woken meanwhile.";
-        };
     }
 
     /** 她这一刻选的。 */

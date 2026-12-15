@@ -6,6 +6,7 @@ import com.dwinovo.numen.api.describe.Describer;
 import com.dwinovo.numen.api.entity.NumenPlayer;
 import com.dwinovo.numen.api.platform.Services;
 import com.dwinovo.numen.api.platform.services.BlockStorageReading;
+import com.dwinovo.numen.api.sdk.Countdown;
 import com.dwinovo.numen.api.sdk.Doc;
 import com.dwinovo.numen.plugins.minecraft.Constants;
 import com.dwinovo.numen.plugins.minecraft.tools.Signs;
@@ -178,10 +179,10 @@ public final class BlockDescribers {
 
     // ---- 熔炉 ----
 
-    public record Furnace(@Doc("How long the fuel being burned lasts; only while it burns.") Optional<Integer> fuelSeconds,
+    public record Furnace(@Countdown @Doc("How long the fuel being burned lasts; only while it burns.") Optional<Integer> fuelSeconds,
                           @Doc("How far the item being cooked is; only while one is cooking.") Optional<Integer> cookPercent,
-                          @Doc("How long until it is done; only while it cooks and fuel burns: without fire the progress "
-                                  + "goes back down.") Optional<Integer> cookSecondsLeft) {}
+                          @Countdown @Doc("How long until it is done; only while it cooks and fuel burns: without fire the "
+                                  + "progress goes back down.") Optional<Integer> cookSecondsLeft) {}
 
     /**
      * 熔炉、高炉、烟熏炉:燃料还烧多久、正在烧的那一件烧到哪了。这三个数方块实体不对外给,读它自己存盘的那份数据
@@ -198,20 +199,20 @@ public final class BlockDescribers {
     /**
      * 一座炉的进度,不成立的不写:{@code fuel_seconds} 是这份燃料还烧几秒(火着着才有);{@code cook_percent} 是正在烧的那一件
      * 烧了百分之几(有东西在烧才有);{@code cook_seconds_left} 是它还要几秒(火着着才有:没有火时原版让进度往回退,"还要几秒"不成立)。
-     * 秒数往上取整。空着又没火的炉一个字段也没有,是 null。
+     * 两个秒数是倒计时({@link Countdown}):这里交的是刻数,写进结果时由引擎换成整秒。空着又没火的炉一个字段也没有,是 null。
      *
      * @param burnTicks  这份燃料还烧几刻
      * @param cookTicks  正在烧的那一件已经烧了几刻
      * @param totalTicks 烧好它一共要几刻
      */
     static Furnace furnace(int burnTicks, int cookTicks, int totalTicks) {
-        Optional<Integer> fuel = burnTicks > 0 ? Optional.of(VanillaDescribers.seconds(burnTicks)) : Optional.empty();
+        Optional<Integer> fuel = burnTicks > 0 ? Optional.of(burnTicks) : Optional.empty();
         boolean cooking = cookTicks > 0 && totalTicks > 0;
         if (fuel.isEmpty() && !cooking) {
             return null;
         }
         return new Furnace(fuel, cooking ? Optional.of(Math.min(100, cookTicks * 100 / totalTicks)) : Optional.empty(),
-                cooking && burnTicks > 0 ? Optional.of(VanillaDescribers.seconds(Math.max(0, totalTicks - cookTicks)))
+                cooking && burnTicks > 0 ? Optional.of(Math.max(0, totalTicks - cookTicks))
                         : Optional.empty());
     }
 }

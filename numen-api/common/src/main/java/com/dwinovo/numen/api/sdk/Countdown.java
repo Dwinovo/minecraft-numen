@@ -6,8 +6,9 @@ import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
 
 /**
- * 写在回答者声明的 record 的组件上({@link com.dwinovo.numen.api.describe.Describer}):这个字段的值自己逐刻在变(效果还剩多久),
- * 回答者交的是剩下的刻数。声明里带着这个记号,逐刻比较的一方才知道它该按"到期的那一刻"比,而不是每一刻都算变了。
+ * 写在 record 的一个整数组件上({@code int} 或 {@code Optional<Integer>},record 可以套在回答者声明的 record 里任何一层,比如列表里每个效果):
+ * 这个字段的值自己逐刻在变(效果还剩多久),组件里放<b>剩下的刻数</b>,写进结果时由引擎换成整秒({@link Countdowns#seconds})。
+ * 字段名照模型读到的写(秒):{@code secondsLeft}。
  */
 @Retention(RetentionPolicy.RUNTIME)
 @Target(ElementType.RECORD_COMPONENT)
