@@ -175,10 +175,8 @@ public final class NumenContent {
             com.dwinovo.numen.plugins.minecraft.tools.time.TimeApi.install(numen);
             com.dwinovo.numen.plugins.minecraft.tools.command.CommandApi.install(numen);
             // 原版的弓与弩是远程武器的两个提供者,和模组的枪走同一张表(弓先登记,同档里排在弩前)
-            // 敌对生物逼近她时身体怎么办是主人替每只同伴选的;选了什么也作为身体状态告诉她
+            // 敌对生物逼近她时身体怎么办是主人替每只同伴选的;选了什么每一轮告诉她(实体的回答者,在 EntityDescribers 里)
             numen.companionOption(com.dwinovo.numen.plugins.minecraft.task.chain.HostileResponse.declaration());
-            numen.contributeBodyState(her -> "<on_hostile_mobs>"
-                    + com.dwinovo.numen.plugins.minecraft.task.chain.HostileResponse.of(her).told() + "</on_hostile_mobs>");
             numen.rangedWeapon(com.dwinovo.numen.plugins.minecraft.task.combat.VanillaRanged.BOW);
             numen.rangedWeapon(com.dwinovo.numen.plugins.minecraft.task.combat.VanillaRanged.CROSSBOW);
             // "这是什么"原版的那几样回答者(方块:告示牌的字、里面存着什么、炉子的进度;实体:村民的职业、驯没驯服、穿的拿的),

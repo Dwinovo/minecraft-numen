@@ -2,6 +2,7 @@ package com.dwinovo.numen.api.describe;
 
 import com.dwinovo.numen.api.entity.NumenPlayer;
 import com.dwinovo.numen.api.sdk.Codec;
+import com.dwinovo.numen.api.sdk.Countdowns;
 import com.dwinovo.numen.api.sdk.LuaCodecs;
 import com.dwinovo.numen.script.ScriptType;
 
@@ -44,12 +45,8 @@ import java.util.function.BiFunction;
  */
 public final class Describer<T> {
 
-    /**
-     * 一个声明了的字段。
-     *
-     * @param countdown 值自己逐刻在变(效果还剩多久),回答者交的是剩下的刻数:逐刻比较的一方按到期的那一刻比
-     */
-    public record Field(String name, ScriptType type, String doc, boolean countdown) {}
+    /** 一个声明了的字段。 */
+    public record Field(String name, ScriptType type, String doc) {}
 
     /** 读一个目标,交回声明的 record;不认得它是 null。 */
     @FunctionalInterface
@@ -83,10 +80,9 @@ public final class Describer<T> {
     public static <T, R extends Record> Describer<T> of(String namespace, Class<R> fields, Reader<T, R> reader) {
         Objects.requireNonNull(reader, "reader");
         LuaCodecs.RecordFields<R> declared = LuaCodecs.fieldsOf(fields, namespace);
-        Set<String> countdown = declared.countdown();
         List<Field> list = new ArrayList<>();
         for (ScriptType.Field f : declared.declared()) {
-            list.add(new Field(f.name(), f.type(), f.doc(), countdown.contains(f.name())));
+            list.add(new Field(f.name(), f.type(), f.doc()));
         }
         return new Describer<>(list, false, (her, target) -> {
             R said = reader.read(her, target);
@@ -143,19 +139,22 @@ public final class Describer<T> {
     public static final class Builder<T> {
 
         private final List<Field> fields = new ArrayList<>();
+        /** 值是剩下的刻数、写成整秒的字段名({@link #countdownField})。 */
+        private final Set<String> countdown = new LinkedHashSet<>();
         private boolean everyTurn;
 
         private Builder() {}
 
         /** 声明一个字段:名字、类型({@link LuaCodecs#of}:{@code LuaCodecs.of(String.class, "mymod")})、一句英文说明。 */
         public Builder<T> field(String name, Codec<?> type, String doc) {
-            fields.add(new Field(name, type.type(), doc, false));
+            fields.add(new Field(name, type.type(), doc));
             return this;
         }
 
-        /** 声明一个逐刻在变的字段(效果还剩多久):读的办法交的是剩下的刻数。 */
+        /** 声明一个逐刻在变的字段(效果还剩多久):读的办法交的是剩下的刻数({@code Integer}),写进结果的是整秒({@link Countdowns#seconds})。 */
         public Builder<T> countdownField(String name, Codec<?> type, String doc) {
-            fields.add(new Field(name, type.type(), doc, true));
+            fields.add(new Field(name, type.type(), doc));
+            countdown.add(name);
             return this;
         }
 
@@ -172,6 +171,11 @@ public final class Describer<T> {
                 Map<String, Object> said = values.read(her, target);
                 if (said == null || said.isEmpty()) {
                     return Map.of();
+                }
+                if (!countdown.isEmpty()) {
+                    said = new java.util.LinkedHashMap<>(said);
+                    said.replaceAll((name, value) -> countdown.contains(name) && value != null
+                            ? Countdowns.seconds(((Number) value).intValue()) : value);
                 }
                 @SuppressWarnings("unchecked")
                 Map<String, Object> encoded = (Map<String, Object>) LuaCodecs.encode(said);

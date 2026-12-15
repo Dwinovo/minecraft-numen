@@ -11,7 +11,7 @@ import com.dwinovo.numen.api.task.TaskRecord;
  * Completes in a single tick — no pathing.
  *
  * <p>{@link #slot} is {@code null} for auto-choosing a worn slot, a hand ({@code mainhand}, {@code offhand},
- * from {@code gear hold}) or a name from {@code <worn>}. Slot names depend on the
+ * from {@code gear hold}) or a name from {@code worn} in <state>. Slot names depend on the
  * body (mods add slots), so they are resolved when the task runs, not here.
  */
 public final class EquipTaskRecord extends TaskRecord<com.dwinovo.numen.plugins.minecraft.gear.Wardrobe.Change> {

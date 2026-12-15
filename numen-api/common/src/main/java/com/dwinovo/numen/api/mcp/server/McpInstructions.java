@@ -41,7 +41,7 @@ final class McpInstructions {
                 the %s tool reads the documentation of the Lua API.
                 - What the built-in brain gets at the end of every request you get at the end of every program receipt \
                 and every get_events result: the companion's <runtime_state> (what it is doing, what it carries, its \
-                effects, what is around it), as it is at that moment.
+                state such as health and effects, what is around it), as it is at that moment.
                 - Events and the owner's words: call get_events(companion); it returns as soon as there is news and \
                 otherwise waits up to %d seconds, so call it again to keep waiting. Events that arrive while you run \
                 programs come back with the program's receipt, after the receipt text. The owner speaking to the \
