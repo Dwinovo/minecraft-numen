@@ -98,7 +98,7 @@ public final class Wardrobe {
      * 把背包里 {@code which} 要的那一种穿上一件或拿到手上。
      *
      * @param slot {@code null} = 自动选位:归某类穿戴位置管的进那类位置,不归任何来源管的不是穿的东西,如实失败;
-     *             否则是 {@code mainhand}、{@code offhand}(拿到手上,见 {@link #handFor})或 {@code <worn>} 里的槽名
+     *             否则是 {@code mainhand}、{@code offhand}(拿到手上,见 {@link #handFor})或 {@code <state>} 的 {@code worn} 里的槽名
      */
     public static Outcome wear(NumenPlayer body, Stacks.Which which, String slot) {
         Inventory inv = body.getInventory();
@@ -202,7 +202,7 @@ public final class Wardrobe {
      * 把身上的东西收回背包。每一格依次:先问摘不摘得下,再查背包有没有空格,再摘、收进背包。放不下的、
      * 摘不下的留在身上,如实报。
      *
-     * @param slot {@code mainhand}、{@code offhand}、{@code <worn>} 里的槽名或 {@code armor};{@code null} 时
+     * @param slot {@code mainhand}、{@code offhand}、{@code <state>} 的 {@code worn} 里的槽名或 {@code armor};{@code null} 时
      *             按 {@code item} 找戴着它的第一格
      * @param item 只摘戴着这件的格子;{@code null} = 这些槽里有什么摘什么
      */
@@ -316,7 +316,7 @@ public final class Wardrobe {
     // ---------------------------------------------------------------------
 
     /**
-     * 副手。它不是穿戴位置(不进 {@code <worn>},不归任何来源),只借同一副形状,让"换上 / 摘下 / 换下来的
+     * 副手。它不是穿戴位置(不进 {@code worn},不归任何来源),只借同一副形状,让"换上 / 摘下 / 换下来的
      * 收回背包"对它和对穿戴位置走同一段代码。
      */
     private record OffHand(NumenPlayer body) implements GearSlot {
