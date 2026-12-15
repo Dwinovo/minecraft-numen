@@ -29,12 +29,43 @@ class QuestionTest {
     }
 
     @Test
-    void aNameTheQuestionKeepsForItselfCannotBeRegistered() {
-        Question<String> question = Question.of("gt:taken", java.util.Set.of("mine"));
-        IllegalArgumentException refused = assertThrows(IllegalArgumentException.class, () -> question.register("mine", "a"));
+    void aFieldTheQuestionKeepsForItselfOrAnotherOwnsCannotBeRegistered() {
+        Question<List<String>> question = Question.of("gt:taken", java.util.Set.of("mine"), fields -> fields);
+        IllegalArgumentException refused = assertThrows(IllegalArgumentException.class,
+                () -> question.register("a", List.of("ok", "mine")));
         assertEquals("question gt:taken keeps the name 'mine' for itself", refused.getMessage());
-        question.register("yours", "b");
-        assertEquals(Map.of("yours", "b"), question.answerers());
+        assertEquals(Map.of(), question.answerers(), "a refused registration registers nothing");
+        Handle owner = question.register("b", List.of("yours"));
+        refused = assertThrows(IllegalArgumentException.class, () -> question.register("c", List.of("yours")));
+        assertEquals("question gt:taken: the field 'yours' is already answered by 'b'", refused.getMessage());
+        owner.close();
+        question.register("c", List.of("yours"));
+        assertEquals(List.of("c"), List.copyOf(question.answerers().keySet()), "a withdrawn answerer frees its fields");
+    }
+
+    @Test
+    void askingAroundGoesInRegistrationOrderSkipsSilenceAndLosesOnlyAFailure() {
+        Question<String> question = Question.of("gt:around");
+        question.register("zeta", "z");
+        question.register("mute", "");
+        question.register("broken", "!");
+        question.register("alpha", "a");
+        List<String> heard = new java.util.ArrayList<>();
+        question.askAround(answerer -> {
+            if (answerer.equals("!")) {
+                throw new IllegalStateException("broken");
+            }
+            return answerer.isEmpty() ? null : answerer.toUpperCase();
+        }, (name, said) -> heard.add(name + "=" + said));
+        assertEquals(List.of("zeta=Z", "alpha=A"), heard);
+    }
+
+    @Test
+    void askingAroundACallersOwnSnapshotNeedsNoRegisteredQuestion() {
+        List<Integer> heard = new java.util.ArrayList<>();
+        Question.askAround("gt:snapshot", new java.util.LinkedHashMap<>(Map.of("one", 1)), n -> n + 1,
+                (name, said) -> heard.add(said));
+        assertEquals(List.of(2), heard);
     }
 
     @Test

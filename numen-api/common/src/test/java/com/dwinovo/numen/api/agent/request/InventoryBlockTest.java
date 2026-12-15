@@ -161,16 +161,18 @@ class InventoryBlockTest {
                 net.minecraft.world.item.component.ItemContainerContents.fromItems(
                         List.of(new ItemStack(Items.DIAMOND, 3))));
         // 这张表是全进程共用的:登记的回答者不论成败都撤掉
-        Handle answerer = Questions.ITEM.register("gt_holds", (her, stack) -> {
-            long stacks = stack.getOrDefault(net.minecraft.core.component.DataComponents.CONTAINER,
-                    net.minecraft.world.item.component.ItemContainerContents.EMPTY).nonEmptyItemCopyStream().count();
-            return stacks == 0 ? null : Map.of("stacks", stacks);
-        });
+        Handle answerer = Questions.ITEM.register("gt_holds", com.dwinovo.numen.api.describe.Describer.<ItemStack>builder()
+                .field("gt_stacks", com.dwinovo.numen.api.sdk.LuaCodecs.of(Integer.class, "gt"), "How many stacks it holds.")
+                .read((her, stack) -> {
+                    long stacks = stack.getOrDefault(net.minecraft.core.component.DataComponents.CONTAINER,
+                            net.minecraft.world.item.component.ItemContainerContents.EMPTY).nonEmptyItemCopyStream().count();
+                    return stacks == 0 ? null : Map.of("gt_stacks", stacks);
+                }));
         try {
             String block = inventory(snapshot(0, ItemStack.EMPTY,
                     new ItemStack(Items.SHULKER_BOX), full));
             assertTrue(block.contains("carrying=minecraft:shulker_box x1, "
-                    + "minecraft:shulker_box[gt_holds={stacks=1}] x1"), block);
+                    + "minecraft:shulker_box{\"gt_stacks\":1} x1"), block);
         } finally {
             answerer.close();
         }

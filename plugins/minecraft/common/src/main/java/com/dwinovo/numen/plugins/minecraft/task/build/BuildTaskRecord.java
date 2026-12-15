@@ -77,9 +77,9 @@ public final class BuildTaskRecord extends TaskRecord<BuildCompanionTask.Placed>
      */
     public void placedOne(NumenPlayer her, boolean replacing, List<net.minecraft.world.item.ItemStack> spent) {
         for (net.minecraft.world.item.ItemStack stack : spent) {
-            Map<String, Map<String, Object>> details = StackLabel.details(her, stack);
-            if (!details.isEmpty()) {
-                spentWithData.merge(StackLabel.brief(stack, details), stack.getCount(), Integer::sum);
+            Map<String, Object> answers = StackLabel.answers(her, stack);
+            if (!answers.isEmpty()) {
+                spentWithData.merge(StackLabel.brief(stack, answers), stack.getCount(), Integer::sum);
             }
         }
         placed++;
