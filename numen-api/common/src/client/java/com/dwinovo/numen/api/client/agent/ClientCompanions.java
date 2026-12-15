@@ -142,10 +142,26 @@ public final class ClientCompanions {
         LIBRARY.onPayload(new LibraryPayload(request.kind(), result.entries(),
                 result.problem() == null ? "" : result.problem(), answerNow));
         if (result.later() != null) {
-            result.later().thenAccept(answer -> net.minecraft.client.Minecraft.getInstance().execute(
-                    () -> LIBRARY.onPayload(new LibraryPayload(request.kind(), answer.entries(),
-                            answer.problem() == null ? "" : answer.problem(), request.request()))));
+            result.later().handle((answer, error) -> error == null && answer != null
+                            ? answer : new LibraryDesk.Result("[]", laterProblem(error), null))
+                    .thenAccept(answer -> net.minecraft.client.Minecraft.getInstance().execute(
+                            () -> LIBRARY.onPayload(new LibraryPayload(request.kind(), answer.entries(),
+                                    answer.problem() == null ? "" : answer.problem(), request.request()))));
         }
+    }
+
+    /** 晚答复的结局没送到时给界面的一句原因:解包 CompletionException,取 message 或异常类名。 */
+    private static String laterProblem(Throwable error) {
+        Throwable t = error;
+        while ((t instanceof java.util.concurrent.CompletionException
+                || t instanceof java.util.concurrent.ExecutionException) && t.getCause() != null) {
+            t = t.getCause();
+        }
+        if (t == null) {
+            return "unknown error";
+        }
+        String said = t.getMessage();
+        return said == null || said.isBlank() ? t.getClass().getSimpleName() : said;
     }
 
     /** 一种库的整表换了:接进来的 MCP 服务器的表一换,看有没有刚让它接上的那台要去开授权网址。 */
