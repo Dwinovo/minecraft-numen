@@ -1,10 +1,11 @@
 package com.dwinovo.numen.api.client.screen.settings;
 
 import com.dwinovo.numen.api.agent.balance.BalanceResult;
+import com.dwinovo.numen.api.agent.balance.BalanceRow;
 import com.dwinovo.numen.api.agent.llm.ProviderLibrary;
 import com.dwinovo.numen.api.client.agent.ClientCompanions;
 import com.dwinovo.numen.api.client.agent.ClientLibraries;
-import com.dwinovo.numen.api.client.agent.LatestReply;
+import com.dwinovo.numen.api.client.agent.LibraryTables;
 import com.dwinovo.numen.api.client.agent.ThinkingWords;
 import com.dwinovo.numen.api.client.ui.IDrawSurface;
 import com.dwinovo.numen.api.client.ui.NumenTheme;
@@ -18,6 +19,10 @@ import com.google.gson.JsonObject;
 import net.minecraft.client.resources.language.I18n;
 import net.minecraft.network.chat.Component;
 
+import java.time.Instant;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -35,11 +40,14 @@ final class ProviderSection extends LibrarySection<ClientLibraries.Provider> {
 
     /** 进页时多久以内的结果直接复用,免得来回切页把厂家的余额接口刷爆。 */
     private static final long BALANCE_TTL_MS = 60_000;
+    private static final DateTimeFormatter BALANCE_TIME = DateTimeFormatter.ofPattern("HH:mm");
 
     private final Map<String, ClientLibraries.Balance> balances = new HashMap<>();
+    /** 每份档案的结果落地时刻,悬停里显示。 */
+    private final Map<String, Long> balanceAt = new HashMap<>();
     private final Set<String> balanceChecking = new HashSet<>();
-    private final LatestReply balanceReply = new LatestReply();
-    private boolean balanceRefreshing;
+    /** 每轮刷新一个世代号:老的请求晚到也不再改状态。 */
+    private long balanceGeneration;
     private long balanceAtMs;
 
     ProviderSection(Host host) {
@@ -70,19 +78,25 @@ final class ProviderSection extends LibrarySection<ClientLibraries.Provider> {
                     String detail = (nb(e.provider()) ? e.provider() : "?") + " · "
                             + ThinkingWords.named(nb(e.model()) ? e.model() : "?", e.thinking())
                             + (e.hasKey() ? "" : " · " + I18n.get(ModLanguageData.Keys.PROVIDER_NO_KEY));
-                    String balance = balanceLine(e.id());
-                    if (!balance.isEmpty()) {
-                        detail += " · " + balance;
+                    if (e.base().enabled()) {
+                        String balance = balanceLine(e.id());
+                        if (!balance.isEmpty()) {
+                            detail += " · " + balance;
+                        }
                     }
                     return new LibraryListPanel.Row(nv(e.name()), meta(e.base(), detail),
-                            !e.hasKey() || balanceFailed(e.id()), bound(Slot.PROVIDER, e.id()));
+                            !e.hasKey() || (e.base().enabled() && balanceFailed(e.id())),
+                            bound(Slot.PROVIDER, e.id()));
                 },
                 e -> Component.translatable(ModLanguageData.Keys.PROVIDER_DELETE_CONFIRM, nv(e.name())).getString(),
                 e -> ClientCompanions.library().delete(LibraryDesk.PROVIDER, e.id()),
                 this::edit)
                 .withList(ModLanguageData.Keys.PROVIDER_ADD, ModLanguageData.Keys.PROVIDER_EMPTY, () -> open(null, new ProfileFormPanel.Draft()))
                 .withMenu(e -> updateMenu(LibraryDesk.PROVIDER, e.base()))
-                .withRowToggle(e -> e.base().enabled(), e -> flip(LibraryDesk.PROVIDER, e.base()))
+                .withRowToggle(e -> e.base().enabled(), e -> {
+                    flip(LibraryDesk.PROVIDER, e.base());
+                    refreshBalances(true);
+                })
                 // 换绑走她的绑定(下一次请求即生效);不许解绑——同伴必须有端点
                 .withBind(e -> bind(Slot.PROVIDER, e.id()), null)
                 .withHeaderAction(Sprites.REFRESH, I18n.get(ModLanguageData.Keys.PROVIDER_BALANCE_REFRESH),
@@ -92,6 +106,9 @@ final class ProviderSection extends LibrarySection<ClientLibraries.Provider> {
 
     @Override
     protected List<Component> tooltip(ClientLibraries.Provider e) {
+        if (!e.base().enabled()) {
+            return null;
+        }
         if (balanceChecking.contains(e.id())) {
             return List.of(Component.translatable(ModLanguageData.Keys.PROVIDER_BALANCE_CHECKING));
         }
@@ -100,21 +117,44 @@ final class ProviderSection extends LibrarySection<ClientLibraries.Provider> {
             return null;
         }
         BalanceResult result = balance.result();
+        String error = result.error() == null ? "" : result.error();
+        List<Component> lines = new ArrayList<>();
         if (BalanceResult.OK.equals(result.state())) {
-            if (result.rows().isEmpty()) {
+            for (BalanceRow row : result.rows()) {
+                String line = (row.plan() == null || row.plan().isBlank() ? "" : row.plan() + " ") + row.display();
+                if (!line.isBlank()) {
+                    lines.add(Component.literal(line));
+                }
+            }
+            if (result.skipped() > 0) {
+                lines.add(Component.translatable(ModLanguageData.Keys.PROVIDER_BALANCE_SKIPPED, result.skipped()));
+            }
+            if (lines.isEmpty()) {
                 return null;
             }
-            return result.rows().stream()
-                    .map(row -> (row.plan() == null || row.plan().isBlank() ? "" : row.plan() + " ") + row.display())
-                    .filter(line -> !line.isBlank())
-                    .map(line -> (Component) Component.literal(line))
-                    .toList();
+        } else if (BalanceResult.AUTH.equals(result.state())) {
+            lines.add(error.isBlank()
+                    ? Component.translatable(ModLanguageData.Keys.PROVIDER_BALANCE_AUTH_FAILED)
+                    : Component.translatable(ModLanguageData.Keys.PROVIDER_BALANCE_AUTH_ERROR, error));
+        } else if (BalanceResult.FAILED.equals(result.state())) {
+            lines.add(error.isBlank()
+                    ? Component.translatable(ModLanguageData.Keys.PROVIDER_BALANCE_FAILED)
+                    : Component.translatable(ModLanguageData.Keys.PROVIDER_BALANCE_ERROR, error));
+        } else if (BalanceResult.NO_PRESET.equals(result.state())) {
+            lines.add(Component.translatable(ModLanguageData.Keys.PROVIDER_BALANCE_NO_PRESET));
+        } else if (BalanceResult.NEED_URL.equals(result.state())) {
+            lines.add(Component.translatable(ModLanguageData.Keys.PROVIDER_BALANCE_NEED_URL_HINT));
+        } else if (BalanceResult.NEED_KEY.equals(result.state())) {
+            lines.add(Component.translatable(ModLanguageData.Keys.PROVIDER_BALANCE_NEED_KEY_HINT));
+        } else {
+            return null;
         }
-        if (BalanceResult.FAILED.equals(result.state()) || BalanceResult.AUTH.equals(result.state())) {
-            return List.of(Component.translatable(ModLanguageData.Keys.PROVIDER_BALANCE_ERROR,
-                    result.error() == null ? "" : result.error()));
+        Long at = balanceAt.get(e.id());
+        if (at != null) {
+            lines.add(Component.translatable(ModLanguageData.Keys.PROVIDER_BALANCE_UPDATED,
+                    BALANCE_TIME.format(Instant.ofEpochMilli(at).atZone(ZoneId.systemDefault()))));
         }
-        return null;
+        return lines;
     }
 
     private void edit(ClientLibraries.Provider e) {
@@ -123,7 +163,7 @@ final class ProviderSection extends LibrarySection<ClientLibraries.Provider> {
         open(e.id(), draft);
     }
 
-    /** 列表行后面那一截:查询中 / 余额 / 失败;没开、没识别到预设都不加字。 */
+    /** 列表行后面那一截:查询中 / 余额 / 各错态;没开、没识别到预设都不加字。 */
     private String balanceLine(String id) {
         if (balanceChecking.contains(id)) {
             return I18n.get(ModLanguageData.Keys.PROVIDER_BALANCE_CHECKING);
@@ -134,11 +174,28 @@ final class ProviderSection extends LibrarySection<ClientLibraries.Provider> {
         }
         BalanceResult result = balance.result();
         if (BalanceResult.OK.equals(result.state())) {
-            return result.rows().stream().map(row -> row.display())
-                    .filter(text -> !text.isBlank()).collect(Collectors.joining(" · "));
+            String text = result.rows().stream().map(row -> row.display())
+                    .filter(line -> !line.isBlank()).collect(Collectors.joining(" · "));
+            if (result.skipped() > 0) {
+                String more = I18n.get(ModLanguageData.Keys.PROVIDER_BALANCE_SKIPPED, result.skipped());
+                text = text.isEmpty() ? more : text + " · " + more;
+            }
+            return text;
         }
-        if (BalanceResult.FAILED.equals(result.state()) || BalanceResult.AUTH.equals(result.state())) {
+        if (BalanceResult.AUTH.equals(result.state())) {
+            return I18n.get(ModLanguageData.Keys.PROVIDER_BALANCE_AUTH_SHORT);
+        }
+        if (BalanceResult.FAILED.equals(result.state())) {
             return I18n.get(ModLanguageData.Keys.PROVIDER_BALANCE_FAILED);
+        }
+        if (BalanceResult.NO_PRESET.equals(result.state())) {
+            return I18n.get(ModLanguageData.Keys.PROVIDER_BALANCE_NOT_SET);
+        }
+        if (BalanceResult.NEED_URL.equals(result.state())) {
+            return I18n.get(ModLanguageData.Keys.PROVIDER_BALANCE_NEED_URL_SHORT);
+        }
+        if (BalanceResult.NEED_KEY.equals(result.state())) {
+            return I18n.get(ModLanguageData.Keys.PROVIDER_BALANCE_NEED_KEY_SHORT);
         }
         return "";
     }
@@ -157,51 +214,63 @@ final class ProviderSection extends LibrarySection<ClientLibraries.Provider> {
 
     /**
      * 向本机要一遍余额。{@code force} 是刷新钮;否则 60 秒内查过的直接复用。
-     * 有 key 的档案都问一遍——没开启/没预设的由本机当场答 off/no_preset,不发网络请求。
+     * 每份档案各发一次请求、各落各的结果:一家慢或不通不拖着别家的余额不显示。
      */
     private void refreshBalances(boolean force) {
         long now = System.currentTimeMillis();
         if (!force && !balances.isEmpty() && now - balanceAtMs < BALANCE_TTL_MS) {
             return;
         }
-        if (balanceRefreshing && !force) {
+        if (!force && !balanceChecking.isEmpty()) {
             return;
         }
         List<ClientLibraries.Provider> candidates = ClientLibraries.providersInUse().stream()
                 .filter(ClientLibraries.Provider::hasKey)
                 .filter(p -> p.full() != null && balanceEnabled(p.full().profile().balance()))
                 .toList();
+        long generation = ++balanceGeneration;
         balanceChecking.clear();
-        for (ClientLibraries.Provider p : candidates) {
-            balanceChecking.add(p.id());
-        }
+        balances.clear();
+        balanceAt.clear();
         if (candidates.isEmpty()) {
-            balances.clear();
             balanceAtMs = now;
             return;
         }
-        JsonObject body = new JsonObject();
-        JsonArray ids = new JsonArray();
-        candidates.forEach(p -> ids.add(p.id()));
-        body.add("ids", ids);
-        balanceRefreshing = true;
-        ClientCompanions.library().request(LibraryDesk.PROVIDER_BALANCE, LibraryDesk.RUN, body,
-                balanceReply.take(reply -> {
-                    balanceRefreshing = false;
-                    balanceChecking.clear();
-                    balances.clear();
-                    if (!reply.ok()) {
-                        for (ClientLibraries.Provider p : candidates) {
-                            balances.put(p.id(), new ClientLibraries.Balance(p.id(),
-                                    BalanceResult.failed(reply.problem())));
-                        }
-                    } else {
-                        for (ClientLibraries.Balance b : ClientLibraries.balances()) {
-                            balances.put(b.id(), b);
-                        }
-                    }
-                    balanceAtMs = System.currentTimeMillis();
-                }));
+        for (ClientLibraries.Provider p : candidates) {
+            String id = p.id();
+            balanceChecking.add(id);
+            JsonObject body = new JsonObject();
+            JsonArray ids = new JsonArray();
+            ids.add(id);
+            body.add("ids", ids);
+            ClientCompanions.library().request(LibraryDesk.PROVIDER_BALANCE, LibraryDesk.RUN, body,
+                    reply -> settleBalance(generation, id, reply));
+        }
+    }
+
+    /** 一份档案的答复落地。本机桥是先落表再同线程调回调,所以这里读到的就是这一次答复那张表。 */
+    private void settleBalance(long generation, String id, LibraryTables.Reply reply) {
+        if (generation != balanceGeneration) {
+            return;
+        }
+        balanceChecking.remove(id);
+        balances.remove(id);
+        balanceAt.remove(id);
+        if (!reply.ok()) {
+            balances.put(id, new ClientLibraries.Balance(id, BalanceResult.failed(reply.problem())));
+            balanceAt.put(id, System.currentTimeMillis());
+        } else {
+            for (ClientLibraries.Balance b : ClientLibraries.balances()) {
+                if (id.equals(b.id())) {
+                    balances.put(id, b);
+                    balanceAt.put(id, System.currentTimeMillis());
+                    break;
+                }
+            }
+        }
+        if (balanceChecking.isEmpty()) {
+            balanceAtMs = System.currentTimeMillis();
+        }
     }
 
     /** 推进表单页:{@code editId} 为 {@code null} 是新建。 */

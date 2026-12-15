@@ -222,6 +222,16 @@ public final class ModLanguageData {
         public static final String PROVIDER_BALANCE_SUCCESS       = "numen.provider.balance.success";
         public static final String PROVIDER_BALANCE_MESSAGE       = "numen.provider.balance.message";
         public static final String PROVIDER_BALANCE_RESTORE       = "numen.provider.balance.restore";
+        public static final String PROVIDER_BALANCE_AUTH_SHORT      = "numen.provider.balance.auth_short";
+        public static final String PROVIDER_BALANCE_AUTH_FAILED     = "numen.provider.balance.auth_failed";
+        public static final String PROVIDER_BALANCE_AUTH_ERROR      = "numen.provider.balance.auth_error";
+        public static final String PROVIDER_BALANCE_NOT_SET         = "numen.provider.balance.not_set";
+        public static final String PROVIDER_BALANCE_NEED_URL_SHORT  = "numen.provider.balance.need_url_short";
+        public static final String PROVIDER_BALANCE_NEED_KEY_SHORT  = "numen.provider.balance.need_key_short";
+        public static final String PROVIDER_BALANCE_NEED_URL_HINT   = "numen.provider.balance.need_url_hint";
+        public static final String PROVIDER_BALANCE_NEED_KEY_HINT   = "numen.provider.balance.need_key_hint";
+        public static final String PROVIDER_BALANCE_SKIPPED         = "numen.provider.balance.skipped";
+        public static final String PROVIDER_BALANCE_UPDATED         = "numen.provider.balance.updated";
 
         // Summon page: field labels, placeholder, actions, click-time warnings.
         public static final String SUMMON_NAME             = "numen.summon.name";
@@ -939,6 +949,16 @@ public final class ModLanguageData {
         adder.add(Keys.PROVIDER_BALANCE_SUCCESS,   "Success field");
         adder.add(Keys.PROVIDER_BALANCE_MESSAGE,   "Message field");
         adder.add(Keys.PROVIDER_BALANCE_RESTORE,   "Restore preset");
+        adder.add(Keys.PROVIDER_BALANCE_AUTH_SHORT, "Key rejected");
+        adder.add(Keys.PROVIDER_BALANCE_AUTH_FAILED, "Key is invalid or lacks permission");
+        adder.add(Keys.PROVIDER_BALANCE_AUTH_ERROR, "Key is invalid or lacks permission: %s");
+        adder.add(Keys.PROVIDER_BALANCE_NOT_SET,   "No balance endpoint");
+        adder.add(Keys.PROVIDER_BALANCE_NEED_URL_SHORT, "Missing address");
+        adder.add(Keys.PROVIDER_BALANCE_NEED_KEY_SHORT, "Missing key");
+        adder.add(Keys.PROVIDER_BALANCE_NEED_URL_HINT, "This profile has no address for the balance endpoint; set a Base URL in the form.");
+        adder.add(Keys.PROVIDER_BALANCE_NEED_KEY_HINT, "This profile has no key for its provider; enter one in the form.");
+        adder.add(Keys.PROVIDER_BALANCE_SKIPPED,   "%s more entries couldn't be read");
+        adder.add(Keys.PROVIDER_BALANCE_UPDATED,   "Updated %s");
 
         // Summon page
         adder.add(Keys.SUMMON_NAME,             "Name");
@@ -1802,6 +1822,16 @@ public final class ModLanguageData {
         adder.add(Keys.PROVIDER_BALANCE_SUCCESS,   "成功标志字段");
         adder.add(Keys.PROVIDER_BALANCE_MESSAGE,   "错误消息字段");
         adder.add(Keys.PROVIDER_BALANCE_RESTORE,   "恢复预设");
+        adder.add(Keys.PROVIDER_BALANCE_AUTH_SHORT, "鉴权失败");
+        adder.add(Keys.PROVIDER_BALANCE_AUTH_FAILED, "Key 无效或没有权限");
+        adder.add(Keys.PROVIDER_BALANCE_AUTH_ERROR, "Key 无效或没有权限：%s");
+        adder.add(Keys.PROVIDER_BALANCE_NOT_SET,   "未配置余额接口");
+        adder.add(Keys.PROVIDER_BALANCE_NEED_URL_SHORT, "缺接口地址");
+        adder.add(Keys.PROVIDER_BALANCE_NEED_KEY_SHORT, "缺 Key");
+        adder.add(Keys.PROVIDER_BALANCE_NEED_URL_HINT, "这份档案没有可用的 Base URL，请在表单里补上。");
+        adder.add(Keys.PROVIDER_BALANCE_NEED_KEY_HINT, "这份档案的厂家还没有 Key，请在表单里填上。");
+        adder.add(Keys.PROVIDER_BALANCE_SKIPPED,   "另有 %s 条未读出");
+        adder.add(Keys.PROVIDER_BALANCE_UPDATED,   "更新于 %s");
 
         // Summon page
         adder.add(Keys.SUMMON_NAME,             "名字");
