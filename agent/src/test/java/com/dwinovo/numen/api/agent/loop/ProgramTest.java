@@ -81,7 +81,7 @@ class ProgramTest {
             call.args().forEach(a -> objects.add(String.valueOf(a)));
             args.add("objects", objects);
             call.options().forEach((k, v) -> args.addProperty(k, String.valueOf(v)));
-            return new Invocation(call.group(), call.name(), call.function(), args);
+            return new Invocation(call.table(), call.name(), call.function(), args);
         }
 
         @Override

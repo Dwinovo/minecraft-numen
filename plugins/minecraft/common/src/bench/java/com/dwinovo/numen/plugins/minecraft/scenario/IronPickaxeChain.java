@@ -105,23 +105,23 @@ public final class IronPickaxeChain implements Scenario {
         return """
                 local S = minecraft.shape
                 local function dig(what)
-                  local r = minecraft.work.dig(what)
-                  for _, item in ipairs(r.on_ground) do pcall(minecraft.move.walk, item) end
+                  local r = minecraft.dig(what)
+                  for _, item in ipairs(r.on_ground) do pcall(minecraft.walk, item) end
                 end
-                dig(minecraft.scan.vein(minecraft.scan.nearest_block("oak_log", {radius = 16})))
-                minecraft.inv.make("oak_planks", 12)
-                minecraft.inv.make("crafting_table")
-                minecraft.inv.make("stick", 6)
-                minecraft.inv.make("wooden_pickaxe")
+                dig(minecraft.vein(minecraft.find_block("oak_log", {radius = 16})))
+                minecraft.make("oak_planks", 12)
+                minecraft.make("crafting_table")
+                minecraft.make("stick", 6)
+                minecraft.make("wooden_pickaxe")
                 dig(S.cuboid(%1$s, %2$s):cells())
-                minecraft.inv.make("stone_pickaxe")
-                dig(minecraft.scan.vein(minecraft.scan.nearest_block("coal_ore", {radius = 16})))
-                dig(minecraft.scan.vein(minecraft.scan.nearest_block("iron_ore", {radius = 16})))
-                minecraft.inv.make("furnace")
-                minecraft.move.walk(%3$s)
-                minecraft.build.place({{name = "furnace", pos = %4$s}})
-                minecraft.inv.smelt(%4$s, "raw_iron", 3)
-                minecraft.inv.make("iron_pickaxe")""".formatted(Positions.literal(stoneLo), Positions.literal(stoneHi),
+                minecraft.make("stone_pickaxe")
+                dig(minecraft.vein(minecraft.find_block("coal_ore", {radius = 16})))
+                dig(minecraft.vein(minecraft.find_block("iron_ore", {radius = 16})))
+                minecraft.make("furnace")
+                minecraft.walk(%3$s)
+                minecraft.build({{name = "furnace", pos = %4$s}})
+                minecraft.smelt(%4$s, "raw_iron", 3)
+                minecraft.make("iron_pickaxe")""".formatted(Positions.literal(stoneLo), Positions.literal(stoneHi),
                 Positions.literal(scene.pos(FURNACE_STAND)), Positions.literal(scene.pos(FURNACE)));
     }
 }

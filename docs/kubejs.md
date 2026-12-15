@@ -12,26 +12,24 @@
 
 ```js
 NumenEvents.register(event => {
-  // 'mypack' 是这个插件的名字空间:她在程序里调 mypack.<组>.<函数>
+  // 'mypack' 是这个插件的名字空间:她在程序里调 mypack.<函数>
   event.plugin('mypack', plugin => {
-    plugin.guide('# mypack\n\nSay hello to people: `mypack.talk.greet` greets one by name.')
-    plugin.group('talk', 'Things she can say.', group => {
-      group.fn('greet', fn => fn
-        .summary('Say hello to someone by name.')
-        .param('who', 'string', 'The name.')
-        .option('times', 'integer', 'How many times.', 'say it once')
-        .returns('string')
-        .example('mypack.talk.greet("Steve", {times = 2})')
-        .run(call => {
-          const times = call.option('times') == null ? 1 : call.option('times')
-          return ('hello ' + call.arg('who') + ' ').repeat(times).trim()
-        }))
-    })
+    plugin.guide('# mypack\n\nSay hello to people: `mypack.greet` greets one by name.')
+    plugin.fn('greet', fn => fn
+      .summary('Say hello to someone by name.')
+      .param('who', 'string', 'The name.')
+      .option('times', 'integer', 'How many times.', 'say it once')
+      .returns('string')
+      .example('mypack.greet("Steve", {times = 2})')
+      .run(call => {
+        const times = call.option('times') == null ? 1 : call.option('times')
+        return ('hello ' + call.arg('who') + ' ').repeat(times).trim()
+      }))
   })
 })
 ```
 
-保存后在游戏里 `/reload`:她的名字空间那一行里就有了 `mypack`,模型用 `ApiSearch` 读到它的说明与 `mypack.talk.greet` 的签名,再调它。再改脚本、再 `/reload`,旧的函数被撤掉,
+保存后在游戏里 `/reload`:她的名字空间那一行里就有了 `mypack`,模型用 `ApiSearch` 读到它的说明与 `mypack.greet` 的签名,再调它。再改脚本、再 `/reload`,旧的函数被撤掉,
 她调到的是新写的。一个插件声明到一半抛了错,它在插件页里记为失败(原因写在 KubeJS 控制台),别的插件不受影响。
 
 ## 能写什么
@@ -40,42 +38,40 @@ NumenEvents.register(event => {
 
 | 方法 | 做什么 |
 |---|---|
-| `plugin.group(组名, 一句话, group => { group.fn(…) })` | 登记一组函数 |
-| `plugin.guide(markdown)` | 这个插件的说明:干什么、几组函数怎么配合、例子;她经 `ApiSearch` 读 `select:<名字空间>` 时先看到它(可不写) |
+| `plugin.fn(名字, fn => …)` | 登记一个函数,直接挂在这个名字空间下 |
+| `plugin.guide(markdown)` | 这个插件的说明:干什么、函数怎么配合、例子;她经 `ApiSearch` 读 `select:<名字空间>` 时先看到它(可不写) |
 | `plugin.on(事件, body => …)` | 听同伴身上与大脑的事:`spawn`、`remove`、`death`、`abort`、`hurt`、`run_started`、`run_ended`、`task_finished`(只读;外接大脑驾驶时没有 `run_*`) |
 | `plugin.eventType(类型, 恒为急件)` / `plugin.emit(同伴, 类型, 属性, 文字, 急件)` | 登记一种事件,往她的收件箱发一条 |
 | `plugin.describeEntity(名字, describer => …)` | "这只实体怎么样"的一个回答者:声明它负责的字段,标了 `everyTurn()` 的每一轮都出现在她的 `<state>` 里,见下一节 |
 | `plugin.gear({slots(body){…}, kindsOf(body, stack){…}})` | 一个穿戴来源 |
 | `plugin.rangedWeapon(名字, weapon => …)` | 一种远程武器(枪、魔杖),攻击任务像用弓一样用它,见下一节 |
 
-一个函数 `group.fn(名字, fn => …)` 里:`summary`(必填)、`param(名字, 类型, 说明)`、`option(名字, 类型, 说明, 不写时会怎样)`、`rest`、
+一个函数 `plugin.fn(名字, fn => …)` 里:`summary`(必填)、`param(名字, 类型, 说明)`、`option(名字, 类型, 说明, 不写时会怎样)`、`rest`、
 `returns(类型)`、`example`、`note`、`run(call => …)`。类型名:`string`、`integer`、`number`、`boolean`、`block`、`item`、`id`、`pos`,
 后面加 `[]` 是一串(`string[]`)。每个参数的说明必填。`run` 里 `call.arg(名字)` 取必须写的参数,`call.option(名字)` 取可以不写的(没写是 `null`)。
 
 ## 把整合包的知识交给她
 
-整合包里的知识(物品说明、不在原版配方表里的机器配方……)就是这个插件自己的函数,和别的函数一样用 `plugin.group` 登记,她在插件说明里读到它们:
+整合包里的知识(物品说明、不在原版配方表里的机器配方……)就是这个插件自己的函数,和别的函数一样用 `plugin.fn` 登记,她在插件说明里读到它们:
 
 ```js
 NumenEvents.register(event => {
   event.plugin('mypack', plugin => {
     plugin.guide('# mypack
 
-What the pack adds: `mypack.lookup.info(item)` says how the pack wants an item used.')
-    plugin.group('lookup', 'What the pack knows about items.', group => {
-      group.fn('info', fn => fn
-        .summary('How the pack wants the item used.')
-        .param('item', 'item', 'The item.')
-        .returns('string[]')
-        .run(call => call.arg('item') == 'mypack:flux_core'
-          ? ['Feed it to the Flux Press with a redstone signal; it is not a fuel.']
-          : []))
-    })
+What the pack adds: `mypack.pack_info(item)` says how the pack wants an item used.')
+    plugin.fn('pack_info', fn => fn
+      .summary('How the pack wants the item used.')
+      .param('item', 'item', 'The item.')
+      .returns('string[]')
+      .run(call => call.arg('item') == 'mypack:flux_core'
+        ? ['Feed it to the Flux Press with a redstone signal; it is not a fuel.']
+        : []))
   })
 })
 ```
 
-游戏自己的配方表她问 `minecraft.inv.recipes`、`minecraft.inv.uses`、`minecraft.inv.info`;模组自己知道的,在那个模组的插件里有自己的函数。
+游戏自己的配方表她问 `minecraft.recipes`、`minecraft.uses`、`minecraft.item_info`;模组自己知道的,在那个模组的插件里有自己的函数。
 
 ## 给她加一样身体状态:魔法值、冷却……
 
@@ -110,9 +106,9 @@ NumenEvents.register(event => {
 你给的那段只在放行之后跑;函数声明 `fn.pending()` 并把它返回。那一段里做了什么,用 `call.report('…')` 说一句,随结果写进她的回执:
 
 ```js
-group.fn('pet', fn => fn
+plugin.fn('pet', fn => fn
   .summary('Right-click an animal within reach.')
-  .param('animal', 'string', 'Its id, like cow@3f9a1c from minecraft.scan.entities.')
+  .param('animal', 'string', 'Its id, like cow@3f9a1c from minecraft.entities.')
   .pending()
   .run(call => call.useEntity(call.arg('animal'), (her, animal) => {
     call.report('petted ' + animal.name.string)
@@ -123,8 +119,8 @@ group.fn('pet', fn => fn
 
 模组带来的枪是"远程攻击"这个已有动作上的新名词。两种接法:
 
-- **让攻击任务自己用枪**(`plugin.rangedWeapon`):`minecraft.fight.attack` 像用弓一样挑枪、走位到枪的环里、瞄准、开枪、连发,没弹药就换别的。
-- **让模型一次开一枪**(一个受权的函数):模型调 `tacz.gun.fire(目标)`,见后面的第二个例子。
+- **让攻击任务自己用枪**(`plugin.rangedWeapon`):`minecraft.attack` 像用弓一样挑枪、走位到枪的环里、瞄准、开枪、连发,没弹药就换别的。
+- **让模型一次开一枪**(一个受权的函数):模型调 `tacz.fire_gun(目标)`,见后面的第二个例子。
 
 两种都过权限层:该不该打由权限层按 `attack` 裁决,你的脚本只说"怎么射"。
 
@@ -177,20 +173,18 @@ NumenEvents.register(event => {
 ```js
 NumenEvents.register(event => event.plugin('tacz', plugin => {
   const Operator = Java.loadClass('com.tacz.guns.api.entity.IGunOperator')
-  plugin.group('gun', 'Guns from Timeless and Classic Guns.', group => {
-    group.fn('fire', fn => fn
-      .summary('Fire the gun in your hand once at a creature.')
-      .param('target', 'string', 'Its id, like zombie@3f9a1c from minecraft.scan.entities.')
-      .returns('string')
-      .pending()
-      .example('tacz.gun.fire("zombie@3f9a1c")')
-      .run(call => call.attack(call.arg('target'), (her, target) => {
-        const facing = call.facingTo(target)
-        const result = String(Operator.fromLivingEntity(her).shoot(facing.pitch(), facing.yaw()))
-        call.report('fired the gun: ' + result)
-        return result
-      })))
-  })
+  plugin.fn('fire_gun', fn => fn
+    .summary('Fire the gun in your hand once at a creature.')
+    .param('target', 'string', 'Its id, like zombie@3f9a1c from minecraft.entities.')
+    .returns('string')
+    .pending()
+    .example('tacz.fire_gun("zombie@3f9a1c")')
+    .run(call => call.attack(call.arg('target'), (her, target) => {
+      const facing = call.facingTo(target)
+      const result = String(Operator.fromLivingEntity(her).shoot(facing.pitch(), facing.yaw()))
+      call.report('fired the gun: ' + result)
+      return result
+    })))
 }))
 ```
 

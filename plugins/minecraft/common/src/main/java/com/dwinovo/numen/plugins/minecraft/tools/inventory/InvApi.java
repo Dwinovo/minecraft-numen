@@ -42,10 +42,10 @@ import java.util.Optional;
 import java.util.concurrent.atomic.AtomicReference;
 
 /**
- * {@code minecraft.inv}:背包里的东西——有什么、有几件,配方、能合什么、合一次(在她自己的 2x2 格里,或点名的一张工作台上),吃、丢。
+ * 背包里的东西——有什么、有几件,配方、能合什么、合一次(在她自己的 2x2 格里,或点名的一张工作台上),吃、丢。
  *
  * <p>都在服务端执行。查询与在自己格里的合成当场回;在工作台上合、丢是有界短活(经 {@link ServerCall#sync}),丢每次都过权限层,可能等主人
- * 答复;吃是占身体的活——咀嚼要时间,收尾才回到程序。挑配方、找工作台的组合是 Lua 模块 {@code minecraft.inv.make},不在这一组的 Java 里。
+ * 答复;吃是占身体的活——咀嚼要时间,收尾才回到程序。挑配方、找工作台的组合是 Lua 模块 {@code minecraft.make},不在这一组的 Java 里。
  */
 public final class InvApi {
 
@@ -54,63 +54,63 @@ public final class InvApi {
     private InvApi() {}
 
     public static void install(NumenApi numen) {
-        numen.api("inv", "Your inventory and what you know about items: what you carry, recipes, uses, item facts, finding items by name, crafting, eating, dropping.", InvApi.class);
+        numen.api(InvApi.class);
     }
 
     /** 查哪一样。 */
     public record ItemQuery(@Doc("The item.") Item item) {}
 
     @Fn("How an item is made, like JEI: every recipe in the game's recipe list that outputs it.")
-    @Example("for _, r in ipairs(minecraft.inv.recipes(\"minecraft:iron_pickaxe\").recipes) do print(r.id, r.category) end")
+    @Example("for _, r in ipairs(minecraft.recipes(\"minecraft:iron_pickaxe\").recipes) do print(r.id, r.category) end")
     @Note("The recipe list holds the recipes of every mod: crafting, cooking, stonecutting and smithing in full, a mod's "
             + "machine types with their category, inputs and product only. Chance, time, heat, energy and which machine does "
             + "it are not in the game's recipe list, so they are never in the result and never guessed; another plugin that "
             + "knows more (JEI on your owner's client, say) says so in its own guide.")
     @Note("Instant. At most 40 recipes come back, omitted says how many more matched. Empty means the item is mined or "
             + "traded, not made.")
-    @Note("To make it: crafting is minecraft.inv.make(item, N) (picks the recipe and the grid) or minecraft.inv.craft(id), with "
-            + "{at = cell} for a 3x3 recipe; smelting, blasting, smoking minecraft.inv.smelt(furnace, input, N); stonecutter: "
-            + "minecraft.stonecutter.cut(stonecutter, input, item); smithing: minecraft.smithing.forge(smithing_table, template, "
+    @Note("To make it: crafting is minecraft.make(item, N) (picks the recipe and the grid) or minecraft.craft(id), with "
+            + "{at = cell} for a 3x3 recipe; smelting, blasting, smoking minecraft.smelt(furnace, input, N); stonecutter: "
+            + "minecraft.stonecutter_cut(stonecutter, input, item); smithing: minecraft.smithing_forge(smithing_table, template, "
             + "base, addition); a mod's machine: the catalysts (or the machine block of the category) are where it is made; "
-            + "minecraft.container.put and minecraft.container.take move items into and out of a machine.")
-    @SeeAlso({"minecraft.inv.make", "minecraft.inv.craft", "minecraft.inv.uses"})
+            + "minecraft.put and minecraft.take move items into and out of a machine.")
+    @SeeAlso({"minecraft.make", "minecraft.craft", "minecraft.uses"})
     public static RecipePage recipes(ServerCall call, ItemQuery args) {
         return RecipeBook.recipesFor(args.item(), call.her());
     }
 
     @Fn("What an item can be used for, like JEI's uses page: every recipe in the game's recipe list that takes it as an input.")
-    @Note("Same shape and limits as minecraft.inv.recipes; each entry is a recipe with the item among its inputs (a tag input "
+    @Note("Same shape and limits as minecraft.recipes; each entry is a recipe with the item among its inputs (a tag input "
             + "such as planks(any) counts when the item is in the tag) and says what it makes. Empty means no recipe takes "
-            + "it; it may still be a fuel, food or a tool: minecraft.inv.info says.")
-    @SeeAlso({"minecraft.inv.recipes", "minecraft.inv.info"})
+            + "it; it may still be a fuel, food or a tool: minecraft.item_info says.")
+    @SeeAlso({"minecraft.recipes", "minecraft.item_info"})
     public static RecipePage uses(ServerCall call, ItemQuery args) {
         return RecipeBook.usesOf(args.item(), call.her());
     }
 
     @Fn("What the game itself knows about an item: stack size, durability, food values, the block it places, its item tags.")
-    @Note("It does not say how the item is made or used: that is minecraft.inv.recipes and minecraft.inv.uses. Instant.")
-    @SeeAlso({"minecraft.inv.recipes", "minecraft.inv.uses"})
-    public static InfoPage info(ServerCall call, ItemQuery args) {
+    @Note("It does not say how the item is made or used: that is minecraft.recipes and minecraft.uses. Instant.")
+    @SeeAlso({"minecraft.recipes", "minecraft.uses"})
+    public static InfoPage itemInfo(ServerCall call, ItemQuery args) {
         return new InfoPage(Optional.of(VanillaKnowledge.facts(args.item())), List.of());
     }
 
     /** 背包 36 格里的东西按"物品与组件都相同"合成一种,先见先列;每一种带着它的记号,原样交回来就点名了这一种。 */
     @Fn("What you carry in your backpack, one entry per kind of item.")
-    @Example("for _, s in ipairs(minecraft.inv.items()) do print(s.item, s.count, s.kind) end")
-    @Example("for _, s in ipairs(minecraft.inv.items()) do\n  local e = s.enchantments\n  if e and "
-            + "e[\"minecraft:silk_touch\"] then minecraft.gear.hold(s) end\nend")
+    @Example("for _, s in ipairs(minecraft.items()) do print(s.item, s.count, s.kind) end")
+    @Example("for _, s in ipairs(minecraft.items()) do\n  local e = s.enchantments\n  if e and "
+            + "e[\"minecraft:silk_touch\"] then minecraft.hold(s) end\nend")
     @Note("Instant and read-only. Only the backpack (hotbar included): what you wear and hold in the off hand is in "
             + "`worn` and `hands` of <state>. Empty means an empty table.")
     @Note("Stacks of one item that differ — a shulker box with diamonds in it and an empty one, two different potions — "
             + "are separate entries, told apart by their fields. Naming only the item in a call picks the stack in "
             + "your main hand, else the first slot, and the result says which. To use another one, pass its entry "
-            + "where the function takes an item you carry: minecraft.gear.hold(minecraft.inv.items()[2]).")
+            + "where the function takes an item you carry: minecraft.hold(minecraft.items()[2]).")
     @Note("What tells a stack apart from a new item of its id is a field of the entry, there only when the stack differs "
             + "that way; a plain item has none. The Stack class lists them all, and a mod's integration adds fields of "
             + "its own for its items.")
     @Note("An entry names its kind for as long as you carry that kind, wherever its stacks lie. Once you carry none "
             + "of it (a shulker box whose contents changed is another kind), passing the entry fails with not_found.")
-    @SeeAlso("minecraft.inv.count")
+    @SeeAlso("minecraft.count")
     public static List<StackInfo> items(ServerCall call) {
         Inventory inventory = call.her().getInventory();
         List<StackInfo> out = new ArrayList<>();
@@ -125,9 +125,9 @@ public final class InvApi {
     public record Count(@Doc("The item to count.") Item item) {}
 
     @Fn("How many of one item you carry in your backpack.")
-    @Example("if minecraft.inv.count(\"minecraft:coal\") < 8 then print(\"low on coal\") end")
+    @Example("if minecraft.count(\"minecraft:coal\") < 8 then print(\"low on coal\") end")
     @Note("Instant and read-only; 0 when you carry none.")
-    @SeeAlso("minecraft.inv.items")
+    @SeeAlso("minecraft.items")
     public static int count(ServerCall call, Count args) {
         return PlayerInv.carriedCount(call.her().getInventory(), args.item());
     }
@@ -137,31 +137,31 @@ public final class InvApi {
             + "iron ingot, 铁锭, rail.") String name) {}
 
     @Fn("Find items by the name your owner reads in the game, in their language.")
-    @Example("for _, m in ipairs(minecraft.inv.lookup(\"铁锭\").items) do print(m.item, m.name) end")
+    @Example("for _, m in ipairs(minecraft.lookup_item(\"铁锭\").items) do print(m.item, m.name) end")
     @Note("Read-only, answered by your owner's client, which holds the language files: it waits for them, fails with "
             + "timeout when they do not answer in time (the same call is safe to repeat), and cannot be answered when "
             + "your owner is offline. Nothing in the world or in any other mod's screens is touched.")
     @Note("Matches the name in your owner's language, else the id, case ignored: whole name first, then names that start "
             + "with it, then names that contain it, then ids. Up to " + ItemNames.MAX_MATCHES + " come back, omitted says "
-            + "how many more matched; a longer name narrows it. Use the item ids it returns with the other minecraft.inv "
-            + "functions.")
-    @SeeAlso({"minecraft.inv.recipes", "minecraft.inv.info"})
-    public static ItemNames.Matches lookup(ClientCall call, Lookup args) {
+            + "how many more matched; a longer name narrows it. Use the item ids it returns with the other functions "
+            + "that take an item.")
+    @SeeAlso({"minecraft.recipes", "minecraft.item_info"})
+    public static ItemNames.Matches lookupItem(ClientCall call, Lookup args) {
         return ItemNames.find(args.name());
     }
 
     @Fn("Every crafting recipe you can craft right now from what you carry.")
-    @Example("for _, r in ipairs(minecraft.inv.craftable()) do print(r.item, r.grid) end")
+    @Example("for _, r in ipairs(minecraft.craftable()) do print(r.item, r.grid) end")
     @Note("Instant and read-only, like the recipe book: a grid 3 recipe is crafted at a crafting table, "
-            + "minecraft.inv.craft(id, {at = cell}), a grid 2 one in your own grid, minecraft.inv.craft(id); "
-            + "minecraft.inv.make(item) picks the recipe and the table for you.")
-    @SeeAlso({"minecraft.inv.craft", "minecraft.inv.recipes"})
+            + "minecraft.craft(id, {at = cell}), a grid 2 one in your own grid, minecraft.craft(id); "
+            + "minecraft.make(item) picks the recipe and the table for you.")
+    @SeeAlso({"minecraft.craft", "minecraft.recipes"})
     public static List<Recipe> craftable(ServerCall call) {
         return CraftOps.craftable(call.her());
     }
 
     /** 照哪条配方合、要几件、在哪张工作台上。 */
-    public record Craft(@Doc("The recipe's id, from minecraft.inv.recipes or minecraft.inv.craftable.") Identifier recipe,
+    public record Craft(@Doc("The recipe's id, from minecraft.recipes or minecraft.craftable.") Identifier recipe,
                         @Doc("How many of the item you want (1-4096).") @Omitted("one craft")
                         Optional<Integer> count,
                         @Doc("A crafting table's cell: craft there, in its 3x3 grid.")
@@ -169,18 +169,18 @@ public final class InvApi {
 
     @Fn("Craft once: lay one recipe into a crafting grid and take the result. The grid is your own 2x2, or a "
             + "crafting table's 3x3 when you say which table with at.")
-    @Example("minecraft.inv.craft(\"minecraft:oak_planks\", {count = 8})")
-    @Example("minecraft.inv.craft(\"minecraft:chest\", {at = {x = 120, y = 64, z = -35}})")
+    @Example("minecraft.craft(\"minecraft:oak_planks\", {count = 8})")
+    @Example("minecraft.craft(\"minecraft:chest\", {at = {x = 120, y = 64, z = -35}})")
     @Note("Without at it crafts where you stand, in your own grid. With at it walks up to that crafting table "
             + "when it is out of reach, crafts in its grid and closes it; the walk is told in the result. "
-            + "minecraft.inv.make picks the recipe and finds the table for you.")
+            + "minecraft.make picks the recipe and finds the table for you.")
     @Note("One call lays up to a stack per cell, so it may craft fewer than count; more says whether another call "
             + "can make the rest.")
     @Note("Missing materials fail with kind no_material and the exact shortfall (data.missing), touching nothing "
             + "and walking nowhere.")
-    @Note("Only [crafting] recipes. A furnace is minecraft.inv.smelt, a stonecutter minecraft.stonecutter.cut, a smithing "
-            + "table minecraft.smithing.forge.")
-    @SeeAlso({"minecraft.inv.recipes", "minecraft.inv.craftable"})
+    @Note("Only [crafting] recipes. A furnace is minecraft.smelt, a stonecutter minecraft.stonecutter_cut, a smithing "
+            + "table minecraft.smithing_forge.")
+    @SeeAlso({"minecraft.recipes", "minecraft.craftable"})
     public static Pending<CraftOps.Crafted> craft(ServerCall call, Craft args) {
         int want = Math.max(1, args.count().orElse(1));
         if (args.at().isEmpty()) {
@@ -200,7 +200,7 @@ public final class InvApi {
     public record Eat(@Doc("The food or drink to consume: something you carry.") StackRef item) {}
 
     @Fn("Eat or drink something from your inventory.")
-    @Example("minecraft.inv.eat(\"minecraft:cooked_beef\")")
+    @Example("minecraft.eat(\"minecraft:cooked_beef\")")
     @Note("A body job: the program waits until she has finished eating.")
     @Note("A real timed action: only when the chewing finishes do hunger, saturation and the item's effects (a golden "
             + "apple's absorption) apply. Health then regenerates from saturation, the same as a real player's.")
@@ -218,16 +218,16 @@ public final class InvApi {
 
     /** 有界短活:丢东西每次都过权限层,可能挂着等主人。{@code count} 没给就是她带着的全部(至少一件,一件都没有由任务的前置条件如实说)。 */
     @Fn("Drop items from your inventory on the ground in front of you.")
-    @Example("minecraft.inv.drop(\"minecraft:cobblestone\", {count = 32})")
-    @Example("minecraft.inv.drop(\"rotten_flesh\")")
+    @Example("minecraft.drop(\"minecraft:cobblestone\", {count = 32})")
+    @Example("minecraft.drop(\"rotten_flesh\")")
     @Note("Asks your owner first unless their rules allow it; the call waits for the answer.")
-    @Note("Dropped items despawn after 5 minutes. To store things, minecraft.container.put puts them into a chest instead.")
-    @Note("Drops one kind of stack: the one in your main hand, else the first slot (minecraft.inv.items lists the kinds, "
-            + "say a shulker box with contents and an empty one), or the kind whose entry of minecraft.inv.items() you pass "
+    @Note("Dropped items despawn after 5 minutes. To store things, minecraft.put puts them into a chest instead.")
+    @Note("Drops one kind of stack: the one in your main hand, else the first slot (minecraft.items lists the kinds, "
+            + "say a shulker box with contents and an empty one), or the kind whose entry of minecraft.items() you pass "
             + "as item. The result names the stack the way <inventory> writes it, with what is known about it in "
             + "brackets after the id, and the other stacks of the item that stay.")
     @Note("Returns how many were dropped and how many remain.")
-    @SeeAlso("minecraft.use.block")
+    @SeeAlso("minecraft.use_block")
     public static Pending<DropCompanionTask.Dropped> drop(ServerCall call, Drop args) {
         Stacks.Which which = args.item().in(call.her().getInventory(), call.her().registryAccess());
         int carried = Stacks.pick(call.her().getInventory(), which).map(Stacks.Pick::count).orElse(0);
@@ -240,11 +240,11 @@ public final class InvApi {
     public record Read(@Doc("A book and quill (minecraft:writable_book) or a written book (minecraft:written_book).") Item item) {}
 
     @Fn("Read the books of one kind you carry: title, author and the text of every page.")
-    @Example("for _, b in ipairs(minecraft.inv.read(\"minecraft:written_book\")) do print(b.title, b.author, b.pages[1]) end")
+    @Example("for _, b in ipairs(minecraft.read_book(\"minecraft:written_book\")) do print(b.title, b.author, b.pages[1]) end")
     @Note("Instant and read-only; one entry per book in your inventory (the off hand too), empty when you carry none. A "
-            + "book on a lectern is read with minecraft.lectern.read.")
-    @SeeAlso({"minecraft.inv.write", "minecraft.inv.items"})
-    public static List<Books.Book> read(ServerCall call, Read args) {
+            + "book on a lectern is read with minecraft.lectern_read.")
+    @SeeAlso({"minecraft.write_book", "minecraft.items"})
+    public static List<Books.Book> readBook(ServerCall call, Read args) {
         return Books.carried(call.her(), args.item());
     }
 
@@ -254,14 +254,14 @@ public final class InvApi {
                                 + "longer be edited.") @Omitted("keep it a book and quill") Optional<String> title) {}
 
     @Fn("Write pages into a book and quill you carry, and optionally sign it.")
-    @Example("minecraft.inv.write({\"Day 1: I found iron.\", \"Day 2: I built a house.\"})")
-    @Example("minecraft.inv.write({\"My story\"}, {title = \"Diary\"})")
-    @Note("Replaces what the book held. A book and quill in your backpack is taken into your hand first, like minecraft.gear.hold, "
-            + "and the reply says so. Signing makes a written book under your name; the book is then read with minecraft.inv.read.")
-    @Note("Fails when you carry no book and quill (`minecraft.inv.make(\"minecraft:writable_book\")` crafts one) or when Minecraft "
+    @Example("minecraft.write_book({\"Day 1: I found iron.\", \"Day 2: I built a house.\"})")
+    @Example("minecraft.write_book({\"My story\"}, {title = \"Diary\"})")
+    @Note("Replaces what the book held. A book and quill in your backpack is taken into your hand first, like minecraft.hold, "
+            + "and the reply says so. Signing makes a written book under your name; the book is then read with minecraft.read_book.")
+    @Note("Fails when you carry no book and quill (`minecraft.make(\"minecraft:writable_book\")` crafts one) or when Minecraft "
             + "did not take the text.")
-    @SeeAlso({"minecraft.inv.read", "minecraft.gear.hold"})
-    public static Pending<Books.Book> write(ServerCall call, Write args) {
+    @SeeAlso({"minecraft.read_book", "minecraft.hold"})
+    public static Pending<Books.Book> writeBook(ServerCall call, Write args) {
         return Books.write(call.her(), args.pages(), args.title().orElse(null));
     }
 }

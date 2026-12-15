@@ -17,7 +17,7 @@ import java.util.stream.Collectors;
  * 以及执行它的{@link Handler}。
  *
  * <p>描述有两个生产者,出来的东西一样:{@link Binder} 从 {@code @Fn} 方法与它的参数 record 反射读出来(Java 插件),{@link #builder}
- * 用代码一项项写出来(脚本里没有 Java 类可读)。生产出来的描述还没有主人({@link #in} 之前没有名字空间与组);登记处给它盖上。
+ * 用代码一项项写出来(脚本里没有 Java 类可读)。生产出来的描述还没有主人({@link #in} 之前没有名字空间与库);登记处给它盖上。
  *
  * <p>参数怎么写:按顺序的对象依次给位置参数({@link Role#REQUIRED},最后可以有一个可以不写的 {@link Role#OPTIONAL} 或收下余下全部的
  * {@link Role#REST}:{@code f(a, b)}、{@code f({a, b})} 一样,一项是一串时展开成它的每一项),写在最后的选项表按名字给选项
@@ -111,7 +111,7 @@ public final class ApiFunction {
     }
 
     private final String namespace;
-    private final String group;
+    private final String library;
     private final String name;
     private final String summary;
     private final Side side;
@@ -126,7 +126,7 @@ public final class ApiFunction {
     /**
      * @throws IllegalArgumentException 描述自相矛盾:名字写不出来、可以不写的位置参数不在位置参数的最后、客户端的函数不当场返回
      */
-    ApiFunction(String namespace, String group, String name, String summary, Side side, ScriptCatalog.Kind kind,
+    ApiFunction(String namespace, String library, String name, String summary, Side side, ScriptCatalog.Kind kind,
                 List<Param> params, Codec<Object> returns, List<String> examples, List<String> notes,
                 List<String> seeAlso, Handler handler) {
         String bad = Binder.badName(name);
@@ -150,7 +150,7 @@ public final class ApiFunction {
                     + "and Job are for the server");
         }
         this.namespace = namespace;
-        this.group = group;
+        this.library = library;
         this.name = name;
         this.summary = summary;
         this.side = side;
@@ -163,9 +163,9 @@ public final class ApiFunction {
         this.handler = handler;
     }
 
-    /** 盖上主人:同一份描述登记进这个名字空间的这一组。 */
-    ApiFunction in(String namespace, String group) {
-        return new ApiFunction(namespace, group, name, summary, side, kind, params, returns, examples, notes, seeAlso,
+    /** 盖上主人:同一份描述登记进这个名字空间,{@code library} 是 null 就挂在名字空间的表上,否则挂在那个库的表上。 */
+    ApiFunction in(String namespace, String library) {
+        return new ApiFunction(namespace, library, name, summary, side, kind, params, returns, examples, notes, seeAlso,
                 handler);
     }
 
@@ -179,9 +179,9 @@ public final class ApiFunction {
         return namespace;
     }
 
-    /** 组名,不带名字空间:{@code work};还没登记过是 null。 */
-    public String group() {
-        return group;
+    /** 库名,不带名字空间:{@code shape};挂在名字空间上的函数,或还没登记过,是 null。 */
+    public String library() {
+        return library;
     }
 
     /** 函数名:{@code dig}。 */
@@ -189,17 +189,17 @@ public final class ApiFunction {
         return name;
     }
 
-    /** 组的全名:{@code plugin.work}。 */
-    public String groupName() {
+    /** 它挂在哪张表下的路径:名字空间({@code plugin}),或名字空间加库名({@code plugin.shape})。 */
+    public String table() {
         if (namespace == null) {
-            throw new IllegalStateException(name + " is not registered in a group yet");
+            throw new IllegalStateException(name + " is not registered yet");
         }
-        return namespace + "." + group;
+        return library == null ? namespace : namespace + "." + library;
     }
 
-    /** 脚本里的全名:{@code plugin.work.dig}。 */
+    /** 脚本里的全名:{@code plugin.dig}、{@code plugin.shape.cyl}。 */
     public String fullName() {
-        return groupName() + "." + name;
+        return table() + "." + name;
     }
 
     public String summary() {

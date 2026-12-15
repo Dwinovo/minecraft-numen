@@ -28,7 +28,7 @@ final class McpInstructions {
 
                 Start here: call guide(companion) once and keep what it returns. It is the very text the companion's own \
                 brain starts every request with: how it acts, speaks and keeps memories, its persona, its skills, the \
-                plugins of its Lua API and its instincts. Where it says "you", it means the companion, and so it means \
+                namespaces of its Lua API and its instincts. Where it says "you", it means the companion, and so it means \
                 you.
 
                 How this server carries that guide:

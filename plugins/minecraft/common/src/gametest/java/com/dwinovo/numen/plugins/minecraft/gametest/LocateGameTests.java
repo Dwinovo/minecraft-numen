@@ -13,7 +13,7 @@ import net.minecraft.world.Difficulty;
 import static com.dwinovo.numen.plugins.minecraft.gametest.GameTestKit.*;
 
 /**
- * 找地方:{@code minecraft.locate.biome}、{@code minecraft.locate.structure},从 {@code command} 入口调。测试服的世界是超平坦,只有平原、
+ * 找地方:{@code minecraft.find_biome}、{@code minecraft.find_structure},从 {@code command} 入口调。测试服的世界是超平坦,只有平原、
  * 不生成结构——所以测的是"脚下的群系找得到"和"没有的东西如实说没有、说清楚找了多远"。
  */
 public class LocateGameTests {
@@ -28,14 +28,14 @@ public class LocateGameTests {
     @GameTest(template = "floor16", timeoutTicks = 200, batch = "numen_locate")
     public static void locate_biome_finds_the_plains_underfoot(GameTestHelper helper) {
         NumenPlayer companion = spawnAt(helper, "gametest_cartographer", new BlockPos(3, 2, 3), false);
-        ToolRun locate = lua(companion, "minecraft.locate.biome(\"minecraft:plains\")");
+        ToolRun locate = lua(companion, "minecraft.find_biome(\"minecraft:plains\")");
 
         succeedWhen(helper, () -> {
             Checks.assertTrue(helper, locate.done(), "locate biome has not finished");
             Checks.assertTrue(helper, locate.succeeded() && locate.outcome().startsWith("nearest ")
                             && locate.outcome().contains("plains"),
                     "the plains underfoot were not found: " + locate.outcome());
-            Checks.assertTrue(helper, locate.task().getToolName().equals("minecraft.locate.biome"),
+            Checks.assertTrue(helper, locate.task().getToolName().equals("minecraft.find_biome"),
                     "the search is not named after the command: " + locate.task().getToolName());
             CompanionFactory.despawn(helper.getLevel().getServer(), companion);
         });
@@ -45,7 +45,7 @@ public class LocateGameTests {
     @GameTest(template = "floor16", timeoutTicks = 477, batch = "numen_locate")
     public static void locate_biome_that_is_not_here_says_how_far_it_looked(GameTestHelper helper) {
         NumenPlayer companion = spawnAt(helper, "gametest_wanderer", new BlockPos(3, 2, 3), false);
-        ToolRun locate = lua(companion, "minecraft.locate.biome(\"minecraft:desert\")");
+        ToolRun locate = lua(companion, "minecraft.find_biome(\"minecraft:desert\")");
 
         succeedWhen(helper, () -> {
             Checks.assertTrue(helper, locate.done(), "locate biome has not finished");
@@ -56,11 +56,11 @@ public class LocateGameTests {
         });
     }
 
-    /** 把结构当群系找:当场失败,并指她去用 minecraft.locate.structure。 */
+    /** 把结构当群系找:当场失败,并指她去用 minecraft.find_structure。 */
     @GameTest(template = "floor16", timeoutTicks = 200, batch = "numen_locate")
     public static void locate_biome_given_a_structure_points_to_locate_structure(GameTestHelper helper) {
         NumenPlayer companion = spawnAt(helper, "gametest_mixedup", new BlockPos(3, 2, 3), false);
-        ToolRun locate = lua(companion, "minecraft.locate.biome(\"minecraft:village_plains\")");
+        ToolRun locate = lua(companion, "minecraft.find_biome(\"minecraft:village_plains\")");
 
         succeedWhen(helper, () -> {
             Checks.assertTrue(helper, locate.done(), "locate biome has not finished");
@@ -75,7 +75,7 @@ public class LocateGameTests {
     @GameTest(template = "floor16", timeoutTicks = 200, batch = "numen_locate")
     public static void locate_structure_that_is_not_here_says_so(GameTestHelper helper) {
         NumenPlayer companion = spawnAt(helper, "gametest_pilgrim", new BlockPos(3, 2, 3), false);
-        ToolRun locate = lua(companion, "minecraft.locate.structure(\"minecraft:village\")");
+        ToolRun locate = lua(companion, "minecraft.find_structure(\"minecraft:village\")");
 
         succeedWhen(helper, () -> {
             Checks.assertTrue(helper, locate.done(), "locate structure has not finished");

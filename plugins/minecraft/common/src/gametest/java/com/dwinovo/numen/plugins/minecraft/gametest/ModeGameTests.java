@@ -89,7 +89,7 @@ public class ModeGameTests {
                 companion.getUUID(), new com.dwinovo.numen.permission.Edit.SetTier(
                         com.dwinovo.numen.permission.Verb.BREAK, com.dwinovo.numen.permission.Tier.DENY));
         BlockPos target = helper.absolutePos(new BlockPos(14, 2, 14));
-        TaskRecord<?> record = lua(companion, "minecraft.move.walk(" + xyz(target) + ")").task();
+        TaskRecord<?> record = lua(companion, "minecraft.walk(" + xyz(target) + ")").task();
         succeedWhen(helper, () -> {
             Checks.assertTrue(helper, companion.blockPosition().distSqr(target) <= 2 * 2,
                     "empty-handed creative companion has not pillared out");
@@ -103,7 +103,7 @@ public class ModeGameTests {
     }
 
     /**
-     * 游戏模式切换之后,{@code minecraft.status.self} 报的模式与挖掘的做法是同一份:切到创造,她报 creative,空手挖黑曜石一下就碎、什么都
+     * 游戏模式切换之后,{@code minecraft.self} 报的模式与挖掘的做法是同一份:切到创造,她报 creative,空手挖黑曜石一下就碎、什么都
      * 不掉;切回生存,她报 survival,空手挖一块泥土,挖下来一块、落在地上。
      */
     @GameTest(template = "floor16", timeoutTicks = 200, batch = "numen_mode")
@@ -119,8 +119,8 @@ public class ModeGameTests {
         succeedWhen(helper, () -> {
             if (runs[0] == null) {
                 companion.setGameMode(GameType.CREATIVE);
-                runs[0] = lua(companion, "local mode = minecraft.status.self().game_mode\n"
-                        + "local r = minecraft.work.dig(" + xyz(first) + ")\n"
+                runs[0] = lua(companion, "local mode = minecraft.self().game_mode\n"
+                        + "local r = minecraft.dig(" + xyz(first) + ")\n"
                         + "return {mode = mode, dug = r.dug, drops = #r.drops}");
             }
             Checks.assertTrue(helper, runs[0].done(), "the creative dig has not finished");
@@ -133,8 +133,8 @@ public class ModeGameTests {
                     "the creative dig does not say nothing dropped: " + runs[0].receipt());
             if (runs[1] == null) {
                 companion.setGameMode(GameType.SURVIVAL);
-                runs[1] = lua(companion, "local mode = minecraft.status.self().game_mode\n"
-                        + "local r = minecraft.work.dig(" + xyz(second) + ")\n"
+                runs[1] = lua(companion, "local mode = minecraft.self().game_mode\n"
+                        + "local r = minecraft.dig(" + xyz(second) + ")\n"
                         + "return {mode = mode, dug = r.dug, drops = #r.drops}");
             }
             Checks.assertTrue(helper, runs[1].done(), "the survival dig has not finished");
@@ -147,12 +147,12 @@ public class ModeGameTests {
         });
     }
 
-    /** 创造取物:minecraft.creative.give 凭空取 100 钻石入背包(创造物品栏 GUI 的假体)。 */
+    /** 创造取物:minecraft.conjure 凭空取 100 钻石入背包(创造物品栏 GUI 的假体)。 */
     @GameTest(template = "floor16", timeoutTicks = 200, batch = "numen_mode")
     public static void creative_take_items(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         NumenPlayer companion = spawnAt(helper, "gametest_conjure", new BlockPos(2, 2, 2), true);
-        ToolRun reply = lua(companion, "minecraft.creative.give(\"minecraft:diamond\", {count = 100})");
+        ToolRun reply = lua(companion, "minecraft.conjure(\"minecraft:diamond\", {count = 100})");
         succeedWhen(helper, () -> {
             Checks.assertTrue(helper, reply.succeeded(),
                     "creative give should succeed in creative, got: " + reply.reply());

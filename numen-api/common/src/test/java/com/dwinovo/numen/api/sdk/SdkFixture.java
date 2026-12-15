@@ -19,7 +19,7 @@ public final class SdkFixture {
 
     static {
         com.dwinovo.numen.api.plugin.PluginRosterFixture.install();
-        if (ApiRegistry.group("numen.permission") == null) {
+        if (ApiRegistry.function("numen.permissions") == null) {
             CommonClass.registerApi();
             CommonClass.registerBundledContent(bundled());
         }
@@ -32,7 +32,7 @@ public final class SdkFixture {
 
     /** 登记一组测试函数(名字空间 {@link #NAMESPACE})。 */
     public static void register(String group, Class<?> functions) {
-        ApiRegistry.register(NAMESPACE, group, "Test fixture.", functions);
+        ApiRegistry.registerLibrary(NAMESPACE, group, "Test fixture.", functions);
     }
     /** 引擎自带的 numen/ 目录(类路径上有 numen/modules/numen 的那一个):单测里没有加载器,从类路径取。 */
     private static java.nio.file.Path bundled() {
