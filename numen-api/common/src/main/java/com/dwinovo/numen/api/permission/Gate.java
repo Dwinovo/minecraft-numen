@@ -1,6 +1,6 @@
 package com.dwinovo.numen.api.permission;
 
-import com.dwinovo.numen.api.Constants;
+import com.dwinovo.numen.api.Question;
 import com.dwinovo.numen.api.Questions;
 import com.dwinovo.numen.api.data.ModLanguageData;
 import com.dwinovo.numen.permission.Merge;
@@ -85,19 +85,11 @@ public final class Gate {
 
     private Verdict decide(Action action, Facts facts) {
         List<Voice> voices = new ArrayList<>(2);
-        for (var entry : answerers.entrySet()) {
-            Answer answer;
-            try {
-                answer = entry.getValue().answer(action, facts);
-            } catch (RuntimeException e) {
-                Constants.LOG.error("[numen] answerer '{}' of question {} failed; its say is left out this time",
-                        entry.getKey(), Questions.PERMIT.id(), e);
-                continue;
-            }
+        Question.askAround(Questions.PERMIT.id(), answerers, answerer -> answerer.answer(action, facts), (name, answer) -> {
             if (answer.say() != Say.ABSTAIN) {
                 voices.add(new Voice(answer.say(), answer));
             }
-        }
+        });
         Tier tier = settings.tier(action.kind());
         boolean listed = action.names().stream().anyMatch(name -> settings.listed(action.kind(), name));
         Merge.Result<Voice> result = Merge.merge(tier, listed, voices, Voice::say);
