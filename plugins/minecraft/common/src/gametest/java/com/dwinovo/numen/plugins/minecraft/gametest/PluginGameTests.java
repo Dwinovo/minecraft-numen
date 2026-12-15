@@ -54,18 +54,23 @@ public class PluginGameTests {
     }
 
     /**
-     * 插件经那扇门挂上的东西,和 Numen API 自带的走同一条路:测试里登记一个假插件,它从身体上读一段状态
-     * (只对这只同伴说话),再登记一种事件并发一条。{@code status_self} 里有那段状态;
+     * 插件经那扇门挂上的东西,和 Numen API 自带的走同一条路:测试里登记一个假插件,它是"这只实体怎么样"的一个回答者
+     * (只对这只同伴说话、每一轮都问),再登记一种事件并发一条。{@code minecraft.status.self()} 里有它的字段,每一轮的状态里也有;
      * 那条事件以插件登记的类型进她的收件箱,kind 就是那个类型。
      */
     @GameTest(template = "floor16", timeoutTicks = 200, batch = "numen_plugin")
-    public static void a_plugins_body_state_and_event_reach_her(GameTestHelper helper) {
+    public static void a_plugins_entity_answer_and_event_reach_her(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         NumenPlayer companion = spawnAt(helper, "gametest_charmed", new BlockPos(4, 2, 4), false);
         UUID self = companion.getUUID();
         com.dwinovo.numen.api.NumenPlugins.register("gt", numen -> {
-            numen.contributeBodyState(body -> body.getUUID().equals(self)
-                    ? "<gametest_charm>wearing a gametest charm</gametest_charm>" : "");
+            numen.answer(com.dwinovo.numen.api.Questions.ENTITY, "gt_charm",
+                    com.dwinovo.numen.api.describe.Describer.<net.minecraft.world.entity.Entity>builder()
+                            .field("gt_charm", com.dwinovo.numen.api.sdk.LuaCodecs.of(String.class, "gt"),
+                                    "The charm she wears.")
+                            .everyTurn()
+                            .read((her, entity) -> entity.getUUID().equals(self)
+                                    ? java.util.Map.of("gt_charm", "a gametest charm") : null));
             numen.registerEventType("gametest_charm_changed", false);
             numen.emit(companion, "gametest_charm_changed", java.util.Map.of("slot", "neck"),
                     "put on a gametest charm", false);
@@ -75,17 +80,18 @@ public class PluginGameTests {
         succeedWhen(helper, () -> {
             Checks.assertTrue(helper, reply.reply() != null, "status_self has not replied");
             var status = dataIn(reply.reply());
-            // 身体状态片段以 Numen API 渲染的 <worn> 打头,之后按登记的先后接各插件的片段:这个插件最后登记,它的那段收尾
-            Checks.assertTrue(helper, status.has("body_state") && status.get("body_state").getAsString().startsWith("<worn>")
-                            && status.get("body_state").getAsString()
-                            .endsWith("<gametest_charm>wearing a gametest charm</gametest_charm>"),
-                    "status_self leaves out what the plugin reads off her body: " + reply.reply());
+            Checks.assertTrue(helper, "a gametest charm".equals(status.has("gt_charm") ? status.get("gt_charm").getAsString() : null),
+                    "status_self leaves out what the plugin answers about her: " + reply.reply());
+            Checks.assertTrue(helper, com.dwinovo.numen.api.describe.Descriptions
+                            .everyTurn(com.dwinovo.numen.api.Questions.ENTITY, companion, companion).containsKey("gt_charm"),
+                    "what the plugin answers is not asked for every turn");
             var kept = GameTestKit.events(companion).stream()
                     .filter(e -> e.type().equals("gametest_charm_changed")).toList();
             Checks.assertTrue(helper, kept.size() == 1
                             && kept.get(0).text().startsWith("<event kind=\"gametest_charm_changed\"")
                             && kept.get(0).text().contains("slot=\"neck\""),
                     "the plugin's event did not go out as its own kind: " + GameTestKit.events(companion));
+            com.dwinovo.numen.api.NumenPlugins.roster().withdraw("gt");
             CompanionFactory.despawn(level.getServer(), companion);
         });
     }

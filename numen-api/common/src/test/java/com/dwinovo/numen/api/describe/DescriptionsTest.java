@@ -2,6 +2,7 @@ package com.dwinovo.numen.api.describe;
 
 import com.dwinovo.numen.api.Questions;
 import com.dwinovo.numen.api.agent.scope.Handle;
+import com.dwinovo.numen.api.sdk.Countdown;
 import com.dwinovo.numen.api.sdk.LuaCodecs;
 import com.dwinovo.numen.api.sdk.Doc;
 import net.minecraft.core.BlockPos;
@@ -109,12 +110,35 @@ class DescriptionsTest {
     }
 
     @Test
-    void theEveryTurnMarkAndACountdownFieldAreDeclaredNotAssumed() {
-        Describer<BlockPos> plain = Describer.<BlockPos>builder().field("gt_a", INTEGER, "-")
-                .countdownField("gt_left", INTEGER, "-").read((her, pos) -> null);
+    void onlyTheAnswerersMarkedEveryTurnAreAskedForTheTurn() {
+        Describer<BlockPos> plain = Describer.<BlockPos>builder().field("gt_a", INTEGER, "-").read((her, pos) -> null);
         assertEquals(false, plain.isEveryTurn());
-        assertEquals(List.of(false, true), plain.fields().stream().map(Describer.Field::countdown).toList());
         assertEquals(true, plain.everyTurn().isEveryTurn());
+        LinkedHashMap<String, Describer<BlockPos>> describers = new LinkedHashMap<>();
+        describers.put("gt_storage", STORAGE);
+        describers.put("gt_smelter", SMELTER.everyTurn());
+        with(describers, () -> {
+            assertEquals(Map.of("gt_running", true, "gt_progress", 8L),
+                    Descriptions.everyTurn(Questions.BLOCK, null, AT));
+            assertEquals(3, Descriptions.of(Questions.BLOCK, null, AT).size(), "全问一遍时每个回答者都问");
+        });
+    }
+
+    /** 倒计时的字段:回答者交剩下的刻数,结果里是整秒(往上取整,过了头是 0);record 套着的每一层、列表里的每一项都一样。 */
+    record Burn(@Countdown @Doc("Seconds left.") int gtSecondsLeft) {}
+
+    record Burning(@Doc("What burns.") List<Burn> gtBurns, @Countdown @Doc("Seconds to go.") Optional<Integer> gtSecondsToGo) {}
+
+    @Test
+    void aCountdownIsGivenInTicksAndWrittenInWholeSecondsAtEveryDepth() {
+        Describer<BlockPos> burning = Describer.of("gt", Burning.class,
+                (her, pos) -> new Burning(List.of(new Burn(41), new Burn(1), new Burn(-5)), Optional.of(200)));
+        assertEquals(Map.of("gt_burns", List.of(Map.of("gt_seconds_left", 3L), Map.of("gt_seconds_left", 1L),
+                Map.of("gt_seconds_left", 0L)), "gt_seconds_to_go", 10L), burning.describe(null, AT));
+
+        Describer<BlockPos> built = Describer.<BlockPos>builder().countdownField("gt_seconds_left", INTEGER, "-")
+                .field("gt_other", INTEGER, "-").read((her, pos) -> Map.of("gt_seconds_left", 41, "gt_other", 41));
+        assertEquals(Map.of("gt_seconds_left", 3L, "gt_other", 41L), built.describe(null, AT));
     }
 
     @Test
