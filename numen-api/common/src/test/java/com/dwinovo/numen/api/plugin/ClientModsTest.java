@@ -43,7 +43,7 @@ class ClientModsTest {
     @BeforeAll
     static void install() throws ClassNotFoundException {
         Class.forName(SdkFixture.class.getName());   // 夹具的初始化:引擎自己的几组登记好、模块库接好
-        ApiRegistry.register(NAMESPACE, "pad", "The pad of a client-only mod.", Pad.class);
+        ApiRegistry.registerLibrary(NAMESPACE, "pad", "The pad of a client-only mod.", Pad.class);
         ClientMods.declare(NAMESPACE, "gt_pad_mod");
         ClientMods.bindOwners(companion -> OWNER);
     }

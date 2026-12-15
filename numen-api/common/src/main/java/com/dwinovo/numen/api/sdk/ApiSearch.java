@@ -17,8 +17,8 @@ import java.util.function.Supplier;
  * 文字由服务端按活的登记表现算(登记与模块里的注释,见 {@link ApiDocs}),主人客户端上的大脑经座位来要;这里只做"查哪些、返回几个",
  * 每一条怎么写是 {@link ApiDocs} 里那一处。
  *
- * <p>可查的有三种,从大到小:插件(名字空间:它登记的说明加它的组与函数一览)、组(每个函数一行签名)、函数(全部:参数、返回、例子、注意、相关;
- * 含内置 Lua 模块里的函数)。引用到的类附在后面。
+ * <p>可查的有三种,从大到小:名字空间(它登记的说明加它的函数与库的一览,每个函数一行签名)、库(每个函数一行签名)、函数(全部:参数、
+ * 返回、例子、注意、相关;含内置 Lua 模块里的函数)。引用到的类附在后面。
  *
  * <p>线程:任何线程。
  */
@@ -37,7 +37,7 @@ public final class ApiSearch {
     private record Entry(Kind kind, String name, String summary, String detail, Supplier<String> text) {}
 
     /** 可查的种类,按从大到小排:同分时大的在前。 */
-    private enum Kind { PLUGIN, GROUP, FUNCTION }
+    private enum Kind { NAMESPACE, LIBRARY, FUNCTION }
 
     /**
      * 查。
@@ -91,7 +91,7 @@ public final class ApiSearch {
             return noMatch(SELECT + names, companion);
         }
         if (!unknown.isEmpty()) {
-            texts.add("No plugin, group or function is named " + String.join(", ", unknown) + ".");
+            texts.add("No namespace, library or function is named " + String.join(", ", unknown) + ".");
         }
         return String.join("\n\n", texts);
     }
@@ -158,63 +158,45 @@ public final class ApiSearch {
 
     private static String noMatch(String query, UUID companion) {
         List<String> namespaces = ApiDocs.namespaces(companion);
-        return "No match for \"" + query + "\". " + (namespaces.isEmpty() ? "There is no Lua API plugin right now."
-                : "The Lua API plugins right now: " + String.join(", ", namespaces) + ".");
+        return "No match for \"" + query + "\". " + (namespaces.isEmpty() ? "There is no Lua API namespace right now."
+                : "The Lua API namespaces right now: " + String.join(", ", namespaces) + ".");
     }
 
     // ---- 可查的 ----
 
-    /** 此刻所有可查的,按插件、组、函数各自的名字序。 */
+    /** 此刻所有可查的,按名字空间、库、函数各自的名字序。 */
     private static List<Entry> entries(Modules modules, UUID companion) {
-        Map<String, ApiDocs.Library> library = ApiDocs.library(modules);
-        List<ApiRegistry.Group> groups = ApiDocs.offered(companion);
+        Map<String, ApiDocs.Written> written = ApiDocs.written(modules);
         List<Entry> out = new ArrayList<>();
         for (String namespace : ApiDocs.namespaces(companion)) {
             String guide = ApiRegistry.guide(namespace);
-            out.add(new Entry(Kind.PLUGIN, namespace, guide == null ? "" : firstLine(guide), guide == null ? "" : guide,
-                    () -> plugin(namespace, groups, modules, library)));
-        }
-        for (ApiRegistry.Group group : groups) {
-            out.add(new Entry(Kind.GROUP, group.fullName(), group.summary(), "",
-                    () -> ApiDocs.group(group, library, modules, true)));
-            for (ApiFunction fn : group.functions()) {
-                out.add(new Entry(Kind.FUNCTION, fn.fullName(), fn.summary(), detail(fn),
-                        () -> ApiDocs.function(fn, modules)));
+            out.add(new Entry(Kind.NAMESPACE, namespace, guide == null ? "" : firstLine(guide), guide == null ? "" : guide,
+                    () -> ApiDocs.namespace(namespace, written, modules)));
+            List<String> libraries = new ArrayList<>();
+            ApiRegistry.librariesIn(namespace).forEach(l -> libraries.add(l.fullName()));
+            modules.all().keySet().stream().filter(n -> n.startsWith(namespace + ".") && !libraries.contains(n))
+                    .forEach(libraries::add);
+            for (String library : libraries) {
+                ApiRegistry.Library host = ApiRegistry.library(library);
+                Modules.Module module = modules.get(library);
+                String summary = host != null ? host.summary()
+                        : module == null || module.summary() == null ? "" : module.summary();
+                out.add(new Entry(Kind.LIBRARY, library, summary, "", () -> ApiDocs.library(library, written, modules, true)));
+            }
+            for (ApiFunction fn : ApiRegistry.functionsIn(namespace)) {
+                out.add(new Entry(Kind.FUNCTION, fn.fullName(), fn.summary(), detail(fn), () -> ApiDocs.function(fn, modules)));
+            }
+            for (ApiRegistry.Library library : ApiRegistry.librariesIn(namespace)) {
+                for (ApiFunction fn : library.functions()) {
+                    out.add(new Entry(Kind.FUNCTION, fn.fullName(), fn.summary(), detail(fn),
+                            () -> ApiDocs.function(fn, modules)));
+                }
             }
         }
-        modules.all().forEach((name, module) -> {
-            if (groups.stream().noneMatch(g -> g.fullName().equals(name))) {
-                out.add(new Entry(Kind.GROUP, name, module.summary() == null ? "" : module.summary(), "",
-                        () -> ApiDocs.module(module, library)));
-            }
-        });
-        library.forEach((name, fn) -> out.add(new Entry(Kind.FUNCTION, name,
+        written.forEach((name, fn) -> out.add(new Entry(Kind.FUNCTION, name,
                 ScriptEngine.IN_USE.summaryOf(fn.defined()), String.join(" ", fn.defined().doc()),
-                () -> ApiDocs.library(fn))));
+                () -> ApiDocs.written(fn))));
         return out;
-    }
-
-    /** 一个插件:它登记的说明(没有登记就没有),接着它的组与不和组同名的模块各一行。 */
-    private static String plugin(String namespace, List<ApiRegistry.Group> groups, Modules modules,
-                                 Map<String, ApiDocs.Library> library) {
-        List<String> lines = new ArrayList<>();
-        groups.stream().filter(g -> g.namespace().equals(namespace)).forEach(g -> lines.add(ApiDocs.groupLine(g, library)));
-        modules.all().forEach((name, module) -> {
-            if (name.startsWith(namespace + ".") && groups.stream().noneMatch(g -> g.fullName().equals(name))) {
-                lines.add(ApiDocs.moduleLine(module, library));
-            }
-        });
-        String guide = ApiRegistry.guide(namespace);
-        StringBuilder sb = new StringBuilder();
-        if (guide != null) {
-            sb.append(guide).append("\n\n");
-        }
-        if (!lines.isEmpty()) {
-            sb.append(ScriptEngine.IN_USE.comment(namespace + ": " + lines.size() + " group" + (lines.size() == 1 ? "" : "s")
-                    + ". Select a group for its signatures, or a function for everything about it."));
-            lines.forEach(line -> sb.append('\n').append(line));
-        }
-        return sb.toString().strip();
     }
 
     /** 一个函数除名字与一句说明之外能被关键字查到的:参数名与说明、注意。 */

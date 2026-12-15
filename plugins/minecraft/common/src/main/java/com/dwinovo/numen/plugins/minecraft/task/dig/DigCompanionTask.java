@@ -43,14 +43,14 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * {@code minecraft.work.dig}:挖点名的那些格。一条原子命令,对一个名词(点名的几处)做一种意图(挖):
+ * {@code minecraft.dig}:挖点名的那些格。一条原子命令,对一个名词(点名的几处)做一种意图(挖):
  * <ul>
  *   <li>挖手够得着的——够不够得着与走过去挖一格的寻路目标是同一个判据({@link Goals#reach}:够得着、身体不占着它),中间隔着什么
  *       不问;手边一格都够不着就先走到够得着剩下最多格的地方({@link #walkTo},到达目标是 {@link Arrival#dig}),挖完够得着的再走,
  *       到挖完或真到不了;走到了仍够不着的,回执说还剩几格、最近一格在哪;</li>
  *   <li>挖出来的东西照原版落在地上,这件活不捡:她的手挖出了哪几件由身体记着({@link Harvest}),这件活开一本账,回执里说这一趟
  *       挖出了什么、其中哪几件此刻还在地上;收工前等它们停稳、过了拾取冷却({@link #settle}),交回的位置才是走过去捡得到的
- *       地方。捡是走过去({@code minecraft.move.walk}),由她的程序写。</li>
+ *       地方。捡是走过去({@code minecraft.walk}),由她的程序写。</li>
  * </ul>
  * 每一格都经她的手(原版挖掘循环外套权限层),用工具、进实际账。掉不掉东西不拦:手里的工具让它掉不出东西的格照挖,回执说有几格
  * 什么都没掉。点名的目标格本身要主人同意时,动手之前问({@link #permit}):要问就站着等主人点头,不许就带着理由收场。
@@ -478,7 +478,7 @@ public final class DigCompanionTask extends AbstractCompanionTask<DigTaskRecord,
             out.append(", none of it on the ground now.");
         } else {
             out.append(". Of that, on the ground now: ").append(counts(lying))
-                    .append(" (each an Item in the result's on_ground; minecraft.move.walk(item) walks to one and picks it up).");
+                    .append(" (each an Item in the result's on_ground; minecraft.walk(item) walks to one and picks it up).");
         }
         if (dropless > 0) {
             out.append(' ').append(dropless).append(" of the cells I dug dropped nothing.").append(toolLine());
@@ -502,7 +502,7 @@ public final class DigCompanionTask extends AbstractCompanionTask<DigTaskRecord,
             return "";
         }
         return " " + String.join(", ", droplessForTool) + " drops only when dug with a tool that fits it; "
-                + "minecraft.scan.block(pos) says whether the one in hand does.";
+                + "minecraft.block(pos) says whether the one in hand does.";
     }
 
     /** 账上此刻记了几件掉落物。 */
@@ -535,7 +535,7 @@ public final class DigCompanionTask extends AbstractCompanionTask<DigTaskRecord,
     }
 
     /**
-     * 这一趟挖出来的掉落物里此刻还在地上的那几只,由近及远,每只是 {@code minecraft.scan.entities} 列它时的那一行。被捡走的、
+     * 这一趟挖出来的掉落物里此刻还在地上的那几只,由近及远,每只是 {@code minecraft.entities} 列它时的那一行。被捡走的、
      * 并进别的一堆的、烧掉的不在里面。
      */
     private List<ItemInfo> onGround() {
@@ -568,7 +568,7 @@ public final class DigCompanionTask extends AbstractCompanionTask<DigTaskRecord,
     public record DugOut(@com.dwinovo.numen.api.sdk.Doc("The item id, minecraft:raw_iron.") String item,
                           @com.dwinovo.numen.api.sdk.Doc("How many dropped.") int count) {}
 
-    /** {@code minecraft.work.dig} 交回的值。 */
+    /** {@code minecraft.dig} 交回的值。 */
     @com.dwinovo.numen.api.sdk.Doc("What a dig did.")
     public record Dug(@com.dwinovo.numen.api.sdk.Doc("Cells it dug.") int dug,
                       @com.dwinovo.numen.api.sdk.Doc("Cells of what you gave still to dig.") int left,
@@ -578,7 +578,7 @@ public final class DigCompanionTask extends AbstractCompanionTask<DigTaskRecord,
                       @com.dwinovo.numen.api.sdk.Doc("What it dug out, the walk's digging included: one entry per item, "
                               + "counted as it dropped.") List<DugOut> drops,
                       @com.dwinovo.numen.api.sdk.Doc("Those drops still lying on the ground when it ended, nearest first, "
-                              + "each the Item minecraft.scan.entities lists: minecraft.move.walk(item) walks to one and "
+                              + "each the Item minecraft.entities lists: minecraft.walk(item) walks to one and "
                               + "picks it up.") List<ItemInfo> onGround,
                       @com.dwinovo.numen.api.sdk.Doc("Cells it dug that dropped nothing.") int withoutDrops) {}
 

@@ -31,7 +31,7 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * {@code minecraft.stonecutter}:切石机。把一种东西切成点名的另一种:料进输入格,按产物挑配方(按钮 = 配方在这份料的配方表里的序号),
+ * 切石机。把一种东西切成点名的另一种:料进输入格,按产物挑配方(按钮 = 配方在这份料的配方表里的序号),
  * 成品格里的东西按住 Shift 点它,一直切到料用完。切得出切不出看配方表,所以走过去之前就能说。
  */
 public final class StonecutterApi {
@@ -43,8 +43,7 @@ public final class StonecutterApi {
     private StonecutterApi() {}
 
     public static void install(NumenApi numen) {
-        numen.api("stonecutter", "A stonecutter: cut an item into one of the things it can be cut into.",
-                StonecutterApi.class);
+        numen.api(StonecutterApi.class);
     }
 
     /** 哪台切石机、切什么、切成什么、切几件。 */
@@ -55,14 +54,14 @@ public final class StonecutterApi {
                       Optional<Integer> count) {}
 
     @Fn("Cut an item you carry into another at a stonecutter.")
-    @Example("minecraft.stonecutter.cut({x = 120, y = 64, z = -35}, \"minecraft:stone\", \"minecraft:stone_bricks\", 16)")
-    @Example("minecraft.stonecutter.cut({x = 120, y = 64, z = -35}, \"minecraft:oak_planks\", \"minecraft:oak_slab\")")
+    @Example("minecraft.stonecutter_cut({x = 120, y = 64, z = -35}, \"minecraft:stone\", \"minecraft:stone_bricks\", 16)")
+    @Example("minecraft.stonecutter_cut({x = 120, y = 64, z = -35}, \"minecraft:oak_planks\", \"minecraft:oak_slab\")")
     @Note("Walks up to the stonecutter when it is out of reach, puts the items in, cuts them all and takes what was "
             + "cut; items left uncut (your inventory filled up) come back to you.")
     @Note("Returns how many of result came out. When the item cannot be cut into result it fails before walking, "
             + "listing what it can be cut into.")
-    @SeeAlso("minecraft.inv.recipes")
-    public static Pending<Integer> cut(ServerCall call, Cut args) {
+    @SeeAlso("minecraft.recipes")
+    public static Pending<Integer> stonecutterCut(ServerCall call, Cut args) {
         Integer count = Stations.count("count", args.count());
         ServerLevel level = call.her().level();
         // 这种东西切不切得出要的那一样,配方表里就有:不走到切石机跟前、不放料就能说
@@ -105,7 +104,7 @@ public final class StonecutterApi {
         String result = Stations.id(args.result());
         if (makes.isEmpty()) {
             throw new ApiError(ErrorKind.NOT_FOUND, "a stonecutter cuts nothing out of " + item,
-                    Call.of("minecraft.inv.recipes", result));
+                    Call.of("minecraft.recipes", result));
         }
         throw new ApiError(ErrorKind.NOT_FOUND, "a stonecutter does not cut " + item + " into " + result
                 + "; it cuts it into " + String.join(", ", makes), null);

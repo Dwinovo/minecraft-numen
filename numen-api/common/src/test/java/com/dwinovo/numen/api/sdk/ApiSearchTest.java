@@ -54,8 +54,8 @@ class ApiSearchTest {
     @BeforeAll
     static void register() {
         SdkFixture.ready();
-        ApiRegistry.register("gts", "kiln", "A kiln for metal.", Kiln.class);
-        ApiRegistry.register("gts", "oven", "An oven for food.", Oven.class);
+        ApiRegistry.registerLibrary("gts", "kiln", "A kiln for metal.", Kiln.class);
+        ApiRegistry.registerLibrary("gts", "oven", "An oven for food.", Oven.class);
         guide = ApiRegistry.registerGuide("gts", GUIDE);
     }
 
@@ -69,19 +69,19 @@ class ApiSearchTest {
     }
 
     @Test
-    void aPluginReturnsItsGuideAndItsGroups() {
+    void aPluginReturnsItsGuideAndItsLibraries() {
         String text = search("select:gts");
         assertTrue(text.startsWith(GUIDE), text);
-        assertTrue(text.contains("gts.kiln — A kiln for metal. refuel, smelt"), text);
-        assertTrue(text.contains("gts.oven — An oven for food. bake"), text);
+        assertTrue(text.contains("---@field kiln gts.kiln A kiln for metal. refuel, smelt"), text);
+        assertTrue(text.contains("---@field oven gts.oven An oven for food. bake"), text);
     }
 
     @Test
-    void aGroupReturnsEveryFunctionsSignatureAndTheClassesTheyUse() {
+    void aLibraryReturnsEveryFunctionsSignatureAndTheClassesTheyUse() {
         String text = search("select:gts.kiln");
         assertTrue(text.contains("---@class gts.kiln"), text);
         assertTrue(text.contains("smelt") && text.contains("refuel"), text);
-        assertFalse(text.contains("gts.oven"), "only that group: " + text);
+        assertFalse(text.contains("gts.oven"), "only that library: " + text);
     }
 
     @Test
@@ -97,7 +97,7 @@ class ApiSearchTest {
     void severalNamesAreReturnedInTheOrderGivenAndAnUnknownOneIsSaid() {
         String text = search("select:gts.oven.bake, gts.kiln.smelt, gts.nothing");
         assertTrue(text.indexOf("function gts.oven.bake(") < text.indexOf("function gts.kiln.smelt("), text);
-        assertTrue(text.endsWith("No plugin, group or function is named gts.nothing."), text);
+        assertTrue(text.endsWith("No namespace, library or function is named gts.nothing."), text);
     }
 
     @Test
@@ -175,7 +175,7 @@ class ApiSearchTest {
     @Test
     void aWithdrawnGuideIsGone() {
         Handle other = ApiRegistry.registerGuide("gtsx", "Temporary guide text.");
-        Handle group = ApiRegistry.register("gtsx", "tmp", "Temporary.", Oven.class);
+        Handle group = ApiRegistry.registerLibrary("gtsx", "tmp", "Temporary.", Oven.class);
         assertTrue(search("select:gtsx").startsWith("Temporary guide text."));
         other.close();
         group.close();

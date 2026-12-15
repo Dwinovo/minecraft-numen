@@ -18,7 +18,7 @@ import java.util.Map;
 import java.util.Objects;
 
 /**
- * 一件多格施工的活:一串要成的格(世界坐标)交给执行器去砌。{@code minecraft.build.place} 派的就是它。
+ * 一件多格施工的活:一串要成的格(世界坐标)交给执行器去砌。{@code minecraft.build} 派的就是它。
  */
 public final class BuildTaskRecord extends TaskRecord<BuildCompanionTask.Placed> {
 

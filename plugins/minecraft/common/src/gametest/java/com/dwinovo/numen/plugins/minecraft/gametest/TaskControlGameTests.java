@@ -36,11 +36,11 @@ import net.minecraft.world.phys.Vec3;
 import static com.dwinovo.numen.plugins.minecraft.gametest.GameTestKit.*;
 
 /**
- * 她手上在办的事:{@code numen.task.status} 查进度、{@code numen.task.stop} 叫停、{@code numen.task.timer} 定表。
+ * 她手上在办的事:{@code numen.tasks} 查进度、{@code numen.stop} 叫停、{@code numen.timer} 定表。
  * 收尾与到点的事件进她的收件箱,测试从那里读模型会收到的原话。
  *
- * <p>只有 {@code numen.task.stop} 提升成了快捷工具 {@code task_stop}:同一件事从工具和从命令各调一次,回执与世界上的结果
- * 一样。{@code numen.task.status}、{@code numen.task.timer} 只作命令,工具表里没有它们。
+ * <p>只有 {@code numen.stop} 提升成了快捷工具 {@code task_stop}:同一件事从工具和从命令各调一次,回执与世界上的结果
+ * 一样。{@code numen.tasks}、{@code numen.timer} 只作命令,工具表里没有它们。
  *
  * <p>函数派下的长活叫什么、身体离开世界时它怎么收尾,用夹具组 {@code gt_long} 验:它唯一的函数
  * {@code linger} 派一件站着数刻的后台活。
@@ -52,7 +52,7 @@ public class TaskControlGameTests {
 
     static {
         if (GameTestKit.numenTestsEnabled()) {
-            NumenPlugins.register("gt", numen -> numen.api("gt_long", "Test fixture: long work.", LongWork.class));
+            NumenPlugins.register("gt", numen -> numen.library("gt_long", "Test fixture: long work.", LongWork.class));
             TaskFactory.register(LingerRecord.class, (body, record) -> new Linger(record));
         }
     }
@@ -122,21 +122,21 @@ public class TaskControlGameTests {
     public static void task_status_names_the_running_task_and_the_timers(GameTestHelper helper) {
         NumenPlayer companion = spawnAt(helper, "gametest_busy", new BlockPos(2, 2, 2), false);
         BlockPos far = helper.absolutePos(new BlockPos(14, 2, 14));
-        ToolRun walk = lua(companion, "minecraft.move.walk(" + xyz(far) + ")");
+        ToolRun walk = lua(companion, "minecraft.walk(" + xyz(far) + ")");
         AtomicReference<ToolRun> timer = new AtomicReference<>();
         AtomicReference<ToolRun> status = new AtomicReference<>();
 
         // goto 规划过、受理了才在走:那之后再定表(她手上的程序一次只有一段,走路那一段停在调用之间,活照常跑)、再查
         steps(helper)
                 .thenWaitUntil(() -> Checks.assertTrue(helper, walk.accepted(), "goto did not go through: " + walk.reply()))
-                .thenExecute(() -> timer.set(lua(companion, "numen.task.timer(\"check the furnace\", {after = 600})")))
+                .thenExecute(() -> timer.set(lua(companion, "numen.timer(\"check the furnace\", {after = 600})")))
                 .thenWaitUntil(() -> Checks.assertTrue(helper, timer.get().succeeded(),
                         "the timer did not go through: " + timer.get().reply()))
-                .thenExecute(() -> status.set(lua(companion, "numen.task.status()")))
+                .thenExecute(() -> status.set(lua(companion, "numen.tasks()")))
                 .thenExecute(() -> {
                     Checks.assertTrue(helper, status.get().succeeded()
                                     && status.get().reply().contains(walk.task().publicId())
-                                    && status.get().reply().contains("minecraft.move.walk")
+                                    && status.get().reply().contains("minecraft.walk")
                                     && status.get().reply().contains("check the furnace"),
                             "task status does not name the walk and the timer: " + status.get().reply());
                     CompanionFactory.despawn(helper.getLevel().getServer(), companion);
@@ -149,12 +149,12 @@ public class TaskControlGameTests {
     public static void task_stop_without_an_id_stops_the_background_task(GameTestHelper helper) {
         NumenPlayer companion = spawnAt(helper, "gametest_halted", new BlockPos(2, 2, 2), false);
         BlockPos far = helper.absolutePos(new BlockPos(14, 2, 14));
-        ToolRun walk = lua(companion, "minecraft.move.walk(" + xyz(far) + ")");
+        ToolRun walk = lua(companion, "minecraft.walk(" + xyz(far) + ")");
         AtomicReference<ToolRun> stop = new AtomicReference<>();
 
         steps(helper)
                 .thenWaitUntil(() -> Checks.assertTrue(helper, walk.accepted(), "goto has not been accepted: " + walk.reply()))
-                .thenExecuteAfter(5, () -> stop.set(lua(companion, "numen.task.stop()")))
+                .thenExecuteAfter(5, () -> stop.set(lua(companion, "numen.stop()")))
                 .thenWaitUntil(() -> Checks.assertTrue(helper, stop.get().succeeded()
                                 && walk.task().getState() == TaskState.CANCELLED,
                         "the walk was not stopped: " + stop.get().reply()))
@@ -171,7 +171,7 @@ public class TaskControlGameTests {
     @GameTest(template = "floor16", timeoutTicks = 200, batch = "numen_tasks")
     public static void set_timer_fires_its_reason_back(GameTestHelper helper) {
         NumenPlayer companion = spawnAt(helper, "gametest_alarmed", new BlockPos(2, 2, 2), false);
-        ToolRun timer = lua(companion, "numen.task.timer(\"the bread should be baked\", {after = 1})");
+        ToolRun timer = lua(companion, "numen.timer(\"the bread should be baked\", {after = 1})");
 
         succeedWhen(helper, () -> {
             Checks.assertTrue(helper, timer.succeeded(), "the timer failed: " + timer.reply());
@@ -184,23 +184,23 @@ public class TaskControlGameTests {
 
     /**
      * 查、定表、叫停都只是 {@code task} 组的函数:工具表里只有跑程序的那一个,没有 task_status、set_timer、task_stop。
-     * 走在路上时 numen.task.status 照样报出这件活与挂着的表;点名不存在的编号叫停,拒绝里列出还挂着的表,表都还在。
+     * 走在路上时 numen.tasks 照样报出这件活与挂着的表;点名不存在的编号叫停,拒绝里列出还挂着的表,表都还在。
      */
     @GameTest(template = "floor16", timeoutTicks = 200, batch = "numen_tasks")
     public static void task_status_and_stop_are_commands_only(GameTestHelper helper) {
         NumenPlayer companion = spawnAt(helper, "gametest_twice_asked", new BlockPos(2, 2, 2), false);
         BlockPos far = helper.absolutePos(new BlockPos(14, 2, 14));
-        ToolRun walk = lua(companion, "minecraft.move.walk(" + xyz(far) + ")");
-        ToolRun timer = lua(companion, "numen.task.timer(\"turn the compost\", {after = 600})");
+        ToolRun walk = lua(companion, "minecraft.walk(" + xyz(far) + ")");
+        ToolRun timer = lua(companion, "numen.timer(\"turn the compost\", {after = 600})");
         AtomicReference<ToolRun> status = new AtomicReference<>();
         NumenPlayer refused = spawnAt(helper, "gametest_twice_refused", new BlockPos(6, 2, 2), false);
-        ToolRun cellarTimer = lua(refused, "numen.task.timer(\"air out the cellar\", {after = 600})");
-        ToolRun viaTool = lua(refused, "numen.task.stop({task_id = \"t9999\"})");
-        ToolRun viaCommand = lua(refused, "numen.task.stop({task_id = \"t9999\"})");
+        ToolRun cellarTimer = lua(refused, "numen.timer(\"air out the cellar\", {after = 600})");
+        ToolRun viaTool = lua(refused, "numen.stop({task_id = \"t9999\"})");
+        ToolRun viaCommand = lua(refused, "numen.stop({task_id = \"t9999\"})");
 
         steps(helper)
                 .thenWaitUntil(() -> Checks.assertTrue(helper, walk.accepted(), "goto has not been accepted: " + walk.reply()))
-                .thenExecuteAfter(3, () -> status.set(lua(companion, "numen.task.status()")))
+                .thenExecuteAfter(3, () -> status.set(lua(companion, "numen.tasks()")))
                 .thenWaitUntil(() -> Checks.assertTrue(helper, cellarTimer.done() && viaTool.done() && viaCommand.done(),
                         "the timer and the refused stops have not answered"))
                 .thenExecute(() -> {
@@ -318,13 +318,13 @@ public class TaskControlGameTests {
 
     // ---- 一轮里的几条调用:一件做完才派下一件;下一轮派的替换正在做的 ----
 
-    /** 一轮里 goto 之后接一个只读的 minecraft.status.self:它等她走到了才执行,读到的是到达之后的她。 */
+    /** 一轮里 goto 之后接一个只读的 minecraft.self:它等她走到了才执行,读到的是到达之后的她。 */
     @GameTest(template = "floor16", timeoutTicks = 200, batch = "numen_tasks")
     public static void a_query_after_a_goto_in_one_round_runs_on_arrival(GameTestHelper helper) {
         NumenPlayer companion = spawnAt(helper, "gametest_arriver", new BlockPos(2, 2, 2), false);
         BlockPos far = helper.absolutePos(new BlockPos(13, 2, 13));
-        LlmToolCall walk = programCall("minecraft.move.walk({x = " + far.getX() + ", z = " + far.getZ() + "})");
-        LlmToolCall look = programCall("return minecraft.status.self()");
+        LlmToolCall walk = programCall("minecraft.walk({x = " + far.getX() + ", z = " + far.getZ() + "})");
+        LlmToolCall look = programCall("return minecraft.self()");
         Round round = round(helper, companion, walk, look);
 
         succeedWhen(helper, () -> {
@@ -344,13 +344,13 @@ public class TaskControlGameTests {
     @GameTest(template = "floor16", timeoutTicks = 200, batch = "numen_tasks")
     public static void a_follow_ends_on_time_and_the_round_goes_on(GameTestHelper helper) {
         NumenPlayer companion = spawnAt(helper, "gametest_tagalong", new BlockPos(2, 2, 2), false);
-        LlmToolCall follow = programCall("minecraft.move.follow({seconds = 2})");
-        LlmToolCall look = programCall("return minecraft.status.self()");
+        LlmToolCall follow = programCall("minecraft.follow({seconds = 2})");
+        LlmToolCall look = programCall("return minecraft.self()");
         Round round = round(helper, companion, follow, look);
         boolean[] following = new boolean[1];
         helper.onEachTick(() -> {
             TaskRecord<?> now = CompanionTickDispatcher.currentTaskFor(companion.getUUID());
-            following[0] |= now != null && now.getToolName().equals("minecraft.move.follow");
+            following[0] |= now != null && now.getToolName().equals("minecraft.follow");
         });
 
         succeedWhen(helper, () -> {
@@ -370,9 +370,9 @@ public class TaskControlGameTests {
     public static void the_owner_speaking_while_she_walks_leaves_the_rest_unrun(GameTestHelper helper) {
         NumenPlayer companion = spawnAt(helper, "gametest_interrupted", new BlockPos(2, 2, 2), false);
         BlockPos far = helper.absolutePos(new BlockPos(13, 2, 13));
-        LlmToolCall walk = programCall("minecraft.move.walk({x = " + far.getX() + ", z = " + far.getZ() + "})");
-        LlmToolCall look = programCall("return minecraft.status.self()");
-        LlmToolCall around = programCall("minecraft.scan.map()");
+        LlmToolCall walk = programCall("minecraft.walk({x = " + far.getX() + ", z = " + far.getZ() + "})");
+        LlmToolCall look = programCall("return minecraft.self()");
+        LlmToolCall around = programCall("minecraft.map()");
         Round round = round(helper, companion, walk, look, around);
 
         steps(helper)
@@ -390,7 +390,7 @@ public class TaskControlGameTests {
                                 "a call left unrun does not say why: " + result);
                     }
                     TaskRecord<?> now = CompanionTickDispatcher.currentTaskFor(companion.getUUID());
-                    Checks.assertTrue(helper, now != null && now.getToolName().equals("minecraft.move.walk"),
+                    Checks.assertTrue(helper, now != null && now.getToolName().equals("minecraft.walk"),
                             "the walk is no longer running: " + now);
                     CompanionFactory.despawn(helper.getLevel().getServer(), companion);
                 })
@@ -403,13 +403,13 @@ public class TaskControlGameTests {
         NumenPlayer companion = spawnAt(helper, "gametest_changed_mind", new BlockPos(2, 2, 2), false);
         BlockPos far = helper.absolutePos(new BlockPos(13, 2, 13));
         BlockPos near = helper.absolutePos(new BlockPos(2, 2, 8));
-        ToolRun walk = lua(companion, "minecraft.move.walk({x = " + far.getX() + ", z = " + far.getZ() + "})");
+        ToolRun walk = lua(companion, "minecraft.walk({x = " + far.getX() + ", z = " + far.getZ() + "})");
         AtomicReference<ToolRun> instead = new AtomicReference<>();
 
         steps(helper)
                 .thenWaitUntil(() -> Checks.assertTrue(helper, walk.accepted(), "the first walk has not been accepted: "
                         + walk.reply()))
-                .thenExecuteAfter(3, () -> instead.set(lua(companion, "minecraft.move.walk({x = " + near.getX() + ", z = " + near.getZ() + "})")))
+                .thenExecuteAfter(3, () -> instead.set(lua(companion, "minecraft.walk({x = " + near.getX() + ", z = " + near.getZ() + "})")))
                 .thenWaitUntil(() -> {
                     Checks.assertTrue(helper, instead.get().accepted(), "the second walk has not been accepted");
                     Checks.assertTrue(helper, walk.task().getState() == TaskState.CANCELLED,
@@ -428,14 +428,14 @@ public class TaskControlGameTests {
 
     /**
      * 受理 = 这件活此刻真能开始。先走一段路,受理回执带着任务编号。到了之后她跟着主人(主人不在线,这件活睡着占着槽,到点才收);
-     * 这时派一趟当场就走不了的 {@code minecraft.move.walk}——目标是一只不存在的实体。直接回错误:说那只实体不在,没有任务编号,不发
+     * 这时派一趟当场就走不了的 {@code minecraft.walk}——目标是一只不存在的实体。直接回错误:说那只实体不在,没有任务编号,不发
      * task_finished;她手上的跟随还是那一件,照旧在跑。
      */
     @GameTest(template = "floor16", timeoutTicks = 200, batch = "numen_tasks")
     public static void a_walk_that_cannot_start_is_refused_and_the_work_in_hand_goes_on(GameTestHelper helper) {
         NumenPlayer companion = spawnAt(helper, "gametest_undeterred", new BlockPos(2, 2, 2), false);
         BlockPos far = helper.absolutePos(new BlockPos(2, 2, 14));
-        ToolRun walk = lua(companion, "minecraft.move.walk(" + xyz(far) + ")");
+        ToolRun walk = lua(companion, "minecraft.walk(" + xyz(far) + ")");
         AtomicReference<ToolRun> follow = new AtomicReference<>();
         AtomicReference<ToolRun> blocked = new AtomicReference<>();
         String absent = absentCode(companion.level().getServer());
@@ -445,22 +445,22 @@ public class TaskControlGameTests {
                 .thenExecute(() -> {
                     Checks.assertTrue(helper, walk.accepted(), "the first walk was not accepted: " + walk.reply());
                     String reply = walk.reply();
-                    Constants.LOG.info("[numen-task] minecraft.move.walk accepted -> {}", reply);
+                    Constants.LOG.info("[numen-task] minecraft.walk accepted -> {}", reply);
                     Checks.assertTrue(helper, reply.contains("\"job\":\"" + walk.task().publicId() + "\""),
                             "the walk was not accepted with its task id: " + reply);
                 })
                 .thenWaitUntil(() -> Checks.assertTrue(helper, walk.done() && walk.succeeded(),
                         "the first walk did not arrive: " + walk.outcome()))
-                .thenExecute(() -> follow.set(lua(companion, "minecraft.move.follow()")))
+                .thenExecute(() -> follow.set(lua(companion, "minecraft.follow()")))
                 .thenWaitUntil(() -> Checks.assertTrue(helper, follow.get().accepted(),
                         "following was not accepted: " + follow.get().reply()))
-                .thenExecute(() -> blocked.set(lua(companion, "minecraft.move.walk(\"pig@" + absent + "\")")))
+                .thenExecute(() -> blocked.set(lua(companion, "minecraft.walk(\"pig@" + absent + "\")")))
                 .thenWaitUntil(() -> Checks.assertTrue(helper, blocked.get().done(), "the blocked walk has not replied"))
                 .thenExecute(() -> {
                     ToolRun refused = blocked.get();
                     Checks.assertTrue(helper, refused.refused(), "a walk to nothing was accepted: " + refused.reply());
                     String reply = refused.outcome();
-                    Constants.LOG.info("[numen-task] minecraft.move.walk refused -> {}", reply);
+                    Constants.LOG.info("[numen-task] minecraft.walk refused -> {}", reply);
                     Checks.assertTrue(helper, reply.contains("pig@" + absent + " is not near you") && !reply.contains("task_id"),
                             "the refusal does not say why, or carries a task id: " + reply);
                     TaskRecord<?> inHand = CompanionTickDispatcher.currentTaskFor(companion.getUUID());

@@ -39,6 +39,6 @@ public final class GotoReminders {
     /** 一堆格子,没有一格有可挖的方块。 */
     public static String cellsNothingToDig(int cells) {
         return "none of the " + cells + " cell(s) holds a block to dig — they are air or fluid. To get close, give "
-                + "`minecraft.move.walk` a distance.";
+                + "`minecraft.walk` a distance.";
     }
 }

@@ -56,8 +56,8 @@ class RosterLegacyTest {
         a.putString("skinValue", "val");
         a.putString("skinSig", "sig");
         a.putString("skinRef", "skin:blue");
-        a.putString("taskName", "kaleidoscope.pot.stir");
-        a.putString("taskLua", "kaleidoscope.pot.stir({x = 1})");
+        a.putString("taskName", "kaleidoscope.pot_stir");
+        a.putString("taskLua", "kaleidoscope.pot_stir({x = 1})");
         a.putString("taskArgs", "{\"command\":\"kaleidoscope cook 1 2 3 x\"}");
         a.putString("conversation", CONVERSATION.toString());
         a.putLong("diedAt", 12345L);

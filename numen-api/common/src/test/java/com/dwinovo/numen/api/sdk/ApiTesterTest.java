@@ -88,7 +88,7 @@ class ApiTesterTest {
                 ```
                 """)));
         assertEquals(2, lint.size(), lint.toString());
-        assertTrue(lint.stream().anyMatch(l -> l.problem().contains("there is no API function gt.gt_tidy.nest; did "
+        assertTrue(lint.stream().anyMatch(l -> l.problem().contains("there is no API function or library gt.gt_tidy.nest; did "
                 + "you mean gt.gt_tidy.neat?")), lint.toString());
         assertTrue(lint.stream().anyMatch(l -> l.problem().contains("argument 'what' is missing")), lint.toString());
     }

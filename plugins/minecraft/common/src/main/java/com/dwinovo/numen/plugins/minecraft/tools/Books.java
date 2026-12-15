@@ -23,7 +23,7 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * 书:读书与笔、成书的标题作者各页({@code minecraft.inv.read}、讲台上那本),和往书与笔里写字、署名({@code minecraft.inv.write})。
+ * 书:读书与笔、成书的标题作者各页({@code minecraft.read_book}、讲台上那本),和往书与笔里写字、署名({@code minecraft.write_book})。
  * 写是替她发 {@code EditBook}(见 {@code ClientPackets}),原版只认快捷栏或副手里的书与笔,校验和落地是原版做的,发完读回来。
  */
 public final class Books {
@@ -58,7 +58,7 @@ public final class Books {
     public static List<Book> carried(NumenPlayer her, net.minecraft.world.item.Item item) {
         if (item != Items.WRITABLE_BOOK && item != Items.WRITTEN_BOOK) {
             throw new ApiError(ErrorKind.BAD_ARGUMENT, "only a book and quill or a written book can be read",
-                    Call.of("minecraft.inv.read", "minecraft:written_book"));
+                    Call.of("minecraft.read_book", "minecraft:written_book"));
         }
         Inventory inventory = her.getInventory();
         java.util.ArrayList<Book> out = new java.util.ArrayList<>();
@@ -71,7 +71,7 @@ public final class Books {
     }
 
     /**
-     * 往快捷栏或副手里的书与笔写上这些页;{@code title} 有值就署名成成书。书不在那两处就先拿到手上(和 {@code minecraft.gear.hold} 同一个拿法,
+     * 往快捷栏或副手里的书与笔写上这些页;{@code title} 有值就署名成成书。书不在那两处就先拿到手上(和 {@code minecraft.hold} 同一个拿法,
      * 拿了什么如实报告)。页数、每页和标题的长度取原版客户端能发的上限;原版排队写完之后读回来,写进去的和要的不一样就是没成。
      *
      * @param title 署名的书名;不署名为 null
@@ -88,7 +88,7 @@ public final class Books {
         }
         Hotbar.Grip grip = her.hotbar().grip(Stacks.Which.of(Items.WRITABLE_BOOK));
         if (!grip.ready()) {
-            throw new ApiError(ErrorKind.NOT_FOUND, "you carry no book and quill", Call.of("minecraft.inv.make",
+            throw new ApiError(ErrorKind.NOT_FOUND, "you carry no book and quill", Call.of("minecraft.make",
                     "minecraft:writable_book"));
         }
         int slot = grip.hand() == net.minecraft.world.InteractionHand.MAIN_HAND ? her.getInventory().getSelectedSlot()
@@ -103,7 +103,7 @@ public final class Books {
             if (!written) {
                 out.fail(new ApiError(ErrorKind.FAILED, "the book was not written as asked: the slot now holds "
                         + (now.isPresent() ? now.get() : her.getInventory().getItem(slot)),
-                        Call.of("minecraft.inv.read", "minecraft:writable_book")));
+                        Call.of("minecraft.read_book", "minecraft:writable_book")));
                 return;
             }
             BodyAction moved = grip.action();

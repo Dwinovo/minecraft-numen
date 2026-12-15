@@ -84,20 +84,20 @@ public final class MineIron implements Scenario {
     public String solution(Scene scene) {
         // 一轮:取最近的一块,连着它的整条脉一起挖(先走到一次够得着最多格的地方,挖开石头过去),再找一次看还剩什么,直到一块不剩
         StringBuilder program = new StringBuilder(
-                "local ore = minecraft.scan.nearest_block(\"iron_ore\", {radius = 12})\n");
+                "local ore = minecraft.find_block(\"iron_ore\", {radius = 12})\n");
         program.append("""
                 while ore do
-                  minecraft.work.dig(minecraft.scan.vein(ore))
-                  ore = minecraft.scan.nearest_block("iron_ore", {radius = 12})
+                  minecraft.dig(minecraft.vein(ore))
+                  ore = minecraft.find_block("iron_ore", {radius = 12})
                 end
                 """);
         // 粗铁落在挖空的矿洞里,有的洞只有一格高、走不进去:站进芯的正中(挖开头顶那格)
         // 一圈都捡得到,再把剩下的捡了
         BlockPos core = scene.pos(10, 1, 10);
-        program.append("minecraft.move.walk(").append(com.dwinovo.numen.api.sdk.Positions.literal(core))
+        program.append("minecraft.walk(").append(com.dwinovo.numen.api.sdk.Positions.literal(core))
                 .append(")\n");
-        program.append("for _, item in ipairs(minecraft.scan.entities(\"item\", {radius = 8})) do "
-                + "pcall(minecraft.move.walk, item) end\n");
+        program.append("for _, item in ipairs(minecraft.entities(\"item\", {radius = 8})) do "
+                + "pcall(minecraft.walk, item) end\n");
         return program.toString();
     }
 }

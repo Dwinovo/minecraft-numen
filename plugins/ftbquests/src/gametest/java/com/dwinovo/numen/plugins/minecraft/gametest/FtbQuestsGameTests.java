@@ -28,7 +28,7 @@ import static com.dwinovo.numen.plugins.minecraft.gametest.GameTestKit.*;
 
 /**
  * FTB Quests 在场时,她在任务书里认出的名字:任务、章节、任务项、奖励各写了明文标题、写了翻译键标题、没写标题三种。
- * 都从入口调({@code ftbquests.quest.submit} 与任务书的样子),任务书用代码搭在专用服务器的那本 {@link ServerQuestFile} 里。
+ * 都从入口调({@code ftbquests.submit_quest} 与任务书的样子),任务书用代码搭在专用服务器的那本 {@link ServerQuestFile} 里。
  *
  * <p>只在挂着 FTB Quests 的那一次跑批里跑({@code :plugins:ftbquests:runGameTestServer},见插件的 build.gradle),套件 {@code numen_ftbquests}
  * (见 {@link FtbQuestsGameTestSuite})。那一次是专用服务器:FTB 只在客户端有的方法在这里不存在,联动调到就是 NoSuchMethodError,
@@ -55,7 +55,7 @@ public class FtbQuestsGameTests {
         book.itemTask(quest, null, new ItemStack(Items.DIAMOND), 2);
         book.itemReward(quest, null, new ItemStack(Items.EMERALD), 3, true);
         her.getInventory().add(new ItemStack(Items.DIAMOND, 2));
-        ToolRun submit = lua(her, "ftbquests.quest.submit(\"" + QuestObjectBase.getCodeString(quest) + "\")");
+        ToolRun submit = lua(her, "ftbquests.submit_quest(\"" + QuestObjectBase.getCodeString(quest) + "\")");
 
         succeedWhen(helper, () -> {
             Checks.assertTrue(helper, submit.succeeded(), "the hand-in failed: " + submit.outcome());
@@ -128,9 +128,9 @@ public class FtbQuestsGameTests {
         book.itemTask(keyed, null, new ItemStack(Items.LAPIS_LAZULI), 2);
         Quest untitled = book.quest(null);
         book.itemTask(untitled, null, new ItemStack(Items.STICK), 1);
-        ToolRun asksPlain = lua(her, "ftbquests.quest.submit(\"" + QuestObjectBase.getCodeString(plain) + "\")");
-        ToolRun asksKeyed = lua(her, "ftbquests.quest.submit(\"" + QuestObjectBase.getCodeString(keyed) + "\")");
-        ToolRun asksUntitled = lua(her, "ftbquests.quest.submit(\"" + QuestObjectBase.getCodeString(untitled) + "\")");
+        ToolRun asksPlain = lua(her, "ftbquests.submit_quest(\"" + QuestObjectBase.getCodeString(plain) + "\")");
+        ToolRun asksKeyed = lua(her, "ftbquests.submit_quest(\"" + QuestObjectBase.getCodeString(keyed) + "\")");
+        ToolRun asksUntitled = lua(her, "ftbquests.submit_quest(\"" + QuestObjectBase.getCodeString(untitled) + "\")");
 
         succeedWhen(helper, () -> {
             Checks.assertTrue(helper, asksPlain.outcome() != null && asksPlain.outcome().contains("\"Diamond Hunt\" ("),
