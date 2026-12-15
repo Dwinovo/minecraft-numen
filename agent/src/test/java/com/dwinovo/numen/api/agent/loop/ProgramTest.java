@@ -334,7 +334,7 @@ class ProgramTest {
     void aReceiptIsBoundedHoweverMuchTheCallsAndTheirAccountsSay() {
         Program program = run("""
                 for i = 1, 150 do work.dig("ores") end
-                print(string.rep("p", 20000))
+                print(string.rep("p", 40000))
                 return string.rep("x", 100000)
                 """);
         for (int i = 1; i <= 150; i++) {
@@ -347,9 +347,10 @@ class ProgramTest {
                 + ScriptLimits.PRINTED_CHARS + 2_000, "receipt is " + outcome.receipt().length());
         assertTrue(message().contains("more characters of this entry left out]"), "a job's account is cut, and says by how much");
         assertTrue(message().contains("more stderr entries ("), "the entries past the budget are left out, and counted");
-        assertTrue(message().contains("[returned value cut at " + ScriptLimits.RETURNED_CHARS + " characters; it was 100000]"));
+        assertTrue(message().contains("[returned value cut at " + ScriptLimits.RETURNED_CHARS + " of 100000 characters. "
+                + "To see the rest"));
         assertTrue(message().contains("\n[stdout cut at " + ScriptLimits.PRINTED_CHARS + " characters; "
-                + (20_001 - ScriptLimits.PRINTED_CHARS) + " more were not shown"), message());
+                + (40_001 - ScriptLimits.PRINTED_CHARS) + " more were not shown. Print a summary"), message());
         assertEquals(150, outcome.calls().size());
         assertEquals(100_000, ((String) outcome.returned()).length(), "the program's own value is whole, the model's text is cut");
     }

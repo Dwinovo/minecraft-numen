@@ -13,7 +13,7 @@ AI 怎么操控一个服务端玩家。网站上的长文是《怎么让 AI 操�
 | [0007](0007-own-luaj-fork.md) | 10-01 | Lua 虚拟机:以 LuaJ 主干为底,自己维护 | 已接受 |
 | [0008](0008-lua-only-tool.md) | 10-03 | 模型只剩一个 lua 工具,API 原子化,管大脑自己的事另成工具 | 已接受 |
 | [0009](0009-api-registration-sdk.md) | 10-04 | Lua API 登记:一个带 `@Fn` 的函数就是契约 | 已接受 |
-| [0010](0010-programs-run-on-server.md) | 10-05 | 程序整段在服务端跑:客户端想,服务端做 | 已接受;一项被 0011 修订 |
+| [0010](0010-programs-run-on-server.md) | 10-05 | 程序整段在服务端跑:客户端想,服务端做 | 已接受;一项被 0011 修订,回执里值的写法被 0038 修订 |
 | [0011](0011-brain-on-server.md) | 10-11 | 服务端必装、客户端可选,循环、记忆与外接大脑放服务端 | 已接受;大脑与 key 被 runtime 0001 修订,循环与记忆被 runtime 0008 修订 |
 | [0012](0012-external-brain-fewer-calls.md) | 10-16 | 外部大脑:少调用,长等待,事件随回执走 | 已接受,在落地 |
 | [0013](0013-mcp-on-upstream-libraries.md) | 10-20 | MCP 端点与客户端建在官方库上,独立成纯 JVM 模块 mcp | 被 0019 取代 |
@@ -41,6 +41,7 @@ AI 怎么操控一个服务端玩家。网站上的长文是《怎么让 AI 操�
 | [0035](0035-drops-lie-on-the-ground-picking-up-is-walking.md) | 12-08 | 她的手挖出来的东西照原版落在地上,不再当场进背包;`minecraft.work.dig` 交回挖出了什么(`drops`)与其中还在地上的(`on_ground`,就是扫描列掉落物的那一行),等它们停稳才收工;删掉 `minecraft.work.collect`,捡就是 `minecraft.move.walk(item)`,循环由她写 | 已接受;推翻 body 0011 第 5 点 |
 | [0036](0036-look-tool.md) | 12-09 | 看图的工具 `Look`:引擎自带、在主人客户端执行;参数是看什么、从哪看、多大一块,交回一张图加几行字;只发给能看图的模型 | 已接受,已落地;回执不再有"剖掉了什么"(body 0016) |
 | [0037](0037-mcp-client-http-only.md) | 12-11 | 接进来的 MCP 服务器只走 Streamable HTTP:去掉 stdio,Numen 里没有启动外部进程的代码 | 已接受,已落地;修订 0019 |
+| [0038](0038-values-shown-as-json-cut-not-folded.md) | 12-15 | 给她看的值一律写成 JSON:不按项数、深度折叠,`print` 与返回值各 3 万字封顶(对齐 Claude Code 跑命令),截断处说怎么取要的那部分 | 已接受,已落地;修订 0010 |
 
 ## 沿着一件事看
 

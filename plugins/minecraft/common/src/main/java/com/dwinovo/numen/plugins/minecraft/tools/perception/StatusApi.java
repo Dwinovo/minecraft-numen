@@ -48,7 +48,7 @@ public final class StatusApi {
     /** 背包占了几格。 */
     public record Slots(int used, int total) {}
 
-    /** 她朝着哪边。一栏而不是两栏:{@code self} 的字段数已经过了显示阈值,多一栏就把 {@code pos} 挤出缩略窗口。 */
+    /** 她朝着哪边。一栏而不是两栏:{@code self} 的字段已经不少,多一栏回执里的表更长。 */
     @Doc("Which way you look.")
     public record Facing(@Doc("Degrees: 0 is south, 90 west, 180 north, -90 east.") double yaw,
                          @Doc("Degrees: -90 straight up, 0 the horizon, 90 straight down.") double pitch) {}
