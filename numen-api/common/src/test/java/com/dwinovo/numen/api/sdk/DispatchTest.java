@@ -156,16 +156,17 @@ class DispatchTest {
     }
 
     /**
-     * 程序 return 一个大值:模型读到的只有回执的文字(缩略过的那份,成败在第一行);原值整团只在服务端进程里(结局对象),不在回执里。
+     * 程序 return 一个大值:模型读到的只有回执的文字(写成 JSON 的那份,成败在第一行);原值整团只在服务端进程里(结局对象),不在回执里。
      */
     @Test
-    void aBigReturnedValueReachesTheModelOnlyAsTheShortenedMessage() {
+    void aBigReturnedValueReachesTheModelOnlyAsTheJsonMessage() {
         ApiTester.Run run = run("gt.gt_echo.count(\"a\")\nlocal t = {}\nfor i = 1, 950 do t[i] = i end\nreturn t");
         assertTrue(run.ok(), run.message());
         assertEquals(950, run.returned().getAsJsonArray().size(), "the program lost the raw value");
         String receipt = run.outcome().receipt();
         String heard = com.dwinovo.numen.api.agent.llm.ToolOutcome.modelText(receipt);
-        assertTrue(heard.startsWith("ok · 1 call · ") && heard.contains("…(950 items in all;")
+        assertTrue(heard.startsWith("ok · 1 call · ") && heard.contains("returned: [1,2,3,")
+                && heard.contains(",948,949,950]")
                 && !receipt.contains("\"data\"") && !receipt.contains("\"returned\""), receipt);
     }
 
@@ -181,7 +182,8 @@ class DispatchTest {
         assertTrue(run.outcome().receipt().length() < com.dwinovo.numen.script.ScriptLimits.RETURNED_CHARS + 500,
                 "the receipt is " + run.outcome().receipt().length() + " characters");
         assertTrue(run.message().contains("[returned value cut at " + com.dwinovo.numen.script.ScriptLimits.RETURNED_CHARS
-                + " characters; it was " + (com.dwinovo.numen.api.network.Wire.TO_CLIENT.bytes() + 1) + "]"), "not said");
+                + " of " + (com.dwinovo.numen.api.network.Wire.TO_CLIENT.bytes() + 1) + " characters. To see the rest"),
+                "not said");
     }
 
     private static ApiTester.Run run(String code) {

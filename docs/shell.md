@@ -131,7 +131,7 @@
 - **成功返回值,失败抛错误值。** 占身体的函数等它的 task_finished 再返回,task_finished 带着那件活的值。返回什么由函数的
   返回类型说(§十三):`inv.count` 是一个整数,`scan.blocks` 是 Block 的列表,`work.dig` 是 `{dug, left, out_of_reach, nearest,
   drops, on_ground, without_drops}`,`void` 的是 nil。身体做了什么的账只进回执,不进程序。失败抛的错误值 `pcall` 接得住,接住了就按 `err.kind` 分支。
-- `print(...)` 写进回执的 stdout(至多 6000 字,超出的写明少了多少;表按 Lua 的写法印出来,大表缩略,见"回执")。
+- `print(...)` 写进回执的 stdout(至多 30000 字,超出的写明少了多少;表印成 JSON,见"回执")。
   `raise(kind, message, hint)` 以一个错误值失败,`error("why", 0)` 是程序自己的运行错(`runtime`)。
 - **名字的改写只有一条**:组名或动作名撞上 Lua 的保留字(`goto`、`end`……)或沙箱自带的全局名(`string`、`table`、
   `print`……)的,后面加 `_`:`until_`。命令名本身不变,只是脚本里的写法;帮助里这样的动作多一行
@@ -207,12 +207,11 @@
 
 **工具结果只有文字**:回执是 `{success, message}`,`message` 就是交给模型的全部(成败在第一行),同 Bash 的输出。规则只在 `ToolOutcome.modelText` 一处,所有工具(`Lua`、`Skill`、`TodoWrite`、`Memory`、远端 MCP 工具)和所有出口(对话历史变成请求的 `ProtocolView`、压缩估算、外接智能体经 `McpEndpoint` 拿到的结果)都问它;不是信封的(技能正文)原样。对话历史里存的就是这个信封,界面据 `success` 画成败、从成功的 `TodoWrite` 画清单。**没有 `data`**:此前回执带一个 `data`(`status`、`calls`、`returned` 原值、`error`),模型会把它连同文字一起读进去(`return` 一个大值时原值要读两遍),产品里却没有任何代码读它。现在结构化的结局只在程序结果那一层(`Program.Outcome`):`ending`(`status` ok / error / stopped,出错时错误值的种类)、每次调用的记录(`ScriptCall.Called`,评测按函数统计和调试日志读)、用到的模块、`stopped_for`,这些都交给大脑的工具口;程序 `return` 的值原样与完整的错误值(`returned`、`failure`)**不进回执**,只在结局对象上,GameTest 与 `ApiTester` 经 `CallObserver.ended` 读。评测的 `Meter` 经循环事件 `ProgramEnded` 读 `ending` 与调用数。历史文件格式不变:新写的工具结果就是 `{success, message}`;旧档里带 `data` 的程序结果照旧读得进,送给模型时同样只剩 `message`。
 
-**有界,缩略从不静默**(数值都在 `ScriptLimits`):stderr 一条至多 `STDERR_RECORD_CHARS`,整栏至多 `STDERR_CHARS`,超出的写明还有多少字、
-多少条没显示;stdout 至多 `PRINTED_CHARS`,超出的写明少了多少字。`print`、`return`、错误值里出现的表都经同一个渲染器
-(`ScriptEngine.display`,`LuaDisplay`),判据只有这一处,照 NumPy 的 printoptions(`threshold`、`edgeitems`)与 pandas 的 `max_rows`:
-列表或表超过 `DISPLAY_THRESHOLD` 项只显示首尾各 `DISPLAY_EDGE_ITEMS` 项,中间写 `…(950 items in all; index one with t[i], or filter in the
-program before you print)`;嵌套超过 `DISPLAY_DEPTH` 层的写 `{...}`(末尾补一句怎么看里面);表里一段超过 `DISPLAY_STRING_CHARS` 字的文字留开头并写明
-总长。小的值原样,和 `ScriptEngine.value`(提示里"改好的那一行"用的精确写法)一样。例:
+**有界,截断从不静默**(数值都在 `ScriptLimits`):stderr 一条至多 `STDERR_RECORD_CHARS`,整栏至多 `STDERR_CHARS`,超出的写明还有多少字、
+多少条没显示;stdout 至多 `PRINTED_CHARS`、`return` 的值至多 `RETURNED_CHARS`(都是 30000 字,对齐 Claude Code 跑命令的输出上限),超出的留开头并写明
+怎么只取要的那部分。`print`、`return`、错误值里出现的表都经同一个写法(`ScriptEngine.display`,`LuaDisplay`),写成紧凑的 JSON:名字到值的表是对象,
+列表是数组,空表写 `[]`,NaN 与无穷写成字符串 `"nan"`、`"inf"`、`"-inf"`;整个写出,不按项数、深度或文字长度折叠,只在一栏的总字数上截断
+(0038)。提示里"改好的那一行"用的 `ScriptEngine.value` 是 Lua 字面量,那是给她照着写的代码。例:
 
 ```
 The script stopped at line 3 after 2 calls: work.dig: bad_argument — argument 'place': a position is one table with named fields; got {120, 12, -35}
@@ -731,7 +730,7 @@ public static Pending<Switched> task(ServerCall call, Task args) {
 
 回执在生成它的地方就有界(`ScriptLimits`):stderr 一条至多 `STDERR_RECORD_CHARS`(超出的整行省略并写明还有多少字)、整栏至多 `STDERR_CHARS`(超出的写明
 另外几条、几个字),`return` 的值在回执文字里至多 `RETURNED_CHARS`(写明原来多长),stdout 至多 `PRINTED_CHARS`(写明少了
-多少字);大表在进这些栏之前先经渲染器缩略(§四"回执");每次调用的结局只带写成的文字(超长的头部加摘要)。
+多少字);表在进这些栏之前先经同一个写法写成 JSON(§四"回执");每次调用的结局只带写成的文字(超长的头部加摘要)。
 所以一张回执不会撑爆模型的上下文,也不会在哪里"装不下"。
 身体活的账本身在生成处也已归堆计数(`NavText`:同类方块合并成"N 个 + 几处例子")。
 

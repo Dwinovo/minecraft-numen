@@ -70,8 +70,9 @@ public interface ScriptEngine {
     String value(Object value);
 
     /**
-     * 一个值写成给模型读的样子:同 {@link #value} 的写法,大的缩略(长列表只显示首尾几项并写明总数,深嵌套写成 {@code {...}},长文字截断并写明
-     * 总长),缩略处说怎么看更多。回执里的 {@code print}、{@code return} 的值都经它;{@link #value} 是精确的,提示里的"改好的那一行"用它。
+     * 一个值写成给模型读的样子:整个写成紧凑的 JSON,不折叠(空表写 {@code []},NaN 与无穷写成字符串)。回执里的 {@code print}、
+     * {@code return} 的值、stderr 里的值都经它;总字数的截断在回执一栏上({@link ScriptLimits}),不在这里。{@link #value} 写这种语言的字面量,
+     * 提示里的"改好的那一行"用它。
      */
     String display(Object value);
 

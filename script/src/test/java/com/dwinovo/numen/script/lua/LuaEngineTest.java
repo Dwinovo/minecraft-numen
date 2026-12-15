@@ -273,25 +273,26 @@ class LuaEngineTest {
         assertEquals("bad_argument", wrong.failure().get("kind"));
     }
 
-    /** print 一张表写成 Lua 的字面量,键按名字排。 */
+    /** print 一张表写成 JSON,键按名字排。 */
     @Test
-    void printWritesATableAsLua() {
+    void printWritesATableAsJson() {
         assertTrue(assertInstanceOf(ScriptRun.Done.class,
                 run("print({pos = {z = 3, x = 1, y = 2}, name = \"iron_ore\"}, {1, 2})").start()).ok());
-        assertEquals(List.of("{name = \"iron_ore\", pos = {x = 1, y = 2, z = 3}}\t{1, 2}"), printed);
+        assertEquals(List.of("{\"name\":\"iron_ore\",\"pos\":{\"x\":1,\"y\":2,\"z\":3}}\t[1,2]"), printed);
         printed.clear();
         assertTrue(assertInstanceOf(ScriptRun.Done.class,
                 run("print({x = -10537096.5, y = 64, z = 0.00001})").start()).ok());
-        assertEquals(List.of("{x = -10537096.5, y = 64, z = 0.00001}"), printed, "数不写成科学计数法");
+        assertEquals(List.of("{\"x\":-10537096.5,\"y\":64,\"z\":0.00001}"), printed, "数不写成科学计数法");
     }
 
-    /** print 一张大表走显示的缩略:只显示首尾几项并写明总数;一段文字原样。 */
+    /** print 一张大表整个写出,不折叠;一段文字原样。 */
     @Test
-    void printShortensABigTableAndSaysHowBigItWas() {
+    void printWritesABigTableWhole() {
         assertTrue(assertInstanceOf(ScriptRun.Done.class,
                 run("local t = {}\nfor i = 1, 950 do t[i] = i end\nprint(t)\nprint(\"plain \" .. #t)").start()).ok());
-        assertEquals(List.of("{1, 2, 3, …(950 items in all; index one with t[i], or filter in the program before you "
-                + "print), 948, 949, 950}", "plain 950"), printed);
+        assertEquals("[1,2,3,", printed.get(0).substring(0, 7));
+        assertTrue(printed.get(0).endsWith(",948,949,950]") && printed.get(0).contains(",475,"), printed.get(0));
+        assertEquals("plain 950", printed.get(1));
     }
 
     /**

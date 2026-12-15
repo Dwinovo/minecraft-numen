@@ -1,103 +1,104 @@
 package com.dwinovo.numen.script.lua;
 
 import com.dwinovo.lua.LuaSandbox;
-import com.dwinovo.numen.script.ScriptLimits;
 
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
 /**
- * 一个值写成给模型读的样子:Lua 的字面量写法,但大的缩略。{@code print} 一张表、程序 {@code return} 的值、错误值里的表,进回执前都经这一处,
- * 缩略的判据只有这一份(数值在 {@link ScriptLimits} 的 {@code DISPLAY_*},理由写在那里)。纯函数,不认识 Numen 的任何概念。
+ * 一个值写成给模型读的样子:紧凑的 JSON,整个写出,不按项数、深度或文字长度折叠。{@code print} 一张表、程序 {@code return} 的值、
+ * 错误值里的表,进回执前都经这一处,所以一个值在哪里都是同一个样子。纯函数,不认识 Numen 的任何概念;回执一栏的总字数上限在
+ * {@link com.dwinovo.numen.script.ScriptLimits},只在那里截断。
  *
- * <p>缩略从不静默:列表或表超过阈值,只显示首尾几项,中间写明总数与怎么看更多;一段长文字截掉后面并写明总长;嵌套太深的写成
- * {@code {...}},末尾加一句说明。小的值原样,和 {@link LuaEngine#literal} 写的一样。
+ * <p>名字到值的表写成对象(按迭代顺序),列表写成数组;Lua 的空表分不出是列表还是表,一律写 {@code []}。数的写法同 {@code print}
+ * ({@link LuaSandbox#number}:整数不带小数点,不写科学计数法);JSON 写不了 NaN 与无穷,写成字符串 {@code "nan"}、{@code "inf"}、
+ * {@code "-inf"}。显示 Lua 代码的地方(参数错误里"该这样写"的示例)不经这里,那是给她照着写的字面量,见 {@link LuaEngine#literal}。
  */
 final class LuaDisplay {
 
     private LuaDisplay() {}
 
-    /** 嵌套太深而缩成了 {@code {...}} 的有没有:有,末尾补一句怎么看里面。 */
-    private static final class Cuts {
-        boolean deep;
-    }
-
-    /** 一个值(null、布尔、数、字符串、列表、名字到值的表)的显示。 */
+    /** 一个值(null、布尔、数、字符串、列表、名字到值的表)的 JSON。 */
     static String of(Object value) {
-        Cuts cuts = new Cuts();
-        String text = write(value, 0, cuts);
-        return cuts.deep ? text + "\n[tables nested deeper than " + ScriptLimits.DISPLAY_DEPTH
-                + " levels show as {...}; read a field and print that to see inside]" : text;
+        StringBuilder out = new StringBuilder();
+        write(value, out);
+        return out.toString();
     }
 
-    private static String write(Object value, int depth, Cuts cuts) {
+    private static void write(Object value, StringBuilder out) {
         if (value == null) {
-            return "nil";
+            out.append("null");
         } else if (value instanceof String s) {
-            return text(s);
+            text(s, out);
         } else if (value instanceof Double d) {
-            return LuaSandbox.number(d);
+            number(d, out);
         } else if (value instanceof Number n) {
-            return String.valueOf(n);
+            out.append(n);
         } else if (value instanceof Boolean b) {
-            return String.valueOf(b);
+            out.append(b);
         } else if (value instanceof List<?> list) {
-            return depth >= ScriptLimits.DISPLAY_DEPTH ? deep(cuts) : list(list, depth, cuts);
+            out.append('[');
+            boolean first = true;
+            for (Object item : list) {
+                if (!first) {
+                    out.append(',');
+                }
+                first = false;
+                write(item, out);
+            }
+            out.append(']');
+        } else if (value instanceof Map<?, ?> map && map.isEmpty()) {
+            out.append("[]");
         } else if (value instanceof Map<?, ?> map) {
-            return depth >= ScriptLimits.DISPLAY_DEPTH ? deep(cuts) : map(map, depth, cuts);
+            out.append('{');
+            boolean first = true;
+            for (Map.Entry<?, ?> e : map.entrySet()) {
+                if (!first) {
+                    out.append(',');
+                }
+                first = false;
+                text(String.valueOf(e.getKey()), out);
+                out.append(':');
+                write(e.getValue(), out);
+            }
+            out.append('}');
         } else {
-            throw new IllegalArgumentException("cannot write " + value + " in Lua");
+            throw new IllegalArgumentException("cannot write " + value + " as JSON");
         }
     }
 
-    private static String deep(Cuts cuts) {
-        cuts.deep = true;
-        return "{...}";
-    }
-
-    /** 一段文字:太长的留开头,写明一共多少字。 */
-    private static String text(String s) {
-        if (s.length() <= ScriptLimits.DISPLAY_STRING_CHARS) {
-            return LuaEngine.quote(s);
-        }
-        int cut = ScriptLimits.DISPLAY_STRING_CHARS;
-        if (Character.isHighSurrogate(s.charAt(cut - 1))) {
-            cut--;   // 不把一个代理对劈开
-        }
-        return LuaEngine.quote(s.substring(0, cut)) + "…(" + s.length() + " characters in all)";
-    }
-
-    private static String list(List<?> list, int depth, Cuts cuts) {
-        int edge = ScriptLimits.DISPLAY_EDGE_ITEMS;
-        List<String> parts = new ArrayList<>();
-        if (list.size() <= ScriptLimits.DISPLAY_THRESHOLD) {
-            list.forEach(item -> parts.add(write(item, depth + 1, cuts)));
+    private static void number(double d, StringBuilder out) {
+        if (Double.isNaN(d)) {
+            out.append("\"nan\"");
+        } else if (Double.isInfinite(d)) {
+            out.append(d > 0 ? "\"inf\"" : "\"-inf\"");
         } else {
-            list.subList(0, edge).forEach(item -> parts.add(write(item, depth + 1, cuts)));
-            parts.add("…(" + list.size() + " items in all; index one with t[i], or filter in the program before you "
-                    + "print)");
-            list.subList(list.size() - edge, list.size()).forEach(item -> parts.add(write(item, depth + 1, cuts)));
+            out.append(LuaSandbox.number(d));
         }
-        return "{" + String.join(", ", parts) + "}";
     }
 
-    private static String map(Map<?, ?> map, int depth, Cuts cuts) {
-        int edge = ScriptLimits.DISPLAY_EDGE_ITEMS;
-        List<Map.Entry<?, ?>> entries = new ArrayList<>(map.entrySet());
-        List<String> parts = new ArrayList<>();
-        if (entries.size() <= ScriptLimits.DISPLAY_THRESHOLD) {
-            entries.forEach(e -> parts.add(field(e, depth, cuts)));
-        } else {
-            entries.subList(0, edge).forEach(e -> parts.add(field(e, depth, cuts)));
-            parts.add("…(" + entries.size() + " fields in all; read one by its name, or loop over the table and filter "
-                    + "before you print)");
-            entries.subList(entries.size() - edge, entries.size()).forEach(e -> parts.add(field(e, depth, cuts)));
+    /** 一段文字写成 JSON 字符串:引号、反斜杠与控制字符转义,别的原样。 */
+    private static void text(String s, StringBuilder out) {
+        out.append('"');
+        for (int i = 0; i < s.length(); i++) {
+            char c = s.charAt(i);
+            switch (c) {
+                case '"' -> out.append("\\\"");
+                case '\\' -> out.append("\\\\");
+                case '\n' -> out.append("\\n");
+                case '\r' -> out.append("\\r");
+                case '\t' -> out.append("\\t");
+                case '\b' -> out.append("\\b");
+                case '\f' -> out.append("\\f");
+                default -> {
+                    if (c < 0x20) {
+                        out.append(String.format("\\u%04x", (int) c));
+                    } else {
+                        out.append(c);
+                    }
+                }
+            }
         }
-        return "{" + String.join(", ", parts) + "}";
-    }
-
-    private static String field(Map.Entry<?, ?> e, int depth, Cuts cuts) {
-        return LuaEngine.key(String.valueOf(e.getKey())) + " = " + write(e.getValue(), depth + 1, cuts);
+        out.append('"');
     }
 }
