@@ -27,8 +27,7 @@ public final class FtbqApi {
     private FtbqApi() {}
 
     static void install(NumenApi numen) {
-        numen.api("quest", "FTB Quests: your owner's quest book, handing in quests, accepting a party invitation.",
-                FtbqApi.class);
+        numen.api(FtbqApi.class);
         numen.guide(FtbQuestsGuide.TEXT);
     }
 
@@ -38,13 +37,13 @@ public final class FtbqApi {
                             boolean done,
                             @Doc("3/10; none for a task that is only done or not.") Optional<String> progress,
                             @Doc("Who does it: counts = you can do it too, submit = hand in with "
-                                    + "ftbquests.quest.submit, crafted = only items at the moment they are crafted, "
+                                    + "ftbquests.submit_quest, crafted = only items at the moment they are crafted, "
                                     + "observe = observation (not for you), screen = through a task screen block, "
                                     + "external = the modpack's scripts or another mod.") TaskRole role) {}
 
     /** 列出来的一个任务。 */
     @Doc("A quest you can work on now.")
-    public record Workable(@Doc("What ftbquests.quest.show and ftbquests.quest.submit take.") String id,
+    public record Workable(@Doc("What ftbquests.quest and ftbquests.submit_quest take.") String id,
                           String title,
                           String chapter,
                           @Doc("Pinned by your owner.") boolean pinned,
@@ -52,7 +51,7 @@ public final class FtbqApi {
 
     /** 一个任务的编号与标题。 */
     @Doc("A quest by id and title.")
-    public record QuestRef(@Doc("What ftbquests.quest.show and ftbquests.quest.submit take.") String id,
+    public record QuestRef(@Doc("What ftbquests.quest and ftbquests.submit_quest take.") String id,
                            String title) {}
 
     /** 主人的任务书,此刻能做的。 */
@@ -64,12 +63,12 @@ public final class FtbqApi {
                        @Doc("Completed quests with rewards your owner has not claimed yet.") long unclaimed) {}
 
     @Fn("The quests you can work on now, what each still needs and who can do it.")
-    @Example("ftbquests.quest.list()")
-    @Example("for _, q in ipairs(ftbquests.quest.list().quests) do print(q.id, q.title) end")
+    @Example("ftbquests.quests()")
+    @Example("for _, q in ipairs(ftbquests.quests().quests) do print(q.id, q.title) end")
     @Note("Reads your owner's book: their team's progress, in their language. It changes nothing.")
     @Note("in_team says whether you are in that team; if not, what you do does not count for this book.")
-    @SeeAlso({"ftbquests.quest.show", "ftbquests.quest.submit"})
-    public static Book list(ClientCall call) {
+    @SeeAlso({"ftbquests.quest", "ftbquests.submit_quest"})
+    public static Book quests(ClientCall call) {
         return ClientBook.read(call.companion()).list();
     }
 
@@ -108,14 +107,14 @@ public final class FtbqApi {
                         Optional<List<Reward>> rewards) {}
 
     /** 哪一个任务。 */
-    public record Show(@Doc("Which quest: its id, or its full title as ftbquests.quest.list prints it.")
+    public record Show(@Doc("Which quest: its id, or its full title as ftbquests.quests prints it.")
                        String quest) {}
 
     @Fn("One quest in full: description, dependencies, tasks, rewards.")
-    @Example("ftbquests.quest.show(\"15CDF6A098B95FDA\")")
-    @Example("ftbquests.quest.show(\"Getting Started\")")
-    @SeeAlso("ftbquests.quest.submit")
-    public static Quest show(ClientCall call, Show args) {
+    @Example("ftbquests.quest(\"15CDF6A098B95FDA\")")
+    @Example("ftbquests.quest(\"Getting Started\")")
+    @SeeAlso("ftbquests.submit_quest")
+    public static Quest quest(ClientCall call, Show args) {
         return ClientBook.read(call.companion()).show(args.quest());
     }
 
@@ -142,15 +141,15 @@ public final class FtbqApi {
      * 提交只收编号:它在服务端执行,服务端的任务书是回退语言,主人语言里的标题在那边对不上。编号是 FTB 的对象编号,两侧一样。
      */
     @Fn("Hand in a quest's items, experience or checkmarks from your own inventory.")
-    @Example("ftbquests.quest.submit(\"15CDF6A098B95FDA\")")
+    @Example("ftbquests.submit_quest(\"15CDF6A098B95FDA\")")
     @Note("Takes the items from YOUR inventory and they do not come back; FTB decides what counts. It does not ask "
             + "your owner, so hand in only when they want you to.")
     @Note("Observation tasks are not handed in: they are judged on the player's own screen (what the crosshair rests "
             + "on), so your owner has to do them. Completion and rewards arrive as quest_completed and "
             + "quest_reward_auto events.")
     @Note("When nothing you carry counts, it fails with no_material and the hand-in as data.")
-    @SeeAlso({"ftbquests.quest.list", "ftbquests.quest.show"})
-    public static Submitted submit(ServerCall call, Submit args) {
+    @SeeAlso({"ftbquests.quests", "ftbquests.quest"})
+    public static Submitted submitQuest(ServerCall call, Submit args) {
         return QuestSubmit.submit(call.her(), args.quest());
     }
 
@@ -167,13 +166,13 @@ public final class FtbqApi {
                          @Doc("Whether your owner is in it.") boolean ownerInside) {}
 
     @Fn("Accept a party invitation you have pending.")
-    @Example("ftbquests.quest.join()")
-    @Example("ftbquests.quest.join({team = \"Dwin_Party#1a2b3c4d\"})")
+    @Example("ftbquests.join_party()")
+    @Example("ftbquests.join_party({team = \"Dwin_Party#1a2b3c4d\"})")
     @Note("It does not ask your owner: join only when they agree. You cannot join while you are in another party.")
     @Note("Your quest progress merges into the party's (each task keeps the larger count, quests either side "
             + "completed stay completed); from then on what you do counts for it.")
-    @SeeAlso("ftbquests.quest.list")
-    public static Joined join(ServerCall call, Join args) {
+    @SeeAlso("ftbquests.quests")
+    public static Joined joinParty(ServerCall call, Join args) {
         return PartyJoin.join(call.her(), args.team().orElse(null));
     }
 }

@@ -66,11 +66,11 @@ public final class InteractAtTaskRecord extends TaskRecord<com.dwinovo.numen.plu
         }
         if (item.getFoodProperties() != null) {   // 这一代:食物属性在 Item 上,不是组件
             return BuiltInRegistries.ITEM.getKey(item).getPath()
-                    + " is a consumable — use minecraft.inv.eat (using it through the world body wouldn't heal you).";
+                    + " is a consumable — use minecraft.eat (using it through the world body wouldn't heal you).";
         }
         if (item == Items.ENDER_PEARL) {
-            return "ender_pearl teleportation is body-bound and not supported — to travel use minecraft.move.walk, "
-                    + "to find a stronghold use minecraft.locate.structure(\"minecraft:stronghold\").";
+            return "ender_pearl teleportation is body-bound and not supported — to travel use minecraft.walk, "
+                    + "to find a stronghold use minecraft.find_structure(\"minecraft:stronghold\").";
         }
         return null;
     }

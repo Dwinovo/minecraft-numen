@@ -115,13 +115,13 @@ class NavTextTest {
     }
 
     /**
-     * 不改地形走不到、改了才有路(只有不改地形的活会这样收场):那条路要改的格照实点名,下一步是 minecraft.move.walk;要问主人的格说清走到时才问。
+     * 不改地形走不到、改了才有路(只有不改地形的活会这样收场):那条路要改的格照实点名,下一步是 minecraft.walk;要问主人的格说清走到时才问。
      */
     @Test
     void notEnoughChangesNameTheCellsTheWayWouldChange() {
         RouteSpec none = RouteSpec.defaults();
         String digs = NavText.failure(new Outcome.NeedsChanges(digs(2)), null, A, C, none, List.of());
-        assertTrue(digs.contains("`minecraft.move.walk` takes such a way")
+        assertTrue(digs.contains("`minecraft.walk` takes such a way")
                 && digs.contains("changes 2 block(s) — break 2 oak_planks (120,64,-33; 120,65,-33)"), digs);
         String asks = NavText.failure(new Outcome.NeedsChanges(digs(3, Permit.ask("x"))), null, A, C, none, List.of());
         assertTrue(asks.contains("asks your owner when I get to each"), asks);
@@ -208,12 +208,12 @@ class NavTextTest {
     @Test
     void flyingWithoutPermissionAndLandingShortAreTold() {
         String bare = NavText.lack(new Lack(Lack.Why.NO_FLIGHT, 0, 0));
-        assertTrue(bare.contains("not allowed to fly") && bare.contains("`minecraft.move.walk`") && !bare.contains("`minecraft.move.glide`"), bare);
-        assertTrue(NavText.lack(new Lack(Lack.Why.NO_FLIGHT, 0, 300)).contains("`minecraft.move.glide`"));
+        assertTrue(bare.contains("not allowed to fly") && bare.contains("`minecraft.walk`") && !bare.contains("`minecraft.glide`"), bare);
+        assertTrue(NavText.lack(new Lack(Lack.Why.NO_FLIGHT, 0, 300)).contains("`minecraft.glide`"));
         assertEquals(FailureType.NO_PATH, NavText.type(new Lack(Lack.Why.NO_FLIGHT, 0, 0)));
         Lack short_ = new Lack(Lack.Why.SHORT, 96, 40);
         assertEquals("I had to come down early, 40 blocks short of there (horizontally); I take off again only when it is more than 96 blocks away:"
-                + " `minecraft.move.walk` goes the rest, or `minecraft.move.glide` again from here", NavText.lack(short_));
+                + " `minecraft.walk` goes the rest, or `minecraft.glide` again from here", NavText.lack(short_));
         assertEquals(FailureType.NO_PATH, NavText.type(short_));
         assertTrue(NavText.lack(new Lack(Lack.Why.TOO_NEAR, 16, 9)).contains("already inside the 16 blocks"));
     }
@@ -223,8 +223,8 @@ class NavTextTest {
     void aFlightThatCannotStartSaysWhatIsMissingAndHowToGetIt() {
         Lack few = new Lack(Lack.Why.TOO_FEW_ROCKETS, 5, 1);
         assertEquals("I have 1 firework rocket and taking off needs at least 5, and there is no ledge near me to glide down from: bring more"
-                + " rockets, stand on a ledge, or go on foot with `minecraft.move.walk`", NavText.lack(few));
-        assertTrue(NavText.lack(new Lack(Lack.Why.NO_WINGS, 0, 0)).contains("`minecraft.gear.wear`"));
+                + " rockets, stand on a ledge, or go on foot with `minecraft.walk`", NavText.lack(few));
+        assertTrue(NavText.lack(new Lack(Lack.Why.NO_WINGS, 0, 0)).contains("`minecraft.wear`"));
         assertTrue(NavText.lack(new Lack(Lack.Why.NO_TAKEOFF, 24, 0)).contains("within 24 blocks"));
         assertEquals(FailureType.NO_MATERIAL, NavText.type(few));
         assertEquals(FailureType.NO_PATH, NavText.type(new Lack(Lack.Why.NO_LANDING, 24, 0)));
@@ -276,7 +276,7 @@ class NavTextTest {
         assertTrue(none.contains("pick another destination"), none);
         assertTrue(budget.contains("not proof there is none") && budget.contains("a nearer place"), budget);
         assertTrue(unloaded.contains("not loaded") && unloaded.contains("walk toward it and try again"), unloaded);
-        assertTrue(alter.contains("`minecraft.move.walk` takes such a way"), alter);
+        assertTrue(alter.contains("`minecraft.walk` takes such a way"), alter);
         assertTrue(denied.contains("120,65,-33 is refused") && denied.contains("ask your owner")
                 && denied.contains("no way around it was found"), denied);
         String byRule = NavText.failure(new Outcome.Denied(B, com.dwinovo.numen.api.permission.Verdict.deny(
@@ -299,11 +299,11 @@ class NavTextTest {
     @Test
     void aWalkThatRanOutOfTimeSaysHowLongHowFarAndWhatBlockedTheNearestApproach() {
         Blockage nearest = new Blockage(B, Blocks.STONE.defaultBlockState(), MoveKind.PILLAR, Reason.WOULD_COLLAPSE, null);
-        String checkIn = NavText.timedOut(Travel.WALK, "minecraft.move.walk", 6000, 20.7, "1,2,3", nearest, true);
+        String checkIn = NavText.timedOut(Travel.WALK, "minecraft.walk", 6000, 20.7, "1,2,3", nearest, true);
         assertTrue(checkIn.startsWith("timed out after 300 s of walking, 20.7 blocks from target (now at 1,2,3)")
                 && checkIn.contains("nearest to the target, pillaring up at 120,65,-33 (stone) was ruled out: ")
-                && checkIn.contains("call `minecraft.move.walk` again") && !checkIn.contains("progress had stopped"), checkIn);
-        String stalled = NavText.timedOut(Travel.WALK, "minecraft.move.walk", 900, 5, "1,2,3", null, false);
+                && checkIn.contains("call `minecraft.walk` again") && !checkIn.contains("progress had stopped"), checkIn);
+        String stalled = NavText.timedOut(Travel.WALK, "minecraft.walk", 900, 5, "1,2,3", null, false);
         assertTrue(stalled.contains("made no progress") && !stalled.contains("nearest to the target"), stalled);
     }
 }

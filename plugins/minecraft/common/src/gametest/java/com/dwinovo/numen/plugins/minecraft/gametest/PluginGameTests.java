@@ -38,7 +38,7 @@ public class PluginGameTests {
                     }
                 }));
         BlockPos target = helper.absolutePos(new BlockPos(8, 2, 4));
-        ToolRun walk = lua(companion, "return minecraft.move.walk(" + xyz(target) + ")");
+        ToolRun walk = lua(companion, "return minecraft.walk(" + xyz(target) + ")");
 
         succeedWhen(helper, () -> {
             helper.assertTrue(walk.done() && walk.succeeded(), "move to has not finished: " + walk.outcome());
@@ -54,7 +54,7 @@ public class PluginGameTests {
 
     /**
      * 插件经那扇门挂上的东西,和 Numen API 自带的走同一条路:测试里登记一个假插件,它是"这只实体怎么样"的一个回答者
-     * (只对这只同伴说话、每一轮都问),再登记一种事件并发一条。{@code minecraft.status.self()} 里有它的字段,每一轮的状态里也有;
+     * (只对这只同伴说话、每一轮都问),再登记一种事件并发一条。{@code minecraft.self()} 里有它的字段,每一轮的状态里也有;
      * 那条事件以插件登记的类型进她的收件箱,kind 就是那个类型。
      */
     @GameTest(template = "floor16", timeoutTicks = 200, batch = "numen_plugin")
@@ -74,7 +74,7 @@ public class PluginGameTests {
             numen.emit(companion, "gametest_charm_changed", java.util.Map.of("slot", "neck"),
                     "put on a gametest charm", false);
         });
-        ToolRun reply = lua(companion, "minecraft.status.self()");
+        ToolRun reply = lua(companion, "minecraft.self()");
 
         succeedWhen(helper, () -> {
             helper.assertTrue(reply.reply() != null, "status_self has not replied");
@@ -194,7 +194,7 @@ public class PluginGameTests {
         var server = helper.getLevel().getServer();
         NumenPlayer companion = spawnAt(helper, "gametest_dynamic", new BlockPos(4, 2, 4), false);
         com.dwinovo.numen.api.NumenPlugins.register("gt_dyn", numen -> {
-            numen.api("dyn", "Test fixture: a group that comes and goes with its plugin.", Dyn.class);
+            numen.library("dyn", "Test fixture: a group that comes and goes with its plugin.", Dyn.class);
             numen.taskRunner(DynRecord.class, (body, record) -> new DynTask());
         });
         helper.assertTrue(runnerRegistered(companion), "the plugin's task runner was not registered");

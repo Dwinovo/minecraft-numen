@@ -29,7 +29,7 @@ import java.util.Set;
 import net.minecraft.util.Mth;
 
 /**
- * 按键与挖的活:{@code minecraft.work.dig} 与 {@code minecraft.use.block/item/entity/hit} 各自认参数、造一件活,活的名字、调用 id 与期限的起点
+ * 按键与挖的活:{@code minecraft.dig} 与 {@code minecraft.use_block/item/entity/hit} 各自认参数、造一件活,活的名字、调用 id 与期限的起点
  * 取自那次调用({@link ServerCall})。
  */
 public final class BlockActionOps {
@@ -74,7 +74,7 @@ public final class BlockActionOps {
         if (kinds.isEmpty()) {
             if (!scannedKinds.isEmpty()) {
                 throw new ApiError(ErrorKind.NOT_FOUND, "the blocks given are all gone or have changed since they were "
-                        + "seen, so I did not start", Call.of("minecraft.scan.blocks", ids(scannedKinds).toArray()));
+                        + "seen, so I did not start", Call.of("minecraft.find_blocks", ids(scannedKinds).toArray()));
             }
             throw new ApiError(ErrorKind.NOT_FOUND, "the " + cells.size() + " cell(s) given hold nothing to dig — air "
                     + "or fluid — so I did not start", null);

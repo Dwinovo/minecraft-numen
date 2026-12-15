@@ -22,7 +22,7 @@ import java.util.Optional;
 import java.util.function.BiPredicate;
 
 /**
- * 配方书:原版配方表里每一种配方类型的配方,像 JEI 的一页({@code minecraft.inv.recipes}、{@code minecraft.inv.uses})。读法只靠原版的
+ * 配方书:原版配方表里每一种配方类型的配方,像 JEI 的一页({@code minecraft.recipes}、{@code minecraft.uses})。读法只靠原版的
  * {@link Recipe} 接口,所以任何模组的配方类型都读得到:认识的几种(合成、烧炼、切石、锻造)有完整描述,其余给出类型、输入与产物。
  * 合成配方的事实(装得下的最小的格、照她背着的还缺什么)与合成时查的同一处读({@link CraftOps})。
  */
@@ -58,7 +58,7 @@ public final class RecipeBook {
 
     /**
      * 在合成格里做的配方:类型是原版的合成。模组机器的配方也可以实现 {@code CraftingRecipe}(类型是它自己的),那不是在合成格里做的,
-     * 照别的类型只给类型、输入与产物。配方书描述合成配方与 {@code minecraft.inv.craft} 认合成配方,都问这一处。
+     * 照别的类型只给类型、输入与产物。配方书描述合成配方与 {@code minecraft.craft} 认合成配方,都问这一处。
      */
     static boolean isCrafting(Recipe<?> recipe) {
         return recipe instanceof CraftingRecipe && recipe.getType() == RecipeType.CRAFTING;

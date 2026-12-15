@@ -9,8 +9,8 @@ import net.minecraft.core.BlockPos;
 import java.util.Optional;
 
 /**
- * 按一下交回的值:{@code minecraft.use.*} 的结果,按了哪个键、点了什么、游戏接没接。这一下之后世界变成了什么样不在这里:她要知道就自己看
- * ({@code minecraft.scan}、{@code minecraft.inv})。
+ * 按一下交回的值:{@code minecraft.use_block} 一类函数的结果,按了哪个键、点了什么、游戏接没接。这一下之后世界变成了什么样不在这里:她要知道就自己看
+ * ({@code minecraft.block}、{@code minecraft.items})。
  */
 public final class Clicks {
 
@@ -19,7 +19,7 @@ public final class Clicks {
     /** 鼠标的哪个键。 */
     public enum Button { LEFT, RIGHT }
 
-    /** 点一下({@code minecraft.use.block}、{@code item}、{@code entity}、{@code hit})的结果,点的是格子、空气还是实体都一样。 */
+    /** 点一下({@code minecraft.use_block}、{@code item}、{@code entity}、{@code hit})的结果,点的是格子、空气还是实体都一样。 */
     @Doc("What a click did.")
     public record Clicked(Button button,
                           @Doc("The cell aimed at.") Optional<BlockPos> aim,

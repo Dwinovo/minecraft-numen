@@ -14,11 +14,11 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * 一件施工的每一格此刻是什么情形:已经对上、不去动、得先挖开、缺料、放得进去。{@code minecraft.build.place} 只放"放得进去"的那些、
- * 受理前问还有没有,{@code minecraft.build.diff} 把整份照这同一个判据数给脚本——施工与查询读的是同一份。
+ * 一件施工的每一格此刻是什么情形:已经对上、不去动、得先挖开、缺料、放得进去。{@code minecraft.build} 只放"放得进去"的那些、
+ * 受理前问还有没有,{@code minecraft.build_diff} 把整份照这同一个判据数给脚本——施工与查询读的是同一份。
  *
  * <p>她站在哪儿、离这一格多远不在判据里:放一格不看距离({@link BuildPlacer})。生存模式下图纸要的格里立着别的东西,得先由
- * {@code minecraft.work.dig} 挖开,{@code minecraft.build.place} 不挖;创造模式照原版一下就碎,放的时候直接顶掉。立着东西、身上却没有
+ * {@code minecraft.dig} 挖开,{@code minecraft.build} 不挖;创造模式照原版一下就碎,放的时候直接顶掉。立着东西、身上却没有
  * 要放的料的格不叫她挖:没料挖了只是在主人的地上挖个坑。
  */
 public final class BuildSurvey {
@@ -35,7 +35,7 @@ public final class BuildSurvey {
         DIG,
         /** 生存模式下立着别的方块,身上却没有要放的料。 */
         SHORT,
-        /** 放得进去:{@code minecraft.build.place} 这一次就放。 */
+        /** 放得进去:{@code minecraft.build} 这一次就放。 */
         READY
     }
 

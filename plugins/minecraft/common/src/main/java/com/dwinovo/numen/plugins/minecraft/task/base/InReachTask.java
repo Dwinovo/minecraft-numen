@@ -11,8 +11,8 @@ import com.dwinovo.numen.plugins.minecraft.task.move.Arrival;
 import net.minecraft.core.BlockPos;
 
 /**
- * "Act on something within reach" — the shape every press task shares ({@code minecraft.use.block}, {@code minecraft.use.entity},
- * {@code minecraft.use.hit}). Each tick, if {@link #reached()} it {@link #act() acts}; otherwise it first walks to where the
+ * "Act on something within reach" — the shape every press task shares ({@code minecraft.use_block}, {@code minecraft.use_entity},
+ * {@code minecraft.hit}). Each tick, if {@link #reached()} it {@link #act() acts}; otherwise it first walks to where the
  * action can be done ({@link #approach}: the arrival target of that action, the one place that decides what within reach
  * means) and then acts. The walk is a child task ({@link #walkTo}): its account (what it dug, placed, asked) is this
  * task's, and a walk that can't get there ends this task with the walk's own reason.

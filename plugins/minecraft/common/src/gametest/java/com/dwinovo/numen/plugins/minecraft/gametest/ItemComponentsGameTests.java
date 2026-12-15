@@ -93,10 +93,10 @@ public class ItemComponentsGameTests {
         }
         BlockPos floor = helper.absolutePos(new BlockPos(5, 1, 5));
         BlockPos placedAt = floor.above();
-        ToolRun place = lua(companion, "minecraft.use.block(" + xyz(floor) + ", {item = \"minecraft:shulker_box\"})");
+        ToolRun place = lua(companion, "minecraft.use_block(" + xyz(floor) + ", {item = \"minecraft:shulker_box\"})");
 
         succeedWhen(helper, () -> {
-            helper.assertTrue(place.done() && place.succeeded(), "use.block did not succeed: " + place.outcome());
+            helper.assertTrue(place.done() && place.succeeded(), "use_block did not succeed: " + place.outcome());
             helper.assertTrue(level.getBlockState(placedAt).is(Blocks.SHULKER_BOX), "no shulker box was placed");
             helper.assertTrue(boxesCarried(companion) == 1, "she should carry one box now, has " + boxesCarried(companion));
             int total = diamondsPlaced(level, placedAt) + diamondsInBoxes(companion);
@@ -106,7 +106,7 @@ public class ItemComponentsGameTests {
         });
     }
 
-    /** {@code minecraft.build.place} 放一个潜影盒:同上,钻石守恒。 */
+    /** {@code minecraft.build} 放一个潜影盒:同上,钻石守恒。 */
     @GameTest(template = "floor16", timeoutTicks = 200, batch = "numen_build")
     public static void build_place_puts_a_shulker_box_without_losing_contents_full_first(GameTestHelper helper) {
         placeByBuild(helper, "gametest_box_c", false);
@@ -136,10 +136,10 @@ public class ItemComponentsGameTests {
         }
         BlockPos placedAt = helper.absolutePos(rel);
         ToolRun place = lua(companion,
-                "minecraft.build.place({{name = \"" + block + "\", pos = " + xyz(placedAt) + "}})");
+                "minecraft.build({{name = \"" + block + "\", pos = " + xyz(placedAt) + "}})");
 
         succeedWhen(helper, () -> {
-            helper.assertTrue(place.done() && place.succeeded(), "build.place did not succeed: " + place.outcome());
+            helper.assertTrue(place.done() && place.succeeded(), "build did not succeed: " + place.outcome());
             helper.assertTrue(level.getBlockState(placedAt).is(Blocks.SHULKER_BOX), "no shulker box was placed");
             helper.assertTrue(boxesCarried(companion) == 1, "she should carry one box now, has " + boxesCarried(companion));
             int total = diamondsPlaced(level, placedAt) + diamondsInBoxes(companion);

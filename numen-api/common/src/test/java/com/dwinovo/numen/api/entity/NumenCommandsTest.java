@@ -119,14 +119,14 @@ class NumenCommandsTest {
         assertEquals("plugin.command.run(\"give @s minecraft:diamond 2\")",
                 runs("numen drive Aria plugin.command.run(\"give @s minecraft:diamond 2\")").get("program").getResult());
         assertTrue(fails("numen drive Aria"), "a program is required");
-        assertTrue(fails("numen drive Aria numen.task.status()", source(null).withPermission(0)), "drive is for ops");
+        assertTrue(fails("numen drive Aria numen.tasks()", source(null).withPermission(0)), "drive is for ops");
     }
 
     /** 这棵树只给玩家:她开不了设置、发不了令牌、drive 不了别人。 */
     @Test
     void thePlayersVerbsAreNotHers() {
         for (String line : new String[]{"numen settings", "numen debug", "numen token list",
-                "numen drive Aria numen.task.status()"}) {
+                "numen drive Aria numen.tasks()"}) {
             runs(line, console);
             assertTrue(fails(line, her), "she can reach " + line);
         }

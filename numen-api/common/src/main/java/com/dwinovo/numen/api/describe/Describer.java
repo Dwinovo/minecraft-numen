@@ -18,7 +18,7 @@ import java.util.function.BiFunction;
  * "这是什么"的一个回答者:声明它负责的几个字段(名字、类型、一句英文说明),再说怎么读。登记在 {@link com.dwinovo.numen.api.Questions#BLOCK}、
  * {@link com.dwinovo.numen.api.Questions#ENTITY}、{@link com.dwinovo.numen.api.Questions#ITEM} 之一下
  * ({@code numen.answer(Questions.ENTITY, "mana", describer)}),它说的字段摊在结果里和指认用的几项同一层:
- * {@code minecraft.scan.entity(x).mana}。签名里这个类也多出这几个字段,说明就是声明里写的。
+ * {@code minecraft.entity(x).mana}。签名里这个类也多出这几个字段,说明就是声明里写的。
  *
  * <h2>两种写法,登记之后分不出</h2>
  * <b>record</b>({@link #of}):组件就是字段,{@code @Doc} 是说明,{@code Optional} 的组件是"这一个目标没有这一项";读的办法交回这个 record,

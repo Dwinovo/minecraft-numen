@@ -22,7 +22,7 @@ import java.util.Map;
 import java.util.Optional;
 
 /**
- * {@code numen.task}:她派出去的东西——身体上那件活({@link TaskDispatch#setTask})和挂着的表({@link Timers})。
+ * 她派出去的东西——身体上那件活({@link TaskDispatch#setTask})和挂着的表({@link Timers})。
  *
  * <p>三个函数都当场返回、不占身体:{@code status} 查、{@code stop} 撤、{@code timer} 定。两条道共用这一组:"我有什么在跑""停掉它"
  * 各只有一个问法,模型不必记哪一种去哪问。
@@ -42,7 +42,7 @@ public final class TaskApi {
 
     /** 她有什么在跑。 */
     public record Status(@Doc("The background task, when there is one.") Optional<String> taskId,
-                         @Doc("Its full name, plugin.group.action.") Optional<String> task,
+                         @Doc("Its full name, like minecraft.walk.") Optional<String> task,
                          Optional<State> state,
                          Optional<Long> elapsedS,
                          Optional<Long> budgetLeftS,
@@ -52,12 +52,12 @@ public final class TaskApi {
     public enum State { RUNNING, QUEUED }
 
     @Fn("What you have in flight: the background task and your pending timers.")
-    @Example("numen.task.status()")
+    @Example("numen.tasks()")
     @Note("Instant and read-only; it does not touch your body.")
     @Note("Usually not needed: a program waits for each task it starts, a task left running when a program stopped "
             + "ends with a task_finished event, and a timer fires on its own.")
-    @SeeAlso("numen.task.stop")
-    public static Status status(ServerCall call) {
+    @SeeAlso("numen.stop")
+    public static Status tasks(ServerCall call) {
         NumenPlayer companion = call.her();
         long now = companion.level().getGameTime();
         TaskRecord<?> rec = CompanionTickDispatcher.currentTaskFor(companion.getUUID());
@@ -82,13 +82,13 @@ public final class TaskApi {
                           @Doc("The timer it cancelled.") Optional<String> timerId) {}
 
     @Fn("Cancel the background task, or a task or timer by its id.")
-    @Example("numen.task.stop()")
-    @Example("numen.task.stop({task_id = \"tm3f9a1c\"})")
+    @Example("numen.stop()")
+    @Example("numen.stop({task_id = \"tm3f9a1c\"})")
     @Note("Instant; does not ask your owner. With no id it stops the background task (the one <current_task> "
             + "shows) so the body frees up; a stopped task winds down and reports as a task_finished event with "
             + "status=stopped.")
     @Note("When nothing matches it fails and lists what is pending.")
-    @SeeAlso("numen.task.status")
+    @SeeAlso("numen.tasks")
     public static Stopped stop(ServerCall call, Stop args) {
         NumenPlayer companion = call.her();
         String wanted = args.taskId().map(String::strip).filter(s -> !s.isEmpty()).orElse(null);
@@ -105,7 +105,7 @@ public final class TaskApi {
                     : "your body runs " + active.publicId() + " (" + active.describe() + ")";
             throw new ApiError(ErrorKind.NOT_FOUND, (wanted == null ? "there is no background task to stop"
                     : "there is no " + wanted) + "; now: " + body + "; timers: "
-                    + summarize(timers(companion, now)), Call.of("numen.task.status"));
+                    + summarize(timers(companion, now)), Call.of("numen.tasks"));
         }
         CompanionTickDispatcher.stopActive(companion, TaskRecord.StopCause.TASK_STOP);
         return new Stopped(Optional.of(active.publicId()), Optional.empty());
@@ -123,7 +123,7 @@ public final class TaskApi {
      * 日程,主人有权知道她十分钟后打算干什么。
      */
     @Fn("Set a one-shot reminder that fires after a delay in world time.")
-    @Example("numen.task.timer(\"collect the iron from the furnace\", {after = 300})")
+    @Example("numen.timer(\"collect the iron from the furnace\", {after = 300})")
     @Note("Returns at once and never occupies your body; your owner is told when and why.")
     @Note("For what the world will not announce on its own: a furnace finishing, crops growing, daybreak. When it "
             + "fires, look: the reminder is not proof the thing happened.")
@@ -131,7 +131,7 @@ public final class TaskApi {
             + "task_finished event); don't set a timer to watch it.")
     @Note("At most " + Timers.MAX_PER_COMPANION + " pending. World time stops while a single-player world "
             + "is paused.")
-    @SeeAlso({"numen.task.status", "numen.task.stop"})
+    @SeeAlso({"numen.tasks", "numen.stop"})
     public static Timer timer(ServerCall call, SetTimer args) {
         NumenPlayer companion = call.her();
         String reason = args.reason().strip();

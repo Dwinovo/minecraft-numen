@@ -21,7 +21,7 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
 
 /**
- * 鞘翅:{@code minecraft.move.glide} 从脚本的入口进,到身体、世界、回执的这一整条。场地是固定的方块(平地),每条用例不超过 600 刻:平地一段滑翔落地不掉血、
+ * 鞘翅:{@code minecraft.glide} 从脚本的入口进,到身体、世界、回执的这一整条。场地是固定的方块(平地),每条用例不超过 600 刻:平地一段滑翔落地不掉血、
  * 回执里有落地的那一格与离目标的水平距离(落地就是这一趟的结束,不走最后一截)、只收一列、创造模式下照样滑翔、烟花不够与没鞘翅与目标太近当场拒绝。
  * 滑翔的长趟与真实地形(树林、树下、丘陵、山脊、池塘、高墙、迫降再起飞、落点被占)的决策在寻路模块的纯 JVM 场景里跑({@code GlideScenarioTest}),
  * 原版物理与推算对得上、起降的细节由寻路模块自己的用例({@code GlideGameTests})守。
@@ -128,14 +128,14 @@ public class ElytraGameTests {
         NumenPlayer her = winged(helper, "gametest_column", new BlockPos(5, 3, MID), 14, false);
         BlockPos target = helper.absolutePos(new BlockPos(50, 3, MID));
         float[] lowest = watchHealth(helper, her);
-        ToolRun refused = lua(her, "return minecraft.move.glide({y = 64})");
+        ToolRun refused = lua(her, "return minecraft.glide({y = 64})");
         ToolRun[] glide = new ToolRun[1];
 
         steps(helper)
                 .thenWaitUntil(() -> helper.assertTrue(refused.done(), "the call has not come back"))
                 .thenExecute(() -> {
                     helper.assertTrue(!refused.succeeded() && refused.outcome().contains("column"), "a height alone should be refused as having no column: " + refused.outcome());
-                    glide[0] = lua(her, "return minecraft.move.glide({x = " + target.getX() + ", y = 200, z = " + target.getZ() + "})");
+                    glide[0] = lua(her, "return minecraft.glide({x = " + target.getX() + ", y = 200, z = " + target.getZ() + "})");
                 })
                 .thenWaitUntil(() -> helper.assertTrue(glide[0].done(), "the glide has not finished"))
                 .thenExecute(() -> {
@@ -155,13 +155,13 @@ public class ElytraGameTests {
         ground(helper, 2);
         NumenPlayer her = winged(helper, "gametest_few", new BlockPos(5, 3, MID), 4, false);
         BlockPos start = her.blockPosition();
-        ToolRun glide = lua(her, "return minecraft.move.glide(" + xyz(helper.absolutePos(new BlockPos(120, 3, MID))) + ")");
+        ToolRun glide = lua(her, "return minecraft.glide(" + xyz(helper.absolutePos(new BlockPos(120, 3, MID))) + ")");
 
         succeedWhen(helper, () -> {
             helper.assertTrue(glide.done(), "the call has not come back");
             helper.assertTrue(!glide.succeeded() && "no_material".equals(glide.kind()), "should be refused as missing material: " + glide.outcome());
             helper.assertTrue(glide.outcome().contains("have 4") || glide.outcome().contains("I have 4"), glide.outcome());
-            helper.assertTrue(glide.outcome().contains("at least 5") && glide.outcome().contains("minecraft.move.walk"), glide.outcome());
+            helper.assertTrue(glide.outcome().contains("at least 5") && glide.outcome().contains("minecraft.walk"), glide.outcome());
             helper.assertTrue(her.blockPosition().equals(start), "she moved though the glide was refused");
             CompanionFactory.despawn(level.getServer(), her);
         });
@@ -175,12 +175,12 @@ public class ElytraGameTests {
         ground(helper, 2);
         NumenPlayer her = spawnAt(helper, "gametest_bare", new BlockPos(5, 3, MID), false);
         her.getInventory().add(new ItemStack(Items.FIREWORK_ROCKET, 8));
-        ToolRun glide = lua(her, "return minecraft.move.glide(" + xyz(helper.absolutePos(new BlockPos(120, 3, MID))) + ")");
+        ToolRun glide = lua(her, "return minecraft.glide(" + xyz(helper.absolutePos(new BlockPos(120, 3, MID))) + ")");
 
         succeedWhen(helper, () -> {
             helper.assertTrue(glide.done(), "the call has not come back");
             helper.assertTrue(!glide.succeeded() && "no_material".equals(glide.kind()), "should be refused as missing material: " + glide.outcome());
-            helper.assertTrue(glide.outcome().contains("elytra") && glide.outcome().contains("minecraft.gear.wear"), glide.outcome());
+            helper.assertTrue(glide.outcome().contains("elytra") && glide.outcome().contains("minecraft.wear"), glide.outcome());
             CompanionFactory.despawn(level.getServer(), her);
         });
     }
@@ -192,11 +192,11 @@ public class ElytraGameTests {
         ServerLevel level = helper.getLevel();
         ground(helper, 2);
         NumenPlayer her = winged(helper, "gametest_near", new BlockPos(5, 3, MID), 14, false);
-        ToolRun glide = lua(her, "return minecraft.move.glide(" + xyz(helper.absolutePos(new BlockPos(15, 3, MID))) + ")");
+        ToolRun glide = lua(her, "return minecraft.glide(" + xyz(helper.absolutePos(new BlockPos(15, 3, MID))) + ")");
 
         succeedWhen(helper, () -> {
             helper.assertTrue(glide.done(), "the call has not come back");
-            helper.assertTrue(!glide.succeeded() && glide.outcome().contains("minecraft.move.walk") && glide.outcome().contains("16 blocks"), glide.outcome());
+            helper.assertTrue(!glide.succeeded() && glide.outcome().contains("minecraft.walk") && glide.outcome().contains("16 blocks"), glide.outcome());
             CompanionFactory.despawn(level.getServer(), her);
         });
     }
@@ -209,7 +209,7 @@ public class ElytraGameTests {
         ground(helper, 2);
         NumenPlayer her = winged(helper, "gametest_creative_glide", new BlockPos(5, 3, MID), 14, true);
         BlockPos target = helper.absolutePos(new BlockPos(50, 3, MID));
-        ToolRun glide = lua(her, "return minecraft.move.glide(" + xyz(target) + ")");
+        ToolRun glide = lua(her, "return minecraft.glide(" + xyz(target) + ")");
         boolean[] flew = {false};
 
         helper.onEachTick(() -> flew[0] |= her.getAbilities().flying);

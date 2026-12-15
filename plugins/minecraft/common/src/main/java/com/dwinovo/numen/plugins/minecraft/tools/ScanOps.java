@@ -23,7 +23,7 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * {@code minecraft.scan} 里看方块的几个函数的实现(登记在 {@link com.dwinovo.numen.plugins.minecraft.tools.perception.ScanApi}):
+ * {@code minecraft.find_blocks} 一类看方块的几个函数的实现(登记在 {@link com.dwinovo.numen.plugins.minecraft.tools.perception.ScanApi}):
  * 找几种方块在哪({@link #blocks})、最近的一个({@link #nearest})、一圈里有哪些种类({@link #types})、一条矿脉({@link #vein})。
  * 找与清点是按刻分片的({@link BlockSearch}),看完的那一刻才有值;脉是在已加载的区块里当场读的。只是看,什么也不存、不问权限:
  * 要再用,程序就拿着这份结果,或再看一次;挖不挖得成由挖的那一下过权限层。

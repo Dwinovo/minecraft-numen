@@ -223,7 +223,7 @@ public final class LocateBiomeCompanionTask extends AbstractCompanionTask<Locate
                     + best.getY() + "," + best.getZ() + " (" + dir + ", ~" + dist
                     + " blocks; accurate to ~" + SAMPLE_STEP_BLOCKS + "). " + com.dwinovo.numen.plugins.minecraft.nav.NavText.gotoCall(
                     new com.dwinovo.numen.api.sdk.Place(best.getX(), null, best.getZ())) + " goes there (it finds the height on its own), then confirm with "
-                    + "`minecraft.scan.blocks` or `minecraft.scan.entities`.";
+                    + "`minecraft.find_blocks` or `minecraft.entities`.";
         }
         String dim = player.level().dimension().location().getPath();
         int searched = Math.min(ring, SEARCH_RADIUS_RINGS) * SAMPLE_STEP_BLOCKS;

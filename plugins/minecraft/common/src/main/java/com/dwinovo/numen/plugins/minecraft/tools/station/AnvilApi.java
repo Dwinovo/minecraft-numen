@@ -28,7 +28,7 @@ import java.util.Optional;
 import java.util.concurrent.atomic.AtomicReference;
 
 /**
- * {@code minecraft.anvil}:铁砧。把一件东西和另一件合在一起(修、并附魔),或给它改名。两件各进各的格,名字是 {@code RenameItem};结果与要花的
+ * 铁砧。把一件东西和另一件合在一起(修、并附魔),或给它改名。两件各进各的格,名字是 {@code RenameItem};结果与要花的
  * 经验原版在放进去、改名的那一刻算好。取结果之前先读:没有结果,或经验不够,就说它要多少、她有多少——经验不够时原版不让取,点下去
  * 什么也不发生。
  */
@@ -42,8 +42,7 @@ public final class AnvilApi {
     private AnvilApi() {}
 
     public static void install(NumenApi numen) {
-        numen.api("anvil", "An anvil: combine an item with another (repair it, add enchantments), or rename it.",
-                AnvilApi.class);
+        numen.api(AnvilApi.class);
     }
 
     /** 铁砧做出来的。 */
@@ -61,17 +60,17 @@ public final class AnvilApi {
                           @Omitted("one") Optional<Integer> count) {}
 
     @Fn("Combine an item you carry with another at an anvil: repair it, or move the other one's enchantments onto it.")
-    @Example("minecraft.anvil.combine({x = 120, y = 64, z = -35}, \"minecraft:diamond_pickaxe\", \"minecraft:enchanted_book\")")
-    @Example("minecraft.anvil.combine({x = 120, y = 64, z = -35}, \"minecraft:iron_pickaxe\", \"minecraft:iron_ingot\", "
+    @Example("minecraft.anvil_combine({x = 120, y = 64, z = -35}, \"minecraft:diamond_pickaxe\", \"minecraft:enchanted_book\")")
+    @Example("minecraft.anvil_combine({x = 120, y = 64, z = -35}, \"minecraft:iron_pickaxe\", \"minecraft:iron_ingot\", "
             + "{count = 2, name = \"Digger\"})")
     @Note("Walks up to the anvil when it is out of reach, puts the two in, takes the result and anything left of "
             + "other back. The item and other taken are the first of each in your inventory; pass an entry of "
-            + "minecraft.inv.items() for either to name which one (the damaged pickaxe, the book with the enchantment "
+            + "minecraft.items() for either to name which one (the damaged pickaxe, the book with the enchantment "
             + "you want).")
     @Note("Returns the item as it is now and the experience levels it cost. When the two do not combine, or you "
             + "have fewer levels than it costs, it fails saying so, and what was put in comes back to you.")
-    @SeeAlso("minecraft.anvil.rename")
-    public static Pending<AnvilWork> combine(ServerCall call, Combine args) {
+    @SeeAlso("minecraft.anvil_rename")
+    public static Pending<AnvilWork> anvilCombine(ServerCall call, Combine args) {
         Integer count = Stations.count("count", args.count());
         return work(call, args.anvil(), args.item().in(call.her().getInventory(), call.her().level().registryAccess()),
                 args.other().in(call.her().getInventory(), call.her().level().registryAccess()), count == null ? 1 : count, args.name().orElse(null));
@@ -83,12 +82,12 @@ public final class AnvilApi {
                          @Doc("Its new name, up to " + AnvilMenu.MAX_NAME_LENGTH + " characters.") String name) {}
 
     @Fn("Give an item you carry a name at an anvil.")
-    @Example("minecraft.anvil.rename({x = 120, y = 64, z = -35}, \"minecraft:iron_sword\", \"Excalibur\")")
+    @Example("minecraft.anvil_rename({x = 120, y = 64, z = -35}, \"minecraft:iron_sword\", \"Excalibur\")")
     @Note("Walks up to the anvil when it is out of reach, puts the item in, names it and takes it back.")
     @Note("Returns the item as it is now and the experience levels it cost. It fails, and the item comes back to "
             + "you, when you have fewer levels than it costs or the item already has that name.")
-    @SeeAlso("minecraft.anvil.combine")
-    public static Pending<AnvilWork> rename(ServerCall call, Rename args) {
+    @SeeAlso("minecraft.anvil_combine")
+    public static Pending<AnvilWork> anvilRename(ServerCall call, Rename args) {
         return work(call, args.anvil(), args.item().in(call.her().getInventory(), call.her().level().registryAccess()), null, 0, args.name());
     }
 

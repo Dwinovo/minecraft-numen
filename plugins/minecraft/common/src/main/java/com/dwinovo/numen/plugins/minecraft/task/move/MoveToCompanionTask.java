@@ -27,7 +27,7 @@ import net.minecraft.world.entity.vehicle.Boat;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * {@code minecraft.move.walk}、{@code minecraft.move.fly}、{@code minecraft.move.glide} 与 {@code minecraft.move.away} 在同伴身体上:从她站的地方走(或飞、滑翔)到一个到达目标({@link Arrival})。
+ * {@code minecraft.walk}、{@code minecraft.fly}、{@code minecraft.glide} 与 {@code minecraft.move_away} 在同伴身体上:从她站的地方走(或飞、滑翔)到一个到达目标({@link Arrival})。
  * 走从不飞;{@code fly} 只用创造飞行,{@code glide} 只用鞘翅({@link MoveToTaskRecord#travel});受理时缺什么当场拒绝({@link Trip#admit})。
  *
  * <p><b>一趟就是一次导航</b>——目标编成寻路的目标({@link Destination}),规格是走路的出厂规格({@link Walking#spec}:可挖可搭,只看
@@ -35,7 +35,7 @@ import net.minecraft.world.phys.Vec3;
  * 动不动一格由权限层在动手那一刻决定,主人拒了的格这一趟里当墙、重新规划绕开({@link Trip#consentRefused}),绕不开才被拒收场。
  *
  * <p><b>载具只是输入</b>——坐在船上({@link MoveToTaskRecord#sailing})就把船开到离目标最近的水面,目标在岸上就停在岸边、仍坐着、
- * 照实交回;坐着驾驭不了的东西(别的载具、船上要去的不是一处位置)受理就拒绝,指 {@code minecraft.use.dismount()}。走路的一趟从不自己
+ * 照实交回;坐着驾驭不了的东西(别的载具、船上要去的不是一处位置)受理就拒绝,指 {@code minecraft.dismount()}。走路的一趟从不自己
  * 下车。
  *
  * <p>到达只看目标自己的判定,回执如实交代这一路({@link Walked}):停在哪、离目标还差多远、挖了放了多少、问过什么、被拒了什么。
@@ -124,7 +124,7 @@ public final class MoveToCompanionTask extends AbstractCompanionTask<MoveToTaskR
                 boolean onFoot = lack.why() == Lack.Why.TOO_NEAR || lack.why() == Lack.Why.NO_FLIGHT;
                 return Preparation.refused(TaskResult.fail(NavText.type(lack) == FailureType.NO_MATERIAL ? ErrorKind.NO_MATERIAL : ErrorKind.NO_PATH,
                         "can't " + (r.travel == Travel.FLY ? "fly" : "glide") + " there: " + NavText.lack(lack),
-                        onFoot ? com.dwinovo.numen.api.sdk.Call.of("minecraft.move.walk", destination.toward()) : null, value()));
+                        onFoot ? com.dwinovo.numen.api.sdk.Call.of("minecraft.walk", destination.toward()) : null, value()));
             }
         }
         return Preparation.READY;
@@ -302,13 +302,13 @@ public final class MoveToCompanionTask extends AbstractCompanionTask<MoveToTaskR
         String where = a.to().words();
         if (shore) {
             return "sailed as far as the water goes, to " + here(gy) + " — " + String.format("%.1f", distance())
-                    + " blocks from " + where + ", still sitting in the boat; `minecraft.use.dismount()` steps off to go on "
+                    + " blocks from " + where + ", still sitting in the boat; `minecraft.dismount()` steps off to go on "
                     + "on foot.";
         }
         if (r.travel == Travel.GLIDE) {
             // 滑翔落在哪一层、离那一列多远由地面定:如实交代,走完剩下的由她决定
             return "glided and landed at " + here(gy) + ", " + String.format("%.1f", distance()) + " blocks (horizontally) from " + where
-                    + "; `minecraft.move.walk` goes the rest.";
+                    + "; `minecraft.walk` goes the rest.";
         }
         String reached = switch (a.how()) {
             case AT -> a.to() instanceof Where.Height ? "reached elevation y=" + gy

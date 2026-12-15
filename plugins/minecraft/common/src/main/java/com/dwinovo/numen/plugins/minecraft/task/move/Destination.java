@@ -24,12 +24,12 @@ import net.minecraft.world.entity.item.ItemEntity;
  *       也是 {@code at}:坐标是它上面脚所在的那一格。走路可挖可搭,站不进去的格由寻路去挖、去垫;</li>
  *   <li>{@code near}:离它不超过 {@code range} 格({@link Goals#within});</li>
  *   <li>{@code use}:用那一格——站到手够得着它、身体不占着它的地方({@link Goals#reach}),那一格里有没有东西不问;</li>
- *   <li>{@code dig}:挖那一格方块——同一种到达({@link Goals#reach}),那一格得是 {@code minecraft.work.dig} 挖得成的方块,
- *       它本身留给 {@code minecraft.work.dig};</li>
+ *   <li>{@code dig}:挖那一格方块——同一种到达({@link Goals#reach}),那一格得是 {@code minecraft.dig} 挖得成的方块,
+ *       它本身留给 {@code minecraft.dig};</li>
  *   <li>{@code away}:离它至少 {@code range} 格({@link Goals#within} 的最大是无穷)。</li>
  * </ul>
  * 一只实体按编目标那一刻它所在的那一格算。一堆格子(一条矿脉)对每一种到达都成立:{@code at}、{@code near}、{@code use}
- * 是到了其中任何一格就算({@link Goals#anyOf});{@code dig} 是够得着其中任意一个 {@code minecraft.work.dig} 挖得成的方块,
+ * 是到了其中任何一格就算({@link Goals#anyOf});{@code dig} 是够得着其中任意一个 {@code minecraft.dig} 挖得成的方块,
  * 同样划算的站位里优先一次够得着最多格的({@link Goals#dig(List, com.dwinovo.numen.plugins.minecraft.pathing.world.BodyStats)});
  * {@code away} 是离其中每一格都够远({@link Goals#allOf})。成员有界:只取离出发点最近的 {@link #MEMBERS} 格。
  *
@@ -66,7 +66,7 @@ public record Destination(Arrival arrival, Goal goal, BlockPos toward) {
             Entity entity = mob.ref().in(her.serverLevel());
             if (entity == null || entity == her) {
                 throw new Gone(mob.ref() + " is not near you — it died, left, or is in an unloaded chunk or another "
-                        + "dimension; minecraft.scan.entities() lists who is around");
+                        + "dimension; minecraft.entities() lists who is around");
             }
             if (arrival.how() == Arrival.How.BESIDE && entity instanceof ItemEntity item) {
                 return new Destination(arrival, new ItemReach(item.getBoundingBox()), item.blockPosition());
@@ -139,7 +139,7 @@ public record Destination(Arrival arrival, Goal goal, BlockPos toward) {
                         firstWhy = firstWhy == null ? why : firstWhy;
                         continue;
                     }
-                    // 挖它本身的价钱与 minecraft.work.dig 挑目标时同一个报价;没加载的列此刻读不到,不另收
+                    // 挖它本身的价钱与 minecraft.dig 挑目标时同一个报价;没加载的列此刻读不到,不另收
                     targets.add(new Goals.DigTarget(cell,
                             loaded ? pricing.price(cell, terrain.state(cell)).cost() : 0));
                     toward = toward == null ? cell : toward;
@@ -158,7 +158,7 @@ public record Destination(Arrival arrival, Goal goal, BlockPos toward) {
         return new Destination(arrival, members.size() == 1 ? members.get(0) : Goals.anyOf(members), toward);
     }
 
-    /** 挖一格方块的目标;空气、流体没有可挖的,站到哪儿 {@code minecraft.work.dig} 都挖不成的({@link #undiggable}),都当场提醒。 */
+    /** 挖一格方块的目标;空气、流体没有可挖的,站到哪儿 {@code minecraft.dig} 都挖不成的({@link #undiggable}),都当场提醒。 */
     private static Goal dig(NumenPlayer her, Terrain terrain, BlockPos cell) {
         if (!terrain.clickable(cell)) {
             throw new IllegalArgumentException(GotoReminders.nothingToDig(cell, NavText.name(terrain.state(cell))));
@@ -171,7 +171,7 @@ public record Destination(Arrival arrival, Goal goal, BlockPos toward) {
     }
 
     /**
-     * 站到哪儿 {@code minecraft.work.dig} 都挖不成 {@code cell} 的缘由;挖得成为 null。问的是 {@code minecraft.work.dig} 挑目标时问的同一件事:按
+     * 站到哪儿 {@code minecraft.dig} 都挖不成 {@code cell} 的缘由;挖得成为 null。问的是 {@code minecraft.dig} 挑目标时问的同一件事:按
      * {@link DigTaskRecord#TARGET_SPEC} 挖它进不进得了(物理上挖不挖得动、规则许不许)。
      */
     private static String undiggable(DigQuote pricing, Terrain terrain, BlockPos cell) {
