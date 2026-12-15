@@ -11,21 +11,21 @@ import net.minecraft.world.entity.Entity;
 import java.util.Map;
 
 /**
- * {@code time watch}:站着盯一只实体,到"关于它知道的事"里有了点名的那几个值、或看够了这么多刻为止。期限比看的时长多一点,
+ * {@code time watch}:站着盯一只实体,到它身上有了点名的那几个值、或看够了这么多刻为止。期限比看的时长多一点,
  * 只防卡死。
  */
 public final class WatchTaskRecord extends TaskRecord<Seen> {
 
     /** 盯着的那一只。 */
     public final Entity target;
-    /** 等的是什么:和"关于它知道的事"同一个样子的一张表(哪一个回答者、哪个字段、什么值),只写要等的那几个。 */
-    public final Map<String, Map<String, Object>> wanted;
+    /** 等的是什么:和 {@code minecraft.scan.entity} 交回的同一个样子的一张表(哪个字段、什么值),只写要等的那几个。 */
+    public final Map<String, Object> wanted;
     /** 最多看到哪一刻(游戏刻,与身体所在维度同一个钟)。 */
     public final long until;
     /** 最多看几秒,回执里照写。 */
     public final double seconds;
 
-    public WatchTaskRecord(ServerCall call, Entity target, Map<String, Map<String, Object>> wanted, double seconds) {
+    public WatchTaskRecord(ServerCall call, Entity target, Map<String, Object> wanted, double seconds) {
         super(call, call.her().level().getGameTime() + WaitTaskRecord.ticks(seconds) + 20);
         this.target = target;
         this.wanted = wanted;
