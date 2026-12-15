@@ -71,7 +71,7 @@ public final class PluginRoster {
 
     /** 插件往 Numen 里加的东西,按种类记数。 */
     public enum Kind {
-        API_GROUP, MODULE, SKILL, COMMAND, EVENT_LISTENER, EVENT_TYPE, GEAR_SOURCE, RANGED_WEAPON,
+        API, MODULE, SKILL, COMMAND, EVENT_LISTENER, EVENT_TYPE, GEAR_SOURCE, RANGED_WEAPON,
         ANSWER, COMPANION_OPTION
     }
 

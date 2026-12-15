@@ -31,7 +31,7 @@ import java.util.Optional;
 import java.util.concurrent.atomic.AtomicReference;
 
 /**
- * {@code minecraft.enchant}:附魔台。看它对一件东西给出的三个选项,照其中一个附魔。物品格放一件要附魔的,青金石格放青金石;选一项是按钮
+ * 附魔台。看它对一件东西给出的三个选项,照其中一个附魔。物品格放一件要附魔的,青金石格放青金石;选一项是按钮
  * 0 到 2(选项编号减一)。等级、青金石够不够、物品能不能附魔,原版在按钮里判,不够什么也不做:读回来物品没变就是没附上,把要的和有的
  * 说出来。
  */
@@ -44,13 +44,12 @@ public final class EnchantApi {
     private EnchantApi() {}
 
     public static void install(NumenApi numen) {
-        numen.api("enchant", "An enchanting table: see the three options it offers for an item, enchant the item with "
-                + "one of them.", EnchantApi.class);
+        numen.api(EnchantApi.class);
     }
 
     /** 附魔台的一个选项。 */
     @Doc("One of the three options an enchanting table offers for an item.")
-    public record EnchantChoice(@Doc("Its number, 1 to 3: what minecraft.enchant.apply takes.") int option,
+    public record EnchantChoice(@Doc("Its number, 1 to 3: what minecraft.enchant takes.") int option,
                                 @Doc("Experience levels it asks you to have.") int levels,
                                 @Doc("False when the table offers nothing at this option.") boolean offered,
                                 @Doc("The one enchantment the table shows for it, minecraft:sharpness; what it gives "
@@ -67,12 +66,12 @@ public final class EnchantApi {
                        @Doc("The item to enchant, minecraft:diamond_sword: one you carry.") StackRef item) {}
 
     @Fn("What an enchanting table offers for an item you carry: its three options and your levels.")
-    @Example("for _, o in ipairs(minecraft.enchant.options({x = 120, y = 64, z = -35}, \"minecraft:diamond_sword\").options) "
+    @Example("for _, o in ipairs(minecraft.enchant_options({x = 120, y = 64, z = -35}, \"minecraft:diamond_sword\").options) "
             + "do print(o.option, o.levels, o.enchantment) end")
     @Note("Walks up to the table when it is out of reach, puts the item in, reads the options and takes the item back; "
             + "nothing is spent.")
-    @SeeAlso("minecraft.enchant.apply")
-    public static Pending<EnchantOptions> options(ServerCall call, Look args) {
+    @SeeAlso("minecraft.enchant")
+    public static Pending<EnchantOptions> enchantOptions(ServerCall call, Look args) {
         AtomicReference<EnchantOptions> read = new AtomicReference<>();
         return Stations.at(call, args.enchantingTable(), EnchantmentMenu.class, KIND, List.of(
                 Move.put(args.item().in(call.her().getInventory(), call.her().registryAccess()), 1, ITEM, "the item to enchant"),
@@ -86,18 +85,18 @@ public final class EnchantApi {
     /** 哪张台、哪件东西、第几项。 */
     public record Apply(@Doc("The enchanting table's cell.") BlockPos enchantingTable,
                         @Doc("The item to enchant, minecraft:diamond_sword: one you carry.") StackRef item,
-                        @Doc("Which option, 1 to 3, as minecraft.enchant.options numbers them.") int option) {}
+                        @Doc("Which option, 1 to 3, as minecraft.enchant_options numbers them.") int option) {}
 
     @Fn("Enchant an item you carry at an enchanting table with one of its three options.")
-    @Example("local sword = minecraft.enchant.apply({x = 120, y = 64, z = -35}, \"minecraft:diamond_sword\", 3)")
+    @Example("local sword = minecraft.enchant({x = 120, y = 64, z = -35}, \"minecraft:diamond_sword\", 3)")
     @Note("Walks up to the table when it is out of reach, puts the item and as many lapis lazuli as the option's "
             + "number in, presses the option, and takes the item and any lapis lazuli left back.")
     @Note("Returns the item as it is now. When the table does not enchant it, it fails saying what the option asks "
             + "for and what you have, and the item and the lapis lazuli come back to you.")
-    @SeeAlso("minecraft.enchant.options")
-    public static Pending<Stations.Product> apply(ServerCall call, Apply args) {
+    @SeeAlso("minecraft.enchant_options")
+    public static Pending<Stations.Product> enchant(ServerCall call, Apply args) {
         int n = args.option();
-        String options = Call.of("minecraft.enchant.options", args.enchantingTable(), args.item());
+        String options = Call.of("minecraft.enchant_options", args.enchantingTable(), args.item());
         if (n < 1 || n > 3) {
             throw new ApiError(ErrorKind.BAD_ARGUMENT, "an enchanting table has options 1 to 3; " + n + " is not one",
                     options);

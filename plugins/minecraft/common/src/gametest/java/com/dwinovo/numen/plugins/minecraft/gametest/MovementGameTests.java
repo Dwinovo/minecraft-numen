@@ -21,7 +21,7 @@ import net.minecraft.world.phys.Vec3;
 import static com.dwinovo.numen.plugins.minecraft.gametest.GameTestKit.*;
 
 /**
- * 移动:{@code minecraft.move.walk}、开门、垫脚上高台、水与岩浆、{@code minecraft.move.follow}、
+ * 移动:{@code minecraft.walk}、开门、垫脚上高台、水与岩浆、{@code minecraft.follow}、
  * 载具,以及任务与编号跨重建的延续。走路本身(默认可挖可搭、回执、坐着载具)见 {@link WalkGameTests}。
  */
 public class MovementGameTests {
@@ -59,7 +59,7 @@ public class MovementGameTests {
                 "gametest_scout", UUID.randomUUID(), level,
                 new Vec3(spawn.getX() + 0.5, spawn.getY(), spawn.getZ() + 0.5));
 
-        TaskRecord<?> record = lua(companion, "minecraft.move.walk(" + xyz(target) + ")").task();
+        TaskRecord<?> record = lua(companion, "minecraft.walk(" + xyz(target) + ")").task();
 
         succeedWhen(helper, () -> {
             helper.assertTrue(companion.blockPosition().distSqr(target) <= 2 * 2,
@@ -100,7 +100,7 @@ public class MovementGameTests {
 
         NumenPlayer companion = spawnAt(helper, "gametest_shutin", new BlockPos(3, 2, 3), false);
         BlockPos target = helper.absolutePos(new BlockPos(13, 2, 13));
-        ToolRun walk = lua(companion, "minecraft.move.walk(" + xyz(target) + ")");
+        ToolRun walk = lua(companion, "minecraft.walk(" + xyz(target) + ")");
         succeedWhen(helper, () -> {
             helper.assertTrue(companion.blockPosition().distSqr(target) <= 2 * 2,
                     "companion has not escaped through the door");
@@ -113,7 +113,7 @@ public class MovementGameTests {
     }
 
     /**
-     * 驾船横渡:右键船坐上去,去一处位置,她把船开过水面到离目标最近的水边;再 {@code minecraft.use.dismount()} 下船、走完最后
+     * 驾船横渡:右键船坐上去,去一处位置,她把船开过水面到离目标最近的水边;再 {@code minecraft.dismount()} 下船、走完最后
      * 一段。守的是整条载具链——右键上船、服务端权威开关(没有它船每刻被清零)、桨物理驱动、水面 A*、靠岸后下船与步行接力都由她的程序写明。
      */
     @GameTest(template = "floor16", timeoutTicks = 200, batch = "numen_vehicle")
@@ -135,8 +135,8 @@ public class MovementGameTests {
         NumenPlayer companion = spawnAt(helper, "gametest_pilot", new BlockPos(3, 2, 8), false);
         BlockPos target = helper.absolutePos(new BlockPos(14, 2, 8));
         double boatStartDist = boat.position().distanceTo(Vec3.atCenterOf(target));
-        helper.runAfterDelay(2, () -> lua(companion, "minecraft.use.entity(" + ref(boat) + ")\nminecraft.move.walk(" + xyz(target)
-                + ")\nminecraft.use.dismount()\nminecraft.move.walk(" + xyz(target) + ")"));
+        helper.runAfterDelay(2, () -> lua(companion, "minecraft.use_entity(" + ref(boat) + ")\nminecraft.walk(" + xyz(target)
+                + ")\nminecraft.dismount()\nminecraft.walk(" + xyz(target) + ")"));
 
         succeedWhen(helper, () -> {
             helper.assertTrue(companion.blockPosition().distSqr(target) <= 2 * 2,
@@ -175,10 +175,10 @@ public class MovementGameTests {
         NumenPlayer companion = spawnAt(helper, "gametest_seated", new BlockPos(7, 2, 4), true);
         helper.runAfterDelay(2, () -> {
             companion.startRiding(boat, true);
-            lua(companion, "minecraft.use.entity(" + ref(boat) + ")");
+            lua(companion, "minecraft.use_entity(" + ref(boat) + ")");
         });
         helper.runAfterDelay(30, () -> {
-            lua(companion, "minecraft.use.hit(" + xyz(stone) + ")");
+            lua(companion, "minecraft.hit(" + xyz(stone) + ")");
         });
 
         succeedWhen(helper, () -> {
@@ -208,7 +208,7 @@ public class MovementGameTests {
         ServerLevel level = helper.getLevel();
         var stand = standOnPillar(helper, Blocks.BEDROCK);
         NumenPlayer companion = spawnAt(helper, "gametest_tailless", new BlockPos(3, 2, 8), false);
-        ToolRun follow = lua(companion, "minecraft.move.follow(" + ref(stand) + ", {distance = 3})");
+        ToolRun follow = lua(companion, "minecraft.follow(" + ref(stand) + ", {distance = 3})");
 
         succeedWhen(helper, () -> {
             helper.assertTrue(follow.done() && !follow.succeeded() && follow.task() == null,
@@ -242,7 +242,7 @@ public class MovementGameTests {
     public static void goto_up_a_tower_without_materials_says_so(GameTestHelper helper) {
         BlockPos top = bedrockTower(helper);
         NumenPlayer companion = spawnAt(helper, "gametest_grounded", new BlockPos(3, 2, 7), false);
-        ToolRun walk = lua(companion, "minecraft.move.walk(" + xyz(top) + ")");
+        ToolRun walk = lua(companion, "minecraft.walk(" + xyz(top) + ")");
 
         succeedWhen(helper, () -> {
             helper.assertTrue(walk.done(), "the walk has not finished");
@@ -270,7 +270,7 @@ public class MovementGameTests {
         }
         BlockPos target = helper.absolutePos(new BlockPos(13, 3, 7));
         NumenPlayer companion = spawnAt(helper, "gametest_firewalker", new BlockPos(3, 3, 7), false);
-        ToolRun walk = lua(companion, "minecraft.move.walk(" + xyz(target) + ")");
+        ToolRun walk = lua(companion, "minecraft.walk(" + xyz(target) + ")");
         boolean[] burned = new boolean[1];
         helper.onEachTick(() -> burned[0] |= companion.isOnFire() || companion.getHealth() < companion.getMaxHealth());
 
@@ -291,7 +291,7 @@ public class MovementGameTests {
         ServerLevel level = helper.getLevel();
         NumenPlayer companion = spawnAt(helper, "gametest_shadow", new BlockPos(4, 2, 4), false);
         net.minecraft.server.level.ServerPlayer owner = presentOwner(helper, companion, "gametest_wanderer");
-        ToolRun follow = lua(companion, "minecraft.move.follow()");
+        ToolRun follow = lua(companion, "minecraft.follow()");
         BlockPos far = helper.absolutePos(new BlockPos(13, 2, 13));
 
         steps(helper)
@@ -318,7 +318,7 @@ public class MovementGameTests {
         pig.setNoAi(true);
         level.addFreshEntity(pig);
         NumenPlayer companion = spawnAt(helper, "gametest_swinefollower", new BlockPos(3, 2, 3), false);
-        ToolRun follow = lua(companion, "minecraft.move.follow(" + ref(pig) + ")");
+        ToolRun follow = lua(companion, "minecraft.follow(" + ref(pig) + ")");
 
         steps(helper)
                 .thenWaitUntil(() -> helper.assertTrue(companion.distanceTo(pig) <= 4.5,

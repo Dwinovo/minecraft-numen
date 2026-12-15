@@ -26,15 +26,21 @@ public enum FailureTag {
         return words;
     }
 
-    /** 只读、不动世界的那几组:她"看"用的就是它们。 */
-    private static final Set<String> PERCEPTION = Set.of("minecraft.scan.", "minecraft.status.", "minecraft.locate.");
+    /** 只读、不动世界的那几个函数:她"看"用的就是它们。 */
+    private static final Set<String> PERCEPTION = Set.of("minecraft.self", "minecraft.owner", "minecraft.world",
+            "minecraft.block", "minecraft.entity", "minecraft.entities", "minecraft.find_block", "minecraft.find_blocks",
+            "minecraft.block_types", "minecraft.map", "minecraft.sight", "minecraft.vein", "minecraft.find_structure",
+            "minecraft.find_biome");
 
     /**
-     * 动了世界或动了身上东西的那几组。走路不在里面:她走到哪儿不改世界,而"主人给了坐标让她走过去"本来
+     * 动了世界或动了身上东西的那几个函数。走路不在里面:她走到哪儿不改世界,而"主人给了坐标让她走过去"本来
      * 就不需要先看一眼,算进来会把寻路的失败误判成感知的。
      */
-    private static final Set<String> CHANGES_WORLD = Set.of("minecraft.work.", "minecraft.build.", "minecraft.use.",
-            "minecraft.fight.", "minecraft.creative.", "minecraft.gear.", "minecraft.inv.craft", "minecraft.inv.eat", "minecraft.inv.drop");
+    private static final Set<String> CHANGES_WORLD = Set.of("minecraft.dig", "minecraft.fish", "minecraft.build",
+            "minecraft.use_block", "minecraft.use_entity", "minecraft.use_item", "minecraft.hit", "minecraft.write_sign",
+            "minecraft.sleep", "minecraft.wake", "minecraft.dismount", "minecraft.open_elytra", "minecraft.attack",
+            "minecraft.clear_hostiles", "minecraft.conjure", "minecraft.hold", "minecraft.wear", "minecraft.take_off",
+            "minecraft.craft", "minecraft.make", "minecraft.eat", "minecraft.drop");
 
     /**
      * 这几种结局是"照这次的规格想不出路来":搜遍了没有、预算用完、憋不住气、没料可垫、要改的格数超了规格。
@@ -122,6 +128,6 @@ public enum FailureTag {
     }
 
     private static boolean matches(String function, Set<String> names) {
-        return names.stream().anyMatch(function::startsWith);
+        return names.contains(function);
     }
 }

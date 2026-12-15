@@ -109,7 +109,7 @@ final class Meter implements Consumer<LoopEvent> {
         }
     }
 
-    /** 程序里的一次 API 调用有了结局:记进它那个函数的账。第一次调它时,数一数之前查过几次它(或它的组、名字空间)的说明。 */
+    /** 程序里的一次 API 调用有了结局:记进它那个函数的账。第一次调它时,数一数之前查过几次它(或它的库、名字空间)的说明。 */
     private void called(ScriptCall.Called called) {
         String fn = called.function();
         Use use = uses.get(fn);

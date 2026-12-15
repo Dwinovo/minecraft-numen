@@ -111,17 +111,17 @@ public final class HarvestAndBread implements Scenario {
         BlockPos hi = scene.pos(X_HI, 1, RIPE_HI);
         return """
                 local S = minecraft.shape
-                minecraft.move.walk(%1$s)
-                local r = minecraft.work.dig(S.cuboid(%2$s, %3$s):cells())
-                for _, item in ipairs(r.on_ground) do pcall(minecraft.move.walk, item) end
-                minecraft.inv.make("bread", %4$d)
+                minecraft.walk(%1$s)
+                local r = minecraft.dig(S.cuboid(%2$s, %3$s):cells())
+                for _, item in ipairs(r.on_ground) do pcall(minecraft.walk, item) end
+                minecraft.make("bread", %4$d)
                 local plots = S.cuboid(%5$s, %6$s):cells()
-                minecraft.move.walk(%1$s)
-                minecraft.gear.hold("wheat_seeds")
+                minecraft.walk(%1$s)
+                minecraft.hold("wheat_seeds")
                 for _, plot in ipairs(plots) do
-                  minecraft.use.block(plot)
+                  minecraft.use_block(plot)
                 end
-                minecraft.inv.give(minecraft.scan.entities("player")[1], "bread")""".formatted(
+                minecraft.give(minecraft.entities("player")[1], "bread")""".formatted(
                 Positions.literal(scene.pos(STAND)), Positions.literal(lo), Positions.literal(hi), BREAD,
                 Positions.literal(lo.below()), Positions.literal(hi.below()));
     }
