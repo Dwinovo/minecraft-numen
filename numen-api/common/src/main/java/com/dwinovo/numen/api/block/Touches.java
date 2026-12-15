@@ -1,6 +1,5 @@
 package com.dwinovo.numen.api.block;
 
-import com.dwinovo.numen.api.Constants;
 import com.dwinovo.numen.api.Questions;
 
 import net.minecraft.world.level.block.state.BlockState;
@@ -22,17 +21,7 @@ public final class Touches {
     /** 任何线程:这个方块状态各回答者说的事实的并集;没人说是空集。 */
     public static Set<Touch> of(BlockState state) {
         EnumSet<Touch> said = EnumSet.noneOf(Touch.class);
-        for (var answerer : Questions.BLOCK_TOUCH.answerers().entrySet()) {
-            try {
-                Set<Touch> touches = answerer.getValue().touches(state);
-                if (touches != null) {
-                    said.addAll(touches);
-                }
-            } catch (RuntimeException e) {
-                Constants.LOG.error("[numen] answerer '{}' of question {} failed; what it knows is left out this time",
-                        answerer.getKey(), Questions.BLOCK_TOUCH.id(), e);
-            }
-        }
+        Questions.BLOCK_TOUCH.askAround(answerer -> answerer.touches(state), (name, touches) -> said.addAll(touches));
         return said;
     }
 

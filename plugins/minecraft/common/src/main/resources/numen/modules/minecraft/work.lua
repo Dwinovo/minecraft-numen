@@ -22,12 +22,12 @@ local function gained(before)
   return out
 end
 
--- your own line: the bobber that is yours, in full (as minecraft.scan.entity returns it); nil when no line is out
+-- your own line: the bobber that is yours, in full (as minecraft.scan.entity returns it; only a bobber has bite); nil when no line is out
 local function own_line()
   for _, e in ipairs(minecraft.scan.entities({radius = 33})) do
     if e.owner == "you" then
       local seen = minecraft.scan.entity(e)
-      if seen.details.fishing then
+      if seen.bite ~= nil then
         return seen
       end
     end
@@ -35,7 +35,7 @@ local function own_line()
 end
 
 ---Catch one thing with a fishing rod, from where you stand: right-click the water cell with the rod to cast
----(minecraft.use.block), watch the bobber (minecraft.time.watch, its details.fishing) until it lies in water and then
+---(minecraft.use.block), watch the bobber (minecraft.time.watch, its in_water and bite) until it lies in water and then
 ---until a fish bites, reel in at the bite (minecraft.use.item) and return what came into your pack. One cast per call; a
 ---line of yours still out from before is reeled in first. It does not pick where to stand or which water: stand with
 ---the water cell within reach (about 4 blocks) and a clear line to it, since a click on a cell out of reach walks you
@@ -61,16 +61,16 @@ function M.fish(water, opts)
   if not bobber then
     raise("failed", "the click cast no line", "minecraft.work.fish takes a water cell within reach and a fishing rod you carry")
   end
-  -- watch the bobber until its line is as wanted, for seconds at most; what the line is doing then
+  -- watch the bobber until its line is as wanted, for seconds at most; the bobber as it is then
   local function watch(wanted, seconds)
-    local ok, seen = pcall(minecraft.time.watch, bobber, {fishing = wanted}, {timeout = seconds})
+    local ok, seen = pcall(minecraft.time.watch, bobber, wanted, {timeout = seconds})
     if not ok and seen.kind == "not_found" then
       raise("failed", "the line is gone: the game takes the bobber in once you no longer hold the rod or are over 32 "
           .. "blocks from it")
     elseif not ok then
       error(seen, 0)
     end
-    return seen.details.fishing
+    return seen
   end
   local function reel_in_and_raise(kind, message, hint)
     minecraft.use.item({item = rod})
