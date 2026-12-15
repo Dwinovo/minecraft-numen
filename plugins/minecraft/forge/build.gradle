@@ -226,22 +226,9 @@ sourceSets.each {
     it.java.destinationDirectory = dir
 }
 
-// mixin AP 与增量编译不相容：增量轮次 AP 不重跑，refmap 丢失且 jar 静默不带，
+// mixin AP 与增量编译不相容：增量轮次 AP 不重跑，refmap 丢失且 jar 静默不带（发版收成品的 releaseJars 会查出来），
 // 生产环境 SRG 运行时 mixin 按官方名找不到目标直接拒启（开发期 disableRefMap 照不出）。
 tasks.named('compileJava', JavaCompile) { options.incremental = false }
-// 绞索：包里有 mixins.json 就必须有 refmap，缺了当场把构建判死，不给静默坏包出门。
-tasks.named('jar', Jar) {
-    doLast {
-        def zf = new java.util.zip.ZipFile(archiveFile.get().asFile)
-        try {
-            boolean hasMixins = zf.entries().any { it.name.endsWith('.mixins.json') }
-            boolean hasRefmap = zf.entries().any { it.name.endsWith('.refmap.json') }
-            if (hasMixins && !hasRefmap) {
-                throw new GradleException("mixin refmap missing from ${archiveFile.get().asFile.name}")
-            }
-        } finally { zf.close() }
-    }
-}
 
 // 联动模组的类与资源平铺进发行 jar——它们本质是独立模组,只是跟车一起发。
 // 目标模组不在时它们一个类都不会被加载,见 com.dwinovo.numen.plugins.minecraft.plugins.Builtin。
