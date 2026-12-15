@@ -452,7 +452,7 @@ public class InventoryGameTests {
     }
 
     /**
-     * 同名的两叠里点名哪一叠:她背着一个空潜影盒(格号靠前,只写 id 取的是它)和一个装着钻石的,把 minecraft.inv.items() 里 details 说它
+     * 同名的两叠里点名哪一叠:她背着一个空潜影盒(格号靠前,只写 id 取的是它)和一个装着钻石的,把 minecraft.inv.items() 里的字段说它
      * 装着东西(contents)的那一项原样交给 minecraft.gear.hold,拿到主手的是装着钻石的那一个。
      */
     @GameTest(template = "floor16", timeoutTicks = 200, batch = "numen_inventory")
@@ -465,7 +465,7 @@ public class InventoryGameTests {
         companion.getInventory().setItem(0, new ItemStack(Items.SHULKER_BOX));
         companion.getInventory().setItem(1, full);
         ToolRun hold = lua(companion, "for _, s in ipairs(minecraft.inv.items()) do\n"
-                + "  if s.details.contents then minecraft.gear.hold(s) end\nend");
+                + "  if s.contents then minecraft.gear.hold(s) end\nend");
 
         succeedWhen(helper, () -> {
             helper.assertTrue(hold.done(), "gear hold has not finished");

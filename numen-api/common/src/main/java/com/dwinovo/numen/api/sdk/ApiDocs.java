@@ -153,13 +153,23 @@ public final class ApiDocs {
     /** 引用到的类的声明,接在后面;{@code sharedClasses} 为假时共用的几种不写(存根里它们在最前,不重复)。没有是空串。 */
     private static String classes(Set<String> named, Modules modules, boolean sharedClasses) {
         StringBuilder sb = new StringBuilder();
+        Set<String> shared = sharedClasses ? Set.of() : sharedWithTheirs();
         for (String name : named) {
             ScriptType.Class c = LuaCodecs.classNamed(name);
-            if (c != null && (sharedClasses || !LuaCodecs.SHARED.contains(name))) {
+            if (c != null && !shared.contains(name)) {
                 sb.append("\n\n").append(classText(c, modules));
             }
         }
         return sb.toString();
+    }
+
+    /** 共用的几种类与它们的字段里引用到的类:存根在最前写一次,每一组不再重复。 */
+    private static Set<String> sharedWithTheirs() {
+        Set<String> out = new LinkedHashSet<>();
+        for (String shared : LuaCodecs.SHARED) {
+            collect(new ScriptType.Named(shared), out);
+        }
+        return out;
     }
 
     /** 一个类的声明,带上写在它的模块里的方法(那个模块此刻在的话)。 */
@@ -242,7 +252,7 @@ public final class ApiDocs {
         Map<String, Library> library = library(modules);
         StringBuilder sb = new StringBuilder(engine.comment("Numen API — generated from the registry; do not edit."));
         sb.append("\n").append(engine.comment("@meta"));
-        for (String shared : LuaCodecs.SHARED) {
+        for (String shared : sharedWithTheirs()) {
             sb.append("\n\n").append(classText(LuaCodecs.classNamed(shared), modules));
         }
         for (ApiRegistry.Group group : offered(modules)) {

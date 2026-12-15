@@ -47,12 +47,15 @@ class StacksTest {
             booted = false;
         }
         Assumptions.assumeTrue(booted, "Minecraft could not be bootstrapped headless");
-        holds = Questions.ITEM.register("gt_holds", (her, stack) -> {
-            Map<String, Object> held = new LinkedHashMap<>();
-            stack.getOrDefault(DataComponents.CONTAINER, ItemContainerContents.EMPTY).nonEmptyItems().forEach(
-                    inside -> held.put(BuiltInRegistries.ITEM.getKey(inside.getItem()).toString(), inside.getCount()));
-            return held;
-        });
+        holds = Questions.ITEM.register("gt_holds", com.dwinovo.numen.api.describe.Describer.<ItemStack>builder()
+                .field("gt_holds", com.dwinovo.numen.api.sdk.LuaCodecs.table(), "What it holds.")
+                .read((her, stack) -> {
+                    Map<String, Object> held = new LinkedHashMap<>();
+                    stack.getOrDefault(DataComponents.CONTAINER, ItemContainerContents.EMPTY).nonEmptyItems().forEach(
+                            inside -> held.put(BuiltInRegistries.ITEM.getKey(inside.getItem()).toString(),
+                                    inside.getCount()));
+                    return held.isEmpty() ? null : Map.of("gt_holds", held);
+                }));
     }
 
     @AfterAll
@@ -81,11 +84,11 @@ class StacksTest {
         assertEquals(4, kinds.stream().map(kind -> Stacks.code(kind.sample(), REGISTRIES)).distinct().count(), "不同的种记号不同");
         assertEquals("minecraft:shulker_box", StackLabel.of(null, kinds.get(0).sample()));
         assertEquals(2, kinds.get(0).count());
-        assertEquals("minecraft:shulker_box[gt_holds={minecraft:diamond=3}]", StackLabel.of(null, kinds.get(1).sample()));
+        assertEquals("minecraft:shulker_box{\"gt_holds\":{\"minecraft:diamond\":3}}", StackLabel.of(null, kinds.get(1).sample()));
         assertEquals(2, kinds.get(1).count());
         assertEquals("minecraft:dirt", StackLabel.of(null, kinds.get(2).sample()));
         assertEquals(7, kinds.get(2).count());
-        assertEquals("minecraft:shulker_box[gt_holds={minecraft:diamond=4}]", StackLabel.of(null, kinds.get(3).sample()));
+        assertEquals("minecraft:shulker_box{\"gt_holds\":{\"minecraft:diamond\":4}}", StackLabel.of(null, kinds.get(3).sample()));
     }
 
     /** 拿哪一叠:主手那一格是它就用它,否则按格号最靠前的那一叠;同一种的各叠都列上,件数合计。 */
@@ -115,7 +118,7 @@ class StacksTest {
         Stacks.Pick pick = Stacks.pick(inventory, full).orElseThrow();
         assertEquals(List.of(5, 7), pick.slots());
         assertEquals(2, pick.count());
-        assertEquals("minecraft:shulker_box[gt_holds={minecraft:diamond=3}]", StackLabel.of(null, pick.sample()));
+        assertEquals("minecraft:shulker_box{\"gt_holds\":{\"minecraft:diamond\":3}}", StackLabel.of(null, pick.sample()));
         assertTrue(full.matches(inventory.getItem(7)));
         assertFalse(full.matches(inventory.getItem(2)), "空盒不是点名的那一种");
         assertTrue(Stacks.pick(inventory, Stacks.Which.exactly(boxHolding(4))).isEmpty(), "身上没有的一种取不到");
@@ -142,12 +145,12 @@ class StacksTest {
         return t;
     }
 
-    /** 回答者说的原样在 {@code details} 里;没人说话的一叠是空表,写出来只有 id。回执正文里的写法不带命名空间。 */
+    /** 回答者说的字段原样摊在表里;没人说话的一叠是空表,写出来只有 id。回执正文里的写法不带命名空间。 */
     @Test
-    void whatTheAnswerersSayIsInDetailsAndAPlainItemSaysNothing() {
-        assertEquals(Map.of(), StackLabel.details(null, new ItemStack(Items.DIRT)));
+    void whatTheAnswerersSayIsTheFieldsAndAPlainItemSaysNothing() {
+        assertEquals(Map.of(), StackLabel.answers(null, new ItemStack(Items.DIRT)));
         assertEquals("dirt", StackLabel.brief(null, new ItemStack(Items.DIRT)));
-        assertEquals(Map.of("gt_holds", Map.of("minecraft:diamond", 3L)), StackLabel.details(null, boxHolding(3)));
-        assertEquals("shulker_box[gt_holds={minecraft:diamond=3}]", StackLabel.brief(null, boxHolding(3)));
+        assertEquals(Map.of("gt_holds", Map.of("minecraft:diamond", 3L)), StackLabel.answers(null, boxHolding(3)));
+        assertEquals("shulker_box{\"gt_holds\":{\"minecraft:diamond\":3}}", StackLabel.brief(null, boxHolding(3)));
     }
 }

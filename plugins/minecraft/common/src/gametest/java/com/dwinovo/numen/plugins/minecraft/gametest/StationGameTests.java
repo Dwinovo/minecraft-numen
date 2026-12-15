@@ -41,7 +41,7 @@ public class StationGameTests {
         ToolRun run = lua(companion, "local t = " + xyz(table) + "\nlocal o = minecraft.enchant.options(t, \"diamond_sword\")\n"
                 + "local r = minecraft.enchant.apply(t, \"diamond_sword\", 1)\n"
                 + "return #o.options .. \"/\" .. tostring(o.options[1].offered) .. \"/\" .. o.levels .. \"/\" .. r.item "
-                + ".. \"/\" .. tostring(r.details.enchantments ~= nil)");
+                + ".. \"/\" .. tostring(r.enchantments ~= nil)");
 
         succeedWhen(helper, () -> {
             helper.assertTrue(run.done(), "the program has not finished");
@@ -147,7 +147,7 @@ public class StationGameTests {
         companion.getInventory().add(new ItemStack(Items.WHITE_BANNER));
         companion.getInventory().add(new ItemStack(Items.RED_DYE));
         ToolRun weave = lua(companion, "local layer = minecraft.loom.weave(" + xyz(loom)
-                + ", \"white_banner\", \"red_dye\", \"stripe_bottom\").details.banner.layers[1]\n"
+                + ", \"white_banner\", \"red_dye\", \"stripe_bottom\").banner_layers[1]\n"
                 + "return layer.pattern .. \" \" .. layer.color");
 
         succeedWhen(helper, () -> {
