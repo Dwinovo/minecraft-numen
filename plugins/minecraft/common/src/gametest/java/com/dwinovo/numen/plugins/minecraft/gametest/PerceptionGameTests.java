@@ -289,8 +289,8 @@ public class PerceptionGameTests {
     }
 
     /**
-     * 她自己的状态:手里的剑、背包用了几格、血与饥饿、朝着哪边都照实报。穿戴位置在身体状态打头的 {@code <worn>} 里(空位也列),
-     * 两只手那一栏只有手。
+     * 她自己的状态:手里的剑、背包用了几格、血与饥饿、朝着哪边都照实报。穿戴位置在 {@code worn} 里(空位也列),
+     * 两只手那一栏只有手;敌对生物逼近时身体怎么办,是主人选的那一档。
      */
     @GameTest(template = "floor16", timeoutTicks = 200, batch = "numen_perception")
     public static void get_self_status_reports_what_she_carries(GameTestHelper helper) {
@@ -314,15 +314,62 @@ public class PerceptionGameTests {
                     "she cannot read which way she faces: " + status.reply());
             Checks.assertTrue(helper, s.getAsJsonObject("facing").get("pitch").getAsFloat() == companion.getXRot(),
                     "she cannot read how far up or down she looks: " + status.reply());
-            Checks.assertTrue(helper, s.get("body_state").getAsString().startsWith("<worn>head: empty; chest: empty; legs: empty; feet: empty"),
-                    "body_state does not open with the worn slots: " + status.reply());
-            Checks.assertTrue(helper, !s.getAsJsonObject("hands").has("head"), "the hands report armor beside <worn>: "
+            JsonObject worn = s.getAsJsonObject("worn");
+            Checks.assertTrue(helper, worn.toString().equals("{\"head\":\"empty\",\"chest\":\"empty\",\"legs\":\"empty\",\"feet\":\"empty\"}"),
+                    "worn does not list the four armor slots, empty: " + status.reply());
+            Checks.assertTrue(helper, !s.getAsJsonObject("hands").has("head"), "the hands report armor beside worn: "
                     + status.reply());
+            Checks.assertTrue(helper, "fight".equals(s.get("on_hostile_mobs").getAsString()),
+                    "she is not told what her body does when hostile mobs come: " + status.reply());
             Checks.assertTrue(helper, status.reply().equals(viaCommand.reply()),
                     "status_self and status self read differently: " + status.reply() + " / "
                             + viaCommand.reply());
             CompanionFactory.despawn(helper.getLevel().getServer(), companion);
         });
+    }
+
+    /**
+     * 每一轮挂给她的 {@code <state>}:只写标了"每一轮"的回答者说的字段,JSON 一个对象。站在平地上什么事也没有,只有血量、饥饿、
+     * 手上身上的穿戴与主人选的那一档;中了药水效果、坐上船,多出 {@code effects}(整秒)与 {@code riding};没有的字段不出现。
+     * 走的是引擎渲染 {@code <runtime_state>} 的同一处({@link RuntimeState}),不是另写一份。
+     */
+    @GameTest(template = "floor16", timeoutTicks = 200, batch = "numen_perception")
+    public static void her_state_every_turn_is_what_the_flagged_answers_say(GameTestHelper helper) {
+        NumenPlayer companion = spawnAt(helper, "gametest_stated", new BlockPos(3, 2, 3), false);
+        String calm = stateOf(companion);
+        companion.addEffect(new net.minecraft.world.effect.MobEffectInstance(
+                net.minecraft.world.effect.MobEffects.SPEED, 405, 1));
+        var boat = EntityType.OAK_BOAT.create(helper.getLevel(), net.minecraft.world.entity.EntitySpawnReason.STRUCTURE);
+        boat.snapTo(helper.absoluteVec(new net.minecraft.world.phys.Vec3(5.5, 2, 5.5)));
+        helper.getLevel().addFreshEntity(boat);
+        companion.startRiding(boat, true);
+        String busy = stateOf(companion);
+        com.dwinovo.numen.api.Constants.LOG.info("[numen-gametest] <state> at rest: {}", calm);
+        com.dwinovo.numen.api.Constants.LOG.info("[numen-gametest] <state> with an effect, in a boat: {}", busy);
+
+        succeedWhen(helper, () -> {
+            Checks.assertTrue(helper, calm.startsWith("<state>{\"hp\":") && calm.endsWith("}</state>"), "no state at rest: " + calm);
+            Checks.assertTrue(helper, calm.contains("\"hunger\":") && calm.contains("\"worn\":{\"head\":\"empty\"")
+                            && calm.contains("\"on_hostile_mobs\":\"fight\""),
+                    "the state at rest leaves out hunger, what she wears or what her body does about mobs: " + calm);
+            Checks.assertTrue(helper, !calm.contains("effects") && !calm.contains("riding") && !calm.contains("in_water")
+                            && !calm.contains("air") && !calm.contains("dimension") && !calm.contains("attributes"),
+                    "the state at rest says what there is nothing to say about, or what is not asked every turn: " + calm);
+            Checks.assertTrue(helper, busy.contains("\"effects\":[{\"id\":\"minecraft:speed\",\"level\":2,\"seconds_left\":21}]")
+                            && busy.contains("\"riding\":\"oak_boat@"),
+                    "the state does not carry the effect (in whole seconds) and the boat: " + busy);
+            companion.stopRiding();
+            boat.discard();
+            CompanionFactory.despawn(helper.getLevel().getServer(), companion);
+        });
+    }
+
+    /** 她这一轮的 {@code <state>}:引擎渲染请求里的状态那一处,只取它。 */
+    private static String stateOf(NumenPlayer companion) {
+        String runtime = new com.dwinovo.numen.api.agent.request.RuntimeState(companion.getUUID(), () -> companion,
+                () -> null, () -> null, () -> 0L).xml();
+        int from = runtime.indexOf("<state>");
+        return from < 0 ? "" : runtime.substring(from, runtime.indexOf("</state>") + "</state>".length());
     }
 
     /** 世界信息:主世界、白天、晴天。 */
