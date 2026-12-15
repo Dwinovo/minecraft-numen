@@ -5,13 +5,14 @@ import com.dwinovo.numen.script.ErrorKind;
 import com.dwinovo.numen.api.NumenApi;
 import com.dwinovo.numen.api.Questions;
 import com.dwinovo.numen.api.describe.Descriptions;
+import com.dwinovo.numen.api.describe.Subject;
 import com.dwinovo.numen.api.sdk.NearbyEntities;
 import com.dwinovo.numen.plugins.minecraft.tools.ScanOps;
 import com.dwinovo.numen.plugins.minecraft.tools.ToolParse;
-import com.dwinovo.numen.api.entity.BodyCompat;
 import com.dwinovo.numen.api.entity.NumenPlayer;
 import net.minecraft.util.Mth;
 import com.dwinovo.numen.api.permission.Owners;
+import com.dwinovo.numen.api.sdk.Asked;
 import com.dwinovo.numen.api.sdk.BlockAt;
 import com.dwinovo.numen.api.sdk.Call;
 import com.dwinovo.numen.api.sdk.CellOrEntity;
@@ -35,19 +36,15 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.monster.Monster;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.block.state.properties.Property;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.ArrayList;
 import java.util.Comparator;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -56,9 +53,9 @@ import java.util.Set;
 /**
  * {@code minecraft.scan}:看她周围——脚下一圈的地形图、某几种方块在哪(一串、最近的一个、一条脉)、附近有哪些种类的方块、附近有谁、
  * 一格方块是什么、一只实体是什么、看不看得见一处。这些函数都在服务端读世界,不动世界,不占身体,什么也不存;脚本拿到的是读到的值(方块、实体都带 Pos,原样能交给下一个函数)。
- * 看分两档:列一片({@code blocks}、{@code entities})只给每样东西本身的事,不问人;细看一样({@code block}、{@code entity})
- * 在本身的事之外,再问登记着的回答者({@link Questions#BLOCK}、{@link Questions#ENTITY}:告示牌的字、里面存着什么、村民的职业、
- * 模组的机器在干什么),各人说的归在各人的名字下,放进 {@code details}。
+ * 看分两档:列一片({@code blocks}、{@code entities})只给指认用的几项(id、种类、位置、名字、离她多远、是谁的),不问人;细看一样
+ * ({@code block}、{@code entity})在这几项之外,再问登记着的回答者({@link Questions#BLOCK}、{@link Questions#ENTITY}:血量、
+ * 告示牌的字、里面存着什么、村民的职业、模组的机器在干什么),各人声明的字段摊在同一层。
  */
 public final class ScanApi {
 
@@ -231,8 +228,7 @@ public final class ScanApi {
             + "{radius = 8})) do pcall(minecraft.move.walk, item) end`. The pcall is for an item that is gone by the time "
             + "you turn to it, taken on the way to another or merged into the pile beside it: a walk to it fails with "
             + "not_found.")
-    @Note("Instant and read-only. All of them, nearest first: each is an Entity (id, type, category, pos, distance, "
-            + "hp); a dropped item is an Item (also item, count and pickup_delay, ticks before anyone can pick it up); "
+    @Note("Instant and read-only. All of them, nearest first: each is an Entity (id, type, category, pos, distance); a dropped item is an Item (also item, count and pickup_delay, ticks before anyone can pick it up); "
             + "one that is somebody's (a tamed animal, a fishing bobber on its line) has owner: you, your owner, or "
             + "the other player's id (name). One entity in full: minecraft.scan.entity.")
     @Note("Hand one on as it is: `local e = minecraft.scan.entities(\"hostile\")[1]; minecraft.fight.attack(e)`, and the same "
@@ -258,13 +254,13 @@ public final class ScanApi {
         return out;
     }
 
-    /** 一只实体本身的事:编号、种类、位置、名字,加上哪一类、离她多远、血量、是谁的。列一片与细看一只说的是这同一份。 */
+    /**
+     * 一只实体指认用的几项:编号、种类、位置、名字,加上哪一类、离她多远(同一层世界里才有)、是谁的。列一片与细看一只说的是这同一份;
+     * 血量这类状态是回答者答的,不在这里。
+     */
     private static EntityInfo basics(NumenPlayer self, Entity e) {
-        Optional<Double> hp = e instanceof LivingEntity le ? Optional.of((double) le.getHealth()) : Optional.empty();
-        Optional<Double> maxHp = e instanceof LivingEntity le ? Optional.of((double) le.getMaxHealth())
-                : Optional.empty();
         return EntityInfo.of(e).seen(Optional.of(kindOf(e).name().toLowerCase(java.util.Locale.ROOT)),
-                Optional.of(Math.round(self.distanceTo(e) * 10.0) / 10.0), hp, maxHp,
+                e.level() == self.level() ? Optional.of(Math.round(self.distanceTo(e) * 10.0) / 10.0) : Optional.empty(),
                 Optional.ofNullable(Owners.toldTo(self, e)));
     }
 
@@ -301,28 +297,22 @@ public final class ScanApi {
     public record Who(@Doc("The entity: an Entity from minecraft.scan.entities, or its id (zombie@3f9a1c).")
                       EntityRef entity) {}
 
-    @Fn("One entity in full: what minecraft.scan.entities lists for it, and what else is known about it (a villager's "
-            + "profession, whether an animal is tamed, what it holds and wears).")
-    @Example("local v = minecraft.scan.entity(\"villager@3f9a1c\").details.villager\nif v then print(v.profession, v.level) "
-            + "end")
-    @Example("local tame = minecraft.scan.entity(\"wolf@3f9a1c\").details.tame\nprint(tame and tame.sitting)")
+    @Fn("One entity in full: what minecraft.scan.entities lists for it, and what else is known about it (health, effects, "
+            + "what it holds and wears, a villager's profession, whether an animal is tamed).")
+    @Example("local v = minecraft.scan.entity(\"villager@3f9a1c\")\nif v.profession then print(v.profession, v.trade_level) end")
+    @Example("print(minecraft.scan.entity(\"wolf@3f9a1c\").sitting)")
     @Note("Instant and read-only, for an entity that is loaded in your dimension. The same Entity (or Item) "
-            + "minecraft.scan.entities lists, with details filled in.")
-    @Note("details is a table with one named entry per kind of fact; an entry is there only when it applies. villager "
-            + "= {profession, level}: the profession id (minecraft:none without a job) and the trade level 1-5. tame "
-            + "= {tamed, sitting, saddled}: sitting on animals that can be told to sit, saddled on a mount that wears "
-            + "a saddle or can be given one now. equipment = what it holds and wears, a {item, count} under each of "
-            + "mainhand, offhand, head, chest, legs, feet that is not empty. fishing, on a fishing bobber = {in_water, "
-            + "bite, hooked}: whether it lies in water, whether a fish is biting right now (reeling in catches it "
-            + "only then), and the id of an entity it is stuck in instead. A mod's integration adds entries of its own for its entities.")
+            + "minecraft.scan.entities lists, with what is known about it added as fields of the same table.")
+    @Note("Each field is there only when it applies to this entity (a villager has profession, a zombie does not), and a "
+            + "mod's integration adds fields of its own for its entities. The Entity class lists them all.")
     @SeeAlso({"minecraft.scan.entities", "minecraft.scan.block", "minecraft.time.watch"})
     public static Seen entity(ServerCall call, Who args) {
         return full(call.her(), call.entity(args.entity()));
     }
 
-    /** 一只实体完整的样子:列一片时说的那一行,加上关于它还知道的事。细看一只、盯着一只等它变,交回的都是这同一份。 */
+    /** 一只实体完整的样子:列一片时说的那一行,加上问一圈得到的字段。细看一只、盯着一只等它变、问自己与主人,交回的都是这同一份。 */
     public static Seen full(NumenPlayer self, Entity e) {
-        return row(e, basics(self, e).detailed(Descriptions.of(Questions.ENTITY, self, e)));
+        return row(e, basics(self, e).answered(Descriptions.of(Questions.ENTITY, self, e)));
     }
 
     // ---- block ----
@@ -330,79 +320,32 @@ public final class ScanApi {
     /** 哪一格。 */
     public record Cell(@Doc("The block's cell.") BlockPos cell) {}
 
-    /** 一格方块的详情:前面是方块本身的事,{@code details} 是回答者们说的,回答者的名字到它说的字段。 */
-    @Doc("One block in full: what it is, what digging it takes and what else is known about it.")
+    /** 一格方块的详情:方块 id 与位置、离她多远,再加回答者们说的字段(状态、挖它要什么、够不够得着、告示牌的字……),摊在同一层。 */
+    @Doc("One block in full: what it is and what else is known about it, as fields of the same table: its state, what "
+            + "digging it takes, whether it is in reach, a sign's text, what it holds; each is there only when it applies.")
     public record BlockInfo(@Flatten BlockAt block,
-                            @Doc("Its state, facing = \"north\" ...") Optional<Map<String, String>> properties,
-                            boolean isAir,
-                            boolean isSolid,
-                            boolean isLiquid,
-                            double hardness,
-                            boolean unbreakable,
-                            boolean needsCorrectTool,
-                            boolean currentHandCorrectTool,
-                            double distance,
-                            boolean inReach,
-                            @Doc("What else is known about it, one named entry per kind of fact: sign, storage, "
-                                    + "furnace, and the entries a mod's integration adds for its own blocks. Empty "
-                                    + "when nothing more is known.")
-                            Map<String, Map<String, Object>> details) {}
+                            @Doc("Blocks from you.") double distance,
+                            @Flatten @Asked(Subject.BLOCK) Map<String, Object> asked) {}
 
     @Fn("One block: its id and state, hardness, whether your held tool is right, whether it is in reach, "
             + "and what else is known about it (a sign's text, what it holds).")
     @Example("minecraft.scan.block({x = 120, y = 64, z = -35})")
-    @Example("local held = minecraft.scan.block({x = 120, y = 64, z = -35}).details.storage\nif held and held.inventories "
+    @Example("local held = minecraft.scan.block({x = 120, y = 64, z = -35})\nif held.inventories "
             + "then for _, it in ipairs(held.inventories[1].items) do print(it.item, it.count) end end")
-    @Example("local f = minecraft.scan.block({x = 120, y = 64, z = -35}).details.furnace\nprint(f and f.cook_percent)")
-    @Note("Instant and read-only, from any distance; nothing is opened or moved. The block id and its state properties "
-            + "(an end_portal_frame's has_eye), hardness, whether the tool in hand is right, and "
-            + "whether it is within your reach.")
-    @Note("details is a table with one named entry per kind of fact; an entry is there only when it applies, and a "
-            + "mod's integration adds entries of its own for its blocks. sign = {front, back, waxed}: the four lines "
-            + "of each side, and whether it is waxed (its text can no longer be edited).")
-    @Note("details.storage is what the block holds, on a block that exposes its storage the way chests and "
-            + "furnaces do: inventories, fluids and energy, each only when the block has it. An inventory is {sides, "
-            + "slots, items}: the faces it is reached from (all = no particular face), how many slots it has, and "
-            + "one {slot, item, count} per slot that is not empty (slot counts from 0 within that inventory). A "
-            + "block that shows different slots on different faces (a furnace) has several inventories, and the same "
-            + "items can be in more than one of them. A fluid storage is {sides, tanks}, each tank {fluid, "
-            + "amount_mb, capacity_mb} with no fluid while it is empty. energy = {stored_fe, capacity_fe, accepts, "
-            + "provides}.")
-    @Note("details.furnace, on a furnace, blast furnace or smoker that is working: fuel_seconds, how long the fuel "
-            + "being burned lasts (only while it burns); cook_percent, how far the item being cooked is (only while "
-            + "one is cooking); cook_seconds_left (only while it cooks and fuel burns: without fire the progress "
-            + "goes back down).")
-    @Note("What a block holds and how full it is are read here. Putting in and taking out are the block's own group "
-            + "of functions: minecraft.container for a chest or a barrel, minecraft.furnace, minecraft.brewing and the others.")
+    @Example("print(minecraft.scan.block({x = 120, y = 64, z = -35}).cook_percent)")
+    @Note("Instant and read-only, from any distance; nothing is opened or moved. The block id, how far it is, and what is "
+            + "known about it as fields of the same table: each is there only when it applies, and a mod's integration "
+            + "adds fields of its own for its blocks. The Block class lists them all.")
+    @Note("What a block holds is read here (inventories, fluids and energy, on a block that exposes its storage the way "
+            + "chests and furnaces do). Putting in and taking out are the block's own group of functions: "
+            + "minecraft.container for a chest or a barrel, minecraft.furnace, minecraft.brewing and the others.")
     @SeeAlso({"minecraft.scan.blocks", "minecraft.scan.entity", "minecraft.scan.sight"})
-    @SuppressWarnings("deprecation")  // BlockBehaviour.isSolid() 带的是 Mojang 的"别覆写"标记,不是要淘汰
     public static BlockInfo block(ServerCall call, Cell args) {
         NumenPlayer self = call.her();
         BlockPos pos = args.cell();
-        BlockState state = self.level().getBlockState(pos);
-        // 方块状态(末地门框的 has_eye/facing、楼梯朝向……):没有就不出这一项
-        Optional<Map<String, String>> properties = Optional.empty();
-        if (!state.getProperties().isEmpty()) {
-            Map<String, String> props = new LinkedHashMap<>();
-            for (Property<?> p : state.getProperties()) {
-                props.put(p.getName(), propValue(state, p));
-            }
-            properties = Optional.of(props);
-        }
-        float hardness = state.getDestroySpeed(self.level(), pos);
-        boolean needsTool = state.requiresCorrectToolForDrops();
-        ItemStack hand = self.getMainHandItem();
-        boolean handIsRightTool = hand.isCorrectToolForDrops(state);
         double distance = Math.sqrt(self.distanceToSqr(Vec3.atCenterOf(pos)));
-        return new BlockInfo(BlockAt.of(pos, state), properties, state.isAir(), state.isSolid(),
-                !state.getFluidState().isEmpty(), hardness, hardness < 0, needsTool, handIsRightTool,
-                Math.round(distance * 10.0) / 10.0, BodyCompat.canReachBlock(self, pos, 0.0),
+        return new BlockInfo(BlockAt.of(pos, self.level().getBlockState(pos)), Math.round(distance * 10.0) / 10.0,
                 Descriptions.of(Questions.BLOCK, self, pos));
-    }
-
-    /** 一个方块状态属性写成的值("true"、"north")。 */
-    private static <T extends Comparable<T>> String propValue(BlockState state, Property<T> p) {
-        return p.getName(state.getValue(p));
     }
 
     // ---- sight ----

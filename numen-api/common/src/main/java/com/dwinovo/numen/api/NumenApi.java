@@ -108,16 +108,17 @@ public interface NumenApi {
      * 不用改 Numen。
      *
      * <pre>{@code
-     * numen.answer(Questions.BLOCK, "smelter", new MySmelterDescriber());   // 她看到的是 details.smelter
+     * numen.answer(Questions.BLOCK, "smelter", Describer.of("mymod", Smelter.class, (her, pos) -> ...));
+     * // 她看到的是 minecraft.scan.block(pos).running,字段是 Smelter 这个 record 声明的
      * }</pre>
      *
      * <p>你也可以自己出题:在自己的类里放一个 {@code Question.of("mymod:…")} 常量,别的插件拿它登记回答者,你用
-     * {@link Question#answerers()} 问。在门里登记,插件撤回时一起撤。回答者在哪一侧被问由出题的一方说(Numen API 出的题都在服务端问);
+     * {@link Question#askAround} 问。在门里登记,插件撤回时一起撤。回答者在哪一侧被问由出题的一方说(Numen API 出的题都在服务端问);
      * 登记两侧都跑,在 {@code NumenPlugins.register} 的块里直接调。
      *
-     * @param name 这个回答者的名字,一个问题里不重名:它说的话归在这个名字下,出错时日志点的也是它。小写字母开头,小写字母、
-     *             数字、下划线
-     * @throws IllegalArgumentException 名字在脚本里写不出来,或这个问题已经有一个同名的回答者
+     * @param name 这个回答者的名字,一个问题里不重名,出错时日志点的是它。小写字母开头,小写字母、数字、下划线
+     * @throws IllegalArgumentException 名字在脚本里写不出来,这个问题已经有一个同名的回答者,或它声明的字段被占了(出题的一方占着、
+     *                                  别的回答者已经声明)
      */
     <T> void answer(Question<T> question, String name, T answerer);
 

@@ -56,17 +56,17 @@ public final class TimeApi {
     /** 盯着谁、等它怎样、最多多久。 */
     public record Watch(@Doc("The entity to watch: an Entity from minecraft.scan.entities, or its id (zombie@3f9a1c).")
                         EntityRef entity,
-                        @Doc("What to wait for: a table shaped like the details minecraft.scan.entity gives for it, "
-                                + "holding only the values you wait for ({tame = {sitting = true}}).")
-                        Map<String, Map<String, Object>> details,
+                        @Doc("What to wait for: a table shaped like what minecraft.scan.entity gives for it, "
+                                + "holding only the fields you wait for ({sitting = true}).")
+                        Map<String, Object> wanted,
                         @Doc("How long to watch at most, in seconds (0.05-600).")
                         @Omitted("watch for up to 60 seconds") Optional<Double> timeout) {}
 
-    @Fn("Stand and watch one entity until its details hold the values you name, or the time is up.")
-    @Example("local seen = minecraft.time.watch(bobber, {fishing = {bite = true}}, {timeout = 60})\n"
-            + "if seen.details.fishing.bite then minecraft.use.item() end")
+    @Fn("Stand and watch one entity until it holds the field values you name, or the time is up.")
+    @Example("local seen = minecraft.time.watch(bobber, {bite = true}, {timeout = 60})\n"
+            + "if seen.bite then minecraft.use.item() end")
     @Note("It looks every tick and returns the entity in full, as minecraft.scan.entity does: as it was the moment "
-            + "its details held every value you named (at once when they already do; fields you did not name are "
+            + "it held every value you named (at once when it already does; fields you did not name are "
             + "not compared), or as it is once timeout seconds have passed. Read the field in what it returns to "
             + "tell which.")
     @Note("An entity that is gone (dead, unloaded, taken in) fails with not_found.")
@@ -76,10 +76,10 @@ public final class TimeApi {
     @SeeAlso({"minecraft.scan.entity", "minecraft.time.wait"})
     public static Job<Seen> watch(ServerCall call, Watch args) {
         double seconds = Mth.clamp(args.timeout().orElse(DEFAULT_WATCH_SECONDS), MIN_SECONDS, MAX_SECONDS);
-        if (args.details().values().stream().allMatch(Map::isEmpty)) {
-            throw new ApiError(ErrorKind.BAD_ARGUMENT, "the details to wait for name no value",
-                    "name at least one, as minecraft.scan.entity shows it: {tame = {sitting = true}}");
+        if (args.wanted().isEmpty()) {
+            throw new ApiError(ErrorKind.BAD_ARGUMENT, "the fields to wait for name no value",
+                    "name at least one, as minecraft.scan.entity shows it: {sitting = true}");
         }
-        return Job.of(new WatchTaskRecord(call, call.entity(args.entity()), args.details(), seconds));
+        return Job.of(new WatchTaskRecord(call, call.entity(args.entity()), args.wanted(), seconds));
     }
 }

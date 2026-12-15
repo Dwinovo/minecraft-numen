@@ -42,7 +42,7 @@
 
 | 函数 | 只管 | 不管 |
 |---|---|---|
-| `scan.*` | 读世界:`scan.blocks` 交回一串 Block(近的在前)、`scan.nearest_block` 最近的一个或 nil、`scan.block_types` 附近有哪些种类、`scan.vein` 一块方块所在的那条脉、`scan.map`、`scan.entities`;细看一样是 `scan.block`、`scan.entity`:本身的事,加上登记着的回答者说的,各归在回答者的名字下放进 `details`(方块:`sign` 告示牌的字、`storage` 里面存着什么、`furnace` 炉子的燃料还烧几秒与那一件烧到百分之几;实体:`villager` 职业与等级、`tame` 驯没驯服、`equipment` 穿的拿的;control 0021)、`scan.sight` | 不存任何东西 |
+| `scan.*` | 读世界:`scan.blocks` 交回一串 Block(近的在前)、`scan.nearest_block` 最近的一个或 nil、`scan.block_types` 附近有哪些种类、`scan.vein` 一块方块所在的那条脉、`scan.map`、`scan.entities`;细看一样是 `scan.block`、`scan.entity`:本身的事,加上登记着的回答者说的,回答者声明的字段摊在同一张表里、没有的字段不写(方块:`front`/`back`/`waxed` 告示牌的字、`inventories`/`fluids`/`energy` 里面存着什么、`fuel_seconds`/`cook_percent` 炉子的进度;实体:`hp`、`effects`、`profession`、`tamed`、`hands`/`worn` 穿的拿的、`respawn` 等;control 0021、0040)、`scan.sight` | 不存任何东西 |
 | `move.walk` | 去一处:Pos、方块、实体、团、Cells、一列、一个高度;可选一个距离。只走(游、挖、搭),从不飞;身体在飞先落地。默认可挖可搭、不改地形走得到就不改,能不能动哪一格由权限层在动手那一刻定(§十一) | 不捡、不用 |
 | `move.fly` | 同样的去处与距离(可以是半空的一格),只用创造飞行:到点悬停;不许飞当场拒绝,下一步是 `move.walk`,穿着鞘翅的再给 `move.glide` | 不碰鞘翅 |
 | `move.glide` | 去一列 `{x, z}`(给格、方块、实体取它所在的那一列,y 不参与;只有高度没有列,拒绝),只用鞘翅:走到起飞点、起飞、巡航,水平进入目标 16 格就降落,落在最近的安全落点(天然实心方块、头顶是空柱、不在边沿、不在液体里),落地就是这一趟的结束;回执说落在哪一格、离目标水平多远、烟花与耐久;缺鞘翅、烟花(少于 5 支)、耐久(少于 5 点)、起飞的地方当场拒绝,目标已在 16 格内也拒绝 | 不走最后一截;没进 16 格就落了地:离目标超过 96 格且烟花耐久够就再起飞,否则收工并说离目标多远,不改成走路 |
@@ -73,7 +73,7 @@
 | `grindstone.disenchant` / `grindstone.repair` | 砂轮:磨掉一件的附魔;两件同样的并成一件 | — |
 | `cartography.extend` / `cartography.copy` / `cartography.lock` | 制图台:把一张地图放大(用纸)、复制(用空地图)、锁定(用玻璃板) | — |
 | `time.wait` | 站着等几秒,主人一喊停就停 | — |
-| `time.watch` | 站着盯一只实体,每刻看一眼,关于它知道的事(`details`)里有了点名的那几个值就把它整个交回;到时限照它当时的样子交回 | 不认实体的种类与字段的意思 |
+| `time.watch` | 站着盯一只实体,每刻看一眼,关于它知道的事(实体的字段)里有了点名的那几个值(`{bite = true}`)就把它整个交回;到时限照它当时的样子交回 | 不认实体的种类与字段的意思 |
 
 模块函数(Lua 写的,随模组发;和组同名的模块给那一组加函数)在同一张目录里、和动作一样调用:
 
@@ -317,16 +317,15 @@ The script stopped at line 1 (move.walk) after 1 call: your owner spoke; t12 kee
 
 - **位置只有一种写法**:一格是 Pos `{x = 120, y = 64, z = -35}`,一列是 `{x = …, z = …}`,一个高度是 `{y = …}`。小数按所在的
   那一格算(`BlockPos.containing`),所以 `status.self().pos` 原样能交。任何带 `pos` 字段的表(Block、Entity、Item)放在位置那一格就是它的 `pos`;收实体的参数收编号或带 `id` 的表。读法只在 `Positions` 一处。
-- **她带着的一样东西有两种写法**:物品 id,或 `minecraft.inv.items()` 交回的那一项(Stack,带 `item`、`count`、`details`、`kind`)。只写 id
+- **她带着的一样东西有两种写法**:物品 id,或 `minecraft.inv.items()` 交回的那一项(Stack,带 `item`、`count`、`kind`,加上它不同于新物品的字段)。只写 id
   是这种物品的哪一叠都行——拿到手上、丢、穿戴取主手那一叠、否则格号最小的那一叠;交回那一项就只用那一种(装着钻石的潜影盒与空盒、
   附魔的剑与没附魔的)。收它的参数:`use.block/item/entity` 的 `item`、`gear.wear`、`gear.hold`、`inv.eat`、`inv.drop`、
   `container.put` 以及各工作方块那一组里从她背包放进去的每一样。说一种物品本身的参数(`inv.count`、配方、`container.take`、
   `gear.remove`)只收 id。一项凭它的记号(`kind`,从物品与组件算出来)认,那一种的叠挪到哪一格都认得;她已经没有那一种了是
-  `not_found`。落到具体一叠只在 `Stacks` 一处,参数的读法在 `StackRef`。`details` 是登记在物品这个问题(`Questions.ITEM`)下的
-  回答者说的,各归在回答者的名字下,只说这一叠和一件新物品不一样的地方(原版:`display` 起的名字与说明、`enchantments`、
-  `stored_enchantments`、`contents` 里面装着什么、`potion`、`banner`、`head`、`bees`、`durability`),白货是空表。每一轮的背包清单与
-  回执里把一叠东西写成 `id[名字={键=值}]` 的那句短话出自同一份回答(`StackLabel`,写法在 `AnswerText`):超过三项的列表或表只写三项,
-  后面记还有几项。
+  `not_found`。落到具体一叠只在 `Stacks` 一处,参数的读法在 `StackRef`。这些字段是登记在物品这个问题(`Questions.ITEM`)下的
+  回答者声明的,摊在 Stack 里,只说这一叠和一件新物品不一样的地方(原版:`custom_name`/`lore`、`enchantments`、
+  `stored_enchantments`、`contents` 里面装着什么、`potion`、`banner_layers`、`head_owner`、`bees`、`durability_used`),白货一个也没有。每一轮的背包清单与
+  回执里把一叠东西写成 `id{"字段":值}` 的那句短话出自同一份回答(`StackLabel`,写法在 `AnswerText`):字段写成 JSON,整个写出,不折叠。
 - **旧写法删了**:`{120, 64, -35}`、`"120 64 -35"`、`"120,64,-35"` 都是 `bad_argument`,`hint` 是改好的那一整行调用;
   只给了一列却要一格,说缺 y。删的理由:同一处位置三种写法,模型在三种之间来回猜,查询结果也交不进动作。
 - 共用的类在 `LuaCodecs`:`Pos`、`Block`、`Entity`、`Item`(继承 Entity)、`Stack`、`Cells`、`Error`;各组自己的类(`Plan`、`Leg`、
@@ -437,7 +436,7 @@ The script stopped at line 1 (move.walk) after 1 call: your owner spoke; t12 kee
 | `use.block` 的左键、`use.gui/transfer/shift/close` | 左键一下 `use.hit`,挖是 `work.dig`;界面不给她,对一个目标做事是那种目标自己的一组函数(`container`、`furnace`……,control 0021) |
 | `inv.craft` 找配方、找台 | `inv.craft` 在自己的格里或点名的工作台上合一次,`minecraft.inv.make` 挑配方与工作台 |
 | `inv.take`(创造取物) | `minecraft.creative.give` |
-| `work.fish` 找水、判站位、瞄准、等咬钩、收线 | 抛竿收线是右键(`use.block(水格, {item = 鱼竿})`、`use.item`),浮漂怎样了是 `scan.entity(浮漂).details.fishing`,等是 `time.watch(浮漂, {fishing = {bite = true}})`;模块 `minecraft.work.fish(水格)` 把这几样拼起来,一次一竿(control 0032) |
+| `work.fish` 找水、判站位、瞄准、等咬钩、收线 | 抛竿收线是右键(`use.block(水格, {item = 鱼竿})`、`use.item`),浮漂怎样了是 `scan.entity(浮漂)` 的 `in_water`、`bite`,等是 `time.watch(浮漂, {bite = true})`;模块 `minecraft.work.fish(水格)` 把这几样拼起来,一次一竿(control 0032) |
 | `fight.attack` 里的逃跑(DISENGAGE) | 躲避(`Fleeing`),由反射层 `MobDefenseChain` 按主人的设置选用:追她的东西进了击打距离就跑,跑不掉就地还手 |
 | 森罗 `kaleidoscope.pot.cook` 一口气做完 | 锅上的一步一个函数(`oil/base/fill/lid/stir/plate`),`kaleidoscope.pot.cook` 是模块;翻炒那段时间窗留在 Java |
 
