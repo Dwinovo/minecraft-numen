@@ -1,6 +1,8 @@
 package com.dwinovo.numen.api.sdk;
 
 import com.dwinovo.numen.api.agent.scope.Handle;
+import com.dwinovo.numen.api.describe.Descriptions;
+import com.dwinovo.numen.api.describe.Subject;
 import com.dwinovo.numen.script.ScriptEngine;
 import com.dwinovo.numen.script.ScriptType;
 import net.minecraft.core.BlockPos;
@@ -44,11 +46,13 @@ public final class LuaCodecs {
     private static final Map<Class<?>, Codec<?>> BY_CLASS = new ConcurrentHashMap<>();
     /** 声明了的类,按名字。 */
     private static final Map<String, ScriptType.Class> CLASSES = new TreeMap<>();
+    /** 字段里摊着问一圈得来的字段的类,按名字:它们在签名里多出那道题登记着的回答者声明的字段。 */
+    private static final Map<String, Subject> ASKED = new TreeMap<>();
     /** 类名归谁(一个 Java 类型);同一个名字给了两个类型是硬错误。 */
     private static final Map<String, Class<?>> NAMED = new TreeMap<>();
 
     /** 一张字段不固定的表在签名里的写法。 */
-    private static final ScriptType TABLE = new ScriptType.Simple("table");
+    static final ScriptType TABLE = new ScriptType.Simple("table");
 
     /**
      * 一张字段不固定的表,值是脚本的普通值(一个回答者说的那几个字段):写回去照 {@link #encode(Object)},里面有写不成脚本的值的东西就抛出。
@@ -108,8 +112,8 @@ public final class LuaCodecs {
     public static final int MAX_CELLS = 16384;
 
     static {
-        declare(POS, LuaCodecs.class);
-        declare(ERROR, LuaCodecs.class);
+        declare(POS, LuaCodecs.class, null);
+        declare(ERROR, LuaCodecs.class, null);
         BY_CLASS.put(String.class, Builtin.STRING);
         BY_CLASS.put(Integer.class, Builtin.INTEGER);
         BY_CLASS.put(int.class, Builtin.INTEGER);
@@ -151,7 +155,7 @@ public final class LuaCodecs {
             throw new IllegalArgumentException(type.getName() + " already has a codec");
         }
         for (ScriptType.Class c : codec.classes()) {
-            declare(c, type);
+            declare(c, type, null);
         }
         BY_CLASS.put(type, codec);
         return Handle.once(() -> {
@@ -167,24 +171,88 @@ public final class LuaCodecs {
         });
     }
 
-    /** 声明一个类;名字已经归了另一个类型是硬错误。 */
-    static synchronized void declare(ScriptType.Class c, Class<?> owner) {
+    /**
+     * 声明一个类;名字已经归了另一个类型是硬错误。
+     *
+     * @param asked 这个类摊着哪一种东西的问一圈得来的字段;没有是 null
+     */
+    static synchronized void declare(ScriptType.Class c, Class<?> owner, Subject asked) {
         Class<?> had = NAMED.putIfAbsent(c.name(), owner);
         if (had != null && had != owner) {
             throw new IllegalArgumentException("the Lua class name " + c.name() + " is taken by " + had.getName()
                     + "; " + owner.getName() + " cannot have it too");
         }
         CLASSES.put(c.name(), c);
+        if (asked != null) {
+            ASKED.put(c.name(), asked);
+        }
     }
 
-    /** 此刻声明了的类,按名字。 */
+    /** 此刻声明了的类,按名字;摊着问一圈得来的字段的,带上此刻登记着的回答者声明的字段。 */
     public static synchronized Map<String, ScriptType.Class> classes() {
-        return Map.copyOf(CLASSES);
+        Map<String, ScriptType.Class> out = new TreeMap<>();
+        CLASSES.forEach((name, c) -> out.put(name, shown(c)));
+        return Map.copyOf(out);
     }
 
     /** 这个名字的类;没有是 null。 */
     public static synchronized ScriptType.Class classNamed(String name) {
-        return CLASSES.get(name);
+        ScriptType.Class c = CLASSES.get(name);
+        return c == null ? null : shown(c);
+    }
+
+    /** 一个类在签名里的样子:声明的字段,再接上这个类摊着的那道题此刻登记着的回答者声明的字段(都可以没有)。 */
+    private static ScriptType.Class shown(ScriptType.Class c) {
+        Subject asked = ASKED.get(c.name());
+        if (asked == null) {
+            return c;
+        }
+        List<ScriptType.Field> fields = new ArrayList<>(c.fields());
+        for (var field : Descriptions.declared(asked.question())) {
+            fields.add(ScriptType.optional(field.name(), field.type(), field.doc()));
+        }
+        return new ScriptType.Class(c.name(), c.doc(), c.parent(), fields, c.items(), c.home());
+    }
+
+    /**
+     * 一个 record 的组件当作一串字段:名字、类型、说明,和把一个值写成"字段名到脚本的值"的办法({@code Optional} 空的不写)。
+     * 它自己不声明成一个类:回答者声明的字段({@link com.dwinovo.numen.api.describe.Describer#of})是别人的类上的字段,里面用到的别的
+     * record 才声明成类。
+     *
+     * @param namespace 里面用到的 record 的类名用哪个名字空间
+     */
+    public static <R extends Record> RecordFields<R> fieldsOf(Class<R> type, String namespace) {
+        return new RecordFields<>(new RecordCodec<>(type, className(type, namespace), false));
+    }
+
+    /** {@link #fieldsOf} 的结果。 */
+    public static final class RecordFields<R extends Record> {
+
+        private final RecordCodec<R> codec;
+
+        private RecordFields(RecordCodec<R> codec) {
+            this.codec = codec;
+        }
+
+        public List<ScriptType.Field> declared() {
+            return codec.declaredFields();
+        }
+
+        /** 写了 {@link Countdown} 的字段名。 */
+        public java.util.Set<String> countdown() {
+            return codec.countdownNames();
+        }
+
+        /** 这个值的各字段写成脚本的值,没有的字段不在表里。 */
+        @SuppressWarnings("unchecked")
+        public Map<String, Object> write(R value) {
+            return (Map<String, Object>) codec.encode(value);
+        }
+    }
+
+    /** 一张字段不固定的表({@code table}):值是脚本的普通值。代码写的声明({@link FunctionBuilder}、回答者的构建器)用它写这样的参数与字段。 */
+    public static Codec<Map<String, Object>> table() {
+        return PLAIN_TABLE;
     }
 
     /** 一串同一种的值({@code T[]})的值转换:代码写的函数描述({@link FunctionBuilder})用它写列表类型的参数与返回。 */
