@@ -26,7 +26,7 @@ import static com.dwinovo.numen.plugins.minecraft.gametest.GameTestKit.*;
 
 /**
  * {@code minecraft.shape} 里让原版生成器跑在记录用的世界上的那些,和补上的统计与笔刷形状,从她的入口跑,场景用代码搭。判据:交回的格合理;<b>真实世界一格没变</b>
- * (方块、方块实体、高度图、光照、实体都和调用前逐格一样);再 {@code minecraft.build.place} 放下去,世界里的样子和交回的格一致。
+ * (方块、方块实体、高度图、光照、实体都和调用前逐格一样);再 {@code minecraft.build} 放下去,世界里的样子和交回的格一致。
  *
  * <p>放下去的那几条挑的是不含液体的地物与结构:{@code place} 现在不放液体,那是 {@code place} 的边界,生成器照实交回、不替模型删格。
  * 一致的比法:{@code place} 自己对账用的 {@link BuildValidity#valid},不另立名单。
@@ -80,7 +80,7 @@ public class GeneratorGameTests {
         return new BlockPos(p.get("x").getAsInt(), p.get("y").getAsInt(), p.get("z").getAsInt());
     }
 
-    /** 交回的格写成一段 Lua 的 Cells,交给 minecraft.build.place。 */
+    /** 交回的格写成一段 Lua 的 Cells,交给 minecraft.build。 */
     private static String literal(JsonArray cells) {
         StringBuilder out = new StringBuilder("{");
         for (JsonElement e : cells) {
@@ -160,7 +160,7 @@ public class GeneratorGameTests {
                     "the real world changed under the recorded one");
             helper.assertTrue(returned(run).getAsJsonArray("lost").isEmpty(), "a tree adds nothing Cells cannot hold: " + returned(run));
             cells.set(tree);
-            build.set(lua(her, "minecraft.build.place(" + literal(tree) + ")"));
+            build.set(lua(her, "minecraft.build(" + literal(tree) + ")"));
         }).thenWaitUntil(() -> {
             helper.assertTrue(build.get().done() && build.get().succeeded(), "place failed: " + build.get().outcome());
             String wrong = problem(level, cells.get());
@@ -226,7 +226,7 @@ public class GeneratorGameTests {
         boolean witch = lost.asList().stream().anyMatch(l -> l.getAsJsonObject().get("kind").getAsString().equals("entity")
                 && l.getAsJsonObject().get("name").getAsString().equals("minecraft:witch"));
         helper.assertTrue(witch, "the witch it spawned is reported, not spawned: " + lost);
-        ToolRun build = lua(her, "minecraft.build.place(" + literal(cells) + ")");
+        ToolRun build = lua(her, "minecraft.build(" + literal(cells) + ")");
         succeedWhen(helper, () -> {
             helper.assertTrue(build.done() && build.succeeded(), "place failed: " + build.outcome());
             String wrong = problem(level, cells);
@@ -261,7 +261,7 @@ public class GeneratorGameTests {
             helper.assertTrue(snapshot(level, dirt.offset(-8, -3, -8), dirt.offset(8, 14, 8)).equals(before),
                     "the real world changed under the recorded one");
             cells.set(forest);
-            build.set(lua(her, "minecraft.build.place(" + literal(forest) + ")"));
+            build.set(lua(her, "minecraft.build(" + literal(forest) + ")"));
         }).thenWaitUntil(() -> {
             helper.assertTrue(build.get().done() && build.get().succeeded(), "place failed: " + build.get().outcome());
             String wrong = problem(level, cells.get());

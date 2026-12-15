@@ -17,7 +17,7 @@ import java.util.Set;
 import java.util.Map;
 
 /**
- * {@code minecraft.work.dig} 这件活的记录:点名的几格里要挖的,她站在原地手够得着的那些挖掉。要挖的格由点名的方式定,不另设开关
+ * {@code minecraft.dig} 这件活的记录:点名的几格里要挖的,她站在原地手够得着的那些挖掉。要挖的格由点名的方式定,不另设开关
  * ({@link #wants}):点名的 Block 只挖还是那种方块的,点名的 Pos 里面是什么挖什么(空气、流体跳过)。
  *
  * <p>记录里带着格子;点名 Block 的格附带当时的方块,点名 Pos 的不带。
@@ -26,7 +26,7 @@ public final class DigTaskRecord extends TaskRecord<DigCompanionTask.Dug> {
 
     /**
      * 点名的目标按这份规格定价、判挖不挖得成:要问主人的格也算挖得成({@link RouteSpec#consent})——目标是她点名要挖的,要问主人的照价乘倍、
-     * 动手前问,规则不许的、物理上挖不成的价钱无穷。{@code minecraft.work.dig} 挑目标与走去挖时挑能去挖的格({@code Arrival.dig})都按它。
+     * 动手前问,规则不许的、物理上挖不成的价钱无穷。{@code minecraft.dig} 挑目标与走去挖时挑能去挖的格({@code Arrival.dig})都按它。
      */
     public static final RouteSpec TARGET_SPEC = RouteSpec.defaults().edit().changes(true).consent(true).build();
 

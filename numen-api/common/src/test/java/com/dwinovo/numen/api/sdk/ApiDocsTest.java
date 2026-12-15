@@ -47,8 +47,8 @@ class ApiDocsTest {
         SdkFixture.register("gt_pantry", Pantry.class);
     }
 
-    private static ApiRegistry.Group pantry() {
-        return ApiRegistry.group("gt.gt_pantry");
+    private static ApiRegistry.Library pantry() {
+        return ApiRegistry.library("gt.gt_pantry");
     }
 
     /** 帮助里写着的 {@code gt.gt_pantry.<名字>}(后面不再接下去)都是登记了的函数。 */

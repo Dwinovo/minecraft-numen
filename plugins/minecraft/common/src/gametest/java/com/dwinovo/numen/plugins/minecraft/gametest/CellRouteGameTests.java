@@ -15,7 +15,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.Blocks;
 
 /**
- * 去一串格:{@code minecraft.move.walk} 给一串方块走到其中之一旁边,给距离停在离它们不远处。格子由程序写出来,和她拿扫描结果
+ * 去一串格:{@code minecraft.walk} 给一串方块走到其中之一旁边,给距离停在离它们不远处。格子由程序写出来,和她拿扫描结果
  * 原样交过去一样;都从脚本入口进。
  */
 public class CellRouteGameTests {
@@ -55,10 +55,10 @@ public class CellRouteGameTests {
         level.setBlockAndUpdate(near, Blocks.CHEST.defaultBlockState());
         level.setBlockAndUpdate(far, Blocks.CHEST.defaultBlockState());
         NumenPlayer companion = spawnAt(helper, "gametest_chestuser", new BlockPos(2, 2, 2), false);
-        ToolRun walk = lua(companion, "minecraft.move.walk({" + block(near) + ", " + block(far) + "})");
+        ToolRun walk = lua(companion, "minecraft.walk({" + block(near) + ", " + block(far) + "})");
 
         succeedWhen(helper, () -> {
-            helper.assertTrue(walk.done(), "minecraft.move.walk has not finished");
+            helper.assertTrue(walk.done(), "minecraft.walk has not finished");
             helper.assertTrue(walk.succeeded() && walk.outcome().contains("within 2 blocks"),
                     "she did not go beside the near chest: " + walk.outcome());
             helper.assertTrue(Math.sqrt(companion.blockPosition().distSqr(near)) <= 2
@@ -73,10 +73,10 @@ public class CellRouteGameTests {
         ServerLevel level = helper.getLevel();
         NumenPlayer companion = spawnAt(helper, "gametest_hoverer", new BlockPos(2, 2, 2), false);
         List<BlockPos> pen = box(helper, new BlockPos(10, 2, 10), new BlockPos(13, 2, 13));
-        ToolRun walk = lua(companion, "minecraft.move.walk(" + cells(pen) + ", 3)");
+        ToolRun walk = lua(companion, "minecraft.walk(" + cells(pen) + ", 3)");
 
         succeedWhen(helper, () -> {
-            helper.assertTrue(walk.done(), "minecraft.move.walk has not finished");
+            helper.assertTrue(walk.done(), "minecraft.walk has not finished");
             helper.assertTrue(walk.succeeded() && walk.outcome().contains("arrived within 3 blocks of 16 cells"),
                     "she did not stop near the cells: " + walk.outcome());
             BlockPos at = companion.blockPosition();

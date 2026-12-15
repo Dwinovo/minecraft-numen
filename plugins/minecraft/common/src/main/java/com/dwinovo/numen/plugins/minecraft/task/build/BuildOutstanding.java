@@ -27,7 +27,7 @@ public final class BuildOutstanding {
 
     /** 一格为什么没放好;{@code kind} 是回执里的名字,脚本按它分支。 */
     enum Cause {
-        /** 生存模式下立着别的方块,{@code minecraft.work.dig} 先挖开。 */
+        /** 生存模式下立着别的方块,{@code minecraft.dig} 先挖开。 */
         DIG_FIRST("dig_first"),
         /** 身上没有要放的料。 */
         SHORT_OF_MATERIAL("short_of_material"),
@@ -150,19 +150,19 @@ public final class BuildOutstanding {
     /** 下一步:能照抄的一行 Lua 最好,没有就一句话。 */
     private static Optional<String> hint(Cause cause, List<BlockPos> at) {
         return switch (cause) {
-            case DIG_FIRST -> Optional.of(Call.of("minecraft.work.dig",
+            case DIG_FIRST -> Optional.of(Call.of("minecraft.dig",
                     at.subList(0, Math.min(8, at.size())).toArray()));
-            case NOT_LOADED -> Optional.of(Call.of("minecraft.move.walk", at.get(0)));
-            case SHORT_OF_MATERIAL -> Optional.of("get those items, then call minecraft.build.place again with the same "
+            case NOT_LOADED -> Optional.of(Call.of("minecraft.walk", at.get(0)));
+            case SHORT_OF_MATERIAL -> Optional.of("get those items, then call minecraft.build again with the same "
                     + "design: what already stands is skipped");
             case NOTHING_HOLDS_IT, DID_NOT_STAY -> Optional.of("add what should hold them to the design (the block "
-                    + "below or behind each), then call minecraft.build.place again");
-            case BLOCKED_BY_ENTITY -> Optional.of("have them step aside, then call minecraft.build.place again");
-            case REFUSED -> Optional.of("call minecraft.build.place again");
-            case UNFINISHED -> Optional.of("call minecraft.build.place again with the same design");
+                    + "below or behind each), then call minecraft.build again");
+            case BLOCKED_BY_ENTITY -> Optional.of("have them step aside, then call minecraft.build again");
+            case REFUSED -> Optional.of("call minecraft.build again");
+            case UNFINISHED -> Optional.of("call minecraft.build again with the same design");
             case NO_ITEM -> Optional.of("place what it comes from instead (the empty flower_pot for a potted plant), "
                     + "and leave it out of the design here");
-            case LIQUID -> Optional.of("to have water or lava there, pour it from a bucket with minecraft.use.block; to get rid of it, "
+            case LIQUID -> Optional.of("to have water or lava there, pour it from a bucket with minecraft.use_block; to get rid of it, "
                     + "fill the cell with a block, or scoop a water source up with a bucket");
             case LEFT_ALONE -> Optional.empty();
         };

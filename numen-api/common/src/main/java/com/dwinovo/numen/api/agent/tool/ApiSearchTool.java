@@ -29,13 +29,15 @@ public final class ApiSearchTool implements NumenTool {
     @Override
     public String description() {
         return "Fetches the documentation of the Lua API so you can call it from the " + ScriptEngine.IN_USE.toolName()
-                + " tool. The plugins available right now are listed by name; until you fetch one, you know only its "
+                + " tool. The namespaces available right now are listed by name; until you fetch one, you know only its "
                 + "name, not its functions or how to use them.\n\n"
                 + "Query forms:\n"
-                + "- \"select:minecraft,ysm.model.set\" — fetch these exact names. A plugin returns its guide (what it "
-                + "is for, its groups and functions, how they fit together, examples); a group returns every function's "
-                + "signature; a function returns its full signature, arguments, result fields, examples and notes.\n"
-                + "- \"smelt furnace\" — keyword search across every plugin, up to max_results best matches.\n"
+                + "- \"select:minecraft,ysm.emote\" — fetch these exact names. A namespace returns its guide (what it "
+                + "is for, how its functions fit together, examples) and every function's signature, with its libraries "
+                + "(tables of functions that only compute, like minecraft.shape) listed; a library returns every "
+                + "function's signature; a function returns its full signature, arguments, result fields, examples and "
+                + "notes.\n"
+                + "- \"smelt furnace\" — keyword search across every namespace, up to max_results best matches.\n"
                 + "- \"+ysm model\" — require \"ysm\" in the name, rank by the remaining terms.";
     }
 

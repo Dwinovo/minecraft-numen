@@ -20,8 +20,8 @@ import net.minecraft.world.level.block.Blocks;
 import static com.dwinovo.numen.plugins.minecraft.gametest.GameTestKit.*;
 
 /**
- * 钓鱼:库里的 {@code minecraft.work.fish} 对着一格水右键抛竿、看着浮漂等咬钩、右键收线,交回背包里多出来的东西。抛竿收线是
- * {@code minecraft.use} 的右键,浮漂怎样了是 {@code minecraft.scan.entity} 说的。
+ * 钓鱼:库里的 {@code minecraft.fish} 对着一格水右键抛竿、看着浮漂等咬钩、右键收线,交回背包里多出来的东西。抛竿收线是
+ * {@code minecraft.use_item} 的右键,浮漂怎样了是 {@code minecraft.entity} 说的。
  */
 public class FishGameTests {
 
@@ -66,10 +66,10 @@ public class FishGameTests {
         rod.enchant(helper.getLevel().registryAccess().registryOrThrow(Registries.ENCHANTMENT)
                 .getHolderOrThrow(Enchantments.LURE), 3);
         companion.getInventory().add(rod);
-        ToolRun fish = lua(companion, "return minecraft.work.fish(" + at(helper, WATER) + ")");
+        ToolRun fish = lua(companion, "return minecraft.fish(" + at(helper, WATER) + ")");
 
         succeedWhen(helper, () -> {
-            helper.assertTrue(fish.done(), "minecraft.work.fish has not finished");
+            helper.assertTrue(fish.done(), "minecraft.fish has not finished");
             helper.assertTrue(fish.ranToTheEnd(), "fishing failed: " + fish.receipt());
             JsonArray caught = fish.data().getAsJsonArray("returned");
             helper.assertTrue(caught.size() == 1, "it did not return one catch: " + fish.receipt());
@@ -101,10 +101,10 @@ public class FishGameTests {
         rod.enchant(helper.getLevel().registryAccess().registryOrThrow(Registries.ENCHANTMENT)
                 .getHolderOrThrow(Enchantments.LURE), 3);
         companion.getInventory().add(rod);
-        ToolRun fish = lua(companion, "return minecraft.work.fish(" + at(helper, middle) + ")");
+        ToolRun fish = lua(companion, "return minecraft.fish(" + at(helper, middle) + ")");
 
         succeedWhen(helper, () -> {
-            helper.assertTrue(fish.done(), "minecraft.work.fish has not finished");
+            helper.assertTrue(fish.done(), "minecraft.fish has not finished");
             helper.assertTrue(fish.ranToTheEnd(), "fishing failed: " + fish.receipt());
             helper.assertTrue(fish.data().getAsJsonArray("returned").size() == 1,
                     "it did not return one catch: " + fish.receipt());
@@ -119,10 +119,10 @@ public class FishGameTests {
         BlockPos feet = new BlockPos(4, 2, 7);
         NumenPlayer companion = spawnAt(helper, "gametest_dry_cast", feet, false);
         companion.getInventory().add(new ItemStack(Items.FISHING_ROD));
-        ToolRun fish = lua(companion, "return minecraft.work.fish(" + at(helper, feet.east(3)) + ")");
+        ToolRun fish = lua(companion, "return minecraft.fish(" + at(helper, feet.east(3)) + ")");
 
         succeedWhen(helper, () -> {
-            helper.assertTrue(fish.done(), "minecraft.work.fish has not finished");
+            helper.assertTrue(fish.done(), "minecraft.fish has not finished");
             JsonObject error = fish.data().getAsJsonObject("error");
             helper.assertTrue(error != null && "failed".equals(error.get("kind").getAsString())
                             && error.get("message").getAsString().contains("did not come to rest in water"),
@@ -141,7 +141,7 @@ public class FishGameTests {
         hole(helper);
         NumenPlayer companion = spawnAt(helper, "gametest_recalled", WATER.west().above(), false);
         companion.getInventory().add(new ItemStack(Items.FISHING_ROD));
-        LlmToolCall fish = programCall("return minecraft.work.fish(" + at(helper, WATER) + ")");
+        LlmToolCall fish = programCall("return minecraft.fish(" + at(helper, WATER) + ")");
         Round round = round(helper, companion, fish);
         java.util.concurrent.atomic.AtomicReference<ToolRun> look = new java.util.concurrent.atomic.AtomicReference<>();
 
@@ -156,9 +156,9 @@ public class FishGameTests {
                 .thenExecute(() -> {
                     helper.assertTrue(companion.fishing != null, "the line came in with the stop");
                     look.set(lua(companion, """
-                            for _, e in ipairs(minecraft.scan.entities({radius = 16})) do
+                            for _, e in ipairs(minecraft.entities({radius = 16})) do
                               if e.owner == "you" then
-                                return minecraft.scan.entity(e)
+                                return minecraft.entity(e)
                               end
                             end
                             """));

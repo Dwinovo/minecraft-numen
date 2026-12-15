@@ -116,7 +116,7 @@ public class RespawnGameTests {
                                     && told.get(0).text().contains("Your owner is to your") && told.get(0).text().contains("blocks away"),
                             "she was not told where she landed and where her owner is: " + told);
                 })
-                .thenExecute(() -> lua(NumenPlayer.findByUuid(server, uuid), "minecraft.move.walk(" + xyz(goal) + ")"))
+                .thenExecute(() -> lua(NumenPlayer.findByUuid(server, uuid), "minecraft.walk(" + xyz(goal) + ")"))
                 .thenWaitUntil(() -> helper.assertTrue(
                         NumenPlayer.findByUuid(server, uuid).blockPosition().distSqr(goal) <= 2 * 2,
                         "she has not walked on after respawning"))

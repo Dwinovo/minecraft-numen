@@ -395,7 +395,7 @@ public class SceneGameTests {
         steps(helper)
                 .thenWaitUntil(() -> owner.awaitSeat(helper))
                 .thenExecute(() -> {
-                    lua(owner.her(), "minecraft.time.wait(10)");
+                    lua(owner.her(), "minecraft.wait(10)");
                     home[0] = owner.her().getYRot();
                     home[1] = owner.her().getXRot();
                     owner.ask(reply, null, null, null);
@@ -435,7 +435,7 @@ public class SceneGameTests {
                     helper.assertTrue(Math.abs(offset(owner.her(), home[0])) > 20.0F, "she has not started to look yet");
                 })
                 .thenExecute(() -> {
-                    lua(owner.her(), "minecraft.time.wait(10)");
+                    lua(owner.her(), "minecraft.wait(10)");
                     frozen[0] = owner.her().getYRot();
                     since[0] = helper.getTick();
                 })

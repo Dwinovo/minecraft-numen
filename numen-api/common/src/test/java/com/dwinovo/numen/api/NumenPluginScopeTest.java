@@ -109,7 +109,7 @@ class NumenPluginScopeTest {
 
         NumenPlugins.register("gt_scope", numen -> {
             setups.incrementAndGet();
-            numen.api("scoped", "Test fixture.", Scoped.class);
+            numen.library("scoped", "Test fixture.", Scoped.class);
             numen.registerEventType("gt_scope_event", false);
             numen.on(CompanionEvent.ABORT, id -> heard.incrementAndGet());
             numen.codec(Marker.class, MARKER);
@@ -133,7 +133,7 @@ class NumenPluginScopeTest {
         assertNull(NumenPlugins.roster().setDisabled("gt_scope", true));
 
         assertNull(ApiRegistry.function("gt_scope.scoped.act"));
-        assertNull(ApiRegistry.group("gt_scope.scoped"));
+        assertNull(ApiRegistry.library("gt_scope.scoped"));
         assertNull(ApiRegistry.guide("gt_scope"));
         assertFalse(EventTypes.isRegistered("gt_scope_event"));
         assertFalse(codecKnown());
@@ -178,9 +178,9 @@ class NumenPluginScopeTest {
         IllegalStateException stale = assertThrows(IllegalStateException.class,
                 () -> old.registerEventType("gt_stale_event", false));
         assertTrue(stale.getMessage().contains("gt_stale"), stale.getMessage());
-        assertThrows(IllegalStateException.class, () -> old.api("late", "x", Scoped.class));
+        assertThrows(IllegalStateException.class, () -> old.library("late", "x", Scoped.class));
         assertThrows(IllegalStateException.class, () -> old.on(CompanionEvent.ABORT, id -> { }));
-        assertNull(ApiRegistry.group("gt_stale.late"));
+        assertNull(ApiRegistry.library("gt_stale.late"));
         assertFalse(EventTypes.isRegistered("gt_stale_event"));
 
         NumenApi fresh = door.get();
@@ -225,7 +225,7 @@ class NumenPluginScopeTest {
     @Test
     void aPluginThatNeedsARestartKeepsItsRegistrationsWhenSwitchedOff() {
         NumenPlugins.register("gt_pinned", Unloading.NEEDS_RESTART,
-                numen -> numen.api("pinned", "Test fixture.", Scoped.class));
+                numen -> numen.library("pinned", "Test fixture.", Scoped.class));
 
         assertNull(NumenPlugins.roster().setDisabled("gt_pinned", true));
 

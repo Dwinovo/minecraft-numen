@@ -26,9 +26,9 @@ public final class ScriptFn {
     private boolean acts;
     private ScriptBody body;
 
-    ScriptFn(String namespace, String group, String name) {
+    ScriptFn(String namespace, String name) {
         this.namespace = namespace;
-        this.function = namespace + "." + group + "." + name;
+        this.function = namespace + "." + name;
         this.builder = ApiFunction.builder(name);
         this.returns = ValueType.nothing(namespace);
     }
