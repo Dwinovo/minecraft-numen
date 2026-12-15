@@ -192,7 +192,7 @@ public final class TradeApi {
         paid(paid, her, offer.getCostA(), payA - carried(her, offer.getCostA()));
         paid(paid, her, offer.getCostB(), payB - carried(her, offer.getCostB()));
         return "made trade " + n + " " + made + " time" + (made == 1 ? "" : "s") + ": paid " + String.join(" and ", paid)
-                + ", got " + got + " " + StackLabel.brief(given, into.get().got().details())
+                + ", got " + got + " " + StackLabel.brief(given, into.get().got().asked())
                 + (stopped == null ? "" : "; stopped there: " + stopped);
     }
 

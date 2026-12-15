@@ -1,7 +1,5 @@
 package com.dwinovo.numen.plugins.minecraft.task.wait;
 
-import com.dwinovo.numen.api.Questions;
-import com.dwinovo.numen.api.describe.Descriptions;
 import com.dwinovo.numen.api.entity.NumenPlayer;
 import com.dwinovo.numen.api.sdk.EntityLabel;
 import com.dwinovo.numen.api.sdk.LuaCodecs;
@@ -15,9 +13,9 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * {@code time watch} 的身体活:站着不动,每刻把"这是什么"那个问题对着这一只实体问一遍({@link Descriptions}),回答里有了点名的那几个值
- * 就收工,看够了时长也收工;两种都交回它在那一刻完整的样子(和 {@code minecraft.scan.entity} 说的是同一份),等没等到由调用的人自己读。
- * 它认的只是"回答里有这几个值",不认哪一种实体、哪一个字段:浮漂咬钩、狼坐下、模组的回答者说的事,都是同一条路。
+ * {@code time watch} 的身体活:站着不动,每刻把这一只实体完整的样子({@link ScanApi#full},和 {@code minecraft.scan.entity} 说的是同一份,
+ * 里面有"这是什么"那道题的回答)取一遍,里面有了点名的那几个值就收工,看够了时长也收工;两种都交回那一刻的样子,等没等到由调用的人自己读。
+ * 它认的只是"这几个字段有这几个值",不认哪一种实体、哪一个字段:浮漂咬钩、狼坐下、模组的回答者说的事,都是同一条路。
  *
  * <p>等的是"现在是不是这样",不是"变了没有":开始时已经是这样就当刻收工,所以两次调用之间发生的事不会漏掉,中途来回变的字段
  * (浮漂刚落水时在水面上下弹)也不用调用的人一次次接着盯。
@@ -48,9 +46,10 @@ public final class WatchCompanionTask extends AbstractCompanionTask<WatchTaskRec
             fail(EntityLabel.of(r.target) + " is gone after " + watched() + "s of watching", FailureType.TARGET_LOST);
             return TaskState.FAILED;
         }
-        met = holds(r.wanted, LuaCodecs.encode(Descriptions.of(Questions.ENTITY, player, r.target)));
+        Seen now = ScanApi.full(player, r.target);
+        met = holds(r.wanted, LuaCodecs.encode(now));
         if (met || player.level().getGameTime() >= r.until) {
-            seen = ScanApi.full(player, r.target);
+            seen = now;
             succeed();
             return TaskState.SUCCESS;
         }

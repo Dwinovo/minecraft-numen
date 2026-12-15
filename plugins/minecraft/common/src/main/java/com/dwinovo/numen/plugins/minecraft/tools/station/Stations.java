@@ -1,10 +1,13 @@
 package com.dwinovo.numen.plugins.minecraft.tools.station;
 
+import com.dwinovo.numen.api.describe.Subject;
 import com.dwinovo.numen.api.entity.NumenPlayer;
 import com.dwinovo.numen.api.entity.StackLabel;
+import com.dwinovo.numen.api.sdk.Asked;
 import com.dwinovo.numen.api.sdk.CellOrEntity;
 import com.dwinovo.numen.api.sdk.Doc;
 import com.dwinovo.numen.api.sdk.EntityRef;
+import com.dwinovo.numen.api.sdk.Flatten;
 import com.dwinovo.numen.api.sdk.Pending;
 import com.dwinovo.numen.api.sdk.ServerCall;
 import com.dwinovo.numen.script.ApiError;
@@ -43,10 +46,7 @@ public final class Stations {
     @Doc("What a station made, as it is now.")
     public record Product(@Doc("The item id, minecraft:diamond_sword.") String item,
                           @Doc("How many.") int count,
-                          @Doc("What tells it apart from a new item of its id, one named entry per kind of fact: "
-                                  + "the same entries as details in minecraft.inv.items (enchantments, display, "
-                                  + "banner, durability and the others). Empty for a plain item.")
-                          Map<String, Map<String, Object>> details) {}
+                          @Flatten @Asked(Subject.ITEM) Map<String, Object> asked) {}
 
     /** 对一格方块。别的组里也对着一格做事的函数({@code minecraft.inv.craft} 在工作台上合)同用这一个。 */
     public static <V> Pending<V> at(ServerCall call, BlockPos block, Class<? extends AbstractContainerMenu> menu,
@@ -86,7 +86,7 @@ public final class Stations {
 
     /** 同上,件数由调用方给(几次做出来的合在一起)。 */
     static Product product(NumenPlayer her, ItemStack stack, int count) {
-        return new Product(id(stack.getItem()), count, StackLabel.details(her, stack));
+        return new Product(id(stack.getItem()), count, StackLabel.answers(her, stack));
     }
 
     /**

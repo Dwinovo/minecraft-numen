@@ -2,6 +2,8 @@ package com.dwinovo.numen.api.describe;
 
 import com.dwinovo.numen.api.Questions;
 import com.dwinovo.numen.api.agent.scope.Handle;
+import com.dwinovo.numen.api.sdk.LuaCodecs;
+import com.dwinovo.numen.api.sdk.Doc;
 import net.minecraft.core.BlockPos;
 import org.junit.jupiter.api.Test;
 
@@ -9,18 +11,40 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * 问一圈"这是什么":登记着的回答者挨个问,认得的各说几个字段、归在各自的名字下、按登记先后;不认得的不占名字,出错的只丢它自己那一条。
- * 名字在脚本里写不出来、或和已有的重名,登记当场失败。
+ * 问一圈"这是什么":登记着的回答者挨个问,认得的各说几个字段、摊成同一张表、按登记先后;不认得的不占字段,出错的只丢它自己那一条。
+ * 一个字段只有一个主人:被出题的一方占着的、别的回答者已经声明的字段,登记当场失败;名字在脚本里写不出来、或和已有的重名,也是。
  */
 class DescriptionsTest {
 
     private static final BlockPos AT = BlockPos.ZERO;
+    private static final com.dwinovo.numen.api.sdk.Codec<?> STRING = LuaCodecs.of(String.class, "gt");
+    private static final com.dwinovo.numen.api.sdk.Codec<?> BOOLEAN = LuaCodecs.of(Boolean.class, "gt");
+    private static final com.dwinovo.numen.api.sdk.Codec<?> INTEGER = LuaCodecs.of(Integer.class, "gt");
+
+    private static final Describer<BlockPos> STORAGE = Describer.<BlockPos>builder()
+            .field("gt_items", STRING, "What it holds.")
+            .read((her, pos) -> Map.of("gt_items", "raw_iron"));
+    private static final Describer<BlockPos> STRANGER = Describer.<BlockPos>builder()
+            .field("gt_stranger", STRING, "Never said.")
+            .read((her, pos) -> null);
+    private static final Describer<BlockPos> SMELTER = Describer.<BlockPos>builder()
+            .field("gt_running", BOOLEAN, "Whether it runs.")
+            .field("gt_progress", INTEGER, "How far along.")
+            .read((her, pos) -> {
+                Map<String, Object> said = new LinkedHashMap<>();
+                said.put("gt_running", true);
+                said.put("gt_progress", 8);
+                return said;
+            });
+
+    record Fuel(@Doc("Burn ticks left.") int gtFuel, @Doc("What burns.") Optional<String> gtWhat) {}
 
     /** 按先后登记几个回答者跑一段,不论成败都撤掉:这张表是全进程共用的。 */
     private static void with(LinkedHashMap<String, Describer<BlockPos>> describers, Runnable body) {
@@ -34,46 +58,94 @@ class DescriptionsTest {
     }
 
     @Test
-    void everyoneWhoKnowsAnswersUnderItsOwnNameInRegistrationOrder() {
+    void everyoneWhoKnowsFillsOneFlatTableInRegistrationOrder() {
         LinkedHashMap<String, Describer<BlockPos>> describers = new LinkedHashMap<>();
-        describers.put("gt_storage", (her, pos) -> Map.of("items", List.of(Map.of("item", "minecraft:raw_iron", "count", 8))));
-        describers.put("gt_stranger", (her, pos) -> null);
-        describers.put("gt_smelter", (her, pos) -> Map.of("running", true));
+        describers.put("gt_storage", STORAGE);
+        describers.put("gt_stranger", STRANGER);
+        describers.put("gt_smelter", SMELTER);
         with(describers, () -> {
-            Map<String, Map<String, Object>> said = Descriptions.of(Questions.BLOCK, null, AT);
-            assertEquals(List.of("gt_storage", "gt_smelter"), List.copyOf(said.keySet()));
-            // 回答当场写成脚本的普通值:整数读回是 Long
-            assertEquals(Map.of("items", List.of(Map.of("item", "minecraft:raw_iron", "count", 8L))),
-                    said.get("gt_storage"));
-            assertEquals(Map.of("running", true), said.get("gt_smelter"));
+            Map<String, Object> said = Descriptions.of(Questions.BLOCK, null, AT);
+            // 回答当场写成脚本的普通值:整数读回是 Long;字段没有回答者的名字那一层
+            assertEquals(Map.of("gt_items", "raw_iron", "gt_running", true, "gt_progress", 8L), said);
+            assertEquals(List.of("gt_items", "gt_running", "gt_progress"), List.copyOf(said.keySet()));
         });
     }
 
     @Test
-    void answerersWithNothingToSayTakeNoName() {
+    void answerersWithNothingToSayAddNothing() {
         LinkedHashMap<String, Describer<BlockPos>> describers = new LinkedHashMap<>();
-        describers.put("gt_silent", (her, pos) -> null);
-        describers.put("gt_empty", (her, pos) -> Map.of());
+        describers.put("gt_silent", STRANGER);
+        describers.put("gt_empty", Describer.<BlockPos>builder().field("gt_empty", STRING, "-")
+                .read((her, pos) -> Map.of()));
         with(describers, () -> assertEquals(Map.of(), Descriptions.of(Questions.BLOCK, null, AT)));
     }
 
     @Test
-    void anAnswererThatThrowsLosesOnlyItsOwnEntry() {
+    void anAnswererThatThrowsLosesOnlyItsOwnFields() {
         LinkedHashMap<String, Describer<BlockPos>> describers = new LinkedHashMap<>();
-        describers.put("gt_broken", (her, pos) -> {
+        describers.put("gt_broken", Describer.<BlockPos>builder().field("gt_broken", STRING, "-").read((her, pos) -> {
             throw new IllegalStateException("broken");
-        });
-        describers.put("gt_sound", (her, pos) -> Map.of("note", "still here"));
-        with(describers, () -> assertEquals(Map.of("gt_sound", Map.of("note", "still here")),
+        }));
+        describers.put("gt_overreach", Describer.<BlockPos>builder().field("gt_mine", STRING, "-")
+                .read((her, pos) -> Map.of("gt_mine", "ok", "gt_not_mine", "no")));
+        describers.put("gt_sound", Describer.<BlockPos>builder().field("gt_note", STRING, "-")
+                .read((her, pos) -> Map.of("gt_note", "still here")));
+        with(describers, () -> assertEquals(Map.of("gt_note", "still here"),
                 Descriptions.of(Questions.BLOCK, null, AT)));
     }
 
     @Test
+    void aRecordDeclaresItsComponentsAndAnOptionalOneMayBeAbsent() {
+        Describer<BlockPos> fuel = Describer.of("gt", Fuel.class, (her, pos) -> new Fuel(40, Optional.empty()));
+        assertEquals(List.of("gt_fuel", "gt_what"), fuel.fields().stream().map(Describer.Field::name).toList());
+        assertEquals("Burn ticks left.", fuel.fields().get(0).doc());
+        assertEquals(Map.of("gt_fuel", 40L), Describer.of("gt", Fuel.class,
+                (her, pos) -> new Fuel(40, Optional.empty())).describe(null, AT));
+        assertEquals(Map.of(), Describer.<BlockPos, Fuel>of("gt", Fuel.class, (her, pos) -> null).describe(null, AT));
+        LinkedHashMap<String, Describer<BlockPos>> describers = new LinkedHashMap<>();
+        describers.put("gt_fuel", fuel);
+        with(describers, () -> assertEquals(List.of("gt_fuel", "gt_what"),
+                Descriptions.declared(Questions.BLOCK).stream().map(Describer.Field::name).toList()));
+    }
+
+    @Test
+    void theEveryTurnMarkAndACountdownFieldAreDeclaredNotAssumed() {
+        Describer<BlockPos> plain = Describer.<BlockPos>builder().field("gt_a", INTEGER, "-")
+                .countdownField("gt_left", INTEGER, "-").read((her, pos) -> null);
+        assertEquals(false, plain.isEveryTurn());
+        assertEquals(List.of(false, true), plain.fields().stream().map(Describer.Field::countdown).toList());
+        assertEquals(true, plain.everyTurn().isEveryTurn());
+    }
+
+    @Test
+    void aFieldWithAnOwnerAlreadyIsRefusedAtRegistration() {
+        Handle first = Questions.BLOCK.register("gt_first", SMELTER);
+        try {
+            IllegalArgumentException refused = assertThrows(IllegalArgumentException.class, () -> Questions.BLOCK
+                    .register("gt_second", Describer.<BlockPos>builder().field("gt_progress", INTEGER, "-")
+                            .read((her, pos) -> null)));
+            assertTrue(refused.getMessage().contains("gt_progress") && refused.getMessage().contains("gt_first"),
+                    refused.getMessage());
+        } finally {
+            first.close();
+        }
+    }
+
+    @Test
+    void aNameTheQuestionKeepsForIdentityCannotBeDeclared() {
+        for (String reserved : new String[] {"name", "pos", "distance"}) {
+            assertThrows(IllegalArgumentException.class, () -> Questions.BLOCK.register("gt_taker",
+                    Describer.<BlockPos>builder().field(reserved, STRING, "-").read((her, pos) -> null)),
+                    "'" + reserved + "' was declared as a field of a block answer");
+        }
+    }
+
+    @Test
     void aSecondAnswererUnderTheSameNameIsRefusedAtRegistration() {
-        Handle first = Questions.BLOCK.register("gt_twice", (her, pos) -> null);
+        Handle first = Questions.BLOCK.register("gt_twice", STRANGER);
         try {
             IllegalArgumentException refused = assertThrows(IllegalArgumentException.class,
-                    () -> Questions.BLOCK.register("gt_twice", (her, pos) -> null));
+                    () -> Questions.BLOCK.register("gt_twice", SMELTER));
             assertTrue(refused.getMessage().contains("gt_twice"), refused.getMessage());
         } finally {
             first.close();
@@ -81,11 +153,11 @@ class DescriptionsTest {
     }
 
     @Test
-    void aNameAScriptCannotWriteAsAFieldIsRefusedAtRegistration() {
+    void aNameAScriptCannotWriteIsRefusedAtRegistration() {
         for (String name : new String[] {"", "Smelter", "my-smelter", "my smelter", "9lives", "end"}) {
-            assertThrows(IllegalArgumentException.class, () -> Questions.BLOCK.register(name, (her, pos) -> null),
+            assertThrows(IllegalArgumentException.class, () -> Questions.BLOCK.register(name, STRANGER),
                     "'" + name + "' was taken as an answerer's name");
         }
-        assertThrows(IllegalArgumentException.class, () -> Questions.BLOCK.register(null, (her, pos) -> null));
+        assertThrows(IllegalArgumentException.class, () -> Questions.BLOCK.register(null, STRANGER));
     }
 }
