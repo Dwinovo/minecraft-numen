@@ -12,6 +12,7 @@ import com.dwinovo.numen.api.sdk.EntityLabel;
 import com.dwinovo.numen.plugins.minecraft.Constants;
 import com.dwinovo.numen.plugins.minecraft.WorkProfile;
 import com.dwinovo.numen.plugins.minecraft.pathing.api.Snapshots;
+import com.dwinovo.numen.plugins.minecraft.task.chain.HostileResponse;
 import com.dwinovo.numen.plugins.minecraft.platform.NumenServices;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
@@ -46,7 +47,7 @@ import java.util.Optional;
 import java.util.TreeMap;
 
 /**
- * 原版里"这只实体怎么样"的回答者,每个说它负责的那几个字段:生命、饥饿、效果、水与氧气、骑乘、手上与身上(这几个每一轮都给她看),
+ * 原版里"这只实体怎么样"的回答者,每个说它负责的那几个字段:生命、饥饿、效果、水与氧气、骑乘、手上与身上、敌对生物逼近时身体怎么办(这几个每一轮都给她看,没有可说的字段就不出现),
  * 移动、朝向与所在、经验、属性、重生点、游戏模式与背包格、村民的职业、驯没驯服、浮漂。她自己、主人、村民问的是同一道题
  * ({@link Questions#ENTITY}),字段摊在结果里和指认用的几项(id、type、pos、name、category、distance、owner)同一层。
  * 经插件的门登记({@link #install}),和模组的回答者同一个写法;多认一样就是在这里多写一个、列进 {@link #install}。
@@ -65,6 +66,8 @@ public final class EntityDescribers {
         numen.answer(Questions.ENTITY, "water", Describer.of(NS, Water.class, EntityDescribers::water).everyTurn());
         numen.answer(Questions.ENTITY, "riding", Describer.of(NS, Riding.class, EntityDescribers::riding).everyTurn());
         numen.answer(Questions.ENTITY, "gear", Describer.of(NS, Gear.class, EntityDescribers::gear).everyTurn());
+        numen.answer(Questions.ENTITY, "hostile_mobs",
+                Describer.of(NS, HostileMobs.class, EntityDescribers::hostileMobs).everyTurn());
         numen.answer(Questions.ENTITY, "movement", Describer.of(NS, Movement.class, EntityDescribers::movement));
         numen.answer(Questions.ENTITY, "location", Describer.of(NS, Location.class, EntityDescribers::location));
         numen.answer(Questions.ENTITY, "experience", Describer.of(NS, Experience.class, EntityDescribers::experience));
@@ -95,12 +98,13 @@ public final class EntityDescribers {
 
     // ---- 效果 ----
 
+    /** {@code secondsLeft} 是倒计时:这里交剩下的刻数,写进结果时由引擎换成整秒。 */
     public record Effect(@Doc("Its id, minecraft:speed.") String id,
                          @Doc("Its level: 1 is I, 2 is II.") int level,
-                         @Doc("Seconds left; not there while it never runs out.") Optional<Integer> secondsLeft,
+                         @Countdown @Doc("Seconds left; not there while it never runs out.") Optional<Integer> secondsLeft,
                          @Doc("true when it never runs out.") Optional<Boolean> infinite) {}
 
-    public record Effects(@Countdown @Doc("The status effects on it now; none when it has none.") List<Effect> effects) {}
+    public record Effects(@Doc("The status effects on it now; none when it has none.") List<Effect> effects) {}
 
     private static Effects effects(NumenPlayer her, Entity entity) {
         if (!(entity instanceof LivingEntity living) || living.getActiveEffects().isEmpty()) {
@@ -111,21 +115,26 @@ public final class EntityDescribers {
             String id = effect.getEffect().unwrapKey().map(key -> key.location().toString()).orElse("unknown");
             out.add(effect.isInfiniteDuration()
                     ? new Effect(id, effect.getAmplifier() + 1, Optional.empty(), Optional.of(true))
-                    : new Effect(id, effect.getAmplifier() + 1,
-                            Optional.of(VanillaDescribers.seconds(effect.getDuration())), Optional.empty()));
+                    : new Effect(id, effect.getAmplifier() + 1, Optional.of(effect.getDuration()), Optional.empty()));
         }
         return new Effects(out);
     }
 
     // ---- 水与氧气 ----
 
-    public record Water(@Doc("It is in water (a fishing bobber: its line lies on the surface).") boolean inWater,
+    public record Water(@Doc("It is in water (a fishing bobber: its line lies on the surface); there only while it is in "
+            + "water or short of breath, else it is not in water.") boolean inWater,
                         @Doc("Its head is under water.") Optional<Boolean> headUnderWater,
-                        @Doc("Breath left, in ticks.") Optional<Integer> air,
+                        @Doc("Breath left, in ticks; there only while it is in water or short of breath.") Optional<Integer> air,
                         @Doc("The most breath it holds, in ticks.") Optional<Integer> maxAir) {}
 
+    /** 水里或不满的氧气才有话说:在陆地上气满着的活物、不在水里的浮漂没有这一段(她每一轮都读,没事就不写)。 */
     private static Water water(NumenPlayer her, Entity entity) {
         boolean living = entity instanceof LivingEntity;
+        boolean shortOfBreath = living && entity.getAirSupply() < entity.getMaxAirSupply();
+        if (!entity.isInWater() && !shortOfBreath) {
+            return null;
+        }
         return new Water(entity.isInWater(), living ? Optional.of(entity.isUnderWater()) : Optional.empty(),
                 living ? Optional.of(entity.getAirSupply()) : Optional.empty(),
                 living ? Optional.of(entity.getMaxAirSupply()) : Optional.empty());
@@ -146,7 +155,8 @@ public final class EntityDescribers {
     @Doc("What is in the hands.")
     public record Hands(Optional<Held> mainhand, Optional<Held> offhand) {}
 
-    public record Gear(@Doc("What is in the hands; a hand that is empty is not there.") Optional<Hands> hands,
+    public record Gear(@Doc("What is in the hands; a hand that is empty is not there, nor is this when both are.")
+                       Optional<Hands> hands,
                        @Doc("What is worn, slot name to item id (\"empty\" for an empty slot): head, chest, legs, feet, "
                                + "and the slots mods add (curios:ring); a slot name several slots share maps to a list. For "
                                + "an entity other than you, only when it wears something.")
@@ -156,8 +166,13 @@ public final class EntityDescribers {
         if (!(entity instanceof LivingEntity living)) {
             return null;
         }
-        Hands hands = new Hands(held(living.getMainHandItem()), held(living.getOffhandItem()));
-        return new Gear(Optional.of(hands), worn(living));
+        Optional<Held> main = held(living.getMainHandItem());
+        Optional<Held> off = held(living.getOffhandItem());
+        Optional<Map<String, Object>> worn = worn(living);
+        if (main.isEmpty() && off.isEmpty() && worn.isEmpty()) {
+            return null;
+        }
+        return new Gear(main.isEmpty() && off.isEmpty() ? Optional.empty() : Optional.of(new Hands(main, off)), worn);
     }
 
     /** 原版的四个甲位,按这个先后(和原版穿戴来源的位置同名)。 */
@@ -200,6 +215,19 @@ public final class EntityDescribers {
 
     private static String itemId(ItemStack stack) {
         return stack.isEmpty() ? "empty" : BuiltInRegistries.ITEM.getKey(stack.getItem()).toString();
+    }
+
+    // ---- 敌对生物逼近时 ----
+
+    public record HostileMobs(@Doc("What your body does by itself when hostile mobs come at you, as your owner chose for "
+            + "you: \"fight\" (it fights back and tells you once it is over; you are not woken meanwhile), \"flee\" (it runs "
+            + "away and tells you once it is over; if it cannot get away it fights back; you are not woken meanwhile) or "
+            + "\"nothing\" (it does nothing by itself: every hit on you is reported to you and what to do about it is up to "
+            + "you). Only you have it.") String onHostileMobs) {}
+
+    /** 只有同伴有:敌对生物逼近时身体怎么办是主人替每只同伴选的,选了什么也告诉她。 */
+    private static HostileMobs hostileMobs(NumenPlayer her, Entity entity) {
+        return entity instanceof NumenPlayer companion ? new HostileMobs(HostileResponse.of(companion).id()) : null;
     }
 
     // ---- 移动 ----

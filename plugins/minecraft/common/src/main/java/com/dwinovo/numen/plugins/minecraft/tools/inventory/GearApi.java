@@ -39,7 +39,7 @@ public final class GearApi {
 
     /** 穿哪一件、穿在哪。 */
     public record Wear(@Doc("The item to put on; it must be in your backpack.") StackRef item,
-                       @Doc("Where to put it: a slot name listed in <worn>.")
+                       @Doc("Where to put it: a slot name listed in `worn` of <state>.")
                        @Omitted("choose automatically: a free slot that takes it (swapping out what was there)")
                        Optional<String> slot) {}
 
@@ -49,7 +49,7 @@ public final class GearApi {
     @Fn("Wear an item from your backpack: armor, or an accessory a mod adds slots for.")
     @Example("minecraft.gear.wear(\"minecraft:iron_helmet\")")
     @Example("minecraft.gear.wear(\"minecraft:iron_helmet\", {slot = \"head\"})")
-    @Note("Your wearable slots and what is on them are listed in <worn>. A tool or anything else you hold is "
+    @Note("Your wearable slots and what is on them are listed in `worn` of <state>. A tool or anything else you hold is "
             + "minecraft.gear.hold.")
     @Note("Whatever it swaps out goes back into your backpack; nothing is dropped. It only moves the item: nothing is "
             + "used, poured or thrown.")
@@ -101,7 +101,7 @@ public final class GearApi {
     }
 
     /** 摘什么。 */
-    public record Remove(@Doc("Which slot to empty: mainhand, offhand, a slot name listed in <worn>, or armor for all "
+    public record Remove(@Doc("Which slot to empty: mainhand, offhand, a slot name listed in `worn` of <state>, or armor for all "
             + "four armor pieces.")
                          @Omitted("go by the item option; with no item either, take off all four armor pieces")
                          Optional<String> slot,

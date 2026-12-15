@@ -16,12 +16,4 @@ public final class VanillaDescribers {
         EntityDescribers.install(numen);
         ItemDescribers.install(numen);
     }
-
-    /** 一秒几刻。 */
-    private static final int TICKS_PER_SECOND = 20;
-
-    /** 刻数换成秒,往上取整:炉子还烧几秒、效果还剩几秒。 */
-    static int seconds(int ticks) {
-        return (ticks + TICKS_PER_SECOND - 1) / TICKS_PER_SECOND;
-    }
 }

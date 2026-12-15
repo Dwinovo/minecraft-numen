@@ -10,7 +10,7 @@ import java.util.Optional;
 public interface GearSlot {
 
     /**
-     * 模型写在 {@code slot} 参数里、在 {@code <worn>} 里看到的名字。同类多格同名。原版用裸名
+     * 模型写在 {@code slot} 参数里、在 {@code <state>} 的 {@code worn} 里看到的名字。同类多格同名。原版用裸名
      * ({@code head}、{@code chest}…),其它来源带自己的 mod id 前缀({@code curios:ring})。
      */
     String name();
