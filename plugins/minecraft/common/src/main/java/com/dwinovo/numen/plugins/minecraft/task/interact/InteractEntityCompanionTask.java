@@ -22,7 +22,7 @@ import java.util.List;
 import com.dwinovo.numen.api.entity.BodyCompat;
 
 /**
- * {@code minecraft.use.entity} on the player body: the entity-aimed native interaction. The entity must be within reach and in
+ * {@code minecraft.use_entity} on the player body: the entity-aimed native interaction. The entity must be within reach and in
  * sight of where she stands; out of reach she first walks up beside it ({@link #approach}). Then she aims at it and presses
  * the requested mouse button only when the native raytrace reaches that entity. LEFT+hold repeats the native attack until
  * the hold ends, the target dies, or the task times out.
@@ -93,7 +93,7 @@ public final class InteractEntityCompanionTask extends InReachTask<InteractEntit
         if (entity == player.getVehicle()) {
             if (r.button == MouseButton.LEFT) {
                 fail("you are riding the " + targetName()
-                        + " — can't hit your own vehicle; minecraft.use.dismount() steps off first",
+                        + " — can't hit your own vehicle; minecraft.dismount() steps off first",
                         FailureType.UNKNOWN);
                 return TaskState.FAILED;
             }

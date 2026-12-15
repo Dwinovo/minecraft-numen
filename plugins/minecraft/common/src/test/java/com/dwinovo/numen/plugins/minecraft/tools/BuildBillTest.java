@@ -21,7 +21,7 @@ import java.util.Optional;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 /**
- * {@code minecraft.build.diff} 报料:剩下要放的格要花的全部物品(件数与逐格实扣同一个函数,双层砖一格两件),生存模式下她还缺多少——
+ * {@code minecraft.build_diff} 报料:剩下要放的格要花的全部物品(件数与逐格实扣同一个函数,双层砖一格两件),生存模式下她还缺多少——
  * 背包只数 36 格主背包,副手上那叠不算;免耗材时没有缺口这一项。
  */
 @Tag("mc")

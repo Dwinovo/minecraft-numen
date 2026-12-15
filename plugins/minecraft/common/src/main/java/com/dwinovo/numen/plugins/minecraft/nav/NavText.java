@@ -124,7 +124,7 @@ public final class NavText {
                     + "your owner to allow it";
         } else if (outcome instanceof Outcome.Stranded stranded) {
             return "can't set off: I can't stand where I am (" + name(stranded.block())
-                    + " at " + Listing.coords(stranded.cell()) + "); free me first (break that block: `minecraft.work.dig("
+                    + " at " + Listing.coords(stranded.cell()) + "); free me first (break that block: `minecraft.dig("
                     + com.dwinovo.numen.api.sdk.LuaCodecs.literal(stranded.cell()) + ")`) or wait until I land";
         } else if (outcome instanceof Outcome.Blocked blocked) {
             return "gave up: " + blockage(blocked.blockage())
@@ -142,13 +142,13 @@ public final class NavText {
     }
 
     /**
-     * 这一趟不改地形走不到,改了才有路:那条路要改什么。不改地形的只有少数几件活(逃跑、追打),模型自己走的 {@code minecraft.move.walk}
+     * 这一趟不改地形走不到,改了才有路:那条路要改什么。不改地形的只有少数几件活(逃跑、追打),模型自己走的 {@code minecraft.walk}
      * 可挖可搭;要问主人的格走到跟前才问。
      */
     private static String needsChanges(Outcome.NeedsChanges needs, String where) {
         return "found no path to target without changing terrain (" + where + "; a way exists that changes "
                 + needs.alterations() + " block(s) — " + planned(needs.changes()) + "): this job walks without "
-                + "changing terrain, `minecraft.move.walk` takes such a way" + (needs.asks()
+                + "changing terrain, `minecraft.walk` takes such a way" + (needs.asks()
                 ? " and asks your owner when I get to each of the cells that need consent" : "");
     }
 
@@ -158,20 +158,20 @@ public final class NavText {
      */
     public static String lack(Lack lack) {
         return switch (lack.why()) {
-            case NO_FLIGHT -> "I am not allowed to fly (creative flight is not available to me): `minecraft.move.walk` goes on foot"
-                    + (lack.have() > 0 ? ", and `minecraft.move.glide` crosses a long way on the elytra I wear" : "");
-            case NO_WINGS -> "I am not wearing a usable elytra. With an elytra on my chest (`minecraft.gear.wear`) and"
-                    + " firework rockets in my pack I can glide; `minecraft.move.walk` goes on foot";
+            case NO_FLIGHT -> "I am not allowed to fly (creative flight is not available to me): `minecraft.walk` goes on foot"
+                    + (lack.have() > 0 ? ", and `minecraft.glide` crosses a long way on the elytra I wear" : "");
+            case NO_WINGS -> "I am not wearing a usable elytra. With an elytra on my chest (`minecraft.wear`) and"
+                    + " firework rockets in my pack I can glide; `minecraft.walk` goes on foot";
             case WORN -> "my elytra has " + lack.have() + " durability left and gliding needs at least " + lack.need()
-                    + ": wear another elytra (`minecraft.gear.wear`), or go on foot with `minecraft.move.walk`";
+                    + ": wear another elytra (`minecraft.wear`), or go on foot with `minecraft.walk`";
             case TOO_FEW_ROCKETS -> "I have " + lack.have() + (lack.have() == 1 ? " firework rocket" : " firework rockets") + " and taking off needs at least " + lack.need()
-                    + ", and there is no ledge near me to glide down from: bring more rockets, stand on a ledge, or go on foot with `minecraft.move.walk`";
-            case NO_PLACE -> "gliding goes to a column: give `minecraft.move.glide` a column {x = …, z = …}, a Pos, a Block or an Entity";
-            case TOO_NEAR -> "it is only " + lack.have() + " blocks away, already inside the " + lack.need() + " blocks where a glide starts to come down: `minecraft.move.walk` goes there";
+                    + ", and there is no ledge near me to glide down from: bring more rockets, stand on a ledge, or go on foot with `minecraft.walk`";
+            case NO_PLACE -> "gliding goes to a column: give `minecraft.glide` a column {x = …, z = …}, a Pos, a Block or an Entity";
+            case TOO_NEAR -> "it is only " + lack.have() + " blocks away, already inside the " + lack.need() + " blocks where a glide starts to come down: `minecraft.walk` goes there";
             case SHORT -> "I had to come down early, " + lack.have() + " blocks short of there (horizontally); I take off again only when it is more than "
-                    + lack.need() + " blocks away: `minecraft.move.walk` goes the rest, or `minecraft.move.glide` again from here";
-            case NO_TAKEOFF -> "there is no spot with open sky within " + lack.need() + " blocks of me to take off from: `minecraft.move.walk` to an open"
-                    + " place, then `minecraft.move.glide`";
+                    + lack.need() + " blocks away: `minecraft.walk` goes the rest, or `minecraft.glide` again from here";
+            case NO_TAKEOFF -> "there is no spot with open sky within " + lack.need() + " blocks of me to take off from: `minecraft.walk` to an open"
+                    + " place, then `minecraft.glide`";
             case NO_ROUTE -> "no flight line from the spots around me got past the terrain on the way there";
             case NO_LANDING -> "I found no dry standable ground within " + lack.need() + " blocks of there to land on: pick a place on or near the ground";
         };
@@ -298,7 +298,7 @@ public final class NavText {
             case FELL_BACK -> "I kept ending up back where the step before it started";
             case LOST -> "I kept ending up beside the route instead of where the step lands";
             case BOXED -> "in the air every way I could fly led into a block";
-            case PINNED -> "I was gliding and a block held me: for a second I did not get away from the spot, so I let go of the controls (`minecraft.work.dig` clears it)";
+            case PINNED -> "I was gliding and a block held me: for a second I did not get away from the spot, so I let go of the controls (`minecraft.dig` clears it)";
         };
     }
 
@@ -683,14 +683,14 @@ public final class NavText {
         return String.join(", ", parts.subList(0, parts.size() - 1)) + " and " + parts.get(parts.size() - 1);
     }
 
-    /** 一句能照抄的去一处,带反引号:{@code `minecraft.move.walk({x = 1, y = 2, z = 3})`}。 */
+    /** 一句能照抄的去一处,带反引号:{@code `minecraft.walk({x = 1, y = 2, z = 3})`}。 */
     public static String gotoCall(Place to) {
-        return "`" + com.dwinovo.numen.api.sdk.Call.of("minecraft.move.walk", to) + "`";
+        return "`" + com.dwinovo.numen.api.sdk.Call.of("minecraft.walk", to) + "`";
     }
 
-    /** 一句能照抄的走到离一处不超过 {@code distance} 格:{@code `minecraft.move.walk({x = 1, y = 2, z = 3}, 2)`}。 */
+    /** 一句能照抄的走到离一处不超过 {@code distance} 格:{@code `minecraft.walk({x = 1, y = 2, z = 3}, 2)`}。 */
     public static String gotoCall(Place to, int distance) {
-        return "`" + com.dwinovo.numen.api.sdk.Call.of("minecraft.move.walk", to, distance) + "`";
+        return "`" + com.dwinovo.numen.api.sdk.Call.of("minecraft.walk", to, distance) + "`";
     }
 
     public static String name(BlockState state) {

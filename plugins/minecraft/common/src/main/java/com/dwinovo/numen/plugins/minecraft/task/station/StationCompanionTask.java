@@ -33,7 +33,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * 对一个目标做一件事({@link StationTaskRecord}):右键它是一件子活(走过去、过权限层、按下去,和 {@code minecraft.use.block} 同一件),
+ * 对一个目标做一件事({@link StationTaskRecord}):右键它是一件子活(走过去、过权限层、按下去,和 {@code minecraft.use_block} 同一件),
  * 界面开了就一步步做——搬东西的每一步也是子活(能不能动里面的东西问在右键那一下,界面开了之后不再问),当场做完的事直接做——收场时把界面合上:
  * 做成了、失败了、被叫停了都合。子活的账(路上挖的放的、主人点过的头)并进这件活,回执里说一次。
  *

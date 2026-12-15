@@ -29,10 +29,10 @@ import java.util.Optional;
 import java.util.function.Function;
 
 /**
- * 建造动世界的这一半:把一串格变成要盖的样子({@code minecraft.build.place})、数还差什么和要花什么({@code minecraft.build.diff})。
+ * 建造动世界的这一半:把一串格变成要盖的样子({@code minecraft.build})、数还差什么和要花什么({@code minecraft.build_diff})。
  *
  * <p>两条路是同一条:摆出这串格({@link #plan})→ 和世界比出要动的格({@link Changes})→ 没有要动的就不派活,有就交执行器,
- * 她站在原地放,每格轮到一次就收场。{@code minecraft.build.diff} 摆同一串格、比同一份差异,按执行器挑格的同一个判据
+ * 她站在原地放,每格轮到一次就收场。{@code minecraft.build_diff} 摆同一串格、比同一份差异,按执行器挑格的同一个判据
  * ({@link BuildSurvey})数,不派活。
  */
 public final class BuildOps {
@@ -51,15 +51,15 @@ public final class BuildOps {
         return Job.of(new BuildTaskRecord(call, deadline, targets, consume));
     }
 
-    /** 离要盖的样子还差什么:{@code minecraft.build.diff} 交回的值。 */
+    /** 离要盖的样子还差什么:{@code minecraft.build_diff} 交回的值。 */
     @Doc("What a spot still lacks to look like a design.")
     public record Diff(@Doc("Cells still to do.") int left,
-                       @Doc("Of those, the cells minecraft.build.place puts in now.") int ready,
+                       @Doc("Of those, the cells minecraft.build puts in now.") int ready,
                        @Doc("Up to " + LISTED_DIG + " cells holding another block to dig out first, nearest first.")
                        List<BlockPos> dig,
                        @Doc("Cells holding another block with nothing of yours to put there.") int noStock,
                        @Doc("Cells that differ and that you leave alone.") int skipped,
-                       @Doc("Cells involving liquid, which minecraft.build.place does not place or drain: water or lava in the "
+                       @Doc("Cells involving liquid, which minecraft.build does not place or drain: water or lava in the "
                                + "design, liquid where the design wants air, and blocks whose water is left out "
                                + "(waterlogged). Not counted in left or in materials.") int liquid,
                        @Doc("Items for the cells still to do, all of them, most first.") Map<String, Integer> materials,
@@ -75,7 +75,7 @@ public final class BuildOps {
         if (Changes.between(targets, seen(her.serverLevel())).none()) {
             return new Diff(0, 0, List.of(), 0, 0, 0, Map.of(), shortOf(her, Map.of()));
         }
-        BuildTaskRecord record = new BuildTaskRecord("minecraft.build.diff", "", 0, targets,
+        BuildTaskRecord record = new BuildTaskRecord("minecraft.build_diff", "", 0, targets,
                 !WorkProfile.of(her).freeMaterials());
         BuildSurvey.Tally tally = BuildSurvey.of(her, record).tally();
         Map<Item, Integer> cost = BuildBill.cost(tally.pending());
@@ -86,7 +86,7 @@ public final class BuildOps {
                 BuildBill.items(cost), shortOf(her, cost));
     }
 
-    /** {@code minecraft.build.diff} 列出几格要先挖开的:一次 {@code minecraft.work.dig} 交得完的量。 */
+    /** {@code minecraft.build_diff} 列出几格要先挖开的:一次 {@code minecraft.dig} 交得完的量。 */
     private static final int LISTED_DIG = 16;
 
     /** 她还缺多少:生存模式下按 {@code cost} 数,免耗材时没有这一项。 */

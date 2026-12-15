@@ -29,7 +29,7 @@ import java.util.regex.Pattern;
  *   <li>函数:没写一句话说明;参数没写 {@link Doc};没写例子;例子读不通、没调到它自己、参数读不成;相关函数({@link SeeAlso})不存在;</li>
  *   <li>随模组发的模块:装出来不是一张表、给登记的函数赋值(运行时同一条规则照样拦着);开头没写一行说明;函数上面没写注释
  *       (帮助与索引里它的说明就是那几行);</li>
- *   <li>文字里写着的调用({@link #lint(List)}:技能、提示词):写在反引号或 {@code ```lua} 代码块里、以一组的函数打头的那些,
+ *   <li>文字里写着的调用({@link #lint(List)}:技能、提示词):写在反引号或 {@code ```lua} 代码块里、以一个名字空间的函数打头的那些,
  *       读不通、参数读不成、点名的函数不存在。</li>
  * </ul>
  */
@@ -77,7 +77,7 @@ public final class ApiTester {
                 }
             }
             for (String related : fn.seeAlso()) {
-                if (ApiRegistry.function(related) == null && !ApiDocs.library(factory).containsKey(related)) {
+                if (ApiRegistry.function(related) == null && !ApiDocs.written(factory).containsKey(related)) {
                     out.add(new Lint(where, "@SeeAlso names " + related + ", which is no function"));
                 }
             }
@@ -125,7 +125,7 @@ public final class ApiTester {
 
     /** 一次调用读不读得成:是登记的函数就按它的参数表读;模块函数不读参数。读得成是 null。 */
     private static String callProblem(ScriptRun.Call call) {
-        if (ApiRegistry.function(call.group() + "." + call.name()) == null) {
+        if (ApiRegistry.function(call.table() + "." + call.name()) == null) {
             return null;
         }
         try {
@@ -138,16 +138,16 @@ public final class ApiTester {
 
     /** 反引号里的一段。 */
     private static final Pattern SPAN = Pattern.compile("`([^`\n]+)`");
-    /** 以一个组的函数(或模块函数)打头:{@code plugin.work.dig(...)}、{@code local r = plugin.scan.blocks(...)}、{@code plugin.move.walk}。 */
+    /** 以一个名字空间的函数(或库的函数、模块函数)打头:{@code plugin.dig(...)}、{@code local r = plugin.shape.cyl(...)}。 */
     private static final Pattern CALL = Pattern.compile("^(?:local\\s+[A-Za-z_][A-Za-z0-9_]*\\s*=\\s*)?"
-            + "([a-z][a-z0-9_]*)\\.([a-z][a-z0-9_]*)\\.([A-Za-z_][A-Za-z0-9_]*)");
-    /** 只点名一个函数或一组:{@code plugin.inv.recipes}、{@code plugin.inv}。 */
+            + "([a-z][a-z0-9_]*)\\.([A-Za-z_][A-Za-z0-9_]*)(?:\\.([A-Za-z_][A-Za-z0-9_]*))?\\s*\\(");
+    /** 只点名一个函数、一个库或一个名字空间:{@code plugin.recipes}、{@code plugin.shape.cyl}、{@code plugin.shape}。 */
     private static final Pattern MENTION = Pattern.compile(
-            "^([a-z][a-z0-9_]*)\\.([a-z][a-z0-9_]*)(?:\\.([A-Za-z_][A-Za-z0-9_]*))?$");
+            "^([a-z][a-z0-9_]*)(?:\\.([A-Za-z_][A-Za-z0-9_]*))(?:\\.([A-Za-z_][A-Za-z0-9_]*))?$");
 
     /**
-     * 文字里写着的调用的问题:写在反引号里、或 {@code ```lua} 代码块里(整块是一段程序)、以一组的函数打头的那些。只点名一个函数或一组的
-     * 要存在;一段调用要读得通、每次调用的参数要读得成。
+     * 文字里写着的调用的问题:写在反引号里、或 {@code ```lua} 代码块里(整块是一段程序)、以一个名字空间的函数打头的那些。只点名一个函数、
+     * 一个库的要存在;一段调用要读得通、每次调用的参数要读得成。
      */
     public static List<Lint> lint(List<Text> texts) {
         List<Lint> out = new ArrayList<>();
@@ -189,25 +189,29 @@ public final class ApiTester {
             }
         }
         Matcher m = SPAN.matcher(prose);
+        Modules factory = Modules.factory();
         while (m.find()) {
             String span = m.group(1).strip();
             Matcher call = CALL.matcher(span);
-            if (call.find() || MENTION.matcher(span).matches() && span.contains(".")) {
+            if (call.find() && namespaced(call.group(1), factory) || MENTION.matcher(span).matches()) {
                 found.add(span);
             }
         }
         return found;
     }
 
+    /** 这个名字是不是一个名字空间:登记了函数或库,或带着模块。 */
+    private static boolean namespaced(String name, Modules factory) {
+        return ApiRegistry.namespaces().contains(name)
+                || factory.names().stream().anyMatch(n -> n.equals(name) || n.startsWith(name + "."));
+    }
+
     private static String writtenProblem(String code, ScriptCatalog catalog, Modules factory) {
         Matcher mention = MENTION.matcher(code);
         if (mention.matches()) {
-            boolean group = mention.group(3) == null;
-            boolean known = group ? ApiRegistry.group(code) != null || factory.get(code) != null
-                    : ApiRegistry.function(code) != null || ApiDocs.library(factory).containsKey(code);
-            boolean namespaced = ApiRegistry.groups().stream().anyMatch(g -> g.namespace().equals(mention.group(1)))
-                    || factory.names().stream().anyMatch(n -> n.startsWith(mention.group(1) + "."));
-            return known || !namespaced ? null : "names " + code + ", which does not exist";
+            boolean known = ApiRegistry.function(code) != null || ApiRegistry.library(code) != null
+                    || factory.get(code) != null || ApiDocs.written(factory).containsKey(code);
+            return known || !namespaced(mention.group(1), factory) ? null : "names " + code + ", which does not exist";
         }
         ScriptEngine.Reading reading;
         try {

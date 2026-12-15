@@ -21,12 +21,12 @@ import net.minecraft.world.phys.HitResult;
 import java.util.List;
 
 /**
- * {@code minecraft.use.block} / {@code minecraft.use.hit} / {@code use item} on the player body — the native click on a named cell
+ * {@code minecraft.use_block} / {@code minecraft.hit} / {@code use item} on the player body — the native click on a named cell
  * (or on nothing in particular). Out of reach of the cell it first walks to where the hand reaches it ({@link #approach}),
  * then presses.
  *
  * <p>左键是一次纯按键:按在指名的那一格上({@link NumenPlayer#mouse}),手上是什么就用什么,点一下就松手(一下就碎的方块碎了,别的
- * 只是开了个头)——不换工具、不挪步。那一格是空气或流体就没有可点的,照实说。挖东西(挑工具、挖到碎)是 {@code minecraft.work.dig} 的事。
+ * 只是开了个头)——不换工具、不挪步。那一格是空气或流体就没有可点的,照实说。挖东西(挑工具、挖到碎)是 {@code minecraft.dig} 的事。
  *
  * <p>右键同样是一次纯按键:按在指名的那一格朝着她的那一面上({@link com.dwinovo.numen.api.entity.Mouse#aim}),够得着就点得中,
  * 中间隔着什么不问:激活方块,方块没接就落到手里的东西自用;没指名哪一格就只用手里的东西(扔、拉弓)。按之前朝点的那一点转过去:

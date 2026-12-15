@@ -19,8 +19,8 @@ import net.minecraft.world.phys.Vec3;
 import static com.dwinovo.numen.plugins.minecraft.gametest.GameTestKit.*;
 
 /**
- * 捡东西:原版玩家走近掉落物就捡起来,所以捡就是走到掉落物跟前——{@code minecraft.scan.entities("item")} 列出地上的,
- * {@code minecraft.move.walk(item)} 走到捡得着它的地方。一件件走由她的程序写;走不到的那一步(寻路)失败,整段如实停在那里。
+ * 捡东西:原版玩家走近掉落物就捡起来,所以捡就是走到掉落物跟前——{@code minecraft.entities("item")} 列出地上的,
+ * {@code minecraft.walk(item)} 走到捡得着它的地方。一件件走由她的程序写;走不到的那一步(寻路)失败,整段如实停在那里。
  */
 public class CollectGameTests {
 
@@ -31,7 +31,7 @@ public class CollectGameTests {
     }
 
     /** 走到离她最近的那件掉落物跟前。 */
-    private static final String WALK_TO_NEAREST = "minecraft.move.walk(minecraft.scan.entities(\"item\", {radius = 8})[1])";
+    private static final String WALK_TO_NEAREST = "minecraft.walk(minecraft.entities(\"item\", {radius = 8})[1])";
 
     /** 散在两处的铁锭和圆石:扫一遍、一件件走过去,都到了身上,地上一件不剩。 */
     @GameTest(template = "floor16", timeoutTicks = 200, batch = "numen_collect")
@@ -39,8 +39,8 @@ public class CollectGameTests {
         dropOnFloor(helper, new BlockPos(7, 2, 4), Items.IRON_INGOT, 3);
         dropOnFloor(helper, new BlockPos(4, 2, 7), Items.COBBLESTONE, 4);
         NumenPlayer companion = spawnAt(helper, "gametest_sweeper", new BlockPos(2, 2, 2), false);
-        ToolRun sweep = lua(companion, "for _, item in ipairs(minecraft.scan.entities(\"item\", {radius = 8})) do "
-                + "minecraft.move.walk(item) end");
+        ToolRun sweep = lua(companion, "for _, item in ipairs(minecraft.entities(\"item\", {radius = 8})) do "
+                + "minecraft.walk(item) end");
 
         succeedWhen(helper, () -> {
             helper.assertTrue(sweep.receipt() != null, "the program has not finished");
@@ -125,7 +125,7 @@ public class CollectGameTests {
 
         succeedWhen(helper, () -> {
             helper.assertTrue(walk.receipt() != null, "the walk has not finished");
-            helper.assertTrue(!walk.ranToTheEnd() && walk.receipt().contains("minecraft.move.walk: "),
+            helper.assertTrue(!walk.ranToTheEnd() && walk.receipt().contains("minecraft.walk: "),
                     "a walk to an item with no way to it did not fail: " + walk.receipt());
             helper.assertTrue(companion.getInventory().countItem(Items.IRON_INGOT) == 0
                             && onFloor(helper, Items.IRON_INGOT) == 3,

@@ -75,20 +75,10 @@ class SeatCatalogTest {
     }
 
     @Test
-    void aNamespaceWithOnlyHiddenGroupsIsNotListed() {
-        var handle = ApiRegistry.registerHidden("gth", "gt_catalog_hidden", "Not for the model.", Fns.class);
-        try {
-            assertFalse(strings(SeatCatalog.of(HER).get("namespaces")).contains("gth"));
-        } finally {
-            handle.close();
-        }
-    }
-
-    @Test
     void theVersionIsTheSameWhileNothingChangesAndMovesWhenANamespaceComes() {
         String before = SeatCatalog.of(HER).get("version").getAsString();
         assertEquals(before, SeatCatalog.of(HER).get("version").getAsString());
-        var handle = ApiRegistry.register("gtv", "gt_catalog_extra", "Added later.", Fns.class);
+        var handle = ApiRegistry.registerLibrary("gtv", "gt_catalog_extra", "Added later.", Fns.class);
         try {
             assertNotEquals(before, SeatCatalog.of(HER).get("version").getAsString());
         } finally {

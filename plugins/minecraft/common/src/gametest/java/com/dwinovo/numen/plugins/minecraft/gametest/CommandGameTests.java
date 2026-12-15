@@ -52,16 +52,16 @@ import net.minecraft.world.level.block.Blocks;
 import static com.dwinovo.numen.plugins.minecraft.gametest.GameTestKit.*;
 
 /**
- * 她怎么执行原版与模组的指令({@code minecraft.command.run}),以及一次 API 调用从哪些入口进来、结果怎么回去。
+ * 她怎么执行原版与模组的指令({@code minecraft.run_command}),以及一次 API 调用从哪些入口进来、结果怎么回去。
  *
  * <ul>
- *   <li>{@code minecraft.command.run} 先按她的来源解析(写不通当场失败、附用法),再过权限层({@code command(根名)}),再以她的身份执行,
+ *   <li>{@code minecraft.run_command} 先按她的来源解析(写不通当场失败、附用法),再过权限层({@code command(根名)}),再以她的身份执行,
  *       交回指令说的每一句。能用哪些是服务器按她的权限等级定的(测试里直接把她记进 OP 表,等级 2);主人的允许与拒绝规则直接生效,
  *       主人的名单里没有的问主人,点了头的那一句随值写进程序的回执;名单里放行只读与只说话的指令。</li>
- *   <li>{@code /numen} 只给玩家——她经 {@code minecraft.command.run} 敲不到。</li>
+ *   <li>{@code /numen} 只给玩家——她经 {@code minecraft.run_command} 敲不到。</li>
  *   <li>包装模组管理指令的函数经 {@link ServerCall#onHer} 借服务器的权威、只作用于她(夹具组 {@code gt_twin})。</li>
  *   <li>{@code /numen drive <同伴> <程序>} 和她自己写的程序同一个入口,那张回执回到 drive 的发令人。</li>
- *   <li>{@code minecraft.command.run("help <指令>")} 在原版用法之后接上从 Brigadier 挖出的参数类型、例子与候选;写错了接上最接近的候选。</li>
+ *   <li>{@code minecraft.run_command("help <指令>")} 在原版用法之后接上从 Brigadier 挖出的参数类型、例子与候选;写错了接上最接近的候选。</li>
  * </ul>
  */
 public class CommandGameTests {
@@ -72,8 +72,8 @@ public class CommandGameTests {
     static {
         if (GameTestKit.numenTestsEnabled()) {
             NumenPlugins.register("gt", numen -> {
-                numen.api("gt_sync", "Test fixture: a short action the caller waits on.", SyncWork.class);
-                numen.api(TWIN, "Test fixture: a wrapper of a native admin command.", Twin.class);
+                numen.library("gt_sync", "Test fixture: a short action the caller waits on.", SyncWork.class);
+                numen.library(TWIN, "Test fixture: a wrapper of a native admin command.", Twin.class);
             });
             TaskFactory.register(HoldRecord.class, (body, record) -> new Hold(record));
         }
@@ -369,7 +369,7 @@ public class CommandGameTests {
         return PermissionStore.of(owner.getServer(), owner.getUUID());
     }
 
-    /** {@code minecraft.command.run} 交回的指令说的话,一句一行。 */
+    /** {@code minecraft.run_command} 交回的指令说的话,一句一行。 */
     private static String said(ToolRun run) {
         return run.field("output") instanceof List<?> lines
                 ? lines.stream().map(String::valueOf).collect(Collectors.joining("\n")) : "";
@@ -392,17 +392,17 @@ public class CommandGameTests {
         storeOf(owner).edit(companion.getUUID(), new com.dwinovo.numen.permission.Edit.SetTier(Verb.COMMAND,
                 com.dwinovo.numen.permission.Tier.ALLOW));
         companion.getServer().getPlayerList().getOps().add(new ServerOpListEntry(companion.getGameProfile(), 4, false));
-        ToolRun borrowed = lua(companion, "minecraft.command.run(\"give @s minecraft:diamond\")");
-        String help = said(lua(companion, "minecraft.command.run(\"help\")"));
+        ToolRun borrowed = lua(companion, "minecraft.run_command(\"give @s minecraft:diamond\")");
+        String help = said(lua(companion, "minecraft.run_command(\"help\")"));
         helper.assertTrue(borrowed.refused() && borrowed.outcome().contains("the server does not let you use /give"),
                 "her own op level ran an op command for a non-op owner: " + borrowed.reply());
         helper.assertTrue(!help.contains("/give "), "her help lists /give on her own op level: " + help);
         helper.assertTrue(companion.getInventory().countItem(Items.DIAMOND) == 0, "got a diamond on her own op");
         grantOp(owner);
-        ToolRun online = lua(companion, "minecraft.command.run(\"give @s minecraft:diamond\")");
+        ToolRun online = lua(companion, "minecraft.run_command(\"give @s minecraft:diamond\")");
         helper.assertTrue(online.done() && online.succeeded(), "an op owner's companion could not give: " + online.outcome());
         leave(owner);
-        ToolRun offline = lua(companion, "minecraft.command.run(\"give @s minecraft:diamond\")");
+        ToolRun offline = lua(companion, "minecraft.run_command(\"give @s minecraft:diamond\")");
 
         succeedWhen(helper, () -> {
             helper.assertTrue(offline.done() && offline.succeeded(),
@@ -427,8 +427,8 @@ public class CommandGameTests {
                 com.dwinovo.numen.permission.Tier.ALLOW));
         boolean[] asked = new boolean[1];
         helper.onEachTick(() -> asked[0] |= ConsentDesk.of(companion).pending() != null);
-        ToolRun give = lua(companion, "minecraft.command.run(\"give @s minecraft:diamond 2\")");
-        ToolRun typo = lua(companion, "minecraft.command.run(\"give @s minecraft:not_an_item\")");
+        ToolRun give = lua(companion, "minecraft.run_command(\"give @s minecraft:diamond 2\")");
+        ToolRun typo = lua(companion, "minecraft.run_command(\"give @s minecraft:not_an_item\")");
 
         succeedWhen(helper, () -> {
             helper.assertTrue(give.done(), "give has not finished");
@@ -440,7 +440,7 @@ public class CommandGameTests {
             helper.assertTrue(companion.getInventory().countItem(Items.DIAMOND) == 2, "no diamonds in the inventory");
             helper.assertTrue(!asked[0], "an allowed command still asked the owner");
             helper.assertTrue(typo.refused()
-                            && typo.outcome().contains("usage: minecraft.command.run(\"give <targets> <item> [<count>]\")"),
+                            && typo.outcome().contains("usage: minecraft.run_command(\"give <targets> <item> [<count>]\")"),
                     "a bad argument does not come back with the usage: " + typo.outcome());
             cleanUp(helper, companion, owner);
         });
@@ -458,7 +458,7 @@ public class CommandGameTests {
         net.minecraft.server.level.ServerPlayer owner = presentSeatedOwner(helper, companion, "gametest_mc_landlord");
         grantOp(owner);
         String line = setblock(helper, target);
-        ToolRun run = lua(companion, "minecraft.command.run(\"" + line + "\")");
+        ToolRun run = lua(companion, "minecraft.run_command(\"" + line + "\")");
         int[] waited = new int[1];
 
         succeedWhen(helper, () -> {
@@ -502,7 +502,7 @@ public class CommandGameTests {
                 com.dwinovo.numen.permission.Tier.DENY));
         boolean[] asked = new boolean[1];
         helper.onEachTick(() -> asked[0] |= ConsentDesk.of(companion).pending() != null);
-        ToolRun run = lua(companion, "minecraft.command.run(\"" + setblock(helper, target) + "\")");
+        ToolRun run = lua(companion, "minecraft.run_command(\"" + setblock(helper, target) + "\")");
 
         succeedWhen(helper, () -> {
             helper.assertTrue(run.done(), "setblock has not settled");
@@ -517,7 +517,7 @@ public class CommandGameTests {
 
     /**
      * {@code /numen} 只给玩家:玩家(哪怕是 OP)看得见的里面没有一格是她的 API,整棵树上也没有一种 Numen
-     * 自己的参数类型,发给玩家的指令树包造得出来。{@code /numen} 整个根她都用不了:经 {@code minecraft.command.run} 敲玩家的指令,
+     * 自己的参数类型,发给玩家的指令树包造得出来。{@code /numen} 整个根她都用不了:经 {@code minecraft.run_command} 敲玩家的指令,
      * 当场如实失败,不问主人,什么都没发生。
      */
     @GameTest(template = "floor16", timeoutTicks = 100, batch = "numen_command")
@@ -541,8 +541,8 @@ public class CommandGameTests {
                 "the MC tree carries an argument type the registry does not know: " + types);
         server.getCommands().sendCommands(companion);
 
-        ToolRun token = lua(companion, "minecraft.command.run(\"numen token list\")");
-        ToolRun drive = lua(companion, "minecraft.command.run(\"numen drive gametest_mc_viewer numen.task.status()\")");
+        ToolRun token = lua(companion, "minecraft.run_command(\"numen token list\")");
+        ToolRun drive = lua(companion, "minecraft.run_command(\"numen drive gametest_mc_viewer numen.tasks()\")");
         for (ToolRun refused : List.of(token, drive)) {
             helper.assertTrue(refused.refused() && refused.outcome().contains("the server does not let you use /numen"),
                     "a player's verb was not refused: " + refused.reply());
@@ -594,7 +594,7 @@ public class CommandGameTests {
 
     /**
      * 借服务器的权威:夹具组的 {@code mark} 经 {@link ServerCall#onHer} 执行那条要 OP 的原生管理指令,她没有 OP 也执行得了,补全也
-     * 读得到;作用对象是她自己,不问主人。她自己经 {@code minecraft.command.run} 敲同一条,服务器不让。
+     * 读得到;作用对象是她自己,不问主人。她自己经 {@code minecraft.run_command} 敲同一条,服务器不让。
      */
     @GameTest(template = "floor16", timeoutTicks = 100, batch = "numen_command")
     public static void command_a_wrapper_borrows_the_servers_authority_only_on_her(GameTestHelper helper) {
@@ -602,7 +602,7 @@ public class CommandGameTests {
         net.minecraft.server.level.ServerPlayer owner = presentOwner(helper, companion, "gt_mc_marker");
         registerNativeTwin(helper.getLevel().getServer());
         ToolRun wrapped = lua(companion, "gt." + TWIN + ".mark()");
-        ToolRun herself = lua(companion, "minecraft.command.run(\"" + TWIN + " mark gt_mc_marked alpha\")");
+        ToolRun herself = lua(companion, "minecraft.run_command(\"" + TWIN + " mark gt_mc_marked alpha\")");
 
         helper.assertTrue(wrapped.succeeded() && "alpha,beta | marked gt_mc_marked alpha".equals(wrapped.value()),
                 "the wrapper did not run on her with the server's authority: " + wrapped.reply());
@@ -623,8 +623,8 @@ public class CommandGameTests {
         // 这条验的是 drive 把程序交到她的入口,不是要不要问:把"执行命令"定成许
         PermissionStore.of(server, companion.getOwnerUuid()).edit(companion.getUUID(),
                 new com.dwinovo.numen.permission.Edit.SetTier(Verb.COMMAND, com.dwinovo.numen.permission.Tier.ALLOW));
-        List<String> programs = List.of("numen.task.status()", "numen.task.stauts()", "minecraft.command.run(\"help help\")",
-                "minecraft.command.run(\"gvie @s stone\")");
+        List<String> programs = List.of("numen.tasks()", "numen.taks()", "minecraft.run_command(\"help help\")",
+                "minecraft.run_command(\"gvie @s stone\")");
         List<String> heard = new ArrayList<>();
         CommandSourceStack console = console(server, heard);
         // 一只同伴同一刻只跑一段:一段的回执说完,才敲下一段
@@ -644,8 +644,8 @@ public class CommandGameTests {
                         "drive did not run " + programs.get(i) + " to the end: " + heard.get(i));
             }
             helper.assertTrue(heard.get(1).startsWith(name + ": The script stopped at line 1")
-                            && heard.get(1).contains("there is no API function numen.task.stauts")
-                            && heard.get(1).contains("numen.task.status"),
+                            && heard.get(1).contains("there is no API function or library numen.taks")
+                            && heard.get(1).contains("numen.tasks"),
                     "drive did not say which function it could not find: " + heard.get(1));
             helper.assertTrue(heard.get(3).startsWith(name + ": The script stopped at line 1")
                             && heard.get(3).contains("bad_argument") && heard.get(3).contains("/gvie"),
@@ -668,7 +668,7 @@ public class CommandGameTests {
         NumenPlayer companion = spawnAt(helper, "gametest_mc_typist", new BlockPos(4, 2, 4), false);
         net.minecraft.server.level.ServerPlayer owner = presentOwner(helper, companion, "gametest_mc_typist_owner");
         grantOp(owner);
-        ToolRun item = lua(companion, "minecraft.command.run(\"give @s minecraft:dimond\")");
+        ToolRun item = lua(companion, "minecraft.run_command(\"give @s minecraft:dimond\")");
         ToolRun action = lua(companion, "gt.gt_long.lingre(40)");
         String itemSaid = item.outcome();
         String actionSaid = action.outcome();
@@ -677,12 +677,12 @@ public class CommandGameTests {
 
         helper.assertTrue(item.refused()
                         && itemSaid.contains("minecraft:dimond") && itemSaid.contains("<--[HERE]")
-                        && itemSaid.contains("\nusage: minecraft.command.run(\"give <targets> <item> [<count>]\")")
+                        && itemSaid.contains("\nusage: minecraft.run_command(\"give <targets> <item> [<count>]\")")
                         && itemSaid.endsWith("\nhint: Did you mean: minecraft:diamond?"),
                 "the item typo does not end with the nearest item: " + itemSaid);
         helper.assertTrue(!action.succeeded() && action.task() == null
                         && actionSaid.contains("stopped at line 1")
-                        && actionSaid.contains("there is no API function gt.gt_long.lingre")
+                        && actionSaid.contains("there is no API function or library gt.gt_long.lingre")
                         && actionSaid.contains("did you mean gt.gt_long.linger?"),
                 "the function typo does not end with the nearest function: " + actionSaid);
         cleanUp(helper, companion, owner);

@@ -6,7 +6,7 @@ import com.dwinovo.numen.api.sdk.ClientCall;
 import com.dwinovo.numen.api.sdk.Fn;
 import com.dwinovo.numen.api.sdk.Note;
 
-/** {@code jei.lookup}:主人客户端上的 JEI 对一样物品的回答;全是客户端函数,在客户端主线程上执行。 */
+/** {@code jei.recipes}、{@code jei.uses}、{@code jei.info}:主人客户端上的 JEI 对一样物品的回答;全是客户端函数,在客户端主线程上执行。 */
 public final class JeiApi {
 
     private JeiApi() {}
@@ -19,13 +19,13 @@ public final class JeiApi {
     }
 
     @Fn("The recipes that take an item as an input, from your owner's JEI.")
-    @Note("Same shape and limits as jei.lookup.recipes.")
+    @Note("Same shape and limits as jei.recipes.")
     public static RecipePage uses(ClientCall call, JeiQuery args) {
         return JeiLookups.uses(args.item());
     }
 
     @Fn("The description pages written for an item, from your owner's JEI.")
-    @Note("Only notes: the game's own facts are minecraft.inv.info.")
+    @Note("Only notes: the game's own facts are minecraft.item_info.")
     public static InfoPage info(ClientCall call, JeiQuery args) {
         return JeiLookups.info(args.item());
     }

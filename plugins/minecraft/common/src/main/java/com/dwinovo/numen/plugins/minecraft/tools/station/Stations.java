@@ -31,7 +31,7 @@ import java.util.function.Supplier;
 
 /**
  * "对一个目标做一件事"的函数共用的那一步:把目标、要它打开的界面种类、界面里的几步交给一件活({@link StationTaskRecord}),这次调用等它
- * 做完。各组函数({@code minecraft.container}、{@code minecraft.furnace}……)只说自己的几步,开界面、合界面都在那件活里。
+ * 做完。各个函数({@code minecraft.put}、{@code minecraft.furnace_input}……)只说自己的几步,开界面、合界面都在那件活里。
  */
 public final class Stations {
 
@@ -48,7 +48,7 @@ public final class Stations {
                           @Doc("How many.") int count,
                           @Flatten @Asked(Subject.ITEM) Map<String, Object> asked) {}
 
-    /** 对一格方块。别的组里也对着一格做事的函数({@code minecraft.inv.craft} 在工作台上合)同用这一个。 */
+    /** 对一格方块。别的组里也对着一格做事的函数({@code minecraft.craft} 在工作台上合)同用这一个。 */
     public static <V> Pending<V> at(ServerCall call, BlockPos block, Class<? extends AbstractContainerMenu> menu,
                                     String kind, List<? extends Step> steps, Supplier<V> value) {
         return call.sync(new StationTaskRecord<V>(call, block, null, menu, kind, steps, value));

@@ -37,7 +37,7 @@ import java.util.regex.Pattern;
  */
 public final class Binder {
 
-    /** 名字空间、组名、函数名、选项名同形:小写字母开头,小写字母、数字、下划线。 */
+    /** 名字空间、库名、函数名、选项名同形:小写字母开头,小写字母、数字、下划线。 */
     static final Pattern NAME = Pattern.compile("[a-z][a-z0-9_]{0,47}");
 
     private Binder() {}
@@ -46,19 +46,21 @@ public final class Binder {
      * 这个类里的函数,按方法名排(和类里写的先后无关,帮助字节稳定)。
      *
      * @param namespace 登记进的名字空间:现造 record 的类名带它
+     * @param library   登记成这个库的函数;挂在名字空间上的是 null
      * @throws IllegalArgumentException 有一个绑定不了(见类注释),或一个 {@code @Fn} 方法都没有
      */
-    public static List<ApiFunction> bind(String namespace, String group, Class<?> functions) {
+    public static List<ApiFunction> bind(String namespace, String library, Class<?> functions) {
         List<Method> methods = Arrays.stream(functions.getDeclaredMethods())
                 .filter(m -> m.isAnnotationPresent(Fn.class))
                 .sorted(Comparator.comparing(Binder::nameOf))
                 .toList();
         if (methods.isEmpty()) {
-            throw new IllegalArgumentException(functions.getName() + " has no @Fn method for " + namespace + "." + group);
+            throw new IllegalArgumentException(functions.getName() + " has no @Fn method for "
+                    + (library == null ? namespace : namespace + "." + library));
         }
         List<ApiFunction> out = new ArrayList<>();
         for (Method m : methods) {
-            out.add(bind(namespace, group, m));
+            out.add(bind(namespace, library, m));
         }
         return out;
     }
@@ -79,9 +81,9 @@ public final class Binder {
         return null;
     }
 
-    private static ApiFunction bind(String namespace, String group, Method m) {
+    private static ApiFunction bind(String namespace, String library, Method m) {
         String name = nameOf(m);
-        String where = namespace + "." + group + "." + name + " (" + m.getDeclaringClass().getSimpleName() + "."
+        String where = namespace + (library == null ? "" : "." + library) + "." + name + " (" + m.getDeclaringClass().getSimpleName() + "."
                 + m.getName() + ")";
         if (!Modifier.isStatic(m.getModifiers()) || !Modifier.isPublic(m.getModifiers())
                 || !Modifier.isPublic(m.getDeclaringClass().getModifiers())) {
