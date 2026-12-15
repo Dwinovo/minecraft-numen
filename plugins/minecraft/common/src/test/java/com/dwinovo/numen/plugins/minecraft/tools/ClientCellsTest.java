@@ -60,7 +60,7 @@ class ClientCellsTest {
     @BeforeAll
     static void register() {
         NumenApiFixture.install();
-        ApiRegistry.register("gt", "gt_cells", "Test fixture.", Reads.class);
+        ApiRegistry.registerLibrary("gt", "gt_cells", "Test fixture.", Reads.class);
     }
 
     @Test

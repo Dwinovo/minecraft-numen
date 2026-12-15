@@ -18,7 +18,7 @@ public final class WatchTaskRecord extends TaskRecord<Seen> {
 
     /** 盯着的那一只。 */
     public final Entity target;
-    /** 等的是什么:和 {@code minecraft.scan.entity} 交回的同一个样子的一张表(哪个字段、什么值),只写要等的那几个。 */
+    /** 等的是什么:和 {@code minecraft.entity} 交回的同一个样子的一张表(哪个字段、什么值),只写要等的那几个。 */
     public final Map<String, Object> wanted;
     /** 最多看到哪一刻(游戏刻,与身体所在维度同一个钟)。 */
     public final long until;

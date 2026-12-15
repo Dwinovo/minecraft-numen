@@ -27,7 +27,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * {@code minecraft.command}:原版与模组的指令,写法和玩家在聊天栏里敲的一样(前面的 {@code /} 可写可不写),以她自己的权限执行。
+ * 原版与模组的指令,写法和玩家在聊天栏里敲的一样(前面的 {@code /} 可写可不写),以她自己的权限执行。
  *
  * <ol>
  *   <li><b>先解析</b>:以她的 {@code CommandSourceStack} 在服务器的指令树上解析。写不通(没有这条、服务器不让她用、参数写错)当场
@@ -47,8 +47,7 @@ public final class CommandApi {
     private CommandApi() {}
 
     public static void install(NumenApi numen) {
-        numen.api("command", "Minecraft and mod commands, as a player types them in chat, with your owner's permission "
-                + "level.", CommandApi.class);
+        numen.api(CommandApi.class);
     }
 
     /** 跑的那一行。 */
@@ -65,19 +64,19 @@ public final class CommandApi {
                       @Doc("The number the command returned.") int result) {}
 
     @Fn("Run one Minecraft or mod command and return what it said.")
-    @Example("minecraft.command.run(\"help give\")")
-    @Example("minecraft.command.run(\"time query daytime\")")
-    @Note("The server decides which commands you may use at your owner's permission level; `minecraft.command.run(\"help\")` lists "
-            + "them, and `minecraft.command.run(\"help give\")` shows one's usage with the types, examples and what you could "
+    @Example("minecraft.run_command(\"help give\")")
+    @Example("minecraft.run_command(\"time query daytime\")")
+    @Note("The server decides which commands you may use at your owner's permission level; `minecraft.run_command(\"help\")` lists "
+            + "them, and `minecraft.run_command(\"help give\")` shows one's usage with the types, examples and what you could "
             + "write next.")
     @Note("A command may need your owner's consent first; the call waits for the answer.")
-    public static Pending<Ran> run(ServerCall call, Run args) {
+    public static Pending<Ran> runCommand(ServerCall call, Run args) {
         String line = args.command().strip();
         if (line.startsWith("/")) {
             line = line.substring(1).strip();
         }
         if (line.isEmpty()) {
-            throw new ApiError(ErrorKind.BAD_ARGUMENT, "there is no command to run.", Call.of("minecraft.command.run", HELP));
+            throw new ApiError(ErrorKind.BAD_ARGUMENT, "there is no command to run.", Call.of("minecraft.run_command", HELP));
         }
         NumenPlayer her = call.her();
         CommandDispatcher<CommandSourceStack> dispatcher = her.level().getServer().getCommands().getDispatcher();
@@ -104,7 +103,7 @@ public final class CommandApi {
             }
             return null;
         } catch (CommandSyntaxException e) {
-            String helpHint = "`" + Call.of("minecraft.command.run", HELP) + "` lists the commands you can run.";
+            String helpHint = "`" + Call.of("minecraft.run_command", HELP) + "` lists the commands you can run.";
             String root = line.split(" ", 2)[0];
             CommandNode<CommandSourceStack> node = dispatcher.getRoot().getChild(root);
             String nearest = Completions.didYouMean(parse);
@@ -115,7 +114,7 @@ public final class CommandApi {
             if (!node.canUse(her)) {
                 return Problem.of("the server does not let you use /" + root, null, helpHint);
             }
-            return Problem.of(e.getMessage(), Call.of("minecraft.command.run",
+            return Problem.of(e.getMessage(), Call.of("minecraft.run_command",
                     dispatcher.getSmartUsage(dispatcher.getRoot(), her).get(node)), hint);
         }
     }

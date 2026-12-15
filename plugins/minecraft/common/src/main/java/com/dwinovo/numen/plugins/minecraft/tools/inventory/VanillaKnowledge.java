@@ -13,7 +13,7 @@ import java.util.Optional;
 
 /**
  * 游戏自己对物品的知识:事实读自物品注册表与默认组件,服务端就有,不依赖任何模组。配方的查询在 {@link RecipeBook},
- * 动词({@code minecraft.inv.recipes}、{@code uses}、{@code info})在 {@link InvApi}。
+ * 动词({@code minecraft.recipes}、{@code uses}、{@code info})在 {@link InvApi}。
  */
 public final class VanillaKnowledge {
 

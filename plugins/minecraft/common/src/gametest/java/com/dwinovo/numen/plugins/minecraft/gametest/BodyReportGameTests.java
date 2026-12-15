@@ -49,7 +49,7 @@ public class BodyReportGameTests {
         pig.setItemSlot(net.minecraft.world.entity.EquipmentSlot.SADDLE, new ItemStack(Items.SADDLE));
         helper.getLevel().addFreshEntity(pig);
         NumenPlayer companion = spawnAt(helper, "gametest_rider", new BlockPos(8, 2, 8), false);
-        ToolRun ride = lua(companion, "minecraft.use.entity(" + ref(pig) + ")");
+        ToolRun ride = lua(companion, "minecraft.use_entity(" + ref(pig) + ")");
 
         succeedWhen(helper, () -> {
             Checks.assertTrue(helper, ride.done() && ride.succeeded(), "use entity did not finish: " + ride.outcome());
@@ -70,7 +70,7 @@ public class BodyReportGameTests {
         ItemStack pick = new ItemStack(Items.STONE_PICKAXE);
         pick.setDamageValue(pick.getMaxDamage() - 1);
         companion.getInventory().add(pick);
-        ToolRun dig = lua(companion, "minecraft.work.dig(" + xyz(stone) + ")");
+        ToolRun dig = lua(companion, "minecraft.dig(" + xyz(stone) + ")");
 
         succeedWhen(helper, () -> {
             Checks.assertTrue(helper, dig.done(), "dig has not finished");

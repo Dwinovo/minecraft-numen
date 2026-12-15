@@ -118,7 +118,7 @@ numen.answer(Questions.BLOCK_OWNER, "my_claims", (level, center, chunkRadius) ->
 
 | 档 | 动作 |
 |---|---|
-| 从不问 | 看(`scan`、`status`、`inv` 的查询、`build.diff`)、合成烧炼、吃、装备、换手——不改世界,不是权限层的动作 |
+| 从不问 | 看(`scan`、`status`、`inv` 的查询、`build_diff`)、合成烧炼、吃、装备、换手——不改世界,不是权限层的动作 |
 | 出厂放行 | 挖、放、右键方块、打实体、右键实体、用手里的东西;主人的东西由归属要问 |
 | 出厂问 | 扔东西、执行命令 |
 
@@ -141,14 +141,14 @@ numen.answer(Questions.BLOCK_OWNER, "my_claims", (level, center, chunkRadius) ->
 
 | 内容 | 什么时候送动作 |
 |---|---|
-| `move.walk`、`move.fly`、`move.glide`、`move.away`、`move.follow` | 规划时只读裁决定价;走到要改的格子那一刻由鼠标问 |
-| `work.dig` | 挖给它的每一格,动手前问;够不着先走过去,路上要改的格同上 |
-| `build.place` | 施工前把要清的与要放的整批裁决,一张卡;拒绝的格按"主人不让动"跳过并写进回执;每一格真写下去时由写格入口再问一次 |
+| `walk`、`fly`、`glide`、`move_away`、`follow` | 规划时只读裁决定价;走到要改的格子那一刻由鼠标问 |
+| `dig` | 挖给它的每一格,动手前问;够不着先走过去,路上要改的格同上 |
+| `build` | 施工前把要清的与要放的整批裁决,一张卡;拒绝的格按"主人不让动"跳过并写进回执;每一格真写下去时由写格入口再问一次 |
 | `fight` | 开打前送目标,一张卡,等答复期间不打它;自卫换目标时新冒出来的再送 |
-| `use.block`、`use.entity`、`use.hit`、`use.item` | 按下去之前送指名的那一格、那只实体上的动作:右键一格方块,先是手里的东西会做的事(问一圈 `ClickActions`),再是 `use_block`;没被吃掉、落到手里的东西自用时再问 `use_item` |
-| 往容器里放、从容器里取(`container.put`、`container.take`、`furnace.take`、`lectern.take` 等) | 右键打开它的那一下送 `use_block`(或 `use_entity`);界面开了之后搬东西不再送任何动作 |
-| `inv.drop` | 每次送 `drop` |
-| `minecraft.command.run` | 解析通了才送 `command(根名)`;服务器不让她用的当场失败,不送 |
+| `use_block`、`use_entity`、`hit`、`use_item` | 按下去之前送指名的那一格、那只实体上的动作:右键一格方块,先是手里的东西会做的事(问一圈 `ClickActions`),再是 `use_block`;没被吃掉、落到手里的东西自用时再问 `use_item` |
+| 往容器里放、从容器里取(`put`、`take`、`furnace_take`、`lectern_take` 等) | 右键打开它的那一下送 `use_block`(或 `use_entity`);界面开了之后搬东西不再送任何动作 |
+| `drop` | 每次送 `drop` |
+| `minecraft.run_command` | 解析通了才送 `command(根名)`;服务器不让她用的当场失败,不送 |
 | 她改设置 | 调严直接写入并回执;调松、往名单里加发卡 |
 
 **征询协议:**
@@ -187,8 +187,8 @@ numen.answer(Questions.BLOCK_OWNER, "my_claims", (level, center, chunkRadius) ->
 
 主人改设置、答征询都在面板与卡片上,没有对应的指令。
 
-她读自己的设置用 `numen.permission.settings()`;调严用 `numen.permission.set`(往严的一头)与 `numen.permission.remove`,调松用
-`numen.permission.set`(往松的一头,发卡)与 `numen.permission.add`(发卡)。
+她读自己的设置用 `numen.permissions()`;调严用 `numen.set_permission`(往严的一头)与 `numen.ask_again`,调松用
+`numen.set_permission`(往松的一头,发卡)与 `numen.never_ask`(发卡)。
 
 **面板的"权限"页**(客户端,未经真机验)。
 

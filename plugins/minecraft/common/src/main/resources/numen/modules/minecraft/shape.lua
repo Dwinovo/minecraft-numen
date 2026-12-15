@@ -62,7 +62,7 @@ end
 local function check_size(n)
   if n > max_cells() then
     bad("that comes to more than " .. limit .. " cells, the most one Cells holds; draw it in pieces (a smaller "
-        .. "radius or fewer copies, parts joined with Cells:union) and minecraft.build.place each piece", nil,
+        .. "radius or fewer copies, parts joined with Cells:union) and minecraft.build each piece", nil,
         {limit = limit})
   end
 end
@@ -157,7 +157,7 @@ local function origin_of(list)
   return lo and pos(lo.x, lo.y, lo.z)
 end
 
----Cells from a list of Blocks (a block to put in each cell) or Pos (just the cells): a scan's blocks, minecraft.build.diff's
+---Cells from a list of Blocks (a block to put in each cell) or Pos (just the cells): a scan's blocks, minecraft.build_diff's
 ---result, your own list. origin is the point turns and pastes are about (default: the smallest corner of the cells).
 ---@param list (Block|Pos)[]
 ---@param origin? Pos
@@ -1040,7 +1040,7 @@ end
 ---block of that tag), "##*logs" (any state of any of them), "*oak_log" (any value of the properties left out); or Cells
 ---to repeat through the world. "^[waterlogged=true]" (a pattern of its own, not one part of a list) keeps each cell's
 ---current block and changes only those properties; it reads loaded chunks. Each cell rolls its own block once, so
----minecraft.build.diff and minecraft.build.place see the same.
+---minecraft.build_diff and minecraft.build see the same.
 ---@param pattern string|Cells|table
 ---@return Cells
 function M.Region:set(pattern)
@@ -2061,7 +2061,7 @@ end
 
 -- ---- reading the world ----
 -- What these ask of the world is answered by the Java side, a whole selection per call (minecraft.shape.read, matching,
--- interior, tops …); nothing here writes, the cells they give are for minecraft.build.place.
+-- interior, tops …); nothing here writes, the cells they give are for minecraft.build.
 
 -- the floor plan WorldEdit works down: a flat selection's (cyl, poly) own columns, any other's box; and the lowest and
 -- highest y of the selection
@@ -2192,7 +2192,7 @@ end
 ---@return Cells
 function M.copy(region, mask)
   local cells = as_region(region):cells()
-  return M.cells(minecraft.shape.read(cells, mask), cell_at(minecraft.status.self().pos))
+  return M.cells(minecraft.shape.read(cells, mask), cell_at(minecraft.self().pos))
 end
 
 ---Copy a selection and clear it (WorldEdit's //cut): a table with clipboard, the same Cells minecraft.shape.copy gives, and

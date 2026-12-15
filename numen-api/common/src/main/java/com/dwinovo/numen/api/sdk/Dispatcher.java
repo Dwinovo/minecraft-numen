@@ -47,13 +47,13 @@ public final class Dispatcher {
      * @throws ApiError 没有这个函数({@code no_function});参数读不成({@code bad_argument})
      */
     public static Invocation invocation(ScriptRun.Call call) {
-        ApiFunction fn = ApiRegistry.function(call.group() + "." + call.name());
+        ApiFunction fn = ApiRegistry.function(call.table() + "." + call.name());
         if (fn == null) {
             throw new ApiError(ErrorKind.NO_FUNCTION, "there is no API function " + call.function(),
-                    "read what " + call.group() + " has: " + Call.help(call.group()));
+                    "read what " + call.table() + " has: " + Call.help(call.table()));
         }
         FnArgs args = read(fn, call);
-        return new Invocation(fn.groupName(), fn.name(), fn.fullName(),
+        return new Invocation(fn.table(), fn.name(), fn.fullName(),
                 (JsonObject) JsonValues.toJson(fn.encode(args)));
     }
 

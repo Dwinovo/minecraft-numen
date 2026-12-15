@@ -13,12 +13,12 @@ final class CuriosGuide {
             Curios adds accessory slots (rings, charms, necklaces and other baubles) to the player. This plugin adds no functions of its own: it makes your accessory slots count as a place you can wear things.
 
             ## What changes
-            - `minecraft.gear.wear(item)` and `minecraft.gear.remove` now know the accessory slots. Wearing something without naming a slot picks a fitting free slot by itself, armor slots and accessory slots alike; name a slot only when you want a particular one.
-            - What you wear in accessory slots is listed with your armor in your worn list, so `minecraft.status.self()` shows it.
+            - `minecraft.wear(item)` and `minecraft.take_off` now know the accessory slots. Wearing something without naming a slot picks a fitting free slot by itself, armor slots and accessory slots alike; name a slot only when you want a particular one.
+            - What you wear in accessory slots is listed with your armor in your worn list, so `minecraft.self()` shows it.
 
             ## Example
             ```lua
-            minecraft.gear.wear("some_mod:lucky_ring")
+            minecraft.wear("some_mod:lucky_ring")
             ```
             """;
 }
