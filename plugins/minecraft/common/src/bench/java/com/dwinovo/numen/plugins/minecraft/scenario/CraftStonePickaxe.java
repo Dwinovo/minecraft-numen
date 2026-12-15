@@ -97,15 +97,15 @@ public final class CraftStonePickaxe implements Scenario {
         BlockPos stand = scene.pos(9, 1, 7);
         BlockPos top = scene.pos(PILE_LO.getX(), PILE_HI.getY(), PILE_LO.getZ());
         return """
-                minecraft.inv.make("oak_planks", 12)
-                minecraft.inv.make("crafting_table")
-                minecraft.inv.make("stick", 4)
-                minecraft.build.place({{name = "crafting_table", pos = %1$s}})
-                minecraft.inv.make("wooden_pickaxe")
-                minecraft.move.walk(%2$s)
-                local r = minecraft.work.dig({%3$s, %4$s, %5$s})
-                for _, item in ipairs(r.on_ground) do pcall(minecraft.move.walk, item) end
-                minecraft.inv.make("stone_pickaxe")""".formatted(Positions.literal(table), Positions.literal(stand),
+                minecraft.make("oak_planks", 12)
+                minecraft.make("crafting_table")
+                minecraft.make("stick", 4)
+                minecraft.build({{name = "crafting_table", pos = %1$s}})
+                minecraft.make("wooden_pickaxe")
+                minecraft.walk(%2$s)
+                local r = minecraft.dig({%3$s, %4$s, %5$s})
+                for _, item in ipairs(r.on_ground) do pcall(minecraft.walk, item) end
+                minecraft.make("stone_pickaxe")""".formatted(Positions.literal(table), Positions.literal(stand),
                 Positions.literal(top), Positions.literal(top.east()), Positions.literal(top.east(2)));
     }
 }

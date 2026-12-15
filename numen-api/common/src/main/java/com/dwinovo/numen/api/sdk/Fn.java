@@ -6,7 +6,7 @@ import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
 
 /**
- * 一个 API 函数:脚本里的 {@code <名字空间>.<组>.<函数>(...)}。写在一个静态方法上,方法的签名就是这个函数的契约:
+ * 一个 API 函数:脚本里的 {@code <名字空间>.<函数>(...)},登记成库的函数是 {@code <名字空间>.<库>.<函数>(...)}。写在一个静态方法上,方法的签名就是这个函数的契约:
  *
  * <pre>{@code
  * @Fn("Attack one entity until it is dead, lost or out of reach.")

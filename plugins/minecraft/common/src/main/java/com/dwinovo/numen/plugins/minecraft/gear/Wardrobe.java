@@ -41,7 +41,7 @@ public final class Wardrobe {
 
     private Wardrobe() {}
 
-    /** 一次穿、拿、脱动了什么:{@code minecraft.gear.*} 交给程序的值。 */
+    /** 一次穿、拿、脱动了什么:{@code minecraft.wear}、{@code minecraft.hold}、{@code minecraft.take_off} 交给程序的值。 */
     @Doc("What a wear, hold or remove changed.")
     public record Change(@Doc("The item it was about.") Optional<String> item,
                          @Doc("The slot it ended in.") Optional<String> slot,
@@ -118,7 +118,7 @@ public final class Wardrobe {
         if (where == null) {
             Set<String> kinds = NumenPlugins.gearKinds(body, one);
             if (kinds.isEmpty()) {
-                return Outcome.failed(label + " is not something you wear — minecraft.gear.hold(\""
+                return Outcome.failed(label + " is not something you wear — minecraft.hold(\""
                         + BuiltInRegistries.ITEM.getKey(which.item()) + "\") takes it in hand", FailureType.UNKNOWN, data);
             } else {
                 candidates = named(body, kinds);

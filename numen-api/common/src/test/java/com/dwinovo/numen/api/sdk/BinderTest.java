@@ -67,7 +67,7 @@ class BinderTest {
     @Test
     void namesSidesAndKindsComeFromTheSignature() {
         assertEquals(List.of("dig", "jot", "pick", "wait_a_while"),
-                ApiRegistry.group("gt.gt_shapes").functions().stream().map(ApiFunction::name).toList());
+                ApiRegistry.library("gt.gt_shapes").functions().stream().map(ApiFunction::name).toList());
         assertEquals(ApiFunction.Side.SERVER, fn("dig").side());
         assertEquals(ApiFunction.Side.CLIENT, fn("jot").side());
         assertEquals(ScriptCatalog.Kind.VALUE, fn("dig").kind());
@@ -138,7 +138,7 @@ class BinderTest {
     @Test
     void aNamespaceThatIsAGlobalOfTheLanguageIsRefused() {
         IllegalArgumentException e = assertThrows(IllegalArgumentException.class,
-                () -> ApiRegistry.register("string", "gt_string", "Test fixture.", Shapes.class));
+                () -> ApiRegistry.registerLibrary("string", "gt_string", "Test fixture.", Shapes.class));
         assertTrue(e.getMessage().startsWith("namespace "), e.getMessage());
     }
 
@@ -149,11 +149,11 @@ class BinderTest {
     }
 
     @Test
-    void aGroupHasOneOwner() {
+    void aNameHasOneOwner() {
         SdkFixture.register("gt_taken", Taken.class);
         IllegalArgumentException e = assertThrows(IllegalArgumentException.class,
                 () -> SdkFixture.register("gt_taken", Taken.class));
-        assertTrue(e.getMessage().contains("the group gt.gt_taken already has an owner"), e.getMessage());
+        assertTrue(e.getMessage().contains("gt.gt_taken already has an owner"), e.getMessage());
     }
 
     public static final class NoCall {

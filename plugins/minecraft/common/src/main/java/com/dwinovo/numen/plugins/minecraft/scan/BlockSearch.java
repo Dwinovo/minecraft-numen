@@ -20,7 +20,7 @@ import java.util.UUID;
 import java.util.function.Consumer;
 
 /**
- * 读"这一圈里有什么"的出口,全仓就这一个:找目标方块({@link #start}——{@code minecraft.scan.blocks} 问"附近有哪些"、
+ * 读"这一圈里有什么"的出口,全仓就这一个:找目标方块({@link #start}——{@code minecraft.find_blocks} 问"附近有哪些"、
  * {@code nearest_block} 问"最近的那个在哪",只差 {@code want} 和半径)与清点方块种类({@link #census}——{@code block_types}
  * 问"附近有哪些种类",读法在 {@link BlockCensus})。
  *

@@ -16,7 +16,7 @@ import net.minecraft.world.phys.Vec3;
 
 /**
  * 一次滑翔的计划:从哪起飞、沿什么线飞到目标上空。滑翔不进格子搜索(转弯半径大、停不下来,状态里得有速度),是行程里的一段({@link Voyage}),
- * 这里是上层:定起飞点、巡航高度与线,下层是局部控制器({@link Pilot},物理 {@link Dynamics#gliding})。叫了 {@code move.glide} 就滑翔,不和走路比价钱;
+ * 这里是上层:定起飞点、巡航高度与线,下层是局部控制器({@link Pilot},物理 {@link Dynamics#gliding})。叫了 {@code glide} 就滑翔,不和走路比价钱;
  * 飞不起来(缺鞘翅、烟花、耐久、起飞的地方、线、降落的地)在受理时当场拒绝({@link Lack})。
  *
  * <h2>起飞</h2>

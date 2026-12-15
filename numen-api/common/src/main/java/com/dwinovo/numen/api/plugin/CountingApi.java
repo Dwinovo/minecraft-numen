@@ -22,7 +22,7 @@ import java.util.function.Consumer;
 import java.util.stream.Stream;
 
 /**
- * 装一个插件时交给它的那扇门:只记账——它登记了几组 API、几个技能、几条指令……——再原样转给真正的门。登记本身(检查、
+ * 装一个插件时交给它的那扇门:只记账——它登记了几套 API、几个技能、几条指令……——再原样转给真正的门。登记本身(检查、
  * 报错、顺序)一点不变,所以"插件加了什么"不靠插件作者多填一份清单,也不会和真正登记下来的对不上。登记抛了就不记。
  */
 final class CountingApi implements NumenApi {
@@ -47,15 +47,27 @@ final class CountingApi implements NumenApi {
     }
 
     @Override
-    public void api(String group, String summary, Class<?> functions) {
-        door.api(group, summary, functions);
-        one(PluginRoster.Kind.API_GROUP);
+    public void api(Class<?> functions) {
+        door.api(functions);
+        one(PluginRoster.Kind.API);
     }
 
     @Override
-    public void api(String group, String summary, java.util.List<com.dwinovo.numen.api.sdk.ApiFunction> functions) {
-        door.api(group, summary, functions);
-        one(PluginRoster.Kind.API_GROUP);
+    public void api(java.util.List<com.dwinovo.numen.api.sdk.ApiFunction> functions) {
+        door.api(functions);
+        one(PluginRoster.Kind.API);
+    }
+
+    @Override
+    public void library(String name, String summary, Class<?> functions) {
+        door.library(name, summary, functions);
+        one(PluginRoster.Kind.API);
+    }
+
+    @Override
+    public void library(String name, String summary, java.util.List<com.dwinovo.numen.api.sdk.ApiFunction> functions) {
+        door.library(name, summary, functions);
+        one(PluginRoster.Kind.API);
     }
 
     @Override

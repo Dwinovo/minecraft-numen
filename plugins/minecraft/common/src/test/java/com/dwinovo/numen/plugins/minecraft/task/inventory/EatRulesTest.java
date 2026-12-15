@@ -11,7 +11,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/** {@code minecraft.inv.eat} 开吃之前就办不成的:创造模式没有饥饿、背包里没有、不是能吃能喝的,按这个次序说第一条;都不是就去吃。 */
+/** {@code minecraft.eat} 开吃之前就办不成的:创造模式没有饥饿、背包里没有、不是能吃能喝的,按这个次序说第一条;都不是就去吃。 */
 @Tag("mc")
 class EatRulesTest {
 

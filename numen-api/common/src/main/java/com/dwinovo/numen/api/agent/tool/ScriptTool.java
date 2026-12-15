@@ -52,7 +52,7 @@ public final class ScriptTool implements NumenTool {
                 + "- The receipt reads like a process's output. First line: how the program ended (`ok · 3 calls · 2 s`; "
                 + "on an error: the line and the call's error, usage and hint). Then stderr: what your body did and what "
                 + "went wrong, an entry for each call that had something to say, with its line and function (`line 5 "
-                + "plugin.group.verb: killed a cow …`; a body job's entry is its whole account of what it changed; a "
+                + "plugin.verb: killed a cow …`; a body job's entry is its whole account of what it changed; a "
                 + "call that failed is there even when you caught it with pcall; a call that only returns data writes "
                 + "nothing). Then what the program returned, and stdout: what it printed. A table is written whole as "
                 + "JSON; a value or stdout past " + ScriptLimits.RETURNED_CHARS + " characters is cut with a note, never silently.\n"

@@ -83,7 +83,7 @@ final class BuildLedger {
                 restCount += sorted.get(i).getValue();
             }
             out.append(", and ").append(restKinds).append(" more kinds (")
-                    .append(restCount).append(" items) — the short_of of `minecraft.build.diff` lists every one");
+                    .append(restCount).append(" items) — the short_of of `minecraft.build_diff` lists every one");
         }
         int total = 0;
         for (int v : shortfall.values()) {
