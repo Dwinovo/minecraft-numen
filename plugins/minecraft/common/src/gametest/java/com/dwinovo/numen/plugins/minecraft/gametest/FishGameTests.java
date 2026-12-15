@@ -155,7 +155,7 @@ public class FishGameTests {
                     look.set(lua(companion, """
                             for _, e in ipairs(minecraft.scan.entities({radius = 16})) do
                               if e.owner == "you" then
-                                return minecraft.scan.entity(e).details.fishing
+                                return minecraft.scan.entity(e)
                               end
                             end
                             """));

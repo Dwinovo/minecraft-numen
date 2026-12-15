@@ -110,7 +110,7 @@ public final class EnchantApi {
                 new Deed((menu, her) -> {
                     ItemStack now = press((EnchantmentMenu) menu, her, n, options);
                     made.set(Stations.product(her, now));
-                    return "option " + n + " made it " + StackLabel.brief(now, made.get().details());
+                    return "option " + n + " made it " + StackLabel.brief(now, made.get().asked());
                 }),
                 Move.take(null, null, ITEM, null, false),
                 Move.take(Items.LAPIS_LAZULI, null, LAPIS, null, true)), made::get);

@@ -163,16 +163,18 @@ class InventoryBlockTest {
         items.add(diamonds);
         full.getOrCreateTagElement("BlockEntityTag").put("Items", items);
         // 这张表是全进程共用的:登记的回答者不论成败都撤掉
-        Handle answerer = Questions.ITEM.register("gt_holds", (her, stack) -> {
-            net.minecraft.nbt.CompoundTag entity = stack.getTagElement("BlockEntityTag");
-            long stacks = entity == null ? 0 : entity.getList("Items", 10).size();
-            return stacks == 0 ? null : Map.of("stacks", stacks);
-        });
+        Handle answerer = Questions.ITEM.register("gt_holds", com.dwinovo.numen.api.describe.Describer.<ItemStack>builder()
+                .field("gt_stacks", com.dwinovo.numen.api.sdk.LuaCodecs.of(Integer.class, "gt"), "How many stacks it holds.")
+                .read((her, stack) -> {
+                    net.minecraft.nbt.CompoundTag entity = stack.getTagElement("BlockEntityTag");
+                    long stacks = entity == null ? 0 : entity.getList("Items", 10).size();
+                    return stacks == 0 ? null : Map.of("gt_stacks", stacks);
+                }));
         try {
             String block = inventory(snapshot(0, ItemStack.EMPTY,
                     new ItemStack(Items.SHULKER_BOX), full));
             assertTrue(block.contains("carrying=minecraft:shulker_box x1, "
-                    + "minecraft:shulker_box[gt_holds={stacks=1}] x1"), block);
+                    + "minecraft:shulker_box{\"gt_stacks\":1} x1"), block);
         } finally {
             answerer.close();
         }

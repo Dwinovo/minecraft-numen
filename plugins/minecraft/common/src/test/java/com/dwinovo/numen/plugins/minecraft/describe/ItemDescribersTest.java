@@ -35,7 +35,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * 附魔、里面装着什么、药水、起的名字与说明、旗帜图案、头颅的主人、蜂数、用掉的耐久;一件白货(空着的潜影盒、没用过的镐、没装东西的
  * 药水瓶)谁也不说话。需要 MC 注册表。
  */
-class VanillaItemDescribersTest {
+class ItemDescribersTest {
 
     private static BuiltInExceptionProvider brigadierWords;
     @BeforeAll
@@ -58,8 +58,8 @@ class VanillaItemDescribersTest {
     }
 
     /** 一个回答者说的,照她读到的样子写在这一叠的 id 后面。 */
-    private static String label(ItemStack stack, String name, Map<String, Object> said) {
-        return AnswerText.of(BuiltInRegistries.ITEM.getKey(stack.getItem()).toString(), Map.of(name, said));
+    private static String label(ItemStack stack, Map<String, Object> said) {
+        return AnswerText.of(BuiltInRegistries.ITEM.getKey(stack.getItem()).toString(), said);
     }
 
     /** 一排物品存成 {@code Items} 那样的一列(每个带 {@code Slot})。 */
@@ -83,22 +83,22 @@ class VanillaItemDescribersTest {
         ItemStack sword = new ItemStack(Items.DIAMOND_SWORD);
         sword.enchant(Enchantments.SHARPNESS, 5);
         sword.enchant(Enchantments.UNBREAKING, 3);
-        Map<String, Object> said = VanillaDescribers.enchantments(null, sword);
-        assertEquals(Map.of("minecraft:sharpness", 5, "minecraft:unbreaking", 3), said);
-        assertEquals("minecraft:diamond_sword[enchantments={minecraft:sharpness=5, minecraft:unbreaking=3}]",
-                label(sword, "enchantments", said));
-        assertTrue(silent(VanillaDescribers.storedEnchantments(null, sword)), "附在剑上的不是存着的");
+        Map<String, Object> said = Said.of(ItemDescribers.enchantments(null, sword));
+        assertEquals(Map.of("enchantments", Map.of("minecraft:sharpness", 5L, "minecraft:unbreaking", 3L)), said);
+        assertEquals("minecraft:diamond_sword{\"enchantments\":{\"minecraft:sharpness\":5,\"minecraft:unbreaking\":3}}",
+                label(sword, said));
+        assertTrue(silent(Said.of(ItemDescribers.storedEnchantments(null, sword))), "附在剑上的不是存着的");
     }
 
     @Test
     void anEnchantedBookSaysWhatItStores() {
         ItemStack book = new ItemStack(Items.ENCHANTED_BOOK);
         EnchantedBookItem.addEnchantment(book, new EnchantmentInstance(Enchantments.MENDING, 1));
-        Map<String, Object> said = VanillaDescribers.storedEnchantments(null, book);
-        assertEquals(Map.of("minecraft:mending", 1), said);
-        assertEquals("minecraft:enchanted_book[stored_enchantments={minecraft:mending=1}]",
-                label(book, "stored_enchantments", said));
-        assertTrue(silent(VanillaDescribers.enchantments(null, book)));
+        Map<String, Object> said = Said.of(ItemDescribers.storedEnchantments(null, book));
+        assertEquals(Map.of("stored_enchantments", Map.of("minecraft:mending", 1L)), said);
+        assertEquals("minecraft:enchanted_book{\"stored_enchantments\":{\"minecraft:mending\":1}}",
+                label(book, said));
+        assertTrue(silent(Said.of(ItemDescribers.enchantments(null, book))));
     }
 
     @Test
@@ -106,31 +106,31 @@ class VanillaItemDescribersTest {
         ItemStack box = new ItemStack(Items.SHULKER_BOX);
         box.getOrCreateTagElement("BlockEntityTag").put("Items", items(new ItemStack(Items.DIAMOND, 3),
                 new ItemStack(Items.DIRT), new ItemStack(Items.DIAMOND, 2)));
-        Map<String, Object> said = VanillaDescribers.contents(null, box);
-        assertEquals(Map.of("minecraft:diamond", 5, "minecraft:dirt", 1), said);
-        assertEquals(List.of("minecraft:diamond", "minecraft:dirt"), List.copyOf(said.keySet()), "先见先列");
-        assertEquals("minecraft:shulker_box[contents={minecraft:diamond=5, minecraft:dirt=1}]",
-                label(box, "contents", said));
+        Map<String, Object> said = Said.of(ItemDescribers.contents(null, box));
+        assertEquals(Map.of("contents", Map.of("minecraft:diamond", 5L, "minecraft:dirt", 1L)), said);
+        assertEquals(List.of("minecraft:diamond", "minecraft:dirt"), List.copyOf(((Map<?, ?>) said.get("contents")).keySet()), "先见先列");
+        assertEquals("minecraft:shulker_box{\"contents\":{\"minecraft:diamond\":5,\"minecraft:dirt\":1}}",
+                label(box, said));
     }
 
     @Test
     void aBundleSaysWhatItHoldsTheSameWay() {
         ItemStack bundle = new ItemStack(Items.BUNDLE);
         bundle.getOrCreateTag().put("Items", items(new ItemStack(Items.STICK, 4)));
-        assertEquals(Map.of("minecraft:stick", 4), VanillaDescribers.contents(null, bundle));
+        assertEquals(Map.of("contents", Map.of("minecraft:stick", 4L)), Said.of(ItemDescribers.contents(null, bundle)));
     }
 
     @Test
     void aPotionSaysWhichPotionItIsAndVariantsKeepTheirOwnIds() {
         ItemStack strong = new ItemStack(Items.POTION);
         PotionUtils.setPotion(strong, Potions.STRONG_HEALING);
-        Map<String, Object> said = VanillaDescribers.potion(null, strong);
-        assertEquals(Map.of("id", "minecraft:strong_healing"), said);
-        assertEquals("minecraft:potion[potion={id=\"minecraft:strong_healing\"}]", label(strong, "potion", said));
+        Map<String, Object> said = Said.of(ItemDescribers.potion(null, strong));
+        assertEquals(Map.of("potion", "minecraft:strong_healing"), said);
+        assertEquals("minecraft:potion{\"potion\":\"minecraft:strong_healing\"}", label(strong, said));
 
         ItemStack poison = new ItemStack(Items.POTION);
         PotionUtils.setPotion(poison, Potions.POISON);
-        assertEquals(Map.of("id", "minecraft:poison"), VanillaDescribers.potion(null, poison),
+        assertEquals(Map.of("potion", "minecraft:poison"), Said.of(ItemDescribers.potion(null, poison)),
                 "物品 id 都是 minecraft:potion,靠这一项分开");
     }
 
@@ -138,32 +138,32 @@ class VanillaItemDescribersTest {
     void aPotionWithOnlyAddedEffectsListsThem() {
         ItemStack brewed = new ItemStack(Items.POTION);
         PotionUtils.setCustomEffects(brewed, List.of(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, 200)));
-        assertEquals(Map.of("effects", List.of("minecraft:speed")), VanillaDescribers.potion(null, brewed));
+        assertEquals(Map.of("potion_effects", List.of("minecraft:speed")), Said.of(ItemDescribers.potion(null, brewed)));
     }
 
     @Test
     void aUsedToolSaysHowMuchDurabilityIsGone() {
         ItemStack worn = new ItemStack(Items.DIAMOND_PICKAXE);
         worn.setDamageValue(12);
-        Map<String, Object> said = VanillaDescribers.durability(null, worn);
-        assertEquals(Map.of("used", 12, "max", worn.getMaxDamage()), said);
-        assertEquals("minecraft:diamond_pickaxe[durability={used=12, max=" + worn.getMaxDamage() + "}]",
-                label(worn, "durability", said));
+        Map<String, Object> said = Said.of(ItemDescribers.durability(null, worn));
+        assertEquals(Map.of("durability_used", 12L, "durability_max", (long) worn.getMaxDamage()), said);
+        assertEquals("minecraft:diamond_pickaxe{\"durability_used\":12,\"durability_max\":" + worn.getMaxDamage() + "}",
+                label(worn, said));
     }
 
     @Test
     void aNameAndLoreAreSaidAsTheyRead() {
         ItemStack named = new ItemStack(Items.DIAMOND_PICKAXE);
         named.setHoverName(Component.literal("Dig"));
-        assertEquals(Map.of("name", "Dig"), VanillaDescribers.display(null, named));
+        assertEquals(Map.of("custom_name", "Dig"), Said.of(ItemDescribers.display(null, named)));
         ListTag lore = new ListTag();
         lore.add(StringTag.valueOf(Component.Serializer.toJson(Component.literal("old"))));
         lore.add(StringTag.valueOf(Component.Serializer.toJson(Component.literal("sharp"))));
         named.getOrCreateTagElement("display").put("Lore", lore);
-        Map<String, Object> said = VanillaDescribers.display(null, named);
-        assertEquals(Map.of("name", "Dig", "lore", List.of("old", "sharp")), said);
-        assertEquals("minecraft:diamond_pickaxe[display={name=\"Dig\", lore={\"old\", \"sharp\"}}]",
-                label(named, "display", said));
+        Map<String, Object> said = Said.of(ItemDescribers.display(null, named));
+        assertEquals(Map.of("custom_name", "Dig", "lore", List.of("old", "sharp")), said);
+        assertEquals("minecraft:diamond_pickaxe{\"custom_name\":\"Dig\",\"lore\":[\"old\",\"sharp\"]}",
+                label(named, said));
     }
 
     @Test
@@ -175,28 +175,28 @@ class VanillaItemDescribersTest {
         ListTag layers = new ListTag();
         layers.add(layer);
         banner.getOrCreateTagElement("BlockEntityTag").put("Patterns", layers);
-        Map<String, Object> said = VanillaDescribers.banner(null, banner);
-        assertEquals(Map.of("layers", List.of(Map.of("pattern", "minecraft:stripe_bottom", "color", "red"))), said);
-        assertEquals("minecraft:white_banner[banner={layers={{pattern=\"minecraft:stripe_bottom\", color=\"red\"}}}]",
-                label(banner, "banner", said));
+        Map<String, Object> said = Said.of(ItemDescribers.banner(null, banner));
+        assertEquals(Map.of("banner_layers", List.of(Map.of("pattern", "minecraft:stripe_bottom", "color", "red"))), said);
+        assertEquals("minecraft:white_banner{\"banner_layers\":[{\"pattern\":\"minecraft:stripe_bottom\",\"color\":\"red\"}]}",
+                label(banner, said));
     }
 
     @Test
     void aHeadSaysWhoseItIsAndAHiveHowManyBees() {
         ItemStack head = new ItemStack(Items.PLAYER_HEAD);
         head.getOrCreateTag().putString("SkullOwner", "Notch");
-        Map<String, Object> whose = VanillaDescribers.head(null, head);
-        assertEquals(Map.of("owner", "Notch"), whose);
-        assertEquals("minecraft:player_head[head={owner=\"Notch\"}]", label(head, "head", whose));
+        Map<String, Object> whose = Said.of(ItemDescribers.head(null, head));
+        assertEquals(Map.of("head_owner", "Notch"), whose);
+        assertEquals("minecraft:player_head{\"head_owner\":\"Notch\"}", label(head, whose));
 
         ItemStack nest = new ItemStack(Items.BEE_NEST);
-        ListTag bees = new ListTag();
-        bees.add(new CompoundTag());
-        bees.add(new CompoundTag());
-        nest.getOrCreateTagElement("BlockEntityTag").put("Bees", bees);
-        Map<String, Object> counted = VanillaDescribers.bees(null, nest);
-        assertEquals(Map.of("count", 2), counted);
-        assertEquals("minecraft:bee_nest[bees={count=2}]", label(nest, "bees", counted));
+        ListTag hive = new ListTag();
+        hive.add(new CompoundTag());
+        hive.add(new CompoundTag());
+        nest.getOrCreateTagElement("BlockEntityTag").put("Bees", hive);
+        Map<String, Object> bees = Said.of(ItemDescribers.bees(null, nest));
+        assertEquals(Map.of("bees", 2L), bees);
+        assertEquals("minecraft:bee_nest{\"bees\":2}", label(nest, bees));
     }
 
     /** 和一件新物品没有区别的一叠,九个回答者都不说话:没有物品数据的就是白货。 */
@@ -207,15 +207,15 @@ class VanillaItemDescribersTest {
                 new ItemStack(Items.BUNDLE), new ItemStack(Items.WHITE_BANNER), new ItemStack(Items.PLAYER_HEAD),
                 new ItemStack(Items.BEE_NEST))) {
             String which = plain.toString();
-            assertTrue(silent(VanillaDescribers.display(null, plain)), which);
-            assertTrue(silent(VanillaDescribers.enchantments(null, plain)), which);
-            assertTrue(silent(VanillaDescribers.storedEnchantments(null, plain)), which);
-            assertTrue(silent(VanillaDescribers.contents(null, plain)), which);
-            assertTrue(silent(VanillaDescribers.potion(null, plain)), which);
-            assertTrue(silent(VanillaDescribers.banner(null, plain)), which);
-            assertTrue(silent(VanillaDescribers.head(null, plain)), which);
-            assertTrue(silent(VanillaDescribers.bees(null, plain)), which);
-            assertTrue(silent(VanillaDescribers.durability(null, plain)), which);
+            assertTrue(silent(Said.of(ItemDescribers.display(null, plain))), which);
+            assertTrue(silent(Said.of(ItemDescribers.enchantments(null, plain))), which);
+            assertTrue(silent(Said.of(ItemDescribers.storedEnchantments(null, plain))), which);
+            assertTrue(silent(Said.of(ItemDescribers.contents(null, plain))), which);
+            assertTrue(silent(Said.of(ItemDescribers.potion(null, plain))), which);
+            assertTrue(silent(Said.of(ItemDescribers.banner(null, plain))), which);
+            assertTrue(silent(Said.of(ItemDescribers.head(null, plain))), which);
+            assertTrue(silent(Said.of(ItemDescribers.bees(null, plain))), which);
+            assertTrue(silent(Said.of(ItemDescribers.durability(null, plain))), which);
         }
     }
 }

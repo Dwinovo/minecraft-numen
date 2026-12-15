@@ -1,6 +1,5 @@
 package com.dwinovo.numen.api.sdk;
 
-import com.dwinovo.numen.api.Constants;
 import com.dwinovo.numen.api.Questions;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.level.ServerLevel;
@@ -49,17 +48,11 @@ public final class EntityLabel {
      */
     public static String name(Entity entity) {
         List<String> said = new ArrayList<>(1);
-        for (var answerer : Questions.ENTITY_NAME.answerers().entrySet()) {
-            try {
-                String name = answerer.getValue().name(entity);
-                if (name != null && !name.isBlank() && !said.contains(name)) {
-                    said.add(name);
-                }
-            } catch (RuntimeException e) {
-                Constants.LOG.error("[numen] answerer '{}' of question {} failed; what it knows is left out this time",
-                        answerer.getKey(), Questions.ENTITY_NAME.id(), e);
+        Questions.ENTITY_NAME.askAround(answerer -> answerer.name(entity), (answerer, name) -> {
+            if (!name.isBlank() && !said.contains(name)) {
+                said.add(name);
             }
-        }
+        });
         return String.join(" / ", said);
     }
 
