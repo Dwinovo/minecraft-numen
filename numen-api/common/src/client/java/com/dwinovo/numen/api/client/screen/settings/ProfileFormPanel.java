@@ -750,6 +750,7 @@ public final class ProfileFormPanel {
             return;
         }
         if (balanceHeadersField != null && balanceHeadersField.hasError()) {
+            advanced.setOpen(true);
             resultAlert.show(InlineAlert.Severity.WARNING, t(ModLanguageData.Keys.PROVIDER_BALANCE_HEADERS_BAD));
             return;
         }
@@ -792,8 +793,19 @@ public final class ProfileFormPanel {
             }
             case BalanceResult.NO_PRESET -> resultAlert.show(InlineAlert.Severity.WARNING,
                     t(ModLanguageData.Keys.PROVIDER_BALANCE_NO_PRESET));
-            case BalanceResult.OK -> resultAlert.show(InlineAlert.Severity.SUCCESS,
-                    t(ModLanguageData.Keys.PROVIDER_BALANCE_OK, rowsText(result)), 2_500);
+            case BalanceResult.AUTH -> resultAlert.show(InlineAlert.Severity.ERROR,
+                    result.error() == null || result.error().isBlank()
+                            ? t(ModLanguageData.Keys.PROVIDER_BALANCE_AUTH_FAILED)
+                            : t(ModLanguageData.Keys.PROVIDER_BALANCE_AUTH_ERROR, result.error()));
+            case BalanceResult.OK -> {
+                String rows = rowsText(result);
+                if (result.skipped() > 0) {
+                    String more = t(ModLanguageData.Keys.PROVIDER_BALANCE_SKIPPED, result.skipped());
+                    rows = rows.isEmpty() ? more : rows + " · " + more;
+                }
+                resultAlert.show(InlineAlert.Severity.SUCCESS,
+                        t(ModLanguageData.Keys.PROVIDER_BALANCE_OK, rows), 2_500);
+            }
             default -> resultAlert.show(InlineAlert.Severity.ERROR,
                     result.error() == null || result.error().isBlank()
                             ? t(ModLanguageData.Keys.PROVIDER_BALANCE_FAILED)
@@ -1034,6 +1046,8 @@ public final class ProfileFormPanel {
             return;
         }
         if (balanceHeadersField != null && balanceHeadersField.hasError()) {
+            advanced.setOpen(true);
+            resultAlert.show(InlineAlert.Severity.WARNING, t(ModLanguageData.Keys.PROVIDER_BALANCE_HEADERS_BAD));
             return;
         }
         onSave.accept(draft);
