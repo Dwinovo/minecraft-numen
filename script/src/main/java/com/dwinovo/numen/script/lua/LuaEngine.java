@@ -539,7 +539,7 @@ public final class LuaEngine implements ScriptEngine {
         }
     }
 
-    /** 清单里一张就地写出的表最多几个字段;再多就按名字引用({@code minecraft.move.go.opts}),全部字段在这个函数自己的帮助里。 */
+    /** 清单里一张就地写出的表最多几个字段;再多就按名字引用({@code minecraft.walk.opts}),全部字段在这个函数自己的帮助里。 */
     private static final int INLINE_FIELDS = 5;
 
     @Override
