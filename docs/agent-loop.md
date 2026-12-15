@@ -382,7 +382,7 @@ record Type(String id,
 它不走队列,走运行期状态。ADR control 0040:身体状态就是"这只实体怎么样"这道题(`Questions.ENTITY`)。
 
 - **回答者声明字段、标"每一轮"**:Minecraft 插件(血量、饥饿、效果、水与氧气、骑乘、手上身上、敌对生物逼近时怎么办)、车万女仆、
-  KubeJS 脚本都经 `numen.answer(Questions.ENTITY, …)` 登记;引擎里没有身体状态的内容,也没有"插件交一段文字"的那扇门(`contributeBodyState` 已删)。
+  KubeJS 脚本都经 `numen.answer(Questions.ENTITY, …)` 登记;引擎里没有身体状态的内容,插件要让她看到什么,都是登记一个回答者。
 - **一处写成**:大脑的提示里这一段由服务端在 `state/get` 与程序结局里写成(`RuntimeState`):只问标了"每一轮"的回答者
   (`Descriptions.everyTurn`,她自己既是问的人也是被问的),字段写成一个 JSON 对象,包在 `<state>` 里,没有可说的字段不出现。
   `minecraft.status.self()` 问的是同一圈(全部回答者),字段同名。倒计时的值(效果还剩几秒)由回答者交刻数、引擎写成整秒。
