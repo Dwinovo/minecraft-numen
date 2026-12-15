@@ -1,5 +1,7 @@
 package com.dwinovo.numen.plugins.minecraft.gametest;
 
+import com.dwinovo.numen.api.Questions;
+import com.dwinovo.numen.api.describe.Descriptions;
 import com.dwinovo.numen.api.gametest.Bodies;
 import com.dwinovo.numen.api.entity.CompanionFactory;
 import com.dwinovo.numen.api.entity.Companions;
@@ -7,7 +9,6 @@ import com.dwinovo.numen.api.entity.NumenPlayer;
 import com.dwinovo.numen.permission.Edit;
 import com.dwinovo.numen.permission.Verb;
 import com.dwinovo.numen.api.permission.PermissionStore;
-import com.dwinovo.numen.plugins.tlm.MaidLook;
 import com.dwinovo.numen.plugins.tlm.Outfit;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.brain.MaidSchedule;
 import com.github.tartaricacid.touhoulittlemaid.entity.info.ServerCustomPackLoader;
@@ -149,15 +150,20 @@ public class TlmGameTests {
         succeedWhen(helper, () -> {
             helper.assertTrue(info.succeeded(), "tlm maid info failed: " + info.reply());
             var detail = dataIn(info.reply());
-            var equipment = detail.getAsJsonObject("equipment");
-            helper.assertTrue("minecraft:iron_helmet".equals(equipment.getAsJsonObject("head").get("item").getAsString())
-                            && "minecraft:iron_sword".equals(equipment.getAsJsonObject("mainhand").get("item").getAsString())
-                            && !equipment.has("feet"),
+            // 她这只实体细看的样子是问一圈得来的:穿戴、效果、血量和任何实体的写法一样,摊在 maid 这一层
+            var seen = detail.getAsJsonObject("maid");
+            var worn = seen.getAsJsonObject("worn");
+            helper.assertTrue("minecraft:iron_helmet".equals(worn.get("head").getAsString())
+                            && "minecraft:iron_sword".equals(seen.getAsJsonObject("hands").getAsJsonObject("mainhand")
+                                    .get("item").getAsString())
+                            && "empty".equals(worn.get("feet").getAsString()),
                     "info does not list what she wears and holds: " + info.reply());
-            var effect = detail.getAsJsonArray("effects").get(0).getAsJsonObject();
-            helper.assertTrue("minecraft:regeneration".equals(effect.get("effect").getAsString())
-                            && effect.get("amplifier").getAsInt() == 1,
+            var effect = seen.getAsJsonArray("effects").get(0).getAsJsonObject();
+            helper.assertTrue("minecraft:regeneration".equals(effect.get("id").getAsString())
+                            && effect.get("level").getAsInt() == 2 && effect.get("seconds_left").getAsInt() > 25,
                     "info does not list her effect: " + info.reply());
+            helper.assertTrue(seen.get("hp").getAsDouble() > 0 && seen.get("max_hp").getAsDouble() > 0,
+                    "info does not say how healthy she is: " + info.reply());
             helper.assertTrue(detail.get("experience").getAsInt() == 42 && detail.get("invulnerable").getAsBoolean()
                             && detail.get("activity").getAsString().startsWith("minecraft:")
                             && !detail.get("sleeping").getAsBoolean(),
@@ -257,8 +263,8 @@ public class TlmGameTests {
                 .thenWaitUntil(() -> {
                     helper.assertTrue(wear.succeeded() && model.equals(Outfit.worn(her)),
                             "she does not wear " + model + ": " + wear.reply());
-                    helper.assertTrue(MaidLook.describe(her).startsWith("<maid_look>"),
-                            "what she wears is not in her prompt: " + MaidLook.describe(her));
+                    helper.assertTrue(model.equals(lookOf(her)),
+                            "what she wears is not in what she is told every turn: " + lookOf(her));
                 })
                 .thenExecute(() -> missing.set(lua(her, "tlm.skin.wear(\"touhou_little_maid:no_such_model\")")))
                 .thenWaitUntil(() -> {
@@ -272,7 +278,7 @@ public class TlmGameTests {
                 .thenWaitUntil(() -> {
                     helper.assertTrue(off.get().succeeded() && Outfit.worn(her) == null,
                             "she still wears a model after remove: " + off.get().reply());
-                    helper.assertTrue(MaidLook.describe(her).isEmpty(), "her prompt still says she wears a model");
+                    helper.assertTrue(lookOf(her) == null, "what she is told every turn still says she wears a model");
                 })
                 .thenExecute(() -> CompanionFactory.despawn(helper.getLevel().getServer(), her))
                 .thenSucceed();
@@ -487,6 +493,11 @@ public class TlmGameTests {
     }
 
     /** 她的收件箱里有这一种事件;{@code maid} 不小于 0 时还要点名这只女仆。 */
+    /** 每一轮告诉她的身体状态里,她穿着的女仆模型;没穿是 null。 */
+    private static String lookOf(NumenPlayer her) {
+        return (String) Descriptions.everyTurn(Questions.ENTITY, her, her).get("tlm_model");
+    }
+
     private static boolean told(NumenPlayer her, String type, String maid) {
         return GameTestKit.events(her).stream()
                 .anyMatch(e -> e.type().equals(type) && (maid == null || e.text().contains("maid=\"" + maid + "\"")));

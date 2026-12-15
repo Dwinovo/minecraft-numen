@@ -2,9 +2,13 @@ package com.dwinovo.numen.plugins.tlm;
 
 import com.dwinovo.numen.script.ApiError;
 import com.dwinovo.numen.script.ErrorKind;
+import com.dwinovo.numen.api.describe.Describer;
+import com.dwinovo.numen.api.describe.Descriptions;
+import com.dwinovo.numen.api.Questions;
 import com.dwinovo.numen.api.entity.NumenPlayer;
 import com.dwinovo.numen.api.entity.Stacks;
 import com.dwinovo.numen.api.sdk.Call;
+import com.dwinovo.numen.api.sdk.Doc;
 import com.dwinovo.numen.api.sdk.EntityInfo;
 import com.dwinovo.numen.api.sdk.EntityLabel;
 import com.github.tartaricacid.touhoulittlemaid.api.event.MaidTamedEvent;
@@ -46,7 +50,6 @@ import net.minecraft.network.protocol.game.ServerboundCustomPayloadPacket;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
@@ -173,54 +176,45 @@ final class Maids {
     }
 
     /**
-     * 一只加载着的女仆此刻的样子:一只实体(主人照 {@code minecraft.scan.entities} 的说法),加上她的模型、工作、设置与好感等级。
+     * 一只加载着的女仆此刻的样子:一只实体(主人照 {@code minecraft.scan.entities} 的说法,清单里只有指认的几项),加上她的模型、工作、
+     * 设置与好感等级。
      */
     static MaidApi.Maid row(Entity entity, NumenPlayer her) {
+        return row(entity, her, Map.of());
+    }
+
+    /** 同上,实体那一层带上问一圈得来的字段({@code asked}):血量、效果、穿戴、在不在坐着都是那一圈答的,这里不另写一份。 */
+    private static MaidApi.Maid row(Entity entity, NumenPlayer her, Map<String, Object> asked) {
         EntityMaid maid = (EntityMaid) entity;
         boolean here = maid.level() == her.level();
         UUID owner = maid.getOwnerUUID();
-        EntityInfo seen = EntityInfo.of(maid).seen(Optional.empty(),
+        EntityInfo seen = EntityInfo.of(maid).answered(asked).seen(Optional.empty(),
                 here ? Optional.of(tenth(her.distanceTo(maid))) : Optional.empty(),
                 owner == null ? Optional.empty() : Optional.of(owner.equals(her.getUUID()) ? "you"
                         : her.isOwnedByPlayer(owner) ? "your owner" : owner(entity)));
         return new MaidApi.Maid(seen, maid.getModelId(), maid.getTask().getUid().toString(),
-                schedule(maid.getSchedule()), maid.isHomeModeEnable(), maid.getFavorabilityManager().getLevel(),
-                maid.isMaidInSittingPose(),
-                here ? Optional.empty() : Optional.of(maid.level().dimension().location().toString()));
+                schedule(maid.getSchedule()), maid.isHomeModeEnable(), maid.getFavorabilityManager().getLevel());
     }
 
     /**
-     * 一只女仆的详情({@code tlm.maid.info}):清单里的她({@link #row}),加上设置页的其余几样、好感、背包、带着的东西、日程点与
-     * 每一个工作模式。
+     * 一只女仆的详情({@code tlm.maid.info}):她这只实体细看的样子(和任何实体一样问一圈,{@link Questions#ENTITY}),加上清单里的她
+     * ({@link #row})、设置页的其余几样、好感、背包、带着的东西、日程点与每一个工作模式。
      */
     static MaidApi.Detail detail(Entity entity, NumenPlayer her) {
         EntityMaid maid = (EntityMaid) entity;
         boolean home = maid.isHomeModeEnable();
         SchedulePos points = maid.getSchedulePos();
-        return new MaidApi.Detail(row(entity, her), maid.isPickup(), maid.isRideable(), maid.getFavorability(),
+        return new MaidApi.Detail(row(entity, her, Descriptions.of(Questions.ENTITY, her, maid)), maid.isPickup(), maid.isRideable(), maid.getFavorability(),
                 maid.getFavorabilityManager().nextLevelPoint(), maid.getMaidBackpackType().getId().toString(),
                 home ? Optional.of(maid.getRestrictCenter().immutable()) : Optional.empty(),
                 home ? Optional.of(tenth(maid.getRestrictRadius())) : Optional.empty(),
                 points.isConfigured() ? Optional.of(new MaidApi.SchedulePoints(points.getWorkPos().immutable(),
                         points.getIdlePos().immutable(), points.getSleepPos().immutable(),
                         points.getDimension().toString())) : Optional.empty(),
-                preferences(maid), equipment(maid), kinds(maid.getAvailableBackpackInv()), kinds(maid.getMaidBauble()),
-                effects(maid), maid.getExperience(), maid.getIsInvulnerable(),
+                preferences(maid), kinds(maid.getAvailableBackpackInv()), kinds(maid.getMaidBauble()),
+                maid.getExperience(), maid.getIsInvulnerable(),
                 BuiltInRegistries.ACTIVITY.getKey(maid.getScheduleDetail()).toString(), maid.isSleeping(),
                 Optional.ofNullable(maid.getTarget()).map(EntityInfo::of), tasks(maid));
-    }
-
-    /** 各装备位上穿着、拿着的;空着的不列。 */
-    private static Map<String, MaidApi.Held> equipment(EntityMaid maid) {
-        Map<String, MaidApi.Held> worn = new LinkedHashMap<>();
-        for (EquipmentSlot slot : new EquipmentSlot[] {EquipmentSlot.MAINHAND, EquipmentSlot.OFFHAND,
-                EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET}) {
-            ItemStack stack = maid.getItemBySlot(slot);
-            if (!stack.isEmpty()) {
-                worn.put(slot.getName(), held(stack));
-            }
-        }
-        return worn;
     }
 
     /** 一处存着的东西,按种类合计,先见的在前。 */
@@ -251,15 +245,6 @@ final class Maids {
 
     private static MaidApi.Held held(ItemStack stack) {
         return new MaidApi.Held(BuiltInRegistries.ITEM.getKey(stack.getItem()).toString(), stack.getCount());
-    }
-
-    private static List<MaidApi.Effect> effects(EntityMaid maid) {
-        List<MaidApi.Effect> out = new ArrayList<>();
-        for (MobEffectInstance effect : maid.getActiveEffects()) {
-            out.add(new MaidApi.Effect(BuiltInRegistries.MOB_EFFECT.getKey(effect.getEffect()).toString(),
-                    effect.getAmplifier(), effect.isInfiniteDuration() ? -1 : effect.getDuration()));
-        }
-        return out;
     }
 
     /**
@@ -541,13 +526,24 @@ final class Maids {
 
     // ---- 她身上的:P 点与女仆数 ----
 
-    /** 每轮身体状态里的那一段:她身上的 P 点,车万女仆给她记的女仆数与上限。 */
-    static String bodyState(NumenPlayer her) {
-        float power = her.getCapability(PowerCapabilityProvider.POWER_CAP).resolve().orElseThrow().get();
-        var maids = her.getCapability(MaidNumCapabilityProvider.MAID_NUM_CAP).resolve().orElseThrow();
-        String limit = maids.getMaxNum() == Integer.MAX_VALUE ? "no limit" : "a limit of " + maids.getMaxNum();
-        return "<touhou_little_maid>power points " + String.format(Locale.ROOT, "%.2f", power) + " of 5; "
-                + maids.get() + " maid(s) counted as yours, " + limit + "</touhou_little_maid>";
+    public record Power(@Doc("Power points, 0 to 5: what the altar spends.") double tlmPower,
+                        @Doc("How many maids Touhou Little Maid counts as yours.") int tlmMaids,
+                        @Doc("The most maids it lets you keep; not there when there is no limit.") Optional<Integer> tlmMaidLimit) {}
+
+    /** 她身上的 P 点、车万女仆给她记的女仆数与上限的回答者:每一轮都问。 */
+    static Describer<Entity> power() {
+        return Describer.<Entity, Power>of(NumenTlm.NAMESPACE, Power.class, Maids::power).everyTurn();
+    }
+
+    /** 玩家身上有 P 点与女仆数(她、主人);别的实体没有。P 点写到两位小数。 */
+    private static Power power(NumenPlayer her, Entity entity) {
+        if (!(entity instanceof Player player)) {
+            return null;
+        }
+        float power = player.getCapability(PowerCapabilityProvider.POWER_CAP).resolve().orElseThrow().get();
+        var maids = player.getCapability(MaidNumCapabilityProvider.MAID_NUM_CAP).resolve().orElseThrow();
+        return new Power(Math.round(power * 100) / 100.0, maids.get(),
+                maids.getMaxNum() == Integer.MAX_VALUE ? Optional.empty() : Optional.of(maids.getMaxNum()));
     }
 
     /** 车万女仆给她记的女仆数。 */

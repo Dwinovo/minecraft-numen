@@ -26,7 +26,7 @@ import static com.dwinovo.numen.plugins.minecraft.gametest.GameTestKit.*;
 /**
  * 穿戴扩展点:测试经 {@code NumenApi.registerGear} 那扇门登记一处假的穿戴来源(两格 {@code gametest:ring}、
  * 一格封死的 {@code gametest:charm}),只对本测试的同伴生效。{@code minecraft.gear.wear} / {@code minecraft.gear.remove} 的自动选位、被拒、缺槽、
- * 槽名写错、卸下、满包、摘不下,以及 {@code <worn>},都经这一处来源走和原版同一条路。
+ * 槽名写错、卸下、满包、摘不下,以及 {@code worn},都经这一处来源走和原版同一条路。
  */
 public class GearGameTests {
 

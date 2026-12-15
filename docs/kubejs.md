@@ -44,7 +44,7 @@ NumenEvents.register(event => {
 | `plugin.guide(markdown)` | 这个插件的说明:干什么、几组函数怎么配合、例子;她经 `ApiSearch` 读 `select:<名字空间>` 时先看到它(可不写) |
 | `plugin.on(事件, body => …)` | 听同伴身上与大脑的事:`spawn`、`remove`、`death`、`abort`、`hurt`、`run_started`、`run_ended`、`task_finished`(只读;外接大脑驾驶时没有 `run_*`) |
 | `plugin.eventType(类型, 恒为急件)` / `plugin.emit(同伴, 类型, 属性, 文字, 急件)` | 登记一种事件,往她的收件箱发一条 |
-| `plugin.bodyState(body => 文字)` | 每轮从她身上读一段状态,拼进她看到的身体状态 |
+| `plugin.describeEntity(名字, describer => …)` | "这只实体怎么样"的一个回答者:声明它负责的字段,标了 `everyTurn()` 的每一轮都出现在她的 `<state>` 里,见下一节 |
 | `plugin.gear({slots(body){…}, kindsOf(body, stack){…}})` | 一个穿戴来源 |
 | `plugin.rangedWeapon(名字, weapon => …)` | 一种远程武器(枪、魔杖),攻击任务像用弓一样用它,见下一节 |
 
@@ -76,6 +76,32 @@ What the pack adds: `mypack.lookup.info(item)` says how the pack wants an item u
 ```
 
 游戏自己的配方表她问 `minecraft.inv.recipes`、`minecraft.inv.uses`、`minecraft.inv.info`;模组自己知道的,在那个模组的插件里有自己的函数。
+
+## 给她加一样身体状态:魔法值、冷却……
+
+她看得到、程序读得到的状态,是"这只实体怎么样"这道题的回答者说的。脚本里写一个:声明它负责的字段(名字、类型、一句英文说明——模型读的就是它),再说怎么读。
+字段摊在每只实体的结果里(`minecraft.entity(x).mymod_mana`),标了 `everyTurn()` 的还会每一轮出现在她的 `<state>` 里,不用她去问:
+
+```js
+NumenEvents.register(event => {
+  event.plugin('mymod', plugin => {
+    plugin.describeEntity('mana', describer => describer
+      .field('mymod_mana', 'number', 'Magic points left.')
+      .field('mymod_max_mana', 'number', 'The most it holds.')
+      .countdownField('mymod_spell_seconds', 'Seconds until the next spell can be cast.')
+      .everyTurn()
+      .read((body, entity) => entity.isPlayer()
+        ? {mymod_mana: 4.5, mymod_max_mana: 10, mymod_spell_seconds: 60}
+        : null))
+  })
+})
+```
+
+- **一个字段只有一个主人**:字段名带自己的前缀(`mymod_mana`),不能和别的回答者已经声明的、或实体自己的(`id`、`type`、`pos`、`name`……)重名,重名在登记时就是错。
+- `read` 交回字段名到值的表,只说声明过的字段;这只实体不归你管、没话说就交回 `null`。字段没有值就别写进表里。
+- `countdownField` 是逐刻在变的值(冷却):`read` 里交剩下的**刻数**,她读到的是整秒。
+- `everyTurn()` 的回答者每一轮都被问一次,在服务端主线程上:别在里面做慢事。只写事实,不写该怎么办。没有话说的字段就不出现,`<state>` 才短。
+- 值写成她读到的 JSON:字符串、数、布尔、列表、名字到值的表,可以套着。
 
 ## 动世界只能经受权的动作
 

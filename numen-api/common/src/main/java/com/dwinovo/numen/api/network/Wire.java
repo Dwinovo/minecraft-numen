@@ -134,15 +134,7 @@ public enum Wire {
         }, key::apply, value::apply);
     }
 
-    /**
-     * 内容随数据长、装不下<em>一个包</em>就缩的包,装不下时给模型的那半句,后半句(缩成了什么、怎么办)各自接:
-     * {@code "<what> came to N bytes, more than the M bytes one message to your client can carry"}。
-     */
-    public String tooBig(String what, int size) {
-        return tooBig(what, size, bytes);
-    }
-
-    /** 可分片的包超过整条消息的上限时给模型的那半句,格式同 {@link #tooBig(String, int)},数是 {@link #MESSAGE_BYTES}。 */
+    /** 可分片的包超过整条消息的上限时给模型的那半句:{@code "<what> came to N bytes, more than the M bytes one message to your client can carry"},数是 {@link #MESSAGE_BYTES}。 */
     public String tooBigMessage(String what, int size) {
         return tooBig(what, size, MESSAGE_BYTES);
     }

@@ -1,6 +1,7 @@
 package com.dwinovo.numen.plugins.tlm;
 
 import com.dwinovo.numen.api.NumenPlugins;
+import com.dwinovo.numen.api.Questions;
 import com.dwinovo.numen.api.plugin.PluginRoster;
 import net.minecraftforge.client.event.ClientPlayerNetworkEvent;
 import net.minecraftforge.common.MinecraftForge;
@@ -42,10 +43,10 @@ public final class NumenTlm {
             // 女仆身上的事件两侧都登记(服务端的发出口靠它挡,主人客户端的队列靠它投递),所以不放进 onClient
             MaidEvents.bind(numen);
             Maids.listen();
-            // 每轮都告诉她身上的 P 点、车万女仆给她记的女仆数
-            numen.contributeBodyState(Maids::bodyState);
-            // 她穿着哪套是身体的事实,每轮都在,不看她在不在主人的视野里
-            numen.contributeBodyState(MaidLook::describe);
+            // 每轮都告诉她身上的 P 点、车万女仆给她记的女仆数;她穿着哪套是身体的事实,每轮都在,不看她在不在主人的视野里。
+            // 都是"这只实体怎么样"的回答者,和原版的一起问
+            numen.answer(Questions.ENTITY, "tlm_power", Maids.power());
+            numen.answer(Questions.ENTITY, "tlm_look", MaidLook.describer());
 
             numen.onClient(() -> {
                 modBus.addListener(MaidBody::onAddLayers);

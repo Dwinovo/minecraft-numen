@@ -71,17 +71,15 @@ public final class MaidApi {
                               @Doc("Whether she climbs on her own.") boolean activeClimbing) {}
 
     /** 一只加载着的女仆。 */
-    @Doc("A maid of Touhou Little Maid, loaded in the world: an Entity with her work and settings. Hand her on as she "
+    @Doc("A maid of Touhou Little Maid, loaded in the world: an Entity with her work and settings. tlm.maid.info adds what "
+            + "is known about her as an entity (health, effects, gear, whether she sits). Hand her on as she "
             + "is: tlm.maid.info(m), minecraft.use.entity(m), minecraft.move.walk(m).")
     public record Maid(@Flatten EntityInfo entity,
                        @Doc("The model she wears.") String model,
                        @Doc("Her work mode, touhou_little_maid:farm.") String task,
                        Schedule schedule,
                        @Doc("Home mode.") boolean home,
-                       int favorabilityLevel,
-                       boolean sitting,
-                       @Doc("When she is in another dimension than you (then there is no distance).")
-                       Optional<String> dimension) {}
+                       int favorabilityLevel) {}
 
     /** 存档里记着的一只:没加载的区块里的女仆最后在哪,或一块墓碑在哪。 */
     @Doc("Where a maid in an unloaded chunk was last, or where a tombstone stands.")
@@ -98,7 +96,7 @@ public final class MaidApi {
     @Example("for _, m in ipairs(tlm.maid.list().here) do print(m.id, m.task, m.distance) end")
     @Note("Read-only. A wild maid is tamed with a cake: `minecraft.use.entity(\"maid@3f9a1c\", {item = \"minecraft:cake\"})`, with her "
             + "id from `minecraft.scan.entities`.")
-    @Note("Your power points and how many maids TLM counts as yours are in your body state every turn.")
+    @Note("Your power points and how many maids TLM counts as yours are in <state> every turn (tlm_power, tlm_maids).")
     @SeeAlso({"tlm.maid.info", "minecraft.scan.entities"})
     public static Household list(ServerCall call) {
         NumenPlayer her = call.her();
@@ -124,13 +122,9 @@ public final class MaidApi {
     @Doc("An item on her and how many.")
     public record Held(String item, int count) {}
 
-    /** 身上的一个药水效果。 */
-    @Doc("A potion effect on her.")
-    public record Effect(String effect, int amplifier, @Doc("Ticks left; -1 for endless.") int ticks) {}
-
     /** 一只女仆的详情。 */
     @Doc("One maid in full.")
-    public record Detail(@Doc("Her, as tlm.maid.list lists her.") Maid maid,
+    public record Detail(@Doc("Her, as tlm.maid.list lists her, with what is known about her as an entity: health, effects, gear.") Maid maid,
                          boolean pickup,
                          boolean ride,
                          int favorability,
@@ -140,11 +134,8 @@ public final class MaidApi {
                          @Doc("With home mode on.") Optional<Double> homeRadius,
                          @Doc("When they are set.") Optional<SchedulePoints> schedulePoints,
                          Preferences preferences,
-                         @Doc("By slot: mainhand, offhand, head, chest, legs, feet; an empty slot is left out.")
-                         Map<String, Held> equipment,
                          @Doc("What her own slots and her backpack hold, one row per kind of item.") List<Held> items,
                          @Doc("The baubles she wears.") List<Held> baubles,
-                         List<Effect> effects,
                          @Doc("The experience she carries.") int experience,
                          @Doc("Whether she cannot be hurt.") boolean invulnerable,
                          @Doc("What her schedule has her doing now: minecraft:work, minecraft:idle or "
@@ -157,7 +148,7 @@ public final class MaidApi {
     public record Which(@Doc("The maid: her Maid or Entity, or her id as tlm.maid.list or minecraft.scan.entities "
             + "lists it.") EntityRef maid) {}
 
-    @Fn("One maid in full: settings, gear, what she carries, effects, what she is doing, and every work mode with "
+    @Fn("One maid in full: settings, health, gear, what she carries, effects, what she is doing, and every work mode with "
             + "what it needs.")
     @Example("tlm.maid.info(\"maid@3f9a1c\")")
     @Example("for _, t in ipairs(tlm.maid.info(\"maid@3f9a1c\").tasks) do print(t.task, t.can_switch) end")

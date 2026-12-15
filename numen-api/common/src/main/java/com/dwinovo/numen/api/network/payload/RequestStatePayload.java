@@ -55,8 +55,7 @@ public record RequestStatePayload(UUID uuid) implements NumenPayload {
 
     /** 身体不在(睡在未加载区块 / 不是你的):没有内容可给。 */
     public static NumenStatePayload absent(java.util.UUID uuid) {
-        return new NumenStatePayload(uuid, false, List.of(), List.of(), 0, 0f,
-                0, ItemStack.EMPTY, List.of(), "", "", null);
+        return new NumenStatePayload(uuid, false, List.of(), List.of(), 0, ItemStack.EMPTY, null);
     }
 
     /**
@@ -74,19 +73,7 @@ public record RequestStatePayload(UUID uuid) implements NumenPayload {
         List<ItemStack> craft = new ArrayList<>(5);
         for (int i = 1; i <= 4; i++) craft.add(numen.inventoryMenu.getSlot(i).getItem().copy());
         craft.add(numen.inventoryMenu.getSlot(0).getItem().copy());
-        // 效果照抄一份:MobEffectInstance 是可变的(每 tick 自减),直接引用会让客户端读到
-        // 一个还在动的对象。
-        List<net.minecraft.world.effect.MobEffectInstance> effects = new ArrayList<>();
-        for (var live : numen.getActiveEffects()) {
-            effects.add(new net.minecraft.world.effect.MobEffectInstance(live));
-        }
-        // 骑乘随身照:座驾的身份,use entity 直接可用
-        net.minecraft.world.entity.Entity vehicle = numen.getVehicle();
-        return new NumenStatePayload(numen.getUUID(), true, items, craft,
-                numen.getFoodData().getFoodLevel(), numen.getFoodData().getSaturationLevel(),
-                inv.selected, numen.getOffhandItem().copy(), effects,
-                vehicle == null ? "" : com.dwinovo.numen.api.sdk.EntityLabel.of(vehicle),
-                com.dwinovo.numen.api.NumenPlugins.bodyStateFragments(numen),
+        return new NumenStatePayload(numen.getUUID(), true, items, craft, inv.selected, numen.getOffhandItem().copy(),
                 com.dwinovo.numen.api.task.CompanionTickDispatcher.holdOf(numen));
     }
 }

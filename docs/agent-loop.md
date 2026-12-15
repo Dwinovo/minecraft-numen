@@ -376,16 +376,17 @@ record Type(String id,
   联系人的消息(人、别的同伴、群,ADR runtime 0013)由聊天在发出的同一个事务里放进她的队列。
   插件不需要任何旁路。第一个用户是 Curios 插件的 `accessory_changed`(戴上、摘下、坏了、死亡掉落)。
 
-### 状态不是事件:身体状态片段
+### 状态不是事件:每一轮的 `<state>`
 
-"她这一轮身上是什么样"是**状态**:每轮都要在、不能进历史(压缩之后就丢了),和背包、状态效果同一类。
-它不走队列,走运行期状态。原来插件只有一个在发请求时现算的 `contributeState`,读不到走远、换了维度的同伴的身体
-(现已删除,公开 API 移除);核心的背包块直接读身体,没有这个问题。
+"她这一轮身上是什么样"是**状态**:每轮都要在、不能进历史(压缩之后就丢了),和背包同一类。
+它不走队列,走运行期状态。ADR control 0040:身体状态就是"这只实体怎么样"这道题(`Questions.ENTITY`)。
 
-- **新增服务端身体状态片段**:插件在服务端给一个"身体 → 一段描述"的函数;Numen API 在 `CompanionStateWatch`
-  检测变化时一并算、有变化随状态包推给主人的客户端(物品页画它);大脑的提示里这一段由服务端在 `state/get` 与程序结局里写成;这段描述出现在运行期状态里,也出现在
-  `status_self` 里("你的全部"不再漏掉插件管的部位)。
-- **一个事实只有一个来源**:身体上的事实(饰品栏、模组给的装备位)用身体状态片段 `contributeBodyState`。
+- **回答者声明字段、标"每一轮"**:Minecraft 插件(血量、饥饿、效果、水与氧气、骑乘、手上身上、敌对生物逼近时怎么办)、车万女仆、
+  KubeJS 脚本都经 `numen.answer(Questions.ENTITY, …)` 登记;引擎里没有身体状态的内容,也没有"插件交一段文字"的那扇门(`contributeBodyState` 已删)。
+- **一处写成**:大脑的提示里这一段由服务端在 `state/get` 与程序结局里写成(`RuntimeState`):只问标了"每一轮"的回答者
+  (`Descriptions.everyTurn`,她自己既是问的人也是被问的),字段写成一个 JSON 对象,包在 `<state>` 里,没有可说的字段不出现。
+  `minecraft.status.self()` 问的是同一圈(全部回答者),字段同名。倒计时的值(效果还剩几秒)由回答者交刻数、引擎写成整秒。
+  不经状态包:状态包只给主人的界面画背包与本能。
 
 ---
 
@@ -571,7 +572,7 @@ sealed interface LoopEvent {
 |---|---|---|
 | `LoopHost` | 构造内核并接端口;人设/模型绑定;外接大脑取件与说话;她的家(日志、收件箱、台账、目标、绑定,在主人客户端上) | 最早的循环类 |
 | `SystemPromptComposer` | 固定部分 + 记忆与场面的规矩 + 人设(绑了才有) + 技能表 + Lua API 名字空间一行 + 本能 | `composeSystemPrompt` |
-| `RuntimeState` | `<runtime_state>`:当前任务、背包、效果、骑乘、插件片段、附近(`Nearby`) | `runtimeStateXml` 等 |
+| `RuntimeState` | `<runtime_state>`:当前任务、背包、`<state>`(每一轮的身体状态)、附近(`Nearby`) | `runtimeStateXml` 等 |
 | `Compactor` | 压缩提示、切分、摘要提取、熔断 | 压缩相关方法 |
 | `GoalSteward` | 目标设定、评估、续跑、收工 | 目标相关方法 |
 | `TurnPresenter` | 订阅事件的全部表现层(客户端) | 循环里散落的 UI 调用 |
