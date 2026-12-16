@@ -235,7 +235,11 @@ public final class StepFunStt implements SttBackend {
                 sink.error(VoiceError.of(VoiceError.REPLY_BAD, SERVICE, "event is not JSON: " + raw));
                 return;
             }
-            switch (ev) {
+            // 文档里事件类型写在 JSON 的 type 字段,SSE 不一定带 event: 行;没有 type 才看 event: 行。
+            String type = data.has("type") && data.get("type").isJsonPrimitive()
+                    ? data.get("type").getAsString()
+                    : ev;
+            switch (type) {
                 case "transcript.text.delta" -> {
                     String text = textOf(data);
                     if (text != null && !text.isEmpty()) {
