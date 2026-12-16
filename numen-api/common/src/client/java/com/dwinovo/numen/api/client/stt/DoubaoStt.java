@@ -9,7 +9,9 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * 豆包语音(火山引擎)大模型实时语音识别:{@code /api/v3/sauc/bigmodel} 双向 WebSocket。
+ * 豆包语音(火山引擎)大模型实时语音识别:{@code /api/v3/sauc/bigmodel_async} 双向 WebSocket。
+ * 文档给的三个入口里用优化版双向流式:识别结果变了才回包,不像 {@code bigmodel} 每收一包音频回一包;
+ * 帧格式与鉴权两者一样。
  *
  * <p>这是第一个<b>真流式</b>的语音输入后端。{@link WhisperHttpStt} 那条路要等松开麦克风、
  * 打包整段 WAV、走完一次 HTTP 往返才出字;这里边采边发,说到一半服务端就把中间结果推回来,
@@ -28,8 +30,8 @@ import java.util.UUID;
  */
 public final class DoubaoStt implements SttBackend {
 
-    /** 大模型流式识别的固定入口。 */
-    public static final String DEFAULT_URL = "wss://openspeech.bytedance.com/api/v3/sauc/bigmodel";
+    /** 大模型流式识别的固定入口(优化版双向流式)。 */
+    public static final String DEFAULT_URL = "wss://openspeech.bytedance.com/api/v3/sauc/bigmodel_async";
     /** 缺省资源档:流式识别 2.0 按时长。另一档是 {@code volc.seedasr.sauc.concurrent}(按并发)。 */
     public static final String DEFAULT_RESOURCE_ID = "volc.seedasr.sauc.duration";
     /** 这个端点只有这一个模型名,不进 UI。 */
