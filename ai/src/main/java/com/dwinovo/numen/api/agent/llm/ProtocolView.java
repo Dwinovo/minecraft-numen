@@ -70,7 +70,7 @@ public final class ProtocolView {
                         content.append("(the previous turn was cut short: ").append(reason).append(")\n");
                     }
                     cutReplies.clear();
-                    appendUser(out, content.append(u.content()).toString());
+                    appendUser(out, content.append(u.content()).toString(), u.pictures());
                 }
             }
         }
@@ -86,12 +86,14 @@ public final class ProtocolView {
         open.clear();
     }
 
-    private static void appendUser(List<ConvoState.Msg> out, String content) {
+    private static void appendUser(List<ConvoState.Msg> out, String content, List<PictureRef> pictures) {
         int last = out.size() - 1;
         if (last >= 0 && out.get(last) instanceof ConvoState.Msg.User prev) {
-            out.set(last, new ConvoState.Msg.User(prev.content() + "\n\n" + content));
+            List<PictureRef> merged = new ArrayList<>(prev.pictures());
+            merged.addAll(pictures);
+            out.set(last, new ConvoState.Msg.User(prev.content() + "\n\n" + content, false, null, merged));
         } else {
-            out.add(new ConvoState.Msg.User(content));
+            out.add(new ConvoState.Msg.User(content, false, null, pictures));
         }
     }
 }

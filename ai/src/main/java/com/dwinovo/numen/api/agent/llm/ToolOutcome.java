@@ -5,7 +5,6 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 
-import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -41,15 +40,11 @@ public final class ToolOutcome {
      */
     public static String success(String message, List<KeptPicture> pictures) {
         StringBuilder text = new StringBuilder(message);
-        JsonArray refs = new JsonArray();
+        JsonArray refs = PictureRefs.write(pictures.stream().map(KeptPicture::ref).toList());
         for (KeptPicture kept : pictures) {
             if (!kept.note().isEmpty()) {
                 text.append('\n').append(kept.note());
             }
-            JsonObject o = new JsonObject();
-            o.addProperty("id", kept.ref().id());
-            o.addProperty("media", kept.ref().mediaType());
-            refs.add(o);
         }
         JsonObject result = new JsonObject();
         result.addProperty("success", true);
@@ -81,15 +76,7 @@ public final class ToolOutcome {
     /** 这条结果带的图的引用,按信封里的顺序;不是信封或没带图是空表。 */
     public static List<PictureRef> pictures(String result) {
         JsonObject envelope = envelope(result);
-        if (envelope == null || !envelope.has("pictures")) {
-            return List.of();
-        }
-        List<PictureRef> refs = new ArrayList<>();
-        for (JsonElement el : envelope.getAsJsonArray("pictures")) {
-            JsonObject o = el.getAsJsonObject();
-            refs.add(new PictureRef(o.get("id").getAsString(), o.get("media").getAsString()));
-        }
-        return List.copyOf(refs);
+        return envelope == null ? List.of() : PictureRefs.read(envelope.get("pictures"));
     }
 
     /** 结果是 {@code {"success": 布尔, "message": 字符串, …}} 的信封就是它;不是是 null。 */
