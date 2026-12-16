@@ -376,6 +376,10 @@ public final class ChatInputBar {
             return false;
         }
         if (picture == null) return false;
+        if (!attachEnabled()) {
+            reject(I18n.get(Keys.CHAT_ATTACH_NO_VISION));
+            return true;
+        }
         CompletableFuture.runAsync(() -> {
             try {
                 byte[] bytes = picture.data();
@@ -407,6 +411,10 @@ public final class ChatInputBar {
         try {
             clipboard = java.awt.Toolkit.getDefaultToolkit().getSystemClipboard();
             if (!clipboard.isDataFlavorAvailable(DataFlavor.imageFlavor)) return false;
+            if (!attachEnabled()) {
+                reject(I18n.get(Keys.CHAT_ATTACH_NO_VISION));
+                return true;
+            }
         } catch (Throwable unavailable) {
             warnClipboard(unavailable);
             return false;
@@ -629,8 +637,9 @@ public final class ChatInputBar {
             return true;
         }
         // 剪贴板里有图:这次粘贴是附图,不是贴字。查格式在输入线程上,读图在后台。
+        // 模型看不了图时也由这里接住,告诉主人,不让它静默落空。
         if (keyCode == KeyCodes.KEY_V && (KeyCodes.ctrl(modifiers) || KeyCodes.superKey(modifiers))
-                && attachEnabled() && pasteImage()) {
+                && attachState() != Host.Attach.HIDDEN && !sending && pasteImage()) {
             return true;
         }
         // 弹层在场时先归它:↑↓ 选、Tab 补/循环、Esc 收、回车先补再谈发送。
