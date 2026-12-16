@@ -110,7 +110,8 @@ final class ProviderSection extends LibrarySection<ClientLibraries.Provider> {
             return null;
         }
         if (balanceChecking.contains(e.id())) {
-            return List.of(Component.translatable(ModLanguageData.Keys.PROVIDER_BALANCE_CHECKING));
+            return List.of(Component.translatable(ModLanguageData.Keys.PROVIDER_BALANCE),
+                    Component.translatable(ModLanguageData.Keys.PROVIDER_BALANCE_CHECKING));
         }
         ClientLibraries.Balance balance = balances.get(e.id());
         if (balance == null) {
@@ -149,6 +150,7 @@ final class ProviderSection extends LibrarySection<ClientLibraries.Provider> {
         } else {
             return null;
         }
+        lines.add(0, Component.translatable(ModLanguageData.Keys.PROVIDER_BALANCE));
         Long at = balanceAt.get(e.id());
         if (at != null) {
             lines.add(Component.translatable(ModLanguageData.Keys.PROVIDER_BALANCE_UPDATED,
