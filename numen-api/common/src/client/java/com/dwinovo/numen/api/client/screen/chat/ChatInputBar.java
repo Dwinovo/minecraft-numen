@@ -138,7 +138,7 @@ public final class ChatInputBar {
     private String draft = "";
     private boolean recording;
     /** 缩略图边长、间距、离框边多远、离底下那一行多远,与右上角那枚 × 的直径和它离图边多远。 */
-    private static final int THUMB = 44, THUMB_GAP = 4, STRIP_PAD = 5, STRIP_BOTTOM = 1, REMOVE = 11, REMOVE_INSET = 2;
+    private static final int THUMB = 44, THUMB_GAP = 4, STRIP_PAD = 4, STRIP_BOTTOM = 1, REMOVE = 11, REMOVE_INSET = 2;
     /** 已经过门、等着跟这句话一起发出去的图。 */
     private final List<DraftPicture> attached = new ArrayList<>();
     /** 刚拿掉、还在淡出的图:不占附件条的地方,淡完就丢。 */
