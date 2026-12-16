@@ -73,7 +73,7 @@ public enum Wire {
 
     /**
      * 每位玩家上行分片的持续带宽:3 MiB/s,桶的容量是一条最大的消息({@link #MESSAGE_BYTES})。正当的上传里最密的是她一轮存一张
-     * 最大的图(收图的门放行的上限 {@code PictureGate.MAX_BYTES},编成 base64 是 4.5 MiB),一轮最快约两秒;超出的分片丢弃,见 {@link UplinkBudget}。
+     * 最大的图(收图的门放行的上限 {@code PictureGate.MAX_BYTES} 512 KiB,编成 base64 约 683 KiB),一轮最快不到一秒;超出的分片丢弃,见 {@link UplinkBudget}。
      */
     public static final int UPLINK_BYTES_PER_SECOND = 3 << 20;
 
