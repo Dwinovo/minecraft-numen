@@ -1,6 +1,6 @@
 # 0021 进对话的图只有一道门、一套规则:在主人客户端压好,只编码一次
 
-- 状态:已接受,未落地
+- 状态:已接受,已落地
 - 日期:2026-12-16
 - 修订:[0020](0020-pictures-in-tool-results.md) 第 8 条(门的两条线与缩法);control 0036 里 `Look` 自己编 JPEG 那一处
 - 另见:runtime [0015](../runtime/0015-pictures-leave-with-the-context.md)(图离开上下文就删、上行按预算发)、runtime 0014(图存在服务端)
