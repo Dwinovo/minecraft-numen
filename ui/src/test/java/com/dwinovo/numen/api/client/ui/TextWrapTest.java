@@ -63,6 +63,14 @@ class TextWrapTest {
     }
 
     @Test
+    void balancedKeepsTheLineCountAndEvensTheLines() {
+        assertEquals(List.of("图片已清", "理"), TextWrap.wrap("图片已清理", 24, W, 3));
+        assertEquals(List.of("图片已", "清理"), TextWrap.balanced("图片已清理", 24, W, 3));
+        assertEquals(List.of("Picture", "cleared"), TextWrap.balanced("Picture cleared", 60, W, 3));
+        assertEquals(List.of("短"), TextWrap.balanced("短", 60, W, 3));
+    }
+
+    @Test
     void everyLineRespectsMaxWidth() {
         for (String msg : new String[]{
                 "mixed 中英 mixed 混排 text 文本 wrapping 折行 behaviour 行为",
