@@ -2,7 +2,6 @@ package com.dwinovo.numen.api.agent.tool;
 
 import com.dwinovo.numen.api.Constants;
 import com.dwinovo.numen.api.agent.llm.ToolOutcome;
-import com.dwinovo.numen.api.agent.provider.Picture;
 import com.dwinovo.numen.api.scene.LookReceipt;
 import com.dwinovo.numen.api.scene.SceneReply;
 import com.dwinovo.numen.api.scene.SceneRequest;
@@ -122,7 +121,7 @@ public final class LookTool implements NumenTool {
                 fail(call, "the picture could not be drawn: ", drawFailed);
                 return;
             }
-            call.ctx().keepPicture(new Picture("image/jpeg", shot.jpeg())).whenComplete((kept, keepFailed) -> {
+            call.ctx().keepPicture(shot.picture()).whenComplete((kept, keepFailed) -> {
                 if (keepFailed != null) {
                     fail(call, "the picture could not be stored: ", keepFailed);
                 } else {
