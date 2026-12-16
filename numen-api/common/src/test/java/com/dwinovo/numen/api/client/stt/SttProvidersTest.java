@@ -44,7 +44,7 @@ class SttProvidersTest {
         // 认不出来的 backend 会静默退回 whisper-http —— 对 WebSocket 那几家等于完全发错
         Set<String> known = Set.of(SttProviders.BACKEND_WHISPER_HTTP,
                 SttProviders.BACKEND_DOUBAO, SttProviders.BACKEND_DASHSCOPE,
-                SttProviders.BACKEND_STEPFUN);
+                SttProviders.BACKEND_STEPFUN, SttProviders.BACKEND_STEPFUN_REALTIME);
         for (var e : providers()) {
             String backend = str(e.getAsJsonObject(), "backend");
             assertTrue(known.contains(backend),
@@ -84,7 +84,7 @@ class SttProvidersTest {
             if (base.isBlank()) {
                 continue;
             }
-            // 批量型走 http(s),实时流式型走 wss——stepfun 是 HTTP+SSE 批量型。
+            // 批量型走 http(s),实时流式型走 wss——stepfun 是 HTTP+SSE 批量型,stepfun-realtime 是双向流式。
             String backend = str(p, "backend");
             boolean realtime = !SttProviders.BACKEND_WHISPER_HTTP.equals(backend)
                     && !SttProviders.BACKEND_STEPFUN.equals(backend);
@@ -149,5 +149,20 @@ class SttProvidersTest {
             assertEquals(DashScopeStt.DEFAULT_MODEL, p.getAsJsonArray("models").get(0).getAsString());
             assertEquals(DashScopeStt.DEFAULT_URL, str(p, "baseUrl"));
         }
+    }
+
+    @Test
+    void stepfunRealtimeDefaultsMatchThePreset() throws IOException {
+        JsonObject p = null;
+        for (var e : providers()) {
+            if ("stepfun-realtime".equals(str(e.getAsJsonObject(), "id"))) {
+                p = e.getAsJsonObject();
+            }
+        }
+        assertNotNull(p, "内置表里少了 stepfun-realtime 预设");
+        List<String> models = new ArrayList<>();
+        p.getAsJsonArray("models").forEach(m -> models.add(m.getAsString()));
+        assertEquals(List.of(StepFunRealtimeStt.DEFAULT_MODEL), models);
+        assertEquals(StepFunRealtimeStt.DEFAULT_URL, str(p, "baseUrl"));
     }
 }
