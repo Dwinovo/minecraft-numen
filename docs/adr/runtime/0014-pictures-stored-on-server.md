@@ -1,6 +1,6 @@
 # 0014 她拍的图存在服务端的图片表,对话记录里只写编号
 
-- 状态:已接受,未落地
+- 状态:已接受,已落地;第 7 条与"没有定的"被 [0015](0015-pictures-leave-with-the-context.md) 修订
 - 日期:2026-12-09
 - 补充:[0010](0010-conversations-stored-on-server.md)(对话存在服务端)、[0012](0012-world-data-in-a-database.md)(世界数据进数据库)
 - 另见:control 0036(工具 `Look`)、llm 0020(图怎么到模型)
