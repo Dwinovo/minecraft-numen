@@ -66,6 +66,11 @@ public final class NumenNetwork {
     private static final UplinkBudget UPLINK = new UplinkBudget(Wire.MESSAGE_BYTES, Wire.UPLINK_BYTES_PER_SECOND,
             System::nanoTime);
 
+    /** 客户端上行的发送队列:桶是服务端那只({@link #UPLINK})的一半大,给网络上一时堆积留余量。 */
+    private static final UplinkLane TO_SERVER_LANE = new UplinkLane(
+            new TokenBucket(Wire.MESSAGE_BYTES / 2, Wire.UPLINK_BYTES_PER_SECOND, System::nanoTime),
+            packet -> Services.network().sendToServer(packet));
+
     private NumenNetwork() {}
 
     /**
@@ -89,12 +94,13 @@ public final class NumenNetwork {
         }
     }
 
-    /** 发给服务端:同 {@link #sendToPlayer}。 */
+    /**
+     * 发给服务端:量与分片同 {@link #sendToPlayer},之后交给上行的发送队列({@link UplinkLane}),在别的线程上按先后、按预算发出,
+     * 调用的线程不等。
+     */
     public static void sendToServer(CustomPacketPayload payload) {
         route(TO_SERVER, payload);
-        for (CustomPacketPayload packet : Fragments.packets(Wire.TO_SERVER, payload)) {
-            Services.network().sendToServer(packet);
-        }
+        TO_SERVER_LANE.submit(Fragments.packets(Wire.TO_SERVER, payload));
     }
 
     private static <R> R route(Map<ResourceLocation, R> table, CustomPacketPayload payload) {
@@ -170,9 +176,10 @@ public final class NumenNetwork {
         }
     }
 
-    /** 这个客户端从服务端断线了:没收完的残片丢掉。 */
+    /** 这个客户端从服务端断线了:没收完的残片丢掉,没发出去的包作废。 */
     public static void disconnectedFromServer() {
         FROM_SERVER.clear();
+        TO_SERVER_LANE.reset();
     }
 
     /** 登记进表时抹掉包的具体类型:取出来时按 {@link CustomPacketPayload#id()} 对回同一种。 */
