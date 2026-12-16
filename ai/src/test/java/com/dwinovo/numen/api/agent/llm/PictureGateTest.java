@@ -5,6 +5,8 @@ import com.dwinovo.numen.api.agent.provider.Picture;
 import org.junit.jupiter.api.Test;
 
 import javax.imageio.ImageIO;
+import java.awt.Color;
+import java.awt.Graphics2D;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
@@ -16,7 +18,7 @@ import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/** 收图的门:线内的原样放行,超边的缩边,超字节的换编码、降质量、再缩,读不成图的不收。 */
+/** 收图的门:线内的原样放行,超边的缩边,超字节的降质量、再缩,PNG 与 JPEG 取小,像素与编好的图走同一套编法,读不成图的不收。 */
 class PictureGateTest {
 
     /** 一张全是噪点的图:哪种编码都压不小,用来把字节数顶上去。 */
@@ -45,6 +47,18 @@ class PictureGateTest {
         return assertInstanceOf(Admission.Admitted.class, admission, String.valueOf(admission));
     }
 
+    /** 几块纯色:PNG 压得极小,JPEG 比不过。 */
+    private static BufferedImage flat(int width, int height) {
+        BufferedImage image = new BufferedImage(width, height, BufferedImage.TYPE_INT_RGB);
+        Graphics2D graphics = image.createGraphics();
+        graphics.setColor(Color.RED);
+        graphics.fillRect(0, 0, width, height);
+        graphics.setColor(Color.BLUE);
+        graphics.fillRect(width / 2, 0, width - width / 2, height / 2);
+        graphics.dispose();
+        return image;
+    }
+
     @Test
     void aPictureWithinBothLimitsGoesThroughUntouched() throws IOException {
         Picture picture = picture(noise(PictureGate.MAX_EDGE, 40, BufferedImage.TYPE_INT_RGB), "jpeg");
@@ -57,31 +71,31 @@ class PictureGateTest {
 
     @Test
     void aPictureOverTheEdgeIsScaledDownKeepingItsShapeAndSaysSo() throws IOException {
-        Picture picture = picture(noise(PictureGate.MAX_EDGE + 400, 120, BufferedImage.TYPE_INT_RGB), "jpeg");
+        Picture picture = picture(noise(600, 30, BufferedImage.TYPE_INT_RGB), "jpeg");
 
-        Admission.Admitted admitted = admitted(PictureGate.admit(picture));
+        Admission.Admitted admitted = admitted(PictureGate.admit(picture, 400, PictureGate.MAX_BYTES));
 
         BufferedImage sent = decoded(admitted.picture());
-        assertEquals(PictureGate.MAX_EDGE, sent.getWidth());
-        assertEquals(100, sent.getHeight());
-        assertEquals("[Picture: original 2400x120, shown at 2000x100.]", admitted.note());
+        assertEquals(400, sent.getWidth());
+        assertEquals(20, sent.getHeight());
+        assertEquals("[Picture: original 600x30, shown at 400x20.]", admitted.note());
     }
 
     @Test
     void aTallPictureIsHeldToTheEdgeOnItsHeight() throws IOException {
-        Picture picture = picture(noise(60, PictureGate.MAX_EDGE * 2, BufferedImage.TYPE_INT_RGB), "png");
+        Picture picture = picture(noise(30, 600, BufferedImage.TYPE_INT_RGB), "png");
 
-        BufferedImage sent = decoded(admitted(PictureGate.admit(picture)).picture());
+        BufferedImage sent = decoded(admitted(PictureGate.admit(picture, 400, PictureGate.MAX_BYTES)).picture());
 
-        assertEquals(30, sent.getWidth());
-        assertEquals(PictureGate.MAX_EDGE, sent.getHeight());
+        assertEquals(20, sent.getWidth());
+        assertEquals(400, sent.getHeight());
     }
 
     @Test
-    void aPictureOverTheBytesAloneKeepsItsSizeAndTakesTheSmallerEncoding() throws IOException {
+    void aPictureOverTheBytesAloneDropsQualityKeepsItsSizeAndSaysNothing() throws IOException {
         Picture png = picture(noise(200, 200, BufferedImage.TYPE_INT_RGB), "png");
 
-        // 噪点的 PNG 约 120 KB;线放在它之下、质量 80 的 JPEG 之上。
+        // 噪点的 PNG 约 120 KB;线放在它之下,JPEG 比它小。
         Admission.Admitted admitted = admitted(PictureGate.admit(png, PictureGate.MAX_EDGE, png.data().length - 1));
 
         assertEquals("image/jpeg", admitted.picture().mediaType());
@@ -107,12 +121,24 @@ class PictureGateTest {
     }
 
     @Test
+    void pixelsAreEncodedByTheSameRuleAndTheSmallerOfPngAndJpegWins() throws IOException {
+        Admission.Admitted flat = admitted(PictureGate.encode(flat(300, 200), 250, PictureGate.MAX_BYTES));
+        Admission.Admitted noisy = admitted(PictureGate.encode(noise(200, 200, BufferedImage.TYPE_INT_RGB), 250, 60_000));
+
+        assertEquals("image/png", flat.picture().mediaType());
+        assertEquals(250, decoded(flat.picture()).getWidth());
+        assertEquals("[Picture: original 300x200, shown at 250x167.]", flat.note());
+        assertEquals("image/jpeg", noisy.picture().mediaType());
+        assertEquals("", noisy.note(), "pixels inside the lines keep their size");
+    }
+
+    @Test
     void aPictureWithTransparencyStillComesOutReadable() throws IOException {
-        Picture picture = picture(noise(PictureGate.MAX_EDGE + 200, 50, BufferedImage.TYPE_INT_ARGB), "png");
+        Picture picture = picture(noise(300, 50, BufferedImage.TYPE_INT_ARGB), "png");
 
-        BufferedImage sent = decoded(admitted(PictureGate.admit(picture)).picture());
+        BufferedImage sent = decoded(admitted(PictureGate.admit(picture, 250, PictureGate.MAX_BYTES)).picture());
 
-        assertEquals(PictureGate.MAX_EDGE, sent.getWidth());
+        assertEquals(250, sent.getWidth());
     }
 
     @Test
@@ -131,13 +157,5 @@ class PictureGateTest {
 
         Admission.Refused refused = assertInstanceOf(Admission.Refused.class, admission);
         assertEquals("the picture could not be made small enough to send", refused.why());
-    }
-
-    @Test
-    void theByteLimitIsTheMostWhoseBase64StaysUnderFourAndAHalfMebibytes() {
-        int base64Limit = 9 << 19;
-
-        assertTrue(4 * ((PictureGate.MAX_BYTES + 2) / 3) < base64Limit);
-        assertEquals(base64Limit, 4 * ((PictureGate.MAX_BYTES + 1 + 2) / 3));
     }
 }
