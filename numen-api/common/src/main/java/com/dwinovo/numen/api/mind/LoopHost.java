@@ -60,7 +60,6 @@ import com.dwinovo.numen.api.home.Home;
 import com.dwinovo.numen.api.library.EntryId;
 import com.dwinovo.numen.api.library.Library;
 import com.dwinovo.numen.api.library.LibraryKind;
-import com.dwinovo.numen.api.network.Wire;
 import com.dwinovo.numen.api.seat.Catalog;
 import com.dwinovo.numen.api.seat.ConversationOpened;
 import com.dwinovo.numen.api.seat.Opened;
@@ -81,7 +80,6 @@ import java.util.Objects;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executor;
-import java.util.concurrent.TimeUnit;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.function.Function;
@@ -776,7 +774,7 @@ public final class LoopHost implements ClientContext {
     }
 
     /**
-     * 主人的话带图:每张先过门、存进她此刻的会话,一张一张来(上行预算按 {@link Wire#uploadSpacingMillis} 隔开),
+     * 主人的话带图:每张先过门、存进她此刻的会话,一张一张来(上行的预算由发送队列排,见 {@link com.dwinovo.numen.api.network.UplinkLane}),
      * 都存好了才把这句话排进队列。文字可以为空(只发图);返回图的编号,顺序与给的一致。
      */
     public CompletableFuture<List<String>> submitPrompt(String text, List<Picture> pictures) {
@@ -790,17 +788,8 @@ public final class LoopHost implements ClientContext {
         }
         List<PictureRef> refs = new ArrayList<>(pictures.size());
         CompletableFuture<Void> chain = CompletableFuture.completedFuture(null);
-        for (int i = 0; i < pictures.size(); i++) {
-            Picture picture = pictures.get(i);
-            boolean last = i == pictures.size() - 1;
-            chain = chain
-                    .thenCompose(ignored -> keepPicture(picture))
-                    .thenCompose(kept -> {
-                        refs.add(kept.ref());
-                        return last ? CompletableFuture.completedFuture(null)
-                                : CompletableFuture.runAsync(() -> { }, CompletableFuture.delayedExecutor(
-                                        Wire.uploadSpacingMillis(picture.data().length), TimeUnit.MILLISECONDS));
-                    });
+        for (Picture picture : pictures) {
+            chain = chain.thenCompose(ignored -> keepPicture(picture)).thenAccept(kept -> refs.add(kept.ref()));
         }
         return chain.thenCompose(ignored -> {
             CompletableFuture<List<String>> queued = new CompletableFuture<>();
