@@ -70,6 +70,32 @@ class PictureGateTest {
     }
 
     @Test
+    void aFormatTheProtocolsDoNotCarryIsEncodedEvenWithinTheLines() throws IOException {
+        for (String format : new String[] {"bmp", "tiff"}) {
+            Picture picture = picture(noise(30, 20, BufferedImage.TYPE_INT_RGB), format);
+
+            Admission.Admitted admitted = admitted(PictureGate.admit(picture));
+
+            assertTrue(admitted.picture().mediaType().equals("image/png") || admitted.picture().mediaType().equals("image/jpeg"), format);
+            BufferedImage sent = decoded(admitted.picture());
+            assertEquals(30, sent.getWidth(), format);
+            assertEquals("", admitted.note(), format);
+        }
+    }
+
+    @Test
+    void theMediaTypeComesFromTheBytesNotFromTheLabel() throws IOException {
+        Picture png = picture(noise(30, 20, BufferedImage.TYPE_INT_RGB), "png");
+
+        Picture mislabelled = new Picture("image/jpeg", png.data());
+
+        Admission.Admitted admitted = admitted(PictureGate.admit(mislabelled));
+
+        assertEquals("image/png", admitted.picture().mediaType());
+        assertSame(mislabelled.data(), admitted.picture().data(), "the very same bytes");
+    }
+
+    @Test
     void aPictureOverTheEdgeIsScaledDownKeepingItsShapeAndSaysSo() throws IOException {
         Picture picture = picture(noise(600, 30, BufferedImage.TYPE_INT_RGB), "jpeg");
 
