@@ -650,6 +650,7 @@ public final class ModLanguageData {
         public static final String CHAT_ATTACH_TIP = "numen.chat.attach.tip";
         public static final String CHAT_ATTACH_NO_VISION = "numen.chat.attach.no_vision";
         public static final String CHAT_ATTACH_FAILED = "numen.chat.attach.failed";
+        public static final String CHAT_PICTURE_CLEARED = "numen.chat.picture.cleared";
         public static final String WHEEL_TITLE = "numen.wheel.title";
         public static final String QUICKVOICE_PICK_FIRST = "numen.quickvoice.pick_first";
         public static final String QUICKVOICE_UNHEARD = "numen.quickvoice.unheard";
@@ -1451,6 +1452,7 @@ public final class ModLanguageData {
         adder.add(Keys.CHAT_ATTACH_TIP, "Attach an image");
         adder.add(Keys.CHAT_ATTACH_NO_VISION, "This model cannot see images.");
         adder.add(Keys.CHAT_ATTACH_FAILED, "The picture was not sent: %s");
+        adder.add(Keys.CHAT_PICTURE_CLEARED, "Picture cleared");
         adder.add(Keys.WHEEL_TITLE, "Numen companion wheel");
         adder.add(Keys.QUICKVOICE_PICK_FIRST, "Pick a companion with the wheel key first, or aim your crosshair at one");
         adder.add(Keys.QUICKVOICE_UNHEARD, "Didn't catch that — try again");
@@ -2286,6 +2288,7 @@ public final class ModLanguageData {
         adder.add(Keys.CHAT_ATTACH_TIP, "附一张图");
         adder.add(Keys.CHAT_ATTACH_NO_VISION, "这个模型看不了图");
         adder.add(Keys.CHAT_ATTACH_FAILED, "图没有发出去:%s");
+        adder.add(Keys.CHAT_PICTURE_CLEARED, "图片已清理");
         adder.add(Keys.WHEEL_TITLE, "Numen 同伴轮盘");
         adder.add(Keys.QUICKVOICE_PICK_FIRST, "先按轮盘键选一位同伴,或把准星对准它");
         adder.add(Keys.QUICKVOICE_UNHEARD, "没听清,再试一次");
