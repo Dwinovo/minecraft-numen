@@ -18,7 +18,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /**
  * 阶跃实时 WebSocket 识别的指令形状与事件解析。
  *
- * <p>2.5 模型的 delta.text 是累计全文,要整体替换;1.1 旧模型是增量片段,要按序拼接。
+ * <p>delta 的 text 是已认定的累计全文,stash 是还会改的尾巴,此刻听到的是两段接起来;
  * completed 的 transcript 是权威结果,缺字段必须报错而不是悄悄变成空转写。
  */
 class StepFunRealtimeSttTest {
@@ -27,16 +27,27 @@ class StepFunRealtimeSttTest {
         return JsonParser.parseString(s).getAsJsonObject();
     }
 
-    private static final class Rec implements StepFunRealtimeStt.Transcript.Sink {
+    private static final class Rec implements StreamingSession.Replies {
         final List<String> partials = new ArrayList<>();
         String done;
         VoiceError error;
+
+        @Override public void ready() { }
 
         @Override public void partial(String text) { partials.add(text); }
 
         @Override public void done(String text) { done = text; }
 
-        @Override public void error(VoiceError e) { error = e; }
+        @Override public void fail(Throwable e) { error = (VoiceError) e; }
+    }
+
+    private static Rec play(String... events) {
+        Rec rec = new Rec();
+        StepFunRealtimeStt.Stream stream = new StepFunRealtimeStt.Stream(StepFunRealtimeStt.DEFAULT_MODEL);
+        for (String e : events) {
+            stream.receive(StreamingSession.Frame.text(e), rec);
+        }
+        return rec;
     }
 
     // ---- 发出去的指令 ----
@@ -84,23 +95,16 @@ class StepFunRealtimeSttTest {
     // ---- 事件解析 ----
 
     @Test
-    void twoPointFiveDeltaIsCumulativeText() {
+    void deltaCarriesTheSettledTextAndTheTail() {
         var ev = StepFunRealtimeStt.readEvent("""
                 {"type":"conversation.item.input_audio_transcription.delta",
                  "meta":{"session_id":"sse_1","timestamp":1},
                  "item_id":"item_1","content_index":0,
-                 "text":"你好请问有什么可以帮助您的","stash":"退款"}""");
+                 "text":"帮我去砍 10 ","stash":"个项目，然后回来"}""");
         assertEquals("conversation.item.input_audio_transcription.delta", ev.type());
-        assertEquals("你好请问有什么可以帮助您的", ev.text());
+        assertEquals("帮我去砍 10 ", ev.text());
+        assertEquals("个项目，然后回来", ev.stash());
         assertNull(ev.error());
-    }
-
-    @Test
-    void onePointOneDeltaIsIncrementalText() {
-        var ev = StepFunRealtimeStt.readEvent("""
-                {"type":"conversation.item.input_audio_transcription.delta",
-                 "text":"你好","start_time":0,"end_time":500}""");
-        assertEquals("你好", ev.text());
     }
 
     @Test
@@ -151,73 +155,44 @@ class StepFunRealtimeSttTest {
 
     // ---- 回调语义 ----
 
+    /** 线上实际的次序(12-16 实测):刚开口时 text 还空着,字先出现在 stash 里。 */
     @Test
-    void cumulativeDeltasReplaceTheDisplayedText() {
-        Rec rec = new Rec();
-        StepFunRealtimeStt.Transcript t = new StepFunRealtimeStt.Transcript(
-                StepFunRealtimeStt.DEFAULT_MODEL, rec);
-        t.accept("{\"type\":\"conversation.item.input_audio_transcription.delta\",\"text\":\"识别的\"}");
-        t.accept("{\"type\":\"conversation.item.input_audio_transcription.delta\",\"text\":\"识别的文字\"}");
-        assertEquals(List.of("识别的", "识别的文字"), rec.partials);
-        assertEquals("识别的文字", t.text());
+    void whatIsHeardIsTheSettledTextPlusTheTail() {
+        Rec rec = play(
+                "{\"type\":\"conversation.item.input_audio_transcription.delta\",\"text\":\"\",\"stash\":\"帮我\"}",
+                "{\"type\":\"conversation.item.input_audio_transcription.delta\",\"text\":\"帮我去\",\"stash\":\"砍 10 个\"}");
+        assertEquals(List.of("帮我", "帮我去砍 10 个"), rec.partials);
         assertNull(rec.done);
         assertNull(rec.error);
     }
 
     @Test
-    void incrementalDeltasAreAppendedForTheOldModel() {
-        Rec rec = new Rec();
-        StepFunRealtimeStt.Transcript t = new StepFunRealtimeStt.Transcript(
-                StepFunRealtimeStt.INCREMENTAL_MODEL, rec);
-        t.accept("{\"type\":\"conversation.item.input_audio_transcription.delta\",\"text\":\"识别\"}");
-        t.accept("{\"type\":\"conversation.item.input_audio_transcription.delta\",\"text\":\"的文字\"}");
-        assertEquals(List.of("识别", "识别的文字"), rec.partials);
-        assertEquals("识别的文字", t.text());
-        assertNull(rec.error);
+    void anEmptyDeltaShowsNothing() {
+        Rec rec = play("{\"type\":\"conversation.item.input_audio_transcription.delta\",\"text\":\"\",\"stash\":\"\"}");
+        assertEquals(List.of(), rec.partials);
     }
 
     @Test
-    void completedWinsAndBecomesFinal() {
-        Rec rec = new Rec();
-        StepFunRealtimeStt.Transcript t = new StepFunRealtimeStt.Transcript(
-                StepFunRealtimeStt.DEFAULT_MODEL, rec);
-        t.accept("{\"type\":\"conversation.item.input_audio_transcription.delta\",\"text\":\"你好\"}");
-        t.accept("{\"type\":\"conversation.item.input_audio_transcription.completed\",\"transcript\":\"你好，世界\"}");
+    void completedBecomesFinal() {
+        Rec rec = play(
+                "{\"type\":\"conversation.item.input_audio_transcription.delta\",\"text\":\"你好\",\"stash\":\"\"}",
+                "{\"type\":\"conversation.item.input_audio_transcription.completed\",\"transcript\":\"你好，世界\"}");
         assertEquals("你好，世界", rec.done);
         assertNull(rec.error);
     }
 
     @Test
     void completedWithoutTranscriptIsAnErrorNotEmptyTranscript() {
-        Rec rec = new Rec();
-        StepFunRealtimeStt.Transcript t = new StepFunRealtimeStt.Transcript(
-                StepFunRealtimeStt.DEFAULT_MODEL, rec);
-        t.accept("{\"type\":\"conversation.item.input_audio_transcription.completed\",\"usage\":{}}");
+        Rec rec = play("{\"type\":\"conversation.item.input_audio_transcription.completed\",\"usage\":{}}");
         assertNull(rec.done);
-        assertNotNull(rec.error);
         assertEquals(VoiceError.REPLY_MISSING, rec.error.code());
     }
 
     @Test
     void errorEventBecomesApiError() {
-        Rec rec = new Rec();
-        StepFunRealtimeStt.Transcript t = new StepFunRealtimeStt.Transcript(
-                StepFunRealtimeStt.DEFAULT_MODEL, rec);
-        t.accept("{\"type\":\"error\",\"error\":{\"code\":\"max_idle_timeout\",\"message\":\"idle\"}}");
-        assertNotNull(rec.error);
+        Rec rec = play("{\"type\":\"error\",\"error\":{\"code\":\"max_idle_timeout\",\"message\":\"idle\"}}");
         assertEquals(VoiceError.API, rec.error.code());
         assertTrue(rec.error.getMessage().contains("max_idle_timeout"), rec.error.getMessage());
-    }
-
-    @Test
-    void emptyDeltaDoesNotWipeWhatWeHave() {
-        Rec rec = new Rec();
-        StepFunRealtimeStt.Transcript t = new StepFunRealtimeStt.Transcript(
-                StepFunRealtimeStt.DEFAULT_MODEL, rec);
-        t.accept("{\"type\":\"conversation.item.input_audio_transcription.delta\",\"text\":\"有\"}");
-        t.accept("{\"type\":\"conversation.item.input_audio_transcription.delta\",\"text\":\"\"}");
-        assertEquals(List.of("有"), rec.partials);
-        assertEquals("有", t.text());
     }
 
     // ---- 配置 ----
