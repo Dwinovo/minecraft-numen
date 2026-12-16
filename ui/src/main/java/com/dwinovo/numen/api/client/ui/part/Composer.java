@@ -73,10 +73,10 @@ public final class Composer {
     public static final Look FIELD = new Look(true, 9, 2);
 
     /**
-     * 聊天页里能附图的那一条:左边多一格附件按钮。那一格从框边起、宽 20,12 的图标摆在正中,
-     * 离框边与离字一样远,也和这一行里上下的留白一样(都是 4)。
+     * 聊天页里能附图的那一条:左边多一格附件按钮。12 的图标离框边 4(和这一行上下的留白一样),
+     * 字紧跟着那一格;字形自己左边带着一点空,所以那一格比图标两边各 4 窄一点,看上去图标离框边与离字一样远。
      */
-    public static final Look FIELD_ATTACH = new Look(true, 0, 2, 20);
+    public static final Look FIELD_ATTACH = new Look(true, 1, 2, 18);
 
     /** 右边那一格此刻是什么。 */
     public enum Act { SEND, MIC, RECORDING, STOP }
