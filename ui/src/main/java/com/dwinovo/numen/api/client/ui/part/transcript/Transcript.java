@@ -13,6 +13,7 @@ import com.dwinovo.numen.api.client.ui.richtext.Doc;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Predicate;
 import java.util.function.Supplier;
 
 /**
@@ -84,6 +85,11 @@ public final class Transcript {
 
     /** 对话流里一张缩略图画在哪(绝对坐标):屏幕层按编号贴纹理、点开看大图按它认。 */
     public record PictureSlot(String id, int x, int y, int size) {}
+
+    /**
+     * 服务端已经没有的图:这一帧里 {@code gone} 说哪些编号取不到了,它们的格子里写 {@code label};其余的格子留空框,等屏幕层贴纹理。
+     */
+    public record ClearedPictures(Predicate<String> gone, String label) {}
 
     public record CheckItem(String text, Check state) {}
 
@@ -159,9 +165,10 @@ public final class Transcript {
      * @param welcome  招呼页;多人会话没有,是 null
      * @param unseen   底下有主人还没看过的话
      * @param settings 错误卡上那枚小按钮的字
+     * @param cleared  取不到的图的格子里写什么
      */
     public record Model(List<Block> blocks, boolean group, boolean marks, int entries, String topKey, Welcome welcome,
-                        boolean unseen, String settings) {}
+                        boolean unseen, String settings, ClearedPictures cleared) {}
 
     public interface Listener {
         /** 点了招呼页上的一条建议。 */
@@ -555,7 +562,7 @@ public final class Transcript {
             s.pushAlpha(Math.max(0.05f, e));
         }
         if (b instanceof BubbleBlock.Box bubble) {
-            BubbleBlock.draw(f, bubble, lane, y);
+            BubbleBlock.draw(f, bubble, lane, y, m.cleared());
             seen.draw(f, bubble);
         } else if (b instanceof ChecklistBlock.Box c) {
             checklists.draw(f, c, lane, y);
