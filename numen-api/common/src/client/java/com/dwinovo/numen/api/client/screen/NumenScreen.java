@@ -1707,11 +1707,12 @@ public final class NumenScreen extends Screen {
             }
         }
 
-        // 输入区顶上一道发丝线;输入行(NumenUI)贴在对话那一块里,宽随侧栏与资料面板伸缩
+        // 输入区顶上一道发丝线,跟着输入行的顶走(引用栏、附件条长出来时一起往上让);
+        // 输入行(NumenUI)贴在对话那一块里,宽随侧栏与资料面板伸缩
         var surface = new com.dwinovo.numen.api.client.ui.mc.McDrawSurface(g, font);
         float hp = 1f / com.dwinovo.numen.api.client.ui.mc.VectorTextures.unit();
         if (composerRow) {
-            surface.roundRect(mainX, top + panelH - COMPOSER_PAD_BOTTOM - COMPOSER_H - 5 - hp, mainW, hp, 0f, palette().hair(), 0, 0f);
+            surface.roundRect(mainX, inputTop - 5 - hp, mainW, hp, 0f, palette().hair(), 0, 0f);
         }
         var watched = facedChat();
         if (watched != null && !watched.member()) {
