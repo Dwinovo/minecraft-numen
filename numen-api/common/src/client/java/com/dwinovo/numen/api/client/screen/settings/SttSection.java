@@ -70,7 +70,7 @@ final class SttSection extends SectionPage {
     @Override void entered() {
         ISttSettings cfg = ClientServices.STT;
         provider = cfg.getSttProvider();
-        key = savedKey(provider);
+        key = savedKey(SttProviders.byId(provider));
         baseUrl = cfg.getSttBaseUrl();
         model = cfg.getSttModel();
         mic = cfg.getSttMicrophone() == null ? "" : cfg.getSttMicrophone();
@@ -202,8 +202,8 @@ final class SttSection extends SectionPage {
         String id = providerIds.get(Math.clamp(index, 0, providerIds.size() - 1));
         if (id.equals(provider)) return;
         provider = id;
-        key = savedKey(id);   // 各家的 key 各存各的
         SttProviders.Option o = SttProviders.byId(id);
+        key = savedKey(o);   // 各家的 key 各存各的
         customModel = o.models().isEmpty();
         model = o.defaultModel();
         baseUrl = o.defaultBaseUrl();
@@ -227,15 +227,15 @@ final class SttSection extends SectionPage {
     }
 
     /** 这家识别服务在这台电脑钥匙串里的 key;没存过是空串。 */
-    private static String savedKey(String provider) {
-        String saved = ClientMachines.get().keychain().get(SttProviders.keyService(provider));
+    private static String savedKey(SttProviders.Option provider) {
+        String saved = ClientMachines.get().keychain().get(provider.keyService());
         return saved == null ? "" : saved;
     }
 
     private void save() {
         ISttSettings cfg = ClientServices.STT;
         cfg.setSttProvider(provider);
-        ClientMachines.get().keychain().put(SttProviders.keyService(provider), key.trim());
+        ClientMachines.get().keychain().put(SttProviders.byId(provider).keyService(), key.trim());
         cfg.setSttModel(model.trim());
         cfg.setSttBaseUrl(baseUrl.trim());
         cfg.setSttMicrophone(mic);
