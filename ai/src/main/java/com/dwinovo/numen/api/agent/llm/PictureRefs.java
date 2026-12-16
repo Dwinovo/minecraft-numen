@@ -5,7 +5,9 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 
 /**
  * 图片引用在工具结果信封、对话记录的用户行与队列条目里的那一种写法:{@code [{"id":…,"media":…}]}。
@@ -45,5 +47,21 @@ public final class PictureRefs {
             out.add(new PictureRef(id.getAsString(), media.getAsString()));
         }
         return List.copyOf(out);
+    }
+
+    /**
+     * 这些上下文消息引用了哪些图:工具结果信封里的({@link ToolOutcome#pictures}),主人那句话附的({@link ConvoState.Msg.User#pictures});
+     * 按出现的先后、同一张只算一次。取图回来与服务端删图读的都是这一处。
+     */
+    public static Set<PictureRef> in(List<ConvoState.Msg> context) {
+        Set<PictureRef> out = new LinkedHashSet<>();
+        for (ConvoState.Msg msg : context) {
+            if (msg instanceof ConvoState.Msg.Tool t) {
+                out.addAll(ToolOutcome.pictures(t.content()));
+            } else if (msg instanceof ConvoState.Msg.User u) {
+                out.addAll(u.pictures());
+            }
+        }
+        return out;
     }
 }
