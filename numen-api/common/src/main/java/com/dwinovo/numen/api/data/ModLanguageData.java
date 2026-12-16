@@ -1447,9 +1447,9 @@ public final class ModLanguageData {
         adder.add(Keys.CHAT_SCREEN_TITLE, "Numen face-to-face chat");
         adder.add(Keys.CHAT_NOT_RECEIVED, "%s didn't get it — they may be offline");
         adder.add(Keys.CHAT_BRAIN_DETACHED, "%s's brain is not attached right now, so your words were not sent");
-        adder.add(Keys.CHAT_ATTACH_PICKER, "Attach an image");
+        adder.add(Keys.CHAT_ATTACH_PICKER, "Upload images");
         adder.add(Keys.CHAT_ATTACH_TOO_BIG, "That image is too large to send.");
-        adder.add(Keys.CHAT_ATTACH_TIP, "Attach an image");
+        adder.add(Keys.CHAT_ATTACH_TIP, "Upload images");
         adder.add(Keys.CHAT_ATTACH_NO_VISION, "This model cannot see images.");
         adder.add(Keys.CHAT_ATTACH_FAILED, "The picture was not sent: %s");
         adder.add(Keys.CHAT_PICTURE_CLEARED, "Picture cleared");
@@ -2283,9 +2283,9 @@ public final class ModLanguageData {
         adder.add(Keys.CHAT_SCREEN_TITLE, "Numen 面对面对话");
         adder.add(Keys.CHAT_NOT_RECEIVED, "%s 没能收到——它可能不在线");
         adder.add(Keys.CHAT_BRAIN_DETACHED, "%s 的大脑此刻没有接上,这句话没有发出去");
-        adder.add(Keys.CHAT_ATTACH_PICKER, "附一张图");
+        adder.add(Keys.CHAT_ATTACH_PICKER, "上传图片");
         adder.add(Keys.CHAT_ATTACH_TOO_BIG, "这张图太大,发不了");
-        adder.add(Keys.CHAT_ATTACH_TIP, "附一张图");
+        adder.add(Keys.CHAT_ATTACH_TIP, "上传图片");
         adder.add(Keys.CHAT_ATTACH_NO_VISION, "这个模型看不了图");
         adder.add(Keys.CHAT_ATTACH_FAILED, "图没有发出去:%s");
         adder.add(Keys.CHAT_PICTURE_CLEARED, "图片已清理");
