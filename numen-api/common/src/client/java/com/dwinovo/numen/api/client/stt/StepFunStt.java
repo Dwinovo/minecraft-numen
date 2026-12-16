@@ -14,13 +14,11 @@ import java.time.Duration;
 import java.util.Base64;
 
 /**
- * 阶跃星辰(StepFun)语音识别:{@code POST {base}/v1/audio/asr/sse},私有 JSON 协议
- * (裸 PCM base64 进请求体)+ SSE 流式返回。事件三种:{@code transcript.text.delta}
- * (增量,转给 {@link SttListener#onPartial})、{@code transcript.text.done}
- * (全文,权威结果)、{@code error}。
+ * 阶跃星辰(StepFun)批量语音识别:{@code POST {base}/v1/audio/asr/sse},私有 JSON 协议
+ * (裸 PCM base64 进请求体)+ SSE 返回。边说边出字的是另一个接口({@link StepFunRealtimeStt})。
  *
- * <p>会话是批量形态(缓冲 PCM,松开麦克风才上传)——StepFun 只有 HTTP+SSE 这一种
- * 调法,音频要一次性给全,SSE 只是让识别结果分段先到。我们的采集格式
+ * <p>会话是批量形态:缓冲 PCM,松开麦克风才整段上传。回来的分段在上传之后几十毫秒内就到齐,
+ * 所以和别的批量后端一样只报定稿({@code transcript.text.done})。我们的采集格式
  * (16k/16bit/单声道 s16le,{@link SttAudio#FORMAT})与它的 pcm 格式声明逐项一致,零转换。
  */
 public final class StepFunStt implements SttBackend {
@@ -155,9 +153,6 @@ public final class StepFunStt implements SttBackend {
                             return;
                         }
                         SseTranscript t = new SseTranscript(new SseTranscript.Sink() {
-                            @Override public void delta(String text) {
-                                if (!cancelled) listener.onPartial(text);
-                            }
                             @Override public void done(String text) {
                                 if (!cancelled) listener.onFinal(text);
                             }
@@ -176,22 +171,20 @@ public final class StepFunStt implements SttBackend {
     }
 
     /**
-     * SSE 行解析(可单测,不碰网络)。失败方向与豆包同一条纪律:读不懂只能往"出错"倒,
-     * 不能悄悄变成一句空转写。done 事件的全文是权威结果;流结束还没见过 done = 协议
-     * 没走完,报错并附上原始行帮排查。
+     * SSE 行解析(可单测,不碰网络)。每个事件只有一行 {@code data:},事件类型在 JSON 的 {@code type} 里:
+     * {@code transcript.text.done} 的 {@code text} 是全文(权威结果),{@code error} 的 {@code message} 是原因,
+     * 分段到的 {@code transcript.text.delta} 不用(见类注释)。读不懂只能往"出错"倒,不能悄悄变成一句空转写;
+     * 流结束还没见过 done = 协议没走完,报错并附上最后一行帮排查。
      */
     static final class SseTranscript {
 
         interface Sink {
-            void delta(String text);
-
             void done(String text);
 
             void error(VoiceError error);
         }
 
         private final Sink sink;
-        private String event = "";
         private boolean finished;
         private String lastRaw = "";
 
@@ -200,20 +193,9 @@ public final class StepFunStt implements SttBackend {
         }
 
         void acceptLine(String line) {
-            if (finished) {
-                return;
-            }
-            if (line.startsWith("event:")) {
-                event = line.substring(6).strip();
-                return;
-            }
-            if (line.startsWith("data:")) {
+            if (!finished && line.startsWith("data:")) {
                 lastRaw = line.substring(5).strip();
-                dispatch(event, lastRaw);
-                return;
-            }
-            if (line.isBlank()) {
-                event = "";
+                dispatch(lastRaw);
             }
         }
 
@@ -226,7 +208,7 @@ public final class StepFunStt implements SttBackend {
             }
         }
 
-        private void dispatch(String ev, String raw) {
+        private void dispatch(String raw) {
             JsonObject data;
             try {
                 data = JsonParser.parseString(raw).getAsJsonObject();
@@ -235,20 +217,11 @@ public final class StepFunStt implements SttBackend {
                 sink.error(VoiceError.of(VoiceError.REPLY_BAD, SERVICE, "event is not JSON: " + raw));
                 return;
             }
-            // 文档里事件类型写在 JSON 的 type 字段,SSE 不一定带 event: 行;没有 type 才看 event: 行。
-            String type = data.has("type") && data.get("type").isJsonPrimitive()
-                    ? data.get("type").getAsString()
-                    : ev;
-            switch (type) {
-                case "transcript.text.delta" -> {
-                    String text = textOf(data);
-                    if (text != null && !text.isEmpty()) {
-                        sink.delta(text);
-                    }
-                }
+            String type = string(data, "type");
+            switch (type == null ? "" : type) {
                 case "transcript.text.done" -> {
                     finished = true;
-                    String text = textOf(data);
+                    String text = string(data, "text");
                     if (text == null) {
                         sink.error(VoiceError.of(VoiceError.REPLY_MISSING, SERVICE, "text"));
                     } else {
@@ -257,20 +230,15 @@ public final class StepFunStt implements SttBackend {
                 }
                 case "error" -> {
                     finished = true;
-                    sink.error(VoiceError.of(VoiceError.API, SERVICE, raw));
+                    String message = string(data, "message");
+                    sink.error(VoiceError.of(VoiceError.API, SERVICE, message == null ? raw : message));
                 }
-                default -> { /* 心跳/未知事件:忽略,等 done */ }
+                default -> { /* 分段与别的事件:等 done */ }
             }
         }
 
-        /** 事件体里的文本字段。文档没钉死字段名,按 delta/text/result 认;都没有返回 null 让上层报错。 */
-        private static String textOf(JsonObject data) {
-            for (String k : new String[]{"delta", "text", "result"}) {
-                if (data.has(k) && data.get(k).isJsonPrimitive()) {
-                    return data.get(k).getAsString();
-                }
-            }
-            return null;
+        private static String string(JsonObject o, String key) {
+            return o.has(key) && o.get(key).isJsonPrimitive() ? o.get(key).getAsString() : null;
         }
     }
 }
