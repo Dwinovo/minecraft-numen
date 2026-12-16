@@ -11,6 +11,7 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -35,25 +36,32 @@ public final class HerRecord {
     }
 
     /**
-     * 打开她当前的会话,还没有会话就起一个。会话里的行、最后一行、当前目标的状态行按 {@link Rows#opening} 拼。
-     * 问的是:当前会话;最后一条整理边界;边界起到最后的行;边界指着的保留段(从边界往前一块一块读到头尾都找到);最后一次设定目标;
-     * 它之后的目标状态行。
+     * 打开她当前的会话,还没有会话就起一个;会话里的内容按 {@link #context} 拼。
      */
     public static ConversationOpened open(Tx tx, UUID companion, long now) {
         String who = companion.toString();
-        String session = StreamBook.current(tx, who).orElseGet(() -> {
-            String fresh = UUID.randomUUID().toString();
-            StreamBook.begin(tx, who, fresh, now);
-            return fresh;
+        if (StreamBook.current(tx, who).isEmpty()) {
+            StreamBook.begin(tx, who, UUID.randomUUID().toString(), now);
+        }
+        return context(tx, companion).orElseThrow();
+    }
+
+    /**
+     * 她当前会话的上下文,只读:会话里的行、最后一行、当前目标的状态行按 {@link Rows#opening} 拼;还没有会话是空。
+     * 问的是:最后一条整理边界;边界起到最后的行;边界指着的保留段(从边界往前一块一块读到头尾都找到);最后一次设定目标;
+     * 它之后的目标状态行。
+     */
+    public static Optional<ConversationOpened> context(Reads reads, UUID companion) {
+        return StreamBook.current(reads, companion.toString()).map(session -> {
+            Optional<Row> boundary = StreamBook.lastMarked(reads, session, Rows.MARK_BOUNDARY);
+            List<JsonObject> tail = bodies(drain(reads, session, boundary.map(Row::seq).orElse(1L)));
+            List<JsonObject> preserved = boundary.isEmpty() ? List.of() : preserved(reads, session, boundary.get());
+            Optional<Row> set = StreamBook.lastMarked(reads, session, Rows.MARK_GOAL_SET);
+            List<JsonObject> later = set.isEmpty() ? List.of()
+                    : bodies(StreamBook.marked(reads, session, Rows.MARK_GOAL, set.get().seq() + 1));
+            return new ConversationOpened(UUID.fromString(session), Rows.opening(tail, boundary.isPresent(), preserved,
+                    Rows.goalRows(set.map(HerRecord::body).orElse(null), later)));
         });
-        Optional<Row> boundary = StreamBook.lastMarked(tx, session, Rows.MARK_BOUNDARY);
-        List<JsonObject> tail = bodies(drain(tx, session, boundary.map(Row::seq).orElse(1L)));
-        List<JsonObject> preserved = boundary.isEmpty() ? List.of() : preserved(tx, session, boundary.get());
-        Optional<Row> set = StreamBook.lastMarked(tx, session, Rows.MARK_GOAL_SET);
-        List<JsonObject> later = set.isEmpty() ? List.of()
-                : bodies(StreamBook.marked(tx, session, Rows.MARK_GOAL, set.get().seq() + 1));
-        return new ConversationOpened(UUID.fromString(session), Rows.opening(tail, boundary.isPresent(), preserved,
-                Rows.goalRows(set.map(HerRecord::body).orElse(null), later)));
     }
 
     /** 边界指着的保留段:从边界往前读,头尾都找到为止。读到会话开头也没找全(记录被人动过)是空,并说一声。 */
@@ -107,6 +115,11 @@ public final class HerRecord {
         String session = StreamBook.current(tx, companion.toString()).orElseThrow(() ->
                 new IllegalArgumentException("Companion " + companion + " has no current session"));
         StreamBook.putPicture(tx, session, id, media, data, now);
+    }
+
+    /** 删掉她所有会话里编号不在 {@code keep} 里的图。 */
+    public static void deletePicturesExcept(Tx tx, UUID companion, Collection<String> keep) {
+        StreamBook.deletePicturesExcept(tx, companion.toString(), keep);
     }
 
     /** 按编号取她的一张图;不是她的某个会话里的图(或没有这个编号)是空。 */

@@ -72,7 +72,7 @@ class TranscriptTest {
     }
 
     private static Transcript.Model model(List<Transcript.Block> blocks, boolean group, int entries, Transcript.Welcome welcome) {
-        return new Transcript.Model(blocks, group, false, entries, "top", welcome, false, "Settings");
+        return new Transcript.Model(blocks, group, false, entries, "top", welcome, false, "Settings", new Transcript.ClearedPictures(id -> false, ""));
     }
 
     private void draw(Transcript.Model m, long now) {
@@ -98,7 +98,7 @@ class TranscriptTest {
                 new Transcript.Seen("c", face), new Transcript.Seen("d", face));
         Transcript.Bubble read = new Transcript.Bubble(false, ember, Doc.plain("one"), Transcript.Ink.TEXT, Transcript.Fill.HERS, 0,
                 "one", null, "Ember", four);
-        draw(new Transcript.Model(List.of(read, hers(ember, "two", 1)), false, true, 2, "top", null, false, "Settings"), 0);
+        draw(new Transcript.Model(List.of(read, hers(ember, "two", 1)), false, true, 2, "top", null, false, "Settings", new Transcript.ClearedPictures(id -> false, "")), 0);
         assertEquals(3, faces, "three faces, the fourth reader is a count");
         assertTrue(surface.texts.contains("+1"));
     }
@@ -116,6 +116,17 @@ class TranscriptTest {
         draw(model(List.of(hers(speaker("c:ember", null), "hello", 0)), false, 1, null), 0);
         assertEquals(List.of("hello"), surface.texts);
         assertEquals(0, faces);
+    }
+
+    @Test
+    void aPictureTheServerNoLongerHasShowsTheLabelInsideItsFrame() {
+        Transcript.Speaker ember = speaker("c:ember", null);
+        Transcript.Bubble said = new Transcript.Bubble(false, ember, Doc.plain("look"), Transcript.Ink.TEXT, Transcript.Fill.HERS, 0,
+                "look", null, ember.key(), List.of(), List.of("gone", "here"));
+        draw(new Transcript.Model(List.of(said), false, false, 1, "top", null, false, "Settings",
+                new Transcript.ClearedPictures("gone"::equals, "Cleared")), 0);
+
+        assertEquals(1, surface.texts.stream().filter("Cleared"::equals).count(), "only the picture that is gone");
     }
 
     private Transcript.Model working() {
