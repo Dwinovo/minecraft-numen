@@ -11,6 +11,8 @@ import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.resources.language.I18n;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
+import net.minecraft.network.chat.FormattedText;
+import net.minecraft.network.chat.Style;
 import net.minecraft.resources.ResourceLocation;
 import org.joml.Matrix4f;
 
@@ -251,19 +253,14 @@ public final class SpeechBubbleRenderer {
         vc.vertex(m, cx, top - 1, z).color(argb).uv(1f, 0f).uv2(FULL_BRIGHT).endVertex();
     }
 
-    /** 逐像素贪心换行(CJK 友好),超行数截断并补省略号。 */
+    /** 用游戏自己的断行:英文在词与词之间断,中文与过长的词按宽度断;超行数截断并补省略号。 */
     private static List<String> wrapToWidth(Font font, String text, int maxW, int maxLines) {
-        String s = text.replaceAll("\\s+", " ").trim();
+        List<FormattedText> split = font.getSplitter().splitLines(text.replaceAll("\\s+", " ").trim(), maxW, Style.EMPTY);
         List<String> out = new ArrayList<>();
-        while (!s.isEmpty() && out.size() < maxLines) {
-            String head = font.plainSubstrByWidth(s, maxW);
-            if (head.isEmpty()) {
-                head = s.substring(0, 1);
-            }
-            out.add(head.trim());
-            s = s.substring(head.length());
+        for (int i = 0; i < Math.min(split.size(), maxLines); i++) {
+            out.add(split.get(i).getString().trim());
         }
-        if (!s.isEmpty() && !out.isEmpty()) {
+        if (split.size() > maxLines) {
             String last = out.get(out.size() - 1);
             while (!last.isEmpty() && font.width(last + "…") > maxW) {
                 last = last.substring(0, last.length() - 1);
