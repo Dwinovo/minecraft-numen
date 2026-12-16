@@ -400,9 +400,12 @@ public class CombatGameTests {
                 .thenIdle(40)
                 .thenExecute(() -> {
                     // 进世界时血是满的:站稳了僵尸才来
-                    // 她不吃击退(由用例摆):僵尸一击会把她推开两格多,石台只有 5×5,从两百格高处掉下去就不是这条要看的"跑不掉就还手"了;
+                    // 她和僵尸都不吃击退(由用例摆):一击会把挨打的推开两格多,石台只有 5×5,谁从两百格高处掉下去
+                    // 都不是这条要看的"跑不掉就还手"了——掉下去的是僵尸,她就成了追一只往下掉的怪;
                     // 僵尸照常追着打(随机数定了种子,见 GameTestKit#ENTITY_SEED)
                     companion.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.KNOCKBACK_RESISTANCE)
+                            .setBaseValue(1.0);
+                    zombie.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.KNOCKBACK_RESISTANCE)
                             .setBaseValue(1.0);
                     zombie.getRandom().setSeed(ENTITY_SEED);
                     zombie.snapTo(x0 + 0.5, y, z0 + 2.5, 0.0f, 0.0f);
