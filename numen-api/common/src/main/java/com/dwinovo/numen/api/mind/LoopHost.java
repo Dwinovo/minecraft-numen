@@ -13,7 +13,7 @@ import com.dwinovo.numen.api.agent.llm.KeptPicture;
 import com.dwinovo.numen.api.agent.llm.LlmEndpoint;
 import com.dwinovo.numen.api.agent.llm.PictureGate;
 import com.dwinovo.numen.api.agent.llm.PictureRef;
-import com.dwinovo.numen.api.agent.llm.ToolOutcome;
+import com.dwinovo.numen.api.agent.llm.PictureRefs;
 import com.dwinovo.numen.api.agent.llm.RowJournal;
 import com.dwinovo.numen.api.agent.llm.Rows;
 import com.dwinovo.numen.api.agent.loop.AgentLoop;
@@ -404,9 +404,8 @@ public final class LoopHost implements ClientContext {
      */
     public CompletableFuture<Void> restorePictures(Opened opened) {
         ConversationOpened record = opened.conversation();
-        List<CompletableFuture<Void>> fetches = Rows.replay(record.opening().rows(), record.opening().last()).context().stream()
-                .flatMap(msg -> picturesOf(msg).stream())
-                .distinct()
+        List<CompletableFuture<Void>> fetches = PictureRefs.in(Rows.replay(record.opening().rows(), record.opening().last()).context())
+                .stream()
                 .map(ref -> parts.seat().picture(companion, ref.id()).handle((picture, failed) -> {
                     if (failed != null || picture == null) {
                         Constants.LOG.warn("[numen-mind#{}] picture {} of the conversation is not available: {}", companion,
@@ -418,15 +417,6 @@ public final class LoopHost implements ClientContext {
                 }))
                 .toList();
         return CompletableFuture.allOf(fetches.toArray(CompletableFuture[]::new));
-    }
-
-    /** 这条消息引用的图:工具结果信封里的,或主人这句话附的。 */
-    private static List<PictureRef> picturesOf(ConvoState.Msg msg) {
-        return switch (msg) {
-            case ConvoState.Msg.Tool t -> ToolOutcome.pictures(t.content());
-            case ConvoState.Msg.User u -> u.pictures();
-            default -> List.of();
-        };
     }
 
     /**
