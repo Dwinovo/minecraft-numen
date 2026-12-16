@@ -4,6 +4,8 @@ import com.dwinovo.numen.api.Constants;
 import com.dwinovo.numen.api.agent.inbox.EventQueue;
 import com.dwinovo.numen.api.agent.inbox.EventTypes;
 import com.dwinovo.numen.api.agent.llm.PictureGate;
+import com.dwinovo.numen.api.agent.llm.PictureRefs;
+import com.dwinovo.numen.api.agent.llm.Rows;
 import com.dwinovo.numen.api.agent.memory.NoteBook;
 import com.dwinovo.numen.api.contact.Contacts;
 import com.dwinovo.numen.api.contact.Mail;
@@ -26,6 +28,7 @@ import com.google.gson.JsonObject;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -188,6 +191,9 @@ final class Seat {
             boolean written = HerRecord.append(tx, companion, target, rows);
             if (written) {
                 consumeIn(tx, consumed);
+                if (rows.stream().anyMatch(row -> Rows.MARK_BOUNDARY.equals(Rows.markOf(row)))) {
+                    prunePictures(tx);
+                }
                 tx.afterCommit(() -> seats.rowsAppended(companion, target, rows));
             }
             return written;
@@ -209,6 +215,7 @@ final class Seat {
         database().write(tx -> {
             HerRecord.begin(tx, companion, next, System.currentTimeMillis());
             consumeIn(tx, consumed);
+            prunePictures(tx);
             tx.afterCommit(() -> seats.rowsAppended(companion, next, List.of()));
             return null;
         }).whenComplete((done, failed) -> {
@@ -216,6 +223,18 @@ final class Seat {
                 lose(by, "start the conversation " + next, failed);
             }
         });
+    }
+
+    /**
+     * 她的上下文换了(整理边界写进了记录、或开了新会话):删掉她所有会话里用不着的图。用得着的是她当前会话重放出的上下文
+     * 引用的(与取图回来是同一个算法 {@link PictureRefs#in}),加上队列里还没处理的条目带着的。
+     */
+    private void prunePictures(Tx tx) {
+        Set<String> inUse = new HashSet<>(HerQueue.pictureIds(tx, companion));
+        HerRecord.context(tx, companion).ifPresent(context -> PictureRefs
+                .in(Rows.replay(context.opening().rows(), context.opening().last()).context())
+                .forEach(ref -> inUse.add(ref.id())));
+        HerRecord.deletePicturesExcept(tx, companion, inUse);
     }
 
     /** 这条连接说这几条队列条目没有伴随任何行就离开了队列(丢掉的旁听、她自己执行的整理命令)。失败同 {@link #append}。 */
