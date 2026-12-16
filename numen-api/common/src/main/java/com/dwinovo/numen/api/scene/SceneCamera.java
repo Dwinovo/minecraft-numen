@@ -62,7 +62,7 @@ public record SceneCamera(Vec3 centre, Vec3 position, float yaw, float pitch, Pr
     /** above:图最小这么大(默认范围 12 正好是它);范围更小,一格摊到的像素更多。 */
     private static final int ABOVE_MIN_SIZE = 800;
     /**
-     * above:图的边长至多这么多,就是收图那道门的线:拍出来的图过门时一个像素不用动。只有范围 31、32 碰得到,一格约 31 像素。
+     * above:图的边长至多这么多,就是收图那道门的线:拍出来的图过门时不用缩边。边长是 64·范围+32,范围 30 到 32 碰得到这个上限(一格约 30 到 32 像素)。
      */
     private static final int ABOVE_MAX_SIZE = PictureGate.MAX_EDGE;
     /** above:朝向写死:垂直往下,图的上边是北。原版里朝北是 180 度,俯仰 90 度往下。 */
