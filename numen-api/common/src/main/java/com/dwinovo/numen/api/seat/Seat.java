@@ -4,6 +4,7 @@ import com.dwinovo.numen.api.Constants;
 import com.dwinovo.numen.api.agent.inbox.EventQueue;
 import com.dwinovo.numen.api.agent.inbox.EventTypes;
 import com.dwinovo.numen.api.agent.llm.PictureGate;
+import com.dwinovo.numen.api.agent.llm.PictureRef;
 import com.dwinovo.numen.api.agent.llm.PictureRefs;
 import com.dwinovo.numen.api.agent.llm.Rows;
 import com.dwinovo.numen.api.agent.memory.NoteBook;
@@ -35,6 +36,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CompletionException;
 import java.util.concurrent.ExecutionException;
 import java.util.stream.Collectors;
@@ -71,6 +73,8 @@ final class Seat {
     /** 她的创建者:只有他的连接坐得上。 */
     final UUID owner;
     private final Map<String, Run> running = new HashMap<>();
+    /** 在路上的图:存下了、指着它的行或队列条目还没落库的编号;整理删图时它们不算用不着。 */
+    private final Set<String> arriving = ConcurrentHashMap.newKeySet();
     private SeatConnection attached;
     /** 最后一次告诉客户端的目录版本。 */
     private String told = "";
@@ -148,6 +152,7 @@ final class Seat {
                 return;
             }
             attached = null;
+            arriving.clear();   // 存了还没被指着的图,随上传它们的连接一起不算在路上了
             seats.occupancyChanged(companion);
             for (Run run : running.values()) {
                 if (run.by == connection && !run.detached) {
@@ -191,6 +196,7 @@ final class Seat {
             boolean written = HerRecord.append(tx, companion, target, rows);
             if (written) {
                 consumeIn(tx, consumed);
+                tx.afterCommit(() -> picturesOf(rows).forEach(arriving::remove));   // 落库之后,行自己就留得住它们的图了
                 if (rows.stream().anyMatch(row -> Rows.MARK_BOUNDARY.equals(Rows.markOf(row)))) {
                     prunePictures(tx);
                 }
@@ -231,10 +237,14 @@ final class Seat {
      */
     private void prunePictures(Tx tx) {
         Set<String> inUse = new HashSet<>(HerQueue.pictureIds(tx, companion));
-        HerRecord.context(tx, companion).ifPresent(context -> PictureRefs
-                .in(Rows.replay(context.opening().rows(), context.opening().last()).context())
-                .forEach(ref -> inUse.add(ref.id())));
+        inUse.addAll(arriving);
+        HerRecord.context(tx, companion).ifPresent(context -> inUse.addAll(picturesOf(context.opening().rows())));
         HerRecord.deletePicturesExcept(tx, companion, inUse);
+    }
+
+    /** 这些行(按重放的顺序)的上下文引用的图的编号:与取图回来是同一个算法。 */
+    private static Set<String> picturesOf(List<JsonObject> rows) {
+        return PictureRefs.in(Rows.replay(rows, null).context()).stream().map(PictureRef::id).collect(Collectors.toSet());
     }
 
     /** 这条连接说这几条队列条目没有伴随任何行就离开了队列(丢掉的旁听、她自己执行的整理命令)。失败同 {@link #append}。 */
@@ -264,8 +274,11 @@ final class Seat {
         }
         List<SeatEvent> events = seats.onMain(() -> entries.stream().map(entry -> SeatEvent.of(companion,
                 seats.generation(companion), entry, seats.world().gameTime(), seats.world().dayTime())).toList());
-        return seats.store(companion, events).thenApply(pushed -> pushed.stream()
-                .flatMap(p -> p.stored().stream()).map(SeatEvent::seq).toList());
+        return seats.store(companion, events).thenApply(pushed -> {
+            // 条目已经存进队列,队列自己就留得住它们的图了
+            entries.forEach(entry -> entry.pictures().forEach(ref -> arriving.remove(ref.id())));
+            return pushed.stream().flatMap(p -> p.stored().stream()).map(SeatEvent::seq).toList();
+        });
     }
 
     /**
@@ -413,9 +426,15 @@ final class Seat {
             throw new RpcException(RpcError.INVALID_PARAMS, "picture " + id + " is " + data.length
                     + " bytes, over the limit of " + PictureGate.MAX_BYTES);
         }
-        return database().write(tx -> {
+        // 先记上再写库:写库期间别的写进来的整理也看得到它在路上;写失败了就划掉
+        arriving.add(id);
+        return database().<Void>write(tx -> {
             HerRecord.putPicture(tx, companion, id, media, data, System.currentTimeMillis());
             return null;
+        }).whenComplete((done, failed) -> {
+            if (failed != null) {
+                arriving.remove(id);
+            }
         });
     }
 
