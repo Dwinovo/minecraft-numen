@@ -808,26 +808,34 @@ public final class ProfileFormPanel {
                 advanced.setOpen(true);
                 baseUrlField.setError(t(ModLanguageData.Keys.GUI_INLINE_NEED_URL));
             }
-            case BalanceResult.NO_PRESET -> resultAlert.show(InlineAlert.Severity.WARNING,
-                    t(ModLanguageData.Keys.PROVIDER_BALANCE_NO_PRESET));
-            case BalanceResult.AUTH -> resultAlert.show(InlineAlert.Severity.ERROR,
-                    result.error() == null || result.error().isBlank()
-                            ? t(ModLanguageData.Keys.PROVIDER_BALANCE_AUTH_FAILED)
-                            : t(ModLanguageData.Keys.PROVIDER_BALANCE_AUTH_ERROR, result.error()));
+            case BalanceResult.NO_PRESET -> resultAlert.show(InlineAlert.Severity.WARNING, balanceMessage(result));
+            case BalanceResult.OK -> resultAlert.show(InlineAlert.Severity.SUCCESS, balanceMessage(result), 2_500);
+            default -> resultAlert.show(InlineAlert.Severity.ERROR, balanceMessage(result));
+        }
+    }
+
+    /** 一条余额结果的措辞(带状态前缀);缺 key / 缺地址在调用处单独走字段内联错误。 */
+    private String balanceMessage(BalanceResult result) {
+        String error = result.error() == null ? "" : result.error();
+        return switch (result.state()) {
+            case BalanceResult.NO_PRESET -> t(ModLanguageData.Keys.PROVIDER_BALANCE_NO_PRESET);
+            case BalanceResult.AUTH -> error.isBlank()
+                    ? t(ModLanguageData.Keys.PROVIDER_BALANCE_AUTH_FAILED)
+                    : t(ModLanguageData.Keys.PROVIDER_BALANCE_AUTH_ERROR, error);
+            case BalanceResult.NEED_KEY -> t(ModLanguageData.Keys.PROVIDER_BALANCE_NEED_KEY_HINT);
+            case BalanceResult.NEED_URL -> t(ModLanguageData.Keys.PROVIDER_BALANCE_NEED_URL_HINT);
             case BalanceResult.OK -> {
                 String rows = rowsText(result);
                 if (result.skipped() > 0) {
                     String more = t(ModLanguageData.Keys.PROVIDER_BALANCE_SKIPPED, result.skipped());
                     rows = rows.isEmpty() ? more : rows + " · " + more;
                 }
-                resultAlert.show(InlineAlert.Severity.SUCCESS,
-                        t(ModLanguageData.Keys.PROVIDER_BALANCE_OK, rows), 2_500);
+                yield t(ModLanguageData.Keys.PROVIDER_BALANCE_OK, rows);
             }
-            default -> resultAlert.show(InlineAlert.Severity.ERROR,
-                    result.error() == null || result.error().isBlank()
-                            ? t(ModLanguageData.Keys.PROVIDER_BALANCE_FAILED)
-                            : t(ModLanguageData.Keys.PROVIDER_BALANCE_ERROR, result.error()));
-        }
+            default -> error.isBlank()
+                    ? t(ModLanguageData.Keys.PROVIDER_BALANCE_FAILED)
+                    : t(ModLanguageData.Keys.PROVIDER_BALANCE_ERROR, error);
+        };
     }
 
     private static String rowsText(BalanceResult result) {
@@ -1080,7 +1088,45 @@ public final class ProfileFormPanel {
         JsonObject body = new JsonObject();
         body.add("draft", ProviderLibrary.profileToJson(draft.toProfile()));
         body.addProperty("key", draft.apiKey);
-        ClientCompanions.library().request(LibraryDesk.PROVIDER_CHECK, LibraryDesk.RUN, body, checkReply.take(this::settleCheck));
+        if (!balanceOn()) {
+            ClientCompanions.library().request(LibraryDesk.PROVIDER_CHECK, LibraryDesk.RUN, body, checkReply.take(this::settleCheck));
+            return;
+        }
+        CheckBatch batch = new CheckBatch();
+        ClientCompanions.library().request(LibraryDesk.PROVIDER_CHECK, LibraryDesk.RUN, body,
+                checkReply.take(reply -> settleCheckForBatch(batch, reply)));
+        if (effectiveBalance() == null) {
+            batch.balanceDone = true;
+            batch.balanceMessage = t(ModLanguageData.Keys.PROVIDER_BALANCE_NO_PRESET);
+            batch.balanceSeverity = InlineAlert.Severity.WARNING;
+            flushBatch(batch);
+            return;
+        }
+        if (balanceHeadersField != null && balanceHeadersField.hasError()) {
+            advanced.setOpen(true);
+            batch.balanceDone = true;
+            batch.balanceMessage = t(ModLanguageData.Keys.PROVIDER_BALANCE_HEADERS_BAD);
+            batch.balanceSeverity = InlineAlert.Severity.WARNING;
+            flushBatch(batch);
+            return;
+        }
+        testingBalance = true;
+        if (balanceTestButton != null) {
+            balanceTestButton.setEnabled(false);
+            balanceTestButton.setLabel(t(ModLanguageData.Keys.PROVIDER_BALANCE_TESTING));
+        }
+        ClientCompanions.library().request(LibraryDesk.PROVIDER_BALANCE_TEST, LibraryDesk.RUN, body,
+                balanceReply.take(reply -> settleBalanceForBatch(batch, reply)));
+    }
+
+    /** 检测与余额测试同时进行时,两边都回来再出一条合并结果。 */
+    private static final class CheckBatch {
+        boolean checkDone;
+        boolean balanceDone;
+        String checkMessage;
+        InlineAlert.Severity checkSeverity;
+        String balanceMessage;
+        InlineAlert.Severity balanceSeverity;
     }
 
     /** 服务端交回了这一次检测的结局:缺 key、缺地址标在字段上,连得通连不通进结果胶囊;没办成的(请求有毛病)把原因挂在胶囊上。 */
@@ -1107,6 +1153,124 @@ public final class ProfileFormPanel {
             case "ok" -> resultAlert.show(InlineAlert.Severity.SUCCESS, t(ModLanguageData.Keys.GUI_PROVIDERS_CHECK_OK), 2_500);
             default -> resultAlert.show(InlineAlert.Severity.ERROR, CauseWords.text(check.cause()));
         }
+    }
+
+    /** 检测+余额测试合并时,检测这一半回来了。 */
+    private void settleCheckForBatch(CheckBatch batch, LibraryTables.Reply reply) {
+        checking = false;
+        checkButton.setEnabled(true);
+        checkButton.setLabel(t(ModLanguageData.Keys.GUI_PROVIDERS_CHECK));
+        batch.checkDone = true;
+        if (!reply.ok()) {
+            batch.checkMessage = reply.problem();
+            batch.checkSeverity = InlineAlert.Severity.ERROR;
+            flushBatch(batch);
+            return;
+        }
+        ClientLibraries.Check check = ClientLibraries.check();
+        switch (check.state()) {
+            case "need_key" -> {
+                resultAlert.clear();
+                keyField.setError(t(ModLanguageData.Keys.GUI_INLINE_NEED_KEY));
+                batch.checkMessage = null;
+            }
+            case "need_url" -> {
+                resultAlert.clear();
+                advanced.setOpen(true);
+                baseUrlField.setError(t(ModLanguageData.Keys.GUI_INLINE_NEED_URL));
+                batch.checkMessage = null;
+            }
+            case "ok" -> {
+                batch.checkMessage = t(ModLanguageData.Keys.GUI_PROVIDERS_CHECK_OK);
+                batch.checkSeverity = InlineAlert.Severity.SUCCESS;
+            }
+            default -> {
+                batch.checkMessage = CauseWords.text(check.cause());
+                batch.checkSeverity = InlineAlert.Severity.ERROR;
+            }
+        }
+        flushBatch(batch);
+    }
+
+    /** 检测+余额测试合并时,余额这一半回来了。 */
+    private void settleBalanceForBatch(CheckBatch batch, LibraryTables.Reply reply) {
+        testingBalance = false;
+        if (balanceTestButton != null) {
+            balanceTestButton.setEnabled(true);
+            balanceTestButton.setLabel(t(ModLanguageData.Keys.PROVIDER_BALANCE_TEST));
+        }
+        batch.balanceDone = true;
+        if (!reply.ok()) {
+            batch.balanceMessage = reply.problem();
+            batch.balanceSeverity = InlineAlert.Severity.ERROR;
+            flushBatch(batch);
+            return;
+        }
+        BalanceResult result = ClientLibraries.balanceTest();
+        if (result == null) {
+            batch.balanceMessage = t(ModLanguageData.Keys.PROVIDER_BALANCE_FAILED);
+            batch.balanceSeverity = InlineAlert.Severity.ERROR;
+            flushBatch(batch);
+            return;
+        }
+        switch (result.state()) {
+            case BalanceResult.NEED_KEY -> {
+                keyField.setError(t(ModLanguageData.Keys.GUI_INLINE_NEED_KEY));
+                batch.balanceMessage = null;
+            }
+            case BalanceResult.NEED_URL -> {
+                advanced.setOpen(true);
+                baseUrlField.setError(t(ModLanguageData.Keys.GUI_INLINE_NEED_URL));
+                batch.balanceMessage = null;
+            }
+            case BalanceResult.NO_PRESET -> {
+                batch.balanceMessage = balanceMessage(result);
+                batch.balanceSeverity = InlineAlert.Severity.WARNING;
+            }
+            case BalanceResult.OK -> {
+                batch.balanceMessage = balanceMessage(result);
+                batch.balanceSeverity = InlineAlert.Severity.SUCCESS;
+            }
+            default -> {
+                batch.balanceMessage = balanceMessage(result);
+                batch.balanceSeverity = InlineAlert.Severity.ERROR;
+            }
+        }
+        flushBatch(batch);
+    }
+
+    /** 两边都落了定:拼成一条提示,严重度取重的那边;都为空就收起提示(字段内联错误已说明)。 */
+    private void flushBatch(CheckBatch batch) {
+        if (!batch.checkDone || !batch.balanceDone) {
+            return;
+        }
+        boolean hasCheck = batch.checkMessage != null && !batch.checkMessage.isBlank();
+        boolean hasBalance = batch.balanceMessage != null && !batch.balanceMessage.isBlank();
+        if (!hasCheck && !hasBalance) {
+            resultAlert.clear();
+            return;
+        }
+        String message = hasCheck && hasBalance
+                ? batch.checkMessage + " · " + batch.balanceMessage
+                : hasCheck ? batch.checkMessage : batch.balanceMessage;
+        InlineAlert.Severity severity = hasCheck ? batch.checkSeverity : batch.balanceSeverity;
+        if (hasCheck && hasBalance) {
+            severity = worse(severity, batch.balanceSeverity);
+        }
+        resultAlert.show(severity, message, severity == InlineAlert.Severity.SUCCESS ? 2_500 : 0);
+    }
+
+    private static InlineAlert.Severity worse(InlineAlert.Severity a, InlineAlert.Severity b) {
+        return rank(a) >= rank(b) ? a : b;
+    }
+
+    private static int rank(InlineAlert.Severity severity) {
+        return switch (severity) {
+            case INFO -> 1;
+            case SUCCESS -> 2;
+            case WARNING -> 3;
+            case ERROR -> 4;
+        };
     }
 
     private static String t(String key, Object... args) {
