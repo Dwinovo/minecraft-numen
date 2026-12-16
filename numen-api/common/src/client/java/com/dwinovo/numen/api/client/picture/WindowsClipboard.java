@@ -1,5 +1,6 @@
 package com.dwinovo.numen.api.client.picture;
 
+import com.dwinovo.numen.api.agent.llm.PictureGate;
 import com.dwinovo.numen.api.agent.provider.Picture;
 import com.sun.jna.Function;
 import com.sun.jna.Pointer;
@@ -91,7 +92,7 @@ final class WindowsClipboard implements ClipboardPicture {
             Pointer handle = get.invokePointer(new Object[]{format});
             if (handle == null) return null;
             long length = size.invokeLong(new Object[]{handle});
-            if (length <= 0 || length > MAX_BYTES) return null;
+            if (length <= 0 || length > PictureGate.MAX_INPUT_BYTES) return null;
             Pointer data = lock.invokePointer(new Object[]{handle});
             if (data == null) return null;
             try {
