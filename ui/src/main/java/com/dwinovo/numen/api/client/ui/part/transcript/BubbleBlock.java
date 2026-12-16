@@ -1,6 +1,7 @@
 package com.dwinovo.numen.api.client.ui.part.transcript;
 
 import com.dwinovo.numen.api.client.ui.NumenStyle;
+import com.dwinovo.numen.api.client.ui.TextWrap;
 import com.dwinovo.numen.api.client.ui.IDrawSurface;
 import com.dwinovo.numen.api.client.ui.PanelPalette;
 import com.dwinovo.numen.api.client.ui.TextClip;
@@ -31,6 +32,8 @@ final class BubbleBlock {
     private static final int QUOTE_IN = 6;
     /** 气泡里的缩略图:边长、间距、与正文之间留的空。 */
     static final int PIC = 48, PIC_GAP = 3, PIC_TOP = 3;
+    /** 格子里写的字,相邻两行的 y 差。 */
+    private static final int LABEL_PITCH = 9;
 
     static final class Box extends Placed {
         Transcript.Bubble b;
@@ -105,7 +108,7 @@ final class BubbleBlock {
         return PIC_TOP + rows * PIC + (rows - 1) * PIC_GAP;
     }
 
-    static void draw(Frame f, Box p, Lane lane, int y) {
+    static void draw(Frame f, Box p, Lane lane, int y, Transcript.ClearedPictures cleared) {
         IDrawSurface s = f.surface();
         PanelPalette pal = f.pal();
         Transcript.Bubble b = p.b;
@@ -150,8 +153,21 @@ final class BubbleBlock {
                 int px = left + (i % cols) * (PIC + PIC_GAP);
                 int py = top + (i / cols) * (PIC + PIC_GAP);
                 s.roundRect(px, py, PIC, PIC, 3f, empty, 0, f.hairline());
-                p.pictureSlots.add(new Transcript.PictureSlot(b.pictures().get(i), px, py, PIC));
+                String id = b.pictures().get(i);
+                p.pictureSlots.add(new Transcript.PictureSlot(id, px, py, PIC));
+                if (cleared.gone().test(id)) {
+                    clearedLabel(s, cleared.label(), px, py, b.own() ? PanelPalette.ON_ACCENT : pal.text3());
+                }
             }
+        }
+    }
+
+    /** 取不到的图:格子里居中写一句话,放不下一行的折行。 */
+    private static void clearedLabel(IDrawSurface s, String label, int x, int y, int ink) {
+        List<String> lines = TextWrap.wrap(label, PIC - 6, s::textWidth, 3);
+        int top = NumenStyle.textTop(y, PIC, lines.size(), LABEL_PITCH);
+        for (int i = 0; i < lines.size(); i++) {
+            s.drawText(lines.get(i), x + (PIC - s.textWidth(lines.get(i))) / 2, top + i * LABEL_PITCH, ink, false);
         }
     }
 
