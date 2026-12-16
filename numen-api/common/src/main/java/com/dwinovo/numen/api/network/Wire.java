@@ -67,19 +67,11 @@ public enum Wire {
     public static final int ASSEMBLING = 8;
 
     /**
-     * 每位玩家上行分片的持续带宽:3 MiB/s,桶的容量是一条最大的消息({@link #MESSAGE_BYTES})。正当的上传里最密的是她一轮存一张
-     * 最大的图(收图的门放行的上限 {@code PictureGate.MAX_BYTES} 512 KiB,编成 base64 约 683 KiB),一轮最快不到一秒;超出的分片丢弃,见 {@link UplinkBudget}。
+     * 上行分片的持续带宽:3 MiB/s,服务端按每位玩家的桶({@link UplinkBudget},容量是一条最大的消息 {@link #MESSAGE_BYTES})拦,
+     * 超出的分片丢弃、整条消息作废;客户端的发送队列({@link UplinkLane})按同一组数排着发,所以正当的大消息(图、模块缓存)
+     * 预算不够时等一等,不会被拦。
      */
     public static final int UPLINK_BYTES_PER_SECOND = 3 << 20;
-
-    /**
-     * 一张图(过门后的原始字节)上传完到下一张开始之前至少隔的毫秒:桶按 {@link #UPLINK_BYTES_PER_SECOND} 回填,一张大图能吃掉
-     * 大半个桶,连着发第二张时超出的分片会被静默丢弃。
-     */
-    public static long uploadSpacingMillis(int rawBytes) {
-        long encoded = ((long) rawBytes + 2) / 3 * 4;
-        return (encoded * 1000L + UPLINK_BYTES_PER_SECOND - 1) / UPLINK_BYTES_PER_SECOND;
-    }
 
     /** 三字节长度前缀能写的最大帧:2^21 - 1。 */
     public static final int FRAME_BYTES = (1 << 21) - 1;
