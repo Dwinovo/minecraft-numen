@@ -43,12 +43,19 @@ public final class SttProviders {
      * @param modelLabel 那一栏在设置里叫什么。多数服务商就是"模型",但也有名不副实的——豆包那一栏
      *                   装的是资源档(计费方式),它真正的模型名恒等于 {@code bigmodel},没得选。
      *                   留空即用默认的"模型"。
+     * @param service    key 存在哪一家的名下。同一家的几个接口(阶跃的批量与实时)共用一把 key,写同一个名字;
+     *                   留空就是这一条自己的 id。
      */
     public record Option(String id, String displayName, String backend,
-                         String defaultBaseUrl, List<String> models, String modelLabel) {
+                         String defaultBaseUrl, List<String> models, String modelLabel, String service) {
         /** First known model, or empty for a custom (free-text-only) provider. */
         public String defaultModel() {
             return models.isEmpty() ? "" : models.get(0);
+        }
+
+        /** 这家服务的 key 在钥匙串里叫什么:与合成用的服务名分开,各存各的。 */
+        public String keyService() {
+            return "stt-" + (service == null || service.isBlank() ? id : service);
         }
 
         public boolean hasModelLabel() {
@@ -94,13 +101,8 @@ public final class SttProviders {
             }
         }
         return PROVIDERS.isEmpty()
-                ? new Option("custom", "numen.stt.provider.custom", BACKEND_WHISPER_HTTP, "", List.of(), "")
+                ? new Option("custom", "numen.stt.provider.custom", BACKEND_WHISPER_HTTP, "", List.of(), "", "")
                 : PROVIDERS.get(0);
-    }
-
-    /** 语音识别服务商({@code SttProviders} 的 id)的 key 在钥匙串里叫什么:与合成用的服务名分开,各存各的。 */
-    public static String keyService(String provider) {
-        return "stt-" + provider;
     }
 
     /**
@@ -109,7 +111,7 @@ public final class SttProviders {
      */
     public static SttBackend fromConfig(ISttSettings cfg) {
         Option opt = byId(cfg.getSttProvider());
-        String saved = com.dwinovo.numen.api.client.ClientMachines.get().keychain().get(keyService(opt.id()));
+        String saved = com.dwinovo.numen.api.client.ClientMachines.get().keychain().get(opt.keyService());
         String key = saved == null ? "" : saved;
         // 密钥必填与否由后端定:云端(doubao/dashscope/stepfun-realtime)缺钥握手必败;
         // whisper-http 兼容端点常见自建无鉴权,空钥放行(请求侧空钥不带 Authorization)。
@@ -212,7 +214,8 @@ public final class SttProviders {
                         p.has("backend") ? p.get("backend").getAsString() : BACKEND_WHISPER_HTTP,
                         p.has("baseUrl") ? p.get("baseUrl").getAsString() : "",
                         List.copyOf(models),
-                        p.has("modelLabel") ? p.get("modelLabel").getAsString() : ""));
+                        p.has("modelLabel") ? p.get("modelLabel").getAsString() : "",
+                        p.has("service") ? p.get("service").getAsString() : ""));
             }
         } catch (Exception e) {
             Constants.LOG.error("[numen] failed to parse stt.json", e);
