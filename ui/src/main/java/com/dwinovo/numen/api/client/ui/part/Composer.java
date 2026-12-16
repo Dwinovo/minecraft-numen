@@ -72,8 +72,11 @@ public final class Composer {
     /** 聊天页底下那一条,照原型的 {@code .cfield}:自己画框,字离左边 9,按钮离右边 2。 */
     public static final Look FIELD = new Look(true, 9, 2);
 
-    /** 聊天页里能附图的那一条:左边多一格附件按钮。 */
-    public static final Look FIELD_ATTACH = new Look(true, 9, 2, 18);
+    /**
+     * 聊天页里能附图的那一条:左边多一格附件按钮。那一格从框边起、宽 20,12 的图标摆在正中,
+     * 离框边与离字一样远,也和这一行里上下的留白一样(都是 4)。
+     */
+    public static final Look FIELD_ATTACH = new Look(true, 0, 2, 20);
 
     /** 右边那一格此刻是什么。 */
     public enum Act { SEND, MIC, RECORDING, STOP }
