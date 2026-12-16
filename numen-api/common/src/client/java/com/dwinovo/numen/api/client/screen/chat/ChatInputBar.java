@@ -143,8 +143,6 @@ public final class ChatInputBar {
     private boolean recording;
     /** 缩略图边长、间距与四周留白。 */
     private static final int THUMB = 44, THUMB_GAP = 4, STRIP_PAD = 4, REMOVE = 12;
-    /** 一个文件读进内存之前的上限:再大就不是聊天里发的图,过门之前先拦下。 */
-    private static final long MAX_FILE_BYTES = 32L << 20;
     /** 已经过门、等着跟这句话一起发出去的图。 */
     private final List<DraftPicture> attached = new ArrayList<>();
     private record DraftPicture(String key, Picture picture) {}
@@ -366,7 +364,7 @@ public final class ChatInputBar {
             if (path.isBlank()) continue;
             try {
                 Path file = Path.of(path);
-                if (Files.size(file) > MAX_FILE_BYTES) {
+                if (Files.size(file) > PictureGate.MAX_INPUT_BYTES) {
                     reject(I18n.get(Keys.CHAT_ATTACH_TOO_BIG));
                     continue;
                 }
