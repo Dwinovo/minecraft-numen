@@ -15,6 +15,8 @@ import com.dwinovo.numen.api.entity.CompanionFactory;
 import com.dwinovo.numen.api.entity.CompanionRegistry;
 import com.dwinovo.numen.api.entity.NumenPlayer;
 import com.dwinovo.numen.api.gametest.GameBrain;
+import com.dwinovo.numen.api.owner.Presence;
+import com.dwinovo.numen.api.owner.Replies;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.BeforeBatch;
 import net.minecraft.gametest.framework.GameTest;
@@ -26,6 +28,7 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
@@ -572,6 +575,36 @@ public class BrainGameTests {
                 "the roster was not sent after the hello: " + sent);
         com.dwinovo.numen.api.entity.Companions.dismiss(owner.server, owner.getUUID(), List.of(her.getUUID()));
         GameTestKit.leave(owner);
+        helper.succeed();
+    }
+
+    /** 同一个人重新进服也要重新报到:旧客户端的联动不再算数,名册等新客户端报到齐了才发。 */
+    @GameTest(template = "floor16", timeoutTicks = 200, batch = "numen_brain")
+    public static void a_returning_owner_must_check_in_again(GameTestHelper helper) {
+        UUID id = UUID.randomUUID();
+        var owner = GameTestKit.presentPlayerAs(helper, id, "gt_returning");
+        Replies.hello(owner, Presence.PROTOCOL, Set.of("oldmod"));
+        helper.assertTrue(Presence.provides(id, "oldmod"), "the first client did not check in");
+        com.dwinovo.numen.api.platform.PlayerSessions.left(owner);
+        GameTestKit.leave(owner);
+        boolean reported = Presence.hasClient(id);
+        boolean provides = Presence.provides(id, "oldmod");
+
+        var back = GameTestKit.presentPlayerAs(helper, id, "gt_returning");
+        com.dwinovo.numen.api.entity.Companions.syncRosterToOwner(back.server, back);
+        var before = GameTestKit.received(back).stream().map(p -> p.type().id())
+                .filter(key -> key.getNamespace().equals(com.dwinovo.numen.api.Constants.MOD_ID)).toList();
+        helper.assertTrue(before.equals(List.of(com.dwinovo.numen.api.network.payload.ServerHelloPayload.TYPE.id())),
+                "before the new hello: " + before + ", after logout: hasClient=" + reported + ", provides=" + provides);
+        helper.assertTrue(!reported && !provides, "the old client was still present after logout");
+
+        Replies.hello(back, Presence.PROTOCOL, Set.of("newmod"));
+        helper.assertTrue(Presence.provides(id, "newmod") && !Presence.provides(id, "oldmod"),
+                "the new client should provide only its own mods");
+        helper.assertTrue(GameTestKit.received(back).stream()
+                        .anyMatch(p -> p instanceof com.dwinovo.numen.api.network.payload.CompanionListPayload),
+                "the roster did not arrive after the new hello");
+        GameTestKit.leave(back);
         helper.succeed();
     }
 
