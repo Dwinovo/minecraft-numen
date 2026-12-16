@@ -11,9 +11,6 @@ import java.util.Locale;
  */
 public interface ClipboardPicture {
 
-    /** 一份剪贴板图的字节数上限:比收图的门松一档,先在这里挡住离谱的长度。 */
-    long MAX_BYTES = 64L << 20;
-
     /** 这台机器的读法。 */
     ClipboardPicture HERE = here();
 
