@@ -103,17 +103,19 @@ public final class Composer {
     }
 
     /**
+     * @param y    字与右边那一格那一行的顶边({@code h} 是这一行的高)
+     * @param grow 框从那一行往上多包住多高(附件条摆在里面);字与右边那一格仍在底下那一行
      * @param input 画真输入框(框画完之后、右边那一格之前)
      * @param onAct 点了右边那一格(只在它按得动时)
      */
-    public void render(Frame f, Model m, int x, int y, int w, int h, Runnable input, Runnable onAct) {
+    public void render(Frame f, Model m, int x, int y, int w, int h, float grow, Runnable input, Runnable onAct) {
         IDrawSurface s = f.surface();
         PanelPalette pal = f.pal();
         if (look.framed()) {
             // 原型的 .cfield:聚焦的描边(强调色 70%、两倍粗)与平时的发丝线之间走 320 毫秒
             float fo = f.anim("composer:focus", m.focused() ? 1f : 0f, Ease.T2, Tween.Curve.SHEET);
-            s.roundRect(x, y, w, h, RADIUS, pal.s1(), NumenStyle.mixColor(pal.hair(), PanelPalette.fade(pal.accent(), 0.7f), fo),
-                    f.hairline() * (1f + fo));
+            s.roundRect(x, y - grow, w, h + grow, RADIUS, pal.s1(),
+                    NumenStyle.mixColor(pal.hair(), PanelPalette.fade(pal.accent(), 0.7f), fo), f.hairline() * (1f + fo));
         }
         input.run();
 
