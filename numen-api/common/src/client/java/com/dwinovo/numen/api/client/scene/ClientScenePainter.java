@@ -1,6 +1,8 @@
 package com.dwinovo.numen.api.client.scene;
 
 import com.dwinovo.numen.api.Constants;
+import com.dwinovo.numen.api.agent.llm.PictureGate;
+import com.dwinovo.numen.api.agent.provider.Picture;
 import com.dwinovo.numen.api.client.platform.ClientServices;
 import com.dwinovo.numen.api.platform.services.IBlockMeshing;
 import com.dwinovo.numen.api.scene.Scene;
@@ -45,12 +47,8 @@ import net.minecraft.world.level.dimension.DimensionType;
 import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
-import org.lwjgl.stb.STBIWriteCallback;
-import org.lwjgl.stb.STBImageWrite;
-import org.lwjgl.system.MemoryUtil;
 
-import java.io.ByteArrayOutputStream;
-import java.nio.ByteBuffer;
+import java.awt.image.BufferedImage;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -61,7 +59,7 @@ import java.util.concurrent.CompletableFuture;
 
 /**
  * 照一份场景在主人的客户端画一张图(body 0015、0016):方块与流体用方块渲染器逐格出网格,方块实体与实体各用自己的渲染器,
- * 画到屏幕外的画布上读回来编成 JPEG。不碰区块渲染器,所以与主人装没装 Sodium、Iris、开没开光影无关;全亮,没有天空、天气与昼夜明暗。
+ * 画到屏幕外的画布上读回来,交给收图的门({@link PictureGate})编成一张图。不碰区块渲染器,所以与主人装没装 Sodium、Iris、开没开光影无关;全亮,没有天空、天气与昼夜明暗。
  *
  * <p>画的每一步用游戏和加载器自己的那一步:一格方块的模型怎么进层照加载器编区块的写法({@link IBlockMeshing}),方块与流体的缓冲是
  * 游戏编区块的那一种({@link ChunkBufferBuilderPack}),方块实体与实体画进游戏自己的缓冲({@code RenderBuffers}:哪些层有专用的
@@ -69,7 +67,7 @@ import java.util.concurrent.CompletableFuture;
  *
  * <p>分几段,各在各的线程上:{@link #prepare}(客户端线程:解场景、建假世界、还原实体、摆相机、取方块实体的模型数据)→
  * {@link #meshBlocks}(工作线程:方块与流体出网格,只往内存缓冲里写)→ {@link #draw}(客户端线程:画、标代号、读回)→
- * {@link #encode}(工作线程:编 JPEG)。
+ * {@link #encode}(工作线程:过收图的门)。
  */
 public final class ClientScenePainter implements ScenePainter {
 
@@ -79,8 +77,6 @@ public final class ClientScenePainter implements ScenePainter {
     /** 透视的近远平面(格)与正交的近远平面;远处够装下最大的盒子(65 格见方的对角不到 120)。 */
     private static final float NEAR_PLANE = 0.05f;
     private static final float FAR_PLANE = 512f;
-    /** JPEG 的质量(1 到 100):方块贴图是一格一格的硬边,压得狠了边上起毛,模型认材质靠的就是这些边。 */
-    private static final int JPEG_QUALITY = 95;
 
     /** 第一段交给第二段的:场景、假世界、还原的结果、相机、出方块网格的那一手(带着此刻取好的方块实体模型数据)。 */
     private record Prepared(Scene scene, SceneLevel level, SceneEntities.Result entities, List<String> blockEntitiesNotRebuilt,
@@ -459,49 +455,40 @@ public final class ClientScenePainter implements ScenePainter {
         return drawn;
     }
 
-    // ---- 第四段:工作线程。读回的像素编成 JPEG ----
+    // ---- 第四段:工作线程。读回的像素交给收图的门编码,只编这一次 ----
 
     private static Shot encode(Prepared prepared, Drawn drawn) {
         long start = System.nanoTime();
-        byte[] jpeg;
+        BufferedImage pixels;
         try (NativeImage image = drawn.image()) {
-            jpeg = jpeg(image);
+            pixels = pixels(image);
         }
+        PictureGate.Admission admission = PictureGate.encode(pixels);
+        if (admission instanceof PictureGate.Admission.Refused refused) {
+            throw new IllegalStateException(refused.why());
+        }
+        Picture picture = ((PictureGate.Admission.Admitted) admission).picture();
         Scene scene = prepared.scene();
         SceneCamera camera = prepared.camera();
-        Constants.LOG.info("[numen-look] box {}x{}x{}, camera looking {}: scene {} ms, blocks {} ms, drawing {} ms, jpeg {} ms, {} bytes",
+        Constants.LOG.info("[numen-look] box {}x{}x{}, camera looking {}: scene {} ms, blocks {} ms, drawing {} ms, encoding {} ms, {} bytes {}",
                 scene.sizeX(), scene.sizeY(), scene.sizeZ(), camera.facing(), prepared.took() / 1_000_000,
-                drawn.meshTook() / 1_000_000, drawn.took() / 1_000_000, (System.nanoTime() - start) / 1_000_000, jpeg.length);
-        return new Shot(jpeg, camera.facing(), scene.sizeX(), scene.sizeY(), scene.sizeZ(),
+                drawn.meshTook() / 1_000_000, drawn.took() / 1_000_000, (System.nanoTime() - start) / 1_000_000,
+                picture.data().length, picture.mediaType());
+        return new Shot(picture, camera.facing(), scene.sizeX(), scene.sizeY(), scene.sizeZ(),
                 drawn.marks().labelled(), drawn.marks().unlabelled(), drawn.marks().hidden(), drawn.entitiesNotDrawn(), drawn.blockEntitiesNotDrawn(), scene.omitted(), scene.partlyUnloaded());
     }
 
-    /** 读回的 RGBA 像素转成 RGB,用 LWJGL 自带的 STB 编成 JPEG。 */
-    private static byte[] jpeg(NativeImage image) {
+    /** 读回的 ABGR 像素转成 Java 的 RGB 图。 */
+    private static BufferedImage pixels(NativeImage image) {
         int width = image.getWidth();
         int height = image.getHeight();
-        ByteBuffer rgb = MemoryUtil.memAlloc(width * height * 3);
-        ByteArrayOutputStream out = new ByteArrayOutputStream();
-        STBIWriteCallback sink = STBIWriteCallback.create((context, data, size) -> {
-            byte[] chunk = new byte[size];
-            MemoryUtil.memByteBuffer(data, size).get(chunk);
-            out.write(chunk, 0, size);
-        });
-        try {
-            for (int y = 0; y < height; y++) {
-                for (int x = 0; x < width; x++) {
-                    int abgr = image.getPixelRGBA(x, y);
-                    rgb.put((byte) abgr).put((byte) (abgr >> 8)).put((byte) (abgr >> 16));
-                }
+        BufferedImage rgb = new BufferedImage(width, height, BufferedImage.TYPE_INT_RGB);
+        for (int y = 0; y < height; y++) {
+            for (int x = 0; x < width; x++) {
+                int abgr = image.getPixelRGBA(x, y);
+                rgb.setRGB(x, y, (abgr & 0xFF) << 16 | (abgr >> 8 & 0xFF) << 8 | (abgr >> 16 & 0xFF));
             }
-            rgb.flip();
-            if (STBImageWrite.stbi_write_jpg_to_func(sink, 0L, width, height, 3, rgb, JPEG_QUALITY) == 0) {
-                throw new IllegalStateException("the picture could not be encoded as JPEG");
-            }
-            return out.toByteArray();
-        } finally {
-            sink.free();
-            MemoryUtil.memFree(rgb);
         }
+        return rgb;
     }
 }
