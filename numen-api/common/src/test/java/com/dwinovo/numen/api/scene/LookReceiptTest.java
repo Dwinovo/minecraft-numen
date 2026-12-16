@@ -1,5 +1,6 @@
 package com.dwinovo.numen.api.scene;
 
+import com.dwinovo.numen.api.agent.provider.Picture;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -13,13 +14,13 @@ class LookReceiptTest {
 
     private static Shot shot(List<Shot.Seen> inFrame, List<Shot.Seen> hidden, List<String> entities,
                              List<String> blockEntities, int leftOut, boolean partlyUnloaded) {
-        return new Shot(new byte[0], "north-east and down", 25, 25, 25, inFrame, List.of(), hidden, entities,
+        return new Shot(new Picture("image/jpeg", new byte[0]), "north-east and down", 25, 25, 25, inFrame, List.of(), hidden, entities,
                 blockEntities, leftOut, partlyUnloaded);
     }
 
     @Test
     void entitiesTooCrowdedToMarkGetALineOfTheirOwn() {
-        Shot shot = new Shot(new byte[0], "north", 65, 40, 65, List.of(new Shot.Seen("player@1a2b3c", "", true)),
+        Shot shot = new Shot(new Picture("image/jpeg", new byte[0]), "north", 65, 40, 65, List.of(new Shot.Seen("player@1a2b3c", "", true)),
                 List.of(new Shot.Seen("cow@aaaaaa", "", false), new Shot.Seen("cow@bbbbbb", "", false)), List.of(), List.of(),
                 List.of(), 0, false);
 
