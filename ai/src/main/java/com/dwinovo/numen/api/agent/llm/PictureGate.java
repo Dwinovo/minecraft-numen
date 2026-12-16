@@ -45,7 +45,8 @@ import java.util.Map;
  * </ol>
  * 缩了边长的,结果里带一句说给模型的话(原来多大、现在多大);只降质量不改大小的不说。
  *
- * <p>这两条线全仓库只在这里写一次:图最大拍多大、服务端的图片表一张至多存多大,读的都是这里。
+ * <p>这两条线全仓库只在这里写一次:图最大拍多大、服务端的图片表一张至多存多大,读的都是这里;
+ * 交来的图读进内存之前的上限({@link #MAX_INPUT_BYTES})也在这里。
  */
 public final class PictureGate {
 
@@ -54,6 +55,12 @@ public final class PictureGate {
 
     /** 一张图至多这么多字节:装得下默认范围的 Look 图与压过的 1080p 截图。 */
     public static final int MAX_BYTES = 512 * 1024;
+
+    /**
+     * 交来门口的一份图(选的文件、剪贴板上的)读进内存之前至多这么多字节:再大就不是聊天里发的图,不读。
+     * 装得下 4K 截图在剪贴板上的位图(3840×2160×4 约 32 MB)。
+     */
+    public static final long MAX_INPUT_BYTES = 64L << 20;
 
     /** JPEG 质量,从高到低:方块贴图是硬边,压得狠了边上起毛,所以先试最好的。 */
     private static final float[] QUALITIES = {0.95f, 0.85f, 0.70f, 0.55f};
