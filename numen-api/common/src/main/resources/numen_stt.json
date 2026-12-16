@@ -1,5 +1,5 @@
 {
-  "_comment": "Numen STT (voice-input) providers. backend='whisper-http' means OpenAI-compatible POST {base}/v1/audio/transcriptions (multipart file+model), batch: nothing is sent until you release the mic. backend='doubao' (Volcengine), backend='dashscope' (Alibaba Model Studio) and backend='stepfun-realtime' (StepFun) are realtime WebSocket ASR: audio streams while you speak and partial text lands in the input box as you talk. backend='stepfun-asr' is StepFun's HTTP+SSE batch endpoint. Per provider: base URL + known model ids; 'modelLabel' renames that field in the settings screen when 'model' would be a lie (Doubao's model name is always 'bigmodel', so the field carries the resource id instead). 'service' names whose key an entry uses: entries of one vendor that share a key (StepFun's batch and realtime endpoints) write the same name; without it the key is the entry's own. Model lists checked against each vendor's own docs (2026-08); best-effort, may drift. 'name' and 'modelLabel' are shown as written, except that a value that is a language key (numen.stt.provider.<id>) is translated to the current language. USER-EDITABLE: this is copied to config/numen/stt.json on first run; edit that file to add your own providers/models or override URLs. Built-in providers are the base and your file overrides them by id, so providers added in later versions still show up. The settings 'custom' model escape hatch also accepts any id.",
+  "_comment": "Numen STT (voice-input) providers. backend='whisper-http' means OpenAI-compatible POST {base}/v1/audio/transcriptions (multipart file+model), batch: nothing is sent until you release the mic. backend='doubao' (Volcengine), backend='dashscope' (Alibaba Model Studio) and backend='stepfun-realtime' (StepFun) are realtime WebSocket ASR: audio streams while you speak and partial text lands in the input box as you talk. backend='stepfun-asr' is StepFun's HTTP+SSE batch endpoint. Per provider: base URL + known model ids; 'modelLabel' renames that field in the settings screen when 'model' would be a lie (Doubao's model name is always 'bigmodel', so the field carries the resource id instead). 'service' names whose key an entry uses: entries of one vendor that share a key (StepFun's batch and realtime endpoints) write the same name; without it the key is the entry's own. Model lists checked against each vendor's own docs (2026-12); deprecated models are left out; best-effort, may drift. 'name' and 'modelLabel' are shown as written, except that a value that is a language key (numen.stt.provider.<id>) is translated to the current language. USER-EDITABLE: this is copied to config/numen/stt.json on first run; edit that file to add your own providers/models or override URLs. Built-in providers are the base and your file overrides them by id, so providers added in later versions still show up. The settings 'custom' model escape hatch also accepts any id.",
   "providers": [
     {
       "id": "siliconflow",
@@ -17,10 +17,7 @@
       "backend": "whisper-http",
       "baseUrl": "https://api.openai.com",
       "models": [
-        "gpt-transcribe",
-        "gpt-4o-transcribe",
-        "gpt-4o-mini-transcribe",
-        "whisper-1"
+        "gpt-transcribe"
       ]
     },
     {
@@ -40,11 +37,8 @@
       "baseUrl": "https://openrouter.ai/api",
       "models": [
         "openai/gpt-transcribe",
-        "openai/gpt-4o-transcribe",
-        "openai/gpt-4o-mini-transcribe",
         "openai/whisper-large-v3-turbo",
         "openai/whisper-large-v3",
-        "openai/whisper-1",
         "qwen/qwen3-asr-flash-2026-02-10",
         "deepgram/nova-3",
         "google/chirp-3",
