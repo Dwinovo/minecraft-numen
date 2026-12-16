@@ -33,6 +33,7 @@ public final class OwnerPresence {
      * 这位主人的玩家下线了。客户端那一头的东西总要放掉(座位上没人了,经座位起的程序当场切断);他的各只的程序收拾一次。
      */
     public static void playerLeft(MinecraftServer server, UUID person) {
+        Presence.left(person);
         ServerSeats.left(person);
         NumenNetwork.disconnected(person);
         for (Map.Entry<UUID, CompanionRegistry.Entry> e : CompanionRegistry.get(server).ownedBy(person)) {
