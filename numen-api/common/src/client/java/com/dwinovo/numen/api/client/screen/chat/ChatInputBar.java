@@ -3,7 +3,7 @@ package com.dwinovo.numen.api.client.screen.chat;
 import com.dwinovo.numen.api.Constants;
 import com.dwinovo.numen.api.agent.llm.PictureGate;
 import com.dwinovo.numen.api.agent.provider.Picture;
-import com.dwinovo.numen.api.client.picture.MacPasteboard;
+import com.dwinovo.numen.api.client.picture.ClipboardPicture;
 import com.dwinovo.numen.api.client.picture.PictureTextures;
 import com.dwinovo.numen.api.client.ui.NumenStyle;
 import com.dwinovo.numen.api.client.command.Completion;
@@ -29,12 +29,6 @@ import net.minecraft.client.resources.language.I18n;
 import net.minecraft.network.chat.Component;
 import org.lwjgl.system.MemoryStack;
 
-import javax.imageio.ImageIO;
-import java.awt.Graphics2D;
-import java.awt.datatransfer.DataFlavor;
-import java.awt.image.BufferedImage;
-import java.io.ByteArrayInputStream;
-import java.io.ByteArrayOutputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -359,18 +353,12 @@ public final class ChatInputBar {
 
     /**
      * 粘贴:剪贴板里有图就附加,这次按键就此消费;没有图返回 false,让原来的文字粘贴照旧。
-     * macOS 走 NSPasteboard(见 {@link MacPasteboard});别的平台走 AWT,取图必须在主/渲染线程上做,
-     * 拿到像素之后再在后台编码、过门。
+     * 图问这台机器的剪贴板要({@link ClipboardPicture}),拿到的字节在后台过收图的门,和选的文件一样。
      */
     private boolean pasteImage() {
-        return MacPasteboard.supported() ? pasteImageFromPasteboard() : pasteImageFromAwt();
-    }
-
-    /** macOS:剪贴板上的 PNG 直接用;TIFF 在后台转成 PNG,再跟别的图一样过门。 */
-    private boolean pasteImageFromPasteboard() {
         Picture picture;
         try {
-            picture = MacPasteboard.image();
+            picture = ClipboardPicture.HERE.read();
         } catch (Throwable unavailable) {
             warnClipboard(unavailable);
             return false;
@@ -380,70 +368,7 @@ public final class ChatInputBar {
             reject(I18n.get(Keys.CHAT_ATTACH_NO_VISION));
             return true;
         }
-        CompletableFuture.runAsync(() -> {
-            try {
-                byte[] bytes = picture.data();
-                if (!"image/png".equals(picture.mediaType())) {
-                    BufferedImage decoded = ImageIO.read(new ByteArrayInputStream(bytes));
-                    if (decoded == null) {
-                        reject("the clipboard image could not be read");
-                        return;
-                    }
-                    ByteArrayOutputStream png = new ByteArrayOutputStream();
-                    ImageIO.write(decoded, "png", png);
-                    bytes = png.toByteArray();
-                }
-                admit(bytes, "image/png");
-            } catch (Exception unreadable) {
-                reject(unreadable.getMessage() == null ? "the clipboard image could not be read" : unreadable.getMessage());
-            }
-        });
-        return true;
-    }
-
-    /**
-     * Windows/Linux:原版把 {@code java.awt.headless} 定成 true,AWT 的剪贴板只在非 headless 下可用;
-     * 这两个平台的 AWT 不与 GLFW 抢主线程,可以拉起来。
-     */
-    private boolean pasteImageFromAwt() {
-        System.setProperty("java.awt.headless", "false");
-        java.awt.datatransfer.Clipboard clipboard;
-        try {
-            clipboard = java.awt.Toolkit.getDefaultToolkit().getSystemClipboard();
-            if (!clipboard.isDataFlavorAvailable(DataFlavor.imageFlavor)) return false;
-            if (!attachEnabled()) {
-                reject(I18n.get(Keys.CHAT_ATTACH_NO_VISION));
-                return true;
-            }
-        } catch (Throwable unavailable) {
-            warnClipboard(unavailable);
-            return false;
-        }
-        BufferedImage buffered;
-        try {
-            java.awt.Image image = (java.awt.Image) clipboard.getData(DataFlavor.imageFlavor);
-            int width = image.getWidth(null), height = image.getHeight(null);
-            if (width <= 0 || height <= 0) return false;
-            buffered = new BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB);
-            Graphics2D g = buffered.createGraphics();
-            try {
-                g.drawImage(image, 0, 0, null);
-            } finally {
-                g.dispose();
-            }
-        } catch (Exception unreadable) {
-            reject(unreadable.getMessage() == null ? "the clipboard image could not be read" : unreadable.getMessage());
-            return true;
-        }
-        CompletableFuture.runAsync(() -> {
-            try {
-                ByteArrayOutputStream png = new ByteArrayOutputStream();
-                ImageIO.write(buffered, "png", png);
-                admit(png.toByteArray(), "image/png");
-            } catch (Exception unreadable) {
-                reject(unreadable.getMessage() == null ? "the clipboard image could not be read" : unreadable.getMessage());
-            }
-        });
+        admit(picture.data(), picture.mediaType());
         return true;
     }
 
