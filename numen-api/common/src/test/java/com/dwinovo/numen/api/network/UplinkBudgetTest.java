@@ -5,6 +5,7 @@ import org.junit.jupiter.api.Test;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicLong;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -49,5 +50,26 @@ class UplinkBudgetTest {
         budget.admit(A, 1000);
         budget.forget(A);
         assertTrue(budget.admit(A, 1000));
+    }
+
+    @Test
+    void aReservationWithinTheBucketWaitsNothingAndTheOverdraftWaitsForItsRefill() {
+        TokenBucket bucket = new TokenBucket(1000, 100, clock::get);
+
+        assertEquals(0, bucket.reserve(1000));
+        assertEquals(2 * SECOND, bucket.reserve(200), "200 bytes over, 100 bytes a second");
+        assertEquals(3 * SECOND, bucket.reserve(100), "the next one queues behind the debt");
+        clock.addAndGet(3 * SECOND);
+        assertEquals(0, bucket.reserve(0), "the debt was paid by waiting");
+    }
+
+    @Test
+    void refillingFullyForgivesTheDebt() {
+        TokenBucket bucket = new TokenBucket(1000, 100, clock::get);
+        bucket.reserve(5000);
+
+        bucket.refillFully();
+
+        assertEquals(0, bucket.reserve(1000));
     }
 }
