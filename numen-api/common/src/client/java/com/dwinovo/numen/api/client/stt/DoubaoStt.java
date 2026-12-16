@@ -1,22 +1,12 @@
 package com.dwinovo.numen.api.client.stt;
 
-import com.dwinovo.numen.api.client.voice.VoiceError;
-import com.dwinovo.numen.api.Constants;
 import com.google.gson.JsonObject;
 
-import java.io.ByteArrayOutputStream;
 import java.net.URI;
-import java.net.http.HttpClient;
-import java.net.http.WebSocket;
-import java.nio.ByteBuffer;
-import java.time.Duration;
+import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.CompletionStage;
-import java.util.concurrent.TimeUnit;
-import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.function.IntFunction;
 
 /**
  * 豆包语音(火山引擎)大模型实时语音识别:{@code /api/v3/sauc/bigmodel} 双向 WebSocket。
@@ -44,15 +34,6 @@ public final class DoubaoStt implements SttBackend {
     public static final String DEFAULT_RESOURCE_ID = "volc.seedasr.sauc.duration";
     /** 这个端点只有这一个模型名,不进 UI。 */
     private static final String MODEL_NAME = "bigmodel";
-
-    /** 发完最后一包后等最终结果的上限:等不到就用手上已有的收尾,别让按钮卡在"转写中"。 */
-    private static final int FINAL_WAIT_SEC = 10;
-
-    private static final HttpClient CLIENT = HttpClient.newBuilder()
-            // 明文 http 下 JDK 默认发 h2c 升级头,自建服务端(Uvicorn 等)刷警告;钉死 1.1。
-            .version(HttpClient.Version.HTTP_1_1)
-            .connectTimeout(Duration.ofSeconds(10))
-            .build();
 
     private final String url;
     private final String key;
@@ -103,7 +84,12 @@ public final class DoubaoStt implements SttBackend {
 
     @Override
     public SttSession open(SttListener listener) {
-        return new StreamSession(listener);
+        Map<String, String> headers = new LinkedHashMap<>();
+        headers.put("X-Api-Resource-Id", resourceId);
+        headers.put("X-Api-Request-Id", UUID.randomUUID().toString());
+        headers.put("X-Api-Sequence", "-1");      // 文档要求的固定值
+        headers.putAll(authHeaders(key));
+        return new StreamingSession(describe(), URI.create(url), headers, new Stream(), listener);
     }
 
     @Override
@@ -113,168 +99,61 @@ public final class DoubaoStt implements SttBackend {
     }
 
     /**
-     * 一次流式会话。
-     *
-     * <h2>为什么用一条 future 串起来发</h2>
-     * JDK 的 {@link WebSocket} 不允许上一次 {@code sendBinary} 还没完成就发下一帧。所以所有
-     * 发送挂在同一条 {@code chain} 上依次触发;而这条链的<b>链头就是连接本身</b>,于是握手还没
-     * 完成时喂进来的 PCM 会自然排队等着,不用另外准备一个缓冲区和"连上了没"的标志。
+     * 一次流式识别的协议。全是二进制帧,每帧带序号,序号就是帧排进发送链的次序。
      *
      * <h2>为什么攥着一块不发</h2>
      * 结束信号是"最后一包"这个标志位,得挂在一块真音频上。采集层只会先喂若干块、再说一声
-     * 结束,不会预告哪块是最后一块——所以 {@link #feed} 总是发上一块、留住当前这块,
+     * 结束,不会预告哪块是最后一块——所以 {@link #audio} 总是发上一块、留住当前这块,
      * {@link #finish} 时把留住的那块带着标志发走。代价是固定晚 100ms(一块的时长)。
      */
-    private final class StreamSession implements SttSession {
-
-        private final SttListener listener;
-        private final AtomicBoolean settled = new AtomicBoolean();   // 结果/错误只报一次
-        private final ByteArrayOutputStream inbound = new ByteArrayOutputStream();
+    static final class Stream implements StreamingSession.Protocol {
 
         private int seq = 1;
         private byte[] held;
-        private volatile String text = "";
-        private CompletableFuture<WebSocket> chain;
+        private String text = "";
 
-        StreamSession(SttListener listener) {
-            this.listener = listener;
-            chain = connect();
-            watch(chain);
-        }
-
-        private CompletableFuture<WebSocket> connect() {
-            if (key.isBlank()) {
-                return CompletableFuture.failedFuture(VoiceError.of(VoiceError.NO_KEY, DoubaoFrames.SERVICE));
-            }
-            WebSocket.Builder builder = CLIENT.newWebSocketBuilder()
-                    .header("X-Api-Resource-Id", resourceId)
-                    .header("X-Api-Request-Id", UUID.randomUUID().toString())
-                    .header("X-Api-Sequence", "-1")      // 文档要求的固定值
-                    .connectTimeout(Duration.ofSeconds(10));
-            authHeaders(key).forEach(builder::header);
-            return builder.buildAsync(URI.create(url), new Frames())
-                    .thenCompose(ws -> sendOn(ws, DoubaoFrames.fullClientRequest(next(), sessionJson())));
+        @Override
+        public String service() {
+            return DoubaoFrames.SERVICE;
         }
 
         @Override
-        public synchronized void feed(byte[] pcm) {
-            if (settled.get()) {
-                return;
-            }
-            if (held != null) {
-                byte[] block = held;
-                send(seq -> DoubaoFrames.audioRequest(seq, block, false));
-            }
+        public List<StreamingSession.Frame> opening() {
+            return List.of(StreamingSession.Frame.binary(DoubaoFrames.fullClientRequest(seq++, sessionJson())));
+        }
+
+        @Override
+        public List<StreamingSession.Frame> audio(byte[] pcm) {
+            byte[] block = held;
             held = pcm;
+            return block == null ? List.of()
+                    : List.of(StreamingSession.Frame.binary(DoubaoFrames.audioRequest(seq++, block, false)));
         }
 
         @Override
-        public synchronized void finish() {
-            if (settled.get()) {
-                return;
-            }
+        public List<StreamingSession.Frame> finish() {
             byte[] tail = held == null ? new byte[0] : held;
             held = null;
-            send(seq -> DoubaoFrames.audioRequest(seq, tail, true));
-            // 正常情况服务端会回一个"最后一包";它没回也得收尾,不然按钮一直转
-            CompletableFuture.runAsync(() -> settle(text),
-                    CompletableFuture.delayedExecutor(FINAL_WAIT_SEC, TimeUnit.SECONDS));
+            return List.of(StreamingSession.Frame.binary(DoubaoFrames.audioRequest(seq++, tail, true)));
         }
 
         @Override
-        public synchronized void cancel() {
-            settled.set(true);
-            held = null;
-            chain.thenAccept(WebSocket::abort);
-        }
-
-        /** 下一帧的序号。只在 {@code chain} 上取,所以序号就是帧真正发出去的先后。 */
-        private int next() {
-            return seq++;
-        }
-
-        /** 把一帧排到链尾;序号等轮到它发的那一刻才取——握手还没完成时排进来的音频,序号得排在首帧后面。 */
-        private void send(IntFunction<byte[]> frame) {
-            chain = chain.thenCompose(ws -> sendOn(ws, frame.apply(next())));
-            watch(chain);
-        }
-
-        private CompletableFuture<WebSocket> sendOn(WebSocket ws, byte[] frame) {
-            return ws.sendBinary(ByteBuffer.wrap(frame), true).thenApply(sent -> ws);
-        }
-
-        /** 链上任何一环断了都报一次错;{@code settled} 保证只报第一次。 */
-        private void watch(CompletableFuture<WebSocket> link) {
-            link.whenComplete((ws, error) -> {
-                if (error != null) {
-                    fail(error);
-                }
-            });
-        }
-
-        private void fail(Throwable error) {
-            if (settled.compareAndSet(false, true)) {
-                // 握手失败(key/资源档不对)也走这里,不打就只剩界面上一闪而过的一句
-                Constants.LOG.warn("[numen-stt] Doubao recognition failed resource={}", resourceId, error);
-                listener.onError(error);
+        public void receive(StreamingSession.Frame message, StreamingSession.Replies replies) {
+            if (message.binary() == null) {
+                return;
             }
-        }
-
-        private void settle(String result) {
-            if (settled.compareAndSet(false, true)) {
-                listener.onFinal(result == null ? "" : result);
-            }
-        }
-
-        private void handle(byte[] frame) {
-            DoubaoFrames.Reply reply = DoubaoFrames.parse(frame);
+            DoubaoFrames.Reply reply = DoubaoFrames.parse(message.binary());
             if (reply.error() != null) {
-                fail(reply.error());
+                replies.fail(reply.error());
                 return;
             }
             if (reply.text() != null) {
                 text = reply.text();
             }
             if (reply.last()) {
-                settle(text);
+                replies.done(text);
             } else if (reply.text() != null && !reply.text().isEmpty()) {
-                listener.onPartial(reply.text());
-            }
-        }
-
-        /** 收帧。一条消息可能分几次到,{@code last} 为真才算完整一帧。 */
-        private final class Frames implements WebSocket.Listener {
-
-            @Override
-            public void onOpen(WebSocket ws) {
-                ws.request(1);
-            }
-
-            @Override
-            public CompletionStage<?> onBinary(WebSocket ws, ByteBuffer data, boolean last) {
-                byte[] part = new byte[data.remaining()];
-                data.get(part);
-                inbound.writeBytes(part);
-                if (last) {
-                    byte[] whole = inbound.toByteArray();
-                    inbound.reset();
-                    handle(whole);
-                }
-                ws.request(1);
-                return null;
-            }
-
-            @Override
-            public CompletionStage<?> onClose(WebSocket ws, int status, String reason) {
-                // 已经收过最后一包的话 settled 为真,这里就是一次正常收尾;否则算断线失败,
-                // 不把半截转写当成功。
-                fail(VoiceError.closed(status, reason));
-                return null;
-            }
-
-            @Override
-            public void onError(WebSocket ws, Throwable error) {
-                fail(error);
+                replies.partial(reply.text());
             }
         }
     }
