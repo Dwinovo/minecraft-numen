@@ -1,6 +1,6 @@
 # 0020 工具结果里的图:结果里写编号,发出前按协议摆上字节;同一张图永远是同一份字节
 
-- 状态:已接受,未落地
+- 状态:已接受,已落地;第 8 条被 [0021](0021-one-gate-one-rule-for-pictures.md) 修订
 - 日期:2026-12-09
 - 另见:control 0036(工具 `Look`)、runtime 0014(图存在哪)、[0011](0011-protocol-view.md)(历史变成请求只在一处)、
   [0016](0016-prompt-cache-all-protocols.md)(前缀缓存)、[0013](0013-pi-as-reference.md)(拿不准照 pi)
