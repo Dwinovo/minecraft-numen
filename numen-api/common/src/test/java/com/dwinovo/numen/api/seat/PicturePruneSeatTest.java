@@ -2,7 +2,9 @@ package com.dwinovo.numen.api.seat;
 
 import com.dwinovo.numen.api.agent.inbox.EventQueue;
 import com.dwinovo.numen.api.agent.llm.ConvoState;
+import com.dwinovo.numen.api.agent.llm.KeptPicture;
 import com.dwinovo.numen.api.agent.llm.PictureRef;
+import com.dwinovo.numen.api.agent.llm.ToolOutcome;
 import com.dwinovo.numen.api.agent.llm.Rows;
 import com.dwinovo.numen.api.agent.provider.Picture;
 import com.dwinovo.numen.api.db.Engine;
@@ -31,11 +33,13 @@ class PicturePruneSeatTest {
     private StubSeatWorld world;
     private Seats seats;
     private SeatClient client;
+    private SeatPipe pipe;
 
     private void wire(Engine engine) {
         world = new StubSeatWorld(engine).createdBy(HER, OWNER);
         seats = new Seats(world, THREADS);
-        client = SeatPipe.connect(seats, OWNER, Runnable::run, THREADS).client();
+        pipe = SeatPipe.connect(seats, OWNER, Runnable::run, THREADS);
+        client = pipe.client();
     }
 
     @AfterEach
@@ -69,7 +73,7 @@ class PicturePruneSeatTest {
     void aCompactionDeletesWhatNothingReferencesAnymoreAndKeepsTheRest(Engine engine) throws Exception {
         wire(engine);
         UUID session = get(client.open(HER)).conversation().conversation();
-        store("before", "kept", "after", "queued", "orphan");
+        store("before", "kept", "after", "queued");
         get(client.pushQueue(HER, List.of(EventQueue.said("see", 1L, "owner", null, 1L, List.of(new PictureRef("queued", "image/jpeg"))))));
         Rows.Writer writer = new Rows.Writer("t");
 
@@ -77,7 +81,7 @@ class PicturePruneSeatTest {
         early.addAll(writer.write(withPicture("kept")));
         client.appendRows(HER, session, early, List.of());
         settle();
-        assertNotNull(get(client.picture(HER, "orphan")), "an ordinary append deletes nothing");
+        assertNotNull(get(client.picture(HER, "before")), "an ordinary append deletes nothing");
 
         List<JsonObject> compaction = new java.util.ArrayList<>(writer.compact("[summary]", 1, new JsonObject()));
         compaction.addAll(writer.write(withPicture("after")));
@@ -85,7 +89,6 @@ class PicturePruneSeatTest {
         settle();
 
         assertNull(get(client.picture(HER, "before")), "referenced only before the boundary");
-        assertNull(get(client.picture(HER, "orphan")), "never referenced");
         for (String survivor : List.of("kept", "after", "queued")) {
             assertNotNull(get(client.picture(HER, survivor)), survivor);
         }
@@ -107,5 +110,63 @@ class PicturePruneSeatTest {
 
         assertNull(get(client.picture(HER, "old")));
         assertNotNull(get(client.picture(HER, "queued")));
+    }
+
+    private static List<JsonObject> boundary(Rows.Writer writer) {
+        return writer.compact("[summary]", 0, new JsonObject());
+    }
+
+    @ParameterizedTest
+    @EnumSource(Engine.class)
+    void aPictureStoredButNotYetReferencedSurvivesABoundaryAndIsDeletedOnceItsRowIsSummarizedAway(Engine engine) throws Exception {
+        wire(engine);
+        UUID session = get(client.open(HER)).conversation().conversation();
+        store("p");
+        Rows.Writer writer = new Rows.Writer("t");
+
+        client.appendRows(HER, session, boundary(writer), List.of());
+        settle();
+        assertNotNull(get(client.picture(HER, "p")), "the entry that points at it has not been pushed yet");
+
+        List<Long> seqs = get(client.pushQueue(HER, List.of(EventQueue.said("see", 1L, "owner", null, 1L, List.of(new PictureRef("p", "image/jpeg"))))));
+        client.appendRows(HER, session, writer.write(withPicture("p")), seqs);
+        settle();
+        client.appendRows(HER, session, boundary(writer), List.of());
+        settle();
+
+        assertNull(get(client.picture(HER, "p")), "no row and no entry points at it any more");
+    }
+
+    @ParameterizedTest
+    @EnumSource(Engine.class)
+    void aPictureReferencedByAppendedRowsIsNoLongerArrivingSoItCanBePruned(Engine engine) throws Exception {
+        wire(engine);
+        UUID session = get(client.open(HER)).conversation().conversation();
+        store("p");
+        Rows.Writer writer = new Rows.Writer("t");
+        String result = ToolOutcome.success("shot", List.of(new KeptPicture(new PictureRef("p", "image/jpeg"), "")));
+
+        client.appendRows(HER, session, writer.write(new ConvoState.Msg.Tool("call-1", result)), List.of());
+        settle();
+        client.appendRows(HER, session, boundary(writer), List.of());
+        settle();
+
+        assertNull(get(client.picture(HER, "p")));
+    }
+
+    @ParameterizedTest
+    @EnumSource(Engine.class)
+    void aConnectionThatLeavesTakesItsArrivingPicturesOffTheList(Engine engine) throws Exception {
+        wire(engine);
+        get(client.open(HER));
+        store("p");
+
+        pipe.disconnect();
+        client = SeatPipe.connect(seats, OWNER, Runnable::run, THREADS).client();
+        UUID session = get(client.open(HER)).conversation().conversation();
+        client.appendRows(HER, session, boundary(new Rows.Writer("t")), List.of());
+        settle();
+
+        assertNull(get(client.picture(HER, "p")));
     }
 }
