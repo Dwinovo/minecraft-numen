@@ -34,6 +34,24 @@ public final class TextWrap {
         return out;
     }
 
+    /**
+     * 匀开的折行:行数与 {@link #wrap} 在 {@code maxWidth} 下折出的一样,但取折成这么多行的最窄宽度,
+     * 各行长短相近,不留一个字孤零零地占一行。
+     *
+     * @param maxLines 同 {@link #wrap}
+     */
+    public static List<String> balanced(String text, int maxWidth,
+                                        ToIntFunction<String> widthFn, int maxLines) {
+        int lines = wrap(text, maxWidth, widthFn, 0).size();
+        int low = 1, high = maxWidth;
+        while (low < high) {
+            int mid = (low + high) >>> 1;
+            if (wrap(text, mid, widthFn, 0).size() <= lines) high = mid;
+            else low = mid + 1;
+        }
+        return wrap(text, high, widthFn, maxLines);
+    }
+
     private static void wrapParagraph(String text, int maxWidth,
                                       ToIntFunction<String> widthFn, List<String> out) {
         int lineStart = 0;
