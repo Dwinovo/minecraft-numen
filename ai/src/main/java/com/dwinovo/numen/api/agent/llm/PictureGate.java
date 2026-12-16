@@ -22,37 +22,37 @@ import java.io.UncheckedIOException;
 import java.util.Iterator;
 
 /**
- * 收图:一张图进她的对话之前过的那道门,图是哪来的都一样。两条线({@link #MAX_EDGE}、{@link #MAX_BYTES})以内的原样放行,
- * 一个字节不动;超了的缩到线内再放行;读不成图的不收。
+ * 收图:一张图进她的对话之前过的那道门,图是哪来的都一样。图要从主人的客户端传到服务端、存进世界的数据库、重进游戏时再取回来,
+ * 进了对话之后每一轮还要再发给模型,所以门把每一张图收成一份"线内最好的质量"的图,只编码一次,之后各处用的都是这一份
+ * (llm 0021)。
  *
- * <p>为什么要有这道门:模型接口对图的边长与单张的字节数有硬线,超了整个请求被拒;图进了对话之后每一轮都要再发,
- * 所以一张超线的图会让之后每一轮都发不出去。两条线与缩法都与 pi 的 {@code processImage} 相同。
+ * <p>两条线:长边 {@link #MAX_EDGE}(1080p 的长边,各家模型接口里这个量级以内都不再缩)、单张 {@link #MAX_BYTES}。
+ * 两种进法,编法是同一套:
+ * <ul>
+ *   <li>{@link #admit(Picture)}:交来的是编好的图。两条线以内的原样放行,一个字节不动;超了的解开,走下面的编法;读不成图的不收。</li>
+ *   <li>{@link #encode(BufferedImage)}:交来的是像素(拍照的一方不自己编码),直接走下面的编法。</li>
+ * </ul>
  *
- * <h2>超了怎么缩</h2>
+ * <h2>编法</h2>
  * <ol>
  *   <li>宽高按比例缩到 {@link #MAX_EDGE} 以内;</li>
- *   <li>编成 PNG 与质量 80 的 JPEG,取小的那份,装得下就是它;</li>
- *   <li>装不下,JPEG 的质量依次降到 70、55、40;</li>
- *   <li>还装不下,宽高各乘 0.75,从第 2 步再来。</li>
+ *   <li>质量依次取 {@link #QUALITIES}:每一档把 PNG 与这一档的 JPEG 取小的,第一份装得下的就是它;</li>
+ *   <li>各档都装不下,宽高各乘 {@link #SHRINK},从最高的质量再来。</li>
  * </ol>
+ * 缩了边长的,结果里带一句说给模型的话(原来多大、现在多大);只降质量不改大小的不说。
  *
  * <p>这两条线全仓库只在这里写一次:图最大拍多大、服务端的图片表一张至多存多大,读的都是这里。
  */
 public final class PictureGate {
 
-    /** 图的宽和高各至多这么多像素:各家模型接口里最紧的那条。 */
-    public static final int MAX_EDGE = 2000;
+    /** 图的宽和高各至多这么多像素。 */
+    public static final int MAX_EDGE = 1920;
 
-    /** 一张图编成 base64 要短于这么多字符:4.5 MiB,在各家里最紧的单张 5 MB 之下留了余量。 */
-    private static final int BASE64_BELOW = 9 << 19;
+    /** 一张图至多这么多字节:装得下默认范围的 Look 图与压过的 1080p 截图。 */
+    public static final int MAX_BYTES = 512 * 1024;
 
-    /** 一张图至多这么多字节:再多一个,它的 base64 就到了 {@link #BASE64_BELOW}。 */
-    public static final int MAX_BYTES = (BASE64_BELOW / 4 - 1) * 3;
-
-    /** 缩过的图先用这个质量编 JPEG。 */
-    private static final float JPEG_QUALITY = 0.80f;
-    /** 装不下时 JPEG 依次再试的质量。 */
-    private static final float[] LOWER_JPEG_QUALITIES = {0.70f, 0.55f, 0.40f};
+    /** JPEG 质量,从高到低:方块贴图是硬边,压得狠了边上起毛,所以先试最好的。 */
+    private static final float[] QUALITIES = {0.95f, 0.85f, 0.70f, 0.55f};
     /** 各档质量都装不下时,宽高各乘这么多再来。 */
     private static final double SHRINK = 0.75;
 
@@ -100,10 +100,16 @@ public final class PictureGate {
             // 解码器对坏掉的图两种异常都抛;哪一种都是"这不是一张读得出来的图"。
             return new Admission.Refused("the picture could not be read as an image: " + unreadable.getMessage());
         }
-        return shrunk(image, maxEdge, maxBytes);
+        return encode(image, maxEdge, maxBytes);
     }
 
-    private static Admission shrunk(BufferedImage image, int maxEdge, int maxBytes) {
+    /** 一张像素过门:按"编法"编成一张图。大图要几百毫秒,别在游戏线程上叫。 */
+    public static Admission encode(BufferedImage pixels) {
+        return encode(pixels, MAX_EDGE, MAX_BYTES);
+    }
+
+    /** {@link #encode(BufferedImage)} 的本体;两条线作参数,单测拿小的线走到每一步。 */
+    static Admission encode(BufferedImage image, int maxEdge, int maxBytes) {
         int originalWidth = image.getWidth();
         int originalHeight = image.getHeight();
         int width = originalWidth;
@@ -117,9 +123,9 @@ public final class PictureGate {
             height = maxEdge;
         }
         while (true) {
-            Picture fitting = encoded(resized(image, width, height), maxBytes);
+            boolean sameSize = width == originalWidth && height == originalHeight;
+            Picture fitting = encoded(sameSize ? image : resized(image, width, height), maxBytes);
             if (fitting != null) {
-                boolean sameSize = width == originalWidth && height == originalHeight;
                 return new Admission.Admitted(fitting, sameSize ? ""
                         : "[Picture: original " + originalWidth + "x" + originalHeight + ", shown at " + width + "x" + height + ".]");
             }
@@ -136,18 +142,14 @@ public final class PictureGate {
         return (int) Math.max(1, Math.round((double) length * to / from));
     }
 
-    /** 这个大小的图按上面的次序编出来、第一份装得下的;哪份都装不下是 null。 */
+    /** 这个大小的图按质量表的次序编:每一档取 PNG 与 JPEG 里小的,第一份装得下的;哪档都装不下是 null。PNG 与质量无关,只编一次。 */
     private static Picture encoded(BufferedImage sized, int maxBytes) {
         byte[] png = png(sized);
         BufferedImage opaque = opaque(sized);
-        byte[] jpeg = jpeg(opaque, JPEG_QUALITY);
-        if (Math.min(png.length, jpeg.length) <= maxBytes) {
-            return jpeg.length < png.length ? new Picture("image/jpeg", jpeg) : new Picture("image/png", png);
-        }
-        for (float quality : LOWER_JPEG_QUALITIES) {
-            byte[] lower = jpeg(opaque, quality);
-            if (lower.length <= maxBytes) {
-                return new Picture("image/jpeg", lower);
+        for (float quality : QUALITIES) {
+            byte[] jpeg = jpeg(opaque, quality);
+            if (Math.min(png.length, jpeg.length) <= maxBytes) {
+                return jpeg.length < png.length ? new Picture("image/jpeg", jpeg) : new Picture("image/png", png);
             }
         }
         return null;
