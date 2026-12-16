@@ -202,7 +202,6 @@ public final class ModLanguageData {
         public static final String PROVIDER_BALANCE_ERROR         = "numen.provider.balance.error";
         public static final String PROVIDER_BALANCE_OK            = "numen.provider.balance.ok";
         public static final String PROVIDER_BALANCE_NO_PRESET     = "numen.provider.balance.no_preset";
-        public static final String PROVIDER_BALANCE_HINT          = "numen.provider.balance.hint";
         public static final String PROVIDER_BALANCE_TEMPLATE      = "numen.provider.balance.template";
         public static final String PROVIDER_BALANCE_AUTO          = "numen.provider.balance.auto";
         public static final String PROVIDER_BALANCE_CUSTOM        = "numen.provider.balance.custom";
@@ -931,7 +930,6 @@ public final class ModLanguageData {
         adder.add(Keys.PROVIDER_BALANCE_ERROR,     "Balance query failed: %s");
         adder.add(Keys.PROVIDER_BALANCE_OK,        "Balance: %s");
         adder.add(Keys.PROVIDER_BALANCE_NO_PRESET, "No balance endpoint is known for this provider; set one in Advanced.");
-        adder.add(Keys.PROVIDER_BALANCE_HINT,      "Paths use dots and [index]; | separates alternatives.");
         adder.add(Keys.PROVIDER_BALANCE_TEMPLATE,  "Template");
         adder.add(Keys.PROVIDER_BALANCE_AUTO,      "Auto (by address)");
         adder.add(Keys.PROVIDER_BALANCE_CUSTOM,    "Custom");
@@ -1806,7 +1804,6 @@ public final class ModLanguageData {
         adder.add(Keys.PROVIDER_BALANCE_ERROR,     "余额查询失败：%s");
         adder.add(Keys.PROVIDER_BALANCE_OK,        "余额：%s");
         adder.add(Keys.PROVIDER_BALANCE_NO_PRESET, "未识别到该厂家的余额接口，可在高级里自定义。");
-        adder.add(Keys.PROVIDER_BALANCE_HINT,      "路径用点与 [序号]，| 分隔备选。");
         adder.add(Keys.PROVIDER_BALANCE_TEMPLATE,  "模板");
         adder.add(Keys.PROVIDER_BALANCE_AUTO,      "自动（按地址）");
         adder.add(Keys.PROVIDER_BALANCE_CUSTOM,    "自定义");

@@ -539,21 +539,16 @@ public final class ProfileFormPanel {
                 ModLanguageData.Keys.PROVIDER_BALANCE_SUCCESS, nz(spec.success()), "success",
                 ModLanguageData.Keys.PROVIDER_BALANCE_MESSAGE, nz(spec.message()), "message");
 
-        Label hint = ui.add(new Label(t(ModLanguageData.Keys.PROVIDER_BALANCE_HINT), Label.Role.SECONDARY));
-        hint.setBounds(bx, ry, bw, 9);
-        ry += NumenStyle.LABEL_PITCH;
-
         Button restore = ui.add(new Button(t(ModLanguageData.Keys.PROVIDER_BALANCE_RESTORE),
                 Button.Style.GHOST, () -> {
                     draft.balance = null;
                     relayout();
                 }));
-        restore.setBounds(bx, ry, Math.min(bw, 96), NumenStyle.CONTROL_H);
-        ry += NumenStyle.ROW_PITCH;
+        restore.setBounds(bx, ry, half, NumenStyle.CONTROL_H);
 
         balanceTestButton = ui.add(new Button(t(ModLanguageData.Keys.PROVIDER_BALANCE_TEST),
                 Button.Style.GHOST, this::runBalanceTest));
-        balanceTestButton.setBounds(bx, ry, Math.min(bw, 96), NumenStyle.CONTROL_H);
+        balanceTestButton.setBounds(bx + half + 8, ry, half, NumenStyle.CONTROL_H);
         return ry + NumenStyle.ROW_PITCH;
     }
 
