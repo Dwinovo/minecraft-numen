@@ -8,6 +8,7 @@ import com.dwinovo.numen.api.db.Tx;
 import com.dwinovo.numen.api.db.Upsert;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
@@ -176,6 +177,26 @@ public final class StreamBook {
     public static Optional<Picture> picture(Reads reads, String id) {
         return reads.queryOne("SELECT session, media, data FROM stream_pictures WHERE id = ?",
                 r -> new Picture(r.getString("session"), r.getString("media"), r.getBytes("data")), id);
+    }
+
+    /**
+     * 删掉这位同伴所有会话里编号不在 {@code keep} 里的图;{@code keep} 里有而库里没有的编号不管。
+     *
+     * @return 删了几张
+     */
+    public static int deletePicturesExcept(Tx tx, String companion, Collection<String> keep) {
+        String owned = "session IN (SELECT id FROM stream_sessions WHERE companion = ?)";
+        if (keep.isEmpty()) {
+            return tx.update("DELETE FROM stream_pictures WHERE " + owned, companion);
+        }
+        Object[] params = new Object[1 + keep.size()];
+        params[0] = companion;
+        int next = 1;
+        for (String id : keep) {
+            params[next++] = id;
+        }
+        return tx.update("DELETE FROM stream_pictures WHERE " + owned + " AND id NOT IN ("
+                + String.join(", ", Collections.nCopies(keep.size(), "?")) + ")", params);
     }
 
     /** 同伴的一切:她的会话、会话里的行、会话的图、当前指针。 */

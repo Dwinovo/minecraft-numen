@@ -2,6 +2,7 @@ package com.dwinovo.numen.api.seat;
 
 import com.dwinovo.numen.api.agent.inbox.EventQueue;
 import com.dwinovo.numen.api.agent.inbox.EventTypes;
+import com.dwinovo.numen.api.agent.llm.PictureRef;
 import com.dwinovo.numen.api.db.Reads;
 import com.dwinovo.numen.api.db.Tx;
 import com.dwinovo.numen.api.records.QueueBook;
@@ -13,7 +14,9 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 /**
  * 等她处理的事在数据库里的样子({@link QueueBook}):一条一行,类型是条目的类型,正文是 {@link SeatEvent#toBody}。队列只有这一个,
@@ -82,6 +85,12 @@ final class HerQueue {
         return QueueBook.all(reads, companion.toString()).stream()
                 .map(row -> SeatEvent.fromBody(companion, row.seq(), JsonParser.parseString(row.body()).getAsJsonObject()))
                 .toList();
+    }
+
+    /** 队列里还没处理的条目带着的图的编号:这些图她还要用,不能删。 */
+    static Set<String> pictureIds(Reads reads, UUID companion) {
+        return snapshot(reads, companion).stream().flatMap(event -> event.entry().pictures().stream())
+                .map(PictureRef::id).collect(Collectors.toSet());
     }
 
     /** 队列里这些编号的条目,按给的顺序;不在队列里的编号被忽略。 */
