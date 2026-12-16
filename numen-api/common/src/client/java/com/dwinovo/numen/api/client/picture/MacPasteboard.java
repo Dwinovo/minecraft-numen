@@ -1,5 +1,6 @@
 package com.dwinovo.numen.api.client.picture;
 
+import com.dwinovo.numen.api.agent.llm.PictureGate;
 import com.dwinovo.numen.api.agent.provider.Picture;
 import com.sun.jna.Function;
 import com.sun.jna.Memory;
@@ -34,7 +35,7 @@ final class MacPasteboard implements ClipboardPicture {
         Pointer data = ObjC.send(pasteboard, "dataForType:", ObjC.text(type));
         if (data == null) return null;
         long length = ObjC.sendLong(data, "length");
-        if (length <= 0 || length > ClipboardPicture.MAX_BYTES) return null;
+        if (length <= 0 || length > PictureGate.MAX_INPUT_BYTES) return null;
         Pointer bytes = ObjC.send(data, "bytes");
         return bytes == null ? null : bytes.getByteArray(0, (int) length);
     }
