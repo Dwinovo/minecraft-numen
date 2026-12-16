@@ -162,9 +162,9 @@ final class BubbleBlock {
         }
     }
 
-    /** 取不到的图:格子里居中写一句话,放不下一行的折行。 */
+    /** 取不到的图:格子里居中写一句话,放不下一行的匀开折行。 */
     private static void clearedLabel(IDrawSurface s, String label, int x, int y, int ink) {
-        List<String> lines = TextWrap.wrap(label, PIC - 6, s::textWidth, 3);
+        List<String> lines = TextWrap.balanced(label, PIC - 6, s::textWidth, 3);
         int top = NumenStyle.textTop(y, PIC, lines.size(), LABEL_PITCH);
         for (int i = 0; i < lines.size(); i++) {
             s.drawText(lines.get(i), x + (PIC - s.textWidth(lines.get(i))) / 2, top + i * LABEL_PITCH, ink, false);
