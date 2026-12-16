@@ -85,7 +85,9 @@
       "backend": "stepfun-asr",
       "baseUrl": "https://api.stepfun.com",
       "models": [
-        "stepaudio-2.5-asr"
+        "stepaudio-3-asr-max",
+        "stepaudio-2.5-asr",
+        "stepaudio-2-asr-pro"
       ]
     },
     {
