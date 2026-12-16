@@ -626,7 +626,8 @@ public final class ChatView implements CenterView {
 
         return new Transcript.Model(out, false, false, source.size(), source.isEmpty() ? null : source.get(0).id(),
                 welcome(c), ConversationPreview.unseen(c, Conversations.instance().lastSeen(c)),
-                I18n.get(ModLanguageData.Keys.SIDE_SETTINGS));
+                I18n.get(ModLanguageData.Keys.SIDE_SETTINGS),
+                new Transcript.ClearedPictures(pictureGone::contains, I18n.get(ModLanguageData.Keys.CHAT_PICTURE_CLEARED)));
     }
 
     // ---- 说话的人 ----

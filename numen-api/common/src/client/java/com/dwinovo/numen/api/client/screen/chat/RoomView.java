@@ -202,7 +202,7 @@ public final class RoomView implements CenterView {
                     ContactLook.caption(peer), List.of());
         }
         return new Transcript.Model(out, labelled, true, entries, lines.isEmpty() ? null : String.valueOf(lines.get(0).seq()),
-                welcome, false, "");
+                welcome, false, "", new Transcript.ClearedPictures(id -> false, ""));
     }
 
     private static Transcript.Speaker speaker(Who who, boolean labelled) {
