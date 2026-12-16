@@ -8,7 +8,6 @@ import com.dwinovo.numen.api.client.picture.PictureTextures;
 import com.dwinovo.numen.api.client.ui.NumenStyle;
 import com.dwinovo.numen.api.client.command.Completion;
 import com.dwinovo.numen.api.client.consent.ConsentCards;
-import com.dwinovo.numen.api.client.ui.IDrawSurface;
 import com.dwinovo.numen.api.client.ui.KeyCodes;
 import com.dwinovo.numen.api.client.ui.NumenTheme;
 import com.dwinovo.numen.api.client.ui.Ease;
@@ -25,8 +24,10 @@ import com.dwinovo.numen.api.client.screen.Nb;
 import com.dwinovo.numen.api.data.ModLanguageData.Keys;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.resources.language.I18n;
 import net.minecraft.network.chat.Component;
+import net.minecraft.util.ARGB;
 import org.lwjgl.sdl.SDLDialog;
 import org.lwjgl.sdl.SDLError;
 import org.lwjgl.sdl.SDLProperties;
@@ -141,11 +142,31 @@ public final class ChatInputBar {
     private TextField field;
     private String draft = "";
     private boolean recording;
-    /** 缩略图边长、间距与四周留白。 */
-    private static final int THUMB = 44, THUMB_GAP = 4, STRIP_PAD = 4, REMOVE = 12;
+    /** 缩略图边长、间距、离框边多远、离底下那一行多远,与右上角那枚 × 的直径和它离图边多远。 */
+    private static final int THUMB = 44, THUMB_GAP = 4, STRIP_PAD = 5, STRIP_BOTTOM = 1, REMOVE = 11, REMOVE_INSET = 2;
     /** 已经过门、等着跟这句话一起发出去的图。 */
     private final List<DraftPicture> attached = new ArrayList<>();
-    private record DraftPicture(String key, Picture picture) {}
+    /** 刚拿掉、还在淡出的图:不占附件条的地方,淡完就丢。 */
+    private final List<DraftPicture> leaving = new ArrayList<>();
+    /**
+     * 一张等着发出去的图,和它在附件条里此刻的位置(相对附件条左上角)与不透明度:进场原位淡入,
+     * 前面的拿掉时滑到新位置,自己拿掉时原位淡出。
+     */
+    private static final class DraftPicture {
+        final String key;
+        final Picture picture;
+        final Tween x = new Tween(0f), y = new Tween(0f), alpha = new Tween(0f);
+        boolean placed;
+
+        DraftPicture(Picture picture) {
+            this.key = UUID.randomUUID().toString();
+            this.picture = picture;
+        }
+    }
+    /** 附件条此刻露出多高:框跟着它往上长、往回收。 */
+    private final Tween stripT = new Tween(0f);
+    /** 重建输入行带回来的图:框直接是长好的高度,不再长一遍(等量过一次宽再定)。 */
+    private boolean stripRestored;
     /** 带图的那次发送还在上传:发送键不再接第二次。 */
     private boolean sending;
     /** 剪贴板够不着只警告一次,不在每次粘贴时刷日志。 */
@@ -221,7 +242,7 @@ public final class ChatInputBar {
      * 宿主按它排上面的东西。
      */
     public int height() {
-        return fieldH + stripH() + Math.round(barShown());
+        return fieldH + Math.round(stripShown(System.currentTimeMillis())) + Math.round(barShown());
     }
 
     /** 这条输入行对着的那位挂着的征询;没有是 null。 */
@@ -262,14 +283,18 @@ public final class ChatInputBar {
 
     /** 等着一起发出去的图;重建输入行时宿主取走暂存。 */
     public List<Picture> attachments() {
-        return attached.stream().map(DraftPicture::picture).toList();
+        return attached.stream().map(d -> d.picture).toList();
     }
 
     public void restoreAttachments(List<Picture> pictures) {
         attached.clear();
+        leaving.clear();
         for (Picture picture : pictures) {
-            attached.add(new DraftPicture(UUID.randomUUID().toString(), picture));
+            DraftPicture draft = new DraftPicture(picture);
+            draft.alpha.snap(1f);
+            attached.add(draft);
         }
+        stripRestored = !attached.isEmpty();
     }
 
     private Host.Attach attachState() {
@@ -290,10 +315,54 @@ public final class ChatInputBar {
         return attached.isEmpty() ? 0 : (attached.size() + columns - 1) / columns;
     }
 
-    /** 输入框上方附件条占多高;没有附件是 0。 */
+    /** 附件条摆齐了占多高(框在字那一行上面多包住的那一截);没有附件是 0。 */
     private int stripH() {
         int rows = stripRows();
-        return rows == 0 ? 0 : rows * (THUMB + THUMB_GAP) + STRIP_PAD;
+        return rows == 0 ? 0 : STRIP_PAD + rows * THUMB + (rows - 1) * THUMB_GAP + STRIP_BOTTOM;
+    }
+
+    /** 附件条此刻露出多高:多一张图、少一张图、宽变了换行,框都顺着长过去。 */
+    private float stripShown(long now) {
+        if (stripRestored && fieldW > 0) {
+            stripT.snap(stripH());
+            stripRestored = false;
+        }
+        stripT.to(stripH(), ClientPrefs.motion(Ease.T3), now);
+        return stripT.at(now);
+    }
+
+    /** 第 {@code i} 张图摆齐了在附件条里的左上角(相对附件条的左上角)。 */
+    private int slotX(int i) {
+        return STRIP_PAD + (i % stripColumns()) * (THUMB + THUMB_GAP);
+    }
+
+    private int slotY(int i) {
+        return STRIP_PAD + (i / stripColumns()) * (THUMB + THUMB_GAP);
+    }
+
+    /** 每张图朝它该在的位置走:头一回出现就站在那儿淡入,之后位置变了滑过去。 */
+    private void layoutStrip(long now) {
+        int slide = ClientPrefs.motion(Ease.T3);
+        for (int i = 0; i < attached.size(); i++) {
+            DraftPicture d = attached.get(i);
+            if (!d.placed) {
+                d.x.snap(slotX(i));
+                d.y.snap(slotY(i));
+                d.placed = true;
+            } else {
+                d.x.to(slotX(i), slide, now);
+                d.y.to(slotY(i), slide, now);
+            }
+            d.alpha.to(1f, ClientPrefs.motion(Ease.T2), now);
+        }
+        leaving.removeIf(d -> d.alpha.at(now) <= 0.01f);
+    }
+
+    /** 拿掉第 {@code i} 张:它原位淡出,后面的滑上来,框跟着收。 */
+    private void removeAttached(int i, long now) {
+        DraftPicture d = attached.remove(i);
+        d.alpha.to(0f, ClientPrefs.motion(Ease.T1), now);
+        leaving.add(d);
     }
 
     private boolean overAttach(double mx, double my) {
@@ -302,17 +371,19 @@ public final class ChatInputBar {
         return mx >= ax && mx < ax + look.leftActW() && my >= fieldY && my < fieldY + fieldH;
     }
 
+    /** 指着的是哪一张图右上角的 ×;没指着是 -1。按摆齐了的位置算(滑动只有一小会儿)。 */
     private int attachedAt(double mx, double my) {
-        int columns = stripColumns();
         int top = fieldY - stripH();
         for (int i = 0; i < attached.size(); i++) {
-            int x = fieldX + STRIP_PAD + (i % columns) * (THUMB + THUMB_GAP);
-            int y = top + STRIP_PAD + (i / columns) * (THUMB + THUMB_GAP);
-            if (mx >= x + THUMB - REMOVE && mx < x + THUMB && my >= y && my < y + REMOVE) {
-                return i;
-            }
+            if (overRemove(fieldX + slotX(i), top + slotY(i), mx, my)) return i;
         }
         return -1;
+    }
+
+    /** 左上角在 {@code (x, y)} 的那张图,它的 × 是不是被指着。 */
+    private static boolean overRemove(float x, float y, double mx, double my) {
+        float rx = x + THUMB - REMOVE_INSET - REMOVE, ry = y + REMOVE_INSET;
+        return mx >= rx && mx < rx + REMOVE && my >= ry && my < ry + REMOVE;
     }
 
     /**
@@ -418,7 +489,7 @@ public final class ChatInputBar {
                     if (admission instanceof PictureGate.Admission.Refused refused) {
                         reject(refused.why());
                     } else if (admission instanceof PictureGate.Admission.Admitted admitted) {
-                        attached.add(new DraftPicture(UUID.randomUUID().toString(), admitted.picture()));
+                        attached.add(new DraftPicture(admitted.picture()));
                     }
                 })).exceptionally(failed -> {
                     reject(failed.getMessage());
@@ -528,21 +599,22 @@ public final class ChatInputBar {
     public void render(GuiGraphicsExtractor g, int mouseX, int mouseY, long nowMs, NumenTheme.Colors c) {
         refreshEnablement();
         long now = System.currentTimeMillis();
-        IDrawSurface s = new McDrawSurface(g, Minecraft.getInstance().font);
-        renderAttachments(g, mouseX, mouseY, c);
-        renderBar(g, mouseX, mouseY, c, now);
+        McDrawSurface s = new McDrawSurface(g, Minecraft.getInstance().font);
+        float strip = stripShown(now);
+        renderBar(g, mouseX, mouseY, c, now, strip);
         frame.begin(s, PanelPalette.of(com.dwinovo.numen.api.client.screen.UiTheme.current().isDark(), PanelPalette.DEFAULT_ACCENT),
                 mouseX, mouseY, now);
         Composer.Act act = currentAct();
         composer.render(frame, new Composer.Model(field.isFocused(), act, enabledActs(), tipOf(act), note), fieldX, fieldY, fieldW, fieldH,
-                () -> ui.render(s, c, mouseX, mouseY, nowMs), () -> run(act));
+                strip, () -> ui.render(s, c, mouseX, mouseY, nowMs), () -> run(act));
+        renderAttachments(s, mouseX, mouseY, now, strip);
         renderAttachButton(g, mouseX, mouseY, c);
         // 面板与弹层都最后画:它俩要压在对话流上面。同时只会有一个。
         if (panel != null) {
             panel.render(s, c, mouseX, mouseY, nowMs);
         } else {
             menu.render(frame, menuRows(), selected, popupOpen(), fieldX,
-                    fieldY - 2 - stripH() - Math.round(barShown()), fieldW);
+                    fieldY - 2 - Math.round(strip) - Math.round(barShown()), fieldW);
         }
     }
 
@@ -572,7 +644,7 @@ public final class ChatInputBar {
         }
         int removing = attachedAt(mx, my);
         if (button == 0 && removing >= 0) {
-            attached.remove(removing);
+            removeAttached(removing, System.currentTimeMillis());
             return true;
         }
         if (barOpen() && overBarClose(mx, my)) {
@@ -790,35 +862,43 @@ public final class ChatInputBar {
         return cause.getMessage() == null ? cause.toString() : cause.getMessage();
     }
 
-    /** 输入框上方的附件条:一排缩略图、右上角 ×,按宽度换行。 */
-    private void renderAttachments(GuiGraphicsExtractor g, int mouseX, int mouseY, NumenTheme.Colors c) {
-        int h = stripH();
-        if (h <= 0) return;
-        int right = actX + look.actW();
-        int top = fieldY - h;
-        g.fill(fieldX, top, right, fieldY, c.inputBg());
-        com.dwinovo.numen.api.client.ui.mc.Scissors.enable(g, fieldX, top, right, fieldY);
-        int columns = stripColumns();
-        var font = Minecraft.getInstance().font;
-        for (int i = 0; i < attached.size(); i++) {
-            int x = fieldX + STRIP_PAD + (i % columns) * (THUMB + THUMB_GAP);
-            int y = top + STRIP_PAD + (i / columns) * (THUMB + THUMB_GAP);
-            DraftPicture draft = attached.get(i);
-            var texture = PictureTextures.thumbnail(draft.key(), draft.picture());
-            if (texture != null) {
-                g.blit(texture.texture(), x, y, 0, 0, THUMB, THUMB, THUMB, THUMB);
-            } else {
-                g.fill(x, y, x + THUMB, y + THUMB, c.inputBg());
-                g.fill(x, y, x + THUMB, y + 1, c.inputBorder());
-                g.fill(x, y + THUMB - 1, x + THUMB, y + THUMB, c.inputBorder());
-                g.fill(x, y, x + 1, y + THUMB, c.inputBorder());
-                g.fill(x + THUMB - 1, y, x + THUMB, y + THUMB, c.inputBorder());
-            }
-            boolean hot = mouseX >= x + THUMB - REMOVE && mouseX < x + THUMB && mouseY >= y && mouseY < y + REMOVE;
-            g.fill(x + THUMB - REMOVE, y, x + THUMB, y + REMOVE, 0x90000000);
-            Nb.text(g, font, "×", x + THUMB - 8, y + 2, hot ? c.textPrimary() : c.textSecondary());
+    /**
+     * 附件条:摆在输入框里、字那一行上面(框跟着往上长),一排缩略图按宽度换行,每张右上角一枚圆的 ×。
+     * 框还没长全时裁在框里,图跟着框的上沿一起下来。
+     */
+    private void renderAttachments(McDrawSurface s, int mouseX, int mouseY, long now, float strip) {
+        layoutStrip(now);
+        if (strip < 0.5f || (attached.isEmpty() && leaving.isEmpty())) return;
+        GuiGraphicsExtractor g = s.graphics();
+        float top = fieldY - strip;
+        com.dwinovo.numen.api.client.ui.mc.Scissors.enable(g, fieldX + 1, Math.round(top) + 1, fieldX + fieldW - 1, fieldY);
+        for (DraftPicture d : leaving) drawThumb(s, d, top, false, now);
+        for (DraftPicture d : attached) {
+            float x = fieldX + d.x.at(now), y = top + d.y.at(now);
+            drawThumb(s, d, top, overRemove(x, y, mouseX, mouseY), now);
         }
         g.disableScissor();
+    }
+
+    /** 一张缩略图:还没解出来是一格空框;右上角一枚半透明的圆底 ×,指着时更实。 */
+    private void drawThumb(McDrawSurface s, DraftPicture d, float top, boolean hot, long now) {
+        GuiGraphicsExtractor g = s.graphics();
+        PanelPalette pal = frame.pal();
+        float alpha = d.alpha.at(now);
+        if (alpha <= 0.01f) return;
+        int x = Math.round(fieldX + d.x.at(now)), y = Math.round(top + d.y.at(now));
+        var texture = PictureTextures.thumbnail(d.key, d.picture);
+        if (texture != null) {
+            g.blit(RenderPipelines.GUI_TEXTURED, texture.texture(), x, y, 0f, 0f, THUMB, THUMB, THUMB, THUMB, THUMB, THUMB,
+                    ARGB.white(alpha));
+        } else {
+            s.roundRect(x, y, THUMB, THUMB, 3f, PanelPalette.fade(pal.s2(), alpha), PanelPalette.fade(pal.hair(), alpha), s.hairline());
+        }
+        float rx = x + THUMB - REMOVE_INSET - REMOVE, ry = y + REMOVE_INSET;
+        s.roundRect(rx, ry, REMOVE, REMOVE, REMOVE / 2f, PanelPalette.fade(0xFF000000, alpha * (hot ? 0.75f : 0.5f)), 0, 0f);
+        float icon = 7f;
+        s.drawIcon("x", rx + (REMOVE - icon) / 2f, ry + (REMOVE - icon) / 2f, icon,
+                PanelPalette.fade(0xFFFFFFFF, alpha * (hot ? 1f : 0.85f)));
     }
 
     /** 输入行左边那一格:能看图时一枚附件图标,灰着时说明原因。 */
@@ -838,14 +918,14 @@ public final class ChatInputBar {
      * 输入行上面那条栏:从输入行上面长出来(和回到最新钮一样被裁着滑),一枚图标、一道竖线、抬头、那句,右端 × 收起。
      * 引用时是回复图标、"回复 谁"、被引的那句;"说一句再拒绝"时是拒绝图标、这个键的名字、她问的是什么。
      */
-    private void renderBar(GuiGraphicsExtractor g, int mouseX, int mouseY, NumenTheme.Colors c, long now) {
+    private void renderBar(GuiGraphicsExtractor g, int mouseX, int mouseY, NumenTheme.Colors c, long now, float stripShown) {
         boolean open = barOpen();
         barT.to(open ? 1f : 0f, ClientPrefs.motion(Ease.T3), now);
         float barShown = barShown();
         if (barShown < 0.5f) return;
         var font = Minecraft.getInstance().font;
         int right = actX + look.actW();
-        int strip = stripH();
+        int strip = Math.round(stripShown);
         int y0 = fieldY - strip - BAR_H;
         com.dwinovo.numen.api.client.ui.mc.Scissors.enable(g, fieldX, fieldY - strip - Math.round(barShown()), right, fieldY);
         g.fill(fieldX, y0, right, fieldY - strip, c.inputBg());
@@ -864,7 +944,7 @@ public final class ChatInputBar {
     }
 
     private boolean overBarClose(double mx, double my) {
-        int bottom = fieldY - stripH();
+        int bottom = fieldY - Math.round(stripShown(System.currentTimeMillis()));
         return mx >= actX && mx < actX + look.actW() && my >= bottom - BAR_H && my < bottom;
     }
 
