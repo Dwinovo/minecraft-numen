@@ -20,6 +20,8 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.util.Iterator;
+import java.util.Locale;
+import java.util.Map;
 
 /**
  * 收图:一张图进她的对话之前过的那道门,图是哪来的都一样。图要从主人的客户端传到服务端、存进世界的数据库、重进游戏时再取回来,
@@ -29,7 +31,9 @@ import java.util.Iterator;
  * <p>两条线:长边 {@link #MAX_EDGE}(1080p 的长边,各家模型接口里这个量级以内都不再缩)、单张 {@link #MAX_BYTES}。
  * 两种进法,编法是同一套:
  * <ul>
- *   <li>{@link #admit(Picture)}:交来的是编好的图。两条线以内的原样放行,一个字节不动;超了的解开,走下面的编法;读不成图的不收。</li>
+ *   <li>{@link #admit(Picture)}:交来的是编好的图。是 PNG、JPEG、GIF(各家协议都带得了)、又在两条线以内的原样放行,一个字节不动,
+ *       媒体类型按解码器认出的格式写、不信交来的标签;别的读得出的格式(系统剪贴板给的 BMP、TIFF)与超了线的一样解开,走下面的编法;
+ *       读不成图的不收。</li>
  *   <li>{@link #encode(BufferedImage)}:交来的是像素(拍照的一方不自己编码),直接走下面的编法。</li>
  * </ul>
  *
@@ -55,6 +59,9 @@ public final class PictureGate {
     private static final float[] QUALITIES = {0.95f, 0.85f, 0.70f, 0.55f};
     /** 各档质量都装不下时,宽高各乘这么多再来。 */
     private static final double SHRINK = 0.75;
+
+    /** 各家模型协议都带得了的格式:解码器报的格式名(小写)与它的媒体类型。别的读得出的格式要重新编码。 */
+    private static final Map<String, String> CARRIED = Map.of("png", "image/png", "jpeg", "image/jpeg", "gif", "image/gif");
 
     private PictureGate() {}
 
@@ -89,8 +96,11 @@ public final class PictureGate {
             ImageReader reader = readers.next();
             try {
                 reader.setInput(in, true, true);
-                if (reader.getWidth(0) <= maxEdge && reader.getHeight(0) <= maxEdge && picture.data().length <= maxBytes) {
-                    return new Admission.Admitted(picture, "");
+                String media = CARRIED.get(reader.getFormatName().toLowerCase(Locale.ROOT));
+                if (media != null && reader.getWidth(0) <= maxEdge && reader.getHeight(0) <= maxEdge
+                        && picture.data().length <= maxBytes) {
+                    // 媒体类型按字节里实际的格式写,不信交来的标签;字节不动
+                    return new Admission.Admitted(media.equals(picture.mediaType()) ? picture : new Picture(media, picture.data()), "");
                 }
                 image = reader.read(0);
             } finally {
