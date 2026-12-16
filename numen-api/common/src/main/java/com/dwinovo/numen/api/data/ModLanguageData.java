@@ -190,6 +190,7 @@ public final class ModLanguageData {
         public static final String PROVIDER_NO_KEY         = "numen.provider.no_key";
         public static final String PROVIDER_FORM_NAME      = "numen.provider.form_name";
         public static final String PROVIDER_FORM_PROVIDER  = "numen.provider.form_provider";
+        public static final String PROVIDER_FORM_SECTION_MODEL = "numen.provider.form.section_model";
 
         // 余额查询：列表行、表单开关与高级里的自定义请求/提取。
         public static final String PROVIDER_BALANCE               = "numen.provider.balance";
@@ -232,6 +233,7 @@ public final class ModLanguageData {
         public static final String PROVIDER_BALANCE_NEED_KEY_HINT   = "numen.provider.balance.need_key_hint";
         public static final String PROVIDER_BALANCE_SKIPPED         = "numen.provider.balance.skipped";
         public static final String PROVIDER_BALANCE_UPDATED         = "numen.provider.balance.updated";
+        public static final String PROVIDER_BALANCE_SECTION         = "numen.provider.balance.section";
 
         // Summon page: field labels, placeholder, actions, click-time warnings.
         public static final String SUMMON_NAME             = "numen.summon.name";
@@ -918,11 +920,12 @@ public final class ModLanguageData {
         adder.add(Keys.PROVIDER_NO_KEY,         "no key");
         adder.add(Keys.PROVIDER_FORM_NAME,      "Name (required)");
         adder.add(Keys.PROVIDER_FORM_PROVIDER,  "API protocol");
+        adder.add(Keys.PROVIDER_FORM_SECTION_MODEL, "Model settings");
 
         adder.add(Keys.PROVIDER_BALANCE,           "Balance query");
         adder.add(Keys.PROVIDER_BALANCE_REFRESH,   "Refresh balances");
-        adder.add(Keys.PROVIDER_BALANCE_TEST,      "Check balance");
-        adder.add(Keys.PROVIDER_BALANCE_TESTING,   "Checking balance…");
+        adder.add(Keys.PROVIDER_BALANCE_TEST,      "Test balance");
+        adder.add(Keys.PROVIDER_BALANCE_TESTING,   "Testing balance…");
         adder.add(Keys.PROVIDER_BALANCE_CHECKING,  "Checking…");
         adder.add(Keys.PROVIDER_BALANCE_FAILED,    "Balance unavailable");
         adder.add(Keys.PROVIDER_BALANCE_ERROR,     "Balance query failed: %s");
@@ -959,6 +962,7 @@ public final class ModLanguageData {
         adder.add(Keys.PROVIDER_BALANCE_NEED_KEY_HINT, "This profile has no key for its provider; enter one in the form.");
         adder.add(Keys.PROVIDER_BALANCE_SKIPPED,   "%s more entries couldn't be read");
         adder.add(Keys.PROVIDER_BALANCE_UPDATED,   "Updated %s");
+        adder.add(Keys.PROVIDER_BALANCE_SECTION,   "Balance settings");
 
         // Summon page
         adder.add(Keys.SUMMON_NAME,             "Name");
@@ -1791,11 +1795,12 @@ public final class ModLanguageData {
         adder.add(Keys.PROVIDER_NO_KEY,         "未填Key");
         adder.add(Keys.PROVIDER_FORM_NAME,      "名称(必填)");
         adder.add(Keys.PROVIDER_FORM_PROVIDER,  "接口协议");
+        adder.add(Keys.PROVIDER_FORM_SECTION_MODEL, "模型配置");
 
         adder.add(Keys.PROVIDER_BALANCE,           "余额查询");
         adder.add(Keys.PROVIDER_BALANCE_REFRESH,   "刷新余额");
-        adder.add(Keys.PROVIDER_BALANCE_TEST,      "查询余额");
-        adder.add(Keys.PROVIDER_BALANCE_TESTING,   "查询中…");
+        adder.add(Keys.PROVIDER_BALANCE_TEST,      "余额测试");
+        adder.add(Keys.PROVIDER_BALANCE_TESTING,   "测试中…");
         adder.add(Keys.PROVIDER_BALANCE_CHECKING,  "查询中…");
         adder.add(Keys.PROVIDER_BALANCE_FAILED,    "余额查询失败");
         adder.add(Keys.PROVIDER_BALANCE_ERROR,     "余额查询失败：%s");
@@ -1832,6 +1837,7 @@ public final class ModLanguageData {
         adder.add(Keys.PROVIDER_BALANCE_NEED_KEY_HINT, "这份档案的厂家还没有 Key，请在表单里填上。");
         adder.add(Keys.PROVIDER_BALANCE_SKIPPED,   "另有 %s 条未读出");
         adder.add(Keys.PROVIDER_BALANCE_UPDATED,   "更新于 %s");
+        adder.add(Keys.PROVIDER_BALANCE_SECTION,   "余额配置");
 
         // Summon page
         adder.add(Keys.SUMMON_NAME,             "名字");

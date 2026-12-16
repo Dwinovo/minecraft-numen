@@ -36,6 +36,7 @@ import com.dwinovo.numen.api.client.ui.widget.TagRow;
 import com.dwinovo.numen.api.client.ui.widget.TextField;
 import com.dwinovo.numen.api.client.ui.widget.Toggle;
 import com.dwinovo.numen.api.client.ui.widget.UiRoot;
+import com.dwinovo.numen.api.client.ui.widget.Widget;
 import com.dwinovo.numen.api.data.ModLanguageData;
 import net.minecraft.client.Minecraft;
 import com.google.gson.JsonObject;
@@ -306,6 +307,7 @@ public final class ProfileFormPanel {
         baseH = ry + NumenStyle.CONTROL_H - y;
         // 高级一节的行一直摆着,开合只是露出多高(见 applyReveal):行不重建,输入框里的字也不丢
         ry += NumenStyle.CONTROL_H + 4;
+        ry = sectionHeader(x, ry, w, ModLanguageData.Keys.PROVIDER_FORM_SECTION_MODEL);
         if (vendor != null) {
             // 自定义厂家的地址已经在上面,这里不再放第二个入口
             ry = label(x, ry, ModLanguageData.Keys.GUI_PROVIDERS_BASE_OVERRIDE);
@@ -464,7 +466,7 @@ public final class ProfileFormPanel {
 
     // ---- 余额查询 ----
 
-    /** 主表单里的一行:开关 + 测试钮;没识别到预设时再给一句"去高级里自定义"。 */
+    /** 主表单里的一行:开关;没识别到预设时再给一句"去高级里自定义"。 */
     private int buildBalanceRow(int bx, int by, int bw) {
         BalanceSpec spec = effectiveBalance();
         boolean on = balanceOn();
@@ -472,11 +474,6 @@ public final class ProfileFormPanel {
         labelWidgetAt(bx, ry, Math.max(40, bw - Toggle.W - 8), ModLanguageData.Keys.PROVIDER_BALANCE);
         Toggle toggle = ui.add(new Toggle(on, this::setBalanceEnabled));
         toggle.setBounds(bx + bw - Toggle.W, ry, Toggle.W, Toggle.H);
-        ry += NumenStyle.ROW_PITCH;
-
-        balanceTestButton = ui.add(new Button(t(ModLanguageData.Keys.PROVIDER_BALANCE_TEST),
-                Button.Style.GHOST, this::runBalanceTest));
-        balanceTestButton.setBounds(bx, ry, Math.min(bw, 96), NumenStyle.CONTROL_H);
         ry += NumenStyle.ROW_PITCH;
 
         if (spec == null) {
@@ -487,17 +484,13 @@ public final class ProfileFormPanel {
         return ry;
     }
 
-    /** 高级里的查询模板:模板、地址、方法、请求头/体、提取路径、倍率、恢复预设。 */
+    /** 高级里的余额配置:模板、地址、方法、请求头/体、提取路径、倍率、恢复预设、余额测试。 */
     private int buildBalanceAdvanced(int bx, int by, int bw) {
         BalanceSpec spec = effectiveBalance();
         if (spec == null) {
             spec = BalanceSpec.EMPTY;
         }
-        int ry = by;
-
-        Label balanceTitle = ui.add(new Label(t(ModLanguageData.Keys.PROVIDER_BALANCE), Label.Role.SECONDARY));
-        balanceTitle.setBounds(bx, ry, bw, 9);
-        ry += NumenStyle.LABEL_PITCH;
+        int ry = sectionHeader(bx, by, bw, ModLanguageData.Keys.PROVIDER_BALANCE_SECTION);
 
         ry = label(bx, ry, ModLanguageData.Keys.PROVIDER_BALANCE_TEMPLATE);
         balanceTemplate = ui.add(new Dropdown(templateLabels(), templateIndex(), this::chooseTemplate));
@@ -556,7 +549,31 @@ public final class ProfileFormPanel {
                     relayout();
                 }));
         restore.setBounds(bx, ry, Math.min(bw, 96), NumenStyle.CONTROL_H);
+        ry += NumenStyle.ROW_PITCH;
+
+        balanceTestButton = ui.add(new Button(t(ModLanguageData.Keys.PROVIDER_BALANCE_TEST),
+                Button.Style.GHOST, this::runBalanceTest));
+        balanceTestButton.setBounds(bx, ry, Math.min(bw, 96), NumenStyle.CONTROL_H);
         return ry + NumenStyle.ROW_PITCH;
+    }
+
+    /** 高级里的小节标题:标题 + 一整道细分隔线(不是「高级设置」那条带三角的尾线)。 */
+    private int sectionHeader(int hx, int hy, int hw, String key) {
+        int top = hy + NumenStyle.PAD;
+        Label title = ui.add(new Label(t(key), Label.Role.PRIMARY));
+        title.setBounds(hx, top, hw, 9);
+        int ruleY = top + 9 + 3;
+        SectionRule rule = ui.add(new SectionRule());
+        rule.setBounds(hx, ruleY, hw, 1);
+        return ruleY + 1 + NumenStyle.PAD;
+    }
+
+    /** 小节标题下的整宽分隔线。 */
+    private static final class SectionRule extends Widget {
+        @Override
+        public void render(IDrawSurface s, NumenTheme.Colors c, int mouseX, int mouseY, long nowMs) {
+            s.fillRect(x, y, w, Math.max(1, h), c.divider());
+        }
     }
 
     private int balancePair(int bx, int ry, int half,
