@@ -6,32 +6,21 @@ import com.sun.jna.Memory;
 import com.sun.jna.Pointer;
 
 import java.nio.charset.StandardCharsets;
-import java.util.Locale;
 
 /**
  * macOS 的剪贴板:直接问 NSPasteboard 要图,不碰 AWT。
  *
- * <p>不能走 AWT:原版在 {@code Main} 的静态块里把 {@code java.awt.headless} 定成 {@code true};把它改回非 headless
- * 会拉起 AppKit 的事件循环,和 GLFW 抢同一个主线程(实测剪贴板读完 {@code glfwPollEvents} 就挂住)。
- * Windows/Linux 上仍走 AWT,见输入行。
+ * <p>不能走 AWT:把 {@code java.awt.headless} 改回非 headless 会拉起 AppKit 的事件循环,和 GLFW 抢同一个主线程
+ * (实测剪贴板读完 {@code glfwPollEvents} 就挂住)。
  */
-public final class MacPasteboard {
-
-    /** 这份剪贴板图的上限:比收图的门松一档,先在这里挡住离谱的长度。 */
-    private static final long MAX_BYTES = 64L << 20;
-
-    private MacPasteboard() {}
-
-    /** 这台机器是不是 macOS;不是就别碰下面的 ObjC。 */
-    public static boolean supported() {
-        return System.getProperty("os.name", "").toLowerCase(Locale.ROOT).startsWith("mac");
-    }
+final class MacPasteboard implements ClipboardPicture {
 
     /**
-     * 剪贴板上作为图片的那份数据:优先 {@code public.png},没有再取 {@code public.tiff};没有图是 {@code null}。
-     * TIFF 交给调用方在后台转成 PNG。
+     * 剪贴板上作为图片的那份数据:优先 {@code public.png},没有再取 {@code public.tiff},字节原样交出,由收图的门重新编码;
+     * 没有图是 {@code null}。
      */
-    public static Picture image() {
+    @Override
+    public Picture read() {
         Pointer pasteboard = ObjC.send(ObjC.cls("NSPasteboard"), "generalPasteboard");
         if (pasteboard == null) return null;
         byte[] png = data(pasteboard, "public.png");
@@ -45,7 +34,7 @@ public final class MacPasteboard {
         Pointer data = ObjC.send(pasteboard, "dataForType:", ObjC.text(type));
         if (data == null) return null;
         long length = ObjC.sendLong(data, "length");
-        if (length <= 0 || length > MAX_BYTES) return null;
+        if (length <= 0 || length > ClipboardPicture.MAX_BYTES) return null;
         Pointer bytes = ObjC.send(data, "bytes");
         return bytes == null ? null : bytes.getByteArray(0, (int) length);
     }
