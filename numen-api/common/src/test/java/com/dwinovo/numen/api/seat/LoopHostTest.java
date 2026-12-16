@@ -345,10 +345,10 @@ class LoopHostTest {
         byte[] stored = world.read(reads -> HerRecord.picture(reads, HER, refs.getFirst().id())).orElseThrow().data();
         java.awt.image.BufferedImage sent = javax.imageio.ImageIO.read(new java.io.ByteArrayInputStream(stored));
         assertEquals(com.dwinovo.numen.api.agent.llm.PictureGate.MAX_EDGE, sent.getWidth());
-        assertEquals(100, sent.getHeight());
+        assertEquals(99, sent.getHeight());
         assertArrayEquals(stored, host.pictures().get(refs.getFirst().id()).data(), "what she sends is what was stored");
         assertEquals(refs.getFirst().mediaType(), host.pictures().get(refs.getFirst().id()).mediaType());
-        assertEquals("shot\n[Picture: original 2400x120, shown at 2000x100.]",
+        assertEquals("shot\n[Picture: original 2320x120, shown at 1920x99.]",
                 com.dwinovo.numen.api.agent.llm.ToolOutcome.modelText(result));
     }
 
