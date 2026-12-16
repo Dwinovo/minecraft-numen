@@ -14,9 +14,7 @@ import net.minecraft.locale.Language;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 
-import java.util.Set;
 import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * 玩家登入、登出、换维度时 Numen API 要做的事——每个平台把自己的事件接到这三个入口,不各抄一份。
@@ -25,13 +23,6 @@ import java.util.concurrent.ConcurrentHashMap;
  * <p>线程:服务端主线程。
  */
 public final class PlayerSessions {
-
-    /** 已经开过场(发过 {@link ServerHelloPayload})的玩家。 */
-    private static final Set<UUID> ANNOUNCED = ConcurrentHashMap.newKeySet();
-
-    static {
-        ServerLifecycle.onStopped(ANNOUNCED::clear);
-    }
 
     private PlayerSessions() {}
 
@@ -72,7 +63,7 @@ public final class PlayerSessions {
     public static void channelReady(ServerPlayer player) {
         if (player instanceof NumenPlayer || !player.server.getPlayerList().getPlayers().contains(player)
                 || !Services.network().canSend(player, ServerHelloPayload.ID)
-                || !ANNOUNCED.add(player.getUUID())) {
+                || !Presence.announce(player.getUUID())) {
             return;
         }
         NumenNetwork.sendToPlayer(player, new ServerHelloPayload(Presence.PROTOCOL));
@@ -81,12 +72,15 @@ public final class PlayerSessions {
     /**
      * 主人断线:等他的客户端答复的反向请求失败;他用得了的同伴里,表上已无人在场的收掉在跑的程序,都排队等着对账
      * (登出事件跑在原版 {@code PlayerList.remove} 内部,他还在玩家表里,到下一个服务端刻才算得准他在不在场)。
+     * 这条连接自己的东西最后放掉:握手的进度({@link Presence#left})与连接上没收完的残片、上行的预算({@link NumenNetwork#disconnected})。
      */
     public static void left(ServerPlayer player) {
         if (!(player instanceof NumenPlayer)) {
-            OwnerPresence.playerLeft(player.server, player.getUUID());
-            Companions.scheduleReconcile(player.getUUID());
-            ANNOUNCED.remove(player.getUUID());
+            UUID id = player.getUUID();
+            OwnerPresence.playerLeft(player.server, id);
+            Companions.scheduleReconcile(id);
+            Presence.left(id);
+            NumenNetwork.disconnected(id);
         }
     }
 

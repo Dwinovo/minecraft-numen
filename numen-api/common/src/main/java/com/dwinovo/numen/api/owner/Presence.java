@@ -17,6 +17,9 @@ import com.dwinovo.numen.api.mind.Feed;
  * <p>因为"有客户端"与"客户端提供什么"在同一刻成立,一个时刻里提示词里列着哪些客户端联动、调用它们放不放行,永远一致:客户端还没到齐的那些
  * 刻,既没有客户端函数可调(调用当场失败),提示词里也没有它们。
  *
+ * <p>一条连接的握手三步——开过场({@link #announce})、报过版本({@link #reported})、报到齐({@link #ready})——都记在这里,
+ * 玩家下线时 {@link #left} 一并清掉,同一个人重新进服从头再握一遍。
+ *
  * <p>线程:任何线程。
  */
 public final class Presence {
@@ -24,6 +27,8 @@ public final class Presence {
     /** 服务端与客户端之间推送与请求的协议版本。改了线上的样子就加一。 */
     public static final int PROTOCOL = 17;
 
+    /** 这条连接上已经开过场(发过 {@code ServerHelloPayload})的玩家。 */
+    private static final Set<UUID> ANNOUNCED = ConcurrentHashMap.newKeySet();
     /** 报过协议版本、版本对得上、还在等它报能力的玩家。 */
     private static final Set<UUID> REPORTED = ConcurrentHashMap.newKeySet();
     /** 报到齐了的玩家,连同他的客户端提供的联动名字空间。 */
@@ -31,12 +36,18 @@ public final class Presence {
 
     static {
         ServerLifecycle.onStopped(() -> {
+            ANNOUNCED.clear();
             REPORTED.clear();
             CLIENTS.clear();
         });
     }
 
     private Presence() {}
+
+    /** 服务端要对这位玩家开场。返回这条连接上是不是头一回;头一回才发开场包,一次连接只开一次场。 */
+    public static boolean announce(UUID player) {
+        return ANNOUNCED.add(player);
+    }
 
     /** 客户端报了协议版本。返回它能不能用(版本对得上);对得上的接着等它报能力,对不上的此前报过的作废。 */
     public static boolean reported(UUID player, int protocol) {
@@ -73,8 +84,9 @@ public final class Presence {
         return CLIENTS.getOrDefault(player, Set.of()).contains(namespace);
     }
 
-    /** 这位玩家下线了。 */
+    /** 这位玩家下线了:这条连接握到哪一步都作废。 */
     public static void left(UUID player) {
+        ANNOUNCED.remove(player);
         REPORTED.remove(player);
         CLIENTS.remove(player);
     }
