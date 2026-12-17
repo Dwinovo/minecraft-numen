@@ -45,7 +45,7 @@ class SttProvidersTest {
         Set<String> known = Set.of(SttProviders.BACKEND_WHISPER_HTTP,
                 SttProviders.BACKEND_DOUBAO, SttProviders.BACKEND_DASHSCOPE,
                 SttProviders.BACKEND_STEPFUN, SttProviders.BACKEND_STEPFUN_REALTIME,
-                SttProviders.BACKEND_DEEPSEEK);
+                SttProviders.BACKEND_DEEPSEEK, SttProviders.BACKEND_MIMO);
         for (var e : providers()) {
             String backend = str(e.getAsJsonObject(), "backend");
             assertTrue(known.contains(backend),
@@ -85,11 +85,13 @@ class SttProvidersTest {
             if (base.isBlank()) {
                 continue;
             }
-            // 批量型走 http(s),实时流式型走 wss——stepfun(HTTP+SSE)与 deepseek(HTTP multipart)是批量型,stepfun-realtime 是双向流式。
+            // 批量型走 http(s),实时流式型走 wss——stepfun(HTTP+SSE)、mimo(HTTP JSON)与 deepseek(HTTP multipart)是批量型,
+            // stepfun-realtime 是双向流式。
             String backend = str(p, "backend");
             boolean realtime = !SttProviders.BACKEND_WHISPER_HTTP.equals(backend)
                     && !SttProviders.BACKEND_STEPFUN.equals(backend)
-                    && !SttProviders.BACKEND_DEEPSEEK.equals(backend);
+                    && !SttProviders.BACKEND_DEEPSEEK.equals(backend)
+                    && !SttProviders.BACKEND_MIMO.equals(backend);
             assertEquals(realtime, base.startsWith("wss://"),
                     str(p, "id") + " 的协议和地址对不上: " + base);
         }
