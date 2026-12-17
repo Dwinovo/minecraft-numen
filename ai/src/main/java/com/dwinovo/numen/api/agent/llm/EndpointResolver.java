@@ -4,6 +4,7 @@ import com.dwinovo.numen.api.agent.catalog.Api;
 import com.dwinovo.numen.api.agent.catalog.Catalog;
 import com.dwinovo.numen.api.agent.catalog.ModelInfo;
 import com.dwinovo.numen.api.agent.catalog.ProviderInfo;
+import com.dwinovo.numen.api.agent.catalog.ThinkingLevel;
 import com.dwinovo.numen.api.agent.catalog.ThinkingTable;
 import com.dwinovo.numen.api.agent.provider.Compats;
 import com.dwinovo.numen.api.agent.provider.ModelSpec;
@@ -40,7 +41,11 @@ public final class EndpointResolver {
                 vendor == null ? null : vendor.api(), Api.CHAT);
         String baseUrl = firstNonBlank(p.baseUrl(), info == null ? null : info.baseUrl(),
                 vendor == null ? null : vendor.baseUrl());
-        ThinkingTable thinking = info == null ? ThinkingTable.AUTO_ONLY : info.thinking();
+        // 目录查不到的型号,若玩家开了自定义思考,用合成的单档 effort 表;其余一律 AUTO_ONLY
+        String customThinking = info == null ? CustomThinking.normalize(p.customThinking()) : "";
+        ThinkingTable thinking = info != null ? info.thinking()
+                : customThinking.isEmpty() ? ThinkingTable.AUTO_ONLY : ThinkingTable.customEffort(customThinking);
+        ThinkingLevel selectedThinking = customThinking.isEmpty() ? p.thinking() : thinking.levels().get(1);
         int ctx = p.ctx() > 0 ? p.ctx()
                 : info != null && info.contextWindow() > 0 ? info.contextWindow() : DEFAULT_CTX;
 
@@ -54,7 +59,7 @@ public final class EndpointResolver {
                         info != null && info.inputs().contains("image")),
                 ctx,
                 Compats.resolve(api, providerId, modelId, baseUrl, thinking, p.compat()),
-                new RequestOptions(p.temperature(), p.maxTokens(), p.thinking()),
+                new RequestOptions(p.temperature(), p.maxTokens(), selectedThinking),
                 p.reserveTokens() > 0 ? p.reserveTokens() : DEFAULT_RESERVE_TOKENS,
                 p.keepRecentTokens() > 0 ? p.keepRecentTokens() : DEFAULT_KEEP_RECENT_TOKENS);
     }
