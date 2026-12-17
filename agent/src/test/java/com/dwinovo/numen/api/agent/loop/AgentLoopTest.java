@@ -985,6 +985,19 @@ class AgentLoopTest extends LoopHarness {
             assertEquals(Hold.FAILED, loop.hold());
         }
 
+        /** 余额用完不是一时的故障:不重开 run,当场告诉主人。 */
+        @Test
+        void anAccountOutOfMoneyIsNotRetried() {
+            Cause broke = Cause.llm(Cause.QUOTA_EXHAUSTED, 402, "api.deepseek.com", "Insufficient Balance");
+            ownerSays("挖矿");
+
+            model.last().fail(broke);
+
+            assertEquals(1, model.calls.size(), "不重试");
+            assertEquals(List.of(new LoopEvent.TurnFailed(broke)), eventsOf(LoopEvent.TurnFailed.class));
+            assertEquals(Hold.FAILED, loop.hold());
+        }
+
         private static final Cause OVERFLOW = Cause.llm(Cause.CONTEXT_OVERFLOW, 400, "api.example", "prompt is too long");
 
         /** 服务商说上下文超长:整理一次、原样重试一次;重试成功就和平常一样。 */
