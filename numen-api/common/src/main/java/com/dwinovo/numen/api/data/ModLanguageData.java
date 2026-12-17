@@ -456,6 +456,7 @@ public final class ModLanguageData {
         public static final String CHAT_PROCESS_MINS = "numen.chat.process_mins";
         /** 整理过记忆重试之后服务商仍说上下文超长:回合失败的话。 */
         public static final String CAUSE_CONTEXT_OVERFLOW = "numen.cause.context_overflow";
+        public static final String CAUSE_QUOTA_EXHAUSTED = "numen.cause.quota_exhausted";
 
         // Libraries: the server-provided / mine groups every content library shows, and what is said about a bundled entry.
         public static final String LIBRARY_SERVER   = "numen.library.server";
@@ -1162,6 +1163,7 @@ public final class ModLanguageData {
         adder.add(Keys.USAGE_NOBODY,     "Nobody has used the server's keys today.");
         adder.add(Keys.USAGE_LINE,       "%s: %s"); 
         adder.add(Keys.CAUSE_CONTEXT_OVERFLOW, "The context is still too long for the model even after compacting — reduce the context or switch to a model with a larger window");
+        adder.add(Keys.CAUSE_QUOTA_EXHAUSTED, "The account is out of balance or quota — top up, or check your plan");
 
         // Voice (TTS) section
         adder.add(Keys.VOICE_TITLE,          "Voice");
@@ -2000,6 +2002,7 @@ public final class ModLanguageData {
         adder.add(Keys.USAGE_NOBODY,     "今天还没有人用过服主的 key。");
         adder.add(Keys.USAGE_LINE,       "%s:%s");
         adder.add(Keys.CAUSE_CONTEXT_OVERFLOW, "整理过记忆之后上下文对这个模型还是太长了——减少上下文,或换一个窗口更大的模型");
+        adder.add(Keys.CAUSE_QUOTA_EXHAUSTED, "账户余额或额度用完了——充值,或检查一下套餐");
 
         // Voice (TTS) section
         adder.add(Keys.VOICE_TITLE,          "语音");

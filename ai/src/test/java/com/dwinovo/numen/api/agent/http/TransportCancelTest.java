@@ -31,7 +31,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * 取消令牌对传输层的每一段都生效:发送前、流式读到一半、重试退避的等待里。取消之后不再回调、
  * 不再发请求,连接被关掉,future 以 {@link CancellationException} 结束。
  *
- * <p>对面是本机起的一个 JDK {@link HttpServer},按场景吐 SSE 或 503。
+ * 余额用完借道 429 回来时不重试,第一次被拒就交出去。
+ *
+ * <p>对面是本机起的一个 JDK {@link HttpServer},按场景吐 SSE、503 或 429。
  */
 class TransportCancelTest {
 
@@ -147,5 +149,24 @@ class TransportCancelTest {
         assertInstanceOf(CancellationException.class, failureOf(future));
         Thread.sleep(1200);
         assertEquals(1, requests.get(), "退避期间取消,重试不该再发出去");
+    }
+
+    @Test
+    void anAccountOutOfQuotaIsRefusedOnceWithoutRetrying() throws Exception {
+        server.createContext("/sse", exchange -> {
+            requests.incrementAndGet();
+            byte[] body = ("{\"error\":{\"message\":\"You exceeded your current quota\","
+                    + "\"type\":\"insufficient_quota\"}}").getBytes(StandardCharsets.UTF_8);
+            exchange.sendResponseHeaders(429, body.length);
+            exchange.getResponseBody().write(body);
+            exchange.close();
+        });
+
+        CompletableFuture<Void> future = transport().postSse(base + "/sse", "k", new JsonObject(),
+                chunk -> { }, new CancelToken());
+
+        LlmHttpException refused = assertInstanceOf(LlmHttpException.class, failureOf(future));
+        assertEquals(429, refused.statusCode());
+        assertEquals(1, requests.get(), "没钱了再发一次也一样,不重试");
     }
 }
