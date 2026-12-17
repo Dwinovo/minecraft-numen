@@ -3,6 +3,7 @@ package com.dwinovo.numen.api.agent.loop;
 import com.dwinovo.numen.api.agent.http.ContextOverflow;
 import com.dwinovo.numen.api.agent.http.LlmHttpException;
 import com.dwinovo.numen.api.agent.http.LlmStreamException;
+import com.dwinovo.numen.api.agent.http.QuotaExhausted;
 
 import java.util.List;
 
@@ -15,7 +16,7 @@ import java.util.List;
  * <ul>
  *   <li>{@code llm.*}(调用没成):{@code [HTTP 状态码(没有是 "0"), 回话的主机, 厂家的原话]},后两项可为空;
  *       {@code llm.stream_failed} 例外,只有 {@code [原话]};</li>
- *   <li>{@code endpoint.no_key}、{@code endpoint.no_url}:{@code [档案的名字]};{@code endpoint.unbound}、{@code endpoint.quota} 没有;</li>
+ *   <li>{@code endpoint.no_key}、{@code endpoint.no_url}:{@code [档案的名字]};{@code endpoint.unbound} 没有;</li>
  *   <li>{@code halt.*}(切断,见 {@link HaltReason}):死因这类现场的话,没有就空。</li>
  * </ul>
  *
@@ -40,6 +41,8 @@ public record Cause(String code, List<String> args) {
     public static final String STREAM_FAILED = "llm.stream_failed";
     /** 服务商说上下文超长({@link com.dwinovo.numen.api.agent.http.ContextOverflow}):原话同其余 {@code llm.*}。 */
     public static final String CONTEXT_OVERFLOW = "llm.context_overflow";
+    /** 服务商说账户的余额或额度用完了({@link QuotaExhausted}):原话同其余 {@code llm.*}。 */
+    public static final String QUOTA_EXHAUSTED = "llm.quota_exhausted";
 
     // ---- 发不了请求(停在 BLOCKED) ----
     public static final String UNBOUND = "endpoint.unbound";
@@ -48,8 +51,8 @@ public record Cause(String code, List<String> args) {
 
 
     /**
-     * 一次模型调用抛出来的错归成哪个码:有 HTTP 回话的按状态码分,没有回话(连不上、超时)是 {@link #NETWORK}。
-     * 状态码到码的对应只在这一处。
+     * 一次模型调用抛出来的错归成哪个码:有 HTTP 回话的先认上下文超长与余额用完,其余按状态码分;流里断掉的认余额用完,
+     * 其余是 {@link #STREAM_FAILED};没有回话(连不上、超时)是 {@link #NETWORK}。状态码到码的对应只在这一处。
      */
     public static Cause fromError(Throwable error) {
         Throwable cause = error;
@@ -58,11 +61,16 @@ public record Cause(String code, List<String> args) {
             cause = cause.getCause();
         }
         if (cause instanceof LlmStreamException stream) {
-            return of(STREAM_FAILED, stream.getMessage());
+            return QuotaExhausted.is(stream.getMessage())
+                    ? llm(QUOTA_EXHAUSTED, 0, "", stream.getMessage())
+                    : of(STREAM_FAILED, stream.getMessage());
         }
         if (cause instanceof LlmHttpException http) {
             if (ContextOverflow.is(http)) {
                 return llm(CONTEXT_OVERFLOW, http.statusCode(), http.host(), http.providerMessage());
+            }
+            if (QuotaExhausted.is(http)) {
+                return llm(QUOTA_EXHAUSTED, http.statusCode(), http.host(), http.providerMessage());
             }
             String code = http.isUnauthorized() ? UNAUTHORIZED
                     : http.statusCode() == 404 ? NOT_FOUND
@@ -72,6 +80,17 @@ public record Cause(String code, List<String> args) {
             return llm(code, http.statusCode(), http.host(), http.providerMessage());
         }
         return of(NETWORK);
+    }
+
+    /**
+     * 这一次是不是一时的故障,再试一次可能就成:连不上、服务端出错、限流、回应中途断掉(照 pi 的重试判据:暂时性的才重试,
+     * 余额用完、密钥不对、请求被拒、上下文超长都是确定的,再试一样)。
+     */
+    public boolean transientFailure() {
+        return switch (code) {
+            case NETWORK, SERVER_ERROR, RATE_LIMITED, STREAM_FAILED -> true;
+            default -> false;
+        };
     }
 
     /** 只有码、没有原话。 */
@@ -108,6 +127,7 @@ public record Cause(String code, List<String> args) {
             case NETWORK -> "cannot connect";
             case STREAM_FAILED -> "the reply broke off midway: " + arg(0);
             case CONTEXT_OVERFLOW -> "the context exceeds the model's window";
+            case QUOTA_EXHAUSTED -> "the account has run out of balance or quota";
             case UNBOUND -> "no model profile is bound";
             case NO_KEY -> "the model profile has no API key";
             case NO_URL -> "the model profile has no address";
