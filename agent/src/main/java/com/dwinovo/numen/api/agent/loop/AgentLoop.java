@@ -444,7 +444,7 @@ public final class AgentLoop {
                 compact(true, "", () -> callModel(true));
             } else {
                 // 整理过重试了仍然超长就停下告诉主人,不再循环——也不让失败重试再开一轮去重蹈覆辙
-                end(new RunEnd.Failed(failed.cause(), !overflow));
+                end(new RunEnd.Failed(failed.cause()));
             }
         } else {
             ModelOutcome.Answered answered = (ModelOutcome.Answered) outcome;
@@ -529,12 +529,12 @@ public final class AgentLoop {
     }
 
     /**
-     * 失败收尾时决定:调用出错且这条链还没重试过,就重开一次 run;否则让主人看见,进 FAILED——
+     * 失败收尾时决定:一时的故障({@link Cause#transientFailure})且这条链还没重试过,就重开一次 run;否则让主人看见,进 FAILED——
      * 已经排着急件的话不停牌,它们本身就是解开 FAILED 的理由。
      */
     private void afterFailure(Run failed, RunEnd.Failed end) {
         AiLog.LOG.warn("[numen-entity#{}] turn failed: {}", name, end.cause().forModel());
-        if (end.retryable() && !failed.retried) {
+        if (end.cause().transientFailure() && !failed.retried) {
             AiLog.LOG.info("[numen-entity#{}] re-running failed turn once", name);
             startRun(true, failed.ownerSpoke);
             return;
