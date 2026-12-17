@@ -169,7 +169,8 @@ public final class HttpLlmTransport {
     /**
      * One attempt of the SSE POST, retrying itself for PRE-STREAM failures only —
      * the scope every major SDK uses: connect errors / timeouts before headers, and
-     * retryable statuses (408/409/429/5xx, {@code x-should-retry} override), with
+     * retryable statuses (408/409/429/5xx, {@code x-should-retry} override) unless the provider
+     * says the account is out of balance or quota ({@link QuotaExhausted}), with
      * {@code min(0.5s × 2ⁿ, 8s) × jitter} backoff and {@code Retry-After ≤ 60s}
      * honored. Once the first stream event reached the caller, a failure is NEVER
      * retried here (tokens were consumed) — it surfaces for the turn layer to
@@ -260,17 +261,19 @@ public final class HttpLlmTransport {
             String body2 = resp.body() == null ? "" : resp.body();
             AiLog.LOG.warn("[numen-http][{}] ✗ {} in {}ms — body: {}",
                     requestId, status, elapsedMs, truncate(body2, 500));
+            LlmHttpException refused = new LlmHttpException(status, body2, resp.uri().getHost());
             if (!shouldRetryStatus(status, resp.headers())) {
                 logRejectedRequest(requestId, status, body);
             }
-            if (attempt < MAX_RETRIES && shouldRetryStatus(status, resp.headers())) {
+            // 余额或额度用完是账户的状态,借着 429 回来也不是一时的拥堵:再发一次只会原样被拒
+            if (attempt < MAX_RETRIES && shouldRetryStatus(status, resp.headers()) && !QuotaExhausted.is(refused)) {
                 long delay = retryAfterMs(resp.headers())
                         .filter(v -> v > 0 && v <= 60_000)
                         .orElse(computeBackoffMs(attempt));
                 return retryAfterDelay(url, apiKey, body, chunkHandler, cancel, attempt,
                         delay, requestId, "HTTP " + status);
             }
-            return CompletableFuture.<Void>failedFuture(new LlmHttpException(status, body2, resp.uri().getHost()));
+            return CompletableFuture.<Void>failedFuture(refused);
         }).thenCompose(f -> f);
     }
 
