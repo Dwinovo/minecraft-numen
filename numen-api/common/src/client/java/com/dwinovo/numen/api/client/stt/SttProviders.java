@@ -38,6 +38,8 @@ public final class SttProviders {
     public static final String BACKEND_STEPFUN = "stepfun-asr";
     /** 阶跃星辰(StepFun)实时识别:流式 WebSocket,session.update + append + commit 协议。 */
     public static final String BACKEND_STEPFUN_REALTIME = "stepfun-realtime";
+    /** 小米 MiMo 识别:chat.completions 的 JSON 协议,批量上传 WAV。 */
+    public static final String BACKEND_MIMO = "mimo-asr";
     /** DeepSeek 语音识别:批量 multipart 上传,只有 file 字段,模型栏是占位 id。 */
     public static final String BACKEND_DEEPSEEK = "deepseek";
 
@@ -142,6 +144,7 @@ public final class SttProviders {
             case BACKEND_DASHSCOPE -> new DashScopeStt(base, key, model);
             case BACKEND_STEPFUN -> new StepFunStt(base, key, model);
             case BACKEND_STEPFUN_REALTIME -> new StepFunRealtimeStt(base, key, model);
+            case BACKEND_MIMO -> new MimoStt(base, key, model);
             case BACKEND_DEEPSEEK -> new DeepSeekStt(base, key);
             default -> {
                 Constants.LOG.warn("[numen-stt] provider '{}' has an unknown backend='{}'; treated as {}",
