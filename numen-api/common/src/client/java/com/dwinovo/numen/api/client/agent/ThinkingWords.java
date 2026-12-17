@@ -13,9 +13,12 @@ public final class ThinkingWords {
 
     private ThinkingWords() {}
 
-    /** 一档的名字:只能开关的型号那一档叫"开"。 */
+    /** 一档的名字:只能开关的型号那一档叫"开";自定义思考值不是标准档位时叫"自定义"。 */
     public static String label(ThinkingPlan.Step step) {
         if (step.wire().kind() == ThinkingPlan.Wire.Kind.ON) return I18n.get(Keys.GUI_PROVIDERS_THINKING_ON);
+        if (step.wire().kind() == ThinkingPlan.Wire.Kind.EFFORT && !standardEffort(step)) {
+            return I18n.get(Keys.GUI_PROVIDERS_THINKING_CUSTOM);
+        }
         return I18n.get(switch (step.level()) {
             case AUTO -> Keys.GUI_PROVIDERS_THINKING_AUTO;
             case OFF -> Keys.GUI_PROVIDERS_THINKING_OFF;
@@ -24,6 +27,18 @@ public final class ThinkingWords {
             case HIGH -> Keys.GUI_PROVIDERS_EFFORT_HIGH;
             case MAX -> Keys.GUI_PROVIDERS_EFFORT_MAX;
         });
+    }
+
+    private static boolean standardEffort(ThinkingPlan.Step step) {
+        String effort = step.wire().effort();
+        if (effort == null) return true;
+        return switch (step.level()) {
+            case LOW -> effort.equals("low") || effort.equals("minimal");
+            case MEDIUM -> effort.equals("medium");
+            case HIGH -> effort.equals("high");
+            case MAX -> effort.equals("max") || effort.equals("xhigh");
+            default -> true;
+        };
     }
 
     /** 一档的说明:这一档实际会发什么;带 effort 的就是发给厂家的那个字。 */
