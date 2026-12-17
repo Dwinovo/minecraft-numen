@@ -96,6 +96,15 @@
       ]
     },
     {
+      "id": "mimo",
+      "name": "numen.stt.provider.mimo",
+      "backend": "mimo-asr",
+      "baseUrl": "https://api.xiaomimimo.com",
+      "models": [
+        "mimo-v2.5-asr"
+      ]
+    },
+    {
       "id": "custom",
       "name": "numen.stt.provider.custom",
       "backend": "whisper-http",
