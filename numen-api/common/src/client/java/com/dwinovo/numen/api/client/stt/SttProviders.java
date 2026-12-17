@@ -40,6 +40,8 @@ public final class SttProviders {
     public static final String BACKEND_STEPFUN_REALTIME = "stepfun-realtime";
     /** DeepSeek 语音识别:批量 multipart 上传,只有 file 字段,模型栏是占位 id。 */
     public static final String BACKEND_DEEPSEEK = "deepseek";
+    /** 小米 MiMo 识别:chat.completions 的 JSON 协议,批量上传 WAV。 */
+    public static final String BACKEND_MIMO = "mimo-asr";
 
     /**
      * @param modelLabel 那一栏在设置里叫什么。多数服务商就是"模型",但也有名不副实的——豆包那一栏
@@ -143,6 +145,7 @@ public final class SttProviders {
             case BACKEND_STEPFUN -> new StepFunStt(base, key, model);
             case BACKEND_STEPFUN_REALTIME -> new StepFunRealtimeStt(base, key, model);
             case BACKEND_DEEPSEEK -> new DeepSeekStt(base, key);
+            case BACKEND_MIMO -> new MimoStt(base, key, model);
             default -> {
                 Constants.LOG.warn("[numen-stt] provider '{}' has an unknown backend='{}'; treated as {}",
                         opt.id(), opt.backend(), BACKEND_WHISPER_HTTP);
