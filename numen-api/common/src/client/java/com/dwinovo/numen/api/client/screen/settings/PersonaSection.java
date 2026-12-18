@@ -7,11 +7,15 @@ import com.dwinovo.numen.api.client.ui.NumenTheme;
 import com.dwinovo.numen.api.client.ui.mc.Sprites;
 import com.dwinovo.numen.api.client.ui.widget.UiRoot;
 import com.dwinovo.numen.api.data.ModLanguageData;
+import com.dwinovo.numen.api.mind.ChatName;
 import com.dwinovo.numen.api.mind.LibraryDesk;
 import com.dwinovo.numen.api.mind.Slot;
 import com.google.gson.JsonObject;
 import net.minecraft.client.resources.language.I18n;
 import net.minecraft.network.chat.Component;
+
+import java.util.List;
+import java.util.UUID;
 
 /**
  * 人设:库目录里的 .md 文件。进页先重扫(外部编辑器的修改即时可见),页头右端的 ↻ 也是重扫。
@@ -39,7 +43,7 @@ final class PersonaSection extends LibrarySection<ClientLibraries.Persona> {
 
     @Override
     protected LibraryListPanel<ClientLibraries.Persona> makeList() {
-        return new LibraryListPanel<ClientLibraries.Persona>(
+        LibraryListPanel<ClientLibraries.Persona> list = new LibraryListPanel<>(
                 ClientLibraries::personas,
                 // 正文预览压成单行(MD 里的换行在一行里没有意义)
                 p -> new LibraryListPanel.Row(p.name(), meta(p.base(), p.oneLine()), false, bound(Slot.PERSONA, p.id())),
@@ -57,6 +61,15 @@ final class PersonaSection extends LibrarySection<ClientLibraries.Persona> {
                 .withBind(p -> bind(Slot.PERSONA, p.id()), p -> bind(Slot.PERSONA, null))
                 .withHeaderAction(Sprites.REFRESH, I18n.get(ModLanguageData.Keys.LIBRARY_RELOAD), PersonaSection::rescan)
                 .following(LibraryDesk.PERSONA);
+        UUID her = host.uuid();
+        if (her != null) {
+            list.withSelector("numen.persona.chat_name",
+                    () -> List.of(new LibraryListPanel.SelectorOption(ChatName.PERSONA.wire(), I18n.get("numen.persona.chat_name.persona")),
+                            new LibraryListPanel.SelectorOption(ChatName.COMPANION.wire(), I18n.get("numen.persona.chat_name.companion"))),
+                    () -> ClientCompanions.getOrCreate(her).chatName().wire(),
+                    id -> ClientCompanions.getOrCreate(her).setChatName(ChatName.parse(id)));
+        }
+        return list;
     }
 
     /** 推进表单页:{@code editId} 为 {@code null} 是新建;带 id 的改那一条,改名只改它的名字,id 不变。 */
