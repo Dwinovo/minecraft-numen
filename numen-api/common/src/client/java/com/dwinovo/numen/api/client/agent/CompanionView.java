@@ -3,6 +3,7 @@ package com.dwinovo.numen.api.client.agent;
 import com.dwinovo.numen.api.agent.goal.GoalState;
 import com.dwinovo.numen.api.agent.loop.LoopStatus;
 import com.dwinovo.numen.api.agent.provider.Usage;
+import com.dwinovo.numen.api.mind.ChatName;
 import com.dwinovo.numen.api.mind.CompanionState;
 import com.dwinovo.numen.api.mind.Feed;
 import com.dwinovo.numen.api.agent.skill.SkillInfo;
@@ -261,6 +262,16 @@ public final class CompanionView {
             next.add(id);
         }
         host.mount(mount, next);
+    }
+
+    /** 聊天框里发言用的名字(人设名或同伴名)。 */
+    public ChatName chatName() {
+        return state.chatName();
+    }
+
+    /** 换聊天框里发言用的名字。 */
+    public void setChatName(ChatName mode) {
+        host.setChatName(mode);
     }
 
     /** 换她的一项绑定(档案、人设、声线);{@code null} = 不绑。条目要在主人的库里。 */
