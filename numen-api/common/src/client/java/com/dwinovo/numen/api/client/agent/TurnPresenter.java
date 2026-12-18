@@ -5,6 +5,7 @@ import com.dwinovo.numen.api.data.ModLanguageData.Keys;
 import com.dwinovo.numen.api.Constants;
 import com.dwinovo.numen.api.agent.loop.LoopStatus;
 import com.dwinovo.numen.api.agent.loop.Phase;
+import com.dwinovo.numen.api.mind.ChatName;
 import com.dwinovo.numen.api.mind.Feed;
 import com.dwinovo.numen.api.client.chat.ChatDisplayModes;
 import com.dwinovo.numen.api.client.chat.ChatLines;
@@ -39,8 +40,10 @@ final class TurnPresenter {
     private final UUID entityUuid;
     /** 内核此刻的快照:打字机看"是不是在等模型",说话位看"是不是在输出"。 */
     private final Supplier<LoopStatus> status;
-    /** 人设名(可空);说话人显示名的第一优先。 */
+    /** 人设名(可空);偏好显示人设名时用。 */
     private final Supplier<String> personaName;
+    /** 聊天框里发言用哪个名字:人设名或同伴注册名。 */
+    private final Supplier<ChatName> chatName;
 
     /**
      * 本同伴的流式语音管线,懒创建:首次在声线库里 resolve 到这个 UUID 的
@@ -65,10 +68,11 @@ final class TurnPresenter {
     private final Consumer<Boolean> speakingSink;
 
     TurnPresenter(UUID entityUuid, Supplier<LoopStatus> status, Supplier<String> personaName,
-                  Consumer<Boolean> speakingSink) {
+                  Supplier<ChatName> chatName, Consumer<Boolean> speakingSink) {
         this.entityUuid = entityUuid;
         this.status = status;
         this.personaName = personaName;
+        this.chatName = chatName;
         this.speakingSink = speakingSink;
     }
 
@@ -107,12 +111,15 @@ final class TurnPresenter {
         streamToChat();
     }
 
-    /** 说话人显示名:人设名优先,否则花名册名。 */
+    /** 说话人显示名:偏好为人设名且人设存在时用人设名,否则用花名册上的注册名。 */
     String speakerName() {
-        String persona = personaName.get();
-        return persona != null && !persona.isBlank()
-                ? persona
-                : String.valueOf(NumenRoster.instance().name(entityUuid));
+        if (chatName.get() == ChatName.PERSONA) {
+            String persona = personaName.get();
+            if (persona != null && !persona.isBlank()) {
+                return persona;
+            }
+        }
+        return String.valueOf(NumenRoster.instance().name(entityUuid));
     }
 
     // ---- 一次调模型 ----

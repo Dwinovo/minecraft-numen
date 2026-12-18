@@ -74,6 +74,7 @@ public final class ClientCompanions {
         LoopHost brain = ClientSeats.brain(companion);
         CompanionView[] self = new CompanionView[1];
         TurnPresenter presenter = new TurnPresenter(companion, () -> self[0].status(), () -> self[0].personaName(),
+                () -> self[0].chatName(),
                 playing -> NumenNetwork.sendToServer(
                         new com.dwinovo.numen.api.network.payload.SpeakingStatePayload(companion, playing)));
         self[0] = new CompanionView(companion, brain, presenter::on);
