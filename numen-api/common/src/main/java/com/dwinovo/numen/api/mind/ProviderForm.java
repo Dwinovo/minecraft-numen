@@ -90,7 +90,8 @@ public final class ProviderForm {
         if (key.isBlank()) {
             return CompletableFuture.completedFuture(state(STATE_NEED_KEY));
         }
-        LlmEndpoint endpoint = catalog.resolve(profile.withApiKey(key).withThinking(ThinkingLevel.AUTO));
+        LlmEndpoint endpoint = catalog.resolve(profile.withApiKey(key).withThinking(ThinkingLevel.AUTO)
+                .withCustomThinking(""));
         if (!endpoint.hasUrl()) {
             return CompletableFuture.completedFuture(state(STATE_NEED_URL));
         }
@@ -159,6 +160,9 @@ public final class ProviderForm {
         JsonObject o = new JsonObject();
         o.addProperty("baseUrl", endpoint.baseUrl());
         o.addProperty("contextWindow", endpoint.contextWindow());
+        String providerId = profile.provider() == null ? "" : profile.provider().strip();
+        String modelId = profile.model() == null ? "" : profile.model().strip();
+        o.addProperty("catalogMiss", catalog.catalog().model(providerId, modelId) == null);
         JsonArray steps = new JsonArray();
         endpoint.thinkingPlan().steps().forEach(step -> steps.add(step.toJson()));
         o.add("steps", steps);

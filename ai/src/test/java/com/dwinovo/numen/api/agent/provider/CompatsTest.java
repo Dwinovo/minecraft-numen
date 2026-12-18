@@ -22,6 +22,10 @@ class CompatsTest {
         return (ChatCompat) Compats.resolve(Api.CHAT, vendor, "m", url, ThinkingTable.AUTO_ONLY, null);
     }
 
+    private static ChatCompat chat(String vendor, String url, ThinkingTable thinking) {
+        return (ChatCompat) Compats.resolve(Api.CHAT, vendor, "m", url, thinking, null);
+    }
+
     private static JsonObject json(String raw) {
         return JsonParser.parseString(raw).getAsJsonObject();
     }
@@ -105,6 +109,16 @@ class CompatsTest {
                 Compats.resolve(Api.RESPONSES, "openai", "m", "https://api.openai.com/v1", ThinkingTable.AUTO_ONLY, null));
         assertEquals(new ResponsesCompat(false), Compats.resolve(Api.RESPONSES, "custom", "m", "http://x/v1",
                 ThinkingTable.AUTO_ONLY, json("{\"developer_role\":false}")));
+    }
+
+    @Test
+    void customThinkingForcesOpenAiShapeUnlessOverridden() {
+        ThinkingTable custom = ThinkingTable.customEffort("xhigh");
+        assertEquals(ChatCompat.ThinkingFormat.OPENAI, chat("custom", "https://api.deepseek.com", custom).thinkingFormat());
+        assertEquals(ChatCompat.ThinkingFormat.OPENAI, chat("openrouter", "https://openrouter.ai/api/v1", custom).thinkingFormat());
+        assertEquals(ChatCompat.ThinkingFormat.DEEPSEEK, ((ChatCompat) Compats.resolve(
+                com.dwinovo.numen.api.agent.catalog.Api.CHAT, "custom", "m", "https://api.deepseek.com",
+                custom, json("{\"thinking_format\":\"deepseek\"}"))).thinkingFormat());
     }
 
     @Test

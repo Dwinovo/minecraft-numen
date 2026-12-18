@@ -4,6 +4,7 @@ import com.dwinovo.numen.api.mind.LibraryDesk;
 import com.dwinovo.numen.api.agent.catalog.Api;
 import com.dwinovo.numen.api.agent.catalog.ThinkingLevel;
 import com.dwinovo.numen.api.agent.llm.ConnectionProfile;
+import com.dwinovo.numen.api.agent.llm.CustomThinking;
 import com.dwinovo.numen.api.agent.llm.EndpointResolver;
 import com.dwinovo.numen.api.agent.llm.ProviderLibrary;
 import com.dwinovo.numen.api.agent.provider.ThinkingPlan;
@@ -30,6 +31,7 @@ import com.dwinovo.numen.api.client.ui.widget.ScrollBox;
 import com.dwinovo.numen.api.client.ui.widget.StepDots;
 import com.dwinovo.numen.api.client.ui.widget.TagRow;
 import com.dwinovo.numen.api.client.ui.widget.TextField;
+import com.dwinovo.numen.api.client.ui.widget.Toggle;
 import com.dwinovo.numen.api.client.ui.widget.UiRoot;
 import com.dwinovo.numen.api.data.ModLanguageData;
 import net.minecraft.client.Minecraft;
@@ -67,6 +69,10 @@ public final class ProfileFormPanel {
         public String baseUrl = "";
         /** 思考档位;自动 = 没选。 */
         public ThinkingLevel thinking = ThinkingLevel.AUTO;
+        /** 自定义思考值(目录查不到型号时使用);关闭时保存为空串。 */
+        public String customThinking = "";
+        /** 开关状态(仅界面用);打开但尚未填值时保存会被校验拦住。 */
+        public boolean customThinkingOn = false;
         /** 上下文长度(tokens);空 = 按型号目录自动。 */
         public String ctx = "";
         public String proxy = "";
@@ -89,6 +95,8 @@ public final class ProfileFormPanel {
             d.apiKey = nz(p.apiKey());
             d.baseUrl = nz(p.baseUrl());
             d.thinking = p.thinking();
+            d.customThinking = nz(p.customThinking());
+            d.customThinkingOn = !d.customThinking.isBlank();
             d.ctx = p.ctx() > 0 ? String.valueOf(p.ctx()) : "";
             d.proxy = nz(p.proxy());
             d.protocol = nz(p.protocol());
@@ -101,9 +109,10 @@ public final class ProfileFormPanel {
         }
 
         public ConnectionProfile toProfile() {
+            String custom = customThinkingOn ? nz(customThinking).trim() : "";
             return new ConnectionProfile(provider, protocol, model, apiKey, baseUrl, proxy, thinking,
                     parseCount(ctx), parseTemperature(temperature), parseCount(maxTokens), compat,
-                    parseCount(reserveTokens), parseCount(keepRecentTokens));
+                    parseCount(reserveTokens), parseCount(keepRecentTokens), custom);
         }
 
         /** 个数输入:空/非数字/非正数一律 0(= 没填)。 */
@@ -149,7 +158,7 @@ public final class ProfileFormPanel {
     /** 厂家、型号共用的选择框;随每次重排换新(它的搜索框是屏幕上的真输入框,屏幕重建时一起没了)。 */
     private PickerBox picker = new PickerBox();
 
-    private TextField nameField, keyField, baseUrlField;
+    private TextField nameField, keyField, baseUrlField, customThinkingField;
     private Button checkButton;
     private InlineAlert resultAlert;
     private boolean checking;
@@ -265,8 +274,29 @@ public final class ProfileFormPanel {
         // 思考:型号加档位合起来才是"一个模型",所以紧跟在型号下面。它不是输入框,是一条淡底的行:左边当前这一档,右边一排点,
         // 最左是自动、最右是这个型号的最高档。有哪几档、每档的说明都来自草稿解析出的思考计划——请求体写的也是它,选得到的
         // 每一档都真会改变请求;计划里只有自动(型号不支持、手填的型号、这个端点发不出)时整栏不出。
+        // 目录查不到的型号(自定义厂家/手填型号)由玩家自己声明思考开关与发送值,关闭时保持 AUTO_ONLY。
         ClientLibraries.Preview preview = answer.preview();
-        if (preview != null && preview.steps().size() > 1) {
+        customThinkingField = null;
+        boolean catalogMiss = preview != null && preview.catalogMiss() && !nz(draft.model).isBlank();
+        if (catalogMiss) {
+            labelWidgetAt(x, ry, w, ModLanguageData.Keys.GUI_PROVIDERS_CUSTOM_THINKING);
+            Toggle customToggle = ui.add(new Toggle(draft.customThinkingOn, on -> {
+                draft.customThinkingOn = on;
+                if (!on) draft.customThinking = "";
+                relayout();
+            }));
+            customToggle.setBounds(x, ry - 2, w, Toggle.H + 4);
+            ry += NumenStyle.ROW_PITCH;
+            if (draft.customThinkingOn) {
+                Label customLabel = labelWidget(x, ry, ModLanguageData.Keys.GUI_PROVIDERS_CUSTOM_THINKING_VALUE);
+                ry += NumenStyle.LABEL_PITCH;
+                customThinkingField = ui.add(new TextField(draft.customThinking, v -> draft.customThinking = v)
+                        .placeholder(t(ModLanguageData.Keys.GUI_PROVIDERS_CUSTOM_THINKING_HINT))
+                        .withLabel(customLabel));
+                customThinkingField.setBounds(x, ry, w, NumenStyle.CONTROL_H);
+                ry += NumenStyle.ROW_PITCH;
+            }
+        } else if (preview != null && preview.steps().size() > 1) {
             ThinkingPlan plan = preview.plan();
             ry = label(x, ry, ModLanguageData.Keys.GUI_PROVIDERS_THINKING);
             StepDots thinking = ui.add(new StepDots(
@@ -376,7 +406,8 @@ public final class ProfileFormPanel {
     private void ask() {
         String provider = nz(draft.provider);
         ConnectionProfile profile = draft.toProfile().withApiKey("").withBaseUrl("");
-        String key = profile.provider() + "|" + profile.protocol() + "|" + profile.model() + "|" + profile.compat();
+        String key = profile.provider() + "|" + profile.protocol() + "|" + profile.model() + "|"
+                + profile.compat() + "|" + profile.customThinking();
         boolean wantModels = !provider.equals(modelsFor) && !provider.equals(modelsAsked);
         if (key.equals(askedKey) && !wantModels) {
             return;
@@ -511,6 +542,8 @@ public final class ProfileFormPanel {
         ClientLibraries.Vendor vendor = vendor(vendorId);
         draft.model = vendor == null ? "" : vendor.defaultModel();
         draft.thinking = ThinkingLevel.AUTO;
+        draft.customThinking = "";
+        draft.customThinkingOn = false;
         draft.baseUrl = "";
     }
 
@@ -627,6 +660,8 @@ public final class ProfileFormPanel {
             if (item.id().equals(draft.model)) return;
             draft.model = item.id();
             draft.thinking = ThinkingLevel.AUTO;   // 各型号的档位不一样
+            draft.customThinking = "";
+            draft.customThinkingOn = false;
             relayout();
         });
     }
@@ -662,6 +697,17 @@ public final class ProfileFormPanel {
         if (draft.name == null || draft.name.isBlank()) {
             nameField.setError(t(ModLanguageData.Keys.GUI_INLINE_REQUIRED));   // 校验错误内联在错误发生处
             return;
+        }
+        if (draft.customThinkingOn && customThinkingField != null) {
+            String raw = nz(draft.customThinking).strip();
+            if (raw.isEmpty()) {
+                customThinkingField.setError(t(ModLanguageData.Keys.GUI_INLINE_REQUIRED));
+                return;
+            }
+            if (!CustomThinking.valid(raw)) {
+                customThinkingField.setError(t(ModLanguageData.Keys.GUI_INLINE_INVALID_THINKING));
+                return;
+            }
         }
         onSave.accept(draft);
     }
