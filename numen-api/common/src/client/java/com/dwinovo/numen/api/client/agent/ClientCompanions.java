@@ -70,6 +70,13 @@ public final class ClientCompanions {
         return COMPANIONS.computeIfAbsent(companion, ClientCompanions::open).view();
     }
 
+    /** Create the views (and their feed consumers/presenters) for everyone already on the roster. */
+    public static void ensureViews() {
+        for (NumenRoster.Entry entry : NumenRoster.instance().entries()) {
+            getOrCreate(entry.uuid());
+        }
+    }
+
     private static Entry open(UUID companion) {
         LoopHost brain = ClientSeats.brain(companion);
         CompanionView[] self = new CompanionView[1];
