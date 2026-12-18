@@ -67,6 +67,7 @@ public final class ClientPayloadHandlers {
         }
         NumenRoster.instance().replaceAll(p.worldId(), snapshot, p.options());
         com.dwinovo.numen.api.client.seat.ClientSeats.sit(NumenRoster.instance());
+        com.dwinovo.numen.api.client.agent.ClientCompanions.ensureViews();
 
         // 遣散的那只在服务端的家、会话里的位置都由服务端收;这里只放掉我们这头她的视图
         for (UUID gone : before.keySet()) {
