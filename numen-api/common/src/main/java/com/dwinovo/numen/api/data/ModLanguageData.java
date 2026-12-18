@@ -380,6 +380,7 @@ public final class ModLanguageData {
         public static final String CONTACTS_REFUSED = "numen.contacts.refused.";
         public static final String PANE_CLOSE             = "numen.pane.close";
         public static final String PANE_PERSONA           = "numen.pane.persona";
+        public static final String PANE_DEFAULT           = "numen.pane.default";
         public static final String PANE_MODEL             = "numen.pane.model";
         public static final String PANE_VOICE             = "numen.pane.voice";
         public static final String PANE_PERMISSIONS       = "numen.pane.permissions";
@@ -1064,6 +1065,7 @@ public final class ModLanguageData {
         adder.add(Keys.CONTACTS_REFUSED + "invalid_name", "Give the group a name of at most 64 characters.");
         adder.add(Keys.PANE_CLOSE,             "Close");
         adder.add(Keys.PANE_PERSONA,           "Persona");
+        adder.add(Keys.PANE_DEFAULT,           "Default");
         adder.add(Keys.PANE_MODEL,             "Model");
         adder.add(Keys.PANE_VOICE,             "Voice");
         adder.add(Keys.PANE_PERMISSIONS,       "Permissions");
@@ -1903,6 +1905,7 @@ public final class ModLanguageData {
         adder.add(Keys.CONTACTS_REFUSED + "invalid_name", "群名不能为空,也不能超过 64 个字符。");
         adder.add(Keys.PANE_CLOSE,             "关闭");
         adder.add(Keys.PANE_PERSONA,           "人设");
+        adder.add(Keys.PANE_DEFAULT,           "默认");
         adder.add(Keys.PANE_MODEL,             "模型");
         adder.add(Keys.PANE_VOICE,             "声线");
         adder.add(Keys.PANE_PERMISSIONS,       "权限");
