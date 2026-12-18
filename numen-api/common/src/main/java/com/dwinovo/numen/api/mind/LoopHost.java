@@ -670,7 +670,7 @@ public final class LoopHost implements ClientContext {
                 status.activity(), status.compactProgress(), status.queuedPreview(), compactProblem(), clearProblem(),
                 goal == null ? null : goal.toJson(), tokens.total(), tokens.sum(), tokens.latest(),
                 tokens.waste().missedTokens(), tokens.waste().missCount(), contextPercent(), modelWindow(),
-                bindings.slots(), bindings.mounted(), null, tools.outstanding(),
+                bindings.slots(), bindings.mounted(), bindings.chatName(), null, tools.outstanding(),
                 convo.snapshot().size(), turnOrigin);
     }
 
@@ -1116,6 +1116,21 @@ public final class LoopHost implements ClientContext {
             }
             case VOICE -> { }
         }
+    }
+
+    /** 聊天框里发言用的名字。 */
+    public ChatName chatName() {
+        return bindings.chatName();
+    }
+
+    /** 换聊天框里发言用的名字,落盘在她的家里。 */
+    public void setChatName(ChatName mode) {
+        if (bindings.chatName() == mode) {
+            return;
+        }
+        bindings = bindings.withChatName(mode);
+        persistBinding();
+        Constants.LOG.info("[numen-mind#{}] chat name set to {}", companion, mode.wire());
     }
 
     /** 这一种她挂着哪几条(库里找不到的也在名单上)。 */

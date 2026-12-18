@@ -32,6 +32,7 @@ import java.util.Map;
  * @param messages        她此刻的上下文里有几条消息
  * @param bindings        她绑着的那几项(档案、人设、声线)各是哪一条;没绑的不在表里。声线由客户端据此朗读
  * @param mounted         她挂着的那几种各是哪几条(技能);界面据此画开关,库里找不到的标缺失
+ * @param chatName        聊天框里发言用的名字(人设名或同伴名)
  * @param skinId          她穿着的皮肤(签名缓存里的引用);默认皮肤是 {@code null}
  * @param origin          她这一轮是被什么叫醒的({@link TurnOrigin});还没有过一轮是 {@code null}
  */
@@ -40,7 +41,7 @@ public record CompanionState(Phase phase, Hold hold, Cause holdReason, boolean b
                              String compactProblem, String clearProblem, JsonObject goal,
                              long totalTokens, Usage usageSum, Usage usageLast, long wastedTokens, int wasteCount,
                              int contextPercent, int window, Map<Slot, EntryId> bindings, Map<Mount, List<EntryId>> mounted,
-                             String skinId, List<String> outstanding, int messages, TurnOrigin origin) {
+                             ChatName chatName, String skinId, List<String> outstanding, int messages, TurnOrigin origin) {
 
     public CompanionState {
         queued = List.copyOf(queued);
@@ -51,6 +52,7 @@ public record CompanionState(Phase phase, Hold hold, Cause holdReason, boolean b
         EnumMap<Mount, List<EntryId>> lists = new EnumMap<>(Mount.class);
         mounted.forEach((mount, ids) -> lists.put(mount, List.copyOf(ids)));
         mounted = Collections.unmodifiableMap(lists);
+        chatName = chatName == null ? ChatName.PERSONA : chatName;
     }
 
     /** 这一项绑着哪一条;没绑是 {@code null}。 */
@@ -66,7 +68,7 @@ public record CompanionState(Phase phase, Hold hold, Cause holdReason, boolean b
     /** 还没听说过她的任何事时的样子:闲着,什么都没排,没有目标。 */
     public static CompanionState idle() {
         return new CompanionState(null, null, null, false, null, 0.0, List.of(), null, null, null, 0, Usage.ZERO,
-                Usage.ZERO, 0, 0, 0, 0, Map.of(), Map.of(), null, List.of(), 0, null);
+                Usage.ZERO, 0, 0, 0, 0, Map.of(), Map.of(), ChatName.PERSONA, null, List.of(), 0, null);
     }
 
     /** 大脑或身体在干活:等模型、跑工具、整理记忆,或身体有后台任务。 */
@@ -114,6 +116,7 @@ public record CompanionState(Phase phase, Hold hold, Cause holdReason, boolean b
         JsonObject mounts = new JsonObject();
         mounted.forEach((mount, ids) -> mounts.add(mount.wire(), strings(ids.stream().map(EntryId::toString).toList())));
         o.add("mounted", mounts);
+        o.addProperty("chatName", chatName.wire());
         put(o, "skinId", skinId);
         o.add("outstanding", strings(outstanding));
         o.addProperty("messages", messages);
@@ -146,6 +149,7 @@ public record CompanionState(Phase phase, Hold hold, Cause holdReason, boolean b
                 longOf(o, "totalTokens"), usage(o.getAsJsonObject("usageSum")), usage(o.getAsJsonObject("usageLast")),
                 longOf(o, "wastedTokens"), (int) longOf(o, "wasteCount"), (int) longOf(o, "contextPercent"),
                 (int) longOf(o, "window"), bindings(o.get("bindings")), mounted(o.get("mounted")),
+                ChatName.parse(string(o, "chatName")),
                 string(o, "skinId"),
                 list(o.get("outstanding")), (int) longOf(o, "messages"),
                 o.get("origin") instanceof JsonObject origin ? TurnOrigin.fromJson(origin) : null);
