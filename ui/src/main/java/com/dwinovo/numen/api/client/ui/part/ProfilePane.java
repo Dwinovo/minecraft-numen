@@ -12,14 +12,15 @@ import com.dwinovo.numen.api.client.ui.frame.Frame;
 import com.dwinovo.numen.api.client.ui.widget.Toggle;
 
 import java.util.List;
+import java.util.function.Consumer;
 
 /**
  * 聊天页右边滑出来的资料面板,照原型的 {@code .pane}:大头像、名字、一行状态,下面是一节一节的内容({@link Section}),照给的顺序排。
- * 一节有两种:她自己的那几行({@link Details}:人设、模型、声线、权限,各是标题加一行省略的值;点"模型"在原地展开她能用的模型档案,
- * 换模型只在这里,思考档位是档案的一项,在档案里选),和一组一样的行({@link Group}):她的身体、她的联系人、群的成员与设置,
+ * 一节有两种:她自己的那几行({@link Details}:人设、模型、声线、权限,各是标题加一行省略的值;点"人设"或"模型"在原地展开可选项,
+ * 换人设在人设名单里选,换模型在模型档案里选、思考档位是档案的一项),和一组一样的行({@link Group}):她的身体、她的联系人、群的成员与设置,
  * 都是"前面一张脸或一枚图标、两行字、行尾一样东西"——这块面板不知道一行是什么,点了哪一行只把它的标识报出去。
  *
- * <p>开没开、宽度走到哪由拼页的那一边管({@link #width});模型列表展没展开是这块面板自己的事。
+ * <p>开没开、宽度走到哪由拼页的那一边管({@link #width});人设与模型列表展没展开是这块面板自己的事。
  */
 public final class ProfilePane {
 
@@ -43,10 +44,13 @@ public final class ProfilePane {
     /**
      * 她自己的那几行;群没有这一节。
      *
-     * @param model "模型"那行的值(她用的档案,带着它的思考档位)
+     * @param personaChoices 人设行展开后的可选项(条目名,可含一项"默认")
+     * @param model          "模型"那行的值(她用的档案,带着它的思考档位)
+     * @param choices        模型行展开后的可选项
      */
-    public record Details(String personaLabel, String persona, String modelLabel, String model, String voiceLabel, String voice,
-                          String permissionsLabel, String permissions, List<Choice> choices) implements Section {}
+    public record Details(String personaLabel, String persona, List<Choice> personaChoices,
+                          String modelLabel, String model, List<Choice> choices,
+                          String voiceLabel, String voice, String permissionsLabel, String permissions) implements Section {}
 
     /** 一行的样子:平常、淡的(还没成的)、新增的入口(次级色,指着变亮)、危险的(失败色)。 */
     public enum Tone { NORMAL, FAINT, ADD, DANGER }
@@ -141,6 +145,9 @@ public final class ProfilePane {
 
         void pickModel(String choiceId);
 
+        /** 点了一行人设选项;{@code choiceId} 为 {@code null} 是"默认"(不绑定)。 */
+        default void pickPersona(String choiceId) {}
+
         void voice();
 
         void permissions();
@@ -156,6 +163,7 @@ public final class ProfilePane {
     }
 
     private boolean modelsOpen;
+    private boolean personasOpen;
     private float scroll;
     private int content;
     /** 要滚到眼前的那一节(在 {@link Model#sections} 里的下标);没有是 -1。排过一帧、知道它在哪之后才动身。 */
@@ -240,30 +248,53 @@ public final class ProfilePane {
         f.popClip();
     }
 
-    /** 一组行:人设、模型(点开是模型列表)、声线、权限。返回这一组下面的纵坐标。 */
+    /** 一组行:人设、模型(两者点开都是列表)、声线、权限。返回这一组下面的纵坐标。 */
     private int rows(Frame f, String key, Details d, int x, int y, int w, Listener on) {
         IDrawSurface s = f.surface();
         PanelPalette pal = f.pal();
         float hp = f.hairline();
         // 展开的那一截:高度走 480,里面的东西的不透明度走 320(原型的 .coll)
+        float personas = f.anim("pane:personas", personasOpen ? 1f : 0f, Ease.T3, Tween.Curve.SHEET);
+        float personasFade = f.anim("pane:personas:fade", personasOpen ? 1f : 0f, Ease.T2, Tween.Curve.SHEET);
         float models = f.anim("pane:models", modelsOpen ? 1f : 0f, Ease.T3, Tween.Curve.SHEET);
         float modelsFade = f.anim("pane:models:fade", modelsOpen ? 1f : 0f, Ease.T2, Tween.Curve.SHEET);
-        // 模型名在放得下的宽度里折行(原型的 .pmi .nm),行高跟着字走
+        // 名字在放得下的宽度里折行(原型的 .pmi .nm),行高跟着字走
         int itemW = w - 6;
         int listH = 5;
         for (Choice c : d.choices()) listH += choiceHeight(c, choiceLines(s, c, itemW));
+        int personaListH = 5;
+        for (Choice c : d.personaChoices()) personaListH += choiceHeight(c, choiceLines(s, c, itemW));
         int unfolded = Math.round(listH * Ease.sheet(1f) * models);
-        int total = ROW_H * 4 + unfolded;
+        int personaUnfolded = Math.round(personaListH * Ease.sheet(1f) * personas);
+        int total = ROW_H * 4 + personaUnfolded + unfolded;
         s.roundRect(x, y, w, total, 4f, pal.s1(), 0, 0f);
         f.pushClip(x, y, w, total);
 
-        row(f, "set", "person", d.personaLabel(), d.persona(), 1f, x, y, w, 0f, null);
+        row(f, "set", "person", d.personaLabel(), d.persona(), 1f, x, y, w, personas, () -> {
+            personasOpen = !personasOpen;
+            if (personasOpen) modelsOpen = false;
+        });
         y += ROW_H;
+        if (personaUnfolded > 0) {
+            f.pushClip(x, y, w, personaUnfolded);
+            int ly = y + 2;
+            for (Choice c : d.personaChoices()) {
+                List<String> lines = choiceLines(s, c, itemW);
+                int rh = choiceHeight(c, lines);
+                choice(f, "pane:ppi:" + c.id(), c, lines, x + 3, ly, itemW, rh, personasFade, on::pickPersona);
+                ly += rh;
+            }
+            f.popClip();
+            y += personaUnfolded;
+        }
 
         TextSwap swap = modelLineSwap.computeIfAbsent(key, k -> new TextSwap(d.model()));
         String modelLine = swap.text(d.model(), f.now(), f.reducedMotion());
         s.roundRect(x + 26, y, w - 26, hp, 0f, pal.hair(), 0, 0f);
-        row(f, "model", "spark", d.modelLabel(), modelLine, swap.alpha(f.now()), x, y, w, models, () -> modelsOpen = !modelsOpen);
+        row(f, "model", "spark", d.modelLabel(), modelLine, swap.alpha(f.now()), x, y, w, models, () -> {
+            modelsOpen = !modelsOpen;
+            if (modelsOpen) personasOpen = false;
+        });
         y += ROW_H;
         if (unfolded > 0) {
             f.pushClip(x, y, w, unfolded);
@@ -271,13 +302,12 @@ public final class ProfilePane {
             for (Choice c : d.choices()) {
                 List<String> lines = choiceLines(s, c, itemW);
                 int rh = choiceHeight(c, lines);
-                choice(f, c, lines, x + 3, ly, itemW, rh, modelsFade, on);
+                choice(f, "pane:pmi:" + c.id(), c, lines, x + 3, ly, itemW, rh, modelsFade, on::pickModel);
                 ly += rh;
             }
             f.popClip();
             y += unfolded;
         }
-
         s.roundRect(x + 26, y, w - 26, hp, 0f, pal.hair(), 0, 0f);
         row(f, "voice", "wave", d.voiceLabel(), d.voice(), 1f, x, y, w, 0f, on::voice);
         y += ROW_H;
@@ -443,16 +473,17 @@ public final class ProfilePane {
         return Math.max(18, 6 + choiceRows(c, lines) * 10);
     }
 
-    private static void choice(Frame f, Choice c, List<String> lines, int x, int y, int w, int h, float fa, Listener on) {
+    private static void choice(Frame f, String hoverKey, Choice c, List<String> lines, int x, int y, int w, int h, float fa,
+                               Consumer<String> pick) {
         IDrawSurface s = f.surface();
         PanelPalette pal = f.pal();
-        float hv = f.hover("pane:pmi:" + c.id(), f.over(x, y, w, h));
+        float hv = f.hover(hoverKey, f.over(x, y, w, h));
         s.roundRect(x, y, w, h, 3f, PanelPalette.fade(pal.s1(), hv * fa), 0, 0f);
         int tx = x + 4;
         int ty = NumenStyle.textTop(y, h, choiceRows(c, lines), 10);   // 图标与对勾 8 见方,与第一行字的墨迹同高同位
         if (c.logo() != null) f.icon(c.logo(), tx, ty, 8, PanelPalette.fade(c.current() ? pal.text() : pal.text2(), fa), 0f);
         tx += 8 + 4;
-        float onT = f.anim("pane:pmi:on:" + c.id(), c.current() ? 1f : 0f, Ease.T1, Tween.Curve.SHEET);
+        float onT = f.anim(hoverKey + ":on", c.current() ? 1f : 0f, Ease.T1, Tween.Curve.SHEET);
         int nameColor = PanelPalette.fade(
                 NumenStyle.mixColor(NumenStyle.mixColor(pal.text2(), pal.text(), hv), pal.text(), onT), fa);
         for (int i = 0; i < lines.size(); i++) f.text(lines.get(i), tx, ty + i * 10, nameColor);
@@ -460,6 +491,6 @@ public final class ProfilePane {
             f.text(TextClip.fit(s, c.detail(), choiceTextW(w)), tx, ty + lines.size() * 10, PanelPalette.fade(pal.text3(), fa));
         }
         if (onT > 0.02f) f.icon("check", x + w - 4 - 8, ty, 8, PanelPalette.fade(pal.accent(), onT * fa), 0f);
-        f.hit(x, y, w, h, () -> on.pickModel(c.id()), c.detail().isEmpty() ? c.name() : c.name() + " · " + c.detail());
+        f.hit(x, y, w, h, () -> pick.accept(c.id()), c.detail().isEmpty() ? c.name() : c.name() + " · " + c.detail());
     }
 }

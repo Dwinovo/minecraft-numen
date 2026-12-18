@@ -484,6 +484,14 @@ public final class ChatPage {
     private ProfilePane.Details details(UUID her) {
         CompanionView view = ClientCompanions.getOrCreate(her);
         String none = I18n.get(ModLanguageData.Keys.PANE_NONE);
+        var personaBound = view.binding(Slot.PERSONA);
+        List<ProfilePane.Choice> personaChoices = new ArrayList<>();
+        personaChoices.add(new ProfilePane.Choice(null, I18n.get(ModLanguageData.Keys.PANE_DEFAULT), "", null,
+                personaBound == null));
+        for (ClientLibraries.Persona p : personas()) {
+            personaChoices.add(new ProfilePane.Choice(p.id(), p.name(), "", null,
+                    personaBound != null && p.id().equals(personaBound.toString())));
+        }
         var bound = view.binding(Slot.PROVIDER);
         ClientLibraries.Provider cur = bound == null ? null : ClientLibraries.provider(bound);
         List<ProfilePane.Choice> choices = new ArrayList<>();
@@ -496,11 +504,11 @@ public final class ChatPage {
         var voiceBound = view.binding(Slot.VOICE);
         var voice = voiceBound == null ? null : ClientLibraries.voice(voiceBound);
         return new ProfilePane.Details(
-                I18n.get(ModLanguageData.Keys.PANE_PERSONA), persona == null ? none : persona,
+                I18n.get(ModLanguageData.Keys.PANE_PERSONA), persona == null ? none : persona, personaChoices,
                 I18n.get(ModLanguageData.Keys.PANE_MODEL), cur == null ? none : ThinkingWords.named(cur.name(), cur.thinking()),
+                choices,
                 I18n.get(ModLanguageData.Keys.PANE_VOICE), voiceBound == null ? none : voice == null ? voiceBound.toString() : voice.name(),
-                I18n.get(ModLanguageData.Keys.PANE_PERMISSIONS), permissionCounts(her),
-                choices);
+                I18n.get(ModLanguageData.Keys.PANE_PERMISSIONS), permissionCounts(her));
     }
 
     private static final String ITEM_OPEN = "open:", ITEM_ADD = "add-contact";
@@ -557,6 +565,11 @@ public final class ChatPage {
             @Override
             public void pickModel(String choiceId) {
                 ClientCompanions.getOrCreate(her).bind(Slot.PROVIDER, choiceId);
+            }
+
+            @Override
+            public void pickPersona(String choiceId) {
+                ClientCompanions.getOrCreate(her).bind(Slot.PERSONA, choiceId);
             }
 
             @Override
@@ -735,6 +748,18 @@ public final class ChatPage {
             providers = ClientLibraries.providersInUse();
         }
         return providers;
+    }
+
+    private List<ClientLibraries.Persona> personas = List.of();
+    private long personasVersion = -1;
+
+    private List<ClientLibraries.Persona> personas() {
+        long version = ClientCompanions.library().version(LibraryDesk.PERSONA);
+        if (version != personasVersion) {
+            personasVersion = version;
+            personas = ClientLibraries.personasInUse();
+        }
+        return personas;
     }
 
     private ClientLibraries.Permission permission() {
