@@ -63,15 +63,25 @@ public final class ClientCompanions {
     }
 
     /**
-     * 这只同伴的视图,没有就建一个:她的大脑此刻挂着({@link ClientSeats#brain})就接上它,没有
-     * 就是一个没有大脑的视图,只能看(座位还没坐上、没坐成时是这样)。
+     * 这只同伴的视图,没有就建一个。有大脑的同伴,视图在大脑建起来那一刻就有了({@link #brainChanged}),不等界面来要;
+     * 这里新建的只会是没有大脑的视图,只能看(座位还没坐上、没坐成时是这样)。
      */
     public static CompanionView getOrCreate(UUID companion) {
-        return COMPANIONS.computeIfAbsent(companion, ClientCompanions::open).view();
+        return COMPANIONS.computeIfAbsent(companion, her -> open(her, null)).view();
     }
 
-    private static Entry open(UUID companion) {
-        LoopHost brain = ClientSeats.brain(companion);
+    /**
+     * 她的大脑建起来了({@code brain} 是它)或放掉了({@code null}):视图、气泡与语音跟着换。建起来就当场接上,
+     * 不开面板她的回复也照样上气泡、进聊天栏、读出来;放掉了旧的一套收尾,界面再来要时拿到的是没有大脑的视图。
+     */
+    public static void brainChanged(UUID companion, LoopHost brain) {
+        Entry gone = brain == null ? COMPANIONS.remove(companion) : COMPANIONS.put(companion, open(companion, brain));
+        if (gone != null) {
+            gone.presenter().close();
+        }
+    }
+
+    private static Entry open(UUID companion, LoopHost brain) {
         CompanionView[] self = new CompanionView[1];
         TurnPresenter presenter = new TurnPresenter(companion, () -> self[0].status(), () -> self[0].personaName(),
                 playing -> NumenNetwork.sendToServer(
