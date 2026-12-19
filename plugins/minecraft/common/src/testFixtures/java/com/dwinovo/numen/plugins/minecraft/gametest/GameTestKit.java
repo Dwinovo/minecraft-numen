@@ -947,8 +947,7 @@ public final class GameTestKit {
     }
 
     /**
-     * 一段程序送去跑,整段回执记在 {@code run} 里,跑完调 {@code then}。同伴手上已有一段的话,服务端自己让它停在调用之间、新的排在它后面
-     * (一具身体一段程序,新的顶掉旧的),这里不另排队。
+     * 一段程序送去跑,整段回执记在 {@code run} 里,跑完调 {@code then}。同伴手上已有的程序照跑,和这一段并行,这里不另排队。
      */
     private static void runProgram(NumenPlayer body, String programId, String code, ToolRun run,
                                    Runnable accepted,

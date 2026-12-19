@@ -22,17 +22,26 @@ import java.util.function.Consumer;
  * 交出回执。两次调用之间脚本在它自己的线程上算,这个执行体等它算完(指令预算管着);执行调用的那一边(服务端主线程)永远不等脚本。
  *
  * <h2>谁在哪个线程</h2>
- * 状态只在 {@code serial} 上读写。{@link #taskFinished}、{@link #replace}、{@link #cancel} 与调用的结果回调
+ * 状态只在 {@code serial} 上读写。{@link #taskFinished}、{@link #cancel} 与调用的结果回调
  * 从任何线程调都行,各自把活交给 {@code serial}。同一个 {@link com.dwinovo.numen.api.store.SerialExecutor} 先交先跑,所以一件活的收尾一定排在受理它的那次调用
  * 的结果之后。
  *
  * <h2>怎么停</h2>
- * 外面来的事(主人开口、服务端的急件)不叫停程序。只有三种结局之外的停法:被下一段程序顶掉({@link #replace}:等身体收尾就不再等,
- * 一次调用在跑就等它回来再停,停在调用之间,等的那件活照常跑)、被切断({@link #cancel},当场停下)。回执写明停在哪一行、为什么。
+ * 外面来的事(主人开口、服务端的急件)不叫停程序。三种结局之外的停法只有一个:{@link #cancel},当场停下(被切断、被按编号停),
+ * 回执写明停在哪一行、为什么。程序等的那件身体活被别的活顶掉或叫停时,程序在等它的那次调用处拿到 {@code interrupted} 错误,
+ * 接不接住由程序自己。
  *
  * <p>纯 JVM。
  */
 public final class Program {
+
+    private static final int ID_DIGITS = 6;
+
+    /** 一段新程序的编号:{@code p} 加六位十六进制,随机。程序的编号只有这一种,谁起程序谁取。 */
+    public static String newId() {
+        return "p" + String.format("%0" + ID_DIGITS + "x",
+                java.util.concurrent.ThreadLocalRandom.current().nextLong(1L << (4 * ID_DIGITS)));
+    }
 
     /** 程序要的几样东西。 */
     public interface Port {
@@ -85,12 +94,6 @@ public final class Program {
                     ErrorKind.FAILED.wire()), List.of());
         }
 
-        /** 一段受理了、没来得及开跑就被停下的程序的结局(排着等上一段交出结局时又来了新的、或被切断):停下,没有调用。 */
-        public static Outcome stoppedBeforeStart(String why) {
-            return new Outcome(ToolOutcome.failure("The script stopped before it started: " + why
-                    + ". Nothing in it ran."), new ScriptCall.Ending(ScriptCall.Status.STOPPED, null), List.of());
-        }
-
         /** 一张回执(服务端写的那份 JSON)里的文字,模型读的就是它。 */
         public static String messageOf(String receipt) {
             return com.google.gson.JsonParser.parseString(receipt).getAsJsonObject().get("message").getAsString();
@@ -119,8 +122,6 @@ public final class Program {
     private String inFlight;
     /** 程序正在等哪件身体任务收尾;不在等是 null。 */
     private String awaiting;
-    /** 一次调用在跑时被要求停:它的结果到了就停,值是为什么;没有是 null。 */
-    private String stopAfterCall;
     /** 已经派出的调用数:服务端写进 {@code <running_program>},从别的线程读。 */
     private volatile int callSeq;
     /** 正在 {@link #advance} 的那一圈里:当场回来的结果不递归,由这一圈接着往下走。 */
@@ -168,22 +169,12 @@ public final class Program {
     }
 
     /**
-     * 让程序停在调用之间(被下一段程序顶掉):等着身体收尾就不再等,一次调用在跑就等它回来再停。{@code why} 写进回执。
-     */
-    public void replace(String why) {
-        confined(() -> {
-            if (!done) {
-                stopBetweenCalls(why);
-            }
-        });
-    }
-
-    /**
-     * 这一轮被切断(主人按停止、死亡、登出、外接接管):程序当场停下,回执写明停在哪一行。在飞的那次调用的结果不再要。
+     * 程序当场停下(这一轮被切断:主人按停止、死亡、登出、外接接管;或被按编号停),回执写明停在哪一行。在飞的那次调用的结果不再要。
      *
+     * @param why      为什么停,一句话,写进回执
      * @param stopBody 身体活是不是一起叫停(叫停本身由调用方做):回执照实说那件活停了还是照常跑
      */
-    public void cancel(boolean stopBody) {
+    public void cancel(String why, boolean stopBody) {
         confined(() -> {
             if (done) {
                 return;
@@ -191,8 +182,7 @@ public final class Program {
             String body = awaiting == null ? "" : "; " + awaiting + (stopBody ? " was stopped too" : " keeps running");
             inFlight = null;
             awaiting = null;
-            String why = CUT_OFF + body;
-            end(script.stop(why));
+            end(script.stop(why + body));
         });
     }
 
@@ -258,28 +248,9 @@ public final class Program {
             return;   // 已经被放弃,或者重复、迟到的结果
         }
         inFlight = null;
-        if (stopAfterCall != null) {
-            String why = stopAfterCall;
-            stopAfterCall = null;
-            ApiReply.Parsed reply = ApiReply.parse(resultJson);
-            String body = reply.ok() && reply.job() != null ? "; " + reply.job() + " keeps running" : "";
-            end(script.stop(why + body));
-        } else {
-            next = script.result(resultJson);
-            collect();
-        }
+        next = script.result(resultJson);
+        collect();
         advance();
-    }
-
-    /** 停在调用之间:等着身体收尾就不再等(那件活照常跑);一次调用在跑就等它回来再停。 */
-    private void stopBetweenCalls(String why) {
-        if (awaiting != null) {
-            String waited = awaiting;
-            awaiting = null;
-            end(script.stop(why + "; " + waited + " keeps running"));
-        } else if (inFlight != null && stopAfterCall == null) {
-            stopAfterCall = why;
-        }
     }
 
     private void end(ScriptCall.End end) {
