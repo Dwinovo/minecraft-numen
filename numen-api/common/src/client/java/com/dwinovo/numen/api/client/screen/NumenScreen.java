@@ -447,9 +447,12 @@ public final class NumenScreen extends Screen {
         if (her != null) com.dwinovo.numen.api.client.screen.chat.ContactLook.chatSeenAs(her, herView).ifPresent(this::faceRoom);
     }
 
-    /** 中间那一块此刻是什么:她的记录、一段聊天、申请页。 */
+    /**
+     * 中间那一块此刻是什么:她的记录、一段聊天、申请页;面板什么都没对着(一只同伴都没有)是 null,那里画的是召唤的空面板。
+     * 画什么、指针滚轮键盘交给谁,都只问这里。
+     */
     private com.dwinovo.numen.api.client.screen.chat.CenterView center() {
-        if (room == null) return chatView;
+        if (room == null) return conv == null ? null : chatView;
         return com.dwinovo.numen.api.client.screen.chat.ChatPage.REQUESTS.equals(room) ? requestsView : roomView;
     }
 
@@ -966,7 +969,7 @@ public final class NumenScreen extends Screen {
         g.pose().pushMatrix();
         g.pose().translate(-0.3f * panelW * away, 0);
         float before = com.dwinovo.numen.api.client.ui.mc.UiAlpha.push(1f - away);
-        if (conv != null || room != null) renderChat(g, mouseX, mouseY); else emptyHint(g, mouseX, mouseY);
+        if (center() != null) renderChat(g, mouseX, mouseY); else emptyHint(g, mouseX, mouseY);
         com.dwinovo.numen.api.client.ui.mc.UiAlpha.pop(before);
         g.pose().popMatrix();
     }
@@ -1246,7 +1249,7 @@ public final class NumenScreen extends Screen {
             if (!overlayOpen()) rebuild();
             return handled || super.keyPressed(event);
         }
-        if (room == null && chatView.closeOverlay()) {
+        if (center() == chatView && chatView.closeOverlay()) {
             return true;   // 对话里放大看的那张图:Esc 收起
         }
         if (settingsLive()) {   // 设置窗口:Esc 先在窗口里退一步,没得退了关窗口;别的键给它,它不要的落到屏幕上的真输入框
@@ -1290,7 +1293,7 @@ public final class NumenScreen extends Screen {
             return true;
         }
         boolean cardWasTyping = chatView.cardTyping();
-        if (room == null && conv != null
+        if (center() == chatView
                 && chatView.cardKey(keyCode, modifiers, inputBar == null || inputBar.text().isEmpty())) {
             // 对话里的卡:写理由/"其他"的输入、提问的数字键与 Esc。卡没在接字时吃掉的键是它的快捷键,这个键的字不再往输入行里落
             ignoreTextInput = !cardWasTyping;
@@ -1327,7 +1330,7 @@ public final class NumenScreen extends Screen {
             summon.charTyped(ch);
             return true;
         }
-        if (room == null && !modalOpen() && chatView.cardChar(ch)) {
+        if (center() == chatView && !modalOpen() && chatView.cardChar(ch)) {
             return true;
         }
         if (!modalOpen() && inputBar != null && inputBar.charTyped(ch)) {
@@ -1400,7 +1403,7 @@ public final class NumenScreen extends Screen {
                 chatView.cardBlur();   // 点了输入行:键盘回到它这里,卡里的输入框收起
                 return true;
             }
-            if (center().mouseClicked(mouseX, mouseY)) return true;
+            if (center() != null && center().mouseClicked(mouseX, mouseY)) return true;
         }
         return super.mouseClicked(event, doubleClick);
     }
@@ -1412,7 +1415,7 @@ public final class NumenScreen extends Screen {
         if (settingsLive()) {   // 设置窗口里的滑条、正文拖选
             return settings.mouseDragged(mx, my, dx, dy) || super.mouseDragged(event, dx, dy);
         }
-        if (!modalOpen() && !overlayOpen() && center().mouseDragged(mx, my)) {
+        if (!modalOpen() && !overlayOpen() && center() != null && center().mouseDragged(mx, my)) {
             return true;   // 拖对话流的滑块
         }
         return super.mouseDragged(event, dx, dy);
@@ -1426,7 +1429,7 @@ public final class NumenScreen extends Screen {
         if (settingsLive()) {
             return settings.mouseReleased(mx, my, button) || super.mouseReleased(event);
         }
-        if (center().mouseReleased()) {
+        if (center() != null && center().mouseReleased()) {
             return true;
         }
         return super.mouseReleased(event);
@@ -1448,7 +1451,7 @@ public final class NumenScreen extends Screen {
         if (setupLive()) return summon.mouseScrolled(sy);
         if (sy != 0 && !modalOpen() && pageLive() && page.mouseScrolled(mx, my, sy)) return true;
         if (sy != 0) {
-            return center().mouseScrolled(sy);
+            return center() != null && center().mouseScrolled(sy);
         }
         return super.mouseScrolled(mx, my, sx, sy);
     }
@@ -1621,7 +1624,7 @@ public final class NumenScreen extends Screen {
     }
 
     private boolean overEmptyButton(double mx, double my) {
-        return conv == null && room == null && mx >= emptyButtonX() && mx < emptyButtonX() + emptyButtonW()
+        return center() == null && mx >= emptyButtonX() && mx < emptyButtonX() + emptyButtonW()
                 && my >= emptyButtonY() && my < emptyButtonY() + EMPTY_BTN_H;
     }
 
