@@ -109,6 +109,18 @@ final class TurnPresenter {
         streamToChat();
     }
 
+    /**
+     * 她的大脑放掉了,这一套表现不再有事件进来:在飞的这次收尾,还在播的语音停下,对服务端报不在说话(断线时连接已拆,不报)。
+     */
+    void close() {
+        endTurn();
+        interruptVoice();
+        if (lastSpeakingSent && Minecraft.getInstance().getConnection() != null) {
+            lastSpeakingSent = false;
+            speakingSink.accept(false);
+        }
+    }
+
     /** 说话人显示名:人设名优先,否则花名册名。 */
     String speakerName() {
         String persona = personaName.get();
