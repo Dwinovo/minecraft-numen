@@ -271,7 +271,7 @@ final class Attempt {
      */
     private boolean idle() {
         LoopStatus status = host.status();
-        return status.phase() == null && status.hold() == null && !status.bodyTaskRunning()
+        return status.phase() == null && status.hold() == null && !status.backgroundWork()
                 && !host.inbox().hasWaking();
     }
 

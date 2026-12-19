@@ -13,7 +13,7 @@ import java.util.function.Consumer;
 
 /**
  * 座位送来的程序交给服务端的 {@link ServerPrograms}:模块是座位按这一段程序的清单备好的({@link Modules});程序里的客户端函数经
- * {@link ClientTransport} 问主人的客户端。结局和 {@link ServerPrograms#run} 一样在服务端主线程上交回。
+ * {@link ClientTransport} 问主人的客户端。受理与结局和 {@link ServerPrograms#run} 一样在服务端主线程上交回。
  *
  * <p>线程:都在服务端主线程上。
  */
@@ -29,26 +29,21 @@ public final class LocalPrograms implements ProgramRunner {
     }
 
     @Override
-    public void run(UUID companion, String programId, String code, Modules modules,
-                    Consumer<Program.Outcome> done) {
+    public void run(UUID companion, String programId, String code, String description, Modules modules,
+                    Runnable accepted, Consumer<Program.Outcome> ended) {
         CompanionRegistry.Entry entry = CompanionRegistry.get(server).find(companion);
         if (entry == null) {
-            done.accept(Program.Outcome.refused("companion not found (never summoned, or its data is gone)"));
+            ended.accept(Program.Outcome.refused("companion not found (never summoned, or its data is gone)"));
             return;
         }
         NumenPlayer her = OwnedBody.of(server, entry.owner(), companion,
-                message -> done.accept(Program.Outcome.refused(message)));
+                message -> ended.accept(Program.Outcome.refused(message)));
         if (her == null) {
             return;
         }
         ServerPrograms.run(her, companion, entry.owner(),
-                new ServerPrograms.Request(programId, code, modules, true),
-                transport, CallObserver.NONE, done);
-    }
-
-    @Override
-    public void interrupt(UUID companion, String programId, String why) {
-        ServerPrograms.interrupt(companion, programId, why);
+                new ServerPrograms.Request(programId, code, description, modules, true),
+                transport, CallObserver.NONE, accepted, ended);
     }
 
     @Override
