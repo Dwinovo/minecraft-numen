@@ -87,6 +87,7 @@ public final class ClientSeats {
                 NumenNetwork.sendToServer(new ConsentReplyPayload(companion, id, decision, note)),
                 who -> playerName(game, who),
                 () -> com.dwinovo.numen.api.client.agent.ClientCompanions.library().ask(com.dwinovo.numen.api.mind.LibraryDesk.MCP_CLIENT)));
+        services.brains().onBrainChanged(com.dwinovo.numen.api.client.agent.ClientCompanions::brainChanged);
     }
 
     /** 一位玩家给人看的名字:这台电脑上的玩家自己,或此刻在这个世界的玩家表里的;都不是就是空串。 */
