@@ -288,13 +288,13 @@ public final class ApiTester {
         List<String> replies = new java.util.concurrent.CopyOnWriteArrayList<>();
         java.util.concurrent.atomic.AtomicReference<Program.Outcome> result = new java.util.concurrent.atomic.AtomicReference<>();
         ServerPrograms.run(her, companion, companion,
-                new ServerPrograms.Request("test-" + UUID.randomUUID(), code, modules, true), clients,
+                new ServerPrograms.Request("test-" + UUID.randomUUID(), code, "Run a test program", modules, true), clients,
                 new CallObserver() {
                     @Override
                     public void replied(String callId, String reply) {
                         replies.add(reply);
                     }
-                }, result::set);
+                }, () -> { }, result::set);
         // 程序在自己的线程上跑,调用在这里推进;闲着又没有调用可执行,就是停在等身体的活或主人的答复上了
         while (result.get() == null) {
             boolean idle = ServerPrograms.idle(companion);

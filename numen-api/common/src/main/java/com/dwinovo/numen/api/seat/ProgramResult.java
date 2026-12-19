@@ -11,8 +11,9 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * {@link SeatMethods#PROGRAM_RUN} 的答复:一段程序的结构化结局,连同结局那一刻她的样子、答复时的代数。结局里只有能上网线的部分:
- * 回执、怎么结束的、每次调用的结局、用到的模块、为什么被叫停;程序 {@code return} 的值与完整错误值只存在于跑程序的进程里,不在这里。
+ * 一段程序的结构化结局,连同结局那一刻她的样子、当时的代数:{@link SeatMethods#PROGRAM_ENDED} 的内容,也是没受理的
+ * {@link SeatMethods#PROGRAM_RUN} 的答复。结局里只有能上网线的部分:回执、怎么结束的、每次调用的结局;程序 {@code return} 的值与
+ * 完整错误值只存在于跑程序的进程里,不在这里。
  *
  * @param program    程序的编号,和请求里的一样
  * @param generation 结局产生时她的身体的代数
@@ -57,9 +58,6 @@ public record ProgramResult(String program, Program.Outcome outcome, long genera
             calls.add(c);
         }
         o.add("calls", calls);
-        if (outcome.stoppedFor() != null) {
-            o.addProperty("stopped_for", outcome.stoppedFor());
-        }
         return o;
     }
 
@@ -75,7 +73,7 @@ public record ProgramResult(String program, Program.Outcome outcome, long genera
         return new Program.Outcome(o.get("receipt").getAsString(),
                 new ScriptCall.Ending(ScriptCall.Status.valueOf(ending.get("status").getAsString()
                         .toUpperCase(Locale.ROOT)), text(ending, "error_kind")),
-                List.copyOf(calls), text(o, "stopped_for"));
+                List.copyOf(calls));
     }
 
     private static String text(JsonObject o, String name) {

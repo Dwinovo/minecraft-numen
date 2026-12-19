@@ -95,7 +95,7 @@ import java.util.stream.Stream;
  * <ul>
  *   <li>世界上的事与别人的话从座位的事件({@link #onSeatEvent})进收件箱;身体的死、重生、被请出、下线、回来也是事件,
  *       按种类停牌与解开的表只在 {@link #onSeatEvent} 里;</li>
- *   <li>程序、叫停、切断交给座位({@link SeatPrograms});一轮开头 {@code state/get} 取她此刻的样子,这一轮里每份程序结局带着新的
+ *   <li>程序、叫停、切断交给座位({@link SeatPrograms});一轮开头 {@code state/get} 取她此刻的样子,每份程序结局带着新的
  *       ({@link BodyMirror});</li>
  *   <li>模型用她绑的档案({@link Mind}),系统提示用座位上取来的目录({@link Catalog})、人设与她自己的模块、技能拼;</li>
  *   <li>她的对话记录在服务端(经座位读、往后写,见 {@link #attach}),收件箱、台账、绑定、札记落在主人电脑上她的家里;她的日程在服务端,这里只有面板用的一份镜像({@link Home})。</li>
@@ -314,7 +314,7 @@ public final class LoopHost implements ClientContext {
                 return visiting.getAsBoolean();
             }
         };
-        this.tools = new CompanionToolPort(companion, () -> anchor, programs, parts.tools(), this::receiptAfterCut);
+        this.tools = new CompanionToolPort(companion, () -> anchor, programs, parts.tools(), this::programEnded);
         this.tokens = new TokenLedger(companion, new JsonDoc(home.file(STATS), JsonDoc.Format.of(1), home.io()));
         this.compactor = new Compactor(companion.toString(), convo, () -> parts.mind().endpoint(bound(Slot.PROVIDER)));
         this.loop = new AgentLoop(companion.toString(), new Model(), tools, convo, queue, compactor, new Host());
@@ -333,6 +333,11 @@ public final class LoopHost implements ClientContext {
         unsubscribe.add(parts.seat().onEvent(event -> {
             if (event.companion().equals(companion)) {
                 parts.main().execute(() -> onSeatEvent(event));
+            }
+        }));
+        unsubscribe.add(parts.seat().onProgramEnded((who, result) -> {
+            if (who.equals(companion)) {
+                parts.main().execute(() -> programs.ended(result));
             }
         }));
         unsubscribe.add(parts.seat().onDropped((who, seqs) -> {
@@ -559,6 +564,7 @@ public final class LoopHost implements ClientContext {
     public void detach() {
         seated = false;
         loop.halt(HaltReason.DISCONNECT);
+        tools.connectionLost();
     }
 
     /**
@@ -666,7 +672,7 @@ public final class LoopHost implements ClientContext {
     public CompanionState state() {
         LoopStatus status = loop.status();
         GoalState goal = goals.goal();
-        return new CompanionState(status.phase(), status.hold(), status.holdReason(), status.bodyTaskRunning(),
+        return new CompanionState(status.phase(), status.hold(), status.holdReason(), status.backgroundWork(),
                 status.activity(), status.compactProgress(), status.queuedPreview(), compactProblem(), clearProblem(),
                 goal == null ? null : goal.toJson(), tokens.total(), tokens.sum(), tokens.latest(),
                 tokens.waste().missedTokens(), tokens.waste().missCount(), contextPercent(), modelWindow(),
@@ -956,9 +962,9 @@ public final class LoopHost implements ClientContext {
         loop.said(new AssistantTurn(text, List.of(), null));
     }
 
-    /** 切断后程序交出的回执:这一批已经作废,她仍必须知道切断前做了什么,所以作为一条事件进收件箱。 */
-    private void receiptAfterCut(String program, String receipt) {
-        loop.produce(List.of(NumenEvents.programStopped(clock.dayTime, program, Program.Outcome.messageOf(receipt),
+    /** 没有调用在等回执的程序结束了(放在后台的、转到后台的、被切断的):她必须知道它做了什么,所以作为一条事件进收件箱。 */
+    private void programEnded(String program, String description, Program.Outcome outcome) {
+        loop.produce(List.of(NumenEvents.programEnded(clock.dayTime, program, description, outcome,
                 System.currentTimeMillis())));
     }
 
@@ -1307,8 +1313,8 @@ public final class LoopHost implements ClientContext {
         }
 
         @Override
-        public boolean bodyTaskRunning() {
-            return body.bodyTaskRunning();
+        public boolean backgroundWork() {
+            return body.bodyTaskRunning() || tools.programsRunning() > 0;
         }
 
         @Override
