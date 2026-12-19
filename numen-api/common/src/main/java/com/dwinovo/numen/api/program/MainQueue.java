@@ -38,6 +38,11 @@ public final class MainQueue {
         public void close() {
             closed = true;
         }
+
+        /** 这段程序不会再放任务、排着的也都执行完了。 */
+        public boolean finished() {
+            return closed && tasks.isEmpty();
+        }
     }
 
     /** 量一个任务花了多少预算:执行它,答记多少纳秒。 */
@@ -159,7 +164,7 @@ public final class MainQueue {
     }
 
     private void retire(Lane lane) {
-        if (lane.closed && lane.tasks.isEmpty()) {
+        if (lane.finished()) {
             lanes.remove(lane);
         }
     }

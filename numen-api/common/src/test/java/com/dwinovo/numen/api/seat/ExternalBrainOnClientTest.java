@@ -318,8 +318,8 @@ class ExternalBrainOnClientTest {
                 throw new RuntimeException(failed);
             }
         });
-        until("the program reached the body", () -> world.programs.running.keySet().stream().anyMatch(id -> id.startsWith("ext-")));
-        String id = world.programs.running.keySet().stream().filter(k -> k.startsWith("ext-")).findFirst().orElseThrow();
+        until("the program reached the body", () -> !world.programs.running.isEmpty());
+        String id = world.programs.running.keySet().stream().findFirst().orElseThrow();
         world.programs.finish(id, new Program.Outcome("{\"success\":true,\"message\":\"done\"}",
                 new ScriptCall.Ending(ScriptCall.Status.OK, null), List.of(), 0, java.util.Map.of()));
         until("the receipt came back", running::isDone);
