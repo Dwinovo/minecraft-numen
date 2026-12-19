@@ -4,6 +4,7 @@ import com.dwinovo.numen.script.ApiError;
 import com.dwinovo.numen.script.ErrorKind;
 import com.dwinovo.numen.api.data.ModLanguageData;
 import com.dwinovo.numen.api.entity.NumenPlayer;
+import com.dwinovo.numen.api.program.ServerPrograms;
 import com.dwinovo.numen.api.records.TimerBook;
 import com.dwinovo.numen.api.sdk.Call;
 import com.dwinovo.numen.api.sdk.Doc;
@@ -22,7 +23,7 @@ import java.util.Map;
 import java.util.Optional;
 
 /**
- * 她派出去的东西——身体上那件活({@link TaskDispatch#setTask})和挂着的表({@link Timers})。
+ * 她派出去的东西——身体上那件活({@link TaskDispatch#setTask})、在服务端跑着的程序({@link ServerPrograms})和挂着的表({@link Timers})。
  *
  * <p>三个函数都当场返回、不占身体:{@code status} 查、{@code stop} 撤、{@code timer} 定。两条道共用这一组:"我有什么在跑""停掉它"
  * 各只有一个问法,模型不必记哪一种去哪问。
@@ -40,18 +41,25 @@ public final class TaskApi {
                         @Doc("Seconds of world time until it fires.") int remainingS,
                         String reason) {}
 
+    /** 一段在跑的程序。 */
+    public record RunningProgram(@Doc("Its id, like p3a9f1c.") String programId,
+                                 @Doc("The line you wrote for it.") String description,
+                                 long elapsedS,
+                                 @Doc("API calls it has made so far.") int calls) {}
+
     /** 她有什么在跑。 */
     public record Status(@Doc("The background task, when there is one.") Optional<String> taskId,
                          @Doc("Its full name, like minecraft.walk.") Optional<String> task,
                          Optional<State> state,
                          Optional<Long> elapsedS,
                          Optional<Long> budgetLeftS,
+                         @Doc("Your programs that are running, oldest first.") List<RunningProgram> programs,
                          @Doc("Your pending timers.") List<Timer> timers) {}
 
     /** 那件活在跑还是排着。 */
     public enum State { RUNNING, QUEUED }
 
-    @Fn("What you have in flight: the background task and your pending timers.")
+    @Fn("What you have in flight: the background task, your running programs and your pending timers.")
     @Example("numen.tasks()")
     @Note("Instant and read-only; it does not touch your body.")
     @Note("Usually not needed: a program waits for each task it starts, a task left running when a program stopped "
@@ -62,56 +70,66 @@ public final class TaskApi {
         long now = companion.level().getGameTime();
         TaskRecord<?> rec = CompanionTickDispatcher.currentTaskFor(companion.getUUID());
         List<Timer> timers = timers(companion, now);
+        List<RunningProgram> programs = programs(companion);
         if (rec == null) {
             return new Status(Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(),
-                    Optional.empty(), timers);
+                    Optional.empty(), programs, timers);
         }
         long elapsedS = rec.getStartedGameTime() >= 0 ? (now - rec.getStartedGameTime()) / 20 : 0;
         long budgetLeftS = Math.max(0, rec.getDeadlineGameTime() - now) / 20;
         return new Status(Optional.of(rec.publicId()), Optional.of(rec.getToolName()),
                 Optional.of(rec.getState() == TaskState.RUNNING ? State.RUNNING : State.QUEUED),
-                Optional.of(elapsedS), Optional.of(budgetLeftS), timers);
+                Optional.of(elapsedS), Optional.of(budgetLeftS), programs, timers);
     }
 
     /** 撤什么。 */
-    public record Stop(@Doc("What to cancel: a task id (e.g. t42) or a timer id (e.g. tm3f9a1c).")
-                       @Omitted("stop the background task, whatever it is") Optional<String> taskId) {}
+    public record Stop(@Doc("What to stop: a program (p3a9f1c), a task (t42) or a timer (tm3f9a1c).")
+                       @Omitted("stop the background task, whatever it is") Optional<String> id) {}
 
     /** 撤掉了什么。 */
     public record Stopped(@Doc("The task it stopped.") Optional<String> taskId,
-                          @Doc("The timer it cancelled.") Optional<String> timerId) {}
+                          @Doc("The timer it cancelled.") Optional<String> timerId,
+                          @Doc("The program it stopped.") Optional<String> programId) {}
 
-    @Fn("Cancel the background task, or a task or timer by its id.")
+    @Fn("Stop the background task, or a program, task or timer by its id.")
     @Example("numen.stop()")
-    @Example("numen.stop({task_id = \"tm3f9a1c\"})")
+    @Example("numen.stop({id = \"p3a9f1c\"})")
+    @Example("numen.stop({id = \"tm3f9a1c\"})")
     @Note("Instant; does not ask your owner. With no id it stops the background task (the one <current_task> "
-            + "shows) so the body frees up; a stopped task winds down and reports as a task_finished event with "
-            + "status=stopped.")
-    @Note("It stops the body's job, not programs: the program you write next already stops the one that is running "
-            + "(that one's receipt arrives as a program_ended event), and the job it started keeps going until this "
-            + "stops it or another job replaces it.")
-    @Note("When nothing matches it fails and lists what is pending.")
+            + "shows) so the body frees up; the program waiting for it gets an interrupted error there, and a task no "
+            + "program waits for reports as a task_finished event with status=stopped.")
+    @Note("With a program id it stops that program at once, together with the body job it is waiting on; the program's "
+            + "receipt says where it stopped (it arrives as a program_ended event when nobody waits for it). A job a "
+            + "program started and left running when it ended is stopped with its own id.")
+    @Note("When nothing matches it fails and lists what is running and pending.")
     @SeeAlso("numen.tasks")
     public static Stopped stop(ServerCall call, Stop args) {
         NumenPlayer companion = call.her();
-        String wanted = args.taskId().map(String::strip).filter(s -> !s.isEmpty()).orElse(null);
+        String wanted = args.id().map(String::strip).filter(s -> !s.isEmpty()).orElse(null);
         MinecraftServer server = companion.level().getServer();
         long now = companion.level().getGameTime();
         TaskRecord<?> active = CompanionTickDispatcher.currentTaskFor(companion.getUUID());
         // 指名道姓的表:先在表里找,找到就撤
         if (wanted != null && server != null && Timers.of(server).cancel(companion.getUUID(), wanted)) {
-            return new Stopped(Optional.empty(), Optional.of(wanted));
+            return new Stopped(Optional.empty(), Optional.of(wanted), Optional.empty());
+        }
+        if (wanted != null) {
+            ServerPrograms.Stopped program = ServerPrograms.stop(companion, wanted, TaskRecord.StopCause.TASK_STOP);
+            if (program != null) {
+                return new Stopped(Optional.ofNullable(program.job()), Optional.empty(), Optional.of(wanted));
+            }
         }
         if (active == null || (wanted != null && !wanted.equals(active.publicId()))) {
-            // 没撤成的时候把现状摊开:身体在干嘛、挂着哪些表
+            // 没撤成的时候把现状摊开:身体在干嘛、在跑哪些程序、挂着哪些表
             String body = active == null ? "your body is idle"
                     : "your body runs " + active.publicId() + " (" + active.describe() + ")";
             throw new ApiError(ErrorKind.NOT_FOUND, (wanted == null ? "there is no background task to stop"
-                    : "there is no " + wanted) + "; now: " + body + "; timers: "
+                    : "there is no " + wanted) + "; now: " + body + "; programs: "
+                    + summarizePrograms(programs(companion)) + "; timers: "
                     + summarize(timers(companion, now)), Call.of("numen.tasks"));
         }
         CompanionTickDispatcher.stopActive(companion, TaskRecord.StopCause.TASK_STOP);
-        return new Stopped(Optional.of(active.publicId()), Optional.empty());
+        return new Stopped(Optional.of(active.publicId()), Optional.empty(), Optional.empty());
     }
 
     /** 定一个表。 */
@@ -154,7 +172,7 @@ public final class TaskApi {
             List<Timer> pending = timers(companion, now);
             throw new ApiError(ErrorKind.FAILED, Timers.MAX_PER_COMPANION + " timers are pending already; "
                     + "stop one first: " + summarize(pending),
-                    Call.of("numen.task.stop", Map.of("task_id", pending.get(0).timerId())),
+                    Call.of("numen.stop", Map.of("id", pending.get(0).timerId())),
                     Map.of("timers", pending));
         }
         announceToOwner(companion, seconds, reason);
@@ -177,6 +195,18 @@ public final class TaskApi {
         }
         return Timers.of(server).list(companion.getUUID()).stream()
                 .map(t -> new Timer(t.id(), (int) Timers.remainingSeconds(t, now), t.words())).toList();
+    }
+
+    /** 她在跑的程序,按开跑先后:{@code numen.tasks} 与找不到时的报错读它。 */
+    private static List<RunningProgram> programs(NumenPlayer companion) {
+        long now = System.currentTimeMillis();
+        return ServerPrograms.view(companion.getUUID()).stream().map(p -> new RunningProgram(p.programId(),
+                p.description(), Math.max(0, now - p.sinceMs()) / 1000, p.calls())).toList();
+    }
+
+    private static String summarizePrograms(List<RunningProgram> programs) {
+        return programs.isEmpty() ? "none" : programs.stream()
+                .map(p -> p.programId() + " (" + p.description() + ")").collect(java.util.stream.Collectors.joining("; "));
     }
 
     /** 报错里的一行摘要。 */

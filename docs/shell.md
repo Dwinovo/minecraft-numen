@@ -174,21 +174,27 @@
 
 ### 外面的事不叫停程序
 
-程序只有这几种停法:自己跑完(或出错、撞上调用与时长上限)、被下一段顶掉、被切断。**主人开口、服务端发出的急件(她饿了、背包满了、主人挨打……)不再叫停程序**:
+程序只有这几种停法:自己跑完(或出错、撞上调用与时长上限)、被按编号停下、被切断。**主人开口、服务端发出的急件(她饿了、背包满了、主人挨打……)不再叫停程序**:
 急不急只在主人客户端判一处(`EventQueue.isUrgent`),用来决定工具口要不要抢先在飞的调用——程序转到后台接着跑,等它的那次调用当场以一句话结算
 (`your owner spoke; program <编号> moved to the background and keeps running; its receipt arrives as a program_ended event.`)。服务端什么也不知道,
 `Program` 不判急件。
 
-- **顶掉**:同伴已有一段程序在跑,新来的立刻受理,旧的被请停在调用之间(`ServerPrograms.REPLACED`,`replaced by the next program`):等着身体收尾就不再等
-  (那件活照常跑,回执写 `…; t8 keeps running`),一次调用在跑就等它回来再停;旧的交出回执之后新的才开跑。旧的还没交出回执时又来一段,排着等的那段
-  没跑过就以停下收场。每位主人、全服的并发上限照旧,同伴自己在跑的那一段不算在里面。
+- **并行**:同伴的程序互不等、互不顶,来一段受理一段(每位主人、全服的并发上限照旧,同伴自己的程序一样算在里面,同一只同伴不另设上限)。冲突只在身体上,
+  由身体槽现有的规矩管:新派的身体活顶掉正在做的那件(`a newer body action replaced it`),那件以 stopped 收尾,收尾归派它的那段程序,那段程序在等它的
+  那次调用处拿到 `interrupted` 错误(`ScriptCall`);没接住就此结束,结局记作 stopped、回执作为一条不叫醒她的 `program_ended` 事件交出来;`pcall` 接住了,
+  程序照自己写的往下走。不判断一段程序"只读"还是"要动身体"。
+- **程序编号**:`p` 加六位十六进制,起程序的一方用 `Program.newId()` 取(她的工具口 `CompanionToolPort`、管理员的 drive),是程序唯一的编号:座位上的路由、
+  `ServerPrograms` 的登记、`<running_program>`、`program_ended`、`numen.stop` 都用它;工具调用的编号只是"哪次调用在等它"。同一只同伴名下重了是起程序一方的错
+  (`IllegalStateException`)。
+- **按编号停**:`numen.stop({id = "p3a9f1c"})`(`ServerPrograms.stop`,和身体活 `t42`、提醒 `tm3f9a1c` 同一个参数)。程序当场停下;它正等着的那件身体活若确实是
+  槽里在做的那件,一起叫停(停因 `you stopped it with numen.stop`),回执照实写 `…; t8 was stopped too`。`numen.tasks()` 同样列出在跑的程序(编号、描述、跑了多久、调了几次)。
 - **切断**(停止键、死亡、登出、外接接管、遣散、主人不在了、身体离开世界):大脑经 `ProgramHost.cutOff` 叫停派出去还没结束的每一段程序(在等的与放在后台的),
-  程序当场停下(`this turn was cut off; t8 was stopped too` 或 `keeps running`,身体叫停与否照实写),排着等上一段的那段不再开跑。停止键叫停身体另调 `stopBody`。
-- **回执交给谁**:等它的那次调用(前台);放在后台的、转到后台的、被顶掉与被切断的没人等,就是一条 `program_ended` 事件(`NumenEvents.programEnded`,
-  正文是回执本身,附程序编号与她写的那一句描述;自己结束的是急件,被停下的不叫醒、随下一次调模型捎带)。回执在谁手里谁造:座位连着时到了主人客户端,
+  程序当场停下(`this turn was cut off; t8 was stopped too` 或 `keeps running`,身体叫停与否照实写)。停止键叫停身体另调 `stopBody`。
+- **回执交给谁**:等它的那次调用(前台);放在后台的、转到后台的、被按编号停与被切断的、没接住 `interrupted` 的没人等,就是一条 `program_ended` 事件(`NumenEvents.programEnded`,
+  正文是回执本身,附程序编号与她写的那一句描述;自己结束的是急件,被停下的不叫醒、随下一次调模型捎带;没接住的 `interrupted` 也是被停下,在 `ScriptCall` 定结局那一处记作 stopped)。回执在谁手里谁造:座位连着时到了主人客户端,
   由大脑造;座位断了(`Seat.finished` 发不出 `program/ended`),由座位存进她的队列。
-- **她每轮看得到在跑的程序**:`<runtime_state>` 里的 `<running_program started_s="…" calls="…">描述</running_program>`,由服务端按 `ServerPrograms`
-  在跑的那一段写(管理员 `/numen drive` 起的也在里面);`<current_task>` 写的那件活若归在跑的程序,说它的收尾进那段程序的回执,不再说会发 `task_finished`。
+- **她每轮看得到在跑的程序**:`<runtime_state>` 里每段在跑的程序一行 `<running_program id="p3a9f1c" started_s="…" calls="…">描述</running_program>`,按开跑先后,
+  由服务端按 `ServerPrograms` 的登记写(管理员 `/numen drive` 起的也在里面);`<current_task>` 写的那件活若归某段在跑的程序,说它的收尾进那段程序的回执,不再说会发 `task_finished`。
 
 ### 回执:标准管道加结局
 
@@ -233,7 +239,7 @@ returned: 4
 ```
 
 ```
-The script stopped at line 1 (walk) after 1 call: replaced by the next program; t12 keeps running. Nothing after that ran.
+The script stopped at line 1 (walk) after 1 call: you stopped it with numen.stop; t12 was stopped too. Nothing after that ran.
 ```
 
 (停在第 1 行时那件活还没收尾,回执里没有它的 stderr 条目。)
@@ -265,7 +271,7 @@ The script stopped at line 1 (walk) after 1 call: replaced by the next program; 
 
 - **脚本层(10-01)**:组合命令的工具 `ScriptTool`、语言只经 `ScriptEngine`、命令函数由登记处生成
   (`NumenCli.scriptCatalog`/`scriptLine`、`Action.returns`)、派发器逐条派与
-  等身体收尾(`SerialCalls` + `ScriptCall`)、上限(`ScriptLimits`)、在命令之间停下(被下一段顶掉、`halt` 先收工具口)、
+  等身体收尾(`SerialCalls` + `ScriptCall`)、上限(`ScriptLimits`)、在命令之间停下(被切断、`halt` 先收工具口)、
   按行的回执、脚本名词(`script` 组、`ScriptStore`、`BuiltinScripts`、`edit_script`/`saved`、战绩经 `ScriptTallyPayload`、
   `<scripts>` 与 `<saved_scripts>` 索引)、内置 `mine`。
 - 虚拟机:自己的模块 `lua`(LuaJ 主干 `daf3da9` 加 FiguraMC 的三处修复,见 `lua/README.md`),`LuaEngine` 接它;成功直接
@@ -702,8 +708,8 @@ public static Pending<Switched> task(ServerCall call, Task args) {
 
 | 部件 | 做什么 |
 |---|---|
-| `Program`(agent) | 一段程序从头到回执,状态只在自己的执行体(`SerialExecutor`)上;派调用、等结果、等活收尾、被顶掉与切断 |
-| `ServerPrograms` | 唯一入口:登记在跑的程序(每只同伴一段,每位主人 8 段、全服 64 段,`ProgramLimits`)、准入、新的顶掉旧的、把她派的活的收尾交给程序、停止、主人断线与关服清理 |
+| `Program`(agent) | 一段程序从头到回执,状态只在自己的执行体(`SerialExecutor`)上;派调用、等结果、等活收尾、被按编号停与切断 |
+| `ServerPrograms` | 唯一入口:登记在跑的程序(一只同伴可以有几段并行,每位主人 8 段、全服 64 段,`ProgramLimits`)、准入、把她派的活的收尾交给程序、按编号停、停止、主人断线与关服清理 |
 | `ProgramCalls`:`ServerCalls` / `ClientCalls` / `RoutedCalls` / `ObservedCalls` | 一次调用在哪一端执行:进程内排进主线程车道、向客户端发反向请求、按函数的端分流、套一层给 GameTest 看每次调用;分流的逻辑只在 `RoutedCalls` |
 | `MainQueue` | 程序的服务端调用排队等主线程。每段程序一条车道,每刻开头 `ServerPrograms.tick()` 在预算里取:全部 10 ms、每段 5 ms(取 CC: Tweaked 的 `max_main_global_time` / `max_main_computer_time`),起点每刻轮一段;主线程只执行,从不等程序 |
 | `ClientTransport`:`NetworkTransport` / `LoopbackTransport` | 反向请求的传输端口。产品是网络;没有真客户端的地方(GameTest、单测)是同样过一遍包编解码的回环 |

@@ -249,7 +249,7 @@ void end(RunEnd reason) {
 - **程序的回执交给谁**:工具口记着自己派出、结局还没回来的每一段程序,和它的回执交给等它的那次调用(前台)还是没人等(晚到)。
   `run_in_background` 的程序受理了就结算这次调用,回执晚到;晚到的回执经 `LoopHost` 成一条 `program_ended` 事件({@code NumenEvents.programEnded},
   自己结束的是急件)进收件箱,和别的世界的事一样叫醒她或随下一次调模型捎带。`LoopStatus.bodyTaskRunning` 把后台程序也算作"手上有后台的活",
-  所以停止键可按;切断(`ToolPort.cancel`)把派出去还没结束的程序一个不剩切断,最后派的先切。连接断了(`CompanionToolPort.connectionLost`)
+  所以停止键可按;切断(`ToolPort.cancel`)把派出去还没结束的程序一个不剩切断。程序的编号由工具口取(`Program.newId`,`p` 加六位十六进制),调用的编号只用来认"哪次调用在等它"。连接断了(`CompanionToolPort.connectionLost`)
   这笔账作废,回执由服务端的座位存着。
 - **等的时候来了急件**:这一批还没结算时,内核把入了队的条目连同急不急转给工具口(`ToolPort.arrived`);在飞的调用能被抢先
   (`SerialCalls.Port.preemptible`:程序、等主人作答的提问),急件就抢先它(`preempt`):端口当场以一个结果了结它——程序转到后台接着跑,

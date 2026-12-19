@@ -11,12 +11,15 @@ import com.dwinovo.numen.api.entity.NumenPlayer;
 import com.dwinovo.numen.api.event.NumenEvents;
 import com.dwinovo.numen.api.platform.ServerLifecycle;
 import com.dwinovo.numen.api.script.Modules;
+import com.dwinovo.numen.api.task.CompanionTickDispatcher;
+import com.dwinovo.numen.api.task.TaskRecord;
 
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.Executor;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ThreadFactory;
@@ -33,12 +36,13 @@ import java.util.function.Consumer;
  *   <li>{@link ProgramCalls}:一次调用在哪一端执行——{@link ServerCalls} 排进主线程的车道({@link MainQueue}),
  *       {@link ClientCalls} 向主人客户端发反向请求({@link ClientTransport}),{@link RoutedCalls} 按函数的端分流;</li>
  *   <li>{@link Modules}:这段程序能用的模块(随模组与插件发布的内置模块),程序用到一个才去读那个模块;</li>
- *   <li>这里:登记在跑的程序、准入(每只同伴一段,每位主人、全服各有上限)、新的一段顶掉在跑的、把她派的活的收尾交给程序、停、清理。</li>
+ *   <li>这里:登记在跑的程序、准入(每位主人、全服各有上限)、把她派的活的收尾交给程序、按编号停、停、清理。</li>
  * </ul>
  *
- * <h2>一具身体一段程序</h2>
- * 同伴已有一段在跑时来了新的:新的立刻受理,旧的被请停在调用之间({@link #REPLACED}),等它交出结局新的才开跑;
- * 旧的还没交出结局时又来一段,排着的那段没跑就以停下收场。她派的身体活不在这里停:它有自己的替换规矩。
+ * <h2>一只同伴的程序并行</h2>
+ * 同伴的程序互不等、互不顶:来一段受理一段,各自一条车道。冲突只在身体上,由身体槽现有的规矩管(新派的身体活顶掉正在做的那件):
+ * 被顶掉的那件活的收尾归派它的那段程序,那段程序在等它的那次调用处拿到 {@code interrupted} 错误({@link Program}、{@code ScriptCall})。
+ * 这里不分程序"只读"还是"要动身体"。
  *
  * <h2>线程</h2>
  * 程序与它的虚拟机在自己的线程上,服务端主线程只在每刻开头执行车道里排着的调用({@link #tick}),<b>从不等程序</b>。
@@ -55,39 +59,46 @@ public final class ServerPrograms {
     /**
      * 一段跑着的程序。
      *
-     * @param claimed 程序刚派出的、占身体的那件活的编号(受理的回执一到就记下,程序线程还没来得及处理):它的收尾归这段程序
+     * @param job 程序刚派出、正在等收尾的那件占身体的活的编号(受理的回执一到就记下,程序线程还没来得及处理);没有是 null。
+     *            这一个字段既是"按编号停时一起叫停哪件活",也是"这件活的收尾归不归这段程序"({@link #claimedTask})的依据
      */
     private static final class Running {
         final UUID companion;
         final UUID owner;
         final String programId;
         final String description;
+        /** 回执是给模型看的:它等着的那件活的收尾才写进回执、不再作为事件另送。 */
+        final boolean reportsToModel;
         final long startedMs = System.currentTimeMillis();
         final MainQueue.Lane lane;
         /** 这段程序等着的反向请求:每刻查期限、程序结束时撤掉。 */
         final ClientCalls client;
         Program program;
-        volatile String claimed;
+        volatile String job;
 
-        Running(UUID companion, UUID owner, String programId, String description, MainQueue.Lane lane,
-                ClientCalls client) {
+        Running(UUID companion, UUID owner, String programId, String description, boolean reportsToModel,
+                MainQueue.Lane lane, ClientCalls client) {
             this.companion = companion;
             this.owner = owner;
             this.programId = programId;
             this.description = description;
+            this.reportsToModel = reportsToModel;
             this.lane = lane;
             this.client = client;
         }
-    }
 
-    /** 一段受理了、排着等上一段交出结局的程序。 */
-    private record Waiting(NumenPlayer her, UUID companion, UUID owner, Request request, ClientTransport transport,
-                           CallObserver observer, Consumer<Program.Outcome> ended) {}
+        /** 收尾归这段程序的那件活;没有是 null。 */
+        String claimedTask() {
+            return reportsToModel ? job : null;
+        }
+    }
 
     /**
      * 一次跑程序的请求。
      *
-     * @param description    她写的这段程序做什么的那一句(管理员的 drive 是程序编号的前缀):{@code <running_program>} 与它的
+     * @param programId      这段程序的编号({@link Program#newId}),同一只同伴名下不重;座位上的路由、这里的登记、
+     *                       {@code <running_program>}、{@code program_ended}、{@code numen.stop} 都用它
+     * @param description    她写的这段程序做什么的那一句(管理员的 drive 是它的标签):{@code <running_program>} 与它的
      *                       {@code program_ended} 事件读它
      * @param modules        这段程序能用的模块
      * @param reportsToModel 回执是给模型看的(她的大脑、GameTest 与单测里扮大脑的):程序等着的那件活的收尾就写进回执,
@@ -96,13 +107,22 @@ public final class ServerPrograms {
     public record Request(String programId, String code, String description, Modules modules,
                           boolean reportsToModel) {}
 
+    /**
+     * 按编号停下了一段程序。
+     *
+     * @param programId 被停的程序
+     * @param job       一起叫停的身体活(它正等着、也确实是槽里在做的那件);没有是 null
+     */
+    public record Stopped(String programId, String job) {}
+
     private static final MainQueue QUEUE = new MainQueue();
-    /** 在跑的程序,按同伴:一只同伴同一时刻至多一段。 */
-    private static final Map<UUID, Running> RUNNING = new ConcurrentHashMap<>();
-    /** 顶掉在跑的那一段而排着的程序,按同伴:至多一段,又来一段就换掉它。 */
-    private static final Map<UUID, Waiting> WAITING = new ConcurrentHashMap<>();
-    /** 每只同伴最近一段程序的车道:程序摘了登记之后,它的回执还在车道里排着,{@link #pump(UUID)} 从这里找到它。 */
-    private static final Map<UUID, MainQueue.Lane> LANES = new ConcurrentHashMap<>();
+    /** 在跑的程序,按同伴,各条按开跑先后;一只同伴没有程序在跑就没有这一项。增删在 {@code RUNNING} 的锁里。 */
+    private static final Map<UUID, List<Running>> RUNNING = new ConcurrentHashMap<>();
+    /**
+     * 每只同伴程序的车道:程序摘了登记之后,它的回执还在车道里排着,{@link #pump(UUID)} 从这里找到它。车道排空并关闭了就撤掉
+     * (下一段程序登记时顺手清)。
+     */
+    private static final Map<UUID, List<MainQueue.Lane>> LANES = new ConcurrentHashMap<>();
     /**
      * 每段程序的执行体各占一条守护线程(这一代没有虚拟线程):停在等结果上只占它自己那一条,主线程永远不等它;
      * 空闲的线程回收,不拦着进程退出。
@@ -125,37 +145,31 @@ public final class ServerPrograms {
         ServerLifecycle.onStopped(ServerPrograms::dropAll);
     }
 
-    /** 一段程序被下一段顶掉时给它的原因,写进它的回执。 */
-    public static final String REPLACED = "replaced by the next program";
-
     private ServerPrograms() {}
 
     /**
      * 跑一段程序。受理就当场 {@code accepted}(服务端主线程上),之后结局({@link Program.Outcome})经 {@code ended} 恰好交回一次,
-     * 也在服务端主线程上:跑完的回执,或被顶掉、被切断的回执。主人或全服到了并发上限,当场只有 {@code ended},一张失败的回执,
-     * 没有 {@code accepted}。同伴自己在跑的那一段不占上限:新的受理后顶掉它,见类说明。
+     * 也在服务端主线程上:跑完的回执,或被按编号停、被切断的回执。主人或全服到了并发上限,当场只有 {@code ended},一张失败的回执,
+     * 没有 {@code accepted}。同伴自己在跑的程序一样算在上限里。
      *
      * @param her       她的身体;没有世界的单测是 null
      * @param companion 她的 UUID
      * @param owner     主人的 UUID:并发上限按他算
      * @param transport 反向请求怎么到主人的客户端
      * @param observer  看着它的每次调用
+     * @throws IllegalStateException 这只同伴名下已有同编号的程序在跑:编号由起程序的一方取,重了是它的错
      */
     public static void run(NumenPlayer her, UUID companion, UUID owner, Request request, ClientTransport transport,
                            CallObserver observer, Runnable accepted, Consumer<Program.Outcome> ended) {
-        Waiting job = new Waiting(her, companion, owner, request, transport, observer, ended);
         String refused;
-        Running replaced = null;
-        Waiting superseded = null;
         synchronized (RUNNING) {
-            refused = admit(her, companion, owner);
+            if (find(companion, request.programId()) != null) {
+                throw new IllegalStateException("program " + request.programId() + " of " + companion
+                        + " is already running");
+            }
+            refused = admit(owner);
             if (refused == null) {
-                replaced = RUNNING.get(companion);
-                if (replaced == null) {
-                    begin(job);
-                } else {
-                    superseded = WAITING.put(companion, job);
-                }
+                begin(her, companion, owner, request, transport, observer, ended);
             }
         }
         if (refused != null) {
@@ -163,51 +177,47 @@ public final class ServerPrograms {
             return;
         }
         accepted.run();
-        if (superseded != null) {
-            superseded.ended().accept(Program.Outcome.stoppedBeforeStart(REPLACED));
-        }
-        if (replaced != null) {
-            replaced.program.replace(REPLACED);
-        }
     }
 
     /**
-     * 这段程序登记成这只同伴在跑的那一段并开跑({@link #RUNNING} 的锁里:登记、造程序、让它开跑是一步,看见它登记的人一定也看见
+     * 这段程序登记成这只同伴在跑的一段并开跑({@link #RUNNING} 的锁里:登记、造程序、让它开跑是一步,看见它登记的人一定也看见
      * 它的程序、之后叫它停的一定排在它开跑之后)。
      */
-    private static void begin(Waiting job) {
-        UUID companion = job.companion();
-        Request request = job.request();
+    private static void begin(NumenPlayer her, UUID companion, UUID owner, Request request, ClientTransport transport,
+                              CallObserver observer, Consumer<Program.Outcome> ended) {
         MainQueue.Lane lane = QUEUE.lane();
-        ClientCalls client = new ClientCalls(companion, lane, job.transport(), () -> ticks);
-        Running running = new Running(companion, job.owner(), request.programId(), request.description(), lane, client);
+        ClientCalls client = new ClientCalls(companion, lane, transport, () -> ticks);
+        Running running = new Running(companion, owner, request.programId(), request.description(),
+                request.reportsToModel(), lane, client);
         ProgramCalls calls = new ObservedCalls(new RoutedCalls(
-                new ServerCalls(job.her(), companion, lane,
-                        task -> running.claimed = request.reportsToModel() ? task : null),
-                client), job.observer());
+                new ServerCalls(her, companion, lane, task -> running.job = task), client), observer);
         Constants.LOG.info("[numen-program] {} runs {} on the server for {} ({} chars)", companion, request.programId(),
-                job.owner(), request.code().length());
+                owner, request.code().length());
         running.program = new Program(request.programId(), request.code(),
-                new ProgramPort(job.her(), request.modules(), calls), new SerialExecutor(THREADS), outcome -> {
-                    // 程序以任何方式结束(跑完、出错、顶掉、切断、主人断线)都经这里:它等着的反向请求在这一处撤掉
+                new ProgramPort(her, request.modules(), calls), new SerialExecutor(THREADS), outcome -> {
+                    // 程序以任何方式结束(跑完、出错、停下、切断、主人断线)都经这里:它等着的反向请求在这一处撤掉
                     client.close();
-                    // 排回执、摘登记、轮到排着的下一段开跑在同一把锁里做完:看登记的人(准入、idle、running)要么看见它还在跑、
-                    // 回执还没排,要么看见它不在了、回执已经排着
+                    // 排回执与摘登记在同一把锁里做完:看登记的人(准入、idle、running)要么看见它还在跑、回执还没排,
+                    // 要么看见它不在了、回执已经排着
                     synchronized (RUNNING) {
                         lane.post(() -> {
-                            job.observer().ended(outcome);
-                            job.ended().accept(outcome);
+                            observer.ended(outcome);
+                            ended.accept(outcome);
                         });
                         lane.close();
-                        RUNNING.remove(companion, running);
-                        Waiting next = WAITING.remove(companion);
-                        if (next != null) {
-                            begin(next);
-                        }
+                        RUNNING.computeIfPresent(companion, (id, mine) -> {
+                            mine.remove(running);
+                            return mine.isEmpty() ? null : mine;
+                        });
                     }
                 });
-        RUNNING.put(companion, running);
-        LANES.put(companion, lane);
+        RUNNING.computeIfAbsent(companion, id -> new CopyOnWriteArrayList<>()).add(running);
+        LANES.compute(companion, (id, lanes) -> {
+            List<MainQueue.Lane> kept = lanes == null ? new CopyOnWriteArrayList<>() : lanes;
+            kept.removeIf(MainQueue.Lane::finished);
+            kept.add(lane);
+            return kept;
+        });
         running.program.start();
     }
 
@@ -215,42 +225,49 @@ public final class ServerPrograms {
      * 服务端自己起的一段程序(管理员的 {@code /numen drive}):用她能用的模块;
      * 它调的客户端函数照样向她的主人的客户端发反向请求(主人不在线就是一条失败)。整张回执经 {@code receipt} 交回一次。
      *
-     * @param tag       程序编号的前缀,日志里认它,也是它的描述
+     * @param tag       程序的标签,日志里认它,也是它的描述
      * @param transport 反向请求怎么到主人的客户端
      */
     public static void launch(NumenPlayer her, String tag, String code, ClientTransport transport,
                               Consumer<String> receipt) {
         UUID owner = her.getOwnerUuid() != null ? her.getOwnerUuid() : her.getUUID();
-        run(her, her.getUUID(), owner, new Request(tag + "-" + UUID.randomUUID(), code, tag, Modules.of(her.getUUID()),
-                false), transport, CallObserver.NONE, () -> { }, outcome -> receipt.accept(outcome.receipt()));
+        run(her, her.getUUID(), owner, new Request(Program.newId(), code, tag, Modules.of(her.getUUID()), false),
+                transport, CallObserver.NONE, () -> { }, outcome -> receipt.accept(outcome.receipt()));
     }
 
-    /** 能不能再开一段:不能就是给模型的那句话。同伴自己在跑的那一段不算在上限里:新的顶掉它,不是再多一段。 */
-    private static String admit(NumenPlayer her, UUID companion, UUID owner) {
-        long mine = RUNNING.values().stream().filter(r -> r.owner.equals(owner) && !r.companion.equals(companion))
-                .count();
+    /** 能不能再开一段:不能就是给模型的那句话。同伴自己的程序一样算在上限里。 */
+    private static String admit(UUID owner) {
+        long mine = RUNNING.values().stream().flatMap(List::stream).filter(r -> r.owner.equals(owner)).count();
         if (mine >= ProgramLimits.PER_OWNER) {
             return mine + " programs of yours are running on the server, the most one owner may have at a time ("
                     + ProgramLimits.PER_OWNER + "); wait for one to end";
         }
-        if (RUNNING.size() - (RUNNING.containsKey(companion) ? 1 : 0) >= ProgramLimits.SERVER_WIDE) {
+        if (RUNNING.values().stream().mapToInt(List::size).sum() >= ProgramLimits.SERVER_WIDE) {
             return "the server is running as many programs as it allows (" + ProgramLimits.SERVER_WIDE
                     + "); try again in a moment";
         }
         return null;
     }
 
-    /** 服务端发出了一条事件(发事件的那一刻、主线程上):是在跑的程序派的活的收尾就交给它。 */
+    /** 这只同伴名下编号为 {@code programId} 的在跑的程序;没有是 null。 */
+    private static Running find(UUID companion, String programId) {
+        List<Running> mine = RUNNING.get(companion);
+        return mine == null ? null : mine.stream().filter(r -> r.programId.equals(programId)).findFirst().orElse(null);
+    }
+
+    /** 服务端发出了一条事件(发事件的那一刻、主线程上):是她在跑的哪一段程序派的活的收尾,就交给它。 */
     private static boolean watch(UUID companion, EventQueue.Entry entry) {
-        Running running = RUNNING.get(companion);
-        if (running == null) {
+        List<Running> mine = RUNNING.get(companion);
+        ScriptCall.Finish finish = mine == null ? null : NumenEvents.finishOf(entry);
+        if (finish == null) {
             return false;
         }
-        ScriptCall.Finish finish = NumenEvents.finishOf(entry);
-        if (finish != null && finish.task().equals(running.claimed)) {
-            running.claimed = null;
-            running.program.taskFinished(entry);
-            return true;
+        for (Running running : mine) {
+            if (finish.task().equals(running.claimedTask())) {
+                running.job = null;
+                running.program.taskFinished(entry);
+                return true;
+            }
         }
         return false;
     }
@@ -259,7 +276,7 @@ public final class ServerPrograms {
     public static void tick() {
         ticks++;
         QUEUE.drain(ProgramLimits.TICK_NANOS_ALL, ProgramLimits.TICK_NANOS_PER_PROGRAM);
-        RUNNING.values().forEach(r -> r.client.expire());
+        RUNNING.values().forEach(mine -> mine.forEach(r -> r.client.expire()));
     }
 
     /**
@@ -272,13 +289,21 @@ public final class ServerPrograms {
     }
 
     /**
-     * 替这一只同伴的程序推进(GameTest 的用例在主线程上要当场读到回执):不看预算,执行它的车道此刻排着的调用,别的程序的不碰。
+     * 替这一只同伴的程序推进(GameTest 的用例在主线程上要当场读到回执):不看预算,执行她每段程序的车道此刻排着的调用
+     * (摘了登记、回执还排着的也在内),别的同伴的不碰。
      *
      * @return 执行了几个调用
      */
     public static int pump(UUID companion) {
-        MainQueue.Lane lane = LANES.get(companion);
-        return lane == null ? 0 : QUEUE.drain(lane);
+        List<MainQueue.Lane> lanes = LANES.get(companion);
+        if (lanes == null) {
+            return 0;
+        }
+        int ran = 0;
+        for (MainQueue.Lane lane : lanes) {
+            ran += QUEUE.drain(lane);
+        }
+        return ran;
     }
 
     /** 从此按 {@code meter} 量服务端调用花的预算:GameTest 服务器换成按调用次数计的({@link MainQueue#meter})。 */
@@ -287,16 +312,15 @@ public final class ServerPrograms {
     }
 
     /**
-     * 这具身体上的程序此刻是不是停在等外面的事(一次调用的结果、她派的活收尾)上:没有程序在跑,或者它没有任何活在做。
+     * 这具身体上的程序此刻是不是都停在等外面的事(一次调用的结果、她派的活收尾)上:没有程序在跑,或者每一段都没有任何活在做。
      * 没有服务器刻的地方(单测、GameTest 的用例)推进车道时据此知道什么时候不用再推了:先看这个、再 {@link #pump},
      * 闲着又没有调用可执行才算停稳。
      */
     public static boolean idle(UUID companion) {
-        Running running;
         synchronized (RUNNING) {
-            running = RUNNING.get(companion);
+            List<Running> mine = RUNNING.get(companion);
+            return mine == null || mine.stream().allMatch(r -> r.program.idle());
         }
-        return running == null || running.program == null || running.program.idle();
     }
 
     /**
@@ -306,8 +330,8 @@ public final class ServerPrograms {
     public static String busy() {
         List<UUID> computing;
         synchronized (RUNNING) {
-            computing = RUNNING.values().stream().filter(r -> r.program != null && !r.program.idle())
-                    .map(r -> r.companion).toList();
+            computing = RUNNING.values().stream().flatMap(List::stream).filter(r -> !r.program.idle())
+                    .map(r -> r.companion).distinct().toList();
         }
         return computing.isEmpty() ? null : "programs still computing on " + computing;
     }
@@ -320,49 +344,61 @@ public final class ServerPrograms {
     }
 
     /**
-     * 她在跑的程序此刻的样子,{@code <running_program>} 照它写;没有程序在跑是 null。
+     * 她在跑的程序此刻的样子,按开跑先后,{@code <running_program>} 与 {@code numen.tasks()} 照它写;没有程序在跑是空表。
      */
-    public static RuntimeState.RunningProgram view(UUID companion) {
-        Running running = RUNNING.get(companion);
-        return running == null ? null : new RuntimeState.RunningProgram(running.description, running.startedMs,
-                running.program.calls(), running.claimed);
+    public static List<RuntimeState.RunningProgram> view(UUID companion) {
+        List<Running> mine = RUNNING.get(companion);
+        return mine == null ? List.of() : mine.stream().map(r -> new RuntimeState.RunningProgram(r.programId,
+                r.description, r.startedMs, r.program.calls(), r.claimedTask())).toList();
     }
 
     /**
-     * 这一轮被切断:这段程序当场停下({@code stopBody} 见 {@link Program#cancel});它是排着等上一段的,就不再开跑,以停下收场。
-     * 不是这一段(已经结束了、换了一段)不理。
+     * 这一轮被切断:这段程序当场停下({@code stopBody} 见 {@link Program#cancel})。不是在跑的程序(已经结束了)不理。
      */
     public static void cutOff(UUID companion, String programId, boolean stopBody) {
-        Waiting waiting = WAITING.get(companion);
-        if (waiting != null && waiting.request().programId().equals(programId) && WAITING.remove(companion, waiting)) {
-            waiting.ended().accept(Program.Outcome.stoppedBeforeStart(Program.CUT_OFF));
-            return;
-        }
-        Running running = RUNNING.get(companion);
-        if (running != null && running.programId.equals(programId)) {
-            running.program.cancel(stopBody);
+        Running running = find(companion, programId);
+        if (running != null) {
+            running.program.cancel(Program.CUT_OFF, stopBody);
         }
     }
 
-    /** 这具身体离开世界:在跑的程序收掉(它等的活已由任务槽收尾)。 */
+    /**
+     * 按编号停下她的一段程序({@code numen.stop}):程序当场停下;它正等着的那件身体活若确实是槽里在做的那件,一起叫停
+     * ({@link CompanionTickDispatcher#stopActive}),回执照实说。服务端主线程。
+     *
+     * @param cause 谁叫停的:写进程序的回执,叫停身体活时也是那件活的停因
+     * @return 停了什么;她没有这个编号的程序在跑是 null
+     */
+    public static Stopped stop(NumenPlayer her, String programId, TaskRecord.StopCause cause) {
+        Running running = find(her.getUUID(), programId);
+        if (running == null) {
+            return null;
+        }
+        TaskRecord<?> active = CompanionTickDispatcher.currentTaskFor(her.getUUID());
+        String job = running.job;
+        boolean stopBody = job != null && active != null && job.equals(active.publicId());
+        if (stopBody) {
+            CompanionTickDispatcher.stopActive(her, cause);
+        }
+        running.program.cancel(cause.words(), stopBody);
+        return new Stopped(programId, stopBody ? job : null);
+    }
+
+    /** 这具身体离开世界:在跑的程序收掉(它们等的活已由任务槽收尾)。 */
     public static void stop(NumenPlayer her) {
         cancelAll(her.getUUID());
     }
 
-    /** 她的主人不在场了({@code OwnerPresence}):她在跑的那段程序收掉。 */
+    /** 她的主人不在场了({@code OwnerPresence}):她在跑的程序收掉。 */
     public static void ownerGone(UUID companion) {
         cancelAll(companion);
     }
 
-    /** 她的程序全部收掉:排着等的那段先以停下收场(它不再开跑),再切断在跑的那段。 */
+    /** 她的程序全部切断。 */
     private static void cancelAll(UUID companion) {
-        Waiting waiting = WAITING.remove(companion);
-        if (waiting != null) {
-            waiting.ended().accept(Program.Outcome.stoppedBeforeStart(Program.CUT_OFF));
-        }
-        Running running = RUNNING.get(companion);
-        if (running != null) {
-            running.program.cancel(false);
+        List<Running> mine = RUNNING.get(companion);
+        if (mine != null) {
+            mine.forEach(r -> r.program.cancel(Program.CUT_OFF, false));
         }
     }
 
