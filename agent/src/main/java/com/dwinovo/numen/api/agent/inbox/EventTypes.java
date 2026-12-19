@@ -145,13 +145,13 @@ public final class EventTypes {
      */
     public static final String SERVER_MESSAGE = "server_message";
     /**
-     * 她的一段程序被切断(主人按停止、外接接管、遣散……)、这一批已经作废之后,服务端为它交出的那份回执:程序切断前做了什么、停在哪。
-     * 正文就是服务端写的那份有界回执本身。
+     * 她的一段程序结束了,而没有哪个调用在等它的回执(放在后台跑的、等的时候转到后台的、被下一段顶掉的、被切断的)。正文就是服务端写的
+     * 那份有界回执本身,附程序编号与她写的那一句描述。
      *
-     * <p>走 {@link Delivery#AMBIENT}——她没要求这份回执,但身体做了的事必须让她知道:随下一次调模型捎带。不叫醒她:切断本来就是主人
-     * 的决定(停止键之后停牌要等主人再开口),为一份"你刚才被打断时做了什么"多开一轮没有意义。不进聊天流:对话里主人已经看见自己按了停止。
+     * <p>走 {@link Delivery#NOTICE}:自己结束的(跑完、出错、撞上调用或时长的上限)由发送方标成急件,叫醒她接着办;被停下的(顶掉、
+     * 切断)不叫醒——停的一方本来就是她自己或主人,回执随下一次调模型捎带,她仍知道它停之前做了什么。不进聊天流。
      */
-    public static final String PROGRAM_STOPPED = "program_stopped";
+    public static final String PROGRAM_ENDED = "program_ended";
     /** 队列满了丢掉了几条——丢弃可以,无声消失不行。 */
     public static final String DROPPED = "dropped";
     /**
@@ -388,8 +388,8 @@ public final class EventTypes {
         register(new Type(TALK, s -> s, s -> null, false, false, Delivery.AMBIENT, false));
         // 服务端对她说的话:同一行,捎带投递,随下一次调模型交出去,自己不开一轮。
         register(new Type(SERVER_MESSAGE, s -> s, s -> null, false, false, Delivery.AMBIENT, false));
-        // 被切断的程序交出的回执:同一行,捎带投递
-        register(new Type(PROGRAM_STOPPED, s -> s, s -> null, false, false, Delivery.AMBIENT, false));
+        // 没人等的程序回执:同一行,知会档,急不急由发送方按程序怎么结束定
+        register(new Type(PROGRAM_ENDED, s -> s, s -> null, false, false, Delivery.NOTICE, false));
     }
 
     private EventTypes() {}

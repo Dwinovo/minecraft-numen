@@ -6,6 +6,7 @@ import com.dwinovo.numen.api.agent.request.RuntimeState;
 import com.dwinovo.numen.api.agent.request.TaskReport;
 import com.dwinovo.numen.api.entity.NumenPlayer;
 import com.dwinovo.numen.api.network.payload.RequestStatePayload;
+import com.dwinovo.numen.api.program.ServerPrograms;
 import com.dwinovo.numen.api.task.Activity;
 import com.dwinovo.numen.api.text.ServerLang;
 import net.minecraft.server.MinecraftServer;
@@ -76,6 +77,7 @@ final class BodyReports {
                     ServerPlayer owner = body == null ? null : body.resolveOwnerPlayer();
                     return owner == null ? null : ServerLang.languageName(ServerLang.localeOf(owner));
                 },
-                () -> server.overworld().getDayTime())));
+                () -> server.overworld().getDayTime(),
+                () -> ServerPrograms.view(id))));
     }
 }
