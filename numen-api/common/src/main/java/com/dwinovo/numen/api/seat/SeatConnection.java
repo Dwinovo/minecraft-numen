@@ -58,10 +58,6 @@ final class SeatConnection {
         peer.onRequest(SeatMethods.SEAT_OPEN, this::open);
         peer.onRequest(SeatMethods.CATALOG_GET, in -> seat(in).catalog());
         peer.onRequest(SeatMethods.PROGRAM_RUN, this::run);
-        peer.onRequest(SeatMethods.PROGRAM_INTERRUPT, in -> {
-            seat(in).interrupt(Params.string(in.params(), "program"), Params.string(in.params(), "why"));
-            return new JsonObject();
-        });
         peer.onRequest(SeatMethods.PROGRAM_CUT, in -> {
             seat(in).cut(Params.string(in.params(), "program"), Params.bool(in.params(), "stop_body", false));
             return new JsonObject();
@@ -133,6 +129,22 @@ final class SeatConnection {
         JsonObject params = event.toJson();
         params.addProperty("unread_contacts", unreadContacts);
         notify(SeatMethods.EVENTS_NEW, params);
+    }
+
+    /**
+     * 一段经这条连接起、受理了的程序结束了。
+     *
+     * @return 送出去了;连接已经断了是 false,结局由调用方存进她的队列
+     */
+    boolean programEnded(UUID companion, ProgramResult result) {
+        JsonObject params = result.toJson();
+        params.addProperty("companion", companion.toString());
+        try {
+            peer.notify(SeatMethods.PROGRAM_ENDED, params, out);
+            return true;
+        } catch (IOException gone) {
+            return false;
+        }
     }
 
     /** 她这一轮为这段聊天里的消息在忙了(或不忙了)。 */
@@ -443,9 +455,12 @@ final class SeatConnection {
 
     private JsonElement run(RpcPeer.Incoming in) throws Exception {
         Seat seat = seat(in);
-        ProgramResult result = seat.run(this, Params.string(in.params(), "program"),
-                Params.requiredInteger(in.params(), "generation"), Params.string(in.params(), "code"));
-        return result.toJson();
+        Optional<ProgramResult> refused = seat.run(this, Params.string(in.params(), "program"),
+                Params.requiredInteger(in.params(), "generation"), Params.string(in.params(), "code"),
+                Params.string(in.params(), "description"));
+        JsonObject o = refused.map(ProgramResult::toJson).orElseGet(JsonObject::new);
+        o.addProperty("accepted", refused.isEmpty());
+        return o;
     }
 
     private JsonElement searchApi(RpcPeer.Incoming in) throws Exception {

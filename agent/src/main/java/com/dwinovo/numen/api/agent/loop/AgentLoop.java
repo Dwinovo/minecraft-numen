@@ -124,7 +124,8 @@ public final class AgentLoop {
      * 逐条推进的话第一条急件就开了 run,只带走已经到的那几条。
      *
      * <p>一批工具调用还没结算时,入了队的每一条都转给工具口({@link ToolPort#arrived}),带着队列的急件规则算出的急不急:
-     * 一段程序在服务端跑着,急件让它停在调用之间。她派的活的收尾在服务端就交给了等它的程序(写进回执),不会作为一条输入到这里。
+     * 在飞的是一段程序或一次等主人作答的提问,急件就抢先它(程序转到后台接着跑)。她派的活的收尾在服务端就交给了等它的程序(写进回执),
+     * 不会作为一条输入到这里。
      *
      * <p>来自主人的插话解开 {@link Hold.Release#OWNER_SPOKE} 那几种停牌,急件解开 FAILED。死着、外接驾驶时也照收:
      * 条目盖着真实时间戳,之后模型看得出哪些是那期间发生的。
@@ -172,7 +173,7 @@ public final class AgentLoop {
 
     /**
      * 外接大脑的一次调用(一段程序):内核闲着时交给同一个工具口执行,结果交给 {@code done},不进会话历史。执行期间入队的条目
-     * 同样转给工具口——等身体收尾、被急件停在调用之间,和内脑自己的调用是同一个等法;这期间内核不开 run。切断({@link #halt})
+     * 同样转给工具口——等的时候被急件抢先、放在后台跑,和内脑自己的调用是同一个等法;这期间内核不开 run。切断({@link #halt})
      * 照样收工具口,程序交出停在哪一行的回执。
      *
      * @return 收下了;内核手上有 run、或已有一个外接调用在跑时不收,{@code done} 不会被调
@@ -777,7 +778,7 @@ public final class AgentLoop {
         double progress = phase == Phase.COMPACT ? 1.0 - Math.exp(-(compactChars / 4.0) / 1200.0) : 0.0;
         Hold hold = hold();
         return new LoopStatus(phase, hold, hold != null && hold == stopped ? stoppedReason : null,
-                host.bodyTaskRunning(), inbox.chatPreview(), progress, activity());
+                host.backgroundWork(), inbox.chatPreview(), progress, activity());
     }
 
     // ---- 内部 ----

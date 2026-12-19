@@ -3,6 +3,7 @@ package com.dwinovo.numen.api.program;
 import com.dwinovo.numen.api.Constants;
 import com.dwinovo.numen.api.agent.inbox.EventQueue;
 import com.dwinovo.numen.api.agent.loop.Program;
+import com.dwinovo.numen.api.agent.request.RuntimeState;
 import com.dwinovo.numen.script.ScriptCall;
 import com.dwinovo.numen.api.store.SerialExecutor;
 import com.dwinovo.numen.api.Internal;
@@ -13,6 +14,7 @@ import com.dwinovo.numen.api.script.Modules;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executor;
@@ -29,8 +31,12 @@ import java.util.function.Consumer;
  *   <li>{@link ProgramCalls}:一次调用在哪一端执行——{@link ServerCalls} 排进主线程的车道({@link MainQueue}),
  *       {@link ClientCalls} 向主人客户端发反向请求({@link ClientTransport}),{@link RoutedCalls} 按函数的端分流;</li>
  *   <li>{@link Modules}:这段程序能用的模块(随模组与插件发布的内置模块),程序用到一个才去读那个模块;</li>
- *   <li>这里:登记在跑的程序、准入(每只同伴一段,每位主人、全服各有上限)、把服务端发出的事件交给程序、停、清理。</li>
+ *   <li>这里:登记在跑的程序、准入(每只同伴一段,每位主人、全服各有上限)、新的一段顶掉在跑的、把她派的活的收尾交给程序、停、清理。</li>
  * </ul>
+ *
+ * <h2>一具身体一段程序</h2>
+ * 同伴已有一段在跑时来了新的:新的立刻受理,旧的被请停在调用之间({@link #REPLACED}),等它交出结局新的才开跑;
+ * 旧的还没交出结局时又来一段,排着的那段没跑就以停下收场。她派的身体活不在这里停:它有自己的替换规矩。
  *
  * <h2>线程</h2>
  * 程序与它的虚拟机在自己的线程上,服务端主线程只在每刻开头执行车道里排着的调用({@link #tick}),<b>从不等程序</b>。
@@ -53,33 +59,46 @@ public final class ServerPrograms {
         final UUID companion;
         final UUID owner;
         final String programId;
+        final String description;
+        final long startedMs = System.currentTimeMillis();
         final MainQueue.Lane lane;
         /** 这段程序等着的反向请求:每刻查期限、程序结束时撤掉。 */
         final ClientCalls client;
         Program program;
         volatile String claimed;
 
-        Running(UUID companion, UUID owner, String programId, MainQueue.Lane lane, ClientCalls client) {
+        Running(UUID companion, UUID owner, String programId, String description, MainQueue.Lane lane,
+                ClientCalls client) {
             this.companion = companion;
             this.owner = owner;
             this.programId = programId;
+            this.description = description;
             this.lane = lane;
             this.client = client;
         }
     }
 
+    /** 一段受理了、排着等上一段交出结局的程序。 */
+    private record Waiting(NumenPlayer her, UUID companion, UUID owner, Request request, ClientTransport transport,
+                           CallObserver observer, Consumer<Program.Outcome> ended) {}
+
     /**
      * 一次跑程序的请求。
      *
+     * @param description    她写的这段程序做什么的那一句(管理员的 drive 是程序编号的前缀):{@code <running_program>} 与它的
+     *                       {@code program_ended} 事件读它
      * @param modules        这段程序能用的模块
      * @param reportsToModel 回执是给模型看的(她的大脑、GameTest 与单测里扮大脑的):程序等着的那件活的收尾就写进回执,
      *                       不再作为事件另送。管理员的 drive 没有模型读回执,它派的活的收尾照常作为事件送到她手里
      */
-    public record Request(String programId, String code, Modules modules, boolean reportsToModel) {}
+    public record Request(String programId, String code, String description, Modules modules,
+                          boolean reportsToModel) {}
 
     private static final MainQueue QUEUE = new MainQueue();
     /** 在跑的程序,按同伴:一只同伴同一时刻至多一段。 */
     private static final Map<UUID, Running> RUNNING = new ConcurrentHashMap<>();
+    /** 顶掉在跑的那一段而排着的程序,按同伴:至多一段,又来一段就换掉它。 */
+    private static final Map<UUID, Waiting> WAITING = new ConcurrentHashMap<>();
     /** 每只同伴最近一段程序的车道:程序摘了登记之后,它的回执还在车道里排着,{@link #pump(UUID)} 从这里找到它。 */
     private static final Map<UUID, MainQueue.Lane> LANES = new ConcurrentHashMap<>();
     /** 每段程序的执行体各用虚拟线程:停在等结果上不占平台线程。 */
@@ -92,11 +111,15 @@ public final class ServerPrograms {
         ServerLifecycle.onStopped(ServerPrograms::dropAll);
     }
 
+    /** 一段程序被下一段顶掉时给它的原因,写进它的回执。 */
+    public static final String REPLACED = "replaced by the next program";
+
     private ServerPrograms() {}
 
     /**
-     * 跑一段程序。结局({@link Program.Outcome})经 {@code done} 恰好交回一次,在服务端主线程上:跑完的回执;同伴已有一段在跑、
-     * 主人或全服到了并发上限,当场是一张失败的回执。
+     * 跑一段程序。受理就当场 {@code accepted}(服务端主线程上),之后结局({@link Program.Outcome})经 {@code ended} 恰好交回一次,
+     * 也在服务端主线程上:跑完的回执,或被顶掉、被切断的回执。主人或全服到了并发上限,当场只有 {@code ended},一张失败的回执,
+     * 没有 {@code accepted}。同伴自己在跑的那一段不占上限:新的受理后顶掉它,见类说明。
      *
      * @param her       她的身体;没有世界的单测是 null
      * @param companion 她的 UUID
@@ -105,44 +128,72 @@ public final class ServerPrograms {
      * @param observer  看着它的每次调用
      */
     public static void run(NumenPlayer her, UUID companion, UUID owner, Request request, ClientTransport transport,
-                           CallObserver observer, Consumer<Program.Outcome> done) {
-        MainQueue.Lane lane = QUEUE.lane();
-        ClientCalls client = new ClientCalls(companion, lane, transport, () -> ticks);
-        Running running = new Running(companion, owner, request.programId(), lane, client);
+                           CallObserver observer, Runnable accepted, Consumer<Program.Outcome> ended) {
+        Waiting job = new Waiting(her, companion, owner, request, transport, observer, ended);
         String refused;
+        Running replaced = null;
+        Waiting superseded = null;
         synchronized (RUNNING) {
             refused = admit(her, companion, owner);
             if (refused == null) {
-                RUNNING.put(companion, running);
-                LANES.put(companion, lane);
+                replaced = RUNNING.get(companion);
+                if (replaced == null) {
+                    begin(job);
+                } else {
+                    superseded = WAITING.put(companion, job);
+                }
             }
         }
         if (refused != null) {
-            running.lane.close();
-            done.accept(Program.Outcome.refused(refused));
+            ended.accept(Program.Outcome.refused(refused));
             return;
         }
+        accepted.run();
+        if (superseded != null) {
+            superseded.ended().accept(Program.Outcome.stoppedBeforeStart(REPLACED));
+        }
+        if (replaced != null) {
+            replaced.program.replace(REPLACED);
+        }
+    }
+
+    /**
+     * 这段程序登记成这只同伴在跑的那一段并开跑({@link #RUNNING} 的锁里:登记、造程序、让它开跑是一步,看见它登记的人一定也看见
+     * 它的程序、之后叫它停的一定排在它开跑之后)。
+     */
+    private static void begin(Waiting job) {
+        UUID companion = job.companion();
+        Request request = job.request();
+        MainQueue.Lane lane = QUEUE.lane();
+        ClientCalls client = new ClientCalls(companion, lane, job.transport(), () -> ticks);
+        Running running = new Running(companion, job.owner(), request.programId(), request.description(), lane, client);
         ProgramCalls calls = new ObservedCalls(new RoutedCalls(
-                new ServerCalls(her, companion, running.lane,
-                        job -> running.claimed = request.reportsToModel() ? job : null),
-                client), observer);
+                new ServerCalls(job.her(), companion, lane,
+                        task -> running.claimed = request.reportsToModel() ? task : null),
+                client), job.observer());
         Constants.LOG.info("[numen-program] {} runs {} on the server for {} ({} chars)", companion, request.programId(),
-                owner, request.code().length());
+                job.owner(), request.code().length());
         running.program = new Program(request.programId(), request.code(),
-                new ProgramPort(her, request.modules(), calls), new SerialExecutor(THREADS), outcome -> {
-                    // 程序以任何方式结束(跑完、出错、打断、切断、主人断线)都经这里:它等着的反向请求在这一处撤掉
+                new ProgramPort(job.her(), request.modules(), calls), new SerialExecutor(THREADS), outcome -> {
+                    // 程序以任何方式结束(跑完、出错、顶掉、切断、主人断线)都经这里:它等着的反向请求在这一处撤掉
                     client.close();
-                    // 排回执与摘登记在同一把锁里做完:看登记的人(准入、idle、running)要么看见它还在跑、回执还没排,
-                    // 要么看见它不在了、回执已经排着。回执一交出去它就不占位了,回调里马上起下一段不会被它挡住
+                    // 排回执、摘登记、轮到排着的下一段开跑在同一把锁里做完:看登记的人(准入、idle、running)要么看见它还在跑、
+                    // 回执还没排,要么看见它不在了、回执已经排着
                     synchronized (RUNNING) {
-                        running.lane.post(() -> {
-                            observer.ended(outcome);
-                            done.accept(outcome);
+                        lane.post(() -> {
+                            job.observer().ended(outcome);
+                            job.ended().accept(outcome);
                         });
-                        running.lane.close();
+                        lane.close();
                         RUNNING.remove(companion, running);
+                        Waiting next = WAITING.remove(companion);
+                        if (next != null) {
+                            begin(next);
+                        }
                     }
                 });
+        RUNNING.put(companion, running);
+        LANES.put(companion, lane);
         running.program.start();
     }
 
@@ -150,38 +201,35 @@ public final class ServerPrograms {
      * 服务端自己起的一段程序(管理员的 {@code /numen drive}):用她能用的模块;
      * 它调的客户端函数照样向她的主人的客户端发反向请求(主人不在线就是一条失败)。整张回执经 {@code receipt} 交回一次。
      *
-     * @param tag       程序编号的前缀,日志里认它
+     * @param tag       程序编号的前缀,日志里认它,也是它的描述
      * @param transport 反向请求怎么到主人的客户端
      */
     public static void launch(NumenPlayer her, String tag, String code, ClientTransport transport,
                               Consumer<String> receipt) {
         UUID owner = her.getOwnerUuid() != null ? her.getOwnerUuid() : her.getUUID();
-        run(her, her.getUUID(), owner, new Request(tag + "-" + UUID.randomUUID(), code, Modules.of(her.getUUID()),
-                false), transport, CallObserver.NONE, outcome -> receipt.accept(outcome.receipt()));
+        run(her, her.getUUID(), owner, new Request(tag + "-" + UUID.randomUUID(), code, tag, Modules.of(her.getUUID()),
+                false), transport, CallObserver.NONE, () -> { }, outcome -> receipt.accept(outcome.receipt()));
     }
 
-    /** 能不能再开一段:不能就是给模型的那句话。 */
+    /** 能不能再开一段:不能就是给模型的那句话。同伴自己在跑的那一段不算在上限里:新的顶掉它,不是再多一段。 */
     private static String admit(NumenPlayer her, UUID companion, UUID owner) {
-        if (RUNNING.containsKey(companion)) {
-            return "another program is already running on " + (her == null ? "this companion"
-                    : her.getName().getString()) + " on the server; wait for it to end";
-        }
-        long mine = RUNNING.values().stream().filter(r -> r.owner.equals(owner)).count();
+        long mine = RUNNING.values().stream().filter(r -> r.owner.equals(owner) && !r.companion.equals(companion))
+                .count();
         if (mine >= ProgramLimits.PER_OWNER) {
             return mine + " programs of yours are running on the server, the most one owner may have at a time ("
                     + ProgramLimits.PER_OWNER + "); wait for one to end";
         }
-        if (RUNNING.size() >= ProgramLimits.SERVER_WIDE) {
+        if (RUNNING.size() - (RUNNING.containsKey(companion) ? 1 : 0) >= ProgramLimits.SERVER_WIDE) {
             return "the server is running as many programs as it allows (" + ProgramLimits.SERVER_WIDE
                     + "); try again in a moment";
         }
         return null;
     }
 
-    /** 服务端发出了一条事件(发事件的那一刻、主线程上):归程序的收尾交给它,别的让它判断要不要停。 */
+    /** 服务端发出了一条事件(发事件的那一刻、主线程上):是在跑的程序派的活的收尾就交给它。 */
     private static boolean watch(UUID companion, EventQueue.Entry entry) {
         Running running = RUNNING.get(companion);
-        if (running == null || running.program == null) {
+        if (running == null) {
             return false;
         }
         ScriptCall.Finish finish = NumenEvents.finishOf(entry);
@@ -190,7 +238,6 @@ public final class ServerPrograms {
             running.program.taskFinished(entry);
             return true;
         }
-        running.program.arrived(entry);
         return false;
     }
 
@@ -258,16 +305,25 @@ public final class ServerPrograms {
         }
     }
 
-    /** 让她正在跑的这段程序停在调用之间,{@code why} 是给模型的原因。不是这一段(已经结束了、换了一段)不理。 */
-    public static void interrupt(UUID companion, String programId, String why) {
+    /**
+     * 她在跑的程序此刻的样子,{@code <running_program>} 照它写;没有程序在跑是 null。
+     */
+    public static RuntimeState.RunningProgram view(UUID companion) {
         Running running = RUNNING.get(companion);
-        if (running != null && running.programId.equals(programId)) {
-            running.program.interrupt(why);
-        }
+        return running == null ? null : new RuntimeState.RunningProgram(running.description, running.startedMs,
+                running.program.calls(), running.claimed);
     }
 
-    /** 这一轮被切断:这段程序当场停下。{@code stopBody} 见 {@link Program#cancel}。不是这一段不理。 */
+    /**
+     * 这一轮被切断:这段程序当场停下({@code stopBody} 见 {@link Program#cancel});它是排着等上一段的,就不再开跑,以停下收场。
+     * 不是这一段(已经结束了、换了一段)不理。
+     */
     public static void cutOff(UUID companion, String programId, boolean stopBody) {
+        Waiting waiting = WAITING.get(companion);
+        if (waiting != null && waiting.request().programId().equals(programId) && WAITING.remove(companion, waiting)) {
+            waiting.ended().accept(Program.Outcome.stoppedBeforeStart(Program.CUT_OFF));
+            return;
+        }
         Running running = RUNNING.get(companion);
         if (running != null && running.programId.equals(programId)) {
             running.program.cancel(stopBody);
@@ -276,14 +332,20 @@ public final class ServerPrograms {
 
     /** 这具身体离开世界:在跑的程序收掉(它等的活已由任务槽收尾)。 */
     public static void stop(NumenPlayer her) {
-        Running running = RUNNING.get(her.getUUID());
-        if (running != null) {
-            running.program.cancel(false);
-        }
+        cancelAll(her.getUUID());
     }
 
     /** 她的主人不在场了({@code OwnerPresence}):她在跑的那段程序收掉。 */
     public static void ownerGone(UUID companion) {
+        cancelAll(companion);
+    }
+
+    /** 她的程序全部收掉:排着等的那段先以停下收场(它不再开跑),再切断在跑的那段。 */
+    private static void cancelAll(UUID companion) {
+        Waiting waiting = WAITING.remove(companion);
+        if (waiting != null) {
+            waiting.ended().accept(Program.Outcome.stoppedBeforeStart(Program.CUT_OFF));
+        }
         Running running = RUNNING.get(companion);
         if (running != null) {
             running.program.cancel(false);
@@ -292,7 +354,7 @@ public final class ServerPrograms {
 
     /** 服务器停了:所有程序收掉,排着的调用作废。 */
     private static void dropAll() {
-        RUNNING.values().forEach(r -> r.program.cancel(false));
+        Set.copyOf(RUNNING.keySet()).forEach(ServerPrograms::cancelAll);
         RUNNING.clear();
         LANES.clear();
         QUEUE.clear();
