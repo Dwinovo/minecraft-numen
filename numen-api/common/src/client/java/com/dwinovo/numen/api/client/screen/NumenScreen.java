@@ -212,6 +212,8 @@ public final class NumenScreen extends Screen {
                         @Override public int top() { return top; }
                         @Override public int panelW() { return panelW; }
                         @Override public int panelH() { return panelH; }
+                        @Override public int virtualW() { return width; }
+                        @Override public int virtualH() { return height; }
                         @Override public UUID uuid() { return solo(); }
                         @Override public void rebuild() { NumenScreen.this.rebuild(); }
                         @Override public void close() { settings.hide(); }
