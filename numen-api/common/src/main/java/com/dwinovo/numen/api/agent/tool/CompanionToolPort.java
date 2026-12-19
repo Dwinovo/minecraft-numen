@@ -49,10 +49,13 @@ public final class CompanionToolPort implements ToolPort, SerialCalls.Port {
 
     /** 一段派出去、结局还没回来的程序。 */
     private static final class Launched {
+        /** 派它的那次工具调用的编号:哪次调用在等它;程序自己的编号是登记它的那个键。 */
+        final String callId;
         final String description;
         Route route = Route.FOREGROUND;
 
-        Launched(String description) {
+        Launched(String callId, String description) {
+            this.callId = callId;
             this.description = description;
         }
     }
@@ -65,7 +68,7 @@ public final class CompanionToolPort implements ToolPort, SerialCalls.Port {
     private final LateEnd lateEnd;
     private final SerialCalls calls;
 
-    /** 派出去、结局还没回来的程序,按编号,先派的在前。 */
+    /** 派出去、结局还没回来的程序,按程序的编号,先派的在前。 */
     private final Map<String, Launched> launched = new LinkedHashMap<>();
     /** 在飞的那一个的回报口;没有在飞的是 null。 */
     private java.util.function.Consumer<SerialCalls.Settled> inFlightDone;
@@ -109,10 +112,7 @@ public final class CompanionToolPort implements ToolPort, SerialCalls.Port {
         List<String> ids = calls.cancel();
         inFlightDone = null;
         abandonTool();
-        // 后派的先切:排着等前一段的那一段不会因前一段停下而开跑
-        List<String> outstanding = new ArrayList<>(launched.keySet());
-        java.util.Collections.reverse(outstanding);
-        for (String id : outstanding) {
+        for (String id : new ArrayList<>(launched.keySet())) {
             launched.get(id).route = Route.LATE;
             programs.cutOff(companion, id, stopBody);
         }
@@ -182,7 +182,7 @@ public final class CompanionToolPort implements ToolPort, SerialCalls.Port {
     @Override
     public boolean preemptible(LlmToolCall call) {
         NumenTool tool = tools.resolve(call.name());
-        return launched.containsKey(call.id()) || tool != null && tool.waitsForOwner();
+        return launchedBy(call.id()) != null || tool != null && tool.waitsForOwner();
     }
 
     /**
@@ -190,10 +190,10 @@ public final class CompanionToolPort implements ToolPort, SerialCalls.Port {
      */
     @Override
     public void preempt(LlmToolCall call, String why) {
-        Launched program = launched.get(call.id());
+        Map.Entry<String, Launched> program = launchedBy(call.id());
         if (program != null) {
-            program.route = Route.LATE;
-            inFlightDone.accept(new SerialCalls.Settled(ToolOutcome.success(why + "; program " + call.id()
+            program.getValue().route = Route.LATE;
+            inFlightDone.accept(new SerialCalls.Settled(ToolOutcome.success(why + "; program " + program.getKey()
                     + " moved to the background and keeps running; its receipt arrives as a program_ended event."),
                     null, List.of(), why));
             return;
@@ -251,23 +251,34 @@ public final class CompanionToolPort implements ToolPort, SerialCalls.Port {
      * 调用的结果。不放后台的:回执是这次调用的结果,除非等的时候被抢先或切断,那样走晚到。
      */
     private void launch(LlmToolCall call, ScriptTool.Program program, java.util.function.Consumer<SerialCalls.Settled> landed) {
-        Launched mine = new Launched(program.description());
-        launched.put(call.id(), mine);
-        programs.run(companion, call.id(), program.code(), program.description(), () -> {
+        String programId;
+        do {
+            programId = Program.newId();
+        } while (launched.containsKey(programId));
+        String id = programId;
+        Launched mine = new Launched(call.id(), program.description());
+        launched.put(id, mine);
+        programs.run(companion, id, program.code(), program.description(), () -> {
             if (program.runInBackground() && mine.route == Route.FOREGROUND) {
                 mine.route = Route.LATE;
-                landed.accept(SerialCalls.Settled.of(ToolOutcome.success("Program " + call.id() + " is running in the "
+                landed.accept(SerialCalls.Settled.of(ToolOutcome.success("Program " + id + " is running in the "
                         + "background. Its receipt arrives as an <event kind=\"program_ended\"> when it ends; there "
                         + "is no need to check on it or wait.")));
             }
         }, outcome -> {
-            launched.remove(call.id());
+            launched.remove(id);
             if (mine.route == Route.FOREGROUND) {
                 landed.accept(new SerialCalls.Settled(outcome.receipt(), outcome.ending(), outcome.calls(), null));
             } else {
-                lateEnd.ended(call.id(), program.description(), outcome);
+                lateEnd.ended(id, program.description(), outcome);
             }
         });
+    }
+
+    /** 派出这次工具调用的那段程序(编号与账);这次调用没有派程序是 null。 */
+    private Map.Entry<String, Launched> launchedBy(String callId) {
+        return launched.entrySet().stream().filter(program -> program.getValue().callId.equals(callId)).findFirst()
+                .orElse(null);
     }
 
     /** 一个调用的回报口:记一笔,交给 {@code done};在飞时它也是 {@link #preempt} 用的那一个。 */
