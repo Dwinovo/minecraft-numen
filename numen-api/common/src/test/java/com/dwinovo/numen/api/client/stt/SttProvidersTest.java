@@ -44,7 +44,8 @@ class SttProvidersTest {
         // 认不出来的 backend 会静默退回 whisper-http —— 对 WebSocket 那几家等于完全发错
         Set<String> known = Set.of(SttProviders.BACKEND_WHISPER_HTTP,
                 SttProviders.BACKEND_DOUBAO, SttProviders.BACKEND_DASHSCOPE,
-                SttProviders.BACKEND_STEPFUN, SttProviders.BACKEND_STEPFUN_REALTIME);
+                SttProviders.BACKEND_STEPFUN, SttProviders.BACKEND_STEPFUN_REALTIME,
+                SttProviders.BACKEND_DEEPSEEK);
         for (var e : providers()) {
             String backend = str(e.getAsJsonObject(), "backend");
             assertTrue(known.contains(backend),
@@ -84,10 +85,11 @@ class SttProvidersTest {
             if (base.isBlank()) {
                 continue;
             }
-            // 批量型走 http(s),实时流式型走 wss——stepfun 是 HTTP+SSE 批量型,stepfun-realtime 是双向流式。
+            // 批量型走 http(s),实时流式型走 wss——stepfun(HTTP+SSE)与 deepseek(HTTP multipart)是批量型,stepfun-realtime 是双向流式。
             String backend = str(p, "backend");
             boolean realtime = !SttProviders.BACKEND_WHISPER_HTTP.equals(backend)
-                    && !SttProviders.BACKEND_STEPFUN.equals(backend);
+                    && !SttProviders.BACKEND_STEPFUN.equals(backend)
+                    && !SttProviders.BACKEND_DEEPSEEK.equals(backend);
             assertEquals(realtime, base.startsWith("wss://"),
                     str(p, "id") + " 的协议和地址对不上: " + base);
         }
@@ -164,5 +166,27 @@ class SttProvidersTest {
         p.getAsJsonArray("models").forEach(m -> models.add(m.getAsString()));
         assertEquals(List.of(StepFunRealtimeStt.DEFAULT_MODEL), models);
         assertEquals(StepFunRealtimeStt.DEFAULT_URL, str(p, "baseUrl"));
+    }
+
+    @Test
+    void deepseekIsABatchPresetWithAPlaceholderModel() throws IOException {
+        // 接口没有模型参数:预设里放一个占位 id,界面沿用普通服务商的下拉,地址缺省与代码里一致
+        JsonObject p = null;
+        List<String> ids = new ArrayList<>();
+        for (var e : providers()) {
+            JsonObject entry = e.getAsJsonObject();
+            ids.add(str(entry, "id"));
+            if ("deepseek".equals(str(entry, "id"))) {
+                p = entry;
+            }
+        }
+        assertNotNull(p, "内置表里少了 deepseek 预设");
+        assertEquals("numen.stt.provider.deepseek", str(p, "name"), "显示名是语言键,按当前语言翻");
+        assertEquals(SttProviders.BACKEND_DEEPSEEK, str(p, "backend"));
+        assertEquals(DeepSeekStt.DEFAULT_BASE, str(p, "baseUrl"));
+        List<String> models = new ArrayList<>();
+        p.getAsJsonArray("models").forEach(m -> models.add(m.getAsString()));
+        assertEquals(List.of(DeepSeekStt.DEFAULT_MODEL), models, "DeepSeek ASR 没有模型参数,用占位 id");
+        assertTrue(ids.indexOf("deepseek") < ids.indexOf("custom"), "deepseek 排在 custom 之前,下拉里才选得到");
     }
 }
