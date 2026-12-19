@@ -10,54 +10,80 @@ import com.dwinovo.numen.api.CompanionEvent;
 import com.dwinovo.numen.api.agent.loop.Program;
 import com.dwinovo.numen.api.program.ProgramHost;
 
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.function.Supplier;
 
 /**
  * 一只同伴的工具口:循环内核把模型一次回复里的调用交给它,它逐个执行、把结果报回。她的大脑({@code CompanionLoop})用这一份。
  *
- * <p>顺序与等待——一次一个、程序在跑的时候后面的等着、来了急件叫程序停在调用之间——是 {@link SerialCalls} 的。这里只管
- * 一个调用怎么执行:跑 Lua 的那个工具({@link ScriptTool})的调用是一整段程序,整段交给 {@link ProgramHost},它在
- * 身体与数据旁边跑完,回一张回执(连同每次 API 调用的结局);别的工具(装技能、记计划、记札记、接进来的 MCP 工具)按名字取出来,
- * 在这里就地执行,结果之后从任何线程经 {@link ToolCall#complete} 回来。切断时跑着的程序照常停下、交出回执,晚到的回执经
- * {@link AfterCut} 交出去。
+ * <p>顺序与等待——一次一个、等的时候来了急件抢先它——是 {@link SerialCalls} 的。这里只管一个调用怎么执行:跑 Lua 的那个工具
+ * ({@link ScriptTool})的调用是一整段程序,整段交给 {@link ProgramHost},它在身体与数据旁边跑完;别的工具(装技能、记计划、记札记、
+ * 接进来的 MCP 工具)按名字取出来,在这里就地执行,结果之后从任何线程经 {@link ToolCall#complete} 回来。
+ *
+ * <h2>程序的回执交给谁</h2>
+ * 这里记着自己派出、结局还没回来的每一段程序,和它的回执交给谁({@link Route}):等它的那次调用(前台),或没人等、作为一条事件
+ * 交给她({@link LateEnd},晚到)。程序放在后台({@code run_in_background})、等的时候被急件抢先、这一轮被切断,都是前台变晚到,
+ * 此后它的结局只走晚到这一路。这是等待的账,不是身体在干什么的第二份记录。
+ *
+ * <p>线程:都在大脑的线程上;{@link ProgramHost} 的回报口要切回来再交进来。
  */
 public final class CompanionToolPort implements ToolPort, SerialCalls.Port {
+
+    /** 一段没有调用在等回执的程序结束了:程序编号、她写的那一句、结局。收件的人把它作为一条事件({@code NumenEvents.programEnded})放进她的收件箱。 */
+    @FunctionalInterface
+    public interface LateEnd {
+        void ended(String programId, String description, Program.Outcome outcome);
+    }
+
+    /** 一段程序的回执交给谁。 */
+    private enum Route {
+        /** 派它的那次调用在等。 */
+        FOREGROUND,
+        /** 没人等:作为一条事件交给她。 */
+        LATE
+    }
+
+    /** 一段派出去、结局还没回来的程序。 */
+    private static final class Launched {
+        final String description;
+        Route route = Route.FOREGROUND;
+
+        Launched(String description) {
+            this.description = description;
+        }
+    }
 
     private final UUID companion;
     /** 每个调用派出那一刻取一次:客户端上它带着此刻看得见的那具身体(出了视距是 null)。 */
     private final Supplier<? extends ToolAnchor> anchor;
     private final ProgramHost programs;
     private final ToolBook tools;
-    private final AfterCut afterCut;
+    private final LateEnd lateEnd;
     private final SerialCalls calls;
 
-    /** 在飞的那一个的回报口,供 {@link #failInFlight} 用;没有在飞的是 null。 */
+    /** 派出去、结局还没回来的程序,按编号,先派的在前。 */
+    private final Map<String, Launched> launched = new LinkedHashMap<>();
+    /** 在飞的那一个的回报口;没有在飞的是 null。 */
     private java.util.function.Consumer<SerialCalls.Settled> inFlightDone;
     /** 在飞的那一个若是个工具(不是程序)就是它的调用:被放弃时它登记的收尾在这里跑。 */
     private ToolCall inFlightTool;
 
     /**
-     * 被切断的程序交出回执之后,这里把它转给收件的人:程序编号与回执的文字。切断时这一批已经作废,模型读不到这份回执,
-     * 但程序切断前做了什么必须让她知道——收件的人把它作为一条事件({@code NumenEvents.programStopped})放进她的收件箱。
-     */
-    @FunctionalInterface
-    public interface AfterCut {
-        void receipt(String programId, String receipt);
-    }
-
-    /**
      * @param programs 程序交给谁跑:座位把程序送到服务端,由服务端的 {@code LocalPrograms} 跑
      * @param tools    她看得到的工具:模型点名的工具从这里取
+     * @param lateEnd  没人等的回执交给谁
      */
     public CompanionToolPort(UUID companion, Supplier<? extends ToolAnchor> anchor, ProgramHost programs,
-                             ToolBook tools, AfterCut afterCut) {
+                             ToolBook tools, LateEnd lateEnd) {
         this.companion = companion;
         this.anchor = anchor;
         this.programs = programs;
         this.tools = tools;
-        this.afterCut = afterCut;
+        this.lateEnd = lateEnd;
         this.calls = new SerialCalls(this);
     }
 
@@ -73,30 +99,45 @@ public final class CompanionToolPort implements ToolPort, SerialCalls.Port {
     }
 
     /**
-     * 收掉这批所有未决调用(在飞 + 排着),返回它们的 id。在飞的是程序的话,它当场停下;只清自己派的,外接模型挂在同一只
-     * 同伴身上的调用不动。
+     * 收掉这批所有未决调用(在飞 + 排着),返回它们的 id;同时切断自己派出、结局还没回来的每一段程序(在等的,和放在后台的):
+     * 它们当场停下,回执走晚到那一路。只清自己派的,外接模型挂在同一只同伴身上的调用不动。
      *
      * @param stopBody 要不要连身体一起叫停:主人按停止要,他要她立刻住手;死亡、登出、外接接管、遣散、收场不要
      */
     @Override
     public List<String> cancel(boolean stopBody) {
-        LlmToolCall flying = calls.inFlight();
-        String program = flying != null && isProgram(flying) ? flying.id() : null;
-        List<String> ids = calls.cancel(stopBody);
+        List<String> ids = calls.cancel();
         inFlightDone = null;
         abandonTool();
-        for (String id : ids) {
-            if (id.equals(program)) {
-                // 这一批作废了,程序照常停下并交出回执:晚到的那份作为一条事件交给她
-                programs.afterwards(id, outcome -> afterCut.receipt(id, outcome.receipt()));
-            } else {
-                programs.forget(id);
-            }
+        // 后派的先切:排着等前一段的那一段不会因前一段停下而开跑
+        List<String> outstanding = new ArrayList<>(launched.keySet());
+        java.util.Collections.reverse(outstanding);
+        for (String id : outstanding) {
+            launched.get(id).route = Route.LATE;
+            programs.cutOff(companion, id, stopBody);
         }
         if (stopBody) {
             programs.stopBody(companion);
         }
         return ids;
+    }
+
+    /** 到服务端的连接断了:自己派出、结局还没回来的程序,回执从此由服务端存着,这里的账作废,不发事件。等着的那次调用以失败收场。 */
+    public void connectionLost() {
+        programs.lost();
+        List<String> ids = new ArrayList<>(launched.keySet());
+        for (String id : ids) {
+            Launched program = launched.remove(id);
+            if (program.route == Route.FOREGROUND && inFlightDone != null) {
+                inFlightDone.accept(SerialCalls.Settled.of(ToolOutcome.failure("the connection to the server was lost; "
+                        + "program " + id + " was left to the server")));
+            }
+        }
+    }
+
+    /** 自己派出、结局还没回来的程序有几段(在等的和放在后台的)。 */
+    public int programsRunning() {
+        return launched.size();
     }
 
     /** 这个调用的结果还会不会来:在飞,或者还排着。 */
@@ -126,19 +167,6 @@ public final class CompanionToolPort implements ToolPort, SerialCalls.Port {
         return call == null ? "" : NumenTool.summaryOf(tools.resolve(call.name()), call.arguments());
     }
 
-    /** 在飞的那一个就此以一条失败结算,{@code why} 是给模型的原因;没有在飞的什么都不做。在飞的是程序的话,它一并叫停。 */
-    public void failInFlight(String why) {
-        LlmToolCall call = calls.inFlight();
-        if (call != null && isProgram(call)) {
-            programs.forget(call.id());
-            programs.cutOff(companion, call.id(), false);
-        }
-        if (inFlightDone != null) {
-            abandonTool();
-            inFlightDone.accept(SerialCalls.Settled.of(ToolOutcome.failure(why)));
-        }
-    }
-
     /** 在飞的是个工具:它登记的收尾跑一遍(等主人作答的提问就此摘下面板)。 */
     private void abandonTool() {
         ToolCall tool = inFlightTool;
@@ -150,23 +178,24 @@ public final class CompanionToolPort implements ToolPort, SerialCalls.Port {
 
     // ---- SerialCalls.Port ----
 
+    /** 在飞的是自己派出的一段程序,或一个等主人作答的工具。 */
     @Override
-    public boolean isProgram(LlmToolCall call) {
-        return tools.resolve(call.name()) instanceof ScriptTool;
-    }
-
-    /** 在飞的是程序或一个等主人作答的工具。 */
-    @Override
-    public boolean interruptible(LlmToolCall call) {
+    public boolean preemptible(LlmToolCall call) {
         NumenTool tool = tools.resolve(call.name());
-        return isProgram(call) || tool != null && tool.waitsForOwner();
+        return launched.containsKey(call.id()) || tool != null && tool.waitsForOwner();
     }
 
-    /** 程序停在调用之间;等主人作答的工具当场了结,她读到的是被什么打断了。 */
+    /**
+     * 程序转到后台接着跑(服务端什么也不知道,程序照跑),这次调用以一句话结算;等主人作答的工具当场了结,她读到的是被什么打断了。
+     */
     @Override
-    public void interrupt(LlmToolCall call, String why) {
-        if (isProgram(call)) {
-            programs.interrupt(companion, call.id(), why);
+    public void preempt(LlmToolCall call, String why) {
+        Launched program = launched.get(call.id());
+        if (program != null) {
+            program.route = Route.LATE;
+            inFlightDone.accept(new SerialCalls.Settled(ToolOutcome.success(why + "; program " + call.id()
+                    + " moved to the background and keeps running; its receipt arrives as a program_ended event."),
+                    null, List.of(), why));
             return;
         }
         abandonTool();
@@ -175,9 +204,10 @@ public final class CompanionToolPort implements ToolPort, SerialCalls.Port {
         inFlightDone.accept(new SerialCalls.Settled(result, null, List.of(), why));
     }
 
+    /** 等主人作答的工具的收尾(摘下面板);程序的账由 {@link #cancel} 统一收。 */
     @Override
-    public void cutOff(LlmToolCall program, boolean stopBody) {
-        programs.cutOff(companion, program.id(), stopBody);
+    public void abandon(LlmToolCall call) {
+        abandonTool();
     }
 
     /**
@@ -199,8 +229,7 @@ public final class CompanionToolPort implements ToolPort, SerialCalls.Port {
                 companion, call.name(), call.id(), call.arguments().length());
         try {
             if (tool instanceof ScriptTool) {
-                programs.run(companion, call.id(), ScriptTool.parse(call.arguments()).code(),
-                        outcome -> landed.accept(settled(outcome)));
+                launch(call, ScriptTool.parse(call.arguments()), landed);
                 return;
             }
             // 带规范名(tool.name())而不是 LLM 写的那个:大小写宽松只在 resolve 这一步
@@ -217,12 +246,31 @@ public final class CompanionToolPort implements ToolPort, SerialCalls.Port {
         }
     }
 
-    /** 程序交回的结局:回执、每次调用的结局、是不是被叫停的。 */
-    private static SerialCalls.Settled settled(Program.Outcome outcome) {
-        return new SerialCalls.Settled(outcome.receipt(), outcome.ending(), outcome.calls(), outcome.stoppedFor());
+    /**
+     * 程序交给宿主。放在后台的({@code run_in_background}):服务端受理了这次调用就以一句话结算,回执此后走晚到;没受理,回执就是这次
+     * 调用的结果。不放后台的:回执是这次调用的结果,除非等的时候被抢先或切断,那样走晚到。
+     */
+    private void launch(LlmToolCall call, ScriptTool.Program program, java.util.function.Consumer<SerialCalls.Settled> landed) {
+        Launched mine = new Launched(program.description());
+        launched.put(call.id(), mine);
+        programs.run(companion, call.id(), program.code(), program.description(), () -> {
+            if (program.runInBackground() && mine.route == Route.FOREGROUND) {
+                mine.route = Route.LATE;
+                landed.accept(SerialCalls.Settled.of(ToolOutcome.success("Program " + call.id() + " is running in the "
+                        + "background. Its receipt arrives as an <event kind=\"program_ended\"> when it ends; there "
+                        + "is no need to check on it or wait.")));
+            }
+        }, outcome -> {
+            launched.remove(call.id());
+            if (mine.route == Route.FOREGROUND) {
+                landed.accept(new SerialCalls.Settled(outcome.receipt(), outcome.ending(), outcome.calls(), null));
+            } else {
+                lateEnd.ended(call.id(), program.description(), outcome);
+            }
+        });
     }
 
-    /** 一个调用的回报口:记一笔,交给 {@code done};在飞时它也是 {@link #failInFlight} 用的那一个。 */
+    /** 一个调用的回报口:记一笔,交给 {@code done};在飞时它也是 {@link #preempt} 用的那一个。 */
     private java.util.function.Consumer<SerialCalls.Settled> landing(LlmToolCall call,
                                                                      java.util.function.Consumer<SerialCalls.Settled> done) {
         java.util.function.Consumer<SerialCalls.Settled> landed = settled -> {
