@@ -20,6 +20,7 @@ import com.dwinovo.numen.api.seat.ServerSeats;
 import com.dwinovo.numen.api.script.Modules;
 import com.dwinovo.numen.api.task.CompanionTickDispatcher;
 import com.dwinovo.numen.api.task.TaskRecord;
+import com.dwinovo.numen.api.task.TaskState;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.dwinovo.numen.api.gametest.BeforeBatch;
@@ -176,43 +177,146 @@ public class ScriptGameTests {
     }
 
     /**
-     * 放在后台的程序:服务端受理那一刻这次调用就结算,这一轮结算;程序和它的那段路继续在后台跑。接着写的新程序顶掉在后台跑的,
-     * 被顶掉的回执(一条不叫醒她的 {@code program_ended} 事件)写明停在哪一行。
+     * 放在后台的程序:服务端受理那一刻这次调用就结算,这一轮结算;程序和它的那段路继续在后台跑。接着写的只读的程序和它并行,
+     * 当场跑完,那段路不受影响,后台的程序自己走完、回执作为一条叫醒她的 {@code program_ended} 事件交出来。
      */
     @GameTest(template = "floor16", timeoutTicks = 300, batch = "numen_scripts")
-    public static void a_background_program_settles_its_call_at_once_and_the_next_program_replaces_it(GameTestHelper helper) {
+    public static void a_background_program_and_a_program_that_only_reads_run_side_by_side(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         NumenPlayer her = spawnAt(helper, "gametest_lua_background", new BlockPos(2, 2, 2), false);
         BlockPos far = helper.absolutePos(new BlockPos(13, 2, 13));
-        LlmToolCall walk = backgroundProgramCall("minecraft.walk({x = " + far.getX() + ", z = " + far.getZ() + "})\nreturn 1");
-        LlmToolCall second = programCall("return \"replaced it\"");
+        LlmToolCall walk = backgroundProgramCall("minecraft.walk({x = " + far.getX() + ", z = " + far.getZ()
+                + "})\nreturn \"walked\"");
+        LlmToolCall look = programCall("return #numen.tasks().programs");
         Round round = round(helper, her, walk);
-        Round[] next = new Round[1];
+        Round[] reading = new Round[1];
+        TaskRecord<?>[] job = new TaskRecord<?>[1];
 
         steps(helper)
-                .thenWaitUntil(() -> Checks.assertTrue(helper, round.hasSettled(),
-                        "the call of the background program did not settle when it was accepted"))
+                .thenWaitUntil(() -> Checks.assertTrue(helper, round.hasSettled()
+                        && CompanionTickDispatcher.currentTaskFor(her.getUUID()) != null,
+                        "the background program did not settle its call while its walk runs"))
                 .thenExecute(() -> {
                     String msg = message(round, walk);
-                    Checks.assertTrue(helper, msg.matches("(?s)Program \\S+ is running in the background\\. Its receipt arrives as an "
-                            + "<event kind=\"program_ended\"> when it ends.*"), msg);
+                    Checks.assertTrue(helper, msg.matches("(?s)Program p[0-9a-f]{6} is running in the background\\. Its receipt "
+                            + "arrives as an <event kind=\"program_ended\"> when it ends.*"), msg);
                     Checks.assertTrue(helper, round.programsRunning() == 1 && round.lateEvents().isEmpty(),
                             "the program should still run: " + round.lateEvents());
+                    job[0] = CompanionTickDispatcher.currentTaskFor(her.getUUID());
+                    reading[0] = round(helper, her, look);
                 })
-                .thenWaitUntil(() -> Checks.assertTrue(helper, CompanionTickDispatcher.currentTaskFor(her.getUUID()) != null,
-                        "the walk has not started"))
+                .thenWaitUntil(() -> Checks.assertTrue(helper, reading[0].hasSettled(),
+                        "the reading program did not run to its end beside the background one"))
                 .thenExecute(() -> {
+                    String msg = message(reading[0], look);
+                    Checks.assertTrue(helper, msg.startsWith("ok · 1 call") && msg.contains("returned: 2"),
+                            "both programs should have been running when it looked: " + msg);
+                    Checks.assertTrue(helper, round.programsRunning() == 1 && round.lateEvents().isEmpty(),
+                            "the background program was touched: " + round.lateEvents());
+                    Checks.assertTrue(helper, CompanionTickDispatcher.currentTaskFor(her.getUUID()) == job[0]
+                                    && job[0].getState() != TaskState.CANCELLED,
+                            "the walk was not left alone: " + job[0].getState());
+                })
+                .thenWaitUntil(() -> Checks.assertTrue(helper, !round.lateEvents().isEmpty(),
+                        "the background program did not end by itself"))
+                .thenExecute(() -> {
+                    EventQueue.Entry event = round.lateEvents().get(0);
+                    Checks.assertTrue(helper, event.type().equals("program_ended") && event.urgent()
+                                    && event.text().contains("walked") && event.text().contains("1 call"),
+                            "the background program's receipt: " + event);
+                    Checks.assertTrue(helper, round.data().get("status").getAsString().equals("ok"), round.data().toString());
+                    CompanionFactory.despawn(level.getServer(), her);
+                })
+                .thenSucceed();
+    }
+
+    /**
+     * 身体一次一件:第二段程序派了新的活,顶掉第一段程序在等的那件;第一段在等它的那次调用处拿到 {@code interrupted},没接住就此结束,
+     * 结局是 stopped,回执作为一条不叫醒她的事件交出来;第二段照常走完。
+     */
+    @GameTest(template = "floor16", timeoutTicks = 400, batch = "numen_scripts")
+    public static void a_second_program_that_starts_a_job_replaces_the_first_programs_job(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        NumenPlayer her = spawnAt(helper, "gametest_lua_replaced", new BlockPos(2, 2, 2), false);
+        BlockPos far = helper.absolutePos(new BlockPos(13, 2, 13));
+        BlockPos near = helper.absolutePos(new BlockPos(2, 2, 10));
+        LlmToolCall first = backgroundProgramCall("minecraft.walk({x = " + far.getX() + ", z = " + far.getZ()
+                + "})\nreturn \"unreachable\"");
+        LlmToolCall second = programCall("minecraft.walk({x = " + near.getX() + ", z = " + near.getZ()
+                + "})\nreturn \"went near\"");
+        Round round = round(helper, her, first);
+        Round[] next = new Round[1];
+        TaskRecord<?>[] job = new TaskRecord<?>[1];
+
+        steps(helper)
+                .thenWaitUntil(() -> Checks.assertTrue(helper, round.hasSettled()
+                        && CompanionTickDispatcher.currentTaskFor(her.getUUID()) != null,
+                        "the first program's walk has not started"))
+                .thenExecute(() -> {
+                    job[0] = CompanionTickDispatcher.currentTaskFor(her.getUUID());
                     next[0] = round(helper, her, second);
                 })
-                .thenWaitUntil(() -> Checks.assertTrue(helper, next[0].hasSettled() && round.lateEvents().size() == 1,
-                        "the replaced program's receipt did not arrive: " + round.lateEvents()))
+                .thenWaitUntil(() -> Checks.assertTrue(helper, !round.lateEvents().isEmpty(),
+                        "the first program did not end when its job was replaced"))
+                .thenExecute(() -> {
+                    EventQueue.Entry event = round.lateEvents().get(0);
+                    Checks.assertTrue(helper, event.type().equals("program_ended") && !event.urgent(),
+                            "a program stopped under its own call is a quiet event: " + event);
+                    Checks.assertTrue(helper, event.text().contains("stopped at line 1 after 1 call")
+                                    && event.text().contains("interrupted") && !event.text().contains("unreachable"),
+                            "the receipt does not say the walk was interrupted at its line: " + event.text());
+                    Checks.assertTrue(helper, round.data().get("status").getAsString().equals("stopped"), round.data().toString());
+                    Checks.assertTrue(helper, job[0].getState() == TaskState.CANCELLED, "the first walk was not replaced");
+                })
+                .thenWaitUntil(() -> Checks.assertTrue(helper, next[0].hasSettled(), "the replacing program did not run to its end"))
+                .thenExecute(() -> {
+                    String msg = message(next[0], second);
+                    Checks.assertTrue(helper, msg.startsWith("ok · 1 call") && msg.contains("returned: went near"), msg);
+                    Checks.assertTrue(helper, round.lateEvents().size() == 1, "one receipt, one event: " + round.lateEvents());
+                    CompanionFactory.despawn(level.getServer(), her);
+                })
+                .thenSucceed();
+    }
+
+    /**
+     * 按编号停:{@code numen.stop({id = "<程序编号>"})} 当场停下那段程序,连它在等的那件活一起叫停;回执照实写,作为一条不叫醒她的事件交出来。
+     */
+    @GameTest(template = "floor16", timeoutTicks = 300, batch = "numen_scripts")
+    public static void numen_stop_with_a_program_id_stops_that_program_and_its_job(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        NumenPlayer her = spawnAt(helper, "gametest_lua_stopped_by_id", new BlockPos(2, 2, 2), false);
+        BlockPos far = helper.absolutePos(new BlockPos(13, 2, 13));
+        LlmToolCall walk = backgroundProgramCall("minecraft.walk({x = " + far.getX() + ", z = " + far.getZ()
+                + "})\nreturn \"unreachable\"");
+        Round round = round(helper, her, walk);
+        TaskRecord<?>[] job = new TaskRecord<?>[1];
+        ToolRun[] stop = new ToolRun[1];
+
+        steps(helper)
+                .thenWaitUntil(() -> Checks.assertTrue(helper, round.hasSettled()
+                        && CompanionTickDispatcher.currentTaskFor(her.getUUID()) != null,
+                        "the program's walk has not started"))
+                .thenExecute(() -> {
+                    job[0] = CompanionTickDispatcher.currentTaskFor(her.getUUID());
+                    java.util.regex.Matcher id = java.util.regex.Pattern.compile("Program (p[0-9a-f]{6}) is running")
+                            .matcher(message(round, walk));
+                    Checks.assertTrue(helper, id.find(), "the receipt does not name the program: " + message(round, walk));
+                    stop[0] = lua(her, "numen.stop({id = \"" + id.group(1) + "\"})");
+                })
+                .thenWaitUntil(() -> Checks.assertTrue(helper, stop[0].ranToTheEnd() && !round.lateEvents().isEmpty(),
+                        "the program was not stopped: " + stop[0].receipt()))
                 .thenExecute(() -> {
                     EventQueue.Entry event = round.lateEvents().get(0);
                     Checks.assertTrue(helper, event.type().equals("program_ended") && !event.urgent()
-                                    && event.text().contains("replaced by the next program"),
-                            "the replaced program's receipt: " + event);
-                    Checks.assertTrue(helper, message(next[0], second).contains("returned: replaced it"),
-                            "the new program did not run: " + message(next[0], second));
+                                    && event.text().matches("(?s).*stopped at line 1 \\(minecraft\\.walk\\) after 1 call: "
+                                    + "you stopped it with numen\\.stop; t\\d+ was stopped too\\..*"),
+                            "the receipt of the program stopped by id: " + event);
+                    Checks.assertTrue(helper, round.data().get("status").getAsString().equals("stopped"), round.data().toString());
+                    Checks.assertTrue(helper, job[0].getState() == TaskState.CANCELLED
+                                    && job[0].getStopCause() == TaskRecord.StopCause.TASK_STOP,
+                            "the walk it waited for was not stopped: " + job[0].getState());
+                    Checks.assertTrue(helper, round.programsRunning() == 0, "the program is still counted as running");
+                    CompanionFactory.despawn(level.getServer(), her);
                 })
                 .thenSucceed();
     }

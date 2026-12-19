@@ -125,7 +125,7 @@ class NumenEventsTest {
                 "it rides along with the next call");
     }
 
-    /** 自己结束的(跑完、出错)叫醒她;被停下的(顶掉、切断)不叫醒。 */
+    /** 自己结束的(跑完、出错)叫醒她;被停下的(按编号停、切断、没接住的 interrupted)不叫醒。 */
     @Test
     void aProgramThatEndedOnItsOwnWakesHerAndOneThatWasStoppedDoesNot() {
         for (com.dwinovo.numen.script.ScriptCall.Status status : java.util.List.of(
