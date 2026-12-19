@@ -67,7 +67,7 @@ class InventoryBlockTest {
     @Test
     void theRuntimeStateSaysWhatTimeItIsInTheGame() {
         assumeTrue(booted);
-        assertTrue(new RuntimeState(java.util.UUID.randomUUID(), () -> null, () -> null, () -> null, () -> 3 * 24000L + 15250L).xml()
+        assertTrue(new RuntimeState(java.util.UUID.randomUUID(), () -> null, () -> null, () -> null, () -> 3 * 24000L + 15250L, () -> null).xml()
                 .contains("<now day=\"3\" t=\"21:15\"/>"));
     }
 
@@ -76,9 +76,42 @@ class InventoryBlockTest {
     void theRuntimeStateNamesTheLanguageOfTheOwnersGame() {
         assumeTrue(booted);
         java.util.UUID her = java.util.UUID.randomUUID();
-        assertTrue(new RuntimeState(her, () -> null, () -> null, () -> "Chinese (China)", () -> 0L).xml()
+        assertTrue(new RuntimeState(her, () -> null, () -> null, () -> "Chinese (China)", () -> 0L, () -> null).xml()
                 .contains("<owner language=\"Chinese (China)\"/>"));
-        assertFalse(new RuntimeState(her, () -> null, () -> null, () -> null, () -> 0L).xml().contains("<owner"));
+        assertFalse(new RuntimeState(her, () -> null, () -> null, () -> null, () -> 0L, () -> null).xml().contains("<owner"));
+    }
+
+    /** 她在跑的程序写在请求里:她写的那一句、跑了多久、调了几次;没有在跑就没有这一行。 */
+    @Test
+    void theRuntimeStateShowsTheProgramThatIsRunning() {
+        assumeTrue(booted);
+        java.util.UUID her = java.util.UUID.randomUUID();
+        RuntimeState running = new RuntimeState(her, () -> null, () -> null, () -> null, () -> 0L,
+                () -> new RuntimeState.RunningProgram("Mine the vein", System.currentTimeMillis() - 12_000, 3, null));
+        String xml = running.xml();
+        assertTrue(xml.contains("<running_program started_s=\"12\" calls=\"3\">Mine the vein</running_program>"), xml);
+        assertFalse(new RuntimeState(her, () -> null, () -> null, () -> null, () -> 0L, () -> null).xml()
+                .contains("<running_program"));
+    }
+
+    /** 手上那件活若是在跑的程序派的,它的收尾进程序的回执,不会有 task_finished;不是它派的,照旧说会有。 */
+    @Test
+    void theCurrentTaskSaysWhereItsEndGoesDependingOnWhoStartedIt() {
+        assumeTrue(booted);
+        com.dwinovo.numen.api.agent.request.TaskReport dig = new com.dwinovo.numen.api.agent.request.TaskReport("t4",
+                "plugin.work.dig", "digging", com.dwinovo.numen.api.task.Activity.of(
+                com.dwinovo.numen.api.task.Activity.DEFAULT_KEY, ""), false, 0L);
+        java.util.UUID her = java.util.UUID.randomUUID();
+        RuntimeState claimed = new RuntimeState(her, () -> null, () -> null, () -> null, () -> 0L,
+                () -> new RuntimeState.RunningProgram("Dig", 0, 1, "t4"));
+        claimed.onCurrentTask(dig);
+        assertTrue(claimed.xml().contains("goes into that program's receipt"), claimed.xml());
+        assertFalse(claimed.xml().contains("will send a task_finished event"), claimed.xml());
+
+        RuntimeState other = new RuntimeState(her, () -> null, () -> null, () -> null, () -> 0L,
+                () -> new RuntimeState.RunningProgram("Look around", 0, 1, null));
+        other.onCurrentTask(dig);
+        assertTrue(other.xml().contains("will send a task_finished event"), other.xml());
     }
 
     // ==================== 同名的几种 ====================

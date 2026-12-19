@@ -223,8 +223,7 @@ public final class EventQueue {
     }
 
     /**
-     * 一条 {@code type} 类型、发送方标了 {@code asSent} 的输入,生效后急不急:队列、在服务端跑的程序判"要不要停在调用之间"
-     * 都用这一条。
+     * 一条 {@code type} 类型、发送方标了 {@code asSent} 的输入,生效后急不急:队列与工具口抢先在飞的调用都用这一条。
      */
     public static boolean isUrgent(String type, boolean asSent) {
         return urgent(EventTypes.get(type), asSent);

@@ -172,20 +172,23 @@
 - 预算与打断都在每条指令前的钩子里查,到了抛的是 Java `Error`,`pcall` 只接 Lua 错误,接不住:`pcall` 里的死循环一样停。
   外面也能随时打断一次运行(`Running.interrupt`),阻塞在命令函数里的脚本线程同样放手。
 
-### 打断:停在命令之间
+### 外面的事不叫停程序
 
-打断由服务端负责,急不急只有一条规则(`EventQueue.isUrgent`,收件箱与程序共用同一份代码):
+程序只有这几种停法:自己跑完(或出错、撞上调用与时长上限)、被下一段顶掉、被切断。**主人开口、服务端发出的急件(她饿了、背包满了、主人挨打……)不再叫停程序**:
+急不急只在主人客户端判一处(`EventQueue.isUrgent`),用来决定工具口要不要抢先在飞的调用——程序转到后台接着跑,等它的那次调用当场以一句话结算
+(`your owner spoke; program <编号> moved to the background and keeps running; its receipt arrives as a program_ended event.`)。服务端什么也不知道,
+`Program` 不判急件。
 
-- 等某件身体活收尾时服务端发出了急件(她饿了、背包满了、主人挨打……):不再等,程序停,回执写 `an urgent hungry event arrived; t8 keeps running`
-  (那件活照常跑)。一次调用在跑时来了急件:这一次的结果到了就停,停在调用之间。
-- 主人说话、按停止、外接大脑接管、断线这类事,大脑经 `ProgramHost` 叫停程序:说话与急件是"停在调用之间" (`interrupt`,
-  原因是 `your owner spoke`),切断(停止键、死亡、登出、接管)是"当场停下"(`cutOff`;`this turn was cut off; t8 was stopped too` 或 `keeps running`,
-  身体叫停与否照实写)。停止键叫停身体另调 `stopBody`。
-- 程序是被叫停的,交回的结局里带**结构化的原因**(`Outcome.stoppedFor`):工具口据此给这一批里还没派的调用各写一条"没执行",
-  不去读回执的文字。切断时这一批的调用作废、切断点由内核记下;程序照常停下、生成回执,工具口
-（`CompanionToolPort`）认出它属于已作废的那一批,把它作为一条 `program_stopped` 事件放进她的收件箱——正文就是程序写的那份有界回执
-本身，写明切断前做了什么、停在哪。投递档是捎带（`AMBIENT`）：她没要求这份回执，但身体做了的事必须让她知道，随下一次调模型交出；不叫醒她——
-切断本来是主人的决定，停止键之后停牌要等主人再开口，为这份回执多开一轮没有意义；也不进聊天流。主人断线导致的切断，回执无处可送，不下发。
+- **顶掉**:同伴已有一段程序在跑,新来的立刻受理,旧的被请停在调用之间(`ServerPrograms.REPLACED`,`replaced by the next program`):等着身体收尾就不再等
+  (那件活照常跑,回执写 `…; t8 keeps running`),一次调用在跑就等它回来再停;旧的交出回执之后新的才开跑。旧的还没交出回执时又来一段,排着等的那段
+  没跑过就以停下收场。每位主人、全服的并发上限照旧,同伴自己在跑的那一段不算在里面。
+- **切断**(停止键、死亡、登出、外接接管、遣散、主人不在了、身体离开世界):大脑经 `ProgramHost.cutOff` 叫停派出去还没结束的每一段程序(在等的与放在后台的),
+  程序当场停下(`this turn was cut off; t8 was stopped too` 或 `keeps running`,身体叫停与否照实写),排着等上一段的那段不再开跑。停止键叫停身体另调 `stopBody`。
+- **回执交给谁**:等它的那次调用(前台);放在后台的、转到后台的、被顶掉与被切断的没人等,就是一条 `program_ended` 事件(`NumenEvents.programEnded`,
+  正文是回执本身,附程序编号与她写的那一句描述;自己结束的是急件,被停下的不叫醒、随下一次调模型捎带)。回执在谁手里谁造:座位连着时到了主人客户端,
+  由大脑造;座位断了(`Seat.finished` 发不出 `program/ended`),由座位存进她的队列。
+- **她每轮看得到在跑的程序**:`<runtime_state>` 里的 `<running_program started_s="…" calls="…">描述</running_program>`,由服务端按 `ServerPrograms`
+  在跑的那一段写(管理员 `/numen drive` 起的也在里面);`<current_task>` 写的那件活若归在跑的程序,说它的收尾进那段程序的回执,不再说会发 `task_finished`。
 
 ### 回执:标准管道加结局
 
@@ -205,7 +208,7 @@
 
 框架不判断哪个函数是只读的、哪个是动作:一个函数有没有话要说,是它自己的事(§十三)。
 
-**工具结果只有文字**:回执是 `{success, message}`,`message` 就是交给模型的全部(成败在第一行),同 Bash 的输出。规则只在 `ToolOutcome.modelText` 一处,所有工具(`Lua`、`Skill`、`TodoWrite`、`Memory`、远端 MCP 工具)和所有出口(对话历史变成请求的 `ProtocolView`、压缩估算、外接智能体经 `McpEndpoint` 拿到的结果)都问它;不是信封的(技能正文)原样。对话历史里存的就是这个信封,界面据 `success` 画成败、从成功的 `TodoWrite` 画清单。**没有 `data`**:此前回执带一个 `data`(`status`、`calls`、`returned` 原值、`error`),模型会把它连同文字一起读进去(`return` 一个大值时原值要读两遍),产品里却没有任何代码读它。现在结构化的结局只在程序结果那一层(`Program.Outcome`):`ending`(`status` ok / error / stopped,出错时错误值的种类)、每次调用的记录(`ScriptCall.Called`,评测按函数统计和调试日志读)、用到的模块、`stopped_for`,这些都交给大脑的工具口;程序 `return` 的值原样与完整的错误值(`returned`、`failure`)**不进回执**,只在结局对象上,GameTest 与 `ApiTester` 经 `CallObserver.ended` 读。评测的 `Meter` 经循环事件 `ProgramEnded` 读 `ending` 与调用数。历史文件格式不变:新写的工具结果就是 `{success, message}`;旧档里带 `data` 的程序结果照旧读得进,送给模型时同样只剩 `message`。
+**工具结果只有文字**:回执是 `{success, message}`,`message` 就是交给模型的全部(成败在第一行),同 Bash 的输出。规则只在 `ToolOutcome.modelText` 一处,所有工具(`Lua`、`Skill`、`TodoWrite`、`Memory`、远端 MCP 工具)和所有出口(对话历史变成请求的 `ProtocolView`、压缩估算、外接智能体经 `McpEndpoint` 拿到的结果)都问它;不是信封的(技能正文)原样。对话历史里存的就是这个信封,界面据 `success` 画成败、从成功的 `TodoWrite` 画清单。**没有 `data`**:此前回执带一个 `data`(`status`、`calls`、`returned` 原值、`error`),模型会把它连同文字一起读进去(`return` 一个大值时原值要读两遍),产品里却没有任何代码读它。现在结构化的结局只在程序结果那一层(`Program.Outcome`):`ending`(`status` ok / error / stopped,出错时错误值的种类)、每次调用的记录(`ScriptCall.Called`,评测按函数统计和调试日志读)、用到的模块,这些都交给大脑的工具口;程序 `return` 的值原样与完整的错误值(`returned`、`failure`)**不进回执**,只在结局对象上,GameTest 与 `ApiTester` 经 `CallObserver.ended` 读。评测的 `Meter` 经循环事件 `ProgramEnded` 读 `ending` 与调用数。历史文件格式不变:新写的工具结果就是 `{success, message}`;旧档里带 `data` 的程序结果照旧读得进,送给模型时同样只剩 `message`。
 
 **有界,截断从不静默**(数值都在 `ScriptLimits`):stderr 一条至多 `STDERR_RECORD_CHARS`,整栏至多 `STDERR_CHARS`,超出的写明还有多少字、
 多少条没显示;stdout 至多 `PRINTED_CHARS`、`return` 的值至多 `RETURNED_CHARS`(都是 30000 字,对齐 Claude Code 跑命令的输出上限),超出的留开头并写明
@@ -230,7 +233,7 @@ returned: 4
 ```
 
 ```
-The script stopped at line 1 (walk) after 1 call: your owner spoke; t12 keeps running. Nothing after that ran.
+The script stopped at line 1 (walk) after 1 call: replaced by the next program; t12 keeps running. Nothing after that ran.
 ```
 
 (停在第 1 行时那件活还没收尾,回执里没有它的 stderr 条目。)
@@ -262,7 +265,7 @@ The script stopped at line 1 (walk) after 1 call: your owner spoke; t12 keeps ru
 
 - **脚本层(10-01)**:组合命令的工具 `ScriptTool`、语言只经 `ScriptEngine`、命令函数由登记处生成
   (`NumenCli.scriptCatalog`/`scriptLine`、`Action.returns`)、派发器逐条派与
-  等身体收尾(`SerialCalls` + `ScriptCall`)、上限(`ScriptLimits`)、在命令之间停下(急件、主人开口、`halt` 先收工具口)、
+  等身体收尾(`SerialCalls` + `ScriptCall`)、上限(`ScriptLimits`)、在命令之间停下(被下一段顶掉、`halt` 先收工具口)、
   按行的回执、脚本名词(`script` 组、`ScriptStore`、`BuiltinScripts`、`edit_script`/`saved`、战绩经 `ScriptTallyPayload`、
   `<scripts>` 与 `<saved_scripts>` 索引)、内置 `mine`。
 - 虚拟机:自己的模块 `lua`(LuaJ 主干 `daf3da9` 加 FiguraMC 的三处修复,见 `lua/README.md`),`LuaEngine` 接它;成功直接
@@ -699,12 +702,12 @@ public static Pending<Switched> task(ServerCall call, Task args) {
 
 | 部件 | 做什么 |
 |---|---|
-| `Program`(agent) | 一段程序从头到回执,状态只在自己的执行体(`SerialExecutor`)上;派调用、等结果、等活收尾、急件与叫停 |
-| `ServerPrograms` | 唯一入口:登记在跑的程序(每只同伴一段,每位主人 8 段、全服 64 段,`ProgramLimits`)、准入、把服务端事件交给程序、停止、主人断线与关服清理 |
+| `Program`(agent) | 一段程序从头到回执,状态只在自己的执行体(`SerialExecutor`)上;派调用、等结果、等活收尾、被顶掉与切断 |
+| `ServerPrograms` | 唯一入口:登记在跑的程序(每只同伴一段,每位主人 8 段、全服 64 段,`ProgramLimits`)、准入、新的顶掉旧的、把她派的活的收尾交给程序、停止、主人断线与关服清理 |
 | `ProgramCalls`:`ServerCalls` / `ClientCalls` / `RoutedCalls` / `ObservedCalls` | 一次调用在哪一端执行:进程内排进主线程车道、向客户端发反向请求、按函数的端分流、套一层给 GameTest 看每次调用;分流的逻辑只在 `RoutedCalls` |
 | `MainQueue` | 程序的服务端调用排队等主线程。每段程序一条车道,每刻开头 `ServerPrograms.tick()` 在预算里取:全部 10 ms、每段 5 ms(取 CC: Tweaked 的 `max_main_global_time` / `max_main_computer_time`),起点每刻轮一段;主线程只执行,从不等程序 |
 | `ClientTransport`:`NetworkTransport` / `LoopbackTransport` | 反向请求的传输端口。产品是网络;没有真客户端的地方(GameTest、单测)是同样过一遍包编解码的回环 |
-| `ProgramHost`:`LocalPrograms` | 大脑的工具口把程序交给谁跑:整段交出、结局(`Program.Outcome`)恰好交回一次;叫停在调用之间、当场切断、叫停身体。产品是 `LocalPrograms`,直调 `ServerPrograms` |
+| `ProgramHost`:`LocalPrograms` | 大脑的工具口把程序交给谁跑:整段交出,先听到受理(或没受理的回执),跑完结局(`Program.Outcome`)恰好交回一次;当场切断、叫停身体。产品是 `LocalPrograms`,直调 `ServerPrograms` |
 | `ClientEndpoint` | 主人客户端:替服务端执行客户端函数(`ClientCall`)并答回;没有真客户端的地方由 `LoopbackTransport` 同样过一遍包编解码后交给它 |
 
 ### 包

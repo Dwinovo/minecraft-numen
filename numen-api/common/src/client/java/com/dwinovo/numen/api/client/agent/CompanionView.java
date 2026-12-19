@@ -82,7 +82,7 @@ public final class CompanionView {
 
     /** 内核此刻的只读快照:忙不忙、为什么不动、排着什么、在干什么。 */
     public LoopStatus status() {
-        return new LoopStatus(state.phase(), state.hold(), state.holdReason(), state.bodyTaskRunning(), state.queued(),
+        return new LoopStatus(state.phase(), state.hold(), state.holdReason(), state.backgroundWork(), state.queued(),
                 state.compactProgress(), state.activity());
     }
 

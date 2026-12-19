@@ -35,6 +35,8 @@ public final class RuntimeState {
     private final Supplier<String> ownerLanguage;
     /** 游戏里此刻的时刻(主世界的 {@code dayTime}),{@code <now>} 照它写。 */
     private final LongSupplier dayTime;
+    /** 她此刻在跑的程序;没有是 {@code null}。 */
+    private final Supplier<RunningProgram> program;
 
     /** 她此刻在做的那件后台活;{@code null} = 身体空闲。 */
     private CurrentTask currentTask;
@@ -48,17 +50,24 @@ public final class RuntimeState {
                                boolean standing) {}
 
     /**
+     * 她在服务端跑着的那段程序(服务端的账,{@code ServerPrograms}):她写的那一句、什么时候开跑的、已经调了几次 API,
+     * 以及它刚派出、收尾归它的那件活的编号(没有是 null)。
+     */
+    public record RunningProgram(String description, long sinceMs, int calls, String claimedTask) {}
+
+    /**
      * @param her           她此刻的身体;没加载时给 {@code null}
      * @param body          最近收到的那份身体状态;一份都没收到时给 {@code null}
      * @param ownerLanguage 眼前的主人游戏客户端选的语言,英文叫法;他不在游戏里时给 {@code null}
      */
     public RuntimeState(UUID entityUuid, Supplier<NumenPlayer> her, Supplier<BodySnapshot> body,
-                        Supplier<String> ownerLanguage, LongSupplier dayTime) {
+                        Supplier<String> ownerLanguage, LongSupplier dayTime, Supplier<RunningProgram> program) {
         this.entityUuid = entityUuid;
         this.her = her;
         this.body = body;
         this.ownerLanguage = ownerLanguage;
         this.dayTime = dayTime;
+        this.program = program;
     }
 
     /**
@@ -116,7 +125,7 @@ public final class RuntimeState {
         // 身体状态(stateXml)和背包一样是"此刻的她",会变,所以不能进字节级稳定的系统提示。
         // 身体快照每次请求只取一份:各栏读的是同一刻的她,四周(nearby)也是这一刻现看的
         BodySnapshot snapshot = body.get();
-        String content = nowXml() + selfXml() + ownerXml() + currentTaskXml() + inventoryXml(snapshot) + stateXml()
+        String content = nowXml() + selfXml() + ownerXml() + currentTaskXml() + runningProgramXml() + inventoryXml(snapshot) + stateXml()
                 + heldXml(snapshot) + nearbyXml(snapshot);
         String xml = content.isEmpty() ? "" : "<runtime_state>" + content + "</runtime_state>";
         // 原样打出来。"她看到的世界"平时完全不可见,于是"她怎么会这么说"只能靠猜——
@@ -163,15 +172,28 @@ public final class RuntimeState {
         // 常驻的活(跟随 / 一直钓鱼)永远不会有那条事件,只能被换掉。分不清这一点,
         // 她要么干等一个永不到来的事件,要么把还没干完的活当成已经结束。
         // 怎么换是 Lua 工具说明里那条身体规则,这里只说这一件活的事实。
+        RunningProgram running = program.get();
         String tail = task.standing()
                 ? "This is a STANDING job — it has no finish line and will NEVER send a "
                   + "task_finished event. It keeps running until something replaces it."
+                : running != null && task.id().equals(running.claimedTask())
+                ? "This background call is ACTIVE; the program that started it is waiting for it, and how it ends "
+                  + "goes into that program's receipt."
                 : "This background call is ACTIVE and will send a task_finished event when it ends.";
         return "<current_task id=\"" + xml(task.id()) + "\" tool=\""
                 + xml(task.tool()) + "\" state=\"running\" standing=\"" + task.standing()
                 + "\" elapsed_s=\"" + elapsed
                 + "\">" + xml(truncate(task.describe(), 600)) + ". "
                 + tail + "</current_task>";
+    }
+
+    /** 她在跑的程序:写的那一句、跑了多久、已经调了几次 API。 */
+    private String runningProgramXml() {
+        RunningProgram running = program.get();
+        if (running == null) return "";
+        long elapsed = Math.max(0, System.currentTimeMillis() - running.sinceMs()) / 1000;
+        return "<running_program started_s=\"" + elapsed + "\" calls=\"" + running.calls() + "\">"
+                + xml(truncate(running.description(), 200)) + "</running_program>";
     }
 
     /** 上一次渲染背包块用的那份快照本身。收到新包时缓存会换一个新对象,比身份就够,

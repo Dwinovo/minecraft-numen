@@ -765,8 +765,6 @@ public final class GameTestKit {
 
         private final net.minecraft.server.MinecraftServer server;
         private final com.dwinovo.numen.api.gametest.OwnerClient transport;
-        private final java.util.Map<String, java.util.function.Consumer<com.dwinovo.numen.api.agent.loop.Program.Outcome>>
-                waiting = new java.util.concurrent.ConcurrentHashMap<>();
 
         private Programs(net.minecraft.server.MinecraftServer server, UUID owner) {
             this.server = server;
@@ -774,9 +772,9 @@ public final class GameTestKit {
         }
 
         /** 跑一段程序,{@code observer} 看着它的每次调用。 */
-        void run(UUID companion, String programId, String code, com.dwinovo.numen.api.program.CallObserver observer,
-                 java.util.function.Consumer<com.dwinovo.numen.api.agent.loop.Program.Outcome> done) {
-            waiting.put(programId, done);
+        void run(UUID companion, String programId, String code, String description,
+                 com.dwinovo.numen.api.program.CallObserver observer, Runnable accepted,
+                 java.util.function.Consumer<com.dwinovo.numen.api.agent.loop.Program.Outcome> ended) {
             transport.serve(companion, new com.dwinovo.numen.api.sdk.ClientContext() {
                 @Override
                 public <T> T of(Class<T> type) {
@@ -784,35 +782,15 @@ public final class GameTestKit {
                 }
             });
             com.dwinovo.numen.api.program.ServerPrograms.run(NumenPlayer.findByUuid(server, companion), companion,
-                    companion, new com.dwinovo.numen.api.program.ServerPrograms.Request(programId, code,
-                            com.dwinovo.numen.api.script.Modules.of(companion), true), transport, observer, outcome -> {
-                        var to = waiting.remove(programId);
-                        if (to != null) {
-                            to.accept(outcome);
-                        }
-                    });
+                    companion, new com.dwinovo.numen.api.program.ServerPrograms.Request(programId, code, description,
+                            com.dwinovo.numen.api.script.Modules.of(companion), true), transport, observer, accepted,
+                    ended);
         }
 
         @Override
-        public void run(UUID companion, String programId, String code,
-                        java.util.function.Consumer<com.dwinovo.numen.api.agent.loop.Program.Outcome> done) {
-            run(companion, programId, code, com.dwinovo.numen.api.program.CallObserver.NONE, done);
-        }
-
-        @Override
-        public void afterwards(String programId,
-                               java.util.function.Consumer<com.dwinovo.numen.api.agent.loop.Program.Outcome> late) {
-            waiting.computeIfPresent(programId, (id, was) -> late);
-        }
-
-        @Override
-        public void forget(String programId) {
-            waiting.remove(programId);
-        }
-
-        @Override
-        public void interrupt(UUID companion, String programId, String why) {
-            com.dwinovo.numen.api.program.ServerPrograms.interrupt(companion, programId, why);
+        public void run(UUID companion, String programId, String code, String description, Runnable accepted,
+                        java.util.function.Consumer<com.dwinovo.numen.api.agent.loop.Program.Outcome> ended) {
+            run(companion, programId, code, description, com.dwinovo.numen.api.program.CallObserver.NONE, accepted, ended);
         }
 
         @Override
@@ -826,6 +804,11 @@ public final class GameTestKit {
             if (her != null) {
                 CompanionTickDispatcher.cancelFor(her);
             }
+        }
+
+        /** 这里的"连接"是同进程的,不会断。 */
+        @Override
+        public void lost() {
         }
 
         /** 让这个"客户端"从此不再答复反向请求(扮一个卡住的客户端):程序里的客户端函数要等到时限才以失败结束。 */
@@ -935,7 +918,7 @@ public final class GameTestKit {
      */
     static ToolRun lua(NumenPlayer body, String code) {
         ToolRun run = new ToolRun(code);
-        runProgram(body, "gametest-" + UUID.randomUUID(), code, run, outcome -> { });
+        runProgram(body, "gametest-" + UUID.randomUUID(), code, run, () -> { }, outcome -> { });
         settle(body, run);
         return run;
     }
@@ -956,47 +939,21 @@ public final class GameTestKit {
         }
     }
 
-    /** 此刻在跑的程序,按同伴:它的编号与记录。 */
-    private record Active(String programId, ToolRun run) {}
-
-    private static final java.util.Map<UUID, Active> ACTIVE = new java.util.concurrent.ConcurrentHashMap<>();
-
-    /** 每只同伴排着等送的程序。 */
-    private static final java.util.Map<UUID, java.util.Deque<Runnable>> BACKLOGS =
-            new java.util.concurrent.ConcurrentHashMap<>();
-
     /**
-     * 一段程序送去跑,整段回执记在 {@code run} 里,跑完调 {@code then}。服务端一只同伴同一刻只跑一段,模型的工具调用也本来是一个接一个:
-     * 同伴手上已有一段,这一段排在它后面;那一段若正等着它派的活(走路、挖),主人就是那时再开口的,叫它停在调用之间,活照常跑。
+     * 一段程序送去跑,整段回执记在 {@code run} 里,跑完调 {@code then}。同伴手上已有一段的话,服务端自己让它停在调用之间、新的排在它后面
+     * (一具身体一段程序,新的顶掉旧的),这里不另排队。
      */
     private static void runProgram(NumenPlayer body, String programId, String code, ToolRun run,
+                                   Runnable accepted,
                                    java.util.function.Consumer<com.dwinovo.numen.api.agent.loop.Program.Outcome> then) {
         Live live = new Live(body, run, new java.util.concurrent.atomic.AtomicBoolean());
         LIVE.add(live);
-        java.util.Deque<Runnable> backlog = BACKLOGS.computeIfAbsent(body.getUUID(),
-                uuid -> new java.util.concurrent.ConcurrentLinkedDeque<>());
-        Runnable send = () -> {
-            ACTIVE.put(body.getUUID(), new Active(programId, run));
-            programs(body).run(body.getUUID(), programId, code, new Watch(body, run), outcome -> {
-                run.receipt.set(outcome.receipt());
-                live.ended().set(true);
-                ACTIVE.remove(body.getUUID());
-                then.accept(outcome);
-                Runnable following = backlog.poll();
-                if (following != null) {
-                    following.run();
-                }
-            });
-        };
-        Active current = ACTIVE.get(body.getUUID());
-        if (current == null) {
-            send.run();
-            return;
-        }
-        backlog.add(send);
-        if (current.run().awaitingJob()) {
-            programs(body).interrupt(body.getUUID(), current.programId(), "your owner spoke");
-        }
+        programs(body).run(body.getUUID(), programId, code, "Run a test program", new Watch(body, run), accepted,
+                outcome -> {
+                    run.receipt.set(outcome.receipt());
+                    live.ended().set(true);
+                    then.accept(outcome);
+                });
     }
 
     /** 在跑的程序:每个服务器刻让还没回的调用看一眼它派下的活,有了回执的摘掉。 */
@@ -1043,6 +1000,13 @@ public final class GameTestKit {
                 com.dwinovo.numen.api.agent.tool.ScriptTool.args(code, "Run a test program").toString());
     }
 
+    /** 一轮里放在后台的一段程序:带 {@code run_in_background} 的工具调用。 */
+    static LlmToolCall backgroundProgramCall(String code) {
+        String tool = com.dwinovo.numen.script.ScriptEngine.IN_USE.toolName();
+        return new LlmToolCall("gametest-" + tool + "-" + UUID.randomUUID(), tool,
+                com.dwinovo.numen.api.agent.tool.ScriptTool.backgroundArgs(code, "Run a test program").toString());
+    }
+
     /** 看着一段程序的每次调用:派出时记一笔,回来时记下回执与它派下的活(调度器按调用 id 认得出)。 */
     private record Watch(NumenPlayer body, ToolRun run) implements com.dwinovo.numen.api.program.CallObserver {
 
@@ -1070,60 +1034,84 @@ public final class GameTestKit {
     }
 
     /**
-     * 一轮调用的现场:和主人客户端同一个顺序({@link com.dwinovo.numen.api.agent.loop.SerialCalls})一段一段送去服务端跑,每条的结果、送出那一刻
-     * 她站在哪、这一轮结算没有。主人开口、按停止时做的事也是客户端的:急件叫服务端让程序停在调用之间,切断叫它当场停下,
-     * 余下的调用各回一条"没执行"。
+     * 一轮调用的现场:用的就是主人客户端上她的工具口({@link com.dwinovo.numen.api.agent.tool.CompanionToolPort}),程序交给服务端的
+     * 入口({@link com.dwinovo.numen.api.program.ServerPrograms})跑,每条的结果、送出那一刻她站在哪、这一轮结算没有。
+     * 主人开口(急件抢先在飞的程序:它转到后台接着跑,余下的调用各回一条"没执行")、按停止(切断这一轮,程序当场停下)做的事也是工具口的;
+     * 没人等的回执像大脑那样作为 {@code program_ended} 事件({@link #lateEvents})交出来。
      */
-    static final class Round implements com.dwinovo.numen.api.agent.loop.ToolPort.Sink,
-            com.dwinovo.numen.api.agent.loop.SerialCalls.Port {
+    static final class Round implements com.dwinovo.numen.api.agent.loop.ToolPort.Sink {
 
         private final NumenPlayer body;
         private final ToolRun run = new ToolRun("");
-        private final com.dwinovo.numen.api.agent.loop.SerialCalls calls = new com.dwinovo.numen.api.agent.loop.SerialCalls(this);
+        private final com.dwinovo.numen.api.agent.tool.CompanionToolPort tools;
         private final java.util.Map<String, String> results = new java.util.concurrent.ConcurrentHashMap<>();
         private final java.util.Map<String, Vec3> startedAt = new java.util.concurrent.ConcurrentHashMap<>();
+        private final List<EventQueue.Entry> lateEvents = new java.util.concurrent.CopyOnWriteArrayList<>();
         private volatile boolean settled;
 
         private Round(NumenPlayer body, LlmToolCall... batch) {
             this.body = body;
-            calls.run(List.of(batch), this);
+            com.dwinovo.numen.api.program.ProgramHost host = new com.dwinovo.numen.api.program.ProgramHost() {
+                @Override
+                public void run(UUID companion, String programId, String code, String description, Runnable accepted,
+                                java.util.function.Consumer<com.dwinovo.numen.api.agent.loop.Program.Outcome> ended) {
+                    runProgram(body, programId, code, Round.this.run, accepted, ended);
+                }
+
+                @Override
+                public void cutOff(UUID companion, String programId, boolean stopBody) {
+                    programs(body).cutOff(companion, programId, stopBody);
+                }
+
+                @Override
+                public void stopBody(UUID companion) {
+                    programs(body).stopBody(companion);
+                }
+
+                @Override
+                public void lost() {
+                    programs(body).lost();
+                }
+            };
+            this.tools = new com.dwinovo.numen.api.agent.tool.CompanionToolPort(body.getUUID(), () -> null, host,
+                    new com.dwinovo.numen.api.agent.tool.ToolBook() {
+                        @Override
+                        public List<com.dwinovo.numen.api.agent.tool.NumenTool> all() {
+                            return com.dwinovo.numen.api.agent.tool.ToolRegistry.all();
+                        }
+
+                        @Override
+                        public com.dwinovo.numen.api.agent.tool.NumenTool resolve(String name) {
+                            return com.dwinovo.numen.api.agent.tool.ToolRegistry.resolve(name);
+                        }
+                    }, (programId, description, outcome) -> lateEvents.add(
+                            com.dwinovo.numen.api.event.NumenEvents.programEnded(body.level().getDayTime(), programId,
+                                    description, outcome, System.currentTimeMillis())));
+            tools.run(List.of(batch), this);
         }
 
         // ---- 客户端这一侧要做的 ----
 
-        @Override
-        public void invoke(LlmToolCall call, java.util.function.Consumer<com.dwinovo.numen.api.agent.loop.SerialCalls.Settled> done) {
-            runProgram(body, call.id(), com.dwinovo.numen.api.agent.tool.ScriptTool.parse(call.arguments()).code(), run,
-                    outcome -> done.accept(new com.dwinovo.numen.api.agent.loop.SerialCalls.Settled(outcome.receipt(),
-                            outcome.ending(), outcome.calls(), outcome.stoppedFor())));
-        }
-
-        @Override
-        public boolean isProgram(LlmToolCall call) {
-            return true;
-        }
-
-        @Override
-        public void interrupt(LlmToolCall program, String why) {
-            programs(body).interrupt(body.getUUID(), program.id(), why);
-        }
-
-        @Override
-        public void cutOff(LlmToolCall program, boolean stopBody) {
-            programs(body).cutOff(body.getUUID(), program.id(), stopBody);
-        }
-
-        /** 主人开口说一句,和他在聊天框里说的一样进她的收件箱;是急件、而一段程序在跑,客户端叫它停在调用之间。 */
+        /** 主人开口说一句,和他在聊天框里说的一样进她的收件箱;是急件、而一段程序在等,工具口抢先它(程序转到后台接着跑)。 */
         void ownerSays(String words) {
             EventQueue.Entry entry = new EventQueue.Entry(com.dwinovo.numen.api.agent.inbox.EventTypes.QUERY,
                     EventQueue.query(words, 0L, "player@000001 (Owner)"), System.currentTimeMillis(), false);
-            calls.arrived(entry, EventQueue.isUrgent(entry.type(), entry.urgent()));   // 急不急按队列的规则,和主人客户端上同一条
+            tools.arrived(entry, EventQueue.isUrgent(entry.type(), entry.urgent()));   // 急不急按队列的规则,和主人客户端上同一条
         }
 
-        /** 主人按停止,和主人客户端上同一个顺序:先收这一轮(服务端上的程序当场停下),再叫停身体。 */
+        /** 主人按停止:切断这一轮(工具口叫服务端上的程序当场停下,再叫停身体),和主人客户端上同一个顺序。 */
         void ownerStops() {
-            calls.cancel(true);
-            CompanionTickDispatcher.cancelFor(body);
+            tools.cancel(true);
+        }
+
+        /** 没人等的回执交出来的事件(放后台的、转到后台的、被切断的程序结束时),按先后。 */
+        List<EventQueue.Entry> lateEvents() {
+            return List.copyOf(lateEvents);
+        }
+
+        /** 她放在后台、结局还没回来的程序有几段。 */
+        int programsRunning() {
+            return tools.programsRunning();
         }
 
         // ---- 结算 ----
@@ -1307,13 +1295,6 @@ public final class GameTestKit {
                 }
             }
             return out;
-        }
-
-        /** 程序最后一次调用受理了一件占身体的活、程序正等着它收尾。 */
-        boolean awaitingJob() {
-            Call last = last();
-            String r = receipt.get() != null || last == null ? null : last.replied.get();
-            return r != null && ApiReply.parse(r).job() != null;
         }
 
         /** 整段程序的回执(跑完、出错或被停下);还在跑是 null。 */

@@ -22,8 +22,8 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * 同伴的工具口:跑 Lua 的那个工具的调用整段交给 {@link ProgramHost};切断时这一批作废、程序当场停下,它晚到的回执不丢,交给收件的人
- * (作为一条事件进她的收件箱);没被切断的程序回执就是那个调用的结果。
+ * 同伴的工具口:跑 Lua 的那个工具的调用整段交给 {@link ProgramHost};回执交给等它的那次调用,放在后台的、等的时候被抢先的、
+ * 切断的没人等,作为一条事件交给收件的人。
  */
 class CompanionToolPortTest {
 
@@ -39,32 +39,18 @@ class CompanionToolPortTest {
         }
     }
 
-    /** 记下工具口对程序宿主做的每件事;等答复的程序按编号记着,{@link #deliver} 扮宿主交回结局。 */
+    /** 记下工具口对程序宿主做的每件事;受理与结局按编号记着,{@link #accept}、{@link #end} 扮宿主交回。 */
     private static final class Host implements ProgramHost {
         final List<String> did = new ArrayList<>();
-        final Map<String, Consumer<Program.Outcome>> waiting = new HashMap<>();
+        final Map<String, Runnable> accepted = new HashMap<>();
+        final Map<String, Consumer<Program.Outcome>> ended = new HashMap<>();
 
         @Override
-        public void run(UUID companion, String programId, String code, Consumer<Program.Outcome> done) {
-            did.add("run " + programId + " " + code);
-            waiting.put(programId, done);
-        }
-
-        @Override
-        public void afterwards(String programId, Consumer<Program.Outcome> late) {
-            did.add("afterwards " + programId);
-            waiting.computeIfPresent(programId, (id, was) -> late);
-        }
-
-        @Override
-        public void forget(String programId) {
-            did.add("forget " + programId);
-            waiting.remove(programId);
-        }
-
-        @Override
-        public void interrupt(UUID companion, String programId, String why) {
-            did.add("interrupt " + programId + " " + why);
+        public void run(UUID companion, String programId, String code, String description, Runnable accepted,
+                        Consumer<Program.Outcome> ended) {
+            did.add("run " + programId + " " + code + " | " + description);
+            this.accepted.put(programId, accepted);
+            this.ended.put(programId, ended);
         }
 
         @Override
@@ -77,17 +63,23 @@ class CompanionToolPortTest {
             did.add("stopBody");
         }
 
-        void deliver(String programId, Program.Outcome outcome) {
-            Consumer<Program.Outcome> to = waiting.remove(programId);
-            if (to != null) {
-                to.accept(outcome);
-            }
+        @Override
+        public void lost() {
+            did.add("lost");
+        }
+
+        void accept(String programId) {
+            accepted.get(programId).run();
+        }
+
+        void end(String programId, Program.Outcome outcome) {
+            ended.remove(programId).accept(outcome);
         }
     }
 
     private final Host host = new Host();
     private final QuestionDesk desk = new QuestionDesk();
-    private final List<String> afterCut = new ArrayList<>();
+    private final List<String> late = new ArrayList<>();
     private final CompanionToolPort port = new CompanionToolPort(HER, () -> new com.dwinovo.numen.api.agent.tool.ToolAnchor() {
         @Override
         public UUID entityUuid() {
@@ -155,7 +147,7 @@ class CompanionToolPortTest {
         public NumenTool resolve(String name) {
             return ToolRegistry.resolve(name);
         }
-    }, (program, receipt) -> afterCut.add(program + " | " + receipt));
+    }, (program, description, outcome) -> late.add(program + " | " + description + " | " + outcome.receipt()));
     private final List<String> finished = new ArrayList<>();
     private final ToolPort.Sink sink = new ToolPort.Sink() {
         @Override
@@ -176,34 +168,110 @@ class CompanionToolPortTest {
         return new LlmToolCall(id, "Lua", ScriptTool.args("plugin.work.dig({x = 1, y = 2, z = 3})", "Dig one block").toString());
     }
 
+    private static LlmToolCall background(String id) {
+        return new LlmToolCall(id, "Lua", ScriptTool.backgroundArgs("plugin.work.dig({x = 1, y = 2, z = 3})",
+                "Dig one block").toString());
+    }
+
     private static Program.Outcome ended(String receipt) {
-        return new Program.Outcome(receipt, new ScriptCall.Ending(ScriptCall.Status.OK, null), List.of(), null);
+        return new Program.Outcome(receipt, new ScriptCall.Ending(ScriptCall.Status.OK, null), List.of());
+    }
+
+    private static Program.Outcome stopped(String receipt) {
+        return new Program.Outcome(receipt, new ScriptCall.Ending(ScriptCall.Status.STOPPED, null), List.of());
+    }
+
+    private static com.dwinovo.numen.api.agent.inbox.EventQueue.Entry ownerSpeaks() {
+        return new com.dwinovo.numen.api.agent.inbox.EventQueue.Entry(com.dwinovo.numen.api.agent.inbox.EventTypes.QUERY,
+                "<query>hi</query>", 0, false);
     }
 
     @Test
     void aProgramIsHandedOverWholeAndItsReceiptIsTheCallsResult() {
         port.run(List.of(program("c1")), sink);
-        assertEquals(List.of("run c1 plugin.work.dig({x = 1, y = 2, z = 3})"), host.did);
+        assertEquals(List.of("run c1 plugin.work.dig({x = 1, y = 2, z = 3}) | Dig one block"), host.did);
+        assertEquals(1, port.programsRunning());
 
-        host.deliver("c1", ended("{\"success\":true,\"message\":\"done\"}"));
+        host.accept("c1");
+        assertTrue(finished.isEmpty(), "waiting for the program, not for its acceptance");
+        host.end("c1", ended("{\"success\":true,\"message\":\"done\"}"));
         assertEquals(List.of("c1 {\"success\":true,\"message\":\"done\"}"), finished);
-        assertTrue(afterCut.isEmpty());
+        assertTrue(late.isEmpty());
+        assertEquals(0, port.programsRunning());
     }
 
     @Test
-    void aProgramCutOffByTheStopButtonStillHandsInItsReceiptAsAnEventLater() {
+    void aProgramRunInTheBackgroundSettlesTheCallWhenAcceptedAndItsReceiptComesLaterAsAnEvent() {
+        port.run(List.of(background("c1"), program("c2")), sink);
+        assertTrue(finished.isEmpty(), "the call waits for the server to accept");
+
+        host.accept("c1");
+        assertEquals(1, finished.size());
+        assertTrue(ToolOutcome.modelText(finished.get(0).substring(3)).contains("Program c1 is running in the background")
+                && finished.get(0).contains("program_ended"), finished.get(0));
+        assertEquals(2, port.programsRunning(), "c1 still runs with no call waiting for it, and c2 is in flight");
+        assertTrue(host.did.get(host.did.size() - 1).startsWith("run c2"), "the next call of the batch goes on");
+
+        host.end("c1", ended("{\"success\":true,\"message\":\"dug\"}"));
+        assertEquals(List.of("c1 | Dig one block | {\"success\":true,\"message\":\"dug\"}"), late);
+        assertEquals(1, finished.size(), "the receipt is not a second result of the call");
+    }
+
+    @Test
+    void aBackgroundProgramTheServerRefusedSettlesTheCallWithTheRefusalAndNothingComesLater() {
+        port.run(List.of(background("c1")), sink);
+        host.end("c1", Program.Outcome.refused("the server is running as many programs as it allows"));
+
+        assertEquals(1, finished.size());
+        assertTrue(finished.get(0).contains("as many programs as it allows"), finished.get(0));
+        assertTrue(late.isEmpty());
+        assertEquals(0, port.programsRunning());
+    }
+
+    @Test
+    void anUrgentInputMovesTheProgramTheCallWaitsForToTheBackgroundAndTheRestOfTheBatchIsNotRun() {
+        port.run(List.of(program("c1"), program("c2")), sink);
+        host.accept("c1");
+
+        port.arrived(ownerSpeaks(), true);
+
+        assertEquals(2, finished.size());
+        assertTrue(finished.get(0).startsWith("c1 ") && finished.get(0).contains("your owner spoke; program c1 moved to the "
+                + "background and keeps running; its receipt arrives as a program_ended event."), finished.get(0));
+        assertTrue(finished.get(1).startsWith("c2 ") && finished.get(1).contains("Not run"), finished.get(1));
+        assertEquals(1, port.programsRunning(), "the program still runs");
+        assertEquals(List.of("run c1 plugin.work.dig({x = 1, y = 2, z = 3}) | Dig one block"), host.did,
+                "the server was told nothing: the program just goes on");
+
+        host.end("c1", ended("{\"success\":true,\"message\":\"finished by itself\"}"));
+        assertEquals(1, late.size());
+        assertTrue(late.get(0).startsWith("c1 | Dig one block | "), late.get(0));
+        assertEquals(2, finished.size(), "the receipt goes to her as an event, not as the old call's result");
+    }
+
+    @Test
+    void aNonUrgentInputDoesNotMoveTheProgram() {
         port.run(List.of(program("c1")), sink);
+        port.arrived(ownerSpeaks(), false);
+        assertTrue(finished.isEmpty());
+    }
 
-        assertEquals(List.of("c1"), port.cancel(true));
-        assertEquals(List.of("run c1 plugin.work.dig({x = 1, y = 2, z = 3})", "cutOff c1 true", "afterwards c1",
-                "stopBody"), host.did, "the stop button cuts the program off and also stops the body");
-        assertTrue(finished.isEmpty() && afterCut.isEmpty(), "the batch is void: nothing is handed to the model now");
+    @Test
+    void theStopButtonCutsEveryProgramItLaunchedInTheBackgroundOrNotNewestFirstAndTheirReceiptsComeAsEvents() {
+        port.run(List.of(background("c1"), program("c2")), sink);
+        host.accept("c1");   // c1 is in the background, c2 is in flight
 
-        String receipt = ToolOutcome.failure("The script stopped at line 1 (plugin.work.dig) after 3 calls: this turn "
-                + "was cut off; t8 was stopped too.");
-        host.deliver("c1", ended(receipt));
-        assertEquals(List.of("c1 | " + receipt), afterCut, "the receipt the server wrote, as it is");
-        assertTrue(finished.isEmpty(), "still not a result of the void batch");
+        assertEquals(List.of("c2"), port.cancel(true));
+        assertEquals(List.of("run c1 plugin.work.dig({x = 1, y = 2, z = 3}) | Dig one block",
+                "run c2 plugin.work.dig({x = 1, y = 2, z = 3}) | Dig one block", "cutOff c2 true", "cutOff c1 true",
+                "stopBody"), host.did, "newest first, so a program waiting behind another never starts");
+        assertEquals(1, finished.size(), "only c1's acceptance was settled before; the batch is void now");
+
+        host.end("c2", stopped("{\"success\":false,\"message\":\"cut off\"}"));
+        host.end("c1", stopped("{\"success\":false,\"message\":\"cut off too\"}"));
+        assertEquals(2, late.size());
+        assertEquals(1, finished.size(), "the void batch gets nothing");
+        assertEquals(0, port.programsRunning());
     }
 
     @Test
@@ -211,6 +279,23 @@ class CompanionToolPortTest {
         port.run(List.of(program("c1")), sink);
         port.cancel(false);
         assertTrue(host.did.stream().noneMatch(did -> did.equals("stopBody")), host.did.toString());
+        assertTrue(host.did.contains("cutOff c1 false"));
+    }
+
+    @Test
+    void whenTheConnectionIsLostTheServerOwnsTheReceiptsAndNothingIsEmitted() {
+        port.run(List.of(background("c1")), sink);
+        host.accept("c1");
+        port.run(List.of(program("c2")), sink);
+
+        port.connectionLost();
+
+        assertTrue(host.did.contains("lost"));
+        assertEquals(0, port.programsRunning());
+        assertTrue(late.isEmpty(), "the server stores the event itself");
+        assertEquals(2, finished.size(), "the call that was waiting is settled with a failure");
+        assertTrue(ToolOutcome.failed(finished.get(1).substring(3)) && finished.get(1).contains("connection to the server was lost"),
+                finished.get(1));
     }
 
     private static LlmToolCall question(String id) {
@@ -240,7 +325,7 @@ class CompanionToolPortTest {
         assertNull(desk.pending(), "the panel is taken down");
         asking.pick(0);
         assertTrue(finished.isEmpty(), "the batch is void: no result is handed to the model");
-        assertEquals(List.of("forget q1", "stopBody"), host.did);
+        assertEquals(List.of("stopBody"), host.did);
     }
 
     @Test
