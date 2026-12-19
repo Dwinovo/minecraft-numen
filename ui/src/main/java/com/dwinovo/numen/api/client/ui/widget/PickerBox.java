@@ -468,6 +468,13 @@ public final class PickerBox implements UiRoot.Overlay {
         return mx >= cardX && mx < cardX + cardW && my >= listTop && my < listTop + listH;
     }
 
+    /** 指针此刻停在的条目(不在列表的条目行上为 {@code null});几何取最近一次画。 */
+    public Item hovered(double mx, double my) {
+        if (!isOpen() || !inList(mx, my)) return null;
+        int hit = rowAt(my);
+        return hit < 0 ? null : rows.get(hit).item();
+    }
+
     /** 纵坐标落在哪个条目行上;节标题、空白给 -1。 */
     private int rowAt(double my) {
         if (tops.length != rows.size() + 1) return -1;
