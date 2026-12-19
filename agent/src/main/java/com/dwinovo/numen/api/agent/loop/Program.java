@@ -1,7 +1,6 @@
 package com.dwinovo.numen.api.agent.loop;
 
 import com.dwinovo.numen.api.agent.inbox.EventQueue;
-import com.dwinovo.numen.api.agent.inbox.EventTypes;
 import com.dwinovo.numen.api.agent.llm.ToolOutcome;
 import com.dwinovo.numen.api.ai.AiLog;
 import com.dwinovo.numen.script.ApiError;
@@ -23,14 +22,13 @@ import java.util.function.Consumer;
  * 交出回执。两次调用之间脚本在它自己的线程上算,这个执行体等它算完(指令预算管着);执行调用的那一边(服务端主线程)永远不等脚本。
  *
  * <h2>谁在哪个线程</h2>
- * 状态只在 {@code serial} 上读写。{@link #arrived}、{@link #taskFinished}、{@link #interrupt}、{@link #cancel} 与调用的结果回调
+ * 状态只在 {@code serial} 上读写。{@link #taskFinished}、{@link #replace}、{@link #cancel} 与调用的结果回调
  * 从任何线程调都行,各自把活交给 {@code serial}。同一个 {@link com.dwinovo.numen.api.store.SerialExecutor} 先交先跑,所以一件活的收尾一定排在受理它的那次调用
  * 的结果之后。
  *
- * <h2>等的时候来了急件</h2>
- * 程序等身体收尾期间来了急件(急不急是收件箱那一条规则,{@link EventQueue#isUrgent}):不再等,程序停下,回执写明停在哪一行,
- * 等的那件活照常跑。一次调用在跑时来了急件:记下,它的结果到了就停,停在调用之间。主人开口、按停止键这类客户端那边的事,客户端上行
- * 一个停止({@link #interrupt}、{@link #cancel}),这里不再另判。
+ * <h2>怎么停</h2>
+ * 外面来的事(主人开口、服务端的急件)不叫停程序。只有三种结局之外的停法:被下一段程序顶掉({@link #replace}:等身体收尾就不再等,
+ * 一次调用在跑就等它回来再停,停在调用之间,等的那件活照常跑)、被切断({@link #cancel},当场停下)。回执写明停在哪一行、为什么。
  *
  * <p>纯 JVM。
  */
@@ -70,24 +68,27 @@ public final class Program {
      * @param receipt 回执:成败与文字({@code success}、{@code message}),交给模型的全部
      * @param ending  怎么结束的(跑完、出错、被停下),出错时错误值的种类;大脑与评测读它,不读回执的文字
      * @param calls   每次 API 调用的结局,按先后
-     * @param stoppedFor 程序是被叫停的(主人开口、急件、切断)时,为什么停,一句话,含等着的那件活怎样了("your owner spoke; t8 keeps
-     *                   running");别的结局是 null。工具口据此给同一批里没执行的调用写原因,不去读回执的文字
      * @param returned   程序 {@code return} 的值原样;进程内的测试与工具读它,回执里是截过的文字
      * @param failure    出错时完整的错误值({@code kind}、{@code message}、{@code hint}、{@code fn}、{@code data});同 {@code returned}
      */
     public record Outcome(String receipt, ScriptCall.Ending ending, List<ScriptCall.Called> calls,
-                          String stoppedFor, Object returned, java.util.Map<String, Object> failure) {
+                          Object returned, java.util.Map<String, Object> failure) {
 
         /** 没有 {@code return} 的值与完整错误值的结局。 */
-        public Outcome(String receipt, ScriptCall.Ending ending, List<ScriptCall.Called> calls,
-                       String stoppedFor) {
-            this(receipt, ending, calls, stoppedFor, null, null);
+        public Outcome(String receipt, ScriptCall.Ending ending, List<ScriptCall.Called> calls) {
+            this(receipt, ending, calls, null, null);
         }
 
         /** 一段没能开跑的程序的结局:一张失败的回执,没有调用。 */
         public static Outcome refused(String why) {
             return new Outcome(ToolOutcome.failure(why), new ScriptCall.Ending(ScriptCall.Status.ERROR,
-                    ErrorKind.FAILED.wire()), List.of(), null);
+                    ErrorKind.FAILED.wire()), List.of());
+        }
+
+        /** 一段受理了、没来得及开跑就被停下的程序的结局(排着等上一段交出结局时又来了新的、或被切断):停下,没有调用。 */
+        public static Outcome stoppedBeforeStart(String why) {
+            return new Outcome(ToolOutcome.failure("The script stopped before it started: " + why
+                    + ". Nothing in it ran."), new ScriptCall.Ending(ScriptCall.Status.STOPPED, null), List.of());
         }
 
         /** 一张回执(服务端写的那份 JSON)里的文字,模型读的就是它。 */
@@ -100,6 +101,9 @@ public final class Program {
             return messageOf(receipt);
         }
     }
+
+    /** 程序被切断时回执里写的原因。 */
+    public static final String CUT_OFF = "this turn was cut off";
 
     private final String id;
     private final String code;
@@ -115,9 +119,10 @@ public final class Program {
     private String inFlight;
     /** 程序正在等哪件身体任务收尾;不在等是 null。 */
     private String awaiting;
-    /** 一次调用在跑时来的急件:它的结果到了就停;没有是 null。 */
-    private String interruptedBy;
-    private int callSeq;
+    /** 一次调用在跑时被要求停:它的结果到了就停,值是为什么;没有是 null。 */
+    private String stopAfterCall;
+    /** 已经派出的调用数:服务端写进 {@code <running_program>},从别的线程读。 */
+    private volatile int callSeq;
     /** 正在 {@link #advance} 的那一圈里:当场回来的结果不递归,由这一圈接着往下走。 */
     private boolean advancing;
     private boolean done;
@@ -135,6 +140,11 @@ public final class Program {
         this.ended = ended;
     }
 
+    /** 已经派出的调用有几次。 */
+    public int calls() {
+        return callSeq;
+    }
+
     /** 开跑。 */
     public void start() {
         confined(() -> {
@@ -143,14 +153,6 @@ public final class Program {
             collect();
             advance();
         });
-    }
-
-    /**
-     * 服务端发出了一条事件。它是程序等着的那件活的收尾,程序就接着走;是急件就让程序停在调用之间;都不是就不管。主人的话、客户端
-     * 合成的事件不经这里:客户端那边判,上行 {@link #interrupt}。
-     */
-    public void arrived(EventQueue.Entry entry) {
-        confined(() -> observe(entry));
     }
 
     /**
@@ -165,11 +167,13 @@ public final class Program {
         });
     }
 
-    /** 让程序停在调用之间,{@code why} 是给模型的原因(主人开口、客户端那边来了急件)。 */
-    public void interrupt(String why) {
+    /**
+     * 让程序停在调用之间(被下一段程序顶掉):等着身体收尾就不再等,一次调用在跑就等它回来再停。{@code why} 写进回执。
+     */
+    public void replace(String why) {
         confined(() -> {
             if (!done) {
-                urgent(why);
+                stopBetweenCalls(why);
             }
         });
     }
@@ -187,16 +191,9 @@ public final class Program {
             String body = awaiting == null ? "" : "; " + awaiting + (stopBody ? " was stopped too" : " keeps running");
             inFlight = null;
             awaiting = null;
-            String why = "this turn was cut off" + body;
-            end(script.stop(why), why);
+            String why = CUT_OFF + body;
+            end(script.stop(why));
         });
-    }
-
-    /** 来的是什么:主人开口,或某种急事。 */
-    public static String what(EventQueue.Entry entry) {
-        return EventTypes.get(entry.type()).ownerWords()
-                ? "your owner spoke"
-                : "an urgent " + entry.type() + " event arrived";
     }
 
     // ---- 在 serial 上 ----
@@ -222,7 +219,7 @@ public final class Program {
                     done = true;
                     ended.accept(new Outcome(ToolOutcome.failure("the program could not be run: " + broke),
                             new ScriptCall.Ending(ScriptCall.Status.ERROR, ErrorKind.FAILED.wire()),
-                            List.copyOf(calls), null));
+                            List.copyOf(calls)));
                 }
             } finally {
                 outstanding.decrementAndGet();
@@ -241,7 +238,8 @@ public final class Program {
                 ScriptCall.Next step = next;
                 next = null;
                 if (step instanceof ScriptCall.Next.Dispatch d) {
-                    String callId = id + "#" + (++callSeq);
+                    callSeq = callSeq + 1;   // 只有这个执行体写它
+                    String callId = id + "#" + callSeq;
                     inFlight = callId;
                     port.dispatch(callId, d.invocation(), json -> confined(() -> lineResult(callId, json)));
                 } else if (step instanceof ScriptCall.Next.Await a) {
@@ -260,12 +258,12 @@ public final class Program {
             return;   // 已经被放弃,或者重复、迟到的结果
         }
         inFlight = null;
-        if (interruptedBy != null) {
-            String why = interruptedBy;
-            interruptedBy = null;
+        if (stopAfterCall != null) {
+            String why = stopAfterCall;
+            stopAfterCall = null;
             ApiReply.Parsed reply = ApiReply.parse(resultJson);
             String body = reply.ok() && reply.job() != null ? "; " + reply.job() + " keeps running" : "";
-            end(script.stop(why + body), why + body);
+            end(script.stop(why + body));
         } else {
             next = script.result(resultJson);
             collect();
@@ -273,31 +271,25 @@ public final class Program {
         advance();
     }
 
-    /** 来了急件:等着身体收尾就不再等;一次调用在跑就等它回来再停。 */
-    private void urgent(String why) {
+    /** 停在调用之间:等着身体收尾就不再等(那件活照常跑);一次调用在跑就等它回来再停。 */
+    private void stopBetweenCalls(String why) {
         if (awaiting != null) {
             String waited = awaiting;
             awaiting = null;
-            String stopped = why + "; " + waited + " keeps running";
-            end(script.stop(stopped), stopped);
-        } else if (inFlight != null && interruptedBy == null) {
-            interruptedBy = why;
+            end(script.stop(why + "; " + waited + " keeps running"));
+        } else if (inFlight != null && stopAfterCall == null) {
+            stopAfterCall = why;
         }
     }
 
     private void end(ScriptCall.End end) {
-        end(end, null);
-    }
-
-    private void end(ScriptCall.End end, String stoppedFor) {
         collect();
         done = true;
-        ended.accept(new Outcome(end.receipt(), end.ending(), List.copyOf(calls), stoppedFor,
-                end.returned(), end.failure()));
+        ended.accept(new Outcome(end.receipt(), end.ending(), List.copyOf(calls), end.returned(), end.failure()));
     }
 
     /**
-     * 一条事件到了:是等着的那件活的收尾就接着走,是急件就停在调用之间。
+     * 一条事件到了:是等着的那件活的收尾就接着走。
      *
      * @return 这条事件是不是等着的那件活的收尾,程序用上了
      */
@@ -312,9 +304,6 @@ public final class Program {
             collect();
             advance();
             return true;
-        }
-        if (EventQueue.isUrgent(entry.type(), entry.urgent())) {
-            urgent(what(entry));
         }
         return false;
     }

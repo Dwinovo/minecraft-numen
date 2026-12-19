@@ -90,6 +90,12 @@ class LoopHostTest {
             return this;
         }
 
+        Scripted backgroundProgram(String id, String code) {
+            replies.add(new ModelOutcome.Answered(new AssistantTurn("", List.of(new LlmToolCall(id, new ScriptTool().name(),
+                    ScriptTool.backgroundArgs(code, "Run it").toString())), null), Usage.ZERO));
+            return this;
+        }
+
         @Override
         public Cause unavailable(com.dwinovo.numen.api.library.EntryId provider) {
             return null;
@@ -400,8 +406,27 @@ class LoopHostTest {
         until("the program reached the body", () -> world.programs.running.containsKey("call-1"));
 
         world.programs.finish("call-1", new Program.Outcome("{\"success\":true,\"message\":\"done\"}",
-                new ScriptCall.Ending(ScriptCall.Status.OK, null), List.of(), null, 0, java.util.Map.of()));
+                new ScriptCall.Ending(ScriptCall.Status.OK, null), List.of(), 0, java.util.Map.of()));
         until("the receipt woke the second request", () -> model.asked.size() == 2);
+    }
+
+    @Test
+    void aBackgroundProgramSettlesItsCallAtOnceKeepsHerBusyAndItsEndWakesHerAsAnEvent() throws Exception {
+        model.backgroundProgram("call-1", "return 1").say("挖着呢").say("挖好了");
+
+        host.submitPrompt("挖个坑");
+        until("the model went on as soon as the server accepted", () -> model.asked.size() == 2);
+        until("the run is over", () -> host.status().phase() == null);
+        assertTrue(world.programs.running.containsKey("call-1"), "the program is still running at the body");
+        assertTrue(host.status().busy() && host.status().canInterrupt(), "a program in the background is not idle: "
+                + host.status());
+
+        world.programs.finish("call-1", new Program.Outcome("{\"success\":true,\"message\":\"dug it\"}",
+                new ScriptCall.Ending(ScriptCall.Status.OK, null), List.of()));
+        until("the receipt woke her as an event", () -> model.asked.size() == 3);
+        assertTrue(model.asked.get(2).toString().contains("program_ended") && model.asked.get(2).toString().contains("dug it"),
+                "the model read the receipt as an event: " + model.asked.get(2));
+        assertTrue(!host.status().backgroundWork(), "nothing runs in the background any more");
     }
 
     @Test

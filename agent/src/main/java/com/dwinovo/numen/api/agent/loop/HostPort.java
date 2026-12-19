@@ -35,8 +35,8 @@ public interface HostPort {
     /** 注入输入时垫在最前面、随这条 user 消息一起进历史的现场块;没有返回空串。 */
     String injectionPreamble();
 
-    /** 身体手上有没有后台任务。 */
-    boolean bodyTaskRunning();
+    /** 她手上有没有在后台的活:身体的后台任务,或放在后台跑的程序。 */
+    boolean backgroundWork();
 
     /** 此刻在干的那件事;没有具体动作返回 {@code null}。 */
     LoopStatus.Doing activity();

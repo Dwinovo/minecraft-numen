@@ -88,7 +88,13 @@ class SeatsTest {
     private static Program.Outcome outcome(String message) {
         return new Program.Outcome("{\"success\":true,\"message\":\"" + message + "\"}",
                 new ScriptCall.Ending(ScriptCall.Status.OK, null),
-                List.of(new ScriptCall.Called("plugin.status.self", "plugin.status.self()", null, null)), null);
+                List.of(new ScriptCall.Called("plugin.status.self", "plugin.status.self()", null, null)));
+    }
+
+    private static Program.Outcome stopped(String message) {
+        return new Program.Outcome("{\"success\":false,\"message\":\"" + message + "\"}",
+                new ScriptCall.Ending(ScriptCall.Status.STOPPED, null),
+                List.of(new ScriptCall.Called("plugin.status.self", "plugin.status.self()", null, null)));
     }
 
     // ---- 谁坐得上 ----
@@ -119,7 +125,7 @@ class SeatsTest {
     @Test
     void aMethodOnASeatThatIsNotOpenOnThisConnectionIsRefused() throws Exception {
         assertEquals(SeatErrors.NO_SEAT, refusedWith(client.state(HER)));
-        assertEquals(SeatErrors.NO_SEAT, refusedWith(client.run(HER, 0, "p1", "return 1")));
+        assertEquals(SeatErrors.NO_SEAT, refusedWith(client.run(HER, 0, "p1", "return 1", "Return one")));
         assertTrue(world.programs.runs.isEmpty());
     }
 
@@ -133,27 +139,38 @@ class SeatsTest {
     }
 
     @Test
-    void interruptCutAndStopBodyReachTheWorld() throws Exception {
+    void cutAndStopBodyReachTheWorld() throws Exception {
         get(client.open(HER));
-        get(client.interrupt(HER, "p1", "your owner spoke"));
         get(client.cut(HER, "p1", true));
         get(client.stopBody(HER));
-        assertEquals(List.of("p1: your owner spoke"), world.programs.interrupts);
         assertEquals(List.of("p1: true"), world.programs.cuts);
         assertEquals(List.of(HER), world.programs.bodyStops);
     }
 
+    /** 客户端听到的程序结局。 */
+    private List<ProgramResult> listenForEnds() {
+        List<ProgramResult> ended = new CopyOnWriteArrayList<>();
+        client.onProgramEnded((who, result) -> ended.add(result));
+        return ended;
+    }
+
     @Test
-    void aProgramRunAnswersItsStructuredOutcomeWithHerStateAndTheGameTime() throws Exception {
+    void aProgramRunAnswersAtOnceThatItWasAcceptedAndItsStructuredOutcomeArrivesLaterWithHerStateAndTheGameTime()
+            throws Exception {
         seats.bodyEntered(HER);
         get(client.open(HER));
-        CompletableFuture<ProgramResult> run = client.run(HER, 1, "p1", "return 1");
-        await(() -> world.programs.running.containsKey("p1"));
+        List<ProgramResult> ended = listenForEnds();
+
+        assertTrue(get(client.run(HER, 1, "p1", "return 1", "Return one")).isEmpty(), "accepted: no receipt yet");
         assertEquals(List.of("p1: return 1"), world.programs.runs);
+        assertEquals("Return one", world.programs.descriptions.get("p1"));
+        assertTrue(ended.isEmpty(), "the program has not ended");
+
         world.gameTime = 250;
         world.programs.finish("p1", outcome("all done"));
+        await(() -> ended.size() == 1);
 
-        ProgramResult result = get(run);
+        ProgramResult result = ended.get(0);
         assertEquals("p1", result.program());
         assertEquals(1, result.generation());
         assertEquals(new SeatState(world.state, null, 250, 6000), result.state());
@@ -162,13 +179,29 @@ class SeatsTest {
     }
 
     @Test
+    void aProgramThatWasNotAcceptedAnswersItsReceiptAndNoEndComesAfterIt() throws Exception {
+        get(client.open(HER));
+        List<ProgramResult> ended = listenForEnds();
+        world.programs.refusal = "the server is running as many programs as it allows";
+
+        ProgramResult refused = get(client.run(HER, 0, "p1", "return 1", "Return one")).orElseThrow();
+
+        assertTrue(refused.outcome().message().contains("as many programs as it allows"), refused.outcome().message());
+        assertEquals(ScriptCall.Status.ERROR, refused.outcome().ending().status());
+        assertTrue(ended.isEmpty(), "a refusal is delivered once, as the answer");
+        assertTrue(events.isEmpty());
+    }
+
+    @Test
     void twoProgramsWithTheSameNameCannotRunAtOnceOnOneSeat() throws Exception {
         get(client.open(HER));
-        CompletableFuture<ProgramResult> first = client.run(HER, 0, "p1", "return 1");
-        await(() -> world.programs.running.containsKey("p1"));
-        assertEquals(com.dwinovo.numen.mcp.rpc.RpcError.INVALID_PARAMS, refusedWith(client.run(HER, 0, "p1", "return 2")));
+        List<ProgramResult> ended = listenForEnds();
+        get(client.run(HER, 0, "p1", "return 1", "One"));
+        assertEquals(com.dwinovo.numen.mcp.rpc.RpcError.INVALID_PARAMS,
+                refusedWith(client.run(HER, 0, "p1", "return 2", "Two")));
         world.programs.finish("p1", outcome("one"));
-        assertEquals("one", get(first).outcome().message());
+        await(() -> ended.size() == 1);
+        assertEquals("one", ended.get(0).outcome().message());
     }
 
     // ---- 代数 ----
@@ -178,20 +211,21 @@ class SeatsTest {
         seats.bodyEntered(HER);
         get(client.open(HER));
         seats.bodyEntered(HER);   // 她重生了:代数 2
-        assertEquals(SeatErrors.STALE_GENERATION, refusedWith(client.run(HER, 1, "p1", "return 1")));
+        assertEquals(SeatErrors.STALE_GENERATION, refusedWith(client.run(HER, 1, "p1", "return 1", "One")));
         assertTrue(world.programs.runs.isEmpty(), "a program for a body that is gone was started");
 
-        CompletableFuture<ProgramResult> current = client.run(HER, 2, "p2", "return 1");
-        await(() -> world.programs.running.containsKey("p2"));
+        List<ProgramResult> ended = listenForEnds();
+        get(client.run(HER, 2, "p2", "return 1", "One"));
         world.programs.finish("p2", outcome("fine"));
-        assertEquals(2, get(current).generation());
+        await(() -> ended.size() == 1);
+        assertEquals(2, ended.get(0).generation());
     }
 
     @Test
     void theErrorSaysWhichGenerationSheIsAtAndWhichYouBelieved() throws Exception {
         seats.bodyEntered(HER);
         get(client.open(HER));
-        ExecutionException failed = assertThrows(ExecutionException.class, () -> get(client.run(HER, 7, "p1", "x")));
+        ExecutionException failed = assertThrows(ExecutionException.class, () -> get(client.run(HER, 7, "p1", "x", "X")));
         String message = ((RpcException) failed.getCause()).error().message();
         assertTrue(message.contains("generation 1") && message.contains("not 7"), message);
     }
@@ -233,55 +267,68 @@ class SeatsTest {
     // ---- 断线 ----
 
     @Test
-    void disconnectingCutsAProgramStartedThroughTheSeatAndItsOutcomeIsDeliveredOnResume() throws Exception {
+    void disconnectingCutsAProgramStartedThroughTheSeatAndItsEndIsKeptAsAnEventDeliveredOnResume() throws Exception {
         seats.bodyEntered(HER);
         get(client.open(HER));
-        world.programs.onCut = outcome("this turn was cut off");
-        CompletableFuture<ProgramResult> run = client.run(HER, 1, "p1", "plugin.move.walk()");
-        await(() -> world.programs.running.containsKey("p1"));
+        world.programs.onCut = stopped("this turn was cut off");
+        get(client.run(HER, 1, "p1", "plugin.move.walk()", "Walk there"));
 
         pipe.disconnect();
 
         assertEquals(List.of("p1: false"), world.programs.cuts, "the program was cut, and her body left to the usual rules");
-        assertThrows(ExecutionException.class, () -> get(run));   // 答复没有去处
         SeatPipe second = SeatPipe.connect(seats, OWNER, Runnable::run, THREADS);
         List<SeatEvent> resumed = get(second.client().open(HER)).queue();
         assertEquals(1, resumed.size());
         SeatEvent kept = resumed.get(0);
-        assertEquals("program_stopped", kept.type());
+        assertEquals("program_ended", kept.type());
         assertTrue(kept.text().contains("this turn was cut off"), kept.text());
-        assertEquals(outcome("this turn was cut off"), kept.outcome());
+        assertTrue(kept.text().contains("program=\"p1\"") && kept.text().contains("description=\"Walk there\""), kept.text());
+        assertFalse(kept.entry().urgent(), "a program that was stopped does not wake her");
+        assertEquals(stopped("this turn was cut off"), kept.outcome());
         assertEquals(1, kept.generation());
     }
 
     @Test
-    void aProgramThatEndsOnItsOwnAfterTheConnectionDroppedIsKeptTooNotLost() throws Exception {
+    void aProgramThatEndsOnItsOwnAfterTheConnectionDroppedIsKeptTooAndWakesHer() throws Exception {
         get(client.open(HER));
-        CompletableFuture<ProgramResult> run = client.run(HER, 0, "p1", "x");
-        await(() -> world.programs.running.containsKey("p1"));
+        get(client.run(HER, 0, "p1", "x", "X"));
         pipe.disconnect();   // 程序没被切断(这个世界的主机不理切断),照样跑完
-        assertThrows(ExecutionException.class, () -> get(run));
         world.programs.finish("p1", outcome("ended anyway"));
 
         SeatPipe second = SeatPipe.connect(seats, OWNER, Runnable::run, THREADS);
         List<SeatEvent> resumed = get(second.client().open(HER)).queue();
         assertNotNull(resumed.get(0).outcome());
         assertEquals("ended anyway", resumed.get(0).outcome().message());
+        assertTrue(resumed.get(0).entry().urgent(), "it ended by itself: she is woken to carry on");
     }
 
     @Test
     void aProgramThatEndedBeforeTheDisconnectIsNotDeliveredTwice() throws Exception {
         get(client.open(HER));
-        CompletableFuture<ProgramResult> run = client.run(HER, 0, "p1", "x");
-        await(() -> world.programs.running.containsKey("p1"));
+        List<ProgramResult> ended = listenForEnds();
+        get(client.run(HER, 0, "p1", "x", "X"));
         world.programs.finish("p1", outcome("done"));
-        get(run);
+        await(() -> ended.size() == 1);
         pipe.disconnect();
         assertTrue(world.programs.cuts.isEmpty(), "nothing was running to cut");
 
         SeatPipe second = SeatPipe.connect(seats, OWNER, Runnable::run, THREADS);
         List<SeatEvent> resumed = get(second.client().open(HER)).queue();
         assertFalse(resumed.stream().anyMatch(e -> e.outcome() != null));
+    }
+
+    @Test
+    void aProgramThatEndsWhileTheConnectionIsUpIsOnlyDeliveredToIt() throws Exception {
+        get(client.open(HER));
+        List<ProgramResult> ended = listenForEnds();
+        get(client.run(HER, 0, "p1", "x", "X"));
+        world.programs.finish("p1", outcome("done"));
+        await(() -> ended.size() == 1);
+
+        assertTrue(events.isEmpty(), "the end is not also an event in her queue");
+        pipe.disconnect();
+        SeatPipe second = SeatPipe.connect(seats, OWNER, Runnable::run, THREADS);
+        assertTrue(get(second.client().open(HER)).queue().isEmpty());
     }
 
     // ---- 目录 ----

@@ -87,6 +87,9 @@ public final class TaskApi {
     @Note("Instant; does not ask your owner. With no id it stops the background task (the one <current_task> "
             + "shows) so the body frees up; a stopped task winds down and reports as a task_finished event with "
             + "status=stopped.")
+    @Note("It stops the body's job, not programs: the program you write next already stops the one that is running "
+            + "(that one's receipt arrives as a program_ended event), and the job it started keeps going until this "
+            + "stops it or another job replaces it.")
     @Note("When nothing matches it fails and lists what is pending.")
     @SeeAlso("numen.tasks")
     public static Stopped stop(ServerCall call, Stop args) {
