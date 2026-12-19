@@ -47,8 +47,9 @@ import java.util.stream.Collectors;
  * ({@link HerQueue}),重连时随快照一起交回。
  *
  * <h2>断线与程序</h2>
- * 经座位起的程序在连接断开时当场切断,程序的结局留着:等结局到了,作为一条 {@code program_stopped} 事件存进她的队列
- * ({@link SeatEvent#outcome}),客户端重连时随快照补上,而不是丢掉。身体的去留照 body 0008,座位不管。
+ * 经座位起的程序受理时答复客户端,结局另发 {@code program/ended}。连接断开时(或结局到的时候发不出去了),经它起的程序当场切断,
+ * 程序的结局留着:等结局到了,作为一条 {@code program_ended} 事件存进她的队列({@link SeatEvent#outcome}),客户端重连时随快照补上,
+ * 而不是丢掉。身体的去留照 body 0008,座位不管。
  *
  * <p>线程:状态由 {@code this} 守着;和世界打交道的部分在服务端主线程上({@link SeatWorld#main})。
  */
@@ -57,13 +58,18 @@ final class Seat {
     /** 一段经座位起的程序,等它的结局。 */
     private static final class Run {
         final String program;
+        final String description;
         final SeatConnection by;
-        final CompletableFuture<ProgramResult> answer = new CompletableFuture<>();
-        /** 起它的连接断了:结局不再答复给那条连接,存进她的队列。 */
+        /** 服务端的决定:空是受理了,有值是没受理的回执(结局就是它,不再有 {@code program/ended})。 */
+        final CompletableFuture<Optional<ProgramResult>> answer = new CompletableFuture<>();
+        /** 受理了:此后它的结局经 {@code program/ended} 交给 {@link #by}。 */
+        boolean accepted;
+        /** 起它的连接断了:结局不再发给那条连接,存进她的队列。 */
         boolean detached;
 
-        Run(String program, SeatConnection by) {
+        Run(String program, String description, SeatConnection by) {
             this.program = program;
+            this.description = description;
             this.by = by;
         }
     }
@@ -576,12 +582,14 @@ final class Seat {
     // ---- 程序 ----
 
     /**
-     * 经座位跑一段程序,等到结局。代数在主线程上核对(身体进世界也在那里记账),对不上不起程序。
+     * 经座位跑一段程序,等服务端决定受理与否(不等结局)。代数在主线程上核对(身体进世界也在那里记账),对不上不起程序。
      *
+     * @return 受理了是空;没受理是没能开跑的回执
      * @throws RpcException 这条连接没有坐着座位、程序编号已在跑、代数对不上
      */
-    ProgramResult run(SeatConnection by, String program, long believed, String code) throws Exception {
-        Run run = new Run(program, by);
+    Optional<ProgramResult> run(SeatConnection by, String program, long believed, String code, String description)
+            throws Exception {
+        Run run = new Run(program, description, by);
         synchronized (this) {
             if (attached != by) {
                 throw SeatErrors.noSeat(companion);
@@ -615,29 +623,39 @@ final class Seat {
                 return;
             }
         }
-        seats.world().programs().run(companion, run.program, code, Modules.of(companion),
-                outcome -> finished(run, outcome));
+        seats.world().programs().run(companion, run.program, code, run.description, Modules.of(companion),
+                () -> accepted(run), outcome -> finished(run, outcome));
     }
 
+    private void accepted(Run run) {
+        synchronized (this) {
+            run.accepted = true;
+        }
+        run.answer.complete(Optional.empty());
+    }
+
+    /**
+     * 程序结束了(或没受理)。没受理的回执就是对 {@code program/run} 的答复;受理了的,连接还在就经 {@code program/ended} 交给它,
+     * 连接不在了(或此刻发不出去)就作为 {@code program_ended} 事件存进她的队列。
+     */
     private void finished(Run run, Program.Outcome outcome) {
         SeatWorld world = seats.world();
         SeatState state = world.state(companion);
         long generation = seats.generation(companion);
+        ProgramResult result = new ProgramResult(run.program, outcome, generation, state);
         synchronized (this) {
             running.remove(run.program, run);
-            if (!run.detached) {
-                run.answer.complete(new ProgramResult(run.program, outcome, generation, state));
+            if (!run.accepted && !run.detached) {
+                run.answer.complete(Optional.of(result));
                 return;
             }
-            EventQueue.Entry entry = NumenEvents.programStopped(world.dayTime(), run.program, outcome.message(),
+            if (!run.detached && run.by.programEnded(companion, result)) {
+                return;
+            }
+            EventQueue.Entry entry = NumenEvents.programEnded(world.dayTime(), run.program, run.description, outcome,
                     System.currentTimeMillis());
             seats.store(companion, List.of(SeatEvent.ofOutcome(companion, generation, entry, outcome, state.gameTime(), state.dayTime())));
         }
-    }
-
-    /** 叫程序停在调用之间。 */
-    void interrupt(String program, String why) {
-        seats.world().main().execute(() -> seats.world().programs().interrupt(companion, program, why));
     }
 
     /** 当场切断程序。 */

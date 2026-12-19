@@ -246,67 +246,75 @@ class ProgramTest {
         answerLast(job("t1"));
         program.taskFinished(finished("t1 done walked there\nbroke 2 stone on the way"));
         answerLast(job("t2"));
-        program.interrupt("your owner spoke");
+        program.replace(REPLACED);
 
         assertTrue(message().contains("\nstderr:\nline 1 move.go: walked there\n  broke 2 stone on the way"),
                 message());
     }
 
+    private static final String REPLACED = "replaced by the next program";
+
     @Test
-    void anUrgentEventWhileTheProgramWaitsStopsItBetweenCalls() {
+    void beingReplacedWhileTheProgramWaitsStopsItBetweenCalls() {
         Program program = run("""
                 move.go("ores")
                 work.dig("ores")
                 """);
         answerLast(job("t1"));
-        program.arrived(new EventQueue.Entry(EventTypes.OWNER_HURT, "<event>主人危险</event>", 0, true));
+        program.replace(REPLACED);
 
         assertEquals(1, lines.size(), "stopped between calls: the second was not sent");
-        assertTrue(message().startsWith("The script stopped at line 1 (move.go) after 1 call: an urgent "
-                + EventTypes.OWNER_HURT + " event arrived; t1 keeps running. Nothing after that ran."), message());
+        assertTrue(message().startsWith("The script stopped at line 1 (move.go) after 1 call: " + REPLACED
+                + "; t1 keeps running. Nothing after that ran."), message());
+        assertEquals(new ScriptCall.Ending(ScriptCall.Status.STOPPED, null), outcome.ending());
     }
 
     @Test
-    void anEventThatIsNotUrgentDoesNotStopTheProgram() {
+    void beingReplacedWhileACallRunsStopsTheProgramWhenThatCallIsDone() {
+        Program program = run("""
+                area.has("ores")
+                work.dig("ores")
+                """);
+        program.replace(REPLACED);
+        assertNull(outcome, "the call itself is not interrupted");
+        answerLast(value(true));
+
+        assertEquals(1, lines.size());
+        assertTrue(message().contains("stopped at line 1 (area.has)") && message().contains(REPLACED), message());
+    }
+
+    @Test
+    void aJobTheLastCallStartedKeepsRunningWhenTheProgramIsReplacedAfterIt() {
+        Program program = run("""
+                work.dig("ores")
+                area.has("ores")
+                """);
+        program.replace(REPLACED);
+        answerLast(job("t1"));
+
+        assertTrue(message().contains(REPLACED + "; t1 keeps running"), message());
+    }
+
+    @Test
+    void anEventThatIsNotTheAwaitedFinishDoesNotTouchTheProgram() {
         Program program = run("""
                 move.go("ores")
                 work.dig("ores")
                 """);
         answerLast(job("t1"));
-        program.arrived(new EventQueue.Entry(EventTypes.REFLEX, "<event>left the water</event>", 0, false));
-        assertNull(outcome);
+        program.taskFinished(new EventQueue.Entry(EventTypes.OWNER_HURT, "<event>主人危险</event>", 0, true));
+        assertNull(outcome, "an urgent event is not a reason for the program to stop");
+        assertEquals(1, lines.size());
         program.taskFinished(finished("t1 done"));
         assertEquals(2, lines.size());
     }
 
     @Test
-    void anUrgentEventWhileACallRunsStopsTheProgramWhenThatCallIsDone() {
-        Program program = run("""
-                area.has("ores")
-                work.dig("ores")
-                """);
-        program.arrived(new EventQueue.Entry(EventTypes.HUNGRY, "<event>hungry</event>", 0, true));
-        assertNull(outcome, "the call itself is not interrupted");
-        answerLast(value(true));
-
-        assertEquals(1, lines.size());
-        assertTrue(message().contains("stopped at line 1 (area.has)") && message().contains("an urgent hungry event"),
-                message());
-    }
-
-    @Test
-    void theOwnerSpeakingWhileTheProgramWaitsStopsItBetweenCalls() {
-        Program program = run("""
-                move.go("ores")
-                work.dig("ores")
-                """);
-        answerLast(job("t1"));
-        program.interrupt("your owner spoke");
-
-        assertEquals(1, lines.size());
-        assertTrue(message().startsWith("The script stopped at line 1 (move.go) after 1 call: your owner spoke; t1 "
-                + "keeps running. Nothing after that ran."), message());
-        assertEquals("your owner spoke; t1 keeps running", outcome.stoppedFor(), "结局里结构化地带着为什么停");
+    void replacingAProgramThatAlreadyEndedDoesNothing() {
+        Program program = run("return 1");
+        Program.Outcome first = outcome;
+        program.replace(REPLACED);
+        assertEquals(first, outcome);
     }
 
     @Test
@@ -320,14 +328,8 @@ class ProgramTest {
         outcome = null;
         Program program = run("move.go(\"ores\")");
         answerLast(job("t1"));
-        program.interrupt("your owner spoke");
+        program.replace(REPLACED);
         assertEquals(new ScriptCall.Ending(ScriptCall.Status.STOPPED, null), outcome.ending());
-    }
-
-    @Test
-    void aProgramThatEndsOnItsOwnWasNotStoppedForAnything() {
-        run("return 1");
-        assertNull(outcome.stoppedFor());
     }
 
     @Test
@@ -421,7 +423,7 @@ class ProgramTest {
                 work.dig("ores")
                 """);
         answerLast(job("t1"));
-        program.interrupt("your owner spoke");
+        program.replace(REPLACED);
         EventQueue.Entry late = finished("t1 stopped");
         program.taskFinished(late);
 

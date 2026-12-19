@@ -30,8 +30,7 @@ class SeatJsonTest {
         return new Program.Outcome("{\"success\":false,\"message\":\"line 3: boom\"}",
                 new ScriptCall.Ending(ScriptCall.Status.ERROR, "failed"),
                 List.of(new ScriptCall.Called("plugin.work.dig", "plugin.work.dig(\"stone\")", "stone", "no_path"),
-                        new ScriptCall.Called("plugin.status.self", "plugin.status.self()", null, null)),
-                "your owner spoke; t8 keeps running");
+                        new ScriptCall.Called("plugin.status.self", "plugin.status.self()", null, null)));
     }
 
     @Test
@@ -40,7 +39,7 @@ class SeatJsonTest {
                 new BodyTask("t1", "plugin.work.dig", false, "plugin.activity.dig", List.of("oak")), 77, 6000));
         assertEquals(result, ProgramResult.fromJson(result.toJson()));
         Program.Outcome inProcess = new Program.Outcome("{\"success\":true,\"message\":\"m\"}",
-                new ScriptCall.Ending(ScriptCall.Status.OK, null), List.of(), null, 42, java.util.Map.of());
+                new ScriptCall.Ending(ScriptCall.Status.OK, null), List.of(), 42, java.util.Map.of());
         JsonObject wire = ProgramResult.outcomeJson(inProcess);
         assertTrue(!wire.has("returned") && !wire.has("failure"), wire.toString());
     }
@@ -52,7 +51,7 @@ class SeatJsonTest {
         SeatEvent plain = SeatEvent.of(HER, 3, new EventQueue.Entry("task_finished", "<event kind=\"task_finished\"/>", 9L,
                 true, null, 0L, "player@ab12cd (Steve)"), 12, 6000).withSeq(5);
         assertEquals(plain, SeatEvent.fromJson(plain.toJson()));
-        SeatEvent stopped = SeatEvent.ofOutcome(HER, 3, new EventQueue.Entry("program_stopped", "cut", 9L, false),
+        SeatEvent stopped = SeatEvent.ofOutcome(HER, 3, new EventQueue.Entry("program_ended", "cut", 9L, false),
                 outcome(), 13, 6000).withSeq(6);
         assertEquals(stopped, SeatEvent.fromJson(stopped.toJson()));
     }

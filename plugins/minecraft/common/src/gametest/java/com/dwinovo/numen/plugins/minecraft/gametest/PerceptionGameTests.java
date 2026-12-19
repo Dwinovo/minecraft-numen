@@ -364,7 +364,7 @@ public class PerceptionGameTests {
     /** 她这一轮的 {@code <state>}:引擎渲染请求里的状态那一处,只取它。 */
     private static String stateOf(NumenPlayer companion) {
         String runtime = new com.dwinovo.numen.api.agent.request.RuntimeState(companion.getUUID(), () -> companion,
-                () -> null, () -> null, () -> 0L).xml();
+                () -> null, () -> null, () -> 0L, () -> null).xml();
         int from = runtime.indexOf("<state>");
         return from < 0 ? "" : runtime.substring(from, runtime.indexOf("</state>") + "</state>".length());
     }

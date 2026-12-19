@@ -41,18 +41,20 @@ class SerialCallsTest {
         }
 
         @Override
-        public boolean isProgram(LlmToolCall call) {
+        public boolean preemptible(LlmToolCall call) {
             return "Lua".equals(call.name());
         }
 
         @Override
-        public void interrupt(LlmToolCall program, String why) {
-            told.add("interrupt " + program.id() + ": " + why);
+        public void preempt(LlmToolCall call, String why) {
+            told.add("preempt " + call.id() + ": " + why);
+            pending.remove(call.id()).accept(new SerialCalls.Settled("{\"success\":true,\"message\":\"moved on\"}", null,
+                    List.of(), why));
         }
 
         @Override
-        public void cutOff(LlmToolCall program, boolean stopBody) {
-            told.add("cut off " + program.id() + " stopBody=" + stopBody);
+        public void abandon(LlmToolCall call) {
+            told.add("abandon " + call.id());
         }
     };
 
@@ -115,38 +117,42 @@ class SerialCallsTest {
         calls.arrived(ownerWords("先停一下"), true);
         assertEquals(List.of("a"), dispatched);
         assertTrue(results.isEmpty(), "工具本身有界短:等它的结果,输入跟下一次调用走");
-        assertTrue(told.isEmpty(), "不是程序,没有谁要叫停");
+        assertTrue(told.isEmpty(), "工具本身不可抢先");
 
         answer("a", "{\"success\":true}");
         assertEquals(List.of("a", "b"), dispatched);
     }
 
     @Test
-    void anUrgentInputWhileAProgramRunsTellsTheServerOnceAndTheRestIsNotRun() {
+    void anUrgentInputPreemptsTheCallInFlightAndTheRestOfTheBatchIsNotRun() {
         calls.run(List.of(program("p"), tool("after"), tool("later")), sink);
-        assertEquals(List.of("p"), dispatched, "程序在服务端跑着,后面的等着");
+        assertEquals(List.of("p"), dispatched, "程序在跑着,后面的等着");
 
         calls.arrived(new EventQueue.Entry(EventTypes.OWNER_HURT, "<event>危险</event>", 0, true), true);
-        calls.arrived(ownerWords("等等"), true);
-        assertEquals(List.of("interrupt p: an urgent owner_hurt event arrived"), told, "同一次只说一遍");
-        assertTrue(results.isEmpty(), "程序是服务端在停,这里等它交回结局");
-
-        pending.remove("p").accept(new SerialCalls.Settled("{\"success\":false}", null, List.of(
-                new ScriptCall.Called("minecraft.move.go", "minecraft.move.go()", null, null)),
-                "an urgent owner_hurt event arrived; t3 keeps running"));
-
-        assertEquals(List.of("p minecraft.move.go"), reported, "每次调用的结局随回执送到");
+        assertEquals(List.of("preempt p: an urgent owner_hurt event arrived"), told);
+        assertFalse(ToolOutcome.failed(results.get("p")), "被抢先的调用当场以端口给的结果结算");
         for (String skipped : List.of("after", "later")) {
             assertTrue(ToolOutcome.failed(results.get(skipped)), results.get(skipped));
             assertTrue(results.get(skipped).contains("Not run") && results.get(skipped)
-                    .contains("t3 keeps running"), "原因取程序结局里结构化的那一句: " + results.get(skipped));
+                    .contains("an urgent owner_hurt event arrived"), "原因取被抢先的那一句: " + results.get(skipped));
         }
         assertEquals(List.of("p"), dispatched);
         assertEquals(1, settles);
+
+        calls.arrived(ownerWords("等等"), true);
+        assertEquals(1, told.size(), "没有在飞的调用了,不再抢先");
     }
 
     @Test
-    void aNonUrgentInputDoesNotStopTheProgram() {
+    void theOwnerSpeakingNamesTheOwnerAsTheReason() {
+        calls.run(List.of(program("p"), tool("after")), sink);
+        calls.arrived(ownerWords("等等"), true);
+        assertEquals(List.of("preempt p: your owner spoke"), told);
+        assertTrue(results.get("after").contains("your owner spoke"), results.get("after"));
+    }
+
+    @Test
+    void aNonUrgentInputDoesNotPreemptTheProgram() {
         calls.run(List.of(program("p")), sink);
         calls.arrived(new EventQueue.Entry(EventTypes.REFLEX, "<event>x</event>", 0, false), false);
         assertTrue(told.isEmpty());
@@ -160,12 +166,12 @@ class SerialCallsTest {
     }
 
     @Test
-    void cuttingOffTellsTheServerToStopTheProgramAtOnceAndAbandonsTheBatch() {
+    void cuttingOffAbandonsTheCallInFlightAndTheRestOfTheBatch() {
         calls.run(List.of(program("p"), tool("b")), sink);
         Consumer<SerialCalls.Settled> late = pending.get("p");
 
-        assertEquals(List.of("p", "b"), calls.cancel(true));
-        assertEquals(List.of("cut off p stopBody=true"), told);
+        assertEquals(List.of("p", "b"), calls.cancel());
+        assertEquals(List.of("abandon p"), told);
         late.accept(SerialCalls.Settled.of("{\"success\":true}"));
         assertTrue(results.isEmpty(), "放弃之后回来的结果无处可报");
         assertFalse(calls.holds("p"));
@@ -173,10 +179,10 @@ class SerialCallsTest {
     }
 
     @Test
-    void cancellingAToolDoesNotTellTheServerAnything() {
+    void cancellingTellsThePortOnlyAboutTheCallInFlight() {
         calls.run(List.of(tool("a"), tool("b")), sink);
-        assertEquals(List.of("a", "b"), calls.cancel(false));
-        assertTrue(told.isEmpty());
+        assertEquals(List.of("a", "b"), calls.cancel());
+        assertEquals(List.of("abandon a"), told);
     }
 
     @Test
@@ -188,16 +194,16 @@ class SerialCallsTest {
             }
 
             @Override
-            public boolean isProgram(LlmToolCall call) {
+            public boolean preemptible(LlmToolCall call) {
                 return false;
             }
 
             @Override
-            public void interrupt(LlmToolCall program, String why) {
+            public void preempt(LlmToolCall call, String why) {
             }
 
             @Override
-            public void cutOff(LlmToolCall program, boolean stopBody) {
+            public void abandon(LlmToolCall call) {
             }
         });
         List<LlmToolCall> second = List.of(tool("second"));
@@ -232,16 +238,16 @@ class SerialCallsTest {
             }
 
             @Override
-            public boolean isProgram(LlmToolCall call) {
+            public boolean preemptible(LlmToolCall call) {
                 return false;
             }
 
             @Override
-            public void interrupt(LlmToolCall program, String why) {
+            public void preempt(LlmToolCall call, String why) {
             }
 
             @Override
-            public void cutOff(LlmToolCall program, boolean stopBody) {
+            public void abandon(LlmToolCall call) {
             }
         });
         List<LlmToolCall> many = new ArrayList<>();
