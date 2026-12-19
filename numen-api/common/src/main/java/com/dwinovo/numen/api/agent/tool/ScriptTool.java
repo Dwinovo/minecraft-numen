@@ -22,14 +22,17 @@ public final class ScriptTool implements NumenTool {
     private static final String CODE = "code";
     /** 参数里这段程序做什么的那一句:主人在面板上读到的。 */
     private static final String DESCRIPTION = "description";
+    /** 参数里这段程序放不放后台(名字照 Claude Code)。 */
+    private static final String RUN_IN_BACKGROUND = "run_in_background";
 
     /**
      * 一次调用写下的东西。
      *
      * @param code        程序
      * @param description 这段程序做什么,一句话,用她和主人说话的语言写
+     * @param runInBackground 放在后台跑:服务端受理了这次调用就结算,回执之后作为一条事件到
      */
-    public record Program(String code, String description) {}
+    public record Program(String code, String description, boolean runInBackground) {}
 
     @Override
     public String name() {
@@ -65,9 +68,16 @@ public final class ScriptTool implements NumenTool {
                 + "- " + BODY_JOBS + "\n"
                 + "- A run stops at " + ScriptLimits.COMMANDS + " API calls or " + ScriptLimits.WALL_MILLIS / 60_000
                 + " minutes, and when it runs " + ScriptLimits.INSTRUCTIONS_PER_SLICE + " instructions without "
-                + "calling one. Your owner speaking, an urgent event or the stop button stops it between calls and the "
-                + "receipt says where; a body job it was waiting for then keeps running (the stop button stops it "
-                + "too), and its end arrives later as an <event kind=\"task_finished\">.";
+                + "calling one.\n"
+                + "- By default the call waits for the program and the receipt is its result. Set " + RUN_IN_BACKGROUND
+                + " to true for a program that will take long (digging out an area, building, walking far): the call "
+                + "returns at once with the program's id, you can answer what comes in meanwhile, and its receipt "
+                + "arrives later as an <event kind=\"program_ended\"> — don't poll for it or set a timer. When "
+                + "something urgent comes in while you wait for a program (your owner speaking, danger), the call "
+                + "returns at once the same way and the program keeps running in the background.\n"
+                + "- One program at a time: a new program replaces the one that is running (its receipt, an event, says "
+                + "where it stopped), while a body job it started keeps going until another job replaces it. To only "
+                + "stop, run numen.stop(), which stops that job too.";
     }
 
     /** 身体同时只做一件后台活:任务槽({@code TaskDispatch})做的事,这条规则给模型读的说法只在这里。 */
@@ -87,6 +97,8 @@ public final class ScriptTool implements NumenTool {
                 .string(DESCRIPTION, "A clear, concise line, in active voice, saying what this program does, a few "
                         + "words: \"Mine the iron vein to the east\". Your owner reads it on the panel; write it in "
                         + "the language you speak with them (see # Speaking in the system prompt).")
+                .optionalBool(RUN_IN_BACKGROUND, "Set to true to run the program in the background: the call returns at "
+                        + "once and its receipt arrives later as a program_ended event. Default false.")
                 .build();
     }
 
@@ -107,7 +119,7 @@ public final class ScriptTool implements NumenTool {
      * 这次调用里写的程序与它做什么的那一句。
      *
      * @param arguments 模型写的参数 JSON
-     * @throws IllegalArgumentException 参数不是 JSON、程序或那一句没写(或空白、不是字符串)、或多写了别的
+     * @throws IllegalArgumentException 参数不是 JSON、程序或那一句没写(或空白、不是字符串)、放后台那一项不是布尔、或多写了别的
      */
     public static Program parse(String arguments) {
         JsonObject args;
@@ -117,13 +129,24 @@ public final class ScriptTool implements NumenTool {
             throw new IllegalArgumentException("invalid arguments JSON: " + notJson.getMessage());
         }
         for (String key : args.keySet()) {
-            if (!key.equals(CODE) && !key.equals(DESCRIPTION)) {
+            if (!key.equals(CODE) && !key.equals(DESCRIPTION) && !key.equals(RUN_IN_BACKGROUND)) {
                 throw new IllegalArgumentException("unknown argument '" + key + "'; this takes: " + CODE + ", "
-                        + DESCRIPTION);
+                        + DESCRIPTION + ", " + RUN_IN_BACKGROUND);
             }
         }
         return new Program(text(args, CODE, "the program, as a string"),
-                text(args, DESCRIPTION, "what the program does, in a few words"));
+                text(args, DESCRIPTION, "what the program does, in a few words"), background(args));
+    }
+
+    private static boolean background(JsonObject args) {
+        JsonElement value = args.get(RUN_IN_BACKGROUND);
+        if (value == null) {
+            return false;
+        }
+        if (!value.isJsonPrimitive() || !value.getAsJsonPrimitive().isBoolean()) {
+            throw new IllegalArgumentException("argument '" + RUN_IN_BACKGROUND + "' must be true or false");
+        }
+        return value.getAsBoolean();
     }
 
     private static String text(JsonObject args, String key, String what) {
@@ -135,11 +158,18 @@ public final class ScriptTool implements NumenTool {
         return value.getAsString();
     }
 
-    /** 一段程序写成这个工具的一次调用的参数。 */
+    /** 一段等回执的程序写成这个工具的一次调用的参数。 */
     public static JsonObject args(String code, String description) {
         JsonObject args = new JsonObject();
         args.addProperty(CODE, code);
         args.addProperty(DESCRIPTION, description);
+        return args;
+    }
+
+    /** 一段放在后台的程序写成这个工具的一次调用的参数。 */
+    public static JsonObject backgroundArgs(String code, String description) {
+        JsonObject args = args(code, description);
+        args.addProperty(RUN_IN_BACKGROUND, true);
         return args;
     }
 }

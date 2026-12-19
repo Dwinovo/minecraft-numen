@@ -19,6 +19,7 @@ import com.google.gson.JsonParser;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
@@ -48,6 +49,7 @@ public final class SeatClient {
     private final List<BiConsumer<UUID, List<Long>>> onDropped = new CopyOnWriteArrayList<>();
     private final List<BiConsumer<UUID, Integer>> onUnread = new CopyOnWriteArrayList<>();
     private final List<WorkingListener> onWorking = new CopyOnWriteArrayList<>();
+    private final List<BiConsumer<UUID, ProgramResult>> onProgramEnded = new CopyOnWriteArrayList<>();
     private final List<BiConsumer<UUID, String>> onSeatLost = new CopyOnWriteArrayList<>();
     private final List<RowsListener> onRows = new CopyOnWriteArrayList<>();
     /** 她的大脑里客户端函数能碰到的东西,每只同伴一份。 */
@@ -65,6 +67,7 @@ public final class SeatClient {
         peer.onRequest(SeatMethods.CLIENT_CALL, this::clientCall);
         peer.onNotification(SeatMethods.EVENTS_NEW, this::eventArrived);
         peer.onNotification(SeatMethods.CATALOG_CHANGED, this::catalogChanged);
+        peer.onNotification(SeatMethods.PROGRAM_ENDED, this::programEnded);
         peer.onNotification(SeatMethods.SEAT_LOST, this::seatLost);
         peer.onNotification(SeatMethods.EVENTS_DROPPED, this::eventsDropped);
         peer.onNotification(SeatMethods.CHATS_WORKING, this::chatWorking);
@@ -114,6 +117,12 @@ public final class SeatClient {
         return () -> onDropped.remove(listener);
     }
 
+    /** 听一段受理了的程序结束了:同伴、结局;返回的是不再听的那一下。 */
+    public Runnable onProgramEnded(BiConsumer<UUID, ProgramResult> listener) {
+        onProgramEnded.add(listener);
+        return () -> onProgramEnded.remove(listener);
+    }
+
     /** 听座位丢了:同伴、原因({@link SeatMethods#SEAT_LOST})。 */
     public void onSeatLost(BiConsumer<UUID, String> listener) {
         onSeatLost.add(listener);
@@ -152,17 +161,22 @@ public final class SeatClient {
     }
 
     /**
-     * 跑一段程序,等结局。
+     * 跑一段程序,等服务端决定受理与否;结局之后经 {@link #onProgramEnded} 到。
      *
-     * @param generation 脑子以为的她的身体的代数;对不上服务端拒
-     * @param program    这段程序的编号,在这只同伴的座位上不重
+     * @param generation  脑子以为的她的身体的代数;对不上服务端拒
+     * @param program     这段程序的编号,在这只同伴的座位上不重
+     * @param description 这段程序做什么,她写的那一句
+     * @return 受理了是空;没受理是没能开跑的回执(不会再有结局通知)
      */
-    public CompletableFuture<ProgramResult> run(UUID companion, long generation, String program, String code) {
+    public CompletableFuture<Optional<ProgramResult>> run(UUID companion, long generation, String program, String code,
+                                                          String description) {
         JsonObject extra = new JsonObject();
         extra.addProperty("generation", generation);
         extra.addProperty("program", program);
         extra.addProperty("code", code);
-        return call(SeatMethods.PROGRAM_RUN, companion, extra).thenApply(ProgramResult::fromJson);
+        extra.addProperty("description", description);
+        return call(SeatMethods.PROGRAM_RUN, companion, extra).thenApply(o -> o.get("accepted").getAsBoolean()
+                ? Optional.empty() : Optional.of(ProgramResult.fromJson(o)));
     }
 
     /** 查 API 的说明:{@code query} 与 {@code maxResults}(不是正数按默认)见 {@code ApiSearch};答复是写好的文字。 */
@@ -171,14 +185,6 @@ public final class SeatClient {
         extra.addProperty("query", query);
         extra.addProperty("max_results", maxResults);
         return call(SeatMethods.API_SEARCH, companion, extra).thenApply(o -> o.get("text").getAsString());
-    }
-
-    /** 叫程序停在调用之间。 */
-    public CompletableFuture<Void> interrupt(UUID companion, String program, String why) {
-        JsonObject extra = new JsonObject();
-        extra.addProperty("program", program);
-        extra.addProperty("why", why);
-        return call(SeatMethods.PROGRAM_INTERRUPT, companion, extra).thenApply(o -> null);
     }
 
     /** 当场切断程序;{@code stopBody} 同时叫停它派的身体活。 */
@@ -456,7 +462,7 @@ public final class SeatClient {
         return call(SeatMethods.CONVERSATION_WATCH, companion, new JsonObject()).thenApply(o -> null);
     }
 
-    /** 发出去、还没有答复的请求有几条,不算一段程序的 {@code program/run}(它要等游戏往前走才有结局):GameTest 每刻据此等座位上的往返落定。 */
+    /** 发出去、还没有答复的请求有几条:GameTest 每刻据此等座位上的往返落定。 */
     public int pending() {
         return quick.get();
     }
@@ -495,10 +501,8 @@ public final class SeatClient {
             params.addProperty("companion", companion.toString());
         }
         CompletableFuture<JsonObject> answer = peer.request(method, params, out).result().thenApply(JsonElement::getAsJsonObject);
-        if (!SeatMethods.PROGRAM_RUN.equals(method)) {
-            quick.incrementAndGet();
-            answer.whenComplete((done, failed) -> quick.decrementAndGet());
-        }
+        quick.incrementAndGet();
+        answer.whenComplete((done, failed) -> quick.decrementAndGet());
         return answer;
     }
 
@@ -546,6 +550,16 @@ public final class SeatClient {
             onDropped.forEach(listener -> listener.accept(companion, seqs));
         } catch (RpcException | RuntimeException unreadable) {
             Constants.LOG.warn("[numen-seat] dropped an unreadable dropped-entries notice: {}", unreadable.toString());
+        }
+    }
+
+    private void programEnded(JsonObject params) {
+        try {
+            UUID companion = Params.uuid(params, "companion");
+            ProgramResult result = ProgramResult.fromJson(params);
+            onProgramEnded.forEach(listener -> listener.accept(companion, result));
+        } catch (RpcException | RuntimeException unreadable) {
+            Constants.LOG.warn("[numen-seat] dropped an unreadable program-ended notice: {}", unreadable.toString());
         }
     }
 

@@ -5,6 +5,7 @@ import com.dwinovo.numen.api.Constants;
 import com.dwinovo.numen.api.agent.inbox.EventClock;
 import com.dwinovo.numen.api.agent.inbox.EventQueue;
 import com.dwinovo.numen.api.agent.inbox.EventTypes;
+import com.dwinovo.numen.api.agent.loop.Program;
 import com.dwinovo.numen.script.ScriptCall;
 import com.dwinovo.numen.api.entity.CompanionEvents;
 import com.dwinovo.numen.api.entity.NumenPlayer;
@@ -254,17 +255,23 @@ public final class NumenEvents {
     }
 
     /**
-     * 一段被切断的程序在服务端交出的回执,作为一条事件交给她:事件正文就是那份回执的文字,不另写一份。主人客户端在收到一份已经作废的
-     * 那一批的程序结果时造它。
+     * 一段没有调用在等的程序结束了,它的回执作为一条事件交给她:正文就是回执的文字,不另写一份。自己结束的(跑完、出错、撞上上限)是急件,
+     * 叫醒她;被停下的(顶掉、切断)不叫醒,随下一次调模型捎带。回执在谁手里谁造:座位连着时是主人客户端的大脑,座位断了是服务端的座位。
      *
-     * @param program 程序的编号
-     * @param receipt 回执的文字(服务端写的那一份)
+     * @param program     程序的编号
+     * @param description 她写的这段程序做什么的那一句
+     * @param outcome     程序的结局
      */
-    public static EventQueue.Entry programStopped(long dayTime, String program, String receipt, long now) {
-        return entry(dayTime, EventTypes.PROGRAM_STOPPED, Map.of("program", program), receipt, now, false);
+    public static EventQueue.Entry programEnded(long dayTime, String program, String description,
+                                                Program.Outcome outcome, long now) {
+        Map<String, String> attrs = new LinkedHashMap<>();
+        attrs.put("program", program);
+        attrs.put("description", description);
+        return entry(dayTime, EventTypes.PROGRAM_ENDED, attrs, outcome.message(), now,
+                outcome.ending().status() != ScriptCall.Status.STOPPED);
     }
 
-    /** 服务端发出的每一条事件先交给它们:在服务端跑的程序等它派的活的收尾、也据此判断要不要停({@code ServerPrograms})。 */
+    /** 服务端发出的每一条事件先交给它们:在服务端跑的程序等它派的活的收尾,归它的就交给它({@code ServerPrograms})。 */
     private static final List<Watcher> WATCHERS = new java.util.concurrent.CopyOnWriteArrayList<>();
 
     /** 看着服务端发出的每一条事件,按同伴。 */

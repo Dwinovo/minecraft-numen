@@ -5,6 +5,7 @@ import com.google.gson.JsonParser;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -18,16 +19,34 @@ class ScriptToolTest {
     @Test
     void takesTheProgramAndWhatItDoes() {
         ScriptTool.Program program = ScriptTool.parse(ScriptTool.args("return 1", "Return one").toString());
-        assertEquals(new ScriptTool.Program("return 1", "Return one"), program);
+        assertEquals(new ScriptTool.Program("return 1", "Return one", false), program);
     }
 
     @Test
-    void bothArgumentsAreRequiredInTheSchema() {
+    void runInBackgroundIsOptionalAndDefaultsToWaiting() {
+        assertEquals(new ScriptTool.Program("return 1", "Return one", true),
+                ScriptTool.parse(ScriptTool.backgroundArgs("return 1", "Return one").toString()));
+        assertEquals(new ScriptTool.Program("return 1", "Return one", false), ScriptTool.parse(
+                "{\"code\":\"return 1\",\"description\":\"Return one\",\"run_in_background\":false}"));
+        assertTrue(rejected("{\"code\":\"return 1\",\"description\":\"Return one\",\"run_in_background\":\"yes\"}")
+                .contains("'run_in_background' must be true or false"));
+    }
+
+    @Test
+    void theDescriptionTellsWhenToUseTheBackgroundAndWhatComesBack() {
+        String description = new ScriptTool().description();
+        assertTrue(description.contains("run_in_background") && description.contains("program_ended")
+                && description.contains("One program at a time"), description);
+        assertFalse(description.contains("stop button stops it between calls"), description);
+    }
+
+    @Test
+    void theCodeAndTheDescriptionAreRequiredInTheSchemaAndTheBackgroundOptional() {
         JsonObject schema = JsonParser.parseString(
                 new com.google.gson.Gson().toJson(new ScriptTool().parameterSchema())).getAsJsonObject();
         assertEquals("[\"code\",\"description\"]", schema.getAsJsonArray("required").toString());
-        assertEquals("[\"code\",\"description\"]", schema.getAsJsonObject("properties").keySet().stream()
-                .map(k -> "\"" + k + "\"").collect(java.util.stream.Collectors.joining(",", "[", "]")));
+        assertEquals("[\"code\",\"description\",\"run_in_background\"]", schema.getAsJsonObject("properties").keySet()
+                .stream().map(k -> "\"" + k + "\"").collect(java.util.stream.Collectors.joining(",", "[", "]")));
     }
 
     @Test
@@ -55,7 +74,7 @@ class ScriptToolTest {
     @Test
     void anUnknownArgumentIsRejectedByName() {
         String why = rejected("{\"code\":\"return 1\",\"description\":\"Return one\",\"timeout\":5}");
-        assertTrue(why.contains("unknown argument 'timeout'") && why.contains("code, description"), why);
+        assertTrue(why.contains("unknown argument 'timeout'") && why.contains("code, description, run_in_background"), why);
     }
 
     @Test

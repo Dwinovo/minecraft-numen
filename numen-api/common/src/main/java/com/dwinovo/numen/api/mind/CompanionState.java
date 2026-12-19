@@ -35,7 +35,7 @@ import java.util.Map;
  * @param skinId          她穿着的皮肤(签名缓存里的引用);默认皮肤是 {@code null}
  * @param origin          她这一轮是被什么叫醒的({@link TurnOrigin});还没有过一轮是 {@code null}
  */
-public record CompanionState(Phase phase, Hold hold, Cause holdReason, boolean bodyTaskRunning,
+public record CompanionState(Phase phase, Hold hold, Cause holdReason, boolean backgroundWork,
                              LoopStatus.Doing activity, double compactProgress, List<EventQueue.Preview> queued,
                              String compactProblem, String clearProblem, JsonObject goal,
                              long totalTokens, Usage usageSum, Usage usageLast, long wastedTokens, int wasteCount,
@@ -69,9 +69,9 @@ public record CompanionState(Phase phase, Hold hold, Cause holdReason, boolean b
                 Usage.ZERO, 0, 0, 0, 0, Map.of(), Map.of(), null, List.of(), 0, null);
     }
 
-    /** 大脑或身体在干活:等模型、跑工具、整理记忆,或身体有后台任务。 */
+    /** 大脑或身体在干活:等模型、跑工具、整理记忆,或手上有后台的活。 */
     public boolean busy() {
-        return phase != null || bodyTaskRunning;
+        return phase != null || backgroundWork;
     }
 
     // ---- 上线的样子 ----
@@ -83,7 +83,7 @@ public record CompanionState(Phase phase, Hold hold, Cause holdReason, boolean b
         if (holdReason != null) {
             o.add("holdReason", cause(holdReason));
         }
-        o.addProperty("bodyTask", bodyTaskRunning);
+        o.addProperty("background", backgroundWork);
         if (activity != null) {
             JsonObject a = new JsonObject();
             a.addProperty("key", activity.key());
@@ -139,7 +139,7 @@ public record CompanionState(Phase phase, Hold hold, Cause holdReason, boolean b
                 string(o, "phase") == null ? null : Phase.valueOf(string(o, "phase")),
                 string(o, "hold") == null ? null : Hold.valueOf(string(o, "hold")),
                 o.get("holdReason") instanceof JsonObject c ? cause(c) : null,
-                o.has("bodyTask") && o.get("bodyTask").getAsBoolean(), doing,
+                o.has("background") && o.get("background").getAsBoolean(), doing,
                 o.has("compactProgress") ? o.get("compactProgress").getAsDouble() : 0.0, previews,
                 string(o, "compactProblem"), string(o, "clearProblem"),
                 o.get("goal") instanceof JsonObject g ? g : null,
