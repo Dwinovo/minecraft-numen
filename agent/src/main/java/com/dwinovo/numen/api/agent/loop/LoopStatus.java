@@ -11,13 +11,13 @@ import java.util.List;
  * @param phase           在做的那件事;{@code null} = 闲
  * @param hold            停牌;{@code null} = 没有
  * @param holdReason      停牌是带着原因进来的(端点不可用、调用失败)就是那个原因;其余为 {@code null}
- * @param bodyTaskRunning 身体手上有后台任务(服务端推来的镜像)
+ * @param backgroundWork  她手上有在后台的活:身体的后台任务(服务端推来的镜像),或放在后台跑的程序
  * @param queuedPreview   排着、进聊天流的条目(主人的话、排上的整理/清空、身体自己做完的事还没交给模型的账)
  * @param compactProgress 整理记忆的进度 0~1。摘要多长事先不知道,没有分母:这是一条随流回来的字数逼近 1 的
  *                        曲线,给的是"还在动"这个事实;不在整理时为 0
  * @param activity        此刻在干的那件事(语言键加现场的词,界面按主人的语言翻);没有具体动作时 {@code null}
  */
-public record LoopStatus(Phase phase, Hold hold, Cause holdReason, boolean bodyTaskRunning,
+public record LoopStatus(Phase phase, Hold hold, Cause holdReason, boolean backgroundWork,
                          List<EventQueue.Preview> queuedPreview, double compactProgress, Doing activity) {
 
     /**
@@ -32,9 +32,9 @@ public record LoopStatus(Phase phase, Hold hold, Cause holdReason, boolean bodyT
         }
     }
 
-    /** 大脑或身体在干活:等模型、跑工具、整理记忆,或身体有后台任务。 */
+    /** 大脑或身体在干活:等模型、跑工具、整理记忆,或手上有后台的活。 */
     public boolean busy() {
-        return phase != null || bodyTaskRunning;
+        return phase != null || backgroundWork;
     }
 
     /** 停止键此刻有东西可停:在干活,或者排着按了停止会清掉的条目(主人的指令;发生过的事不清,也就不算)。 */
