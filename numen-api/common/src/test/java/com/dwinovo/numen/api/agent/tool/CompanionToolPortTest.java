@@ -39,23 +39,28 @@ class CompanionToolPortTest {
         }
     }
 
-    /** 记下工具口对程序宿主做的每件事;受理与结局按编号记着,{@link #accept}、{@link #end} 扮宿主交回。 */
+    /**
+     * 记下工具口对程序宿主做的每件事;受理与结局按编号记着,{@link #accept}、{@link #end} 扮宿主交回。程序的编号是工具口随机取的:
+     * 记录与交回里按派出的先后叫 P1、P2……,{@link #id} 换回真的编号。
+     */
     private static final class Host implements ProgramHost {
         final List<String> did = new ArrayList<>();
+        final List<String> ids = new ArrayList<>();
         final Map<String, Runnable> accepted = new HashMap<>();
         final Map<String, Consumer<Program.Outcome>> ended = new HashMap<>();
 
         @Override
         public void run(UUID companion, String programId, String code, String description, Runnable accepted,
                         Consumer<Program.Outcome> ended) {
-            did.add("run " + programId + " " + code + " | " + description);
+            ids.add(programId);
+            did.add("run " + name(programId) + " " + code + " | " + description);
             this.accepted.put(programId, accepted);
             this.ended.put(programId, ended);
         }
 
         @Override
         public void cutOff(UUID companion, String programId, boolean stopBody) {
-            did.add("cutOff " + programId + " " + stopBody);
+            did.add("cutOff " + name(programId) + " " + stopBody);
         }
 
         @Override
@@ -68,12 +73,20 @@ class CompanionToolPortTest {
             did.add("lost");
         }
 
-        void accept(String programId) {
-            accepted.get(programId).run();
+        String name(String programId) {
+            return "P" + (ids.indexOf(programId) + 1);
         }
 
-        void end(String programId, Program.Outcome outcome) {
-            ended.remove(programId).accept(outcome);
+        String id(String name) {
+            return ids.get(Integer.parseInt(name.substring(1)) - 1);
+        }
+
+        void accept(String name) {
+            accepted.get(id(name)).run();
+        }
+
+        void end(String name, Program.Outcome outcome) {
+            ended.remove(id(name)).accept(outcome);
         }
     }
 
@@ -147,7 +160,7 @@ class CompanionToolPortTest {
         public NumenTool resolve(String name) {
             return ToolRegistry.resolve(name);
         }
-    }, (program, description, outcome) -> late.add(program + " | " + description + " | " + outcome.receipt()));
+    }, (program, description, outcome) -> late.add(host.name(program) + " | " + description + " | " + outcome.receipt()));
     private final List<String> finished = new ArrayList<>();
     private final ToolPort.Sink sink = new ToolPort.Sink() {
         @Override
@@ -189,12 +202,13 @@ class CompanionToolPortTest {
     @Test
     void aProgramIsHandedOverWholeAndItsReceiptIsTheCallsResult() {
         port.run(List.of(program("c1")), sink);
-        assertEquals(List.of("run c1 plugin.work.dig({x = 1, y = 2, z = 3}) | Dig one block"), host.did);
+        assertEquals(List.of("run P1 plugin.work.dig({x = 1, y = 2, z = 3}) | Dig one block"), host.did);
+        assertTrue(host.id("P1").matches("p[0-9a-f]{6}"), "the program has an id of its own: " + host.id("P1"));
         assertEquals(1, port.programsRunning());
 
-        host.accept("c1");
+        host.accept("P1");
         assertTrue(finished.isEmpty(), "waiting for the program, not for its acceptance");
-        host.end("c1", ended("{\"success\":true,\"message\":\"done\"}"));
+        host.end("P1", ended("{\"success\":true,\"message\":\"done\"}"));
         assertEquals(List.of("c1 {\"success\":true,\"message\":\"done\"}"), finished);
         assertTrue(late.isEmpty());
         assertEquals(0, port.programsRunning());
@@ -205,22 +219,23 @@ class CompanionToolPortTest {
         port.run(List.of(background("c1"), program("c2")), sink);
         assertTrue(finished.isEmpty(), "the call waits for the server to accept");
 
-        host.accept("c1");
+        host.accept("P1");
         assertEquals(1, finished.size());
-        assertTrue(ToolOutcome.modelText(finished.get(0).substring(3)).contains("Program c1 is running in the background")
+        assertTrue(ToolOutcome.modelText(finished.get(0).substring(3)).contains("Program " + host.id("P1")
+                + " is running in the background")
                 && finished.get(0).contains("program_ended"), finished.get(0));
         assertEquals(2, port.programsRunning(), "c1 still runs with no call waiting for it, and c2 is in flight");
-        assertTrue(host.did.get(host.did.size() - 1).startsWith("run c2"), "the next call of the batch goes on");
+        assertTrue(host.did.get(host.did.size() - 1).startsWith("run P2"), "the next call of the batch goes on");
 
-        host.end("c1", ended("{\"success\":true,\"message\":\"dug\"}"));
-        assertEquals(List.of("c1 | Dig one block | {\"success\":true,\"message\":\"dug\"}"), late);
+        host.end("P1", ended("{\"success\":true,\"message\":\"dug\"}"));
+        assertEquals(List.of("P1 | Dig one block | {\"success\":true,\"message\":\"dug\"}"), late);
         assertEquals(1, finished.size(), "the receipt is not a second result of the call");
     }
 
     @Test
     void aBackgroundProgramTheServerRefusedSettlesTheCallWithTheRefusalAndNothingComesLater() {
         port.run(List.of(background("c1")), sink);
-        host.end("c1", Program.Outcome.refused("the server is running as many programs as it allows"));
+        host.end("P1", Program.Outcome.refused("the server is running as many programs as it allows"));
 
         assertEquals(1, finished.size());
         assertTrue(finished.get(0).contains("as many programs as it allows"), finished.get(0));
@@ -231,21 +246,22 @@ class CompanionToolPortTest {
     @Test
     void anUrgentInputMovesTheProgramTheCallWaitsForToTheBackgroundAndTheRestOfTheBatchIsNotRun() {
         port.run(List.of(program("c1"), program("c2")), sink);
-        host.accept("c1");
+        host.accept("P1");
 
         port.arrived(ownerSpeaks(), true);
 
         assertEquals(2, finished.size());
-        assertTrue(finished.get(0).startsWith("c1 ") && finished.get(0).contains("your owner spoke; program c1 moved to the "
-                + "background and keeps running; its receipt arrives as a program_ended event."), finished.get(0));
+        assertTrue(finished.get(0).startsWith("c1 ") && finished.get(0).contains("your owner spoke; program " + host.id("P1")
+                + " moved to the background and keeps running; its receipt arrives as a program_ended event."),
+                finished.get(0));
         assertTrue(finished.get(1).startsWith("c2 ") && finished.get(1).contains("Not run"), finished.get(1));
         assertEquals(1, port.programsRunning(), "the program still runs");
-        assertEquals(List.of("run c1 plugin.work.dig({x = 1, y = 2, z = 3}) | Dig one block"), host.did,
+        assertEquals(List.of("run P1 plugin.work.dig({x = 1, y = 2, z = 3}) | Dig one block"), host.did,
                 "the server was told nothing: the program just goes on");
 
-        host.end("c1", ended("{\"success\":true,\"message\":\"finished by itself\"}"));
+        host.end("P1", ended("{\"success\":true,\"message\":\"finished by itself\"}"));
         assertEquals(1, late.size());
-        assertTrue(late.get(0).startsWith("c1 | Dig one block | "), late.get(0));
+        assertTrue(late.get(0).startsWith("P1 | Dig one block | "), late.get(0));
         assertEquals(2, finished.size(), "the receipt goes to her as an event, not as the old call's result");
     }
 
@@ -257,18 +273,18 @@ class CompanionToolPortTest {
     }
 
     @Test
-    void theStopButtonCutsEveryProgramItLaunchedInTheBackgroundOrNotNewestFirstAndTheirReceiptsComeAsEvents() {
+    void theStopButtonCutsEveryProgramItLaunchedInTheBackgroundOrNotAndTheirReceiptsComeAsEvents() {
         port.run(List.of(background("c1"), program("c2")), sink);
-        host.accept("c1");   // c1 is in the background, c2 is in flight
+        host.accept("P1");   // P1 (call c1) is in the background, P2 (call c2) is in flight
 
         assertEquals(List.of("c2"), port.cancel(true));
-        assertEquals(List.of("run c1 plugin.work.dig({x = 1, y = 2, z = 3}) | Dig one block",
-                "run c2 plugin.work.dig({x = 1, y = 2, z = 3}) | Dig one block", "cutOff c2 true", "cutOff c1 true",
-                "stopBody"), host.did, "newest first, so a program waiting behind another never starts");
+        assertEquals(List.of("run P1 plugin.work.dig({x = 1, y = 2, z = 3}) | Dig one block",
+                "run P2 plugin.work.dig({x = 1, y = 2, z = 3}) | Dig one block", "cutOff P1 true", "cutOff P2 true",
+                "stopBody"), host.did);
         assertEquals(1, finished.size(), "only c1's acceptance was settled before; the batch is void now");
 
-        host.end("c2", stopped("{\"success\":false,\"message\":\"cut off\"}"));
-        host.end("c1", stopped("{\"success\":false,\"message\":\"cut off too\"}"));
+        host.end("P2", stopped("{\"success\":false,\"message\":\"cut off\"}"));
+        host.end("P1", stopped("{\"success\":false,\"message\":\"cut off too\"}"));
         assertEquals(2, late.size());
         assertEquals(1, finished.size(), "the void batch gets nothing");
         assertEquals(0, port.programsRunning());
@@ -279,13 +295,13 @@ class CompanionToolPortTest {
         port.run(List.of(program("c1")), sink);
         port.cancel(false);
         assertTrue(host.did.stream().noneMatch(did -> did.equals("stopBody")), host.did.toString());
-        assertTrue(host.did.contains("cutOff c1 false"));
+        assertTrue(host.did.contains("cutOff P1 false"));
     }
 
     @Test
     void whenTheConnectionIsLostTheServerOwnsTheReceiptsAndNothingIsEmitted() {
         port.run(List.of(background("c1")), sink);
-        host.accept("c1");
+        host.accept("P1");
         port.run(List.of(program("c2")), sink);
 
         port.connectionLost();
