@@ -10,6 +10,7 @@ import java.util.concurrent.CompletableFuture;
  * <ul>
  *   <li>{@link OpenAiCompatibleTts} — OpenAI {@code /v1/audio/speech} 协议,
  *       覆盖 OpenAI / 硅基流动等一票兼容服务；</li>
+ *   <li>{@link DeepSeekTts} — DeepSeek {@code /v1/tools/tts} 协议,无模型参数(模型栏是占位 id)；</li>
  *   <li>{@link MimoTts} — 小米 Mimo TTS，Chat Completions 风格私有协议,
  *       音频以 base64 藏在聊天响应体里；</li>
  *   <li>{@link GptSovitsTts} — GPT-SoVITS api_v2 风格的本地推理服务。</li>

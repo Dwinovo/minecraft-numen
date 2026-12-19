@@ -35,7 +35,8 @@ public final class SttBackends {
             new Entry("dashscope", true, "", DashScopeStt::new),
             new Entry("stepfun-asr", true, "", StepFunStt::new),
             new Entry("stepfun-realtime", true, "", StepFunRealtimeStt::new),
-            new Entry("mimo-asr", true, "", MimoStt::new));
+            new Entry("mimo-asr", true, "", MimoStt::new),
+            new Entry("deepseek", true, "", (base, key, model) -> new DeepSeekStt(base, key)));
 
     private SttBackends() {}
 

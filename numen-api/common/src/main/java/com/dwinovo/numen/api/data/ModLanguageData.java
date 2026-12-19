@@ -496,6 +496,7 @@ public final class ModLanguageData {
         public static final String VOICE_DELETE_CONFIRM = "numen.voice.delete_confirm";
         public static final String VOICE_FORM_NAME      = "numen.voice.form_name";
         public static final String VOICE_BACKEND_OPENAI  = "numen.voice.backend_openai";
+        public static final String VOICE_BACKEND_DEEPSEEK = "numen.voice.backend_deepseek";
         public static final String VOICE_BACKEND_SOVITS  = "numen.voice.backend_sovits";
         public static final String VOICE_BACKEND_MINIMAX = "numen.voice.backend_minimax";
         public static final String VOICE_BACKEND_FISH    = "numen.voice.backend_fish";
@@ -511,6 +512,7 @@ public final class ModLanguageData {
         public static final String VOICE_FORM_DOUBAO_RESOURCE = "numen.voice.form_doubao_resource";
         public static final String VOICE_FORM_DOUBAO_SPEAKER = "numen.voice.form_doubao_speaker";
         public static final String VOICE_FORM_KEY_OPENAI  = "numen.voice.form_key_openai";
+        public static final String VOICE_FORM_KEY_DEEPSEEK = "numen.voice.form_key_deepseek";
         public static final String VOICE_FORM_KEY_MINIMAX = "numen.voice.form_key_minimax";
         public static final String VOICE_FORM_KEY_FISH    = "numen.voice.form_key_fish";
         public static final String VOICE_FORM_KEY_DASHSCOPE = "numen.voice.form_key_dashscope";
@@ -777,6 +779,7 @@ public final class ModLanguageData {
         adder.add(Keys.STT_NAV, "Voice input");
         // numen_stt.json 里内置服务商的名字与模型栏名写的是这些键(SttProviders.Option.label)
         adder.add("numen.stt.provider.siliconflow", "SiliconFlow");
+        adder.add("numen.stt.provider.deepseek", "DeepSeek Speech-to-Text");
         adder.add("numen.stt.provider.dashscope", "Alibaba Model Studio (realtime)");
         adder.add("numen.stt.provider.doubao", "Doubao Speech (Volcengine, realtime)");
         adder.add("numen.stt.provider.stepfun", "StepFun");
@@ -1175,6 +1178,7 @@ public final class ModLanguageData {
         adder.add(Keys.VOICE_DELETE_CONFIRM, "Delete voice \"%s\"? Companions bound to it fall silent.");
         adder.add(Keys.VOICE_FORM_NAME,      "Name (required)");
         adder.add(Keys.VOICE_BACKEND_OPENAI,  "OpenAI-compatible");
+        adder.add(Keys.VOICE_BACKEND_DEEPSEEK, "DeepSeek");
         adder.add(Keys.VOICE_BACKEND_SOVITS,  "GPT-SoVITS");
         adder.add(Keys.VOICE_BACKEND_MINIMAX, "MiniMax");
         adder.add(Keys.VOICE_BACKEND_FISH,    "Fish Audio");
@@ -1184,6 +1188,7 @@ public final class ModLanguageData {
         adder.add(Keys.VOICE_BACKEND_DOUBAO_3, "Doubao TTS 3.0 (Volcengine)");
         adder.add(Keys.VOICE_FORM_URL,       "Service URL");
         adder.add(Keys.VOICE_FORM_KEY_OPENAI,  "API Key");
+        adder.add(Keys.VOICE_FORM_KEY_DEEPSEEK, "API Key");
         adder.add(Keys.VOICE_FORM_KEY_MINIMAX, "API Key");
         adder.add(Keys.VOICE_FORM_KEY_FISH,    "API Key");
         adder.add(Keys.VOICE_FORM_KEY_DASHSCOPE, "API Key");
@@ -1618,6 +1623,7 @@ public final class ModLanguageData {
         adder.add(Keys.STT_NAV, "语音输入");
         // numen_stt.json 里内置服务商的名字与模型栏名写的是这些键(SttProviders.Option.label)
         adder.add("numen.stt.provider.siliconflow", "硅基流动 SiliconFlow");
+        adder.add("numen.stt.provider.deepseek", "DeepSeek 语音识别");
         adder.add("numen.stt.provider.dashscope", "阿里云百炼 (实时)");
         adder.add("numen.stt.provider.doubao", "豆包语音 (火山引擎 实时)");
         adder.add("numen.stt.provider.stepfun", "阶跃星辰 StepFun");
@@ -2016,6 +2022,7 @@ public final class ModLanguageData {
         adder.add(Keys.VOICE_DELETE_CONFIRM, "删除声线「%s」?绑定它的同伴将静音。");
         adder.add(Keys.VOICE_FORM_NAME,      "名称(必填)");
         adder.add(Keys.VOICE_BACKEND_OPENAI,  "OpenAI 兼容");
+        adder.add(Keys.VOICE_BACKEND_DEEPSEEK, "DeepSeek");
         adder.add(Keys.VOICE_BACKEND_SOVITS,  "GPT-SoVITS");
         adder.add(Keys.VOICE_BACKEND_MINIMAX, "MiniMax");
         adder.add(Keys.VOICE_BACKEND_FISH,    "Fish Audio");
@@ -2025,6 +2032,7 @@ public final class ModLanguageData {
         adder.add(Keys.VOICE_BACKEND_DOUBAO_3, "豆包语音合成 3.0(火山引擎)");
         adder.add(Keys.VOICE_FORM_URL,       "服务地址");
         adder.add(Keys.VOICE_FORM_KEY_OPENAI,  "API Key");
+        adder.add(Keys.VOICE_FORM_KEY_DEEPSEEK, "API Key");
         adder.add(Keys.VOICE_FORM_KEY_MINIMAX, "API Key");
         adder.add(Keys.VOICE_FORM_KEY_FISH,    "API Key");
         adder.add(Keys.VOICE_FORM_KEY_DASHSCOPE, "API Key");
