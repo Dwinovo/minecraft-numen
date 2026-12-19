@@ -144,7 +144,7 @@ public class TaskControlGameTests {
                 .thenSucceed();
     }
 
-    /** 不带编号叫停:走到一半的 goto 停下,收尾以 status=stopped 的 task_finished 送到。 */
+    /** 不带编号叫停:走到一半的 goto 停下,等着它的那段程序在那一步拿到 interrupted、以 stopped 收尾。 */
     @GameTest(template = "floor16", timeoutTicks = 200, batch = "numen_tasks")
     public static void task_stop_without_an_id_stops_the_background_task(GameTestHelper helper) {
         NumenPlayer companion = spawnAt(helper, "gametest_halted", new BlockPos(2, 2, 2), false);
@@ -158,9 +158,11 @@ public class TaskControlGameTests {
                 .thenWaitUntil(() -> helper.assertTrue(stop.get().succeeded()
                                 && walk.task().getState() == TaskState.CANCELLED,
                         "the walk was not stopped: " + stop.get().reply()))
-                .thenWaitUntil(() -> helper.assertTrue(GameTestKit.events(companion).stream()
-                                .anyMatch(e -> e.type().equals("task_finished") && e.text().contains("stopped")),
-                        "no task_finished with status stopped went out: " + GameTestKit.events(companion)))
+                .thenWaitUntil(() -> helper.assertTrue(walk.done()
+                                && walk.data().get("status").getAsString().equals("stopped")
+                                && walk.receipt().contains("interrupted"),
+                        "the program waiting for the walk did not end stopped with an interrupted error: "
+                                + walk.receipt()))
                 .thenExecute(() -> {
                     CompanionFactory.despawn(helper.getLevel().getServer(), companion);
                 })
@@ -195,8 +197,8 @@ public class TaskControlGameTests {
         AtomicReference<ToolRun> status = new AtomicReference<>();
         NumenPlayer refused = spawnAt(helper, "gametest_twice_refused", new BlockPos(6, 2, 2), false);
         ToolRun cellarTimer = lua(refused, "numen.timer(\"air out the cellar\", {after = 600})");
-        ToolRun viaTool = lua(refused, "numen.stop({task_id = \"t9999\"})");
-        ToolRun viaCommand = lua(refused, "numen.stop({task_id = \"t9999\"})");
+        ToolRun viaTool = lua(refused, "numen.stop({id = \"t9999\"})");
+        ToolRun viaCommand = lua(refused, "numen.stop({id = \"t9999\"})");
 
         steps(helper)
                 .thenWaitUntil(() -> helper.assertTrue(walk.accepted(), "goto has not been accepted: " + walk.reply()))
@@ -217,7 +219,8 @@ public class TaskControlGameTests {
                     helper.assertTrue(cellarTimer.succeeded(), "the timer failed: " + cellarTimer.reply());
                     helper.assertTrue(!viaTool.succeeded() && viaTool.reply().contains("air out the cellar"),
                             "the refusal does not list what is pending: " + viaTool.reply());
-                    helper.assertTrue(viaTool.reply().equals(viaCommand.reply()),
+                    // 回执里列着在跑的程序,编号各不相同(发问的这一段自己也在其中):别的字一样
+                    helper.assertTrue(withoutProgramIds(viaTool.reply()).equals(withoutProgramIds(viaCommand.reply())),
                             "the tool and the command refuse differently: " + viaTool.reply() + " / "
                                     + viaCommand.reply());
                     helper.assertTrue(Timers.of(helper.getLevel().getServer()).list(refused.getUUID()).size() == 1,
@@ -408,7 +411,7 @@ public class TaskControlGameTests {
                 .thenSucceed();
     }
 
-    /** 下一轮派新的身体动作:它替换正在走的那段路;被顶掉的照常以 stopped 收尾,她从那条 task_finished 知道。 */
+    /** 下一轮派新的身体动作:它替换正在走的那段路;被顶掉的照常以 stopped 收尾,等着它的程序在那一步拿到 interrupted。 */
     @GameTest(template = "floor16", timeoutTicks = 200, batch = "numen_tasks")
     public static void a_body_action_in_a_later_round_replaces_the_job_in_hand(GameTestHelper helper) {
         NumenPlayer companion = spawnAt(helper, "gametest_changed_mind", new BlockPos(2, 2, 2), false);
@@ -426,11 +429,11 @@ public class TaskControlGameTests {
                     helper.assertTrue(walk.task().getState() == TaskState.CANCELLED,
                             "the first walk was not stopped: " + walk.task().getState());
                 })
-                .thenWaitUntil(() -> helper.assertTrue(GameTestKit.events(companion).stream()
-                                .anyMatch(e -> e.type().equals("task_finished")
-                                        && e.text().contains("id=\"" + walk.task().publicId() + "\"")
-                                        && e.text().contains("status=\"stopped\"")),
-                        "the replaced walk did not wind down as stopped: " + GameTestKit.events(companion)))
+                .thenWaitUntil(() -> helper.assertTrue(walk.done()
+                                && walk.data().get("status").getAsString().equals("stopped")
+                                && walk.receipt().contains("interrupted"),
+                        "the program waiting for the replaced walk did not end stopped with an interrupted error: "
+                                + walk.receipt()))
                 .thenExecute(() -> {
                     CompanionFactory.despawn(helper.getLevel().getServer(), companion);
                 })
@@ -491,6 +494,10 @@ public class TaskControlGameTests {
                     CompanionFactory.despawn(helper.getLevel().getServer(), companion);
                 })
                 .thenSucceed();
+    }
+
+    private static String withoutProgramIds(String reply) {
+        return reply.replaceAll("gametest-[0-9a-f-]{36}", "<program>");
     }
 
     private static boolean finishedAs(NumenPlayer body, String task) {

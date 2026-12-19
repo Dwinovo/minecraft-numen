@@ -274,7 +274,11 @@ public final class ScriptCall {
             head = name() + " stopped at line " + done.line() + " after " + calls + " call" + (calls == 1 ? "" : "s")
                     + ": " + done.error();
         }
-        return end(done.ok() ? Status.OK : Status.ERROR, head, done.value(), done.failure());
+        // 没接住的 interrupted 是被停下:它等的那件活被叫停了(顶掉、numen.stop、主人的指令),不是程序自己出了错
+        boolean interrupted = !done.ok() && done.failure() != null
+                && ErrorKind.INTERRUPTED.wire().equals(done.failure().get(ScriptRun.KIND));
+        return end(done.ok() ? Status.OK : interrupted ? Status.STOPPED : Status.ERROR, head, done.value(),
+                done.failure());
     }
 
     /** 停下的结局。 */

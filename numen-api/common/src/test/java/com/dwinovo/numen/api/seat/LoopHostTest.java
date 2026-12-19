@@ -398,14 +398,19 @@ class LoopHostTest {
         assertTrue(host.status().hold() != Hold.DEAD, "respawn thawed her: " + host.status());
     }
 
+    /** 身体那头在跑的唯一一段程序的编号:工具口随机取的,和模型那次调用的编号不是一回事。 */
+    private String onlyProgram() {
+        return world.programs.running.keySet().iterator().next();
+    }
+
     @Test
     void aProgramTheModelWritesRunsAtTheBodyAndItsReceiptComesBack() throws Exception {
         model.program("call-1", "return 1").say("挖好了");
 
         host.submitPrompt("挖个坑");
-        until("the program reached the body", () -> world.programs.running.containsKey("call-1"));
+        until("the program reached the body", () -> world.programs.running.size() == 1);
 
-        world.programs.finish("call-1", new Program.Outcome("{\"success\":true,\"message\":\"done\"}",
+        world.programs.finish(onlyProgram(), new Program.Outcome("{\"success\":true,\"message\":\"done\"}",
                 new ScriptCall.Ending(ScriptCall.Status.OK, null), List.of(), 0, java.util.Map.of()));
         until("the receipt woke the second request", () -> model.asked.size() == 2);
     }
@@ -417,11 +422,11 @@ class LoopHostTest {
         host.submitPrompt("挖个坑");
         until("the model went on as soon as the server accepted", () -> model.asked.size() == 2);
         until("the run is over", () -> host.status().phase() == null);
-        assertTrue(world.programs.running.containsKey("call-1"), "the program is still running at the body");
+        assertEquals(1, world.programs.running.size(), "the program is still running at the body");
         assertTrue(host.status().busy() && host.status().canInterrupt(), "a program in the background is not idle: "
                 + host.status());
 
-        world.programs.finish("call-1", new Program.Outcome("{\"success\":true,\"message\":\"dug it\"}",
+        world.programs.finish(onlyProgram(), new Program.Outcome("{\"success\":true,\"message\":\"dug it\"}",
                 new ScriptCall.Ending(ScriptCall.Status.OK, null), List.of()));
         until("the receipt woke her as an event", () -> model.asked.size() == 3);
         assertTrue(model.asked.get(2).toString().contains("program_ended") && model.asked.get(2).toString().contains("dug it"),
