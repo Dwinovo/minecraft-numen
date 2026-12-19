@@ -3,7 +3,7 @@ package com.dwinovo.numen.api.client.ui.mc;
 import com.dwinovo.numen.api.client.ui.svg.PixelGrid;
 import com.dwinovo.numen.api.client.ui.svg.RoundRectRaster;
 import com.mojang.renderpearl.api.GpuFormat;
-import com.mojang.blaze3d.pipeline.RenderTarget;
+import com.mojang.blaze3d.platform.Window;
 import com.mojang.blaze3d.pipeline.TextureTarget;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.renderpearl.api.textures.FilterMode;
@@ -13,7 +13,6 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.render.GuiRenderer;
 import net.minecraft.client.renderer.state.gui.GuiRenderState;
-import net.minecraft.client.renderer.GameRenderer;
 import org.joml.Matrix3x2f;
 
 /**
@@ -46,12 +45,14 @@ public final class Layer {
 
     /** 之后画的东西落到离屏画布上。 */
     public void begin(GuiGraphicsExtractor g) {
-        RenderTarget main = Minecraft.getInstance().gameRenderer.mainRenderTarget();
-        if (main.width <= 0 || main.height <= 0) return;   // 窗口最小化:没有可画的地方
+        // 画布尺寸跟当前窗口走,不跟 mainRenderTarget:窗口缩放的当帧 extract 先于主画布 resize,主画布还是上一帧的尺寸
+        Window window = Minecraft.getInstance().getWindow();
+        int width = window.getWidth(), height = window.getHeight();
+        if (width <= 0 || height <= 0) return;   // 窗口最小化:没有可画的地方
         if (target == null) {
-            target = new TextureTarget("numen_layer", main.width, main.height, GpuFormat.RGBA8_UNORM, GpuFormat.D32_FLOAT);
-        } else if (target.width != main.width || target.height != main.height) {
-            target.resize(main.width, main.height);
+            target = new TextureTarget("numen_layer", width, height, GpuFormat.RGBA8_UNORM, GpuFormat.D32_FLOAT);
+        } else if (target.width != width || target.height != height) {
+            target.resize(width, height);
         }
         RenderSystem.getDevice().createCommandEncoder()
                 .clearColorAndDepthTextures(target.getColorTexture(), GuiRenderer.CLEAR_COLOR, target.getDepthTexture(), 1.0);
