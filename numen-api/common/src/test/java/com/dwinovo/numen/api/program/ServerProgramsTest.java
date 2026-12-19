@@ -102,7 +102,7 @@ class ServerProgramsTest {
 
     /** 跑一段程序,回执在 {@link #result}。 */
     private static final class Started {
-        final String id = "p-" + UUID.randomUUID();
+        final String id = Program.newId();
         final AtomicReference<Program.Outcome> result = new AtomicReference<>();
         /** 服务端受理了;没受理(并发上限)就一直是 false,结局是那张回执。 */
         final java.util.concurrent.atomic.AtomicBoolean accepted = new java.util.concurrent.atomic.AtomicBoolean();
@@ -204,123 +204,105 @@ class ServerProgramsTest {
         pumpUntil(() -> all.stream().noneMatch(ServerPrograms::running));
     }
 
-    // ---- 一具身体一段程序:新的顶掉旧的 ----
+    // ---- 一只同伴的程序并行 ----
 
     @Test
-    void aNewProgramIsAcceptedAtOnceAndStartsWhenTheOneItReplacedHasHandedInItsReceipt() {
+    void aSecondProgramOfTheSameCompanionRunsBesideTheFirstAndTheFirstIsNotTouched() {
         UUID companion = UUID.randomUUID();
         Held held = new Held();
         Started first = waiting(companion, companion, held);
         assertTrue(first.accepted.get());
 
-        Started second = start(companion, companion, "return gt.gt_mix.twice(5)", held);
-        assertTrue(second.accepted.get(), "accepted at once, the companion's own program does not refuse it");
-        assertNull(second.result.get());
-        assertNull(first.result.get(), "the call the old program waits for is not interrupted");
-        ServerPrograms.pump();
-        assertEquals(1, held.held.size(), "the new program has not started: the old one has not ended");
-
-        held.answer(0, 2);
-        pumpUntil(() -> held.held.size() == 2 && first.result.get() != null);
-        assertTrue(first.message().contains("stopped at line 1 (gt.gt_mix.twice) after 1 call: "
-                + ServerPrograms.REPLACED), first.message());
-        assertEquals(com.dwinovo.numen.script.ScriptCall.Status.STOPPED, first.outcome().ending().status());
-
-        held.answer(1, 10);
-        pumpUntil(() -> second.result.get() != null);
-        assertEquals(10, second.returned().getAsInt());
-    }
-
-    @Test
-    void aProgramWaitingForAJobIsReplacedAtOnceAndTheJobKeepsRunning() {
-        UUID companion = UUID.randomUUID();
-        Held held = new Held();
-        Started first = waiting(companion, companion, held);
-        held.held.get(0).done().accept(ApiReply.job("t9").toString());
-        long until = System.nanoTime() + 300_000_000L;
-        while (System.nanoTime() < until) {
-            ServerPrograms.pump();
-            Thread.onSpinWait();
-        }
-        assertNull(first.result.get(), "waiting for t9");
-
         Started second = start(companion, companion, "return 1", held);
+        assertTrue(second.accepted.get());
         pumpUntil(() -> second.result.get() != null);
-        assertTrue(first.message().contains(ServerPrograms.REPLACED + "; t9 keeps running"), first.message());
         assertEquals(1, second.returned().getAsInt());
-    }
-
-    @Test
-    void aThirdProgramEndsTheWaitingOneWithoutItEverRunning() {
-        UUID companion = UUID.randomUUID();
-        Held held = new Held();
-        Started first = waiting(companion, companion, held);
-        Started second = start(companion, companion, "return gt.gt_mix.twice(5)", held);
-        Started third = start(companion, companion, "return 3", held);
-
-        assertTrue(second.accepted.get() && third.accepted.get());
-        assertNotNull(second.result.get(), "the waiting program ends at once");
-        assertEquals(com.dwinovo.numen.script.ScriptCall.Status.STOPPED, second.outcome().ending().status());
-        assertTrue(second.message().contains("before it started") && second.message().contains(ServerPrograms.REPLACED),
-                second.message());
+        assertNull(first.result.get(), "the first program is still waiting for its call");
+        assertTrue(ServerPrograms.running(companion));
 
         held.answer(0, 2);
-        pumpUntil(() -> third.result.get() != null);
-        assertEquals(3, third.returned().getAsInt());
-        assertEquals(1, held.held.size(), "the second program never made its call");
-        assertNotNull(first.result.get());
+        pumpUntil(() -> first.result.get() != null);
+        assertEquals(2, first.returned().getAsInt(), "the first program got its answer and ended on its own");
     }
 
     @Test
-    void theCompanionsOwnProgramDoesNotCountAgainstTheLimitsWhenItIsReplaced() {
+    void theLimitsCountTheCompanionsOwnProgramsToo() {
         UUID owner = UUID.randomUUID();
-        Held held = new Held();
         UUID companion = UUID.randomUUID();
-        waiting(companion, owner, held);
-        List<UUID> others = new ArrayList<>();
-        for (int i = 1; i < ProgramLimits.PER_OWNER; i++) {
-            UUID more = UUID.randomUUID();
-            others.add(more);
-            waiting(more, owner, held);
+        Held held = new Held();
+        for (int i = 0; i < ProgramLimits.PER_OWNER; i++) {
+            waiting(companion, owner, held);
         }
 
-        Started replacement = start(companion, owner, "return 1", held);
-        assertTrue(replacement.accepted.get(), "the owner is at the limit, but this is a replacement");
+        Started over = start(companion, owner, "return 1", held);
+        assertFalse(over.accepted.get(), "she has no allowance of her own beside the owner's");
+        assertTrue(over.message().contains("the most one owner may have at a time"), over.message());
 
         ServerPrograms.ownerGone(companion);
-        others.forEach(ServerPrograms::ownerGone);
-        pumpUntil(() -> replacement.result.get() != null && others.stream().noneMatch(ServerPrograms::running)
-                && !ServerPrograms.running(companion));
+        pumpUntil(() -> !ServerPrograms.running(companion));
     }
 
     @Test
-    void cuttingTheTurnOffEndsAProgramThatIsWaitingToStartAndItNeverRuns() {
+    void aProgramIdThatIsAlreadyRunningForTheCompanionIsAProgrammingError() {
         UUID companion = UUID.randomUUID();
         Held held = new Held();
         Started first = waiting(companion, companion, held);
-        Started second = start(companion, companion, "return gt.gt_mix.twice(5)", held);
 
-        ServerPrograms.cutOff(companion, second.id, false);
-        assertTrue(second.message().contains("before it started") && second.message().contains("cut off"),
-                second.message());
+        IllegalStateException duplicate = org.junit.jupiter.api.Assertions.assertThrows(IllegalStateException.class,
+                () -> ServerPrograms.run(null, companion, companion, new ServerPrograms.Request(first.id, "return 1",
+                        "A test program", Modules.factory(), true), held, CallObserver.NONE, () -> { }, outcome -> { }));
+        assertTrue(duplicate.getMessage().contains(first.id), duplicate.getMessage());
+
+        ServerPrograms.ownerGone(companion);
+        pumpUntil(() -> first.result.get() != null);
+    }
+
+    @Test
+    void cuttingOneProgramOffLeavesTheCompanionsOthersRunning() {
+        UUID companion = UUID.randomUUID();
+        Held held = new Held();
+        Started first = waiting(companion, companion, held);
+        Started second = waiting(companion, companion, held);
+
         ServerPrograms.cutOff(companion, first.id, false);
         pumpUntil(() -> first.result.get() != null);
-        assertEquals(1, held.held.size(), "the cut-off program never started");
+        assertTrue(first.message().contains("this turn was cut off"), first.message());
+        assertNull(second.result.get());
+        assertTrue(ServerPrograms.running(companion));
+
+        ServerPrograms.ownerGone(companion);
+        pumpUntil(() -> second.result.get() != null);
     }
 
     @Test
-    void theRunningProgramShowsWhatItIsAndHowManyCallsItMade() {
+    void pumpingACompanionDrainsTheReceiptsOfEveryProgramOfHers() {
+        UUID companion = UUID.randomUUID();
+        Started first = start(companion, companion, "return 1", NO_CLIENT);
+        Started second = start(companion, companion, "return 2", NO_CLIENT);
+        long deadline = System.nanoTime() + 10_000_000_000L;
+        while ((first.result.get() == null || second.result.get() == null) && System.nanoTime() < deadline) {
+            ServerPrograms.pump(companion);
+            Thread.onSpinWait();
+        }
+        assertNotNull(first.result.get());
+        assertNotNull(second.result.get());
+    }
+
+    @Test
+    void theRunningProgramsShowWhatTheyAreAndHowManyCallsEachMade() {
         UUID companion = UUID.randomUUID();
         Held held = new Held();
-        assertNull(ServerPrograms.view(companion));
-        Started program = waiting(companion, companion, held);
+        assertTrue(ServerPrograms.view(companion).isEmpty());
+        Started first = waiting(companion, companion, held);
+        Started second = waiting(companion, companion, held);
 
         var view = ServerPrograms.view(companion);
-        assertEquals("A test program", view.description());
-        assertEquals(1, view.calls());
+        assertEquals(List.of(first.id, second.id), view.stream().map(v -> v.programId()).toList(), "by start order");
+        assertEquals("A test program", view.get(0).description());
+        assertEquals(1, view.get(0).calls());
         ServerPrograms.ownerGone(companion);
-        pumpUntil(() -> program.result.get() != null);
-        assertNull(ServerPrograms.view(companion));
+        pumpUntil(() -> first.result.get() != null && second.result.get() != null);
+        assertTrue(ServerPrograms.view(companion).isEmpty());
     }
 
     @Test
