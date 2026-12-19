@@ -75,9 +75,10 @@ public final class ScriptTool implements NumenTool {
                 + "arrives later as an <event kind=\"program_ended\"> — don't poll for it or set a timer. When "
                 + "something urgent comes in while you wait for a program (your owner speaking, danger), the call "
                 + "returns at once the same way and the program keeps running in the background.\n"
-                + "- One program at a time: a new program replaces the one that is running (its receipt, an event, says "
-                + "where it stopped), while a body job it started keeps going until another job replaces it. To only "
-                + "stop, run numen.stop(), which stops that job too.";
+                + "- Programs run side by side. The body does one job at a time: a new job replaces the running one, and "
+                + "the program waiting on the old job gets an `interrupted` error at that call (it ends there unless "
+                + "it catches the error with pcall). To stop a program, run numen.stop({id = \"<program id>\"}): the id is in "
+                + "<running_program> and in the background receipt; the job that program is waiting on stops with it.";
     }
 
     /** 身体同时只做一件后台活:任务槽({@code TaskDispatch})做的事,这条规则给模型读的说法只在这里。 */
