@@ -44,7 +44,7 @@ AI 怎么操控一个服务端玩家。网站上的长文是《怎么让 AI 操�
 | [0038](0038-values-shown-as-json-cut-not-folded.md) | 12-15 | 给她看的值一律写成 JSON:不按项数、深度折叠,`print` 与返回值各 3 万字封顶(对齐 Claude Code 跑命令),截断处说怎么取要的那部分 | 已接受,已落地;修订 0010 |
 | [0039](0039-flat-lua-api.md) | 12-15 | Lua API 拍平:函数直接挂在名字空间下(`minecraft.walk`、`minecraft.find_block`),不再分组;工作方块是 `<方块>_<动词>`;只算东西的库是一张表(`minecraft.shape`) | 已接受,已落地;修订 0009、0014、0029 |
 | [0040](0040-body-state-is-the-entity-question.md) | 12-15 | 身体状态就是 `ENTITY` 这道题:回答者声明字段、一个字段一个主人、结果摊平(`minecraft.self().hp`);每一轮把标了的字段写成 `<state>` JSON;原版内容从引擎挪进 Minecraft 插件;问一圈只有一处 | 已接受,已落地;修订 0020、0024 |
-| [0041](0041-programs-go-to-the-background.md) | 12-19 | 外面的事不叫停程序:`Lua` 加 `run_in_background`(照 Claude Code);等的时候来了急件,前台程序转后台接着跑;没人等的回执作为一条 `program_ended` 事件交给她(自己结束的叫醒她,被停的捎带);新程序顶掉在跑的;删掉 `program/interrupt` 与服务端判急件 | 已接受,已落地;修订 0010 |
+| [0041](0041-programs-go-to-the-background.md) | 12-19 | 外面的事不叫停程序:`Lua` 加 `run_in_background`(照 Claude Code);等的时候来了急件,前台程序转后台接着跑;没人等的回执作为一条 `program_ended` 事件交给她(自己结束的叫醒她,被停的捎带);程序之间并行、身体活照旧后派顶先派,`numen.stop` 按编号停程序;删掉 `program/interrupt` 与服务端判急件 | 已接受,已落地;修订 0010 |
 
 ## 沿着一件事看
 
