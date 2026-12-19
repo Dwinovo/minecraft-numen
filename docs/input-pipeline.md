@@ -92,7 +92,7 @@ QQ、Discord、弹幕(渠道桥) ──┤ (每只一个,    └─ 外部大脑
 - **她的记录的真源只有一份,在服务端的数据库里**:不管谁驾驶,进来的话、她说的话、程序与回执都经座位追加进她的记录(§六);大脑自己的上下文是从记录派生的缓存。
   大脑几乎不带状态,换一个大脑、换一台电脑来坐她的座位,接上就能继续。
 - **座位**:服务端对每只同伴开一个座位,只认她主人的客户端来坐(`seat/open`,答复见 §三)。方法名只认 `SeatMethods` 一处:
-  `catalog/get`(她能做什么:函数与说明、提示片段、本能名册)、`program/run`(带代数;答复是结构化的结局)、`program/interrupt`/`program/cut`/`body/stop`、
+  `catalog/get`(她能做什么:函数与说明、提示片段、本能名册)、`program/run`(带代数与程序做什么的那一句;答复是"受理了"或没能开跑的回执,结局另由服务端通知 `program/ended`)、`program/cut`/`body/stop`、
   `state/get`(她此刻的样子 `<runtime_state>`,一轮开头取一次,每份程序结局也带着)、`api/search`;
   读写她在库里的东西:`conversation/*`(追加、换新会话、翻页、订阅、读原文)、`queue/push`/`queue/consume`、`memory/*`、`schedule/*`、`contacts/*`(三个工具);
   人这一侧的 `chats/*`、`requests/*`、`groups/*`、`people/find`(§二);

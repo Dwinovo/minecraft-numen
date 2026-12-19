@@ -3,6 +3,7 @@ package com.dwinovo.numen.plugins.minecraft.gametest;
 import net.minecraft.world.entity.EntitySpawnReason;
 import com.dwinovo.numen.api.gametest.Checks;
 import com.dwinovo.numen.api.NumenPlugins;
+import com.dwinovo.numen.api.agent.inbox.EventQueue;
 import com.dwinovo.numen.api.agent.provider.LlmToolCall;
 import com.dwinovo.numen.api.agent.loop.Program;
 import com.dwinovo.numen.api.sdk.ClientCall;
@@ -120,36 +121,98 @@ public class ScriptGameTests {
                     Checks.assertTrue(helper, msg.matches("(?s)The script stopped at line 1 \\(minecraft\\.walk\\) after 1 call: "
                             + "this turn was cut off; t\\d+ was stopped too\\. Nothing after that ran\\..*"), msg);
                     Checks.assertTrue(helper, level.getBlockState(kept).is(Blocks.STONE), "the line after the stop ran");
+                    Checks.assertTrue(helper, round.lateEvents().size() == 1 && round.lateEvents().get(0).type().equals("program_ended")
+                                    && !round.lateEvents().get(0).urgent() && round.lateEvents().get(0).text()
+                                    .contains("this turn was cut off"),
+                            "the receipt of the cut-off program did not come as a quiet event: " + round.lateEvents());
                     CompanionFactory.despawn(level.getServer(), her);
                 })
                 .thenSucceed();
     }
 
-    /** 走在路上时主人开口:脚本停在调用之间,回执说主人开口了、那件活照常跑;在走的那段路没停。 */
-    @GameTest(template = "floor16", timeoutTicks = 200, batch = "numen_scripts")
-    public static void the_owner_speaking_ends_the_script_and_the_walk_goes_on(GameTestHelper helper) {
+    /**
+     * 走在路上时主人开口:等的那次调用以"转到后台"结算,程序和在走的那段路都不停,接着走完;程序自己结束时回执作为一条
+     * {@code program_ended} 事件交给她(自己结束的,是急件)。
+     */
+    @GameTest(template = "floor16", timeoutTicks = 300, batch = "numen_scripts")
+    public static void the_owner_speaking_moves_the_script_to_the_background_and_it_runs_on(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         NumenPlayer her = spawnAt(helper, "gametest_lua_spoken", new BlockPos(2, 2, 2), false);
         BlockPos far = helper.absolutePos(new BlockPos(13, 2, 13));
         LlmToolCall script = programCall("""
                 minecraft.walk({x = %d, z = %d})
                 minecraft.walk({x = %d, z = %d})
-                """.formatted(far.getX(), far.getZ(), far.getX() - 10, far.getZ()));
+                return "both legs"
+                """.formatted(far.getX(), far.getZ(), far.getX() - 6, far.getZ()));
         Round round = round(helper, her, script);
 
         steps(helper)
                 .thenWaitUntil(() -> Checks.assertTrue(helper, CompanionTickDispatcher.currentTaskFor(her.getUUID()) != null,
                         "the walk has not started"))
                 .thenExecute(() -> round.ownerSays("wait, come back"))
-                .thenWaitUntil(() -> Checks.assertTrue(helper, round.hasSettled(), "the script did not stop when the owner spoke"))
+                .thenWaitUntil(() -> Checks.assertTrue(helper, round.hasSettled(), "the call did not settle when the owner spoke"))
                 .thenExecute(() -> {
                     String msg = message(round, script);
-                    Checks.assertTrue(helper, msg.matches("(?s)The script stopped at line 1 \\(minecraft\\.walk\\) after 1 call: "
-                            + "your owner spoke; t\\d+ keeps running\\..*"), msg);
+                    Checks.assertTrue(helper, msg.matches("(?s)your owner spoke; program \\S+ moved to the background and keeps "
+                            + "running; its receipt arrives as a program_ended event\\."), msg);
+                    Checks.assertTrue(helper, round.lateEvents().isEmpty(), "the program has not ended yet");
+                    Checks.assertTrue(helper, round.programsRunning() == 1, "the program is not running in the background");
                     TaskRecord<?> now = CompanionTickDispatcher.currentTaskFor(her.getUUID());
                     Checks.assertTrue(helper, now != null && now.getToolName().equals("minecraft.walk"),
                             "the walk is no longer running: " + now);
+                })
+                .thenWaitUntil(() -> Checks.assertTrue(helper, !round.lateEvents().isEmpty(),
+                        "the program did not end by itself and hand in its receipt as an event"))
+                .thenExecute(() -> {
+                    Checks.assertTrue(helper, round.lateEvents().size() == 1, "one receipt, one event: " + round.lateEvents());
+                    EventQueue.Entry event = round.lateEvents().get(0);
+                    Checks.assertTrue(helper, event.type().equals("program_ended") && event.urgent(),
+                            "a program that ended by itself is an urgent event: " + event);
+                    Checks.assertTrue(helper, event.text().contains("both legs") && event.text().contains("2 calls"), event.text());
+                    Checks.assertTrue(helper, round.programsRunning() == 0, "the program is still counted as running");
                     CompanionFactory.despawn(level.getServer(), her);
+                })
+                .thenSucceed();
+    }
+
+    /**
+     * 放在后台的程序:服务端受理那一刻这次调用就结算,这一轮结算;程序和它的那段路继续在后台跑。接着写的新程序顶掉在后台跑的,
+     * 被顶掉的回执(一条不叫醒她的 {@code program_ended} 事件)写明停在哪一行。
+     */
+    @GameTest(template = "floor16", timeoutTicks = 300, batch = "numen_scripts")
+    public static void a_background_program_settles_its_call_at_once_and_the_next_program_replaces_it(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        NumenPlayer her = spawnAt(helper, "gametest_lua_background", new BlockPos(2, 2, 2), false);
+        BlockPos far = helper.absolutePos(new BlockPos(13, 2, 13));
+        LlmToolCall walk = backgroundProgramCall("minecraft.walk({x = " + far.getX() + ", z = " + far.getZ() + "})\nreturn 1");
+        LlmToolCall second = programCall("return \"replaced it\"");
+        Round round = round(helper, her, walk);
+        Round[] next = new Round[1];
+
+        steps(helper)
+                .thenWaitUntil(() -> Checks.assertTrue(helper, round.hasSettled(),
+                        "the call of the background program did not settle when it was accepted"))
+                .thenExecute(() -> {
+                    String msg = message(round, walk);
+                    Checks.assertTrue(helper, msg.matches("(?s)Program \\S+ is running in the background\\. Its receipt arrives as an "
+                            + "<event kind=\"program_ended\"> when it ends.*"), msg);
+                    Checks.assertTrue(helper, round.programsRunning() == 1 && round.lateEvents().isEmpty(),
+                            "the program should still run: " + round.lateEvents());
+                })
+                .thenWaitUntil(() -> Checks.assertTrue(helper, CompanionTickDispatcher.currentTaskFor(her.getUUID()) != null,
+                        "the walk has not started"))
+                .thenExecute(() -> {
+                    next[0] = round(helper, her, second);
+                })
+                .thenWaitUntil(() -> Checks.assertTrue(helper, next[0].hasSettled() && round.lateEvents().size() == 1,
+                        "the replaced program's receipt did not arrive: " + round.lateEvents()))
+                .thenExecute(() -> {
+                    EventQueue.Entry event = round.lateEvents().get(0);
+                    Checks.assertTrue(helper, event.type().equals("program_ended") && !event.urgent()
+                                    && event.text().contains("replaced by the next program"),
+                            "the replaced program's receipt: " + event);
+                    Checks.assertTrue(helper, message(next[0], second).contains("returned: replaced it"),
+                            "the new program did not run: " + message(next[0], second));
                 })
                 .thenSucceed();
     }
@@ -329,7 +392,7 @@ public class ScriptGameTests {
                         local me = minecraft.self()
                         local words = gt.gt_client.hello()
                         return me.name .. ":" .. words
-                        """, Modules.of(her.getUUID()), true), ServerSeats.transport(), CallObserver.NONE, result::set))
+                        """, "A test program", Modules.of(her.getUUID()), true), ServerSeats.transport(), CallObserver.NONE, () -> { }, result::set))
                 .thenWaitUntil(() -> {
                     seat.pump();
                     Checks.assertTrue(helper, result.get() != null, "the receipt has not come back");
@@ -391,7 +454,7 @@ public class ScriptGameTests {
                 end
                 local ok, err = pcall(gtm.lookup.recipes, "minecraft:stick")
                 return tostring(machine) .. "|" .. tostring(ok) .. "|" .. tostring(err.kind)
-                """, Modules.of(her.getUUID()), true), ServerSeats.transport(), CallObserver.NONE, result::set);
+                """, "A test program", Modules.of(her.getUUID()), true), ServerSeats.transport(), CallObserver.NONE, () -> { }, result::set);
 
         steps(helper)
                 .thenWaitUntil(() -> {
@@ -439,8 +502,8 @@ public class ScriptGameTests {
                     Checks.assertFalse(helper, com.dwinovo.numen.api.sdk.ApiDocs.namespaces(her.getUUID()).contains("gtcm"),
                             "the plugin list has a client-only mod the owner's client did not report");
                     ServerPrograms.run(her, her.getUUID(), owner.getUUID(), new ServerPrograms.Request(
-                            "padless-" + UUID.randomUUID(), "return pcall(gtcm.pad.read)", Modules.of(her.getUUID()), true),
-                            ServerSeats.transport(), CallObserver.NONE, refused::set);
+                            "padless-" + UUID.randomUUID(), "return pcall(gtcm.pad.read)", "A test program", Modules.of(her.getUUID()), true),
+                            ServerSeats.transport(), CallObserver.NONE, () -> { }, refused::set);
                 })
                 .thenWaitUntil(() -> Checks.assertTrue(helper, refused.get() != null, "the refusal has not come back"))
                 .thenExecute(() -> {
@@ -456,8 +519,8 @@ public class ScriptGameTests {
                     Checks.assertTrue(helper, com.dwinovo.numen.api.sdk.ApiDocs.namespaces(her.getUUID()).contains("gtcm"),
                             "the plugin list does not have a client-only mod the owner's client reported");
                     ServerPrograms.run(her, her.getUUID(), owner.getUUID(), new ServerPrograms.Request(
-                            "padded-" + UUID.randomUUID(), "return gtcm.pad.read()", Modules.of(her.getUUID()), true),
-                            ServerSeats.transport(), CallObserver.NONE, answered::set);
+                            "padded-" + UUID.randomUUID(), "return gtcm.pad.read()", "A test program", Modules.of(her.getUUID()), true),
+                            ServerSeats.transport(), CallObserver.NONE, () -> { }, answered::set);
                 })
                 .thenWaitUntil(() -> {
                     seat.pump();
@@ -493,8 +556,8 @@ public class ScriptGameTests {
                 })
                 .thenExecute(() -> ServerPrograms.run(her, her.getUUID(), owner.getUUID(),
                         new ServerPrograms.Request("big-" + UUID.randomUUID(),
-                                "return gt.gt_client.length([==[" + text + "]==])", Modules.of(her.getUUID()), true),
-                        ServerSeats.transport(), CallObserver.NONE, result::set))
+                                "return gt.gt_client.length([==[" + text + "]==])", "A test program", Modules.of(her.getUUID()), true),
+                        ServerSeats.transport(), CallObserver.NONE, () -> { }, result::set))
                 .thenWaitUntil(() -> {
                     seat.pump();
                     Checks.assertTrue(helper, result.get() != null, "the receipt has not come back");
