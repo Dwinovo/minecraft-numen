@@ -157,6 +157,15 @@ class PickerBoxTest {
     }
 
     @Test
+    void hoveredReportsTheItemUnderThePointerOnly() {
+        open(null);
+        assertEquals("alpha", box.hovered(DIM_W / 2.0, 150).id());
+        assertEquals("beta", box.hovered(DIM_W / 2.0, 170).id());
+        assertNull(box.hovered(DIM_W / 2.0, 130), "节标题不是条目");
+        assertNull(box.hovered(2, 2), "卡外没有条目");
+    }
+
+    @Test
     void clickingARowPicksIt() {
         open(null);
         // 假画布行高 9:条目行 22、节标题 15;卡高 149 居中在 300 里,列表顶 125,Alpha 行在 140~162
