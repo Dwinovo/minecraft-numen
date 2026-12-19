@@ -10,6 +10,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executor;
+import java.util.function.BiConsumer;
 import java.util.function.Function;
 
 /**
@@ -27,6 +28,7 @@ public final class ClientBrains {
     private final Executor main;
     private final Function<UUID, LoopHost> create;
     private final Set<UUID> sitting = ConcurrentHashMap.newKeySet();
+    private BiConsumer<UUID, LoopHost> changed = (companion, host) -> { };
 
     /**
      * @param seat   这条到服务器的座位连接
@@ -39,6 +41,14 @@ public final class ClientBrains {
         this.create = create;
         seat.onCatalogChanged((companion, version) -> main.execute(() -> refetch(companion)));
         seat.onSeatLost((companion, reason) -> main.execute(() -> lost(companion, reason)));
+    }
+
+    /**
+     * 一只同伴的大脑建起来({@code host} 是它)或放掉了({@code host} 是 {@code null}):就在那一刻、大脑的线程上告诉 {@code changed}。
+     * 跟着她大脑的东西(主人客户端上她的视图、气泡与语音)由这里建、由这里换,不等有人来找。
+     */
+    public void onBrainChanged(BiConsumer<UUID, LoopHost> changed) {
+        this.changed = changed;
     }
 
     /** 这只同伴的大脑;这条连接上此刻没有挂着(座位还没坐上、没坐成,或刚被放掉)是 {@code null}。 */
@@ -70,6 +80,7 @@ public final class ClientBrains {
     private void open(UUID companion) {
         LoopHost host = create.apply(companion);
         hosts.put(companion, host);
+        changed.accept(companion, host);
         seat.open(companion)
                 .thenCompose(opened -> seat.catalog(companion).thenApply(Catalog::fromJson)
                         .thenCompose(catalog -> host.restorePictures(opened)
@@ -117,6 +128,7 @@ public final class ClientBrains {
         if (host != null) {
             host.dispose();
             host.detach();
+            changed.accept(companion, null);
         }
     }
 
