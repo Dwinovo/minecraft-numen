@@ -453,7 +453,12 @@ public final class NumenEvents {
                 sb.append(' ').append(e.getKey()).append("=\"").append(escape(e.getValue())).append('"');
             }
         }
-        return sb.append('>').append(escape(text)).append("</event>").toString();
+        return sb.append('>').append(escapeText(text)).append("</event>").toString();
+    }
+
+    /** XML 正文转义:正文里引号不用转,回执里的 JSON 原样读得通;尖括号与 & 照转,正文关不掉这一条。 */
+    private static String escapeText(String s) {
+        return s == null ? "" : s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;");
     }
 
     /** {@link #escape} 的反方向。 */
