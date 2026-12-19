@@ -363,9 +363,10 @@ public class TaskControlGameTests {
     }
 
     /**
-     * 等她走到的时候主人开口:同一轮里还没派的两条不再执行,各回一条"没执行"并写明原因,这一轮结算;在走的那段路照常走。
+     * 等她走到的时候主人开口:等的那次调用以"转到后台"结算,同一轮里还没派的两条不再执行,各回一条"没执行"并写明原因,这一轮结算;
+     * 程序和在走的那段路照常走,走到了程序自己结束,它的回执作为一条 {@code program_ended} 事件交出来。
      */
-    @GameTest(template = "floor16", timeoutTicks = 200, batch = "numen_tasks")
+    @GameTest(template = "floor16", timeoutTicks = 300, batch = "numen_tasks")
     public static void the_owner_speaking_while_she_walks_leaves_the_rest_unrun(GameTestHelper helper) {
         NumenPlayer companion = spawnAt(helper, "gametest_interrupted", new BlockPos(2, 2, 2), false);
         BlockPos far = helper.absolutePos(new BlockPos(13, 2, 13));
@@ -382,15 +383,25 @@ public class TaskControlGameTests {
                 })
                 .thenWaitUntil(() -> helper.assertTrue(round.hasSettled(), "the round did not settle when the owner spoke"))
                 .thenExecute(() -> {
+                    helper.assertTrue(round.result(walk).contains("your owner spoke") && round.result(walk)
+                                    .contains("moved to the background and keeps running"),
+                            "the walk's call does not say the program went to the background: " + round.result(walk));
                     for (LlmToolCall skipped : List.of(look, around)) {
                         String result = round.result(skipped);
                         helper.assertTrue(result != null && result.contains("Not run")
-                                        && result.contains("your owner spoke") && result.contains("keeps running"),
+                                        && result.contains("your owner spoke"),
                                 "a call left unrun does not say why: " + result);
                     }
                     TaskRecord<?> now = CompanionTickDispatcher.currentTaskFor(companion.getUUID());
                     helper.assertTrue(now != null && now.getToolName().equals("minecraft.walk"),
                             "the walk is no longer running: " + now);
+                })
+                .thenWaitUntil(() -> helper.assertTrue(!round.lateEvents().isEmpty(),
+                        "the program's receipt did not arrive as an event"))
+                .thenExecute(() -> {
+                    helper.assertTrue(round.lateEvents().get(0).type().equals("program_ended")
+                                    && round.lateEvents().get(0).urgent(),
+                            "not the event of a program that ended by itself: " + round.lateEvents());
                     CompanionFactory.despawn(helper.getLevel().getServer(), companion);
                 })
                 .thenSucceed();

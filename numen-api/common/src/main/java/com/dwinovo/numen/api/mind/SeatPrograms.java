@@ -7,29 +7,46 @@ import com.dwinovo.numen.api.seat.ProgramResult;
 import com.dwinovo.numen.api.seat.SeatClient;
 import com.dwinovo.numen.api.seat.SeatState;
 
+import java.util.HashMap;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.CompletionException;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executor;
 import java.util.function.Consumer;
 import java.util.function.LongSupplier;
 
 /**
- * 大脑把她的程序交给座位去跑({@link ProgramHost} 的这一头):一整段程序经 {@code program/run} 送到服务端的身体旁边,结局恰好交回一次;
- * 叫停、切断、叫停身体各是座位上的一个请求。结局里带着那一刻她的样子,交给 {@code states}。
+ * 大脑把她的程序交给座位去跑({@link ProgramHost} 的这一头):一整段程序经 {@code program/run} 送到服务端的身体旁边,服务端受理(或不受理)
+ * 就答复,结局另经 {@code program/ended} 通知到;切断、叫停身体各是座位上的一个请求。结局里带着那一刻她的样子,交给 {@code states}。
  *
- * <p>线程:交回结局在 {@code main} 上(座位的答复在网络线程上到,这里切回大脑的线程)。
+ * <p>线程:交回受理与结局都在 {@code main} 上(座位的答复与通知在网络线程上到,这里切回大脑的线程)。答复与通知上线的先后不保,
+ * 这里按"先受理、后结局"的顺序交出。
  */
 final class SeatPrograms implements ProgramHost {
+
+    /** 一段送出去、结局还没交回的程序。 */
+    private static final class Route {
+        final Runnable accepted;
+        final Consumer<Program.Outcome> ended;
+        /** 受理已经交出去了。 */
+        boolean acceptedGiven;
+        /** 结局比受理的答复先到:等受理交出去之后再交。 */
+        ProgramResult early;
+
+        Route(Runnable accepted, Consumer<Program.Outcome> ended) {
+            this.accepted = accepted;
+            this.ended = ended;
+        }
+    }
 
     private final SeatClient seat;
     private final UUID companion;
     private final Executor main;
     private final LongSupplier generation;
     private final Consumer<SeatState> states;
-    /** 等答复的程序;切断后晚到的结局换一个收件人({@link #afterwards}),不等了的摘掉。 */
-    private final Map<String, Consumer<Program.Outcome>> waiting = new ConcurrentHashMap<>();
+    /** 结局还没交回的程序,按编号;只在 {@code main} 上读写。 */
+    private final Map<String, Route> routes = new HashMap<>();
 
     SeatPrograms(SeatClient seat, UUID companion, Executor main, LongSupplier generation,
                  Consumer<SeatState> states) {
@@ -41,41 +58,54 @@ final class SeatPrograms implements ProgramHost {
     }
 
     @Override
-    public void run(UUID who, String programId, String code, Consumer<Program.Outcome> done) {
-        waiting.put(programId, done);
-        seat.run(companion, generation.getAsLong(), programId, code)
-                .whenComplete((result, failed) -> main.execute(() -> answered(programId, result, failed)));
+    public void run(UUID who, String programId, String code, String description, Runnable accepted,
+                    Consumer<Program.Outcome> ended) {
+        routes.put(programId, new Route(accepted, ended));
+        seat.run(companion, generation.getAsLong(), programId, code, description)
+                .whenComplete((refused, failed) -> main.execute(() -> answered(programId, refused, failed)));
     }
 
-    private void answered(String programId, ProgramResult result, Throwable failed) {
-        Consumer<Program.Outcome> to = waiting.remove(programId);
-        Program.Outcome outcome;
+    private void answered(String programId, Optional<ProgramResult> refused, Throwable failed) {
+        Route route = routes.get(programId);
+        if (route == null) {   // 连接断了、她被遣散了:不等了
+            return;
+        }
         if (failed != null) {
+            routes.remove(programId);
             Throwable cause = failed instanceof CompletionException && failed.getCause() != null ? failed.getCause() : failed;
             Constants.LOG.warn("[numen-seat] program {} of {} did not run: {}", programId, companion, cause.toString());
-            outcome = Program.Outcome.refused("the program did not run: " + cause.getMessage());
+            route.ended.accept(Program.Outcome.refused("the program did not run: " + cause.getMessage()));
+        } else if (refused.isPresent()) {
+            routes.remove(programId);
+            states.accept(refused.get().state());
+            route.ended.accept(refused.get().outcome());
         } else {
-            states.accept(result.state());
-            outcome = result.outcome();
+            route.acceptedGiven = true;
+            route.accepted.run();
+            if (route.early != null) {
+                finish(programId, route, route.early);
+            }
         }
-        if (to != null) {   // 不等了的就没有收件人
-            to.accept(outcome);
+    }
+
+    /** 服务端通知一段受理了的程序结束了。 */
+    void ended(ProgramResult result) {
+        String programId = result.program();
+        Route route = routes.get(programId);
+        if (route == null) {   // 不等了的就没有收件人
+            return;
+        }
+        if (route.acceptedGiven) {
+            finish(programId, route, result);
+        } else {
+            route.early = result;
         }
     }
 
-    @Override
-    public void afterwards(String programId, Consumer<Program.Outcome> late) {
-        waiting.computeIfPresent(programId, (id, was) -> late);
-    }
-
-    @Override
-    public void forget(String programId) {
-        waiting.remove(programId);
-    }
-
-    @Override
-    public void interrupt(UUID who, String programId, String why) {
-        seat.interrupt(companion, programId, why).whenComplete((done, failed) -> logged("interrupt", failed));
+    private void finish(String programId, Route route, ProgramResult result) {
+        routes.remove(programId);
+        states.accept(result.state());
+        route.ended.accept(result.outcome());
     }
 
     @Override
@@ -91,6 +121,11 @@ final class SeatPrograms implements ProgramHost {
             }
             logged("body stop", failed);
         }));
+    }
+
+    @Override
+    public void lost() {
+        routes.clear();
     }
 
     private void logged(String what, Throwable failed) {

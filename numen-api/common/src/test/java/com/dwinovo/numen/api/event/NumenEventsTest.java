@@ -105,17 +105,38 @@ class NumenEventsTest {
         assertEquals("", NumenEvents.escape(null));
     }
 
-    /** 被切断的程序交出的回执作为事件交给她:正文就是回执的文字,种类是登记过的世界的事,不叫醒她。 */
+    private static com.dwinovo.numen.api.agent.loop.Program.Outcome ended(com.dwinovo.numen.script.ScriptCall.Status status,
+                                                                         String message) {
+        return new com.dwinovo.numen.api.agent.loop.Program.Outcome(
+                com.dwinovo.numen.api.agent.llm.ToolOutcome.success(message),
+                new com.dwinovo.numen.script.ScriptCall.Ending(status, null), java.util.List.of());
+    }
+
+    /** 没人等的程序回执作为事件交给她:正文就是回执的文字,附程序编号与她写的那一句,种类是登记过的世界的事。 */
     @Test
-    void aCutOffProgramsReceiptIsAnEventWhoseBodyIsTheReceiptItself() {
-        EventQueue.Entry e = NumenEvents.programStopped(0L, "call_7", "The script stopped at line 2: this turn was cut off",
-                5L);
-        assertEquals(EventTypes.PROGRAM_STOPPED, e.type());
-        assertTrue(e.text().contains("program=\"call_7\""), e.text());
+    void aProgramsReceiptIsAnEventWhoseBodyIsTheReceiptItself() {
+        EventQueue.Entry e = NumenEvents.programEnded(0L, "call_7", "Mine the vein", ended(
+                com.dwinovo.numen.script.ScriptCall.Status.STOPPED, "The script stopped at line 2: this turn was cut off"), 5L);
+        assertEquals(EventTypes.PROGRAM_ENDED, e.type());
+        assertTrue(e.text().contains("program=\"call_7\"") && e.text().contains("description=\"Mine the vein\""), e.text());
         assertTrue(e.text().contains("The script stopped at line 2: this turn was cut off"), e.text());
-        assertFalse(e.urgent());
-        assertFalse(EventTypes.get(EventTypes.PROGRAM_STOPPED).delivery().wakes(), "she did not ask for it and is not woken");
-        assertEquals(EventTypes.Delivery.Joins.ANY_CALL, EventTypes.get(EventTypes.PROGRAM_STOPPED).delivery().joins(),
-                "but it rides along with the next call");
+        assertEquals(EventTypes.Delivery.NOTICE, EventTypes.get(EventTypes.PROGRAM_ENDED).delivery());
+        assertEquals(EventTypes.Delivery.Joins.ANY_CALL, EventTypes.get(EventTypes.PROGRAM_ENDED).delivery().joins(),
+                "it rides along with the next call");
+    }
+
+    /** 自己结束的(跑完、出错)叫醒她;被停下的(顶掉、切断)不叫醒。 */
+    @Test
+    void aProgramThatEndedOnItsOwnWakesHerAndOneThatWasStoppedDoesNot() {
+        for (com.dwinovo.numen.script.ScriptCall.Status status : java.util.List.of(
+                com.dwinovo.numen.script.ScriptCall.Status.OK, com.dwinovo.numen.script.ScriptCall.Status.ERROR)) {
+            EventQueue.Entry e = NumenEvents.programEnded(0L, "p", "d", ended(status, "m"), 5L);
+            assertTrue(e.urgent(), status.toString());
+            assertTrue(EventQueue.isUrgent(e.type(), e.urgent()), "the queue's own rule wakes her: " + status);
+        }
+        EventQueue.Entry stopped = NumenEvents.programEnded(0L, "p", "d", ended(
+                com.dwinovo.numen.script.ScriptCall.Status.STOPPED, "m"), 5L);
+        assertFalse(stopped.urgent());
+        assertFalse(EventQueue.isUrgent(stopped.type(), stopped.urgent()), "she is not woken for a program she or her owner stopped");
     }
 }

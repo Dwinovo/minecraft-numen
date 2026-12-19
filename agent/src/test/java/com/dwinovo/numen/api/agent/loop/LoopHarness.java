@@ -313,7 +313,7 @@ public abstract class LoopHarness {
         }
 
         @Override
-        public boolean bodyTaskRunning() {
+        public boolean backgroundWork() {
             return bodyTask;
         }
 
