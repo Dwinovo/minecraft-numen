@@ -61,11 +61,11 @@ public class FtbQuestsGameTests {
             var handed = dataIn(submit.reply()).getAsJsonArray("tasks").get(0).getAsJsonObject();
             helper.assertTrue("2x Diamond".equals(handed.get("title").getAsString()),
                     "the hand-in does not name the task as the book does: " + submit.reply());
-            helper.assertTrue(outboxHas(her, "quest_completed", "the quest &quot;Diamond Hunt&quot;"),
+            helper.assertTrue(outboxHas(her, "quest_completed", "the quest \"Diamond Hunt\""),
                     "no quest_completed with the quest's title: " + outboxEntries(her));
-            helper.assertTrue(outboxHas(her, "quest_completed", "the chapter &quot;Mining&quot;"),
+            helper.assertTrue(outboxHas(her, "quest_completed", "the chapter \"Mining\""),
                     "no quest_completed with the chapter's title: " + outboxEntries(her));
-            helper.assertTrue(outboxHas(her, "quest_reward_auto", "3x Emerald (quest &quot;Diamond Hunt&quot;)"),
+            helper.assertTrue(outboxHas(her, "quest_reward_auto", "3x Emerald (quest \"Diamond Hunt\")"),
                     "no quest_reward_auto naming the reward and its quest: " + outboxEntries(her));
             book.remove();
             leave(helper, her);
@@ -151,7 +151,7 @@ public class FtbQuestsGameTests {
         return events(her);
     }
 
-    /** 她的收件箱里有这一种事件,而且话里有 {@code words}(事件文本是 XML 写法,引号是 {@code &quot;})。 */
+    /** 她的收件箱里有这一种事件,而且话里有 {@code words}(事件正文里的引号原样)。 */
     private static boolean outboxHas(NumenPlayer her, String type, String words) {
         return events(her).stream().anyMatch(e -> e.type().equals(type) && e.text().contains(words));
     }
