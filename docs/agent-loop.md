@@ -242,16 +242,22 @@ void end(RunEnd reason) {
 - **工具按顺序**(不照搬 pi 的并行):身体只有一个动作槽。顺序在 `SerialCalls`(agent 模块),
   `CompanionToolPort` 只管怎么执行一个调用;结果逐条经 `Transcript` 写入,一批全部结算后回调
   `onToolsSettled`。
-- **程序整段在服务端跑**(`docs/shell.md` §十四):跑 Lua 的那个工具的调用(`ScriptTool`)是一整段程序,`SerialCalls.Port.invoke`
-  把它整段经座位的 `program/run` 交给服务端的 `LocalPrograms`(`ServerPrograms`),程序在身体旁边跑完,回一张回执(连同每次 API 调用的结局与是不是被叫停的)。程序
-  跑的时候,这一批后面的调用等着;程序里每件身体活都在程序里等它收尾,所以回执回来时那些活已经做完。大脑不逐次派发 API 调用、
-  不等 `task_finished`(收尾归程序的那些就写进了回执)。
-- **等的时候来了急件**:这一批还没结算时,内核把入了队的条目连同急不急转给工具口(`ToolPort.arrived`);一段程序在服务端跑着,急件就让
-  `SerialCalls` 让它停在调用之间(座位上的 `program/interrupt`),交回的结局里带结构化的"为什么停",这一批余下的调用
-  逐条回"没执行"并写那个原因(规则见宪法 §六)。最后一件受理了这批就结算,所以 run 往往在身体还在干活时就结束了;
-  `task_finished` 作为插话进队,下次 pump 开新 run。这正是 pi 的"闲时来消息就开 run"。
+- **程序整段在服务端跑**(`docs/shell.md` §十四):跑 Lua 的那个工具的调用(`ScriptTool`)是一整段程序,`CompanionToolPort` 把它整段经座位的
+  `program/run` 交给服务端的 `LocalPrograms`(`ServerPrograms`)。服务端受理就答复,程序在身体旁边跑完,回执另经 `program/ended` 通知到
+  (连同每次 API 调用的结局)。程序跑的时候,这一批后面的调用等着;程序里每件身体活都在程序里等它收尾,所以回执回来时那些活已经做完。
+  大脑不逐次派发 API 调用、不等 `task_finished`(收尾归程序的那些就写进了回执)。
+- **程序的回执交给谁**:工具口记着自己派出、结局还没回来的每一段程序,和它的回执交给等它的那次调用(前台)还是没人等(晚到)。
+  `run_in_background` 的程序受理了就结算这次调用,回执晚到;晚到的回执经 `LoopHost` 成一条 `program_ended` 事件({@code NumenEvents.programEnded},
+  自己结束的是急件)进收件箱,和别的世界的事一样叫醒她或随下一次调模型捎带。`LoopStatus.bodyTaskRunning` 把后台程序也算作"手上有后台的活",
+  所以停止键可按;切断(`ToolPort.cancel`)把派出去还没结束的程序一个不剩切断,最后派的先切。连接断了(`CompanionToolPort.connectionLost`)
+  这笔账作废,回执由服务端的座位存着。
+- **等的时候来了急件**:这一批还没结算时,内核把入了队的条目连同急不急转给工具口(`ToolPort.arrived`);在飞的调用能被抢先
+  (`SerialCalls.Port.preemptible`:程序、等主人作答的提问),急件就抢先它(`preempt`):端口当场以一个结果了结它——程序转到后台接着跑,
+  服务端什么也不知道。这一批余下的调用逐条回"没执行"并写原因(规则见宪法 §六)。
+  最后一件受理了这批就结算,所以 run 往往在身体还在干活时就结束了;`task_finished` 作为插话进队,下次 pump 开新 run。
+  这正是 pi 的"闲时来消息就开 run"。
 - **等主人作答的工具**(`AskUserQuestion`,ADR control 0028):调用挂起、没有时限,主人在输入框那里长出的面板上作答,答案经
-  `ToolCall.complete` 成为这次调用的结果。急件也能打断它(`SerialCalls.Port.interruptible`;`NumenTool.waitsForOwner`),
+  `ToolCall.complete` 成为这次调用的结果。急件也能抢先它(`SerialCalls.Port.preemptible`;`NumenTool.waitsForOwner`),
   结局是一句"被什么打断了",余下的调用照样回"没执行";停止键、死亡、登出、外接接管这些切断经 `CompanionToolPort.cancel` 放弃它,
   工具登记的收尾(`ToolCall.onAbandon`)摘下面板,晚到的答复无处可报。切断点与悬空结果照旧由 `ProtocolView` 配平。
 - **没有轮数上限、没有循环检测**:保持现状(模型合理地连着派很多任务;失控由主人停止)。
@@ -269,9 +275,9 @@ sealed interface ModelOutcome { record Answered(AssistantTurn turn, Usage usage)
 
 interface ToolPort {
     void run(List<ToolInvocation> calls, long runId, LongConsumer settled);
-    /** 这批还没结算时入队的一条输入与它急不急:等身体收尾的这批据此接着派或不再等。 */
+    /** 这批还没结算时入队的一条输入与它急不急:在飞的程序或提问是急件就被抢先。 */
     void arrived(Entry entry, boolean urgent);
-    /** 放弃这批里还没结果的调用;返回它们的 id。stopBody 决定是否叫停身体。 */
+    /** 放弃这批里还没结果的调用,并切断自己派出去还没结束的程序;返回放弃的调用的 id。stopBody 决定是否叫停身体。 */
     List<String> cancel(boolean stopBody);
 }
 ```
@@ -425,7 +431,7 @@ void halt(HaltReason reason) {
   现在接管后在飞的回复照样落地派工具、在飞的压缩照样替换历史。
 - **交还时不自动续跑**:halt 已记录中断标记,链条算结束;外接期间攒的事件由 pump 按熟度处理。
 - **`RESET_LOOPS` 先 halt 再清表**:现在直接清表,旧循环的在飞回合继续写同一个会话文件。
-- **只取消这个循环的调用**:`ToolPort.cancel` 按调用 id 取消(在服务端跑着的程序先被叫停),按同伴整批清空的做法删掉——否则
+- **只取消这个循环的调用**:`ToolPort.cancel` 按调用 id 取消(自己派出的程序一并切断),按同伴整批清空的做法删掉——否则
   内置循环的打断会把外接模型挂着的调用一起丢掉。
 - **复活**:死亡事件在死亡当刻就进队(`onDied`);重生以后推一条重生事件(急件)进队,清 `dead`,pump。补悬空结果交给 §九,不再在这里写。
 

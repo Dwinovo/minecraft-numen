@@ -18,10 +18,12 @@ public final class SeatMethods {
     public static final String SEAT_OPEN = "seat/open";
     /** 她能做什么(目录),按注册表现取:{@code companion};答复见 {@code SeatCatalog}。 */
     public static final String CATALOG_GET = "catalog/get";
-    /** 跑一段程序:{@code companion}、{@code generation}、{@code program}、{@code code};答复是 {@link ProgramResult}。 */
+    /**
+     * 跑一段程序:{@code companion}、{@code generation}、{@code program}、{@code code}、{@code description}。服务端受理就答复
+     * {@code {accepted: true}},结局之后经 {@link #PROGRAM_ENDED} 到;没受理(并发上限、同伴不在)答复 {@code {accepted: false}} 加一份
+     * {@link ProgramResult}(没能开跑的回执),不再有 {@link #PROGRAM_ENDED};代数对不上是错误。
+     */
     public static final String PROGRAM_RUN = "program/run";
-    /** 叫程序停在调用之间:{@code companion}、{@code program}、{@code why}。 */
-    public static final String PROGRAM_INTERRUPT = "program/interrupt";
     /** 当场切断程序:{@code companion}、{@code program}、{@code stop_body}。 */
     public static final String PROGRAM_CUT = "program/cut";
     /** 叫停身体上在跑的活:{@code companion};答复是停下之后她的样子({@link SeatState})。 */
@@ -176,6 +178,8 @@ public final class SeatMethods {
     public static final String CHATS_WORKING = "chats/working";
     /** 通知:队列满了,这几条被挤出去了:{@code companion}、{@code seqs}。 */
     public static final String EVENTS_DROPPED = "events/dropped";
+    /** 通知:一段受理了的程序结束了:{@code companion} 加一份 {@link ProgramResult}(结局与结局那一刻她的样子)。 */
+    public static final String PROGRAM_ENDED = "program/ended";
     /**
      * 通知:这条连接不再坐她的座位,不是它自己要走的:{@code companion}、{@code reason}({@code displaced} 被别的连接顶替,{@code write_failed}
      * 它的追加没能落进数据库)。收到的一端像断线重连一样处理这一只同伴:大脑放掉,重新 {@link #SEAT_OPEN},按服务端答的状态接着。
