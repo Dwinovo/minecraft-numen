@@ -119,28 +119,31 @@ final class StubSeatWorld implements SeatWorld {
         final Map<String, Consumer<Program.Outcome>> running = new ConcurrentHashMap<>();
         final Map<String, Modules> modules = new ConcurrentHashMap<>();
         final List<String> runs = new CopyOnWriteArrayList<>();
-        final List<String> interrupts = new CopyOnWriteArrayList<>();
+        final Map<String, String> descriptions = new ConcurrentHashMap<>();
         final List<String> cuts = new CopyOnWriteArrayList<>();
         final List<UUID> bodyStops = new CopyOnWriteArrayList<>();
         /** 被切断时给的结局;不设就只记下、程序照跑。 */
         volatile Program.Outcome onCut;
+        /** 设了就不受理,以这句话为由当场结束;不设就受理。 */
+        volatile String refusal;
 
         @Override
-        public void run(UUID companion, String programId, String code, Modules with,
-                        Consumer<Program.Outcome> done) {
+        public void run(UUID companion, String programId, String code, String description, Modules with,
+                        Runnable accepted, Consumer<Program.Outcome> done) {
             runs.add(programId + ": " + code);
+            descriptions.put(programId, description);
             modules.put(programId, with);
+            if (refusal != null) {
+                done.accept(Program.Outcome.refused(refusal));
+                return;
+            }
             running.put(programId, done);
+            accepted.run();
         }
 
         /** 这段程序起跑时能用的模块。 */
         Modules modulesOf(String programId) {
             return modules.get(programId);
-        }
-
-        @Override
-        public void interrupt(UUID companion, String programId, String why) {
-            interrupts.add(programId + ": " + why);
         }
 
         @Override
