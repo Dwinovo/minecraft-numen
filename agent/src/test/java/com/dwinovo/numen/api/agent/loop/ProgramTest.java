@@ -246,53 +246,76 @@ class ProgramTest {
         answerLast(job("t1"));
         program.taskFinished(finished("t1 done walked there\nbroke 2 stone on the way"));
         answerLast(job("t2"));
-        program.replace(REPLACED);
+        program.cancel(Program.CUT_OFF, false);
 
         assertTrue(message().contains("\nstderr:\nline 1 move.go: walked there\n  broke 2 stone on the way"),
                 message());
     }
 
-    private static final String REPLACED = "replaced by the next program";
+    private static final String STOPPED_BY_ID = "you stopped it with numen.stop";
 
     @Test
-    void beingReplacedWhileTheProgramWaitsStopsItBetweenCalls() {
+    void stoppingTheProgramWhileItWaitsEndsItAtThatCallAndSaysWhatBecameOfTheJob() {
         Program program = run("""
                 move.go("ores")
                 work.dig("ores")
                 """);
         answerLast(job("t1"));
-        program.replace(REPLACED);
+        program.cancel(STOPPED_BY_ID, true);
 
-        assertEquals(1, lines.size(), "stopped between calls: the second was not sent");
-        assertTrue(message().startsWith("The script stopped at line 1 (move.go) after 1 call: " + REPLACED
-                + "; t1 keeps running. Nothing after that ran."), message());
+        assertEquals(1, lines.size(), "stopped at the call: the second was not sent");
+        assertTrue(message().startsWith("The script stopped at line 1 (move.go) after 1 call: " + STOPPED_BY_ID
+                + "; t1 was stopped too. Nothing after that ran."), message());
         assertEquals(new ScriptCall.Ending(ScriptCall.Status.STOPPED, null), outcome.ending());
     }
 
     @Test
-    void beingReplacedWhileACallRunsStopsTheProgramWhenThatCallIsDone() {
-        Program program = run("""
-                area.has("ores")
-                work.dig("ores")
-                """);
-        program.replace(REPLACED);
-        assertNull(outcome, "the call itself is not interrupted");
-        answerLast(value(true));
+    void theReceiptSaysWhenTheJobKeepsRunning() {
+        Program program = run("move.go(\"ores\")");
+        answerLast(job("t1"));
+        program.cancel(STOPPED_BY_ID, false);
 
-        assertEquals(1, lines.size());
-        assertTrue(message().contains("stopped at line 1 (area.has)") && message().contains(REPLACED), message());
+        assertTrue(message().contains(STOPPED_BY_ID + "; t1 keeps running"), message());
     }
 
     @Test
-    void aJobTheLastCallStartedKeepsRunningWhenTheProgramIsReplacedAfterIt() {
+    void aJobStoppedUnderTheProgramEndsItAsStoppedAtThatCall() {
         Program program = run("""
+                move.go("ores")
                 work.dig("ores")
-                area.has("ores")
                 """);
-        program.replace(REPLACED);
         answerLast(job("t1"));
+        program.taskFinished(finished("t1 stopped a newer body action replaced it"));
 
-        assertTrue(message().contains(REPLACED + "; t1 keeps running"), message());
+        assertEquals(1, lines.size(), "the second call was not sent");
+        assertTrue(message().startsWith("The script stopped at line 1 after 1 call: "), message());
+        assertTrue(message().contains("interrupted"), message());
+        assertEquals(new ScriptCall.Ending(ScriptCall.Status.STOPPED, "interrupted"), outcome.ending());
+        assertFalse(receipt().get("success").getAsBoolean());
+    }
+
+    @Test
+    void aProgramThatCatchesTheInterruptionGoesOnAsItWrote() {
+        Program program = run("""
+                local ok, err = pcall(function() move.go("ores") end)
+                work.dig("ores")
+                return ok
+                """);
+        answerLast(job("t1"));
+        program.taskFinished(finished("t1 stopped a newer body action replaced it"));
+        assertEquals(2, lines.size(), "the program caught the error and went on");
+        answerLast(job("t2"));
+        program.taskFinished(finished("t2 done dug"));
+
+        assertEquals(new ScriptCall.Ending(ScriptCall.Status.OK, null), outcome.ending());
+        assertEquals(Boolean.FALSE, outcome.returned());
+    }
+
+    @Test
+    void aProgramIdIsPAndSixLowercaseHexDigits() {
+        for (int i = 0; i < 50; i++) {
+            assertTrue(Program.newId().matches("p[0-9a-f]{6}"), Program.newId());
+        }
     }
 
     @Test
@@ -310,10 +333,10 @@ class ProgramTest {
     }
 
     @Test
-    void replacingAProgramThatAlreadyEndedDoesNothing() {
+    void stoppingAProgramThatAlreadyEndedDoesNothing() {
         Program program = run("return 1");
         Program.Outcome first = outcome;
-        program.replace(REPLACED);
+        program.cancel(STOPPED_BY_ID, true);
         assertEquals(first, outcome);
     }
 
@@ -328,7 +351,7 @@ class ProgramTest {
         outcome = null;
         Program program = run("move.go(\"ores\")");
         answerLast(job("t1"));
-        program.replace(REPLACED);
+        program.cancel(STOPPED_BY_ID, false);
         assertEquals(new ScriptCall.Ending(ScriptCall.Status.STOPPED, null), outcome.ending());
     }
 
@@ -397,7 +420,7 @@ class ProgramTest {
                 work.dig("ores")
                 """);
         answerLast(job("t1"));
-        program.cancel(true);
+        program.cancel(Program.CUT_OFF, true);
 
         assertTrue(message().contains("stopped at line 1 (move.go) after 1 call: this turn was cut off; t1 was "
                 + "stopped too"), message());
@@ -410,7 +433,7 @@ class ProgramTest {
                 work.dig("ores")
                 """);
         Consumer<String> late = pending.get("p#1");
-        program.cancel(false);
+        program.cancel(Program.CUT_OFF, false);
         late.accept(value(true));
         assertEquals(1, lines.size());
         assertTrue(message().contains("this turn was cut off"), message());
@@ -423,7 +446,7 @@ class ProgramTest {
                 work.dig("ores")
                 """);
         answerLast(job("t1"));
-        program.replace(REPLACED);
+        program.cancel(Program.CUT_OFF, false);
         EventQueue.Entry late = finished("t1 stopped");
         program.taskFinished(late);
 

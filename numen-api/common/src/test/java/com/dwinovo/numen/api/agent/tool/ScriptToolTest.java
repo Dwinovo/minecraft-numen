@@ -5,7 +5,6 @@ import com.google.gson.JsonParser;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -36,8 +35,8 @@ class ScriptToolTest {
     void theDescriptionTellsWhenToUseTheBackgroundAndWhatComesBack() {
         String description = new ScriptTool().description();
         assertTrue(description.contains("run_in_background") && description.contains("program_ended")
-                && description.contains("One program at a time"), description);
-        assertFalse(description.contains("stop button stops it between calls"), description);
+                && description.contains("Programs run side by side") && description.contains("numen.stop({id = \"<program id>\"})"),
+                description);
     }
 
     @Test

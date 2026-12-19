@@ -11,6 +11,7 @@ import com.dwinovo.numen.api.task.Activity;
 import com.dwinovo.numen.api.task.BodyHold;
 import com.dwinovo.numen.script.ScriptEngine;
 
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.function.LongSupplier;
@@ -35,8 +36,8 @@ public final class RuntimeState {
     private final Supplier<String> ownerLanguage;
     /** 游戏里此刻的时刻(主世界的 {@code dayTime}),{@code <now>} 照它写。 */
     private final LongSupplier dayTime;
-    /** 她此刻在跑的程序;没有是 {@code null}。 */
-    private final Supplier<RunningProgram> program;
+    /** 她此刻在跑的程序,按开跑先后;没有是空表。 */
+    private final Supplier<List<RunningProgram>> programs;
 
     /** 她此刻在做的那件后台活;{@code null} = 身体空闲。 */
     private CurrentTask currentTask;
@@ -50,10 +51,10 @@ public final class RuntimeState {
                                boolean standing) {}
 
     /**
-     * 她在服务端跑着的那段程序(服务端的账,{@code ServerPrograms}):她写的那一句、什么时候开跑的、已经调了几次 API,
+     * 她在服务端跑着的一段程序(服务端的账,{@code ServerPrograms}):编号、她写的那一句、什么时候开跑的、已经调了几次 API,
      * 以及它刚派出、收尾归它的那件活的编号(没有是 null)。
      */
-    public record RunningProgram(String description, long sinceMs, int calls, String claimedTask) {}
+    public record RunningProgram(String programId, String description, long sinceMs, int calls, String claimedTask) {}
 
     /**
      * @param her           她此刻的身体;没加载时给 {@code null}
@@ -61,13 +62,13 @@ public final class RuntimeState {
      * @param ownerLanguage 眼前的主人游戏客户端选的语言,英文叫法;他不在游戏里时给 {@code null}
      */
     public RuntimeState(UUID entityUuid, Supplier<NumenPlayer> her, Supplier<BodySnapshot> body,
-                        Supplier<String> ownerLanguage, LongSupplier dayTime, Supplier<RunningProgram> program) {
+                        Supplier<String> ownerLanguage, LongSupplier dayTime, Supplier<List<RunningProgram>> programs) {
         this.entityUuid = entityUuid;
         this.her = her;
         this.body = body;
         this.ownerLanguage = ownerLanguage;
         this.dayTime = dayTime;
-        this.program = program;
+        this.programs = programs;
     }
 
     /**
@@ -172,11 +173,10 @@ public final class RuntimeState {
         // 常驻的活(跟随 / 一直钓鱼)永远不会有那条事件,只能被换掉。分不清这一点,
         // 她要么干等一个永不到来的事件,要么把还没干完的活当成已经结束。
         // 怎么换是 Lua 工具说明里那条身体规则,这里只说这一件活的事实。
-        RunningProgram running = program.get();
         String tail = task.standing()
                 ? "This is a STANDING job — it has no finish line and will NEVER send a "
                   + "task_finished event. It keeps running until something replaces it."
-                : running != null && task.id().equals(running.claimedTask())
+                : programs.get().stream().anyMatch(running -> task.id().equals(running.claimedTask()))
                 ? "This background call is ACTIVE; the program that started it is waiting for it, and how it ends "
                   + "goes into that program's receipt."
                 : "This background call is ACTIVE and will send a task_finished event when it ends.";
@@ -187,13 +187,16 @@ public final class RuntimeState {
                 + tail + "</current_task>";
     }
 
-    /** 她在跑的程序:写的那一句、跑了多久、已经调了几次 API。 */
+    /** 她在跑的每一段程序一行,按开跑先后:编号、写的那一句、跑了多久、已经调了几次 API。 */
     private String runningProgramXml() {
-        RunningProgram running = program.get();
-        if (running == null) return "";
-        long elapsed = Math.max(0, System.currentTimeMillis() - running.sinceMs()) / 1000;
-        return "<running_program started_s=\"" + elapsed + "\" calls=\"" + running.calls() + "\">"
-                + xml(truncate(running.description(), 200)) + "</running_program>";
+        StringBuilder out = new StringBuilder();
+        for (RunningProgram running : programs.get()) {
+            long elapsed = Math.max(0, System.currentTimeMillis() - running.sinceMs()) / 1000;
+            out.append("<running_program id=\"").append(xml(running.programId())).append("\" started_s=\"")
+                    .append(elapsed).append("\" calls=\"").append(running.calls()).append("\">")
+                    .append(xml(truncate(running.description(), 200))).append("</running_program>");
+        }
+        return out.toString();
     }
 
     /** 上一次渲染背包块用的那份快照本身。收到新包时缓存会换一个新对象,比身份就够,
