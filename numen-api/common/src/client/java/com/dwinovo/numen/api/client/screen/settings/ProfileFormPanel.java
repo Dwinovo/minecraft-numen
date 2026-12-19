@@ -125,11 +125,17 @@ public final class ProfileFormPanel {
         }
     }
 
+    /** 把一段悬停提示交给宿主(屏幕画在最上面)。 */
+    public interface Tip {
+        void show(List<Component> lines, int x, int y);
+    }
+
     /** 滚动根:表单行(进裁剪区,可上下滚);固定根:结果胶囊/按钮行(不动)。 */
     private final UiRoot ui = new UiRoot();
     private final UiRoot fixedUi = new UiRoot();
     private final Consumer<Draft> onSave;
     private final Runnable onCancel;
+    private final Tip tip;
     /** 换到另一个厂家时,表单上的 key 换成这个厂家已存的(key 按厂家存,不跟着档案走);没存过是空串。 */
     private final java.util.function.Function<String, String> keyOf;
 
@@ -148,6 +154,8 @@ public final class ProfileFormPanel {
     private int baseH, fullH;
     /** 厂家、型号共用的选择框;随每次重排换新(它的搜索框是屏幕上的真输入框,屏幕重建时一起没了)。 */
     private PickerBox picker = new PickerBox();
+    /** 当前选择框的表格版式;没有表格(厂家)是 {@code null}。 */
+    private PickerBox.Table pickerTable;
 
     private TextField nameField, keyField, baseUrlField;
     private Button checkButton;
@@ -170,10 +178,11 @@ public final class ProfileFormPanel {
     private String askedKey = "";
 
     public ProfileFormPanel(Consumer<Draft> onSave, Runnable onCancel,
-                            java.util.function.Function<String, String> keyOf) {
+                            java.util.function.Function<String, String> keyOf, Tip tip) {
         this.onSave = onSave;
         this.onCancel = onCancel;
         this.keyOf = keyOf;
+        this.tip = tip;
         Minecraft mc = Minecraft.getInstance();
         ui.setClipboard(() -> mc.keyboardHandler.getClipboard(),
                 s -> mc.keyboardHandler.setClipboard(s));
@@ -205,6 +214,7 @@ public final class ProfileFormPanel {
         fixedUi.clear();
         ui.setViewport(window);
         picker = new PickerBox();
+        pickerTable = null;
 
         pollAnswer();
         if (draft.provider == null || draft.provider.isBlank()) {
@@ -408,6 +418,26 @@ public final class ProfileFormPanel {
         scroll.renderThumb(s, c);
         fixedUi.render(s, c, mouseX, mouseY, nowMs);
         ui.renderOverlayLayer(s, c, mouseX, mouseY, nowMs);
+        PickerBox.Item hovered = picker.hovered(mouseX, mouseY);
+        if (hovered != null) {
+            tip.show(pickerTip(hovered), mouseX, mouseY);
+        }
+    }
+
+    /** 选择框里指针停着的那一条的完整信息:标题、次要说明与各列的值。 */
+    private List<Component> pickerTip(PickerBox.Item it) {
+        List<Component> lines = new ArrayList<>();
+        lines.add(Component.literal(it.title()));
+        if (!it.detail().isEmpty() && !it.detail().equals(it.title())) {
+            lines.add(Component.literal(it.detail()));
+        }
+        if (pickerTable != null) {
+            List<PickerBox.Column> cols = pickerTable.columns();
+            for (int i = 0; i < Math.min(cols.size(), it.cells().size()); i++) {
+                lines.add(Component.literal(cols.get(i).header() + ": " + it.cells().get(i)));
+            }
+        }
+        return lines;
     }
 
     public boolean mouseClicked(double mx, double my, int button) {
@@ -551,6 +581,7 @@ public final class ProfileFormPanel {
     // ---- 选择框 ----
 
     private void openVendorPicker() {
+        pickerTable = null;
         List<ClientLibraries.Vendor> vendors = answer.vendors();
         PickerBox.Labels labels = new PickerBox.Labels(t(ModLanguageData.Keys.GUI_PROVIDERS_PICK_VENDOR),
                 t(ModLanguageData.Keys.GUI_PROVIDERS_PICK_VENDOR_HINT, vendors.size()),
@@ -605,6 +636,7 @@ public final class ProfileFormPanel {
                 new PickerBox.Column(t(ModLanguageData.Keys.GUI_PROVIDERS_COL_OUTPUT), 4, true),
                 new PickerBox.Column(t(ModLanguageData.Keys.GUI_PROVIDERS_COL_THINKING), 3, false),
                 new PickerBox.Column(t(ModLanguageData.Keys.GUI_PROVIDERS_COL_INPUT), 11, false)), 380);
+        pickerTable = table;
         PickerBox.FreeEntry free = new PickerBox.FreeEntry(t(ModLanguageData.Keys.GUI_PROVIDERS_PICK_FREE),
                 q -> t(ModLanguageData.Keys.GUI_PROVIDERS_PICK_FREE_TITLE, q),
                 t(ModLanguageData.Keys.GUI_PROVIDERS_PICK_FREE_DETAIL));
