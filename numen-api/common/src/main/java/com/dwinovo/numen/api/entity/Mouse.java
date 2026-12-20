@@ -73,7 +73,7 @@ import net.minecraft.world.phys.Vec3;
  */
 public class Mouse {
 
-    /** 服务端没让这一下落地(挖了没碎)。 */
+    /** 服务端没让这一下落地(挖了没碎、放了没落下)。 */
     public sealed interface Refusal {
 
         /** 动手之前权限层说不许。 */
@@ -82,7 +82,10 @@ public class Mouse {
         /** 动手之前权限层说要问主人:裁决连同要问的那一条。 */
         record Asks(Verdict verdict, ConsentItem item) implements Refusal {}
 
-        /** 服务端把这一下退回来了:挖了没碎(别的模组取消了破坏、出生点保护、冒险模式)。 */
+        /**
+         * 服务端把这一下退回来了(别的模组取消了破坏或放置、出生点保护、冒险模式)。挖了没碎由鼠标自己认出来;右键只报变了什么,
+         * 放没放下去由驱动者认:它核过这一块能落在那里,按下去世界没变,就是这一种。
+         */
         record Server() implements Refusal {}
 
         /** 服务端退回的那一种。 */
