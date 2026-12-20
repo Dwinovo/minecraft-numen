@@ -119,9 +119,12 @@ public final class NavText {
                     + " pillar or bridge with, about " + none.needed() + " in all)."
                     + ThrowawayBlocks.shortageAdvice(player, materials);
         } else if (outcome instanceof Outcome.Denied denied) {
-            return "had to stop: changing " + Listing.coords(denied.cell()) + " is refused ("
-                    + reason(denied.reason()) + ") and no way around it was found; pick another destination, or ask "
-                    + "your owner to allow it";
+            return denied.reason() instanceof Mouse.Refusal.Server
+                    ? "had to stop: the server would not let me change " + Listing.coords(denied.cell())
+                            + " (spawn protection, a claimed area or another mod's rule); how far that reaches is not known,"
+                            + " so this walk ended there instead of trying the cells around it; pick another destination"
+                    : "had to stop: changing " + Listing.coords(denied.cell()) + " is refused (" + reason(denied.reason())
+                            + ") and no way around it was found; pick another destination, or ask your owner to allow it";
         } else if (outcome instanceof Outcome.Stranded stranded) {
             return "can't set off: I can't stand where I am (" + name(stranded.block())
                     + " at " + Listing.coords(stranded.cell()) + "); free me first (break that block: `minecraft.dig("
