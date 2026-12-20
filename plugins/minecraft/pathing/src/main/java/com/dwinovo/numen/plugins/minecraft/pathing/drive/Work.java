@@ -19,6 +19,7 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.shapes.CollisionContext;
 
 /**
  * 做一件改动:挖掉一格、放下一块。身体站在哪由控制器管,这里只管手:把该用的东西拿到手上,朝那一格转一下(给看着她的人看的),
@@ -116,6 +117,11 @@ final class Work {
             return new Beat.Blocked(new Blockage(pos, rig.world().getBlockState(pos), move, null, Hitch.NO_FACE));
         }
         rig.look.at(Faces.point(rig.world(), face.clicked(), face.side()));
+        // 这一格此刻被实体占着(往上垫时她的身子还没升过去、有只怪站在那儿):原版放方块问的是同一条(BlockItem.canPlace 的
+        // isUnobstructed),这一下不按,等它让开;一直不让开由这一步的期限收场
+        if (!body.level().isUnobstructed(edit.block().defaultBlockState(), pos, CollisionContext.of(body))) {
+            return Beat.IDLE;
+        }
         // 点中的方块若自己会响应右键(箱子、门),按着潜行才是往上贴方块:按下的那一刻按着潜行,与搭桥的玩家一样
         boolean sneaking = body.isShiftKeyDown();
         body.setShiftKeyDown(true);
@@ -130,7 +136,8 @@ final class Work {
                 yield Beat.WORKED;
             }
             case Mouse.Use.Refused refused -> refused(rig, "place", refused.pos(), refused.reason());
-            case Mouse.Use.Pressed pressed -> Beat.IDLE;
+            // 有料在手、有面可贴、落得进这一格、没有东西挡着,按下去世界却没变:服务端没让放(出生点保护、领地)
+            case Mouse.Use.Pressed pressed -> refused(rig, "place", pos, Mouse.Refusal.SERVER);
             case Mouse.Use.Waiting waiting -> Beat.IDLE;
         };
     }
