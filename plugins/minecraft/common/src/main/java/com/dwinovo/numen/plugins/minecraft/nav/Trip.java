@@ -221,11 +221,13 @@ public final class Trip {
     }
 
     /**
-     * 一次导航没走到:手走到一格要问主人的地方停下了,就扣住没走完的那截路、交出要问的那一条,等主人答复;动手那一刻被拒了(权限层
-     * 当场不许,或服务端退回),那一格当墙、重新规划;其余照实收场。
+     * 一次导航没走到:手走到一格要问主人的地方停下了,就扣住没走完的那截路、交出要问的那一条,等主人答复;权限层当场不许,那一格当墙、
+     * 重新规划(不许的是哪一格、哪一种东西,规划知道);服务端退回的不当墙:出生点保护、领地、别的模组的规矩管多大一片看不出来,只墙
+     * 这一格,她会挨个去试旁边的格、永远走不完,所以这一趟就此收场,照实告诉模型;其余照实收场。
      */
     private void conclude(Outcome outcome) {
-        if (outcome instanceof Outcome.Denied denied && denied.reason() instanceof Mouse.Refusal refusal) {
+        if (outcome instanceof Outcome.Denied denied && denied.reason() instanceof Mouse.Refusal refusal
+                && !(refusal instanceof Mouse.Refusal.Server)) {
             if (refusal instanceof Mouse.Refusal.Asks unasked && refused.stream().noneMatch(r -> r.covers(unasked.item()))) {
                 List<Route.Leg> rest = navigation.remaining();
                 retire();
