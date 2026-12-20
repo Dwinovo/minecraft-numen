@@ -371,6 +371,29 @@ public class WalkGameTests {
     }
 
     /**
+     * 服务端不让放(出生点保护、领地;这里关掉她的建造能力来模拟,规划看不出来):同一处够不着的高处,垫第一块就被退回,这一趟当场以
+     * 被拒收场、说出是服务端不让,不去旁边的格挨个再试;圆石一块没少。
+     */
+    @GameTest(template = "floor16", timeoutTicks = 200, batch = ON_FOOT)
+    public static void a_walk_the_server_will_not_let_build_ends_at_the_first_refusal(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos perch = helper.absolutePos(new BlockPos(8, 5, 8));
+        level.setBlockAndUpdate(perch.below(), Blocks.STONE.defaultBlockState());
+        NumenPlayer companion = spawnAt(helper, "gametest_protected_climber", new BlockPos(2, 2, 2), false);
+        companion.getAbilities().mayBuild = false;
+        companion.getInventory().add(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.COBBLESTONE, 32));
+        ToolRun walk = lua(companion, "return minecraft.walk(" + xyz(perch) + ")");
+        succeedWhen(helper, () -> {
+            helper.assertTrue(walk.done(), "the walk has not ended");
+            helper.assertTrue(!walk.succeeded() && walk.outcome().contains("the server would not let me change"),
+                    "the walk should end refused by the server: " + walk.outcome());
+            helper.assertTrue(companion.getInventory().countItem(net.minecraft.world.item.Items.COBBLESTONE) == 32,
+                    "cobblestone was used up");
+            CompanionFactory.despawn(level.getServer(), companion);
+        });
+    }
+
+    /**
      * 走得到的地方不改地形:开阔平地上一座石砖屋(墙三格高,木板楼面在第四格;场地的地面是 y=1 那一层,她站在 y=2),楼梯在背面往外伸,
      * 她在正面的墙外、带着镐和圆石,要上楼面。她绕到背面走楼梯上去,一块不垫、一块不挖,圆石一块不少。
      */
