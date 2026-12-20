@@ -283,6 +283,10 @@ class NavTextTest {
                 "denied by rule break(minecraft:white_wool)")), null, A, C, spec, List.of());
         assertTrue(byRule.contains("had to stop: changing") &&byRule.contains("denied by rule break(minecraft:white_wool)")
                 && !byRule.contains("without changing terrain"), "拒绝的那一行规则原样说出来:" + byRule);
+        String bounced = NavText.failure(new Outcome.Denied(B, com.dwinovo.numen.api.entity.Mouse.Refusal.SERVER), null, A, C,
+                spec, List.of());
+        assertTrue(bounced.contains("server would not let me change 120,65,-33") && bounced.contains("ended there")
+                && !bounced.contains("no way around it was found"), "服务端退回的不说绕过、不叫去问主人:" + bounced);
         assertEquals(com.dwinovo.numen.script.ErrorKind.DENIED, NavText.type(new Outcome.Denied(B, "no")).kind(),
                 "交给脚本是 denied");
         assertTrue(stranded.contains("can't stand where I am") && stranded.contains("free me first"), stranded);
