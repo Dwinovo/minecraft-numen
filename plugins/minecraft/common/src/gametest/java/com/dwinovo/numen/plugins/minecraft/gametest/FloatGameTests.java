@@ -110,7 +110,7 @@ public class FloatGameTests {
 
     /**
      * 潜到水箱半腰某一格后闲置:她整个人在水下,不被往上拽(沉向箱底,一格都没升过);氧气不够游回水面了,换气本能接管一次、
-     * 只报一条(不急,随下一次调模型捎带),换满气才松手,之后漂浮接着让她浮在水面上,不再触发第二次。
+     * 换满气才松手、放手时交一条账(不急,随下一次调模型捎带),之后漂浮接着让她浮在水面上,不再触发第二次。
      */
     @GameTest(template = "floor20", timeoutTicks = 1500, batch = BATCH)
     public static void idle_under_water_stays_down_until_the_air_runs_low_then_surfaces_once(GameTestHelper helper) {
@@ -132,8 +132,8 @@ public class FloatGameTests {
             List<EventQueue.Entry> told = reflexes(level, companion);
             helper.assertTrue(told.size() == 1, "expected exactly one breath event, got " + told);
             helper.assertTrue(!told.get(0).urgent() && told.get(0).text().contains("reflex=\"breath\"")
-                            && told.get(0).text().contains("idle under water"),
-                    "the breath event is not the calm idle one: " + told.get(0));
+                            && told.get(0).text().contains("lungs are full again"),
+                    "the breath event is not the calm account of a full breath: " + told.get(0));
             helper.assertTrue(!companion.isEyeInFluid(FluidTags.WATER), "she did not come up for air");
             helper.assertTrue(companion.getAirSupply() >= companion.getMaxAirSupply(), "she did not get her air back");
             helper.assertTrue(companion.getHealth() >= companion.getMaxHealth(), "she got hurt");
@@ -144,7 +144,7 @@ public class FloatGameTests {
     /**
      * 水下的活:三格深的水箱,顶盖是一层黏土、角上留一格空气。{@code minecraft.dig} 从水里仰着徒手挖盖上的三块(水下慢,一口气挖不完;
      * 水箱底的格挖不了——挖开会灌水,{@code minecraft.dig} 当场拒绝,所以挖的是头顶上的)。半途氧气不够游到最近的透气口换气,
-     * 事件只报一条、说顶掉了这件活;换满气才松手,回来接着挖完,三块都挖掉、活的结论是成功。头一露出水面就松手的话,她带着没回几点的气
+     * 换满气才松手、放手时交一条账,回来接着挖完,三块都挖掉、活的结论是成功。头一露出水面就松手的话,她带着没回几点的气
      * 回去接着挖,又触发,永远挖不完。
      */
     @GameTest(template = "floor20", timeoutTicks = 1284, batch = BATCH)
@@ -168,9 +168,9 @@ public class FloatGameTests {
             }
             List<EventQueue.Entry> told = reflexes(level, companion);
             helper.assertTrue(told.size() == 1, "expected exactly one breath event, got " + told);
-            helper.assertTrue(!told.get(0).urgent() && told.get(0).text().contains("I paused")
-                            && told.get(0).text().contains("carries on once my air is back"),
-                    "the breath event does not say what it interrupted: " + told.get(0));
+            helper.assertTrue(!told.get(0).urgent() && told.get(0).text().contains("reflex=\"breath\"")
+                            && told.get(0).text().contains("lungs are full again"),
+                    "the breath event is not the calm account of a full breath: " + told.get(0));
             helper.assertTrue(companion.getHealth() >= companion.getMaxHealth(), "she got hurt");
             finish(level, companion);
         });
