@@ -232,6 +232,28 @@ public class UpDownGameTests {
                 .arrives();
     }
 
+    /**
+     * 同一道崖,身体不许建造({@code mayBuild} 关着,原版服务端按它退回放置;保护区退回放置是同一个样子):规划不知道这条,垫台阶那一下
+     * 被退回、世界不变,以"拒绝"收场,点出要垫的那一格与拒绝的理由,不原地一格格换着垫到超时。
+     */
+    @GameTest(template = ARENA, batch = BATCH, timeoutTicks = 150)
+    public static void refuses_when_the_server_bounces_the_step(GameTestHelper helper) {
+        Trial t = new Trial(helper).floor();
+        t.fill(8, 1, 2, 14, 2, 8, Blocks.STONE);
+        TestBody body = t.body(5, 1, 5);
+        body.getAbilities().mayBuild = false;
+        Trial.give(body, new ItemStack(Items.COBBLESTONE, 16));
+        t.materials = Trial.carried(body, Blocks.COBBLESTONE);
+        t.go(body, Goals.at(t.at(10, 3, 5)), RouteSpec.defaults().edit().changes(true).consent(false).build()).within(140)
+                .fails(com.dwinovo.numen.plugins.minecraft.pathing.api.Outcome.Denied.class, o -> {
+                    if (!(o.reason() instanceof com.dwinovo.numen.api.entity.Mouse.Refusal.Server)
+                            || !helper.getLevel().getBlockState(o.cell()).isAir()) {
+                        throw new GameTestAssertException("应当以服务端不让放收场、点出要垫的那一格(还空着):" + o);
+                    }
+                })
+                .then(Scenes::unaltered);
+    }
+
     /** 从八格高处落进只有一格深的水:照原版,落进水里就不算摔,不掉血。 */
     @GameTest(template = ARENA, batch = BATCH, timeoutTicks = 351)
     public static void one_deep_water_breaks_a_fall_like_vanilla(GameTestHelper helper) {
