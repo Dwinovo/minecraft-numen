@@ -636,3 +636,21 @@ GlobalSettingsUniform.update 的 DeltaTracker 参数 → float 的局部 tick
 
 ### 只在真机客户端才能目视验证的部分
 沿用 26.3 一档的清单;本档另加:区段网格改成"一个区段一份网格、区段信息各一份 UBO"之后的看一眼方块层(含半透明由远到近)、嵌套 `GuiRenderer` 画离屏画布(`Layer`)与自己的 `GuiPipeline` 四边形、动态贴图的登记与释放。
+
+## 26.4 → 26.4.1
+
+修复版,对本模组没有 API 差异:同一份源码对两版原版、两版 NeoForge 都编得过。分支只支持 26.4.1(`[26.4.1, 26.5)`),版本号不变。
+
+### 原版里变了、我们不碰的
+- 网络协议 778 → 779,世界数据版本 5136 → 5141。
+- 游戏规则同步:`ServerboundSetGameRulePacket.Entry` 持有 `Holder<GameRule<?>>`(原来是 `ResourceKey`),`GAME_RULE` 进了需要同步的注册表。我们只在服务端读写 `GameRules`,不碰这个包。
+- 标识符与模组列表、属性表的网络编码加了长度上限(`Identifier.streamCodec(int)`)。
+- `Camera` 的视野封顶 135;场景相机自己建透视矩阵,不经它。
+- 渲染调试选项(`GpuDebugOptions`、`GameConfig.renderDebugLabels`)与 Realms 上传的改动。
+- 没有 mixin 以上述任何一个类为目标。
+
+### NeoForge
+权限接口改成接 `PermissionSetSupplier`(`PermissionAPI.requires`、`NeoPermissionProviderCheck`,命令来源与建议来源多了 `player()`);我们只用原版的 `server.permissions`,不受影响。
+
+### 插件
+联动版本:JEI `32.5.0.18`(`jei-26.4.1-*`)、Curios 沿用 `18.0.0-beta.2+26.4`(没有 26.4.1 构建;只在编译期引用其 API,对 26.4.1 编得过,本仓库没有它的运行时测试)。
