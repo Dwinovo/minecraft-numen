@@ -17,11 +17,11 @@ import java.util.function.Supplier;
  * {@code EventNetworkChannel}s so feature code in {@code common} can declare a payload,
  * its decoder, and its handler once and have it work on both loaders.
  *
- * <h2>Payload definition (MC 1.20.4)</h2>
+ * <h2>Payload definition</h2>
  * A payload is a record implementing {@link CustomPacketPayload}: a {@code void write(FriendlyByteBuf)} that serialises the
  * record and a {@code ResourceLocation id()} identifying the channel. Its reverse (a static
  * {@code read(FriendlyByteBuf)}) is passed to {@code register*} as the decoder.
- * (1.20.4 predates the 1.20.5 {@code StreamCodec} machinery and payload types, so each payload hand-rolls
+ * (There is no {@code StreamCodec} machinery or payload type, so each payload hand-rolls
  * {@code write}/{@code read}.)
  *
  * <h2>Payload lifecycle (C→S)</h2>

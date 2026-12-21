@@ -9,7 +9,7 @@ import net.minecraft.world.phys.Vec3;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 /**
- * 控制器推演里的坠落距离照原版(1.21.1 的 {@code Entity.checkSlowFallDistance}、{@code checkFallDamage},{@code LivingEntity.calculateFallDamage}):
+ * 控制器推演里的坠落距离照原版({@code Entity.checkSlowFallDistance}、{@code checkFallDamage},{@code LivingEntity.calculateFallDamage}):
  * 竖直速度高于每刻 -0.5 时压回 1,再快就接着攒;落到地面按落地前的算,减安全摔落高度向上取整;创造飞行不摔。
  */
 class FallRulesTest {

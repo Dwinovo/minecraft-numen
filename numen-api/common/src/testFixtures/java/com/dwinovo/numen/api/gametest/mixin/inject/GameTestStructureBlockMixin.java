@@ -10,7 +10,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /**
  * 场地的范围与大小({@code getStructureBounds}/{@code getStructureSize})从场地的结构方块算。这一代原版每次都按坐标去世界里取那个方块实体,
- * 用例在场地原点那一格放了别的方块(铺地面、砌墙),范围就成了 null,助手的范围、收场时清场都跟着崩;1.21.1 原版用的是摆场地时
+ * 用例在场地原点那一格放了别的方块(铺地面、砌墙),范围就成了 null,助手的范围、收场时清场都跟着崩;这里改用摆场地时
  * 记下的那个方块实体({@code prepareTestStructure} 存进的 {@code structureBlockEntity}),测试服里照它取。
  */
 @Mixin(GameTestInfo.class)
