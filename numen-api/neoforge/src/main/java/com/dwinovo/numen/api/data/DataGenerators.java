@@ -14,7 +14,7 @@ import net.neoforged.neoforge.data.event.GatherDataEvent;
  * resource source set by the subproject's {@code build.gradle}.
  */
 // GatherDataEvent comes in Client/Server variants and the clientData run (see build.gradle) only fires the Client
-// one: listening to the base class compiles but is never called. FML 7 puts each listener on the bus its event
+// one: listening to the base class compiles but is never called. FML puts each listener on the bus its event
 // type belongs to (naming a bus is deprecated), so no bus is named here.
 @EventBusSubscriber(modid = Constants.MOD_ID)
 public final class DataGenerators {

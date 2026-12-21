@@ -111,8 +111,7 @@ public final class CompanionFactory {
      */
     /** @return 载入的 .dat(供上层读 playerGameType 等玩家级字段);首次召唤无档返回 null */
     private static net.minecraft.nbt.CompoundTag loadPlayerData(MinecraftServer server, NumenPlayer player) {
-        // 1.21.5: PlayerList.load(player) returns Optional<CompoundTag> (predates the
-        // ValueInput IO refactor); Entity.load(CompoundTag) consumes it directly.
+        // PlayerList.load(player) returns Optional<CompoundTag>; Entity.load(CompoundTag) consumes it directly.
         var maybe = server.getPlayerList().load(player);
         maybe.ifPresent(player::load);
         return maybe.orElse(null);

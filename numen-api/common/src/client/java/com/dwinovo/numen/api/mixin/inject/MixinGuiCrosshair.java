@@ -35,7 +35,7 @@ public abstract class MixinGuiCrosshair {
         if (a <= 0.01f) {
             ci.cancel();
         } else if (a < 1f) {
-            // 1.21.2 起画下来的东西先攒着,等 flush 才按当时的着色器颜色画:换颜色之前先把攒着的画掉
+            // 画下来的东西先攒着,等 flush 才按当时的着色器颜色画:换颜色之前先把攒着的画掉
             g.flush();
             RenderSystem.setShaderColor(a, a, a, 1f);
             numen$dimmed = true;
