@@ -64,7 +64,7 @@ public final class Snapshots {
     }
 
     /**
-     * 身上已有的移动方式:许不许飞、在不在飞、飞行速度照能力({@link Abilities});滑翔物看胸甲位——1.21.1 是没坏的鞘翅
+     * 身上已有的移动方式:许不许飞、在不在飞、飞行速度照能力({@link Abilities});滑翔物看胸甲位——没坏的鞘翅
      * ({@code ElytraItem.isFlyEnabled}),还能用多少点耐久是离坏掉前剩的;烟花数是背包与副手里的火箭总数。谁能飞、谁能滑翔只在这里判。
      */
     public static Mobility mobility(ServerPlayer body) {
