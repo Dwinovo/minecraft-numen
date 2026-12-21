@@ -115,6 +115,8 @@ final class Questions {
         Out asked = new Out(w, session, request);
         out.put(w.id, asked);
         request.result().whenComplete((result, error) -> {
+            // 问出去的这一笔在答复交给宿主之前就收掉:宿主一被放行就会读 asking(),读到的不能还带着这一条
+            asking.decrementAndGet();
             try {
                 if (!out.remove(w.id, asked)) {
                     return;   // 撤掉了
@@ -130,8 +132,6 @@ final class Questions {
                 LOG.warn("[numen-mcp] {} answered question #{} with a malformed result: {}", session.client, w.id,
                         malformed.getMessage());
                 waiting.putIfAbsent(w.id, w);
-            } finally {
-                asking.decrementAndGet();
             }
         });
     }
