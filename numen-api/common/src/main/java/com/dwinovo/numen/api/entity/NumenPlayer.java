@@ -623,7 +623,7 @@ public final class NumenPlayer extends ServerPlayer {
     public void addAdditionalSaveData(CompoundTag output) {
         super.addAdditionalSaveData(output);
         if (ownerUuid != null) {
-            output.putUUID(NBT_KEY_OWNER, ownerUuid);   // 1.21.4: no CompoundTag.store(Codec)
+            output.putUUID(NBT_KEY_OWNER, ownerUuid);   // CompoundTag has no store(Codec)
         }
     }
 
