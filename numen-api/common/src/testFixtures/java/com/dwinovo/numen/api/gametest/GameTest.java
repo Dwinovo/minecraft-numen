@@ -6,7 +6,7 @@ import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
 
 /**
- * 一条用例:挂在套件类里的 {@code public static void m(GameTestHelper)} 上。原版 1.21.5 起删了注解入口,用例变成测试实例注册表里的
+ * 一条用例:挂在套件类里的 {@code public static void m(GameTestHelper)} 上。原版没有注解入口,用例是测试实例注册表里的
  * 条目;这里照原来的形状留一个注解,{@link GameTestSuites} 把它读成 {@link TestFunction},再由 {@link GameTestRegistration} 登记成
  * 测试实例。
  */

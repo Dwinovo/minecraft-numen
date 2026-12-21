@@ -73,7 +73,7 @@ class RecipeProbeTest {
             @Override public ItemStack assemble(CraftingInput input) {
                 return result;
             }
-            // 26.1:group()/showNotification() 由带默认实现变为抽象——按原版默认补上
+            // group()/showNotification() 是抽象的——按原版默认补上
             @Override public String group() { return ""; }
             @Override public boolean showNotification() { return true; }
             @Override public PlacementInfo placementInfo() { return ings == null ? null : PlacementInfo.create(ings); }

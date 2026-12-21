@@ -7,7 +7,7 @@ package com.dwinovo.numen.plugins.minecraft.pathing.plan;
  * @param mayFly      许飞:创造飞行的能力({@code Abilities.mayfly}),双击跳就能起飞
  * @param flying      此刻正在飞({@code Abilities.flying})
  * @param flyingSpeed 能力里的飞行速度({@code Abilities.getFlyingSpeed},原版 0.05)
- * @param gliderLife  胸甲位的滑翔物还能再用多少点耐久;没有滑翔物或已经坏了为 0(1.21.1 是鞘翅;1.21.2 起看滑翔组件,移植时只改宿主抄这一项的判据)
+ * @param gliderLife  胸甲位的滑翔物还能再用多少点耐久;没有滑翔物或已经坏了为 0(哪件算滑翔物只在宿主的 {@code Snapshots} 里判)
  * @param fireworks   背包与副手里的烟花火箭一共几支
  * @param rocketBurn  一支烟花至少推多少刻({@code FireworkRocketEntity} 的寿命是 {@code 10 × 飞行时长} 再加最多 11 刻的随机,取保底);没有烟花为 0
  */
