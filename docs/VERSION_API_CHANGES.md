@@ -15,7 +15,7 @@ Fabric + NeoForge 同源。向上移植（把低版本分支的代码搬到高�
 
 ## 版本阶梯
 
-`1.20.1 → 1.20.2 → 1.20.4 → 1.20.6 → 1.21.1 → 1.21.4 → 1.21.5 → 1.21.8 → 1.21.10 → 1.21.11 → 26.1.2 → 26.2 → 26.3`
+`1.20.1 → 1.20.2 → 1.20.4 → 1.20.6 → 1.21.1 → 1.21.4 → 1.21.5 → 1.21.8 → 1.21.10 → 1.21.11 → 26.1.2 → 26.2 → 26.3 → 26.4`
 
 新架构（Numen API 拆分 + 调度器 + raw `NumenTool` + skill 体系）当前基线在 **`1.21.1`**，正逐档向上移植。
 
@@ -584,3 +584,55 @@ GlobalSettingsUniform.update 的 DeltaTracker 参数 → float 的局部 tick
 
 ### 只在真机客户端才能目视验证的部分
 沿用 26.2 一档的清单;本档另加:区块层改成 `TerrainUniform` + `ChunkSection` 两块 UBO 之后的看一眼方块层、提交特征改成显式 `PreparedFrame` + 自己的 `RenderPass` 之后的实体与代号、SDL 的保存对话框(记忆导出)、转盘按住移动读 SDL 物理键。
+
+---
+
+## 26.3 → 26.4
+
+本分支(`26.4`)整树以 1.21.1 为底,只在 MC / 加载器 / Java 版本的接口差异与插件取舍上不同,只支持 MC 26.4。26.3 那一档的适配在本档原样成立,下面只记 26.4 新碰到的。
+构建旋钮:MC `26.4`、范围 `[26.4, 26.4.1)`、NeoForm `26.4-1`、NeoForge `26.4.0.34-beta`、Java 25、Gradle 9.9.2(Fabric Loom 1.20.2 要 Gradle 9.9 以上)、ModDevGradle `2.0.148`;Curios `18.0.0-beta.2+26.4`(26.4 只有 beta)、JEI `32.5.0.16`。
+
+### 指令系统重写 ❗
+- `Commands` 在构造里把指令树转成两份快照:`ParseBox`(解析、执行用,来源是 `ParseContext`)与 `SuggestionBox`(补全、发给客户端的包,来源是 `SuggestionContext`),之后不再读原来的 `CommandDispatcher`;`Commands.getDispatcher()` 没了,取 `commands.parseBox()`、`commands.suggestionBox()`,树只在服务器载入资源时(启动与 `/reload`)建一次。运行中往 `/numen` 下增删的插件指令要到下一次建树才反映。
+- 节点的 `requires` 只能是 `PermissionProviderCheck`(`Commands.hasPermission(PermissionCheck)`,权限等级用 `CommandPermissionLevels.LEVEL_GAMEMASTERS` 一类),不再是 `Predicate<CommandSourceStack>`;"来源不是她"这种判据写成自己的 `PermissionCheck`(`config.Lacks`)加她权限集里的一项标记(`Authority.COMPANION`)。`PermissionCheck.CODEC` 按 `PERMISSION_CHECK_TYPE` 注册表编码,指令报告(`--reports`)写每个节点的 `requires` 时读它,所以 `Lacks` 要登记进去:原版注册表只在注册时机可写,NeoForge 在 `RegisterEvent` 里登记,Fabric 在模组初始化里登记,名字与编码都取自 `Lacks`。该注册表按名字编码、不按序号同步给客户端。
+- 自定义补全只能是 `CustomSuggestion`:`.suggests(SuggestionProviders.serverOnly((server, ctx, builder) -> SuggestionContext.suggest(names, builder)))`(`SharedSuggestionProvider` 没了,工具函数在 `SuggestionContext`)。
+- 参数类型要用 `net.minecraft.commands.arguments` 里的可序列化包装:`StringArgumentType.string()/word()/greedyString()` → `StringArgument.string()/word()/greedyString()`,`IntegerArgumentType.integer(n)` → `IntegerArgument.integer(n)`,取值用 `StringArgument.getString`、`IntegerArgument.getInteger`;不是包装的类型建树时抛出。自己写的参数类型实现 `SerializableArgument`。
+- `ParseBox.parse(line, ParseContext.of(player)).unpack()` 取代 `dispatcher.parse` + `Commands.validateParseResults` + 展平;补全与用法在 `SuggestionBox` 上:`box.parse(line, new ServerPlayerSuggestionContext(player)).parseResults()`、`box.getSmartUsage(node, context)`;`ArgumentTypeInfos`(参数类型的登记与设定)没了,类型的称呼与设定从 `SerializableArgument.type().codec()` 编码出来(注册表名字也改了:`brigadier:integer` → `minecraft:integer`,`brigadier:string (type word)` → `minecraft:word`,实体参数的设定写成 `single_result`、`players_only`)。
+- `Commands.performPrefixedCommand(source, line)` 不变。
+
+### 渲染 ❗
+- GUI 的管线是 `net.minecraft.client.gui.GuiPipeline`(`GuiPipeline.TEXTURED`、`GuiPipeline.of(() -> RenderPipeline…)`),`GuiGraphicsExtractor.blit(GuiPipeline, …)`、`GuiElementRenderState.pipeline()` 返回它;`RenderPipelines.GUI_TEXTURED` 没了。`RenderPipeline` 回到 `com.mojang.blaze3d.pipeline.RenderPipeline`,`ColorTargetState(blend, writeMask)` 不再带格式,自己的管线从 `RenderPipelines.GLOBALS_SNIPPET` 起。
+- 贴图:`DynamicTexture`、`AbstractTexture` 没了。`TextureResources.from2dImage(label, image[, sampler])` 上传,`TextureManager.registerProvider(id, new ExternalTextureProvider(resources))` 登记,`getTexture(id)` 返回 `TextureHandle`(`textureView()`、`sampler()`)。`ExternalTextureProvider` 不管显存的生死:`release(id)` 之后要自己关 `TextureResources`(`ui.mc.DynamicTextures` 一处记着)。
+- 渲染趟:`createRenderPass(label, RenderPassLayouts.COLOR_DEPTH, colorView, clear, depthView, clearDepth)`,要给布局;`RenderSystem.getCompiledPipeline(pipeline, pass.activeSubpass())`。
+- 区块网格是"每面一条数据 + 烘焙四边形表"的新格式:`SectionBufferBuilder(buffer, PrimitiveTopology.QUADS, layer)` 的 `addQuad(x, y, z, quad, instance)`、`addFluidQuad(…)`,位置是区段内的(每个通道 8 位,一格 1/15),`FluidRenderer.Output.put(layer, x, y, z, quad, tint, brightness, lightCoords)`;半透明排序 `mesh.sortQuads(buffer, VertexSorting.byDistance(cameraInSection), layer)`。画法:顶点缓冲是 `GpuBuffer.USAGE_UNIFORM_TEXEL_BUFFER`,以 uniform `TerrainVertexBuffer` 绑,`ChunkSection` 是一份 `DynamicGpuData.ChunkSectionInfo(x, y, z, visibility, bufferStartOffset, bakedBufferOffset)`(后两个以纹素 `BindGroupLayouts.TERRAIN_VERTEX_TEXEL_FORMAT` 为单位),`ChunkSectionLayer.pipeline(multiDraw, improvedFog, cloudsInFog, wireframe, oitStage, hasWaterMask)`;地形着色器用全局设置里的相机位置把区段原点换成相机相对。
+- `HudLayer.render(GuiGraphicsExtractor)` 不带 delta;`MixinGuiGraphics` 的 `innerBlit` 描述符第一个参数是 `GuiPipeline`。
+
+### 屏幕与控件 ❗
+- 提取接口不再带鼠标与 partialTick:`Screen.extractRenderState(g)`、`extractBackground(g)`、`AbstractContainerScreen.extractLabels(g)`、`AbstractWidget.extractRenderState(g)`;取 `g.mouseX()`、`g.mouseY()`、`g.partialTicks()`(`extractWithoutMouse` 可以暂时关掉鼠标)。
+- `Slot(container, slot, x, y, Slot.Section)`:`EQUIPMENT/CONTAINER/INPUT/…/INVENTORY/HOTBAR`,屏幕朗读与 Tab 序按它分组。
+- `FormattedText.getString()` 没了,只有 `getString(int limit)`;`Component.getString()` 还在。
+
+### 服务端与实体 ❗
+- `Mth.clamp` 没了 → `Math.clamp`。
+- 群系按方块坐标:`ChunkAccess.getBiome(x, y, z)` 取代 `getNoiseBiome(quartX, …)`,`LevelReader.getUncachedBiome(x, y, z)` 取代 `getUncachedNoiseBiome`;`Level` 的构造少了 `isDebug` 与 `biomeZoomSeed`,`Level.gatherChunkSourceStats` 删了;`BiomeSource.createUncachedResolver` 返回 `NoiseBiomeResolver`。
+- `Entity.doCheckFallDamage(dx, dy, dz, onGround)` → `updateFallDistanceAndCheckFallDamageForClientControlledEntity(Vec3, onGround)`(同一件事:查支撑方块、累加落差、落地结算)。
+- `BlockState.getSoundType()` 没了,方块声音是 `BlockSoundSet`:`state.getSounds(level).placeSound()`(`Optional<Holder<SoundEvent>>`);`Structure.generate` 少了 references 参数、返回 `null` 表示无效(没有 `StructureStart.isValid`)。
+
+### 流体交互 🔁
+- 实体与流体的交互搬进 `EntityFluidInteraction`(`Entity.fluidInteraction`):`isInWater()`、`isInLiquid()`、`getFluidHeight` 都读它的跟踪表,表只在每一刻开头的 `baseTick` 里按上一刻末的位置更新(`fluidTop >= 脚底 + 0.001` 才算在流体里,`height = fluidTop - 脚底`)。26.3 上身体落进水的那一刻 `isInWater()` 就是真,26.4 上要晚一刻;一刻能落一格多,落点那一格(脚还高过水面 0.001 的那一刻不算水里)就会被越过去。寻路里凡是问"此刻这具身体在不在水里"的(到达判定 `Driver#settled`、落水后的跳、水里还是地上的加速度)都不读身体上的标志,问 `Semantics.feetInWater`(经 `Rig.inWater`):脚所在格是水、水面不低于脚底 + 0.001。物理本身(水里的阻力、浮力 0.04、重力的 1/16)没变。
+- `Entity.updateFallDistance` 乘 `fluidInteraction.getFallDistanceMultiplier()`。
+
+### NeoForge
+- 数据生成:`event.addProvider(output -> …)` / `event.addProvider(Provider::new)`(带注册表的是 `(output, registries)`),`LanguageProvider(output, locale)`、`ItemTagsProvider(output, lookup)`,模组 id 取自 output;`getGenerator().addProvider(true, …)`、`getPackOutput()`、`getWorldLookupProvider()` 没了。
+- HUD:`RegisterGuiLayersEvent` → `RegisterHudLayersEvent`,`registerAboveAll(id, HudLayer)`。
+- FML 13。
+
+### 测试侧
+- 原版 GameTest 的指令树同样建一次:用例要放进树里的原生指令在建树时登记(`GameTestCommands`,加载器的测试小模组在指令登记事件里调 `registerAll`)。
+- 单测里要一个指令来源:`SuggestionContext` 没有现成的无服务器实现,`TestHer` 是一份只有 op 等级与原版注册表的实现。`Commands.createVanilla(selection, Commands.createValidationContext())` 建原版的树。
+
+### 插件
+本分支带 Curios `18.0.0-beta.2+26.4`、JEI `32.5.0.16`、Litematica `0.30.0`(MaLiLib `0.31.0`,Fabric 版)。JEI 的说明文字取 `getString(limit)`。不带 YSM、KubeJS、车万女仆、森罗物语厨房,也不带 FTB Quests(同 26.3)。
+
+### 只在真机客户端才能目视验证的部分
+沿用 26.3 一档的清单;本档另加:区段网格改成"一个区段一份网格、区段信息各一份 UBO"之后的看一眼方块层(含半透明由远到近)、嵌套 `GuiRenderer` 画离屏画布(`Layer`)与自己的 `GuiPipeline` 四边形、动态贴图的登记与释放。
