@@ -522,5 +522,8 @@ Entity 的构造向 level.getNextEntityId() 领编号:ServerLevel 发,计数在 
 ### 验证
 双 loader 编译 + 出包 + datagen + 单测(零跳过)+ 默认 GameTest 两个加载器各 434 条 + 慢批 32 条 + 端到端。
 
+### 旧签名仍能编过、却落到别的重载 ❗
+`GuiGraphicsExtractor.blit(Identifier, int, int, int, int, float, float, float, float)` 还在:1.21.1 的 `blit(tex, x, y, 0, 0, w, h, rw, rh)`(九个 int 混参)不报错,而是被解成"从 (0,0) 到 (x,y) 的矩形、UV 全是 size",画出一块角落像素的纯色。贴图一律写 `blit(RenderPipelines.GUI_TEXTURED, tex, x, y, 0f, 0f, w, h, regionW, regionH[, texW, texH])`(`ChatView` 缩略图与大图)。编译、GameTest 都看不出,要真客户端看。
+
 ### 只在真机客户端才能目视验证的部分
 看一眼的画图(`ClientScenePainter`:反向深度下的方块层、`ChunkSection` UBO、全局设置缓冲、实体与方块实体的提交)、标代号(`SceneLabels` 的底板、连线与字)、`Layer` 的离屏合成、`Quads` 的自建管线、头顶气泡、世界里的 gizmo 线(同意卡描边、寻路调试线)、聊天链接的确认框、HUD 层(含 F1 隐藏)、准星让开轮盘。编译、datagen、GameTest、端到端都覆盖不到,要开客户端看。
