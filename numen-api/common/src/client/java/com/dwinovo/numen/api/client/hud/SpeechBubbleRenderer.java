@@ -128,7 +128,7 @@ public final class SpeechBubbleRenderer {
         poseStack.pushPose();
         // 锚点在名牌上方:小方尾的尖端落在这里,气泡向上生长
         poseStack.translate(0, body.getBbHeight() + 0.95, 0);
-        // 1.21.9+ 相机朝向从渲染状态里取(与原版名牌同一个来源)。
+        // 相机朝向从渲染状态里取(与原版名牌同一个来源)。
         poseStack.rotate(camera.orientation);
         poseStack.scale(SCALE, -SCALE, SCALE);
         drawBubble(poseStack, collector, mc.font, st, dtMs / 1000f);
@@ -194,7 +194,7 @@ public final class SpeechBubbleRenderer {
         }
         final int fill = fade(UiTheme.mix(th.surface(), th.aiFill(), st.talking), alpha);
         final int shadow = fade(th.border(), alpha);
-        // 1.21.9+ 提交式渲染:实体通道不再直取 VertexConsumer,几何交给 SubmitNodeCollector。
+        // 提交式渲染:实体通道不再直取 VertexConsumer,几何交给 SubmitNodeCollector。
         // 一次 submitCustomGeometry 把整个气泡(影/填充/小方尾)写进同一个节点,层次仍由 z 拉开;
         // 回调延后执行,所以参与计算的局部量全是 final。
         collector.submitCustomGeometry(poseStack, RenderTypes.text(WHITE), (pose, vc) -> {

@@ -17,7 +17,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /**
  * 每块场地摆结构之前先把它的地清一遍:内容的包围盒四周外扩(左右各 2 到 3 格、往下 3 格、往上 20 格),内容最低一层的下一层
- * 是空气,再往下填石头,往上全是空气,盒里不是玩家的实体移走。原版 1.21.5 起铺场地不再清这一圈,原版的清地
+ * 是空气,再往下填石头,往上全是空气,盒里不是玩家的实体移走。原版铺场地不清这一圈,原版的清地
  * ({@code StructureUtils.clearSpaceForStructure})也只清给它的那个盒子、不往外扩,场地底下露出的是平坦世界本来的地层
  * (地板下面两格空、再下面是草方块)。用例的寻路、挖掘与扫描都按"地板下一层是空气、再往下是石头"的场地写。
  * 每一格经原版的 {@code clearBlock} 放({@link StructureUtilsInvoker}),清地的范围盖住测试方块所在的那一格,所以在放测试方块之前清。

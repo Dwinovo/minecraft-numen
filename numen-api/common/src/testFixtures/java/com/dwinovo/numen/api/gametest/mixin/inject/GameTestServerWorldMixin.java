@@ -60,8 +60,8 @@ public abstract class GameTestServerWorldMixin {
     }
 
     /**
-     * 主世界用经典超平坦(平原、草方块),用例的场地、群系与落点都按它写。26.3 的原版 GameTest 服务器换成了
-     * {@code flat_all_dimensions}(沙漠群系、67 层砂岩),这里换回原来的那个预设。
+     * 主世界用经典超平坦(平原、草方块),用例的场地、群系与落点都按它写。原版 GameTest 服务器用
+     * {@code flat_all_dimensions}(沙漠群系、67 层砂岩),这里换成经典超平坦的预设。
      */
     @ModifyExpressionValue(
             method = LOAD,

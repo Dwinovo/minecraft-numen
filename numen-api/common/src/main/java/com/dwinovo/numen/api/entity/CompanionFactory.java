@@ -77,9 +77,9 @@ public final class CompanionFactory {
         if (player.getOwnerUuid() == null) {
             player.setOwnerUuid(ownerUuid);
         }
-        // 1.21.9+ 把「等区块 + 挪出生点 + 内部读档」整段搬去了配置期的
-        // PrepareSpawnTask(只有真实登录走),placeNewPlayer 不再阻塞、不再挪位、
-        // 也不再碰 .dat——手工构造的身体直接 join,位置由上面的显式恢复与下面的
+        // 「等区块 + 挪出生点 + 内部读档」整段在配置期的
+        // PrepareSpawnTask 里(只有真实登录走),placeNewPlayer 不阻塞、不挪位、
+        // 也不碰 .dat——手工构造的身体直接 join,位置由上面的显式恢复与下面的
         // 显式落点全权负责。
         server.getPlayerList().placeNewPlayer(connection, player,
                 CommonListenerCookie.createInitial(profile, false));
@@ -104,8 +104,8 @@ public final class CompanionFactory {
         // (面板芯片 / /gamemode 指令,存在 .dat 的 playerGameType 里),但只认
         // 生存/创造两档,其余一律归生存。placeNewPlayer 之后强制,保证胜出。
         GameType mode = GameType.SURVIVAL;
-        // 1.21.6+ 的 ValueInput 读取:getInt 返回 Optional<Integer>,
-        // "键存在且值为创造" 一步表达,语义与旧代 contains + getInt 完全一致。
+        // ValueInput 读取:getInt 返回 Optional<Integer>,
+        // "键存在且值为创造" 一步表达。
         if (savedTag != null && savedTag.getInt("playerGameType")
                 .map(id -> GameType.byId(id) == GameType.CREATIVE).orElse(false)) {
             mode = GameType.CREATIVE;

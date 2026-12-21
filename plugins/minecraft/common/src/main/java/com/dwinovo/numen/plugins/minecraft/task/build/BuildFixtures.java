@@ -42,9 +42,8 @@ final class BuildFixtures {
     }
 
     /**
-     * 手里的 NBT 包成一次性只读视图。1.21.6+ 的存档 IO 重构把实体与方块实体的读取入口
-     * 从 {@code CompoundTag} 换成了 {@code ValueInput},这里做的只是形状适配:
-     * 问题上报丢弃(旧代同样是读坏了就当没读到),内容与旧代直接喂 NBT 完全一致。
+     * 手里的 NBT 包成一次性只读视图。实体与方块实体的读取入口收 {@code ValueInput} 而不是
+     * {@code CompoundTag},这里做的只是形状适配:问题上报丢弃(读坏了就当没读到)。
      */
     static net.minecraft.world.level.storage.ValueInput asInput(
             net.minecraft.nbt.CompoundTag tag,
