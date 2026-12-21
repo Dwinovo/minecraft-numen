@@ -108,7 +108,7 @@ final class Landings {
     }
 
     /** 脚、头、脚下一格都不是液体,脚、头的格子与脚下那一格都不会伤身(哪些方块伤身由 {@link Semantics} 回答)。 */
-    private static boolean harmless(Craft craft, BlockPos cell) {
+    static boolean harmless(Craft craft, BlockPos cell) {
         for (BlockPos at : new BlockPos[] {cell, cell.above(), cell.below()}) {
             if (!craft.world().getFluidState(at).isEmpty()) {
                 return false;
