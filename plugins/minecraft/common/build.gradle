@@ -95,7 +95,7 @@ configurations.matching { it.name.startsWith('e2e') }.configureEach {
 }
 
 repositories {
-    // MCProtocolLib 不发到 Maven Central。这里用 26.3 线上的正式构建
+    // MCProtocolLib 不发到 Maven Central。这里用 26.4 线上的快照构建(还没有正式版)
     maven { url = 'https://repo.opencollab.dev/maven-snapshots' }
     // MCProtocolLib 依赖的 cloudburstmc 库发在这一个
     maven { url = 'https://repo.opencollab.dev/maven-releases' }
@@ -104,7 +104,7 @@ repositories {
 dependencies {
     e2eImplementation project(':numen-api:common')
     // netty-all 把各平台的本地传输(含 riscv64,libraries.minecraft.net 没有这个 jar)一并列进依赖:netty 由原版一份份给了,不再另拉整包
-    e2eImplementation('org.geysermc.mcprotocollib:protocol:26.3-3') {
+    e2eImplementation('org.geysermc.mcprotocollib:protocol:26.4-SNAPSHOT') {
         exclude group: 'io.netty', module: 'netty-all'
         // cloudburst 的 fastutil 拆包版(8.5.3)与原版的 fastutil 同一个包名,类路径上两份会让原版找不到它要的新方法;用原版那一份
         exclude group: 'com.nukkitx.fastutil'
