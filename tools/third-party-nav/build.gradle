@@ -9,7 +9,7 @@
 // 版本、MC 版本、NeoForge 版本与主构建同一份:读仓库根的 gradle.properties,不另写一遍。
 plugins {
     id 'java'
-    id 'net.neoforged.moddev' version '2.0.141'
+    id 'net.neoforged.moddev' version '2.0.148'
 }
 
 def rootProps = new Properties()
