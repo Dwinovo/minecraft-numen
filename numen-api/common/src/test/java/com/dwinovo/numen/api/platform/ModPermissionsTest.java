@@ -1,5 +1,7 @@
 package com.dwinovo.numen.api.platform;
 
+import net.minecraft.server.permissions.LevelBasedPermissionSet;
+import net.minecraft.server.permissions.PermissionLevel;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -26,7 +28,7 @@ class ModPermissionsTest {
 
     @Test
     void gameMasterNeedsOpLevelTwo() {
-        assertTrue(ModPermissions.isGameMaster(op(2)));
-        assertFalse(ModPermissions.isGameMaster(op(1)));
+        assertTrue(ModPermissions.GAME_MASTER.check(LevelBasedPermissionSet.forLevel(PermissionLevel.GAMEMASTERS)));
+        assertFalse(ModPermissions.GAME_MASTER.check(LevelBasedPermissionSet.forLevel(PermissionLevel.MODERATORS)));
     }
 }

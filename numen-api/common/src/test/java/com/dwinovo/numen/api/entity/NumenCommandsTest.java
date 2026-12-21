@@ -6,7 +6,16 @@ import com.mojang.brigadier.context.CommandContextBuilder;
 import com.mojang.brigadier.context.ParsedArgument;
 
 import net.minecraft.commands.CommandSource;
+import com.dwinovo.numen.api.config.Authority;
+import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.commands.Commands;
+import net.minecraft.commands.ParseContext;
+import net.minecraft.commands.arguments.ValidationWrapper;
+import net.minecraft.data.registries.VanillaRegistries;
+import net.minecraft.server.permissions.LevelBasedPermissionSet;
+import net.minecraft.server.permissions.PermissionSet;
+import net.minecraft.world.flag.FeatureFlags;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.phys.Vec2;
 import net.minecraft.world.phys.Vec3;
@@ -36,7 +45,7 @@ class NumenCommandsTest {
     private CommandDispatcher<CommandSourceStack> dispatcher;
     /** 控制台那样的来源:不是她。 */
     private CommandSourceStack console;
-    /** 她:来源实体是一具 {@link NumenPlayer}。 */
+    /** 她:权限集里带着同伴的标记({@link NumenPlayer#permissions} 给的就是这样一份)。 */
     private CommandSourceStack her;
 
     @BeforeAll
@@ -51,26 +60,20 @@ class NumenCommandsTest {
     }
 
     @BeforeEach
-    void setUp() throws ReflectiveOperationException {
+    void setUp() {
         assumeTrue(booted, "Minecraft 引导不可用,跳过命令树钉桩");
         dispatcher = new CommandDispatcher<>();
         NumenCommands.register(dispatcher);
-        console = source(null);
-        her = source(body());
+        console = source(OWNER);
+        her = source(HERS);
     }
 
-    private static CommandSourceStack source(NumenPlayer entity) {
-        return new CommandSourceStack(CommandSource.NULL, Vec3.ZERO, Vec2.ZERO, null, net.minecraft.server.permissions.LevelBasedPermissionSet.OWNER,
-                Component.literal("test"), null).withEntity(entity);
-    }
+    private static final PermissionSet OWNER = LevelBasedPermissionSet.OWNER;
+    private static final PermissionSet HERS = OWNER.union(permission -> permission.equals(Authority.COMPANION));
 
-    /**
-     * 一具不经构造的 {@link NumenPlayer}:它的构造要一台服务器,而这里只让 {@code requires} 看"来源实体是不是她"。
-     */
-    private static NumenPlayer body() throws ReflectiveOperationException {
-        var field = sun.misc.Unsafe.class.getDeclaredField("theUnsafe");
-        field.setAccessible(true);
-        return (NumenPlayer) ((sun.misc.Unsafe) field.get(null)).allocateInstance(NumenPlayer.class);
+    private static CommandSourceStack source(PermissionSet permissions) {
+        return new CommandSourceStack(CommandSource.NULL, Vec3.ZERO, Vec2.ZERO, null, permissions,
+                Component.literal("test"), null);
     }
 
     /** 整行解析到底、落在有执行体的节点上,返回参数表。 */
@@ -119,7 +122,7 @@ class NumenCommandsTest {
         assertEquals("plugin.command.run(\"give @s minecraft:diamond 2\")",
                 runs("numen drive Aria plugin.command.run(\"give @s minecraft:diamond 2\")").get("program").getResult());
         assertTrue(fails("numen drive Aria"), "a program is required");
-        assertTrue(fails("numen drive Aria numen.tasks()", source(null).withPermission(net.minecraft.server.permissions.LevelBasedPermissionSet.ALL)), "drive is for ops");
+        assertTrue(fails("numen drive Aria numen.tasks()", source(LevelBasedPermissionSet.ALL)), "drive is for ops");
     }
 
     /** 这棵树只给玩家:她开不了设置、发不了令牌、drive 不了别人。 */
@@ -135,23 +138,40 @@ class NumenCommandsTest {
                 dispatcher.getRoot().getChild(NumenCommands.ROOT)), "her usage lists /numen");
     }
 
-    /** 插件挂的一格只在它的句柄开着时在树里:撤回即时生效,不用重建树;撞名的在登记那一刻就抛。 */
+    /** 原版建出来的指令树是快照:一格插件指令在下一次建树时进树、撤回的在下一次建树时出树;撞名的在登记那一刻就抛。 */
     @Test
-    void aPluggedVerbIsInTheTreeOnlyWhileItsHandleIsOpen() {
+    void aPluggedVerbIsInTheTreeBuiltAfterItsPluggedAndGoneInTheOneBuiltAfterItIsWithdrawn() {
         var handle = NumenCommands.plug(net.minecraft.commands.Commands.literal("gt_live").executes(ctx -> 1));
-        runs("numen gt_live");
-        assertTrue(!dispatcher.getRoot().getChild(NumenCommands.ROOT).getChildren().isEmpty());
-        assertTrue(fails("numen gt_live", her), "the root is still the players' only");
+        Commands whilePlugged = build();
+        assertTrue(parses(whilePlugged, "numen gt_live", OWNER));
+        assertTrue(!parses(whilePlugged, "numen gt_live", HERS), "the root is still the players' only");
         assertThrows(IllegalStateException.class,
                 () -> NumenCommands.plug(net.minecraft.commands.Commands.literal("gt_live")));
         assertThrows(IllegalStateException.class,
                 () -> NumenCommands.plug(net.minecraft.commands.Commands.literal("settings")));
 
         handle.close();
-        assertTrue(fails("numen gt_live"));
-        assertTrue(dispatcher.getRoot().getChild(NumenCommands.ROOT).getChildren().stream()
-                .noneMatch(n -> n.getName().equals("gt_live")));
-        runs("numen settings");
+        assertTrue(parses(whilePlugged, "numen gt_live", OWNER), "a built tree is a snapshot");
+        Commands afterWithdrawn = build();
+        assertTrue(!parses(afterWithdrawn, "numen gt_live", OWNER));
+        assertTrue(parses(afterWithdrawn, "numen settings", OWNER));
+    }
+
+    /** 像服务器启动与 {@code /reload} 那样建一棵指令树(原版在构造里把它转成解析与补全两份快照)。 */
+    private static Commands build() {
+        return new Commands(NumenCommands::register);
+    }
+
+    /** 这一行在这棵树的快照上、以这份权限能不能读通并落在可执行的一格上。 */
+    private static boolean parses(Commands commands, String line, PermissionSet permissions) {
+        ParseContext context = new ParseContext.Simple(permissions, VanillaRegistries.createWorldLookup(),
+                FeatureFlags.REGISTRY.allFlags(), ValidationWrapper.Provider.LAZY);
+        try {
+            commands.parseBox().parse(line, context).unpack();
+            return true;
+        } catch (CommandSyntaxException e) {
+            return false;
+        }
     }
 
     /** 同名的一格挂两次:Brigadier 会悄悄并成一格,留下先来那一格的观众,所以当场抛出。 */

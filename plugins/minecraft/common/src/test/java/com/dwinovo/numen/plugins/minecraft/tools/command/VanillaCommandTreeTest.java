@@ -1,15 +1,8 @@
 package com.dwinovo.numen.plugins.minecraft.tools.command;
 
-import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.exceptions.BuiltInExceptionProvider;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
-import net.minecraft.commands.CommandSource;
-import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
-import net.minecraft.data.registries.VanillaRegistries;
-import net.minecraft.network.chat.Component;
-import net.minecraft.world.phys.Vec2;
-import net.minecraft.world.phys.Vec3;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Tag;
@@ -28,7 +21,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 @Tag("mc")
 class VanillaCommandTreeTest {
 
-    private static CommandDispatcher<CommandSourceStack> vanilla;
+    private static Commands vanilla;
 
     private static BuiltInExceptionProvider brigadierWords;
 
@@ -37,8 +30,7 @@ class VanillaCommandTreeTest {
         brigadierWords = CommandSyntaxException.BUILT_IN_EXCEPTIONS;
         net.minecraft.SharedConstants.tryDetectVersion();
         net.minecraft.server.Bootstrap.bootStrap();
-        vanilla = new Commands(Commands.CommandSelection.DEDICATED,
-                Commands.createValidationContext(VanillaRegistries.createWorldLookup())).getDispatcher();
+        vanilla = Commands.createVanilla(Commands.CommandSelection.DEDICATED, Commands.createValidationContext());
     }
 
     /** 引导时 Brigadier 的内置报错被换成了 MC 的说法;换回去,同一个 JVM 里别的命令测试读的是 Brigadier 的原话。 */
@@ -47,31 +39,24 @@ class VanillaCommandTreeTest {
         CommandSyntaxException.BUILT_IN_EXCEPTIONS = brigadierWords;
     }
 
-    /** 她的来源;没有服务器,补全里的在线玩家名是空的(选择器照常补)。 */
-    private static CommandSourceStack her(int level) {
-        return new CommandSourceStack(CommandSource.NULL, Vec3.ZERO, Vec2.ZERO, null,
-                net.minecraft.server.permissions.LevelBasedPermissionSet.forLevel(net.minecraft.server.permissions.PermissionLevel.byId(level)),
-                Component.literal("her"), null) {
-            @Override
-            public java.util.Collection<String> getOnlinePlayerNames() {
-                return List.of();
-            }
-        };
-    }
-
     /** {@code minecraft.run_command("help …")} 交回的话:原版那几行用法,带了指令时接上挖出的几行。 */
     private static String help(String command, int level) {
-        List<String> out = new ArrayList<>(BrigadierHelp.usage(vanilla, command, her(level)));
+        List<String> out = new ArrayList<>(BrigadierHelp.usage(vanilla.suggestionBox(), command, new TestHer(level)));
         if (!command.isEmpty()) {
-            BrigadierHelp.mine(vanilla, command, her(level)).lines().filter(l -> !l.isBlank()).forEach(out::add);
+            BrigadierHelp.mine(vanilla.suggestionBox(), command, new TestHer(level)).lines().filter(l -> !l.isBlank()).forEach(out::add);
         }
         return String.join("\n", out);
+    }
+
+    private static String problem(String line, int level) {
+        TestHer her = new TestHer(level);
+        return CommandApi.problem(vanilla, line, her, her);
     }
 
     /** 没有 OP 时 give 写得通也用不了:说清是服务器不让,指给她 help。 */
     @Test
     void withoutOpGiveIsRefusedAsTheServersRefusal() {
-        String problem = CommandApi.problem(vanilla, "give @s minecraft:diamond", her(0));
+        String problem = problem("give @s minecraft:diamond", 0);
         assertTrue(problem != null && problem.contains("the server does not let you use /give"), problem);
     }
 
@@ -92,9 +77,9 @@ class VanillaCommandTreeTest {
     void helpGiveMinesTypesExamplesAndCandidates() {
         String said = help("give", 2);
         assertTrue(said.startsWith("/give <targets> <item> [<count>]\n"), said);
-        assertTrue(said.contains("\n  <targets> minecraft:entity (amount multiple, type players) — e.g. Player, ")
+        assertTrue(said.contains("\n  <targets> minecraft:entity (single_result false, players_only true) — e.g. Player, ")
                 && said.contains("\n  <item> minecraft:item_stack — e.g. stick, minecraft:stick")
-                && said.contains("\n  <count> brigadier:integer (min 1"), said);
+                && said.contains("\n  <count> minecraft:integer (min 1"), said);
         assertTrue(said.contains("\nCan go next") && said.contains("@s"), said);
 
         String items = help("give @s minecraft:diamond_", 2);

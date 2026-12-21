@@ -25,7 +25,6 @@ import com.dwinovo.numen.api.task.TaskFactory;
 import com.dwinovo.numen.api.task.TaskRecord;
 import com.dwinovo.numen.api.task.TaskResult;
 import com.dwinovo.numen.api.task.TaskState;
-import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.tree.ArgumentCommandNode;
 import com.mojang.brigadier.tree.CommandNode;
 import java.util.ArrayList;
@@ -35,9 +34,14 @@ import java.util.Set;
 import java.util.stream.Collectors;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
-import net.minecraft.commands.SharedSuggestionProvider;
+import net.minecraft.commands.CommandPermissionLevels;
+import net.minecraft.commands.ServerPlayerSuggestionContext;
+import net.minecraft.commands.arguments.SerializableArgument;
+import net.minecraft.commands.arguments.StringArgument;
+import net.minecraft.commands.suggestions.SuggestionContext;
+import net.minecraft.commands.suggestions.SuggestionProviders;
+import com.dwinovo.numen.api.gametest.GameTestCommands;
 import net.minecraft.commands.arguments.EntityArgument;
-import net.minecraft.commands.synchronization.ArgumentTypeInfos;
 import net.minecraft.core.BlockPos;
 import com.dwinovo.numen.api.gametest.BeforeBatch;
 import com.dwinovo.numen.api.gametest.GameTest;
@@ -46,7 +50,6 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.players.ServerOpListEntry;
 import net.minecraft.world.Difficulty;
-import net.minecraft.world.level.GameType;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
 
@@ -77,6 +80,7 @@ public class CommandGameTests {
                 numen.library(TWIN, "Test fixture: a wrapper of a native admin command.", Twin.class);
             });
             TaskFactory.register(HoldRecord.class, (body, record) -> new Hold(record));
+            GameTestCommands.register(CommandGameTests::registerNativeTwin);
         }
     }
 
@@ -172,6 +176,15 @@ public class CommandGameTests {
             owner.level().getServer().getPlayerList().getOps().remove(new net.minecraft.server.players.NameAndId(owner.getGameProfile()));
             leave(owner);
         }
+    }
+
+    /** 原版的指令报告(--reports 写的 commands.json)能把整棵树编出来,/numen 的 requires 也在里面:检查类型登记在原版的注册表里。 */
+    @GameTest(template = "floor16", timeoutTicks = 20, batch = "numen_command")
+    public static void the_command_report_encodes_the_numen_tree(GameTestHelper helper) {
+        var report = helper.getLevel().getServer().getCommands().suggestionBox().dumpReport().getAsJsonObject();
+        var numen = report.getAsJsonObject("children").getAsJsonObject("numen");
+        Checks.assertTrue(helper, numen != null && numen.has("permissions"), "/numen has no encoded requirement in the report");
+        helper.succeed();
     }
 
     /** 玩家名的大小写不产生第二个 UUID、身体或背包;主人在面板上删除她,删掉的就是这一个。 */
@@ -526,20 +539,25 @@ public class CommandGameTests {
         NumenPlayer companion = spawnAt(helper, "gametest_mc_viewer", new BlockPos(4, 2, 4), false);
         net.minecraft.server.level.ServerPlayer owner = presentOwner(helper, companion, "gametest_mc_viewed");
         var server = helper.getLevel().getServer();
-        CommandNode<CommandSourceStack> root = server.getCommands().getDispatcher().getRoot();
-        CommandNode<CommandSourceStack> numen = root.getChild(NumenCommands.ROOT);
-        CommandSourceStack player = server.createCommandSourceStack()
-                .withEntity(helper.makeMockPlayer(GameType.SURVIVAL)).withPermission(net.minecraft.server.permissions.LevelBasedPermissionSet.OWNER);
+        SuggestionContext player = new ServerPlayerSuggestionContext(owner) {
+            @Override
+            public net.minecraft.server.permissions.PermissionSet permissions() {
+                return net.minecraft.server.permissions.LevelBasedPermissionSet.OWNER;
+            }
+        };
+        CommandNode<SuggestionContext> root = server.getCommands().suggestionBox().parse("", player).parseResults()
+                .getContext().getRootNode();
+        CommandNode<SuggestionContext> numen = root.getChild(NumenCommands.ROOT);
 
         Set<String> verbs = usable(numen, player);
         Checks.assertTrue(helper, verbs.containsAll(List.of("settings", "debug", "token", "drive"))
                         && List.of("task", "api", "command", "move", "work").stream().noneMatch(verbs::contains),
                 "a player's /numen is not the players' verbs, or carries her API: " + verbs);
-        Checks.assertTrue(helper, !numen.canUse(companion.createCommandSourceStack()), "she can use /numen");
+        Checks.assertTrue(helper, !numen.canUse(new ServerPlayerSuggestionContext(companion)), "she can use /numen");
         Set<Class<?>> types = new HashSet<>();
         argumentTypes(root, player, types);
-        Checks.assertTrue(helper, types.stream().allMatch(ArgumentTypeInfos::isClassRecognized),
-                "the MC tree carries an argument type the registry does not know: " + types);
+        Checks.assertTrue(helper, types.stream().allMatch(SerializableArgument.BrigadierWrapper.class::isAssignableFrom),
+                "the MC tree carries an argument type that cannot be sent to a client: " + types);
         server.getCommands().sendCommands(companion);
 
         ToolRun token = lua(companion, "minecraft.run_command(\"numen token list\")");
@@ -554,19 +572,19 @@ public class CommandGameTests {
     }
 
     /** 这个来源用得了的那些格。 */
-    private static Set<String> usable(CommandNode<CommandSourceStack> node, CommandSourceStack source) {
+    private static Set<String> usable(CommandNode<SuggestionContext> node, SuggestionContext source) {
         return node.getChildren().stream().filter(c -> c.canUse(source)).map(CommandNode::getName)
                 .collect(Collectors.toSet());
     }
 
-    /** 这个来源用得了的节点上的每种参数类型(发指令树包时要按类在注册表里查到它)。 */
-    private static void argumentTypes(CommandNode<CommandSourceStack> node, CommandSourceStack source,
+    /** 这个来源用得了的节点上的每种参数类型(发指令树包时每种都要是原版可序列化的那一类)。 */
+    private static void argumentTypes(CommandNode<SuggestionContext> node, SuggestionContext source,
                                       Set<Class<?>> found) {
-        for (CommandNode<CommandSourceStack> child : node.getChildren()) {
+        for (CommandNode<SuggestionContext> child : node.getChildren()) {
             if (!child.canUse(source)) {
                 continue;
             }
-            if (child instanceof ArgumentCommandNode<CommandSourceStack, ?> argument) {
+            if (child instanceof ArgumentCommandNode<SuggestionContext, ?> argument) {
                 found.add(argument.getType().getClass());
             }
             argumentTypes(child, source, found);
@@ -575,18 +593,19 @@ public class CommandGameTests {
 
     /**
      * 与夹具组同名的原生指令:{@code mark <玩家> <词>} 是一条要 OP 2 级的管理指令,能对任何玩家用,词的补全是 alpha、beta。
+     * 指令树建一次,所以在建树时登记({@link GameTestCommands})。
      */
-    private static void registerNativeTwin(net.minecraft.server.MinecraftServer server) {
-        server.getCommands().getDispatcher().register(Commands.literal(TWIN)
-                .then(Commands.literal("mark").requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
+    private static void registerNativeTwin(com.mojang.brigadier.CommandDispatcher<CommandSourceStack> dispatcher) {
+        dispatcher.register(Commands.literal(TWIN)
+                .then(Commands.literal("mark").requires(Commands.hasPermission(CommandPermissionLevels.LEVEL_GAMEMASTERS))
                         .then(Commands.argument("target", EntityArgument.player())
-                                .then(Commands.argument("word", StringArgumentType.word())
-                                        .suggests((ctx, builder) -> SharedSuggestionProvider.suggest(
-                                                List.of("alpha", "beta"), builder))
+                                .then(Commands.argument("word", StringArgument.word())
+                                        .suggests(SuggestionProviders.serverOnly((server, ctx, builder) ->
+                                                SuggestionContext.suggest(List.of("alpha", "beta"), builder)))
                                         .executes(ctx -> {
                                             String target = EntityArgument.getPlayer(ctx, "target").getName()
                                                     .getString();
-                                            String word = StringArgumentType.getString(ctx, "word");
+                                            String word = StringArgument.getString(ctx, "word");
                                             ctx.getSource().sendSuccess(
                                                     () -> Component.literal("marked " + target + " " + word), false);
                                             return 1;
@@ -601,7 +620,6 @@ public class CommandGameTests {
     public static void command_a_wrapper_borrows_the_servers_authority_only_on_her(GameTestHelper helper) {
         NumenPlayer companion = spawnAt(helper, "gt_mc_marked", new BlockPos(4, 2, 4), false);
         net.minecraft.server.level.ServerPlayer owner = presentOwner(helper, companion, "gt_mc_marker");
-        registerNativeTwin(helper.getLevel().getServer());
         ToolRun wrapped = lua(companion, "gt." + TWIN + ".mark()");
         ToolRun herself = lua(companion, "minecraft.run_command(\"" + TWIN + " mark gt_mc_marked alpha\")");
 

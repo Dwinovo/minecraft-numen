@@ -29,6 +29,9 @@ public final class NeoForgeGameTestMod {
             event.register(Registries.TEST_INSTANCE_TYPE, NumenTestInstance.TYPE, () -> NumenTestInstance.CODEC);
             event.register(Registries.TEST_ENVIRONMENT_DEFINITION_TYPE, NumenTestEnvironment.TYPE, () -> NumenTestEnvironment.CODEC);
         });
+        // 用例要放进指令树的原生指令:树建一次是快照,只能在建树的这一刻登记
+        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.RegisterCommandsEvent event) ->
+                GameTestCommands.registerAll(event.getDispatcher()));
         // NeoForge 的联网协商只有 NeoForge 的类看得见,这条用例放在这里,不进模块的套件。运行配置用
         // neoforge.enabledGameTestNamespaces 只开联动自己的命名空间时(联动那几次跑批,装着别的模组)不带它
         String enabled = System.getProperty("neoforge.enabledGameTestNamespaces");

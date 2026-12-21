@@ -1,28 +1,24 @@
 package com.dwinovo.numen.plugins.minecraft.tools.command;
 
-import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.LiteralMessage;
 import com.mojang.brigadier.StringReader;
-import com.mojang.brigadier.arguments.ArgumentType;
-import com.mojang.brigadier.arguments.IntegerArgumentType;
-import com.mojang.brigadier.arguments.StringArgumentType;
-import com.mojang.brigadier.builder.LiteralArgumentBuilder;
-import com.mojang.brigadier.builder.RequiredArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.BuiltInExceptionProvider;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.brigadier.exceptions.DynamicCommandExceptionType;
 import com.mojang.brigadier.suggestion.Suggestions;
 import com.mojang.brigadier.suggestion.SuggestionsBuilder;
-import net.minecraft.commands.CommandSource;
-import net.minecraft.commands.CommandSourceStack;
+import com.mojang.serialization.MapCodec;
+import net.minecraft.commands.CommandPermissionLevels;
 import net.minecraft.commands.Commands;
-import net.minecraft.commands.SharedSuggestionProvider;
+import net.minecraft.commands.ParseContext;
 import net.minecraft.commands.arguments.EntityArgument;
 import net.minecraft.commands.arguments.IdentifierArgument;
-import net.minecraft.network.chat.Component;
-import net.minecraft.world.phys.Vec2;
-import net.minecraft.world.phys.Vec3;
+import net.minecraft.commands.arguments.IntegerArgument;
+import net.minecraft.commands.arguments.SerializableArgument;
+import net.minecraft.commands.arguments.StringArgument;
+import net.minecraft.commands.suggestions.SerializableCustomSuggestion;
+import net.minecraft.commands.suggestions.SuggestionContext;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
@@ -86,29 +82,48 @@ class BrigadierHelpTest {
      * 一棵小树:{@code give <targets> <item> [<count>]}(targets 的候选是十五个名字),与字面分支的 {@code gamemode}——
      * 其中 {@code spectator} 她用不了。
      */
-    private static CommandDispatcher<Object> tree() {
-        CommandDispatcher<Object> dispatcher = new CommandDispatcher<>();
-        dispatcher.register(LiteralArgumentBuilder.literal("give")
-                .then(RequiredArgumentBuilder.argument("targets", StringArgumentType.word())
-                        .suggests((ctx, builder) -> SharedSuggestionProvider.suggest(NAMES, builder))
-                        .then(RequiredArgumentBuilder.argument("item", IdentifierArgument.id())
-                                .executes(ctx -> 1)
-                                .then(RequiredArgumentBuilder.argument("count", IntegerArgumentType.integer(1))
-                                        .executes(ctx -> 1)))));
-        dispatcher.register(LiteralArgumentBuilder.literal("gamemode")
-                .then(LiteralArgumentBuilder.literal("survival").executes(ctx -> 1))
-                .then(LiteralArgumentBuilder.literal("creative").executes(ctx -> 1))
-                .then(LiteralArgumentBuilder.literal("spectator").requires(source -> false).executes(ctx -> 1)));
-        return dispatcher;
+    private static Commands tree() {
+        return new Commands(dispatcher -> {
+            dispatcher.register(Commands.literal("give")
+                    .then(Commands.argument("targets", StringArgument.word())
+                            .suggests(Names.INSTANCE.toBrigadier())
+                            .then(Commands.argument("item", IdentifierArgument.id())
+                                    .executes(ctx -> 1)
+                                    .then(Commands.argument("count", IntegerArgument.integer(1))
+                                            .executes(ctx -> 1)))));
+            dispatcher.register(Commands.literal("gamemode")
+                    .then(Commands.literal("survival").executes(ctx -> 1))
+                    .then(Commands.literal("creative").executes(ctx -> 1))
+                    .then(Commands.literal("spectator").requires(Commands.hasPermission(CommandPermissionLevels.LEVEL_OWNERS))
+                            .executes(ctx -> 1)));
+        });
+    }
+
+    /** targets 的候选:{@link #NAMES}。 */
+    private enum Names implements SerializableCustomSuggestion {
+        INSTANCE;
+
+        static final Type<Names> TYPE = SerializableCustomSuggestion.singletonType(INSTANCE);
+
+        @Override
+        public Type<Names> type() {
+            return TYPE;
+        }
+
+        @Override
+        public CompletableFuture<Suggestions> generate(CommandContext<? extends SuggestionContext> context,
+                SuggestionsBuilder builder) {
+            return SuggestionContext.suggest(NAMES, builder);
+        }
     }
 
     @Test
     void aTypeIsNamedByTheRegistryWithItsSettings() {
-        assertEquals("brigadier:integer (min 1, max 64)", BrigadierHelp.typeName(IntegerArgumentType.integer(1, 64)));
-        assertEquals("brigadier:integer", BrigadierHelp.typeName(IntegerArgumentType.integer()));
-        assertEquals("brigadier:string (type word)", BrigadierHelp.typeName(StringArgumentType.word()));
-        assertEquals("minecraft:entity (amount single, type players)", BrigadierHelp.typeName(EntityArgument.player()));
-        assertEquals("minecraft:entity (amount multiple, type entities)",
+        assertEquals("minecraft:integer (min 1, max 64)", BrigadierHelp.typeName(IntegerArgument.integer(1, 64)));
+        assertEquals("minecraft:integer", BrigadierHelp.typeName(IntegerArgument.integer()));
+        assertEquals("minecraft:word", BrigadierHelp.typeName(StringArgument.word()));
+        assertEquals("minecraft:entity (single_result true, players_only true)", BrigadierHelp.typeName(EntityArgument.player()));
+        assertEquals("minecraft:entity (single_result false, players_only false)",
                 BrigadierHelp.typeName(EntityArgument.entities()));
         assertEquals("minecraft:resource_location", BrigadierHelp.typeName(IdentifierArgument.id()));
     }
@@ -116,13 +131,13 @@ class BrigadierHelpTest {
     /** 用法里出现的参数各一行,带类型与例子;接下来能写的列前十个,说一共几个。 */
     @Test
     void helpGiveMinesTheArgumentsOfItsUsageAndTheNextCandidates() {
-        String mined = BrigadierHelp.mine(tree(), "give", new Object());
+        String mined = BrigadierHelp.mine(tree().suggestionBox(), "give", new TestHer(0));
         assertEquals("""
 
                 Arguments:
-                  <targets> brigadier:string (type word) — e.g. word, words_with_underscores
+                  <targets> minecraft:word — e.g. word, words_with_underscores
                   <item> minecraft:resource_location — e.g. foo, foo:bar, 012
-                  <count> brigadier:integer (min 1) — e.g. 0, 123, -123
+                  <count> minecraft:integer (min 1) — e.g. 0, 123, -123
                 Can go next (10 of 15): alex01, alex02, alex03, alex04, alex05, alex06, alex07, alex08, alex09, \
                 alex10""", mined);
     }
@@ -130,8 +145,8 @@ class BrigadierHelpTest {
     /** 最后一截写了一半还读不通,只留以它开头的;多写一截,从那一格往下挖。 */
     @Test
     void writingMoreNarrowsTheCandidatesAndDigsDeeper() {
-        assertEquals("\nCan go next: survival", BrigadierHelp.mine(tree(), "gamemode sur", new Object()));
-        String deeper = BrigadierHelp.mine(tree(), "give alex01", new Object());
+        assertEquals("\nCan go next: survival", BrigadierHelp.mine(tree().suggestionBox(), "gamemode sur", new TestHer(0)));
+        String deeper = BrigadierHelp.mine(tree().suggestionBox(), "give alex01", new TestHer(0));
         assertTrue(deeper.startsWith("\nArguments:\n  <item> minecraft:resource_location"), deeper);
         assertFalse(deeper.contains("<targets>"), "已经写了的那格不再列: " + deeper);
     }
@@ -139,8 +154,8 @@ class BrigadierHelpTest {
     /** 字面的分支就是接下来能写的;她用不了的那一格不出现。 */
     @Test
     void literalsAreCandidatesAndUnusableNodesAreLeftOut() {
-        assertEquals("\nCan go next: creative, survival", BrigadierHelp.mine(tree(), "gamemode", new Object()));
-        assertEquals("\nDid you mean: survival?", BrigadierHelp.mine(tree(), "gamemode survivl", new Object()),
+        assertEquals("\nCan go next: creative, survival", BrigadierHelp.mine(tree().suggestionBox(), "gamemode", new TestHer(0)));
+        assertEquals("\nDid you mean: survival?", BrigadierHelp.mine(tree().suggestionBox(), "gamemode survivl", new TestHer(0)),
                 "写了半截却对不上任何候选,就是写错了");
     }
 
@@ -150,41 +165,41 @@ class BrigadierHelpTest {
      */
     @Test
     void aMistypedCommandEndsWithTheNearestCandidates() {
-        CommandDispatcher<CommandSourceStack> dispatcher = new CommandDispatcher<>();
-        dispatcher.register(Commands.literal("give").requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
-                .then(Commands.argument("targets", StringArgumentType.word())
-                        .then(Commands.argument("item", new KnownIds(List.of("minecraft:diamond", "minecraft:dirt")))
-                                .executes(ctx -> 1))));
-        dispatcher.register(Commands.literal("tell").then(Commands.argument("message", StringArgumentType.greedyString())
-                .executes(ctx -> 1)));
+        Commands commands = new Commands(dispatcher -> {
+            dispatcher.register(Commands.literal("give").requires(Commands.hasPermission(CommandPermissionLevels.LEVEL_GAMEMASTERS))
+                    .then(Commands.argument("targets", StringArgument.word())
+                            .then(Commands.argument("item", new KnownIds(List.of("minecraft:diamond", "minecraft:dirt")).toBrigadier())
+                                    .executes(ctx -> 1))));
+            dispatcher.register(Commands.literal("tell").then(Commands.argument("message", StringArgument.greedyString())
+                    .executes(ctx -> 1)));
+        });
 
-        String item = CommandApi.problem(dispatcher, "give her minecraft:dimond", her(2));
+        String item = problem(commands, "give her minecraft:dimond", 2);
         assertEquals("""
                 error: unknown id minecraft:dimond at position 9: give her <--[HERE]
                 usage: minecraft.run_command("give <targets> <item>")
                 hint: Did you mean: minecraft:diamond?""", item);
 
         assertEquals("error: there is no /gvie command on this server\nhint: Did you mean: give?",
-                CommandApi.problem(dispatcher, "gvie her minecraft:diamond", her(2)));
+                problem(commands, "gvie her minecraft:diamond", 2));
         assertEquals("error: there is no /gvie command on this server\nhint: `minecraft.run_command(\"help\")` lists the commands you can run.",
-                CommandApi.problem(dispatcher, "gvie her minecraft:diamond", her(0)),
+                problem(commands, "gvie her minecraft:diamond", 0),
                 "没有 OP 时她用不了 give,就不指给她");
     }
 
-    private static CommandSourceStack her(int level) {
-        return new CommandSourceStack(CommandSource.NULL, Vec3.ZERO, Vec2.ZERO, null,
-                net.minecraft.server.permissions.LevelBasedPermissionSet.forLevel(net.minecraft.server.permissions.PermissionLevel.byId(level)),
-                Component.literal("her"), null);
+    private static String problem(Commands commands, String line, int level) {
+        TestHer her = new TestHer(level);
+        return CommandApi.problem(commands, line, her, her);
     }
 
     /** 像物品参数那样认一张 id 表:不认的报错(位置在这个 id 开头),补全列出整张表。 */
-    private record KnownIds(List<String> ids) implements ArgumentType<String> {
+    private record KnownIds(List<String> ids) implements SerializableArgument<String> {
 
         private static final DynamicCommandExceptionType UNKNOWN = new DynamicCommandExceptionType(
                 id -> new LiteralMessage("unknown id " + id));
 
         @Override
-        public String parse(StringReader reader) throws CommandSyntaxException {
+        public String parse(StringReader reader, ParseContext context) throws CommandSyntaxException {
             int start = reader.getCursor();
             String id = reader.readUnquotedString() + (reader.canRead() && reader.peek() == ':' ? readRest(reader) : "");
             if (!ids.contains(id)) {
@@ -200,8 +215,14 @@ class BrigadierHelpTest {
         }
 
         @Override
-        public <S> CompletableFuture<Suggestions> listSuggestions(CommandContext<S> context, SuggestionsBuilder builder) {
-            return SharedSuggestionProvider.suggest(ids, builder);
+        public CompletableFuture<Suggestions> listSuggestions(CommandContext<? extends SuggestionContext> context,
+                SuggestionsBuilder builder) {
+            return SuggestionContext.suggest(ids, builder);
+        }
+
+        @Override
+        public Type<? extends SerializableArgument<String>> type() {
+            return new Type<>(MapCodec.unit(this), net.minecraft.network.codec.StreamCodec.unit(this));
         }
     }
 }
