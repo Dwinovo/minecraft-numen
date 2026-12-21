@@ -46,7 +46,7 @@ loader 依赖 build.gradle 里的 `numen-api-*-<mc>` 坐标也要同步成目标
 
 ### 注册表 ❗
 - `BuiltInRegistries.X.get(ResourceLocation)` → `getValue(id)`;`registry.get(id)` 现在返回 `Optional<Holder.Reference>`。
-- `registryAccess().registryOrThrow(key)` → `lookupOrThrow(key)`;`getHolderOrThrow` → `getOrThrow`;`Registry.getTag(TagKey)` → `get(TagKey)`;`Registry.getTagNames()` → `getTags()`(流里每项是 `HolderSet.Named`,键取 `key()`);`Registry.asLookup()` 没了(注册表自己就是 `HolderLookup`)。
+- `registryAccess().registryOrThrow(key)` → `lookupOrThrow(key)`;`getHolderOrThrow` → `getOrThrow`;`Registry.getTag(TagKey)` → `get(TagKey)`;`Registry.getTagNames()` → `getTags()`(流里每项是 `HolderSet.Named`,键取 `key()`);`Registry.asLookup()` 没了(注册表自己就是 `HolderLookup`)。`Registry.holders()` → `listElements()`。
 - `RegistryDataLoader.load` 吃 `List<RegistryLookup<?>>`;`Structure.generate` 首参要 `Holder<Structure>`;`DirectionProperty` 没了,朝向属性是取值为 `Direction` 的 `EnumProperty`。
 
 ### 配方 ❗
@@ -109,7 +109,7 @@ loader 依赖 build.gradle 里的 `numen-api-*-<mc>` 坐标也要同步成目标
 ### GameTest
 - `GameTestHelper.absolutePos` 从内容原点起算(1.21.1 从内容下面一格的结构方块起算)。模板不动,由测试夹具的 `GameTestHelperOriginMixin` 把换算坐标的四处(`absolutePos`、`relativePos`、`absoluteVec`、`relativeVec`)起点换回结构方块,场地与坐标都与 1.21.1 一模一样。给模板垫层的做法实测与 1.21.1 不等价(地板变两层或地板下的空格没了)。
 - 冻结注册表拒绝直写标签:夹具(`ThrowawayTagTestSupport`、`GateTerrainTest`、pathing 的 `Vanilla`)改走 `Registry#prepareTagReload(new TagLoader.LoadResult<>(key, tags)).apply()`,它整体换掉标签集,所以"清空"也写成空 map。
-- `DimensionDataStorage.save()` → `saveAndJoin()`;`EntityType.create(level)` 补 `EntitySpawnReason`;木船 `EntityType.OAK_BOAT` + `moveTo`。
+- `DimensionDataStorage.save()` → `saveAndJoin()`;`EntityType.create(level)` 补 `EntitySpawnReason`;木船 `EntityType.OAK_BOAT` + `moveTo`,身体状态里 `riding` 写的是 `oak_boat@…`(1.21.1 是 `boat@…`)。
 - 寻路 `StrideControl`:脚已经不比落点低就不再起跳(1.21.4 上日式小屋用例稳定复现;共用代码里的缺口,不是 1.21.4 的物理差异)。
 
 ### 插件
