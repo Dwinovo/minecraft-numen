@@ -126,7 +126,7 @@ abstract class Control {
      * 返回这一刻要不要按跳。
      */
     final boolean floatUp() {
-        return m.landing().kind() == Stance.Kind.SWIMMING && rig.entity.isInWater()
+        return m.landing().kind() == Stance.Kind.SWIMMING && rig.inWater()
                 && rig.entity.getY() < m.to().getY() + FLOAT;
     }
 

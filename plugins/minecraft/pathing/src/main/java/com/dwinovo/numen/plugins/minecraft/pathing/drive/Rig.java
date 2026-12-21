@@ -14,6 +14,7 @@ import com.dwinovo.numen.api.entity.Look;
 import com.dwinovo.numen.api.entity.Mouse;
 import com.dwinovo.numen.api.entity.Stacks;
 import com.dwinovo.numen.plugins.minecraft.pathing.plan.BodySnapshot;
+import com.dwinovo.numen.plugins.minecraft.pathing.world.Semantics;
 import com.dwinovo.numen.plugins.minecraft.pathing.plan.Materials;
 import com.dwinovo.numen.plugins.minecraft.pathing.plan.Mobility;
 import com.dwinovo.numen.plugins.minecraft.pathing.plan.TerrainPolicy;
@@ -97,6 +98,15 @@ final class Rig implements Craft {
         } finally {
             tally.acted(System.nanoTime() - t0);
         }
+    }
+
+    /** 这具身体此刻泡在水里({@link Semantics#feetInWater},不读身体上晚一刻才更新的 {@code isInWater})。 */
+    public boolean inWater() {
+        return inWater(entity);
+    }
+
+    static boolean inWater(ServerPlayer body) {
+        return Semantics.feetInWater(body.level(), body.getX(), body.getBoundingBox().minY, body.getZ());
     }
 
     /** 身体此刻所在的活世界(换了维度就换一份)。 */

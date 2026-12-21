@@ -39,7 +39,7 @@ final class Steering {
      * 自由飞行(跳起来、掉下去)时不转。
      */
     static boolean supported(ServerPlayer body) {
-        return body.onGround() || body.isInWater() || body.onClimbable();
+        return body.onGround() || Rig.inWater(body) || body.onClimbable();
     }
 
     /** 不减速地朝 {@code (x, z)} 走。 */
@@ -124,7 +124,7 @@ final class Steering {
 
     /** 这一刻按着前进加的速度:泡在水里是水里的,踩在地上是地上的,否则是空中的。 */
     private static double acceleration(ServerPlayer body) {
-        if (body.isInWater()) {
+        if (Rig.inWater(body)) {
             // 原版:脚不沾地时水下移动效率减半
             double efficiency = body.getAttributeValue(Attributes.WATER_MOVEMENT_EFFICIENCY) * (body.onGround() ? 1 : 0.5);
             return Kinematics.waterAcceleration(body.getSpeed(), efficiency);

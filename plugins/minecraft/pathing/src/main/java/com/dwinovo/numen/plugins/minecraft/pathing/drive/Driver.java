@@ -484,9 +484,9 @@ public final class Driver implements Segment {
     private boolean settled(Stance.Kind kind) {
         ServerPlayer body = rig.entity;
         return switch (kind) {
-            case GROUND -> body.onGround() || body.isInWater();
+            case GROUND -> body.onGround() || rig.inWater();
             case CLIMBING -> body.onClimbable();
-            case SWIMMING -> body.isInWater();
+            case SWIMMING -> rig.inWater();
             case FLYING -> Snapshots.flying(body);
         };
     }

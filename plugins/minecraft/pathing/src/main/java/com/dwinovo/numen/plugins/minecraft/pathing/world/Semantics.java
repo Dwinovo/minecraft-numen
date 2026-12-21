@@ -271,6 +271,19 @@ public final class Semantics {
         return level.getBlockState(pos.setY(Mth.floor(feetY - 0.500001))).getBlock().getSpeedFactor();
     }
 
+    // ==================== 流体里的身体 ====================
+
+    /**
+     * 脚底在 {@code (x, feetY, z)} 时是不是泡在水里,照原版 {@code EntityFluidInteraction#update}:脚所在那一格是水,水面不低于脚底加 0.001。
+     * 原版据此在下一刻起按水里的物理走;身体上的 {@code isInWater()} 只在每一刻开头按上一刻末的位置更新,比这晚一刻,一刻能落一格多,
+     * 按它认落点或判下一刻的物理会把落水的那一格越过去。凡是问"此刻这具身体在不在水里"的,问这一处。
+     */
+    public static boolean feetInWater(BlockGetter level, double x, double feetY, double z) {
+        BlockPos pos = BlockPos.containing(x, feetY, z);
+        FluidState fluid = level.getFluidState(pos);
+        return fluid.is(FluidTags.WATER) && pos.getY() + fluid.getHeight(level, pos) >= feetY + 0.001;
+    }
+
     // ==================== 眼睛 ====================
 
     /**
