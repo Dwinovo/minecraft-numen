@@ -450,5 +450,9 @@ NeoForge 26.1.2 的补丁里 `SoundInstance.getStream(SoundBufferLibrary, Sound,
 本分支带 Curios `15.0.0+26.1.2`、FTB Quests `26.1.2.10`(FTB Library `26.1.2.12`、FTB Teams `26.1.2.5`,这一代不再用 Architectury)、JEI `29.53.0.115`、KubeJS `26.1.2-8.0.8`(Rhino `2101.2.8-build.91`;KubeJS 的 GameTest 运行期还要 Better Advanced Tooltips `2601.1.0-build.11`)、Litematica `0.27.14`(MaLiLib `0.28.12`,Fabric 版,普通 `compileOnly`)、YSM 2.6.5。车万女仆、森罗物语厨房在 26.1.2 上没有可用构建,不带。
 FTB Quests 在 26.1 要一个 mixin(`FtbFakePlayerMixin`,`numen_ftbquests.mixins.json`)。ysm、ftbquests、kubejs 各有一批 GameTest,各单开一次跑批:`:plugins:ysm:gametest:runGameTestServer`、`:plugins:ftbquests:runGameTestServer`、`:plugins:kubejs:runGameTestServer`。
 
+### 回答者与夹具里读原版数据的几处
+- 物品的回答者读补丁里的值:`stack.getComponentsPatch().get(DataComponentMap.EMPTY, type)`(`ItemDescribers.changed`);容器物品 `nonEmptyItemCopyStream()`,收纳袋 `bundle.items()` 给 `ItemStackTemplate`,要叠就 `held.create()`;单测里造收纳袋收 `ItemStackTemplate`,读容器的假回答者用 `item().value()` / `count()`。
+- 夹具里的世界时钟:`level.getOverworldClockTime()`(`GameTestKit` 的 `program_ended` 事件时间戳)。
+
 ### 只在真机客户端才能目视验证的部分
 看一眼的画图(方块图集与光照的采样、方块与流体的写法、实体与方块实体的提交、标代号)、`Layer` 的离屏合成、`Quads` 的自建管线、`VectorTextures` 的线性夹边采样、头顶气泡、世界里的 gizmo 线(同意卡描边、寻路调试线)、聊天链接的确认框、HUD 层。编译、datagen、GameTest、端到端都覆盖不到,要开客户端看。
