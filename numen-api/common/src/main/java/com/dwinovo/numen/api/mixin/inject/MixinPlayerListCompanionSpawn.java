@@ -13,7 +13,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
- * 同伴 join 的落点前置。1.21.8 的 {@code placeNewPlayer} 在建网络会话前阻塞等
+ * 同伴 join 的落点前置。{@code placeNewPlayer} 在建网络会话前阻塞等
  * {@code player.chunkPosition()} 的区块<b>连实体存储一起</b>就绪
  * ({@code ServerLevel.waitForChunkAndEntities});没有 .dat 的新召唤在这一步之前
  * 被 vanilla 挪到世界出生点,于是等的是出生点区块。这一等在两种场景下饿死:

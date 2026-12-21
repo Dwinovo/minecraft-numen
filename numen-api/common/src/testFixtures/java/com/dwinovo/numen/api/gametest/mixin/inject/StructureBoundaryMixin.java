@@ -15,7 +15,7 @@ import java.util.Optional;
 import java.util.function.Consumer;
 
 /**
- * 场地的围栏(屏障)只围四周、不垫底:四面墙从内容最低一层起往上,没有天空的场地再加一层顶。原版 1.21.5 起
+ * 场地的围栏(屏障)只围四周、不垫底:四面墙从内容最低一层起往上,没有天空的场地再加一层顶。原版
  * 围栏还在内容底下铺一整层屏障,场地底下就成了一块挖不穿、站得住的板,用例里"挖穿地板钻下去""地板下面空一层"的场地都按没有这层写。
  * 罩着原版的 {@code processStructureBoundary}:围上({@code encaseStructure})与拆掉({@code removeBarriers})走的是同一圈格子。
  */

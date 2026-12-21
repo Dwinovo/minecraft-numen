@@ -5,7 +5,7 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.chat.Component;
 
 /**
- * 用例断言的文字口径。原版 1.21.5 起 {@code GameTestHelper} 的断言与失败只收 {@link Component},{@link GameTestAssertException} 还要带刻数;
+ * 用例断言的文字口径。原版 {@code GameTestHelper} 的断言与失败只收 {@link Component},{@link GameTestAssertException} 还要带刻数;
  * 用例里的断言都是拼好的一句话,这里替它们包成字面文本,用例与夹具一律经这里断言。
  */
 public final class Checks {

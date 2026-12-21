@@ -10,9 +10,10 @@ import net.neoforged.neoforge.common.data.ItemTagsProvider;
  * NeoForge-side item tag provider. Forwards to {@link ModItemTagData} so tag
  * content stays loader-agnostic in {@code common/}.
  *
- * <p>1.21.8 exposes {@code net.neoforged.neoforge.common.data.ItemTagsProvider}
- * (a simple 3-arg {@code output, lookup, modId} form), so we extend it directly
- * instead of the vanilla provider + empty block-tag lookup the older targets needed.
+ * <p>NeoForge has no {@code net.neoforged.neoforge.common.data.ItemTagsProvider}
+ * (only {@code BlockTagsProvider}), so we extend the vanilla
+ * {@link net.minecraft.data.tags.ItemTagsProvider}. It can copy block tags into
+ * item tags via a block-tag lookup; we copy none, so an empty lookup is fed.
  */
 public final class ModItemTagsProvider extends ItemTagsProvider {
 

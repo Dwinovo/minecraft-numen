@@ -461,7 +461,7 @@ public final class NumenPlayer extends ServerPlayer {
      * (下一次伤害会盖掉 {@code getLastDamageSource}),而监听者要靠这两样分情况。
      * 返回 false 表示这次伤害被挡下/免疫了,那不是"受伤",不发。
      *
-     * <p>1.21.2 起带结算结果的是服务端那一半 {@code hurtServer}({@code hurt} 成了不可覆写的分派入口)。
+     * <p>带结算结果的是服务端那一半 {@code hurtServer}({@code hurt} 是不可覆写的分派入口)。
      */
     @Override
     public boolean hurtServer(net.minecraft.server.level.ServerLevel level,
@@ -645,7 +645,7 @@ public final class NumenPlayer extends ServerPlayer {
     protected void addAdditionalSaveData(ValueOutput output) {
         super.addAdditionalSaveData(output);
         if (ownerUuid != null) {
-            output.store(NBT_KEY_OWNER, UUIDUtil.CODEC, ownerUuid);   // codec 化的 NBT 读写(1.21.6+ 走 ValueOutput)
+            output.store(NBT_KEY_OWNER, UUIDUtil.CODEC, ownerUuid);   // codec 化的 NBT 读写(走 ValueOutput)
         }
     }
 

@@ -65,7 +65,7 @@ public final class CompanionFactory {
         if (player.getOwnerUuid() == null) {
             player.setOwnerUuid(ownerUuid);
         }
-        // join 流程会阻塞等身体所在区块连实体一起就绪(1.21.8 起),而无 .dat 的
+        // join 流程会阻塞等身体所在区块连实体一起就绪,而无 .dat 的
         // 新召唤在等待前被 vanilla 挪去世界出生点——把召唤方的落点先挂在身上,
         // MixinPlayerListCompanionSpawn 在等待前让身体站过去,等的就是已加载的
         // 目标区块。join 一结束就摘掉,不留跨流程状态。
@@ -98,8 +98,8 @@ public final class CompanionFactory {
         // (面板芯片 / /gamemode 指令,存在 .dat 的 playerGameType 里),但只认
         // 生存/创造两档,其余一律归生存。placeNewPlayer 之后强制,保证胜出。
         GameType mode = GameType.SURVIVAL;
-        // 1.21.6+ 的 ValueInput 读取:getInt 返回 Optional<Integer>,
-        // "键存在且值为创造" 一步表达,语义与旧代 contains + getInt 完全一致。
+        // ValueInput 读取:getInt 返回 Optional<Integer>,
+        // "键存在且值为创造" 一步表达。
         if (savedTag != null && savedTag.getInt("playerGameType")
                 .map(id -> GameType.byId(id) == GameType.CREATIVE).orElse(false)) {
             mode = GameType.CREATIVE;
@@ -122,7 +122,7 @@ public final class CompanionFactory {
      */
     /** @return 载入的存档视图(供上层读 playerGameType 等玩家级字段);首次召唤无档返回 null */
     private static net.minecraft.world.level.storage.ValueInput loadPlayerData(MinecraftServer server, NumenPlayer player) {
-        // 1.21.6+ ValueInput IO refactor: PlayerList.load wants a ProblemReporter and
+        // PlayerList.load wants a ProblemReporter and
         // hands back the ValueInput the entity loads from.
         var maybe = server.getPlayerList().load(player, net.minecraft.util.ProblemReporter.DISCARDING);
         maybe.ifPresent(player::load);
