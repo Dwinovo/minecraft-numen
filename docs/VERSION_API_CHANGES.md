@@ -579,5 +579,8 @@ GlobalSettingsUniform.update 的 DeltaTracker 参数 → float 的局部 tick
 ### 验证
 双 loader 编译 + 出包 + datagen + 单测(零跳过)+ 默认 GameTest 两个加载器各 434 条 + 慢批 32 条 + 端到端。
 
+### 选图的文件框(`ChatInputBar.pickFiles`)
+同记忆导出的保存框:`SDL_ShowFileDialogWithProperties(SDL_FILEDIALOG_OPENFILE, …)`,`SDL_PROP_FILE_DIALOG_MANY_BOOLEAN` 开多选,过滤器 `png;jpg;jpeg;gif` 与回调常驻;回调可能在别的线程,读文件另起后台线程。tinyfd 在 26.3 的 classpath 上没有。
+
 ### 只在真机客户端才能目视验证的部分
 沿用 26.2 一档的清单;本档另加:区块层改成 `TerrainUniform` + `ChunkSection` 两块 UBO 之后的看一眼方块层、提交特征改成显式 `PreparedFrame` + 自己的 `RenderPass` 之后的实体与代号、SDL 的保存对话框(记忆导出)、转盘按住移动读 SDL 物理键。
