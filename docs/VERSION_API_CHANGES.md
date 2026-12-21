@@ -322,6 +322,7 @@ Player.canInteractWithBlock/Entity → isWithinBlockInteractionRange / isWithinE
 ### 其它服务端
 - `Player.BedSleepingProblem` 是 record:`getMessage()` → `message()`,`name()` / `values()` 没了,常量只剩 `TOO_FAR_AWAY / OBSTRUCTED / OTHER_PROBLEM / NOT_SAFE`,只有 `OTHER_PROBLEM` 没文案(`SleepOps.explain` 照 null 说"没给原因");单测点名常量。
 - `StreamCodec.composite` 上限是 12 个字段(`NumenLocationsPayload` 的 9 个两版都装得下,只有注释口径变)。
+- 回答者(`BlockDescribers`、`EntityDescribers`、`ItemDescribers`)里原版注册键取 id 一律 `ResourceKey.identifier()`(`effect.getEffect().unwrapKey()`、`BuiltInRegistries.ATTRIBUTE.listElements()` 的 `key()`、生物群系)。
 
 ### 世界里的线框 ❗
 `ShapeRenderer.renderLineBox` 没了,只剩 `renderShape(PoseStack, VertexConsumer, VoxelShape, x, y, z, argb, lineWidth)`;lines 管线的顶点逐个带线宽(`VertexConsumer.setLineWidth`),颜色是 ARGB 整数(`ARGB.colorFromFloat`)。征询轮廓(`ConsentOutlines`:方块是一个略大一圈的小方块形状加偏移,实体是 `Shapes.create(包围盒)`)与寻路调试覆盖层(`PathDebugRenderer`:方框是略小一圈的 `BOX` 形状,折线与竖线是自己的线段、逐顶点写线宽)都交给它;线宽取 `Window.getAppropriateLineWidth()`,与原版方块选中框相同。两处分属两个模块(插件编译期只看得见瘦 api jar),所以不另做共用的画线助手。
