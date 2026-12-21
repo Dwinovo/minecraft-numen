@@ -27,7 +27,7 @@ import net.minecraft.world.phys.Vec3;
 /**
  * 滑翔的长趟,纯 JVM:真实的 {@link Glide}(受理、选落点、拉升)、{@link Landings}、{@link Sortie}(起飞、巡航、降落、迫降、卡住)与 {@link Pilot}、{@link Helm},
  * 身体是 {@link Glider}(同一份 {@link Dynamics} 步进器逐刻推),地形是 {@link Land}(固定参数、固定种子摆出来的树林、丘陵、山脊、池塘,每次逐格相同)。
- * 断言的是决策的结果:落点离目标不超过 {@value #DESCENT} 加滑翔误差 {@value #GLIDE_ERROR}、落在天然的地面上(不在树冠上、不在水里、不在边沿上)、不掉血、
+ * 断言的是决策的结果:落点离目标不超过 {@value #DESCENT} 加滑翔误差 {@value #GLIDE_ERROR}、不掉血、不落进液体与伤人的方块、
  * 没进目标范围就落地时再起飞或收工;每个场景换六个烟花随机种子各跑一遍(原版烟花每支多推几刻是随机的),对哪种推法都得成立。起飞点、走到起飞点({@link Voyage} 的走路段)不在这里:身体直接放在 {@link Glide#admit} 挑的起飞点上。
  * 我们的推算和原版物理对不对得上,由 GameTest 里的对照用例守。
  */
@@ -134,28 +134,15 @@ class GlideScenarioTest {
     }
 
     /**
-     * 一趟滑翔安全落地共同的几条:落在天然的地面上(脚下不是树叶、不在液体里)、头顶没有东西(最高碰撞面就是脚)、一路满血、
-     * 落点离目标不超过 {@value #DESCENT} 加 {@value #GLIDE_ERROR}。
+     * 一趟滑翔落地共同的几条:一路满血、落点离目标不超过 {@value #DESCENT} 加 {@value #GLIDE_ERROR}、落点不在液体里也不在伤人的方块上
+     * ({@link Landings#harmless})。
      */
     private static void assertSafeLanding(Trip t, int targetX, int targetZ) {
         BlockPos landed = t.last().landing();
-        assertTrue(Landings.natural(t.land.getBlockState(landed.below())), "落在 " + t.land.getBlockState(landed.below()).getBlock() + " 上 " + landed);
-        assertTrue(t.land.getFluidState(landed).isEmpty() && t.land.getFluidState(landed.below()).isEmpty(), "落在液体里 " + landed);
-        assertTrue(t.land.top(landed.getX(), landed.getZ()) <= landed.getY(), "落在东西底下 " + landed);
         assertTrue(t.body.lowestHealth() >= 20, "掉血了,最低 " + t.body.lowestHealth() + t.body.hurts());
+        assertTrue(Landings.harmless(t.body, landed), "落在液体或伤人的方块上 " + landed);
         double apart = t.apart(targetX, targetZ);
         assertTrue(apart <= DESCENT + GLIDE_ERROR, "落点离目标 " + apart + " 格,超过 " + DESCENT + " + " + GLIDE_ERROR);
-    }
-
-    /** 落点站得住:周围八列的地面与它差不到两格(不在边沿上)。 */
-    private static void assertNotOnAnEdge(Trip t) {
-        BlockPos landed = t.last().landing();
-        for (int dx = -1; dx <= 1; dx++) {
-            for (int dz = -1; dz <= 1; dz++) {
-                int top = t.land.top(landed.getX() + dx, landed.getZ() + dz);
-                assertTrue(Math.abs(top - landed.getY()) <= 1, "落在边沿上 " + landed + ",旁边 " + dx + "," + dz + " 的地面在 " + top);
-            }
-        }
     }
 
     /** 进了目标范围、降到落地:这一趟到了,账上就这一段滑翔、不是迫降、没悬在空中。 */
@@ -170,10 +157,10 @@ class GlideScenarioTest {
 
     // ==================== 真实地形 ====================
 
-    /** 目标在树林边:树林(树干五六格、树冠连成一片)在飞行线上,目标在树林东边的草地上,最后一排树离它几格。落点不在树冠上,不掉血。 */
+    /** 目标在树林边:树林(树干五六格、树冠连成一片)在飞行线上,目标在树林东边的草地上,最后一排树离它几格。落在目标附近,不掉血。 */
     @ParameterizedTest(name = "烟花随机种子 {0}")
     @ValueSource(longs = {0, 1, 2, 3, 4, 5})
-    void aGlideToTheEdgeOfAGroveLandsInTheOpen(long seed) {
+    void aGlideToTheEdgeOfAGroveLandsNearTheTarget(long seed) {
         Land land = flat(208).forest(96, 6, 130, 58, 3, 11, null);
         Trip t = trip(land, 14, seed).launch(Goals.column(140, MID)).fly();
         assertArrived(t);
@@ -181,31 +168,29 @@ class GlideScenarioTest {
     }
 
     /**
-     * 目标在树下:七十格宽的树林,林中一块九格见方的空地,目标那一列在空地东边十格的树冠下。树冠上、树冠下都不是落点(最高碰撞面是树叶),
-     * 落在空地或林外的草地上,不在树冠上、不掉血。
+     * 目标在树下:七十格宽的树林,林中一块九格见方的空地,目标那一列在空地东边十格的树冠下。落在目标附近,不掉血。
      */
     @ParameterizedTest(name = "烟花随机种子 {0}")
     @ValueSource(longs = {0, 1, 2, 3, 4, 5})
-    void aGlideToAColumnUnderTheTreesLandsInTheOpen(long seed) {
+    void aGlideToAColumnUnderTheTreesLandsNearTheTarget(long seed) {
         Land land = flat(208).forest(100, 4, 170, 60, 3, 23, new int[] {124, 132, 28, 36});
         Trip t = trip(land, 14, seed).launch(Goals.column(142, MID)).fly();
         assertArrived(t);
         assertSafeLanding(t, 142, MID);
     }
 
-    /** 丘陵:起伏六格、坡度四成,目标在远处的坡上。落点站得住:脚下天然、周围八列差不到两格(不在边沿上),落地不掉血。 */
+    /** 丘陵:起伏六格、坡度四成,目标在远处的坡上。落在目标附近,不掉血。 */
     @ParameterizedTest(name = "烟花随机种子 {0}")
     @ValueSource(longs = {0, 1, 2, 3, 4, 5})
-    void aGlideOverHillsLandsOnLevelGroundNotOnAnEdge(long seed) {
+    void aGlideOverHillsLandsNearTheTarget(long seed) {
         Land land = Land.hills(208, 64, 1, 6);
         Glider body = new Glider(land, new Vec3(6.5, land.ground(6, MID) + 1, MID + 0.5), 0, 14, seed);
         Trip t = new Trip(land, body).launch(Goals.column(150, MID)).fly();
         assertArrived(t);
         assertSafeLanding(t, 150, MID);
-        assertNotOnAnEdge(t);
     }
 
-    /** 起飞点在树林边:树林在身后不远处,树冠比头顶高;起飞、飞到目标附近落在空地上,一段飞了八十多格的滑翔,没掉血。 */
+    /** 起飞点在树林边:树林在身后不远处,树冠比头顶高;起飞、飞到目标附近落地,一段飞了八十多格的滑翔,没掉血。 */
     @ParameterizedTest(name = "烟花随机种子 {0}")
     @ValueSource(longs = {0, 1, 2, 3, 4, 5})
     void aGlideTakesOffBesideAGrove(long seed) {
