@@ -33,7 +33,7 @@ public final class NumenKeys {
 
     /**
      * N — open the companion roster panel (or straight into chat with a single pet).
-     * 1.21.6+ vanilla binds Quick Actions to G by default, and vanilla's key lookup
+     * Vanilla binds Quick Actions to G by default, and vanilla's key lookup
      * is one-mapping-per-key (Fabric keeps it; only NeoForge patches in multi-dispatch),
      * so a G default would never receive clicks on Fabric.
      */

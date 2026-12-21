@@ -140,7 +140,7 @@ final class BlockTurns {
         BlockState turned = original;
         for (Property<?> p : original.getProperties()) {
             String value = name(p, turned.getValue(p));
-            // 1.21.2 起朝向属性就是取值为 Direction 的 EnumProperty(没有单独的 DirectionProperty 了)
+            // 朝向属性是取值为 Direction 的 EnumProperty
             if (p instanceof EnumProperty<?> e && e.getValueClass() == Direction.class) {
                 @SuppressWarnings("unchecked")
                 EnumProperty<Direction> facing = (EnumProperty<Direction>) e;

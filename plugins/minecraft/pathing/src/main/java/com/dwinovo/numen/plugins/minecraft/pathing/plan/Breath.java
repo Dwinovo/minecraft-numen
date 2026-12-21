@@ -6,7 +6,7 @@ package com.dwinovo.numen.plugins.minecraft.pathing.plan;
  * 读的都是这里。一步里眼睛换不换得了气是那一步的事实({@link Maneuver#submerged}),要多少刻是那种走法的
  * {@link Move#ticks}。
  *
- * <p>原版 1.21.1:
+ * <p>原版:
  * <ul>
  *   <li>眼睛泡在水里、眼睛那一格不是气泡柱时({@code LivingEntity.baseTick}),每刻扣氧气:属性 {@code oxygen_bonus}
  *       (水下呼吸附魔,每级 1)为 b 时,这一刻以 1/(b+1) 的概率扣 1({@code decreaseAirSupply}),平均每刻扣 1/(b+1)——

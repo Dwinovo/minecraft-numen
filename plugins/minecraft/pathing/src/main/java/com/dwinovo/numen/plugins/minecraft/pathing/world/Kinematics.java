@@ -37,7 +37,7 @@ public final class Kinematics {
     /** 空中每刻的加速度:走与疾跑({@code Player.getFlyingSpeed})。 */
     private static final double AIR_ACCELERATION = 0.02;
     private static final double AIR_ACCELERATION_SPRINTING = 0.026;
-    /** 疾跑让移动速度乘的倍数:原版加的是 +0.3 的"乘总量"修饰符。1.21.1 里这个修饰符是 {@code LivingEntity} 的私有常量,没有公开的属性或常量能读。 */
+    /** 疾跑让移动速度乘的倍数:原版加的是 +0.3 的"乘总量"修饰符。原版里这个修饰符是 {@code LivingEntity} 的私有常量,没有公开的属性或常量能读。 */
     public static final double SPRINT_MULTIPLIER = 1.3;
     /** 水里的摩擦,与水下移动效率 1 时的摩擦(正好是陆上的 0.6 × 0.91)。 */
     private static final double WATER_FRICTION = 0.8;
