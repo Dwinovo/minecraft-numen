@@ -407,6 +407,8 @@ getAttribute()/getBase()/getModifiers()（SceneEntities）；Mth.clamp 取代 Ma
 - 模式匹配 `switch`（类型模式）→ `if/else instanceof` 链，覆盖 agent、ai、lua、script 与 numen-api 各处；`sealed` 仍可用。
 - `Math.clamp` → `Math.max/min` 或 `Mth.clamp`；`List.getFirst()/getLast()` → `get(0)`/`get(size-1)`（`Pair.getFirst()` 是 Mojang 的 `Pair`，不动）。
 - **没有虚拟线程**：`Executors.newVirtualThreadPerTaskExecutor()` → 守护的平台线程 / `NumenIo.executor()` / 缓存线程池（`LoopHost`、`ServerSeats`、`ClientSeats`、Lua 的脚本线程、测试与夹具里的执行器）。
+- 回答者(`describe`)里:`MobEffectInstance.getEffect()` 直接给 `MobEffect`(不是 `Holder`),id 走 `BuiltInRegistries.MOB_EFFECT.getKey`;属性遍历 `for (Attribute a : BuiltInRegistries.ATTRIBUTE)`、id 走 `getKey`;`canInteractWithBlock` 没有,写 `BodyCompat.canReachBlock`;物品数据是 NBT(`BlockEntityTag`、`display`、`SkullOwner`、`PotionUtils`、`EnchantedBookItem`),没有数据组件。
+- 上行分片的频道 id 是 `ResourceLocation`(`FragmentPayload.TO_SERVER_ID`、`message()` 是消息号);`CustomPacketPayload` 取 `id()`(没有 `type()`、`TYPE`)。
   语义不变：主线程不等脚本、一次一个任务、阻塞的宿主函数就在脚本自己的线程上等。
 - `lua/build.gradle`、`ui/build.gradle` 等纯 JVM 模块 `options.release = 17`。
 
