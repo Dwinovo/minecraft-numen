@@ -20,11 +20,10 @@ import java.util.function.Function;
 import java.util.function.Supplier;
 
 /**
- * Fabric implementation of {@link INetworkChannel} for MC 1.20.1. Uses the
+ * Fabric implementation of {@link INetworkChannel}. Uses the
  * raw {@code ResourceLocation}+{@code FriendlyByteBuf} networking API
  * ({@code ServerPlayNetworking} / {@code ClientPlayNetworking}) — the
- * {@code NumenPayload}-typed {@code PayloadTypeRegistry} is a 1.20.5+
- * addition. The payload serialises itself through {@code NumenPayload.write}
+ * {@code NumenPayload}-typed {@code PayloadTypeRegistry} does not exist here. The payload serialises itself through {@code NumenPayload.write}
  * and is rebuilt by the per-registration {@code decoder}.
  *
  * <h2>Lazy client-class loading</h2>

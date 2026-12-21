@@ -130,7 +130,7 @@ public final class MaidPuppet extends Mob implements IMaid {
     // 当场 NPE,setupAnim 每帧抛出、渲染中断,同伴整个消失——它的 default 本来
     // 就是 TaskManager.getIdleTask()。
 
-    /** 1.20.1 上 {@code getDimensions} 本身就可覆写(高版本它变成 final,要换 getDefaultDimensions)。 */
+    /** {@code getDimensions} 本身就可覆写。 */
     @Override
     public EntityDimensions getDimensions(Pose pose) {
         return body == null ? super.getDimensions(pose) : body.getDimensions(pose);

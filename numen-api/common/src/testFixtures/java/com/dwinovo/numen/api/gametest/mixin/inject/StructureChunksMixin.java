@@ -16,7 +16,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
- * 摆完一块场地之后,照高版本原版的样子把整块场地所在的区块钉住、围上屏障——这一代(1.20.1)的原版只钉场地起点周围固定的几格区块,
+ * 摆完一块场地之后,照高版本原版的样子把整块场地所在的区块钉住、围上屏障——原版只钉场地起点周围固定的几格区块,
  * 也不围栏。
  *
  * <p>钉住的区块连同周围两圈就地阻塞着生成完(和 {@code GameTestKit.generateChunks} 同一个做法):那几圈本来由工作线程按墙钟生成,

@@ -4,7 +4,7 @@ import net.minecraft.client.gui.GuiGraphics;
 
 /**
  * Draws icons out of the vanilla HUD atlas. This game version has no GUI sprite ids
- * ({@code GuiGraphics.blitSprite} is 1.20.2+), and vanilla itself still draws hearts and hunger
+ * ({@code GuiGraphics.blitSprite} does not exist here), and vanilla itself still draws hearts and hunger
  * shanks from that atlas by UV.
  */
 public final class GuiCompat {

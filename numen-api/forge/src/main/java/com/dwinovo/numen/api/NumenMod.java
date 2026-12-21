@@ -14,7 +14,7 @@ import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
 import net.minecraftforge.fml.loading.FMLEnvironment;
 
 /**
- * Forge mod entry for 1.20.1. Forge keeps separate mod and game event buses: registration-type events go on the mod bus
+ * Forge mod entry. Forge keeps separate mod and game event buses: registration-type events go on the mod bus
  * (from the constructor here), the per-tick / world lifecycle events go on {@link MinecraftForge#EVENT_BUS}.
  *
  * <p>Networking is registered eagerly via {@code NumenNetwork.register()} — Forge's channels are created while the mod is

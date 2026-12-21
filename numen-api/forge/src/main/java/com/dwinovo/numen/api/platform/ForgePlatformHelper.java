@@ -5,7 +5,7 @@ import net.minecraftforge.fml.ModList;
 import net.minecraftforge.fml.loading.FMLEnvironment;
 import net.minecraftforge.fml.loading.FMLPaths;
 
-/** Forge 1.20.1 implementation of {@link IPlatformHelper}, against Forge's {@code ModList} / {@code FMLPaths} / {@code FMLEnvironment}. */
+/** Forge implementation of {@link IPlatformHelper}, against Forge's {@code ModList} / {@code FMLPaths} / {@code FMLEnvironment}. */
 public class ForgePlatformHelper implements IPlatformHelper {
 
     @Override

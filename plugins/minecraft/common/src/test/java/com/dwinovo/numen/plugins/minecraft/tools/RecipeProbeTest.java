@@ -62,7 +62,7 @@ class RecipeProbeTest {
 
     /** 最小假配方:产出与输入表按参数给,null 就还 null——坏配方就长这样。 */
     private static Recipe<Container> recipe(NonNullList<Ingredient> ings, ItemStack result) {
-        // 1.20.1:配方泛型是 Container(CraftingInput 是 1.21 的),产出/匹配收 RegistryAccess。
+        // 配方泛型是 Container,产出/匹配收 RegistryAccess。
         return new Recipe<>() {
             @Override public boolean matches(Container input, Level level) { return false; }
             @Override public ItemStack assemble(Container input, RegistryAccess registries) {

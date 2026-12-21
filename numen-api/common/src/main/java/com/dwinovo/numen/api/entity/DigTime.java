@@ -11,7 +11,7 @@ import net.minecraft.world.level.EmptyBlockGetter;
 import net.minecraft.world.level.block.state.BlockState;
 
 /**
- * 挖掉一格要几刻,照原版 1.20.1 的公式:每刻的进度是 {@code BlockBehaviour.getDestroyProgress},即
+ * 挖掉一格要几刻,照原版的公式:每刻的进度是 {@code BlockBehaviour.getDestroyProgress},即
  * {@code Player.getDestroySpeed ÷ 硬度 ÷ (对的工具 30,否则 100)};进度累到 1 那一刻方块碎掉。{@code Player.getDestroySpeed}
  * 从手上那件的挖掘速度起算,速度大于 1 时加上效率附魔(等级的平方加一),再乘急迫、挖掘疲劳,眼睛泡在水里(没有水下速掘)除以 5,
  * 脚不着地除以 5。这一代没有挖掘效率、方块破坏速度、水下挖掘速度这几个属性,{@link Mining} 里它们取后来那几个属性的默认值。

@@ -63,7 +63,7 @@ public final class CompanionFactory {
         if (player.getOwnerUuid() == null) {
             player.setOwnerUuid(ownerUuid);
         }
-        // 这一代的 createInitial 只收档案(1.20.5 才多一个"转服而来"的布尔)
+        // createInitial 只收档案
         server.getPlayerList().placeNewPlayer(connection, player);
         // An explicit pos (fresh summon, or respawn-at-owner) must WIN over whatever the .dat restored, so
         // apply it AFTER the join: placeNewPlayer internally re-applies the saved .dat, which would otherwise
@@ -109,8 +109,7 @@ public final class CompanionFactory {
      */
     /** @return 载入的 .dat(供上层读 playerGameType 等玩家级字段);首次召唤无档返回 null */
     private static net.minecraft.nbt.CompoundTag loadPlayerData(MinecraftServer server, NumenPlayer player) {
-        // 1.20.1: PlayerList.load(player) returns a nullable CompoundTag (predates both the
-        // Optional wrapper and the ValueInput IO refactor). It already applies the tag to the
+        // PlayerList.load(player) returns a nullable CompoundTag. It already applies the tag to the
         // player internally and returns it; re-applying via Entity.load(CompoundTag) is a no-op-safe
         // belt-and-braces restore of position/inventory for a hand-built fake player.
         net.minecraft.nbt.CompoundTag tag = server.getPlayerList().load(player);

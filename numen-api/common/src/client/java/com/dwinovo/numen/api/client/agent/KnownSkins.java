@@ -34,7 +34,7 @@ public final class KnownSkins {
         if (conn != null) {
             PlayerInfo info = conn.getPlayerInfo(uuid);
             if (info != null) {
-                ResourceLocation s = info.getSkinLocation();   // 1.20.1:皮肤即贴图位置
+                ResourceLocation s = info.getSkinLocation();   // 皮肤即贴图位置
                 LAST.put(uuid, s);
                 return s;
             }
