@@ -13,10 +13,9 @@ import net.neoforged.neoforge.data.event.GatherDataEvent;
  * {@code neoforge/src/generated/resources/}, already wired into the main
  * resource source set by the subproject's {@code build.gradle}.
  */
-// 1.21.4 has separate buses; GatherDataEvent is a mod-bus event, and FML 6 does not
-// pick the bus from the event type, so the mod bus is named here. 1.21.4 split it into Client/Server
-// variants and the clientData run (see build.gradle) only fires the Client one: listening to the base class
-// compiles but is never called.
+// The buses are separate: GatherDataEvent is a mod-bus event, and FML does not pick the bus from the event type,
+// so the mod bus is named here. Data generation is split into Client/Server variants and the clientData run (see
+// build.gradle) only fires the Client one: listening to the base class compiles but is never called.
 @EventBusSubscriber(modid = Constants.MOD_ID, bus = EventBusSubscriber.Bus.MOD)
 public final class DataGenerators {
 

@@ -13,7 +13,7 @@ import java.nio.file.Path;
  * 集合用的。列在一处,"现在内嵌了哪些、各自要谁"一眼答得完。闸门本身三个加载器共用,
  * 见 {@link Gate}。
  *
- * <p>只有 Litematica:本分支(1.21.4)的其它联动在 Fabric 上没有目标模组(JEI 这一版只有 NeoForge 构建)。
+ * <p>只有 Litematica:其它联动在 Fabric 上没有目标模组(JEI 只有 NeoForge 构建)。
  *
  * <h2>联动的类型只许出现在嵌套类里</h2>
  * 本类自己的方法(含 lambda 编译出来的合成方法)一个都不能提联动的类型:校验器为了核对

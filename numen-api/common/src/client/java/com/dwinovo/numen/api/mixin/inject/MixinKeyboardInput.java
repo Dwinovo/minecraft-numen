@@ -18,7 +18,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  * 屏内按键失活都被绕过。选 tick 尾部而非包装 isDown:改写的是"这一
  * tick 的移动意图"这个单一出口,不碰按键系统本身。
  *
- * <p>1.21.2 起移动输入是 {@code ClientInput}(可变的冲量 + 一条不可变的 {@code Input} 按键记录),
+ * <p>移动输入是 {@code ClientInput}(可变的冲量 + 一条不可变的 {@code Input} 按键记录),
  * {@code tick()} 也不再收潜行参数:潜行减速由 {@code LocalPlayer.aiStep} 在 {@code input.tick()} 之后自己乘。
  */
 @Mixin(KeyboardInput.class)

@@ -20,8 +20,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  * /着色器正确处理的路径(世界渲染阶段的裸几何在 Iris 下会被吃掉)。
  * 没有气泡的实体(包括所有真人玩家)一次 map 查询即返回,零开销。
  *
- * <p>挂在 {@code LivingEntityRenderer.render(渲染状态, …)}:1.21.2 起 {@code PlayerRenderer}
- * 不再自己实现 {@code render},玩家与别的生物同走这一处,手上的也不再是实体而是
+ * <p>挂在 {@code LivingEntityRenderer.render(渲染状态, …)}:{@code PlayerRenderer}
+ * 不自己实现 {@code render},玩家与别的生物同走这一处,手上的也不是实体而是
  * {@code PlayerRenderState}。所以先按状态类型筛出玩家,再按状态里的实体 id 取回身体。
  *
  * <h2>为什么挂在 HEAD 而不是 TAIL</h2>

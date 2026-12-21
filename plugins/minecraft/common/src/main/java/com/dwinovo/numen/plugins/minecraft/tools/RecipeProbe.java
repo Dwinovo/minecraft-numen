@@ -15,7 +15,7 @@ import java.util.function.Supplier;
  * 读配方表的安全口。整合包里的配方什么都干得出来:空输入 {@code assemble} 返回
  * null 而不是抛异常、{@code placementInfo} 或其 ingredient 的 {@code items()} 返回 null(实测
  * ATM10 里的 gear 类配方)。判据对齐 JEI 的 {@code CategoryRecipeValidator}:
- * 枚举期只走展示路——1.21.2 起是配方的 {@code display()}(原版配方书也读它),不用空输入
+ * 枚举期只走展示路——配方的 {@code display()}(原版配方书也读它),不用空输入
  * {@code assemble}(那是出合同的问法);产出的 null 与异常一律折成 EMPTY,坏一条丢一条——一条坏配方杀掉整个遍历才是事故。
  */
 public final class RecipeProbe {
