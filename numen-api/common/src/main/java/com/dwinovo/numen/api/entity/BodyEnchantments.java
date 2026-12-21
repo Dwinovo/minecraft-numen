@@ -5,9 +5,9 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.enchantment.EnchantmentHelper;
 
 /**
- * 身体上几项由附魔直接起作用的数值,读法只在这里。1.21 起它们是同名属性({@code sneaking_speed}、
- * {@code water_movement_efficiency}、{@code oxygen_bonus}、{@code submerged_mining_speed}),本代没有这些属性,原版在用到的地方
- * 直接读附魔等级;这里照本代原版的读法换算成与那些属性同一条曲线的值,调用方按属性的意思用。
+ * 身体上几项由附魔直接起作用的数值,读法只在这里。没有 {@code sneaking_speed}、{@code water_movement_efficiency}、
+ * {@code oxygen_bonus}、{@code submerged_mining_speed} 这些同名属性,原版在用到的地方直接读附魔等级;这里照原版的读法换算成
+ * 与那些属性同一条曲线的值,调用方按属性的意思用。
  */
 public final class BodyEnchantments {
 

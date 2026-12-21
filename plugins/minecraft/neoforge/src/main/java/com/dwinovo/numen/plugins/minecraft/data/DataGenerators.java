@@ -13,9 +13,8 @@ import net.neoforged.neoforge.data.event.GatherDataEvent;
  * Outputs land in {@code neoforge/src/generated/resources/}, already wired into
  * the main resource source set by the subproject's {@code build.gradle}.
  */
-// 1.20.6 has separate buses; GatherDataEvent is a mod-bus event, and NeoForge 20.6's EventBusSubscriber defaults
-// to the game bus (21.1 started picking the bus from the event type), so the mod bus is named here. It predates
-// the 1.21.4 Client/Server split.
+// The buses are separate: GatherDataEvent is a mod-bus event, and this NeoForge's EventBusSubscriber defaults
+// to the game bus, so the mod bus is named here. Data generation has no Client/Server split.
 @EventBusSubscriber(modid = Constants.MOD_ID, bus = EventBusSubscriber.Bus.MOD)
 public final class DataGenerators {
 

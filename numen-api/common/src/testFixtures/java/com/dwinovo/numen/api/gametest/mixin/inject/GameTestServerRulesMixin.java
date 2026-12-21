@@ -10,7 +10,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
- * 原版 GameTest 服务器的固定游戏规则补上火刻:1.21 起原版自己把 {@code doFireTick} 关了,本代只关了刷怪、天气与随机刻。
+ * 原版 GameTest 服务器的固定游戏规则补上火刻:原版只关了刷怪、天气与随机刻。
  * 摆在场地里的火不能在用例途中自己长或灭——寻路"账与世界对得上"的用例靠它。
  */
 @Mixin(GameTestServer.class)

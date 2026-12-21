@@ -145,7 +145,7 @@ public class SurvivalGameTests {
     @GameTest(template = "floor16", timeoutTicks = 200, batch = "numen_survival")
     public static void a_dimension_change_is_acknowledged(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
-        // 本代原版换维度没有指定落点的写法(1.21 起才有 DimensionTransition),只有穿门那一条;去末地不用找门,落点是固定的
+        // 原版换维度没有指定落点的写法,只有穿门那一条;去末地不用找门,落点是固定的
         // 末地出生点(ServerLevel.END_SPAWN_POINT),原版在那里摆一块黑曜石平台
         ServerLevel end = level.getServer().getLevel(net.minecraft.world.level.Level.END);
         helper.assertTrue(end != null, "this server has no end to travel to");
@@ -199,7 +199,7 @@ public class SurvivalGameTests {
             nether.setBlockAndUpdate(cell, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
         }
         NumenPlayer companion = plainCompanion(helper, new BlockPos(6, 2, 6));
-        // 本代原版换维度没有指定落点的写法(1.21 起才有 DimensionTransition);这条只要她落在封好的房里,用的是指令传送的那一条
+        // 原版换维度没有指定落点的写法;这条只要她落在封好的房里,用的是指令传送的那一条
         companion.teleportTo(nether, floor.getX() + 0.5, floor.getY() + 1, floor.getZ() + 0.5, 0.0f, 0.0f);
         int[] ticksAtStart = new int[1];
         Vec3[] start = new Vec3[1];
