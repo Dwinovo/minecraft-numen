@@ -63,10 +63,10 @@ public class PluginGameTests {
         ServerLevel level = helper.getLevel();
         NumenPlayer companion = spawnAt(helper, "gametest_charmed", new BlockPos(4, 2, 4), false);
         UUID self = companion.getUUID();
-        com.dwinovo.numen.api.NumenPlugins.register("gt", numen -> {
+        com.dwinovo.numen.api.NumenPlugins.register("gt_charm", numen -> {
             numen.answer(com.dwinovo.numen.api.Questions.ENTITY, "gt_charm",
                     com.dwinovo.numen.api.describe.Describer.<net.minecraft.world.entity.Entity>builder()
-                            .field("gt_charm", com.dwinovo.numen.api.sdk.LuaCodecs.of(String.class, "gt"),
+                            .field("gt_charm", com.dwinovo.numen.api.sdk.LuaCodecs.of(String.class, "gt_charm"),
                                     "The charm she wears.")
                             .everyTurn()
                             .read((her, entity) -> entity.getUUID().equals(self)
@@ -91,7 +91,7 @@ public class PluginGameTests {
                             && kept.get(0).text().startsWith("<event kind=\"gametest_charm_changed\"")
                             && kept.get(0).text().contains("slot=\"neck\""),
                     "the plugin's event did not go out as its own kind: " + GameTestKit.events(companion));
-            com.dwinovo.numen.api.NumenPlugins.roster().withdraw("gt");
+            com.dwinovo.numen.api.NumenPlugins.roster().withdraw("gt_charm");
             CompanionFactory.despawn(level.getServer(), companion);
         });
     }
