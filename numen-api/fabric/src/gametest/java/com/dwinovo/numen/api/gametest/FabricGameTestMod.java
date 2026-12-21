@@ -14,6 +14,9 @@ public final class FabricGameTestMod implements ModInitializer {
     public void onInitialize() {
         Registry.register(BuiltInRegistries.TEST_INSTANCE_TYPE, NumenTestInstance.TYPE, NumenTestInstance.CODEC);
         Registry.register(BuiltInRegistries.TEST_ENVIRONMENT_DEFINITION_TYPE, NumenTestEnvironment.TYPE, NumenTestEnvironment.CODEC);
+        // 用例要放进指令树的原生指令:树建一次是快照,只能在建树的这一刻登记
+        net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback.EVENT.register(
+                (dispatcher, buildContext, selection) -> GameTestCommands.registerAll(dispatcher));
         // Fabric 的联网协商只有 Fabric 的类看得见,这几条用例放在这里,不进模块的套件
         GameTestSuites.loaderTests(FabricHandshakeTests.class);
     }
