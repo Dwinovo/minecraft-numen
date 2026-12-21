@@ -258,10 +258,11 @@ public final class SpeechBubbleRenderer {
 
     /** 用游戏自己的断行:英文在词与词之间断,中文与过长的词按宽度断;超行数截断并补省略号。 */
     private static List<String> wrapToWidth(Font font, String text, int maxW, int maxLines) {
-        List<FormattedText> split = font.getSplitter().splitLines(text.replaceAll("\\s+", " ").trim(), maxW, Style.EMPTY);
+        String flat = text.replaceAll("\\s+", " ").trim();
+        List<FormattedText> split = font.getSplitter().splitLines(flat, maxW, Style.EMPTY);
         List<String> out = new ArrayList<>();
         for (int i = 0; i < Math.min(split.size(), maxLines); i++) {
-            out.add(split.get(i).getString().trim());
+            out.add(split.get(i).getString(flat.length()).trim());
         }
         if (split.size() > maxLines) {
             String last = out.get(out.size() - 1);

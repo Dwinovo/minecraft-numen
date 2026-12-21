@@ -35,7 +35,7 @@ public class NumenNeoForgeClient {
 
         // Mod bus — registration events.
         modBus.addListener(NumenNeoForgeClient::registerKeyMappings);
-        modBus.addListener(NumenNeoForgeClient::registerGuiLayers);
+        modBus.addListener(NumenNeoForgeClient::registerHudLayers);
         modBus.addListener(NumenNeoForgeClient::registerDebugRenderers);
         // Game bus — per-tick / disconnect.
         NeoForge.EVENT_BUS.addListener(NumenNeoForgeClient::onClientTick);
@@ -59,11 +59,11 @@ public class NumenNeoForgeClient {
         event.register(com.dwinovo.numen.api.client.NumenKeys.QUICK_VOICE);
     }
 
-    static void registerGuiLayers(net.neoforged.neoforge.client.event.RegisterGuiLayersEvent event) {
+    static void registerHudLayers(net.neoforged.neoforge.client.event.RegisterHudLayersEvent event) {
         // HUD:画哪几样、谁压着谁在 NumenHud 里排
         event.registerAboveAll(
                 Identifier.fromNamespaceAndPath(Constants.MOD_ID, "hud"),
-                (g, delta) -> com.dwinovo.numen.api.client.hud.NumenHud.render(g));
+                com.dwinovo.numen.api.client.hud.NumenHud::render);
     }
 
     static void onClientTick(net.neoforged.neoforge.client.event.ClientTickEvent.Post event) {

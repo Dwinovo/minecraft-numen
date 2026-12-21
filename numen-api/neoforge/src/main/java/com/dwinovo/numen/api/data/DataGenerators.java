@@ -1,7 +1,6 @@
 package com.dwinovo.numen.api.data;
 
 import com.dwinovo.numen.api.Constants;
-import net.minecraft.data.PackOutput;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.data.event.GatherDataEvent;
@@ -23,8 +22,7 @@ public final class DataGenerators {
 
     @SubscribeEvent
     public static void gatherData(GatherDataEvent.Client event) {
-        PackOutput output = event.getGenerator().getPackOutput();
-        event.getGenerator().addProvider(true, new ModLanguageProvider(output, "en_us"));
-        event.getGenerator().addProvider(true, new ModLanguageProvider(output, "zh_cn"));
+        event.addProvider(output -> new ModLanguageProvider(output, "en_us"));
+        event.addProvider(output -> new ModLanguageProvider(output, "zh_cn"));
     }
 }

@@ -14,14 +14,15 @@ import com.dwinovo.numen.api.sdk.Fn;
 import com.dwinovo.numen.api.sdk.Note;
 import com.dwinovo.numen.api.sdk.Pending;
 import com.dwinovo.numen.api.sdk.ServerCall;
-import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.ParseResults;
-import com.mojang.brigadier.context.ContextChain;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.brigadier.tree.CommandNode;
-import net.minecraft.commands.CommandSourceStack;
-import net.minecraft.network.chat.Component;
 import net.minecraft.commands.Commands;
+import net.minecraft.commands.ParseContext;
+import net.minecraft.commands.ServerPlayerSuggestionContext;
+import net.minecraft.commands.SuggestionBox;
+import net.minecraft.commands.suggestions.SuggestionContext;
+import net.minecraft.network.chat.Component;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -30,7 +31,7 @@ import java.util.List;
  * 原版与模组的指令,写法和玩家在聊天栏里敲的一样(前面的 {@code /} 可写可不写),以她自己的权限执行。
  *
  * <ol>
- *   <li><b>先解析</b>:以她的 {@code CommandSourceStack} 在服务器的指令树上解析。写不通(没有这条、服务器不让她用、参数写错)当场
+ *   <li><b>先解析</b>:以她的来源在服务器的指令树上解析。写不通(没有这条、服务器不让她用、参数写错)当场
  *       {@code bad_argument} 并附上用法,不打扰主人。能用哪些是服务器按她的权限等级定的,她的等级就是主人的({@link com.dwinovo.numen.api.config.Authority#commandPermissions}),这里不放宽也不收紧。</li>
  *   <li><b>过权限层</b>:执行一行指令是动作 {@code command(根名)},放行、问主人、拒绝由权限层裁决。</li>
  *   <li><b>执行</b>:{@link Commands#performPrefixedCommand},和玩家在聊天栏里敲的是同一条路,加载器的指令事件照常。来源是她自己的,
@@ -79,43 +80,47 @@ public final class CommandApi {
             throw new ApiError(ErrorKind.BAD_ARGUMENT, "there is no command to run.", Call.of("minecraft.run_command", HELP));
         }
         NumenPlayer her = call.her();
-        CommandDispatcher<CommandSourceStack> dispatcher = her.level().getServer().getCommands().getDispatcher();
-        String problem = problem(dispatcher, line, her.createCommandSourceStack());
+        Commands commands = her.level().getServer().getCommands();
+        String problem = problem(commands, line, ParseContext.of(her), new ServerPlayerSuggestionContext(her));
         if (problem != null) {
             throw new ApiError(ErrorKind.BAD_ARGUMENT, problem, null);
         }
         String ran = line;
-        return call.authorize(Action.command(line, dispatcher.getRoot())).then(allowed -> perform(her, ran));
+        return call.authorize(Action.command(line, root(commands, her))).then(allowed -> perform(her, ran));
+    }
+
+    /** 指令树的根,按她的来源看(她的权限集滤过的那一份,和她的客户端手里的同一棵)。 */
+    private static CommandNode<SuggestionContext> root(Commands commands, NumenPlayer her) {
+        return commands.suggestionBox().parse("", new ServerPlayerSuggestionContext(her)).parseResults().getContext()
+                .getRootNode();
     }
 
     /**
-     * 这一行指令她此刻写不写得通;写得通返回 null。和服务器执行前做的是同一道检查,写不通时依次是 {@code error:} 为什么——根不存在、
+     * 这一行指令她此刻写不写得通;写得通返回 null。{@code parsing} 是执行用的来源(和服务器执行前做的是同一道检查),{@code asker} 是
+     * 补全与用法用的、同一个人的来源。写不通时依次是 {@code error:} 为什么——根不存在、
      * 服务器不让她用这条、还是参数写错;{@code usage:} 这条的用法;{@code hint:} "你是不是要写"({@link Completions#didYouMean}),没有
      * 就是原版的 {@code help}。
      */
-    public static String problem(CommandDispatcher<CommandSourceStack> dispatcher, String line, CommandSourceStack her) {
-        ParseResults<CommandSourceStack> parse = dispatcher.parse(line, her);
+    public static String problem(Commands commands, String line, ParseContext parsing, SuggestionContext asker) {
         try {
-            Commands.validateParseResults(parse);
-            if (ContextChain.tryFlatten(parse.getContext().build(line)).isEmpty()) {
-                throw CommandSyntaxException.BUILT_IN_EXCEPTIONS.dispatcherUnknownCommand()
-                        .createWithContext(parse.getReader());
-            }
+            commands.parseBox().parse(line, parsing).unpack();
             return null;
         } catch (CommandSyntaxException e) {
+            ParseResults<SuggestionContext> parse = commands.suggestionBox().parse(line, asker).parseResults();
+            CommandNode<SuggestionContext> root = parse.getContext().getRootNode();
             String helpHint = "`" + Call.of("minecraft.run_command", HELP) + "` lists the commands you can run.";
-            String root = line.split(" ", 2)[0];
-            CommandNode<CommandSourceStack> node = dispatcher.getRoot().getChild(root);
+            String word = line.split(" ", 2)[0];
+            CommandNode<SuggestionContext> node = root.getChild(word);
             String nearest = Completions.didYouMean(parse);
             String hint = nearest.isEmpty() ? helpHint : nearest;
             if (node == null) {
-                return Problem.of("there is no /" + root + " command on this server", null, hint);
+                return Problem.of("there is no /" + word + " command on this server", null, hint);
             }
-            if (!node.canUse(her)) {
-                return Problem.of("the server does not let you use /" + root, null, helpHint);
+            if (!node.canUse(asker)) {
+                return Problem.of("the server does not let you use /" + word, null, helpHint);
             }
             return Problem.of(e.getMessage(), Call.of("minecraft.run_command",
-                    dispatcher.getSmartUsage(dispatcher.getRoot(), her).get(node)), hint);
+                    commands.suggestionBox().getSmartUsage(root, asker).get(node)), hint);
         }
     }
 
@@ -125,10 +130,9 @@ public final class CommandApi {
      * @throws ApiError {@link ErrorKind#FAILED}:没跑成,说它说了什么
      */
     private static Ran perform(NumenPlayer her, String line) {
-        CommandDispatcher<CommandSourceStack> dispatcher = her.level().getServer().getCommands().getDispatcher();
         String[] words = line.split(" ", 2);
         if (words[0].equals(HELP)) {
-            return help(her, dispatcher, line, words.length == 2 ? words[1] : "");
+            return help(her, line, words.length == 2 ? words[1] : "");
         }
         Echo.Outcome done = Echo.asHer(her, line);
         List<String> output = new ArrayList<>(done.lines());
@@ -145,9 +149,10 @@ public final class CommandApi {
      * 被别的帮助占着,那一条说的不是这棵树。用法一行一条({@link BrigadierHelp#usage},原版 {@code help} 的写法),
      * 带了指令的,再接上从 Brigadier 挖出的参数类型、例子与接下来能写什么。
      */
-    private static Ran help(NumenPlayer her, CommandDispatcher<CommandSourceStack> dispatcher, String line, String command) {
-        CommandSourceStack source = her.createCommandSourceStack();
-        List<String> usage = BrigadierHelp.usage(dispatcher, command, source);
+    private static Ran help(NumenPlayer her, String line, String command) {
+        SuggestionBox box = her.level().getServer().getCommands().suggestionBox();
+        SuggestionContext source = new ServerPlayerSuggestionContext(her);
+        List<String> usage = BrigadierHelp.usage(box, command, source);
         if (usage == null) {
             throw new ApiError(ErrorKind.FAILED, "/" + line + " failed: "
                     + Component.translatable("commands.help.failed").getString(), null);
@@ -155,7 +160,7 @@ public final class CommandApi {
         List<String> output = new ArrayList<>(usage);
         int result = output.size();
         if (!command.isEmpty()) {
-            BrigadierHelp.mine(dispatcher, command, source).lines().filter(l -> !l.isBlank()).forEach(output::add);
+            BrigadierHelp.mine(box, command, source).lines().filter(l -> !l.isBlank()).forEach(output::add);
         }
         return new Ran("/" + line, List.copyOf(output), result);
     }

@@ -31,7 +31,7 @@ import com.dwinovo.numen.api.mind.Slot;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.PlayerFaceExtractor;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.client.resources.DefaultPlayerSkin;
 import net.minecraft.world.entity.player.PlayerSkin;
 import net.minecraft.client.resources.language.I18n;
@@ -289,7 +289,7 @@ public final class SetupPage {
                 {4 - arm, 8, arm, 12, 44, 36}, {12, 8, arm, 12, 52, 52},
                 {4, 20, 4, 12, 4, 36}, {8, 20, 4, 12, 4, 52}};
         for (int[] q : parts) {
-            g.blit(RenderPipelines.GUI_TEXTURED, tex, q[0], q[1], q[4], q[5], q[2], q[3], q[2], q[3], 64, 64);
+            g.blit(GuiPipeline.TEXTURED, tex, q[0], q[1], q[4], q[5], q[2], q[3], q[2], q[3], 64, 64);
         }
     }
 

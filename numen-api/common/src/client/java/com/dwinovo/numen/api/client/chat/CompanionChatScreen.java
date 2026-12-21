@@ -205,14 +205,14 @@ public class CompanionChatScreen extends Screen {
     }
 
     @Override
-    public void extractBackground(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTicks) {
+    public void extractBackground(GuiGraphicsExtractor g) {
         // 刻意留空:super.extractRenderState 默认会画菜单模糊+压暗遮罩,面对面说话
         // 不该把世界糊掉——她就站在你面前
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTicks) {
-        int vx = (int) Math.floor(space.virtual(mouseX)), vy = (int) Math.floor(space.virtual(mouseY));
+    public void extractRenderState(GuiGraphicsExtractor g) {
+        int vx = (int) Math.floor(space.virtual(g.mouseX())), vy = (int) Math.floor(space.virtual(g.mouseY()));
         long now = System.currentTimeMillis();
         draw(g, vx, vy, now);
         String tip = inputBar.tooltipAt(vx, vy);

@@ -16,8 +16,10 @@ import net.minecraft.SharedConstants;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.RegistryAccess;
+import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.tags.TagLoader;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.NbtIo;
@@ -204,8 +206,11 @@ final class RegionWorld implements WorldSnapshot.Sections {
     private static RegistryAccess loadWorldgen() {
         try (MultiPackResourceManager data = new MultiPackResourceManager(PackType.SERVER_DATA,
                 List.of(ServerPacksSource.createVanillaPackSource().fullResources()))) {
-            return RegistryDataLoader.load(data, RegistryAccess.fromRegistryOfRegistries(BuiltInRegistries.REGISTRY).listRegistries().toList(),
-                    RegistryDataLoader.WORLD_REGISTRIES, Runnable::run).join();
+            // 服务器读世界生成数据前先读静态注册表的标签(附魔等条目引用物品标签,标签读不到就读不下来),与 WorldLoader 同一串
+            RegistryAccess.Frozen statics = RegistryAccess.fromRegistryOfRegistries(BuiltInRegistries.REGISTRY);
+            List<Registry.PendingTags<?>> tags = TagLoader.loadTagsForExistingRegistries(data, statics);
+            return RegistryDataLoader.load(data, TagLoader.buildUpdatedLookups(statics, tags), RegistryDataLoader.WORLD_REGISTRIES,
+                    Runnable::run).join();
         }
     }
 }

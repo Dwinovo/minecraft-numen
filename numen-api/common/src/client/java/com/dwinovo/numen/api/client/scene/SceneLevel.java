@@ -20,7 +20,6 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.AbortableIterationConsumer;
-import net.minecraft.util.Mth;
 import net.minecraft.util.random.WeightedList;
 import net.minecraft.world.Difficulty;
 import net.minecraft.world.TickRateManager;
@@ -95,7 +94,7 @@ final class SceneLevel extends Level implements BlockAndTintGetter {
 
     SceneLevel(Scene scene, ClientPacketListener connection) {
         super(new ClientLevel.ClientLevelData(Difficulty.PEACEFUL, false, false), scene.dimension(),
-                connection.registryAccess(), scene.dimensionType(), true, false, 0L, 1000000);
+                connection.registryAccess(), scene.dimensionType(), true, 1000000);
         this.scene = scene;
         this.connection = connection;
         this.cardinalLight = scene.dimensionType().value().cardinalLightType();
@@ -315,14 +314,14 @@ final class SceneLevel extends Level implements BlockAndTintGetter {
     }
 
     @Override
-    public Holder<Biome> getUncachedNoiseBiome(int quartX, int quartY, int quartZ) {
-        return biomeOfColumn(quartX << 2, quartZ << 2);
+    public Holder<Biome> getUncachedBiome(int x, int y, int z) {
+        return biomeOfColumn(x, z);
     }
 
     /** 这一列的群系;列在盒子外夹到边上。 */
     private Holder<Biome> biomeOfColumn(int x, int z) {
-        int column = Mth.clamp(z - scene.min().getZ(), 0, scene.sizeZ() - 1) * scene.sizeX()
-                + Mth.clamp(x - scene.min().getX(), 0, scene.sizeX() - 1);
+        int column = Math.clamp(z - scene.min().getZ(), 0, scene.sizeZ() - 1) * scene.sizeX()
+                + Math.clamp(x - scene.min().getX(), 0, scene.sizeX() - 1);
         return scene.biomes().get(scene.columns()[column]);
     }
 
@@ -419,8 +418,8 @@ final class SceneLevel extends Level implements BlockAndTintGetter {
         }
 
         @Override
-        public Holder<Biome> getNoiseBiome(int quartX, int quartY, int quartZ) {
-            return scene.getUncachedNoiseBiome(quartX, quartY, quartZ);
+        public Holder<Biome> getBiome(int x, int y, int z) {
+            return scene.getUncachedBiome(x, y, z);
         }
 
         @Override
@@ -515,11 +514,6 @@ final class SceneLevel extends Level implements BlockAndTintGetter {
     @Override
     public net.minecraft.world.level.storage.LevelData.RespawnData getRespawnData() {
         return levelData.getRespawnData();
-    }
-
-    @Override
-    public String gatherChunkSourceStats() {
-        return chunks.gatherStats();
     }
 
     @Nullable

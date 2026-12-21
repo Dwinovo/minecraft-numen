@@ -1,7 +1,6 @@
 package com.dwinovo.numen.api.scene;
 
 import com.dwinovo.numen.api.agent.llm.PictureGate;
-import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.Optional;
@@ -106,7 +105,7 @@ public record SceneCamera(Vec3 centre, Vec3 position, float yaw, float pitch, Pr
     private static SceneCamera above(int range, Vec3 centre) {
         Vec3 position = new Vec3(centre.x, centre.y + range + ABOVE_CLEARANCE, centre.z);
         double halfWidth = range + ABOVE_MARGIN;
-        int size = Mth.clamp((int) Math.round(2 * halfWidth * ABOVE_PIXELS_PER_BLOCK), ABOVE_MIN_SIZE, ABOVE_MAX_SIZE);
+        int size = Math.clamp((int) Math.round(2 * halfWidth * ABOVE_PIXELS_PER_BLOCK), ABOVE_MIN_SIZE, ABOVE_MAX_SIZE);
         return new SceneCamera(centre, position, ABOVE_YAW, ABOVE_PITCH, new Projection.Orthographic((float) halfWidth),
                 size, size, true, ABOVE_FACING);
     }

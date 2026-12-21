@@ -131,9 +131,9 @@ public class CompanionWheelScreen extends Screen implements CrosshairCover {
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTicks) {
+    public void extractRenderState(GuiGraphicsExtractor g) {
         // 崩溃护栏:轮盘渲染出错直接关盘,不带走游戏
-        if (!SafeUi.run("wheel-render", () -> renderInner(g, mouseX, mouseY))) {
+        if (!SafeUi.run("wheel-render", () -> renderInner(g, g.mouseX(), g.mouseY()))) {
             onClose();
         }
     }
@@ -193,7 +193,7 @@ public class CompanionWheelScreen extends Screen implements CrosshairCover {
     }
 
     @Override
-    public void extractBackground(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTicks) {
+    public void extractBackground(GuiGraphicsExtractor g) {
         // 刻意留空:轮盘不压暗、不模糊世界
     }
 

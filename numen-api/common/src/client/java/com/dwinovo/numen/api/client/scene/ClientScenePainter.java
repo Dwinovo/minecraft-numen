@@ -11,22 +11,20 @@ import com.dwinovo.numen.api.scene.ScenePainter;
 import com.dwinovo.numen.api.scene.SceneRequest;
 import com.dwinovo.numen.api.scene.Shot;
 import com.mojang.renderpearl.api.GpuFormat;
-import com.mojang.renderpearl.api.pipeline.IndexType;
 import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
 import com.mojang.blaze3d.ProjectionType;
 import com.mojang.renderpearl.api.buffers.GpuBuffer;
 import com.mojang.renderpearl.api.buffers.GpuBufferSlice;
-import com.mojang.renderpearl.api.pipeline.RenderPipeline;
+import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.blaze3d.pipeline.TextureTarget;
 import com.mojang.blaze3d.platform.Lighting;
 import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.renderpearl.api.device.GpuDevice;
 import com.mojang.renderpearl.api.commands.RenderPass;
 import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.vertex.BufferBuilder;
+import com.mojang.blaze3d.vertex.SectionBufferBuilder;
 import com.mojang.blaze3d.vertex.MeshData;
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.blaze3d.vertex.VertexSorting;
 import net.minecraft.util.Util;
 import net.minecraft.client.Camera;
@@ -44,7 +42,6 @@ import net.minecraft.client.renderer.SubmitNodeStorage;
 import net.minecraft.client.renderer.feature.FeatureRenderDispatcher;
 import net.minecraft.client.renderer.ProjectionMatrixBuffer;
 import net.minecraft.client.renderer.SectionBufferBuilderPack;
-import net.minecraft.client.renderer.block.BlockAndTintGetter;
 import net.minecraft.client.renderer.block.BlockQuadOutput;
 import net.minecraft.client.renderer.block.FluidRenderer;
 import net.minecraft.client.renderer.block.ModelBlockRenderer;
@@ -61,7 +58,10 @@ import net.minecraft.world.level.dimension.DimensionType;
 import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.phys.Vec3;
 import com.mojang.renderpearl.api.textures.FilterMode;
-import net.minecraft.client.renderer.texture.AbstractTexture;
+import net.minecraft.client.renderer.texture.TextureHandle;
+import net.minecraft.client.renderer.BindGroupLayouts;
+import net.minecraft.client.renderer.RenderPassLayouts;
+import org.lwjgl.system.MemoryUtil;
 import net.minecraft.client.renderer.texture.TextureAtlas;
 import org.joml.Matrix4f;
 import org.joml.Matrix4fStack;
@@ -71,7 +71,9 @@ import org.joml.Vector4f;
 
 import java.awt.image.BufferedImage;
 import java.util.ArrayList;
-import java.util.LinkedHashMap;
+import java.nio.ByteBuffer;
+import java.util.Comparator;
+import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -105,64 +107,94 @@ public final class ClientScenePainter implements ScenePainter {
     private record Prepared(Scene scene, SceneLevel level, SceneEntities.Result entities, List<String> blockEntitiesNotRebuilt,
                             SceneCamera camera, IBlockMeshing.Mesher mesher, long took) {}
 
-    /** 第二段出的网格:每个有内容的区块层一份,还没画出来;画完(或画失败)由第三段放掉没画的与缓冲。 */
-    private record Meshed(SectionBufferBuilderPack pack, Map<ChunkSectionLayer, MeshData> layers, long took) {
+    /**
+     * 一个区段里一个区块层的网格。顶点里的位置是区段内的(游戏的地形着色器把区段原点加上去),所以网格按区段一份一份出;
+     * 数据拷出了出网格用的缓冲,缓冲可以接着出下一份。
+     */
+    private record Part(BlockPos origin, ChunkSectionLayer layer, ByteBuffer vertices, ByteBuffer indices,
+                        MeshData.DrawState state) {
+
+        void close() {
+            MemoryUtil.memFree(vertices);
+            if (indices != null) {
+                MemoryUtil.memFree(indices);
+            }
+        }
+    }
+
+    /** 第二段出的网格:每个区段每个有内容的区块层一份,还没画出来;画完(或画失败)由第三段放掉。 */
+    private record Meshed(List<Part> parts, long took) {
 
         /**
          * 画这一层并放掉它的网格;这一层没有内容就什么也不画。与游戏画区块层同一套:这一层自己的管线、方块图集与光照贴图,
-         * 画进 {@code target};网格里的坐标已是相机相对的,所以模型偏移是零。
+         * 画进 {@code target};每个区段带着自己的原点(区段信息),相机的位置在全局设置里。
          */
         void draw(ChunkSectionLayer layer, TextureTarget target) {
-            MeshData mesh = layers.remove(layer);
-            if (mesh == null) {
+            List<Part> ofLayer = parts.stream().filter(part -> part.layer() == layer).toList();
+            if (ofLayer.isEmpty()) {
                 return;
             }
-            try (mesh) {
-                RenderPipeline pipeline = layer.pipeline(false);
-                GpuDevice device = RenderSystem.getDevice();
-                GpuBuffer vertices = device.createBuffer(() -> "numen look vertices", GpuBuffer.USAGE_VERTEX, mesh.vertexBuffer());
-                GpuBuffer indices;
-                IndexType indexType;
-                if (mesh.indexBuffer() == null) {
-                    RenderSystem.AutoStorageIndexBuffer sequential = RenderSystem.getSequentialBuffer(mesh.drawState().primitiveTopology());
-                    indices = sequential.getBuffer(mesh.drawState().indexCount());
-                    indexType = sequential.type();
-                } else {
-                    indices = device.createBuffer(() -> "numen look indices", GpuBuffer.USAGE_INDEX, mesh.indexBuffer());
-                    indexType = mesh.drawState().indexType();
+            GpuDevice device = RenderSystem.getDevice();
+            RenderSystem.AutoStorageIndexBuffer sequential = RenderSystem.getSequentialBuffer(PrimitiveTopology.QUADS);
+            sequential.requestIndexCount(ofLayer.stream().mapToInt(part -> part.state().indexCount()).max().getAsInt());
+            sequential.resizeToRequestedIndexCount();
+            TextureHandle blocks = Minecraft.getInstance().getTextureManager().getTexture(TextureAtlas.LOCATION_BLOCKS);
+            int formatBytes = BindGroupLayouts.TERRAIN_VERTEX_TEXEL_FORMAT.blockSize();
+            DynamicGpuData.ChunkSectionInfo[] infos = new DynamicGpuData.ChunkSectionInfo[ofLayer.size()];
+            List<GpuBuffer> vertexBuffers = new ArrayList<>();
+            List<GpuBuffer> indexBuffers = new ArrayList<>();
+            try {
+                for (int i = 0; i < infos.length; i++) {
+                    Part part = ofLayer.get(i);
+                    // 区段的网格是:每面的数据,接着是这些面用到的四边形;两段各以一个纹素为单位
+                    long faces = part.state().indexCount() / 6;
+                    int bakedStart = (int) (faces * layer.vertexBufferFaceSize() / formatBytes);
+                    infos[i] = new DynamicGpuData.ChunkSectionInfo(part.origin().getX(), part.origin().getY(),
+                            part.origin().getZ(), 1f, 0, bakedStart);
+                    vertexBuffers.add(device.createBuffer(() -> "numen look vertices", GpuBuffer.USAGE_UNIFORM_TEXEL_BUFFER,
+                            part.vertices()));
+                    indexBuffers.add(part.indices() == null ? null
+                            : device.createBuffer(() -> "numen look indices", GpuBuffer.USAGE_INDEX, part.indices()));
                 }
-                AbstractTexture blocks = Minecraft.getInstance().getTextureManager().getTexture(TextureAtlas.LOCATION_BLOCKS);
-                // 网格里的坐标已是相机相对的:区块原点是零,模型视图是此刻栈顶的旋转
+                // 网格里的位置在区段内:模型视图是此刻栈顶的旋转,相机在全局设置里
                 GpuBufferSlice terrain = RenderSystem.getDynamicUniforms().writeTerrainTransform(
-                        RenderSystem.getModelViewMatrixCopy(), blocks.getTextureView().getWidth(0), blocks.getTextureView().getHeight(0));
-                GpuBufferSlice section = RenderSystem.getDynamicUniforms().writeChunkSections(
-                        new DynamicGpuData.ChunkSectionInfo(0, 0, 0, 1f))[0];
+                        RenderSystem.getModelViewMatrixCopy(), blocks.textureView().getWidth(0), blocks.textureView().getHeight(0));
+                GpuBufferSlice[] sections = RenderSystem.getDynamicUniforms().writeChunkSections(infos);
                 try (RenderPass pass = device.createCommandEncoder().createRenderPass(
-                        () -> "numen " + layer.label(), target.getColorTextureView(), Optional.empty(),
-                        target.getDepthTextureView(), OptionalDouble.empty())) {
+                        () -> "numen " + layer.label(), RenderPassLayouts.COLOR_DEPTH, target.getColorTextureView(),
+                        Optional.empty(), target.getDepthTextureView(), OptionalDouble.empty())) {
                     RenderSystem.bindDefaultUniforms(pass);
-                    pass.setPipeline(RenderSystem.getCompiledPipeline(pipeline));
+                    RenderPipeline pipeline = layer.pipeline(false, false, false, false, null, false);
+                    pass.setPipeline(RenderSystem.getCompiledPipeline(pipeline, pass.activeSubpass()));
                     pass.setUniform("TerrainUniform", terrain);
-                    pass.setUniform("Sampler0", blocks.getTextureView(), blocks.getSampler());
+                    pass.setUniform("Sampler0", blocks.textureView(), blocks.sampler());
                     pass.setUniform("Sampler2", Minecraft.getInstance().gameRenderer.lightmap(),
                             RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR));
-                    pass.setUniform("ChunkSection", section);
-                    pass.setVertexBuffer(0, vertices.slice());
-                    pass.setIndexBuffer(indices, indexType);
-                    pass.drawIndexed(mesh.drawState().indexCount(), 1, 0, 0, 0);
-                } finally {
-                    // 命令还没执行完,缓冲等栅栏过了再放
-                    RenderSystem.queueFencedTask(vertices::close);
-                    if (mesh.indexBuffer() != null) {
-                        RenderSystem.queueFencedTask(indices::close);
+                    for (int i = 0; i < infos.length; i++) {
+                        Part part = ofLayer.get(i);
+                        pass.setUniform("TerrainVertexBuffer", vertexBuffers.get(i));
+                        pass.setUniform("ChunkSection", sections[i]);
+                        if (indexBuffers.get(i) == null) {
+                            pass.setIndexBuffer(sequential.getBuffer(), sequential.type());
+                        } else {
+                            pass.setIndexBuffer(indexBuffers.get(i), part.state().indexType());
+                        }
+                        pass.drawIndexed(part.state().indexCount(), 1, 0, 0, 0);
                     }
                 }
+            } finally {
+                // 命令还没执行完,缓冲等栅栏过了再放
+                vertexBuffers.forEach(buffer -> RenderSystem.queueFencedTask(buffer::close));
+                indexBuffers.stream().filter(java.util.Objects::nonNull)
+                        .forEach(buffer -> RenderSystem.queueFencedTask(buffer::close));
+                parts.removeAll(ofLayer);
+                ofLayer.forEach(Part::close);
             }
         }
 
         void close() {
-            layers.values().forEach(MeshData::close);
-            pack.close();
+            parts.forEach(Part::close);
+            parts.clear();
         }
     }
 
@@ -224,132 +256,93 @@ public final class ClientScenePainter implements ScenePainter {
     // ---- 第二段:工作线程。方块与流体出网格 ----
 
     /**
-     * 盒子里每一格方块用方块渲染器出网格,流体用流体渲染器;坐标都减去相机位置,和实体、方块实体的画法一致。写进游戏区块编译用的
-     * {@link SectionBufferBuilderPack}(每个区块层一块缓冲,用到哪层才开哪层),最后每层出成一份网格,半透明层按到原点的距离排好。
-     * 只往内存里写,不碰 GL(原版自己也是在工作线程上这样出区块网格的)。
+     * 盒子里每一格方块用方块渲染器出网格,流体用流体渲染器。顶点里的位置是区段内的,所以一个区段一个区段地出:写进游戏区块编译
+     * 用的 {@link SectionBufferBuilderPack}(每个区块层一块缓冲,用到哪层才开哪层),每层出成一份网格拷走,缓冲接着出下一个区段。
+     * 半透明层按区段内相机的位置排好;各区段的半透明网格画的时候由远到近。只往内存里写,不碰 GL(原版自己也是在工作线程上这样
+     * 出区块网格的)。
      */
     private static Meshed meshBlocks(Prepared prepared) {
         long start = System.nanoTime();
         Scene scene = prepared.scene();
         SceneLevel level = prepared.level();
         Vec3 camera = prepared.camera().position();
-        SectionBufferBuilderPack pack = new SectionBufferBuilderPack();
-        Map<ChunkSectionLayer, BufferBuilder> builders = new LinkedHashMap<>();
-        Function<ChunkSectionLayer, BufferBuilder> layerOf = layer -> builders.computeIfAbsent(layer,
-                key -> new BufferBuilder(pack.buffer(key), PrimitiveTopology.QUADS, key.vertexFormat()));
-        BlockQuadOutput quadOutput = (x, y, z, quad, instance) ->
-                layerOf.apply(quad.materialInfo().layer()).putBlockBakedQuad(x, y, z, quad, instance);
-        BlockQuadOutput opaqueQuadOutput = (x, y, z, quad, instance) ->
-                layerOf.apply(ChunkSectionLayer.SOLID).putBlockBakedQuad(x, y, z, quad, instance);
-        Map<ChunkSectionLayer, MeshData> layers = new LinkedHashMap<>();
-        Meshed meshed = null;
-        try {
+        List<Part> parts = new ArrayList<>();
+        try (SectionBufferBuilderPack pack = new SectionBufferBuilderPack()) {
             Minecraft game = Minecraft.getInstance();
             FluidRenderer fluids = new FluidRenderer(game.getModelManager().getFluidStateModelSet());
             boolean cutoutLeaves = game.options.cutoutLeaves().get();
-            BlockAndTintGetter blocks = level;
+            BlockPos min = scene.min();
+            BlockPos max = min.offset(scene.sizeX() - 1, scene.sizeY() - 1, scene.sizeZ() - 1);
             BlockPos.MutableBlockPos at = new BlockPos.MutableBlockPos();
-            for (int y = 0; y < scene.sizeY(); y++) {
-                for (int z = 0; z < scene.sizeZ(); z++) {
-                    for (int x = 0; x < scene.sizeX(); x++) {
-                        at.set(scene.min().getX() + x, scene.min().getY() + y, scene.min().getZ() + z);
-                        BlockState state = level.getBlockState(at);
-                        if (state.isAir()) {
-                            continue;
+            for (int sectionY = min.getY() >> 4; sectionY <= max.getY() >> 4; sectionY++) {
+                for (int sectionZ = min.getZ() >> 4; sectionZ <= max.getZ() >> 4; sectionZ++) {
+                    for (int sectionX = min.getX() >> 4; sectionX <= max.getX() >> 4; sectionX++) {
+                        BlockPos origin = new BlockPos(sectionX << 4, sectionY << 4, sectionZ << 4);
+                        Map<ChunkSectionLayer, SectionBufferBuilder> builders = new EnumMap<>(ChunkSectionLayer.class);
+                        Function<ChunkSectionLayer, SectionBufferBuilder> layerOf = layer -> builders.computeIfAbsent(layer,
+                                key -> new SectionBufferBuilder(pack.buffer(key), PrimitiveTopology.QUADS, key));
+                        BlockQuadOutput quadOutput = (x, y, z, quad, instance) ->
+                                layerOf.apply(quad.materialInfo().layer()).addQuad(x, y, z, quad, instance);
+                        BlockQuadOutput opaqueQuadOutput = (x, y, z, quad, instance) ->
+                                layerOf.apply(ChunkSectionLayer.SOLID).addQuad(x, y, z, quad, instance);
+                        FluidRenderer.Output fluidOutput = (layer, x, y, z, quad, color, brightness, lightCoords) ->
+                                layerOf.apply(layer).addFluidQuad(x, y, z, quad, color, brightness, lightCoords);
+                        for (int y = Math.max(min.getY(), origin.getY()); y <= Math.min(max.getY(), origin.getY() + 15); y++) {
+                            for (int z = Math.max(min.getZ(), origin.getZ()); z <= Math.min(max.getZ(), origin.getZ() + 15); z++) {
+                                for (int x = Math.max(min.getX(), origin.getX()); x <= Math.min(max.getX(), origin.getX() + 15); x++) {
+                                    at.set(x, y, z);
+                                    BlockState state = level.getBlockState(at);
+                                    if (state.isAir()) {
+                                        continue;
+                                    }
+                                    FluidState fluid = state.getFluidState();
+                                    if (!fluid.isEmpty()) {
+                                        fluids.tesselate(level, at, fluidOutput, state, fluid);
+                                    }
+                                    if (state.getRenderShape() == RenderShape.MODEL) {
+                                        prepared.mesher().mesh(state, at, x & 15, y & 15, z & 15,
+                                                ModelBlockRenderer.forceOpaque(cutoutLeaves, state) ? opaqueQuadOutput : quadOutput);
+                                    }
+                                }
+                            }
                         }
-                        FluidState fluid = state.getFluidState();
-                        if (!fluid.isEmpty()) {
-                            // 流体渲染器写的是区段内的坐标:包一层平移到场景里的位置
-                            float dx = (float) ((at.getX() & ~15) - camera.x);
-                            float dy = (float) ((at.getY() & ~15) - camera.y);
-                            float dz = (float) ((at.getZ() & ~15) - camera.z);
-                            fluids.tesselate(level, at, layer -> new Shifted(layerOf.apply(layer), dx, dy, dz), state, fluid);
-                        }
-                        if (state.getRenderShape() == RenderShape.MODEL) {
-                            prepared.mesher().mesh(state, at, (float) (at.getX() - camera.x), (float) (at.getY() - camera.y),
-                                    (float) (at.getZ() - camera.z),
-                                    ModelBlockRenderer.forceOpaque(cutoutLeaves, state) ? opaqueQuadOutput : quadOutput);
+                        Vector3f cameraInSection = new Vector3f((float) (camera.x - origin.getX()),
+                                (float) (camera.y - origin.getY()), (float) (camera.z - origin.getZ()));
+                        for (Map.Entry<ChunkSectionLayer, SectionBufferBuilder> one : builders.entrySet()) {
+                            MeshData mesh = one.getValue().build();
+                            if (mesh == null) {
+                                continue;
+                            }
+                            try (mesh) {
+                                if (one.getKey() == ChunkSectionLayer.TRANSLUCENT) {
+                                    mesh.sortQuads(pack.buffer(ChunkSectionLayer.TRANSLUCENT),
+                                            VertexSorting.byDistance(cameraInSection), ChunkSectionLayer.TRANSLUCENT);
+                                }
+                                parts.add(copyOf(origin, one.getKey(), mesh));
+                            }
                         }
                     }
                 }
             }
-            for (Map.Entry<ChunkSectionLayer, BufferBuilder> one : builders.entrySet()) {
-                MeshData mesh = one.getValue().build();
-                if (mesh == null) {
-                    continue;
-                }
-                layers.put(one.getKey(), mesh);
-                if (one.getKey() == ChunkSectionLayer.TRANSLUCENT) {
-                    // 网格已是相机相对坐标:按到原点的距离排,和画的时候设的排序一致
-                    mesh.sortQuads(pack.buffer(ChunkSectionLayer.TRANSLUCENT), VertexSorting.DISTANCE_TO_ORIGIN);
-                }
-            }
-            meshed = new Meshed(pack, layers, System.nanoTime() - start);
-            return meshed;
-        } finally {
-            if (meshed == null) {
-                layers.values().forEach(MeshData::close);
-                pack.close();
-            }
+            // 半透明的区段由远到近:区段中心到相机
+            parts.sort(Comparator.comparingDouble((Part part) -> -part.origin().offset(8, 8, 8).distToCenterSqr(camera)));
+            return new Meshed(parts, System.nanoTime() - start);
+        } catch (Throwable failed) {
+            parts.forEach(Part::close);
+            throw failed;
         }
     }
 
-    /** 流体渲染器写的顶点是区段内的坐标;这里平移到场景里的位置。 */
-    private record Shifted(VertexConsumer to, float dx, float dy, float dz) implements VertexConsumer {
-
-        @Override
-        public VertexConsumer addVertex(float x, float y, float z) {
-            to.addVertex(x + dx, y + dy, z + dz);
-            return this;
+    /** 把一份网格的数据拷出出网格用的缓冲,让缓冲可以接着出下一份。 */
+    private static Part copyOf(BlockPos origin, ChunkSectionLayer layer, MeshData mesh) {
+        ByteBuffer vertices = MemoryUtil.memAlloc(mesh.vertexBuffer().remaining());
+        vertices.put(mesh.vertexBuffer().duplicate()).flip();
+        ByteBuffer indices = null;
+        if (mesh.indexBuffer() != null) {
+            indices = MemoryUtil.memAlloc(mesh.indexBuffer().remaining());
+            indices.put(mesh.indexBuffer().duplicate()).flip();
         }
-
-        @Override
-        public VertexConsumer setColor(int red, int green, int blue, int alpha) {
-            to.setColor(red, green, blue, alpha);
-            return this;
-        }
-
-        @Override
-        public VertexConsumer setColor(int argb) {
-            to.setColor(argb);
-            return this;
-        }
-
-        @Override
-        public VertexConsumer setUv(float u, float v) {
-            to.setUv(u, v);
-            return this;
-        }
-
-        @Override
-        public VertexConsumer setUv1(int u, int v) {
-            to.setUv1(u, v);
-            return this;
-        }
-
-        @Override
-        public VertexConsumer setUv2(int u, int v) {
-            to.setUv2(u, v);
-            return this;
-        }
-
-        @Override
-        public VertexConsumer setUv3(float u, float v) {
-            to.setUv3(u, v);
-            return this;
-        }
-
-        @Override
-        public VertexConsumer setNormal(float x, float y, float z) {
-            to.setNormal(x, y, z);
-            return this;
-        }
-
-        @Override
-        public VertexConsumer setLineWidth(float width) {
-            to.setLineWidth(width);
-            return this;
-        }
+        return new Part(origin, layer, vertices, indices, mesh.drawState());
     }
 
     // ---- 第三段:客户端线程。画、标代号、读回 ----
@@ -406,10 +399,10 @@ public final class ClientScenePainter implements ScenePainter {
         modelView.identity();
         Matrix4f rotation = new Matrix4f().rotation(camera.rotation().conjugate(new Quaternionf()));
         modelView.mul(rotation);
-        // 网格的坐标已是相机相对的,全局设置里的相机位置就得是零,不能用主画面的
+        // 地形着色器用全局设置里的相机位置把区段原点变成相机相对的:得是这张图的相机,不能用主画面的
         GpuBuffer mainGlobals = RenderSystem.getGlobalSettingsUniform();
         GlobalSettingsUniform globals = new GlobalSettingsUniform();
-        globals.update(view.width(), view.height(), game.options.glintStrength().get(), 0L, 0f, 0, Vec3.ZERO,
+        globals.update(view.width(), view.height(), game.options.glintStrength().get(), 0L, 0f, 0, position,
                 false);
         GpuBufferSlice mainLights = RenderSystem.getShaderLights();
         GpuBufferSlice mainFog = RenderSystem.getShaderFog();
@@ -441,8 +434,8 @@ public final class ClientScenePainter implements ScenePainter {
                 // 提交的东西此刻画在我们的画布上
                 try (FeatureRenderDispatcher.PreparedFrame frame = game.gameRenderer.featureRenderDispatcher().prepareFrame(collector);
                      RenderPass pass = RenderSystem.getDevice().createCommandEncoder().createRenderPass(
-                             () -> "numen look features", target.getColorTextureView(), Optional.empty(),
-                             target.getDepthTextureView(), OptionalDouble.empty())) {
+                             () -> "numen look features", RenderPassLayouts.COLOR_DEPTH, target.getColorTextureView(),
+                             Optional.empty(), target.getDepthTextureView(), OptionalDouble.empty())) {
                     RenderSystem.bindDefaultUniforms(pass);
                     FeatureRenderDispatcher.renderAllFeatures(pass, frame);
                 }

@@ -132,11 +132,11 @@ public final class Layer {
     }
 
     private static GpuTextureView textureOf(VectorTextures.Baked baked) {
-        return Minecraft.getInstance().getTextureManager().getTexture(baked.texture()).getTextureView();
+        return Minecraft.getInstance().getTextureManager().getTexture(baked.texture()).textureView();
     }
 
     private static GpuSampler samplerOf(VectorTextures.Baked baked) {
-        return Minecraft.getInstance().getTextureManager().getTexture(baked.texture()).getSampler();
+        return Minecraft.getInstance().getTextureManager().getTexture(baked.texture()).sampler();
     }
 
     /** 画到一半出了错:画布上的东西不要了,之后画的回到屏幕上。 */

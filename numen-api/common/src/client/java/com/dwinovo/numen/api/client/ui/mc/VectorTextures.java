@@ -10,8 +10,6 @@ import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.renderpearl.api.textures.FilterMode;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.texture.DynamicTexture;
-import net.minecraft.client.renderer.texture.TextureManager;
 import net.minecraft.resources.Identifier;
 
 import java.io.IOException;
@@ -122,7 +120,6 @@ public final class VectorTextures {
     }
 
     private static Baked bake(String key, Baker baker) {
-        TextureManager tm = Minecraft.getInstance().getTextureManager();
         Baked cached = BAKED.get(key);
         if (cached != null) return cached;
         if (BAKED.size() >= MAX_ENTRIES) releaseAll();
@@ -135,13 +132,8 @@ public final class VectorTextures {
             }
         }
         Identifier id = Identifier.fromNamespaceAndPath(Constants.MOD_ID, "vector/" + (serial++));
-        DynamicTexture texture = new DynamicTexture(id::toString, image) {
-            {
-                // 线性采样不许在贴图边缘读到对面:夹在边上
-                this.sampler = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR);
-            }
-        };
-        tm.register(id, texture);
+        // 线性采样不许在贴图边缘读到对面:夹在边上
+        DynamicTextures.register(id, image, RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR));
         Baked baked = new Baked(id, r.w());
         BAKED.put(key, baked);
         return baked;
@@ -156,7 +148,7 @@ public final class VectorTextures {
         List<Identifier> retired = new ArrayList<>(BAKED.size());
         for (Baked b : BAKED.values()) retired.add(b.texture());
         BAKED.clear();
-        mc.schedule(() -> retired.forEach(mc.getTextureManager()::release));
+        mc.schedule(() -> retired.forEach(DynamicTextures::release));
     }
 
     private static SvgIcon svg(String name) {

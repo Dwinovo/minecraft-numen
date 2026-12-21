@@ -616,7 +616,7 @@ public final class NumenScreen extends Screen {
 
     /** 面板底不压暗世界、不模糊:打开面板时世界照常看得见。 */
     @Override
-    public void extractBackground(GuiGraphicsExtractor g, int mouseX, int mouseY, float partial) {
+    public void extractBackground(GuiGraphicsExtractor g) {
     }
 
     /** Rebuild the widgets for the active tab. */
@@ -1459,16 +1459,16 @@ public final class NumenScreen extends Screen {
     // ---- render ----
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float partial) {
+    public void extractRenderState(GuiGraphicsExtractor g) {
         // 崩溃护栏:面板渲染的任何异常都不许带走游戏——降级成一行红字
-        int vx = (int) Math.floor(virtual(mouseX)), vy = (int) Math.floor(virtual(mouseY));
+        int vx = (int) Math.floor(virtual(g.mouseX())), vy = (int) Math.floor(virtual(g.mouseY()));
         space.enter(g);   // 面板自己的缩放:之后画的一切都是虚拟单位
         panelLayer.begin(g);
         g.pose().pushMatrix();   // 画完把干净的位姿还给后画的(通知卡、别的模组)
         boolean drawn = false;
         try {
             drawn = com.dwinovo.numen.api.client.ui.SafeUi.run("panel-render",
-                    () -> renderInner(g, vx, vy, partial));
+                    () -> renderInner(g, vx, vy));
         } finally {
             g.pose().popMatrix();
             // 面板开合不带过渡(原型的 #panel 一开就在、一关就没),这里乘的只是面板自己那一档不透明度
@@ -1510,8 +1510,8 @@ public final class NumenScreen extends Screen {
         }
     }
 
-    private void renderInner(GuiGraphicsExtractor g, int mouseX, int mouseY, float partial) {
-        super.extractRenderState(g, mouseX, mouseY, partial);
+    private void renderInner(GuiGraphicsExtractor g, int mouseX, int mouseY) {
+        super.extractRenderState(g);
         pendingTip = null;   // recollected each frame by the section renderers
         followRoster();      // 这一帧画的得是名册上还有的
         // 对着的那段聊天没了(被移出、群解散、联系人撤了):回到她的记录。列表还没取回来时不算没了
@@ -1574,7 +1574,7 @@ public final class NumenScreen extends Screen {
 
 
         for (AbstractWidget w : overlay) {
-            w.extractRenderState(g, mouseX, mouseY, partial);
+            w.extractRenderState(g);
         }
         // Summon warn — shown only when 创建 was clicked and something is missing
         // (error at the action, never ambient text). Takes the hint line's spot.

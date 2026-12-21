@@ -3,9 +3,10 @@ package com.dwinovo.numen.api.sdk;
 import com.dwinovo.numen.api.entity.NumenPlayer;
 import com.dwinovo.numen.api.mc.Completions;
 import com.dwinovo.numen.api.mc.Echo;
-import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.StringArgumentType;
-import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.commands.ServerPlayerSuggestionContext;
+import net.minecraft.commands.suggestions.SuggestionContext;
+import net.minecraft.server.permissions.PermissionSet;
 import net.minecraft.server.MinecraftServer;
 
 import java.util.ArrayList;
@@ -50,11 +51,17 @@ public final class OnHer {
      * 模组自己维护的清单(有哪些模型、一个模型有哪些贴图)从这里问。
      */
     public List<String> next(String command, String... values) {
-        CommandDispatcher<CommandSourceStack> dispatcher = her.level().getServer().getCommands().getDispatcher();
         String typed = line(name(), command, values) + " ";
+        // 补全按服务器自己的权限问,不看主人是不是 op:模组的清单不该因为谁在问而缺
+        SuggestionContext asServer = new ServerPlayerSuggestionContext(her) {
+            @Override
+            public PermissionSet permissions() {
+                return PermissionSet.ALL_PERMISSIONS;
+            }
+        };
         List<String> out = new ArrayList<>();
         for (String text : Completions.texts(Completions.at(
-                dispatcher.parse(typed, her.level().getServer().createCommandSourceStack()), typed.length()))) {
+                her.level().getServer().getCommands().suggestionBox().parse(typed, asServer).parseResults(), typed.length()))) {
             out.add(value(text));
         }
         return out;

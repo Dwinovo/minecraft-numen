@@ -180,6 +180,9 @@ public interface NumenApi {
      * <p>{@code /numen} 这个根只给不是她的来源(她不能经指令召唤、改权限、改设置),挂在它下面的每一格都随之:
      * 不必也不该自己再 {@code register} 一个 {@code numen} 根——Brigadier 合并同名根时留下先来的那个的限制,谁先谁后
      * 取决于加载顺序。字面量与别人已挂的撞了,服务器建指令树时就抛出。
+     * 原版的指令树每载入一回资源建一次、建好不再变:这一格在下一次建树(服务器启动或 {@code /reload})时进树,撤回也一样。
+     * 参数类型、补全与 {@code requires} 要用原版可序列化的那几种({@code net.minecraft.commands.arguments} 的包装、
+     * {@code SuggestionProviders#serverOnly}、{@code Commands#hasPermission}),否则建树时抛出。
      * 她自己的功能不走这里,是 {@link #api(Class)} 登记的 Lua 函数。
      */
     void command(LiteralArgumentBuilder<CommandSourceStack> verb);

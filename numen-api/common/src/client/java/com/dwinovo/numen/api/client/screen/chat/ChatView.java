@@ -53,7 +53,7 @@ import com.dwinovo.numen.api.task.ReflexAccount;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.client.resources.language.I18n;
 
 import java.util.ArrayList;
@@ -341,7 +341,7 @@ public final class ChatView implements CenterView {
             Picture picture = picture(slot.id());
             PictureTextures.Loaded texture = picture == null ? null : PictureTextures.thumbnail(slot.id(), picture);
             if (texture != null) {
-                g.blit(RenderPipelines.GUI_TEXTURED, texture.texture(), slot.x(), slot.y(), 0f, 0f, slot.size(), slot.size(), slot.size(), slot.size());
+                g.blit(GuiPipeline.TEXTURED, texture.texture(), slot.x(), slot.y(), 0f, 0f, slot.size(), slot.size(), slot.size(), slot.size());
             }
         }
         g.disableScissor();
@@ -357,7 +357,7 @@ public final class ChatView implements CenterView {
         float scale = Math.min((viewW - 24f) / texture.width(), (viewH - 24f) / texture.height());
         int w = Math.max(1, Math.round(texture.width() * scale));
         int h = Math.max(1, Math.round(texture.height() * scale));
-        g.blit(RenderPipelines.GUI_TEXTURED, texture.texture(), viewX + (viewW - w) / 2, viewY + (viewH - h) / 2, 0f, 0f, w, h,
+        g.blit(GuiPipeline.TEXTURED, texture.texture(), viewX + (viewW - w) / 2, viewY + (viewH - h) / 2, 0f, 0f, w, h,
                 texture.width(), texture.height(), texture.width(), texture.height());
     }
 

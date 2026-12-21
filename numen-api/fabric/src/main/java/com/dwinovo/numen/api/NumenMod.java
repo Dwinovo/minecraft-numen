@@ -42,6 +42,9 @@ public class NumenMod implements ModInitializer {
         net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents.END_DATA_PACK_RELOAD.register(
                 (server, resources, success) -> com.dwinovo.numen.api.platform.ServerLifecycle.fireReloaded());
 
+        // 原版注册表在模组初始化时还没冻结
+        net.minecraft.core.Registry.register(net.minecraft.core.registries.BuiltInRegistries.PERMISSION_CHECK_TYPE,
+                com.dwinovo.numen.api.config.Lacks.ID, com.dwinovo.numen.api.config.Lacks.MAP_CODEC);
         CommonClass.init();
         Constants.LOG.info("Numen mod initialised on Fabric.");
     }

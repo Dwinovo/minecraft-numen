@@ -2,8 +2,7 @@ package com.dwinovo.numen.api.client.skin;
 
 import com.dwinovo.numen.api.Constants;
 import com.mojang.blaze3d.platform.NativeImage;
-import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.texture.DynamicTexture;
+import com.dwinovo.numen.api.client.ui.mc.DynamicTextures;
 import net.minecraft.resources.Identifier;
 
 import java.io.ByteArrayInputStream;
@@ -36,7 +35,7 @@ public final class SkinTextures {
             return cached.texture();   // 含"读取失败"的 null 负缓存
         }
         if (cached != null && cached.texture() != null) {
-            Minecraft.getInstance().getTextureManager().release(cached.texture());
+            DynamicTextures.release(cached.texture());
         }
         Identifier rl = null;
         try (ByteArrayInputStream in = new ByteArrayInputStream(png)) {
@@ -44,8 +43,7 @@ public final class SkinTextures {
             Identifier name = Identifier.fromNamespaceAndPath(Constants.MOD_ID,
                     "skin_preview/" + Integer.toHexString(key.toLowerCase(Locale.ROOT).hashCode()) + "_"
                             + Integer.toHexString(hash));
-            // 动态纹理带一个调试名,用它的资源名
-            Minecraft.getInstance().getTextureManager().register(name, new DynamicTexture(name::toString, img));
+            DynamicTextures.register(name, img);
             rl = name;
         } catch (IOException | RuntimeException e) {
             Constants.LOG.warn("[numen-skin] loading the preview texture failed {}: {}", key, e.toString());

@@ -3,15 +3,16 @@ package com.dwinovo.numen.plugins.minecraft.tools.command;
 import com.dwinovo.numen.api.mc.Completions;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
-import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.ParseResults;
 import com.mojang.brigadier.arguments.ArgumentType;
 import com.mojang.brigadier.context.ParsedCommandNode;
 import com.mojang.brigadier.tree.ArgumentCommandNode;
 import com.mojang.brigadier.tree.CommandNode;
-import net.minecraft.commands.CommandSourceStack;
-import net.minecraft.commands.synchronization.ArgumentTypeInfo;
-import net.minecraft.commands.synchronization.ArgumentTypeInfos;
+import com.mojang.serialization.Codec;
+import com.mojang.serialization.JsonOps;
+import net.minecraft.commands.SuggestionBox;
+import net.minecraft.commands.arguments.SerializableArgument;
+import net.minecraft.commands.suggestions.SuggestionContext;
 import net.minecraft.core.registries.BuiltInRegistries;
 
 import java.util.Collection;
@@ -45,23 +46,27 @@ final class BrigadierHelp {
     /** "接下来能写什么"最多列几个。 */
     static final int SHOWN = 10;
 
+    /** 参数类型写成 JSON:{@code type} 是注册表里的名字,其余是这个类型的设定。原版导出指令树写参数用的是同一个编码。 */
+    private static final Codec<SerializableArgument<?>> ARGUMENT = BuiltInRegistries.COMMAND_ARGUMENT_TYPE.byNameCodec()
+            .dispatch(SerializableArgument::type, SerializableArgument.Type::codec);
+
     private BrigadierHelp() {}
 
     /**
      * 原版 {@code help} 说的用法,一条一行:不带指令是她此刻能执行的每条指令(根下一格一条),带了指令是从解析到的最后一格往下的写法,
      * 前面接上写了的那一截。都是 {@code getSmartUsage} 按她的来源给的。一格都读不通是 {@code null}(原版 {@code help} 在这里失败)。
      */
-    static List<String> usage(CommandDispatcher<CommandSourceStack> dispatcher, String command, CommandSourceStack her) {
+    static List<String> usage(SuggestionBox box, String command, SuggestionContext her) {
+        ParseResults<SuggestionContext> parse = box.parse(command, her).parseResults();
         if (command.isEmpty()) {
-            return dispatcher.getSmartUsage(dispatcher.getRoot(), her).values().stream().map(u -> "/" + u).toList();
+            return box.getSmartUsage(parse.getContext().getRootNode(), her).values().stream().map(u -> "/" + u).toList();
         }
-        ParseResults<CommandSourceStack> parse = dispatcher.parse(command, her);
         if (parse.getContext().getNodes().isEmpty()) {
             return null;
         }
-        List<ParsedCommandNode<CommandSourceStack>> nodes = parse.getContext().getNodes();
-        CommandNode<CommandSourceStack> last = nodes.get(nodes.size() - 1).getNode();
-        return dispatcher.getSmartUsage(last, her).values().stream()
+        List<ParsedCommandNode<SuggestionContext>> nodes = parse.getContext().getNodes();
+        CommandNode<SuggestionContext> last = nodes.get(nodes.size() - 1).getNode();
+        return box.getSmartUsage(last, her).values().stream()
                 .map(u -> "/" + parse.getReader().getString() + " " + u).toList();
     }
 
@@ -69,15 +74,15 @@ final class BrigadierHelp {
      * {@code help <command>} 挖出的那几项,一项一段;什么都挖不出是空串。只在 {@link #usage} 答得出这一行时调,
      * 那时它至少解析到了一格。
      */
-    static <S> String mine(CommandDispatcher<S> dispatcher, String command, S her) {
-        ParseResults<S> parse = dispatcher.parse(command, her);
-        List<ParsedCommandNode<S>> nodes = parse.getContext().getNodes();
-        CommandNode<S> last = nodes.get(nodes.size() - 1).getNode();
+    static String mine(SuggestionBox box, String command, SuggestionContext her) {
+        ParseResults<SuggestionContext> parse = box.parse(command, her).parseResults();
+        List<ParsedCommandNode<SuggestionContext>> nodes = parse.getContext().getNodes();
+        CommandNode<SuggestionContext> last = nodes.get(nodes.size() - 1).getNode();
         StringBuilder out = new StringBuilder();
 
         // 原版的用法从解析到的最后一格往下写,参数也从这里往下挖
         Set<String> arguments = new LinkedHashSet<>();
-        for (CommandNode<S> child : last.getChildren()) {
+        for (CommandNode<SuggestionContext> child : last.getChildren()) {
             walk(child, her, false, arguments);
         }
         if (!arguments.isEmpty()) {
@@ -88,7 +93,7 @@ final class BrigadierHelp {
         // 整行都读通了,候选在下一格(补一个空格,和按 Tab 前先敲空格一样);最后一截没读通,候选就是以它开头的那些
         boolean whole = !parse.getReader().canRead();
         List<String> next = whole
-                ? Completions.texts(Completions.at(dispatcher.parse(command + " ", her), command.length() + 1))
+                ? Completions.texts(Completions.at(box.parse(command + " ", her).parseResults(), command.length() + 1))
                 : Completions.texts(Completions.at(parse, command.length()));
         if (!next.isEmpty()) {
             out.append("\nCan go next");
@@ -132,31 +137,19 @@ final class BrigadierHelp {
     }
 
     /**
-     * 参数类型的称呼:注册表里的名字,这一格有设定时括号里接上,每项 {@code 名 值}。设定由类型自己的
-     * {@link ArgumentTypeInfo} 写出,和原版把指令树写成 JSON 时是同一份。
+     * 参数类型的称呼:注册表里的名字,这一格有设定时括号里接上,每项 {@code 名 值}。设定由类型自己的编码写出,
+     * 和原版把指令树写成 JSON 时({@code ArgumentUtils#serializeNodeToJson})是同一份。
      */
     static String typeName(ArgumentType<?> type) {
-        ArgumentTypeInfo.Template<?> template = ArgumentTypeInfos.unpack(type);
-        String name = String.valueOf(BuiltInRegistries.COMMAND_ARGUMENT_TYPE.getKey(template.type()));
-        JsonObject settings = new JsonObject();
-        writeSettings(template, settings);
+        JsonObject settings = ARGUMENT.encodeStart(JsonOps.INSTANCE, SerializableArgument.unwrapOrThrow(type))
+                .getOrThrow().getAsJsonObject();
+        String name = settings.remove("type").getAsString();
         if (settings.size() == 0) {
             return name;
         }
         return name + " (" + settings.entrySet().stream()
                 .map(e -> e.getKey() + " " + plain(e.getValue()))
                 .collect(Collectors.joining(", ")) + ")";
-    }
-
-    private static <A extends ArgumentType<?>> void writeSettings(ArgumentTypeInfo.Template<A> template,
-                                                                 JsonObject out) {
-        writeSettings(template.type(), template, out);
-    }
-
-    @SuppressWarnings("unchecked")
-    private static <A extends ArgumentType<?>, T extends ArgumentTypeInfo.Template<A>> void writeSettings(
-            ArgumentTypeInfo<A, T> info, ArgumentTypeInfo.Template<A> template, JsonObject out) {
-        info.serializeToJson((T) template, out);
     }
 
     /** JSON 里的一个设定值写成字面:字符串不带引号。 */

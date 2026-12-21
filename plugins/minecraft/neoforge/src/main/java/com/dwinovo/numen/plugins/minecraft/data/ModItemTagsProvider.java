@@ -1,6 +1,5 @@
 package com.dwinovo.numen.plugins.minecraft.data;
 
-import com.dwinovo.numen.plugins.minecraft.Constants;
 import java.util.concurrent.CompletableFuture;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.data.PackOutput;
@@ -11,14 +10,14 @@ import net.neoforged.neoforge.common.data.ItemTagsProvider;
  * content stays loader-agnostic in {@code common/}.
  *
  * <p>NeoForge exposes {@code net.neoforged.neoforge.common.data.ItemTagsProvider}
- * (a simple 3-arg {@code output, lookup, modId} form), so we extend it directly
+ * (a simple {@code output, lookup} form, the mod id comes from the output), so we extend it directly
  * instead of the vanilla provider + empty block-tag lookup.
  */
 public final class ModItemTagsProvider extends ItemTagsProvider {
 
     public ModItemTagsProvider(PackOutput output,
                                CompletableFuture<HolderLookup.Provider> lookupProvider) {
-        super(output, lookupProvider, Constants.MOD_ID);
+        super(output, lookupProvider);
     }
 
     @Override

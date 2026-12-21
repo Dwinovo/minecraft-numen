@@ -23,7 +23,6 @@ public class CommonClass {
         registerApi();
         registerBundledContent(Services.platform().modResource(Constants.MOD_ID, "numen"));
         wireTaskMachine();
-        wireRegistrationChanges();
         com.dwinovo.numen.api.database.WorldDatabase.register();
         // 读库那一步排在开库之后:onStarting 的步骤按登记先后跑
         com.dwinovo.numen.api.entity.CompanionRegistry.register();
@@ -51,19 +50,6 @@ public class CommonClass {
                 new com.dwinovo.numen.api.task.chain.SpeakingLookChain());
         com.dwinovo.numen.api.task.reflex.ReflexRegistry.register(
                 new com.dwinovo.numen.api.task.chain.FloatChain());
-    }
-
-    /**
-     * 登记变了(花名册装上或撤回了一个插件)之后:已经发给玩家的 {@code /numen} 指令树是服务器发的一份拷贝,在服务器线程上重发。
-     * 系统提示、帮助与脚本目录每次都从当前的表现算,不用跟着动。
-     */
-    private static void wireRegistrationChanges() {
-        com.dwinovo.numen.api.plugin.Registrations.onChanged(() -> {
-            net.minecraft.server.MinecraftServer server = com.dwinovo.numen.api.platform.ServerLifecycle.running();
-            if (server != null) {
-                server.execute(() -> com.dwinovo.numen.api.entity.NumenCommands.resend(server));
-            }
-        });
     }
 
     /**

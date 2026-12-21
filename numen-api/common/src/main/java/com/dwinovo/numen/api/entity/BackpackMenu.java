@@ -69,11 +69,11 @@ public final class BackpackMenu extends AbstractContainerMenu {
     private void storage(Container inventory, int mainY, int hotbarY) {
         for (int row = 0; row < MAIN_ROWS; row++) {
             for (int col = 0; col < COLUMNS; col++) {
-                addSlot(new Cell(inventory, COLUMNS + row * COLUMNS + col, cellX(col), mainY + row * CELL + 1));
+                addSlot(new Cell(inventory, COLUMNS + row * COLUMNS + col, cellX(col), mainY + row * CELL + 1, Slot.Section.INVENTORY));
             }
         }
         for (int col = 0; col < COLUMNS; col++) {
-            addSlot(new Cell(inventory, col, cellX(col), hotbarY + 1));
+            addSlot(new Cell(inventory, col, cellX(col), hotbarY + 1, Slot.Section.HOTBAR));
         }
     }
 
@@ -136,8 +136,8 @@ public final class BackpackMenu extends AbstractContainerMenu {
     /** 这扇窗里的一格。指着它时底色怎么变归画窗口的那一边,原版盖上去的那块高亮不要。 */
     private static class Cell extends Slot {
 
-        Cell(Container container, int slot, int x, int y) {
-            super(container, slot, x, y);
+        Cell(Container container, int slot, int x, int y, Section section) {
+            super(container, slot, x, y, section);
         }
 
         @Override
@@ -153,7 +153,7 @@ public final class BackpackMenu extends AbstractContainerMenu {
         private final EquipmentSlot equipment;
 
         Worn(Container container, Player wearer, EquipmentSlot equipment, int slot, int x, int y) {
-            super(container, slot, x, y);
+            super(container, slot, x, y, Section.EQUIPMENT);
             this.wearer = wearer;
             this.equipment = equipment;
         }

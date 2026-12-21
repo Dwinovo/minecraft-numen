@@ -115,7 +115,7 @@ final class SceneReader {
 
                 for (int z = z0; z <= z1; z++) {
                     for (int x = x0; x <= x1; x++) {
-                        Holder<Biome> biome = chunk.getNoiseBiome(x >> 2, biomeY >> 2, z >> 2);
+                        Holder<Biome> biome = chunk.getBiome(x, biomeY, z);
                         int index = biomeIndex.getInt(biome);
                         if (index < 0) {
                             index = biomes.size();

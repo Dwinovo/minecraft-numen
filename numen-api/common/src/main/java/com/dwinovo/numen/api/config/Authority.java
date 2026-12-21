@@ -12,6 +12,10 @@ import net.minecraft.server.level.ServerPlayer;
  */
 public final class Authority {
 
+    /** 她的权限集里带着的标记:这个来源是同伴的身体。指令里"只给玩家"的格子用 {@link Lacks} 把有它的挡在外面。 */
+    public static final net.minecraft.server.permissions.Permission COMPANION = net.minecraft.server.permissions.Permission.Atom
+            .create(net.minecraft.resources.Identifier.fromNamespaceAndPath(com.dwinovo.numen.api.Constants.MOD_ID, "companion"));
+
     private Authority() {}
 
     public static boolean isAdmin(ServerPlayer player) {
@@ -21,9 +25,10 @@ public final class Authority {
     /**
      * 她跑命令时的权限:只取她主人的({@link NumenPlayer#getOwnerUuid}),她自己在不在 op 名单里不起作用——否则服主给她开了 op,
      * 谁都能借她跑 op 命令。主人离线也成立;没有主人是最低一档。她的指令源({@link NumenPlayer#createCommandSourceStack})、
-     * 指令解析与补全都取这个权限,判据只在这里(平台服务 {@code IPermissions.commandPermissions})。
+     * 指令解析与补全都取这个权限,判据只在这里(平台服务 {@code IPermissions.commandPermissions}),再带上标记 {@link #COMPANION}。
      */
     public static net.minecraft.server.permissions.PermissionSet commandPermissions(NumenPlayer her) {
-        return Services.permissions().commandPermissions(her.level().getServer(), her.getOwnerUuid());
+        return Services.permissions().commandPermissions(her.level().getServer(), her.getOwnerUuid())
+                .union(permission -> permission.equals(COMPANION));
     }
 }

@@ -20,6 +20,10 @@ public class NumenMod {
 
     public NumenMod(IEventBus eventBus, ModContainer container) {
         eventBus.addListener(NumenMod::registerPayloads);
+        // 原版注册表在注册事件里才可写
+        eventBus.addListener((net.neoforged.neoforge.registries.RegisterEvent e) ->
+                e.register(net.minecraft.core.registries.Registries.PERMISSION_CHECK_TYPE,
+                        helper -> helper.register(com.dwinovo.numen.api.config.Lacks.ID, com.dwinovo.numen.api.config.Lacks.MAP_CODEC)));
         eventBus.addListener(NumenMod::refuseClientsWithoutNumen);
 
         // Register the TOML config spec — NeoForge handles file creation +

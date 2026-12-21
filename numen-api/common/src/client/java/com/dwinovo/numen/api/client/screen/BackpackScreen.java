@@ -82,13 +82,14 @@ public final class BackpackScreen extends AbstractContainerScreen<BackpackMenu> 
     }
 
     @Override
-    protected void extractLabels(GuiGraphicsExtractor g, int mouseX, int mouseY) {
+    protected void extractLabels(GuiGraphicsExtractor g) {
         // 标题与标签是窗的一部分,随窗画
     }
 
     @Override
-    public void extractBackground(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
-        super.extractBackground(g, mouseX, mouseY, partialTick);
+    public void extractBackground(GuiGraphicsExtractor g) {
+        super.extractBackground(g);
+        int mouseX = g.mouseX(), mouseY = g.mouseY();
         IDrawSurface s = new McDrawSurface(g, font);
         frame.begin(s, PanelPalette.of(UiTheme.current().isDark(), PanelPalette.DEFAULT_ACCENT), mouseX, mouseY,
                 System.currentTimeMillis());
@@ -119,8 +120,9 @@ public final class BackpackScreen extends AbstractContainerScreen<BackpackMenu> 
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
-        super.extractRenderState(g, mouseX, mouseY, partialTick);
+    public void extractRenderState(GuiGraphicsExtractor g) {
+        super.extractRenderState(g);
+        int mouseX = g.mouseX(), mouseY = g.mouseY();
         String tip = frame.tipAt(mouseX, mouseY);
         if (tip != null) {
             HoverTip.draw(g, new McDrawSurface(g, font), HostThemeColors.current(), font, List.of(Component.literal(tip)),

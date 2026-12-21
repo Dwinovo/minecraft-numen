@@ -24,7 +24,7 @@ import com.dwinovo.numen.api.client.screen.Nb;
 import com.dwinovo.numen.api.data.ModLanguageData.Keys;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.client.resources.language.I18n;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.ARGB;
@@ -889,7 +889,7 @@ public final class ChatInputBar {
         int x = Math.round(fieldX + d.x.at(now)), y = Math.round(top + d.y.at(now));
         var texture = PictureTextures.thumbnail(d.key, d.picture);
         if (texture != null) {
-            g.blit(RenderPipelines.GUI_TEXTURED, texture.texture(), x, y, 0f, 0f, THUMB, THUMB, THUMB, THUMB, THUMB, THUMB,
+            g.blit(GuiPipeline.TEXTURED, texture.texture(), x, y, 0f, 0f, THUMB, THUMB, THUMB, THUMB, THUMB, THUMB,
                     ARGB.white(alpha));
         } else {
             s.roundRect(x, y, THUMB, THUMB, 3f, PanelPalette.fade(pal.s2(), alpha), PanelPalette.fade(pal.hair(), alpha), s.hairline());

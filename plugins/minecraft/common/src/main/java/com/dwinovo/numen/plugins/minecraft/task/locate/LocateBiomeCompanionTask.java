@@ -20,7 +20,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.TagKey;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.biome.Biome;
-import net.minecraft.world.level.biome.BiomeResolver;
+import net.minecraft.world.level.biome.NoiseBiomeResolver;
 
 import java.util.function.Predicate;
 
@@ -61,7 +61,7 @@ public final class LocateBiomeCompanionTask extends AbstractCompanionTask<Locate
     private static final int Y_STEP_BLOCKS = 64;
 
     private Predicate<Holder<Biome>> match;
-    private BiomeResolver biomes;
+    private NoiseBiomeResolver biomes;
     private int[] yBlocks;          // probe heights, ordered outward from entity Y
     private int centerX, centerZ;   // block coords of the search origin
     private int ring, perimIdx;

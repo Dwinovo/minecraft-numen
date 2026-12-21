@@ -53,6 +53,6 @@ public record Neck(float yaw, float pitch, float yawSpeed, float pitchSpeed) {
         }
         float nextYawSpeed = (float) (yawSpeed + changeYaw);
         float nextPitchSpeed = (float) (pitchSpeed + changePitch);
-        return new Neck(yaw + nextYawSpeed, Mth.clamp(pitch + nextPitchSpeed, -90.0F, 90.0F), nextYawSpeed, nextPitchSpeed);
+        return new Neck(yaw + nextYawSpeed, Math.clamp(pitch + nextPitchSpeed, -90.0F, 90.0F), nextYawSpeed, nextPitchSpeed);
     }
 }

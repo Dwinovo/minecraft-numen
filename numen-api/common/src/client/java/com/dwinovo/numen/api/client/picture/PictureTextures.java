@@ -4,7 +4,7 @@ import com.dwinovo.numen.api.Constants;
 import com.dwinovo.numen.api.agent.provider.Picture;
 import com.mojang.blaze3d.platform.NativeImage;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.texture.DynamicTexture;
+import com.dwinovo.numen.api.client.ui.mc.DynamicTextures;
 import net.minecraft.resources.Identifier;
 
 import javax.imageio.ImageIO;
@@ -76,7 +76,7 @@ public final class PictureTextures {
                 try {
                     Identifier texture = Identifier.fromNamespaceAndPath("numen",
                             "picture/" + cacheKey.replaceAll("[^a-zA-Z0-9_-]", "_"));
-                    Minecraft.getInstance().getTextureManager().register(texture, new DynamicTexture(texture::toString, nativeImage));
+                    DynamicTextures.register(texture, nativeImage);
                     if (CACHE.size() >= CACHE_LIMIT) {
                         releaseAll();
                     }
@@ -143,7 +143,7 @@ public final class PictureTextures {
 
     private static void releaseAll() {
         for (Loaded loaded : CACHE.values()) {
-            Minecraft.getInstance().getTextureManager().release(loaded.texture());
+            DynamicTextures.release(loaded.texture());
         }
         CACHE.clear();
     }

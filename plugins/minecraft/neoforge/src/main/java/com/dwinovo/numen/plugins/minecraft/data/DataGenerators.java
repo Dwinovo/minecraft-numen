@@ -1,7 +1,6 @@
 package com.dwinovo.numen.plugins.minecraft.data;
 
 import com.dwinovo.numen.plugins.minecraft.Constants;
-import net.minecraft.data.PackOutput;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.data.event.GatherDataEvent;
@@ -23,7 +22,6 @@ public final class DataGenerators {
 
     @SubscribeEvent
     public static void gatherData(GatherDataEvent.Client event) {
-        PackOutput output = event.getGenerator().getPackOutput();
-        event.getGenerator().addProvider(true, new ModItemTagsProvider(output, event.getWorldLookupProvider()));
+        event.addProvider(ModItemTagsProvider::new);
     }
 }

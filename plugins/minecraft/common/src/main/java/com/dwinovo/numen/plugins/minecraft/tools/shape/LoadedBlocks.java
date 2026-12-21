@@ -82,7 +82,7 @@ class LoadedBlocks {
 
     /** 这一格的群系,读已加载的区块。 */
     net.minecraft.core.Holder<net.minecraft.world.level.biome.Biome> biome(BlockPos pos) {
-        return chunkAt(pos.getX(), pos.getZ()).getNoiseBiome(pos.getX() >> 2, pos.getY() >> 2, pos.getZ() >> 2);
+        return chunkAt(pos.getX(), pos.getZ()).getBiome(pos.getX(), pos.getY(), pos.getZ());
     }
 
     BlockState at(BlockPos pos) {

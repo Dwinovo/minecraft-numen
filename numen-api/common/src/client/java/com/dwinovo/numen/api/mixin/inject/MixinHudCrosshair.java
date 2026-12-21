@@ -3,7 +3,6 @@ package com.dwinovo.numen.api.mixin.inject;
 import com.dwinovo.numen.api.client.screen.CrosshairCover;
 
 import com.dwinovo.numen.api.client.ui.mc.GuiAlpha;
-import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Hud;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -29,7 +28,7 @@ public abstract class MixinHudCrosshair {
     private boolean numen$dimmed;
 
     @Inject(method = "extractCrosshair", at = @At("HEAD"), cancellable = true)
-    private void numen$yieldToCover(GuiGraphicsExtractor g, DeltaTracker delta, CallbackInfo ci) {
+    private void numen$yieldToCover(GuiGraphicsExtractor g, CallbackInfo ci) {
         float a = Minecraft.getInstance().gui.screen() instanceof CrosshairCover cover ? cover.crosshairAlpha() : 1f;
         if (a <= 0.01f) {
             ci.cancel();
@@ -40,7 +39,7 @@ public abstract class MixinHudCrosshair {
     }
 
     @Inject(method = "extractCrosshair", at = @At("RETURN"))
-    private void numen$restoreColor(GuiGraphicsExtractor g, DeltaTracker delta, CallbackInfo ci) {
+    private void numen$restoreColor(GuiGraphicsExtractor g, CallbackInfo ci) {
         if (numen$dimmed) {
             numen$dimmed = false;
             GuiAlpha.setDim(1f);

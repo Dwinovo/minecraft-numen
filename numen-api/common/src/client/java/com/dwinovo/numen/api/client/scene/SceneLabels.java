@@ -14,9 +14,9 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.util.LightCoordsUtil;
 import net.minecraft.client.renderer.ProjectionMatrixBuffer;
 import net.minecraft.client.renderer.SubmitNodeStorage;
+import net.minecraft.client.renderer.RenderPassLayouts;
 import net.minecraft.client.renderer.feature.FeatureRenderDispatcher;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
-import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.HitResult;
@@ -142,8 +142,8 @@ final class SceneLabels {
         if (Math.abs(x) > 1f || Math.abs(y) > 1f || Math.abs(z) > 1f) {
             return null;
         }
-        return new int[] {Mth.clamp((int) ((x * 0.5f + 0.5f) * width), 0, width - 1),
-                Mth.clamp((int) ((0.5f - y * 0.5f) * height), 0, height - 1)};
+        return new int[] {Math.clamp((int) ((x * 0.5f + 0.5f) * width), 0, width - 1),
+                Math.clamp((int) ((0.5f - y * 0.5f) * height), 0, height - 1)};
     }
 
     /** 一块已经摆好的底板:左上角与宽(高都一样)、上面的字、它标的那个点在哪个像素。 */
@@ -210,8 +210,8 @@ final class SceneLabels {
             for (Placed one : placed) {
                 String text = text(one.restored());
                 int plateWidth = (font.width(text) + 2 * PLATE_PADDING) * textScale;
-                int left = Mth.clamp(one.x() - plateWidth / 2, 0, Math.max(0, width - plateWidth));
-                OptionalInt top = freeTop(plates, left, Mth.clamp(one.y() - plateHeight, 0, Math.max(0, height - plateHeight)),
+                int left = Math.clamp(one.x() - plateWidth / 2, 0, Math.max(0, width - plateWidth));
+                OptionalInt top = freeTop(plates, left, Math.clamp(one.y() - plateHeight, 0, Math.max(0, height - plateHeight)),
                         plateWidth, plateHeight, height);
                 if (top.isPresent()) {
                     plates.add(new Plate(left, top.getAsInt(), plateWidth, text, one.x(), one.y()));
@@ -237,8 +237,8 @@ final class SceneLabels {
             }
             try (FeatureRenderDispatcher.PreparedFrame frame = game.gameRenderer.featureRenderDispatcher().prepareFrame(storage);
                  RenderPass pass = RenderSystem.getDevice().createCommandEncoder().createRenderPass(
-                         () -> "numen look labels", target.getColorTextureView(), Optional.empty(),
-                         target.getDepthTextureView(), OptionalDouble.empty())) {
+                         () -> "numen look labels", RenderPassLayouts.COLOR_DEPTH, target.getColorTextureView(),
+                         Optional.empty(), target.getDepthTextureView(), OptionalDouble.empty())) {
                 RenderSystem.bindDefaultUniforms(pass);
                 FeatureRenderDispatcher.renderAllFeatures(pass, frame);
             }
@@ -262,7 +262,7 @@ final class SceneLabels {
         if (to <= from) {
             return;
         }
-        int x = Mth.clamp(plate.anchorX(), plate.left() + 2 * half, plate.left() + plate.width() - 2 * half);
+        int x = Math.clamp(plate.anchorX(), plate.left() + 2 * half, plate.left() + plate.width() - 2 * half);
         fill(into, x - 2 * half, from, x + 2 * half, to, LEADER_EDGE_COLOUR);
         fill(into, x - half, from, x + half, to, LEADER_COLOUR);
     }

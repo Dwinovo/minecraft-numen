@@ -78,9 +78,9 @@ final class BuildShowmanship {
                     pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5,
                     4, 0.28, 0.28, 0.28, 0.0);
         }
-        var sound = sample.getSoundType().getPlaceSound();
         BlockPos at = landed.get(landed.size() / 2);
-        level.playSound(null, at, sound, SoundSource.BLOCKS, 0.7f, 0.9f + player.getRandom().nextFloat() * 0.2f);
+        sample.getSounds(level).placeSound().ifPresent(sound ->
+                level.playSound(null, at, sound.value(), SoundSource.BLOCKS, 0.7f, 0.9f + player.getRandom().nextFloat() * 0.2f));
     }
 
     private static Vec3 center(List<BlockPos> cells) {

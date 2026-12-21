@@ -1,6 +1,8 @@
 package com.dwinovo.numen.api.entity;
 
 import com.dwinovo.numen.api.agent.scope.Handle;
+import com.dwinovo.numen.api.config.Authority;
+import com.dwinovo.numen.api.config.Lacks;
 import com.dwinovo.numen.api.data.ModLanguageData.Keys;
 import com.dwinovo.numen.api.network.payload.ClientUiActionPayload;
 import com.dwinovo.numen.api.network.payload.TokenOrderPayload;
@@ -8,7 +10,6 @@ import com.dwinovo.numen.mcp.server.McpToken;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.mojang.brigadier.CommandDispatcher;
-import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.builder.ArgumentBuilder;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
@@ -18,7 +19,12 @@ import com.mojang.brigadier.tree.CommandNode;
 import com.dwinovo.numen.api.network.NumenNetwork;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
-import net.minecraft.commands.SharedSuggestionProvider;
+import net.minecraft.commands.arguments.IntegerArgument;
+import net.minecraft.commands.arguments.StringArgument;
+import net.minecraft.commands.suggestions.SuggestionContext;
+import net.minecraft.commands.suggestions.SuggestionProviders;
+import net.minecraft.server.permissions.PermissionProviderCheck;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.TickTask;
@@ -28,7 +34,6 @@ import net.minecraft.server.level.ServerPlayer;
 import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
-import java.util.function.Predicate;
 
 /**
  * The server-side {@code /numen} command tree: the players' verbs. Her own functions are
@@ -53,10 +58,16 @@ import java.util.function.Predicate;
  *
  * <h2>只给玩家</h2>
  * 她作为一个玩家也在 MC 的指令树上,行首带 {@code /} 的一行就是以她的身份在这棵树上执行。{@code /numen} 这个根只给
- * 不是她的来源({@link #FOR_PLAYERS}),一处定下,挂在它下面的每一格都随之(见 {@link #graft}):原版的补全、
- * {@code help}、解析都按 {@code requires} 过滤,她看不见、用不了设置、令牌、drive 这些,{@code /numen …} 对她就是
- * "服务器不让你用"。{@code /execute as 她 run numen …} 也进不来:
- * Brigadier 解析时按发指令的人查 {@code requires}。
+ * 不是她的来源({@link #FOR_PLAYERS}:她的权限集里带着标记 {@link Authority#COMPANION},这一道检查把有它的挡住),一处定下,
+ * 挂在它下面的每一格都随之(见 {@link #graft}):原版的补全、{@code help}、解析都按 {@code requires} 过滤,她看不见、
+ * 用不了设置、令牌、drive 这些,{@code /numen …} 对她就是"服务器不让你用"。{@code /execute as 她 run numen …} 也进不来:
+ * 解析时按发指令的人的权限集查 {@code requires}。
+ *
+ * <h2>指令树建一次</h2>
+ * 原版每载入一回资源建一个 {@code Commands},它在构造里把指令树转成解析用与补全用的两份快照,之后不再读原来的树。
+ * 所以 {@code /numen} 下的内容以建树那一刻为准:固定的几格,加上那一刻 {@link #PLUGGED} 里的插件指令。
+ * 节点的 {@code requires} 只能是权限检查,补全只能是 {@code SuggestionProviders#serverOnly} 一类可序列化的,参数类型用
+ * {@code net.minecraft.commands.arguments} 里的包装,否则建树时抛出。
  */
 @com.dwinovo.numen.api.Internal
 public final class NumenCommands {
@@ -64,23 +75,24 @@ public final class NumenCommands {
     /** {@code /numen} 这个根。 */
     public static final String ROOT = "numen";
     /** 来源不是她(玩家、控制台、命令方块):这棵树只给他们。 */
-    private static final Predicate<CommandSourceStack> FOR_PLAYERS =
-            source -> !(source.getEntity() instanceof NumenPlayer);
+    private static final PermissionProviderCheck<CommandSourceStack> FOR_PLAYERS =
+            Commands.hasPermission(new Lacks(Authority.COMPANION));
 
     /** 谁开了"UI 文本不过滤直出"的调试模式。 */
     private static final java.util.Set<java.util.UUID> DEBUG_TEXT = java.util.concurrent.ConcurrentHashMap.newKeySet();
 
-    /** 插件经 {@link com.dwinovo.numen.api.NumenApi#command} 挂的指令:{@code /numen} 的根每次被读都按这张表现算,撤回即时生效。 */
+    /** 插件经 {@link com.dwinovo.numen.api.NumenApi#command} 挂的指令:{@code /numen} 的根每次被读都按这张表现算,指令树建的那一刻读到什么,树里就是什么。 */
     private static final List<LiteralArgumentBuilder<CommandSourceStack>> PLUGGED =
             new java.util.concurrent.CopyOnWriteArrayList<>();
 
-    /** 现行的 {@code /numen} 根(服务器每建一棵指令树换一个);插件登记时用它查有没有撞名。 */
+    /** 现行的 {@code /numen} 根(每建一棵指令树换一个);插件登记时用它查有没有撞名。 */
     private static volatile Root live;
 
     private NumenCommands() {}
 
     /**
-     * 登记一格插件的指令。返回撤回它的句柄:撤掉后这一格从 {@code /numen} 下消失(服务器重发指令树之后玩家的补全也跟着变,见 {@link #resend})。
+     * 登记一格插件的指令。返回撤回它的句柄。登记与撤回都在下一次建指令树(服务器启动或 {@code /reload})时才进树或出树:
+     * 原版建好的指令树是快照,不随这张表变。
      *
      * @throws IllegalStateException 和 {@code /numen} 下现有的一格或另一个插件的一格撞名
      */
@@ -96,18 +108,8 @@ public final class NumenCommands {
     }
 
     /**
-     * 登记变了之后,把现行的指令树重发给在线的每位玩家(客户端的补全是服务器发的那一份拷贝)。树本身不用重建:{@link Root} 每次被读
-     * 都按 {@link #PLUGGED} 现算。
-     */
-    public static void resend(net.minecraft.server.MinecraftServer server) {
-        for (net.minecraft.server.level.ServerPlayer player : server.getPlayerList().getPlayers()) {
-            server.getCommands().sendCommands(player);
-        }
-    }
-
-    /**
      * {@code /numen} 这个根:固定的几格照常挂在它下面,插件的几格不挂,每次被读时从 {@link #PLUGGED} 现建(同一个登记同一个节点,
-     * 缓存着)——Brigadier 的树只能加子节点、不能删,撤回要即时生效,所以插件的那几格不放进树里,放在这张表里。
+     * 缓存着)。原版建指令树时读这个根的子节点,读到的就是那一刻的固定几格加表里的插件指令;表是插件指令唯一存放的地方。
      */
     private static final class Root extends com.mojang.brigadier.tree.LiteralCommandNode<CommandSourceStack> {
 
@@ -167,11 +169,12 @@ public final class NumenCommands {
                 .executes(ctx -> clientAction(ctx, ClientUiActionPayload.Action.OPEN_SETTINGS)));
         graft(dispatcher, Commands.literal("debug").executes(NumenCommands::toggleDebugText));
         graft(dispatcher, tokenCommand());
-        graft(dispatcher, Commands.literal("drive").requires(source -> com.dwinovo.numen.api.platform.Services.permissions().isGameMaster(source))
-                .then(Commands.argument("companion", StringArgumentType.string())
-                        .suggests((ctx, builder) -> SharedSuggestionProvider.suggest(companionsHere(ctx.getSource())
-                                .map(body -> StringArgumentType.escapeIfRequired(body.getName().getString())), builder))
-                        .then(Commands.argument("program", StringArgumentType.greedyString())
+        graft(dispatcher, Commands.literal("drive").requires(Commands.hasPermission(com.dwinovo.numen.api.platform.Services.permissions().gameMaster()))
+                .then(Commands.argument("companion", StringArgument.string())
+                        .suggests(SuggestionProviders.serverOnly((server, ctx, builder) -> SuggestionContext.suggest(
+                                companionsHere(server).map(body -> StringArgumentType.escapeIfRequired(body.getName().getString())),
+                                builder)))
+                        .then(Commands.argument("program", StringArgument.greedyString())
                                 .executes(NumenCommands::drive))));
         // 插件的几格不在这里挂,见 Root;建树时就撞名的照旧在这里说清
         Root root = (Root) dispatcher.getRoot().getChild(ROOT);
@@ -212,15 +215,15 @@ public final class NumenCommands {
      */
     private static int drive(CommandContext<CommandSourceStack> ctx) {
         CommandSourceStack caller = ctx.getSource();
-        String name = StringArgumentType.getString(ctx, "companion");
-        List<NumenPlayer> named = companionsHere(caller).filter(body -> body.getName().getString().equals(name)).toList();
+        String name = StringArgument.getString(ctx, "companion");
+        List<NumenPlayer> named = companionsHere(caller.getServer()).filter(body -> body.getName().getString().equals(name)).toList();
         if (named.size() != 1) {
             caller.sendFailure(named.isEmpty() ? Component.translatable(Keys.COMMAND_NO_COMPANION_HERE, name)
                     : Component.translatable(Keys.COMMAND_SEVERAL_NAMED, named.size(), name));
             return 0;
         }
         NumenPlayer her = named.get(0);
-        String program = StringArgumentType.getString(ctx, "program");
+        String program = StringArgument.getString(ctx, "program");
         MinecraftServer server = caller.getServer();
         server.schedule(new TickTask(server.getTickCount(), () -> com.dwinovo.numen.api.program.ServerPrograms.launch(her,
                 "drive", program, com.dwinovo.numen.api.seat.ServerSeats.transport(),
@@ -232,8 +235,8 @@ public final class NumenCommands {
      * 此刻在场的同伴,不论主人是谁:drive 是服主的调试入口。名字用字符串参数(中文名加引号),不用原版的玩家参数——
      * 那一个只认 16 个字符以内的英文名。
      */
-    private static java.util.stream.Stream<NumenPlayer> companionsHere(CommandSourceStack source) {
-        return source.getServer().getPlayerList().getPlayers().stream()
+    private static java.util.stream.Stream<NumenPlayer> companionsHere(MinecraftServer server) {
+        return server.getPlayerList().getPlayers().stream()
                 .filter(player -> player instanceof NumenPlayer)
                 .map(player -> (NumenPlayer) player);
     }
@@ -286,32 +289,32 @@ public final class NumenCommands {
             create.then(Commands.literal(role.name().toLowerCase(Locale.ROOT))
                     .executes(ctx -> issueToken(ctx, role, false, 0))
                     .then(lasting(Commands.literal(ALL), role, false))
-                    .then(lasting(Commands.argument("companion", StringArgumentType.string())
-                            .suggests((ctx, builder) -> SharedSuggestionProvider.suggest(
-                                    companionsOf(ctx.getSource()).map(StringArgumentType::escapeIfRequired), builder)),
+                    .then(lasting(Commands.argument("companion", StringArgument.string())
+                            .suggests(SuggestionProviders.serverOnly((server, ctx, builder) -> SuggestionContext.suggest(
+                                    companionsOf(server, ctx.getSource().entity()).map(StringArgumentType::escapeIfRequired),
+                                    builder))),
                             role, true)));
         }
         return Commands.literal("token")
                 .then(create)
                 .then(Commands.literal("list").executes(ctx -> tokenOrder(ctx, new TokenOrderPayload.Order.Mine())))
-                .then(Commands.literal("revoke").then(Commands.argument("id", StringArgumentType.word())
+                .then(Commands.literal("revoke").then(Commands.argument("id", StringArgument.word())
                         .executes(ctx -> tokenOrder(ctx,
-                                new TokenOrderPayload.Order.Revoke(StringArgumentType.getString(ctx, "id"))))));
+                                new TokenOrderPayload.Order.Revoke(StringArgument.getString(ctx, "id"))))));
     }
 
     /** 管哪几只的那一格:到这里为止是不过期的,后面可以跟天数。 */
     private static <T extends ArgumentBuilder<CommandSourceStack, T>> T lasting(T scope, McpToken.Role role,
                                                                                 boolean named) {
         return scope.executes(ctx -> issueToken(ctx, role, named, 0))
-                .then(Commands.argument("days", IntegerArgumentType.integer(1))
-                        .executes(ctx -> issueToken(ctx, role, named, IntegerArgumentType.getInteger(ctx, "days"))));
+                .then(Commands.argument("days", IntegerArgument.integer(1))
+                        .executes(ctx -> issueToken(ctx, role, named, IntegerArgument.getInteger(ctx, "days"))));
     }
 
     /** 发令人名下同伴的名字(登出着的也算);发令的不是玩家就没有。 */
-    private static java.util.stream.Stream<String> companionsOf(CommandSourceStack source) {
-        ServerPlayer owner = source.getPlayer();
-        return owner == null ? java.util.stream.Stream.empty()
-                : CompanionRegistry.get(source.getServer()).ownedBy(owner.getUUID()).stream()
+    private static java.util.stream.Stream<String> companionsOf(MinecraftServer server, Entity asker) {
+        return !(asker instanceof ServerPlayer owner) ? java.util.stream.Stream.empty()
+                : CompanionRegistry.get(server).ownedBy(owner.getUUID()).stream()
                         .map(entry -> entry.getValue().name());
     }
 
@@ -320,7 +323,7 @@ public final class NumenCommands {
         ServerPlayer owner = ctx.getSource().getPlayerOrException();
         List<UUID> only = List.of();
         if (named) {
-            String name = StringArgumentType.getString(ctx, "companion");
+            String name = StringArgument.getString(ctx, "companion");
             only = Companions.idsByName(owner.level().getServer(), owner.getUUID(), name);
             if (only.isEmpty()) {
                 ctx.getSource().sendFailure(Component.translatable(Keys.COMMAND_NO_SUCH_COMPANION, name));

@@ -1,7 +1,6 @@
 package com.dwinovo.numen.api.entity;
 
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.util.Mth;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
@@ -36,13 +35,13 @@ public final class Look {
     /** 转过去看 {@code box}(一只实体的碰撞箱)上离眼睛最近的一点:够得着它量的就是眼睛到这一点的距离({@link Reach})。 */
     public void atNearest(AABB box) {
         Vec3 eye = body.getEyePosition();
-        at(new Vec3(Mth.clamp(eye.x, box.minX, box.maxX), Mth.clamp(eye.y, box.minY, box.maxY),
-                Mth.clamp(eye.z, box.minZ, box.maxZ)));
+        at(new Vec3(Math.clamp(eye.x, box.minX, box.maxX), Math.clamp(eye.y, box.minY, box.maxY),
+                Math.clamp(eye.z, box.minZ, box.maxZ)));
     }
 
     /** 转到朝 {@code yaw}、俯仰 {@code pitch}(俯仰照原版夹在 ±90 之间)。 */
     public void turn(float yaw, float pitch) {
-        rotate(yaw, Mth.clamp(pitch, -90.0F, 90.0F));
+        rotate(yaw, Math.clamp(pitch, -90.0F, 90.0F));
     }
 
     /** 走路时朝 {@code (x, z)} 看去,俯仰留在平视。 */

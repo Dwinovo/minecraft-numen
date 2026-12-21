@@ -144,9 +144,9 @@ final class Generators {
                 StructureStart start = structure.value().generate(structure, level.dimension(),
                         level.registryAccess(), generator, generator.getBiomeSource(),
                         level.getChunkSource().randomState().createClimateSampler(SamplerContext.EMPTY_UNCACHED),
-                        level.getChunkSource().randomState(), level.getStructureTemplateManager(), level.getSeed(), chunkPos, 0,
+                        level.getChunkSource().randomState(), level.getStructureTemplateManager(), level.getSeed(), chunkPos,
                         view, biome -> true);
-                if (!start.isValid()) {
+                if (start == null) {
                     return false;
                 }
                 BoundingBox box = start.getBoundingBox();

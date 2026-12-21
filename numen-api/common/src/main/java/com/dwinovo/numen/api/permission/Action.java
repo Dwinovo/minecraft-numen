@@ -2,7 +2,6 @@ package com.dwinovo.numen.api.permission;
 
 import com.dwinovo.numen.permission.Verb;
 import com.mojang.brigadier.tree.CommandNode;
-import com.mojang.brigadier.tree.RootCommandNode;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.level.ServerPlayer;
@@ -85,7 +84,7 @@ public record Action(Verb kind, BlockPos pos, BlockState state, Entity entity, I
      * @param line 整行,不带前导 {@code /}
      * @param tree 服务器指令树的根——她的指令就在这棵树上解析
      */
-    public static Action command(String line, RootCommandNode<?> tree) {
+    public static Action command(String line, CommandNode<?> tree) {
         String text = line.strip();
         int space = text.indexOf(' ');
         String root = space < 0 ? text : text.substring(0, space);

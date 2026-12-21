@@ -69,7 +69,7 @@ final class JeiLookups {
         IFocus<ItemStack> focus = focus(runtime, RecipeIngredientRole.INPUT, item);
         List<String> notes = runtime.getRecipeManager().createRecipeLookup(RecipeTypes.INFORMATION)
                 .limitFocus(List.of(focus)).get()
-                .map(page -> page.getDescription().stream().map(FormattedText::getString)
+                .map(page -> page.getDescription().stream().map(part -> part.getString(MAX_NOTE_CHARS + 1))
                         .collect(Collectors.joining(" ")).strip())
                 .filter(text -> !text.isEmpty())
                 .map(text -> text.length() > MAX_NOTE_CHARS ? text.substring(0, MAX_NOTE_CHARS) + "…" : text)

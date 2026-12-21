@@ -1,11 +1,10 @@
 package com.dwinovo.numen.api.client.ui.mc;
 
 import com.dwinovo.numen.api.Constants;
-import com.mojang.renderpearl.api.GpuFormat;
 import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
 import com.mojang.renderpearl.api.pipeline.BlendFunction;
 import com.mojang.renderpearl.api.pipeline.ColorTargetState;
-import com.mojang.renderpearl.api.pipeline.RenderPipeline;
+import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.renderpearl.api.pipeline.BlendFactor;
 import com.mojang.renderpearl.api.textures.GpuSampler;
 import com.mojang.renderpearl.api.textures.GpuTextureView;
@@ -16,7 +15,9 @@ import net.minecraft.client.renderer.BindGroupLayouts;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.client.gui.render.TextureSetup;
-import net.minecraft.client.renderer.texture.AbstractTexture;
+import net.minecraft.client.renderer.texture.TextureHandle;
+import net.minecraft.client.gui.GuiPipeline;
+import net.minecraft.client.renderer.pipeline.RenderPipelines;
 import net.minecraft.client.renderer.state.gui.GuiElementRenderState;
 import net.minecraft.resources.Identifier;
 import org.joml.Matrix3x2f;
@@ -35,9 +36,8 @@ final class Quads {
 
     /** 原版 gui_textured 的着色器、顶点格式与混合,只在不剔背面这一点上不同:立方体头的面朝向由位姿决定。 */
     private static RenderPipeline.Builder base(String name) {
-        return RenderPipeline.builder()
+        return RenderPipeline.builder(RenderPipelines.GLOBALS_SNIPPET)
                 .withLocation(Identifier.fromNamespaceAndPath(Constants.MOD_ID, "pipeline/" + name))
-                .withBindGroupLayout(BindGroupLayouts.GLOBALS)
                 .withBindGroupLayout(BindGroupLayouts.PROJECTION)
                 .withBindGroupLayout(BindGroupLayouts.DYNAMIC_TRANSFORMS)
                 .withVertexShader("core/position_tex_color")
@@ -49,27 +49,28 @@ final class Quads {
     }
 
     /** 普通的盖上去:源的不透明度做权重。 */
-    static final RenderPipeline OVER = base("quads_over").withColorTargetState(new ColorTargetState(BlendFunction.TRANSLUCENT)).build();
+    static final GuiPipeline OVER = GuiPipeline.of(() -> base("quads_over")
+            .withColorTargetState(new ColorTargetState(BlendFunction.TRANSLUCENT)).build());
 
     /** 颜色已经乘过不透明度的贴上去:{@link Layer} 把离屏画布贴回屏幕。 */
-    static final RenderPipeline PREMULTIPLIED = base("quads_premultiplied")
-            .withColorTargetState(new ColorTargetState(BlendFunction.TRANSLUCENT_PREMULTIPLIED_ALPHA)).build();
+    static final GuiPipeline PREMULTIPLIED = GuiPipeline.of(() -> base("quads_premultiplied")
+            .withColorTargetState(new ColorTargetState(BlendFunction.TRANSLUCENT_PREMULTIPLIED_ALPHA)).build());
 
     /** 只写不透明度、直接覆盖:{@link Layer} 把矩形内的不透明度写成 1。 */
-    static final RenderPipeline ALPHA_ONLY = base("quads_alpha_only")
+    static final GuiPipeline ALPHA_ONLY = GuiPipeline.of(() -> base("quads_alpha_only")
             .withColorTargetState(new ColorTargetState(Optional.of(new BlendFunction(BlendFactor.ONE, BlendFactor.ZERO)),
-                    GpuFormat.RGBA8_UNORM, ColorTargetState.WRITE_ALPHA)).build();
+                    ColorTargetState.WRITE_ALPHA)).build());
 
     /** 颜色与不透明度一起乘上"没被擦掉"的那一份:{@link Layer} 擦掉四个圆角的外面。 */
-    static final RenderPipeline ERASE = base("quads_erase")
-            .withColorTargetState(new ColorTargetState(new BlendFunction(BlendFactor.ZERO, BlendFactor.ONE_MINUS_SRC_ALPHA))).build();
+    static final GuiPipeline ERASE = GuiPipeline.of(() -> base("quads_erase")
+            .withColorTargetState(new ColorTargetState(new BlendFunction(BlendFactor.ZERO, BlendFactor.ONE_MINUS_SRC_ALPHA))).build());
 
     private GuiGraphicsExtractor g;
     private Matrix3x2f pose;
     private ScreenRectangle scissor;
     private GpuTextureView texture;
     private GpuSampler sampler;
-    private RenderPipeline pipeline;
+    private GuiPipeline pipeline;
     private int argb;
     private float[] xy = new float[64];
     private float[] uv = new float[64];
@@ -80,12 +81,12 @@ final class Quads {
      * 颜色写在顶点上,原版 gui_textured 的着色器只丢弃全透明的像素,叠加层(4%~9% 的底、发丝线)照样画得出来。
      */
     void begin(GuiGraphicsExtractor g, Identifier texture, int argb) {
-        AbstractTexture loaded = Minecraft.getInstance().getTextureManager().getTexture(texture);
-        begin(g, loaded.getTextureView(), loaded.getSampler(), argb, OVER);
+        TextureHandle loaded = Minecraft.getInstance().getTextureManager().getTexture(texture);
+        begin(g, loaded.textureView(), loaded.sampler(), argb, OVER);
     }
 
     /** 同上,贴图是一张现成的 GPU 贴图(离屏画布的颜色面)与它的采样方式,混合方式自选。 */
-    void begin(GuiGraphicsExtractor g, GpuTextureView texture, GpuSampler sampler, int argb, RenderPipeline pipeline) {
+    void begin(GuiGraphicsExtractor g, GpuTextureView texture, GpuSampler sampler, int argb, GuiPipeline pipeline) {
         this.g = g;
         this.pose = new Matrix3x2f(g.pose());
         this.scissor = GuiParts.scissor(g);
@@ -132,7 +133,7 @@ final class Quads {
     }
 
     /** 一批四边形的渲染状态:帧末建顶点时位姿与颜色都是提交那一刻的。 */
-    private record Batch(RenderPipeline pipeline, TextureSetup textureSetup, Matrix3x2f pose, ScreenRectangle scissorArea,
+    private record Batch(GuiPipeline pipeline, TextureSetup textureSetup, Matrix3x2f pose, ScreenRectangle scissorArea,
                          int argb, float[] xy, float[] uv) implements GuiElementRenderState {
 
         @Override
