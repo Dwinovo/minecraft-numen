@@ -25,7 +25,7 @@ import java.util.function.Function;
 import java.util.function.Supplier;
 
 /**
- * Forge 1.20.2 implementation of {@link INetworkChannel}.
+ * Forge implementation of {@link INetworkChannel}.
  *
  * <h2>One Forge channel per payload</h2>
  * Every payload id is its own {@link EventNetworkChannel}, so what goes on the wire is the same as on the other loaders: a custom

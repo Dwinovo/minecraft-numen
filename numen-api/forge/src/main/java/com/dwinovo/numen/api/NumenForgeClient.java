@@ -9,7 +9,7 @@ import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.eventbus.api.IEventBus;
 
 /**
- * Client entry point for Forge 1.20.2. Forge keeps separate mod and game event buses: registration events (key mappings /
+ * Client entry point for Forge. Forge keeps separate mod and game event buses: registration events (key mappings /
  * GUI overlays) go on the mod bus, the per-tick / world-render / disconnect hooks go on the game bus
  * ({@link MinecraftForge#EVENT_BUS}).
  *
