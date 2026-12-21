@@ -561,7 +561,7 @@ public class Mouse {
 
     /**
      * 服务端该不该替这一下挥手:与原版服务端收包时同一个判据({@code ServerGamePacketListenerImpl.handleUseItemOn/handleUseItem}),
-     * 1.21.2 起是成功且挥手的一方是服务端。
+     * 成功且挥手的一方是服务端。
      */
     private static boolean swingsOnServer(InteractionResult result) {
         return result instanceof InteractionResult.Success success

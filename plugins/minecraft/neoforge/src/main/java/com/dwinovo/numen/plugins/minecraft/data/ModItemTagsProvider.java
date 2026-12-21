@@ -10,9 +10,9 @@ import net.neoforged.neoforge.common.data.ItemTagsProvider;
  * NeoForge-side item tag provider. Forwards to {@link ModItemTagData} so tag
  * content stays loader-agnostic in {@code common/}.
  *
- * <p>26.2 exposes {@code net.neoforged.neoforge.common.data.ItemTagsProvider}
+ * <p>NeoForge exposes {@code net.neoforged.neoforge.common.data.ItemTagsProvider}
  * (a simple 3-arg {@code output, lookup, modId} form), so we extend it directly
- * instead of the vanilla provider + empty block-tag lookup the older targets needed.
+ * instead of the vanilla provider + empty block-tag lookup.
  */
 public final class ModItemTagsProvider extends ItemTagsProvider {
 
@@ -24,7 +24,7 @@ public final class ModItemTagsProvider extends ItemTagsProvider {
     @Override
     protected void addTags(HolderLookup.Provider provider) {
         ModItemTagData.addItemTags(key -> {
-            // 26.2:值基 appender(IntrinsicHolderTagsProvider)删除,tag(key) 只收
+            // 没有值基 appender(IntrinsicHolderTagsProvider),tag(key) 只收
             // ResourceKey——值→键在这层查注册表,common 的值基清单不动。
             var b = tag(key);
             return ModItemTagData.appender(

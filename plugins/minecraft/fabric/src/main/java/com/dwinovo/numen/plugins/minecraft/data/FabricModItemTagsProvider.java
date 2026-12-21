@@ -19,7 +19,7 @@ public final class FabricModItemTagsProvider extends FabricTagsProvider.ItemTags
     @Override
     protected void addTags(HolderLookup.Provider provider) {
         ModItemTagData.addItemTags(key -> {
-            // 26.2:值基 appender 删除,builder(key) 只收 ResourceKey——值→键在
+            // 没有值基 appender,builder(key) 只收 ResourceKey——值→键在
             // 这层查注册表,common 的值基清单不动。
             var b = builder(key);
             // 与方块那侧同理:引用外部标签要跳过 Fabric 的 provider 归属校验

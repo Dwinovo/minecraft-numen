@@ -22,7 +22,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * 落在哪种方块上、摔多高掉几点血,逐项对照原版 1.21.1:{@code Block.fallOn} 及其覆写({@code PointedDripstoneBlock}、
+ * 落在哪种方块上、摔多高掉几点血,逐项对照原版:{@code Block.fallOn} 及其覆写({@code PointedDripstoneBlock}、
  * {@code HayBlock}、{@code HoneyBlock}、{@code SlimeBlock}、{@code BedBlock}、{@code PowderSnowBlock})把落差与倍率交给
  * {@code LivingEntity.calculateFallDamage}:{@code ceil((落差 - 安全高度) * 倍率 * fall_damage_multiplier)},前两步是 float。
  * 下面每个期望值都是按这条式子手算的原版结果;身体是原版玩家(安全高度 3、属性倍率 1)。
