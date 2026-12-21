@@ -80,7 +80,7 @@ public final class ClientPackets {
     }
 
     /**
-     * 中键把背包里第 {@code slot} 格的东西换进快捷栏。1.21.2 起客户端的中键包只说"对着哪个方块或实体"、不再指名背包的格,
+     * 中键把背包里第 {@code slot} 格的东西换进快捷栏。客户端的中键包只说"对着哪个方块或实体"、不再指名背包的格,
      * 服务端收包后自己找格({@code ServerGamePacketListenerImpl.tryPickItem});这里指名了格,就照它找到格以后做的:
      * 选中一个合适的快捷栏格、和那一格对换({@code Inventory.pickSlot}),再告诉客户端选中哪格、同步背包。
      * 对换照原版写在这里,不调 {@code pickSlot}:Paper 给它加了参数,两边签名不同。
