@@ -34,7 +34,7 @@ public class NumenFabricClient implements ClientModInitializer {
         // HUD:画哪几样、谁压着谁在 NumenHud 里排。HUD 是 HudElementRegistry 的图层:这一层带整个 NumenHud。
         net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry.addLast(
                 net.minecraft.resources.Identifier.fromNamespaceAndPath(Constants.MOD_ID, "hud"),
-                (g, delta) -> com.dwinovo.numen.api.client.hud.NumenHud.render(g));
+                com.dwinovo.numen.api.client.hud.NumenHud::render);
         net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.END_CLIENT_TICK
                 .register(client -> {
                     com.dwinovo.numen.api.client.NumenKeys.tick();
