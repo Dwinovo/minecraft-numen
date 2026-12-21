@@ -262,7 +262,7 @@ KeyMapping.matches(int, int)          → KeyMapping.matches(KeyEvent)
 
 ### authlib 9 ❗
 `GameProfile` 是 record:`getName()/getId()/getProperties()` → `name()/id()/properties()`;带 textures 构造只能 `new GameProfile(uuid, name, new PropertyMap(multimap))`。原地换皮肤(`Companions.refreshSkin`)照原档案抄一份、换掉 textures,整份换到身体上:服务 `IPlayerProfiles`,模组经 `PlayerProfileAccessor`(`@Mutable @Accessor` 写 `Player.gameProfile`)。
-`ResolvableProfile` 成了抽象类:构造用 `createUnresolved(name)` / `createResolved(profile)`;没有 `id()`,取 `partialProfile().id()`,没记 UUID 时原版补的是全零或由名字推出的离线 UUID(`VanillaDescribers.head` 据此不报这两种)。
+`ResolvableProfile` 成了抽象类:构造用 `createUnresolved(name)` / `createResolved(profile)`;没有 `id()`,取 `partialProfile().id()`,没记 UUID 时原版补的是全零或由名字推出的离线 UUID(`ItemDescribers.head` 据此不报这两种)。
 
 ### 服务端与实体 ❗
 - `Entity.getServer()` 没了:实体一律 `level().getServer()`(`CommandSourceStack`/`ServerLevel`/事件上的 `getServer()` 还在,别误改)。`server.getSessionService()` → `server.services().sessionService()`;`getProfileCache()` → `services().nameToIdCache()`。
@@ -279,6 +279,14 @@ KeyMapping.matches(int, int)          → KeyMapping.matches(KeyEvent)
 
 ### GameTest
 原版 1.21.10 的 `clearSpaceForStructure` 只清给它的盒子、不再外扩:`StructureSiteClearMixin` 照 1.21.1 自己清外扩的那一圈,每一格经原版私有的 `clearBlock`(`StructureUtilsInvoker`)。没有这一圈,地板底下是平坦世界的地层,看周围的图把墙画成坑,船上的同伴沉到地板下面。
+
+- 回答者里读原版数据的几处:重生点 `player.getRespawnConfig().respawnData()`(`pos()`、`dimension()`;`EntityDescribers.respawn`);村民 `data.profession().value()` / `data.level()`;马备鞍问 `isEquippableInSlot(new ItemStack(Items.SADDLE), EquipmentSlot.SADDLE)`(`isSaddleable` 没了);熔炉存盘数据 `getIntOr(key, 0)`;注册表遍历 `listElements()`、`lookupOrThrow`。蜜蜂组件是 `Bees(List<Occupant>)`,与 `ItemDescribers.Bees` 同名,取原版的写全名。
+- 图的贴图:`new DynamicTexture(name::toString, nativeImage)`,`NativeImage.setPixel` 收 ABGR、`getPixel` 返回 ARGB(`PictureTextures`、`ClientScenePainter.pixels`);贴图一律 `g.blit(RenderPipelines.GUI_TEXTURED, tex, x, y, u, v, w, h, regionW, regionH, texW, texH[, ARGB 色])`,带透明度写 `ARGB.white(alpha)`,`RenderSystem.enableBlend`/`GuiGraphics.setColor` 没了(`ChatView`、`ChatInputBar`)。
+
+### GameTest 夹具
+- 船是 `EntityType.OAK_BOAT`,标代号的 id 是 `oak_boat@…`;`EntityType.create(level, EntitySpawnReason)`;`Entity.snapTo`。
+- `Checks.failure(String)` 造 `GameTestAssertException`(原版的构造器要 `Component` 与刻数)。
+- 登记「状态回答者」假插件的用例用自己的插件 id,别和别的用例静态登记的 `gt` 共用:`roster().withdraw` 按 id 收走,批次顺序排在它后面的用例就找不到 `gt` 命名空间。
 
 ### 依赖
 Gson 2.11.0、netty 4.1.118、slf4j-api 2.0.16 是本版原版自带的版本;端到端的协议客户端用 MCProtocolLib 1.21.9 的快照(固定到时间戳,与 1.21.10 同一个协议号),Gson 钉 2.11.0,netty 与 slf4j 的钉法不变(钉到 4.1.118 会去 minecraft 库站找不存在的 riscv64 本地库)。
