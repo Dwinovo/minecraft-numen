@@ -184,17 +184,17 @@ public final class ServerPrograms {
                     // 程序以任何方式结束(跑完、出错、停下、切断、主人断线)都经这里:它等着的反向请求在这一处撤掉
                     client.close();
                     // 排回执与摘登记在同一把锁里做完:看登记的人(准入、idle、running)要么看见它还在跑、回执还没排,
-                    // 要么看见它不在了、回执已经排着
+                    // 要么看见它不在了、回执已经排着;先摘登记再排回执,主线程执行回执时(不拿这把锁)它已经不在登记里
                     synchronized (RUNNING) {
+                        RUNNING.computeIfPresent(companion, (id, mine) -> {
+                            mine.remove(running);
+                            return mine.isEmpty() ? null : mine;
+                        });
                         lane.post(() -> {
                             observer.ended(outcome);
                             ended.accept(outcome);
                         });
                         lane.close();
-                        RUNNING.computeIfPresent(companion, (id, mine) -> {
-                            mine.remove(running);
-                            return mine.isEmpty() ? null : mine;
-                        });
                     }
                 });
         RUNNING.computeIfAbsent(companion, id -> new CopyOnWriteArrayList<>()).add(running);
