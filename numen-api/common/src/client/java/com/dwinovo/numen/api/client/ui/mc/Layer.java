@@ -2,9 +2,9 @@ package com.dwinovo.numen.api.client.ui.mc;
 
 import com.dwinovo.numen.api.client.ui.svg.PixelGrid;
 import com.dwinovo.numen.api.client.ui.svg.RoundRectRaster;
-import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.pipeline.TextureTarget;
 import com.mojang.blaze3d.platform.GlStateManager;
+import com.mojang.blaze3d.platform.Window;
 import com.mojang.blaze3d.systems.RenderSystem;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
@@ -31,13 +31,15 @@ public final class Layer {
 
     /** 之后画的东西落到离屏画布上。 */
     public void begin(GuiGraphics g) {
-        RenderTarget main = Minecraft.getInstance().getMainRenderTarget();
-        if (main.width <= 0 || main.height <= 0) return;   // 窗口最小化:没有可画的地方
+        // 画布尺寸问窗口,与界面排版(NumenSpace)同一个来源:两边总是同一个数,画的东西不会落到画布外面
+        Window window = Minecraft.getInstance().getWindow();
+        int width = window.getWidth(), height = window.getHeight();
+        if (width <= 0 || height <= 0) return;   // 窗口最小化:没有可画的地方
         g.flush();
         if (target == null) {
-            target = new TextureTarget(main.width, main.height, true, Minecraft.ON_OSX);
-        } else if (target.width != main.width || target.height != main.height) {
-            target.resize(main.width, main.height, Minecraft.ON_OSX);
+            target = new TextureTarget(width, height, true, Minecraft.ON_OSX);
+        } else if (target.width != width || target.height != height) {
+            target.resize(width, height, Minecraft.ON_OSX);
         }
         target.setClearColor(0f, 0f, 0f, 0f);
         target.clear(Minecraft.ON_OSX);
