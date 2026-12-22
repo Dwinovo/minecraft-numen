@@ -25,11 +25,6 @@ abstract class SettingsPage implements Page {
         /** 面板此刻对着的那只同伴;没对着哪一只是 {@code null}。 */
         UUID uuid();
 
-        /** 屏幕按 Numen 缩放后的虚拟宽高:浮层与下拉以此为界。 */
-        int virtualW();
-
-        int virtualH();
-
         /** 让屏幕把控件重搭一遍(真输入框是挂在屏幕上的)。 */
         void rebuild();
 
@@ -110,9 +105,9 @@ abstract class SettingsPage implements Page {
         return y + h - PAD_BOTTOM;
     }
 
-    /** 下拉与选择框能用的区域:这一页,窗口比它小时以窗口为界(缩小游戏窗口后弹层仍整块可见)。 */
+    /** 下拉与选择框能用的区域:这一页。面板已经按窗口摆好({@code PanelFrame}),页在面板里,不会伸出窗口。 */
     protected final UiRoot.Viewport viewport() {
-        return UiRoot.Viewport.clip(x, y, w, h, host.virtualW(), host.virtualH());
+        return new UiRoot.Viewport(x, y, x + w, y + h);
     }
 
     /** 给控件用的时刻(控件库的过渡走这只钟)。 */

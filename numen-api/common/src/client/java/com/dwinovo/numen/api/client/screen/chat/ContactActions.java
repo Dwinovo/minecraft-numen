@@ -253,7 +253,7 @@ public final class ContactActions {
 
     private void menu(List<PopupMenu.Item> items, int x, int y) {
         if (menu == null) menu = new PopupMenu(host.font());
-        menu.open(host.overlay(), items, x, y, x + 124 < host.left() + host.panelW());
+        menu.open(host.overlay(), items, x, y);
     }
 
     private void confirm(String message, String detail, String label, Runnable run) {
