@@ -421,6 +421,9 @@ public final class NumenPlayer extends ServerPlayer {
      * 骑乘生物(马)的 {@code travelRidden} 同理,她自己的移动结算(落地、摔伤)也一样——而她没有客户端,那个包永远不来,
      * 载具就冻死在原地。她的身体就在服务端、由服务端驱动,所以答否,载具的浮力、摩擦、移动整条物理链在服务端照常跑
      * (原版 GameTest 的模拟玩家同此做法)。各平台一致,不需要任何注入。
+     *
+     * <p>只回答移动归谁结算这一问。她自己是不是本机玩家({@code Player.isLocalPlayer})照原版答不是:别的模组拿它判断
+     * "这里是不是客户端",答是就会在专用服上加载客户端的类。
      */
     @Override
     public boolean isClientAuthoritative() {
