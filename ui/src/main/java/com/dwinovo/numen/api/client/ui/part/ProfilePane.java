@@ -44,7 +44,7 @@ public final class ProfilePane {
     /**
      * 她自己的那几行;群没有这一节。
      *
-     * @param personaChoices 人设行展开后的可选项(条目名,可含一项"默认")
+     * @param personaChoices 人设行展开后的可选项;标识是 {@code null} 的那一项是不绑人设
      * @param model          "模型"那行的值(她用的档案,带着它的思考档位)
      * @param choices        模型行展开后的可选项
      */
@@ -145,7 +145,7 @@ public final class ProfilePane {
 
         void pickModel(String choiceId);
 
-        /** 点了一行人设选项;{@code choiceId} 为 {@code null} 是"默认"(不绑定)。 */
+        /** 点了一行人设选项;{@code choiceId} 为 {@code null} 是不绑人设。 */
         default void pickPersona(String choiceId) {}
 
         void voice();
