@@ -142,7 +142,7 @@ public final class ProviderLibrary {
                         ? o.get("reserve_tokens").getAsInt() : 0,
                 o.has("keep_recent_tokens") && o.get("keep_recent_tokens").isJsonPrimitive()
                         ? o.get("keep_recent_tokens").getAsInt() : 0,
-                strOrNull(o, "custom_thinking"));
+                o.has("reasoning") && o.get("reasoning").isJsonPrimitive() && o.get("reasoning").getAsBoolean());
     }
 
     /** {@link #profileFromJson} 的逆。 */
@@ -160,7 +160,7 @@ public final class ProviderLibrary {
         if (p.compat() != null && p.compat().size() > 0) o.add("compat", p.compat());
         if (p.reserveTokens() > 0) o.addProperty("reserve_tokens", p.reserveTokens());
         if (p.keepRecentTokens() > 0) o.addProperty("keep_recent_tokens", p.keepRecentTokens());
-        if (nb(p.customThinking())) o.addProperty("custom_thinking", p.customThinking());
+        if (p.reasoning()) o.addProperty("reasoning", true);
         return o;
     }
 

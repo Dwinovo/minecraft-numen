@@ -47,7 +47,6 @@ public final class ModLanguageData {
         public static final String GUI_INLINE_NEED_KEY              = "numen.gui.inline.need_key";
         public static final String GUI_INLINE_NEED_URL              = "numen.gui.inline.need_url";
         public static final String GUI_INLINE_REQUIRED              = "numen.gui.inline.required";
-        public static final String GUI_INLINE_INVALID_THINKING      = "numen.gui.inline.invalid_thinking";
         public static final String GUI_PROVIDERS_CHECK              = "numen.gui.providers.check";
         public static final String GUI_PROVIDERS_CHECK_BAD_REQUEST  = "numen.gui.providers.check.bad_request";
         public static final String GUI_PROVIDERS_CHECK_NETWORK      = "numen.gui.providers.check.network";
@@ -74,10 +73,7 @@ public final class ModLanguageData {
         public static final String GUI_PROVIDERS_THINKING_OFF       = "numen.gui.providers.thinking.off";
         public static final String GUI_PROVIDERS_THINKING_ON        = "numen.gui.providers.thinking.on";
         public static final String GUI_PROVIDERS_THINKING_AT        = "numen.gui.providers.thinking.at";
-        public static final String GUI_PROVIDERS_THINKING_CUSTOM    = "numen.gui.providers.thinking.custom";
-        public static final String GUI_PROVIDERS_CUSTOM_THINKING             = "numen.gui.providers.custom_thinking";
-        public static final String GUI_PROVIDERS_CUSTOM_THINKING_VALUE       = "numen.gui.providers.custom_thinking.value";
-        public static final String GUI_PROVIDERS_CUSTOM_THINKING_HINT        = "numen.gui.providers.custom_thinking.hint";
+        public static final String GUI_PROVIDERS_REASONING          = "numen.gui.providers.reasoning";
         public static final String GUI_PROVIDERS_NOTE_AUTO = "numen.gui.providers.note.auto";
         public static final String GUI_PROVIDERS_NOTE_OFF = "numen.gui.providers.note.off";
         public static final String GUI_PROVIDERS_NOTE_ON = "numen.gui.providers.note.on";
@@ -1220,7 +1216,6 @@ public final class ModLanguageData {
         adder.add(Keys.GUI_INLINE_NEED_KEY,             "API key required");
         adder.add(Keys.GUI_INLINE_NEED_URL,             "Base URL required");
         adder.add(Keys.GUI_INLINE_REQUIRED,             "Required");
-        adder.add(Keys.GUI_INLINE_INVALID_THINKING,     "Letters, digits, . _ : - only (max 64)");
         adder.add(Keys.GUI_PROVIDERS_CHECK,             "Check");
         adder.add(Keys.GUI_PROVIDERS_CHECK_BAD_REQUEST, "Request rejected");
         adder.add(Keys.GUI_PROVIDERS_CHECK_NETWORK,     "Can't connect — check network, proxy, or base URL");
@@ -1249,10 +1244,7 @@ public final class ModLanguageData {
         adder.add(Keys.GUI_PROVIDERS_THINKING_OFF,      "Off");
         adder.add(Keys.GUI_PROVIDERS_THINKING_ON,       "On");
         adder.add(Keys.GUI_PROVIDERS_THINKING_AT,       "Thinking %s");
-        adder.add(Keys.GUI_PROVIDERS_THINKING_CUSTOM,   "Custom");
-        adder.add(Keys.GUI_PROVIDERS_CUSTOM_THINKING,   "Custom thinking");
-        adder.add(Keys.GUI_PROVIDERS_CUSTOM_THINKING_VALUE, "Thinking value");
-        adder.add(Keys.GUI_PROVIDERS_CUSTOM_THINKING_HINT, "Sent as reasoning_effort, e.g. low / medium / high");
+        adder.add(Keys.GUI_PROVIDERS_REASONING,         "This model can think");
         adder.add(Keys.GUI_PROVIDERS_NOTE_AUTO, "Sends nothing; provider default");
         adder.add(Keys.GUI_PROVIDERS_NOTE_OFF, "No thinking");
         adder.add(Keys.GUI_PROVIDERS_NOTE_ON, "Provider decides the amount");
@@ -2065,7 +2057,6 @@ public final class ModLanguageData {
         adder.add(Keys.GUI_INLINE_NEED_KEY,             "请先填写密钥");
         adder.add(Keys.GUI_INLINE_NEED_URL,             "请先填写接口地址");
         adder.add(Keys.GUI_INLINE_REQUIRED,             "必填");
-        adder.add(Keys.GUI_INLINE_INVALID_THINKING,     "只能包含字母、数字和 . _ : -（最多 64 个字符）");
         adder.add(Keys.GUI_PROVIDERS_CHECK,             "检测");
         adder.add(Keys.GUI_PROVIDERS_CHECK_BAD_REQUEST, "请求被拒");
         adder.add(Keys.GUI_PROVIDERS_CHECK_NETWORK,     "连不上——检查网络、代理或基址");
@@ -2094,10 +2085,7 @@ public final class ModLanguageData {
         adder.add(Keys.GUI_PROVIDERS_THINKING_OFF,      "关");
         adder.add(Keys.GUI_PROVIDERS_THINKING_ON,       "开");
         adder.add(Keys.GUI_PROVIDERS_THINKING_AT,       "思考%s");
-        adder.add(Keys.GUI_PROVIDERS_THINKING_CUSTOM,   "自定义");
-        adder.add(Keys.GUI_PROVIDERS_CUSTOM_THINKING,   "自定义思考");
-        adder.add(Keys.GUI_PROVIDERS_CUSTOM_THINKING_VALUE, "思考值");
-        adder.add(Keys.GUI_PROVIDERS_CUSTOM_THINKING_HINT, "作为 reasoning_effort 发送，如 low / medium / high");
+        adder.add(Keys.GUI_PROVIDERS_REASONING,         "这个型号会思考");
         adder.add(Keys.GUI_PROVIDERS_NOTE_AUTO, "不发参数,按厂家默认");
         adder.add(Keys.GUI_PROVIDERS_NOTE_OFF, "不思考");
         adder.add(Keys.GUI_PROVIDERS_NOTE_ON, "用量由厂家决定");
