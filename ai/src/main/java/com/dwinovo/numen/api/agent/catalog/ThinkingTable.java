@@ -23,7 +23,8 @@ import java.util.Map;
  *       思考是选择性开启的,不发就是关。</li>
  *   <li>{@code toggle}:只有开和关。"开"在统一档位里没有位置,记成中档。</li>
  * </ul>
- * 型号不是推理型号,或者推理却没给任何控制方式、或者目录里根本查不到,都只有 {@link ThinkingLevel#AUTO}。
+ * 型号不是推理型号,或者推理却没给任何控制方式,都只有 {@link ThinkingLevel#AUTO};目录里根本查不到的型号由玩家在配置里
+ * 声明会不会思考:会就是 {@link #DECLARED},没声明也只有 AUTO。
  *
  * @param levels    可选的档位,第一个永远是 AUTO
  * @param efforts   档位 → 线上取值(只含 effort 型给出的;{@code OFF → "none"} 也在这里)
@@ -31,31 +32,21 @@ import java.util.Map;
  * @param budget    是否有预算型控制
  * @param budgetMin 预算下限,没写是 0
  * @param maxOutput 型号的输出上限,0 = 不知道;预算是输出的一部分,不小于它的预算发出去必被拒({@code ThinkingPlan} 据此不列)
- * @param custom    是否是为“目录查不到型号 + 玩家自定义思考值”合成的表(见 {@link #customEffort});合成表强制走 OpenAI 思考结构
  */
 public record ThinkingTable(List<ThinkingLevel> levels, Map<ThinkingLevel, String> efforts,
-                            boolean toggle, boolean budget, int budgetMin, int maxOutput, boolean custom) {
+                            boolean toggle, boolean budget, int budgetMin, int maxOutput) {
 
     /** 查不到能力、不是推理型号、或没有可控的方式。 */
     public static final ThinkingTable AUTO_ONLY =
-            new ThinkingTable(List.of(ThinkingLevel.AUTO), Map.of(), false, false, 0, 0, false);
+            new ThinkingTable(List.of(ThinkingLevel.AUTO), Map.of(), false, false, 0, 0);
 
     /**
-     * 自定义思考值合成的档位表:只有一个可发送档位,线上 effort 就是玩家的字符串。
-     * 已知的 effort 词映射到对应统一档位,其余记在中档;不做预算与开关。
+     * 目录里查不到、玩家声明了会思考的型号:照 pi 给各家通用的那几档。更高的一档各家用词不同(max、xhigh),不知道是哪个就不列。
      */
-    public static ThinkingTable customEffort(String effort) {
-        ThinkingLevel level = switch (effort) {
-            case "low", "minimal" -> ThinkingLevel.LOW;
-            case "medium" -> ThinkingLevel.MEDIUM;
-            case "high" -> ThinkingLevel.HIGH;
-            case "max", "xhigh" -> ThinkingLevel.MAX;
-            case "none" -> ThinkingLevel.OFF;
-            default -> ThinkingLevel.MEDIUM;
-        };
-        return new ThinkingTable(List.of(ThinkingLevel.AUTO, level), Map.of(level, effort),
-                false, false, 0, 0, true);
-    }
+    public static final ThinkingTable DECLARED = new ThinkingTable(
+            List.of(ThinkingLevel.AUTO, ThinkingLevel.OFF, ThinkingLevel.LOW, ThinkingLevel.MEDIUM, ThinkingLevel.HIGH),
+            Map.of(ThinkingLevel.OFF, "none", ThinkingLevel.LOW, "low", ThinkingLevel.MEDIUM, "medium",
+                    ThinkingLevel.HIGH, "high"), false, false, 0, 0);
 
     /** 预算型的档位 → token 数:全仓唯一的一张表。 */
     private static final Map<ThinkingLevel, Integer> BUDGETS = Map.of(
@@ -139,16 +130,16 @@ public record ThinkingTable(List<ThinkingLevel> levels, Map<ThinkingLevel, Strin
             for (ThinkingLevel l : EFFORT_WORDS.keySet().stream().sorted().toList()) {
                 if (efforts.containsKey(l)) levels.add(l);
             }
-            return new ThinkingTable(levels, efforts, false, budget, budgetMin, maxOutput, false);
+            return new ThinkingTable(levels, efforts, false, budget, budgetMin, maxOutput);
         }
         if (budget) {
             levels.addAll(List.of(ThinkingLevel.OFF, ThinkingLevel.LOW, ThinkingLevel.MEDIUM,
                     ThinkingLevel.HIGH, ThinkingLevel.MAX));
-            return new ThinkingTable(levels, efforts, false, true, budgetMin, maxOutput, false);
+            return new ThinkingTable(levels, efforts, false, true, budgetMin, maxOutput);
         }
         if (toggle) {
             levels.addAll(List.of(ThinkingLevel.OFF, ThinkingLevel.MEDIUM));
-            return new ThinkingTable(levels, efforts, true, false, 0, maxOutput, false);
+            return new ThinkingTable(levels, efforts, true, false, 0, maxOutput);
         }
         return AUTO_ONLY;
     }
@@ -172,10 +163,5 @@ public record ThinkingTable(List<ThinkingLevel> levels, Map<ThinkingLevel, Strin
     /** 控制方式是"effort 取值表,没有预算":自适应思考的型号是这个形状。 */
     public boolean effortOnly() {
         return !efforts.isEmpty() && !budget;
-    }
-
-    /** 合成表(玩家自定义思考值)强制走 OpenAI 思考结构;目录型号不受影响。 */
-    public boolean custom() {
-        return custom;
     }
 }
