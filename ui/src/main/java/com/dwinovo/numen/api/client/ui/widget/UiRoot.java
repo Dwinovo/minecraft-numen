@@ -33,20 +33,12 @@ public final class UiRoot {
     private java.util.function.BiFunction<String, Consumer<String>, TextInput> inputFactory;
     private Supplier<String> clipboardGet = () -> "";
     private Consumer<String> clipboardSet = s -> {};
-    /** 浮层(下拉弹层等)能用的可见区域,GUI 缩放后的绝对坐标;宿主没说的边:上、左是屏幕边,下、右不设限。 */
+    /** 浮层(下拉弹层、菜单等)能用的可见区域,与控件同一套坐标;宿主没说的边:上、左是屏幕边,下、右不设限。 */
     public record Viewport(int left, int top, int right, int bottom) {
         public static final Viewport UNBOUNDED = new Viewport(0, 0, Integer.MAX_VALUE, Integer.MAX_VALUE);
 
         public Viewport withBottom(int bottom) {
             return new Viewport(left, top, right, bottom);
-        }
-
-        /**
-         * 面板 {@code (x, y, w, h)} 与屏幕 {@code screenW × screenH} 相交的那一块:窗口比面板小时以窗口为界,
-         * 缩小游戏窗口后浮层仍整块可见。
-         */
-        public static Viewport clip(int x, int y, int w, int h, int screenW, int screenH) {
-            return new Viewport(Math.max(x, 0), Math.max(y, 0), Math.min(x + w, screenW), Math.min(y + h, screenH));
         }
     }
 

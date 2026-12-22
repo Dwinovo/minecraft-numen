@@ -95,8 +95,6 @@ public final class LibraryListPanel<T> {
     /** 勾与新建行里加号的边长,新建行那个方格的边长。 */
     private static final int ICON = 10;
     private static final int ADD_BOX = 13;
-    /** 右键菜单往右长开要留出的宽;右边放不下就往左长(与 NumenScreen 的右键菜单同一个判据值)。 */
-    private static final int MENU_ROOM = 120;
 
     private final UiRoot ui = new UiRoot();
     private final ConfirmDialog confirm = new ConfirmDialog();
@@ -290,12 +288,13 @@ public final class LibraryListPanel<T> {
         return this;
     }
 
-    /** {@code x,y} = 标题行左上;{@code dim*} = 删除确认的暗幕覆盖区(整块设置面板)。 */
+    /** {@code x,y} = 标题行左上;{@code dim*} = 浮层能用的区域,也是删除确认的暗幕覆盖区(整块设置面板)。 */
     public void build(int x, int y, int w, int h, int dimX, int dimY, int dimW, int dimH) {
         this.dimX = dimX;
         this.dimY = dimY;
         this.dimW = dimW;
         this.dimH = dimH;
+        ui.setViewport(dimX, dimY, dimX + dimW, dimY + dimH);
         this.listW = w;
         double keepScroll = list != null ? list.scrollY() : 0;
         ui.clear();
@@ -387,8 +386,7 @@ public final class LibraryListPanel<T> {
         if (items.isEmpty()) return false;
         menuX = (int) mx;
         menuY = (int) my;
-        int screenW = Minecraft.getInstance().getWindow().getGuiScaledWidth();
-        menu.open(ui, items, menuX, menuY, mx + MENU_ROOM < screenW);
+        menu.open(ui, items, menuX, menuY);
         return true;
     }
 

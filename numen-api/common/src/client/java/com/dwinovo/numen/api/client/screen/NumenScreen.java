@@ -212,8 +212,6 @@ public final class NumenScreen extends Screen {
                         @Override public int top() { return top; }
                         @Override public int panelW() { return panelW; }
                         @Override public int panelH() { return panelH; }
-                        @Override public int virtualW() { return width; }
-                        @Override public int virtualH() { return height; }
                         @Override public UUID uuid() { return solo(); }
                         @Override public void rebuild() { NumenScreen.this.rebuild(); }
                         @Override public void close() { settings.hide(); }
@@ -614,6 +612,7 @@ public final class NumenScreen extends Screen {
         this.top = frame.y();
         this.panelW = frame.w();
         this.panelH = frame.h();
+        overlayUi.setViewport(railX, top, railX + panelW, top + panelH);
         rebuild();
     }
 
@@ -1173,13 +1172,8 @@ public final class NumenScreen extends Screen {
         return settings.open() && !modalOpen();
     }
 
-    /** 右键菜单(消息、左栏的行共用一个):挂在指针处,右边放不下就往左长。 */
-    private PopupMenu contextMenu;
-
-    private void openContextMenu(java.util.List<PopupMenu.Item> items, double mx, double my) {
-        if (contextMenu == null) contextMenu = new PopupMenu(font);
-        contextMenu.open(overlayUi, items, (int) mx, (int) my, mx + 120 < railX + panelW);
-    }
+    /** 资料面板上那一行开出来的菜单({@link #openOptionMenu})。 */
+    private PopupMenu optionMenu;
 
     /**
      * 她的一项设置的那几样,贴着资料面板上那一行的下边开出来、和那一行一样宽:此刻挑的那一样带勾,点哪样就请服务端记哪样
@@ -1196,8 +1190,8 @@ public final class NumenScreen extends Screen {
                     () -> com.dwinovo.numen.api.network.NumenNetwork.sendToServer(
                             new com.dwinovo.numen.api.network.payload.SetCompanionOptionPayload(her, optionId, choice.id()))));
         }
-        if (contextMenu == null) contextMenu = new PopupMenu(font);
-        contextMenu.open(overlayUi, items, x, y + 2, true, com.dwinovo.numen.api.client.ui.part.ProfilePane.ROW_W);
+        if (optionMenu == null) optionMenu = new PopupMenu(font);
+        optionMenu.open(overlayUi, items, x, y + 2, com.dwinovo.numen.api.client.ui.part.ProfilePane.ROW_W);
     }
 
     /** 按左栏的顺序切到上一个或下一个会话,到头绕回去。 */
