@@ -23,7 +23,7 @@ public final class InputDriver {
      *
      * <p>船走原版桨物理:按差角给左右键、恒按前进,然后调原版 {@code controlBoat}
      * (经 {@link Services#BOATS})——输入语义和真玩家按 WASD 完全一致,推进常数零复制,
-     * 划桨动画照常同步。服务端能动船的前提是原版把她当本机玩家(见 {@code NumenPlayer.isLocalPlayer})。
+     * 划桨动画照常同步。她驾驶的载具由服务端来动(见 {@code VehicleControlMixin})。
      *
      * <p>马这类生物载具由原版 {@code travelRidden} 读<b>骑手</b>的朝向与前进键,
      * 转过去、按住她的前进键即可,不用碰载具。
