@@ -52,7 +52,7 @@ class ProviderLibraryTest {
         JsonObject compat = JsonParser.parseString("{\"thinking_format\":\"none\"}").getAsJsonObject();
         ConnectionProfile profile = new ConnectionProfile("deepseek", "chat", "deepseek-v4-flash", "sk-1",
                 "https://x.example/v1", "127.0.0.1:7890", ThinkingLevel.HIGH, 32_000, 0.4, 2048, compat, 30_000, 5_000,
-                "high");
+                true);
         ProviderLibrary.Entry e = fresh().create("我的 DeepSeek", profile);
 
         assertEquals("my:我的 DeepSeek", e.id());
@@ -71,7 +71,7 @@ class ProviderLibraryTest {
         assertEquals(compat, back.profile().compat());
         assertEquals(30_000, back.profile().reserveTokens());
         assertEquals(5_000, back.profile().keepRecentTokens());
-        assertEquals("high", back.profile().customThinking(), "自定义思考值也是档案的一项");
+        assertTrue(back.profile().reasoning(), "声明了会思考也是档案的一项");
         Path file = dir.resolve("client").resolve("provider").resolve("my")
                 .resolve("我的 DeepSeek.json");
         assertFalse(Files.readString(file).contains("sk-1"), "磁盘上的档案文件里没有 key");
@@ -91,14 +91,14 @@ class ProviderLibraryTest {
         assertEquals(0, p.maxTokens());
         assertNull(p.compat());
         assertEquals(ThinkingLevel.AUTO, p.thinking(), "档位的键是 thinking;更早的写法不认,没选过就是自动");
-        assertEquals("", p.customThinking(), "旧档案没有自定义思考值");
+        assertFalse(p.reasoning(), "没写就是没声明");
     }
 
     @Test
     void theRequestUsesTheKeyInTheKeychainAndNoKeyMeansNoKey() {
         ProviderLibrary library = fresh();
         ProviderLibrary.Entry e = library.create("x", new ConnectionProfile("deepseek", null, "deepseek-chat", null,
-                null, null, null, 0, null, 0, null, 0, 0, ""));
+                null, null, null, 0, null, 0, null, 0, 0, false));
 
         assertFalse(library.resolve(e.id()).hasApiKey());
         assertNull(library.key(e.id()));
@@ -111,7 +111,7 @@ class ProviderLibraryTest {
     @Test
     void sameNamesGetASuffixAndARemovedProfileIsGone() {
         ProviderLibrary library = fresh();
-        ConnectionProfile profile = new ConnectionProfile("deepseek", null, "m", null, null, null, null, 0, null, 0, null, 0, 0, "");
+        ConnectionProfile profile = new ConnectionProfile("deepseek", null, "m", null, null, null, null, 0, null, 0, null, 0, 0, false);
 
         ProviderLibrary.Entry first = library.create("档案", profile);
         ProviderLibrary.Entry second = library.create("档案", profile);
