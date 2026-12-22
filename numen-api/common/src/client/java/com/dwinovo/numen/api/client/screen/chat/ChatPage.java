@@ -486,7 +486,7 @@ public final class ChatPage {
         String none = I18n.get(ModLanguageData.Keys.PANE_NONE);
         var personaBound = view.binding(Slot.PERSONA);
         List<ProfilePane.Choice> personaChoices = new ArrayList<>();
-        personaChoices.add(new ProfilePane.Choice(null, I18n.get(ModLanguageData.Keys.PANE_DEFAULT), "", null,
+        personaChoices.add(new ProfilePane.Choice(null, none, "", null,
                 personaBound == null));
         for (ClientLibraries.Persona p : personas()) {
             personaChoices.add(new ProfilePane.Choice(p.id(), p.name(), "", null,
