@@ -40,7 +40,7 @@ public final class Compats {
         String host = hostOf(baseUrl);
         JsonObject o = overrides == null ? new JsonObject() : overrides;
         return switch (api) {
-            case CHAT -> chat(id, modelId == null ? "" : modelId, host, o);
+            case CHAT -> chat(id, modelId == null ? "" : modelId, host, thinking, o);
             case RESPONSES -> new ResponsesCompat(flag(o, "developer_role", true));
             case ANTHROPIC -> new AnthropicCompat(
                     flag(o, "adaptive_thinking", thinking.effortOnly()),
@@ -48,7 +48,7 @@ public final class Compats {
         };
     }
 
-    private static ChatCompat chat(String id, String modelId, String host, JsonObject o) {
+    private static ChatCompat chat(String id, String modelId, String host, ThinkingTable thinking, JsonObject o) {
         boolean deepseek = id.equals("deepseek") || host.endsWith("deepseek.com");
         // 这几家(智谱/Z.ai、Kimi、火山方舟)的思考开关同形:thinking.type
         boolean typeSwitch = id.startsWith("zai") || id.startsWith("zhipuai")
@@ -61,7 +61,9 @@ public final class Compats {
                 || host.contains("dashscope") || host.contains("siliconflow");
         boolean openAiOfficial = host.equals("api.openai.com");
 
-        ThinkingFormat format = deepseek ? ThinkingFormat.DEEPSEEK
+        // 目录查不到型号、玩家自定义了思考值时,按约定一律走 OpenAI 结构;不让主机识别改写写法
+        ThinkingFormat format = thinking.custom() ? ThinkingFormat.OPENAI
+                : deepseek ? ThinkingFormat.DEEPSEEK
                 : typeSwitch ? ThinkingFormat.ZAI
                 : openRouter ? ThinkingFormat.OPENROUTER
                 : qwen ? ThinkingFormat.QWEN

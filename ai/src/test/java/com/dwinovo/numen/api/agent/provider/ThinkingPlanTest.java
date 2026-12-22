@@ -8,7 +8,6 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import org.junit.jupiter.api.Test;
-
 import java.util.List;
 
 import static com.dwinovo.numen.api.agent.catalog.ThinkingLevel.AUTO;
@@ -173,6 +172,27 @@ class ThinkingPlanTest {
         // 只认 effort 的端点遇到只有预算的型号:什么都不发
         JsonObject none = body(Wire.chat(), new ModelSpec("m", table(64_000, BUDGET), true, false), LOW);
         assertTrue(!none.has("reasoning_effort") && !none.has("thinking"));
+    }
+
+    /** 自定义思考值只有一个可发送档位,线上就是玩家填的那个字符串;Chat 按 OpenAI 写法,Responses 嵌套 effort,Anthropic 自适应 effort。 */
+    @Test
+    void customEffortSendsThePlayersValueInOpenAiShape() {
+        ThinkingTable t = ThinkingTable.customEffort("xhigh");
+        ThinkingPlan chatPlan = ThinkingPlan.of(t, chat(ThinkingFormat.OPENAI));
+        assertEquals(List.of(AUTO, MAX), levels(chatPlan));
+        assertEquals(new ThinkingPlan.Wire(Kind.EFFORT, "xhigh", 0), chatPlan.wireFor(MAX));
+        ModelSpec model = new ModelSpec("m", t, true, false);
+        assertEquals("xhigh", body(new OpenAIProvider(chat(ThinkingFormat.OPENAI)), model, MAX)
+                .get("reasoning_effort").getAsString());
+        JsonObject rbody = new OpenAIResponsesProvider(new ResponsesCompat(true))
+                .buildRequestBody(model, "sys", List.of(), new JsonArray(), new RequestOptions(null, 0, MAX), null);
+        assertEquals("xhigh", rbody.getAsJsonObject("reasoning").get("effort").getAsString());
+        JsonObject abody = body(new AnthropicProvider(new AnthropicCompat(true, true)), model, MAX);
+        assertEquals("adaptive", abody.getAsJsonObject("thinking").get("type").getAsString());
+        assertEquals("xhigh", abody.getAsJsonObject("output_config").get("effort").getAsString());
+
+        ThinkingTable arbitrary = ThinkingTable.customEffort("turbo");
+        assertEquals("turbo", ThinkingPlan.of(arbitrary, chat(ThinkingFormat.OPENAI)).wireFor(MEDIUM).effort());
     }
 
     private static JsonObject body(LlmProvider p, ModelSpec model, ThinkingLevel level) {
