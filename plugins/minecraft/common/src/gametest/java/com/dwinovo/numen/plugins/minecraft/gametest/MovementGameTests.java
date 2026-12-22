@@ -2,6 +2,7 @@ package com.dwinovo.numen.plugins.minecraft.gametest;
 
 import com.dwinovo.numen.api.gametest.Bodies;
 import com.dwinovo.numen.api.entity.CompanionFactory;
+import com.dwinovo.numen.api.entity.InputDriver;
 import com.dwinovo.numen.api.entity.NumenPlayer;
 import com.dwinovo.numen.api.task.TaskRecord;
 import java.util.ArrayList;
@@ -147,6 +148,36 @@ public class MovementGameTests {
             helper.assertTrue(now < boatStartDist - 3.0,
                     "the boat never drove toward the target (start " + boatStartDist
                             + ", now " + now + ")");
+            CompanionFactory.despawn(level.getServer(), companion);
+        });
+    }
+
+    /**
+     * 骑马:她驾驶的马由服务端来动,朝她转向的那边跑;而她对别的代码始终是一位普通的服务端玩家,不自称本机玩家
+     * (别的模组拿 {@code isLocalPlayer} 判断是不是客户端,答是会让专用服去加载客户端的类而崩溃)。
+     */
+    @GameTest(template = "floor16", timeoutTicks = 200, batch = "numen_vehicle")
+    public static void a_horse_she_rides_runs_on_the_server(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos start = helper.absolutePos(new BlockPos(3, 2, 8));
+        var horse = net.minecraft.world.entity.EntityType.HORSE.create(level);
+        horse.moveTo(start.getX() + 0.5, start.getY(), start.getZ() + 0.5, 0.0f, 0.0f);
+        horse.setTamed(true);
+        horse.equipSaddle(new ItemStack(Items.SADDLE), null);
+        level.addFreshEntity(horse);
+
+        NumenPlayer companion = spawnAt(helper, "gametest_rider", new BlockPos(3, 2, 6), false);
+        Vec3 target = Vec3.atBottomCenterOf(helper.absolutePos(new BlockPos(12, 2, 8)));
+        companion.startRiding(horse, true);
+        helper.onEachTick(() -> {
+            if (companion.getVehicle() == horse) {
+                InputDriver.steerVehicle(companion, target);
+            }
+        });
+
+        succeedWhen(helper, () -> {
+            helper.assertTrue(horse.position().distanceTo(target) < 3.0, "the horse has not run to the target");
+            helper.assertFalse(companion.isLocalPlayer(), "she claims to be a client's own player on the server");
             CompanionFactory.despawn(level.getServer(), companion);
         });
     }
