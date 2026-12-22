@@ -147,6 +147,52 @@ public class PerceptionGameTests {
     }
 
     /**
+     * 敌对不是按 {@code Monster} 认的:史莱姆、恶魂只实现了 {@code Enemy},照样算 hostile——
+     * 既在 hostile 的过滤里,每行的 category 也写 hostile,不写成 passive。
+     */
+    @GameTest(template = "floor16", timeoutTicks = 200, batch = "numen_perception")
+    public static void scan_nearby_entities_counts_enemies_that_are_not_monsters_as_hostile(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        var slime = EntityType.SLIME.create(level);
+        BlockPos slimeAt = helper.absolutePos(new BlockPos(8, 2, 3));
+        slime.moveTo(slimeAt.getX() + 0.5, slimeAt.getY(), slimeAt.getZ() + 0.5, 0.0f, 0.0f);
+        slime.setNoAi(true);
+        level.addFreshEntity(slime);
+        var ghast = EntityType.GHAST.create(level);
+        BlockPos ghastAt = helper.absolutePos(new BlockPos(8, 5, 8));
+        ghast.moveTo(ghastAt.getX() + 0.5, ghastAt.getY(), ghastAt.getZ() + 0.5, 0.0f, 0.0f);
+        ghast.setNoAi(true);
+        level.addFreshEntity(ghast);
+        Pig pig = EntityType.PIG.create(level);
+        BlockPos pigAt = helper.absolutePos(new BlockPos(5, 2, 8));
+        pig.moveTo(pigAt.getX() + 0.5, pigAt.getY(), pigAt.getZ() + 0.5, 0.0f, 0.0f);
+        pig.setNoAi(true);
+        level.addFreshEntity(pig);
+        NumenPlayer companion = spawnAt(helper, "gametest_enemy", new BlockPos(3, 2, 3), false);
+        ToolRun all = lua(companion, "minecraft.entities(\"all\", {radius = 12})");
+        ToolRun hostile = lua(companion, "minecraft.entities(\"hostile\", {radius = 12})");
+        ToolRun passive = lua(companion, "minecraft.entities(\"passive\", {radius = 12})");
+
+        succeedWhen(helper, () -> {
+            var slimeRow = rowOf(all, slime);
+            var ghastRow = rowOf(all, ghast);
+            helper.assertTrue(slimeRow != null && "hostile".equals(slimeRow.get("category").getAsString()),
+                    "the slime is not listed as hostile: " + all.reply());
+            helper.assertTrue(ghastRow != null && "hostile".equals(ghastRow.get("category").getAsString()),
+                    "the ghast is not listed as hostile: " + all.reply());
+            helper.assertTrue(listsEntity(hostile, slime) && listsEntity(hostile, ghast),
+                    "the hostile filter misses the slime or the ghast: " + hostile.reply());
+            helper.assertTrue(!listsEntity(hostile, pig), "the pig is listed as hostile: " + hostile.reply());
+            helper.assertTrue(listsEntity(passive, pig) && !listsEntity(passive, slime) && !listsEntity(passive, ghast),
+                    "the passive filter does not hold exactly the pig: " + passive.reply());
+            slime.discard();
+            ghast.discard();
+            pig.discard();
+            CompanionFactory.despawn(level.getServer(), companion);
+        });
+    }
+
+    /**
      * 细看一只实体:一个有职业、有等级的村民,{@code profession} 与 {@code trade_level} 两个字段读得出这两样;列一片时的那几样(编号、种类)照样在。
      */
     @GameTest(template = "floor16", timeoutTicks = 200, batch = "numen_perception")
