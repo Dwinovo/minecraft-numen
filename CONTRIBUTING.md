@@ -18,7 +18,7 @@ On `1.20.1`, `1.20.2` and `1.20.4`, replace `neoforge` with `forge`.
 
 ```bash
 ./gradlew :numen-api:fabric:build :numen-api:neoforge:build   # 成品是引擎的 jar,内置的 Minecraft 插件内嵌在里面 / the shipped jar is the engine's, with the built-in Minecraft plugin nested inside
-./gradlew :ai:test :script:test :agent:test :numen-api:common:test :plugins:minecraft:common:test
+./gradlew test   # 全部模块的单测,与 CI 相同;改代码时只跑相关模块的,如 :agent:test / unit tests of every module, as CI runs them; while you work, run only the modules you touch, e.g. :agent:test
 ./gradlew :plugins:minecraft:pathing:pathingBench -PpathingDataset=<目录>   # 寻路规划评测(纯 JVM,不要服务器;数据集在 Dwinovo/numen-pathfinding-benchmark,改寻路前后各跑一次,pathingBenchDiff 对比) / pathfinding planning benchmark (plain JVM, no server; dataset in Dwinovo/numen-pathfinding-benchmark; run before and after a pathing change, compare with pathingBenchDiff)
 ./gradlew :plugins:minecraft:neoforge:runGameTestServer
 ./gradlew :plugins:minecraft:fabric:runGameTestServer
