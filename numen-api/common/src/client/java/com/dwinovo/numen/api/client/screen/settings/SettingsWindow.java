@@ -43,6 +43,11 @@ public final class SettingsWindow {
 
         int panelH();
 
+        /** 屏幕按 Numen 缩放后的虚拟宽高:浮层与下拉以此为界。 */
+        int virtualW();
+
+        int virtualH();
+
         /** 面板此刻对着的那只同伴;没对着哪一只是 {@code null}。 */
         UUID uuid();
 
@@ -106,6 +111,8 @@ public final class SettingsWindow {
     private final SettingsPage.Host host = new SettingsPage.Host() {
         @Override public Font font() { return screen.font(); }
         @Override public UUID uuid() { return screen.uuid(); }
+        @Override public int virtualW() { return screen.virtualW(); }
+        @Override public int virtualH() { return screen.virtualH(); }
         @Override public void rebuild() { screen.rebuild(); }
         @Override public int generation() { return generation; }
         @Override public void tip(List<Component> lines, int x, int y) { screen.tip(lines, x, y); }
