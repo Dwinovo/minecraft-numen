@@ -12,7 +12,8 @@
     "ServerPlayerGameModeHarvestMixin",
     "ServerLevelHarvestMixin",
     "MixinServerCommonPacketListener",
-    "MinecraftServerSaveMixin"
+    "MinecraftServerSaveMixin",
+    "VehicleControlMixin"
   ],
   "client": [
     "ChatComponentAccessor",

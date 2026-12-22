@@ -415,18 +415,6 @@ public final class NumenPlayer extends ServerPlayer {
     }
 
     /**
-     * 载具的服务端权威开关。原版把"谁驱动这个载具"交给控制乘客的客户端:{@code Entity.isControlledByLocalInstance}
-     * 对玩家骑手看的就是 {@code isLocalPlayer()},不是本机驱动时,船的 {@code tick} 每刻把速度清零、等一个客户端移动包,
-     * 骑乘生物(马)的 {@code travelRidden} 同理——而她没有客户端,那个包永远不来,载具就冻死在原地。
-     * 她的身体就在服务端、由服务端驱动,所以对原版声明自己是本机玩家,载具的浮力、摩擦、移动整条物理链在服务端照常跑
-     * (原版 GameTest 的模拟玩家同此做法)。服务端只有这一处读它,各平台一致,不需要任何注入。
-     */
-    @Override
-    public boolean isLocalPlayer() {
-        return true;
-    }
-
-    /**
      * 她跑命令的权限等级(指令源、指令解析与补全都取它):只取主人的,她自己在不在 op 名单里不起作用,
      * 判据见 {@link com.dwinovo.numen.api.config.Authority#commandLevel}。
      */
