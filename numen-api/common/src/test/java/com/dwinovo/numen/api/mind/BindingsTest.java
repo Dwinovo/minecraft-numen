@@ -73,22 +73,6 @@ class BindingsTest {
     }
 
     @Test
-    void chatNameDefaultsToPersonaAndCompanionSurvivesTheFile() {
-        assertEquals(ChatName.PERSONA, Bindings.read(json("{}")).chatName(), "旧文件没有这一项:默认显示人设名");
-
-        Bindings written = Bindings.NONE.withChatName(ChatName.COMPANION);
-        JsonObject file = json(written.toJson().toString());
-        assertEquals("companion", file.get("chatName").getAsString());
-        assertEquals(written, Bindings.read(file));
-        assertTrue(!written.isEmpty(), "非默认的显示名偏好要落盘");
-
-        assertTrue(Bindings.read(json("{\"chatName\":\"nonsense\"}")).chatName() == ChatName.PERSONA,
-                "认不出来的值回落到默认");
-        assertTrue(Bindings.NONE.withChatName(ChatName.COMPANION).withChatName(ChatName.PERSONA).isEmpty(),
-                "改回默认后没有要记的东西");
-    }
-
-    @Test
     void anUnreadableIdIsNotBound() {
         assertNull(Bindings.read(json("{\"persona\":\"没有命名空间\"}")).bound(Slot.PERSONA));
         assertTrue(Bindings.NONE.with(Slot.PROVIDER, EntryId.mine("档案")).with(Slot.PROVIDER, null).isEmpty(),

@@ -59,11 +59,8 @@ public final class LibraryListPanel<T> {
      */
     public record Section(String id, String title, String about, String emptyAbout, Add add, boolean always) {}
 
-    /** 页顶下拉选择的一个选项:存档里的 id 与给人看的名字。 */
-    public record SelectorOption(String id, String label) {}
-
-    /** 一行是什么:页顶的开关行、页顶的下拉选择行、节标题、条目、新建行、节末的说明。 */
-    private enum Kind { SWITCH, SELECTOR, HEADING, ITEM, ADD, ABOUT }
+    /** 一行是什么:页顶的开关行、节标题、条目、新建行、节末的说明。 */
+    private enum Kind { SWITCH, HEADING, ITEM, ADD, ABOUT }
 
     /**
      * 列表里的一行。说明行的 {@code key} 是那段话;条目行的 {@code key} 认条目(新增/删除时淡入淡出靠它对账);{@code leaveAt} 非零 = 条目已经没了,
@@ -80,7 +77,6 @@ public final class LibraryListPanel<T> {
     private static final int ITEM_H = 30;
     private static final int ADD_H = 24;
     private static final int SWITCH_H = 24;
-    private static final int SELECTOR_H = 24;
     private static final int HEADING_H = PageKit.GROUP_TITLE_H;
     /** 总开关那一组下面留的空。 */
     private static final int SWITCH_GAP = 6;
@@ -124,11 +120,6 @@ public final class LibraryListPanel<T> {
     private String toggleLabelKey;
     private Supplier<Boolean> toggleGet;
     private Consumer<Boolean> toggleSet;
-    // 可选的页顶下拉选择行(人设页的"聊天框显示"):只在当前有选中同伴时配上。
-    private String selectorLabelKey;
-    private Supplier<List<SelectorOption>> selectorOptions;
-    private Supplier<String> selectorCurrent;
-    private Consumer<String> selectorPick;
     /** 可选的行首图标回调(皮肤库的脸预览);MC 专属绘制经 McDrawSurface 降级取原生画布。 */
     public interface RowIcon<T> {
         void draw(IDrawSurface s, T item, int x, int y, int size);
@@ -197,16 +188,6 @@ public final class LibraryListPanel<T> {
         this.toggleLabelKey = labelKey;
         this.toggleGet = get;
         this.toggleSet = set;
-        return this;
-    }
-
-    /** 页顶的下拉选择行:标签、可选项、此刻选中的 id、选中后做什么。 */
-    public LibraryListPanel<T> withSelector(String labelKey, Supplier<List<SelectorOption>> options,
-                                            Supplier<String> current, Consumer<String> pick) {
-        this.selectorLabelKey = labelKey;
-        this.selectorOptions = options;
-        this.selectorCurrent = current;
-        this.selectorPick = pick;
         return this;
     }
 
@@ -339,7 +320,7 @@ public final class LibraryListPanel<T> {
                 .rowHeights(this::heightOf)
                 .rowsPaintHover()
                 .hoverable(i -> i < lines.size() && (switch (lines.get(i).kind()) {
-                    case SWITCH, SELECTOR, ADD -> true;
+                    case SWITCH, ADD -> true;
                     case ITEM -> lines.get(i).live();
                     case HEADING, ABOUT -> false;
                 }))
@@ -428,7 +409,6 @@ public final class LibraryListPanel<T> {
         }
         entries = source.get();
         List<Line<T>> next = new ArrayList<>();
-        if (selectorOptions != null) next.add(new Line<>(Kind.SELECTOR, null, null, null, 0));
         if (toggleGet != null) next.add(new Line<>(Kind.SWITCH, null, null, null, 0));
         for (Section sec : sections.get()) {
             List<T> mine = new ArrayList<>();
@@ -501,7 +481,6 @@ public final class LibraryListPanel<T> {
         Line<T> line = lines.get(index);
         return switch (line.kind()) {
             case SWITCH -> SWITCH_H + SWITCH_GAP;
-            case SELECTOR -> SELECTOR_H + SWITCH_GAP;
             case HEADING -> HEADING_H;
             case ITEM -> rowOf.apply(line.item()).meta() == null ? ADD_H : ITEM_H;   // 没有说明的条目是一行字
             case ADD -> ADD_H;
@@ -530,20 +509,6 @@ public final class LibraryListPanel<T> {
                 Toggle.paint(s, c, tx0, ry + (SWITCH_H - Toggle.H) / 2, knob, true);
                 s.drawText(TextClip.fit(s, t(toggleLabelKey), tx0 - TAIL_GAP - rx - ROW_INSET), rx + ROW_INSET,
                         NumenStyle.textTop(ry, SWITCH_H), c.textPrimary(), false);
-            }
-            case SELECTOR -> {
-                groupRow(s, c, index, index, index, rx, ry, rw, SELECTOR_H);
-                int labelX = rx + ROW_INSET;
-                int chevronX = rx + rw - ROW_INSET - ICON;
-                s.drawIcon("down", chevronX, ry + (SELECTOR_H - ICON) / 2f, ICON, c.textMuted());
-                String label = t(selectorLabelKey);
-                int valueRight = chevronX - TAIL_GAP;
-                String current = selectorLabel();
-                String shown = TextClip.fit(s, current, Math.max(0, valueRight - labelX - s.textWidth(label) - 8));
-                int ty = NumenStyle.textTop(ry, SELECTOR_H);
-                s.drawText(TextClip.fit(s, label, Math.max(0, valueRight - labelX - s.textWidth(shown) - 8)),
-                        labelX, ty, c.textPrimary(), false);
-                s.drawText(shown, valueRight - s.textWidth(shown), ty, c.textSecondary(), false);
             }
             case HEADING -> s.drawText("§l" + TextClip.fit(s, line.section().title(), rw - 2), rx + 1, ry + PageKit.GROUP_TITLE_TOP,
                     c.textPrimary(), false);
@@ -649,29 +614,6 @@ public final class LibraryListPanel<T> {
         s.drawText(TextClip.fit(s, label, rx + rw - ROW_INSET - tx), tx, NumenStyle.textTop(ry, rh), ink, false);
     }
 
-    private String selectorLabel() {
-        String current = selectorCurrent.get();
-        for (SelectorOption option : selectorOptions.get()) {
-            if (option.id().equals(current)) return option.label();
-        }
-        return "";
-    }
-
-    private void openSelectorMenu(int index) {
-        String current = selectorCurrent.get();
-        List<PopupMenu.Item> items = new ArrayList<>();
-        for (SelectorOption option : selectorOptions.get()) {
-            items.add(PopupMenu.Item.choice(option.label(), option.id().equals(current), () -> {
-                selectorPick.accept(option.id());
-                refresh();
-            }));
-        }
-        if (items.isEmpty()) return;
-        menuX = list.x();
-        menuY = list.rowTop(index) + heightOf(index);
-        menu.open(ui, items, menuX, menuY, listW);
-    }
-
     private boolean rowClicked(int index, double xInRow) {
         if (index < 0 || index >= lines.size()) return false;
         Line<T> line = lines.get(index);
@@ -679,10 +621,6 @@ public final class LibraryListPanel<T> {
             animRow = index;                                  // 从翻转前的位置起步滑动
             animKnob = toggleGet.get() ? 1f : 0f;
             toggleSet.accept(!toggleGet.get());
-            return true;
-        }
-        if (line.kind() == Kind.SELECTOR) {
-            openSelectorMenu(index);
             return true;
         }
         if (line.kind() == Kind.ADD) {
