@@ -203,12 +203,13 @@ public final class ClientLibraries {
                                boolean toolCall, boolean reasons, String releaseDate) {}
 
     /**
-     * 一份草稿在服务端解析出的端点(不含地址覆盖)。
+     * 一份草稿在服务端解析出的端点。
      *
+     * @param baseUrl 目录给的缺省地址(不含草稿里的覆盖)
      * @param steps 这个型号可选的思考档位与每档实际会发什么,第一个永远是自动
-     * @param catalogMiss 目录里查不到这个型号(自定义厂家或手填型号),允许玩家声明自定义思考值
+     * @param inCatalog 目录里有没有这个型号;没有的(自定义厂家、手填的型号)由玩家声明会不会思考
      */
-    public record Preview(String baseUrl, int contextWindow, List<ThinkingPlan.Step> steps, boolean catalogMiss) {
+    public record Preview(String baseUrl, int contextWindow, List<ThinkingPlan.Step> steps, boolean inCatalog) {
 
         /** 这些档位拼回的思考计划:"选的这一档是哪一档"问它,和服务端发请求时问的是同一条规矩。 */
         public ThinkingPlan plan() {
@@ -267,7 +268,7 @@ public final class ClientLibraries {
                 steps.add(ThinkingPlan.Step.fromJson(e.getAsJsonObject()));
             }
             preview = new Preview(text(p, "baseUrl"), p.get("contextWindow").getAsInt(), List.copyOf(steps),
-                    p.has("catalogMiss") && p.get("catalogMiss").getAsBoolean());
+                    p.get("inCatalog").getAsBoolean());
         }
         return new CatalogAnswer(List.copyOf(vendors), models == null ? null : List.copyOf(models),
                 text(o, "modelsFor") == null ? "" : text(o, "modelsFor"), preview);
