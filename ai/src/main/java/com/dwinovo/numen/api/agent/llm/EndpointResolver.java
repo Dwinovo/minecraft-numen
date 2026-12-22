@@ -4,7 +4,6 @@ import com.dwinovo.numen.api.agent.catalog.Api;
 import com.dwinovo.numen.api.agent.catalog.Catalog;
 import com.dwinovo.numen.api.agent.catalog.ModelInfo;
 import com.dwinovo.numen.api.agent.catalog.ProviderInfo;
-import com.dwinovo.numen.api.agent.catalog.ThinkingLevel;
 import com.dwinovo.numen.api.agent.catalog.ThinkingTable;
 import com.dwinovo.numen.api.agent.provider.Compats;
 import com.dwinovo.numen.api.agent.provider.ModelSpec;
@@ -15,7 +14,7 @@ import java.util.Map;
 /**
  * 档案 + 目录 → {@link LlmEndpoint}:全仓唯一做这件事的地方。每个字段取值的优先级也只在这里:
  * 玩家在档案里填的 &gt; 目录里的(目录内部的来源优先级见 {@link Catalog})。
- * 不合并、不猜:目录里查不到的型号就是"不知道能力",只给自动思考、64k 窗口。
+ * 不合并、不猜:目录里查不到的型号就是"不知道能力",窗口按 64k,会不会思考听玩家在档案里声明的。
  */
 public final class EndpointResolver {
 
@@ -28,6 +27,11 @@ public final class EndpointResolver {
 
     private EndpointResolver() {}
 
+    /** 档案里的型号在目录里的那一条;查不到是 {@code null}。 */
+    public static ModelInfo catalogModel(ConnectionProfile p, Catalog catalog) {
+        return catalog.model(nz(p.provider()), nz(p.model()));
+    }
+
     /**
      * @param globalProxy 档案没填代理时跟随的全局代理
      */
@@ -35,17 +39,14 @@ public final class EndpointResolver {
         String providerId = nz(p.provider());
         String modelId = nz(p.model());
         ProviderInfo vendor = catalog.provider(providerId);
-        ModelInfo info = catalog.model(providerId, modelId);
+        ModelInfo info = catalogModel(p, catalog);
 
         Api api = first(Api.byId(p.protocol()), info == null ? null : info.api(),
                 vendor == null ? null : vendor.api(), Api.CHAT);
         String baseUrl = firstNonBlank(p.baseUrl(), info == null ? null : info.baseUrl(),
                 vendor == null ? null : vendor.baseUrl());
-        // 目录查不到的型号,若玩家开了自定义思考,用合成的单档 effort 表;其余一律 AUTO_ONLY
-        String customThinking = info == null ? CustomThinking.normalize(p.customThinking()) : "";
         ThinkingTable thinking = info != null ? info.thinking()
-                : customThinking.isEmpty() ? ThinkingTable.AUTO_ONLY : ThinkingTable.customEffort(customThinking);
-        ThinkingLevel selectedThinking = customThinking.isEmpty() ? p.thinking() : thinking.levels().get(1);
+                : p.reasoning() ? ThinkingTable.DECLARED : ThinkingTable.AUTO_ONLY;
         int ctx = p.ctx() > 0 ? p.ctx()
                 : info != null && info.contextWindow() > 0 ? info.contextWindow() : DEFAULT_CTX;
 
@@ -59,7 +60,7 @@ public final class EndpointResolver {
                         info != null && info.inputs().contains("image")),
                 ctx,
                 Compats.resolve(api, providerId, modelId, baseUrl, thinking, p.compat()),
-                new RequestOptions(p.temperature(), p.maxTokens(), selectedThinking),
+                new RequestOptions(p.temperature(), p.maxTokens(), p.thinking()),
                 p.reserveTokens() > 0 ? p.reserveTokens() : DEFAULT_RESERVE_TOKENS,
                 p.keepRecentTokens() > 0 ? p.keepRecentTokens() : DEFAULT_KEEP_RECENT_TOKENS);
     }
