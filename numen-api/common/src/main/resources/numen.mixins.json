@@ -14,7 +14,8 @@
     "ServerLevelHarvestMixin",
     "ServerPlayerLanguageMixin",
     "MixinServerGamePacketListener",
-    "MinecraftServerSaveMixin"
+    "MinecraftServerSaveMixin",
+    "VehicleControlMixin"
   ],
   "client": [
     "ChatComponentAccessor",
