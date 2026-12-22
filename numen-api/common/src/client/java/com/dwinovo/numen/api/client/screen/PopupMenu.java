@@ -55,7 +55,7 @@ public final class PopupMenu implements UiRoot.Overlay {
     private int anchor, top, w, h;
     /** 这张菜单里有没有带图标的项、有没有选中的项:各决定左边留不留图标那一格、右边留不留勾那一格。 */
     private boolean icons, marks;
-    /** true = 挂在锚点往右下长(☰ 在左上角);false = 往左下长(⋮ 在右上角)。 */
+    /** true = 挂在锚点往右下长;false = 右边放不下,往左下长。 */
     private boolean growRight;
     private boolean open;
     private long openedAt, closedAt;
@@ -64,18 +64,17 @@ public final class PopupMenu implements UiRoot.Overlay {
         this.font = font;
     }
 
-    /** 挂在 {@code (anchor, top)}:{@code growRight} 往右下长开,否则往左下。 */
-    public void open(UiRoot root, List<Item> items, int anchor, int top, boolean growRight) {
-        open(root, items, anchor, top, growRight, MIN_W);
+    /** 挂在 {@code (anchor, top)} 往右下长开;浮层能用的区域({@link UiRoot#viewport})右边放不下就往左下。 */
+    public void open(UiRoot root, List<Item> items, int anchor, int top) {
+        open(root, items, anchor, top, MIN_W);
     }
 
     /** 同上,至少 {@code minWidth} 宽(贴着一行开的菜单和那一行一样宽)。 */
-    public void open(UiRoot root, List<Item> items, int anchor, int top, boolean growRight, int minWidth) {
+    public void open(UiRoot root, List<Item> items, int anchor, int top, int minWidth) {
         this.root = root;
         this.items = items;
         this.anchor = anchor;
         this.top = top;
-        this.growRight = growRight;
         int labelW = 0;
         int hh = PAD_V * 2;
         icons = false;
@@ -92,6 +91,7 @@ public final class PopupMenu implements UiRoot.Overlay {
         }
         w = Math.max(minWidth, labelX() + labelW + (marks ? ICON_GAP + Sprites.SIZE + PAD_L : PAD_R));
         h = hh;
+        growRight = anchor + w <= root.viewport().right();
         open = true;
         openedAt = System.currentTimeMillis();
         root.openOverlay(this);
