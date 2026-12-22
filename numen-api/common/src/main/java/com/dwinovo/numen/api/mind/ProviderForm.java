@@ -6,6 +6,7 @@ import com.dwinovo.numen.api.agent.catalog.ThinkingLevel;
 import com.dwinovo.numen.api.agent.http.CancelToken;
 import com.dwinovo.numen.api.agent.llm.ConnectionProfile;
 import com.dwinovo.numen.api.agent.llm.ConvoState;
+import com.dwinovo.numen.api.agent.llm.EndpointResolver;
 import com.dwinovo.numen.api.agent.llm.LlmEndpoint;
 import com.dwinovo.numen.api.agent.llm.NumenLlmClient;
 import com.dwinovo.numen.api.agent.llm.ModelCatalog;
@@ -90,8 +91,7 @@ public final class ProviderForm {
         if (key.isBlank()) {
             return CompletableFuture.completedFuture(state(STATE_NEED_KEY));
         }
-        LlmEndpoint endpoint = catalog.resolve(profile.withApiKey(key).withThinking(ThinkingLevel.AUTO)
-                .withCustomThinking(""));
+        LlmEndpoint endpoint = catalog.resolve(profile.withApiKey(key).withThinking(ThinkingLevel.AUTO));
         if (!endpoint.hasUrl()) {
             return CompletableFuture.completedFuture(state(STATE_NEED_URL));
         }
@@ -154,15 +154,13 @@ public final class ProviderForm {
         return o;
     }
 
-    /** 草稿现在对应的端点,不含地址覆盖:目录给的缺省地址、型号能力、思考计划(每档实际会发什么)。 */
+    /** 草稿现在对应的端点:目录给的缺省地址(不含草稿里的覆盖)、型号能力、思考计划(每档实际会发什么)。 */
     private static JsonObject preview(ModelCatalog catalog, ConnectionProfile profile) {
-        LlmEndpoint endpoint = catalog.resolve(profile.withBaseUrl(""));
+        LlmEndpoint endpoint = catalog.resolve(profile);
         JsonObject o = new JsonObject();
-        o.addProperty("baseUrl", endpoint.baseUrl());
+        o.addProperty("baseUrl", catalog.resolve(profile.withBaseUrl("")).baseUrl());
         o.addProperty("contextWindow", endpoint.contextWindow());
-        String providerId = profile.provider() == null ? "" : profile.provider().strip();
-        String modelId = profile.model() == null ? "" : profile.model().strip();
-        o.addProperty("catalogMiss", catalog.catalog().model(providerId, modelId) == null);
+        o.addProperty("inCatalog", EndpointResolver.catalogModel(profile, catalog.catalog()) != null);
         JsonArray steps = new JsonArray();
         endpoint.thinkingPlan().steps().forEach(step -> steps.add(step.toJson()));
         o.add("steps", steps);
