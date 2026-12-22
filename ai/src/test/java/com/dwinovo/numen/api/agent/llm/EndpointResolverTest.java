@@ -5,8 +5,11 @@ import com.dwinovo.numen.api.agent.catalog.Catalog;
 import com.dwinovo.numen.api.agent.catalog.ModelsDev;
 import com.dwinovo.numen.api.agent.catalog.ThinkingLevel;
 import com.dwinovo.numen.api.agent.provider.ChatCompat;
+import com.dwinovo.numen.api.agent.provider.ThinkingPlan;
 import com.google.gson.JsonParser;
 import org.junit.jupiter.api.Test;
+
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -29,7 +32,7 @@ class EndpointResolverTest {
             """));
 
     private static ConnectionProfile profile(String provider, String model) {
-        return new ConnectionProfile(provider, null, model, "sk-1", null, null, null, 0, null, 0, null, 0, 0, "");
+        return new ConnectionProfile(provider, null, model, "sk-1", null, null, null, 0, null, 0, null, 0, 0, false);
     }
 
     private static LlmEndpoint resolve(ConnectionProfile p) {
@@ -56,7 +59,7 @@ class EndpointResolverTest {
         assertEquals(1_000_000 - 16_384, byDefault.compactionThreshold());
 
         LlmEndpoint overridden = resolve(new ConnectionProfile("deepseek", null, "deepseek-v4-flash", "k", null, null,
-                null, 0, null, 0, null, 30_000, 5_000, ""));
+                null, 0, null, 0, null, 30_000, 5_000, false));
         assertEquals(30_000, overridden.reserveTokens());
         assertEquals(5_000, overridden.keepRecentTokens());
         assertEquals(1_000_000 - 30_000, overridden.compactionThreshold());
@@ -71,7 +74,7 @@ class EndpointResolverTest {
         assertEquals(1, e.optionsFor(2_000_000).maxTokens(), "再大也至少 1");
 
         LlmEndpoint capped = resolve(new ConnectionProfile("deepseek", null, "deepseek-v4-flash", "k", null, null,
-                null, 0, null, 2048, null, 0, 0, ""));
+                null, 0, null, 2048, null, 0, 0, false));
         assertEquals(2048, capped.optionsFor(100_000).maxTokens(), "玩家设的更小就照玩家的");
 
         LlmEndpoint unknown = resolve(profile("anthropic", "claude-opus-5"));
@@ -81,7 +84,7 @@ class EndpointResolverTest {
     @Test
     void whatThePlayerFilledInBeatsTheCatalog() {
         LlmEndpoint e = resolve(new ConnectionProfile("deepseek", "anthropic", "deepseek-v4-flash", "k",
-                "https://proxy.example/v1", "127.0.0.1:1", ThinkingLevel.HIGH, 32_000, 0.3, 2048, null, 0, 0, ""));
+                "https://proxy.example/v1", "127.0.0.1:1", ThinkingLevel.HIGH, 32_000, 0.3, 2048, null, 0, 0, false));
         assertEquals("https://proxy.example/v1", e.baseUrl());
         assertEquals(Api.ANTHROPIC, e.api());
         assertEquals(32_000, e.contextWindow());
@@ -117,7 +120,7 @@ class EndpointResolverTest {
     @Test
     void aCustomVendorTakesAddressAndProtocolFromTheProfile() {
         LlmEndpoint e = resolve(new ConnectionProfile(ConnectionProfile.CUSTOM, "chat", "qwen3", "",
-                "http://localhost:11434/v1", null, null, 0, null, 0, null, 0, 0, ""));
+                "http://localhost:11434/v1", null, null, 0, null, 0, null, 0, 0, false));
         assertEquals("http://localhost:11434/v1", e.baseUrl());
         assertEquals(Api.CHAT, e.api());
         assertEquals("10.0.0.1:7890", e.proxy(), "没填代理就跟随全局");
@@ -148,7 +151,7 @@ class EndpointResolverTest {
     @Test
     void compatOverridesFromTheProfileReachTheEndpoint() {
         LlmEndpoint e = resolve(new ConnectionProfile("deepseek", null, "deepseek-v4-flash", "k", null, null,
-                null, 0, null, 0, JsonParser.parseString("{\"thinking_format\":\"none\"}").getAsJsonObject(), 0, 0, ""));
+                null, 0, null, 0, JsonParser.parseString("{\"thinking_format\":\"none\"}").getAsJsonObject(), 0, 0, false));
         assertEquals(ChatCompat.ThinkingFormat.NONE, ((ChatCompat) e.compat()).thinkingFormat());
     }
 
@@ -156,11 +159,11 @@ class EndpointResolverTest {
     void theApiKeyIsStrippedOnceAtTheEndpoint() {
         // 复制来的 key 常带空格或换行,发出去就是一个错的 key
         assertEquals("sk-or-abc", resolve(new ConnectionProfile("openrouter", null, "x/y", " sk-or-abc \r\n",
-                null, null, null, 0, null, 0, null, 0, 0, "")).apiKey());
+                null, null, null, 0, null, 0, null, 0, 0, false)).apiKey());
         assertFalse(resolve(new ConnectionProfile("openrouter", null, "x/y", "  \n", null, null, null, 0, null, 0,
-                null, 0, 0, "")).hasApiKey());
+                null, 0, 0, false)).hasApiKey());
         assertEquals("", resolve(new ConnectionProfile("openrouter", null, "x/y", null, null, null, null, 0, null, 0,
-                null, 0, 0, "")).apiKey());
+                null, 0, 0, false)).apiKey());
     }
 
     @Test
@@ -176,44 +179,46 @@ class EndpointResolverTest {
         assertFalse(resolve(profile("deepseek", "not-in-the-catalog")).model().images(), "目录里查不到按不收");
     }
 
-    @Test
-    void customThinkingSendsThePlayersValueWhenTheCatalogMisses() {
-        LlmEndpoint chat = resolve(new ConnectionProfile(ConnectionProfile.CUSTOM, "chat", "my-model", "k",
-                "https://openrouter.ai/api/v1", null, ThinkingLevel.AUTO, 0, null, 0, null, 0, 0, " xhigh "));
-        assertEquals(ThinkingLevel.MAX, chat.options().thinking());
-        assertEquals(new com.dwinovo.numen.api.agent.provider.ThinkingPlan.Step(ThinkingLevel.MAX,
-                        new com.dwinovo.numen.api.agent.provider.ThinkingPlan.Wire(
-                                com.dwinovo.numen.api.agent.provider.ThinkingPlan.Wire.Kind.EFFORT, "xhigh", 0)),
-                chat.thinkingStep());
-        assertEquals(ChatCompat.ThinkingFormat.OPENAI, ((ChatCompat) chat.compat()).thinkingFormat(),
-                "自定义思考强制 OpenAI 结构,不按主机认成 OpenRouter");
+    /** 一份目录里查不到型号的配置,玩家声明了会思考、选了高档。 */
+    private static LlmEndpoint declared(String protocol, String baseUrl) {
+        return resolve(new ConnectionProfile(ConnectionProfile.CUSTOM, protocol, "my-model", "k", baseUrl, null,
+                ThinkingLevel.HIGH, 0, null, 0, null, 0, 0, true));
+    }
 
-        LlmEndpoint responses = resolve(new ConnectionProfile(ConnectionProfile.CUSTOM, "responses", "my-model", "k",
-                "http://localhost:11434/v1", null, ThinkingLevel.AUTO, 0, null, 0, null, 0, 0, "high"));
-        assertEquals(Api.RESPONSES, responses.api());
-        assertEquals("high", responses.thinkingStep().wire().effort());
-
-        LlmEndpoint anthropic = resolve(new ConnectionProfile(ConnectionProfile.CUSTOM, "anthropic", "my-model", "k",
-                "http://localhost:11434/v1", null, ThinkingLevel.AUTO, 0, null, 0, null, 0, 0, "medium"));
-        assertEquals(new com.dwinovo.numen.api.agent.provider.AnthropicCompat(true, true), anthropic.compat());
-        assertEquals("medium", anthropic.thinkingStep().wire().effort());
+    private static List<ThinkingLevel> levels(LlmEndpoint e) {
+        return e.thinkingPlan().steps().stream().map(ThinkingPlan.Step::level).toList();
     }
 
     @Test
-    void customThinkingOffOrInvalidStaysAutoOnlyAndCatalogModelsIgnoreIt() {
-        LlmEndpoint off = resolve(new ConnectionProfile(ConnectionProfile.CUSTOM, "chat", "my-model", "k",
-                "http://localhost:11434/v1", null, ThinkingLevel.AUTO, 0, null, 0, null, 0, 0, ""));
-        assertEquals(java.util.List.of(ThinkingLevel.AUTO), off.model().thinking().levels());
-        assertEquals(com.dwinovo.numen.api.agent.provider.ThinkingPlan.Step.AUTO, off.thinkingStep());
+    void aModelThePlayerDeclaresAsThinkingGetsTheCommonLevels() {
+        for (String protocol : List.of("chat", "responses", "anthropic")) {
+            LlmEndpoint e = declared(protocol, "http://localhost:11434/v1");
+            assertEquals(List.of(ThinkingLevel.AUTO, ThinkingLevel.OFF, ThinkingLevel.LOW, ThinkingLevel.MEDIUM,
+                    ThinkingLevel.HIGH), levels(e), protocol);
+            assertEquals("high", e.thinkingStep().wire().effort(), protocol);
+        }
+    }
 
-        LlmEndpoint invalid = resolve(new ConnectionProfile(ConnectionProfile.CUSTOM, "chat", "my-model", "k",
-                "http://localhost:11434/v1", null, ThinkingLevel.AUTO, 0, null, 0, null, 0, 0, "bad value"));
-        assertEquals(java.util.List.of(ThinkingLevel.AUTO), invalid.model().thinking().levels());
-        assertEquals(com.dwinovo.numen.api.agent.provider.ThinkingPlan.Step.AUTO, invalid.thinkingStep());
+    @Test
+    void aDeclaredModelIsStillWrittenTheWayItsHostUnderstands() {
+        LlmEndpoint openRouter = declared("chat", "https://openrouter.ai/api/v1");
+        assertEquals(ChatCompat.ThinkingFormat.OPENROUTER, ((ChatCompat) openRouter.compat()).thinkingFormat());
+        assertEquals("high", openRouter.thinkingStep().wire().effort());
 
-        LlmEndpoint catalog = resolve(new ConnectionProfile("deepseek", null, "deepseek-v4-flash", "k",
-                null, null, ThinkingLevel.AUTO, 0, null, 0, null, 0, 0, "turbo"));
-        assertEquals(ThinkingLevel.AUTO, catalog.thinkingStep().level(), "目录里有型号就按目录的表");
-        assertFalse(catalog.model().thinking().custom());
+        // 只有开关的厂家:列出来的就只有开和关
+        LlmEndpoint zhipu = declared("chat", "https://open.bigmodel.cn/api/paas/v4");
+        assertEquals(ChatCompat.ThinkingFormat.ZAI, ((ChatCompat) zhipu.compat()).thinkingFormat());
+        assertEquals(List.of(ThinkingLevel.AUTO, ThinkingLevel.OFF, ThinkingLevel.MEDIUM), levels(zhipu));
+    }
+
+    @Test
+    void theDeclarationCountsOnlyWhenTheCatalogDoesNotKnowTheModel() {
+        LlmEndpoint undeclared = resolve(new ConnectionProfile(ConnectionProfile.CUSTOM, "chat", "my-model", "k",
+                "http://localhost:11434/v1", null, ThinkingLevel.HIGH, 0, null, 0, null, 0, 0, false));
+        assertEquals(ThinkingPlan.Step.AUTO, undeclared.thinkingStep(), "没声明就什么都不发");
+
+        assertEquals(resolve(profile("deepseek", "deepseek-v4-flash")).model().thinking(),
+                resolve(new ConnectionProfile("deepseek", null, "deepseek-v4-flash", "k", null, null, null, 0, null, 0,
+                        null, 0, 0, true)).model().thinking(), "目录里有的型号按目录的档位表");
     }
 }
