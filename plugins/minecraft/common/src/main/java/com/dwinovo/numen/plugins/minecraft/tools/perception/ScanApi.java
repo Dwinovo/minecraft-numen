@@ -36,7 +36,6 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.item.ItemEntity;
-import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.state.BlockState;
@@ -282,7 +281,7 @@ public final class ScanApi {
         if (e instanceof Player) {
             return Kind.PLAYER;
         }
-        if (e instanceof Enemy) {
+        if (NearbyEntities.hostile(e)) {
             return Kind.HOSTILE;
         }
         return e instanceof ItemEntity ? Kind.ITEM : Kind.PASSIVE;

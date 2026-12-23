@@ -1,6 +1,7 @@
 package com.dwinovo.numen.api.sdk;
 
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.monster.Enemy;
 
 import java.util.List;
 import java.util.function.Predicate;
@@ -27,5 +28,15 @@ public final class NearbyEntities {
         double radiusSqr = radius * radius;
         return self.level().getEntitiesOfClass(type, self.getBoundingBox().inflate(radius),
                 e -> e != self && self.distanceToSqr(e) <= radiusSqr && filter.test(e));
+    }
+
+    /**
+     * 这一只算不算敌对生物,全仓都问这里:附近栏的先后、列实体时的类别、战斗与逃跑防着谁。
+     *
+     * <p>看的是原版的标记接口 {@link Enemy},<b>不是 {@code Monster}</b>:史莱姆、恶魂、幻翼、疣猪兽都不继承 {@code Monster},
+     * 只实现 {@code Enemy}。它说的是天生敌对,不管它此刻有没有盯上谁。
+     */
+    public static boolean hostile(Entity entity) {
+        return entity instanceof Enemy;
     }
 }

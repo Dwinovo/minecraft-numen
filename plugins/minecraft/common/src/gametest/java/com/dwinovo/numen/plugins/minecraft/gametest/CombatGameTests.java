@@ -342,7 +342,7 @@ public class CombatGameTests {
     public static void fight_clear_fights_every_hostile_around_her_one_at_a_time(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         NumenPlayer companion = armedCompanion(helper, new BlockPos(8, 2, 8));
-        List<Zombie> zombies = List.of(still(helper, new BlockPos(4, 2, 8)), still(helper, new BlockPos(12, 2, 9)));
+        List<Zombie> zombies = List.of(still(helper, EntityType.ZOMBIE, new BlockPos(4, 2, 8)), still(helper, EntityType.ZOMBIE, new BlockPos(12, 2, 9)));
         ToolRun clear = lua(companion, "return minecraft.clear_hostiles(7)");
 
         succeedWhen(helper, () -> {
@@ -477,7 +477,7 @@ public class CombatGameTests {
     public static void a_zombies_hit_knocks_her_back(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         NumenPlayer companion = spawnAt(helper, "knocked_by_zombie", new BlockPos(8, 2, 8), false);
-        Zombie zombie = still(helper, new BlockPos(7, 2, 8));
+        Zombie zombie = still(helper, EntityType.ZOMBIE, new BlockPos(7, 2, 8));
         Vec3 start = companion.position();
         boolean[] hit = {false};
         long ready = level.getGameTime() + SPAWN_PROTECTION_TICKS;
@@ -508,9 +508,9 @@ public class CombatGameTests {
     public static void nearby_lists_what_matters_and_counts_the_rest(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         NumenPlayer companion = spawnAt(helper, "gametest_nearby_list", new BlockPos(8, 2, 8), false);
-        Zombie hunter = still(helper, new BlockPos(11, 2, 8));
+        Zombie hunter = still(helper, EntityType.ZOMBIE, new BlockPos(11, 2, 8));
         hunter.setTarget(companion);
-        Zombie idle = still(helper, new BlockPos(8, 2, 13));
+        Zombie idle = still(helper, EntityType.ZOMBIE, new BlockPos(8, 2, 13));
         var wolf = EntityType.WOLF.create(level);
         BlockPos wolfAt = helper.absolutePos(new BlockPos(6, 2, 8));
         wolf.moveTo(wolfAt.getX() + 0.5, wolfAt.getY(), wolfAt.getZ() + 0.5, 0.0f, 0.0f);
@@ -566,17 +566,6 @@ public class CombatGameTests {
         });
     }
 
-    /** 一只不动不还手的僵尸。 */
-    private static Zombie still(GameTestHelper helper, BlockPos rel) {
-        Zombie zombie = EntityType.ZOMBIE.create(helper.getLevel());
-        helper.assertTrue(zombie != null, "zombie did not spawn");
-        BlockPos at = helper.absolutePos(rel);
-        zombie.moveTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0.0f, 0.0f);
-        zombie.setNoAi(true);
-        helper.getLevel().addFreshEntity(zombie);
-        return zombie;
-    }
-
     private static Zombie spawnZombie(GameTestHelper helper, BlockPos rel, NumenPlayer target) {
         ServerLevel level = helper.getLevel();
         Zombie zombie = EntityType.ZOMBIE.create(level);
@@ -622,7 +611,7 @@ public class CombatGameTests {
     public static void a_mob_in_her_focus_that_dies_is_reported_gone_with_who_killed_it(GameTestHelper helper) {
         NumenPlayer companion = spawnAt(helper, "gametest_gone_killed", new BlockPos(8, 2, 8), false);
         chooseResponse(companion, HostileResponse.NOTHING);
-        Zombie zombie = still(helper, new BlockPos(11, 2, 8));
+        Zombie zombie = still(helper, EntityType.ZOMBIE, new BlockPos(11, 2, 8));
         String id = com.dwinovo.numen.api.sdk.EntityLabel.of(zombie);
 
         steps(helper)
@@ -651,7 +640,7 @@ public class CombatGameTests {
     public static void leaving_the_radius_is_not_gone_but_vanishing_is(GameTestHelper helper) {
         NumenPlayer companion = spawnAt(helper, "gametest_gone_vanished", new BlockPos(8, 2, 8), false);
         chooseResponse(companion, HostileResponse.NOTHING);
-        Zombie zombie = still(helper, new BlockPos(11, 2, 8));
+        Zombie zombie = still(helper, EntityType.ZOMBIE, new BlockPos(11, 2, 8));
 
         steps(helper)
                 .thenIdle(70)   // 刚进世界的玩家有一小段出生保护
@@ -682,7 +671,7 @@ public class CombatGameTests {
     public static void being_hit_names_the_attacker_by_its_id_and_says_which_way(GameTestHelper helper) {
         NumenPlayer companion = spawnAt(helper, "gametest_hurt_label", new BlockPos(8, 2, 8), false);
         chooseResponse(companion, HostileResponse.NOTHING);
-        Zombie zombie = still(helper, new BlockPos(8, 2, 3));
+        Zombie zombie = still(helper, EntityType.ZOMBIE, new BlockPos(8, 2, 3));
         String id = com.dwinovo.numen.api.sdk.EntityLabel.of(zombie);
 
         steps(helper)
@@ -709,7 +698,7 @@ public class CombatGameTests {
     public static void a_hit_carries_her_off_even_while_she_holds_herself_still(GameTestHelper helper) {
         NumenPlayer companion = spawnAt(helper, "gametest_knocked", new BlockPos(8, 2, 8), false);
         chooseResponse(companion, HostileResponse.NOTHING);
-        Zombie zombie = still(helper, new BlockPos(8, 2, 3));
+        Zombie zombie = still(helper, EntityType.ZOMBIE, new BlockPos(8, 2, 3));
         net.minecraft.world.phys.Vec3 stood = companion.position();
         helper.onEachTick(() -> {
             var motion = companion.getDeltaMovement();
@@ -877,7 +866,7 @@ public class CombatGameTests {
         com.dwinovo.numen.api.permission.PermissionStore.of(level.getServer(), owner.getUUID()).edit(companion.getUUID(),
                 new com.dwinovo.numen.permission.Edit.SetTier(com.dwinovo.numen.permission.Verb.ATTACK,
                         com.dwinovo.numen.permission.Tier.DENY));
-        Zombie zombie = still(helper, new BlockPos(8, 2, 6));
+        Zombie zombie = still(helper, EntityType.ZOMBIE, new BlockPos(8, 2, 6));
 
         steps(helper)
                 .thenIdle(70)   // 刚进世界的玩家有一小段出生保护
@@ -915,7 +904,7 @@ public class CombatGameTests {
         ServerLevel level = helper.getLevel();
         NumenPlayer companion = shooter(helper, new BlockPos(2, 2, 8), new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.BOW),
                 new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.ARROW, 64));
-        Zombie zombie = still(helper, new BlockPos(11, 2, 8));
+        Zombie zombie = still(helper, EntityType.ZOMBIE, new BlockPos(11, 2, 8));
         lua(companion, "minecraft.attack(" + ref(zombie) + ")");
 
         succeedWhen(helper, () -> {
@@ -1006,7 +995,7 @@ public class CombatGameTests {
         ServerLevel level = helper.getLevel();
         NumenPlayer companion = shooter(helper, new BlockPos(2, 2, 8),
                 new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.BLAZE_ROD));
-        Zombie zombie = still(helper, new BlockPos(11, 2, 8));
+        Zombie zombie = still(helper, EntityType.ZOMBIE, new BlockPos(11, 2, 8));
         helper.assertTrue(com.dwinovo.numen.plugins.minecraft.combat.Loadout.forTarget(companion, zombie).ranged() == null,
                 "she found a ranged weapon in a blaze rod before any plugin provided one");
         TestGun gun = new TestGun();

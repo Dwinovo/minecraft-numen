@@ -31,6 +31,8 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.gametest.framework.StructureUtils;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.Difficulty;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.Mob;
 import net.minecraft.world.level.GameRules;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -173,6 +175,17 @@ public final class GameTestKit {
         BlockPos at = helper.absolutePos(rel);
         helper.getLevel().setBlockAndUpdate(at, block.defaultBlockState());
         return at;
+    }
+
+    /** 在 rel 处放一只不动不还手的生物。 */
+    static <T extends Mob> T still(GameTestHelper helper, EntityType<T> type, BlockPos rel) {
+        T mob = type.create(helper.getLevel());
+        helper.assertTrue(mob != null, type.toShortString() + " did not spawn");
+        BlockPos at = helper.absolutePos(rel);
+        mob.moveTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0.0f, 0.0f);
+        mob.setNoAi(true);
+        helper.getLevel().addFreshEntity(mob);
+        return mob;
     }
 
     /** 把她提到 rel 那一格上空放手。 */
