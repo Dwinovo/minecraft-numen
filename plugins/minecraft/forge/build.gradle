@@ -170,7 +170,7 @@ dependencies {
     // 运行配置里 Numen API 是源码集,不读 jarJar:它的内嵌库在这里进运行类路径
     minecraftLibrary "org.commonmark:commonmark:${commonmark_version}"
     minecraftLibrary "org.commonmark:commonmark-ext-gfm-strikethrough:${commonmark_version}"
-    minecraftLibrary "org.xerial:sqlite-jdbc:${sqlite_jdbc_version}"
+    minecraftLibrary project(':db:sqlite-jdbc')
 }
 
 tasks.matching { it.name in ['Client', 'Server', 'Data', 'runGameTestServer'] }.configureEach {
