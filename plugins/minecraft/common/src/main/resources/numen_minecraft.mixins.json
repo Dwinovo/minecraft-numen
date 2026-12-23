@@ -8,6 +8,7 @@
     "FishingHookAccessor",
     "ItemEntityAccessor",
     "CraftingMenuAccessor",
+    "CraftingMenuHintMixin",
     "ServerLevelBlockChangeMixin"
   ],
   "client": [],

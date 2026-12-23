@@ -40,6 +40,7 @@ public final class Builtin {
         gate.open("curios", "curios", () -> com.dwinovo.numen.plugins.curios.NumenCurios::install);
         gate.open("ftbquests", "ftbquests",
                 content -> () -> com.dwinovo.numen.plugins.ftbquests.NumenFtbQuests.install(content));
+        gate.open("polymorph", "polymorph", () -> com.dwinovo.numen.plugins.polymorph.NumenPolymorph::install);
         // 这一代 Forge 上的 Litematica 是 Forgematica,它登记的模组 id 是 forgematica(包与类同 Litematica)
         gate.openClientMod(LitematicaOnForge.TARGET_MOD, "litematica", content -> () -> LitematicaOnForge.install(content));
         gate.openClientMod("jei", "jei", () -> JeiOnForge::install);
