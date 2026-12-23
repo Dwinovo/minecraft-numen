@@ -76,7 +76,7 @@ public final class TtsBackends {
                             new Field(Part.VOICE, Keys.VOICE_FORM_DASHSCOPE_VOICE, DashScopeTts.DEFAULT_VOICE)),
                     p -> DashScopeTts.modelOf(p.model()),
                     (p, key) -> new DashScopeTts(p.url(), key, p.model(), p.voice())),
-            new Entry("mimo", Keys.VOICE_BACKEND_MIMO, MimoTts.DEFAULT_BASE,
+            new Entry("mimo", Keys.VOICE_BACKEND_MIMO, MimoChat.DEFAULT_BASE,
                     List.of(new Field(Part.KEY, Keys.VOICE_FORM_KEY_MIMO, "sk-…"),
                             new Field(Part.MODEL, Keys.VOICE_FORM_MIMO_MODEL, MimoTts.DEFAULT_MODEL),
                             new Field(Part.VOICE, Keys.VOICE_FORM_MIMO_VOICE, MimoTts.DEFAULT_VOICE)),

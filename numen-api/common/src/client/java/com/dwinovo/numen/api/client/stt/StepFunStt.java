@@ -1,82 +1,51 @@
 package com.dwinovo.numen.api.client.stt;
 
 import com.dwinovo.numen.api.client.voice.VoiceError;
+import com.dwinovo.numen.api.client.voice.VoiceHttp;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 
-import java.io.ByteArrayOutputStream;
-import java.net.URI;
-import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
-import java.time.Duration;
 import java.util.Base64;
+import java.util.Iterator;
+import java.util.stream.Stream;
 
 /**
  * 阶跃星辰(StepFun)批量语音识别:{@code POST {base}/v1/audio/asr/sse},私有 JSON 协议
  * (裸 PCM base64 进请求体)+ SSE 返回。边说边出字的是另一个接口({@link StepFunRealtimeStt})。
  *
- * <p>会话是批量形态:缓冲 PCM,松开麦克风才整段上传。回来的分段在上传之后几十毫秒内就到齐,
- * 所以和别的批量后端一样只报定稿({@code transcript.text.done})。我们的采集格式
- * (16k/16bit/单声道 s16le,{@link SttAudio#FORMAT})与它的 pcm 格式声明逐项一致,零转换。
+ * <p>回来的分段在上传之后几十毫秒内就到齐,所以和别的批量后端一样只报定稿({@code transcript.text.done})。
+ * 我们的采集格式(16k/16bit/单声道 s16le,{@link SttAudio#FORMAT})与它的 pcm 格式声明逐项一致,零转换。
  */
-public final class StepFunStt implements SttBackend {
-    /** 界面上说的服务名(商标,不翻译)。 */
+public final class StepFunStt implements BatchStt {
+
     private static final String SERVICE = "StepFun ASR";
-
-
-    private static final String SUFFIX = "/audio/asr/sse";
     public static final String DEFAULT_BASE = "https://api.stepfun.com";
-
-    private static final HttpClient CLIENT = HttpClient.newBuilder()
-            // 明文 http 下 JDK 默认发 h2c 升级头,自建服务端(Uvicorn 等)刷警告;钉死 1.1。
-            .version(HttpClient.Version.HTTP_1_1)
-            .connectTimeout(Duration.ofSeconds(10))
-            .followRedirects(HttpClient.Redirect.NORMAL)
-            .build();
-    private static final Duration REQUEST_TIMEOUT = Duration.ofSeconds(60);
 
     private final String url;
     private final String apiKey;
     private final String model;
 
     public StepFunStt(String baseUrl, String apiKey, String model) {
-        this.url = composeUrl(baseUrl);
+        this.url = VoiceHttp.v1Url(baseUrl, DEFAULT_BASE, "/audio/asr/sse");
         this.apiKey = apiKey == null ? "" : apiKey;
         this.model = model == null ? "" : model;
     }
 
-    /** 宽容拼 URL,与 whisper-http 同规则:留空用官方缺省;补 scheme;去尾斜杠;
-     *  已带完整路径直接用;带 /v1 只补后半;否则补 /v1/audio/asr/sse。 */
-    static String composeUrl(String base) {
-        String b = base == null ? "" : base.strip();
-        if (b.isEmpty()) {
-            b = DEFAULT_BASE;
-        }
-        if (!b.contains("://")) {
-            b = "https://" + b;
-        }
-        if (b.endsWith("/")) {
-            b = b.substring(0, b.length() - 1);
-        }
-        if (b.endsWith(SUFFIX)) {
-            return b;
-        }
-        if (b.endsWith("/v1")) {
-            return b + SUFFIX;
-        }
-        return b + "/v1" + SUFFIX;
+    @Override
+    public String service() {
+        return SERVICE;
     }
 
     @Override
-    public SttSession open(SttListener listener) {
-        return new BatchSession(listener);
-    }
-
-    @Override
-    public String describe() {
-        return "stepfun-asr(" + url + ", model=" + model + ")";
+    public HttpRequest.Builder request(byte[] pcm) {
+        return HttpRequest.newBuilder()
+                .uri(VoiceHttp.uriOf(url))
+                .header("Content-Type", "application/json")
+                .header("Accept", "text/event-stream")
+                .header("Authorization", "Bearer " + apiKey)
+                .POST(HttpRequest.BodyPublishers.ofString(buildBody(pcm).toString(), StandardCharsets.UTF_8));
     }
 
     /** 组装请求体:裸 PCM base64 + 转写与格式声明。language 不发,交给服务端自检
@@ -101,144 +70,48 @@ public final class StepFunStt implements SttBackend {
         return body;
     }
 
-    /** 缓冲整段 PCM,finish 时一次上传并逐行读 SSE。 */
-    private final class BatchSession implements SttSession {
-
-        private final SttListener listener;
-        private final ByteArrayOutputStream pcm = new ByteArrayOutputStream();
-        private volatile boolean cancelled;
-
-        BatchSession(SttListener listener) {
-            this.listener = listener;
-        }
-
-        @Override
-        public void feed(byte[] chunk) {
-            if (!cancelled) {
-                pcm.write(chunk, 0, chunk.length);
-            }
-        }
-
-        @Override
-        public void cancel() {
-            cancelled = true;
-        }
-
-        @Override
-        public void finish() {
-            if (cancelled) {
-                return;
-            }
-            HttpRequest request;
-            try {
-                request = HttpRequest.newBuilder()
-                        .uri(URI.create(url))
-                        .timeout(REQUEST_TIMEOUT)
-                        .header("Content-Type", "application/json")
-                        .header("Accept", "text/event-stream")
-                        .header("Authorization", "Bearer " + apiKey)
-                        .POST(HttpRequest.BodyPublishers.ofString(
-                                buildBody(pcm.toByteArray()).toString(), StandardCharsets.UTF_8))
-                        .build();
-            } catch (RuntimeException e) {
-                listener.onError(e);
-                return;
-            }
-            CLIENT.sendAsync(request, HttpResponse.BodyHandlers.ofLines())
-                    .thenAccept(resp -> {
-                        if (resp.statusCode() / 100 != 2) {
-                            StringBuilder sb = new StringBuilder();
-                            resp.body().limit(20).forEach(l -> sb.append(l).append('\n'));
-                            listener.onError(VoiceError.http(SERVICE, resp.statusCode(), sb.toString().strip()));
-                            return;
-                        }
-                        SseTranscript t = new SseTranscript(new SseTranscript.Sink() {
-                            @Override public void done(String text) {
-                                if (!cancelled) listener.onFinal(text);
-                            }
-                            @Override public void error(VoiceError error) {
-                                if (!cancelled) listener.onError(error);
-                            }
-                        });
-                        resp.body().forEach(t::acceptLine);
-                        t.end();
-                    })
-                    .exceptionally(err -> {
-                        if (!cancelled) listener.onError(err);
-                        return null;
-                    });
-        }
-    }
-
     /**
-     * SSE 行解析(可单测,不碰网络)。每个事件只有一行 {@code data:},事件类型在 JSON 的 {@code type} 里:
-     * {@code transcript.text.done} 的 {@code text} 是全文(权威结果),{@code error} 的 {@code message} 是原因,
-     * 分段到的 {@code transcript.text.delta} 不用(见类注释)。读不懂只能往"出错"倒,不能悄悄变成一句空转写;
+     * 每个事件只有一行 {@code data:},事件类型在 JSON 的 {@code type} 里:{@code transcript.text.done} 的 {@code text}
+     * 是全文(权威结果),{@code error} 的 {@code message} 是原因,其余(分段到的 {@code transcript.text.delta} 等)不用。
      * 流结束还没见过 done = 协议没走完,报错并附上最后一行帮排查。
      */
-    static final class SseTranscript {
-
-        interface Sink {
-            void done(String text);
-
-            void error(VoiceError error);
-        }
-
-        private final Sink sink;
-        private boolean finished;
-        private String lastRaw = "";
-
-        SseTranscript(Sink sink) {
-            this.sink = sink;
-        }
-
-        void acceptLine(String line) {
-            if (!finished && line.startsWith("data:")) {
-                lastRaw = line.substring(5).strip();
-                dispatch(lastRaw);
+    @Override
+    public String transcript(Stream<String> lines) {
+        String last = "";
+        for (Iterator<String> it = lines.iterator(); it.hasNext(); ) {
+            String line = it.next();
+            if (!line.startsWith("data:")) {
+                continue;
             }
-        }
-
-        /** 流走完了还没有 done:协议没走完,按错误收场(带原始行)。 */
-        void end() {
-            if (!finished) {
-                finished = true;
-                sink.error(VoiceError.of(VoiceError.REPLY_BAD, SERVICE,
-                        "stream ended without transcript.text.done; last: " + lastRaw));
-            }
-        }
-
-        private void dispatch(String raw) {
-            JsonObject data;
+            last = line.substring(5).strip();
+            JsonObject event;
             try {
-                data = JsonParser.parseString(raw).getAsJsonObject();
+                event = JsonParser.parseString(last).getAsJsonObject();
             } catch (RuntimeException e) {
-                finished = true;
-                sink.error(VoiceError.of(VoiceError.REPLY_BAD, SERVICE, "event is not JSON: " + raw));
-                return;
+                throw VoiceError.of(e, VoiceError.REPLY_BAD, SERVICE, "event is not JSON: " + last);
             }
-            String type = string(data, "type");
-            switch (type == null ? "" : type) {
-                case "transcript.text.done" -> {
-                    finished = true;
-                    String text = string(data, "text");
-                    if (text == null) {
-                        sink.error(VoiceError.of(VoiceError.REPLY_MISSING, SERVICE, "text"));
-                    } else {
-                        sink.done(text);
-                    }
+            String type = string(event, "type");
+            if ("transcript.text.done".equals(type)) {
+                String text = string(event, "text");
+                if (text == null) {
+                    throw VoiceError.of(VoiceError.REPLY_MISSING, SERVICE, "text");
                 }
-                case "error" -> {
-                    finished = true;
-                    String message = string(data, "message");
-                    sink.error(VoiceError.of(VoiceError.API, SERVICE, message == null ? raw : message));
-                }
-                default -> { /* 分段与别的事件:等 done */ }
+                return text;
+            }
+            if ("error".equals(type)) {
+                String message = string(event, "message");
+                throw VoiceError.of(VoiceError.API, SERVICE, message == null ? last : message);
             }
         }
+        throw VoiceError.of(VoiceError.REPLY_BAD, SERVICE, "stream ended without transcript.text.done; last: " + last);
+    }
 
-        private static String string(JsonObject o, String key) {
-            return o.has(key) && o.get(key).isJsonPrimitive() ? o.get(key).getAsString() : null;
-        }
+    private static String string(JsonObject o, String key) {
+        return o.has(key) && o.get(key).isJsonPrimitive() ? o.get(key).getAsString() : null;
+    }
+
+    @Override
+    public String describe() {
+        return "stepfun-asr(" + url + ", model=" + model + ")";
     }
 }
