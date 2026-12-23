@@ -179,7 +179,7 @@ dependencies {
     minecraftLibrary "io.github.llamalad7:mixinextras-forge:${mixinextras_version}"
     minecraftLibrary "org.commonmark:commonmark:${commonmark_version}"
     minecraftLibrary "org.commonmark:commonmark-ext-gfm-strikethrough:${commonmark_version}"
-    minecraftLibrary "org.xerial:sqlite-jdbc:${sqlite_jdbc_version}"
+    minecraftLibrary project(':db:sqlite-jdbc')
 }
 
 // 运行任务在动作里才读类路径,不认上面 files(...) 带的任务依赖

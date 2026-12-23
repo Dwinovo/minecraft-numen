@@ -75,7 +75,7 @@ dependencies {
     minecraftLibrary "io.github.llamalad7:mixinextras-forge:${mixinextras_version}"
     minecraftLibrary "org.commonmark:commonmark:${commonmark_version}"
     minecraftLibrary "org.commonmark:commonmark-ext-gfm-strikethrough:${commonmark_version}"
-    minecraftLibrary "org.xerial:sqlite-jdbc:${sqlite_jdbc_version}"
+    minecraftLibrary project(':db:sqlite-jdbc')
     gameTestRunRuntimeOnly files(pluginDev.flatMap { it.archiveFile }, apiForge.tasks.named('devJar', Zip).flatMap { it.archiveFile },
             apiForge.tasks.named('gametestDevJar', Zip).flatMap { it.archiveFile })
 }
