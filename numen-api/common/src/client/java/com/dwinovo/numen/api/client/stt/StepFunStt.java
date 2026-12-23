@@ -6,7 +6,6 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 
 import java.net.http.HttpRequest;
-import java.nio.charset.StandardCharsets;
 import java.util.Base64;
 import java.util.Iterator;
 import java.util.stream.Stream;
@@ -40,12 +39,9 @@ public final class StepFunStt implements BatchStt {
 
     @Override
     public HttpRequest.Builder request(byte[] pcm) {
-        return HttpRequest.newBuilder()
-                .uri(VoiceHttp.uriOf(url))
-                .header("Content-Type", "application/json")
+        return VoiceHttp.postJson(url, buildBody(pcm))
                 .header("Accept", "text/event-stream")
-                .header("Authorization", "Bearer " + apiKey)
-                .POST(HttpRequest.BodyPublishers.ofString(buildBody(pcm).toString(), StandardCharsets.UTF_8));
+                .header("Authorization", "Bearer " + apiKey);
     }
 
     /** 组装请求体:裸 PCM base64 + 转写与格式声明。language 不发,交给服务端自检
