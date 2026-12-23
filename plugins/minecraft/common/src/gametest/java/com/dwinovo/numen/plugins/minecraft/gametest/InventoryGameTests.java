@@ -848,19 +848,24 @@ public class InventoryGameTests {
         });
     }
 
-    /** 两条配方的料一模一样:点名哪一条就合出哪一样,两条都合得到。 */
+    /** 三条配方的料一模一样,其中两条出的还是同一种物品、个数不同:点名哪一条就照哪一条合。 */
     @GameTest(template = "floor16", timeoutTicks = 200, batch = "numen_inventory")
-    public static void craft_makes_the_named_recipe_of_two_with_the_same_inputs(GameTestHelper helper) {
+    public static void craft_makes_the_named_recipe_of_those_with_the_same_inputs(GameTestHelper helper) {
         NumenPlayer companion = spawnAt(helper, "gametest_chooser", new BlockPos(3, 2, 3), false);
-        companion.getInventory().add(new ItemStack(Items.DIRT, 2));
-        companion.getInventory().add(new ItemStack(Items.STICK, 2));
-        ToolRun craft = lua(companion, "minecraft.craft(\"numen_gametest:same_inputs_a\")\n"
-                + "return minecraft.craft(\"numen_gametest:same_inputs_b\")");
+        companion.getInventory().add(new ItemStack(Items.DIRT, 3));
+        companion.getInventory().add(new ItemStack(Items.STICK, 3));
+        ToolRun craft = lua(companion, """
+                local made = {}
+                for _, which in ipairs({"a", "b", "c"}) do
+                  made[#made + 1] = minecraft.craft("numen_gametest:same_inputs_" .. which).crafted
+                end
+                return table.concat(made, " ")""");
         succeedWhen(helper, () -> {
             helper.assertTrue(craft.done(), "the crafts have not finished");
-            helper.assertTrue(companion.getInventory().countItem(Items.BLAZE_ROD) == 1
+            helper.assertTrue(craft.receipt().contains("1 1 2")
+                            && companion.getInventory().countItem(Items.BLAZE_ROD) == 3
                             && companion.getInventory().countItem(Items.GHAST_TEAR) == 1,
-                    "the two named recipes did not make one each: " + craft.receipt());
+                    "the named recipes were not the ones made: " + craft.receipt());
             CompanionFactory.despawn(helper.getLevel().getServer(), companion);
         });
     }
