@@ -13,19 +13,14 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * 小米 MiMo ASR 的请求体组装、URL 拼法与回应解析。
+ * 小米 MiMo ASR 的请求体组装与回应解析。
  *
  * <p>解析层的纪律与豆包/阶跃一致:读不懂只能往"出错"倒,不能悄悄变成空转写。
  */
 class MimoSttTest {
 
-    @Test
-    void composeUrlToleratesCommonShapes() {
-        assertEquals("https://api.xiaomimimo.com/v1/chat/completions", MimoStt.composeUrl(""));
-        assertEquals("https://api.xiaomimimo.com/v1/chat/completions", MimoStt.composeUrl("api.xiaomimimo.com"));
-        assertEquals("https://api.xiaomimimo.com/v1/chat/completions", MimoStt.composeUrl("https://api.xiaomimimo.com/v1"));
-        assertEquals("https://x.example/v1/chat/completions", MimoStt.composeUrl("https://x.example/v1/chat/completions"));
-        assertEquals("http://127.0.0.1:8080/v1/chat/completions", MimoStt.composeUrl("http://127.0.0.1:8080/"));
+    private static String parse(String reply) {
+        return new MimoStt("", "k", "m").transcript(reply.lines());
     }
 
     @Test
@@ -46,30 +41,30 @@ class MimoSttTest {
     @Test
     void parsesTranscriptFromFirstChoice() {
         String body = "{\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":\"  你好,世界  \"}}]}";
-        assertEquals("你好,世界", MimoStt.parseTranscript(body));
+        assertEquals("你好,世界", parse(body));
     }
 
     @Test
     void missingChoicesOrContentIsAnError() {
         VoiceError noChoices = assertThrows(VoiceError.class,
-                () -> MimoStt.parseTranscript("{\"id\":\"x\"}"));
+                () -> parse("{\"id\":\"x\"}"));
         assertEquals(VoiceError.REPLY_MISSING, noChoices.code());
         VoiceError nullContent = assertThrows(VoiceError.class,
-                () -> MimoStt.parseTranscript("{\"choices\":[{\"message\":{\"content\":null}}]}"));
+                () -> parse("{\"choices\":[{\"message\":{\"content\":null}}]}"));
         assertEquals(VoiceError.REPLY_MISSING, nullContent.code());
     }
 
     @Test
     void nonJsonResponseFailsLoudly() {
         VoiceError e = assertThrows(VoiceError.class,
-                () -> MimoStt.parseTranscript("<html>bad gateway</html>"));
+                () -> parse("<html>bad gateway</html>"));
         assertEquals(VoiceError.REPLY_BAD, e.code());
     }
 
     @Test
     void errorFieldInOkBodyIsAnApiError() {
         VoiceError e = assertThrows(VoiceError.class,
-                () -> MimoStt.parseTranscript("{\"error\":{\"message\":\"invalid api key\",\"type\":\"auth\"}}"));
+                () -> parse("{\"error\":{\"message\":\"invalid api key\",\"type\":\"auth\"}}"));
         assertEquals(VoiceError.API, e.code());
         assertTrue(e.getMessage().contains("invalid api key"));
     }
@@ -77,7 +72,7 @@ class MimoSttTest {
     @Test
     void nonTextContentIsAnError() {
         VoiceError e = assertThrows(VoiceError.class,
-                () -> MimoStt.parseTranscript("{\"choices\":[{\"message\":{\"content\":[]}}]}"));
+                () -> parse("{\"choices\":[{\"message\":{\"content\":[]}}]}"));
         assertEquals(VoiceError.REPLY_BAD, e.code());
     }
 }

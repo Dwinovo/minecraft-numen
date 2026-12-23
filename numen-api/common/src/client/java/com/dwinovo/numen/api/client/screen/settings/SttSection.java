@@ -95,7 +95,7 @@ final class SttSection extends SectionPage {
                 .row(t(ModLanguageData.Keys.GUI_SETTINGS_PROVIDER), PageKit.ROW_PAD_X, RowPlace.FIRST));
 
         keyField = ui.add(new TextField(key, v -> key = v).masked(true)
-                .placeholder(SttProviders.BACKEND_DOUBAO.equals(opt.backend()) ? t(ModLanguageData.Keys.STT_DOUBAO_KEY_PLACEHOLDER) : ""));
+                .placeholder(opt.backend().keyHint().isEmpty() ? "" : t(opt.backend().keyHint())));
 
         // 模型那一栏叫什么由服务商自己说——豆包那一栏装的是资源档,叫"模型"读着就不对
         String modelLabel = opt.hasModelLabel() ? opt.modelFieldLabel() : t(ModLanguageData.Keys.GUI_SETTINGS_MODEL);

@@ -27,29 +27,29 @@ class MimoTtsTest {
     void composeUrlAppendsChatCompletions() {
         // 裸域名 → 补 /v1/chat/completions
         assertEquals("https://api.xiaomimimo.com/v1/chat/completions",
-                MimoTts.composeUrl("https://api.xiaomimimo.com"));
+                MimoChat.composeUrl("https://api.xiaomimimo.com"));
         // 带尾斜杠 → 去斜杠再补
         assertEquals("https://api.xiaomimimo.com/v1/chat/completions",
-                MimoTts.composeUrl("https://api.xiaomimimo.com/"));
+                MimoChat.composeUrl("https://api.xiaomimimo.com/"));
         // 带 /v1 → 只补 /chat/completions
         assertEquals("https://api.xiaomimimo.com/v1/chat/completions",
-                MimoTts.composeUrl("https://api.xiaomimimo.com/v1"));
+                MimoChat.composeUrl("https://api.xiaomimimo.com/v1"));
         // 已带完整路径 → 直接用
         assertEquals("https://api.xiaomimimo.com/v1/chat/completions",
-                MimoTts.composeUrl("https://api.xiaomimimo.com/v1/chat/completions"));
+                MimoChat.composeUrl("https://api.xiaomimimo.com/v1/chat/completions"));
         // 本地地址 → 补 http scheme
         assertEquals("http://localhost:8080/v1/chat/completions",
-                MimoTts.composeUrl("localhost:8080"));
+                MimoChat.composeUrl("localhost:8080"));
     }
 
     @Test
     void composeUrlEmptyFallsBackToDefault() {
-        assertEquals(MimoTts.DEFAULT_BASE + "/v1/chat/completions",
-                MimoTts.composeUrl(""));
-        assertEquals(MimoTts.DEFAULT_BASE + "/v1/chat/completions",
-                MimoTts.composeUrl(null));
-        assertEquals(MimoTts.DEFAULT_BASE + "/v1/chat/completions",
-                MimoTts.composeUrl("   "));
+        assertEquals(MimoChat.DEFAULT_BASE + "/v1/chat/completions",
+                MimoChat.composeUrl(""));
+        assertEquals(MimoChat.DEFAULT_BASE + "/v1/chat/completions",
+                MimoChat.composeUrl(null));
+        assertEquals(MimoChat.DEFAULT_BASE + "/v1/chat/completions",
+                MimoChat.composeUrl("   "));
     }
 
     // ---- 请求 body 形状 ----

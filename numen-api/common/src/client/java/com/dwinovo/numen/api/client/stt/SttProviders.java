@@ -19,8 +19,7 @@ import java.util.Map;
 
 /**
  * 语音输入 provider 注册表:每个 provider 一个 base URL + 一组已知模型 id;{@code backend}
- * 选实现——{@code whisper-http} 是批量上传,{@code doubao} 是流式 WebSocket。UI 下拉与
- * {@link #fromConfig} 工厂共用。加一家 OpenAI 兼容的 = 改数据不改代码,和 LLM 的
+ * 写它走哪种接法({@link SttBackends})。UI 下拉与 {@link #fromConfig} 工厂共用。加一家 OpenAI 兼容的 = 改数据不改代码,和 LLM 的
  * models.json 同构。
  *
  * <p>USER-EDITABLE:首次加载把内置 {@code /numen_stt.json} 拷到
@@ -29,26 +28,15 @@ import java.util.Map;
  */
 public final class SttProviders {
 
-    public static final String BACKEND_WHISPER_HTTP = "whisper-http";
-    /** 豆包语音(火山引擎)大模型实时识别:流式 WebSocket,不是 OpenAI 兼容 REST。 */
-    public static final String BACKEND_DOUBAO = "doubao";
-    /** 阿里云百炼(DashScope)实时识别:流式 WebSocket,run-task 指令协议。 */
-    public static final String BACKEND_DASHSCOPE = "dashscope";
-    /** 阶跃星辰(StepFun)识别:私有 JSON+SSE,批量上传、结果流式先到。 */
-    public static final String BACKEND_STEPFUN = "stepfun-asr";
-    /** 阶跃星辰(StepFun)实时识别:流式 WebSocket,session.update + append + commit 协议。 */
-    public static final String BACKEND_STEPFUN_REALTIME = "stepfun-realtime";
-    /** 小米 MiMo 识别:chat.completions 的 JSON 协议,批量上传 WAV。 */
-    public static final String BACKEND_MIMO = "mimo-asr";
-
     /**
+     * @param backend    走哪种接法
      * @param modelLabel 那一栏在设置里叫什么。多数服务商就是"模型",但也有名不副实的——豆包那一栏
      *                   装的是资源档(计费方式),它真正的模型名恒等于 {@code bigmodel},没得选。
      *                   留空即用默认的"模型"。
      * @param service    key 存在哪一家的名下。同一家的几个接口(阶跃的批量与实时)共用一把 key,写同一个名字;
      *                   留空就是这一条自己的 id。
      */
-    public record Option(String id, String displayName, String backend,
+    public record Option(String id, String displayName, SttBackends.Entry backend,
                          String defaultBaseUrl, List<String> models, String modelLabel, String service) {
         /** First known model, or empty for a custom (free-text-only) provider. */
         public String defaultModel() {
@@ -103,7 +91,7 @@ public final class SttProviders {
             }
         }
         return PROVIDERS.isEmpty()
-                ? new Option("custom", "numen.stt.provider.custom", BACKEND_WHISPER_HTTP, "", List.of(), "", "")
+                ? new Option("custom", "numen.stt.provider.custom", SttBackends.DEFAULT, "", List.of(), "", "")
                 : PROVIDERS.get(0);
     }
 
@@ -115,9 +103,7 @@ public final class SttProviders {
         Option opt = byId(cfg.getSttProvider());
         String saved = com.dwinovo.numen.api.client.ClientMachines.get().keychain().get(opt.keyService());
         String key = saved == null ? "" : saved;
-        // 密钥必填与否由后端定:云端(doubao/dashscope/stepfun-realtime)缺钥握手必败;
-        // whisper-http 兼容端点常见自建无鉴权,空钥放行(请求侧空钥不带 Authorization)。
-        if (key.isBlank() && !BACKEND_WHISPER_HTTP.equals(opt.backend())) {
+        if (key.isBlank() && opt.backend().needsKey()) {
             Constants.LOG.warn("[numen-stt] provider '{}' has no API key; voice input stays off", opt.id());
             return null;
         }
@@ -129,26 +115,10 @@ public final class SttProviders {
         if (model == null || model.isBlank()) {
             model = opt.defaultModel();
         }
-        SttBackend backend = build(opt, base, key, model);
+        SttBackend backend = opt.backend().maker().make(base, key, model);
         // 每次开录都留一行:出问题时这行说明当时用的到底是哪一家、哪个模型/资源档
         Constants.LOG.info("[numen-stt] {}", backend.describe());
         return backend;
-    }
-
-    private static SttBackend build(Option opt, String base, String key, String model) {
-        return switch (opt.backend()) {
-            case BACKEND_WHISPER_HTTP -> new WhisperHttpStt(base, key, model);
-            case BACKEND_DOUBAO -> new DoubaoStt(base, key, model);
-            case BACKEND_DASHSCOPE -> new DashScopeStt(base, key, model);
-            case BACKEND_STEPFUN -> new StepFunStt(base, key, model);
-            case BACKEND_STEPFUN_REALTIME -> new StepFunRealtimeStt(base, key, model);
-            case BACKEND_MIMO -> new MimoStt(base, key, model);
-            default -> {
-                Constants.LOG.warn("[numen-stt] provider '{}' has an unknown backend='{}'; treated as {}",
-                        opt.id(), opt.backend(), BACKEND_WHISPER_HTTP);
-                yield new WhisperHttpStt(base, key, model);
-            }
-        };
     }
 
     // ---- loading ----
@@ -211,10 +181,17 @@ public final class SttProviders {
                         models.add(me.getAsString());
                     }
                 }
+                String named = p.has("backend") ? p.get("backend").getAsString() : SttBackends.DEFAULT.id();
+                SttBackends.Entry backend = SttBackends.find(named);
+                if (backend == null) {   // 接不上的服务商不列出来;拿别的协议去接,发出去的请求也不对
+                    Constants.LOG.error("[numen-stt] provider '{}' in stt.json is left out: unknown backend '{}' (known: {})",
+                            p.get("id").getAsString(), named, SttBackends.ids());
+                    continue;
+                }
                 out.add(new Option(
                         p.get("id").getAsString(),
                         p.has("name") ? p.get("name").getAsString() : p.get("id").getAsString(),
-                        p.has("backend") ? p.get("backend").getAsString() : BACKEND_WHISPER_HTTP,
+                        backend,
                         p.has("baseUrl") ? p.get("baseUrl").getAsString() : "",
                         List.copyOf(models),
                         p.has("modelLabel") ? p.get("modelLabel").getAsString() : "",
