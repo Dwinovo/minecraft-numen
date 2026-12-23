@@ -1,0 +1,53 @@
+// SQLite 驱动的发行形态:官方的 org.xerial:sqlite-jdbc 与同版本的 natives-android(安卓的原生库,官方单独放一个包)原样合成一个 jar,
+// 没有自己的代码。db/sqlite 编译和运行用它,两个 numen-api 加载器内嵌的也是它。
+//
+// 为什么要合成一个:驱动只在自己所在的 jar 里找原生库(NeoForge 把每个内嵌库装成一个独立模块,模块之间看不到资源),安卓的库放在别的 jar 里它找不到;
+// 两个官方包也不能各自内嵌,NeoForge 按 group:artifact 认内嵌的库,会当成同一个库只留一份。
+//
+// 坐标就是官方的坐标:别的模组也嵌了 sqlite-jdbc 时,加载器认得出是同一个库,只挑一份。
+plugins {
+    id 'base'
+}
+
+group = 'org.xerial'
+version = sqlite_jdbc_version
+
+repositories {
+    mavenCentral()
+}
+
+// 用游离配置解析:本项目与官方包同坐标,放进本项目自己的配置里会被解析成本项目自己。
+def official = configurations.detachedConfiguration(
+        dependencies.create("org.xerial:sqlite-jdbc:${sqlite_jdbc_version}"),
+        dependencies.create("org.xerial:sqlite-jdbc:${sqlite_jdbc_version}:natives-android"))
+official.transitive = false
+
+def driverJar = tasks.register('jar', Jar) {
+    // 清单用驱动自己的(里面有 Multi-Release 等声明),不用 Gradle 生成的空清单
+    def jars = official.elements.map { files -> files.collect { it.asFile } }
+    inputs.files(official)
+    from({ jars.get().collect { zipTree(it) } }) {
+        exclude 'META-INF/MANIFEST.MF'
+    }
+    manifest.from({ zipTree(jars.get().find { !it.name.contains('natives') }).matching { include 'META-INF/MANIFEST.MF' }.singleFile })
+    // 两个包里只有 Maven 的描述文件重名,内容相同
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+    preserveFileTimestamps = false
+    reproducibleFileOrder = true
+}
+
+configurations {
+    apiElements { canBeResolved = false; canBeConsumed = true }
+    runtimeElements { canBeResolved = false; canBeConsumed = true }
+}
+[apiElements: Usage.JAVA_API, runtimeElements: Usage.JAVA_RUNTIME].each { name, usage ->
+    configurations.named(name) {
+        attributes {
+            attribute(Usage.USAGE_ATTRIBUTE, objects.named(Usage, usage))
+            attribute(Category.CATEGORY_ATTRIBUTE, objects.named(Category, Category.LIBRARY))
+            attribute(LibraryElements.LIBRARY_ELEMENTS_ATTRIBUTE, objects.named(LibraryElements, LibraryElements.JAR))
+            attribute(Bundling.BUNDLING_ATTRIBUTE, objects.named(Bundling, Bundling.EXTERNAL))
+        }
+        outgoing.artifact(driverJar)
+    }
+}
