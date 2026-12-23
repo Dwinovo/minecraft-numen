@@ -120,7 +120,7 @@ final class JeiLookups {
         RecipeType<T> type = category.getRecipeType();
         IJeiHelpers helpers = runtime.getJeiHelpers();
         List<String> catalysts = manager.createRecipeCatalystLookup(type).get()
-                .map(catalyst -> describe(helpers, catalyst, true).text()).distinct().toList();
+                .map(catalyst -> describe(helpers, catalyst).text()).distinct().toList();
         String categoryName = category.getTitle().getString();
         manager.createRecipeLookup(type).limitFocus(List.of(focus)).get().forEach(recipe -> {
             if (into.recipes.size() >= MAX_RECIPES) {
@@ -139,11 +139,11 @@ final class JeiLookups {
                                   String categoryName, List<String> catalysts) {
         IIngredientSupplier supplier = manager.getRecipeIngredients(category, recipe);
         List<Entry> made = supplier.getIngredients(RecipeIngredientRole.OUTPUT).stream()
-                .map(typed -> describe(helpers, typed, true)).distinct().toList();
+                .map(typed -> describe(helpers, typed)).distinct().toList();
         Entry main = made.stream().filter(Entry::item).findFirst().orElse(made.isEmpty() ? null : made.get(0));
         List<String> also = made.stream().filter(entry -> entry != main).map(Entry::text).toList();
         List<String> taken = supplier.getIngredients(RecipeIngredientRole.INPUT).stream()
-                .map(typed -> describe(helpers, typed, false).text()).distinct().toList();
+                .map(typed -> describe(helpers, typed).text()).distinct().toList();
         ResourceLocation id = category.getRegistryName(recipe);
         return new Recipe(Optional.ofNullable(id).map(ResourceLocation::toString), category.getRecipeType().getUid().toString(),
                 Optional.of(categoryName), main == null ? "nothing listed" : main.name(), main == null ? 0 : (int) Math.min(main.amount(), Integer.MAX_VALUE),
@@ -163,7 +163,7 @@ final class JeiLookups {
     /**
      * 一项成分在结果里的样子。
      *
-     * @param name   物品是 id(产出、催化剂带命名空间,输入只写路径,同原版来源的写法),流体是流体 id
+     * @param name   物品是带命名空间的 id(同原版来源的写法),流体是流体 id
      * @param amount 物品是件数,流体是毫桶
      */
     private record Entry(String name, long amount, boolean item, boolean fluid) {
@@ -173,11 +173,11 @@ final class JeiLookups {
         }
     }
 
-    private static <V> Entry describe(IJeiHelpers helpers, ITypedIngredient<V> typed, boolean fullId) {
+    private static <V> Entry describe(IJeiHelpers helpers, ITypedIngredient<V> typed) {
         Optional<ItemStack> stack = typed.getItemStack();
         if (stack.isPresent()) {
             ResourceLocation key = BuiltInRegistries.ITEM.getKey(stack.get().getItem());
-            return new Entry(fullId ? key.toString() : key.getPath(), stack.get().getCount(), true, false);
+            return new Entry(key.toString(), stack.get().getCount(), true, false);
         }
         IIngredientHelper<V> helper = helpers.getIngredientManager().getIngredientHelper(typed.getType());
         ResourceLocation key = helper.getResourceLocation(typed.getIngredient());

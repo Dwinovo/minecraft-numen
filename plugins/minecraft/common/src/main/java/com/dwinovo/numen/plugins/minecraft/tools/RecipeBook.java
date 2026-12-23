@@ -1,12 +1,16 @@
 package com.dwinovo.numen.plugins.minecraft.tools;
 
 import com.dwinovo.numen.api.entity.NumenPlayer;
+import com.dwinovo.numen.api.entity.StackLabel;
 import com.dwinovo.numen.api.knowledge.RecipePage;
+import com.google.gson.JsonElement;
+import com.mojang.serialization.JsonOps;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.ItemStackLinkedSet;
 import net.minecraft.world.item.crafting.AbstractCookingRecipe;
 import net.minecraft.world.item.crafting.CraftingRecipe;
 import net.minecraft.world.item.crafting.Ingredient;
@@ -31,8 +35,11 @@ public final class RecipeBook {
     /** 一次交回的配方条数上限:答复要装进脚本与大模型的上下文;超出的条数在 {@link RecipePage#omitted} 里如实说。 */
     public static final int MAX_RECIPES = 40;
 
-    /** "any[...]" 一类料最多把几种东西列出来,其余记一个数。 */
+    /** 能用几种东西的一格最多列出几种,其余记一个数。 */
     private static final int MAX_LISTED_ITEMS = 8;
+
+    /** 收一个标签的一格,标签名已经说明是哪一类,只举这么多个例子。 */
+    private static final int TAG_EXAMPLES = 1;
 
     private RecipeBook() {}
 
@@ -78,7 +85,7 @@ public final class RecipeBook {
 
     private static RecipePage collect(NumenPlayer self, BiPredicate<Recipe<?>, ItemStack> wanted) {
         ServerLevel level = self.serverLevel();
-        return collect(level.getRecipeManager().getRecipes(), level.registryAccess(), wanted,
+        return collect(self, level.getRecipeManager().getRecipes(), level.registryAccess(), wanted,
                 (holder, recipe, result) -> CraftOps.recipe(holder, recipe, result, self));
     }
 
@@ -88,8 +95,8 @@ public final class RecipeBook {
     }
 
     /** 从这些配方里挑出 {@code wanted} 要的,每条描述成一行;一条坏配方只丢它自己。 */
-    static RecipePage collect(Iterable<? extends RecipeHolder<?>> holders, HolderLookup.Provider registries,
-                         BiPredicate<Recipe<?>, ItemStack> wanted, CraftingRow crafting) {
+    static RecipePage collect(NumenPlayer self, Iterable<? extends RecipeHolder<?>> holders,
+                         HolderLookup.Provider registries, BiPredicate<Recipe<?>, ItemStack> wanted, CraftingRow crafting) {
         List<com.dwinovo.numen.api.knowledge.Recipe> described = new ArrayList<>();
         List<com.dwinovo.numen.api.knowledge.Recipe> skeletons = new ArrayList<>();
         for (RecipeHolder<?> holder : holders) {
@@ -109,16 +116,16 @@ public final class RecipeBook {
                     }
                     described.add(crafting.of(holder, cr, result));
                 } else if (r instanceof AbstractCookingRecipe cook) {
-                    described.add(row(holder, r, result, List.of(describeIngredient(cook.getIngredients().get(0))),
+                    described.add(row(holder, r, result, List.of(describeIngredient(self, cook.getIngredients().get(0))),
                             Optional.of(cook.getCookingTime())));
                 } else if (r instanceof StonecutterRecipe sc) {
-                    described.add(row(holder, r, result, List.of(describeIngredient(sc.getIngredients().get(0))),
+                    described.add(row(holder, r, result, List.of(describeIngredient(self, sc.getIngredients().get(0))),
                             Optional.empty()));
                 } else if (r instanceof SmithingRecipe) {
                     described.add(row(holder, r, result, List.of(), Optional.empty()));
                 } else {
                     skeletons.add(row(holder, r, result, r.getIngredients().stream().filter(i -> !i.isEmpty())
-                            .map(RecipeBook::describeIngredient).toList(), Optional.empty()));
+                            .map(ing -> describeIngredient(self, ing)).toList(), Optional.empty()));
                 }
             } catch (RuntimeException broken) {
                 com.dwinovo.numen.plugins.minecraft.Constants.LOG.debug(
@@ -140,42 +147,31 @@ public final class RecipeBook {
     }
 
     /**
-     * 一样料的叫法:单一物品就是它;一类有共同后缀的写成 {@code planks(any)};不然把每一种都列出来(超过 {@link #MAX_LISTED_ITEMS}
-     * 种只列前几种、记下还有几种)——免得一类料把模型引到某一种具体的东西上。合成缺料时说缺什么用的是同一套叫法。
+     * 一格料的叫法:只收一种东西就是那一种,收一个标签写成 {@code #minecraft:planks[minecraft:oak_planks, +10 more]},不然把收的
+     * 每一种列出来({@code any[...]},超过 {@link #MAX_LISTED_ITEMS} 种记下还有几种)。每一种都写成 {@link StackLabel} 的那句话,
+     * 所以配方要的附魔、药水说得出来。合成缺料时说缺什么用的是同一套叫法。
      */
-    static String describeIngredient(Ingredient ing) {
-        List<String> paths = java.util.Arrays.stream(ing.getItems())   // getItems() -> ItemStack[]
-                .map(s -> BuiltInRegistries.ITEM.getKey(s.getItem()).getPath())
-                .distinct()
-                .toList();
-        if (paths.isEmpty()) {
-            return "?";
+    static String describeIngredient(NumenPlayer self, Ingredient ing) {
+        java.util.Set<ItemStack> takes = ItemStackLinkedSet.createTypeAndComponentsSet();
+        takes.addAll(List.of(ing.getItems()));
+        if (takes.size() == 1) {
+            return StackLabel.of(self, takes.iterator().next());
         }
-        if (paths.size() == 1) {
-            return paths.get(0);
+        Optional<String> tag = tagOf(ing);
+        int listed = tag.isPresent() ? TAG_EXAMPLES : MAX_LISTED_ITEMS;
+        List<String> names = new ArrayList<>(takes.stream().limit(listed).map(stack -> StackLabel.of(self, stack))
+                .distinct().toList());
+        if (takes.size() > listed) {
+            names.add("+" + (takes.size() - listed) + " more");
         }
-        String suffix = commonSuffixToken(paths);
-        if (suffix != null) {
-            return suffix + "(any)";
-        }
-        if (paths.size() > MAX_LISTED_ITEMS) {
-            return "any[" + String.join("/", paths.subList(0, MAX_LISTED_ITEMS)) + "/+"
-                    + (paths.size() - MAX_LISTED_ITEMS) + " more]";
-        }
-        return "any[" + String.join("/", paths) + "]";
+        return tag.map(id -> "#" + id).orElse("any") + "[" + String.join(", ", names) + "]";
     }
 
-    private static String commonSuffixToken(List<String> paths) {
-        String token = null;
-        for (String p : paths) {
-            int u = p.lastIndexOf('_');
-            String t = u < 0 ? p : p.substring(u + 1);
-            if (token == null) {
-                token = t;
-            } else if (!token.equals(t)) {
-                return null;
-            }
-        }
-        return token;
+    /** 这一格收的正好是一个标签时那个标签的 id。读的是它在配方文件里的写法({@code {"tag": ...}}),各加载器相同。 */
+    private static Optional<String> tagOf(Ingredient ing) {
+        return Ingredient.CODEC.encodeStart(JsonOps.INSTANCE, ing).result()
+                .filter(JsonElement::isJsonObject).map(JsonElement::getAsJsonObject)
+                .filter(written -> written.size() == 1 && written.has("tag"))
+                .map(written -> written.get("tag").getAsString());
     }
 }

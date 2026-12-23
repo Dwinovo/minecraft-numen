@@ -80,8 +80,8 @@ public final class InvApi {
 
     @Fn("What an item can be used for, like JEI's uses page: every recipe in the game's recipe list that takes it as an input.")
     @Note("Same shape and limits as minecraft.recipes; each entry is a recipe with the item among its inputs (a tag input "
-            + "such as planks(any) counts when the item is in the tag) and says what it makes. Empty means no recipe takes "
-            + "it; it may still be a fuel, food or a tool: minecraft.item_info says.")
+            + "such as #minecraft:planks[...] counts when the item is in the tag) and says what it makes. Empty means no "
+            + "recipe takes it; it may still be a fuel, food or a tool: minecraft.item_info says.")
     @SeeAlso({"minecraft.recipes", "minecraft.item_info"})
     public static RecipePage uses(ServerCall call, ItemQuery args) {
         return RecipeBook.usesOf(args.item(), call.her());
