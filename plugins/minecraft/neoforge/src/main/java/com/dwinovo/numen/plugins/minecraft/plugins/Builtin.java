@@ -40,6 +40,7 @@ public final class Builtin {
         gate.open("curios", "curios", () -> com.dwinovo.numen.plugins.curios.NumenCurios::install);
         gate.open("ftbquests", "ftbquests",
                 content -> () -> com.dwinovo.numen.plugins.ftbquests.NumenFtbQuests.install(content));
+        gate.open("polymorph", "polymorph", () -> com.dwinovo.numen.plugins.polymorph.NumenPolymorph::install);
         gate.openClientMod("litematica", "litematica", content -> () -> LitematicaOnNeoForge.install(content));
         gate.openClientMod("jei", "jei", () -> JeiOnNeoForge::install);
     }
