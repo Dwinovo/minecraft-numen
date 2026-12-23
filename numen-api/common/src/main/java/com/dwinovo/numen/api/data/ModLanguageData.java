@@ -1244,7 +1244,7 @@ public final class ModLanguageData {
         adder.add(Keys.GUI_PROVIDERS_THINKING_OFF,      "Off");
         adder.add(Keys.GUI_PROVIDERS_THINKING_ON,       "On");
         adder.add(Keys.GUI_PROVIDERS_THINKING_AT,       "Thinking %s");
-        adder.add(Keys.GUI_PROVIDERS_REASONING,         "This model can think");
+        adder.add(Keys.GUI_PROVIDERS_REASONING,         "Supports thinking");
         adder.add(Keys.GUI_PROVIDERS_NOTE_AUTO, "Sends nothing; provider default");
         adder.add(Keys.GUI_PROVIDERS_NOTE_OFF, "No thinking");
         adder.add(Keys.GUI_PROVIDERS_NOTE_ON, "Provider decides the amount");
@@ -1277,7 +1277,7 @@ public final class ModLanguageData {
         adder.add(Keys.GUI_PROVIDERS_PICK_NO_TOOLS, "No tool calling (Numen can't use these)");
         adder.add(Keys.GUI_PROVIDERS_PICK_FREE, "Manual");
         adder.add(Keys.GUI_PROVIDERS_PICK_FREE_TITLE, "Use \"%s\"");
-        adder.add(Keys.GUI_PROVIDERS_PICK_FREE_DETAIL, "Not in the catalog; capabilities unknown, no thinking option");
+        adder.add(Keys.GUI_PROVIDERS_PICK_FREE_DETAIL, "Not in the catalog; set thinking support manually");
         adder.add(Keys.GUI_PROVIDERS_COL_MODEL, "Model");
         adder.add(Keys.GUI_PROVIDERS_COL_CONTEXT, "Context");
         adder.add(Keys.GUI_PROVIDERS_COL_OUTPUT, "Output");
@@ -2085,7 +2085,7 @@ public final class ModLanguageData {
         adder.add(Keys.GUI_PROVIDERS_THINKING_OFF,      "关");
         adder.add(Keys.GUI_PROVIDERS_THINKING_ON,       "开");
         adder.add(Keys.GUI_PROVIDERS_THINKING_AT,       "思考%s");
-        adder.add(Keys.GUI_PROVIDERS_REASONING,         "这个型号会思考");
+        adder.add(Keys.GUI_PROVIDERS_REASONING,         "支持思考");
         adder.add(Keys.GUI_PROVIDERS_NOTE_AUTO, "不发参数,按厂家默认");
         adder.add(Keys.GUI_PROVIDERS_NOTE_OFF, "不思考");
         adder.add(Keys.GUI_PROVIDERS_NOTE_ON, "用量由厂家决定");
@@ -2118,7 +2118,7 @@ public final class ModLanguageData {
         adder.add(Keys.GUI_PROVIDERS_PICK_NO_TOOLS, "不支持工具调用(Numen 用不了)");
         adder.add(Keys.GUI_PROVIDERS_PICK_FREE, "手填");
         adder.add(Keys.GUI_PROVIDERS_PICK_FREE_TITLE, "使用「%s」");
-        adder.add(Keys.GUI_PROVIDERS_PICK_FREE_DETAIL, "目录里没有;能力未知,不出思考选项");
+        adder.add(Keys.GUI_PROVIDERS_PICK_FREE_DETAIL, "目录中没有此型号,是否支持思考需手动设置");
         adder.add(Keys.GUI_PROVIDERS_COL_MODEL, "型号");
         adder.add(Keys.GUI_PROVIDERS_COL_CONTEXT, "上下文");
         adder.add(Keys.GUI_PROVIDERS_COL_OUTPUT, "输出");

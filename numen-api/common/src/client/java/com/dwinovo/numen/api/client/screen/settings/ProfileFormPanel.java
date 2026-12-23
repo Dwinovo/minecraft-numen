@@ -154,7 +154,7 @@ public final class ProfileFormPanel {
     private UiRoot.Viewport window = UiRoot.Viewport.UNBOUNDED;
     /** 高级一节开合的进度;跨重排保留,过渡不被打断。 */
     private final Reveal advanced = new Reveal();
-    /** "这个型号会思考"的开关;跨重排保留,钮滑到一半不被打断。 */
+    /** "支持思考"的开关;跨重排保留,钮滑到一半不被打断。 */
     private final Toggle reasoning = new Toggle(false, on -> {
         draft.reasoning = on;
         draft.thinking = ThinkingLevel.AUTO;
