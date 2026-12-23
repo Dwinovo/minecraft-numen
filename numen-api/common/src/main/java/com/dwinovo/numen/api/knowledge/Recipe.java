@@ -26,14 +26,16 @@ public record Recipe(@Doc("The recipe's id, which the crafting functions take fo
                      @Doc("How many one craft makes.") int makes,
                      @Doc("Also made, besides item: more items, fluids with their amount (250mB water).")
                      List<String> alsoMakes,
-                     @Doc("One entry per input: an item, planks(any) for any of a kind, 3x iron_ingot for a count, "
+                     @Doc("One entry per input: an item id, followed by what it must have on it when a plain "
+                             + "one does not do (its enchantments); #minecraft:planks[...] for anything in that item tag, "
+                             + "with an example; any[...] for one of the listed; 3x minecraft:iron_ingot for a count, "
                              + "1000mB water for a fluid.") List<String> ingredients,
                      @Doc("The machines or blocks that do this recipe (furnace, create:mechanical_mixer), when a source "
                              + "knows them.") List<String> catalysts,
                      @Doc("Crafting only: the smallest grid it fits, 2 (your own) or 3 (a crafting table); 0 needs a "
                              + "modded station.") Optional<Integer> grid,
-                     @Doc("Crafting only: what you are short of to craft it once, 3x iron_ingot (have 1); absent when "
-                             + "you have it all.") Optional<List<String>> missing,
+                     @Doc("Crafting only: what you are short of to craft it once, 3x minecraft:iron_ingot (have 1); "
+                             + "absent when you have it all.") Optional<List<String>> missing,
                      @Doc("Cooking only: how long one item takes.") Optional<Integer> ticks) {
 
     /** 一条只有这些的配方(别的字段空着)。 */
