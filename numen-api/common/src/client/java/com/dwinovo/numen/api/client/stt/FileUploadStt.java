@@ -10,30 +10,30 @@ import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 /**
- * OpenAI 兼容的批量语音转写:{@code POST {base}/v1/audio/transcriptions},
- * multipart/form-data 上传整段 WAV(字段 {@code file} + {@code model}),Bearer 鉴权,
- * 响应 {@code {"text":"..."}}。OpenAI 官方、硅基流动、Groq 等一票服务都是这套。
+ * 把整段 WAV 当文件上传的识别服务:multipart/form-data(字段 {@code file},要选模型的再加 {@code model}),Bearer 鉴权,
+ * 响应 {@code {"text":"..."}}。发到哪个地址、叫什么名字由 {@link SttBackends} 那一条说。
  */
-public final class WhisperHttpStt implements BatchStt {
+public final class FileUploadStt implements BatchStt {
 
-    /** 这套协议背后可以是任何一家,报错里只说是语音识别。 */
-    private static final String SERVICE = "STT";
-    /** 缺省端点(硅基流动,国内直连、有免费/廉价 whisper 兼容模型)。接别家改 URL 即可。 */
-    public static final String DEFAULT_BASE = "https://api.siliconflow.cn";
-
+    private final String service;
     private final String url;
     private final String apiKey;
     private final String model;
 
-    public WhisperHttpStt(String baseUrl, String apiKey, String model) {
-        this.url = VoiceHttp.v1Url(baseUrl, DEFAULT_BASE, "/audio/transcriptions");
+    /**
+     * @param url   完整的请求地址
+     * @param model 空串是不发这个字段
+     */
+    FileUploadStt(String service, String url, String apiKey, String model) {
+        this.service = service;
+        this.url = url;
         this.apiKey = apiKey == null ? "" : apiKey;
-        this.model = model == null ? "" : model;
+        this.model = model == null ? "" : model.strip();
     }
 
     @Override
     public String service() {
-        return SERVICE;
+        return service;
     }
 
     @Override
@@ -52,15 +52,15 @@ public final class WhisperHttpStt implements BatchStt {
 
     @Override
     public String transcript(Stream<String> lines) {
-        JsonElement text = VoiceHttp.json(SERVICE, lines.collect(Collectors.joining("\n"))).get("text");
+        JsonElement text = VoiceHttp.json(service, lines.collect(Collectors.joining("\n"))).get("text");
         if (text == null || !text.isJsonPrimitive()) {
-            throw VoiceError.of(VoiceError.REPLY_MISSING, SERVICE, "text");
+            throw VoiceError.of(VoiceError.REPLY_MISSING, service, "text");
         }
         return text.getAsString().strip();
     }
 
     @Override
     public String describe() {
-        return "whisper-http(" + url + ", model=" + model + ")";
+        return service + "(" + url + (model.isEmpty() ? "" : ", model=" + model) + ")";
     }
 }

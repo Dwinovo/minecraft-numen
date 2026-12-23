@@ -25,7 +25,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * 语音输入(STT)分区,照原型成组:识别服务一组四行(服务商、API key、模型、Base URL),麦克风自成一组,底部一条里是保存。
+ * 语音输入(STT)分区,照原型成组:识别服务一组(服务商、API key、模型、Base URL;接口不收模型的没有模型那一行),麦克风自成一组,底部一条里是保存。
  * 服务商下拉联动(换商预填模型与基址);key 掩码;模型两种样子(有预设时是下拉加"自定义…",选了自定义换成输入框加一枚回预设的钮);
  * 保存落配置并说一声"已保存"。每次进这一页从已存的配置重新填,没保存的改动不留。
  *
@@ -102,7 +102,9 @@ final class SttSection extends SectionPage {
         modelIds = new ArrayList<>(opt.models());
         modelPick = null;
         modelField = null;
-        if (!modelIds.isEmpty() && !customModel) {
+        if (!opt.backend().takesModel()) {
+            model = "";
+        } else if (!modelIds.isEmpty() && !customModel) {
             List<String> items = new ArrayList<>(modelIds);
             items.add(t("numen.settings.custom_model"));
             int sel = Math.max(0, modelIds.indexOf(model));
@@ -133,7 +135,7 @@ final class SttSection extends SectionPage {
         int fw = Math.max(40, Math.min(FIELD_W, gw - 2 * PageKit.ROW_PAD_X - LABEL_MIN_W));
         int cy = scroll(f, scroller, footTop());
 
-        // 识别服务:四行一组
+        // 识别服务一组
         int serviceTop = cy;
         int providerY = cy;
         cy += PageKit.ROW_H;
@@ -141,7 +143,7 @@ final class SttSection extends SectionPage {
         int modelY = cy;
         if (modelPick != null) {
             cy += PageKit.ROW_H;
-        } else {
+        } else if (modelField != null) {
             // 有预设的服务商:输入框右边一枚回预设的钮
             int back = modelIds.isEmpty() ? 0 : PageKit.ICON_BUTTON + 2;
             cy += fieldRow(f, gx, cy, gw, opt.hasModelLabel() ? opt.modelFieldLabel() : t(ModLanguageData.Keys.GUI_SETTINGS_MODEL),
