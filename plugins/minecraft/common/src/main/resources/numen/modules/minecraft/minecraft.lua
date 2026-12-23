@@ -238,7 +238,7 @@ end
 ---with minecraft.craft until there are enough. A 2x2 recipe crafts in your own grid; a 3x3 one at the nearest crafting
 ---table within 16 blocks (minecraft.craft walks to it), else at one you carry put down beside you. Short of materials
 ---for every recipe raises no_material with the shortfall of the nearest one (err.data.missing); no crafting recipe at
----all raises not_found. A craft that fails raises its error as it is.
+---all raises not_found. A craft that fails raises its error, which says how many were made before it.
 ---@param item string
 ---@param count? integer
 ---@return integer made How many it made.
@@ -267,7 +267,12 @@ function M.make(item, count)
   local at = recipe.grid == 3 and table_cell() or nil
   local made = 0
   while made < count do
-    made = made + minecraft.craft(recipe.id, {count = count - made, at = at}).crafted
+    local ok, got = pcall(minecraft.craft, recipe.id, {count = count - made, at = at})
+    if not ok then
+      got.message = "made " .. made .. " of " .. count .. " " .. item .. ", then: " .. got.message
+      error(got, 0)
+    end
+    made = made + got.crafted
   end
   return made
 end

@@ -1,6 +1,8 @@
 package com.dwinovo.numen.plugins.minecraft;
 
 import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 
@@ -65,6 +67,23 @@ public final class PlayerInv {
             if (!s.isEmpty() && s.is(item)) n += s.getCount();
         }
         return n;
+    }
+
+    /** 开着 {@code menu} 时背包里还放得下几件这种东西:空格按一整叠算,同样东西没满的格算它还差的;盔甲栏与副手不算。 */
+    public static int room(AbstractContainerMenu menu, Inventory inv, ItemStack stack) {
+        int room = 0;
+        for (Slot slot : menu.slots) {
+            if (slot.container != inv || slot.getContainerSlot() >= BUILDABLE_SLOTS) {
+                continue;
+            }
+            ItemStack there = slot.getItem();
+            if (there.isEmpty()) {
+                room += slot.getMaxStackSize(stack);
+            } else if (ItemStack.isSameItemSameComponents(there, stack)) {
+                room += slot.getMaxStackSize(there) - there.getCount();
+            }
+        }
+        return room;
     }
 
     /**

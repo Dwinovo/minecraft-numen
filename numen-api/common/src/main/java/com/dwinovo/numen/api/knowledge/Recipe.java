@@ -34,7 +34,8 @@ public record Recipe(@Doc("The recipe's id, which the crafting functions take fo
                              + "knows them.") List<String> catalysts,
                      @Doc("Crafting only: the smallest grid it fits, 2 (your own) or 3 (a crafting table); 0 needs a "
                              + "modded station.") Optional<Integer> grid,
-                     @Doc("Crafting only: what you are short of to craft it once, 3x minecraft:iron_ingot (have 1); "
+                     @Doc("Crafting only: what you are short of to craft it once, 2x minecraft:iron_ingot (need 3, have "
+                             + "1); "
                              + "absent when you have it all.") Optional<List<String>> missing,
                      @Doc("Cooking only: how long one item takes.") Optional<Integer> ticks) {
 

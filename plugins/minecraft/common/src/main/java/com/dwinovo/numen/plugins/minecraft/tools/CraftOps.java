@@ -41,9 +41,9 @@ import java.util.Optional;
 /**
  * {@code minecraft.craft}: one craft in a crafting grid. {@link CraftPlan} says which of the things she carries goes
  * into each cell and how many; each cell is filled once, straight from her inventory slots, the way JEI's transfer
- * button does it. The result is taken by a shift-click on the live result slot ({@code menu.clicked}), so
- * recipe-unlock, stats, ingredient remainders (bucket back from milk) and container-observing mods all see a normal
- * player crafting — items never appear out of thin air.
+ * button does it. The result is taken from the live result slot one craft at a time, by the step vanilla itself runs
+ * for a shift-click on it ({@code menu.quickMoveStack}), so recipe-unlock, stats, ingredient remainders (bucket back
+ * from milk) and container-observing mods all see a normal player crafting — items never appear out of thin air.
  *
  * <p>The grid is the one of the menu the caller hands in: her own 2x2 ({@code inventoryMenu}), or the one a crafting
  * table opened inside the job that walks to it and closes it again ({@code minecraft.craft} with {@code at}).
@@ -59,17 +59,15 @@ public final class CraftOps {
     /** The clickable geometry of an open crafting surface. */
     private record Grid(int w, int h, int[] cells, int result) {}
 
-    /** 合了一次:合出几件、现在背着几件、用掉什么、还回来什么(牛奶桶还回空桶这类)、先从格里收走了什么,摆好的没合完是为什么,背着的料够不够再合。 */
+    /** 合了一次:合出几件、现在背着几件、用掉什么、还回来什么(牛奶桶还回空桶这类)、没照要的合够是为什么。后两样没有就不写。 */
     @Doc("What one craft made.")
     public record Crafted(@Doc("How many it made.") int crafted,
                           @Doc("How many you carry now.") int carrying,
                           @Doc("What it used, 3x minecraft:oak_planks.") List<String> used,
-                          @Doc("What came back, a bucket from milk.") List<String> gotBack,
-                          @Doc("What already lay in the grid and went into your inventory first, 2x minecraft:stick.")
-                          List<String> cleared,
-                          @Doc("What cut it short of what it laid out; absent when nothing did.")
-                          Optional<String> stopped,
-                          @Doc("Whether what you carry crafts more of it: call again for the rest.") boolean more) {}
+                          @Doc("What the craft gave back, 3x minecraft:bucket from the milk in a cake; absent when nothing.")
+                          Optional<List<String>> gotBack,
+                          @Doc("Why it made fewer than you asked for; absent when you got them all.")
+                          Optional<String> stopped) {}
 
     /**
      * {@code minecraft.craft}:在 {@code menu} 的合成格里照 {@code id} 那条配方合一次,至多合到 {@code want} 件。
@@ -89,8 +87,7 @@ public final class CraftOps {
             throw new ApiError(ErrorKind.FAILED, "it has no crafting grid to craft " + name + " in: craft at a "
                     + "crafting table", null);
         }
-        // 搁在格里的也算料,摆之前先收进背包。料不够、格装不下都在收之前判,那时什么都没动
-        List<Stacks.Kind> before = materials(menu, self, grid);
+        List<Stacks.Kind> before = carried(self);
         List<Ingredient> ings = ingredientsOf(recipe);
         CraftPlan plan = CraftPlan.of(ings, before,
                 Math.min(Math.ceilDiv(want, Math.max(1, result.getCount())), MAX_BATCH));
@@ -99,36 +96,43 @@ public final class CraftOps {
         if (tooSmall != null) {
             throw new ApiError(ErrorKind.FAILED, tooSmall, null);
         }
-
-        List<String> cleared = sweepGrid(menu, self, grid);
-        String alsoCleared = cleared.isEmpty() ? "" : "; what lay in the grid before is in your inventory now: "
-                + String.join(", ", cleared);
-        List<ItemStack> stuck = contents(cellSlots(menu, grid));
-        if (!stuck.isEmpty()) {
-            throw new ApiError(ErrorKind.FAILED, "the grid already holds " + String.join(", ",
-                    lines(self, Stacks.kinds(stuck))) + " and your inventory has no room for it — free a slot first "
-                    + "(minecraft.drop)" + alsoCleared, null);
+        // 只在空的格里合:格里搁着的不是这次摆的,不拿、也不当料用
+        List<ItemStack> lying = contents(cellSlots(menu, grid));
+        if (!lying.isEmpty()) {
+            throw new ApiError(ErrorKind.FAILED, "the crafting grid already holds "
+                    + String.join(", ", lines(self, Stacks.kinds(lying))) + ", and a craft needs it empty", null);
         }
+
         if (!lay(menu, self, grid, cellsOf(recipe, grid.w()), plan)) {
-            sweepGrid(menu, self, grid);
+            putBack(menu, self, grid);
             throw new ApiError(ErrorKind.FAILED, "couldn't lay " + name + " out in the grid: a cell took fewer "
-                    + "items than the recipe needs" + alsoCleared, null);
+                    + "items than the recipe needs", null);
         }
         int have0 = PlayerInv.count(self.getInventory(), target);
         String stopped = takeAll(menu, self, grid, holder, result, plan.times());
         // 收回格里剩的料之前数:料与成品可以是同一种物品
         int crafted = PlayerInv.count(self.getInventory(), target) - have0;
-        sweepGrid(menu, self, grid);
+        List<Stacks.Kind> dropped = putBack(menu, self, grid);
         if (crafted <= 0) {
             throw new ApiError(ErrorKind.FAILED, "crafted no " + name + ": " + stopped
-                    + ". The materials are back in your inventory" + alsoCleared, null);
+                    + ". The materials are back in your inventory", null);
         }
 
-        // Report material flow as what she has now against before (covers remainders like buckets coming back).
-        List<Stacks.Kind> after = materials(menu, self, grid);
-        List<Stacks.Kind> back = less(after, before).stream().filter(kind -> !kind.sample().is(target)).toList();
-        return new Crafted(crafted, PlayerInv.count(self.getInventory(), target), lines(self, less(before, after)),
-                lines(self, back), cleared, Optional.ofNullable(stopped), CraftPlan.of(ings, after, 1).times() > 0);
+        // 用掉与还回来的:她现在背着的与合之前比(掉在脚边的没有用掉)
+        List<Stacks.Kind> after = carried(self);
+        List<String> used = lines(self, less(less(before, after), dropped));
+        List<String> back = lines(self, less(after, before).stream().filter(kind -> !kind.sample().is(target)).toList());
+        if (stopped == null && crafted < want) {
+            CraftPlan next = CraftPlan.of(ings, after, 1);
+            stopped = next.times() == 0 ? shortOf("more", missingFor(self, ings, after, next))
+                    : "one craft makes only what a full stack in each cell gives, call again for the rest";
+        }
+        if (!dropped.isEmpty()) {
+            stopped = (stopped == null ? "" : stopped + "; ") + String.join(", ", lines(self, dropped))
+                    + " did not fit back into your inventory and dropped at your feet";
+        }
+        return new Crafted(crafted, PlayerInv.count(self.getInventory(), target), used,
+                back.isEmpty() ? Optional.empty() : Optional.of(back), Optional.ofNullable(stopped));
     }
 
     /**
@@ -166,9 +170,13 @@ public final class CraftOps {
                                CraftPlan plan) {
         if (plan.times() == 0) {
             List<String> missing = missingFor(self, ings, carried, plan);
-            throw new ApiError(ErrorKind.NO_MATERIAL, "not enough materials for " + name + " — missing: "
-                    + String.join(", ", missing), null, Map.of("missing", missing));
+            throw new ApiError(ErrorKind.NO_MATERIAL, shortOf(name, missing), null, Map.of("missing", missing));
         }
+    }
+
+    /** 料不够合 {@code what}、缺哪几样的那句话。 */
+    private static String shortOf(String what, List<String> missing) {
+        return "not enough materials for " + what + " — missing: " + String.join(", ", missing);
     }
 
     /** {@code minecraft.craftable}:她背着的料现在合得出的每一条合成配方。 */
@@ -240,10 +248,12 @@ public final class CraftOps {
                 return "the grid makes " + (out.hasItem() ? StackLabel.of(self, out.getItem()) : "nothing")
                         + " from these materials, another mod or a server rule decides that";
             }
-            // 从结果格拿走一份,就是 shift 点它时原版做的那一步:成品进背包,每格扣一份料,还回空桶这类
-            if (menu.quickMoveStack(self, grid.result()).isEmpty()) {
+            // 整份放得下才拿:放不下的那几件原版会丢在地上
+            if (PlayerInv.room(menu, self.getInventory(), out.getItem()) < out.getItem().getCount()) {
                 return "your inventory has no room for more of it";
             }
+            // 从结果格拿走一份,就是 shift 点它时原版做的那一步:成品进背包,每格扣一份料,还回空桶这类
+            menu.quickMoveStack(self, grid.result());
         }
         return null;
     }
@@ -308,7 +318,7 @@ public final class CraftOps {
     }
 
     /**
-     * 合一份还缺的,一样一行:{@code 3x minecraft:iron_ingot (have 1)}。have 是摆法分给这样料的格数。她还带着同一种物品、
+     * 合一份还缺的,一样一行:{@code 2x minecraft:iron_ingot (need 3, have 1)}。have 是摆法分给这样料的格数。她还带着同一种物品、
      * 这条配方却不收的(没有要的附魔这类),一并说有几件。
      */
     static List<String> missingFor(NumenPlayer self, List<Ingredient> ings, List<Stacks.Kind> carried, CraftPlan plan) {
@@ -326,7 +336,7 @@ public final class CraftOps {
             int refused = carried.stream().filter(kind -> !ing.test(kind.sample())
                     && Arrays.stream(ing.getItems()).anyMatch(taken -> taken.is(kind.sample().getItem())))
                     .mapToInt(Stacks.Kind::count).sum();
-            out.add(at.size() + "x " + what + " (have " + have
+            out.add(at.size() - have + "x " + what + " (need " + at.size() + ", have " + have
                     + (refused == 0 ? "" : "; " + refused + " you carry are not the kind this recipe takes") + ")");
         });
         return out;
@@ -365,13 +375,6 @@ public final class CraftOps {
     /** 她带着能拿来合的料,每种一项。 */
     private static List<Stacks.Kind> carried(NumenPlayer self) {
         return Stacks.kinds(contents(bagSlots(self.inventoryMenu, self)));
-    }
-
-    /** 摆这一格盘能用的料:她带着的,加上已经搁在格里的;每种一项。 */
-    private static List<Stacks.Kind> materials(AbstractContainerMenu menu, NumenPlayer self, Grid grid) {
-        List<ItemStack> stacks = new ArrayList<>(contents(bagSlots(menu, self)));
-        stacks.addAll(contents(cellSlots(menu, grid)));
-        return Stacks.kinds(stacks);
     }
 
     /**
@@ -437,14 +440,19 @@ public final class CraftOps {
         return kind.copyWithCount(got);
     }
 
-    /** Shift every non-empty grid cell back into the inventory; what went, one line per kind. */
-    private static List<String> sweepGrid(AbstractContainerMenu menu, NumenPlayer self, Grid grid) {
-        List<Stacks.Kind> before = Stacks.kinds(contents(cellSlots(menu, grid)));
+    /** 把格里剩的收回背包,格子空着留下;背包放不下的照原版关界面时那样掉在脚边,交回掉的那些,每种一项。 */
+    private static List<Stacks.Kind> putBack(AbstractContainerMenu menu, NumenPlayer self, Grid grid) {
+        List<ItemStack> dropped = new ArrayList<>();
         for (Slot cell : cellSlots(menu, grid)) {
             if (cell.hasItem()) {
                 menu.clicked(cell.index, 0, ClickType.QUICK_MOVE, self);
             }
+            if (cell.hasItem()) {
+                ItemStack left = cell.remove(cell.getItem().getCount());
+                dropped.add(left.copy());
+                self.drop(left, false);
+            }
         }
-        return lines(self, less(before, Stacks.kinds(contents(cellSlots(menu, grid)))));
+        return Stacks.kinds(dropped);
     }
 }

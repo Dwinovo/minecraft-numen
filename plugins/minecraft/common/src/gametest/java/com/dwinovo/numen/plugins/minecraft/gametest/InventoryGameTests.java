@@ -795,7 +795,7 @@ public class InventoryGameTests {
         NumenPlayer companion = spawnAt(helper, "gametest_swordsmith", new BlockPos(3, 2, 3), false);
         companion.getInventory().add(new ItemStack(Items.DIAMOND_SWORD));
         companion.getInventory().add(sharpSword(helper));
-        String missing = "2x minecraft:diamond_sword{\"enchantments\":{\"minecraft:sharpness\":5}} (have 1; "
+        String missing = "1x minecraft:diamond_sword{\"enchantments\":{\"minecraft:sharpness\":5}} (need 2, have 1; "
                 + "1 you carry are not the kind this recipe takes)";
         ToolRun shortOne = lua(companion, """
                 local id = "numen_gametest:two_sharp_swords"
@@ -887,44 +887,90 @@ public class InventoryGameTests {
         });
     }
 
-    /** 合到一半背包装不下了:合好的留着,没用上的料收回来,回执说为什么没合够。 */
+    /**
+     * 合到一半背包装不下了:合好的留着,没用上的料收回来,说为什么没合够;minecraft.make 半路失败时也说前面合了几件。
+     */
     @GameTest(template = "floor16", timeoutTicks = 200, batch = "numen_inventory")
     public static void craft_cut_short_by_a_full_inventory_says_so(GameTestHelper helper) {
         NumenPlayer companion = spawnAt(helper, "gametest_stuffed", new BlockPos(3, 2, 3), false);
-        for (int slot = 0; slot < 34; slot++) {
-            companion.getInventory().setItem(slot, new ItemStack(Items.COBBLESTONE, 64));
+        NumenPlayer maker = spawnAt(helper, "gametest_stuffed_maker", new BlockPos(6, 2, 3), false);
+        for (NumenPlayer full : java.util.List.of(companion, maker)) {
+            for (int slot = 0; slot < 34; slot++) {
+                full.getInventory().setItem(slot, new ItemStack(Items.COBBLESTONE, 64));
+            }
+            full.getInventory().setItem(34, new ItemStack(Items.OAK_PLANKS, 56));
+            full.getInventory().setItem(35, new ItemStack(Items.OAK_LOG, 4));
         }
-        companion.getInventory().setItem(34, new ItemStack(Items.OAK_PLANKS, 56));
-        companion.getInventory().setItem(35, new ItemStack(Items.OAK_LOG, 4));
         ToolRun craft = lua(companion, """
                 local made = minecraft.craft("minecraft:oak_planks", {count = 12})
                 return made.crafted .. " made, " .. made.stopped""");
+        ToolRun make = lua(maker, "minecraft.make(\"minecraft:oak_planks\", 12)");
+        succeedWhen(helper, () -> {
+            helper.assertTrue(craft.done() && make.done(), "the crafts have not finished");
+            helper.assertTrue(craft.receipt().contains("8 made, your inventory has no room"),
+                    "it does not say why it made fewer: " + craft.receipt());
+            helper.assertTrue(make.receipt().contains("made 8 of 12 minecraft:oak_planks")
+                    && make.receipt().contains("no room"), "it does not say what it made before: " + make.receipt());
+            for (NumenPlayer full : java.util.List.of(companion, maker)) {
+                helper.assertTrue(full.getInventory().countItem(Items.OAK_LOG) == 2
+                        && full.getInventory().countItem(Items.OAK_PLANKS) == 64, "the logs it did not use are not back");
+                CompanionFactory.despawn(helper.getLevel().getServer(), full);
+            }
+        });
+    }
+
+    /** 剩下的料连原来那格都被成品占了:掉在脚边,说掉了什么,不算作用掉的;她自己的格子空着留下。 */
+    @GameTest(template = "floor16", timeoutTicks = 200, batch = "numen_inventory")
+    public static void craft_tells_what_did_not_fit_back(GameTestHelper helper) {
+        NumenPlayer companion = spawnAt(helper, "gametest_spiller", new BlockPos(3, 2, 3), false);
+        for (int slot = 0; slot < 35; slot++) {
+            companion.getInventory().setItem(slot, new ItemStack(Items.COBBLESTONE, 64));
+        }
+        companion.getInventory().setItem(35, new ItemStack(Items.OAK_LOG, 17));
+        ToolRun craft = lua(companion, """
+                local made = minecraft.craft("minecraft:oak_planks", {count = 68})
+                return made.crafted .. " from " .. made.used[1] .. ", " .. made.stopped""");
         succeedWhen(helper, () -> {
             helper.assertTrue(craft.done(), "the craft has not finished");
-            helper.assertTrue(craft.receipt().contains("8 made, ") && craft.receipt().contains("no room"),
-                    "it does not say why it made fewer: " + craft.receipt());
-            helper.assertTrue(companion.getInventory().countItem(Items.OAK_LOG) == 2,
-                    "the logs it did not use are not back");
+            helper.assertTrue(craft.receipt().contains("64 from 16x minecraft:oak_log, ")
+                    && craft.receipt().contains("1x minecraft:oak_log did not fit back"),
+                    "the log on the ground is not told: " + craft.receipt());
+            helper.assertTrue(companion.inventoryMenu.getCraftSlots().isEmpty(), "something is left in her grid");
             CompanionFactory.despawn(helper.getLevel().getServer(), companion);
         });
     }
 
-    /** 格里本来搁着东西:收进背包、在结果里说,搁着的也能当料用。 */
+    /** 料只够一部分:合出够的那些,说还差什么;正好合够的没有这一句。 */
     @GameTest(template = "floor16", timeoutTicks = 200, batch = "numen_inventory")
-    public static void craft_tells_what_it_cleared_out_of_the_grid(GameTestHelper helper) {
+    public static void craft_out_of_materials_says_what_is_missing(GameTestHelper helper) {
+        NumenPlayer companion = spawnAt(helper, "gametest_short", new BlockPos(3, 2, 3), false);
+        companion.getInventory().add(new ItemStack(Items.OAK_LOG, 3));
+        ToolRun craft = lua(companion, """
+                local all = minecraft.craft("minecraft:oak_planks", {count = 4})
+                local some = minecraft.craft("minecraft:oak_planks", {count = 20})
+                return tostring(all.stopped) .. ", " .. some.crafted .. " made, " .. some.stopped""");
+        succeedWhen(helper, () -> {
+            helper.assertTrue(craft.done(), "the crafts have not finished");
+            helper.assertTrue(craft.receipt().contains("nil, 8 made, not enough materials for more")
+                    && craft.receipt().contains("(need 1, have 0)"), "the shortfall is not told: " + craft.receipt());
+            CompanionFactory.despawn(helper.getLevel().getServer(), companion);
+        });
+    }
+
+    /** 格里搁着东西:不合,说搁着什么;格里的和她背着的都没动。 */
+    @GameTest(template = "floor16", timeoutTicks = 200, batch = "numen_inventory")
+    public static void craft_leaves_what_lies_in_the_grid_alone(GameTestHelper helper) {
         NumenPlayer companion = spawnAt(helper, "gametest_tidier", new BlockPos(3, 2, 3), false);
-        companion.getInventory().add(new ItemStack(Items.OAK_PLANKS));
-        companion.inventoryMenu.getCraftSlots().setItem(0, new ItemStack(Items.OAK_PLANKS, 1));
+        companion.getInventory().add(new ItemStack(Items.OAK_LOG));
         companion.inventoryMenu.getCraftSlots().setItem(3, new ItemStack(Items.EMERALD, 2));
-        ToolRun craft = lua(companion, "return minecraft.craft(\"minecraft:stick\").cleared");
+        ToolRun craft = lua(companion, "return minecraft.craft(\"minecraft:oak_planks\")");
         succeedWhen(helper, () -> {
             helper.assertTrue(craft.done(), "the craft has not finished");
-            helper.assertTrue(craft.receipt().contains("1x minecraft:oak_planks")
-                    && craft.receipt().contains("2x minecraft:emerald"), "what lay there is not told: " + craft.receipt());
-            helper.assertTrue(companion.getInventory().countItem(Items.STICK) == 4
-                            && companion.getInventory().countItem(Items.EMERALD) == 2
-                            && companion.getInventory().countItem(Items.OAK_PLANKS) == 0,
-                    "she does not carry four sticks and the emeralds");
+            helper.assertTrue(!craft.ranToTheEnd() && craft.receipt().contains("already holds 2x minecraft:emerald"),
+                    "it does not say what lies there: " + craft.receipt());
+            helper.assertTrue(companion.inventoryMenu.getCraftSlots().getItem(3).getCount() == 2
+                            && companion.getInventory().countItem(Items.EMERALD) == 0
+                            && companion.getInventory().countItem(Items.OAK_LOG) == 1, "something was moved");
             CompanionFactory.despawn(helper.getLevel().getServer(), companion);
         });
     }
