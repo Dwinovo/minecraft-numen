@@ -81,7 +81,7 @@ class RecipeBookTest {
     }
 
     private static RecipePage collect(List<RecipeHolder<?>> holders, java.util.function.BiPredicate<Recipe<?>, ItemStack> wanted) {
-        return RecipeBook.collect(holders, RegistryAccess.EMPTY, wanted, (h, r, res) -> {
+        return RecipeBook.collect(null, holders, RegistryAccess.EMPTY, wanted, (h, r, res) -> {
             throw new AssertionError("no crafting recipe in this list");
         });
     }
@@ -102,7 +102,7 @@ class RecipeBookTest {
         assertEquals("minecraft:stonecutting", row.category());
         assertEquals("minecraft:iron_nugget", row.item());
         assertEquals(9, row.makes());
-        assertEquals(List.of("iron_ingot"), row.ingredients());
+        assertEquals(List.of("minecraft:iron_ingot"), row.ingredients());
         assertEquals(Optional.empty(), found.omitted());
     }
 
@@ -118,7 +118,7 @@ class RecipeBookTest {
         RecipePage found = collect(all, (r, result) -> RecipeBook.takes(r, iron));
 
         assertEquals(List.of("gametest:a"), found.recipes().stream().map(r -> r.id().orElseThrow()).toList());
-        assertEquals(List.of("coal", "iron_ingot"), found.recipes().get(0).ingredients());
+        assertEquals(List.of("minecraft:coal", "minecraft:iron_ingot"), found.recipes().get(0).ingredients());
     }
 
     /** 一条坏配方(输入表为 null、产出为 null)只丢它自己,别的照常列出。 */
@@ -154,12 +154,36 @@ class RecipeBookTest {
     @Test
     void aBigIngredientIsListedShortAndSaysHowManyMore() {
         assumeTrue(booted, "Minecraft 引导不可用,跳过配方书钉桩");
-        assertEquals("any[stone/dirt/coal/iron_ingot]",
-                RecipeBook.describeIngredient(Ingredient.of(Items.STONE, Items.DIRT, Items.COAL, Items.IRON_INGOT)));
-        String big = RecipeBook.describeIngredient(Ingredient.of(Items.STONE, Items.DIRT, Items.COAL, Items.IRON_INGOT,
+        assertEquals("any[minecraft:stone, minecraft:dirt, minecraft:coal, minecraft:iron_ingot]",
+                RecipeBook.describeIngredient(null, Ingredient.of(Items.STONE, Items.DIRT, Items.COAL, Items.IRON_INGOT)));
+        String big = RecipeBook.describeIngredient(null, Ingredient.of(Items.STONE, Items.DIRT, Items.COAL, Items.IRON_INGOT,
                 Items.GOLD_INGOT, Items.STICK, Items.BOWL, Items.APPLE, Items.BREAD, Items.CLAY_BALL));
-        assertTrue(big.endsWith("/+2 more]"), big);
+        assertTrue(big.endsWith(", +2 more]"), big);
         assertFalse(big.contains("bread"), big);
+    }
+
+    /** 名字的末尾一样不等于随便哪种都行:绿宝石块与钻石块照样一一列出来。 */
+    @Test
+    void itemsThatOnlyShareTheEndOfTheirNameAreListed() {
+        assumeTrue(booted, "Minecraft 引导不可用,跳过配方书钉桩");
+        assertEquals("any[minecraft:emerald_block, minecraft:diamond_block]",
+                RecipeBook.describeIngredient(null, Ingredient.of(Items.EMERALD_BLOCK, Items.DIAMOND_BLOCK)));
+    }
+
+    /** 收一个标签的一格说的是那个标签。单测里没有数据包,标签是空的,例子由 GameTest 看。 */
+    @Test
+    void aTagIngredientIsNamedByItsTag() {
+        assumeTrue(booted, "Minecraft 引导不可用,跳过配方书钉桩");
+        // 标签的内容来自数据包,单测里不装数据包:照原版装标签的那条路(prepareTagReload)绑上一小撮
+        net.minecraft.core.registries.BuiltInRegistries.ITEM.prepareTagReload(new net.minecraft.tags.TagLoader.LoadResult<>(
+                net.minecraft.core.registries.Registries.ITEM, java.util.Map.of(net.minecraft.tags.ItemTags.PLANKS,
+                java.util.List.of(net.minecraft.core.registries.BuiltInRegistries.ITEM.wrapAsHolder(
+                        net.minecraft.world.item.Items.OAK_PLANKS),
+                        net.minecraft.core.registries.BuiltInRegistries.ITEM.wrapAsHolder(
+                        net.minecraft.world.item.Items.SPRUCE_PLANKS))))).apply();
+        String planks = RecipeBook.describeIngredient(null, Ingredient.of(
+                net.minecraft.core.registries.BuiltInRegistries.ITEM.getOrThrow(net.minecraft.tags.ItemTags.PLANKS)));
+        assertTrue(planks.startsWith("#minecraft:planks["), planks);
     }
 
     /** 锻造配方不列输入,但按输入找时看它的三个槽认不认这样东西;产物是配方展示的产出。 */
