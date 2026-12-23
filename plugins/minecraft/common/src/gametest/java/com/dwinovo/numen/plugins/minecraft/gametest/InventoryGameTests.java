@@ -848,24 +848,63 @@ public class InventoryGameTests {
         });
     }
 
-    /** 三条配方的料一模一样,其中两条出的还是同一种物品、个数不同:点名哪一条就照哪一条合。 */
+    /** 两条配方的料一模一样:点名哪一条就合出哪一样,一次要几件就是几件,拿走一份之后不变成另一条。 */
     @GameTest(template = "floor16", timeoutTicks = 200, batch = "numen_inventory")
-    public static void craft_makes_the_named_recipe_of_those_with_the_same_inputs(GameTestHelper helper) {
+    public static void craft_makes_the_named_recipe_of_two_with_the_same_inputs(GameTestHelper helper) {
         NumenPlayer companion = spawnAt(helper, "gametest_chooser", new BlockPos(3, 2, 3), false);
-        companion.getInventory().add(new ItemStack(Items.DIRT, 3));
-        companion.getInventory().add(new ItemStack(Items.STICK, 3));
+        companion.getInventory().add(new ItemStack(Items.DIRT, 8));
+        companion.getInventory().add(new ItemStack(Items.STICK, 8));
         ToolRun craft = lua(companion, """
-                local made = {}
-                for _, which in ipairs({"a", "b", "c"}) do
-                  made[#made + 1] = minecraft.craft("numen_gametest:same_inputs_" .. which).crafted
-                end
-                return table.concat(made, " ")""");
+                local a = minecraft.craft("numen_gametest:same_inputs_a", {count = 3}).crafted
+                local b = minecraft.craft("numen_gametest:same_inputs_b", {count = 3}).crafted
+                return a .. " and " .. b""");
         succeedWhen(helper, () -> {
             helper.assertTrue(craft.done(), "the crafts have not finished");
-            helper.assertTrue(craft.receipt().contains("1 1 2")
+            helper.assertTrue(craft.receipt().contains("3 and 3")
                             && companion.getInventory().countItem(Items.BLAZE_ROD) == 3
-                            && companion.getInventory().countItem(Items.GHAST_TEAR) == 1,
-                    "the named recipes were not the ones made: " + craft.receipt());
+                            && companion.getInventory().countItem(Items.GHAST_TEAR) == 3,
+                    "the two named recipes did not make three each: " + craft.receipt());
+            CompanionFactory.despawn(helper.getLevel().getServer(), companion);
+        });
+    }
+
+    /** 料一模一样、出的也是同一种物品,只是个数不同:连合几份,每一份都照点名的那条。 */
+    @GameTest(template = "floor16", timeoutTicks = 200, batch = "numen_inventory")
+    public static void craft_stays_with_the_named_recipe_when_another_makes_the_same_item(GameTestHelper helper) {
+        NumenPlayer companion = spawnAt(helper, "gametest_steady", new BlockPos(3, 2, 3), false);
+        companion.getInventory().add(new ItemStack(Items.GRAVEL, 8));
+        companion.getInventory().add(new ItemStack(Items.STICK, 8));
+        ToolRun craft = lua(companion, """
+                local one = minecraft.craft("numen_gametest:same_item_one", {count = 3}).crafted
+                local two = minecraft.craft("numen_gametest:same_item_two", {count = 6}).crafted
+                return one .. " and " .. two""");
+        succeedWhen(helper, () -> {
+            helper.assertTrue(craft.done(), "the crafts have not finished");
+            helper.assertTrue(craft.receipt().contains("3 and 6")
+                            && companion.getInventory().countItem(Items.GRAVEL) == 2,
+                    "some of it was made by the other recipe: " + craft.receipt());
+            CompanionFactory.despawn(helper.getLevel().getServer(), companion);
+        });
+    }
+
+    /** 合到一半背包装不下了:合好的留着,没用上的料收回来,回执说为什么没合够。 */
+    @GameTest(template = "floor16", timeoutTicks = 200, batch = "numen_inventory")
+    public static void craft_cut_short_by_a_full_inventory_says_so(GameTestHelper helper) {
+        NumenPlayer companion = spawnAt(helper, "gametest_stuffed", new BlockPos(3, 2, 3), false);
+        for (int slot = 0; slot < 34; slot++) {
+            companion.getInventory().setItem(slot, new ItemStack(Items.COBBLESTONE, 64));
+        }
+        companion.getInventory().setItem(34, new ItemStack(Items.OAK_PLANKS, 56));
+        companion.getInventory().setItem(35, new ItemStack(Items.OAK_LOG, 4));
+        ToolRun craft = lua(companion, """
+                local made = minecraft.craft("minecraft:oak_planks", {count = 12})
+                return made.crafted .. " made, " .. made.stopped""");
+        succeedWhen(helper, () -> {
+            helper.assertTrue(craft.done(), "the craft has not finished");
+            helper.assertTrue(craft.receipt().contains("8 made, ") && craft.receipt().contains("no room"),
+                    "it does not say why it made fewer: " + craft.receipt());
+            helper.assertTrue(companion.getInventory().countItem(Items.OAK_LOG) == 2,
+                    "the logs it did not use are not back");
             CompanionFactory.despawn(helper.getLevel().getServer(), companion);
         });
     }

@@ -36,6 +36,7 @@ import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 /**
  * {@code minecraft.craft}: one craft in a crafting grid. {@link CraftPlan} says which of the things she carries goes
@@ -58,7 +59,7 @@ public final class CraftOps {
     /** The clickable geometry of an open crafting surface. */
     private record Grid(int w, int h, int[] cells, int result) {}
 
-    /** 合了一次:合出几件、现在背着几件、用掉什么、还回来什么(牛奶桶还回空桶这类)、先从格里收走了什么,背着的料够不够再合。 */
+    /** 合了一次:合出几件、现在背着几件、用掉什么、还回来什么(牛奶桶还回空桶这类)、先从格里收走了什么,摆好的没合完是为什么,背着的料够不够再合。 */
     @Doc("What one craft made.")
     public record Crafted(@Doc("How many it made.") int crafted,
                           @Doc("How many you carry now.") int carrying,
@@ -66,6 +67,8 @@ public final class CraftOps {
                           @Doc("What came back, a bucket from milk.") List<String> gotBack,
                           @Doc("What already lay in the grid and went into your inventory first, 2x minecraft:stick.")
                           List<String> cleared,
+                          @Doc("What cut it short of what it laid out; absent when nothing did.")
+                          Optional<String> stopped,
                           @Doc("Whether what you carry crafts more of it: call again for the rest.") boolean more) {}
 
     /**
@@ -111,32 +114,21 @@ public final class CraftOps {
             throw new ApiError(ErrorKind.FAILED, "couldn't lay " + name + " out in the grid: a cell took fewer "
                     + "items than the recipe needs" + alsoCleared, null);
         }
-        // 格里出来的不是要的那一样就不拿:料相同的配方不止一条时,出哪一条可以由别的模组说了算
-        Slot out = menu.slots.get(grid.result());
-        if (!GridRecipe.settle(self, menu, holder, () -> makes(out, result, level))) {
-            ItemStack formed = out.getItem();
-            String instead = formed.isEmpty() ? "nothing" : StackLabel.of(self, formed);
-            sweepGrid(menu, self, grid);
-            throw new ApiError(ErrorKind.FAILED, "laid out for " + name + ", the grid makes " + instead + ": another "
-                    + "mod decides what this grid makes. Nothing was crafted, the materials are back in your inventory"
-                    + alsoCleared, null);
-        }
         int have0 = PlayerInv.count(self.getInventory(), target);
-        menu.clicked(grid.result(), 0, ClickType.QUICK_MOVE, self);   // vanilla mass-craft + onTake
-        self.swing(InteractionHand.MAIN_HAND);
+        String stopped = takeAll(menu, self, grid, holder, result, plan.times());
         // 收回格里剩的料之前数:料与成品可以是同一种物品
         int crafted = PlayerInv.count(self.getInventory(), target) - have0;
         sweepGrid(menu, self, grid);
         if (crafted <= 0) {
-            throw new ApiError(ErrorKind.FAILED, "crafted nothing — your inventory is full and the result doesn't "
-                    + "fit" + alsoCleared, null);
+            throw new ApiError(ErrorKind.FAILED, "crafted no " + name + ": " + stopped
+                    + ". The materials are back in your inventory" + alsoCleared, null);
         }
 
         // Report material flow as what she has now against before (covers remainders like buckets coming back).
         List<Stacks.Kind> after = materials(menu, self, grid);
         List<Stacks.Kind> back = less(after, before).stream().filter(kind -> !kind.sample().is(target)).toList();
         return new Crafted(crafted, PlayerInv.count(self.getInventory(), target), lines(self, less(before, after)),
-                lines(self, back), cleared, CraftPlan.of(ings, after, 1).times() > 0);
+                lines(self, back), cleared, Optional.ofNullable(stopped), CraftPlan.of(ings, after, 1).times() > 0);
     }
 
     /**
@@ -211,12 +203,12 @@ public final class CraftOps {
         List<Ingredient> ings = ingredientsOf(recipe);
         List<Stacks.Kind> carried = carried(self);
         CraftPlan plan = CraftPlan.of(ings, carried, 1);
-        return new Recipe(java.util.Optional.of(holder.id().toString()), RecipeBook.categoryOf(recipe),
-                java.util.Optional.empty(), BuiltInRegistries.ITEM.getKey(result.getItem()).toString(), result.getCount(),
+        return new Recipe(Optional.of(holder.id().toString()), RecipeBook.categoryOf(recipe),
+                Optional.empty(), BuiltInRegistries.ITEM.getKey(result.getItem()).toString(), result.getCount(),
                 List.of(), ings.stream().map(ing -> RecipeBook.describeIngredient(self, ing)).toList(), List.of(),
-                java.util.Optional.of(gridOf(recipe)),
-                plan.times() == 0 ? java.util.Optional.of(missingFor(self, ings, carried, plan))
-                        : java.util.Optional.empty(), java.util.Optional.empty());
+                Optional.of(gridOf(recipe)),
+                plan.times() == 0 ? Optional.of(missingFor(self, ings, carried, plan))
+                        : Optional.empty(), Optional.empty());
     }
 
     /** {@code w}×{@code h} 的格装不下这条配方时说要去工作台合的那句话;装得下是 {@code null}。 */
@@ -231,6 +223,29 @@ public final class CraftOps {
     /** 这条合成配方装得下的最小的格:2(她自己的)、3(工作台);更大的(模组工位)是 0。 */
     static int gridOf(CraftingRecipe recipe) {
         return fits(recipe, 2, 2) ? 2 : fits(recipe, 3, 3) ? 3 : 0;
+    }
+
+    /**
+     * 把摆好的 {@code times} 份一份一份拿走。每拿走一份料就变了、结果格重算,出哪条配方由谁说了算又是一次新的问题,所以每一份都先让格子
+     * 出 {@code recipe}({@link GridRecipe#settle}),出的是它才拿。
+     *
+     * @return 没拿完是为什么;拿完了是 {@code null}
+     */
+    private static String takeAll(AbstractContainerMenu menu, NumenPlayer self, Grid grid,
+                                  RecipeHolder<CraftingRecipe> recipe, ItemStack wanted, int times) {
+        Slot out = menu.slots.get(grid.result());
+        self.swing(InteractionHand.MAIN_HAND);
+        for (int i = 0; i < times; i++) {
+            if (!GridRecipe.settle(self, menu, recipe, () -> makes(out, wanted, self.serverLevel()))) {
+                return "the grid makes " + (out.hasItem() ? StackLabel.of(self, out.getItem()) : "nothing")
+                        + " from these materials, another mod or a server rule decides that";
+            }
+            // 从结果格拿走一份,就是 shift 点它时原版做的那一步:成品进背包,每格扣一份料,还回空桶这类
+            if (menu.quickMoveStack(self, grid.result()).isEmpty()) {
+                return "your inventory has no room for more of it";
+            }
+        }
+        return null;
     }
 
     /**
