@@ -12,10 +12,12 @@ import java.io.IOException;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
+import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
+import java.util.regex.Pattern;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -91,7 +93,23 @@ class BatchSttTest {
         assertEquals("你好", say("whisper-http"));
         assertEquals("/v1/audio/transcriptions", path);
         assertEquals("Bearer secret", bearer);
-        assertTrue(new String(body, StandardCharsets.ISO_8859_1).contains("filename=\"audio.wav\""));
+        assertEquals(List.of("model", "file"), fields());
+    }
+
+    @Test
+    void deepseekUploadsTheFileAndNoModel() throws Exception {
+        reply = "{\"request_id\":\"req_1\",\"text\":\" 你好 \",\"duration_ms\":3200}";
+        assertEquals("你好", say("deepseek"));
+        assertEquals("/v1/tools/asr", path);
+        assertEquals("Bearer secret", bearer);
+        assertEquals(List.of("file"), fields());
+    }
+
+    /** 上传的表单里有哪几个字段,按先后。 */
+    private List<String> fields() {
+        String form = new String(body, StandardCharsets.ISO_8859_1);
+        assertTrue(form.contains("filename=\"audio.wav\"\r\nContent-Type: audio/wav\r\n\r\nRIFF"), form);
+        return Pattern.compile("form-data; name=\"(\\w+)\"").matcher(form).results().map(m -> m.group(1)).toList();
     }
 
     @Test
@@ -114,7 +132,7 @@ class BatchSttTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"whisper-http", "stepfun-asr", "mimo-asr"})
+    @ValueSource(strings = {"whisper-http", "stepfun-asr", "mimo-asr", "deepseek"})
     void aRefusalShowsTheVendorsOwnWords(String backend) {
         status = 401;
         reply = "{\"error\":{\"code\":\"401\",\"message\":\"Invalid API Key\"}}";
@@ -125,7 +143,7 @@ class BatchSttTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"whisper-http", "stepfun-asr", "mimo-asr"})
+    @ValueSource(strings = {"whisper-http", "stepfun-asr", "mimo-asr", "deepseek"})
     void aPageThatIsNotAReplyIsAnErrorNotATranscript(String backend) {
         reply = "<html>welcome</html>";
         assertEquals(VoiceError.REPLY_BAD, fail(backend).code());

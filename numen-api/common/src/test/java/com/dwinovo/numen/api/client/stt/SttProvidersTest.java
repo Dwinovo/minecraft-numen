@@ -162,24 +162,14 @@ class SttProvidersTest {
     }
 
     @Test
-    void deepseekIsABatchPresetWithAPlaceholderModel() throws IOException {
-        // 接口没有模型参数:预设里放一个占位 id,界面沿用普通服务商的下拉,地址缺省与代码里一致
-        JsonObject p = null;
-        List<String> ids = new ArrayList<>();
+    void aServiceListsModelsExactlyWhenItsRequestCarriesOne() throws IOException {
         for (var e : providers()) {
-            JsonObject entry = e.getAsJsonObject();
-            ids.add(str(entry, "id"));
-            if ("deepseek".equals(str(entry, "id"))) {
-                p = entry;
+            JsonObject p = e.getAsJsonObject();
+            // custom 是留白让人自己填的
+            if (!"custom".equals(str(p, "id"))) {
+                assertEquals(SttBackends.find(str(p, "backend")).takesModel(), p.has("models"), str(p, "id"));
             }
         }
-        assertNotNull(p, "内置表里少了 deepseek 预设");
-        assertEquals("numen.stt.provider.deepseek", str(p, "name"), "显示名是语言键,按当前语言翻");
-        assertEquals("deepseek", str(p, "backend"));
-        assertEquals(DeepSeekStt.DEFAULT_BASE, str(p, "baseUrl"));
-        List<String> models = new ArrayList<>();
-        p.getAsJsonArray("models").forEach(m -> models.add(m.getAsString()));
-        assertEquals(List.of(DeepSeekStt.DEFAULT_MODEL), models, "DeepSeek ASR 没有模型参数,用占位 id");
-        assertTrue(ids.indexOf("deepseek") < ids.indexOf("custom"), "deepseek 排在 custom 之前,下拉里才选得到");
+        assertFalse(SttBackends.find("deepseek").takesModel(), "DeepSeek 的识别接口没有模型参数");
     }
 }
