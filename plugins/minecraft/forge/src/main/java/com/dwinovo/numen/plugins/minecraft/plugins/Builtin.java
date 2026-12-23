@@ -12,7 +12,7 @@ import net.minecraftforge.fml.ModList;
  * 集合用的。列在一处,"现在内嵌了哪些、各自要谁"一眼答得完。闸门本身三个加载器共用,
  * 见 {@link Gate}。
  *
- * <p>Forge 上只有 Curios、FTB Quests 与 JEI:YSM、车万女仆、森罗厨房没有对应的构建,Forgematica 只有 NeoForge 的版本。
+ * <p>Forge 上只有 Curios、FTB Quests、Polymorph 与 JEI:YSM、车万女仆、森罗厨房没有对应的构建,Forgematica 只有 NeoForge 的版本。
  *
  * <h2>联动的类型只许出现在嵌套类里</h2>
  * 本类自己的方法(含 lambda 编译出来的合成方法)一个都不能提联动的类型:校验器为了核对
@@ -29,6 +29,7 @@ public final class Builtin {
         gate.open("curios", "curios", () -> com.dwinovo.numen.plugins.curios.NumenCurios::install);
         gate.open("ftbquests", "ftbquests",
                 content -> () -> com.dwinovo.numen.plugins.ftbquests.NumenFtbQuests.install(content));
+        gate.open("polymorph", "polymorph", () -> com.dwinovo.numen.plugins.polymorph.NumenPolymorph::install);
         gate.openClientMod("jei", "jei", () -> JeiOnForge::install);
     }
 
