@@ -397,7 +397,7 @@ public final class PickerBox implements UiRoot.Overlay {
             s.drawText("✓", tx, NumenStyle.textTop(ry, itemH), fc.accent(), false);
         }
         int textX = tx + CHECK_W;
-        int room = columnsLeft(s) - textX;
+        int room = textRight(s, it) - textX;
         for (int i = 0; i < cellCount(it); i++) {
             Column col = table.columns().get(i);
             int cw = columnWidth(s, col);
@@ -434,10 +434,9 @@ public final class PickerBox implements UiRoot.Overlay {
         return x;
     }
 
-    /** 主文字能用到的右缘(最左一列的左边再留一道间距);没有列就是滚动条左边。 */
-    private int columnsLeft(IDrawSurface s) {
-        if (table == null || table.columns().isEmpty()) return cardX + cardW - INSET - NumenStyle.SCROLLBAR_W;
-        return columnX(s, 0) - COLUMN_GAP;
+    /** 这一行的主文字能用到的右缘:右侧有小字的行到最左一列(再留一道间距),没有小字的行一直到滚动条左边。 */
+    private int textRight(IDrawSurface s, Item it) {
+        return cellCount(it) == 0 ? cardX + cardW - INSET - NumenStyle.SCROLLBAR_W : columnX(s, 0) - COLUMN_GAP;
     }
 
     private void drawHeader(IDrawSurface s, NumenTheme.Colors fc, int tx, int top, int lh) {
