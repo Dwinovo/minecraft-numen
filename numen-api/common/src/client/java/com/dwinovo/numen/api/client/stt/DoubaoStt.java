@@ -13,7 +13,7 @@ import java.util.UUID;
  * 文档给的三个入口里用优化版双向流式:识别结果变了才回包,不像 {@code bigmodel} 每收一包音频回一包;
  * 帧格式与鉴权两者一样。
  *
- * <p>这是第一个<b>真流式</b>的语音输入后端。{@link WhisperHttpStt} 那条路要等松开麦克风、
+ * <p>这是第一个<b>真流式</b>的语音输入后端。{@link BatchStt} 那条路要等松开麦克风、
  * 打包整段 WAV、走完一次 HTTP 往返才出字;这里边采边发,说到一半服务端就把中间结果推回来,
  * 落在 {@link SttListener#onPartial} 上。
  *
