@@ -8,9 +8,9 @@ import com.dwinovo.numen.script.ErrorKind;
 import com.mojang.logging.LogUtils;
 import mezz.jei.api.constants.RecipeTypes;
 import mezz.jei.api.constants.VanillaTypes;
+import mezz.jei.api.gui.ingredient.IRecipeSlotsView;
 import mezz.jei.api.helpers.IJeiHelpers;
 import mezz.jei.api.ingredients.IIngredientHelper;
-import mezz.jei.api.ingredients.IIngredientSupplier;
 import mezz.jei.api.ingredients.ITypedIngredient;
 import mezz.jei.api.recipe.IFocus;
 import mezz.jei.api.recipe.IRecipeManager;
@@ -29,11 +29,15 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /**
- * 向主人客户端上的 JEI 问配方与说明页。只走 JEI 的公共查询口:按焦点(产出、输入)找类别与配方,{@code getRecipeIngredients} 按角色读
- * 输入与产出(物品、流体与数量),催化剂查询读"哪台机器做",类别标题由客户端语言解析,说明页是 JEI 的信息类别。概率、耗时、热量、能量是各模组
+ * 向主人客户端上的 JEI 问配方与说明页。只走 JEI 的公共查询口:按焦点(产出、输入)找类别与配方,配方的格位按角色读输入与产出
+ * (物品、流体与数量),催化剂查询读"哪台机器做",类别标题由客户端语言解析,说明页是 JEI 的信息类别。概率、耗时、热量、能量是各模组
  * 画在界面上的,没有结构化的口子,不读。
+ *
+ * <p>JEI 的版本由玩家定,1.20.1 上从 15.0 到最新的都有人装,所以这里只用 15.0 就有的接口;编译也对着那一版(gradle.properties 的
+ * {@code jei_version}),用到更新的接口编译就不过。
  *
  * <p>线程:客户端调用通道把请求投回客户端主线程执行(Forge 的 {@code enqueueWork},Fabric 的接收器 {@code client.execute}),
  * JEI 的查询在这里同一线程上做。答复要装进客户端答复的大小上限,所以配方封顶、每条配方的输入列表封顶。
@@ -137,17 +141,35 @@ final class JeiLookups {
 
     private static <T> Recipe row(IRecipeManager manager, IJeiHelpers helpers, IRecipeCategory<T> category, T recipe,
                                   String categoryName, List<String> catalysts) {
-        IIngredientSupplier supplier = manager.getRecipeIngredients(category, recipe);
-        List<Entry> made = supplier.getIngredients(RecipeIngredientRole.OUTPUT).stream()
+        IRecipeSlotsView slots = slots(manager, helpers, category, recipe);
+        List<Entry> made = ingredients(slots, RecipeIngredientRole.OUTPUT)
                 .map(typed -> describe(helpers, typed, true)).distinct().toList();
         Entry main = made.stream().filter(Entry::item).findFirst().orElse(made.isEmpty() ? null : made.get(0));
         List<String> also = made.stream().filter(entry -> entry != main).map(Entry::text).toList();
-        List<String> taken = supplier.getIngredients(RecipeIngredientRole.INPUT).stream()
+        List<String> taken = ingredients(slots, RecipeIngredientRole.INPUT)
                 .map(typed -> describe(helpers, typed, false).text()).distinct().toList();
         ResourceLocation id = category.getRegistryName(recipe);
         return new Recipe(Optional.ofNullable(id).map(ResourceLocation::toString), category.getRecipeType().getUid().toString(),
                 Optional.of(categoryName), main == null ? "nothing listed" : main.name(), main == null ? 0 : (int) Math.min(main.amount(), Integer.MAX_VALUE),
                 listed(also), listed(taken), catalysts, Optional.empty(), Optional.empty(), Optional.empty());
+    }
+
+    /**
+     * 这条配方在 JEI 界面上的格位。{@code createRecipeLayoutDrawable} 把配方的界面排好交回来,这里不画,只读每格放什么。直接给材料清单的
+     * {@code getRecipeIngredients} 要 JEI 15.71 才有,多数玩家装的比它旧,所以不用它。
+     *
+     * <p>读到的就是玩家在界面上看得见的:模组用 {@code addInvisibleIngredients} 加的"只供搜索、不显示"的成分不在格位里。焦点给空的,格位列全部
+     * 候选,与按什么查到这条配方无关。JEI 排不出的配方(它自己已把原因写进日志)在这里抛出,由 {@link #collect} 只丢这一条。
+     */
+    private static <T> IRecipeSlotsView slots(IRecipeManager manager, IJeiHelpers helpers, IRecipeCategory<T> category, T recipe) {
+        return manager.createRecipeLayoutDrawable(category, recipe, helpers.getFocusFactory().getEmptyFocusGroup())
+                .orElseThrow(() -> new IllegalStateException("JEI could not lay out the recipe"))
+                .getRecipeSlotsView();
+    }
+
+    /** 这个角色的每个格位里能放的每一样成分,按格位的先后。 */
+    private static Stream<ITypedIngredient<?>> ingredients(IRecipeSlotsView slots, RecipeIngredientRole role) {
+        return slots.getSlotViews(role).stream().flatMap(slot -> slot.getAllIngredients());
     }
 
     /** 最多列 {@link #MAX_LISTED} 项,其余记一个数。 */

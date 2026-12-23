@@ -621,7 +621,7 @@ Thread.ofVirtual().name(n).start(r)    →  守护平台线程(缓存线程池)
 - Forge 的模组客户端连接上服务端不剥掉模组的东西:指令树里带着 Forge 自己的参数类型,原版协议的库读到就越界(`CommandParser.from`),`LoginHandshake#tolerates` 只放过这一种。
 
 ### 联动
-- tlm、curios、kaleidoscope、ftbquests:只在 Forge 上接。jei:Forge 与 Fabric 都接(JEI 15)。ysm:对着原版编译。
+- tlm、curios、kaleidoscope、ftbquests:只在 Forge 上接。jei:Forge 与 Fabric 都接,对着 JEI 在 1.20.1 上最早的 15.0.0.12 编译;`getRecipeIngredients` 要 15.71 才有,配方同 1.20.4 一样从 `createRecipeLayoutDrawable` 排出的格位读。ysm:对着原版编译。
   litematica:Fabric 上对着 Litematica 0.15.4(只发在 Modrinth)编译,Forge 上的目标模组是 Forgematica(模组 id `forgematica`,包与类同 Litematica),目标模组 id 由宿主交给联动。
 - ftbquests(FTB Quests 2001):书没有 `getTeamData(玩家)`,队伍进度经 `TeamProgress` 问 FTB Teams;Forge 的专用服务器把 FTB 标了
   `OnlyIn` 的取名方法删掉,服务端那本书的名字由 `QuestNames` 照 FTB 的规则自己算(物品任务项、物品奖励、类型显示名)。
