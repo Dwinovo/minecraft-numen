@@ -5,6 +5,8 @@ import com.google.gson.JsonParser;
 
 import java.net.URI;
 import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 
 /**
@@ -66,6 +68,14 @@ public final class VoiceHttp {
             throw VoiceError.of(VoiceError.BAD_URL, u);
         }
         return uri;
+    }
+
+    /** 一次 JSON 请求;鉴权的头各家不同,由调用方加。 */
+    public static HttpRequest.Builder postJson(String url, JsonObject body) {
+        return HttpRequest.newBuilder()
+                .uri(uriOf(url))
+                .header("Content-Type", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofString(body.toString(), StandardCharsets.UTF_8));
     }
 
     /**
