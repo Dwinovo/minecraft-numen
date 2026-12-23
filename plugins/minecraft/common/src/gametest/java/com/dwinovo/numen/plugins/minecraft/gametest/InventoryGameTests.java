@@ -778,6 +778,113 @@ public class InventoryGameTests {
         }).thenExecute(() -> CompanionFactory.despawn(helper.getLevel().getServer(), companion)).thenSucceed();
     }
 
+    private static ItemStack sharpSword(GameTestHelper helper) {
+        ItemStack sword = new ItemStack(Items.DIAMOND_SWORD);
+        sword.enchant(helper.getLevel().registryAccess()
+                .registryOrThrow(net.minecraft.core.registries.Registries.ENCHANTMENT)
+                .getHolderOrThrow(net.minecraft.world.item.enchantment.Enchantments.SHARPNESS), 5);
+        return sword;
+    }
+
+    /**
+     * 配方要两把锋利 V 的剑,她有一把锋利的、一把普通的:查可合成、查缺料与真的合说法一致——合不出,缺的是锋利的那把,什么都没动。
+     * 补上第二把锋利的,用掉的是两把锋利的,普通的那把还在。
+     */
+    @GameTest(template = "floor16", timeoutTicks = 200, batch = "numen_inventory")
+    public static void craft_counts_only_the_kind_the_recipe_takes(GameTestHelper helper) {
+        NumenPlayer companion = spawnAt(helper, "gametest_swordsmith", new BlockPos(3, 2, 3), false);
+        companion.getInventory().add(new ItemStack(Items.DIAMOND_SWORD));
+        companion.getInventory().add(sharpSword(helper));
+        String missing = "2x minecraft:diamond_sword{\"enchantments\":{\"minecraft:sharpness\":5}} (have 1; "
+                + "1 you carry are not the kind this recipe takes)";
+        ToolRun shortOne = lua(companion, """
+                local id = "numen_gametest:two_sharp_swords"
+                for _, r in ipairs(minecraft.craftable()) do if r.id == id then error("listed as craftable") end end
+                local told
+                for _, r in ipairs(minecraft.recipes("minecraft:breeze_rod").recipes) do
+                  if r.id == id then told = r.missing[1] end
+                end
+                local ok, e = pcall(minecraft.craft, id)
+                if ok or e.kind ~= "no_material" then error("it did not fail for materials") end
+                if told ~= e.data.missing[1] then error("two different shortfalls: " .. told) end
+                return told
+                """);
+        java.util.concurrent.atomic.AtomicReference<ToolRun> made = new java.util.concurrent.atomic.AtomicReference<>();
+        steps(helper)
+                .thenWaitUntil(() -> helper.assertTrue(shortOne.done(), "the first program has not finished"))
+                .thenExecute(() -> {
+                    helper.assertTrue(shortOne.ranToTheEnd() && missing.equals(shortOne.data().get("returned").getAsString()),
+                            "the shortfall is not told: " + shortOne.receipt());
+                    helper.assertTrue(companion.getInventory().countItem(Items.DIAMOND_SWORD) == 2, "a sword is gone");
+                    companion.getInventory().add(sharpSword(helper));
+                    made.set(lua(companion, "return minecraft.craft(\"numen_gametest:two_sharp_swords\")"));
+                })
+                .thenWaitUntil(() -> helper.assertTrue(made.get().done(), "the craft has not finished"))
+                .thenExecute(() -> {
+                    helper.assertTrue(companion.getInventory().countItem(Items.BREEZE_ROD) == 1
+                                    && companion.getInventory().countItem(Items.DIAMOND_SWORD) == 1
+                                    && companion.getInventory().items.stream()
+                                    .noneMatch(s -> s.is(Items.DIAMOND_SWORD) && s.isEnchanted()),
+                            "it did not use the two sharp swords: " + made.get().receipt());
+                    CompanionFactory.despawn(helper.getLevel().getServer(), companion);
+                })
+                .thenSucceed();
+    }
+
+    /** 两格抢同一种料:一格只收煤炭,一格煤炭木炭都收,她各有一块,合得出。 */
+    @GameTest(template = "floor16", timeoutTicks = 200, batch = "numen_inventory")
+    public static void craft_shares_materials_between_cells(GameTestHelper helper) {
+        NumenPlayer companion = spawnAt(helper, "gametest_collier", new BlockPos(3, 2, 3), false);
+        companion.getInventory().add(new ItemStack(Items.COAL));
+        companion.getInventory().add(new ItemStack(Items.CHARCOAL));
+        ToolRun craft = lua(companion, "return minecraft.craft(\"numen_gametest:coal_and_either\")");
+        succeedWhen(helper, () -> {
+            helper.assertTrue(craft.done(), "the craft has not finished");
+            helper.assertTrue(companion.getInventory().countItem(Items.BLAZE_POWDER) == 1
+                            && companion.getInventory().countItem(Items.COAL) == 0
+                            && companion.getInventory().countItem(Items.CHARCOAL) == 0,
+                    "one coal and one charcoal did not make it: " + craft.receipt());
+            CompanionFactory.despawn(helper.getLevel().getServer(), companion);
+        });
+    }
+
+    /** 两条配方的料一模一样:点名哪一条就合出哪一样,两条都合得到。 */
+    @GameTest(template = "floor16", timeoutTicks = 200, batch = "numen_inventory")
+    public static void craft_makes_the_named_recipe_of_two_with_the_same_inputs(GameTestHelper helper) {
+        NumenPlayer companion = spawnAt(helper, "gametest_chooser", new BlockPos(3, 2, 3), false);
+        companion.getInventory().add(new ItemStack(Items.DIRT, 2));
+        companion.getInventory().add(new ItemStack(Items.STICK, 2));
+        ToolRun craft = lua(companion, "minecraft.craft(\"numen_gametest:same_inputs_a\")\n"
+                + "return minecraft.craft(\"numen_gametest:same_inputs_b\")");
+        succeedWhen(helper, () -> {
+            helper.assertTrue(craft.done(), "the crafts have not finished");
+            helper.assertTrue(companion.getInventory().countItem(Items.BLAZE_ROD) == 1
+                            && companion.getInventory().countItem(Items.GHAST_TEAR) == 1,
+                    "the two named recipes did not make one each: " + craft.receipt());
+            CompanionFactory.despawn(helper.getLevel().getServer(), companion);
+        });
+    }
+
+    /** 格里本来搁着东西:收进背包、在结果里说,搁着的也能当料用。 */
+    @GameTest(template = "floor16", timeoutTicks = 200, batch = "numen_inventory")
+    public static void craft_tells_what_it_cleared_out_of_the_grid(GameTestHelper helper) {
+        NumenPlayer companion = spawnAt(helper, "gametest_tidier", new BlockPos(3, 2, 3), false);
+        companion.getInventory().add(new ItemStack(Items.OAK_PLANKS));
+        companion.inventoryMenu.getCraftSlots().setItem(0, new ItemStack(Items.OAK_PLANKS, 1));
+        companion.inventoryMenu.getCraftSlots().setItem(3, new ItemStack(Items.EMERALD, 2));
+        ToolRun craft = lua(companion, "return minecraft.craft(\"minecraft:stick\").cleared");
+        succeedWhen(helper, () -> {
+            helper.assertTrue(craft.done(), "the craft has not finished");
+            helper.assertTrue(craft.receipt().contains("1x minecraft:oak_planks")
+                    && craft.receipt().contains("2x minecraft:emerald"), "what lay there is not told: " + craft.receipt());
+            helper.assertTrue(companion.getInventory().countItem(Items.STICK) == 4
+                            && companion.getInventory().countItem(Items.EMERALD) == 2
+                            && companion.getInventory().countItem(Items.OAK_PLANKS) == 0,
+                    "she does not carry four sticks and the emeralds");
+            CompanionFactory.despawn(helper.getLevel().getServer(), companion);
+        });
+    }
+
     private static java.util.List<String> fullEvents(NumenPlayer companion) {
         return GameTestKit.events(companion)
                 .stream()
