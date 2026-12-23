@@ -4,10 +4,8 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 
 import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
-import java.util.concurrent.CompletableFuture;
 
 /**
  * 小米 Mimo 语音合成：{@code POST {base}/v1/chat/completions}，
@@ -21,7 +19,7 @@ import java.util.concurrent.CompletableFuture;
  *
  * <p>地址、鉴权与回应的外壳见 {@link MimoChat}。
  */
-public final class MimoTts implements TtsBackend {
+public final class MimoTts implements HttpTts {
 
     private static final String SERVICE = "Mimo TTS";
 
@@ -112,24 +110,18 @@ public final class MimoTts implements TtsBackend {
     }
 
     @Override
-    public CompletableFuture<byte[]> synthesize(String text) {
-        HttpRequest request;
-        try {
-            request = MimoChat.request(url, apiKey, buildBody(model, voice, text))
-                    .timeout(VoiceHttp.REQUEST_TIMEOUT)
-                    .build();
-        } catch (RuntimeException e) {
-            return CompletableFuture.failedFuture(e);   // 坏配置走异步失败通道,绝不同步炸
-        }
+    public String service() {
+        return SERVICE;
+    }
 
-        // 响应是 JSON（非裸字节），需解析后 base64 解码
-        return VoiceHttp.CLIENT.sendAsync(request, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8))
-                .thenApply(resp -> {
-                    if (resp.statusCode() / 100 != 2) {
-                        throw VoiceHttp.httpError(SERVICE, resp.statusCode(), resp.body());
-                    }
-                    return extractAudio(resp.body());
-                });
+    @Override
+    public HttpRequest.Builder request(String text) {
+        return MimoChat.request(url, apiKey, buildBody(model, voice, text));
+    }
+
+    @Override
+    public byte[] wav(byte[] reply) {
+        return extractAudio(new String(reply, StandardCharsets.UTF_8));
     }
 
     @Override
