@@ -1,11 +1,11 @@
 {
   "type": "minecraft:crafting_shapeless",
   "ingredients": [
-    "minecraft:dirt",
+    "minecraft:gravel",
     "minecraft:stick"
   ],
   "result": {
     "id": "minecraft:blaze_rod",
-    "count": 2
+    "count": 1
   }
 }
