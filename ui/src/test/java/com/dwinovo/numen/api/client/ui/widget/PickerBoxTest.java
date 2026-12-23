@@ -126,6 +126,16 @@ class PickerBoxTest {
     }
 
     @Test
+    void rowWithoutCellsUsesTheWholeWidthOfATable() {
+        table = new PickerBox.Table("名称", List.of(new PickerBox.Column("上下文", 5, true),
+                new PickerBox.Column("推理", 3, false)), 300);
+        String detail = "d".repeat(40);   // 假画布一字 6 宽:整行放得下,只到第一列左边放不下
+        open(new PickerBox.FreeEntry("手填", q -> "使用“" + q + "”", detail));
+        type("zzz-1");
+        assertTrue(surface.texts.contains(detail));
+    }
+
+    @Test
     void queryEqualToAnIdHidesTheFreeRow() {
         PickerBox.FreeEntry free = new PickerBox.FreeEntry("手填", q -> "使用“" + q + "”", "目录里没有");
         open(free);
