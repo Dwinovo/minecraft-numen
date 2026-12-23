@@ -4,9 +4,7 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 
 import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
-import java.util.concurrent.CompletableFuture;
 
 /**
  * MiniMax 语音合成(t2a_v2):{@code POST {base}/v1/t2a_v2},Bearer 鉴权,
@@ -22,8 +20,9 @@ import java.util.concurrent.CompletableFuture;
  * {@code https://api.minimaxi.com});旧版接入需要 {@code ?GroupId=} 查询参数,
  * 新版文档已不要求——{@code groupId} 留空即不携带,填了就拼上,两代接入都吃。
  */
-public final class MiniMaxTts implements TtsBackend {
+public final class MiniMaxTts implements HttpTts {
 
+    private static final String SERVICE = "MiniMax";
     private static final String T2A_SUFFIX = "/v1/t2a_v2";
     /** 官方端点(大陆主站)——URL 留空即用它,表单选型时也预填它;
      *  国际站账号手动改成 https://api.minimax.io(两站的 key 不通用)。 */
@@ -84,12 +83,12 @@ public final class MiniMaxTts implements TtsBackend {
             int code = br.has("status_code") ? br.get("status_code").getAsInt() : 0;
             if (code != 0) {
                 String msg = br.has("status_msg") ? br.get("status_msg").getAsString() : "?";
-                throw VoiceError.of(VoiceError.API, "MiniMax", code + ": " + msg);
+                throw VoiceError.of(VoiceError.API, SERVICE, code + ": " + msg);
             }
         }
         if (!root.has("data") || !root.get("data").isJsonObject()
                 || !root.getAsJsonObject("data").has("audio")) {
-            throw VoiceError.of(VoiceError.REPLY_MISSING, "MiniMax", "data.audio");
+            throw VoiceError.of(VoiceError.REPLY_MISSING, SERVICE, "data.audio");
         }
         return hexDecode(root.getAsJsonObject("data").get("audio").getAsString());
     }
@@ -98,14 +97,14 @@ public final class MiniMaxTts implements TtsBackend {
     static byte[] hexDecode(String hex) {
         String s = hex == null ? "" : hex.strip();
         if ((s.length() & 1) != 0) {
-            throw VoiceError.of(VoiceError.REPLY_BAD, "MiniMax", "audio hex has odd length " + s.length());
+            throw VoiceError.of(VoiceError.REPLY_BAD, SERVICE, "audio hex has odd length " + s.length());
         }
         byte[] out = new byte[s.length() / 2];
         for (int i = 0; i < out.length; i++) {
             int hi = Character.digit(s.charAt(i * 2), 16);
             int lo = Character.digit(s.charAt(i * 2 + 1), 16);
             if (hi < 0 || lo < 0) {
-                throw VoiceError.of(VoiceError.REPLY_BAD, "MiniMax", "audio hex has an illegal character at " + i * 2);
+                throw VoiceError.of(VoiceError.REPLY_BAD, SERVICE, "audio hex has an illegal character at " + i * 2);
             }
             out[i] = (byte) ((hi << 4) | lo);
         }
@@ -113,28 +112,18 @@ public final class MiniMaxTts implements TtsBackend {
     }
 
     @Override
-    public CompletableFuture<byte[]> synthesize(String text) {
-        HttpRequest request;
-        try {
-            request = HttpRequest.newBuilder()
-                    .uri(VoiceHttp.uriOf(url))
-                    .timeout(VoiceHttp.REQUEST_TIMEOUT)
-                    .header("Content-Type", "application/json")
-                    .header("Authorization", "Bearer " + apiKey)
-                    .POST(HttpRequest.BodyPublishers.ofString(
-                            buildBody(model, voiceId, text).toString(), StandardCharsets.UTF_8))
-                    .build();
-        } catch (RuntimeException e) {
-            return CompletableFuture.failedFuture(e);   // 坏配置走异步失败通道,绝不同步炸
-        }
+    public String service() {
+        return SERVICE;
+    }
 
-        return VoiceHttp.CLIENT.sendAsync(request, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8))
-                .thenApply(resp -> {
-                    if (resp.statusCode() / 100 != 2) {
-                        throw VoiceHttp.httpError("MiniMax", resp.statusCode(), resp.body());
-                    }
-                    return extractAudio(resp.body());
-                });
+    @Override
+    public HttpRequest.Builder request(String text) {
+        return VoiceHttp.postJson(url, buildBody(model, voiceId, text)).header("Authorization", "Bearer " + apiKey);
+    }
+
+    @Override
+    public byte[] wav(byte[] reply) {
+        return extractAudio(new String(reply, StandardCharsets.UTF_8));
     }
 
     @Override

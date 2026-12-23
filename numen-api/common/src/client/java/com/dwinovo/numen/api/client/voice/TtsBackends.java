@@ -10,7 +10,7 @@ import java.util.function.Function;
 /**
  * 这台电脑接得上的语音合成服务,一家一条 {@link Entry}:叫什么、默认地址、表单上有哪几栏、怎么造出 {@link TtsBackend}。
  * 声线条目里的 {@code backend} 就是这里的 id;设置里的下拉、表单的行、列表上的那行摘要、出声时用哪个实现,
- * 都从这张表读。<b>加一家 = 写它的 {@link TtsBackend},在这里加一条</b>。
+ * 都从这张表读。<b>加一家 = 写它的 {@link TtsBackend}(一句话一次 HTTP 请求的是 {@link HttpTts}),在这里加一条</b>。
  */
 public final class TtsBackends {
 
@@ -53,7 +53,6 @@ public final class TtsBackends {
                     (p, key) -> new OpenAiCompatibleTts(p.url(), key, p.model(), p.voice())),
             new Entry("deepseek", Keys.VOICE_BACKEND_DEEPSEEK, DeepSeekTts.DEFAULT_BASE,
                     List.of(new Field(Part.KEY, Keys.VOICE_FORM_KEY_DEEPSEEK, "sk-…"),
-                            new Field(Part.MODEL, Keys.VOICE_FORM_MODEL, DeepSeekTts.DEFAULT_MODEL),
                             new Field(Part.VOICE, Keys.VOICE_FORM_VOICE, "stella / tide")),
                     p -> DeepSeekTts.voiceOf(p.voice()),
                     (p, key) -> new DeepSeekTts(p.url(), key, p.voice())),

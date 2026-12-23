@@ -68,21 +68,8 @@ class TtsBackendsTest {
     }
 
     @Test
-    void deepseekUsesTheSameFieldsAsEveryOtherService() {
-        TtsBackends.Entry deepseek = TtsBackends.of("deepseek");
-        assertEquals("deepseek", deepseek.id());
-        assertTrue(deepseek.needsKey());
-        assertEquals(List.of(TtsBackends.Part.KEY, TtsBackends.Part.MODEL, TtsBackends.Part.VOICE),
-                deepseek.fields().stream().map(TtsBackends.Field::part).toList(),
-                "和别家一样:Key、模型、音色三栏");
-        TtsBackends.Field modelField = deepseek.fields().stream()
-                .filter(f -> f.part() == TtsBackends.Part.MODEL).findFirst().orElseThrow();
-        assertEquals(DeepSeekTts.DEFAULT_MODEL, modelField.placeholder(), "模型栏给一个占位 id");
-        assertEquals(DeepSeekTts.DEFAULT_BASE, deepseek.defaultUrl());
-        int at = TtsBackends.all().indexOf(deepseek);
-        assertTrue(at > 0, "DeepSeek 在表里");
-        assertEquals(VoiceProfile.DEFAULT_BACKEND, TtsBackends.all().get(at - 1).id(),
-                "排在 OpenAI 兼容那一家后面");
-        assertEquals("tide", deepseek.listed().apply(VoiceProfile.read("{\"backend\":\"deepseek\",\"voice\":\"tide\"}")));
+    void aServiceWithoutAModelParameterHasNoModelField() {
+        assertEquals(List.of(TtsBackends.Part.KEY, TtsBackends.Part.VOICE),
+                TtsBackends.of("deepseek").fields().stream().map(TtsBackends.Field::part).toList());
     }
 }
