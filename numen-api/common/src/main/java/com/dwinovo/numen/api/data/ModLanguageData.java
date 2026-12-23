@@ -779,7 +779,7 @@ public final class ModLanguageData {
         adder.add(Keys.STT_NAV, "Voice input");
         // numen_stt.json 里内置服务商的名字与模型栏名写的是这些键(SttProviders.Option.label)
         adder.add("numen.stt.provider.siliconflow", "SiliconFlow");
-        adder.add("numen.stt.provider.deepseek", "DeepSeek Speech-to-Text");
+        adder.add("numen.stt.provider.deepseek", "DeepSeek");
         adder.add("numen.stt.provider.dashscope", "Alibaba Model Studio (realtime)");
         adder.add("numen.stt.provider.doubao", "Doubao Speech (Volcengine, realtime)");
         adder.add("numen.stt.provider.stepfun", "StepFun");
@@ -1623,7 +1623,7 @@ public final class ModLanguageData {
         adder.add(Keys.STT_NAV, "语音输入");
         // numen_stt.json 里内置服务商的名字与模型栏名写的是这些键(SttProviders.Option.label)
         adder.add("numen.stt.provider.siliconflow", "硅基流动 SiliconFlow");
-        adder.add("numen.stt.provider.deepseek", "DeepSeek 语音识别");
+        adder.add("numen.stt.provider.deepseek", "DeepSeek");
         adder.add("numen.stt.provider.dashscope", "阿里云百炼 (实时)");
         adder.add("numen.stt.provider.doubao", "豆包语音 (火山引擎 实时)");
         adder.add("numen.stt.provider.stepfun", "阶跃星辰 StepFun");
