@@ -4,9 +4,10 @@ Numen — third-party libraries in the Numen API jars
 The jars embed three kinds of third-party code besides Numen's own.
 
 The `db/sqlite` module embeds the SQLite JDBC driver org.xerial:sqlite-jdbc (which contains SQLite itself, in the public
-domain, as native libraries). It is embedded as the official jar, unmodified, inside the Numen API jars (jar-in-jar on
-NeoForge, `include` on Fabric); the native libraries stay in that jar, and the loader picks one copy if another mod
-embeds the driver too. Numen has no class loader of its own for it. Besides Apache-2.0 it carries the BSD-2-Clause notice of the sqlitejdbc code it descends from
+domain, as native libraries). The official jar and the official `natives-android` jar of the same version are merged into
+one jar with every file unmodified (`db/sqlite-jdbc`), which is embedded inside the Numen API jars (jar-in-jar on
+NeoForge, `include` on Fabric); the loader picks one copy if another mod embeds the driver too. Numen has no class loader
+of its own for it. Besides Apache-2.0 it carries the BSD-2-Clause notice of the sqlitejdbc code it descends from
 (David Crawshaw, 2006).
 
 The `ui` module's Markdown rendering uses CommonMark for Java (org.commonmark:commonmark and its GFM strikethrough extension,

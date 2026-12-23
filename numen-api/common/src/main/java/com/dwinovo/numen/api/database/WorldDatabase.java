@@ -44,8 +44,6 @@ public final class WorldDatabase {
 
     /** 库文件在世界存档的 Numen 目录里的名字。 */
     private static final String FILE = "numen.db";
-    /** SQLite 的原生库解压到服务器配置目录下这个子目录:它是随时能重建的本机文件,不放进存档,也不用系统临时目录。 */
-    private static final String NATIVE_DIR = "native";
 
     /** 已登记的部件:库里有哪些表只由这一张清单决定。数据库之前就有数据的部件带着它们的导入一步,旧数据在 {@code legacy} 指的存档数据与 {@code homes} 指的目录里。 */
     private static List<Schema> schemas(Homes homes, LegacySavedData legacy) {
@@ -105,10 +103,9 @@ public final class WorldDatabase {
     private static void open(MinecraftServer server) {
         Homes homes = Homes.of(server);
         Path file = homes.world().resolve(FILE);
-        Path nativeDir = homes.server().dir().resolve(NATIVE_DIR);
         try {
             Files.createDirectories(file.getParent());
-            Database database = Database.open(new SqliteBackend(file, nativeDir), schemas(homes, LegacySavedData.of(server)), NumenIo.executor()).join();
+            Database database = Database.open(new SqliteBackend(file), schemas(homes, LegacySavedData.of(server)), NumenIo.executor()).join();
             current = new Open(server, database);
         } catch (IOException | CompletionException e) {
             throw new IllegalStateException("Cannot open the world database " + file, e instanceof CompletionException ? e.getCause() : e);
