@@ -3,8 +3,9 @@ plugins {
     id 'net.fabricmc.fabric-loom'
 }
 
-// 要读 Numen API 的开发期 gametest 源码集,它得先配置好
+// 要读 Numen API 的开发期 gametest 源码集与各模块的用例源码集,它们得先配置好
 evaluationDependsOn(':numen-api:fabric')
+rootProject.ext.numenGameTestModules.each { evaluationDependsOn(it) }
 
 repositories {
     exclusiveContent {
@@ -71,6 +72,8 @@ loom {
             sourceSet project(':numen-api:fabric').sourceSets.gametest
             // 夹具里的 mixin 配置与数据包维度(numen_test:terrain)要在这个模组的根上才被加载器认到
             sourceSet project(':numen-api:common').sourceSets.testFixtures
+            // 用例自带的数据(配方这类)要在模组的根上,数据包才读得到
+            rootProject.ext.numenGameTestModules.each { sourceSet project(it).sourceSets.gametest }
         }
     }
     def aw = project(':plugins:minecraft:common').file("src/main/resources/${mod_id}.accesswidener")
