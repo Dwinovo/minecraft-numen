@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    [
+      "minecraft:coal",
+      "minecraft:charcoal"
+    ],
+    "minecraft:coal"
+  ],
+  "result": {
+    "id": "minecraft:blaze_powder"
+  }
+}
