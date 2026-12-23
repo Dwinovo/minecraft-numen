@@ -13,7 +13,7 @@ import java.nio.file.Path;
  * 集合用的。列在一处,"现在内嵌了哪些、各自要谁"一眼答得完。闸门本身三个加载器共用,
  * 见 {@link Gate}。
  *
- * <p>只有 Litematica 与 JEI:YSM 没有对应的构建,车万女仆等没有 Fabric 版,这里装不上它们,联动也就无从谈起。
+ * <p>只有 Litematica、JEI 与 Polymorph:YSM 没有对应的构建,车万女仆等没有 Fabric 版,这里装不上它们,联动也就无从谈起。
  *
  * <h2>联动的类型只许出现在嵌套类里</h2>
  * 本类自己的方法(含 lambda 编译出来的合成方法)一个都不能提联动的类型:校验器为了核对
@@ -27,6 +27,7 @@ public final class Builtin {
 
     public static void registerAll() {
         Gate gate = new Gate(FabricLoader.getInstance()::isModLoaded, inJar -> Services.platform().modResource(Constants.MOD_ID, inJar));
+        gate.open("polymorph", "polymorph", () -> com.dwinovo.numen.plugins.polymorph.NumenPolymorph::install);
         gate.openClientMod("litematica", "litematica", content -> () -> LitematicaOnFabric.install(content));
         gate.openClientMod("jei", "jei", () -> JeiOnFabric::install);
     }
