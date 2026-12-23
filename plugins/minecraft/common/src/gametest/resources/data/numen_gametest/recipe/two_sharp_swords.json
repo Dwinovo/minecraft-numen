@@ -1,0 +1,34 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    {
+      "neoforge:ingredient_type": "neoforge:components",
+      "fabric:type": "fabric:components",
+      "items": "minecraft:diamond_sword",
+      "base": "minecraft:diamond_sword",
+      "components": {
+        "minecraft:enchantments": {
+          "levels": {
+            "minecraft:sharpness": 5
+          }
+        }
+      }
+    },
+    {
+      "neoforge:ingredient_type": "neoforge:components",
+      "fabric:type": "fabric:components",
+      "items": "minecraft:diamond_sword",
+      "base": "minecraft:diamond_sword",
+      "components": {
+        "minecraft:enchantments": {
+          "levels": {
+            "minecraft:sharpness": 5
+          }
+        }
+      }
+    }
+  ],
+  "result": {
+    "id": "minecraft:breeze_rod"
+  }
+}
