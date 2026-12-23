@@ -4,6 +4,7 @@ import com.dwinovo.numen.api.voice.VoiceProfile;
 import org.junit.jupiter.api.Test;
 
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -39,6 +40,7 @@ class TtsBackendsTest {
     @Test
     void aServiceNeedsAKeyExactlyWhenItsFormHasTheKeyField() {
         assertTrue(TtsBackends.of("doubao").needsKey());
+        assertTrue(TtsBackends.of("deepseek").needsKey());
         assertFalse(TtsBackends.of("gpt_sovits").needsKey(), "本地推理服务不用 key");
     }
 
@@ -47,6 +49,7 @@ class TtsBackendsTest {
         assertEquals(DoubaoTts.DEFAULT_RESOURCE_ID, listed("{\"backend\":\"doubao\",\"voice\":\"v\"}"));
         assertEquals(DashScopeTts.DEFAULT_MODEL, listed("{\"backend\":\"dashscope\"}"));
         assertEquals(MimoTts.DEFAULT_MODEL, listed("{\"backend\":\"mimo\"}"));
+        assertEquals(DeepSeekTts.DEFAULT_VOICE, listed("{\"backend\":\"deepseek\"}"));
         assertEquals("seed-tts-1.0", listed("{\"backend\":\"doubao\",\"model\":\"seed-tts-1.0\",\"voice\":\"v\"}"));
     }
 
@@ -62,5 +65,24 @@ class TtsBackendsTest {
 
         assertTrue(new SpokenVoice(v3, "k").createBackend() instanceof DoubaoTts3);
         assertTrue(new SpokenVoice(v2, "k").createBackend() instanceof DoubaoTts);
+    }
+
+    @Test
+    void deepseekUsesTheSameFieldsAsEveryOtherService() {
+        TtsBackends.Entry deepseek = TtsBackends.of("deepseek");
+        assertEquals("deepseek", deepseek.id());
+        assertTrue(deepseek.needsKey());
+        assertEquals(List.of(TtsBackends.Part.KEY, TtsBackends.Part.MODEL, TtsBackends.Part.VOICE),
+                deepseek.fields().stream().map(TtsBackends.Field::part).toList(),
+                "和别家一样:Key、模型、音色三栏");
+        TtsBackends.Field modelField = deepseek.fields().stream()
+                .filter(f -> f.part() == TtsBackends.Part.MODEL).findFirst().orElseThrow();
+        assertEquals(DeepSeekTts.DEFAULT_MODEL, modelField.placeholder(), "模型栏给一个占位 id");
+        assertEquals(DeepSeekTts.DEFAULT_BASE, deepseek.defaultUrl());
+        int at = TtsBackends.all().indexOf(deepseek);
+        assertTrue(at > 0, "DeepSeek 在表里");
+        assertEquals(VoiceProfile.DEFAULT_BACKEND, TtsBackends.all().get(at - 1).id(),
+                "排在 OpenAI 兼容那一家后面");
+        assertEquals("tide", deepseek.listed().apply(VoiceProfile.read("{\"backend\":\"deepseek\",\"voice\":\"tide\"}")));
     }
 }
