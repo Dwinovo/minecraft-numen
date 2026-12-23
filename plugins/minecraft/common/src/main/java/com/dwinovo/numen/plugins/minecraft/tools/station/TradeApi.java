@@ -173,7 +173,7 @@ public final class TradeApi {
                     stopped = offer.isOutOfStock() ? "sold out" : "out of payment";
                     break;
                 }
-                if (room(menu, her, result) < result.getCount()) {
+                if (PlayerInv.room(menu, her.getInventory(), result) < result.getCount()) {
                     throw new ApiError(ErrorKind.FAILED, "your inventory has no room for " + StackLabel.brief(her, result)
                             + " x" + result.getCount() + (made == 0 ? "" : " (after " + made + " of " + times
                             + " trades, which got you " + got + ")"), null);
@@ -219,23 +219,6 @@ public final class TradeApi {
         if (count > 0) {
             into.add(count + " " + StackLabel.brief(her, cost));
         }
-    }
-
-    /** 她背包里还放得下几件这种东西:空格按一整叠算,同样东西没满的格算它还差的。 */
-    private static int room(MerchantMenu menu, NumenPlayer her, ItemStack stack) {
-        int room = 0;
-        for (Slot slot : menu.slots) {
-            if (slot.container != her.getInventory()) {
-                continue;
-            }
-            ItemStack there = slot.getItem();
-            if (there.isEmpty()) {
-                room += slot.getMaxStackSize(stack);
-            } else if (ItemStack.isSameItemSameComponents(there, stack)) {
-                room += slot.getMaxStackSize(there) - there.getCount();
-            }
-        }
-        return room;
     }
 
     /** 光标上的东西点进她的背包:先并进同样东西没满的格,再放空格,像玩家自己一格格点的那样。 */
