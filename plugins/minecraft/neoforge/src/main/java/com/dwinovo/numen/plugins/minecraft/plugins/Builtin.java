@@ -33,6 +33,7 @@ public final class Builtin {
     public static void registerAll(IEventBus modBus) {
         Gate gate = new Gate(ModList.get()::isLoaded, inJar -> Services.platform().modResource(Constants.MOD_ID, inJar));
         gate.open("yes_steve_model", "ysm", content -> () -> YsmOnNeoForge.install(content));
+        gate.open("polymorph", "polymorph", () -> com.dwinovo.numen.plugins.polymorph.NumenPolymorph::install);
         gate.openClientMod("litematica", "litematica", content -> () -> LitematicaOnNeoForge.install(content));
     }
 

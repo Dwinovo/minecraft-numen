@@ -191,6 +191,9 @@ public final class NumenContent {
             // "身体碰到这种方块会怎样"原版的那一张名单(伤身、会触发、一踩就坏、落上去才坏):寻路问的就是这一圈,名单放在寻路模块里
             numen.answer(com.dwinovo.numen.api.Questions.BLOCK_TOUCH, "vanilla",
                     new com.dwinovo.numen.plugins.minecraft.pathing.api.VanillaTouch());
+            // "想让合成格出这条配方,有什么办法"原版的那一个回答(把它当优先配方来算)
+            numen.answer(com.dwinovo.numen.api.Questions.GRID_RECIPE, "vanilla",
+                    com.dwinovo.numen.plugins.minecraft.tools.CraftOps::vanillaWay);
         });
     }
 

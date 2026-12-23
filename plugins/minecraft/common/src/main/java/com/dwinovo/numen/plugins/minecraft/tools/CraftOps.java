@@ -3,6 +3,7 @@ package com.dwinovo.numen.plugins.minecraft.tools;
 import com.dwinovo.numen.script.ApiError;
 import com.dwinovo.numen.script.ErrorKind;
 import com.dwinovo.numen.plugins.minecraft.PlayerInv;
+import com.dwinovo.numen.api.entity.GridRecipe;
 import com.dwinovo.numen.api.entity.NumenPlayer;
 import com.dwinovo.numen.api.entity.StackLabel;
 import com.dwinovo.numen.api.entity.Stacks;
@@ -10,11 +11,12 @@ import com.dwinovo.numen.api.sdk.Doc;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.Container;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.inventory.CraftingContainer;
+import net.minecraft.world.inventory.RecipeCraftingHolder;
 import net.minecraft.world.inventory.ResultContainer;
 import net.minecraft.world.inventory.ResultSlot;
 import net.minecraft.world.inventory.Slot;
@@ -109,13 +111,10 @@ public final class CraftOps {
             throw new ApiError(ErrorKind.FAILED, "couldn't lay " + name + " out in the grid: a cell took fewer "
                     + "items than the recipe needs" + alsoCleared, null);
         }
-        // 摆完就自己要一次重算,不等 slotsChanged。那是个可被覆写的触发器:把重算推迟到
-        // 之后 server tick 的模组覆写的正是它,于是这一刻读到的结果槽还是空的(#110)。
-        // 结果槽只有原版那一趟写,这里直接要它算,对原版和那类模组都成立。
-        recompute(menu, grid, self, holder);
-        // 格里出来的不是要的那一样就不拿:料相同的配方不止一条时,挑哪一条可以由别的模组说了算
-        ItemStack formed = menu.slots.get(grid.result()).getItem();
-        if (!formed.is(target)) {
+        // 格里出来的不是要的那一样就不拿:料相同的配方不止一条时,出哪一条可以由别的模组说了算
+        Slot out = menu.slots.get(grid.result());
+        if (!GridRecipe.settle(self, menu, holder, () -> makes(out, result, level))) {
+            ItemStack formed = out.getItem();
             String instead = formed.isEmpty() ? "nothing" : StackLabel.of(self, formed);
             sweepGrid(menu, self, grid);
             throw new ApiError(ErrorKind.FAILED, "laid out for " + name + ", the grid makes " + instead + ": another "
@@ -235,19 +234,31 @@ public final class CraftOps {
     }
 
     /**
-     * 按当前格局重算结果槽。容器从菜单自己的槽位上取({@code Slot.container}),所以
-     * 工作台和她自己的 2×2 走同一条;拿不到原版那两种容器的(模组自定义合成台)就不动。
+     * 结果格里现在出的是不是 {@code wanted}。光认物品分不出同一种物品、个数或带的东西不同的两条配方,所以结果格记着照哪条配方算的,
+     * 就比那条配方的产物;不记的(有的模组合成台)只认物品。
      */
-    private static void recompute(AbstractContainerMenu menu, Grid grid, NumenPlayer self,
-                                  RecipeHolder<CraftingRecipe> hint) {
-        if (!(self.level() instanceof ServerLevel level)) {
-            return;
+    private static boolean makes(Slot out, ItemStack wanted, ServerLevel level) {
+        if (!out.getItem().is(wanted.getItem())) {
+            return false;
         }
-        Container cells = menu.slots.get(grid.cells()[0]).container;
-        Container out = menu.slots.get(grid.result()).container;
-        if (cells instanceof CraftingContainer craft && out instanceof ResultContainer result) {
-            NumenServices.VANILLA.recomputeCraftingResult(menu, level, self, craft, result, hint);
+        RecipeHolder<?> used = out.container instanceof RecipeCraftingHolder holder ? holder.getRecipeUsed() : null;
+        return used == null
+                || ItemStack.matches(RecipeProbe.resultOf(used.value(), level.registryAccess()), wanted);
+    }
+
+    /**
+     * 原版让格子出这条配方的办法({@link com.dwinovo.numen.api.Questions#GRID_RECIPE}):把它当优先配方重算结果格。直接要这趟计算,
+     * 不等 {@code slotsChanged}——那是个可被覆写的触发器,把重算推迟到之后 server tick 的模组覆写的正是它,这一刻读到的结果格还是
+     * 空的(#110)。容器从界面自己的槽位上取({@code Slot.container}),所以工作台和她自己的 2×2 走同一条;不是原版那两种容器的
+     * (模组自定义合成台),原版没有办法。
+     */
+    public static Runnable vanillaWay(ServerPlayer body, AbstractContainerMenu menu, RecipeHolder<CraftingRecipe> recipe) {
+        Grid grid = findGrid(menu);
+        if (grid != null && menu.slots.get(grid.cells()[0]).container instanceof CraftingContainer cells
+                && menu.slots.get(grid.result()).container instanceof ResultContainer result) {
+            return () -> NumenServices.VANILLA.recomputeCraftingResult(menu, body.level(), body, cells, result, recipe);
         }
+        return null;
     }
 
     // ---- recipe feasibility ----
