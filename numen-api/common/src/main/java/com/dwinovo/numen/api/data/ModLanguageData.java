@@ -781,6 +781,7 @@ public final class ModLanguageData {
         adder.add("numen.stt.provider.doubao", "Doubao Speech (Volcengine, realtime)");
         adder.add("numen.stt.provider.stepfun", "StepFun");
         adder.add("numen.stt.provider.stepfun_realtime", "StepFun (realtime)");
+        adder.add("numen.stt.provider.mimo", "Xiaomi MiMo");
         adder.add("numen.stt.provider.custom", "Custom (OpenAI-compatible)");
         adder.add("numen.stt.model_label.doubao", "Resource tier (billing mode)");
         adder.add(Keys.STT_MICROPHONE, "Microphone");
@@ -1621,6 +1622,7 @@ public final class ModLanguageData {
         adder.add("numen.stt.provider.doubao", "豆包语音 (火山引擎 实时)");
         adder.add("numen.stt.provider.stepfun", "阶跃星辰 StepFun");
         adder.add("numen.stt.provider.stepfun_realtime", "阶跃星辰 StepFun (实时)");
+        adder.add("numen.stt.provider.mimo", "小米 MiMo");
         adder.add("numen.stt.provider.custom", "自定义 (OpenAI 兼容)");
         adder.add("numen.stt.model_label.doubao", "资源档 (计费方式)");
         adder.add(Keys.STT_MICROPHONE, "麦克风");
