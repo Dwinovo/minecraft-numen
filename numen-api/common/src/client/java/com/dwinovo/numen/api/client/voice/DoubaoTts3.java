@@ -4,10 +4,8 @@ import com.google.gson.JsonObject;
 
 import java.net.URLEncoder;
 import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.util.UUID;
-import java.util.concurrent.CompletableFuture;
 
 /**
  * 豆包(火山引擎)语音合成 3.0：{@code POST {base}/api/v3/text-to-speech/{音色 ID}/streaming}。
@@ -28,7 +26,7 @@ import java.util.concurrent.CompletableFuture;
  * <p>字段映射:{@code apiKey}={@code X-Api-Key}(控制台 &gt; API Key 管理,和 2.0 是同一把)、
  * {@code model}={@code model_id}(空则 {@value #DEFAULT_MODEL})、{@code voice}=路径里的音色 ID。
  */
-public final class DoubaoTts3 implements TtsBackend {
+public final class DoubaoTts3 implements HttpTts {
     /** 界面上说的服务名(商标,不翻译)。 */
     private static final String SERVICE = "Doubao TTS 3.0";
 
@@ -85,35 +83,26 @@ public final class DoubaoTts3 implements TtsBackend {
     }
 
     @Override
-    public CompletableFuture<byte[]> synthesize(String text) {
+    public String service() {
+        return SERVICE;
+    }
+
+    @Override
+    public HttpRequest.Builder request(String text) {
         if (apiKey.isEmpty()) {
-            return CompletableFuture.failedFuture(VoiceError.of(VoiceError.NO_KEY, SERVICE));
+            throw VoiceError.of(VoiceError.NO_KEY, SERVICE);
         }
         if (voice.isEmpty()) {
-            return CompletableFuture.failedFuture(VoiceError.of(VoiceError.NO_VOICE, SERVICE));
+            throw VoiceError.of(VoiceError.NO_VOICE, SERVICE);
         }
-        HttpRequest request;
-        try {
-            request = HttpRequest.newBuilder()
-                    .uri(VoiceHttp.uriOf(url))
-                    .timeout(VoiceHttp.REQUEST_TIMEOUT)
-                    .header("Content-Type", "application/json")
-                    .header("X-Api-Key", apiKey)
-                    .header("X-Request-Id", UUID.randomUUID().toString())
-                    .POST(HttpRequest.BodyPublishers.ofString(
-                            buildBody(text, model).toString(), StandardCharsets.UTF_8))
-                    .build();
-        } catch (RuntimeException e) {
-            return CompletableFuture.failedFuture(e);
-        }
-        return VoiceHttp.CLIENT
-                .sendAsync(request, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8))
-                .thenApply(resp -> {
-                    if (resp.statusCode() / 100 != 2) {
-                        throw VoiceHttp.httpError(SERVICE, resp.statusCode(), resp.body());
-                    }
-                    return WavCodec.encodeMono16(parseEvents(resp.body()), SAMPLE_RATE);
-                });
+        return VoiceHttp.postJson(url, buildBody(text, model))
+                .header("X-Api-Key", apiKey)
+                .header("X-Request-Id", UUID.randomUUID().toString());
+    }
+
+    @Override
+    public byte[] wav(byte[] reply) {
+        return WavCodec.encodeMono16(parseEvents(new String(reply, StandardCharsets.UTF_8)), SAMPLE_RATE);
     }
 
     /**
