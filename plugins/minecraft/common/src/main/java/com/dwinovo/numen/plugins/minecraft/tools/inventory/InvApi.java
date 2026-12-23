@@ -174,8 +174,7 @@ public final class InvApi {
     @Note("Without at it crafts where you stand, in your own grid. With at it walks up to that crafting table "
             + "when it is out of reach, crafts in its grid and closes it; the walk is told in the result. "
             + "minecraft.make picks the recipe and finds the table for you.")
-    @Note("One call lays up to a stack per cell, so it may craft fewer than count; more says whether another call "
-            + "can make the rest.")
+    @Note("One call lays up to a stack per cell, so it may craft fewer than count; stopped then says why.")
     @Note("Missing materials fail with kind no_material and the exact shortfall (data.missing), touching nothing "
             + "and walking nowhere.")
     @Note("Only [crafting] recipes. A furnace is minecraft.smelt, a stonecutter minecraft.stonecutter_cut, a smithing "
