@@ -8,6 +8,7 @@ import com.dwinovo.numen.api.library.Shipped;
 import com.dwinovo.numen.api.library.Switches;
 import com.dwinovo.numen.api.platform.TestPlatform;
 import com.dwinovo.numen.api.plugin.ClientMods;
+import com.dwinovo.numen.api.plugin.TargetMod;
 import com.dwinovo.numen.api.store.Io;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -56,7 +57,7 @@ class ClientMachineLibrariesTest {
 
     @Test
     void shippedSkillsLandInTheOwnersLibraryUnlessTheirTargetModIsMissingHere() throws IOException {
-        ClientMods.declare("gt_pad", "gt_pad_mod");
+        ClientMods.declare("gt_pad", TargetMod.anyVersion("gt_pad_mod"));
         ships("gt_sync", "masonry");
         ships("gt_pad", "padwork");
 

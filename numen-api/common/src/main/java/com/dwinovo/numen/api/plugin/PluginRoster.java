@@ -57,6 +57,8 @@ public final class PluginRoster {
         LOADED,
         /** 在停用名单里:登记没装(或已撤回)。 */
         DISABLED,
+        /** 目标模组装了,但低于联动要的版本({@link Plugin#requires}):没装。 */
+        TARGET_TOO_OLD,
         /** setup 抛了;它那一半登记已撤回,原因在 {@link Plugin#reason}。 */
         FAILED
     }
@@ -88,17 +90,21 @@ public final class PluginRoster {
      * @param version  版本;内嵌的随 Numen
      * @param authors  作者;内嵌的随 Numen
      * @param target   联动的目标模组 id;不是联动型的是空串
+     * @param requires 目标模组不够新时({@link Status#TARGET_TOO_OLD}),联动要的最低版本;其余是空串
+     * @param targetVersion 目标模组在这台服务器上的版本;不是联动型的、这台服务器上没有的是空串
      * @param reason   {@link Status#FAILED} 时的原因,其余是空串
      * @param disabled 服主把它关了(名单里有它)
      * @param pending  开关和此刻的状态不一致、要重启才对得上(界面标"重启后生效")
      */
-    public record Plugin(String id, String name, String version, List<String> authors, String target, Source source,
+    public record Plugin(String id, String name, String version, List<String> authors, String target,
+                         String requires, String targetVersion, Source source,
                          Status status, String reason, boolean disabled, boolean pending,
                          Map<Kind, Integer> adds) {}
 
     private static final class Entry {
         Source source;
         String target = "";
+        String requires = "";
         Status status = Status.LOADED;
         String reason = "";
         final Map<Kind, Integer> adds = new EnumMap<>(Kind.class);
@@ -156,6 +162,26 @@ public final class PluginRoster {
         entry.source = source;
         entry.target = target;
         return begin(id, entry);
+    }
+
+    /**
+     * 同 {@link #admit(Source, String, String)},另看目标模组够不够新:低于 {@link TargetMod#minVersion} 的不装,花名册里记着要哪个版本
+     * ({@link Status#TARGET_TOO_OLD}),日志里留一句。目标模组在这台机器上的联动都用这一个;目标模组只在客户端的,够不够新由主人的客户端看
+     * (见 {@link ClientMods})。
+     */
+    public synchronized boolean admit(Source source, String id, TargetMod target) {
+        if (!admit(source, id, target.id())) {
+            return false;
+        }
+        if (target.fit() != TargetMod.Fit.TOO_OLD) {
+            return true;
+        }
+        Entry entry = entry(id, source);
+        entry.status = Status.TARGET_TOO_OLD;
+        entry.requires = target.minVersion();
+        Constants.LOG.warn("[numen] plugin '{}' is off: it needs {}, the installed version is {}", id, target.wanted(),
+                metaOf.apply(target.id()).version());
+        return false;
     }
 
     /**
@@ -389,11 +415,13 @@ public final class PluginRoster {
 
     private Plugin plugin(String id, Entry e) {
         Meta carrier = metaOf.apply(e.source == Source.BUNDLED ? Constants.MOD_ID : id);
-        Meta named = e.source == Source.BUNDLED && !e.target.isEmpty() ? metaOf.apply(e.target) : carrier;
+        Meta target = e.target.isEmpty() ? Meta.NONE : metaOf.apply(e.target);
+        Meta named = e.source == Source.BUNDLED && !e.target.isEmpty() ? target : carrier;
         boolean off = disabled(id);
-        boolean mismatch = e.status != Status.FAILED && off == (e.status == Status.LOADED);
+        // 装不上的(失败、目标模组不够新)翻开关、重启都对不上,不算等着重启
+        boolean mismatch = off ? e.status == Status.LOADED : e.status == Status.DISABLED;
         return new Plugin(id, named.name().isEmpty() ? id : named.name(), carrier.version(), carrier.authors(),
-                e.target, e.source, e.status, e.reason, off, mismatch,
+                e.target, e.requires, target.version(), e.source, e.status, e.reason, off, mismatch,
                 Collections.unmodifiableMap(new EnumMap<>(e.adds)));
     }
 }

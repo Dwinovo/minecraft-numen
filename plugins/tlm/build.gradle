@@ -83,7 +83,7 @@ dependencies {
     gametestCompileOnly sourceSets.main.output
     // 整个 Numen API(不是瘦 api jar):用例拉起同伴、按模型的样子调工具,和 Numen 的用例一样;运行时它就是 numen 那个模组
     gametestImplementation project(':numen-api:neoforge')
-    gametestImplementation "maven.modrinth:touhou-little-maid:${tlm_version}"
+    gametestImplementation "maven.modrinth:touhou-little-maid:${tlm_gametest_version}"
 }
 
 tasks.named('compileGametestJava') {
@@ -107,5 +107,5 @@ tasks.matching { it.name == 'runGameTestServer' }.configureEach {
 apply plugin: 'numen-bench'
 
 dependencies {
-    benchImplementation "maven.modrinth:touhou-little-maid:${tlm_version}"
+    benchImplementation "maven.modrinth:touhou-little-maid:${tlm_gametest_version}"
 }

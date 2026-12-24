@@ -41,8 +41,8 @@ final class SeatTransport implements ClientTransport {
         }
         String namespace = request.function().substring(0, request.function().indexOf('.'));
         if (!ClientMods.offeredToOwner(seat.owner, namespace)) {
-            done.accept(ApiReply.error(ErrorKind.NO_FUNCTION, request.function() + " needs the "
-                    + ClientMods.target(namespace) + " mod on your owner's client, and it is not installed there", null,
+            done.accept(ApiReply.error(ErrorKind.NO_FUNCTION, request.function() + " needs the mod "
+                    + ClientMods.target(namespace).wanted() + " on your owner's client, which does not have it", null,
                     null).toString());
             return;
         }

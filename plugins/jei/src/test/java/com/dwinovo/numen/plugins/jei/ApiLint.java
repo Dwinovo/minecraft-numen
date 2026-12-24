@@ -3,6 +3,7 @@ package com.dwinovo.numen.plugins.jei;
 import com.dwinovo.numen.plugins.minecraft.ApiLintReport;
 import com.dwinovo.numen.plugins.minecraft.NumenApiFixture;
 import com.dwinovo.numen.api.NumenPlugins;
+import com.dwinovo.numen.api.plugin.TargetMod;
 import com.dwinovo.numen.api.sdk.ApiTester;
 
 import java.io.IOException;
@@ -17,7 +18,7 @@ public class ApiLint {
 
     public static void main(String[] args) throws IOException, URISyntaxException {
         NumenApiFixture.install();
-        NumenJei.install(fluid -> 0);
+        NumenJei.install(fluid -> 0, TargetMod.anyVersion("jei"));
         List<ApiTester.Lint> lint = ApiTester.lint().stream().filter(l -> l.where().startsWith("jei.")).toList();
         ApiLintReport.write(lint);
     }

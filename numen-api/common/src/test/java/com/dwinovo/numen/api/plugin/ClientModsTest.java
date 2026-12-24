@@ -1,6 +1,7 @@
 package com.dwinovo.numen.api.plugin;
 
 import com.dwinovo.numen.api.owner.Presence;
+import com.dwinovo.numen.api.platform.TestPlatform;
 import com.dwinovo.numen.api.sdk.ApiDocs;
 import com.dwinovo.numen.api.sdk.ApiRegistry;
 import com.dwinovo.numen.api.sdk.ApiSearch;
@@ -44,7 +45,7 @@ class ClientModsTest {
     static void install() throws ClassNotFoundException {
         Class.forName(SdkFixture.class.getName());   // 夹具的初始化:引擎自己的几组登记好、模块库接好
         ApiRegistry.registerLibrary(NAMESPACE, "pad", "The pad of a client-only mod.", Pad.class);
-        ClientMods.declare(NAMESPACE, "gt_pad_mod");
+        ClientMods.declare(NAMESPACE, TargetMod.anyVersion("gt_pad_mod"));
         ClientMods.bindOwners(companion -> OWNER);
     }
 
@@ -94,6 +95,22 @@ class ClientModsTest {
         assertFalse(Presence.reported(OWNER, Presence.PROTOCOL + 1));
         assertFalse(Presence.ready(OWNER, Set.of(NAMESPACE)));
         assertFalse(Presence.hasClient(OWNER) || listed());
+    }
+
+    /** 客户端报到时只报接得上的:没装的、装了但不够新的都不报。 */
+    @Test
+    void aClientReportsOnlyTargetsThatAreInstalledAndNewEnough() {
+        ClientMods.declare("gtcm_old", new TargetMod("gt_old_mod", String.valueOf(TestPlatform.VERSION + 1)));
+        ClientMods.declare("gtcm_fits", new TargetMod("gt_fits_mod", String.valueOf(TestPlatform.VERSION)));
+        assertFalse(ClientMods.provided().contains("gtcm_fits"), "not installed yet");
+        TestPlatform.INSTALLED.addAll(Set.of("gt_old_mod", "gt_fits_mod"));
+        try {
+            assertTrue(ClientMods.provided().contains("gtcm_fits"));
+            assertFalse(ClientMods.provided().contains("gtcm_old"));
+            assertFalse(ClientMods.present("gtcm_old"), "its skills stay out of the owner's library too");
+        } finally {
+            TestPlatform.INSTALLED.clear();
+        }
     }
 
     @Test

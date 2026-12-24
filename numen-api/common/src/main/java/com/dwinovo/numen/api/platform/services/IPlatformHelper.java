@@ -14,6 +14,12 @@ public interface IPlatformHelper {
     /** 模组 {@code modId} 的版本号(成品里就是 gradle.properties 的 {@code version});没有这个模组是 {@code null}。 */
     String modVersion(String modId);
 
+    /**
+     * 装着的模组 {@code modId} 是不是 {@code version} 或更高;没有这个模组是否。版本号怎么比大小照加载器自己的规矩,
+     * 和它检查模组依赖时用的是同一套。
+     */
+    boolean modAtLeast(String modId, String version);
+
     /** 模组 {@code modId} 的显示名;没有这个模组是 {@code null}。 */
     String modName(String modId);
 

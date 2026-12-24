@@ -152,6 +152,7 @@ tasks.register('apiJar', Jar) {
     include 'com/dwinovo/numen/api/describe/**'         // "这是什么"的回答者(方块、实体、物品同一个样子)、问一圈的那一处与回答写成一行短话的那一处——插件自己写的"看"问同一处
     include 'com/dwinovo/numen/api/gear/**'
     include 'com/dwinovo/numen/api/plugin/PluginRoster*.class'  // NumenPlugins.admit 的参数类型 Source;联动型插件(含 Numen 的闸门)用它报到
+    include 'com/dwinovo/numen/api/plugin/TargetMod*.class'     // 联动的目标模组与最低版本:NumenPlugins.admit 与 registerForClientMod 的参数
     include 'com/dwinovo/numen/api/NumenPaths*.class'  // config/numen/ 的唯一答案(NumenApi.configDir 背后那个)
     include 'com/dwinovo/numen/api/agent/tool/api/**'  // per-call tool context
     include 'com/dwinovo/numen/api/agent/tool/**'      // tool contract + registration + Schema

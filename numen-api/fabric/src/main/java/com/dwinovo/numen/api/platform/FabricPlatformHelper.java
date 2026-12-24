@@ -2,6 +2,8 @@ package com.dwinovo.numen.api.platform;
 
 import com.dwinovo.numen.api.platform.services.IPlatformHelper;
 import net.fabricmc.loader.api.FabricLoader;
+import net.fabricmc.loader.api.VersionParsingException;
+import net.fabricmc.loader.api.metadata.version.VersionPredicate;
 
 public class FabricPlatformHelper implements IPlatformHelper {
 
@@ -31,6 +33,18 @@ public class FabricPlatformHelper implements IPlatformHelper {
     public String modVersion(String modId) {
         return FabricLoader.getInstance().getModContainer(modId)
                 .map(mod -> mod.getMetadata().getVersion().getFriendlyString()).orElse(null);
+    }
+
+    @Override
+    public boolean modAtLeast(String modId, String version) {
+        VersionPredicate wanted;
+        try {
+            wanted = VersionPredicate.parse(">=" + version);
+        } catch (VersionParsingException e) {
+            throw new IllegalArgumentException("not a version Fabric can compare: " + version, e);
+        }
+        return FabricLoader.getInstance().getModContainer(modId)
+                .map(mod -> wanted.test(mod.getMetadata().getVersion())).orElse(false);
     }
 
     @Override

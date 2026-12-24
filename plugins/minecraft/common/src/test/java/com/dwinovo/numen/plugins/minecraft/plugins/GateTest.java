@@ -2,6 +2,7 @@ package com.dwinovo.numen.plugins.minecraft.plugins;
 
 import com.dwinovo.numen.plugins.minecraft.NumenApiFixture;
 import com.dwinovo.numen.api.NumenPlugins;
+import com.dwinovo.numen.api.plugin.TargetMod;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -16,7 +17,7 @@ class GateTest {
         NumenApiFixture.install();
         boolean[] installed = {false};
 
-        new Gate(mod -> false, path -> null).open("gametest_absent_mod", "gt_absent", () -> () -> installed[0] = true);
+        new Gate(mod -> false, path -> null).open(TargetMod.anyVersion("gametest_absent_mod"), "gt_absent", () -> () -> installed[0] = true);
 
         assertFalse(installed[0], "the link was installed without its target");
         assertTrue(NumenPlugins.roster().plugins().stream().noneMatch(p -> p.id().equals("gt_absent")),

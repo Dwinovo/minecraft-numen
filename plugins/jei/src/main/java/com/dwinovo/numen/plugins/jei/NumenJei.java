@@ -1,6 +1,7 @@
 package com.dwinovo.numen.plugins.jei;
 
 import com.dwinovo.numen.api.NumenPlugins;
+import com.dwinovo.numen.api.plugin.TargetMod;
 
 /**
  * JEI 联动:主人客户端上的 JEI 对配方、用途与说明页的回答,是它自己的函数({@code jei.recipes}、{@code uses}、{@code info})。
@@ -14,9 +15,6 @@ public final class NumenJei {
     /** 这个联动在她的 API 里的名字空间。 */
     static final String NAMESPACE = "jei";
 
-    /** JEI 的模组 id。 */
-    static final String TARGET_MOD = "jei";
-
     private static volatile JeiHost host;
 
     private NumenJei() {}
@@ -26,10 +24,14 @@ public final class NumenJei {
         return host;
     }
 
-    /** 由 {@code Gate#openClientMod} 放行后调用,不问 JEI 在不在。 */
-    public static void install(JeiHost loader) {
+    /**
+     * 由 {@code Gate#openClientMod} 放行后调用,不问 JEI 在不在。
+     *
+     * @param target JEI,和从它的哪个版本起接得上:宿主的联动清单里写着
+     */
+    public static void install(JeiHost loader, TargetMod target) {
         host = loader;
-        NumenPlugins.registerForClientMod(NAMESPACE, TARGET_MOD, numen -> {
+        NumenPlugins.registerForClientMod(NAMESPACE, target, numen -> {
             numen.guide(JeiGuide.TEXT);
             numen.api(JeiApi.class);
         });
