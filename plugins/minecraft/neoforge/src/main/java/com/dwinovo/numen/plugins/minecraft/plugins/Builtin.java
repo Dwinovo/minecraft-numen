@@ -1,6 +1,7 @@
 package com.dwinovo.numen.plugins.minecraft.plugins;
 
 import com.dwinovo.numen.api.platform.Services;
+import com.dwinovo.numen.api.plugin.TargetMod;
 import com.dwinovo.numen.plugins.minecraft.Constants;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.ModList;
@@ -14,6 +15,10 @@ import java.nio.file.Path;
  * 集合用的。列在一处,"现在内嵌了哪些、各自要谁"一眼答得完。闸门本身三个加载器共用,
  * 见 {@link Gate}。
  *
+ * <h2>最低版本怎么定</h2>
+ * {@link TargetMod} 的第二项是联动接得上的最低版本:联动调用的目标模组的每个方法,从这个版本起到最新版都在。编译就对着它
+ * (gradle.properties 里的同一个版本),用了更新的接口编译当场不过;要用,两处一起抬高。
+ *
  * <h2>联动的类型只许出现在嵌套类里</h2>
  * 本类自己的方法(含 lambda 编译出来的合成方法)一个都不能提联动的类型:校验器为了核对
  * 参数类型会把它们提前加载,而开发运行(datagen、runClient)里联动不在类路径上——
@@ -26,15 +31,16 @@ public final class Builtin {
 
     public static void registerAll(IEventBus modBus) {
         Gate gate = new Gate(ModList.get()::isLoaded, inJar -> Services.platform().modResource(Constants.MOD_ID, inJar));
-        gate.open("curios", "curios", () -> com.dwinovo.numen.plugins.curios.NumenCurios::install);
-        gate.open("polymorph", "polymorph", () -> com.dwinovo.numen.plugins.polymorph.NumenPolymorph::install);
-        gate.openClientMod("litematica", "litematica", content -> () -> LitematicaOnNeoForge.install(content));
+        gate.open(new TargetMod("curios", "8.1.0"), "curios", () -> com.dwinovo.numen.plugins.curios.NumenCurios::install);
+        gate.open(new TargetMod("polymorph", "0.52.0"), "polymorph", () -> com.dwinovo.numen.plugins.polymorph.NumenPolymorph::install);
+        TargetMod forgematica = new TargetMod("forgematica", "0.1.4");
+        gate.openClientMod(forgematica, "litematica", content -> () -> LitematicaOnNeoForge.install(forgematica, content));
     }
 
     /** Litematica(NeoForge 上是 Forgematica)联动不需要加载器替它做什么事:函数都在主人的客户端上跑。 */
     private static final class LitematicaOnNeoForge {
-        static void install(Path content) {
-            com.dwinovo.numen.plugins.litematica.NumenLitematica.install(content);
+        static void install(TargetMod target, Path content) {
+            com.dwinovo.numen.plugins.litematica.NumenLitematica.install(target, content);
         }
     }
 }
