@@ -10,8 +10,11 @@ import java.util.concurrent.ConcurrentHashMap;
 /** 单测里的加载器:装了哪些模组由用例自己放进 {@link #INSTALLED};别的问题这里答不了。 */
 public final class TestPlatform implements IPlatformHelper {
 
-    /** 此刻"装着"的模组 id。 */
+    /** 此刻"装着"的模组 id;版本都是 {@link #VERSION}。 */
     public static final Set<String> INSTALLED = ConcurrentHashMap.newKeySet();
+
+    /** 装着的模组的版本:一个整数,比大小就按整数比。 */
+    public static final int VERSION = 5;
 
     @Override
     public String getPlatformName() {
@@ -35,7 +38,12 @@ public final class TestPlatform implements IPlatformHelper {
 
     @Override
     public String modVersion(String modId) {
-        return INSTALLED.contains(modId) ? "0" : null;
+        return INSTALLED.contains(modId) ? String.valueOf(VERSION) : null;
+    }
+
+    @Override
+    public boolean modAtLeast(String modId, String version) {
+        return INSTALLED.contains(modId) && VERSION >= Integer.parseInt(version);
     }
 
     @Override

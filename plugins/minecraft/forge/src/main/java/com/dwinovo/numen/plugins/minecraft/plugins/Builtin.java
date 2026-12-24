@@ -1,6 +1,7 @@
 package com.dwinovo.numen.plugins.minecraft.plugins;
 
 import com.dwinovo.numen.api.platform.Services;
+import com.dwinovo.numen.api.plugin.TargetMod;
 import com.dwinovo.numen.plugins.minecraft.Constants;
 import net.minecraftforge.eventbus.api.IEventBus;
 import net.minecraftforge.fml.ModList;
@@ -14,6 +15,10 @@ import net.minecraftforge.fml.ModList;
  *
  * <p>Forge 上只有 Curios、Polymorph 与 JEI:YSM、车万女仆、森罗厨房、FTB Quests 没有对应的构建,Forgematica 也没有 Forge 的版本。
  *
+ * <h2>最低版本怎么定</h2>
+ * {@link TargetMod} 的第二项是联动接得上的最低版本:联动调用的目标模组的每个方法,从这个版本起到最新版都在。编译就对着它
+ * (gradle.properties 里的同一个版本),用了更新的接口编译当场不过;要用,两处一起抬高。
+ *
  * <h2>联动的类型只许出现在嵌套类里</h2>
  * 本类自己的方法(含 lambda 编译出来的合成方法)一个都不能提联动的类型:校验器为了核对
  * 参数类型会把它们提前加载,而开发运行(datagen、runClient)里联动不在类路径上——
@@ -26,15 +31,16 @@ public final class Builtin {
 
     public static void registerAll(IEventBus modBus) {
         Gate gate = new Gate(ModList.get()::isLoaded, inJar -> Services.platform().modResource(Constants.MOD_ID, inJar));
-        gate.open("curios", "curios", () -> com.dwinovo.numen.plugins.curios.NumenCurios::install);
-        gate.open("polymorph", "polymorph", () -> com.dwinovo.numen.plugins.polymorph.NumenPolymorph::install);
-        gate.openClientMod("jei", "jei", () -> JeiOnForge::install);
+        gate.open(new TargetMod("curios", "6.1.0"), "curios", () -> com.dwinovo.numen.plugins.curios.NumenCurios::install);
+        gate.open(new TargetMod("polymorph", "0.50.0"), "polymorph", () -> com.dwinovo.numen.plugins.polymorph.NumenPolymorph::install);
+        TargetMod jei = new TargetMod("jei", "16.0.0.2");
+        gate.openClientMod(jei, "jei", () -> () -> JeiOnForge.install(jei));
     }
 
     /** JEI 联动要加载器答的一件事:流体成分在 Forge 上是 {@code FluidStack},数量直接是毫桶。 */
     private static final class JeiOnForge implements com.dwinovo.numen.plugins.jei.JeiHost {
-        static void install() {
-            com.dwinovo.numen.plugins.jei.NumenJei.install(new JeiOnForge());
+        static void install(TargetMod target) {
+            com.dwinovo.numen.plugins.jei.NumenJei.install(new JeiOnForge(), target);
         }
 
         @Override
