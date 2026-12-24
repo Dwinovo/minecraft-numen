@@ -612,7 +612,7 @@ public class ScriptGameTests {
                 .thenWaitUntil(() -> Checks.assertTrue(helper, refused.get() != null, "the refusal has not come back"))
                 .thenExecute(() -> {
                     String receipt = refused.get().receipt();
-                    Checks.assertTrue(helper, receipt.contains("no_function") && receipt.contains("needs the gametest_pad_mod mod"),
+                    Checks.assertTrue(helper, receipt.contains("no_function") && receipt.contains("needs the mod gametest_pad_mod on"),
                             "the missing mod was not named: " + receipt);
                     seat.pump();
                     Checks.assertTrue(helper, seat.clientCalls == 0, "a call for a mod the client lacks was sent to it");
