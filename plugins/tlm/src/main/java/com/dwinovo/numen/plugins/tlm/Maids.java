@@ -213,7 +213,7 @@ final class Maids {
                 points.isConfigured() ? Optional.of(new MaidApi.SchedulePoints(points.getWorkPos().immutable(),
                         points.getIdlePos().immutable(), points.getSleepPos().immutable(),
                         points.getDimension().toString())) : Optional.empty(),
-                preferences(maid), kinds(maid.getAvailableBackpackInv()), kinds(maid.getMaidBauble()),
+                preferences(maid), kinds(backpack(maid)), kinds(maid.getMaidBauble()),
                 maid.getExperience(), maid.getIsInvulnerable(),
                 BuiltInRegistries.ACTIVITY.getKey(maid.getScheduleDetail()).toString(), maid.isSleeping(),
                 Optional.ofNullable(maid.getTarget()).map(EntityInfo::of), tasks(maid));
@@ -471,10 +471,18 @@ final class Maids {
         GuiMoves.take(her, item, count, from);
     }
 
+    /**
+     * 她自己的格子与背包的那份存储。不用 {@code getAvailableBackpackInv()}(只给开放了的那几格):它交回的类型在车万女仆 1.5.1 换过,
+     * 对着一边编译的在另一边找不到它;没开放的格子放不进东西,两份里有的东西一样。
+     */
+    private static IItemHandler backpack(EntityMaid maid) {
+        return maid.getMaidInv();
+    }
+
     /** 女仆身上一共有几件 {@code item}:她自己的格子与背包、手里的、穿着的、饰品。 */
     static int carries(Entity entity, Item item) {
         EntityMaid maid = (EntityMaid) entity;
-        return count(maid.getAvailableBackpackInv(), item) + count(maid.getHandsInvWrapper(), item)
+        return count(backpack(maid), item) + count(maid.getHandsInvWrapper(), item)
                 + count(maid.getArmorInvWrapper(), item) + count(maid.getMaidBauble(), item);
     }
 
@@ -490,7 +498,7 @@ final class Maids {
     private static List<Slot> slots(ServerPlayer her, Entity entity, MaidApi.Place place) {
         EntityMaid maid = (EntityMaid) entity;
         IItemHandler of = switch (place) {
-            case BACKPACK -> maid.getMaidInv();
+            case BACKPACK -> backpack(maid);
             case MAINHAND, OFFHAND -> maid.getHandsInvWrapper();
             case HEAD, CHEST, LEGS, FEET -> maid.getArmorInvWrapper();
             case BAUBLE -> maid.getMaidBauble();
