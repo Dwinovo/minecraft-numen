@@ -4,6 +4,7 @@ import com.dwinovo.numen.api.platform.services.IPlatformHelper;
 import net.minecraftforge.fml.ModList;
 import net.minecraftforge.fml.loading.FMLEnvironment;
 import net.minecraftforge.fml.loading.FMLPaths;
+import org.apache.maven.artifact.versioning.DefaultArtifactVersion;
 
 /** Forge implementation of {@link IPlatformHelper}, against Forge's {@code ModList} / {@code FMLPaths} / {@code FMLEnvironment}. */
 public class ForgePlatformHelper implements IPlatformHelper {
@@ -32,6 +33,12 @@ public class ForgePlatformHelper implements IPlatformHelper {
     public String modVersion(String modId) {
         return ModList.get().getModContainerById(modId)
                 .map(mod -> mod.getModInfo().getVersion().toString()).orElse(null);
+    }
+
+    @Override
+    public boolean modAtLeast(String modId, String version) {
+        return ModList.get().getModContainerById(modId)
+                .map(mod -> mod.getModInfo().getVersion().compareTo(new DefaultArtifactVersion(version)) >= 0).orElse(false);
     }
 
     @Override
