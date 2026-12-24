@@ -22,6 +22,11 @@ def ftb = ["dev.ftb.mods:ftb-quests-neoforge:${ftb_quests_version}",
            "dev.ftb.mods:ftb-teams-neoforge:${ftb_teams_version}",
            "dev.ftb.mods:ftb-library-neoforge:${ftb_library_version}",
            "dev.architectury:architectury-neoforge:${architectury_version}"]
+// GameTest 跑的那一份:最新版(见 gradle.properties)
+def ftbInGameTest = ["dev.ftb.mods:ftb-quests-neoforge:${ftb_quests_gametest_version}",
+                     "dev.ftb.mods:ftb-teams-neoforge:${ftb_teams_gametest_version}",
+                     "dev.ftb.mods:ftb-library-neoforge:${ftb_library_gametest_version}",
+                     "dev.architectury:architectury-neoforge:${architectury_gametest_version}"]
 
 dependencies {
     // 瘦 api jar 取 common 那份:加载器的成品 jar 把内置的 Minecraft 插件(连同平铺在里面的本联动)内嵌进去,从它裁出来的瘦 jar 会让构建绕成环
@@ -90,7 +95,7 @@ dependencies {
     gametestCompileOnly sourceSets.main.output
     // 整个 Numen API(不是瘦 api jar):用例拉起同伴、调工具,和 Numen 的用例一样;运行时它就是 numen 那个模组
     gametestImplementation project(':numen-api:neoforge')
-    ftb.each { gametestImplementation(it) { transitive = false } }
+    ftbInGameTest.each { gametestImplementation(it) { transitive = false } }
 }
 
 tasks.named('compileGametestJava') {
