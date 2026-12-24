@@ -114,7 +114,7 @@ final class QuestBook {
 
     /** 一个任务摊开:书把详情藏到能开始的,只给到前置任务为止。 */
     private FtbqApi.Quest detail(Quest quest) {
-        String subtitle = QuestNames.parse(quest, quest.getRawSubtitle());
+        String subtitle = QuestNames.text(quest, quest.getRawSubtitle());
         boolean canStart = team.canStartTasks(quest);
         FtbqApi.Status status = team.isCompleted(quest) ? FtbqApi.Status.COMPLETED
                 : canStart ? FtbqApi.Status.WORKABLE : FtbqApi.Status.CANNOT_START;
@@ -198,7 +198,7 @@ final class QuestBook {
         }
         List<String> kept = new ArrayList<>();
         for (String raw : quest.getRawDescription()) {
-            String line = raw.equals(Quest.PAGEBREAK_CODE) ? "" : QuestNames.parse(quest, raw).strip();
+            String line = raw.equals(Quest.PAGEBREAK_CODE) ? "" : QuestNames.text(quest, raw).strip();
             if (!line.isEmpty()) {
                 kept.add(line);
             }

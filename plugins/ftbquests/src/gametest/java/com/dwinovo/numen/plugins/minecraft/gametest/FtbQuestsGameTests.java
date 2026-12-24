@@ -116,6 +116,33 @@ public class FtbQuestsGameTests {
         });
     }
 
+    /**
+     * 任务书把一个任务摊开时的副标题与正文:颜色码去掉、翻译键翻出来、JSON 写法读出文字;不是文字的行(图片)与分页记号不出现。
+     */
+    @GameTest(template = "floor16", timeoutTicks = 100, batch = BATCH)
+    public static void the_book_reads_a_quests_subtitle_and_description_as_plain_text(GameTestHelper helper) {
+        NumenPlayer her = keeper(helper, "gametest_ftbq_text_reader");
+        Fixture book = new Fixture("Mining");
+        Quest quest = book.quest("Diamond Hunt");
+        quest.setRawSubtitle("&6Dig {item.minecraft.diamond}");
+        quest.setRawDescription(java.util.List.of(
+                "Go &ldeep&r.",
+                "",
+                "{\"text\":\"Bring a \",\"extra\":[{\"translate\":\"item.minecraft.iron_pickaxe\"}]}",
+                "{@pagebreak}",
+                "{\"ftb:custom\":{\"type\":\"image\",\"image\":\"minecraft:textures/item/diamond.png\"}}",
+                "Watch for lava."));
+
+        succeedWhen(helper, () -> {
+            FtbqApi.Quest shown = QuestBookProbe.show(her, QuestObjectBase.getCodeString(quest));
+            helper.assertTrue("Dig Diamond".equals(shown.subtitle().orElse(null)), "the subtitle reads " + shown.subtitle());
+            helper.assertTrue("Go deep. Bring a Iron Pickaxe Watch for lava.".equals(shown.description().orElse(null)),
+                    "the description reads " + shown.description());
+            book.remove();
+            leave(helper, her);
+        });
+    }
+
     /** 交任务时她拿不出东西:回执里点的是任务书里的名字,三种标题都一样。 */
     @GameTest(template = "floor16", timeoutTicks = 100, batch = BATCH)
     public static void a_hand_in_with_nothing_to_hand_in_names_the_quest_as_the_book_does(GameTestHelper helper) {
