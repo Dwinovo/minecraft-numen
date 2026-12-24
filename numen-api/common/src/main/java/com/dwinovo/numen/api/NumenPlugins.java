@@ -14,6 +14,7 @@ import com.dwinovo.numen.api.plugin.PluginRoster;
 import com.dwinovo.numen.api.plugin.PluginRoster.Source;
 import com.dwinovo.numen.api.plugin.PluginRoster.Unloading;
 import com.dwinovo.numen.api.plugin.PluginSwitches;
+import com.dwinovo.numen.api.plugin.TargetMod;
 import net.minecraft.world.item.ItemStack;
 
 import java.nio.file.Path;
@@ -88,7 +89,7 @@ public final class NumenPlugins {
      * <ul>
      *   <li><b>登记在两侧无条件</b>。服务端装不装目标模组都登记,所以你的登记({@code NumenPlugin#setup})与函数签名里<b>不许出现目标模组的类</b>——
      *       服务端读签名、生成文档时会加载它们;碰目标模组的代码只放在函数体里被调用到的类里。</li>
-     *   <li><b>判据只有一处:主人的客户端。</b>客户端起来时问平台"{@code targetMod} 装了没有",装了就在报到时把 {@code namespace} 报给服务端
+     *   <li><b>判据只有一处:主人的客户端。</b>客户端起来时问平台"{@code targetMod} 装了没有、够不够新",接得上就在报到时把 {@code namespace} 报给服务端
      *       ({@link com.dwinovo.numen.api.plugin.ClientMods#provided}、{@code ClientCapsPayload})。服务端只读这份报告:主人的客户端没报,
      *       模型的 API 清单、帮助与技能表里就没有这个名字空间,调用它当场以 {@code no_function} 失败、说明缺的是哪个模组。</li>
      *   <li>主人换了客户端或中途装了目标模组,重新进服才刷新。</li>
@@ -96,12 +97,17 @@ public final class NumenPlugins {
      * 目标模组<b>两侧都装</b>的联动(它的函数有服务端的、客户端只是读界面)用 {@link #register} 加你自己的"目标在不在"的闸门,不用这个。
      *
      * @param namespace 你的名字空间,规矩同 {@link #register}
-     * @param targetMod 目标模组的 id,问平台({@code Services.platform().modName})用
+     * @param targetMod 目标模组,和你的联动从它的哪个版本起接得上
      */
-    public static void registerForClientMod(String namespace, String targetMod, NumenPlugin plugin) {
+    public static void registerForClientMod(String namespace, TargetMod targetMod, NumenPlugin plugin) {
         com.dwinovo.numen.api.sdk.ApiRegistry.checkNamespace(namespace);
         com.dwinovo.numen.api.plugin.ClientMods.declare(namespace, targetMod);
         register(namespace, plugin);
+    }
+
+    /** 同 {@link #registerForClientMod(String, TargetMod, NumenPlugin)},目标模组的任何版本都接。 */
+    public static void registerForClientMod(String namespace, String targetMod, NumenPlugin plugin) {
+        registerForClientMod(namespace, TargetMod.anyVersion(targetMod), plugin);
     }
 
     /**
@@ -123,6 +129,14 @@ public final class NumenPlugins {
      * <p>Numen 内嵌的联动由 Numen 的闸门报到({@link Source#BUNDLED});单独发布的联动插件报 {@link Source#JAR}。
      */
     public static boolean admit(Source source, String id, String targetMod) {
+        return ROSTER.admit(source, id, targetMod);
+    }
+
+    /**
+     * 同 {@link #admit(Source, String, String)},另写明联动从目标模组的哪个版本起接得上:这台机器上的那份低于它,就是 false,别再装;
+     * 花名册里这一行写着要哪个版本、现在是哪个,游戏照常启动。
+     */
+    public static boolean admit(Source source, String id, TargetMod targetMod) {
         return ROSTER.admit(source, id, targetMod);
     }
 
