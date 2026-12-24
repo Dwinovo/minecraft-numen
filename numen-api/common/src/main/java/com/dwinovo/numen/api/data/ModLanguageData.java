@@ -595,6 +595,7 @@ public final class ModLanguageData {
         public static final String PLUGIN_LOADED            = "numen.plugin.loaded";
         public static final String PLUGIN_DISABLED          = "numen.plugin.disabled";
         public static final String PLUGIN_CLIENT_ABSENT     = "numen.plugin.client_absent";
+        public static final String PLUGIN_TARGET_TOO_OLD    = "numen.plugin.target_too_old";
         public static final String PLUGIN_FAILED            = "numen.plugin.failed";
         public static final String PLUGIN_VERSION           = "numen.plugin.version";
         public static final String PLUGIN_AUTHORS           = "numen.plugin.authors";
@@ -1397,6 +1398,7 @@ public final class ModLanguageData {
         adder.add(Keys.PLUGIN_LOADED,          "loaded");
         adder.add(Keys.PLUGIN_DISABLED,        "off");
         adder.add(Keys.PLUGIN_CLIENT_ABSENT,   "%1$s is not installed on this computer");
+        adder.add(Keys.PLUGIN_TARGET_TOO_OLD,  "needs %1$s %2$s or newer, has %3$s");
         adder.add(Keys.PLUGIN_FAILED,          "failed to load");
         adder.add(Keys.PLUGIN_VERSION,         "Version %s");
         adder.add(Keys.PLUGIN_AUTHORS,         "By %s");
@@ -2242,6 +2244,7 @@ public final class ModLanguageData {
         adder.add(Keys.PLUGIN_LOADED,          "已加载");
         adder.add(Keys.PLUGIN_DISABLED,        "已关闭");
         adder.add(Keys.PLUGIN_CLIENT_ABSENT,   "这台电脑上没装 %1$s");
+        adder.add(Keys.PLUGIN_TARGET_TOO_OLD,  "需要 %1$s %2$s 以上,当前 %3$s");
         adder.add(Keys.PLUGIN_FAILED,          "加载失败");
         adder.add(Keys.PLUGIN_VERSION,         "版本 %s");
         adder.add(Keys.PLUGIN_AUTHORS,         "作者 %s");

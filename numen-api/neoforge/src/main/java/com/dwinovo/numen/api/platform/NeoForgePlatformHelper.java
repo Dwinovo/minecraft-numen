@@ -3,6 +3,7 @@ package com.dwinovo.numen.api.platform;
 import com.dwinovo.numen.api.platform.services.IPlatformHelper;
 import net.neoforged.fml.ModList;
 import net.neoforged.fml.loading.FMLLoader;
+import org.apache.maven.artifact.versioning.DefaultArtifactVersion;
 
 public class NeoForgePlatformHelper implements IPlatformHelper {
 
@@ -33,6 +34,12 @@ public class NeoForgePlatformHelper implements IPlatformHelper {
     public String modVersion(String modId) {
         return ModList.get().getModContainerById(modId)
                 .map(mod -> mod.getModInfo().getVersion().toString()).orElse(null);
+    }
+
+    @Override
+    public boolean modAtLeast(String modId, String version) {
+        return ModList.get().getModContainerById(modId)
+                .map(mod -> mod.getModInfo().getVersion().compareTo(new DefaultArtifactVersion(version)) >= 0).orElse(false);
     }
 
     @Override
