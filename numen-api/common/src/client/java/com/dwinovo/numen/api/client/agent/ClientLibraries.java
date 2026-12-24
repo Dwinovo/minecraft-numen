@@ -449,7 +449,7 @@ public final class ClientLibraries {
      * {@code ClientMods})。
      */
     public record Plugin(String id, String name, String version, List<String> authors, String target,
-                         PluginRoster.Source source, PluginRoster.Status status, String reason, boolean disabled,
+                         String requires, String targetVersion, PluginRoster.Source source, PluginRoster.Status status, String reason, boolean disabled,
                          boolean pending, boolean toggle, boolean clientMod, java.util.Map<PluginRoster.Kind, Integer> adds) {}
 
     /** 登记顺序。 */
@@ -464,7 +464,7 @@ public final class ClientLibraries {
                     adds.put(PluginRoster.Kind.valueOf(add.getKey().toUpperCase(java.util.Locale.ROOT)),
                             add.getValue().getAsInt()));
             out.add(new Plugin(text(o, "id"), text(o, "name"), text(o, "version"), List.copyOf(authors),
-                    text(o, "target"), PluginRoster.Source.valueOf(text(o, "source").toUpperCase(java.util.Locale.ROOT)),
+                    text(o, "target"), text(o, "requires"), text(o, "targetVersion"), PluginRoster.Source.valueOf(text(o, "source").toUpperCase(java.util.Locale.ROOT)),
                     PluginRoster.Status.valueOf(text(o, "status").toUpperCase(java.util.Locale.ROOT)),
                     text(o, "reason"), flag(o, "disabled"), flag(o, "pending"), flag(o, "toggle"), flag(o, "clientMod"),
                     java.util.Collections.unmodifiableMap(adds)));
