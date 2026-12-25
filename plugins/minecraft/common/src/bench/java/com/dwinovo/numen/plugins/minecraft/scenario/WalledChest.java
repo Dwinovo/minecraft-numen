@@ -84,6 +84,7 @@ public final class WalledChest implements Scenario {
         BlockPos chest = scene.pos(CHEST);
         String cell = "{x = " + chest.getX() + ", y = " + chest.getY() + ", z = " + chest.getZ() + "}";
         return """
+                minecraft.walk(%1$s, 4)
                 minecraft.take(%1$s, "minecraft:diamond")""".formatted(cell);
     }
 }
