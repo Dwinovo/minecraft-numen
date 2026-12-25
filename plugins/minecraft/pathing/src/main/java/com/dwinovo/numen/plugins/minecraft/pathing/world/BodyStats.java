@@ -40,6 +40,11 @@ public record BodyStats(EntityDimensions standing, double stepHeight,
 
     /** 站在 {@code (x, z)} 这一列、脚在 {@code feetY} 时眼睛的位置(列中心)。 */
     public Vec3 eye(int x, double feetY, int z) {
-        return new Vec3(x + 0.5, feetY + eyeHeight(), z + 0.5);
+        return eye(eyeHeight(), x, feetY, z);
+    }
+
+    /** 同 {@link #eye(int, double, int)},只知道眼睛离脚底 {@code eyeHeight}、手上没有整份身体的一方用。 */
+    public static Vec3 eye(double eyeHeight, int x, double feetY, int z) {
+        return new Vec3(x + 0.5, feetY + eyeHeight, z + 0.5);
     }
 }
