@@ -14,7 +14,7 @@ import com.dwinovo.numen.api.sdk.ServerCall;
 
 /**
  * {@code minecraft.build}:把一串格变成要盖的样子。要盖的样子({@link Design})是一串格(Cells,{@code minecraft.shape} 画的,或任何
- * 一串 Block)。{@code place} 整份走一遍(站不住的排到队尾、只重试一次):她站在原地放,不看离得多远;没放好的在回执里报给模型,要不要再来一轮
+ * 一串 Block)。{@code place} 整份走一遍(站不住的排到队尾、只重试一次):她走到跟前放,走不到就从站着的地方放完;没放好的在回执里报给模型,要不要再来一轮
  * 由模型自己定。{@code diff} 只读,数还差什么、要花什么。
  */
 public final class BuildApi {
@@ -36,12 +36,11 @@ public final class BuildApi {
             + "{name = \"oak_stairs[facing=east]\", pos = {x = 101, y = 64, z = -20}}})")
     @Example("minecraft.build({{name = \"crafting_table\", pos = {x = 101, y = 64, z = -20}}})")
     @Note("It walks you there and along the site: lower layers first and, within a layer, the cells nearest you first; "
-            + "when the next one is more than five blocks away horizontally (sixteen in creative), or you stand in it, you "
-            + "walk up to it. How "
-            + "high it is does not matter, so there is no need for scaffolding. It never digs, and the walking changes "
-            + "no blocks and goes through no door of the design. Where there is no way to walk there, the rest is placed from where you stand, however far it "
-            + "is and whatever lies in between, and the message says so. You end up near the last cells (`at`), which "
-            + "may be inside what you built.")
+            + "when the next one is more than five blocks away horizontally (sixteen in creative), or your body is in "
+            + "its way, you walk up to it. How high it is does not matter, so there is no need for scaffolding. It never "
+            + "digs, and the walking changes no blocks and goes through no door of the design. Where there is no way to "
+            + "walk there, the rest is placed from where you stand, however far it is and whatever lies in between, and "
+            + "the message says so. You end up near the last cells (`at`), which may be inside what you built.")
     @Note("Survival places about ten cells a second, creative thirty a tick; walking comes on top. Then it returns "
             + "what it placed and what is left, with the reason for each cell that did not go in. "
             + "`minecraft.build_diff` says what is still to do; whether to go over what is left again is yours to "
