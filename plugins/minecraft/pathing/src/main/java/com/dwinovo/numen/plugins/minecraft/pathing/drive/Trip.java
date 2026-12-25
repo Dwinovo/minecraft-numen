@@ -292,8 +292,12 @@ public final class Trip {
         if (Double.isFinite(result.startEstimate())) {
             allowance.begun(result.startEstimate(), search.advance());
         }
+        if (result.arrived()) {
+            allowance.found();
+        }
         breathless |= result.breathless();
-        boolean learned = memory.raise(result.raised());
+        // 抬高的估价是对着搜的那个目标算的。搜索飞着的时候目标换了,就不记到新目标头上;再搜也不是同一次搜索,算有变化
+        boolean learned = !search.goal().equals(goal) || memory.raise(result.raised());
         if (purpose == Purpose.NEXT) {
             if (result.stop() == SearchResult.Stop.EXHAUSTED) {
                 // 从路线的终点往外走得到的地方都搜过了,没有目标:那里是死路,记进记忆了(估价无穷大)。身体还没走进去,
@@ -399,6 +403,7 @@ public final class Trip {
     private void arrivedAt(Standing here) {
         course.clear();
         course.install(new Route(here.node(), here.stance(), List.of()), true);
+        allowance.found();
     }
 
     /** 换成一条新路线,从第一步起;{@code arrived}:终点在目标里。 */
@@ -441,10 +446,14 @@ public final class Trip {
     }
 
     /**
-     * 换目标(跟着的东西挪了):在走的这条路原本到得了目标,而它的终点在新目标里还算数、停在那儿没变贵
-     * ({@link Goal#keepsStop}),就照走;否则调用方该扔掉它({@code false}),从身体脚下按新目标重搜,旧路打折,在飞的搜索作废。手上
-     * 还没有路、从脚下的搜索在飞时,让它搜完,交回来的路走到终点再按那时的目标判。交进来的还是同一个目标(目标是值,每刻重编一次
-     * 也相等),什么都不变。
+     * 换目标(跟着的东西挪了)。交进来的还是同一个目标(目标是值,每刻重编一次也相等),什么都不变。换了,在走的路作不作数只看它原来
+     * 到不到得了目标(Baritone 的 {@code PathingControlManager.revalidateGoal} 同一条规则):
+     * <ul>
+     *   <li>原来到得了:终点在新目标里还算数、停在那儿没变贵({@link Goal#keepsStop})就照走;不算数了,调用方该扔掉它({@code false}),
+     *       从身体脚下按新目标重搜,旧路打折,在飞的搜索作废;</li>
+     *   <li>原来就到不了(半程路线,或手上还没有路):本来只是朝那边推进一截,目标挪了照样是。路接着走,在飞的搜索让它搜完、照常接上,
+     *       再往下搜的朝新目标。目标每刻都在动时,动一次就扔掉重派,从脚下的那次永远搜不完,她就一直站着。</li>
+     * </ul>
      *
      * @return 在走的路与在飞的搜索照旧
      */
@@ -454,25 +463,16 @@ public final class Trip {
         }
         Goal before = goal;
         goal = next;
-        // 抬高过的估价是对着旧目标算的;这一趟的总预算也按新目标的远近重定
+        // 抬高过的估价是对着旧目标算的;花掉的预算还算不算,由 Allowance 按找没找到过到得了的路定
         memory.forgetRaised();
-        allowance.restart();
+        allowance.retargeted();
         breathless = false;
-        if (course.isEmpty() && pending != null) {
-            // 手上没有路、从脚下的搜索还在飞:让它搜完。跟着会动的东西时目标每刻都变,变一次就作废重派的话,在飞的那一次永远
-            // 搜不完,她就一直站着;交回来的路照走,走到终点按那时的目标判,不在里面就从那儿重搜
-            PathLog.debug("{} goal changed {} -> {}; waiting for the search in flight", who, before, next);
-            return true;
-        }
-        BlockPos end = course.end();
-        Stance endStance = course.endStance();
-        if (course.complete() && end != null && endStance != null && Goal.keepsStop(world, before, next, end, endStance)) {
-            PathLog.debug("{} goal changed {} -> {}; the end of the route being walked still counts, carrying on", who, before, next);
-            return true;
-        }
+        boolean keeps = !course.complete() || Goal.keepsStop(world, before, next, course.end(), course.endStance());
         // 跟随、战斗走位的目标随对方挪动一再换,记 DEBUG;换了之后的搜索照常记 INFO
-        PathLog.debug("{} goal changed {} -> {}; re-searching from the body", who, before, next);
-        return false;
+        PathLog.debug("{} goal changed {} -> {}; {}", who, before, next, !keeps ? "the route's end no longer counts, re-searching from the body"
+                : course.complete() ? "the end of the route being walked still counts, carrying on"
+                : "no route to it yet, carrying on with what there is");
+        return keeps;
     }
 
     boolean goalHas(BlockPos node, Stance stance) {
