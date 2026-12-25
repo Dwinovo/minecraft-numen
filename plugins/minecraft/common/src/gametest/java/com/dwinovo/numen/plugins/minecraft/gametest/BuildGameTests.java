@@ -226,8 +226,7 @@ public class BuildGameTests {
     }
 
     /**
-     * 被外力挪进要盖的格里:一块 8×8 的圆石平台,头一刻放下三十格,她被推进还没放的一格里;那一格放不了,回执如实说是她自己站在里面;
-     * 施工不替她挪开,走出来({@code minecraft.walk})再放一遍,把它补上。
+     * 被外力挪进要盖的格里:一块 8×8 的圆石平台放到一半,她被推进还没放的一格里;轮到那一格时她自己走出来再放,一遍放齐。
      */
     @GameTest(template = "floor20", timeoutTicks = 600, batch = "numen_build")
     public static void build_finishes_the_cells_she_was_pushed_into(GameTestHelper helper) {
@@ -255,26 +254,12 @@ public class BuildGameTests {
             build.companion().teleportTo(target.getX() + 0.5, target.getY(), target.getZ() + 0.5);
             shovedInto[0] = target;
         });
-        ToolRun[] again = {null};
         succeedWhen(helper, () -> {
             helper.assertTrue(shovedInto[0] != null, "she was never pushed in - the case did not run");
-            helper.assertTrue(build.run().done(), "the first pass has not finished");
-            if (again[0] == null) {
-                // 第一遍收场了,那格没放;模型看回执,走出来再放一遍
-                var unplaced = build.run().result(BuildCompanionTask.Placed.class).unplaced();
-                helper.assertTrue(unplaced.size() == 1 && unplaced.get(0).kind().equals("blocked_by_entity")
-                                && unplaced.get(0).first().equals(List.of(shovedInto[0]))
-                                && unplaced.get(0).says().contains("you are standing in it"),
-                        "the cell she stands in is not the one group left, said to be hers: " + unplaced);
-                again[0] = lua(build.companion(), "minecraft.walk(" + at(helper, new BlockPos(2, 2, 2)) + ")\n"
-                        + "minecraft.build(" + cobbleBox(8, 1, 8).apply(helper.absolutePos(new BlockPos(8, 2, 8))) + ")");
-                helper.fail("the first pass is over; stepping out and going over what is left once more");
-            }
-            helper.assertTrue(again[0].done(), "the second pass has not finished");
-            helper.assertTrue(again[0].ranToTheEnd(), "stepping out and placing again failed: " + again[0].receipt());
+            helper.assertTrue(build.run().done(), "the build has not finished");
             for (BlockPos cell : build.cells()) {
                 helper.assertTrue(level.getBlockState(cell).is(Blocks.COBBLESTONE),
-                        "structure incomplete at " + cell.toShortString());
+                        "structure incomplete at " + cell.toShortString() + ": " + build.run().outcome());
             }
             CompanionFactory.despawn(level.getServer(), build.companion());
         });
@@ -559,30 +544,120 @@ public class BuildGameTests {
     }
 
     /**
-     * 要盖的格离她十几格远:她站在原地把九格圆石放齐,一步没挪,圆石按格扣。
+     * 要盖的格离她十几格远:她走到跟前才放第一块,放的时候离每一块水平都不超过五格;九格圆石放齐,按格扣,回执说她现在站在哪。
      */
-    @GameTest(template = "floor16", timeoutTicks = 200, batch = "numen_build")
-    public static void far_cells_are_placed_from_where_she_stands(GameTestHelper helper) {
+    @GameTest(template = "floor16", timeoutTicks = 300, batch = "numen_build")
+    public static void far_cells_are_placed_after_walking_up_to_them(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         NumenPlayer companion = spawnAt(helper, "gametest_far_builder", new BlockPos(1, 2, 1), false);
         companion.getInventory().add(new ItemStack(Items.COBBLESTONE, 9));
         BlockPos o = helper.absolutePos(new BlockPos(11, 2, 11));
-        Vec3 stood = companion.position();
+        ToolRun build = lua(companion, "minecraft.build(minecraft.shape.cuboid(" + xyz(o) + ", " + xyz(o.offset(2, 0, 2))
+                + "):set(\"cobblestone\"))");
+        List<BlockPos> seen = new ArrayList<>();
+        String[] tooFar = {null};
+        helper.onEachTick(() -> BlockPos.betweenClosedStream(o, o.offset(2, 0, 2)).map(BlockPos::immutable)
+                .filter(p -> !seen.contains(p) && level.getBlockState(p).is(Blocks.COBBLESTONE)).forEach(p -> {
+                    seen.add(p);
+                    double away = Math.hypot(p.getX() + 0.5 - companion.getX(), p.getZ() + 0.5 - companion.getZ());
+                    // 五格按脚所在的格量;她在格里站偏一点,按身体位置量最多多出不到一格
+                    if (away > 6 && tooFar[0] == null) {
+                        tooFar[0] = p.toShortString() + " was placed from " + away + " blocks away";
+                    }
+                }));
+
+        succeedWhen(helper, () -> {
+            helper.assertTrue(build.done(), "minecraft.build has not finished");
+            helper.assertTrue(build.succeeded(), "building a far spot failed: " + build.outcome());
+            var result = build.result(BuildCompanionTask.Placed.class);
+            helper.assertTrue(seen.size() == 9 && result.placed() == 9
+                            && companion.getInventory().countItem(Items.COBBLESTONE) == 0,
+                    "the nine cells were not all placed, or the cobblestone does not match: " + build.outcome());
+            helper.assertTrue(tooFar[0] == null, tooFar[0]);
+            helper.assertTrue(result.at().isPresent() && result.at().get().distManhattan(companion.blockPosition()) <= 1,
+                    "the receipt does not say where she stands: " + result.at() + ", she is at " + companion.blockPosition());
+            CompanionFactory.despawn(level.getServer(), companion);
+        });
+    }
+
+    /**
+     * 走不到工地跟前:她关在石头围起来的一格里,要盖的格在外面。没有路不是停工的理由:从站着的地方放齐,她没动围墙、没挪地方,
+     * 回执说清是隔着放的。
+     */
+    @GameTest(template = "floor16", timeoutTicks = 300, batch = "numen_build")
+    public static void cells_she_cannot_walk_up_to_are_placed_from_where_she_stands(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos cage = new BlockPos(2, 2, 2);
+        List<BlockPos> bars = new ArrayList<>();
+        for (net.minecraft.core.Direction side : net.minecraft.core.Direction.Plane.HORIZONTAL) {
+            bars.add(cage.relative(side));
+            bars.add(cage.relative(side).above());
+        }
+        bars.add(cage.above(2));
+        bars.forEach(p -> helper.setBlock(p, Blocks.STONE));
+        NumenPlayer companion = spawnAt(helper, "gametest_caged_builder", cage, false);
+        companion.getInventory().add(new ItemStack(Items.COBBLESTONE, 9));
+        BlockPos o = helper.absolutePos(new BlockPos(11, 2, 11));
         ToolRun build = lua(companion, "minecraft.build(minecraft.shape.cuboid(" + xyz(o) + ", " + xyz(o.offset(2, 0, 2))
                 + "):set(\"cobblestone\"))");
 
         succeedWhen(helper, () -> {
             helper.assertTrue(build.done(), "minecraft.build has not finished");
-            helper.assertTrue(build.succeeded(), "place from afar failed: " + build.outcome());
-            var result = build.result(BuildCompanionTask.Placed.class);
+            helper.assertTrue(build.succeeded(), "building from inside the cage failed: " + build.outcome());
             helper.assertTrue(BlockPos.betweenClosedStream(o, o.offset(2, 0, 2))
-                            .allMatch(p -> level.getBlockState(p).is(Blocks.COBBLESTONE))
-                            && companion.getInventory().countItem(Items.COBBLESTONE) == 0,
-                    "the nine cells were not all placed, or the cobblestone does not match: " + build.outcome());
-            helper.assertTrue(result.placed() == 9, "the nine cells should all be placed: " + build.outcome());
-            helper.assertTrue(companion.position().equals(stood), "she moved to place them: from " + stood + " to "
-                    + companion.position());
+                    .allMatch(p -> level.getBlockState(p).is(Blocks.COBBLESTONE)), "not all placed: " + build.outcome());
+            bars.forEach(p -> helper.assertBlockPresent(Blocks.STONE, p));
+            helper.assertTrue(companion.blockPosition().equals(helper.absolutePos(cage)), "she left the cage");
+            helper.assertTrue(build.task().getResult().message().contains("could not walk up to all of it"),
+                    "the receipt does not say it was placed from afar: " + build.task().getResult().message());
             CompanionFactory.despawn(level.getServer(), companion);
+        });
+    }
+
+    /**
+     * 盖好的门是关着的:一道横贯场地的墙正中一扇门,两格高的墙砌好之后那头还有一格要放,过去的路只有这扇门。她不从自己刚装的门里走,那一格
+     * 照样放好,门按图纸关着。
+     */
+    @GameTest(template = "floor16", timeoutTicks = 600, batch = "numen_build")
+    public static void she_does_not_walk_through_the_door_she_just_built(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        NumenPlayer companion = spawnAt(helper, "gametest_porter", new BlockPos(8, 2, 4), false);
+        companion.getInventory().add(new ItemStack(Items.COBBLESTONE, 32));
+        companion.getInventory().add(new ItemStack(Items.OAK_DOOR));
+        BlockPos door = helper.absolutePos(new BlockPos(8, 2, 7));
+        BlockPos beyond = helper.absolutePos(new BlockPos(8, 3, 14));
+        ToolRun build = lua(companion, "minecraft.build(minecraft.shape.cuboid(" + at(helper, new BlockPos(1, 2, 7)) + ", "
+                + at(helper, new BlockPos(14, 3, 7)) + "):set(\"cobblestone\"):union({{name = \"oak_door[facing=south]\", pos = "
+                + xyz(door) + "}, {name = \"cobblestone\", pos = " + xyz(beyond) + "}}))");
+
+        succeedWhen(helper, () -> {
+            helper.assertTrue(build.done(), "minecraft.build has not finished");
+            helper.assertTrue(build.succeeded(), "build failed: " + build.outcome());
+            helper.assertTrue(level.getBlockState(beyond).is(Blocks.COBBLESTONE), "the cell beyond the wall is missing: "
+                    + build.outcome());
+            BlockState hung = level.getBlockState(door);
+            helper.assertTrue(hung.is(Blocks.OAK_DOOR) && !hung.getValue(
+                            net.minecraft.world.level.block.state.properties.BlockStateProperties.OPEN),
+                    "the door is not there or was left open: " + hung);
+            CompanionFactory.despawn(level.getServer(), companion);
+        });
+    }
+
+    /**
+     * 站在要盖的地方中间开工:一块 9×9 的平台,她正站在正中那一格。周围放完、最后从那一格里走出来把它补上,一格不缺。
+     */
+    @GameTest(template = "floor16", timeoutTicks = 500, batch = "numen_build")
+    public static void a_platform_she_stands_in_the_middle_of_is_finished(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Raised build = placeCells(helper, "gametest_middle", new BlockPos(7, 2, 7), new BlockPos(3, 2, 3),
+                cobbleBox(9, 1, 9), boxCells(new BlockPos(3, 2, 3), 9, 1, 9, false), 2);
+        succeedWhen(helper, () -> {
+            helper.assertTrue(build.run().done(), "the build has not finished");
+            for (BlockPos cell : build.cells()) {
+                helper.assertTrue(level.getBlockState(cell).is(Blocks.COBBLESTONE),
+                        "structure incomplete at " + cell.toShortString() + ": " + build.run().outcome());
+            }
+            CompanionFactory.despawn(level.getServer(), build.companion());
         });
     }
 
@@ -794,7 +869,7 @@ public class BuildGameTests {
     }
 
     /**
-     * 生存模式砌一块 12×12 的圆石平台,头一刻放下三十格后主人按停止:活按主人停止收场;停下之后不再多砌一格,
+     * 生存模式砌一块 12×12 的圆石平台,放下几格后主人按停止:活按主人停止收场;停下之后不再多砌一格,
      * 背包里少掉的圆石正好是砌上去的格数。
      */
     @GameTest(template = "floor16", timeoutTicks = 200, batch = "numen_build")
