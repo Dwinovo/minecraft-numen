@@ -33,7 +33,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * 对一个目标做一件事({@link StationTaskRecord}):右键它是一件子活(走过去、过权限层、按下去,和 {@code minecraft.use_block} 同一件),
+ * 对一个目标做一件事({@link StationTaskRecord}):右键它是一件子活(够得着才点、过权限层、按下去,和 {@code minecraft.use_block} 同一件),
  * 界面开了就一步步做——搬东西的每一步也是子活(能不能动里面的东西问在右键那一下,界面开了之后不再问),当场做完的事直接做——收场时把界面合上:
  * 做成了、失败了、被叫停了都合。子活的账(路上挖的放的、主人点过的头)并进这件活,回执里说一次。
  *
@@ -73,12 +73,14 @@ public final class StationCompanionTask<V> extends AbstractCompanionTask<Station
     }
 
     /**
-     * 开工之前就判得了的:这一格得是打得开界面的东西(否则右键下去手里的方块会被放上去),要放的东西她得带着。
+     * 开工之前就判得了的:这一格她得够得着,得是打得开界面的东西(否则右键下去手里的方块会被放上去),要放的东西她得带着。
      */
     @Override
     protected List<Precondition> preconditions() {
         List<Precondition> checks = new ArrayList<>();
         if (r.block != null) {
+            // 够不着的那一格不往下看:它的区块多半没加载。半空里判不了,留给右键那件子活等她站稳再判
+            checks.add(() -> bodySettled() ? Precondition.outOfReach(player, r.block) : null);
             checks.add(() -> {
                 BlockState state = player.level().getBlockState(r.block);
                 return state.hasBlockEntity() || state.getMenuProvider(player.level(), r.block) != null ? null

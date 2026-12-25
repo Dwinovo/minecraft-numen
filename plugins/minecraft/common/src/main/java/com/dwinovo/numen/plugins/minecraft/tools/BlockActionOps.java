@@ -9,6 +9,7 @@ import com.dwinovo.numen.api.sdk.EntityRef;
 import com.dwinovo.numen.api.sdk.ServerCall;
 import com.dwinovo.numen.api.sdk.Target;
 import com.dwinovo.numen.plugins.minecraft.task.MouseButton;
+import com.dwinovo.numen.plugins.minecraft.task.base.Precondition;
 import com.dwinovo.numen.plugins.minecraft.task.dig.DigCompanionTask;
 import com.dwinovo.numen.plugins.minecraft.task.dig.DigTaskRecord;
 import com.dwinovo.numen.plugins.minecraft.task.interact.InteractAtTaskRecord;
@@ -35,6 +36,11 @@ public final class BlockActionOps {
 
     /** dig 一次至多挖几格:帮助与快捷工具的 schema 写的范围就是它;读参数不查范围,受理时按它夹。 */
     public static final int MAX_DIG_COUNT = 256;
+
+    /** 帮助里的一条:伸手做的函数都不走路。点一下的、在工作方块上做事的,用的是同一句。 */
+    public static final String STAND_FIRST = "It does not walk: get within reach first, `minecraft.walk(block, "
+            + Precondition.CLOSE + ")` or `minecraft.walk(entity)`. Out of reach it fails at once (out_of_reach), "
+            + "touching nothing, and its hint is the walk to make.";
 
     /**
      * {@code dig}:挖点名的几格里要挖的,她站在原地手够得着的那些;{@code count} 可选,至多挖几格。点名的 Block 带着当时那里的方块,
