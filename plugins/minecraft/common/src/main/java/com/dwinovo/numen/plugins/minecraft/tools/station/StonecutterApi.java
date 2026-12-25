@@ -14,6 +14,7 @@ import com.dwinovo.numen.api.sdk.ServerCall;
 import com.dwinovo.numen.api.sdk.StackRef;
 import com.dwinovo.numen.script.ApiError;
 import com.dwinovo.numen.script.ErrorKind;
+import com.dwinovo.numen.plugins.minecraft.tools.BlockActionOps;
 import com.dwinovo.numen.plugins.minecraft.task.station.StationTaskRecord.Deed;
 import com.dwinovo.numen.plugins.minecraft.task.station.StationTaskRecord.Move;
 import net.minecraft.core.BlockPos;
@@ -57,9 +58,10 @@ public final class StonecutterApi {
     @Fn("Cut an item you carry into another at a stonecutter.")
     @Example("minecraft.stonecutter_cut({x = 120, y = 64, z = -35}, \"minecraft:stone\", \"minecraft:stone_bricks\", 16)")
     @Example("minecraft.stonecutter_cut({x = 120, y = 64, z = -35}, \"minecraft:oak_planks\", \"minecraft:oak_slab\")")
-    @Note("Walks up to the stonecutter when it is out of reach, puts the items in, cuts them all and takes what was "
+    @Note(BlockActionOps.STAND_FIRST)
+    @Note("Puts the items in, cuts them all and takes what was "
             + "cut; items left uncut (your inventory filled up) come back to you.")
-    @Note("Returns how many of result came out. When the item cannot be cut into result it fails before walking, "
+    @Note("Returns how many of result came out. When the item cannot be cut into result it fails before opening it, "
             + "listing what it can be cut into.")
     @SeeAlso("minecraft.recipes")
     public static Pending<Integer> stonecutterCut(ServerCall call, Cut args) {

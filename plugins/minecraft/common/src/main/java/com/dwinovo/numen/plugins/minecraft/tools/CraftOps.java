@@ -46,7 +46,7 @@ import java.util.Optional;
  * from milk) and container-observing mods all see a normal player crafting — items never appear out of thin air.
  *
  * <p>The grid is the one of the menu the caller hands in: her own 2x2 ({@code inventoryMenu}), or the one a crafting
- * table opened inside the job that walks to it and closes it again ({@code minecraft.craft} with {@code at}).
+ * table opened inside the job that clicks it and closes it again ({@code minecraft.craft} with {@code at}).
  * Which recipe to use and finding a crafting table are the Lua module {@code minecraft.make}'s; the recipe facts it
  * decides with (the smallest grid a recipe fits, what she is short of) are read here, from the same plan the craft
  * lays out.
@@ -136,7 +136,7 @@ public final class CraftOps {
     }
 
     /**
-     * 走到工作台之前就判得了的:有没有这条合成配方、她背着的料够不够合一次。不够当场按缺料失败,数据里是缺的那几样;不碰任何格子。
+     * 开工作台之前就判得了的:有没有这条合成配方、她背着的料够不够合一次。不够当场按缺料失败,数据里是缺的那几样;不碰任何格子。
      */
     public static void ready(ResourceLocation id, NumenPlayer self) {
         ServerLevel level = self.serverLevel();
