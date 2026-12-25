@@ -37,7 +37,7 @@ public final class BuildOrder {
 
     /**
      * 施工顺序:低层先(下面盖好了上面才有依托),同一层里离 {@code feet}(她的脚所在的那一格)近的先,只量水平——与 {@link Pace#reach}
-     * 同一把尺子,所以她走到够得着某一格的地方之后,排在最前的那一格一定也够得着。她身体占着的格({@code occupied})放在这一层的
+     * 同一把尺子,所以她走到够得着某一格的地方之后,排在最前的那一格一定也够得着。她自己挡着的格({@code occupied})放在这一层的
      * 最后:得先从里面走出来才放得了,别的都放完了再为它挪一步。末两项只为顺序完全确定。
      */
     public static Comparator<BuildTaskRecord.Target> from(BlockPos feet, Predicate<BlockPos> occupied) {
