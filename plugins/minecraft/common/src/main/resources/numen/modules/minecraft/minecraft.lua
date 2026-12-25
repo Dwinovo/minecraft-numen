@@ -99,8 +99,8 @@ end
 ---(minecraft.use_block), watch the bobber (minecraft.watch, its in_water and bite) until it lies in water and then
 ---until a fish bites, reel in at the bite (minecraft.use_item) and return what came into your pack. One cast per call; a
 ---line of yours still out from before is reeled in first. It does not pick where to stand or which water: stand with
----the water cell within reach (about 4 blocks) and a clear line to it, since a click on a cell out of reach walks you
----up to it, into the water when that is the way. A bobber that does not come to rest in water within 5 seconds (it
+---the water cell within reach (about 4 blocks) and a clear line to it; out of reach it raises out_of_reach and casts
+---nothing. A bobber that does not come to rest in water within 5 seconds (it
 ---landed on the shore, hit a block, or caught on an entity) raises failed; no bite within opts.timeout seconds
 ---(default 90) raises timeout; both reel the line in first. A catch that did not reach you is not in the result: it
 ---lies where it landed, where minecraft.entities("item") lists it and minecraft.walk(item) picks it up. A stop
@@ -219,10 +219,14 @@ local function beside()
   raise("failed", "no free cell beside you to put a crafting table down on", "step onto open ground and try again")
 end
 
--- the cell of a crafting table to craft at: the nearest within 16 blocks, or one you carry put down beside you
+-- the cell of a crafting table within reach: the nearest within 16 blocks, walked up to when it is out of reach, or one
+-- you carry put down beside you
 local function table_cell()
   local found = minecraft.find_block("minecraft:crafting_table", {radius = 16})
   if found then
+    if not minecraft.block(found).in_reach then
+      minecraft.walk(found, 4)
+    end
     return found
   end
   if minecraft.count("minecraft:crafting_table") == 0 then
@@ -236,7 +240,7 @@ end
 
 ---Make count of item (default 1): pick a crafting recipe you have the materials for (minecraft.recipes), and craft it
 ---with minecraft.craft until there are enough. A 2x2 recipe crafts in your own grid; a 3x3 one at the nearest crafting
----table within 16 blocks (minecraft.craft walks to it), else at one you carry put down beside you. Short of materials
+---table within 16 blocks (it walks up to it, minecraft.walk), else at one you carry put down beside you. Short of materials
 ---for every recipe raises no_material with the shortfall of the nearest one (err.data.missing); no crafting recipe at
 ---all raises not_found. A craft that fails raises its error, which says how many were made before it.
 ---@param item string
@@ -277,7 +281,8 @@ function M.make(item, count)
   return made
 end
 
----Smelt count of item (all you carry by default) in a furnace, blast furnace or smoker: put the item in
+---Smelt count of item (all you carry by default) in a furnace, blast furnace or smoker within reach of where you stand
+---(it does not walk; out of reach raises out_of_reach): put the item in
 ---(minecraft.furnace_input) and opts.fuel (minecraft.furnace_fuel, default minecraft:coal, one per 8 items), then stand by and
 ---take out what is cooked every 2 seconds (minecraft.furnace_take) until count items have come out. It stops waiting when
 ---nothing new has come out for opts.patience seconds (default 15): the fuel ran out or the item does not cook.
