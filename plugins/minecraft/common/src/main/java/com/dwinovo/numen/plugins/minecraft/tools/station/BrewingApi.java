@@ -12,6 +12,7 @@ import com.dwinovo.numen.api.sdk.Positional;
 import com.dwinovo.numen.api.sdk.SeeAlso;
 import com.dwinovo.numen.api.sdk.ServerCall;
 import com.dwinovo.numen.api.sdk.StackRef;
+import com.dwinovo.numen.plugins.minecraft.tools.BlockActionOps;
 import com.dwinovo.numen.plugins.minecraft.task.station.StationTaskRecord.Move;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.inventory.BrewingStandMenu;
@@ -44,7 +45,8 @@ public final class BrewingApi {
 
     @Fn("Put bottles into a brewing stand's three bottle slots, one bottle a slot.")
     @Example("minecraft.brewing_bottles({x = 120, y = 64, z = -35}, \"minecraft:potion\")")
-    @Note("Walks up to the stand when it is out of reach, puts the bottles in and closes it. It returns at once, "
+    @Note(BlockActionOps.STAND_FIRST)
+    @Note("Puts the bottles in and closes it. It returns at once, "
             + "without waiting for the brewing. The bottles taken are the first of that item in your inventory; "
             + "pass an entry of minecraft.items() to put in one kind of potion only.")
     @Note("Returns how many went in: fewer than asked when the free slots ran out. None at all fails: no_material "
@@ -56,6 +58,7 @@ public final class BrewingApi {
 
     @Fn("Put items into a brewing stand's ingredient slot.")
     @Example("minecraft.brewing_ingredient({x = 120, y = 64, z = -35}, \"minecraft:nether_wart\", 1)")
+    @Note(BlockActionOps.STAND_FIRST)
     @Note("It returns at once, without waiting for the brewing. Returns how many went in. None at all fails: "
             + "no_material when you carry none, failed when the item is no brewing ingredient or the slot holds "
             + "another one.")
@@ -71,6 +74,7 @@ public final class BrewingApi {
 
     @Fn("Put blaze powder into a brewing stand's fuel slot.")
     @Example("minecraft.brewing_fuel({x = 120, y = 64, z = -35}, 1)")
+    @Note(BlockActionOps.STAND_FIRST)
     @Note("Returns how many went in. None at all fails: no_material when you carry no blaze powder, failed when "
             + "the slot is full.")
     @SeeAlso({"minecraft.brewing_bottles", "minecraft.brewing_ingredient"})
@@ -89,6 +93,7 @@ public final class BrewingApi {
 
     @Fn("Take every bottle out of a brewing stand's three bottle slots.")
     @Example("for _, s in ipairs(minecraft.brewing_take({x = 120, y = 64, z = -35})) do print(s.item, s.count) end")
+    @Note(BlockActionOps.STAND_FIRST)
     @Note("Returns what came out, one entry per kind; an empty list when the slots hold no bottle. It takes them "
             + "as they are, brewed or not: what the stand holds is read with minecraft.block, and what the bottles "
             + "you took are is in minecraft.items.")

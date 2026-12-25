@@ -14,7 +14,7 @@ import net.minecraft.world.level.block.Blocks;
 
 import static com.dwinovo.numen.plugins.minecraft.gametest.GameTestKit.*;
 
-/** 交互:{@code minecraft.use_block} 对着水面舀水、放船;{@code minecraft.use_entity} 走到活物跟前右键、左键。 */
+/** 交互:{@code minecraft.use_block} 对着水面舀水、放船;{@code minecraft.use_entity} 右键、左键活物;够不着就说够不着。 */
 public class InteractGameTests {
 
     /** 交互批次前置:和平难度 + 正午。 */
@@ -184,22 +184,54 @@ public class InteractGameTests {
                 .thenSucceed();
     }
 
-    /** 目标在工作距离外:minecraft.hit 先自己走到看得见、够得着它的地方,再点一下;石头点一下碎不了,原样。 */
+    /**
+     * 目标够不着:点一格、点一只实体、开箱子拿东西都当场失败,一步不走、什么都不动。她站在一座实心石楼的楼顶,箱子和牛在楼下的
+     * 地面上,下去只有挖穿脚下的楼这一条路;三次调用之后她还站在原地,楼一块没少。失败说的是够不着、离多远,下一步是走过去的那一行。
+     */
     @GameTest(template = "floor16", timeoutTicks = 200, batch = "numen_interact")
-    public static void interact_at_out_of_reach_walks_up_first(GameTestHelper helper) {
-        BlockPos stone = helper.absolutePos(new BlockPos(13, 2, 13));
-        helper.getLevel().setBlockAndUpdate(stone, Blocks.STONE.defaultBlockState());
-        NumenPlayer companion = spawnAt(helper, "gametest_shortarmed", new BlockPos(2, 2, 2), false);
-        ToolRun click = lua(companion, "minecraft.hit(" + xyz(stone) + ")");
+    public static void out_of_reach_fails_where_she_stands_and_changes_nothing(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos low = helper.absolutePos(new BlockPos(2, 2, 2));
+        BlockPos high = helper.absolutePos(new BlockPos(6, 8, 6));
+        BlockPos.betweenClosed(low, high).forEach(p -> level.setBlockAndUpdate(p, Blocks.STONE.defaultBlockState()));
+        BlockPos chest = chestWithDiamonds(helper, new BlockPos(13, 2, 13), 3);
+        var cow = net.minecraft.world.entity.EntityType.COW.create(level);
+        cow.moveTo(helper.absolutePos(new BlockPos(13, 2, 9)).getBottomCenter());
+        cow.setNoAi(true);
+        level.addFreshEntity(cow);
+        BlockPos roof = new BlockPos(4, 9, 4);
+        NumenPlayer companion = spawnAt(helper, "gametest_shortarmed", roof, false);
+        companion.getInventory().add(new ItemStack(Items.IRON_PICKAXE));
+        java.util.List<String> calls = java.util.List.of("minecraft.use_block(" + xyz(chest) + ")",
+                "minecraft.use_entity(" + ref(cow) + ")", "minecraft.take(" + xyz(chest) + ", \"minecraft:diamond\")");
+        java.util.List<String> nextSteps = java.util.List.of("minecraft.walk(" + xyz(chest) + ", 4)",
+                "minecraft.walk(" + ref(cow) + ")", "minecraft.walk(" + xyz(chest) + ", 4)");
+        java.util.concurrent.atomic.AtomicReference<ToolRun> run = new java.util.concurrent.atomic.AtomicReference<>();
 
-        succeedWhen(helper, () -> {
-            helper.assertTrue(click.done(), "use hit has not finished");
-            helper.assertTrue(click.succeeded() && click.outcome().startsWith("left-clicked"),
-                    "she did not walk up and hit it: " + click.outcome());
-            helper.assertTrue(companion.canInteractWithBlock(stone, 0.0), "she hit it from out of reach");
-            helper.assertTrue(helper.getLevel().getBlockState(stone).is(Blocks.STONE), "one hit broke the stone");
-            CompanionFactory.despawn(helper.getLevel().getServer(), companion);
-        });
+        Steps steps = steps(helper);
+        for (int i = 0; i < calls.size(); i++) {
+            String call = calls.get(i);
+            String next = nextSteps.get(i);
+            steps = steps.thenExecute(() -> run.set(lua(companion, call)))
+                    .thenWaitUntil(() -> helper.assertTrue(run.get().done(), call + " has not finished"))
+                    .thenExecute(() -> {
+                        String said = run.get().outcome();
+                        var error = com.google.gson.JsonParser.parseString(run.get().reply()).getAsJsonObject()
+                                .getAsJsonObject("error");
+                        helper.assertTrue(error != null && "out_of_reach".equals(error.get("kind").getAsString())
+                                        && error.get("message").getAsString().contains("blocks away")
+                                        && next.equals(error.get("hint").getAsString()),
+                                call + " did not say it is out of reach and what to call next: " + run.get().reply());
+                        helper.assertTrue(companion.blockPosition().equals(helper.absolutePos(roof)),
+                                call + " moved her to " + companion.blockPosition() + ": " + said);
+                        BlockPos.betweenClosed(low, high).forEach(p -> helper.assertTrue(
+                                level.getBlockState(p).is(Blocks.STONE), call + " dug the building at " + p + ": " + said));
+                    });
+        }
+        steps.thenExecute(() -> {
+            cow.discard();
+            CompanionFactory.despawn(level.getServer(), companion);
+        }).thenSucceed();
     }
 
     // ---- minecraft.use_entity:挤奶;minecraft.use_block:门、放方块 ----

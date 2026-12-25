@@ -61,7 +61,7 @@ public final class MoveToCompanionTask extends AbstractCompanionTask<MoveToTaskR
     /** Ceiling for lease renewals on the work clock (start + {@link #CHECK_IN_CAP_TICKS}); 0 = unset. */
     private long leaseCapWork;
 
-    /** 编好的去处:受理之前编过就用那一份,动手的活派下来的子活开工时现编。 */
+    /** 编好的去处:受理之前编过就用那一份,挖方块的活派下来的子活开工时现编。 */
     private Destination destination;
     /** 飞的一趟受理时问过的结论(带着排好的滑翔计划);走的一趟为 null。 */
     private Admission admission;
@@ -319,7 +319,7 @@ public final class MoveToCompanionTask extends AbstractCompanionTask<MoveToTaskR
             };
             case NEAR, BESIDE -> "arrived within " + a.range() + " blocks of " + where + ", standing at " + here(gy);
             case AWAY -> "got at least " + a.range() + " blocks away from " + where + ", standing at " + here(gy);
-            case USE, DIG -> "standing at " + here(gy) + ", within reach of " + where;
+            case DIG -> "standing at " + here(gy) + ", within reach of " + where;
         };
         return reached + (player.getVehicle() instanceof Boat ? " in the boat" : "") + ".";
     }

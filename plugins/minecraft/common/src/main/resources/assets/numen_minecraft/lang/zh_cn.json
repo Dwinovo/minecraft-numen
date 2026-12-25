@@ -5,7 +5,6 @@
   "numen_minecraft.activity.dig": "挖 %1$s %2$s/%3$s 格",
   "numen_minecraft.activity.move_at": "走向 %s",
   "numen_minecraft.activity.move_near": "走到 %1$s %2$s 格内",
-  "numen_minecraft.activity.move_use": "去用 %s",
   "numen_minecraft.activity.move_dig": "走到够得着 %s 的地方",
   "numen_minecraft.activity.move_away": "离开 %1$s %2$s 格以外",
   "numen_minecraft.activity.follow": "跟着 %1$s,保持 %2$s 米,跟 %3$s 秒",

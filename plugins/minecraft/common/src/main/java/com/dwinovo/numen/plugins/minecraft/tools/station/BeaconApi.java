@@ -13,6 +13,7 @@ import com.dwinovo.numen.api.sdk.ServerCall;
 import com.dwinovo.numen.api.sdk.StackRef;
 import com.dwinovo.numen.script.ApiError;
 import com.dwinovo.numen.script.ErrorKind;
+import com.dwinovo.numen.plugins.minecraft.tools.BlockActionOps;
 import com.dwinovo.numen.plugins.minecraft.task.station.StationTaskRecord.Deed;
 import com.dwinovo.numen.plugins.minecraft.task.station.StationTaskRecord.Move;
 import net.minecraft.core.BlockPos;
@@ -61,7 +62,8 @@ public final class BeaconApi {
     @Fn("Set the effect a beacon gives, paying one item you carry.")
     @Example("minecraft.beacon_set({x = 120, y = 64, z = -35}, \"minecraft:iron_ingot\", \"haste\")")
     @Example("minecraft.beacon_set({x = 120, y = 64, z = -35}, \"minecraft:emerald\", \"strength\", \"regeneration\")")
-    @Note("Walks up to the beacon when it is out of reach, checks its pyramid allows the effects, puts the payment "
+    @Note(BlockActionOps.STAND_FIRST)
+    @Note("Checks the beacon's pyramid allows the effects, puts the payment "
             + "in and sets them.")
     @Note("Returns what the beacon is set to. When its pyramid does not allow an effect it fails before paying, "
             + "saying how many levels it has and which effects those allow.")

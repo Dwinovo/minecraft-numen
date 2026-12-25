@@ -11,22 +11,20 @@ import net.minecraft.core.registries.BuiltInRegistries;
 /**
  * Typed descriptor for {@code use entity} — the entity-aimed half of the native
  * crosshair interaction (the ENTITY column of vanilla's {@code startAttack}/{@code startUseItem}).
- * Entities are the only MOVING interaction target, so this is the one that auto-paths AND
- * follows the live entity (by the id {@code scan entities} gives) before pressing a button:
+ * The entity must be within reach of where she stands when the button goes down:
  * <ul>
  *   <li>{@link Button#LEFT} (attack): hit it. Tap = one cooldown-gated hit; hold = keep
  *       hitting until the target dies, the hold ends, or the task times out.</li>
  *   <li>{@link Button#RIGHT} (use): interact — trade / breed / mount / shear / name with the
  *       held item; hold = a modded entity needing continuous right-click.</li>
  * </ul>
- * The hit only lands when the native raytrace actually REACHES the entity (a wall in between
- * blocks it — we re-position rather than hit through it). {@code holdTicks}: 0 = tap, &gt;0 =
+ * Reach is the only condition; what stands in between is not asked. {@code holdTicks}: 0 = tap, &gt;0 =
  * hold N ticks, -1 = hold until done (dead / self-complete) or timeout. {@code sneak}: hold sneak while pressing
  * ({@code --sneak}).
  */
 public final class InteractEntityTaskRecord extends TaskRecord<com.dwinovo.numen.plugins.minecraft.tools.Clicks.Clicked> {
 
-    /** Covers chasing a moving target. */
+    /** 等身体站稳、等攻击冷却、按下去、按住;等主人答复的刻不算。 */
     private static final long TIMEOUT_TICKS = 60 * 20;
 
     public final MouseButton button;

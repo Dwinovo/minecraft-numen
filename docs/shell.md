@@ -55,14 +55,14 @@
 | `build` | 把给的格(Cells)放一遍:走到跟前放,走不到就从站着的地方放完;低层先、层内就近,生存每秒 10 格、创造每刻 30 格,每格直接写进世界;站不住的排到队尾重试一次 | 不挖、不搭脚手架、不重来 |
 | `build_diff` | 查:还差什么,此刻放得进去的、要先挖的、还立不住的,剩下的格要花的全部料(`materials`)与生存模式下还缺多少(`short_of`) | 只读,不走 |
 | `attack` | 打**一只**:追、转头、等冷却、出手,死了/丢了/超时收尾 | 不挑下一只、不跑(跑是逃跑本能) |
-| `use.*` | 按一下键:右键一格/一只实体/前方,左键一下 `hit`;够不着先走到能按的地方。交回的都是同一种值(按了哪个键、点了什么、游戏接没接);这一下点开了界面就当场合上,回执与值都不提它(control 0021) | 不挖(挖是 `dig`);不在界面里做事(那是各目标自己的一组:`container`、`furnace`……) |
+| `use.*` | 按一下键:右键一格/一只实体/前方,左键一下 `hit`;够不着当场失败、一步不走,下一步是走过去的那一行(control 0042)。交回的都是同一种值(按了哪个键、点了什么、游戏接没接);这一下点开了界面就当场合上,回执与值都不提它(control 0021) | 不挖(挖是 `dig`);不在界面里做事(那是各目标自己的一组:`container`、`furnace`……) |
 | `read_book` / `write_book` | 读背包里书的标题作者各页;往书与笔里写页并可署名(发 `EditBook`,读回) | 不合成书 |
-| `craft` | 照一条配方合一次:不给 `at` 在她自己的 2x2 格里,给了(一张工作台的格)就走过去在它的 3x3 格里合、合完合上;配方在不在、料够不够在走过去之前判;料相同的配方不止一条时,让格子出点名的那条的办法是问来的(`Questions.GRID_RECIPE`,原版与 Polymorph 各答各的),出的不是它就不拿、料退回;只在空的格里合,格里搁着东西就说搁着什么、不动它 | 不挑配方、不找工作台 |
-| `put` / `take` | 对原版只管装东西的目标(箱子、木桶、漏斗、投掷器、发射器、潜影盒、箱子矿车)放进去、取出来:走过去右键、搬、合上,界面只在这一件活里(control 0021);放进哪一格由它自己分 | 不管模组机器(那是插件的事,control 0023) |
+| `craft` | 照一条配方合一次:不给 `at` 在她自己的 2x2 格里,给了(一张工作台的格)就打开它、在它的 3x3 格里合、合完合上,够不着当场失败;配方在不在、料够不够在打开之前判;料相同的配方不止一条时,让格子出点名的那条的办法是问来的(`Questions.GRID_RECIPE`,原版与 Polymorph 各答各的),出的不是它就不拿、料退回;只在空的格里合,格里搁着东西就说搁着什么、不动它 | 不挑配方、不找工作台 |
+| `put` / `take` | 对原版只管装东西的目标(箱子、木桶、漏斗、投掷器、发射器、潜影盒、箱子矿车)放进去、取出来:右键、搬、合上,够不着当场失败,界面只在这一件活里(control 0021);放进哪一格由它自己分 | 不管模组机器(那是插件的事,control 0023) |
 | `furnace_input` / `furnace_fuel` / `furnace_take` | 熔炉的三件事各说各的格:放原料、放燃料、取产物;放下或取走就交回 | 不等烧完 |
 | `enchant_options` / `enchant` | 附魔台:看它对一件东西给的三项(放进去读、再拿回来,什么都不花);照其中一项附魔(放物品与青金石、按下、取回),没附上就说这一项要什么、她有什么 | 不挑哪一项 |
 | `anvil_combine` / `anvil_rename` | 铁砧:两件合成一件(修、并附魔)、改名;取结果之前读要花的经验,合不成或经验不够如实说 | — |
-| `stonecutter_cut` | 切石机:按产物点名配方,把放进去的料全切了,交回到手几件;切不成在走过去之前就说它能切成哪些 | — |
+| `stonecutter_cut` | 切石机:按产物点名配方,把放进去的料全切了,交回到手几件;切不成在打开之前就说它能切成哪些 | — |
 | `loom_weave` | 织布机:按图案的 id 往旗帜上织一层;此刻织不了就列出能织的 | — |
 | `trade_offers` / `trade` | 村民与流浪商人(目标是那只实体):看每一笔;把一笔做几次,一下正好一笔,做到中途卖空了、付不起了就停在那儿 | 不挑哪一笔 |
 | `beacon_set` | 信标:按名字定主效果(和副效果),付一件;这座信标的层数不许的,在放付款物品之前就说 | — |
@@ -87,8 +87,7 @@
 | `shape.*` | 画格子,叫法与操作对齐 WorldEdit(设计稿 `docs/shape-worldedit.md`):选区 `cuboid`、`cyl`、`sphere`、`poly`、`convex` 与 `set`、`walls`、`faces`、`expand`…;`cyl`/`hcyl`、`sphere`/`hsphere`、`cone`、`pyramid`、`line`、`curve`、`generate` 画形状;`layer` 画字符网格;`copy`、`cut`、`fill`、`drain`、`snow`、`gravity`、`morph` 等读世界的操作(只读已加载区块,不写,交回 Cells);`feature`、`structure`、`forest`、`forestgen`、`flora`、`pumpkins` 让原版的生成器跑在记录用的世界上(真实世界一格不动),`feature`、`structure`、`forest` 交回 `{cells, lost}`(`lost` 是 Cells 装不下的实体与方块实体数据);交回 Cells |
 
 - **"挖"的到达**(`Arrival.dig`,`dig` 够不着时走过去用)= 手够得着目标区域里任意一格,不要求看得见。同样划算的站位里,优先一次能够到
-  最多目标格的(定价只在寻路模块 `Goals.dig` 一处)。"用"的到达(`Arrival.use`,`use.*` 用)= 手够得着那一格,同样不要求看得见(`Goals.reach`,
-  够得着就点得中,body 0011)。`build` 没有到达:走到工地跟前是它自己的事,不由调用方说(body 0018)。
+  最多目标格的(定价只在寻路模块 `Goals.dig` 一处)。`build` 没有到达:走到工地跟前是它自己的事,不由调用方说(body 0018)。
 - `dig` 挖完回执说:挖了几格、还剩几格够不着(走不到的才有)。给的是扫描交回的
   Block 时,那一格还是那种方块才挖,挖掉的下一次自动不算。
 - **没有不可拆的行为,只有循环快慢之分**:秒级的决策循环(打哪只、按什么顺序、何时撤、打完捡东西)进脚本;每刻都要转
@@ -453,7 +452,7 @@ The script stopped at line 1 (walk) after 1 call: you stopped it with numen.stop
 
 界面里的钮、写字、选交易、起床起飞这些,真客户端发的是一个包,校验和落地都是原版服务端收包时做的。她没有客户端,`NumenPlayer#packets()`(`ClientPackets`)把同一个包交给她连接上原版的 `handleXxx`,一处入口,各函数组合着用,不各写一套。原版拒绝时什么也不说,所以每个函数发完都**读回来**界面、物品、方块真的变了没有,再如实报成或没成;校验不另写一套(附魔的等级与青金石、交易的材料与次数、告示牌要是 `playerWhoMayEdit` 且没涂蜡、书的页数、界面要 `stillValid`)。写告示牌和写书原版先过文字过滤再排进服务端任务队列,读回来的活排在它后面(`afterHandled`)。动到别人东西的(告示牌、讲台翻页、信标、合成器开关)落在 `use_block`,交易落在 `use_entity`,都由权限层在动手那一刻裁决;取成品、取书不另问,能不能动容器里的东西问在右键打开它的那一下(`use_block`)。
 
-原版的特殊方块一种一组函数(`tools/station`,一组一个类),都建在同一件活上(`task/station`):走过去右键、在界面里一步步做、合上,界面不出这件活。信标按层数能选哪些效果与真客户端的按钮是同一张表(`tools/station/BeaconEffects`;原版服务端收 `SetBeacon` 时不查层数)。
+原版的特殊方块一种一组函数(`tools/station`,一组一个类),都建在同一件活上(`task/station`):够得着就右键、在界面里一步步做、合上,界面不出这件活。信标按层数能选哪些效果与真客户端的按钮是同一张表(`tools/station/BeaconEffects`;原版服务端收 `SetBeacon` 时不查层数)。
 
 ### 保护只有"玩家放的"
 
@@ -479,8 +478,9 @@ The script stopped at line 1 (walk) after 1 call: you stopped it with numen.stop
   `minecraft.dismount()`;走路的一趟从不自己下车。
 - **回执**(`Walked`,`to`/`away`/`follow` 共用,失败时是错误的 `data`):`pos`、`distance_left`、`dug`、`placed`、`rulings`(问过主人的格与
   答复、规则当场不许的格);回执末尾那一句另说挖了什么、放了什么、被拒了什么、潜了几段水。
-- 动手的工具自己走过去:`use_block/entity/hit` 够不着先走到能按的地方;`dig` 走到够得着剩下最多格的地方再挖。判据只在动作
-  那一处(`Arrival.use/dig`)。`build` 自己走到要放的格跟前(body 0018);`build_diff` 只读。
+- 点一下的、在工作方块上做事的都不走路(`use_block/entity/hit`、`put`、`furnace_*`……,control 0042):够不着当场失败,话与下一步只在
+  `Precondition.outOfReach` 一处,判据是鼠标按下去问的同一个(`Mouse.reaches`)。活本身就要走动的才自己走:`dig` 走到够得着剩下最多格的
+  地方再挖(`Arrival.dig`)、`attack` 追着打、`build` 自己走到要放的格跟前(body 0018);`build_diff` 只读。
 - 库:`minecraft.explore(dir, {until_, seconds, hop})` 一跳一跳 `walk` 到前面一列的 4 格内。
 - 登记:`numen.codec(Where.class, …)`;读法在 `task/move/Where`,怎样算到在 `Arrival`,编成目标在 `Destination`,任务是 `MoveToCompanionTask`。
 

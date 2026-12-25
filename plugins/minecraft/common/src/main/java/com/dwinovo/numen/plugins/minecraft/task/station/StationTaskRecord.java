@@ -15,7 +15,7 @@ import java.util.Map;
 import java.util.function.Supplier;
 
 /**
- * 对一个目标做一件事:走过去右键它,在它打开的界面里按 {@link #steps} 一步步做,做完合上。目标是一格方块或一只实体;界面只在这件活
+ * 对一个够得着的目标做一件事:右键它,在它打开的界面里按 {@link #steps} 一步步做,做完合上。目标是一格方块或一只实体;界面只在这件活
  * 里面,派这件活的函数与读回执的她都不碰它。
  *
  * @param <V> 这件活交回的值
@@ -23,7 +23,7 @@ import java.util.function.Supplier;
  */
 public final class StationTaskRecord<V> extends TaskRecord<V> {
 
-    /** 这件活自己的期限。走过去、点开、搬东西都是子活,各按各的期限走,它们跑的时候这一个不走表。 */
+    /** 这件活自己的期限。点开、搬东西都是子活,各按各的期限走,它们跑的时候这一个不走表。 */
     private static final long TIMEOUT_TICKS = 30 * 20;
 
     public final ServerCall source;

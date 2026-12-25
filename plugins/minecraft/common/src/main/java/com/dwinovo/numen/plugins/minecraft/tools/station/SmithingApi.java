@@ -10,6 +10,7 @@ import com.dwinovo.numen.api.sdk.Pending;
 import com.dwinovo.numen.api.sdk.SeeAlso;
 import com.dwinovo.numen.api.sdk.ServerCall;
 import com.dwinovo.numen.api.sdk.StackRef;
+import com.dwinovo.numen.plugins.minecraft.tools.BlockActionOps;
 import com.dwinovo.numen.plugins.minecraft.task.station.StationTaskRecord.Move;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.inventory.SmithingMenu;
@@ -44,7 +45,8 @@ public final class SmithingApi {
     @Fn("Make an item at a smithing table from a template, a base item and an addition you carry.")
     @Example("minecraft.smithing_forge({x = 120, y = 64, z = -35}, \"minecraft:netherite_upgrade_smithing_template\", "
             + "\"minecraft:diamond_sword\", \"minecraft:netherite_ingot\")")
-    @Note("Walks up to the table when it is out of reach, puts one of each in and takes the result. The base "
+    @Note(BlockActionOps.STAND_FIRST)
+    @Note("Puts one of each in and takes the result. The base "
             + "taken is the first of that item in your inventory; pass an entry of minecraft.items() to name which "
             + "one.")
     @Note("Returns the item made. When the three make nothing together it fails saying so, and they come back to "

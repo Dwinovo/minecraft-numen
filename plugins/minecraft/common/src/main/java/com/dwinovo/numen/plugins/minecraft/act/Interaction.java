@@ -38,7 +38,7 @@ import net.minecraft.world.phys.Vec3;
  * 右键按住是每刻都按一下。
  *
  * <p>Stateful + ticked (like {@link BlockDigger} / {@code PlayerNav}). The caller
- * walks the body within reach first; this only looks and presses.
+ * makes sure the target is within reach; this only looks and presses.
  */
 public final class Interaction {
 

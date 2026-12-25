@@ -47,8 +47,8 @@ import java.util.Optional;
  * 像玩家那样点世界——右键一格、对着前方用手里的东西、右键一只实体、左键点一格或一只实体一下,上床、从坐着的
  * 东西上下来。点一下打开了界面就当场合上,她面前没有界面:往箱子里放、在工作方块上做事是各自那一组函数({@code tools.station})。
  *
- * <p>按键经 {@link ServerCall#sync},动手前各自把动作交给权限层;上床当场回。目标得在手够得着的地方才按,够不着先走到够得着的
- * 地方({@code InReachTask} 的走过去)。点一格和不点任何东西是两件事,拆成 {@code block} 与
+ * <p>按键经 {@link ServerCall#sync},动手前各自把动作交给权限层;上床当场回。目标得在手够得着的地方才按,够不着当场失败、
+ * 一步不走({@code InReachTask}),走过去是 {@code minecraft.walk}。点一格和不点任何东西是两件事,拆成 {@code block} 与
  * {@code item}。右键是"用"这一组的本义,左键一下是 {@code hit};把一格挖下来是 {@code minecraft.dig}。上床放在这一组:原版里睡觉就是
  * 用一张床。
  */
@@ -74,7 +74,7 @@ public final class UseApi {
                         @Omitted("press standing") Optional<Boolean> sneak) {}
 
     @Fn("Right-click a block, fluid or air cell within reach: the full native click on that cell.")
-    @Example("minecraft.use_block({x = 120, y = 64, z = -35})")
+    @Example("local door = {x = 120, y = 64, z = -35}\nminecraft.walk(door, 4)\nminecraft.use_block(door)")
     @Example("minecraft.use_block({x = 120, y = 63, z = -35}, {item = \"minecraft:bucket\"})")
     @Example("minecraft.use_block({x = 120, y = 64, z = -35}, {item = \"minecraft:oak_planks\", sneak = true})")
     @Note("With item, the stack taken in hand is the one already in your main hand, else the first slot holding that item "
@@ -87,9 +87,7 @@ public final class UseApi {
             + "right-click: clicking water with a bucket scoops it, with a boat places it.")
     @Note("With sneak = true and something in hand, a right click skips what the clicked block itself does: a block "
             + "goes onto a chest instead of opening it.")
-    @Note("Out of working reach (~4.5 blocks) of the cell, it first walks to where your hand reaches it, then clicks; "
-            + "the walk digs and builds its own way like `minecraft.walk` and is told in the result. A walk that can't "
-            + "get there fails with its reason and nothing is clicked.")
+    @Note(BlockActionOps.STAND_FIRST)
     @Note("It is a bare key press on the cell you name: reach is the only condition, whatever stands between you and "
             + "it is left alone. The click lands on the face of the cell turned toward you; a held block goes into the "
             + "cell itself when that is air, fluid or grass, else in front of that face. Whatever you hold is what is "
@@ -140,8 +138,7 @@ public final class UseApi {
     @Example("minecraft.use_entity(\"sheep@3f9a1c\", {item = \"minecraft:shears\"})")
     @Example("minecraft.use_entity(\"villager@3f9a1c\", {sneak = true})")
     @Example("minecraft.use_entity(\"armor_stand@3f9a1c\", {item = \"minecraft:iron_helmet\", at = \"head\"})")
-    @Note("An entity farther than your reach is walked up to first, then clicked; the walk is told in "
-            + "the result and a walk that can't get there fails with its reason.")
+    @Note(BlockActionOps.STAND_FIRST)
     @Note("Right on a boat or rideable boards it: `riding` in <state> then names it, so there is no need to click the vehicle "
             + "again. Walking sails a boat over water; any other walk needs you to step off first (minecraft.dismount()).")
     @Note("An armor stand takes its gear by where you click (`at`), like a real client's click on that spot: the click on the "
@@ -173,8 +170,8 @@ public final class UseApi {
     @Example("minecraft.hit(\"pig@3f9a1c\")")
     @Note("One press, never held: a block that takes several hits to break is only hit once — `minecraft.dig` breaks "
             + "blocks (best tool, the way cleared); `minecraft.attack` fights.")
-    @Note("A target out of reach is walked up to first, then hit, whatever stands in between; a walk that can't get "
-            + "there fails with its reason and nothing is hit.")
+    @Note(BlockActionOps.STAND_FIRST)
+    @Note("Reach is the only condition: whatever stands in between is left alone.")
     @Note("Hitting your owner's blocks, pets, named mobs or villagers asks your owner first; the call waits for the "
             + "answer.")
     @Note("The result says whether the block broke or the hit landed (accepted).")
@@ -318,14 +315,15 @@ public final class UseApi {
 
     /**
      * 写告示牌:发的是客户端编辑完牌子发的那个包。刚放下的牌子服务端已认她是能编辑的人,直接发;别的没涂蜡的牌子先像玩家那样右键它
-     * (走到够得着、过权限层),服务端才认她。能不能写(涂没涂蜡、是不是她在编辑)原版判,发完等原版写完读回来牌子上的字。
+     * (够得着才点、过权限层),服务端才认她。能不能写(涂没涂蜡、是不是她在编辑)原版判,发完等原版写完读回来牌子上的字。
      */
     @Fn("Write or change the text of a sign.")
     @Example("minecraft.write_sign({x = 120, y = 64, z = -35}, {\"Home\", \"sweet home\"})")
     @Example("minecraft.write_sign({x = 120, y = 64, z = -35}, {\"Back side\"}, {back = true})")
     @Note("Replaces the whole side. A sign you just placed (`minecraft.use_block(cell, {item = \"minecraft:oak_sign\"})`) is "
-            + "yours to write at once; any other sign that is not waxed is right-clicked first, walking up to it, so a "
+            + "yours to write at once; any other sign that is not waxed is right-clicked first, so a "
             + "dye, ink sac or honeycomb in hand will colour or wax it instead.")
+    @Note(BlockActionOps.STAND_FIRST)
     @Note("Minecraft decides: a waxed sign (minecraft.use_block with an axe scrapes the wax) or one someone else is writing "
             + "cannot be written and the call fails saying so. Writing on someone's sign may ask your owner first.")
     @Note("The text on a sign is read with `minecraft.block`.")

@@ -10,6 +10,7 @@ import com.dwinovo.numen.plugins.minecraft.task.inventory.EatCompanionTask;
 import com.dwinovo.numen.plugins.minecraft.task.inventory.EatItemTaskRecord;
 import com.dwinovo.numen.plugins.minecraft.task.station.StationTaskRecord.Deed;
 import com.dwinovo.numen.plugins.minecraft.tools.Books;
+import com.dwinovo.numen.plugins.minecraft.tools.BlockActionOps;
 import com.dwinovo.numen.plugins.minecraft.tools.CraftOps;
 import com.dwinovo.numen.plugins.minecraft.tools.ItemNames;
 import com.dwinovo.numen.plugins.minecraft.tools.station.Stations;
@@ -171,12 +172,13 @@ public final class InvApi {
             + "crafting table's 3x3 when you say which table with at.")
     @Example("minecraft.craft(\"minecraft:oak_planks\", {count = 8})")
     @Example("minecraft.craft(\"minecraft:chest\", {at = {x = 120, y = 64, z = -35}})")
-    @Note("Without at it crafts where you stand, in your own grid. With at it walks up to that crafting table "
-            + "when it is out of reach, crafts in its grid and closes it; the walk is told in the result. "
-            + "minecraft.make picks the recipe and finds the table for you.")
+    @Note("Without at it crafts where you stand, in your own grid. With at it opens that crafting table, "
+            + "crafts in its grid and closes it. minecraft.make picks the recipe, finds the table and walks to it for "
+            + "you.")
+    @Note(BlockActionOps.STAND_FIRST)
     @Note("One call lays up to a stack per cell, so it may craft fewer than count; stopped then says why.")
-    @Note("Missing materials fail with kind no_material and the exact shortfall (data.missing), touching nothing "
-            + "and walking nowhere.")
+    @Note("Missing materials fail with kind no_material and the exact shortfall (data.missing), touching "
+            + "nothing.")
     @Note("Only [crafting] recipes. A furnace is minecraft.smelt, a stonecutter minecraft.stonecutter_cut, a smithing "
             + "table minecraft.smithing_forge.")
     @SeeAlso({"minecraft.recipes", "minecraft.craftable"})
@@ -185,7 +187,7 @@ public final class InvApi {
         if (args.at().isEmpty()) {
             return Pending.of(CraftOps.craft(args.recipe(), want, call.her(), call.her().inventoryMenu));
         }
-        // 配方在不在、料够不够,走到工作台之前就判:缺料的那几样在错误的数据里
+        // 配方在不在、料够不够,开工作台之前就判:缺料的那几样在错误的数据里
         CraftOps.ready(args.recipe(), call.her());
         AtomicReference<CraftOps.Crafted> crafted = new AtomicReference<>();
         // 不挑界面的类:背着合成格的界面都认(模组的工作台),认不认得由合成那一步看格子

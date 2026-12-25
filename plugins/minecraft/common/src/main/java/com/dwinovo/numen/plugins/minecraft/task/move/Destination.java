@@ -23,12 +23,11 @@ import net.minecraft.world.entity.item.ItemEntity;
  *   <li>{@code at}:位置——一格、一列、一个高度({@link Goals#at}、{@link Goals#column}、{@link Goals#level});站到一块方块上面
  *       也是 {@code at}:坐标是它上面脚所在的那一格。走路可挖可搭,站不进去的格由寻路去挖、去垫;</li>
  *   <li>{@code near}:离它不超过 {@code range} 格({@link Goals#within});</li>
- *   <li>{@code use}:用那一格——站到手够得着它、身体不占着它的地方({@link Goals#reach}),那一格里有没有东西不问;</li>
- *   <li>{@code dig}:挖那一格方块——同一种到达({@link Goals#reach}),那一格得是 {@code minecraft.dig} 挖得成的方块,
+ *   <li>{@code dig}:挖那一格方块——站到手够得着它、身体不占着它的地方({@link Goals#reach}),那一格得是 {@code minecraft.dig} 挖得成的方块,
  *       它本身留给 {@code minecraft.dig};</li>
  *   <li>{@code away}:离它至少 {@code range} 格({@link Goals#within} 的最大是无穷)。</li>
  * </ul>
- * 一只实体按编目标那一刻它所在的那一格算。一堆格子(一条矿脉)对每一种到达都成立:{@code at}、{@code near}、{@code use}
+ * 一只实体按编目标那一刻它所在的那一格算。一堆格子(一条矿脉)对每一种到达都成立:{@code at}、{@code near}
  * 是到了其中任何一格就算({@link Goals#anyOf});{@code dig} 是够得着其中任意一个 {@code minecraft.dig} 挖得成的方块,
  * 同样划算的站位里优先一次够得着最多格的({@link Goals#dig(List, com.dwinovo.numen.plugins.minecraft.pathing.world.BodyStats)});
  * {@code away} 是离其中每一格都够远({@link Goals#allOf})。成员有界:只取离出发点最近的 {@link #MEMBERS} 格。
@@ -96,7 +95,6 @@ public record Destination(Arrival arrival, Goal goal, BlockPos toward) {
         Goal goal = switch (arrival.how()) {
             case AT -> Goals.at(cell);
             case NEAR, BESIDE, AWAY -> ranged(arrival, Goals.at(cell));
-            case USE -> Goals.reach(cell, Snapshots.stats(her));
             case DIG -> dig(her, terrain, cell);
         };
         return new Destination(arrival, goal, cell);
@@ -109,11 +107,10 @@ public record Destination(Arrival arrival, Goal goal, BlockPos toward) {
         List<Goal> members = new ArrayList<>();
         BlockPos toward = nearest.get(0);
         switch (arrival.how()) {
-            case AT, NEAR, BESIDE, USE, AWAY -> {
+            case AT, NEAR, BESIDE, AWAY -> {
                 for (BlockPos cell : nearest.subList(0, Math.min(MEMBERS, nearest.size()))) {
                     members.add(switch (arrival.how()) {
                         case AT -> Goals.at(cell);
-                        case USE -> Goals.reach(cell, Snapshots.stats(her));
                         default -> ranged(arrival, Goals.at(cell));
                     });
                 }

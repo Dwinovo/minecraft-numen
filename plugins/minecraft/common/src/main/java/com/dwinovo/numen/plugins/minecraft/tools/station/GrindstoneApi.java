@@ -10,6 +10,7 @@ import com.dwinovo.numen.api.sdk.Pending;
 import com.dwinovo.numen.api.sdk.SeeAlso;
 import com.dwinovo.numen.api.sdk.ServerCall;
 import com.dwinovo.numen.api.sdk.StackRef;
+import com.dwinovo.numen.plugins.minecraft.tools.BlockActionOps;
 import com.dwinovo.numen.plugins.minecraft.task.station.StationTaskRecord.Move;
 import com.dwinovo.numen.plugins.minecraft.task.station.StationTaskRecord.Step;
 import net.minecraft.core.BlockPos;
@@ -43,7 +44,8 @@ public final class GrindstoneApi {
 
     @Fn("Take the enchantments off an item you carry at a grindstone.")
     @Example("minecraft.grindstone_disenchant({x = 120, y = 64, z = -35}, \"minecraft:diamond_sword\")")
-    @Note("Walks up to the grindstone when it is out of reach, puts the item in and takes the result. The item "
+    @Note(BlockActionOps.STAND_FIRST)
+    @Note("Puts the item in and takes the result. The item "
             + "taken is the first of that item in your inventory; pass an entry of minecraft.items() to name which "
             + "one.")
     @Note("Returns the item as it is now. When the grindstone makes nothing of it, it fails saying so, and the "
@@ -60,7 +62,8 @@ public final class GrindstoneApi {
 
     @Fn("Repair an item you carry at a grindstone by combining it with another of the same item.")
     @Example("minecraft.grindstone_repair({x = 120, y = 64, z = -35}, \"minecraft:iron_pickaxe\", \"minecraft:iron_pickaxe\")")
-    @Note("Walks up to the grindstone when it is out of reach, puts the two in and takes the one item they "
+    @Note(BlockActionOps.STAND_FIRST)
+    @Note("Puts the two in and takes the one item they "
             + "become. The two taken are the first of each in your inventory; pass entries of minecraft.items() to "
             + "name which two.")
     @Note("Returns the item as it is now. When the two make nothing together it fails saying so, and they come "

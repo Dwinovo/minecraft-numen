@@ -31,7 +31,7 @@ import net.minecraft.world.item.Items;
  */
 public final class InteractAtTaskRecord extends TaskRecord<com.dwinovo.numen.plugins.minecraft.tools.Clicks.Clicked> {
 
-    /** Covers walking to the aim. */
+    /** 等身体站稳、按下去、按住;等主人答复的刻不算。 */
     private static final long TIMEOUT_TICKS = 30 * 20;
 
     public final MouseButton button;

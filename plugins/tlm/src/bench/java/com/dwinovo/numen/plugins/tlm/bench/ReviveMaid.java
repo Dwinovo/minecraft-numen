@@ -126,6 +126,7 @@ public final class ReviveMaid implements Scenario {
         for (int i = 0; i < pillars.size(); i++) {
             String pillar = Positions.literal(pillars.get(i));
             program.append("minecraft.hold(\"").append(items.get(i)).append("\")\n");
+            program.append("minecraft.walk(").append(pillar).append(", 4)\n");
             program.append("minecraft.use_block(").append(pillar).append(")\n");
         }
         return program.toString();

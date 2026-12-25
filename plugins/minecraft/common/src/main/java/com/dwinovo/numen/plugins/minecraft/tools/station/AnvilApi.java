@@ -15,6 +15,7 @@ import com.dwinovo.numen.api.sdk.ServerCall;
 import com.dwinovo.numen.api.sdk.StackRef;
 import com.dwinovo.numen.script.ApiError;
 import com.dwinovo.numen.script.ErrorKind;
+import com.dwinovo.numen.plugins.minecraft.tools.BlockActionOps;
 import com.dwinovo.numen.plugins.minecraft.task.station.StationTaskRecord.Deed;
 import com.dwinovo.numen.plugins.minecraft.task.station.StationTaskRecord.Move;
 import com.dwinovo.numen.plugins.minecraft.task.station.StationTaskRecord.Step;
@@ -63,7 +64,8 @@ public final class AnvilApi {
     @Example("minecraft.anvil_combine({x = 120, y = 64, z = -35}, \"minecraft:diamond_pickaxe\", \"minecraft:enchanted_book\")")
     @Example("minecraft.anvil_combine({x = 120, y = 64, z = -35}, \"minecraft:iron_pickaxe\", \"minecraft:iron_ingot\", "
             + "{count = 2, name = \"Digger\"})")
-    @Note("Walks up to the anvil when it is out of reach, puts the two in, takes the result and anything left of "
+    @Note(BlockActionOps.STAND_FIRST)
+    @Note("Puts the two in, takes the result and anything left of "
             + "other back. The item and other taken are the first of each in your inventory; pass an entry of "
             + "minecraft.items() for either to name which one (the damaged pickaxe, the book with the enchantment "
             + "you want).")
@@ -83,7 +85,8 @@ public final class AnvilApi {
 
     @Fn("Give an item you carry a name at an anvil.")
     @Example("minecraft.anvil_rename({x = 120, y = 64, z = -35}, \"minecraft:iron_sword\", \"Excalibur\")")
-    @Note("Walks up to the anvil when it is out of reach, puts the item in, names it and takes it back.")
+    @Note(BlockActionOps.STAND_FIRST)
+    @Note("Puts the item in, names it and takes it back.")
     @Note("Returns the item as it is now and the experience levels it cost. It fails, and the item comes back to "
             + "you, when you have fewer levels than it costs or the item already has that name.")
     @SeeAlso("minecraft.anvil_combine")

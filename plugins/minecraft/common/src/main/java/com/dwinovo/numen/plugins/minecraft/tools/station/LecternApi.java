@@ -11,6 +11,7 @@ import com.dwinovo.numen.api.sdk.SeeAlso;
 import com.dwinovo.numen.api.sdk.ServerCall;
 import com.dwinovo.numen.script.ApiError;
 import com.dwinovo.numen.script.ErrorKind;
+import com.dwinovo.numen.plugins.minecraft.tools.BlockActionOps;
 import com.dwinovo.numen.plugins.minecraft.task.station.StationTaskRecord.Deed;
 import com.dwinovo.numen.plugins.minecraft.task.station.StationTaskRecord.Move;
 import com.dwinovo.numen.plugins.minecraft.tools.Books;
@@ -45,7 +46,8 @@ public final class LecternApi {
 
     @Fn("Read the book on a lectern: its title, author, the text of every page and the page it is open at.")
     @Example("local r = minecraft.lectern_read({x = 120, y = 64, z = -35}) print(r.book.title, r.book.pages[r.page])")
-    @Note("Walks up to the lectern when it is out of reach and reads the book where it lies; nothing is taken.")
+    @Note(BlockActionOps.STAND_FIRST)
+    @Note("Reads the book where it lies; nothing is taken.")
     @SeeAlso({"minecraft.lectern_page", "minecraft.lectern_take", "minecraft.read_book"})
     public static Pending<OnLectern> lecternRead(ServerCall call, Lectern args) {
         AtomicReference<OnLectern> read = new AtomicReference<>();
@@ -61,7 +63,8 @@ public final class LecternApi {
 
     @Fn("Turn the book on a lectern to a page.")
     @Example("minecraft.lectern_page({x = 120, y = 64, z = -35}, 3)")
-    @Note("Walks up to the lectern when it is out of reach and turns the book; it stays on that page for whoever "
+    @Note(BlockActionOps.STAND_FIRST)
+    @Note("Turns the book; it stays on that page for whoever "
             + "reads it next. Returns the page it is open at now. A page the book does not have fails, saying how "
             + "many it has.")
     @SeeAlso("minecraft.lectern_read")
@@ -88,7 +91,8 @@ public final class LecternApi {
 
     @Fn("Take the book off a lectern into your inventory.")
     @Example("local book = minecraft.lectern_take({x = 120, y = 64, z = -35}) print(book.title)")
-    @Note("Walks up to the lectern when it is out of reach and takes the book. Returns the book you took, as "
+    @Note(BlockActionOps.STAND_FIRST)
+    @Note("Takes the book. Returns the book you took, as "
             + "minecraft.read_book reads it.")
     @SeeAlso({"minecraft.lectern_read", "minecraft.read_book"})
     public static Pending<Books.Book> lecternTake(ServerCall call, Lectern args) {

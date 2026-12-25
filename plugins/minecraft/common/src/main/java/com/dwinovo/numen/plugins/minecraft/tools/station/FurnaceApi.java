@@ -11,6 +11,7 @@ import com.dwinovo.numen.api.sdk.Positional;
 import com.dwinovo.numen.api.sdk.SeeAlso;
 import com.dwinovo.numen.api.sdk.ServerCall;
 import com.dwinovo.numen.api.sdk.StackRef;
+import com.dwinovo.numen.plugins.minecraft.tools.BlockActionOps;
 import com.dwinovo.numen.plugins.minecraft.task.station.StationTaskRecord.Move;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.inventory.AbstractFurnaceMenu;
@@ -42,7 +43,8 @@ public final class FurnaceApi {
 
     @Fn("Put items into a furnace's input slot, to be cooked.")
     @Example("minecraft.furnace_input({x = 120, y = 64, z = -35}, \"minecraft:raw_iron\", 8)")
-    @Note("Walks up to it when it is out of reach, opens it, puts the items in and closes it. It returns at once, "
+    @Note(BlockActionOps.STAND_FIRST)
+    @Note("Opens it, puts the items in and closes it. It returns at once, "
             + "without waiting for the cooking; fuel goes in with minecraft.furnace_fuel.")
     @Note("Returns how many went in. None at all fails: no_material when you carry none, failed when the slot holds "
             + "something else or is full.")
@@ -54,6 +56,7 @@ public final class FurnaceApi {
     @Fn("Put items into a furnace's fuel slot.")
     @Example("minecraft.furnace_fuel({x = 120, y = 64, z = -35}, \"minecraft:coal\", 1)")
     @Example("minecraft.furnace_fuel(furnace, \"minecraft:oak_planks\")")
+    @Note(BlockActionOps.STAND_FIRST)
     @Note("It goes into the fuel slot even when the item could also be cooked (a log, a wooden tool).")
     @Note("Returns how many went in. None at all fails: no_material when you carry none, failed when the item is not a "
             + "fuel or the slot holds another fuel.")
@@ -72,6 +75,7 @@ public final class FurnaceApi {
 
     @Fn("Take everything that is cooked out of a furnace's output slot.")
     @Example("for _, s in ipairs(minecraft.furnace_take({x = 120, y = 64, z = -35})) do print(s.item, s.count) end")
+    @Note(BlockActionOps.STAND_FIRST)
     @Note("Returns what came out, one entry per kind; an empty list when nothing is cooked yet. What is still cooking "
             + "and how much fuel is left is read with minecraft.block.")
     @Note("Opening a furnace that holds things may ask your owner first when it is neither yours nor your "

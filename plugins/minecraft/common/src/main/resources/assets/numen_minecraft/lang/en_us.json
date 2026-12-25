@@ -5,7 +5,6 @@
   "numen_minecraft.activity.dig": "Digging %1$s %2$s/%3$s",
   "numen_minecraft.activity.move_at": "Walking to %s",
   "numen_minecraft.activity.move_near": "Walking to within %2$s blocks of %1$s",
-  "numen_minecraft.activity.move_use": "Going to use %s",
   "numen_minecraft.activity.move_dig": "Getting within reach of %s to dig it",
   "numen_minecraft.activity.move_away": "Moving at least %2$s blocks away from %1$s",
   "numen_minecraft.activity.follow": "Following %1$s, staying within %2$s blocks, for %3$s s",

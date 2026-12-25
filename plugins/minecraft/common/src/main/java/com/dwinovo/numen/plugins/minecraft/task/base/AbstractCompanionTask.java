@@ -502,11 +502,11 @@ public abstract class AbstractCompanionTask<R extends TaskRecord<V>, V>
         return soFar().walked(pos, distanceLeft, Snapshots.flying(player));
     }
 
-    /** 动手的活替自己走路的那个子活;没在走是 null。 */
+    /** 挖方块的活替自己走路的那个子活;没在走是 null。 */
     private MoveToCompanionTask walker;
 
     /**
-     * 动手的活够不着时先走过去:走路是子活({@link MoveToCompanionTask}),判据是 {@code to} 这个到达目标。还在走返回 null,下一刻
+     * 挖方块的活够不着时先走过去:走路是子活({@link MoveToCompanionTask}),判据是 {@code to} 这个到达目标。还在走返回 null,下一刻
      * 接着调;走完(到了、走不到、超时)返回那一趟的回执,走不到时失败原因与类型已抄在这件活上({@link #lastFailure()})。
      * 走路的账(挖了什么、放了什么、问过主人什么)归这件活,回执末尾说一次。
      */

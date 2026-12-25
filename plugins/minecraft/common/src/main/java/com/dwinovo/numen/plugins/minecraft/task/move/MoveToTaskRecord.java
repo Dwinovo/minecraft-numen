@@ -8,7 +8,7 @@ import com.dwinovo.numen.api.task.TaskRecord;
 
 /**
  * {@code minecraft.walk}、{@code minecraft.fly}、{@code minecraft.glide} 与 {@code minecraft.move_away} 这件活的记录:走、创造飞行或滑翔({@link Travel})到哪儿({@link Arrival})。
- * 动手的活够不着时替自己走过去也用它({@link #errand}),那时只走路、不驾船。基础期限是 30 秒,出发后按路程再往后推(见 {@link MoveToCompanionTask})。
+ * 挖方块的活够不着时替自己走过去也用它({@link #errand}),那时只走路、不驾船。基础期限是 30 秒,出发后按路程再往后推(见 {@link MoveToCompanionTask})。
  */
 public final class MoveToTaskRecord extends TaskRecord<Walked> {
 
@@ -19,7 +19,7 @@ public final class MoveToTaskRecord extends TaskRecord<Walked> {
     public final Arrival arrival;
     /** 怎么去:{@code walk}、{@code move_away}、替自己走过去是走,{@code fly} 是创造飞行,{@code glide} 是鞘翅滑翔。 */
     public final Travel travel;
-    /** 坐在船上可以驾船过去;不可以(动手的活替自己走路)就只走路,坐着任何载具都要先下来。 */
+    /** 坐在船上可以驾船过去;不可以(挖方块的活替自己走路)就只走路,坐着任何载具都要先下来。 */
     public final boolean sailing;
 
     public MoveToTaskRecord(ServerCall source, Arrival arrival, Travel travel) {

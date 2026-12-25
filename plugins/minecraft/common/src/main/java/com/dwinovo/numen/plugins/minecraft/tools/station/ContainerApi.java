@@ -12,6 +12,7 @@ import com.dwinovo.numen.api.sdk.Positional;
 import com.dwinovo.numen.api.sdk.SeeAlso;
 import com.dwinovo.numen.api.sdk.ServerCall;
 import com.dwinovo.numen.api.sdk.StackRef;
+import com.dwinovo.numen.plugins.minecraft.tools.BlockActionOps;
 import com.dwinovo.numen.plugins.minecraft.task.station.StationTaskRecord.Move;
 import net.minecraft.world.item.Item;
 
@@ -41,8 +42,9 @@ public final class ContainerApi {
     @Fn("Put items of one kind from your inventory into a container: all of them, or count.")
     @Example("minecraft.put({x = 120, y = 64, z = -35}, \"minecraft:cobblestone\")")
     @Example("minecraft.put(chest, \"minecraft:coal\", 8)")
-    @Note("Walks up to it when it is out of reach, opens it, puts the items in and closes it; the walk is told in the "
-            + "result. The container decides which slot each stack lands in.")
+    @Note(BlockActionOps.STAND_FIRST)
+    @Note("Opens it, puts the items in and closes it. "
+            + "The container decides which slot each stack lands in.")
     @Note("Naming only the item puts in every stack of it. To put in one kind of it only (the empty shulker boxes, not "
             + "the full one), pass that kind's entry of minecraft.items() as item.")
     @Note("Returns how many went in; fewer than asked when it ran out of room. None at all fails: no_material when you "
@@ -63,8 +65,8 @@ public final class ContainerApi {
     @Fn("Take items of one kind out of a container into your inventory: all of them, or count.")
     @Example("minecraft.take({x = 120, y = 64, z = -35}, \"minecraft:iron_ingot\")")
     @Example("minecraft.take(chest, \"minecraft:bread\", 3)")
-    @Note("Walks up to it when it is out of reach, opens it, takes the items and closes it; the walk is told in the "
-            + "result.")
+    @Note(BlockActionOps.STAND_FIRST)
+    @Note("Opens it, takes the items and closes it.")
     @Note("Returns how many came out; fewer than asked when it held no more or your inventory filled up. None at all "
             + "fails: not_found when it holds none.")
     @Note("Opening a container that holds things may ask your owner first when it is neither yours nor your "
