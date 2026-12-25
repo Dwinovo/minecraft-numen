@@ -8,6 +8,7 @@ import org.junit.jupiter.api.Test;
 import com.dwinovo.numen.plugins.minecraft.pathing.Fixtures;
 import com.dwinovo.numen.plugins.minecraft.pathing.TestWorld;
 import com.dwinovo.numen.plugins.minecraft.pathing.Vanilla;
+import com.dwinovo.numen.plugins.minecraft.pathing.world.BodyStats;
 import com.dwinovo.numen.plugins.minecraft.pathing.world.Kinematics;
 import com.dwinovo.numen.plugins.minecraft.pathing.plan.CostModel;
 import com.dwinovo.numen.plugins.minecraft.pathing.plan.Stance;
@@ -16,12 +17,15 @@ import com.dwinovo.numen.plugins.minecraft.pathing.spec.PositionCosts.Use;
 import com.dwinovo.numen.plugins.minecraft.pathing.spec.RouteSpec;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.world.entity.EntityDimensions;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.AABB;
 
 import static com.dwinovo.numen.plugins.minecraft.pathing.Fixtures.PACE;
 import static com.dwinovo.numen.plugins.minecraft.pathing.Vanilla.SURVIVAL;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -185,6 +189,28 @@ class GoalsTest {
     void getAwayNeedsSomethingToGetAwayFromAndRadiiAreNotNegative() {
         assertThrows(IllegalArgumentException.class, () -> Goals.awayFrom(List.of()));
         assertThrows(IllegalArgumentException.class, () -> new Threat(0, 64, 0, -1));
+    }
+
+    // ==================== 目标是值 ====================
+
+    /**
+     * 去处没动,身体只是走得快慢、跳得高低、鞋换了,重编出来的还是同一个目标;够得到多远、眼睛多高变了,到没到的判据就变了,
+     * 是另一个目标。
+     */
+    @Test
+    void aGoalIsTheSameAsLongAsWhatCountsAsArrivingIsTheSame() {
+        BodyStats moving = new BodyStats(EntityDimensions.scalable(0.6F, 1.8F).withEyeHeight(1.62F), 1.0, 0.5, 0.04,
+                0.1 * 1.3F / Kinematics.SPRINT_MULTIPLIER, 4.5, true, true);
+        AABB mob = new AABB(3.2, 64, 0.2, 3.8, 65.95, 0.8);
+        assertEquals(Goals.touch(mob, SURVIVAL, 3), Goals.touch(mob, moving, 3));
+        assertEquals(Goals.reach(CENTER, SURVIVAL), Goals.reach(CENTER, moving));
+
+        BodyStats crouched = new BodyStats(EntityDimensions.scalable(0.6F, 1.5F).withEyeHeight(1.27F), 0.6, 0.42F, 0.08, 0.1, 4.5,
+                false, false);
+        assertNotEquals(Goals.touch(mob, SURVIVAL, 3), Goals.touch(mob, crouched, 3), "眼睛矮了,够得着它的站位不同");
+        assertNotEquals(Goals.touch(mob, SURVIVAL, 3), Goals.touch(mob, SURVIVAL, 4), "手长了");
+        assertNotEquals(Goals.touch(mob, SURVIVAL, 3), Goals.touch(mob.move(0.1, 0, 0), SURVIVAL, 3), "它挪了");
+        assertNotEquals(Goals.reach(CENTER, SURVIVAL), Goals.reach(CENTER, Vanilla.CREATIVE), "创造模式的手更长");
     }
 
     // ==================== 够着一格 ====================
