@@ -23,7 +23,6 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.level.block.LiquidBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
-import net.minecraft.world.phys.AABB;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -35,7 +34,7 @@ import java.util.Optional;
 /**
  * 多格建造任务:她走到工地跟前,把施工图里的格一格一格落进世界,每一格轮到一次。
  *
- * <p><b>走到跟前放</b>——下一格离她水平太远({@link BuildOrder.Pace#reach})、或她正站在那一格里,就先走到它附近再接着放,放到哪儿
+ * <p><b>走到跟前放</b>——下一格离她水平太远({@link BuildOrder.Pace#reach})、或她自己挡着那一格,就先走到它附近再接着放,放到哪儿
  * 走到哪儿。这是为了看着像她在盖房子,不是放一格的前提:怎么落进世界({@link BuildPlacer})不问她离它多远、中间隔着什么,所以
  * 不找看得见点得着的站位、不垫脚、不搭架子,也不为了走过去动工地({@link #onSite}:只走不改,也不穿盖好的门)。走不到跟前,剩下的就从
  * 站着的地方放完——没有路不是停工的理由,回执说一声。受理之前看一眼:此刻放得进去的格一个都没有(都得先挖开、缺料)就当场拒绝,说清还差什么。
@@ -213,9 +212,15 @@ public final class BuildCompanionTask extends AbstractCompanionTask<BuildTaskRec
         phase = Phase.WORK;
     }
 
-    /** 从她此刻站的地方排的施工顺序。 */
+    /** 从她此刻站的地方排的施工顺序。她挡着哪几格先一次问齐,排序里比较多少次都不再问。 */
     private Comparator<BuildTaskRecord.Target> nearestFirst() {
-        return BuildOrder.from(feet(), this::standsIn);
+        LongOpenHashSet underHer = new LongOpenHashSet();
+        for (BuildTaskRecord.Target target : r.targets) {
+            if (rules.blockedBySelf(target.pos(), target.desiredState())) {
+                underHer.add(target.pos().asLong());
+            }
+        }
+        return BuildOrder.from(feet(), pos -> underHer.contains(pos.asLong()));
     }
 
     /**
@@ -341,7 +346,7 @@ public final class BuildCompanionTask extends AbstractCompanionTask<BuildTaskRec
     }
 
     /**
-     * 放这一格之前要先走过去吗:它离得太远,或她自己站在里面。放不出东西的格(已经对了、缺料)不为它走;坐着载具不替自己下来,
+     * 放这一格之前要先走过去吗:它离得太远,或她自己挡着它({@link BuildCellRules#blockedBySelf})。放不出东西的格(已经对了、缺料)不为它走;坐着载具不替自己下来,
      * 走不到过一次就不再走。
      */
     private boolean mustWalkTo(BuildTaskRecord.Target target) {
@@ -352,7 +357,8 @@ public final class BuildCompanionTask extends AbstractCompanionTask<BuildTaskRec
         BlockPos cell = target.pos();
         int dx = cell.getX() - feet.getX();
         int dz = cell.getZ() - feet.getZ();
-        if (dx * dx + dz * dz <= pace.reach() * pace.reach() && !standsIn(cell)) {
+        if (dx * dx + dz * dz <= pace.reach() * pace.reach()
+                && !rules.blockedBySelf(cell, target.desiredState())) {
             return false;
         }
         BuildSurvey survey = survey();
@@ -392,11 +398,6 @@ public final class BuildCompanionTask extends AbstractCompanionTask<BuildTaskRec
     private BlockPos feet() {
         Feet feet = Feet.of(player);
         return feet != null ? feet.node() : Feet.cell(player);
-    }
-
-    /** 她的身体占着这一格的一部分。 */
-    private boolean standsIn(BlockPos cell) {
-        return player.getBoundingBox().intersects(new AABB(cell));
     }
 
     /**
