@@ -30,17 +30,22 @@ public final class BuildApi {
     public record Place(@Doc("What it should look like: Cells (each a Block, the block for that cell written as "
             + "/setblock takes it).") Design design) {}
 
-    @Fn("Make the cells of a design look like it: one pass over all of them from where you stand; what did not go "
-            + "in is reported.")
+    @Fn("Make the cells of a design look like it: one pass over all of them, walking along as you go; what did not "
+            + "go in is reported.")
     @Example("minecraft.build({{name = \"cobblestone\", pos = {x = 100, y = 64, z = -20}}, "
             + "{name = \"oak_stairs[facing=east]\", pos = {x = 101, y = 64, z = -20}}})")
     @Example("minecraft.build({{name = \"crafting_table\", pos = {x = 101, y = 64, z = -20}}})")
-    @Note("It never digs and never walks: you stay where you stand and every cell is placed from there, however far it "
-            + "is and whatever lies in between, lower layers first and the nearer cells of a layer first, thirty cells "
-            + "a tick. Then it returns what it placed and what is left, with the reason for each cell that did not go "
-            + "in. A cell your body stands in is not placed (`blocked_by_entity`): step out of it with minecraft.walk "
-            + "and call it again. `minecraft.build_diff` says what is still to do; whether to go over what is left again is "
-            + "yours to decide.")
+    @Note("It walks you there and along the site: lower layers first and, within a layer, the cells nearest you first; "
+            + "when the next one is more than five blocks away horizontally (sixteen in creative), or you stand in it, you "
+            + "walk up to it. How "
+            + "high it is does not matter, so there is no need for scaffolding. It never digs, and the walking changes "
+            + "no blocks and goes through no door of the design. Where there is no way to walk there, the rest is placed from where you stand, however far it "
+            + "is and whatever lies in between, and the message says so. You end up near the last cells (`at`), which "
+            + "may be inside what you built.")
+    @Note("Survival places about ten cells a second, creative thirty a tick; walking comes on top. Then it returns "
+            + "what it placed and what is left, with the reason for each cell that did not go in. "
+            + "`minecraft.build_diff` says what is still to do; whether to go over what is left again is yours to "
+            + "decide.")
     @Note("Each cell is written into the world as the design says, and the item is taken from your stock once it is "
             + "in. When a cell's turn comes the block is asked whether it can stay there (a torch, a ladder, a flower, a "
             + "rail, a sign need something to hold them): if not, it goes to the end of the queue and is asked once "

@@ -76,6 +76,8 @@ public final class Trip {
     private List<Item> materials = ThrowawayBlocks.factory();
     /** 从目标里路过,不停稳。 */
     private boolean passing;
+    /** 每次导航最多展开几个节点;没说就按远近定({@link #atMost})。 */
+    private int budget = NavRequest.AUTO_BUDGET;
     /** 走、创造飞行还是滑翔:没说就是走({@link #travelling})。 */
     private Travel travel = Travel.WALK;
     /** 飞的一趟受理时问过的结论({@link #admit}),开出去时用掉;之后(问完主人接着走)按当时的身体再问。 */
@@ -166,6 +168,14 @@ public final class Trip {
         return this;
     }
 
+    /**
+     * 每次导航最多展开 {@code nodes} 个节点,用完还没找到路就收场:走不走得到都有别的办法、不值得为它久站着想的一趟用。开走之前设。
+     */
+    public Trip atMost(int nodes) {
+        this.budget = nodes;
+        return this;
+    }
+
     /** 她此刻在走的那一趟;没有为 null。 */
     public static Trip current(NumenPlayer player) {
         return player.state(Current.class, Current::new).trip;
@@ -199,7 +209,7 @@ public final class Trip {
 
     /** 从身体脚下开一次导航(先照 {@link #seed} 走,没有就搜);端口按此刻取,权限快照里已经有主人刚答应的。 */
     private void drive() {
-        NavRequest request = NavRequest.to(goal, spec);
+        NavRequest request = NavRequest.to(goal, spec).atMost(budget);
         if (travel != Travel.WALK) {
             request = request.travelling(travel, admission);
             admission = null;

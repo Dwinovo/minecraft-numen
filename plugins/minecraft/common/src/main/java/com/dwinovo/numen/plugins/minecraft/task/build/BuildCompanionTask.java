@@ -6,6 +6,11 @@ import com.dwinovo.numen.plugins.minecraft.FailureType;
 import com.dwinovo.numen.plugins.minecraft.WorkProfile;
 import com.dwinovo.numen.plugins.minecraft.nav.Feet;
 import com.dwinovo.numen.plugins.minecraft.nav.Terrain;
+import com.dwinovo.numen.plugins.minecraft.nav.Trip;
+import com.dwinovo.numen.plugins.minecraft.pathing.search.Goal;
+import com.dwinovo.numen.plugins.minecraft.pathing.search.Goals;
+import com.dwinovo.numen.plugins.minecraft.pathing.spec.PositionCosts;
+import com.dwinovo.numen.plugins.minecraft.pathing.spec.RouteSpec;
 import com.dwinovo.numen.plugins.minecraft.task.base.AbstractCompanionTask;
 import com.dwinovo.numen.plugins.minecraft.task.base.Precondition;
 import com.dwinovo.numen.api.entity.BlockWriter;
@@ -17,24 +22,29 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.level.block.LiquidBlock;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.phys.AABB;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
 /**
- * 多格建造任务:她站在原地,把施工图里的格一格一格落进世界,每一格轮到一次。
+ * 多格建造任务:她走到工地跟前,把施工图里的格一格一格落进世界,每一格轮到一次。
  *
- * <p><b>不走、不看距离</b>——放一格不问她离它多远、中间隔着什么({@link BuildPlacer}),所以施工里没有走路:她站在哪儿开工就
- * 站在哪儿放完。受理之前看一眼:此刻放得进去的格一个都没有(都得先挖开、缺料)就当场拒绝,说清还差什么。
+ * <p><b>走到跟前放</b>——下一格离她水平太远({@link BuildOrder.Pace#reach})、或她正站在那一格里,就先走到它附近再接着放,放到哪儿
+ * 走到哪儿。这是为了看着像她在盖房子,不是放一格的前提:怎么落进世界({@link BuildPlacer})不问她离它多远、中间隔着什么,所以
+ * 不找看得见点得着的站位、不垫脚、不搭架子,也不为了走过去动工地({@link #onSite}:只走不改,也不穿盖好的门)。走不到跟前,剩下的就从
+ * 站着的地方放完——没有路不是停工的理由,回执说一声。受理之前看一眼:此刻放得进去的格一个都没有(都得先挖开、缺料)就当场拒绝,说清还差什么。
  *
  * <p><b>不挖</b>——生存模式下图纸要的格里立着别的方块,那一格由 {@code minecraft.dig} 挖开(挖的判据、工具、掉落、权限都是它的),
  * 这里不碰,回执里算进"要先挖开的";创造模式照原版一下就碎:图纸直接写上去顶掉原来的。
  *
- * <p><b>走一遍</b>——一次调用把整份设计走一遍({@link BuildQueue}):低层先、层内就近({@link BuildOrder#from}),每刻最多落
- * {@value BuildOrder#CELLS_PER_TICK} 格。每一格轮到时先问方块自己站不站得住;站不住的排到队尾、别的都放完再问,只重试这一次,
+ * <p><b>走一遍</b>——一次调用把整份设计走一遍({@link BuildQueue}):低层先、层内离她此刻近的先({@link BuildOrder#from}),生存一块
+ * 一块地放、创造一刻放一批({@link BuildOrder.Pace})。每一格轮到时先问方块自己站不站得住;站不住的排到队尾、别的都放完再问,只重试这一次,
  * 第二次还站不住就放弃,回执说这一格留不住、周围是什么。没放好的不是失败,走完一遍照常交回回执,按原因分组
  * ({@link BuildOutstanding})说清是什么挡住了、下一步做什么。再来一轮是脚本的事({@code minecraft.build_diff} 再调
  * {@code minecraft.build})。
@@ -76,12 +86,23 @@ public final class BuildCompanionTask extends AbstractCompanionTask<BuildTaskRec
     private LongOpenHashSet observedCompleted;
     private Phase phase = Phase.WORK;
 
+    /**
+     * 走过去的一趟最多想多少个节点(几秒):走到跟前只是为了好看,找不到路就从站着的地方放,不值得站着想更久。工地近旁的路
+     * 展开几个到几百个就到。
+     */
+    private static final int WALK_NODES = 30_000;
+
     /** 工地包围盒(全体目标格的最小/最大角)。 */
     private final BlockPos siteMin;
     private final BlockPos siteMax;
 
     /** 这一次要放的格,按施工顺序({@link BuildOrder#from})排好;开工时建。 */
     private BuildQueue<BuildTaskRecord.Target> queue;
+    /** 放的快慢;还要等几刻才放下一批。 */
+    private final BuildOrder.Pace pace;
+    private int rest;
+    /** 走不到工地跟前的原因;为 null 时照常走过去放,有了它剩下的格就从站着的地方放完。 */
+    private String rooted;
     /** 已砌好又被外力弄没的格数(收工时用来解释"为什么磨了这么久")。 */
     private int damagedCells;
     /**
@@ -116,6 +137,7 @@ public final class BuildCompanionTask extends AbstractCompanionTask<BuildTaskRec
         this.siteMax = box[1];
         this.placer = new BuildPlacer(player, inv);
         this.show = new BuildShowmanship(player, inv);
+        this.pace = BuildOrder.Pace.of(record.consumeMaterials);
     }
 
     /** 按此刻的世界与背包数这件活的每一格。 */
@@ -187,8 +209,13 @@ public final class BuildCompanionTask extends AbstractCompanionTask<BuildTaskRec
 
     /** 开工:把此刻放得进去的格排成队。 */
     private void beginWork() {
-        queue = new BuildQueue<>(pendingNow(), BuildOrder.from(player.position()));
+        queue = new BuildQueue<>(pendingNow(), nearestFirst());
         phase = Phase.WORK;
+    }
+
+    /** 从她此刻站的地方排的施工顺序。 */
+    private Comparator<BuildTaskRecord.Target> nearestFirst() {
+        return BuildOrder.from(feet(), this::standsIn);
     }
 
     /**
@@ -256,21 +283,32 @@ public final class BuildCompanionTask extends AbstractCompanionTask<BuildTaskRec
     // 一、施工
     // ------------------------------------------------------------------
 
-    /** 施工的一刻:身体站着,从队头取,最多落 {@value BuildOrder#CELLS_PER_TICK} 格。 */
+    /** 施工的一刻:在走就走一刻,不在走就站着放——到了放下一批的那一刻才放。 */
     private TaskState tickWork() {
-        TaskState state = runBatch(BuildOrder.CELLS_PER_TICK);
-        show.stand();
+        if (nav != null) {
+            return walk();
+        }
+        TaskState state = --rest > 0 ? TaskState.RUNNING : runBatch(pace.cells());
+        if (nav == null) {
+            show.stand();
+        }
         return state;
     }
 
     /**
-     * 落一批:从队头一格一格取,预算用完或者队列空了为止。没产出的格(已达标、缺料、她自己站在里面、站不住排到了队尾)不占预算,
-     * 接着取下一格。
+     * 落一批:从队头一格一格取,预算用完、队列空了、或者下一格得走过去放为止。没产出的格(已达标、缺料、有东西站在里面、站不住排到了
+     * 队尾)不占预算,接着取下一格。
      */
     private TaskState runBatch(int budget) {
+        rest = pace.everyTicks();
         List<BlockPos> landed = new ArrayList<>();
         BlockState sample = null;
         while (budget > 0 && !queue.isEmpty()) {
+            if (mustWalkTo(queue.peek())) {
+                BlockPos cell = queue.peek().pos();
+                nav = Trip.to(player, beside(cell), onSite(), cell).atMost(WALK_NODES);
+                break;
+            }
             BlockState placed = processCell(queue.next(), landed);
             if (placed != null) {
                 budget--;
@@ -281,6 +319,84 @@ public final class BuildCompanionTask extends AbstractCompanionTask<BuildTaskRec
             show.performWork(landed, sample);
         }
         return queue.isEmpty() ? finishPass() : TaskState.RUNNING;
+    }
+
+    /**
+     * 朝下一格走的一刻。走着的刻不算施工,时限往后推一刻。到了就按新的位置重排剩下的格;走不到,剩下的就从这儿放完
+     * ({@link #rooted}),不再为每一格各找一遍路。
+     */
+    private TaskState walk() {
+        r.extendDeadlineTo(r.getDeadlineGameTime() + 1);
+        Trip.Status status = nav.tick();
+        if (status == Trip.Status.RUNNING) {
+            return TaskState.RUNNING;
+        }
+        if (status == Trip.Status.FAILED) {
+            rooted = nav.failReason();
+        }
+        stopNav();
+        player.controls().stop();
+        queue.sort(nearestFirst());
+        return TaskState.RUNNING;
+    }
+
+    /**
+     * 放这一格之前要先走过去吗:它离得太远,或她自己站在里面。放不出东西的格(已经对了、缺料)不为它走;坐着载具不替自己下来,
+     * 走不到过一次就不再走。
+     */
+    private boolean mustWalkTo(BuildTaskRecord.Target target) {
+        if (rooted != null || player.isPassenger()) {
+            return false;
+        }
+        BlockPos feet = feet();
+        BlockPos cell = target.pos();
+        int dx = cell.getX() - feet.getX();
+        int dz = cell.getZ() - feet.getZ();
+        if (dx * dx + dz * dz <= pace.reach() * pace.reach() && !standsIn(cell)) {
+            return false;
+        }
+        BuildSurvey survey = survey();
+        return survey.of(target) == BuildSurvey.State.READY && survey.affordable(target);
+    }
+
+    /**
+     * 为 {@code cell} 走过去该站的地方:离它水平不超过 {@value BuildOrder#APPROACH} 格、任何高度,不在它里面也不挨着它(身体有
+     * 宽度,挨着站可能蹭进那一格),也不停在还要放东西的别的格里。
+     */
+    private Goal beside(BlockPos cell) {
+        LongOpenHashSet keepClear = new LongOpenHashSet();
+        for (BuildTaskRecord.Target target : r.targets) {
+            long key = target.pos().asLong();
+            if (!observedCompleted.contains(key) && !skippedPos.contains(key)) {
+                keepClear.add(key);
+            }
+        }
+        return Goals.allOf(List.of(
+                Goals.within(Goals.column(cell.getX(), cell.getZ()), 2, BuildOrder.APPROACH), Goals.clearOf(keepClear)));
+    }
+
+    /**
+     * 在工地上走的规格:只走不改;图纸里的门、栅栏门、活板门也不穿——她推开的门不一定关得上(出门就停下的那一趟),图纸要的是关着的。
+     */
+    private RouteSpec onSite() {
+        PositionCosts.Builder doors = PositionCosts.builder();
+        for (BuildTaskRecord.Target target : r.targets) {
+            if (target.desiredState().hasProperty(BlockStateProperties.OPEN)) {
+                doors.forbid(PositionCosts.Use.PASS, target.pos().asLong());
+            }
+        }
+        return RouteSpec.defaults().edit().positions(doors.build()).build();
+    }
+
+    /** 她的脚所在的节点,与寻路判到达同一个;悬空时按脚的高度取。 */
+    private BlockPos feet() {
+        Feet feet = Feet.of(player);
+        return feet != null ? feet.node() : Feet.cell(player);
+    }
+
+    /** 她的身体占着这一格的一部分。 */
+    private boolean standsIn(BlockPos cell) {
+        return player.getBoundingBox().intersects(new AABB(cell));
     }
 
     /**
@@ -472,7 +588,7 @@ public final class BuildCompanionTask extends AbstractCompanionTask<BuildTaskRec
     private TaskState finish() {
         player.controls().stop();
         if (r.completed() + skippedCells < r.targets.size()) {
-            note = BuildOutstanding.sentence(outstanding());
+            note = BuildOutstanding.sentence(outstanding()) + fromAfar();
             return TaskState.SUCCESS;
         }
         fixtures.nudgeSurroundingWater(siteMin, siteMax);
@@ -485,9 +601,15 @@ public final class BuildCompanionTask extends AbstractCompanionTask<BuildTaskRec
                 notes.add("left " + skippedCells + " cell(s) alone: what is there may not be moved, or the spot "
                         + "cannot be built on");
             }
-            note = notes.isEmpty() ? "all requested cells match" : String.join("; ", notes);
+            note = (notes.isEmpty() ? "all requested cells match" : String.join("; ", notes)) + fromAfar();
         }
         return TaskState.SUCCESS;
+    }
+
+    /** 走不到跟前、剩下的从站着的地方放完的:说一声为什么;没有这回事是空串。 */
+    private String fromAfar() {
+        return rooted == null ? "" : "; could not walk up to all of it (" + rooted + "), so the rest was placed from "
+                + "where you stood";
     }
 
     // ------------------------------------------------------------------
@@ -552,8 +674,8 @@ public final class BuildCompanionTask extends AbstractCompanionTask<BuildTaskRec
 
     /**
      * 每刻重扫多少格。全量重扫一张满额图纸(32768 格)每刻要三五万次方块查询、
-     * 十万次属性查找,峰值吃掉整刻预算的一半,而它盯的那个量每刻最多变
-     * {@link BuildOrder#CELLS_PER_TICK} 格——为看清 30 格的变化去重算三万格,这笔账不划算。
+     * 十万次属性查找,峰值吃掉整刻预算的一半,而它盯的那个量每刻最多变三十格
+     * ({@link BuildOrder.Pace#CREATIVE})——为看清 30 格的变化去重算三万格,这笔账不划算。
      *
      * <p>所以每刻只轮扫一片:自己动过的格由 {@link #markObserved} 即时更新,轮扫
      * 只负责发现<b>外力</b>改动(玩家拆墙、苦力怕炸)。满额图纸一轮 64 刻扫完,
@@ -674,7 +796,8 @@ public final class BuildCompanionTask extends AbstractCompanionTask<BuildTaskRec
                 // 施工期间被外力拆毁又补回去的格数:她盖得慢或反复返工,原因在这儿
                 damagedCells > 0 ? Optional.of(damagedCells) : Optional.empty(),
                 shortfall.isEmpty() ? Optional.empty() : Optional.of(BuildLedger.summarizeShortfall(shortfall)),
-                r.spentWithData().isEmpty() ? Optional.empty() : Optional.of(r.spentWithData()));
+                r.spentWithData().isEmpty() ? Optional.empty() : Optional.of(r.spentWithData()),
+                Optional.of(feet()));
     }
 
     /** {@code minecraft.build} 交回的值。 */
@@ -697,11 +820,13 @@ public final class BuildCompanionTask extends AbstractCompanionTask<BuildTaskRec
                          @com.dwinovo.numen.api.sdk.Doc("The stacks with data that were spent, as the inventory "
                                  + "lists them (a shulker box with its contents, an enchanted item) and how many; "
                                  + "absent when only plain items were used. Naming only an item spends the stack in "
-                                 + "your main hand, else the first slot.") Optional<String> spent) {
+                                 + "your main hand, else the first slot.") Optional<String> spent,
+                         @com.dwinovo.numen.api.sdk.Doc("Where you stand now: building walks you along the site. Absent "
+                                 + "when there was nothing to do.") Optional<BlockPos> at) {
 
         /** 要的样子已经立着,什么都没放。 */
         public static final Placed NOTHING = new Placed(0, 0, 0, 0, List.of(), 0, 0, Optional.empty(), Optional.empty(),
-                Optional.empty(), Optional.empty());
+                Optional.empty(), Optional.empty(), Optional.empty());
     }
 
     /**

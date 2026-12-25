@@ -32,7 +32,7 @@ import java.util.function.Function;
  * 建造动世界的这一半:把一串格变成要盖的样子({@code minecraft.build})、数还差什么和要花什么({@code minecraft.build_diff})。
  *
  * <p>两条路是同一条:摆出这串格({@link #plan})→ 和世界比出要动的格({@link Changes})→ 没有要动的就不派活,有就交执行器,
- * 她站在原地放,每格轮到一次就收场。{@code minecraft.build_diff} 摆同一串格、比同一份差异,按执行器挑格的同一个判据
+ * 她走到跟前放,每格轮到一次就收场。{@code minecraft.build_diff} 摆同一串格、比同一份差异,按执行器挑格的同一个判据
  * ({@link BuildSurvey})数,不派活。
  */
 public final class BuildOps {
@@ -47,7 +47,7 @@ public final class BuildOps {
             return Job.done(BuildCompanionTask.Placed.NOTHING);
         }
         boolean consume = !WorkProfile.of(her).freeMaterials();
-        long deadline = her.level().getGameTime() + BuildOrder.deadlineTicks(targets.size());
+        long deadline = her.level().getGameTime() + BuildOrder.deadlineTicks(targets.size(), BuildOrder.Pace.of(consume));
         return Job.of(new BuildTaskRecord(call, deadline, targets, consume));
     }
 

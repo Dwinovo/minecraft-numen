@@ -62,6 +62,22 @@ class BuildQueueTest {
     }
 
     @Test
+    void sortingAgainReordersWhatHasNotHadItsTurnAndLeavesTheRetriesLast() {
+        Cell torch = new Cell("torch", 0, 1);
+        BuildQueue<Cell> queue = new BuildQueue<>(
+                List.of(torch, new Cell("near", 0, 2), new Cell("far", 0, 9), new Cell("roof", 5, 1)), ORDER);
+        assertEquals(torch, queue.next());
+        assertTrue(queue.later(torch));
+
+        // 她走到另一头去了:远近倒过来
+        queue.sort(Comparator.comparingInt(Cell::layer).thenComparingInt(c -> -c.distance()));
+
+        assertEquals("far", queue.peek().name());
+        assertEquals(List.of("far", "near", "roof", "torch"), drain(queue));
+        assertNull(queue.peek());
+    }
+
+    @Test
     void theRetryMarkBelongsToTheCellNotToTheQueuePlace() {
         Cell a = new Cell("a", 0, 1);
         Cell b = new Cell("b", 0, 2);

@@ -106,6 +106,22 @@ class GoalsTest {
         assertFalse(sphere.contains(4, 90, 0, null));
     }
 
+    /** 不占着一格:脚与头都不在里面才算;与距离范围一起用时,范围里挖掉这些格,方向与估价还是范围的。 */
+    @Test
+    void aStopKeepsFeetAndHeadOutOfTheCellsToKeepClear() {
+        Goal clear = Goals.clearOf(it.unimi.dsi.fastutil.longs.LongSet.of(BlockPos.asLong(4, 64, 0)));
+        assertFalse(clear.contains(4, 64, 0, null), "脚在里面");
+        assertFalse(clear.contains(4, 63, 0, null), "头在里面");
+        assertTrue(clear.contains(4, 65, 0, null), "站在它上面");
+        Goal ring = Goals.within(COLUMN, 3, 5);
+        Goal both = Goals.allOf(java.util.List.of(ring, clear));
+        assertFalse(both.contains(4, 64, 0, null));
+        assertTrue(both.contains(5, 64, 0, null));
+        assertFalse(both.contains(9, 64, 0, null));
+        assertEquals(ring.estimate(9, 64, 0, PACE), both.estimate(9, 64, 0, PACE));
+        assertNull(both.endCells());
+    }
+
     /** 离一格的距离范围:终点格就是范围里的每一格,交出的高度范围盖得住它们;没有边或枚举不动的没有。 */
     @Test
     void aRangeAroundACellHandsOutItsEndCellsAndHeights() {

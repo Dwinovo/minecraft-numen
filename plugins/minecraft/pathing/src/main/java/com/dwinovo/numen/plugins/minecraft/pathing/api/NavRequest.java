@@ -37,6 +37,11 @@ public record NavRequest(Goal goal, RouteSpec spec, int budget, Route route, boo
         return new NavRequest(goal, spec, AUTO_BUDGET, null, false, Travel.WALK, null);
     }
 
+    /** 同一个请求,总共最多展开 {@code nodes} 个节点。 */
+    public NavRequest atMost(int nodes) {
+        return new NavRequest(goal, spec, nodes, route, through, travel, admission);
+    }
+
     /** 同一个请求,先照 {@code route} 走。 */
     public NavRequest following(Route route) {
         return new NavRequest(goal, spec, budget, route, through, travel, admission);

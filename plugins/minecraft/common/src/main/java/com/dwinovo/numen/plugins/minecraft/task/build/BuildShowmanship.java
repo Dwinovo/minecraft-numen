@@ -17,8 +17,8 @@ import java.util.List;
  * 一视同仁。只管"看起来像有人在干活",不碰任何施工判定与账目——删掉整个类,房子照样盖得出来,只是方块像凭空冒出来的。
  *
  * <h2>表演不改变世界</h2>
- * 它手里只有身体的输入(转头、挥手)和一份只读的视图:没有挖掘器,没有导航,没有放置的入口,也不挪身体——她站在原地放,
- * 走到哪儿是脚本的事。
+ * 它手里只有身体的输入(转头、挥手)和一份只读的视图:没有挖掘器,没有导航,没有放置的入口,也不挪身体——走到哪一格跟前放是
+ * 施工({@link BuildCompanionTask})的事。
  */
 final class BuildShowmanship {
 
@@ -39,7 +39,7 @@ final class BuildShowmanship {
         this.inv = inv;
     }
 
-    /** 站住不走:施工期间她不挪动。 */
+    /** 站住:放的时候她不挪动,走过去的时候不调它。 */
     void stand() {
         player.controls().stop();
     }
@@ -106,8 +106,8 @@ final class BuildShowmanship {
     /**
      * 从她手上飞向落点的一道粒子。
      *
-     * <p>她站在原地放,格子可以离得很远:方块凭空出现、她在那头挥手,这两件事之间没有任何可见的联系。把因果画出来之后,
-     * 隔空落位才读得成手艺而不是开挂。一次挥臂一道,跟着挥臂节拍走,不会刷屏。
+     * <p>方块是直接写进世界的,走不过去时还可能离得很远:方块凭空出现、她在这头挥手,这两件事之间没有任何可见的联系。把因果画
+     * 出来之后,隔空落位才读得成手艺而不是开挂。一次挥臂一道,跟着挥臂节拍走,不会刷屏。
      */
     private void emitConjureTrail(ServerLevel level, Vec3 to) {
         Vec3 from = player.getEyePosition().add(player.getLookAngle().scale(0.6)).add(0, -0.3, 0);
