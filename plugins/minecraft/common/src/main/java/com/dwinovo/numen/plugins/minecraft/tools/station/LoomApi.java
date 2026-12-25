@@ -13,6 +13,7 @@ import com.dwinovo.numen.api.sdk.ServerCall;
 import com.dwinovo.numen.api.sdk.StackRef;
 import com.dwinovo.numen.script.ApiError;
 import com.dwinovo.numen.script.ErrorKind;
+import com.dwinovo.numen.plugins.minecraft.tools.BlockActionOps;
 import com.dwinovo.numen.plugins.minecraft.task.station.StationTaskRecord.Deed;
 import com.dwinovo.numen.plugins.minecraft.task.station.StationTaskRecord.Move;
 import com.dwinovo.numen.plugins.minecraft.task.station.StationTaskRecord.Step;
@@ -64,7 +65,8 @@ public final class LoomApi {
     @Example("minecraft.loom_weave({x = 120, y = 64, z = -35}, \"minecraft:white_banner\", \"minecraft:red_dye\", \"stripe_bottom\")")
     @Example("minecraft.loom_weave({x = 120, y = 64, z = -35}, \"minecraft:white_banner\", \"minecraft:black_dye\", \"creeper\", "
             + "{item = \"minecraft:creeper_banner_pattern\"})")
-    @Note("Walks up to the loom when it is out of reach, puts one banner and one dye in (and the pattern item), "
+    @Note(BlockActionOps.STAND_FIRST)
+    @Note("Puts one banner and one dye in (and the pattern item), "
             + "weaves the pattern and takes the banner; the pattern item comes back with it.")
     @Note("Returns the banner as it is now. When the loom does not offer that pattern it fails listing the "
             + "patterns it offers, and what was put in comes back to you.")
