@@ -15,6 +15,7 @@ import com.dwinovo.numen.api.sdk.ServerCall;
 import com.dwinovo.numen.api.sdk.StackRef;
 import com.dwinovo.numen.script.ApiError;
 import com.dwinovo.numen.script.ErrorKind;
+import com.dwinovo.numen.plugins.minecraft.tools.BlockActionOps;
 import com.dwinovo.numen.plugins.minecraft.task.station.StationTaskRecord.Deed;
 import com.dwinovo.numen.plugins.minecraft.task.station.StationTaskRecord.Move;
 import net.minecraft.core.BlockPos;
@@ -68,7 +69,8 @@ public final class EnchantApi {
     @Fn("What an enchanting table offers for an item you carry: its three options and your levels.")
     @Example("for _, o in ipairs(minecraft.enchant_options({x = 120, y = 64, z = -35}, \"minecraft:diamond_sword\").options) "
             + "do print(o.option, o.levels, o.enchantment) end")
-    @Note("Walks up to the table when it is out of reach, puts the item in, reads the options and takes the item back; "
+    @Note(BlockActionOps.STAND_FIRST)
+    @Note("Puts the item in, reads the options and takes the item back; "
             + "nothing is spent.")
     @SeeAlso("minecraft.enchant")
     public static Pending<EnchantOptions> enchantOptions(ServerCall call, Look args) {
@@ -89,7 +91,8 @@ public final class EnchantApi {
 
     @Fn("Enchant an item you carry at an enchanting table with one of its three options.")
     @Example("local sword = minecraft.enchant({x = 120, y = 64, z = -35}, \"minecraft:diamond_sword\", 3)")
-    @Note("Walks up to the table when it is out of reach, puts the item and as many lapis lazuli as the option's "
+    @Note(BlockActionOps.STAND_FIRST)
+    @Note("Puts the item and as many lapis lazuli as the option's "
             + "number in, presses the option, and takes the item and any lapis lazuli left back.")
     @Note("Returns the item as it is now. When the table does not enchant it, it fails saying what the option asks "
             + "for and what you have, and the item and the lapis lazuli come back to you.")
