@@ -6,18 +6,23 @@ import net.minecraft.network.chat.Component;
 
 /**
  * 用例断言的文字口径。原版的 {@code GameTestHelper} 的断言与失败只收 {@link Component},{@link GameTestAssertException} 还要带刻数;
- * 用例里的断言都是拼好的一句话,这里替它们包成字面文本,用例与夹具一律经这里断言。
+ * 用例里的断言都是拼好的一句话,这里替它们包成字面文本,用例与夹具一律经这里断言。文字只在断言不成立时才读,
+ * 所以成立时它可以是 {@code null}(还没出事,没有话可说)。
  */
 public final class Checks {
 
     private Checks() {}
 
     public static void assertTrue(GameTestHelper helper, boolean condition, String message) {
-        helper.assertTrue(condition, Component.literal(message));
+        if (!condition) {
+            fail(helper, message);
+        }
     }
 
     public static void assertFalse(GameTestHelper helper, boolean condition, String message) {
-        helper.assertFalse(condition, Component.literal(message));
+        if (condition) {
+            fail(helper, message);
+        }
     }
 
     public static void fail(GameTestHelper helper, String message) {
