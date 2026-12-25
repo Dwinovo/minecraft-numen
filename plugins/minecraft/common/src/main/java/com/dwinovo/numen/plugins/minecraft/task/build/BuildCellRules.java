@@ -173,25 +173,33 @@ final class BuildCellRules {
         return other != null && peek(other).getDestroySpeed(level, other) == -1;
     }
 
+    /** 谁都不豁免——包括同伴自己({@link #blockedBySelf}):身体占着/正落进的格子不可放置。 */
+    boolean blockedByEntity(BlockPos pos, BlockState state) {
+        return blockedBySelf(pos, state)
+                || !player.level().isUnobstructed(player, collisionAt(pos, state));
+    }
+
     /**
-     * 谁都不豁免——包括同伴自己:身体占着/正落进的格子不可放置。
+     * 挡着这一格的是她自己:{@code state} 放在这儿会和她的身体相交。没有碰撞的(火把、花)不算挡。放不放得下、排在后面、要不要先走开,
+     * 问的都是这一处。
      *
      * <p>自己的身体用直接几何判交,不走实体分区索引——假人在索引里会漏检
      * (法医快照抓到过"双脚站在目标格里却放行",随后往自己身上落方块把自己
      * 封进树叶)。我在哪儿,不需要问索引。
      */
-    boolean blockedByEntity(BlockPos pos, BlockState state) {
-        VoxelShape shape = state.getCollisionShape(player.level(), pos, CollisionContext.of(player));
-        if (shape.isEmpty()) {
-            return false;
-        }
-        VoxelShape placed = shape.move(pos.getX(), pos.getY(), pos.getZ());
+    boolean blockedBySelf(BlockPos pos, BlockState state) {
         AABB body = player.getBoundingBox();
-        for (AABB piece : placed.toAabbs()) {
+        for (AABB piece : collisionAt(pos, state).toAabbs()) {
             if (piece.intersects(body)) {
                 return true;
             }
         }
-        return !player.level().isUnobstructed(player, placed);
+        return false;
+    }
+
+    /** {@code state} 放在 {@code pos} 时的碰撞形状,世界坐标;没有碰撞是空形状。 */
+    private VoxelShape collisionAt(BlockPos pos, BlockState state) {
+        return state.getCollisionShape(player.level(), pos, CollisionContext.of(player))
+                .move(pos.getX(), pos.getY(), pos.getZ());
     }
 }
