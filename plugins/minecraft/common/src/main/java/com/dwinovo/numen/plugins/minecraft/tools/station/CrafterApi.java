@@ -15,6 +15,7 @@ import com.dwinovo.numen.api.sdk.ServerCall;
 import com.dwinovo.numen.api.sdk.StackRef;
 import com.dwinovo.numen.script.ApiError;
 import com.dwinovo.numen.script.ErrorKind;
+import com.dwinovo.numen.plugins.minecraft.tools.BlockActionOps;
 import com.dwinovo.numen.plugins.minecraft.task.station.StationTaskRecord.Deed;
 import com.dwinovo.numen.plugins.minecraft.task.station.StationTaskRecord.Move;
 import net.minecraft.core.BlockPos;
@@ -47,7 +48,8 @@ public final class CrafterApi {
 
     @Fn("Put items of one kind from your inventory into one slot of a crafter's grid.")
     @Example("minecraft.crafter_put({x = 120, y = 64, z = -35}, 4, \"minecraft:iron_ingot\", 1)")
-    @Note("Walks up to the crafter when it is out of reach, puts the items into that slot and closes it. Returns "
+    @Note(BlockActionOps.STAND_FIRST)
+    @Note("Puts the items into that slot and closes it. Returns "
             + "how many went in. A slot that is switched off, or holds another item, takes none: that fails, and "
             + "minecraft.crafter_toggle switches a slot on.")
     @SeeAlso({"minecraft.crafter_toggle", "minecraft.block"})
@@ -73,7 +75,8 @@ public final class CrafterApi {
 
     @Fn("Switch one slot of a crafter's grid on or off.")
     @Example("minecraft.crafter_toggle({x = 120, y = 64, z = -35}, 4, false)")
-    @Note("Walks up to the crafter when it is out of reach and sets the slot. Returns true when the slot changed, "
+    @Note(BlockActionOps.STAND_FIRST)
+    @Note("Sets the slot. Returns true when the slot changed, "
             + "false when it already was that way. A slot that holds items stays on: switching it off fails, saying "
             + "what it holds.")
     @SeeAlso("minecraft.crafter_put")
