@@ -13,11 +13,11 @@ public final class Checks {
     private Checks() {}
 
     public static void assertTrue(GameTestHelper helper, boolean condition, String message) {
-        helper.assertTrue(condition, Component.literal(message));
+        helper.assertTrue(condition, Component.literal(String.valueOf(message)));
     }
 
     public static void assertFalse(GameTestHelper helper, boolean condition, String message) {
-        helper.assertFalse(condition, Component.literal(message));
+        helper.assertFalse(condition, Component.literal(String.valueOf(message)));
     }
 
     public static void fail(GameTestHelper helper, String message) {
