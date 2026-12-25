@@ -183,4 +183,91 @@ class TripTest {
         assertTrue(trip.searching());
         assertEquals(1, ground.snapshots);
     }
+
+    // ==================== 目标在动 ====================
+
+    /** 一次搜索最多展开十来个节点就到点的表:近处的路也要分几截才搜得完。 */
+    private static final SearchClock HASTY = SearchClock.counting(Allowance.FIRST_NANOS / 12, 0);
+
+    /** 封在石头里的一头牲口,在 {@code x} 这一列:看得见方向,没有路。 */
+    private static Goal sealed(int x) {
+        return Goals.at(new BlockPos(x, Y - 8, 5));
+    }
+
+    /**
+     * 目标挪了,手上是没到目标的半程路线:路线留着走,在飞的接续照样收,接在后面。不留的话,一次搜不完的远路遇上每刻都在动的目标,
+     * 永远在从脚下重搜,一步也走不出去。
+     */
+    @Test
+    void aPartialRouteIsKeptWhenTheGoalMoves() throws InterruptedException {
+        TestWorld world = new TestWorld().floor(0, 0, 60, 10, Y - 1);
+        BlockPos start = new BlockPos(3, Y, 5);
+        Trip trip = new Trip(new Standing(world, RouteSpec.defaults(), start), "test", new Journal(), Goals.at(new BlockPos(50, Y, 5)),
+                RouteSpec.defaults(), 0, HASTY);
+        trip.fromBody(start, world);
+        assertEquals(Trip.Event.FRESH, arrive(trip));
+        assertFalse(trip.course().complete(), "场景要的是一条半程路线");
+        int steps = trip.course().size();
+
+        assertTrue(trip.retarget(Goals.at(new BlockPos(51, Y, 5)), world), "半程路线照走");
+        trip.continueAhead();
+        assertTrue(trip.searching());
+        assertTrue(trip.retarget(Goals.at(new BlockPos(52, Y, 5)), world), "在飞的接续照搜");
+        assertTrue(trip.searching());
+        assertEquals(Trip.Event.EXTENDED, arrive(trip));
+        assertTrue(trip.course().size() > steps, "接续接在后面");
+    }
+
+    /** 目标挪了,手上是一条到得了旧目标的路:终点在新目标里就照走,不在就不作数。 */
+    @Test
+    void aCompleteRouteIsKeptOnlyWhileItsEndStillCounts() throws InterruptedException {
+        TestWorld world = new TestWorld().floor(0, 0, 60, 10, Y - 1);
+        BlockPos start = new BlockPos(3, Y, 5);
+        Trip trip = trip(new Standing(world, RouteSpec.defaults(), start), Goals.within(Goals.at(new BlockPos(20, Y, 5)), 0, 3));
+        trip.fromBody(start, world);
+        assertEquals(Trip.Event.FRESH, arrive(trip));
+        assertTrue(trip.course().complete());
+        assertTrue(trip.retarget(Goals.within(Goals.at(new BlockPos(19, Y, 5)), 0, 3), world));
+        assertFalse(trip.retarget(Goals.within(Goals.at(new BlockPos(30, Y, 5)), 0, 3), world));
+    }
+
+    /** 到不了的目标一直在动:花掉的预算算在一趟里,有用完的时候。每动一次就从头算的话,这一趟永远收不了场。 */
+    @Test
+    void chasingWhatCannotBeReachedRunsOutOfBudget() throws InterruptedException {
+        TestWorld world = new TestWorld().floor(0, 0, 200, 200, Y - 1);
+        BlockPos start = new BlockPos(100, Y, 100);
+        Standing ground = new Standing(world, RouteSpec.defaults(), start);
+        Trip trip = new Trip(ground, "test", new Journal(), sealed(100), RouteSpec.defaults(), 300, HASTY);
+        int searches = 0;
+        while (!trip.spent() && searches < 300) {
+            trip.discard();
+            trip.fromBody(start, world);
+            arrive(trip);
+            assertNull(trip.halt());
+            trip.retarget(sealed(100 + ++searches % 5), world);
+        }
+        assertTrue(trip.spent(), searches + " 次搜索之后预算还没用完");
+    }
+
+    /**
+     * 接续飞着的时候目标换了,它回来说从路线终点出去到不了旧目标:那是旧目标的死路,不记到新目标头上。新目标就在那一片里,从脚下重搜
+     * 走得到。
+     */
+    @Test
+    void aDeadEndForTheOldGoalIsNotOneForTheNewGoal() throws InterruptedException {
+        TestWorld world = new TestWorld().floor(0, 0, 60, 10, Y - 1);
+        BlockPos start = new BlockPos(3, Y, 5);
+        int[] nodes = {12};
+        SearchClock clock = nanos -> (expanded, checked) -> expanded >= nodes[0];
+        Trip trip = new Trip(new Standing(world, RouteSpec.defaults(), start), "test", new Journal(), sealed(50), RouteSpec.defaults(), 0, clock);
+        trip.fromBody(start, world);
+        assertEquals(Trip.Event.FRESH, arrive(trip));
+        nodes[0] = Integer.MAX_VALUE;
+        trip.continueAhead();
+        assertTrue(trip.retarget(Goals.at(new BlockPos(50, Y, 5)), world));
+        assertEquals(Trip.Event.DISCARDED, arrive(trip), "场景要的是接续证出死路");
+        trip.fromBody(start, world);
+        assertEquals(Trip.Event.FRESH, arrive(trip));
+        assertTrue(trip.course().complete());
+    }
 }
