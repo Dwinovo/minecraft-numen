@@ -548,14 +548,14 @@ public class InventoryGameTests {
         });
     }
 
-    /** 存进箱子再取出来:minecraft.put 走过去放进 20 块圆石,minecraft.take 取回 5 块;箱子里剩 15,界面合上。 */
+    /** 存进箱子再取出来:走过去,minecraft.put 放进 20 块圆石,minecraft.take 取回 5 块;箱子里剩 15,界面合上。 */
     @GameTest(template = "floor16", timeoutTicks = 200, batch = "numen_inventory")
     public static void container_put_and_take_go_through_the_chest(GameTestHelper helper) {
         BlockPos chest = helper.absolutePos(new BlockPos(11, 2, 7));
         helper.getLevel().setBlockAndUpdate(chest, Blocks.CHEST.defaultBlockState());
         NumenPlayer companion = spawnAt(helper, "gametest_stocker", new BlockPos(3, 2, 7), false);
         companion.getInventory().add(new ItemStack(Items.COBBLESTONE, 20));
-        ToolRun run = lua(companion, "local chest = " + xyz(chest) + "\nlocal put = minecraft.put(chest, "
+        ToolRun run = lua(companion, "local chest = " + xyz(chest) + "\nminecraft.walk(chest, 4)\nlocal put = minecraft.put(chest, "
                 + "\"cobblestone\")\nlocal took = minecraft.take(chest, \"cobblestone\", 5)\nreturn put .. \"/\" .. took");
 
         succeedWhen(helper, () -> {

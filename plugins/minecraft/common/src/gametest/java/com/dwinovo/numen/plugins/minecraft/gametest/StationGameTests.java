@@ -20,7 +20,7 @@ import static com.dwinovo.numen.plugins.minecraft.gametest.GameTestKit.*;
 /**
  * 对一个目标做一件事的那几组函数:{@code minecraft.enchant}、{@code anvil}、{@code stonecutter}、{@code loom}、{@code trade}、
  * {@code beacon}、{@code lectern}、{@code crafter}、{@code brewing}、{@code smithing}、{@code grindstone}、{@code cartography},和在
- * 工作台上合的 {@code minecraft.craft}。每一条都照模型的样子从函数入口调一次:走过去、开、做、合全在那一次调用里,看世界里的结果、
+ * 工作台上合的 {@code minecraft.craft}。每一条都照模型的样子从函数入口调一次:开、做、合全在那一次调用里,看世界里的结果、
  * 交回的值,和做完之后她面前没有开着的界面。
  */
 public class StationGameTests {
