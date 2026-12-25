@@ -10,8 +10,6 @@ import com.dwinovo.numen.plugins.minecraft.FailureType;
 import com.dwinovo.numen.plugins.minecraft.act.Interaction;
 import com.dwinovo.numen.plugins.minecraft.task.base.InReachTask;
 import com.dwinovo.numen.plugins.minecraft.task.base.Precondition;
-import com.dwinovo.numen.plugins.minecraft.task.move.Arrival;
-import com.dwinovo.numen.plugins.minecraft.task.move.Where;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
@@ -21,9 +19,8 @@ import net.minecraft.world.phys.HitResult;
 import java.util.List;
 
 /**
- * {@code minecraft.use_entity} on the player body: the entity-aimed native interaction. The entity must be within reach and in
- * sight of where she stands; out of reach she first walks up beside it ({@link #approach}). Then she aims at it and presses
- * the requested mouse button only when the native raytrace reaches that entity. LEFT+hold repeats the native attack until
+ * {@code minecraft.use_entity} on the player body: the entity-aimed native interaction. The entity must be within reach of
+ * where she stands; out of reach it fails without a step ({@link InReachTask}). LEFT+hold repeats the native attack until
  * the hold ends, the target dies, or the task times out.
  */
 public final class InteractEntityCompanionTask extends InReachTask<InteractEntityTaskRecord, com.dwinovo.numen.plugins.minecraft.tools.Clicks.Clicked> {
@@ -57,19 +54,20 @@ public final class InteractEntityCompanionTask extends InReachTask<InteractEntit
                                 FailureType.NO_MATERIAL));
     }
 
-    /** 够不着时走到它旁边。 */
+    /** 目标没了(报结局)、按住的时间到了(松手)不用再够着它;否则每刻都要,它会自己走开。 */
     @Override
-    protected Arrival approach() {
-        return Arrival.to(new Where.Mob(r.entity), Arrival.BESIDE);
+    protected boolean needsReach() {
+        return entity != null && entity.isAlive() && !heldLongEnough();
     }
 
-    /** Act this tick when the target is gone (report the outcome), a fixed hold has elapsed, or we're
-     *  in reach of it; otherwise walk up to it first. */
     @Override
-    protected boolean reached() {
-        return entity == null || !entity.isAlive()
-                || (interaction != null && holdUntil >= 0 && player.level().getGameTime() >= holdUntil)
-                || withinReach();
+    protected Precondition.Failure outOfReach() {
+        return Precondition.outOfReach(player, entity);
+    }
+
+    /** 按住一段时间的那种点,时间到了。 */
+    private boolean heldLongEnough() {
+        return interaction != null && holdUntil >= 0 && player.level().getGameTime() >= holdUntil;
     }
 
     @Override
@@ -101,7 +99,7 @@ public final class InteractEntityCompanionTask extends InReachTask<InteractEntit
         }
 
         // A fixed-duration hold completes on time even if the line of sight lapsed near the end.
-        if (interaction != null && holdUntil >= 0 && player.level().getGameTime() >= holdUntil) {
+        if (heldLongEnough()) {
             interaction.stop();
             successMsg = describeDone() + settle();
             return TaskState.SUCCESS;
@@ -158,11 +156,6 @@ public final class InteractEntityCompanionTask extends InReachTask<InteractEntit
     private Interaction.Button button() {
         return r.button == MouseButton.LEFT
                 ? Interaction.Button.ATTACK : Interaction.Button.USE;
-    }
-
-    private boolean withinReach() {
-        return bodySettled() && entity != null
-                && player.canInteractWithEntity(entity, 0.0);
     }
 
     private String targetName() {
