@@ -44,6 +44,7 @@ import java.util.function.Consumer;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -673,4 +674,20 @@ class LoopHostTest {
         assertTrue(told.contains("You no longer have: masonry.") && !told.contains("You now also have"), told);
         assertEquals(List.of(gone), host.mounted(Mount.SKILLS), "the missing one stays on her list");
     }
+
+    @Test
+    void matchingNoteNamesAppearAfterTheFullIndexWithoutRetrievingBodies() throws Exception {
+        host.notes().write("east-store", "东门箱里有铁锭", "world", "body-stays-private");
+        model.say("first").say("second");
+        host.submitPrompt("你好");
+        until("first turn completed", () -> model.asked.size() == 1 && host.status().phase() == null);
+        assertFalse(model.asked.get(0).messages().toString().contains("Possibly related note names"));
+        host.submitPrompt("请查东门箱的铁锭");
+        until("related names", () -> model.asked.size() == 2);
+        String messages = model.asked.get(1).messages().toString();
+        assertTrue(messages.contains("Possibly related note names"));
+        assertTrue(messages.contains("recall): east-store"));
+        assertFalse(messages.contains("body-stays-private"));
+    }
+
 }
