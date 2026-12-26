@@ -164,7 +164,7 @@ public final class NumenLlmClient {
         //        through ProtocolView first — this is the only place a history becomes a request,
         //        so tool-call pairing, cut-off turns and adjacent user messages are settled here once;
         //        WireHistory then turns it into wire messages (tool results with their pictures).
-        List<ConvoState.Msg> sendable = ProtocolView.forWire(messages);
+        List<ConvoState.Msg> sendable = HistoryProjection.apply(ProtocolView.forWire(messages));
         List<JsonObject> wire = WireHistory.of(sendable, provider, endpoint, pictures);
         JsonArray toolList = provider.buildToolList(tools);
         // 输出上限按这次请求剩下的窗口定(普通一轮与整理的摘要都这样,见 LlmEndpoint#optionsFor)
