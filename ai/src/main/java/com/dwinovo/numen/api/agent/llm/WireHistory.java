@@ -1,6 +1,8 @@
 package com.dwinovo.numen.api.agent.llm;
 
 import com.dwinovo.numen.api.ai.AiLog;
+import com.dwinovo.numen.api.agent.llm.ConvoState.Msg;
+import com.dwinovo.numen.api.agent.provider.LlmToolCall;
 import com.dwinovo.numen.api.agent.provider.LlmProvider;
 import com.dwinovo.numen.api.agent.provider.Picture;
 import com.dwinovo.numen.api.agent.provider.ToolResult;
@@ -8,6 +10,9 @@ import com.google.gson.JsonObject;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.HashMap;
+import java.util.Objects;
+import java.util.regex.Pattern;
 
 /**
  * 历史变成线格式消息——全仓唯一算"工具结果与主人的话交给模型的是什么"的地方:文字({@link ToolOutcome#modelText})加按引用取来的图。
@@ -34,7 +39,7 @@ final class WireHistory {
                                Pictures pictures) {
         List<JsonObject> wire = new ArrayList<>(sendable.size());
         List<ToolResult> run = new ArrayList<>();
-        for (ConvoState.Msg m : sendable) {
+        for (ConvoState.Msg m : foldRepeated(sendable)) {
             if (!(m instanceof ConvoState.Msg.Tool)) {
                 flush(wire, run, provider);
             }
@@ -109,5 +114,60 @@ final class WireHistory {
             text.append('\n');
         }
         text.append(note);
+    }
+
+    private static final Pattern OK = Pattern.compile("ok · ([0-9]+ calls?) · [0-9]+ s");
+
+    /** 只在这次请求里引用已有的全文。工具仍然照常执行，每一个调用 id 都有自己的答复。 */
+    static List<Msg> foldRepeated(List<Msg> messages) {
+        var calls = new HashMap<String, LlmToolCall>();
+        LlmToolCall previous = null;
+        String full = null;
+        List<Msg> copy = null;
+        for (int i = 0; i < messages.size(); i++) {
+            Msg message = messages.get(i);
+            if (message instanceof Msg.Assistant assistant) {
+                calls.clear();
+                for (var call : assistant.turn().toolCalls()) calls.put(call.id(), call);
+            } else if (message instanceof Msg.Tool tool) {
+                LlmToolCall call = calls.remove(tool.toolCallId());
+                String result = tool.content();
+                String text = result != null && result.length() >= 256
+                        ? ToolOutcome.plainSuccessText(result) : null;
+                if (text != null && full != null && call != null && previous != null
+                        && call.name().equals(previous.name()) && Objects.equals(call.arguments(), previous.arguments())) {
+                    String shorter = reference(text, full);
+                    if (shorter != null) {
+                        if (copy == null) copy = new ArrayList<>(messages);
+                        copy.set(i, new Msg.Tool(tool.toolCallId(), ToolOutcome.success(shorter)));
+                    }
+                }
+                previous = call;
+                full = text;
+            } else {
+                calls.clear();
+                previous = null;
+                full = null;
+            }
+        }
+        return copy == null ? messages : copy;
+    }
+
+    private static String reference(String text, String full) {
+        if (text.length() < 256 || text.contains("\nstderr:\n") || text.contains("<skill_content ")
+                || text.contains("<functions expanded=") || text.contains("[Tool result shortened.")) return null;
+        if (!text.startsWith("ok · ")) {
+            return text.equals(full) ? "[Successful result identical to the preceding call with the same arguments.]" : null;
+        }
+        // 程序回执第一行的耗时可以不同，调用次数和其余内容必须一样。
+        int end = text.indexOf('\n');
+        int split = full.indexOf('\n');
+        if (end < 0 || end > 120 || split < 0 || split > 120 || text.length() - end != full.length() - split
+                || !text.regionMatches(end, full, split, text.length() - end)) return null;
+        String head = text.substring(0, end);
+        var now = OK.matcher(head);
+        var before = OK.matcher(full.substring(0, split));
+        if (!now.matches() || !before.matches() || !now.group(1).equals(before.group(1))) return null;
+        return head + "\n[Data identical to the last full result in this series. This call ran too.]";
     }
 }
