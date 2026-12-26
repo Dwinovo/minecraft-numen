@@ -22,6 +22,8 @@ final class TextCache {
 
     private final Map<LayKey, RichLayout.Laid> laid = lru();
     private final Map<PlainKey, Doc> plains = lru();
+    private long layoutCount;
+    private long hitCount;
 
     private static <K, V> Map<K, V> lru() {
         return new LinkedHashMap<>(256, 0.75f, true) {
@@ -34,19 +36,74 @@ final class TextCache {
 
     /** 一份富文本按宽折行。 */
     RichLayout.Laid lay(IDrawSurface s, Doc doc, int width) {
-        return laid.computeIfAbsent(new LayKey(doc, width), k -> RichLayout.layout(k.doc(), k.width(), RichText.metrics(s)));
+        LayKey key = new LayKey(doc, width);
+        RichLayout.Laid hit = laid.get(key);
+        if (hit != null) {
+            hitCount++;
+            return hit;
+        }
+        layoutCount++;
+        RichLayout.Laid built = RichLayout.layout(doc, width, RichText.metrics(s));
+        laid.put(key, built);
+        return built;
+    }
+
+    /** 仅测高用的富文本折行:优先复用已有缓存,未命中时不写入 LRU,避免冷块冲刷热视口。 */
+    RichLayout.Laid measureLay(IDrawSurface s, Doc doc, int width) {
+        LayKey key = new LayKey(doc, width);
+        RichLayout.Laid hit = laid.get(key);
+        if (hit != null) {
+            hitCount++;
+            return hit;
+        }
+        layoutCount++;
+        return RichLayout.layout(doc, width, RichText.metrics(s));
+    }
+
+    /** 将本帧测高阶段刚生成的排版结果放入缓存,避免同一帧内视口二次断行。 */
+    void putLaid(Doc doc, int width, RichLayout.Laid value) {
+        laid.put(new LayKey(doc, width), value);
     }
 
     /** 一段原样的字(整段同一种样式)按宽折行,保留它自己的换行(空行也占一行)。 */
     RichLayout.Laid wrap(IDrawSurface s, String text, int style, int width) {
-        Doc doc = plains.computeIfAbsent(new PlainKey(text, style), k -> {
-            List<Doc.Block> out = new ArrayList<>();
-            for (String line : k.text().split("\\R", -1)) {
-                out.add(Doc.Para.of(List.of(new Doc.Run(line, k.style(), null))));
-            }
-            return new Doc(out);
-        });
+        Doc doc = plains.computeIfAbsent(new PlainKey(text, style), k -> plainDoc(k.text(), k.style()));
         return lay(s, doc, Math.max(1, width));
+    }
+
+    /** 仅测高用的纯文本折行:不读写 plains 与 laid LRU,避免冷块冲刷热视口。 */
+    RichLayout.Laid measureWrap(IDrawSurface s, String text, int style, int width) {
+        layoutCount++;
+        return RichLayout.layout(plainDoc(text, style), Math.max(1, width), RichText.metrics(s));
+    }
+
+    private static Doc plainDoc(String text, int style) {
+        List<Doc.Block> out = new ArrayList<>();
+        for (String line : text.split("\\R", -1)) {
+            out.add(Doc.Para.of(List.of(new Doc.Run(line, style, null))));
+        }
+        return new Doc(out);
+    }
+
+    long layoutCount() {
+        return layoutCount;
+    }
+
+    long hitCount() {
+        return hitCount;
+    }
+
+    void resetCounters() {
+        layoutCount = 0;
+        hitCount = 0;
+    }
+
+    int laidSize() {
+        return laid.size();
+    }
+
+    int plainsSize() {
+        return plains.size();
     }
 
     void clear() {

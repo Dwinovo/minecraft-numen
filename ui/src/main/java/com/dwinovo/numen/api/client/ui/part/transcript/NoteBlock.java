@@ -46,6 +46,19 @@ final class NoteBlock {
         return p;
     }
 
+    /** 冷块轻量测高:不写入 TextCache。 */
+    static int measureH(TextCache text, IDrawSurface s, Transcript.Notice n, Lane lane) {
+        RichLayout.Laid lines = text.measureWrap(s, n.text(), 0, lane.bubbleMaxW() - NOTICE_PAD_H * 2);
+        return lines.rows().size() * Lane.LINE_H + NOTICE_PAD_V * 2;
+    }
+
+    /** 冷块轻量测高:不写入 TextCache。 */
+    static int measureH(TextCache text, IDrawSurface s, Transcript.Failure e, Lane lane, String button) {
+        RichLayout.Laid lines = text.measureWrap(s, e.text(), 0,
+                lane.cardW() - ERR_PAD_H * 2 - ERR_ICON - ERR_GAP * 2 - buttonW(s, button));
+        return ERR_PAD_V * 2 + Math.max(lines.rows().size() * Lane.LINE_H, ERR_BTN_H);
+    }
+
     private static int buttonW(IDrawSurface s, String button) {
         return s.textWidth(button) + ERR_BTN_PAD * 2;
     }

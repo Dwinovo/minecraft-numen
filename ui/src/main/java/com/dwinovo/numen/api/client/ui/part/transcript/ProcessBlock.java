@@ -29,7 +29,7 @@ import java.util.Set;
 final class ProcessBlock {
 
     /** 收起那一行与调用那一行的高、步骤线离块左缘与步骤正文的距离、步骤之间的缝。 */
-    private static final int HEAD_H = 16;
+    static final int HEAD_H = 16;
     private static final int STEP_H = 15;
     private static final int STEP_GAP = 1;
     private static final int RAIL_X = 7;
@@ -99,6 +99,12 @@ final class ProcessBlock {
     private final Map<String, Seen> seen = new HashMap<>();
     /** 不接在哪条记录后面的过程行头一次出现的时刻;0 = 打开时就在,不飞入。 */
     private final Map<String, Long> born = new HashMap<>();
+    /** 曾经被 place/f.anim 驱动过 headH 的过程行:上一次目标高度、预计收完时刻与上一次 head 状态。 */
+    private final Map<String, Integer> headTarget = new HashMap<>();
+    private final Map<String, Long> headDoneAt = new HashMap<>();
+    private final Map<String, String> headLabel = new HashMap<>();
+    private final Map<String, String> headClock = new HashMap<>();
+    private final Set<String> headLive = new HashSet<>();
 
     private record Seen(Box box, int y, long at) {}
 
@@ -119,12 +125,16 @@ final class ProcessBlock {
         present.clear();
         seen.clear();
         born.clear();
+        headTarget.clear();
+        headDoneAt.clear();
+        headLabel.clear();
+        headClock.clear();
+        headLive.clear();
     }
 
     /** 开合各按主人点开的状态往展开或收起走;收完的从表里去掉。每帧排版之前走一次。 */
     void advance(Frame f) {
         long now = f.now();
-        present.clear();
         for (String key : expanded) {
             folds.computeIfAbsent(key, k -> new Tween(0f));
             fades.computeIfAbsent(key, k -> new Tween(0f));
@@ -133,6 +143,56 @@ final class ProcessBlock {
         fades.forEach((key, t) -> t.to(expanded.contains(key) ? 1f : 0f, f.ms(Ease.T2), now));
         folds.entrySet().removeIf(e -> !expanded.contains(e.getKey()) && e.getValue().at(now) <= 0f);
         fades.entrySet().removeIf(e -> !expanded.contains(e.getKey()) && e.getValue().at(now) <= 0f);
+    }
+
+    /**
+     * 轻量全量同步(O(N),零断行):记下这一帧对话里存在的所有过程块及首次出现时刻,防止滚出视口的过程被误判离场淡出或重播飞入。
+     */
+    void syncPresence(List<Transcript.Block> blocks, boolean opening, long now) {
+        present.clear();
+        Set<String> liveLayerKeys = new HashSet<>();
+        Set<String> liveTextKeys = new HashSet<>();
+        for (Transcript.Block block : blocks) {
+            if (block instanceof Transcript.Process pr) {
+                String key = pr.key();
+                present.add(key);
+                if (pr.entry() < 0) born.putIfAbsent(key, opening ? 0L : now);
+                liveLayerKeys.add("head:" + key);
+                liveLayerKeys.add("sum:" + key);
+                liveTextKeys.add(key + ":live");
+                liveTextKeys.add(key + ":done");
+                for (Transcript.Step st : pr.steps()) {
+                    if (st.call() && st.id() != null) liveLayerKeys.add("step:" + st.id());
+                }
+            }
+        }
+        // 正在原地淡出的过程行在 drawGone 收尾前仍需保留其图标与文字层。
+        for (String key : seen.keySet()) {
+            liveLayerKeys.add("head:" + key);
+            liveLayerKeys.add("sum:" + key);
+            liveTextKeys.add(key + ":live");
+            liveTextKeys.add(key + ":done");
+        }
+        headTarget.keySet().retainAll(present);
+        headDoneAt.keySet().retainAll(present);
+        headLabel.keySet().retainAll(present);
+        headClock.keySet().retainAll(present);
+        headLive.retainAll(present);
+        layers.keySet().retainAll(liveLayerKeys);
+        layerText.keySet().retainAll(liveTextKeys);
+        liveSwaps.keySet().retainAll(present);
+    }
+
+    int layerMapSize() {
+        return layers.size();
+    }
+
+    Set<String> presentKeys() {
+        return present;
+    }
+
+    boolean hasActiveFold(Transcript.Process pr, long now) {
+        return !pr.steps().isEmpty() && fold(pr.key(), now) > 0f;
     }
 
     private float fold(String key, long now) {
@@ -163,13 +223,81 @@ final class ProcessBlock {
             headH += (p.sum.rows().size() - 1) * Lane.LINE_H;
         }
         // 这一行从在跑收成结果时,行高走过去,不跳
-        p.headH = Math.round(f.anim("process:head:h:" + pr.key(), headH, Ease.T3, Tween.Curve.SHEET));
+        p.headH = driveHeadH(f, pr, headH);
         p.open = pr.steps().isEmpty() ? 0f : fold(pr.key(), f.now());
         if (p.open > 0f) p.rows = rows(text, f, pr, p.width);
         int rowsH = 0;
         for (int i = 0; i < p.rows.size(); i++) rowsH += p.rows.get(i).h + (i == p.rows.size() - 1 ? 0 : STEP_GAP);
         p.bodyH = Math.round((rowsH + BODY_PAD + BODY_BOTTOM) * p.open);
         return p;
+    }
+
+    /** 静态收起且无步骤无 live 的过程行目标高度测高:不写入 TextCache。 */
+    static int measureHeadH(TextCache text, IDrawSurface s, Transcript.Process pr, Lane lane) {
+        int headH = HEAD_H;
+        Transcript.Head h = pr.head();
+        if (pr.steps().isEmpty() && !h.live()) {
+            RichLayout.Laid sum = text.measureWrap(s, h.label(), 0, labelRoom(s, h, lane.processW()));
+            headH += (sum.rows().size() - 1) * Lane.LINE_H;
+        }
+        return headH;
+    }
+
+    /** 高度计算阶段确定收起行这一帧的实际高度:从未驱动过 headH 动画的冷块直接返回 targetH。 */
+    int resolveHeadH(Frame f, Transcript.Process pr, int targetH) {
+        String key = pr.key();
+        Integer prev = headTarget.get(key);
+        if (prev == null) return targetH;
+        boolean stateChanged = pr.head().live() != headLive.contains(key)
+                || !java.util.Objects.equals(pr.head().label(), headLabel.get(key))
+                || !java.util.Objects.equals(pr.head().clock(), headClock.get(key));
+        if (prev == targetH && !stateChanged && headDoneAt.getOrDefault(key, 0L) <= f.now()) {
+            return targetH;
+        }
+        return driveHeadH(f, pr, targetH);
+    }
+
+    private int driveHeadH(Frame f, Transcript.Process pr, int targetH) {
+        String key = pr.key();
+        long now = f.now();
+        Integer prev = headTarget.put(key, targetH);
+        if (pr.head().live()) headLive.add(key); else headLive.remove(key);
+        headLabel.put(key, pr.head().label());
+        headClock.put(key, pr.head().clock());
+        if (prev != null && prev != targetH) {
+            headDoneAt.put(key, now + f.ms(Ease.T3));
+        } else if (prev == null) {
+            headDoneAt.put(key, now);
+        }
+        return Math.round(f.anim("process:head:h:" + key, targetH, Ease.T3, Tween.Curve.SHEET));
+    }
+
+    /** 展开或折叠动画中的过程块轻量测高:不写入 TextCache。 */
+    int measureBodyH(TextCache text, Frame f, Transcript.Process pr, Lane lane, int headH) {
+        float open = pr.steps().isEmpty() ? 0f : fold(pr.key(), f.now());
+        if (open <= 0f) return headH;
+        IDrawSurface s = f.surface();
+        int w = stepW(lane.processW());
+        int rowsH = 0;
+        for (int i = 0; i < pr.steps().size(); i++) {
+            Transcript.Step st = pr.steps().get(i);
+            int rh;
+            if (!st.call()) {
+                rh = text.measureWrap(s, st.text(), 0, w).rows().size() * Lane.LINE_H + 5;
+            } else {
+                rh = STEP_H;
+                if (st.receipt() != null) {
+                    float detail = fold("call#" + st.id(), f.now());
+                    if (detail > 0f) {
+                        RichLayout.Laid receipt = text.measureWrap(s, st.receipt(), 0, w - DETAIL_IN - RECEIPT_PAD_H * 2);
+                        int full = RECEIPT_TOP + receipt.rows().size() * Lane.LINE_H + RECEIPT_PAD_V * 2 + RECEIPT_BOTTOM;
+                        rh += Math.round(full * detail);
+                    }
+                }
+            }
+            rowsH += rh + (i == pr.steps().size() - 1 ? 0 : STEP_GAP);
+        }
+        return headH + Math.round((rowsH + BODY_PAD + BODY_BOTTOM) * open);
     }
 
     /** 过程块本身多高(不含上面的名字)。 */

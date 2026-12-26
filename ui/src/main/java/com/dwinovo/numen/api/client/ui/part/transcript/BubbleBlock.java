@@ -6,11 +6,13 @@ import com.dwinovo.numen.api.client.ui.IDrawSurface;
 import com.dwinovo.numen.api.client.ui.PanelPalette;
 import com.dwinovo.numen.api.client.ui.TextClip;
 import com.dwinovo.numen.api.client.ui.frame.Frame;
+import com.dwinovo.numen.api.client.ui.richtext.Doc;
 import com.dwinovo.numen.api.client.ui.richtext.RichLayout;
 import com.dwinovo.numen.api.client.ui.richtext.RichText;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 /**
  * 一句话的气泡,照原型的 {@code .bub}:圆角 5 的一块面,里面是折好的正文;主人自己的贴右缘、强调色底,她的在左边、一层淡底,
@@ -70,24 +72,55 @@ final class BubbleBlock {
     }
 
     static Box place(TextCache text, IDrawSurface s, Transcript.Bubble b, Lane lane) {
+        return place(text, s, b, lane, null);
+    }
+
+    static Box place(TextCache text, IDrawSurface s, Transcript.Bubble b, Lane lane,
+                     Map<Doc, RichLayout.Laid> frameLaid) {
         Box p = new Box();
         p.b = b;
         int innerW = lane.bubbleInnerW();
-        p.text = text.lay(s, b.body(), innerW);
-        p.maxLineW = p.text.width();
+        RichLayout.Laid pre = frameLaid == null ? null : frameLaid.get(b.body());
+        if (pre != null) {
+            text.putLaid(b.body(), innerW, pre);
+            p.text = pre;
+        } else {
+            p.text = text.lay(s, b.body(), innerW);
+        }
+        p.maxLineW = maxLineW(s, b, p.text.width(), innerW);
+        return p;
+    }
+
+    private static int maxLineW(IDrawSurface s, Transcript.Bubble b, int textW, int innerW) {
+        int maxLineW = textW;
         if (b.quote() != null) {
-            p.maxLineW = Math.max(p.maxLineW, Math.min(innerW,
+            maxLineW = Math.max(maxLineW, Math.min(innerW,
                     QUOTE_IN + Math.max(s.textWidth(b.quote().who()), s.textWidth(b.quote().snippet()))));
         }
         if (!b.pictures().isEmpty()) {
-            p.maxLineW = Math.max(p.maxLineW, picWidth(b.pictures().size(), innerW));
+            maxLineW = Math.max(maxLineW, picWidth(b.pictures().size(), innerW));
         }
-        return p;
+        return maxLineW;
+    }
+
+    /** 根据已测出的正文行数与最宽行宽计算气泡面高(与 {@link #bodyH(Box)} 共用同一套公式)。 */
+    static int bodyH(IDrawSurface s, Transcript.Bubble b, int textRows, int textW, int innerW) {
+        int quoteH = b.quote() != null ? QUOTE_H : 0;
+        int maxLineW = maxLineW(s, b, textW, innerW);
+        return quoteH + textRows * Lane.LINE_H + picsH(b.pictures().size(), maxLineW) + (PAD_TOP + PAD_BOTTOM);
+    }
+
+    /** 冷块轻量测高:不写入 TextCache。 */
+    static int measureBodyH(TextCache text, IDrawSurface s, Transcript.Bubble b, Lane lane) {
+        int innerW = lane.bubbleInnerW();
+        RichLayout.Laid laid = text.measureLay(s, b.body(), innerW);
+        return bodyH(s, b, laid.rows().size(), laid.width(), innerW);
     }
 
     /** 气泡的面多高(不含上面的名字)。 */
     static int bodyH(Box p) {
-        return p.quoteH() + p.text.rows().size() * Lane.LINE_H + picsH(p) + (PAD_TOP + PAD_BOTTOM);
+        return p.quoteH() + p.text.rows().size() * Lane.LINE_H + picsH(p.b.pictures().size(), p.maxLineW)
+                + (PAD_TOP + PAD_BOTTOM);
     }
 
     private static int picColumns(int width) {
@@ -100,10 +133,9 @@ final class BubbleBlock {
     }
 
     /** 缩略图那几行占多高(含与正文之间留的空);没有图是 0。 */
-    private static int picsH(Box p) {
-        int n = p.b.pictures().size();
+    private static int picsH(int n, int maxLineW) {
         if (n == 0) return 0;
-        int cols = picColumns(p.maxLineW);
+        int cols = picColumns(maxLineW);
         int rows = (n + cols - 1) / cols;
         return PIC_TOP + rows * PIC + (rows - 1) * PIC_GAP;
     }

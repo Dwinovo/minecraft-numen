@@ -69,7 +69,18 @@ final class ChecklistBlock {
         return p;
     }
 
-    private static boolean struck(Transcript.CheckItem it) {
+    /** 冷块轻量测高:不写入 TextCache。 */
+    static int measureBodyH(TextCache text, IDrawSurface s, Transcript.Checklist c, Lane lane) {
+        int innerW = lane.bubbleInnerW() - BOX_COL;
+        int lines = 1;
+        for (Transcript.CheckItem it : c.items()) {
+            RichLayout.Laid row = text.measureWrap(s, it.text(), struck(it) ? Doc.STRIKE : 0, innerW);
+            lines += row.rows().size();
+        }
+        return lines * Lane.LINE_H + (BubbleBlock.PAD_TOP + BubbleBlock.PAD_BOTTOM);
+    }
+
+    static boolean struck(Transcript.CheckItem it) {
         return it.state() == Check.DONE || it.state() == Check.CANCELLED;
     }
 
@@ -80,14 +91,27 @@ final class ChecklistBlock {
 
     /** 按这一帧的清单记下每项什么时候打上的勾;{@code opening} 时已经勾上的算历史,不播。 */
     void settle(Transcript.Checklist c, boolean opening, long now) {
+        settle(c, opening, now, null);
+    }
+
+    void settle(Transcript.Checklist c, boolean opening, long now, java.util.Set<String> liveTickKeys) {
         for (int i = 0; i < c.items().size(); i++) {
             String key = tickKey(c, i);
+            if (liveTickKeys != null) liveTickKeys.add(key);
             if (c.items().get(i).state() == Check.DONE) {
                 ticked.computeIfAbsent(key, k -> opening ? 0L : now);
             } else {
                 ticked.remove(key);
             }
         }
+    }
+
+    void retainKeys(java.util.Set<String> liveTickKeys) {
+        ticked.keySet().retainAll(liveTickKeys);
+    }
+
+    int tickedSize() {
+        return ticked.size();
     }
 
     void draw(Frame f, Box p, Lane lane, int y) {

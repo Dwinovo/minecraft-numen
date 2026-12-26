@@ -10,9 +10,15 @@ import com.dwinovo.numen.api.client.ui.frame.Frame;
 import com.dwinovo.numen.api.client.ui.part.AskCards;
 import com.dwinovo.numen.api.client.ui.part.Avatar;
 import com.dwinovo.numen.api.client.ui.richtext.Doc;
+import com.dwinovo.numen.api.client.ui.richtext.RichLayout;
 
 import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
 
@@ -193,6 +199,14 @@ public final class Transcript {
     private static final float SCROLL_RATE = 14f;
     private static final int JUMP = 20, JUMP_INSET = 6;
     private static final int FLASH_MS = 1200;
+    /** 本帧临时排版缓存上限:避免同帧测高与视口 place 重复断行,帧结束即丢弃。 */
+    private static final int FRAME_LAID_LIMIT = 64;
+
+    private record CheckItemSnap(String text, boolean struck) {}
+
+    private record ChecklistHeight(List<CheckItemSnap> items, int bodyH) {}
+
+    private record ProcessHeadHeight(String label, String clock, boolean live, int headH) {}
 
     /** 一张卡排好的样子:它的高度问 {@link AskCards}。 */
     private static final class CardBox extends Placed {
@@ -230,7 +244,45 @@ public final class Transcript {
     /** 上一帧的几何:点击、滚轮、拖滑块按画出来的认。 */
     private int gx, gy, gw, gh;
     private int topInset;
-    private List<Placed> placed = List.of();
+    /** 上一次渲染的块列表(用于 jumpToQuoted 跨视口查询)及全量标量布局数组。 */
+    private List<Block> lastBlocks = List.of();
+    private boolean[] blockLabelled = new boolean[0];
+    private boolean[] blockRunEnd = new boolean[0];
+    private int[] blockHeights = new int[0];
+    private int[] blockOffsets = new int[0];
+    private int[] blockGaps = new int[0];
+    private int lastTotalHeight;
+
+    /** 高度缓存失效签名:宽度参数、settings 文案与字体度量变化时清空。 */
+    private int cachedBubbleInnerW = -1;
+    private int cachedBubbleMaxW = -1;
+    private int cachedCardW = -1;
+    private int cachedProcessW = -1;
+    private String cachedSettings;
+    private int cachedLineH = -1;
+    private float cachedHairline = -1f;
+    private int cachedProbeW = -1;
+    private int cachedBoldProbeW = -1;
+    private int cachedCjkProbeW = -1;
+
+    /** 标量高度按访问顺序淘汰。前一帧同位置的不可变气泡直接沿用高度，避免长历史冲刷视口。 */
+    static final int HEIGHT_LIMIT = 4096;
+    private boolean heightsValid;
+    private boolean[] previousLabels = new boolean[0];
+    private static <K, V> Map<K, V> boundedHeights() {
+        return new LinkedHashMap<>(256, 0.75f, true) {
+            @Override
+            protected boolean removeEldestEntry(Map.Entry<K, V> eldest) {
+                return size() > HEIGHT_LIMIT;
+            }
+        };
+    }
+
+    final Map<Doc, Long> bubbleTextSizes = boundedHeights();
+    final Map<String, Integer> noticeHeights = boundedHeights();
+    final Map<String, Integer> failureHeights = boundedHeights();
+    final Map<String, ChecklistHeight> checklistHeights = boundedHeights();
+    final Map<String, ProcessHeadHeight> processHeadHeights = boundedHeights();
     /** 这一帧画出来的气泡,连同它是第几块:点中、引用、搜索按画出来的认。 */
     private final List<BubbleBlock.Box> drawn = new ArrayList<>();
     private final List<Integer> drawnIndex = new ArrayList<>();
@@ -284,7 +336,21 @@ public final class Transcript {
     /** 换了会话:上一个会话的一切都忘掉,连同它上一帧画出来的样子。 */
     public void reset() {
         gx = gy = gw = gh = 0;
-        placed = List.of();
+        topInset = 0;
+        lastBlocks = List.of();
+        blockLabelled = new boolean[0];
+        previousLabels = new boolean[0];
+        blockRunEnd = new boolean[0];
+        blockHeights = new int[0];
+        blockOffsets = new int[0];
+        blockGaps = new int[0];
+        lastTotalHeight = 0;
+        clearHeightCaches();
+        cachedBubbleInnerW = cachedBubbleMaxW = cachedCardW = cachedProcessW = -1;
+        cachedSettings = null;
+        cachedLineH = -1;
+        cachedHairline = -1f;
+        cachedProbeW = cachedBoldProbeW = cachedCjkProbeW = -1;
         drawn.clear();
         drawnIndex.clear();
         pictureSlots.clear();
@@ -297,6 +363,12 @@ public final class Transcript {
         pinBottom = true;
         snapNext = true;
         topKey = null;
+        topContent = 0;
+        anchorIndex = -1;
+        anchorOffset = 0;
+        anchorCount = 0;
+        flashIndex = -1;
+        flashAt = 0;
         lastFrameMs = 0;
         born.clear();
         holdUntil = 0;
@@ -306,6 +378,15 @@ public final class Transcript {
         welcome.reset();
         seen.reset();
         cards.reset();
+    }
+
+    private void clearHeightCaches() {
+        heightsValid = false;
+        bubbleTextSizes.clear();
+        noticeHeights.clear();
+        failureHeights.clear();
+        checklistHeights.clear();
+        processHeadHeights.clear();
     }
 
     /** 贴回最底(主人刚发了一句、点了"回到最新")。 */
@@ -345,7 +426,7 @@ public final class Transcript {
      */
     public void render(Frame f, Model m, int x, int y, int w, int h, int topInset) {
         now = f.now();
-        float dt = lastFrameMs == 0 ? 0.016f : Math.min(0.1f, (now - lastFrameMs) / 1000f);
+        float dt = lastFrameMs == 0 ? 0.016f : Math.min(0.1f, Math.max(0f, (now - lastFrameMs) / 1000f));
         lastFrameMs = now;
         this.topInset = topInset;
         Lane lane = new Lane(x, w, m.group(), m.marks());
@@ -362,16 +443,79 @@ public final class Transcript {
         gy = y;
         gw = w;
         gh = h;
-        seen.update(m.blocks(), now);
-        placed = place(f, m, lane, opening);
-        keepViewOnPrepend(m.topKey());
 
-        boolean greeting = m.welcome() != null && placed.isEmpty();
+        List<Block> blocks = m.blocks();
+        int n = blocks.size();
+        List<Block> previous = lastBlocks;
+        int[] priorHeights = blockHeights;
+        boolean[] priorLabels = blockLabelled;
+        blockLabelled = previousLabels;
+        previousLabels = priorLabels;
+        if (blockLabelled.length < n) blockLabelled = new boolean[n];
+        lastBlocks = blocks;
+        ensureArrays(n);
+        syncHeightCacheSignature(f.surface(), lane, m.settings());
+
+        // 第 1 步:轻量全量同步(O(N),零断行)
+        seen.update(blocks, now);
+        processes.syncPresence(blocks, opening, now);
+        Set<String> liveChecklists = new HashSet<>();
+        Set<String> liveTickKeys = new HashSet<>();
+        for (int i = 0; i < n; i++) {
+            Block block = blocks.get(i);
+            if (block instanceof Checklist c) {
+                checklists.settle(c, opening, now, liveTickKeys);
+                liveChecklists.add(c.key());
+            }
+            // 连发合并:同一个人接连的块只在第一块标名字与脸,最后一块的气泡带尾角;提示行、错误卡把连发断开
+            Speaker who = speakerOf(block);
+            if (who == null) {
+                blockLabelled[i] = false;
+                blockRunEnd[i] = false;
+            } else {
+                Speaker before = i > 0 ? speakerOf(blocks.get(i - 1)) : null;
+                Speaker after = i + 1 < n ? speakerOf(blocks.get(i + 1)) : null;
+                blockLabelled[i] = who.name() != null && (before == null || !before.key().equals(who.key()));
+                blockRunEnd[i] = after == null || !after.key().equals(who.key());
+            }
+            blockGaps[i] = i + 1 >= n ? BLOCK_GAP : gapBetween(block, blocks.get(i + 1));
+        }
+        checklistHeights.keySet().retainAll(liveChecklists);
+        checklists.retainKeys(liveTickKeys);
+        processHeadHeights.keySet().retainAll(processes.presentKeys());
+
+        // 第 2 步:全量高度与前缀和(冷块测高不写入 TextCache;帧局部小表避免同帧测高与视口 place 重复断行)
+        Map<Doc, RichLayout.Laid> frameLaid = new LinkedHashMap<>(16, 0.75f, true) {
+            @Override
+            protected boolean removeEldestEntry(Map.Entry<Doc, RichLayout.Laid> eldest) {
+                return size() > FRAME_LAID_LIMIT;
+            }
+        };
+        int off = topInset;
+        int sum = topInset + BOT_PAD;
+        for (int i = 0; i < n; i++) {
+            int labelH = blockLabelled[i] ? Lane.LABEL_H : 0;
+            Block current = blocks.get(i);
+            boolean reuse = heightsValid && i < previous.size() && i < priorHeights.length && i < priorLabels.length
+                    && (current instanceof Bubble || current instanceof Notice || current instanceof Failure)
+                    && current.equals(previous.get(i)) && priorLabels[i] == blockLabelled[i];
+            int bh = reuse ? priorHeights[i] : measureBlockHeight(f, m, lane, current, labelH, frameLaid);
+            blockHeights[i] = bh;
+            blockOffsets[i] = off;
+            off += bh + blockGaps[i];
+            sum += bh + (i + 1 < n ? blockGaps[i] : 0);
+        }
+        heightsValid = true;
+        lastTotalHeight = sum;
+
+        boolean prepended = keepViewOnPrepend(m.topKey());
+
+        boolean greeting = m.welcome() != null && n == 0;
         float welcomeShown = welcome.update(f, greeting);
         // 招呼页还在退场时新内容等着,两者不叠在一起
         if (welcomeShown > 0f && !greeting) holdUntil = now;
 
-        renderBlocks(f, m, lane, y, h, dt, reflow);
+        renderBlocks(f, m, lane, y, h, dt, reflow && !prepended, opening, frameLaid);
         seen.drawLeaving(f);
         if (welcomeShown > 0f && m.welcome() != null) welcome.draw(f, m.welcome(), lane, y, h, on::say);
         renderJump(f, lane, y, h, m.unseen());
@@ -379,79 +523,212 @@ public final class Transcript {
 
     // ---- 排成一列 ----
 
-    private List<Placed> place(Frame f, Model m, Lane lane, boolean opening) {
-        IDrawSurface s = f.surface();
-        List<Placed> out = new ArrayList<>(m.blocks().size());
-        for (Block block : m.blocks()) {
-            if (block instanceof Bubble b) {
-                out.add(BubbleBlock.place(text, s, b, lane));
-            } else if (block instanceof Checklist c) {
-                checklists.settle(c, opening, now);
-                out.add(checklists.place(text, s, c, lane));
-            } else if (block instanceof Process p) {
-                out.add(processes.place(text, f, p, lane, opening));
-            } else if (block instanceof Notice n) {
-                out.add(NoteBlock.place(text, s, n, lane));
-            } else if (block instanceof Failure e) {
-                out.add(NoteBlock.place(text, s, e, lane, m.settings()));
-            } else {
-                CardBox box = new CardBox();
-                box.c = (Card) block;
-                out.add(box);
-            }
-        }
-        // 连发合并:同一个人接连的块只在第一块标名字与脸,最后一块的气泡带尾角;提示行、错误卡把连发断开
-        for (int i = 0; i < out.size(); i++) {
-            Placed p = out.get(i);
-            Speaker who = p.speaker();
-            if (who == null) continue;
-            Speaker before = i > 0 ? out.get(i - 1).speaker() : null;
-            Speaker after = i + 1 < out.size() ? out.get(i + 1).speaker() : null;
-            p.labelled = who.name() != null && (before == null || !before.key().equals(who.key()));
-            p.runEnd = after == null || !after.key().equals(who.key());
-        }
-        for (Placed p : out) {
-            if (p instanceof BubbleBlock.Box b) p.height = p.labelH() + BubbleBlock.bodyH(b);
-            else if (p instanceof ChecklistBlock.Box c) p.height = p.labelH() + c.bodyH;
-            else if (p instanceof ProcessBlock.Box pr) p.height = p.labelH() + ProcessBlock.bodyH(pr);
-            else if (p instanceof CardBox c) p.height = p.labelH() + cards.height(f, c.c.card(), lane.cardW());
-        }
-        return out;
+    private void ensureArrays(int n) {
+        if (blockHeights.length >= n) return;
+        int cap = Math.max(n, Math.max(64, blockHeights.length * 2));
+        blockLabelled = new boolean[cap];
+        blockRunEnd = new boolean[cap];
+        blockHeights = new int[cap];
+        blockOffsets = new int[cap];
+        blockGaps = new int[cap];
     }
 
-    /** 第 {@code i} 块下面留多宽:同一个人接着说是窄缝,否则拉开。 */
-    private int gapAfter(int i) {
-        if (i + 1 >= placed.size()) return BLOCK_GAP;
-        Speaker a = placed.get(i).speaker(), b = placed.get(i + 1).speaker();
-        return a != null && b != null && a.key().equals(b.key()) ? RUN_GAP : BLOCK_GAP;
+    private void syncHeightCacheSignature(IDrawSurface s, Lane lane, String settings) {
+        int bubbleInnerW = lane.bubbleInnerW();
+        int bubbleMaxW = lane.bubbleMaxW();
+        int cardW = lane.cardW();
+        int processW = lane.processW();
+        int lineH = s.lineHeight();
+        float hairline = s.hairline();
+        int probeW = s.textWidth("Mg");
+        int cjkProbeW = s.textWidth("中文。");
+        int boldProbeW = s.textWidth("§lM");
+        boolean metricsChanged = lineH != cachedLineH || Float.compare(hairline, cachedHairline) != 0
+                || probeW != cachedProbeW || boldProbeW != cachedBoldProbeW || cjkProbeW != cachedCjkProbeW;
+        // 排版缓存的键包含宽度但不含字体度量。换字体后测高和绘制都要重新断行。
+        if (metricsChanged) text.clear();
+        if (bubbleInnerW != cachedBubbleInnerW || bubbleMaxW != cachedBubbleMaxW
+                || cardW != cachedCardW || processW != cachedProcessW
+                || !Objects.equals(settings, cachedSettings) || metricsChanged) {
+            clearHeightCaches();
+            cachedBubbleInnerW = bubbleInnerW;
+            cachedBubbleMaxW = bubbleMaxW;
+            cachedCardW = cardW;
+            cachedProcessW = processW;
+            cachedSettings = settings;
+            cachedLineH = lineH;
+            cachedHairline = hairline;
+            cachedProbeW = probeW;
+            cachedBoldProbeW = boldProbeW;
+            cachedCjkProbeW = cjkProbeW;
+        }
+    }
+
+    private static Speaker speakerOf(Block block) {
+        if (block instanceof Bubble b) return b.speaker();
+        if (block instanceof Checklist c) return c.speaker();
+        if (block instanceof Process p) return p.speaker();
+        if (block instanceof Card c) return c.speaker();
+        return null;
+    }
+
+    private static int gapBetween(Block a, Block b) {
+        Speaker sa = speakerOf(a), sb = speakerOf(b);
+        return sa != null && sb != null && sa.key().equals(sb.key()) ? RUN_GAP : BLOCK_GAP;
+    }
+
+    private int measureBlockHeight(Frame f, Model m, Lane lane, Block block, int labelH,
+                                   Map<Doc, RichLayout.Laid> frameLaid) {
+        IDrawSurface s = f.surface();
+        if (block instanceof Bubble b) {
+            int innerW = lane.bubbleInnerW();
+            long packed = bubbleTextSize(s, b.body(), innerW, frameLaid);
+            return labelH + BubbleBlock.bodyH(s, b, (int) (packed >>> 32), (int) packed, innerW);
+        }
+        if (block instanceof Checklist c) {
+            return labelH + checklistBodyH(s, c, lane);
+        }
+        if (block instanceof Process p) {
+            return labelH + processBodyH(f, p, lane);
+        }
+        if (block instanceof Notice n) {
+            Integer cached = noticeHeights.get(n.text());
+            if (cached != null) return cached;
+            int h = NoteBlock.measureH(text, s, n, lane);
+            noticeHeights.put(n.text(), h);
+            return h;
+        }
+        if (block instanceof Failure e) {
+            Integer cached = failureHeights.get(e.text());
+            if (cached != null) return cached;
+            int h = NoteBlock.measureH(text, s, e, lane, m.settings());
+            failureHeights.put(e.text(), h);
+            return h;
+        }
+        Card c = (Card) block;
+        return labelH + cards.height(f, c.card(), lane.cardW());
+    }
+
+    private long bubbleTextSize(IDrawSurface s, Doc body, int innerW, Map<Doc, RichLayout.Laid> frameLaid) {
+        Long cached = bubbleTextSizes.get(body);
+        if (cached != null) return cached;
+        RichLayout.Laid laid = text.measureLay(s, body, innerW);
+        frameLaid.put(body, laid);
+        long packed = ((long) laid.rows().size() << 32) | (laid.width() & 0xFFFFFFFFL);
+        bubbleTextSizes.put(body, packed);
+        return packed;
+    }
+
+    private int checklistBodyH(IDrawSurface s, Checklist c, Lane lane) {
+        ChecklistHeight cached = checklistHeights.get(c.key());
+        if (cached != null && matchesChecklist(cached.items(), c.items())) return cached.bodyH();
+        int bodyH = ChecklistBlock.measureBodyH(text, s, c, lane);
+        List<CheckItemSnap> snap = new ArrayList<>(c.items().size());
+        for (CheckItem it : c.items()) snap.add(new CheckItemSnap(it.text(), ChecklistBlock.struck(it)));
+        checklistHeights.put(c.key(), new ChecklistHeight(snap, bodyH));
+        return bodyH;
+    }
+
+    private static boolean matchesChecklist(List<CheckItemSnap> snap, List<CheckItem> items) {
+        if (snap.size() != items.size()) return false;
+        for (int i = 0; i < snap.size(); i++) {
+            CheckItemSnap a = snap.get(i);
+            CheckItem b = items.get(i);
+            if (!a.text().equals(b.text()) || a.struck() != ChecklistBlock.struck(b)) return false;
+        }
+        return true;
+    }
+
+    private int processBodyH(Frame f, Process p, Lane lane) {
+        long now = f.now();
+        int headH;
+        if (!p.steps().isEmpty()) {
+            headH = ProcessBlock.HEAD_H;
+        } else {
+            Head h = p.head();
+            ProcessHeadHeight cached = processHeadHeights.get(p.key());
+            int targetH;
+            if (cached != null && Objects.equals(cached.label(), h.label())
+                    && Objects.equals(cached.clock(), h.clock()) && cached.live() == h.live()) {
+                targetH = cached.headH();
+            } else {
+                targetH = ProcessBlock.measureHeadH(text, f.surface(), p, lane);
+                processHeadHeights.put(p.key(), new ProcessHeadHeight(h.label(), h.clock(), h.live(), targetH));
+            }
+            headH = processes.resolveHeadH(f, p, targetH);
+        }
+        return processes.hasActiveFold(p, now) ? processes.measureBodyH(text, f, p, lane, headH) : headH;
+    }
+
+    private Placed placeOne(Frame f, Model m, Lane lane, int i, boolean opening,
+                            Map<Doc, RichLayout.Laid> frameLaid) {
+        IDrawSurface s = f.surface();
+        Block block = lastBlocks.get(i);
+        Placed p;
+        if (block instanceof Bubble b) {
+            p = BubbleBlock.place(text, s, b, lane, frameLaid);
+        } else if (block instanceof Checklist c) {
+            p = checklists.place(text, s, c, lane);
+        } else if (block instanceof Process pr) {
+            p = processes.place(text, f, pr, lane, opening);
+        } else if (block instanceof Notice n) {
+            p = NoteBlock.place(text, s, n, lane);
+        } else if (block instanceof Failure e) {
+            p = NoteBlock.place(text, s, e, lane, m.settings());
+        } else {
+            CardBox box = new CardBox();
+            box.c = (Card) block;
+            p = box;
+        }
+        p.labelled = blockLabelled[i];
+        p.runEnd = blockRunEnd[i];
+        p.height = blockHeights[i];
+        return p;
     }
 
     /** 第 {@code index} 块的顶边离内容顶多远。 */
-    private int offsetOf(int index) {
-        int off = topInset;
-        for (int i = 0; i < index; i++) off += placed.get(i).height + gapAfter(i);
-        return off;
+    int offsetOf(int index) {
+        int n = lastBlocks.size();
+        if (n == 0 || index <= 0) return topInset;
+        if (index >= n) return Math.max(topInset, lastTotalHeight - BOT_PAD);
+        return blockOffsets[index];
     }
 
-    private int totalHeight() {
-        int sum = topInset + BOT_PAD;
-        for (int i = 0; i < placed.size(); i++) sum += placed.get(i).height + (i > 0 ? gapAfter(i - 1) : 0);
-        return sum;
+    int totalHeight() {
+        return lastTotalHeight;
+    }
+
+    /** 二分查找第一个底边严格大于 {@code threshold} 的块下标;不存在返回 -1。 */
+    private int findFirstAfter(int threshold, int n) {
+        int lo = 0, hi = n - 1, ans = -1;
+        while (lo <= hi) {
+            int mid = (lo + hi) >>> 1;
+            if (blockOffsets[mid] + blockHeights[mid] > threshold) {
+                ans = mid;
+                hi = mid - 1;
+            } else {
+                lo = mid + 1;
+            }
+        }
+        return ans;
     }
 
     /**
      * 更早的一页接到了记录最前面:内容从上面长高了,视图按长出的高度往下挪,主人正读的那条留在原处。
      * 停在最底的(新话从下面来)不挪,那边本来就跟着底走。
      */
-    private void keepViewOnPrepend(String key) {
+    private boolean keepViewOnPrepend(String key) {
         int content = totalHeight();
+        boolean shifted = false;
         if (!pinBottom && topKey != null && key != null && !key.equals(topKey) && content > topContent) {
             int grew = content - topContent;
             scrollTarget += grew;
             scrollPos += grew;
+            shifted = true;
         }
         topKey = key;
         topContent = content;
+        return shifted;
     }
 
     /**
@@ -462,7 +739,7 @@ public final class Transcript {
         int shift;
         if (pinBottom) {
             shift = max - lastMaxScroll;
-        } else if (anchorIndex >= 0 && placed.size() == anchorCount) {
+        } else if (anchorIndex >= 0 && lastBlocks.size() == anchorCount) {
             shift = offsetOf(anchorIndex) - anchorOffset;
         } else {
             return;
@@ -471,7 +748,8 @@ public final class Transcript {
         scrollTarget += shift;
     }
 
-    private void renderBlocks(Frame f, Model m, Lane lane, int y, int h, float dt, boolean reflow) {
+    private void renderBlocks(Frame f, Model m, Lane lane, int y, int h, float dt, boolean reflow, boolean opening,
+                              Map<Doc, RichLayout.Laid> frameLaid) {
         IDrawSurface s = f.surface();
         PanelPalette pal = f.pal();
         int x = lane.x(), w = lane.w();
@@ -489,28 +767,31 @@ public final class Transcript {
         }
         scrollPos = Anim.approach(scrollPos, scrollTarget, SCROLL_RATE, dt);
 
+        int roundedScroll = Math.round(scrollPos);
+        int n = lastBlocks.size();
+        anchorIndex = findFirstAfter(topInset + roundedScroll, n);
+        anchorOffset = anchorIndex >= 0 ? blockOffsets[anchorIndex] : 0;
+        anchorCount = n;
+
+        int firstVis = findFirstAfter(roundedScroll, n);
+        int visBottom = roundedScroll + h;
         f.pushClip(x, y, w, h);   // 露在对话区外面的那一截不接指针
-        int cy = y + topInset - Math.round(scrollPos);
-        anchorIndex = -1;
-        anchorCount = placed.size();
-        for (int i = 0; i < placed.size(); i++) {
-            Placed b = placed.get(i);
-            if (anchorIndex < 0 && cy + b.height > y + topInset) {
-                anchorIndex = i;
-                anchorOffset = cy - y + Math.round(scrollPos);
-            }
-            if (cy + b.height > y && cy < y + h && drawBlock(f, m, lane, b, i, cy) && b instanceof BubbleBlock.Box bubble) {
-                drawn.add(bubble);
-                drawnIndex.add(i);
-                pictureSlots.addAll(bubble.pictureSlots);
-                long since = now - flashAt;
-                if (i == flashIndex && since < FLASH_MS) {
-                    // 刚跳到的那句:盖一层强调色,先亮后退
-                    int a = Math.round(0x60 * (1f - since / (float) FLASH_MS));
-                    s.fillRect(bubble.x, bubble.y, bubble.w, bubble.h, (pal.accent() & 0xFFFFFF) | (a << 24));
+        if (firstVis >= 0) {
+            for (int i = firstVis; i < n && blockOffsets[i] < visBottom; i++) {
+                int cy = y + blockOffsets[i] - roundedScroll;
+                Placed b = placeOne(f, m, lane, i, opening, frameLaid);
+                if (drawBlock(f, m, lane, b, i, cy) && b instanceof BubbleBlock.Box bubble) {
+                    drawn.add(bubble);
+                    drawnIndex.add(i);
+                    pictureSlots.addAll(bubble.pictureSlots);
+                    long since = now - flashAt;
+                    if (i == flashIndex && since < FLASH_MS) {
+                        // 刚跳到的那句:盖一层强调色,先亮后退
+                        int a = Math.round(0x60 * (1f - since / (float) FLASH_MS));
+                        s.fillRect(bubble.x, bubble.y, bubble.w, bubble.h, (pal.accent() & 0xFFFFFF) | (a << 24));
+                    }
                 }
             }
-            cy += b.height + gapAfter(i);
         }
         // 刚离场的过程行在原地淡出;这一帧的气泡盖住它的那一截不画
         processes.drawGone(f, lane, (top, height) -> {
@@ -588,11 +869,16 @@ public final class Transcript {
     }
 
     private int thumbH() {
-        return Math.max(12, gh * gh / (gh + lastMaxScroll));
+        if (gh <= 0) return 0;
+        long total = (long) gh + Math.max(0, lastMaxScroll);
+        if (total <= 0) return gh;
+        return Math.min(gh, Math.max(12, (int) ((long) gh * gh / total)));
     }
 
     private int thumbY() {
-        return gy + Math.round((gh - thumbH()) * (scrollPos / Math.max(1, lastMaxScroll)));
+        int th = thumbH();
+        double ratio = lastMaxScroll <= 0 ? 0.0 : Math.max(0.0, Math.min(1.0, scrollPos / lastMaxScroll));
+        return gy + (int) Math.round((gh - th) * ratio);
     }
 
     /**
@@ -622,7 +908,7 @@ public final class Transcript {
         lastScrollMs = now;
         scrollTarget = clamp((int) (scrollTarget - turns * Lane.LINE_H * 3), 0, lastMaxScroll);
         pinBottom = scrollTarget >= lastMaxScroll;
-        if (scrollTarget == 0) on.reachedTop();
+        if (turns > 0 && scrollTarget == 0) on.reachedTop();
     }
 
     /**
@@ -718,15 +1004,47 @@ public final class Transcript {
      */
     private void jumpToQuoted(int from, Quote q) {
         String head = q.snippet().endsWith("…") ? q.snippet().substring(0, q.snippet().length() - 1) : q.snippet();
-        for (int j = Math.min(from, placed.size()) - 1; j >= 0; j--) {
-            if (!(placed.get(j) instanceof BubbleBlock.Box b) || b.b.raw() == null) continue;
-            String flat = b.b.raw().replace('\r', ' ').replace('\n', ' ').strip();
-            if (!q.who().equals(b.b.saidBy()) || !flat.startsWith(head)) continue;
+        for (int j = Math.min(from, lastBlocks.size()) - 1; j >= 0; j--) {
+            if (!(lastBlocks.get(j) instanceof Bubble b) || b.raw() == null) continue;
+            String flat = b.raw().replace('\r', ' ').replace('\n', ' ').strip();
+            if (!q.who().equals(b.saidBy()) || !flat.startsWith(head)) continue;
             scrollToOffset(offsetOf(j));
             flashIndex = j;
             flashAt = now;
             return;
         }
+    }
+
+    TextCache textCache() {
+        return text;
+    }
+
+    int scrollTarget() {
+        return scrollTarget;
+    }
+
+    float scrollPos() {
+        return scrollPos;
+    }
+
+    int lastMaxScroll() {
+        return lastMaxScroll;
+    }
+
+    int anchorIndex() {
+        return anchorIndex;
+    }
+
+    int anchorOffset() {
+        return anchorOffset;
+    }
+
+    int flashIndex() {
+        return flashIndex;
+    }
+
+    int blockHeightAt(int index) {
+        return blockHeights[index];
     }
 
     private static int clamp(int v, int lo, int hi) {
