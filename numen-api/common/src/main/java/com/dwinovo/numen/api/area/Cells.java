@@ -165,8 +165,9 @@ public final class Cells {
     public static Cells seen(Map<BlockPos, BlockState> blocks, long tick) {
         Builder out = new Builder();
         Map<BlockState, Seen> shared = new HashMap<>();
+        // 混合点名时裸坐标的状态为 null,不造一个 state 为 null 的 Seen。
         blocks.forEach((p, state) -> out.add(p.getX(), p.getY(), p.getZ(),
-                shared.computeIfAbsent(state, s -> new Seen(s, tick))));
+                state == null ? null : shared.computeIfAbsent(state, s -> new Seen(s, tick))));
         return out.build();
     }
 
@@ -280,6 +281,17 @@ public final class Cells {
      * 区域也只翻离这一点近的那几节,交出的格数不超过 {@code limit}。
      */
     public List<BlockPos> nearest(BlockPos from, int limit) {
+        return nearest(from, limit, (x, y, z, seen) -> true);
+    }
+
+    /** 在距离截断前筛选。远到不能入选的格子不必查询世界,调用方不能假设每格都被访问。 */
+    @FunctionalInterface
+    public interface Filter {
+        boolean accept(int x, int y, int z, Seen seen);
+    }
+
+    /** 按小节距离下界剪枝,只保留最近的 limit 个合格目标。相同距离按确定的小节/格子顺序保留。 */
+    public List<BlockPos> nearest(BlockPos from, int limit, Filter filter) {
         if (limit < 1) {
             throw new IllegalArgumentException("ask for 1 or more cells, got " + limit);
         }
@@ -297,7 +309,7 @@ public final class Cells {
         }
         Arrays.sort(order, (a, b) -> Double.compare(bound[a], bound[b]));
         // 攒到的格:最远的在堆顶,满了就拿更近的换掉它;先后号让一样近的按遍历顺序排
-        java.util.PriorityQueue<long[]> kept = new java.util.PriorityQueue<>(limit, (a, b) -> a[0] != b[0]
+        java.util.PriorityQueue<long[]> kept = new java.util.PriorityQueue<>(Math.min(limit, 64), (a, b) -> a[0] != b[0]
                 ? Long.compare(b[0], a[0]) : Long.compare(b[2], a[2]));
         long[] seq = {0};
         for (int k : order) {
@@ -305,14 +317,20 @@ public final class Cells {
                 break;
             }
             visitSection(keys[k], sections.get(keys[k]), (x, y, z, seen) -> {
-                long dx = x - from.getX(), dy = y - from.getY(), dz = z - from.getZ();
+                long dx = (long) x - from.getX(), dy = (long) y - from.getY(), dz = (long) z - from.getZ();
                 long d = dx * dx + dy * dy + dz * dz;
-                if (kept.size() < limit) {
-                    kept.add(new long[]{d, BlockPos.asLong(x, y, z), seq[0]++});
-                } else if (d < kept.peek()[0]) {
-                    kept.poll();
-                    kept.add(new long[]{d, BlockPos.asLong(x, y, z), seq[0]++});
+                if (kept.size() == limit && d >= kept.peek()[0]) {
+                    return;
                 }
+                if (!filter.accept(x, y, z, seen)) {
+                    return;
+                }
+                // 换下堆顶时复用它的三个 long,整次查询只给最终名额分配空间。
+                long[] candidate = kept.size() == limit ? kept.remove() : new long[3];
+                candidate[0] = d;
+                candidate[1] = BlockPos.asLong(x, y, z);
+                candidate[2] = seq[0]++;
+                kept.add(candidate);
             });
         }
         List<long[]> sorted = new ArrayList<>(kept);
