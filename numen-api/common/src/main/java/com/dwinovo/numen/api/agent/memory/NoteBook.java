@@ -3,6 +3,7 @@ package com.dwinovo.numen.api.agent.memory;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -137,11 +138,35 @@ public final class NoteBook {
      */
     public synchronized String formatXml() {
         List<Header> notes = index();
-        if (notes.isEmpty()) {
-            return "";
+        return notes.isEmpty() ? "" : indexXml(notes, notes.size(), null);
+    }
+
+    /** 以贴进历史的上一份索引为准。变的条目按名字替换,删除只报名字,清空也要明说。 */
+    public static String updateXml(List<Header> previous, List<Header> current) {
+        if (previous.equals(current)) return "";
+        if (previous.isEmpty() || current.isEmpty()) return indexXml(current, current.size(), null);
+
+        Map<String, Header> remaining = new LinkedHashMap<>();
+        for (Header h : previous) remaining.put(h.name(), h);
+        List<Header> changed = new ArrayList<>();
+        for (Header h : current) {
+            if (!h.equals(remaining.remove(h.name()))) changed.add(h);
         }
-        StringBuilder sb = new StringBuilder();
-        sb.append("<memory count=\"").append(notes.size()).append('/').append(SOFT_MAX).append("\">\n");
+        if (changed.size() == current.size()) return indexXml(current, current.size(), null);
+        // 一次删很多条、或只剩几条短札记时,重贴完整索引可能更短。
+        String delta = indexXml(changed, current.size(), String.join(",", remaining.keySet()));
+        String full = indexXml(current, current.size(), null);
+        return delta.length() < full.length() ? delta : full;
+    }
+
+    /** removed 为 null 表示全量,空串表示有增改、没有删除。 */
+    private static String indexXml(List<Header> notes, int size, String removed) {
+        StringBuilder sb = new StringBuilder("<memory count=\"").append(size).append('/').append(SOFT_MAX).append('"');
+        if (removed != null) {
+            sb.append(" delta=\"true\"");
+            if (!removed.isEmpty()) sb.append(" removed=\"").append(removed).append('"');
+        }
+        sb.append(">\n");
         for (Header n : notes) {
             sb.append(n.name()).append(" | D").append(n.day()).append(' ').append(n.type())
                     .append(" | ").append(n.description()).append('\n');
