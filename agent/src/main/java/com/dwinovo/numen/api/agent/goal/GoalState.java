@@ -14,9 +14,7 @@ import com.google.gson.JsonObject;
  * 目标是对话记录里的行({@code goal_status}):设定与清除各写一条,每次判定写一条,当前目标就是记录里最后一条的状态。
  * 这里只是大脑读了它之后手里的样子,不另落盘。
  *
- * <h2>没有状态机</h2>
- * 目标只有"在"和"不在"两种:做完或主人收工就清掉。不留"暂停着的目标"这种中间态:想继续就再说一遍 {@code /goal ...}。
- * 不设轮数上限、不判"卡住":条件不合理是主人的事,不兜底。
+ * 暂停时保留条件、上次判定、轮数与用量，直到主人明确继续。
  *
  * <p>纯 JVM,不碰 Minecraft。
  */
@@ -29,6 +27,10 @@ public final class GoalState {
     private long startedAt;
     private int turnsExecuted;
     private long tokensUsed;
+    private boolean paused;
+
+    public boolean paused() { return paused; }
+    void pause(boolean value) { paused = value; }
     /** 评估器上一次给的理由。主人靠它知道"她接下来要朝什么努力",评估器靠它比出有没有进展。 */
     private String lastReason;
 
@@ -63,27 +65,29 @@ public final class GoalState {
         this.lastReason = reason == null || reason.isBlank() ? null : reason.strip();
     }
 
-    /** 从设定到现在多久。中途没有暂停这回事,所以就是一个减法。 */
+    /** 从设定到现在的自然时间，包括暂停。 */
     public long elapsedMs(long nowMs) {
         return Math.max(0L, nowMs - startedAt);
     }
 
     /** 记一轮续跑。 */
     public void countTurn() {
-        turnsExecuted++;
+        if (turnsExecuted < Integer.MAX_VALUE) turnsExecuted++;
     }
 
     /** 记一次请求烧掉的 token。 */
     public void addTokens(long n) {
         if (n > 0) {
-            tokensUsed += n;
+            tokensUsed += Math.min(Long.MAX_VALUE - tokensUsed, n);
         }
     }
 
-    /** 读了对话记录之后的目标。用量只在这一局里累计,记录里没有。 */
+    /** 兼容没有暂停状态与用量的旧记录。 */
     public static GoalState restored(Rows.Goal goal) {
         GoalState g = of(goal.condition(), goal.since());
         g.turnsExecuted = goal.rounds();
+        g.tokensUsed = goal.tokens();
+        g.paused = goal.paused();
         g.setLastReason(goal.reason());
         return g;
     }
@@ -96,6 +100,7 @@ public final class GoalState {
         o.addProperty("startedAt", startedAt);
         o.addProperty("turnsExecuted", turnsExecuted);
         o.addProperty("tokensUsed", tokensUsed);
+        if (paused) o.addProperty("paused", true);
         if (lastReason != null) {
             o.addProperty("lastReason", lastReason);
         }
@@ -114,8 +119,10 @@ public final class GoalState {
         GoalState g = new GoalState();
         g.objective = objective;
         g.startedAt = num(o, "startedAt");
-        g.turnsExecuted = (int) num(o, "turnsExecuted");
+        g.turnsExecuted = (int) Math.min(Integer.MAX_VALUE, num(o, "turnsExecuted"));
         g.tokensUsed = num(o, "tokensUsed");
+        g.paused = o.has("paused") && o.get("paused").isJsonPrimitive()
+                && o.getAsJsonPrimitive("paused").isBoolean() && o.get("paused").getAsBoolean();
         g.lastReason = o.has("lastReason") && !o.get("lastReason").isJsonNull()
                 ? o.get("lastReason").getAsString() : null;
         return g;
@@ -126,6 +133,7 @@ public final class GoalState {
     }
 
     private static long num(JsonObject o, String key) {
-        return o.has(key) && o.get(key).isJsonPrimitive() ? Math.max(0L, o.get(key).getAsLong()) : 0L;
+        return o.has(key) && o.get(key).isJsonPrimitive() && o.get(key).getAsJsonPrimitive().isNumber()
+                ? Math.max(0L, o.get(key).getAsLong()) : 0L;
     }
 }

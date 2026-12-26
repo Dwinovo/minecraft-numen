@@ -368,7 +368,22 @@ public final class Rows {
     public record Opening(List<JsonObject> rows, String last, List<JsonObject> goal) {}
 
     /** 一个还在的目标:条件、设定的时刻、已经判过几轮(设定算第一轮)、评估员最近的理由。 */
-    public record Goal(String condition, long since, int rounds, String reason) {}
+    public record Goal(String condition, long since, int rounds, String reason, boolean paused, long tokens) {
+        public Goal(String condition, long since, int rounds, String reason) {
+            this(condition, since, rounds, reason, false, 0);
+        }
+    }
+
+    private static long counter(JsonObject status, String key, long fallback) {
+        var field = status.get(key);
+        if (field == null || !field.isJsonPrimitive() || !field.getAsJsonPrimitive().isNumber()) return fallback;
+        try {
+            long n = Long.parseLong(field.getAsString());
+            return n >= 0 ? n : fallback;
+        } catch (NumberFormatException invalid) {
+            return fallback;
+        }
+    }
 
     /** {@link Opening#goal} 读成目标;没有目标是 {@code null}。 */
     public static Goal goal(List<JsonObject> goalRows) {
@@ -377,8 +392,10 @@ public final class Rows {
         }
         JsonObject set = goalRows.get(0).getAsJsonObject("attachment");
         JsonObject last = goalRows.get(goalRows.size() - 1).getAsJsonObject("attachment");
-        return new Goal(string(set, "condition"), millis(goalRows.get(0)), goalRows.size(),
-                last.has("reason") ? string(last, "reason") : null);
+        // A pause/checkpoint is not a turn. Old recordings had one row per round.
+        long turns = counter(last, "rounds", goalRows.size());
+        return new Goal(string(set, "condition"), millis(goalRows.get(0)), (int) Math.min(Integer.MAX_VALUE, turns),
+                last.has("reason") ? string(last, "reason") : null, bool(last, "paused"), counter(last, "tokensUsed", 0));
     }
 
     // ---- 打开会话:找这几处行的标签,与按它们找到的行怎么拼 ----

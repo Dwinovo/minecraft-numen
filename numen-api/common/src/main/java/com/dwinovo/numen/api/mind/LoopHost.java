@@ -983,6 +983,17 @@ public final class LoopHost implements ClientContext {
         }
     }
 
+    public boolean pauseGoal() {
+        if (parts.driving().getAsBoolean() || !goals.pause()) return false;
+        abort();
+        return true;
+    }
+
+    public boolean resumeGoal() {
+        return !parts.driving().getAsBoolean() && goals.resume(
+                EventQueue.said("/goal resume", clock.dayTime, owner(), null, System.currentTimeMillis()));
+    }
+
     public void clearGoal(String why) {
         goals.clear(why);
     }
@@ -1240,6 +1251,9 @@ public final class LoopHost implements ClientContext {
             LlmEndpoint endpoint = parts.mind().endpoint(bound(Slot.PROVIDER));
             // xml 只算一次:记下来的必须就是发出去的那一份
             String xml = body.xml();
+            if (goals.goal() != null && goals.goal().paused()) {
+                xml += "\nThe owner paused the long-term goal. Do not continue it until explicitly resumed.";
+            }
             // 型号不收图就不发结果带图的工具:发了她也用不上它的结果
             List<NumenTool> offered = parts.tools().all().stream()
                     .filter(tool -> endpoint.model().images() || !tool.returnsPictures()).toList();
