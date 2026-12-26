@@ -2,7 +2,11 @@ package com.dwinovo.numen.plugins.minecraft.gametest;
 
 import com.dwinovo.numen.api.entity.CompanionFactory;
 import com.dwinovo.numen.api.entity.NumenPlayer;
+import com.dwinovo.numen.api.permission.Action;
+import com.dwinovo.numen.api.permission.Permission;
 import com.dwinovo.numen.api.task.TaskRecord;
+import com.dwinovo.numen.plugins.minecraft.protect.ProtectedZone;
+import com.dwinovo.numen.plugins.minecraft.protect.ProtectedZoneRegistry;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -1079,5 +1083,38 @@ public class PermissionGameTests {
             CompanionFactory.despawn(level.getServer(), companion);
             leave(owner);
         });
+    }
+
+    /** 严格区让规划与动手都拒绝破坏和放置。撤掉后新裁决放行，已交给规划线程的快照不变。 */
+    @GameTest(template = "floor16", timeoutTicks = 100, batch = "numen_permission")
+    public static void protected_site_is_frozen_for_planning_and_reread_for_live_actions(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var at = helper.absolutePos(new BlockPos(5, 2, 4));
+        var her = spawnAt(helper, "gt_zone", new BlockPos(3, 2, 4), false);
+        var registry = ProtectedZoneRegistry.get(level.getServer());
+        level.setBlockAndUpdate(at, Blocks.DIRT.defaultBlockState());
+        var dig = Action.breakBlock(at, level.getBlockState(at));
+        var place = Action.place(at.above(), level.getBlockState(at.above()), Items.STONE);
+        try {
+            var before = Permission.gateFor(her);
+            registry.add(ProtectedZone.Box.around(level.dimension(), at, 1, true, "site"));
+            var frozen = Permission.gateFor(her);
+            for (var action : List.of(dig, place)) {
+                helper.assertTrue(!before.judge(action, level).reason().contains("protected area"), "old plan changed");
+                var planned = frozen.judge(action, level);
+                var live = Permission.judge(her, action);
+                helper.assertTrue(!planned.allowed() && !planned.asks() && planned.reason().contains("protected area"),
+                        "unprotected plan: " + planned);
+                helper.assertTrue(!live.allowed() && !live.asks() && live.reason().contains("protected area"),
+                        "unprotected action: " + live);
+            }
+            registry.removeAt(level.dimension(), at);
+            helper.assertTrue(!Permission.judge(her, dig).reason().contains("protected area"), "stale protection");
+            helper.assertTrue(frozen.judge(dig, level).reason().contains("protected area"), "snapshot mutated");
+        } finally {
+            registry.removeAt(level.dimension(), at);
+            CompanionFactory.despawn(level.getServer(), her);
+        }
+        helper.succeed();
     }
 }
