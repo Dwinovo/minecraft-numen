@@ -70,10 +70,12 @@ public final class ModLanguageData {
         public static final String GUI_PROVIDERS_KEEP_RECENT        = "numen.gui.providers.keep_recent";
         public static final String GUI_PROVIDERS_THINKING           = "numen.gui.providers.thinking";
         public static final String GUI_PROVIDERS_THINKING_AUTO      = "numen.gui.providers.thinking.auto";
+        public static final String GUI_PROVIDERS_THINKING_ADAPTIVE = "numen.gui.providers.thinking.adaptive";
         public static final String GUI_PROVIDERS_THINKING_OFF       = "numen.gui.providers.thinking.off";
         public static final String GUI_PROVIDERS_THINKING_ON        = "numen.gui.providers.thinking.on";
         public static final String GUI_PROVIDERS_THINKING_AT        = "numen.gui.providers.thinking.at";
         public static final String GUI_PROVIDERS_NOTE_AUTO = "numen.gui.providers.note.auto";
+        public static final String GUI_PROVIDERS_NOTE_ADAPTIVE = "numen.gui.providers.note.adaptive";
         public static final String GUI_PROVIDERS_NOTE_OFF = "numen.gui.providers.note.off";
         public static final String GUI_PROVIDERS_NOTE_ON = "numen.gui.providers.note.on";
         public static final String GUI_PROVIDERS_NOTE_BUDGET = "numen.gui.providers.note.budget";
@@ -1240,10 +1242,12 @@ public final class ModLanguageData {
         adder.add("numen.gui.list.bind_cleared",        "Unbound — back to default");
         adder.add(Keys.GUI_PROVIDERS_THINKING,          "Thinking");
         adder.add(Keys.GUI_PROVIDERS_THINKING_AUTO,     "Auto");
+        adder.add(Keys.GUI_PROVIDERS_THINKING_ADAPTIVE, "Adaptive");
         adder.add(Keys.GUI_PROVIDERS_THINKING_OFF,      "Off");
         adder.add(Keys.GUI_PROVIDERS_THINKING_ON,       "On");
         adder.add(Keys.GUI_PROVIDERS_THINKING_AT,       "Thinking %s");
         adder.add(Keys.GUI_PROVIDERS_NOTE_AUTO, "Sends nothing; provider default");
+        adder.add(Keys.GUI_PROVIDERS_NOTE_ADAPTIVE, "Lower for routine steps, higher on failure");
         adder.add(Keys.GUI_PROVIDERS_NOTE_OFF, "No thinking");
         adder.add(Keys.GUI_PROVIDERS_NOTE_ON, "Provider decides the amount");
         adder.add(Keys.GUI_PROVIDERS_NOTE_BUDGET, "Budget %s tokens");
@@ -2080,10 +2084,12 @@ public final class ModLanguageData {
         adder.add("numen.gui.list.bind_cleared",        "已解绑，回到默认");
         adder.add(Keys.GUI_PROVIDERS_THINKING,          "思考");
         adder.add(Keys.GUI_PROVIDERS_THINKING_AUTO,     "自动");
+        adder.add(Keys.GUI_PROVIDERS_THINKING_ADAPTIVE, "自适应");
         adder.add(Keys.GUI_PROVIDERS_THINKING_OFF,      "关");
         adder.add(Keys.GUI_PROVIDERS_THINKING_ON,       "开");
         adder.add(Keys.GUI_PROVIDERS_THINKING_AT,       "思考%s");
         adder.add(Keys.GUI_PROVIDERS_NOTE_AUTO, "不发参数,按厂家默认");
+        adder.add(Keys.GUI_PROVIDERS_NOTE_ADAPTIVE, "接续时少想，失败时多想");
         adder.add(Keys.GUI_PROVIDERS_NOTE_OFF, "不思考");
         adder.add(Keys.GUI_PROVIDERS_NOTE_ON, "用量由厂家决定");
         adder.add(Keys.GUI_PROVIDERS_NOTE_BUDGET, "预算 %s token");

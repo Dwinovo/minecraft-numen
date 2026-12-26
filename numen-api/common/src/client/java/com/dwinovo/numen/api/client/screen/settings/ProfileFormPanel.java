@@ -270,7 +270,7 @@ public final class ProfileFormPanel {
             ThinkingPlan plan = preview.plan();
             ry = label(x, ry, ModLanguageData.Keys.GUI_PROVIDERS_THINKING);
             StepDots thinking = ui.add(new StepDots(
-                    plan.steps().stream().map(s -> new StepDots.Step(ThinkingWords.label(s), ThinkingWords.note(s.wire()))).toList(),
+                    plan.steps().stream().map(s -> new StepDots.Step(ThinkingWords.label(s), ThinkingWords.note(s))).toList(),
                     plan.steps().indexOf(plan.stepFor(draft.thinking)),
                     i -> draft.thinking = plan.steps().get(i).level()));
             thinking.setBounds(x, ry, w, NumenStyle.CONTROL_H);

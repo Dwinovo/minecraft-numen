@@ -160,6 +160,20 @@ public final class NumenLlmClient {
                                                        String sessionId,
                                                        CancelToken cancel,
                                                        Consumer<Delta> onDelta) {
+        return chatStreaming(messages, pictures, tools, systemPrompt, sessionId, cancel, onDelta, ThinkingBudget.NORMAL);
+    }
+
+    /** 同伴这一轮的处境不属于共享的连接。摘要与连通性检查走上面的默认入口。 */
+    public CompletableFuture<ChatResult> chatStreaming(List<ConvoState.Msg> messages, Pictures pictures,
+                                                       Collection<? extends IToolSpec> tools, String systemPrompt,
+                                                       String sessionId, CancelToken cancel, Consumer<Delta> onDelta,
+                                                       ThinkingBudget budget) {
+        JsonObject body = requestBody(messages, pictures, tools, systemPrompt, sessionId, budget);
+        return stream(body, cancel, onDelta);
+    }
+
+    JsonObject requestBody(List<ConvoState.Msg> messages, Pictures pictures, Collection<? extends IToolSpec> tools,
+                           String systemPrompt, String sessionId, ThinkingBudget budget) {
         // -- 1. Build wire-format messages and tool list via provider. The recorded history goes
         //        through ProtocolView first — this is the only place a history becomes a request,
         //        so tool-call pairing, cut-off turns and adjacent user messages are settled here once;
@@ -171,7 +185,7 @@ public final class NumenLlmClient {
         int inputTokens = CompactSplit.estimateTokens(sendable, endpoint) + CompactSplit.estimateText(systemPrompt)
                 + CompactSplit.estimateText(toolList.toString());
         JsonObject body = provider.buildRequestBody(endpoint.model(), systemPrompt, wire, toolList,
-                endpoint.optionsFor(inputTokens), sessionId);
+                endpoint.optionsFor(inputTokens, budget), sessionId);
 
         if (AiLog.LOG.isDebugEnabled()) {
             AiLog.LOG.debug("[numen-llm] chat start: provider={}, model={}, msgs={}, tools={}, system_prompt_chars={}",
@@ -179,6 +193,10 @@ public final class NumenLlmClient {
                     systemPrompt == null ? 0 : systemPrompt.length());
         }
 
+        return body;
+    }
+
+    private CompletableFuture<ChatResult> stream(JsonObject body, CancelToken cancel, Consumer<Delta> onDelta) {
         // -- 3. Stream the response into an accumulator.
         long t0 = System.nanoTime();
         StreamAccumulator acc = new StreamAccumulator();

@@ -1,6 +1,7 @@
 package com.dwinovo.numen.api.agent.llm;
 
 import com.dwinovo.numen.api.agent.catalog.Api;
+import com.dwinovo.numen.api.agent.catalog.ThinkingLevel;
 import com.dwinovo.numen.api.agent.catalog.ThinkingTable;
 import com.dwinovo.numen.api.agent.provider.AssistantTurn;
 import com.dwinovo.numen.api.agent.provider.Compat;
@@ -65,7 +66,7 @@ public record LlmEndpoint(String providerId, String baseUrl, Map<String, String>
 
     /** 这个端点上这个型号的思考计划:界面列哪几档、请求写什么,都问它(与协议实现问的是同一个)。 */
     public ThinkingPlan thinkingPlan() {
-        return ThinkingPlan.of(model.thinking(), compat);
+        return ThinkingPlan.of(model.thinking(), compat).withAdaptive();
     }
 
     /** 档案选的档位在这个端点上生效的那一档,连同它实际会发什么;这个型号不提供的档位是自动。 */
@@ -100,6 +101,13 @@ public record LlmEndpoint(String providerId, String baseUrl, Map<String, String>
         }
         long room = (long) contextWindow - inputTokens - OUTPUT_SAFETY_TOKENS;
         return options.withMaxTokens((int) Math.min(desired, Math.max(1, room)));
+    }
+
+    /** 先按窗口确定输出上限。只有明确选择自适应才替换这一份请求里的思考参数。 */
+    RequestOptions optionsFor(int inputTokens, ThinkingBudget budget) {
+        RequestOptions selected = optionsFor(inputTokens);
+        if (selected.thinking() != ThinkingLevel.ADAPTIVE) return selected;
+        return new RequestOptions(selected.temperature(), selected.maxTokens(), budget.resolve(thinkingPlan()));
     }
 
     /** 输出上限留给窗口的余量:输入的估计是粗的。 */

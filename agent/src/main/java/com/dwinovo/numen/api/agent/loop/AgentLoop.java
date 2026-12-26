@@ -5,6 +5,7 @@ import com.dwinovo.numen.api.agent.inbox.EventQueue;
 import com.dwinovo.numen.api.agent.inbox.EventTypes;
 import com.dwinovo.numen.api.agent.llm.ConvoState;
 import com.dwinovo.numen.api.agent.llm.PassMarkup;
+import com.dwinovo.numen.api.agent.llm.ThinkingBudget;
 import com.dwinovo.numen.api.agent.llm.ToolOutcome;
 import com.dwinovo.numen.api.agent.provider.AssistantTurn;
 import com.dwinovo.numen.api.agent.provider.LlmToolCall;
@@ -299,7 +300,7 @@ public final class AgentLoop {
                     },
                     ripeness.waiting(), EventQueue.thresholdOf(level),
                     ripeness.oldestAge() / 1000L, EventQueue.maxWaitMsOf(level) / 1000L, level);
-            startRun(false, false);
+            startRun(false, false, false);
             return true;
         }
         return !inbox.nextControls().isEmpty() && runControl();
@@ -309,13 +310,14 @@ public final class AgentLoop {
      * 开一次 run。重试也走这里,于是过同样的端点检查,第一次调模型前同样先看自动压缩。
      * 端点不可用就进 BLOCKED 并把原因随事件交出去,不开 run。
      */
-    private void startRun(boolean retried, boolean ownerSpoke) {
+    private void startRun(boolean retried, boolean ownerSpoke, boolean replan) {
         Cause problem = model.unavailable();
         if (problem != null) {
             block(problem);
             return;
         }
         run = new Run(++lastRunId, false, retried, ownerSpoke);
+        run.replan = replan;
         emit(new LoopEvent.RunStarted(run.id));
         // 重试接着回应失败那次的输入;闲时开的 run 是队里要她回应的条目引起的。开头先取这一轮要用的外部事实,取到才往下走
         long id = run.id;
@@ -357,7 +359,9 @@ public final class AgentLoop {
         }
         inject(inbox.takeForCall(answerDue));
         run.phase = Phase.MODEL;
-        ModelRequest request = model.turnRequest(run.id, ++run.turnNo);
+        ThinkingBudget budget = run.replan ? ThinkingBudget.REPLAN
+                : run.ownerSpoke ? ThinkingBudget.NORMAL : ThinkingBudget.CONTINUE;
+        ModelRequest request = model.turnRequest(run.id, ++run.turnNo).withBudget(budget);
         transcript.incrementTurn();
         long id = run.id;
         AiLog.LOG.info("[numen-entity#{}] turn {}: convo={} msgs, tools={}",
@@ -388,6 +392,8 @@ public final class AgentLoop {
     }
 
     private void write(List<EventQueue.Entry> batch) {
+        run.replan |= batch.stream().anyMatch(e -> EventTypes.TASK_FINISHED.equals(e.type())
+                || EventTypes.PROGRAM_ENDED.equals(e.type()));
         List<EventQueue.Entry> told = batch.stream().filter(e -> !EventTypes.get(e.type()).meta()).toList();
         List<EventQueue.Entry> meta = batch.stream().filter(e -> EventTypes.get(e.type()).meta())
                 .sorted(java.util.Comparator.comparingLong(EventQueue.Entry::ts)).toList();
@@ -454,6 +460,7 @@ public final class AgentLoop {
             run.retried = false;
             run.overflowRecovered = false;
             run.ownerSpoke = false;
+            run.replan = false;
             if (!reply.hasToolCalls() && (reply.content().isEmpty() || PassMarkup.is(reply.content()))) {
                 // 没有调用,话也没有(空的,或只有"不开口"那个词):她这一轮没有要说的,照常收尾,不算出错。这样的回复不进历史——
                 // 服务商不收没有内容的 assistant 消息,那个词也不是说给谁听的
@@ -487,6 +494,7 @@ public final class AgentLoop {
                     return;
                 }
                 transcript.addToolResult(call.id(), resultJson);
+                run.replan |= ToolOutcome.failed(resultJson);
                 emit(new LoopEvent.ToolFinished(id, call, resultJson));
             }
 
@@ -537,7 +545,7 @@ public final class AgentLoop {
         AiLog.LOG.warn("[numen-entity#{}] turn failed: {}", name, end.cause().forModel());
         if (end.cause().transientFailure() && !failed.retried) {
             AiLog.LOG.info("[numen-entity#{}] re-running failed turn once", name);
-            startRun(true, failed.ownerSpoke);
+            startRun(true, failed.ownerSpoke, failed.replan);
             return;
         }
         emit(new LoopEvent.TurnFailed(end.cause()));
