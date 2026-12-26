@@ -142,13 +142,30 @@ public final class InvApi {
     @Note("Read-only, answered by your owner's client, which holds the language files: it waits for them, fails with "
             + "timeout when they do not answer in time (the same call is safe to repeat), and cannot be answered when "
             + "your owner is offline. Nothing in the world or in any other mod's screens is touched.")
-    @Note("Matches the name in your owner's language, else the id, case ignored: whole name first, then names that start "
+    @Note("Matches names and ids, ignoring case. Exact id first, then the whole name, then names that start "
             + "with it, then names that contain it, then ids. Up to " + ItemNames.MAX_MATCHES + " come back, omitted says "
             + "how many more matched; a longer name narrows it. Use the item ids it returns with the other functions "
             + "that take an item.")
-    @SeeAlso({"minecraft.recipes", "minecraft.item_info"})
+    @SeeAlso({"minecraft.recipes", "minecraft.item_info", "minecraft.search_items"})
     public static ItemNames.Matches lookupItem(ClientCall call, Lookup args) {
         return ItemNames.find(args.name());
+    }
+
+    /** 按一组名字搜物品，按词分组。 */
+    public record Search(@Doc("One to " + ItemNames.MAX_KEYWORDS + " names or parts of ids.") @Rest List<String> keywords,
+                         @Doc("Only items in this mod namespace.") @Omitted("search all mods") Optional<String> namespace,
+                         @Doc("Items per keyword, 1 to " + ItemNames.MAX_PER_KEYWORD + ".")
+                         @Omitted("12 per keyword") Optional<Integer> limit) {}
+
+    @Fn("Search several item ids or localised names at once, optionally in one mod.")
+    @Example("local groups = minecraft.search_items({\"iron ingot\", \"铁锭\"}, {namespace = \"minecraft\", limit = 5})\n"
+            + "for _, g in ipairs(groups) do print(g.keyword, g.resolved, #g.items) end")
+    @Note("Read-only on your owner's client, like minecraft.lookup_item. Case is ignored, spaces, hyphens and "
+            + "underscores match each other. One group per keyword, in order. Use resolved when present, otherwise "
+            + "choose from items by id and name. A short list can still have omitted matches.")
+    @SeeAlso({"minecraft.lookup_item", "minecraft.recipes"})
+    public static List<ItemNames.ItemGroup> searchItems(ClientCall call, Search args) {
+        return ItemNames.search(args.keywords(), args.namespace().orElse(""), args.limit().orElse(12));
     }
 
     @Fn("Every crafting recipe you can craft right now from what you carry.")
