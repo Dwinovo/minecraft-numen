@@ -134,9 +134,9 @@ class ClearanceTest {
 
     @Test
     void theBodyOccupiesFromItsFeetCellUpToItsHeadCell() {
-        assertTrue(Clearance.occupies(SURVIVAL, 0, Y + 0.5, 0, new BlockPos(0, Y + 2, 0)), "脚在半格高,头伸进第三格");
-        assertFalse(Clearance.occupies(SURVIVAL, 0, Y, 0, new BlockPos(0, Y + 2, 0)));
-        assertFalse(Clearance.occupies(SURVIVAL, 0, Y, 0, new BlockPos(1, Y, 0)));
+        assertTrue(Clearance.occupies(SURVIVAL.height(), 0, Y + 0.5, 0, new BlockPos(0, Y + 2, 0)), "脚在半格高,头伸进第三格");
+        assertFalse(Clearance.occupies(SURVIVAL.height(), 0, Y, 0, new BlockPos(0, Y + 2, 0)));
+        assertFalse(Clearance.occupies(SURVIVAL.height(), 0, Y, 0, new BlockPos(1, Y, 0)));
     }
 
     @Test

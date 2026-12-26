@@ -80,13 +80,17 @@ public final class Clearance {
      * {@link Footing#cellOf}。身体经过哪几格、碰到哪几格,都按这两头数。
      */
     public static int topCell(BodyStats body, double feetY) {
-        return Mth.floor(feetY + body.height() - DEFLATE);
+        return topCell(body.height(), feetY);
     }
 
-    /** 身体站在 {@code (x, z)} 这一列、脚在 {@code feetY} 时占着 {@code cell} 这一格。 */
-    public static boolean occupies(BodyStats body, int x, double feetY, int z, BlockPos cell) {
+    private static int topCell(double height, double feetY) {
+        return Mth.floor(feetY + height - DEFLATE);
+    }
+
+    /** 高 {@code height} 的身体站在 {@code (x, z)} 这一列、脚在 {@code feetY} 时占着 {@code cell} 这一格。 */
+    public static boolean occupies(double height, int x, double feetY, int z, BlockPos cell) {
         return cell.getX() == x && cell.getZ() == z && cell.getY() >= Footing.cellOf(feetY)
-                && cell.getY() <= topCell(body, feetY);
+                && cell.getY() <= topCell(height, feetY);
     }
 
     /**
