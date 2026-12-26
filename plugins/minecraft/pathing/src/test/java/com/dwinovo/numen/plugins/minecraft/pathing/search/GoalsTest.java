@@ -199,13 +199,13 @@ class GoalsTest {
      */
     @Test
     void aGoalIsTheSameAsLongAsWhatCountsAsArrivingIsTheSame() {
-        BodyStats moving = new BodyStats(EntityDimensions.scalable(0.6F, 1.8F).withEyeHeight(1.62F), 1.0, 0.5, 0.04,
+        BodyStats moving = new BodyStats(EntityDimensions.scalable(0.6F, 1.8F), 1.62F, 1.0, 0.5, 0.04,
                 0.1 * 1.3F / Kinematics.SPRINT_MULTIPLIER, 4.5, true, true);
         AABB mob = new AABB(3.2, 64, 0.2, 3.8, 65.95, 0.8);
         assertEquals(Goals.touch(mob, SURVIVAL, 3), Goals.touch(mob, moving, 3));
         assertEquals(Goals.reach(CENTER, SURVIVAL), Goals.reach(CENTER, moving));
 
-        BodyStats crouched = new BodyStats(EntityDimensions.scalable(0.6F, 1.5F).withEyeHeight(1.27F), 0.6, 0.42F, 0.08, 0.1, 4.5,
+        BodyStats crouched = new BodyStats(EntityDimensions.scalable(0.6F, 1.5F), 1.27F, 0.6, 0.42F, 0.08, 0.1, 4.5,
                 false, false);
         assertNotEquals(Goals.touch(mob, SURVIVAL, 3), Goals.touch(mob, crouched, 3), "眼睛矮了,够得着它的站位不同");
         assertNotEquals(Goals.touch(mob, SURVIVAL, 3), Goals.touch(mob, SURVIVAL, 4), "手长了");
