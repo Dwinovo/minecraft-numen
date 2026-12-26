@@ -44,6 +44,8 @@ public record Cause(String code, List<String> args) {
     /** 服务商说账户的余额或额度用完了({@link QuotaExhausted}):原话同其余 {@code llm.*}。 */
     public static final String QUOTA_EXHAUSTED = "llm.quota_exhausted";
 
+    public static final String TOOL_CYCLE = "local.tool_cycle";
+
     // ---- 发不了请求(停在 BLOCKED) ----
     public static final String UNBOUND = "endpoint.unbound";
     public static final String NO_KEY = "endpoint.no_key";
@@ -127,6 +129,7 @@ public record Cause(String code, List<String> args) {
             case NETWORK -> "cannot connect";
             case STREAM_FAILED -> "the reply broke off midway: " + arg(0);
             case CONTEXT_OVERFLOW -> "the context exceeds the model's window";
+            case TOOL_CYCLE -> "identical failed actions or reference lookups repeated three times";
             case QUOTA_EXHAUSTED -> "the account has run out of balance or quota";
             case UNBOUND -> "no model profile is bound";
             case NO_KEY -> "the model profile has no API key";

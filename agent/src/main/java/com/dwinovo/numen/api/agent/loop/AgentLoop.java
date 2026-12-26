@@ -429,6 +429,7 @@ public final class AgentLoop {
         transcript.resetTurnCount();   // 新输入开始一条新链:只是日志编号
         if (batch.stream().anyMatch(e -> EventTypes.get(e.type()).ownerWords())) {
             run.ownerSpoke = true;
+            run.cycle.reset();
         }
     }
 
@@ -464,7 +465,7 @@ public final class AgentLoop {
             }
             if (reply.hasToolCalls()) {
                 run.phase = Phase.TOOLS;
-                tools.run(reply.toolCalls(), toolSink(id));
+                tools.run(reply.toolCalls(), toolSink(id, request));
             } else {
                 transcript.resetTurnCount();
                 turn(false);   // 本来要停了:队里还有要她回应的就接着走,没有才收尾
@@ -472,7 +473,7 @@ public final class AgentLoop {
         }
     }
 
-    private ToolPort.Sink toolSink(long id) {
+    private ToolPort.Sink toolSink(long id, ModelRequest request) {
         return new ToolPort.Sink() {
             @Override
             public void started(LlmToolCall call) {
@@ -486,6 +487,9 @@ public final class AgentLoop {
                 if (!current(id)) {
                     return;
                 }
+                boolean reference = request.tools().stream().anyMatch(
+                        spec -> spec.referenceLookup() && spec.name().equals(call.name()));
+                run.cycle.result(call, resultJson, ToolOutcome.failed(resultJson), reference);
                 transcript.addToolResult(call.id(), resultJson);
                 emit(new LoopEvent.ToolFinished(id, call, resultJson));
             }
@@ -493,6 +497,18 @@ public final class AgentLoop {
             @Override
             public void settled() {
                 if (current(id)) {
+                    // 整批都已写入。此刻主人可能刚补齐材料或改了指令，先让她看到新消息。
+                    var signal = run.cycle.settled();
+                    if (signal != ToolCycle.Signal.NONE
+                            && inbox.entries().stream().noneMatch(e -> EventTypes.get(e.type()).ownerWords())) {
+                        if (signal == ToolCycle.Signal.STOP) {
+                            end(new RunEnd.Failed(Cause.of(Cause.TOOL_CYCLE)));
+                            return;
+                        }
+                        transcript.addMeta("The same failures or document lookups repeated twice. "
+                                + "Check the prerequisite, try a different safe approach or tell your owner what is missing. "
+                                + "Do not repeat the same sequence or bypass a permission denial.");
+                    }
                     turn(true);   // 工具结果等着回应
                 }
             }
@@ -519,7 +535,9 @@ public final class AgentLoop {
         run = null;
         if (end instanceof RunEnd.Failed failed) {
             // 失败的回应不进历史;记一条切断点,之后的请求里模型知道上一轮没连上
-            writeHalt("this turn did not reach the model (" + failed.cause().forModel() + ")", failed.cause());
+            String reason = failed.cause().forModel();
+            writeHalt(Cause.TOOL_CYCLE.equals(failed.cause().code()) ? reason
+                    : "this turn did not reach the model (" + reason + ")", failed.cause());
         }
         emit(new LoopEvent.RunEnded(finished.id, end));
         if (end instanceof RunEnd.Failed failed) {
