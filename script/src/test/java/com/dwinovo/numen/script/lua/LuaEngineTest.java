@@ -709,6 +709,18 @@ class LuaEngineTest {
         assertTrue(shadowed.error().contains("minecraft.move is built into the API"), shadowed.error());
     }
 
+    @Test
+    void missingNameSuggestsOnlyAnUnambiguousWordPrefix() {
+        var extra = LuaEngine.missing("minecraft", "walk_to", List.of("walk", "talk")).value();
+        assertEquals("no_function", extra.get("kind"));
+        assertEquals("ApiSearch with query \"select:minecraft\"", extra.get("hint"));
+        assertTrue(extra.get("message").toString().contains("did you mean minecraft.walk?"));
+        assertTrue(LuaEngine.missing("my", "find", List.of("find_block")).getMessage().contains("my.find_block?"));
+        assertFalse(LuaEngine.missing("my", "find", List.of("find_block", "find_item")).getMessage().contains("did you mean"));
+        assertFalse(LuaEngine.missing("my", "walkway", List.of("walk")).getMessage().contains("did you mean"));
+        assertTrue(LuaEngine.missing("my", "walk_to", List.of("walk", "walk_on")).getMessage().contains("my.walk_on?"));
+    }
+
     /** 模块按名字直接用,用到才装;没有 require;写错的名字说有哪些模块。 */
     @Test
     void aModuleIsUsedByNameAndThereIsNoRequire() {
