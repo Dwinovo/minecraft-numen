@@ -569,15 +569,26 @@ GlobalSettingsUniform.update 的 DeltaTracker 参数 → float 的局部 tick
 - NeoForge(FML 12):`ModConfig.Type.COMMON` 没了,改用 `LOCAL`,文件名显式给 `numen-common.toml`(不给就丢了玩家填的值);`GatherDataEvent.getLookupProvider()` → `getWorldLookupProvider()`。
 - `StreamCodec.composite` 上限 14 个字段。
 
+### 载具归谁来动
+同 26.2:`isLocalInstanceAuthoritative()` 在服务端就是 `!isClientAuthoritative()`,`NumenPlayer` 覆写成 `false`,不带 `VehicleControlMixin`,只带用例。
+
+### 配方:数缺料与摆料
+- 取配方 `level.recipeAccess().byKey(ResourceKey)`;样例物品走 `ingredient.display().resolveForStacks(context)`;`TagSlotDisplay.tag()` 是 `HolderSet<Item>`,标签 id 取 `unwrapKey()`。
+- 单测里 `HolderSet.emptyNamed` 不能展开,标签配料要先照原版装标签的路(`prepareTagReload`)绑上内容。
+- 合成格里剩料收回:`Inventory.placeItemBackInInventory(stack, Prediction.SERVER_ONLY)`,放不下的 `drop(stack, false, Prediction.SERVER_ONLY)`(原版关容器的写法)。
+- 配方 JSON 的配料写成字符串或数组;自定义配料 NeoForge 认 `neoforge:ingredient_type`、Fabric 认 `fabric:type` 加 `base`,一份 JSON 两套键都写。
+- Fabric 上用例自带的数据包文件靠把各模块的用例源码集挂进 `loom.mods.numen_gametest`。
+- `Checks.assertTrue/assertFalse` 只在断言不成立时拼 `Component`(成立时消息可以是 `null`)。
+
 ### 测试侧
 - 原版 GameTest 服务器的主世界从 `WorldPresets.FLAT` 换成 `FLAT_ALL_DIMENSIONS`(沙漠、67 层砂岩):`GameTestServerWorldMixin` 换回经典超平坦。
 - `ServerChunkCache.tickChunks(ProfilerFiller)` 没有 long 参数了(`ChunkTickShuffleMixin`);`TestData` 的全参构造多了维度;`VanillaRegistries.createLookup()` → `createWorldLookup()`;`ServerPacksSource.createVanillaPackSource()` 返回 `VanillaPackResources`,取 `fullResources()`;`RegistryDataLoader.WORLDGEN_REGISTRIES` → `WORLD_REGISTRIES`;`CommandSourceStack` 的名字构造只收一个 `Component`。
 
 ### 插件
-本分支带 Curios `17.0.0+26.3`(API 重排:模组 id 在 `CuriosResources.MOD_ID`,槽类型在 `CuriosSlotTypes.getSlotTypes/getItemSlotTypes(…, isClient)`)、JEI `31.17.0.109`(`IRecipeType`)、Litematica `0.29.1`(MaLiLib `0.30.2`,Fabric 版,普通 `compileOnly`)。不带 YSM、KubeJS、车万女仆、森罗物语厨房,也不带 FTB Quests。
+本分支带 Curios `17.0.0+26.3`(API 重排:模组 id 在 `CuriosResources.MOD_ID`,槽类型在 `CuriosSlotTypes.getSlotTypes/getItemSlotTypes(…, isClient)`)、JEI `31.17.0.109`(`IRecipeType`)、Litematica `0.29.1`(MaLiLib `0.30.2`,Fabric 版,普通 `compileOnly`)。不带 YSM、KubeJS、车万女仆、森罗物语厨房,也不带 FTB Quests。联动的最低版本(`TargetMod`)写本版本编译对着的那几个;NeoForge 上的 Forgematica 在 26.3 上还没有发布,下限是它在 26.x 上发布的第一版 `0.5.0`。Polymorph 没有 26.x 的构建,不带;配方那一问与原版的回答者照带。
 
 ### 验证
-双 loader 编译 + 出包 + datagen + 单测(零跳过)+ 默认 GameTest 两个加载器各 434 条 + 慢批 32 条 + 端到端。
+双 loader 编译 + 出包 + datagen + 单测(零跳过)+ 默认 GameTest 两个加载器各 466 条 + 慢批 32 条 + 端到端。
 
 ### 选图的文件框(`ChatInputBar.pickFiles`)
 同记忆导出的保存框:`SDL_ShowFileDialogWithProperties(SDL_FILEDIALOG_OPENFILE, …)`,`SDL_PROP_FILE_DIALOG_MANY_BOOLEAN` 开多选,过滤器 `png;jpg;jpeg;gif` 与回调常驻;回调可能在别的线程,读文件另起后台线程。tinyfd 在 26.3 的 classpath 上没有。
