@@ -115,6 +115,12 @@ neoForge {
     }
 }
 
+// 发行 jar 里的 numen_minecraft:只有这两份输出,不带上面那份里的用例、夹具与用例的数据(例如用加载器自己的原料写法的测试配方,原版协议的
+// 客户端读不懂)。端到端的服务器装的是它(numen-e2e-neoforge)。不登记进 neoForge.mods:登记了的模组每个运行配置默认都带上。
+ext.shippedMod = objects.newInstance(net.neoforged.moddevgradle.dsl.ModModel, mod_id)
+shippedMod.sourceSet(sourceSets.main)
+shippedMod.sourceSet(project(':plugins:minecraft:pathing').sourceSets.main)
+
 tasks.matching { it.name ==~ /run[A-Z].*/ }.configureEach {
     dependsOn ':plugins:minecraft:common:syncGameTestStructures'
     dependsOn ':numen-api:neoforge:gametestClasses', ':numen-api:common:testFixturesClasses', ':plugins:minecraft:common:testFixturesClasses'
