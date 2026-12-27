@@ -347,8 +347,12 @@ Gson 2.13.2、netty 4.2.7、slf4j-api 2.0.17 是本版原版自带的版本(`ai`
 - 模组总线与游戏总线仍分开,`ItemTagsProvider` 仍是三参(`output, lookup, modId`)。
 
 ### 插件
-本分支带 Curios(NeoForge)、FTB Quests(NeoForge)、Litematica(Fabric,NeoForge 上的目标模组是 Forgematica,联动不接)、JEI(NeoForge 与 Fabric)。车万女仆、YSM、森罗物语厨房、KubeJS 在 1.21.11 上没有可用构建,不带。
-FTB Quests 2111 的差异:任务文件单例改走 `ServerQuestFile.getInstance()` / `ClientQuestFile.getInstance()`;`FTBQuestsClient.getClientPlayer()` 没了(取原版的 `Minecraft.getInstance().player`);`Tristate` 迁到 `ftblibrary.client.config`;删章节用 `deleteObject(id)`;`Component.Serializer.fromJson` 没了(JSON 标题走 `ComponentSerialization.CODEC` 加任务书的注册表上下文,和 FTB 自己的 `TextUtils.parseRawText` 同一条路);`readData` 要求键齐全(用例里先 `writeData` 再读回),建完对象要 `refreshIDMap()`;`GameProfile.getName()` → `name()`。它的 GameTest 用 Numen API 夹具的 `@GameTest` / `@BeforeBatch` 与 `Checks.assertTrue`,单开一次跑批:`:plugins:ftbquests:runGameTestServer`。
+本分支带 Curios(NeoForge)、FTB Quests(NeoForge)、Litematica(Fabric 上是 Litematica,NeoForge 上是它的移植 Forgematica `0.4.1` 起,同一份类)、JEI(NeoForge 与 Fabric)。车万女仆、YSM、森罗物语厨房、KubeJS 在 1.21.11 上没有可用构建,不带。
+FTB Quests 2111 的差异:任务文件单例改走 `ServerQuestFile.getInstance()` / `ClientQuestFile.getInstance()`;`FTBQuestsClient.getClientPlayer()` 没了(取原版的 `Minecraft.getInstance().player`);`Tristate` 迁到 `ftblibrary.client.config`;删章节用 `deleteObject(id)`;`Component.Serializer.fromJson` 没了(JSON 标题走 `ComponentSerialization.CODEC` 加任务书的注册表上下文,和 FTB 自己的 `TextUtils.parseRawText` 同一条路);`readData` 要求键齐全(用例里先 `writeData` 再读回),建完对象要 `refreshIDMap()`;`GameProfile.getName()` → `name()`。它的 GameTest 用 Numen API 夹具的 `@GameTest` / `@BeforeBatch` 与 `Checks.assertTrue`,单开一次跑批:`:plugins:ftbquests:runGameTestServer`。任务书客户端那一侧的富文本解析器在 `dev.ftb.mods.ftblibrary.client.util.ClientTextComponentUtils`。
+
+### 骑乘与配料
+- 载具归谁模拟仍是 `Entity.isLocalInstanceAuthoritative()`(服务端上等于 `!isClientAuthoritative()`):`NumenPlayer.isClientAuthoritative()` 返回 `false`,马与船在服务端按原版跑,1.21.1 的 `VehicleControlMixin` 本分支没有。
+- 配方代号取 `holder.id().identifier()`。
 
 ### 只在真机客户端才能目视验证的部分
 看一眼的画图(方块图集的采样、光照、实体与方块实体的提交、标代号)、`Layer` 的离屏合成与 `Quads` 的采样器、`VectorTextures` 的线性夹边采样、头顶气泡、世界里的线框(同意卡描边、寻路调试线的线宽与颜色)、聊天链接的确认框。编译、datagen、GameTest、端到端都覆盖不到,要开客户端看。
