@@ -653,4 +653,4 @@ GlobalSettingsUniform.update 的 DeltaTracker 参数 → float 的局部 tick
 权限接口改成接 `PermissionSetSupplier`(`PermissionAPI.requires`、`NeoPermissionProviderCheck`,命令来源与建议来源多了 `player()`);我们只用原版的 `server.permissions`,不受影响。
 
 ### 插件
-联动版本:JEI `32.5.0.18`(`jei-26.4.1-*`)、Curios 沿用 `18.0.0-beta.2+26.4`(没有 26.4.1 构建;只在编译期引用其 API,对 26.4.1 编得过,本仓库没有它的运行时测试)。
+联动版本:JEI `32.5.0.18`(`jei-26.4.1-*`)、Curios 沿用 `18.0.0-beta.2+26.4`(没有 26.4.1 构建;只在编译期引用其 API,对 26.4.1 编得过,本仓库没有它的运行时测试)。联动的最低版本(`TargetMod`)写本版本编译对着的那几个;NeoForge 上的 Forgematica 在 26.4.1 上还没有发布,下限是它在 26.x 上发布的第一版 `0.5.0`。
