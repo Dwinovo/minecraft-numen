@@ -157,6 +157,7 @@ public final class NumenContent {
             com.dwinovo.numen.plugins.minecraft.tools.interact.UseApi.install(numen);
             com.dwinovo.numen.plugins.minecraft.tools.station.ContainerApi.install(numen);
             com.dwinovo.numen.plugins.minecraft.tools.station.FurnaceApi.install(numen);
+            numen.api(com.dwinovo.numen.plugins.minecraft.home.OrderApi.class);
             com.dwinovo.numen.plugins.minecraft.tools.station.EnchantApi.install(numen);
             com.dwinovo.numen.plugins.minecraft.tools.station.AnvilApi.install(numen);
             com.dwinovo.numen.plugins.minecraft.tools.station.StonecutterApi.install(numen);

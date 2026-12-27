@@ -10,6 +10,7 @@ import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -32,5 +33,38 @@ class ShippedModulesTest {
         assertEquals("bad_argument", done.failure().get("kind"));
         assertEquals("bad argument #1 'furnace' (Pos|Block expected, got string)\n"
                 + "usage: minecraft.smelt(furnace, item, count, opts)", done.failure().get("message"));
+    }
+
+    private static ScriptRun.Done run(String expression, Object... replies) {
+        ScriptRun run = new LuaEngine().start("t", expression, ApiRegistry.catalog(Modules.factory()), s -> {});
+        try {
+            ScriptRun.Step step = run.start();
+            for (int i = 0; i < replies.length; i += 2) {
+                var call = assertInstanceOf(ScriptRun.Call.class, step);
+                assertEquals(replies[i], call.function());
+                step = run.resume(ScriptRun.Result.ok(replies[i+1]));
+            }
+            return assertInstanceOf(ScriptRun.Done.class, step);
+        } finally {
+            run.close();
+        }
+    }
+
+    @Test void orderStopsAtChangedOrDoneAndChecksAgainBeforeDelivery() {
+        String code = "return minecraft.run_order('gate', 8).action";
+        var done = Map.of("action","done");
+        for (var end : List.of("done","changed","need")) {
+            assertEquals(end, run(code, "minecraft.order_step", Map.of("action",end)).value());
+        }
+        var pos = Map.of("x",4,"y",2,"z",3);
+        var deposit = Map.of("action","deposit","at",pos,"amount",8,"item","minecraft:iron_ingot");
+        var nearby = Map.of("pos",pos);
+        assertEquals("done", run(code, "minecraft.order_step", deposit, "minecraft.entities", List.of(),
+                "minecraft.self",nearby, "minecraft.order_step", deposit, "minecraft.order_station",8,
+                "minecraft.order_step",done).value());
+        assertEquals("changed", run(code,"minecraft.order_step",deposit,"minecraft.entities",List.of(),
+                "minecraft.self",nearby,"minecraft.order_step",Map.of("action","changed")).value());
+        assertFalse(run(code, "minecraft.order_step",deposit,"minecraft.entities",List.of("skeleton")).ok());
+        assertFalse(run("minecraft.run_order('gate',129)").ok());
     }
 }

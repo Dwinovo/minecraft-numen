@@ -429,4 +429,133 @@ public class StationGameTests {
             CompanionFactory.despawn(helper.getLevel().getServer(), companion);
         });
     }
+
+    /** 同一工单中途退出、接续、再跑，成品与余料各只交付一次。 */
+    @GameTest(template = "floor16", timeoutTicks = 500, batch = "numen_station")
+    public static void order_resumes_armor_and_deposits_only_the_remainder(GameTestHelper helper) {
+        BlockPos chest = place(helper, new BlockPos(5, 2, 4), Blocks.BARREL);
+        BlockPos bench = place(helper, new BlockPos(3, 2, 6), Blocks.CRAFTING_TABLE);
+        NumenPlayer companion = spawnAt(helper, "gametest_order", new BlockPos(3, 2, 4), false);
+        var inv = companion.getInventory();
+        inv.add(new ItemStack(Items.IRON_INGOT, 32));
+        ToolRun run = lua(companion, """
+                local products = {"iron_helmet","iron_chestplate","iron_leggings","iron_boots"}
+                local q = minecraft.queue_order("east", "iron_ingot", 32, products, %s, {bench=%s})
+                local a = minecraft.run_order("east",2)
+                local b = minecraft.run_order("east",8)
+                local c = minecraft.run_order("east",8)
+                local review = minecraft.inspect_order("east")
+                return q.cost .. "/" .. a.review.order.made .. "/" .. b.action .. "/" .. c.action
+                  .. "/" .. review.order.put .. "/" .. tostring(review.verified)
+                """.formatted(xyz(chest), xyz(bench)));
+        succeedWhen(helper, () -> {
+            helper.assertTrue(run.done(), "order still running");
+            helper.assertTrue(run.ranToTheEnd() && run.receipt().contains("24/2/done/done/8/true"),
+                    "order receipt: " + run.receipt());
+            for (var item : java.util.List.of(Items.IRON_HELMET, Items.IRON_CHESTPLATE,
+                    Items.IRON_LEGGINGS, Items.IRON_BOOTS)) {
+                helper.assertTrue(inv.countItem(item) == 1, "wrong armor count for " + item);
+            }
+            helper.assertTrue(inv.countItem(Items.IRON_INGOT) == 0, "unexpected iron in pack");
+            var barrel = (net.minecraft.world.Container) helper.getLevel().getBlockEntity(chest);
+            helper.assertTrue(barrel != null && barrel.countItem(Items.IRON_INGOT) == 8, "wrong iron in barrel");
+            helper.assertTrue(companion.containerMenu == companion.inventoryMenu, "container left open");
+            CompanionFactory.despawn(helper.getLevel().getServer(), companion);
+        });
+    }
+
+    /** 随身已有 31 锭，最后 1 锭由专用炉冶炼。目标箱已有的 3 锭不能算作交货。 */
+    @GameTest(template = "floor16", timeoutTicks = 600, batch = "numen_station")
+    public static void order_combines_held_ingots_and_smelting_without_duplicate_delivery(GameTestHelper helper) {
+        BlockPos chest = place(helper, new BlockPos(5, 2, 4), Blocks.BARREL);
+        BlockPos furnace = place(helper, new BlockPos(3, 2, 2), Blocks.FURNACE);
+        BlockPos bench = place(helper, new BlockPos(3, 2, 6), Blocks.CRAFTING_TABLE);
+        var target = (net.minecraft.world.Container) helper.getLevel().getBlockEntity(chest);
+        target.setItem(0, new ItemStack(Items.IRON_INGOT, 3));
+        var companion = spawnAt(helper, "gt_order_smelt", new BlockPos(3, 2, 4), false);
+        var inv = companion.getInventory();
+        inv.add(new ItemStack(Items.IRON_INGOT, 31));
+        inv.add(new ItemStack(Items.RAW_IRON));
+        inv.add(new ItemStack(Items.COAL));
+        ToolRun run = lua(companion, """
+                local armor = {"iron_helmet","iron_chestplate","iron_leggings","iron_boots"}
+                minecraft.queue_order("batch", "iron_ingot", 32, armor, %s, {bench=%s, furnace=%s})
+                local progress = minecraft.run_order("batch", 2)
+                local done = minecraft.run_order("batch", 16)
+                local confirm = minecraft.run_order("batch", 1)
+                return progress.action .. "/" .. done.action .. "/" .. confirm.review.order.put
+                    .. "/" .. tostring(confirm.review.verified)
+                """.formatted(xyz(chest), xyz(bench), xyz(furnace)));
+        succeedWhen(helper, () -> {
+            helper.assertTrue(run.done(), "smelting still running");
+            helper.assertTrue(run.ranToTheEnd() && run.receipt().contains("wait/done/8/true"), "smelting: " + run.receipt());
+            helper.assertTrue(target.countItem(Items.IRON_INGOT) == 11, "wrong net delivery");
+            for (var piece : java.util.List.of(Items.IRON_HELMET, Items.IRON_CHESTPLATE, Items.IRON_LEGGINGS, Items.IRON_BOOTS)) {
+                helper.assertTrue(inv.countItem(piece) == 1, "wrong product count for " + piece);
+            }
+            helper.assertTrue(inv.countItem(Items.RAW_IRON) + inv.countItem(Items.IRON_INGOT)
+                    + inv.countItem(Items.COAL) == 0, "unexpected materials left over");
+            helper.assertTrue(companion.containerMenu == companion.inventoryMenu, "station left open");
+            CompanionFactory.despawn(helper.getLevel().getServer(), companion);
+        });
+    }
+
+    /** 只缺最后一颗。挖一块可见矿石后先确认拾取，另一块留在原处。 */
+    @GameTest(template = "floor16", timeoutTicks = 500, batch = "numen_station")
+    public static void order_mines_only_one_missing_diamond_and_resumes_after_pickup(GameTestHelper helper) {
+        BlockPos chest = place(helper, new BlockPos(3, 2, 6), Blocks.BARREL);
+        BlockPos ore = place(helper, new BlockPos(5, 2, 4), Blocks.DIAMOND_ORE);
+        BlockPos spare = place(helper, new BlockPos(6, 2, 5), Blocks.DIAMOND_ORE);
+        var companion = spawnAt(helper, "gt_order_ore", new BlockPos(3, 2, 4), false);
+        var inv = companion.getInventory();
+        inv.add(new ItemStack(Items.IRON_PICKAXE));
+        inv.add(new ItemStack(Items.DIAMOND, 31));
+        ToolRun run = lua(companion, """
+                minecraft.queue_order("last", "diamond", 32, {}, %s, {mine=true})
+                local before = minecraft.inspect_order("last")
+                local mined = minecraft.run_order("last", 1)
+                local resumed = minecraft.run_order("last", 2)
+                return before.missing .. "/" .. mined.action .. "/" .. resumed.action .. "/" .. resumed.review.order.put
+                """.formatted(xyz(chest)));
+        succeedWhen(helper, () -> {
+            helper.assertTrue(run.done(), "ore pickup or deposit still running");
+            helper.assertTrue(run.ranToTheEnd() && run.receipt().contains("1/deposit/done/32"),
+                    "missing diamond: " + run.receipt());
+            var target = (net.minecraft.world.Container) helper.getLevel().getBlockEntity(chest);
+            helper.assertTrue(target.countItem(Items.DIAMOND) == 32 && inv.countItem(Items.DIAMOND) == 0,
+                    "diamond balance changed");
+            helper.assertTrue(helper.getLevel().getBlockState(ore).isAir()
+                    && helper.getLevel().getBlockState(spare).is(Blocks.DIAMOND_ORE), "wrong ore mined");
+            CompanionFactory.despawn(helper.getLevel().getServer(), companion);
+        });
+    }
+
+    /** 交付前已有钻石不计入交货，命名物品不能被当成原料搬走。 */
+    @GameTest(template = "floor16", timeoutTicks = 300, batch = "numen_station")
+    public static void order_counts_only_plain_diamonds_and_does_not_deposit_twice(GameTestHelper helper) {
+        BlockPos chest = place(helper, new BlockPos(5, 2, 4), Blocks.BARREL);
+        var target = (net.minecraft.world.Container) helper.getLevel().getBlockEntity(chest);
+        target.setItem(0, new ItemStack(Items.DIAMOND, 3));
+        var companion = spawnAt(helper, "gt_order_gems", new BlockPos(3, 2, 4), false);
+        var inv = companion.getInventory();
+        inv.add(new ItemStack(Items.DIAMOND, 32));
+        inv.add(new ItemStack(Items.DIAMOND).setHoverName(net.minecraft.network.chat.Component.literal("keepsake")));
+        ToolRun run = lua(companion, """
+                minecraft.queue_order("gems", "diamond", 32, {}, %s)
+                local a = minecraft.run_order("gems")
+                local b = minecraft.run_order("gems")
+                minecraft.queue_order("more", "diamond", 1, {}, %s)
+                local c = minecraft.run_order("more")
+                return a.action .. "/" .. b.review.order.put .. "/" .. c.action .. "/" .. c.amount
+                """.formatted(xyz(chest), xyz(chest)));
+        succeedWhen(helper, () -> {
+            helper.assertTrue(run.done(), "cargo still running");
+            helper.assertTrue(run.ranToTheEnd() && run.receipt().contains("done/32/need/1"),
+                    "cargo receipt: " + run.receipt());
+            helper.assertTrue(target.countItem(Items.DIAMOND) == 35, "wrong number delivered");
+            helper.assertTrue(inv.countItem(Items.DIAMOND) == 1 && inv.items.stream().anyMatch(
+                    it -> it.is(Items.DIAMOND) && it.hasCustomHoverName()), "named diamond was moved");
+            CompanionFactory.despawn(helper.getLevel().getServer(), companion);
+        });
+    }
 }
