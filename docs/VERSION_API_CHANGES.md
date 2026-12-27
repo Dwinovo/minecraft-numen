@@ -54,6 +54,8 @@ loader 依赖 build.gradle 里的 `numen-api-*-<mc>` 坐标也要同步成目标
 - 配料表一律 `placementInfo().ingredients()`,摆不进格的是 `isImpossibleToPlace()`;`Ingredient.getItems()` → `items()`(`Stream<Holder<Item>>`);`Ingredient.EMPTY` 没了(shaped 的空格位是 `Optional.empty()`);锻造三个槽是 `Optional<Ingredient>`,认东西用 `Ingredient.testOptionalIngredient`。
 - 熔炼 / 切石 `input()`、`cookingTime()`(`AbstractCookingRecipe` 继承 `SingleItemRecipe`)。
 - `Recipe.getResultItem` 没了:配方书与探针(`RecipeBook`、`RecipeProbe`)读配方的展示 `recipe.display()` 里产出那格 `result().resolveForFirstStack(ContextMap)`(`SlotDisplayContext`),模组配方同样走这条。
+- 料位写法(标签名、候选清单)读 `Ingredient.display()`:标签是 `SlotDisplay.TagSlotDisplay`,候选用 `resolveForStacks(ContextMap)`(`RecipeBook.describeIngredient`)。
+- 配方 JSON 的料写字符串(`"minecraft:coal"`、`"#minecraft:planks"`),带组件的自定义料 NeoForge 认 `neoforge:ingredient_type`、Fabric 认 `fabric:type`(GameTest 的 `numen_gametest` 配方两个键都写)。
 - 服务端按类型取配方没有公开口:`recipeAccess().getRecipes()` 全表走一遍再筛。
 - 切石机:菜单的可选项是 `getVisibleRecipes()`(`SelectableRecipe.SingleInputSet`),按料选是 `level.recipeAccess().stonecutterRecipes().selectByInput(stack)`;每项产物是 `recipe().recipe().orElseThrow().value().assemble(new SingleRecipeInput(stack), registries)`,按钮号就是它在 `entries()` 里的序号(`StonecutterApi`)。
 - `CraftingMenu.slotChangedCraftingGrid` 的关卡参数是 `ServerLevel`(`CraftingMenuAccessor` 的 `@Invoker` 描述符要跟)。
@@ -104,7 +106,7 @@ loader 依赖 build.gradle 里的 `numen-api-*-<mc>` 坐标也要同步成目标
 - `gradle.properties`:`minecraft_version=1.21.4`、`[1.21.4, 1.21.5)`、`neo_form_version=1.21.4-20241203.161809`、Fabric API `0.117.0+1.21.4`、NeoForge `21.4.123`。
 - 运行时库跟游戏走:Gson 2.11.0、slf4j-api 2.0.16。Gson 2.11.0 的 POM 依赖 `error_prone_annotations`,进了开发期类路径会和 NeoForge 带的那份在模块层撞名(NeoForge 的 runData 与 GameTest 服务器起不来),所以声明时排除、不传递(`ai`、`store`、`mcp` 三处)。
 - e2e 的客户端协议库是 MCProtocolLib `1.21.4-…`(`ClientNetworkSessionFactory`、`ParticleStatus.ALL`)。
-- Litematica / MaLiLib 的 masa maven 坐标按 MC 版本分,build.gradle 里的后缀用 `${minecraft_version}`。
+- Litematica / MaLiLib 从 Modrinth maven 取,`gradle.properties` 里写的是版本 id。
 
 ### GameTest
 - `GameTestHelper.absolutePos` 从内容原点起算(1.21.1 从内容下面一格的结构方块起算)。模板不动,由测试夹具的 `GameTestHelperOriginMixin` 把换算坐标的四处(`absolutePos`、`relativePos`、`absoluteVec`、`relativeVec`)起点换回结构方块,场地与坐标都与 1.21.1 一模一样。给模板垫层的做法实测与 1.21.1 不等价(地板变两层或地板下的空格没了)。
@@ -113,7 +115,7 @@ loader 依赖 build.gradle 里的 `numen-api-*-<mc>` 坐标也要同步成目标
 - 寻路 `StrideControl`:脚已经不比落点低就不再起跳(1.21.4 上日式小屋用例稳定复现;共用代码里的缺口,不是 1.21.4 的物理差异)。
 
 ### 插件
-本分支带 Curios(NeoForge,`10.0.1+1.21.4`)、Litematica(Fabric `0.21.7` / MaLiLib `0.23.5`;NeoForge 上是 Forgematica)、JEI(`20.0.0.4`,只有 NeoForge 构建,所以只接 NeoForge)。车万女仆、YSM、森罗物语没有 1.21.4 版;FTB Quests 的 maven 没有 2104;KubeJS 的 maven 从 2101 直接到 26.1:都不带。JEI 20 的类别类型是 `IRecipeType`,配方的工作台查 `createCraftingStationLookup`。
+本分支带 Curios(NeoForge,`10.0.1+1.21.4`)、Litematica(Fabric `0.21.7` / MaLiLib `0.23.5`;NeoForge 上是 Forgematica,最低版本 `0.2.1`)、JEI(`20.0.0.4`,只有 NeoForge 构建,所以只接 NeoForge)。车万女仆、YSM、森罗物语没有 1.21.4 版;FTB Quests 的 maven 没有 2104;KubeJS 的 maven 从 2101 直接到 26.1:都不带。JEI 20 的类别类型是 `IRecipeType`,配方的工作台查 `createCraftingStationLookup`。
 
 ---
 
