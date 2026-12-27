@@ -516,11 +516,22 @@ Entity 的构造向 level.getNextEntityId() 领编号:ServerLevel 发,计数在 
 - `StreamCodec.composite` 上限仍是 12 个字段。
 - 声音:NeoForge `26.2.0.93` 仍带 `SoundInstance.getStream(SoundBufferLibrary, Sound, boolean)` 钩子,原版没有;Fabric 侧 `MixinSoundEngine` 包住 `SoundBufferLibrary.getStream(Identifier, boolean)`(26.2 原版字节码里仍是这个调用)。
 
+### 载具归谁来动
+原版问两件事:`Entity.isLocalInstanceAuthoritative()`(final;服务端上就是 `!isClientAuthoritative()`)与 `Entity.isClientAuthoritative()`(看操控它的乘客;`Player` 答 `true`)。`NumenPlayer.isClientAuthoritative()` 覆写成 `false`,她驾驶的船和马就由服务端来动;`Player.isLocalPlayer()` 照原版答 `false`。所以 1.21.1 的 `VehicleControlMixin` 在这里没有对应物,只带用例。
+
+### 配方:数缺料与摆料
+- 按代号取配方:`level.recipeAccess().byKey(ResourceKey.create(Registries.RECIPE, id))`,代号读 `holder.id().identifier()`。
+- `Ingredient.items()` 只给 `Holder<Item>`;要带数据组件的样例物品(`neoforge:components`、`fabric:components` 这类自定义配料)走 `ingredient.display().resolveForStacks(context)`;配料是不是一个标签看它的展示是不是 `SlotDisplay.TagSlotDisplay`。
+- 配方 JSON 的配料写成字符串或字符串数组;自定义配料 NeoForge 认 `neoforge:ingredient_type`,Fabric 认 `fabric:type` 加 `base`,一份 JSON 两套键都写两边都读得了。
+- 单测里造标签配料用 `HolderSet.emptyNamed(BuiltInRegistries.ITEM, tag)`。
+- Fabric 上用例自带的数据包文件(配方)靠把各模块的用例源码集挂进 `loom.mods.numen_gametest`,数据包才读得到。
+- 原版的断言只在不成立时才读消息,`Checks.assertTrue/assertFalse` 同样只在不成立时拼 `Component`(成立时消息可以是 `null`)。
+
 ### 插件
-本分支带 Curios `16.0.0+26.2`、JEI `30.48.0.244`、Litematica `0.28.8`(MaLiLib `0.29.6`,Fabric 版,普通 `compileOnly`)。不带 YSM、KubeJS、车万女仆、森罗物语厨房,也不带 FTB Quests:这些在 26.2 上都没有可用构建(FTB 的 maven 里只有 26.1.2 与更早的版本)。它们的目录、`settings.gradle` 与 `buildSrc` 的登记、CI 与 CONTRIBUTING 里的跑批命令都已删掉。
+本分支带 Curios `16.0.0+26.2`、JEI `30.48.0.244`、Litematica `0.28.8`(MaLiLib `0.29.6`,Fabric 版,普通 `compileOnly`;NeoForge 上是它的移植 Forgematica `0.5.0` 起,同一份类)。最低版本(`TargetMod`)写的就是本版本编译对着的那几个。Polymorph 没有 26.x 的构建,不带;配方那一问与原版的回答者照带。不带 YSM、KubeJS、车万女仆、森罗物语厨房,也不带 FTB Quests:这些在 26.2 上都没有可用构建(FTB 的 maven 里只有 26.1.2 与更早的版本)。它们的目录、`settings.gradle` 与 `buildSrc` 的登记、CI 与 CONTRIBUTING 里的跑批命令都已删掉。
 
 ### 验证
-双 loader 编译 + 出包 + datagen + 单测(零跳过)+ 默认 GameTest 两个加载器各 434 条 + 慢批 32 条 + 端到端。
+双 loader 编译 + 出包 + datagen + 单测(零跳过)+ 默认 GameTest 两个加载器各 466 条 + 慢批 32 条 + 端到端。
 
 ### 旧签名仍能编过、却落到别的重载 ❗
 `GuiGraphicsExtractor.blit(Identifier, int, int, int, int, float, float, float, float)` 还在:1.21.1 的 `blit(tex, x, y, 0, 0, w, h, rw, rh)`(九个 int 混参)不报错,而是被解成"从 (0,0) 到 (x,y) 的矩形、UV 全是 size",画出一块角落像素的纯色。贴图一律写 `blit(RenderPipelines.GUI_TEXTURED, tex, x, y, 0f, 0f, w, h, regionW, regionH[, texW, texH])`(`ChatView` 缩略图与大图)。编译、GameTest 都看不出,要真客户端看。
