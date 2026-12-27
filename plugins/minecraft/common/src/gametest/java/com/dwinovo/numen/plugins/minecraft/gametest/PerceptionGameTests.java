@@ -39,6 +39,28 @@ public class PerceptionGameTests {
         settleWorld(level, Difficulty.PEACEFUL, NOON);
     }
 
+    /** 本地回答的两栏对应主人和同伴各自的实物，查询不改任何一边的物品。 */
+    @GameTest(template = "floor16", timeoutTicks = 100, batch = "numen_perception")
+    public static void local_question_reads_both_inventories(GameTestHelper helper) {
+        var her = spawnAt(helper, "gt_quick", new BlockPos(3, 2, 4), false);
+        var owner = presentOwner(helper, her, "gt_ask");
+        try {
+            owner.getInventory().add(new ItemStack(Items.IRON_INGOT, 3));
+            her.getInventory().add(new ItemStack(Items.IRON_INGOT, 5));
+            var query = com.dwinovo.numen.plugins.minecraft.partner.QuickQuestions.match("我还有多少铁锭？");
+            var reply = (net.minecraft.network.chat.contents.TranslatableContents) query.answer(owner, her).getContents();
+            Object[] args = reply.getArgs();
+            helper.assertTrue(reply.getKey().equals("numen_minecraft.quick.count")
+                    && args[1].equals(3) && args[2].equals(5) && args[3].equals(8), "wrong local count");
+            helper.assertTrue(owner.getInventory().countItem(Items.IRON_INGOT) == 3
+                    && her.getInventory().countItem(Items.IRON_INGOT) == 5, "a query moved items");
+        } finally {
+            leave(owner);
+            CompanionFactory.despawn(helper.getLevel().getServer(), her);
+        }
+        helper.succeed();
+    }
+
     /** 看一格方块:是什么、够不够得着。手边那块石头够得着,场地另一头那块够不着。 */
     @GameTest(template = "floor16", timeoutTicks = 200, batch = "numen_perception")
     public static void inspect_block_names_the_block_and_its_reach(GameTestHelper helper) {

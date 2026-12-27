@@ -89,4 +89,14 @@ public final class Questions {
      * 普通方块。寻路按状态记着答案,登记表一变就重问。见 {@link BlockTouch}。
      */
     public static final Question<BlockTouch> BLOCK_TOUCH = Question.of("block_touch");
+
+    /** 单人私聊。客户端只做整句匹配，返回的只读查询在集成服务器主线程执行。 */
+    public static final Question<java.util.function.Function<String, LocalQuery>> LOCAL_QUERY =
+            Question.of("local_query");
+
+    @FunctionalInterface
+    public interface LocalQuery {
+        net.minecraft.network.chat.Component answer(net.minecraft.server.level.ServerPlayer owner,
+                                                     com.dwinovo.numen.api.entity.NumenPlayer companion);
+    }
 }
