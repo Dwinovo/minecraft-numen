@@ -78,7 +78,7 @@ Fabric 不受影响（fabric-loader 0.18.1 自带 0.5.0）。
 
 NeoForge 21.0 的 `data()` 是唯一的数据生成运行类型（没有 `clientData()`），构建脚本里已按这个写。
 
-### 联动插件：本分支带 ysm、kubejs、litematica，不带 tlm、kaleidoscope、curios、ftbquests、jei
+### 联动插件：本分支带 ysm、kubejs、litematica、polymorph，不带 tlm、kaleidoscope、curios、ftbquests、jei
 
 - `tlm`：车万女仆所有 NeoForge 构建（1.4.1、1.5.3，Modrinth）的 `neoforge.mods.toml` 写死 `minecraft [1.21.1,1.21.2)`，在 MC 1.21 上 FML 就不让加载；
   Modrinth 把 1.4.1 标成“1.21”但同样写 `[1.21.1,1.21.2)`，且缺插件用到的 `TabIndex.BAUBLE/CURIOS`、`TaskManager.getNotHiddenTaskList`。
@@ -91,10 +91,11 @@ NeoForge 21.0 的 `data()` 是唯一的数据生成运行类型（没有 `client
   （1.21.1 的 19.x 后期才有）。
 - `ysm`：只用命令与 NBT 键，不引用 YSM 的类，原样带。
 - `kubejs`：maven.latvian.dev 有 1.21 的 `kubejs-neoforge 2100.7.0-build.125`（rhino 取它 POM 里的 `2100.2.5-build.46`），KubeJS 在 1.21 上只有 NeoForge 版。
-- `litematica`：1.21 这一条线的 `0.19.61`（MaLiLib `0.21.10`）声明支持 1.21 与 1.21.1，原样；NeoForge 侧只有非官方移植 Forgematica，不接。
+- `litematica`：Fabric 上是 Modrinth 的 Litematica（`5R2k9EAZ`，MaLiLib `XZhYc5PW`），声明的最低版本 `0.19.57`；NeoForge 上是移植 Forgematica，最低版本 `0.2.1`（不参与编译；0.1.x 缺 `LitematicaSchematic.getAreaSizeAsVec3i`）。
+- `polymorph`：Modrinth 的 `1.0.6+1.21.1`（`3WDycUwh`，声明支持 1.21），两个加载器都接，最低版本 `1.0.6`。
 
-因此 `settings.gradle` 只 include `plugins:ysm`、`plugins:kubejs`、`plugins:litematica`；`gradle.properties` 没有 tlm、kaleidoscope、curios、ftb、architectury、jei 的版本键；
-`plugins/minecraft/{neoforge,fabric}` 的 `Builtin`、`jar` 块与 `check` 依赖只列这三个；`neoforge.mods.toml` 没有 `numen_tlm.mixins.json`，
+因此 `settings.gradle` 只 include `plugins:ysm`、`plugins:kubejs`、`plugins:litematica`、`plugins:polymorph`；`gradle.properties` 没有 tlm、kaleidoscope、curios、ftb、architectury、jei 的版本键；
+`plugins/minecraft/{neoforge,fabric}` 的 `Builtin`、`jar` 块与 `check` 依赖只列这四个；`neoforge.mods.toml` 没有 `numen_tlm.mixins.json`，
 `fabric.mod.json` 没有 `jei_mod_plugin`。
 
 ---
