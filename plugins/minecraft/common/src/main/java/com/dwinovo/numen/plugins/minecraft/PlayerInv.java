@@ -69,6 +69,11 @@ public final class PlayerInv {
         return n;
     }
 
+    /** 36 个主格(含快捷栏)里空着几格;盔甲栏与副手不算。 */
+    public static int emptySlots(Inventory inv) {
+        return (int) inv.getNonEquipmentItems().stream().filter(ItemStack::isEmpty).count();
+    }
+
     /** 开着 {@code menu} 时背包里还放得下几件这种东西:空格按一整叠算,同样东西没满的格算它还差的;盔甲栏与副手不算。 */
     public static int room(AbstractContainerMenu menu, Inventory inv, ItemStack stack) {
         int room = 0;

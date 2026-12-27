@@ -10,6 +10,7 @@ import com.dwinovo.numen.api.sdk.Countdown;
 import com.dwinovo.numen.api.sdk.Doc;
 import com.dwinovo.numen.api.sdk.EntityLabel;
 import com.dwinovo.numen.plugins.minecraft.Constants;
+import com.dwinovo.numen.plugins.minecraft.PlayerInv;
 import com.dwinovo.numen.plugins.minecraft.WorkProfile;
 import com.dwinovo.numen.plugins.minecraft.pathing.api.Snapshots;
 import com.dwinovo.numen.plugins.minecraft.task.chain.HostileResponse;
@@ -334,23 +335,15 @@ public final class EntityDescribers {
 
     // ---- 游戏模式与背包格 ----
 
-    public record Slots(int used, int total) {}
-
     public record PlayerFacts(@Doc("survival, creative, adventure or spectator.") String gameMode,
-                              @Doc("How many backpack slots hold something, of how many.") Slots backpackSlots) {}
+                              @Doc("How many of the 36 backpack slots (hotbar included, armor and off hand not) are empty.")
+                              int emptySlots) {}
 
     private static PlayerFacts player(NumenPlayer her, Entity entity) {
         if (!(entity instanceof ServerPlayer player)) {
             return null;
         }
-        var inventory = player.getInventory();
-        int used = 0;
-        for (int i = 0; i < inventory.getContainerSize(); i++) {
-            if (!inventory.getItem(i).isEmpty()) {
-                used++;
-            }
-        }
-        return new PlayerFacts(WorkProfile.mode(player).getName(), new Slots(used, inventory.getContainerSize()));
+        return new PlayerFacts(WorkProfile.mode(player).getName(), PlayerInv.emptySlots(player.getInventory()));
     }
 
     // ---- 村民、驯服、浮漂 ----
