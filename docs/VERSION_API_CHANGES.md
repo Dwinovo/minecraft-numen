@@ -95,7 +95,7 @@ LivingEntity.onEquippedItemBroken(…) 本代没有 → 覆写 broadcastBreakEve
 cr.assemble(CraftingInput.EMPTY, ra)              → cr.getResultItem(ra)
 sm.assemble(new SmithingRecipeInput(E,E,E), ra)   → sm.assemble(new SimpleContainer(3), ra)   // 别换 getResultItem：本代 SmithingTrimRecipe.getResultItem 是带纹饰的铁胸甲预览
 切石机按料查配方 getRecipesFor(type, new SingleRecipeInput(s), level) → getRecipesFor(type, new SimpleContainer(s), level)（StonecutterApi）
-CraftingMenu.slotChangedCraftingGrid 少最后一个提示参数：IVanillaAccess.recomputeCraftingResult、CraftingMenuAccessor、CraftOps 一起去掉它
+CraftingMenu.slotChangedCraftingGrid 没有提示参数,它自己向 RecipeManager 按料查:VanillaAccessImpl 经 mixin/CraftingHint 递提示,CraftingMenuHintMixin 在那一次查询上换成点名的那条(格子对得上才换)
 ```
 
 **渲染是旧顶点链与旧缓冲**❗（编译期报错，运行要真客户端看）：
@@ -136,7 +136,7 @@ NeoForge 20.6 的 userdev 运行类型只有 client/data/gameTestServer/junit/se
 1.21 起多一个 `RemovalReason`），两个加载器在本代原样可用。
 
 **标签目录是复数**🔁——`tags/blocks`、`tags/items`（1.21 起单数）。`InitTag` 注释、`TagManager.getTagDir(key)`（pathing 夹具 `Vanilla`）按本代写；
-放错目录不报错，标签只是永远是空的。
+放错目录不报错，标签只是永远是空的。配方目录同样是复数 `data/<命名空间>/recipes/`(GameTest 的 `numen_gametest` 配方)。
 
 **Fabric GameTest 结构目录是 `gametest/structures`**❗（运行才崩）——fabric-gametest-api 1.x 读复数目录，2.0（1.21）起才是 `structure`。
 
@@ -159,11 +159,12 @@ NeoForge 20.6 的 userdev 运行类型只有 client/data/gameTestServer/junit/se
 
 `SynchedEntityData` 本代已是 `Builder` 组装并校验"每个 id 都已定义"，与 1.21.x 同形，夹具原样成立。`VanillaItemDescribersTest` 的附魔直接用 `Enchantments.X`。
 
-### 联动插件：本分支带 curios、litematica，不带 tlm、ysm、kubejs、ftbquests、jei、kaleidoscope
+### 联动插件：本分支带 curios、litematica、polymorph，不带 tlm、ysm、kubejs、ftbquests、jei、kaleidoscope
 
 - `curios`：maven.theillusivec4.top 有 `8.1.0+1.20.6`；Curios 8 的 `ICuriosItemHandler` 没有槽位停用（9.x 才有），格子在就是启用的，`CurioGearSlot` 去掉停用判断。
-- `litematica`：1.20.6 这一条线是 `0.18.3`（MaLiLib `0.19.2`），读子区域尺寸的方法是 `getAreaSize(String)`（返回 `BlockPos`），`0.19` 起改名 `getAreaSizeAsVec3i`，同一份数据（`Projections`）。
-  NeoForge 侧没有 Litematica 可接（非官方移植 Forgematica 在 Modrinth 上只有 1.21.1 的构建）。
+- `litematica`：Fabric 上是 Modrinth 的 Litematica `0.18.3`（`h226Yxd4`，MaLiLib `WOM5o7Zn`），读子区域尺寸的方法是 `getAreaSize(String)`（返回 `BlockPos`），`0.19` 起改名 `getAreaSizeAsVec3i`，同一份数据（`Projections`）。
+  NeoForge 上是移植 Forgematica，最低版本 `0.1.4`（不参与编译）。
+- `polymorph`：`0.52.0+1.20.6`（NeoForge 版 `3XAwKo9y`），两个加载器都接；取玩家选的配方是 `PolymorphApi.common().getRecipeData(body)`（返回 `Optional`）。
 - `tlm`：Modrinth 上车万女仆没有 1.20.6 的构建（只有 1.16.5、1.18~1.20.1、1.21.1 各代）。
 - `ysm`：YSM 没有 1.20.6 的构建（Modrinth 上只有 1.20/1.20.1/1.21/1.21.1/26.1.2）。
 - `kubejs`：`kubejs-neoforge 2006.7.0-build.25` 的 `KubeJSPlugin` 在 `dev.latvian.mods.kubejs` 包下，且没有 `afterScriptsLoaded`：
@@ -172,8 +173,8 @@ NeoForge 20.6 的 userdev 运行类型只有 client/data/gameTestServer/junit/se
 - `jei`：1.20.6 上 JEI 最新是 `18.0.0.66`，没有联动读配方成分用的 `IIngredientSupplier`。
 - `kaleidoscope`：CurseForge 项目 1309203 全部文件只有 1.21.1 与 1.20.1。
 
-因此 `settings.gradle` 只 include `plugins:curios`、`plugins:litematica`；`gradle.properties` 只留这两个的版本键；`plugins/minecraft/{neoforge,fabric}` 的 `Builtin`、
-`jar` 块与 `check` 依赖只列保留的（Fabric 侧只有 litematica）；`neoforge.mods.toml` 没有 `numen_tlm.mixins.json`，`fabric.mod.json` 没有 `jei_mod_plugin`；
+因此 `settings.gradle` 只 include `plugins:curios`、`plugins:litematica`、`plugins:polymorph`；`gradle.properties` 只留这三个的版本键；`plugins/minecraft/{neoforge,fabric}` 的 `Builtin`、
+`jar` 块与 `check` 依赖只列保留的（Fabric 侧是 litematica 与 polymorph）；`neoforge.mods.toml` 没有 `numen_tlm.mixins.json`，`fabric.mod.json` 没有 `jei_mod_plugin`；
 CONTRIBUTING 与 `gametest.yml` 只留 `plugins:minecraft` 的命令。
 
 ### 端到端
