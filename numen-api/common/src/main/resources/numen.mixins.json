@@ -6,7 +6,6 @@
   "refmap": "numen.refmap.json",
   "mixins": [
     "BoatAccessor",
-    "ItemEntityTouchMixin",
     "PlayerAdvancementsRewardMixin",
     "PlayerListRespawnMixin",
     "ServerPlayerMenuAccessor",

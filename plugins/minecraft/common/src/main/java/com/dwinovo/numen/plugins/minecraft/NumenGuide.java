@@ -14,7 +14,7 @@ final class NumenGuide {
             The game itself: your body, the world around you, what you carry, and the machines of vanilla Minecraft. Whatever a player can do by hand, you do through these functions; other plugins add what one particular mod does on top of them.
 
             ## Look before you act
-            - `minecraft.self()` is your whole self in one call: health, hunger, position, equipment and the full inventory. `minecraft.owner()` is your owner, `minecraft.world()` the dimension, time and weather. Check here instead of assuming, and claim an item or a finished job only when a result confirmed it.
+            - `minecraft.self()` is your whole self in one call: health, hunger, position and equipment; `minecraft.items()` lists your backpack and `minecraft.room_for(item)` says how many more of an item fit. `minecraft.owner()` is your owner, `minecraft.world()` the dimension, time and weather. Check here instead of assuming, and claim an item or a finished job only when a result confirmed it.
             - The world comes from the scan functions. `minecraft.find_blocks` finds blocks as a plain list of Blocks, nearest first (`#found` is how many, `found[1]` the nearest); `minecraft.find_block` is the nearest one or nil; `minecraft.vein(block)` is the blocks of the same kind touching it; `minecraft.block_types()` lists which kinds of block are around. `minecraft.entities` lists the entities near you with the ids (`kind@code`) every other function takes; `minecraft.entity`, `minecraft.block`, `minecraft.sight` and `minecraft.map` read one thing, or the ground around you, in more detail. `minecraft.find_structure` and `minecraft.find_biome` find what is far away.
 
             ## How the functions fit
