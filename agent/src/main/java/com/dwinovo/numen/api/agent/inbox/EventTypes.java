@@ -91,11 +91,6 @@ public final class EventTypes {
     /** 主人让她下线:她离开世界,东西与位置原样留着,等主人再召唤。不叫醒她(她下线了,没有谁在听)。 */
     public static final String OFFLINE = "offline";
     /**
-     * 背包一格空的都没有了,碰到的东西放不下、留在了地上。恒为急件:她不知道的话,接着挖、接着捡,东西都落在地上。
-     * 一轮满只发一次,背包又有空格才复位。
-     */
-    public static final String INVENTORY_FULL = "inventory_full";
-    /**
      * 她达成了一个进度,奖励的物品或经验进了她的背包。不是她哪次调用要的结果,所以发事件。
      *
      * <p>走 {@link Delivery#AMBIENT}——不叫醒她:东西已经在她身上,不知道也不会做错事,随下一次调模型捎上就够。不进聊天流。
@@ -371,7 +366,6 @@ public final class EventTypes {
         register(event(RETURNED, false));
         register(event(OFFLINE, false));
         register(event(HUNGRY, true));
-        register(event(INVENTORY_FULL, true));
         register(new Type(ADVANCEMENT_REWARD, s -> s, s -> null, false, false, Delivery.AMBIENT, false));
         register(new Type(BACKPACK_HANDLED, s -> s, s -> null, false, false, Delivery.AMBIENT, false));
         register(event(OWNER_HURT, false));

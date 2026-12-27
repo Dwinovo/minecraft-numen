@@ -34,7 +34,7 @@ public final class StatusApi {
     @Note("Instant and read-only. You are an entity like any other: id, type, name and pos, and the same fields "
             + "minecraft.entity gives for one (health, hunger, effects, water and breath, riding, hands and what you "
             + "wear, movement state, the way you face, dimension, biome, the structures you stand in, experience, "
-            + "attributes, respawn point, game mode, backpack slots). The Entity class lists them all. "
+            + "attributes, respawn point, game mode, empty backpack slots). The Entity class lists them all. "
             + "The ones that matter every turn (health, hunger, effects, water and breath, riding, what is in your hands "
             + "and on you, and mod additions marked that way) are also in front of you every turn, in <state>, "
             + "under the same names; a field with nothing to tell is not there.")

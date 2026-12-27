@@ -70,20 +70,6 @@ public final class NumenEvents {
     }
 
     /**
-     * 她的背包一格空的都没有了,碰到的一件东西放不下、留在了地上。<b>急</b>——她不知道就会接着挖、接着捡,东西都落在地上。
-     * 判据与去抖在 {@code NumenPlayer.touchedItem} 与 {@code pollInventoryFull}:一轮满只发一条,背包又有空格才复位。
-     */
-    public static void inventoryFull(NumenPlayer companion, NumenPlayer.LeftBehind left) {
-        String item = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(left.stack().getItem()).toString();
-        emit(companion, EventTypes.INVENTORY_FULL, Map.of("item", item),
-                "your backpack is full: " + item + " x" + left.stack().getCount() + " at "
-                        + com.dwinovo.numen.api.sdk.Positions.literal(left.pos()) + " did not fit and stayed on the ground, "
-                        + "and anything else that does not stack onto what you carry stays on the ground too. Make room "
-                        + "by dropping what you can spare or by putting things into a chest; then pick up what is still on the ground.",
-                true);
-    }
-
-    /**
      * 她达成了一个进度,奖励进了她的身上。不急:东西已经在她背包里,她下次开口自然带上。{@code change} 是同一刻里她背包与经验实际的变化
      * ({@code Belongings}),不是从进度配置推算的——战利品表每次抽的不一样。
      *
