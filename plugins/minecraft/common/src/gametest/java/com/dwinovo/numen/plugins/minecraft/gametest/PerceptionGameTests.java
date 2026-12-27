@@ -331,7 +331,7 @@ public class PerceptionGameTests {
     }
 
     /**
-     * 她自己的状态:手里的剑、背包用了几格、血与饥饿、朝着哪边都照实报。穿戴位置在 {@code worn} 里(空位也列),
+     * 她自己的状态:手里的剑、背包空着几格、血与饥饿、朝着哪边都照实报。穿戴位置在 {@code worn} 里(空位也列),
      * 两只手那一栏只有手;敌对生物逼近时身体怎么办,是主人选的那一档。
      */
     @GameTest(template = "floor16", timeoutTicks = 200, batch = "numen_perception")
@@ -349,8 +349,8 @@ public class PerceptionGameTests {
             JsonObject s = json(status);
             Checks.assertTrue(helper, s.get("hands").toString().contains("minecraft:iron_sword"),
                     "the sword in her hand is not reported: " + status.reply());
-            Checks.assertTrue(helper, s.getAsJsonObject("backpack_slots").get("used").getAsInt() == 2,
-                    "the backpack does not count two used slots: " + status.reply());
+            Checks.assertTrue(helper, s.get("empty_slots").getAsInt() == 34,
+                    "the backpack does not count 34 empty slots: " + status.reply());
             Checks.assertTrue(helper, s.get("hp").getAsFloat() == companion.getHealth(), "hp is not her health");
             Checks.assertTrue(helper, s.getAsJsonObject("facing").get("yaw").getAsFloat() == companion.getYRot(),
                     "she cannot read which way she faces: " + status.reply());
