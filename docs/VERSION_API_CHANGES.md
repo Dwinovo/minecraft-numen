@@ -632,7 +632,7 @@ GlobalSettingsUniform.update 的 DeltaTracker 参数 → float 的局部 tick
 - 单测里要一个指令来源:`SuggestionContext` 没有现成的无服务器实现,`TestHer` 是一份只有 op 等级与原版注册表的实现。`Commands.createVanilla(selection, Commands.createValidationContext())` 建原版的树。
 
 ### 插件
-本分支带 Curios `18.0.0-beta.2+26.4`、JEI `32.5.0.16`、Litematica `0.30.0`(MaLiLib `0.31.0`,Fabric 版)。JEI 的说明文字取 `getString(limit)`。不带 YSM、KubeJS、车万女仆、森罗物语厨房,也不带 FTB Quests(同 26.3)。
+本分支带 Curios `18.0.0-beta.2+26.4`、JEI `32.5.0.16`、Litematica `0.30.0`(MaLiLib `0.31.0`,Fabric 版)。JEI 的说明文字取 `getString(limit)`。不带 YSM、KubeJS、车万女仆、森罗物语厨房,也不带 FTB Quests(同 26.3)。联动的最低版本(`TargetMod`)写本版本编译对着的那几个;NeoForge 上的 Forgematica 在 26.4 上还没有发布,下限是它在 26.x 上发布的第一版 `0.5.0`。Polymorph 没有 26.x 的构建,不带;配方那一问与原版的回答者照带。
 
 ### 只在真机客户端才能目视验证的部分
 沿用 26.3 一档的清单;本档另加:区段网格改成"一个区段一份网格、区段信息各一份 UBO"之后的看一眼方块层(含半透明由远到近)、嵌套 `GuiRenderer` 画离屏画布(`Layer`)与自己的 `GuiPipeline` 四边形、动态贴图的登记与释放。
