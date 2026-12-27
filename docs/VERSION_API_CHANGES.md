@@ -291,8 +291,12 @@ KeyMapping.matches(int, int)          → KeyMapping.matches(KeyEvent)
 ### 依赖
 Gson 2.11.0、netty 4.1.118、slf4j-api 2.0.16 是本版原版自带的版本;端到端的协议客户端用 MCProtocolLib 1.21.9 的快照(固定到时间戳,与 1.21.10 同一个协议号),Gson 钉 2.11.0,netty 与 slf4j 的钉法不变(钉到 4.1.118 会去 minecraft 库站找不存在的 riscv64 本地库)。
 
+### 骑乘与配料
+- 载具归谁模拟仍是 `Entity.isLocalInstanceAuthoritative()`(服务端上等于 `!isClientAuthoritative()`):`NumenPlayer.isClientAuthoritative()` 返回 `false`,马与船在服务端按原版跑,1.21.1 的 `VehicleControlMixin` 本分支没有。
+- 配方 JSON 的配料写成字符串或字符串数组;带数据组件的配料一份写两个加载器的键(`neoforge:ingredient_type` + `items`、`fabric:type` + `base`,加 `components`)。样本物品取 `ingredient.display().resolveForStacks(SlotDisplayContext.fromLevel(level))`,是不是标签看 `SlotDisplay.TagSlotDisplay`。
+
 ### 插件
-本分支带 Curios(NeoForge)、Litematica(Fabric)、JEI(NeoForge)。车万女仆、YSM、FTB Quests、KubeJS、Kaleidoscope 不带。
+本分支带 Curios(NeoForge)、Litematica(Fabric 上是 Litematica,NeoForge 上是它的移植 Forgematica `0.4.0` 起)、JEI(NeoForge 与 Fabric)。车万女仆、YSM、FTB Quests、KubeJS、Kaleidoscope 不带。
 
 ### 只在真机客户端才能目视验证的部分
 头顶气泡在提交式管线下的层次与位置、`Layer` 的离屏合成、`Quads` 的自建管线、看一眼的画图(实体与方块实体的提交、标代号)。编译、datagen、GameTest、端到端都覆盖不到,要开客户端看。
