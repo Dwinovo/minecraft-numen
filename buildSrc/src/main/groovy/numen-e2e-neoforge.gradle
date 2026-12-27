@@ -29,8 +29,8 @@ neoForge {
         e2e {
             server()
             gameDirectory = project.mkdir(gameDir)
-            // 玩家服务器上有的就这些:Numen 与它依赖的 Numen API。GameTest 的支持模组不在里面
-            loadedMods = [mods.numen_minecraft]
+            // 玩家服务器上有的就这些:发行 jar 里的 Numen 与它依赖的 Numen API。GameTest 的用例、用例的数据与支持模组都不在里面
+            loadedMods = [shippedMod]
             programArguments.add('--nogui')
         }
     }
