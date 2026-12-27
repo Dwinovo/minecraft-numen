@@ -36,6 +36,7 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -128,9 +129,22 @@ public final class InvApi {
     @Fn("How many of one item you carry in your backpack.")
     @Example("if minecraft.count(\"minecraft:coal\") < 8 then print(\"low on coal\") end")
     @Note("Instant and read-only; 0 when you carry none.")
-    @SeeAlso("minecraft.items")
+    @SeeAlso({"minecraft.items", "minecraft.room_for"})
     public static int count(ServerCall call, Count args) {
         return PlayerInv.carriedCount(call.her().getInventory(), args.item());
+    }
+
+    @Fn("How many more of one item fit in your backpack; 0 when none fit.")
+    @Example("local r = minecraft.dig(minecraft.vein(minecraft.find_block(\"minecraft:iron_ore\")))\n"
+            + "for _, item in ipairs(r.on_ground) do\n"
+            + "  if minecraft.room_for(item.item) > 0 then pcall(minecraft.walk, item) end\n"
+            + "end")
+    @Note("Instant and read-only. An empty slot counts a full stack and a started stack of the item what it still lacks, "
+            + "so it can be above 0 with no slot empty; minecraft.self().empty_slots is how many slots are empty.")
+    @Note("It answers for a plain one of the item: one that differs (named, a different potion) needs an empty slot.")
+    @SeeAlso({"minecraft.count", "minecraft.items", "minecraft.walk"})
+    public static int roomFor(ServerCall call, ItemQuery args) {
+        return PlayerInv.room(call.her().inventoryMenu, call.her().getInventory(), new ItemStack(args.item()));
     }
 
     /** 找哪个名字。 */
