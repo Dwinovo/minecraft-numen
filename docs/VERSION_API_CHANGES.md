@@ -440,14 +440,15 @@ getAttribute()/getBase()/getModifiers()（SceneEntities）；Mth.clamp 取代 Ma
 | `neo_form_version`、`neoforge_*` | 有 | 删；换成 `forge_version=48.0.49`、`forge_version_range`、`forge_loader_version_range` 均 `[48,)` |
 | `curios_version` | `9.5.1+1.21.1` | `6.1.0+1.20.2` |
 | `jei_version` | `19.70.0.468` | `16.0.0.2` |
+| `polymorph_version` | `3WDycUwh`（1.0.6） | `OQP0nLJU`（0.50.0） |
 | `litematica_version` / `malilib_version` | `0.19.61` / `0.21.10` | `JkhAnNEE`（Modrinth 版本号）/ `0.17.0`，只 Fabric |
 
 另有 `.github/workflows` 的触发分支、两份 `numen-api` README 的版本号与 maven 坐标随分支名；e2e 的 MCProtocolLib 取 `1.20.2-1`。`version` 不动。
-联动插件只带 curios、jei、litematica（Fabric）；tlm、ysm、kubejs、kaleidoscope、ftbquests 没有 1.20.2 构建，整目录不带，`bench/game` 也不带（它依赖 NeoForge 的无头服务器），所以没有联动跑批。
+联动插件只带 curios、jei、litematica（Fabric）、polymorph；tlm、ysm、kubejs、kaleidoscope、ftbquests 没有 1.20.2 构建，整目录不带，`bench/game` 也不带（它依赖 NeoForge 的无头服务器），所以没有联动跑批。
 
 ### 构建机制 ❗
 - **Gradle wrapper 8.7**（loom 与 ForgeGradle 6 要在 Java 17 上跑）；`common` 类模块用 Sponge VanillaGradle，Fabric 用 `fabric-loom` + `officialMojangMappings()`，Forge 用 ForgeGradle 6 + `org.spongepowered.mixin`（`buildSrc` 的 `numen-loader`/`numen-e2e-forge`）。
-- **Forge 48 没有 MixinExtras**：只用普通 Mixin，不用 `@WrapOperation`/`@Local`；`PlayerListRespawnMixin` 用 `@Redirect`（独占，javadoc 写明）。
+- **Forge 48 不带 MixinExtras**：引擎经 `jarJar` 内嵌 `mixinextras-forge`，用到它的模块声明 `mixinextras-common`；`PlayerListRespawnMixin` 用 `@Redirect`（独占，javadoc 写明）。
 - **Forge 的开发运行仍认 `MOD_CLASSES`**：每个模组是一个源码集，在 `plugins/minecraft/forge` 的 `run.mods { }` 里登记（`${mod_id}`、`numen`、GameTest 的 `numen_gametest`），不做 dev jar；
   同仓的源码集没有 MANIFEST，运行参数 `--mixin.config numen.mixins.json` 并关 refmap（`mixin.env.disableRefMap`）；commonmark、gfm-strikethrough、sqlite-jdbc 走 `minecraftLibrary`。
   发行物的 mixin 配置由 `mods.toml` 的 mixins 项接手。
@@ -494,6 +495,14 @@ Curios 6.1.0：CuriosApi.getSlots()、getItemStackSlots(stack, body)
 
 ### 产物
 `releaseJars` 之后外层 jar 只有 `com/dwinovo/**` 的类，内嵌库只有原样的第三方库与 `numen_minecraft`，无重定位、无 `ProcessBuilder`；语言文件与 1.21.1 键集一致。
+
+### 这一轮(0.1.8)新增的差异
+- **合成提示**:`CraftingMenu.slotChangedCraftingGrid` 没有提示配方参数,`VanillaAccessImpl` 经 `mixin/CraftingHint` 递点名的配方,
+  `CraftingMenuHintMixin`(`@WrapOperation`)在原版那一次查询上换成它;Forge 上带 MixinExtras mixin 的模块都要 `mixinextras-common` 的 compileOnly 与 annotationProcessor。
+- **合成与配方数据**:`ItemStackLinkedSet.createTypeAndTagSet()`;数据包的配方目录是复数 `recipes/`,结果写 `"item"`;带 NBT 的料同一份 JSON 里写
+  `forge:partial_nbt`(Forge)与 `fabric:nbt`(Fabric)。
+- **安卓数据库驱动(#238)**:同 1.20.4 一节;Forge 侧 `jarJar(project(':db:sqlite-jdbc'))`,开发运行走 `minecraftLibrary project(...)`。
+- **联动最低版本**:Curios 6.1.0、Polymorph 0.50.0、JEI 16.0.0.2、Litematica 0.16.1;Forge 开 curios、polymorph、jei,Fabric 开 polymorph、litematica、jei。
 
 ## 1.20.2 → 1.20.1 ✓（最老支持版；Forge/Java17;双 loader 编译 + 出包通过）
 
