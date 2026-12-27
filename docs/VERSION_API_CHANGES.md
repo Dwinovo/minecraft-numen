@@ -321,16 +321,17 @@ vc.addVertex(pose,…).setColor(c).setNormal(pose,…)
 | `curios_version` | `9.5.1+1.21.1` | `7.4.3+1.20.4` |
 | `ftb_quests_version` / `ftb_library_version` / `ftb_teams_version` | `2101.1.36` / `2101.1.36` / `2101.1.9` | `2004.2.3` / `2004.2.5` / `2004.1.2`（另需 `architectury_version=11.1.17`） |
 | `jei_version` | `19.70.0.468` | `17.3.1.5` |
+| `polymorph_version` | `3WDycUwh`（1.0.6） | `wZ1N91Ci`（0.51.0） |
 | `litematica_version` / `malilib_version` | `0.19.61` / `0.21.10` | `RfB4COWa`（Modrinth 版本号）/ `0.18.1`，只 Fabric |
 
 另有 `build.yml` 与 `.github/workflows` 的触发分支、两份 `numen-api` README 的版本号与 maven 坐标、
 `e2e` 的 MCProtocolLib（协议号按版本分线）随分支名。`version` 不动。
-联动插件只带 curios、ftbquests、jei、litematica（Fabric）；tlm、ysm、kubejs、kaleidoscope 没有 1.20.4 构建，整目录不带，`bench/game` 也不带（它依赖 NeoForge 的无头服务器）。
+联动插件只带 curios、ftbquests、jei、litematica（Fabric）、polymorph；tlm、ysm、kubejs、kaleidoscope 没有 1.20.4 构建，整目录不带，`bench/game` 也不带（它依赖 NeoForge 的无头服务器）。
 
 ### 构建机制 ❗
 - **Gradle wrapper 9.2 → 8.7**：loom 与 ForgeGradle 6 要在 Java 17 上跑。
 - `common` 类模块：NeoForge moddev（NeoForm）→ **Sponge VanillaGradle**（`org.spongepowered.gradle.vanilla`）；`buildSrc/numen-common.gradle` 加 Sponge 仓库。
-  Mixin 编译期按官方名写，平台层的 mixin AP 在 Forge 侧显式挂（`mixin 0.8.5`），**Forge 49 没有 MixinExtras**：只用普通 Mixin（成对的 HEAD/RETURN `@Inject`、带注入方法参数的 `@Redirect`），不用 `@WrapOperation`/`@Local`。
+  Mixin 编译期按官方名写，平台层的 mixin AP 在 Forge 侧显式挂（`mixin 0.8.5`），**Forge 49 不带 MixinExtras**，由本分支自己内嵌与按模块声明（见下面「对齐 1.21.1 之后的 Java 17 一代」的 mixin 一节）。
 - Fabric：`fabric-loom-remap` → `fabric-loom` + `officialMojangMappings()`。
 - Forge：**ForgeGradle 6** + `org.spongepowered.mixin`；`buildSrc` 的 `numen-loader`/`numen-e2e-forge`/`numen-plugin-gametest-forge` 取代 neoforge 那几份。
   - 生成资源目录 `src/generated/resources` 由 `numen-api-loader.gradle`/`numen-loader.gradle` 统一加，Forge 的 build.gradle 不再重复登记（否则 processResources 报重名）。
@@ -413,8 +414,8 @@ getAttribute()/getBase()/getModifiers()（SceneEntities）；Mth.clamp 取代 Ma
 - `lua/build.gradle`、`ui/build.gradle` 等纯 JVM 模块 `options.release = 17`。
 
 ### 联动插件
-- `curios`（`curios_version=7.4.3+1.20.4`）、`ftbquests`（2004.x，maven.ftb.dev）、`jei`（17.3.1.5，没有 `IIngredientSupplier` 之类 18+ 才有的接口；用 VanillaGradle 编译，`evaluationDependsOn(':numen-api:common')` 读 `apiJar`）、`litematica`（只 Fabric）。
-- `plugins/minecraft/forge` 的 `Builtin` 只开 curios、ftbquests、jei；Fabric 开 litematica 与 jei。
+- `curios`（`curios_version=7.4.3+1.20.4`）、`ftbquests`（2004.x，maven.ftb.dev）、`jei`（17.3.1.5，没有 `IIngredientSupplier` 之类 18+ 才有的接口；用 VanillaGradle 编译，`evaluationDependsOn(':numen-api:common')` 读 `apiJar`）、`litematica`（只 Fabric）、`polymorph`（0.51.0，两个加载器都接，VanillaGradle 编译）。
+- `plugins/minecraft/forge` 的 `Builtin` 开 curios、ftbquests、polymorph、jei；Fabric 开 polymorph、litematica、jei。各联动声明的最低版本：Curios 7.4.3、FTB Quests 2004.2.3、Polymorph 0.51.0、JEI 17.3.1.5、Litematica 0.17.4。
 
 ### 测试与 GameTest
 - `SkyAccess`：标这个注解的 GameTest 不放屏障顶（`GameTestSuites.function(...)` 登记到 `SKY` 集，`StructureFenceMixin` 读），飞行/滑翔类用例需要。
@@ -626,7 +627,9 @@ Thread.ofVirtual().name(n).start(r)    →  守护平台线程(缓存线程池)
   编解码挂在 channel 属性上,假连接(`FakeConnection`、`OwnerLine`、`TestBody` 的 `Wire`)自己种。客户端语言原版就记(`clientInformation().language()`),
   `IClientLanguage` 一套删掉。玩家连接的下行出口与断开在 `ServerCommonPacketListenerImpl`(`MixinServerCommonPacketListener`,`disconnect(Component)`)。
 - **世界 API**:`SavedData.Factory(新建, 读, 数据修复类型)` 与 `save(CompoundTag)`;`AdvancementHolder`、`RecipeHolder`(配方输入仍是 `Container`,
-  合成台重算没有配方提示);`CommandResultCallback`、`Commands.validateParseResults`/`ContextChain`、`NbtIo.readCompressed(Path, NbtAccounter)`、
+  合成台重算没有配方提示:`slotChangedCraftingGrid` 自己按料向 `RecipeManager` 查,`VanillaAccessImpl` 经 `mixin/CraftingHint` 递点名的配方,
+  `CraftingMenuHintMixin`(`@WrapOperation`)在那一次查询上换成它;Forge 上带 MixinExtras mixin 的模块都要 `mixinextras-common` 的 compileOnly 与
+  annotationProcessor,refmap 才有条目);`CommandResultCallback`、`Commands.validateParseResults`/`ContextChain`、`NbtIo.readCompressed(Path, NbtAccounter)`、
   `ServerPacksSource.createVanillaPackSource()`;`Blocks.SHORT_GRASS`;`FlowerPotBlock.getPotted()`。
 - **客户端**:`GuiGraphics.blitSprite` 与 GUI 精灵在(`GuiCompat` 与 `GuiIconsAccessor` 删掉,心与鸡腿用 `hud/heart/*`、`hud/food_*`);`PlayerSkin`;
   `mouseScrolled` 带横向滚动;`renderBackground(g, x, y, t)`;`MutableComponent.withColor`。
@@ -642,3 +645,8 @@ Thread.ofVirtual().name(n).start(r)    →  守护平台线程(缓存线程池)
   用 Adventure 的 BOM 取同版正式发行);JEI 17 没有 `getRecipeIngredients`,配方的格位由 `createRecipeLayoutDrawable` 排出来读;
   Litematica 0.17 用 `getAreaSize`。FTB Quests 2004 没有 `Quest.isSearchable` 与 `TeamData.getCannotStartReason`(用 `isVisible`,
   `QuestBook.cannotStartReason` 点名还没完成的前置任务),服务端那本书的 JSON 标题按 FTB 的顺序先试 `Component.Serializer`(`QuestNames`)。
+- **合成与配方数据**:按种类加组件合并的 `ItemStackLinkedSet` 是 `createTypeAndTagSet()`;数据包的配方目录是复数 `recipes/`,结果写 `"item"`;
+  带 NBT 的料写 `forge:partial_nbt`(Forge)与 `fabric:nbt`(Fabric),同一份 JSON 里两套键都写。
+- **安卓数据库驱动(#238)**:`db/sqlite-jdbc` 打包时要取官方的 `sqlite-jdbc` 原件,项目自己占着同一坐标,Gradle 8.7 会把它替换回本项目,
+  所以经根项目的仓库与 `detachedConfiguration` 解析。Forge 侧 `jarJar(project(':db:sqlite-jdbc'))`,开发运行走 `minecraftLibrary project(...)`。
+- **FTB Quests 2004.2.3** 的 `Quest` 没有 `setRawDescription`,夹具往 `getRawDescription()` 返回的那张表里加。
