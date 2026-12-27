@@ -430,7 +430,7 @@ BlockTags.DIRT 拆了:原来的整族(草方块、灰化土、菌丝、泥巴、
 ### GameTest:框架换成数据驱动 ❗
 - 原版 1.21.5 起删了注解入口,用例是测试实例注册表里的条目:`numen-api` 的 `testFixtures` 自带一套(`@GameTest`、`@BeforeBatch`、`@AfterBatch`、`Checks`、`GameTestRegistration`、`NumenTestInstance`),用 mixin 把用例接进原版的注册(`GameTestRegistrationMixin` 钩 `RegistryLoadTask.freezeRegistry`;装载任务有两种、共用这一步,只在从数据包读的 `ResourceManagerRegistryLoadTask` 上加。客户端照服务端同步内容装的那一种再加一遍会报重复键,开发端的客户端进不了世界)、批次排序、场地围栏与清地。`GameTestServer.create` 多一个 `repeatCount` 参数。
 - `TestEnvironmentDefinition` 泛型化:`setup(ServerLevel)` 返回存档类型、新增 `teardown`;`NumenTestEnvironment.teardown` 刻意留空(批间还原会让上一批的草方块在下一批压住环境之前退化)。`ServerLevel.setDayTime` 删了,改写世界时钟;游戏规则对象化:`GameTestWorld.setRule/setWeather/setDayTime/setDifficulty` 是用例夹具改世界的唯一入口。
-- 结构模板目录是资源包布局:`data/<套件>/structure/<名>.snbt`,模板名 `numen:floor16`(按 `<命名空间>:<名>` 引用)。`StructureUtils.testStructuresDir` 拆成读与写两个目录;`syncGameTestStructures` 把各模块的模板收进构建目录里的一处。Fabric 不再需要单独的 `gametestData` 源码集。
+- 结构模板目录是资源包布局:`data/<套件>/structure/<名>.snbt`,模板名 `numen:floor16`(按 `<命名空间>:<名>` 引用)。`StructureUtils.testStructuresDir` 拆成读与写两个目录;`syncGameTestStructures` 把各模块的模板收进构建目录里的一处。Fabric 不再需要单独的 `gametestData` 源码集。用例自带的数据包文件(配方)靠把各模块的用例源码集挂进 `loom.mods.numen_gametest`,数据包才读得到。
 - 一个已知的坑:26.1 的同步加载票据"未载先过期"。身体每刻必 tick,原版 tick 里读方块碰到未加载的区块会同步加载,那张票不等区块载完就过期,于是"加载、过期、卸载、再加载"每刻一轮,任务队列只涨不落直到内存耗尽。所以 `NumenPlayer.tick` 在所在区块未加载时整刻不动,等玩家票据把它载进来(生产上主人离线的同伴是同一颗雷);用例里 `spawn` 过的同伴收场前都要 `despawn`。
 
 ### 端到端(`:plugins:minecraft:neoforge:e2eTest`)
@@ -447,7 +447,7 @@ NeoForge 26.1.2 的补丁里 `SoundInstance.getStream(SoundBufferLibrary, Sound,
 - 聊天里的链接按 `Util.parseAndValidateUntrustedUri` 校验,再走 `ConfirmLinkScreen.confirmLinkNow`,见 `ChatView.openLink`。
 
 ### 插件
-本分支带 Curios `15.0.0+26.1.2`、FTB Quests `26.1.2.10`(FTB Library `26.1.2.12`、FTB Teams `26.1.2.5`,这一代不再用 Architectury)、JEI `29.53.0.115`、KubeJS `26.1.2-8.0.8`(Rhino `2101.2.8-build.91`;KubeJS 的 GameTest 运行期还要 Better Advanced Tooltips `2601.1.0-build.11`)、Litematica `0.27.14`(MaLiLib `0.28.12`,Fabric 版,普通 `compileOnly`)、YSM 2.6.5。车万女仆、森罗物语厨房在 26.1.2 上没有可用构建,不带。
+本分支带 Curios `15.0.0+26.1.2`、FTB Quests `26.1.2.10`(FTB Library `26.1.2.12`、FTB Teams `26.1.2.5`,这一代不再用 Architectury)、JEI `29.53.0.115`、KubeJS `26.1.2-8.0.8`(Rhino `2101.2.8-build.91`;KubeJS 的 GameTest 运行期还要 Better Advanced Tooltips `2601.1.0-build.11`)、Litematica `0.27.14`(MaLiLib `0.28.12`,Fabric 版,普通 `compileOnly`;NeoForge 上是它的移植 Forgematica `0.5.0` 起,同一份类)、YSM 2.6.5。FTB Library 的客户端富文本解析器在 `dev.ftb.mods.ftblibrary.client.util.ClientTextComponentUtils`;配方代号取 `holder.id().identifier()`。车万女仆、森罗物语厨房在 26.1.2 上没有可用构建,不带。
 FTB Quests 在 26.1 要一个 mixin(`FtbFakePlayerMixin`,`numen_ftbquests.mixins.json`)。ysm、ftbquests、kubejs 各有一批 GameTest,各单开一次跑批:`:plugins:ysm:gametest:runGameTestServer`、`:plugins:ftbquests:runGameTestServer`、`:plugins:kubejs:runGameTestServer`。
 
 ### 回答者与夹具里读原版数据的几处
