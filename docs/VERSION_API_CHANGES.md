@@ -221,8 +221,16 @@ mixin 的写法教训(Fabric datagen 的客户端运行是唯一能暴露的地�
 - 头顶气泡挂 `MixinLivingEntityRenderer`(`PlayerRenderer` 的 mixin 删了);`ToastComponentAccessor` → `ToastManagerAccessor`。
 - 寻路夹具的 `TestBody` 建连接时 `SERVERBOUND_TEMPLATE.bind(decorator, listener)`(绑协议要带上下文,1.21.5 起)。
 
+### 骑乘:载具在服务端跑,不需要 mixin
+原版判断「这辆载具归谁模拟」在本版本是 `Entity.isLocalInstanceAuthoritative()`:服务端上等于 `!isClientAuthoritative()`,而 `isClientAuthoritative()` 可覆写,并问到操控它的乘客。`NumenPlayer.isClientAuthoritative()` 返回 `false`,马与船就在服务端按原版跑(`canSimulateMovement` 同源),所以 1.21.1 的 `VehicleControlMixin` 本分支没有;`isLocalPlayer()` 保持原版的 `false`。
+
+### 配料与配方样本
+- 配方 JSON 的配料写成字符串或字符串数组;带数据组件的配料一份写两个加载器的键(`neoforge:ingredient_type` + `items`、`fabric:type` + `base`,加 `components`),附魔组件是 `{"minecraft:sharpness":5}`。
+- 配料的样本物品取 `ingredient.display().resolveForStacks(SlotDisplayContext.fromLevel(level))`;是不是标签看 `display() instanceof SlotDisplay.TagSlotDisplay`。
+- `level.recipeAccess().byKey(ResourceKey.create(Registries.RECIPE, id))`,配方代号是 `holder.id().location()`。
+
 ### 插件
-本分支带 Curios(NeoForge)、Litematica(Fabric;NeoForge 上是 Forgematica,没接)、JEI(只有 NeoForge 构建,只接 NeoForge)。车万女仆、YSM、森罗物语、FTB Quests、KubeJS 没有 1.21.8 的构建,都不带。
+本分支带 Curios(NeoForge)、Litematica(Fabric 上是 Litematica,NeoForge 上是它的移植 Forgematica,同一份类)、JEI(NeoForge 与 Fabric 都接)。Forgematica 不参与编译,它的最低版本 `0.4.0` 是拿各版 jar 逐个核对的。车万女仆、YSM、森罗物语、FTB Quests、KubeJS 没有 1.21.8 的构建,都不带。
 
 ### 只在真机客户端才能目视验证的部分
 `Layer` 的离屏合成(圆角、不透明度)、`MixinGuiRenderer` 与 `GuiGraphicsAccessor`在真实 GUI 帧里的生效、`Quads` 的四条自建管线、淡入淡出与准星压暗、看一眼的画图与标代号。编译、datagen、GameTest、端到端都覆盖不到,要开客户端看。
