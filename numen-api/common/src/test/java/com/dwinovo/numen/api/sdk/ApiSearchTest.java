@@ -124,6 +124,15 @@ class ApiSearchTest {
     }
 
     @Test
+    void partOfANamespaceDoesNotMatchEveryFunctionUnderIt() {
+        String text = ApiSearch.search("+gts gt", ApiSearch.MAX_RESULTS, null);
+        assertTrue(text.contains(GUIDE), text);
+        assertFalse(text.contains("function gts.oven.bake("), text);
+        assertTrue(search("+gts bak").contains("function gts.oven.bake("));
+        assertTrue(search("oven.ba").contains("function gts.oven.bake("));
+    }
+
+    @Test
     void keywordsAlsoReadTheSummaryOfEachFunction() {
         String text = search("furnace");
         assertTrue(text.contains("function gts.kiln.smelt("), "summary says furnace: " + text);

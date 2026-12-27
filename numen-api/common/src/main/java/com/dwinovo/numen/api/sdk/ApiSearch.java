@@ -147,7 +147,10 @@ public final class ApiSearch {
                 return 12;
             }
         }
-        if (name.contains(term)) {
+        // 短词只在末段做子串匹配,否则名字空间的一截会命中它下面的每个函数。
+        // 完整段仍按上面的规则匹配,带点的查询与 + 限定仍能查整条路径。
+        int start = term.contains(".") ? 0 : name.lastIndexOf('.') + 1;
+        if (name.indexOf(term, start) >= 0) {
             return 8;
         }
         if (e.summary().toLowerCase(Locale.ROOT).contains(term)) {
