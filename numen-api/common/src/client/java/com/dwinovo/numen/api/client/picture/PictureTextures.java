@@ -129,13 +129,13 @@ public final class PictureTextures {
         return out;
     }
 
-    /** {@code VectorTextures} 的拷法:NativeImage 的 RGBA 像素按 ABGR 打包。 */
+    /** {@code VectorTextures} 的拷法:像素按 ARGB 交给 NativeImage。 */
     private static NativeImage toNative(BufferedImage image) {
         NativeImage out = new NativeImage(NativeImage.Format.RGBA, image.getWidth(), image.getHeight(), false);
         for (int y = 0; y < image.getHeight(); y++) {
             for (int x = 0; x < image.getWidth(); x++) {
                 int p = image.getRGB(x, y);
-                out.setPixel(x, y, (p & 0xFF00FF00) | ((p >> 16) & 0xFF) | ((p & 0xFF) << 16));
+                out.setPixel(x, y, p);
             }
         }
         return out;
