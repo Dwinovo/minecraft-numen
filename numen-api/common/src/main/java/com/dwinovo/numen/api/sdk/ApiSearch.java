@@ -117,7 +117,11 @@ public final class ApiSearch {
             if (!required.stream().allMatch(name::contains)) {
                 continue;
             }
-            int score = terms.isEmpty() ? 1 : terms.stream().mapToInt(t -> score(t, e)).sum();
+            // 只有名字空间本身也满足 + 限定时,它的片段才会误选整个插件。
+            int dot = name.indexOf('.');
+            String namespace = dot < 0 ? name : name.substring(0, dot);
+            int from = required.stream().allMatch(namespace::contains) ? dot + 1 : 0;
+            int score = terms.isEmpty() ? 1 : terms.stream().mapToInt(t -> score(t, e, from)).sum();
             if (score > 0) {
                 hits.add(new Scored(e, score));
             }
@@ -140,16 +144,15 @@ public final class ApiSearch {
     }
 
     /** 一个词对一条的分:名字里有一段正好是它最高,名字里含它、一句说明里有它、更往下的说明里有它依次递减。 */
-    private static int score(String term, Entry e) {
+    private static int score(String term, Entry e, int from) {
         String name = e.name().toLowerCase(Locale.ROOT);
         for (String part : name.split("[._]")) {
             if (part.equals(term)) {
                 return 12;
             }
         }
-        // 短词只在末段做子串匹配,否则名字空间的一截会命中它下面的每个函数。
-        // 完整段仍按上面的规则匹配,带点的查询与 + 限定仍能查整条路径。
-        int start = term.contains(".") ? 0 : name.lastIndexOf('.') + 1;
+        // 完整名字空间(可以带下划线)和带点的查询仍然查整条路径。
+        int start = term.contains(".") || name.startsWith(term + ".") ? 0 : from;
         if (name.indexOf(term, start) >= 0) {
             return 8;
         }
