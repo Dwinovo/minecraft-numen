@@ -716,47 +716,58 @@ public class InventoryGameTests {
     }
 
     /**
-     * 背包满了说一次:36 格塞满石头,脚边一块泥土、一块沙子都放不下——一条 inventory_full,说的是留在地上的那一件;再等一秒也
-     * 不多一条。腾出一格,她捡起其中一件把那格占上,另一件又放不下——再满一次,再来一条。没有派任何活。
+     * 背包满是身体的状态,不是一件事:36 格塞满石头,脚边一块泥土——empty_slots 是 0,泥土还放得下 0 个,走过去照样走成,
+     * 泥土留在地上,她的收件箱里什么都没有。没满的那一叠算它还差的几个;腾出一格就按一整叠算。
      */
     @GameTest(template = "floor16", timeoutTicks = 200, batch = "numen_inventory")
-    public static void a_full_backpack_is_told_once_each_time_it_fills(GameTestHelper helper) {
+    public static void a_full_backpack_is_something_she_reads_not_something_told(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         NumenPlayer companion = spawnAt(helper, "gametest_packrat", new BlockPos(4, 2, 4), false);
         for (int slot = 0; slot < 36; slot++) {
             companion.getInventory().setItem(slot, new ItemStack(Items.STONE, 64));
         }
         Vec3 feet = companion.position();
-        for (var item : java.util.List.of(Items.DIRT, Items.SAND)) {
-            var drop = new net.minecraft.world.entity.item.ItemEntity(level, feet.x, feet.y, feet.z, new ItemStack(item));
-            drop.setNoPickUpDelay();
-            drop.setDeltaMovement(Vec3.ZERO);
-            level.addFreshEntity(drop);
-        }
+        var drop = new net.minecraft.world.entity.item.ItemEntity(level, feet.x, feet.y, feet.z, new ItemStack(Items.DIRT));
+        drop.setNoPickUpDelay();
+        drop.setDeltaMovement(Vec3.ZERO);
+        level.addFreshEntity(drop);
+        String read = """
+                local empty = minecraft.self().empty_slots
+                local room = minecraft.room_for("minecraft:dirt")
+                """;
+        ToolRun full = lua(companion, read + """
+                minecraft.walk(minecraft.entities("item")[1])
+                return empty .. " " .. room""");
 
         steps(helper)
-                .thenWaitUntil(() -> Checks.assertTrue(helper, fullEvents(companion).size() == 1,
-                        "not one inventory_full event: " + fullEvents(companion)))
+                .thenWaitUntil(() -> Checks.assertTrue(helper, full.done(), "the walk has not finished"))
                 .thenIdle(20)
                 .thenExecute(() -> {
-                    java.util.List<String> told = fullEvents(companion);
-                    Checks.assertTrue(helper, told.size() == 1 && told.get(0).contains("your backpack is full")
-                                    && told.get(0).contains("stayed on the ground"),
-                            "a full backpack was told more than once, or not as it is: " + told);
+                    Checks.assertTrue(helper, full.ranToTheEnd() && "0 0".equals(full.data().get("returned").getAsString()),
+                            "a full backpack does not read as full, or the walk failed: " + full.receipt());
+                    Checks.assertTrue(helper, drop.isAlive() && drop.getItem().getCount() == 1, "the dirt does not lie there");
+                    // server_message 是服务器广播的聊天(同批别的场地的同伴进出服务器),与她的背包无关
+                    var told = events(companion).stream()
+                            .filter(e -> !com.dwinovo.numen.api.agent.inbox.EventTypes.SERVER_MESSAGE.equals(e.type()))
+                            .toList();
+                    Checks.assertTrue(helper, told.isEmpty(), "she was told something: " + told);
+                    drop.discard();
+
+                    companion.getInventory().setItem(35, new ItemStack(Items.DIRT, 10));
+                    ToolRun started = lua(companion, read + "return empty .. \" \" .. room");
+                    Checks.assertTrue(helper, "0 54".equals(started.data().get("returned").getAsString()),
+                            "a started stack does not count: " + started.receipt());
+
+                    companion.getInventory().setItem(35, new ItemStack(Items.STONE, 64));
                     companion.getInventory().setItem(0, ItemStack.EMPTY);
-                })
-                .thenWaitUntil(() -> Checks.assertTrue(helper, fullEvents(companion).size() == 2,
-                        "filling up again is not told again: " + fullEvents(companion)))
-                .thenExecute(() -> {
-                    ItemStack picked = companion.getInventory().getItem(0);
-                    Checks.assertTrue(helper, picked.is(Items.DIRT) || picked.is(Items.SAND),
-                            "the freed slot did not take what lay at her feet: " + picked);
+                    ToolRun freed = lua(companion, read + "return empty .. \" \" .. room");
+                    Checks.assertTrue(helper, "1 64".equals(freed.data().get("returned").getAsString()),
+                            "an empty slot does not count a full stack: " + freed.receipt());
                     CompanionFactory.despawn(level.getServer(), companion);
                 })
                 .thenSucceed();
     }
 
-    /** 她的事件都在她的收件箱里:其中 inventory_full 的原文。 */
     /** 写书:往书与笔里写两页并署名,再读它——成书署着她的名字、标题和两页字都在。 */
     @GameTest(template = "floor16", timeoutTicks = 300, batch = "numen_inventory")
     public static void write_signs_a_book_and_read_reads_it_back(GameTestHelper helper) {
@@ -974,13 +985,5 @@ public class InventoryGameTests {
                             && companion.getInventory().countItem(Items.OAK_LOG) == 1, "something was moved");
             CompanionFactory.despawn(helper.getLevel().getServer(), companion);
         });
-    }
-
-    private static java.util.List<String> fullEvents(NumenPlayer companion) {
-        return GameTestKit.events(companion)
-                .stream()
-                .filter(e -> com.dwinovo.numen.api.agent.inbox.EventTypes.INVENTORY_FULL.equals(e.type()))
-                .map(com.dwinovo.numen.api.agent.inbox.EventQueue.Entry::text)
-                .toList();
     }
 }
