@@ -164,7 +164,7 @@ registryAccess().registryOrThrow(Registries.STRUCTURE)  → registryAccess().loo
 - 模板里的 `DataVersion` 不必重盖,`readStructure` 会走修数据器正向修到当前版本。
 
 ### 插件
-本分支带 Curios(NeoForge,`11.0.1+1.21.5`)、Litematica(Fabric `0.22.5` / MaLiLib `0.24.3`;NeoForge 上是 Forgematica,没接)、JEI(`21.4.0.27`,只有 NeoForge 构建,只接 NeoForge)。车万女仆、YSM、森罗物语、FTB Quests、KubeJS 没有 1.21.5 的构建,都不带。
+本分支带 Curios(NeoForge,`11.0.1+1.21.5`)、Litematica(Fabric `0.22.5` / MaLiLib `0.24.3`,从 Modrinth maven 取;NeoForge 上是 Forgematica,最低版本 `0.3.1`)、JEI(`21.4.0.27`,只有 NeoForge 构建,只接 NeoForge)。车万女仆、YSM、森罗物语、FTB Quests、KubeJS 没有 1.21.5 的构建,都不带。
 
 ## 1.21.5 → 1.21.8
 <!-- 约 24 文件 -->
