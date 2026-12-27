@@ -1,7 +1,7 @@
 # 真模型评测(bench)
 
 在无头 GameTest 服务器里用代码搭场景,让**产品里真实的大脑循环与提示词**接**真实的模型**去完成任务,量成功率、
-pass^k、轮数、token、每次成功的成本与失败类型。每次改命令、提示词、回执之后跑一遍,和上一份结果对比。
+pass@k、pass^k、轮数、token、每次成功的成本与失败类型。每次改命令、提示词、回执之后跑一遍,和上一份结果对比。
 
 它是独立的模块,不进发行 jar、不改产品行为:插件能给自己的联动加场景,别人也能换一个模型来比。
 
@@ -12,6 +12,9 @@ pass^k、轮数、token、每次成功的成本与失败类型。每次改命令
 ```bash
 # 只跑两种基线(标准解、空操作),不花 API:验证场景与断言
 ./gradlew --no-daemon :plugins:minecraft:neoforge:runBench -Dbench.repeats=0
+
+# 生存订单 50 题(默认不跑):先验题,再用同一条命令把 repeats 改成想测的次数
+./gradlew --no-daemon :plugins:minecraft:neoforge:runBenchParallel -Pbench=survival -Dbench.repeats=0
 
 # 真实模型,每个场景 3 次(key 只从环境变量读)
 NUMEN_BENCH_API_KEY=sk-... ./gradlew --no-daemon :plugins:minecraft:neoforge:runBench -Dbench.repeats=3
@@ -43,6 +46,10 @@ NUMEN_BENCH_API_KEY=sk-... ./gradlew --no-daemon :plugins:tlm:runBench -Dbench.r
 
 参数用 `-D` 或 `-P` 给 Gradle 都行,构建脚本转成游戏进程的系统属性;单价表 `bench/pricing.json` 与提交号由构建脚本
 自动带上。没选中任何场景时一条用例都不生成;平时的 `runGameTestServer` 不加载评测。
+
+`survival` 和 `vanilla` 共用考场,单独点名才跑。每次最多调模型 12 次、限时 1 分钟。16 道合成题核对指定背包或箱子的成品和余料,16 道仓储题
+核对每个容器与背包的结存,18 道施工与采集题逐格检查目标和保留区。例子用 `-Pbench=survival -Dbench.scenarios=craft_stone_pickaxe_to_chest`:
+一根橡木原木、三块圆石、一个工作台和两个箱子,收场时红羊毛旁的箱子里要有一把石镐。只做到包里不给分。
 
 温度等生成参数用产品的设置(服务商表里给这个模型配的),不为降方差另改。
 
@@ -144,6 +151,7 @@ public final class TlmBench implements GameTestSuite {
 |---|---|
 | 成功 | 成功断言全过、负面断言全过 |
 | c/n、成功率 | n 次里成功 c 次;区间是 Wilson 95% |
+| pass@k | k 次中至少成功一次的概率 `1 − C(n−c,k)/C(n,k)`。每个模型逐题计算后等权平均,从 k=1 报到所有实测题都够的次数。只含真实模型,见汇总表下方 |
 | pass^k | τ-bench 的定义:k 次全成功的概率的无偏估计 `C(c,k)/C(n,k)`。汇总表给 pass^3(n≥3) |
 | 子目标 | 达成的比例,不决定成败 |
 | 轮数 | 调模型的次数(一次 run 里的对话调用;整理记忆不算) |

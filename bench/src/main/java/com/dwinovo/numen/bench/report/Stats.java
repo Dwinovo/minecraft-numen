@@ -36,6 +36,11 @@ public final class Stats {
         return p;
     }
 
+    /** pass@k:从 n 次中不放回抽 k 次,至少成功一次的概率。补事件是 k 次全失败。 */
+    public static double passAtK(int n, int c, int k) {
+        return 1.0 - passHatK(n, n - c, k);
+    }
+
     /**
      * 成功率的 Wilson 区间。次数少的时候正态近似的区间会越出 [0,1]、在 0/n 与 n/n 处缩成一个点,Wilson 不会。
      *

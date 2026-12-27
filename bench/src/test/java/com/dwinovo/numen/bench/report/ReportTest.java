@@ -95,6 +95,20 @@ class ReportTest {
     }
 
     @Test
+    void passAtKWeightsScenariosEquallyAndStopsAtTheShortestSeries() {
+        List<Run> runs = sample();
+        assertTrue(Summary.markdown("t", runs).contains("| 1 | pass@3 | 100.00% |"));
+        runs.add(run("wall", Variant.LIVE, 1, false, EndReason.DONE, 0.01, null));
+        runs.add(run("wall", Variant.LIVE, 2, false, EndReason.DONE, 0.01, null));
+        String md = Summary.markdown("t", runs);
+        assertTrue(md.contains("| 2 | pass@1 | 33.33% |"), md);
+        assertTrue(md.contains("| 2 | pass@2 | 50.00% |"), md);
+        assertFalse(md.contains("pass@3"), md);
+        assertEquals(0.7, Stats.passAtK(5, 2, 2), 1e-9);
+        assertTrue(Double.isNaN(Stats.passAtK(1, 1, 2)));
+    }
+
+    @Test
     void theSelfCheckCatchesAScenarioTheNoopPasses() {
         List<Run> solution = List.of(run("s", Variant.SOLUTION, 1, false, EndReason.DONE, null, null));
         List<Run> noop = List.of(run("s", Variant.NOOP, 1, true, EndReason.DONE, null, null));

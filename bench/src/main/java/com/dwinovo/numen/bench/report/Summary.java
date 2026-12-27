@@ -35,9 +35,32 @@ public final class Summary {
         Map<String, List<Run>> byScenario = group(runs, r -> r.suite() + "/" + r.scenario());
         selfCheck(md, byScenario);
         live(md, byScenario);
-        functions(md, runs.stream().filter(Run::live).toList());
-        failures(md, runs.stream().filter(Run::live).toList());
+        List<Run> live = runs.stream().filter(Run::live).toList();
+        passAtK(md, live);
+        functions(md, live);
+        failures(md, live);
         return md.toString();
+    }
+
+    /** 先逐题算,再等权平均。只报每道题都够次数的 k,避免 k 增大时悄悄少算难题。 */
+    private static void passAtK(StringBuilder md, List<Run> live) {
+        if (live.isEmpty()) {
+            return;
+        }
+        md.append("## 至少成功一次(按场景等权平均)\n\n| 模型 | 场景数 | 指标 | 得分 |\n|---|---|---|---|\n");
+        group(live, Run::model).forEach((model, runs) -> {
+            var tasks = group(runs, r -> r.suite() + "/" + r.scenario()).values();
+            int repeats = tasks.stream().mapToInt(List::size).min().orElseThrow();
+            for (int k = 1; k <= repeats; k++) {
+                double sum = 0;
+                for (List<Run> task : tasks) {
+                    sum += Stats.passAtK(task.size(), passes(task), k);
+                }
+                md.append(String.format(Locale.ROOT, "| %s | %d | pass@%d | %.2f%% |%n",
+                        model, tasks.size(), k, 100 * sum / tasks.size()));
+            }
+        });
+        md.append('\n');
     }
 
     /**
