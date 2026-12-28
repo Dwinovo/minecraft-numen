@@ -100,6 +100,13 @@ public final class ToolOutcome {
         }
     }
 
+    /** 只允许引用没有附图或额外字段的成功回执。 */
+    static String plainSuccessText(String result) {
+        JsonObject obj = envelope(result);
+        return obj != null && obj.size() == 2 && obj.get("success").getAsBoolean()
+                ? obj.get("message").getAsString() : null;
+    }
+
     /** 这条工具结果是否宣告了失败。 */
     public static boolean failed(String content) {
         if (content == null || content.isBlank()) {
