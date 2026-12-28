@@ -22,6 +22,11 @@ public final class ApiSearchTool implements NumenTool {
     private static final String MAX_RESULTS = "max_results";
 
     @Override
+    public boolean referenceLookup() {
+        return true;
+    }
+
+    @Override
     public String name() {
         return NAME;
     }

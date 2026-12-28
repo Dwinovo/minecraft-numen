@@ -28,6 +28,7 @@ final class Run {
     boolean overflowRecovered;
     /** 这次 run 的第几次模型调用,只增不减;重试也接着数。 */
     int turnNo;
+    final ToolCycle cycle = new ToolCycle();
 
     Run(long id, boolean control, boolean retried, boolean ownerSpoke) {
         this.id = id;
