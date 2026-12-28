@@ -7,6 +7,9 @@ name: Publish
 #   版本号  gradle.properties 的 version
 #   loader  ./gradlew releaseJars 产出的 build/release/<loader>/,一个 loader 一个 jar
 #
+# 更新日志是人写给玩家看的:默认分支的 changelogs/<版本号>.zh.md 与 .en.md,各 MC 分支、各平台都用这一份
+# (docs/adr/release/0003)。发版前要先写好并推到默认分支,没有就不发。
+#
 # 发布版本号 = 版本号加渠道:正式版就是版本号(0.1.5),预发布是 <版本号>-<渠道>(0.1.5-beta、0.1.5-alpha)。
 # 它只在 build 的 facts 那一步拼一次,用 -Pversion 交给 Gradle:jar 名、maven 版本、游戏里显示的版本都是它,
 # 各平台上的名字也用它(docs/adr/release/0001)。同一个版本号在每个渠道各能发一次。
@@ -18,7 +21,7 @@ name: Publish
 #   release  所有 loader 都上架之后,把 jar 放进这个发布版本号的 GitHub Release
 #
 # GitHub Release 按发布版本号只有一个(tag v<发布版本号>),各 MC 版本的 jar 都在里面(docs/adr/release/0002)。各分支先发后发都行:
-# 还没有就建,有了就把自己的 jar 放进去;说明用默认分支的更新日志,默认分支没发到之前先用建它的那条分支的。
+# 还没有就建,有了就把自己的 jar 放进去。
 # 各段用的是同一次构建的产物:maven 里的 jar 与玩家下到的 jar 是同一份字节。
 #
 # 中途失败了,在这次运行的页面点 "Re-run failed jobs"——只重跑失败的那几路,发出去的不会重发。
@@ -54,7 +57,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
         with:
-          fetch-depth: 0 # 要看全部 tag:判重,以及找上一个版本写更新日志
+          fetch-depth: 0 # 要看全部 tag(判重)与默认分支(更新日志在那里)
 
       - name: Read what this branch releases
         id: facts
@@ -91,6 +94,24 @@ jobs:
             echo "page=v$release"
             echo "java=$(prop java_version)"
           } >> "$GITHUB_OUTPUT"
+
+      # 官网只用中文;GitHub、Modrinth 与 CurseForge 上英文在前、中文在后。
+      - name: Read the changelog
+        shell: bash
+        env:
+          VERSION: ${{ steps.facts.outputs.version }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          set -euo pipefail
+          mkdir -p build
+          for lang in zh en; do
+            file="changelogs/${VERSION}.${lang}.md"
+            if ! git show "origin/${DEFAULT_BRANCH}:${file}" > "build/changelog.${lang}.md"; then
+              echo "::error::${DEFAULT_BRANCH} 分支上没有 ${file},写好推上去再发"
+              exit 1
+            fi
+          done
+          { cat build/changelog.en.md; printf '\n---\n\n'; cat build/changelog.zh.md; } > build/changelog.md
 
       # 能不能发,判据是 Build 工作流对这个提交的结论。这里不再跑一遍测试。
       - name: Require a green Build on this commit
@@ -138,32 +159,6 @@ jobs:
         shell: bash
         run: echo "loaders=$(ls build/release | jq -R . | jq -cs .)" >> "$GITHUB_OUTPUT"
 
-      # 更新日志:上一个版本以来的 feat 与 fix 提交。publish/release/ci/build 这几个 scope
-      # 改的是发版机制本身,玩家用不上,不收。
-      - name: Write changelog
-        shell: bash
-        env:
-          MC: ${{ steps.facts.outputs.mc }}
-        run: |
-          set -euo pipefail
-          prev="$(git describe --tags --abbrev=0 --match "v*-${MC}" --match "v*-${MC}-*" HEAD 2>/dev/null || true)"
-          if [ -z "$prev" ]; then
-            echo "Numen 在 MC ${MC} 上的第一个版本。" > build/changelog.md
-            exit 0
-          fi
-          section() {
-            local lines
-            lines="$(git log --no-merges --format=%s "${prev}..HEAD" \
-              | grep -E "^$1(\([^)]*\))?!?: " \
-              | grep -vE "^$1\((publish|release|ci|build)\)" \
-              | sed -E "s/^$1(\([^)]*\))?!?: /- /" \
-              | awk '!seen[$0]++' || true)"
-            [ -z "$lines" ] || printf '### %s\n\n%s\n\n' "$2" "$lines"
-          }
-          { section feat 新功能; section fix 修复; } > build/changelog.md
-          [ -s build/changelog.md ] || echo "维护更新。" > build/changelog.md
-          cat build/changelog.md
-
       - name: Keep the jars and changelog for the next jobs
         uses: actions/upload-artifact@v7
         with:
@@ -171,6 +166,7 @@ jobs:
           path: |
             build/release/
             build/changelog.md
+            build/changelog.zh.md
           if-no-files-found: error
           overwrite: true
 
@@ -311,7 +307,7 @@ jobs:
           done
 
           release="$(jq -n --arg mc "$MC" --arg version "$VERSION" --arg channel "$CHANNEL" --arg commit "$GITHUB_SHA" \
-            --rawfile changelog build/changelog.md --argjson files "$files" \
+            --rawfile changelog build/changelog.zh.md --argjson files "$files" \
             '{$mc, $version, $channel, $commit, $changelog, $files}')"
           # releases.concurrent:上一次请求还在登记(多半是超时后重发的),等它完再问一遍,已经登记好的会原样返回。
           # 其余的拒绝重试也没用,直接失败。
@@ -342,7 +338,6 @@ jobs:
           PAGE: ${{ needs.build.outputs.page }}
           RELEASE: ${{ needs.build.outputs.release }}
           CHANNEL: ${{ inputs.channel }}
-          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
         run: |
           set -euo pipefail
           exists() { gh release view "$PAGE" > /dev/null 2>&1; }
@@ -353,9 +348,5 @@ jobs:
             || gh release create "$PAGE" --verify-tag --title "numen ${RELEASE}" \
                  --notes-file build/changelog.md "${flags[@]}" \
             || exists
-          # 默认分支是开发主线,更新日志最全。
-          if [ "$GITHUB_REF_NAME" = "$DEFAULT_BRANCH" ]; then
-            gh release edit "$PAGE" --notes-file build/changelog.md
-          fi
           # 重跑时同名的 jar 换成这一次的。
           gh release upload "$PAGE" build/release/*/*.jar --clobber
