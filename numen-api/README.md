@@ -183,7 +183,7 @@ dependencies {
 gh workflow run publish.yml --ref 26.1.2 -f channel=beta
 ```
 
-一次运行把两头发完：构建一次；制品推到 numen-maven 给开发者，打上 `v<版本>-<MC>[-beta]` 的 tag 把这个版本钉在这个提交上；jar 传到 Modrinth 和 CurseForge 给玩家；最后建 GitHub Release。更新日志取上一个版本以来的 `feat` / `fix` 提交。这个版本在这个 MC 上发过、或者这个提交的 Build 不是绿的，都会在动手之前停下。中途失败就在那次运行上点 Re-run failed jobs，只重跑失败的那几路。
+一次运行把两头发完：构建一次；制品推到 numen-maven 给开发者，打上 `v<版本>-<MC>[-beta]` 的 tag 把这个版本钉在这个提交上；jar 传到 Modrinth 和 CurseForge 给玩家；最后放进这个版本的 GitHub Release（`v<版本>[-beta]`，各 MC 版本的 jar 都在同一个里）。更新日志取上一个版本以来的 `feat` / `fix` 提交。这个版本在这个 MC 上发过、或者这个提交的 Build 不是绿的，都会在动手之前停下。中途失败就在那次运行上点 Re-run failed jobs，只重跑失败的那几路。
 
 ---
 
