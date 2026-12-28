@@ -95,7 +95,7 @@ final class Draft extends EditedView {
      * (准入里问)就放得下。不往身体那一刻占着的格里放。
      */
     boolean place(BlockPos pos, int bx, double feetY, int bz) {
-        if (Clearance.occupies(body, bx, feetY, bz, pos)) {
+        if (Clearance.occupies(body.height(), bx, feetY, bz, pos)) {
             return fail(pos, Reason.OCCUPIED);
         }
         BlockState current = getBlockState(pos);

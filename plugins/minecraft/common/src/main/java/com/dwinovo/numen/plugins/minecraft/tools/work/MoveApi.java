@@ -77,7 +77,8 @@ public final class MoveApi {
             + "allows.")
     @Note("Walking to a dropped item (an Item of `minecraft.entities(\"item\")`, or its id) ends where you pick it up: "
             + "it goes into your inventory as you get there, once its pickup_delay has run out and when you have room "
-            + "for it.")
+            + "for it. The result tells the walk, not what you picked up; `minecraft.room_for(item.item)` tells "
+            + "beforehand whether it fits.")
     @Note("With creative flight on it still walks: if you are flying when it starts it first comes down to the ground "
             + "(the account says so) and goes on from there.")
     @Note("Sitting in a boat, it sails to the water nearest the place; a place on land ends at the shore, still sitting "
@@ -86,7 +87,8 @@ public final class MoveApi {
             + "needs you to step off first. While you ride something, `riding` in <state> names it.")
     @Note("A Pos, Block or list of Blocks that can't be stood in, used or reached as asked, or an Entity that is gone, fails "
             + "at once with the reason and nothing starts.")
-    @SeeAlso({"minecraft.fly", "minecraft.glide", "minecraft.move_away", "minecraft.follow", "minecraft.dismount", "numen.stop"})
+    @SeeAlso({"minecraft.fly", "minecraft.glide", "minecraft.move_away", "minecraft.follow", "minecraft.dismount", "minecraft.room_for",
+            "numen.stop"})
     public static Job<Walked> walk(ServerCall call, Walk args) {
         return Job.of(new MoveToTaskRecord(call, Arrival.to(args.where(), args.distance().orElse(null)), Travel.WALK));
     }
