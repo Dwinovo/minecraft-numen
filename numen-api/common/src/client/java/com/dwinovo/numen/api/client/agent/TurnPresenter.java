@@ -39,8 +39,6 @@ final class TurnPresenter {
     private final UUID entityUuid;
     /** 内核此刻的快照:打字机看"是不是在等模型",说话位看"是不是在输出"。 */
     private final Supplier<LoopStatus> status;
-    /** 人设名(可空);说话人显示名的第一优先。 */
-    private final Supplier<String> personaName;
 
     /**
      * 本同伴的流式语音管线,懒创建:首次在声线库里 resolve 到这个 UUID 的
@@ -64,11 +62,9 @@ final class TurnPresenter {
     /** 说话状态翻转了往哪报:"大脑在想"服务端自己知道,这里只报朗读在不在放。 */
     private final Consumer<Boolean> speakingSink;
 
-    TurnPresenter(UUID entityUuid, Supplier<LoopStatus> status, Supplier<String> personaName,
-                  Consumer<Boolean> speakingSink) {
+    TurnPresenter(UUID entityUuid, Supplier<LoopStatus> status, Consumer<Boolean> speakingSink) {
         this.entityUuid = entityUuid;
         this.status = status;
-        this.personaName = personaName;
         this.speakingSink = speakingSink;
     }
 
@@ -121,12 +117,9 @@ final class TurnPresenter {
         }
     }
 
-    /** 说话人显示名:人设名优先,否则花名册名。 */
-    String speakerName() {
-        String persona = personaName.get();
-        return persona != null && !persona.isBlank()
-                ? persona
-                : String.valueOf(NumenRoster.instance().name(entityUuid));
+    /** 说话人显示名:她在花名册上的名字,与面板、联系人里的是同一个。人设是可以随时换的设定,不是名字。 */
+    private String speakerName() {
+        return String.valueOf(NumenRoster.instance().name(entityUuid));
     }
 
     // ---- 一次调模型 ----

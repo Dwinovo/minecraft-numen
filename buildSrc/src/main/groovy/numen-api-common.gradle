@@ -160,6 +160,7 @@ tasks.register('apiJar', Jar) {
     include 'com/dwinovo/numen/api/describe/**'         // "这是什么"的回答者(方块、实体、物品同一个样子)、问一圈的那一处与回答写成一行短话的那一处——插件自己写的"看"问同一处
     include 'com/dwinovo/numen/api/gear/**'
     include 'com/dwinovo/numen/api/plugin/PluginRoster*.class'  // NumenPlugins.admit 的参数类型 Source;联动型插件(含 Numen 的闸门)用它报到
+    include 'com/dwinovo/numen/api/plugin/TargetMod*.class'     // 联动的目标模组与最低版本:NumenPlugins.admit 与 registerForClientMod 的参数
     include 'com/dwinovo/numen/api/NumenPaths*.class'  // config/numen/ 的唯一答案(NumenApi.configDir 背后那个)
     include 'com/dwinovo/numen/api/agent/tool/api/**'  // per-call tool context
     include 'com/dwinovo/numen/api/agent/tool/**'      // tool contract + registration + Schema
@@ -182,6 +183,7 @@ tasks.register('apiJar', Jar) {
     include 'com/dwinovo/numen/api/entity/Mouse*.class'         // 鼠标(指名哪一格、哪只实体,左键挖、右键用,动手之前过权限层)、
     include 'com/dwinovo/numen/api/entity/BlockWriter*.class'   // 直接往一格里写方块状态的手(建造用),和鼠标并列,写之前过权限层、
     include 'com/dwinovo/numen/api/entity/ClickActions*.class'  // "这一下右键会对世界做什么"的回答者(Questions.CLICK):模组的放置类物品登记在这里,鼠标按之前照它问权限层、
+    include 'com/dwinovo/numen/api/entity/GridRecipe*.class'    // "让合成格出这条配方有什么办法"的回答者(Questions.GRID_RECIPE):管选配方的模组登记在这里、
     include 'com/dwinovo/numen/api/entity/Physics*.class'       // 每刻的物理步进、
     include 'com/dwinovo/numen/api/entity/Hotbar*.class'        // 换手(数字键/中键/F 键),
     include 'com/dwinovo/numen/api/entity/ClientPackets*.class' // 客户端会发的那些包(界面里的钮、写字、交易、起床),

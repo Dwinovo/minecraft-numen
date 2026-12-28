@@ -4,6 +4,7 @@ import com.dwinovo.numen.api.voice.VoiceProfile;
 import org.junit.jupiter.api.Test;
 
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -39,6 +40,7 @@ class TtsBackendsTest {
     @Test
     void aServiceNeedsAKeyExactlyWhenItsFormHasTheKeyField() {
         assertTrue(TtsBackends.of("doubao").needsKey());
+        assertTrue(TtsBackends.of("deepseek").needsKey());
         assertFalse(TtsBackends.of("gpt_sovits").needsKey(), "本地推理服务不用 key");
     }
 
@@ -47,6 +49,7 @@ class TtsBackendsTest {
         assertEquals(DoubaoTts.DEFAULT_RESOURCE_ID, listed("{\"backend\":\"doubao\",\"voice\":\"v\"}"));
         assertEquals(DashScopeTts.DEFAULT_MODEL, listed("{\"backend\":\"dashscope\"}"));
         assertEquals(MimoTts.DEFAULT_MODEL, listed("{\"backend\":\"mimo\"}"));
+        assertEquals(DeepSeekTts.DEFAULT_VOICE, listed("{\"backend\":\"deepseek\"}"));
         assertEquals("seed-tts-1.0", listed("{\"backend\":\"doubao\",\"model\":\"seed-tts-1.0\",\"voice\":\"v\"}"));
     }
 
@@ -62,5 +65,11 @@ class TtsBackendsTest {
 
         assertTrue(new SpokenVoice(v3, "k").createBackend() instanceof DoubaoTts3);
         assertTrue(new SpokenVoice(v2, "k").createBackend() instanceof DoubaoTts);
+    }
+
+    @Test
+    void aServiceWithoutAModelParameterHasNoModelField() {
+        assertEquals(List.of(TtsBackends.Part.KEY, TtsBackends.Part.VOICE),
+                TtsBackends.of("deepseek").fields().stream().map(TtsBackends.Field::part).toList());
     }
 }

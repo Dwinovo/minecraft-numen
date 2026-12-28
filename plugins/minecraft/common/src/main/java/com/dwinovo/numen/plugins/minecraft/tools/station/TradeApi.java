@@ -17,6 +17,7 @@ import com.dwinovo.numen.api.sdk.SeeAlso;
 import com.dwinovo.numen.api.sdk.ServerCall;
 import com.dwinovo.numen.script.ApiError;
 import com.dwinovo.numen.script.ErrorKind;
+import com.dwinovo.numen.plugins.minecraft.tools.BlockActionOps;
 import com.dwinovo.numen.plugins.minecraft.task.station.StationTaskRecord.Deed;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.npc.VillagerDataHolder;
@@ -82,7 +83,8 @@ public final class TradeApi {
 
     @Fn("Every trade a villager or wandering trader offers.")
     @Example("for _, o in ipairs(minecraft.trade_offers(\"villager@3f9a1c\").offers) do print(o.offer, o.gives.item, o.sold_out) end")
-    @Note("Walks up to the trader when it is out of reach, reads its trades and steps back out of the trade; nothing "
+    @Note(BlockActionOps.STAND_FIRST)
+    @Note("Reads the trader's trades and steps back out of the trade; nothing "
             + "is bought.")
     @SeeAlso("minecraft.trade")
     public static Pending<TradeOffers> tradeOffers(ServerCall call, Trader args) {
@@ -103,7 +105,8 @@ public final class TradeApi {
     @Fn("Make one of a trader's trades, once or several times, paying from your inventory.")
     @Example("minecraft.trade(\"villager@3f9a1c\", 1)")
     @Example("local b = minecraft.trade(\"villager@3f9a1c\", 2, 4) print(b.trades, b.got.count)")
-    @Note("Walks up to the trader when it is out of reach and makes the trade times times; what you get goes into "
+    @Note(BlockActionOps.STAND_FIRST)
+    @Note("Makes the trade times times; what you get goes into "
             + "your inventory.")
     @Note("Returns how many trades were made and what you got. It makes fewer than asked, and says why in stopped, "
             + "when the trade sells out or your payment runs out on the way. It fails when not even one can be made, "
@@ -173,7 +176,7 @@ public final class TradeApi {
                     stopped = offer.isOutOfStock() ? "sold out" : "out of payment";
                     break;
                 }
-                if (room(menu, her, result) < result.getCount()) {
+                if (PlayerInv.room(menu, her.getInventory(), result) < result.getCount()) {
                     throw new ApiError(ErrorKind.FAILED, "your inventory has no room for " + StackLabel.brief(her, result)
                             + " x" + result.getCount() + (made == 0 ? "" : " (after " + made + " of " + times
                             + " trades, which got you " + got + ")"), null);
@@ -219,23 +222,6 @@ public final class TradeApi {
         if (count > 0) {
             into.add(count + " " + StackLabel.brief(her, cost));
         }
-    }
-
-    /** 她背包里还放得下几件这种东西:空格按一整叠算,同样东西没满的格算它还差的。 */
-    private static int room(MerchantMenu menu, NumenPlayer her, ItemStack stack) {
-        int room = 0;
-        for (Slot slot : menu.slots) {
-            if (slot.container != her.getInventory()) {
-                continue;
-            }
-            ItemStack there = slot.getItem();
-            if (there.isEmpty()) {
-                room += slot.getMaxStackSize(stack);
-            } else if (ItemStack.isSameItemSameTags(there, stack)) {
-                room += slot.getMaxStackSize(there) - there.getCount();
-            }
-        }
-        return room;
     }
 
     /** 光标上的东西点进她的背包:先并进同样东西没满的格,再放空格,像玩家自己一格格点的那样。 */
