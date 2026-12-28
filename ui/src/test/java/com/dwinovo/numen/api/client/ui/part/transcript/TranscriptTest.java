@@ -300,4 +300,36 @@ class TranscriptTest {
         assertEquals("p1", transcript.pictureAt(first.x() + 1, first.y() + 1).id());
         assertNull(transcript.pictureAt(first.x() + 49, first.y() + 1), "两张之间的缝不认");
     }
+
+    @Test
+    void scrollingDownAtTopDoesNotFireReachedTopAndEmptyScrollDoesNotCrash() {
+        Transcript.Speaker ember = speaker("c:ember", null);
+        List<Transcript.Block> many = new ArrayList<>();
+        for (int i = 0; i < 30; i++) many.add(hers(ember, "line " + i, i));
+        draw(model(many, false, 30, null), 0);
+        transcript.scroll(1000);
+        assertEquals(List.of("top"), events);
+        events.clear();
+        transcript.scroll(0);
+        assertTrue(events.isEmpty());
+        transcript.scroll(-1);
+        assertTrue(events.isEmpty());
+    }
+
+    @Test
+    void removedProcessAndChecklistEntriesAreCleanedUp() {
+        Transcript.Speaker ember = speaker("c:ember", null);
+        ProcessBlock pb = new ProcessBlock(() -> {});
+        pb.syncPresence(List.of(new Transcript.Process(ember, "p1",
+                new Transcript.Head("Done", false, "0:01", false), List.of(), -1)), false, 0);
+        ChecklistBlock cb = new ChecklistBlock();
+        java.util.Set<String> live = new java.util.HashSet<>();
+        cb.settle(new Transcript.Checklist(ember, "c1", "Plan",
+                List.of(new Transcript.CheckItem("step", Transcript.Check.DONE)), 0), false, 0, live);
+        assertEquals(1, cb.tickedSize());
+        cb.retainKeys(java.util.Set.of());
+        assertEquals(0, cb.tickedSize());
+        pb.syncPresence(List.of(), false, 1000);
+        assertEquals(0, pb.layerMapSize());
+    }
 }
