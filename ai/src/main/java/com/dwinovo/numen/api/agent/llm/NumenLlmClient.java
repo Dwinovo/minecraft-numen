@@ -146,7 +146,9 @@ public final class NumenLlmClient {
      *                       empty = no tools field, e.g. for summarization calls)
      * @param systemPrompt   prepended automatically — pass empty / null to skip
      * @param sessionId      stable id of the conversation (the companion's uuid), for protocols that route
-     *                       cache lookups by a client key; null = none
+     *                       cache lookups by a client key and for providers that require a per-conversation
+     *                       session header; null = none (a provider requiring one gets a fresh one-shot id
+     *                       for that request's header only)
      * @param cancel         cancelling it closes the stream: {@code onDelta} is not called again,
      *                       nothing is retried, and the future fails with
      *                       {@link java.util.concurrent.CancellationException}

@@ -9,6 +9,7 @@ import com.google.gson.JsonObject;
 import java.net.URI;
 import java.util.Locale;
 import java.util.Map;
+import java.util.UUID;
 
 /**
  * 认出一个端点的兼容项:<b>全仓唯一按厂家 id 和地址分支的地方</b>。
@@ -85,15 +86,19 @@ public final class Compats {
 
     /**
      * 按厂家要求的对话会话报头:OpenCode Go 用 {@code x-opencode-session} 做路由与 prompt cache 亲和。
-     * 没有会话号(如连通性测试)不带;和别的兼容项一样按厂家 id 与接口地址认出,只在这一处。
+     * 有会话号就用它;没有(如连通性测试这类一次性请求)时现生成一个一次性 UUID,只用于这次请求的报头,
+     * 不写进请求体、不落盘,也不带到后续请求。和别的兼容项一样按厂家 id 与接口地址认出,只在这一处。
      */
     public static Map<String, String> sessionHeaders(String vendorId, String baseUrl, String sessionId) {
-        if (sessionId == null || sessionId.isBlank()) return Map.of();
         String id = vendorId == null ? "" : vendorId;
         String url = baseUrl == null ? "" : baseUrl;
         boolean opencodeGo = id.equals("opencode-go")
                 || ("opencode.ai".equals(hostOf(url)) && url.contains("/inference/go/"));
-        return opencodeGo ? Map.of("x-opencode-session", sessionId) : Map.of();
+        if (!opencodeGo) return Map.of();
+        String session = sessionId == null || sessionId.isBlank()
+                ? UUID.randomUUID().toString()
+                : sessionId;
+        return Map.of("x-opencode-session", session);
     }
 
     private static boolean flag(JsonObject o, String key, boolean fallback) {
