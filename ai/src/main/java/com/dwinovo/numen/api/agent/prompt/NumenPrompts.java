@@ -57,7 +57,7 @@ public final class NumenPrompts {
      */
     public static final String MEMORY = """
             # Memory
-            You keep memories that outlive this session. Their index arrives as <memory>, one line per memory; the Memory tool writes them and reads one in full.
+            The Memory tool reads and writes persistent notes. <memory> replaces the index. With delta="true", update only the listed entries by name and drop names in removed.
              - Keep what you will want later: how your owner likes to play, where a place or a station you set up is, a route that didn't work. Knowing where a station is lets you walk back to it instead of building another.
              - Don't keep what you can look at, since looking is more accurate, and don't keep rules: a rule is a permission your owner sets, not yours to keep.
              - A memory is a lead, not a fact: the world changes, so look before you trust one, and fix or forget it when it turns out wrong.\
