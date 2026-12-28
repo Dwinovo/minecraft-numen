@@ -44,6 +44,8 @@ public final class ClientCompanions {
     private static final Set<String> SERVER_KINDS = Set.of(com.dwinovo.numen.api.owner.Libraries.SKIN,
             com.dwinovo.numen.api.owner.Libraries.SKIN_FILES, com.dwinovo.numen.api.owner.Libraries.PERMISSION,
             com.dwinovo.numen.api.owner.Libraries.PLUGIN);
+    static final List<String> PRELOAD_LIBRARIES = List.of(LibraryDesk.PERSONA, LibraryDesk.PROVIDER, LibraryDesk.PREFS,
+            LibraryDesk.SKILL, LibraryDesk.VOICE, LibraryDesk.NOTES, LibraryDesk.SCHEDULES, LibraryDesk.MCP_CLIENT);
 
     private static final Map<UUID, Entry> COMPANIONS = new HashMap<>();
     private static final Transcripts TRANSCRIPTS = new Transcripts();
@@ -235,10 +237,13 @@ public final class ClientCompanions {
     static void onHelloAck(HelloAckPayload p) {
         served = true;
         ClientSeats.open(viewer());
-        // 召唤卡、设置页要用的这几张表先要来;页面打开时再要一次拿最新的
-        for (String kind : List.of(LibraryDesk.PERSONA, LibraryDesk.PROVIDER, LibraryDesk.PREFS, LibraryDesk.SKILL,
-                LibraryDesk.NOTES, LibraryDesk.SCHEDULES, LibraryDesk.MCP_CLIENT)) {
-            LIBRARY.ask(kind);
+        // 召唤卡、设置页和她说话要用的表先要来;页面打开时再要一次拿最新的
+        preloadLibraries(LIBRARY);
+    }
+
+    static void preloadLibraries(LibraryTables tables) {
+        for (String kind : PRELOAD_LIBRARIES) {
+            tables.ask(kind);
         }
     }
 
