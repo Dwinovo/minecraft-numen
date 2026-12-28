@@ -26,6 +26,7 @@ public final class MaidEvents {
     static final String DIED = "maid_died";
     static final String FED = "maid_fed_you";
 
+    /** 联动没接上(车万女仆不够新、服主关了它)是 null。 */
     private static NumenApi numen;
 
     private MaidEvents() {}
@@ -58,9 +59,11 @@ public final class MaidEvents {
     /**
      * 一只女仆喂了主人一口({@code eaten} 是喂的那一样),吃下去之后调:连同她此刻的饱食度与血量一起报。只报她——女仆的主人
      * 是真玩家时什么都不做。
+     *
+     * <p>喂食那段 mixin 只看车万女仆在不在场,不经联动的闸门;联动没接上时它照样会调到这里,那时没有人可报。
      */
     public static void fed(Player owner, Item eaten) {
-        if (!(owner instanceof NumenPlayer her)) {
+        if (numen == null || !(owner instanceof NumenPlayer her)) {
             return;
         }
         Map<String, String> attrs = new LinkedHashMap<>();

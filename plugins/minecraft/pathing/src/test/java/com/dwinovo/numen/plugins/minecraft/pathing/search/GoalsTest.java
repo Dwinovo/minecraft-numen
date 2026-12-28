@@ -8,6 +8,7 @@ import org.junit.jupiter.api.Test;
 import com.dwinovo.numen.plugins.minecraft.pathing.Fixtures;
 import com.dwinovo.numen.plugins.minecraft.pathing.TestWorld;
 import com.dwinovo.numen.plugins.minecraft.pathing.Vanilla;
+import com.dwinovo.numen.plugins.minecraft.pathing.world.BodyStats;
 import com.dwinovo.numen.plugins.minecraft.pathing.world.Kinematics;
 import com.dwinovo.numen.plugins.minecraft.pathing.plan.CostModel;
 import com.dwinovo.numen.plugins.minecraft.pathing.plan.Stance;
@@ -16,12 +17,15 @@ import com.dwinovo.numen.plugins.minecraft.pathing.spec.PositionCosts.Use;
 import com.dwinovo.numen.plugins.minecraft.pathing.spec.RouteSpec;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.world.entity.EntityDimensions;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.AABB;
 
 import static com.dwinovo.numen.plugins.minecraft.pathing.Fixtures.PACE;
 import static com.dwinovo.numen.plugins.minecraft.pathing.Vanilla.SURVIVAL;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -100,6 +104,22 @@ class GoalsTest {
         Goal sphere = Goals.within(Goals.at(CENTER), 3, 5);
         assertTrue(sphere.contains(4, 64, 0, null));
         assertFalse(sphere.contains(4, 90, 0, null));
+    }
+
+    /** 不占着一格:脚与头都不在里面才算;与距离范围一起用时,范围里挖掉这些格,方向与估价还是范围的。 */
+    @Test
+    void aStopKeepsFeetAndHeadOutOfTheCellsToKeepClear() {
+        Goal clear = Goals.clearOf(it.unimi.dsi.fastutil.longs.LongSet.of(BlockPos.asLong(4, 64, 0)));
+        assertFalse(clear.contains(4, 64, 0, null), "脚在里面");
+        assertFalse(clear.contains(4, 63, 0, null), "头在里面");
+        assertTrue(clear.contains(4, 65, 0, null), "站在它上面");
+        Goal ring = Goals.within(COLUMN, 3, 5);
+        Goal both = Goals.allOf(java.util.List.of(ring, clear));
+        assertFalse(both.contains(4, 64, 0, null));
+        assertTrue(both.contains(5, 64, 0, null));
+        assertFalse(both.contains(9, 64, 0, null));
+        assertEquals(ring.estimate(9, 64, 0, PACE), both.estimate(9, 64, 0, PACE));
+        assertNull(both.endCells());
     }
 
     /** 离一格的距离范围:终点格就是范围里的每一格,交出的高度范围盖得住它们;没有边或枚举不动的没有。 */
@@ -185,6 +205,28 @@ class GoalsTest {
     void getAwayNeedsSomethingToGetAwayFromAndRadiiAreNotNegative() {
         assertThrows(IllegalArgumentException.class, () -> Goals.awayFrom(List.of()));
         assertThrows(IllegalArgumentException.class, () -> new Threat(0, 64, 0, -1));
+    }
+
+    // ==================== 目标是值 ====================
+
+    /**
+     * 去处没动,身体只是走得快慢、跳得高低、鞋换了,重编出来的还是同一个目标;够得到多远、眼睛多高变了,到没到的判据就变了,
+     * 是另一个目标。
+     */
+    @Test
+    void aGoalIsTheSameAsLongAsWhatCountsAsArrivingIsTheSame() {
+        BodyStats moving = new BodyStats(EntityDimensions.scalable(0.6F, 1.8F), 1.62F, 1.0, 0.5, 0.04,
+                0.1 * 1.3F / Kinematics.SPRINT_MULTIPLIER, 4.5, true, true);
+        AABB mob = new AABB(3.2, 64, 0.2, 3.8, 65.95, 0.8);
+        assertEquals(Goals.touch(mob, SURVIVAL, 3), Goals.touch(mob, moving, 3));
+        assertEquals(Goals.reach(CENTER, SURVIVAL), Goals.reach(CENTER, moving));
+
+        BodyStats crouched = new BodyStats(EntityDimensions.scalable(0.6F, 1.5F), 1.27F, 0.6, 0.42F, 0.08, 0.1, 4.5,
+                false, false);
+        assertNotEquals(Goals.touch(mob, SURVIVAL, 3), Goals.touch(mob, crouched, 3), "眼睛矮了,够得着它的站位不同");
+        assertNotEquals(Goals.touch(mob, SURVIVAL, 3), Goals.touch(mob, SURVIVAL, 4), "手长了");
+        assertNotEquals(Goals.touch(mob, SURVIVAL, 3), Goals.touch(mob.move(0.1, 0, 0), SURVIVAL, 3), "它挪了");
+        assertNotEquals(Goals.reach(CENTER, SURVIVAL), Goals.reach(CENTER, Vanilla.CREATIVE), "创造模式的手更长");
     }
 
     // ==================== 够着一格 ====================
