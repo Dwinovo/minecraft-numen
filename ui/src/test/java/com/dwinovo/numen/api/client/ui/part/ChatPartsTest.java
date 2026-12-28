@@ -179,15 +179,17 @@ class ChatPartsTest {
         @Override public void edit() { events.add("edit"); }
         @Override public void close() { events.add("close"); }
         @Override public void pickModel(String choiceId) { events.add("model " + choiceId); }
+        @Override public void pickPersona(String choiceId) { events.add("persona " + choiceId); }
         @Override public void voice() { events.add("voice"); }
         @Override public void permissions() { events.add("permissions"); }
     };
 
     private ProfilePane.Model pane() {
         return new ProfilePane.Model("a", her(), "Ember", "Online", List.of(new ProfilePane.Details(
-                "Persona", "None", "Model", "haiku", "Voice", "None", "Permissions", "6 allow",
+                "Persona", "None", List.of(), "Model", "haiku",
                 List.of(new ProfilePane.Choice("p1", "haiku", "", null, true),
-                        new ProfilePane.Choice("p2", "sonnet", "High", null, false)))),
+                        new ProfilePane.Choice("p2", "sonnet", "High", null, false)),
+                "Voice", "None", "Permissions", "6 allow")),
                 "Close", null);
     }
 
@@ -208,6 +210,25 @@ class ChatPartsTest {
         assertEquals("sonnet · High", frame.tipAt(350, 180));
         assertTrue(surface.texts.contains("High"), "a profile's thinking level sits under its name");
         assertEquals(0, surface.scissorDepth);
+    }
+
+    @Test
+    void thePersonaRowUnfoldsItsChoicesInPlace() {
+        ProfilePane pane = new ProfilePane();
+        ProfilePane.Model model = new ProfilePane.Model("a", her(), "Ember", "Online", List.of(new ProfilePane.Details(
+                "Persona", "Default", List.of(new ProfilePane.Choice(null, "Default", "", null, true),
+                        new ProfilePane.Choice("my:x", "Ember", "", null, false)),
+                "Model", "haiku", List.of(), "Voice", "None", "Permissions", "6 allow")), "Close", null);
+        frame.begin(surface, PAL, 0, 0, 0);
+        pane.render(frame, model, 0, 0, PW, PH, ProfilePane.WIDTH, paneEvents);
+        assertTrue(frame.click(350, 115));   // 点"人设":展开
+        for (long now : new long[] {16, 16 + Ease.T3}) {
+            frame.begin(surface, PAL, 0, 0, now);
+            pane.render(frame, model, 0, 0, PW, PH, ProfilePane.WIDTH, paneEvents);
+        }
+        assertTrue(frame.click(350, 159));   // 第二个人设
+        assertTrue(frame.click(350, 115));   // 再点"人设":收起
+        assertEquals(List.of("persona my:x"), events);
     }
 
     @Test
