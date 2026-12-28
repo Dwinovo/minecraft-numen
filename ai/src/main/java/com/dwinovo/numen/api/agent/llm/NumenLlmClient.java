@@ -5,6 +5,7 @@ import com.dwinovo.numen.api.agent.http.CancelToken;
 import com.dwinovo.numen.api.agent.http.HttpLlmTransport;
 import com.dwinovo.numen.api.agent.provider.Usage;
 import com.dwinovo.numen.api.agent.provider.AssistantTurn;
+import com.dwinovo.numen.api.agent.provider.Compats;
 import com.dwinovo.numen.api.agent.provider.IToolSpec;
 import com.dwinovo.numen.api.agent.provider.LlmProvider;
 import com.dwinovo.numen.api.agent.provider.LlmToolCall;
@@ -14,6 +15,7 @@ import com.google.gson.JsonObject;
 
 import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
 
@@ -182,7 +184,9 @@ public final class NumenLlmClient {
         // -- 3. Stream the response into an accumulator.
         long t0 = System.nanoTime();
         StreamAccumulator acc = new StreamAccumulator();
-        return transport.postSse(fullUrl, endpoint.apiKey(), body, chunk -> {
+        Map<String, String> sessionHeaders = Compats.sessionHeaders(
+                endpoint.providerId(), endpoint.baseUrl(), sessionId);
+        return transport.postSse(fullUrl, endpoint.apiKey(), body, sessionHeaders, chunk -> {
             try {
                 int contentFrom = acc.content.length();
                 int reasoningFrom = acc.reasoning.length();

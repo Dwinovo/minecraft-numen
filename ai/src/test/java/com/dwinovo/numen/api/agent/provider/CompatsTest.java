@@ -10,6 +10,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
+import java.util.Map;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -97,6 +99,19 @@ class CompatsTest {
                 .anthropicCacheControl());
         assertTrue(((ChatCompat) Compats.resolve(Api.CHAT, "custom", "m", "http://x/v1", none,
                 json("{\"anthropic_cache_control\":true}"))).anthropicCacheControl());
+    }
+
+    @Test
+    void openCodeGoGetsItsConversationSessionHeader() {
+        String openai = "https://opencode.ai/inference/go/openai/v1";
+        assertEquals(Map.of("x-opencode-session", "conv-1"),
+                Compats.sessionHeaders("opencode-go", openai, "conv-1"));
+        assertEquals(Map.of("x-opencode-session", "conv-1"),
+                Compats.sessionHeaders("custom", "https://opencode.ai/inference/go/anthropic/v1", "conv-1"));
+        assertTrue(Compats.sessionHeaders("opencode-go", openai, null).isEmpty());
+        assertTrue(Compats.sessionHeaders("opencode-go", openai, "  ").isEmpty());
+        assertTrue(Compats.sessionHeaders("custom", "https://opencode.ai/inference/openai/v1", "conv-1").isEmpty());
+        assertTrue(Compats.sessionHeaders("openai", "https://api.openai.com/v1", "conv-1").isEmpty());
     }
 
     @Test
