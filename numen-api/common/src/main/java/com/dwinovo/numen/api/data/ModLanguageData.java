@@ -73,6 +73,7 @@ public final class ModLanguageData {
         public static final String GUI_PROVIDERS_THINKING_OFF       = "numen.gui.providers.thinking.off";
         public static final String GUI_PROVIDERS_THINKING_ON        = "numen.gui.providers.thinking.on";
         public static final String GUI_PROVIDERS_THINKING_AT        = "numen.gui.providers.thinking.at";
+        public static final String GUI_PROVIDERS_REASONING          = "numen.gui.providers.reasoning";
         public static final String GUI_PROVIDERS_NOTE_AUTO = "numen.gui.providers.note.auto";
         public static final String GUI_PROVIDERS_NOTE_OFF = "numen.gui.providers.note.off";
         public static final String GUI_PROVIDERS_NOTE_ON = "numen.gui.providers.note.on";
@@ -495,6 +496,7 @@ public final class ModLanguageData {
         public static final String VOICE_DELETE_CONFIRM = "numen.voice.delete_confirm";
         public static final String VOICE_FORM_NAME      = "numen.voice.form_name";
         public static final String VOICE_BACKEND_OPENAI  = "numen.voice.backend_openai";
+        public static final String VOICE_BACKEND_DEEPSEEK = "numen.voice.backend_deepseek";
         public static final String VOICE_BACKEND_SOVITS  = "numen.voice.backend_sovits";
         public static final String VOICE_BACKEND_MINIMAX = "numen.voice.backend_minimax";
         public static final String VOICE_BACKEND_FISH    = "numen.voice.backend_fish";
@@ -510,6 +512,7 @@ public final class ModLanguageData {
         public static final String VOICE_FORM_DOUBAO_RESOURCE = "numen.voice.form_doubao_resource";
         public static final String VOICE_FORM_DOUBAO_SPEAKER = "numen.voice.form_doubao_speaker";
         public static final String VOICE_FORM_KEY_OPENAI  = "numen.voice.form_key_openai";
+        public static final String VOICE_FORM_KEY_DEEPSEEK = "numen.voice.form_key_deepseek";
         public static final String VOICE_FORM_KEY_MINIMAX = "numen.voice.form_key_minimax";
         public static final String VOICE_FORM_KEY_FISH    = "numen.voice.form_key_fish";
         public static final String VOICE_FORM_KEY_DASHSCOPE = "numen.voice.form_key_dashscope";
@@ -592,6 +595,7 @@ public final class ModLanguageData {
         public static final String PLUGIN_LOADED            = "numen.plugin.loaded";
         public static final String PLUGIN_DISABLED          = "numen.plugin.disabled";
         public static final String PLUGIN_CLIENT_ABSENT     = "numen.plugin.client_absent";
+        public static final String PLUGIN_TARGET_TOO_OLD    = "numen.plugin.target_too_old";
         public static final String PLUGIN_FAILED            = "numen.plugin.failed";
         public static final String PLUGIN_VERSION           = "numen.plugin.version";
         public static final String PLUGIN_AUTHORS           = "numen.plugin.authors";
@@ -777,10 +781,12 @@ public final class ModLanguageData {
         adder.add(Keys.STT_NAV, "Voice input");
         // numen_stt.json 里内置服务商的名字与模型栏名写的是这些键(SttProviders.Option.label)
         adder.add("numen.stt.provider.siliconflow", "SiliconFlow");
+        adder.add("numen.stt.provider.deepseek", "DeepSeek");
         adder.add("numen.stt.provider.dashscope", "Alibaba Model Studio (realtime)");
         adder.add("numen.stt.provider.doubao", "Doubao Speech (Volcengine, realtime)");
         adder.add("numen.stt.provider.stepfun", "StepFun");
         adder.add("numen.stt.provider.stepfun_realtime", "StepFun (realtime)");
+        adder.add("numen.stt.provider.mimo", "Xiaomi MiMo");
         adder.add("numen.stt.provider.custom", "Custom (OpenAI-compatible)");
         adder.add("numen.stt.model_label.doubao", "Resource tier (billing mode)");
         adder.add(Keys.STT_MICROPHONE, "Microphone");
@@ -1174,6 +1180,7 @@ public final class ModLanguageData {
         adder.add(Keys.VOICE_DELETE_CONFIRM, "Delete voice \"%s\"? Companions bound to it fall silent.");
         adder.add(Keys.VOICE_FORM_NAME,      "Name (required)");
         adder.add(Keys.VOICE_BACKEND_OPENAI,  "OpenAI-compatible");
+        adder.add(Keys.VOICE_BACKEND_DEEPSEEK, "DeepSeek");
         adder.add(Keys.VOICE_BACKEND_SOVITS,  "GPT-SoVITS");
         adder.add(Keys.VOICE_BACKEND_MINIMAX, "MiniMax");
         adder.add(Keys.VOICE_BACKEND_FISH,    "Fish Audio");
@@ -1183,6 +1190,7 @@ public final class ModLanguageData {
         adder.add(Keys.VOICE_BACKEND_DOUBAO_3, "Doubao TTS 3.0 (Volcengine)");
         adder.add(Keys.VOICE_FORM_URL,       "Service URL");
         adder.add(Keys.VOICE_FORM_KEY_OPENAI,  "API Key");
+        adder.add(Keys.VOICE_FORM_KEY_DEEPSEEK, "API Key");
         adder.add(Keys.VOICE_FORM_KEY_MINIMAX, "API Key");
         adder.add(Keys.VOICE_FORM_KEY_FISH,    "API Key");
         adder.add(Keys.VOICE_FORM_KEY_DASHSCOPE, "API Key");
@@ -1244,6 +1252,7 @@ public final class ModLanguageData {
         adder.add(Keys.GUI_PROVIDERS_THINKING_OFF,      "Off");
         adder.add(Keys.GUI_PROVIDERS_THINKING_ON,       "On");
         adder.add(Keys.GUI_PROVIDERS_THINKING_AT,       "Thinking %s");
+        adder.add(Keys.GUI_PROVIDERS_REASONING,         "Supports thinking");
         adder.add(Keys.GUI_PROVIDERS_NOTE_AUTO, "Sends nothing; provider default");
         adder.add(Keys.GUI_PROVIDERS_NOTE_OFF, "No thinking");
         adder.add(Keys.GUI_PROVIDERS_NOTE_ON, "Provider decides the amount");
@@ -1276,7 +1285,7 @@ public final class ModLanguageData {
         adder.add(Keys.GUI_PROVIDERS_PICK_NO_TOOLS, "No tool calling (Numen can't use these)");
         adder.add(Keys.GUI_PROVIDERS_PICK_FREE, "Manual");
         adder.add(Keys.GUI_PROVIDERS_PICK_FREE_TITLE, "Use \"%s\"");
-        adder.add(Keys.GUI_PROVIDERS_PICK_FREE_DETAIL, "Not in the catalog; capabilities unknown, no thinking option");
+        adder.add(Keys.GUI_PROVIDERS_PICK_FREE_DETAIL, "Not in the catalog; set thinking support manually");
         adder.add(Keys.GUI_PROVIDERS_COL_MODEL, "Model");
         adder.add(Keys.GUI_PROVIDERS_COL_CONTEXT, "Context");
         adder.add(Keys.GUI_PROVIDERS_COL_OUTPUT, "Output");
@@ -1390,6 +1399,7 @@ public final class ModLanguageData {
         adder.add(Keys.PLUGIN_LOADED,          "loaded");
         adder.add(Keys.PLUGIN_DISABLED,        "off");
         adder.add(Keys.PLUGIN_CLIENT_ABSENT,   "%1$s is not installed on this computer");
+        adder.add(Keys.PLUGIN_TARGET_TOO_OLD,  "needs %1$s %2$s or newer, has %3$s");
         adder.add(Keys.PLUGIN_FAILED,          "failed to load");
         adder.add(Keys.PLUGIN_VERSION,         "Version %s");
         adder.add(Keys.PLUGIN_AUTHORS,         "By %s");
@@ -1617,10 +1627,12 @@ public final class ModLanguageData {
         adder.add(Keys.STT_NAV, "语音输入");
         // numen_stt.json 里内置服务商的名字与模型栏名写的是这些键(SttProviders.Option.label)
         adder.add("numen.stt.provider.siliconflow", "硅基流动 SiliconFlow");
+        adder.add("numen.stt.provider.deepseek", "DeepSeek");
         adder.add("numen.stt.provider.dashscope", "阿里云百炼 (实时)");
         adder.add("numen.stt.provider.doubao", "豆包语音 (火山引擎 实时)");
         adder.add("numen.stt.provider.stepfun", "阶跃星辰 StepFun");
         adder.add("numen.stt.provider.stepfun_realtime", "阶跃星辰 StepFun (实时)");
+        adder.add("numen.stt.provider.mimo", "小米 MiMo");
         adder.add("numen.stt.provider.custom", "自定义 (OpenAI 兼容)");
         adder.add("numen.stt.model_label.doubao", "资源档 (计费方式)");
         adder.add(Keys.STT_MICROPHONE, "麦克风");
@@ -2014,6 +2026,7 @@ public final class ModLanguageData {
         adder.add(Keys.VOICE_DELETE_CONFIRM, "删除声线「%s」?绑定它的同伴将静音。");
         adder.add(Keys.VOICE_FORM_NAME,      "名称(必填)");
         adder.add(Keys.VOICE_BACKEND_OPENAI,  "OpenAI 兼容");
+        adder.add(Keys.VOICE_BACKEND_DEEPSEEK, "DeepSeek");
         adder.add(Keys.VOICE_BACKEND_SOVITS,  "GPT-SoVITS");
         adder.add(Keys.VOICE_BACKEND_MINIMAX, "MiniMax");
         adder.add(Keys.VOICE_BACKEND_FISH,    "Fish Audio");
@@ -2023,6 +2036,7 @@ public final class ModLanguageData {
         adder.add(Keys.VOICE_BACKEND_DOUBAO_3, "豆包语音合成 3.0(火山引擎)");
         adder.add(Keys.VOICE_FORM_URL,       "服务地址");
         adder.add(Keys.VOICE_FORM_KEY_OPENAI,  "API Key");
+        adder.add(Keys.VOICE_FORM_KEY_DEEPSEEK, "API Key");
         adder.add(Keys.VOICE_FORM_KEY_MINIMAX, "API Key");
         adder.add(Keys.VOICE_FORM_KEY_FISH,    "API Key");
         adder.add(Keys.VOICE_FORM_KEY_DASHSCOPE, "API Key");
@@ -2085,6 +2099,7 @@ public final class ModLanguageData {
         adder.add(Keys.GUI_PROVIDERS_THINKING_OFF,      "关");
         adder.add(Keys.GUI_PROVIDERS_THINKING_ON,       "开");
         adder.add(Keys.GUI_PROVIDERS_THINKING_AT,       "思考%s");
+        adder.add(Keys.GUI_PROVIDERS_REASONING,         "支持思考");
         adder.add(Keys.GUI_PROVIDERS_NOTE_AUTO, "不发参数,按厂家默认");
         adder.add(Keys.GUI_PROVIDERS_NOTE_OFF, "不思考");
         adder.add(Keys.GUI_PROVIDERS_NOTE_ON, "用量由厂家决定");
@@ -2117,7 +2132,7 @@ public final class ModLanguageData {
         adder.add(Keys.GUI_PROVIDERS_PICK_NO_TOOLS, "不支持工具调用(Numen 用不了)");
         adder.add(Keys.GUI_PROVIDERS_PICK_FREE, "手填");
         adder.add(Keys.GUI_PROVIDERS_PICK_FREE_TITLE, "使用「%s」");
-        adder.add(Keys.GUI_PROVIDERS_PICK_FREE_DETAIL, "目录里没有;能力未知,不出思考选项");
+        adder.add(Keys.GUI_PROVIDERS_PICK_FREE_DETAIL, "目录中没有此型号,是否支持思考需手动设置");
         adder.add(Keys.GUI_PROVIDERS_COL_MODEL, "型号");
         adder.add(Keys.GUI_PROVIDERS_COL_CONTEXT, "上下文");
         adder.add(Keys.GUI_PROVIDERS_COL_OUTPUT, "输出");
@@ -2231,6 +2246,7 @@ public final class ModLanguageData {
         adder.add(Keys.PLUGIN_LOADED,          "已加载");
         adder.add(Keys.PLUGIN_DISABLED,        "已关闭");
         adder.add(Keys.PLUGIN_CLIENT_ABSENT,   "这台电脑上没装 %1$s");
+        adder.add(Keys.PLUGIN_TARGET_TOO_OLD,  "需要 %1$s %2$s 以上,当前 %3$s");
         adder.add(Keys.PLUGIN_FAILED,          "加载失败");
         adder.add(Keys.PLUGIN_VERSION,         "版本 %s");
         adder.add(Keys.PLUGIN_AUTHORS,         "作者 %s");

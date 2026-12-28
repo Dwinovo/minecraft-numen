@@ -505,6 +505,8 @@ Curios 6.1.0：CuriosApi.getSlots()、getItemStackSlots(stack, body)
 - 成品是引擎(`numen-api/forge`、`numen-api/fabric`)的 jar,内置的 Minecraft 插件内嵌在里面。Forge 上经 `jarJar` 内嵌 commonmark、sqlite-jdbc、
   `mixinextras-forge` 与插件(`:plugins:minecraft:forge`,先 `reobfJar` 成 SRG 名);ForgeGradle 的 jarJar 只认坐标,嵌不进别的项目的 -all。
   Fabric 的加载器 0.16.10 起自带 MixinExtras,版本下限写 0.18.1。
+- 安卓数据库驱动(#238):`db/sqlite-jdbc` 打包时要取官方的 `sqlite-jdbc` 原件,项目自己占着同一坐标,Gradle 8.7 会把它替换回本项目,
+  所以经根项目的仓库与 `detachedConfiguration` 解析;Forge 侧 `jarJar(project(':db:sqlite-jdbc'))`,开发运行走 `minecraftLibrary project(...)`。
 - Forge 47 不带 MixinExtras。1.21.1 上用到它的地方这一代照写(`@WrapOperation`、`@WrapMethod`、`@ModifyExpressionValue`、`@Local`),
   common 与联动按 `mixinextras-common` 0.5.3 编译;Forge 开发运行里它是 `minecraftLibrary`,成品里经 `jarJar` 内嵌(别的模组也内嵌了就由加载器挑高的一份)。
   `PlayerListRespawnMixin` 包的是三参的 `ServerPlayer` 构造(没有 `ClientInformation`),`PlayerAdvancementsRewardMixin` 包的是 `award(Advancement, String)`。
@@ -569,6 +571,13 @@ Thread.ofVirtual().name(n).start(r)    →  守护平台线程(缓存线程池)
   附魔表(`EnchantmentHelper.deserializeEnchantments`)、自定义名(`hasCustomHoverName`)。放置时物品带给方块实体的只有 `BlockEntityTag`
   (`BlockItem.updateCustomBlockEntityTag`),自定义名由方块的 `setPlacedBy` 接。物品比较 `ItemStack.isSameItemSameTags`。
 - 配方:`Recipe<?>.getId()`,没有 `RecipeHolder`(与引擎自己的 `knowledge.Recipe` 重名时写全名);食物 `Item.getFoodProperties()`,一口的饱和度 = 营养 × 系数 × 2。
+- 合成照点名的那条:原版重算合成格没有配方提示,`slotChangedCraftingGrid` 自己按料向 `RecipeManager` 查;`VanillaAccessImpl` 经
+  `mixin/CraftingHint` 递点名的配方,`CraftingMenuHintMixin`(`@WrapOperation`)在那一次查询上换成它。结果容器记配方的接口是
+  `net.minecraft.world.inventory.RecipeHolder`。带 `@WrapOperation` 的 Forge 模块都要 `mixinextras-common` 的 compileOnly 与
+  annotationProcessor,refmap 才有条目。
+- 合成的料与数据:料写成标签名用 `Ingredient.toJson()`(没有 `Ingredient.CODEC`);按种类加 NBT 合并的 `ItemStackLinkedSet` 是
+  `createTypeAndTagSet()`;数据包的配方目录是复数 `recipes/`,结果写 `"item"`;带 NBT 的料写 `forge:partial_nbt`(Forge)与
+  `fabric:nbt`(Fabric),同一份 JSON 里两套键都写。
 - 信标:`BEACON_EFFECTS` 是 `MobEffect[][]`,效果是 `MobEffect` 不是 `Holder`;方块实体存的主效果是数字编号 `Primary`。
 - 盔甲架:`getScale()` 已含小号的 0.5,没有 `getAgeScale`。
 - 跨维度:`changeDimension(ServerLevel)`(落点由目的维度定)与 `/tp` 走的 `teleportTo(ServerLevel, …)`,没有 `DimensionTransition`。
@@ -623,6 +632,8 @@ Thread.ofVirtual().name(n).start(r)    →  守护平台线程(缓存线程池)
 ### 联动
 - tlm、curios、kaleidoscope、ftbquests:只在 Forge 上接。jei:Forge 与 Fabric 都接,对着 JEI 在 1.20.1 上最早的 15.0.0.12 编译;`getRecipeIngredients` 要 15.71 才有,配方同 1.20.4 一样从 `createRecipeLayoutDrawable` 排出的格位读。ysm:对着原版编译。
   litematica:Fabric 上对着 Litematica 0.15.4(只发在 Modrinth)编译,Forge 上的目标模组是 Forgematica(模组 id `forgematica`,包与类同 Litematica),目标模组 id 由宿主交给联动。
+  polymorph:0.49.11,两个加载器都接。各联动声明的最低版本:Curios 5.14.1、FTB Quests 2001.4.22、Polymorph 0.49.11、JEI 15.0.0.12、
+  车万女仆 1.5.3、森罗厨房 1.5.0、Litematica 0.15.4、Forgematica 0.1.2(模组 id `forgematica` 从这一版起),YSM 不限版本。
 - ftbquests(FTB Quests 2001):书没有 `getTeamData(玩家)`,队伍进度经 `TeamProgress` 问 FTB Teams;Forge 的专用服务器把 FTB 标了
   `OnlyIn` 的取名方法删掉,服务端那本书的名字由 `QuestNames` 照 FTB 的规则自己算(物品任务项、物品奖励、类型显示名)。
 - tlm:这一代车万女仆没有按坐标播语音的口,不做模型语音(没有 `MaidVoice`);外观同步走自己的 `SimpleChannel`(`Outfit`/`OutfitClient`)。

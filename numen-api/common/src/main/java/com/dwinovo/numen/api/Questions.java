@@ -3,6 +3,7 @@ package com.dwinovo.numen.api;
 import com.dwinovo.numen.api.block.BlockTouch;
 import com.dwinovo.numen.api.describe.Describer;
 import com.dwinovo.numen.api.entity.ClickActions;
+import com.dwinovo.numen.api.entity.GridRecipe;
 import com.dwinovo.numen.api.permission.BlockOwner;
 import com.dwinovo.numen.api.permission.EntityOwner;
 import com.dwinovo.numen.api.permission.Owners;
@@ -49,6 +50,16 @@ public final class Questions {
     public static final Question<Describer<ItemStack>> ITEM = Question.of("item",
             Set.of("item", "count", "kind"), Describer::names);
 
+    /** 单人私聊。客户端只做整句匹配，返回的只读查询在集成服务器主线程执行。 */
+    public static final Question<java.util.function.Function<String, LocalQuery>> LOCAL_QUERY =
+            Question.of("local_query");
+
+    @FunctionalInterface
+    public interface LocalQuery {
+        net.minecraft.network.chat.Component answer(net.minecraft.server.level.ServerPlayer owner,
+                                                     com.dwinovo.numen.api.entity.NumenPlayer companion);
+    }
+
     /**
      * 手里拿着这一叠、右键按在方块的这一面上,会对世界做哪几件事:每个回答者说它认得的那种物品(方块物品放下一格、桶倒出液体、
      * 你的模组的放置类物品)。说出来的动作在按下去之前交权限层裁决,和"用这一格"那一问合成一张单。见 {@link ClickActions}。
@@ -90,13 +101,9 @@ public final class Questions {
      */
     public static final Question<BlockTouch> BLOCK_TOUCH = Question.of("block_touch");
 
-    /** 单人私聊。客户端只做整句匹配，返回的只读查询在集成服务器主线程执行。 */
-    public static final Question<java.util.function.Function<String, LocalQuery>> LOCAL_QUERY =
-            Question.of("local_query");
-
-    @FunctionalInterface
-    public interface LocalQuery {
-        net.minecraft.network.chat.Component answer(net.minecraft.server.level.ServerPlayer owner,
-                                                     com.dwinovo.numen.api.entity.NumenPlayer companion);
-    }
+    /**
+     * 想让这个合成格出这条配方,有什么办法:每个回答者交出它的办法(原版:把这条当优先配方来算;管选配方的模组:在它那里选中这条)。
+     * 合成摆好料后挨个试,结果格出对了就停。见 {@link GridRecipe}。
+     */
+    public static final Question<GridRecipe> GRID_RECIPE = Question.of("grid_recipe");
 }

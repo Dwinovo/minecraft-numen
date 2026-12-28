@@ -1,5 +1,6 @@
 package com.dwinovo.numen.plugins.minecraft.gametest;
 
+import com.dwinovo.numen.api.Questions;
 import com.dwinovo.numen.api.entity.CompanionFactory;
 import com.dwinovo.numen.api.entity.NumenPlayer;
 import com.google.gson.JsonObject;
@@ -9,9 +10,12 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.BeforeBatch;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.Difficulty;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.animal.Pig;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -39,6 +43,12 @@ public class PerceptionGameTests {
         settleWorld(level, Difficulty.PEACEFUL, NOON);
     }
 
+    /** 看敌对生物那一批的前置:普通难度(和平会把它们当场收走)+ 半夜(白天幻翼会着火)。 */
+    @BeforeBatch(batch = "numen_perception_enemies")
+    public static void preparePerceptionEnemiesBatch(ServerLevel level) {
+        settleWorld(level, Difficulty.NORMAL, MIDNIGHT);
+    }
+
     /** 本地回答的两栏对应主人和同伴各自的实物，查询不改任何一边的物品。 */
     @GameTest(template = "floor16", timeoutTicks = 100, batch = "numen_perception")
     public static void local_question_reads_both_inventories(GameTestHelper helper) {
@@ -47,11 +57,20 @@ public class PerceptionGameTests {
         try {
             owner.getInventory().add(new ItemStack(Items.IRON_INGOT, 3));
             her.getInventory().add(new ItemStack(Items.IRON_INGOT, 5));
-            var query = com.dwinovo.numen.plugins.minecraft.partner.QuickQuestions.match("我还有多少铁锭？");
-            var reply = (net.minecraft.network.chat.contents.TranslatableContents) query.answer(owner, her).getContents();
+            var matches = new java.util.ArrayList<Questions.LocalQuery>();
+            Questions.LOCAL_QUERY.askAround(match -> match.apply("我还有多少铁锭？"), (name, query) -> matches.add(query));
+            helper.assertTrue(matches.size() == 1, "expected one registered local answer");
+            var reply = (TranslatableContents) matches.get(0).answer(owner, her).getContents();
             Object[] args = reply.getArgs();
             helper.assertTrue(reply.getKey().equals("numen_minecraft.quick.count")
                     && args[1].equals(3) && args[2].equals(5) && args[3].equals(8), "wrong local count");
+            her.getInventory().add(new ItemStack(Items.COAL));
+            matches.clear();
+            Questions.LOCAL_QUERY.askAround(match -> match.apply("背包还有几个空位？"), (name, query) -> matches.add(query));
+            helper.assertTrue(matches.size() == 1, "expected one registered slot query");
+            var slots = (TranslatableContents) matches.get(0).answer(owner, her).getContents();
+            helper.assertTrue(slots.getKey().equals("numen_minecraft.quick.space")
+                    && slots.getArgs()[0].equals(35) && slots.getArgs()[1].equals(34), "wrong free slot count");
             helper.assertTrue(owner.getInventory().countItem(Items.IRON_INGOT) == 3
                     && her.getInventory().countItem(Items.IRON_INGOT) == 5, "a query moved items");
         } finally {
@@ -165,6 +184,40 @@ public class PerceptionGameTests {
                     "scan_entities and scan entities list differently: " + all.reply() + " / "
                             + viaCommand.reply());
             CompanionFactory.despawn(helper.getLevel().getServer(), companion);
+        });
+    }
+
+    /**
+     * 敌对不是按 {@code Monster} 认的:史莱姆、恶魂、幻翼只实现了 {@code Enemy},照样算 hostile——
+     * 既在 hostile 的过滤里,每行的 category 也写 hostile,不写成 passive。
+     */
+    @GameTest(template = "floor16", timeoutTicks = 200, batch = "numen_perception_enemies")
+    public static void scan_nearby_entities_counts_enemies_that_are_not_monsters_as_hostile(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        List<Mob> enemies = List.of(
+                still(helper, EntityType.SLIME, new BlockPos(8, 2, 3)),
+                still(helper, EntityType.GHAST, new BlockPos(8, 5, 8)),
+                still(helper, EntityType.PHANTOM, new BlockPos(3, 5, 8)));
+        Mob pig = still(helper, EntityType.PIG, new BlockPos(5, 2, 8));
+        NumenPlayer companion = spawnAt(helper, "gametest_enemy", new BlockPos(3, 2, 3), false);
+        ToolRun all = lua(companion, "minecraft.entities(\"all\", {radius = 12})");
+        ToolRun hostile = lua(companion, "minecraft.entities(\"hostile\", {radius = 12})");
+        ToolRun passive = lua(companion, "minecraft.entities(\"passive\", {radius = 12})");
+
+        succeedWhen(helper, () -> {
+            for (Mob enemy : enemies) {
+                String id = enemy.getType().toShortString();
+                var row = rowOf(all, enemy);
+                helper.assertTrue(row != null && "hostile".equals(row.get("category").getAsString()),
+                        "the " + id + " is not listed as hostile: " + all.reply());
+                helper.assertTrue(listsEntity(hostile, enemy), "the hostile filter misses the " + id + ": " + hostile.reply());
+                helper.assertTrue(!listsEntity(passive, enemy), "the passive filter lists the " + id + ": " + passive.reply());
+            }
+            helper.assertTrue(!listsEntity(hostile, pig), "the pig is listed as hostile: " + hostile.reply());
+            helper.assertTrue(listsEntity(passive, pig), "the passive filter misses the pig: " + passive.reply());
+            enemies.forEach(Entity::discard);
+            pig.discard();
+            CompanionFactory.despawn(level.getServer(), companion);
         });
     }
 
@@ -308,7 +361,7 @@ public class PerceptionGameTests {
     }
 
     /**
-     * 她自己的状态:手里的剑、背包用了几格、血与饥饿、朝着哪边都照实报。穿戴位置在 {@code worn} 里(空位也列),
+     * 她自己的状态:手里的剑、背包空着几格、血与饥饿、朝着哪边都照实报。穿戴位置在 {@code worn} 里(空位也列),
      * 两只手那一栏只有手;敌对生物逼近时身体怎么办,是主人选的那一档。
      */
     @GameTest(template = "floor16", timeoutTicks = 200, batch = "numen_perception")
@@ -326,8 +379,8 @@ public class PerceptionGameTests {
             JsonObject s = json(status);
             helper.assertTrue(s.get("hands").toString().contains("minecraft:iron_sword"),
                     "the sword in her hand is not reported: " + status.reply());
-            helper.assertTrue(s.getAsJsonObject("backpack_slots").get("used").getAsInt() == 2,
-                    "the backpack does not count two used slots: " + status.reply());
+            helper.assertTrue(s.get("empty_slots").getAsInt() == 34,
+                    "the backpack does not count 34 empty slots: " + status.reply());
             helper.assertTrue(s.get("hp").getAsFloat() == companion.getHealth(), "hp is not her health");
             helper.assertTrue(s.getAsJsonObject("facing").get("yaw").getAsFloat() == companion.getYRot(),
                     "she cannot read which way she faces: " + status.reply());

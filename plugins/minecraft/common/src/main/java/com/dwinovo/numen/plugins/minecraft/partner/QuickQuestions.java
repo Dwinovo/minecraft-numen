@@ -5,7 +5,6 @@ import com.dwinovo.numen.plugins.minecraft.PlayerInv;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.world.item.ItemStack;
 
 import java.util.List;
 import java.util.Locale;
@@ -53,8 +52,8 @@ public final class QuickQuestions {
                     owner.blockPosition().toShortString(), her.blockPosition().toShortString(),
                     Math.round(owner.distanceTo(her)));
             case "space" -> (owner, her) -> Component.translatable("numen_minecraft.quick.space",
-                    owner.getInventory().items.stream().filter(ItemStack::isEmpty).count(),
-                    her.getInventory().items.stream().filter(ItemStack::isEmpty).count());
+                    PlayerInv.emptySlots(owner.getInventory()),
+                    PlayerInv.emptySlots(her.getInventory()));
             default -> (owner, her) -> {
                 var item = BuiltInRegistries.ITEM.get(ResourceLocation.tryParse(topic));
                 int mine = PlayerInv.count(owner.getInventory(), item);

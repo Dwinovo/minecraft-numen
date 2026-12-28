@@ -10,6 +10,7 @@ import com.dwinovo.numen.api.sdk.Pending;
 import com.dwinovo.numen.api.sdk.SeeAlso;
 import com.dwinovo.numen.api.sdk.ServerCall;
 import com.dwinovo.numen.api.sdk.StackRef;
+import com.dwinovo.numen.plugins.minecraft.tools.BlockActionOps;
 import com.dwinovo.numen.plugins.minecraft.task.station.StationTaskRecord.Move;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.inventory.CartographyTableMenu;
@@ -43,7 +44,8 @@ public final class CartographyApi {
 
     @Fn("Extend a map you carry at a cartography table, using one paper: the result covers a larger area.")
     @Example("minecraft.cartography_extend({x = 120, y = 64, z = -35}, \"minecraft:filled_map\")")
-    @Note("Walks up to the table when it is out of reach, puts the map and one paper in and takes the result. The "
+    @Note(BlockActionOps.STAND_FIRST)
+    @Note("Puts the map and one paper in and takes the result. The "
             + "map taken is the first in your inventory; pass an entry of minecraft.items() to name which map.")
     @Note("Returns the map as it is now. When the table makes nothing of it, it fails saying so, and the map and "
             + "the paper come back to you.")
@@ -54,7 +56,8 @@ public final class CartographyApi {
 
     @Fn("Copy a map you carry at a cartography table, using one empty map: you get two of the same map.")
     @Example("minecraft.cartography_copy({x = 120, y = 64, z = -35}, \"minecraft:filled_map\")")
-    @Note("Walks up to the table when it is out of reach, puts the map and one empty map in and takes the result. "
+    @Note(BlockActionOps.STAND_FIRST)
+    @Note("Puts the map and one empty map in and takes the result. "
             + "Returns the two maps.")
     @SeeAlso({"minecraft.cartography_extend", "minecraft.cartography_lock"})
     public static Pending<Stations.Product> cartographyCopy(ServerCall call, OnMap args) {
@@ -63,7 +66,8 @@ public final class CartographyApi {
 
     @Fn("Lock a map you carry at a cartography table, using one glass pane: it no longer changes with the world.")
     @Example("minecraft.cartography_lock({x = 120, y = 64, z = -35}, \"minecraft:filled_map\")")
-    @Note("Walks up to the table when it is out of reach, puts the map and one glass pane in and takes the result. "
+    @Note(BlockActionOps.STAND_FIRST)
+    @Note("Puts the map and one glass pane in and takes the result. "
             + "Returns the map as it is now. When the table makes nothing of it, it fails saying so, and the map "
             + "and the glass pane come back to you.")
     @SeeAlso({"minecraft.cartography_extend", "minecraft.cartography_copy"})

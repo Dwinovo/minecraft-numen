@@ -1,0 +1,30 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    {
+      "type": "forge:partial_nbt",
+      "fabric:type": "fabric:nbt",
+      "items": [
+        "minecraft:diamond_sword"
+      ],
+      "base": {
+        "item": "minecraft:diamond_sword"
+      },
+      "nbt": "{Enchantments:[{id:\"minecraft:sharpness\",lvl:5s}]}"
+    },
+    {
+      "type": "forge:partial_nbt",
+      "fabric:type": "fabric:nbt",
+      "items": [
+        "minecraft:diamond_sword"
+      ],
+      "base": {
+        "item": "minecraft:diamond_sword"
+      },
+      "nbt": "{Enchantments:[{id:\"minecraft:sharpness\",lvl:5s}]}"
+    }
+  ],
+  "result": {
+    "item": "minecraft:prismarine_crystals"
+  }
+}
