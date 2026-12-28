@@ -14,11 +14,12 @@ name: Publish
 # 一次运行把开发者和玩家两头发完:
 #   build    构建一次 → 制品推 numen-maven → 打 tag v<版本>-<MC>[-<渠道>],把这个版本钉在这个提交上
 #   upload   每个 loader 一路,传 Modrinth 与 CurseForge
+#   site     把各 loader 的 jar 与更新日志发到官网的下载页(numenai.cn/download);不等平台上架,官网不通也不耽误另外两处
 #   release  所有 loader 都上架之后,把 jar 放进这个发布版本号的 GitHub Release
 #
 # GitHub Release 按发布版本号只有一个(tag v<发布版本号>),各 MC 版本的 jar 都在里面(docs/adr/release/0002)。各分支先发后发都行:
 # 还没有就建,有了就把自己的 jar 放进去;说明用默认分支的更新日志,默认分支没发到之前先用建它的那条分支的。
-# 三段用的是同一次构建的产物:maven 里的 jar 与玩家下到的 jar 是同一份字节。
+# 各段用的是同一次构建的产物:maven 里的 jar 与玩家下到的 jar 是同一份字节。
 #
 # 中途失败了,在这次运行的页面点 "Re-run failed jobs"——只重跑失败的那几路,发出去的不会重发。
 # 别重新点 Run workflow:tag 已经打上,会被当成"这个版本在这个渠道发过了"拒掉。
@@ -44,6 +45,7 @@ jobs:
   build:
     runs-on: ubuntu-latest
     outputs:
+      version: ${{ steps.facts.outputs.version }}
       release: ${{ steps.facts.outputs.release }}
       mc: ${{ steps.facts.outputs.mc }}
       page: ${{ steps.facts.outputs.page }}
@@ -82,6 +84,7 @@ jobs:
             exit 1
           fi
           {
+            echo "version=$version"
             echo "release=$release"
             echo "mc=$mc"
             echo "tag=$tag"
@@ -255,6 +258,62 @@ jobs:
           modrinth-token: ${{ secrets.MODRINTH_TOKEN }}
           curseforge-id: 1581109
           curseforge-token: ${{ secrets.CURSEFORGE_TOKEN }}
+
+  # 官网凭 GitHub 签发的 OIDC 凭证认出"这是本仓库的发版流程",仓库里不放官网的密钥。
+  # jar 直传对象存储的加速地址,不经官网的服务器;大小与哈希由官网收到文件后自己算。
+  # 重跑是安全的:内容与提交号都相同就当作已经发过,同一个版本换了内容会被拒绝(409)。
+  site:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write # 取 OIDC 凭证
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: release
+          path: build
+
+      - name: Publish to numenai.cn
+        shell: bash
+        env:
+          SITE: https://numenai.cn
+          MC: ${{ needs.build.outputs.mc }}
+          VERSION: ${{ needs.build.outputs.version }}
+          CHANNEL: ${{ inputs.channel }}
+          LOADERS: ${{ needs.build.outputs.loaders }}
+        run: |
+          set -euo pipefail
+          # 从标准输入读 JSON 发给官网,打印官网的回答。凭证几分钟就过期,传 jar 可能比它久,所以每次调用现取一张。
+          # 回答先落进文件:重试时 curl 会清掉文件重写,直接打印的话,失败那几次的回答会和最后一次的连在一起。
+          call() {
+            local token reply status=0
+            token="$(curl -fsS --retry 3 -H "Authorization: Bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+              "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=$(jq -rn --arg site "$SITE" '$site | @uri')" | jq -er .value)" || return 1
+            echo "::add-mask::$token" >&2
+            reply="$(mktemp)"
+            curl -sS --fail-with-body --retry 3 -H "Authorization: Bearer $token" \
+              -H "Content-Type: application/json" --data-binary @- -o "$reply" "$SITE$1" || status=$?
+            cat "$reply"; echo
+            return "$status"
+          }
+
+          uploads="$(jq -n --arg mc "$MC" --argjson loaders "$LOADERS" '{$mc, $loaders}' | call /api/mod-releases/uploads)" \
+            || { echo "::error::官网没有给出上传地址:$uploads"; exit 1; }
+
+          files='[]'
+          for loader in $(jq -r '.[]' <<< "$LOADERS"); do
+            upload="$(jq -ec --arg loader "$loader" '.uploads[] | select(.loader == $loader)' <<< "$uploads")"
+            url="$(jq -er .putUrl <<< "$upload")"
+            echo "::add-mask::$url" # 带签名,有效期内谁拿到都能往里写
+            # 末尾补换行:Actions 只认行首的 ::add-mask::,接在别的输出后面就遮不住
+            curl -sS --fail-with-body --retry 3 --retry-all-errors -w '\n' -T build/release/"$loader"/*.jar "$url"
+            files="$(jq -c --argjson upload "$upload" '. + [$upload | {loader, uploadId}]' <<< "$files")"
+          done
+
+          jq -n --arg mc "$MC" --arg version "$VERSION" --arg channel "$CHANNEL" --arg commit "$GITHUB_SHA" \
+              --rawfile changelog build/changelog.md --argjson files "$files" \
+              '{$mc, $version, $channel, $commit, $changelog, $files}' \
+            | call /api/mod-releases
 
   release:
     needs: [build, upload]
