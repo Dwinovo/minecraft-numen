@@ -130,7 +130,7 @@ public interface NumenApi {
      * }</pre>
      *
      * <p>你也可以自己出题:在自己的类里放一个 {@code Question.of("mymod:…")} 常量,别的插件拿它登记回答者,你用
-     * {@link Question#askAround} 问。在门里登记,插件撤回时一起撤。回答者在哪一侧被问由出题的一方说(Numen API 出的题都在服务端问);
+     * {@link Question#askAround} 问。在门里登记,插件撤回时一起撤。回答者在哪一侧被问由出题的一方说(除单人本地问句的匹配外,Numen API 出的题都在服务端问);
      * 登记两侧都跑,在 {@code NumenPlugins.register} 的块里直接调。
      *
      * @param name 这个回答者的名字,一个问题里不重名,出错时日志点的是它。小写字母开头,小写字母、数字、下划线

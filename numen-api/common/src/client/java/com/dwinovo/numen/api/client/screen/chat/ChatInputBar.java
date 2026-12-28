@@ -1,6 +1,9 @@
 package com.dwinovo.numen.api.client.screen.chat;
 
 import com.dwinovo.numen.api.Constants;
+import com.dwinovo.numen.api.Questions;
+import com.dwinovo.numen.api.agent.loop.Hold;
+import com.dwinovo.numen.api.entity.NumenPlayer;
 import com.dwinovo.numen.api.agent.llm.PictureGate;
 import com.dwinovo.numen.api.agent.provider.Picture;
 import com.dwinovo.numen.api.client.picture.ClipboardPicture;
@@ -160,7 +163,7 @@ public final class ChatInputBar {
     private final Tween stripT = new Tween(0f);
     /** 重建输入行带回来的图:框直接是长好的高度,不再长一遍(等量过一次宽再定)。 */
     private boolean stripRestored;
-    /** 带图的那次发送还在上传:发送键不再接第二次。 */
+    /** 图片上传或本地查询尚未完成时，不重复发送。 */
     private boolean sending;
     /** 剪贴板够不着只警告一次,不在每次粘贴时刷日志。 */
     private boolean clipboardWarned;
@@ -798,11 +801,51 @@ public final class ChatInputBar {
             sendWithPictures(text);
             return;
         }
+        if (quoteWho == null && host.commands() && askLocally(text)) return;
         // 送出去了:输入行清空、引用收起;没送出去的原样留着,宿主自己说明原因
         if (host.onSend(text)) {
             setText("");
             if (quoteWho != null) cancelQuote();
         }
+    }
+
+    /** 只有一位回答者认出整句才拦截。带引用、图片或群聊的发言不走这里。 */
+    private boolean askLocally(String text) {
+        var view = host.loop();
+        if (view == null || !view.hasBrain() || view.status().hold() == Hold.EXTERNAL) return false;
+        var client = Minecraft.getInstance();
+        var server = client == null ? null : client.getSingleplayerServer();
+        if (server == null || server.isPublished() || client.player == null || !client.isSingleplayer()) return false;
+        List<Questions.LocalQuery> matches = new ArrayList<>();
+        Questions.LOCAL_QUERY.askAround(match -> match.apply(text), (name, query) -> matches.add(query));
+        if (matches.size() != 1) return false;
+
+        UUID owner = client.player.getUUID();
+        UUID id = view.entityUuid();
+        var screen = client.screen;
+        var query = matches.get(0);
+        sending = true;
+        server.submit(() -> {
+            var player = server.getPlayerList().getPlayer(owner);
+            var her = NumenPlayer.findByUuid(server, id);
+            if (server.isPublished() || player == null || !server.isSingleplayerOwner(player.getGameProfile())
+                    || her == null || !her.isAlive() || !her.isOwnedByPlayer(owner) || her.level() != player.level()) {
+                return null;
+            }
+            return query.answer(player, her);
+        }).whenComplete((answer, error) -> client.execute(() -> {
+            sending = false;
+            if (client.getSingleplayerServer() != server || server.isPublished() || client.screen != screen
+                    || host.loop() != view || field == null || !text.equals(field.value().trim())) return;
+            if (error != null) Constants.LOG.warn("[numen-chat] local query failed", error);
+            if (answer == null) {
+                host.onCommandReply(I18n.get(Keys.LOCAL_QUERY_UNAVAILABLE));
+                return;
+            }
+            setText("");
+            host.onCommandReply(answer.getString());
+        }));
+        return true;
     }
 
     /** 带图的那一次发送:图一张张存好才清草稿;失败把字与图都留着。 */

@@ -636,6 +636,7 @@ public final class ModLanguageData {
 
         // 主人客户端界面上的话:对话流、轮盘与快捷语音、面板里的斜杠命令、设置页、MCP 授权页
         public static final String LOOP_GONE = "numen.loop.gone";
+        public static final String LOCAL_QUERY_UNAVAILABLE = "numen.chat.local_query_unavailable";
         public static final String LOOP_EXTERNAL_COMPACT = "numen.loop.external_compact";
         public static final String LOOP_COMPACTING = "numen.loop.compacting";
         public static final String LOOP_COMPACT_QUEUED = "numen.loop.compact_queued";
@@ -1446,6 +1447,7 @@ public final class ModLanguageData {
         adder.add(Keys.DEBUG_ON,          "Debug mode on: UI text shown unfiltered");
         adder.add(Keys.DEBUG_OFF,         "Debug mode off");
         adder.add(Keys.LOOP_GONE, "She is gone");
+        adder.add(Keys.LOCAL_QUERY_UNAVAILABLE, "Local reply unavailable. Check that your companion is in this dimension.");
         adder.add(Keys.LOOP_EXTERNAL_COMPACT, "An external model is driving her; compacting waits until the built-in brain has her back");
         adder.add(Keys.LOOP_COMPACTING, "Already compacting");
         adder.add(Keys.LOOP_COMPACT_QUEUED, "Compacting is already queued");
@@ -2290,6 +2292,7 @@ public final class ModLanguageData {
         adder.add(Keys.DEBUG_ON,          "调试模式已开:UI 文本不过滤直出");
         adder.add(Keys.DEBUG_OFF,         "调试模式已关");
         adder.add(Keys.LOOP_GONE, "她已经不在了");
+        adder.add(Keys.LOCAL_QUERY_UNAVAILABLE, "暂时无法本地回答，请确认同伴在当前维度。");
         adder.add(Keys.LOOP_EXTERNAL_COMPACT, "外接模型正在驾驶她,整理记忆要等交还给内置大脑之后");
         adder.add(Keys.LOOP_COMPACTING, "已经在整理了");
         adder.add(Keys.LOOP_COMPACT_QUEUED, "整理已经排上了");

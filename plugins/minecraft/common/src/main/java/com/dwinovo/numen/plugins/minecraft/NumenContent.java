@@ -147,6 +147,8 @@ public final class NumenContent {
             api = numen;
             numen.guide(NumenGuide.TEXT);
             com.dwinovo.numen.plugins.minecraft.tools.perception.StatusApi.install(numen);
+            numen.answer(com.dwinovo.numen.api.Questions.LOCAL_QUERY, "vanilla",
+                    com.dwinovo.numen.plugins.minecraft.partner.QuickQuestions::match);
             com.dwinovo.numen.plugins.minecraft.tools.perception.ScanApi.install(numen);
             com.dwinovo.numen.plugins.minecraft.tools.locate.LocateApi.install(numen);
             com.dwinovo.numen.plugins.minecraft.tools.work.MoveApi.install(numen);

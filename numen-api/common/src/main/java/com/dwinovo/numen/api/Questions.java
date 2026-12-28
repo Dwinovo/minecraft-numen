@@ -50,6 +50,16 @@ public final class Questions {
     public static final Question<Describer<ItemStack>> ITEM = Question.of("item",
             Set.of("item", "count", "kind"), Describer::names);
 
+    /** 单人私聊。客户端只做整句匹配，返回的只读查询在集成服务器主线程执行。 */
+    public static final Question<java.util.function.Function<String, LocalQuery>> LOCAL_QUERY =
+            Question.of("local_query");
+
+    @FunctionalInterface
+    public interface LocalQuery {
+        net.minecraft.network.chat.Component answer(net.minecraft.server.level.ServerPlayer owner,
+                                                     com.dwinovo.numen.api.entity.NumenPlayer companion);
+    }
+
     /**
      * 手里拿着这一叠、右键按在方块的这一面上,会对世界做哪几件事:每个回答者说它认得的那种物品(方块物品放下一格、桶倒出液体、
      * 你的模组的放置类物品)。说出来的动作在按下去之前交权限层裁决,和"用这一格"那一问合成一张单。见 {@link ClickActions}。

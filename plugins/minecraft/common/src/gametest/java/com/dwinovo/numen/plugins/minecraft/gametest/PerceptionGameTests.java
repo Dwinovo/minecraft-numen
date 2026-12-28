@@ -1,5 +1,6 @@
 package com.dwinovo.numen.plugins.minecraft.gametest;
 
+import com.dwinovo.numen.api.Questions;
 import com.dwinovo.numen.api.entity.CompanionFactory;
 import com.dwinovo.numen.api.entity.NumenPlayer;
 import com.google.gson.JsonObject;
@@ -9,6 +10,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.BeforeBatch;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.Difficulty;
 import net.minecraft.world.entity.Entity;
@@ -45,6 +47,37 @@ public class PerceptionGameTests {
     @BeforeBatch(batch = "numen_perception_enemies")
     public static void preparePerceptionEnemiesBatch(ServerLevel level) {
         settleWorld(level, Difficulty.NORMAL, MIDNIGHT);
+    }
+
+    /** 本地回答的两栏对应主人和同伴各自的实物，查询不改任何一边的物品。 */
+    @GameTest(template = "floor16", timeoutTicks = 100, batch = "numen_perception")
+    public static void local_question_reads_both_inventories(GameTestHelper helper) {
+        var her = spawnAt(helper, "gt_quick", new BlockPos(3, 2, 4), false);
+        var owner = presentOwner(helper, her, "gt_ask");
+        try {
+            owner.getInventory().add(new ItemStack(Items.IRON_INGOT, 3));
+            her.getInventory().add(new ItemStack(Items.IRON_INGOT, 5));
+            var matches = new java.util.ArrayList<Questions.LocalQuery>();
+            Questions.LOCAL_QUERY.askAround(match -> match.apply("我还有多少铁锭？"), (name, query) -> matches.add(query));
+            helper.assertTrue(matches.size() == 1, "expected one registered local answer");
+            var reply = (TranslatableContents) matches.get(0).answer(owner, her).getContents();
+            Object[] args = reply.getArgs();
+            helper.assertTrue(reply.getKey().equals("numen_minecraft.quick.count")
+                    && args[1].equals(3) && args[2].equals(5) && args[3].equals(8), "wrong local count");
+            her.getInventory().add(new ItemStack(Items.COAL));
+            matches.clear();
+            Questions.LOCAL_QUERY.askAround(match -> match.apply("背包还有几个空位？"), (name, query) -> matches.add(query));
+            helper.assertTrue(matches.size() == 1, "expected one registered slot query");
+            var slots = (TranslatableContents) matches.get(0).answer(owner, her).getContents();
+            helper.assertTrue(slots.getKey().equals("numen_minecraft.quick.space")
+                    && slots.getArgs()[0].equals(35) && slots.getArgs()[1].equals(34), "wrong free slot count");
+            helper.assertTrue(owner.getInventory().countItem(Items.IRON_INGOT) == 3
+                    && her.getInventory().countItem(Items.IRON_INGOT) == 5, "a query moved items");
+        } finally {
+            leave(owner);
+            CompanionFactory.despawn(helper.getLevel().getServer(), her);
+        }
+        helper.succeed();
     }
 
     /** 看一格方块:是什么、够不够得着。手边那块石头够得着,场地另一头那块够不着。 */
