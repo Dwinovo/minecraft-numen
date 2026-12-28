@@ -181,7 +181,7 @@ Artifacts fall into three kinds: the full jar (runtime, bundled by the Numen mod
 gh workflow run publish.yml --ref 26.3 -f channel=beta
 ```
 
-One run covers both audiences: it builds once; pushes the artifacts to numen-maven for developers and tags `v<version>-<mc>[-beta]` to pin that version to this commit; uploads the jars to Modrinth and CurseForge for players; and finally creates the GitHub Release. The changelog is the `feat` / `fix` commits since the previous version. If this version was already released on this MC, or this commit's Build is not green, it stops before touching anything. If something fails halfway, use Re-run failed jobs on that run — only the failed parts run again.
+One run covers both audiences: it builds once; pushes the artifacts to numen-maven for developers and tags `v<version>-<mc>[-beta]` to pin that version to this commit; uploads the jars to Modrinth and CurseForge for players; and finally adds them to that version's GitHub Release (`v<version>[-beta]`, one for all MC versions). The changelog is the `feat` / `fix` commits since the previous version. If this version was already released on this MC, or this commit's Build is not green, it stops before touching anything. If something fails halfway, use Re-run failed jobs on that run — only the failed parts run again.
 
 ---
 
