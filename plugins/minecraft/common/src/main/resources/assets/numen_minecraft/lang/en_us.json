@@ -40,5 +40,16 @@
   "numen_minecraft.reflex.flee_died": "Fleeing over: killed by %s",
   "numen_minecraft.reflex.landed": "Landed",
   "numen_minecraft.reflex.breathed": "Got air",
+  "numen_minecraft.protect.strict": "No breaking or placing",
+  "numen_minecraft.protect.normal": "Protect common building materials and containers",
+  "numen_minecraft.protect.denied": "This cell is in a protected area.",
+  "numen_minecraft.protect.unavailable": "The protected areas could not be read. Breaking and placing are paused, and saved areas are locked read-only to avoid overwriting them.",
+  "numen_minecraft.protect.no_bed": "No respawn point. Stand at home and use /numen protect here.",
+  "numen_minecraft.protect.empty": "No saved areas. Use /numen protect strict 64 at home to protect the whole area.",
+  "numen_minecraft.protect.box": "%1$s · %2$s · %3$s · (%4$s) – (%5$s)",
+  "numen_minecraft.protect.full": "Limit of %s protected areas reached. No new area was added.",
+  "numen_minecraft.protect.saved": "Protected within %1$s blocks of the center. %2$s",
+  "numen_minecraft.protect.removed": "Removed %s saved area(s).",
+  "numen_minecraft.protect.outside": "No saved area here. See /numen protect list.",
   "numen_minecraft.reflex.freed": "Got free"
 }

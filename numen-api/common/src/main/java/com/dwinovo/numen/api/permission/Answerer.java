@@ -14,6 +14,14 @@ package com.dwinovo.numen.api.permission;
 public interface Answerer {
 
     /**
+     * 主线程取裁决快照时调用。依赖存档或玩家位置的回答者在这里冻结当前数据,交回只读的回答者。
+     * 只用动作和 Facts 的无需取样,直接共用自身。
+     */
+    default Answerer snapshot(com.dwinovo.numen.api.entity.NumenPlayer companion) {
+        return this;
+    }
+
+    /**
      * @param action 要做的事:哪种动作、对哪一格哪只实体哪件物品哪条指令
      * @param facts  世界此刻的样子与要动手的同伴
      */

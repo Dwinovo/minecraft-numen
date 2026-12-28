@@ -1,12 +1,14 @@
 package com.dwinovo.numen.api.permission;
 
 import com.dwinovo.numen.api.entity.NumenPlayer;
+import com.dwinovo.numen.api.Questions;
 import com.dwinovo.numen.permission.Settings;
 
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.Set;
 import java.util.UUID;
 
@@ -30,8 +32,10 @@ public final class Permission {
         ServerLevel level = (ServerLevel) companion.level();
         UUID owner = companion.getOwnerUuid();
         Actor actor = new Actor(companion.getUUID(), companion.getName().getString(), owner, siblingsOf(companion));
+        var answers = new LinkedHashMap<String, Answerer>();
+        Questions.PERMIT.askAround(a -> a.snapshot(companion), answers::put);
         return new Gate(actor, settingsOf(companion), Owners.around(level, companion.blockPosition(), OWNER_RADIUS_CHUNKS),
-                ConsentDesk.of(companion).granted());
+                ConsentDesk.of(companion).granted(), answers);
     }
 
     /** 取方块归属抄多大一片:她身边这么多个区块。 */

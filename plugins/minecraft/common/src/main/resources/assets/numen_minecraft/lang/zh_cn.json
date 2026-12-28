@@ -40,5 +40,16 @@
   "numen_minecraft.reflex.flee_died": "躲避结束:被%s击杀",
   "numen_minecraft.reflex.landed": "已落地",
   "numen_minecraft.reflex.breathed": "已换气",
+  "numen_minecraft.protect.strict": "禁挖禁放",
+  "numen_minecraft.protect.normal": "保护常见建材与容器",
+  "numen_minecraft.protect.denied": "这一格在保护区内。",
+  "numen_minecraft.protect.unavailable": "无法读取保护区，已暂停同伴挖掘和放置，并设为只读锁定以避免覆盖原存档。",
+  "numen_minecraft.protect.no_bed": "尚未设置重生点。可站在家里使用 /numen protect here。",
+  "numen_minecraft.protect.empty": "没有手动设置的保护区。可站在家里使用 /numen protect strict 64 保护整片区域。",
+  "numen_minecraft.protect.box": "%1$s · %2$s · %3$s · (%4$s) 至 (%5$s)",
+  "numen_minecraft.protect.full": "保护区已达 %s 个上限，没有新增。",
+  "numen_minecraft.protect.saved": "已保护中心周围半径 %1$s 格。%2$s",
+  "numen_minecraft.protect.removed": "已移除 %s 个手动保护区。",
+  "numen_minecraft.protect.outside": "当前位置没有手动保护区。可使用 /numen protect list 查看。",
   "numen_minecraft.reflex.freed": "已脱困"
 }

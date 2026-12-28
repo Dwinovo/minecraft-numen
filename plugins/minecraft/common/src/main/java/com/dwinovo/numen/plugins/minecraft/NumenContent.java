@@ -146,6 +146,7 @@ public final class NumenContent {
         com.dwinovo.numen.api.NumenPlugins.register(Constants.PLUGIN, NEEDS_RESTART, numen -> {
             api = numen;
             numen.guide(NumenGuide.TEXT);
+            com.dwinovo.numen.plugins.minecraft.protect.HomeProtection.install(numen);
             com.dwinovo.numen.plugins.minecraft.tools.perception.StatusApi.install(numen);
             com.dwinovo.numen.plugins.minecraft.tools.perception.ScanApi.install(numen);
             com.dwinovo.numen.plugins.minecraft.tools.locate.LocateApi.install(numen);
