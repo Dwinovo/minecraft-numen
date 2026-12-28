@@ -95,7 +95,7 @@ dependencies {
     // 开发运行不读 jarJar,这里让库进运行类路径。别的模组也嵌了同一个库就由加载器挑一份。
     minecraftLibrary "org.commonmark:commonmark:${commonmark_version}"
     minecraftLibrary "org.commonmark:commonmark-ext-gfm-strikethrough:${commonmark_version}"
-    minecraftLibrary "org.xerial:sqlite-jdbc:${sqlite_jdbc_version}"
+    minecraftLibrary project(':db:sqlite-jdbc')
     jarJar("org.commonmark:commonmark:${commonmark_version}") {
         transitive = false
         jarJar.ranged(it, "[${commonmark_version},0.31)")
@@ -104,7 +104,7 @@ dependencies {
         transitive = false
         jarJar.ranged(it, "[${commonmark_version},0.31)")
     }
-    jarJar("org.xerial:sqlite-jdbc:${sqlite_jdbc_version}") {
+    jarJar(project(':db:sqlite-jdbc')) {
         transitive = false
         jarJar.ranged(it, "[${sqlite_jdbc_version},4)")
     }
