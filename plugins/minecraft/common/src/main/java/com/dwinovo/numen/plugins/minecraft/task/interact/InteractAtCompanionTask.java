@@ -12,7 +12,6 @@ import com.dwinovo.numen.plugins.minecraft.nav.NavText;
 import com.dwinovo.numen.plugins.minecraft.nav.Terrain;
 import com.dwinovo.numen.plugins.minecraft.task.base.InReachTask;
 import com.dwinovo.numen.plugins.minecraft.task.base.Precondition;
-import com.dwinovo.numen.plugins.minecraft.task.move.Arrival;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.phys.BlockHitResult;
@@ -22,8 +21,7 @@ import java.util.List;
 
 /**
  * {@code minecraft.use_block} / {@code minecraft.hit} / {@code use item} on the player body — the native click on a named cell
- * (or on nothing in particular). Out of reach of the cell it first walks to where the hand reaches it ({@link #approach}),
- * then presses.
+ * (or on nothing in particular). Out of reach of the cell it fails without a step ({@link InReachTask}).
  *
  * <p>左键是一次纯按键:按在指名的那一格上({@link NumenPlayer#mouse}),手上是什么就用什么,点一下就松手(一下就碎的方块碎了,别的
  * 只是开了个头)——不换工具、不挪步。那一格是空气或流体就没有可点的,照实说。挖东西(挑工具、挖到碎)是 {@code minecraft.dig} 的事。
@@ -55,15 +53,15 @@ public final class InteractAtCompanionTask extends InReachTask<InteractAtTaskRec
                         FailureType.NO_MATERIAL));
     }
 
-    /** 走到手够得着那一格的地方({@link Arrival#use})。 */
+    /** 指名了一格、还没按下去;一旦按下去就不再问(按住的几刻里身体可能挪动)。 */
     @Override
-    protected Arrival approach() {
-        return Arrival.use(r.aim);
+    protected boolean needsReach() {
+        return r.aim != null && interaction == null;
     }
 
     @Override
-    protected boolean reached() {
-        return r.aim == null || withinReach();
+    protected Precondition.Failure outOfReach() {
+        return Precondition.outOfReach(player, r.aim);
     }
 
     @Override
@@ -154,17 +152,6 @@ public final class InteractAtCompanionTask extends InReachTask<InteractAtTaskRec
     private Interaction.Button button() {
         return r.button == MouseButton.LEFT
                 ? Interaction.Button.ATTACK : Interaction.Button.USE;
-    }
-
-    /**
-     * 够得着那一格就在原地按:问的是鼠标按下去时问的同一个({@link com.dwinovo.numen.api.entity.Mouse#reaches(net.minecraft.core.BlockPos)},
-     * 坐在船上、浮在水里也一样问得出);够不着才走过去({@link #approach})。一旦按下去就不再问(按住的几刻里身体可能挪动)。
-     */
-    private boolean withinReach() {
-        if (interaction != null) {
-            return true;
-        }
-        return bodySettled() && player.mouse().reaches(r.aim);
     }
 
     private String aimLabel() {

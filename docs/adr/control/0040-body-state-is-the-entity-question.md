@@ -1,6 +1,6 @@
 # 0040 身体状态就是"这只实体怎么样"这道题:字段拍平、一个字段一个主人、每轮给她看
 
-- 状态:已接受,已落地
+- 状态:已接受,已落地;`backpack_slots` 被 [0043](0043-a-full-backpack-is-a-state.md) 修订为 `empty_slots`
 - 日期:2026-12-15
 - 修订:[0024](0024-look-answers-are-named-fields.md)(决定 2 的"基本的不问任何人"、决定 4 的"回答归在名字下 `details.<名字>`"、
   决定 6 的短话写法)、[0020](0020-questions-answered-by-whoever-knows.md)(问一圈的那一处)

@@ -13,16 +13,13 @@ import org.junit.jupiter.api.io.TempDir;
 
 class SqliteBackendTest {
 
-    /** 装进来的原生库在进程退出前一直被占着(Windows 上删不掉),所以解压目录放构建目录里,不放会被清理的临时目录。 */
-    private static final Path NATIVE_DIR = Path.of("build", "sqlite-native-test").toAbsolutePath();
-
     @TempDir
     Path dir;
 
     @Test
     void opensWithOurSettingsWritesReadsAndSettles() throws Exception {
         Path file = dir.resolve("world.db");
-        SqliteBackend backend = new SqliteBackend(file, NATIVE_DIR);
+        SqliteBackend backend = new SqliteBackend(file);
         try (Connection db = backend.open()) {
             assertEquals("wal", pragma(db, "journal_mode"));
             assertEquals("1", pragma(db, "synchronous"));
@@ -39,10 +36,6 @@ class SqliteBackendTest {
             backend.settle(db);
             assertEquals(0, Files.size(Path.of(file + "-wal")), "the log is empty after settle");
             assertTrue(Files.size(file) > 0);
-        }
-        try (var extracted = Files.list(NATIVE_DIR)) {
-            assertTrue(extracted.anyMatch(p -> p.getFileName().toString().startsWith("sqlite-")),
-                    "the native library was extracted under the directory we gave");
         }
     }
 
