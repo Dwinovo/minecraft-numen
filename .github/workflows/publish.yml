@@ -310,10 +310,20 @@ jobs:
             files="$(jq -c --argjson upload "$upload" '. + [$upload | {loader, uploadId}]' <<< "$files")"
           done
 
-          jq -n --arg mc "$MC" --arg version "$VERSION" --arg channel "$CHANNEL" --arg commit "$GITHUB_SHA" \
-              --rawfile changelog build/changelog.md --argjson files "$files" \
-              '{$mc, $version, $channel, $commit, $changelog, $files}' \
-            | call /api/mod-releases
+          release="$(jq -n --arg mc "$MC" --arg version "$VERSION" --arg channel "$CHANNEL" --arg commit "$GITHUB_SHA" \
+            --rawfile changelog build/changelog.md --argjson files "$files" \
+            '{$mc, $version, $channel, $commit, $changelog, $files}')"
+          # releases.concurrent:上一次请求还在登记(多半是超时后重发的),等它完再问一遍,已经登记好的会原样返回。
+          # 其余的拒绝重试也没用,直接失败。
+          for attempt in 1 2 3 4; do
+            status=0
+            reply="$(call /api/mod-releases <<< "$release")" || status=$?
+            echo "$reply"
+            [ "$status" != 0 ] || exit 0
+            [ "$(jq -r '.error.code?' <<< "$reply")" = releases.concurrent ] || exit "$status"
+            sleep 5
+          done
+          exit "$status"
 
   release:
     needs: [build, upload]
