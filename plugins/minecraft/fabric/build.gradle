@@ -26,12 +26,13 @@ dependencies {
 
     // 内嵌的联动模组。compileOnly:只有 Builtin 那道闸要看见它的 install 入口,
     // 类与资源由下面的 jar 块平铺进发行 jar,不作为独立依赖出现在 POM 里。
-    // 只有 YSM 与 Litematica:车万女仆等没有 Fabric 版。
+    // YSM、Litematica、JEI 与 Polymorph:车万女仆等没有 Fabric 版。
     compileOnly project(':plugins:ysm')
     // Loom 项目的默认变体是重映射成 intermediary 的 jar;要的是 Mojang 名的那份,与本模块同命名
     compileOnly project(path: ':plugins:litematica', configuration: 'namedElements')
     // JEI 联动只写原版与 JEI 的公共 API,Mojang 名,同一份类原样可用;它要加载器答的流体数量,Fabric 的答案对着 JEI 的 Fabric API 编译(只编译期;它是用更新的 Loom 构建的,不能走 modCompileOnly 的重映射,只读它的一个接口,按普通 jar 引用)
     compileOnly project(':plugins:jei')
+    compileOnly project(':plugins:polymorph')
     compileOnly("mezz.jei:jei-${minecraft_version}-fabric-api:${jei_version}") { transitive = false }
     localRuntime project(':plugins:minecraft:pathing')
 }
@@ -45,6 +46,7 @@ dependencies {
  * numen_gametest 里。用例、夹具与小模组的输出以普通类路径进开发运行(localRuntime),编译时对着 Numen 本体的类,运行时解析到
  * 本模块 main 的那一份。
  */
+// 用例自带的数据(配方这类)与结构模板都当作小模组 numen_gametest 的资源,数据包才从它的根上读得到。
 // 结构模板:原版只在 IDE 里才从磁盘目录加载,Fabric 的 GameTest API 改从数据包的 data/<命名空间>/gametest/structures/ 加载(本代是复数)。
 // 把各模块的模板按它的套件名(也是它的结构命名空间)放到那里,当作小模组 numen_gametest 的资源(下面的 loom.mods 把它们并进同一个模组)
 sourceSets {
@@ -57,6 +59,9 @@ def syncFabricStructures = tasks.register('syncFabricGameTestStructures', Sync) 
         from(project(path).file('src/gametest/structures')) {
             include '*.snbt'
             into "data/${rootProject.ext.numenSuites[path].gametest}/gametest/structures"
+        }
+        from(project(path).file('src/gametest/resources')) {
+            include 'data/**'
         }
     }
 }
@@ -171,6 +176,7 @@ tasks.named('jar', Jar) {
     from({ project(':plugins:ysm').sourceSets.main.output })
     from({ project(':plugins:litematica').sourceSets.main.output })
     from({ project(':plugins:jei').sourceSets.main.output })
+    from({ project(':plugins:polymorph').sourceSets.main.output })
 }
 
 // 跟车发的联动,它的防漂移测试(技能与命令说明按命令树读一遍)随本模块的 check 一起跑:构建发行 jar 就查过它带上的文字

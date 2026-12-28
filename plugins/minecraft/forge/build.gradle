@@ -31,11 +31,15 @@ dependencies {
     // Loom 项目的默认变体是重映射成 intermediary 的 jar,要的是 Mojang 名的那份。目标模组在 Forge 上是 Forgematica。
     compileOnly project(path: ':plugins:litematica', configuration: 'namedElements')
     compileOnly project(':plugins:jei')
+    compileOnly project(':plugins:polymorph')
 
     minecraft "net.minecraftforge:forge:${minecraft_version}-${forge_version}"
     // refmap 由 mixin 注解处理器在编译期生成——AP 必须显式挂上,否则 mixin 照样编译
     // 通过、jar 照样打出来,只是里面没有 refmap,运行期才炸(与 Numen API 的 forge 模块同款声明)。
     annotationProcessor 'org.spongepowered:mixin:0.8.5-SNAPSHOT:processor'
+    // Forge 47 不带 MixinExtras:mixin 用到它(@WrapOperation),发行物里由引擎内嵌;refmap 也要它的注解处理器写
+    annotationProcessor "io.github.llamalad7:mixinextras-common:${mixinextras_version}"
+    compileOnly "io.github.llamalad7:mixinextras-common:${mixinextras_version}"
 }
 
 // Forge 1.20.1 运行期是 SRG 名,而 mixin 源码按官方名写——必须生成 refmap 把
@@ -176,7 +180,7 @@ dependencies {
     // 运行配置里 Numen API 是源码集,不读 jarJar:它的内嵌库在这里进运行类路径
     minecraftLibrary "org.commonmark:commonmark:${commonmark_version}"
     minecraftLibrary "org.commonmark:commonmark-ext-gfm-strikethrough:${commonmark_version}"
-    minecraftLibrary "org.xerial:sqlite-jdbc:${sqlite_jdbc_version}"
+    minecraftLibrary project(':db:sqlite-jdbc')
 }
 
 tasks.matching { it.name in ['Client', 'Server', 'Data', 'runGameTestServer'] }.configureEach {
@@ -240,6 +244,7 @@ tasks.named('jar', Jar) {
     from({ project(':plugins:ftbquests').sourceSets.main.output })
     from({ project(':plugins:litematica').sourceSets.main.output })
     from({ project(':plugins:jei').sourceSets.main.output })
+    from({ project(':plugins:polymorph').sourceSets.main.output })
     // 联动自己的 mixin 配置(车万女仆的喂食那一处)只在成品里挂:开发运行里联动不在类路径上,放进上面 mixin{} 的 config 就会
     // 变成每个开发运行的 --mixin.config 而找不到文件。目标模组不在场时它的 mixin 是 @Pseudo,静默跳过。
     doFirst {

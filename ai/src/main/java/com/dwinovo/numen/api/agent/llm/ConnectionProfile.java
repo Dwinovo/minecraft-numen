@@ -23,10 +23,12 @@ import com.google.gson.JsonObject;
  * @param compat          兼容项覆盖(键见 {@link com.dwinovo.numen.api.agent.provider.Compats});null = 全用缺省
  * @param reserveTokens   整理记忆的预留(token):上下文超过 窗口 − 预留 就整理;0 = 缺省({@link EndpointResolver#DEFAULT_RESERVE_TOKENS})
  * @param keepRecentTokens 整理时原文保留的近段预算(token);0 = 缺省({@link EndpointResolver#DEFAULT_KEEP_RECENT_TOKENS})
+ * @param reasoning       玩家声明这个型号会思考。目录里有的型号由目录说了算,这一项只在目录查不到时有用
  */
 public record ConnectionProfile(String provider, String protocol, String model, String apiKey, String baseUrl,
                                 String proxy, ThinkingLevel thinking, int ctx, Double temperature,
-                                int maxTokens, JsonObject compat, int reserveTokens, int keepRecentTokens) {
+                                int maxTokens, JsonObject compat, int reserveTokens, int keepRecentTokens,
+                                boolean reasoning) {
 
     public ConnectionProfile {
         thinking = thinking == null ? ThinkingLevel.AUTO : thinking;
@@ -38,18 +40,18 @@ public record ConnectionProfile(String provider, String protocol, String model, 
     /** 换掉接口地址覆盖的副本(空 = 用目录缺省)。 */
     public ConnectionProfile withBaseUrl(String baseUrl) {
         return new ConnectionProfile(provider, protocol, model, apiKey, baseUrl, proxy, thinking, ctx,
-                temperature, maxTokens, compat, reserveTokens, keepRecentTokens);
+                temperature, maxTokens, compat, reserveTokens, keepRecentTokens, reasoning);
     }
 
     /** 换掉密钥的副本。 */
     public ConnectionProfile withApiKey(String apiKey) {
         return new ConnectionProfile(provider, protocol, model, apiKey, baseUrl, proxy, thinking, ctx,
-                temperature, maxTokens, compat, reserveTokens, keepRecentTokens);
+                temperature, maxTokens, compat, reserveTokens, keepRecentTokens, reasoning);
     }
 
     /** 换掉思考档位的副本。 */
     public ConnectionProfile withThinking(ThinkingLevel thinking) {
         return new ConnectionProfile(provider, protocol, model, apiKey, baseUrl, proxy, thinking, ctx,
-                temperature, maxTokens, compat, reserveTokens, keepRecentTokens);
+                temperature, maxTokens, compat, reserveTokens, keepRecentTokens, reasoning);
     }
 }

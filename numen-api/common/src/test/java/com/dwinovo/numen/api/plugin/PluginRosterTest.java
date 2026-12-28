@@ -5,6 +5,7 @@ import com.dwinovo.numen.api.NumenApi;
 import com.dwinovo.numen.api.NumenPlugin;
 import com.dwinovo.numen.api.NumenPlugins;
 import com.dwinovo.numen.api.agent.scope.Scope;
+import com.dwinovo.numen.api.platform.TestPlatform;
 import com.dwinovo.numen.api.plugin.PluginRoster.Kind;
 import com.dwinovo.numen.api.plugin.PluginRoster.Meta;
 import com.dwinovo.numen.api.plugin.PluginRoster.Source;
@@ -78,6 +79,30 @@ class PluginRosterTest {
         assertEquals("yes_steve_model", link.target());
         assertEquals(Source.BUNDLED, link.source());
         assertEquals(Status.LOADED, link.status());
+    }
+
+    /** 目标模组够新才接着装;不够新的不装,那一行写着要哪个版本、现在是哪个,而且不是"等着重启"。 */
+    @Test
+    void aLinkWhoseTargetIsTooOldIsNotSetUpAndSaysWhichVersionItNeeds(@TempDir Path dir) {
+        TestPlatform.INSTALLED.add("gt_target");
+        try {
+            PluginRoster roster = new PluginRoster(() -> switches(dir), PluginRoster::platformMeta);
+            String installed = String.valueOf(TestPlatform.VERSION);
+            String newer = String.valueOf(TestPlatform.VERSION + 1);
+
+            assertTrue(roster.admit(Source.BUNDLED, "fits", new TargetMod("gt_target", installed)));
+            assertTrue(roster.admit(Source.BUNDLED, "any", TargetMod.anyVersion("gt_target")));
+            assertFalse(roster.admit(Source.BUNDLED, "old", new TargetMod("gt_target", newer)));
+
+            assertEquals(Status.LOADED, row(roster, "fits").status());
+            PluginRoster.Plugin old = row(roster, "old");
+            assertEquals(Status.TARGET_TOO_OLD, old.status());
+            assertEquals(newer, old.requires());
+            assertEquals(installed, old.targetVersion());
+            assertFalse(old.pending(), "重启也装不上");
+        } finally {
+            TestPlatform.INSTALLED.clear();
+        }
     }
 
     /** 名单上写着一个这台服务器没装目标的联动:那一行留在文件里不动,装回目标模组后照样生效。 */

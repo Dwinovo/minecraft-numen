@@ -63,7 +63,7 @@ public final class Danger {
     /** 半径内活着的敌对生物,加上刚打了她的那一只(不论多远,活着、是敌对的才算)。 */
     public static List<Mob> hostilesAndLastAttacker(NumenPlayer her, double radius) {
         List<Mob> mobs = new ArrayList<>(Menace.hostilesAround(her, radius));
-        if (her.getLastHurtByMob() instanceof Mob last && Menace.hostile(last) && last.isAlive() && !mobs.contains(last)) {
+        if (her.getLastHurtByMob() instanceof Mob last && NearbyEntities.hostile(last) && last.isAlive() && !mobs.contains(last)) {
             mobs.add(last);
         }
         return mobs;
