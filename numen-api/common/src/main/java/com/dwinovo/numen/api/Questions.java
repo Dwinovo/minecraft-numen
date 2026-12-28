@@ -3,6 +3,7 @@ package com.dwinovo.numen.api;
 import com.dwinovo.numen.api.block.BlockTouch;
 import com.dwinovo.numen.api.describe.Describer;
 import com.dwinovo.numen.api.entity.ClickActions;
+import com.dwinovo.numen.api.entity.GridRecipe;
 import com.dwinovo.numen.api.permission.BlockOwner;
 import com.dwinovo.numen.api.permission.EntityOwner;
 import com.dwinovo.numen.api.permission.Owners;
@@ -89,4 +90,10 @@ public final class Questions {
      * 普通方块。寻路按状态记着答案,登记表一变就重问。见 {@link BlockTouch}。
      */
     public static final Question<BlockTouch> BLOCK_TOUCH = Question.of("block_touch");
+
+    /**
+     * 想让这个合成格出这条配方,有什么办法:每个回答者交出它的办法(原版:把这条当优先配方来算;管选配方的模组:在它那里选中这条)。
+     * 合成摆好料后挨个试,结果格出对了就停。见 {@link GridRecipe}。
+     */
+    public static final Question<GridRecipe> GRID_RECIPE = Question.of("grid_recipe");
 }

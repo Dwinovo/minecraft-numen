@@ -1,6 +1,7 @@
 package com.dwinovo.numen.plugins.litematica;
 
 import com.dwinovo.numen.api.NumenPlugins;
+import com.dwinovo.numen.api.plugin.TargetMod;
 
 import java.nio.file.Path;
 
@@ -20,11 +21,12 @@ public final class NumenLitematica {
     private NumenLitematica() {}
 
     /**
-     * 由 {@code Builtin} 的闸门({@code Gate#openClientMod})放行后调用,不问 Litematica 在不在。{@code targetMod} 是目标模组在这个加载器上
-     * 登记的 id(Fabric 上 Litematica 是 {@code litematica},这一代 Forge 上的 Forgematica 是 {@code forgematica}),由宿主给。
+     * 由 {@code Builtin} 的闸门({@code Gate#openClientMod})放行后调用,不问 Litematica 在不在。
+     *
+     * @param target 目标模组(Fabric 上是 Litematica,Forge 上是它的移植 Forgematica),和从它的哪个版本起接得上,宿主的联动清单里写着
      */
-    public static void install(String targetMod, Path content) {
-        NumenPlugins.registerForClientMod(LitematicaApi.NAMESPACE, targetMod, numen -> {
+    public static void install(TargetMod target, Path content) {
+        NumenPlugins.registerForClientMod(LitematicaApi.NAMESPACE, target, numen -> {
             LitematicaApi.install(numen);
             if (content != null) {
                 numen.bundleContent(content);

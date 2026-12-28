@@ -10,7 +10,6 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
-import net.minecraft.world.entity.monster.Enemy;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -78,7 +77,7 @@ public record Nearby(List<Line> lines, List<Count> counts) {
             String name = EntityLabel.name(e);
             boolean related = targetsHer || engaged.contains(e.getUUID()) || owners.contains(her.getUUID());
             Rank rank = related ? Rank.RELATED
-                    : e instanceof Enemy ? Rank.HOSTILE
+                    : NearbyEntities.hostile(e) ? Rank.HOSTILE
                     : !name.isEmpty() || !owners.isEmpty() ? Rank.SOMEONE
                     : Rank.OTHER;
             String owner = Owners.toldTo(her, owners);
