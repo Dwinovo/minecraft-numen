@@ -1,7 +1,10 @@
 package com.dwinovo.numen.plugins.minecraft.tools.inventory;
 
 import com.dwinovo.numen.plugins.minecraft.NumenApiFixture;
+import com.dwinovo.numen.api.program.ClientTransport;
+import com.dwinovo.numen.api.script.Modules;
 import com.dwinovo.numen.api.sdk.ApiTester;
+import com.dwinovo.numen.api.sdk.Dispatcher;
 import com.google.gson.JsonObject;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Tag;
@@ -45,6 +48,29 @@ class InvLookupTest {
         JsonObject result = run.returned().getAsJsonObject();
         assertEquals("minecraft:iron_pickaxe", result.getAsJsonObject("facts").get("item").getAsString());
         assertEquals(0, result.getAsJsonArray("notes").size(), result.toString());
+    }
+
+    @Test
+    void searchesThroughTheClientApiWithNamespaceAndLimit() {
+        assumeTrue(booted, "Minecraft 引导不可用,跳过查询函数钉桩");
+        UUID her = UUID.randomUUID();
+        ApiTester.Run run = ApiTester.run(null, her, """
+                local groups = minecraft.search_items({"iron-ingot", "rail"}, {namespace = "minecraft", limit = 1})
+                return {first = groups[1].resolved, second = groups[2].items[1].item, more = groups[2].omitted}
+                """, Modules.of(her), new ClientTransport() {
+                    @Override
+                    public void request(Request request, java.util.function.Consumer<String> done) {
+                        Dispatcher.client(request.function(), request.arguments(), request.companion(), null, done);
+                    }
+
+                    @Override
+                    public void cancel(String callId) { }
+                });
+        assertTrue(run.ok(), run.message());
+        JsonObject result = run.returned().getAsJsonObject();
+        assertEquals("minecraft:iron_ingot", result.get("first").getAsString());
+        assertEquals("minecraft:rail", result.get("second").getAsString());
+        assertTrue(result.get("more").getAsInt() > 0);
     }
 
     @Test
