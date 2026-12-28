@@ -150,6 +150,7 @@ public final class NumenContent {
             com.dwinovo.numen.plugins.minecraft.tools.perception.ScanApi.install(numen);
             com.dwinovo.numen.plugins.minecraft.tools.locate.LocateApi.install(numen);
             com.dwinovo.numen.plugins.minecraft.tools.work.MoveApi.install(numen);
+            com.dwinovo.numen.plugins.minecraft.place.PlaceApi.install(numen);
             com.dwinovo.numen.plugins.minecraft.tools.work.WorkApi.install(numen);
             com.dwinovo.numen.plugins.minecraft.tools.work.BuildApi.install(numen);
             com.dwinovo.numen.plugins.minecraft.tools.shape.ShapeApi.install(numen);

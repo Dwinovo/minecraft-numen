@@ -2,6 +2,7 @@ package com.dwinovo.numen.plugins.minecraft.gametest;
 
 import com.dwinovo.numen.api.entity.CompanionFactory;
 import com.dwinovo.numen.api.entity.NumenPlayer;
+import com.dwinovo.numen.plugins.minecraft.place.PlaceBook;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import java.util.List;
@@ -914,5 +915,30 @@ public class PerceptionGameTests {
                     CompanionFactory.despawn(level.getServer(), companion);
                 })
                 .thenSucceed();
+    }
+
+    /** 玩家标出的中文地点能从同伴程序按标签找到，不同主人的地点簿相互隔离。 */
+    @GameTest(template = "floor16", timeoutTicks = 160, batch = "numen_perception")
+    public static void place_name_and_tag_resolve_in_the_owners_book(GameTestHelper helper) {
+        var her = spawnAt(helper, "gt_place", new BlockPos(3, 2, 4), false);
+        var level = helper.getLevel();
+        var chest = helper.absolutePos(new BlockPos(5, 2, 4));
+        level.setBlockAndUpdate(chest, Blocks.BARREL.defaultBlockState());
+        var book = PlaceBook.get(level.getServer(), her.getOwnerUuid());
+        book.remember("东门箱子", List.of("矿物"), level.dimension(), chest, "minecraft:barrel", "");
+        var other = PlaceBook.get(level.getServer(), java.util.UUID.randomUUID());
+        helper.assertTrue(other.isEmpty(), "another owner can see the saved place");
+        ToolRun run = lua(her, """
+                local a = minecraft.place_pos("东门箱子")
+                local b = minecraft.place_pos("矿物")
+                assert(a.x == b.x and a.y == b.y and a.z == b.z)
+                return a.x .. "/" .. a.y .. "/" .. a.z
+                """);
+        succeedWhen(helper, () -> {
+            helper.assertTrue(run.done(), "place lookup still running");
+            String xyz = chest.getX() + "/" + chest.getY() + "/" + chest.getZ();
+            helper.assertTrue(run.ranToTheEnd() && run.receipt().contains(xyz), "place lookup: " + run.receipt());
+            CompanionFactory.despawn(level.getServer(), her);
+        });
     }
 }
