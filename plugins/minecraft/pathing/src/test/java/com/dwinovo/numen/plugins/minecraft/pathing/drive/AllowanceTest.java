@@ -51,15 +51,45 @@ class AllowanceTest {
     }
 
     @Test
-    void restartingGivesTheNewGoalItsOwnTotal() {
+    void aGoalThatMovedAfterARouteToItWasFoundStartsAnew() {
         Allowance allowance = new Allowance(0, CLOCK);
         allowance.begun(1000 * ADVANCE, ADVANCE);
         allowance.spend(5);
-        allowance.restart();
+        allowance.found();
+        assertEquals(5, allowance.used(), "找到了路还在走这一趟,没换目标不重算");
+        allowance.retargeted();
         allowance.begun(0.5 * ADVANCE, ADVANCE);
         Allowance near = new Allowance(0, CLOCK);
         near.begun(0.5 * ADVANCE, ADVANCE);
         assertEquals(drain(near), drain(allowance), "重新开始的一趟和新来的一样");
+    }
+
+    @Test
+    void aGoalThatMovedBeforeAnyRouteToItWasFoundIsTheSameTrip() {
+        Allowance allowance = new Allowance(0, CLOCK);
+        allowance.begun(5 * ADVANCE, ADVANCE);
+        allowance.spend(100);
+        allowance.retargeted();
+        assertEquals(100, allowance.used(), "花掉的照算");
+        allowance.begun(4 * ADVANCE, ADVANCE);
+        assertEquals(5 * Allowance.SEGMENT_NODES * Allowance.SLACK - 100, drain(allowance), "近了不减");
+
+        Allowance farther = new Allowance(0, CLOCK);
+        farther.begun(5 * ADVANCE, ADVANCE);
+        farther.spend(100);
+        farther.retargeted();
+        farther.begun(8 * ADVANCE, ADVANCE);
+        farther.begun(20 * ADVANCE, ADVANCE);
+        assertEquals(8 * Allowance.SEGMENT_NODES * Allowance.SLACK - 100, drain(farther), "远了加到新的远近那么多;目标没再动就不再改");
+    }
+
+    @Test
+    void aSpecifiedTotalIsKeptWhenTheGoalMoves() {
+        Allowance fixed = new Allowance(500, CLOCK);
+        fixed.spend(100);
+        fixed.retargeted();
+        fixed.begun(100_000, ADVANCE);
+        assertEquals(400, drain(fixed));
     }
 
     @Test
