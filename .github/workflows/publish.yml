@@ -14,7 +14,10 @@ name: Publish
 # 一次运行把开发者和玩家两头发完:
 #   build    构建一次 → 制品推 numen-maven → 打 tag v<版本>-<MC>[-<渠道>],把这个版本钉在这个提交上
 #   upload   每个 loader 一路,传 Modrinth 与 CurseForge
-#   release  所有 loader 都上架之后,建 GitHub Release
+#   release  所有 loader 都上架之后,把 jar 放进这个发布版本号的 GitHub Release
+#
+# GitHub Release 按发布版本号只有一个(tag v<发布版本号>),各 MC 版本的 jar 都在里面(docs/adr/release/0002)。各分支先发后发都行:
+# 还没有就建,有了就把自己的 jar 放进去;说明用默认分支的更新日志,默认分支没发到之前先用建它的那条分支的。
 # 三段用的是同一次构建的产物:maven 里的 jar 与玩家下到的 jar 是同一份字节。
 #
 # 中途失败了,在这次运行的页面点 "Re-run failed jobs"——只重跑失败的那几路,发出去的不会重发。
@@ -29,7 +32,7 @@ on:
         default: beta
 
 permissions:
-  contents: write # 打 tag、建 GitHub Release
+  contents: write # 打 tag、建 GitHub Release 与往里放 jar
   actions: read # 查这个提交的 Build 是不是绿的
 
 # 同一条分支同一时刻只跑一次发版;不同分支互不相干。
@@ -43,7 +46,7 @@ jobs:
     outputs:
       release: ${{ steps.facts.outputs.release }}
       mc: ${{ steps.facts.outputs.mc }}
-      tag: ${{ steps.facts.outputs.tag }}
+      page: ${{ steps.facts.outputs.page }}
       loaders: ${{ steps.jars.outputs.loaders }}
     steps:
       - name: Checkout
@@ -66,7 +69,7 @@ jobs:
             echo "::error::发版要在 MC 版本分支上跑:这里是 $GITHUB_REF,本分支的 minecraft_version 是 $mc"
             exit 1
           fi
-          # 发布版本号与 tag:渠道只在这里拼进去,后面都用这两个值。
+          # 发布版本号与 tag:渠道只在这里拼进去,后面都用这几个值。
           release="$version"
           tag="v${version}-${mc}"
           if [ "$CHANNEL" != release ]; then
@@ -82,6 +85,7 @@ jobs:
             echo "release=$release"
             echo "mc=$mc"
             echo "tag=$tag"
+            echo "page=v$release"
             echo "java=$(prop java_version)"
           } >> "$GITHUB_OUTPUT"
 
@@ -197,10 +201,15 @@ jobs:
         shell: bash
         env:
           TAG: ${{ steps.facts.outputs.tag }}
+          PAGE: ${{ steps.facts.outputs.page }}
         run: |
           set -euo pipefail
           git tag "$TAG" "$GITHUB_SHA"
           git push -q origin "$TAG"
+          # GitHub Release 挂的 tag,各 MC 版本共用:先发到的分支打上,后来的推不动已有的 tag,沿用就是。
+          # 某个 MC 版本的源码看上面那个带 MC 的 tag。
+          git push -q origin "$GITHUB_SHA:refs/tags/$PAGE" \
+            || git ls-remote --exit-code origin "refs/tags/$PAGE" > /dev/null
 
   upload:
     needs: build
@@ -256,19 +265,28 @@ jobs:
           name: release
           path: build
 
-      - name: Create GitHub Release
+      - name: Add the jars to the GitHub Release
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ needs.build.outputs.tag }}
+          GH_REPO: ${{ github.repository }}
+          PAGE: ${{ needs.build.outputs.page }}
           RELEASE: ${{ needs.build.outputs.release }}
-          MC: ${{ needs.build.outputs.mc }}
           CHANNEL: ${{ inputs.channel }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
         run: |
           set -euo pipefail
+          exists() { gh release view "$PAGE" > /dev/null 2>&1; }
           flags=()
           [ "$CHANNEL" = release ] || flags+=(--prerelease)
-          gh release create "$TAG" build/release/*/*.jar \
-            --repo "$GITHUB_REPOSITORY" --verify-tag \
-            --title "numen ${RELEASE} (MC ${MC})" \
-            --notes-file build/changelog.md "${flags[@]}"
+          # 几条分支同时发时可能都看到"还没有",只有一条建得成;没建成的再看一眼,有了就接着放 jar。
+          exists \
+            || gh release create "$PAGE" --verify-tag --title "numen ${RELEASE}" \
+                 --notes-file build/changelog.md "${flags[@]}" \
+            || exists
+          # 默认分支是开发主线,更新日志最全。
+          if [ "$GITHUB_REF_NAME" = "$DEFAULT_BRANCH" ]; then
+            gh release edit "$PAGE" --notes-file build/changelog.md
+          fi
+          # 重跑时同名的 jar 换成这一次的。
+          gh release upload "$PAGE" build/release/*/*.jar --clobber
