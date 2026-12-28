@@ -12,6 +12,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -224,6 +225,7 @@ class OpenAIResponsesProviderTest {
                 "{\"type\":\"response.refusal.delta\",\"output_index\":0,\"delta\":\"这个我不能做\"}",
                 "{\"type\":\"response.completed\",\"response\":{}}");
         assertEquals("这个我不能做", p.finalizeStream(acc).content());
+        assertFalse(acc.incomplete());
     }
 
     @Test
@@ -231,9 +233,11 @@ class OpenAIResponsesProviderTest {
         StreamAccumulator acc = events(
                 "{\"type\":\"response.output_text.delta\",\"output_index\":0,\"delta\":\"说到一半\"}",
                 "{\"type\":\"response.incomplete\",\"response\":{\"status\":\"incomplete\",\"incomplete_details\":{\"reason\":\"max_output_tokens\"},\"usage\":{\"input_tokens\":10,\"output_tokens\":5}}}");
+        assertDoesNotThrow(acc::requireEnded);
         AssistantTurn turn = p.finalizeStream(acc);
         assertEquals("说到一半", turn.content());
         assertEquals("incomplete", acc.finishReason);
+        assertTrue(acc.incomplete());
     }
 
     // ---- 失败 ----

@@ -12,6 +12,7 @@ import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 /**
@@ -64,6 +65,7 @@ class StreamFailureTest {
         LlmProvider p = provider(kind);
         StreamAccumulator acc = feed(p, GoldenFiles.sseChunks("streams/" + sample + ".sse"));
         assertDoesNotThrow(() -> p.finalizeStream(acc));
+        assertFalse(acc.incomplete());
     }
 
     /** 连接断了、收尾还没来:前面收到的只是半截回应。 */
@@ -93,6 +95,7 @@ class StreamFailureTest {
         AnthropicProvider p = new AnthropicProvider(new AnthropicCompat(false, true));
         StreamAccumulator acc = new StreamAccumulator();
         p.accumulateChunk(Wire.json("{\"type\":\"message_start\",\"message\":{\"usage\":{\"input_tokens\":1}}}"), acc);
+        p.accumulateChunk(Wire.json("{\"type\":\"content_block_delta\",\"index\":0,\"delta\":{\"type\":\"text_delta\",\"text\":\"半\"}}"), acc);
         p.accumulateChunk(Wire.json("{\"type\":\"message_delta\",\"delta\":" + delta + ",\"usage\":{\"output_tokens\":1}}"), acc);
         p.accumulateChunk(Wire.json("{\"type\":\"message_stop\"}"), acc);
         return acc;
@@ -120,9 +123,11 @@ class StreamFailureTest {
     @Test
     void anthropicPauseTurnAndMaxTokensAreOrdinaryEndings() {
         AnthropicProvider p = new AnthropicProvider(new AnthropicCompat(false, true));
-        for (String reason : List.of("pause_turn", "max_tokens", "end_turn", "stop_sequence")) {
+        for (String reason : List.of("pause_turn", "max_tokens", "end_turn", "stop_sequence", "tool_use")) {
             StreamAccumulator acc = anthropicEndingWith("{\"stop_reason\":\"" + reason + "\"}");
-            assertDoesNotThrow(() -> p.finalizeStream(acc), reason);
+            assertDoesNotThrow(acc::requireEnded, reason);
+            assertEquals("半", p.finalizeStream(acc).content(), reason);
+            assertEquals("max_tokens".equals(reason), acc.incomplete(), reason);
         }
     }
 
@@ -153,7 +158,9 @@ class StreamFailureTest {
     void chatOrdinaryFinishReasonsFinish() {
         for (String reason : List.of("stop", "end", "length", "tool_calls", "function_call")) {
             StreamAccumulator acc = chatFinishing(reason);
-            assertDoesNotThrow(() -> Wire.chat().finalizeStream(acc), reason);
+            assertDoesNotThrow(acc::requireEnded, reason);
+            assertEquals("半", Wire.chat().finalizeStream(acc).content(), reason);
+            assertEquals("length".equals(reason), acc.incomplete(), reason);
         }
     }
 }

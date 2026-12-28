@@ -88,7 +88,7 @@ public final class LlmMind implements Mind {
                 onDone.accept(new ModelOutcome.Failed(cause));
                 return;
             }
-            onDone.accept(new ModelOutcome.Answered(res.turn(), res.usage()));
+            onDone.accept(new ModelOutcome.Answered(res.turn(), res.usage(), res.incomplete()));
         });
     }
 

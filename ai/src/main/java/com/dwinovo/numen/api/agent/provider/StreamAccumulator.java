@@ -92,6 +92,11 @@ public final class StreamAccumulator {
         }
     }
 
+    /** 协议正常收尾,但生成没完成。普通回合保留已收到的正文,整理记忆时不能拿它替换历史。 */
+    public boolean incomplete() {
+        return "length".equals(finishReason) || "incomplete".equals(finishReason);
+    }
+
     /** Look up (or create) the tool-call builder for the given stream index. */
     public ToolCallBuilder toolCallAt(int index) {
         return toolCalls.computeIfAbsent(index, k -> new ToolCallBuilder());

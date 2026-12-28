@@ -56,18 +56,18 @@ public class BrainGameTests {
         final List<ModelRequest> asked = new ArrayList<>();
 
         Scripted say(String text) {
-            replies.add(new ModelOutcome.Answered(new AssistantTurn(text, List.of(), null), Usage.ZERO));
+            replies.add(new ModelOutcome.Answered(new AssistantTurn(text, List.of(), null), Usage.ZERO, false));
             return this;
         }
 
         Scripted call(String tool, String arguments) {
             replies.add(new ModelOutcome.Answered(new AssistantTurn("", List.of(new com.dwinovo.numen.api.agent.provider.LlmToolCall(
-                    "call-" + replies.size(), tool, arguments)), null), Usage.ZERO));
+                    "call-" + replies.size(), tool, arguments)), null), Usage.ZERO, false));
             return this;
         }
 
         Scripted program(String code) {
-            replies.add(new ModelOutcome.Answered(new AssistantTurn("", List.of(programCall(code)), null), Usage.ZERO));
+            replies.add(new ModelOutcome.Answered(new AssistantTurn("", List.of(programCall(code)), null), Usage.ZERO, false));
             return this;
         }
 

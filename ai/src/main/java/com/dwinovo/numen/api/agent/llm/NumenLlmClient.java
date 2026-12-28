@@ -107,9 +107,10 @@ public final class NumenLlmClient {
      * Final turn plus the usage the backend reported for it. {@code promptTokens}
      * is the request's true context size as the API counted it — the signal the
      * agent loop's auto-compaction triggers on (no client-side token estimation
-     * needed). Zero when the backend sent no usage frame.
+     * needed). Zero when the backend sent no usage frame. {@code incomplete}
+     * means the provider ended the stream before finishing the reply.
      */
-    public record ChatResult(AssistantTurn turn, Usage usage) {
+    public record ChatResult(AssistantTurn turn, Usage usage, boolean incomplete) {
 
         /** 提示词的完整体量——自动压缩的触发判据(API 数的,不用客户端估)。 */
         public long promptTokens() {
@@ -201,7 +202,7 @@ public final class NumenLlmClient {
             AssistantTurn turn = provider.finalizeStream(acc).withOrigin(endpoint.origin());
             Usage usage = provider.usage(acc.usage);
             logCallSummary(t0, acc, turn, usage);
-            return new ChatResult(turn, usage);
+            return new ChatResult(turn, usage, acc.incomplete());
         });
     }
 

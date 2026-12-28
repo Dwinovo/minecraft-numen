@@ -6,8 +6,6 @@ import com.dwinovo.numen.api.agent.llm.ConvoState;
 import com.dwinovo.numen.api.agent.loop.HaltReason;
 import com.dwinovo.numen.api.agent.loop.LoopEvent;
 import com.dwinovo.numen.api.agent.loop.LoopHarness;
-import com.dwinovo.numen.api.agent.loop.ModelOutcome;
-import com.dwinovo.numen.api.agent.provider.AssistantTurn;
 import com.dwinovo.numen.api.agent.provider.Usage;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -49,8 +47,7 @@ class GoalStewardTest extends LoopHarness {
     }
 
     private void verdict(String line) {
-        model.last().onDone().accept(new ModelOutcome.Answered(new AssistantTurn(line, List.of(), null),
-                new Usage(100, 20, 0, 0)));
+        model.last().say(line, new Usage(100, 20, 0, 0), false);
     }
 
     @Test
@@ -128,8 +125,7 @@ class GoalStewardTest extends LoopHarness {
         Call compaction = model.last();
         assertEquals(com.dwinovo.numen.api.agent.loop.Phase.COMPACT, loop.status().phase());
 
-        judging.onDone().accept(new ModelOutcome.Answered(new AssistantTurn(
-                GoalPrompts.NOT_MET + ": 背包里只有 20 个铁", List.of(), null), new Usage(100, 20, 0, 0)));
+        judging.say(GoalPrompts.NOT_MET + ": 背包里只有 20 个铁", new Usage(100, 20, 0, 0), false);
         assertEquals(com.dwinovo.numen.api.agent.loop.Phase.COMPACT, loop.status().phase(), "续跑排着,等整理落地");
 
         compaction.say("<summary>之前挖了矿</summary>");

@@ -2,15 +2,19 @@ package com.dwinovo.numen.api.agent.memory;
 
 import com.dwinovo.numen.api.agent.catalog.Api;
 import com.dwinovo.numen.api.agent.catalog.ThinkingTable;
+import com.dwinovo.numen.api.agent.inbox.EventTypes;
 import com.dwinovo.numen.api.agent.llm.CompactSplit;
 import com.dwinovo.numen.api.agent.llm.ConvoState;
 import com.dwinovo.numen.api.agent.llm.LlmEndpoint;
 import com.dwinovo.numen.api.agent.llm.RowJournal;
 import com.dwinovo.numen.api.agent.llm.Rows;
+import com.dwinovo.numen.api.agent.loop.AgentLoop;
 import com.dwinovo.numen.api.agent.loop.LoopEvent;
+import com.dwinovo.numen.api.agent.loop.LoopHarness;
 import com.dwinovo.numen.api.agent.loop.MemoryPort;
 import com.dwinovo.numen.api.agent.loop.ModelOutcome;
 import com.dwinovo.numen.api.agent.loop.ModelRequest;
+import com.dwinovo.numen.api.agent.loop.Phase;
 import com.dwinovo.numen.api.agent.provider.AssistantTurn;
 import com.dwinovo.numen.api.agent.provider.Compats;
 import com.dwinovo.numen.api.agent.provider.LlmToolCall;
@@ -18,6 +22,8 @@ import com.dwinovo.numen.api.agent.provider.ModelSpec;
 import com.dwinovo.numen.api.agent.provider.RequestOptions;
 import com.dwinovo.numen.api.agent.provider.Usage;
 import com.google.gson.JsonObject;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
@@ -53,7 +59,7 @@ class CompactorTest {
 
     private static List<ModelOutcome.Answered> answered(String... texts) {
         return java.util.Arrays.stream(texts)
-                .map(t -> new ModelOutcome.Answered(new AssistantTurn(t, List.of(), null), new Usage(9_000, 300, 0, 0)))
+                .map(t -> new ModelOutcome.Answered(new AssistantTurn(t, List.of(), null), new Usage(9_000, 300, 0, 0), false))
                 .toList();
     }
 
@@ -239,6 +245,46 @@ class CompactorTest {
         c.on(new LoopEvent.TranscriptBoundary(LoopEvent.Boundary.CLEAR));
         c.on(turnUsed(WINDOW));
         assertTrue(c.compactionDue(), "历史换过之后熔断从头计");
+    }
+
+    @Nested
+    class WithAgentLoop extends LoopHarness {
+        @Override
+        @BeforeEach
+        protected void setUpLoop() {
+            Compactor c = compactor(transcript);
+            loop = new AgentLoop("test", model, tools, transcript, inbox, c, host);
+            host.arrival = loop::arrived;
+            loop.subscribe(c::on);
+            loop.subscribe(events::add);
+        }
+
+        @Test
+        void threeIncompleteSummariesStopAutoCompactionButACompleteManualSummaryStillLands() {
+            transcript.replaceAll(historyOf(10).snapshot());
+            Usage nearLimit = new Usage(WINDOW - 5_000, 10, 0, 0);
+            ownerSays("准备好了吗");
+            model.last().say("好了", nearLimit, false);
+
+            for (int i = 0; i < 3; i++) {
+                ownerSays("继续");
+                assertEquals(Phase.COMPACT, loop.status().phase());
+                model.last().say("摘要写到", new Usage(9_000, 300, 0, 0), true);
+                assertEquals(Phase.MODEL, loop.status().phase());
+                model.last().say("好", nearLimit, false);
+            }
+
+            ownerSays("再继续");
+            assertEquals(Phase.MODEL, loop.status().phase(), "连续三次未完成后跳过自动整理");
+            assertTrue(eventsOf(LoopEvent.TranscriptBoundary.class).isEmpty());
+            model.last().say("好");
+
+            control(EventTypes.COMPACT);
+            model.last().say("完整摘要");
+            assertTrue(((ConvoState.Msg.User) transcript.snapshot().getFirst()).content().endsWith("完整摘要"));
+            assertEquals(List.of(new LoopEvent.TranscriptBoundary(LoopEvent.Boundary.COMPACT)),
+                    eventsOf(LoopEvent.TranscriptBoundary.class));
+        }
     }
 
     /** 仿 DeepSeek 的长历史:每轮 用户一句 + 带思考回传的工具调用 + 工具结果,按线格式远超窗口。 */

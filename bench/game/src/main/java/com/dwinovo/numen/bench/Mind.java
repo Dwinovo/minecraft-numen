@@ -96,7 +96,7 @@ interface Mind extends com.dwinovo.numen.api.mind.Mind {
                     done.accept(new ModelOutcome.Failed(Cause.fromError(err)));
                     return;
                 }
-                done.accept(new ModelOutcome.Answered(res.turn(), res.usage()));
+                done.accept(new ModelOutcome.Answered(res.turn(), res.usage(), res.incomplete()));
             });
         }
 
@@ -164,7 +164,7 @@ interface Mind extends com.dwinovo.numen.api.mind.Mind {
             } else {
                 turn = new AssistantTurn(words, List.of(), null);
             }
-            done.accept(new ModelOutcome.Answered(turn, Usage.ZERO));
+            done.accept(new ModelOutcome.Answered(turn, Usage.ZERO, false));
         }
     }
 }

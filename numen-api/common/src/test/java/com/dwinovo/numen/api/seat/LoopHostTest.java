@@ -63,7 +63,7 @@ class LoopHostTest {
         private String thought;
 
         Scripted say(String text) {
-            replies.add(new ModelOutcome.Answered(new AssistantTurn(text, List.of(), null), Usage.ZERO));
+            replies.add(new ModelOutcome.Answered(new AssistantTurn(text, List.of(), null), Usage.ZERO, false));
             return this;
         }
 
@@ -75,24 +75,24 @@ class LoopHostTest {
 
         Scripted ask(String id, String args) {
             replies.add(new ModelOutcome.Answered(new AssistantTurn("", List.of(new LlmToolCall(id,
-                    AskUserQuestionTool.NAME, args)), null), Usage.ZERO));
+                    AskUserQuestionTool.NAME, args)), null), Usage.ZERO, false));
             return this;
         }
 
         Scripted call(String id, String tool) {
-            replies.add(new ModelOutcome.Answered(new AssistantTurn("", List.of(new LlmToolCall(id, tool, "{}")), null), Usage.ZERO));
+            replies.add(new ModelOutcome.Answered(new AssistantTurn("", List.of(new LlmToolCall(id, tool, "{}")), null), Usage.ZERO, false));
             return this;
         }
 
         Scripted program(String id, String code) {
             replies.add(new ModelOutcome.Answered(new AssistantTurn("", List.of(new LlmToolCall(id, new ScriptTool().name(),
-                    "{\"code\":\"" + code + "\",\"description\":\"Run it\"}")), null), Usage.ZERO));
+                    "{\"code\":\"" + code + "\",\"description\":\"Run it\"}")), null), Usage.ZERO, false));
             return this;
         }
 
         Scripted backgroundProgram(String id, String code) {
             replies.add(new ModelOutcome.Answered(new AssistantTurn("", List.of(new LlmToolCall(id, new ScriptTool().name(),
-                    ScriptTool.backgroundArgs(code, "Run it").toString())), null), Usage.ZERO));
+                    ScriptTool.backgroundArgs(code, "Run it").toString())), null), Usage.ZERO, false));
             return this;
         }
 
