@@ -2,6 +2,7 @@ package com.dwinovo.numen.api.client.stt;
 
 import com.dwinovo.numen.api.Constants;
 import com.dwinovo.numen.api.client.voice.VoiceError;
+import com.dwinovo.numen.api.client.voice.VoiceHttp;
 
 import java.io.ByteArrayOutputStream;
 import java.net.URI;
@@ -192,7 +193,7 @@ final class StreamingSession implements SttSession {
                 HttpResponse<?> response = refused.getResponse();
                 String said = response.body() instanceof byte[] bytes ? new String(bytes, StandardCharsets.UTF_8)
                         : response.body() == null ? "" : response.body().toString();
-                return VoiceError.http(protocol.service(), response.statusCode(), said.strip());
+                return VoiceHttp.httpError(protocol.service(), response.statusCode(), said);
             }
         }
         return error;

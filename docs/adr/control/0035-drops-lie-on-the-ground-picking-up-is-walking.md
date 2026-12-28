@@ -1,6 +1,6 @@
 # 0035 挖出来的东西落在地上,捡就是走过去:不再当场进背包,删掉 `minecraft.work.collect`
 
-- 状态:已接受
+- 状态:已接受;"放不下时的 `inventory_full` 提醒照旧"被 [0043](0043-a-full-backpack-is-a-state.md) 修订为不发事件
 - 日期:2026-12-08
 - 推翻:body 0011 决定第 5 点(她自己挖出来的东西当场进背包);control 0033 里"`work.collect` 留着"那一句
 - 另见:control 0005(一条命令只做一件事,组合交给脚本)、control 0033(删掉 `minecraft.work.mine`)、control 0034(挖不因为掉不出
