@@ -7,7 +7,9 @@ import com.dwinovo.numen.api.client.ui.NumenTheme;
 import com.dwinovo.numen.api.data.ModLanguageData;
 import com.dwinovo.numen.api.owner.Libraries;
 import com.dwinovo.numen.api.plugin.ClientMods;
+import com.dwinovo.numen.api.platform.Services;
 import com.dwinovo.numen.api.plugin.PluginRoster;
+import com.dwinovo.numen.api.plugin.TargetMod;
 import com.google.gson.JsonObject;
 import net.minecraft.client.resources.language.I18n;
 import net.minecraft.network.chat.Component;
@@ -40,7 +42,7 @@ final class PluginsSection extends LibrarySection<ClientLibraries.Plugin> {
         String about = I18n.get(ModLanguageData.Keys.PLUGIN_ABOUT);
         return new LibraryListPanel<ClientLibraries.Plugin>(
                 ClientLibraries::plugins,
-                p -> new LibraryListPanel.Row(p.name(), meta(p), p.status() == PluginRoster.Status.FAILED, null, p.toggle()),
+                p -> new LibraryListPanel.Row(p.name(), meta(p), broken(p), null, p.toggle()),
                 null, null, null)
                 .withSections(p -> p.source().name(), () -> List.of(
                         new LibraryListPanel.Section(PluginRoster.Source.BUNDLED.name(),
@@ -68,12 +70,33 @@ final class PluginsSection extends LibrarySection<ClientLibraries.Plugin> {
 
     private static String status(ClientLibraries.Plugin p) {
         return switch (p.status()) {
-            // 目标模组只在客户端的联动:服务端把它装好了,这台电脑上有没有目标模组由这台客户端自己答
-            case LOADED -> p.clientMod() && !ClientMods.provided().contains(p.id())
-                    ? I18n.get(ModLanguageData.Keys.PLUGIN_CLIENT_ABSENT, p.target())
-                    : I18n.get(ModLanguageData.Keys.PLUGIN_LOADED);
+            case LOADED -> switch (here(p)) {
+                case FITS -> I18n.get(ModLanguageData.Keys.PLUGIN_LOADED);
+                case ABSENT -> I18n.get(ModLanguageData.Keys.PLUGIN_CLIENT_ABSENT, p.target());
+                case TOO_OLD -> tooOld(p.target(), ClientMods.target(p.id()).minVersion(), Services.platform().modVersion(p.target()));
+            };
             case DISABLED -> I18n.get(ModLanguageData.Keys.PLUGIN_DISABLED);
+            case TARGET_TOO_OLD -> tooOld(p.target(), p.requires(), p.targetVersion());
             case FAILED -> I18n.get(ModLanguageData.Keys.PLUGIN_FAILED);
+        };
+    }
+
+    /** 目标模组只在客户端的联动:服务端把它装好了,这台电脑上的目标模组接不接得上由这台客户端自己答;别的联动服务端已经答了。 */
+    private static TargetMod.Fit here(ClientLibraries.Plugin p) {
+        TargetMod target = p.clientMod() ? ClientMods.target(p.id()) : null;
+        return target == null ? TargetMod.Fit.FITS : target.fit();
+    }
+
+    private static String tooOld(String target, String wanted, String installed) {
+        return I18n.get(ModLanguageData.Keys.PLUGIN_TARGET_TOO_OLD, target, wanted, installed);
+    }
+
+    /** 装着却用不了,要人去处理的:标成出错的颜色。没装目标模组、自己关掉的不算。 */
+    private static boolean broken(ClientLibraries.Plugin p) {
+        return switch (p.status()) {
+            case FAILED, TARGET_TOO_OLD -> true;
+            case LOADED -> here(p) == TargetMod.Fit.TOO_OLD;
+            case DISABLED -> false;
         };
     }
 
@@ -89,7 +112,7 @@ final class PluginsSection extends LibrarySection<ClientLibraries.Plugin> {
             lines.add(Nb.colored(I18n.get(ModLanguageData.Keys.PLUGIN_AUTHORS, String.join(", ", p.authors())), dim));
         }
         if (nb(p.target())) lines.add(Nb.colored(I18n.get(ModLanguageData.Keys.PLUGIN_TARGET, p.target()), dim));
-        lines.add(Nb.colored(status(p), p.status() == PluginRoster.Status.FAILED ? c.danger() : dim));
+        lines.add(Nb.colored(status(p), broken(p) ? c.danger() : dim));
         if (nb(p.reason())) lines.add(Nb.colored(p.reason(), c.danger()));
         if (p.pending()) lines.add(Nb.colored(I18n.get(ModLanguageData.Keys.PLUGIN_RESTART), dim));
         List<String> adds = new ArrayList<>();

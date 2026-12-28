@@ -3,9 +3,6 @@ package com.dwinovo.numen.api.client.voice;
 import com.google.gson.JsonObject;
 
 import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
-import java.nio.charset.StandardCharsets;
-import java.util.concurrent.CompletableFuture;
 
 /**
  * GPT-SoVITS api_v2 风格后端：{@code POST {base}/tts}，JSON body 携带
@@ -18,7 +15,7 @@ import java.util.concurrent.CompletableFuture;
  * {@code prompt_text} 是那段参考音频说的话——两者是 GPT-SoVITS 零样本克隆的
  * 必备输入,填错服务端会 400,报错原文会进日志。
  */
-public final class GptSovitsTts implements TtsBackend {
+public final class GptSovitsTts implements HttpTts {
 
     private final String url;
     private final String refAudioPath;
@@ -45,7 +42,12 @@ public final class GptSovitsTts implements TtsBackend {
     }
 
     @Override
-    public CompletableFuture<byte[]> synthesize(String text) {
+    public String service() {
+        return "GPT-SoVITS";
+    }
+
+    @Override
+    public HttpRequest.Builder request(String text) {
         JsonObject body = new JsonObject();
         body.addProperty("text", text);
         body.addProperty("text_lang", textLang);
@@ -56,27 +58,7 @@ public final class GptSovitsTts implements TtsBackend {
         body.addProperty("batch_size", 1);
         body.addProperty("media_type", "wav");
         body.addProperty("streaming_mode", false);
-
-        HttpRequest request;
-        try {
-            request = HttpRequest.newBuilder()
-                    .uri(VoiceHttp.uriOf(url))
-                    .timeout(VoiceHttp.REQUEST_TIMEOUT)
-                    .header("Content-Type", "application/json")
-                    .POST(HttpRequest.BodyPublishers.ofString(body.toString(), StandardCharsets.UTF_8))
-                    .build();
-        } catch (RuntimeException e) {
-            return CompletableFuture.failedFuture(e);   // 坏配置走异步失败通道,绝不同步炸
-        }
-
-        return VoiceHttp.CLIENT.sendAsync(request, HttpResponse.BodyHandlers.ofByteArray())
-                .thenApply(resp -> {
-                    if (resp.statusCode() / 100 != 2) {
-                        throw VoiceHttp.httpError("GPT-SoVITS",
-                                resp.statusCode(), new String(resp.body(), StandardCharsets.UTF_8));
-                    }
-                    return resp.body();
-                });
+        return VoiceHttp.postJson(url, body);
     }
 
     @Override

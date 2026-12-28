@@ -23,7 +23,8 @@ import java.util.Map;
  *       思考是选择性开启的,不发就是关。</li>
  *   <li>{@code toggle}:只有开和关。"开"在统一档位里没有位置,记成中档。</li>
  * </ul>
- * 型号不是推理型号,或者推理却没给任何控制方式、或者目录里根本查不到,都只有 {@link ThinkingLevel#AUTO}。
+ * 型号不是推理型号,或者推理却没给任何控制方式,都只有 {@link ThinkingLevel#AUTO};目录里根本查不到的型号由玩家在配置里
+ * 声明会不会思考:会就是 {@link #DECLARED},没声明也只有 AUTO。
  *
  * @param levels    可选的档位,第一个永远是 AUTO
  * @param efforts   档位 → 线上取值(只含 effort 型给出的;{@code OFF → "none"} 也在这里)
@@ -38,6 +39,14 @@ public record ThinkingTable(List<ThinkingLevel> levels, Map<ThinkingLevel, Strin
     /** 查不到能力、不是推理型号、或没有可控的方式。 */
     public static final ThinkingTable AUTO_ONLY =
             new ThinkingTable(List.of(ThinkingLevel.AUTO), Map.of(), false, false, 0, 0);
+
+    /**
+     * 目录里查不到、玩家声明了会思考的型号:照 pi 给各家通用的那几档。更高的一档各家用词不同(max、xhigh),不知道是哪个就不列。
+     */
+    public static final ThinkingTable DECLARED = new ThinkingTable(
+            List.of(ThinkingLevel.AUTO, ThinkingLevel.OFF, ThinkingLevel.LOW, ThinkingLevel.MEDIUM, ThinkingLevel.HIGH),
+            Map.of(ThinkingLevel.OFF, "none", ThinkingLevel.LOW, "low", ThinkingLevel.MEDIUM, "medium",
+                    ThinkingLevel.HIGH, "high"), false, false, 0, 0);
 
     /** 预算型的档位 → token 数:全仓唯一的一张表。 */
     private static final Map<ThinkingLevel, Integer> BUDGETS = Map.of(
