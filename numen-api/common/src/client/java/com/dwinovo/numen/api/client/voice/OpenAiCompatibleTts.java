@@ -3,9 +3,6 @@ package com.dwinovo.numen.api.client.voice;
 import com.google.gson.JsonObject;
 
 import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
-import java.nio.charset.StandardCharsets;
-import java.util.concurrent.CompletableFuture;
 
 /**
  * OpenAI 兼容语音合成：{@code POST {base}/v1/audio/speech}，
@@ -15,7 +12,7 @@ import java.util.concurrent.CompletableFuture;
  * <p>URL 组装与 LLM 侧同一套宽容规则：填站点根（https://api.siliconflow.cn）、
  * 填到 /v1、或直接填完整 /v1/audio/speech 都行。
  */
-public final class OpenAiCompatibleTts implements TtsBackend {
+public final class OpenAiCompatibleTts implements HttpTts {
 
     private static final String SPEECH_SUFFIX = "/audio/speech";
 
@@ -35,47 +32,27 @@ public final class OpenAiCompatibleTts implements TtsBackend {
      *  这里选一个开箱能用的;接别家(OpenAI 本尊等)手动改 URL 即可。 */
     public static final String DEFAULT_BASE = "https://api.siliconflow.cn";
 
-    /** 宽容拼 URL：留空用缺省端点；补默认 scheme；去尾斜杠；已带 /audio/speech 直接用；带 /v1 只补后半;否则补 /v1/audio/speech。 */
     static String composeUrl(String base) {
-        String b = VoiceHttp.ensureScheme(base);
-        if (b.isEmpty()) b = DEFAULT_BASE;
-        if (b.endsWith("/")) b = b.substring(0, b.length() - 1);
-        if (b.endsWith(SPEECH_SUFFIX)) return b;
-        if (b.endsWith("/v1")) return b + SPEECH_SUFFIX;
-        return b + "/v1" + SPEECH_SUFFIX;
+        return VoiceHttp.v1Url(base, DEFAULT_BASE, SPEECH_SUFFIX);
     }
 
     @Override
-    public CompletableFuture<byte[]> synthesize(String text) {
+    public String service() {
+        return "TTS";
+    }
+
+    @Override
+    public HttpRequest.Builder request(String text) {
         JsonObject body = new JsonObject();
         body.addProperty("model", model);
         body.addProperty("input", text);
         body.addProperty("voice", voice);
         body.addProperty("response_format", "wav");
-
-        HttpRequest request;
-        try {
-            HttpRequest.Builder rb = HttpRequest.newBuilder()
-                    .uri(VoiceHttp.uriOf(url))
-                    .timeout(VoiceHttp.REQUEST_TIMEOUT)
-                    .header("Content-Type", "application/json")
-                    .POST(HttpRequest.BodyPublishers.ofString(body.toString(), StandardCharsets.UTF_8));
-            if (apiKey != null && !apiKey.isBlank()) {   // 自建端点常无鉴权:空钥不带 Authorization
-                rb.header("Authorization", "Bearer " + apiKey);
-            }
-            request = rb.build();
-        } catch (RuntimeException e) {
-            return CompletableFuture.failedFuture(e);   // 坏配置走异步失败通道,绝不同步炸
+        HttpRequest.Builder request = VoiceHttp.postJson(url, body);
+        if (!apiKey.isBlank()) {   // 自建端点常无鉴权:空钥不带 Authorization
+            request.header("Authorization", "Bearer " + apiKey);
         }
-
-        return VoiceHttp.CLIENT.sendAsync(request, HttpResponse.BodyHandlers.ofByteArray())
-                .thenApply(resp -> {
-                    if (resp.statusCode() / 100 != 2) {
-                        throw VoiceHttp.httpError("TTS",
-                                resp.statusCode(), new String(resp.body(), StandardCharsets.UTF_8));
-                    }
-                    return resp.body();
-                });
+        return request;
     }
 
     @Override

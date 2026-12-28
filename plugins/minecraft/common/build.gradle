@@ -28,6 +28,9 @@ dependencies {
     testImplementation rootProject.project(':plugins:minecraft:pathing').sourceSets.fixtures.output
 
     compileOnly group: 'org.spongepowered', name: 'mixin', version: '0.8.5'
+    // 与 numen-api/common 同一条:Fabric 的加载器自带 MixinExtras,Forge 上是引擎内嵌的那份
+    compileOnly group: 'io.github.llamalad7', name: 'mixinextras-common', version: mixinextras_version
+    annotationProcessor group: 'io.github.llamalad7', name: 'mixinextras-common', version: mixinextras_version
 
     testImplementation platform('org.junit:junit-bom:5.11.4')
     testImplementation 'org.junit.jupiter:junit-jupiter'

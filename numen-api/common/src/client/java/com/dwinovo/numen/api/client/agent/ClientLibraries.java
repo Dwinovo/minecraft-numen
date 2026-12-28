@@ -203,11 +203,13 @@ public final class ClientLibraries {
                                boolean toolCall, boolean reasons, String releaseDate) {}
 
     /**
-     * 一份草稿在服务端解析出的端点(不含地址覆盖)。
+     * 一份草稿在服务端解析出的端点。
      *
+     * @param baseUrl 目录给的缺省地址(不含草稿里的覆盖)
      * @param steps 这个型号可选的思考档位与每档实际会发什么,第一个永远是自动
+     * @param inCatalog 目录里有没有这个型号;没有的(自定义厂家、手填的型号)由玩家声明会不会思考
      */
-    public record Preview(String baseUrl, int contextWindow, List<ThinkingPlan.Step> steps) {
+    public record Preview(String baseUrl, int contextWindow, List<ThinkingPlan.Step> steps, boolean inCatalog) {
 
         /** 这些档位拼回的思考计划:"选的这一档是哪一档"问它,和服务端发请求时问的是同一条规矩。 */
         public ThinkingPlan plan() {
@@ -265,7 +267,8 @@ public final class ClientLibraries {
             for (JsonElement e : p.getAsJsonArray("steps")) {
                 steps.add(ThinkingPlan.Step.fromJson(e.getAsJsonObject()));
             }
-            preview = new Preview(text(p, "baseUrl"), p.get("contextWindow").getAsInt(), List.copyOf(steps));
+            preview = new Preview(text(p, "baseUrl"), p.get("contextWindow").getAsInt(), List.copyOf(steps),
+                    p.get("inCatalog").getAsBoolean());
         }
         return new CatalogAnswer(List.copyOf(vendors), models == null ? null : List.copyOf(models),
                 text(o, "modelsFor") == null ? "" : text(o, "modelsFor"), preview);
@@ -446,7 +449,7 @@ public final class ClientLibraries {
      * {@code ClientMods})。
      */
     public record Plugin(String id, String name, String version, List<String> authors, String target,
-                         PluginRoster.Source source, PluginRoster.Status status, String reason, boolean disabled,
+                         String requires, String targetVersion, PluginRoster.Source source, PluginRoster.Status status, String reason, boolean disabled,
                          boolean pending, boolean toggle, boolean clientMod, java.util.Map<PluginRoster.Kind, Integer> adds) {}
 
     /** 登记顺序。 */
@@ -461,7 +464,7 @@ public final class ClientLibraries {
                     adds.put(PluginRoster.Kind.valueOf(add.getKey().toUpperCase(java.util.Locale.ROOT)),
                             add.getValue().getAsInt()));
             out.add(new Plugin(text(o, "id"), text(o, "name"), text(o, "version"), List.copyOf(authors),
-                    text(o, "target"), PluginRoster.Source.valueOf(text(o, "source").toUpperCase(java.util.Locale.ROOT)),
+                    text(o, "target"), text(o, "requires"), text(o, "targetVersion"), PluginRoster.Source.valueOf(text(o, "source").toUpperCase(java.util.Locale.ROOT)),
                     PluginRoster.Status.valueOf(text(o, "status").toUpperCase(java.util.Locale.ROOT)),
                     text(o, "reason"), flag(o, "disabled"), flag(o, "pending"), flag(o, "toggle"), flag(o, "clientMod"),
                     java.util.Collections.unmodifiableMap(adds)));

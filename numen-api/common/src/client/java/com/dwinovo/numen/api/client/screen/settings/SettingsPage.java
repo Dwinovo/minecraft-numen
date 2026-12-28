@@ -4,7 +4,6 @@ import com.dwinovo.numen.api.client.ui.frame.Frame;
 import com.dwinovo.numen.api.client.ui.page.Page;
 import com.dwinovo.numen.api.client.ui.part.PageKit;
 import com.dwinovo.numen.api.client.ui.widget.UiRoot;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.network.chat.Component;
 
@@ -106,10 +105,9 @@ abstract class SettingsPage implements Page {
         return y + h - PAD_BOTTOM;
     }
 
-    /** 下拉与选择框能用的区域:这一页,窗口比它小时以窗口为界(缩小游戏窗口后弹层仍整块可见)。 */
+    /** 下拉与选择框能用的区域:这一页。面板已经按窗口摆好({@code PanelFrame}),页在面板里,不会伸出窗口。 */
     protected final UiRoot.Viewport viewport() {
-        var win = Minecraft.getInstance().getWindow();
-        return UiRoot.Viewport.clip(x, y, w, h, win.getGuiScaledWidth(), win.getGuiScaledHeight());
+        return new UiRoot.Viewport(x, y, x + w, y + h);
     }
 
     /** 给控件用的时刻(控件库的过渡走这只钟)。 */

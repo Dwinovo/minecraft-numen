@@ -11,6 +11,7 @@ import com.dwinovo.numen.plugins.minecraft.task.inventory.EatCompanionTask;
 import com.dwinovo.numen.plugins.minecraft.task.inventory.EatItemTaskRecord;
 import com.dwinovo.numen.plugins.minecraft.task.station.StationTaskRecord.Deed;
 import com.dwinovo.numen.plugins.minecraft.tools.Books;
+import com.dwinovo.numen.plugins.minecraft.tools.BlockActionOps;
 import com.dwinovo.numen.plugins.minecraft.tools.CraftOps;
 import com.dwinovo.numen.plugins.minecraft.tools.ItemNames;
 import com.dwinovo.numen.plugins.minecraft.tools.station.Stations;
@@ -36,6 +37,7 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -81,8 +83,8 @@ public final class InvApi {
 
     @Fn("What an item can be used for, like JEI's uses page: every recipe in the game's recipe list that takes it as an input.")
     @Note("Same shape and limits as minecraft.recipes; each entry is a recipe with the item among its inputs (a tag input "
-            + "such as planks(any) counts when the item is in the tag) and says what it makes. Empty means no recipe takes "
-            + "it; it may still be a fuel, food or a tool: minecraft.item_info says.")
+            + "such as #minecraft:planks[...] counts when the item is in the tag) and says what it makes. Empty means no "
+            + "recipe takes it; it may still be a fuel, food or a tool: minecraft.item_info says.")
     @SeeAlso({"minecraft.recipes", "minecraft.item_info"})
     public static RecipePage uses(ServerCall call, ItemQuery args) {
         return RecipeBook.usesOf(args.item(), call.her());
@@ -128,9 +130,22 @@ public final class InvApi {
     @Fn("How many of one item you carry in your backpack.")
     @Example("if minecraft.count(\"minecraft:coal\") < 8 then print(\"low on coal\") end")
     @Note("Instant and read-only; 0 when you carry none.")
-    @SeeAlso("minecraft.items")
+    @SeeAlso({"minecraft.items", "minecraft.room_for"})
     public static int count(ServerCall call, Count args) {
         return PlayerInv.carriedCount(call.her().getInventory(), args.item());
+    }
+
+    @Fn("How many more of one item fit in your backpack; 0 when none fit.")
+    @Example("local r = minecraft.dig(minecraft.vein(minecraft.find_block(\"minecraft:iron_ore\")))\n"
+            + "for _, item in ipairs(r.on_ground) do\n"
+            + "  if minecraft.room_for(item.item) > 0 then pcall(minecraft.walk, item) end\n"
+            + "end")
+    @Note("Instant and read-only. An empty slot counts a full stack and a started stack of the item what it still lacks, "
+            + "so it can be above 0 with no slot empty; minecraft.self().empty_slots is how many slots are empty.")
+    @Note("It answers for a plain one of the item: one that differs (named, a different potion) needs an empty slot.")
+    @SeeAlso({"minecraft.count", "minecraft.items", "minecraft.walk"})
+    public static int roomFor(ServerCall call, ItemQuery args) {
+        return PlayerInv.room(call.her().inventoryMenu, call.her().getInventory(), new ItemStack(args.item()));
     }
 
     /** 找哪个名字。 */
@@ -172,13 +187,13 @@ public final class InvApi {
             + "crafting table's 3x3 when you say which table with at.")
     @Example("minecraft.craft(\"minecraft:oak_planks\", {count = 8})")
     @Example("minecraft.craft(\"minecraft:chest\", {at = {x = 120, y = 64, z = -35}})")
-    @Note("Without at it crafts where you stand, in your own grid. With at it walks up to that crafting table "
-            + "when it is out of reach, crafts in its grid and closes it; the walk is told in the result. "
-            + "minecraft.make picks the recipe and finds the table for you.")
-    @Note("One call lays up to a stack per cell, so it may craft fewer than count; more says whether another call "
-            + "can make the rest.")
-    @Note("Missing materials fail with kind no_material and the exact shortfall (data.missing), touching nothing "
-            + "and walking nowhere.")
+    @Note("Without at it crafts where you stand, in your own grid. With at it opens that crafting table, "
+            + "crafts in its grid and closes it. minecraft.make picks the recipe, finds the table and walks to it for "
+            + "you.")
+    @Note(BlockActionOps.STAND_FIRST)
+    @Note("One call lays up to a stack per cell, so it may craft fewer than count; stopped then says why.")
+    @Note("Missing materials fail with kind no_material and the exact shortfall (data.missing), touching "
+            + "nothing.")
     @Note("Only [crafting] recipes. A furnace is minecraft.smelt, a stonecutter minecraft.stonecutter_cut, a smithing "
             + "table minecraft.smithing_forge.")
     @SeeAlso({"minecraft.recipes", "minecraft.craftable"})
@@ -187,7 +202,7 @@ public final class InvApi {
         if (args.at().isEmpty()) {
             return Pending.of(CraftOps.craft(args.recipe(), want, call.her(), call.her().inventoryMenu));
         }
-        // 配方在不在、料够不够,走到工作台之前就判:缺料的那几样在错误的数据里
+        // 配方在不在、料够不够,开工作台之前就判:缺料的那几样在错误的数据里
         CraftOps.ready(args.recipe(), call.her());
         AtomicReference<CraftOps.Crafted> crafted = new AtomicReference<>();
         // 不挑界面的类:背着合成格的界面都认(模组的工作台),认不认得由合成那一步看格子
