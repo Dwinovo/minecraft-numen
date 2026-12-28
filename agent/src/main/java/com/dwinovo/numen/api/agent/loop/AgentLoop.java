@@ -341,20 +341,16 @@ public final class AgentLoop {
             end(RunEnd.DONE);
             return;
         }
-        callModel(answerDue);
-    }
-
-    /**
-     * 调一次模型:先压缩(要压的话)、再注入、再调。压缩放在注入之前:切分会把近段原文留下、更早的总结掉,
-     * 先注入的话主人刚说的话也可能被总结进去。
-     *
-     * @param answerDue 同 {@link #turn}:取件按进边界时定下的原因,压缩改写历史不影响它
-     */
-    private void callModel(boolean answerDue) {
+        // 只在进这一轮时检查一次。整理没有压成时历史仍然超长，续跑不能再次触发同一次整理。
         if (memory.compactionDue()) {
             compact(true, "", () -> callModel(answerDue));
-            return;
+        } else {
+            callModel(answerDue);
         }
+    }
+
+    /** 在整理之后再取件，避免把刚收到的发言也压进摘要。 */
+    private void callModel(boolean answerDue) {
         inject(inbox.takeForCall(answerDue));
         run.phase = Phase.MODEL;
         ModelRequest request = model.turnRequest(run.id, ++run.turnNo);
@@ -597,7 +593,14 @@ public final class AgentLoop {
      * 被切断的话结果作废,{@code then} 不再执行。没有可压的就不发请求,直接接着 {@code then}。
      */
     private void compact(boolean auto, String focus, Runnable then) {
-        MemoryPort.Compaction compaction = memory.compaction(auto, focus).orElse(null);
+        MemoryPort.Compaction compaction;
+        try {
+            compaction = memory.compaction(auto, focus).orElse(null);
+        } catch (RuntimeException e) {
+            AiLog.LOG.warn("[numen-entity#{}] compaction setup failed; continuing without compacting", name, e);
+            then.run();
+            return;
+        }
         if (compaction == null) {
             then.run();
             return;

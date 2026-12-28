@@ -1283,6 +1283,108 @@ class AgentLoopTest extends LoopHarness {
             assertEquals(List.of(LoopEvent.Purpose.COMPACT, LoopEvent.Purpose.TURN),
                     eventsOf(LoopEvent.ModelUsed.class).stream().map(LoopEvent.ModelUsed::purpose).toList());
         }
+
+        @Test
+        void throwingManualCompactionDoesNotFreezeTheLoop() {
+            int[] attempts = new int[1];
+            MemoryPort broken = new MemoryPort() {
+                @Override
+                public boolean compactionDue() {
+                    return false;
+                }
+
+                @Override
+                public java.util.Optional<Compaction> compaction(boolean auto, String focus) {
+                    attempts[0]++;
+                    throw new IllegalStateException("split failed");
+                }
+
+                @Override
+                public void clear() {
+                }
+            };
+            EventQueue queue = new EventQueue();
+            AgentLoop resilient = new AgentLoop("resilient", model, tools, transcript, queue, broken, host);
+            host.arrival = resilient::arrived;
+            resilient.produce(List.of(new EventQueue.Entry(EventTypes.COMPACT, EventTypes.COMPACT, 0, false)));
+
+            assertEquals(1, attempts[0]);
+            assertNull(resilient.status().phase());
+            assertTrue(resilient.settled());
+
+            resilient.produce(List.of(new EventQueue.Entry(EventTypes.QUERY,
+                    EventQueue.query("还能用吗", 0L, "player@000001 (Owner)"), 0, false)));
+            assertEquals(1, model.calls.size());
+            assertTrue(model.last().lastUser().contains("还能用吗"));
+        }
+
+        @Test
+        void throwingAutoCompactionContinuesWithoutFreezingOrLooping() {
+            int[] attempts = new int[1];
+            MemoryPort broken = new MemoryPort() {
+                @Override
+                public boolean compactionDue() {
+                    return true;
+                }
+
+                @Override
+                public java.util.Optional<Compaction> compaction(boolean auto, String focus) {
+                    attempts[0]++;
+                    throw new IllegalStateException("auto split failed");
+                }
+
+                @Override
+                public void clear() {
+                }
+            };
+            EventQueue queue = new EventQueue();
+            AgentLoop resilient = new AgentLoop("resilient", model, tools, transcript, queue, broken, host);
+            host.arrival = resilient::arrived;
+            resilient.produce(List.of(new EventQueue.Entry(EventTypes.QUERY,
+                    EventQueue.query("继续跑", 0L, "player@000001 (Owner)"), 0, false)));
+
+            assertEquals(1, attempts[0]);
+            assertEquals(1, model.calls.size());
+            assertTrue(model.last().lastUser().contains("继续跑"));
+            model.last().say("好");
+            assertNull(resilient.status().phase());
+            assertTrue(resilient.settled());
+        }
+
+        @Test
+        void throwingOverflowRecoveryCompactionRetriesOnceWithoutLooping() {
+            int[] attempts = new int[1];
+            MemoryPort broken = new MemoryPort() {
+                @Override
+                public boolean compactionDue() {
+                    return true;
+                }
+
+                @Override
+                public java.util.Optional<Compaction> compaction(boolean auto, String focus) {
+                    attempts[0]++;
+                    throw new IllegalStateException("overflow split failed");
+                }
+
+                @Override
+                public void clear() {
+                }
+            };
+            EventQueue queue = new EventQueue();
+            AgentLoop resilient = new AgentLoop("resilient", model, tools, transcript, queue, broken, host);
+            host.arrival = resilient::arrived;
+            resilient.produce(List.of(new EventQueue.Entry(EventTypes.QUERY,
+                    EventQueue.query("挖矿", 0L, "player@000001 (Owner)"), 0, false)));
+            assertEquals(1, model.calls.size());
+
+            model.last().fail(Cause.llm(Cause.CONTEXT_OVERFLOW, 400, "api.example", "prompt is too long"));
+
+            assertEquals(2, attempts[0]);
+            assertEquals(2, model.calls.size());
+            model.last().say("恢复了");
+            assertNull(resilient.status().phase());
+            assertTrue(resilient.settled());
+        }
     }
 
     @Test
