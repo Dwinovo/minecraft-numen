@@ -35,6 +35,11 @@ public interface HostPort {
     /** 注入输入时垫在最前面、随这条 user 消息一起进历史的现场块;没有返回空串。 */
     String injectionPreamble();
 
+    /** 仅在确实注入这一批输入时检索相关札记。 */
+    default String injectionPreamble(java.util.List<com.dwinovo.numen.api.agent.inbox.EventQueue.Entry> batch) {
+        return injectionPreamble();
+    }
+
     /** 她手上有没有在后台的活:身体的后台任务,或放在后台跑的程序。 */
     boolean backgroundWork();
 

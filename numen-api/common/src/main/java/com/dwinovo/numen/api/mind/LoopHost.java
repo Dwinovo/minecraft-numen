@@ -30,6 +30,8 @@ import com.dwinovo.numen.api.agent.loop.Phase;
 import com.dwinovo.numen.api.agent.loop.Program;
 import com.dwinovo.numen.api.agent.memory.Compactor;
 import com.dwinovo.numen.api.agent.memory.LegacyNotes;
+import com.dwinovo.numen.api.agent.llm.QueryMarkup;
+import com.dwinovo.numen.api.agent.memory.MemoryRelevance;
 import com.dwinovo.numen.api.agent.memory.NoteBook;
 import com.dwinovo.numen.api.agent.provider.AssistantTurn;
 import com.dwinovo.numen.api.agent.provider.LlmToolCall;
@@ -1313,6 +1315,32 @@ public final class LoopHost implements ClientContext {
             String note = unread == 0 ? ""
                     : unread + (unread == 1 ? " contact has" : " contacts have") + " unread messages; ListContacts shows which.";
             return Stream.of(memory.next(), note).filter(part -> !part.isEmpty()).collect(Collectors.joining("\n"));
+        }
+
+        @Override
+        public String injectionPreamble(List<EventQueue.Entry> batch) {
+            if (batch.isEmpty()) return "";
+            String preamble = injectionPreamble();
+            // 刚贴过索引，不重复。仅在新指令中提示相关条目名，正文仍由她显式读取。
+            if (preamble.startsWith("<memory")) return preamble;
+            String query = "";
+            for (var entry : batch) {
+                if (EventTypes.get(entry.type()).ownerWords()) {
+                    for (String words : QueryMarkup.queries(entry.text())) query = words;
+                }
+            }
+            if (query.isBlank() && batch.stream().anyMatch(e -> EventTypes.GOAL_DIRECTIVE.equals(e.type()))) {
+                GoalState current = goals.goal();
+                if (current != null) query = current.objective();
+            }
+            if (query.isBlank()) return preamble;
+            var matches = MemoryRelevance.rank(query, notes.index(), NoteBook.Header::name, NoteBook.Header::description);
+            if (matches.isEmpty()) return preamble;
+            String names = matches.stream().map(NoteBook.Header::name)
+                    .filter(name -> name.matches("[a-z0-9-]{1,64}")).collect(Collectors.joining(", "));
+            if (names.isEmpty()) return preamble;
+            return (preamble.isEmpty() ? "" : preamble + "\n")
+                    + "Possibly related note names (verify before acting, use Memory to recall): " + names;
         }
 
         @Override

@@ -407,7 +407,7 @@ public final class AgentLoop {
         if (rendered.isEmpty() && notes.isEmpty()) {
             return;
         }
-        String preamble = host.injectionPreamble();
+        String preamble = host.injectionPreamble(batch);
         if (rendered.isEmpty()) {
             if (!preamble.isEmpty()) {
                 transcript.addMeta(preamble);
