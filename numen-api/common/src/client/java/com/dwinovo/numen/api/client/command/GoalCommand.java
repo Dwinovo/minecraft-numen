@@ -11,7 +11,7 @@ import java.util.Locale;
 /**
  * {@code /goal} —— 一个跨轮次活着的长期目标。
  *
- * <p>只有两种形态:说一件事(设定),或者 {@code clear}(提前清掉)。<b>认不出的一律当目标
+ * <p>除 {@code pause}、{@code resume} 与清除控制词外,<b>认不出的一律当目标
  * 正文</b>——这跟别的斜杠命令相反(那些认不出就报错),因为这条命令的主要用法就是直接说
  * 要干什么:{@code /goal 把家门口那片林子清干净}。
  */
@@ -47,6 +47,12 @@ final class GoalCommand implements ChatCommand {
         if (args.isBlank()) {
             return status(goal);
         }
+        if ("pause".equalsIgnoreCase(args) || "暂停".equals(args)) {
+            return I18n.get(loop.pauseGoal() ? "numen.cmd.goal.paused" : "numen.cmd.goal.cannot_pause");
+        }
+        if ("resume".equalsIgnoreCase(args) || "继续".equals(args)) {
+            return I18n.get(loop.resumeGoal() ? "numen.cmd.goal.resumed" : "numen.cmd.goal.cannot_resume");
+        }
         if (CLEAR_WORDS.contains(args.toLowerCase(Locale.ROOT))) {
             if (goal == null) {
                 return I18n.get(Keys.CMD_GOAL_NONE_TO_CLEAR);
@@ -70,6 +76,7 @@ final class GoalCommand implements ChatCommand {
         String status = I18n.get(Keys.CMD_GOAL_STATUS, goal.objective(),
                 GoalPrompts.elapsed(goal.elapsedMs(System.currentTimeMillis())), goal.turnsExecuted(),
                 goal.tokensUsed());
+        if (goal.paused()) status = I18n.get("numen.cmd.goal.paused") + "\n" + status;
         return goal.lastReason() == null ? status
                 : status + "\n" + I18n.get(Keys.CMD_GOAL_MISSING, goal.lastReason());
     }

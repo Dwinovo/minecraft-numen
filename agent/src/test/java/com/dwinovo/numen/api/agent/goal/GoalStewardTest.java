@@ -249,4 +249,54 @@ class GoalStewardTest extends LoopHarness {
         assertFalse(GoalPrompts.isDirective(GoalPrompts.feedback(goal.objective(), "还差")));
         assertFalse(GoalPrompts.isDirective(new ConvoState.Msg.User("挖 64 个铁").content()));
     }
+
+    private EventQueue.Entry resumeCommand() {
+        return new EventQueue.Entry(EventTypes.QUERY, EventQueue.query("/goal resume", 0L, "player@000001 (Owner)"), 0, false);
+    }
+
+    @Test
+    void pauseVoidsPendingJudgeAndOwnerCanResumeOnlyOnce() {
+        GoalState goal = goalSetAndFirstRunDone("harvest");
+        assertTrue(goals.pause());
+        assertFalse(goals.pause());
+        loop.halt(HaltReason.OWNER_STOP);
+        int calls = model.calls.size();
+        verdict(GoalPrompts.MET + ": stale judgement");
+        assertTrue(goal.paused());
+        assertEquals(calls, model.calls.size());
+        assertTrue(goals.resume(resumeCommand()));
+        assertFalse(goals.resume(resumeCommand()));
+        assertFalse(goal.paused());
+        assertNull(loop.hold());
+        assertEquals(2, goal.turnsExecuted());
+        assertEquals(calls + 1, model.calls.size());
+        assertTrue(model.last().lastUser().contains("harvest"));
+    }
+
+    @Test
+    void pausedCheckpointSurvivesReloadWithoutCountingControlRowsAsTurns() {
+        var goal = goalSetAndFirstRunDone("build");
+        goal.setLastReason("12 planks missing");
+        goal.addTokens(710);
+        assertTrue(goals.pause());
+        goals.on(new LoopEvent.ModelUsed(new Usage(300, 1, 0, 0), LoopEvent.Purpose.TURN));
+        assertEquals(710, goal.tokensUsed());
+        var rows = attached.stream().map(fields -> {
+            var row = new com.google.gson.JsonObject();
+            row.add("attachment", fields);
+            return row;
+        }).toList();
+        var restored = GoalState.restored(com.dwinovo.numen.api.agent.llm.Rows.goal(rows));
+        assertTrue(GoalState.fromJson(restored.toJson()).paused());
+        assertEquals(goal.tokensUsed(), restored.tokensUsed());
+        assertEquals(1, restored.turnsExecuted());
+        assertEquals("12 planks missing", restored.lastReason());
+        goals.restore(restored);
+        bodyBusy = true;
+        assertFalse(goals.resume(resumeCommand()));
+        assertTrue(restored.paused());
+        bodyBusy = false;
+        assertTrue(goals.resume(resumeCommand()));
+        assertTrue(model.last().lastUser().contains("12 planks missing"));
+    }
 }

@@ -1513,7 +1513,11 @@ public final class ModLanguageData {
         adder.add(Keys.CMD_COMPACT_STARTED, "Compacting memory…");
         adder.add(Keys.CMD_COMPACT_QUEUED, "Compacting is queued; it starts when she finishes this turn");
         adder.add(Keys.CMD_GOAL, "Long-term goal: she keeps at it turn after turn");
-        adder.add(Keys.CMD_GOAL_ARGS, "<what to do> | clear");
+        adder.add(Keys.CMD_GOAL_ARGS, "<what to do> | pause | resume | clear");
+        adder.add("numen.cmd.goal.paused", "Goal paused. Resume with /goal resume.");
+        adder.add("numen.cmd.goal.cannot_pause", "There is no running goal to pause.");
+        adder.add("numen.cmd.goal.resumed", "Goal resumed. Checking progress before acting.");
+        adder.add("numen.cmd.goal.cannot_resume", "A paused goal and an available idle companion are required.");
         adder.add(Keys.CMD_GOAL_NONE_TO_CLEAR, "There was no goal.");
         adder.add(Keys.CMD_GOAL_CLEARED, "Cleared: %s");
         adder.add(Keys.CMD_GOAL_REPLACED, "Replaced the old one: %s");
@@ -2357,7 +2361,11 @@ public final class ModLanguageData {
         adder.add(Keys.CMD_COMPACT_STARTED, "开始整理记忆…");
         adder.add(Keys.CMD_COMPACT_QUEUED, "整理记忆已排上,她手上这轮完就走");
         adder.add(Keys.CMD_GOAL, "长期目标:她会一轮接一轮做下去");
-        adder.add(Keys.CMD_GOAL_ARGS, "<要做什么> | clear");
+        adder.add(Keys.CMD_GOAL_ARGS, "<要做什么> | pause | resume | clear");
+        adder.add("numen.cmd.goal.paused", "目标已暂停，输入 /goal 继续 可恢复。");
+        adder.add("numen.cmd.goal.cannot_pause", "当前没有可暂停的目标。");
+        adder.add("numen.cmd.goal.resumed", "目标已恢复，将先核对进度。");
+        adder.add("numen.cmd.goal.cannot_resume", "请先确认目标已暂停、同伴在场且空闲。");
         adder.add(Keys.CMD_GOAL_NONE_TO_CLEAR, "本来就没有目标。");
         adder.add(Keys.CMD_GOAL_CLEARED, "清掉了:%s");
         adder.add(Keys.CMD_GOAL_REPLACED, "换掉了原来的:%s");

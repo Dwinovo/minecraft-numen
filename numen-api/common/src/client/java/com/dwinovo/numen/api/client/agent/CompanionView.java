@@ -237,6 +237,14 @@ public final class CompanionView {
     }
 
     /** 收工。 */
+    public boolean pauseGoal() {
+        return host != null && host.pauseGoal();
+    }
+
+    public boolean resumeGoal() {
+        return host != null && host.resumeGoal();
+    }
+
     public void clearGoal(String why) {
         host.clearGoal(why);
     }

@@ -85,17 +85,46 @@ public final class GoalSteward {
     public boolean set(GoalState next) {
         cancelJudging();   // 判的是上一个目标
         goal = next;
-        status(next.objective(), false, null, true);
         Hold hold = loop.hold();
+        next.pause(false);
         if (hold == Hold.DEAD || hold == Hold.EXTERNAL || hold == Hold.AWAY) {
+            status(next.objective(), false, null, true);
             return false;
         }
         next.countTurn();
+        status(next.objective(), false, null, true);
+        return true;
+    }
+
+    /** 先落下暂停标记，之后的普通聊天不会触发续跑或计入目标。 */
+    public boolean pause() {
+        if (goal == null || goal.paused()) return false;
+        cancelJudging();
+        goal.pause(true);
+        status(goal.objective(), false, goal.lastReason(), false);
+        return true;
+    }
+
+    /** 保留原指令和判定历史，恢复前要求重新核实世界现状。 */
+    public boolean resume(EventQueue.Entry ownerRequest) {
+        Hold hold = loop.hold();
+        if (goal == null || !goal.paused() || !loop.settled() || bodyOnFiniteTask.getAsBoolean()
+                || hold == Hold.DEAD || hold == Hold.AWAY || hold == Hold.EXTERNAL
+                || !EventTypes.QUERY.equals(ownerRequest.type())) return false;
+        goal.pause(false);
+        goal.countTurn();
+        status(goal.objective(), false, goal.lastReason(), false);
+        String hint = "Resumed by the owner. Check current inventory, position and completed work before acting. "
+                + "Continue only unfinished steps. Do not repeat completed deliveries or destructive actions.";
+        if (goal.lastReason() != null) hint += " Last checkpoint: " + truncate(goal.lastReason(), JUDGE_LINE_CHARS);
+        // 主人的命令与续跑提示一道入队，让 OWNER_STOP 通过原有的主人发言事件解除。
+        loop.produce(List.of(ownerRequest, new EventQueue.Entry(EventTypes.GOAL_DIRECTIVE, GoalPrompts.feedback(goal.objective(), hint),
+                System.currentTimeMillis(), false)));
         return true;
     }
 
     /**
-     * 收工。目标只有"在"和"不在"两种,所以主人收工和做完的结果都是这里,区别只在 {@code why} 那句话。
+     * 收工。主人收工和做完的结果都是这里,区别只在 {@code why} 那句话。
      *
      * @param why 收工的原因,只进日志。<b>不往聊天栏说</b>——目标是后台跑着的东西,
      *            结束时不该弹一句打断主人;面板顶上那行消失本身就是信号,想追问 {@code /goal}
@@ -116,6 +145,9 @@ public final class GoalSteward {
         JsonObject fields = new JsonObject();
         fields.addProperty("condition", condition);
         fields.addProperty("met", met);
+        fields.addProperty("paused", goal.paused());
+        fields.addProperty("rounds", goal.turnsExecuted());
+        fields.addProperty("tokensUsed", goal.tokensUsed());
         if (reason != null) {
             fields.addProperty("reason", reason);
         }
@@ -146,7 +178,7 @@ public final class GoalSteward {
             cancelJudging();
         } else if (event instanceof LoopEvent.ModelUsed used) {
             // 目标的账单:主人得看得见这个目标到现在烧了多少。评估自己的用量在判完那一刻记给被判的那个目标
-            if (used.purpose() == LoopEvent.Purpose.TURN && goal != null) {
+            if (used.purpose() == LoopEvent.Purpose.TURN && goal != null && !goal.paused()) {
                 goal.addTokens(used.usage().fresh());
             }
         }
@@ -162,7 +194,7 @@ public final class GoalSteward {
      * 它们开不起 run,等它们就是等别的事,目标就停在这儿了;控制命令同样不算,它们执行完不会开 run。
      */
     private void steer() {
-        if (goal == null || loop.hold() != null || inbox.hasWaking() || judging != null) {
+        if (goal == null || goal.paused() || loop.hold() != null || inbox.hasWaking() || judging != null) {
             return;
         }
         // 身体还在干活就别催。
@@ -194,6 +226,7 @@ public final class GoalSteward {
         CancelToken cancel = new CancelToken();
         judging = cancel;
         loop.consult(LoopEvent.Purpose.GOAL, request, cancel, outcome -> {
+            if (judging != cancel || cancel.isCancelled()) return;
             judging = null;
             finish(target, outcome);
         });
@@ -208,7 +241,7 @@ public final class GoalSteward {
 
     private void finish(GoalState judged, ModelOutcome outcome) {
         // 判的是上一个目标 —— 这次结果作废。
-        if (goal == null || goal != judged) {
+        if (goal == null || goal.paused() || goal != judged) {
             return;
         }
         if (outcome instanceof ModelOutcome.Failed failed) {
@@ -222,13 +255,13 @@ public final class GoalSteward {
         goal.setLastReason(verdict.reason());
         AiLog.LOG.info("[numen-entity#{}] goal evaluation, turn {}: {}", name, goal.turnsExecuted(),
                 verdict.met() ? "met" : "not yet");
+        if (!verdict.met()) goal.countTurn();
         status(goal.objective(), verdict.met(), verdict.reason(), false);
         if (verdict.met()) {
             AiLog.LOG.info("[numen-entity#{}] goal ended ({} turns, goal met)", name, goal.turnsExecuted());
             goal = null;   // 判定的那一行已经是"做完了",不再写第二条清除
             return;
         }
-        goal.countTurn();
         // 评估员的话进对话(元信息的 user 行)并叫醒她接着跑;goal 在类型表里恒为急件、投递方式是接续,发送方不另标。
         loop.produce(List.of(new EventQueue.Entry(EventTypes.GOAL,
                 GoalPrompts.feedback(goal.objective(), verdict.reason()), System.currentTimeMillis(), false)));
