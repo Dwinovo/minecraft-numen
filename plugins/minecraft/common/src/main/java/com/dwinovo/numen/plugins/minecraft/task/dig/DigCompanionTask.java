@@ -30,7 +30,11 @@ import com.dwinovo.numen.api.task.TaskState;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.entity.item.ItemEntity;
+import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
+import net.minecraft.core.SectionPos;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.block.state.BlockState;
 
 import java.util.ArrayList;
@@ -137,19 +141,79 @@ public final class DigCompanionTask extends AbstractCompanionTask<DigTaskRecord,
         return ErrorKind.OUT_OF_REACH;
     }
 
-    /** 还要挖、站在这儿够不着、也没被判过挖不成(挖不动)的格,由近及远:走过去挖的就是它们。 */
+    /**
+     * 按区块坐标 {@code (cx, cz)} 缓存已加载区块,批量读取时只调 {@code getChunkNow} 绝不触发同步加载。
+     * 返回 {@code null} 显式表示区块未加载,而不是空气或虚空空气。
+     */
+    static final class ChunkCache<C> {
+        @FunctionalInterface
+        public interface ChunkLookup<C> {
+            C getChunkNow(int cx, int cz);
+        }
+
+        @FunctionalInterface
+        public interface StateReader<C> {
+            BlockState read(C chunk, BlockPos pos);
+        }
+
+        private final ChunkLookup<C> lookup;
+        private final StateReader<C> reader;
+        private final BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
+        private final Long2ObjectOpenHashMap<C> cache = new Long2ObjectOpenHashMap<>();
+        private boolean hasLast;
+        private long lastKey;
+        private C lastChunk;
+
+        public ChunkCache(ChunkLookup<C> lookup, StateReader<C> reader) {
+            this.lookup = lookup;
+            this.reader = reader;
+        }
+
+        public static ChunkCache<LevelChunk> of(Level level) {
+            return new ChunkCache<>(level.getChunkSource()::getChunkNow, LevelChunk::getBlockState);
+        }
+
+        public C chunkNow(int cx, int cz) {
+            long key = ChunkPos.asLong(cx, cz);
+            if (hasLast && key == lastKey) {
+                return lastChunk;
+            }
+            C chunk;
+            if (cache.containsKey(key)) {
+                chunk = cache.get(key);
+            } else {
+                chunk = lookup.getChunkNow(cx, cz);
+                cache.put(key, chunk);
+            }
+            hasLast = true;
+            lastKey = key;
+            lastChunk = chunk;
+            return chunk;
+        }
+
+        /** 若 {@code (x, z)} 所在区块已加载则返回方块状态;未加载返回 {@code null}。 */
+        public BlockState stateIfLoaded(int x, int y, int z) {
+            C chunk = chunkNow(SectionPos.blockToSectionCoord(x), SectionPos.blockToSectionCoord(z));
+            if (chunk == null) {
+                return null;
+            }
+            cursor.set(x, y, z);
+            return reader.read(chunk, cursor);
+        }
+    }
+
+    /** 只读一遍身体与区块，同一个小节连最近的 64 格都进不去时不再查方块。 */
     private List<BlockPos> beyondReach() {
         Feet here = Feet.of(player);
-        List<BlockPos> out = new ArrayList<>();
-        for (BlockPos cell : wanted()) {
-            if (!reaches(here, cell) && !ruledOut.contains(cell)) {
-                out.add(cell);
-                if (out.size() == MAX_WALK_TARGETS) {
-                    break;
-                }
-            }
-        }
-        return out;
+        var stats = here == null ? null : Snapshots.stats(player);
+        ChunkCache<LevelChunk> chunks = ChunkCache.of(player.level());
+        return r.cells.nearest(player.blockPosition(), MAX_WALK_TARGETS, (x, y, z, seen) -> {
+            BlockPos cell = new BlockPos(x, y, z);
+            if (ruledOut.contains(cell) || (here != null && here.in(Goals.reach(cell, stats)))) return false;
+            BlockState state = chunks.stateIfLoaded(x, y, z);
+            // 没加载时还不能断言是空气。留作走近后再查的目标，已挖过的格不重复派给寻路。
+            return state == null ? !dug.contains(cell) : DigTaskRecord.wants(seen, state);
+        });
     }
 
     /** 一次走去挖最多点名几格(由近及远):寻路的目标也只取最近的这么多。 */
@@ -158,8 +222,10 @@ public final class DigCompanionTask extends AbstractCompanionTask<DigTaskRecord,
     /** 够不着的格里挖了不用问主人的、挖得成的:手边这一格要问主人时,先走去挖它们。 */
     private List<BlockPos> unaskedBeyond() {
         List<BlockPos> out = new ArrayList<>();
+        ChunkCache<LevelChunk> chunks = ChunkCache.of(player.level());
         for (BlockPos cell : beyondReach()) {
-            BlockState state = player.level().getBlockState(cell);
+            BlockState state = chunks.stateIfLoaded(cell.getX(), cell.getY(), cell.getZ());
+            if (state == null) continue;
             if (pricing.breakable(cell, state) && !pricing.asks(cell, state)
                     && Double.isFinite(pricing.price(cell, state).cost())) {
                 out.add(cell);

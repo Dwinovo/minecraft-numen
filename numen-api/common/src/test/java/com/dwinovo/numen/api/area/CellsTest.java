@@ -264,4 +264,51 @@ class CellsTest {
         assertNull(back.seenAt(new BlockPos(17, 3, 4)));
         assertEquals(Cells.EMPTY, Cells.load(Cells.EMPTY.save(), BuiltInRegistries.BLOCK.asLookup()));
     }
+
+    @Test
+    void nearestFiltersBeforeCountingAndSkipsDistantSections() {
+        BlockPos origin = new BlockPos(-16, 64, -16);
+        Cells cells = Cells.box(origin, origin.offset(4095, 0, 0));
+        int[] checked = {0};
+        var selected = cells.nearest(origin, 64, (x, y, z, seen) -> {
+            checked[0]++;
+            return x >= origin.getX() + 64;
+        });
+        assertEquals(64, selected.size());
+        assertEquals(origin.offset(64, 0, 0), selected.get(0));
+        assertEquals(origin.offset(127, 0, 0), selected.get(63));
+        assertEquals(128, checked[0], "the 3968 cells in farther sections cannot improve this walk");
+    }
+
+    @Test
+    void nearestFilterPreservesSamplesAndRejectsAllWithoutReturningDeniedTargets() {
+        BlockPos start = new BlockPos(-19, 72, 13);
+        var input = new LinkedHashMap<BlockPos, BlockState>();
+        for (int i = 0; i < 1024; i++) {
+            input.put(start.offset(i, 0, 0), i % 3 == 0 ? Blocks.DIRT.defaultBlockState() : null);
+        }
+        Cells cells = Cells.seen(input, 57);
+        assertNull(cells.seenAt(start.east()));
+        var selected = cells.nearest(start, 64,
+                (x, y, z, seen) -> seen != null && seen.tick() == 57 && seen.state().is(Blocks.DIRT));
+        for (int i = 0; i < 64; i++) assertEquals(start.offset(3 * i, 0, 0), selected.get(i));
+        assertTrue(cells.nearest(start, 64, (x, y, z, seen) -> false).isEmpty());
+        assertEquals(List.of(start), cells.nearest(start, Integer.MAX_VALUE, (x, y, z, seen) -> x == -19));
+    }
+
+    @Test
+    void nearestFilteredHeapMatchesFullSortOnDenseAndNegativeSections() {
+        BlockPos center = new BlockPos(-17, -12, -33);
+        Cells cells = Cells.box(center.offset(-15, -5, -19), center.offset(17, 7, 14));
+        Cells.Filter filter = (x,y,z,seen) -> (x & 1) == 0 && z < -30 && y != -10;
+        var distances = new java.util.ArrayList<Double>();
+        cells.forEach((x, y, z, seen) -> {
+            if (filter.accept(x, y, z, seen)) distances.add(center.distSqr(new BlockPos(x, y, z)));
+        });
+        distances.sort(Double::compareTo);
+        var actual = cells.nearest(center, 64, filter);
+        assertEquals(distances.subList(0, 64), actual.stream().map(center::distSqr).toList());
+        assertEquals(actual, cells.nearest(center, 64, filter));
+        assertEquals(64, Set.copyOf(actual).size());
+    }
 }
