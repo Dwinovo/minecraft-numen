@@ -30,10 +30,15 @@ import net.minecraft.world.phys.Vec3;
  *   <li><b>距离范围</b>({@link #within}):离一个位置的距离在 [最小, 最大] 之间,距离只按 {@link Position#distanceSqr} 量;</li>
  *   <li><b>够着一格</b>({@link #reach}、{@link #dig}):手够得着那一格方块,去用它、挖它;中间隔着什么不问;</li>
  *   <li><b>够着一个碰撞箱</b>({@link #touch}):手够得着它(要打、要点的那只);</li>
- *   <li><b>远离</b>({@link #awayFrom}):离一组生物都在各自的危险半径之外。</li>
+ *   <li><b>远离</b>({@link #awayFrom}):离一组生物都在各自的危险半径之外;</li>
+ *   <li><b>不占着</b>({@link #clearOf}):身体不停在这些格里。</li>
  * </ol>
- * 组合方式:多个取其一({@link #anyOf});几个同时成立({@link #allOf})只给战斗走位
- * ——站在围着目标的环上,同时离别的怪够远。
+ * 组合方式:多个取其一({@link #anyOf});几个同时成立({@link #allOf})——战斗走位站在围着目标的环上、同时离别的怪够远,
+ * 施工站在要放的格附近、同时不占着要放东西的格。
+ *
+ * <p>目标是值:去处一样就相等,跟着会动的东西时每刻重编一次,导航换没换去处只问相等。
+ * 所以每种目标只装判"到没到"与停在那儿的价钱真正用到的量,不装整份身体:走多快、跳多高决定的是怎么走,不是去哪;装进来的话,
+ * 她一起跑、一换鞋,原地没动的去处就成了另一个目标。
  *
  * <p>估价的水平底价({@link Goal#estimate}):水平按疾跑走八方向距离,每种目标只估到它自己的边界;升降与挖开的额外代价另算
  * ({@link Vertical}、{@link Burial}),目标只交出到了时脚所在的高度范围({@link Goal#heights})与终点格({@link Goal#endCells})。
@@ -93,7 +98,11 @@ public final class Goals {
      * 它。去用它(右键)、去挖它是这同一种到达;中间隔着什么不问,那一格里有没有东西也不问。
      */
     public static Goal reach(BlockPos target, BodyStats body) {
-        return new Hand(target.immutable(), body);
+        return hand(target, body);
+    }
+
+    private static Hand hand(BlockPos target, BodyStats body) {
+        return new Hand(target.immutable(), body.height(), body.eyeHeight(), body.blockReach());
     }
 
     /**
@@ -113,10 +122,10 @@ public final class Goals {
         List<Hand> members = new ArrayList<>(targets.size());
         double[] prices = new double[targets.size()];
         for (int i = 0; i < targets.size(); i++) {
-            members.add(new Hand(targets.get(i).cell().immutable(), body));
+            members.add(hand(targets.get(i).cell(), body));
             prices[i] = targets.get(i).price();
         }
-        return new DigAny(List.copyOf(members), prices);
+        return new DigAny(List.copyOf(members), prices, Kinematics.walkTicksPerBlock(body) / members.size());
     }
 
     // ==================== 够着一个碰撞箱 ====================
@@ -129,7 +138,7 @@ public final class Goals {
         if (!(range > 0) || Double.isInfinite(range)) {
             throw new IllegalArgumentException("the interaction range must be a positive finite number: " + range);
         }
-        return new Touch(box, body, range);
+        return new Touch(box, body.eyeHeight(), range);
     }
 
     // ==================== 远离 ====================
@@ -153,7 +162,16 @@ public final class Goals {
     }
 
     /**
-     * 几个目标同时成立,每一个都到了才算到。只给战斗走位:站在围着要打的那只的环上,同时离别的怪都够远。估价取各自估价里
+     * 停下的地方不占着 {@code cells}({@link BlockPos#asLong})里的格:脚与头所在的两格都不在里面。只管停在哪,路上照样穿得过去。
+     * 单独用没有方向,与说去哪儿的目标一起用({@link #allOf})。{@code cells} 交进来之后不能再改,搜索线程要读它。
+     */
+    public static Goal clearOf(LongSet cells) {
+        return new ClearOf(cells);
+    }
+
+    /**
+     * 几个目标同时成立,每一个都到了才算到:站在围着要打的那只的环上、同时离别的怪都够远;站在要放的格附近、同时不占着
+     * 要放东西的格({@link #clearOf})。估价取各自估价里
      * 最大的那个;到达价相加;为了到得了都别动的格合在一起。
      */
     public static Goal allOf(List<Goal> goals) {
@@ -473,7 +491,14 @@ public final class Goals {
         }
     }
 
-    private record Hand(BlockPos target, BodyStats body) implements Goal {
+    /**
+     * 够着一格,见 {@link #reach}。
+     *
+     * @param height 站着时碰撞盒的高:判身体占不占着那一格
+     * @param eye    站着时眼睛离脚底的高度
+     * @param reach  方块交互距离
+     */
+    private record Hand(BlockPos target, double height, double eye, double reach) implements Goal {
 
         @Override
         public Anchor anchor(Vec3 from) {
@@ -485,25 +510,25 @@ public final class Goals {
             double feet = stance.feetY();
             // 攀着的站位不算工位:导航收场松开键之后没人按着潜行,身子顺着梯子滑下去,下一次调用时已经不在这一格了
             return stance.kind() != Stance.Kind.CLIMBING
-                    && !Clearance.occupies(body, x, feet, z, target)
-                    && Reach.reaches(body.eye(x, feet, z), target, body.blockReach());
+                    && !Clearance.occupies(height, x, feet, z, target)
+                    && Reach.reaches(BodyStats.eye(eye, x, feet, z), target, reach);
         }
 
         @Override
         public double estimate(int x, int y, int z, Kinematics.Pace pace) {
-            return beyondReach(target, x, z, body.blockReach(), pace);
+            return beyondReach(target, x, z, reach, pace);
         }
 
         /** 脚在这一格里任何一个高度时眼睛够得着它的那些格,连它自己那一格在内。 */
         @Override
         public LongSet endCells() {
-            return cellsReaching(new AABB(target), body.eyeHeight(), body.blockReach());
+            return cellsReaching(new AABB(target), eye, reach);
         }
 
         /** 终点格所在的高度范围:{@link #endCells} 里最低与最高的一层。 */
         @Override
         public Heights heights() {
-            return heightsReaching(new AABB(target), body.eyeHeight(), body.blockReach());
+            return heightsReaching(new AABB(target), eye, reach);
         }
 
         /** 别挖要够的那一格(那是到了之后动手的一方的事),也别往里放方块把它埋了。 */
@@ -519,8 +544,13 @@ public final class Goals {
         }
     }
 
-    /** 挖几格里的任意一格,见 {@link #dig(List, BodyStats)}。 */
-    private record DigAny(List<Hand> members, double[] prices) implements Goal {
+    /**
+     * 挖几格里的任意一格,见 {@link #dig(List, BodyStats)}。一趟只编一次,不拿来换目标:价钱装在数组里,两次编出来的互不相等。
+     *
+     * @param prices 挖各格的价钱,与 {@code members} 一一对应
+     * @param missed 站位每够不着一格,停在那儿多付的(刻)
+     */
+    private record DigAny(List<Hand> members, double[] prices, double missed) implements Goal {
 
         @Override
         public Anchor anchor(Vec3 from) {
@@ -553,18 +583,18 @@ public final class Goals {
         @Override
         public double arrival(WorldView level, int x, int y, int z, Stance stance) {
             double min = Double.POSITIVE_INFINITY;
-            int missed = 0;
+            int misses = 0;
             for (int i = 0; i < members.size(); i++) {
                 if (members.get(i).contains(x, y, z, stance)) {
                     min = Math.min(min, prices[i]);
                 } else {
-                    missed++;
+                    misses++;
                 }
             }
-            if (missed == members.size()) {
+            if (misses == members.size()) {
                 return 0;
             }
-            return min + missed * Kinematics.walkTicksPerBlock(members.get(0).body()) / members.size();
+            return min + misses * missed;
         }
 
         @Override
@@ -604,7 +634,13 @@ public final class Goals {
         }
     }
 
-    private record Touch(AABB box, BodyStats body, double range) implements Goal {
+    /**
+     * 够着一个碰撞箱,见 {@link #touch}。
+     *
+     * @param eye   站着时眼睛离脚底的高度
+     * @param range 交互距离,由调用方按要够的东西给
+     */
+    private record Touch(AABB box, double eye, double range) implements Goal {
 
         @Override
         public Anchor anchor(Vec3 from) {
@@ -613,7 +649,7 @@ public final class Goals {
 
         @Override
         public boolean contains(int x, int y, int z, Stance stance) {
-            return Reach.reaches(body.eye(x, stance.feetY(), z), box, range);
+            return Reach.reaches(BodyStats.eye(eye, x, stance.feetY(), z), box, range);
         }
 
         @Override
@@ -624,12 +660,12 @@ public final class Goals {
         /** 脚在一格里任何高度时眼睛够得着它的格(交互距离是这个目标自己的 {@code range}):与 {@link Hand} 同一份几何。 */
         @Override
         public LongSet endCells() {
-            return cellsReaching(box, body.eyeHeight(), range);
+            return cellsReaching(box, eye, range);
         }
 
         @Override
         public Heights heights() {
-            return heightsReaching(box, body.eyeHeight(), range);
+            return heightsReaching(box, eye, range);
         }
 
         @Override
@@ -776,6 +812,40 @@ public final class Goals {
         @Override
         public String toString() {
             return "anyOf" + listed(members);
+        }
+    }
+
+    private record ClearOf(LongSet cells) implements Goal {
+
+        @Override
+        public boolean contains(int x, int y, int z, Stance stance) {
+            return !cells.contains(BlockPos.asLong(x, y, z)) && !cells.contains(BlockPos.asLong(x, y + 1, z));
+        }
+
+        @Override
+        public double estimate(int x, int y, int z, Kinematics.Pace pace) {
+            return 0;
+        }
+
+        /** 除了这些格哪儿都行:没有边。 */
+        @Override
+        public LongSet endCells() {
+            return null;
+        }
+
+        @Override
+        public Heights heights() {
+            return null;
+        }
+
+        @Override
+        public Anchor anchor(Vec3 from) {
+            return null;
+        }
+
+        @Override
+        public String toString() {
+            return "clearOf(" + cells.size() + " cells)";
         }
     }
 

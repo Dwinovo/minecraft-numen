@@ -64,14 +64,14 @@ public record LlmEndpoint(String providerId, String baseUrl, Map<String, String>
         return compat.api();
     }
 
-    /** 这个端点上这个型号的思考计划:界面列哪几档、请求写什么,都问它(与协议实现问的是同一个)。 */
+    /** 这个端点上这个型号实际支持的档位。自适应只从这些档位中选择。 */
     public ThinkingPlan thinkingPlan() {
-        return ThinkingPlan.of(model.thinking(), compat).withAdaptive();
+        return ThinkingPlan.of(model.thinking(), compat);
     }
 
-    /** 档案选的档位在这个端点上生效的那一档,连同它实际会发什么;这个型号不提供的档位是自动。 */
+    /** 档案上显示的选择。自适应到每次请求时才定下要发的那一档。 */
     public ThinkingPlan.Step thinkingStep() {
-        return thinkingPlan().stepFor(options.thinking());
+        return thinkingPlan().withAdaptive().stepFor(options.thinking());
     }
 
     /**
@@ -107,7 +107,7 @@ public record LlmEndpoint(String providerId, String baseUrl, Map<String, String>
     RequestOptions optionsFor(int inputTokens, ThinkingBudget budget) {
         RequestOptions selected = optionsFor(inputTokens);
         if (selected.thinking() != ThinkingLevel.ADAPTIVE) return selected;
-        return new RequestOptions(selected.temperature(), selected.maxTokens(), budget.resolve(thinkingPlan()));
+        return new RequestOptions(selected.temperature(), selected.maxTokens(), budget.resolve(thinkingPlan().withAdaptive()));
     }
 
     /** 输出上限留给窗口的余量:输入的估计是粗的。 */

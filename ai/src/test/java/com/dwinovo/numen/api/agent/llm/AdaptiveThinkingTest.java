@@ -22,11 +22,28 @@ class AdaptiveThinkingTest {
 
     private static LlmEndpoint endpoint(ThinkingLevel level) {
         return EndpointResolver.resolve(new ConnectionProfile("deepseek", null, "deepseek-v4-flash", "",
-                null, null, level, 100_000, null, 90_000, null, 0, 0), CATALOG, "");
+                null, null, level, 100_000, null, 90_000, null, 0, 0, false), CATALOG, "");
     }
 
     private static JsonObject request(LlmEndpoint endpoint, ThinkingBudget budget, List<Msg> messages) {
         return NumenLlmClient.forEndpoint(endpoint).requestBody(messages, Pictures.NONE, List.of(), "", "test", budget);
+    }
+
+    @Test
+    void adaptiveIsAProfileChoiceOnlyWhenTheModelHasControllableLevels() {
+        for (boolean declared : List.of(false, true)) {
+            var profile = new ConnectionProfile(ConnectionProfile.CUSTOM, "chat", "my-model", "",
+                    "https://relay.example/v1", null, ThinkingLevel.ADAPTIVE, 0, null, 0, null, 0, 0, declared);
+            LlmEndpoint e = EndpointResolver.resolve(profile, CATALOG, "");
+            var supported = e.thinkingPlan();
+            assertEquals(ThinkingLevel.AUTO, supported.effective(ThinkingLevel.ADAPTIVE));
+            assertEquals(declared ? ThinkingLevel.ADAPTIVE : ThinkingLevel.AUTO, e.thinkingStep().level());
+            assertEquals(e.thinkingStep(), supported.withAdaptive().stepFor(ThinkingLevel.ADAPTIVE));
+            assertEquals(declared ? ThinkingLevel.HIGH : ThinkingLevel.AUTO,
+                    e.optionsFor(0, ThinkingBudget.REPLAN).thinking());
+            assertEquals(declared ? ThinkingLevel.OFF : ThinkingLevel.AUTO,
+                    e.optionsFor(0, ThinkingBudget.CONTINUE).thinking());
+        }
     }
 
     @Test

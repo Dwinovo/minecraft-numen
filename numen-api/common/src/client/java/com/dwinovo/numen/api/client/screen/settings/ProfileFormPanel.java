@@ -30,6 +30,7 @@ import com.dwinovo.numen.api.client.ui.widget.ScrollBox;
 import com.dwinovo.numen.api.client.ui.widget.StepDots;
 import com.dwinovo.numen.api.client.ui.widget.TagRow;
 import com.dwinovo.numen.api.client.ui.widget.TextField;
+import com.dwinovo.numen.api.client.ui.widget.Toggle;
 import com.dwinovo.numen.api.client.ui.widget.UiRoot;
 import com.dwinovo.numen.api.data.ModLanguageData;
 import net.minecraft.client.Minecraft;
@@ -67,6 +68,8 @@ public final class ProfileFormPanel {
         public String baseUrl = "";
         /** 思考档位;自动 = 没选。 */
         public ThinkingLevel thinking = ThinkingLevel.AUTO;
+        /** 玩家声明这个型号会思考(只在目录里没有它时有用)。 */
+        public boolean reasoning = false;
         /** 上下文长度(tokens);空 = 按型号目录自动。 */
         public String ctx = "";
         public String proxy = "";
@@ -89,6 +92,7 @@ public final class ProfileFormPanel {
             d.apiKey = nz(p.apiKey());
             d.baseUrl = nz(p.baseUrl());
             d.thinking = p.thinking();
+            d.reasoning = p.reasoning();
             d.ctx = p.ctx() > 0 ? String.valueOf(p.ctx()) : "";
             d.proxy = nz(p.proxy());
             d.protocol = nz(p.protocol());
@@ -103,7 +107,7 @@ public final class ProfileFormPanel {
         public ConnectionProfile toProfile() {
             return new ConnectionProfile(provider, protocol, model, apiKey, baseUrl, proxy, thinking,
                     parseCount(ctx), parseTemperature(temperature), parseCount(maxTokens), compat,
-                    parseCount(reserveTokens), parseCount(keepRecentTokens));
+                    parseCount(reserveTokens), parseCount(keepRecentTokens), reasoning);
         }
 
         /** 个数输入:空/非数字/非正数一律 0(= 没填)。 */
@@ -125,11 +129,17 @@ public final class ProfileFormPanel {
         }
     }
 
+    /** 把一段悬停提示交给宿主(屏幕画在最上面)。 */
+    public interface Tip {
+        void show(List<Component> lines, int x, int y);
+    }
+
     /** 滚动根:表单行(进裁剪区,可上下滚);固定根:结果胶囊/按钮行(不动)。 */
     private final UiRoot ui = new UiRoot();
     private final UiRoot fixedUi = new UiRoot();
     private final Consumer<Draft> onSave;
     private final Runnable onCancel;
+    private final Tip tip;
     /** 换到另一个厂家时,表单上的 key 换成这个厂家已存的(key 按厂家存,不跟着档案走);没存过是空串。 */
     private final java.util.function.Function<String, String> keyOf;
 
@@ -144,10 +154,18 @@ public final class ProfileFormPanel {
     private UiRoot.Viewport window = UiRoot.Viewport.UNBOUNDED;
     /** 高级一节开合的进度;跨重排保留,过渡不被打断。 */
     private final Reveal advanced = new Reveal();
+    /** "支持思考"的开关;跨重排保留,钮滑到一半不被打断。 */
+    private final Toggle reasoning = new Toggle(false, on -> {
+        draft.reasoning = on;
+        draft.thinking = ThinkingLevel.AUTO;
+        ask();
+    });
     /** 高级一节收着时内容到哪(相对表单顶)、全开时到哪;每帧按 {@link #advanced} 在两者之间取。 */
     private int baseH, fullH;
     /** 厂家、型号共用的选择框;随每次重排换新(它的搜索框是屏幕上的真输入框,屏幕重建时一起没了)。 */
     private PickerBox picker = new PickerBox();
+    /** 当前选择框的表格版式;没有表格(厂家)是 {@code null}。 */
+    private PickerBox.Table pickerTable;
 
     private TextField nameField, keyField, baseUrlField;
     private Button checkButton;
@@ -170,10 +188,11 @@ public final class ProfileFormPanel {
     private String askedKey = "";
 
     public ProfileFormPanel(Consumer<Draft> onSave, Runnable onCancel,
-                            java.util.function.Function<String, String> keyOf) {
+                            java.util.function.Function<String, String> keyOf, Tip tip) {
         this.onSave = onSave;
         this.onCancel = onCancel;
         this.keyOf = keyOf;
+        this.tip = tip;
         Minecraft mc = Minecraft.getInstance();
         ui.setClipboard(() -> mc.keyboardHandler.getClipboard(),
                 s -> mc.keyboardHandler.setClipboard(s));
@@ -205,6 +224,7 @@ public final class ProfileFormPanel {
         fixedUi.clear();
         ui.setViewport(window);
         picker = new PickerBox();
+        pickerTable = null;
 
         pollAnswer();
         if (draft.provider == null || draft.provider.isBlank()) {
@@ -264,10 +284,18 @@ public final class ProfileFormPanel {
 
         // 思考:型号加档位合起来才是"一个模型",所以紧跟在型号下面。它不是输入框,是一条淡底的行:左边当前这一档,右边一排点,
         // 最左是自动、最右是这个型号的最高档。有哪几档、每档的说明都来自草稿解析出的思考计划——请求体写的也是它,选得到的
-        // 每一档都真会改变请求;计划里只有自动(型号不支持、手填的型号、这个端点发不出)时整栏不出。
+        // 每一档都真会改变请求;计划里只有自动(型号不支持、没声明会思考、这个端点发不出)时整栏不出。
         ClientLibraries.Preview preview = answer.preview();
+        // 目录里没有的型号,会不会思考只有玩家知道:开关是他的声明,开了下面那排点就由同一份计划给出来
+        if (preview != null && !preview.inCatalog() && !nz(draft.model).isBlank()) {
+            labelWidgetAt(x, ry, w, ModLanguageData.Keys.GUI_PROVIDERS_REASONING);
+            reasoning.setOn(draft.reasoning);
+            ui.add(reasoning);
+            reasoning.setBounds(x, ry - 2, w, Toggle.H + 1);
+            ry += Toggle.H + 4;
+        }
         if (preview != null && preview.steps().size() > 1) {
-            ThinkingPlan plan = preview.plan();
+            ThinkingPlan plan = preview.plan().withAdaptive();
             ry = label(x, ry, ModLanguageData.Keys.GUI_PROVIDERS_THINKING);
             StepDots thinking = ui.add(new StepDots(
                     plan.steps().stream().map(s -> new StepDots.Step(ThinkingWords.label(s), ThinkingWords.note(s))).toList(),
@@ -350,7 +378,10 @@ public final class ProfileFormPanel {
 
     /** 草稿变了:按同样的几何整张重排(控件的值都从草稿来)。 */
     private void relayout() {
+        // 正打着的地址会改变答案(认出了厂家,思考的档位跟着变):重排不打断输入
+        boolean typingUrl = baseUrlField != null && ui.focusedWidget() == baseUrlField;
         build(x, y, w, h);
+        if (typingUrl) ui.requestFocus(baseUrlField);
     }
 
     /** 服务端答了最近一次目录问题:换上它,型号随之更新。答案和原来不同才返回 {@code true}(要重排)。 */
@@ -369,14 +400,15 @@ public final class ProfileFormPanel {
     }
 
     /**
-     * 问服务端这份草稿解析成什么(和当前厂家有哪些型号)。只有会改变答案的几项变了才问:厂家、型号、协议、兼容项。
-     * key 与地址覆盖不带——答案与它们无关;上下文长度和选的思考档位是玩家在这一页上输入的,不用答案回头改写它们
-     * (选的那一档在计划里是哪一档,由这一页拿答案里的计划现问)。
+     * 问服务端这份草稿解析成什么(和当前厂家有哪些型号)。只有会改变答案的几项变了才问:厂家、型号、协议、地址(决定思考怎么写,
+     * 见 {@code Compats})、兼容项、声明了会不会思考。key 不带——答案与它无关;上下文长度和选的思考档位是玩家在这一页上输入的,
+     * 不用答案回头改写它们(选的那一档在计划里是哪一档,由这一页拿答案里的计划现问)。
      */
     private void ask() {
         String provider = nz(draft.provider);
-        ConnectionProfile profile = draft.toProfile().withApiKey("").withBaseUrl("");
-        String key = profile.provider() + "|" + profile.protocol() + "|" + profile.model() + "|" + profile.compat();
+        ConnectionProfile profile = draft.toProfile().withApiKey("");
+        String key = profile.provider() + "|" + profile.protocol() + "|" + profile.model() + "|" + profile.baseUrl() + "|"
+                + profile.compat() + "|" + profile.reasoning();
         boolean wantModels = !provider.equals(modelsFor) && !provider.equals(modelsAsked);
         if (key.equals(askedKey) && !wantModels) {
             return;
@@ -408,6 +440,26 @@ public final class ProfileFormPanel {
         scroll.renderThumb(s, c);
         fixedUi.render(s, c, mouseX, mouseY, nowMs);
         ui.renderOverlayLayer(s, c, mouseX, mouseY, nowMs);
+        PickerBox.Item hovered = picker.hovered(mouseX, mouseY);
+        if (hovered != null) {
+            tip.show(pickerTip(hovered), mouseX, mouseY);
+        }
+    }
+
+    /** 选择框里指针停着的那一条的完整信息:标题、次要说明与各列的值。 */
+    private List<Component> pickerTip(PickerBox.Item it) {
+        List<Component> lines = new ArrayList<>();
+        lines.add(Component.literal(it.title()));
+        if (!it.detail().isEmpty() && !it.detail().equals(it.title())) {
+            lines.add(Component.literal(it.detail()));
+        }
+        if (pickerTable != null) {
+            List<PickerBox.Column> cols = pickerTable.columns();
+            for (int i = 0; i < Math.min(cols.size(), it.cells().size()); i++) {
+                lines.add(Component.literal(cols.get(i).header() + ": " + it.cells().get(i)));
+            }
+        }
+        return lines;
     }
 
     public boolean mouseClicked(double mx, double my, int button) {
@@ -462,7 +514,10 @@ public final class ProfileFormPanel {
 
     /** 地址输入:占位是目录给的缺省地址(不含档案里的覆盖)。 */
     private TextField addBaseUrlField(int fx, int fy) {
-        TextField f = ui.add(new TextField(draft.baseUrl, v -> draft.baseUrl = v));
+        TextField f = ui.add(new TextField(draft.baseUrl, v -> {
+            draft.baseUrl = v;
+            ask();
+        }));
         f.placeholder(answer.preview() == null ? "" : answer.preview().baseUrl());
         f.setBounds(fx, fy, w, NumenStyle.CONTROL_H);
         return f;
@@ -511,6 +566,7 @@ public final class ProfileFormPanel {
         ClientLibraries.Vendor vendor = vendor(vendorId);
         draft.model = vendor == null ? "" : vendor.defaultModel();
         draft.thinking = ThinkingLevel.AUTO;
+        draft.reasoning = false;
         draft.baseUrl = "";
     }
 
@@ -551,6 +607,7 @@ public final class ProfileFormPanel {
     // ---- 选择框 ----
 
     private void openVendorPicker() {
+        pickerTable = null;
         List<ClientLibraries.Vendor> vendors = answer.vendors();
         PickerBox.Labels labels = new PickerBox.Labels(t(ModLanguageData.Keys.GUI_PROVIDERS_PICK_VENDOR),
                 t(ModLanguageData.Keys.GUI_PROVIDERS_PICK_VENDOR_HINT, vendors.size()),
@@ -605,6 +662,7 @@ public final class ProfileFormPanel {
                 new PickerBox.Column(t(ModLanguageData.Keys.GUI_PROVIDERS_COL_OUTPUT), 4, true),
                 new PickerBox.Column(t(ModLanguageData.Keys.GUI_PROVIDERS_COL_THINKING), 3, false),
                 new PickerBox.Column(t(ModLanguageData.Keys.GUI_PROVIDERS_COL_INPUT), 11, false)), 380);
+        pickerTable = table;
         PickerBox.FreeEntry free = new PickerBox.FreeEntry(t(ModLanguageData.Keys.GUI_PROVIDERS_PICK_FREE),
                 q -> t(ModLanguageData.Keys.GUI_PROVIDERS_PICK_FREE_TITLE, q),
                 t(ModLanguageData.Keys.GUI_PROVIDERS_PICK_FREE_DETAIL));
@@ -627,6 +685,7 @@ public final class ProfileFormPanel {
             if (item.id().equals(draft.model)) return;
             draft.model = item.id();
             draft.thinking = ThinkingLevel.AUTO;   // 各型号的档位不一样
+            draft.reasoning = false;
             relayout();
         });
     }
