@@ -66,7 +66,7 @@ public final class WorkApi {
             + "walk digs included: the result lists what dropped (drops) and those of them still lying there when it "
             + "ended (on_ground, each an Item as `minecraft.entities` lists it). It ends once they have come to rest and "
             + "can be picked up. Walking to a dropped item picks it "
-            + "up (`minecraft.walk(item)`); a drop you stood next to may be in your inventory already, so "
+            + "up (`minecraft.walk(item)`) when it fits (`minecraft.room_for(item.item)`); a drop you stood next to may be in your inventory already, so "
             + "on_ground can hold less than drops. Drops lying close together are taken together or merge into one "
             + "pile, and a walk to one that is gone by then fails with not_found: wrap each walk in pcall.")
     @Note("Background work: before it starts it checks something can be dug and is allowed, within reach or by "

@@ -11,7 +11,6 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.Half;
 import net.minecraft.world.level.block.state.properties.SlabType;
-import net.minecraft.world.phys.Vec3;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
@@ -243,15 +242,17 @@ class BuildTaskRecordTest {
         }
     }
 
-    /** 低层先;同一层里离她近的先放。 */
+    /** 低层先;同一层里离她近的先放,她自己占着的那一格放在这一层最后。 */
     @Test
     void lowerLayersGoFirstAndWithinALayerTheNearerCell() {
         List<BuildTaskRecord.Target> cells = new java.util.ArrayList<>(List.of(
                 new BuildTaskRecord.Target(Blocks.STONE, Items.STONE, new BlockPos(1, 65, 0), "near, upper"),
                 new BuildTaskRecord.Target(Blocks.STONE, Items.STONE, new BlockPos(20, 64, 0), "far, lower"),
+                new BuildTaskRecord.Target(Blocks.STONE, Items.STONE, new BlockPos(0, 64, 0), "under her, lower"),
                 new BuildTaskRecord.Target(Blocks.STONE, Items.STONE, new BlockPos(3, 64, 0), "near, lower")));
-        cells.sort(BuildOrder.from(new Vec3(0.5, 64, 0.5)));
-        assertEquals(List.of("near, lower", "far, lower", "near, upper"),
+        BlockPos feet = new BlockPos(0, 64, 0);
+        cells.sort(BuildOrder.from(feet, feet::equals));
+        assertEquals(List.of("near, lower", "far, lower", "under her, lower", "near, upper"),
                 cells.stream().map(BuildTaskRecord.Target::label).toList());
     }
 
@@ -313,18 +314,23 @@ class BuildTaskRecordTest {
         assertEquals(null, com.dwinovo.numen.plugins.minecraft.build.BuildStates.otherHalfOf(a, Blocks.STONE.defaultBlockState()));
     }
 
-    /** 派发层与施工层共用同一个速度:时限必须比施工本身多;每刻三十格,工程再大也一样。 */
+    /** 派发层与施工层共用同一份速度:时限必须比施工本身多,工程再大也一样;生存每秒十格,创造每刻三十格。 */
     @Test
-    void theDeadlineCoversTheBuildAndTheSpeedIsThirtyCellsATick() {
-        for (int cells : new int[]{1, 50, 500, 1440, 5859, 16384}) {
-            long need = BuildOrder.estimatedTicks(cells);
-            long budget = BuildOrder.deadlineTicks(cells);
-            assertTrue(budget > need, "deadline must exceed the build itself: " + cells + " cells, needs " + need
-                    + " ticks but budget is " + budget);
+    void theDeadlineCoversTheBuildAtTheSpeedOfEachMode() {
+        BuildOrder.Pace survival = BuildOrder.Pace.of(true);
+        BuildOrder.Pace creative = BuildOrder.Pace.of(false);
+        for (BuildOrder.Pace pace : List.of(survival, creative)) {
+            for (int cells : new int[]{1, 50, 500, 1440, 5859, 16384}) {
+                long need = BuildOrder.estimatedTicks(cells, pace);
+                long budget = BuildOrder.deadlineTicks(cells, pace);
+                assertTrue(budget > need, "deadline must exceed the build itself: " + cells + " cells at " + pace
+                        + ", needs " + need + " ticks but budget is " + budget);
+            }
         }
-        assertEquals(1, BuildOrder.estimatedTicks(1));
-        assertEquals(1, BuildOrder.estimatedTicks(30));
-        assertEquals(2, BuildOrder.estimatedTicks(31));
-        assertEquals(547, BuildOrder.estimatedTicks(16384));
+        assertEquals(1, BuildOrder.estimatedTicks(1, creative));
+        assertEquals(1, BuildOrder.estimatedTicks(30, creative));
+        assertEquals(2, BuildOrder.estimatedTicks(31, creative));
+        assertEquals(547, BuildOrder.estimatedTicks(16384, creative));
+        assertEquals(20, BuildOrder.estimatedTicks(10, survival));
     }
 }

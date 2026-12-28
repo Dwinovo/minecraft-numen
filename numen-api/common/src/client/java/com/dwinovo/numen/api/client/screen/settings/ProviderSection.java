@@ -72,7 +72,7 @@ final class ProviderSection extends LibrarySection<ClientLibraries.Provider> {
             ClientCompanions.library().put(LibraryDesk.PROVIDER, body);
             ClientLibraries.saveKey(d.provider, d.apiKey);
             host.pop();
-        }, host::pop, ClientLibraries::mineKey);
+        }, host::pop, ClientLibraries::mineKey, host::tip);
         host.push(new FormPage(host, title(), editId == null ? I18n.get(ModLanguageData.Keys.PROVIDER_ADD) : draft.name,
                 new FormPage.Form() {
                     @Override public void build(int x, int y, int w, int h, UiRoot.Viewport window) {
