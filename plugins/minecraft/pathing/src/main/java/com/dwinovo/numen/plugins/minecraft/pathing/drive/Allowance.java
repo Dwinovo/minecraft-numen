@@ -25,6 +25,9 @@ import com.dwinovo.numen.plugins.minecraft.pathing.world.Kinematics;
  * <p><b>放不放弃看节点</b>:一趟的收场只有一个判据——总预算(按展开的节点数)用完还没到;另外是搜索证明了到不了。总预算是"按估价走完
  * 要几段({@link #MIN_SEGMENTS} 段起)、每段展开典型的量({@link #SEGMENT_NODES})"的 {@link #SLACK} 倍。真实世界有限但很大,
  * LRTA* 的"保证到达"要配一个总预算才有意义 [Korf 1990];它按节点数计,所以"到不了"的结论与机器快慢无关(0006 按墙钟定预算时"没有路"时有时无)。
+ *
+ * <p><b>目标在动时一趟从哪算起</b>({@link #retargeted}):找到过到得了它的路,它再挪就是新的一趟,从头算;还没找到过,它怎么挪都还是
+ * 同一趟,花掉的照算——每挪一次就从头算的话,追一个到不了又一直在动的东西永远收不了场。
  */
 final class Allowance {
 
@@ -73,7 +76,11 @@ final class Allowance {
     private final int fixed;
     private final SearchClock clock;
     private int total;
+    /** 总预算已经按此刻目标的远近定过了。 */
+    private boolean rated;
     private int spent;
+    /** 这一趟里找到过一条到得了目标的路。 */
+    private boolean found;
 
     /** @param fixed 调用方指定的总预算;0 是按估价定 */
     Allowance(int fixed, SearchClock clock) {
@@ -91,12 +98,14 @@ final class Allowance {
     }
 
     /**
-     * 这一趟从估价 {@code estimate}(刻)的地方起头,一段推进 {@code advance} 刻:总预算按它定(调用方指定了的不动);已经定下的不再改。
+     * 这一趟从估价 {@code estimate}(刻)的地方起头,一段推进 {@code advance} 刻:总预算按它定(调用方指定了的不动);已经定下的,目标没动
+     * 就不再改,动了({@link #retargeted})按新的远近再定一次,只加不减——近了就减的话,远路上正当花掉的会让剩下的近路一步都搜不了。
      */
     void begun(double estimate, double advance) {
-        if (total == 0) {
+        if (fixed == 0 && !rated) {
             double segments = Math.max(MIN_SEGMENTS, Math.ceil(estimate / advance));
-            total = (int) Math.min(Integer.MAX_VALUE, segments * SEGMENT_NODES * SLACK);
+            total = Math.max(total, (int) Math.min(Integer.MAX_VALUE, segments * SEGMENT_NODES * SLACK));
+            rated = true;
         }
     }
 
@@ -133,9 +142,18 @@ final class Allowance {
         return spent;
     }
 
-    /** 目标换了:这一趟重新开始,总预算重新按新目标的估价定(调用方指定的仍是它)。 */
-    void restart() {
-        total = fixed;
-        spent = 0;
+    /** 找到了一条到得了目标的路。 */
+    void found() {
+        found = true;
+    }
+
+    /** 目标挪了:找到过到得了它的路就是新的一趟,从头算(调用方指定的总预算仍是它);没找到过还是同一趟,花掉的照算。 */
+    void retargeted() {
+        rated = false;
+        if (found) {
+            total = fixed;
+            spent = 0;
+            found = false;
+        }
     }
 }

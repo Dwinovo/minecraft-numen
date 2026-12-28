@@ -1,6 +1,6 @@
 # 0039 Lua API 拍平:函数直接挂在名字空间下,不再分组
 
-- 状态:已接受,已落地
+- 状态:已接受,已落地;工作方块的调用"自己走过去"被 [0042](0042-a-click-does-not-walk.md) 修订
 - 日期:2026-12-15
 - 修订:[0009](0009-api-registration-sdk.md)(登记按组)、[0014](0014-plugin-registrations-scoped.md)(组是登记的单位)、
   [0029](0029-claude-style-prompt-and-api-search.md)(`ApiSearch` 能查的三种里的"组")
