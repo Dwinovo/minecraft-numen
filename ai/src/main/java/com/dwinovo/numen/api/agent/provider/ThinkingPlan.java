@@ -172,6 +172,17 @@ public final class ThinkingPlan {
         }
     }
 
+    /**
+     * 档案可以选逐轮自适应。它是选档策略,不是协议的另一个参数:
+     * 至少两种明确可发的档位才有得选。具体发送的档位由 ThinkingBudget 在请求前确定。
+     */
+    public ThinkingPlan withAdaptive() {
+        if (steps.size() < 3 || effective(ThinkingLevel.ADAPTIVE) == ThinkingLevel.ADAPTIVE) return this;
+        List<Step> choices = new ArrayList<>(steps);
+        choices.add(1, new Step(ThinkingLevel.ADAPTIVE, Wire.AUTO));
+        return new ThinkingPlan(choices);
+    }
+
     /** 可选的档位,第一个永远是 AUTO。 */
     public List<Step> steps() {
         return steps;

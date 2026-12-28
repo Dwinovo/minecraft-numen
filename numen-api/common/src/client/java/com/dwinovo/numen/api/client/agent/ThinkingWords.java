@@ -18,6 +18,7 @@ public final class ThinkingWords {
         if (step.wire().kind() == ThinkingPlan.Wire.Kind.ON) return I18n.get(Keys.GUI_PROVIDERS_THINKING_ON);
         return I18n.get(switch (step.level()) {
             case AUTO -> Keys.GUI_PROVIDERS_THINKING_AUTO;
+            case ADAPTIVE -> Keys.GUI_PROVIDERS_THINKING_ADAPTIVE;
             case OFF -> Keys.GUI_PROVIDERS_THINKING_OFF;
             case LOW -> Keys.GUI_PROVIDERS_EFFORT_LOW;
             case MEDIUM -> Keys.GUI_PROVIDERS_EFFORT_MEDIUM;
@@ -27,7 +28,9 @@ public final class ThinkingWords {
     }
 
     /** 一档的说明:这一档实际会发什么;带 effort 的就是发给厂家的那个字。 */
-    public static String note(ThinkingPlan.Wire wire) {
+    public static String note(ThinkingPlan.Step step) {
+        if (step.level() == ThinkingLevel.ADAPTIVE) return I18n.get(Keys.GUI_PROVIDERS_NOTE_ADAPTIVE);
+        ThinkingPlan.Wire wire = step.wire();
         return switch (wire.kind()) {
             case AUTO -> I18n.get(Keys.GUI_PROVIDERS_NOTE_AUTO);
             case OFF -> I18n.get(Keys.GUI_PROVIDERS_NOTE_OFF);
