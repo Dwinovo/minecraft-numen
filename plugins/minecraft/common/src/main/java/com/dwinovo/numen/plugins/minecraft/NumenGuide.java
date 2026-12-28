@@ -32,6 +32,11 @@ final class NumenGuide {
             - Smelting, blasting and smoking is `minecraft.smelt(furnace, item, count)`, which fuels the furnace, waits and takes out what is cooked.
             - Don't use `minecraft.use_block` to "make" something: it clicks, it does not craft.
 
+            ## Named material orders
+            - For a quantity to deliver to an owner-approved dedicated single chest or barrel, use minecraft.queue_order("gems", "diamond", 32, {}, chest.pos). Count plain items already carried. Order only the total needed, never add the same order twice.
+            - Optional settings: mine=true for visible ores in reach at an approved site, furnace=pos for a dedicated empty furnace (raw iron, copper or gold and coal), bench=pos to make one of each listed single-material product before depositing the remainder. Products stay in your pack. Travel uses minecraft.walk.
+            - Check minecraft.orders() and minecraft.inspect_order(name). Resume by name with minecraft.run_order(name, 8). Only done with review.verified confirms delivery. Report any missing amount or changed stock. Never requeue to bypass an interruption.
+
             ## Examples
             ```lua
             local ore = minecraft.find_block("iron_ore", {radius = 24})

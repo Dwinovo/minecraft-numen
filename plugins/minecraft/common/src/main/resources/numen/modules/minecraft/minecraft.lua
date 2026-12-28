@@ -350,4 +350,100 @@ function M.wait_until(ready, opts)
 end
 end
 
+-- A named material order persists in the world. Each run has a fixed work budget.
+do
+local function bounded(value, default, cap)
+  if value == nil then return default end
+  if type(value) ~= "number" or value < 1 or value > cap or value % 1 ~= 0 then
+    raise("bad_argument", "expected a whole number from 1 to " .. cap)
+  end
+  return value
+end
+
+local ore_names = {
+  ["minecraft:raw_iron"]="iron_ore", ["minecraft:raw_copper"]="copper_ore",
+  ["minecraft:raw_gold"]="gold_ore", ["minecraft:coal"]="coal_ore",
+  ["minecraft:diamond"]="diamond_ore"
+}
+local function no_danger()
+  if #minecraft.entities("hostile", {radius=8}) > 0 then
+    raise("failed", "hostiles nearby, inspect the area before resuming")
+  end
+end
+
+local function approach(pos)
+  local p = minecraft.self().pos
+  if (p.x-pos.x-0.5)^2 + (p.y-pos.y)^2 + (p.z-pos.z-0.5)^2 > 9 then
+    minecraft.walk(pos, 2)
+    no_danger()
+  end
+end
+
+local function same_step(a,b)
+  return a.action == b.action and a.item == b.item and a.amount == b.amount
+    and a.at.x == b.at.x and a.at.y == b.at.y and a.at.z == b.at.z
+end
+
+local function mine_one(name, phase)
+  local ore = ore_names[phase.item]
+  if not ore or phase.review.empty_slots < 1 then raise("failed","check material and free a slot") end
+  local nearby = minecraft.find_blocks({"minecraft:" .. ore, "minecraft:deepslate_" .. ore}, {radius=5,count=16})
+  for _, cell in ipairs(nearby) do
+    local block = minecraft.block(cell.pos)
+    if block.name == cell.name and block.in_reach and minecraft.sight(cell.pos).visible
+        and minecraft.ore_ready(cell.pos) then
+      no_danger()
+      if not same_step(phase, minecraft.order_step(name)) then return end
+      local dug = minecraft.dig(cell)
+      if dug.dug ~= 1 then raise("failed", "ore was not mined") end
+      for _, drop in ipairs(dug.on_ground or {}) do
+        if drop.item == phase.item then
+          no_danger()
+          local ok, err = pcall(minecraft.walk, drop)
+          if not ok and err.kind ~= "not_found" then error(err, 0) end
+        end
+      end
+      local after = minecraft.order_step(name)
+      if after.action == "mine" and after.item == phase.item and after.on_hand <= phase.on_hand then
+        raise("failed","no confirmed pickup, check the ore and backpack")
+      end
+      return
+    end
+  end
+  raise("failed","no visible reachable matching ore with a usable pickaxe", "approach approved ore or prepare a tool")
+end
+
+---Resume a saved order. One step is one trip and station action, one ore or a five second wait.
+---Travel uses minecraft.walk (may dig or build under the owner's rules). Use only at an approved work site.
+---Return the latest phase. Only done with review.verified means a proven delivery. Need or changed stops here.
+---@param name string Exact order name in this dimension.
+---@param steps? integer Maximum steps, 1 to 128, default 1.
+---@return table phase Next action, item, amount, destination and real inventory review.
+function M.run_order(name, steps)
+  local limit = bounded(steps, 1, 128)
+  local phase = minecraft.order_step(name)
+  for _ = 1, limit do
+    local action = phase.action
+    if action == "done" or action == "changed" or action == "need" then return phase end
+    no_danger()
+    if action == "wait" then
+      minecraft.wait(5)
+    elseif action == "mine" then
+      mine_one(name, phase)
+    elseif action == "smelt" or action == "fuel" or action == "take"
+        or action == "craft" or action == "deposit" then
+      approach(phase.at)
+      local current = minecraft.order_step(name)
+      if not same_step(phase, current) then return current end
+      if minecraft.order_station(name) <= 0 then raise("failed", "no verified transfer or craft") end
+    else
+      raise("failed", "unknown order action")
+    end
+    phase = minecraft.order_step(name)
+  end
+  return phase
+end
+
+end
+
 return M
