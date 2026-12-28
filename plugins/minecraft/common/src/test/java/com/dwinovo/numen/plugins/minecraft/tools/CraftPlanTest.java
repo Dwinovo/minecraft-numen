@@ -5,6 +5,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.crafting.Ingredient;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
@@ -101,5 +102,51 @@ class CraftPlanTest {
         assertEquals(10, plan(64, two, new ItemStack(Items.STICK, 21)).times());
         assertEquals(1, plan(64, List.of(any(Items.MILK_BUCKET)), new ItemStack(Items.MILK_BUCKET),
                 new ItemStack(Items.MILK_BUCKET)).times());
+    }
+
+    /** 橡木够两格各放三件。再往上,通用格得换白桦,最大份数和最后要摆的料得对得上。 */
+    @Test
+    void theLargestBatchKeepsItsOwnAssignment() {
+        var cells = List.of(Ingredient.of(Items.OAK_PLANKS, Items.BIRCH_PLANKS), Ingredient.of(Items.OAK_PLANKS));
+        var carried = Stacks.kinds(List.of(new ItemStack(Items.OAK_PLANKS, 7), new ItemStack(Items.BIRCH_PLANKS, 5)));
+        for (int want = 1; want <= 64; want++) {
+            CraftPlan plan = CraftPlan.of(cells, carried, want);
+            assertEquals(Math.min(5, want), plan.times());
+            assertTrue(plan.kinds().get(1).is(Items.OAK_PLANKS));
+            if (want > 3) {
+                assertTrue(plan.kinds().get(0).is(Items.BIRCH_PLANKS));
+            }
+        }
+    }
+
+    /** 普通的与改过名的不能合成一叠,但可以各放一格。 */
+    @Test
+    void distinctStacksCannotBePooledInOneCell() {
+        var stick = any(Items.STICK);
+        var plain = new ItemStack(Items.STICK, 7);
+        var changed = named(Items.STICK, 5);
+        assertEquals(7, plan(64, List.of(stick), plain, changed).times());
+        assertEquals(5, plan(64, List.of(stick, stick), plain, changed).times());
+    }
+
+    /** 要得再多,一份也摆不满时仍按一份报缺口。重复列出的候选不能让同一件料算两次。 */
+    @Test
+    void aFailedBatchReportsTheShortfallForOneCraft() {
+        Ingredient dup = Ingredient.of(new ItemStack(Items.POTION), new ItemStack(Items.POTION));
+        var cells = List.of(dup, dup);
+        var carried = Stacks.kinds(List.of(new ItemStack(Items.POTION)));
+        CraftPlan plan = CraftPlan.of(cells, carried, 64);
+        assertEquals(0, plan.times());
+        assertEquals(1, Collections.frequency(plan.kinds(), null));
+        assertEquals(List.of("1x minecraft:potion (need 2, have 1)"), CraftOps.missingFor(null, cells, carried, plan));
+    }
+
+    /** 共享库存很大时,仍受每格堆叠上限约束。 */
+    @Test
+    void largeCountsCannotOverflowOrOverfillACell() {
+        var planks = Ingredient.of(Items.OAK_PLANKS, Items.BIRCH_PLANKS);
+        var carried = List.of(new Stacks.Kind(new ItemStack(Items.OAK_PLANKS), Integer.MAX_VALUE),
+                new Stacks.Kind(new ItemStack(Items.BIRCH_PLANKS), Integer.MAX_VALUE));
+        assertEquals(64, CraftPlan.of(List.of(planks, planks), carried, 65).times());
     }
 }

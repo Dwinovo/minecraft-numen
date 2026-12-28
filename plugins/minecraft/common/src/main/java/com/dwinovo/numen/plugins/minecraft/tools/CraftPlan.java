@@ -31,17 +31,29 @@ record CraftPlan(int times, List<ItemStack> kinds) {
      */
     static CraftPlan of(List<? extends Predicate<ItemStack>> cells, List<Stacks.Kind> carried, int most) {
         Matching matching = new Matching(fits(cells, carried), carried);
-        if (matching.anyCellHasNothing()) {
-            return new CraftPlan(0, matching.at(1));
-        }
-        for (int times = most; times > 1; times--) {
-            List<ItemStack> kinds = matching.at(times);
-            if (!kinds.contains(null)) {
-                return new CraftPlan(times, kinds);
+        if (most > 1 && !matching.anyCellHasNothing()) {
+            List<ItemStack> full = matching.at(most);
+            if (!full.contains(null)) {
+                return new CraftPlan(most, full);
             }
         }
-        List<ItemStack> once = matching.at(1);
-        return new CraftPlan(once.contains(null) ? 0 : 1, once);
+        List<ItemStack> best = matching.at(1);
+        if (best.contains(null)) {
+            return new CraftPlan(0, best);  // 缺料按合一份时没分到料的格数报
+        }
+        // 每格少放几件,原来的摆法一定还成立。low 份能摆满,high 份摆不满,保留能摆满的那份分料。
+        int low = 1, high = most;
+        while (high - low > 1) {
+            int mid = low + (high - low) / 2;
+            List<ItemStack> kinds = matching.at(mid);
+            if (kinds.contains(null)) {
+                high = mid;
+            } else {
+                low = mid;
+                best = kinds;
+            }
+        }
+        return new CraftPlan(low, best);
     }
 
     /**
