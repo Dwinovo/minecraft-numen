@@ -4,6 +4,9 @@ name: Build
 #
 # 发版(publish.yml)认的就是这里对被发那个提交的结论,自己不再跑一遍。
 #
+# 默认分支的推送过了以后,顺手把这次的 jar 发到官网下载页的"实时构建"(docs/adr/release/0004)。
+# 发没发成不算进这里的结论。
+#
 # 判据在 checkout 这一步就成立了——runner 上只有被跟踪的文件,本机多出来的东西一个也没有。
 # 2026-08-01 有两个源码文件被 .gitignore 的裸 build 规则吞掉,本机照常编译,干净 clone 必然
 # 失败;因为当时只有推 tag 才跑 CI,这事十天没人发现,最后是两个外部用户报上来的。
@@ -28,6 +31,10 @@ permissions:
 jobs:
   compile:
     runs-on: ubuntu-latest
+    outputs:
+      # 这次要发实时构建时才有值
+      live: ${{ steps.live.outputs.version }}
+      mc: ${{ steps.live.outputs.mc }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
@@ -76,6 +83,39 @@ jobs:
           ./gradlew publishAll --no-daemon -x javadoc -Plocal_maven_url="$repo"
           ./gradlew -p tools/third-party-nav compileJava --no-daemon -Pnumen_maven="$repo"
 
+      # 实时构建只打默认分支:平时的开发只在那里,别的分支发版前后才动。fork 出去的仓库官网不认,不打。
+      - name: Read what the live build is
+        id: live
+        if: github.event_name == 'push' && github.ref_name == github.event.repository.default_branch && !github.event.repository.fork
+        shell: bash
+        run: |
+          set -euo pipefail
+          prop() { grep -E "^$1=" gradle.properties | head -n1 | cut -d= -f2-; }
+          echo "version=$(prop version)" >> "$GITHUB_OUTPUT"
+          echo "mc=$(prop minecraft_version)" >> "$GITHUB_OUTPUT"
+          mkdir -p build
+          git log -1 --format=%s > build/changelog.txt
+
+      # 游戏里和崩溃报告里显示的版本带提交号,看得出是哪一次。
+      - name: Build the live jars
+        if: steps.live.outputs.version
+        shell: bash
+        env:
+          VERSION: ${{ steps.live.outputs.version }}
+        run: ./gradlew releaseJars -Pversion="${VERSION}-dev+${GITHUB_SHA:0:9}" --no-daemon
+
+      - name: Keep the live jars for the next job
+        if: steps.live.outputs.version
+        uses: actions/upload-artifact@v7
+        with:
+          name: live
+          path: |
+            build/release/
+            build/changelog.txt
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 7
+
       - name: Upload test report on failure
         if: failure()
         uses: actions/upload-artifact@v7
@@ -83,3 +123,29 @@ jobs:
           name: test-report
           path: "**/build/reports/tests/test/"
           retention-days: 7
+
+  # 单独一个 job:重跑它用的是同一份 jar,官网认作已经登记过。
+  live:
+    needs: compile
+    if: needs.compile.outputs.live
+    runs-on: ubuntu-latest
+    continue-on-error: true # 官网不通不算这个提交有问题,不挡发版
+    permissions:
+      contents: read
+      id-token: write # 取 OIDC 凭证
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: live
+          path: build
+
+      - name: Publish to numenai.cn
+        run: bash .github/scripts/publish-to-site.sh
+        env:
+          MC: ${{ needs.compile.outputs.mc }}
+          VERSION: ${{ needs.compile.outputs.live }}
+          CHANNEL: dev
+          CHANGELOG_FILE: build/changelog.txt
